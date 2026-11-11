@@ -78,17 +78,10 @@ function dshHome() {
  *   → ~/.dsh/engram/data
  * 工具面（exp_record / exp_recall / …）与插件入口都走那一条，不读这里的逻辑。
  *
- * 这里仍在用的只有两处，且都是「读旧映射」：
- *   ① resolveToolDataDir()：只被 renderHint() 用（每轮提示段的条数统计）。
- *      它会去翻 `…/.mnemon/state/memory-providers.json` 里的 `services["exp-lib"].dataDir`。
- *      2026-11-09 实机：该文件仍在
- *      （C:\Users\yh\WorkDeepSeek\.mnemon\state\memory-providers.json，指向 .exp），
- *      所以提示段和工具现在读到同一个目录；但**一旦在控制台改了「存储位置」，
- *      提示段不会跟着变**（它还认这份旧映射）。
- *   ② 兼容函数本身：数据目录被显式配置时整条链路直接短路。
+ * 这里仍在用的只有兼容函数本身（老库迁移路径），提示段与工具面自 0.13.0 起
+ * 都走 `resolveEngramDataDir()`，不再读 `.mnemon` 里的旧映射。
  *
- * ⚠️ 不要直接删：删掉会丢掉老库自动迁移路径。等确认不再需要从旧布局迁移，
- * 再连同 renderHint 的数据源一起切换成 resolveEngramDataDir() 并清理。
+ * ⚠️ 不要直接删：删掉会丢掉老库自动迁移路径。
  */
 
 /** @legacy-provider 默认数据目录：配置优先，其次 $DSH_HOME/exp-lib/provider-data（可用 EXP_LIB_PROVIDER_DIR 覆盖）。 */
@@ -1816,9 +1809,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
 export function renderHintFull(config = {}, maxCharacters = 900) {
   let store
   try {
-    // @legacy-provider 这里仍走旧解析（会读 .mnemon 里的 services["exp-lib"].dataDir）。
-    // 工具面已经是 resolveEngramDataDir()：在控制台改「存储位置」后，工具跟着变、
-    // 提示段的条数统计不会跟着变。切换前先确认不再需要老库自动迁移。
+    // 0.13.0 起提示段与工具面同源（resolveEngramDataDir）：控制台改「存储位置」两边一起变。
     store = readStore(resolveEngramDataDir(config))
   } catch {
     store = { types: [{ ...SYSTEM_TYPE }], experiences: [] }

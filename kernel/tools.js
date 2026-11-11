@@ -22,7 +22,6 @@ import {
   resolveVerdicts,
   visibleExperiences,
   renameType,
-  resolveToolDataDir,
   scoreOf,
   upsertExperience,
   writeStore,
@@ -48,14 +47,13 @@ function renderJson(_args, value) {
  */
 export function buildTools(defineTool, config = {}) {
   // 0.11.0：工具面统一走 settings 的 resolveEngramDataDir（dataDir → currentRoot → 默认）。
-  // @legacy-provider 上面 import 的 resolveToolDataDir 是 Provider 时代的旧解析，已不在工具里用。
   const dataDirOf = () => resolveEngramDataDir(config)
   // 用法日志（零 token）：只回答「召回到底有没有被用起来」；config.usageLog=false 可关。
   const usageOptions = { enabled: config.usageLog !== false, maxBytes: config.usageLogMaxBytes }
   // 回填结果的回执：只报「成功几条 + 失败明细」，不把入参原样回显（省 token，模型知道自己传了什么）。
   const verdictSummary = (results) => {
     if (!Array.isArray(results) || results.length === 0) return undefined
-    const failed = results.filter((item) => item.ok !== true).map((item) => ({ id: item.id, error: item.error }))
+    const failed = results.filter((item) => item.ok !== true).map((item) => ({ id: item.id, error: String(item.error || '').slice(0, 60) }))
     return { ok: results.length - failed.length, ...(failed.length > 0 ? { failed } : {}) }
   }
   const pendingQuote = (item) => {
@@ -185,7 +183,6 @@ export function buildTools(defineTool, config = {}) {
       const typeInfo = result.type || {}
       const sanitized = result.sanitized || {}
       const active = visibleExperiences(store)
-      const negativeSamples = active.filter((item) => Number(item.G) < 0).length
       const pending = config.pendingReceipt === false
         ? []
         : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item) }) }))
@@ -203,17 +200,12 @@ export function buildTools(defineTool, config = {}) {
         typeRecoveredFromNote: result.typeRecoveredFromNote === true ? true : undefined,
         noteSanitized: sanitized.note === true || sanitized.intent === true || sanitized.action === true ? true : undefined,
         routedCluster,
-        typeCount: store.types.filter((type) => type.system !== true && type.id !== 'ty_other').length,
         supersededId: result.supersededId || undefined,
         retired: Array.isArray(result.retired) && result.retired.length > 0 ? result.retired : undefined,
         count: active.length,
-        negativeSamples,
         // outcome 与分步回报反号时明确提示：G 取最弱一步，统计会按 G 记失败（2026-11-07）。
         signWarning: result.signMismatch === true
           ? `outcome（${result.experience.outcome}）与分步回报反号：G=${result.experience.G} 取最弱一步，统计会按 G 记失败。`
-          : undefined,
-        qualityHint: negativeSamples === 0 && active.length >= 4
-          ? '库里目前没有失败/纠正样本：召回会标 mode=evidence（Â 不具区分度）。遇到返工、被纠正或失败，请用 corrected/failed 记一条，负样本才让排序有信息量。'
           : undefined,
         verdicts: verdictSummary(verdictResults),
         pending: pending.length > 0 ? pending : undefined,

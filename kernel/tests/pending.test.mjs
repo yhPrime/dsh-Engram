@@ -134,6 +134,21 @@ check('回执预算：普通 / 带 pending / 带回填 都 ≤300 字符', () =>
   assert.ok(measure(third) <= 300, `带回填的回执 ${measure(third)} 字符`)
 })
 
+check('回执预算边界：2 条长 brief + 一次回填 3 条 ≤350', () => {
+  const agent = newAgent()
+  agent.record({ intent: '给研学课 PPT 插一页过渡页并调整标题字号的整体版式', action: '做法一', typeName: 'PPT / 课件' })
+  agent.record({ intent: '给研学课 PPT 插一页过渡页并调整标题字号的整体版式（第二轮）', action: '做法二', typeName: 'PPT / 课件' })
+  const ids = [0, 1, 2].map((index) => agent.record({ intent: `已判定任务 ${index}`, action: `已判定做法 ${index}`, outcome: 'success', typeName: 'PPT / 课件' }).id)
+  const receipt = agent.record({
+    intent: '批量回填三条',
+    action: '一次回填',
+    typeName: 'PPT / 课件',
+    verdicts: ids.map((id) => ({ id, outcome: 'success' })),
+  })
+  assert.equal(receipt.verdicts.ok, 3)
+  assert.ok(measure(receipt) <= 350, `长 brief + 3 条回填 ${measure(receipt)} 字符`)
+})
+
 console.log('')
 console.log(`结果：通过 ${passed} 项，失败 ${failed} 项`)
 if (failed > 0) process.exit(1)
