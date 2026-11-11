@@ -79,6 +79,7 @@ function slimEvidence(evidence, first) {
   const note = cut(evidence.note, CUT_NOTE)
   if (note !== '') out.note = note
   if (evidence.context !== undefined) out.context = evidence.context
+  if (evidence.dimensions !== undefined) out.dimensions = evidence.dimensions
   if (evidence.contextMatch !== undefined) out.contextMatch = evidence.contextMatch
   if (evidence.lifecycle !== undefined) out.lifecycle = evidence.lifecycle
   if (evidence.retrievals !== undefined && Number(evidence.retrievals) > 0) out.retrievals = Number(evidence.retrievals)

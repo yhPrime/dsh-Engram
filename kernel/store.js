@@ -1380,7 +1380,8 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
   // on 模式：主簇 + 次簇（分 ≥0.7×主簇）优先；合起来不足 3 条仍用全库，避免小簇丢召回。
   let pool = experiences
   if (routingMode === 'on' && route !== null && !route.fallback) {
-    const primary = experiences.filter((item) => item.typeId === route.clusterId)
+    // 未分类的条也要进簇内池：它们没被归簇，但同样是知识；只在簇内捞会永远看不见（行为模拟实测）。
+    const primary = experiences.filter((item) => item.typeId === route.clusterId || item.typeId === SYSTEM_TYPE.id)
     const secondary = (route.candidates || [])[1]
     const secondaryRows = secondary !== undefined && secondary.clusterId !== route.clusterId && secondary.score >= route.score * 0.7
       ? experiences.filter((item) => item.typeId === secondary.clusterId)
@@ -1390,7 +1391,8 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
   }
   const narrowed = routingMode === 'on' && route !== null && !route.fallback && pool !== experiences
   // 簇内召回不必再吐 8 条：主簇 3 + 次簇 1 是方案定下的配额（论文一个任务只用一个簇，我们放宽到主+次）。
-  const effectiveK = narrowed ? Math.min(k, 4) : k
+  // 簇内配额 4 只约束「默认条数」；调用方显式给 limit 时按显式值（≤8），否则 limit 形同虚设。
+  const effectiveK = narrowed && options.explicitLimit !== true ? Math.min(k, 4) : k
   // 排序用至少 8 个邻居算 Â：只回 1 条时若也只取 1 个邻居，Â 会退化成 evidence 排序，
   // 导致「limit 越小、排名越变」（2026-11-07 行为模拟测出来），所以计算量固定、输出再截。
   const computeK = Math.max(effectiveK, 8)
@@ -1432,6 +1434,11 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
         }
         // 编码特异性：情境线索（有才带），并按查询情境算命中比例。
         const rowContext = experience ? normalizeContext(experience.context) : []
+        // 能力维度：模型写的短标签，召回时带出去（否则维度只写不读，等于白记）。
+        const rowDimensions = experience && Array.isArray(experience.dimensions) && experience.dimensions.length > 0
+          ? experience.dimensions
+          : null
+        if (rowDimensions !== null) entry.dimensions = rowDimensions
         if (rowContext.length > 0) entry.context = rowContext
         if (queryContext.length > 0) {
           const hit = rowContext.filter((tag) => queryContext.includes(tag)).length
@@ -1769,7 +1776,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   }
   const active = visibleExperiences(store).length
   const lines = [
-    `经验库：接同类任务先 exp_recall；做完 exp_record（outcome 可省→挂待判定，回执带 pending 时用 verdicts:[{id,outcome,dimensions}] 回填）。共 ${active} 条。`,
+    `经验库：先 exp_recall（intent 写「对象+任务」，别只写「再来一页」）；做完 exp_record（outcome 可省→pending，回执里用 verdicts 回填；被否定先 exp_feedback hurt）。共 ${active} 条。`,
   ]
   const pending = pendingRows(store, 2)
   if (pending.length > 0) {

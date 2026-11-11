@@ -241,8 +241,8 @@ export function buildTools(defineTool, config = {}) {
     name: 'exp_recall',
     description: '按任务意图召回历史经验。默认先做簇路由（确定性的簇内检索，无同族回退全库）；返回 brief（记忆简报）、route（路由结果）与 candidates。mode=advantage：按 JitRL 优势排序；mode=evidence：无成败对照，Â 不具区分度，改按相似度×证据强度排序。',
     parameters: {
-      intent: { type: 'string', required: true, description: '当前任务意图。' },
-      limit: { type: 'number', description: '返回几条候选做法，默认取设置 recallLimitDefault（2）；显式给才放宽。' },
+      intent: { type: 'string', required: true, description: '当前任务意图。写「对象+任务+关键约束」（如「给研学课 PPT 插一页（深蓝色调）」）；只写「再来一页」这种省略句会因相似度不足召回不到。' },
+      limit: { type: 'number', description: '返回几条候选做法，默认取设置 recallLimitDefault（2）；显式给就按给的值（≤8，簇内也不截到 4）。改稿/纠错要看「上次那条」时给 4~6，只给 2 会被截掉。' },
       cluster: { type: 'string', description: '可选：直接指定簇（类型名或 id），跳过路由。' },
       context: { type: 'array', description: '可选：当前任务的情境线索；给了就优先召回情境匹配的经验。' },
       mark: { type: 'boolean', description: '可选：把这次召回记为一次「主动提取」（累加 retrievals，用于证据展示，不改排序）。' },
@@ -280,7 +280,7 @@ export function buildTools(defineTool, config = {}) {
         clusterId = type.id
       }
       const recallLimit = Math.max(1, Math.min(8, Math.trunc(Number(args.limit) || Number(config.recallLimitDefault) || 2)))
-      const result = rankExperiences(store, String(args.intent || ''), recallLimit, { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context })
+      const result = rankExperiences(store, String(args.intent || ''), recallLimit, { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0 })
       result.pendingSkills = pendingSkills
       // 待判定：随回执带出（≤2 条）。
       const pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl })
@@ -384,7 +384,7 @@ export function buildTools(defineTool, config = {}) {
     name: 'exp_feedback',
     description: '用过一条召回的经验之后回报结果：helped（靠它做成了）/ hurt（用了反而返工、被纠正或没帮上）/ neutral（用了但没影响）。反馈按 EMA 修正该条的回报 G（排序依据），不动 hits、不新建条目、不改 outcome；下次召回按新回报排序。',
     parameters: {
-      id: { type: 'string', required: true, description: '经验 id（exp_recall 结果里 evidence[].id）。' },
+      id: { type: 'string', required: true, description: '经验 id（取本轮 exp_recall 返回的 evidence[].id，别拍脑袋给旧条）' },
       result: { type: 'string', enum: ['helped', 'hurt', 'neutral'], required: true, description: '用后结果：helped / hurt / neutral。' },
       intent: { type: 'string', description: '可选：当时任务的意图（只进审计日志，不动经验内容）。' },
       note: { type: 'string', description: '可选：怎么用的、结果如何（≤200 字，只进审计日志）。' },
