@@ -17,6 +17,7 @@ import { OUTCOME_SCORES, abstractState, estimateAdvantages, stateSimilarity, tok
 import { RECALL_MIN_SIMILARITY, retrieveV2 } from './retrieval.js'
 import { listSkills } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
+import { pendingBrief } from './brief.js'
 
 /** 只有系统兜底类型；业务类型不再预设，由模型在记录时按需创建（带防膨胀限制）。 */
 export const SYSTEM_TYPE = Object.freeze({
@@ -696,7 +697,11 @@ export function upsertExperience(store, input, options = {}) {
   if (intent === '' || action === '') throw new Error('intent 与 action 必填')
   const mergeThreshold = Number.isFinite(Number(options.mergeThreshold)) ? Number(options.mergeThreshold) : DEFAULT_MERGE_THRESHOLD
   const replaceThreshold = Number.isFinite(Number(options.replaceThreshold)) ? Number(options.replaceThreshold) : DEFAULT_REPLACE_THRESHOLD
-  const outcome = String(input.outcome || 'unknown')
+  // 结果可以不给（0.13.0）：缺省就挂「待判定」，等模型拿到用户后续反应再回填。
+  const rawOutcome = input.outcome === undefined || input.outcome === null ? '' : String(input.outcome).trim()
+  const hasOutcome = rawOutcome !== ''
+  const outcome = hasOutcome ? rawOutcome : 'unknown'
+  const wantPending = input.verdict === 'pending' || (!hasOutcome && input.verdict !== 'decided')
   // 类型丢了但残渣里有（`<parameter name="type">PPT / 课件`）→ 捞回来，别让它掉进「未分类」。
   const explicitType = String(input.type || '').trim()
   const recoveredType = explicitType === '' ? extractParameter(rawNote, 'type') : ''
@@ -737,6 +742,9 @@ export function upsertExperience(store, input, options = {}) {
   const failedStep = Number.isInteger(failedStepInput) && failedStepInput > 0 ? failedStepInput : null
   const stepRewardsInput = Array.isArray(input.stepRewards) ? input.stepRewards.map(Number).filter(Number.isFinite) : null
   const context = normalizeContext(input.context)
+  const dimensions = normalizeDimensions(input.dimensions)
+  const artifacts = normalizeArtifacts(input.artifacts)
+  const evidence = normalizeEvidence(input.evidence)
   // 多步的整条 G 取「最弱一步」：人也是一步做砸就整件事没成。
   // 但 outcome 自己就是失败时不能被分步回报「洗白」：所以取 min(reward, ...stepRewards)。
   const computedG = stepRewardsInput !== null && stepRewardsInput.length > 0
@@ -796,7 +804,7 @@ export function upsertExperience(store, input, options = {}) {
   const outcomeSignOf = (item) => signOf(item.GOutcome !== undefined && item.GOutcome !== null ? item.GOutcome : scoreOf(item.outcome))
   const duplicate = active.find((item) => sameTask(item)
     && actionKeyOf(item.action) === actionKeyOf(action)
-    && outcomeSignOf(item) === signOf(reward)
+    && (hasOutcome ? (item.verdict === 'pending' || outcomeSignOf(item) === signOf(reward)) : true)
     && stateSimilarity(state, item.state || {}) >= mergeThreshold)
   // 负样本退休（2026-11-07）：同一做法已有成功 → 旧的失败条转为历史（软隐、可复活），
   // 不再永远挡在召回前面。不按日历：失败被证明可绕过才算「学过了」。
@@ -820,11 +828,19 @@ export function upsertExperience(store, input, options = {}) {
   if (duplicate !== undefined) {
     duplicate.hits = (Number(duplicate.hits) || 1) + 1
     duplicate.lastSeenAt = now
-    duplicate.outcome = outcome
-    duplicate.step_rewards = stepRewardsInput !== null ? stepRewardsInput : [reward]
-    duplicate.GOutcome = computedG
+    if (hasOutcome) {
+      duplicate.outcome = outcome
+      duplicate.step_rewards = stepRewardsInput !== null ? stepRewardsInput : [reward]
+      duplicate.GOutcome = computedG
+      duplicate.verdict = 'decided'
+      duplicate.verdictAt = now
+      duplicate.decidedBy = 'model'
+      applyExpectation(duplicate)
+    }
     if (input.context !== undefined) duplicate.context = context
-    applyExpectation(duplicate)
+    if (dimensions !== null) duplicate.dimensions = dimensions
+    if (artifacts !== null) duplicate.artifacts = artifacts
+    if (evidence !== null) duplicate.evidence = evidence
     foldExpiredFeedback(duplicate, nowMs, decayDays)
     syncDerivedFeedback(duplicate)
     if (cleanNote.text !== '') duplicate.note = cleanNote.text
@@ -924,6 +940,16 @@ export function upsertExperience(store, input, options = {}) {
     outcome,
     note: cleanNote.text,
     origin: input.origin === 'auto' ? 'auto' : input.origin === 'external' ? 'external' : 'manual',
+    verdict: wantPending ? 'pending' : 'decided',
+    verdictAt: wantPending ? null : now,
+    decidedBy: wantPending ? null : 'model',
+    registeredAt: now,
+    ...(typeof input.sessionId === 'string' && input.sessionId.trim() !== '' ? { sessionId: input.sessionId.trim() } : {}),
+    ...(Number.isInteger(Number(input.turn)) ? { turn: Number(input.turn) } : {}),
+    ...(typeof input.cwd === 'string' && input.cwd.trim() !== '' ? { cwd: input.cwd.trim() } : {}),
+    ...(dimensions !== null ? { dimensions } : {}),
+    ...(artifacts !== null ? { artifacts } : {}),
+    ...(evidence !== null ? { evidence } : {}),
     typeId: type === undefined ? SYSTEM_TYPE.id : type.id,
     typeName: type === undefined ? SYSTEM_TYPE.name : type.name,
     deleted_at: null,
@@ -1015,6 +1041,45 @@ export function normalizeContext(value) {
     if (tag !== '' && !tags.includes(tag)) tags.push(tag)
   }
   return tags.slice(0, 5)
+}
+
+/**
+ * 能力维度（0.13.0）：模型自由填的短标签，≤3 个、每个 ≤24 字符。
+ * 插件不校验语义、不做自动归类——只负责存和统计（判定归模型）。
+ */
+export function normalizeDimensions(value) {
+  const raw = Array.isArray(value) ? value : (value === undefined || value === null || value === '' ? [] : [value])
+  const tags = []
+  for (const item of raw) {
+    const text = String(item || '').replace(/\s+/g, ' ').trim()
+    if (text === '') continue
+    const tag = text.length > 24 ? `${text.slice(0, 23)}…` : text
+    if (!tags.includes(tag)) tags.push(tag)
+    if (tags.length >= 3) break
+  }
+  return tags.length === 0 ? null : tags
+}
+
+/** 产物路径（手改学习的锚点，0.14.0）：≤5 个、每个 ≤200 字符。 */
+export function normalizeArtifacts(value) {
+  const raw = Array.isArray(value) ? value : []
+  const out = []
+  for (const item of raw) {
+    const text = String(item === undefined || item === null ? '' : item).trim()
+    if (text === '' || out.includes(text)) continue
+    out.push(text.length > 200 ? `${text.slice(0, 199)}…` : text)
+    if (out.length >= 5) break
+  }
+  return out.length === 0 ? null : out
+}
+
+/** 判定证据：用户原话 + 来源（模型可不给）。 */
+export function normalizeEvidence(value) {
+  if (value === null || value === undefined || typeof value !== 'object') return null
+  const quote = String(value.quote === undefined || value.quote === null ? '' : value.quote).replace(/\s+/g, ' ').trim().slice(0, 120)
+  const source = String(value.source || '').trim().slice(0, 24)
+  if (quote === '' && source === '') return null
+  return { ...(quote === '' ? {} : { quote }), ...(source === '' ? {} : { source }) }
 }
 
 /** 稳定的小哈希，给没有 taskId 的步骤自动归组（同一意图的步骤视为同一任务）。 */
@@ -1197,6 +1262,90 @@ export function visibleExperiences(store, options = {}) {
     if (item.retired_at && !options.includeRetired) return false
     return true
   })
+}
+
+/** 待判定队列（只读，不改状态）：最近 limit 条 verdict=pending。 */
+export function pendingRows(store, limit = 2) {
+  const max = Math.max(1, Math.min(5, Math.trunc(Number(limit) || 2)))
+  return (Array.isArray(store.experiences) ? store.experiences : [])
+    .filter((item) => item && !item.deleted_at && !item.superseded_by && !item.retired_at && item.verdict === 'pending')
+    .sort((left, right) => String(right.registeredAt || right.ts || '').localeCompare(String(left.registeredAt || left.ts || '')))
+    .slice(0, max)
+}
+
+/**
+ * 把待判定队列带进回执：提醒次数 +1；超过 pendingTtl 次仍未回填 → 转 skipped（止损）。
+ * 会修改 store，调用方负责 writeStore。
+ * @returns {{rows: object[], skipped: string[]}}
+ */
+export function pendingTasks(store, limit = 2, options = {}) {
+  const max = Math.max(1, Math.min(5, Math.trunc(Number(limit) || 2)))
+  const ttl = Math.max(1, Math.trunc(Number(options.pendingTtl) || 3))
+  const now = new Date().toISOString()
+  const rows = []
+  const skipped = []
+  for (const item of pendingRows(store, max + 1)) {
+    const reminders = (Number(item.pendingReminders) || 0) + 1
+    if (reminders > ttl) {
+      item.verdict = 'skipped'
+      item.verdictAt = now
+      item.decidedBy = 'auto-ttl'
+      pushHistory(item, { type: 'verdict-skipped', at: now, reason: 'ttl' })
+      skipped.push(item.id)
+      continue
+    }
+    item.pendingReminders = reminders
+    rows.push(item)
+    if (rows.length >= max) break
+  }
+  return { rows, skipped }
+}
+
+/**
+ * 回填判定：模型给 `verdicts: [{id, outcome, dimensions?}]`，这里只负责写回。
+ * 判定逻辑不在这里——插件不判断「成没成」，那是模型的事。
+ * @returns {Array<{id: string, ok: boolean, error?: string, outcome?: string, G?: number, dimensions?: string[]}>}
+ */
+export function resolveVerdicts(store, list = [], options = {}) {
+  const entries = Array.isArray(list) ? list : []
+  const now = options.now instanceof Date ? options.now.toISOString() : new Date().toISOString()
+  const results = []
+  for (const raw of entries) {
+    const id = String((raw && raw.id) || '').trim()
+    if (id === '') {
+      results.push({ id, ok: false, error: 'id 必填（取自回执 pending[].id）' })
+      continue
+    }
+    const row = (Array.isArray(store.experiences) ? store.experiences : []).find((item) => String(item.id) === id)
+    if (row === undefined) {
+      results.push({ id, ok: false, error: '没有这条经验' })
+      continue
+    }
+    if (row.deleted_at) {
+      results.push({ id, ok: false, error: '这条已删除' })
+      continue
+    }
+    const outcome = String((raw && raw.outcome) || '').trim()
+    if (!Object.prototype.hasOwnProperty.call(OUTCOME_SCORES, outcome)) {
+      results.push({ id, ok: false, error: `outcome 只能是 ${Object.keys(OUTCOME_SCORES).join('/')}，收到：${outcome}` })
+      continue
+    }
+    const before = row.outcome
+    row.outcome = outcome
+    row.GOutcome = round4(scoreOf(outcome))
+    row.step_rewards = [row.GOutcome]
+    syncDerivedFeedback(row)
+    row.verdict = 'decided'
+    row.verdictAt = now
+    row.decidedBy = 'model'
+    const dims = normalizeDimensions(raw && raw.dimensions)
+    if (dims !== null) row.dimensions = dims
+    if (raw && raw.note !== undefined && String(raw.note).trim() !== '') row.note = String(raw.note).trim().slice(0, 300)
+    pushHistory(row, { type: 'verdict', at: now, outcome, from: before })
+    results.push({ id, ok: true, outcome, G: row.G, dimensions: row.dimensions || [] })
+  }
+  if (results.some((item) => item.ok)) refreshClusters(store)
+  return results
 }
 
 /**
@@ -1391,10 +1540,13 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
     candidates: truncated,
   })
   // 巩固：同族够多且有正负对照时给一条「候选规则」（不写库、零 LLM）。
+  // 用**全部**候选算，不用截断后的输出——默认 limit=2 时也要能给出候选规则。
   if (options.consolidation !== false) {
-    const consolidated = buildConsolidation(truncated, { minSamples: options.consolidationMinSamples })
+    const consolidated = buildConsolidation(candidates, { minSamples: options.consolidationMinSamples })
     if (consolidated !== null) payload.consolidated = consolidated
   }
+  // 归纳原料（tools 层用）：完整候选表，不参与序列化（detail 模式也不带）。
+  Object.defineProperty(payload, 'allCandidates', { value: candidates, enumerable: false, configurable: true })
   return payload
 }
 
@@ -1603,8 +1755,64 @@ export function assignType(store, id, nameOrId) {
   return { id: experience.id, from, to: type.name, typeId: type.id, changed: from !== type.name }
 }
 
-/** 每轮提示段的文本：类型目录 + 用法提示（有界，读当前配置的数据文件）。 */
+/**
+ * 每轮提示段（0.13.0）：默认瘦身档——常态一行，有 pending 加一行，技能只列前几个；
+ * 固定开销从 1,359 字符降到 ~120。`hintMode:'full'` 回到旧版全量目录。
+ */
 export function renderHint(config = {}, maxCharacters = 900) {
+  if (config && config.hintMode === 'full') return renderHintFull(config, maxCharacters)
+  return renderHintSlim(config, maxCharacters)
+}
+
+/** 瘦身档：只留「怎么用 + 有几条 + 待判定 + 前几个技能」。 */
+export function renderHintSlim(config = {}, maxCharacters = 1400) {
+  const cap = Math.max(80, Math.trunc(Number(maxCharacters) || 1400))
+  let store
+  try {
+    store = readStore(resolveToolDataDir(config))
+  } catch {
+    store = { types: [{ ...SYSTEM_TYPE }], experiences: [] }
+  }
+  const active = visibleExperiences(store).length
+  const lines = [
+    `经验库：接同类任务先 exp_recall；做完 exp_record（outcome 可省→挂待判定，回执带 pending 时用 verdicts:[{id,outcome,dimensions}] 回填）。共 ${active} 条。`,
+  ]
+  const pending = pendingRows(store, 2)
+  if (pending.length > 0) {
+    const briefs = pending.map((item) => `${item.id}｜${pendingBrief(item)}`).join('；')
+    lines.push(`待判定 ${pending.length} 条：${briefs}`)
+  }
+  // 瘦身档的软上限：默认 118 字符（无 pending 时留出余量给技能名）；有 pending 时优先保证 pending 行。
+  const softCap = Math.max(80, Math.min(cap, Math.trunc(Number(config.hintSlimChars) || 118)))
+  if (!(config && config.hintSkills === false)) {
+    let skills = []
+    try {
+      skills = listSkills(resolveToolDataDir(config), { onlyLocal: true })
+      skills = [...skills].sort((left, right) => (Number((right.meta || {}).order) || 0) - (Number((left.meta || {}).order) || 0))
+    } catch {
+      skills = []
+    }
+    if (skills.length > 0) {
+      const names = []
+      for (const skill of skills.slice(0, 6)) {
+        const next = names.concat(skill.slug)
+        const line = `技能：${next.join('、')}（共 ${skills.length}）`
+        if (lines.join('\n').length + 1 + line.length > softCap) break
+        names.push(skill.slug)
+      }
+      if (names.length > 0) lines.push(`技能：${names.join('、')}（共 ${skills.length}）`)
+      else {
+        const countLine = `技能 ${skills.length} 个（命中即给正文）`
+        if (lines.join('\n').length + 1 + countLine.length <= softCap) lines.push(countLine)
+      }
+    }
+  }
+  const text = lines.join('\n')
+  return text.length > cap ? text.slice(0, Math.max(0, cap - 1)) : text
+}
+
+/** 旧版完整提示段（hintMode:'full'）：类型目录 + 全量技能目录。 */
+export function renderHintFull(config = {}, maxCharacters = 900) {
   let store
   try {
     // @legacy-provider 这里仍走旧解析（会读 .mnemon 里的 services["exp-lib"].dataDir）。
