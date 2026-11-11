@@ -132,6 +132,14 @@ check('⑦ 新记的条不会被成熟条挤掉（相似度预留；行为模拟
   }
 })
 
+check('⑧ 没有相关经验时不许瞎推荐：明说「没有」', () => {
+  const agent = newAgent()
+  agent.record({ intent: '给机器人编排一段舞蹈动作', action: '直接套模板动作', outcome: 'success', typeName: '机器人 / 动作' })
+  const recalled = agent.recall('把财务报表做成现金流折现模型')
+  const note = String(recalled.note || '')
+  assert.ok(recalled.weak === true || /没有(足够|相似度)/.test(note), `应标 weak 或明说没有相关，实际：weak=${recalled.weak} note=${note}`)
+})
+
 console.log('')
 console.log(`结果：通过 ${passed} 项，失败 ${failed} 项`)
 if (failed > 0) process.exit(1)

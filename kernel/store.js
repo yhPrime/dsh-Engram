@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto'
 
 // 内核随包自带（与 dsh-exp-lib-source/kernel.js 同源），Provider 不依赖别的插件包。
 import { OUTCOME_SCORES, abstractState, estimateAdvantages, stateSimilarity, tokenize } from './kernel.js'
-import { RECALL_MIN_SIMILARITY, retrieveV2 } from './retrieval.js'
+import { RECALL_MIN_SIMILARITY, retrieveV2, similarityV2, stateOf } from './retrieval.js'
 import { listSkills } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { pendingBrief } from './brief.js'
@@ -1507,12 +1507,17 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
   }
 
   let note
+  // 相关性下限（0.13.0，行为复核发现）：候选全都不像时，不能还给一排「按优势排序」的瞎推荐。
+  const topSimilarity = candidates.reduce((max, item) => Math.max(max, Number(item.mean_similarity) || 0), 0)
+  const weak = candidates.length > 0 && topSimilarity < 0.35
   if (neighbors.length === 0) {
     note = `没有相似度 ≥ ${RECALL_MIN_SIMILARITY} 的历史经验；先按常规做法做，做完用 exp_record 记一条（失败/被纠正也要记，负样本才让排序有信息量）。`
+  } else if (weak) {
+    note = `没有足够相关的历史经验（最高相似度 ${round4(topSimilarity)}）；先按常规做，做完记一条，别硬套下面的候选。`
   } else if (degenerate) {
     note = `无成败对照（advantage 极差 ${spread}），Â 不具区分度；已按「相似度 × 支持度 × 证据质量」排序，参考证据而非排名。`
   } else {
-    note = `按 JitRL 优势排序（Â=Q̂−V̂，乘置信度；advantage 极差 ${spread}）。`
+    note = `按「相似度×0.6 + Â×0.4」排序（Â=Q̂−V̂，乘置信度；advantage 极差 ${spread}）。`
   }
   // 全族都是负回报时，排序仍会给出一个「最不坏」的——必须明说别照做，否则模型会把失败做法当推荐。
   const allNegative = candidates.length > 0 && candidates.every((item) => item.evidence.every((evidence) => (Number(evidence.G) || 0) < 0))
@@ -1520,45 +1525,51 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
     ? '候选全是负回报：没有可推荐的做法，别照着做；建议换个做法并在做完后记录结果。'
     : null
 
+  // 相关性与优势混排（0.13.0，行为模拟发现）：只按 Â 排会被成熟条占满，新记的条永远排不上来；
+  // 改为 `0.6×相似度 + 0.4×rank_score`，让「像不像当前任务」成为主序，Â 做次序。必须排在截断之前。
+  // 给了情境线索时不混排：情境优先是另一条独立的排序（见上），混排会把它的优先权盖掉。
+  if (!degenerate && options.rankBlend !== false && queryContext.length === 0) {
+    const blend = (item) => 0.6 * (Number(item.mean_similarity) || 0) + 0.4 * (Number(item.rank_score) || 0)
+    candidates.sort((left, right) => (
+      blend(right) - blend(left)
+      || right.support - left.support
+      || right.mean_similarity - left.mean_similarity
+      || (left.action < right.action ? -1 : left.action > right.action ? 1 : 0)
+    ))
+  }
+
   // mode / spread 必须按全部候选算完再截输出，否则 limit=1 时 verified<2 会被误判成 evidence。
   const truncated = candidates.slice(0, effectiveK)
-  // 可用性预留（0.13.0，行为模拟发现）：新记的条 Â 低（support=1），会被「相似度只做 tiebreak」
-  // 的排序挤出输出，于是永远取不到、也永远长不大。这里把「最像当前任务」的两个候选保进输出；
-  // limit 只决定条数，不决定「谁最相关」——显式 limit 同样保留预留。
-  const mustHave = (() => {
-    if (truncated.length < 2) return []
-    const bySimilarity = [...candidates].sort((left, right) => (Number(right.mean_similarity) || 0) - (Number(left.mean_similarity) || 0))
-    return bySimilarity.slice(0, 2)
-  })()
-  for (const pick of mustHave) {
-    if (truncated.includes(pick)) continue
-    let replaceAt = -1
-    for (let index = truncated.length - 1; index >= 1; index -= 1) {
-      if (!mustHave.includes(truncated[index])) {
-        replaceAt = index
-        break
-      }
-    }
-    if (replaceAt >= 0) truncated[replaceAt] = pick
-  }
-  // 失败步骤必须留一席：簇内配额 4 条时，若所有候选都是正回报，
-  // 那条负候选会被截掉，模型就永远看不到「上次错在哪」（2026-11-07 多步验收实测）。
-  // limit=1 时不动：调用方明确只要一条，不能为了留负样本把 top1 换掉；也不顶掉相似度预留的格子。
+  // 失败步骤必须留一席：若输出里全是正回报，模型就永远看不到「上次错在哪」（2026-11-07 多步验收实测）。
+  // 补位取「最相似的负样本」；limit=1 时不动：调用方明确只要一条，不能为了留负样本把 top1 换掉。
   if (truncated.length >= 2 && !truncated.some((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))) {
-    const negativeCandidate = candidates.find((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))
-    if (negativeCandidate !== undefined) {
-      for (let index = truncated.length - 1; index >= 1; index -= 1) {
-        if (!mustHave.includes(truncated[index])) {
-          truncated[index] = negativeCandidate
-          break
-        }
-      }
-    }
-  }
-  if (truncated.length >= 2 && !truncated.some((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))) {
-    const negativeCandidate = candidates.find((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))
+    const negativeCandidate = [...candidates]
+      .filter((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))
+      .sort((left, right) => (Number(right.mean_similarity) || 0) - (Number(left.mean_similarity) || 0))[0]
     if (negativeCandidate !== undefined) truncated[truncated.length - 1] = negativeCandidate
   }
+
+  // 最近做过的事（0.13.0，行为模拟发现）：用户说「刚才那条/这个装饰」时，候选里常被成熟条挤满；
+  // 单列一段「最近相关」（按时间倒序、相似度 ≥0.25），保证当轮那条一定看得见，不挤占候选名额。
+  const recent = (() => {
+    const query = stateOf(intent)
+    const floor = Math.max(0.25, RECALL_MIN_SIMILARITY)
+    return [...experiences]
+      .map((row) => ({ row, similarity: similarityV2(query, stateOf(row.intent, row.action)) }))
+      .filter((item) => item.similarity >= floor)
+      .sort((left, right) => String(right.row.lastSeenAt || right.row.ts || '').localeCompare(String(left.row.lastSeenAt || left.row.ts || '')))
+      .slice(0, 2)
+      .map((item) => ({
+        id: item.row.id,
+        intent: String(item.row.intent || '').slice(0, 60),
+        action: String(item.row.action || '').slice(0, 80),
+        outcome: item.row.outcome,
+        G: item.row.G,
+        similarity: round4(item.similarity),
+        ...(Array.isArray(item.row.dimensions) && item.row.dimensions.length > 0 ? { dimensions: item.row.dimensions } : {}),
+        ...(item.row.verdict === 'pending' ? { pending: true } : {}),
+      }))
+  })()
 
   const payload = attach({
     intent,
@@ -1570,6 +1581,8 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
     note,
     warning,
     candidates: truncated,
+    recent,
+    ...(weak ? { weak: true, topSimilarity: round4(topSimilarity) } : {}),
   })
   // 巩固：同族够多且有正负对照时给一条「候选规则」（不写库、零 LLM）。
   // 用**全部**候选算，不用截断后的输出——默认 limit=2 时也要能给出候选规则。

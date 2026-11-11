@@ -153,6 +153,10 @@ export function slimRecall(payload, options = {}) {
   if (payload.intent) out.intent = cut(payload.intent, CUT_TEXT)
   out.mode = payload.mode
   if (payload.degenerate === true) out.degenerate = true
+  if (payload.weak === true) {
+    out.weak = true
+    if (payload.topSimilarity !== undefined) out.topSimilarity = payload.topSimilarity
+  }
   const brief = cut(payload.brief, CUT_BRIEF)
   if (brief !== '') out.brief = brief
   const note = cut(payload.note, CUT_NOTE)
@@ -170,6 +174,7 @@ export function slimRecall(payload, options = {}) {
   }
   const candidates = Array.isArray(payload.candidates) ? payload.candidates.slice(0, limit) : []
   out.candidates = candidates.map(slimCandidate).filter((item) => item !== null)
+  if (Array.isArray(payload.recent) && payload.recent.length > 0) out.recent = payload.recent.slice(0, 2)
   if (payload.consolidated !== undefined) out.consolidated = payload.consolidated
   const slim = compact(out)
   // candidates 必须始终存在（空数组也留），调用方会按 candidates[0] 取首条。
