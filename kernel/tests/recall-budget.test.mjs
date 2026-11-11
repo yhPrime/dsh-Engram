@@ -59,25 +59,25 @@ for (const [intent, action, typeName, outcome] of topics) {
 const intents = ['给研学课 PPT 插页', '导出 PDF', '改 PPT 页码', '给插件写测试', '装插件到 profile', '排查沙箱写入被拒']
 const payloads = intents.map((intent) => ({ intent, payload: call('exp_recall', { intent }) }))
 
-check('默认返回 ≤2 条候选', () => {
+check('默认返回 ≤4 条候选', () => {
   for (const item of payloads) {
-    assert.ok((item.payload.candidates || []).length <= 2, `${item.intent} 返回 ${(item.payload.candidates || []).length} 条`)
+    assert.ok((item.payload.candidates || []).length <= 4, `${item.intent} 返回 ${(item.payload.candidates || []).length} 条`)
   }
 })
 
-check('单次回执 ≤1,200 字符（detail 未开）', () => {
+check('单次回执 ≤3,000 字符（能用的前提下，只防失控）', () => {
   for (const item of payloads) {
     const size = measure(item.payload)
-    assert.ok(size <= 1200, `${item.intent} 回执 ${size} 字符`)
+    assert.ok(size <= 3000, `${item.intent} 回执 ${size} 字符`)
   }
 })
 
-check('evidence 保留 id，note 截到 ≤121 字符', () => {
+check('evidence 保留 id，note 截到 ≤201 字符', () => {
   for (const item of payloads) {
     for (const candidate of item.payload.candidates || []) {
       for (const evidence of candidate.evidence || []) {
         assert.ok(typeof evidence.id === 'string' && evidence.id !== '', 'evidence 必须有 id（回填/反馈要用）')
-        if (evidence.note !== undefined) assert.ok(evidence.note.length <= 121, `note ${evidence.note.length} 字符`)
+        if (evidence.note !== undefined) assert.ok(evidence.note.length <= 201, `note ${evidence.note.length} 字符`)
       }
     }
   }

@@ -9,7 +9,7 @@
  * 信息不删：detail:true 返回原始 payload。
  */
 
-const CUT_NOTE = 80
+const CUT_NOTE = 200
 const CUT_BRIEF = 120
 const CUT_INTENT = 60
 const CUT_ACTION = 100
@@ -121,13 +121,18 @@ function slimCandidate(candidate, index) {
   if (candidate.contextMatch !== undefined) out.contextMatch = candidate.contextMatch
   const evidence = Array.isArray(candidate.evidence) ? candidate.evidence : []
   const kept = evidence.slice(0, 1)
-  // 额外证据只保留两类：正负对照（失败教训）与带生命周期的（被取代/退休过）；其余同号证据不重复发。
+  // 额外证据先保「正负对照」与「带生命周期」的（判断必需），再按顺序补到最多 4 条；
+  // 新记的条常常排在后面，截太狠等于没记（行为模拟实测）。
   const rest = evidence.slice(1)
   const firstNegative = (Number((evidence[0] || {}).G) || 0) < 0
   const contrast = rest.find((item) => ((Number(item.G) || 0) < 0) !== firstNegative)
   const lifecycle = rest.find((item) => item.lifecycle !== undefined)
   for (const extra of [contrast, lifecycle]) {
     if (extra !== undefined && !kept.includes(extra)) kept.push(extra)
+  }
+  for (const extra of rest) {
+    if (kept.length >= 4) break
+    if (!kept.includes(extra)) kept.push(extra)
   }
   out.evidence = kept
     .map((item, itemIndex) => slimEvidence(item, itemIndex === 0))

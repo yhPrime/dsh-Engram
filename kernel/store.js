@@ -1395,7 +1395,8 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
   const effectiveK = narrowed && options.explicitLimit !== true ? Math.min(k, 4) : k
   // 排序用至少 8 个邻居算 Â：只回 1 条时若也只取 1 个邻居，Â 会退化成 evidence 排序，
   // 导致「limit 越小、排名越变」（2026-11-07 行为模拟测出来），所以计算量固定、输出再截。
-  const computeK = Math.max(effectiveK, 8)
+  // 上限 16：同一条查询在 limit=8 与 limit=40 下必须得到同一套排名（行为复核发现曾漂移）。
+  const computeK = Math.min(16, Math.max(effectiveK, 8))
   const neighbors = retrieveV2(pool, intent, { k: computeK, minSimilarity: options.minSimilarity })
   const result = estimateAdvantages(pool, intent, { k: computeK, neighbors })
   const byId = new Map(pool.map((item) => [item.id, item]))
@@ -1521,9 +1522,39 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
 
   // mode / spread 必须按全部候选算完再截输出，否则 limit=1 时 verified<2 会被误判成 evidence。
   const truncated = candidates.slice(0, effectiveK)
+  // 可用性预留（0.13.0，行为模拟发现）：新记的条 Â 低（support=1），会被「相似度只做 tiebreak」
+  // 的排序挤出输出，于是永远取不到、也永远长不大。这里把「最像当前任务」的两个候选保进输出；
+  // limit 只决定条数，不决定「谁最相关」——显式 limit 同样保留预留。
+  const mustHave = (() => {
+    if (truncated.length < 2) return []
+    const bySimilarity = [...candidates].sort((left, right) => (Number(right.mean_similarity) || 0) - (Number(left.mean_similarity) || 0))
+    return bySimilarity.slice(0, 2)
+  })()
+  for (const pick of mustHave) {
+    if (truncated.includes(pick)) continue
+    let replaceAt = -1
+    for (let index = truncated.length - 1; index >= 1; index -= 1) {
+      if (!mustHave.includes(truncated[index])) {
+        replaceAt = index
+        break
+      }
+    }
+    if (replaceAt >= 0) truncated[replaceAt] = pick
+  }
   // 失败步骤必须留一席：簇内配额 4 条时，若所有候选都是正回报，
   // 那条负候选会被截掉，模型就永远看不到「上次错在哪」（2026-11-07 多步验收实测）。
-  // limit=1 时不动：调用方明确只要一条，不能为了留负样本把 top1 换掉。
+  // limit=1 时不动：调用方明确只要一条，不能为了留负样本把 top1 换掉；也不顶掉相似度预留的格子。
+  if (truncated.length >= 2 && !truncated.some((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))) {
+    const negativeCandidate = candidates.find((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))
+    if (negativeCandidate !== undefined) {
+      for (let index = truncated.length - 1; index >= 1; index -= 1) {
+        if (!mustHave.includes(truncated[index])) {
+          truncated[index] = negativeCandidate
+          break
+        }
+      }
+    }
+  }
   if (truncated.length >= 2 && !truncated.some((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))) {
     const negativeCandidate = candidates.find((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))
     if (negativeCandidate !== undefined) truncated[truncated.length - 1] = negativeCandidate
@@ -1784,7 +1815,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
     lines.push(`待判定 ${pending.length} 条：${briefs}`)
   }
   // 瘦身档的软上限：默认 118 字符（无 pending 时留出余量给技能名）；有 pending 时优先保证 pending 行。
-  const softCap = Math.max(80, Math.min(cap, Math.trunc(Number(config.hintSlimChars) || 118)))
+  const softCap = Math.max(80, Math.min(cap, Math.trunc(Number(config.hintSlimChars) || 360)))
   if (!(config && config.hintSkills === false)) {
     let skills = []
     try {
