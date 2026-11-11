@@ -10,6 +10,7 @@ import path from 'node:path'
 
 import { pendingRows, readStore } from '../store.js'
 import { buildTools } from '../tools.js'
+import { measure } from '../token-budget.js'
 
 let passed = 0
 let failed = 0
@@ -81,9 +82,8 @@ check('回填后 pending 消失、G 按 outcome 重算', () => {
     typeName: '代码 / 插件',
     verdicts: [{ id: made.id, outcome: 'corrected', dimensions: ['布局'] }],
   })
-  assert.equal(filled.verdicts.length, 1)
-  assert.equal(filled.verdicts[0].ok, true)
-  assert.equal(filled.verdicts[0].G, -0.8)
+  assert.equal(filled.verdicts.ok, 1)
+  assert.equal(filled.verdicts.failed, undefined)
   assert.equal(agent.pending().length, 0)
   const row = agent.store().experiences.find((item) => item.id === made.id)
   assert.equal(row.verdict, 'decided')
@@ -117,6 +117,21 @@ check('pendingReceipt=false：回执不带 pending', () => {
   const agent = newAgent({ pendingReceipt: false })
   agent.record({ intent: '写发布说明', action: '先列改动', typeName: '文档 / 教案' })
   assert.equal(agent.recall('写发布说明').pending, undefined)
+})
+
+check('回执预算：普通 / 带 pending / 带回填 都 ≤300 字符', () => {
+  const agent = newAgent()
+  const first = agent.record({ intent: '导出 PDF', action: '用 LibreOffice', typeName: '导出' })
+  assert.ok(measure(first) <= 300, `pending 回执 ${measure(first)} 字符`)
+  const second = agent.record({ intent: '改页码', action: '重算物理页序', typeName: 'PPT / 课件' })
+  assert.ok(measure(second) <= 300, `带 pending 的回执 ${measure(second)} 字符`)
+  const third = agent.record({
+    intent: '回填',
+    action: '一次回填',
+    typeName: '导出',
+    verdicts: [{ id: first.id, outcome: 'success' }],
+  })
+  assert.ok(measure(third) <= 300, `带回填的回执 ${measure(third)} 字符`)
 })
 
 console.log('')

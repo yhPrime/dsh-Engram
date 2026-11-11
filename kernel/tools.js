@@ -52,7 +52,12 @@ export function buildTools(defineTool, config = {}) {
   const dataDirOf = () => resolveEngramDataDir(config)
   // 用法日志（零 token）：只回答「召回到底有没有被用起来」；config.usageLog=false 可关。
   const usageOptions = { enabled: config.usageLog !== false, maxBytes: config.usageLogMaxBytes }
-  // 待判定摘要里的用户原话：优先用记录里存的，其次按会话 turn 现读（只读，失败就空）。
+  // 回填结果的回执：只报「成功几条 + 失败明细」，不把入参原样回显（省 token，模型知道自己传了什么）。
+  const verdictSummary = (results) => {
+    if (!Array.isArray(results) || results.length === 0) return undefined
+    const failed = results.filter((item) => item.ok !== true).map((item) => ({ id: item.id, error: item.error }))
+    return { ok: results.length - failed.length, ...(failed.length > 0 ? { failed } : {}) }
+  }
   const pendingQuote = (item) => {
     const stored = item && item.evidence && typeof item.evidence.quote === 'string' ? item.evidence.quote : ''
     if (stored !== '') return stored
@@ -210,7 +215,7 @@ export function buildTools(defineTool, config = {}) {
         qualityHint: negativeSamples === 0 && active.length >= 4
           ? '库里目前没有失败/纠正样本：召回会标 mode=evidence（Â 不具区分度）。遇到返工、被纠正或失败，请用 corrected/failed 记一条，负样本才让排序有信息量。'
           : undefined,
-        verdicts: verdictResults.length > 0 ? verdictResults : undefined,
+        verdicts: verdictSummary(verdictResults),
         pending: pending.length > 0 ? pending : undefined,
         ...(skillResult === null ? {} : { skill: skillResult }),
         ...(skillWarning === null ? {} : { skillWarning }),
@@ -320,7 +325,7 @@ export function buildTools(defineTool, config = {}) {
           cluster: result.route && result.route.fallback === false ? result.route.name : undefined,
           pendingSkills: pendingSkills,
           pending: pending.length > 0 ? pending : undefined,
-          verdicts: verdictResults.length > 0 ? verdictResults : undefined,
+          verdicts: verdictSummary(verdictResults),
           note: picked.trial
             ? `试用技能（还没养熟，${confidenceReason(hit.skill.meta)}）：先看 skill.match.matchedTerms 与任务是否真的相关，明显无关就换 intent 重试；相关再按它做，用完用 exp_feedback("skill:${hit.skill.slug}", "helped"/"hurt") 回填，累计 3 次且比例 ≥0.8 后升级为高确定技能。下面的 candidates 是同类经验，可当参考。`
             : `高确定技能：直接用；但先扫一眼 skill.match.matchedTerms，跟当前任务明显无关就是错配，换更具体的 intent 重试。下面的 candidates 是同类经验（可参考、不必再排一遍）。成功用 exp_feedback("skill:${hit.skill.slug}", "helped") 回填；遇阻用 exp_record 带 skillId 与 blockedBy 记一条。`,
@@ -358,7 +363,7 @@ export function buildTools(defineTool, config = {}) {
       const payload = args.detail === true ? result : slimRecall(result, { limit: recallLimit })
       if (payload !== null && typeof payload === 'object') {
         if (pending.length > 0) payload.pending = pending
-        if (verdictResults.length > 0) payload.verdicts = verdictResults
+        if (verdictResults.length > 0) payload.verdicts = verdictSummary(verdictResults)
         if (typeof result.induction === 'string') payload.induction = result.induction
         if (Number(result.marked) > 0) payload.marked = Number(result.marked)
         payload.pendingSkills = pendingSkills

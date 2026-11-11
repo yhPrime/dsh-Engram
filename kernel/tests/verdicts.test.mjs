@@ -46,8 +46,8 @@ check('exp_record 带 verdicts：写回 outcome / G / dimensions', () => {
     typeName: 'PPT / 课件',
     verdicts: [{ id: made.id, outcome: 'corrected', dimensions: ['布局', '美学'] }],
   })
-  assert.equal(receipt.verdicts[0].ok, true)
-  assert.equal(receipt.verdicts[0].G, -0.8)
+  assert.equal(receipt.verdicts.ok, 1)
+  assert.equal(receipt.verdicts.failed, undefined)
   const row = agent.store().experiences.find((item) => item.id === made.id)
   assert.equal(row.outcome, 'corrected')
   assert.equal(row.G, -0.8)
@@ -60,7 +60,7 @@ check('exp_recall 也收 verdicts（召回时顺手回填，省一次调用）',
   const agent = newAgent()
   const made = agent.record({ intent: '导出 PDF', action: '用 LibreOffice', typeName: '导出' })
   const recalled = agent.recall('导出 PDF', { verdicts: [{ id: made.id, outcome: 'partial' }] })
-  assert.equal(recalled.verdicts[0].ok, true)
+  assert.equal(recalled.verdicts.ok, 1)
   const row = agent.store().experiences.find((item) => item.id === made.id)
   assert.equal(row.outcome, 'partial')
   assert.equal(row.G, 0.3)
@@ -78,10 +78,10 @@ check('非法 outcome / 不存在的 id：只报错，不写坏数据', () => {
       { id: 'ex_nope', outcome: 'success' },
     ],
   })
-  assert.equal(receipt.verdicts[0].ok, false)
-  assert.ok(receipt.verdicts[0].error.includes('outcome'))
-  assert.equal(receipt.verdicts[1].ok, false)
-  assert.ok(receipt.verdicts[1].error.includes('没有这条'))
+  assert.equal(receipt.verdicts.ok, 0)
+  assert.equal(receipt.verdicts.failed.length, 2)
+  assert.ok(receipt.verdicts.failed[0].error.includes('outcome'))
+  assert.ok(receipt.verdicts.failed[1].error.includes('没有这条'))
   const row = agent.store().experiences.find((item) => item.id === made.id)
   assert.equal(row.verdict, 'pending')
 })
@@ -99,8 +99,10 @@ check('dimensions 上限：最多 3 个、每个 ≤24 字符', () => {
       dimensions: ['布局', '语义理解', '代码编辑', '内容取舍', '一个非常非常非常长的维度名字超过二十四个字符'],
     }],
   })
-  assert.equal(receipt.verdicts[0].dimensions.length, 3)
-  assert.ok(receipt.verdicts[0].dimensions.every((tag) => tag.length <= 24))
+  assert.equal(receipt.verdicts.ok, 1)
+  const row = agent.store().experiences.find((item) => item.id === made.id)
+  assert.equal(row.dimensions.length, 3)
+  assert.ok(row.dimensions.every((tag) => tag.length <= 24))
 })
 
 check('重复回填：后一次覆盖前一次，不报错（模型可以改口）', () => {
@@ -118,7 +120,7 @@ check('重复回填：后一次覆盖前一次，不报错（模型可以改口�
     typeName: '环境 / 部署',
     verdicts: [{ id: made.id, outcome: 'success', note: '用户说其实没问题' }],
   })
-  assert.equal(again.verdicts[0].ok, true)
+  assert.equal(again.verdicts.ok, 1)
   const row = agent.store().experiences.find((item) => item.id === made.id)
   assert.equal(row.outcome, 'success')
   assert.equal(row.G, 0.8)

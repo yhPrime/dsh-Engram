@@ -18,6 +18,7 @@ import { RECALL_MIN_SIMILARITY, retrieveV2 } from './retrieval.js'
 import { listSkills } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { pendingBrief } from './brief.js'
+import { resolveEngramDataDir } from './settings.js'
 
 /** 只有系统兜底类型；业务类型不再预设，由模型在记录时按需创建（带防膨胀限制）。 */
 export const SYSTEM_TYPE = Object.freeze({
@@ -1769,7 +1770,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   const cap = Math.max(80, Math.trunc(Number(maxCharacters) || 1400))
   let store
   try {
-    store = readStore(resolveToolDataDir(config))
+    store = readStore(resolveEngramDataDir(config))
   } catch {
     store = { types: [{ ...SYSTEM_TYPE }], experiences: [] }
   }
@@ -1787,7 +1788,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   if (!(config && config.hintSkills === false)) {
     let skills = []
     try {
-      skills = listSkills(resolveToolDataDir(config), { onlyLocal: true })
+      skills = listSkills(resolveEngramDataDir(config), { onlyLocal: true })
       skills = [...skills].sort((left, right) => (Number((right.meta || {}).order) || 0) - (Number((left.meta || {}).order) || 0))
     } catch {
       skills = []
@@ -1818,7 +1819,7 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
     // @legacy-provider 这里仍走旧解析（会读 .mnemon 里的 services["exp-lib"].dataDir）。
     // 工具面已经是 resolveEngramDataDir()：在控制台改「存储位置」后，工具跟着变、
     // 提示段的条数统计不会跟着变。切换前先确认不再需要老库自动迁移。
-    store = readStore(resolveToolDataDir(config))
+    store = readStore(resolveEngramDataDir(config))
   } catch {
     store = { types: [{ ...SYSTEM_TYPE }], experiences: [] }
   }
@@ -1840,7 +1841,7 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
   // 列出来之后它可以按当前任务自己判断要不要 exp_recall（技能按意图匹配，不依赖 DSH 的 available_skills）。
   let skills = []
   try {
-    skills = listSkills(resolveToolDataDir(config), { onlyLocal: true })
+    skills = listSkills(resolveEngramDataDir(config), { onlyLocal: true })
     // 高排序（新导入 90）优先列出：刚加进来的技能先被看见。
     skills = [...skills].sort((left, right) => (Number((right.meta || {}).order) || 0) - (Number((left.meta || {}).order) || 0))
   } catch {
