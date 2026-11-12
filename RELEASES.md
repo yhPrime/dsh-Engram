@@ -35,6 +35,11 @@
 
 ## 当前发布
 
+- **v0.17.2（P4 收尾：详情入场）**
+  - 经验详情切换加 180ms 滑入动画（按 selected 重挂，reduced-motion 关闭）
+  - 验收清单：16 场景仅剩「反馈成功 Badge 缩放 / 折叠展开」未做
+  - 测试：UI 175 通过 / 2 条 `/sync` 沙箱红
+
 - **v0.17.1（UI P4 收尾：延期动效）**
   - KPI 数字 400ms 计数（reduced-motion 直接显示）；列表最多 6 项 × 12ms stagger；关系图「适配视图」改 420ms 插值
   - 列表行/表格行加 `content-visibility: auto`（长列表滚动更稳，未做虚拟化）
