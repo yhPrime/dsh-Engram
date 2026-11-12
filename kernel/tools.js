@@ -7,6 +7,7 @@
 
 import {
   FEEDBACK_ETA,
+  SYSTEM_TYPE,
   applyFeedback,
   assignType,
   buildInduction,
@@ -19,6 +20,7 @@ import {
   pendingTasks,
   rankExperiences,
   readColdStore,
+  readManifest,
   readStore,
   resolveVerdicts,
   visibleExperiences,
@@ -28,11 +30,12 @@ import {
   upsertExperience,
   writeStore,
 } from './store.js'
+import { readRecordsByIds, readShardRecordsOfTypes, writeTypeShards } from './shard-store.js'
 import { findActiveSession, findRecordBinding, userMessageForRecord } from './session.js'
 import { measure, slimRecall, slimReceipt } from './token-budget.js'
 import { pendingBrief } from './brief.js'
 import { summarizeUserEdits } from './artifact-diff.js'
-import { routeCluster } from './cluster.js'
+import { ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId } from './skills.js'
 
@@ -63,6 +66,29 @@ function hostSessionOf(exec) {
   } catch {
     return { sessionId: '', cwd: '' }
   }
+}
+
+/**
+ * 只读 manifest 的类型目录（T4）：count 用 `stats.tasksByType` 的唯一 taskId 数，与 `listTypes` 同口径。
+ * 返回 null 表示 manifest 还没有统计（G6 缺失）→ 调用方回退全量读，不要在这里现算。
+ */
+function typesFromManifest(manifest) {
+  if (manifest === null || manifest === undefined) return null
+  const stats = manifest.stats !== null && typeof manifest.stats === 'object' ? manifest.stats : null
+  const taskCounts = stats !== null && stats.tasksByType !== null && typeof stats.tasksByType === 'object' ? stats.tasksByType : null
+  if (taskCounts === null) return null
+  const types = Array.isArray(manifest.types) ? manifest.types : []
+  return types
+    .map((type) => ({
+      id: type.id,
+      name: type.name,
+      description: type.description || '',
+      system: type.system === true || type.id === SYSTEM_TYPE.id,
+      source: type.source || 'preset',
+      createdAt: type.createdAt || '',
+      count: Number(taskCounts[type.id]) || 0,
+    }))
+    .sort((left, right) => Number(left.system) - Number(right.system) || right.count - left.count || left.name.localeCompare(right.name, 'zh'))
 }
 
 /**
@@ -330,7 +356,13 @@ export function buildTools(defineTool, config = {}) {
       // cold:true 只查冷档（P2）：冷档默认不参与召回，这是显式入口；cold 模式只读、不写盘。
       const coldMode = args.cold === true
       return withStoreLock(dataDir, () => {
-      const store = coldMode ? readColdStore(dataDir) : readStore(dataDir)
+      // P3-B（T1）：manifest 是只读路径入口；需要全量时再懒读，避免「命中簇也读全库」。
+      const manifest = coldMode ? null : readManifest(dataDir)
+      let fullStoreCache = null
+      const fullStore = () => {
+        if (fullStoreCache === null) fullStoreCache = coldMode ? readColdStore(dataDir) : readStore(dataDir)
+        return fullStoreCache
+      }
       const host = hostSessionOf(exec)
       const hostCwd = host.cwd !== '' ? host.cwd : (config.cwd || process.cwd())
       // 召回也要拿到当前会话：pending 只发本会话的，回填也只能结自己的账。
@@ -349,7 +381,7 @@ export function buildTools(defineTool, config = {}) {
       // 回填（0.13.0）：召回时顺手把上一条 pending 结掉，模型不必为判定新开一次调用。
       // cold 模式只读：不结账、不写盘（否则会把冷档子集当成整库写回去）。
       const verdictResults = !coldMode && Array.isArray(args.verdicts) && args.verdicts.length > 0
-        ? resolveVerdicts(store, args.verdicts, { sessionId, requireSession: config.autoBind !== false })
+        ? resolveVerdicts(fullStore(), args.verdicts, { sessionId, requireSession: config.autoBind !== false })
         : []
       // 技能优先：高确定技能命中时只返回技能本身，不再列具体经验。
       // 只拿还没全局注册的技能：注册过的交给 DSH 当普通技能用，经验库不再排序它
@@ -369,14 +401,65 @@ export function buildTools(defineTool, config = {}) {
         : (config.routing === 'shadow' ? 'shadow' : config.routing === 'off' ? 'off' : 'on')
       let clusterId
       if (args.cluster !== undefined && args.cluster !== null && String(args.cluster).trim() !== '') {
-        const type = findType(store.types, String(args.cluster))
+        const type = findType(manifest !== null ? manifest.types : fullStore().types, String(args.cluster))
         if (type === null) throw new Error(`没有这个簇：${String(args.cluster)}（用 exp_type list 看现有类型）`)
         clusterId = type.id
       }
       const recallLimit = Math.max(1, Math.min(8, Math.trunc(Number(args.limit) || Number(config.recallLimitDefault) || 3)))
+      const recentRequested = !coldMode && config.recent !== false
+      const recentAllSessions = config.autoBind === false
+      const sessionIdText = sessionId === undefined ? '' : String(sessionId)
+
+      /**
+       * 命中簇时只读「主簇 + 次簇(≥0.7×主) + 未分类」的分片，再走同一个 rankExperiences。
+       * 回退全量的条件（任一命中）：无 manifest / 冷档 / routing≠on / 有 pending / 有回写参数(mark|verdicts) /
+       * recent 需要跨全部会话却没有索引 / 路由 fallback / 收窄后不足 3 条（rankExperiences 此时本来就会退回全量 pool）。
+       * 红线：partial store 绝不交给 writeStore——写回必须等 task-6 的 writeTypeShards。
+       */
+      const canDownPush = manifest !== null && !coldMode && routing === 'on'
+        && verdictResults.length === 0
+        && args.mark !== true
+        && !(Array.isArray(manifest.pending) && manifest.pending.length > 0)
+        && !(recentRequested && recentAllSessions && sessionIdText === '')
+      let store = null
+      let recentRows = null
+      if (canDownPush) {
+        const route = clusterId !== undefined
+          ? { clusterId, candidates: [], fallback: false, score: 1 }
+          : routeCluster({ types: manifest.types, clusters: manifest.clusters }, String(args.intent || ''))
+        if (route !== null && route.fallback !== true && typeof route.clusterId === 'string' && route.clusterId !== '') {
+          const typeIds = new Set([String(route.clusterId), SYSTEM_TYPE.id])
+          const second = Array.isArray(route.candidates) ? route.candidates[1] : undefined
+          const secondUsable = second !== undefined && second !== null && String(second.clusterId || '') !== ''
+            && String(second.clusterId) !== String(route.clusterId)
+            && Number(second.score) >= Number(route.score) * 0.7
+          if (secondUsable) typeIds.add(String(second.clusterId))
+          const loaded = readShardRecordsOfTypes(dataDir, manifest, [...typeIds])
+          const visibleRows = loaded.records.filter((row) => row && !row.deleted_at && !row.superseded_by && !row.retired_at && row.verdict !== 'skipped')
+          const primaryRows = visibleRows.filter((row) => String(row.typeId) === String(route.clusterId) || String(row.typeId) === SYSTEM_TYPE.id)
+          const secondaryRows = secondUsable ? visibleRows.filter((row) => String(row.typeId) === String(second.clusterId)) : []
+          if (primaryRows.length + secondaryRows.length >= 3) {
+            store = { version: manifest.version, types: manifest.types, clusters: manifest.clusters, experiences: loaded.records }
+            if (recentRequested) {
+              if (sessionIdText === '' && !recentAllSessions) {
+                // recent 默认 fail-closed：没有会话就没有 recent，命中路径给空数组即可。
+                recentRows = []
+              } else {
+                const entries = (Array.isArray(manifest.recent) ? manifest.recent : [])
+                  .filter((entry) => entry !== null && typeof entry === 'object' && String(entry.id || '') !== ''
+                    && (sessionIdText === '' || String(entry.sessionId || '') === sessionIdText))
+                recentRows = readRecordsByIds(dataDir, manifest, entries.map((entry) => ({ id: String(entry.id), typeId: String(entry.typeId || SYSTEM_TYPE.id) })))
+              }
+            }
+          }
+        }
+      }
+      if (store === null) store = fullStore()
       // autoBind=false 是显式「不绑会话」模式（headless/脚本/运维）：发 recentAllSessions 拿全量。
       // 默认模式认不出会话时 recent 默认 fail-closed（store.js），绝不跨会话泄漏。
-      const result = rankExperiences(store, String(args.intent || ''), recallLimit, { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: !coldMode && config.recent !== false, recentAllSessions: config.autoBind === false, sessionId: coldMode ? '' : (sessionId || '') })
+      const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText }
+      if (Array.isArray(recentRows)) rankOptions.recentRows = recentRows
+      const result = rankExperiences(store, String(args.intent || ''), recallLimit, rankOptions)
       // 相似度低于 0.20 且判 weak：不展示噪声候选（无关任务时避免「1 条沾边候选」被当推荐）。
       if (result.weak === true && Number(result.topSimilarity || 0) < 0.2) result.candidates = []
       result.pendingSkills = pendingSkills
@@ -384,7 +467,11 @@ export function buildTools(defineTool, config = {}) {
       const pendingOut = coldMode
         ? { rows: [], skipped: [] }
         : pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
-      if (!coldMode && (verdictResults.some((item) => item.ok) || pendingOut.rows.length > 0 || pendingOut.skipped.length > 0)) writeStore(dataDir, store)
+      const writable = verdictResults.some((item) => item.ok) || pendingOut.rows.length > 0 || pendingOut.skipped.length > 0
+      if (!coldMode && writable) {
+        if (fullStoreCache === null) throw new Error('P3-B 内部错误：partial 读路径出现写回，拒绝把部分库写盘（partial store 不能交给 writeStore）')
+        writeStore(dataDir, fullStoreCache)
+      }
       const pending = config.pendingReceipt === false
         ? []
         : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item), edit: pendingEdit(item) }) }))
@@ -684,9 +771,50 @@ export function buildTools(defineTool, config = {}) {
     execute(args = {}) {
       const dataDir = dataDirOf()
       return withStoreLock(dataDir, () => {
-      const store = readStore(dataDir)
+      const manifest = readManifest(dataDir)
       const action = String(args.action || '').trim()
-      let result
+      // T4：list/create 只读 manifest（stats.tasksByType 提供唯一任务数），不加载全量经验。
+      // merge/delete/assign/rename 要动经验行或引用名，仍走全量（写路径等 task-6 的 writeTypeShards 能力）。
+      let catalogTypes = null
+      let result = null
+      if (manifest !== null) {
+        if (action === 'list') {
+          const types = typesFromManifest(manifest)
+          if (types !== null) {
+            catalogTypes = manifest.types
+            result = { action, types }
+          }
+        } else if (action === 'create') {
+          const typeStore = {
+            version: manifest.version,
+            types: (Array.isArray(manifest.types) ? manifest.types : []).map((type) => ({ ...type })),
+            experiences: [],
+          }
+          const type = createType(typeStore, args.name, args.typeDescription !== undefined ? args.typeDescription : args.description)
+          // 新类型是空簇：用 cluster.js 的同一套 ensureClusters 生成，别在 tools 里拼 cluster 结构。
+          const cluster = ensureClusters({ types: [type], experiences: [] })[0]
+          writeTypeShards(dataDir, manifest, {
+            types: typeStore.types,
+            clusters: [...(Array.isArray(manifest.clusters) ? manifest.clusters : []), cluster],
+            touchedTypeIds: [type.id],
+            rowsByType: { [type.id]: [] },
+          })
+          catalogTypes = typeStore.types
+          result = { action, created: type.name, typeId: type.id }
+        }
+      }
+      if (result !== null) {
+        logUsage(dataDir, {
+          tool: 'exp_type',
+          op: action,
+          target: String(args.name || args.id || args.newName || ''),
+        }, usageOptions)
+        result.typeCount = catalogTypes.filter((type) => type.system !== true && type.id !== 'ty_other').length
+        result.typeLimit = Math.max(1, Math.trunc(Number(config.maxTypes) || 24))
+        return result
+      }
+      // 回退：无 manifest / stats 缺 tasksByType / rename·merge·delete·assign —— 仍走全量。
+      const store = readStore(dataDir)
       if (action === 'list') {
         result = { action, types: listTypes(store) }
       } else if (action === 'create') {

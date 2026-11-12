@@ -14,8 +14,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { createEngine } from '../engine.js'
-import { listTypes, rankExperiences, readManifest, readStore, visibleExperiences } from '../store.js'
+import { createEngine, createTools } from '../engine.js'
+import { listTypes, rankExperiences, readManifest, readStore, visibleExperiences, writeStore } from '../store.js'
 import * as shard from '../shard-store.js'
 import { API_PREFIX, handleRequest } from '../../ui/shell.js'
 import { createLiveSource } from '../../ui/live.js'
@@ -46,11 +46,12 @@ const newDir = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'exp-p3b-')
 const hasApi = (name) => typeof shard[name] === 'function'
 const missingApis = (names) => names.filter((name) => !hasApi(name))
 
-/** P3-B 的召回用固定配置：路由 on、不绑会话（recent 取全量）、不瘦身，便于和全量 reference 对齐。 */
+/** P3-B 的召回用固定配置：路由 on、不瘦身；autoBind 保持默认（认不出会话时 recent fail-closed，
+ *  命中路径的下推条件才能成立；T1c 用 exec.agent.id 显式注入会话）。 */
 function makeEngine(dataDir) {
   return createEngine({
     dataDir,
-    config: { routing: 'on', autoBind: false, slimRecall: false, pendingReceipt: false },
+    config: { routing: 'on', slimRecall: false, pendingReceipt: false },
   })
 }
 
@@ -88,8 +89,9 @@ function smallRows() {
 }
 
 /** 与 exp_recall 内部完全相同的全量 reference（rankExperiences 在 readStore 全量结果上跑）。 */
-function referenceRecall(dataDir, intent, limit) {
+function referenceRecall(dataDir, intent, limit, options = {}) {
   const store = readStore(dataDir)
+  const sessionId = options.sessionId === undefined ? '' : String(options.sessionId)
   const result = rankExperiences(store, intent, limit, {
     routing: 'on',
     clusterId: undefined,
@@ -99,8 +101,8 @@ function referenceRecall(dataDir, intent, limit) {
     explicitLimit: true,
     rankBlend: true,
     recent: true,
-    recentAllSessions: true,
-    sessionId: '',
+    recentAllSessions: options.recentAllSessions === true,
+    sessionId,
   })
   // tools.js 在 weak + 低相似度时会把候选清空；reference 复刻同一后处理，保证同口径。
   if (result.weak === true && Number(result.topSimilarity || 0) < 0.2) result.candidates = []
@@ -236,13 +238,24 @@ await check('T1c 召回等价（recent 段存在时的默认路径）', () => {
   const dataDir = newDir()
   const engine = makeEngine(dataDir)
   seed(engine, normalRows())
+  // 造出「有会话的最近记录」：把 PPT 的 4 条挂到一个会话上，写回后 manifest.recent 就有索引。
+  const sessionId = 'sess-p3b'
+  const store = readStore(dataDir)
+  for (const row of store.experiences) {
+    if (row.typeId !== undefined && String(row.intent || '').includes('PPT')) row.sessionId = sessionId
+  }
+  writeStore(dataDir, store)
   if (!hasRecentIndex(dataDir)) {
-    return { skip: 'G5 recent 索引（manifest.recent / manifest.recentBySession / readRecentRows）——加索引后本用例自动跑；否则默认召回路径的 recent 会漏其它类型' }
+    return { skip: 'G5 recent 索引（manifest.recent / readManifest().recent）——加索引后本用例自动跑；否则默认召回路径的 recent 会漏其它类型' }
   }
   const intent = '给研学课 PPT 插一页'
-  const reference = referenceRecall(dataDir, intent, 5)
+  const reference = referenceRecall(dataDir, intent, 5, { sessionId })
   assert.ok(Array.isArray(reference.recent) && reference.recent.length > 0, '测试数据应产生 recent 段')
-  const tool = engine.recall({ intent, limit: 5 })
+  // 走真实工具入口，exec.agent.id 提供会话（engine.recall 不能传 exec，所以这里用 createTools）。
+  const tools = createTools({ dataDir, routing: 'on', slimRecall: false, pendingReceipt: false })
+  const recallTool = tools.find((tool) => tool.name === 'exp_recall')
+  assert.ok(recallTool !== undefined, '应有 exp_recall 工具')
+  const tool = recallTool.execute({ intent, limit: 5 }, { agent: { id: sessionId } })
   assert.deepEqual(candidateShape(tool), candidateShape(reference), 'recent 存在时候选仍必须与全量一致')
   assert.deepEqual((tool.recent || []).map((row) => row.id), reference.recent.map((row) => row.id), 'recent 段 id 序列必须与全量一致')
   return null
