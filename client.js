@@ -2564,7 +2564,6 @@ window.__ModuleLoader__.load({
               h('div', { className: 'eng-muted', style: { marginTop: 12, fontSize: 11 } }, '冷档条目只读：不可反馈、不可编辑、不可删除。')))))
     }
 
-    const GRAPH_THEMES = ['personal', 'dream', 'knowledge', 'emotion', 'spacetime', 'collective', 'inspiration']
     function lightenColor(color, amount = 0.55) {
       const text = String(color || '').trim()
       let r = 0
@@ -2733,65 +2732,12 @@ window.__ModuleLoader__.load({
       ctx.restore()
     }
 
-    function drawGraphShape(ctx, radius, theme) {
+    function drawGraphShape(ctx, radius) {
       if (radius <= 0.2) return
       ctx.beginPath()
-      if (theme === 'knowledge') {
-        for (let i = 0; i < 6; i += 1) {
-          const angle = (Math.PI / 3) * i - Math.PI / 6
-          const x = Math.cos(angle) * radius
-          const y = Math.sin(angle) * radius
-          if (i === 0) ctx.moveTo(x, y)
-          else ctx.lineTo(x, y)
-        }
-        ctx.closePath()
-        ctx.fill()
-        ctx.stroke()
-        return
-      }
-      if (theme === 'dream') {
-        ctx.ellipse(0, 0, radius * 1.35, radius * 0.72, 0, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-        return
-      }
-      if (theme === 'inspiration') {
-        for (let i = 0; i < 8; i += 1) {
-          const angle = (Math.PI / 4) * i
-          const length = i % 2 === 0 ? radius * 1.7 : radius * 0.62
-          const x = Math.cos(angle) * length
-          const y = Math.sin(angle) * length
-          if (i === 0) ctx.moveTo(x, y)
-          else ctx.lineTo(x, y)
-        }
-        ctx.closePath()
-        ctx.fill()
-        ctx.stroke()
-        return
-      }
-      if (theme === 'spacetime') {
-        ctx.arc(0, 0, radius, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-        ctx.beginPath()
-        ctx.moveTo(0, -radius * 1.9)
-        ctx.lineTo(0, radius * 1.9)
-        ctx.strokeStyle = 'rgba(255,255,255,.22)'
-        ctx.stroke()
-        return
-      }
       ctx.arc(0, 0, radius, 0, Math.PI * 2)
       ctx.fill()
       ctx.stroke()
-      if (theme === 'collective') {
-        ctx.beginPath()
-        ctx.arc(0, 0, radius * 1.7, 0, Math.PI * 2)
-        ctx.stroke()
-      } else if (theme === 'emotion') {
-        ctx.beginPath()
-        ctx.arc(radius * 1.35, -radius * 0.6, radius * 0.28, 0, Math.PI * 2)
-        ctx.fill()
-      }
     }
 
     /**
@@ -3040,7 +2986,6 @@ window.__ModuleLoader__.load({
         const canvas = canvasRef.current
         if (!canvas || !viewData) return undefined
         const ui = (settings.data && settings.data.ui) || {}
-        const theme = GRAPH_THEMES.includes(ui.graphTheme) ? ui.graphTheme : 'personal'
         const paletteKey = GRAPH_PALETTES[ui.graphPalette] ? ui.graphPalette : 'dsh'
         let palette = paletteKey === 'dsh'
           ? readDshGraphPalette(canvas)
@@ -3214,11 +3159,15 @@ window.__ModuleLoader__.load({
             const existing = store.nodes.get(node.id)
             if (existing) {
               existing.node = node
+              existing.targetX = shape.x
+              existing.targetY = shape.y
+              existing.targetZ = shape.z
               existing.targetWeight = Number(node.weight) || 0.3
               existing.targetAlpha = 1
             } else {
               store.nodes.set(node.id, {
                 node, x: shape.x, y: shape.y, z: shape.z,
+                targetX: shape.x, targetY: shape.y, targetZ: shape.z,
                 r: 0, alpha: 0, targetAlpha: 1,
                 currentWeight: 0.08, targetWeight: Number(node.weight) || 0.3,
                 phase: rand(`${node.id}p`) * Math.PI * 2, drift: 0.7 + rand(`${node.id}d`) * 0.8,
@@ -3346,6 +3295,11 @@ window.__ModuleLoader__.load({
         let frameCount = 0
         const draw = (now) => {
           frameCount += 1
+          if (frameCount % 30 === 0 && typeof window !== 'undefined') {
+            const elapsed = Math.max(1, now - (store.perfAt || now - 500))
+            store.perfAt = now
+            window.__engGraph = { nodes: store.nodes.size, edges: store.edges.size, fps: Math.round(30000 / elapsed), at: Date.now() }
+          }
           if (frameCount % 30 === 0 && paletteKey === 'dsh') palette = readDshGraphPalette(canvas)
           const dt = Math.min(0.05, (now - last) / 1000)
           last = now
@@ -3375,6 +3329,10 @@ window.__ModuleLoader__.load({
             ctx.fill()
           }
           for (const entry of store.nodes.values()) {
+            const move = Math.min(1, dt * 3)
+            if (Number.isFinite(entry.targetX)) entry.x += (entry.targetX - entry.x) * move
+            if (Number.isFinite(entry.targetY)) entry.y += (entry.targetY - entry.y) * move
+            if (Number.isFinite(entry.targetZ)) entry.z += (entry.targetZ - entry.z) * move
             entry.currentWeight += (entry.targetWeight - entry.currentWeight) * Math.min(1, dt * 4)
             entry.alpha += (entry.targetAlpha - entry.alpha) * Math.min(1, dt * 4)
             entry.r += (radiusOf(entry.node, entry.currentWeight) - entry.r) * Math.min(1, dt * 6)
@@ -3393,7 +3351,7 @@ window.__ModuleLoader__.load({
               if (edgeState.edge.target === focusId) neighbors.add(edgeState.edge.source)
             }
           }
-          const edgeList = [...store.edges.entries()].sort((left, right) => left[1].currentStrength - right[1].currentStrength)
+          const edgeList = store.edges
           for (const [key, edgeState] of edgeList) {
             edgeState.currentStrength += (edgeState.targetStrength - edgeState.currentStrength) * Math.min(1, dt * 3)
             const from = store.nodes.get(edgeState.edge.source)
@@ -3406,19 +3364,16 @@ window.__ModuleLoader__.load({
             const bright = focusId !== null && (edgeState.edge.source === focusId || edgeState.edge.target === focusId)
             const relatedEdge = focusId === null || bright
             ctx.globalAlpha = Math.min(1, (0.025 + strength * 0.32) * near * (bright ? 1.9 : 1)) * (relatedEdge ? 1 : 0.1)
-            const gradient = ctx.createLinearGradient(from.screenX, from.screenY, to.screenX, to.screenY)
             const isSuiteEdge = edgeState.edge.kind === 'suite'
-            gradient.addColorStop(0, isSuiteEdge ? (palette.highlight || palette.node) : (palette.nodeLight || palette.node))
-            gradient.addColorStop(1, isSuiteEdge ? (palette.glow || palette.node) : (palette.edge || palette.node))
-            ctx.strokeStyle = gradient
+            ctx.strokeStyle = isSuiteEdge ? (palette.glow || palette.node) : (palette.edge || palette.node)
             ctx.lineWidth = (0.2 + strength * (bright ? 2.4 : (isSuiteEdge ? 2.1 : 1.7))) * near
-            ctx.shadowBlur = bloom ? (4 + strength * 10) * near : 0
+            ctx.shadowBlur = bloom && bright ? (4 + strength * 10) * near : 0
             ctx.shadowColor = edgeState.edge.kind === 'derived' ? palette.node2 : palette.glow
             ctx.beginPath()
             ctx.moveTo(from.screenX, from.screenY)
             ctx.lineTo(to.screenX, to.screenY)
             ctx.stroke()
-            if (strength > 0.12) {
+            if (bright && strength > 0.12) {
               for (let index = 0; index < edgeState.particles.length; index += 1) {
                 edgeState.particles[index] = (edgeState.particles[index] + dt * (0.06 + strength * 0.5)) % 1
                 const progress = edgeState.particles[index]
@@ -3432,9 +3387,11 @@ window.__ModuleLoader__.load({
               }
             }
           }
+          ctx.shadowBlur = 0
           const ordered = [...store.nodes.values()].sort((left, right) => right.depth - left.depth)
           for (const entry of ordered) {
             if (entry.alpha <= 0.01) { if (entry.targetAlpha === 0) store.nodes.delete(entry.node.id); continue }
+            if (entry.screenX < -60 || entry.screenX > width + 60 || entry.screenY < -60 || entry.screenY > height + 60) continue
             const node = entry.node
             const isSelected = store.selected !== null && store.selected === node.id
             // 三类节点分开取色：经验=主色、类型=第二停靠点、技能=高亮色。
@@ -3460,6 +3417,15 @@ window.__ModuleLoader__.load({
               ctx.shadowBlur = 0
               ctx.shadowColor = 'transparent'
               ctx.scale(breathing, breathing)
+              // L3：缩到 1px 左右只画实心点，不建渐变/光晕/星芒。
+              if (screenRadius <= 1.1) {
+                ctx.fillStyle = color
+                ctx.beginPath()
+                ctx.arc(0, 0, Math.max(0.5, screenRadius), 0, Math.PI * 2)
+                ctx.fill()
+                ctx.restore()
+                return
+              }
               // 恒星感 = 白热星心 + 本体色 + 十字星芒 + 很淡的外晕。
               // 之前外晕太浓太大、星心用中间调，叠在一起就成一团发霉的污渍。
               const glowColor = palette.glow || color
@@ -3490,7 +3456,7 @@ window.__ModuleLoader__.load({
               ctx.fillStyle = core
               ctx.strokeStyle = withAlpha(palette.highlight || color, 0.85)
               ctx.lineWidth = isSelected ? 1.6 : 0.6
-              drawGraphShape(ctx, screenRadius, theme)
+              drawGraphShape(ctx, screenRadius)
               if (screenRadius > 1.6) {
                 // 星心那一点高光：整颗星最亮的位置，定出「光源在中心」
                 ctx.fillStyle = withAlpha(hot, 0.95)
@@ -3527,6 +3493,33 @@ window.__ModuleLoader__.load({
               ctx.stroke()
               ctx.restore()
             }
+          }
+          const labelled = new Set()
+          for (const id of [store.selected, store.hovered]) {
+            if (!id || labelled.has(id)) continue
+            const entry = store.nodes.get(id)
+            if (!entry || entry.alpha < 0.1) continue
+            labelled.add(id)
+            const raw = String(entry.node.label || entry.node.id || '')
+            if (raw === '') continue
+            const label = raw.length > 28 ? `${raw.slice(0, 27)}…` : raw
+            ctx.font = '11px ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif'
+            const textWidth = ctx.measureText(label).width
+            const x = Math.max(6, Math.min(width - textWidth - 20, entry.screenX + Math.max(8, entry.r * entry.screenF) + 6))
+            const y = Math.max(6, Math.min(height - 30, entry.screenY - 10))
+            ctx.save()
+            ctx.globalAlpha = 0.94
+            ctx.fillStyle = palette.dark ? 'rgba(10, 14, 24, .86)' : 'rgba(255, 255, 255, .94)'
+            ctx.strokeStyle = palette.dark ? 'rgba(255, 255, 255, .18)' : 'rgba(15, 23, 42, .14)'
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, textWidth + 14, 20, 6)
+            else ctx.rect(x, y, textWidth + 14, 20)
+            ctx.fill()
+            ctx.stroke()
+            ctx.fillStyle = palette.dark ? '#f1f5f9' : '#0f172a'
+            ctx.fillText(label, x + 7, y + 14)
+            ctx.restore()
           }
           ctx.globalAlpha = 1
           ctx.shadowBlur = 0
