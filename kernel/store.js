@@ -24,11 +24,14 @@ import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './clu
 import { pendingBrief } from './brief.js'
 import { resolveEngramDataDir } from './settings.js'
 import {
+  AVG_RECORD_BYTES,
+  CACHE_MAX_BYTES,
   buildManifest,
   compactStore,
   hasShardFiles,
   manifestPath,
   migrateToShards,
+  onDataDirWritten,
   readColdRecords,
   readJsonFile,
   readManifestFile,
@@ -36,6 +39,7 @@ import {
   scanShards,
   shardsMismatch,
   storageBytes,
+  storageFingerprint,
   writeManifest,
   writeShards,
 } from './shard-store.js'
@@ -428,8 +432,18 @@ export function readManifest(dataDir) {
  *
  * 两条路径共用 `normalizeStore`，所以迁移前后逐字段等价。
  * 读路径只在 manifest 缓存过期/损坏时写一次 manifest（自愈），绝不迁移、不改分片。
+ *
+ * @param {string} dataDir
+ * @param {{cache?: boolean, cacheMaxBytes?: number}} [options]
+ *        `cache:true` 才启用读缓存（**只给只读调用方**，见 `readStoreCached` 的说明）；
+ *        默认不传 = 现行为，每次全量解析、返回可自由修改的对象。
  */
-export function readStore(dataDir) {
+export function readStore(dataDir, options = {}) {
+  if (options !== null && typeof options === 'object' && options.cache === true) return readStoreCached(dataDir, options)
+  return readStoreUncached(dataDir)
+}
+
+function readStoreUncached(dataDir) {
   const manifest = readManifest(dataDir)
   let store
   if (manifest !== null) {
@@ -450,6 +464,93 @@ export function readStore(dataDir) {
   }
   // 簇是派生视图：每次读都从 types + 可见经验重算；manifest.clusters 只是给提示段/路由用的缓存。
   ensureClusters(store)
+  return store
+}
+
+/**
+ * 可选读缓存（§4.8 / task-7）：`readStore(dataDir, { cache: true })` 才启用，默认关闭。
+ *
+ * 背景：分片后一次 `readStore` 要 open+parse ≤50 个文件再重算簇；10x 库实测是单文件基线的
+ * 1.27×/1.70×/1.76×。命中时只花一串 stat 的指纹钱（~0.2 ms），跳掉 4.4 MB 的 parse。
+ *
+ * 调用方怎么用（**只读路径**）：
+ *   const store = readStore(dataDir, { cache: true })   // engine.snapshot / 控制台状态接口
+ *
+ * ⚠️ 写路径（`tools.js`、exp_record / exp_feedback / 任何「读—改—写」）**必须不传 cache**：
+ * 缓存对象是冻结的，改不动；更关键的是「读旧对象 → 改 → 写回」会把别人的更新覆盖掉。
+ *
+ * 键：`storageFingerprint`（manifest + 每个分片/冷档的 `mtimeNs:size:ino`）。
+ * 失效：`writeManifest` 末尾的通知（覆盖 writeStore / writeTypeShards / rebuildManifest / 迁移，
+ * 同进程立刻一致）；其它进程的写盘靠指纹变化。
+ * 淘汰：LRU，上限 `CACHE_MAX_BYTES`（32 MiB）。
+ * 返回对象被**深冻结**：缓存与调用方共享同一份对象，冻结比每次深拷贝便宜两个数量级；
+ * 任何就地修改都会在严格模式下抛 TypeError（而不是悄悄把缓存写脏）。
+ */
+const STORE_READ_CACHE = new Map()
+let storeReadCacheBytes = 0
+
+function deepFreeze(value, seen = new Set()) {
+  if (value === null || typeof value !== 'object' || seen.has(value)) return value
+  seen.add(value)
+  for (const key of Object.keys(value)) deepFreeze(value[key], seen)
+  return Object.freeze(value)
+}
+
+/** 清掉某个 dataDir 的读缓存；不传参数清全部（测试 / 运维用）。 */
+export function clearStoreReadCache(dataDir) {
+  if (dataDir === undefined || dataDir === null || dataDir === '') {
+    STORE_READ_CACHE.clear()
+    storeReadCacheBytes = 0
+    return
+  }
+  const key = path.resolve(String(dataDir))
+  const entry = STORE_READ_CACHE.get(key)
+  if (entry === undefined) return
+  STORE_READ_CACHE.delete(key)
+  storeReadCacheBytes -= entry.bytes
+}
+
+/** 读缓存诊断：条数与估算占用字节（测试 / 控制台可见）。 */
+export function readStoreCacheInfo() {
+  return { entries: STORE_READ_CACHE.size, bytes: storeReadCacheBytes }
+}
+
+// 任一次 manifest 落盘（含 P3 的 writeTypeShards、迁移、自愈重建）后，同进程读缓存立刻失效。
+onDataDirWritten((dataDir) => clearStoreReadCache(dataDir))
+
+function readStoreCached(dataDir, options = {}) {
+  const key = path.resolve(String(dataDir || ''))
+  const maxBytes = Number.isFinite(Number(options.cacheMaxBytes))
+    ? Math.max(0, Number(options.cacheMaxBytes))
+    : CACHE_MAX_BYTES
+  const fingerprint = storageFingerprint(key)
+  const hit = STORE_READ_CACHE.get(key)
+  if (hit !== undefined && hit.fingerprint === fingerprint) {
+    // LRU：命中也刷新位置（Map 插入顺序即 LRU 顺序）。
+    STORE_READ_CACHE.delete(key)
+    STORE_READ_CACHE.set(key, hit)
+    return hit.store
+  }
+  const store = deepFreeze(readStoreUncached(key))
+  // 读的过程中 manifest 可能被自愈重建（写盘）——以读完后的指纹为准，否则下一次又白读一遍。
+  const freshFingerprint = storageFingerprint(key)
+  // 内存占用：分片库用热档字节数；未迁移的老库没有 manifest/分片，得按记录数估（否则永远 0、不淘汰）。
+  const bytes = Math.max(
+    storageBytes(key),
+    Array.isArray(store.experiences) ? store.experiences.length * AVG_RECORD_BYTES : 0,
+  )
+  if (hit !== undefined) {
+    STORE_READ_CACHE.delete(key)
+    storeReadCacheBytes -= hit.bytes
+  }
+  STORE_READ_CACHE.set(key, { fingerprint: freshFingerprint, store, bytes })
+  storeReadCacheBytes += bytes
+  while (storeReadCacheBytes > maxBytes && STORE_READ_CACHE.size > 1) {
+    const oldestKey = STORE_READ_CACHE.keys().next().value
+    const removed = STORE_READ_CACHE.get(oldestKey)
+    STORE_READ_CACHE.delete(oldestKey)
+    storeReadCacheBytes -= removed.bytes
+  }
   return store
 }
 

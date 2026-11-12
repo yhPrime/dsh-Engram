@@ -823,12 +823,70 @@ export function buildManifest(store, buckets, previous = null, options = {}) {
   return downsampleManifest(manifest)
 }
 
+/**
+ * 写盘通知（task-7）：`writeManifest` 是「一次写盘收尾」的唯一入口，写完就通知监听者。
+ * store.js 在这里挂读缓存失效（`onDataDirWritten` → `clearStoreReadCache`），
+ * 这样 writeStore / writeTypeShards / rebuildManifest / 迁移 全都自动覆盖，不用各写一遍。
+ * 用登记表而不是直接 import store.js，是为了避免 store ↔ shard-store 循环依赖。
+ */
+const writeNotifiers = new Set()
+
+export function onDataDirWritten(listener) {
+  if (typeof listener !== 'function') return () => {}
+  writeNotifiers.add(listener)
+  return () => writeNotifiers.delete(listener)
+}
+
+function notifyWritten(dataDir) {
+  for (const listener of writeNotifiers) {
+    try {
+      listener(dataDir)
+    } catch {
+      // 监听者自己的问题，不影响落盘结果
+    }
+  }
+}
+
 /** 写 manifest（永远最后写：读者看到 manifest 就说明数据已就位）。 */
 export function writeManifest(dataDir, manifest) {
   const file = manifestPath(dataDir)
   const text = `${JSON.stringify(manifest, null, 2)}\n`
   writeFileAtomic(file, text)
+  notifyWritten(dataDir)
   return { file, bytes: Buffer.byteLength(text, 'utf8') }
+}
+
+/**
+ * 读缓存指纹（task-7 / §4.8）：manifest + 旧单文件 + 每个 `buckets|cold` 文件的
+ * `mtimeNs:size:ino`。分片后 `readStore` 要 open+parse ≤50 个文件（4.4 MB 量级），
+ * 而指纹只是一串 stat（~0.2 ms）——指纹不变就直接用缓存对象。
+ *
+ * 写盘必然改这些文件的 mtimeNs/size/ino，所以 P3 直接调 `writeTypeShards` 也不会让缓存读到旧数据；
+ * `writeManifest` 末尾另有主动失效通知（同进程立刻一致）。
+ */
+export function storageFingerprint(dataDir) {
+  const dir = String(dataDir || '')
+  const parts = []
+  const statPart = (label, file) => {
+    try {
+      const stat = fs.statSync(file, { bigint: true })
+      parts.push(`${label}:${stat.mtimeNs}:${stat.size}:${stat.ino}`)
+    } catch {
+      parts.push(`${label}:-`)
+    }
+  }
+  statPart('m', manifestPath(dir))
+  statPart('l', path.join(dir, LEGACY_SOURCE_FILE))
+  for (const [label, sub] of [['b', bucketsPath(dir)], ['c', coldPath(dir)]]) {
+    let names = []
+    try {
+      names = fs.readdirSync(sub).filter((name) => name.endsWith('.jsonl')).sort()
+    } catch {
+      names = []
+    }
+    for (const name of names) statPart(`${label}/${name}`, path.join(sub, name))
+  }
+  return parts.join('|')
 }
 
 /**
