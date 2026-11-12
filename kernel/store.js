@@ -1,5 +1,9 @@
 /**
- * Provider 存储与语义：一个 JSON 文件 = 一个「经验库」空间。
+ * 存储与语义：一个目录 = 一个「经验库」空间。
+ *
+ * 0.14.0 起落盘是分片布局（见 `shard-store.js`）：`manifest.json` + `buckets/<typeId>.<k>.jsonl`，
+ * 旧单文件 `exp-lib.json` 在第一次写盘时一次性迁移为 `exp-lib.legacy.json`（只读，回滚用）。
+ * 对外仍是一个聚合后的 `{version, types, experiences, clusters}`——读写签名与语义不变。
  *
  * 与 Source 方案的 store 不同点：
  *  - 写入是 upsert：重复就地更新、近似替换写新条并标记旧条 superseded_by、其余追加；
@@ -19,6 +23,20 @@ import { listSkillsCached } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { pendingBrief } from './brief.js'
 import { resolveEngramDataDir } from './settings.js'
+import {
+  buildManifest,
+  hasShardFiles,
+  migrateToShards,
+  readJsonFile,
+  readManifestFile,
+  readShardRecords,
+  scanShards,
+  shardsMismatch,
+  storageBytes,
+  storageSignature,
+  writeManifest,
+  writeShards,
+} from './shard-store.js'
 
 /** 只有系统兜底类型；业务类型不再预设，由模型在记录时按需创建（带防膨胀限制）。 */
 export const SYSTEM_TYPE = Object.freeze({
@@ -255,89 +273,180 @@ export function storeFile(dataDir) {
   return path.join(dataDir, FILE_NAME)
 }
 
-export function readStore(dataDir) {
-  const file = storeFile(dataDir)
-  let store
-  let raw = null
-  try {
-    raw = JSON.parse(fs.readFileSync(file, 'utf8'))
-  } catch (error) {
-    // 并发写/读者占用会造成瞬时读失败：重试；仍读不出就抛错。
-    // 绝不静默返回空库——空快照被未加锁的读改写路径写回，会把整库清空。
-    if (error && error.code === 'ENOENT') {
-      raw = null
+/** 空库（首次运行）：只有系统兜底类型。 */
+function emptyStore() {
+  return { version: 1, types: [{ ...SYSTEM_TYPE }], experiences: [] }
+}
+
+/**
+ * 单一归一化：旧单文件和分片聚合两条读路径都走这一份。
+ * 所以「迁移前后逐字段等价」是结构性保证——两条路不会各算一套。
+ */
+function normalizeStore(raw) {
+  // 结构损坏不能静默降级成空库：空快照被下一次写回会覆盖原数据（对抗测试实测丢 2 条）。
+  if (raw.experiences !== undefined && raw.experiences !== null && !Array.isArray(raw.experiences)) {
+    throw new Error(`经验库结构损坏：experiences 应为数组，实际是 ${typeof raw.experiences}`)
+  }
+  if (raw.types !== undefined && raw.types !== null && !Array.isArray(raw.types)) {
+    throw new Error(`经验库结构损坏：types 应为数组，实际是 ${typeof raw.types}`)
+  }
+  const rawTypes = Array.isArray(raw.types)
+    ? raw.types.filter((type) => type && typeof type === 'object' && !Array.isArray(type) && typeof type.id === 'string' && type.id !== '')
+    : []
+  const types = (rawTypes.length > 0 ? rawTypes : [{ ...SYSTEM_TYPE }]).map((type) => (type.id === SYSTEM_TYPE.id ? { ...type, system: true } : type))
+  if (!types.some((type) => type.id === SYSTEM_TYPE.id)) types.push({ ...SYSTEM_TYPE })
+  const experiences = Array.isArray(raw.experiences)
+    ? raw.experiences.filter((item) => item && typeof item === 'object' && !Array.isArray(item))
+    : []
+  // typeId 悬空（types 丢失/被删）：读时归「未分类」，别让计数/召回读到幽灵类型。
+  const typeIds = new Set(types.map((type) => type.id))
+  for (const item of experiences) {
+    if (!typeIds.has(item.typeId)) {
+      item.typeId = SYSTEM_TYPE.id
+      item.typeName = SYSTEM_TYPE.name
+    }
+  }
+  // 旧数据迁移：GOutcome 缺失时按 outcome 基准补上；有反馈日志就以日志重放为准，
+  // 让「G 与 feedback 计数」读到的是同一份真相（日志封顶 20 条）。
+  for (const item of experiences) {
+    const log = trimFeedbackLog(item.feedback_log)
+    const signalCount = log.filter((event) => event && FEEDBACK_RESULTS[event.result] !== 0).length
+    if (signalCount > 0) {
+      // 有信号事件：基准由 outcome 决定，G 由日志重放（单一真相）。
+      item.feedback_log = log
+      item.GOutcome = round4(scoreOf(item.outcome))
+      item.G = replayFeedback(item.GOutcome, log)
+      item.GSource = 'feedback'
+      const counts = { helped: 0, hurt: 0, neutral: 0 }
+      for (const event of log) if (counts[event.result] !== undefined) counts[event.result] += 1
+      const last = log[log.length - 1]
+      const previous = item.feedback !== null && typeof item.feedback === 'object' ? item.feedback : null
+      item.feedback = previous !== null
+        ? { ...previous, lastAt: last.at, lastResult: last.result }
+        : { ...counts, lastAt: last.at, lastResult: last.result }
     } else {
-      for (let attempt = 0; attempt < 10 && raw === null; attempt += 1) {
-        sleepSync(20)
-        try {
-          raw = JSON.parse(fs.readFileSync(file, 'utf8'))
-        } catch {
-          // 继续重试
-        }
+      // 没有信号事件（无日志 / 只有 neutral / 历史 G 无法还原）：保持原 G，
+      // 只在缺 GOutcome 时用它补基准；绝不把 1 静默读成 0.8（2026-11-07 验收）。
+      if (item.GOutcome === undefined || item.GOutcome === null) {
+        item.GOutcome = Number.isFinite(Number(item.G)) ? round4(Number(item.G)) : round4(scoreOf(item.outcome))
       }
-      if (raw === null) {
-        throw new Error(`经验库读取失败（文件可能正被写入）：${error && error.message ? error.message : error}`)
-      }
+      item.G = item.GOutcome
+      item.GSource = 'outcome'
+      if (log.length > 0) item.feedback_log = log
     }
   }
-  if (raw === null) {
-    store = { version: 1, types: [{ ...SYSTEM_TYPE }], experiences: [] }
+  return { version: Number(raw.version) || 1, types, experiences }
+}
+
+/** 从记录反推类型目录：每行分片都带 typeId/typeName，所以 manifest.types 只是缓存。 */
+function typesFromRecords(records, fallbackTypes) {
+  const byId = new Map()
+  if (Array.isArray(fallbackTypes)) {
+    for (const type of fallbackTypes) {
+      if (type && typeof type === 'object' && typeof type.id === 'string' && type.id !== '') byId.set(type.id, { ...type })
+    }
+  }
+  const system = byId.get(SYSTEM_TYPE.id)
+  byId.set(SYSTEM_TYPE.id, system !== undefined ? { ...system, system: true } : { ...SYSTEM_TYPE })
+  for (const row of records) {
+    const id = String(row.typeId || '')
+    if (id === '' || byId.has(id)) continue
+    byId.set(id, { id, name: String(row.typeName || id), description: '', system: false, source: 'rebuilt' })
+  }
+  return [...byId.values()]
+}
+
+/**
+ * 重建 manifest（D1，2026-11-12）：**manifest 只是可重建缓存，事实源只有 buckets/cold**。
+ *
+ * 为什么不把 manifest 当事实源：每次记录都会重写它，两台设备并发写时
+ * `buckets` 各自追加（JSONL 行级 merge 干净）而 manifest 整文件冲突。
+ * 让冲突无害的做法就是——Git 取哪一边都行，下次读走这里重建。
+ *
+ * @param {string} dataDir
+ * @param {{version?: number, types?: object[], migratedFrom?: string}} [options]
+ *        有可解析的旧 manifest 时把 types/migratedFrom 带进来：类型描述这类元数据只在
+ *        manifest 里有，重建时能救回来就别丢。
+ * @returns {object} 重建出的 manifest
+ */
+export function rebuildManifest(dataDir, options = {}) {
+  const scan = scanShards(dataDir)
+  const store = normalizeStore({
+    version: Number(options.version) || 1,
+    types: typesFromRecords(scan.records, options.types),
+    experiences: scan.records,
+  })
+  ensureClusters(store)
+  const previous = {
+    cold: scan.cold,
+    ...(typeof options.migratedFrom === 'string' && options.migratedFrom !== '' ? { migratedFrom: options.migratedFrom } : {}),
+  }
+  const manifest = buildManifest(store, scan.buckets, previous)
+  writeManifest(dataDir, manifest)
+  clearHintCache(dataDir)
+  return manifest
+}
+
+/**
+ * 读 manifest（带自愈）。返回 null 只表示「这库里还没有分片」，此时读走旧单文件。
+ *
+ * 自愈触发条件（都不会抛错、也不会把库读空）：
+ *  - manifest 缺失但分片在（缓存丢了 / 刚合并过）；
+ *  - manifest 解析失败；
+ *  - manifest 与磁盘对不上（分片文件集合或字节数变了）。
+ * 重建只改 manifest，分片一个字节都不动。
+ */
+export function readManifest(dataDir) {
+  let manifest = null
+  let broken = false
+  try {
+    manifest = readManifestFile(dataDir)
+  } catch {
+    broken = true
+  }
+  const sharded = hasShardFiles(dataDir)
+  if (!broken && manifest !== null && !shardsMismatch(dataDir, manifest)) return manifest
+  // 没有分片可参考：要么是还没迁移的老库（有 exp-lib.json），要么本来就是空库。
+  if (manifest === null && !sharded) return null
+  if (!sharded && fs.existsSync(storeFile(dataDir))) return null
+  // 事实源在分片里：重建缓存。类型元数据只在 manifest 里有，能救就救。
+  return rebuildManifest(dataDir, {
+    version: manifest === null ? 1 : manifest.version,
+    types: manifest === null ? undefined : manifest.types,
+    migratedFrom: manifest === null ? '' : (manifest.migratedFrom || ''),
+  })
+}
+
+/**
+ * 读经验库（对外签名与返回语义不变）：永远返回聚合后的 `{version, types, experiences, clusters}`。
+ *
+ * 存储形态两选一，`manifest.json` 是唯一入口：
+ *  - 有 manifest（或分片）→ 读全部分片再聚合（0.14.0 的分片布局）；
+ *  - 没有 → 读旧单文件 `exp-lib.json`（升级前的老库）。
+ *
+ * 两条路径共用 `normalizeStore`，所以迁移前后逐字段等价。
+ * 读路径只在 manifest 缓存过期/损坏时写一次 manifest（自愈），绝不迁移、不改分片。
+ */
+export function readStore(dataDir) {
+  const manifest = readManifest(dataDir)
+  let store
+  if (manifest !== null) {
+    const records = readShardRecords(dataDir, manifest)
+    store = normalizeStore({ version: manifest.version, types: manifest.types, experiences: records })
+    const declared = manifest.buckets.reduce((sum, bucket) => sum + (Number(bucket.count) || 0), 0)
+    if (declared !== records.length) {
+      // 条数与分片不符（并发合并 / 半写）：缓存自愈；已读到的记录照常返回，不丢数据。
+      try {
+        rebuildManifest(dataDir, { version: manifest.version, types: manifest.types, migratedFrom: manifest.migratedFrom || '' })
+      } catch {
+        // 重建失败不影响本次读；下次写盘会覆盖 manifest。
+      }
+    }
   } else {
-    // 结构损坏不能静默降级成空库：空快照被下一次写回会覆盖原数据（对抗测试实测丢 2 条）。
-    if (raw.experiences !== undefined && raw.experiences !== null && !Array.isArray(raw.experiences)) {
-      throw new Error(`经验库结构损坏：experiences 应为数组，实际是 ${typeof raw.experiences}`)
-    }
-    if (raw.types !== undefined && raw.types !== null && !Array.isArray(raw.types)) {
-      throw new Error(`经验库结构损坏：types 应为数组，实际是 ${typeof raw.types}`)
-    }
-    const rawTypes = Array.isArray(raw.types)
-      ? raw.types.filter((type) => type && typeof type === 'object' && !Array.isArray(type) && typeof type.id === 'string' && type.id !== '')
-      : []
-    const types = (rawTypes.length > 0 ? rawTypes : [{ ...SYSTEM_TYPE }]).map((type) => (type.id === SYSTEM_TYPE.id ? { ...type, system: true } : type))
-    if (!types.some((type) => type.id === SYSTEM_TYPE.id)) types.push({ ...SYSTEM_TYPE })
-    const experiences = Array.isArray(raw.experiences)
-      ? raw.experiences.filter((item) => item && typeof item === 'object' && !Array.isArray(item))
-      : []
-    // typeId 悬空（types 丢失/被删）：读时归「未分类」，别让计数/召回读到幽灵类型。
-    const typeIds = new Set(types.map((type) => type.id))
-    for (const item of experiences) {
-      if (!typeIds.has(item.typeId)) {
-        item.typeId = SYSTEM_TYPE.id
-        item.typeName = SYSTEM_TYPE.name
-      }
-    }
-    // 旧数据迁移：GOutcome 缺失时按 outcome 基准补上；有反馈日志就以日志重放为准，
-    // 让「G 与 feedback 计数」读到的是同一份真相（日志封顶 20 条）。
-    for (const item of experiences) {
-      const log = trimFeedbackLog(item.feedback_log)
-      const signalCount = log.filter((event) => event && FEEDBACK_RESULTS[event.result] !== 0).length
-      if (signalCount > 0) {
-        // 有信号事件：基准由 outcome 决定，G 由日志重放（单一真相）。
-        item.feedback_log = log
-        item.GOutcome = round4(scoreOf(item.outcome))
-        item.G = replayFeedback(item.GOutcome, log)
-        item.GSource = 'feedback'
-        const counts = { helped: 0, hurt: 0, neutral: 0 }
-        for (const event of log) if (counts[event.result] !== undefined) counts[event.result] += 1
-        const last = log[log.length - 1]
-        const previous = item.feedback !== null && typeof item.feedback === 'object' ? item.feedback : null
-        item.feedback = previous !== null
-          ? { ...previous, lastAt: last.at, lastResult: last.result }
-          : { ...counts, lastAt: last.at, lastResult: last.result }
-      } else {
-        // 没有信号事件（无日志 / 只有 neutral / 历史 G 无法还原）：保持原 G，
-        // 只在缺 GOutcome 时用它补基准；绝不把 1 静默读成 0.8（2026-11-07 验收）。
-        if (item.GOutcome === undefined || item.GOutcome === null) {
-          item.GOutcome = Number.isFinite(Number(item.G)) ? round4(Number(item.G)) : round4(scoreOf(item.outcome))
-        }
-        item.G = item.GOutcome
-        item.GSource = 'outcome'
-        if (log.length > 0) item.feedback_log = log
-      }
-    }
-    store = { version: Number(raw.version) || 1, types, experiences }
+    const raw = readJsonFile(storeFile(dataDir), '经验库')
+    store = raw === null ? emptyStore() : normalizeStore(raw)
   }
-  // 簇是派生视图：每次读都从 types + 可见经验重算，不落盘（writeStore 只写固定字段）。
+  // 簇是派生视图：每次读都从 types + 可见经验重算；manifest.clusters 只是给提示段/路由用的缓存。
   ensureClusters(store)
   return store
 }
@@ -354,20 +463,15 @@ export function readStore(dataDir) {
 const HINT_STORE_TTL_MS = 60000
 const hintStoreCache = new Map()
 
-/** 文件指纹：mtime + 大小 + inode。任何一次落盘都会让它变，不靠猜。 */
-function hintFileSignature(file) {
-  try {
-    const st = fs.statSync(file)
-    return `${st.mtimeMs}:${st.size}:${st.ino}`
-  } catch {
-    return 'missing'
-  }
+/** 文件指纹：manifest + 旧库 + 全部分片/冷档的 mtime+size。任何一次落盘都会让它变，不靠猜。 */
+function hintFileSignature(dataDir) {
+  return storageSignature(dataDir)
 }
 
 function readStoreForHint(dataDir) {
   const key = path.resolve(String(dataDir || ''))
   const now = Date.now()
-  const sig = hintFileSignature(storeFile(key))
+  const sig = hintFileSignature(key)
   const hit = hintStoreCache.get(key)
   if (hit !== undefined && hit.sig === sig && now - hit.at < HINT_STORE_TTL_MS) return hit.store
   const store = readStore(dataDir)
@@ -446,47 +550,56 @@ function cleanupStaleTempFiles(dir, base) {
   }
 }
 
+/**
+ * 一次性迁移（幂等）：没有 manifest 且有旧单文件时，把旧库改成分片布局。
+ *
+ * 顺序（计划书 §4.6）：读旧库 → 写分片 → 写 manifest → 把 exp-lib.json 改名为 legacy。
+ * 任一步失败：`exp-lib.json` 原样保留、不写 manifest、抛错（**绝不静默返回空库再写回**）。
+ * 读路径不迁移，所以本函数只会由第一次写盘或显式调用触发；连续调用第二次不写任何文件。
+ * @returns {{migrated: boolean, reason?: string, records?: number, types?: number, buckets?: number}}
+ */
+export function migrateStore(dataDir) {
+  return withStoreLock(dataDir, () => {
+    if (readManifest(dataDir) !== null) return { migrated: false, reason: 'manifest-exists' }
+    const raw = readJsonFile(storeFile(dataDir), '经验库')
+    if (raw === null) return { migrated: false, reason: 'no-legacy' }
+    const store = normalizeStore(raw)
+    ensureClusters(store)
+    const out = migrateToShards(dataDir, store)
+    clearHintCache(dataDir)
+    return { migrated: true, records: store.experiences.length, types: store.types.length, buckets: out.buckets }
+  })
+}
+
+/**
+ * 写经验库（对外签名与返回语义不变）：分片布局 —— 全部分片 + manifest。
+ *
+ * 首次写盘时若只有旧单文件，先做一次性迁移（失败就抛错，不会把空快照写回去）。
+ * P1 每次写仍重写全部分片（先保行为等价）；写入局部性在 P2 做。
+ */
 export function writeStore(dataDir, store, options = {}) {
   if (options.locked !== true && !heldLocks.has(path.resolve(String(dataDir || '')))) {
     return withStoreLock(dataDir, () => writeStore(dataDir, store, { ...options, locked: true }))
   }
   const file = storeFile(dataDir)
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  const temp = `${file}.${process.pid}.${Date.now()}.tmp`
+  let manifest = readManifest(dataDir)
+  if (manifest === null && fs.existsSync(file)) {
+    migrateStore(dataDir)
+    manifest = readManifest(dataDir)
+  }
   const payload = {
     version: 1,
     updated_at: new Date().toISOString(),
     types: Array.isArray(store.types) && store.types.length > 0 ? store.types : [{ ...SYSTEM_TYPE }],
     experiences: Array.isArray(store.experiences) ? store.experiences : [],
   }
-  try {
-    fs.writeFileSync(temp, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
-    // Windows 上 rename 覆盖会被并发读者打断（EPERM/EBUSY）：重试；仍失败就抛错。
-    // 绝不退化成 copyFile/直接覆盖——那会让读者读到半截/空库，进而可能把整库写空。
-    let renamed = false
-    let lastError = null
-    for (let attempt = 0; attempt < 20 && !renamed; attempt += 1) {
-      try {
-        fs.renameSync(temp, file)
-        renamed = true
-      } catch (error) {
-        lastError = error
-        if (error && (error.code === 'EPERM' || error.code === 'EBUSY' || error.code === 'EACCES')) {
-          sleepSync(25)
-          continue
-        }
-        throw error
-      }
-    }
-    if (!renamed) throw new Error(`经验库写入被占用（rename 重试 20 次仍失败）：${lastError && lastError.message ? lastError.message : String(lastError)}`)
-    cleanupStaleTempFiles(path.dirname(file), path.basename(file))
-  } finally {
-    try {
-      fs.unlinkSync(temp)
-    } catch {
-      // 临时文件已 rename 掉 / 不存在
-    }
-  }
+  // clusters 只落 manifest 当缓存；返回值保持旧形状（调用方零改动）。
+  const shardInput = { version: payload.version, types: payload.types, experiences: payload.experiences }
+  ensureClusters(shardInput)
+  writeShards(dataDir, shardInput, manifest)
+  // 清掉迁移前遗留的旧临时文件（exp-lib.json.*.tmp）
+  cleanupStaleTempFiles(path.dirname(file), path.basename(file))
   clearHintCache(dataDir)
   return payload
 }
@@ -1931,7 +2044,13 @@ export function statsOf(store, dataDir) {
   const topEntities = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([entity, count]) => ({ entity, count }))
   let size = 0
   try {
-    size = fs.statSync(storeFile(dataDir)).size
+    // 分片布局：manifest + 全部分片 + 冷档；未迁移的老库还要算上 exp-lib.json。
+    size = storageBytes(dataDir)
+    try {
+      size += fs.statSync(storeFile(dataDir)).size
+    } catch {
+      // 已迁移：没有旧单文件
+    }
   } catch {
     size = 0
   }

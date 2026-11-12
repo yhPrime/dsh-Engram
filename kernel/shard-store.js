@@ -1,0 +1,813 @@
+/**
+ * 存储分片层（0.14.0 P1）：manifest + `buckets/<typeId>.<k>.jsonl` + 一次性迁移。
+ *
+ * 为什么切「类型」：召回先 routeCluster 再打分，命中类型只要读该类型的分片；
+ * 而 `sameTask` 强制 `rowTypeId === thisTypeId`（store.js），跨类型的合并/取代本来就不存在，
+ * 所以按类型分片后写入语义逐字节不变。
+ *
+ * 目录（计划书 §4.1）：
+ *   manifest.json                  # 索引与元数据，唯一入口
+ *   buckets/<typeId>.<0|1>.jsonl   # 定数 K=2，一行一条记录，无缩进
+ *   cold/<year>.jsonl              # 冷档（P2 才写；本层只读 manifest 里的登记）
+ *   exp-lib.legacy.json            # 迁移时由 exp-lib.json 改名保留，只读，回滚用
+ *
+ * 本文件只管「目录形态」：路径、分片读写、manifest 结构、迁移落盘。
+ * 归一化语义（typeId 悬空、G 重放、结构校验）留在 store.js，两条读路径共用同一份归一化，
+ * 这样迁移前后逐字段等价是结构性保证，而不是靠两边各写一遍。
+ */
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+
+/** manifest schema 版本（2 = 分片布局；1 = 旧的单文件 exp-lib.json）。 */
+export const SHARD_SCHEMA = 2
+/** 每类型定数桶数：调大只增加粒度与文件数，不改语义。 */
+export const SHARD_K = 2
+export const MANIFEST_FILE = 'manifest.json'
+export const BUCKETS_DIR = 'buckets'
+export const COLD_DIR = 'cold'
+/** 迁移后的旧库文件名（rollback = 改回 exp-lib.json 再删 manifest+buckets）。 */
+export const LEGACY_FILE = 'exp-lib.legacy.json'
+/** 迁移来源（旧单文件名）；本文件不 import store.js，避免循环依赖。 */
+export const LEGACY_SOURCE_FILE = 'exp-lib.json'
+/** 单桶上限，超过触发压缩（P2）。 */
+export const MAX_BUCKET_BYTES = 1024 * 1024
+/** 压缩后目标水位。 */
+export const COMPACT_TARGET_RATIO = 0.8
+/** 全库可见条数上限（P2 压缩用的条数闸）。 */
+export const N_MAX = 6000
+/**
+ * 热档字节闸（D4，2026-11-12）：所有 `buckets/*.jsonl` 字节之和超过它就压缩当前最大的分片。
+ * 与类型分布无关；与 `N_MAX` 取先到。
+ * 为什么需要它：实测热点类型 ty_code 占 33.6%，单桶 490 条就撞 1 MB，条数闸永远到不了，
+ * 原来的「热档 ≈ 8 MB」只是桶上限凑出来的巧合。
+ */
+export const HOT_MAX_BYTES = 12 * 1024 * 1024
+/**
+ * 单条记录落盘的平均字节数（D5，2026-11-12）：1.4 KB 是 `JSON.stringify` 的码元长度，
+ * UTF-8 落盘实测 2,138 B/条。凡按字节算上限、算压缩触发的地方都用这个，别用条数×1.4KB。
+ */
+export const AVG_RECORD_BYTES = 2138
+/**
+ * 冷档单文件上限：超了按字母顺序**新开一片** `cold/<year>-<a|b|…>.jsonl`。
+ * 原「合并到下一档」作废——合并不会变小，等于没解决（D2/D5）。
+ */
+export const COLD_MAX_BYTES = 8 * 1024 * 1024
+/** 冷档保留年数。 */
+export const COLD_RETAIN_YEARS = 3
+/** manifest 上限；超出就降采样簇签名，不涨文件。 */
+export const MANIFEST_MAX_BYTES = 128 * 1024
+/** 分片读缓存上限。 */
+export const CACHE_MAX_BYTES = 32 * 1024 * 1024
+/** manifest.pending 最多登记几条（提示段只需要最近几条）。 */
+export const PENDING_INDEX_LIMIT = 50
+
+/** 文件数上界：1 manifest + maxTypes×K + 冷档(≤4 年) + legacy(1)。 */
+export function shardFileBudget(maxTypes = 24) {
+  return 1 + Math.max(0, Math.trunc(Number(maxTypes) || 0)) * SHARD_K + COLD_RETAIN_YEARS + 1 + 1
+}
+
+export function manifestPath(dataDir) {
+  return path.join(String(dataDir || ''), MANIFEST_FILE)
+}
+
+export function bucketsPath(dataDir) {
+  return path.join(String(dataDir || ''), BUCKETS_DIR)
+}
+
+export function coldPath(dataDir) {
+  return path.join(String(dataDir || ''), COLD_DIR)
+}
+
+export function legacyPath(dataDir) {
+  return path.join(String(dataDir || ''), LEGACY_FILE)
+}
+
+function sleepSync(ms) {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+  } catch {
+    const until = Date.now() + ms
+    while (Date.now() < until) { /* 退化为忙等 */ }
+  }
+}
+
+/**
+ * 稳定桶号：`hash(record.id) % K`。同一条记录永远落同一个桶（跨进程、跨机器一致），
+ * 压缩/重写只移动内容、不改变归属。
+ */
+export function shardBucketIndex(id, k = SHARD_K) {
+  const width = Math.max(1, Math.trunc(Number(k) || SHARD_K))
+  const digest = createHash('sha1').update(String(id === undefined || id === null ? '' : id)).digest()
+  return digest.readUInt32BE(0) % width
+}
+
+/** 文件名里的类型 id 只保留安全字符（类型 id 是 ty_<hex>，这里只是防御）。 */
+export function shardFileName(typeId, index) {
+  const safe = String(typeId || 'ty_other').replace(/[^A-Za-z0-9_-]/g, '_')
+  return `${safe}.${Math.max(0, Math.trunc(Number(index) || 0))}.jsonl`
+}
+
+/** manifest 里登记的相对路径（统一正斜杠，Git 跨平台一致）。 */
+export function shardRelPath(typeId, index) {
+  return `${BUCKETS_DIR}/${shardFileName(typeId, index)}`
+}
+
+/**
+ * 读 JSON 文件：文件不存在返回 null；损坏/被占用时重试 10 次后抛错。
+ * 绝不静默返回空——空快照被写回会清空整库（0.13.0 的守卫）。
+ */
+export function readJsonFile(file, label) {
+  let raw = null
+  let lastError = null
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (error) {
+    if (error && error.code === 'ENOENT') return null
+    lastError = error
+    for (let attempt = 0; attempt < 10 && raw === null; attempt += 1) {
+      sleepSync(20)
+      try {
+        raw = JSON.parse(fs.readFileSync(file, 'utf8'))
+      } catch (retryError) {
+        lastError = retryError
+      }
+    }
+    if (raw === null) {
+      throw new Error(`${label}读取失败（文件可能正被写入）：${lastError && lastError.message ? lastError.message : lastError}`)
+    }
+  }
+  return raw
+}
+
+function normalizeManifest(raw) {
+  return {
+    schema: Number(raw.schema) || SHARD_SCHEMA,
+    version: Number(raw.version) || 1,
+    types: Array.isArray(raw.types) ? raw.types : [],
+    clusters: Array.isArray(raw.clusters) ? raw.clusters : [],
+    buckets: Array.isArray(raw.buckets)
+      ? raw.buckets.filter((bucket) => bucket && typeof bucket === 'object' && typeof bucket.file === 'string' && bucket.file !== '')
+      : [],
+    pending: Array.isArray(raw.pending) ? raw.pending : [],
+    cold: raw.cold !== null && typeof raw.cold === 'object' && !Array.isArray(raw.cold) ? raw.cold : { years: [] },
+    ...(typeof raw.migratedFrom === 'string' && raw.migratedFrom !== '' ? { migratedFrom: raw.migratedFrom } : {}),
+  }
+}
+
+/**
+ * 只读 manifest 文件本身（不判断它是否过期）。
+ *
+ * **manifest 是可重建缓存，事实源只有 `buckets/*.jsonl` + `cold/*.jsonl`**：
+ * 它只是「索引 + 派生统计」，Git 冲突随便取一边，下次读取会由 store.js 的
+ * `readManifest()` 自愈重建。所以这里的解析失败只是「缓存坏了」，不是数据坏了。
+ */
+export function readManifestFile(dataDir) {
+  const raw = readJsonFile(manifestPath(dataDir), '经验库 manifest ')
+  if (raw === null) return null
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('经验库 manifest 结构损坏：顶层应为对象')
+  if (raw.types !== undefined && raw.types !== null && !Array.isArray(raw.types)) {
+    throw new Error(`经验库 manifest 结构损坏：types 应为数组，实际是 ${typeof raw.types}`)
+  }
+  if (raw.buckets !== undefined && raw.buckets !== null && !Array.isArray(raw.buckets)) {
+    throw new Error(`经验库 manifest 结构损坏：buckets 应为数组，实际是 ${typeof raw.buckets}`)
+  }
+  return normalizeManifest(raw)
+}
+
+/** 写临时文件再 rename（沿用旧 writeStore 的写盘手法，绝不退化成直接覆盖）。 */
+function writeFileAtomic(file, text) {
+  const temp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  try {
+    fs.writeFileSync(temp, text, 'utf8')
+    let renamed = false
+    let lastError = null
+    for (let attempt = 0; attempt < 20 && !renamed; attempt += 1) {
+      try {
+        fs.renameSync(temp, file)
+        renamed = true
+      } catch (error) {
+        lastError = error
+        if (error && (error.code === 'EPERM' || error.code === 'EBUSY' || error.code === 'EACCES')) {
+          sleepSync(25)
+          continue
+        }
+        throw error
+      }
+    }
+    if (!renamed) {
+      throw new Error(`经验库写入被占用（rename 重试 20 次仍失败）：${lastError && lastError.message ? lastError.message : String(lastError)}`)
+    }
+  } finally {
+    try {
+      fs.unlinkSync(temp)
+    } catch {
+      // 已 rename 掉 / 不存在
+    }
+  }
+}
+
+/** 清掉崩溃留下的 *.tmp（>10 分钟）。 */
+function cleanupStaleTemps(dir) {
+  const now = Date.now()
+  let names = []
+  try {
+    names = fs.readdirSync(dir)
+  } catch {
+    return
+  }
+  for (const name of names) {
+    if (!name.endsWith('.tmp')) continue
+    const full = path.join(dir, name)
+    try {
+      if (now - fs.statSync(full).mtimeMs > 600000) fs.unlinkSync(full)
+    } catch {
+      // 正被别的进程使用
+    }
+  }
+}
+
+function resolveBucketPath(dataDir, rel) {
+  const root = path.resolve(String(dataDir || ''))
+  const resolved = path.resolve(root, rel)
+  if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
+    throw new Error(`经验库 manifest 里的分片路径越界：${rel}`)
+  }
+  return resolved
+}
+
+/**
+ * 读全部分片记录（按 manifest 登记顺序）。
+ * 单桶损坏/丢失都抛错，不静默少读——少读会被下一次写回覆盖成永久丢失。
+ */
+export function readShardRecords(dataDir, manifest) {
+  if (manifest === null || manifest === undefined) throw new Error('readShardRecords 需要 manifest')
+  const rows = []
+  for (const bucket of manifest.buckets) {
+    const file = resolveBucketPath(dataDir, bucket.file)
+    let text
+    try {
+      text = fs.readFileSync(file, 'utf8')
+    } catch (error) {
+      if (error && error.code === 'ENOENT') {
+        throw new Error(`经验库分片丢失：${bucket.file}（manifest 里有登记但文件不在，拒绝按空库继续）`)
+      }
+      throw new Error(`经验库分片读取失败：${bucket.file}：${error && error.message ? error.message : error}`)
+    }
+    const lines = text.split('\n')
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index]
+      if (line.trim() === '') continue
+      let row
+      try {
+        row = JSON.parse(line)
+      } catch {
+        throw new Error(`经验库分片损坏：${bucket.file} 第 ${index + 1} 行不是合法 JSON`)
+      }
+      if (row === null || typeof row !== 'object' || Array.isArray(row)) {
+        throw new Error(`经验库分片损坏：${bucket.file} 第 ${index + 1} 行不是对象`)
+      }
+      rows.push(row)
+    }
+  }
+  return rows
+}
+
+function latestTsOf(rows) {
+  let latest = ''
+  for (const row of rows) {
+    const ts = String(row.lastSeenAt || row.ts || row.registeredAt || '')
+    if (ts > latest) latest = ts
+  }
+  return latest
+}
+
+/**
+ * 记录分桶（§4.3）：按 `record.typeId` 归类型，类型不存在或为系统兜底 → `ty_other`；
+ * 桶号 = `hash(record.id) % K`。空桶不落文件。
+ * @returns {Map<string, {rel: string, typeId: string, index: number, rows: object[]}>}
+ */
+export function groupRecordsByBucket(store, k = SHARD_K) {
+  const types = Array.isArray(store && store.types) ? store.types : []
+  const known = new Set(types.filter((type) => type && typeof type === 'object').map((type) => String(type.id)))
+  const groups = new Map()
+  for (const row of Array.isArray(store && store.experiences) ? store.experiences : []) {
+    if (row === null || typeof row !== 'object' || Array.isArray(row)) continue
+    const rawTypeId = String(row.typeId || '')
+    const typeId = known.has(rawTypeId) ? rawTypeId : 'ty_other'
+    const index = shardBucketIndex(row.id, k)
+    const rel = shardRelPath(typeId, index)
+    let group = groups.get(rel)
+    if (group === undefined) {
+      group = { rel, typeId, index, rows: [] }
+      groups.set(rel, group)
+    }
+    group.rows.push(row)
+  }
+  return groups
+}
+
+/** 删掉不再登记的分片（桶变空 / 桶号变了 / 类型被删）；空桶不落文件。 */
+function removeStaleBuckets(dir, keepNames) {
+  let names = []
+  try {
+    names = fs.readdirSync(dir)
+  } catch {
+    return
+  }
+  for (const name of names) {
+    if (!name.endsWith('.jsonl')) continue
+    if (keepNames.has(name)) continue
+    try {
+      fs.unlinkSync(path.join(dir, name))
+    } catch {
+      // 删不掉只是多一个文件，不影响正确性（manifest 不登记它就不会被读）
+    }
+  }
+}
+
+const BUCKET_NAME_RE = /^(.+)\.(\d+)\.jsonl$/
+const COLD_NAME_RE = /^(\d{4})(?:-[a-z]+)?\.jsonl$/
+
+/** 有没有分片数据——用来区分「manifest 缺失」是未迁移的老库，还是缓存丢了。 */
+export function hasShardFiles(dataDir) {
+  for (const sub of [bucketsPath(dataDir), coldPath(dataDir)]) {
+    try {
+      if (fs.readdirSync(sub).some((name) => name.endsWith('.jsonl'))) return true
+    } catch {
+      // 目录不存在
+    }
+  }
+  return false
+}
+
+function scanCold(dataDir) {
+  const years = []
+  let names = []
+  try {
+    names = fs.readdirSync(coldPath(dataDir)).filter((name) => COLD_NAME_RE.test(name)).sort()
+  } catch {
+    names = []
+  }
+  for (const name of names) {
+    let text
+    try {
+      text = fs.readFileSync(path.join(coldPath(dataDir), name), 'utf8')
+    } catch {
+      continue
+    }
+    years.push({
+      year: Number(COLD_NAME_RE.exec(name)[1]),
+      file: `${COLD_DIR}/${name}`,
+      count: text.split('\n').filter((line) => line.trim() !== '').length,
+      bytes: Buffer.byteLength(text, 'utf8'),
+    })
+  }
+  return { years }
+}
+
+/**
+ * 扫全部分片（事实源）：`buckets/*.jsonl` → 记录 + manifest 需要的索引项。
+ * 只给「重建 manifest」用；正常读由 manifest 直接给出文件清单，不必扫目录。
+ */
+export function scanShards(dataDir) {
+  const dir = String(dataDir || '')
+  const dirBuckets = bucketsPath(dir)
+  let names = []
+  try {
+    names = fs.readdirSync(dirBuckets).filter((name) => BUCKET_NAME_RE.test(name)).sort()
+  } catch {
+    names = []
+  }
+  const records = []
+  const buckets = []
+  for (const name of names) {
+    let text
+    try {
+      text = fs.readFileSync(path.join(dirBuckets, name), 'utf8')
+    } catch (error) {
+      throw new Error(`经验库分片读取失败：${BUCKETS_DIR}/${name}：${error && error.message ? error.message : error}`)
+    }
+    const rows = []
+    const lines = text.split('\n')
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index]
+      if (line.trim() === '') continue
+      let row
+      try {
+        row = JSON.parse(line)
+      } catch {
+        throw new Error(`经验库分片损坏：${BUCKETS_DIR}/${name} 第 ${index + 1} 行不是合法 JSON`)
+      }
+      if (row === null || typeof row !== 'object' || Array.isArray(row)) {
+        throw new Error(`经验库分片损坏：${BUCKETS_DIR}/${name} 第 ${index + 1} 行不是对象`)
+      }
+      rows.push(row)
+    }
+    records.push(...rows)
+    buckets.push({
+      file: `${BUCKETS_DIR}/${name}`,
+      typeId: BUCKET_NAME_RE.exec(name)[1],
+      count: rows.length,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      latestTs: latestTsOf(rows),
+    })
+  }
+  return { records, buckets, cold: scanCold(dir) }
+}
+
+/**
+ * manifest 与磁盘是否对不上（分片文件集合 / 字节数）。
+ * 字节数对不上就是「两台设备各写一半、manifest 只取了一边」的典型症状 → 缓存过期。
+ */
+export function shardsMismatch(dataDir, manifest) {
+  if (manifest === null || manifest === undefined) return true
+  const dirBuckets = bucketsPath(dataDir)
+  const entries = new Map()
+  for (const bucket of manifest.buckets) {
+    const name = path.basename(bucket.file)
+    if (name !== '') entries.set(name, bucket)
+  }
+  let names = []
+  try {
+    names = fs.readdirSync(dirBuckets).filter((name) => BUCKET_NAME_RE.test(name))
+  } catch {
+    names = []
+  }
+  if (names.length !== entries.size) return true
+  for (const name of names) {
+    const entry = entries.get(name)
+    if (entry === undefined) return true
+    try {
+      if (Number(entry.bytes) !== fs.statSync(path.join(dirBuckets, name)).size) return true
+    } catch {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * 簇签名落 manifest（§4.2 / §7.3）：只维护「变了的类型」。
+ * 与上一条完全相同的签名/统计原样沿用（对象引用都不换），类型被删则整条移除。
+ * 之所以能这样：簇是 type 的派生视图，同一批记录必然算出同一份签名。
+ */
+export function manifestClusters(store, previous = null) {
+  const previousById = new Map()
+  if (previous !== null && previous !== undefined && Array.isArray(previous.clusters)) {
+    for (const cluster of previous.clusters) {
+      const key = String((cluster && (cluster.typeId || cluster.id)) || '')
+      if (key !== '') previousById.set(key, cluster)
+    }
+  }
+  const known = new Set((Array.isArray(store && store.types) ? store.types : []).map((type) => String(type && type.id)))
+  const clusters = Array.isArray(store && store.clusters) ? store.clusters : []
+  const out = []
+  for (const cluster of clusters) {
+    if (cluster === null || typeof cluster !== 'object') continue
+    const typeId = String(cluster.typeId || cluster.id || '')
+    if (typeId === '' || !known.has(typeId)) continue
+    const signature = cluster.signature !== null && typeof cluster.signature === 'object' ? cluster.signature : {}
+    const stats = cluster.stats !== null && typeof cluster.stats === 'object' ? cluster.stats : {}
+    const before = previousById.get(typeId)
+    if (before !== undefined
+      && sameJson(before.signature, signature)
+      && sameJson(before.stats, stats)
+      && before.name === cluster.name) {
+      out.push(before)
+      continue
+    }
+    out.push({
+      id: cluster.id,
+      typeId,
+      name: cluster.name,
+      description: cluster.description,
+      system: cluster.system,
+      version: cluster.version,
+      signature: {
+        artifacts: Array.isArray(signature.artifacts) ? signature.artifacts : [],
+        tokens: Array.isArray(signature.tokens) ? signature.tokens : [],
+        cgrams: Array.isArray(signature.cgrams) ? signature.cgrams : [],
+      },
+      stats: { ...stats },
+    })
+  }
+  return out
+}
+
+function sameJson(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+/** 提示段「待判定」只读 manifest（§4.2），不加载经验正文。 */
+function pendingEntries(store) {
+  const rows = (Array.isArray(store && store.experiences) ? store.experiences : [])
+    .filter((row) => row && !row.deleted_at && !row.superseded_by && !row.retired_at && row.verdict === 'pending')
+    .sort((left, right) => String(right.registeredAt || right.ts || '').localeCompare(String(left.registeredAt || left.ts || '')))
+    .slice(0, PENDING_INDEX_LIMIT)
+  return rows.map((row) => ({
+    id: String(row.id || ''),
+    typeId: String(row.typeId || 'ty_other'),
+    intent: String(row.intent || '').slice(0, 120),
+  }))
+}
+
+/** manifest 超上限就降采样签名（不涨文件、不丢记录）。 */
+function downsampleManifest(manifest) {
+  let text = `${JSON.stringify(manifest, null, 2)}\n`
+  if (Buffer.byteLength(text, 'utf8') <= MANIFEST_MAX_BYTES) return manifest
+  manifest.clusters = manifest.clusters.map((cluster) => ({
+    ...cluster,
+    signature: {
+      artifacts: Array.isArray(cluster.signature && cluster.signature.artifacts) ? [...cluster.signature.artifacts] : [],
+      tokens: Array.isArray(cluster.signature && cluster.signature.tokens) ? [...cluster.signature.tokens] : [],
+      cgrams: Array.isArray(cluster.signature && cluster.signature.cgrams) ? [...cluster.signature.cgrams] : [],
+    },
+    stats: { ...(cluster.stats || {}) },
+  }))
+  let limit = 8
+  while (limit >= 1) {
+    for (const cluster of manifest.clusters) {
+      for (const key of ['artifacts', 'tokens', 'cgrams']) {
+        const list = cluster.signature[key]
+        if (Array.isArray(list) && list.length > limit) cluster.signature[key] = list.slice(0, limit)
+      }
+    }
+    text = `${JSON.stringify(manifest, null, 2)}\n`
+    if (Buffer.byteLength(text, 'utf8') <= MANIFEST_MAX_BYTES) return manifest
+    limit = Math.floor(limit / 2)
+  }
+  for (const cluster of manifest.clusters) cluster.signature = { artifacts: [], tokens: [], cgrams: [] }
+  return manifest
+}
+
+export function buildManifest(store, buckets, previous = null, options = {}) {
+  const types = Array.isArray(store && store.types) ? store.types.filter((type) => type && typeof type === 'object') : []
+  // 故意不写 updated_at（D1，2026-11-12）：manifest 每次记录都会重写，
+  // 时间戳是纯噪音，而且正是 Git 冲突里最容易被两边都改的一行。
+  const manifest = {
+    schema: SHARD_SCHEMA,
+    version: Number(store && store.version) || 1,
+    types: types.map((type) => ({ ...type })),
+    clusters: manifestClusters(store, previous),
+    buckets: Array.isArray(buckets) ? buckets : [],
+    pending: pendingEntries(store),
+    cold: previous !== null && previous !== undefined && previous.cold !== null && typeof previous.cold === 'object'
+      ? previous.cold
+      : { years: [] },
+  }
+  const migratedFrom = options.migratedFrom
+    || (previous !== null && previous !== undefined && typeof previous.migratedFrom === 'string' ? previous.migratedFrom : '')
+  if (typeof migratedFrom === 'string' && migratedFrom !== '') manifest.migratedFrom = migratedFrom
+  return downsampleManifest(manifest)
+}
+
+/** 写 manifest（永远最后写：读者看到 manifest 就说明数据已就位）。 */
+export function writeManifest(dataDir, manifest) {
+  const file = manifestPath(dataDir)
+  const text = `${JSON.stringify(manifest, null, 2)}\n`
+  writeFileAtomic(file, text)
+  return { file, bytes: Buffer.byteLength(text, 'utf8') }
+}
+
+/**
+ * 把整个 store 落成「分片 + manifest」。
+ * 顺序固定：先写全部分片，最后写 manifest；manifest 是唯一入口，读者看到它就说明数据齐了。
+ * @returns {object} 写出的 manifest
+ */
+export function writeShards(dataDir, store, previousManifest = null, options = {}) {
+  const dir = String(dataDir || '')
+  if (dir === '') throw new Error('writeShards 需要 dataDir（.exp 根目录）')
+  const k = Number.isFinite(Number(options.k)) ? Math.max(1, Math.trunc(Number(options.k))) : SHARD_K
+  const dirBuckets = bucketsPath(dir)
+  fs.mkdirSync(dirBuckets, { recursive: true })
+  const groups = groupRecordsByBucket(store, k)
+  const typeOrder = new Map((Array.isArray(store && store.types) ? store.types : [])
+    .map((type, index) => [String(type && type.id), index]))
+  const files = [...groups.values()].sort((left, right) => (
+    (typeOrder.get(left.typeId) ?? Number.MAX_SAFE_INTEGER) - (typeOrder.get(right.typeId) ?? Number.MAX_SAFE_INTEGER)
+    || left.index - right.index
+    || (left.rel < right.rel ? -1 : left.rel > right.rel ? 1 : 0)
+  ))
+  const entries = []
+  const keepNames = new Set()
+  for (const group of files) {
+    const text = `${group.rows.map((row) => JSON.stringify(row)).join('\n')}\n`
+    writeFileAtomic(path.join(dir, group.rel), text)
+    keepNames.add(path.basename(group.rel))
+    entries.push({
+      file: group.rel,
+      typeId: group.typeId,
+      count: group.rows.length,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      latestTs: latestTsOf(group.rows),
+    })
+  }
+  removeStaleBuckets(dirBuckets, keepNames)
+  cleanupStaleTemps(dirBuckets)
+  const manifest = buildManifest(store, entries, previousManifest, options)
+  writeManifest(dir, manifest)
+  return manifest
+}
+
+function renameWithRetry(from, to) {
+  let lastError = null
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      fs.renameSync(from, to)
+      return
+    } catch (error) {
+      lastError = error
+      if (error && (error.code === 'EPERM' || error.code === 'EBUSY' || error.code === 'EACCES')) {
+        sleepSync(25)
+        continue
+      }
+      throw error
+    }
+  }
+  throw new Error(`旧库改名失败（rename 重试 20 次仍失败）：${lastError && lastError.message ? lastError.message : String(lastError)}`)
+}
+
+/**
+ * 一次性迁移（§4.6）：先写分片、再写 manifest、最后把 exp-lib.json 改名为 legacy。
+ * 任一步失败：删掉本次写出的 manifest / 分片，**保留 exp-lib.json 原样**，然后抛错。
+ * 幂等性由调用方（store.js 的 migrateStore）判 manifest 是否存在保证——本函数不做检查，
+ * 因为它本身就是「把给定 store 落成分片」这一个动作。
+ * @returns {{migrated: true, manifest: object, buckets: number}}
+ */
+export function migrateToShards(dataDir, store, options = {}) {
+  const dir = String(dataDir || '')
+  const source = path.join(dir, LEGACY_SOURCE_FILE)
+  const target = legacyPath(dir)
+  let manifestWritten = false
+  try {
+    const manifest = writeShards(dir, store, null, { ...options, migratedFrom: LEGACY_SOURCE_FILE })
+    manifestWritten = true
+    if (fs.existsSync(source)) renameWithRetry(source, target)
+    return { migrated: true, manifest, buckets: manifest.buckets.length }
+  } catch (error) {
+    if (manifestWritten) {
+      try {
+        fs.unlinkSync(manifestPath(dir))
+      } catch {
+        // 没写成功 / 已经被删
+      }
+    }
+    // 半成品分片会让「manifest 不存在但 buckets 有东西」的状态变得难解释；迁移失败时清干净。
+    try {
+      fs.rmSync(bucketsPath(dir), { recursive: true, force: true })
+    } catch {
+      // 删不掉也只是残留文件，readStore 不会读它们（manifest 不存在）
+    }
+    throw error
+  }
+}
+
+/**
+ * 提示段读缓存的指纹（0.14.0 P0 的 readStore 缓存用）：manifest + 旧库 + 全部分片/冷档的
+ * (mtime, size) 拼起来。任何一次落盘都会让它变，不靠猜；跨进程也有效。
+ */
+export function storageSignature(dataDir) {
+  const dir = String(dataDir || '')
+  const parts = []
+  for (const [label, file] of [['m', manifestPath(dir)], ['l', path.join(dir, LEGACY_SOURCE_FILE)]]) {
+    try {
+      const stat = fs.statSync(file)
+      parts.push(`${label}${stat.mtimeMs}:${stat.size}`)
+    } catch {
+      parts.push(`${label}-`)
+    }
+  }
+  for (const [label, sub] of [['b', bucketsPath(dir)], ['c', coldPath(dir)]]) {
+    let names = []
+    try {
+      names = fs.readdirSync(sub).filter((name) => name.endsWith('.jsonl')).sort()
+    } catch {
+      names = []
+    }
+    for (const name of names) {
+      try {
+        const stat = fs.statSync(path.join(sub, name))
+        parts.push(`${label}${name}:${stat.mtimeMs}:${stat.size}`)
+      } catch {
+        parts.push(`${label}${name}-`)
+      }
+    }
+  }
+  return parts.join('|')
+}
+
+/** 库占用的字节数（**热档**：manifest + 分片 + 冷档，不含 legacy）。 */
+export function storageBytes(dataDir) {
+  const dir = String(dataDir || '')
+  let total = 0
+  const addFile = (file) => {
+    try {
+      total += fs.statSync(file).size
+    } catch {
+      // 不存在
+    }
+  }
+  addFile(manifestPath(dir))
+  for (const sub of [bucketsPath(dir), coldPath(dir)]) {
+    let names = []
+    try {
+      names = fs.readdirSync(sub)
+    } catch {
+      names = []
+    }
+    for (const name of names) if (name.endsWith('.jsonl')) addFile(path.join(sub, name))
+  }
+  return total
+}
+
+function fileSizeOf(file) {
+  try {
+    return fs.statSync(file).size
+  } catch {
+    return -1
+  }
+}
+
+/**
+ * 存储用量（G7，2026-11-12）：控制台与 P3 用的一次性口径。
+ *
+ * **口径统一**：`fileCount` 与 `totalBytes` 都**含 legacy**（manifest + buckets + cold + legacy），
+ * 与 `storageBytes()`（热档，不含 legacy）刻意区分——`storageBytes()` 服务热档上限，
+ * `storageUsage()` 服务「这个库一共占多少」。两个数不自洽的坑就在这，用的时候看键名。
+ *
+ * `updatedAt` 恒为 `null`：D1（2026-11-12）起 manifest 不写 `updated_at`（时间戳是冲突噪音），
+ * 这里不编一个假时间；要时间请看文件 mtime。
+ */
+export function storageUsage(dataDir) {
+  const dir = String(dataDir || '')
+  const usage = {
+    manifestBytes: 0,
+    bucketBytes: 0,
+    bucketFiles: 0,
+    coldBytes: 0,
+    coldFiles: 0,
+    legacy: { exists: false, bytes: 0 },
+    fileCount: 0,
+    totalBytes: 0,
+    updatedAt: null,
+  }
+  const manifestSize = fileSizeOf(manifestPath(dir))
+  if (manifestSize >= 0) {
+    usage.manifestBytes = manifestSize
+    usage.fileCount += 1
+  }
+  for (const [sub, bytesKey, filesKey] of [
+    [bucketsPath(dir), 'bucketBytes', 'bucketFiles'],
+    [coldPath(dir), 'coldBytes', 'coldFiles'],
+  ]) {
+    let names = []
+    try {
+      names = fs.readdirSync(sub).filter((name) => name.endsWith('.jsonl'))
+    } catch {
+      names = []
+    }
+    for (const name of names) {
+      const size = fileSizeOf(path.join(sub, name))
+      if (size < 0) continue
+      usage[bytesKey] += size
+      usage[filesKey] += 1
+      usage.fileCount += 1
+    }
+  }
+  const legacySize = fileSizeOf(legacyPath(dir))
+  if (legacySize >= 0) {
+    usage.legacy = { exists: true, bytes: legacySize }
+    usage.fileCount += 1
+  }
+  usage.totalBytes = usage.manifestBytes + usage.bucketBytes + usage.coldBytes + usage.legacy.bytes
+  return usage
+}
+
+/** 文件数（manifest + 分片 + 冷档 + legacy），验收判据 §8.3 用。 */
+export function storageFileCount(dataDir) {
+  const dir = String(dataDir || '')
+  let count = 0
+  const exists = (file) => {
+    try {
+      return fs.statSync(file).isFile()
+    } catch {
+      return false
+    }
+  }
+  if (exists(manifestPath(dir))) count += 1
+  if (exists(path.join(dir, LEGACY_SOURCE_FILE))) count += 1
+  if (exists(legacyPath(dir))) count += 1
+  for (const sub of [bucketsPath(dir), coldPath(dir)]) {
+    let names = []
+    try {
+      names = fs.readdirSync(sub)
+    } catch {
+      names = []
+    }
+    for (const name of names) if (name.endsWith('.jsonl')) count += 1
+  }
+  return count
+}
