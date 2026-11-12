@@ -44,6 +44,7 @@ import {
 } from '../kernel/store.js'
 import * as storeApi from '../kernel/store.js'
 import * as shardApi from '../kernel/shard-store.js'
+import { createEngine } from '../kernel/engine.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(HERE, '..')
@@ -631,6 +632,26 @@ function runBaseline(fixture, runDir, opts) {
       }
     }
 
+    // task-9：exp_record 快路径（manifest 定位类型 → partial 读目标类型 → recordShardWrite 定向写+压缩）。
+    // 用 autoBind:false 跳过会话绑定，量的就是「读目标类型 + upsert + 定向写」的存储成本。
+    let recordFast = null
+    if (sharded && typeof shardApi.recordShardWrite === 'function') {
+      const recordDir = path.join(runDir, 'bench', `${scale}x-record`)
+      fs.cpSync(dir, recordDir, { recursive: true })
+      const engine = createEngine({ dataDir: recordDir, config: { autoBind: false, routing: 'on' } })
+      const targetType = (store.types.find((type) => type && type.system !== true && type.id !== 'ty_other') || store.types[0] || {}).name
+      let seq = 0
+      recordFast = bench(() => {
+        seq += 1
+        engine.record({
+          intent: `基准记录第 ${seq} 条：给${targetType || '记录'}补一条`,
+          action: `基准动作 ${seq}`,
+          outcome: 'success',
+          ...(targetType ? { type: targetType } : {}),
+        })
+      }, opts.samples)
+    }
+
     // 提示段：新目录首调 = 冷（模块内缓存 miss），随后 = 暖。
     const hintDir = path.join(runDir, 'bench', `${scale}x-hint`)
     fs.cpSync(dir, hintDir, { recursive: true })
@@ -653,6 +674,7 @@ function runBaseline(fixture, runDir, opts) {
       write,
       writeDirect,
       directTypeId,
+      recordFast,
       hintCold,
       hintWarm,
       hintLength: hintText.length,
@@ -1398,6 +1420,8 @@ function saveBaseline(benchRows, env, fixture) {
     writeMedMs: row.write.median,
     writeDirectMinMs: row.writeDirect === null ? null : row.writeDirect.min,
     writeDirectMedMs: row.writeDirect === null ? null : row.writeDirect.median,
+    recordFastMinMs: row.recordFast === null ? null : row.recordFast.min,
+    recordFastMedMs: row.recordFast === null ? null : row.recordFast.median,
     hintColdMs: row.hintCold.median,
     hintWarmMinMs: row.hintWarm.min,
     hintWarmMedMs: row.hintWarm.median,
@@ -1520,7 +1544,7 @@ function renderMarkdown(result) {
   lines.push('')
   lines.push('> 本机同时有另一会话/杀软在跑，绝对毫秒会漂移（同一脚本两次运行可差 2×）。判断性能回退看**最小值**的比值：中位数会放大外部干扰。')
   lines.push('')
-  const benchHeaders = ['规模', '记录数', '可见', 'exp-lib.json', 'readStore 中位/最小', 'readStore缓存 中位/最小', 'rankExperiences 中位/最小', 'writeStore(改1条) 中位/最小', '定向写 writeTypeShards 中位/最小', '提示段冷', '提示段暖 中位/最小']
+  const benchHeaders = ['规模', '记录数', '可见', 'exp-lib.json', 'readStore 中位/最小', 'readStore缓存 中位/最小', 'rankExperiences 中位/最小', 'writeStore(改1条) 中位/最小', '定向写 writeTypeShards 中位/最小', 'exp_record 快路径 中位/最小', '提示段冷', '提示段暖 中位/最小']
   if (baselineCompare !== null) benchHeaders.push('readStore 最小 vs 基线', 'writeStore 最小 vs 基线')
   lines.push(mdTable(benchHeaders, benchRows.map((row) => {
     const values = [
@@ -1533,6 +1557,7 @@ function renderMarkdown(result) {
       `${row.rank.median} / ${row.rank.min} ms`,
       `${row.write.median} / ${row.write.min} ms`,
       row.writeDirect === null ? '—' : `${row.writeDirect.median} / ${row.writeDirect.min} ms`,
+      row.recordFast === null ? '—' : `${row.recordFast.median} / ${row.recordFast.min} ms`,
       `${row.hintCold.median} ms`,
       `${row.hintWarm.median} / ${row.hintWarm.min} ms`,
     ]
@@ -1554,7 +1579,7 @@ function renderMarkdown(result) {
   }
   lines.push('`readStore缓存` = 控制台只读路径的 `readStore(dataDir, { cache: true })`（task-7；实现未落地时该参数被忽略，数值与普通 readStore 相同）。写路径（tools.js / exp_record / exp_feedback）**禁止**传 cache。')
   lines.push('')
-  lines.push('`定向写 writeTypeShards` = P3-B 让 exp_recall 写回走的路径；`exp_record` 目前仍走 `writeStore`（含压缩触发），所以这一列**不代表记录路径成本**，不要和 `writeStore` 列混读。任务记录路径目标 ≤30 ms@10x（task-9 的「定向写+压缩」合流 API 落地后再复验）。')
+  lines.push('`定向写 writeTypeShards` = `exp_recall` 写回路径；`exp_record` 快路径是 `recordShardWrite`（定向写 + 压缩触发）。**`writeStore` / `writeTypeShards` / `exp_record 快路径` 三列要并排看相对关系**，不要把任一列单独当记录成本；记录路径绝对值以 task-9 复验为准，报告不写死目标值。')
   lines.push('提示段冷/暖：冷 = 新目录首次渲染（模块缓存 miss，含一次 readStore）；暖 = 同目录再渲染（P0 缓存命中）。基目录不含 \`skills/\`，故不含技能目录扫描成本（P0 已单独缓存，与分片无关）。')
   lines.push('')
   lines.push('## 3 验收判据（§8 的 9 条 + 回滚演练）')
@@ -1682,7 +1707,7 @@ function printSummary(result) {
   console.log('判据：' + judges.map((judge) => `${judge.id} ${STATUS_ICON[judge.status] || judge.status}`).join('  '))
   console.log(`合计：通过 ${pass} · 跳过 ${skip} · 失败 ${fail}`)
   console.log('')
-  console.log('规模   记录   可见   文件       readStore中位/最小  read缓存中位/最小  rank中位/最小     write中位/最小   提示冷    提示暖')
+  console.log('规模   记录   可见   文件       readStore中位/最小  read缓存中位/最小  rank中位/最小     writeStore中位/最小  writeTypeShards中位/最小  exp_record快路径中位/最小  提示冷    提示暖')
   for (const row of benchRows) {
     const pad = (value, width) => String(value).padEnd(width)
     console.log([
@@ -1690,6 +1715,7 @@ function printSummary(result) {
       pad(`${row.read.median}/${row.read.min}ms`, 19), pad(`${row.readCached.median}/${row.readCached.min}ms`, 19),
       pad(`${row.rank.median}/${row.rank.min}ms`, 17), pad(`${row.write.median}/${row.write.min}ms`, 17),
       pad(row.writeDirect === null ? '—' : `${row.writeDirect.median}/${row.writeDirect.min}ms`, 17),
+      pad(row.recordFast === null ? '—' : `${row.recordFast.median}/${row.recordFast.min}ms`, 17),
       pad(`${row.hintCold.median}ms`, 9), pad(`${row.hintWarm.median}/${row.hintWarm.min}ms`, 8),
     ].join(' '))
   }
