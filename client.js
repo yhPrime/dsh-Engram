@@ -2328,6 +2328,7 @@ window.__ModuleLoader__.load({
       const [mergeInto, setMergeInto] = useState('')
       const rows = types.data ? types.data.types || [] : []
       const current = rows.find((row) => row.id === selected) || null
+      const closeManagement = () => { setSelected(''); setNewName(''); setMergeInto('') }
       const mergeTarget = mergeInto === '' ? null : rows.find((row) => row.name === mergeInto) || null
       const totalCount = rows.reduce((sum, row) => sum + (Number(row.count) || 0), 0)
       const distRows = rows.filter((row) => !row.system && (Number(row.count) || 0) > 0).sort((left, right) => (Number(right.count) || 0) - (Number(left.count) || 0)).slice(0, 8)
@@ -2361,7 +2362,7 @@ window.__ModuleLoader__.load({
             ? (types.loading ? h(Skeleton, { rows: 5 }) : types.error ? h(ErrorState, { message: types.error, onRetry: types.reload }) : h(Empty, null, '还没有类型'))
             : h('table', { className: 'eng-table' },
             h('thead', null, h('tr', null, h('th', null, '名称'), h('th', null, 'id'), h('th', null, '条数'), h('th', null, '类型'))),
-            h('tbody', null, rows.map((row) => h('tr', { key: row.id, tabIndex: row.system ? -1 : 0, style: { cursor: row.system ? 'default' : 'pointer' }, onClick: () => { if (!row.system) { setSelected(row.id); setNewName(row.name); setMergeInto('') } }, onKeyDown: (event) => { if (row.system) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(row.id); setNewName(row.name); setMergeInto('') } } },
+            h('tbody', null, rows.map((row) => h('tr', { key: row.id, tabIndex: row.system ? -1 : 0, style: { cursor: row.system ? 'default' : 'pointer' }, onClick: () => { if (!row.system) { if (selected === row.id) closeManagement(); else { setSelected(row.id); setNewName(row.name); setMergeInto('') } } }, onKeyDown: (event) => { if (row.system) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (selected === row.id) closeManagement(); else { setSelected(row.id); setNewName(row.name); setMergeInto('') } } } },
               h('td', null, row.name),
               h('td', { className: 'eng-mono' }, row.id),
               h('td', null, String(row.count || 0)),
@@ -2379,7 +2380,8 @@ window.__ModuleLoader__.load({
           h('div', { className: 'eng-actions' },
             h(Button, { small: true, disabled: newName.trim() === '', onClick: () => op({ action: 'rename', name: current.name, newName: newName.trim() }) }, '改名'),
             h(Button, { small: true, disabled: mergeInto === '', onClick: () => op({ action: 'merge', names: [current.name, mergeInto], newName: mergeInto }) }, '合并'),
-            h(Button, { small: true, kind: 'danger', onClick: () => op({ action: 'delete', name: current.name }) }, '删除'))))
+            h(Button, { small: true, kind: 'danger', onClick: () => op({ action: 'delete', name: current.name }) }, '删除'),
+            h(Button, { small: true, onClick: closeManagement }, '收起管理'))))
     }
 
     function Usage() {
