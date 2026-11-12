@@ -43,8 +43,10 @@ import {
   readColdRecords,
   readRecordsByIds,
   readShardRecordsOfTypes,
+  recentEntries,
   shardBucketIndex,
   shardRelPath,
+  statsEntries,
   storageFileCount,
   storageUsage,
   writeTypeShards,
@@ -434,7 +436,64 @@ check('G5/G6：manifest.recent 每会话 ≤5、总 ≤100；stats 字段齐全�
   // tasksByType：按 taskId 去重（12 条各自成任务 + 多步任务 1 个 = 13）
   assert.equal(typeof stats.tasksByType, 'object', 'stats.tasksByType 必须存在（exp_type list 的 count 用）')
   assert.equal(stats.tasksByType.ty_alpha, 13, `tasksByType 必须按 taskId 去重，实际 ${stats.tasksByType.ty_alpha}`)
+  // 每类型统计必须带分项（增量重算 stats 靠它拼全局计数，task-6）
+  assert.deepEqual(Object.keys(stats.byType.ty_alpha).sort(), ['count', 'deleted', 'retired', 'superseded', 'topTokens', 'visible'])
+  assert.ok(Array.isArray(stats.byType.ty_alpha.topTokens))
   assert.ok(Buffer.byteLength(JSON.stringify(stats), 'utf8') <= 3 * 1024, 'stats 必须 ≤3 KiB')
+})
+
+check('task-6 writeTypeShards 自维护 stats/recent：只改一个类型后与全量重算逐字段相等', () => {
+  const dir = newDir()
+  seedStore(dir, { count: 60, bodySize: 80 })
+  const before = readManifest(dir)
+  const targetType = 'ty_beta'
+  const otherTypes = ['ty_alpha', 'ty_gamma']
+  const touchedRows = readShardRecordsOfTypes(dir, before, [targetType]).records
+  // 改动 1：一条可见行被取代；改动 2：新增一条 pending（带 sessionId，进 recent）
+  const victim = touchedRows.find((row) => !row.deleted_at && !row.superseded_by && !row.retired_at)
+  victim.superseded_by = 'ex_head_new'
+  touchedRows.push({
+    id: 'ex_head_new',
+    taskId: 'task_head_new',
+    kind: 'task',
+    intent: '新任务：给课件补一页',
+    action: '新做法：先克隆再改字',
+    ts: at(0), lastSeenAt: at(0),
+    hits: 1,
+    G: 0.8, GOutcome: 0.8, GSource: 'outcome',
+    outcome: 'success',
+    state: { tokens: [], cgrams: [], artifacts: [] }, step_rewards: [0.8],
+    note: '',
+    typeId: targetType, typeName: '贝塔类',
+    verdict: 'pending', verdictAt: null, decidedBy: null,
+    registeredAt: at(0), sessionId: 's_task6',
+    deleted_at: null, superseded_by: null,
+  })
+  const untouchedBefore = new Map()
+  for (const bucket of before.buckets) {
+    if (otherTypes.includes(String(bucket.typeId))) untouchedBefore.set(bucket.file, JSON.stringify(bucket))
+  }
+  const filesBefore = filesOf(dir)
+  const after = writeTypeShards(dir, before, { touchedTypeIds: [targetType], rowsByType: { [targetType]: touchedRows } })
+
+  // 期望值：与「全量 readStore 后重算」逐字段相等（task-6 的判据）
+  const fullStore = readStore(dir)
+  assert.deepEqual(after.stats, statsEntries(fullStore), 'stats 必须与全量 readStore 重算逐字段相等（单一真相）')
+  assert.deepEqual(after.recent, recentEntries(fullStore), 'recent 必须与全量 readStore 重算逐字段相等')
+  assert.equal(after.stats.tasksByType[targetType], statsEntries(fullStore).tasksByType[targetType])
+  // 未触碰类型的 manifest 条目与分片文件逐字节/逐 mtime 不变
+  for (const bucket of after.buckets) {
+    if (!otherTypes.includes(String(bucket.typeId))) continue
+    assert.equal(JSON.stringify(bucket), untouchedBefore.get(bucket.file), `${bucket.file} 的 manifest 条目必须原样`)
+  }
+  const filesAfter = filesOf(dir)
+  for (const [name, snapshot] of filesBefore) {
+    if (name.startsWith(`${targetType}.`)) continue
+    assert.equal(filesAfter.get(name).mtimeMs, snapshot.mtimeMs, `${name} mtime 必须不变`)
+    assert.equal(filesAfter.get(name).bytes, snapshot.bytes, `${name} 字节必须不变`)
+  }
+  // pending 不传就保持旧值（task-6 的口径）
+  assert.deepEqual(after.pending, before.pending, 'pending 不传时应保持')
 })
 
 check('recentRows：partial store 也能看到其它类型的「最近」，排序仍在 store 内', () => {

@@ -459,6 +459,7 @@ export function readStore(dataDir) {
  *
  * 冷档默认不参与召回、不进关系图、不进簇统计、不计入提示段条数（§7.1）；
  * 这个函数不改变任何热档口径，也不写盘。
+ * 注意：冷档记录不可 `exp_feedback`（不在热档 store 里，按 id 找不到）——这是预期行为。
  */
 export function readColdStore(dataDir) {
   const manifest = readManifest(dataDir)

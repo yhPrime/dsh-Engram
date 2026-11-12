@@ -599,33 +599,119 @@ function pendingEntries(store) {
   }))
 }
 
+/** recent 的统一排序：at 倒序、id 升序（同秒也确定，全量与增量两条路才对得上）。 */
+function compareRecent(left, right) {
+  return String(right.at || '').localeCompare(String(left.at || ''))
+    || String(left.id || '').localeCompare(String(right.id || ''))
+}
+
+/** 每会话 ≤perSession、总 ≤limit。全量（recentEntries）与增量（writeTypeShards）共用同一套。 */
+function capRecentList(list, perSession = RECENT_PER_SESSION, limit = RECENT_LIMIT) {
+  const groups = new Map()
+  for (const item of Array.isArray(list) ? list : []) {
+    if (item === null || typeof item !== 'object') continue
+    const sessionId = String(item.sessionId || '')
+    if (sessionId === '') continue
+    if (!groups.has(sessionId)) groups.set(sessionId, [])
+    groups.get(sessionId).push(item)
+  }
+  const out = []
+  for (const group of groups.values()) {
+    group.sort(compareRecent)
+    out.push(...group.slice(0, perSession))
+  }
+  out.sort(compareRecent)
+  return out.slice(0, limit)
+}
+
 /** 最近写入（G5）：每会话 ≤5、总计 ≤100；只收有 sessionId 的行。
  *  每条带 `typeId`：P3 的 recent 段要按 `{id, typeId}` 定向取行（G2），缺它就只能扫全部分片。 */
 export function recentEntries(store, options = {}) {
   const perSession = Math.max(1, Math.trunc(Number(options.perSession) || RECENT_PER_SESSION))
   const limit = Math.max(1, Math.trunc(Number(options.limit) || RECENT_LIMIT))
-  const groups = new Map()
+  const list = []
   for (const row of Array.isArray(store && store.experiences) ? store.experiences : []) {
     if (row === null || typeof row !== 'object') continue
     const sessionId = typeof row.sessionId === 'string' ? row.sessionId : ''
     if (sessionId === '') continue
-    const at = String(row.lastSeenAt || row.ts || row.registeredAt || '')
-    if (!groups.has(sessionId)) groups.set(sessionId, [])
-    groups.get(sessionId).push({
+    list.push({
       sessionId,
       id: String(row.id || ''),
       typeId: String(row.typeId || 'ty_other'),
       intent: String(row.intent || '').slice(0, 80),
-      at,
+      at: String(row.lastSeenAt || row.ts || row.registeredAt || ''),
     })
   }
-  const out = []
-  for (const list of groups.values()) {
-    list.sort((left, right) => right.at.localeCompare(left.at))
-    out.push(...list.slice(0, perSession))
+  return capRecentList(list, perSession, limit)
+}
+
+/** 单类型统计的空壳：count 是全部行，visible 是可见行，其余按各自的标记独立计数。 */
+function emptyTypeStats() {
+  return { count: 0, visible: 0, deleted: 0, superseded: 0, retired: 0, topTokens: [] }
+}
+
+function topTokensOf(tokens) {
+  return [...tokens.entries()]
+    .sort((left, right) => right[1] - left[1] || (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))
+    .slice(0, 8)
+    .map(([entity, count]) => ({ entity, count }))
+}
+
+/**
+ * 一批行 → 该类型的统计项 + 唯一 taskId 集合 + recent 条目。
+ * `visible` 是行数、taskId 去重后是任务数（多步任务 kind=step 同 taskId 只算 1 个）。
+ */
+function typeStatsOfRows(rows) {
+  const entry = emptyTypeStats()
+  const tasks = new Set()
+  const tokens = new Map()
+  const valid = (Array.isArray(rows) ? rows : []).filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row))
+  for (const row of valid) {
+    entry.count += 1
+    if (row.deleted_at) entry.deleted += 1
+    if (row.superseded_by) entry.superseded += 1
+    if (row.retired_at) entry.retired += 1
+    if (!row.deleted_at && !row.superseded_by && !row.retired_at) {
+      entry.visible += 1
+      tasks.add(String(row.taskId || row.id || ''))
+      for (const token of new Set(tokenize(String(row.intent || '')))) {
+        if (String(token).length >= 2) tokens.set(token, (tokens.get(token) || 0) + 1)
+      }
+    }
   }
-  out.sort((left, right) => right.at.localeCompare(left.at))
-  return out.slice(0, limit)
+  entry.topTokens = topTokensOf(tokens)
+  return { entry, tasks, recent: recentEntries({ experiences: valid }) }
+}
+
+/**
+ * 全局 topEntities = 各类型前 8 词合并后取前 8。
+ *
+ * 为什么不直接数「全库每个词的频次」：那样无法增量维护（改一个类型要减掉它的旧贡献，
+ * 而全量词频表放不进 3 KiB 的 stats）。改成「每类型前 8 合并」后，全量路径与
+ * `writeTypeShards` 的增量路径**逐字段一致**，代价是某个类型排第 9+ 的词不会进全局榜——
+ * 词频榜本来就只是概览，这个折中是显式的。
+ */
+function mergeTopTokens(byType) {
+  const counts = new Map()
+  for (const entry of Object.values(byType)) {
+    for (const token of Array.isArray(entry.topTokens) ? entry.topTokens : []) {
+      if (token === null || typeof token !== 'object' || typeof token.entity !== 'string' || token.entity === '') continue
+      counts.set(token.entity, (counts.get(token.entity) || 0) + (Number(token.count) || 0))
+    }
+  }
+  return topTokensOf(counts)
+}
+
+function summarizeStats(byType, tasksByType) {
+  const totals = { all: 0, visible: 0, deleted: 0, superseded: 0, retired: 0 }
+  for (const entry of Object.values(byType)) {
+    totals.all += Number(entry.count) || 0
+    totals.visible += Number(entry.visible) || 0
+    totals.deleted += Number(entry.deleted) || 0
+    totals.superseded += Number(entry.superseded) || 0
+    totals.retired += Number(entry.retired) || 0
+  }
+  return downsampleStats({ ...totals, byType, tasksByType, topEntities: mergeTopTokens(byType) })
 }
 
 /**
@@ -638,46 +724,34 @@ export function recentEntries(store, options = {}) {
  */
 export function statsEntries(store) {
   const rows = Array.isArray(store && store.experiences) ? store.experiences : []
-  const stats = { all: 0, visible: 0, deleted: 0, superseded: 0, retired: 0, byType: {}, tasksByType: {}, topEntities: [] }
-  const entities = new Map()
-  const taskSeen = new Map()
+  const groups = new Map()
   for (const row of rows) {
-    if (row === null || typeof row !== 'object') continue
-    stats.all += 1
-    const deleted = Boolean(row.deleted_at)
-    const superseded = Boolean(row.superseded_by)
-    const retired = Boolean(row.retired_at)
-    if (deleted) stats.deleted += 1
-    if (superseded) stats.superseded += 1
-    if (retired) stats.retired += 1
-    const visible = !deleted && !superseded && !retired
-    if (visible) stats.visible += 1
+    if (row === null || typeof row !== 'object' || Array.isArray(row)) continue
     const typeId = String(row.typeId || 'ty_other')
-    if (stats.byType[typeId] === undefined) stats.byType[typeId] = { count: 0, visible: 0 }
-    stats.byType[typeId].count += 1
-    if (visible) {
-      stats.byType[typeId].visible += 1
-      if (!taskSeen.has(typeId)) taskSeen.set(typeId, new Set())
-      taskSeen.get(typeId).add(String(row.taskId || row.id || ''))
-      for (const token of new Set(tokenize(String(row.intent || '')))) {
-        if (String(token).length >= 2) entities.set(token, (entities.get(token) || 0) + 1)
-      }
-    }
+    if (!groups.has(typeId)) groups.set(typeId, [])
+    groups.get(typeId).push(row)
   }
-  for (const [typeId, seen] of taskSeen) stats.tasksByType[typeId] = seen.size
-  stats.topEntities = [...entities.entries()]
-    .sort((left, right) => right[1] - left[1] || (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))
-    .slice(0, 8)
-    .map(([entity, count]) => ({ entity, count }))
-  return downsampleStats(stats)
+  const byType = {}
+  const tasksByType = {}
+  for (const [typeId, groupRows] of groups) {
+    const computed = typeStatsOfRows(groupRows)
+    byType[typeId] = computed.entry
+    if (computed.tasks.size > 0) tasksByType[typeId] = computed.tasks.size
+  }
+  return summarizeStats(byType, tasksByType)
 }
 
-/** stats 超过 3 KiB 就逐级降采样（先砍 topEntities、再砍零可见类型），总量口径不动。 */
+/** stats 超过 3 KiB 就逐级降采样（先砍全局词表、再砍各类型词表、最后砍零可见类型），总量口径不动。 */
 function downsampleStats(stats) {
   const sizeOf = () => Buffer.byteLength(JSON.stringify(stats), 'utf8')
   if (sizeOf() <= STATS_MAX_BYTES) return stats
   for (const limit of [4, 0]) {
-    stats.topEntities = stats.topEntities.slice(0, limit)
+    stats.topEntities = mergeTopTokens(stats.byType).slice(0, limit)
+    if (sizeOf() <= STATS_MAX_BYTES) return stats
+  }
+  for (const limit of [4, 0]) {
+    for (const entry of Object.values(stats.byType)) entry.topTokens = (Array.isArray(entry.topTokens) ? entry.topTokens : []).slice(0, limit)
+    stats.topEntities = limit === 0 ? [] : mergeTopTokens(stats.byType)
     if (sizeOf() <= STATS_MAX_BYTES) return stats
   }
   const compactByType = {}
@@ -852,6 +926,9 @@ function coldLetterOf(index) {
 /**
  * 读冷档记录（G3）：`options.years` 给了就只读那几个年份；`manifest.cold` 是登记表。
  * 冷档默认不参与召回、不进关系图/簇统计——调用方（`exp_recall cold:true`）显式来取。
+ *
+ * 冷档记录**不可反馈**（`exp_feedback`）：它们不在热档 store 里，`applyFeedback` 按 id 找不到
+ * 会明确报「没有这条经验」。这是 §7.1 的预期行为，不是 bug——要反馈就先让它回到热档。
  */
 export function readColdRecords(dataDir, manifest, options = {}) {
   const dir = String(dataDir || '')
@@ -1015,6 +1092,65 @@ export function readRecordsByIds(dataDir, manifest, refs = []) {
   return out
 }
 
+/** 旧 manifest.stats 是否带分项（P2 早期的 entry 只有 count/visible，拼不出全局计数）。 */
+function statsHaveBreakdown(stats) {
+  if (stats === null || stats === undefined || typeof stats !== 'object') return false
+  const byType = stats.byType
+  if (byType === null || typeof byType !== 'object') return false
+  return Object.values(byType).every((entry) => entry !== null && typeof entry === 'object'
+    && Number.isFinite(Number(entry.count)) && Number.isFinite(Number(entry.visible))
+    && Number.isFinite(Number(entry.deleted)) && Number.isFinite(Number(entry.superseded))
+    && Number.isFinite(Number(entry.retired)) && Array.isArray(entry.topTokens))
+}
+
+/**
+ * 增量重算 stats（task-6）：只替换 touched 类型，其它类型原样保留；全局计数由各类型汇总。
+ * 旧 manifest 缺分项时退回一次全量扫（一次性，之后 manifest 就带分项、走增量）。
+ */
+function mergeTypeStats(dataDir, previousStats, touched, computedByType) {
+  if (!statsHaveBreakdown(previousStats)) {
+    return statsEntries({ experiences: scanShards(dataDir).records })
+  }
+  const byType = {}
+  for (const [typeId, entry] of Object.entries(previousStats.byType)) {
+    byType[typeId] = { ...emptyTypeStats(), ...entry, topTokens: Array.isArray(entry.topTokens) ? entry.topTokens : [] }
+  }
+  const previousTasks = previousStats.tasksByType !== null && typeof previousStats.tasksByType === 'object' ? previousStats.tasksByType : {}
+  const tasksByType = { ...previousTasks }
+  for (const typeId of touched) {
+    const computed = computedByType.get(typeId)
+    if (computed === undefined || computed.entry.count === 0) {
+      delete byType[typeId]
+      delete tasksByType[typeId]
+      continue
+    }
+    byType[typeId] = computed.entry
+    if (computed.tasks.size === 0) delete tasksByType[typeId]
+    else tasksByType[typeId] = computed.tasks.size
+  }
+  return summarizeStats(byType, tasksByType)
+}
+
+/**
+ * 增量重算 recent（task-6）：换掉 touched 类型的条目，再按同一套「at 倒序、id 升序、每会话 ≤5、
+ * 总 ≤100」排序截断；其它类型的条目原样保留。
+ *
+ * 注意：全局 ≤100 是硬上限——一旦饱和，被挤掉的旧条目已经不在索引里，无法从这里恢复；
+ * 正常规模（会话数×5 < 100）下与全量重算逐字段一致。
+ */
+function mergeRecent(previousRecent, touched, computedByType) {
+  const touchedSet = new Set(touched)
+  const kept = (Array.isArray(previousRecent) ? previousRecent : [])
+    .filter((item) => item !== null && typeof item === 'object' && !touchedSet.has(String(item.typeId)))
+  const fresh = []
+  for (const typeId of touched) {
+    const computed = computedByType.get(typeId)
+    if (computed === undefined) continue
+    fresh.push(...computed.recent)
+  }
+  return capRecentList([...kept, ...fresh])
+}
+
 /**
  * 局部写（G4，P2 增量写与 P3 省写的共同内核）：**只替换 `touchedTypeIds` 的分桶**，
  * 其它类型的文件一个字节都不碰（mtime 不变），最后写 manifest。
@@ -1024,12 +1160,16 @@ export function readRecordsByIds(dataDir, manifest, refs = []) {
  * `exp_type` 的计数都会跟着失真。这个函数按类型整体替换，漏传的行会被当成删除。
  * **反之，任何 partial store 都不许交给 `store.writeStore()`**——那是全量重写，会把其它类型删掉。
  *
+ * stats / recent 由本函数**就地维护**（单一真相，task-6）：只按写入的行重算 touched 类型，
+ * 其它类型保留原值；调用方不要自己算一遍（两份口径必然漂移）。`payload.stats` / `payload.recent`
+ * 保留字段只为兼容旧调用，**会被忽略**。pending 索引传了就替换、不传保持。
+ *
  * @param {object} payload
  * @param {string[]} payload.touchedTypeIds
  * @param {Record<string, object[]>} payload.rowsByType
  * @param {object[]} [payload.types] 新类型目录（不传保留）
  * @param {object[]} [payload.clusters] 新簇缓存（不传保留）
- * @param {object[]} [payload.pending] / [payload.recent] / [payload.stats]（不传保留）
+ * @param {object[]} [payload.pending] 待判定索引（传了才更新）
  */
 export function writeTypeShards(dataDir, manifest, payload = {}) {
   if (manifest === null || manifest === undefined) throw new Error('writeTypeShards 需要 manifest（先 readManifest）')
@@ -1094,6 +1234,13 @@ export function writeTypeShards(dataDir, manifest, payload = {}) {
     }
   }
   cleanupStaleTemps(dirBuckets)
+  // stats / recent 就地重算（只管 touched 类型；别的类型原样）。调用方传的 stats/recent 被忽略。
+  const computedByType = new Map()
+  for (const typeId of touched) {
+    computedByType.set(typeId, typeStatsOfRows(Array.isArray(rowsByType[typeId]) ? rowsByType[typeId] : []))
+  }
+  const nextStats = mergeTypeStats(dir, manifest.stats, touched, computedByType)
+  const nextRecent = mergeRecent(manifest.recent, touched, computedByType)
   const nextTypes = Array.isArray(payload.types) ? payload.types.map((type) => ({ ...type })) : manifest.types
   const typeOrder = new Map((Array.isArray(nextTypes) ? nextTypes : []).map((type, index) => [String(type && type.id), index]))
   const next = {
@@ -1104,9 +1251,9 @@ export function writeTypeShards(dataDir, manifest, payload = {}) {
       (typeOrder.get(String(left.typeId)) ?? Number.MAX_SAFE_INTEGER) - (typeOrder.get(String(right.typeId)) ?? Number.MAX_SAFE_INTEGER)
       || (left.file < right.file ? -1 : left.file > right.file ? 1 : 0)
     )),
+    stats: nextStats,
+    recent: nextRecent,
     ...(Array.isArray(payload.pending) ? { pending: payload.pending } : {}),
-    ...(Array.isArray(payload.recent) ? { recent: payload.recent } : {}),
-    ...(payload.stats !== undefined && payload.stats !== null ? { stats: payload.stats } : {}),
     ...(payload.cold !== undefined && payload.cold !== null ? { cold: normalizeCold(payload.cold) } : {}),
   }
   // 先写数据、后写 manifest（manifest 是唯一入口）。
