@@ -43,6 +43,8 @@ const VERIFIED_IMPL = [
   '--dsw-alias-label-tertiary',
   '--dsw-radius-sm',
   '--dsh-content-font-delta',
+  '--dsw-alias-link',
+  '--dsw-alias-brand-primary-new-colorprimary-new-color',
 ]
 
 /** 契约里点名的现行变体：死 token 的替代名（`-platform` 合法，`-module` 不合法）。 */
@@ -103,11 +105,11 @@ check('扫描确实命中 --dsh-content-font-delta（防前缀写错导致空匹
   )
 })
 
-check('白名单 = 14 个 Theme 契约 token + 5 个已核实实现变量/变体（19 个，无重复）', () => {
+check('白名单 = 14 个 Theme 契约 token + 7 个已核实实现变量/变体（21 个，无重复）', () => {
   assert.equal(THEME_CONTRACT.length, 14, 'Theme 契约 token 不是 14 个')
-  assert.equal(VERIFIED_IMPL.length, 4, '已核实实现变量不是 4 个')
+  assert.equal(VERIFIED_IMPL.length, 6, '已核实实现变量不是 6 个')
   assert.equal(CURRENT_VARIANTS.length, 1, '现行变体清单应只有 bg-module-platform')
-  assert.equal(ALLOWED.size, 19, '白名单有重复项')
+  assert.equal(ALLOWED.size, 21, '白名单有重复项')
   for (const [token] of DEAD_TOKENS) {
     assert.equal(ALLOWED.has(token), false, `白名单不能包含死 token ${token}`)
   }

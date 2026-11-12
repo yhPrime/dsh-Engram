@@ -61,6 +61,16 @@ check('骨架/错误态/Kbd 已进组件与样式', () => {
   assert.ok(source.includes('.eng-kbd'), '缺 Kbd 样式')
 })
 
+check('默认皮肤白 + 蓝：accent token 与白卡片', () => {
+  for (const name of ['--eng-accent', '--eng-accent-text', '--eng-accent-soft', '--eng-accent-fill', '--eng-accent-strong']) {
+    assert.ok(source.includes(`${name}:`), `缺 ${name}`)
+  }
+  assert.ok(source.includes('--dsw-alias-link'), 'accent 没接 DSH 链接色（自带明暗两套）')
+  assert.ok(source.includes('--dsw-alias-brand-primary-new-colorprimary-new-color'), '主按钮没接 DSH 蓝色 token')
+  assert.ok(source.includes('.eng-card { min-width: 0; border: 1px solid color-mix'), '卡片没用灰边 + 白底')
+  assert.ok(source.includes('background: var(--dsw-alias-bg-layer-1); box-shadow: 0 1px 2px rgba(0,0,0,.03)'), '卡片不是白底')
+})
+
 check('reduced-motion 覆盖块存在且在 CSS 末尾', () => {
   const index = source.indexOf('@media (prefers-reduced-motion: reduce)')
   assert.ok(index > 0, '没有 reduced-motion 覆盖')
