@@ -42,6 +42,7 @@ import {
   renderHintFull,
   visibleExperiences,
 } from '../kernel/store.js'
+import * as storeApi from '../kernel/store.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(HERE, '..')
@@ -554,6 +555,24 @@ function writeSyntheticLib(dir, types, experiences) {
   return { file, bytes: fs.statSync(file).size }
 }
 
+/**
+ * 把「单文件库」按 P1 的方式迁移成分片布局。
+ * P1 的 readStore 在 manifest 缺失时**只读不迁移**（迁移发生在第一次写盘 / migrateStore），
+ * 所以台架要显式触发；没有 migrateStore 导出时保持原样（老版本/未落地即 SKIP）。
+ * @returns {{migrated: boolean, error: Error|null}}
+ */
+function migrateIfPossible(dir) {
+  const manifestFile = path.join(dir, 'manifest.json')
+  if (fs.existsSync(manifestFile)) return { migrated: true, error: null }
+  if (typeof storeApi.migrateStore !== 'function') return { migrated: false, error: null }
+  try {
+    storeApi.migrateStore(dir)
+  } catch (error) {
+    return { migrated: false, error }
+  }
+  return { migrated: fs.existsSync(manifestFile), error: null }
+}
+
 function runBaseline(fixture, runDir, opts) {
   const scales = [1, 4, 10]
   const rows = []
@@ -561,8 +580,12 @@ function runBaseline(fixture, runDir, opts) {
     const dir = path.join(runDir, 'bench', `${scale}x`)
     const experiences = tileRecords(fixture.data.experiences, scale)
     const { file, bytes } = writeSyntheticLib(dir, fixture.data.types, experiences)
-    // 预读一次：P1 之后首次读会触发一次性迁移（不把迁移成本算进 steady-state）。
+    // 预读一次：P1 之后首次写会触发一次性迁移；台架显式迁移，不把迁移成本算进 steady-state。
     let store = readStore(dir)
+    const migration = migrateIfPossible(dir)
+    if (migration.error !== null) throw new Error(`${scale}x 迁移失败：${migration.error.message}`)
+    if (migration.migrated) store = readStore(dir)
+    const sharded = migration.migrated
     const visibleCount = visibleExperiences(store).length
     const read = bench(() => { readStore(dir) }, opts.samples)
     const storeForRank = store
@@ -594,6 +617,7 @@ function runBaseline(fixture, runDir, opts) {
       visible: visibleCount,
       fileBytes: bytes,
       file,
+      sharded,
       read,
       rank,
       write,
@@ -620,6 +644,18 @@ function prepareJudges(fixture, runDir) {
     migrated = readStore(shardDir)
   } catch (error) {
     migrateError = error
+  }
+  if (!fs.existsSync(path.join(shardDir, 'manifest.json')) && migrateError === null) {
+    // P1 的 readStore 只读不迁移：显式触发一次性迁移（没有 migrateStore 导出 = P1 未落地）。
+    const migration = migrateIfPossible(shardDir)
+    if (migration.error !== null) migrateError = migration.error
+    else if (migration.migrated) {
+      try {
+        migrated = readStore(shardDir)
+      } catch (error) {
+        migrateError = error
+      }
+    }
   }
   const manifestPath = path.join(shardDir, 'manifest.json')
   const sharded = fs.existsSync(manifestPath)
@@ -1413,9 +1449,11 @@ function renderMarkdown(result) {
   lines.push('')
   lines.push('## 1 结论')
   lines.push('')
-  lines.push(`**通过 ${pass} · 跳过 ${skip} · 失败 ${fail}**（共 ${judges.length} 条，含回滚演练 R1）`)
+  lines.push('**通过 ' + pass + ' · 跳过 ' + skip + ' · 失败 ' + fail + `**（共 ${judges.length} 条，含回滚演练 R1）`)
   lines.push('')
-  lines.push('当前阶段未落地分片，迁移/上界/守恒/局部性/冷档判据按计划标 SKIP；基线数字用于 P1/P2 后同一脚本自动对比。')
+  lines.push(sharded
+    ? '当前阶段是**分片存储**：迁移/幂等/提示段判据已在跑；上界/压缩/写入局部性要等 P2（压缩 + 增量写），冷档要等 P2 的下沉触发。'
+    : '当前阶段未落地分片：迁移/上界/守恒/局部性/冷档判据按计划标 SKIP；基线数字用于 P1/P2 后同一脚本自动对比。')
   lines.push('')
   lines.push('## 2 基线耗时（真实库快照 + 平铺放大）')
   lines.push('')
@@ -1424,7 +1462,7 @@ function renderMarkdown(result) {
   lines.push('> 本机同时有另一会话/杀软在跑，绝对毫秒会漂移（同一脚本两次运行可差 2×）。判断性能回退看**最小值**的比值：中位数会放大外部干扰。')
   lines.push('')
   const benchHeaders = ['规模', '记录数', '可见', 'exp-lib.json', 'readStore 中位/最小', 'rankExperiences 中位/最小', 'writeStore(改1条) 中位/最小', '提示段冷', '提示段暖 中位/最小']
-  if (baselineCompare !== null) benchHeaders.push('readStore 最小 vs 基线')
+  if (baselineCompare !== null) benchHeaders.push('readStore 最小 vs 基线', 'writeStore 最小 vs 基线')
   lines.push(mdTable(benchHeaders, benchRows.map((row) => {
     const values = [
       row.label,
@@ -1439,8 +1477,11 @@ function renderMarkdown(result) {
     ]
     if (baselineCompare !== null) {
       const cmp = baselineCompare.find((item) => item.scale === row.scale)
-      if (cmp === undefined || cmp.missing) values.push('无基线')
-      else values.push(`${cmp.read.base} → ${cmp.read.now} ms（×${cmp.read.ratio}${cmp.read.ratio !== null && cmp.read.ratio > 2 ? ' ⚠ 超 2×' : ''}）`)
+      if (cmp === undefined || cmp.missing) values.push('无基线', '无基线')
+      else {
+        values.push(`${cmp.read.base} → ${cmp.read.now} ms（×${cmp.read.ratio}${cmp.read.ratio !== null && cmp.read.ratio > 2 ? ' ⚠ 超 2×' : ''}）`)
+        values.push(`${cmp.write.base} → ${cmp.write.now} ms（×${cmp.write.ratio}${cmp.write.ratio !== null && cmp.write.ratio > 2 ? ' ⚠ 超 2×（P2 增量写前预期如此）' : ''}）`)
+      }
     }
     return values
   })))

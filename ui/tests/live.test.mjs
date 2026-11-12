@@ -38,7 +38,8 @@ check('没有 dataDir：按默认目录兜底，空库不抛错', () => {
     const source = createLiveSource({})
     const read = source.read()
     assert.equal(read.exists, false)
-    assert.deepEqual(read.store.experiences, [])
+    assert.equal(read.manifest, null)
+    assert.deepEqual(source.hot().store.experiences, [])
     assert.ok(read.notice.includes('没有找到经验库文件'))
     assert.equal(source.readOnly, false)
   } finally {
@@ -54,7 +55,11 @@ check('read 走 engine：能看到 engine 记录的经验', () => {
   const source = createLiveSource({ dataDir })
   const read = source.read()
   assert.equal(read.exists, true)
-  assert.equal(read.store.experiences.length, 1)
+  // P3-A：read() 只给 manifest + storage，行数据走 hot()
+  assert.ok(read.manifest !== null && typeof read.manifest === 'object')
+  assert.ok(String(read.file).endsWith('manifest.json'))
+  assert.ok(read.storage && read.storage.bucketFiles >= 1)
+  assert.equal(source.hot().store.experiences.length, 1)
   assert.equal(source.readOnly, false)
 })
 
@@ -65,7 +70,7 @@ check('feedback 真正写回：G 下降，再读能看到', () => {
   const source = createLiveSource({ dataDir })
   const receipt = source.feedback(made.id, 'hurt')
   assert.ok(receipt.G_after < receipt.G_before)
-  const after = source.read().store.experiences.find((row) => row.id === made.id)
+  const after = source.hot().store.experiences.find((row) => row.id === made.id)
   assert.equal(after.G, receipt.G_after)
 })
 

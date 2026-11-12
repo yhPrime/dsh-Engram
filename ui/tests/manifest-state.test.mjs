@@ -1,0 +1,230 @@
+/**
+ * P3-A 控制台轻量读测试：概览（/state）与设置页只读 manifest + storage，不加载全量经验；
+ * 需要行的页面（经验列表/详情/关系图）走 source.hot()。mock 数据源保持旧路径。
+ *
+ * Run: node ui/tests/manifest-state.test.mjs
+ */
+import assert from 'node:assert/strict'
+
+import { API_PREFIX, handleRequest } from '../shell.js'
+import { createMockSource } from '../mock.js'
+
+let passed = 0
+let failed = 0
+
+async function check(name, fn) {
+  try {
+    await fn()
+    passed += 1
+    console.log(`  ok   ${name}`)
+  } catch (error) {
+    failed += 1
+    console.log(`  FAIL ${name}`)
+    console.log(`       ${error && error.message ? error.message : error}`)
+  }
+}
+
+const manifest = {
+  schema: 2,
+  version: 1,
+  types: [{ id: 'ty_code', name: '代码 / 插件', description: '写代码', system: false }],
+  clusters: [{
+    id: 'cl_code',
+    typeId: 'ty_code',
+    name: '代码 / 插件',
+    description: '写代码',
+    signature: { artifacts: ['code'], tokens: ['npm'], cgrams: ['代码'] },
+    stats: { count: 2, success: 1, fail: 1 },
+  }],
+  buckets: [{ file: 'buckets/ty_code.0.jsonl', typeId: 'ty_code', count: 2, bytes: 200, latestTs: '2026-11-12T00:00:00.000Z' }],
+  pending: [],
+  cold: { years: [] },
+  stats: { all: 2, visible: 2, deleted: 0, superseded: 0, retired: 0, byType: { '代码 / 插件': 2 }, topEntities: [{ entity: 'npm', count: 2 }] },
+}
+
+const storage = {
+  manifestBytes: 120,
+  bucketBytes: 200,
+  bucketFiles: 1,
+  coldBytes: 0,
+  coldFiles: 0,
+  legacy: { exists: true, bytes: 80 },
+  fileCount: 3,
+  totalBytes: 400,
+  updatedAt: null,
+}
+
+const rows = [
+  { id: 'ex_1', intent: '给插件跑测试', action: '先跑 npm test', outcome: 'success', G: 0.8, GOutcome: 0.8, GSource: 'outcome', hits: 1, typeId: 'ty_code', typeName: '代码 / 插件', ts: '2026-11-12T00:00:00.000Z', lastSeenAt: '2026-11-12T00:00:00.000Z', note: '', origin: 'manual', kind: 'task' },
+  { id: 'ex_2', intent: '给插件写测试', action: '补一个用例', outcome: 'success', G: 0.8, GOutcome: 0.8, GSource: 'outcome', hits: 1, typeId: 'ty_code', typeName: '代码 / 插件', ts: '2026-11-11T00:00:00.000Z', lastSeenAt: '2026-11-11T00:00:00.000Z', note: '', origin: 'manual', kind: 'task' },
+]
+
+function makeLightSource() {
+  const stats = { hotCalls: 0, readCalls: 0 }
+  const source = {
+    id: 'live',
+    mode: 'live',
+    label: '真实数据',
+    readOnly: false,
+    read() {
+      stats.readCalls += 1
+      return {
+        manifest,
+        storage,
+        dataDir: 'D:/x/.exp',
+        file: 'D:/x/.exp/manifest.json',
+        exists: true,
+        bytes: storage.totalBytes,
+        updatedAt: null,
+        notice: '',
+      }
+    },
+    hot() {
+      stats.hotCalls += 1
+      return { store: { version: 1, types: manifest.types, experiences: rows } }
+    },
+    skills: () => [],
+    usageRows: () => [],
+    skillsList: () => [],
+    pending: () => [],
+  }
+  return { source, stats }
+}
+
+function fakeReq(url, method = 'GET', body) {
+  const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body), 'utf8')]
+  return {
+    url,
+    method,
+    async *[Symbol.asyncIterator]() {
+      for (const chunk of chunks) yield chunk
+    },
+  }
+}
+
+function fakeRes() {
+  return {
+    statusCode: 0,
+    body: '',
+    headers: {},
+    setHeader(name, value) { this.headers[name] = value },
+    end(text) { this.body = text },
+  }
+}
+
+async function call(source, route, options = {}) {
+  const res = fakeRes()
+  await handleRequest(fakeReq(`${API_PREFIX}${route}`, options.method || 'GET', options.body), res, source)
+  return { status: res.statusCode, payload: JSON.parse(res.body) }
+}
+
+// ---------------------------------------------------------------- 轻量路径
+
+const light = makeLightSource()
+
+await check('/state 轻路径：只读 manifest+storage，不调 hot()', async () => {
+  const { payload } = await call(light.source, '/state')
+  assert.equal(payload.ok, true)
+  const data = payload.data
+  assert.equal(light.stats.hotCalls, 0, '/state 不该加载全量经验')
+  assert.equal(data.totals.all, 2)
+  assert.equal(data.totals.visible, 2)
+  assert.equal(data.totals.deleted, 0)
+  assert.equal(data.totals.types, 1)
+  assert.equal(data.stats.dbSizeBytes, 400)
+  assert.deepEqual(data.stats.topEntities, [{ entity: 'npm', count: 2 }])
+  assert.equal(data.types.length, 1)
+  assert.equal(data.types[0].count, 2)
+  assert.equal(data.storage.totalBytes, 400)
+  for (const key of ['app', 'version', 'source', 'dataDir', 'file', 'exists', 'bytes', 'updatedAt', 'notice', 'totals', 'stats', 'types', 'usage']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(data, key), `state 缺少 ${key}`)
+  }
+})
+
+await check('/settings 轻路径：storage 分项 + legacy 标记', async () => {
+  const { payload } = await call(light.source, '/settings')
+  assert.equal(payload.ok, true)
+  const data = payload.data
+  assert.equal(light.stats.hotCalls, 0, '/settings 不该加载全量经验')
+  assert.equal(data.bytes, 400)
+  assert.ok(String(data.file).endsWith('manifest.json'))
+  assert.equal(data.storage.legacy.exists, true)
+  assert.equal(data.storage.bucketFiles, 1)
+})
+
+await check('/types 轻路径：只读 manifest 的类型目录', async () => {
+  const { payload } = await call(light.source, '/types')
+  assert.equal(payload.ok, true)
+  assert.equal(light.stats.hotCalls, 0)
+  assert.equal(payload.data.types.length, 1)
+  assert.equal(payload.data.types[0].id, 'ty_code')
+})
+
+await check('/experiences 需要行 → 走 hot()，内容不变', async () => {
+  const before = light.stats.hotCalls
+  const { payload } = await call(light.source, '/experiences')
+  assert.equal(payload.ok, true)
+  assert.equal(light.stats.hotCalls, before + 1)
+  assert.equal(payload.data.mode, 'list')
+  assert.equal(payload.data.rows.length, 2)
+})
+
+await check('/experience 详情走 hot()', async () => {
+  const { payload } = await call(light.source, '/experience?id=ex_1')
+  assert.equal(payload.ok, true)
+  assert.equal(payload.data.row.id, 'ex_1')
+})
+
+await check('/graph 保持全量行（只验不改），节点/边照旧生成', async () => {
+  const { payload } = await call(light.source, '/graph')
+  assert.equal(payload.ok, true)
+  const data = payload.data
+  assert.ok(data.nodes.some((node) => node.kind === 'root'))
+  assert.ok(data.nodes.some((node) => node.kind === 'type' && node.id === 'type:ty_code'))
+  assert.equal(data.nodes.filter((node) => node.kind === 'experience').length, 2)
+  assert.ok(data.edges.length >= 2)
+})
+
+// ---------------------------------------------------------------- 兼容路径
+
+await check('mock 数据源仍走全量行（行为与 0.13.0 一致）', async () => {
+  const { payload } = await call(createMockSource(), '/state')
+  const data = payload.data
+  assert.ok(data.totals.visible > 0)
+  assert.ok(data.stats.topEntities.length > 0)
+  const exp = await call(createMockSource(), '/experiences')
+  assert.ok(exp.payload.data.rows.length > 0)
+})
+
+await check('manifest 没有 stats 时退回全量行（G6 未落地的兼容路径）', async () => {
+  const withoutStats = { ...manifest, stats: undefined }
+  const { source } = makeLightSource()
+  source.read = () => ({
+    manifest: withoutStats,
+    storage,
+    dataDir: 'D:/x/.exp',
+    file: 'D:/x/.exp/manifest.json',
+    exists: true,
+    bytes: storage.totalBytes,
+    updatedAt: null,
+    notice: '',
+  })
+  const { payload } = await call(source, '/state')
+  assert.equal(payload.ok, true)
+  assert.ok(payload.data.totals.visible > 0, '没有 manifest.stats 时应能靠 hot() 兜底')
+})
+
+await check('坏 read（没有 manifest 也没有 store）不崩：概览按空库显示', async () => {
+  const source = {
+    id: 'live', mode: 'live', label: '真实数据', readOnly: false,
+    read: () => ({ manifest: null, storage: null, dataDir: '', file: '', exists: false, bytes: 0, updatedAt: null, notice: 'x' }),
+    skills: () => [], usageRows: () => [],
+  }
+  const { payload } = await call(source, '/state')
+  assert.equal(payload.ok, true)
+  assert.equal(payload.data.totals.visible, 0)
+})
+
+console.log('')
+console.log(`结果：通过 ${passed} 项，失败 ${failed} 项`)
+if (failed > 0) process.exit(1)

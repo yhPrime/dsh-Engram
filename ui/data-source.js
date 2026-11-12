@@ -324,6 +324,67 @@ export function statsOf(store) {
   }
 }
 
+/** 数字字段容错：manifest.stats 可能用不同键名（storage-core 的实现先落，别硬绑一种形状）。 */
+function statNumber(stats, keys, fallback = 0) {
+  for (const key of keys) {
+    const value = Number(stats && stats[key])
+    if (Number.isFinite(value)) return value
+  }
+  return fallback
+}
+
+/** 从 manifest 的类型目录 + 簇统计得出界面类型行（轻量，不读经验）。 */
+export function typesOfManifest(manifest) {
+  const types = Array.isArray(manifest && manifest.types) ? manifest.types : []
+  const counts = new Map()
+  for (const cluster of Array.isArray(manifest && manifest.clusters) ? manifest.clusters : []) {
+    const id = String((cluster && (cluster.typeId || cluster.id)) || '')
+    if (id === '') continue
+    const count = Number(cluster && cluster.stats && cluster.stats.count) || 0
+    counts.set(id, (counts.get(id) || 0) + count)
+  }
+  return types
+    .filter((type) => type && typeof type === 'object')
+    .map((type) => ({
+      id: String(type.id || ''),
+      name: String(type.name || '未分类'),
+      description: String(type.description || ''),
+      system: type.system === true,
+      count: counts.get(String(type.id || '')) || 0,
+    }))
+    .sort((a, b) => Number(a.system) - Number(b.system) || b.count - a.count || a.name.localeCompare(b.name, 'zh'))
+}
+
+/**
+ * 从 manifest 统计（G6，P1/P2 尾部落到 manifest.stats）得出面板统计。
+ * stats 缺失时用簇签名/计数兜底；deleted/superseded/retired 不能凭空编，没有就 0。
+ */
+export function statsOfManifest(manifest, sizeBytes = 0) {
+  const stats = manifest && manifest.stats && typeof manifest.stats === 'object' ? manifest.stats : null
+  const clusters = Array.isArray(manifest && manifest.clusters) ? manifest.clusters : []
+  const byCategory = {}
+  let clusterVisible = 0
+  for (const cluster of clusters) {
+    const count = Number(cluster && cluster.stats && cluster.stats.count) || 0
+    clusterVisible += count
+    const name = String((cluster && cluster.name) || '未分类')
+    byCategory[name] = (byCategory[name] || 0) + count
+  }
+  const source = stats || {}
+  const byType = source.byType !== null && typeof source.byType === 'object' ? source.byType : null
+  return {
+    totalInsights: statNumber(source, ['visible', 'totalInsights'], clusterVisible),
+    deletedInsights: statNumber(source, ['deleted', 'deletedInsights'], 0),
+    supersededInsights: statNumber(source, ['superseded', 'supersededInsights'], 0),
+    retiredInsights: statNumber(source, ['retired', 'retiredInsights'], 0),
+    edgeCount: statNumber(source, ['superseded', 'edgeCount'], 0),
+    oplogCount: 0,
+    dbSizeBytes: Number(sizeBytes) || 0,
+    byCategory: byType !== null ? { ...byType } : byCategory,
+    topEntities: Array.isArray(source.topEntities) ? source.topEntities : [],
+  }
+}
+
 /** 用后反馈：改 G（EMA 重放）+ 计数 + 历史；找不到 / 不可反馈时抛带 code 的错误。 */
 export function applyFeedbackTo(store, id, result, now = new Date()) {
   const rows = Array.isArray(store && store.experiences) ? store.experiences : []
