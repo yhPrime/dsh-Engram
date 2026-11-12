@@ -121,7 +121,11 @@ window.__ModuleLoader__.load({
 .eng-title { margin: 0; font-size: var(--eng-fs-h1); line-height: var(--eng-lh-h1); font-weight: var(--eng-fw-heavy); letter-spacing: .1px; }
 .eng-sub { margin-top: 2px; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); }
 .eng-top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.eng-modal-mask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, .34); }
+.eng-modal { animation: eng-modal-in var(--eng-dur-4) var(--eng-ease-emphasized); }
+@keyframes eng-modal-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes eng-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.eng-modal-mask { animation: eng-fade-in var(--eng-dur-2) var(--eng-ease-standard); }
+.eng-modal-mask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: var(--eng-s-5); background: rgba(0, 0, 0, .34); }
 .eng-modal { width: min(660px, 100%); max-height: min(760px, 88vh); overflow: auto; padding: var(--eng-s-5); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-5); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-2); }
 .eng-modal-title { margin: 0 0 4px; font-size: var(--eng-fs-h2); font-weight: 650; }
 .eng-progress-text { font-size: var(--eng-fs-body); line-height: 1.6; margin: 4px 0 8px; }
@@ -2934,6 +2938,14 @@ window.__ModuleLoader__.load({
       const [selection, setSelection] = useState(null)
       const [paused, setPaused] = useState(false)
       const [legendOpen, setLegendOpen] = useState(false)
+      const [simple, setSimple] = useState(false)
+      const viewData = useMemo(() => {
+        if (!simple || !graph.data) return graph.data
+        const nodes = (graph.data.nodes || []).filter((node) => node.kind !== 'experience')
+        const ids = new Set(nodes.map((node) => node.id))
+        const edges = (graph.data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target))
+        return { ...graph.data, nodes, edges }
+      }, [graph.data, simple])
       const stateRef = useRef({
         nodes: new Map(), edges: new Map(), dust: [],
         cam: { yaw: -0.42, pitch: -0.24, dist: 1420 },
@@ -2963,7 +2975,7 @@ window.__ModuleLoader__.load({
       }
       useEffect(() => {
         const canvas = canvasRef.current
-        if (!canvas || !graph.data) return undefined
+        if (!canvas || !viewData) return undefined
         const ui = (settings.data && settings.data.ui) || {}
         const theme = GRAPH_THEMES.includes(ui.graphTheme) ? ui.graphTheme : 'personal'
         const paletteKey = GRAPH_PALETTES[ui.graphPalette] ? ui.graphPalette : 'dsh'
@@ -3232,7 +3244,7 @@ window.__ModuleLoader__.load({
           cam.dist = Math.min(3200, Math.max(520, cam.dist * (event.deltaY > 0 ? 1.08 : 0.92)))
         }
         resize()
-        sync(graph.data)
+        sync(viewData)
         const fitCamera = () => {
           if (store.userZoom) return
           let bound = 1
@@ -3456,7 +3468,7 @@ window.__ModuleLoader__.load({
           canvas.removeEventListener('pointerleave', onPointerLeave)
           canvas.removeEventListener('wheel', onWheel)
         }
-      }, [graph.data, settings.data, paused])
+      }, [viewData, settings.data, paused])
       const surfaceStyle = surfaceNow === 'dark'
         ? { background: '#0b1020' }
         : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
@@ -3484,6 +3496,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'eng-graph-pill eng-graph-pill-top', role: 'group', 'aria-label': '关系图视图' },
           h('button', { type: 'button', title: '把镜头拉回全图（快捷键 0）', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
           h('button', { type: 'button', 'data-active': paused ? 'true' : 'false', title: '暂停/继续自转（快捷键 空格）', onClick: () => setPaused((value) => !value) }, paused ? '继续旋转' : '暂停旋转'),
+          h('button', { type: 'button', 'data-active': simple ? 'true' : 'false', 'aria-pressed': simple ? 'true' : 'false', title: '隐藏经验节点，只看类型/技能/套件（大图更流畅）', onClick: () => setSimple((value) => !value) }, '精简视图'),
           h('button', { type: 'button', 'data-active': legendOpen ? 'true' : 'false', 'aria-expanded': legendOpen ? 'true' : 'false', onClick: () => setLegendOpen((value) => !value) }, '图例')),
         legendOpen ? h('div', { className: 'eng-graph-legend' },
           h('div', { className: 'eng-strong' }, '图例'),
