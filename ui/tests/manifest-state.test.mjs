@@ -2,12 +2,20 @@
  * P3-A 控制台轻量读测试：概览（/state）与设置页只读 manifest + storage，不加载全量经验；
  * 需要行的页面（经验列表/详情/关系图）走 source.hot()。mock 数据源保持旧路径。
  *
+ * 另含 P3-B 前的「统计口径」守门：同一份数据在单文件布局 / 分片布局下，/state 的
+ * totals/stats/types 必须逐字段相等（统计只允许 kernel statsEntries 一个来源）。
+ *
  * Run: node ui/tests/manifest-state.test.mjs
  */
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 import { API_PREFIX, handleRequest } from '../shell.js'
 import { createMockSource } from '../mock.js'
+import { createLiveSource } from '../live.js'
+import { migrateStore } from '../../kernel/store.js'
 
 let passed = 0
 let failed = 0
@@ -225,6 +233,57 @@ await check('坏 read（没有 manifest 也没有 store）不崩：概览按空�
   const { payload } = await call(source, '/state')
   assert.equal(payload.ok, true)
   assert.equal(payload.data.totals.visible, 0)
+})
+
+await check('迁移不改诊断：单文件 vs 分片布局的 /state totals/stats/types 逐字段相等', async () => {
+  const now = '2026-11-12T00:00:00.000Z'
+  const store = {
+    version: 1,
+    types: [
+      { id: 'ty_code', name: '代码 / 插件', description: '写代码', system: false },
+      { id: 'ty_ppt', name: 'PPT / 课件', description: '做课件', system: false },
+      { id: 'ty_other', name: '未分类', description: '兜底', system: true },
+    ],
+    experiences: [
+      { id: 'ex_m1', ts: now, lastSeenAt: now, hits: 2, intent: '给研学课 PPT 插一页', action: '克隆相邻页再改字 pptx', outcome: 'success', G: 0.8, GOutcome: 0.8, GSource: 'outcome', typeId: 'ty_ppt', typeName: 'PPT / 课件' },
+      { id: 'ex_m2', ts: now, lastSeenAt: now, hits: 1, intent: '给研学课 PPT 加过渡页', action: '新建一页大标题 pptx', outcome: 'failed', G: -0.8, GOutcome: -0.8, GSource: 'outcome', typeId: 'ty_ppt', typeName: 'PPT / 课件' },
+      { id: 'ex_m3', ts: now, lastSeenAt: now, hits: 1, intent: '给插件补一个工具', action: '写 tools.js 的 exp_type', outcome: 'success', G: 0.8, GOutcome: 0.8, GSource: 'outcome', typeId: 'ty_code', typeName: '代码 / 插件' },
+      { id: 'ex_m4', ts: now, lastSeenAt: now, hits: 1, intent: '整理经验库文档', action: '重写 README 的存储章节', outcome: 'partial', G: 0.3, GOutcome: 0.3, GSource: 'outcome', typeId: 'ty_code', typeName: '代码 / 插件' },
+      { id: 'ex_m5', ts: now, lastSeenAt: now, hits: 1, intent: '给研学课 PPT 插一页', action: '旧做法（已被取代）', outcome: 'failed', G: -0.8, GOutcome: -0.8, GSource: 'outcome', typeId: 'ty_ppt', typeName: 'PPT / 课件', superseded_by: 'ex_m1' },
+      { id: 'ex_m6', ts: now, lastSeenAt: now, hits: 1, intent: '已删除的任务', action: '删除的做法', outcome: 'success', G: 0.8, GOutcome: 0.8, GSource: 'outcome', typeId: 'ty_code', typeName: '代码 / 插件', deleted_at: now },
+    ],
+  }
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-state-mig-'))
+  const singleDir = path.join(root, 'single')
+  const shardedDir = path.join(root, 'sharded')
+  for (const dir of [singleDir, shardedDir]) {
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'exp-lib.json'), `${JSON.stringify(store, null, 2)}\n`, 'utf8')
+  }
+  migrateStore(shardedDir)
+
+  const single = await call(createLiveSource({ dataDir: singleDir }), '/state')
+  const sharded = await call(createLiveSource({ dataDir: shardedDir }), '/state')
+  assert.equal(single.payload.ok, true)
+  assert.equal(sharded.payload.ok, true)
+  const a = single.payload.data
+  const b = sharded.payload.data
+  assert.equal(a.exists, true)
+  assert.equal(b.exists, true)
+  assert.ok(String(a.file).endsWith('exp-lib.json'))
+  assert.ok(String(b.file).endsWith('manifest.json'))
+  // 布局会改变「文件/字节」这类存储事实，但诊断口径不能变。
+  assert.deepEqual(b.totals, a.totals, 'totals 不许因迁移而变')
+  assert.deepEqual(b.types, a.types, '类型目录/计数不许因迁移而变')
+  const stripSize = (stats) => {
+    const { dbSizeBytes, ...rest } = stats
+    return rest
+  }
+  assert.deepEqual(stripSize(b.stats), stripSize(a.stats), 'stats（totalInsights/deleted/superseded/retired/topEntities/byCategory）不许因迁移而变')
+  assert.deepEqual(b.stats.topEntities, a.stats.topEntities, 'topEntities 必须同一口径、同一结果')
+  assert.equal(a.stats.dbSizeBytes, a.bytes)
+  assert.equal(b.stats.dbSizeBytes, b.bytes)
+  assert.deepEqual(b.usage, a.usage)
 })
 
 console.log('')
