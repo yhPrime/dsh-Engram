@@ -154,37 +154,83 @@ const timeIt = (fn) => {
   return [Number(process.hrtime.bigint() - t0) / 1e6, value]
 }
 
-check('性能：10x（1280 条）单条 exp_record P50 ≤ 30ms，与 writeTypeShards 同量级', () => {
+/**
+ * 性能判据（Lead 2026-11-12 定稿）：绝对阈值在 Windows 上会飘，主判据改成相对比值。
+ *
+ * 测量条件（写死在用例里，避免误读）：
+ *  - `autoBind:false`：不含 session binding 成本（那是另一条任务的开销）；
+ *  - `DSH_HOME` 隔离到空目录（不扫真实 `~/.dsh/sessions`）；
+ *  - P50 在并发负载下会漂 2–3×，所以**绝对值只作兜底**，主判据是「fast 相对 writeStore 的比值」——
+ *    真退化成全量重写时，writeStore 也会一起变慢，比值立刻露馅。
+ */
+check('性能：exp_record(fast) P50 ≤ 同轮 writeStore P50 × 0.4，且 ≤ 80ms 兜底', () => {
   const dir = newDir()
   seed10x(dir)
+  const fullCopy = newDir()
+  const shardCopy = newDir()
+  const snapshot = readStore(dir)
+  writeStore(fullCopy, snapshot)
+  writeStore(shardCopy, snapshot)
+
+  const statsOf = (samples) => {
+    const sorted = [...samples].sort((left, right) => left - right)
+    return { min: sorted[0], p50: sorted[Math.floor(sorted.length / 2)] }
+  }
+
+  // 1) writeStore 基线：与台架同法——readStore 一次放循环外，循环里只「改一条 + 写」。
+  const writeObj = readStore(fullCopy)
+  const writeStoreSamples = []
+  for (let index = 0; index < 5; index += 1) {
+    writeObj.experiences[0].hits = (Number(writeObj.experiences[0].hits) || 0) + 1
+    writeStoreSamples.push(timeIt(() => writeStore(fullCopy, writeObj))[0])
+  }
+  const writeStoreStats = statsOf(writeStoreSamples)
+
+  // 2) 定向写基线：只改该类型一条 → writeTypeShards。
+  const shardRows = readShardRecordsOfTypes(shardCopy, readManifest(shardCopy), ['ty_0']).records
+  const writeShardSamples = []
+  for (let index = 0; index < 5; index += 1) {
+    shardRows[0].note = `${shardRows[0].note}改`
+    writeShardSamples.push(timeIt(() => writeTypeShards(shardCopy, readManifest(shardCopy), { touchedTypeIds: ['ty_0'], rowsByType: { ty_0: shardRows } }))[0])
+  }
+  const writeShardStats = statsOf(writeShardSamples)
+
+  // 3) 被测：exp_record 快路径（3 批 × 20 次；每批报 min + P50，取批 P50 的中位数做判据）。
   const engine = createEngine({ dataDir: dir, config: { autoBind: false, usageLog: false } })
-  // 预热（首次调用会自愈 manifest / 建缓存，不计入）
   engine.record({ intent: '预热任务 给课件插页', action: '预热做法', outcome: 'success', type: '代码 / 插件' })
-  // 本机有并发负载（另一条线跑台架）时单批中位数会被拖高：跑 3 批，取最好的一批，
-  // 三批中位数都打印出来，不做「只挑好数」的掩盖。
-  const medians = []
+  const batchMin = []
+  const batchP50 = []
   for (let batch = 0; batch < 3; batch += 1) {
     const times = []
     for (let index = 0; index < 20; index += 1) {
-      const [ms] = timeIt(() => engine.record({
+      times.push(timeIt(() => engine.record({
         intent: `新任务 ${batch}-${index} 给课件插页`,
         action: `新做法 ${batch}-${index}`,
         outcome: 'success',
         type: '代码 / 插件',
-      }))
-      times.push(ms)
+      }))[0])
     }
-    const sorted = [...times].sort((left, right) => left - right)
-    medians.push(sorted[Math.floor(sorted.length / 2)])
-    if (medians[medians.length - 1] <= 30) break
+    const stats = statsOf(times)
+    batchMin.push(stats.min)
+    batchP50.push(stats.p50)
   }
-  const best = Math.min(...medians)
-  const manifest = readManifest(dir)
-  const rows = readShardRecordsOfTypes(dir, manifest, ['ty_0']).records
-  const [writeShardMs] = timeIt(() => writeTypeShards(dir, readManifest(dir), { touchedTypeIds: ['ty_0'], rowsByType: { ty_0: rows } }))
-  console.log(`       10x：各批 P50 [${medians.map((value) => value.toFixed(1)).join(', ')}]ms｜writeTypeShards ${writeShardMs.toFixed(1)}ms`)
-  assert.ok(best <= 30, `10x 单条记录 P50 应 ≤ 30ms，实际最好一批 ${best.toFixed(1)}ms（各批 ${medians.map((value) => value.toFixed(1)).join('/')}）`)
-  assert.ok(writeShardMs < 60, `writeTypeShards 应与记录同量级，实际 ${writeShardMs.toFixed(1)}ms`)
+  const fastStats = { min: Math.min(...batchMin), p50: [...batchP50].sort((left, right) => left - right)[Math.floor(batchP50.length / 2)] }
+  const fmt = (value) => `${value.toFixed(1)}ms`
+  console.log(`       ${'路径'.padEnd(18)}min       P50`)
+  console.log(`       writeStore        ${fmt(writeStoreStats.min).padEnd(9)} ${fmt(writeStoreStats.p50)}（改 1 条全量写）`)
+  console.log(`       writeTypeShards   ${fmt(writeShardStats.min).padEnd(9)} ${fmt(writeShardStats.p50)}（定向写）`)
+  console.log(`       exp_record(fast)  ${fmt(fastStats.min).padEnd(9)} ${fmt(fastStats.p50)}（3 批 P50：[${batchP50.map((value) => value.toFixed(1)).join(', ')}]）`)
+  console.log(`       比值 P50 fast/writeStore = ${(fastStats.p50 / writeStoreStats.p50).toFixed(2)}×｜min 比值 = ${(fastStats.min / writeStoreStats.min).toFixed(2)}×`)
+  console.log('       测量条件：autoBind:false（不含 session binding）、DSH_HOME 隔离；P50 在并发负载下会漂 2–3×，绝对值只作兜底，主判据是相对比值。')
+  // 主判据（Lead 定稿）：相对比值——真退回全量重写时 writeStore 也会一起变慢，比值会露出。
+  assert.ok(
+    fastStats.p50 <= writeStoreStats.p50 * 0.4,
+    `fast P50 ${fmt(fastStats.p50)} 应 ≤ writeStore P50 ${fmt(writeStoreStats.p50)} × 0.4 = ${fmt(writeStoreStats.p50 * 0.4)}`,
+  )
+  // 兜底：绝对上限（拦住「退回 300ms」，给慢机器留余量）。
+  assert.ok(fastStats.p50 <= 80, `fast P50 ${fmt(fastStats.p50)} 应 ≤ 80ms 兜底`)
+  // 与定向写同量级（fast 多的是 manifest 读 + upsert + stats/recent 增量）。
+  assert.ok(fastStats.p50 <= writeShardStats.p50 * 3, `fast P50 ${fmt(fastStats.p50)} 应与 writeTypeShards P50 ${fmt(writeShardStats.p50)} 同量级（≤3×）`)
 })
 
 check('写后全量等价 + 其它类型分片 mtime/字节不变（证明走定向写）', () => {
