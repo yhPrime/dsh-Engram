@@ -116,7 +116,13 @@ function fallbackStorageUsage(dataDir) {
   }
 }
 
-/** 存储用量：优先用 storage-core 的 `storageUsage`（G7），没落地就用等价本地换算。 */
+/**
+ * 存储用量：优先用 storage-core 的 `storageUsage`（G7），没落地就用等价本地换算。
+ *
+ * 唯一补口：storageUsage 只统计分片布局（manifest/buckets/cold/legacy），**迁移前的
+ * exp-lib.json 不计入**；这里统一补一次（bytes + fileCount）。`/state` 与设置页都只消费
+ * `snapshot().storage`，不各算一套。
+ */
 function storageUsageOf(dataDir) {
   const dir = String(dataDir || '')
   const singleFile = path.join(dir, shardStore.LEGACY_SOURCE_FILE)
