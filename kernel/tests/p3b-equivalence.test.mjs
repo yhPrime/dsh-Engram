@@ -261,6 +261,57 @@ await check('T1c 召回等价（recent 段存在时的默认路径）', () => {
   return null
 })
 
+await check('T1d mark 写回局部性：只重写候选所在类型的分片', () => {
+  const missing = missingApis(['readShardRecordsOfTypes', 'writeTypeShards'])
+  if (missing.length > 0) return { skip: `${missing.join(', ')}（等 P2/task-3 导出；mark 写回要走 writeTypeShards）` }
+  const dataDir = newDir()
+  const engine = makeEngine(dataDir)
+  seed(engine, normalRows())
+  const before = bucketSignature(dataDir)
+  const tool = engine.recall({ intent: '给研学课 PPT 插一页', limit: 5, mark: true })
+  assert.ok(Number(tool.marked) > 0, 'mark 应至少命中 1 条候选')
+  const full = readStore(dataDir)
+  const typeOf = new Map(full.experiences.map((row) => [String(row.id), String(row.typeId || 'ty_other')]))
+  const recalledTypes = new Set()
+  for (const candidate of tool.candidates || []) {
+    for (const evidence of candidate.evidence || []) {
+      const typeId = typeOf.get(String(evidence.id))
+      if (typeId !== undefined) recalledTypes.add(typeId)
+    }
+  }
+  const changed = diffKeys(before, bucketSignature(dataDir))
+  assert.ok(changed.length >= 1, '候选所在类型的分片应至少有一个变化')
+  const unexpected = changed.filter((name) => ![...recalledTypes].some((typeId) => name.startsWith(`${typeId}.`)))
+  assert.deepEqual(unexpected, [], `mark 不能重写非候选类型的桶：${unexpected.join(', ')}`)
+  const marked = readStore(dataDir).experiences.filter((row) => (Number(row.retrievals) || 0) > 0).length
+  assert.ok(marked > 0, 'retrievals 应落盘')
+  return null
+})
+
+await check('T1e 待判定写回局部性：partial 召回只重写 pending 所在类型', () => {
+  const missing = missingApis(['readShardRecordsOfTypes', 'writeTypeShards'])
+  if (missing.length > 0) return { skip: `${missing.join(', ')}（等 P2/task-3 导出；pending 提醒写回要走 writeTypeShards）` }
+  const dataDir = newDir()
+  const tools = createTools({ dataDir, routing: 'on', slimRecall: false, pendingReceipt: true })
+  const recordTool = tools.find((tool) => tool.name === 'exp_record')
+  const recallTool = tools.find((tool) => tool.name === 'exp_recall')
+  const exec = { agent: { id: 'sess-pending' } }
+  recordTool.execute({ intent: '给研学课 PPT 插一页', action: '克隆相邻页再改字 pptx', outcome: 'success', type: PPT }, exec)
+  recordTool.execute({ intent: '给研学课 PPT 加过渡页', action: '新建一页大标题 pptx', outcome: 'success', type: PPT }, exec)
+  recordTool.execute({ intent: '把研学课 PPT 导出成 PDF', action: 'LibreOffice 无头转换 pptx', outcome: 'success', type: PPT }, exec)
+  recordTool.execute({ intent: '给研学课 PPT 改页码', action: '母版里统一改页码域', type: PPT }, exec) // 无 outcome → pending
+  const manifestBefore = readManifest(dataDir)
+  assert.ok(Array.isArray(manifestBefore.pending) && manifestBefore.pending.length >= 1, '应有 pending 索引')
+  const before = bucketSignature(dataDir)
+  const out = recallTool.execute({ intent: '给研学课 PPT 插一页', limit: 5 }, exec)
+  assert.ok(Array.isArray(out.pending) && out.pending.length >= 1, '回执应带出本会话的 pending')
+  const pendingTypes = new Set((manifestBefore.pending || []).map((entry) => String(entry.typeId || 'ty_other')))
+  const changed = diffKeys(before, bucketSignature(dataDir))
+  const unexpected = changed.filter((name) => ![...pendingTypes].some((typeId) => name.startsWith(`${typeId}.`)))
+  assert.deepEqual(unexpected, [], `pending 写回不能碰其它类型：${unexpected.join(', ')}`)
+  return null
+})
+
 /* -------------------------------------------------------------------------- */
 /* T2 定向写局部性（G4 writeTypeShards）                                        */
 /* -------------------------------------------------------------------------- */

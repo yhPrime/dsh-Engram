@@ -68,6 +68,18 @@ function hostSessionOf(exec) {
   }
 }
 
+/** 把记录按 typeId 分组（写回 touched 类型时 rowsByType 必须是该类型的全部行，含 tombstone）。 */
+function groupRowsByType(rows) {
+  const out = {}
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (row === null || typeof row !== 'object' || Array.isArray(row)) continue
+    const typeId = String(row.typeId || SYSTEM_TYPE.id)
+    if (out[typeId] === undefined) out[typeId] = []
+    out[typeId].push(row)
+  }
+  return out
+}
+
 /**
  * 只读 manifest 的类型目录（T4）：count 用 `stats.tasksByType` 的唯一 taskId 数，与 `listTypes` 同口径。
  * 返回 null 表示 manifest 还没有统计（G6 缺失）→ 调用方回退全量读，不要在这里现算。
@@ -412,16 +424,16 @@ export function buildTools(defineTool, config = {}) {
 
       /**
        * 命中簇时只读「主簇 + 次簇(≥0.7×主) + 未分类」的分片，再走同一个 rankExperiences。
-       * 回退全量的条件（任一命中）：无 manifest / 冷档 / routing≠on / 有 pending / 有回写参数(mark|verdicts) /
+       * 回退全量的条件（任一命中）：无 manifest / 冷档 / routing≠on / 有 verdicts 回写 /
        * recent 需要跨全部会话却没有索引 / 路由 fallback / 收窄后不足 3 条（rankExperiences 此时本来就会退回全量 pool）。
-       * 红线：partial store 绝不交给 writeStore——写回必须等 task-6 的 writeTypeShards。
+       * 写回（mark / pending 提醒）走 writeTypeShards + touched 类型的全部行；
+       * 红线：partial store 绝不交给 writeStore。
        */
       const canDownPush = manifest !== null && !coldMode && routing === 'on'
         && verdictResults.length === 0
-        && args.mark !== true
-        && !(Array.isArray(manifest.pending) && manifest.pending.length > 0)
         && !(recentRequested && recentAllSessions && sessionIdText === '')
       let store = null
+      let usedPartial = false
       let recentRows = null
       if (canDownPush) {
         const route = clusterId !== undefined
@@ -440,6 +452,7 @@ export function buildTools(defineTool, config = {}) {
           const secondaryRows = secondUsable ? visibleRows.filter((row) => String(row.typeId) === String(second.clusterId)) : []
           if (primaryRows.length + secondaryRows.length >= 3) {
             store = { version: manifest.version, types: manifest.types, clusters: manifest.clusters, experiences: loaded.records }
+            usedPartial = true
             if (recentRequested) {
               if (sessionIdText === '' && !recentAllSessions) {
                 // recent 默认 fail-closed：没有会话就没有 recent，命中路径给空数组即可。
@@ -464,12 +477,33 @@ export function buildTools(defineTool, config = {}) {
       if (result.weak === true && Number(result.topSimilarity || 0) < 0.2) result.candidates = []
       result.pendingSkills = pendingSkills
       // 待判定：随回执带出（≤2 条）。cold 模式不查待判定、更不写盘。
-      const pendingOut = coldMode
-        ? { rows: [], skipped: [] }
-        : pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
-      const writable = verdictResults.some((item) => item.ok) || pendingOut.rows.length > 0 || pendingOut.skipped.length > 0
-      if (!coldMode && writable) {
-        if (fullStoreCache === null) throw new Error('P3-B 内部错误：partial 读路径出现写回，拒绝把部分库写盘（partial store 不能交给 writeStore）')
+      // partial 路径用 manifest.pending 的 id+typeId 定向读 pending 所在类型，再定向写回
+      // （task-6 的 writeTypeShards 会就地重算 touched 类型的 stats/recent，不在这里手工算）。
+      let pendingOut
+      if (coldMode) {
+        pendingOut = { rows: [], skipped: [] }
+      } else if (usedPartial && manifest !== null && Array.isArray(manifest.pending) && manifest.pending.length > 0) {
+        const refs = manifest.pending
+          .map((entry) => ({ id: String((entry && entry.id) || ''), typeId: String((entry && entry.typeId) || SYSTEM_TYPE.id) }))
+          .filter((ref) => ref.id !== '')
+        const pendingTypeIds = [...new Set(refs.map((ref) => ref.typeId))]
+        const loadedPending = readShardRecordsOfTypes(dataDir, manifest, pendingTypeIds)
+        const pendingStore = { version: manifest.version, types: manifest.types, clusters: manifest.clusters, experiences: loadedPending.records }
+        pendingOut = pendingTasks(pendingStore, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
+        if (pendingOut.rows.length > 0 || pendingOut.skipped.length > 0) {
+          const rowsByType = groupRowsByType(pendingStore.experiences)
+          writeTypeShards(dataDir, readManifest(dataDir), {
+            touchedTypeIds: pendingTypeIds,
+            rowsByType: Object.fromEntries(pendingTypeIds.map((typeId) => [typeId, rowsByType[typeId] || []])),
+          })
+        }
+      } else {
+        pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
+      }
+      const verdictWrote = verdictResults.some((item) => item.ok)
+      const fullPendingWrote = !usedPartial && (pendingOut.rows.length > 0 || pendingOut.skipped.length > 0)
+      if (!coldMode && (verdictWrote || fullPendingWrote)) {
+        if (fullStoreCache === null) throw new Error('P3-B 内部错误：写回需要全量 store，但当前是 partial 读路径（partial store 不能交给 writeStore）')
         writeStore(dataDir, fullStoreCache)
       }
       const pending = config.pendingReceipt === false
@@ -555,12 +589,26 @@ export function buildTools(defineTool, config = {}) {
       if (!coldMode && args.mark === true) {
         const recalledIds = new Set(result.candidates.flatMap((candidate) => (candidate.evidence || []).map((evidence) => evidence.id)))
         let marked = 0
+        const markedTypes = new Set()
         for (const row of store.experiences) {
           if (!recalledIds.has(row.id)) continue
           row.retrievals = (Number(row.retrievals) || 0) + 1
           marked += 1
+          markedTypes.add(String(row.typeId || SYSTEM_TYPE.id))
         }
-        if (marked > 0) writeStore(dataDir, store)
+        if (marked > 0) {
+          if (usedPartial && manifest !== null) {
+            // 只重写「被 mark 的类型」；rowsByType 是该类型的全部行（含 tombstone），红线不放宽。
+            const rowsByType = groupRowsByType(store.experiences)
+            const touchedTypeIds = [...markedTypes]
+            writeTypeShards(dataDir, readManifest(dataDir), {
+              touchedTypeIds,
+              rowsByType: Object.fromEntries(touchedTypeIds.map((typeId) => [typeId, rowsByType[typeId] || []])),
+            })
+          } else {
+            writeStore(dataDir, store)
+          }
+        }
         result.marked = marked
       }
       // 瘦身（0.13.0）：默认只回 2 条、去掉重复字段与空值；detail:true 返回原始 payload。
