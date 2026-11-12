@@ -432,6 +432,35 @@ check('会话底部按钮：图标按钮，无文字无边框，尺寸对齐旁�
   assert.equal(children.length, 1)
   assert.equal(typeof children[0].type, 'function')
 })
+check('P2 概览：7 日柱条 / 类型分布 / 待判定块都渲染', () => {
+  const tree = module.Overview({
+    state: {
+      totals: { visible: 3, skills: 1, types: 1 },
+      usage: { today: 2, byDay: [{ date: '2026-11-11', count: 1 }, { date: '2026-11-12', count: 1 }] },
+      stats: { byCategory: { 'PPT / 课件': 2 } },
+      skillSummary: { solid: 1 },
+    },
+    onGo: () => {}, onOpen: () => {}, onChanged: () => {},
+  })
+  const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.ok(serialized.includes('最近 7 天调用'), '缺 7 日柱条')
+  assert.ok(serialized.includes('类型分布'), '缺类型分布')
+  assert.ok(serialized.includes('待判定'), '缺待判定块')
+})
+
+check('P2 记录：分组渐进披露 + 草稿按钮', () => {
+  const serialized = JSON.stringify(module.Record(), (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.ok(serialized.includes('任务与步骤'), '缺任务分组')
+  assert.ok(serialized.includes('清空草稿'), '缺清空草稿')
+})
+
+check('P2 关系图：适配/暂停/图例工具条', () => {
+  const serialized = JSON.stringify(module.Graph({}), (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.ok(serialized.includes('适配视图'))
+  assert.ok(serialized.includes('暂停旋转'))
+  assert.ok(serialized.includes('图例'))
+})
+
 check('设置页：二级菜单分屏，默认只露出「存储位置」一档', () => {
   const settings = module.Settings
   assert.equal(typeof settings, 'function', '设置页没有导出给测试')
