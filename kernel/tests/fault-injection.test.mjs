@@ -393,13 +393,25 @@ function scenarioEmpty() {
   const nonEmpty = nonEmptyBucket(dir)
   const declared = readManifest(dir).buckets.find((bucket) => path.basename(bucket.file) === path.basename(nonEmpty))
   const replacedOriginal = fs.readFileSync(nonEmpty)
+  const manifestBytesBefore = fs.readFileSync(manifestPath(dir))
+  const manifestStatBefore = fs.statSync(manifestPath(dir))
   fs.writeFileSync(nonEmpty, '', 'utf8')
   let replacedActual = ''
   try {
     replacedActual = `readStore ${readStore(dir).experiences.length} 条`
   } catch (error) {
-    replacedActual = `抛错 ${error.message.slice(0, 60)}`
+    replacedActual = `抛错 ${error.message}`
   }
+  // D3 钉死：错误必须带文件名；抛错后 manifest 必须逐字节不变（不能用少行结果重写）。
+  assert.ok(replacedActual.includes(path.basename(nonEmpty)), '错误消息应包含被清零的分片文件名')
+  const manifestBytesAfter = fs.readFileSync(manifestPath(dir))
+  const manifestStatAfter = fs.statSync(manifestPath(dir))
+  assert.equal(manifestBytesAfter.equals(manifestBytesBefore), true, '抛错时 manifest 不能被重写（拒绝用不完整快照自愈）')
+  assert.equal(manifestStatAfter.size, manifestStatBefore.size, 'manifest 字节大小不应变化')
+  assert.equal(manifestStatAfter.mtimeMs, manifestStatBefore.mtimeMs, 'manifest mtime 不应变化')
+  const stillListed = JSON.parse(manifestBytesAfter.toString('utf8')).buckets
+    .some((bucket) => bucket.file === declared.file && bucket.count === declared.count)
+  assert.equal(stillListed, true, '抛错后 manifest 仍应登记原分片与原 count')
   fs.writeFileSync(nonEmpty, replacedOriginal)
   assert.equal(readStore(dir).experiences.length, rows.length, '恢复分片后行数应恢复')
   assert.match(replacedActual, /抛错|分片损坏/, '清零已声明分片应明确报错，不能静默少行')
