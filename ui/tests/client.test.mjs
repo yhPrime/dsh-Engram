@@ -461,6 +461,17 @@ check('P2 关系图：适配/暂停/图例工具条', () => {
   assert.ok(serialized.includes('图例'))
 })
 
+check('P3 命令面板 / 快捷键表可渲染', () => {
+  const palette = module.CommandPalette({ items: [{ id: 'go', group: '前往', label: '概览', run: () => {} }], onClose: () => {} })
+  const paletteText = JSON.stringify(palette, (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.ok(paletteText.includes('概览'), '命令面板没渲染命令')
+  assert.ok(paletteText.includes('输入命令'), '命令面板没有输入框')
+  const shortcuts = module.ShortcutsDialog({ onClose: () => {} })
+  const shortcutText = JSON.stringify(shortcuts, (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.ok(shortcutText.includes('Ctrl / Cmd + K'), '快捷键表缺命令面板')
+  assert.ok(shortcutText.includes('Enter'), '快捷键表缺 Enter')
+})
+
 check('设置页：二级菜单分屏，默认只露出「存储位置」一档', () => {
   const settings = module.Settings
   assert.equal(typeof settings, 'function', '设置页没有导出给测试')

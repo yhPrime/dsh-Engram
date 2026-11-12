@@ -150,6 +150,24 @@ window.__ModuleLoader__.load({
 .eng-modal-warn { margin: 12px 0 12px; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); font-size: var(--eng-fs-sm); line-height: 1.65; color: var(--dsw-alias-label-secondary); }
 .eng-modal-warn b { color: var(--dsw-alias-label-primary); font-weight: 620; }
 .eng-modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+/* P3 命令面板 / 快捷键表 / Toast / 页面入场 */
+.eng-palette { width: min(560px, 100%); max-height: min(620px, 84vh); display: flex; flex-direction: column; gap: var(--eng-s-2); }
+.eng-palette-input { height: 36px; font-size: var(--eng-fs-body); }
+.eng-palette-list { display: flex; flex-direction: column; gap: 2px; max-height: 400px; overflow: auto; }
+.eng-palette-item { display: flex; align-items: center; gap: var(--eng-s-3); padding: var(--eng-s-2) var(--eng-s-3); border: 0; border-radius: var(--eng-r-2); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.eng-palette-item[data-active="true"] { background: var(--eng-hover); }
+.eng-palette-group { flex: 0 0 64px; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); }
+.eng-palette-label { flex: 1 1 auto; }
+.eng-palette-foot { display: flex; align-items: center; gap: var(--eng-s-2); padding-top: var(--eng-s-2); border-top: 1px solid var(--dsw-alias-border-l1); font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); }
+.eng-shortcut-list { display: flex; flex-direction: column; gap: var(--eng-s-2); max-height: 50vh; overflow: auto; }
+.eng-shortcut-row { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--eng-s-3); align-items: center; font-size: var(--eng-fs-sm); }
+.eng-toast-host { position: fixed; right: var(--eng-s-4); bottom: var(--eng-s-4); z-index: 2147483000; display: flex; flex-direction: column; gap: var(--eng-s-2); pointer-events: none; }
+.eng-toast { pointer-events: auto; padding: var(--eng-s-2) var(--eng-s-3); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); font-size: var(--eng-fs-sm); animation: eng-toast-in var(--eng-dur-3) var(--eng-ease-emphasized); }
+.eng-toast[data-tone="bad"] { border-color: color-mix(in srgb, var(--eng-tone-bad-fg) 45%, var(--dsw-alias-border-l1)); color: var(--eng-tone-bad-fg); }
+.eng-toast[data-tone="ok"] { border-color: color-mix(in srgb, var(--eng-tone-ok-fg) 45%, var(--dsw-alias-border-l1)); color: var(--eng-tone-ok-fg); }
+@keyframes eng-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes eng-page-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.eng-fill { animation: eng-page-in var(--eng-dur-3) var(--eng-ease-standard); }
 .eng-git-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); font-size: var(--eng-fs-sm); }
 /* 「添加技能」的拖拽落区：虚线框 + 中间提示，拖进来时高亮 */
 .eng-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 12px; padding: 26px 16px; border: 1.5px dashed var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: var(--eng-r-5); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 70%, transparent); text-align: center; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
@@ -662,10 +680,21 @@ window.__ModuleLoader__.load({
         onBlur: hideTipLayer,
       }, '?')
     }
+    let fieldSeq = 0
     function Field(props) {
+      const idRef = useRef(null)
+      if (idRef.current === null) {
+        fieldSeq += 1
+        idRef.current = `eng-field-${fieldSeq}`
+      }
+      const fieldId = idRef.current
+      const child = props.children
+      const linked = child !== null && typeof child === 'object' && !Array.isArray(child)
+        ? { ...child, props: { ...(child.props || {}), id: (child.props && child.props.id) || fieldId } }
+        : child
       return h('div', { className: 'eng-field', style: props.wide ? { gridColumn: '1 / -1' } : undefined },
-        props.label ? h('label', { className: 'eng-label' }, props.label, props.tip ? h(Tip, { text: props.tip }) : null) : null,
-        props.children,
+        props.label ? h('label', { className: 'eng-label', htmlFor: fieldId }, props.label, props.tip ? h(Tip, { text: props.tip }) : null) : null,
+        linked,
         props.hint ? h('span', { className: 'eng-muted' }, props.hint) : null)
     }
     function Empty(props) {
@@ -749,6 +778,121 @@ window.__ModuleLoader__.load({
       return h('div', { className: `eng-banner${props.bad ? ' eng-banner-bad' : ''}` }, props.children)
     }
 
+    /** 轻量提示：组件树外也能调用（复制成功/失败），Console 统一收集成 Toast。 */
+    function toast(message, tone = 'ok') {
+      try {
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('eng-toast', { detail: { message: String(message), tone } }))
+      } catch { /* 无 window 的测试环境忽略 */ }
+    }
+
+    /** 顶部刷新：不重挂页面，通知各页自己 reload，保留选中与滚动。 */
+    function useRefreshEvent(reload) {
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const handler = () => { try { reload() } catch { /* 页面已卸载 */ } }
+        window.addEventListener('eng-refresh', handler)
+        return () => window.removeEventListener('eng-refresh', handler)
+      }, [reload])
+    }
+
+    /** 模态焦点生命周期：初始焦点、Tab 循环、Esc 关闭、关闭后还原。 */
+    function useModalFocus(ref, onClose, enabled = true) {
+      const closeRef = useRef(onClose)
+      closeRef.current = onClose
+      useEffect(() => {
+        if (!enabled || typeof document === 'undefined') return undefined
+        const node = ref.current
+        if (node === null) return undefined
+        const previous = document.activeElement
+        const focusables = () => [...node.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter((item) => !item.disabled)
+        const first = focusables()[0]
+        if (first && typeof first.focus === 'function') first.focus()
+        const onKey = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            if (typeof closeRef.current === 'function') closeRef.current()
+            return
+          }
+          if (event.key !== 'Tab') return
+          const items = focusables()
+          if (items.length === 0) return
+          const firstItem = items[0]
+          const lastItem = items[items.length - 1]
+          if (event.shiftKey && document.activeElement === firstItem) { event.preventDefault(); lastItem.focus() }
+          else if (!event.shiftKey && document.activeElement === lastItem) { event.preventDefault(); firstItem.focus() }
+        }
+        document.addEventListener('keydown', onKey)
+        return () => {
+          document.removeEventListener('keydown', onKey)
+          if (previous && typeof previous.focus === 'function') previous.focus()
+        }
+      }, [ref, enabled])
+    }
+
+    const SHORTCUTS = [
+      ['Ctrl / Cmd + K', '命令面板'],
+      ['?', '快捷键表'],
+      ['g 然后 o / e / r / n / s / t / u / ,', '跳概览 / 经验 / 检索 / 记录 / 技能 / 类型 / 使用记录 / 设置'],
+      ['j / k / Enter', '列表下移 / 上移 / 打开'],
+      ['Ctrl / Cmd + Enter', '表单提交'],
+      ['Shift + R', '刷新当前页'],
+      ['Esc', '关闭最上层'],
+    ]
+
+    function ShortcutsDialog(props) {
+      const modalRef = useRef(null)
+      useModalFocus(modalRef, props.onClose, true)
+      return h('div', { className: 'eng-modal-mask', role: 'dialog', 'aria-modal': 'true', 'aria-label': '快捷键' },
+        h('div', { className: 'eng-modal', ref: modalRef },
+          h('h3', { className: 'eng-modal-title' }, '快捷键'),
+          h('div', { className: 'eng-shortcut-list' }, SHORTCUTS.map(([keys, label]) => h('div', { key: keys, className: 'eng-shortcut-row' },
+            h(Kbd, null, keys), h('span', { className: 'eng-muted' }, label)))),
+          h('div', { className: 'eng-modal-actions' }, h(Button, { onClick: props.onClose }, '关闭'))))
+    }
+
+    function CommandPalette(props) {
+      const [query, setQuery] = useState('')
+      const [index, setIndex] = useState(0)
+      const inputRef = useRef(null)
+      const modalRef = useRef(null)
+      useModalFocus(modalRef, props.onClose, true)
+      const items = props.items.filter((item) => {
+        const needle = query.trim().toLowerCase()
+        return needle === '' || item.label.toLowerCase().includes(needle) || item.group.toLowerCase().includes(needle)
+      })
+      useEffect(() => { if (inputRef.current && typeof inputRef.current.focus === 'function') inputRef.current.focus() }, [])
+      useEffect(() => { setIndex(0) }, [query])
+      const run = (item) => { props.onClose(); if (item && typeof item.run === 'function') item.run() }
+      return h('div', { className: 'eng-modal-mask', role: 'dialog', 'aria-modal': 'true', 'aria-label': '命令面板' },
+        h('div', { className: 'eng-modal eng-palette', ref: modalRef },
+          h('input', {
+            ref: inputRef,
+            className: 'eng-input eng-palette-input',
+            placeholder: '输入命令，例如「记录」「刷新」「导入」…',
+            value: query,
+            onChange: (event) => setQuery(event.target.value),
+            onKeyDown: (event) => {
+              if (event.key === 'ArrowDown') { event.preventDefault(); setIndex(Math.min(items.length - 1, index + 1)) }
+              else if (event.key === 'ArrowUp') { event.preventDefault(); setIndex(Math.max(0, index - 1)) }
+              else if (event.key === 'Enter') { event.preventDefault(); run(items[index]) }
+              else if (event.key === 'Escape') { event.preventDefault(); props.onClose() }
+            },
+          }),
+          items.length === 0
+            ? h(Empty, null, '没有匹配的命令')
+            : h('div', { className: 'eng-palette-list', role: 'listbox' }, items.map((item, itemIndex) => h('button', {
+              key: item.id,
+              type: 'button',
+              role: 'option',
+              'aria-selected': itemIndex === index ? 'true' : 'false',
+              className: 'eng-palette-item',
+              'data-active': itemIndex === index ? 'true' : 'false',
+              onMouseEnter: () => setIndex(itemIndex),
+              onClick: () => run(item),
+            }, h('span', { className: 'eng-palette-group' }, item.group), h('span', { className: 'eng-palette-label' }, item.label)))),
+          h('div', { className: 'eng-palette-foot' }, h(Kbd, null, '↑↓'), '选择', h(Kbd, null, 'Enter'), '执行', h(Kbd, null, 'Esc'), '关闭')))
+    }
+
     /** 7 日调用迷你柱条：只表达趋势，不替代图表库。 */
     function Sparkline(props) {
       const points = Array.isArray(props.points) ? props.points : []
@@ -761,6 +905,7 @@ window.__ModuleLoader__.load({
     function Overview(props) {
       const recent = useLoad(useCallback(() => request('/experiences?limit=6'), []))
       const pending = useLoad(useCallback(() => request('/pending'), []))
+      useRefreshEvent(useCallback(() => { recent.reload(); pending.reload() }, [recent.reload, pending.reload]))
       const [coldOpen, setColdOpen] = useState(Boolean(props.state && props.state.cold && Number(props.state.cold.total) > 0))
       const [notice, setNotice] = useState('')
       const state = props.state || {}
@@ -909,6 +1054,7 @@ window.__ModuleLoader__.load({
       }, [type, outcome, sort, page, pageSize]))
       // 换筛选/排序/页大小时回到第一页，避免停在越界页码。
       useEffect(() => { setPage(0) }, [type, outcome, sort, pageSize])
+      useRefreshEvent(list.reload)
       const detail = useLoad(useCallback(() => selected === null ? Promise.resolve(null) : request(`/experience?id=${encodeURIComponent(selected)}`), [selected]))
       // 窄面板下列表与详情会被压成一列：选中后把详情卡片滚进视野，否则看起来「点了没反应」。
       useEffect(() => {
@@ -918,6 +1064,22 @@ window.__ModuleLoader__.load({
       }, [selected, detail.data])
       const types = (props.state && props.state.types) || []
       const rows = (list.data && (list.data.rows || list.data.candidates)) || []
+      // j/k 在列表里移动选中；输入框/文本域里不拦截。
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const handler = (event) => {
+          const tag = event.target && event.target.tagName ? String(event.target.tagName) : ''
+          if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return
+          if (event.key !== 'j' && event.key !== 'k') return
+          if (rows.length === 0) return
+          const currentIndex = rows.findIndex((row) => row.id === selected)
+          const nextIndex = Math.max(0, Math.min(rows.length - 1, (currentIndex < 0 ? 0 : currentIndex + (event.key === 'j' ? 1 : -1))))
+          event.preventDefault()
+          setSelected(rows[nextIndex].id)
+        }
+        window.addEventListener('keydown', handler)
+        return () => window.removeEventListener('keydown', handler)
+      }, [rows, selected])
       const total = list.data ? Number(list.data.total) || 0 : 0
       const pages = Math.max(1, Math.ceil(total / pageSize))
       const storeError = list.data && list.data.storeError
@@ -1024,6 +1186,7 @@ window.__ModuleLoader__.load({
       const copyJson = () => {
         try {
           if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(data, null, 2))
+          toast('已复制 JSON')
         } catch { /* 剪贴板不可用就算了 */ }
       }
       const tabs = [['overview', '概览'], ['history', `历史 ${events.length}`], ['feedback', `反馈 ${feedbackLog.length}`], ['raw', '原始']]
@@ -1135,6 +1298,7 @@ window.__ModuleLoader__.load({
             for (const evidence of candidate.evidence || []) lines.push(`- [${evidence.outcome}] G ${fmtNumber(evidence.G)} · ${evidence.intent || ''}${evidence.note ? ` — ${evidence.note}` : ''}`)
           }
           if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(lines.join('\n'))
+          toast('已复制检索结果')
         } catch { /* 剪贴板不可用就算了 */ }
       }
       return h('div', { className: 'eng-fill' },
@@ -1356,6 +1520,7 @@ window.__ModuleLoader__.load({
     function Skills(props) {
       const skills = useLoad(useCallback(() => request('/skills'), []))
       const validation = useLoad(useCallback(() => request('/validate'), []))
+      useRefreshEvent(skills.reload)
       const [selected, setSelected] = useState(null)
       const [intent, setIntent] = useState('')
       const [context, setContext] = useState('')
@@ -1758,10 +1923,12 @@ window.__ModuleLoader__.load({
      * 复用 eng-modal 那套样式，不新造弹窗皮肤。
      */
     function PushConflictDialog(props) {
+      const modalRef = useRef(null)
+      useModalFocus(modalRef, props.onClose, true)
       const conflict = props.conflict || {}
       const ahead = Number(conflict.remoteAhead) > 0 ? Number(conflict.remoteAhead) : 1
       return h('div', { className: 'eng-modal-mask', role: 'dialog', 'aria-modal': 'true', 'aria-label': '推送前确认' },
-        h('div', { className: 'eng-modal', style: { width: 'min(520px, 100%)' } },
+        h('div', { className: 'eng-modal', ref: modalRef, style: { width: 'min(520px, 100%)' } },
           h('h3', { className: 'eng-modal-title' }, '远端有本机没有的提交'),
           h('div', { className: 'eng-muted', style: { lineHeight: 1.8, marginTop: 6 } },
             `这个仓库比本机多 ${ahead} 个提交（分支 ${conflict.branch || '—'}）。要继续推送，先选一种处置：`),
@@ -1789,6 +1956,7 @@ window.__ModuleLoader__.load({
       const [result, setResult] = useState(null)
       const fileInputRef = useRef(null)
       const dirInputRef = useRef(null)
+      const modalRef = useRef(null)
       // 浏览器选文件夹时一次可能读到多个 SKILL.md（套件），先攒起来再一次性提交
       const [contentsDraft, setContentsDraft] = useState([])
       // 套件的根目录名（来自 webkitRelativePath / 拖拽目录名）与可改的套件名
@@ -1796,6 +1964,7 @@ window.__ModuleLoader__.load({
       const [suiteName, setSuiteName] = useState('')
       // 套件批量导入进度：{ total, done, current }；非空时弹窗整体切成进度条视图
       const [progress, setProgress] = useState(null)
+      useModalFocus(modalRef, props.onClose, progress === null)
       const canSubmit = busy === false && (sourcePath.trim() !== '' || content.trim() !== '' || contentsDraft.length > 0)
       // 从 SKILL.md frontmatter 取名字，用于进度条显示
       const nameOfSkill = (text) => {
@@ -2050,7 +2219,7 @@ window.__ModuleLoader__.load({
           else messages.push({ role: 'assistant', text: '处理中…' })
         }
         return h('div', { className: 'eng-modal-mask', role: 'dialog', 'aria-modal': 'true', 'aria-label': '正在导入技能' },
-          h('div', { className: 'eng-modal' },
+          h('div', { className: 'eng-modal', ref: modalRef },
             h('h3', { className: 'eng-modal-title' }, '正在导入技能'),
             h('div', { className: 'eng-progress-text' }, progress.current === '' ? `已完成 ${progress.done}/${progress.total}` : `正在导入 ${Math.min(progress.done + 1, progress.total)}/${progress.total}：${progress.current}`),
             h('div', { className: 'eng-progress-track' }, h('div', { className: 'eng-progress-bar', style: { width: `${percent}%` } })),
@@ -2068,9 +2237,9 @@ window.__ModuleLoader__.load({
               h('span', { className: 'eng-session-text' }, message.text))))))
       }
       return h('div', { className: 'eng-modal-mask', role: 'dialog', 'aria-modal': 'true', 'aria-label': '添加技能' },
-        h('div', { className: 'eng-modal' },
+        h('div', { className: 'eng-modal', ref: modalRef },
           h('h3', { className: 'eng-modal-title' }, '添加技能'),
-          h('div', { className: 'eng-dropzone', 'data-dragging': dragging ? 'true' : 'false', role: 'button', tabIndex: 0, title: '拖入技能文件夹或 SKILL.md', onClick: () => { if (fileInputRef.current) fileInputRef.current.click() }, onDragOver: (event) => { event.preventDefault(); setDragging(true) }, onDragLeave: () => setDragging(false), onDrop: onDrop },
+          h('div', { className: 'eng-dropzone', 'data-dragging': dragging ? 'true' : 'false', role: 'button', tabIndex: 0, 'aria-label': '拖入技能文件夹或 SKILL.md', title: '拖入技能文件夹或 SKILL.md', onClick: () => { if (fileInputRef.current) fileInputRef.current.click() }, onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (fileInputRef.current) fileInputRef.current.click() } }, onDragOver: (event) => { event.preventDefault(); setDragging(true) }, onDragLeave: () => setDragging(false), onDrop: onDrop },
             h('div', { className: 'eng-dropzone-title' }, '拖拽技能到此处'),
             h('div', { className: 'eng-dropzone-actions' },
               h('button', { type: 'button', className: 'eng-dropzone-link', onClick: (event) => { event.stopPropagation(); if (dirInputRef.current) dirInputRef.current.click() } }, '选择文件夹'),
@@ -2103,6 +2272,7 @@ window.__ModuleLoader__.load({
 
     function Types(props) {
       const types = useLoad(useCallback(() => request('/types'), []))
+      useRefreshEvent(types.reload)
       const [name, setName] = useState('')
       const [description, setDescription] = useState('')
       const [notice, setNotice] = useState('')
@@ -2144,7 +2314,7 @@ window.__ModuleLoader__.load({
             ? (types.loading ? h(Skeleton, { rows: 5 }) : types.error ? h(ErrorState, { message: types.error, onRetry: types.reload }) : h(Empty, null, '还没有类型'))
             : h('table', { className: 'eng-table' },
             h('thead', null, h('tr', null, h('th', null, '名称'), h('th', null, 'id'), h('th', null, '条数'), h('th', null, '类型'))),
-            h('tbody', null, rows.map((row) => h('tr', { key: row.id, style: { cursor: row.system ? 'default' : 'pointer' }, onClick: () => { if (!row.system) { setSelected(row.id); setNewName(row.name); setMergeInto('') } } },
+            h('tbody', null, rows.map((row) => h('tr', { key: row.id, tabIndex: row.system ? -1 : 0, style: { cursor: row.system ? 'default' : 'pointer' }, onClick: () => { if (!row.system) { setSelected(row.id); setNewName(row.name); setMergeInto('') } }, onKeyDown: (event) => { if (row.system) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(row.id); setNewName(row.name); setMergeInto('') } } },
               h('td', null, row.name),
               h('td', { className: 'eng-mono' }, row.id),
               h('td', null, String(row.count || 0)),
@@ -2169,6 +2339,7 @@ window.__ModuleLoader__.load({
       const usage = useLoad(useCallback(() => request('/usage?limit=200'), []))
       const pending = useLoad(useCallback(() => request('/pending'), []))
       const summary = useLoad(useCallback(() => request('/usage-summary'), []))
+      useRefreshEvent(useCallback(() => { usage.reload(); pending.reload(); summary.reload() }, [usage.reload, pending.reload, summary.reload]))
       const [openRow, setOpenRow] = useState(-1)
       const [tool, setTool] = useState('')
       const rows = usage.data ? usage.data.rows || [] : []
@@ -2239,7 +2410,7 @@ window.__ModuleLoader__.load({
             : h('table', { className: 'eng-table' },
               h('thead', null, h('tr', null, h('th', null, '时间'), h('th', null, '工具'), h('th', null, '意图'), h('th', null, '字符'), h('th', null, '结果'))),
               h('tbody', null, visibleRows.map((row, index) => [
-                h('tr', { key: `r${index}`, style: { cursor: 'pointer' }, onClick: () => setOpenRow(openRow === index ? -1 : index) },
+                  h('tr', { key: `r${index}`, tabIndex: 0, style: { cursor: 'pointer' }, onClick: () => setOpenRow(openRow === index ? -1 : index), onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpenRow(openRow === index ? -1 : index) } } },
                   h('td', { className: 'eng-mono' }, fmtTime(row.at)),
                   h('td', null, row.tool || '—'),
                   h('td', null, row.intent || row.action || '—'),
@@ -2270,6 +2441,7 @@ window.__ModuleLoader__.load({
         if (year !== '') params.set('year', year)
         return request(`/cold?${params.toString()}`)
       }, [page, query, year]))
+      useRefreshEvent(list.reload)
       useEffect(() => { setPage(0) }, [query, year])
       const data = list.data || {}
       const rows = Array.isArray(data.rows) ? data.rows : []
@@ -3357,6 +3529,7 @@ window.__ModuleLoader__.load({
 
     function Settings(props) {
       const settings = useLoad(useCallback(() => request('/settings'), []))
+      useRefreshEvent(settings.reload)
       const validation = useLoad(useCallback(() => request('/validate'), []))
       const [rootInput, setRootInput] = useState('')
       const [notice, setNotice] = useState('')
@@ -3964,6 +4137,9 @@ window.__ModuleLoader__.load({
       const [reloadToken, setReloadToken] = useState(0)
       // 「添加技能」弹层：只在技能页出现，放在顶部右侧、版本号左边。
       const [importOpen, setImportOpen] = useState(false)
+      const [paletteOpen, setPaletteOpen] = useState(false)
+      const [shortcutsOpen, setShortcutsOpen] = useState(false)
+      const [toasts, setToasts] = useState([])
       const loadState = useCallback(async () => {
         try {
           setState(await request('/state'))
@@ -3980,11 +4156,68 @@ window.__ModuleLoader__.load({
         try {
           await loadState()
           setRefreshedAt(new Date().toLocaleTimeString('zh-CN', { hour12: false }))
-          setReloadToken((token) => token + 1)
+          // 不重挂页面：各页监听 eng-refresh 自己 reload，选中与滚动都保留。
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event('eng-refresh'))
         } finally {
           setRefreshing(false)
         }
       }, [loadState])
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const handler = (event) => {
+          const detail = event && event.detail ? event.detail : {}
+          const id = `${Date.now()}-${Math.random()}`
+          const item = { id, message: String(detail.message || ''), tone: detail.tone === 'bad' ? 'bad' : 'ok' }
+          setToasts((previous) => [...previous, item].slice(-3))
+          setTimeout(() => setToasts((previous) => previous.filter((toastItem) => toastItem.id !== id)), 4000)
+        }
+        window.addEventListener('eng-toast', handler)
+        return () => window.removeEventListener('eng-toast', handler)
+      }, [])
+      const goRef = useRef(0)
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const handler = (event) => {
+          const tag = event.target && event.target.tagName ? String(event.target.tagName) : ''
+          const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(tag)
+          if ((event.ctrlKey || event.metaKey) && String(event.key).toLowerCase() === 'k') {
+            event.preventDefault()
+            setPaletteOpen((open) => !open)
+            return
+          }
+          if (event.key === 'Escape') {
+            setPaletteOpen(false)
+            setShortcutsOpen(false)
+            return
+          }
+          if (typing) return
+          if (event.key === '?') {
+            event.preventDefault()
+            setShortcutsOpen(true)
+            return
+          }
+          if (event.shiftKey && String(event.key).toLowerCase() === 'r') {
+            event.preventDefault()
+            refreshAll()
+            return
+          }
+          if (String(event.key).toLowerCase() === 'g') {
+            goRef.current = Date.now()
+            return
+          }
+          if (Date.now() - goRef.current < 1200) {
+            const map = { o: 'overview', e: 'experiences', r: 'recall', n: 'record', s: 'skills', t: 'types', u: 'usage', ',': 'settings' }
+            const target = map[String(event.key).toLowerCase()]
+            if (target !== undefined) {
+              event.preventDefault()
+              goRef.current = 0
+              setTab(target)
+            }
+          }
+        }
+        window.addEventListener('keydown', handler)
+        return () => window.removeEventListener('keydown', handler)
+      }, [refreshAll])
       useEffect(() => {
         const measure = () => {
           const node = rootRef.current
@@ -4068,6 +4301,16 @@ window.__ModuleLoader__.load({
         return h(Settings, { onChanged: loadState })
       })()
       const source = state && state.source
+      const paletteItems = [
+        ...NAV.filter(([id]) => id !== 'cold' || coldVisible).map(([id, label]) => ({ id: `go-${id}`, group: '前往', label, run: () => setTab(id) })),
+        { id: 'new-record', group: '动作', label: '记录经验', run: () => setTab('record') },
+        { id: 'recall', group: '动作', label: '检索召回', run: () => setTab('recall') },
+        { id: 'import-skill', group: '动作', label: '添加技能', run: () => { setTab('skills'); setImportOpen(true) } },
+        { id: 'refresh-page', group: '动作', label: '刷新当前页', run: () => { loadState(); if (typeof window !== 'undefined') window.dispatchEvent(new Event('eng-refresh')); toast('已刷新') } },
+        { id: 'reload-all', group: '工具', label: '重新加载全部页面', run: () => { loadState(); setReloadToken((token) => token + 1); toast('已重新加载') } },
+        { id: 'copy-dir', group: '工具', label: '复制数据目录', run: () => { try { if (state && typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(state.dataDir || ''); toast('已复制数据目录') } catch { toast('复制失败', 'bad') } } },
+        { id: 'shortcuts', group: '工具', label: '查看快捷键', run: () => setShortcutsOpen(true) },
+      ]
       function navButton([id, label, icon]) {
         return h('button', {
           key: id,
@@ -4116,7 +4359,10 @@ window.__ModuleLoader__.load({
               refreshAll()
             },
           })
-          : null)
+          : null,
+        paletteOpen ? h(CommandPalette, { items: paletteItems, onClose: () => setPaletteOpen(false) }) : null,
+        shortcutsOpen ? h(ShortcutsDialog, { onClose: () => setShortcutsOpen(false) }) : null,
+        h('div', { className: 'eng-toast-host', 'aria-live': 'polite' }, toasts.map((item) => h('div', { key: item.id, className: 'eng-toast', 'data-tone': item.tone, role: 'status' }, item.message))))
     }
 
     /**
@@ -4205,6 +4451,10 @@ window.__ModuleLoader__.load({
       Types,
       Usage,
       Cold,
+      CommandPalette,
+      ShortcutsDialog,
+      toast,
+      useRefreshEvent,
       Graph,
       SaveExperienceAction,
       Tip,
