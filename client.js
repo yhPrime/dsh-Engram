@@ -3080,6 +3080,8 @@ window.__ModuleLoader__.load({
       const [simple, setSimple] = useState(false)
       const [query, setQuery] = useState('')
       const [kindFilter, setKindFilter] = useState('all')
+      const [resultFilter, setResultFilter] = useState('all')
+      const [recentOnly, setRecentOnly] = useState(false)
       const [isolate, setIsolate] = useState(false)
       const searchRef = useRef(null)
       const viewData = useMemo(() => {
@@ -3100,6 +3102,20 @@ window.__ModuleLoader__.load({
             total: allNodes.length,
           }
         }
+        if (resultFilter !== 'all' || recentOnly) {
+          const cutoff = recentOnly ? Date.now() - 30 * 86400000 : null
+          const nodes = (data.nodes || []).filter((node) => {
+            if (node.kind !== 'experience') return true
+            if (resultFilter !== 'all' && node.outcome !== resultFilter) return false
+            if (cutoff !== null) {
+              const stamp = Date.parse(String(node.lastSeenAt || ''))
+              if (!Number.isFinite(stamp) || stamp < cutoff) return false
+            }
+            return true
+          })
+          const ids = new Set(nodes.map((node) => node.id))
+          data = { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
+        }
         if (!simple) {
           if (kindFilter === 'all') return data
           const nodes = (data.nodes || []).filter((node) => node.kind === kindFilter)
@@ -3110,7 +3126,7 @@ window.__ModuleLoader__.load({
         const ids = new Set(nodes.map((node) => node.id))
         const edges = (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target))
         return { ...data, nodes, edges }
-      }, [graph.data, simple, kindFilter])
+      }, [graph.data, simple, kindFilter, resultFilter, recentOnly])
       const searchHits = useMemo(() => {
         const term = query.trim().toLowerCase()
         if (term === '') return []
@@ -3756,7 +3772,20 @@ window.__ModuleLoader__.load({
               type: 'button',
               'data-active': kindFilter === key ? 'true' : 'false',
               onClick: () => setKindFilter(key),
-            }, label)))),
+            }, label))),
+          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图结果筛选' },
+            [['all', '全部结果'], ['success', '成功'], ['partial', '部分'], ['failed', '失败'], ['unknown', '未知']].map(([key, label]) => h('button', {
+              key,
+              type: 'button',
+              'data-active': resultFilter === key ? 'true' : 'false',
+              onClick: () => setResultFilter(key),
+            }, label)),
+            h('button', {
+              type: 'button',
+              'data-active': recentOnly ? 'true' : 'false',
+              'aria-pressed': recentOnly ? 'true' : 'false',
+              onClick: () => setRecentOnly((value) => !value),
+            }, '最近 30 天'))),
         h('ul', { className: 'eng-visually-hidden', 'aria-label': '关系图节点列表' },
           (viewData && Array.isArray(viewData.nodes) ? viewData.nodes : [])
             .filter((node) => node.kind !== 'root')
