@@ -14,47 +14,7 @@
  * 不因「走轻路径 / 走全量」换算法（否则 topEntities 会漂）。
  */
 
-import { tokenize as kernelTokenize } from '../kernel/kernel.js'
-import * as shardModule from '../kernel/shard-store.js'
-
-/**
- * P2 合并前的过渡实现：HEAD 的 shard-store 还没有 `statsEntries`（P2 才导出）。
- * 公式与 kernel 版逐字段一致（含同一套 kernel tokenize），P2 导出后自动切到真函数；
- * 合并后应删掉这段，只留 `statsEntries`。
- */
-function fallbackStatsEntries(store) {
-  const rows = Array.isArray(store && store.experiences) ? store.experiences : []
-  const stats = { all: 0, visible: 0, deleted: 0, superseded: 0, retired: 0, byType: {}, topEntities: [] }
-  const entities = new Map()
-  for (const row of rows) {
-    if (row === null || typeof row !== 'object') continue
-    stats.all += 1
-    const deleted = Boolean(row.deleted_at)
-    const superseded = Boolean(row.superseded_by)
-    const retired = Boolean(row.retired_at)
-    if (deleted) stats.deleted += 1
-    if (superseded) stats.superseded += 1
-    if (retired) stats.retired += 1
-    const visible = !deleted && !superseded && !retired
-    if (visible) stats.visible += 1
-    const typeId = String(row.typeId || 'ty_other')
-    if (stats.byType[typeId] === undefined) stats.byType[typeId] = { count: 0, visible: 0 }
-    stats.byType[typeId].count += 1
-    if (visible) {
-      stats.byType[typeId].visible += 1
-      for (const token of new Set(kernelTokenize(String(row.intent || '')))) {
-        if (String(token).length >= 2) entities.set(token, (entities.get(token) || 0) + 1)
-      }
-    }
-  }
-  stats.topEntities = [...entities.entries()]
-    .sort((left, right) => right[1] - left[1] || (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))
-    .slice(0, 8)
-    .map(([entity, count]) => ({ entity, count }))
-  return stats
-}
-
-const statsEntries = typeof shardModule.statsEntries === 'function' ? shardModule.statsEntries : fallbackStatsEntries
+import { statsEntries } from '../kernel/shard-store.js'
 
 /** 反馈 EMA 系数，与真实经验库一致。 */
 export const FEEDBACK_ETA = 0.35
