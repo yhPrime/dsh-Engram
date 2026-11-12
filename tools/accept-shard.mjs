@@ -62,6 +62,8 @@ function sidecarPath(fixturePath, suffix) {
 const SHARD_K = 2
 const MAX_BUCKET_BYTES = 1024 * 1024
 const COLD_MAX_BYTES = 8 * 1024 * 1024
+/** D4：热档总字节闸（12 MiB），超线压缩当前最大分片。 */
+const HOT_MAX_BYTES = 12 * 1024 * 1024
 const FILE_COUNT_MAX = 54
 const N_MAX = 6000
 const TOMBSTONE_DAYS = 30
@@ -769,8 +771,25 @@ function prepareHeavy(ctx, opts, runDir) {
   // 写入前的前置快照（含每条完整记录）：压缩守恒/冷档逐字段比对都用它。
   const preById = new Map(store.experiences.map((item) => [item.id, JSON.parse(JSON.stringify(item))]))
   writeStore(dir, store)
+  // P2 的 compactStore 每次写只压缩「当前最大的那个分片」（D4 的语义）；真实使用是一条一条写，
+  // 会自然收敛。台架是批量写，所以要重复触发直到上界全部满足（最多 200 轮，无进展即停）。
+  let compactionRounds = 0
+  for (let round = 0; round < 200; round += 1) {
+    const probe = scanLayout(dir)
+    const hotBytes = probe.buckets.reduce((sum, bucket) => sum + bucket.bytes, 0)
+    const overBucket = probe.buckets.some((bucket) => bucket.bytes > MAX_BUCKET_BYTES)
+    const overHot = hotBytes > HOT_MAX_BYTES
+    const visible = Number(probe.manifest && probe.manifest.stats && probe.manifest.stats.visible)
+    const overCount = Number.isFinite(visible) && visible > N_MAX
+    if (!overBucket && !overHot && !overCount) break
+    const before = probe.buckets.map((bucket) => bucket.bytes).join(',')
+    writeStore(dir, readStore(dir))
+    compactionRounds = round + 1
+    const after = scanLayout(dir).buckets.map((bucket) => bucket.bytes).join(',')
+    if (after === before) break
+  }
   const scan = scanLayout(dir)
-  return { dir, scale, records: experiences.length, hotTypes: touched.size, preById, scan }
+  return { dir, scale, records: experiences.length, hotTypes: touched.size, preById, scan, compactionRounds }
 }
 
 function scanLayout(dir) {
@@ -797,6 +816,26 @@ function scanLayout(dir) {
   return { manifest, manifestBytes: manifest !== null ? fs.statSync(manifestPath).size : 0, buckets, cold, legacy, single, dataFiles }
 }
 
+/** manifest.cold 的登记：兼容 P2 的 `years[].files[]` 与旧的 `years[].file` 两种形状。 */
+function manifestColdEntries(manifest) {
+  const years = manifest && manifest.cold && Array.isArray(manifest.cold.years) ? manifest.cold.years : []
+  const out = []
+  for (const year of years) {
+    if (year === null || typeof year !== 'object') continue
+    if (Array.isArray(year.files)) {
+      for (const entry of year.files) {
+        if (entry === null || typeof entry !== 'object') continue
+        out.push({ file: String(entry.file || '').split('\\').join('/'), count: Number(entry.count) || 0, bytes: Number(entry.bytes) || 0 })
+      }
+      continue
+    }
+    if (typeof year.file === 'string' && year.file !== '') {
+      out.push({ file: year.file.split('\\').join('/'), count: Number(year.count) || 0, bytes: Number(year.bytes) || 0 })
+    }
+  }
+  return out
+}
+
 function judgeBounds(ctx, heavy) {
   if (!ctx.sharded) {
     return makeJudge('J3', '单文件上界', 'SKIP', '当前是单文件存储（exp-lib.json），没有分片/冷档可断言；P1/P2 落地后自动按 3×N_MAX 数据检查「桶 ≤1 MB、冷档 ≤8 MB、数据文件 ≤54」。')
@@ -810,20 +849,26 @@ function judgeBounds(ctx, heavy) {
   const tooManyFiles = scan.dataFiles > FILE_COUNT_MAX
   const maxBucket = Math.max(...scan.buckets.map((item) => item.bytes))
   const maxCold = scan.cold.length > 0 ? Math.max(...scan.cold.map((item) => item.bytes)) : 0
+  const hotBytes = scan.buckets.reduce((sum, bucket) => sum + bucket.bytes, 0)
+  const coldBytes = scan.cold.reduce((sum, bucket) => sum + bucket.bytes, 0)
+  const overHot = hotBytes > HOT_MAX_BYTES
   const problems = []
   if (overBuckets.length > 0) problems.push(`${overBuckets.length}/${scan.buckets.length} 个桶超 1 MB（最大 ${fmtBytes(maxBucket)}）`)
+  if (overHot) problems.push(`热档合计 ${fmtBytes(hotBytes)} > 12 MiB（D4 闸）`)
   if (overCold.length > 0) problems.push(`${overCold.length} 个冷档超 8 MB（最大 ${fmtBytes(maxCold)}）`)
   if (tooManyFiles) problems.push(`数据文件 ${scan.dataFiles} 个 > ${FILE_COUNT_MAX}`)
-  const detail = `桶 ${scan.buckets.length} 个（最大 ${fmtBytes(maxBucket)}）· 冷档 ${scan.cold.length} 档（最大 ${fmtBytes(maxCold)}）· 数据文件 ${scan.dataFiles} 个 · 合成 ${heavy.records} 条（scale ${heavy.scale}x）`
-  return makeJudge('J3', '单文件上界', problems.length === 0 ? 'PASS' : 'FAIL', problems.length === 0 ? detail : `${problems.join('；')}｜${detail}`, { scan: summarizeScan(scan) })
+  const detail = `桶 ${scan.buckets.length} 个（最大 ${fmtBytes(maxBucket)}，热档 ${fmtBytes(hotBytes)}）· 冷档 ${scan.cold.length} 档（最大 ${fmtBytes(maxCold)}，合计 ${fmtBytes(coldBytes)}）· 数据文件 ${scan.dataFiles} 个 · 合成 ${heavy.records} 条（scale ${heavy.scale}x）· 压 ${heavy.compactionRounds} 轮收敛`
+  return makeJudge('J3', '单文件上界', problems.length === 0 ? 'PASS' : 'FAIL', problems.length === 0 ? detail : `${problems.join('；')}｜${detail}`, { scan: summarizeScan(scan), hotBytes, coldBytes, compactionRounds: heavy.compactionRounds })
 }
 
 function summarizeScan(scan) {
   return {
     buckets: scan.buckets.length,
     maxBucketBytes: scan.buckets.length > 0 ? Math.max(...scan.buckets.map((item) => item.bytes)) : 0,
+    hotBytes: scan.buckets.reduce((sum, bucket) => sum + bucket.bytes, 0),
     cold: scan.cold.length,
     maxColdBytes: scan.cold.length > 0 ? Math.max(...scan.cold.map((item) => item.bytes)) : 0,
+    coldBytes: scan.cold.reduce((sum, bucket) => sum + bucket.bytes, 0),
     dataFiles: scan.dataFiles,
     legacy: scan.legacy,
   }
@@ -859,11 +904,14 @@ function judgeConservation(ctx, heavy) {
   const unlisted = scan.buckets.filter((item) => !listed.has(item.file))
   if (unlisted.length > 0) problems.push(`${unlisted.length} 个桶未登记进 manifest（如 ${unlisted[0].file}）`)
 
-  // 冷档计数
+  // 冷档计数（兼容 years[].files[] 与 years[].file）
   const coldByFile = new Map(scan.cold.map((item) => [item.file, item]))
-  const coldYears = scan.manifest.cold && Array.isArray(scan.manifest.cold.years) ? scan.manifest.cold.years : []
-  for (const entry of coldYears) {
-    const file = String(entry && entry.file ? entry.file : '').split('\\').join('/')
+  for (const entry of manifestColdEntries(scan.manifest)) {
+    const file = entry.file
+    if (file === '') {
+      problems.push('manifest.cold 有一条缺 file')
+      continue
+    }
     const real = coldByFile.get(file)
     if (real === undefined) problems.push(`manifest.cold 登记的 ${file} 不存在`)
     else if (Number(entry.count) !== real.lines) problems.push(`${file}: 冷档 manifest 记 ${entry.count} 行，实际 ${real.lines} 行`)
