@@ -38,10 +38,23 @@ const SESSION_FILE_NAMES = ['session.v4.jsonl.zstd', 'session.v4.jsonl', 'sessio
 export const SESSION_SCAN_BUDGET = 50
 export const SESSION_INDEX_CACHE_MAX_BYTES = 32 * 1024 * 1024
 const SESSION_HEAD_BYTES = 128 * 1024
+/** 磁盘索引版本：结构变更就 +1，旧版/坏文件静默重建。 */
+export const SESSION_INDEX_VERSION = 1
+/**
+ * 磁盘索引的单文件上限（超过就丢掉最大的条目，下次用到再重建）。
+ * 与计划书一致：索引文件超过 `CACHE_MAX_BYTES` 就重建不追加。
+ */
+export const SESSION_INDEX_FILE_MAX_BYTES = 32 * 1024 * 1024
+/** 索引超过 30 天未用就忽略并重建（避免陈旧条目录无限堆积）。 */
+export const SESSION_INDEX_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+const SESSION_CACHE_DIR = '.cache'
+const SESSION_INDEX_FILE_NAME = 'sessions.idx.json'
 
 const sessionTreeCache = new Map()
 const sessionIndexCache = new Map()
 let sessionIndexCacheBytes = 0
+let indexWriteGeneration = 0
+const sessionIndexFileState = new Map()
 const scanStats = {
   listCalls: 0,
   treeHits: 0,
@@ -85,12 +98,16 @@ function parseEventText(text) {
   return events
 }
 
-function putIndexCache(file, sig, index) {
-  // 粗估索引体积：每次 tool/call ~160 B，每条消息 ~文本长度×2 + 40 B。
-  let bytes = 200 + index.calls.length * 160
-  for (const marker of index.markers) {
+function indexBytesOf(index) {
+  let bytes = 200 + (Array.isArray(index.calls) ? index.calls.length : 0) * 160
+  for (const marker of Array.isArray(index.markers) ? index.markers : []) {
     bytes += marker.kind === 'user' ? String(marker.text || '').length * 2 + 40 : 40
   }
+  return bytes
+}
+
+function putIndexCache(file, sig, index) {
+  const bytes = indexBytesOf(index)
   const existing = sessionIndexCache.get(file)
   if (existing !== undefined) {
     sessionIndexCache.delete(file)
@@ -98,6 +115,7 @@ function putIndexCache(file, sig, index) {
   }
   sessionIndexCache.set(file, { sig, bytes, index })
   sessionIndexCacheBytes += bytes
+  indexWriteGeneration += 1
   while (sessionIndexCacheBytes > SESSION_INDEX_CACHE_MAX_BYTES && sessionIndexCache.size > 1) {
     const oldest = sessionIndexCache.keys().next().value
     const removed = sessionIndexCache.get(oldest)
@@ -509,8 +527,22 @@ function bestSessionCall(candidates, tool, intent) {
  * 把一次 `exp_record` 调用绑到它所在的 turn：
  * 在最近几个会话里找 `tool/call`（name=exp_record，intent/action 与本次入参一致），
  * 找到就返回 `{sessionId, turn, cwd, userText}`；找不到返回 null（调用方降级为只记时间）。
+ *
+ * 给了 `options.dataDir` 时走磁盘索引（`.cache/sessions.idx.json`）：进程重启后首次调用
+ * 只需 stat + 读索引，不再重建全目录（task-10）；写索引失败静默。
  */
 export function findActiveSession(options = {}) {
+  const scanRoot = path.resolve(options.sessionsRoot || path.join(dshHome(), 'sessions'))
+  const dataDir = String(options.dataDir || '')
+  if (dataDir !== '') loadSessionIndex(dataDir, scanRoot)
+  try {
+    return findActiveSessionCore(options)
+  } finally {
+    if (dataDir !== '') saveSessionIndex(dataDir, scanRoot)
+  }
+}
+
+function findActiveSessionCore(options = {}) {
   // 当前会话 = 本工作区里最近有写入的会话文件。必须按 cwd 过滤：别的 DSH 窗口后写不能顶掉身份。
   // 子代理会话目录是裸 UUID，listSessionFiles 已按「目录里有会话文件」收录。
   const cwd = String(options.cwd || '').trim()
@@ -550,7 +582,19 @@ export function findActiveSession(options = {}) {
   return { sessionId: item.sessionId, file: item.file, cwd: cachedCwd(item.file) }
 }
 
+/** 给了 `options.dataDir` 时同样走磁盘索引（见 findActiveSession）。 */
 export function findRecordBinding(input = {}, options = {}) {
+  const scanRoot = path.resolve(options.sessionsRoot || path.join(dshHome(), 'sessions'))
+  const dataDir = String(options.dataDir || '')
+  if (dataDir !== '') loadSessionIndex(dataDir, scanRoot)
+  try {
+    return findRecordBindingCore(input, options)
+  } finally {
+    if (dataDir !== '') saveSessionIndex(dataDir, scanRoot)
+  }
+}
+
+function findRecordBindingCore(input = {}, options = {}) {
   const intent = String(input.intent || '').trim()
   const action = String(input.action || '').trim()
   const limit = Math.max(1, Math.trunc(Number(options.scan) || 8))
@@ -590,6 +634,17 @@ export function findRecordBinding(input = {}, options = {}) {
 
 /** 某条经验绑定的 turn 之后的第一条用户原话（读不到返回 ''）。 */
 export function userMessageForRecord(input = {}, options = {}) {
+  const scanRoot = path.resolve(options.sessionsRoot || path.join(dshHome(), 'sessions'))
+  const dataDir = String(options.dataDir || '')
+  if (dataDir !== '') loadSessionIndex(dataDir, scanRoot)
+  try {
+    return userMessageForRecordCore(input, options)
+  } finally {
+    if (dataDir !== '') saveSessionIndex(dataDir, scanRoot)
+  }
+}
+
+function userMessageForRecordCore(input = {}, options = {}) {
   const sessionId = String(input.sessionId || '').trim()
   const turn = Number(input.turn)
   if (sessionId === '' || !Number.isFinite(turn)) return ''
@@ -600,10 +655,131 @@ export function userMessageForRecord(input = {}, options = {}) {
   return firstUserMessageAfterTurnFromIndex(index, turn)
 }
 
+/** 磁盘索引路径：`<dataDir>/.cache/sessions.idx.json`（.cache/ 会写进同步忽略项）。 */
+function sessionIndexFile(dataDir) {
+  return path.join(String(dataDir || ''), SESSION_CACHE_DIR, SESSION_INDEX_FILE_NAME)
+}
+
+/**
+ * 载入磁盘索引（task-10）：进程重启后的第一次调用不再重建全目录索引。
+ * 只做结构校验（版本 / root / 30 天内）；每个条目的 `mtimeMs:size` 由 `sessionIndexOf` /
+ * `cachedCwd` 在实际用到时校验——不一致就只重建那一个会话文件。
+ * 静默失败：索引是缓存，读坏了/版本不符/过期都只是「按没缓存继续」，绝不影响功能。
+ */
+function loadSessionIndex(dataDir, root) {
+  const dir = String(dataDir || '')
+  if (dir === '' || !sessionScanCacheEnabled()) return
+  const key = `${path.resolve(dir)}\u0000${path.resolve(root)}`
+  const existing = sessionIndexFileState.get(key)
+  if (existing !== undefined && existing.loaded === true) return
+  const state = { loaded: true, savedGeneration: indexWriteGeneration, savedCwdCount: cwdCache.size }
+  sessionIndexFileState.set(key, state)
+  let raw
+  try {
+    raw = JSON.parse(fs.readFileSync(sessionIndexFile(dir), 'utf8'))
+  } catch {
+    return
+  }
+  if (raw === null || typeof raw !== 'object' || Number(raw.version) !== SESSION_INDEX_VERSION) return
+  if (String(raw.root || '') !== path.resolve(root)) return
+  const savedAt = Date.parse(String(raw.savedAt || ''))
+  if (!Number.isFinite(savedAt) || Date.now() - savedAt > SESSION_INDEX_MAX_AGE_MS) return
+  const entries = raw.entries !== null && typeof raw.entries === 'object' ? raw.entries : {}
+  for (const [file, entry] of Object.entries(entries)) {
+    if (entry === null || typeof entry !== 'object') continue
+    const index = entry.index
+    const hasIndex = index !== null && typeof index === 'object' && Array.isArray(index.calls) && Array.isArray(index.markers)
+    if (index !== null && !hasIndex) continue
+    const sig = String(entry.sig || '')
+    if (hasIndex) sessionIndexCache.set(file, { sig, bytes: indexBytesOf(index), index })
+    const mtime = Number(entry.mtimeMs)
+    const size = Number(entry.size)
+    const cwd = typeof entry.cwd === 'string' ? entry.cwd : ''
+    if (Number.isFinite(mtime) && Number.isFinite(size) && cwd !== '') {
+      cwdCache.set(file, { mtime, size, cwd })
+    }
+  }
+}
+
+/** 把内存索引落盘（只在本次进程新建过条目时写）；任何失败静默。 */
+function saveSessionIndex(dataDir, root) {
+  const dir = String(dataDir || '')
+  if (dir === '' || !sessionScanCacheEnabled()) return
+  const key = `${path.resolve(dir)}\u0000${path.resolve(root)}`
+  const state = sessionIndexFileState.get(key)
+  if (state === undefined) return
+  if (state.savedGeneration === indexWriteGeneration && state.savedCwdCount === cwdCache.size) return
+  const rootAbs = path.resolve(root)
+  const entries = {}
+  let total = 0
+  // 候选 = 有索引的文件（完整条目）∪ 只有 cwd 的文件（index:null）。
+  // 只缓存 cwd 的条目很小，却能让重启后的「按 cwd 过滤」不再逐个读首帧（实测 356 文件省 ~25MB 读）。
+  const candidates = new Map()
+  for (const [file, cached] of sessionIndexCache.entries()) candidates.set(file, cached)
+  for (const [file, cached] of cwdCache.entries()) {
+    if (candidates.has(file)) continue
+    candidates.set(file, { sig: `${cached.mtime}:${cached.size}`, bytes: 120, index: null, cwd: cached.cwd, mtimeMs: cached.mtime, size: cached.size })
+  }
+  for (const [file, cached] of [...candidates.entries()]
+    .filter(([file]) => path.resolve(file).startsWith(rootAbs))
+    .sort((left, right) => (Number(left[1].bytes) || 0) - (Number(right[1].bytes) || 0))) {
+    const cwdHit = cwdCache.get(file)
+    const [mtimeText, sizeText] = String(cached.sig || '').split(':')
+    const entry = {
+      sig: String(cached.sig || ''),
+      mtimeMs: Number.isFinite(Number(cached.mtimeMs)) ? Number(cached.mtimeMs) : Number(mtimeText),
+      size: Number.isFinite(Number(cached.size)) ? Number(cached.size) : Number(sizeText),
+      cwd: cwdHit !== undefined ? String(cwdHit.cwd || '') : String(cached.cwd || ''),
+      index: cached.index === undefined ? null : cached.index,
+    }
+    const bytes = Buffer.byteLength(JSON.stringify(entry), 'utf8')
+    if (total + bytes > SESSION_INDEX_FILE_MAX_BYTES) break
+    entries[file] = entry
+    total += bytes
+  }
+  const payload = JSON.stringify({ version: SESSION_INDEX_VERSION, savedAt: new Date().toISOString(), root: rootAbs, entries })
+  const file = sessionIndexFile(dir)
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    const temp = `${file}.${process.pid}.tmp`
+    fs.writeFileSync(temp, payload, 'utf8')
+    fs.renameSync(temp, file)
+    state.savedGeneration = indexWriteGeneration
+    state.savedCwdCount = cwdCache.size
+    ensureSyncIgnored(dir)
+  } catch {
+    // 索引是缓存：写失败只影响下次启动的冷启动速度
+  }
+}
+
+/** `.exp` 是 git 仓、同步用 `git add -A`：把本地缓存/备份目录写进 .gitignore，别让它们参与同步。 */
+function ensureSyncIgnored(dataDir) {
+  try {
+    const dir = String(dataDir || '')
+    if (dir === '') return
+    if (!fs.existsSync(path.join(dir, '.git'))) return
+    const file = path.join(dir, '.gitignore')
+    let text = ''
+    try {
+      text = fs.readFileSync(file, 'utf8')
+    } catch {
+      text = ''
+    }
+    const lines = text.split(/\r?\n/u).map((line) => line.trim())
+    const missing = ['.cache/', '.locks/'].filter((item) => !lines.includes(item))
+    if (missing.length === 0) return
+    const next = `${text === '' || text.endsWith('\n') ? text : `${text}\n`}${missing.join('\n')}\n`
+    fs.writeFileSync(file, next, 'utf8')
+  } catch {
+    // 忽略：写不了 .gitignore 不影响索引与绑定功能
+  }
+}
+
 /** 清掉全部会话缓存（测试 / 排查用；扫描计数用 resetSessionScanStats 单独清）。 */
 export function clearSessionCache() {
   cwdCache.clear()
   sessionTreeCache.clear()
   sessionIndexCache.clear()
   sessionIndexCacheBytes = 0
+  sessionIndexFileState.clear()
 }

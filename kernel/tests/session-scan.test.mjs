@@ -400,6 +400,187 @@ check('task-8 缓存命中计数：第二次检索不再解压（索引缓存）
   }
 })
 
+// —— task-10：索引持久化 ——
+const indexFileOf = (dataDir) => path.join(dataDir, '.cache', 'sessions.idx.json')
+const timeIt = (fn) => {
+  const t0 = process.hrtime.bigint()
+  const value = fn()
+  return [Number(process.hrtime.bigint() - t0) / 1e6, value]
+}
+
+function withTask10Root(count, matcher) {
+  const root = task8Root()
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-idx-'))
+  const work = path.join(root, 'work-space')
+  for (let index = 0; index < count; index += 1) {
+    writeZstdSession(root, 'ws', `session-${String(index).padStart(3, '0')}`, work, baseEvents(
+      `session-${String(index).padStart(3, '0')}`,
+      work,
+      matcher(index, count) ? { intent: '索引意图', action: '索引做法' } : undefined,
+    ))
+  }
+  return { root, dataDir, work }
+}
+
+/** 带匹配 tool/call 的会话必须是**最新**那个（findRecordBinding 只扫最近 8 个）。 */
+const newestMatch = (index, count) => index === count - 1
+
+check('task-10 持久化：写盘 → 清内存（模拟重启）→ 首调 ≤200ms 且不再整读会话', () => {
+  const { root, dataDir, work } = withTask10Root(120, newestMatch)
+  const previous = process.env.ENGRAM_SESSION_SCAN_CACHE
+  try {
+    delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    clearSessionCache()
+    resetSessionScanStats()
+    const first = findRecordBinding({ intent: '索引意图', action: '索引做法' }, { sessionsRoot: root, cwd: work, dataDir })
+    assert.ok(first !== null)
+    assert.ok(fs.existsSync(indexFileOf(dataDir)), '索引必须落盘到 <dataDir>/.cache/sessions.idx.json')
+    const saved = JSON.parse(fs.readFileSync(indexFileOf(dataDir), 'utf8'))
+    assert.equal(saved.version, 1)
+    assert.equal(saved.root, path.resolve(root))
+    // 模拟进程重启：清内存缓存（含文件状态）
+    clearSessionCache()
+    resetSessionScanStats()
+    const [ms, second] = timeIt(() => findRecordBinding({ intent: '索引意图', action: '索引做法' }, { sessionsRoot: root, cwd: work, dataDir }))
+    const stats = sessionScanStats()
+    console.log(`       重启后首调 ${ms.toFixed(1)}ms，整读 ${stats.contentReads} 文件，head ${(stats.headBytes / 1024).toFixed(0)}KB`)
+    assert.equal(second && second.sessionId, first.sessionId)
+    assert.equal(stats.contentReads, 0, '命中磁盘索引时不该整读任何会话文件')
+    assert.ok(ms <= 200, `重启后首调应 ≤200ms，实际 ${ms.toFixed(1)}ms`)
+  } finally {
+    if (previous === undefined) delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    else process.env.ENGRAM_SESSION_SCAN_CACHE = previous
+    clearSessionCache()
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+check('task-10 索引损坏 / 版本不符：静默重建，结果正确且回写合法文件', () => {
+  const { root, dataDir, work } = withTask10Root(12, newestMatch)
+  const previous = process.env.ENGRAM_SESSION_SCAN_CACHE
+  try {
+    delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    const run = () => findRecordBinding({ intent: '索引意图', action: '索引做法' }, { sessionsRoot: root, cwd: work, dataDir })
+    clearSessionCache(); resetSessionScanStats()
+    assert.ok(run() !== null)
+    assert.ok(fs.existsSync(indexFileOf(dataDir)))
+    for (const broken of ['{ 这不是 JSON', JSON.stringify({ version: 999, root: path.resolve(root), entries: {} })]) {
+      fs.writeFileSync(indexFileOf(dataDir), broken, 'utf8')
+      clearSessionCache(); resetSessionScanStats()
+      const out = run()
+      assert.ok(out !== null, '索引坏了也必须自动重建并给出正确结果')
+      const saved = JSON.parse(fs.readFileSync(indexFileOf(dataDir), 'utf8'))
+      assert.equal(saved.version, 1, '重建后必须回写当前版本的索引')
+    }
+  } finally {
+    if (previous === undefined) delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    else process.env.ENGRAM_SESSION_SCAN_CACHE = previous
+    clearSessionCache()
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+check('task-10 不一致条目只重建那一个会话（其它条目走磁盘索引）', () => {
+  const { root, dataDir, work } = withTask10Root(30, () => false)
+  const previous = process.env.ENGRAM_SESSION_SCAN_CACHE
+  try {
+    delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    clearSessionCache(); resetSessionScanStats()
+    // 先建索引（此时还没有匹配项）
+    assert.equal(findRecordBinding({ intent: '追加索引意图', action: '追加索引做法' }, { sessionsRoot: root, cwd: work, dataDir }), null)
+    const file = path.join(root, 'ws', 'session-000', 'session.v4.jsonl.zstd')
+    fs.appendFileSync(file, zstdFrame({ type: 'tool/call', data: { turn: 2, name: 'exp_record', arguments: JSON.stringify({ intent: '追加索引意图', action: '追加索引做法' }) } }))
+    const future = new Date(Date.now() + 2000)
+    fs.utimesSync(file, future, future)
+    clearSessionCache(); resetSessionScanStats()
+    const binding = findRecordBinding({ intent: '追加索引意图', action: '追加索引做法' }, { sessionsRoot: root, cwd: work, dataDir })
+    const stats = sessionScanStats()
+    assert.equal(binding && binding.sessionId, 'session-000')
+    assert.equal(stats.contentReads, 1, `只该整读被改的那一个会话文件，实际 ${stats.contentReads}`)
+  } finally {
+    if (previous === undefined) delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    else process.env.ENGRAM_SESSION_SCAN_CACHE = previous
+    clearSessionCache()
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+check('task-10 开关关闭：不读也不写磁盘索引', () => {
+  const { root, dataDir, work } = withTask10Root(8, newestMatch)
+  const previous = process.env.ENGRAM_SESSION_SCAN_CACHE
+  try {
+    process.env.ENGRAM_SESSION_SCAN_CACHE = 'off'
+    clearSessionCache(); resetSessionScanStats()
+    const out = findRecordBinding({ intent: '索引意图', action: '索引做法' }, { sessionsRoot: root, cwd: work, dataDir })
+    assert.ok(out !== null)
+    assert.equal(fs.existsSync(indexFileOf(dataDir)), false, '关缓存时不能写磁盘索引')
+  } finally {
+    if (previous === undefined) delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    else process.env.ENGRAM_SESSION_SCAN_CACHE = previous
+    clearSessionCache()
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+check('task-10 索引 30 天过期 → 忽略并重建；.gitignore 写入 .cache/ 与 .locks/', () => {
+  const { root, dataDir, work } = withTask10Root(6, newestMatch)
+  const previous = process.env.ENGRAM_SESSION_SCAN_CACHE
+  try {
+    delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    // 假装是 git 仓：保存索引时要把本地目录写进 .gitignore
+    fs.mkdirSync(path.join(dataDir, '.git'), { recursive: true })
+    clearSessionCache(); resetSessionScanStats()
+    assert.ok(findRecordBinding({ intent: '索引意图', action: '索引做法' }, { sessionsRoot: root, cwd: work, dataDir }) !== null)
+    const ignore = fs.readFileSync(path.join(dataDir, '.gitignore'), 'utf8')
+    assert.ok(ignore.includes('.cache/'), '.gitignore 必须包含 .cache/')
+    assert.ok(ignore.includes('.locks/'), '.gitignore 必须包含 .locks/')
+    // 把 savedAt 改成 40 天前 → 应忽略并重建
+    const saved = JSON.parse(fs.readFileSync(indexFileOf(dataDir), 'utf8'))
+    saved.savedAt = new Date(Date.now() - 40 * 86400000).toISOString()
+    fs.writeFileSync(indexFileOf(dataDir), JSON.stringify(saved), 'utf8')
+    clearSessionCache(); resetSessionScanStats()
+    assert.ok(findRecordBinding({ intent: '索引意图', action: '索引做法' }, { sessionsRoot: root, cwd: work, dataDir }) !== null)
+    const refreshed = JSON.parse(fs.readFileSync(indexFileOf(dataDir), 'utf8'))
+    assert.ok(Date.now() - Date.parse(refreshed.savedAt) < 60 * 60 * 1000, '过期索引应被重建并刷新 savedAt')
+  } finally {
+    if (previous === undefined) delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    else process.env.ENGRAM_SESSION_SCAN_CACHE = previous
+    clearSessionCache()
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+check('task-10 activeSession 同样走磁盘索引：重启后首调 ≤200ms', () => {
+  const { root, dataDir, work } = withTask10Root(60, newestMatch)
+  const previous = process.env.ENGRAM_SESSION_SCAN_CACHE
+  try {
+    delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    const options = { sessionsRoot: root, cwd: work, tool: 'exp_record', intent: '索引意图', dataDir }
+    clearSessionCache(); resetSessionScanStats()
+    const first = findActiveSession(options)
+    assert.ok(first !== null)
+    assert.ok(fs.existsSync(indexFileOf(dataDir)))
+    clearSessionCache(); resetSessionScanStats()
+    const [ms, second] = timeIt(() => findActiveSession(options))
+    const stats = sessionScanStats()
+    console.log(`       activeSession 重启后首调 ${ms.toFixed(1)}ms，整读 ${stats.contentReads} 文件`)
+    assert.equal(second && second.sessionId, first.sessionId)
+    assert.equal(stats.contentReads, 0, '命中磁盘索引时不该整读会话文件')
+    assert.ok(ms <= 200, `activeSession 重启后首调应 ≤200ms，实际 ${ms.toFixed(1)}ms`)
+  } finally {
+    if (previous === undefined) delete process.env.ENGRAM_SESSION_SCAN_CACHE
+    else process.env.ENGRAM_SESSION_SCAN_CACHE = previous
+    clearSessionCache()
+    fs.rmSync(root, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
 console.log('')
 console.log(`结果：通过 ${passed} 项，失败 ${failed} 项`)
 if (failed > 0) process.exit(1)

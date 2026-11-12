@@ -135,7 +135,7 @@ export function buildTools(defineTool, config = {}) {
     if (stored !== '') return stored
     if (item === undefined || item === null || !item.sessionId || item.turn === undefined || item.turn === null) return ''
     try {
-      return userMessageForRecord({ sessionId: item.sessionId, turn: item.turn }, { sessionsRoot: config.sessionsRoot })
+      return userMessageForRecord({ sessionId: item.sessionId, turn: item.turn }, { sessionsRoot: config.sessionsRoot, dataDir: dataDirOf() })
     } catch {
       return ''
     }
@@ -194,7 +194,7 @@ export function buildTools(defineTool, config = {}) {
       let binding = null
       if (config.autoBind !== false) {
         try {
-          binding = findRecordBinding({ intent: args.intent, action: args.action }, { sessionsRoot: config.sessionsRoot, cwd: hostCwd })
+          binding = findRecordBinding({ intent: args.intent, action: args.action }, { sessionsRoot: config.sessionsRoot, cwd: hostCwd, dataDir })
           // 宿主给出确切会话时，绑定必须属于同一会话；否则宁可不用（别把别的窗口的 turn 挂上来）。
           if (binding !== null && host.sessionId !== '' && binding.sessionId !== host.sessionId) binding = null
         } catch {
@@ -209,7 +209,7 @@ export function buildTools(defineTool, config = {}) {
         try {
           activeSession = host.sessionId !== ''
             ? { sessionId: host.sessionId, file: '', cwd: host.cwd }
-            : findActiveSession({ sessionsRoot: config.sessionsRoot, cwd: hostCwd, tool: 'exp_record', intent: args.intent })
+            : findActiveSession({ sessionsRoot: config.sessionsRoot, cwd: hostCwd, tool: 'exp_record', intent: args.intent, dataDir })
         } catch {
           activeSession = null
         }
@@ -461,7 +461,7 @@ export function buildTools(defineTool, config = {}) {
         try {
           activeSession = host.sessionId !== ''
             ? { sessionId: host.sessionId, file: '', cwd: host.cwd }
-            : findActiveSession({ sessionsRoot: config.sessionsRoot, cwd: hostCwd, tool: 'exp_recall', intent: args.intent })
+            : findActiveSession({ sessionsRoot: config.sessionsRoot, cwd: hostCwd, tool: 'exp_recall', intent: args.intent, dataDir })
         } catch {
           activeSession = null
         }
