@@ -17,8 +17,8 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { createEngine } from '../engine.js'
-import { ensureClusters, routeCluster } from '../cluster.js'
-import { abstractState } from '../kernel.js'
+import { ensureClusters, routeCluster, signatureOf } from '../cluster.js'
+import { abstractState, abstractStateCacheStats, clearAbstractStateCache } from '../kernel.js'
 import { readManifest, readStore, writeStore, upsertExperience } from '../store.js'
 import {
   MAX_BUCKET_BYTES,
@@ -155,38 +155,77 @@ const timeIt = (fn) => {
 }
 
 /**
- * 性能判据（Lead 2026-11-12 定稿）：绝对阈值在 Windows 上会飘，主判据改成相对比值。
- *
- * 测量条件（写死在用例里，避免误读）：
- *  - `autoBind:false`：不含 session binding 成本（那是另一条任务的开销）；
- *  - `DSH_HOME` 隔离到空目录（不扫真实 `~/.dsh/sessions`）；
- *  - P50 在并发负载下会漂 2–3×，所以**绝对值只作兜底**，主判据是「fast 相对 writeStore 的比值」——
- *    真退化成全量重写时，writeStore 也会一起变慢，比值立刻露馅。
+ * 性能 / 结构判据（Lead 2026-11-12 定稿 v2）：
+ *  - 主判据是**结构性**的：快路径只读目标类型的 1–2 个分片（+至多 1 个 pending 类型），
+ *    写入只动目标类型桶 + manifest；不依赖机器速度。
+ *  - 次判据是时间：fast P50 ≤ 同轮 writeTypeShards P50 × 3.5，绝对兜底 ≤150ms。
+ *  - 测量条件：autoBind:false（不含 session binding）、DSH_HOME 隔离；并发下绝对值会漂 2–3×。
  */
-check('性能：exp_record(fast) P50 ≤ 同轮 writeStore P50 × 0.4，且 ≤ 80ms 兜底', () => {
+check('结构判据：快路径只读目标类型分片、写入只动目标类型桶 + manifest', () => {
   const dir = newDir()
   seed10x(dir)
-  const fullCopy = newDir()
-  const shardCopy = newDir()
-  const snapshot = readStore(dir)
-  writeStore(fullCopy, snapshot)
-  writeStore(shardCopy, snapshot)
+  const manifest = readManifest(dir)
+  const totalBuckets = manifest.buckets.length
+  const targetType = manifest.types.find((type) => type.name === '代码 / 插件')
+  assert.ok(targetType !== undefined)
+  const targetTypeId = String(targetType.id)
+  const engine = createEngine({ dataDir: dir, config: { autoBind: false, usageLog: false } })
+  engine.record({ intent: '预热任务 给课件插页', action: '预热做法', outcome: 'success', type: '代码 / 插件' })
+  // 记录一次真实写入碰过的文件（只用于测量，不进实现）。
+  const readPaths = []
+  const writePaths = []
+  const originalRead = fs.readFileSync
+  const originalWrite = fs.writeFileSync
+  const originalRename = fs.renameSync
+  fs.readFileSync = function patchedRead(file, ...rest) {
+    readPaths.push(String(file))
+    return originalRead.call(fs, file, ...rest)
+  }
+  fs.writeFileSync = function patchedWrite(file, ...rest) {
+    writePaths.push(String(file))
+    return originalWrite.call(fs, file, ...rest)
+  }
+  fs.renameSync = function patchedRename(from, to) {
+    writePaths.push(String(to))
+    return originalRename.call(fs, from, to)
+  }
+  try {
+    engine.record({ intent: '结构判据：给课件插一页', action: '结构判据做法', outcome: 'success', type: '代码 / 插件' })
+  } finally {
+    fs.readFileSync = originalRead
+    fs.writeFileSync = originalWrite
+    fs.renameSync = originalRename
+  }
+  const normalize = (file) => String(file).replace(/\\/g, '/')
+  const bucketReads = [...new Set(readPaths.filter((file) => normalize(file).includes('/buckets/')))].map(normalize)
+  const bucketWrites = [...new Set(writePaths.filter((file) => normalize(file).includes('/buckets/') && normalize(file).endsWith('.jsonl')))].map(normalize)
+  const manifestWrites = writePaths.filter((file) => normalize(file).endsWith('/manifest.json'))
+  console.log(`       结构读数：读分片 ${bucketReads.length}/${totalBuckets} 个｜写分片 ${bucketWrites.length} 个｜manifest 写 ${manifestWrites.length} 次｜缓存命中 ${abstractStateCacheStats().hits}`)
+  // 主判据 1：只读目标类型的 1–2 个分片（+ 至多 1 个 pending 类型分片 → 上限 3）
+  assert.ok(bucketReads.length > 0, '快路径必须至少读目标类型分片')
+  assert.ok(bucketReads.length <= 3, `快路径最多读 3 个分片（目标 1-2 + pending 至多 1），实际 ${bucketReads.length}`)
+  assert.ok(bucketReads.length < totalBuckets, `快路径不能读全部分片（实际 ${bucketReads.length}/${totalBuckets}）`)
+  for (const file of bucketReads) {
+    assert.ok(file.includes(`${targetTypeId}.`), `只该读目标类型分片（${targetTypeId}），实际读了 ${file}`)
+  }
+  // 主判据 2：写入只动目标类型桶 + manifest
+  assert.ok(bucketWrites.length > 0, '必须写入目标类型桶')
+  for (const file of bucketWrites) {
+    assert.ok(file.includes(`${targetTypeId}.`), `只该写目标类型分片，实际写了 ${file}`)
+  }
+  assert.ok(manifestWrites.length >= 1, 'manifest 必须写')
+})
 
+check('次判据：fast P50 ≤ writeTypeShards P50 × 3.5，且 ≤150ms 兜底', () => {
+  const dir = newDir()
+  seed10x(dir)
+  const shardCopy = newDir()
+  writeStore(shardCopy, readStore(dir))
   const statsOf = (samples) => {
     const sorted = [...samples].sort((left, right) => left - right)
     return { min: sorted[0], p50: sorted[Math.floor(sorted.length / 2)] }
   }
-
-  // 1) writeStore 基线：与台架同法——readStore 一次放循环外，循环里只「改一条 + 写」。
-  const writeObj = readStore(fullCopy)
-  const writeStoreSamples = []
-  for (let index = 0; index < 5; index += 1) {
-    writeObj.experiences[0].hits = (Number(writeObj.experiences[0].hits) || 0) + 1
-    writeStoreSamples.push(timeIt(() => writeStore(fullCopy, writeObj))[0])
-  }
-  const writeStoreStats = statsOf(writeStoreSamples)
-
-  // 2) 定向写基线：只改该类型一条 → writeTypeShards。
+  // 定向写基线：改该类型一条 → writeTypeShards。
   const shardRows = readShardRecordsOfTypes(shardCopy, readManifest(shardCopy), ['ty_0']).records
   const writeShardSamples = []
   for (let index = 0; index < 5; index += 1) {
@@ -194,8 +233,7 @@ check('性能：exp_record(fast) P50 ≤ 同轮 writeStore P50 × 0.4，且 ≤ 
     writeShardSamples.push(timeIt(() => writeTypeShards(shardCopy, readManifest(shardCopy), { touchedTypeIds: ['ty_0'], rowsByType: { ty_0: shardRows } }))[0])
   }
   const writeShardStats = statsOf(writeShardSamples)
-
-  // 3) 被测：exp_record 快路径（3 批 × 20 次；每批报 min + P50，取批 P50 的中位数做判据）。
+  // 被测：exp_record 快路径（3 批 × 20 次；每批报 min + P50）。
   const engine = createEngine({ dataDir: dir, config: { autoBind: false, usageLog: false } })
   engine.record({ intent: '预热任务 给课件插页', action: '预热做法', outcome: 'success', type: '代码 / 插件' })
   const batchMin = []
@@ -217,20 +255,65 @@ check('性能：exp_record(fast) P50 ≤ 同轮 writeStore P50 × 0.4，且 ≤ 
   const fastStats = { min: Math.min(...batchMin), p50: [...batchP50].sort((left, right) => left - right)[Math.floor(batchP50.length / 2)] }
   const fmt = (value) => `${value.toFixed(1)}ms`
   console.log(`       ${'路径'.padEnd(18)}min       P50`)
-  console.log(`       writeStore        ${fmt(writeStoreStats.min).padEnd(9)} ${fmt(writeStoreStats.p50)}（改 1 条全量写）`)
-  console.log(`       writeTypeShards   ${fmt(writeShardStats.min).padEnd(9)} ${fmt(writeShardStats.p50)}（定向写）`)
+  console.log(`       writeTypeShards   ${fmt(writeShardStats.min).padEnd(9)} ${fmt(writeShardStats.p50)}（定向写基线）`)
   console.log(`       exp_record(fast)  ${fmt(fastStats.min).padEnd(9)} ${fmt(fastStats.p50)}（3 批 P50：[${batchP50.map((value) => value.toFixed(1)).join(', ')}]）`)
-  console.log(`       比值 P50 fast/writeStore = ${(fastStats.p50 / writeStoreStats.p50).toFixed(2)}×｜min 比值 = ${(fastStats.min / writeStoreStats.min).toFixed(2)}×`)
-  console.log('       测量条件：autoBind:false（不含 session binding）、DSH_HOME 隔离；P50 在并发负载下会漂 2–3×，绝对值只作兜底，主判据是相对比值。')
-  // 主判据（Lead 定稿）：相对比值——真退回全量重写时 writeStore 也会一起变慢，比值会露出。
-  assert.ok(
-    fastStats.p50 <= writeStoreStats.p50 * 0.4,
-    `fast P50 ${fmt(fastStats.p50)} 应 ≤ writeStore P50 ${fmt(writeStoreStats.p50)} × 0.4 = ${fmt(writeStoreStats.p50 * 0.4)}`,
-  )
-  // 兜底：绝对上限（拦住「退回 300ms」，给慢机器留余量）。
-  assert.ok(fastStats.p50 <= 80, `fast P50 ${fmt(fastStats.p50)} 应 ≤ 80ms 兜底`)
-  // 与定向写同量级（fast 多的是 manifest 读 + upsert + stats/recent 增量）。
-  assert.ok(fastStats.p50 <= writeShardStats.p50 * 3, `fast P50 ${fmt(fastStats.p50)} 应与 writeTypeShards P50 ${fmt(writeShardStats.p50)} 同量级（≤3×）`)
+  console.log(`       比值 P50 fast/writeTypeShards = ${(fastStats.p50 / writeShardStats.p50).toFixed(2)}×｜摘要缓存 ${JSON.stringify(abstractStateCacheStats())}`)
+  console.log('       测量条件：autoBind:false（不含 session binding）、DSH_HOME 隔离；并发负载下绝对值会漂 2–3×。')
+  assert.ok(fastStats.p50 <= writeShardStats.p50 * 3.5, `fast P50 ${fmt(fastStats.p50)} 应 ≤ writeTypeShards P50 ${fmt(writeShardStats.p50)} × 3.5`)
+  assert.ok(fastStats.p50 <= 150, `fast P50 ${fmt(fastStats.p50)} 应 ≤ 150ms 兜底（拦住退回 315ms 的退化）`)
+  assert.ok(abstractStateCacheStats().hits > 0, 'abstractState 缓存应在批量写入时命中')
+})
+
+check('abstractState 缓存：冷/暖结果逐字段一致（缓存只加速、不改语义）', () => {
+  const pure = (() => {
+    clearAbstractStateCache()
+    const cold = abstractState('同一意图：给课件插一页', '做法：先克隆')
+    const warm = abstractState('同一意图：给课件插一页', '做法：先克隆')
+    return { cold, warm, hit: abstractStateCacheStats().hits }
+  })()
+  assert.deepEqual(pure.cold, pure.warm, '缓存命中返回的 state 必须与冷算逐字段一致')
+  assert.ok(pure.hit >= 1)
+  // 集成：同一份种子，冷缓存 vs 暖缓存各记一条**新做法**（会走 replaceTarget 逐行比较 intent），
+  // 结果逐字段一致；暖缓存应命中更多。
+  const run = (warmCache) => {
+    const dir = newDir()
+    const { experiences } = seedSmall(dir)
+    const target = experiences[0]
+    clearAbstractStateCache()
+    if (warmCache) {
+      // 预热：把目标类型所有行的 intent 先算一遍（模拟上一次记录留下的缓存）
+      for (const row of readStore(dir).experiences) abstractState(row.intent)
+    }
+    const engine = createEngine({ dataDir: dir, config: { autoBind: false, usageLog: false } })
+    const receipt = engine.record({ intent: '全新任务：给课件插一页过渡页', action: '全新做法：直接套模板', outcome: 'success', type: target.typeName })
+    const row = readStore(dir).experiences.find((item) => item.id === receipt.id)
+    return { hits: abstractStateCacheStats().hits, row }
+  }
+  const cold = run(false)
+  const warm = run(true)
+  assert.ok(warm.hits > cold.hits, `暖缓存应命中更多（冷 ${cold.hits} / 暖 ${warm.hits}）`)
+  for (const key of ['hits', 'G', 'GOutcome', 'outcome', 'verdict', 'typeId', 'superseded_by', 'deleted_at']) {
+    assert.deepEqual(warm.row[key], cold.row[key], `缓存冷/暖的 ${key} 必须一致`)
+  }
+  assert.deepEqual(warm.row.feedback_log, cold.row.feedback_log)
+  assert.deepEqual(warm.row.state, cold.row.state, '记录里的 state 必须一致')
+})
+
+check('签名复用 row.state vs 重算：逐字段一致；缺 state / 空壳 state 必须回退重算', () => {
+  const rows = [
+    { intent: '给研学课 PPT 插一页', action: '先克隆相邻页再改字' },
+    { intent: '把插件发布到 GitHub', action: '先打 tag 再推' },
+    { intent: '改 PPT 页码', action: '用页脚工具重排' },
+  ]
+  const withState = rows.map((row) => ({ ...row, state: abstractState(row.intent, row.action) }))
+  const withoutState = rows.map((row) => ({ ...row }))
+  const emptyState = rows.map((row) => ({ ...row, state: { tokens: [], cgrams: [], artifacts: [] } }))
+  const fromState = signatureOf(withState)
+  const fromText = signatureOf(withoutState)
+  const fromEmpty = signatureOf(emptyState)
+  assert.deepEqual(fromState, fromText, '有 state 与无 state（重算）的签名必须逐字段一致')
+  assert.deepEqual(fromEmpty, fromText, '空壳 state 必须回退重算，不能当成空签名')
+  assert.ok(fromText.tokens.length > 0 && fromText.cgrams.length > 0, '签名不能为空')
 })
 
 check('写后全量等价 + 其它类型分片 mtime/字节不变（证明走定向写）', () => {

@@ -1395,6 +1395,10 @@ export function upsertExperience(store, input, options = {}) {
   //    否则库里永远没有负样本，Â 恒为 0，排序就退化成相似度排序。
   // 取代目标取**最近一条**可见匹配（数组顺序=写入顺序），而不是最早那条：
   // 否则刚复活的旧条会反复被新做法打回隐藏，记 A→C→A→D 可以无限抖动（2026-11-07 验收实测）。
+  //
+  // 逐行比较的是**意图**（intent-only）状态，不能直接复用 `row.state`：那份 state 是
+  // `abstractState(intent, action)`，混了做法，拿去和 intent-only 查比会改取代判定。
+  // 所以走 `abstractState(item.intent)` + kernel 的有界 LRU（纯函数、意图不可变，结果只读）。
   const replaceTarget = type === undefined ? undefined : (kind === 'step' && stepIndex === null ? undefined : [...active].reverse().find((item) => item.typeId === type.id
     && sameTask(item)
     && actionKeyOf(item.action) !== actionKeyOf(action)
