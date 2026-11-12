@@ -4,7 +4,7 @@
 - 被测提交：`7c781a4`（容量参数上调后的 HEAD；task-10 `aa90c82` 已包含）
 - 运行：`DSH_HOME=<空临时目录> node kernel/tests/fault-injection.test.mjs`
 - 隔离：全部在 `os.tmpdir()` 的 `exp-fault-*` 副本里做；真实库 `C:\Users\yh\WorkDeepSeek\.exp\exp-lib.json` 只读、mtime 未变。
-- 结果：**9 个场景 · PASS 5 · WARN 4 · FAIL 0**。WARN 都是「静默降级/残留」类，没有数据错乱、没有整库不可读。
+- 结果：**9 个场景 · PASS 5 · WARN 4 · FAIL 0**。WARN 是 4 个场景、共 **5 条缺陷（D1–D5）**——F1 一个场景同时暴露 D1（残留锁）与 D2（manifest tmp 不清理）。WARN 都是「静默降级/残留」类，没有数据错乱、没有整库不可读。
 - 本任务**未改 kernel**（写范围只有 `kernel/tests/fault*` + 本报告）；4 个 WARN 的修复建议见「缺陷清单」，需 Lead 转 storage-core。
 
 ## 汇总
@@ -77,7 +77,7 @@
 - **可接受吗**：可接受——原子写（临时文件 + rename）保证失败不破坏旧文件，错误可上抛，重试可恢复。
 - **修了什么**：无。
 
-## 缺陷清单（需 Lead 转 storage-core；本任务未改 kernel）
+## 缺陷清单（4 个 WARN 场景共 5 条；需 Lead 转 storage-core；本任务未改 kernel）
 
 | id | 级别 | 现象 | 建议落点 |
 |---|---|---|---|
