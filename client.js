@@ -91,8 +91,8 @@ window.__ModuleLoader__.load({
   /* 密度（默认舒适档；compact 覆盖块紧跟其后） */
   --eng-row-h: 36px; --eng-row-py: 8px; --eng-card-pad: var(--eng-s-4);
   --eng-ctrl-h: 32px; --eng-gap: var(--eng-s-4); --eng-block-gap: var(--eng-s-5);
-  /* 主按钮文字色：JS 按品牌色亮度覆写；默认取页面底色（浅品牌配深字、深品牌配浅字） */
-  --eng-on-brand: var(--dsw-alias-bg-base, #fff);
+  /* 主按钮文字色：JS 按强调色亮度覆写；默认白字（蓝底） */
+  --eng-on-brand: #fff;
   /* 骨架屏 */
   --eng-skeleton-base: color-mix(in srgb, var(--dsw-alias-label-secondary) 10%, transparent);
   --eng-skeleton-hi: color-mix(in srgb, var(--dsw-alias-label-secondary) 18%, transparent);
@@ -115,13 +115,13 @@ window.__ModuleLoader__.load({
 .eng-nav-item { display: flex; align-items: center; gap: var(--eng-s-2); width: 100%; min-height: 32px; padding: var(--eng-s-1) var(--eng-s-3); border: 0; border-radius: var(--eng-r-2); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; text-align: left; cursor: pointer; }
 .eng-nav-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); color: var(--dsw-alias-label-primary); }
 .eng-nav-item[data-active="true"] { background: var(--eng-accent-soft); color: var(--eng-accent-text); font-weight: 600; }
-.eng-nav-item:focus-visible { outline: 2px solid var(--eng-accent); outline-offset: 1px; }
+.eng-nav-item:focus-visible { outline: 2px solid var(--eng-accent-text); outline-offset: 1px; }
 .eng-nav-count { margin-left: auto; font-size: var(--eng-fs-micro); opacity: .72; font-variant-numeric: tabular-nums; }
 .eng-rail-foot { margin-top: auto; padding: var(--eng-s-3) var(--eng-s-3) 2px; border-top: 1px solid var(--dsw-alias-border-l1); font-size: var(--eng-fs-micro); line-height: 1.6; color: var(--dsw-alias-label-secondary); }
 .eng-nav-group + .eng-nav-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--dsw-alias-border-l1); }
 .eng-nav-group-label { padding: var(--eng-s-2) var(--eng-s-3) var(--eng-s-1); font-size: var(--eng-fs-micro); font-weight: var(--eng-fw-strong); letter-spacing: .08em; color: var(--dsw-alias-label-secondary); opacity: .8; }
 .eng-nav-item { position: relative; }
-.eng-nav-item[data-active="true"]::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--eng-accent); }
+.eng-nav-item[data-active="true"]::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--eng-accent-text); }
 .eng-main { flex: 1 1 auto; min-width: 0; width: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .eng-top { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-3); padding: var(--eng-s-3) var(--eng-s-6); border-bottom: 1px solid var(--dsw-alias-border-l1); background: color-mix(in srgb, var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1)) 86%, transparent); backdrop-filter: blur(10px); }
 .eng-title { margin: 0; font-size: var(--eng-fs-h1); line-height: var(--eng-lh-h1); font-weight: var(--eng-fw-heavy); letter-spacing: .1px; }
@@ -212,7 +212,7 @@ window.__ModuleLoader__.load({
 .eng-btn-danger { color: var(--eng-tone-bad-fg); }
 .eng-btn-sm { height: var(--eng-btn-h-sm); padding: 0 var(--eng-s-2); font-size: var(--eng-fs-micro); }
 .eng-input, .eng-select, .eng-textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; font-size: var(--eng-fs-sm); padding: var(--eng-s-1) var(--eng-s-2); min-height: var(--eng-ctrl-h); }
-.eng-input:focus, .eng-select:focus, .eng-textarea:focus { outline: 2px solid color-mix(in srgb, var(--eng-accent) 45%, transparent); outline-offset: 0; border-color: var(--eng-accent); }
+.eng-input:focus, .eng-select:focus, .eng-textarea:focus { outline: 2px solid var(--eng-accent-text); outline-offset: 0; border-color: var(--eng-accent-text); }
 .eng-textarea { min-height: 84px; resize: vertical; line-height: 1.55; }
 .eng-field { display: flex; flex-direction: column; gap: var(--eng-s-1); margin-bottom: var(--eng-s-3); }
 .eng-label { font-size: var(--eng-fs-micro); font-weight: var(--eng-fw-strong); color: var(--dsw-alias-label-secondary); letter-spacing: .03em; }
@@ -296,7 +296,7 @@ window.__ModuleLoader__.load({
 .eng-tree-row { padding-top: 8px; padding-bottom: 8px; align-items: flex-start; }
 .eng-tree-toggle { flex: 0 0 18px; width: 18px; height: 18px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-micro); line-height: 1; cursor: pointer; }
 .eng-tree-toggle:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); color: var(--dsw-alias-label-primary); }
-.eng-tree-toggle:focus-visible { outline: 2px solid var(--eng-accent); outline-offset: 1px; }
+.eng-tree-toggle:focus-visible { outline: 2px solid var(--eng-accent-text); outline-offset: 1px; }
 .eng-suite-tag { display: inline-flex; align-items: center; height: 18px; margin-left: 8px; padding: 0 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-micro); font-weight: 500; cursor: pointer; vertical-align: middle; }
 .eng-suite-tag:hover { border-color: var(--eng-accent); color: var(--eng-accent-text); }
 .eng-suite-tag[data-static="true"] { cursor: default; }
@@ -383,7 +383,7 @@ window.__ModuleLoader__.load({
 .eng-pending-row { display: flex; align-items: center; gap: var(--eng-s-2); }
 .eng-tabs { display: flex; gap: var(--eng-s-1); margin: var(--eng-s-3) 0 var(--eng-s-2); border-bottom: 1px solid var(--dsw-alias-border-l1); }
 .eng-tab { padding: var(--eng-s-1) var(--eng-s-2); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; }
-.eng-tab[data-active="true"] { color: var(--eng-accent-text); border-bottom-color: var(--eng-accent); font-weight: var(--eng-fw-strong); }
+.eng-tab[data-active="true"] { color: var(--eng-accent-text); border-bottom-color: var(--eng-accent-text); font-weight: var(--eng-fw-strong); }
 .eng-tab-body { min-height: 120px; }
 .eng-timeline { display: flex; flex-direction: column; gap: var(--eng-s-2); }
 .eng-timeline-item { display: grid; grid-template-columns: 120px 90px minmax(0, 1fr); gap: var(--eng-s-2); align-items: center; font-size: var(--eng-fs-sm); }
@@ -398,7 +398,7 @@ window.__ModuleLoader__.load({
 .eng-error-title { font-weight: var(--eng-fw-strong); color: var(--eng-tone-bad-fg); }
 .eng-kbd { display: inline-flex; align-items: center; height: var(--eng-kbd-h); padding: 0 var(--eng-s-1); border: 1px solid var(--dsw-alias-border-l1); border-bottom-width: 2px; border-radius: var(--eng-r-1); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-micro); font-family: inherit; }
 /* 焦点环：键盘可见，鼠标不打扰 */
-.eng-btn:focus-visible, .eng-row:focus-visible, .eng-skill-row:focus-visible, .eng-chip:focus-visible, .eng-input:focus-visible, .eng-select:focus-visible, .eng-textarea:focus-visible { outline: var(--eng-focus-w) solid var(--eng-accent); outline-offset: var(--eng-focus-offset); }
+.eng-btn:focus-visible, .eng-row:focus-visible, .eng-skill-row:focus-visible, .eng-chip:focus-visible, .eng-input:focus-visible, .eng-select:focus-visible, .eng-textarea:focus-visible { outline: var(--eng-focus-w) solid var(--eng-accent-text); outline-offset: var(--eng-focus-offset); }
 /* 系统减弱动效：无位移、无 shimmer、无缩放（放在 PANEL_CSS 最后） */
 @media (prefers-reduced-motion: reduce) {
   .eng-app *, .eng-app *::before, .eng-app *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
@@ -435,6 +435,18 @@ window.__ModuleLoader__.load({
     function skillStateOf(value) {
       return SKILL_STATES[String(value || 'new')] || [String(value || '待验证'), 'muted']
     }
+    /** 主题强调色：默认皮肤的品牌色是黑白（中性），此时退回 DSH 蓝；有彩色主题则跟随主题。 */
+    function pickAccent(rgb, dark = false) {
+      const fallback = dark ? '#5686fe' : '#4176e6'
+      if (!Array.isArray(rgb) || rgb.length < 3) return fallback
+      const [r, g, b] = rgb.map((value) => Number(value))
+      if (![r, g, b].every((value) => Number.isFinite(value))) return fallback
+      const chroma = Math.max(r, g, b) - Math.min(r, g, b)
+      // 默认主题 brand-primary 是 #0f1115 / #f9fafb，chroma 只有个位数；彩色主题远高于 16。
+      if (chroma < 16) return fallback
+      return `#${[r, g, b].map((value) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')).join('')}`
+    }
+
     function fmtNumber(value) {
       const number = Number(value)
       if (!Number.isFinite(number)) return '—'
@@ -4317,34 +4329,51 @@ window.__ModuleLoader__.load({
           if (observer !== null) observer.disconnect()
         }
       }, [])
-      // 主按钮文字色：按品牌色亮度算 on-brand（亮品牌配深字），主题切换时重算。
+      // 主题强调色：默认皮肤用 DSH 蓝，彩色主题跟随 brand-primary；主题切换时重算。
       useEffect(() => {
         const node = rootRef.current
         if (node === null || typeof document === 'undefined' || typeof getComputedStyle !== 'function') return undefined
         const apply = () => {
           try {
             const probe = document.createElement('span')
-            probe.style.color = 'var(--eng-accent-strong)'
             probe.style.display = 'none'
             node.appendChild(probe)
-            const rgb = (getComputedStyle(probe).color.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number)
+            probe.style.color = 'var(--dsw-alias-brand-primary)'
+            const brand = (getComputedStyle(probe).color.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number)
+            const body = document.body
+            const isDark = Boolean(body && (body.hasAttribute('data-ds-dark-theme') || body.getAttribute('data-theme') === 'dark'))
+              || Boolean(document.documentElement && document.documentElement.getAttribute('data-theme') === 'dark')
+            const accent = pickAccent(brand, isDark)
+            node.style.setProperty('--eng-accent', accent)
+            node.style.setProperty('--eng-accent-fill', accent)
+            probe.style.color = 'var(--eng-accent-strong)'
+            const fill = (getComputedStyle(probe).color.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number)
             probe.remove()
-            if (rgb.length < 3) return
-            const [r, g, b] = rgb.map((value) => {
+            if (fill.length < 3) return
+            const [r, g, b] = fill.map((value) => {
               const channel = value / 255
               return channel <= 0.03928 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)
             })
             const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
             node.style.setProperty('--eng-on-brand', lum > 0.19 ? '#0d0f12' : '#ffffff')
           } catch {
-            // 拿不到品牌色就保留 CSS 默认白字
+            // 拿不到主题色就保留 CSS 默认（DSH 蓝 + 白字）
           }
         }
         apply()
-        if (typeof MutationObserver !== 'function' || typeof document.documentElement === 'undefined' || document.documentElement === null) return undefined
-        const observer = new MutationObserver(apply)
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] })
-        return () => observer.disconnect()
+        if (typeof MutationObserver !== 'function') return undefined
+        const observers = []
+        const observe = (target, options) => {
+          if (target === null || target === undefined) return
+          const observer = new MutationObserver(apply)
+          observer.observe(target, options)
+          observers.push(observer)
+        }
+        // 主题可能改 html/body 的任意属性（如 data-dsh-cyrene / data-cyrene-skin），不能只盯 class/style。
+        observe(document.documentElement, { attributes: true })
+        observe(document.body, { attributes: true })
+        observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'media'] })
+        return () => { for (const observer of observers) observer.disconnect() }
       }, [])
       const counts = {
         experiences: state ? state.totals.visible : null,
@@ -4528,6 +4557,7 @@ window.__ModuleLoader__.load({
       Types,
       Usage,
       Cold,
+      pickAccent,
       CommandPalette,
       ShortcutsDialog,
       toast,
