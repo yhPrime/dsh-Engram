@@ -196,7 +196,7 @@ export function createEngine(options = {}) {
     validate: () => validateAllSkills(dataDir),
     hint: (maxCharacters) => renderHint(config, maxCharacters),
     /** 待判定队列（只读）：verdict=pending 的最近几条（带 brief，控制台直接显示）。 */
-    pending: (limit = 2) => pendingRows(readStore(dataDir), limit).map((row) => ({
+    pending: (limit = 2) => pendingRows(readStore(dataDir, { cache: true }), limit).map((row) => ({
       id: row.id,
       intent: row.intent,
       action: row.action,
@@ -262,7 +262,11 @@ export function createEngine(options = {}) {
     /**
      * 页面级热档读：全部分片 + 旧单文件（不读冷档，冷档按 §4.5 默认不参与）。
      * 给 /experiences 列表、/experience 详情、/graph 用；页面级操作，调用方自己决定缓存。
+     *
+     * task-7：传 `{ cache: true }` 启用存储层读缓存——**只给只读调用方**。
+     * 引擎里的写路径（resolveVerdicts/drainPending）与 tools.js（exp_record/exp_feedback）
+     * 一律走默认无缓存读，避免读-改-写拿到缓存旧对象丢更新。
      */
-    readHot: () => readStore(dataDir),
+    readHot: () => readStore(dataDir, { cache: true }),
   }
 }

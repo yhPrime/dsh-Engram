@@ -590,6 +590,8 @@ function runBaseline(fixture, runDir, opts) {
     const sharded = migration.migrated
     const visibleCount = visibleExperiences(store).length
     const read = bench(() => { readStore(dir) }, opts.samples)
+    // task-7：控制台只读路径会传 {cache:true}；实现未落地时该参数被忽略（数字相同）。
+    const readCached = bench(() => { readStore(dir, { cache: true }) }, opts.samples)
     const storeForRank = store
     const rank = bench(() => { rankExperiences(storeForRank, BENCH_INTENT, 8) }, opts.samples)
 
@@ -621,6 +623,7 @@ function runBaseline(fixture, runDir, opts) {
       file,
       sharded,
       read,
+      readCached,
       rank,
       write,
       hintCold,
@@ -1383,6 +1386,8 @@ function saveBaseline(benchRows, env, fixture) {
     fileBytes: row.fileBytes,
     readMinMs: row.read.min,
     readMedMs: row.read.median,
+    readCachedMinMs: row.readCached.min,
+    readCachedMedMs: row.readCached.median,
     rankMinMs: row.rank.min,
     rankMedMs: row.rank.median,
     writeMinMs: row.write.min,
@@ -1509,7 +1514,7 @@ function renderMarkdown(result) {
   lines.push('')
   lines.push('> 本机同时有另一会话/杀软在跑，绝对毫秒会漂移（同一脚本两次运行可差 2×）。判断性能回退看**最小值**的比值：中位数会放大外部干扰。')
   lines.push('')
-  const benchHeaders = ['规模', '记录数', '可见', 'exp-lib.json', 'readStore 中位/最小', 'rankExperiences 中位/最小', 'writeStore(改1条) 中位/最小', '提示段冷', '提示段暖 中位/最小']
+  const benchHeaders = ['规模', '记录数', '可见', 'exp-lib.json', 'readStore 中位/最小', 'readStore缓存 中位/最小', 'rankExperiences 中位/最小', 'writeStore(改1条) 中位/最小', '提示段冷', '提示段暖 中位/最小']
   if (baselineCompare !== null) benchHeaders.push('readStore 最小 vs 基线', 'writeStore 最小 vs 基线')
   lines.push(mdTable(benchHeaders, benchRows.map((row) => {
     const values = [
@@ -1518,6 +1523,7 @@ function renderMarkdown(result) {
       row.visible,
       fmtBytes(row.fileBytes),
       `${row.read.median} / ${row.read.min} ms`,
+      `${row.readCached.median} / ${row.readCached.min} ms`,
       `${row.rank.median} / ${row.rank.min} ms`,
       `${row.write.median} / ${row.write.min} ms`,
       `${row.hintCold.median} ms`,
@@ -1539,6 +1545,7 @@ function renderMarkdown(result) {
     lines.push(`基线来自 \`${DEFAULT_BASELINE}\`（${cmp.baselineSavedAt || '时间未知'}）。§9 风险处置：\`readStore\` 最小值超基线 2× 即考虑回退。`)
     lines.push('')
   }
+  lines.push('`readStore缓存` = 控制台只读路径的 `readStore(dataDir, { cache: true })`（task-7；实现未落地时该参数被忽略，数值与普通 readStore 相同）。写路径（tools.js / exp_record / exp_feedback）**禁止**传 cache。')
   lines.push('提示段冷/暖：冷 = 新目录首次渲染（模块缓存 miss，含一次 readStore）；暖 = 同目录再渲染（P0 缓存命中）。基目录不含 \`skills/\`，故不含技能目录扫描成本（P0 已单独缓存，与分片无关）。')
   lines.push('')
   lines.push('## 3 验收判据（§8 的 9 条 + 回滚演练）')
@@ -1667,13 +1674,13 @@ function printSummary(result) {
   console.log('判据：' + judges.map((judge) => `${judge.id} ${STATUS_ICON[judge.status] || judge.status}`).join('  '))
   console.log(`合计：通过 ${pass} · 跳过 ${skip} · 失败 ${fail}`)
   console.log('')
-  console.log('规模   记录   可见   文件       readStore中位/最小  rank中位/最小     write中位/最小   提示冷    提示暖')
+  console.log('规模   记录   可见   文件       readStore中位/最小  read缓存中位/最小  rank中位/最小     write中位/最小   提示冷    提示暖')
   for (const row of benchRows) {
     const pad = (value, width) => String(value).padEnd(width)
     console.log([
       pad(row.label, 5), pad(row.records, 6), pad(row.visible, 5), pad(fmtBytes(row.fileBytes), 9),
-      pad(`${row.read.median}/${row.read.min}ms`, 19), pad(`${row.rank.median}/${row.rank.min}ms`, 17),
-      pad(`${row.write.median}/${row.write.min}ms`, 17),
+      pad(`${row.read.median}/${row.read.min}ms`, 19), pad(`${row.readCached.median}/${row.readCached.min}ms`, 19),
+      pad(`${row.rank.median}/${row.rank.min}ms`, 17), pad(`${row.write.median}/${row.write.min}ms`, 17),
       pad(`${row.hintCold.median}ms`, 9), pad(`${row.hintWarm.median}/${row.hintWarm.min}ms`, 8),
     ].join(' '))
   }

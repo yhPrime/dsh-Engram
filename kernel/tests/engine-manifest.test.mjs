@@ -136,6 +136,15 @@ check('readHot 仍能读行（页面级路径）', () => {
   assert.ok(Array.isArray(store.clusters))
 })
 
+check('readHot 走只读缓存路径：写盘后立刻读到新数据（缓存必须失效）', () => {
+  const dataDir = newDir()
+  const engine = createEngine({ dataDir })
+  engine.record({ intent: '给插件跑测试', action: '先跑 npm test', outcome: 'success', type: '代码 / 插件' })
+  assert.equal(engine.readHot().experiences.length, 1)
+  engine.record({ intent: '再记一条', action: '写第二个测试', outcome: 'success', type: '代码 / 插件' })
+  assert.equal(engine.readHot().experiences.length, 2, '写路径不能让只读缓存返回旧对象')
+})
+
 check('未迁移单文件库：manifest=null、bytes 含 exp-lib.json、legacy=false', () => {
   const dataDir = newDir()
   const made = writeSingleFileStore(dataDir)
