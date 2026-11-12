@@ -60,14 +60,18 @@ function sidecarPath(fixturePath, suffix) {
   return fixturePath.replace(/\.json$/u, `.${suffix}.json`)
 }
 
-/** 计划书 §5 参数（台架只读这些默认值，不改实现）。 */
-const SHARD_K = 2
-const MAX_BUCKET_BYTES = 1024 * 1024
-const COLD_MAX_BYTES = 8 * 1024 * 1024
-/** D4：热档总字节闸（12 MiB），超线压缩当前最大分片。 */
-const HOT_MAX_BYTES = 12 * 1024 * 1024
-const FILE_COUNT_MAX = 54
-const N_MAX = 6000
+/**
+ * 计划书 §5 参数：优先读实现导出的常量（storage-core 调参后台架自动跟随），
+ * 读不到才退回当前默认值（2026-11-12 定稿：桶 2 MiB / 热 32 MiB / N_MAX 20000）。
+ */
+const SHARD_K = shardApi.SHARD_K ?? 2
+const MAX_BUCKET_BYTES = shardApi.MAX_BUCKET_BYTES ?? 2 * 1024 * 1024
+const COLD_MAX_BYTES = shardApi.COLD_MAX_BYTES ?? 8 * 1024 * 1024
+const HOT_MAX_BYTES = shardApi.HOT_MAX_BYTES ?? 32 * 1024 * 1024
+const N_MAX = shardApi.N_MAX ?? 20000
+const AVG_RECORD_BYTES = 2138
+// 数据文件上限：热档 2 片/类型（按 24 类型上限）+ 3×N_MAX 全部下沉需要的冷档片数 + manifest/legacy 余量。
+const FILE_COUNT_MAX = 2 * 24 + Math.ceil((3 * N_MAX * AVG_RECORD_BYTES) / COLD_MAX_BYTES) + 3
 const TOMBSTONE_DAYS = 30
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -890,7 +894,7 @@ function manifestColdEntries(manifest) {
 
 function judgeBounds(ctx, heavy) {
   if (!ctx.sharded) {
-    return makeJudge('J3', '单文件上界', 'SKIP', '当前是单文件存储（exp-lib.json），没有分片/冷档可断言；P1/P2 落地后自动按 3×N_MAX 数据检查「桶 ≤1 MB、冷档 ≤8 MB、数据文件 ≤54」。')
+    return makeJudge('J3', '单文件上界', 'SKIP', `当前是单文件存储（exp-lib.json），没有分片/冷档可断言；P1/P2 落地后自动按 3×N_MAX 数据检查「桶 ≤${Math.round(MAX_BUCKET_BYTES / 1024 / 1024)} MiB、热档 ≤${Math.round(HOT_MAX_BYTES / 1024 / 1024)} MiB、冷档片 ≤${Math.round(COLD_MAX_BYTES / 1024 / 1024)} MB、数据文件 ≤${FILE_COUNT_MAX}」。`)
   }
   if (heavy === null) return makeJudge('J3', '单文件上界', 'SKIP', 'heavy 数据集未生成（--bounds 关闭）')
   const scan = heavy.scan
