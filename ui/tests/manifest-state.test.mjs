@@ -39,7 +39,7 @@ const manifest = {
   buckets: [{ file: 'buckets/ty_code.0.jsonl', typeId: 'ty_code', count: 2, bytes: 200, latestTs: '2026-11-12T00:00:00.000Z' }],
   pending: [],
   cold: { years: [] },
-  stats: { all: 2, visible: 2, deleted: 0, superseded: 0, retired: 0, byType: { '代码 / 插件': 2 }, topEntities: [{ entity: 'npm', count: 2 }] },
+  stats: { all: 2, visible: 2, deleted: 0, superseded: 0, retired: 0, byType: { ty_code: { count: 2, visible: 2 } }, topEntities: [{ entity: 'npm', count: 2 }] },
 }
 
 const storage = {
@@ -133,6 +133,8 @@ await check('/state 轻路径：只读 manifest+storage，不调 hot()', async (
   assert.equal(data.totals.types, 1)
   assert.equal(data.stats.dbSizeBytes, 400)
   assert.deepEqual(data.stats.topEntities, [{ entity: 'npm', count: 2 }])
+  // G6 的 byType 是 {tyId:{count,visible}}，界面口径要归一化成 {类型名: 条数}
+  assert.deepEqual(data.stats.byCategory, { '代码 / 插件': 2 })
   assert.equal(data.types.length, 1)
   assert.equal(data.types[0].count, 2)
   assert.equal(data.storage.totalBytes, 400)

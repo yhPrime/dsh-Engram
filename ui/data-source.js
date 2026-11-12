@@ -358,20 +358,37 @@ export function typesOfManifest(manifest) {
 /**
  * 从 manifest 统计（G6，P1/P2 尾部落到 manifest.stats）得出面板统计。
  * stats 缺失时用簇签名/计数兜底；deleted/superseded/retired 不能凭空编，没有就 0。
+ *
+ * 注意 stats.byType 的实现形状可能是 `{ typeId: count }` 或 `{ typeId: {count, visible} }`；
+ * 界面历史口径是 `{ 类型名: 可见条数 }`，这里统一归一化。
  */
 export function statsOfManifest(manifest, sizeBytes = 0) {
   const stats = manifest && manifest.stats && typeof manifest.stats === 'object' ? manifest.stats : null
   const clusters = Array.isArray(manifest && manifest.clusters) ? manifest.clusters : []
-  const byCategory = {}
+  const types = Array.isArray(manifest && manifest.types) ? manifest.types : []
+  const nameOf = new Map(types.filter((type) => type && typeof type === 'object').map((type) => [String(type.id), String(type.name || '未分类')]))
+  const clusterByCategory = {}
   let clusterVisible = 0
   for (const cluster of clusters) {
     const count = Number(cluster && cluster.stats && cluster.stats.count) || 0
     clusterVisible += count
     const name = String((cluster && cluster.name) || '未分类')
-    byCategory[name] = (byCategory[name] || 0) + count
+    clusterByCategory[name] = (clusterByCategory[name] || 0) + count
   }
   const source = stats || {}
   const byType = source.byType !== null && typeof source.byType === 'object' ? source.byType : null
+  let byCategory = clusterByCategory
+  if (byType !== null) {
+    byCategory = {}
+    for (const [key, value] of Object.entries(byType)) {
+      const count = typeof value === 'number'
+        ? value
+        : Number(value && typeof value === 'object' ? (value.visible !== undefined ? value.visible : value.count) : value) || 0
+      if (count <= 0) continue
+      const name = nameOf.get(String(key)) || String((value && typeof value === 'object' && value.name) || key)
+      byCategory[name] = (byCategory[name] || 0) + count
+    }
+  }
   return {
     totalInsights: statNumber(source, ['visible', 'totalInsights'], clusterVisible),
     deletedInsights: statNumber(source, ['deleted', 'deletedInsights'], 0),
@@ -380,7 +397,7 @@ export function statsOfManifest(manifest, sizeBytes = 0) {
     edgeCount: statNumber(source, ['superseded', 'edgeCount'], 0),
     oplogCount: 0,
     dbSizeBytes: Number(sizeBytes) || 0,
-    byCategory: byType !== null ? { ...byType } : byCategory,
+    byCategory,
     topEntities: Array.isArray(source.topEntities) ? source.topEntities : [],
   }
 }
