@@ -225,6 +225,16 @@ window.__ModuleLoader__.load({
 .eng-badge[data-tone="brand"] { color: var(--eng-tone-brand-fg); background: var(--eng-tone-brand-bg); }
 .eng-badge[data-tone="muted"] { color: var(--eng-tone-muted-fg); background: var(--eng-tone-muted-bg); }
 .eng-list { display: flex; flex-direction: column; }
+.eng-list > * { animation: eng-list-in var(--eng-dur-3) var(--eng-ease-standard) both; }
+.eng-list > *:nth-child(1) { animation-delay: 0ms; }
+.eng-list > *:nth-child(2) { animation-delay: var(--eng-stagger); }
+.eng-list > *:nth-child(3) { animation-delay: calc(var(--eng-stagger) * 2); }
+.eng-list > *:nth-child(4) { animation-delay: calc(var(--eng-stagger) * 3); }
+.eng-list > *:nth-child(5) { animation-delay: calc(var(--eng-stagger) * 4); }
+.eng-list > *:nth-child(6) { animation-delay: calc(var(--eng-stagger) * 5); }
+.eng-list > *:nth-child(n+7) { animation-delay: calc(var(--eng-stagger) * 6); }
+@keyframes eng-list-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.eng-row, .eng-table tbody tr { content-visibility: auto; contain-intrinsic-size: auto 36px; }
 .eng-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 92px 96px; gap: var(--eng-s-3); align-items: center; min-height: var(--eng-row-h); padding: var(--eng-row-py) var(--eng-s-3); border-bottom: 1px solid var(--dsw-alias-border-l1); cursor: pointer; }
 .eng-row:last-child { border-bottom: 0; }
 .eng-row:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
@@ -906,6 +916,35 @@ window.__ModuleLoader__.load({
           h('div', { className: 'eng-spark-bar', style: { height: `${Math.round(((Number(point.count) || 0) / max) * 100)}%` } }))))
     }
 
+    /** 数字 KPI：首次进场 400ms 计数；尊重 reduced-motion，非数字原样显示。 */
+    function Metric(props) {
+      const target = Number(props.value)
+      const numeric = props.value !== null && props.value !== '' && props.value !== undefined && Number.isFinite(target)
+      const [display, setDisplay] = useState(numeric ? 0 : props.value)
+      const fromRef = useRef(numeric ? 0 : 0)
+      useEffect(() => {
+        if (!numeric) { setDisplay(props.value); return undefined }
+        const reduce = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (reduce || typeof requestAnimationFrame !== 'function') { setDisplay(props.value); fromRef.current = target; return undefined }
+        const from = Number(fromRef.current) || 0
+        const started = Date.now()
+        let raf = 0
+        const tick = () => {
+          const progress = Math.min(1, (Date.now() - started) / 400)
+          const eased = 1 - Math.pow(1 - progress, 3)
+          setDisplay(Math.round(from + (target - from) * eased))
+          if (progress < 1) {
+            raf = requestAnimationFrame(tick)
+          } else {
+            fromRef.current = target
+          }
+        }
+        raf = requestAnimationFrame(tick)
+        return () => cancelAnimationFrame(raf)
+      }, [props.value, numeric, target])
+      return h('span', null, display === undefined || display === null ? '—' : String(display))
+    }
+
     function Overview(props) {
       const recent = useLoad(useCallback(() => request('/experiences?limit=6'), []))
       const pending = useLoad(useCallback(() => request('/pending'), []))
@@ -948,7 +987,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'eng-scroll' },
           h('div', { className: 'eng-grid' }, kpis.map(([label, value, unit]) => h('div', { key: label, className: 'eng-card eng-kpi' },
             h('span', { className: 'eng-kpi-label' }, label),
-            h('span', { className: 'eng-kpi-value' }, value === undefined ? '—' : String(value), h('span', { className: 'eng-kpi-unit' }, unit))))),
+            h('span', { className: 'eng-kpi-value' }, h(Metric, { value }), h('span', { className: 'eng-kpi-unit' }, unit))))),
           h('div', { className: 'eng-cols eng-section' },
             h('div', { className: 'eng-card eng-section-card' },
               h('div', { className: 'eng-section-head' },
@@ -1835,8 +1874,10 @@ window.__ModuleLoader__.load({
                 key: item.path,
                 className: 'eng-skill-row eng-tree-row',
                 'data-on': selected === item.path ? 'true' : 'false',
+                tabIndex: 0,
                 style: { paddingLeft: 8 + depth * 18 },
                 onClick: () => { setSelected(item.path); setConfirmForget('') },
+                onKeyDown: (event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setSelected(item.path); setConfirmForget('') } },
               },
                 children.length > 0
                   ? h('button', {
@@ -2381,7 +2422,7 @@ window.__ModuleLoader__.load({
         error ? h(Banner, { bad: true }, error) : null,
         h('div', { className: 'eng-grid' }, kpis.map(([label, value, unit]) => h('div', { key: label, className: 'eng-card eng-kpi' },
           h('span', { className: 'eng-kpi-label' }, label),
-          h('span', { className: 'eng-kpi-value' }, String(value === undefined || value === null ? '—' : value), h('span', { className: 'eng-kpi-unit' }, unit))))),
+          h('span', { className: 'eng-kpi-value' }, h(Metric, { value }), h('span', { className: 'eng-kpi-unit' }, unit))))),
         h('div', { className: 'eng-cols eng-section' },
           h('div', { className: 'eng-card eng-section-card' },
             h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '最近 7 天调用'), h('span', { className: 'eng-muted' }, `最近 ${stat.calls || 0} 次`)),
@@ -2949,7 +2990,7 @@ window.__ModuleLoader__.load({
       const stateRef = useRef({
         nodes: new Map(), edges: new Map(), dust: [],
         cam: { yaw: -0.42, pitch: -0.24, dist: 1420 },
-        selected: null, hovered: null, pulse: 0, t: 0, dragging: null, dragMoved: false, userZoom: false,
+        selected: null, hovered: null, pulse: 0, t: 0, dragging: null, dragMoved: false, userZoom: false, fit: null,
       })
       // 图上那个胶囊：手动切「跟随主题 / 蓝紫星辰」，写进 ui.graphPalette。
       const graphUi = (settings.data && settings.data.ui) || {}
@@ -3245,14 +3286,20 @@ window.__ModuleLoader__.load({
         }
         resize()
         sync(viewData)
-        const fitCamera = () => {
-          if (store.userZoom) return
+        const fitCamera = (immediate = false) => {
+          if (store.userZoom && !immediate) return
           let bound = 1
           for (const entry of store.nodes.values()) bound = Math.max(bound, Math.hypot(entry.x, entry.y, entry.z))
-          cam.dist = Math.max(900, Math.min(2800, bound * 2.9))
+          const target = Math.max(900, Math.min(2800, bound * 2.9))
+          if (immediate) {
+            cam.dist = target
+            store.fit = null
+          } else {
+            store.fit = { from: cam.dist, to: target, at: performance.now() }
+          }
         }
-        fitCamera()
-        fitRef.current = () => { store.userZoom = false; fitCamera() }
+        fitCamera(true)
+        fitRef.current = () => { store.userZoom = false; fitCamera(false) }
         zoomRef.current = (factor) => { store.userZoom = true; cam.dist = Math.min(3200, Math.max(520, cam.dist * factor)) }
         const refreshPalette = () => {
           if (paletteKey !== 'dsh') return
@@ -3282,6 +3329,12 @@ window.__ModuleLoader__.load({
           last = now
           store.t += dt
           store.pulse += dt * 1.4
+          if (store.fit !== null) {
+            const progress = Math.min(1, (now - store.fit.at) / 420)
+            const eased = 1 - Math.pow(1 - progress, 3)
+            cam.dist = store.fit.from + (store.fit.to - store.fit.from) * eased
+            if (progress >= 1) store.fit = null
+          }
           if (rotation !== 0 && store.dragging === null) cam.yaw += rotation * dt
           const cx = width / 2
           const cy = height / 2
