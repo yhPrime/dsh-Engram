@@ -424,7 +424,7 @@ check('会话底部按钮：图标按钮，无文字无边框，尺寸对齐旁�
   assert.equal(element.props.style.height, 'calc(28px + var(--dsh-content-font-delta, 0px))')
   assert.equal(element.props.style.border, 'none')
   assert.equal(element.props.style.padding, '6px')
-  assert.equal(element.props.style.borderRadius, 'var(--dsw-radius-sm)')
+  assert.equal(element.props.style.borderRadius, 'var(--dsw-radius-sm, 6px)')
   assert.equal(element.props.style.background, 'transparent')
   assert.ok(String(element.props.title).includes('存进经验库'))
   // 只放图标：不能有文字子节点

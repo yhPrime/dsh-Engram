@@ -35,6 +35,14 @@
 
 ## 当前发布
 
+- **v0.15.1（UI P1：设计系统）**
+  - `--eng-*` token 层：间距七档 / 字号七档 / 圆角六档 / 动效 / 阴影 / 密度；comfortable 与 compact 两档，设置页可切（localStorage）
+  - 层次：页面 `bg-base`、侧栏 `sidebar-fill`、卡片 `layer-1` + 4% label 底、输入 `layer-2`、浮层 `bg-overlay`；卡片/表头同步，浅色下也有可测层次
+  - 状态色改用宿主 `state-*-primary`，并与 `label-primary` 50% 混合，保证 Badge 文本 ≥4.5:1；主按钮默认用 `bg-base` 作文字色，JS 按品牌亮度 0.19 阈值覆写，深色下不再白字白底
+  - 侧栏改四组（总览/数据/动作/系统），当前项 2px 品牌竖条；导航图标统一 16px
+  - 新增 Skeleton / ErrorState / Kbd；经验、冷档、技能、使用记录的加载与错误态接入
+  - 新增 `ui/tests/eng-tokens.test.mjs`：token 引用必须都有定义、密度挂载、容器命名、reduced-motion 位置
+  - 对比度复核（`_tmp/ui-0.15/contrast-report.md`）：按建议落 50% 混合 + 4% 卡片底后 14 对全过（最小余量约 0.45，未真机复测）
 - **v0.15.0（UI P0：契约对齐）**
   - 详情：情境/维度/预期 G/主动提取/判定/历史/反馈日志接上真实字段，不再「情境恒空」
   - 检索：候选去掉已不存在的 Q/V，改显示 advantage/support/mean_similarity；渲染 route/weak/recent/pending/induction；高级参数 all/cold/cluster/detail/mark 透传
