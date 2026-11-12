@@ -35,6 +35,16 @@
 
 ## 当前发布
 
+- **v0.15.0（UI P0：契约对齐）**
+  - 详情：情境/维度/预期 G/主动提取/判定/历史/反馈日志接上真实字段，不再「情境恒空」
+  - 检索：候选去掉已不存在的 Q/V，改显示 advantage/support/mean_similarity；渲染 route/weak/recent/pending/induction；高级参数 all/cold/cluster/detail/mark 透传
+  - 新增「冷档」页：分页/按意图搜/年份过滤/只读详情；`GET /cold` + `engine.coldRows()`
+  - 坏桶不再静默成空库：`hot()` 返回 `{store,error}`，列表/关系图显示横幅，详情 503 `store-unreadable`
+  - `/usage` 每行补 `chars` + 展开行（routeScore/ids/op/error）；`/state.usage.byDay` 7 天
+  - 经验列表排序 + 分页（50/100/200，上限 300）；类型页/详情支持单条改挂
+  - 导入弹窗改为「整包复制」文案，显示 classifier（模型会话/本地关键词）与 skipped
+  - 设置页新增「存储结构」块；4 个失效主题 token 换成现名并加守卫测试
+  - 测试：UI 12 文件 159 通过 / 2 条 `/sync` 为沙箱 `spawnSync git EPERM` 已知红；kernel engine-manifest 13、kernel 19 全过
 - **v0.14.4（存储结构可见）**
   - 概览新增「存储结构」块：`manifest` / `分片`（个数 + 字节）/ `冷档` / `legacy` 四格 + 「总计 X KB · N 个文件」；legacy 标注「迁移前快照，仅用于回滚（可删）」
   - 概览新增「冷档」只读列表：年档/条数/大小 + 前 50 条摘要（id/意图/类型/最后使用）；无冷档显示「暂无冷档（容量安全阀未触发）」，冷档文件缺失显示读取失败而不是静默当空

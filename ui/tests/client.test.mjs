@@ -211,11 +211,14 @@ check('主面板首屏（state=null）渲染不抛错', () => {
 check('详情面板：选中一条经验时真的渲染出意图/做法/收起（不是空白）', () => {
   const pane = module.DetailPane
   assert.equal(typeof pane, 'function', '详情面板没有导出给测试')
-  const row = { id: 'ex_1', intent: '测试意图文本', action: '测试做法文本', outcome: 'success', G: 0.8, typeName: '代码 / 插件' }
-  const element = pane({ selected: 'ex_1', detail: { data: { row }, error: '' }, send: () => {}, onClose: () => {} })
+  const row = { id: 'ex_1', intent: '测试意图文本', action: '测试做法文本', outcome: 'success', G: 0.8, typeName: '代码 / 插件', context: ['windows', 'ppt'], dimensions: ['布局'], verdict: 'decided' }
+  const element = pane({ selected: 'ex_1', detail: { data: { row, history: [{ type: 'created', at: '2026-11-12T00:00:00.000Z' }], feedbackLog: [{ result: 'helped', at: '2026-11-12T01:00:00.000Z' }] }, error: '' }, send: () => {}, onClose: () => {} })
   const serialized = JSON.stringify(element, (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(serialized.includes('测试意图文本'), '没渲染意图')
   assert.ok(serialized.includes('测试做法文本'), '没渲染做法')
+  assert.ok(serialized.includes('windows'), '没渲染情境')
+  assert.ok(serialized.includes('布局'), '没渲染维度')
+  assert.ok(serialized.includes('历史'), '没渲染历史')
   assert.ok(serialized.includes('收起'), '没有收起按钮')
 })
 
@@ -473,6 +476,7 @@ check('每个页面都渲染出 eng-fill + 自己的滚动窗口', () => {
     ['记录', module.Record, {}],
     ['技能', module.Skills, {}],
     ['类型', module.Types, { onChanged: () => {} }],
+    ['冷档', module.Cold, {}],
     ['使用记录', module.Usage, {}],
     ['设置', module.Settings, {}],
   ].filter(([, fn]) => typeof fn === 'function')
