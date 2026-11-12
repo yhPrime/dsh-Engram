@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto'
 // 内核随包自带（与 dsh-exp-lib-source/kernel.js 同源），Provider 不依赖别的插件包。
 import { OUTCOME_SCORES, abstractState, estimateAdvantages, stateSimilarity, tokenize } from './kernel.js'
 import { RECALL_MIN_SIMILARITY, retrieveV2, similarityV2, stateOf } from './retrieval.js'
-import { listSkills } from './skills.js'
+import { listSkillsCached } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { pendingBrief } from './brief.js'
 import { resolveEngramDataDir } from './settings.js'
@@ -343,6 +343,44 @@ export function readStore(dataDir) {
 }
 
 /**
+ * 提示段专用读缓存（0.14.0）：`renderHint` 在每次模型请求都会被求值，而 `readStore` 要全量解析、
+ * 逐条重放 G、重算簇签名——真实库 122 条约 24 ms，其后随条数线性上涨。
+ *
+ * 只给提示段用：计数、待判定、类型目录、技能名这几项容得下 1 秒陈旧；记录/召回/控制台仍走
+ * `readStore` 原路，不吃这份缓存，所以正确性不受影响。
+ *
+ * 失效：同进程写完立刻清；跨进程靠 TTL（最迟 1 秒）。
+ */
+const HINT_STORE_TTL_MS = 60000
+const hintStoreCache = new Map()
+
+/** 文件指纹：mtime + 大小 + inode。任何一次落盘都会让它变，不靠猜。 */
+function hintFileSignature(file) {
+  try {
+    const st = fs.statSync(file)
+    return `${st.mtimeMs}:${st.size}:${st.ino}`
+  } catch {
+    return 'missing'
+  }
+}
+
+function readStoreForHint(dataDir) {
+  const key = path.resolve(String(dataDir || ''))
+  const now = Date.now()
+  const sig = hintFileSignature(storeFile(key))
+  const hit = hintStoreCache.get(key)
+  if (hit !== undefined && hit.sig === sig && now - hit.at < HINT_STORE_TTL_MS) return hit.store
+  const store = readStore(dataDir)
+  hintStoreCache.set(key, { at: now, sig, store })
+  return store
+}
+
+/** 写盘后清提示段缓存（同进程立刻一致；跨进程最迟 1 秒）。 */
+function clearHintCache(dataDir) {
+  hintStoreCache.delete(path.resolve(String(dataDir || '')))
+}
+
+/**
  * 写盘锁（0.13.0）：多进程并发写会「读-改-写」丢更新（对抗测试实测 27 条只剩 9 条）。
  * 用目录锁（mkdir 原子）做互斥；同进程重入直接放行（writeStore 在锁内被调用不算再次加锁）。
  * 超过 STALE_LOCK_MS 的锁视为残留，强制清掉，避免崩溃后永久锁死。
@@ -449,6 +487,7 @@ export function writeStore(dataDir, store, options = {}) {
       // 临时文件已 rename 掉 / 不存在
     }
   }
+  clearHintCache(dataDir)
   return payload
 }
 
@@ -2057,7 +2096,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   const cap = Math.max(80, Math.trunc(Number(maxCharacters) || 1400))
   let store
   try {
-    store = readStore(resolveEngramDataDir(config))
+    store = readStoreForHint(resolveEngramDataDir(config))
   } catch {
     store = { types: [{ ...SYSTEM_TYPE }], experiences: [] }
   }
@@ -2075,7 +2114,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   if (!(config && config.hintSkills === false)) {
     let skills = []
     try {
-      skills = listSkills(resolveEngramDataDir(config), { onlyLocal: true })
+      skills = listSkillsCached(resolveEngramDataDir(config), { onlyLocal: true })
       skills = [...skills].sort((left, right) => (Number((right.meta || {}).order) || 0) - (Number((left.meta || {}).order) || 0))
     } catch {
       skills = []
@@ -2104,7 +2143,7 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
   let store
   try {
     // 0.13.0 起提示段与工具面同源（resolveEngramDataDir）：控制台改「存储位置」两边一起变。
-    store = readStore(resolveEngramDataDir(config))
+    store = readStoreForHint(resolveEngramDataDir(config))
   } catch {
     store = { types: [{ ...SYSTEM_TYPE }], experiences: [] }
   }
@@ -2126,7 +2165,7 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
   // 列出来之后它可以按当前任务自己判断要不要 exp_recall（技能按意图匹配，不依赖 DSH 的 available_skills）。
   let skills = []
   try {
-    skills = listSkills(resolveEngramDataDir(config), { onlyLocal: true })
+    skills = listSkillsCached(resolveEngramDataDir(config), { onlyLocal: true })
     // 高排序（新导入 90）优先列出：刚加进来的技能先被看见。
     skills = [...skills].sort((left, right) => (Number((right.meta || {}).order) || 0) - (Number((left.meta || {}).order) || 0))
   } catch {
