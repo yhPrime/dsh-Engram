@@ -5,6 +5,21 @@
 - 运行：`DSH_HOME=<空临时目录> node kernel/tests/fault-injection.test.mjs`
 - 隔离：全部在 `os.tmpdir()` 的 `exp-fault-*` 副本里做；真实库 `C:\Users\yh\WorkDeepSeek\.exp\exp-lib.json` 只读、mtime 未变。
 - 结果：**9 个场景 · PASS 5 · WARN 4 · FAIL 0**。WARN 是 4 个场景、共 **5 条缺陷（D1–D5）**——F1 一个场景同时暴露 D1（残留锁）与 D2（manifest tmp 不清理）。WARN 都是「静默降级/残留」类，没有数据错乱、没有整库不可读。
+
+## task-12 复验（2026-11-12 晚，HEAD `31532f5`）
+
+- 复跑 `node kernel/tests/fault-injection.test.mjs`：**9/9 PASS，WARN 0，FAIL 0**。原 5 条缺陷（D1–D5）全部关闭：
+  - D1：锁目录写 pid+心跳；死 pid / 心跳超 10s / 无 pid 超 2s 立即判残留清理；实测死 pid 3ms、心跳过期 2ms、无 pid 2ms 成功；真占用（活 pid+新鲜心跳）仍明确报错且不抢锁（`store-safety` 新用例）。
+  - D2：根目录 `manifest.json.*.tmp` 在写盘前随陈旧 tmp 一起清理。
+  - D3：manifest 声明 count>0 而实际行数更少 → 抛「分片损坏：<file> 声明 count=N，实际 M 行」；**manifest 字节未重写**、登记仍在、恢复文件后可读（本次独立核对：manifest bytes unchanged=true / still listed=true / restore 后 4 条）。
+  - D4：逐行 `TextDecoder(fatal:true)`；非法字节抛「第 N 行不是合法 UTF-8（拒绝静默替换成 U+FFFD）」并带文件名+行号；BOM 也明确报错；CRLF 正常。
+  - D5：冷档登记文件缺失抛「分片丢失：cold/2026-a.jsonl」，热档不受影响。
+- **审计（实现方改了判定测试，逐条核对结论：收紧，未放宽）**：
+  - `fault-injection`：F1 新增三种伪造残留锁 ≤200ms 断言；F6 从 WARN 改为「必须抛错」；F7 增加「错误含 UTF-8 + 文件名 + 行号」；F8 增加「错误含冷档文件名」。
+  - `shard-store.test`：原「登记分片不在磁盘 → 自愈删登记」改写为「明确报错 + 文件名 + manifest 仍登记 + 恢复文件后可读」，比旧断言更严。
+  - `store-safety.test`：真残留 ≤200ms 清理；真占用（活 pid+新鲜心跳）明确报错且锁不被抢；保留了「真占用必须报错」的关键约束。
+  - **一条建议（不是放宽）**：`fault F6` 自身只断言 `/抛错|分片损坏/`，没有断言「错误含文件名」与「manifest 未被重写」——行为我已独立验证正确，但建议把这两个断言也写进 F6，防以后回归时只测「抛错」而丢了关键约束。
+  - 备注：BOM 场景现在报的是「声明 count=N，实际 0 行」，仍是带文件名的明确错误（可接受）；如追求可读性可改成 BOM 专属文案。
 - 本任务**未改 kernel**（写范围只有 `kernel/tests/fault*` + 本报告）；4 个 WARN 的修复建议见「缺陷清单」，需 Lead 转 storage-core。
 
 ## 汇总
