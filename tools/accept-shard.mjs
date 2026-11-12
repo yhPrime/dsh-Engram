@@ -43,6 +43,7 @@ import {
   visibleExperiences,
 } from '../kernel/store.js'
 import * as storeApi from '../kernel/store.js'
+import * as shardApi from '../kernel/shard-store.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(HERE, '..')
@@ -606,6 +607,30 @@ function runBaseline(fixture, runDir, opts) {
       writeStore(writeDir, writeStoreObj)
     }, opts.samples)
 
+    // P3-B 定向写：exp_record/exp_recall 在 partial 路径用 writeTypeShards（只重写 touched 类型 + 就地 stats/recent）。
+    // 这里量「改一条 → 只写它所属类型」的稳态成本，和上面的全 store writeStore 对照。
+    let writeDirect = null
+    let directTypeId = ''
+    let directRows = []
+    if (sharded && typeof shardApi.writeTypeShards === 'function' && typeof storeApi.readManifest === 'function') {
+      const manifest = storeApi.readManifest(writeDir)
+      const buckets = Array.isArray(manifest && manifest.buckets) ? manifest.buckets : []
+      const largest = [...buckets].sort((left, right) => (Number(right.count) || 0) - (Number(left.count) || 0))[0]
+      directTypeId = String((largest && largest.typeId) || '')
+      directRows = writeStoreObj.experiences.filter((row) => row && String(row.typeId || '') === directTypeId)
+      if (directTypeId !== '' && directRows.length > 0) {
+        let currentManifest = manifest
+        writeDirect = bench(() => {
+          const target = directRows.find((row) => row && !row.deleted_at && !row.superseded_by && !row.retired_at) || directRows[0]
+          if (target) target.hits = (Number(target.hits) || 0) + 1
+          currentManifest = shardApi.writeTypeShards(writeDir, currentManifest, {
+            touchedTypeIds: [directTypeId],
+            rowsByType: { [directTypeId]: directRows },
+          })
+        }, opts.samples)
+      }
+    }
+
     // 提示段：新目录首调 = 冷（模块内缓存 miss），随后 = 暖。
     const hintDir = path.join(runDir, 'bench', `${scale}x-hint`)
     fs.cpSync(dir, hintDir, { recursive: true })
@@ -626,6 +651,8 @@ function runBaseline(fixture, runDir, opts) {
       readCached,
       rank,
       write,
+      writeDirect,
+      directTypeId,
       hintCold,
       hintWarm,
       hintLength: hintText.length,
@@ -1057,7 +1084,6 @@ function buildSyntheticShardLayout(dir, data) {
   const manifest = {
     schema: 2,
     version: 1,
-    updated_at: '2026-11-11T00:00:00.000Z',
     types: Array.isArray(data.types) ? data.types : [],
     buckets,
     pending: [],
@@ -1141,27 +1167,6 @@ function judgeGitMerge(ctx, runDir, opts) {
       gitRun(dir, ['checkout', '-q', 'main'])
     }
 
-    // C：观察项——两台设备都写 manifest（updated_at 同行）时会不会冲突。
-    // 这一项不是本阶段失败项，但必须在报告里暴露：真实写路径一定会碰 manifest。
-    gitRun(dir, ['checkout', '-q', '-b', 'device-e'])
-    const manifestPath = path.join(dir, 'manifest.json')
-    const manifestTextE = fs.readFileSync(manifestPath, 'utf8').replace(/"updated_at":\s*"[^"]*"/, '"updated_at": "2026-11-12T01:00:00.000Z"')
-    fs.writeFileSync(manifestPath, manifestTextE, 'utf8')
-    gitRun(dir, ['commit', '-q', '-am', 'device-e manifest'])
-    gitRun(dir, ['checkout', '-q', 'main'])
-    gitRun(dir, ['checkout', '-q', '-b', 'device-f'])
-    const manifestTextF = fs.readFileSync(manifestPath, 'utf8').replace(/"updated_at":\s*"[^"]*"/, '"updated_at": "2026-11-12T02:00:00.000Z"')
-    fs.writeFileSync(manifestPath, manifestTextF, 'utf8')
-    gitRun(dir, ['commit', '-q', '-am', 'device-f manifest'])
-    gitRun(dir, ['checkout', '-q', 'device-e'])
-    const mergeC = gitRun(dir, ['merge', '--no-edit', 'device-f'], { allowFailure: true })
-    const manifestConflicts = mergeC.status !== 0
-    if (manifestConflicts) {
-      const conflicted = gitOut(dir, ['diff', '--name-only', '--diff-filter=U']) || ''
-      mergeC.conflictedFiles = conflicted.split('\n').filter(Boolean)
-      gitRun(dir, ['merge', '--abort'], { allowFailure: true })
-    }
-
     const problems = []
     if (!bucketClean) problems.push('不同分片文件各改一条 → 合并冲突')
     if (!bothPresent) problems.push('合并后两台设备的改动没有同时保留')
@@ -1169,11 +1174,10 @@ function judgeGitMerge(ctx, runDir, opts) {
     const notes = []
     notes.push(`不同文件各改一条：${bucketClean && bothPresent ? '无冲突' : '有冲突'}`)
     notes.push(sameFileClean === null ? '同文件不同行：样本不足，未测' : `同文件不同行（${sameFileDetail}）：${sameFileClean ? '无冲突' : '有冲突'}`)
-    if (manifestConflicts) notes.push(`⚠ manifest.json updated_at 同行并发：冲突（${(mergeC.conflictedFiles || ['manifest.json']).join(', ')}）——真实写路径必碰 manifest，P1 需决定去掉该字段或写入时保留旧值`)
-    else notes.push('manifest updated_at 同行并发：无冲突')
+    notes.push('manifest 是可重建缓存（D1，不含 updated_at）：即使合并冲突，取任一边后下一次读会按分片重建，不影响数据')
     return makeJudge('J7', 'Git 合并', problems.length === 0 ? 'PASS' : 'FAIL',
       problems.length === 0 ? notes.join('；') : `${problems.join('；')}｜${notes.join('；')}`,
-      { manifestConflict: manifestConflicts, sameFileClean })
+      { sameFileClean })
   } catch (error) {
     return makeJudge('J7', 'Git 合并', 'FAIL', `git 演练失败：${error && error.message ? error.message : error}`)
   }
@@ -1392,6 +1396,8 @@ function saveBaseline(benchRows, env, fixture) {
     rankMedMs: row.rank.median,
     writeMinMs: row.write.min,
     writeMedMs: row.write.median,
+    writeDirectMinMs: row.writeDirect === null ? null : row.writeDirect.min,
+    writeDirectMedMs: row.writeDirect === null ? null : row.writeDirect.median,
     hintColdMs: row.hintCold.median,
     hintWarmMinMs: row.hintWarm.min,
     hintWarmMedMs: row.hintWarm.median,
@@ -1514,7 +1520,7 @@ function renderMarkdown(result) {
   lines.push('')
   lines.push('> 本机同时有另一会话/杀软在跑，绝对毫秒会漂移（同一脚本两次运行可差 2×）。判断性能回退看**最小值**的比值：中位数会放大外部干扰。')
   lines.push('')
-  const benchHeaders = ['规模', '记录数', '可见', 'exp-lib.json', 'readStore 中位/最小', 'readStore缓存 中位/最小', 'rankExperiences 中位/最小', 'writeStore(改1条) 中位/最小', '提示段冷', '提示段暖 中位/最小']
+  const benchHeaders = ['规模', '记录数', '可见', 'exp-lib.json', 'readStore 中位/最小', 'readStore缓存 中位/最小', 'rankExperiences 中位/最小', 'writeStore(改1条) 中位/最小', '定向写 writeTypeShards 中位/最小', '提示段冷', '提示段暖 中位/最小']
   if (baselineCompare !== null) benchHeaders.push('readStore 最小 vs 基线', 'writeStore 最小 vs 基线')
   lines.push(mdTable(benchHeaders, benchRows.map((row) => {
     const values = [
@@ -1526,6 +1532,7 @@ function renderMarkdown(result) {
       `${row.readCached.median} / ${row.readCached.min} ms`,
       `${row.rank.median} / ${row.rank.min} ms`,
       `${row.write.median} / ${row.write.min} ms`,
+      row.writeDirect === null ? '—' : `${row.writeDirect.median} / ${row.writeDirect.min} ms`,
       `${row.hintCold.median} ms`,
       `${row.hintWarm.median} / ${row.hintWarm.min} ms`,
     ]
@@ -1636,8 +1643,7 @@ function renderMarkdown(result) {
   lines.push('## 9 未验项 / 风险')
   lines.push('')
   lines.push('- **单文件上界/压缩未实测**：当前单文件存储只证明基线；3×N_MAX 的桶/冷档上界要 P2 压缩落地后由 J3/J4 检验（本脚本已备好 heavy 数据路径）。')
-  lines.push('- **真机双设备并发**：J7 只在 `_tmp` 里造了合成分片布局验证「不同文件/不同行可自动合并」；真实 `.exp` 双设备冲突率仍未测。')
-  lines.push('- **manifest 的 Git 冲突风险（J7 观察项）**：若每次写都更新 `manifest.json` 的 `updated_at`，两台设备各写一条会在该行冲突（计划书 §4.2 保留该字段）。P1 需决定：去掉该字段、写入时保留旧值、或按设备/类型分文件。')
+  lines.push('- **真机双设备并发**：J7 只在 `_tmp` 里造了合成分片布局验证「不同文件/不同行可自动合并」；真实 `.exp` 双设备冲突率仍未测。manifest 已按 D1 定位为可重建缓存（不含 updated_at），冲突取任一边即可，不入手工解冲突流程。')
   lines.push('- **回归结论受并发会话影响**：若另一会话正在改 `kernel/store.js`，J8 在运行时刻可能读到中间态；报告头部的「工作树」与 store.js sha256 是判定依据。')
   lines.push('- **提示段耗时未设硬阈值**：§8.6 只记录不判红，避免环境抖动假红。')
   lines.push('')
@@ -1681,6 +1687,7 @@ function printSummary(result) {
       pad(row.label, 5), pad(row.records, 6), pad(row.visible, 5), pad(fmtBytes(row.fileBytes), 9),
       pad(`${row.read.median}/${row.read.min}ms`, 19), pad(`${row.readCached.median}/${row.readCached.min}ms`, 19),
       pad(`${row.rank.median}/${row.rank.min}ms`, 17), pad(`${row.write.median}/${row.write.min}ms`, 17),
+      pad(row.writeDirect === null ? '—' : `${row.writeDirect.median}/${row.writeDirect.min}ms`, 17),
       pad(`${row.hintCold.median}ms`, 9), pad(`${row.hintWarm.median}/${row.hintWarm.min}ms`, 8),
     ].join(' '))
   }
