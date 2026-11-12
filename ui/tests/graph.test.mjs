@@ -51,13 +51,31 @@ check('远景 LOD + 屏幕裁剪', () => {
 })
 
 check('选中/悬停标签与开发统计存在', () => {
-  assert.ok(client.includes('store.selected, store.hovered'), '没有画选中/悬停标签')
+  assert.ok(client.includes('addLabel(store.selected'), '没有画选中/悬停标签')
   assert.ok(client.includes('window.__engGraph'), '没有 __engGraph 统计')
 })
 
 check('节点形状函数只保留默认外观', () => {
   assert.ok(client.includes('function drawGraphShape(ctx, radius)'), '形状函数签名没收敛')
   assert.equal(client.includes("theme === 'knowledge'"), false, '还留着 knowledge 形状分支')
+})
+
+check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {
+  assert.ok(client.includes('const GRAPH_NODE_CAP = 1200'), '没有 1,200 节点上限')
+  assert.ok(client.includes('Math.min(1.5, window.devicePixelRatio'), 'DPR 没降到 1.5')
+  assert.ok(client.includes('const cell = 32'), '拾取没用屏幕网格')
+  assert.ok(client.includes('new IntersectionObserver'), '没有视口暂停')
+  assert.ok(client.includes('now - lastInteraction > 2000'), '没有空闲降帧')
+  assert.ok(client.includes('layoutGraph(data)'), 'Graph 没用纯布局函数')
+})
+
+check('P2：搜索 / 筛选 / 键盘 / 隔离 / 读屏 / 触屏', () => {
+  assert.ok(client.includes("className: 'eng-graph-search'"), '没有图内搜索')
+  assert.ok(client.includes('const cycleNode ='), '没有键盘节点遍历')
+  assert.ok(client.includes('只看邻居'), '没有邻居隔离')
+  assert.ok(client.includes('eng-visually-hidden'), '没有读屏列表')
+  assert.ok(client.includes("addEventListener('touchstart'"), '没有触屏 pinch')
+  assert.ok(client.includes('screenF > 1.05 && entry.currentWeight >= 0.5'), '没有放大后高权重经验标签')
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

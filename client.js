@@ -350,7 +350,17 @@ window.__ModuleLoader__.load({
 /* 左下角：画布深浅背景切换（与右上角配色胶囊同一套皮肤） */
 .eng-graph-pill-bottom { top: auto; right: auto; bottom: 14px; left: 14px; }
 .eng-graph-pill-top { top: 14px; right: auto; left: 14px; }
-.eng-graph-legend { position: absolute; left: 14px; top: 58px; z-index: 3; width: min(300px, 72%); display: flex; flex-direction: column; gap: var(--eng-s-2); padding: var(--eng-s-3); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
+.eng-graph-note { position: absolute; right: 14px; bottom: 14px; z-index: 3; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); backdrop-filter: blur(10px); }
+.eng-graph-search { position: absolute; left: 14px; top: 58px; z-index: 4; width: min(320px, 72%); display: flex; flex-direction: column; gap: 6px; }
+.eng-graph-search-input { width: 100%; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, transparent); backdrop-filter: blur(10px); }
+.eng-graph-search-hits { display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
+.eng-graph-search-hit { border: 0; border-radius: var(--eng-r-2); padding: 5px 8px; font: inherit; font-size: var(--eng-fs-sm); text-align: left; color: var(--dsw-alias-label-primary); background: transparent; cursor: pointer; }
+.eng-graph-search-hit:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
+.eng-graph-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.eng-graph-filters button { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); padding: 2px 9px; font: inherit; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 80%, transparent); cursor: pointer; }
+.eng-graph-filters button[data-active="true"] { color: var(--eng-accent-text); border-color: var(--eng-accent); background: var(--eng-accent-soft); }
+.eng-visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
+.eng-graph-legend { position: absolute; left: 14px; top: 178px; z-index: 3; width: min(300px, 72%); display: flex; flex-direction: column; gap: var(--eng-s-2); padding: var(--eng-s-3); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
 .eng-graph-legend-list { display: flex; flex-direction: column; gap: var(--eng-s-1); max-height: 200px; overflow: auto; }
 .eng-graph-legend-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) 40px; gap: var(--eng-s-2); align-items: center; font-size: var(--eng-fs-sm); }
 .eng-legend-dot { width: 7px; height: 7px; border-radius: var(--eng-r-full); background: var(--eng-accent); }
@@ -2692,6 +2702,7 @@ window.__ModuleLoader__.load({
       { node: '#4d93f8', nodeLight: '#93c5fd', node2: '#9333ea', edge: '#6d28d9', highlight: '#c084fc', glow: '#6d28d9', dust: '#bfdbfe' },
     ]
 
+    const GRAPH_NODE_CAP = 1200
     const GRAPH_PALETTES = {
       dsh: {},
       codex: { bg: '#050418', bgInner: '#0d0b26', node: CODEX_STAR_STOPS[0].node, node2: CODEX_STAR_STOPS[0].node2, edge: CODEX_STAR_STOPS[0].edge, highlight: CODEX_STAR_STOPS[0].highlight, warn: '#c084fc', ok: '#7aaaff', bad: '#f472b6', glow: CODEX_STAR_STOPS[0].glow, dust: CODEX_STAR_STOPS[0].dust, bloom: 20 },
@@ -2938,6 +2949,125 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /**
+     * 关系图布局（纯函数，O(N+E)）：类型球面锚点、经验按类型分层、技能/套件按父子环摆放。
+     * 抽出来是为了能单测 1k/3k 夹具；不依赖 React / DOM。
+     */
+    function layoutGraph(data) {
+      const nodes = Array.isArray(data && data.nodes) ? data.nodes : []
+      const edges = Array.isArray(data && data.edges) ? data.edges : []
+      const hash = (text) => {
+        let value = 2166136261
+        const raw = String(text)
+        for (let index = 0; index < raw.length; index += 1) {
+          value ^= raw.charCodeAt(index)
+          value = Math.imul(value, 16777619)
+        }
+        return value >>> 0
+      }
+      const rand = (text) => (hash(text) % 100000) / 100000
+      const nodeById = new Map(nodes.map((node) => [node.id, node]))
+      const types = nodes.filter((node) => node.kind === 'type')
+      const experiences = nodes.filter((node) => node.kind === 'experience')
+      const hierarchy = nodes.filter((node) => node.kind === 'skill' || node.kind === 'suite')
+      const parentOf = new Map()
+      const childrenByParent = new Map()
+      const derivedByTarget = new Map()
+      for (const edge of edges) {
+        if (edge.kind === 'suite') {
+          parentOf.set(edge.target, edge.source)
+          const list = childrenByParent.get(edge.source) || []
+          list.push(edge.target)
+          childrenByParent.set(edge.source, list)
+        } else if (edge.kind === 'derived') {
+          const list = derivedByTarget.get(edge.target) || []
+          list.push(edge.source)
+          derivedByTarget.set(edge.target, list)
+        }
+      }
+      const centers = new Map()
+      const total = Math.max(1, types.length)
+      types.forEach((node, index) => {
+        const y = total === 1 ? 0 : 1 - (index / (total - 1)) * 2
+        const ring = Math.sqrt(Math.max(0, 1 - y * y))
+        const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(node.id) * 0.5
+        const radius = 240 + rand(`${node.id}r`) * 150
+        centers.set(node.id, { x: Math.cos(phi) * ring * radius, y: y * radius * 0.78, z: Math.sin(phi) * ring * radius })
+      })
+      const positions = new Map()
+      for (const node of types) positions.set(node.id, centers.get(node.id))
+      const expByType = new Map()
+      for (const node of experiences) {
+        const key = `type:${node.typeId}`
+        const list = expByType.get(key) || []
+        list.push(node)
+        expByType.set(key, list)
+      }
+      for (const [key, list] of expByType) {
+        const center = centers.get(key) || { x: 0, y: 0, z: 0 }
+        for (const node of list) {
+          const a = rand(`${node.id}a`) * Math.PI * 2
+          const b = Math.acos(2 * rand(`${node.id}b`) - 1)
+          const rr = 26 + Math.pow(rand(`${node.id}r`), 0.65) * 145
+          positions.set(node.id, {
+            x: center.x + Math.sin(b) * Math.cos(a) * rr,
+            y: center.y + Math.cos(b) * rr * 0.72,
+            z: center.z + Math.sin(b) * Math.sin(a) * rr,
+          })
+        }
+      }
+      const queue = []
+      for (const node of hierarchy) {
+        if (parentOf.has(node.id)) continue
+        let base
+        if (node.kind === 'suite') {
+          const a = rand(`${node.id}a`) * Math.PI * 2
+          const b = Math.acos(2 * rand(`${node.id}b`) - 1)
+          const rr = 330 + rand(`${node.id}r`) * 70
+          base = { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr }
+        } else {
+          const derived = (derivedByTarget.get(node.id) || []).map((id) => positions.get(id)).filter(Boolean)
+          if (derived.length > 0) {
+            base = derived.reduce((sum, item) => ({ x: sum.x + item.x / derived.length, y: sum.y + item.y / derived.length, z: sum.z + item.z / derived.length }), { x: 0, y: 0, z: 0 })
+          } else {
+            const a = rand(`${node.id}a`) * Math.PI * 2
+            const b = Math.acos(2 * rand(`${node.id}b`) - 1)
+            const rr = 300 + rand(`${node.id}r`) * 90
+            base = { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr }
+          }
+          const a = rand(`${node.id}a`) * Math.PI * 2
+          base = { x: base.x + Math.cos(a) * 46, y: base.y + (rand(`${node.id}y`) - 0.5) * 60, z: base.z + Math.sin(a) * 46 }
+        }
+        positions.set(node.id, base)
+        queue.push(node)
+      }
+      while (queue.length > 0) {
+        const parent = queue.shift()
+        const base = positions.get(parent.id) || { x: 0, y: 0, z: 0 }
+        const children = (childrenByParent.get(parent.id) || []).map((id) => nodeById.get(id)).filter(Boolean)
+        if (children.length === 0) continue
+        const rr = 42 + Math.sqrt(children.length) * 13
+        children.forEach((child, index) => {
+          const y = children.length === 1 ? 0 : 1 - (index / (children.length - 1)) * 2
+          const ring = Math.sqrt(Math.max(0, 1 - y * y))
+          const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(child.id) * 0.4
+          positions.set(child.id, {
+            x: base.x + Math.cos(phi) * ring * rr,
+            y: base.y + y * rr * 0.72,
+            z: base.z + Math.sin(phi) * ring * rr,
+          })
+          queue.push(child)
+        })
+      }
+      for (const node of hierarchy) {
+        if (positions.has(node.id)) continue
+        const a = rand(`${node.id}a`) * Math.PI * 2
+        const b = Math.acos(2 * rand(`${node.id}b`) - 1)
+        const rr = 300 + rand(`${node.id}r`) * 90
+        positions.set(node.id, { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr })
+      }
+      return positions
+    }
     function Graph() {
       const graph = useLoad(useCallback(() => request('/graph'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
@@ -2948,18 +3078,56 @@ window.__ModuleLoader__.load({
       const [paused, setPaused] = useState(false)
       const [legendOpen, setLegendOpen] = useState(false)
       const [simple, setSimple] = useState(false)
+      const [query, setQuery] = useState('')
+      const [kindFilter, setKindFilter] = useState('all')
+      const [isolate, setIsolate] = useState(false)
+      const searchRef = useRef(null)
       const viewData = useMemo(() => {
-        if (!simple || !graph.data) return graph.data
-        const nodes = (graph.data.nodes || []).filter((node) => node.kind !== 'experience')
+        if (!graph.data) return graph.data
+        let data = graph.data
+        const allNodes = Array.isArray(data.nodes) ? data.nodes : []
+        if (allNodes.length > GRAPH_NODE_CAP) {
+          const structural = allNodes.filter((node) => node.kind !== 'experience')
+          const experiences = allNodes.filter((node) => node.kind === 'experience')
+            .sort((left, right) => (Number(right.weight) || 0) - (Number(left.weight) || 0))
+          const nodes = [...structural, ...experiences].slice(0, GRAPH_NODE_CAP)
+          const ids = new Set(nodes.map((node) => node.id))
+          data = {
+            ...data,
+            nodes,
+            edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)),
+            truncated: true,
+            total: allNodes.length,
+          }
+        }
+        if (!simple) {
+          if (kindFilter === 'all') return data
+          const nodes = (data.nodes || []).filter((node) => node.kind === kindFilter)
+          const ids = new Set(nodes.map((node) => node.id))
+          return { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
+        }
+        const nodes = (data.nodes || []).filter((node) => node.kind !== 'experience')
         const ids = new Set(nodes.map((node) => node.id))
-        const edges = (graph.data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target))
-        return { ...graph.data, nodes, edges }
-      }, [graph.data, simple])
+        const edges = (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target))
+        return { ...data, nodes, edges }
+      }, [graph.data, simple, kindFilter])
+      const searchHits = useMemo(() => {
+        const term = query.trim().toLowerCase()
+        if (term === '') return []
+        const nodes = viewData && Array.isArray(viewData.nodes) ? viewData.nodes : []
+        return nodes.filter((node) => `${node.label || ''} ${node.id || ''}`.toLowerCase().includes(term)).slice(0, 6)
+      }, [query, viewData])
       const stateRef = useRef({
         nodes: new Map(), edges: new Map(), dust: [],
         cam: { yaw: -0.42, pitch: -0.24, dist: 1420 },
         selected: null, hovered: null, pulse: 0, t: 0, dragging: null, dragMoved: false, userZoom: false, fit: null,
       })
+      const selectNode = (node) => {
+        if (!node) return
+        stateRef.current.selected = node.id
+        stateRef.current.pulse = 0
+        setSelection(node)
+      }
       // 图上那个胶囊：手动切「跟随主题 / 蓝紫星辰」，写进 ui.graphPalette。
       const graphUi = (settings.data && settings.data.ui) || {}
       const paletteNow = GRAPH_PALETTES[graphUi.graphPalette] ? graphUi.graphPalette : 'dsh'
@@ -3017,6 +3185,13 @@ window.__ModuleLoader__.load({
         let dpr = 1
         let raf = 0
         let last = performance.now()
+        let lastInteraction = performance.now()
+        let lastDrawAt = 0
+        let onScreen = true
+        const visibilityObserver = typeof IntersectionObserver === 'function'
+          ? new IntersectionObserver((entries) => { onScreen = entries.some((entry) => entry.isIntersecting) })
+          : null
+        if (visibilityObserver !== null) visibilityObserver.observe(canvas)
         const hash = (text) => {
           let value = 2166136261
           for (let index = 0; index < String(text).length; index += 1) {
@@ -3030,7 +3205,7 @@ window.__ModuleLoader__.load({
           const rect = canvas.getBoundingClientRect()
           width = Math.max(320, rect.width)
           height = Math.max(320, rect.height)
-          dpr = Math.min(2, window.devicePixelRatio || 1)
+          dpr = Math.min(1.5, window.devicePixelRatio || 1)
           canvas.width = Math.round(width * dpr)
           canvas.height = Math.round(height * dpr)
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -3058,99 +3233,8 @@ window.__ModuleLoader__.load({
           const f = FOCAL / Math.max(180, depth)
           return { x: width / 2 + x1 * f, y: height / 2 + y1 * f, f, depth }
         }
-        const layout = (data) => {
-          const types = data.nodes.filter((node) => node.kind === 'type')
-          const experiences = data.nodes.filter((node) => node.kind === 'experience')
-          const skills = data.nodes.filter((node) => node.kind === 'skill')
-          const centers = new Map()
-          const total = Math.max(1, types.length)
-          types.forEach((node, index) => {
-            const y = total === 1 ? 0 : 1 - (index / (total - 1)) * 2
-            const ring = Math.sqrt(Math.max(0, 1 - y * y))
-            const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(node.id) * 0.5
-            const radius = 240 + rand(`${node.id}r`) * 150
-            centers.set(node.id, { x: Math.cos(phi) * ring * radius, y: y * radius * 0.78, z: Math.sin(phi) * ring * radius })
-          })
-          const positions = new Map()
-          for (const node of types) positions.set(node.id, centers.get(node.id))
-          const expByType = new Map()
-          for (const node of experiences) {
-            const key = `type:${node.typeId}`
-            if (!expByType.has(key)) expByType.set(key, [])
-            expByType.get(key).push(node)
-          }
-          for (const [key, list] of expByType) {
-            const center = centers.get(key) || { x: 0, y: 0, z: 0 }
-            for (const node of list) {
-              const a = rand(`${node.id}a`) * Math.PI * 2
-              const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-              const rr = 26 + Math.pow(rand(`${node.id}r`), 0.65) * 145
-              positions.set(node.id, {
-                x: center.x + Math.sin(b) * Math.cos(a) * rr,
-                y: center.y + Math.cos(b) * rr * 0.72,
-                z: center.z + Math.sin(b) * Math.sin(a) * rr,
-              })
-            }
-          }
-          // 套件层级：先放顶层节点，再按「父 → 子」把子技能摆到父节点周围。
-          const hierarchy = data.nodes.filter((node) => node.kind === 'skill' || node.kind === 'suite')
-          const parentOf = new Map()
-          for (const edge of data.edges) if (edge.kind === 'suite') parentOf.set(edge.target, edge.source)
-          const queue = []
-          for (const node of hierarchy) {
-            if (parentOf.has(node.id)) continue
-            let base
-            if (node.kind === 'suite') {
-              const a = rand(`${node.id}a`) * Math.PI * 2
-              const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-              const rr = 330 + rand(`${node.id}r`) * 70
-              base = { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr }
-            } else {
-              const derived = data.edges.filter((edge) => edge.target === node.id && edge.kind === 'derived').map((edge) => positions.get(edge.source)).filter(Boolean)
-              if (derived.length > 0) {
-                base = derived.reduce((sum, item) => ({ x: sum.x + item.x / derived.length, y: sum.y + item.y / derived.length, z: sum.z + item.z / derived.length }), { x: 0, y: 0, z: 0 })
-              } else {
-                const a = rand(`${node.id}a`) * Math.PI * 2
-                const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-                const rr = 300 + rand(`${node.id}r`) * 90
-                base = { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr }
-              }
-              const a = rand(`${node.id}a`) * Math.PI * 2
-              base = { x: base.x + Math.cos(a) * 46, y: base.y + (rand(`${node.id}y`) - 0.5) * 60, z: base.z + Math.sin(a) * 46 }
-            }
-            positions.set(node.id, base)
-            queue.push(node)
-          }
-          while (queue.length > 0) {
-            const parent = queue.shift()
-            const base = positions.get(parent.id) || { x: 0, y: 0, z: 0 }
-            const children = hierarchy.filter((node) => parentOf.get(node.id) === parent.id)
-            if (children.length === 0) continue
-            const rr = 42 + Math.sqrt(children.length) * 13
-            children.forEach((child, index) => {
-              const y = children.length === 1 ? 0 : 1 - (index / (children.length - 1)) * 2
-              const ring = Math.sqrt(Math.max(0, 1 - y * y))
-              const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(child.id) * 0.4
-              positions.set(child.id, {
-                x: base.x + Math.cos(phi) * ring * rr,
-                y: base.y + y * rr * 0.72,
-                z: base.z + Math.sin(phi) * ring * rr,
-              })
-              queue.push(child)
-            })
-          }
-          // 理论上不会有漏网节点；真漏了也给个位置，别让它停在原点。
-          for (const node of hierarchy) {
-            if (positions.has(node.id)) continue
-            const a = rand(`${node.id}a`) * Math.PI * 2
-            const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-            const rr = 300 + rand(`${node.id}r`) * 90
-            positions.set(node.id, { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr })
-          }
-          return positions
-        }
         const sync = (data) => {
-          const positions = layout(data)
+          const positions = layoutGraph(data)
           const seen = new Set()
           for (const node of data.nodes) {
             if (node.kind === 'root') continue
@@ -3205,24 +3289,40 @@ window.__ModuleLoader__.load({
           const rect = canvas.getBoundingClientRect()
           const x = clientX - rect.left
           const y = clientY - rect.top
-          let best = null
-          let bestDistance = 26
+          const cell = 32
+          const grid = new Map()
           for (const [, entry] of store.nodes) {
             if (entry.alpha < 0.15) continue
-            const distance = Math.hypot(entry.screenX - x, entry.screenY - y)
-            if (distance < Math.max(bestDistance, entry.r + 6) && distance < bestDistance + entry.r) {
-              best = entry
-              bestDistance = distance
+            const key = `${Math.floor(entry.screenX / cell)},${Math.floor(entry.screenY / cell)}`
+            const list = grid.get(key) || []
+            list.push(entry)
+            grid.set(key, list)
+          }
+          let best = null
+          let bestDistance = 26
+          const cx = Math.floor(x / cell)
+          const cy = Math.floor(y / cell)
+          for (let gx = cx - 1; gx <= cx + 1; gx += 1) {
+            for (let gy = cy - 1; gy <= cy + 1; gy += 1) {
+              for (const entry of (grid.get(`${gx},${gy}`) || [])) {
+                const distance = Math.hypot(entry.screenX - x, entry.screenY - y)
+                if (distance < Math.max(bestDistance, entry.r + 6) && distance < bestDistance + entry.r) {
+                  best = entry
+                  bestDistance = distance
+                }
+              }
             }
           }
           return best
         }
         const onPointerDown = (event) => {
+          lastInteraction = performance.now()
           store.dragging = { x: event.clientX, y: event.clientY, yaw: cam.yaw, pitch: cam.pitch }
           store.dragMoved = false
           canvas.style.cursor = 'grabbing'
         }
         const onPointerMove = (event) => {
+          lastInteraction = performance.now()
           if (store.dragging) {
             const dx = event.clientX - store.dragging.x
             const dy = event.clientY - store.dragging.y
@@ -3251,6 +3351,7 @@ window.__ModuleLoader__.load({
           canvas.style.cursor = 'grab'
         }
         const onWheel = (event) => {
+          lastInteraction = performance.now()
           event.preventDefault()
           store.userZoom = true
           cam.dist = Math.min(3200, Math.max(520, cam.dist * (event.deltaY > 0 ? 1.08 : 0.92)))
@@ -3292,8 +3393,41 @@ window.__ModuleLoader__.load({
         canvas.addEventListener('pointerleave', onPointerLeave)
         canvas.addEventListener('wheel', onWheel, { passive: false })
         canvas.style.cursor = 'grab'
+        let pinchDistance = 0
+        const touchSpan = (event) => Math.hypot(event.touches[0].clientX - event.touches[1].clientX, event.touches[0].clientY - event.touches[1].clientY)
+        const onTouchStart = (event) => {
+          if (event.touches.length !== 2) return
+          pinchDistance = touchSpan(event)
+          store.dragging = null
+          event.preventDefault()
+        }
+        const onTouchMove = (event) => {
+          if (event.touches.length !== 2 || pinchDistance <= 0) return
+          lastInteraction = performance.now()
+          const next = touchSpan(event)
+          if (next > 0 && zoomRef.current) zoomRef.current(pinchDistance / next)
+          pinchDistance = next
+          event.preventDefault()
+        }
+        const onTouchEnd = () => { pinchDistance = 0 }
+        canvas.addEventListener('touchstart', onTouchStart, { passive: false })
+        canvas.addEventListener('touchmove', onTouchMove, { passive: false })
+        canvas.addEventListener('touchend', onTouchEnd)
+        canvas.addEventListener('touchcancel', onTouchEnd)
         let frameCount = 0
         const draw = (now) => {
+          if ((typeof document !== 'undefined' && document.hidden) || !onScreen) {
+            last = now
+            raf = requestAnimationFrame(draw)
+            return
+          }
+          const idle = now - lastInteraction > 2000
+          if (idle && now - lastDrawAt < 32) {
+            last = now
+            raf = requestAnimationFrame(draw)
+            return
+          }
+          lastDrawAt = now
           frameCount += 1
           if (frameCount % 30 === 0 && typeof window !== 'undefined') {
             const elapsed = Math.max(1, now - (store.perfAt || now - 500))
@@ -3363,7 +3497,7 @@ window.__ModuleLoader__.load({
             const near = (from.screenF + to.screenF) * 0.5
             const bright = focusId !== null && (edgeState.edge.source === focusId || edgeState.edge.target === focusId)
             const relatedEdge = focusId === null || bright
-            ctx.globalAlpha = Math.min(1, (0.025 + strength * 0.32) * near * (bright ? 1.9 : 1)) * (relatedEdge ? 1 : 0.1)
+            ctx.globalAlpha = Math.min(1, (0.025 + strength * 0.32) * near * (bright ? 1.9 : 1)) * (relatedEdge ? 1 : (isolate ? 0.02 : 0.1))
             const isSuiteEdge = edgeState.edge.kind === 'suite'
             ctx.strokeStyle = isSuiteEdge ? (palette.glow || palette.node) : (palette.edge || palette.node)
             ctx.lineWidth = (0.2 + strength * (bright ? 2.4 : (isSuiteEdge ? 2.1 : 1.7))) * near
@@ -3408,7 +3542,7 @@ window.__ModuleLoader__.load({
               }
             }
             const related = focusId === null || neighbors.has(node.id)
-            const alphaBase = entry.alpha * Math.min(1, 0.2 + entry.screenF * 0.85) * breathing * energy * (related ? 1 : 0.3)
+            const alphaBase = entry.alpha * Math.min(1, 0.2 + entry.screenF * 0.85) * breathing * energy * (related ? 1 : (isolate && focusId !== null ? 0.06 : 0.3))
             const screenRadius = Math.max(0.4, entry.r * entry.screenF * (0.85 + entry.currentWeight * 0.3))
             const paint = (offsetX, offsetY, alphaMultiplier) => {
               ctx.save()
@@ -3494,19 +3628,37 @@ window.__ModuleLoader__.load({
               ctx.restore()
             }
           }
-          const labelled = new Set()
-          for (const id of [store.selected, store.hovered]) {
-            if (!id || labelled.has(id)) continue
-            const entry = store.nodes.get(id)
-            if (!entry || entry.alpha < 0.1) continue
-            labelled.add(id)
+          ctx.font = '11px ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif'
+          const candidates = []
+          const seenLabels = new Set()
+          const addLabel = (entry, priority) => {
+            if (!entry || entry.alpha < 0.1 || seenLabels.has(entry.node.id)) return
+            seenLabels.add(entry.node.id)
+            candidates.push({ entry, priority })
+          }
+          addLabel(store.selected === null ? null : store.nodes.get(store.selected), 0)
+          addLabel(store.hovered === null ? null : store.nodes.get(store.hovered), 0)
+          for (const entry of store.nodes.values()) {
+            if (entry.node.kind === 'type') addLabel(entry, 1)
+            else if (entry.node.kind === 'suite') addLabel(entry, 2)
+            else if (entry.node.kind === 'experience' && entry.screenF > 1.05 && entry.currentWeight >= 0.5) addLabel(entry, 3)
+          }
+          candidates.sort((left, right) => left.priority - right.priority || right.entry.currentWeight - left.entry.currentWeight)
+          const placedLabels = []
+          let labelCount = 0
+          for (const candidate of candidates) {
+            if (labelCount >= 40) break
+            const entry = candidate.entry
             const raw = String(entry.node.label || entry.node.id || '')
             if (raw === '') continue
-            const label = raw.length > 28 ? `${raw.slice(0, 27)}…` : raw
-            ctx.font = '11px ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif'
+            const label = raw.length > 26 ? `${raw.slice(0, 25)}…` : raw
             const textWidth = ctx.measureText(label).width
             const x = Math.max(6, Math.min(width - textWidth - 20, entry.screenX + Math.max(8, entry.r * entry.screenF) + 6))
             const y = Math.max(6, Math.min(height - 30, entry.screenY - 10))
+            const box = { x: x - 2, y: y - 2, w: textWidth + 18, h: 24 }
+            if (placedLabels.some((other) => box.x < other.x + other.w && box.x + box.w > other.x && box.y < other.y + other.h && box.y + box.h > other.y)) continue
+            placedLabels.push(box)
+            labelCount += 1
             ctx.save()
             ctx.globalAlpha = 0.94
             ctx.fillStyle = palette.dark ? 'rgba(10, 14, 24, .86)' : 'rgba(255, 255, 255, .94)'
@@ -3532,40 +3684,100 @@ window.__ModuleLoader__.load({
           window.removeEventListener('pointermove', onPointerMove)
           window.removeEventListener('pointerup', onPointerUp)
           if (themeObserver !== null) themeObserver.disconnect()
+          if (visibilityObserver !== null) visibilityObserver.disconnect()
           canvas.removeEventListener('pointerdown', onPointerDown)
           canvas.removeEventListener('pointerleave', onPointerLeave)
           canvas.removeEventListener('wheel', onWheel)
+          canvas.removeEventListener('touchstart', onTouchStart)
+          canvas.removeEventListener('touchmove', onTouchMove)
+          canvas.removeEventListener('touchend', onTouchEnd)
+          canvas.removeEventListener('touchcancel', onTouchEnd)
         }
-      }, [viewData, settings.data, paused])
+      }, [viewData, settings.data, paused, isolate])
       const surfaceStyle = surfaceNow === 'dark'
         ? { background: '#0b1020' }
         : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
       const typeNodes = graph.data && Array.isArray(graph.data.nodes) ? graph.data.nodes.filter((node) => node.kind === 'type') : []
       const graphSummary = graph.data && graph.data.summary ? graph.data.summary : null
       const zoomBy = (factor) => { if (zoomRef.current) zoomRef.current(factor) }
+      const cycleNode = (direction) => {
+        const nodes = (viewData && Array.isArray(viewData.nodes) ? viewData.nodes : []).filter((node) => node.kind !== 'root')
+        if (nodes.length === 0) return
+        const index = nodes.findIndex((node) => selection !== null && node.id === selection.id)
+        const next = nodes[(index + direction + nodes.length) % nodes.length]
+        selectNode(next)
+      }
       return h('div', {
         className: 'eng-graph-canvas-wrap',
         style: surfaceStyle,
         tabIndex: 0,
         role: 'group',
-        'aria-label': '关系图；方向键平移，+/- 缩放，0 适配，空格暂停',
+        'aria-label': '关系图；方向键切换节点，/ 搜索，+/- 缩放，0 适配，空格暂停',
         onKeyDown: (event) => {
+          if (event.target && event.target.tagName === 'INPUT') return
           if (event.key === '+' || event.key === '=') { zoomBy(0.9); event.preventDefault() }
           else if (event.key === '-') { zoomBy(1.1); event.preventDefault() }
           else if (event.key === '0') { if (fitRef.current) fitRef.current(); event.preventDefault() }
           else if (event.key === ' ') { setPaused((value) => !value); event.preventDefault() }
+          else if (event.key === 'ArrowRight') { cycleNode(1); event.preventDefault() }
+          else if (event.key === 'ArrowLeft') { cycleNode(-1); event.preventDefault() }
+          else if (event.key === 'Escape') { stateRef.current.selected = null; setSelection(null); setIsolate(false) }
+          else if (event.key === 'i' || event.key === 'I') { if (selection !== null) setIsolate((value) => !value) }
+          else if (event.key === '/') { if (searchRef.current) searchRef.current.focus(); event.preventDefault() }
         },
       },
         h('canvas', { ref: canvasRef, className: 'eng-graph-canvas', 'aria-label': '3D 记忆海' }),
+        h('div', { className: 'eng-graph-search' },
+          h('input', {
+            ref: searchRef,
+            className: 'eng-input eng-graph-search-input',
+            placeholder: '搜索节点（/ 聚焦，Enter 跳转）',
+            value: query,
+            onChange: (event) => setQuery(event.target.value),
+            onKeyDown: (event) => {
+              if (event.key === 'Enter') {
+                if (searchHits[0]) { selectNode(searchHits[0]); setQuery('') }
+                event.preventDefault()
+              } else if (event.key === 'Escape') { setQuery(''); event.stopPropagation() }
+            },
+          }),
+          query.trim() !== '' ? h('div', { className: 'eng-graph-search-hits' },
+            searchHits.length === 0
+              ? h('div', { className: 'eng-muted', style: { padding: '6px 8px' } }, '没有匹配节点')
+              : searchHits.map((node) => h('button', {
+                key: node.id,
+                type: 'button',
+                className: 'eng-graph-search-hit',
+                onClick: () => { selectNode(node); setQuery('') },
+              }, `${node.label || node.id} · ${node.kind}`))) : null,
+          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图筛选' },
+            [['all', '全部'], ['experience', '经验'], ['skill', '技能'], ['type', '类型'], ['suite', '套件']].map(([key, label]) => h('button', {
+              key,
+              type: 'button',
+              'data-active': kindFilter === key ? 'true' : 'false',
+              onClick: () => setKindFilter(key),
+            }, label)))),
+        h('ul', { className: 'eng-visually-hidden', 'aria-label': '关系图节点列表' },
+          (viewData && Array.isArray(viewData.nodes) ? viewData.nodes : [])
+            .filter((node) => node.kind !== 'root')
+            .slice(0, 300)
+            .map((node) => h('li', { key: node.id },
+              h('button', { type: 'button', onClick: () => selectNode(node) }, `${node.label || node.id}（${({ type: '类型', suite: '套件', skill: '技能', experience: '经验' })[node.kind] || node.kind}）`)))),
         (graph.error || (graph.data && graph.data.storeError))
           ? h('div', { style: { position: 'absolute', left: 14, top: 14, right: 14, zIndex: 3 } },
             h(Banner, { bad: true }, graph.error || `经验数据读取失败：${graph.data.storeError.message}${graph.data.storeError.file ? `（${graph.data.storeError.file}）` : ''}`))
+          : null,
+        (graph.data && graph.data.nodes.length > viewData.nodes.length)
+          ? h('div', { className: 'eng-graph-note' }, graph.data.nodes.length > GRAPH_NODE_CAP
+            ? `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}（上限 ${GRAPH_NODE_CAP}）`
+            : `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}`)
           : null,
         h('div', { className: 'eng-graph-pill eng-graph-pill-top', role: 'group', 'aria-label': '关系图视图' },
           h('button', { type: 'button', title: '把镜头拉回全图（快捷键 0）', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
           h('button', { type: 'button', 'data-active': paused ? 'true' : 'false', title: '暂停/继续自转（快捷键 空格）', onClick: () => setPaused((value) => !value) }, paused ? '继续旋转' : '暂停旋转'),
           h('button', { type: 'button', 'data-active': simple ? 'true' : 'false', 'aria-pressed': simple ? 'true' : 'false', title: '隐藏经验节点，只看类型/技能/套件（大图更流畅）', onClick: () => setSimple((value) => !value) }, '精简视图'),
-          h('button', { type: 'button', 'data-active': legendOpen ? 'true' : 'false', 'aria-expanded': legendOpen ? 'true' : 'false', onClick: () => setLegendOpen((value) => !value) }, '图例')),
+          h('button', { type: 'button', 'data-active': legendOpen ? 'true' : 'false', 'aria-expanded': legendOpen ? 'true' : 'false', onClick: () => setLegendOpen((value) => !value) }, '图例'),
+          selection === null ? null : h('button', { type: 'button', 'data-active': isolate ? 'true' : 'false', 'aria-pressed': isolate ? 'true' : 'false', title: '只亮选中节点和一跳邻居（快捷键 i）', onClick: () => setIsolate((value) => !value) }, isolate ? '显示全部' : '只看邻居')),
         legendOpen ? h('div', { className: 'eng-graph-legend' },
           h('div', { className: 'eng-strong' }, '图例'),
           graphSummary ? h('div', { className: 'eng-muted' }, `${graphSummary.types} 类 · ${graphSummary.experiences} 条经验 · ${graphSummary.skills} 个技能 · ${graphSummary.suites} 个套件`) : null,
@@ -4551,6 +4763,7 @@ window.__ModuleLoader__.load({
       Usage,
       Cold,
       pickAccent,
+      layoutGraph,
       CommandPalette,
       ShortcutsDialog,
       toast,

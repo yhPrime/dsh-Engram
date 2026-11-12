@@ -461,6 +461,46 @@ check('P2 关系图：适配/暂停/图例工具条', () => {
   assert.ok(serialized.includes('图例'))
 })
 
+check('主题强调色：默认黑白品牌退回 DSH 蓝，彩色主题跟随', () => {
+  const pick = module.pickAccent
+  assert.equal(typeof pick, 'function', 'pickAccent 没导出')
+  assert.equal(pick([15, 17, 21], false), '#4176e6')
+  assert.equal(pick([249, 250, 251], true), '#5686fe')
+  assert.equal(pick([139, 92, 246], false), '#8b5cf6')
+  assert.equal(pick([0, 120, 120], true), '#007878')
+})
+
+check('关系图布局 O(N+E)：1k/3k 可完成且位置确定', () => {
+  const build = (experiences, skills) => {
+    const nodes = [{ id: 'root', kind: 'root' }]
+    const edges = []
+    for (let index = 0; index < 20; index += 1) {
+      nodes.push({ id: `type:t${index}`, kind: 'type', label: `T${index}`, weight: 0.8 })
+      edges.push({ source: 'root', target: `type:t${index}`, kind: 'root', strength: 0.1 })
+    }
+    for (let index = 0; index < experiences; index += 1) {
+      nodes.push({ id: `exp:e${index}`, kind: 'experience', typeId: `t${index % 20}`, weight: 0.2 + (index % 7) / 10 })
+      edges.push({ source: `type:t${index % 20}`, target: `exp:e${index}`, kind: 'type', strength: 0.5 })
+    }
+    for (let index = 0; index < skills; index += 1) {
+      nodes.push({ id: `skill:s${index}`, kind: 'skill', label: `S${index}`, weight: 0.5 })
+    }
+    return { nodes, edges }
+  }
+  for (const size of [1000, 3000]) {
+    const data = build(size - 20 - 80, 80)
+    const started = Date.now()
+    const first = module.layoutGraph(data)
+    const elapsed = Date.now() - started
+    assert.equal(first.size, data.nodes.length - 1, `布局漏节点（${size}）`)
+    assert.ok(elapsed < (size === 1000 ? 120 : 300), `布局 ${size} 节点耗时 ${elapsed}ms`)
+    const second = module.layoutGraph(data)
+    const a = first.get('exp:e0')
+    const b = second.get('exp:e0')
+    assert.deepEqual(a, b, '布局不确定')
+  }
+})
+
 check('P3 命令面板 / 快捷键表可渲染', () => {
   const palette = module.CommandPalette({ items: [{ id: 'go', group: '前往', label: '概览', run: () => {} }], onClose: () => {} })
   const paletteText = JSON.stringify(palette, (key, value) => (typeof value === 'function' ? '[fn]' : value))
