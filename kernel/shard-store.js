@@ -231,6 +231,9 @@ export function readManifestFile(dataDir) {
 
 /** 写临时文件再 rename（沿用旧 writeStore 的写盘手法，绝不退化成直接覆盖）。 */
 function writeFileAtomic(file, text) {
+  // D2（2026-11-12）：目标目录里的陈旧 *.tmp 一并清——manifest 的临时文件在根目录，
+  // 原来只清 buckets/，根目录 `manifest.json.*.tmp` 会永久残留。
+  cleanupStaleTemps(path.dirname(file))
   const temp = `${file}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
   fs.mkdirSync(path.dirname(file), { recursive: true })
   try {
@@ -293,37 +296,16 @@ function resolveBucketPath(dataDir, rel) {
 
 /**
  * 读全部分片记录（按 manifest 登记顺序）。
- * 单桶损坏/丢失都抛错，不静默少读——少读会被下一次写回覆盖成永久丢失。
+ * 单桶损坏/丢失/UTF-8 非法/行数少于 manifest 声明都抛错，不静默少读——
+ * 少读会被下一次写回覆盖成永久丢失（D3，2026-11-12）。
  */
 export function readShardRecords(dataDir, manifest) {
   if (manifest === null || manifest === undefined) throw new Error('readShardRecords 需要 manifest')
   const rows = []
   for (const bucket of manifest.buckets) {
     const file = resolveBucketPath(dataDir, bucket.file)
-    let text
-    try {
-      text = fs.readFileSync(file, 'utf8')
-    } catch (error) {
-      if (error && error.code === 'ENOENT') {
-        throw new Error(`经验库分片丢失：${bucket.file}（manifest 里有登记但文件不在，拒绝按空库继续）`)
-      }
-      throw new Error(`经验库分片读取失败：${bucket.file}：${error && error.message ? error.message : error}`)
-    }
-    const lines = text.split('\n')
-    for (let index = 0; index < lines.length; index += 1) {
-      const line = lines[index]
-      if (line.trim() === '') continue
-      let row
-      try {
-        row = JSON.parse(line)
-      } catch {
-        throw new Error(`经验库分片损坏：${bucket.file} 第 ${index + 1} 行不是合法 JSON`)
-      }
-      if (row === null || typeof row !== 'object' || Array.isArray(row)) {
-        throw new Error(`经验库分片损坏：${bucket.file} 第 ${index + 1} 行不是对象`)
-      }
-      rows.push(row)
-    }
+    const loaded = readBucketRows(file, bucket.file, { missing: 'throw', bucket })
+    rows.push(...loaded)
   }
   return rows
 }
@@ -449,34 +431,15 @@ export function scanShards(dataDir) {
   const records = []
   const buckets = []
   for (const name of names) {
-    let text
-    try {
-      text = fs.readFileSync(path.join(dirBuckets, name), 'utf8')
-    } catch (error) {
-      throw new Error(`经验库分片读取失败：${BUCKETS_DIR}/${name}：${error && error.message ? error.message : error}`)
-    }
-    const rows = []
-    const lines = text.split('\n')
-    for (let index = 0; index < lines.length; index += 1) {
-      const line = lines[index]
-      if (line.trim() === '') continue
-      let row
-      try {
-        row = JSON.parse(line)
-      } catch {
-        throw new Error(`经验库分片损坏：${BUCKETS_DIR}/${name} 第 ${index + 1} 行不是合法 JSON`)
-      }
-      if (row === null || typeof row !== 'object' || Array.isArray(row)) {
-        throw new Error(`经验库分片损坏：${BUCKETS_DIR}/${name} 第 ${index + 1} 行不是对象`)
-      }
-      rows.push(row)
-    }
+    const full = path.join(dirBuckets, name)
+    // 重建路径同样逐行做 UTF-8 校验：坏字节不能因为「manifest 坏了要重建」就被吞成 U+FFFD。
+    const rows = readBucketRows(full, `${BUCKETS_DIR}/${name}`)
     records.push(...rows)
     buckets.push({
       file: `${BUCKETS_DIR}/${name}`,
       typeId: BUCKET_NAME_RE.exec(name)[1],
       count: rows.length,
-      bytes: Buffer.byteLength(text, 'utf8'),
+      bytes: fs.statSync(full).size,
       latestTs: latestTsOf(rows),
     })
   }
@@ -536,6 +499,74 @@ export function shardsMismatch(dataDir, manifest) {
   }
   if (declaredCold !== coldNames.size) return true
   return false
+}
+
+/**
+ * D3（2026-11-12）：自愈重建前核对旧 manifest 的声明，**不允许用少行结果抹平丢行**。
+ *
+ * 只检查「旧 manifest 说 count > 0」的分片：
+ *  - 文件不在 → 报错（重建会把它当没登记过，数据就永久消失）；
+ *  - 实际行数 < 声明 → 报错（被清空/截断，重建会把损失写进新 manifest）。
+ * 行数 > 声明不算损坏（manifest 只是可重建缓存，外部追加/另一侧写入了更多行），交给重建自愈。
+ * 旧 manifest 本身坏了/缺失时调用方没有声明可比，跳过（没有事实可对照，只能按现有分片重建）。
+ */
+export function assertDeclaredBucketsIntact(dataDir, buckets, cold = null) {
+  if (!Array.isArray(buckets)) return
+  const shrunk = []
+  for (const bucket of buckets) {
+    if (bucket === null || bucket === undefined) continue
+    const declared = Number(bucket.count)
+    if (!Number.isFinite(declared) || declared <= 0) continue
+    const label = String(bucket.file || '')
+    if (label === '') continue
+    const file = resolveBucketPath(dataDir, label)
+    let actual = 0
+    try {
+      const rows = readBucketRows(file, label)
+      actual = rows.length
+    } catch (error) {
+      // UTF-8/JSON 损坏照常抛出（那是另一种损坏，不在这里放行）。
+      if (error && String(error.message).includes('不是合法 UTF-8')) throw error
+      if (error && String(error.message).includes('不是合法 JSON')) throw error
+      actual = 0
+    }
+    if (actual < declared) shrunk.push({ label, declared, actual })
+  }
+  if (shrunk.length === 0) return
+  const missing = shrunk.reduce((sum, item) => sum + (item.declared - item.actual), 0)
+  // 压缩/半提交的合法形态：热档桶少行、但冷档比旧 manifest 记录的多（行被搬进 cold 了）。
+  // 这时重建是安全的——`rebuildManifest` 用 scanCold 把冷档原样登记，不会丢。
+  if (coldGrowthTotal(dataDir, cold) >= missing) return
+  const first = shrunk[0]
+  throw new Error(`经验库分片损坏：${first.label} 声明 count=${first.declared}，实际 ${first.actual} 行（拒绝用不完整快照重建 manifest）`)
+}
+
+/** 冷档相对旧 manifest 的净增条数（用于识别「行被压缩搬进冷档」的合法少行）。 */
+function coldGrowthTotal(dataDir, cold) {
+  const declared = normalizeCold(cold)
+  let declaredTotal = 0
+  for (const year of declared.years) declaredTotal += Number(year.count) || 0
+  let actualTotal = 0
+  for (const year of scanCold(dataDir).years) actualTotal += Number(year.count) || 0
+  return actualTotal - declaredTotal
+}
+
+/** D5：manifest.cold 登记了但文件不在的那些冷档文件（空数组 = 全在）。 */
+export function missingColdFiles(dataDir, cold) {
+  const declared = normalizeCold(cold)
+  const missing = []
+  for (const year of declared.years) {
+    for (const file of year.files) {
+      const label = String(file.file || '')
+      if (label === '') continue
+      try {
+        fs.statSync(resolveBucketPath(dataDir, label))
+      } catch {
+        missing.push(label)
+      }
+    }
+  }
+  return missing
 }
 
 /**
@@ -948,29 +979,76 @@ export function writeShards(dataDir, store, previousManifest = null, options = {
 }
 
 /** 读一个分片文件成记录数组；文件不存在返回 null，损坏抛错。 */
-function readBucketRows(file, label) {
-  let text
+const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+
+/**
+ * 逐行读分片（D3/D4，2026-11-12）：
+ *  - 用 `TextDecoder(fatal:true)` 解码每行，非法 UTF-8 **报错并指出文件+行号**（不静默变 U+FFFD）；
+ *  - 缺文件默认返回 null（调用方决定语义）；`options.missing === 'throw'` 时明确报错；
+ *  - `options.bucket` 给了声明 count 时校验行数：**少于声明即判损坏并报错**，拒绝返回不完整快照；
+ *    多于声明说明 manifest 只是旧缓存（D1），交由调用方的自愈逻辑重建，不在这里报错。
+ */
+function readBucketRows(file, label, options = {}) {
+  let buffer
   try {
-    text = fs.readFileSync(file, 'utf8')
+    buffer = fs.readFileSync(file)
   } catch (error) {
-    if (error && error.code === 'ENOENT') return null
+    if (error && error.code === 'ENOENT') {
+      if (options.missing === 'throw') throw new Error(`经验库分片丢失：${label}（登记存在但文件不在，拒绝按空库继续）`)
+      return null
+    }
     throw new Error(`经验库分片读取失败：${label}：${error && error.message ? error.message : error}`)
   }
   const rows = []
-  const lines = text.split('\n')
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]
-    if (line.trim() === '') continue
+  let lineNumber = 0
+  let start = 0
+  const length = buffer.length
+  // BOM：TextDecoder 默认会把首 BOM 吃掉，这里按原始字节判定并明确报错（JSON 不允许 BOM）。
+  if (length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
+    throw new Error(`经验库分片损坏：${label} 第 1 行带 UTF-8 BOM（非法前缀，拒绝静默容忍）`)
+  }
+  const decodeLine = (startAt, endAt) => {
+    lineNumber += 1
+    let text
+    try {
+      text = UTF8_FATAL_DECODER.decode(buffer.subarray(startAt, endAt))
+    } catch {
+      throw new Error(`经验库分片损坏：${label} 第 ${lineNumber} 行不是合法 UTF-8（编码错误，拒绝静默替换成 U+FFFD）`)
+    }
+    // UTF-8 BOM 出现在行首：JSON 不允许，Node 的 JSON.parse 却会容忍 → 明确报错，别静默接受。
+    if (text.startsWith('\uFEFF')) {
+      throw new Error(`经验库分片损坏：${label} 第 ${lineNumber} 行带 UTF-8 BOM（非法前缀，拒绝静默容忍）`)
+    }
+    if (text.endsWith('\r')) text = text.slice(0, -1)
+    if (text.trim() === '') return null
     let row
     try {
-      row = JSON.parse(line)
+      row = JSON.parse(text)
     } catch {
-      throw new Error(`经验库分片损坏：${label} 第 ${index + 1} 行不是合法 JSON`)
+      throw new Error(`经验库分片损坏：${label} 第 ${lineNumber} 行不是合法 JSON`)
     }
     if (row === null || typeof row !== 'object' || Array.isArray(row)) {
-      throw new Error(`经验库分片损坏：${label} 第 ${index + 1} 行不是对象`)
+      throw new Error(`经验库分片损坏：${label} 第 ${lineNumber} 行不是对象`)
     }
-    rows.push(row)
+    return row
+  }
+  for (let index = 0; index < length; index += 1) {
+    if (buffer[index] !== 0x0a) continue
+    const row = decodeLine(start, index)
+    if (row !== null) rows.push(row)
+    start = index + 1
+  }
+  // 最后一行没有换行符也要解（JSONL 允许文件末尾无 \n）。
+  if (start < length) {
+    const row = decodeLine(start, length)
+    if (row !== null) rows.push(row)
+  }
+  const bucket = options.bucket
+  if (bucket !== null && bucket !== undefined) {
+    const declared = Number(bucket.count)
+    if (Number.isFinite(declared) && declared > 0 && rows.length < declared) {
+      throw new Error(`经验库分片损坏：${label} 声明 count=${declared}，实际 ${rows.length} 行（拒绝用不完整快照继续）`)
+    }
   }
   return rows
 }
@@ -1003,8 +1081,9 @@ export function readColdRecords(dataDir, manifest, options = {}) {
     if (years !== null && !years.has(Number(year.year))) continue
     for (const file of year.files) {
       const absolute = resolveBucketPath(dir, file.file)
-      const loaded = readBucketRows(absolute, file.file)
-      if (loaded === null) continue
+      // D5（2026-11-12）：manifest.cold 登记了但文件不在 → 明确报错，别静默返回 0 条。
+      // 只影响 `cold:true` 的显式查询，热档召回与提示段不读这里。
+      const loaded = readBucketRows(absolute, file.file, { missing: 'throw' })
       rows.push(...loaded)
     }
   }
@@ -1111,8 +1190,7 @@ export function readShardRecordsOfTypes(dataDir, manifest, typeIds = []) {
   for (const bucket of manifest.buckets) {
     if (wanted.size > 0 && !wanted.has(String(bucket.typeId))) continue
     files.push(bucket.file)
-    const rows = readBucketRows(resolveBucketPath(dataDir, bucket.file), bucket.file)
-    if (rows === null) continue
+    const rows = readBucketRows(resolveBucketPath(dataDir, bucket.file), bucket.file, { bucket })
     records.push(...rows)
   }
   return { records, files }

@@ -309,16 +309,29 @@ check('坏分片：单行损坏 → readStore 抛错（不静默少读）', () =
   assert.throws(() => readStore(dir), /分片损坏/)
 })
 
-check('D1：manifest 登记的分片不在磁盘上 → 缓存自愈，读磁盘上真实的分片', () => {
+check('D3：manifest 声明 count>0 的分片被删 → 明确报错，不再静默自愈少行', () => {
   const dir = newDir()
   writeLegacy(dir, legacyPayload())
   migrateStore(dir)
   const victim = readManifestFile(dir).buckets[0]
-  fs.unlinkSync(path.join(dir, victim.file))
+  const victimPath = path.join(dir, victim.file)
+  const original = fs.readFileSync(victimPath)
+  fs.unlinkSync(victimPath)
+  let message = ''
+  try {
+    readStore(dir)
+  } catch (error) {
+    message = String(error.message || '')
+  }
+  assert.match(message, /分片丢失|分片损坏/, '已声明分片被删必须明确报错')
+  assert.ok(message.includes(victim.file), '错误应定位到被删的分片文件')
+  // 不许用少行结果重建 manifest（事故被抹平）。
+  const stillListed = readManifestFile(dir).buckets.some((bucket) => bucket.file === victim.file)
+  assert.equal(stillListed, true, '报错时 manifest 不能被重写成「没这个分片」')
+  // 恢复文件后应能正常读（错误是可恢复的，不是永久损坏）。
+  fs.writeFileSync(victimPath, original)
   const healed = readStore(dir)
-  const rebuilt = readManifestFile(dir)
-  assert.equal(rebuilt.buckets.some((bucket) => bucket.file === victim.file), false, '重建后的 manifest 不能还登记着不存在的分片')
-  assert.equal(healed.experiences.length, rebuilt.buckets.reduce((sum, bucket) => sum + bucket.count, 0))
+  assert.equal(healed.experiences.length, readManifestFile(dir).buckets.reduce((sum, bucket) => sum + bucket.count, 0))
 })
 
 check('D1：manifest 写坏 → 自动重建，不抛错也不读空', () => {

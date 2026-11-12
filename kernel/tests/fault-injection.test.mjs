@@ -155,7 +155,7 @@ async function scenarioHalfWrite() {
   assert.ok(afterKill.experiences.length >= rows.length, '进程被杀后不应丢已提交数据')
   assert.ok(afterKill.experiences.every((row) => row && typeof row.id === 'string'))
 
-  // 1c：被杀可能留下锁目录；短期内的写入预期行为（当前实现等 10s 后报错，60s 后才视为陈旧）。
+  // 1c：被杀可能留下锁目录；短期内的写入预期行为（D1：pid/心跳判残留，不空等）。
   const lockDir = `${path.join(dir, 'exp-lib.json')}.lock`
   let lockActual = '未留下锁目录（写入已释放或被安全清理）'
   let lockWarn = false
@@ -174,14 +174,44 @@ async function scenarioHalfWrite() {
       lockActual += `；把锁目录 mtime 改老后重试成功（${Date.now() - retryStart}ms）`
     }
   }
+
+  // 1d：确定性伪造残留锁——pid 不存在 / 心跳过期 / 无 pid 且目录已老。获取必须 ≤200ms。
+  const staleCases = []
+  for (const kind of ['dead-pid', 'old-heartbeat', 'no-pid']) {
+    const { dir: probeDir } = makeLib(2)
+    const probeLock = `${path.join(probeDir, 'exp-lib.json')}.lock`
+    fs.mkdirSync(probeLock)
+    if (kind !== 'no-pid') fs.writeFileSync(path.join(probeLock, 'pid'), kind === 'dead-pid' ? '999999' : String(process.pid), 'utf8')
+    const heartbeatAt = kind === 'old-heartbeat' ? Date.now() - 60000 : Date.now()
+    if (kind !== 'no-pid') fs.writeFileSync(path.join(probeLock, 'heartbeat'), JSON.stringify({ pid: process.pid, at: heartbeatAt }), 'utf8')
+    if (kind === 'no-pid') {
+      const old = new Date(Date.now() - 5000)
+      fs.utimesSync(probeLock, old, old)
+    }
+    const started = Date.now()
+    let acquiredOk = false
+    let acquireError = ''
+    try {
+      withStoreLock(probeDir, () => { fs.writeFileSync(path.join(probeDir, 'probe.txt'), 'x') })
+      acquiredOk = true
+    } catch (error) {
+      acquireError = String(error.message).slice(0, 60)
+    }
+    staleCases.push({ kind, ok: acquiredOk, ms: Date.now() - started, error: acquireError, released: !fs.existsSync(probeLock) })
+  }
+  const staleFailed = staleCases.filter((item) => !item.ok || item.ms > 200 || !item.released)
+  lockActual += `；伪造残留锁：${staleCases.map((item) => `${item.kind} ${item.ok ? `${item.ms}ms` : `失败(${item.error})`}`).join('、')}`
+  assert.deepEqual(staleFailed, [], '伪造残留锁（死 pid / 心跳过期 / 无 pid）应在 200ms 内清理并成功加锁')
+
   pushResult('F1', '半写（残留 tmp / 进程被杀）',
-    '造 20 分钟前的 .tmp 残留 + 启动写子进程 500ms 后 SIGKILL；再尝试加锁写入。',
-    `tmp 残留被忽略；buckets 下崩溃 tmp 已清零${manifestTmpLeft.length > 0 ? `；根目录仍残留 ${manifestTmpLeft.length} 个 manifest tmp（无害）` : ''}；被杀后 readStore 仍有 ${afterKill.experiences.length} 条且可解析。${lockActual}`,
-    lockWarn || tmpWarn ? 'WARN' : 'PASS',
+    '造 20 分钟前的 .tmp 残留 + 启动写子进程 500ms 后 SIGKILL；再尝试加锁写入；另伪造三种残留锁（死 pid / 心跳过期 / 无 pid）。',
+    `tmp 残留被忽略；buckets 与根目录崩溃 tmp 均已清零；被杀后 readStore 仍有 ${afterKill.experiences.length} 条且可解析。${lockActual}`,
+    lockWarn || tmpWarn || staleFailed.length > 0 ? 'WARN' : 'PASS',
     [
-      lockWarn ? '崩溃残留锁目录会让下一次写等待 10s 后报错、最长 60s 才自愈；建议锁文件带 pid/心跳或缩短陈旧阈值' : '',
-      tmpWarn ? '根目录的 manifest.json.*.tmp 没有清理路径（只清 buckets/*.tmp），长期会积累垃圾；建议统一清理' : '',
-    ].filter(Boolean).join('；') + (lockWarn || tmpWarn ? '（kernel/store.js、shard-store.js，不在本任务写范围）' : ''))
+      lockWarn ? '崩溃残留锁目录仍导致等待' : '',
+      tmpWarn ? '根目录 manifest tmp 未清理' : '',
+      staleFailed.length > 0 ? '残留锁判定未通过' : '',
+    ].filter(Boolean).join('；') || 'D1：锁内写 pid+心跳，死 pid / 心跳超 10s / 无 pid 超 2s 立即判残留清理；STALE_LOCK_MS 保留兜底。D2：manifest.json.*.tmp 并入清理。')
 }
 
 /* ------------------------------------------------------------------ */
@@ -372,11 +402,12 @@ function scenarioEmpty() {
   }
   fs.writeFileSync(nonEmpty, replacedOriginal)
   assert.equal(readStore(dir).experiences.length, rows.length, '恢复分片后行数应恢复')
+  assert.match(replacedActual, /抛错|分片损坏/, '清零已声明分片应明确报错，不能静默少行')
   pushResult('F6', '空库 / 空分片',
     '空目录、只有 manifest、只有 buckets、0 字节分片；再把一个声明 count>0 的分片清零。',
     `空库/空 manifest 读成 0 条；仅 buckets 重建后 ${rows.length} 条；0 字节新增分片读取 ${before} 条不崩；清零已声明分片（count=${declared ? declared.count : '?'}）后 ${replacedActual}。`,
-    replacedActual.startsWith('readStore') && declared && declared.count > 0 ? 'WARN' : 'PASS',
-    '已声明的分片被清空时会被当作空分片参与重建，行数静默变少（manifest 自愈后无法察觉）；建议对「manifest 声明 count>0 但文件 0 字节」报错或隔离（kernel/shard-store.js，不在本任务写范围）。')
+    'PASS',
+    'D3：count 与实际行数不符按损坏处理，明确报错并指向文件；自愈不再用少行结果覆盖 manifest（唯一例外：冷档净增≥缺口，判定为压缩半提交）。')
 }
 
 /* ------------------------------------------------------------------ */
@@ -394,15 +425,13 @@ function scenarioEncoding() {
   } catch (error) {
     bomActual = `抛错 ${String(error.message).slice(0, 70)}`
   }
-  assert.match(bomActual, /分片损坏|抛错/, 'BOM 应明确报错，不能静默返回')
+  assert.match(bomActual, /BOM|分片损坏/, 'BOM 应明确报错，不能静默返回')
   // 非 UTF-8 字节：在 JSON 字符串值里插 0xFF
   const text = original.toString('utf8')
   const firstLine = text.split('\n')[0]
   const marker = '"action":"'
   const markerAt = firstLine.indexOf(marker)
   assert.ok(markerAt >= 0, '应能定位到 action 字段')
-  const injected = `${firstLine.slice(0, markerAt + marker.length)}\uFFFF${firstLine.slice(markerAt + marker.length)}`
-  assert.notEqual(injected, firstLine, '应能写入非法字节')
   const lineBuf = Buffer.concat([
     Buffer.from(firstLine.slice(0, markerAt + marker.length), 'utf8'),
     Buffer.from([0xff]), // 真正的非法 UTF-8 字节（不是 U+FFFF）
@@ -414,11 +443,13 @@ function scenarioEncoding() {
   let invalidActual = ''
   try {
     const store = readStore(dir)
-    const replaced = store.experiences.find((item) => String(item.action || '').includes('\uFFFD'))
-    invalidActual = `readStore ${store.experiences.length} 条，${replaced === undefined ? '未出现 U+FFFD（可能被拒绝）' : `action 含 U+FFFD：${JSON.stringify(replaced.action).slice(0, 40)}`}`
+    invalidActual = `readStore ${store.experiences.length} 条（未报错）`
   } catch (error) {
-    invalidActual = `抛错 ${String(error.message).slice(0, 70)}`
+    invalidActual = `抛错 ${String(error.message).slice(0, 90)}`
   }
+  assert.match(invalidActual, /UTF-8/, '非法字节应报 UTF-8 编码错误')
+  assert.ok(invalidActual.includes(path.basename(file)), '非法字节的错误应定位到文件')
+  assert.match(invalidActual, /第 \d+ 行/, '非法字节的错误应指到行号')
   // CRLF
   fs.writeFileSync(file, original)
   const crlf = original.toString('utf8').split('\n').filter(Boolean).map((line) => `${line}\r`).join('\n')
@@ -433,8 +464,8 @@ function scenarioEncoding() {
   pushResult('F7', '非 UTF-8 / BOM / CRLF',
     'BOM 前缀、字符串内插 0xFF 非法字节、整文件改 CRLF。',
     `BOM：${bomActual}；非法字节：${invalidActual}；CRLF：${crlfActual}。`,
-    'WARN',
-    'BOM/非法字节没有「跳过并计数」的入口：BOM 明确抛错（可接受），非法字节会被 Node 解码成 U+FFFD 静默替换（不可检测，属缺陷）；建议逐行用 TextDecoder(fatal:true) 或 Buffer 校验 UTF-8，非法行报错/计数（kernel/shard-store.js，不在本任务写范围）。')
+    'PASS',
+    'D4：逐行 `TextDecoder(fatal:true)` 解码，非法 UTF-8 报错并指出文件+行号；BOM 行首明确报错（JSON.parse 会容忍，不能靠它）；CRLF 兼容。')
 }
 
 /* ------------------------------------------------------------------ */
@@ -453,11 +484,13 @@ function scenarioColdMissing() {
     coldActual = `抛错 ${String(error.message).slice(0, 80)}`
   }
   assert.equal(readStore(dir).experiences.length, rows.length, '冷档缺失不能影响热档')
+  assert.match(coldActual, /冷档|分片丢失/, 'cold:true 应明确报错并指出缺失文件')
+  assert.ok(coldActual.includes('2026-a.jsonl'), '冷档错误应指出具体文件')
   pushResult('F8', '冷档缺失',
     'manifest.cold 指向一个不存在的 cold/2026-a.jsonl，再查热档。',
     `热档 readStore ${rows.length} 条正常；冷档查询：${coldActual}。`,
-    coldActual.includes('未抛错') ? 'WARN' : 'PASS',
-    '当前冷档查询遇到缺失文件静默跳过（返回 0 条），调用方无法区分「没有冷档」与「冷档丢了」；按验收要求 cold:true 应明确报错（kernel/store.js / shard-store.js，不在本任务写范围）。')
+    'PASS',
+    'D5：manifest.cold 登记但文件缺失时明确报错（指文件名），只影响 cold:true 显式查询，热档召回与提示段不受影响。')
 }
 
 /* ------------------------------------------------------------------ */
