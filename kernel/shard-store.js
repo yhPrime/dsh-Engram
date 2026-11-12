@@ -34,19 +34,22 @@ export const COLD_DIR = 'cold'
 export const LEGACY_FILE = 'exp-lib.legacy.json'
 /** 迁移来源（旧单文件名）；本文件不 import store.js，避免循环依赖。 */
 export const LEGACY_SOURCE_FILE = 'exp-lib.json'
-/** 单桶上限，超过触发压缩（P2）。 */
-export const MAX_BUCKET_BYTES = 1024 * 1024
+/**
+ * 单桶上限，超过触发压缩（P2）。2026-11-12 计划书 §7.10 定调：容量机制是**安全阀**，
+ * 正常使用（经验量受使用范围限制）永不触发淘汰；参数为此上调 1 MiB → 2 MiB。
+ */
+export const MAX_BUCKET_BYTES = 2 * 1024 * 1024
 /** 压缩后目标水位。 */
 export const COMPACT_TARGET_RATIO = 0.8
-/** 全库可见条数上限（P2 压缩用的条数闸）。 */
-export const N_MAX = 6000
+/** 全库可见条数上限（安全阀，计划书 §7.10 上调 6000 → 20000）。 */
+export const N_MAX = 20000
 /**
- * 热档字节闸（D4，2026-11-12）：所有 `buckets/*.jsonl` 字节之和超过它就压缩当前最大的分片。
- * 与类型分布无关；与 `N_MAX` 取先到。
- * 为什么需要它：实测热点类型 ty_code 占 33.6%，单桶 490 条就撞 1 MB，条数闸永远到不了，
- * 原来的「热档 ≈ 8 MB」只是桶上限凑出来的巧合。
+ * 热档字节闸（D4，2026-11-12；计划书 §7.10 上调 12 MiB → 32 MiB）：所有 `buckets/*.jsonl`
+ * 字节之和超过它就压缩当前最大的分片。与类型分布无关；与 `N_MAX` 取先到。
+ * 为什么需要它：实测热点类型 ty_code 占 33.6%，单桶 490 条就撞旧 1 MB 闸，条数闸永远到不了，
+ * 原来的「热档 ≈ 8 MB」只是桶上限凑出来的巧合。定调后只当安全阀，正常使用不触发。
  */
-export const HOT_MAX_BYTES = 12 * 1024 * 1024
+export const HOT_MAX_BYTES = 32 * 1024 * 1024
 /**
  * 单条记录落盘的平均字节数（D5，2026-11-12）：1.4 KB 是 `JSON.stringify` 的码元长度，
  * UTF-8 落盘实测 2,138 B/条。凡按字节算上限、算压缩触发的地方都用这个，别用条数×1.4KB。

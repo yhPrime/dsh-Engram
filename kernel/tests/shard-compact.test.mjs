@@ -166,11 +166,11 @@ const hotBytesOf = (manifest) => manifest.buckets.reduce((sum, bucket) => sum + 
 
 const bucketLines = (dir, file) => fs.readFileSync(path.join(dir, file), 'utf8').split('\n').filter((line) => line.trim() !== '')
 
-check('常量口径（D4/D5）：单桶 1 MiB、热档闸 12 MiB、冷档单片 8 MiB、条数闸 6000', () => {
-  assert.equal(MAX_BUCKET_BYTES, 1024 * 1024)
-  assert.equal(HOT_MAX_BYTES, 12 * 1024 * 1024)
+check('常量口径（D4/D5 + §7.10 安全阀上调）：单桶 2 MiB、热档闸 32 MiB、冷档单片 8 MiB、条数闸 20000', () => {
+  assert.equal(MAX_BUCKET_BYTES, 2 * 1024 * 1024)
+  assert.equal(HOT_MAX_BYTES, 32 * 1024 * 1024)
   assert.equal(COLD_MAX_BYTES, 8 * 1024 * 1024)
-  assert.equal(N_MAX, 6000)
+  assert.equal(N_MAX, 20000)
 })
 
 check('写入局部性：改一条只重写它所属类型的分片，其它分片字节与 mtime 不变', () => {

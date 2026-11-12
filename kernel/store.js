@@ -741,7 +741,7 @@ export function writeStore(dataDir, store, options = {}) {
   const shardInput = { version: payload.version, types: payload.types, experiences: payload.experiences }
   ensureClusters(shardInput)
   let next = writeShards(dataDir, shardInput, manifest)
-  // P2 容量治理（§4.4 / D4）：单桶 > 1 MB、热档总字节 > 12 MiB、可见条数 > N_MAX 时，
+  // P2 容量治理（§4.4 / D4；§7.10 安全阀）：单桶 > 2 MiB、热档总字节 > 32 MiB、可见条数 > N_MAX 时，
   // 压缩当前最大的分片。压缩只动分片与冷档，manifest 在这里统一写一次（先数据后索引）。
   const compactOptions = options.compact !== null && typeof options.compact === 'object' ? options.compact : {}
   const compacted = compactStore(dataDir, next, compactOptions)
