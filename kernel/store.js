@@ -951,7 +951,7 @@ export function resolveTypeForRecord(store, rawName, options = {}) {
     source: 'model-created',
   }
   store.types.push(type)
-  refreshClusters(store)
+  if (options.skipClusters !== true) refreshClusters(store)
   return { type, created: true }
 }
 
@@ -1195,6 +1195,8 @@ export function upsertExperience(store, input, options = {}) {
     maxTypes: options.maxTypes,
     newTypesPerDay: options.newTypesPerDay,
     similarity: options.typeSimilarity,
+    // 定向写路径（task-9）：partial store 上重算簇没有意义（其它类型没有行），跳过省 CPU。
+    skipClusters: options.skipClusters,
   })
   let type = resolved.type
   const hasExplicitType = typeName !== ''
@@ -1333,7 +1335,7 @@ export function upsertExperience(store, input, options = {}) {
       duplicate.typeName = type.name
     }
     const retiredIds = retireNegatives(duplicate.id)
-    refreshClusters(store)
+    if (options.skipClusters !== true) refreshClusters(store)
     return { experience: duplicate, action: 'updated', retired: retiredIds, signMismatch, type: resolved, sanitized, typeRecoveredFromNote: recoveredType !== '' }
   }
 
@@ -1384,7 +1386,7 @@ export function upsertExperience(store, input, options = {}) {
     pushHistory(revivable, wasSuperseded
       ? { type: 'revived', displaced: head === undefined ? null : head.id }
       : { type: 'revived', reason: 'retired' })
-    refreshClusters(store)
+    if (options.skipClusters !== true) refreshClusters(store)
     return { experience: revivable, action: 'revived', signMismatch, type: resolved, sanitized, typeRecoveredFromNote: recoveredType !== '' }
   }
 
@@ -1466,7 +1468,7 @@ export function upsertExperience(store, input, options = {}) {
     }
   }
   const retiredIds = retireNegatives(experience.id)
-  refreshClusters(store)
+  if (options.skipClusters !== true) refreshClusters(store)
   return { experience, action: replaceTarget === undefined ? 'added' : 'superseded', supersededId: replaceTarget === undefined ? undefined : replaceTarget.id, retired: retiredIds, signMismatch, type: resolved, sanitized, typeRecoveredFromNote: recoveredType !== '' }
 }
 

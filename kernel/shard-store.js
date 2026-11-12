@@ -21,6 +21,7 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 
 import { tokenize } from './kernel.js'
+import { buildCluster } from './cluster.js'
 
 /** manifest schema 版本（2 = 分片布局；1 = 旧的单文件 exp-lib.json）。 */
 export const SHARD_SCHEMA = 2
@@ -1319,6 +1320,155 @@ export function writeTypeShards(dataDir, manifest, payload = {}) {
   return next
 }
 
+/** 一批行 → 待判定索引条目（与 buildManifest 里的口径一致）。 */
+function pendingEntriesOfRows(rows) {
+  return (Array.isArray(rows) ? rows : [])
+    .filter((row) => row && !row.deleted_at && !row.superseded_by && !row.retired_at && row.verdict === 'pending')
+    .sort((left, right) => String(right.registeredAt || right.ts || '').localeCompare(String(left.registeredAt || left.ts || '')))
+    .slice(0, PENDING_INDEX_LIMIT)
+    .map((row) => ({
+      id: String(row.id || ''),
+      typeId: String(row.typeId || 'ty_other'),
+      intent: String(row.intent || '').slice(0, 120),
+    }))
+}
+
+/** 增量维护 pending 索引：只替换 touched 类型的条目；顺序对消费者不重要（只按 id/typeId 定向取行）。 */
+function mergePending(previousPending, touched, rowsByType) {
+  const touchedSet = new Set(touched.map(String))
+  const kept = (Array.isArray(previousPending) ? previousPending : [])
+    .filter((entry) => entry !== null && typeof entry === 'object' && !touchedSet.has(String(entry.typeId)))
+  const fresh = []
+  for (const typeId of touched) fresh.push(...pendingEntriesOfRows(rowsByType[typeId]))
+  const seen = new Set()
+  const out = []
+  for (const entry of [...fresh, ...kept]) {
+    const id = String(entry.id || '')
+    if (id === '' || seen.has(id)) continue
+    seen.add(id)
+    out.push(entry)
+    if (out.length >= PENDING_INDEX_LIMIT) break
+  }
+  return out
+}
+
+/**
+ * touched 类型的簇缓存重建（task-9）：只换被写的类型，其它类型沿用旧条目。
+ * 返回完整的 clusters 数组（顺序按 types），写盘时整块替换 manifest.clusters。
+ */
+function mergeTouchedClusters(manifest, types, touched, rowsByType) {
+  const previous = new Map()
+  for (const cluster of Array.isArray(manifest && manifest.clusters) ? manifest.clusters : []) {
+    const id = String((cluster && (cluster.id || cluster.typeId)) || '')
+    if (id !== '') previous.set(id, cluster)
+  }
+  const touchedSet = new Set(touched.map(String))
+  const out = []
+  for (const type of Array.isArray(types) ? types : []) {
+    if (type === null || typeof type !== 'object' || typeof type.id !== 'string' || type.id === '') continue
+    const typeId = String(type.id)
+    if (!touchedSet.has(typeId)) {
+      const kept = previous.get(typeId)
+      out.push(kept !== undefined ? kept : buildCluster(type, []))
+      continue
+    }
+    const rows = (Array.isArray(rowsByType[typeId]) ? rowsByType[typeId] : [])
+      .filter((row) => row && typeof row === 'object' && !row.deleted_at && !row.superseded_by && !row.retired_at)
+    out.push(buildCluster(type, rows))
+  }
+  return out
+}
+
+/**
+ * 定向写 + 压缩触发（task-9）：`exp_record` 的落盘入口（把记录路径从 `writeStore` 的全量
+ * 重写里解放出来，10x 库单条记录从 315 ms 降到毫秒级）。
+ *
+ * 1. 先 `writeTypeShards`：只替换 touched 类型的桶，stats/recent 由它就地维护；
+ * 2. 三闸判断只看「touched 类型分桶 + 热档总字节 + 可见条数」，不扫全量；
+ * 3. 需要压缩时**只压 touched 类型**里最大的桶（复用 `compactBucket`，不复制逻辑）；
+ * 4. 压缩后按剩余行重算 touched 类型的 stats/recent/clusters，**manifest 最后写一次**。
+ *
+ * 红线：
+ *  - `rowsByType` 必须是 touched 类型的**全部行**（含 tombstone/superseded/retired）；
+ *  - partial store 绝不许交给 `writeStore`（本函数根本不调它）。
+ */
+export function recordShardWrite(dataDir, manifest, payload = {}) {
+  if (manifest === null || manifest === undefined) throw new Error('recordShardWrite 需要 manifest（先 readManifest）')
+  const dir = String(dataDir || '')
+  if (dir === '') throw new Error('recordShardWrite 需要 dataDir（.exp 根目录）')
+  const touched = [...new Set((Array.isArray(payload.touchedTypeIds) ? payload.touchedTypeIds : []).map(String))]
+  if (touched.length === 0) return manifest
+  const rowsByType = payload.rowsByType !== null && typeof payload.rowsByType === 'object' ? payload.rowsByType : {}
+  const options = payload.compact !== null && typeof payload.compact === 'object' ? payload.compact : {}
+  const types = Array.isArray(payload.types) ? payload.types : manifest.types
+  // 簇缓存也随这次写更新（否则下一次召回路由读到陈旧签名/统计，记录会被路由到错类型）。
+  const clusters = Array.isArray(payload.clusters) ? payload.clusters : mergeTouchedClusters(manifest, types, touched, rowsByType)
+  // pending 索引同样增量维护（partial 路径必须带上，否则新记的 pending 在提示段/回填入口里查不到）。
+  const pending = Array.isArray(payload.pending) ? payload.pending : mergePending(manifest.pending, touched, rowsByType)
+  let current = writeTypeShards(dir, manifest, { ...payload, types, clusters, pending })
+
+  // 容量闸（D4）：只看 touched 类型 + 热档总量 + 可见条数。
+  const maxBucketBytes = Number.isFinite(Number(options.maxBucketBytes)) ? Number(options.maxBucketBytes) : MAX_BUCKET_BYTES
+  const hotMaxBytes = Number.isFinite(Number(options.hotMaxBytes)) ? Number(options.hotMaxBytes) : HOT_MAX_BYTES
+  const nMax = Number.isFinite(Number(options.nMax)) ? Number(options.nMax) : N_MAX
+  const ratio = Number.isFinite(Number(options.compactRatio)) ? Number(options.compactRatio) : COMPACT_TARGET_RATIO
+  const hotBytesOf = (state) => state.buckets.reduce((sum, bucket) => sum + (Number(bucket.bytes) || 0), 0)
+  const visibleOf = (state) => (Number.isFinite(Number(state.stats && state.stats.visible)) ? Number(state.stats.visible) : 0)
+  const touchedOver = (state) => state.buckets
+    .filter((bucket) => touched.includes(String(bucket.typeId)))
+    .some((bucket) => (Number(bucket.bytes) || 0) > maxBucketBytes)
+  if (!touchedOver(current) && hotBytesOf(current) <= hotMaxBytes && visibleOf(current) <= nMax) return current
+
+  // 只压 touched 类型：每轮挑其中最大的桶（沿用 compactBucket 的清理 + 下沉 + 守恒 + 备份逻辑）。
+  const rounds = Math.max(1, Math.min(32, Math.trunc(Number(options.maxRounds) || 8)))
+  for (let round = 0; round < rounds; round += 1) {
+    const candidates = current.buckets
+      .filter((bucket) => touched.includes(String(bucket.typeId)))
+      .sort((left, right) => (Number(right.bytes) || 0) - (Number(left.bytes) || 0))
+    const live = candidates[0]
+    if (live === undefined) break
+    const hotBytes = hotBytesOf(current)
+    if (!((Number(live.bytes) || 0) > maxBucketBytes) && hotBytes <= hotMaxBytes && visibleOf(current) <= nMax) break
+    let targetBytes = options.targetBytes
+    if (hotBytes > hotMaxBytes) {
+      // 热档超闸：至少把溢出的那部分从当前最大桶里挪走，否则「压了但总量没降」会死循环。
+      const overflow = Math.max(1, hotBytes - hotMaxBytes)
+      targetBytes = Math.max(0, Math.min(Math.trunc(maxBucketBytes * ratio), (Number(live.bytes) || 0) - overflow))
+    }
+    const result = compactBucket(dir, current, live, { ...options, targetBytes })
+    if (result === null || result.changed !== true) break
+    const entries = []
+    for (const bucket of current.buckets) {
+      if (bucket.file !== live.file) {
+        entries.push(bucket)
+        continue
+      }
+      if (result.remainingCount > 0) {
+        entries.push({
+          ...bucket,
+          count: result.remainingCount,
+          bytes: result.remainingBytes,
+          latestTs: result.latestTs,
+          hash: result.hash,
+        })
+      }
+    }
+    current = { ...current, buckets: entries, cold: result.cold }
+  }
+
+  // 压缩后按「剩余行」把 touched 类型的 stats/recent/clusters 校准到真实值，manifest 最后写。
+  const rowsAfter = {}
+  for (const typeId of touched) rowsAfter[typeId] = readShardRecordsOfTypes(dir, current, [typeId]).records
+  const computedByType = new Map()
+  for (const typeId of touched) computedByType.set(typeId, typeStatsOfRows(rowsAfter[typeId] || []))
+  const nextStats = mergeTypeStats(dir, current.stats, touched, computedByType)
+  const nextRecent = mergeRecent(current.recent, touched, computedByType)
+  const nextClusters = mergeTouchedClusters(current, current.types, touched, rowsAfter)
+  const updated = { ...current, stats: nextStats, recent: nextRecent, clusters: nextClusters }
+  writeManifest(dir, updated)
+  return updated
+}
+
 /** 容量闸（D4）：单桶 / 热档总字节 / 全库可见条数，取先到。 */
 export function compactionNeeded(dataDir, manifest, options = {}) {
   if (manifest === null || manifest === undefined) return { needed: false, reason: 'no-manifest' }
@@ -1386,6 +1536,8 @@ export function compactBucket(dataDir, manifest, bucket, options = {}) {
   const sunkSet = new Set()
   for (const row of byWorst) {
     if (remainingBytes <= targetBytes) break
+    // 至少留一条：全部下沉等于把整个类型搬进冷档（小闸/大记录时 target 可能比单条还小）。
+    if (sunk.length >= keep.length - 1) break
     sunkSet.add(row)
     sunk.push(row)
     remainingBytes -= rowBytesById.get(row)

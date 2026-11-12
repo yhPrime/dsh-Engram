@@ -22,6 +22,7 @@ import {
   readColdStore,
   readManifest,
   readStore,
+  resolveTypeForRecord,
   resolveVerdicts,
   visibleExperiences,
   renameType,
@@ -30,7 +31,7 @@ import {
   upsertExperience,
   writeStore,
 } from './store.js'
-import { readRecordsByIds, readShardRecordsOfTypes, writeTypeShards } from './shard-store.js'
+import { readRecordsByIds, readShardRecordsOfTypes, recordShardWrite, writeTypeShards } from './shard-store.js'
 import { findActiveSession, findRecordBinding, userMessageForRecord } from './session.js'
 import { measure, slimRecall, slimReceipt } from './token-budget.js'
 import { pendingBrief } from './brief.js'
@@ -172,15 +173,18 @@ export function buildTools(defineTool, config = {}) {
     execute(args = {}, exec) {
       const dataDir = dataDirOf()
       return withStoreLock(dataDir, () => {
-      const store = readStore(dataDir)
+      // P3.5（task-9）：记录路径走 partial 读 + 定向写。manifest 是入口；老库（无 manifest）仍走全量。
+      const manifest = readManifest(dataDir)
       const host = hostSessionOf(exec)
       const hostCwd = host.cwd !== '' ? host.cwd : (config.cwd || process.cwd())
       // 没给类型时按簇路由自动归族（config.routing='off' 或 autoAssign=false 可关）；落不进任何簇就保持「未分类」。
+      // 路由只用 manifest 的 clusters 缓存（与全量重算的一致性有测试守着）。
       const autoAssign = config.autoAssign !== false && config.routing !== 'off'
       let typeName = args.typeName !== undefined ? args.typeName : args.type
+      const typeNameGiven = !(typeName === undefined || typeName === null || String(typeName).trim() === '')
       let routedCluster = null
-      if ((typeName === undefined || typeName === null || String(typeName).trim() === '') && autoAssign) {
-        const route = routeCluster(store, String(args.intent || ''))
+      if (!typeNameGiven && autoAssign && manifest !== null) {
+        const route = routeCluster({ types: manifest.types, clusters: manifest.clusters }, String(args.intent || ''))
         if (!route.fallback) {
           typeName = route.name
           routedCluster = { clusterId: route.clusterId, name: route.name, score: route.score }
@@ -211,14 +215,8 @@ export function buildTools(defineTool, config = {}) {
         }
       }
       const sessionId = binding !== null ? binding.sessionId : (activeSession === null ? undefined : activeSession.sessionId)
-      // 回填（0.13.0）：模型把上一条 pending 的判定带回来；插件只写回，不判断。
-      // 只允许回填本会话自己的待判定（以前 B 会话能改 A 会话的行）。
-      const verdictResults = Array.isArray(args.verdicts) && args.verdicts.length > 0
-        ? resolveVerdicts(store, args.verdicts, { sessionId, requireSession: config.autoBind !== false })
-        : []
-      // 待判定队列在写入本条之前取：刚记的这条不算「提醒过一次」，下一轮才出现。
-      const pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
-      const result = upsertExperience(store, {
+      // 写入口的入参/选项：fast / slow 两条路径共用（保证语义只在一处定义）。
+      const upsertInput = {
         intent: args.intent,
         action: args.action,
         outcome: args.outcome,
@@ -243,15 +241,95 @@ export function buildTools(defineTool, config = {}) {
         expectedG: args.expectedG,
         context: args.context,
         skillId: args.skillId,
-      }, {
+      }
+      const upsertOptions = {
         mergeThreshold: config.mergeThreshold,
         replaceThreshold: config.replaceThreshold,
         maxTypes: config.maxTypes,
         newTypesPerDay: config.newTypesPerDay,
         typeSimilarity: config.typeSimilarity,
         feedbackDecayDays: config.feedbackDecayDays,
-      })
-      writeStore(dataDir, store)
+      }
+      const haveVerdicts = Array.isArray(args.verdicts) && args.verdicts.length > 0
+      let verdictResults = []
+      let pendingOut = { rows: [], skipped: [] }
+      let result = null
+      let activeCount = 0
+
+      // 快路径（task-9）：有 manifest 且不需要跨类型回填时，只读目标类型（+ pending 所在类型）的行，
+      // upsert 后走 recordShardWrite（定向写 + 压缩触发）。partial store 绝不交给 writeStore。
+      if (manifest !== null && !haveVerdicts) {
+        const typeStore = {
+          version: manifest.version,
+          types: (Array.isArray(manifest.types) ? manifest.types : []).map((type) => ({ ...type })),
+          experiences: [],
+          clusters: manifest.clusters,
+        }
+        const resolved = resolveTypeForRecord(typeStore, typeNameGiven ? String(typeName) : '', {
+          typeDescription: args.typeDescription,
+          maxTypes: config.maxTypes,
+          newTypesPerDay: config.newTypesPerDay,
+          similarity: config.typeSimilarity,
+        })
+        // 没给显式类型、又落到「未分类」时，upsert 会跨类型继承归属——partial store 看不到别的类型，走慢路径。
+        const needsCrossTypeInheritance = !typeNameGiven
+          && resolved.type !== undefined && resolved.type !== null
+          && resolved.type.id === SYSTEM_TYPE.id
+        if (resolved.type !== undefined && resolved.type !== null && !needsCrossTypeInheritance) {
+          const targetTypeId = String(resolved.type.id)
+          if (!typeNameGiven) {
+            typeName = resolved.type.name
+            upsertInput.type = typeName
+          }
+          // pending 提醒/TTL 要跨类型：按 manifest.pending 的 typeId 定向读，别加载全库。
+          const pendingRefs = (Array.isArray(manifest.pending) ? manifest.pending : [])
+            .map((entry) => ({ id: String((entry && entry.id) || ''), typeId: String((entry && entry.typeId) || SYSTEM_TYPE.id) }))
+            .filter((ref) => ref.id !== '')
+          const loadedTypeIds = new Set([targetTypeId])
+          for (const ref of pendingRefs) loadedTypeIds.add(ref.typeId)
+          const loadedRows = readShardRecordsOfTypes(dataDir, manifest, [...loadedTypeIds]).records
+          const store = { version: manifest.version, types: typeStore.types, clusters: manifest.clusters, experiences: loadedRows }
+          pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
+          // skipClusters：partial store 上重算簇没有意义（别的类型没有行），由 recordShardWrite 按
+          // touched 类型重算（签名走 state 快速路径，成本很小）。
+          result = upsertExperience(store, upsertInput, { ...upsertOptions, skipClusters: true })
+          // 写回：touched = 读过的类型 + upsert 实际落到/新建的类型；每类都要给**全部行**（含墓碑）。
+          const rowsByType = groupRowsByType(store.experiences)
+          const touched = [...new Set([...loadedTypeIds, String(result.experience.typeId || targetTypeId)])]
+          const rowsPayload = {}
+          for (const typeId of touched) rowsPayload[typeId] = rowsByType[typeId] || []
+          const updated = recordShardWrite(dataDir, manifest, {
+            touchedTypeIds: touched,
+            rowsByType: rowsPayload,
+            types: store.types,
+            compact: config.compactShard,
+          })
+          activeCount = Number.isFinite(Number(updated.stats && updated.stats.visible)) ? Number(updated.stats.visible) : 0
+        }
+      }
+
+      // 慢路径（老库 / 带 verdicts 回填 / 需要跨类型继承）：保持 0.13 的全量读—改—写。
+      if (result === null) {
+        const store = readStore(dataDir)
+        if (!typeNameGiven && autoAssign) {
+          const route = routeCluster(store, String(args.intent || ''))
+          if (!route.fallback) {
+            typeName = route.name
+            routedCluster = { clusterId: route.clusterId, name: route.name, score: route.score }
+            upsertInput.type = typeName
+          }
+        }
+        // 回填（0.13.0）：模型把上一条 pending 的判定带回来；插件只写回，不判断。
+        // 只允许回填本会话自己的待判定（以前 B 会话能改 A 会话的行）。
+        verdictResults = haveVerdicts
+          ? resolveVerdicts(store, args.verdicts, { sessionId, requireSession: config.autoBind !== false })
+          : []
+        // 待判定队列在写入本条之前取：刚记的这条不算「提醒过一次」，下一轮才出现。
+        pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
+        result = upsertExperience(store, upsertInput, upsertOptions)
+        writeStore(dataDir, store)
+        activeCount = visibleExperiences(store).length
+      }
       // 技能账本：用了技能就回填结果；撞到障碍就按签名计数（连续 3 次覆盖并归档）。
       let skillResult = null
       let skillWarning = null
@@ -291,7 +369,6 @@ export function buildTools(defineTool, config = {}) {
       }
       const typeInfo = result.type || {}
       const sanitized = result.sanitized || {}
-      const active = visibleExperiences(store)
       const pending = config.pendingReceipt === false
         ? []
         : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item), edit: pendingEdit(item) }) }))
@@ -312,7 +389,7 @@ export function buildTools(defineTool, config = {}) {
         routedCluster,
         supersededId: result.supersededId || undefined,
         retired: Array.isArray(result.retired) && result.retired.length > 0 ? result.retired : undefined,
-        count: active.length,
+        count: activeCount,
         // outcome 与分步回报反号时明确提示：G 取最弱一步，统计会按 G 记失败（2026-11-07）。
         signWarning: result.signMismatch === true
           ? `outcome（${result.experience.outcome}）与分步回报反号：G=${result.experience.G} 取最弱一步，统计会按 G 记失败。`
