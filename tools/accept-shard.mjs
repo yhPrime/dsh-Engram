@@ -1553,6 +1553,8 @@ function renderMarkdown(result) {
     lines.push('')
   }
   lines.push('`readStore缓存` = 控制台只读路径的 `readStore(dataDir, { cache: true })`（task-7；实现未落地时该参数被忽略，数值与普通 readStore 相同）。写路径（tools.js / exp_record / exp_feedback）**禁止**传 cache。')
+  lines.push('')
+  lines.push('`定向写 writeTypeShards` = P3-B 让 exp_recall 写回走的路径；`exp_record` 目前仍走 `writeStore`（含压缩触发），所以这一列**不代表记录路径成本**，不要和 `writeStore` 列混读。任务记录路径目标 ≤30 ms@10x（task-9 的「定向写+压缩」合流 API 落地后再复验）。')
   lines.push('提示段冷/暖：冷 = 新目录首次渲染（模块缓存 miss，含一次 readStore）；暖 = 同目录再渲染（P0 缓存命中）。基目录不含 \`skills/\`，故不含技能目录扫描成本（P0 已单独缓存，与分片无关）。')
   lines.push('')
   lines.push('## 3 验收判据（§8 的 9 条 + 回滚演练）')
