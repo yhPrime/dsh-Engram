@@ -11,7 +11,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { readStore, renderHint, writeStore } from '../store.js'
+import { readStore, readManifest, renderHint, writeStore } from '../store.js'
 import { clearSkillsHintCache, listSkills, listSkillsCached } from '../skills.js'
 
 let passed = 0
@@ -97,6 +97,29 @@ check('提示段缓存不改变计数口径（与 readStore 一致）', () => {
   const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
   const count = readStore(dir).experiences.filter((item) => !item.deleted_at && !item.superseded_by && !item.retired_at).length
   assert.ok(hint.includes(`共 ${count} 条`), `提示段计数应与 readStore 一致（${count}）：${hint}`)
+})
+
+check('指纹只认 manifest：只改分片（不动 manifest）时提示段缓存不失效', () => {
+  const before = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
+  const manifest = readManifest(dir)
+  assert.notEqual(manifest, null, '这个用例要求已经是分片布局')
+  // 找一条 decided 的记录，改成 pending：真被重算的话提示段会多出「待判定」行。
+  let patchedFile = ''
+  for (const bucket of manifest.buckets) {
+    const file = path.join(dir, bucket.file)
+    const text = fs.readFileSync(file, 'utf8')
+    const patched = text.replace('"verdict":"decided"', '"verdict":"pending"')
+    if (patched !== text) {
+      fs.writeFileSync(file, patched, 'utf8')
+      patchedFile = file
+      break
+    }
+  }
+  assert.notEqual(patchedFile, '', '夹具里应有一条 verdict=decided 的记录')
+  const after = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
+  assert.equal(after, before, 'manifest 没变 → 提示段继续用缓存（指纹来源只有 manifest，不扫分片）')
+  // readStore 不吃提示缓存：分片的改动它立刻能看到，说明上面确实是缓存命中而不是数据没变。
+  assert.ok(readStore(dir).experiences.some((row) => row.verdict === 'pending'), 'readStore 应看到分片改动')
 })
 
 console.log('')

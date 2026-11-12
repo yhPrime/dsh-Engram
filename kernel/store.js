@@ -25,15 +25,17 @@ import { pendingBrief } from './brief.js'
 import { resolveEngramDataDir } from './settings.js'
 import {
   buildManifest,
+  compactStore,
   hasShardFiles,
+  manifestPath,
   migrateToShards,
+  readColdRecords,
   readJsonFile,
   readManifestFile,
   readShardRecords,
   scanShards,
   shardsMismatch,
   storageBytes,
-  storageSignature,
   writeManifest,
   writeShards,
 } from './shard-store.js'
@@ -452,34 +454,69 @@ export function readStore(dataDir) {
 }
 
 /**
+ * 读冷档（`exp_recall({ cold: true })` 用）：把 `cold/<year>-<a|b|…>.jsonl` 聚合成与
+ * `readStore` 同形状的 store，只给「显式查冷档」这一条路。
+ *
+ * 冷档默认不参与召回、不进关系图、不进簇统计、不计入提示段条数（§7.1）；
+ * 这个函数不改变任何热档口径，也不写盘。
+ */
+export function readColdStore(dataDir) {
+  const manifest = readManifest(dataDir)
+  if (manifest === null) return emptyStore()
+  const records = readColdRecords(dataDir, manifest)
+  const store = normalizeStore({ version: manifest.version, types: manifest.types, experiences: records })
+  ensureClusters(store)
+  return store
+}
+
+/**
  * 提示段专用读缓存（0.14.0）：`renderHint` 在每次模型请求都会被求值，而 `readStore` 要全量解析、
  * 逐条重放 G、重算簇签名——真实库 122 条约 24 ms，其后随条数线性上涨。
  *
- * 只给提示段用：计数、待判定、类型目录、技能名这几项容得下 1 秒陈旧；记录/召回/控制台仍走
- * `readStore` 原路，不吃这份缓存，所以正确性不受影响。
+ * 只给提示段用：计数、待判定、类型目录、技能名这几项容得下「manifest 没变就沿用」；记录/召回/
+ * 控制台仍走 `readStore` 原路，不吃这份缓存，所以正确性不受影响。
  *
- * 失效：同进程写完立刻清；跨进程靠 TTL（最迟 1 秒）。
+ * 失效：同进程写完立刻清；跨进程靠 manifest 指纹（见下）。
  */
-const HINT_STORE_TTL_MS = 60000
 const hintStoreCache = new Map()
 
-/** 文件指纹：manifest + 旧库 + 全部分片/冷档的 mtime+size。任何一次落盘都会让它变，不靠猜。 */
+/**
+ * 提示段缓存指纹（只认 manifest.json）：
+ *  1. 有 manifest → `stat(manifest.json)` 的 mtime+size+ino；
+ *  2. 没有（迁移前的单文件布局）→ 回退 `stat(exp-lib.json)`。
+ *
+ * 为什么**不**扫全部分片：提示段每次模型请求都跑一次；stat 全部分片/冷档（≤54 个）
+ * 会把 P0 的 0.13 ms 吃成 1.22 ms，等于把 P0 的收益还回去。
+ * 为什么**不加** TTL：稀疏调用下 TTL 没用（一轮对话间隔常 >1s，每轮都过期 = 没缓存）；
+ * 而 manifest 每次写盘必变，指纹本身已经够用。
+ *
+ * ⚠️ 硬约束：每次写盘都必须**最后**写 manifest（`writeShards` / `writeTypeShards` /
+ * `compactStore` 的调用方都遵守）。顺序错了，这里会一直命中旧缓存。
+ */
 function hintFileSignature(dataDir) {
-  return storageSignature(dataDir)
+  const key = path.resolve(String(dataDir || ''))
+  for (const file of [manifestPath(key), storeFile(key)]) {
+    try {
+      const stat = fs.statSync(file)
+      return `${stat.mtimeMs}:${stat.size}:${stat.ino}`
+    } catch {
+      // 该文件不存在，试下一个（manifest 优先，老库回退单文件）
+    }
+  }
+  return 'missing'
 }
 
 function readStoreForHint(dataDir) {
   const key = path.resolve(String(dataDir || ''))
-  const now = Date.now()
   const sig = hintFileSignature(key)
   const hit = hintStoreCache.get(key)
-  if (hit !== undefined && hit.sig === sig && now - hit.at < HINT_STORE_TTL_MS) return hit.store
+  if (hit !== undefined && hit.sig === sig) return hit.store
   const store = readStore(dataDir)
-  hintStoreCache.set(key, { at: now, sig, store })
+  hintStoreCache.set(key, { at: Date.now(), sig, store })
   return store
 }
 
-/** 写盘后清提示段缓存（同进程立刻一致；跨进程最迟 1 秒）。 */
+/** 写盘后清提示段缓存（同进程立刻一致；跨进程靠 manifest 指纹）。 */
 function clearHintCache(dataDir) {
   hintStoreCache.delete(path.resolve(String(dataDir || '')))
 }
@@ -574,8 +611,12 @@ export function migrateStore(dataDir) {
 /**
  * 写经验库（对外签名与返回语义不变）：分片布局 —— 全部分片 + manifest。
  *
+ * **这是「全量重写」入口**：它会按 `store.experiences` 重建所有类型的分片，
+ * 只传一个局部 store（例如只改了某类型的几条）会把其它类型的内容当成删除。
+ * 局部写请用 `shard-store.writeTypeShards()`（G4，P3 的写路径）。
+ *
  * 首次写盘时若只有旧单文件，先做一次性迁移（失败就抛错，不会把空快照写回去）。
- * P1 每次写仍重写全部分片（先保行为等价）；写入局部性在 P2 做。
+ * 写完分片后做容量治理（§4.4 / D4）：超闸就压缩最大的分片并把尾部下沉冷档。
  */
 export function writeStore(dataDir, store, options = {}) {
   if (options.locked !== true && !heldLocks.has(path.resolve(String(dataDir || '')))) {
@@ -597,7 +638,23 @@ export function writeStore(dataDir, store, options = {}) {
   // clusters 只落 manifest 当缓存；返回值保持旧形状（调用方零改动）。
   const shardInput = { version: payload.version, types: payload.types, experiences: payload.experiences }
   ensureClusters(shardInput)
-  writeShards(dataDir, shardInput, manifest)
+  let next = writeShards(dataDir, shardInput, manifest)
+  // P2 容量治理（§4.4 / D4）：单桶 > 1 MB、热档总字节 > 12 MiB、可见条数 > N_MAX 时，
+  // 压缩当前最大的分片。压缩只动分片与冷档，manifest 在这里统一写一次（先数据后索引）。
+  const compactOptions = options.compact !== null && typeof options.compact === 'object' ? options.compact : {}
+  const compacted = compactStore(dataDir, next, compactOptions)
+  if (compacted.compacted.length > 0) {
+    // 下沉/清掉的记录要从内存视图里剔除，否则 manifest.stats/recent 会把它们还当热档算。
+    const removed = new Set(compacted.removedIds.map(String))
+    const hotView = {
+      version: payload.version,
+      types: payload.types,
+      experiences: shardInput.experiences.filter((row) => !removed.has(String(row && row.id))),
+    }
+    ensureClusters(hotView)
+    next = buildManifest(hotView, compacted.manifest.buckets, compacted.manifest)
+    writeManifest(dataDir, next)
+  }
   // 清掉迁移前遗留的旧临时文件（exp-lib.json.*.tmp）
   cleanupStaleTempFiles(path.dirname(file), path.basename(file))
   clearHintCache(dataDir)
@@ -1940,6 +1997,11 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
 
   // 最近做过的事（0.13.0，行为模拟发现）：用户说「刚才那条/这个装饰」时，候选里常被成熟条挤满；
   // 单列一段「最近相关」（按时间倒序、相似度 ≥0.25），保证当轮那条一定看得见，不挤占候选名额。
+  // recentRows（P3 下推）：partial store 里只有命中类型的行，别的类型的「最近」要靠调用方传原始行；
+  // 相似度与排序仍在这里算（单一真相），tools 不要自己排一遍。
+  const recentSource = Array.isArray(options.recentRows)
+    ? options.recentRows.filter((row) => row && !row.deleted_at && !row.superseded_by && !row.retired_at)
+    : experiences
   const recent = options.recent === true ? (() => {
     const query = stateOf(intent)
     // 「最近做过的」不设相似度门槛：真实对话里相邻轮意图相似度常低到 0.0–0.2，
@@ -1948,7 +2010,7 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
     // 默认 fail-closed（审计 E2）：认不出会话就不带 recent，避免跨会话泄漏别会话的 intent/action。
     // 只有显式 recentAllSessions=true 才给全量（UI/运维/headless 不绑会话模式，由调用方自己承担）。
     if (sessionId === '' && options.recentAllSessions !== true) return []
-    return [...experiences]
+    return [...recentSource]
       .map((row) => ({ row, similarity: similarityV2(query, stateOf(row.intent, row.action)) }))
       .filter((item) => item.row.verdict !== 'skipped' && (sessionId === '' || item.row.sessionId === sessionId))
       .sort((left, right) => String(right.row.lastSeenAt || right.row.ts || '').localeCompare(String(left.row.lastSeenAt || left.row.ts || '')))

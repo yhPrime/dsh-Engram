@@ -18,6 +18,7 @@ import {
   mergeTypes,
   pendingTasks,
   rankExperiences,
+  readColdStore,
   readStore,
   resolveVerdicts,
   visibleExperiences,
@@ -319,14 +320,17 @@ export function buildTools(defineTool, config = {}) {
       context: { type: 'array', description: '可选：当前任务的情境线索；给了就优先召回情境匹配的经验。' },
       mark: { type: 'boolean', description: '可选：把这次召回记为一次「主动提取」（累加 retrievals，用于证据展示，不改排序）。' },
       all: { type: 'boolean', description: '可选：强制全库检索，忽略路由。' },
+      cold: { type: 'boolean', description: '可选：查冷档（超出容量上限被下沉的老经验，默认不参与召回）。只读，不写盘。' },
       detail: { type: 'boolean', description: '可选：返回完整回执（含全部字段与长 note）；默认瘦身档省 token。' },
       verdicts: { type: 'array', description: '可选：顺手回填回执里的 pending，[{id,outcome,dimensions?}]。' },
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     execute(args = {}, exec) {
       const dataDir = dataDirOf()
+      // cold:true 只查冷档（P2）：冷档默认不参与召回，这是显式入口；cold 模式只读、不写盘。
+      const coldMode = args.cold === true
       return withStoreLock(dataDir, () => {
-      const store = readStore(dataDir)
+      const store = coldMode ? readColdStore(dataDir) : readStore(dataDir)
       const host = hostSessionOf(exec)
       const hostCwd = host.cwd !== '' ? host.cwd : (config.cwd || process.cwd())
       // 召回也要拿到当前会话：pending 只发本会话的，回填也只能结自己的账。
@@ -341,24 +345,26 @@ export function buildTools(defineTool, config = {}) {
           activeSession = null
         }
       }
-      const sessionId = activeSession === null ? undefined : activeSession.sessionId
+      const sessionId = coldMode ? undefined : (activeSession === null ? undefined : activeSession.sessionId)
       // 回填（0.13.0）：召回时顺手把上一条 pending 结掉，模型不必为判定新开一次调用。
-      const verdictResults = Array.isArray(args.verdicts) && args.verdicts.length > 0
+      // cold 模式只读：不结账、不写盘（否则会把冷档子集当成整库写回去）。
+      const verdictResults = !coldMode && Array.isArray(args.verdicts) && args.verdicts.length > 0
         ? resolveVerdicts(store, args.verdicts, { sessionId, requireSession: config.autoBind !== false })
         : []
       // 技能优先：高确定技能命中时只返回技能本身，不再列具体经验。
       // 只拿还没全局注册的技能：注册过的交给 DSH 当普通技能用，经验库不再排序它
-      const skills = listSkills(dataDir, { onlyLocal: true })
+      // cold 模式不参与技能匹配：查冷档就是查冷档，别被技能正文盖掉。
+      const skills = coldMode ? [] : listSkills(dataDir, { onlyLocal: true })
       const pendingSkills = skills.filter((skill) => skill.meta.pendingCommit === true).length
-      const confidentHit = matchSkill(skills, String(args.intent || ''), { context: args.context, requireConfident: true })
-      const overallHit = matchSkill(skills, String(args.intent || ''), { context: args.context, requireConfident: false, minSimilarity: TRIAL_MIN_SIMILARITY })
+      const confidentHit = coldMode ? null : matchSkill(skills, String(args.intent || ''), { context: args.context, requireConfident: true })
+      const overallHit = coldMode ? null : matchSkill(skills, String(args.intent || ''), { context: args.context, requireConfident: false, minSimilarity: TRIAL_MIN_SIMILARITY })
       // 先算两种命中再决定用哪个：高确定命中可能只因为「候选池被置信过滤缩小」而赢，
       // 例如问页码时池里只剩 pptx-existing-deck-edit；此时 overall 的 pptx-page-number(0.525)
       // 明显更像，应该按「试用技能」给它，而不是错配给养熟的旧技能。
       const overallClearlyBetter = overallHit !== null
         && (confidentHit === null || (overallHit.skill.slug !== confidentHit.skill.slug && overallHit.score >= confidentHit.score))
       const picked = overallClearlyBetter ? { hit: overallHit, trial: true } : (confidentHit !== null ? { hit: confidentHit, trial: false } : (overallHit !== null ? { hit: overallHit, trial: true } : null))
-      const routing = args.all === true
+      const routing = coldMode || args.all === true
         ? 'off'
         : (config.routing === 'shadow' ? 'shadow' : config.routing === 'off' ? 'off' : 'on')
       let clusterId
@@ -370,13 +376,15 @@ export function buildTools(defineTool, config = {}) {
       const recallLimit = Math.max(1, Math.min(8, Math.trunc(Number(args.limit) || Number(config.recallLimitDefault) || 3)))
       // autoBind=false 是显式「不绑会话」模式（headless/脚本/运维）：发 recentAllSessions 拿全量。
       // 默认模式认不出会话时 recent 默认 fail-closed（store.js），绝不跨会话泄漏。
-      const result = rankExperiences(store, String(args.intent || ''), recallLimit, { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: config.recent !== false, recentAllSessions: config.autoBind === false, sessionId: sessionId || '' })
+      const result = rankExperiences(store, String(args.intent || ''), recallLimit, { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: !coldMode && config.recent !== false, recentAllSessions: config.autoBind === false, sessionId: coldMode ? '' : (sessionId || '') })
       // 相似度低于 0.20 且判 weak：不展示噪声候选（无关任务时避免「1 条沾边候选」被当推荐）。
       if (result.weak === true && Number(result.topSimilarity || 0) < 0.2) result.candidates = []
       result.pendingSkills = pendingSkills
-      // 待判定：随回执带出（≤2 条）。
-      const pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
-      if (verdictResults.some((item) => item.ok) || pendingOut.rows.length > 0 || pendingOut.skipped.length > 0) writeStore(dataDir, store)
+      // 待判定：随回执带出（≤2 条）。cold 模式不查待判定、更不写盘。
+      const pendingOut = coldMode
+        ? { rows: [], skipped: [] }
+        : pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
+      if (!coldMode && (verdictResults.some((item) => item.ok) || pendingOut.rows.length > 0 || pendingOut.skipped.length > 0)) writeStore(dataDir, store)
       const pending = config.pendingReceipt === false
         ? []
         : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item), edit: pendingEdit(item) }) }))
@@ -457,7 +465,7 @@ export function buildTools(defineTool, config = {}) {
         if (induction !== null) result.induction = induction
       }
       // 提取即强化（0.26.0）：只有调用方显式 mark 才记「主动提取」次数，读到不写、不污染排序。
-      if (args.mark === true) {
+      if (!coldMode && args.mark === true) {
         const recalledIds = new Set(result.candidates.flatMap((candidate) => (candidate.evidence || []).map((evidence) => evidence.id)))
         let marked = 0
         for (const row of store.experiences) {
@@ -478,6 +486,10 @@ export function buildTools(defineTool, config = {}) {
         if (typeof result.induction === 'string') payload.induction = result.induction
         if (Number(result.marked) > 0) payload.marked = Number(result.marked)
         payload.pendingSkills = pendingSkills
+        if (coldMode) {
+          payload.cold = true
+          payload.note = `冷档查询：只返回超出容量上限被下沉的老经验（默认召回不含它们）。${payload.note === undefined ? '' : payload.note}`
+        }
       }
       logUsage(dataDir, {
         tool: 'exp_recall',
@@ -486,6 +498,7 @@ export function buildTools(defineTool, config = {}) {
         neighbors: result.neighbor_count,
         hit: result.candidates.length > 0,
         mode: result.mode,
+        cold: coldMode,
         route: result.route && result.route.fallback === false ? result.route.name : '(fallback)',
         route_score: result.route ? result.route.score : null,
         limit: recallLimit,

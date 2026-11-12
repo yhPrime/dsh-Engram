@@ -20,6 +20,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 
+import { tokenize } from './kernel.js'
+
 /** manifest schema 版本（2 = 分片布局；1 = 旧的单文件 exp-lib.json）。 */
 export const SHARD_SCHEMA = 2
 /** 每类型定数桶数：调大只增加粒度与文件数，不改语义。 */
@@ -62,6 +64,15 @@ export const MANIFEST_MAX_BYTES = 128 * 1024
 export const CACHE_MAX_BYTES = 32 * 1024 * 1024
 /** manifest.pending 最多登记几条（提示段只需要最近几条）。 */
 export const PENDING_INDEX_LIMIT = 50
+/** manifest.recent 每会话最多几条 / 总共最多几条（G5）。 */
+export const RECENT_PER_SESSION = 5
+export const RECENT_LIMIT = 100
+/** manifest.stats 的体积上限（G6）。 */
+export const STATS_MAX_BYTES = 3 * 1024
+/** 墓碑保留天数（与 store.js 的 DEFAULT_TOMBSTONE_DAYS 同值；本文件不 import store.js 以免循环）。 */
+export const TOMBSTONE_DAYS = 30
+/** 压缩前备份目录（相对 dataDir）。 */
+export const COMPACT_BACKUP_DIR = '.locks'
 
 /** 文件数上界：1 manifest + maxTypes×K + 冷档(≤4 年) + legacy(1)。 */
 export function shardFileBudget(maxTypes = 24) {
@@ -141,6 +152,42 @@ export function readJsonFile(file, label) {
   return raw
 }
 
+/**
+ * 冷档登记规范化：`{years:[{year, count, bytes, files:[{file, count, bytes}]}]}`。
+ * 兼容两种落盘形状（早期扁平条目 / D5 的 files[] 分片条目），读侧不用关心写的是哪版。
+ */
+export function normalizeCold(raw) {
+  const source = raw !== null && typeof raw === 'object' && Array.isArray(raw.years) ? raw.years : []
+  const byYear = new Map()
+  const ensureYear = (year) => {
+    const key = Number(year) || 0
+    if (!byYear.has(key)) byYear.set(key, { year: key, count: 0, bytes: 0, files: [] })
+    return byYear.get(key)
+  }
+  for (const entry of source) {
+    if (entry === null || typeof entry !== 'object') continue
+    const year = Number(entry.year) || 0
+    if (Array.isArray(entry.files)) {
+      const group = ensureYear(year)
+      for (const file of entry.files) {
+        if (file === null || typeof file !== 'object' || typeof file.file !== 'string' || file.file === '') continue
+        group.files.push({ file: file.file, count: Number(file.count) || 0, bytes: Number(file.bytes) || 0 })
+      }
+      continue
+    }
+    if (typeof entry.file === 'string' && entry.file !== '') {
+      ensureYear(year).files.push({ file: entry.file, count: Number(entry.count) || 0, bytes: Number(entry.bytes) || 0 })
+    }
+  }
+  const years = [...byYear.values()].sort((left, right) => left.year - right.year)
+  for (const year of years) {
+    year.files.sort((left, right) => (left.file < right.file ? -1 : left.file > right.file ? 1 : 0))
+    year.count = year.files.reduce((sum, file) => sum + (Number(file.count) || 0), 0)
+    year.bytes = year.files.reduce((sum, file) => sum + (Number(file.bytes) || 0), 0)
+  }
+  return { years }
+}
+
 function normalizeManifest(raw) {
   return {
     schema: Number(raw.schema) || SHARD_SCHEMA,
@@ -151,7 +198,9 @@ function normalizeManifest(raw) {
       ? raw.buckets.filter((bucket) => bucket && typeof bucket === 'object' && typeof bucket.file === 'string' && bucket.file !== '')
       : [],
     pending: Array.isArray(raw.pending) ? raw.pending : [],
-    cold: raw.cold !== null && typeof raw.cold === 'object' && !Array.isArray(raw.cold) ? raw.cold : { years: [] },
+    recent: Array.isArray(raw.recent) ? raw.recent : [],
+    stats: raw.stats !== null && typeof raw.stats === 'object' && !Array.isArray(raw.stats) ? raw.stats : null,
+    cold: normalizeCold(raw.cold),
     ...(typeof raw.migratedFrom === 'string' && raw.migratedFrom !== '' ? { migratedFrom: raw.migratedFrom } : {}),
   }
 }
@@ -284,6 +333,16 @@ function latestTsOf(rows) {
   return latest
 }
 
+/** 分片内容指纹：增量写只重写指纹变了的文件（字节相等 ⇒ 内容相等）。 */
+export function contentHash(text) {
+  return createHash('sha1').update(String(text)).digest('hex')
+}
+
+/** 记录的分片文本（一行一条，JSON 转义内部换行，保证 Git 行级 diff/merge 可用）。 */
+export function bucketTextOf(rows) {
+  return `${rows.map((row) => JSON.stringify(row)).join('\n')}\n`
+}
+
 /**
  * 记录分桶（§4.3）：按 `record.typeId` 归类型，类型不存在或为系统兜底 → `ty_other`；
  * 桶号 = `hash(record.id) % K`。空桶不落文件。
@@ -344,13 +403,13 @@ export function hasShardFiles(dataDir) {
 }
 
 function scanCold(dataDir) {
-  const years = []
   let names = []
   try {
     names = fs.readdirSync(coldPath(dataDir)).filter((name) => COLD_NAME_RE.test(name)).sort()
   } catch {
     names = []
   }
+  const years = new Map()
   for (const name of names) {
     let text
     try {
@@ -358,14 +417,16 @@ function scanCold(dataDir) {
     } catch {
       continue
     }
-    years.push({
-      year: Number(COLD_NAME_RE.exec(name)[1]),
+    const year = Number(COLD_NAME_RE.exec(name)[1]) || 0
+    if (!years.has(year)) years.set(year, { year, count: 0, bytes: 0, files: [] })
+    const group = years.get(year)
+    group.files.push({
       file: `${COLD_DIR}/${name}`,
       count: text.split('\n').filter((line) => line.trim() !== '').length,
       bytes: Buffer.byteLength(text, 'utf8'),
     })
   }
-  return { years }
+  return normalizeCold({ years: [...years.values()] })
 }
 
 /**
@@ -446,6 +507,30 @@ export function shardsMismatch(dataDir, manifest) {
       return true
     }
   }
+  // 冷档也按字节核一遍（append-only，字节数是可靠指纹）。
+  const cold = normalizeCold(manifest.cold)
+  const coldNames = new Set()
+  try {
+    for (const name of fs.readdirSync(coldPath(dataDir))) {
+      if (COLD_NAME_RE.test(name)) coldNames.add(name)
+    }
+  } catch {
+    coldNames.clear()
+  }
+  let declaredCold = 0
+  for (const year of cold.years) {
+    for (const file of year.files) {
+      declaredCold += 1
+      const name = path.basename(file.file)
+      if (!coldNames.has(name)) return true
+      try {
+        if (Number(file.bytes) !== fs.statSync(path.join(coldPath(dataDir), name)).size) return true
+      } catch {
+        return true
+      }
+    }
+  }
+  if (declaredCold !== coldNames.size) return true
   return false
 }
 
@@ -514,6 +599,103 @@ function pendingEntries(store) {
   }))
 }
 
+/** 最近写入（G5）：每会话 ≤5、总计 ≤100；只收有 sessionId 的行。
+ *  每条带 `typeId`：P3 的 recent 段要按 `{id, typeId}` 定向取行（G2），缺它就只能扫全部分片。 */
+export function recentEntries(store, options = {}) {
+  const perSession = Math.max(1, Math.trunc(Number(options.perSession) || RECENT_PER_SESSION))
+  const limit = Math.max(1, Math.trunc(Number(options.limit) || RECENT_LIMIT))
+  const groups = new Map()
+  for (const row of Array.isArray(store && store.experiences) ? store.experiences : []) {
+    if (row === null || typeof row !== 'object') continue
+    const sessionId = typeof row.sessionId === 'string' ? row.sessionId : ''
+    if (sessionId === '') continue
+    const at = String(row.lastSeenAt || row.ts || row.registeredAt || '')
+    if (!groups.has(sessionId)) groups.set(sessionId, [])
+    groups.get(sessionId).push({
+      sessionId,
+      id: String(row.id || ''),
+      typeId: String(row.typeId || 'ty_other'),
+      intent: String(row.intent || '').slice(0, 80),
+      at,
+    })
+  }
+  const out = []
+  for (const list of groups.values()) {
+    list.sort((left, right) => right.at.localeCompare(left.at))
+    out.push(...list.slice(0, perSession))
+  }
+  out.sort((left, right) => right.at.localeCompare(left.at))
+  return out.slice(0, limit)
+}
+
+/**
+ * manifest.stats（G6）：控制台概览只读这里，不必加载全量经验。
+ * 口径与 store.js 的 statsOf 一致（`deleted_at` 优先，其次 superseded_by / retired_at）。
+ *
+ * `byType[typeId].visible` 是**行数**；`tasksByType[typeId]` 是**按 taskId 去重的任务数**
+ * （多步任务 kind=step 同一个 taskId 只算一次）——`exp_type list` 的 count 用后者，
+ * 两者不可互推，缺了 multi-step 就会对不上（P3-B 实测）。
+ */
+export function statsEntries(store) {
+  const rows = Array.isArray(store && store.experiences) ? store.experiences : []
+  const stats = { all: 0, visible: 0, deleted: 0, superseded: 0, retired: 0, byType: {}, tasksByType: {}, topEntities: [] }
+  const entities = new Map()
+  const taskSeen = new Map()
+  for (const row of rows) {
+    if (row === null || typeof row !== 'object') continue
+    stats.all += 1
+    const deleted = Boolean(row.deleted_at)
+    const superseded = Boolean(row.superseded_by)
+    const retired = Boolean(row.retired_at)
+    if (deleted) stats.deleted += 1
+    if (superseded) stats.superseded += 1
+    if (retired) stats.retired += 1
+    const visible = !deleted && !superseded && !retired
+    if (visible) stats.visible += 1
+    const typeId = String(row.typeId || 'ty_other')
+    if (stats.byType[typeId] === undefined) stats.byType[typeId] = { count: 0, visible: 0 }
+    stats.byType[typeId].count += 1
+    if (visible) {
+      stats.byType[typeId].visible += 1
+      if (!taskSeen.has(typeId)) taskSeen.set(typeId, new Set())
+      taskSeen.get(typeId).add(String(row.taskId || row.id || ''))
+      for (const token of new Set(tokenize(String(row.intent || '')))) {
+        if (String(token).length >= 2) entities.set(token, (entities.get(token) || 0) + 1)
+      }
+    }
+  }
+  for (const [typeId, seen] of taskSeen) stats.tasksByType[typeId] = seen.size
+  stats.topEntities = [...entities.entries()]
+    .sort((left, right) => right[1] - left[1] || (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))
+    .slice(0, 8)
+    .map(([entity, count]) => ({ entity, count }))
+  return downsampleStats(stats)
+}
+
+/** stats 超过 3 KiB 就逐级降采样（先砍 topEntities、再砍零可见类型），总量口径不动。 */
+function downsampleStats(stats) {
+  const sizeOf = () => Buffer.byteLength(JSON.stringify(stats), 'utf8')
+  if (sizeOf() <= STATS_MAX_BYTES) return stats
+  for (const limit of [4, 0]) {
+    stats.topEntities = stats.topEntities.slice(0, limit)
+    if (sizeOf() <= STATS_MAX_BYTES) return stats
+  }
+  const compactByType = {}
+  const compactTasks = {}
+  for (const [typeId, entry] of Object.entries(stats.byType)) {
+    if ((Number(entry.visible) || 0) > 0) {
+      compactByType[typeId] = entry
+      if (stats.tasksByType[typeId] !== undefined) compactTasks[typeId] = stats.tasksByType[typeId]
+    }
+  }
+  stats.byType = compactByType
+  stats.tasksByType = compactTasks
+  if (sizeOf() <= STATS_MAX_BYTES) return stats
+  stats.byType = {}
+  stats.tasksByType = {}
+  return stats
+}
+
 /** manifest 超上限就降采样签名（不涨文件、不丢记录）。 */
 function downsampleManifest(manifest) {
   let text = `${JSON.stringify(manifest, null, 2)}\n`
@@ -545,6 +727,9 @@ function downsampleManifest(manifest) {
 
 export function buildManifest(store, buckets, previous = null, options = {}) {
   const types = Array.isArray(store && store.types) ? store.types.filter((type) => type && typeof type === 'object') : []
+  const previousCold = previous !== null && previous !== undefined && previous.cold !== null && previous.cold !== undefined
+    ? previous.cold
+    : options.cold
   // 故意不写 updated_at（D1，2026-11-12）：manifest 每次记录都会重写，
   // 时间戳是纯噪音，而且正是 Git 冲突里最容易被两边都改的一行。
   const manifest = {
@@ -554,9 +739,9 @@ export function buildManifest(store, buckets, previous = null, options = {}) {
     clusters: manifestClusters(store, previous),
     buckets: Array.isArray(buckets) ? buckets : [],
     pending: pendingEntries(store),
-    cold: previous !== null && previous !== undefined && previous.cold !== null && typeof previous.cold === 'object'
-      ? previous.cold
-      : { years: [] },
+    recent: Array.isArray(options.recent) ? options.recent : recentEntries(store),
+    stats: options.stats !== undefined && options.stats !== null ? options.stats : statsEntries(store),
+    cold: normalizeCold(previousCold),
   }
   const migratedFrom = options.migratedFrom
     || (previous !== null && previous !== undefined && typeof previous.migratedFrom === 'string' ? previous.migratedFrom : '')
@@ -574,7 +759,9 @@ export function writeManifest(dataDir, manifest) {
 
 /**
  * 把整个 store 落成「分片 + manifest」。
- * 顺序固定：先写全部分片，最后写 manifest；manifest 是唯一入口，读者看到它就说明数据齐了。
+ *
+ * 增量（P2）：按内容指纹比对——指纹没变的分片**一个字节都不碰**（mtime 不变），
+ * 只有变更类型的分片被重写。顺序固定：先写全部分片，最后写 manifest。
  * @returns {object} 写出的 manifest
  */
 export function writeShards(dataDir, store, previousManifest = null, options = {}) {
@@ -591,18 +778,30 @@ export function writeShards(dataDir, store, previousManifest = null, options = {
     || left.index - right.index
     || (left.rel < right.rel ? -1 : left.rel > right.rel ? 1 : 0)
   ))
+  const previousByName = new Map()
+  if (previousManifest !== null && previousManifest !== undefined && Array.isArray(previousManifest.buckets)) {
+    for (const bucket of previousManifest.buckets) {
+      const name = path.basename(String(bucket.file || ''))
+      if (name !== '') previousByName.set(name, bucket)
+    }
+  }
   const entries = []
   const keepNames = new Set()
   for (const group of files) {
-    const text = `${group.rows.map((row) => JSON.stringify(row)).join('\n')}\n`
-    writeFileAtomic(path.join(dir, group.rel), text)
-    keepNames.add(path.basename(group.rel))
+    const name = path.basename(group.rel)
+    const text = bucketTextOf(group.rows)
+    const hash = contentHash(text)
+    const before = previousByName.get(name)
+    const unchanged = before !== undefined && before.hash === hash
+    if (!unchanged) writeFileAtomic(path.join(dir, group.rel), text)
+    keepNames.add(name)
     entries.push({
       file: group.rel,
       typeId: group.typeId,
       count: group.rows.length,
       bytes: Buffer.byteLength(text, 'utf8'),
       latestTs: latestTsOf(group.rows),
+      hash,
     })
   }
   removeStaleBuckets(dirBuckets, keepNames)
@@ -610,6 +809,498 @@ export function writeShards(dataDir, store, previousManifest = null, options = {
   const manifest = buildManifest(store, entries, previousManifest, options)
   writeManifest(dir, manifest)
   return manifest
+}
+
+/** 读一个分片文件成记录数组；文件不存在返回 null，损坏抛错。 */
+function readBucketRows(file, label) {
+  let text
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error && error.code === 'ENOENT') return null
+    throw new Error(`经验库分片读取失败：${label}：${error && error.message ? error.message : error}`)
+  }
+  const rows = []
+  const lines = text.split('\n')
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (line.trim() === '') continue
+    let row
+    try {
+      row = JSON.parse(line)
+    } catch {
+      throw new Error(`经验库分片损坏：${label} 第 ${index + 1} 行不是合法 JSON`)
+    }
+    if (row === null || typeof row !== 'object' || Array.isArray(row)) {
+      throw new Error(`经验库分片损坏：${label} 第 ${index + 1} 行不是对象`)
+    }
+    rows.push(row)
+  }
+  return rows
+}
+
+function coldLetterOf(index) {
+  let value = Math.max(0, Math.trunc(Number(index) || 0))
+  let letters = ''
+  do {
+    letters = String.fromCharCode(97 + (value % 26)) + letters
+    value = Math.floor(value / 26) - 1
+  } while (value >= 0)
+  return letters
+}
+
+/**
+ * 读冷档记录（G3）：`options.years` 给了就只读那几个年份；`manifest.cold` 是登记表。
+ * 冷档默认不参与召回、不进关系图/簇统计——调用方（`exp_recall cold:true`）显式来取。
+ */
+export function readColdRecords(dataDir, manifest, options = {}) {
+  const dir = String(dataDir || '')
+  const cold = normalizeCold(manifest === null || manifest === undefined ? null : manifest.cold)
+  const years = Array.isArray(options.years) && options.years.length > 0
+    ? new Set(options.years.map((year) => Number(year) || 0))
+    : null
+  const rows = []
+  for (const year of cold.years) {
+    if (years !== null && !years.has(Number(year.year))) continue
+    for (const file of year.files) {
+      const absolute = resolveBucketPath(dir, file.file)
+      const loaded = readBucketRows(absolute, file.file)
+      if (loaded === null) continue
+      rows.push(...loaded)
+    }
+  }
+  return rows
+}
+
+/**
+ * 往冷档追加（D2/D5）：`cold/<year>-<a|b|…>.jsonl`，一年一档、单片 ≤ `COLD_MAX_BYTES`，
+ * 超了按字母**新开一片**（不合并——合并不会变小）。
+ * 每片登记 `{file, count, bytes}`；返回的 `appends` 用于失败回滚（truncate 回原大小）。
+ */
+export function appendColdRecords(dataDir, cold, records, options = {}) {
+  const dir = String(dataDir || '')
+  const current = normalizeCold(cold)
+  const appends = []
+  const list = Array.isArray(records) ? records.filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row)) : []
+  if (list.length === 0) return { cold: current, appends }
+  const maxBytes = Number.isFinite(Number(options.coldMaxBytes)) ? Number(options.coldMaxBytes) : COLD_MAX_BYTES
+  const byYear = new Map()
+  for (const row of list) {
+    const ts = String(row.lastSeenAt || row.ts || row.registeredAt || '')
+    const parsed = Date.parse(ts)
+    const year = Number.isFinite(parsed) ? new Date(parsed).getUTCFullYear() : new Date().getUTCFullYear()
+    if (!byYear.has(year)) byYear.set(year, [])
+    byYear.get(year).push(row)
+  }
+  fs.mkdirSync(coldPath(dir), { recursive: true })
+  for (const [year, rows] of [...byYear.entries()].sort((left, right) => left[0] - right[0])) {
+    const group = current.years.find((item) => Number(item.year) === year) || (() => {
+      const created = { year, count: 0, bytes: 0, files: [] }
+      current.years.push(created)
+      current.years.sort((left, right) => left.year - right.year)
+      return created
+    })()
+    const newColdFile = () => {
+      const entry = { file: `${COLD_DIR}/${year}-${coldLetterOf(group.files.length)}.jsonl`, count: 0, bytes: 0 }
+      group.files.push(entry)
+      return entry
+    }
+    let target = group.files[group.files.length - 1] || newColdFile()
+    let pending = []
+    let pendingBytes = 0
+    const flush = () => {
+      if (pending.length === 0) return
+      const text = bucketTextOf(pending)
+      const bytes = Buffer.byteLength(text, 'utf8')
+      const absolute = path.join(dir, target.file)
+      let bytesBefore = 0
+      try {
+        bytesBefore = fs.statSync(absolute).size
+      } catch {
+        bytesBefore = 0
+      }
+      fs.appendFileSync(absolute, text, 'utf8')
+      target.count = (Number(target.count) || 0) + pending.length
+      target.bytes = bytesBefore + bytes
+      appends.push({ file: target.file, bytesBefore, bytes, rows: pending.length })
+      pending = []
+      pendingBytes = 0
+    }
+    for (const row of rows) {
+      const lineBytes = Buffer.byteLength(JSON.stringify(row), 'utf8') + 1
+      if (pending.length === 0) {
+        // 当前片已有内容且这条放不下 → 按字母新开一片（单片上限靠这里守住）
+        if ((Number(target.bytes) || 0) > 0 && (Number(target.bytes) || 0) + lineBytes > maxBytes) target = newColdFile()
+      } else if ((Number(target.bytes) || 0) + pendingBytes + lineBytes > maxBytes) {
+        flush()
+        target = newColdFile()
+      }
+      pending.push(row)
+      pendingBytes += lineBytes
+    }
+    flush()
+  }
+  for (const year of current.years) {
+    year.count = year.files.reduce((sum, file) => sum + (Number(file.count) || 0), 0)
+    year.bytes = year.files.reduce((sum, file) => sum + (Number(file.bytes) || 0), 0)
+  }
+  return { cold: normalizeCold(current), appends }
+}
+
+/** 压缩失败回滚：把追加进冷档的内容截掉（append-only，截回原大小即可）。 */
+function rollbackColdAppends(dir, appends) {
+  for (const item of [...(Array.isArray(appends) ? appends : [])].reverse()) {
+    const absolute = path.join(dir, item.file)
+    try {
+      if (Number(item.bytesBefore) <= 0) fs.unlinkSync(absolute)
+      else fs.truncateSync(absolute, Number(item.bytesBefore))
+    } catch {
+      // 回滚失败只能留在日志里；数据仍在备份里
+    }
+  }
+}
+
+/**
+ * 只读指定类型的分片（G1，P3 的省读入口）：`typeIds` 为空表示全部。
+ * @returns {{records: object[], files: string[]}}
+ */
+export function readShardRecordsOfTypes(dataDir, manifest, typeIds = []) {
+  if (manifest === null || manifest === undefined) throw new Error('readShardRecordsOfTypes 需要 manifest')
+  const wanted = new Set((Array.isArray(typeIds) ? typeIds : [typeIds]).map(String).filter((id) => id !== ''))
+  const files = []
+  const records = []
+  for (const bucket of manifest.buckets) {
+    if (wanted.size > 0 && !wanted.has(String(bucket.typeId))) continue
+    files.push(bucket.file)
+    const rows = readBucketRows(resolveBucketPath(dataDir, bucket.file), bucket.file)
+    if (rows === null) continue
+    records.push(...rows)
+  }
+  return { records, files }
+}
+
+/**
+ * 按 id 定向取记录（G2）：`refs: [{id, typeId}]`，按 `hash(id) % K` 只读命中的那几个分片。
+ * 返回顺序与 refs 一致；不存在的 id 直接跳过（调用方自己判）。
+ */
+export function readRecordsByIds(dataDir, manifest, refs = []) {
+  if (manifest === null || manifest === undefined) throw new Error('readRecordsByIds 需要 manifest')
+  const knownTypes = new Set((Array.isArray(manifest.types) ? manifest.types : []).map((type) => String(type && type.id)))
+  const byFile = new Map()
+  const order = []
+  for (const ref of Array.isArray(refs) ? refs : []) {
+    if (ref === null || typeof ref !== 'object') continue
+    const id = String(ref.id === undefined || ref.id === null ? '' : ref.id)
+    if (id === '') continue
+    const rawTypeId = String(ref.typeId || '')
+    const typeId = knownTypes.has(rawTypeId) ? rawTypeId : 'ty_other'
+    const file = shardRelPath(typeId, shardBucketIndex(id))
+    if (!byFile.has(file)) byFile.set(file, [])
+    byFile.get(file).push(id)
+    order.push({ id, file })
+  }
+  const found = new Map()
+  for (const file of byFile.keys()) {
+    const rows = readBucketRows(resolveBucketPath(dataDir, file), file)
+    if (rows === null) continue
+    for (const row of rows) {
+      if (row && typeof row === 'object' && !Array.isArray(row)) found.set(String(row.id), row)
+    }
+  }
+  const out = []
+  for (const item of order) {
+    const row = found.get(item.id)
+    if (row !== undefined) out.push(row)
+  }
+  return out
+}
+
+/**
+ * 局部写（G4，P2 增量写与 P3 省写的共同内核）：**只替换 `touchedTypeIds` 的分桶**，
+ * 其它类型的文件一个字节都不碰（mtime 不变），最后写 manifest。
+ *
+ * 调用方必须保证 `rowsByType` 是那些类型的**完整行集合**（不是增量 diff，**也不是只有可见行**）——
+ * 墓碑 / superseded / retired 行也要带上：漏了它们等于把它们物理删掉，压缩的清理规则与
+ * `exp_type` 的计数都会跟着失真。这个函数按类型整体替换，漏传的行会被当成删除。
+ * **反之，任何 partial store 都不许交给 `store.writeStore()`**——那是全量重写，会把其它类型删掉。
+ *
+ * @param {object} payload
+ * @param {string[]} payload.touchedTypeIds
+ * @param {Record<string, object[]>} payload.rowsByType
+ * @param {object[]} [payload.types] 新类型目录（不传保留）
+ * @param {object[]} [payload.clusters] 新簇缓存（不传保留）
+ * @param {object[]} [payload.pending] / [payload.recent] / [payload.stats]（不传保留）
+ */
+export function writeTypeShards(dataDir, manifest, payload = {}) {
+  if (manifest === null || manifest === undefined) throw new Error('writeTypeShards 需要 manifest（先 readManifest）')
+  const dir = String(dataDir || '')
+  if (dir === '') throw new Error('writeTypeShards 需要 dataDir（.exp 根目录）')
+  const touched = [...new Set((Array.isArray(payload.touchedTypeIds) ? payload.touchedTypeIds : []).map(String))]
+  if (touched.length === 0) return manifest
+  const rowsByType = payload.rowsByType !== null && typeof payload.rowsByType === 'object' ? payload.rowsByType : {}
+  for (const typeId of Object.keys(rowsByType)) {
+    if (!touched.includes(String(typeId))) {
+      throw new Error(`writeTypeShards：rowsByType 里的类型 ${typeId} 不在 touchedTypeIds 里（局部写不许碰没声明的类型）`)
+    }
+  }
+  const dirBuckets = bucketsPath(dir)
+  fs.mkdirSync(dirBuckets, { recursive: true })
+  const previousByName = new Map()
+  for (const bucket of manifest.buckets) {
+    const name = path.basename(String(bucket.file || ''))
+    if (name !== '') previousByName.set(name, bucket)
+  }
+  const untouched = manifest.buckets.filter((bucket) => !touched.includes(String(bucket.typeId)))
+  const keepNames = new Set(untouched.map((bucket) => path.basename(bucket.file)))
+  const written = []
+  for (const typeId of touched) {
+    const rows = Array.isArray(rowsByType[typeId])
+      ? rowsByType[typeId].filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row))
+      : []
+    const groups = new Map()
+    for (const row of rows) {
+      const index = shardBucketIndex(row.id)
+      if (!groups.has(index)) groups.set(index, [])
+      groups.get(index).push(row)
+    }
+    for (const [index, groupRows] of [...groups.entries()].sort((left, right) => left[0] - right[0])) {
+      const rel = shardRelPath(typeId, index)
+      const name = path.basename(rel)
+      const text = bucketTextOf(groupRows)
+      const hash = contentHash(text)
+      const before = previousByName.get(name)
+      // 指纹一样就不写：这是「写局部性」的来源（别的类型、甚至本类型的未变桶都不碰）。
+      if (before === undefined || before.hash !== hash) writeFileAtomic(path.join(dirBuckets, name), text)
+      keepNames.add(name)
+      written.push({
+        file: rel,
+        typeId,
+        count: groupRows.length,
+        bytes: Buffer.byteLength(text, 'utf8'),
+        latestTs: latestTsOf(groupRows),
+        hash,
+      })
+    }
+  }
+  // 被 touched 的类型里，本次没有产出的旧分片要删掉（该类型清空 / 桶号变了的残留）
+  for (const bucket of manifest.buckets) {
+    if (!touched.includes(String(bucket.typeId))) continue
+    const name = path.basename(bucket.file)
+    if (keepNames.has(name)) continue
+    try {
+      fs.unlinkSync(path.join(dirBuckets, name))
+    } catch {
+      // 已经不在了
+    }
+  }
+  cleanupStaleTemps(dirBuckets)
+  const nextTypes = Array.isArray(payload.types) ? payload.types.map((type) => ({ ...type })) : manifest.types
+  const typeOrder = new Map((Array.isArray(nextTypes) ? nextTypes : []).map((type, index) => [String(type && type.id), index]))
+  const next = {
+    ...manifest,
+    types: nextTypes,
+    clusters: Array.isArray(payload.clusters) ? payload.clusters : manifest.clusters,
+    buckets: [...untouched, ...written].sort((left, right) => (
+      (typeOrder.get(String(left.typeId)) ?? Number.MAX_SAFE_INTEGER) - (typeOrder.get(String(right.typeId)) ?? Number.MAX_SAFE_INTEGER)
+      || (left.file < right.file ? -1 : left.file > right.file ? 1 : 0)
+    )),
+    ...(Array.isArray(payload.pending) ? { pending: payload.pending } : {}),
+    ...(Array.isArray(payload.recent) ? { recent: payload.recent } : {}),
+    ...(payload.stats !== undefined && payload.stats !== null ? { stats: payload.stats } : {}),
+    ...(payload.cold !== undefined && payload.cold !== null ? { cold: normalizeCold(payload.cold) } : {}),
+  }
+  // 先写数据、后写 manifest（manifest 是唯一入口）。
+  writeManifest(dir, next)
+  return next
+}
+
+/** 容量闸（D4）：单桶 / 热档总字节 / 全库可见条数，取先到。 */
+export function compactionNeeded(dataDir, manifest, options = {}) {
+  if (manifest === null || manifest === undefined) return { needed: false, reason: 'no-manifest' }
+  const maxBucketBytes = Number.isFinite(Number(options.maxBucketBytes)) ? Number(options.maxBucketBytes) : MAX_BUCKET_BYTES
+  const hotMaxBytes = Number.isFinite(Number(options.hotMaxBytes)) ? Number(options.hotMaxBytes) : HOT_MAX_BYTES
+  const nMax = Number.isFinite(Number(options.nMax)) ? Number(options.nMax) : N_MAX
+  let hotBytes = 0
+  let largest = null
+  for (const bucket of manifest.buckets) {
+    const bytes = Number(bucket.bytes) || 0
+    hotBytes += bytes
+    if (largest === null || bytes > (Number(largest.bytes) || 0)) largest = bucket
+  }
+  if (largest !== null && (Number(largest.bytes) || 0) > maxBucketBytes) {
+    return { needed: true, reason: 'bucket-bytes', bucket: largest, hotBytes }
+  }
+  if (hotBytes > hotMaxBytes) return { needed: true, reason: 'hot-bytes', bucket: largest, hotBytes }
+  const visible = manifest.stats !== null && manifest.stats !== undefined && Number.isFinite(Number(manifest.stats.visible))
+    ? Number(manifest.stats.visible)
+    : manifest.buckets.reduce((sum, bucket) => sum + (Number(bucket.count) || 0), 0)
+  if (visible > nMax) return { needed: true, reason: 'count', bucket: largest, hotBytes, visible }
+  return { needed: false, hotBytes, bucket: largest }
+}
+
+/**
+ * 压缩单个桶（§4.4）：
+ *  1. 物理清掉过期墓碑(30 天) / 被取代 / 已退休的行（它们本来就不参与召回）；
+ *  2. 仍超目标水位 → 按 G 升序 → hits 升序 → lastSeenAt 升序（**最差先走**，§4.5 的样例就是最差先走）
+ *     把尾部整条下沉到冷档，直到剩余 ≤ `targetBytes`；
+ *  3. 守恒：清掉 + 下沉 + 剩余 = 原条数，且实际追加行数 = 下沉条数；不成立就回滚。
+ * 备份目标桶到 `.locks/compact-<ts>.bak`；返回的 `removedIds` 供调用方重建 manifest 统计。
+ */
+export function compactBucket(dataDir, manifest, bucket, options = {}) {
+  const dir = String(dataDir || '')
+  if (manifest === null || manifest === undefined) throw new Error('compactBucket 需要 manifest')
+  if (bucket === null || bucket === undefined || typeof bucket.file !== 'string') throw new Error('compactBucket 需要 bucket 登记（manifest.buckets[] 的一项）')
+  const file = path.join(dir, bucket.file)
+  const loaded = readBucketRows(file, bucket.file)
+  if (loaded === null) return { changed: false, reason: 'missing', removedIds: [] }
+  const rows = loaded
+  if (rows.length === 0) return { changed: false, reason: 'empty', removedIds: [] }
+  const nowMs = options.now instanceof Date ? options.now.getTime() : (Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now())
+  const tombstoneDays = Number.isFinite(Number(options.tombstoneDays)) ? Number(options.tombstoneDays) : TOMBSTONE_DAYS
+  const maxBucketBytes = Number.isFinite(Number(options.maxBucketBytes)) ? Number(options.maxBucketBytes) : MAX_BUCKET_BYTES
+  const ratio = Number.isFinite(Number(options.compactRatio)) ? Number(options.compactRatio) : COMPACT_TARGET_RATIO
+  const fallbackTarget = Math.trunc(maxBucketBytes * ratio)
+  const targetBytes = Number.isFinite(Number(options.targetBytes)) ? Math.max(0, Math.trunc(Number(options.targetBytes))) : fallbackTarget
+  const keep = []
+  const purged = []
+  for (const row of rows) {
+    const deletedAt = Date.parse(String(row.deleted_at || ''))
+    const expiredTombstone = Boolean(row.deleted_at) && Number.isFinite(deletedAt) && nowMs - deletedAt >= tombstoneDays * 86400000
+    if (expiredTombstone || row.superseded_by || row.retired_at) purged.push(row)
+    else keep.push(row)
+  }
+  const byWorst = [...keep].sort((left, right) => (
+    (Number(left.G) || 0) - (Number(right.G) || 0)
+    || (Number(left.hits) || 1) - (Number(right.hits) || 1)
+    || String(left.lastSeenAt || left.ts || '').localeCompare(String(right.lastSeenAt || right.ts || ''))
+  ))
+  const rowBytesById = new Map()
+  for (const row of keep) rowBytesById.set(row, Buffer.byteLength(JSON.stringify(row), 'utf8') + 1)
+  let remainingBytes = keep.reduce((sum, row) => sum + rowBytesById.get(row), 0)
+  const sunk = []
+  const sunkSet = new Set()
+  for (const row of byWorst) {
+    if (remainingBytes <= targetBytes) break
+    sunkSet.add(row)
+    sunk.push(row)
+    remainingBytes -= rowBytesById.get(row)
+  }
+  const remaining = keep.filter((row) => !sunkSet.has(row))
+  // 守恒（先算后写）：清掉 + 下沉 + 剩余 = 原有条数
+  if (purged.length + sunk.length + remaining.length !== rows.length) {
+    return { changed: false, reason: 'conservation', removedIds: [] }
+  }
+  if (purged.length === 0 && sunk.length === 0) return { changed: false, reason: 'nothing-to-do', removedIds: [] }
+
+  // 压缩前备份（计划书 §9）：备份放 .locks/，失败就中止——没有备份不许动数据。
+  const backupDir = path.join(dir, COMPACT_BACKUP_DIR)
+  fs.mkdirSync(backupDir, { recursive: true })
+  const stamp = new Date(nowMs).toISOString().replace(/[:.]/g, '-')
+  const backup = path.join(backupDir, `compact-${stamp}-${path.basename(bucket.file)}.bak`)
+  try {
+    fs.copyFileSync(file, backup)
+  } catch (error) {
+    throw new Error(`压缩前备份失败（已中止，数据未动）：${error && error.message ? error.message : error}`)
+  }
+
+  const coldResult = sunk.length > 0
+    ? appendColdRecords(dir, manifest.cold, sunk, options)
+    : { cold: normalizeCold(manifest.cold), appends: [] }
+  try {
+    if (remaining.length === 0) {
+      fs.unlinkSync(file)
+    } else {
+      writeFileAtomic(file, bucketTextOf(remaining))
+    }
+  } catch (error) {
+    rollbackColdAppends(dir, coldResult.appends)
+    try {
+      fs.copyFileSync(backup, file)
+    } catch {
+      // 备份还在 .locks/ 里
+    }
+    throw error
+  }
+  const appended = coldResult.appends.reduce((sum, item) => sum + (Number(item.rows) || 0), 0)
+  if (appended !== sunk.length) {
+    rollbackColdAppends(dir, coldResult.appends)
+    try {
+      fs.copyFileSync(backup, file)
+    } catch {
+      // 同上
+    }
+    throw new Error(`压缩守恒校验失败：应下沉 ${sunk.length} 条，实际追加 ${appended} 条（已回滚）`)
+  }
+  const remainingText = remaining.length === 0 ? '' : bucketTextOf(remaining)
+  return {
+    changed: true,
+    purged: purged.length,
+    purgedRows: purged,
+    sunk,
+    sunkCount: sunk.length,
+    remainingCount: remaining.length,
+    remainingBytes: Buffer.byteLength(remainingText, 'utf8'),
+    latestTs: latestTsOf(remaining),
+    hash: contentHash(remainingText),
+    cold: coldResult.cold,
+    backup,
+    removedIds: [...purged, ...sunk].map((row) => String(row.id)),
+  }
+}
+
+/**
+ * 容量治理（D4）：反复压缩「当前最大的分片」，直到三闸都不超（或压不动了）。
+ * **不写 manifest**——调用方（writeStore）拿到新 buckets/cold 后统一写一次，
+ * 同时用 `removedIds` 把 manifest.stats/recent 重建准确。
+ * @returns {{manifest: object, removedIds: string[], compacted: Array<{file: string, reason: string, purged: number, sunk: number, remaining: number}>}}
+ */
+export function compactStore(dataDir, manifest, options = {}) {
+  const removedIds = []
+  const compacted = []
+  if (manifest === null || manifest === undefined) return { manifest, removedIds, compacted }
+  let current = manifest
+  const maxRounds = Math.max(1, Math.min(64, Math.trunc(Number(options.maxRounds) || 8)))
+  for (let round = 0; round < maxRounds; round += 1) {
+    const need = compactionNeeded(dataDir, current, options)
+    if (!need.needed || need.bucket === undefined || need.bucket === null) break
+    const bucketBytes = Number(need.bucket.bytes) || 0
+    let targetBytes = options.targetBytes
+    if (need.reason === 'hot-bytes') {
+      const overflow = Math.max(1, (Number(need.hotBytes) || 0) - (Number(options.hotMaxBytes) || HOT_MAX_BYTES))
+      // 至少要把溢出量从当前最大桶里挪走，否则「压了但总量没降」会变成死循环。
+      const fallbackTarget = Math.trunc((Number(options.maxBucketBytes) || MAX_BUCKET_BYTES) * (Number(options.compactRatio) || COMPACT_TARGET_RATIO))
+      targetBytes = Math.max(0, Math.min(fallbackTarget, bucketBytes - overflow))
+      if (targetBytes >= bucketBytes) break
+    }
+    const result = compactBucket(dataDir, current, need.bucket, { ...options, targetBytes })
+    if (result === null || result.changed !== true) break
+    removedIds.push(...result.removedIds)
+    const entries = []
+    for (const bucket of current.buckets) {
+      if (bucket.file !== need.bucket.file) {
+        entries.push(bucket)
+        continue
+      }
+      if (result.remainingCount > 0) {
+        entries.push({
+          ...bucket,
+          count: result.remainingCount,
+          bytes: result.remainingBytes,
+          latestTs: result.latestTs,
+          hash: result.hash,
+        })
+      }
+    }
+    current = { ...current, buckets: entries, cold: result.cold }
+    compacted.push({
+      file: need.bucket.file,
+      reason: need.reason,
+      purged: result.purged,
+      sunk: result.sunkCount,
+      remaining: result.remainingCount,
+    })
+  }
+  return { manifest: current, removedIds, compacted }
 }
 
 function renameWithRetry(from, to) {
@@ -740,6 +1431,9 @@ function fileSizeOf(file) {
  *
  * `updatedAt` 恒为 `null`：D1（2026-11-12）起 manifest 不写 `updated_at`（时间戳是冲突噪音），
  * 这里不编一个假时间；要时间请看文件 mtime。
+ *
+ * **只统计分片布局**（manifest + buckets + cold + legacy）：迁移前的单文件 `exp-lib.json`
+ * 不是这里的一项，需要的话由调用方自行计入（engine 就是这么补的）。
  */
 export function storageUsage(dataDir) {
   const dir = String(dataDir || '')
