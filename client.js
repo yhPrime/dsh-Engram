@@ -2852,7 +2852,7 @@ window.__ModuleLoader__.load({
     }
     const GRAPH_SOLIDS = buildGraphSolids()
     const GRAPH_SOLID_FOR_KIND = { root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra' }
-    const GRAPH_SUN_DEFAULT = { hot: '#fff8e3', glow: '#ffedc2', ray: '#fffdf6', core: '#ffffff' }
+    const GRAPH_SUN_DEFAULT = { hot: '#fffaf0', glow: '#fff7e4', ray: '#fffefa', core: '#ffffff' }
     const GRAPH_SUN_UNIVERSE = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }
     const GRAPH_SUN = GRAPH_SUN_DEFAULT
     const GRAPH_POLY_BUDGET = 80
