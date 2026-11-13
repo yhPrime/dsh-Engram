@@ -3624,6 +3624,7 @@ window.__ModuleLoader__.load({
         let width = 0
         let height = 0
         let dpr = 1
+        let lastFullscreen = document.fullscreenElement !== null
         let raf = 0
         let last = performance.now()
         let lastInteraction = performance.now()
@@ -3643,6 +3644,8 @@ window.__ModuleLoader__.load({
         }
         const rand = (text) => (hash(text) % 100000) / 100000
         const resize = () => {
+          const oldWidth = width
+          const oldHeight = height
           const rect = canvas.getBoundingClientRect()
           width = Math.max(320, rect.width)
           height = Math.max(320, rect.height)
@@ -3650,6 +3653,19 @@ window.__ModuleLoader__.load({
           canvas.width = Math.round(width * dpr)
           canvas.height = Math.round(height * dpr)
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const fullscreen = document.fullscreenElement !== null
+          if (oldWidth > 0 && oldHeight > 0 && fullscreen !== lastFullscreen) {
+            // 进出全屏时按视口比例同步缩放，画面中的相对大小保持不变。
+            const ratio = Math.min(width / oldWidth, height / oldHeight)
+            if (Number.isFinite(ratio) && ratio > 0) {
+              cam.dist = Math.min(3200, Math.max(520, cam.dist / ratio))
+              cam.panX *= ratio
+              cam.panY *= ratio
+            }
+            store.userZoom = true
+            store.fit = null
+          }
+          lastFullscreen = fullscreen
         }
         const radiusOf = (node, weight) => {
           const w = Math.max(0.06, Math.min(1, Number(weight) || 0.3))
@@ -3864,7 +3880,7 @@ window.__ModuleLoader__.load({
           themeObserver = null
         }
         const onResize = () => { resize(); fitCamera() }
-        const onFullscreen = () => requestAnimationFrame(() => { resize(); fitCamera(true) })
+        const onFullscreen = () => requestAnimationFrame(() => { resize() })
         window.addEventListener('resize', onResize)
         document.addEventListener('fullscreenchange', onFullscreen)
         window.addEventListener('pointermove', onPointerMove)
