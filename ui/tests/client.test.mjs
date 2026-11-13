@@ -536,7 +536,7 @@ check('关系图布局 O(N+E)：1k/3k 可完成且位置确定', () => {
 check('宇宙主题：独立深色调色板 + 深色判定', () => {
   assert.ok(module.GRAPH_PALETTES.universe, '没有宇宙主题')
   assert.equal(module.GRAPH_PALETTES.universe.dark, true)
-  assert.equal(module.GRAPH_PALETTES.universe.node, '#9dc4ff')
+  assert.equal(module.GRAPH_PALETTES.universe.node, '#ff8ae6')
 })
 
 check('默认主题的太阳是暖白，宇宙保留蓝紫', () => {
