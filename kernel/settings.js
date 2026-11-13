@@ -50,7 +50,7 @@ export function resolveEngramDataDir(config = {}, env = process.env) {
   if (explicit !== '') return expand(explicit)
   const currentRoot = String(readSettings(env).currentRoot || '').trim()
   if (currentRoot !== '') return expand(currentRoot)
-  return path.join(dshHome(env), APP_DIRNAME, 'data')
+  return path.join(dshHome(env), '.exp')
 }
 
 /** 记住当前数据根（管理页/CLI 用）。 */
