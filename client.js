@@ -3999,8 +3999,8 @@ window.__ModuleLoader__.load({
                 ctx.beginPath()
                 ctx.arc(0, 0, screenRadius * 4.6, 0, Math.PI * 2)
                 ctx.fill()
-                drawStarRays(ctx, screenRadius * 5.2, sun.ray, 0.5, entry.spinAngle * 0.35)
-                if (paletteKey !== 'universe') drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, cam.yaw, cam.pitch)
+                if (paletteKey === 'universe') drawStarRays(ctx, screenRadius * 5.2, sun.ray, 0.5, entry.spinAngle * 0.35)
+                else drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, cam.yaw, cam.pitch)
                 ctx.restore()
               }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
