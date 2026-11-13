@@ -3028,7 +3028,7 @@ window.__ModuleLoader__.load({
           const a = rand(`${node.id}a`) * Math.PI * 2
           const b = Math.acos(2 * rand(`${node.id}b`) - 1)
           const weight = Math.max(0.06, Math.min(1, Number(node.weight) || 0.3))
-          const rr = 24 + (1 - Math.pow(weight, 0.7)) * 105 + rand(`${node.id}r`) * 36
+          const rr = 55 + (1 - Math.pow(weight, 0.7)) * 85 + rand(`${node.id}r`) * 20
           positions.set(node.id, {
             x: center.x + Math.sin(b) * Math.cos(a) * rr,
             y: center.y + Math.cos(b) * rr * 0.72,
@@ -3043,7 +3043,7 @@ window.__ModuleLoader__.load({
         if (node.kind === 'suite') {
           const a = rand(`${node.id}a`) * Math.PI * 2
           const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-          const rr = 330 + rand(`${node.id}r`) * 70
+          const rr = 430 + rand(`${node.id}r`) * 80
           base = { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr }
         } else {
           const derived = (derivedByTarget.get(node.id) || []).map((id) => positions.get(id)).filter(Boolean)
@@ -3052,7 +3052,7 @@ window.__ModuleLoader__.load({
           } else {
             const a = rand(`${node.id}a`) * Math.PI * 2
             const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-            const rr = 300 + rand(`${node.id}r`) * 90
+            const rr = 450 + rand(`${node.id}r`) * 90
             base = { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr }
           }
           const a = rand(`${node.id}a`) * Math.PI * 2
@@ -3083,7 +3083,7 @@ window.__ModuleLoader__.load({
         if (positions.has(node.id)) continue
         const a = rand(`${node.id}a`) * Math.PI * 2
         const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-        const rr = 300 + rand(`${node.id}r`) * 90
+        const rr = 450 + rand(`${node.id}r`) * 90
         positions.set(node.id, { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr })
       }
       return positions

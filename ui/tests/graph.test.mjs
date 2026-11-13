@@ -65,7 +65,7 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
   assert.ok(client.includes("kind === 'skill'") && client.includes('radius * 1.18'), '技能不是菱形')
   assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
   assert.ok(client.includes('const vignette = ctx.createRadialGradient'), '没有暗角')
-  assert.ok(client.includes('(1 - Math.pow(weight, 0.7)) * 105'), '经验没按权重分层')
+  assert.ok(client.includes('(1 - Math.pow(weight, 0.7)) * 85'), '经验没按权重分层')
 })
 
 check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {
