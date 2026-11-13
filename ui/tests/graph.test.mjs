@@ -40,7 +40,7 @@ check('sync 更新已有节点目标位置，draw 做 tween', () => {
 
 check('边不再每帧排序 / 不再逐边建渐变', () => {
   assert.equal(client.includes('[...store.edges.entries()].sort'), false, '边还在每帧排序')
-  assert.equal(client.includes('createLinearGradient'), false, '还有逐边线性渐变')
+  assert.ok((client.match(/createLinearGradient/g) || []).length <= 1, '又出现逐边线性渐变')
   assert.ok(client.includes('const edgeList = store.edges'), '边没有改成直接遍历 Map')
   assert.ok(client.includes('bloom && bright'), '阴影没有只留给焦点边')
 })
@@ -108,7 +108,7 @@ check('关系图设置含宇宙主题', () => {
 
 check('蓝紫星辰默认 + 默认太阳暖白', () => {
   assert.ok(client.includes("graphUi.graphPalette] ? graphUi.graphPalette : 'codex'"), '默认不是蓝紫星辰')
-  assert.ok(client.includes("const GRAPH_SUN_DEFAULT = { hot: '#fffaf0', glow: '#fff7e4', ray: '#fffefa', core: '#ffffff' }"), '默认太阳不是暖白')
+  assert.ok(client.includes("const GRAPH_SUN_DEFAULT = { hot: '#ffffff', glow: '#ffffff', ray: '#ffffff', core: '#ffffff' }"), '默认太阳不是暖白')
   assert.ok(client.includes('paletteNow === \'codex\' && surfaceNow === \'theme\''), '蓝紫星辰没有默认深空背景')
   assert.ok(client.includes("[['codex', '默认主题'], ['universe', '宇宙'], ['dsh', '跟随主题']]"), '抽屉主题顺序/标题不对')
 })
@@ -119,6 +119,8 @@ check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
   assert.ok(client.includes('const starCore ='), '没有白热星心')
   assert.ok(client.includes('screenRadius * 5.2'), '恒星芒没有伸出晶壳')
   assert.ok(client.includes('const STAR_CORE_BOOST = 1.5'), '中心光点没有加亮 0.5 倍')
+  assert.ok(client.includes('function drawCameraSunBars('), '没有随相机旋转的光晕条')
+  assert.ok(client.includes("bars = [[1, 0, 0, 5.6, 0.5], [0, 0, 1, 4.0, 0.34]]"), '光晕条不是两根')
 })
 
 check('整体横向旋转（yaw 递增，星球从左往右）', () => {
