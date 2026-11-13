@@ -8,7 +8,7 @@
  */
 export const EXPERIENCE_SESSION_MAX_TOKENS = 160
 export const EXPERIENCE_SESSION_TIMEOUT_MS = 15_000
-export const EXPERIENCE_TEXT_LIMIT = 1500
+export const EXPERIENCE_TEXT_LIMIT = 800
 export const EXPERIENCE_TAG_LIMIT = 4
 
 const SYSTEM = [

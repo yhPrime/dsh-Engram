@@ -29,9 +29,9 @@ export const DEFAULT_ORDER = 90
 
 export const MAX_TAGS = 6
 
-/** 临时会话的硬超时：卡住的 provider 不能把导入一直挂着。 */
-export const SESSION_TIMEOUT_MS = 30_000
-export const SESSION_MAX_TOKENS = 400
+/** 临时会话的硬超时：卡住的 provider 不能把导入一直挂着；所有临时会话统一最小预算。 */
+export const SESSION_TIMEOUT_MS = 20_000
+export const SESSION_MAX_TOKENS = 240
 
 /** 分类/标签用的系统提示。只出 JSON，别让模型加解释。 */
 export const CLASSIFY_SYSTEM = [
@@ -278,6 +278,7 @@ export async function classifyWithSession({ llm, route, text, typeNames = [] }) 
       messages: [{ role: 'user', content: [{ type: 'text', text: user }] }],
       system: CLASSIFY_SYSTEM,
       maxTokens: SESSION_MAX_TOKENS,
+      temperature: 0,
       signal: AbortSignal.timeout(SESSION_TIMEOUT_MS),
     })
     const pieces = []
