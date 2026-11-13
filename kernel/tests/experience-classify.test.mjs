@@ -27,6 +27,7 @@ await check('临时会话只发最小上下文、低 token、不注入工具', a
   assert.equal(seen.length, 1)
   assert.equal(seen[0].maxTokens, EXPERIENCE_SESSION_MAX_TOKENS)
   assert.equal(seen[0].temperature, 0)
+  assert.equal(seen[0].reasoningEffort, 'off')
   assert.equal(seen[0].tools, undefined)
   assert.ok(seen[0].messages[0].content[0].text.length < 1700)
 })
