@@ -112,6 +112,13 @@ check('整体横向旋转（yaw 递增，星球从左往右）', () => {
   assert.equal(client.includes('screenRadius * 2.05'), false, '选中还在用八面体包裹')
 })
 
+check('拖拽贴手：纵向跟手 + pointer capture + 松手停转', () => {
+  assert.ok(client.includes('store.dragging.pitch + dy * 0.006'), '纵向拖拽还是反的')
+  assert.ok(client.includes('setPointerCapture'), '拖出画布会断')
+  assert.ok(client.includes('store.autoPauseUntil'), '松手后自转没有暂停')
+  assert.ok(client.includes('touch-action: none'), '画布没有禁掉浏览器手势')
+})
+
 check('右上角全屏：DSH NavIcon 图标 + requestFullscreen + 样式', () => {
   assert.ok(client.includes('eng-graph-fullscreen'), '没有全屏按钮')
   assert.ok(client.includes('requestFullscreen'), '没有进入全屏')
