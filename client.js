@@ -335,7 +335,7 @@ window.__ModuleLoader__.load({
 }
 @keyframes eng-dash { to { stroke-dashoffset: -10; } }
 .eng-graph-canvas-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 420px; overflow: hidden; border-radius: var(--eng-r-4); background: transparent; }
-.eng-graph-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+.eng-graph-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
 .eng-graph-fullscreen { position: absolute; top: 14px; right: 14px; z-index: 6; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
 .eng-graph-fullscreen:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
 .eng-graph-fullscreen:focus-visible { outline: 2px solid var(--eng-accent-text); outline-offset: 2px; }
@@ -3583,10 +3583,13 @@ window.__ModuleLoader__.load({
           return best
         }
         const onPointerDown = (event) => {
+          if (event.button !== 0) return
           lastInteraction = performance.now()
-          store.dragging = { x: event.clientX, y: event.clientY, yaw: cam.yaw, pitch: cam.pitch }
+          store.autoPauseUntil = 0
+          store.dragging = { x: event.clientX, y: event.clientY, yaw: cam.yaw, pitch: cam.pitch, pointerId: event.pointerId }
           store.dragMoved = false
           canvas.style.cursor = 'grabbing'
+          try { if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId) } catch {}
         }
         const onPointerMove = (event) => {
           lastInteraction = performance.now()
@@ -3595,7 +3598,8 @@ window.__ModuleLoader__.load({
             const dy = event.clientY - store.dragging.y
             if (Math.hypot(dx, dy) > 4) store.dragMoved = true
             cam.yaw = store.dragging.yaw + dx * 0.006
-            cam.pitch = Math.max(-1.35, Math.min(1.35, store.dragging.pitch - dy * 0.006))
+            // 拖拽方向贴手：往下拖，画面跟着往下走。
+            cam.pitch = Math.max(-1.35, Math.min(1.35, store.dragging.pitch + dy * 0.006))
             return
           }
           if (event.target !== canvas) { store.hovered = null; return }
@@ -3615,7 +3619,10 @@ window.__ModuleLoader__.load({
             setSelection(hit === null ? null : hit.node)
           }
           store.dragging = null
+          // 松手后先停自转 1.2s，给用户看一眼刚拖到的角度；再恢复。
+          store.autoPauseUntil = performance.now() + 1200
           canvas.style.cursor = 'grab'
+          try { if (canvas.releasePointerCapture && event.pointerId !== undefined) canvas.releasePointerCapture(event.pointerId) } catch {}
         }
         const onWheel = (event) => {
           lastInteraction = performance.now()
@@ -3715,7 +3722,7 @@ window.__ModuleLoader__.load({
             cam.dist = store.fit.from + (store.fit.to - store.fit.from) * eased
             if (progress >= 1) store.fit = null
           }
-          if (rotation !== 0 && store.dragging === null) cam.yaw += rotation * dt
+          if (rotation !== 0 && store.dragging === null && now > (store.autoPauseUntil || 0)) cam.yaw += rotation * dt
           const cx = width / 2
           const cy = height / 2
           ctx.clearRect(0, 0, width, height)
