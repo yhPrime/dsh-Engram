@@ -1127,7 +1127,9 @@ export async function handleRequest(req, res, source, deps = {}) {
       if (target === undefined) return fail(res, 400, 'no-type', '没有可用的主分类')
       row.typeId = target.id
       row.typeName = target.name
-      row.context = normalizeContext([...(Array.isArray(row.context) ? row.context : []), ...(Array.isArray(decided.tags) ? decided.tags : [])])
+      const existingTags = normalizeContext(row.context)
+      const room = Math.max(0, 8 - existingTags.length)
+      row.context = normalizeContext([...existingTags, ...(Array.isArray(decided.tags) ? decided.tags.slice(0, room) : [])])
       writeStore(String(readOf(active).dataDir || ''), store)
       return json(res, 200, { ok: true, data: { id: row.id, typeName: target.name, tags: row.context, classifier: decided.classifier, note: decided.note, model: decided.model || '' } })
     }

@@ -1220,9 +1220,10 @@ window.__ModuleLoader__.load({
         props.onChanged()
       }
       const autoAssign = async (id) => {
-        await request('/type', { method: 'POST', body: { action: 'auto', id } })
+        const out = await request('/classify', { method: 'POST', body: { id } })
         await Promise.all([list.reload(), detail.reload()])
         props.onChanged()
+        return out
       }
       return h('div', { className: 'eng-fill' },
         list.error ? h(Banner, { bad: true }, list.error) : null,

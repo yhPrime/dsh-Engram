@@ -56,14 +56,14 @@ check('labels：列出已有次级分类，供复用', () => {
   assert.equal(out.labels.find((item) => item.name === '主题').count, 1)
 })
 
-check('label/auto：给单条经验补标签、自动分类', () => {
+check('label：给单条经验补标签，超过 8 个明确报错', () => {
   const store = readStore(dir)
   const row = store.experiences[0]
   const labelled = typeTool.execute({ action: 'label', id: row.id, labels: ['主题'] })
   assert.ok(labelled.labels.includes('主题'))
-  const auto = typeTool.execute({ action: 'auto', id: row.id })
-  assert.ok(auto.typeName)
-  assert.equal(readStore(dir).experiences.find((item) => item.id === row.id).typeName, auto.typeName)
+  store.experiences[0].context = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']
+  writeStore(dir, store)
+  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['新标签'] }), /最多 8 个/)
 })
 
 check('create：新建类型，重复名报错', () => {
