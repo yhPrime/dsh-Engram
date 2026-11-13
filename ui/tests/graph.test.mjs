@@ -98,11 +98,11 @@ check('进入关系图默认放大两档（滚轮 0.81）', () => {
   assert.ok(client.includes('bound * 2.9 * scale'), 'fitCamera 没有缩放参数')
 })
 
-check('关系图设置含宇宙主题', () => {
-  assert.ok(client.includes("['universe', '宇宙']"), '抽屉没有宇宙主题按钮')
-  assert.ok(client.includes('paletteNow === \'universe\''), '宇宙主题没有独立背景')
-  assert.ok(client.includes('universe: { bg:'), '没有宇宙调色板')
-  assert.ok(shell.includes("universe: '宇宙'"), '设置 spec 没放行 universe，保存会被打回 dsh')
+check('关系图设置含超能量体', () => {
+  assert.ok(client.includes("['universe', '超能量体']"), '抽屉没有超能量体按钮')
+  assert.ok(client.includes('paletteNow === \'universe\''), '超能量体没有独立背景')
+  assert.ok(client.includes('universe: { bg:'), '没有超能量体调色板')
+  assert.ok(shell.includes("universe: '超能量体'"), '设置 spec 没放行超能量体，保存会被打回 dsh')
   assert.ok(client.includes("localStorage.getItem('eng:graphPalette')"), '没有本地兜底，旧 host 会打回')
 })
 
@@ -110,7 +110,7 @@ check('蓝紫星辰默认 + 默认太阳暖白', () => {
   assert.ok(client.includes("graphUi.graphPalette] ? graphUi.graphPalette : 'codex'"), '默认不是蓝紫星辰')
   assert.ok(client.includes("const GRAPH_SUN_DEFAULT = { hot: '#ffffff', glow: '#ffffff', ray: '#ffffff', core: '#ffffff' }"), '默认太阳不是暖白')
   assert.ok(client.includes('paletteNow === \'codex\' && surfaceNow === \'theme\''), '蓝紫星辰没有默认深空背景')
-  assert.ok(client.includes("[['codex', '默认主题'], ['universe', '宇宙'], ['dsh', '跟随主题']]"), '抽屉主题顺序/标题不对')
+  assert.ok(client.includes("[['codex', '默认主题'], ['universe', '超能量体'], ['dsh', '跟随主题']]"), '抽屉主题顺序/标题不对')
 })
 
 check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
