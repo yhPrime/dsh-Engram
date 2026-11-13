@@ -3370,7 +3370,7 @@ window.__ModuleLoader__.load({
       }, [query, viewData])
       const stateRef = useRef({
         nodes: new Map(), edges: new Map(), dust: [],
-        cam: { yaw: -0.42, pitch: -0.24, dist: 1420 },
+        cam: { yaw: -0.42, pitch: -0.24, roll: 0, dist: 1420 },
         selected: null, hovered: null, pulse: 0, t: 0, dragging: null, dragMoved: false, userZoom: false, fit: null,
       })
       const selectNode = (node) => {
@@ -3483,7 +3483,12 @@ window.__ModuleLoader__.load({
           const z2 = wy * sp + z1 * cp
           const depth = cam.dist + z2
           const f = FOCAL / Math.max(180, depth)
-          return { x: width / 2 + x1 * f, y: height / 2 + y1 * f, f, depth }
+          // 屏幕空间 roll：正角度=顺时针（12 点向 3 点转），整体旋转方向不再依赖 3D yaw 的视觉歧义。
+          const cr = Math.cos(cam.roll)
+          const sr = Math.sin(cam.roll)
+          const rx = x1 * cr - y1 * sr
+          const ry = x1 * sr + y1 * cr
+          return { x: width / 2 + rx * f, y: height / 2 + ry * f, f, depth }
         }
         const sync = (data) => {
           const positions = layoutGraph(data)
@@ -3715,7 +3720,7 @@ window.__ModuleLoader__.load({
             cam.dist = store.fit.from + (store.fit.to - store.fit.from) * eased
             if (progress >= 1) store.fit = null
           }
-          if (rotation !== 0 && store.dragging === null) cam.yaw -= rotation * dt
+          if (rotation !== 0 && store.dragging === null) cam.roll += rotation * dt
           const cx = width / 2
           const cy = height / 2
           ctx.clearRect(0, 0, width, height)
