@@ -2786,25 +2786,16 @@ window.__ModuleLoader__.load({
       ctx.restore()
     }
 
-    /** 两根本征光晕条：沿世界 X/Z 轴，按相机 yaw/pitch 投影，所以会跟着相机一起转。 */
-    function drawCameraSunBars(ctx, radius, color, yaw, pitch) {
+    /** 两根屏幕固定的光晕条：始终正对相机（billboard），相机怎么转都不变。 */
+    function drawCameraSunBars(ctx, radius, color) {
       if (!(radius > 3)) return
-      const cy = Math.cos(yaw)
-      const sy = Math.sin(yaw)
-      const cp = Math.cos(pitch)
-      const sp = Math.sin(pitch)
-      const bars = [[1, 0, 0, 5.6, 0.5], [0, 0, 1, 4.0, 0.34]]
+      const bars = [[-0.16, 5.6, 0.5], [0.92, 4.0, 0.34]]
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
       ctx.lineCap = 'round'
-      for (const [dx, dy, dz, lengthScale, alpha] of bars) {
-        const x1 = dx * cy - dz * sy
-        const z1 = dx * sy + dz * cy
-        const y1 = dy * cp - z1 * sp
-        const magnitude = Math.hypot(x1, y1)
-        if (magnitude < 0.08) continue
-        const ux = x1 / magnitude
-        const uy = y1 / magnitude
+      for (const [angle, lengthScale, alpha] of bars) {
+        const ux = Math.cos(angle)
+        const uy = Math.sin(angle)
         const half = radius * lengthScale
         const xA = -ux * half
         const yA = -uy * half
@@ -4000,7 +3991,7 @@ window.__ModuleLoader__.load({
                 ctx.arc(0, 0, screenRadius * 4.6, 0, Math.PI * 2)
                 ctx.fill()
                 if (paletteKey === 'universe') drawStarRays(ctx, screenRadius * 5.2, sun.ray, 0.5, entry.spinAngle * 0.35)
-                else drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, cam.yaw, cam.pitch)
+                else drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR)
                 ctx.restore()
               }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
