@@ -3814,18 +3814,19 @@ window.__ModuleLoader__.load({
                 const dy = to.screenY - from.screenY
                 const edgeLength = Math.hypot(dx, dy)
                 if (edgeLength > 1) {
-                  const pulseLength = Math.min(44, Math.max(9, edgeLength * 0.18))
+                  const pulseLength = Math.min(11, Math.max(4, edgeLength * 0.05))
                   const half = Math.min(0.5, (pulseLength / 2) / edgeLength)
                   const start = Math.max(0, progress - half)
                   const end = Math.min(1, progress + half)
+                  const throb = 0.72 + 0.28 * Math.sin(store.t * 5 + progress * 7 + (particles[1] || 0) * Math.PI * 2)
                   if (end > start) {
                     pulses.push({
                       x1: from.screenX + dx * start,
                       y1: from.screenY + dy * start,
                       x2: from.screenX + dx * end,
                       y2: from.screenY + dy * end,
-                      width: Math.max(1, (0.9 + strength) * near),
-                      alpha: Math.min(0.9, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1)),
+                      width: Math.max(0.9, (0.7 + strength * 0.8) * near) * (0.9 + 0.2 * throb),
+                      alpha: Math.min(0.95, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1) * throb),
                       color: bright ? palette.highlight : (palette.glow || palette.highlight),
                     })
                   }
