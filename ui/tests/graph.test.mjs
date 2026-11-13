@@ -56,8 +56,16 @@ check('选中/悬停标签与开发统计存在', () => {
 })
 
 check('节点形状函数只保留默认外观', () => {
-  assert.ok(client.includes('function drawGraphShape(ctx, radius)'), '形状函数签名没收敛')
+  assert.ok(client.includes('function drawGraphShape(ctx, radius, kind'), '形状函数没按类型分轮廓')
   assert.equal(client.includes("theme === 'knowledge'"), false, '还留着 knowledge 形状分支')
+})
+
+check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
+  assert.ok(client.includes("kind === 'type'") && client.includes('Math.PI / 3'), '类型不是六边形')
+  assert.ok(client.includes("kind === 'skill'") && client.includes('radius * 1.18'), '技能不是菱形')
+  assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
+  assert.ok(client.includes('const vignette = ctx.createRadialGradient'), '没有暗角')
+  assert.ok(client.includes('(1 - Math.pow(weight, 0.7)) * 105'), '经验没按权重分层')
 })
 
 check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {

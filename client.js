@@ -2743,10 +2743,29 @@ window.__ModuleLoader__.load({
       ctx.restore()
     }
 
-    function drawGraphShape(ctx, radius) {
+    function drawGraphShape(ctx, radius, kind = 'experience') {
       if (radius <= 0.2) return
       ctx.beginPath()
-      ctx.arc(0, 0, radius, 0, Math.PI * 2)
+      if (kind === 'type') {
+        // 类型是“主星”：六边形，和经验的圆点一眼分得开。
+        for (let index = 0; index < 6; index += 1) {
+          const angle = (Math.PI / 3) * index - Math.PI / 6
+          const x = Math.cos(angle) * radius * 1.04
+          const y = Math.sin(angle) * radius * 1.04
+          if (index === 0) ctx.moveTo(x, y)
+          else ctx.lineTo(x, y)
+        }
+        ctx.closePath()
+      } else if (kind === 'skill') {
+        // 技能是菱形，套件仍用圆 + 外虚线环，经验是圆点。
+        ctx.moveTo(0, -radius * 1.18)
+        ctx.lineTo(radius * 0.82, 0)
+        ctx.lineTo(0, radius * 1.18)
+        ctx.lineTo(-radius * 0.82, 0)
+        ctx.closePath()
+      } else {
+        ctx.arc(0, 0, radius, 0, Math.PI * 2)
+      }
       ctx.fill()
       ctx.stroke()
     }
@@ -3008,7 +3027,8 @@ window.__ModuleLoader__.load({
         for (const node of list) {
           const a = rand(`${node.id}a`) * Math.PI * 2
           const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-          const rr = 26 + Math.pow(rand(`${node.id}r`), 0.65) * 145
+          const weight = Math.max(0.06, Math.min(1, Number(node.weight) || 0.3))
+          const rr = 24 + (1 - Math.pow(weight, 0.7)) * 105 + rand(`${node.id}r`) * 36
           positions.set(node.id, {
             x: center.x + Math.sin(b) * Math.cos(a) * rr,
             y: center.y + Math.cos(b) * rr * 0.72,
@@ -3187,7 +3207,7 @@ window.__ModuleLoader__.load({
             ringFill: forcedDark ? 'rgba(8, 12, 20, .55)' : 'rgba(255, 255, 255, .62)',
           }
         }
-        const rotation = paused ? 0 : (Number.isFinite(Number(ui.graphRotation)) ? Number(ui.graphRotation) : 0.04)
+        const rotation = paused ? 0 : (Number.isFinite(Number(ui.graphRotation)) ? Number(ui.graphRotation) : 0.025)
         const bloom = ui.graphBloom !== false
         const glitch = ui.graphGlitch !== false
         const dustCount = Math.max(0, Math.min(240, Number(ui.graphDust) || 70))
@@ -3465,6 +3485,12 @@ window.__ModuleLoader__.load({
           const cx = width / 2
           const cy = height / 2
           ctx.clearRect(0, 0, width, height)
+          // 很轻的暗角：让视线落在中间的主星上，浅色主题只加一点墨感。
+          const vignette = ctx.createRadialGradient(cx, cy, Math.min(width, height) * 0.18, cx, cy, Math.max(width, height) * 0.72)
+          vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
+          vignette.addColorStop(1, palette.dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
+          ctx.fillStyle = vignette
+          ctx.fillRect(0, 0, width, height)
           for (const particle of store.dust) {
             particle.x += particle.vx * dt
             particle.y += particle.vy * dt
@@ -3517,6 +3543,7 @@ window.__ModuleLoader__.load({
             const isSuiteEdge = edgeState.edge.kind === 'suite'
             ctx.strokeStyle = isSuiteEdge ? (palette.glow || palette.node) : (palette.edge || palette.node)
             ctx.lineWidth = (0.2 + strength * (bright ? 2.4 : (isSuiteEdge ? 2.1 : 1.7))) * near
+            ctx.setLineDash(edgeState.edge.kind === 'suite' ? [5, 3] : (edgeState.edge.kind === 'derived' ? [2, 3] : []))
             ctx.shadowBlur = bloom && bright ? (4 + strength * 10) * near : 0
             ctx.shadowColor = edgeState.edge.kind === 'derived' ? palette.node2 : palette.glow
             ctx.beginPath()
@@ -3537,6 +3564,7 @@ window.__ModuleLoader__.load({
               }
             }
           }
+          ctx.setLineDash([])
           ctx.shadowBlur = 0
           const ordered = [...store.nodes.values()].sort((left, right) => right.depth - left.depth)
           for (const entry of ordered) {
@@ -3606,7 +3634,7 @@ window.__ModuleLoader__.load({
               ctx.fillStyle = core
               ctx.strokeStyle = withAlpha(palette.highlight || color, 0.85)
               ctx.lineWidth = isSelected ? 1.6 : 0.6
-              drawGraphShape(ctx, screenRadius)
+              drawGraphShape(ctx, screenRadius, node.kind)
               if (screenRadius > 1.6) {
                 // 星心那一点高光：整颗星最亮的位置，定出「光源在中心」
                 ctx.fillStyle = withAlpha(hot, 0.95)
