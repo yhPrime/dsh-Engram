@@ -153,11 +153,18 @@ check('经验重力：权重越近、避开两极但不满赤道', () => {
   assert.ok(client.includes('const rr = 22 + (1 - Math.pow(weight, 0.65)) * 34'), '轨道半径没有按权重')
 })
 
-check('默认从北极侧约 45° 俯瞰，所有星球略离两极', () => {
+check('默认从北极侧约 15° 俯瞰，所有星球略离两极', () => {
   assert.ok(client.includes('pitch: 0.26'), '相机不是北极侧约 15°')
   assert.ok(client.includes('const LAT_LIMIT = 0.9'), '没有全局纬度限制')
   assert.ok(client.includes('0.88 - (index / (total - 1)) * 1.76'), '类型还贴着极点')
   assert.ok(client.includes('point.y = Math.sign(point.y) * maxY'), '极点没有轻微回拉')
+})
+
+check('UI/关系图取主题强调色，不只取两种', () => {
+  assert.ok(client.includes('--eng-accent: var(--dsw-alias-brand-primary'), '外壳强调色没用品牌色')
+  assert.ok(client.includes('function readThemeAccentColors('), '没有遍历主题强调色')
+  assert.ok(client.includes('function buildThemeAccentPalette('), '没有做强调色搭配')
+  assert.ok(client.includes('const candidates = themeStops'), '副色没从主题渐变里选')
 })
 
 check('拖拽贴手：纵向跟手 + pointer capture + 松手停转', () => {

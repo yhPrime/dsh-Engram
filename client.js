@@ -73,10 +73,10 @@ window.__ModuleLoader__.load({
   --eng-tone-bad-fg: color-mix(in srgb, var(--dsw-alias-state-error-primary, var(--eng-bad)) 50%, var(--dsw-alias-label-primary));
   --eng-tone-bad-bg: color-mix(in srgb, var(--eng-tone-bad-fg) 14%, transparent);
   /* 默认皮肤：白底 + DSH 蓝强调 + 灰点缀；链接 token 自带亮/暗两套值。 */
-  --eng-accent: var(--dsw-alias-link, #4176e6);
+  --eng-accent: var(--dsw-alias-brand-primary, var(--dsw-alias-link, #4176e6));
   --eng-accent-text: color-mix(in srgb, var(--eng-accent) 75%, var(--dsw-alias-label-primary));
   --eng-accent-soft: color-mix(in srgb, var(--eng-accent) 12%, transparent);
-  --eng-accent-fill: var(--dsw-alias-brand-primary-new-colorprimary-new-color, #4176e6);
+  --eng-accent-fill: var(--dsw-alias-brand-primary, var(--dsw-alias-link, #4176e6));
   --eng-accent-strong: color-mix(in srgb, var(--eng-accent-fill) 80%, #000);
   --eng-tone-brand-fg: var(--eng-accent-text);
   --eng-tone-brand-bg: var(--eng-accent-soft);
@@ -3166,31 +3166,107 @@ window.__ModuleLoader__.load({
       return []
     }
 
+    /** 主题强调色采样：品牌色/链接色/状态色 + 背景渐变里所有鲜艳停靠点。 */
+    function readThemeAccentColors(themeStops, fallback) {
+      if (typeof window === 'undefined' || typeof document === 'undefined') return [fallback]
+      const root = getComputedStyle(document.documentElement)
+      const read = (name) => (root.getPropertyValue(name) || '').trim()
+      const names = [
+        '--dsw-alias-brand-primary',
+        '--dsw-alias-brand-primary-new-colorprimary-new-color',
+        '--dsw-alias-link',
+        '--dsw-alias-state-warn-primary',
+        '--dsw-alias-state-success-primary',
+        '--dsw-alias-state-error-primary',
+      ]
+      const raw = []
+      for (const name of names) {
+        const value = read(name)
+        if (value) raw.push(value)
+      }
+      for (const color of themeStops) raw.push(color)
+      if (raw.length === 0) raw.push(fallback)
+      const seen = new Set()
+      const colors = []
+      for (const color of raw) {
+        const rgb = parseRgbColor(color)
+        if (rgb === null) continue
+        const hsl = rgbToHsl(rgb)
+        if (hsl.s < 0.16 || hsl.l < 0.12 || hsl.l > 0.94) continue
+        const hex = hslToHex(hsl.h, hsl.s, hsl.l)
+        if (seen.has(hex)) continue
+        seen.add(hex)
+        colors.push(hex)
+      }
+      return colors.length > 0 ? colors : [fallback]
+    }
+
+    function hueOf(color) {
+      const rgb = parseRgbColor(color)
+      return rgb === null ? 0 : rgbToHsl(rgb).h
+    }
+
+    function hueDistance(left, right) {
+      const delta = Math.abs(hueOf(left) - hueOf(right))
+      return Math.min(delta, 1 - delta)
+    }
+
+    function readResolvedToken(name) {
+      if (typeof window === 'undefined' || typeof document === 'undefined') return ''
+      try {
+        const root = getComputedStyle(document.documentElement)
+        return (root.getPropertyValue(name) || '').trim()
+      } catch {
+        return ''
+      }
+    }
+
+    function buildThemeAccentPalette(themeStops, dark, fallback) {
+      const colors = readThemeAccentColors(themeStops, fallback)
+      const brand = readResolvedToken('--dsw-alias-brand-primary')
+      const link = readResolvedToken('--dsw-alias-link')
+      const primaryRaw = brand || link || colors[0] || fallback
+      const accent = vividColor(primaryRaw, dark)
+      const candidates = themeStops
+        .filter((color) => hueDistance(color, accent) >= 0.08)
+        .map((color) => vividColor(color, dark))
+      let secondary = candidates[0]
+      if (!secondary) {
+        const hsl = rgbToHsl(parseRgbColor(accent) || { r: 65, g: 118, b: 230 })
+        secondary = hslToHex(hsl.h + 0.12, Math.max(0.55, hsl.s), dark ? 0.68 : 0.56)
+      } else {
+        secondary = vividColor(secondary, dark)
+      }
+      return {
+        node: accent,
+        nodeLight: lightenColor(accent, 0.4),
+        node2: secondary,
+        edge: accent,
+        highlight: lightenColor(secondary, 0.35),
+        glow: accent,
+        dust: lightenColor(secondary, 0.55),
+      }
+    }
+
     function readDshGraphPalette(canvas) {
       const local = getComputedStyle(canvas)
       const root = getComputedStyle(document.documentElement)
       const read = (name, fallback) => (local.getPropertyValue(name) || root.getPropertyValue(name) || '').trim() || fallback
       const bg = read('--dsw-alias-bg-layer-1', '#ffffff')
       const bgInner = read('--dsw-alias-bg-layer-2', bg)
-      const rgb = bg.match(/\d+(\.\d+)?/g) || ['255', '255', '255']
+      const rgb = bg.match(/d+(.d+)?/g) || ['255', '255', '255']
       const luminance = (Number(rgb[0]) * 0.299 + Number(rgb[1]) * 0.587 + Number(rgb[2]) * 0.114) / 255
       const dark = luminance < 0.45
-      // 主题自带渐变（昔涟那种）时沿用它；主题没有渐变就退到「蓝紫星辰」，
-      // 不再用 DSH 的默认品牌蓝——那是宿主默认色，跟主题没关系。
       const themeStops = graphStops(readThemeGradientStops(), dark)
-      const hasThemeGradient = themeStops.length >= 2
       const star = CODEX_STAR_STOPS[dark ? 1 : 0]
-      const pick = (index, fallback) => (hasThemeGradient ? (themeStops[index] || themeStops[themeStops.length - 1]) : fallback)
+      const accent = buildThemeAccentPalette(themeStops, dark, star.node)
       return {
         bg: bgInner,
         bgInner: bg,
-        node: pick(0, star.node),
-        nodeLight: hasThemeGradient ? lightenColor(pick(1, star.nodeLight), 0.3) : star.nodeLight,
-        node2: pick(themeStops.length - 1, star.node2),
-        edge: pick(1, star.edge),
-        highlight: hasThemeGradient ? lightenColor(pick(1, star.highlight), 0.25) : star.highlight,
-        glow: pick(0, star.glow),
-        dust: hasThemeGradient ? lightenColor(pick(1, star.dust), 0.2) : star.dust,
+        ...accent,
+        warn: vividColor(read('--dsw-alias-state-warn-primary', '#d69e2e'), dark),
+        ok: vividColor(read('--dsw-alias-state-success-primary', '#38a169'), dark),
+        bad: vividColor(read('--dsw-alias-state-error-primary', '#e53e3e'), dark),
         ringFill: dark ? 'rgba(8, 12, 20, .55)' : 'rgba(255, 255, 255, .62)',
         dark,
         bloom: dark ? 12 : 7,
