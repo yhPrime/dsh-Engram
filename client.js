@@ -1213,6 +1213,17 @@ window.__ModuleLoader__.load({
         await Promise.all([list.reload(), detail.reload()])
         props.onChanged()
       }
+      const labelCatalog = useLoad(useCallback(() => request('/type', { method: 'POST', body: { action: 'labels' } }), []))
+      const addLabels = async (id, tags) => {
+        await request('/type', { method: 'POST', body: { action: 'label', id, labels: tags } })
+        await Promise.all([list.reload(), detail.reload(), labelCatalog.reload()])
+        props.onChanged()
+      }
+      const autoAssign = async (id) => {
+        await request('/type', { method: 'POST', body: { action: 'auto', id } })
+        await Promise.all([list.reload(), detail.reload()])
+        props.onChanged()
+      }
       return h('div', { className: 'eng-fill' },
         list.error ? h(Banner, { bad: true }, list.error) : null,
         storeError ? h(Banner, { bad: true }, `经验数据读取失败：${storeError.message}${storeError.file ? `（${storeError.file}）` : ''}`) : null,
@@ -1250,7 +1261,7 @@ window.__ModuleLoader__.load({
               h(Button, { small: true, disabled: page <= 0, onClick: () => setPage(page - 1) }, '上一页'),
               h(Button, { small: true, disabled: page + 1 >= pages, onClick: () => setPage(page + 1) }, '下一页'))),
           h('div', { className: 'eng-card eng-detail-card', ref: detailRef },
-            h(DetailPane, { key: selected === null ? 'empty' : selected, selected, detail, send, busy: sending, types, onAssign: assign, onClose: () => setSelected(null) }))))
+            h(DetailPane, { key: selected === null ? 'empty' : selected, selected, detail, send, busy: sending, types, onAssign: assign, labelOptions: (labelCatalog.data && labelCatalog.data.labels) || [], onAddLabels: addLabels, onAutoAssign: autoAssign, onClose: () => setSelected(null) }))))
     }
 
     /**
@@ -1260,8 +1271,10 @@ window.__ModuleLoader__.load({
     function DetailPane(props) {
       const { selected, detail, send, onClose, busy } = props
       const [assignTo, setAssignTo] = useState('')
+      const [assigning, setAssigning] = useState(false)
+      const [assignMessage, setAssignMessage] = useState('')
       const [pane, setPane] = useState('overview')
-      useEffect(() => { setAssignTo(''); setPane('overview') }, [selected])
+      useEffect(() => { setAssignTo(''); setAssigning(false); setAssignMessage(''); setPane('overview') }, [selected])
       if (selected === null) return h(Empty, null, '选一条经验看详情')
       if (detail && detail.error) return h(ErrorState, { title: '读取详情失败', message: detail.error, onRetry: detail.reload })
       const data = detail ? detail.data : null
@@ -1300,9 +1313,39 @@ window.__ModuleLoader__.load({
               h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h(Button, { small: true, onClick: copyJson }, '复制 JSON')),
               h('pre', { className: 'eng-pre eng-pre-json' }, JSON.stringify(data, null, 2)))
             : h('div', null,
+              assignable ? h('div', { className: 'eng-actions', style: { marginBottom: 12, flexWrap: 'wrap' } },
+                h('span', { className: 'eng-label' }, '分类'),
+                h('select', { className: 'eng-select', style: { width: 170 }, value: assignTo, onChange: (event) => setAssignTo(event.target.value) },
+                  h('option', { value: '' }, '选择主分类…'),
+                  types.map((item) => h('option', { key: item.id, value: item.name }, item.name))),
+                h(Button, { small: true, disabled: assigning || assignTo === '' || assignTo === row.typeName, onClick: async () => {
+                  setAssigning(true)
+                  setAssignMessage('')
+                  try { await props.onAssign(row.id, assignTo); setAssignMessage(`已移到「${assignTo}」`) } catch (error) { setAssignMessage(error && error.message ? error.message : '分类失败') } finally { setAssigning(false) }
+                } }, assigning ? '移动中…' : '移到该分类'),
+                assignMessage ? h('span', { className: 'eng-muted' }, assignMessage) : null,
+                typeof props.onAutoAssign === 'function' ? h(Button, { small: true, disabled: assigning, onClick: async () => {
+                  setAssigning(true)
+                  setAssignMessage('')
+                  try { const out = await props.onAutoAssign(row.id); setAssignMessage(`已分到「${out.typeName}」${out.classifier === 'local' ? '（本地兜底，未耗模型）' : '（临时会话）'}`) } catch (error) { setAssignMessage(error && error.message ? error.message : '自动分类失败') } finally { setAssigning(false) }
+                } }, '一键分类') : null,
+                typeof props.onAutoAssign === 'function' ? h(Tip, { text: '一键分类会拉起一次性临时会话（不注入工具/历史、只发最小文本），会产生额外 Token 消费' }) : null) : null,
+              typeof props.onAddLabels === 'function' ? h('div', { className: 'eng-actions', style: { marginBottom: 12, flexWrap: 'wrap' } },
+                h('span', { className: 'eng-label' }, '标签'),
+                h('select', { className: 'eng-select', style: { width: 150 }, value: labelPick, onChange: (event) => setLabelPick(event.target.value) },
+                  h('option', { value: '' }, '选择已有标签…'),
+                  (Array.isArray(props.labelOptions) ? props.labelOptions : []).filter((item) => !(Array.isArray(row.context) && row.context.includes(item.name))).map((item) => h('option', { key: item.name, value: item.name }, `${item.name} (${item.count})`))),
+                h('input', { className: 'eng-input', style: { width: 140 }, placeholder: '新建标签…', value: newLabel, onChange: (event) => setNewLabel(event.target.value) }),
+                h(Button, { small: true, disabled: labelBusy || (labelPick === '' && newLabel.trim() === ''), onClick: async () => {
+                  const tags = [...(labelPick === '' ? [] : [labelPick]), ...newLabel.split(/[,，]/).map((item) => item.trim()).filter(Boolean)]
+                  setLabelBusy(true)
+                  setLabelMessage('')
+                  try { await props.onAddLabels(row.id, tags); setLabelMessage('标签已添加'); setLabelPick(''); setNewLabel('') } catch (error) { setLabelMessage(error && error.message ? error.message : '添加失败') } finally { setLabelBusy(false) }
+                } }, labelBusy ? '添加中…' : '添加标签'),
+                labelMessage ? h('span', { className: 'eng-muted' }, labelMessage) : null) : null,
               h('dl', { className: 'eng-kv' },
                 h('dt', null, '做法'), h('dd', null, row.action || '—'),
-                h('dt', null, '类型'), h('dd', null, row.typeName || '—'),
+                h('dt', null, '分类'), h('dd', null, row.typeName || '未分类'),
                 h('dt', null, '任务'), h('dd', null, row.kind === 'step' ? `步骤 ${row.stepIndex || '?'} / ${row.stepTotal || '?'}` : (row.kind || '整条')),
                 h('dt', null, '标签'), h('dd', null, Array.isArray(row.context) && row.context.length ? row.context.join('、') : '无'),
                 Array.isArray(row.dimensions) && row.dimensions.length > 0 ? h('dt', null, '维度') : null,
@@ -1314,12 +1357,7 @@ window.__ModuleLoader__.load({
                 row.retrievals > 0 ? h('dd', null, `${row.retrievals} 次`) : null,
                 h('dt', null, '判定'), h('dd', null, row.verdict === 'pending' ? '待判定' : (row.verdict || '—')),
                 h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, row.id)),
-              row.note ? h('div', { className: 'eng-note' }, h('div', { className: 'eng-label' }, '备注'), h('div', { className: 'eng-pre' }, row.note)) : null,
-              assignable ? h('div', { className: 'eng-actions', style: { marginTop: 12 } },
-                h('select', { className: 'eng-select', style: { width: 170 }, value: assignTo, onChange: (event) => setAssignTo(event.target.value) },
-                  h('option', { value: '' }, '改挂类型…'),
-                  types.map((item) => h('option', { key: item.id, value: item.name }, item.name))),
-                h(Button, { small: true, disabled: assignTo === '' || assignTo === row.typeName, onClick: () => props.onAssign(row.id, assignTo) }, '改挂')) : null)
+              row.note ? h('div', { className: 'eng-note' }, h('div', { className: 'eng-label' }, '备注'), h('div', { className: 'eng-pre' }, row.note)) : null)
       return h('div', { className: 'eng-detail' },
         h('div', { className: 'eng-actions' }, h(Badge, { tone }, label), h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`)),
         h('h3', { className: 'eng-detail-title' }, row.intent || '（无意图）'),

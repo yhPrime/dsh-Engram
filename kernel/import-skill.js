@@ -269,7 +269,7 @@ export async function classifyWithSession({ llm, route, text, typeNames = [] }) 
   if (route === null || route === undefined) return null
   const names = typeNames.map((name) => String(name || '').trim()).filter(Boolean)
   if (names.length === 0) return null
-  const body = normalizeNewlines(text).slice(0, 6000)
+  const body = normalizeNewlines(text).slice(0, 3000)
   const user = [`可选类型：${names.join('、')}`, '', '技能文本：', body].join('\n')
   try {
     const stream = llm.stream({
