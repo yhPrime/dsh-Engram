@@ -133,6 +133,12 @@ check('整体横向旋转（yaw 递增，星球从左往右）', () => {
   assert.equal(client.includes('screenRadius * 2.05'), false, '选中还在用八面体包裹')
 })
 
+check('小经验绕分类节点公转', () => {
+  assert.ok(client.includes("entry.node.kind === 'experience'"), '经验没有单独公转')
+  assert.ok(client.includes('store.t * 0.24'), '经验公转速度没设')
+  assert.ok(client.includes('parent.baseX + dx * Math.cos(angle)'), '经验没有绕父节点')
+})
+
 check('拖拽贴手：纵向跟手 + pointer capture + 松手停转', () => {
   assert.ok(client.includes('store.dragging.pitch + dy * 0.006'), '纵向拖拽还是反的')
   assert.ok(client.includes('setPointerCapture'), '拖出画布会断')
