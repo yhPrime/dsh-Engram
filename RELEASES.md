@@ -35,7 +35,12 @@
 
 ## 当前发布
 
-- **v0.19.36（修复分类写回只读对象；一键分类同步显示标签）**
+- **v0.19.37（一键分类补齐可选 llm/agentDefaultModel 注入；本地兜底不再造垃圾标签）**
+  - 插件挂载时额外 inject `llm` / `agentDefaultModel`，`ctx.get` 拿不到时用晚到的服务
+  - 本地兜底只匹配已有标签和明确技术词，不再把整句中文切成标签
+  - 新增 `/classify-diag` 只读诊断：是否有 llm、是否有 route
+  - 测试：全量 kernel + UI 通过
+- **v0.19.36（修复分类写回只读对象；一键分类同步显示标签）**（修复分类写回只读对象；一键分类同步显示标签）**
   - `/classify` 改用可写 `readStore`，不再对 `hot()` 的冻结对象赋值，修复 `Cannot assign to read only property 'typeId'`
   - 一键分类回执新增 `addedTags`，UI 显示本次实际新增的标签；无新增时明确显示「未新增标签」
   - 测试：全量 kernel + UI 通过
