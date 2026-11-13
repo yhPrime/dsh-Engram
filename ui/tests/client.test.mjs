@@ -539,10 +539,11 @@ check('宇宙主题：独立深色调色板 + 深色判定', () => {
   assert.equal(module.GRAPH_PALETTES.universe.node, '#9dc4ff')
 })
 
-check('蓝紫星辰是默认主题，太阳用宇宙方案', () => {
+check('默认主题的太阳是暖白，宇宙保留蓝紫', () => {
   assert.equal(module.GRAPH_PALETTES.codex.dark, true)
   assert.ok(module.GRAPH_SUN, '没有统一的太阳配色')
-  assert.equal(module.GRAPH_SUN.ray, '#eaf1ff')
+  assert.equal(module.GRAPH_SUN_DEFAULT.ray, '#fffdf6')
+  assert.equal(module.GRAPH_SUN_UNIVERSE.glow, '#7a6bff')
 })
 
 check('P3 命令面板 / 快捷键表可渲染', () => {
