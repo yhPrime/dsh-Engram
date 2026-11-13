@@ -121,7 +121,9 @@ check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
   assert.ok(client.includes('const STAR_CORE_BOOST = 1.5'), '中心光点没有加亮 0.5 倍')
   assert.ok(client.includes('function drawCameraSunBars('), '没有光晕条')
   assert.ok(client.includes("bars = [[-0.16, 5.6, 0.5], [0.92, 4.0, 0.34]]"), '光晕条不是屏幕固定两根')
-  assert.ok(client.includes('drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR)'), '光晕条还在跟着相机转')
+  assert.ok(client.includes('drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, store.t)'), '光晕条没有自己的时间')
+  assert.ok(client.includes('const spin = time * 0.06'), '光晕条没有慢旋转')
+  assert.ok(client.includes('const flicker ='), '光晕条没有闪烁')
 })
 
 check('整体横向旋转（yaw 递增，星球从左往右）', () => {
