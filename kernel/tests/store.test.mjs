@@ -175,8 +175,8 @@ check('首次初始化才种默认分类；已有分类不覆盖', () => {
   ensureDefaultTypes(d2)
   const seeded = readStore(d2)
   const defaults = seeded.types.filter((type) => type.system !== true)
-  assert.equal(defaults.length, 9)
-  assert.ok(defaults.some((type) => type.name === '代码'))
+  assert.equal(defaults.length, 6)
+  assert.ok(defaults.some((type) => type.name === '开发'))
   assert.ok(defaults.some((type) => type.name === '办公'))
 
   upsertExperience(seeded, { intent: '自定义任务', action: '自定义做法', type: '自定义分类' })
@@ -184,7 +184,7 @@ check('首次初始化才种默认分类；已有分类不覆盖', () => {
   ensureDefaultTypes(d2)
   const again = readStore(d2)
   assert.equal(again.types.filter((type) => type.name === '自定义分类').length, 1)
-  assert.equal(again.types.filter((type) => type.name === '代码').length, 1)
+  assert.equal(again.types.filter((type) => type.name === '开发').length, 1)
   fs.rmSync(d2, { recursive: true, force: true })
 })
 
