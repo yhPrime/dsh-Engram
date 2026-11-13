@@ -336,6 +336,11 @@ window.__ModuleLoader__.load({
 @keyframes eng-dash { to { stroke-dashoffset: -10; } }
 .eng-graph-canvas-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 420px; overflow: hidden; border-radius: var(--eng-r-4); background: transparent; }
 .eng-graph-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+.eng-graph-fullscreen { position: absolute; top: 14px; right: 14px; z-index: 6; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
+.eng-graph-fullscreen:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
+.eng-graph-fullscreen:focus-visible { outline: 2px solid var(--eng-accent-text); outline-offset: 2px; }
+.eng-graph-canvas-wrap:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; background: var(--dsw-alias-bg-base); }
+.eng-graph-canvas-wrap:fullscreen .eng-graph-fullscreen { top: 18px; right: 18px; }
 .eng-content-full { padding: 0; max-width: none; overflow: hidden; display: flex; }
 .eng-content-full .eng-graph-canvas-wrap { flex: 1 1 auto; height: 100%; min-height: 0; aspect-ratio: auto; border-radius: 0; }
 .eng-graph-detail { position: absolute; right: 14px; bottom: 14px; z-index: 2; width: min(320px, 72%); padding: 12px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 88%, transparent); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.14); }
@@ -809,6 +814,8 @@ window.__ModuleLoader__.load({
         archive: 'M2 3.5h12v2.5H2V3.5Zm1 3.5h10v6.5H3V7Zm3.5 2h3',
         graph: 'M3 3h3v3H3V3Zm7 7h3v3h-3v-3ZM3 13h3v3H3v-3Zm4-9h3M6 6l3 3m2 4h3M14 10l-3-3',
         gear: 'M8 10.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Zm5.4-2.2c0-.5-.1-.9-.2-1.3l1.5-1.1-1.4-2.4-1.8.7c-.6-.5-1.3-.9-2-1.2L9.2 1H6.8l-.3 1.7c-.7.3-1.4.7-2 1.2l-1.8-.7L1.3 5.6l1.5 1.1c-.1.4-.2.8-.2 1.3s.1.9.2 1.3L1.3 10.4l1.4 2.4 1.8-.7c.6.5 1.3.9 2 1.2l.3 1.7h2.4l.3-1.7c.7-.3 1.4-.7 2-1.2l1.8.7 1.4-2.4-1.5-1.1c.1-.4.2-.8.2-1.3Z',
+        expand: 'M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4',
+        collapse: 'M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4',
       }
       return h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: '0 0 auto', opacity: .9 } },
         h('path', { d: paths[props.name] || paths.overview }))
@@ -3269,8 +3276,10 @@ window.__ModuleLoader__.load({
       const graph = useLoad(useCallback(() => request('/graph'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
       const canvasRef = useRef(null)
+      const wrapRef = useRef(null)
       const fitRef = useRef(null)
       const zoomRef = useRef(null)
+      const [fullscreen, setFullscreen] = useState(false)
       const [selection, setSelection] = useState(null)
       const [paused, setPaused] = useState(false)
       const [simple, setSimple] = useState(false)
@@ -3284,6 +3293,21 @@ window.__ModuleLoader__.load({
       const [isolate, setIsolate] = useState(false)
       const [panelOpen, setPanelOpen] = useState(false)
       const searchRef = useRef(null)
+      useEffect(() => {
+        const onChange = () => setFullscreen(Boolean(document.fullscreenElement && wrapRef.current && document.fullscreenElement === wrapRef.current))
+        document.addEventListener('fullscreenchange', onChange)
+        return () => document.removeEventListener('fullscreenchange', onChange)
+      }, [])
+      const toggleFullscreen = async () => {
+        const element = wrapRef.current
+        if (!element) return
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen()
+          else if (typeof element.requestFullscreen === 'function') await element.requestFullscreen()
+        } catch {
+          // 浏览器拒绝全屏（权限/手势）时保持原样，不弹窗。
+        }
+      }
       useEffect(() => {
         if (panelOpen && searchRef.current) searchRef.current.focus()
       }, [panelOpen])
@@ -3627,7 +3651,9 @@ window.__ModuleLoader__.load({
           themeObserver = null
         }
         const onResize = () => { resize(); fitCamera() }
+        const onFullscreen = () => requestAnimationFrame(() => { resize(); fitCamera(true) })
         window.addEventListener('resize', onResize)
+        document.addEventListener('fullscreenchange', onFullscreen)
         window.addEventListener('pointermove', onPointerMove)
         window.addEventListener('pointerup', onPointerUp)
         canvas.addEventListener('pointerdown', onPointerDown)
@@ -4041,6 +4067,7 @@ window.__ModuleLoader__.load({
         return () => {
           cancelAnimationFrame(raf)
           window.removeEventListener('resize', onResize)
+          document.removeEventListener('fullscreenchange', onFullscreen)
           window.removeEventListener('pointermove', onPointerMove)
           window.removeEventListener('pointerup', onPointerUp)
           if (themeObserver !== null) themeObserver.disconnect()
@@ -4069,6 +4096,7 @@ window.__ModuleLoader__.load({
         selectNode(next)
       }
       return h('div', {
+        ref: wrapRef,
         className: 'eng-graph-canvas-wrap',
         style: surfaceStyle,
         tabIndex: 0,
@@ -4093,6 +4121,14 @@ window.__ModuleLoader__.load({
         },
       },
         h('canvas', { ref: canvasRef, className: 'eng-graph-canvas', 'aria-label': '3D 记忆海' }),
+        h('button', {
+          className: 'eng-graph-fullscreen',
+          type: 'button',
+          title: fullscreen ? '退出全屏' : '全屏',
+          'aria-label': fullscreen ? '退出全屏' : '全屏',
+          'aria-pressed': fullscreen ? 'true' : 'false',
+          onClick: toggleFullscreen,
+        }, h(NavIcon, { name: fullscreen ? 'collapse' : 'expand' })),
         h('button', {
           className: 'eng-graph-drawer-toggle',
           type: 'button',
