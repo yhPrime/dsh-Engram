@@ -2852,7 +2852,9 @@ window.__ModuleLoader__.load({
     }
     const GRAPH_SOLIDS = buildGraphSolids()
     const GRAPH_SOLID_FOR_KIND = { root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra' }
-    const GRAPH_SUN = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }
+    const GRAPH_SUN_DEFAULT = { hot: '#fff8e3', glow: '#ffedc2', ray: '#fffdf6', core: '#ffffff' }
+    const GRAPH_SUN_UNIVERSE = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }
+    const GRAPH_SUN = GRAPH_SUN_DEFAULT
     const GRAPH_POLY_BUDGET = 80
     const STAR_CORE_BOOST = 1.5
     /** 主技能=没有父级的顶层技能，用正八面体；子技能仍是正四面体。 */
@@ -3919,6 +3921,8 @@ window.__ModuleLoader__.load({
               // 之前外晕太浓太大、星心用中间调，叠在一起就成一团发霉的污渍。
               const glowColor = palette.glow || color
               const hot = lightenColor(color, palette.dark ? 0.55 : 0.72)
+              const sun = node.kind === 'root' ? (paletteKey === 'universe' ? GRAPH_SUN_UNIVERSE : GRAPH_SUN_DEFAULT) : null
+              const haloColor = sun ? sun.glow : glowColor
               const haloRadius = screenRadius * 2
               if (screenRadius > 2.2) {
                 // 光晕和星芒用叠加混合：亮处更亮（星星是发光体），
@@ -3926,30 +3930,30 @@ window.__ModuleLoader__.load({
                 ctx.save()
                 ctx.globalCompositeOperation = 'lighter'
                 const halo = ctx.createRadialGradient(0, 0, screenRadius * 0.34, 0, 0, haloRadius)
-                halo.addColorStop(0, withAlpha(glowColor, 0.3))
-                halo.addColorStop(0.42, withAlpha(glowColor, 0.1))
-                halo.addColorStop(1, withAlpha(glowColor, 0))
+                halo.addColorStop(0, withAlpha(haloColor, 0.3))
+                halo.addColorStop(0.42, withAlpha(haloColor, 0.1))
+                halo.addColorStop(1, withAlpha(haloColor, 0))
                 ctx.fillStyle = halo
                 ctx.beginPath()
                 ctx.arc(0, 0, haloRadius, 0, Math.PI * 2)
                 ctx.fill()
                 // 小星点只给光晕，大一点的才加星芒，免得缩远后一片刺
-                if (screenRadius > 3.2) drawStarFlare(ctx, screenRadius * 2.6, glowColor, 0.26)
+                if (screenRadius > 3.2) drawStarFlare(ctx, screenRadius * 2.6, haloColor, 0.26)
                 ctx.restore()
               }
               // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
               if (node.kind === 'root') {
                 const corona = ctx.createRadialGradient(0, 0, screenRadius * 0.2, 0, 0, screenRadius * 4.6)
-                corona.addColorStop(0, withAlpha(GRAPH_SUN.hot, 0.36))
-                corona.addColorStop(0.42, withAlpha(GRAPH_SUN.glow, 0.16))
-                corona.addColorStop(1, withAlpha(GRAPH_SUN.glow, 0))
+                corona.addColorStop(0, withAlpha(sun.hot, 0.36))
+                corona.addColorStop(0.42, withAlpha(sun.glow, 0.16))
+                corona.addColorStop(1, withAlpha(sun.glow, 0))
                 ctx.save()
                 ctx.globalCompositeOperation = 'lighter'
                 ctx.fillStyle = corona
                 ctx.beginPath()
                 ctx.arc(0, 0, screenRadius * 4.6, 0, Math.PI * 2)
                 ctx.fill()
-                drawStarRays(ctx, screenRadius * 5.2, GRAPH_SUN.ray, 0.5, entry.spinAngle * 0.35)
+                drawStarRays(ctx, screenRadius * 5.2, sun.ray, 0.5, entry.spinAngle * 0.35)
                 ctx.restore()
               }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
@@ -3965,8 +3969,8 @@ window.__ModuleLoader__.load({
                 if (node.kind === 'root') {
                   const starCore = ctx.createRadialGradient(0, 0, 0, 0, 0, screenRadius * 1.1)
                   starCore.addColorStop(0, 'rgba(255, 255, 255, 1)')
-                  starCore.addColorStop(0.35, withAlpha(GRAPH_SUN.hot, Math.min(1, 0.75 * STAR_CORE_BOOST)))
-                  starCore.addColorStop(1, withAlpha(GRAPH_SUN.hot, 0))
+                  starCore.addColorStop(0.35, withAlpha(sun.hot, Math.min(1, 0.75 * STAR_CORE_BOOST)))
+                  starCore.addColorStop(1, withAlpha(sun.hot, 0))
                   ctx.save()
                   ctx.globalCompositeOperation = 'lighter'
                   ctx.fillStyle = starCore
@@ -5242,6 +5246,8 @@ window.__ModuleLoader__.load({
       GRAPH_SOLIDS,
       GRAPH_SOLID_FOR_KIND,
       GRAPH_SUN,
+      GRAPH_SUN_DEFAULT,
+      GRAPH_SUN_UNIVERSE,
       graphSolidForNode,
       drawPolyhedron,
       CommandPalette,
