@@ -106,6 +106,13 @@ check('关系图设置含宇宙主题', () => {
   assert.ok(client.includes("localStorage.getItem('eng:graphPalette')"), '没有本地兜底，旧 host 会打回')
 })
 
+check('蓝紫星辰默认 + 宇宙太阳方案', () => {
+  assert.ok(client.includes("graphUi.graphPalette] ? graphUi.graphPalette : 'codex'"), '默认不是蓝紫星辰')
+  assert.ok(client.includes("const GRAPH_SUN = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }"), '没有统一太阳方案')
+  assert.ok(client.includes('paletteNow === \'codex\' && surfaceNow === \'theme\''), '蓝紫星辰没有默认深空背景')
+  assert.ok(client.includes("[['codex', '蓝紫星辰'], ['universe', '宇宙'], ['dsh', '跟随主题']]"), '抽屉主题顺序没把蓝紫放首位')
+})
+
 check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
   assert.ok(client.includes('function drawStarRays('), '没有恒星芒')
   assert.ok(client.includes("node.kind === 'root'") && client.includes('const corona ='), '没有中心日冕')

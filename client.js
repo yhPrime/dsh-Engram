@@ -2727,7 +2727,7 @@ window.__ModuleLoader__.load({
     const GRAPH_NODE_CAP = 1200
     const GRAPH_PALETTES = {
       dsh: {},
-      codex: { bg: '#050418', bgInner: '#0d0b26', node: CODEX_STAR_STOPS[0].node, node2: CODEX_STAR_STOPS[0].node2, edge: CODEX_STAR_STOPS[0].edge, highlight: CODEX_STAR_STOPS[0].highlight, warn: '#c084fc', ok: '#7aaaff', bad: '#f472b6', glow: CODEX_STAR_STOPS[0].glow, dust: CODEX_STAR_STOPS[0].dust, bloom: 20 },
+      codex: { bg: '#050418', bgInner: '#0d0b26', node: CODEX_STAR_STOPS[0].node, node2: CODEX_STAR_STOPS[0].node2, edge: CODEX_STAR_STOPS[0].edge, highlight: CODEX_STAR_STOPS[0].highlight, warn: '#c084fc', ok: '#7aaaff', bad: '#f472b6', glow: CODEX_STAR_STOPS[0].glow, dust: CODEX_STAR_STOPS[0].dust, bloom: 20, dark: true },
       universe: { bg: '#03040d', bgInner: '#0a1030', node: '#9dc4ff', node2: '#b388ff', edge: '#4d6dff', highlight: '#eaf1ff', warn: '#ffd166', ok: '#7dffc4', bad: '#ff6b9d', glow: '#6f5cff', dust: '#cdd8ff', bloom: 20, dark: true },
       cyberpunk: { bg: '#020308', bgInner: '#071023', node: '#00f0ff', node2: '#ff2bd6', edge: '#7b2cff', highlight: '#ff2bd6', warn: '#ffd166', ok: '#39ff88', bad: '#ff3b5c', glow: '#ff2bd6', dust: '#8fe9ff', bloom: 22 },
       aurora: { bg: '#010208', bgInner: '#06101a', node: '#7dffd4', node2: '#b892ff', edge: '#7cc7ff', highlight: '#c9b6ff', warn: '#ffe3a3', glow: '#9dffdf', dust: '#bfffe9', bloom: 18 },
@@ -2852,6 +2852,7 @@ window.__ModuleLoader__.load({
     }
     const GRAPH_SOLIDS = buildGraphSolids()
     const GRAPH_SOLID_FOR_KIND = { root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra' }
+    const GRAPH_SUN = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }
     const GRAPH_POLY_BUDGET = 80
     const STAR_CORE_BOOST = 1.5
     /** 主技能=没有父级的顶层技能，用正八面体；子技能仍是正四面体。 */
@@ -3386,7 +3387,7 @@ window.__ModuleLoader__.load({
       const [paletteOverride, setPaletteOverride] = useState(() => {
         try { return localStorage.getItem('eng:graphPalette') || '' } catch { return '' }
       })
-      const paletteNow = GRAPH_PALETTES[paletteOverride] ? paletteOverride : (GRAPH_PALETTES[graphUi.graphPalette] ? graphUi.graphPalette : 'dsh')
+      const paletteNow = GRAPH_PALETTES[paletteOverride] ? paletteOverride : (GRAPH_PALETTES[graphUi.graphPalette] ? graphUi.graphPalette : 'codex')
       const surfaceNow = ['theme', 'light', 'dark'].includes(graphUi.graphSurface) ? graphUi.graphSurface : 'theme'
       const pickPalette = async (key) => {
         if (key === paletteNow) return
@@ -3412,7 +3413,7 @@ window.__ModuleLoader__.load({
         const canvas = canvasRef.current
         if (!canvas || !viewData) return undefined
         const ui = (settings.data && settings.data.ui) || {}
-        const paletteKey = GRAPH_PALETTES[ui.graphPalette] ? ui.graphPalette : 'dsh'
+        const paletteKey = GRAPH_PALETTES[ui.graphPalette] ? ui.graphPalette : 'codex'
         let palette = paletteKey === 'dsh'
           ? readDshGraphPalette(canvas)
           : (() => {
@@ -3939,16 +3940,16 @@ window.__ModuleLoader__.load({
               // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
               if (node.kind === 'root') {
                 const corona = ctx.createRadialGradient(0, 0, screenRadius * 0.2, 0, 0, screenRadius * 4.6)
-                corona.addColorStop(0, withAlpha(hot, 0.36))
-                corona.addColorStop(0.42, withAlpha(glowColor, 0.16))
-                corona.addColorStop(1, withAlpha(glowColor, 0))
+                corona.addColorStop(0, withAlpha(GRAPH_SUN.hot, 0.36))
+                corona.addColorStop(0.42, withAlpha(GRAPH_SUN.glow, 0.16))
+                corona.addColorStop(1, withAlpha(GRAPH_SUN.glow, 0))
                 ctx.save()
                 ctx.globalCompositeOperation = 'lighter'
                 ctx.fillStyle = corona
                 ctx.beginPath()
                 ctx.arc(0, 0, screenRadius * 4.6, 0, Math.PI * 2)
                 ctx.fill()
-                drawStarRays(ctx, screenRadius * 5.2, palette.highlight, 0.5, entry.spinAngle * 0.35)
+                drawStarRays(ctx, screenRadius * 5.2, GRAPH_SUN.ray, 0.5, entry.spinAngle * 0.35)
                 ctx.restore()
               }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
@@ -3964,8 +3965,8 @@ window.__ModuleLoader__.load({
                 if (node.kind === 'root') {
                   const starCore = ctx.createRadialGradient(0, 0, 0, 0, 0, screenRadius * 1.1)
                   starCore.addColorStop(0, 'rgba(255, 255, 255, 1)')
-                  starCore.addColorStop(0.35, withAlpha(hot, Math.min(1, 0.75 * STAR_CORE_BOOST)))
-                  starCore.addColorStop(1, withAlpha(hot, 0))
+                  starCore.addColorStop(0.35, withAlpha(GRAPH_SUN.hot, Math.min(1, 0.75 * STAR_CORE_BOOST)))
+                  starCore.addColorStop(1, withAlpha(GRAPH_SUN.hot, 0))
                   ctx.save()
                   ctx.globalCompositeOperation = 'lighter'
                   ctx.fillStyle = starCore
@@ -4104,9 +4105,11 @@ window.__ModuleLoader__.load({
       }, [viewData, settings.data, paused, isolate])
       const surfaceStyle = paletteNow === 'universe'
         ? { background: 'radial-gradient(circle at 50% 45%, #131d45 0%, #080d22 52%, #020309 100%)' }
-        : surfaceNow === 'dark'
-          ? { background: '#0b1020' }
-          : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
+        : paletteNow === 'codex' && surfaceNow === 'theme'
+          ? { background: 'radial-gradient(circle at 50% 42%, #1a1438 0%, #0d0b26 55%, #050418 100%)' }
+          : surfaceNow === 'dark'
+            ? { background: '#0b1020' }
+            : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
       const typeNodes = graph.data && Array.isArray(graph.data.nodes) ? graph.data.nodes.filter((node) => node.kind === 'type') : []
       const focusedTypeNode = focusedType === null ? null : (typeNodes.find((node) => node.id === focusedType) || null)
       const graphSummary = graph.data && graph.data.summary ? graph.data.summary : null
@@ -4243,7 +4246,7 @@ window.__ModuleLoader__.load({
               onClick: () => pickSurface(key),
             }, label))),
           h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图配色' },
-            [['dsh', '跟随主题'], ['codex', '蓝紫星辰'], ['universe', '宇宙']].map(([key, label]) => h('button', {
+            [['codex', '蓝紫星辰'], ['universe', '宇宙'], ['dsh', '跟随主题']].map(([key, label]) => h('button', {
               key,
               type: 'button',
               'data-active': paletteNow === key ? 'true' : 'false',
@@ -5238,6 +5241,7 @@ window.__ModuleLoader__.load({
       layoutGraph,
       GRAPH_SOLIDS,
       GRAPH_SOLID_FOR_KIND,
+      GRAPH_SUN,
       graphSolidForNode,
       drawPolyhedron,
       CommandPalette,
