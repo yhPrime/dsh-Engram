@@ -16,6 +16,7 @@ import {
   findType,
   listTypes,
   logUsage,
+  isValidTag,
   mergeTypes,
   normalizeContext,
   pendingTasks,
@@ -907,6 +908,11 @@ export function buildTools(defineTool, config = {}) {
         if (row === undefined) throw new Error('经验不存在')
         const existing = normalizeContext(row.context)
         const incoming = normalizeContext(args.labels)
+        if (incoming.some((tag) => !isValidTag(tag))) {
+          const error = new Error('标签需为 1–12 字短名词，不能是句子或带标点')
+          error.code = 'invalid'
+          throw error
+        }
         const merged = [...new Set([...existing, ...incoming])]
         if (merged.length > 8) {
           const error = new Error('标签最多 8 个，请先删掉一些旧标签')
@@ -923,7 +929,7 @@ export function buildTools(defineTool, config = {}) {
         for (const row of visibleExperiences(store)) {
           for (const tag of Array.isArray(row.context) ? row.context : []) {
             const name = String(tag || '').trim()
-            if (name === '') continue
+            if (name === '' || !isValidTag(name)) continue
             counts.set(name, (counts.get(name) || 0) + 1)
           }
         }

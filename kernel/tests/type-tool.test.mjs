@@ -64,6 +64,7 @@ check('label：给单条经验补标签，超过 8 个明确报错', () => {
   store.experiences[0].context = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']
   writeStore(dir, store)
   assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['新标签'] }), /最多 8 个/)
+  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['别忘了技能也'] }), /短名词/)
 })
 
 check('create：新建类型，重复名报错', () => {

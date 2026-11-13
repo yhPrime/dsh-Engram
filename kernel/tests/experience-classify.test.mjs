@@ -22,7 +22,7 @@ await check('临时会话只发最小上下文、低 token、不注入工具', a
   const reply = '{"category":"办公","tags":["PPT","版式"]}'
   const out = await classifyExperienceWithSession({ llm: llmOf(reply, seen), route: { provider: 'p', model: 'm' }, text: 'x'.repeat(5000), typeNames: ['办公', '开发'], tagNames: ['PPT'] })
   assert.equal(out.category, '办公')
-  assert.deepEqual(out.tags, ['PPT', '版式'])
+  assert.deepEqual(out.tags, ['PPT']) // 版式不在候选标签里，必须丢弃
   assert.equal(out.classifier, 'session')
   assert.equal(seen.length, 1)
   assert.equal(seen[0].maxTokens, EXPERIENCE_SESSION_MAX_TOKENS)
