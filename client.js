@@ -2853,6 +2853,7 @@ window.__ModuleLoader__.load({
     const GRAPH_SOLIDS = buildGraphSolids()
     const GRAPH_SOLID_FOR_KIND = { root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra' }
     const GRAPH_POLY_BUDGET = 80
+    const STAR_CORE_BOOST = 1.5
     /** 主技能=没有父级的顶层技能，用正八面体；子技能仍是正四面体。 */
     const graphSolidForNode = (node) => (node && node.kind === 'skill' && (!node.parent || node.depth === 0) ? GRAPH_SOLIDS.octa : GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]])
 
@@ -3962,8 +3963,8 @@ window.__ModuleLoader__.load({
                 })
                 if (node.kind === 'root') {
                   const starCore = ctx.createRadialGradient(0, 0, 0, 0, 0, screenRadius * 1.1)
-                  starCore.addColorStop(0, 'rgba(255, 255, 255, .98)')
-                  starCore.addColorStop(0.35, withAlpha(hot, 0.75))
+                  starCore.addColorStop(0, 'rgba(255, 255, 255, 1)')
+                  starCore.addColorStop(0.35, withAlpha(hot, Math.min(1, 0.75 * STAR_CORE_BOOST)))
                   starCore.addColorStop(1, withAlpha(hot, 0))
                   ctx.save()
                   ctx.globalCompositeOperation = 'lighter'
@@ -3971,12 +3972,18 @@ window.__ModuleLoader__.load({
                   ctx.beginPath()
                   ctx.arc(0, 0, screenRadius * 1.1, 0, Math.PI * 2)
                   ctx.fill()
+                  // 白热核心再叠一层，中央光点大约亮 0.5 倍。
+                  ctx.globalAlpha = 0.95
+                  ctx.fillStyle = '#ffffff'
+                  ctx.beginPath()
+                  ctx.arc(0, 0, Math.max(1, screenRadius * 0.42), 0, Math.PI * 2)
+                  ctx.fill()
                   ctx.restore()
                 }
                 if (screenRadius > 1.4) {
-                  ctx.fillStyle = withAlpha(hot, 0.95)
+                  ctx.fillStyle = 'rgba(255, 255, 255, .95)'
                   ctx.beginPath()
-                  ctx.arc(0, 0, Math.max(0.7, screenRadius * 0.26), 0, Math.PI * 2)
+                  ctx.arc(0, 0, Math.max(0.8, screenRadius * 0.32), 0, Math.PI * 2)
                   ctx.fill()
                 }
                 ctx.restore()
