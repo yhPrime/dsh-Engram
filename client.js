@@ -3815,7 +3815,10 @@ window.__ModuleLoader__.load({
           for (const entry of store.nodes.values()) {
             const parent = entry.parentId ? store.nodes.get(entry.parentId) : null
             if (parent && parent !== entry) {
-              const angle = parent.spinAngle || 0
+              // 小经验像小星星一样绕分类节点公转；技能仍随套件的自旋走。
+              const angle = entry.node.kind === 'experience'
+                ? store.t * 0.24 + (parent.phase || 0)
+                : (parent.spinAngle || 0)
               const dx = entry.baseX - parent.baseX
               const dz = entry.baseZ - parent.baseZ
               entry.x = parent.baseX + dx * Math.cos(angle) - dz * Math.sin(angle)
