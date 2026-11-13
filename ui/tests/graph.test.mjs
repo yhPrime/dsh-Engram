@@ -94,7 +94,7 @@ check('连接线脉冲光点：批量收集、上限 180、无 shadow', () => {
 })
 
 check('进入关系图默认放大一档（滚轮 0.9）', () => {
-  assert.ok(client.includes('fitCamera(true, 0.9)'), '默认镜头没有放大一档')
+  assert.ok(client.includes('fitCamera(true, 0.81)'), '默认镜头没有放大两档')
   assert.ok(client.includes('bound * 2.9 * scale'), 'fitCamera 没有缩放参数')
 })
 
