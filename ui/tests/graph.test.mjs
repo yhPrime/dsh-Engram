@@ -208,6 +208,12 @@ check('P2：搜索 / 筛选 / 键盘 / 隔离 / 读屏 / 触屏', () => {
   assert.ok(client.includes('recentOnly'), '没有最近 30 天筛选')
 })
 
+check('关系图进出全屏时按视口比例缩放', () => {
+  assert.ok(client.includes('fullscreen !== lastFullscreen'), '没有检测全屏状态切换')
+  assert.ok(client.includes('cam.dist / ratio'), '没有按视口比例调整相机距离')
+  assert.ok(!client.includes("requestAnimationFrame(() => { resize(); fitCamera(true) })"), '全屏仍会重置为默认缩放')
+})
+
 check('关系图滚轮以鼠标位置为缩放锚点（不是默认缩向中心）', () => {
   assert.ok(client.includes('cam.panX = cam.panX / k + dx * (1 / k - 1)'), '没有按鼠标位置修正水平锚点')
   assert.ok(client.includes('event.clientX - rect.left - width / 2'), '没有读取鼠标相对画布中心的水平偏移')
