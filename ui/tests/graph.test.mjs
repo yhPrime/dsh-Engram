@@ -97,6 +97,11 @@ check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
   assert.ok(client.includes('screenRadius * 5.2'), '恒星芒没有伸出晶壳')
 })
 
+check('整体旋转顺时针（相机 yaw 递减、多面体反向自旋）', () => {
+  assert.ok(client.includes('cam.yaw -= rotation * dt'), '主相机还是逆时针')
+  assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体自旋没跟主相机同向')
+})
+
 check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {
   assert.ok(client.includes('const GRAPH_NODE_CAP = 1200'), '没有 1,200 节点上限')
   assert.ok(client.includes('Math.min(1.5, window.devicePixelRatio'), 'DPR 没降到 1.5')

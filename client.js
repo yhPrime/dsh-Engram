@@ -3686,7 +3686,7 @@ window.__ModuleLoader__.load({
             cam.dist = store.fit.from + (store.fit.to - store.fit.from) * eased
             if (progress >= 1) store.fit = null
           }
-          if (rotation !== 0 && store.dragging === null) cam.yaw += rotation * dt
+          if (rotation !== 0 && store.dragging === null) cam.yaw -= rotation * dt
           const cx = width / 2
           const cy = height / 2
           ctx.clearRect(0, 0, width, height)
@@ -3719,7 +3719,7 @@ window.__ModuleLoader__.load({
             if (Number.isFinite(entry.targetX)) entry.baseX += (entry.targetX - entry.baseX) * move
             if (Number.isFinite(entry.targetY)) entry.baseY += (entry.targetY - entry.baseY) * move
             if (Number.isFinite(entry.targetZ)) entry.baseZ += (entry.targetZ - entry.baseZ) * move
-            entry.spinAngle = store.t * (entry.spinSpeed || 0) + entry.phase
+            entry.spinAngle = -store.t * (entry.spinSpeed || 0) + entry.phase
             entry.currentWeight += (entry.targetWeight - entry.currentWeight) * Math.min(1, dt * 4)
             entry.alpha += (entry.targetAlpha - entry.alpha) * Math.min(1, dt * 4)
             entry.r += (radiusOf(entry.node, entry.currentWeight) - entry.r) * Math.min(1, dt * 6)
