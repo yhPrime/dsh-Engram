@@ -72,7 +72,7 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.ok(client.includes("root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra'"), '正多面体映射缺失')
   assert.ok(client.includes('const graphSolidForNode ='), '主技能没有单独形状')
   assert.ok(client.includes('function drawPolyhedron('), '没有线框多面体绘制')
-  assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体没有自旋角')
+  assert.ok(client.includes('entry.spinAngle = store.t'), '多面体没有自旋角')
   assert.ok(client.includes('const parentMap = new Map()'), '没有父子关系')
   assert.ok(client.includes('entry.x = parent.baseX + dx * Math.cos(angle)'), '子节点没有随父旋转')
   assert.ok(client.includes('baseWidth * 3.4'), '线框没有两遍发光')
@@ -93,7 +93,7 @@ check('连接线脉冲光点：批量收集、上限 180、无 shadow', () => {
   assert.equal(client.includes('pulse.x1'), false, '脉冲还在画线段')
 })
 
-check('进入关系图默认放大一档（滚轮 0.9）', () => {
+check('进入关系图默认放大两档（滚轮 0.81）', () => {
   assert.ok(client.includes('fitCamera(true, 0.81)'), '默认镜头没有放大两档')
   assert.ok(client.includes('bound * 2.9 * scale'), 'fitCamera 没有缩放参数')
 })
