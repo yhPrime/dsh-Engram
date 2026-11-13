@@ -70,6 +70,7 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
 
 check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父转', () => {
   assert.ok(client.includes("root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra'"), '正多面体映射缺失')
+  assert.ok(client.includes('const graphSolidForNode ='), '主技能没有单独形状')
   assert.ok(client.includes('function drawPolyhedron('), '没有线框多面体绘制')
   assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体没有自旋角')
   assert.ok(client.includes('const parentMap = new Map()'), '没有父子关系')
@@ -100,6 +101,7 @@ check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
 check('整体旋转顺时针（相机 yaw 递减、多面体反向自旋）', () => {
   assert.ok(client.includes('cam.yaw -= rotation * dt'), '主相机还是逆时针')
   assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体自旋没跟主相机同向')
+  assert.equal(client.includes('screenRadius * 2.05'), false, '选中还在用八面体包裹')
 })
 
 check('右上角全屏：DSH NavIcon 图标 + requestFullscreen + 样式', () => {
