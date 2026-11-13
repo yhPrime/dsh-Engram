@@ -3637,8 +3637,8 @@ window.__ModuleLoader__.load({
             store.fit = { from: cam.dist, to: target, at: performance.now() }
           }
         }
-        // 进入关系图时按“滚轮再放大一档”的默认大小（0.9 = 一次滚轮缩放）。
-        fitCamera(true, 0.9)
+        // 进入关系图时按“滚轮再放大两档”的默认大小（0.81 = 两次滚轮缩放）。
+        fitCamera(true, 0.81)
         fitRef.current = () => { store.userZoom = false; fitCamera(false) }
         zoomRef.current = (factor) => { store.userZoom = true; cam.dist = Math.min(3200, Math.max(520, cam.dist * factor)) }
         const refreshPalette = () => {
