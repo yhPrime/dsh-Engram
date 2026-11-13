@@ -102,6 +102,14 @@ check('整体旋转顺时针（相机 yaw 递减、多面体反向自旋）', ()
   assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体自旋没跟主相机同向')
 })
 
+check('右上角全屏：DSH NavIcon 图标 + requestFullscreen + 样式', () => {
+  assert.ok(client.includes('eng-graph-fullscreen'), '没有全屏按钮')
+  assert.ok(client.includes('requestFullscreen'), '没有进入全屏')
+  assert.ok(client.includes('fullscreenchange'), '没有全屏状态同步')
+  assert.ok(client.includes("name: fullscreen ? 'collapse' : 'expand'"), '全屏图标没复用 NavIcon')
+  assert.ok(client.includes('.eng-graph-canvas-wrap:fullscreen'), '没有全屏样式')
+})
+
 check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {
   assert.ok(client.includes('const GRAPH_NODE_CAP = 1200'), '没有 1,200 节点上限')
   assert.ok(client.includes('Math.min(1.5, window.devicePixelRatio'), 'DPR 没降到 1.5')
