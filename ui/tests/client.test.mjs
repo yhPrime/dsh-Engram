@@ -471,6 +471,35 @@ check('主题强调色：默认黑白品牌退回 DSH 蓝，彩色主题跟随',
   assert.equal(pick([0, 120, 120], true), '#007878')
 })
 
+check('正多面体：五种顶点/棱/面数量正确，可自旋绘制', () => {
+  const solids = module.GRAPH_SOLIDS
+  const expected = {
+    tetra: [4, 6, 4],
+    cube: [8, 12, 6],
+    octa: [6, 12, 8],
+    dodeca: [20, 30, 12],
+    icosa: [12, 30, 20],
+  }
+  for (const [name, [vertices, edges, faces]] of Object.entries(expected)) {
+    assert.equal(solids[name].vertices.length, vertices, `${name} 顶点数`)
+    assert.equal(solids[name].edges.length, edges, `${name} 棱数`)
+    assert.equal(solids[name].faces.length, faces, `${name} 面数`)
+  }
+  assert.equal(module.GRAPH_SOLID_FOR_KIND.root, 'dodeca')
+  assert.equal(module.GRAPH_SOLID_FOR_KIND.type, 'icosa')
+  assert.equal(module.GRAPH_SOLID_FOR_KIND.suite, 'cube')
+  assert.equal(module.GRAPH_SOLID_FOR_KIND.skill, 'tetra')
+  let calls = 0
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {},
+    stroke() { calls += 1 }, set fillStyle(value) {}, set strokeStyle(value) {},
+    set lineWidth(value) {}, set shadowColor(value) {}, set shadowBlur(value) {},
+    set globalCompositeOperation(value) {},
+  }
+  for (const solid of Object.values(module.GRAPH_SOLIDS)) module.drawPolyhedron(ctx, 12, '#7aaaff', solid, 0.8, { glow: true })
+  assert.ok(calls >= 60, `多面体棱线绘制不足（${calls}）`)
+})
+
 check('关系图布局 O(N+E)：1k/3k 可完成且位置确定', () => {
   const build = (experiences, skills) => {
     const nodes = [{ id: 'root', kind: 'root' }]

@@ -34,7 +34,7 @@ check('7 个布局主题已删除（client + settings spec）', () => {
 
 check('sync 更新已有节点目标位置，draw 做 tween', () => {
   assert.ok(client.includes('existing.targetX = shape.x'), '已有节点没有目标 X')
-  assert.ok(client.includes('entry.x += (entry.targetX - entry.x)'), 'draw 没有位置 tween')
+  assert.ok(client.includes('entry.baseX += (entry.targetX - entry.baseX)'), 'draw 没有位置 tween')
   assert.ok(client.includes('targetX: shape.x'), '新节点没有初始 targetX')
 })
 
@@ -66,6 +66,14 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
   assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
   assert.ok(client.includes('const vignette = ctx.createRadialGradient'), '没有暗角')
   assert.ok(client.includes('(1 - Math.pow(weight, 0.7)) * 85'), '经验没按权重分层')
+})
+
+check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父转', () => {
+  assert.ok(client.includes("root: 'dodeca', type: 'icosa', suite: 'cube', skill: 'tetra'"), '正多面体映射缺失')
+  assert.ok(client.includes('function drawPolyhedron('), '没有线框多面体绘制')
+  assert.ok(client.includes('entry.spinAngle = store.t'), '多面体没有自旋角')
+  assert.ok(client.includes('const parentMap = new Map()'), '没有父子关系')
+  assert.ok(client.includes('entry.x = parent.baseX + dx * Math.cos(angle)'), '子节点没有随父旋转')
 })
 
 check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {

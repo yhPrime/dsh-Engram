@@ -2758,6 +2758,113 @@ window.__ModuleLoader__.load({
       ctx.restore()
     }
 
+    /** 5 种正多面体：线框 + 半透明面；顶点已归一到单位球。 */
+    function buildGraphSolids() {
+      const norm = (v) => { const len = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / len, v[1] / len, v[2] / len] }
+      const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+      const edgesOf = (vertices, faces) => {
+        const set = new Set()
+        for (const face of faces) {
+          for (let i = 0; i < face.length; i += 1) {
+            const a = face[i]
+            const b = face[(i + 1) % face.length]
+            set.add(a < b ? a + ':' + b : b + ':' + a)
+          }
+        }
+        return [...set].map((key) => key.split(':').map(Number))
+      }
+      const tetra = {
+        vertices: [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(norm),
+        faces: [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]],
+      }
+      tetra.edges = edgesOf(tetra.vertices, tetra.faces)
+      const cube = {
+        vertices: [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]].map(norm),
+        faces: [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]],
+      }
+      cube.edges = edgesOf(cube.vertices, cube.faces)
+      const octa = {
+        vertices: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(norm),
+        faces: [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]],
+      }
+      octa.edges = edgesOf(octa.vertices, octa.faces)
+      const t = (1 + Math.sqrt(5)) / 2
+      const raw = []
+      for (const a of [1, -1]) for (const b of [1, -1]) {
+        raw.push([0, a, b * t], [a, b * t, 0], [b * t, 0, a])
+      }
+      const icoVertices = raw.map(norm)
+      const icoFaces = []
+      const edgeSet = new Set()
+      for (let i = 0; i < raw.length; i += 1) for (let j = i + 1; j < raw.length; j += 1) {
+        if (Math.abs(Math.hypot(raw[i][0] - raw[j][0], raw[i][1] - raw[j][1], raw[i][2] - raw[j][2]) - 2) < 0.01) edgeSet.add(i + ':' + j)
+      }
+      for (let i = 0; i < raw.length; i += 1) for (let j = i + 1; j < raw.length; j += 1) for (let k = j + 1; k < raw.length; k += 1) {
+        if (edgeSet.has(i + ':' + j) && edgeSet.has(i + ':' + k) && edgeSet.has(j + ':' + k)) icoFaces.push([i, j, k])
+      }
+      const icosa = { vertices: icoVertices, faces: icoFaces }
+      icosa.edges = edgesOf(icoVertices, icoFaces)
+      const dual = icoFaces.map((face) => norm(face.reduce((sum, index) => [sum[0] + icoVertices[index][0] / 3, sum[1] + icoVertices[index][1] / 3, sum[2] + icoVertices[index][2] / 3], [0, 0, 0])))
+      const around = icoVertices.map((vertex, index) => icoFaces.map((face, fi) => (face.includes(index) ? fi : -1)).filter((fi) => fi >= 0))
+      const dodecaFaces = around.map((faceIndexes, vertexIndex) => {
+        const n = norm(icoVertices[vertexIndex])
+        const ref = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
+        const u = norm(cross(n, ref))
+        const w = cross(n, u)
+        return faceIndexes.slice().sort((a, b) => {
+          const pa = dual[a]
+          const pb = dual[b]
+          return Math.atan2(dot(pa, w), dot(pa, u)) - Math.atan2(dot(pb, w), dot(pb, u))
+        })
+      })
+      const dodeca = { vertices: dual, faces: dodecaFaces }
+      dodeca.edges = edgesOf(dual, dodecaFaces)
+      return { tetra, cube, octa, dodeca, icosa }
+    }
+    const GRAPH_SOLIDS = buildGraphSolids()
+    const GRAPH_SOLID_FOR_KIND = { root: 'dodeca', type: 'icosa', suite: 'cube', skill: 'tetra' }
+
+    /** 发光线框正多面体：面半透明、棱线带 shadowBlur，按 spine 自旋。 */
+    function drawPolyhedron(ctx, radius, color, solid, spin, options = {}) {
+      if (!solid || radius <= 0.4) return
+      const cosY = Math.cos(spin)
+      const sinY = Math.sin(spin)
+      const cosX = Math.cos(spin * 0.63)
+      const sinX = Math.sin(spin * 0.63)
+      const points = solid.vertices.map((vertex) => {
+        const x = vertex[0] * cosY + vertex[2] * sinY
+        const z = -vertex[0] * sinY + vertex[2] * cosY
+        const y = vertex[1]
+        return { x: x * radius, y: (y * cosX - z * sinX) * radius, z: y * sinX + z * cosX }
+      })
+      const faces = solid.faces.map((face) => ({ face, z: face.reduce((sum, index) => sum + points[index].z, 0) / face.length })).sort((a, b) => a.z - b.z)
+      ctx.save()
+      for (const { face } of faces) {
+        ctx.beginPath()
+        face.forEach((index, order) => {
+          const point = points[index]
+          if (order === 0) ctx.moveTo(point.x, point.y)
+          else ctx.lineTo(point.x, point.y)
+        })
+        ctx.closePath()
+        ctx.fillStyle = withAlpha(color, options.faceAlpha === undefined ? 0.10 : options.faceAlpha)
+        ctx.fill()
+      }
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.strokeStyle = withAlpha(lightenColor(color, 0.55), options.edgeAlpha === undefined ? 0.92 : options.edgeAlpha)
+      ctx.lineWidth = Math.max(0.65, Math.min(2.2, radius * 0.075))
+      ctx.shadowColor = color
+      ctx.shadowBlur = options.glow ? Math.min(18, radius * 1.1) : 0
+      for (const [a, b] of solid.edges) {
+        ctx.beginPath()
+        ctx.moveTo(points[a].x, points[a].y)
+        ctx.lineTo(points[b].x, points[b].y)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
     function drawGraphShape(ctx, radius, kind = 'experience') {
       if (radius <= 0.2) return
       ctx.beginPath()
@@ -3275,6 +3382,7 @@ window.__ModuleLoader__.load({
         }
         const radiusOf = (node, weight) => {
           const w = Math.max(0.06, Math.min(1, Number(weight) || 0.3))
+          if (node.kind === 'root') return 9 + Math.pow(w, 0.85) * 3
           if (node.kind === 'type') return 4 + Math.pow(w, 0.85) * 7
           if (node.kind === 'suite') return 6 + Math.pow(w, 0.85) * 6
           if (node.kind === 'skill') return 4.5 + Math.pow(w, 0.9) * 5.5
@@ -3298,23 +3406,37 @@ window.__ModuleLoader__.load({
         }
         const sync = (data) => {
           const positions = layoutGraph(data)
+          const parentMap = new Map()
+          for (const edge of data.edges || []) {
+            if (edge.kind === 'type') parentMap.set(edge.target, edge.source)
+            else if (edge.kind === 'suite') parentMap.set(edge.target, edge.source)
+          }
           const seen = new Set()
           for (const node of data.nodes) {
-            if (node.kind === 'root') continue
             seen.add(node.id)
-            const shape = positions.get(node.id) || { x: 0, y: 0, z: 0 }
+            const shape = node.kind === 'root' ? { x: 0, y: 0, z: 0 } : (positions.get(node.id) || { x: 0, y: 0, z: 0 })
             const existing = store.nodes.get(node.id)
             if (existing) {
               existing.node = node
+              if (!Number.isFinite(existing.baseX)) {
+                existing.baseX = existing.x
+                existing.baseY = existing.y
+                existing.baseZ = existing.z
+              }
               existing.targetX = shape.x
               existing.targetY = shape.y
               existing.targetZ = shape.z
               existing.targetWeight = Number(node.weight) || 0.3
               existing.targetAlpha = 1
+              existing.parentId = parentMap.get(node.id) || null
             } else {
               store.nodes.set(node.id, {
                 node, x: shape.x, y: shape.y, z: shape.z,
+                baseX: shape.x, baseY: shape.y, baseZ: shape.z,
                 targetX: shape.x, targetY: shape.y, targetZ: shape.z,
+                parentId: parentMap.get(node.id) || null,
+                spinSpeed: node.kind === 'type' ? 0.18 : node.kind === 'suite' ? 0.24 : node.kind === 'skill' ? 0.32 : node.kind === 'root' ? 0.12 : 0.2,
+                spinAngle: 0,
                 r: 0, alpha: 0, targetAlpha: 1,
                 currentWeight: 0.08, targetWeight: Number(node.weight) || 0.3,
                 phase: rand(`${node.id}p`) * Math.PI * 2, drift: 0.7 + rand(`${node.id}d`) * 0.8,
@@ -3533,12 +3655,33 @@ window.__ModuleLoader__.load({
           }
           for (const entry of store.nodes.values()) {
             const move = Math.min(1, dt * 3)
-            if (Number.isFinite(entry.targetX)) entry.x += (entry.targetX - entry.x) * move
-            if (Number.isFinite(entry.targetY)) entry.y += (entry.targetY - entry.y) * move
-            if (Number.isFinite(entry.targetZ)) entry.z += (entry.targetZ - entry.z) * move
+            if (!Number.isFinite(entry.baseX)) {
+              entry.baseX = entry.x
+              entry.baseY = entry.y
+              entry.baseZ = entry.z
+            }
+            if (Number.isFinite(entry.targetX)) entry.baseX += (entry.targetX - entry.baseX) * move
+            if (Number.isFinite(entry.targetY)) entry.baseY += (entry.targetY - entry.baseY) * move
+            if (Number.isFinite(entry.targetZ)) entry.baseZ += (entry.targetZ - entry.baseZ) * move
+            entry.spinAngle = store.t * (entry.spinSpeed || 0) + entry.phase
             entry.currentWeight += (entry.targetWeight - entry.currentWeight) * Math.min(1, dt * 4)
             entry.alpha += (entry.targetAlpha - entry.alpha) * Math.min(1, dt * 4)
             entry.r += (radiusOf(entry.node, entry.currentWeight) - entry.r) * Math.min(1, dt * 6)
+          }
+          for (const entry of store.nodes.values()) {
+            const parent = entry.parentId ? store.nodes.get(entry.parentId) : null
+            if (parent && parent !== entry) {
+              const angle = parent.spinAngle || 0
+              const dx = entry.baseX - parent.baseX
+              const dz = entry.baseZ - parent.baseZ
+              entry.x = parent.baseX + dx * Math.cos(angle) - dz * Math.sin(angle)
+              entry.z = parent.baseZ + dx * Math.sin(angle) + dz * Math.cos(angle)
+              entry.y = entry.baseY
+            } else {
+              entry.x = entry.baseX
+              entry.y = entry.baseY
+              entry.z = entry.baseZ
+            }
             const projected = project(entry, store.t)
             entry.screenX = projected.x
             entry.screenY = projected.y
@@ -3653,6 +3796,31 @@ window.__ModuleLoader__.load({
                 if (screenRadius > 3.2) drawStarFlare(ctx, screenRadius * 2.6, glowColor, 0.26)
                 ctx.restore()
               }
+              // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
+              const solid = GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]]
+              const poly = solid && screenRadius > 2.4 && (node.kind !== 'skill' || screenRadius > 3.2 || isSelected)
+              if (poly) {
+                drawPolyhedron(ctx, screenRadius * 1.55, color, solid, entry.spinAngle, {
+                  faceAlpha: node.kind === 'type' ? 0.09 : node.kind === 'skill' ? 0.14 : 0.12,
+                  edgeAlpha: 0.9,
+                  glow: true,
+                })
+                if (screenRadius > 1.4) {
+                  ctx.fillStyle = withAlpha(hot, 0.95)
+                  ctx.beginPath()
+                  ctx.arc(0, 0, Math.max(0.7, screenRadius * 0.26), 0, Math.PI * 2)
+                  ctx.fill()
+                }
+                if (isSelected) {
+                  drawPolyhedron(ctx, screenRadius * 2.05, palette.highlight, GRAPH_SOLIDS.octa, -entry.spinAngle, {
+                    faceAlpha: 0.03,
+                    edgeAlpha: 0.82,
+                    glow: true,
+                  })
+                }
+                ctx.restore()
+                return
+              }
               const core = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(0.6, screenRadius))
               core.addColorStop(0, withAlpha(hot, 0.98))
               core.addColorStop(0.5, withAlpha(color, 0.96))
@@ -3685,6 +3853,16 @@ window.__ModuleLoader__.load({
               ctx.save()
               ctx.globalCompositeOperation = 'lighter'
               paint(1.4, 0, 0.16)
+              ctx.restore()
+            }
+            if (isSelected && !GRAPH_SOLID_FOR_KIND[node.kind]) {
+              ctx.save()
+              ctx.translate(entry.screenX, entry.screenY)
+              drawPolyhedron(ctx, Math.max(8, screenRadius * 2.4), palette.highlight, GRAPH_SOLIDS.octa, -entry.spinAngle, {
+                faceAlpha: 0.03,
+                edgeAlpha: 0.82,
+                glow: true,
+              })
               ctx.restore()
             }
             if (isSelected) {
@@ -4888,6 +5066,9 @@ window.__ModuleLoader__.load({
       Cold,
       pickAccent,
       layoutGraph,
+      GRAPH_SOLIDS,
+      GRAPH_SOLID_FOR_KIND,
+      drawPolyhedron,
       CommandPalette,
       ShortcutsDialog,
       toast,
