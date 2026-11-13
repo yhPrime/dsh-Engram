@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { readSettings, resolveEngramDataDir, setCurrentRoot, settingsFile } from '../settings.js'
+import { moveDataRoot, readSettings, resolveEngramDataDir, setCurrentRoot, settingsFile } from '../settings.js'
 
 let passed = 0
 let failed = 0
@@ -61,6 +61,25 @@ check('不读 providerStateFile：独立解析与它无关', () => {
   fs.writeFileSync(stateFile, JSON.stringify({ services: { 'exp-lib': { dataDir: path.join(env.DSH_HOME, 'wrong') } } }), 'utf8')
   const resolved = resolveEngramDataDir({ providerStateFile: stateFile }, env)
   assert.equal(resolved, path.join(env.DSH_HOME, '.exp'))
+})
+
+check('切换存储位置：空目标整库搬过去，非空目标拒绝', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-move-'))
+  const source = path.join(base, 'old', '.exp')
+  const target = path.join(base, 'new', '.exp')
+  fs.mkdirSync(source, { recursive: true })
+  fs.writeFileSync(path.join(source, 'manifest.json'), '{"x":1}', 'utf8')
+  const result = moveDataRoot(source, target)
+  assert.equal(result.moved, true)
+  assert.equal(fs.existsSync(source), false)
+  assert.equal(fs.readFileSync(path.join(target, 'manifest.json'), 'utf8'), '{"x":1}')
+
+  const occupied = path.join(base, 'occupied')
+  fs.mkdirSync(occupied, { recursive: true })
+  fs.writeFileSync(path.join(occupied, 'keep.txt'), 'keep', 'utf8')
+  assert.throws(() => moveDataRoot(target, occupied), /已经有数据/)
+  assert.equal(fs.existsSync(path.join(occupied, 'keep.txt')), true)
+  fs.rmSync(base, { recursive: true, force: true })
 })
 
 console.log('')

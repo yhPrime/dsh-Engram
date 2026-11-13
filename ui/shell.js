@@ -32,7 +32,7 @@ import {
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { readEngineConfig, readGitConfig, readSettings, readUiConfig, resolveEngramDataDir, setCurrentRoot, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
+import { defaultDataDir, moveDataRoot, readEngineConfig, readGitConfig, readSettings, readUiConfig, resolveEngramDataDir, setCurrentRoot, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
 import { ensureDefaultTypes } from '../kernel/store.js'
 import { galleryHtml } from './icons-gallery.js'
 import { gitInit, gitPull, gitPush, gitStatus } from '../kernel/git-sync.js'
@@ -1105,9 +1105,17 @@ export async function handleRequest(req, res, source, deps = {}) {
       if (method === 'POST') {
         const body = await readBody(req)
         if (body && Object.prototype.hasOwnProperty.call(body, 'currentRoot')) {
-          setCurrentRoot(String(body.currentRoot || '').trim())
-          // 用户第一次选择存储位置：空库初始化默认主分类。已有数据则完全不动。
-          try { ensureDefaultTypes(resolveEngramDataDir()) } catch {}
+          const rawRoot = String(body.currentRoot || '').trim()
+          const oldRoot = resolveEngramDataDir()
+          const newRoot = rawRoot === '' ? defaultDataDir() : rawRoot
+          try {
+            if (path.resolve(oldRoot) !== path.resolve(newRoot)) moveDataRoot(oldRoot, newRoot)
+            setCurrentRoot(rawRoot)
+            // 用户第一次选择存储位置（或走默认根）：空库初始化默认主分类；已有数据不动。
+            ensureDefaultTypes(resolveEngramDataDir())
+          } catch (error) {
+            return fail(res, 409, 'root-move-failed', error && error.message ? error.message : '切换存储位置失败')
+          }
         }
         if (body && body.config !== undefined) writeEngineConfig(sanitizeSettings(body.config, SETTINGS_SPEC.config))
         if (body && body.ui !== undefined) writeUiConfig(sanitizeSettings(body.ui, SETTINGS_SPEC.ui))
