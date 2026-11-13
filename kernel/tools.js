@@ -17,6 +17,7 @@ import {
   listTypes,
   logUsage,
   mergeTypes,
+  normalizeContext,
   pendingTasks,
   rankExperiences,
   readColdStore,
@@ -886,7 +887,7 @@ export function buildTools(defineTool, config = {}) {
     name: 'exp_type',
     description: '管理经验主分类：list 列表（含条数）/ labels 列出已有次级分类（写 labels 前先复用）/ create 新建 / rename 改名 / merge 合并（经验批量改挂，源类型删除）/ delete 删除（经验归「未分类」）/ assign 把单条经验改挂到指定类型（定点修脏数据，不动 hits）。主分类唯一；次级分类用 exp_record.labels 多标签。',
     parameters: {
-      action: { type: 'string', enum: ['list', 'create', 'rename', 'merge', 'delete', 'assign', 'labels'], required: true, description: '要执行的动作。' },
+      action: { type: 'string', enum: ['list', 'create', 'rename', 'merge', 'delete', 'assign', 'labels', 'label', 'auto'], required: true, description: '要执行的动作。' },
       name: { type: 'string', description: 'create/rename/delete 时的类型名或 id（rename 时是旧名）；assign 时的目标类型名。' },
       newName: { type: 'string', description: 'rename 的新名；merge 的目标类型名（不存在会新建）。' },
       names: { type: 'array', description: 'merge 时的来源类型名/id 列表。' },
@@ -900,6 +901,35 @@ export function buildTools(defineTool, config = {}) {
       return withStoreLock(dataDir, () => {
       const manifest = readManifest(dataDir)
       const action = String(args.action || '').trim()
+      if (action === 'label') {
+        const store = readStore(dataDir)
+        const row = store.experiences.find((item) => item.id === String(args.id || ''))
+        if (row === undefined) throw new Error('经验不存在')
+        row.context = normalizeContext([...(Array.isArray(row.context) ? row.context : []), ...(Array.isArray(args.labels) ? args.labels : [])])
+        writeStore(dataDir, store)
+        return { action, id: row.id, labels: row.context }
+      }
+      if (action === 'auto') {
+        const store = readStore(dataDir)
+        const row = store.experiences.find((item) => item.id === String(args.id || ''))
+        if (row === undefined) throw new Error('经验不存在')
+        const text = [row.intent, row.action, ...(Array.isArray(row.context) ? row.context : [])].join(' ').toLowerCase()
+        const rules = [
+          ['办公', /ppt|pptx|docx|word|xlsx|excel|课件|教案|表格|wps|版式/],
+          ['运维', /部署|环境|网络|心跳|ssh|git|服务|端口|代理/],
+          ['项目', /验收|判据|计划|发布|流程|协作|里程碑/],
+          ['系统', /标识|上下文|运行时|幂等|状态|权限/],
+          ['内容', /文案|图片|网页|调研|资料|写作|素材/],
+        ]
+        const guessed = rules.find(([, pattern]) => pattern.test(text))
+        const wanted = guessed ? guessed[0] : '开发'
+        const target = findType(store.types, wanted) || store.types.find((type) => type.system !== true)
+        if (target === undefined) throw new Error('没有可用的主分类')
+        row.typeId = target.id
+        row.typeName = target.name
+        writeStore(dataDir, store)
+        return { action, id: row.id, typeName: target.name }
+      }
       if (action === 'labels') {
         const store = readStore(dataDir)
         const counts = new Map()

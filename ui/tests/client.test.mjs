@@ -220,6 +220,14 @@ check('详情面板：选中一条经验时真的渲染出意图/做法/收起�
   assert.ok(serialized.includes('布局'), '没渲染维度')
   assert.ok(serialized.includes('历史'), '没渲染历史')
   assert.ok(serialized.includes('收起'), '没有收起按钮')
+  const source = fs.readFileSync(new URL('../../client.js', import.meta.url), 'utf8')
+  assert.ok(source.includes('移到该分类'), '详情里没有手动分类按钮')
+  assert.ok(source.includes('选择主分类'), '详情里没有主分类选择器')
+  assert.ok(source.includes('一键分类'), '没有一键分类按钮')
+  assert.ok(source.includes('会产生额外 Token 消费'), '一键分类没有 Token 提示')
+  assert.ok(source.includes('选择已有标签'), '没有已有标签选择')
+  assert.ok(source.includes('新建标签'), '没有新建标签输入')
+  assert.ok(source.includes('添加标签'), '没有添加标签按钮')
 })
 
 check('详情面板：未选中 / 读取中 / 请求失败三种状态都有可见文案', () => {

@@ -56,6 +56,16 @@ check('labels：列出已有次级分类，供复用', () => {
   assert.equal(out.labels.find((item) => item.name === '主题').count, 1)
 })
 
+check('label/auto：给单条经验补标签、自动分类', () => {
+  const store = readStore(dir)
+  const row = store.experiences[0]
+  const labelled = typeTool.execute({ action: 'label', id: row.id, labels: ['主题'] })
+  assert.ok(labelled.labels.includes('主题'))
+  const auto = typeTool.execute({ action: 'auto', id: row.id })
+  assert.ok(auto.typeName)
+  assert.equal(readStore(dir).experiences.find((item) => item.id === row.id).typeName, auto.typeName)
+})
+
 check('create：新建类型，重复名报错', () => {
   const out = typeTool.execute({ action: 'create', name: '研学流程', description: '研学活动流程' })
   assert.equal(out.created, '研学流程')
