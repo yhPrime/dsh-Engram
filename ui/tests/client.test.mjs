@@ -485,8 +485,8 @@ check('正多面体：五种顶点/棱/面数量正确，可自旋绘制', () =>
     assert.equal(solids[name].edges.length, edges, `${name} 棱数`)
     assert.equal(solids[name].faces.length, faces, `${name} 面数`)
   }
-  assert.equal(module.GRAPH_SOLID_FOR_KIND.root, 'dodeca')
-  assert.equal(module.GRAPH_SOLID_FOR_KIND.type, 'icosa')
+  assert.equal(module.GRAPH_SOLID_FOR_KIND.root, 'icosa')
+  assert.equal(module.GRAPH_SOLID_FOR_KIND.type, 'dodeca')
   assert.equal(module.GRAPH_SOLID_FOR_KIND.suite, 'cube')
   assert.equal(module.GRAPH_SOLID_FOR_KIND.skill, 'tetra')
   let calls = 0

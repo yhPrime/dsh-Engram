@@ -2823,7 +2823,7 @@ window.__ModuleLoader__.load({
       return { tetra, cube, octa, dodeca, icosa }
     }
     const GRAPH_SOLIDS = buildGraphSolids()
-    const GRAPH_SOLID_FOR_KIND = { root: 'dodeca', type: 'icosa', suite: 'cube', skill: 'tetra' }
+    const GRAPH_SOLID_FOR_KIND = { root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra' }
     const GRAPH_POLY_BUDGET = 80
 
     /** 发光线框正多面体：面半透明、棱线带 shadowBlur，按 spine 自旋。 */
