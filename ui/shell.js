@@ -33,6 +33,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { readEngineConfig, readGitConfig, readSettings, readUiConfig, resolveEngramDataDir, setCurrentRoot, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
+import { ensureDefaultTypes } from '../kernel/store.js'
 import { galleryHtml } from './icons-gallery.js'
 import { gitInit, gitPull, gitPush, gitStatus } from '../kernel/git-sync.js'
 import { importSkills } from '../kernel/import-skill.js'
@@ -1103,7 +1104,11 @@ export async function handleRequest(req, res, source, deps = {}) {
     if (route === '/settings') {
       if (method === 'POST') {
         const body = await readBody(req)
-        if (body && Object.prototype.hasOwnProperty.call(body, 'currentRoot')) setCurrentRoot(String(body.currentRoot || '').trim())
+        if (body && Object.prototype.hasOwnProperty.call(body, 'currentRoot')) {
+          setCurrentRoot(String(body.currentRoot || '').trim())
+          // 用户第一次选择存储位置：空库初始化默认主分类。已有数据则完全不动。
+          try { ensureDefaultTypes(resolveEngramDataDir()) } catch {}
+        }
         if (body && body.config !== undefined) writeEngineConfig(sanitizeSettings(body.config, SETTINGS_SPEC.config))
         if (body && body.ui !== undefined) writeUiConfig(sanitizeSettings(body.ui, SETTINGS_SPEC.ui))
         if (body && body.git !== undefined) writeGitConfig(sanitizeSettings(body.git, SETTINGS_SPEC.git))

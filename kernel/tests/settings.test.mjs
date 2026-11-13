@@ -1,6 +1,6 @@
 /**
  * 数据位置解析测试（独立化）
- *  - config.dataDir > ENGRAM_DATA_DIR > settings.currentRoot > 默认 $DSH_HOME/engram/data；
+ *  - config.dataDir > ENGRAM_DATA_DIR > settings.currentRoot > 默认 $DSH_HOME/.exp；
  *  - settings 读写、setCurrentRoot 生效；
  *  - 不依赖记忆插件、不读 providerStateFile。
  * Run: node tests/settings.test.mjs
@@ -34,9 +34,9 @@ check('设置文件在 $DSH_HOME/engram/settings.json', () => {
   assert.equal(settingsFile(env), path.join(env.DSH_HOME, 'engram', 'settings.json'))
 })
 
-check('默认目录：$DSH_HOME/engram/data', () => {
+check('默认目录：$DSH_HOME/.exp', () => {
   const env = newEnv()
-  assert.equal(resolveEngramDataDir({}, env), path.join(env.DSH_HOME, 'engram', 'data'))
+  assert.equal(resolveEngramDataDir({}, env), path.join(env.DSH_HOME, '.exp'))
 })
 
 check('settings.currentRoot 生效；config.dataDir 优先', () => {
@@ -60,7 +60,7 @@ check('不读 providerStateFile：独立解析与它无关', () => {
   const stateFile = path.join(env.DSH_HOME, 'memory-providers.json')
   fs.writeFileSync(stateFile, JSON.stringify({ services: { 'exp-lib': { dataDir: path.join(env.DSH_HOME, 'wrong') } } }), 'utf8')
   const resolved = resolveEngramDataDir({ providerStateFile: stateFile }, env)
-  assert.equal(resolved, path.join(env.DSH_HOME, 'engram', 'data'))
+  assert.equal(resolved, path.join(env.DSH_HOME, '.exp'))
 })
 
 console.log('')
