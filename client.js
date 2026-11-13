@@ -350,7 +350,9 @@ window.__ModuleLoader__.load({
 /* 左下角：画布深浅背景切换（与右上角配色胶囊同一套皮肤） */
 .eng-graph-pill-bottom { top: auto; right: auto; bottom: 14px; left: 14px; }
 .eng-graph-pill-top { top: 14px; right: auto; left: 14px; }
-.eng-graph-note { position: absolute; right: 14px; bottom: 14px; z-index: 3; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); backdrop-filter: blur(10px); }
+.eng-graph-note { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); backdrop-filter: blur(10px); }
+.eng-graph-note-btn { padding: 0 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); font: inherit; font-size: var(--eng-fs-micro); color: var(--eng-accent-text); background: var(--dsw-alias-bg-layer-1); cursor: pointer; }
+.eng-graph-note-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
 .eng-graph-drawer-toggle { position: absolute; top: 14px; left: 14px; z-index: 6; padding: 6px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
 .eng-graph-drawer-toggle:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
 .eng-graph-drawer { position: absolute; top: 56px; left: 14px; z-index: 6; width: min(330px, calc(100% - 28px)); max-height: calc(100% - 78px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 16px 40px rgba(0,0,0,.22); }
@@ -373,6 +375,9 @@ window.__ModuleLoader__.load({
 .eng-graph-legend { position: absolute; left: 14px; top: 178px; z-index: 3; width: min(300px, 72%); display: flex; flex-direction: column; gap: var(--eng-s-2); padding: var(--eng-s-3); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
 .eng-graph-legend-list { display: flex; flex-direction: column; gap: var(--eng-s-1); max-height: 200px; overflow: auto; }
 .eng-graph-legend-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) 40px; gap: var(--eng-s-2); align-items: center; font-size: var(--eng-fs-sm); }
+.eng-graph-legend-btn { display: grid; grid-template-columns: 10px minmax(0, 1fr) 40px; gap: var(--eng-s-2); align-items: center; width: 100%; padding: 2px 6px; border: 1px solid transparent; border-radius: var(--eng-r-2); font: inherit; font-size: var(--eng-fs-sm); color: inherit; text-align: left; background: transparent; cursor: pointer; }
+.eng-graph-legend-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
+.eng-graph-legend-btn[data-active="true"] { color: var(--eng-accent-text); border-color: var(--eng-accent); background: var(--eng-accent-soft); }
 .eng-legend-dot { width: 7px; height: 7px; border-radius: var(--eng-r-full); background: var(--eng-accent); }
 .eng-graph-pill button[data-tone="light"] { color: #1f2430; }
 .eng-graph-pill button[data-tone="light"][data-active="true"] { color: #1f2430; background: #eef1f6; }
@@ -3111,6 +3116,9 @@ window.__ModuleLoader__.load({
       const [kindFilter, setKindFilter] = useState('all')
       const [resultFilter, setResultFilter] = useState('all')
       const [recentOnly, setRecentOnly] = useState(false)
+      // 「加载全部」：临时跳过 1,200 上限；「图例点击」：只看某一类（不覆盖 kindFilter）。
+      const [allowAll, setAllowAll] = useState(false)
+      const [focusedType, setFocusedType] = useState(null)
       const [isolate, setIsolate] = useState(false)
       const [panelOpen, setPanelOpen] = useState(false)
       const searchRef = useRef(null)
@@ -3121,7 +3129,7 @@ window.__ModuleLoader__.load({
         if (!graph.data) return graph.data
         let data = graph.data
         const allNodes = Array.isArray(data.nodes) ? data.nodes : []
-        if (allNodes.length > GRAPH_NODE_CAP) {
+        if (!allowAll && allNodes.length > GRAPH_NODE_CAP) {
           const structural = allNodes.filter((node) => node.kind !== 'experience')
           const experiences = allNodes.filter((node) => node.kind === 'experience')
             .sort((left, right) => (Number(right.weight) || 0) - (Number(left.weight) || 0))
@@ -3134,6 +3142,12 @@ window.__ModuleLoader__.load({
             truncated: true,
             total: allNodes.length,
           }
+        }
+        if (focusedType !== null) {
+          const nodes = (data.nodes || []).filter((node) => node.id === focusedType
+            || (node.kind === 'experience' && `type:${node.typeId}` === focusedType))
+          const ids = new Set(nodes.map((node) => node.id))
+          data = { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
         }
         if (resultFilter !== 'all' || recentOnly) {
           const cutoff = recentOnly ? Date.now() - 30 * 86400000 : null
@@ -3159,7 +3173,7 @@ window.__ModuleLoader__.load({
         const ids = new Set(nodes.map((node) => node.id))
         const edges = (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target))
         return { ...data, nodes, edges }
-      }, [graph.data, simple, kindFilter, resultFilter, recentOnly])
+      }, [graph.data, allowAll, focusedType, simple, kindFilter, resultFilter, recentOnly])
       const searchHits = useMemo(() => {
         const term = query.trim().toLowerCase()
         if (term === '') return []
@@ -3755,6 +3769,7 @@ window.__ModuleLoader__.load({
         ? { background: '#0b1020' }
         : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
       const typeNodes = graph.data && Array.isArray(graph.data.nodes) ? graph.data.nodes.filter((node) => node.kind === 'type') : []
+      const focusedTypeNode = focusedType === null ? null : (typeNodes.find((node) => node.id === focusedType) || null)
       const graphSummary = graph.data && graph.data.summary ? graph.data.summary : null
       const zoomBy = (factor) => { if (zoomRef.current) zoomRef.current(factor) }
       const cycleNode = (direction) => {
@@ -3771,7 +3786,7 @@ window.__ModuleLoader__.load({
         role: 'group',
         'aria-label': '关系图；方向键切换节点，/ 搜索，+/- 缩放，0 适配，空格暂停',
         onKeyDown: (event) => {
-          if (event.target && event.target.tagName === 'INPUT') return
+          if (event.target && (event.target.tagName === 'INPUT' || event.target.tagName === 'BUTTON')) return
           if (event.key === '+' || event.key === '=') { zoomBy(0.9); event.preventDefault() }
           else if (event.key === '-') { zoomBy(1.1); event.preventDefault() }
           else if (event.key === '0') { if (fitRef.current) fitRef.current(); event.preventDefault() }
@@ -3859,10 +3874,18 @@ window.__ModuleLoader__.load({
             selection === null ? null : h('button', { type: 'button', 'data-active': isolate ? 'true' : 'false', 'aria-pressed': isolate ? 'true' : 'false', onClick: () => setIsolate((value) => !value) }, isolate ? '显示全部' : '只看邻居')),
           h('div', { className: 'eng-graph-drawer-label' }, '图例'),
           graphSummary ? h('div', { className: 'eng-muted' }, `${graphSummary.types} 类 · ${graphSummary.experiences} 条经验 · ${graphSummary.skills} 个技能 · ${graphSummary.suites} 个套件`) : null,
-          h('div', { className: 'eng-graph-legend-inline' }, typeNodes.slice(0, 10).map((node) => h('div', { key: node.id, className: 'eng-graph-legend-row' },
-            h('span', { className: 'eng-legend-dot' }),
-            h('span', { className: 'eng-row-intent', title: node.label }, node.label || node.id),
-            h('span', { className: 'eng-mono' }, String(node.count || 0))))),
+          h('div', { className: 'eng-graph-legend-inline' }, typeNodes.slice(0, 10).map((node) => h('button', {
+            key: node.id,
+            type: 'button',
+            className: 'eng-graph-legend-btn',
+            'data-active': focusedType === node.id ? 'true' : 'false',
+            'aria-pressed': focusedType === node.id ? 'true' : 'false',
+            title: `只看「${node.label || node.id}」：本类节点 + 本类经验 + 相关边（再点一次恢复）`,
+            onClick: () => setFocusedType((current) => (current === node.id ? null : node.id)),
+          },
+          h('span', { className: 'eng-legend-dot' }),
+          h('span', { className: 'eng-row-intent', title: node.label }, node.label || node.id),
+          h('span', { className: 'eng-mono' }, String(node.count || 0))))),
           h('div', { className: 'eng-graph-drawer-label' }, '外观'),
           h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图背景深浅' },
             [['theme', '跟随主题'], ['light', '浅色'], ['dark', '深色']].map(([key, label]) => h('button', {
@@ -3888,10 +3911,21 @@ window.__ModuleLoader__.load({
           ? h('div', { style: { position: 'absolute', left: 14, top: 14, right: 14, zIndex: 3 } },
             h(Banner, { bad: true }, graph.error || `经验数据读取失败：${graph.data.storeError.message}${graph.data.storeError.file ? `（${graph.data.storeError.file}）` : ''}`))
           : null,
-        (graph.data && graph.data.nodes.length > viewData.nodes.length)
-          ? h('div', { className: 'eng-graph-note' }, graph.data.nodes.length > GRAPH_NODE_CAP
-            ? `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}（上限 ${GRAPH_NODE_CAP}）`
-            : `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}`)
+        (graph.data && (graph.data.nodes.length > viewData.nodes.length || viewData.truncated || allowAll))
+          ? h('div', { className: 'eng-graph-note' },
+            h('span', null, `${focusedTypeNode ? `只看「${focusedTypeNode.label || focusedTypeNode.id}」 · ` : ''}${allowAll && !viewData.truncated && viewData.nodes.length === graph.data.nodes.length
+              ? `已显示全部 ${viewData.nodes.length} 个节点`
+              : `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}${viewData.truncated ? `（上限 ${GRAPH_NODE_CAP}）` : ''}`}`),
+            (viewData.truncated || allowAll)
+              ? h('button', {
+                type: 'button',
+                className: 'eng-graph-note-btn',
+                title: allowAll
+                  ? '恢复 1,200 节点上限'
+                  : (graph.data.nodes.length > GRAPH_NODE_CAP ? '大图可能掉帧：一次渲染全部节点' : '加载全部节点'),
+                onClick: () => setAllowAll((value) => !value),
+              }, allowAll ? `恢复 ${GRAPH_NODE_CAP}` : '加载全部')
+              : null)
           : null,
         selection === null ? null : h('div', { className: 'eng-graph-detail' },
           h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'type' ? 'brand' : outcomeOf(selection.outcome)[1] }, selection.kind === 'type' ? '类型' : selection.kind === 'suite' ? '套件' : selection.kind === 'skill' ? '技能' : '经验')),
