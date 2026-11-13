@@ -240,9 +240,8 @@ export function buildTools(defineTool, config = {}) {
         stepRewards: args.stepRewards,
         expectedOutcome: args.expectedOutcome,
         expectedG: args.expectedG,
-        context: Array.isArray(args.labels) || Array.isArray(args.context)
-          ? [...(Array.isArray(args.context) ? args.context : []), ...(Array.isArray(args.labels) ? args.labels : [])]
-          : args.context,
+        context: args.context,
+        labels: args.labels,
         skillId: args.skillId,
       }
       const upsertOptions = {

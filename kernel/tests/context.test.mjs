@@ -74,6 +74,16 @@ check('labels 作为次级分类并入 context', () => {
   assert.deepEqual(row.context.slice(0, 3), ['主题', '插件', '性能'])
 })
 
+check('重复记录时 labels 是追加，不覆盖已有标签', () => {
+  const agent = newAgent()
+  agent.record({ intent: '给图加主题', action: '改调色板', outcome: 'success', type: '开发', labels: ['主题'] })
+  agent.record({ intent: '给图加主题', action: '改调色板', outcome: 'success', type: '开发', labels: ['性能'] })
+  const rows = agent.all().filter((row) => row.intent === '给图加主题')
+  const row = rows[rows.length - 1]
+  assert.ok(row.context.includes('主题'))
+  assert.ok(row.context.includes('性能'))
+})
+
 check('同一意图不同情境：召回应想起匹配的那条（课件 vs 教案）', () => {
   const agent = newAgent()
   seed(agent)
