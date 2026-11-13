@@ -105,8 +105,8 @@ check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
   assert.ok(client.includes('screenRadius * 5.2'), '恒星芒没有伸出晶壳')
 })
 
-check('整体旋转顺时针（相机 yaw 递减、多面体反向自旋）', () => {
-  assert.ok(client.includes('cam.yaw -= rotation * dt'), '主相机还是逆时针')
+check('整体旋转顺时针（屏幕 roll 递增、多面体反向自旋）', () => {
+  assert.ok(client.includes('cam.roll += rotation * dt'), '整体没有按屏幕顺时针旋转')
   assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体自旋没跟主相机同向')
   assert.equal(client.includes('screenRadius * 2.05'), false, '选中还在用八面体包裹')
 })
