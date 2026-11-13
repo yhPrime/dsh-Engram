@@ -76,6 +76,7 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.ok(client.includes('entry.x = parent.baseX + dx * Math.cos(angle)'), '子节点没有随父旋转')
   assert.ok(client.includes('baseWidth * 3.4'), '线框没有两遍发光')
   assert.equal(client.includes('shadowBlur = options.glow'), false, '还在逐边开 shadowBlur')
+  assert.ok(client.includes('const GRAPH_POLY_BUDGET = 80'), '没有多面体帧预算')
 })
 
 check('连接线脉冲光点：批量收集、上限 180、无 shadow', () => {

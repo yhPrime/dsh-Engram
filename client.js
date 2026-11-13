@@ -2824,6 +2824,7 @@ window.__ModuleLoader__.load({
     }
     const GRAPH_SOLIDS = buildGraphSolids()
     const GRAPH_SOLID_FOR_KIND = { root: 'dodeca', type: 'icosa', suite: 'cube', skill: 'tetra' }
+    const GRAPH_POLY_BUDGET = 80
 
     /** 发光线框正多面体：面半透明、棱线带 shadowBlur，按 spine 自旋。 */
     function drawPolyhedron(ctx, radius, color, solid, spin, options = {}) {
@@ -3773,6 +3774,7 @@ window.__ModuleLoader__.load({
             ctx.restore()
           }
           const ordered = [...store.nodes.values()].sort((left, right) => right.depth - left.depth)
+          let polyBudget = GRAPH_POLY_BUDGET
           for (const entry of ordered) {
             if (entry.alpha <= 0.01) { if (entry.targetAlpha === 0) store.nodes.delete(entry.node.id); continue }
             if (entry.screenX < -60 || entry.screenX > width + 60 || entry.screenY < -60 || entry.screenY > height + 60) continue
@@ -3834,8 +3836,9 @@ window.__ModuleLoader__.load({
               }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
               const solid = GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]]
-              const poly = solid && screenRadius > 2.8 && (node.kind === 'type' || node.kind === 'suite' || node.kind === 'root' || isSelected || (node.kind === 'skill' && screenRadius > 4.2))
+              const poly = solid && screenRadius > 2.8 && (node.kind === 'type' || node.kind === 'suite' || node.kind === 'root' || isSelected || (node.kind === 'skill' && screenRadius > 4.2)) && (isSelected || polyBudget > 0)
               if (poly) {
+                polyBudget -= 1
                 drawPolyhedron(ctx, screenRadius * 1.55, color, solid, entry.spinAngle, {
                   faceAlpha: node.kind === 'type' ? 0.09 : node.kind === 'skill' ? 0.14 : 0.12,
                   edgeAlpha: 0.9,
