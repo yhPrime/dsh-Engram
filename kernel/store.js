@@ -1669,6 +1669,17 @@ export function pushHistory(experience, event) {
 }
 
 /** 次级分类/情境标签（编码特异性，0.25.0）：≤8 个标签、每个 ≤24 字符、去重、小写。 */
+/** 标签规则：短名词，1–12 字，不含句子标点/连接词碎片；自动分类只能从已有标签里选。 */
+export const TAG_MAX_CHARS = 12
+const TAG_BAD_WORDS = /(的|了|也|已经|这个|那个|就是|不是|可以|需要|参与|纳入|进行|我们|你们|他们)/
+export function isValidTag(value) {
+  const tag = String(value || '').trim()
+  if (tag.length < 1 || tag.length > TAG_MAX_CHARS) return false
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(tag)) return false
+  if (TAG_BAD_WORDS.test(tag) && tag.length > 5) return false
+  return true
+}
+
 export function normalizeContext(value) {
   const raw = Array.isArray(value)
     ? value
