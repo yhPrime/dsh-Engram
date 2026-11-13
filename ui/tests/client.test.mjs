@@ -539,6 +539,13 @@ check('宇宙主题：独立深色调色板 + 深色判定', () => {
   assert.equal(module.GRAPH_PALETTES.universe.node, '#7df9ff')
 })
 
+check('宇宙主题：深空冷蓝调色板', () => {
+  assert.ok(module.GRAPH_PALETTES.cosmos, '没有宇宙主题')
+  assert.equal(module.GRAPH_PALETTES.cosmos.dark, true)
+  assert.equal(module.GRAPH_PALETTES.cosmos.node, '#88def6')
+  assert.equal(module.GRAPH_SUN_COSMOS.ray, '#eef6ff')
+})
+
 check('默认主题的太阳是暖白，宇宙保留蓝紫', () => {
   assert.equal(module.GRAPH_PALETTES.codex.dark, true)
   assert.ok(module.GRAPH_SUN, '没有统一的太阳配色')

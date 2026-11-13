@@ -2729,6 +2729,7 @@ window.__ModuleLoader__.load({
       dsh: {},
       codex: { bg: '#050418', bgInner: '#0d0b26', node: CODEX_STAR_STOPS[0].node, node2: CODEX_STAR_STOPS[0].node2, edge: CODEX_STAR_STOPS[0].edge, highlight: CODEX_STAR_STOPS[0].highlight, warn: '#c084fc', ok: '#7aaaff', bad: '#f472b6', glow: CODEX_STAR_STOPS[0].glow, dust: CODEX_STAR_STOPS[0].dust, bloom: 20, dark: true },
       universe: { bg: '#02070d', bgInner: '#061a26', node: '#7df9ff', node2: '#4da3ff', edge: '#2ec5ff', highlight: '#eaffff', warn: '#ffd166', ok: '#7dffd4', bad: '#ff4f9a', glow: '#00e5ff', dust: '#bff8ff', bloom: 22, dark: true },
+      cosmos: { bg: '#000714', bgInner: '#07142f', node: '#88def6', node2: '#cc32b2', edge: '#2f2ce0', highlight: '#e9f3ff', warn: '#ffd166', ok: '#7dffd4', bad: '#ff4f9a', glow: '#7a3cff', dust: '#cfe0ff', bloom: 22, dark: true },
       cyberpunk: { bg: '#020308', bgInner: '#071023', node: '#00f0ff', node2: '#ff2bd6', edge: '#7b2cff', highlight: '#ff2bd6', warn: '#ffd166', ok: '#39ff88', bad: '#ff3b5c', glow: '#ff2bd6', dust: '#8fe9ff', bloom: 22 },
       aurora: { bg: '#010208', bgInner: '#06101a', node: '#7dffd4', node2: '#b892ff', edge: '#7cc7ff', highlight: '#c9b6ff', warn: '#ffe3a3', glow: '#9dffdf', dust: '#bfffe9', bloom: 18 },
       blackgold: { bg: '#060504', bgInner: '#141006', node: '#ffcc66', node2: '#ff9f2e', edge: '#b9852f', highlight: '#ffe3a3', warn: '#ffcf7a', glow: '#ffb84d', dust: '#ffe3a3', bloom: 16 },
@@ -2895,6 +2896,7 @@ window.__ModuleLoader__.load({
     const GRAPH_SOLID_FOR_KIND = { root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra' }
     const GRAPH_SUN_DEFAULT = { hot: '#ffffff', glow: '#ffffff', ray: '#ffffff', core: '#ffffff' }
     const GRAPH_SUN_UNIVERSE = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }
+    const GRAPH_SUN_COSMOS = { hot: '#e6f0ff', glow: '#5d8dff', ray: '#eef6ff', core: '#ffffff' }
     const GRAPH_SUN = GRAPH_SUN_DEFAULT
     const GRAPH_SUN_BAR = '#fff2c6'
     const GRAPH_POLY_BUDGET = 80
@@ -3985,7 +3987,7 @@ window.__ModuleLoader__.load({
               // 之前外晕太浓太大、星心用中间调，叠在一起就成一团发霉的污渍。
               const glowColor = palette.glow || color
               const hot = lightenColor(color, palette.dark ? 0.55 : 0.72)
-              const sun = node.kind === 'root' ? (paletteKey === 'universe' ? GRAPH_SUN_UNIVERSE : GRAPH_SUN_DEFAULT) : null
+              const sun = node.kind === 'root' ? (paletteKey === 'universe' ? GRAPH_SUN_UNIVERSE : paletteKey === 'cosmos' ? GRAPH_SUN_COSMOS : GRAPH_SUN_DEFAULT) : null
               const haloColor = sun ? sun.glow : glowColor
               const haloRadius = screenRadius * 2
               if (screenRadius > 2.2) {
@@ -4174,6 +4176,8 @@ window.__ModuleLoader__.load({
       }, [viewData, settings.data, paused, isolate])
       const surfaceStyle = paletteNow === 'universe'
         ? { background: 'radial-gradient(circle at 50% 45%, #0a2a3d 0%, #04121d 52%, #010307 100%)' }
+        : paletteNow === 'cosmos'
+        ? { background: 'radial-gradient(circle at 50% 42%, #1b264d 0%, #07142f 52%, #000714 100%)' }
         : paletteNow === 'codex' && surfaceNow === 'theme'
           ? { background: 'radial-gradient(circle at 50% 42%, #1a1438 0%, #0d0b26 55%, #050418 100%)' }
           : surfaceNow === 'dark'
@@ -4315,7 +4319,7 @@ window.__ModuleLoader__.load({
               onClick: () => pickSurface(key),
             }, label))),
           h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图配色' },
-            [['codex', '默认主题'], ['universe', '超能量体'], ['dsh', '跟随主题']].map(([key, label]) => h('button', {
+            [['codex', '默认主题'], ['universe', '超能量体'], ['cosmos', '宇宙'], ['dsh', '跟随主题']].map(([key, label]) => h('button', {
               key,
               type: 'button',
               'data-active': paletteNow === key ? 'true' : 'false',
@@ -5313,6 +5317,7 @@ window.__ModuleLoader__.load({
       GRAPH_SUN,
       GRAPH_SUN_DEFAULT,
       GRAPH_SUN_UNIVERSE,
+      GRAPH_SUN_COSMOS,
       GRAPH_SUN_BAR,
       graphSolidForNode,
       drawPolyhedron,
