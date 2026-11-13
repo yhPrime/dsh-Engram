@@ -351,6 +351,16 @@ window.__ModuleLoader__.load({
 .eng-graph-pill-bottom { top: auto; right: auto; bottom: 14px; left: 14px; }
 .eng-graph-pill-top { top: 14px; right: auto; left: 14px; }
 .eng-graph-note { position: absolute; right: 14px; bottom: 14px; z-index: 3; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); backdrop-filter: blur(10px); }
+.eng-graph-drawer-toggle { position: absolute; top: 14px; left: 14px; z-index: 6; padding: 6px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
+.eng-graph-drawer-toggle:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
+.eng-graph-drawer { position: absolute; top: 56px; left: 14px; z-index: 6; width: min(330px, calc(100% - 28px)); max-height: calc(100% - 78px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 16px 40px rgba(0,0,0,.22); }
+.eng-graph-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eng-graph-drawer-close { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); padding: 2px 9px; font: inherit; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); cursor: pointer; }
+.eng-graph-drawer-label { margin-top: 4px; font-size: var(--eng-fs-micro); font-weight: 600; color: var(--dsw-alias-label-secondary); letter-spacing: .04em; }
+.eng-graph-drawer .eng-graph-search { position: static; width: 100%; padding: 0; }
+.eng-graph-drawer .eng-graph-filters button { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
+.eng-graph-drawer .eng-graph-filters button[data-active="true"] { color: var(--eng-accent-text); border-color: var(--eng-accent); background: var(--eng-accent-soft); }
+.eng-graph-legend-inline { display: flex; flex-direction: column; gap: var(--eng-s-1); max-height: 180px; overflow: auto; }
 .eng-graph-search { position: absolute; left: 14px; top: 58px; z-index: 4; width: min(320px, 72%); display: flex; flex-direction: column; gap: 6px; }
 .eng-graph-search-input { width: 100%; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, transparent); backdrop-filter: blur(10px); }
 .eng-graph-search-hits { display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
@@ -3096,14 +3106,17 @@ window.__ModuleLoader__.load({
       const zoomRef = useRef(null)
       const [selection, setSelection] = useState(null)
       const [paused, setPaused] = useState(false)
-      const [legendOpen, setLegendOpen] = useState(false)
       const [simple, setSimple] = useState(false)
       const [query, setQuery] = useState('')
       const [kindFilter, setKindFilter] = useState('all')
       const [resultFilter, setResultFilter] = useState('all')
       const [recentOnly, setRecentOnly] = useState(false)
       const [isolate, setIsolate] = useState(false)
+      const [panelOpen, setPanelOpen] = useState(false)
       const searchRef = useRef(null)
+      useEffect(() => {
+        if (panelOpen && searchRef.current) searchRef.current.focus()
+      }, [panelOpen])
       const viewData = useMemo(() => {
         if (!graph.data) return graph.data
         let data = graph.data
@@ -3765,36 +3778,60 @@ window.__ModuleLoader__.load({
           else if (event.key === ' ') { setPaused((value) => !value); event.preventDefault() }
           else if (event.key === 'ArrowRight') { cycleNode(1); event.preventDefault() }
           else if (event.key === 'ArrowLeft') { cycleNode(-1); event.preventDefault() }
-          else if (event.key === 'Escape') { stateRef.current.selected = null; setSelection(null); setIsolate(false) }
+          else if (event.key === 'Escape') {
+            if (panelOpen) { setPanelOpen(false); return }
+            stateRef.current.selected = null
+            setSelection(null)
+            setIsolate(false)
+          }
           else if (event.key === 'i' || event.key === 'I') { if (selection !== null) setIsolate((value) => !value) }
-          else if (event.key === '/') { if (searchRef.current) searchRef.current.focus(); event.preventDefault() }
+          else if (event.key === '/') { setPanelOpen(true); event.preventDefault() }
         },
       },
         h('canvas', { ref: canvasRef, className: 'eng-graph-canvas', 'aria-label': '3D 记忆海' }),
-        h('div', { className: 'eng-graph-search' },
-          h('input', {
-            ref: searchRef,
-            className: 'eng-input eng-graph-search-input',
-            placeholder: '搜索节点（/ 聚焦，Enter 跳转）',
-            value: query,
-            onChange: (event) => setQuery(event.target.value),
-            onKeyDown: (event) => {
-              if (event.key === 'Enter') {
-                if (searchHits[0]) { selectNode(searchHits[0]); setQuery('') }
-                event.preventDefault()
-              } else if (event.key === 'Escape') { setQuery(''); event.stopPropagation() }
-            },
-          }),
-          query.trim() !== '' ? h('div', { className: 'eng-graph-search-hits' },
-            searchHits.length === 0
-              ? h('div', { className: 'eng-muted', style: { padding: '6px 8px' } }, '没有匹配节点')
-              : searchHits.map((node) => h('button', {
-                key: node.id,
-                type: 'button',
-                className: 'eng-graph-search-hit',
-                onClick: () => { selectNode(node); setQuery('') },
-              }, `${node.label || node.id} · ${node.kind}`))) : null,
-          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图筛选' },
+        h('button', {
+          className: 'eng-graph-drawer-toggle',
+          type: 'button',
+          'aria-expanded': panelOpen ? 'true' : 'false',
+          'aria-controls': 'eng-graph-settings',
+          title: '关系图设置（快捷键 / 搜索）',
+          onClick: () => setPanelOpen((value) => !value),
+        }, panelOpen ? '收起设置' : '关系图设置'),
+        panelOpen ? h('div', {
+          id: 'eng-graph-settings',
+          className: 'eng-graph-drawer',
+          role: 'dialog',
+          'aria-label': '关系图设置',
+          onKeyDown: (event) => { if (event.key === 'Escape') { setPanelOpen(false); event.stopPropagation() } },
+        },
+          h('div', { className: 'eng-graph-drawer-head' },
+            h('strong', null, '关系图设置'),
+            h('button', { type: 'button', className: 'eng-graph-drawer-close', onClick: () => setPanelOpen(false), 'aria-label': '关闭设置' }, '关闭')),
+          h('div', { className: 'eng-graph-search' },
+            h('input', {
+              ref: searchRef,
+              className: 'eng-input eng-graph-search-input',
+              placeholder: '搜索节点（Enter 跳转）',
+              value: query,
+              onChange: (event) => setQuery(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') {
+                  if (searchHits[0]) { selectNode(searchHits[0]); setQuery('') }
+                  event.preventDefault()
+                } else if (event.key === 'Escape') { setQuery(''); setPanelOpen(false); event.stopPropagation() }
+              },
+            }),
+            query.trim() !== '' ? h('div', { className: 'eng-graph-search-hits' },
+              searchHits.length === 0
+                ? h('div', { className: 'eng-muted', style: { padding: '6px 8px' } }, '没有匹配节点')
+                : searchHits.map((node) => h('button', {
+                  key: node.id,
+                  type: 'button',
+                  className: 'eng-graph-search-hit',
+                  onClick: () => { selectNode(node); setQuery('') },
+                }, `${node.label || node.id} · ${node.kind}`))) : null),
+          h('div', { className: 'eng-graph-drawer-label' }, '筛选'),
+          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图类型筛选' },
             [['all', '全部'], ['experience', '经验'], ['skill', '技能'], ['type', '类型'], ['suite', '套件']].map(([key, label]) => h('button', {
               key,
               type: 'button',
@@ -3813,7 +3850,34 @@ window.__ModuleLoader__.load({
               'data-active': recentOnly ? 'true' : 'false',
               'aria-pressed': recentOnly ? 'true' : 'false',
               onClick: () => setRecentOnly((value) => !value),
-            }, '最近 30 天'))),
+            }, '最近 30 天')),
+          h('div', { className: 'eng-graph-drawer-label' }, '视图'),
+          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图视图' },
+            h('button', { type: 'button', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
+            h('button', { type: 'button', 'data-active': paused ? 'true' : 'false', onClick: () => setPaused((value) => !value) }, paused ? '继续旋转' : '暂停旋转'),
+            h('button', { type: 'button', 'data-active': simple ? 'true' : 'false', 'aria-pressed': simple ? 'true' : 'false', onClick: () => setSimple((value) => !value) }, '精简视图'),
+            selection === null ? null : h('button', { type: 'button', 'data-active': isolate ? 'true' : 'false', 'aria-pressed': isolate ? 'true' : 'false', onClick: () => setIsolate((value) => !value) }, isolate ? '显示全部' : '只看邻居')),
+          h('div', { className: 'eng-graph-drawer-label' }, '图例'),
+          graphSummary ? h('div', { className: 'eng-muted' }, `${graphSummary.types} 类 · ${graphSummary.experiences} 条经验 · ${graphSummary.skills} 个技能 · ${graphSummary.suites} 个套件`) : null,
+          h('div', { className: 'eng-graph-legend-inline' }, typeNodes.slice(0, 10).map((node) => h('div', { key: node.id, className: 'eng-graph-legend-row' },
+            h('span', { className: 'eng-legend-dot' }),
+            h('span', { className: 'eng-row-intent', title: node.label }, node.label || node.id),
+            h('span', { className: 'eng-mono' }, String(node.count || 0))))),
+          h('div', { className: 'eng-graph-drawer-label' }, '外观'),
+          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图背景深浅' },
+            [['theme', '跟随主题'], ['light', '浅色'], ['dark', '深色']].map(([key, label]) => h('button', {
+              key,
+              type: 'button',
+              'data-active': surfaceNow === key ? 'true' : 'false',
+              onClick: () => pickSurface(key),
+            }, label))),
+          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图配色' },
+            [['dsh', '跟随主题'], ['codex', '蓝紫星辰']].map(([key, label]) => h('button', {
+              key,
+              type: 'button',
+              'data-active': paletteNow === key ? 'true' : 'false',
+              onClick: () => pickPalette(key),
+            }, label)))) : null,
         h('ul', { className: 'eng-visually-hidden', 'aria-label': '关系图节点列表' },
           (viewData && Array.isArray(viewData.nodes) ? viewData.nodes : [])
             .filter((node) => node.kind !== 'root')
@@ -3829,37 +3893,6 @@ window.__ModuleLoader__.load({
             ? `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}（上限 ${GRAPH_NODE_CAP}）`
             : `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}`)
           : null,
-        h('div', { className: 'eng-graph-pill eng-graph-pill-top', role: 'group', 'aria-label': '关系图视图' },
-          h('button', { type: 'button', title: '把镜头拉回全图（快捷键 0）', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
-          h('button', { type: 'button', 'data-active': paused ? 'true' : 'false', title: '暂停/继续自转（快捷键 空格）', onClick: () => setPaused((value) => !value) }, paused ? '继续旋转' : '暂停旋转'),
-          h('button', { type: 'button', 'data-active': simple ? 'true' : 'false', 'aria-pressed': simple ? 'true' : 'false', title: '隐藏经验节点，只看类型/技能/套件（大图更流畅）', onClick: () => setSimple((value) => !value) }, '精简视图'),
-          h('button', { type: 'button', 'data-active': legendOpen ? 'true' : 'false', 'aria-expanded': legendOpen ? 'true' : 'false', onClick: () => setLegendOpen((value) => !value) }, '图例'),
-          selection === null ? null : h('button', { type: 'button', 'data-active': isolate ? 'true' : 'false', 'aria-pressed': isolate ? 'true' : 'false', title: '只亮选中节点和一跳邻居（快捷键 i）', onClick: () => setIsolate((value) => !value) }, isolate ? '显示全部' : '只看邻居')),
-        legendOpen ? h('div', { className: 'eng-graph-legend' },
-          h('div', { className: 'eng-strong' }, '图例'),
-          graphSummary ? h('div', { className: 'eng-muted' }, `${graphSummary.types} 类 · ${graphSummary.experiences} 条经验 · ${graphSummary.skills} 个技能 · ${graphSummary.suites} 个套件`) : null,
-          h('div', { className: 'eng-graph-legend-list' }, typeNodes.slice(0, 10).map((node) => h('div', { key: node.id, className: 'eng-graph-legend-row' },
-            h('span', { className: 'eng-legend-dot' }),
-            h('span', { className: 'eng-row-intent', title: node.label }, node.label || node.id),
-            h('span', { className: 'eng-mono' }, String(node.count || 0)))))) : null,
-        h('div', { className: 'eng-graph-pill eng-graph-pill-bottom', role: 'group', 'aria-label': '关系图背景深浅' },
-          [['theme', '跟随主题'], ['light', '浅色'], ['dark', '深色']].map(([key, label]) => h('button', {
-            key,
-            type: 'button',
-            'data-tone': key,
-            'data-active': surfaceNow === key ? 'true' : 'false',
-            title: key === 'theme' ? '背景跟随当前主题（默认）' : key === 'light' ? '固定浅色背景' : '固定深色背景',
-            onClick: () => pickSurface(key),
-          }, label))),
-        h('div', { className: 'eng-graph-pill', role: 'group', 'aria-label': '关系图配色' },
-          [['dsh', '跟随主题'], ['codex', '蓝紫星辰']].map(([key, label]) => h('button', {
-            key,
-            type: 'button',
-            'data-tone': key,
-            'data-active': paletteNow === key ? 'true' : 'false',
-            title: key === 'codex' ? 'dsh-codex-effort-slider 那条推理滑条的蓝紫渐变' : '跟着当前 DSH 主题色走（换主题自动变）',
-            onClick: () => pickPalette(key),
-          }, label))),
         selection === null ? null : h('div', { className: 'eng-graph-detail' },
           h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'type' ? 'brand' : outcomeOf(selection.outcome)[1] }, selection.kind === 'type' ? '类型' : selection.kind === 'suite' ? '套件' : selection.kind === 'skill' ? '技能' : '经验')),
           h('h3', { className: 'eng-graph-detail-title' }, selection.label || selection.id),

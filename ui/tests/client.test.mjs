@@ -350,15 +350,14 @@ check('关系图节点是「中心向外发光」而不是球体高光', () => {
   assert.equal(withAlpha('rgba(147, 51, 234, 1)', 0.2), 'rgba(147, 51, 234, 0.2)')
   assert.equal(withAlpha('nonsense', 0.3), 'rgba(128, 128, 128, 0.3)')
 })
-check('关系图页：整块画布 + 右上角配色胶囊（跟随主题 / 蓝紫星辰）', () => {
+check('关系图页：整块画布 + 设置抽屉入口', () => {
   const tree = JSON.stringify(module.Graph({}), (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(tree.includes('eng-graph-canvas'), '没有画布')
-  assert.ok(tree.includes('eng-graph-pill'), '没有配色胶囊')
-  assert.ok(tree.includes('跟随主题'), '胶囊缺少「跟随主题」')
-  assert.ok(tree.includes('蓝紫星辰'), '胶囊缺少「蓝紫星辰」')
-  assert.ok(tree.includes('eng-graph-pill-bottom'), '缺少左下角背景胶囊')
-  assert.ok(tree.includes('浅色') && tree.includes('深色'), '左侧胶囊缺少深浅两项')
+  assert.ok(tree.includes('eng-graph-drawer-toggle'), '没有设置抽屉入口')
   const source = loaded.source
+  assert.ok(source.includes('eng-graph-drawer'), '没有设置抽屉')
+  assert.ok(source.includes('跟随主题') && source.includes('蓝紫星辰'), '抽屉缺少配色两项')
+  assert.ok(source.includes('浅色') && source.includes('深色'), '抽屉缺少深浅两项')
   assert.ok(source.includes('graphSurface'), '背景深浅没有写进 ui 设置')
   assert.ok(source.includes("#0b1020"), '深色背景没有实际底色')
   assert.ok(source.includes("#f6f8fc"), '浅色背景没有实际底色')
@@ -454,11 +453,13 @@ check('P2 记录：分组渐进披露 + 草稿按钮', () => {
   assert.ok(serialized.includes('清空草稿'), '缺清空草稿')
 })
 
-check('P2 关系图：适配/暂停/图例工具条', () => {
+check('P2 关系图：设置抽屉含适配/暂停/图例', () => {
+  const source = loaded.source
   const serialized = JSON.stringify(module.Graph({}), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(serialized.includes('适配视图'))
-  assert.ok(serialized.includes('暂停旋转'))
-  assert.ok(serialized.includes('图例'))
+  assert.ok(serialized.includes('eng-graph-drawer-toggle'))
+  assert.ok(source.includes('适配视图'))
+  assert.ok(source.includes('暂停旋转'))
+  assert.ok(source.includes('图例'))
 })
 
 check('主题强调色：默认黑白品牌退回 DSH 蓝，彩色主题跟随', () => {
