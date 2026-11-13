@@ -57,15 +57,12 @@ export const SYSTEM_TYPE = Object.freeze({
 /** 类型防膨胀：上限、每天新增上限、名称近似判定阈值。 */
 /** 新库默认主分类：发布版开箱即用；次级分类由 exp_record.labels 自由挂。 */
 export const PRESET_TYPES = Object.freeze([
-  { id: 'ty_code', name: '代码', description: '写代码、改插件、修 bug、重构、跑测试。', source: 'preset' },
+  { id: 'ty_dev', name: '开发', description: '代码、插件、测试、UI、视觉、交互等开发工作；具体方向放标签。', source: 'preset' },
   { id: 'ty_office', name: '办公', description: 'Word / PPT / Excel 等办公文档、课件、表格与版式。', source: 'preset' },
-  { id: 'ty_dev', name: '开发', description: '界面、视觉、主题、前端、Canvas 渲染等开发经验。', source: 'preset' },
-  { id: 'ty_interaction', name: '交互', description: '拖拽、键鼠/触屏、动效、状态反馈、无障碍等交互经验。', source: 'preset' },
-  { id: 'ty_project', name: '项目 / 协作', description: '项目推进、跨模块协作、计划与发布流程。', source: 'preset' },
-  { id: 'ty_ops', name: '环境', description: '装环境、部署、改配置。', source: 'preset' },
-  { id: 'ty_network', name: '网络', description: '网络请求、心跳、对外交换与连通性。', source: 'preset' },
-  { id: 'ty_acceptance', name: '验收', description: '验收判据、自动化核对、负控与假绿识别。', source: 'preset' },
-  { id: 'ty_research', name: '调研', description: '查资料、读论文、做调研与总结。', source: 'preset' },
+  { id: 'ty_content', name: '内容', description: '文案、图片、网页、调研等资料与内容产出。', source: 'preset' },
+  { id: 'ty_project', name: '项目', description: '项目推进、验收判据、计划发布、跨模块协作。', source: 'preset' },
+  { id: 'ty_ops', name: '运维', description: '环境部署、网络连通、心跳与对外交换。', source: 'preset' },
+  { id: 'ty_system', name: '系统', description: '标识/幂等、上下文/运行时等底层机制。', source: 'preset' },
 ])
 export const DEFAULT_MAX_TYPES = 24
 export const DEFAULT_NEW_TYPES_PER_DAY = 6
