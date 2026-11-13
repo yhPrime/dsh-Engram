@@ -216,7 +216,7 @@ check('详情面板：选中一条经验时真的渲染出意图/做法/收起�
   const serialized = JSON.stringify(element, (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(serialized.includes('测试意图文本'), '没渲染意图')
   assert.ok(serialized.includes('测试做法文本'), '没渲染做法')
-  assert.ok(serialized.includes('windows'), '没渲染情境')
+  assert.ok(serialized.includes('windows'), '没渲染次级分类')
   assert.ok(serialized.includes('布局'), '没渲染维度')
   assert.ok(serialized.includes('历史'), '没渲染历史')
   assert.ok(serialized.includes('收起'), '没有收起按钮')

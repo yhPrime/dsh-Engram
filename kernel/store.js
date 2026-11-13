@@ -1640,7 +1640,7 @@ export function pushHistory(experience, event) {
   experience.history = list.slice(-HISTORY_LIMIT)
 }
 
-/** 情境线索（编码特异性，0.25.0）：≤5 个标签、每个 ≤24 字符、去重、小写。 */
+/** 次级分类/情境标签（编码特异性，0.25.0）：≤8 个标签、每个 ≤24 字符、去重、小写。 */
 export function normalizeContext(value) {
   const raw = Array.isArray(value)
     ? value
@@ -1650,7 +1650,7 @@ export function normalizeContext(value) {
     const tag = String(item || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 24)
     if (tag !== '' && !tags.includes(tag)) tags.push(tag)
   }
-  return tags.slice(0, 5)
+  return tags.slice(0, 8)
 }
 
 /**
