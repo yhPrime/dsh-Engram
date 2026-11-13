@@ -6,9 +6,9 @@
  *  - 低 maxTokens、短超时；失败一律退回本地规则，不让 UI 卡住；
  *  - 返回值明确 classifier='session' 或 'local'，调用方要如实告诉用户。
  */
-export const EXPERIENCE_SESSION_MAX_TOKENS = 160
+export const EXPERIENCE_SESSION_MAX_TOKENS = 120
 export const EXPERIENCE_SESSION_TIMEOUT_MS = 15_000
-export const EXPERIENCE_TEXT_LIMIT = 800
+export const EXPERIENCE_TEXT_LIMIT = 600
 export const EXPERIENCE_TAG_LIMIT = 4
 
 const SYSTEM = [
@@ -50,7 +50,7 @@ export function localClassifyExperience({ text = '', typeNames = [], tagNames = 
     ['内容', /文案|图片|网页|调研|资料|写作|素材/i],
   ]
   const found = rules.find(([, pattern]) => pattern.test(String(text || '')))
-  const category = found && typeNames.includes(found[0]) ? found[0] : (typeNames[0] || '')
+  const category = found && typeNames.includes(found[0]) ? found[0] : (typeNames.includes('开发') ? '开发' : (typeNames[0] || ''))
   const tag = String(text || '').match(/[A-Za-z][A-Za-z0-9_-]{1,20}|[一-龥]{2,6}/g) || []
   const tags = [...new Set(tag.filter((item) => item.length >= 2))].slice(0, EXPERIENCE_TAG_LIMIT)
   return {
@@ -67,10 +67,10 @@ export function localClassifyExperience({ text = '', typeNames = [], tagNames = 
 export async function classifyExperienceWithSession({ llm, route, text = '', typeNames = [], tagNames = [] } = {}) {
   if (llm === null || llm === undefined || typeof llm.stream !== 'function') return null
   if (route === null || route === undefined) return null
-  const names = typeNames.map((name) => String(name || '').trim()).filter(Boolean)
+  const names = typeNames.map((name) => String(name || '').trim()).filter(Boolean).slice(0, 6)
   if (names.length === 0) return null
   const body = String(text || '').slice(0, EXPERIENCE_TEXT_LIMIT)
-  const user = [`主分类：${names.join('、')}`, `已有标签：${tagNames.slice(0, 40).join('、') || '（无）'}`, '', '经验：', body].join('\n')
+  const user = [`主分类：${names.join('、')}`, `已有标签：${tagNames.slice(0, 20).join('、') || '（无）'}`, '', '经验：', body].join('\n')
   try {
     const stream = llm.stream({
       provider: route.provider,
