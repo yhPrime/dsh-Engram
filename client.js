@@ -3555,7 +3555,7 @@ window.__ModuleLoader__.load({
       }, [query, viewData])
       const stateRef = useRef({
         nodes: new Map(), edges: new Map(), dust: [],
-        cam: { yaw: -0.42, pitch: 0.26, dist: 1420 },
+        cam: { yaw: -0.42, pitch: 0.26, dist: 1420, panX: 0, panY: 0 },
         selected: null, hovered: null, pulse: 0, t: 0, dragging: null, dragMoved: false, userZoom: false, fit: null,
       })
       const selectNode = (node) => {
@@ -3673,7 +3673,7 @@ window.__ModuleLoader__.load({
           const z2 = wy * sp + z1 * cp
           const depth = cam.dist + z2
           const f = FOCAL / Math.max(180, depth)
-          return { x: width / 2 + x1 * f, y: height / 2 + y1 * f, f, depth }
+          return { x: width / 2 + x1 * f - cam.panX, y: height / 2 + y1 * f - cam.panY, f, depth }
         }
         const sync = (data) => {
           const positions = layoutGraph(data)
@@ -3820,7 +3820,16 @@ window.__ModuleLoader__.load({
           lastInteraction = performance.now()
           event.preventDefault()
           store.userZoom = true
-          cam.dist = Math.min(3200, Math.max(520, cam.dist * (event.deltaY > 0 ? 1.08 : 0.92)))
+          const factor = event.deltaY > 0 ? 1.08 : 0.92
+          const next = Math.min(3200, Math.max(520, cam.dist * factor))
+          const k = next / cam.dist
+          // 以鼠标位置为缩放锚点：光标下的点保持不动，而不是永远缩向中心太阳。
+          const rect = canvas.getBoundingClientRect()
+          const dx = event.clientX - rect.left - width / 2
+          const dy = event.clientY - rect.top - height / 2
+          cam.panX = cam.panX / k + dx * (1 / k - 1)
+          cam.panY = cam.panY / k + dy * (1 / k - 1)
+          cam.dist = next
         }
         resize()
         sync(viewData)
@@ -3831,6 +3840,8 @@ window.__ModuleLoader__.load({
           const target = Math.max(900, Math.min(2800, bound * 2.9 * scale))
           if (immediate) {
             cam.dist = target
+            cam.panX = 0
+            cam.panY = 0
             store.fit = null
           } else {
             store.fit = { from: cam.dist, to: target, at: performance.now() }
@@ -3838,7 +3849,7 @@ window.__ModuleLoader__.load({
         }
         // 进入关系图时按“滚轮再放大两档”的默认大小（0.81 = 两次滚轮缩放）。
         fitCamera(true, 0.81)
-        fitRef.current = () => { store.userZoom = false; fitCamera(false) }
+        fitRef.current = () => { store.userZoom = false; cam.panX = 0; cam.panY = 0; fitCamera(false) }
         zoomRef.current = (factor) => { store.userZoom = true; cam.dist = Math.min(3200, Math.max(520, cam.dist * factor)) }
         const refreshPalette = () => {
           if (paletteKey !== 'dsh') return
