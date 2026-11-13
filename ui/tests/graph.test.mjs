@@ -208,5 +208,11 @@ check('P2：搜索 / 筛选 / 键盘 / 隔离 / 读屏 / 触屏', () => {
   assert.ok(client.includes('recentOnly'), '没有最近 30 天筛选')
 })
 
+check('关系图滚轮以鼠标位置为缩放锚点（不是默认缩向中心）', () => {
+  assert.ok(client.includes('cam.panX = cam.panX / k + dx * (1 / k - 1)'), '没有按鼠标位置修正水平锚点')
+  assert.ok(client.includes('event.clientX - rect.left - width / 2'), '没有读取鼠标相对画布中心的水平偏移')
+  assert.ok(client.includes('cam.dist = next'), '没有应用缩放距离')
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exitCode = failed > 0 ? 1 : 0
