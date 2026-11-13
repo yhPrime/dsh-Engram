@@ -2839,14 +2839,12 @@ window.__ModuleLoader__.load({
         const y = vertex[1]
         return { x: x * radius, y: (y * cosX - z * sinX) * radius, z: y * sinX + z * cosX }
       })
-      const edgeDepth = solid.edges.map(([a, b]) => ({ a, b, z: (points[a].z + points[b].z) / 2 }))
-      const backEdges = edgeDepth.filter((edge) => edge.z < 0)
-      const frontEdges = edgeDepth.filter((edge) => edge.z >= 0)
+      const edgeInfo = solid.edges.map(([a, b]) => ({ a, b, depth: (points[a].z + points[b].z) / 2 }))
       const faceDepth = solid.faces.map((face) => ({ face, z: face.reduce((sum, index) => sum + points[index].z, 0) / face.length }))
       const frontFaces = faceDepth.filter((face) => face.z >= 0)
       const baseWidth = Math.max(0.65, Math.min(2.2, radius * 0.075))
       ctx.save()
-      // 只填正面：一次 path 一次 fill，面更实，也少 20 次 fill。
+      // 正面片合并成一次 fill。
       if (frontFaces.length > 0) {
         ctx.globalCompositeOperation = 'source-over'
         ctx.fillStyle = withAlpha(color, options.faceAlpha === undefined ? 0.36 : options.faceAlpha)
@@ -2861,34 +2859,33 @@ window.__ModuleLoader__.load({
         }
         ctx.fill()
       }
-      // 背面棱仍保留，但在面之后用叠加光淡淡画：能看见，但不会和正面棱抢。
-      if (backEdges.length > 0 && options.backAlpha !== 0) {
-        ctx.globalCompositeOperation = 'lighter'
-        ctx.strokeStyle = withAlpha(color, options.backAlpha === undefined ? 0.34 : options.backAlpha)
-        ctx.lineWidth = baseWidth * 0.85
-        ctx.beginPath()
-        for (const { a, b } of backEdges) {
-          ctx.moveTo(points[a].x, points[a].y)
-          ctx.lineTo(points[b].x, points[b].y)
-        }
-        ctx.stroke()
-      }
       ctx.globalCompositeOperation = 'lighter'
-      if (options.glow && frontEdges.length > 0) {
-        ctx.strokeStyle = withAlpha(color, 0.18)
+      // 棱按深度分 6 档：从背后 0.22 渐亮到正面 0.96，不再“转到一半突然变暗”。
+      const bands = 6
+      const buckets = Array.from({ length: bands }, () => [])
+      for (const edge of edgeInfo) {
+        const t = Math.max(0, Math.min(1, (edge.depth + 1) / 2))
+        buckets[Math.min(bands - 1, Math.floor(t * bands))].push(edge)
+      }
+      if (options.glow) {
+        ctx.strokeStyle = withAlpha(color, 0.10)
         ctx.lineWidth = baseWidth * 3.4
         ctx.beginPath()
-        for (const { a, b } of frontEdges) {
+        for (const { a, b } of edgeInfo) {
           ctx.moveTo(points[a].x, points[a].y)
           ctx.lineTo(points[b].x, points[b].y)
         }
         ctx.stroke()
       }
-      if (frontEdges.length > 0) {
-        ctx.strokeStyle = withAlpha(lightenColor(color, 0.55), options.edgeAlpha === undefined ? 0.95 : options.edgeAlpha)
-        ctx.lineWidth = baseWidth
+      for (let band = 0; band < bands; band += 1) {
+        const list = buckets[band]
+        if (list.length === 0) continue
+        const depth = (band + 0.5) / bands
+        const alpha = Math.min(1, (0.22 + 0.74 * Math.pow(depth, 1.15)) * (options.edgeAlpha === undefined ? 0.95 : options.edgeAlpha))
+        ctx.strokeStyle = withAlpha(lightenColor(color, 0.55), alpha)
+        ctx.lineWidth = baseWidth * (0.9 + depth * 0.18)
         ctx.beginPath()
-        for (const { a, b } of frontEdges) {
+        for (const { a, b } of list) {
           ctx.moveTo(points[a].x, points[a].y)
           ctx.lineTo(points[b].x, points[b].y)
         }
