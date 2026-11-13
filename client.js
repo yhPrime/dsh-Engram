@@ -3434,7 +3434,7 @@ window.__ModuleLoader__.load({
       }, [query, viewData])
       const stateRef = useRef({
         nodes: new Map(), edges: new Map(), dust: [],
-        cam: { yaw: -0.42, pitch: -0.78, dist: 1420 },
+        cam: { yaw: -0.42, pitch: 0.78, dist: 1420 },
         selected: null, hovered: null, pulse: 0, t: 0, dragging: null, dragMoved: false, userZoom: false, fit: null,
       })
       const selectNode = (node) => {

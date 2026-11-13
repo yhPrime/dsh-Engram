@@ -146,7 +146,7 @@ check('经验重力：权重越近、避开两极但不满赤道', () => {
 })
 
 check('默认从北极侧约 45° 俯瞰，所有星球略离两极', () => {
-  assert.ok(client.includes('pitch: -0.78'), '相机没有上调到约 45°')
+  assert.ok(client.includes('pitch: 0.78'), '相机不是北极侧约 45°')
   assert.ok(client.includes('const LAT_LIMIT = 0.9'), '没有全局纬度限制')
   assert.ok(client.includes('0.88 - (index / (total - 1)) * 1.76'), '类型还贴着极点')
   assert.ok(client.includes('point.y = Math.sign(point.y) * maxY'), '极点没有轻微回拉')
