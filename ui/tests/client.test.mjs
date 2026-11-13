@@ -533,6 +533,12 @@ check('关系图布局 O(N+E)：1k/3k 可完成且位置确定', () => {
   }
 })
 
+check('宇宙主题：独立深色调色板 + 深色判定', () => {
+  assert.ok(module.GRAPH_PALETTES.universe, '没有宇宙主题')
+  assert.equal(module.GRAPH_PALETTES.universe.dark, true)
+  assert.equal(module.GRAPH_PALETTES.universe.node, '#9dc4ff')
+})
+
 check('P3 命令面板 / 快捷键表可渲染', () => {
   const palette = module.CommandPalette({ items: [{ id: 'go', group: '前往', label: '概览', run: () => {} }], onClose: () => {} })
   const paletteText = JSON.stringify(palette, (key, value) => (typeof value === 'function' ? '[fn]' : value))

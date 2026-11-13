@@ -98,6 +98,12 @@ check('进入关系图默认放大两档（滚轮 0.81）', () => {
   assert.ok(client.includes('bound * 2.9 * scale'), 'fitCamera 没有缩放参数')
 })
 
+check('关系图设置含宇宙主题', () => {
+  assert.ok(client.includes("['universe', '宇宙']"), '抽屉没有宇宙主题按钮')
+  assert.ok(client.includes('paletteNow === \'universe\''), '宇宙主题没有独立背景')
+  assert.ok(client.includes('universe: { bg:'), '没有宇宙调色板')
+})
+
 check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
   assert.ok(client.includes('function drawStarRays('), '没有恒星芒')
   assert.ok(client.includes("node.kind === 'root'") && client.includes('const corona ='), '没有中心日冕')

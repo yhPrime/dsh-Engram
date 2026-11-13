@@ -2728,6 +2728,7 @@ window.__ModuleLoader__.load({
     const GRAPH_PALETTES = {
       dsh: {},
       codex: { bg: '#050418', bgInner: '#0d0b26', node: CODEX_STAR_STOPS[0].node, node2: CODEX_STAR_STOPS[0].node2, edge: CODEX_STAR_STOPS[0].edge, highlight: CODEX_STAR_STOPS[0].highlight, warn: '#c084fc', ok: '#7aaaff', bad: '#f472b6', glow: CODEX_STAR_STOPS[0].glow, dust: CODEX_STAR_STOPS[0].dust, bloom: 20 },
+      universe: { bg: '#03040d', bgInner: '#0a1030', node: '#9dc4ff', node2: '#b388ff', edge: '#4d6dff', highlight: '#eaf1ff', warn: '#ffd166', ok: '#7dffc4', bad: '#ff6b9d', glow: '#6f5cff', dust: '#cdd8ff', bloom: 20, dark: true },
       cyberpunk: { bg: '#020308', bgInner: '#071023', node: '#00f0ff', node2: '#ff2bd6', edge: '#7b2cff', highlight: '#ff2bd6', warn: '#ffd166', ok: '#39ff88', bad: '#ff3b5c', glow: '#ff2bd6', dust: '#8fe9ff', bloom: 22 },
       aurora: { bg: '#010208', bgInner: '#06101a', node: '#7dffd4', node2: '#b892ff', edge: '#7cc7ff', highlight: '#c9b6ff', warn: '#ffe3a3', glow: '#9dffdf', dust: '#bfffe9', bloom: 18 },
       blackgold: { bg: '#060504', bgInner: '#141006', node: '#ffcc66', node2: '#ff9f2e', edge: '#b9852f', highlight: '#ffe3a3', warn: '#ffcf7a', glow: '#ffb84d', dust: '#ffe3a3', bloom: 16 },
@@ -3414,7 +3415,7 @@ window.__ModuleLoader__.load({
               return { ...base, nodeLight: lightenColor(base.node, 0.5) }
             })()
         // 左下角胶囊强制深/浅背景时，画布底色和「暗色主题」判定一起跟着切。
-        if (ui.graphSurface === 'dark' || ui.graphSurface === 'light') {
+        if (paletteKey !== 'universe' && (ui.graphSurface === 'dark' || ui.graphSurface === 'light')) {
           const forcedDark = ui.graphSurface === 'dark'
           palette = {
             ...palette,
@@ -4089,9 +4090,11 @@ window.__ModuleLoader__.load({
           canvas.removeEventListener('touchcancel', onTouchEnd)
         }
       }, [viewData, settings.data, paused, isolate])
-      const surfaceStyle = surfaceNow === 'dark'
-        ? { background: '#0b1020' }
-        : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
+      const surfaceStyle = paletteNow === 'universe'
+        ? { background: 'radial-gradient(circle at 50% 45%, #131d45 0%, #080d22 52%, #020309 100%)' }
+        : surfaceNow === 'dark'
+          ? { background: '#0b1020' }
+          : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
       const typeNodes = graph.data && Array.isArray(graph.data.nodes) ? graph.data.nodes.filter((node) => node.kind === 'type') : []
       const focusedTypeNode = focusedType === null ? null : (typeNodes.find((node) => node.id === focusedType) || null)
       const graphSummary = graph.data && graph.data.summary ? graph.data.summary : null
@@ -4228,7 +4231,7 @@ window.__ModuleLoader__.load({
               onClick: () => pickSurface(key),
             }, label))),
           h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图配色' },
-            [['dsh', '跟随主题'], ['codex', '蓝紫星辰']].map(([key, label]) => h('button', {
+            [['dsh', '跟随主题'], ['codex', '蓝紫星辰'], ['universe', '宇宙']].map(([key, label]) => h('button', {
               key,
               type: 'button',
               'data-active': paletteNow === key ? 'true' : 'false',
