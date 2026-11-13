@@ -3624,7 +3624,6 @@ window.__ModuleLoader__.load({
         let width = 0
         let height = 0
         let dpr = 1
-        let lastFullscreen = document.fullscreenElement !== null
         let raf = 0
         let last = performance.now()
         let lastInteraction = performance.now()
@@ -3653,9 +3652,9 @@ window.__ModuleLoader__.load({
           canvas.width = Math.round(width * dpr)
           canvas.height = Math.round(height * dpr)
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-          const fullscreen = document.fullscreenElement !== null
-          if (oldWidth > 0 && oldHeight > 0 && fullscreen !== lastFullscreen) {
-            // 进出全屏时按视口比例同步缩放，画面中的相对大小保持不变。
+          const resized = oldWidth > 0 && oldHeight > 0 && (Math.abs(width - oldWidth) > 1 || Math.abs(height - oldHeight) > 1)
+          if (resized) {
+            // 视口尺寸变化（含进出全屏）时按比例同步相机，画面相对大小保持不变。
             const ratio = Math.min(width / oldWidth, height / oldHeight)
             if (Number.isFinite(ratio) && ratio > 0) {
               cam.dist = Math.min(3200, Math.max(520, cam.dist / ratio))
@@ -3665,7 +3664,6 @@ window.__ModuleLoader__.load({
             store.userZoom = true
             store.fit = null
           }
-          lastFullscreen = fullscreen
         }
         const radiusOf = (node, weight) => {
           const w = Math.max(0.06, Math.min(1, Number(weight) || 0.3))

@@ -209,8 +209,8 @@ check('P2：搜索 / 筛选 / 键盘 / 隔离 / 读屏 / 触屏', () => {
 })
 
 check('关系图进出全屏时按视口比例缩放', () => {
-  assert.ok(client.includes('fullscreen !== lastFullscreen'), '没有检测全屏状态切换')
-  assert.ok(client.includes('cam.dist / ratio'), '没有按视口比例调整相机距离')
+  assert.ok(client.includes('Math.abs(width - oldWidth) > 1'), '没有检测视口尺寸变化')
+  assert.ok(client.includes('cam.dist = Math.min(3200, Math.max(520, cam.dist / ratio))'), '没有按视口比例调整相机距离')
   assert.ok(!client.includes("requestAnimationFrame(() => { resize(); fitCamera(true) })"), '全屏仍会重置为默认缩放')
 })
 
