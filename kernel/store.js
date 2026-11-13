@@ -1357,6 +1357,7 @@ export function upsertExperience(store, input, options = {}) {
   const failedStep = Number.isInteger(failedStepInput) && failedStepInput > 0 ? failedStepInput : null
   const stepRewardsInput = Array.isArray(input.stepRewards) ? input.stepRewards.map(Number).filter(Number.isFinite) : null
   const context = normalizeContext(input.context)
+  const labels = normalizeContext(input.labels)
   const dimensions = normalizeDimensions(input.dimensions)
   const artifacts = normalizeArtifacts(input.artifacts)
   const evidence = normalizeEvidence(input.evidence)
@@ -1453,6 +1454,7 @@ export function upsertExperience(store, input, options = {}) {
       applyExpectation(duplicate)
     }
     if (input.context !== undefined) duplicate.context = context
+    if (labels.length > 0) duplicate.context = normalizeContext([...(Array.isArray(duplicate.context) ? duplicate.context : []), ...labels])
     if (dimensions !== null) duplicate.dimensions = dimensions
     if (artifacts !== null) duplicate.artifacts = artifacts
     if (evidence !== null) duplicate.evidence = evidence
@@ -1489,6 +1491,7 @@ export function upsertExperience(store, input, options = {}) {
     revivable.step_rewards = stepRewardsInput !== null ? stepRewardsInput : [reward]
     revivable.GOutcome = computedG
     if (input.context !== undefined) revivable.context = context
+    if (labels.length > 0) revivable.context = normalizeContext([...(Array.isArray(revivable.context) ? revivable.context : []), ...labels])
     applyExpectation(revivable)
     foldExpiredFeedback(revivable, nowMs, decayDays)
     syncDerivedFeedback(revivable)
@@ -1554,7 +1557,7 @@ export function upsertExperience(store, input, options = {}) {
     GSource: 'outcome',
     expectedG: expectedG,
     predictionError: expectedG === null ? null : round4(computedG - expectedG),
-    context,
+    context: normalizeContext([...context, ...labels]),
     ...(typeof input.skillId === 'string' && input.skillId.trim() !== '' ? { skillId: input.skillId.trim() } : {}),
     outcome,
     note: cleanNote.text,
