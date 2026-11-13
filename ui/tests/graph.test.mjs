@@ -111,6 +111,7 @@ check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
   assert.ok(client.includes("node.kind === 'root'") && client.includes('const corona ='), '没有中心日冕')
   assert.ok(client.includes('const starCore ='), '没有白热星心')
   assert.ok(client.includes('screenRadius * 5.2'), '恒星芒没有伸出晶壳')
+  assert.ok(client.includes('const STAR_CORE_BOOST = 1.5'), '中心光点没有加亮 0.5 倍')
 })
 
 check('整体横向旋转（yaw 递增，星球从左往右）', () => {
