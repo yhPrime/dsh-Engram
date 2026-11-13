@@ -3256,10 +3256,10 @@ window.__ModuleLoader__.load({
         for (let index = 0; index < list.length; index += 1) {
           const node = list[index]
           const weight = Math.max(0.06, Math.min(1, Number(node.weight) || 0.3))
-          const y = list.length === 1 ? 0 : 1 - (index / (list.length - 1)) * 2
+          const y = list.length === 1 ? 0.18 : 0.55 - (index / (list.length - 1)) * 1.1
           const ring = Math.sqrt(Math.max(0, 1 - y * y))
           const phi = index * 2.399963 + rand(`${node.id}a`) * 0.3
-          const rr = 24 + (1 - Math.pow(weight, 0.7)) * 26 + rand(`${node.id}r`) * 4
+          const rr = 22 + (1 - Math.pow(weight, 0.65)) * 34 + rand(`${node.id}r`) * 2
           positions.set(node.id, {
             x: center.x + Math.cos(phi) * ring * rr,
             y: center.y + y * rr * 0.72,
@@ -3562,6 +3562,7 @@ window.__ModuleLoader__.load({
               existing.targetWeight = Number(node.weight) || 0.3
               existing.targetAlpha = 1
               existing.parentId = parentMap.get(node.id) || null
+              existing.orbitSpeed = node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0
               existing.spinSpeed = node.kind === 'type' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08
             } else {
               store.nodes.set(node.id, {
@@ -3569,6 +3570,7 @@ window.__ModuleLoader__.load({
                 baseX: shape.x, baseY: shape.y, baseZ: shape.z,
                 targetX: shape.x, targetY: shape.y, targetZ: shape.z,
                 parentId: parentMap.get(node.id) || null,
+                orbitSpeed: node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0,
                 spinSpeed: node.kind === 'type' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08,
                 spinAngle: 0,
                 r: 0, alpha: 0, targetAlpha: 1,
@@ -3817,7 +3819,7 @@ window.__ModuleLoader__.load({
             if (parent && parent !== entry) {
               // 小经验像小星星一样绕分类节点公转；技能仍随套件的自旋走。
               const angle = entry.node.kind === 'experience'
-                ? store.t * 0.24 + (parent.phase || 0)
+                ? store.t * (entry.orbitSpeed || 0.24)
                 : (parent.spinAngle || 0)
               const dx = entry.baseX - parent.baseX
               const dz = entry.baseZ - parent.baseZ
