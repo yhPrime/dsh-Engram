@@ -53,7 +53,7 @@ check('list：返回类型与使用条数，system 排最后', () => {
 check('labels：列出已有次级分类，供复用', () => {
   const out = typeTool.execute({ action: 'labels' })
   assert.equal(out.labels.find((item) => item.name === '插件').count, 2)
-  assert.equal(out.labels.find((item) => item.name === '主题').count, 1)
+  assert.equal(out.labels.find((item) => item.name === '主题'), undefined)
 })
 
 check('label：给单条经验补标签，超过 8 个明确报错', () => {
