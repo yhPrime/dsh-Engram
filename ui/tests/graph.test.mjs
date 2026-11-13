@@ -87,7 +87,8 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
 check('连接线脉冲光点：批量收集、上限 180、无 shadow', () => {
   assert.ok(client.includes('const pulses = []'), '没有脉冲收集')
   assert.ok(client.includes('pulses.length < 180'), '脉冲没有数量上限')
-  assert.ok(client.includes('const pulseLength ='), '没有脉冲光段长度')
+  assert.ok(client.includes('Math.min(11, Math.max(4'), '脉冲光段还是太长')
+  assert.ok(client.includes('const throb ='), '脉冲没有呼吸感')
   assert.ok(client.includes('x1: from.screenX'), '脉冲不是线段')
   assert.ok(client.includes('globalCompositeOperation = \'lighter\''), '脉冲没有叠加发光')
 })
