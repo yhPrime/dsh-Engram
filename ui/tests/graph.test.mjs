@@ -71,7 +71,7 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
 check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父转', () => {
   assert.ok(client.includes("root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra'"), '正多面体映射缺失')
   assert.ok(client.includes('function drawPolyhedron('), '没有线框多面体绘制')
-  assert.ok(client.includes('entry.spinAngle = store.t'), '多面体没有自旋角')
+  assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体没有自旋角')
   assert.ok(client.includes('const parentMap = new Map()'), '没有父子关系')
   assert.ok(client.includes('entry.x = parent.baseX + dx * Math.cos(angle)'), '子节点没有随父旋转')
   assert.ok(client.includes('baseWidth * 3.4'), '线框没有两遍发光')
@@ -95,6 +95,11 @@ check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
   assert.ok(client.includes("node.kind === 'root'") && client.includes('const corona ='), '没有中心日冕')
   assert.ok(client.includes('const starCore ='), '没有白热星心')
   assert.ok(client.includes('screenRadius * 5.2'), '恒星芒没有伸出晶壳')
+})
+
+check('整体旋转顺时针（相机 yaw 递减、多面体反向自旋）', () => {
+  assert.ok(client.includes('cam.yaw -= rotation * dt'), '主相机还是逆时针')
+  assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体自旋没跟主相机同向')
 })
 
 check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {
