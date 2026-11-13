@@ -4246,7 +4246,7 @@ window.__ModuleLoader__.load({
               onClick: () => pickSurface(key),
             }, label))),
           h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图配色' },
-            [['codex', '蓝紫星辰'], ['universe', '宇宙'], ['dsh', '跟随主题']].map(([key, label]) => h('button', {
+            [['codex', '默认主题'], ['universe', '宇宙'], ['dsh', '跟随主题']].map(([key, label]) => h('button', {
               key,
               type: 'button',
               'data-active': paletteNow === key ? 'true' : 'false',
