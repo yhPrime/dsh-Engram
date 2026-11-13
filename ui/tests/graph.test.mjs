@@ -106,6 +106,12 @@ check('关系图设置含超能量体', () => {
   assert.ok(client.includes("localStorage.getItem('eng:graphPalette')"), '没有本地兜底，旧 host 会打回')
 })
 
+check('次级分类关系边：同标签经验用虚线相连', () => {
+  assert.ok(client.includes("edgeState.edge.kind === 'label'"), '渲染没有 label 边样式')
+  assert.ok(shell.includes("kind: 'label'"), '图数据没有 label 边')
+  assert.ok(shell.includes('labelMembers'), '没有按标签分组')
+})
+
 check('关系图设置含宇宙主题（cosmos）', () => {
   assert.ok(client.includes("['cosmos', '宇宙']"), '抽屉没有宇宙按钮')
   assert.ok(client.includes('paletteNow === \'cosmos\''), '宇宙没有独立背景')

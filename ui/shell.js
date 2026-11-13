@@ -742,6 +742,26 @@ export function buildGraph(source, params) {
     edges.push({ source: `type:${typeId}`, target: `exp:${row.id}`, kind: 'type', strength: 0.25 + Math.min(0.5, Math.abs(Number(row.G) || 0) * 0.25) })
     expIds.add(row.id)
   }
+  // 次级分类关系：同标签的经验连一条虚线，不新增节点；标签复用后图上能看出它们的关系。
+  const labelMembers = new Map()
+  for (const row of keptRows) {
+    for (const tag of Array.isArray(row.context) ? row.context : []) {
+      const name = String(tag || '').trim()
+      if (name === '') continue
+      const list = labelMembers.get(name) || []
+      list.push(row.id)
+      labelMembers.set(name, list)
+    }
+  }
+  let labelEdges = 0
+  for (const [name, ids] of labelMembers) {
+    if (ids.length < 2 || ids.length > 6 || labelEdges >= 120) continue
+    for (let index = 1; index < ids.length; index += 1) {
+      edges.push({ source: `exp:${ids[0]}`, target: `exp:${ids[index]}`, kind: 'label', label: name, strength: 0.18 })
+      labelEdges += 1
+      if (labelEdges >= 120) break
+    }
+  }
   const skillTree = buildSkillTree(skills)
   const skillNodes = new Map()
   const walkSkill = (node, parentId) => {

@@ -3956,10 +3956,11 @@ window.__ModuleLoader__.load({
             const relatedEdge = focusId === null || bright
             ctx.globalAlpha = Math.min(1, (0.025 + strength * 0.32) * near * (bright ? 1.9 : 1)) * (relatedEdge ? 1 : (isolate ? 0.02 : 0.1))
             const isSuiteEdge = edgeState.edge.kind === 'suite'
-            ctx.strokeStyle = isSuiteEdge ? (palette.glow || palette.node) : (palette.edge || palette.node)
-            ctx.lineWidth = (0.2 + strength * (bright ? 2.4 : (isSuiteEdge ? 2.1 : 1.7))) * near
-            ctx.setLineDash(edgeState.edge.kind === 'suite' ? [5, 3] : (edgeState.edge.kind === 'derived' ? [2, 3] : []))
-            ctx.shadowBlur = bloom && bright ? (4 + strength * 10) * near : 0
+            const isLabelEdge = edgeState.edge.kind === 'label'
+            ctx.strokeStyle = isLabelEdge ? (palette.node2 || palette.edge) : (isSuiteEdge ? (palette.glow || palette.node) : (palette.edge || palette.node))
+            ctx.lineWidth = (0.2 + strength * (bright ? 2.4 : (isSuiteEdge ? 2.1 : (isLabelEdge ? 1.0 : 1.7)))) * near
+            ctx.setLineDash(isLabelEdge ? [1, 4] : (edgeState.edge.kind === 'suite' ? [5, 3] : (edgeState.edge.kind === 'derived' ? [2, 3] : [])))
+            ctx.shadowBlur = !isLabelEdge && bloom && bright ? (4 + strength * 10) * near : 0
             ctx.shadowColor = edgeState.edge.kind === 'derived' ? palette.node2 : palette.glow
             ctx.beginPath()
             ctx.moveTo(from.screenX, from.screenY)
