@@ -2852,6 +2852,8 @@ window.__ModuleLoader__.load({
     const GRAPH_SOLIDS = buildGraphSolids()
     const GRAPH_SOLID_FOR_KIND = { root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra' }
     const GRAPH_POLY_BUDGET = 80
+    /** 主技能=没有父级的顶层技能，用正八面体；子技能仍是正四面体。 */
+    const graphSolidForNode = (node) => (node && node.kind === 'skill' && (!node.parent || node.depth === 0) ? GRAPH_SOLIDS.octa : GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]])
 
     /** 发光线框正多面体：面半透明、棱线带 shadowBlur，按 spine 自旋。 */
     function drawPolyhedron(ctx, radius, color, solid, spin, options = {}) {
@@ -3864,7 +3866,7 @@ window.__ModuleLoader__.load({
               }
             }
             const related = focusId === null || neighbors.has(node.id)
-            const alphaBase = entry.alpha * Math.min(1, 0.2 + entry.screenF * 0.85) * breathing * energy * (related ? 1 : (isolate && focusId !== null ? 0.06 : 0.3))
+            const alphaBase = entry.alpha * Math.min(1, 0.2 + entry.screenF * 0.85) * breathing * energy * (related ? 1 : (isolate && focusId !== null ? 0.06 : 0.3)) * (isSelected ? 1.2 : 1)
             const screenRadius = Math.max(0.4, entry.r * entry.screenF * (0.85 + entry.currentWeight * 0.3))
             const paint = (offsetX, offsetY, alphaMultiplier) => {
               ctx.save()
@@ -3920,7 +3922,7 @@ window.__ModuleLoader__.load({
                 ctx.restore()
               }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
-              const solid = GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]]
+              const solid = graphSolidForNode(node)
               const poly = solid && screenRadius > 2.8 && (node.kind === 'type' || node.kind === 'suite' || node.kind === 'root' || isSelected || (node.kind === 'skill' && screenRadius > 4.2)) && (isSelected || polyBudget > 0)
               if (poly) {
                 polyBudget -= 1
@@ -3947,13 +3949,6 @@ window.__ModuleLoader__.load({
                   ctx.beginPath()
                   ctx.arc(0, 0, Math.max(0.7, screenRadius * 0.26), 0, Math.PI * 2)
                   ctx.fill()
-                }
-                if (isSelected) {
-                  drawPolyhedron(ctx, screenRadius * 2.05, palette.highlight, GRAPH_SOLIDS.octa, -entry.spinAngle, {
-                    faceAlpha: 0.03,
-                    edgeAlpha: 0.82,
-                    glow: true,
-                  })
                 }
                 ctx.restore()
                 return
@@ -3990,16 +3985,6 @@ window.__ModuleLoader__.load({
               ctx.save()
               ctx.globalCompositeOperation = 'lighter'
               paint(1.4, 0, 0.16)
-              ctx.restore()
-            }
-            if (isSelected && !GRAPH_SOLID_FOR_KIND[node.kind]) {
-              ctx.save()
-              ctx.translate(entry.screenX, entry.screenY)
-              drawPolyhedron(ctx, Math.max(8, screenRadius * 2.4), palette.highlight, GRAPH_SOLIDS.octa, -entry.spinAngle, {
-                faceAlpha: 0.03,
-                edgeAlpha: 0.82,
-                glow: true,
-              })
               ctx.restore()
             }
             if (isSelected) {
@@ -5215,6 +5200,7 @@ window.__ModuleLoader__.load({
       layoutGraph,
       GRAPH_SOLIDS,
       GRAPH_SOLID_FOR_KIND,
+      graphSolidForNode,
       drawPolyhedron,
       CommandPalette,
       ShortcutsDialog,

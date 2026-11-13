@@ -489,6 +489,8 @@ check('正多面体：五种顶点/棱/面数量正确，可自旋绘制', () =>
   assert.equal(module.GRAPH_SOLID_FOR_KIND.type, 'dodeca')
   assert.equal(module.GRAPH_SOLID_FOR_KIND.suite, 'cube')
   assert.equal(module.GRAPH_SOLID_FOR_KIND.skill, 'tetra')
+  assert.equal(module.graphSolidForNode({ kind: 'skill', parent: '', depth: 0 }).faces.length, 8, '主技能应是八面体')
+  assert.equal(module.graphSolidForNode({ kind: 'skill', parent: 'suite:x', depth: 1 }).faces.length, 4, '子技能应是四面体')
   let calls = 0
   const ctx = {
     save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {},
