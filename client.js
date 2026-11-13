@@ -2852,16 +2852,27 @@ window.__ModuleLoader__.load({
         ctx.fill()
       }
       ctx.globalCompositeOperation = 'lighter'
-      ctx.strokeStyle = withAlpha(lightenColor(color, 0.55), options.edgeAlpha === undefined ? 0.92 : options.edgeAlpha)
-      ctx.lineWidth = Math.max(0.65, Math.min(2.2, radius * 0.075))
-      ctx.shadowColor = color
-      ctx.shadowBlur = options.glow ? Math.min(18, radius * 1.1) : 0
-      for (const [a, b] of solid.edges) {
+      // 不逐边开 shadowBlur（那是帧率杀手）：用“宽而淡 + 细而亮”两遍描边做发光。
+      ctx.shadowBlur = 0
+      const baseWidth = Math.max(0.65, Math.min(2.2, radius * 0.075))
+      if (options.glow) {
+        ctx.strokeStyle = withAlpha(color, 0.16)
+        ctx.lineWidth = baseWidth * 3.4
         ctx.beginPath()
-        ctx.moveTo(points[a].x, points[a].y)
-        ctx.lineTo(points[b].x, points[b].y)
+        for (const [a, b] of solid.edges) {
+          ctx.moveTo(points[a].x, points[a].y)
+          ctx.lineTo(points[b].x, points[b].y)
+        }
         ctx.stroke()
       }
+      ctx.strokeStyle = withAlpha(lightenColor(color, 0.55), options.edgeAlpha === undefined ? 0.92 : options.edgeAlpha)
+      ctx.lineWidth = baseWidth
+      ctx.beginPath()
+      for (const [a, b] of solid.edges) {
+        ctx.moveTo(points[a].x, points[a].y)
+        ctx.lineTo(points[b].x, points[b].y)
+      }
+      ctx.stroke()
       ctx.restore()
     }
 
@@ -3779,7 +3790,7 @@ window.__ModuleLoader__.load({
               const glowColor = palette.glow || color
               const hot = lightenColor(color, palette.dark ? 0.55 : 0.72)
               const haloRadius = screenRadius * 2
-              if (screenRadius > 1.6) {
+              if (screenRadius > 2.2) {
                 // 光晕和星芒用叠加混合：亮处更亮（星星是发光体），
                 // 浅色主题上也不会叠出一片脏兮兮的暗晕。
                 ctx.save()
@@ -3798,7 +3809,7 @@ window.__ModuleLoader__.load({
               }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
               const solid = GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]]
-              const poly = solid && screenRadius > 2.4 && (node.kind !== 'skill' || screenRadius > 3.2 || isSelected)
+              const poly = solid && screenRadius > 2.8 && (node.kind === 'type' || node.kind === 'suite' || node.kind === 'root' || isSelected || (node.kind === 'skill' && screenRadius > 4.2))
               if (poly) {
                 drawPolyhedron(ctx, screenRadius * 1.55, color, solid, entry.spinAngle, {
                   faceAlpha: node.kind === 'type' ? 0.09 : node.kind === 'skill' ? 0.14 : 0.12,

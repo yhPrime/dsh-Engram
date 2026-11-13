@@ -497,7 +497,7 @@ check('正多面体：五种顶点/棱/面数量正确，可自旋绘制', () =>
     set globalCompositeOperation(value) {},
   }
   for (const solid of Object.values(module.GRAPH_SOLIDS)) module.drawPolyhedron(ctx, 12, '#7aaaff', solid, 0.8, { glow: true })
-  assert.ok(calls >= 60, `多面体棱线绘制不足（${calls}）`)
+  assert.ok(calls >= 10, `多面体棱线绘制不足（${calls}）`)
 })
 
 check('关系图布局 O(N+E)：1k/3k 可完成且位置确定', () => {

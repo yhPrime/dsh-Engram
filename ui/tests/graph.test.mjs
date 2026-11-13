@@ -74,6 +74,8 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.ok(client.includes('entry.spinAngle = store.t'), '多面体没有自旋角')
   assert.ok(client.includes('const parentMap = new Map()'), '没有父子关系')
   assert.ok(client.includes('entry.x = parent.baseX + dx * Math.cos(angle)'), '子节点没有随父旋转')
+  assert.ok(client.includes('baseWidth * 3.4'), '线框没有两遍发光')
+  assert.equal(client.includes('shadowBlur = options.glow'), false, '还在逐边开 shadowBlur')
 })
 
 check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {
