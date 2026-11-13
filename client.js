@@ -2728,7 +2728,7 @@ window.__ModuleLoader__.load({
     const GRAPH_PALETTES = {
       dsh: {},
       codex: { bg: '#050418', bgInner: '#0d0b26', node: CODEX_STAR_STOPS[0].node, node2: CODEX_STAR_STOPS[0].node2, edge: CODEX_STAR_STOPS[0].edge, highlight: CODEX_STAR_STOPS[0].highlight, warn: '#c084fc', ok: '#7aaaff', bad: '#f472b6', glow: CODEX_STAR_STOPS[0].glow, dust: CODEX_STAR_STOPS[0].dust, bloom: 20, dark: true },
-      universe: { bg: '#07020c', bgInner: '#1a0630', node: '#ff8ae6', node2: '#c46bff', edge: '#ff4fd8', highlight: '#ffe6ff', warn: '#ffd166', ok: '#7dffe0', bad: '#ff3b7f', glow: '#ff4fd8', dust: '#ffc2f0', bloom: 22, dark: true },
+      universe: { bg: '#02070d', bgInner: '#061a26', node: '#7df9ff', node2: '#4da3ff', edge: '#2ec5ff', highlight: '#eaffff', warn: '#ffd166', ok: '#7dffd4', bad: '#ff4f9a', glow: '#00e5ff', dust: '#bff8ff', bloom: 22, dark: true },
       cyberpunk: { bg: '#020308', bgInner: '#071023', node: '#00f0ff', node2: '#ff2bd6', edge: '#7b2cff', highlight: '#ff2bd6', warn: '#ffd166', ok: '#39ff88', bad: '#ff3b5c', glow: '#ff2bd6', dust: '#8fe9ff', bloom: 22 },
       aurora: { bg: '#010208', bgInner: '#06101a', node: '#7dffd4', node2: '#b892ff', edge: '#7cc7ff', highlight: '#c9b6ff', warn: '#ffe3a3', glow: '#9dffdf', dust: '#bfffe9', bloom: 18 },
       blackgold: { bg: '#060504', bgInner: '#141006', node: '#ffcc66', node2: '#ff9f2e', edge: '#b9852f', highlight: '#ffe3a3', warn: '#ffcf7a', glow: '#ffb84d', dust: '#ffe3a3', bloom: 16 },
@@ -4173,7 +4173,7 @@ window.__ModuleLoader__.load({
         }
       }, [viewData, settings.data, paused, isolate])
       const surfaceStyle = paletteNow === 'universe'
-        ? { background: 'radial-gradient(circle at 50% 45%, #2a0a3d 0%, #120624 52%, #050109 100%)' }
+        ? { background: 'radial-gradient(circle at 50% 45%, #0a2a3d 0%, #04121d 52%, #010307 100%)' }
         : paletteNow === 'codex' && surfaceNow === 'theme'
           ? { background: 'radial-gradient(circle at 50% 42%, #1a1438 0%, #0d0b26 55%, #050418 100%)' }
           : surfaceNow === 'dark'
