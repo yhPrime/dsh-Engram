@@ -72,7 +72,7 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.ok(client.includes("root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra'"), '正多面体映射缺失')
   assert.ok(client.includes('const graphSolidForNode ='), '主技能没有单独形状')
   assert.ok(client.includes('function drawPolyhedron('), '没有线框多面体绘制')
-  assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体没有自旋角')
+  assert.ok(client.includes('entry.spinAngle = store.t'), '多面体没有自旋角')
   assert.ok(client.includes('const parentMap = new Map()'), '没有父子关系')
   assert.ok(client.includes('entry.x = parent.baseX + dx * Math.cos(angle)'), '子节点没有随父旋转')
   assert.ok(client.includes('baseWidth * 3.4'), '线框没有两遍发光')
@@ -93,7 +93,7 @@ check('连接线脉冲光点：批量收集、上限 180、无 shadow', () => {
   assert.equal(client.includes('pulse.x1'), false, '脉冲还在画线段')
 })
 
-check('进入关系图默认放大一档（滚轮 0.9）', () => {
+check('进入关系图默认放大两档（滚轮 0.81）', () => {
   assert.ok(client.includes('fitCamera(true, 0.81)'), '默认镜头没有放大两档')
   assert.ok(client.includes('bound * 2.9 * scale'), 'fitCamera 没有缩放参数')
 })
@@ -105,9 +105,10 @@ check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
   assert.ok(client.includes('screenRadius * 5.2'), '恒星芒没有伸出晶壳')
 })
 
-check('整体旋转顺时针（屏幕 roll 递增、多面体反向自旋）', () => {
-  assert.ok(client.includes('cam.roll += rotation * dt'), '整体没有按屏幕顺时针旋转')
-  assert.ok(client.includes('entry.spinAngle = -store.t'), '多面体自旋没跟主相机同向')
+check('整体横向旋转（yaw 递增，星球从左往右）', () => {
+  assert.ok(client.includes('cam.yaw += rotation * dt'), '整体不是横向旋转')
+  assert.equal(client.includes('cam.roll'), false, '还在用平面 roll')
+  assert.ok(client.includes('entry.spinAngle = store.t'), '多面体自旋没跟主相机同向')
   assert.equal(client.includes('screenRadius * 2.05'), false, '选中还在用八面体包裹')
 })
 
