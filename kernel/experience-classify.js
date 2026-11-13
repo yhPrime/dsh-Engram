@@ -51,11 +51,13 @@ export function localClassifyExperience({ text = '', typeNames = [], tagNames = 
   ]
   const found = rules.find(([, pattern]) => pattern.test(String(text || '')))
   const category = found && typeNames.includes(found[0]) ? found[0] : (typeNames.includes('开发') ? '开发' : (typeNames[0] || ''))
-  const tag = String(text || '').match(/[A-Za-z][A-Za-z0-9_-]{1,20}|[一-龥]{2,6}/g) || []
-  const tags = [...new Set(tag.filter((item) => item.length >= 2))].slice(0, EXPERIENCE_TAG_LIMIT)
+  const lower = String(text || '').toLowerCase()
+  const known = tagNames.filter((tag) => tag.length >= 2 && lower.includes(String(tag).toLowerCase())).slice(0, EXPERIENCE_TAG_LIMIT)
+  const tech = String(text || '').match(/\b(?:ppt|word|excel|docx|xlsx|python|typescript|javascript|git|ssh|dsh|univer)\b/gi) || []
+  const tags = [...new Set([...known, ...tech.map((item) => item.toUpperCase())])].slice(0, EXPERIENCE_TAG_LIMIT)
   return {
     category,
-    tags: tags.length > 0 ? tags : tagNames.slice(0, 1),
+    tags,
     classifier: 'local',
     note: '没有可用模型会话，已用本地关键词兜底（不额外消耗 Token）',
   }

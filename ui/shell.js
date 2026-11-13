@@ -1099,6 +1099,12 @@ export async function handleRequest(req, res, source, deps = {}) {
       if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
       return json(res, 200, { ok: true, data: buildTypeOp(active, await readBody(req)) })
     }
+    if (route === '/classify-diag') {
+      if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
+      const llm = typeof deps.getLlm === 'function' ? deps.getLlm() : null
+      const routeInfo = typeof deps.getRoute === 'function' ? deps.getRoute() : null
+      return json(res, 200, { ok: true, data: { mode: active && active.mode ? active.mode : '', hasLlm: llm !== null && llm !== undefined, hasStream: llm !== null && llm !== undefined && typeof llm.stream === 'function', hasRoute: routeInfo !== null && routeInfo !== undefined, provider: routeInfo && routeInfo.provider ? String(routeInfo.provider) : '', model: routeInfo && routeInfo.model ? String(routeInfo.model) : '' } })
+    }
     if (route === '/classify') {
       if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
       if (!active || active.mode !== 'live' || typeof active.hot !== 'function') return fail(res, 400, 'unsupported', '示例数据不支持自动分类')
