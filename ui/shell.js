@@ -40,7 +40,7 @@ import { importSkills } from '../kernel/import-skill.js'
 import { applySkillNodeAction, buildSkillTree, forgetSkill, registerSkillGlobally, unregisterSkillFromDsh, updateSkillMeta } from '../kernel/skills.js'
 import { findSessionFile, probeSessions, saveTurnAsExperience } from '../kernel/chat-save.js'
 import { classifyExperienceWithSession, localClassifyExperience } from '../kernel/experience-classify.js'
-import { isValidTag, normalizeContext, readStore, writeStore } from '../kernel/store.js'
+import { normalizeContext, readStore, tagCatalog, writeStore } from '../kernel/store.js'
 import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { spawn } from 'node:child_process'
@@ -1115,7 +1115,7 @@ export async function handleRequest(req, res, source, deps = {}) {
       const row = (store.experiences || []).find((item) => item.id === String((body && body.id) || ''))
       if (row === undefined) return fail(res, 404, 'not-found', '经验不存在')
       const typeNames = (store.types || []).filter((type) => type && type.system !== true).map((type) => String(type.name || '')).filter(Boolean)
-      const tagNames = [...new Set((store.experiences || []).flatMap((item) => Array.isArray(item.context) ? item.context : []).map(String).filter((tag) => tag !== '' && isValidTag(tag)))]
+      const tagNames = tagCatalog(store, { limit: 60 }).map((item) => item.name)
       const text = [row.intent, row.action, row.note].filter(Boolean).join('\n')
       let decided = null
       try {
