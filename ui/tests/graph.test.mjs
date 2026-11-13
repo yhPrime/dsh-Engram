@@ -106,11 +106,19 @@ check('关系图设置含超能量体', () => {
   assert.ok(client.includes("localStorage.getItem('eng:graphPalette')"), '没有本地兜底，旧 host 会打回')
 })
 
+check('关系图设置含宇宙主题（cosmos）', () => {
+  assert.ok(client.includes("['cosmos', '宇宙']"), '抽屉没有宇宙按钮')
+  assert.ok(client.includes('paletteNow === \'cosmos\''), '宇宙没有独立背景')
+  assert.ok(client.includes('cosmos: { bg:'), '没有宇宙调色板')
+  assert.ok(shell.includes("cosmos: '宇宙'"), '设置 spec 没放行 cosmos')
+  assert.ok(client.includes('GRAPH_SUN_COSMOS'), '宇宙没有自己的太阳')
+})
+
 check('蓝紫星辰默认 + 默认太阳暖白', () => {
   assert.ok(client.includes("graphUi.graphPalette] ? graphUi.graphPalette : 'codex'"), '默认不是蓝紫星辰')
   assert.ok(client.includes("const GRAPH_SUN_DEFAULT = { hot: '#ffffff', glow: '#ffffff', ray: '#ffffff', core: '#ffffff' }"), '默认太阳不是暖白')
   assert.ok(client.includes('paletteNow === \'codex\' && surfaceNow === \'theme\''), '蓝紫星辰没有默认深空背景')
-  assert.ok(client.includes("[['codex', '默认主题'], ['universe', '超能量体'], ['dsh', '跟随主题']]"), '抽屉主题顺序/标题不对')
+  assert.ok(client.includes("[['codex', '默认主题'], ['universe', '超能量体'], ['cosmos', '宇宙'], ['dsh', '跟随主题']]"), '抽屉主题顺序/标题不对')
 })
 
 check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
