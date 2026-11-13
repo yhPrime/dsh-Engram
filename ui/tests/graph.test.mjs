@@ -65,7 +65,7 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
   assert.ok(client.includes("kind === 'skill'") && client.includes('radius * 1.18'), '技能不是菱形')
   assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
   assert.ok(client.includes('const vignette = ctx.createRadialGradient'), '没有暗角')
-  assert.ok(client.includes('(1 - Math.pow(weight, 0.7)) * 26'), '经验没按权重分层')
+  assert.ok(client.includes('(1 - Math.pow(weight, 0.65)) * 34'), '经验没按权重分层')
 })
 
 check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父转', () => {
@@ -135,8 +135,14 @@ check('整体横向旋转（yaw 递增，星球从左往右）', () => {
 
 check('小经验绕分类节点公转', () => {
   assert.ok(client.includes("entry.node.kind === 'experience'"), '经验没有单独公转')
-  assert.ok(client.includes('store.t * 0.24'), '经验公转速度没设')
+  assert.ok(client.includes('store.t * (entry.orbitSpeed || 0.24)'), '经验没有按自身重力速度公转')
   assert.ok(client.includes('parent.baseX + dx * Math.cos(angle)'), '经验没有绕父节点')
+  assert.ok(client.includes('0.16 + 0.30 * Math.pow'), '轨速没有按权重变化')
+})
+
+check('经验重力：权重越近、避开两极但不满赤道', () => {
+  assert.ok(client.includes("const y = list.length === 1 ? 0.18 : 0.55 - (index / (list.length - 1)) * 1.1"), '纬度还覆盖两极或全赤道')
+  assert.ok(client.includes('const rr = 22 + (1 - Math.pow(weight, 0.65)) * 34'), '轨道半径没有按权重')
 })
 
 check('拖拽贴手：纵向跟手 + pointer capture + 松手停转', () => {
