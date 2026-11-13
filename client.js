@@ -3625,11 +3625,11 @@ window.__ModuleLoader__.load({
         }
         resize()
         sync(viewData)
-        const fitCamera = (immediate = false) => {
+        const fitCamera = (immediate = false, scale = 1) => {
           if (store.userZoom && !immediate) return
           let bound = 1
           for (const entry of store.nodes.values()) bound = Math.max(bound, Math.hypot(entry.x, entry.y, entry.z))
-          const target = Math.max(900, Math.min(2800, bound * 2.9))
+          const target = Math.max(900, Math.min(2800, bound * 2.9 * scale))
           if (immediate) {
             cam.dist = target
             store.fit = null
@@ -3637,7 +3637,8 @@ window.__ModuleLoader__.load({
             store.fit = { from: cam.dist, to: target, at: performance.now() }
           }
         }
-        fitCamera(true)
+        // 进入关系图时按“滚轮再放大一档”的默认大小（0.9 = 一次滚轮缩放）。
+        fitCamera(true, 0.9)
         fitRef.current = () => { store.userZoom = false; fitCamera(false) }
         zoomRef.current = (factor) => { store.userZoom = true; cam.dist = Math.min(3200, Math.max(520, cam.dist * factor)) }
         const refreshPalette = () => {
@@ -3813,14 +3814,13 @@ window.__ModuleLoader__.load({
                 const dx = to.screenX - from.screenX
                 const dy = to.screenY - from.screenY
                 if (Math.hypot(dx, dy) > 1) {
-                  const throb = 0.72 + 0.28 * Math.sin(store.t * 5 + progress * 7 + (particles[1] || 0) * Math.PI * 2)
                   const px = from.screenX + dx * progress
                   const py = from.screenY + dy * progress
                   pulses.push({
                     x: px,
                     y: py,
-                    r: Math.max(0.7, (0.6 + strength * 1.3) * near) * (0.92 + 0.16 * throb),
-                    alpha: Math.min(0.95, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1) * throb),
+                    r: Math.max(0.7, (0.6 + strength * 1.3) * near),
+                    alpha: Math.min(0.95, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1)),
                     color: bright ? palette.highlight : (palette.glow || palette.highlight),
                   })
                 }

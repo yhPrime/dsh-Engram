@@ -87,10 +87,15 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
 check('连接线脉冲光点：批量收集、上限 180、无 shadow', () => {
   assert.ok(client.includes('const pulses = []'), '没有脉冲收集')
   assert.ok(client.includes('pulses.length < 180'), '脉冲没有数量上限')
-  assert.ok(client.includes('const throb ='), '脉冲没有呼吸感')
+  assert.equal(client.includes('const throb ='), false, '脉冲还在呼吸闪烁')
   assert.ok(client.includes('x: px') && client.includes('r: Math.max(0.7'), '脉冲不是点')
   assert.ok(client.includes('ctx.arc(pulse.x, pulse.y'), '脉冲没有白热核心')
   assert.equal(client.includes('pulse.x1'), false, '脉冲还在画线段')
+})
+
+check('进入关系图默认放大一档（滚轮 0.9）', () => {
+  assert.ok(client.includes('fitCamera(true, 0.9)'), '默认镜头没有放大一档')
+  assert.ok(client.includes('bound * 2.9 * scale'), 'fitCamera 没有缩放参数')
 })
 
 check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
