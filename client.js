@@ -3810,16 +3810,26 @@ window.__ModuleLoader__.load({
               particles[0] = (particles[0] + dt * (0.05 + strength * 0.45) * (bright ? 1.7 : 1)) % 1
               if (pulses.length < 180 || bright) {
                 const progress = particles[0]
-                const px = from.screenX + (to.screenX - from.screenX) * progress
-                const py = from.screenY + (to.screenY - from.screenY) * progress
-                const pulseRadius = Math.max(0.7, (0.7 + strength * 1.45) * near)
-                pulses.push({
-                  x: px,
-                  y: py,
-                  r: pulseRadius,
-                  alpha: Math.min(0.9, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1)),
-                  color: bright ? palette.highlight : (palette.glow || palette.highlight),
-                })
+                const dx = to.screenX - from.screenX
+                const dy = to.screenY - from.screenY
+                const edgeLength = Math.hypot(dx, dy)
+                if (edgeLength > 1) {
+                  const pulseLength = Math.min(44, Math.max(9, edgeLength * 0.18))
+                  const half = Math.min(0.5, (pulseLength / 2) / edgeLength)
+                  const start = Math.max(0, progress - half)
+                  const end = Math.min(1, progress + half)
+                  if (end > start) {
+                    pulses.push({
+                      x1: from.screenX + dx * start,
+                      y1: from.screenY + dy * start,
+                      x2: from.screenX + dx * end,
+                      y2: from.screenY + dy * end,
+                      width: Math.max(1, (0.9 + strength) * near),
+                      alpha: Math.min(0.9, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1)),
+                      color: bright ? palette.highlight : (palette.glow || palette.highlight),
+                    })
+                  }
+                }
               }
             }
           }
@@ -3828,20 +3838,34 @@ window.__ModuleLoader__.load({
           if (pulses.length > 0) {
             ctx.save()
             ctx.globalCompositeOperation = 'lighter'
-            // 外晕：宽而淡，不逐点开 shadowBlur。
-            ctx.fillStyle = palette.highlight
+            ctx.lineCap = 'round'
+            // 三段：宽淡外晕 → 中间光带 → 细亮电流；像一段线在往前走。
             for (const pulse of pulses) {
-              ctx.globalAlpha = Math.min(0.5, pulse.alpha * 0.14)
+              ctx.globalAlpha = Math.min(0.5, pulse.alpha * 0.12)
+              ctx.strokeStyle = pulse.color
+              ctx.lineWidth = pulse.width * 4.2
               ctx.beginPath()
-              ctx.arc(pulse.x, pulse.y, pulse.r * 3.1, 0, Math.PI * 2)
-              ctx.fill()
+              ctx.moveTo(pulse.x1, pulse.y1)
+              ctx.lineTo(pulse.x2, pulse.y2)
+              ctx.stroke()
+            }
+            for (const pulse of pulses) {
+              ctx.globalAlpha = Math.min(0.7, pulse.alpha * 0.32)
+              ctx.strokeStyle = pulse.color
+              ctx.lineWidth = pulse.width * 2
+              ctx.beginPath()
+              ctx.moveTo(pulse.x1, pulse.y1)
+              ctx.lineTo(pulse.x2, pulse.y2)
+              ctx.stroke()
             }
             for (const pulse of pulses) {
               ctx.globalAlpha = pulse.alpha
-              ctx.fillStyle = pulse.color
+              ctx.strokeStyle = pulse.color
+              ctx.lineWidth = pulse.width
               ctx.beginPath()
-              ctx.arc(pulse.x, pulse.y, pulse.r, 0, Math.PI * 2)
-              ctx.fill()
+              ctx.moveTo(pulse.x1, pulse.y1)
+              ctx.lineTo(pulse.x2, pulse.y2)
+              ctx.stroke()
             }
             ctx.restore()
           }
