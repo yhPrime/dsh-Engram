@@ -102,6 +102,8 @@ check('关系图设置含宇宙主题', () => {
   assert.ok(client.includes("['universe', '宇宙']"), '抽屉没有宇宙主题按钮')
   assert.ok(client.includes('paletteNow === \'universe\''), '宇宙主题没有独立背景')
   assert.ok(client.includes('universe: { bg:'), '没有宇宙调色板')
+  assert.ok(shell.includes("universe: '宇宙'"), '设置 spec 没放行 universe，保存会被打回 dsh')
+  assert.ok(client.includes("localStorage.getItem('eng:graphPalette')"), '没有本地兜底，旧 host 会打回')
 })
 
 check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
