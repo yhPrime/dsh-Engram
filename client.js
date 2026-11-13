@@ -2786,6 +2786,51 @@ window.__ModuleLoader__.load({
       ctx.restore()
     }
 
+    /** 两根本征光晕条：沿世界 X/Z 轴，按相机 yaw/pitch 投影，所以会跟着相机一起转。 */
+    function drawCameraSunBars(ctx, radius, color, yaw, pitch) {
+      if (!(radius > 3)) return
+      const cy = Math.cos(yaw)
+      const sy = Math.sin(yaw)
+      const cp = Math.cos(pitch)
+      const sp = Math.sin(pitch)
+      const bars = [[1, 0, 0, 5.6, 0.5], [0, 0, 1, 4.0, 0.34]]
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.lineCap = 'round'
+      for (const [dx, dy, dz, lengthScale, alpha] of bars) {
+        const x1 = dx * cy - dz * sy
+        const z1 = dx * sy + dz * cy
+        const y1 = dy * cp - z1 * sp
+        const magnitude = Math.hypot(x1, y1)
+        if (magnitude < 0.08) continue
+        const ux = x1 / magnitude
+        const uy = y1 / magnitude
+        const half = radius * lengthScale
+        const xA = -ux * half
+        const yA = -uy * half
+        const xB = ux * half
+        const yB = uy * half
+        const gradient = ctx.createLinearGradient(xA, yA, xB, yB)
+        gradient.addColorStop(0, withAlpha(color, 0))
+        gradient.addColorStop(0.5, withAlpha(color, alpha))
+        gradient.addColorStop(1, withAlpha(color, 0))
+        ctx.strokeStyle = gradient
+        ctx.globalAlpha = 0.4
+        ctx.lineWidth = Math.max(1.6, radius * 0.72)
+        ctx.beginPath()
+        ctx.moveTo(xA, yA)
+        ctx.lineTo(xB, yB)
+        ctx.stroke()
+        ctx.globalAlpha = 0.85
+        ctx.lineWidth = Math.max(0.8, radius * 0.22)
+        ctx.beginPath()
+        ctx.moveTo(xA, yA)
+        ctx.lineTo(xB, yB)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
     /** 5 种正多面体：线框 + 半透明面；顶点已归一到单位球。 */
     function buildGraphSolids() {
       const norm = (v) => { const len = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / len, v[1] / len, v[2] / len] }
@@ -2852,9 +2897,10 @@ window.__ModuleLoader__.load({
     }
     const GRAPH_SOLIDS = buildGraphSolids()
     const GRAPH_SOLID_FOR_KIND = { root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra' }
-    const GRAPH_SUN_DEFAULT = { hot: '#fffaf0', glow: '#fff7e4', ray: '#fffefa', core: '#ffffff' }
+    const GRAPH_SUN_DEFAULT = { hot: '#ffffff', glow: '#ffffff', ray: '#ffffff', core: '#ffffff' }
     const GRAPH_SUN_UNIVERSE = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }
     const GRAPH_SUN = GRAPH_SUN_DEFAULT
+    const GRAPH_SUN_BAR = '#fff2c6'
     const GRAPH_POLY_BUDGET = 80
     const STAR_CORE_BOOST = 1.5
     /** 主技能=没有父级的顶层技能，用正八面体；子技能仍是正四面体。 */
@@ -3954,6 +4000,7 @@ window.__ModuleLoader__.load({
                 ctx.arc(0, 0, screenRadius * 4.6, 0, Math.PI * 2)
                 ctx.fill()
                 drawStarRays(ctx, screenRadius * 5.2, sun.ray, 0.5, entry.spinAngle * 0.35)
+                if (paletteKey !== 'universe') drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, cam.yaw, cam.pitch)
                 ctx.restore()
               }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
@@ -5248,6 +5295,7 @@ window.__ModuleLoader__.load({
       GRAPH_SUN,
       GRAPH_SUN_DEFAULT,
       GRAPH_SUN_UNIVERSE,
+      GRAPH_SUN_BAR,
       graphSolidForNode,
       drawPolyhedron,
       CommandPalette,
