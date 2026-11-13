@@ -160,7 +160,8 @@ export function buildTools(defineTool, config = {}) {
       stepRewards: { type: 'array', description: '分步回报（数字数组）；整条记录时可用它代替单一 G。' },
       expectedOutcome: { type: 'string', enum: ['accepted', 'success', 'partial', 'unknown', 'failed', 'corrected', 'aborted'], description: '可选：做之前预期会怎样（结果词）。用于算预测误差。' },
       expectedG: { type: 'number', description: '可选：预期回报（-1..1），优先于 expectedOutcome。' },
-      context: { type: 'array', description: '可选：情境线索（如产物/课程类型/工作区标签），≤5 个；召回时用于编码特异性匹配。' },
+      context: { type: 'array', description: '可选：情境线索/次级分类（如产物/课程类型/工作区标签），≤8 个；召回时用于编码特异性匹配。' },
+      labels: { type: 'array', description: '可选：次级分类标签（≤8），与 context 合并；一条经验可挂多个。' },
       artifacts: { type: 'array', description: '可选：本次产物的路径（工作区相对路径，≤5）。给用户手改学习留锚点。' },
       dimensions: { type: 'array', description: '可选：能力维度（≤3 个短标签，如「布局」「语义理解」）；只存不校验。' },
       verdicts: { type: 'array', description: '可选：回填回执里的 pending，[{id,outcome,dimensions?}]；一次可回填多条。' },
@@ -239,7 +240,9 @@ export function buildTools(defineTool, config = {}) {
         stepRewards: args.stepRewards,
         expectedOutcome: args.expectedOutcome,
         expectedG: args.expectedG,
-        context: args.context,
+        context: Array.isArray(args.labels) || Array.isArray(args.context)
+          ? [...(Array.isArray(args.context) ? args.context : []), ...(Array.isArray(args.labels) ? args.labels : [])]
+          : args.context,
         skillId: args.skillId,
       }
       const upsertOptions = {
