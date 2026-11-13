@@ -2786,34 +2786,39 @@ window.__ModuleLoader__.load({
       ctx.restore()
     }
 
-    /** 两根屏幕固定的光晕条：始终正对相机（billboard），相机怎么转都不变。 */
-    function drawCameraSunBars(ctx, radius, color) {
+    /** 两根屏幕固定（billboard）的光晕条：有自己的慢旋转 + 呼吸式闪烁/伸缩。 */
+    function drawCameraSunBars(ctx, radius, color, time = 0) {
       if (!(radius > 3)) return
+      const spin = time * 0.06
+      const breathe = 0.86 + 0.14 * Math.sin(time * 0.7)
       const bars = [[-0.16, 5.6, 0.5], [0.92, 4.0, 0.34]]
       ctx.save()
       ctx.globalCompositeOperation = 'lighter'
       ctx.lineCap = 'round'
-      for (const [angle, lengthScale, alpha] of bars) {
+      for (let index = 0; index < bars.length; index += 1) {
+        const [baseAngle, lengthScale, alpha] = bars[index]
+        const angle = baseAngle + spin + index * 0.18
         const ux = Math.cos(angle)
         const uy = Math.sin(angle)
-        const half = radius * lengthScale
+        const flicker = 0.82 + 0.18 * Math.sin(time * 0.9 + index * 1.7)
+        const half = radius * lengthScale * (0.92 + 0.08 * Math.sin(time * 0.55 + index * 2.1))
         const xA = -ux * half
         const yA = -uy * half
         const xB = ux * half
         const yB = uy * half
         const gradient = ctx.createLinearGradient(xA, yA, xB, yB)
         gradient.addColorStop(0, withAlpha(color, 0))
-        gradient.addColorStop(0.5, withAlpha(color, alpha))
+        gradient.addColorStop(0.5, withAlpha(color, alpha * flicker * breathe))
         gradient.addColorStop(1, withAlpha(color, 0))
         ctx.strokeStyle = gradient
         ctx.globalAlpha = 0.4
-        ctx.lineWidth = Math.max(1.6, radius * 0.72)
+        ctx.lineWidth = Math.max(1.6, radius * 0.72 * breathe)
         ctx.beginPath()
         ctx.moveTo(xA, yA)
         ctx.lineTo(xB, yB)
         ctx.stroke()
         ctx.globalAlpha = 0.85
-        ctx.lineWidth = Math.max(0.8, radius * 0.22)
+        ctx.lineWidth = Math.max(0.8, radius * 0.22 * breathe)
         ctx.beginPath()
         ctx.moveTo(xA, yA)
         ctx.lineTo(xB, yB)
@@ -3991,7 +3996,7 @@ window.__ModuleLoader__.load({
                 ctx.arc(0, 0, screenRadius * 4.6, 0, Math.PI * 2)
                 ctx.fill()
                 if (paletteKey === 'universe') drawStarRays(ctx, screenRadius * 5.2, sun.ray, 0.5, entry.spinAngle * 0.35)
-                else drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR)
+                else drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, store.t)
                 ctx.restore()
               }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
