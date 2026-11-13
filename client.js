@@ -2758,6 +2758,26 @@ window.__ModuleLoader__.load({
       ctx.restore()
     }
 
+    /** 恒星芒：8 条长短交替的射线，慢慢转，给中心主星一点“恒星”感。 */
+    function drawStarRays(ctx, length, color, alpha, phase) {
+      if (!(length > 3)) return
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.strokeStyle = withAlpha(color, alpha)
+      ctx.lineCap = 'round'
+      ctx.lineWidth = Math.max(0.7, Math.min(1.6, length * 0.018))
+      for (let index = 0; index < 8; index += 1) {
+        const angle = phase + (Math.PI / 4) * index
+        const inner = length * 0.16
+        const outer = index % 2 === 0 ? length : length * 0.62
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner)
+        ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
     /** 5 种正多面体：线框 + 半透明面；顶点已归一到单位球。 */
     function buildGraphSolids() {
       const norm = (v) => { const len = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / len, v[1] / len, v[2] / len] }
@@ -3161,7 +3181,7 @@ window.__ModuleLoader__.load({
         const y = total === 1 ? 0 : 1 - (index / (total - 1)) * 2
         const ring = Math.sqrt(Math.max(0, 1 - y * y))
         const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(node.id) * 0.5
-        const radius = 240 + rand(`${node.id}r`) * 150
+        const radius = 360 + rand(`${node.id}r`) * 40
         centers.set(node.id, { x: Math.cos(phi) * ring * radius, y: y * radius * 0.78, z: Math.sin(phi) * ring * radius })
       })
       const positions = new Map()
@@ -3175,36 +3195,42 @@ window.__ModuleLoader__.load({
       }
       for (const [key, list] of expByType) {
         const center = centers.get(key) || { x: 0, y: 0, z: 0 }
-        for (const node of list) {
-          const a = rand(`${node.id}a`) * Math.PI * 2
-          const b = Math.acos(2 * rand(`${node.id}b`) - 1)
+        // 同类型经验用黄金角均匀铺在球壳上，只按权重调半径，不再随机堆成团。
+        list.sort((left, right) => (Number(right.weight) || 0) - (Number(left.weight) || 0))
+        for (let index = 0; index < list.length; index += 1) {
+          const node = list[index]
           const weight = Math.max(0.06, Math.min(1, Number(node.weight) || 0.3))
-          const rr = 55 + (1 - Math.pow(weight, 0.7)) * 85 + rand(`${node.id}r`) * 20
+          const y = list.length === 1 ? 0 : 1 - (index / (list.length - 1)) * 2
+          const ring = Math.sqrt(Math.max(0, 1 - y * y))
+          const phi = index * 2.399963 + rand(`${node.id}a`) * 0.3
+          const rr = 24 + (1 - Math.pow(weight, 0.7)) * 26 + rand(`${node.id}r`) * 4
           positions.set(node.id, {
-            x: center.x + Math.sin(b) * Math.cos(a) * rr,
-            y: center.y + Math.cos(b) * rr * 0.72,
-            z: center.z + Math.sin(b) * Math.sin(a) * rr,
+            x: center.x + Math.cos(phi) * ring * rr,
+            y: center.y + y * rr * 0.72,
+            z: center.z + Math.sin(phi) * ring * rr,
           })
         }
       }
       const queue = []
+      let skillIndex = 0
       for (const node of hierarchy) {
         if (parentOf.has(node.id)) continue
         let base
         if (node.kind === 'suite') {
           const a = rand(`${node.id}a`) * Math.PI * 2
           const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-          const rr = 430 + rand(`${node.id}r`) * 80
+          const rr = 500 + rand(`${node.id}r`) * 60
           base = { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr }
         } else {
           const derived = (derivedByTarget.get(node.id) || []).map((id) => positions.get(id)).filter(Boolean)
           if (derived.length > 0) {
             base = derived.reduce((sum, item) => ({ x: sum.x + item.x / derived.length, y: sum.y + item.y / derived.length, z: sum.z + item.z / derived.length }), { x: 0, y: 0, z: 0 })
           } else {
-            const a = rand(`${node.id}a`) * Math.PI * 2
-            const b = Math.acos(2 * rand(`${node.id}b`) - 1)
-            const rr = 450 + rand(`${node.id}r`) * 90
-            base = { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr }
+            // 顶层技能沿黄金角排成外环，y 只做小幅散开，整体更均匀。
+            const phi = skillIndex * 2.399963 + rand(`${node.id}a`) * 0.2
+            const rr = 560 + rand(`${node.id}r`) * 70
+            base = { x: Math.cos(phi) * rr, y: (rand(`${node.id}y`) - 0.5) * 180, z: Math.sin(phi) * rr }
+            skillIndex += 1
           }
           const a = rand(`${node.id}a`) * Math.PI * 2
           base = { x: base.x + Math.cos(a) * 46, y: base.y + (rand(`${node.id}y`) - 0.5) * 60, z: base.z + Math.sin(a) * 46 }
@@ -3458,13 +3484,14 @@ window.__ModuleLoader__.load({
               existing.targetWeight = Number(node.weight) || 0.3
               existing.targetAlpha = 1
               existing.parentId = parentMap.get(node.id) || null
+              existing.spinSpeed = node.kind === 'type' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08
             } else {
               store.nodes.set(node.id, {
                 node, x: shape.x, y: shape.y, z: shape.z,
                 baseX: shape.x, baseY: shape.y, baseZ: shape.z,
                 targetX: shape.x, targetY: shape.y, targetZ: shape.z,
                 parentId: parentMap.get(node.id) || null,
-                spinSpeed: node.kind === 'type' ? 0.18 : node.kind === 'suite' ? 0.24 : node.kind === 'skill' ? 0.32 : node.kind === 'root' ? 0.12 : 0.2,
+                spinSpeed: node.kind === 'type' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08,
                 spinAngle: 0,
                 r: 0, alpha: 0, targetAlpha: 1,
                 currentWeight: 0.08, targetWeight: Number(node.weight) || 0.3,
@@ -3851,16 +3878,44 @@ window.__ModuleLoader__.load({
                 if (screenRadius > 3.2) drawStarFlare(ctx, screenRadius * 2.6, glowColor, 0.26)
                 ctx.restore()
               }
+              // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
+              if (node.kind === 'root') {
+                const corona = ctx.createRadialGradient(0, 0, screenRadius * 0.2, 0, 0, screenRadius * 4.6)
+                corona.addColorStop(0, withAlpha(hot, 0.36))
+                corona.addColorStop(0.42, withAlpha(glowColor, 0.16))
+                corona.addColorStop(1, withAlpha(glowColor, 0))
+                ctx.save()
+                ctx.globalCompositeOperation = 'lighter'
+                ctx.fillStyle = corona
+                ctx.beginPath()
+                ctx.arc(0, 0, screenRadius * 4.6, 0, Math.PI * 2)
+                ctx.fill()
+                drawStarRays(ctx, screenRadius * 5.2, palette.highlight, 0.5, entry.spinAngle * 0.35)
+                ctx.restore()
+              }
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
               const solid = GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]]
               const poly = solid && screenRadius > 2.8 && (node.kind === 'type' || node.kind === 'suite' || node.kind === 'root' || isSelected || (node.kind === 'skill' && screenRadius > 4.2)) && (isSelected || polyBudget > 0)
               if (poly) {
                 polyBudget -= 1
                 drawPolyhedron(ctx, screenRadius * 1.55, color, solid, entry.spinAngle, {
-                  faceAlpha: node.kind === 'type' ? 0.38 : node.kind === 'skill' ? 0.42 : 0.42,
+                  faceAlpha: node.kind === 'root' ? 0.20 : node.kind === 'type' ? 0.38 : node.kind === 'skill' ? 0.42 : 0.42,
                   edgeAlpha: 0.95,
                   glow: true,
                 })
+                if (node.kind === 'root') {
+                  const starCore = ctx.createRadialGradient(0, 0, 0, 0, 0, screenRadius * 1.1)
+                  starCore.addColorStop(0, 'rgba(255, 255, 255, .98)')
+                  starCore.addColorStop(0.35, withAlpha(hot, 0.75))
+                  starCore.addColorStop(1, withAlpha(hot, 0))
+                  ctx.save()
+                  ctx.globalCompositeOperation = 'lighter'
+                  ctx.fillStyle = starCore
+                  ctx.beginPath()
+                  ctx.arc(0, 0, screenRadius * 1.1, 0, Math.PI * 2)
+                  ctx.fill()
+                  ctx.restore()
+                }
                 if (screenRadius > 1.4) {
                   ctx.fillStyle = withAlpha(hot, 0.95)
                   ctx.beginPath()

@@ -65,7 +65,7 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
   assert.ok(client.includes("kind === 'skill'") && client.includes('radius * 1.18'), '技能不是菱形')
   assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
   assert.ok(client.includes('const vignette = ctx.createRadialGradient'), '没有暗角')
-  assert.ok(client.includes('(1 - Math.pow(weight, 0.7)) * 85'), '经验没按权重分层')
+  assert.ok(client.includes('(1 - Math.pow(weight, 0.7)) * 26'), '经验没按权重分层')
 })
 
 check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父转', () => {
@@ -78,7 +78,7 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.equal(client.includes('shadowBlur = options.glow'), false, '还在逐边开 shadowBlur')
   assert.ok(client.includes('const GRAPH_POLY_BUDGET = 80'), '没有多面体帧预算')
   assert.ok(client.includes('const frontFaces ='), '没有正面片')
-  assert.ok(client.includes("faceAlpha: node.kind === 'type' ? 0.38"), '面还是太透')
+  assert.ok(client.includes("node.kind === 'root' ? 0.20 : node.kind === 'type' ? 0.38"), '面还是太透')
   assert.ok(client.includes('const bands = 6'), '棱没有按深度分档')
   assert.ok(client.includes('0.22 + 0.74 * Math.pow(depth, 1.15)'), '棱亮度没有平滑过渡')
 })
@@ -88,6 +88,13 @@ check('连接线脉冲光点：批量收集、上限 180、无 shadow', () => {
   assert.ok(client.includes('pulses.length < 180'), '脉冲没有数量上限')
   assert.ok(client.includes('const pulseRadius ='), '没有脉冲半径')
   assert.ok(client.includes('globalCompositeOperation = \'lighter\''), '脉冲没有叠加发光')
+})
+
+check('P3 中心主星：日冕 + 8 条恒星芒 + 白热核心', () => {
+  assert.ok(client.includes('function drawStarRays('), '没有恒星芒')
+  assert.ok(client.includes("node.kind === 'root'") && client.includes('const corona ='), '没有中心日冕')
+  assert.ok(client.includes('const starCore ='), '没有白热星心')
+  assert.ok(client.includes('screenRadius * 5.2'), '恒星芒没有伸出晶壳')
 })
 
 check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {
