@@ -2861,11 +2861,11 @@ window.__ModuleLoader__.load({
         }
         ctx.fill()
       }
-      // 背面棱仍保留，但在面之后淡淡画：能看见，但不会和正面棱抢。
+      // 背面棱仍保留，但在面之后用叠加光淡淡画：能看见，但不会和正面棱抢。
       if (backEdges.length > 0 && options.backAlpha !== 0) {
-        ctx.globalCompositeOperation = 'source-over'
-        ctx.strokeStyle = withAlpha(color, options.backAlpha === undefined ? 0.14 : options.backAlpha)
-        ctx.lineWidth = baseWidth * 0.8
+        ctx.globalCompositeOperation = 'lighter'
+        ctx.strokeStyle = withAlpha(color, options.backAlpha === undefined ? 0.34 : options.backAlpha)
+        ctx.lineWidth = baseWidth * 0.85
         ctx.beginPath()
         for (const { a, b } of backEdges) {
           ctx.moveTo(points[a].x, points[a].y)
