@@ -3382,10 +3382,15 @@ window.__ModuleLoader__.load({
       }
       // 图上那个胶囊：手动切「跟随主题 / 蓝紫星辰」，写进 ui.graphPalette。
       const graphUi = (settings.data && settings.data.ui) || {}
-      const paletteNow = GRAPH_PALETTES[graphUi.graphPalette] ? graphUi.graphPalette : 'dsh'
+      const [paletteOverride, setPaletteOverride] = useState(() => {
+        try { return localStorage.getItem('eng:graphPalette') || '' } catch { return '' }
+      })
+      const paletteNow = GRAPH_PALETTES[paletteOverride] ? paletteOverride : (GRAPH_PALETTES[graphUi.graphPalette] ? graphUi.graphPalette : 'dsh')
       const surfaceNow = ['theme', 'light', 'dark'].includes(graphUi.graphSurface) ? graphUi.graphSurface : 'theme'
       const pickPalette = async (key) => {
         if (key === paletteNow) return
+        setPaletteOverride(key)
+        try { localStorage.setItem('eng:graphPalette', key) } catch {}
         try {
           await request('/settings', { method: 'POST', body: { ui: { graphPalette: key } } })
           await settings.reload()
