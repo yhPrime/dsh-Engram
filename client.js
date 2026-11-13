@@ -2839,41 +2839,61 @@ window.__ModuleLoader__.load({
         const y = vertex[1]
         return { x: x * radius, y: (y * cosX - z * sinX) * radius, z: y * sinX + z * cosX }
       })
-      const faces = solid.faces.map((face) => ({ face, z: face.reduce((sum, index) => sum + points[index].z, 0) / face.length })).sort((a, b) => a.z - b.z)
+      const edgeDepth = solid.edges.map(([a, b]) => ({ a, b, z: (points[a].z + points[b].z) / 2 }))
+      const backEdges = edgeDepth.filter((edge) => edge.z < 0)
+      const frontEdges = edgeDepth.filter((edge) => edge.z >= 0)
+      const faceDepth = solid.faces.map((face) => ({ face, z: face.reduce((sum, index) => sum + points[index].z, 0) / face.length }))
+      const frontFaces = faceDepth.filter((face) => face.z >= 0)
+      const baseWidth = Math.max(0.65, Math.min(2.2, radius * 0.075))
       ctx.save()
-      for (const { face } of faces) {
+      // 只填正面：一次 path 一次 fill，面更实，也少 20 次 fill。
+      if (frontFaces.length > 0) {
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.fillStyle = withAlpha(color, options.faceAlpha === undefined ? 0.36 : options.faceAlpha)
         ctx.beginPath()
-        face.forEach((index, order) => {
-          const point = points[index]
-          if (order === 0) ctx.moveTo(point.x, point.y)
-          else ctx.lineTo(point.x, point.y)
-        })
-        ctx.closePath()
-        ctx.fillStyle = withAlpha(color, options.faceAlpha === undefined ? 0.10 : options.faceAlpha)
+        for (const { face } of frontFaces) {
+          face.forEach((index, order) => {
+            const point = points[index]
+            if (order === 0) ctx.moveTo(point.x, point.y)
+            else ctx.lineTo(point.x, point.y)
+          })
+          ctx.closePath()
+        }
         ctx.fill()
       }
-      ctx.globalCompositeOperation = 'lighter'
-      // 不逐边开 shadowBlur（那是帧率杀手）：用“宽而淡 + 细而亮”两遍描边做发光。
-      ctx.shadowBlur = 0
-      const baseWidth = Math.max(0.65, Math.min(2.2, radius * 0.075))
-      if (options.glow) {
-        ctx.strokeStyle = withAlpha(color, 0.16)
-        ctx.lineWidth = baseWidth * 3.4
+      // 背面棱仍保留，但在面之后淡淡画：能看见，但不会和正面棱抢。
+      if (backEdges.length > 0 && options.backAlpha !== 0) {
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.strokeStyle = withAlpha(color, options.backAlpha === undefined ? 0.14 : options.backAlpha)
+        ctx.lineWidth = baseWidth * 0.8
         ctx.beginPath()
-        for (const [a, b] of solid.edges) {
+        for (const { a, b } of backEdges) {
           ctx.moveTo(points[a].x, points[a].y)
           ctx.lineTo(points[b].x, points[b].y)
         }
         ctx.stroke()
       }
-      ctx.strokeStyle = withAlpha(lightenColor(color, 0.55), options.edgeAlpha === undefined ? 0.92 : options.edgeAlpha)
-      ctx.lineWidth = baseWidth
-      ctx.beginPath()
-      for (const [a, b] of solid.edges) {
-        ctx.moveTo(points[a].x, points[a].y)
-        ctx.lineTo(points[b].x, points[b].y)
+      ctx.globalCompositeOperation = 'lighter'
+      if (options.glow && frontEdges.length > 0) {
+        ctx.strokeStyle = withAlpha(color, 0.18)
+        ctx.lineWidth = baseWidth * 3.4
+        ctx.beginPath()
+        for (const { a, b } of frontEdges) {
+          ctx.moveTo(points[a].x, points[a].y)
+          ctx.lineTo(points[b].x, points[b].y)
+        }
+        ctx.stroke()
       }
-      ctx.stroke()
+      if (frontEdges.length > 0) {
+        ctx.strokeStyle = withAlpha(lightenColor(color, 0.55), options.edgeAlpha === undefined ? 0.95 : options.edgeAlpha)
+        ctx.lineWidth = baseWidth
+        ctx.beginPath()
+        for (const { a, b } of frontEdges) {
+          ctx.moveTo(points[a].x, points[a].y)
+          ctx.lineTo(points[b].x, points[b].y)
+        }
+        ctx.stroke()
+      }
       ctx.restore()
     }
 
@@ -3840,8 +3860,8 @@ window.__ModuleLoader__.load({
               if (poly) {
                 polyBudget -= 1
                 drawPolyhedron(ctx, screenRadius * 1.55, color, solid, entry.spinAngle, {
-                  faceAlpha: node.kind === 'type' ? 0.09 : node.kind === 'skill' ? 0.14 : 0.12,
-                  edgeAlpha: 0.9,
+                  faceAlpha: node.kind === 'type' ? 0.38 : node.kind === 'skill' ? 0.42 : 0.42,
+                  edgeAlpha: 0.95,
                   glow: true,
                 })
                 if (screenRadius > 1.4) {

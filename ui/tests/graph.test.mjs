@@ -77,6 +77,8 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.ok(client.includes('baseWidth * 3.4'), '线框没有两遍发光')
   assert.equal(client.includes('shadowBlur = options.glow'), false, '还在逐边开 shadowBlur')
   assert.ok(client.includes('const GRAPH_POLY_BUDGET = 80'), '没有多面体帧预算')
+  assert.ok(client.includes('const frontFaces =') && client.includes('const backEdges ='), '没有分正面/背面')
+  assert.ok(client.includes("faceAlpha: node.kind === 'type' ? 0.38"), '面还是太透')
 })
 
 check('连接线脉冲光点：批量收集、上限 180、无 shadow', () => {
