@@ -3812,24 +3812,17 @@ window.__ModuleLoader__.load({
                 const progress = particles[0]
                 const dx = to.screenX - from.screenX
                 const dy = to.screenY - from.screenY
-                const edgeLength = Math.hypot(dx, dy)
-                if (edgeLength > 1) {
-                  const pulseLength = Math.min(11, Math.max(4, edgeLength * 0.05))
-                  const half = Math.min(0.5, (pulseLength / 2) / edgeLength)
-                  const start = Math.max(0, progress - half)
-                  const end = Math.min(1, progress + half)
+                if (Math.hypot(dx, dy) > 1) {
                   const throb = 0.72 + 0.28 * Math.sin(store.t * 5 + progress * 7 + (particles[1] || 0) * Math.PI * 2)
-                  if (end > start) {
-                    pulses.push({
-                      x1: from.screenX + dx * start,
-                      y1: from.screenY + dy * start,
-                      x2: from.screenX + dx * end,
-                      y2: from.screenY + dy * end,
-                      width: Math.max(0.9, (0.7 + strength * 0.8) * near) * (0.9 + 0.2 * throb),
-                      alpha: Math.min(0.95, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1) * throb),
-                      color: bright ? palette.highlight : (palette.glow || palette.highlight),
-                    })
-                  }
+                  const px = from.screenX + dx * progress
+                  const py = from.screenY + dy * progress
+                  pulses.push({
+                    x: px,
+                    y: py,
+                    r: Math.max(0.7, (0.6 + strength * 1.3) * near) * (0.92 + 0.16 * throb),
+                    alpha: Math.min(0.95, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1) * throb),
+                    color: bright ? palette.highlight : (palette.glow || palette.highlight),
+                  })
                 }
               }
             }
@@ -3839,34 +3832,32 @@ window.__ModuleLoader__.load({
           if (pulses.length > 0) {
             ctx.save()
             ctx.globalCompositeOperation = 'lighter'
-            ctx.lineCap = 'round'
-            // 三段：宽淡外晕 → 中间光带 → 细亮电流；像一段线在往前走。
+            // 能量包：外层柔光 + 中层色晕 + 白热核心，整体只有“点”那么大。
             for (const pulse of pulses) {
-              ctx.globalAlpha = Math.min(0.5, pulse.alpha * 0.12)
-              ctx.strokeStyle = pulse.color
-              ctx.lineWidth = pulse.width * 4.2
+              ctx.fillStyle = pulse.color
+              ctx.globalAlpha = Math.min(0.42, pulse.alpha * 0.16)
               ctx.beginPath()
-              ctx.moveTo(pulse.x1, pulse.y1)
-              ctx.lineTo(pulse.x2, pulse.y2)
-              ctx.stroke()
+              ctx.arc(pulse.x, pulse.y, pulse.r * 3.2, 0, Math.PI * 2)
+              ctx.fill()
             }
             for (const pulse of pulses) {
-              ctx.globalAlpha = Math.min(0.7, pulse.alpha * 0.32)
-              ctx.strokeStyle = pulse.color
-              ctx.lineWidth = pulse.width * 2
+              ctx.fillStyle = pulse.color
+              ctx.globalAlpha = Math.min(0.62, pulse.alpha * 0.34)
               ctx.beginPath()
-              ctx.moveTo(pulse.x1, pulse.y1)
-              ctx.lineTo(pulse.x2, pulse.y2)
-              ctx.stroke()
+              ctx.arc(pulse.x, pulse.y, pulse.r * 1.85, 0, Math.PI * 2)
+              ctx.fill()
             }
             for (const pulse of pulses) {
+              ctx.fillStyle = pulse.color
               ctx.globalAlpha = pulse.alpha
-              ctx.strokeStyle = pulse.color
-              ctx.lineWidth = pulse.width
               ctx.beginPath()
-              ctx.moveTo(pulse.x1, pulse.y1)
-              ctx.lineTo(pulse.x2, pulse.y2)
-              ctx.stroke()
+              ctx.arc(pulse.x, pulse.y, Math.max(0.6, pulse.r), 0, Math.PI * 2)
+              ctx.fill()
+              ctx.globalAlpha = Math.min(1, pulse.alpha * 0.9)
+              ctx.fillStyle = '#ffffff'
+              ctx.beginPath()
+              ctx.arc(pulse.x, pulse.y, Math.max(0.45, pulse.r * 0.42), 0, Math.PI * 2)
+              ctx.fill()
             }
             ctx.restore()
           }
