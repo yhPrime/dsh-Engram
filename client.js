@@ -3234,7 +3234,7 @@ window.__ModuleLoader__.load({
       const centers = new Map()
       const total = Math.max(1, types.length)
       types.forEach((node, index) => {
-        const y = total === 1 ? 0 : 1 - (index / (total - 1)) * 2
+        const y = total === 1 ? 0 : 0.88 - (index / (total - 1)) * 1.76
         const ring = Math.sqrt(Math.max(0, 1 - y * y))
         const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(node.id) * 0.5
         const radius = 360 + rand(`${node.id}r`) * 40
@@ -3318,6 +3318,23 @@ window.__ModuleLoader__.load({
         const b = Math.acos(2 * rand(`${node.id}b`) - 1)
         const rr = 450 + rand(`${node.id}r`) * 90
         positions.set(node.id, { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr })
+      }
+      // 所有星球都略微离开太阳两极：纬度限制 0.9；正好落在轴上的给一点横向偏移。
+      const LAT_LIMIT = 0.9
+      for (const [id, point] of positions) {
+        const radius = Math.hypot(point.x, point.y, point.z)
+        if (!(radius > 0.01)) continue
+        const maxY = radius * LAT_LIMIT
+        if (Math.abs(point.y) > maxY) {
+          point.y = Math.sign(point.y) * maxY
+          const horizontal = Math.hypot(point.x, point.z)
+          if (horizontal < radius * 0.15) {
+            const angle = rand(`${id}lat`) * Math.PI * 2
+            const next = Math.sqrt(Math.max(0, Math.pow(radius * 0.96, 2) - point.y * point.y))
+            point.x = Math.cos(angle) * next
+            point.z = Math.sin(angle) * next
+          }
+        }
       }
       return positions
     }
@@ -3417,7 +3434,7 @@ window.__ModuleLoader__.load({
       }, [query, viewData])
       const stateRef = useRef({
         nodes: new Map(), edges: new Map(), dust: [],
-        cam: { yaw: -0.42, pitch: -0.24, dist: 1420 },
+        cam: { yaw: -0.42, pitch: -0.78, dist: 1420 },
         selected: null, hovered: null, pulse: 0, t: 0, dragging: null, dragMoved: false, userZoom: false, fit: null,
       })
       const selectNode = (node) => {
