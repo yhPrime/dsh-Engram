@@ -3709,6 +3709,7 @@ window.__ModuleLoader__.load({
             }
           }
           const edgeList = store.edges
+          const pulses = []
           for (const [key, edgeState] of edgeList) {
             edgeState.currentStrength += (edgeState.targetStrength - edgeState.currentStrength) * Math.min(1, dt * 3)
             const from = store.nodes.get(edgeState.edge.source)
@@ -3731,22 +3732,46 @@ window.__ModuleLoader__.load({
             ctx.moveTo(from.screenX, from.screenY)
             ctx.lineTo(to.screenX, to.screenY)
             ctx.stroke()
-            if (bright && strength > 0.12) {
-              for (let index = 0; index < edgeState.particles.length; index += 1) {
-                edgeState.particles[index] = (edgeState.particles[index] + dt * (0.06 + strength * 0.5)) % 1
-                const progress = edgeState.particles[index]
+            if (strength > 0.1) {
+              const particles = edgeState.particles
+              particles[0] = (particles[0] + dt * (0.05 + strength * 0.45) * (bright ? 1.7 : 1)) % 1
+              if (pulses.length < 180 || bright) {
+                const progress = particles[0]
                 const px = from.screenX + (to.screenX - from.screenX) * progress
                 const py = from.screenY + (to.screenY - from.screenY) * progress
-                ctx.globalAlpha = (0.2 + strength * 0.55) * near
-                ctx.fillStyle = palette.highlight
-                ctx.beginPath()
-                ctx.arc(px, py, (0.6 + strength * 1.3) * near, 0, Math.PI * 2)
-                ctx.fill()
+                const pulseRadius = Math.max(0.7, (0.7 + strength * 1.45) * near)
+                pulses.push({
+                  x: px,
+                  y: py,
+                  r: pulseRadius,
+                  alpha: Math.min(0.9, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1)),
+                  color: bright ? palette.highlight : (palette.glow || palette.highlight),
+                })
               }
             }
           }
           ctx.setLineDash([])
           ctx.shadowBlur = 0
+          if (pulses.length > 0) {
+            ctx.save()
+            ctx.globalCompositeOperation = 'lighter'
+            // 外晕：宽而淡，不逐点开 shadowBlur。
+            ctx.fillStyle = palette.highlight
+            for (const pulse of pulses) {
+              ctx.globalAlpha = Math.min(0.5, pulse.alpha * 0.14)
+              ctx.beginPath()
+              ctx.arc(pulse.x, pulse.y, pulse.r * 3.1, 0, Math.PI * 2)
+              ctx.fill()
+            }
+            for (const pulse of pulses) {
+              ctx.globalAlpha = pulse.alpha
+              ctx.fillStyle = pulse.color
+              ctx.beginPath()
+              ctx.arc(pulse.x, pulse.y, pulse.r, 0, Math.PI * 2)
+              ctx.fill()
+            }
+            ctx.restore()
+          }
           const ordered = [...store.nodes.values()].sort((left, right) => right.depth - left.depth)
           for (const entry of ordered) {
             if (entry.alpha <= 0.01) { if (entry.targetAlpha === 0) store.nodes.delete(entry.node.id); continue }

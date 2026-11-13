@@ -78,6 +78,13 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.equal(client.includes('shadowBlur = options.glow'), false, '还在逐边开 shadowBlur')
 })
 
+check('连接线脉冲光点：批量收集、上限 180、无 shadow', () => {
+  assert.ok(client.includes('const pulses = []'), '没有脉冲收集')
+  assert.ok(client.includes('pulses.length < 180'), '脉冲没有数量上限')
+  assert.ok(client.includes('const pulseRadius ='), '没有脉冲半径')
+  assert.ok(client.includes('globalCompositeOperation = \'lighter\''), '脉冲没有叠加发光')
+})
+
 check('P1：1,200 上限 / DPR 1.5 / 拾取网格 / 隐藏暂停 / 空闲降帧', () => {
   assert.ok(client.includes('const GRAPH_NODE_CAP = 1200'), '没有 1,200 节点上限')
   assert.ok(client.includes('Math.min(1.5, window.devicePixelRatio'), 'DPR 没降到 1.5')
