@@ -47,7 +47,8 @@ export const TAG_REQUIRED_FACETS = ['object', 'action']
 /**
  * 种子词表。
  * core=true：0 次使用也出现在选择器里（计划书 §5.2 的例外规则）。
- * status='pending'：等拍板，不进 UI 默认分组、不参与必填判断之外的解释。
+ * status='pending'：等拍板的标签（当前词表里已没有 pending 条目；EigenFlux 已于 2026-11-14
+ * 拍板归一成 `智能体平台`，见下）。
  */
 const SEED = [
   // —— 对象 / 项目类型 ——
@@ -337,8 +338,8 @@ export function validateNewTagName(value) {
   // 1) 别名优先：DSH-Engram / dsh 插件 这类历史名在写入时直接归一成规范词。
   const target = aliasTarget(raw)
   if (target !== null) {
-    // 已登记（含 pending 的 EigenFlux）一律放行：pending 只是「还没拍板怎么归并」，
-    // 不是「不许写」——否则历史 23 条 EigenFlux 会被判成非法标签（计划书 §5.4 待定）。
+    // 已登记（含 pending 的历史词）一律放行：pending 只表示「归并口径还没拍板」，
+    // 不是「不许写」——历史数据里的旧词必须能继续写入并归一，不能因为词表改版而变非法。
     return { ok: true, name: target, reason: '', aliasHit: target }
   }
   // 2) 形态：长度、字符集、句子碎片。
