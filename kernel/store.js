@@ -23,6 +23,25 @@ import { listSkillsCached } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { pendingBrief } from './brief.js'
 import { resolveEngramDataDir } from './settings.js'
+// 标签词表（0.20.0 P0）：面/别名/core/命名校验。store 只做归一与词表统计，规则在 registry 里。
+import {
+  TAG_FACETS,
+  TAG_FACET_HINTS,
+  TAG_FACET_LABELS,
+  TAG_MAX_CHARS,
+  TAG_MAX_COUNT,
+  TAG_REQUIRED_FACETS,
+  canonicalRegisteredName,
+  coreTagsOf,
+  describeTag,
+  ensureTagOverrides,
+  groupByFacet,
+  isCoreTag,
+  isStorableTag,
+  registrySnapshot,
+  validateNewTagName,
+  validateTagSet,
+} from './tag-registry.js'
 import {
   AVG_RECORD_BYTES,
   CACHE_MAX_BYTES,
@@ -1670,41 +1689,37 @@ export function pushHistory(experience, event) {
   experience.history = list.slice(-HISTORY_LIMIT)
 }
 
-/** 标签统一表：同义词/大小写先归一；新标签才允许手动创建。 */
+/**
+ * 标签规则（0.20.0 P0）：词表与命名校验搬进 `tag-registry.js`。
+ *
+ * 这里只保留「存储侧」的三件事：
+ *  1. `canonicalTag`：读/写共用归一（别名 → 规范名；未登记的合规短词原样保留，兼容旧数据）；
+ *  2. `normalizeContext`：去重 + ≤8；
+ *  3. `tagCatalog`：把词表与实际使用次数合起来给 UI。
+ *
+ * 注意：`DSH-Engram` 这类项目实例名在这里被归一成 `DSH插件`（计划书 §5.4）；
+ * 历史数据不批量改，读时归一即可。
+ */
 export const TAG_MIN_REUSE = 2
-const TAG_ALIASES = new Map([
-  ['ppt', 'PPT'], ['pptx', 'PPT'], ['幻灯片', 'PPT'],
-  ['word', 'Word'], ['docx', 'Word'], ['docx排版', '版式'],
-  ['excel', 'Excel'], ['xlsx', 'Excel'], ['wps', 'WPS'],
-  ['eigenflux', 'EigenFlux'],
-  ['dsh-engram', 'DSH-Engram'], ['dsh 插件', 'DSH-Engram'], ['经验库插件', 'DSH-Engram'],
-  ['awesome-dsh-plugin', 'DSH-Engram'], ['dsh-engram-dev', 'DSH-Engram'],
-  ['exp_consolidate', '技能沉淀'],
-  ['tls握手超时', 'TLS握手超时'], ['skills', '技能'],
-  ['dsh', 'DSH'], ['ds h', 'DSH'],
-  ['2^53', '数值边界'], ['client.js', '客户端'],
-  ['react 客户端 client.js', 'React 客户端'], ['silent failure', '静默失败'], ['workspace-write', '沙箱'],
-])
+
+/** 标签硬上限（UI 与 store 共用同一个数）。 */
+export { TAG_MAX_CHARS }
 
 export function canonicalTag(value) {
   const raw = String(value || '').replace(/\s+/g, ' ').trim()
   if (raw === '') return null
-  const alias = TAG_ALIASES.get(raw.toLowerCase())
-  if (alias !== undefined) return alias
+  // 1) 词表内（含别名、大小写归一）：直接给规范名。
+  const registered = canonicalRegisteredName(raw)
+  if (registered !== null) return registered
+  // 2) 词表外：旧数据里存在大量一次性短词（如「第三态」「a线红金」），按宽松规则原样保留，
+  //    不因为「没登记」就把历史标签读没了。
   if (!isValidTag(raw)) return null
   return raw
 }
 
-/** 次级分类/情境标签（编码特异性）：≤8 个标签、每个 ≤12 字符，统一别名、去重。 */
-/** 标签规则：短名词，1–12 字，不含句子标点/连接词碎片；自动分类只能从已有标签里选。 */
-export const TAG_MAX_CHARS = 12
-const TAG_BAD_WORDS = /(的|了|也|已经|这个|那个|就是|不是|可以|需要|参与|纳入|进行|我们|你们|他们)/
+/** 读侧宽松校验（旧数据兼容）；写入侧严格规则走 `validateNewTagName`。 */
 export function isValidTag(value) {
-  const tag = String(value || '').trim()
-  if (tag.length < 1 || tag.length > TAG_MAX_CHARS) return false
-  if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(tag)) return false
-  if (TAG_BAD_WORDS.test(tag) && tag.length > 5) return false
-  return true
+  return isStorableTag(value)
 }
 
 export function normalizeContext(value) {
@@ -1717,7 +1732,7 @@ export function normalizeContext(value) {
     if (tag === null) continue
     if (!tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) tags.push(tag)
   }
-  return tags.slice(0, 8)
+  return tags.slice(0, TAG_MAX_COUNT)
 }
 
 /**
@@ -1932,10 +1947,15 @@ export function purgeTombstones(store, tombstoneDays = DEFAULT_TOMBSTONE_DAYS, n
 }
 
 /** 可见经验（未删、未被取代）。 */
-/** 可复用标签词表：只收合规、且至少被两处使用的标签；一次性标签留在行上但不进下拉。 */
+/**
+ * 可复用标签词表：core 种子词永远在；用户标签至少要 `minCount` 次使用才进下拉。
+ * 每个条目带 `facet`（面）、`core`、`description`，UI 直接按面分组，不用自己猜。
+ */
 export function tagCatalog(store, options = {}) {
   const minCount = Math.max(1, Math.trunc(Number(options.minCount) || TAG_MIN_REUSE))
   const limit = Math.max(1, Math.min(200, Math.trunc(Number(options.limit) || 60)))
+  // 用户覆盖（.exp/tag-registry.json）：调用方给了数据目录就顺手加载，面才不会丢。
+  if (typeof options.dataDir === 'string' && options.dataDir !== '') ensureTagOverrides(options.dataDir)
   const counts = new Map()
   for (const row of visibleExperiences(store)) {
     for (const tag of Array.isArray(row.context) ? row.context : []) {
@@ -1944,11 +1964,64 @@ export function tagCatalog(store, options = {}) {
       counts.set(name, (counts.get(name) || 0) + 1)
     }
   }
+  // core 种子词零使用也进表（计划书 §5.2），count=0 排在有使用的后面。
+  const keep = new Set()
+  for (const facet of TAG_FACETS) {
+    for (const name of coreTagsOf(facet)) {
+      keep.add(name)
+      if (!counts.has(name)) counts.set(name, 0)
+    }
+  }
+  // 手动登记的用户标签（.exp/tag-registry.json）即使 0 次使用也要能选——登记就是为了用。
+  if (typeof options.dataDir === 'string' && options.dataDir !== '') {
+    for (const facet of TAG_FACETS) {
+      for (const item of registrySnapshot().groups[facet]) {
+        if (item.source !== 'user') continue
+        keep.add(item.name)
+        if (!counts.has(item.name)) counts.set(item.name, 0)
+      }
+    }
+  }
   return [...counts.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .filter((item) => item.count >= minCount)
-    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, 'zh'))
+    .map(([name, count]) => {
+      const info = describeTag(name)
+      return {
+        name,
+        count,
+        facet: info === null ? null : info.facet,
+        core: info !== null && info.core === true,
+        status: info === null ? 'unregistered' : info.status,
+        description: info === null ? '' : info.description,
+        source: info === null ? 'used' : info.source,
+      }
+    })
+    .filter((item) => item.count >= minCount || keep.has(item.name))
+    .sort((left, right) => (right.count - left.count) || left.name.localeCompare(right.name, 'zh'))
     .slice(0, limit)
+}
+
+/**
+ * 给 UI 的完整词表视图：core + 已用（≥minCount）+ 用户覆盖，按面分组。
+ * `other` 是「登记过但面不明」与「未登记的一次性标签」的落点，UI 折叠展示。
+ */
+export function tagRegistryView(store, options = {}) {
+  const catalog = tagCatalog(store, { ...options, limit: Math.max(1, Math.min(200, Math.trunc(Number(options.limit) || 200))) })
+  const groups = { object: [], action: [], topic: [], quality: [], other: [] }
+  for (const item of catalog) {
+    const bucket = item.facet !== null && TAG_FACETS.includes(item.facet) ? item.facet : 'other'
+    groups[bucket].push(item)
+  }
+  const snapshot = registrySnapshot()
+  return {
+    facets: snapshot.facets,
+    labels: TAG_FACET_LABELS,
+    hints: TAG_FACET_HINTS,
+    required: TAG_REQUIRED_FACETS,
+    emptyFacets: TAG_REQUIRED_FACETS.filter((facet) => groups[facet].length === 0),
+    groups,
+    total: catalog.length,
+    maxCount: TAG_MAX_COUNT,
+  }
 }
 
 export function visibleExperiences(store, options = {}) {

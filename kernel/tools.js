@@ -42,6 +42,8 @@ import { pendingBrief } from './brief.js'
 import { summarizeUserEdits } from './artifact-diff.js'
 import { ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir } from './settings.js'
+// 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
+import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, facetOf, groupByFacet, saveTagOverride, validateNewTagName, validateTagSet } from './tag-registry.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId } from './skills.js'
 
 const OUTPUT_SCHEMA = { type: 'object', additionalProperties: true }
@@ -147,7 +149,7 @@ export function buildTools(defineTool, config = {}) {
 
   const record = defineTool({
     name: 'exp_record',
-    description: '记录一条工作经验（做法 + 结果）。同一做法会就地更新 hits，近似替换会写新条并标记旧条被取代。次级分类用 labels 数组挂多个标签（≤8），优先复用 exp_type action=labels 的已有标签，已有无法满足才新建。',
+    description: '记录一条工作经验（做法 + 结果）。同一做法会就地更新 hits，近似替换会写新条并标记旧条被取代。标签（context/labels，≤8）请凑出「至少 1 个对象 + 1 个动作」：对象如 代码/PPT/课件/DSH插件，动作如 提交/推送/校验/验收；只写大类会回 tagWarning。标签只写类型不写实例名（DSH-Engram 会被归一成 DSH插件，yxjd-explib 这类仓库名会被丢弃并记 tagsRejected）。',
     parameters: {
       intent: { type: 'string', required: true, description: '要做的任务/意图。' },
       action: { type: 'string', required: true, description: '采取的做法或方案名。' },
@@ -220,6 +222,28 @@ export function buildTools(defineTool, config = {}) {
         }
       }
       const sessionId = binding !== null ? binding.sessionId : (activeSession === null ? undefined : activeSession.sessionId)
+      // 标签写入规则（0.20.0 P0）：别名归一 + 命名校验 + 面覆盖。
+      // 违规的标签**不落盘**（新记录不能保存项目实例名，计划书 §13-P0 验收），但也不整条拒收：
+      // 记录本身是主要产物，标签问题以 tagWarning 回执给模型补（计划书 §3.4「不静默通过」）。
+      //
+      // context 与 labels 必须**各自**校验、各自回填：store 的重复分支里
+      // `context` 是「替换」而 `labels` 是「追加」，把两者合并成一个字段会改掉重记语义。
+      const ctxGiven = args.context !== undefined
+      const lblGiven = args.labels !== undefined
+      const ctxCheck = validateTagSet(args.context)
+      const lblCheck = validateTagSet(args.labels)
+      const allTags = [...ctxCheck.tags, ...lblCheck.tags]
+        .filter((name, index, list) => list.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === index)
+      const tagFacets = groupByFacet(allTags)
+      const missingFacets = ['object', 'action'].filter((facet) => tagFacets[facet].length === 0)
+      const rejectedTags = [...ctxCheck.rejected, ...lblCheck.rejected]
+      // 没传标签的旧调用方不回 tagWarning（新增提示不能变成噪音）；传了才要求「对象 + 动作」。
+      const tagWarning = (ctxGiven || lblGiven)
+        ? [
+          ...missingFacets.map((facet) => TAG_FACET_HINTS[facet]),
+          ...rejectedTags.map((item) => `已忽略「${item.value}」：${item.reason}`),
+        ].filter(Boolean).join('；')
+        : ''
       // 写入口的入参/选项：fast / slow 两条路径共用（保证语义只在一处定义）。
       const upsertInput = {
         intent: args.intent,
@@ -244,8 +268,8 @@ export function buildTools(defineTool, config = {}) {
         stepRewards: args.stepRewards,
         expectedOutcome: args.expectedOutcome,
         expectedG: args.expectedG,
-        context: args.context,
-        labels: args.labels,
+        context: ctxGiven ? ctxCheck.tags : undefined,
+        labels: lblGiven ? lblCheck.tags : undefined,
         skillId: args.skillId,
       }
       const upsertOptions = {
@@ -402,6 +426,10 @@ export function buildTools(defineTool, config = {}) {
           : undefined,
         verdicts: verdictSummary(verdictResults),
         pending: pending.length > 0 ? pending : undefined,
+        // 标签：归一后的清单 + 被丢弃的原文 + 缺面提示。模型看到 tagWarning 就能当场补一个动作标签。
+        tags: allTags.length > 0 ? allTags : undefined,
+        tagsRejected: rejectedTags.length > 0 ? rejectedTags.map((item) => item.value) : undefined,
+        tagWarning: tagWarning === '' ? undefined : tagWarning,
         ...(skillResult === null ? {} : { skill: skillResult }),
         ...(skillWarning === null ? {} : { skillWarning }),
       })
@@ -897,6 +925,8 @@ export function buildTools(defineTool, config = {}) {
       id: { type: 'string', description: 'assign 时的经验 id（exp_recall 证据里的 id）。' },
       // 不叫 description：与 JSON Schema 的 description 关键字同名，provider 严格校验会误读。
       typeDescription: { type: 'string', description: 'create/rename 时可选写描述（≤120 字）。' },
+      facet: { type: 'string', enum: [...TAG_FACETS], description: `label 时给**新标签**指定面（已登记标签不用给）：${TAG_FACETS.map((key) => `${key}=${TAG_FACET_LABELS[key]}`).join('、')}。新标签会登记进 .exp/tag-registry.json。` },
+      tagDescription: { type: 'string', description: 'label 登记新标签时的说明（≤120 字，给人看，不是标签本身）。' },
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     execute(args = {}) {
@@ -910,13 +940,35 @@ export function buildTools(defineTool, config = {}) {
         if (row === undefined) throw new Error('经验不存在')
         const existing = normalizeContext(row.context)
         const rawLabels = Array.isArray(args.labels) ? args.labels : (args.labels === undefined || args.labels === null || args.labels === '' ? [] : [args.labels])
-        if (rawLabels.some((label) => canonicalTag(label) === null)) {
-          const error = new Error('标签需为 1–12 字短名词，不能是句子或带标点')
+        const wanted = rawLabels.map((item) => String(item === undefined || item === null ? '' : item).trim()).filter((item) => item !== '')
+        // 手动加标签 = 写入口：命名规则从严（项目实例名/版本/路径/句子一律拒绝，不再静默丢弃）。
+        const problems = []
+        const resolved = []
+        for (const raw of wanted) {
+          const check = validateNewTagName(raw)
+          if (!check.ok) {
+            problems.push(`「${raw}」${check.reason}`)
+            continue
+          }
+          if (!resolved.some((name) => name.toLowerCase() === check.name.toLowerCase())) resolved.push(check.name)
+        }
+        if (problems.length > 0) {
+          const error = new Error(`标签不合规：${problems.join('；')}`)
           error.code = 'invalid'
           throw error
         }
-        const incoming = normalizeContext(args.labels)
-        const merged = [...new Set([...existing, ...incoming])]
+        // 未登记的新标签必须指定面（计划书 §5.2 / §8.1-4），登记进 .exp/tag-registry.json 后立即可用。
+        const unknown = resolved.filter((name) => facetOf(name) === null)
+        if (unknown.length > 0) {
+          const facet = String(args.facet || '').trim()
+          if (!TAG_FACETS.includes(facet)) {
+            const error = new Error(`新标签 ${unknown.map((name) => `「${name}」`).join('')} 必须指定面：facet 取 ${TAG_FACETS.map((key) => `${key}(${TAG_FACET_LABELS[key]})`).join(' / ')}`)
+            error.code = 'invalid'
+            throw error
+          }
+          for (const name of unknown) saveTagOverride(dataDir, { name, facet, description: args.tagDescription })
+        }
+        const merged = [...new Set([...existing, ...resolved])]
         if (merged.length > 8) {
           const error = new Error('标签最多 8 个，请先删掉一些旧标签')
           error.code = 'invalid'
@@ -924,11 +976,18 @@ export function buildTools(defineTool, config = {}) {
         }
         row.context = normalizeContext(merged)
         writeStore(dataDir, store)
-        return { action, id: row.id, labels: row.context }
+        const check = validateTagSet(row.context)
+        return {
+          action,
+          id: row.id,
+          labels: row.context,
+          tags: row.context,
+          tagWarning: check.warning === '' ? undefined : check.warning,
+        }
       }
       if (action === 'labels') {
         const store = readStore(dataDir)
-        const labels = tagCatalog(store, { limit: 60 })
+        const labels = tagCatalog(store, { limit: 60, dataDir })
         return { action, labels, total: labels.length }
       }
       // T4：list/create 只读 manifest（stats.tasksByType 提供唯一任务数），不加载全量经验。

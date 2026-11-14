@@ -40,7 +40,8 @@ import { importSkills } from '../kernel/import-skill.js'
 import { applySkillNodeAction, buildSkillTree, forgetSkill, registerSkillGlobally, unregisterSkillFromDsh, updateSkillMeta } from '../kernel/skills.js'
 import { findSessionFile, probeSessions, saveTurnAsExperience } from '../kernel/chat-save.js'
 import { classifyExperienceWithSession, localClassifyExperience } from '../kernel/experience-classify.js'
-import { normalizeContext, readStore, tagCatalog, writeStore } from '../kernel/store.js'
+import { normalizeContext, readStore, tagCatalog, tagRegistryView, writeStore } from '../kernel/store.js'
+import { validateTagSet } from '../kernel/tag-registry.js'
 import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { spawn } from 'node:child_process'
@@ -961,6 +962,15 @@ export async function handleRequest(req, res, source, deps = {}) {
         },
       })
     }
+    if (route === '/tag-registry') {
+      if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
+      // 标签词表视图（0.20.0 P0）：core + 已复用(≥2) 按面分组，UI 的标签选择器直接照这份渲染。
+      // 示例数据没有真实数据目录，只回内建词（不入用户覆盖）。
+      const read = readOf(active)
+      const dataDir = active !== null && active.mode === 'live' ? String(read.dataDir || '').trim() : ''
+      const store = storeOf(active)
+      return json(res, 200, { ok: true, data: tagRegistryView(store, dataDir === '' ? {} : { dataDir }) })
+    }
     if (route === '/types') {
       if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
       const read = active.read() || {}
@@ -1127,7 +1137,7 @@ export async function handleRequest(req, res, source, deps = {}) {
       const row = (store.experiences || []).find((item) => item.id === String((body && body.id) || ''))
       if (row === undefined) return fail(res, 404, 'not-found', '经验不存在')
       const typeNames = (store.types || []).filter((type) => type && type.system !== true).map((type) => String(type.name || '')).filter(Boolean)
-      const tagNames = tagCatalog(store, { limit: 60 }).map((item) => item.name)
+      const tagNames = tagCatalog(store, { limit: 60, dataDir }).map((item) => item.name)
       const text = [row.intent, row.action, row.note].filter(Boolean).join('\n')
       let decided = null
       try {
@@ -1139,7 +1149,8 @@ export async function handleRequest(req, res, source, deps = {}) {
           tagNames,
         })
       } catch { decided = null }
-      if (decided === null) decided = localClassifyExperience({ text, typeNames, tagNames })
+      // 本地兜底也只能从词表里选（core + 已复用），不许自己造实例标签。
+      if (decided === null) decided = localClassifyExperience({ text, typeNames, tagNames, allowedTags: tagNames })
       const target = (store.types || []).find((type) => type && type.name === decided.category && type.system !== true)
         || (store.types || []).find((type) => type && type.system !== true)
       if (target === undefined) return fail(res, 400, 'no-type', '没有可用的主分类')
@@ -1150,7 +1161,9 @@ export async function handleRequest(req, res, source, deps = {}) {
       const addedTags = (Array.isArray(decided.tags) ? decided.tags : []).map(String).filter((tag) => tag !== '' && !existingTags.includes(tag)).slice(0, room)
       row.context = normalizeContext([...existingTags, ...addedTags])
       writeStore(dataDir, store)
-      return json(res, 200, { ok: true, data: { id: row.id, typeName: target.name, tags: row.context, addedTags, classifier: decided.classifier, note: decided.note, model: decided.model || '' } })
+      // 自动分类只补标签，不替用户凑面：补完仍缺对象/动作就回 tagWarning（UI 黄字提示）。
+      const tagCheck = validateTagSet(row.context)
+      return json(res, 200, { ok: true, data: { id: row.id, typeName: target.name, tags: row.context, addedTags, classifier: decided.classifier, note: decided.note, model: decided.model || '', tagWarning: tagCheck.warning === '' ? undefined : tagCheck.warning } })
     }
     if (route === '/graph') {
       if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
