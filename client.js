@@ -5141,25 +5141,35 @@ window.__ModuleLoader__.load({
         await saveRoot(picked.path, picked.note)
       }
       const draftSetter = (setter) => (key, value) => setter((previous) => ({ ...previous, [key]: value }))
-      const renderFields = (fields, draft, setDraft) => (fields || []).map((field) => {
-        const value = draft[field.key]
-        const update = draftSetter(setDraft)
-        let control
-        if (field.type === 'boolean') {
-          control = h('label', { className: 'eng-actions', style: { fontWeight: 400 } },
-            h('input', { type: 'checkbox', checked: value === true, onChange: (event) => update(field.key, event.target.checked) }),
-            h('span', { className: 'eng-muted' }, value === true ? '开' : '关'))
-        } else if (field.type === 'enum') {
-          control = h('select', { className: 'eng-select', value: value === undefined ? '' : String(value), onChange: (event) => update(field.key, event.target.value) },
-            h('option', { value: '' }, '默认'),
-            (field.values || []).map((option) => h('option', { key: option, value: option }, (field.labels && field.labels[option]) || option)))
-        } else if (field.type === 'number') {
-          control = h('input', { className: 'eng-input', type: 'number', step: 'any', placeholder: '默认', value: value === undefined ? '' : String(value), onChange: (event) => update(field.key, event.target.value) })
-        } else {
-          control = h('input', { className: 'eng-input', placeholder: '默认', value: value === undefined ? '' : String(value), onChange: (event) => update(field.key, event.target.value) })
+      const renderFields = (fields, draft, setDraft) => {
+        const output = []
+        let group = ''
+        for (const field of fields || []) {
+          // 分组标题（P1「运行环境」）：同一组字段只出现一次小标题；没有 group 的按原样平铺。
+          if (typeof field.group === 'string' && field.group !== '' && field.group !== group) {
+            group = field.group
+            output.push(h('div', { key: `group-${field.group}`, className: 'eng-label', style: { gridColumn: '1 / -1', marginTop: 8 } }, field.group))
+          }
+          const value = draft[field.key]
+          const update = draftSetter(setDraft)
+          let control
+          if (field.type === 'boolean') {
+            control = h('label', { className: 'eng-actions', style: { fontWeight: 400 } },
+              h('input', { type: 'checkbox', checked: value === true, onChange: (event) => update(field.key, event.target.checked) }),
+              h('span', { className: 'eng-muted' }, value === true ? '开' : '关'))
+          } else if (field.type === 'enum') {
+            control = h('select', { className: 'eng-select', value: value === undefined ? '' : String(value), onChange: (event) => update(field.key, event.target.value) },
+              h('option', { value: '' }, '默认'),
+              (field.values || []).map((option) => h('option', { key: option, value: option }, (field.labels && field.labels[option]) || option)))
+          } else if (field.type === 'number') {
+            control = h('input', { className: 'eng-input', type: 'number', step: 'any', placeholder: '默认', value: value === undefined ? '' : String(value), onChange: (event) => update(field.key, event.target.value) })
+          } else {
+            control = h('input', { className: 'eng-input', placeholder: '默认', value: value === undefined ? '' : String(value), onChange: (event) => update(field.key, event.target.value) })
+          }
+          output.push(h(Field, { key: field.key, label: field.label, hint: field.hint, tip: field.tip }, control))
         }
-        return h(Field, { key: field.key, label: field.label, hint: field.hint, tip: field.tip }, control)
-      })
+        return output
+      }
       if (settings.error) return h(Banner, { bad: true }, settings.error)
       const data = settings.data || {}
       const storage = data.storage !== null && typeof data.storage === 'object' ? data.storage : null

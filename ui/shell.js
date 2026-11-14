@@ -32,7 +32,7 @@ import {
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { defaultDataDir, moveDataRoot, readEngineConfig, readGitConfig, readSettings, readUiConfig, resolveEngramDataDir, setCurrentRoot, storageRootFor, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
+import { defaultDataDir, moveDataRoot, readEngineConfig, readGitConfig, readRuntimeEnv, readSettings, readUiConfig, resolveEngramDataDir, setCurrentRoot, storageRootFor, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
 import { ensureDefaultTypes } from '../kernel/store.js'
 import { galleryHtml } from './icons-gallery.js'
 import { gitInit, gitPull, gitPush, gitStatus } from '../kernel/git-sync.js'
@@ -78,6 +78,10 @@ export const SETTINGS_SPEC = {
     { key: 'mergeThreshold', label: '类型合并阈值', type: 'number', tip: '重记一条「没写类型」的经验时，若同做法的旧经验相似度达到这个阈值，就继承它的类型。注意：类型名互相包含（如「文档写作」/「文档写作文案」）会直接合并，不受这个阈值影响。' },
     { key: 'replaceThreshold', label: '经验取代阈值', type: 'number', tip: '新记录与旧经验意图相似度达到这个阈值时，旧条标记为「被取代」（保留历史但不再参与召回）。' },
     { key: 'typeSimilarity', label: '类型相似度阈值', type: 'number', tip: '新建类型时，名字与已有类型的相似度（二元组 Jaccard）达到这个值就并入已有类型，不新建。' },
+    // 运行环境（P1）：用于经验 appliesTo 门控；不填 = 未声明，不会因此拦掉任何经验。
+    { key: 'currentModel', label: '当前模型', type: 'string', group: '运行环境', hint: '如 deepseek-flash；留空＝未声明', tip: '只用于判断经验 appliesTo.models 是否匹配：模型不在声明里 → 该经验默认不召回（includeMismatched 可查看）。不会去读宿主内部模型名。' },
+    { key: 'currentTool', label: '工具版本', type: 'string', group: '运行环境', hint: '如 dsh-engram@0.19.46', tip: '对应经验 appliesTo.tools。升级插件后记得改这里：旧版本的具体步骤/命令会因此被默认隐藏，而不是被当成命令照做。' },
+    { key: 'currentEnvironment', label: '运行环境', type: 'string', group: '运行环境', hint: '如 Windows / WSL / 沙箱', tip: '对应经验 appliesTo.environment，大小写不敏感。只用于范围匹配，不影响 G/Â。' },
   ],
   ui: [
     { key: 'source', label: '数据源', type: 'enum', values: ['live', 'mock'], hint: 'mock 仅用于界面演示', tip: 'live：读真实经验库；mock：读内置示例数据（只用于看界面效果，不写真实库）。' },
@@ -1225,7 +1229,7 @@ export async function handleRequest(req, res, source, deps = {}) {
         return json(res, 200, { ok: true, data: { action: 'saved' } })
       }
       if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET/POST')
-      return json(res, 200, { ok: true, data: { ...buildSettings(active), config: readEngineConfig(), ui: readUiConfig(), git: readGitConfig(), spec: SETTINGS_SPEC } })
+      return json(res, 200, { ok: true, data: { ...buildSettings(active), config: readEngineConfig(), ui: readUiConfig(), git: readGitConfig(), runtime: readRuntimeEnv(), spec: SETTINGS_SPEC } })
     }
     if (route === '/sync') {
       const dataDir = String((active.read && active.read().dataDir) || '').trim() || resolveEngramDataDir()

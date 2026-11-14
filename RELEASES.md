@@ -35,6 +35,13 @@
 
 ## 当前发布
 
+- **v0.20.0（经验时效 + 标签分类 P0/P1）**
+  - P0：经验/技能生命周期（`active/stale/retired/superseded`）、半衰期 freshness、`appliesTo`、`exp_review`
+  - P0：标签词表 registry（对象/动作/主题/质量四面、core、别名、严格命名）；`DSH-Engram → DSH插件`、`EigenFlux → 智能体平台`
+  - P1：运行环境设置 + `appliesTo` 门控；`recall` 可用 `currentEnv` 覆盖
+  - P1：`tools/migrate-tags-v2.mjs`（默认 dry-run、`--apply` 前整包备份、幂等、只改 context）
+  - P1：`tagShadow` 影子对比（默认关闭，不改变现有召回顺序）
+  - 验证：94 个测试文件全绿（沙箱 git EPERM 已绕开）
 - **v0.19.46（有经验但没业务类型时也补默认分类）**
   - 修复首次安装先落了经验、导致 ensureDefaultTypes 被 experiences>0 挡住、默认分类永久不出现
   - 判断改为只看有没有业务类型；空业务类型就补六个默认分类，保留已有经验
