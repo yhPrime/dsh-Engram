@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { moveDataRoot, readSettings, resolveEngramDataDir, setCurrentRoot, settingsFile } from '../settings.js'
+import { moveDataRoot, readSettings, resolveEngramDataDir, setCurrentRoot, settingsFile, storageRootFor } from '../settings.js'
 import { ensureDefaultTypes, readStore } from '../store.js'
 
 let passed = 0
@@ -47,6 +47,17 @@ check('settings.currentRoot 生效；config.dataDir 优先', () => {
   assert.equal(readSettings(env).currentRoot, path.resolve(root))
   assert.equal(resolveEngramDataDir({}, env), path.resolve(root))
   assert.equal(resolveEngramDataDir({ dataDir: 'D:/explicit' }, env), path.resolve('D:/explicit'))
+})
+
+check('选择父目录时自动落到 .exp；.exp 本身和旧库保持原样', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-storage-root-'))
+  assert.equal(storageRootFor(base), path.join(base, '.exp'))
+  assert.equal(storageRootFor(path.join(base, '.exp')), path.join(base, '.exp'))
+  const legacy = path.join(base, 'old-lib')
+  fs.mkdirSync(legacy, { recursive: true })
+  fs.writeFileSync(path.join(legacy, 'manifest.json'), '{}')
+  assert.equal(storageRootFor(legacy), legacy)
+  fs.rmSync(base, { recursive: true, force: true })
 })
 
 check('换到不存在的根：初始化目录 + 默认主分类', () => {
