@@ -11,6 +11,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { moveDataRoot, readSettings, resolveEngramDataDir, setCurrentRoot, settingsFile } from '../settings.js'
+import { ensureDefaultTypes, readStore } from '../store.js'
 
 let passed = 0
 let failed = 0
@@ -46,6 +47,18 @@ check('settings.currentRoot 生效；config.dataDir 优先', () => {
   assert.equal(readSettings(env).currentRoot, path.resolve(root))
   assert.equal(resolveEngramDataDir({}, env), path.resolve(root))
   assert.equal(resolveEngramDataDir({ dataDir: 'D:/explicit' }, env), path.resolve('D:/explicit'))
+})
+
+check('换到不存在的根：初始化目录 + 默认主分类', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-root-init-'))
+  const oldRoot = path.join(base, 'missing-old')
+  const newRoot = path.join(base, 'new-root')
+  const moved = moveDataRoot(oldRoot, newRoot)
+  assert.equal(moved.missing, true)
+  ensureDefaultTypes(newRoot)
+  assert.ok(fs.existsSync(path.join(newRoot, 'manifest.json')))
+  assert.equal(readStore(newRoot).types.filter((type) => type.system !== true).length, 6)
+  fs.rmSync(base, { recursive: true, force: true })
 })
 
 check('ENGRAM_DATA_DIR 压过 currentRoot', () => {

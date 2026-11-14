@@ -9,6 +9,7 @@ import path from 'node:path'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-provider-plugin-'))
 const mod = await import('../plugin.js')
+import { readStore } from '../store.js'
 let passed = 0
 let failed = 0
 
