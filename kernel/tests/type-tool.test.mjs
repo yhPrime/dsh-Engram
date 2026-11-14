@@ -59,12 +59,20 @@ check('labels：列出已有次级分类，供复用', () => {
 check('label：给单条经验补标签，超过 8 个明确报错', () => {
   const store = readStore(dir)
   const row = store.experiences[0]
-  const labelled = typeTool.execute({ action: 'label', id: row.id, labels: ['主题'] })
+  // 0.20.0 P0：手动新增未登记标签必须带面，登记进 .exp/tag-registry.json。
+  const labelled = typeTool.execute({ action: 'label', id: row.id, labels: ['主题'], facet: 'topic' })
   assert.ok(labelled.labels.includes('主题'))
+  const registry = JSON.parse(fs.readFileSync(path.join(dir, 'tag-registry.json'), 'utf8'))
+  assert.equal(registry.tags.find((item) => item.name === '主题').facet, 'topic')
+  // 不带面 → 明确报错，不静默按「其他」存
+  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['新维度'] }), /必须指定面/)
+  // 项目实例名 → 直接拒（计划书 §13-P0 验收：不能保存项目实例名标签）
+  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['yxjd-explib'] }), /项目实例名/)
   store.experiences[0].context = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']
   writeStore(dir, store)
-  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['新标签'] }), /最多 8 个/)
-  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['别忘了技能也'] }), /短名词/)
+  // 已登记词（提交）能过命名与面校验，才会走到 8 个上限
+  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['提交'] }), /最多 8 个/)
+  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['别忘了技能也'] }), /短名词|句子片段/)
 })
 
 check('create：新建类型，重复名报错', () => {

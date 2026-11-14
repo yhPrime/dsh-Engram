@@ -60,7 +60,7 @@ async function call(source, route, options = {}) {
 const source = createMockSource()
 
 await check('API.md 覆盖全部路由与错误码', () => {
-  for (const route of ['/health', '/state', '/experiences', '/experience', '/feedback', '/types', '/skills', '/usage', '/settings', '/sync', '/github', '/skill-global', '/skill-meta', '/skill-forget', '/chat-save']) {
+  for (const route of ['/health', '/state', '/experiences', '/experience', '/feedback', '/types', '/tag-registry', '/skills', '/usage', '/settings', '/sync', '/github', '/skill-global', '/skill-meta', '/skill-forget', '/chat-save']) {
     assert.ok(doc.includes(route), `文档缺少路由 ${route}`)
   }
   for (const code of ['id-required', 'bad-result', 'not-found', 'read-only', 'method-not-allowed', 'not-feedbackable', 'internal', 'bad-action', 'github', 'repo-required', 'slug-required', 'ids-required', 'turn-not-found']) {
@@ -146,6 +146,28 @@ await check('/usage 行字段齐全、/types 字段齐全', async () => {
   for (const key of ['id', 'name', 'description', 'system', 'count']) {
     assert.ok(Object.prototype.hasOwnProperty.call(types.payload.data.types[0], key), `type 缺少 ${key}`)
   }
+})
+
+await check('GET /tag-registry：按面分组、core 词在、带面与描述（0.20.0 P0）', async () => {
+  const { status, payload } = await call(source, '/tag-registry')
+  assert.equal(status, 200)
+  const data = payload.data
+  assert.deepEqual(data.facets, ['object', 'action', 'topic', 'quality'])
+  assert.deepEqual(data.required, ['object', 'action'])
+  for (const facet of data.facets) {
+    assert.ok(Array.isArray(data.groups[facet]), `缺 ${facet} 组`)
+    assert.ok(data.groups[facet].length > 0, `${facet} 组为空（core 词没进词表）`)
+  }
+  const flat = data.facets.flatMap((facet) => data.groups[facet])
+  const submit = flat.find((item) => item.name === '提交')
+  assert.ok(submit !== undefined, 'core 动作标签 提交 不在词表里')
+  assert.equal(submit.facet, 'action')
+  assert.equal(submit.core, true)
+  assert.equal(typeof submit.description, 'string')
+  // 项目实例名已归一，不再作为规范标签出现
+  assert.equal(flat.some((item) => item.name === 'DSH-Engram'), false)
+  assert.equal(flat.some((item) => item.name === 'EigenFlux'), false, 'EigenFlux 只应是隐藏别名')
+  assert.equal(flat.some((item) => item.name === '智能体平台'), true)
 })
 
 await check('错误体形状与文档一致（code + message）', async () => {
@@ -313,6 +335,83 @@ await check('A4 /recall 透传 all/cold/cluster/detail/mark/verdicts', async () 
   for (const key of Object.keys(extra)) {
     assert.equal(Object.prototype.hasOwnProperty.call(seen[1], key), false, `recall 多传了 ${key}`)
   }
+})
+
+await check('P0 时效字段与筛选：/experiences 行、生命周期/易腐层/到期筛选', async () => {
+  const { payload } = await call(source, '/experiences')
+  const row = payload.data.rows.find((item) => item.id === 'ex_mock_01')
+  for (const key of ['freshness', 'volatility', 'lastVerifiedAt', 'reviewAfter', 'reviewDue', 'applicability', 'staleAt', 'reviewNote']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(row, key), `rows[] 缺少 ${key}`)
+  }
+  assert.equal(typeof row.lifecycle.state, 'string')
+  const states = ['active', 'stale', 'retired', 'superseded', 'deleted']
+  assert.ok(states.includes(row.lifecycle.state))
+
+  const stale = await call(source, '/experiences?lifecycle=stale')
+  assert.ok(stale.payload.data.rows.length >= 2, '示例数据应至少 2 条待复核')
+  assert.ok(stale.payload.data.rows.every((item) => item.lifecycle.state === 'stale'))
+
+  const retired = await call(source, '/experiences?lifecycle=retired')
+  assert.ok(retired.payload.data.rows.length >= 1)
+  assert.ok(retired.payload.data.rows.every((item) => item.lifecycle.state === 'retired'))
+
+  const all = await call(source, '/experiences?lifecycle=all')
+  const allIds = all.payload.data.rows.map((item) => item.id)
+  assert.equal(allIds.includes('ex_mock_15'), false, '已删除的墓碑不该出现在「全部」里')
+  assert.equal(allIds.includes('ex_mock_06'), true, '「全部」要含退休条')
+  assert.equal(allIds.includes('ex_mock_07'), true, '「全部」要含被取代条')
+
+  const perishable = await call(source, '/experiences?volatility=perishable')
+  assert.ok(perishable.payload.data.rows.length >= 1)
+  assert.ok(perishable.payload.data.rows.every((item) => item.volatility === 'perishable'))
+
+  const due = await call(source, '/experiences?due=1')
+  assert.ok(due.payload.data.rows.length >= 1)
+  assert.ok(due.payload.data.rows.every((item) => item.reviewDue === true || item.lifecycle.state === 'stale'))
+})
+
+await check('P0 /review：verify → stale → retire → revive（mock 内存数据）', async () => {
+  const local = createMockSource()
+  const id = 'ex_mock_01'
+  const verified = await call(local, '/review', { method: 'POST', body: { id, action: 'verify', note: '核对仍有效' } })
+  assert.equal(verified.status, 200)
+  assert.equal(verified.payload.data.lifecycle, 'active')
+  const detail = await call(local, `/experience?id=${id}`)
+  assert.equal(detail.payload.data.row.lifecycle.state, 'active')
+  assert.equal(detail.payload.data.row.reviewDue, false)
+  assert.equal(detail.payload.data.row.reviewNote, '核对仍有效')
+
+  const stale = await call(local, '/review', { method: 'POST', body: { id, action: 'stale' } })
+  assert.equal(stale.payload.data.lifecycle, 'stale')
+  const retired = await call(local, '/review', { method: 'POST', body: { id, action: 'retire' } })
+  assert.equal(retired.payload.data.lifecycle, 'retired')
+
+  const noReason = await call(local, '/review', { method: 'POST', body: { id, action: 'revive' } })
+  assert.equal(noReason.status, 400, 'revive 缺理由要拒绝')
+  assert.equal(noReason.payload.error.code, 'reason-required')
+
+  const revived = await call(local, '/review', { method: 'POST', body: { id, action: 'revive', note: '继续使用' } })
+  assert.equal(revived.payload.data.lifecycle, 'active')
+
+  const due = await call(local, '/review', { method: 'POST', body: { action: 'due' } })
+  assert.equal(due.status, 200)
+  assert.ok(Array.isArray(due.payload.data.rows))
+
+  const wrongMethod = await call(local, '/review')
+  assert.equal(wrongMethod.status, 405)
+  const badAction = await call(local, '/review', { method: 'POST', body: { id, action: 'nope' } })
+  assert.equal(badAction.status, 400)
+})
+
+await check('P0 /skills：技能行带生命周期与易腐层', async () => {
+  const { payload } = await call(source, '/skills')
+  const rows = payload.data.skills
+  assert.ok(rows.length > 0)
+  for (const key of ['lifecycle', 'volatility', 'lastVerifiedAt', 'reviewAfter', 'reviewDue']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(rows[0], key), `技能行缺少 ${key}`)
+  }
+  assert.ok(rows.some((row) => row.lifecycle === 'stale'), '示例技能里应有一条待复核')
+  assert.ok(rows.every((row) => ['active', 'stale', 'retired'].includes(row.lifecycle)))
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

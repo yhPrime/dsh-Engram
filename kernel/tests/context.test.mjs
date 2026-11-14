@@ -53,14 +53,15 @@ function seed(agent) {
   })
 }
 
-check('context 规范化：去重、小写、截断、最多 8 个', () => {
+check('context 规范化：按词表归一（去重/别名/大小写）、超长丢弃、最多 8 个', () => {
   const agent = newAgent()
   const made = agent.record({
     intent: '做 PPT', action: '克隆页', outcome: 'success', type: 'PPT / 课件',
     context: [' 课件 ', 'PPT', 'ppt', 'a'.repeat(40), 'x', 'y', 'z', 'u', 'v', 'w'],
   })
   const row = agent.all().find((item) => item.id === made.id)
-  assert.deepEqual(row.context.slice(0, 3), ['课件', 'ppt', 'a'.repeat(24)])
+  // ppt 是大写标签 PPT 的别名 → 归一；超 12 字的不是标签 → 丢弃（0.20.0 起不再截断成 24 字）。
+  assert.deepEqual(row.context.slice(0, 3), ['课件', 'PPT', 'x'])
   assert.equal(row.context.length, 8)
 })
 
@@ -111,7 +112,9 @@ check('没有匹配情境时不影响候选集合', () => {
   seed(agent)
   const withCtx = agent.recall('给研学课 PPT 插一页过渡页', { context: ['完全不相关的标签'] })
   assert.equal(withCtx.candidates.length, 2)
-  assert.ok(withCtx.candidates.every((candidate) => candidate.contextMatch === 0))
+  // contextMatch 是「查询情境的命中比例」：没命中就是 0。
+  // 回执会过一遍瘦身（compact 去掉 0 值），所以 0 可能表现为字段缺失——两种都表示「没有情境加成」。
+  assert.ok(withCtx.candidates.every((candidate) => candidate.contextMatch === 0 || candidate.contextMatch === undefined))
 })
 
 check('重记时可更新情境线索（不传则保留）', () => {
