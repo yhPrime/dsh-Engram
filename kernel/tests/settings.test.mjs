@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { moveDataRoot, readSettings, resolveEngramDataDir, setCurrentRoot, settingsFile, storageRootFor } from '../settings.js'
+import { moveDataRoot, readEngineConfig, readRuntimeEnv, mergeRuntimeEnv, readSettings, resolveEngramDataDir, setCurrentRoot, settingsFile, storageRootFor, writeEngineConfig } from '../settings.js'
 import { ensureDefaultTypes, readStore } from '../store.js'
 
 let passed = 0
@@ -104,6 +104,44 @@ check('切换存储位置：空目标整库搬过去，非空目标拒绝', () =
   assert.throws(() => moveDataRoot(target, occupied), /已经有数据/)
   assert.equal(fs.existsSync(path.join(occupied, 'keep.txt')), true)
   fs.rmSync(base, { recursive: true, force: true })
+})
+
+check('旧配置兼容：只有旧键时运行环境为空（unscoped）', () => {
+  const env = newEnv()
+  writeEngineConfig({ feedbackEta: 0.5, routing: 'off' }, env)
+  assert.equal(readEngineConfig(env).feedbackEta, 0.5)
+  const runtime = readRuntimeEnv({}, env)
+  assert.equal(runtime.currentModel, '')
+  assert.equal(runtime.currentTool, '')
+  assert.equal(runtime.currentEnvironment, '')
+  assert.deepEqual(runtime.models, [])
+  assert.deepEqual(runtime.tools, [])
+})
+
+check('运行环境读写：config 覆盖设置，空串=未声明', () => {
+  const env = newEnv()
+  writeEngineConfig({ currentModel: 'deepseek-flash', currentTool: 'dsh-engram@0.20.0', currentEnvironment: 'Windows' }, env)
+  const saved = readRuntimeEnv({}, env)
+  assert.equal(saved.currentModel, 'deepseek-flash')
+  assert.deepEqual(saved.tools, ['dsh-engram@0.20.0'])
+  assert.equal(saved.environment, 'Windows')
+  const overridden = readRuntimeEnv({ currentModel: 'deepseek-pro' }, env)
+  assert.deepEqual(overridden.models, ['deepseek-pro'], '插件 config 优先于设置')
+  assert.deepEqual(overridden.tools, ['dsh-engram@0.20.0'], '未覆盖的字段沿用设置')
+  const blank = readRuntimeEnv({ currentModel: '  ' }, env)
+  assert.deepEqual(blank.models, [], '空白等于未声明')
+})
+
+check('mergeRuntimeEnv：currentEnv 字段级覆盖，不丢设置里的其它维度', () => {
+  const base = { models: ['flash'], tools: ['dsh-engram@0.20.0'], environment: 'Windows', currentModel: 'flash', currentTool: 'dsh-engram@0.20.0', currentEnvironment: 'Windows' }
+  const byModel = mergeRuntimeEnv(base, { models: ['pro'] })
+  assert.deepEqual(byModel.models, ['pro'])
+  assert.deepEqual(byModel.tools, ['dsh-engram@0.20.0'])
+  assert.equal(byModel.environment, 'Windows')
+  const bySingular = mergeRuntimeEnv(base, { tool: 'other-tool' })
+  assert.deepEqual(bySingular.tools, ['other-tool'])
+  assert.deepEqual(bySingular.models, ['flash'])
+  assert.deepEqual(mergeRuntimeEnv(base, null), base)
 })
 
 console.log('')

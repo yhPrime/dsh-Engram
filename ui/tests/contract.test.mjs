@@ -311,7 +311,7 @@ await check('X3 坏档：列表/关系图给 storeError，详情 503', async () 
   assert.equal((await call(source, '/graph')).payload.data.storeError, null)
 })
 
-await check('A4 /recall 透传 all/cold/cluster/detail/mark/verdicts', async () => {
+await check('A4 /recall 透传 all/cold/cluster/detail/mark/verdicts/includeMismatched/currentEnv', async () => {
   const seen = []
   const stub = {
     id: 'stub',
@@ -323,7 +323,7 @@ await check('A4 /recall 透传 all/cold/cluster/detail/mark/verdicts', async () 
       return { mode: 'evidence', rows: [], note: '', warning: null, brief: '', route: null, advantageSpread: 0 }
     },
   }
-  const extra = { all: true, cold: true, cluster: '簇A', detail: true, mark: true, verdicts: [{ id: 'ex_1', outcome: 'helped' }] }
+  const extra = { all: true, cold: true, cluster: '簇A', detail: true, mark: true, verdicts: [{ id: 'ex_1', outcome: 'helped' }], includeMismatched: true, currentEnv: { models: ['deepseek-flash'], tools: ['dsh-engram@0.20.0'], environment: 'Windows' } }
   const full = await call(stub, '/recall', { method: 'POST', body: { intent: '透传检查', limit: 2, context: ['课件'], ...extra } })
   assert.equal(full.status, 200)
   assert.equal(seen[0].intent, '透传检查')
@@ -412,6 +412,23 @@ await check('P0 /skills：技能行带生命周期与易腐层', async () => {
   }
   assert.ok(rows.some((row) => row.lifecycle === 'stale'), '示例技能里应有一条待复核')
   assert.ok(rows.every((row) => ['active', 'stale', 'retired'].includes(row.lifecycle)))
+})
+
+await check('P1 /settings 暴露运行环境三项（spec + runtime）', async () => {
+  const { status, payload } = await call(source, '/settings')
+  assert.equal(status, 200)
+  const data = payload.data
+  const byKey = Object.fromEntries((data.spec.config || []).map((field) => [field.key, field]))
+  for (const key of ['currentModel', 'currentTool', 'currentEnvironment']) {
+    assert.ok(byKey[key], `spec.config 缺少 ${key}`)
+    assert.equal(byKey[key].group, '运行环境')
+    assert.equal(byKey[key].type, 'string')
+    assert.ok(typeof byKey[key].tip === 'string' && byKey[key].tip.length > 8, `${key} 缺说明`)
+  }
+  assert.ok(data.runtime !== null && typeof data.runtime === 'object', '/settings 应返回 runtime 摘要')
+  for (const key of ['currentModel', 'currentTool', 'currentEnvironment', 'models', 'tools', 'environment']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(data.runtime, key), `runtime 缺少 ${key}`)
+  }
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

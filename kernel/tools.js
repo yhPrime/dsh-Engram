@@ -49,7 +49,7 @@ import { measure, slimRecall, slimReceipt } from './token-budget.js'
 import { pendingBrief } from './brief.js'
 import { summarizeUserEdits } from './artifact-diff.js'
 import { ensureClusters, routeCluster } from './cluster.js'
-import { resolveEngramDataDir } from './settings.js'
+import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, facetOf, groupByFacet, saveTagOverride, validateNewTagName, validateTagSet } from './tag-registry.js'
@@ -489,6 +489,7 @@ export function buildTools(defineTool, config = {}) {
       cold: { type: 'boolean', description: '可选：查冷档（超出容量上限被下沉的老经验，默认不参与召回）。只读，不写盘。' },
       detail: { type: 'boolean', description: '可选：返回完整回执（含全部字段与长 note）；默认瘦身档省 token。' },
       includeMismatched: { type: 'boolean', description: '可选：appliesTo 明确不匹配当前环境的经验默认不返回；传 true 时返回并标注 applicability=mismatch。' },
+      currentEnv: { type: 'object', description: '可选：本次调用覆盖设置里的运行环境 { models?: string[]|string, tools?: string[]|string, environment?: string }；未给的字段沿用设置。', properties: { models: { type: 'array' }, tools: { type: 'array' }, environment: { type: 'string' }, model: { type: 'string' }, tool: { type: 'string' } } },
       verdicts: { type: 'array', description: '可选：顺手回填回执里的 pending，[{id,outcome,dimensions?}]。' },
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
@@ -599,7 +600,10 @@ export function buildTools(defineTool, config = {}) {
       if (store === null) store = fullStore()
       // autoBind=false 是显式「不绑会话」模式（headless/脚本/运维）：发 recentAllSessions 拿全量。
       // 默认模式认不出会话时 recent 默认 fail-closed（store.js），绝不跨会话泄漏。
-      const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText, includeMismatched: args.includeMismatched === true, current: config.currentEnv || {} }
+      // 运行环境（P1）：设置里的 currentModel/currentTool/currentEnvironment 为默认，
+      // 本次调用的 currentEnv 字段级覆盖；都没有时是空环境 → applicability=unscoped（不硬拦）。
+      const currentEnv = mergeRuntimeEnv(readRuntimeEnv(config), args.currentEnv)
+      const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText, includeMismatched: args.includeMismatched === true, current: currentEnv }
       if (Array.isArray(recentRows)) rankOptions.recentRows = recentRows
       const result = rankExperiences(store, String(args.intent || ''), recallLimit, rankOptions)
       // 相似度低于 0.20 且判 weak：不展示噪声候选（无关任务时避免「1 条沾边候选」被当推荐）。
@@ -750,6 +754,20 @@ export function buildTools(defineTool, config = {}) {
         if (typeof result.induction === 'string') payload.induction = result.induction
         if (Number(result.marked) > 0) payload.marked = Number(result.marked)
         payload.pendingSkills = pendingSkills
+        // 运行环境回执（P1）：让模型知道「这次按什么环境判断适用性」，以及哪些经验被环境门控隐藏/降权。
+        const envDeclared = currentEnv.models.length > 0 || currentEnv.tools.length > 0 || currentEnv.environment !== ''
+        if (envDeclared) payload.currentEnv = { models: currentEnv.models, tools: currentEnv.tools, environment: currentEnv.environment }
+        const applicabilityNotes = []
+        if (Number(result.applicabilityFiltered) > 0) {
+          payload.applicabilityFiltered = Number(result.applicabilityFiltered)
+          applicabilityNotes.push(`有 ${result.applicabilityFiltered} 条经验的适用范围与当前运行环境不匹配，已默认隐藏（需要历史方案时传 includeMismatched:true）。`)
+        }
+        const shownCandidates = Array.isArray(payload.candidates) ? payload.candidates : []
+        const partialCount = shownCandidates.filter((candidate) => candidate && candidate.applicability === 'partial').length
+        const mismatchCount = shownCandidates.filter((candidate) => candidate && candidate.applicability === 'mismatch').length
+        if (partialCount > 0) applicabilityNotes.push(`${partialCount} 条只部分匹配当前环境，已降权。`)
+        if (mismatchCount > 0) applicabilityNotes.push(`${mismatchCount} 条明确不匹配当前环境（includeMismatched 显式打开），仅作历史参考。`)
+        if (applicabilityNotes.length > 0) payload.applicabilityNote = applicabilityNotes.join(' ')
         if (coldMode) {
           payload.cold = true
           payload.note = `冷档查询：只返回超出容量上限被下沉的老经验（默认召回不含它们）。${payload.note === undefined ? '' : payload.note}`

@@ -642,4 +642,37 @@ body: `{ action: "login" | "repos" | "create" | "select" | "device-start" | "dev
 - 顶层：有 stale 候选时带 `lifecycleNote`；appliesTo 明确不匹配的行默认不返回（可用请求参数 `includeMismatched: true` 带出，回执顶层给 `applicabilityFiltered` 计数）；
 - 排序仍不改 `G`/`Â`：stale 只降权（×0.55）并强制排在 active 之后；`retired` / `superseded` / `deleted` 默认不召回。
 
+## 0.20.1 增量（P1：运行环境 + appliesTo 门控）
+
+### 设置（存储位置：`settings.config`）
+
+新增三个字符串键，全部可选，缺省＝未声明（旧配置文件不需要迁移）：
+
+- `currentModel`：当前模型名，例如 `deepseek-flash`；
+- `currentTool`：当前工具版本，例如 `dsh-engram@0.20.0`（对应经验 `appliesTo.tools`）；
+- `currentEnvironment`：运行环境，例如 `Windows` / `WSL`（大小写不敏感）。
+
+只通过设置/插件 config 读取；不读取 DSH 宿主内部模型名，也不改宿主。
+
+### GET /settings
+
+- `config` 里原样包含上面三个键（留空不落盘）；
+- 新增 `runtime` 摘要：`{ currentModel, currentTool, currentEnvironment, models: string[], tools: string[], environment }`（直接可用于解释 applicability）；
+- `spec.config` 里三个字段带 `group: "运行环境"`，设置页据此渲染分组；
+- 保存仍走 `POST /settings { config: {...} }`，保存后下一次请求即生效（无需重启）。
+
+### POST /recall
+
+- 新增可选 `currentEnv`：`{ models?: string[]|string, tools?: string[]|string, model?: string, tool?: string, environment?: string }`；**字段级覆盖**设置里的运行环境（未给的字段沿用设置）。
+- 回执新增：
+  - `currentEnv`：本次实际使用的运行环境（三项全空时不回显）；
+  - `applicabilityFiltered`：被 appliesTo 门控隐藏的候选数；
+  - `applicabilityNote`：人话说明（隐藏了几条 / 几条 partial 被降权 / 显式 includeMismatched 后返回的是历史参考）。
+- 门控语义（`applicabilityOf`）：
+  - 经验没写 `appliesTo`，或当前环境对应维度未声明 → `unscoped`，不拦；
+  - 所有可比较维度都匹配 → `match`；
+  - 部分维度匹配 → `partial`，保留但排序降权（×0.85）；
+  - 所有可比较维度都不匹配 → `mismatch`，默认不返回；传 `includeMismatched: true` 才返回并标注。
+
+
 

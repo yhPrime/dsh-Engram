@@ -21,7 +21,7 @@ import { lifecycleMetaOf } from '../kernel/retrieval.js'
 export const FEEDBACK_ETA = 0.35
 
 /** `/recall` 里原样透传给内核的高级参数（A4）：外壳与 live 共用同一份清单，避免漂移。 */
-export const RECALL_PASSTHROUGH_KEYS = ['all', 'cold', 'cluster', 'detail', 'mark', 'verdicts', 'includeMismatched']
+export const RECALL_PASSTHROUGH_KEYS = ['all', 'cold', 'cluster', 'detail', 'mark', 'verdicts', 'includeMismatched', 'currentEnv']
 
 /** 建一个空库（读不到数据时用它兜底，界面不崩）。 */
 export function emptyStore() {
