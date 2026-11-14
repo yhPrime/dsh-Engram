@@ -170,6 +170,18 @@ check('类型按需创建 + 近似合并 + 泛化名 + 上限 + 每日上限', (
   for (const temp of [d1]) fs.rmSync(temp, { recursive: true, force: true })
 })
 
+check('先有经验、没有业务类型也要补默认分类', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-defaults-after-record-'))
+  const before = readStore(d)
+  upsertExperience(before, { intent: '先记一条', action: '先做一步' })
+  writeStore(d, before)
+  ensureDefaultTypes(d)
+  const after = readStore(d)
+  assert.equal(after.experiences.length, 1)
+  assert.equal(after.types.filter((type) => type.system !== true).length, 6)
+  fs.rmSync(d, { recursive: true, force: true })
+})
+
 check('首次初始化才种默认分类；已有分类不覆盖', () => {
   const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-defaults-'))
   ensureDefaultTypes(d2)
