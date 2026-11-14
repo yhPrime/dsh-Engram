@@ -46,6 +46,8 @@ import {
 import { readRecordsByIds, readShardRecordsOfTypes, recordShardWrite, writeTypeShards } from './shard-store.js'
 import { findActiveSession, findRecordBinding, userMessageForRecord } from './session.js'
 import { measure, slimRecall, slimReceipt } from './token-budget.js'
+import { rankByTags } from './tag-rank.js'
+import { ensureTagOverrides } from './tag-registry.js'
 import { pendingBrief } from './brief.js'
 import { summarizeUserEdits } from './artifact-diff.js'
 import { ensureClusters, routeCluster } from './cluster.js'
@@ -490,6 +492,7 @@ export function buildTools(defineTool, config = {}) {
       detail: { type: 'boolean', description: '可选：返回完整回执（含全部字段与长 note）；默认瘦身档省 token。' },
       includeMismatched: { type: 'boolean', description: '可选：appliesTo 明确不匹配当前环境的经验默认不返回；传 true 时返回并标注 applicability=mismatch。' },
       currentEnv: { type: 'object', description: '可选：本次调用覆盖设置里的运行环境 { models?: string[]|string, tools?: string[]|string, environment?: string }；未给的字段沿用设置。', properties: { models: { type: 'array' }, tools: { type: 'array' }, environment: { type: 'string' }, model: { type: 'string' }, tool: { type: 'string' } } },
+      tagShadow: { type: 'boolean', description: '可选：只计算标签排序的影子对照（tagShadow 元数据：queryTags / tagTop 前 5 / 当前候选前 5 / overlapAt5），不改变 candidates 的顺序与数量；默认关闭，也可由 config.tagShadow 打开。' },
       verdicts: { type: 'array', description: '可选：顺手回填回执里的 pending，[{id,outcome,dimensions?}]。' },
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
@@ -606,6 +609,29 @@ export function buildTools(defineTool, config = {}) {
       const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText, includeMismatched: args.includeMismatched === true, current: currentEnv }
       if (Array.isArray(recentRows)) rankOptions.recentRows = recentRows
       const result = rankExperiences(store, String(args.intent || ''), recallLimit, rankOptions)
+      // 类型路由影子（P1）：只在显式 tagShadow / config.tagShadow 时计算；只读、不碰 candidates。
+      const tagShadowEnabled = args.tagShadow === true || config.tagShadow === true
+      const buildTagShadow = (routingCandidates = result.candidates) => {
+        // 用户覆盖词表（<dataDir>/tag-registry.json）也参与影子；按目录缓存，读一次。
+        try {
+          ensureTagOverrides(dataDir)
+        } catch {
+          // 覆盖文件读坏不拖垮召回：影子按内建词表算。
+        }
+        const ranked = rankByTags(fullStore(), String(args.intent || ''), { limit: 5 })
+        const typeRoutingTop = (routingCandidates || [])
+          .map((candidate) => ((candidate.evidence || [])[0] || {}).id)
+          .filter((id) => typeof id === 'string' && id !== '')
+          .slice(0, 5)
+        const tagTopIds = ranked.top.map((item) => item.id)
+        return {
+          queryTags: ranked.queryTags,
+          tagTop: ranked.top,
+          typeRoutingTop,
+          overlapAt5: tagTopIds.filter((id) => typeRoutingTop.includes(id)).length,
+          ...(ranked.note === undefined ? {} : { note: ranked.note }),
+        }
+      }
       // 相似度低于 0.20 且判 weak：不展示噪声候选（无关任务时避免「1 条沾边候选」被当推荐）。
       if (result.weak === true && Number(result.topSimilarity || 0) < 0.2) result.candidates = []
       result.pendingSkills = pendingSkills
@@ -701,6 +727,7 @@ export function buildTools(defineTool, config = {}) {
                 ? ' 经验候选都不够相关（最高相似度低），别当参考。'
                 : (relevanceGeneral ? ` 候选相关度一般（${similarityText}），参考而非照抄。` : (candidates.length > 0 ? ' 下方候选可参考。' : '')))),
         }
+        if (tagShadowEnabled) skillPayload.tagShadow = buildTagShadow(candidates)
         logUsage(dataDir, {
           tool: 'exp_recall',
           intent: String(args.intent || ''),
@@ -772,6 +799,8 @@ export function buildTools(defineTool, config = {}) {
           payload.cold = true
           payload.note = `冷档查询：只返回超出容量上限被下沉的老经验（默认召回不含它们）。${payload.note === undefined ? '' : payload.note}`
         }
+        // 类型路由影子（P1）：只追加元数据，candidates 保持原顺序/数量（上面所有步骤已完成）。
+        if (tagShadowEnabled) payload.tagShadow = buildTagShadow()
       }
       logUsage(dataDir, {
         tool: 'exp_recall',

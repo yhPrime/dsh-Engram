@@ -397,6 +397,40 @@ export function groupByFacet(values) {
   return out
 }
 
+/**
+ * 从意图文本里抽取 queryTags（P1 · 类型路由影子对比，纯函数、不调模型）。
+ *
+ * 规则：词表里的规范名或别名，只要作为「词面」出现在 intent 里就算命中；
+ * 大小写不敏感、空白折叠。四个面固定返回，没有命中就是四个空数组。
+ * 只收**已登记**的词（含用户覆盖），词表外的自由标签不凭空造。
+ *
+ * @param {string} intent
+ * @returns {{object: string[], action: string[], topic: string[], quality: string[]}}
+ */
+export function extractQueryTags(intent) {
+  const queryTags = { object: [], action: [], topic: [], quality: [] }
+  const text = String(intent === undefined || intent === null ? '' : intent).replace(/\s+/gu, ' ').trim().toLowerCase()
+  if (text === '') return queryTags
+  for (const entry of BY_NAME.values()) {
+    const facet = TAG_FACETS.includes(entry.facet) ? entry.facet : null
+    if (facet === null) continue
+    const terms = [entry.name, ...entry.aliases]
+      .map((term) => String(term || '').replace(/\s+/gu, ' ').trim().toLowerCase())
+      .filter((term) => term !== '')
+    if (!terms.some((term) => text.includes(term))) continue
+    if (!queryTags[facet].some((name) => name.toLowerCase() === entry.name.toLowerCase())) queryTags[facet].push(entry.name)
+  }
+  // 同面的重叠词只留更具体的那个：意图「DSH插件」不应同时抽出对象 DSH（它只是长词的一部分），
+  // 否则经验只带「DSH插件」时对象面覆盖率会被一个多余查询词拉低。
+  for (const facet of TAG_FACETS) {
+    const list = queryTags[facet]
+    queryTags[facet] = list.filter((name, index) => !list.some((other, otherIndex) => (
+      otherIndex !== index && other.toLowerCase() !== name.toLowerCase() && other.toLowerCase().includes(name.toLowerCase())
+    )))
+  }
+  return queryTags
+}
+
 /** 词表快照（给 `/tag-registry` 与测试用）。含用户覆盖条目。 */
 export function registrySnapshot() {
   const groups = { object: [], action: [], topic: [], quality: [] }
