@@ -16,8 +16,6 @@ import {
   findType,
   listTypes,
   logUsage,
-  canonicalTag,
-  isValidTag,
   mergeTypes,
   normalizeContext,
   pendingTasks,

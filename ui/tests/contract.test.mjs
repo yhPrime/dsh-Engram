@@ -60,7 +60,7 @@ async function call(source, route, options = {}) {
 const source = createMockSource()
 
 await check('API.md 覆盖全部路由与错误码', () => {
-  for (const route of ['/health', '/state', '/experiences', '/experience', '/feedback', '/types', '/skills', '/usage', '/settings', '/sync', '/github', '/skill-global', '/skill-meta', '/skill-forget', '/chat-save']) {
+  for (const route of ['/health', '/state', '/experiences', '/experience', '/feedback', '/types', '/tag-registry', '/skills', '/usage', '/settings', '/sync', '/github', '/skill-global', '/skill-meta', '/skill-forget', '/chat-save']) {
     assert.ok(doc.includes(route), `文档缺少路由 ${route}`)
   }
   for (const code of ['id-required', 'bad-result', 'not-found', 'read-only', 'method-not-allowed', 'not-feedbackable', 'internal', 'bad-action', 'github', 'repo-required', 'slug-required', 'ids-required', 'turn-not-found']) {
@@ -146,6 +146,28 @@ await check('/usage 行字段齐全、/types 字段齐全', async () => {
   for (const key of ['id', 'name', 'description', 'system', 'count']) {
     assert.ok(Object.prototype.hasOwnProperty.call(types.payload.data.types[0], key), `type 缺少 ${key}`)
   }
+})
+
+await check('GET /tag-registry：按面分组、core 词在、带面与描述（0.20.0 P0）', async () => {
+  const { status, payload } = await call(source, '/tag-registry')
+  assert.equal(status, 200)
+  const data = payload.data
+  assert.deepEqual(data.facets, ['object', 'action', 'topic', 'quality'])
+  assert.deepEqual(data.required, ['object', 'action'])
+  for (const facet of data.facets) {
+    assert.ok(Array.isArray(data.groups[facet]), `缺 ${facet} 组`)
+    assert.ok(data.groups[facet].length > 0, `${facet} 组为空（core 词没进词表）`)
+  }
+  const flat = data.facets.flatMap((facet) => data.groups[facet])
+  const submit = flat.find((item) => item.name === '提交')
+  assert.ok(submit !== undefined, 'core 动作标签 提交 不在词表里')
+  assert.equal(submit.facet, 'action')
+  assert.equal(submit.core, true)
+  assert.equal(typeof submit.description, 'string')
+  // 项目实例名已归一，不再作为规范标签出现
+  assert.equal(flat.some((item) => item.name === 'DSH-Engram'), false)
+  assert.equal(flat.some((item) => item.name === 'EigenFlux'), false, 'EigenFlux 只应是隐藏别名')
+  assert.equal(flat.some((item) => item.name === '智能体平台'), true)
 })
 
 await check('错误体形状与文档一致（code + message）', async () => {

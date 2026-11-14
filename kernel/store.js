@@ -35,12 +35,8 @@ import {
   coreTagsOf,
   describeTag,
   ensureTagOverrides,
-  groupByFacet,
-  isCoreTag,
   isStorableTag,
   registrySnapshot,
-  validateNewTagName,
-  validateTagSet,
 } from './tag-registry.js'
 import {
   AVG_RECORD_BYTES,

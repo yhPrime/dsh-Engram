@@ -11,6 +11,7 @@
  */
 
 import { applyFeedbackTo, codedError, recallOf, scoreOf, skillRowOf } from './data-source.js'
+import { validateTagSet } from '../kernel/tag-registry.js'
 
 /** 相对现在的时间，读起来像"最近用过"。 */
 function daysAgo(days, hour = 10, minute = 0) {
@@ -672,6 +673,12 @@ export function createMockSource() {
       if (!['accepted', 'success', 'partial', 'unknown', 'failed', 'corrected', 'aborted'].includes(outcome)) {
         throw new Error(`outcome 只能是 accepted / success / partial / unknown / failed / corrected / aborted，收到：${input.outcome}`)
       }
+      // 标签规则与真实写入一致（0.20.0 P0）：别名归一、违规丢弃、缺面回 tagWarning。
+      const rawTags = [
+        ...(Array.isArray(input.context) ? input.context : (input.context ? [input.context] : [])),
+        ...(Array.isArray(input.labels) ? input.labels : (input.labels ? [input.labels] : [])),
+      ]
+      const tagCheck = validateTagSet(rawTags)
       const at = new Date().toISOString()
       const id = `ex_mock_${Date.now().toString(36)}`
       const G = scoreOf(outcome)
@@ -688,8 +695,17 @@ export function createMockSource() {
         ts: at,
         lastSeenAt: at,
         note: String(input.note || ''),
+        context: tagCheck.tags,
       })
-      return { action: 'added', id, G, mode: 'mock' }
+      return {
+        action: 'added',
+        id,
+        G,
+        mode: 'mock',
+        tags: tagCheck.tags.length > 0 ? tagCheck.tags : undefined,
+        tagsRejected: tagCheck.rejected.length > 0 ? tagCheck.rejected.map((item) => item.value) : undefined,
+        tagWarning: tagCheck.warning === '' ? undefined : tagCheck.warning,
+      }
     },
     recall(args = {}) {
       return recallOf(store, String(args.intent || ''), Math.max(1, Math.min(50, Math.trunc(Number(args.limit) || 8))))
