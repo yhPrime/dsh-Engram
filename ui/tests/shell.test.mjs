@@ -969,6 +969,39 @@ await check('POST /review：技能（skill:<slug>）verify 更新 meta', async (
   assert.equal(row.reviewNote, '跑过')
 })
 
+await check('P1 运行环境：/settings 落盘三字段，/recall 默认用它做 appliesTo 门控', async () => {
+  const dir = tempDir()
+  const source = createLiveSource({ dataDir: dir })
+  const base = { intent: '给研学课 PPT 插一页过渡页', outcome: 'success', type: 'PPT / 课件', kind: 'step', taskId: 'task-runtime-api', stepTotal: 2 }
+  const matched = await call(source, '/record', { method: 'POST', body: { ...base, stepIndex: 1, action: '甲：克隆相邻页', appliesTo: { tools: ['dsh-engram@0.20.0'] } } })
+  const other = await call(source, '/record', { method: 'POST', body: { ...base, stepIndex: 2, action: '乙：直接改原页', appliesTo: { tools: ['old-tool@0.9'] } } })
+  assert.equal(matched.status, 200)
+  assert.equal(other.status, 200)
+
+  const saved = await call(source, '/settings', { method: 'POST', body: { config: { currentModel: 'deepseek-flash', currentTool: 'dsh-engram@0.20.0', currentEnvironment: 'Windows' } } })
+  assert.equal(saved.status, 200)
+  const settings = await call(source, '/settings')
+  assert.equal(settings.payload.data.config.currentModel, 'deepseek-flash')
+  assert.deepEqual(settings.payload.data.runtime.tools, ['dsh-engram@0.20.0'])
+  assert.equal(settings.payload.data.runtime.environment, 'Windows')
+
+  const filtered = await call(source, '/recall', { method: 'POST', body: { intent: base.intent, detail: true, limit: 8 } })
+  assert.equal(filtered.status, 200)
+  const actions = filtered.payload.data.candidates.map((candidate) => candidate.action)
+  assert.ok(actions.includes('甲：克隆相邻页'))
+  assert.equal(actions.includes('乙：直接改原页'), false, '不匹配当前工具的经验默认隐藏')
+  assert.ok(Number(filtered.payload.data.applicabilityFiltered) >= 1)
+  assert.match(filtered.payload.data.applicabilityNote, /不匹配/)
+
+  const overridden = await call(source, '/recall', { method: 'POST', body: { intent: base.intent, detail: true, limit: 8, currentEnv: { tool: 'old-tool@0.9' } } })
+  const overriddenActions = overridden.payload.data.candidates.map((candidate) => candidate.action)
+  assert.ok(overriddenActions.includes('乙：直接改原页'), 'currentEnv 覆盖后旧工具经验应匹配')
+  assert.equal(overriddenActions.includes('甲：克隆相邻页'), false)
+
+  const shown = await call(source, '/recall', { method: 'POST', body: { intent: base.intent, detail: true, limit: 8, includeMismatched: true } })
+  assert.ok(shown.payload.data.candidates.some((candidate) => candidate.applicability === 'mismatch'))
+})
+
 fs.rmSync(testHome, { recursive: true, force: true })
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
