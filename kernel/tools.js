@@ -41,9 +41,7 @@ import {
   writeStore,
 } from './store.js'
 import {
-  HALF_LIFE_DAYS,
   lifecycleMetaOf,
-  normalizeAppliesTo,
   normalizeIsoDate,
   normalizeVolatility,
 } from './retrieval.js'
