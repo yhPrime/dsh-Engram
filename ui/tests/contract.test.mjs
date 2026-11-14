@@ -315,5 +315,82 @@ await check('A4 /recall 透传 all/cold/cluster/detail/mark/verdicts', async () 
   }
 })
 
+await check('P0 时效字段与筛选：/experiences 行、生命周期/易腐层/到期筛选', async () => {
+  const { payload } = await call(source, '/experiences')
+  const row = payload.data.rows.find((item) => item.id === 'ex_mock_01')
+  for (const key of ['freshness', 'volatility', 'lastVerifiedAt', 'reviewAfter', 'reviewDue', 'applicability', 'staleAt', 'reviewNote']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(row, key), `rows[] 缺少 ${key}`)
+  }
+  assert.equal(typeof row.lifecycle.state, 'string')
+  const states = ['active', 'stale', 'retired', 'superseded', 'deleted']
+  assert.ok(states.includes(row.lifecycle.state))
+
+  const stale = await call(source, '/experiences?lifecycle=stale')
+  assert.ok(stale.payload.data.rows.length >= 2, '示例数据应至少 2 条待复核')
+  assert.ok(stale.payload.data.rows.every((item) => item.lifecycle.state === 'stale'))
+
+  const retired = await call(source, '/experiences?lifecycle=retired')
+  assert.ok(retired.payload.data.rows.length >= 1)
+  assert.ok(retired.payload.data.rows.every((item) => item.lifecycle.state === 'retired'))
+
+  const all = await call(source, '/experiences?lifecycle=all')
+  const allIds = all.payload.data.rows.map((item) => item.id)
+  assert.equal(allIds.includes('ex_mock_15'), false, '已删除的墓碑不该出现在「全部」里')
+  assert.equal(allIds.includes('ex_mock_06'), true, '「全部」要含退休条')
+  assert.equal(allIds.includes('ex_mock_07'), true, '「全部」要含被取代条')
+
+  const perishable = await call(source, '/experiences?volatility=perishable')
+  assert.ok(perishable.payload.data.rows.length >= 1)
+  assert.ok(perishable.payload.data.rows.every((item) => item.volatility === 'perishable'))
+
+  const due = await call(source, '/experiences?due=1')
+  assert.ok(due.payload.data.rows.length >= 1)
+  assert.ok(due.payload.data.rows.every((item) => item.reviewDue === true || item.lifecycle.state === 'stale'))
+})
+
+await check('P0 /review：verify → stale → retire → revive（mock 内存数据）', async () => {
+  const local = createMockSource()
+  const id = 'ex_mock_01'
+  const verified = await call(local, '/review', { method: 'POST', body: { id, action: 'verify', note: '核对仍有效' } })
+  assert.equal(verified.status, 200)
+  assert.equal(verified.payload.data.lifecycle, 'active')
+  const detail = await call(local, `/experience?id=${id}`)
+  assert.equal(detail.payload.data.row.lifecycle.state, 'active')
+  assert.equal(detail.payload.data.row.reviewDue, false)
+  assert.equal(detail.payload.data.row.reviewNote, '核对仍有效')
+
+  const stale = await call(local, '/review', { method: 'POST', body: { id, action: 'stale' } })
+  assert.equal(stale.payload.data.lifecycle, 'stale')
+  const retired = await call(local, '/review', { method: 'POST', body: { id, action: 'retire' } })
+  assert.equal(retired.payload.data.lifecycle, 'retired')
+
+  const noReason = await call(local, '/review', { method: 'POST', body: { id, action: 'revive' } })
+  assert.equal(noReason.status, 400, 'revive 缺理由要拒绝')
+  assert.equal(noReason.payload.error.code, 'reason-required')
+
+  const revived = await call(local, '/review', { method: 'POST', body: { id, action: 'revive', note: '继续使用' } })
+  assert.equal(revived.payload.data.lifecycle, 'active')
+
+  const due = await call(local, '/review', { method: 'POST', body: { action: 'due' } })
+  assert.equal(due.status, 200)
+  assert.ok(Array.isArray(due.payload.data.rows))
+
+  const wrongMethod = await call(local, '/review')
+  assert.equal(wrongMethod.status, 405)
+  const badAction = await call(local, '/review', { method: 'POST', body: { id, action: 'nope' } })
+  assert.equal(badAction.status, 400)
+})
+
+await check('P0 /skills：技能行带生命周期与易腐层', async () => {
+  const { payload } = await call(source, '/skills')
+  const rows = payload.data.skills
+  assert.ok(rows.length > 0)
+  for (const key of ['lifecycle', 'volatility', 'lastVerifiedAt', 'reviewAfter', 'reviewDue']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(rows[0], key), `技能行缺少 ${key}`)
+  }
+  assert.ok(rows.some((row) => row.lifecycle === 'stale'), '示例技能里应有一条待复核')
+  assert.ok(rows.every((row) => ['active', 'stale', 'retired'].includes(row.lifecycle)))
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)

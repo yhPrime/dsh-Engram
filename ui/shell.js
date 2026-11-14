@@ -515,6 +515,12 @@ export function buildRecord(source, body = {}) {
   return source.record(body)
 }
 
+/** `/review` 的 data：时效复核（due / verify / stale / retire / revive），经验与技能同一入口。 */
+export function buildReview(source, body = {}) {
+  if (!source || typeof source.review !== 'function') throw codedError('unsupported', '当前数据源不支持时效复核')
+  return source.review(body)
+}
+
 export function buildConsolidate(source, body = {}) {
   const intent = String(body.intent || '').trim()
   if (intent === '') throw codedError('intent-required', '缺少 intent')
@@ -1026,6 +1032,10 @@ export async function handleRequest(req, res, source, deps = {}) {
     if (route === '/record') {
       if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
       return json(res, 200, { ok: true, data: buildRecord(active, await readBody(req)) })
+    }
+    if (route === '/review') {
+      if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
+      return json(res, 200, { ok: true, data: buildReview(active, await readBody(req)) })
     }
     if (route === '/consolidate') {
       if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')

@@ -925,6 +925,50 @@ await check('A4 /recall：mock 收到高级参数不报错', async () => {
   assert.ok(Array.isArray(out.payload.data.rows || out.payload.data.candidates))
 })
 
+await check('POST /review：live 经验 verify/retire/revive 真写回，退休后默认不召回', async () => {
+  const dir = tempDir()
+  const source = createLiveSource({ dataDir: dir })
+  const made = await call(source, '/record', { method: 'POST', body: { intent: '时效测试：给课件插页', action: '先克隆相邻页', outcome: 'success', type: 'PPT / 课件', volatility: 'perishable' } })
+  assert.equal(made.status, 200)
+  const id = made.payload.data.id
+
+  const verified = await call(source, '/review', { method: 'POST', body: { id, action: 'verify', note: '核对过' } })
+  assert.equal(verified.status, 200, JSON.stringify(verified.payload))
+  assert.equal(verified.payload.data.lifecycle, 'active')
+  assert.equal(verified.payload.data.volatility, 'perishable')
+  assert.ok(Number.isFinite(Date.parse(verified.payload.data.lastVerifiedAt)))
+
+  const detail = await call(source, `/experience?id=${id}`)
+  assert.equal(detail.payload.data.row.lifecycle.state, 'active')
+  assert.equal(detail.payload.data.row.reviewNote, '核对过')
+  assert.equal(detail.payload.data.row.lastVerifiedAt, verified.payload.data.lastVerifiedAt)
+
+  const retired = await call(source, '/review', { method: 'POST', body: { id, action: 'retire', note: '命令已变' } })
+  assert.equal(retired.payload.data.lifecycle, 'retired')
+  const list = await call(source, '/experiences')
+  assert.equal(list.payload.data.rows.some((row) => row.id === id), false, '退休条默认不进列表')
+  const all = await call(source, '/experiences?lifecycle=all')
+  assert.equal(all.payload.data.rows.some((row) => row.id === id), true, '「全部」里仍能查到退休条')
+
+  const revived = await call(source, '/review', { method: 'POST', body: { id, action: 'revive', note: '又适用了' } })
+  assert.equal(revived.payload.data.lifecycle, 'active')
+  const due = await call(source, '/review', { method: 'POST', body: { action: 'due' } })
+  assert.ok(Array.isArray(due.payload.data.rows))
+})
+
+await check('POST /review：技能（skill:<slug>）verify 更新 meta', async () => {
+  const dir = tempDir()
+  createSkill(dir, { slug: 'review-skill', name: '复核演示', description: '测试', body: '# 何时用\n测试', typeName: '代码 / 插件' })
+  const source = createLiveSource({ dataDir: dir })
+  const out = await call(source, '/review', { method: 'POST', body: { id: 'skill:review-skill', action: 'verify', note: '跑过' } })
+  assert.equal(out.status, 200, JSON.stringify(out.payload))
+  assert.equal(out.payload.data.lifecycle, 'active')
+  const skills = await call(source, '/skills')
+  const row = skills.payload.data.skills.find((item) => item.id === 'review-skill')
+  assert.ok(Number.isFinite(Date.parse(row.lastVerifiedAt)))
+  assert.equal(row.reviewNote, '跑过')
+})
+
 fs.rmSync(testHome, { recursive: true, force: true })
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
