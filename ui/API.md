@@ -226,6 +226,36 @@
 { "ok": true, "data": { "types": [ { "id": "ty_ppt", "name": "PPT / 课件", "description": "…", "system": false, "count": 4 } ] } }
 ```
 
+> 口径（0.20.0）：类型只用于归档、筛选、统计，**不参与召回排序**；分类信号由标签承担。
+
+### `GET /tag-registry`
+
+标签词表（0.20.0 P0）：core 种子词 + 已复用（≥2 条经验）+ 用户登记，按「面」分组。标签选择器直接照这份渲染。
+
+```json
+{
+  "ok": true,
+  "data": {
+    "facets": ["object", "action", "topic", "quality"],
+    "labels": { "object": "对象/项目类型", "action": "动作/任务", "topic": "主题/场景", "quality": "质量/异常", "other": "其他已用标签" },
+    "hints": { "object": "再补一个对象标签，例如 代码/PPT/课件/DSH插件", "action": "再补一个动作标签，例如 提交/推送/校验/验收" },
+    "required": ["object", "action"],
+    "emptyFacets": [],
+    "groups": {
+      "object": [ { "name": "PPT", "facet": "object", "core": true, "count": 15, "description": "演示文稿本体…", "status": "active", "source": "core" } ],
+      "action": [ { "name": "提交", "facet": "action", "core": true, "count": 0, "description": "git commit、表单提交…", "status": "active", "source": "core" } ],
+      "topic": [], "quality": [], "other": []
+    },
+    "total": 47,
+    "maxCount": 8
+  }
+}
+```
+
+- `core: true`：0 次使用也返回（种子词例外，计划书 §5.2）；用户标签使用 <2 次不返回。
+- `other`：词表里没有面的历史一次性标签（旧数据兼容，读得到但不算「对象/动作」）。
+- 别名归一在服务端完成：`DSH-Engram` 读成 `DSH插件`，`EigenFlux` 读成 `智能体平台`（都只作隐藏别名，不再作为规范标签出现在词表里）。
+
 ### `GET /skills`
 
 固化技能列表。来源是 exp-lib 的 `exp_consolidate` 写出的 `.exp/skills/<slug>/`（`SKILL.md` + `skill.json`）；mock 模式给 5 条示例技能。

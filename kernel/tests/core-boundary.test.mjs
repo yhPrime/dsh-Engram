@@ -30,7 +30,8 @@ async function check(name, fn) {
   }
 }
 
-const ALLOWED_CORE = new Set(['kernel.js', 'retrieval.js', 'cluster.js', 'store.js', 'shard-store.js', 'skills.js', 'tools.js', 'settings.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js'])
+// tag-registry.js（0.20.0 P0）：标签面/别名/命名校验，纯逻辑 + 只读可选覆盖文件，属核心模块。
+const ALLOWED_CORE = new Set(['kernel.js', 'retrieval.js', 'cluster.js', 'store.js', 'shard-store.js', 'skills.js', 'tools.js', 'settings.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'tag-registry.js'])
 const FORBIDDEN_IMPORTS = ['@deepseek-ai/', './provider', './plugin', './index']
 
 function importsOf(file) {
