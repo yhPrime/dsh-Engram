@@ -7,21 +7,26 @@
 
 import {
   FEEDBACK_ETA,
+  REVIEW_ACTIONS,
+  REVIEW_NOTE_LIMIT,
   SYSTEM_TYPE,
   applyFeedback,
   assignType,
   buildInduction,
   createType,
   deleteType,
+  dueReviewRows,
   findType,
   listTypes,
   logUsage,
   canonicalTag,
   isValidTag,
   mergeTypes,
+  nextReviewAfter,
   normalizeContext,
   pendingTasks,
   rankExperiences,
+  reviewExperience,
   tagCatalog,
   readColdStore,
   readManifest,
@@ -35,6 +40,11 @@ import {
   upsertExperience,
   writeStore,
 } from './store.js'
+import {
+  lifecycleMetaOf,
+  normalizeIsoDate,
+  normalizeVolatility,
+} from './retrieval.js'
 import { readRecordsByIds, readShardRecordsOfTypes, recordShardWrite, writeTypeShards } from './shard-store.js'
 import { findActiveSession, findRecordBinding, userMessageForRecord } from './session.js'
 import { measure, slimRecall, slimReceipt } from './token-budget.js'
@@ -42,7 +52,7 @@ import { pendingBrief } from './brief.js'
 import { summarizeUserEdits } from './artifact-diff.js'
 import { ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir } from './settings.js'
-import { applySkillObstacle, applySkillOutcome, attachSkillFiles, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId } from './skills.js'
+import { applySkillObstacle, applySkillOutcome, attachSkillFiles, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId, updateSkillMeta } from './skills.js'
 
 const OUTPUT_SCHEMA = { type: 'object', additionalProperties: true }
 // 试用技能的门槛：略高于正式匹配下限，避免把不相关技能当试用塞给模型
@@ -168,6 +178,11 @@ export function buildTools(defineTool, config = {}) {
       labels: { type: 'array', description: '可选：次级分类标签（≤8），与 context 合并；优先用 exp_type action=labels 列出的已有标签，已有无法满足才新建。' },
       artifacts: { type: 'array', description: '可选：本次产物的路径（工作区相对路径，≤5）。给用户手改学习留锚点。' },
       dimensions: { type: 'array', description: '可选：能力维度（≤3 个短标签，如「布局」「语义理解」）；只存不校验。' },
+      // 时效治理（0.20 P0）：全部可选；不填就是旧行为（读时按 semi 解释）。
+      volatility: { type: 'string', enum: ['stable', 'semi', 'perishable'], description: '可选：易腐层。stable=偏好/硬约束，semi=判断原则（默认），perishable=具体步骤/命令/API。只影响召回降权与复核，不改 G。' },
+      appliesTo: { type: 'object', description: '可选：适用范围 { models?: string[], tools?: string[], environment?: string }；不声明=unscoped（不硬拦）。', properties: { models: { type: 'array' }, tools: { type: 'array' }, environment: { type: 'string' } } },
+      reviewAfter: { type: 'string', description: '可选：建议下次复核时间（ISO）；不填则按 lastVerifiedAt/创建时间 + 半衰期推算。' },
+      reviewNote: { type: 'string', description: '可选：复核结论（≤240 字）。' },
       verdicts: { type: 'array', description: '可选：回填回执里的 pending，[{id,outcome,dimensions?}]；一次可回填多条。' },
       cwd: { type: 'string', description: '可选：工作区路径（headless/脚本调用时给；给了才能对手改产物做 diff）。' },
       skillId: { type: 'string', description: '可选：本次使用的技能（技能 id 或 skill:<slug>）；记录后更新技能 confidence/障碍并提交。' },
@@ -236,6 +251,10 @@ export function buildTools(defineTool, config = {}) {
         type: typeName,
         typeDescription: args.typeDescription,
         note: args.note,
+        volatility: args.volatility,
+        appliesTo: args.appliesTo,
+        reviewAfter: args.reviewAfter,
+        reviewNote: args.reviewNote,
         taskId: args.taskId,
         kind: args.kind,
         stepIndex: args.stepIndex,
@@ -443,6 +462,7 @@ export function buildTools(defineTool, config = {}) {
       all: { type: 'boolean', description: '可选：强制全库检索，忽略路由。' },
       cold: { type: 'boolean', description: '可选：查冷档（超出容量上限被下沉的老经验，默认不参与召回）。只读，不写盘。' },
       detail: { type: 'boolean', description: '可选：返回完整回执（含全部字段与长 note）；默认瘦身档省 token。' },
+      includeMismatched: { type: 'boolean', description: '可选：appliesTo 明确不匹配当前环境的经验默认不返回；传 true 时返回并标注 applicability=mismatch。' },
       verdicts: { type: 'array', description: '可选：顺手回填回执里的 pending，[{id,outcome,dimensions?}]。' },
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
@@ -553,7 +573,7 @@ export function buildTools(defineTool, config = {}) {
       if (store === null) store = fullStore()
       // autoBind=false 是显式「不绑会话」模式（headless/脚本/运维）：发 recentAllSessions 拿全量。
       // 默认模式认不出会话时 recent 默认 fail-closed（store.js），绝不跨会话泄漏。
-      const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText }
+      const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText, includeMismatched: args.includeMismatched === true, current: config.currentEnv || {} }
       if (Array.isArray(recentRows)) rankOptions.recentRows = recentRows
       const result = rankExperiences(store, String(args.intent || ''), recallLimit, rankOptions)
       // 相似度低于 0.20 且判 weak：不展示噪声候选（无关任务时避免「1 条沾边候选」被当推荐）。
@@ -1003,11 +1023,143 @@ export function buildTools(defineTool, config = {}) {
     },
   })
 
+  const reviewTool = defineTool({
+    name: 'exp_review',
+    description: '经验/技能的时效复核：due 列到期/待复核清单（只读）；verify 确认仍有效（刷新 lastVerifiedAt / reviewAfter，清 stale）；stale 标待复核（不删除、不退休）；retire 退休（保留正文与历史，可 revive）；revive 恢复 active（需要 note 说明理由）。只改时效字段，不改 G / outcome / 反馈账本。',
+    parameters: {
+      action: { type: 'string', enum: ['due', 'verify', 'stale', 'retire', 'revive'], required: true, description: '要执行的复核动作。' },
+      id: { type: 'string', description: '经验 id；技能用 skill:<slug>。verify/stale/retire/revive 必填。' },
+      note: { type: 'string', description: '复核结论或理由（≤240 字）；revive 必填。' },
+      volatility: { type: 'string', enum: ['stable', 'semi', 'perishable'], description: '可选：修正易腐层。' },
+      reviewAfter: { type: 'string', description: '可选：指定下一次复核时间（ISO）；不填按半衰期推算。' },
+      appliesTo: { type: 'object', description: '可选：修正适用范围 { models?, tools?, environment? }。', properties: { models: { type: 'array' }, tools: { type: 'array' }, environment: { type: 'string' } } },
+      reason: { type: 'string', enum: ['manual', 'review-due', 'negative-feedback', 'model-upgrade'], description: '可选：stale / retire 的原因，默认 manual。' },
+      limit: { type: 'number', description: 'due 时返回条数，默认 20（≤50）。' },
+    },
+    output: { schema: OUTPUT_SCHEMA, render: renderJson },
+    execute(args = {}) {
+      const dataDir = dataDirOf()
+      const action = String(args.action || '').trim().toLowerCase()
+      if (!REVIEW_ACTIONS.includes(action)) {
+        throw new Error(`action 只能是 ${REVIEW_ACTIONS.join(' / ')}，收到：${action || '(空)'}`)
+      }
+      if (action === 'due') {
+        const store = readStore(dataDir)
+        const limit = Math.max(1, Math.min(50, Math.trunc(Number(args.limit) || 20)))
+        const due = dueReviewRows(store, { limit })
+        const skills = listSkills(dataDir)
+          .map((skill) => ({ skill, meta: lifecycleMetaOf(skill.meta) }))
+          .filter((item) => item.meta.reviewDue || item.meta.lifecycle === 'stale')
+          .sort((left, right) => String(left.meta.reviewAfter || '').localeCompare(String(right.meta.reviewAfter || '')))
+          .slice(0, limit)
+          .map(({ skill, meta }) => ({
+            id: `skill:${skill.id}`,
+            slug: skill.id,
+            name: skill.name,
+            lifecycle: meta.lifecycle,
+            volatility: meta.volatility,
+            freshness: meta.freshness,
+            lastVerifiedAt: meta.lastVerifiedAt,
+            reviewAfter: meta.reviewAfter,
+            reviewDue: meta.reviewDue,
+          }))
+        logUsage(dataDir, { tool: 'exp_review', op: 'due', due: due.length, skills: skills.length }, usageOptions)
+        return {
+          action,
+          total: due.length + skills.length,
+          rows: due.map(({ row, meta }) => ({
+            id: row.id,
+            intent: row.intent,
+            action: row.action,
+            typeName: row.typeName,
+            lifecycle: meta.lifecycle,
+            volatility: meta.volatility,
+            freshness: meta.freshness,
+            lastVerifiedAt: meta.lastVerifiedAt,
+            reviewAfter: meta.reviewAfter,
+            reviewDue: meta.reviewDue,
+          })),
+          skills,
+        }
+      }
+      const id = String(args.id || '').trim()
+      if (id === '') throw new Error('缺少 id（经验 id 或 skill:<slug>）')
+      const note = String(args.note || '').replace(/\s+/gu, ' ').trim().slice(0, REVIEW_NOTE_LIMIT)
+      const reason = String(args.reason || '').trim()
+      if (id.startsWith('skill:')) {
+        const slug = resolveSkillId(dataDir, id.slice('skill:'.length))
+        const skill = readSkillBySlug(dataDir, slug)
+        if (skill === null) throw new Error(`没有这个技能：${slug}`)
+        if (action === 'revive' && note === '') throw new Error('revive 需要 note 说明理由')
+        const now = new Date()
+        const nowIso = now.toISOString()
+        const effectiveVolatility = normalizeVolatility(args.volatility) || skill.meta.volatility || 'perishable'
+        const patch = {
+          ...(args.volatility !== undefined ? { volatility: args.volatility } : {}),
+          ...(args.appliesTo !== undefined ? { appliesTo: args.appliesTo } : {}),
+          ...(args.reviewAfter !== undefined ? { reviewAfter: args.reviewAfter } : {}),
+          ...(note === '' ? {} : { review_note: note }),
+        }
+        if (action === 'verify') {
+          patch.lastVerifiedAt = nowIso
+          patch.reviewAfter = normalizeIsoDate(args.reviewAfter) || nextReviewAfter(now, effectiveVolatility)
+          patch.verifiedBy = 'manual'
+          patch.stale_at = null
+          patch.stale_reason = null
+        } else if (action === 'stale') {
+          patch.stale_at = nowIso
+          patch.stale_reason = reason || 'manual'
+        } else if (action === 'retire') {
+          patch.retired_at = nowIso
+          patch.retired_reason = reason || 'manual-review'
+          patch.stale_at = null
+          patch.stale_reason = null
+        } else if (action === 'revive') {
+          patch.retired_at = null
+          patch.retired_reason = null
+          patch.stale_at = null
+          patch.stale_reason = null
+          patch.lastVerifiedAt = nowIso
+          patch.verifiedBy = 'manual'
+          patch.reviewAfter = normalizeIsoDate(args.reviewAfter) || nextReviewAfter(now, effectiveVolatility)
+        }
+        const out = updateSkillMeta(dataDir, slug, patch)
+        logUsage(dataDir, { tool: 'exp_review', op: action, id, slug, volatility: effectiveVolatility }, usageOptions)
+        return { action, id, slug, commit: out.commit, ...out.lifecycle }
+      }
+      return withStoreLock(dataDir, () => {
+        const store = readStore(dataDir)
+        const out = reviewExperience(store, id, { ...args, action }, { now: new Date() })
+        if (out.ok !== true) throw new Error(out.error || '复核失败')
+        writeStore(dataDir, store)
+        logUsage(dataDir, {
+          tool: 'exp_review',
+          op: action,
+          id,
+          volatility: out.meta.volatility,
+          lifecycle: out.meta.lifecycle,
+        }, usageOptions)
+        return {
+          action,
+          id,
+          lifecycle: out.meta.lifecycle,
+          volatility: out.meta.volatility,
+          freshness: out.meta.freshness,
+          lastVerifiedAt: out.meta.lastVerifiedAt,
+          reviewAfter: out.meta.reviewAfter,
+          reviewDue: out.meta.reviewDue,
+          staleAt: out.meta.staleAt,
+          retiredAt: out.meta.retiredAt,
+        }
+      })
+    },
+  })
+
   // 失败调用也要留痕：否则「调用次数」的分母只含成功调用，使用率会被高估。
   // 成功行由各工具自己写（带业务字段）；这里只兜异常。
   // 注意：必须把宿主执行上下文 exec 原样透传（tool.execute(args, exec)），
   // 否则 exp_record/exp_recall 拿不到 agent.session.header.cwd 与 agent.id（B7）。
-  const guarded = [record, recall, feedback, consolidateTool, skillAttachTool, typeTool].map((tool) => ({
+  const guarded = [record, recall, feedback, consolidateTool, skillAttachTool, typeTool, reviewTool].map((tool) => ({
     ...tool,
     execute(args = {}, exec) {
       try {

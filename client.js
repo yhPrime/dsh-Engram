@@ -662,6 +662,33 @@ window.__ModuleLoader__.load({
       const kind = props.kind === 'primary' ? 'eng-btn eng-btn-primary' : props.kind === 'danger' ? 'eng-btn eng-btn-danger' : 'eng-btn'
       return h('button', { type: 'button', className: `${kind}${props.small ? ' eng-btn-sm' : ''}`, disabled: props.disabled, onClick: props.onClick, title: props.title }, props.children)
     }
+    /** 生命周期状态（0.20 P0）：与内核 retrieval.lifecycleOf 同一套取值。 */
+    const LIFECYCLE_LABELS = {
+      active: '有效',
+      stale: '待复核',
+      retired: '已退休',
+      superseded: '已被取代',
+      deleted: '已删除',
+    }
+    const VOLATILITY_LABELS = { stable: '稳定', semi: '半稳定', perishable: '易腐' }
+    function lifecycleStateOf(row) {
+      if (row === null || row === undefined) return 'active'
+      if (row.lifecycle !== null && typeof row.lifecycle === 'object' && typeof row.lifecycle.state === 'string') return row.lifecycle.state
+      if (typeof row.lifecycle === 'string' && row.lifecycle !== '') return row.lifecycle
+      if (typeof row.lifecycleState === 'string' && row.lifecycleState !== '') return row.lifecycleState
+      return 'active'
+    }
+    /** 行内轻量徽标：只有非 active 才显示，避免每行都挂一个「有效」噪声。 */
+    function LifecycleBadge(props) {
+      const state = props.state
+      if (state === 'active' || state === undefined || LIFECYCLE_LABELS[state] === undefined) return null
+      const tone = state === 'stale' ? 'warn' : state === 'deleted' ? 'bad' : 'muted'
+      return h(Badge, { tone }, LIFECYCLE_LABELS[state])
+    }
+    function VolatilityBadge(props) {
+      if (props.volatility !== 'perishable') return null
+      return h(Badge, { tone: 'muted' }, '易腐')
+    }
     /**
      * 悬浮说明层：挂在 <body> 下、`position: fixed` 定位。
      * 以前气泡是 `.eng-tip` 里的绝对定位子元素，面板一窄 / 一滚动就被 overflow 容器裁掉半截
@@ -1133,6 +1160,7 @@ window.__ModuleLoader__.load({
       const [searchDraft, setSearchDraft] = useState('')
       const [type, setType] = useState('')
       const [outcome, setOutcome] = useState('')
+      const [lifecycle, setLifecycle] = useState('')
       const [sort, setSort] = useState('recent')
       const [pageSize, setPageSize] = useState(50)
       const [page, setPage] = useState(0)
@@ -1145,10 +1173,11 @@ window.__ModuleLoader__.load({
         const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize), sort })
         if (type !== '') params.set('type', type)
         if (outcome !== '') params.set('outcome', outcome)
+        if (lifecycle !== '') params.set('lifecycle', lifecycle)
         return request(`/experiences?${params.toString()}`)
-      }, [type, outcome, sort, page, pageSize]))
+      }, [type, outcome, lifecycle, sort, page, pageSize]))
       // 换筛选/排序/页大小时回到第一页，避免停在越界页码。
-      useEffect(() => { setPage(0) }, [type, outcome, sort, pageSize])
+      useEffect(() => { setPage(0) }, [type, outcome, lifecycle, sort, pageSize])
       useRefreshEvent(list.reload)
       const detail = useLoad(useCallback(() => selected === null ? Promise.resolve(null) : request(`/experience?id=${encodeURIComponent(selected)}`), [selected]))
       // 窄面板下列表与详情会被压成一列：选中后把详情卡片滚进视野，否则看起来「点了没反应」。
@@ -1213,6 +1242,27 @@ window.__ModuleLoader__.load({
         await Promise.all([list.reload(), detail.reload()])
         props.onChanged()
       }
+      /** 时效复核（0.20 P0）：确认有效 / 标待复核 / 退休 / 恢复；只改时效字段，不动 G。 */
+      const review = async (action, note) => {
+        if (selected === null || sending) return
+        setSending(true)
+        setNotice('')
+        try {
+          const body = { id: selected, action }
+          if (typeof note === 'string' && note !== '') body.note = note
+          await request('/review', { method: 'POST', body })
+          await Promise.all([list.reload(), detail.reload()])
+          if (typeof props.onChanged === 'function') props.onChanged()
+          setNotice(action === 'verify' ? '已确认仍有效（刷新了复核时间）'
+            : action === 'stale' ? '已标为待复核（不会删除，也不会退休）'
+              : action === 'retire' ? '已退休（正文与历史都保留，可恢复）'
+                : '已恢复为有效')
+        } catch (error) {
+          setNotice(error && error.message ? error.message : String(error))
+        } finally {
+          setSending(false)
+        }
+      }
       const labelCatalog = useLoad(useCallback(() => request('/type', { method: 'POST', body: { action: 'labels' } }), []))
       const addLabels = async (id, tags) => {
         await request('/type', { method: 'POST', body: { action: 'label', id, labels: tags } })
@@ -1235,6 +1285,13 @@ window.__ModuleLoader__.load({
             h('option', { value: '' }, '全部类型'), types.map((item) => h('option', { key: item.id, value: item.id }, item.name))),
           h('select', { className: 'eng-select', value: outcome, onChange: (event) => setOutcome(event.target.value) },
             h('option', { value: '' }, '全部结果'), Object.keys(OUTCOMES).map((key) => h('option', { key, value: key }, OUTCOMES[key][0]))),
+          h('select', { className: 'eng-select', style: { width: 128 }, value: lifecycle, onChange: (event) => setLifecycle(event.target.value), title: '按生命周期筛选：stale 是待复核，retired/superseded 默认不在列表里' },
+            h('option', { value: '' }, '全部生命周期'),
+            h('option', { value: 'active' }, '有效'),
+            h('option', { value: 'stale' }, '待复核'),
+            h('option', { value: 'retired' }, '已退休'),
+            h('option', { value: 'superseded' }, '已被取代'),
+            h('option', { value: 'all' }, '全部（含历史）')),
           h('select', { className: 'eng-select', style: { width: 120 }, value: sort, onChange: (event) => setSort(event.target.value) },
             h('option', { value: 'recent' }, '最近'),
             h('option', { value: 'g' }, 'G'),
@@ -1251,6 +1308,8 @@ window.__ModuleLoader__.load({
               const [label, tone] = outcomeOf(row.outcome)
               return h('button', { key: row.id, type: 'button', className: 'eng-row eng-row-button', 'data-on': selected === row.id ? 'true' : 'false', onClick: () => setSelected(row.id) },
                 h(Badge, { tone }, label),
+                h(LifecycleBadge, { state: lifecycleStateOf(row) }),
+                h(VolatilityBadge, { volatility: row.volatility }),
                 h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${row.typeName || '未分类'} · ${row.action || '—'}`)),
                 h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`),
                 h('span', { className: 'eng-muted' }, fmtTime(row.lastSeenAt || row.ts)))
@@ -1262,7 +1321,7 @@ window.__ModuleLoader__.load({
               h(Button, { small: true, disabled: page <= 0, onClick: () => setPage(page - 1) }, '上一页'),
               h(Button, { small: true, disabled: page + 1 >= pages, onClick: () => setPage(page + 1) }, '下一页'))),
           h('div', { className: 'eng-card eng-detail-card', ref: detailRef },
-            h(DetailPane, { key: selected === null ? 'empty' : selected, selected, detail, send, busy: sending, types, onAssign: assign, labelOptions: (labelCatalog.data && labelCatalog.data.labels) || [], onAddLabels: addLabels, onAutoAssign: autoAssign, onClose: () => setSelected(null) }))))
+            h(DetailPane, { key: selected === null ? 'empty' : selected, selected, detail, send, busy: sending, types, onAssign: assign, labelOptions: (labelCatalog.data && labelCatalog.data.labels) || [], onAddLabels: addLabels, onAutoAssign: autoAssign, onReview: review, onClose: () => setSelected(null) }))))
     }
 
     /**
@@ -1361,6 +1420,22 @@ window.__ModuleLoader__.load({
                 row.retrievals > 0 ? h('dt', null, '主动提取') : null,
                 row.retrievals > 0 ? h('dd', null, `${row.retrievals} 次`) : null,
                 h('dt', null, '判定'), h('dd', null, row.verdict === 'pending' ? '待判定' : (row.verdict || '—')),
+                h('dt', null, '时效'), h('dd', null, [
+                  h(LifecycleBadge, { key: 'lifecycle', state: lifecycleStateOf(row) }),
+                  h('span', { key: 'volatility' }, `${VOLATILITY_LABELS[row.volatility] || row.volatility || '半稳定'}${row.freshness === undefined ? '' : ` · 新鲜度 ${fmtNumber(row.freshness)}`}`),
+                ]),
+                row.lastVerifiedAt ? h('dt', null, '最后验证') : null,
+                row.lastVerifiedAt ? h('dd', { className: 'eng-mono' }, fmtTime(row.lastVerifiedAt)) : null,
+                row.reviewAfter ? h('dt', null, '建议复核') : null,
+                row.reviewAfter ? h('dd', { className: 'eng-mono' }, `${fmtTime(row.reviewAfter)}${row.reviewDue ? '（已到期）' : ''}`) : null,
+                row.appliesTo ? h('dt', null, '适用范围') : null,
+                row.appliesTo ? h('dd', null, [].concat(
+                  Array.isArray(row.appliesTo.models) && row.appliesTo.models.length > 0 ? [`模型：${row.appliesTo.models.join('、')}`] : [],
+                  Array.isArray(row.appliesTo.tools) && row.appliesTo.tools.length > 0 ? [`工具：${row.appliesTo.tools.join('、')}`] : [],
+                  row.appliesTo.environment ? [`环境：${row.appliesTo.environment}`] : [],
+                ).join(' · ')) : null,
+                row.reviewNote ? h('dt', null, '复核记录') : null,
+                row.reviewNote ? h('dd', null, row.reviewNote) : null,
                 h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, row.id)),
               row.note ? h('div', { className: 'eng-note' }, h('div', { className: 'eng-label' }, '备注'), h('div', { className: 'eng-pre' }, row.note)) : null)
       return h('div', { className: 'eng-detail' },
@@ -1376,6 +1451,11 @@ window.__ModuleLoader__.load({
           h(Button, { small: true, disabled: busy, onClick: () => send('helped') }, '有帮助'),
           h(Button, { small: true, disabled: busy, onClick: () => send('hurt') }, '没帮上'),
           h(Button, { small: true, disabled: busy, onClick: () => send('neutral') }, '中性'),
+          typeof props.onReview === 'function' ? h('span', { style: { display: 'inline-flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' } },
+            h(Button, { small: true, disabled: busy, onClick: () => props.onReview('verify') }, '确认仍有效'),
+            h(Button, { small: true, disabled: busy, onClick: () => props.onReview('stale') }, '标待复核'),
+            h(Button, { small: true, disabled: busy, onClick: () => props.onReview('retire') }, '退休'),
+            h(Button, { small: true, disabled: busy, onClick: () => props.onReview('revive', '控制台恢复使用') }, '恢复')) : null,
           h(Button, { small: true, onClick: onClose }, '收起')))
     }
 
@@ -1669,6 +1749,7 @@ window.__ModuleLoader__.load({
       const [openMap, setOpenMap] = useState(() => readSuiteOpen())
       const [query, setQuery] = useState('')
       const [status, setStatus] = useState('')
+      const [lifecycleFilter, setLifecycleFilter] = useState('')
       const rows = skills.data ? skills.data.skills || [] : []
       const tree = useMemo(() => normalizeSkillTree(skills.data), [skills.data])
       const current = selected === null ? null : rowAtPath(rows, selected)
@@ -1692,13 +1773,14 @@ window.__ModuleLoader__.load({
       const isSimple = isGroup === false && isChild === false && isRootSkill === false
       const allRegistered = skillCount > 0 && registeredCount >= skillCount
       // 只渲染展开路径上的节点：默认收起时就是顶层节点
-      const filtering = query.trim() !== '' || status !== ''
+      const filtering = query.trim() !== '' || status !== '' || lifecycleFilter !== ''
       const visible = useMemo(() => {
         if (filtering) {
           const needle = query.trim().toLowerCase()
           return rows
             .filter((row) => {
               if (status !== '' && row.status !== status) return false
+              if (lifecycleFilter !== '' && lifecycleStateOf(row) !== lifecycleFilter) return false
               if (needle === '') return true
               const haystack = [row.name, row.description, row.path, row.id, ...(Array.isArray(row.notes) ? row.notes : [])].join(' ').toLowerCase()
               return haystack.includes(needle)
@@ -1715,7 +1797,7 @@ window.__ModuleLoader__.load({
         }
         walk(tree, 0)
         return out
-      }, [tree, openMap, filtering, rows, query, status])
+      }, [tree, openMap, filtering, rows, query, status, lifecycleFilter])
       const toggleNode = (path) => {
         setOpenMap((previous) => {
           const next = { ...previous }
@@ -1917,6 +1999,13 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'eng-muted', style: { marginBottom: 8, fontSize: 12 } }, '这个目录只用于收纳，没有 SKILL.md；注册 / 取消注册 / 忘记都会作用于整棵子树。'))
               : h('div', null,
                 h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, current === null ? '（读取中…）' : (current.description || '—')),
+                current === null ? null : h('div', { className: 'eng-muted', style: { marginBottom: 8, fontSize: 12 } },
+                  h(LifecycleBadge, { state: lifecycleStateOf(current) }),
+                  `时效：${VOLATILITY_LABELS[current.volatility] || current.volatility || '易腐'}`,
+                  current.freshness === undefined ? '' : ` · 新鲜度 ${fmtNumber(current.freshness)}`,
+                  current.lastVerifiedAt ? ` · 最后验证 ${fmtTime(current.lastVerifiedAt)}` : ' · 未登记验证时间',
+                  current.reviewAfter ? ` · 建议复核 ${fmtTime(current.reviewAfter)}${current.reviewDue ? '（已到期）' : ''}` : '',
+                  current.reviewNote ? ` · 复核记录：${current.reviewNote}` : ''),
                 isRootSkill
                   ? h('div', { className: 'eng-muted', style: { marginBottom: 8, fontSize: 12 } }, `套件：${Math.max(0, skillCount - 1)} 个子技能 · 已注册 ${registeredCount}/${skillCount}`)
                   : null,
@@ -1928,10 +2017,14 @@ window.__ModuleLoader__.load({
                     `整包：${current.packageFiles} 个文件 / ${fmtBytes(current.packageBytes)}${Array.isArray(current.packageDirs) && current.packageDirs.length > 0 ? ` · ${current.packageDirs.join('、')}` : ''}（导入时随 SKILL.md 一起复制）`)
                   : null,
                 current === null ? null : h(SkillMetaEditor, { key: current.id || pathOfCurrent, row: current, onSaved: async (message) => { await skills.reload(); props.onChanged(); setNotice(message) } }),
-                current === null ? null : h('div', { className: 'eng-actions', style: { marginBottom: 10 } },
+                current === null ? null : h('div', { className: 'eng-actions', style: { marginBottom: 10, flexWrap: 'wrap' } },
                   h(Button, { small: true, onClick: () => act(async () => { await request('/skill-feedback', { method: 'POST', body: { slug: current.id || pathOfCurrent, result: 'helped' } }); return '已记「有帮助」' }) }, '有帮助'),
                   h(Button, { small: true, onClick: () => act(async () => { await request('/skill-feedback', { method: 'POST', body: { slug: current.id || pathOfCurrent, result: 'hurt' } }); return '已记「没帮上」' }) }, '没帮上'),
-                  h(Button, { small: true, onClick: () => act(async () => { await request('/skill-feedback', { method: 'POST', body: { slug: current.id || pathOfCurrent, result: 'neutral' } }); return '已记「中性」' }) }, '中性')),
+                  h(Button, { small: true, onClick: () => act(async () => { await request('/skill-feedback', { method: 'POST', body: { slug: current.id || pathOfCurrent, result: 'neutral' } }); return '已记「中性」' }) }, '中性'),
+                  h(Button, { small: true, title: '刷新最后验证时间与建议复核时间，清掉待复核标记', onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'verify', note: '控制台确认仍有效' } }); return '已确认技能仍有效' }) }, '确认仍有效'),
+                  h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'stale', reason: 'manual' } }); return '已标为待复核（不删除）' }) }, '标待复核'),
+                  h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'retire', note: '控制台退休' } }); return '已退休（正文保留，可恢复）' }) }, '退休'),
+                  h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'revive', note: '控制台恢复使用' } }); return '已恢复技能' }) }, '恢复')),
                 h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } }, isRootSkill || isChild
                   ? (allRegistered
                     ? `已全部注册到全局（${registeredCount}/${skillCount}）：DSH 会把它们当普通技能加载，经验库不再排序/召回。`
@@ -1951,6 +2044,11 @@ window.__ModuleLoader__.load({
           h('select', { className: 'eng-select', style: { width: 130 }, value: status, onChange: (event) => setStatus(event.target.value) },
             h('option', { value: '' }, '全部状态'),
             ['solid', 'trial', 'risky', 'blocked', 'new'].map((key) => h('option', { key, value: key }, SKILL_STATES[key] ? SKILL_STATES[key][0] : key))),
+          h('select', { className: 'eng-select', style: { width: 128 }, value: lifecycleFilter, onChange: (event) => setLifecycleFilter(event.target.value), title: '按生命周期筛选技能：技能默认易腐，复核到期会变成待复核' },
+            h('option', { value: '' }, '全部生命周期'),
+            h('option', { value: 'active' }, '有效'),
+            h('option', { value: 'stale' }, '待复核'),
+            h('option', { value: 'retired' }, '已退休')),
           h('span', { className: 'eng-muted' }, filtering ? `${visible.length} 个匹配` : `共 ${rows.length} 个技能`)),
         h('div', { className: 'eng-split', 'data-open': node === null ? 'false' : 'true' },
           h('div', { className: 'eng-card' },
@@ -1998,6 +2096,8 @@ window.__ModuleLoader__.load({
                       : null),
                   h('div', { className: 'eng-actions', style: { marginTop: 6 } },
                     itemKind === 'skill' && row !== null ? h(Badge, { tone }, label) : null,
+                    itemKind === 'skill' && row !== null ? h(LifecycleBadge, { state: lifecycleStateOf(row) }) : null,
+                    itemKind === 'skill' && row !== null ? h(VolatilityBadge, { volatility: row.volatility }) : null,
                     itemKind === 'skill'
                       ? h('span', { className: 'eng-muted' }, `uses ${row !== null ? row.uses || 0 : 0} · helped ${row !== null ? row.helped || 0 : 0} · hurt ${row !== null ? row.hurt || 0 : 0}`)
                       : h('span', { className: 'eng-muted' }, `已注册 ${itemRegistered}/${itemCount}`),

@@ -546,3 +546,70 @@ body: `{ action: "login" | "repos" | "create" | "select" | "device-start" | "dev
 
 兼容性：字段只增不删；不带 `scope` 时仍返回全量节点与边，旧 client 无需改动。storeError/坏桶行为不变：HTTP 200 + `storeError`（`code: "store-unreadable"`），`total` 为 0、`truncated` 为 `false`，不 500。
 
+## 0.20.0 增量（经验/技能时效治理 P0）
+
+> 只增字段：旧字段、旧路由语义不变；`retired_at` / `superseded_by` 仍是最高优先级状态。
+
+### GET /experiences（筛选参数 + 行字段）
+
+查询参数新增（都不传＝旧行为：只给未退休、未被取代的可见行）：
+
+- `lifecycle`：`active` / `stale` / `retired` / `superseded` / `visible`（默认）/ `all`（含历史，仍不含已删除墓碑）。
+- `volatility`：`stable` / `semi` / `perishable`。
+- `due=1`：只看到期或已标 stale 的行。
+
+行新增字段：
+
+```json
+{
+  "lifecycle": { "state": "stale", "supersededBy": "", "retiredAt": "", "retiredReason": "", "deletedAt": "" },
+  "freshness": 0.42,
+  "volatility": "semi",
+  "lastVerifiedAt": "2026-06-01T…" ,
+  "reviewAfter": "2026-08-30T…",
+  "reviewDue": true,
+  "applicability": "unscoped",
+  "appliesTo": null,
+  "staleAt": "2026-10-01T…",
+  "staleReason": "review-due",
+  "reviewNote": ""
+}
+```
+
+- `lifecycle.state`：`active / stale / retired / superseded / deleted`（旧 `lifecycle` 对象字段全部保留，只加 `state`）。
+- `volatility` 缺省按 `semi` 解释（技能默认 `perishable`）；`lastVerifiedAt` 缺失时 `reviewAfter` 由 `lastSeenAt/ts + 半衰期` 推算（读时计算，不写回）。
+- `applicability`：`unscoped`（未声明/当前环境不可比）/ `match` / `partial` / `mismatch`。
+
+### POST /review
+
+时效复核，经验与技能同一入口：
+
+```json
+{ "action": "verify", "id": "ex_… 或 skill:<slug>", "note": "复核结论", "volatility": "semi", "reviewAfter": "2027-01-01T00:00:00.000Z", "appliesTo": { "models": [], "tools": [], "environment": "" }, "reason": "manual", "limit": 20 }
+```
+
+| action | 行为 |
+|---|---|
+| `due` | 只读：列出到期/待复核的经验（`rows`）与技能（`skills`）；`limit` 默认 20（≤50） |
+| `verify` | 刷新 `lastVerifiedAt` / `reviewAfter`，清 `stale_*`；不改 G/outcome |
+| `stale` | 标 `stale_at` + `stale_reason`；不删除、不退休 |
+| `retire` | 标 `retired_at`（保留正文与历史，可 `revive`） |
+| `revive` | 恢复 active，清 `stale_*` / `retired_*`；**必须带 `note` 理由**，否则 400 `reason-required` |
+
+- 成功回执：`{ action, id, lifecycle, volatility, freshness, lastVerifiedAt, reviewAfter, reviewDue, staleAt?, retiredAt? }`（技能为 `<slug>` + 同名字段）。
+- 错误：缺 id → 400 `id-required`；未知 action → 400 `bad-action`；把已取代的经验拿来复核 → 409 `not-feedbackable`；示例数据源同样支持（只改内存）。
+- 只改时效字段：`G` / `outcome` / `GOutcome` / `feedback_log` 一律不动；冷冻档、历史记录不删。
+
+### GET /skills（行字段）
+
+技能行新增（`skill.json` meta 缺字段时按默认值解释，读路径不写回）：
+
+- `lifecycle`（`active / stale / retired`）、`freshness`、`volatility`（默认 `perishable`）、`lastVerifiedAt`、`reviewAfter`、`reviewDue`、`appliesTo`、`staleAt`、`staleReason`、`reviewNote`、`retiredAt`、`retiredReason`。
+
+### POST /recall（生命周期元数据）
+
+- 每条候选新增：`lifecycle`（字符串）、`volatility`、`freshness`、`lastVerifiedAt`、`reviewAfter`、`reviewDue`、`applicability`，stale 候选另带 `lifecycle_note`；
+- 顶层：有 stale 候选时带 `lifecycleNote`；appliesTo 明确不匹配的行默认不返回（可用请求参数 `includeMismatched: true` 带出，回执顶层给 `applicabilityFiltered` 计数）；
+- 排序仍不改 `G`/`Â`：stale 只降权（×0.55）并强制排在 active 之后；`retired` / `superseded` / `deleted` 默认不召回。
+
+
