@@ -1972,6 +1972,12 @@ export function reviewExperience(store, id, input = {}, options = {}) {
   if (experience === undefined) return { ok: false, action, id: target, error: `没有这条经验：${target}` }
   if (experience.deleted_at) return { ok: false, action, id: target, error: `这条经验已删除，不能再复核：${target}` }
   if (experience.superseded_by) return { ok: false, action, id: target, error: `这条经验已被 ${experience.superseded_by} 取代，请复核新条` }
+  if (experience.retired_at && (action === 'verify' || action === 'stale')) {
+    return { ok: false, action, id: target, error: `这条经验已退休，先 revive 再复核：${target}` }
+  }
+  if (action === 'revive' && !experience.retired_at && !experience.stale_at) {
+    return { ok: false, action, id: target, error: `这条经验当前不是 retired/stale，不需要 revive：${target}` }
+  }
   const note = reviewNoteOf(input)
   const volatility = normalizeVolatility(input && input.volatility)
   const appliesTo = normalizeAppliesTo(input && input.appliesTo)
@@ -2486,8 +2492,7 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
 
   // mode / spread 必须按全部候选算完再截输出，否则 limit=1 时 verified<2 会被误判成 evidence。
   const truncated = candidates.slice(0, effectiveK)
-  // 失败步骤必须留一席：若输出里全是正回报，模型就永远看不到「上次错在哪」（2026-11-07 多步验收实测）。
-  // 补位取「最相似的负样本」；limit=1 时不动：调用方明确只要一条，不能为了留负样本把 top1 换掉。
+  // 失败步骤必须留一席：若输出里全是正回报，模型就永远看不到「上次错在哪」（2026-11-07 多步验收实测）。  // 补位取「最相似的负样本」；limit=1 时不动：调用方明确只要一条，不能为了留负样本把 top1 换掉。
   if (truncated.length >= 2 && !truncated.some((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))) {
     const negativeCandidate = [...candidates]
       .filter((item) => item.evidence.some((evidence) => (Number(evidence.G) || 0) < 0))
@@ -2498,6 +2503,7 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
   // 相关性下限（0.13.0）：用**实际展示的条**算（复核发现：用全量会把没展示的高分条算进来，weak 漏报）。
   // 0.40：同域词面重叠（「常规课 PPT」vs「研学课 PPT」0.39）也算「不够相关」；同题（0.43+）仍算相关。
   // 一条候选都没有时同样算「没有足够相关」（终验发现：空候选时 weak 是 undefined，调用方没法判）。
+  const staleCount = truncated.filter((item) => item.lifecycle === 'stale').length
   const shownSimilarity = truncated.reduce((max, item) => Math.max(max, Number(item.mean_similarity) || 0), 0)
   const topSimilarity = shownSimilarity
   weak = truncated.length === 0 || shownSimilarity < 0.4
@@ -2520,7 +2526,6 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
   const warning = allNegative
     ? '候选全是负回报：没有可推荐的做法，别照着做；建议换个做法并在做完后记录结果。'
     : null
-  const staleCount = candidates.filter((item) => item.lifecycle === 'stale').length
 
   // 最近做过的事（0.13.0，行为模拟发现）：用户说「刚才那条/这个装饰」时，候选里常被成熟条挤满；
   // 单列一段「最近相关」（按时间倒序、相似度 ≥0.25），保证当轮那条一定看得见，不挤占候选名额。

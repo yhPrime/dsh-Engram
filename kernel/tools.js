@@ -9,6 +9,7 @@ import {
   FEEDBACK_ETA,
   REVIEW_ACTIONS,
   REVIEW_NOTE_LIMIT,
+  REVIEW_REASONS,
   SYSTEM_TYPE,
   applyFeedback,
   assignType,
@@ -54,7 +55,7 @@ import { ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
-import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, facetOf, groupByFacet, saveTagOverride, validateNewTagName, validateTagSet } from './tag-registry.js'
+import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, facetOf, groupByFacet, saveTagOverride, validateNewTagName, validateTagSet } from './tag-registry.js'
 
 const OUTPUT_SCHEMA = { type: 'object', additionalProperties: true }
 // 试用技能的门槛：略高于正式匹配下限，避免把不相关技能当试用塞给模型
@@ -62,6 +63,13 @@ const TRIAL_MIN_SIMILARITY = 0.18
 
 function renderJson(_args, value) {
   return [{ type: 'text', text: JSON.stringify(value) }]
+}
+
+/** 可选时间字段：未给=null；给了但解析不了就明确报错，不能静默改走推算。 */
+function checkedIsoDate(value, field) {
+  if (value === undefined || value === null || String(value).trim() === '') return undefined
+  if (normalizeIsoDate(value) === null) throw new Error(`${field} 不是合法时间（请用 ISO，例如 2026-12-31T00:00:00.000Z）`)
+  return value
 }
 
 /**
@@ -182,7 +190,7 @@ export function buildTools(defineTool, config = {}) {
       dimensions: { type: 'array', description: '可选：能力维度（≤3 个短标签，如「布局」「语义理解」）；只存不校验。' },
       // 时效治理（0.20 P0）：全部可选；不填就是旧行为（读时按 semi 解释）。
       volatility: { type: 'string', enum: ['stable', 'semi', 'perishable'], description: '可选：易腐层。stable=偏好/硬约束，semi=判断原则（默认），perishable=具体步骤/命令/API。只影响召回降权与复核，不改 G。' },
-      appliesTo: { type: 'object', description: '可选：适用范围 { models?: string[], tools?: string[], environment?: string }；不声明=unscoped（不硬拦）。', properties: { models: { type: 'array' }, tools: { type: 'array' }, environment: { type: 'string' } } },
+      appliesTo: { type: 'object', description: '可选：适用范围 { models?: string[], tools?: string[], environment?: string }；不声明=unscoped（不硬拦）。', properties: { models: { type: 'array', items: { type: 'string' } }, tools: { type: 'array', items: { type: 'string' } }, environment: { type: 'string' } } },
       reviewAfter: { type: 'string', description: '可选：建议下次复核时间（ISO）；不填则按 lastVerifiedAt/创建时间 + 半衰期推算。' },
       reviewNote: { type: 'string', description: '可选：复核结论（≤240 字）。' },
       verdicts: { type: 'array', description: '可选：回填回执里的 pending，[{id,outcome,dimensions?}]；一次可回填多条。' },
@@ -245,6 +253,7 @@ export function buildTools(defineTool, config = {}) {
       // `context` 是「替换」而 `labels` 是「追加」，把两者合并成一个字段会改掉重记语义。
       const ctxGiven = args.context !== undefined
       const lblGiven = args.labels !== undefined
+      const reviewAfterInput = checkedIsoDate(args.reviewAfter, 'reviewAfter')
       const ctxCheck = validateTagSet(args.context)
       const lblCheck = validateTagSet(args.labels)
       const allTags = [...ctxCheck.tags, ...lblCheck.tags]
@@ -277,7 +286,7 @@ export function buildTools(defineTool, config = {}) {
         note: args.note,
         volatility: args.volatility,
         appliesTo: args.appliesTo,
-        reviewAfter: args.reviewAfter,
+        reviewAfter: reviewAfterInput,
         reviewNote: args.reviewNote,
         taskId: args.taskId,
         kind: args.kind,
@@ -287,7 +296,10 @@ export function buildTools(defineTool, config = {}) {
         stepRewards: args.stepRewards,
         expectedOutcome: args.expectedOutcome,
         expectedG: args.expectedG,
-        context: ctxGiven ? ctxCheck.tags : undefined,
+        // 显式给空数组=清空；给了非空但全部被拒=保留旧标签，避免“只写了一个实例名”把旧标签静默清空。
+        context: ctxGiven
+          ? (ctxCheck.tags.length === 0 && Array.isArray(args.context) && args.context.length > 0 ? undefined : ctxCheck.tags)
+          : undefined,
         labels: lblGiven ? lblCheck.tags : undefined,
         skillId: args.skillId,
       }
@@ -418,6 +430,16 @@ export function buildTools(defineTool, config = {}) {
       }
       const typeInfo = result.type || {}
       const sanitized = result.sanitized || {}
+      // 回执必须说实际落盘的标签：store.normalizeContext 会去重/截到 8 个，
+      // 不能把调用方传的 9 个原样报成成功。
+      const savedTags = normalizeContext(result.experience.context)
+      const overflowTags = allTags.filter((tag) => !savedTags.some((saved) => saved.toLowerCase() === tag.toLowerCase()))
+      const finalTagWarning = [
+        tagWarning,
+        overflowTags.length > 0
+          ? `标签最多保留 ${TAG_MAX_COUNT} 个，已保留：${savedTags.join('、')}；被截断/丢弃：${overflowTags.join('、')}`
+          : '',
+      ].filter(Boolean).join('；')
       const pending = config.pendingReceipt === false
         ? []
         : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item), edit: pendingEdit(item) }) }))
@@ -446,9 +468,9 @@ export function buildTools(defineTool, config = {}) {
         verdicts: verdictSummary(verdictResults),
         pending: pending.length > 0 ? pending : undefined,
         // 标签：归一后的清单 + 被丢弃的原文 + 缺面提示。模型看到 tagWarning 就能当场补一个动作标签。
-        tags: allTags.length > 0 ? allTags : undefined,
+        tags: savedTags.length > 0 ? savedTags : undefined,
         tagsRejected: rejectedTags.length > 0 ? rejectedTags.map((item) => item.value) : undefined,
-        tagWarning: tagWarning === '' ? undefined : tagWarning,
+        tagWarning: finalTagWarning === '' ? undefined : finalTagWarning,
         ...(skillResult === null ? {} : { skill: skillResult }),
         ...(skillWarning === null ? {} : { skillWarning }),
       })
@@ -491,7 +513,7 @@ export function buildTools(defineTool, config = {}) {
       cold: { type: 'boolean', description: '可选：查冷档（超出容量上限被下沉的老经验，默认不参与召回）。只读，不写盘。' },
       detail: { type: 'boolean', description: '可选：返回完整回执（含全部字段与长 note）；默认瘦身档省 token。' },
       includeMismatched: { type: 'boolean', description: '可选：appliesTo 明确不匹配当前环境的经验默认不返回；传 true 时返回并标注 applicability=mismatch。' },
-      currentEnv: { type: 'object', description: '可选：本次调用覆盖设置里的运行环境 { models?: string[]|string, tools?: string[]|string, environment?: string }；未给的字段沿用设置。', properties: { models: { type: 'array' }, tools: { type: 'array' }, environment: { type: 'string' }, model: { type: 'string' }, tool: { type: 'string' } } },
+      currentEnv: { type: 'object', description: '可选：本次调用覆盖设置里的运行环境 { models?: string[], tools?: string[], environment?: string }；未给的字段沿用设置。', properties: { models: { type: 'array', items: { type: 'string' } }, tools: { type: 'array', items: { type: 'string' } }, environment: { type: 'string' }, model: { type: 'string' }, tool: { type: 'string' } } },
       tagShadow: { type: 'boolean', description: '可选：只计算标签排序的影子对照（tagShadow 元数据：queryTags / tagTop 前 5 / 当前候选前 5 / overlapAt5），不改变 candidates 的顺序与数量；默认关闭，也可由 config.tagShadow 打开。' },
       verdicts: { type: 'array', description: '可选：顺手回填回执里的 pending，[{id,outcome,dimensions?}]。' },
     },
@@ -1136,7 +1158,7 @@ export function buildTools(defineTool, config = {}) {
       note: { type: 'string', description: '复核结论或理由（≤240 字）；revive 必填。' },
       volatility: { type: 'string', enum: ['stable', 'semi', 'perishable'], description: '可选：修正易腐层。' },
       reviewAfter: { type: 'string', description: '可选：指定下一次复核时间（ISO）；不填按半衰期推算。' },
-      appliesTo: { type: 'object', description: '可选：修正适用范围 { models?, tools?, environment? }。', properties: { models: { type: 'array' }, tools: { type: 'array' }, environment: { type: 'string' } } },
+      appliesTo: { type: 'object', description: '可选：修正适用范围 { models?, tools?, environment? }。', properties: { models: { type: 'array', items: { type: 'string' } }, tools: { type: 'array', items: { type: 'string' } }, environment: { type: 'string' } } },
       reason: { type: 'string', enum: ['manual', 'review-due', 'negative-feedback', 'model-upgrade'], description: '可选：stale / retire 的原因，默认 manual。' },
       limit: { type: 'number', description: 'due 时返回条数，默认 20（≤50）。' },
     },
@@ -1150,12 +1172,13 @@ export function buildTools(defineTool, config = {}) {
       if (action === 'due') {
         const store = readStore(dataDir)
         const limit = Math.max(1, Math.min(50, Math.trunc(Number(args.limit) || 20)))
-        const due = dueReviewRows(store, { limit })
-        const skills = listSkills(dataDir)
+        const dueAll = dueReviewRows(store, { limit: 50 })
+        const skillsAll = listSkills(dataDir)
           .map((skill) => ({ skill, meta: lifecycleMetaOf(skill.meta) }))
           .filter((item) => item.meta.reviewDue || item.meta.lifecycle === 'stale')
           .sort((left, right) => String(left.meta.reviewAfter || '').localeCompare(String(right.meta.reviewAfter || '')))
-          .slice(0, limit)
+        const due = dueAll.slice(0, limit)
+        const skills = skillsAll.slice(0, Math.max(0, limit - due.length))
           .map(({ skill, meta }) => ({
             id: `skill:${skill.id}`,
             slug: skill.id,
@@ -1190,32 +1213,36 @@ export function buildTools(defineTool, config = {}) {
       if (id === '') throw new Error('缺少 id（经验 id 或 skill:<slug>）')
       const note = String(args.note || '').replace(/\s+/gu, ' ').trim().slice(0, REVIEW_NOTE_LIMIT)
       const reason = String(args.reason || '').trim()
+      const reviewAfterInput = checkedIsoDate(args.reviewAfter, 'reviewAfter')
       if (id.startsWith('skill:')) {
         const slug = resolveSkillId(dataDir, id.slice('skill:'.length))
         const skill = readSkillBySlug(dataDir, slug)
         if (skill === null) throw new Error(`没有这个技能：${slug}`)
+        if (skill.meta.retired_at && (action === 'verify' || action === 'stale')) throw new Error('技能已退休，先 revive 再复核')
+        if (action === 'revive' && !skill.meta.retired_at && !skill.meta.stale_at) throw new Error('技能当前不是 retired/stale，不需要 revive')
         if (action === 'revive' && note === '') throw new Error('revive 需要 note 说明理由')
+        const effectiveReason = REVIEW_REASONS.includes(reason) ? reason : 'manual'
         const now = new Date()
         const nowIso = now.toISOString()
         const effectiveVolatility = normalizeVolatility(args.volatility) || skill.meta.volatility || 'perishable'
         const patch = {
           ...(args.volatility !== undefined ? { volatility: args.volatility } : {}),
           ...(args.appliesTo !== undefined ? { appliesTo: args.appliesTo } : {}),
-          ...(args.reviewAfter !== undefined ? { reviewAfter: args.reviewAfter } : {}),
+          ...(reviewAfterInput !== undefined ? { reviewAfter: reviewAfterInput } : {}),
           ...(note === '' ? {} : { review_note: note }),
         }
         if (action === 'verify') {
           patch.lastVerifiedAt = nowIso
-          patch.reviewAfter = normalizeIsoDate(args.reviewAfter) || nextReviewAfter(now, effectiveVolatility)
+          patch.reviewAfter = reviewAfterInput || nextReviewAfter(now, effectiveVolatility)
           patch.verifiedBy = 'manual'
           patch.stale_at = null
           patch.stale_reason = null
         } else if (action === 'stale') {
           patch.stale_at = nowIso
-          patch.stale_reason = reason || 'manual'
+          patch.stale_reason = effectiveReason
         } else if (action === 'retire') {
           patch.retired_at = nowIso
-          patch.retired_reason = reason || 'manual-review'
+          patch.retired_reason = effectiveReason
           patch.stale_at = null
           patch.stale_reason = null
         } else if (action === 'revive') {
@@ -1225,7 +1252,7 @@ export function buildTools(defineTool, config = {}) {
           patch.stale_reason = null
           patch.lastVerifiedAt = nowIso
           patch.verifiedBy = 'manual'
-          patch.reviewAfter = normalizeIsoDate(args.reviewAfter) || nextReviewAfter(now, effectiveVolatility)
+          patch.reviewAfter = reviewAfterInput || nextReviewAfter(now, effectiveVolatility)
         }
         const out = updateSkillMeta(dataDir, slug, patch)
         logUsage(dataDir, { tool: 'exp_review', op: action, id, slug, volatility: effectiveVolatility }, usageOptions)

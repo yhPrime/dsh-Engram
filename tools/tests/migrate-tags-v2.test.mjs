@@ -324,7 +324,10 @@ check('CLI：--json 输出可解析、退出码 0；坏参数退出码 2（进�
 check('parseArgs：各种写法', () => {
   const ok = parseArgs(['--apply', '--unknown=drop', '--limit=5', '--json', '--data=D:/x/.exp'])
   assert.deepEqual(ok.options, { dataDir: 'D:/x/.exp', apply: true, unknown: 'drop', limit: 5, json: true, quiet: false })
-  assert.equal(parseArgs(['--data']).error, '--data 需要目录参数（写成 --data=<dir>）')
+  const spaced = parseArgs(['--data', 'D:/x/.exp', '--quiet'])
+  assert.deepEqual(spaced.options, { dataDir: 'D:/x/.exp', apply: false, unknown: 'keep', limit: 20, json: false, quiet: true })
+  assert.match(parseArgs(['--data']).error, /--data 需要目录参数/)
+  assert.match(parseArgs(['--data', '--apply']).error, /--data 需要目录参数/)
   assert.match(parseArgs(['--nope']).error, /不认识的参数/)
   assert.equal(parseArgs(['--help']).help, true)
 })
