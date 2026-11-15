@@ -76,7 +76,7 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.ok(client.includes('function drawPolyhedron('), '没有线框多面体绘制')
   assert.ok(client.includes('entry.spinAngle = store.t'), '多面体没有自旋角')
   assert.ok(client.includes('const parentMap = new Map()'), '没有父子关系')
-  assert.ok(client.includes('entry.x = parent.baseX + dx * Math.cos(angle)'), '子节点没有随父旋转')
+  assert.ok(client.includes('entry.x = pivotX + dx * Math.cos(angle)'), '子节点没有随父旋转')
   assert.ok(client.includes('baseWidth * 3.4'), '线框没有两遍发光')
   assert.equal(client.includes('shadowBlur = options.glow'), false, '还在逐边开 shadowBlur')
   assert.ok(client.includes('const GRAPH_POLY_BUDGET = 80'), '没有多面体帧预算')
@@ -152,7 +152,7 @@ check('整体横向旋转（yaw 递增，星球从左往右）', () => {
 check('小经验绕分类节点公转', () => {
   assert.ok(client.includes("entry.node.kind === 'experience'"), '经验没有单独公转')
   assert.ok(client.includes('store.t * (entry.orbitSpeed || 0.24)'), '经验没有按自身重力速度公转')
-  assert.ok(client.includes('parent.baseX + dx * Math.cos(angle)'), '经验没有绕父节点')
+  assert.ok(client.includes('entry.x = pivotX + dx * Math.cos(angle)'), '经验没有绕父节点')
   assert.ok(client.includes('0.16 + 0.30 * Math.pow'), '轨速没有按权重变化')
 })
 
@@ -231,6 +231,12 @@ check('拖拽惯性 + 空闲呼吸（不是匀速转盘）', () => {
   assert.ok(client.includes('cam.velYaw'), '没有拖拽角速度')
   assert.ok(client.includes('Math.exp(-dt / 0.22)'), '惯性没有衰减')
   assert.ok(client.includes('store.viewYaw = Math.sin(store.t * 0.9)'), '没有空闲呼吸')
+})
+
+check('差速旋转 + 深度视差（类型主星、经验云不同步）', () => {
+  assert.ok(client.includes('store.t * 0.018'), '类型主星没有慢速漂移')
+  assert.ok(client.includes('const pivotX = parent.node.kind === \'type\' ? parent.x : parent.baseX'), '经验云没跟主星当前位置')
+  assert.ok(client.includes('const parallax = Math.sin(time * 0.55 + entry.phase)'), '没有深度视差')
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

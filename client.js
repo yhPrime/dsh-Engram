@@ -3968,7 +3968,8 @@ window.__ModuleLoader__.load({
           const z2 = wy * sp + z1 * cp
           const depth = cam.dist + z2
           const f = FOCAL / Math.max(180, depth)
-          return { x: width / 2 + x1 * f - cam.panX, y: height / 2 + y1 * f - cam.panY, f, depth }
+          const parallax = Math.sin(time * 0.55 + entry.phase) * 9 * Math.min(0.55, Math.abs(z2) / Math.max(300, cam.dist))
+          return { x: width / 2 + x1 * f - cam.panX + parallax, y: height / 2 + y1 * f - cam.panY, f, depth }
         }
         const sync = (data) => {
           const positions = layoutGraph(data)
@@ -4298,17 +4299,30 @@ window.__ModuleLoader__.load({
             entry.alpha += (entry.targetAlpha - entry.alpha) * Math.min(1, dt * 4)
             entry.r += (radiusOf(entry.node, entry.currentWeight) - entry.r) * Math.min(1, dt * 6)
           }
+          // 分类主星本身用更慢的角速度绕根漂移；经验云跟着主星当前位置走，
+          // 这样主星、经验云、技能带不是同一块板在转。
+          for (const entry of store.nodes.values()) {
+            if (entry.node.kind !== 'type') continue
+            const angle = store.t * 0.018 + (entry.phase || 0)
+            entry.x = entry.baseX * Math.cos(angle) - entry.baseZ * Math.sin(angle)
+            entry.y = entry.baseY
+            entry.z = entry.baseX * Math.sin(angle) + entry.baseZ * Math.cos(angle)
+          }
           for (const entry of store.nodes.values()) {
             const parent = entry.parentId ? store.nodes.get(entry.parentId) : null
-            if (parent && parent !== entry) {
+            if (entry.node.kind === 'type') {
+              // 上面第一遍已经算过主星漂移。
+            } else if (parent && parent !== entry) {
               // 小经验像小星星一样绕分类节点公转；技能仍随套件的自旋走。
               const angle = entry.node.kind === 'experience'
                 ? store.t * (entry.orbitSpeed || 0.24)
                 : (parent.spinAngle || 0)
               const dx = entry.baseX - parent.baseX
               const dz = entry.baseZ - parent.baseZ
-              entry.x = parent.baseX + dx * Math.cos(angle) - dz * Math.sin(angle)
-              entry.z = parent.baseZ + dx * Math.sin(angle) + dz * Math.cos(angle)
+              const pivotX = parent.node.kind === 'type' ? parent.x : parent.baseX
+              const pivotZ = parent.node.kind === 'type' ? parent.z : parent.baseZ
+              entry.x = pivotX + dx * Math.cos(angle) - dz * Math.sin(angle)
+              entry.z = pivotZ + dx * Math.sin(angle) + dz * Math.cos(angle)
               entry.y = entry.baseY
             } else {
               entry.x = entry.baseX
