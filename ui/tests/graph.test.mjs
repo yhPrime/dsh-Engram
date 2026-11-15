@@ -239,5 +239,11 @@ check('差速旋转 + 深度视差（类型主星、经验云不同步）', () =
   assert.ok(client.includes('const parallax = Math.sin(time * 0.55 + entry.phase)'), '没有深度视差')
 })
 
+check('关系图设置可隐藏同标签连线', () => {
+  assert.ok(client.includes('eng:graphTagEdges'), '没有持久化开关')
+  assert.ok(client.includes("edge.kind !== 'label'"), '没有过滤 label 边')
+  assert.ok(client.includes('隐藏同标签连线'), '设置里没有按钮')
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exitCode = failed > 0 ? 1 : 0
