@@ -222,5 +222,10 @@ check('关系图滚轮以鼠标位置为缩放锚点（不是默认缩向中心�
   assert.ok(client.includes('cam.dist = next'), '没有应用缩放距离')
 })
 
+check('同标签经验边可见（不是几乎透明的 0.08 alpha）', () => {
+  assert.ok(client.includes('(0.16 + strength * 0.9) * near'), 'label 边没有可见基线')
+  assert.ok(client.includes("isLabelEdge ? [3, 5]"), 'label 边没有可读虚线')
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exitCode = failed > 0 ? 1 : 0
