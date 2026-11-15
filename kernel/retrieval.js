@@ -50,8 +50,10 @@ export function normalizeVolatility(value) {
 
 /** 归一化 ISO 时间：非法/空返回 null（不把猜测写成时间）。 */
 export function normalizeIsoDate(value) {
-  if (value === undefined || value === null || String(value).trim() === '') return null
-  const time = Date.parse(String(value))
+  if (value === undefined || value === null) return null
+  const text = String(value).trim()
+  if (text === '') return null
+  const time = Date.parse(text)
   return Number.isFinite(time) ? new Date(time).toISOString() : null
 }
 
