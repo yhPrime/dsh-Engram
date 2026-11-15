@@ -34,7 +34,10 @@ node tools/blackbox/blackbox-0206.mjs --keep
 
 输出记号：`ok` = 通过；`RED` = 已知产品 BUG 的红用例（断言的是**正确行为**）；`FAIL` = 契约回归。
 
-## 覆盖的检查（31 项）
+## 覆盖的检查（36 项 = 33 契约 + 3 个 BUG 用例）
+
+> 第二轮（2026-11-15，main `d3b7c22`）：**33/33 契约通过、3 个 BUG 用例全部转绿（0 红）**，
+> `--strict` 也退出 0。新增 C7/C8（旧库别名+自由标签）、D7（设置换根）、E7（坏 manifest 且无 buckets）。
 
 | 分组 | ID | 检查 |
 |---|---|---|
@@ -58,20 +61,27 @@ node tools/blackbox/blackbox-0206.mjs --keep
 | | C4b | 查询侧归一已生效：旧名/新名召回命中一致 |
 | | C5 | 读旧库不改盘（文件一字不变） |
 | | C6 | 升级后继续记录，旧数据不丢（2→3 条） |
+| | C7 | 旧库「别名 + 自由标签」混用：别名归一成 DSH插件/智能体平台，自由标签（偶发词/项目甲）原样保留 |
+| | C8 | 自由标签进词表规则：用 2 次的落 `other` 组可复用，只用 1 次的不进词表 |
 | D 页面契约 | D1 | `/settings` 有 dataDir / spec.ui（graphPalette、graphSurface） |
 | | D2 | 有数据时 `/types` 每条都有数字 count；未分类/显式类型条数正确 |
 | | D3 | `/graph` 结构（nodes/edges/byKind/total），边只有 root/type/label 三类 |
 | | D4 | 客户端产物含 `eng:graphTagEdges`、`eng:graphPalette`、`eng:density`（图开关是 localStorage） |
 | | D5 | 未知路由 404、错方法 405，错误体有 code |
 | | D6 | 连续两次 `/state` totals 一致（刷新不漂） |
+| | D7 | 设置换根：新根是空库、写入落到新根，切回原根数据还在且不串库 |
 | E 空态/坏数据 | E1 | 空库：`/state` 200、`/experiences` 空但有 notice、`/graph` 不崩 |
-| | **E2** | **坏 manifest 必须报错**（红：被当空库） |
-| | E3 | 缺分片（声明 3 实 0）→ `store-unreadable` + notice（对照组，绿） |
+| | **E2** | **坏 manifest 必须报错**（第一轮红，0c8f60c 已修） |
+| | E3 | 缺分片（声明 3 实 0）→ `store-unreadable` + notice（对照组） |
 | | E4 | 不可创建的数据根：`/record` 明确失败并带 code |
 | | E5 | 坏库下 `/validate` 结构正常（有 problems 数组，不崩） |
-| | **E6** | **空库 `/types` 也应带数字 count**（红） |
+| | E6 | 空库 `/types` 也带数字 count（第一轮红，0c8f60c 已修） |
+| | E7 | 坏 manifest **且没有 buckets 目录**：列表/图都给 storeError+notice，不说成「没有找到经验库文件」 |
 
-## 已知产品 BUG（红用例，未修，不归本分支改）
+## 第一轮发现的 3 个 BUG（`0c8f60c` 已修，第二轮全部转绿）
+
+> 复验结论（2026-11-15，main `d3b7c22`）：C4 / E2 / E6 三条红用例现在都通过；E7（坏 manifest 且无 buckets）
+> 与 C7/C8（别名 + 自由标签）是第二轮补的真实路径，也全绿。**连续两轮无新 BUG。**
 
 ### C4 旧标签读时不归一：同一标签在界面上有两个名字
 
