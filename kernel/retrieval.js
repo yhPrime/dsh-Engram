@@ -59,7 +59,10 @@ export function normalizeIsoDate(value) {
 export function normalizeAppliesTo(value) {
   if (value === null || value === undefined) return null
   const raw = typeof value === 'object' && !Array.isArray(value) ? value : {}
-  const listOf = (input) => (Array.isArray(input) ? input.map((item) => String(item).trim()).filter((item) => item !== '').slice(0, 12) : [])
+  const listOf = (input) => {
+    const raw = Array.isArray(input) ? input : (typeof input === 'string' && input.trim() !== '' ? [input] : [])
+    return raw.map((item) => String(item).trim()).filter((item) => item !== '').slice(0, 12)
+  }
   const models = listOf(raw.models)
   const tools = listOf(raw.tools)
   const environment = String(raw.environment === undefined || raw.environment === null ? '' : raw.environment).trim().slice(0, 120)

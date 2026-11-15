@@ -78,6 +78,11 @@ export function planRowOf(row, options = {}) {
   const unknown = options.unknown === 'drop' ? 'drop' : 'keep'
   const raw = row === null || row === undefined ? undefined : row.context
   if (raw === undefined || raw === null) return null // 没有标签字段：不碰
+  // 结构化 context（对象/数字/布尔）不能被 String() 成 "[object Object]"。
+  // 迁移只处理字符串或字符串数组；遇到其它形状直接隔离并拒绝写盘。
+  if (!Array.isArray(raw) && typeof raw !== 'string') {
+    return { before: [], after: [], changed: false, shapeUnsupported: true, shapeFixed: false, renames: [], invalid: [], dropped: [], keptInvalid: [], deduped: 0, overflow: 0 }
+  }
   const before = Array.isArray(raw) ? raw.slice() : [raw]
   const shapeFixed = !Array.isArray(raw)
   const tags = []
@@ -159,6 +164,15 @@ export function backupDataDir(dataDir) {
   return finalTarget
 }
 
+/** 写前预检：数据根和每个分片都可写，避免写到一半才 EPERM 留下部分迁移。 */
+function assertWritableLayout(dataDir, manifest) {
+  fs.accessSync(dataDir, fs.constants.W_OK)
+  for (const bucket of Array.isArray(manifest.buckets) ? manifest.buckets : []) {
+    const file = path.join(dataDir, String(bucket.file || ''))
+    if (fs.existsSync(file)) fs.accessSync(file, fs.constants.W_OK)
+  }
+}
+
 /** 汇总一个计划的统计（纯函数）。 */
 function summarizePlans(plans, options = {}) {
   const renames = new Map()
@@ -171,11 +185,16 @@ function summarizePlans(plans, options = {}) {
   let deduped = 0
   let overflow = 0
   let shapeFixed = 0
+  let shapeUnsupported = 0
   let missingObject = 0
   let missingAction = 0
   const changes = []
   for (const { row, plan } of plans) {
     if (plan === null) continue
+    if (plan.shapeUnsupported) {
+      shapeUnsupported += 1
+      continue
+    }
     tagsBefore += plan.before.length
     tagsAfter += plan.after.length
     deduped += plan.deduped
@@ -204,6 +223,7 @@ function summarizePlans(plans, options = {}) {
     deduped,
     overflow,
     shapeFixed,
+    shapeUnsupported,
     facetGaps: { missingObject, missingAction },
     renames: [...renames.entries()].map(([pair, count]) => {
       const [from, to] = pair.split(' → ')
@@ -273,6 +293,9 @@ export function runMigration(options = {}) {
     declaredCount: loaded.declaredCount,
   }
   const base = { ...report, ok: true, totals, counts: summary, changes: summary.changes, changesTotal: summary.changesTotal }
+  if (summary.shapeUnsupported > 0) {
+    return { ...base, ok: false, applied: false, error: `发现 ${summary.shapeUnsupported} 条 context 不是字符串数组；为避免把结构化数据写成 "[object Object]"，拒绝写盘` }
+  }
   if (summary.changedRows === 0) {
     // 幂等：没有可改的就什么都不写（连备份也不需要）。
     return { ...base, applied: false, note: '没有需要变更的标签（幂等）' }
@@ -307,7 +330,16 @@ export function runMigration(options = {}) {
     // 只改 context，其余字段原样带过去（浅拷贝 + 只覆盖 context）。
     return { ...row, context: plan.after }
   })
-  writeStore(dataDir, { version: fresh.manifest.version, types: fresh.manifest.types, experiences: nextRows })
+  try {
+    assertWritableLayout(dataDir, fresh.manifest)
+  } catch (error) {
+    return { ...base, ok: false, applied: false, backup, partial: false, error: `写盘前检查失败（未写盘）：${error && error.message ? error.message : String(error)}；备份：${backup}` }
+  }
+  try {
+    writeStore(dataDir, { version: fresh.manifest.version, types: fresh.manifest.types, experiences: nextRows })
+  } catch (error) {
+    return { ...base, ok: false, applied: false, backup, partial: true, error: `写盘中途失败（可能部分写入）：${error && error.message ? error.message : String(error)}；备份：${backup}` }
+  }
   // 写后复算：仍然有变更 = 规则不幂等，必须报错（不能装作成功）。
   const after = summarizePlans(readShardsReadOnly(dataDir).rows.map((row) => ({ row, plan: planRowOf(row, { unknown }) })), { limit: 0 })
   return {
@@ -348,6 +380,7 @@ export function formatReport(report) {
   if (counts.deduped > 0) lines.push(`去重：${counts.deduped} 个重复标签`)
   if (counts.overflow > 0) lines.push(`超上限（>${TAG_MAX_COUNT}）被截：${counts.overflow} 个`)
   if (counts.shapeFixed > 0) lines.push(`结构修正（context 不是数组）：${counts.shapeFixed} 条`)
+  if (counts.shapeUnsupported > 0) lines.push(`结构不支持（context 不是字符串数组，拒绝写盘）：${counts.shapeUnsupported} 条`)
   lines.push(`面缺口（迁移不补标签）：缺对象 ${counts.facetGaps.missingObject} 条 / 缺动作 ${counts.facetGaps.missingAction} 条`)
   if (report.changesTotal > 0) {
     lines.push(`明细（前 ${report.changes.length} / 共 ${report.changesTotal} 条）：`)
