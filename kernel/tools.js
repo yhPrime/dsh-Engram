@@ -261,20 +261,7 @@ export function buildTools(defineTool, config = {}) {
       const lblCheck = validateTagSet(args.labels)
       const allTags = [...ctxCheck.tags, ...lblCheck.tags]
         .filter((name, index, list) => list.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === index)
-      const tagFacets = groupByFacet(allTags)
-      // labels 是追加语义：只追加一个动作标签时，旧 context 里可能已经有对象标签；
-      // 这里不做跨行推断，避免对「补一个动作」误报缺少对象。
-      const missingFacets = lblGiven && !ctxGiven
-        ? []
-        : ['object', 'action'].filter((facet) => tagFacets[facet].length === 0)
       const rejectedTags = [...ctxCheck.rejected, ...lblCheck.rejected]
-      // 没传标签的旧调用方不回 tagWarning（新增提示不能变成噪音）；传了才要求「对象 + 动作」。
-      const tagWarning = (ctxGiven || lblGiven)
-        ? [
-          ...missingFacets.map((facet) => TAG_FACET_HINTS[facet]),
-          ...rejectedTags.map((item) => `已忽略「${item.value}」：${item.reason}`),
-        ].filter(Boolean).join('；')
-        : ''
       // 写入口的入参/选项：fast / slow 两条路径共用（保证语义只在一处定义）。
       const upsertInput = {
         intent: args.intent,
@@ -440,13 +427,18 @@ export function buildTools(defineTool, config = {}) {
       // 回执必须说实际落盘的标签：store.normalizeContext 会去重/截到 8 个，
       // 不能把调用方传的 9 个原样报成成功。
       const savedTags = normalizeContext(result.experience.context)
+      const savedFacets = groupByFacet(savedTags)
+      const savedMissingFacets = ['object', 'action'].filter((facet) => savedFacets[facet].length === 0)
       const overflowTags = allTags.filter((tag) => !savedTags.some((saved) => saved.toLowerCase() === tag.toLowerCase()))
-      const finalTagWarning = [
-        tagWarning,
-        overflowTags.length > 0
-          ? `标签最多保留 ${TAG_MAX_COUNT} 个，已保留：${savedTags.join('、')}；被截断/丢弃：${overflowTags.join('、')}`
-          : '',
-      ].filter(Boolean).join('；')
+      const finalTagWarning = (ctxGiven || lblGiven)
+        ? [
+          ...savedMissingFacets.map((facet) => TAG_FACET_HINTS[facet]),
+          ...rejectedTags.map((item) => `已忽略「${item.value}」：${item.reason}`),
+          overflowTags.length > 0
+            ? `标签最多保留 ${TAG_MAX_COUNT} 个，已保留：${savedTags.join('、')}；被截断/丢弃：${overflowTags.join('、')}`
+            : '',
+        ].filter(Boolean).join('；')
+        : ''
       const pending = config.pendingReceipt === false
         ? []
         : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item), edit: pendingEdit(item) }) }))
