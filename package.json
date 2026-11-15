@@ -44,7 +44,8 @@
     "RELEASES.md",
     "LICENSE",
     "THIRD-PARTY-NOTICES.md",
-    "ui/icons-gallery.js"
+    "ui/icons-gallery.js",
+    "tools/migrate-tags-v2.mjs"
   ],
   "icon": "./icon.svg",
   "dsh": {

@@ -50,5 +50,11 @@ check('ui 发布清单覆盖全部 ui/*.js', () => {
   assert.deepEqual(missing, [], `发布清单漏了 ui 文件：${missing.join(', ')}`)
 })
 
+check('运维迁移工具随包发布', () => {
+  assert.ok(builder.includes("tools', 'migrate-tags-v2.mjs'"), 'build-release 没复制迁移工具')
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  assert.ok(pkg.files.includes('tools/migrate-tags-v2.mjs'), 'package.files 没包含迁移工具')
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exitCode = failed > 0 ? 1 : 0

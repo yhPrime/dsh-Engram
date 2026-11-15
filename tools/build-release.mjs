@@ -62,6 +62,8 @@ for (const file of KERNEL_FILES) copyFile(path.join(devRoot, 'kernel', file), pa
 for (const file of UI_FILES) copyFile(path.join(devRoot, 'ui', file), path.join(releaseRoot, 'ui', file))
 copyDir(path.join(devRoot, 'ui', 'locale'), path.join(releaseRoot, 'ui', 'locale'))
 copyFile(path.join(devRoot, 'ui', 'API.md'), path.join(releaseRoot, 'ui', 'API.md'))
+// 运维工具：安装包里也能直接跑标签迁移（默认 dry-run）
+copyFile(path.join(devRoot, 'tools', 'migrate-tags-v2.mjs'), path.join(releaseRoot, 'tools', 'migrate-tags-v2.mjs'))
 
 // 清单：沿用开发仓的 exports / dsh 声明，只换版本与发布用字段
 const devPkg = JSON.parse(fs.readFileSync(path.join(devRoot, 'package.json'), 'utf8'))
