@@ -65,7 +65,9 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
   assert.ok(client.includes("kind === 'skill'") && client.includes('radius * 1.18'), '技能不是菱形')
   assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
   assert.ok(client.includes('const vignette = ctx.createRadialGradient'), '没有暗角')
-  assert.ok(client.includes('(1 - Math.pow(weight, 0.65)) * 34'), '经验没按权重分层')
+  assert.ok(client.includes('(1 - Math.pow(weight, 0.65)) * 36'), '经验没按权重分层')
+  assert.ok(client.includes('const cloud = 82 + Math.min(60, Math.sqrt(Math.max(1, list.length)) * 8)'), '经验云没有随数量扩壳')
+  assert.ok(client.includes('const rr = cloud + (1 - Math.pow(weight, 0.65)) * 36'), '经验云没有离分类主星留出间距')
 })
 
 check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父转', () => {
@@ -156,7 +158,7 @@ check('小经验绕分类节点公转', () => {
 
 check('经验重力：权重越近、避开两极但不满赤道', () => {
   assert.ok(client.includes("const y = list.length === 1 ? 0.18 : 0.55 - (index / (list.length - 1)) * 1.1"), '纬度还覆盖两极或全赤道')
-  assert.ok(client.includes('const rr = 22 + (1 - Math.pow(weight, 0.65)) * 34'), '轨道半径没有按权重')
+  assert.ok(client.includes('const rr = cloud + (1 - Math.pow(weight, 0.65)) * 36'), '轨道半径没有按权重')
 })
 
 check('默认从北极侧约 15° 俯瞰，所有星球略离两极', () => {
