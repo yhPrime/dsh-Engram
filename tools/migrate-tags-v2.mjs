@@ -167,6 +167,8 @@ export function backupDataDir(dataDir) {
 /** 写前预检：数据根和每个分片都可写，避免写到一半才 EPERM 留下部分迁移。 */
 function assertWritableLayout(dataDir, manifest) {
   fs.accessSync(dataDir, fs.constants.W_OK)
+  const manifestFile = path.join(dataDir, 'manifest.json')
+  if (fs.existsSync(manifestFile)) fs.accessSync(manifestFile, fs.constants.W_OK)
   for (const bucket of Array.isArray(manifest.buckets) ? manifest.buckets : []) {
     const file = path.join(dataDir, String(bucket.file || ''))
     if (fs.existsSync(file)) fs.accessSync(file, fs.constants.W_OK)
@@ -186,6 +188,7 @@ function summarizePlans(plans, options = {}) {
   let overflow = 0
   let shapeFixed = 0
   let shapeUnsupported = 0
+  const shapeUnsupportedRows = []
   let missingObject = 0
   let missingAction = 0
   const changes = []
@@ -193,6 +196,7 @@ function summarizePlans(plans, options = {}) {
     if (plan === null) continue
     if (plan.shapeUnsupported) {
       shapeUnsupported += 1
+      shapeUnsupportedRows.push({ id: String(row && row.id || ''), reason: 'context 不是字符串数组' })
       continue
     }
     tagsBefore += plan.before.length
@@ -224,6 +228,7 @@ function summarizePlans(plans, options = {}) {
     overflow,
     shapeFixed,
     shapeUnsupported,
+    shapeUnsupportedRows,
     facetGaps: { missingObject, missingAction },
     renames: [...renames.entries()].map(([pair, count]) => {
       const [from, to] = pair.split(' → ')
@@ -294,7 +299,8 @@ export function runMigration(options = {}) {
   }
   const base = { ...report, ok: true, totals, counts: summary, changes: summary.changes, changesTotal: summary.changesTotal }
   if (summary.shapeUnsupported > 0) {
-    return { ...base, ok: false, applied: false, error: `发现 ${summary.shapeUnsupported} 条 context 不是字符串数组；为避免把结构化数据写成 "[object Object]"，拒绝写盘` }
+    const ids = summary.shapeUnsupportedRows.slice(0, 5).map((item) => item.id).filter(Boolean).join(', ')
+    return { ...base, ok: false, applied: false, error: `发现 ${summary.shapeUnsupported} 条 context 不是字符串数组；为避免把结构化数据写成 "[object Object]"，拒绝写盘${ids === '' ? '' : `（前几条：${ids}）`}` }
   }
   if (summary.changedRows === 0) {
     // 幂等：没有可改的就什么都不写（连备份也不需要）。
@@ -359,6 +365,10 @@ export function formatReport(report) {
   lines.push(`数据目录：${report.dataDir}`)
   if (!report.ok) {
     lines.push(`失败：${report.error}`)
+    if (report.counts) {
+      lines.push(`变更 ${report.counts.changedRows} 条；结构不支持 ${report.counts.shapeUnsupported || 0} 条`)
+      for (const item of (report.counts.shapeUnsupportedRows || []).slice(0, 5)) lines.push(`  ${item.id}  ${item.reason}`)
+    }
     return lines.join('\n')
   }
   const totals = report.totals || {}

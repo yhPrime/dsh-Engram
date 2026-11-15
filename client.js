@@ -1475,6 +1475,7 @@ window.__ModuleLoader__.load({
         life.retiredAt ? `退休 ${fmtTime(life.retiredAt)}` : '',
         life.deletedAt ? `删除 ${fmtTime(life.deletedAt)}` : '',
       ].filter((item) => item !== '')
+      const reviewState = lifecycleStateOf(row)
       const events = Array.isArray(data.history) ? data.history : []
       const feedbackLog = Array.isArray(data.feedbackLog) ? data.feedbackLog : []
       const types = Array.isArray(props.types) ? props.types.filter((item) => item && item.system !== true) : []
@@ -1601,11 +1602,13 @@ window.__ModuleLoader__.load({
           h(Button, { small: true, disabled: busy, onClick: () => send('helped') }, '有帮助'),
           h(Button, { small: true, disabled: busy, onClick: () => send('hurt') }, '没帮上'),
           h(Button, { small: true, disabled: busy, onClick: () => send('neutral') }, '中性'),
-          typeof props.onReview === 'function' ? h('span', { style: { display: 'inline-flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' } },
-            h(Button, { small: true, disabled: busy, onClick: () => props.onReview('verify') }, '确认仍有效'),
-            h(Button, { small: true, disabled: busy, onClick: () => props.onReview('stale') }, '标待复核'),
-            h(Button, { small: true, disabled: busy, onClick: () => props.onReview('retire') }, '退休'),
-            h(Button, { small: true, disabled: busy, onClick: () => props.onReview('revive', '控制台恢复使用') }, '恢复')) : null,
+          typeof props.onReview === 'function' && (reviewState === 'active' || reviewState === 'stale' || reviewState === 'retired') ? (
+            h('span', { style: { display: 'inline-flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' } },
+              reviewState !== 'retired' ? h(Button, { small: true, disabled: busy, onClick: () => props.onReview('verify') }, '确认仍有效') : null,
+              reviewState === 'active' ? h(Button, { small: true, disabled: busy, onClick: () => props.onReview('stale') }, '标待复核') : null,
+              reviewState !== 'retired' ? h(Button, { small: true, disabled: busy, onClick: () => props.onReview('retire') }, '退休') : null,
+              reviewState !== 'active' ? h(Button, { small: true, disabled: busy, onClick: () => props.onReview('revive', '控制台恢复使用') }, '恢复') : null)
+          ) : null,
           h(Button, { small: true, onClick: onClose }, '收起')))
     }
 
@@ -2158,6 +2161,7 @@ window.__ModuleLoader__.load({
             clickable ? h('button', { type: 'button', onClick: () => jumpTo(target) }, segment) : h('span', { 'data-current': isLast ? 'true' : 'false' }, segment))
         }))
         : null
+      const currentReviewState = current === null ? 'active' : lifecycleStateOf(current)
       const detail = node === null
         ? h('div', { className: 'eng-card eng-detail-card' }, h(Empty, null, '选一个技能看正文'))
         : h('div', { className: 'eng-card eng-detail-card' },
@@ -2192,10 +2196,10 @@ window.__ModuleLoader__.load({
                   h(Button, { small: true, onClick: () => act(async () => { await request('/skill-feedback', { method: 'POST', body: { slug: current.id || pathOfCurrent, result: 'helped' } }); return '已记「有帮助」' }) }, '有帮助'),
                   h(Button, { small: true, onClick: () => act(async () => { await request('/skill-feedback', { method: 'POST', body: { slug: current.id || pathOfCurrent, result: 'hurt' } }); return '已记「没帮上」' }) }, '没帮上'),
                   h(Button, { small: true, onClick: () => act(async () => { await request('/skill-feedback', { method: 'POST', body: { slug: current.id || pathOfCurrent, result: 'neutral' } }); return '已记「中性」' }) }, '中性'),
-                  h(Button, { small: true, title: '刷新最后验证时间与建议复核时间，清掉待复核标记', onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'verify', note: '控制台确认仍有效' } }); return '已确认技能仍有效' }) }, '确认仍有效'),
-                  h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'stale', reason: 'manual' } }); return '已标为待复核（不删除）' }) }, '标待复核'),
-                  h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'retire', note: '控制台退休' } }); return '已退休（正文保留，可恢复）' }) }, '退休'),
-                  h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'revive', note: '控制台恢复使用' } }); return '已恢复技能' }) }, '恢复')),
+                  currentReviewState !== 'retired' ? h(Button, { small: true, title: '刷新最后验证时间与建议复核时间，清掉待复核标记', onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'verify', note: '控制台确认仍有效' } }); return '已确认技能仍有效' }) }, '确认仍有效') : null,
+                  currentReviewState === 'active' ? h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'stale', reason: 'manual' } }); return '已标为待复核（不删除）' }) }, '标待复核') : null,
+                  currentReviewState !== 'retired' ? h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'retire', note: '控制台退休' } }); return '已退休（正文保留，可恢复）' }) }, '退休') : null,
+                  currentReviewState !== 'active' ? h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'revive', note: '控制台恢复使用' } }); return '已恢复技能' }) }, '恢复') : null),
                 h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } }, isRootSkill || isChild
                   ? (allRegistered
                     ? `已全部注册到全局（${registeredCount}/${skillCount}）：DSH 会把它们当普通技能加载，经验库不再排序/召回。`

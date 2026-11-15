@@ -30,6 +30,7 @@ import {
   normalizeAppliesTo,
   normalizeIsoDate,
   normalizeVolatility,
+  reviewDueOf,
   retrieveV2,
   similarityV2,
   stateOf,
@@ -1975,8 +1976,8 @@ export function reviewExperience(store, id, input = {}, options = {}) {
   if (experience.retired_at && (action === 'verify' || action === 'stale')) {
     return { ok: false, action, id: target, error: `这条经验已退休，先 revive 再复核：${target}` }
   }
-  if (action === 'revive' && !experience.retired_at && !experience.stale_at) {
-    return { ok: false, action, id: target, error: `这条经验当前不是 retired/stale，不需要 revive：${target}` }
+  if (action === 'revive' && !experience.retired_at && !experience.stale_at && !reviewDueOf(experience, { now: nowDate })) {
+    return { ok: false, action, id: target, error: `这条经验当前不是 retired/stale/到期，不需要 revive：${target}` }
   }
   const note = reviewNoteOf(input)
   const volatility = normalizeVolatility(input && input.volatility)

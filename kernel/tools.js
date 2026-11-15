@@ -254,12 +254,19 @@ export function buildTools(defineTool, config = {}) {
       const ctxGiven = args.context !== undefined
       const lblGiven = args.labels !== undefined
       const reviewAfterInput = checkedIsoDate(args.reviewAfter, 'reviewAfter')
+      const contextProvidedNonEmpty = Array.isArray(args.context)
+        ? args.context.length > 0
+        : (typeof args.context === 'string' && args.context.trim() !== '')
       const ctxCheck = validateTagSet(args.context)
       const lblCheck = validateTagSet(args.labels)
       const allTags = [...ctxCheck.tags, ...lblCheck.tags]
         .filter((name, index, list) => list.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === index)
       const tagFacets = groupByFacet(allTags)
-      const missingFacets = ['object', 'action'].filter((facet) => tagFacets[facet].length === 0)
+      // labels 是追加语义：只追加一个动作标签时，旧 context 里可能已经有对象标签；
+      // 这里不做跨行推断，避免对「补一个动作」误报缺少对象。
+      const missingFacets = lblGiven && !ctxGiven
+        ? []
+        : ['object', 'action'].filter((facet) => tagFacets[facet].length === 0)
       const rejectedTags = [...ctxCheck.rejected, ...lblCheck.rejected]
       // 没传标签的旧调用方不回 tagWarning（新增提示不能变成噪音）；传了才要求「对象 + 动作」。
       const tagWarning = (ctxGiven || lblGiven)
@@ -298,7 +305,7 @@ export function buildTools(defineTool, config = {}) {
         expectedG: args.expectedG,
         // 显式给空数组=清空；给了非空但全部被拒=保留旧标签，避免“只写了一个实例名”把旧标签静默清空。
         context: ctxGiven
-          ? (ctxCheck.tags.length === 0 && Array.isArray(args.context) && args.context.length > 0 ? undefined : ctxCheck.tags)
+          ? (ctxCheck.tags.length === 0 && contextProvidedNonEmpty ? undefined : ctxCheck.tags)
           : undefined,
         labels: lblGiven ? lblCheck.tags : undefined,
         skillId: args.skillId,
@@ -1218,8 +1225,9 @@ export function buildTools(defineTool, config = {}) {
         const slug = resolveSkillId(dataDir, id.slice('skill:'.length))
         const skill = readSkillBySlug(dataDir, slug)
         if (skill === null) throw new Error(`没有这个技能：${slug}`)
+        const skillLife = lifecycleMetaOf(skill.meta)
         if (skill.meta.retired_at && (action === 'verify' || action === 'stale')) throw new Error('技能已退休，先 revive 再复核')
-        if (action === 'revive' && !skill.meta.retired_at && !skill.meta.stale_at) throw new Error('技能当前不是 retired/stale，不需要 revive')
+        if (action === 'revive' && !skill.meta.retired_at && !skill.meta.stale_at && !skillLife.reviewDue) throw new Error('技能当前不是 retired/stale/到期，不需要 revive')
         if (action === 'revive' && note === '') throw new Error('revive 需要 note 说明理由')
         const effectiveReason = REVIEW_REASONS.includes(reason) ? reason : 'manual'
         const now = new Date()
