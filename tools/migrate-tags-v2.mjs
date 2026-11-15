@@ -365,13 +365,20 @@ export function formatReport(report) {
 /** 解析 argv（保持极简，坏参数返回 error）。 */
 export function parseArgs(argv = []) {
   const options = { dataDir: '', apply: false, unknown: 'keep', limit: 20, json: false, quiet: false }
-  for (const arg of argv) {
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]
     if (arg === '--apply') { options.apply = true; continue }
     if (arg === '--json') { options.json = true; continue }
     if (arg === '--quiet') { options.quiet = true; continue }
     if (arg === '--help' || arg === '-h') return { help: true, options }
     if (arg.startsWith('--data=')) { options.dataDir = arg.slice('--data='.length); continue }
-    if (arg === '--data') { return { error: '--data 需要目录参数（写成 --data=<dir>）', options } }
+    if (arg === '--data') {
+      const value = argv[index + 1]
+      if (value === undefined || value.startsWith('--')) return { error: '--data 需要目录参数（--data <dir> 或 --data=<dir>）', options }
+      options.dataDir = value
+      index += 1
+      continue
+    }
     if (arg.startsWith('--unknown=')) {
       const value = arg.slice('--unknown='.length)
       if (value !== 'keep' && value !== 'drop') return { error: `--unknown 只能是 keep 或 drop，收到 ${value}`, options }
