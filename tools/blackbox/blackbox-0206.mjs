@@ -350,6 +350,44 @@ const main = async () => {
     if (list.payload.data.rows.length !== 3) throw new Error(`rows=${list.payload.data.rows.length}（旧数据可能被覆盖）`)
   })
 
+  // 第二轮新增（真实用户路径）：旧库里既有别名标签，又有用户自己起的自由标签。
+  // 期望：别名读时归一成规范名，自由标签原样保留（不被丢、不被改写），
+  //       用了 ≥2 次的自由标签进 /tag-registry 的 other 组（可复用），只用 1 次的仍留在行上。
+  const mixedDir = path.join(home, '别名加自由标签', '.exp')
+  writeLegacyLibrary(mixedDir, {
+    rows: [
+      { id: 'ex_mix_1', intent: '用 DSH-Engram 加问答', action: '改工具面', typeId: 'ty_custom', typeName: '我的分类', outcome: 'success', G: 0.8, ts: '2026-11-01T00:00:00.000Z', lastSeenAt: '2026-11-01T00:00:00.000Z', context: ['DSH-Engram', 'EigenFlux', '偶发词', '项目甲'] },
+      { id: 'ex_mix_2', intent: '给 EigenFlux 加交易', action: '加页面', typeId: 'ty_custom', typeName: '我的分类', outcome: 'partial', G: 0.3, ts: '2026-11-02T00:00:00.000Z', lastSeenAt: '2026-11-02T00:00:00.000Z', context: ['DSH-Engram', 'EigenFlux', '偶发词'] },
+    ],
+  })
+  const mixedSource = pointAt(mixedDir)
+
+  await suite.checkAsync('C7', '旧库别名 + 自由标签：别名归一、自由标签原样保留', async () => {
+    const list = await caller(mixedSource, '/experiences')
+    const rows = list.payload.data.rows.map((row) => row.context || [])
+    const flat = rows.flat()
+    if (flat.includes('DSH-Engram')) throw new Error(`列表仍有 DSH-Engram：${JSON.stringify(rows[0])}`)
+    if (flat.includes('EigenFlux')) throw new Error(`列表仍有 EigenFlux：${JSON.stringify(rows[0])}`)
+    if (!flat.includes('DSH插件') || !flat.includes('智能体平台')) throw new Error(`别名没归一到规范名：${JSON.stringify(rows[0])}`)
+    if (!flat.includes('偶发词')) throw new Error(`自由标签「偶发词」被丢了：${JSON.stringify(rows[0])}`)
+    if (!flat.includes('项目甲')) throw new Error(`只用过一次的自由标签「项目甲」被丢了：${JSON.stringify(rows[1])}`)
+    const detail = await caller(mixedSource, '/experience?id=ex_mix_1')
+    const detailTags = detail.payload.data.row.context || []
+    if (!detailTags.includes('偶发词')) throw new Error(`详情里自由标签丢了：${JSON.stringify(detailTags)}`)
+    const graph = await caller(mixedSource, '/graph')
+    const labels = graph.payload.data.edges.filter((edge) => edge.kind === 'label').map((edge) => edge.label)
+    if (labels.includes('DSH-Engram') || labels.includes('EigenFlux')) throw new Error(`图边标签没归一：${JSON.stringify(labels)}`)
+  })
+
+  await suite.checkAsync('C8', '自由标签进得了词表：用了 2 次的落 other 组，只用 1 次的不进词表', async () => {
+    const { payload } = await caller(mixedSource, '/tag-registry')
+    const other = (payload.data.groups.other || []).map((item) => item.name)
+    if (!other.includes('偶发词')) throw new Error(`用 2 次的自由标签没进 other：${JSON.stringify(other)}`)
+    const all = payload.data.facets.flatMap((facet) => (payload.data.groups[facet] || []).map((item) => item.name))
+    if (all.includes('项目甲')) throw new Error('只用 1 次的自由标签不该进词表')
+    if (all.includes('DSH-Engram') || all.includes('EigenFlux')) throw new Error('词表里还有旧名')
+  })
+
   // ================= D. 页面契约（按用户操作顺序）=================
   suite.section('D. 页面契约：settings → types → graph → tag-registry')
 
@@ -420,6 +458,30 @@ const main = async () => {
     if (JSON.stringify(first.payload.data.totals) !== JSON.stringify(second.payload.data.totals)) {
       throw new Error(`两次 totals 不一致：${JSON.stringify(first.payload.data.totals)} vs ${JSON.stringify(second.payload.data.totals)}`)
     }
+  })
+
+  // 第二轮新增：设置页换根（用户在「存储位置」里选另一个父目录）不能把数据弄丢/串库。
+  await suite.checkAsync('D7', '设置换根：新根是空库，切回原根数据还在', async () => {
+    const before = await caller(source, '/state')
+    const beforeVisible = before.payload.data.totals.visible
+    if (beforeVisible === 0) throw new Error('换根前原库就没有数据，无法验证')
+    const otherParent = path.join(home, '换根目标')
+    fs.mkdirSync(otherParent, { recursive: true })
+    const otherDir = settings.storageRootFor(otherParent)
+    const otherSource = pointAt(otherDir)
+    const switched = await caller(otherSource, '/state')
+    if (path.resolve(String(switched.payload.data.dataDir)) !== path.resolve(otherDir)) {
+      throw new Error(`换根后 dataDir=${switched.payload.data.dataDir}，期望 ${otherDir}`)
+    }
+    if (switched.payload.data.totals.visible !== 0) throw new Error(`新根不是空库：visible=${switched.payload.data.totals.visible}`)
+    const otherWrite = await caller(otherSource, '/record', 'POST', { intent: '新根第一条', action: '记在本子上的', outcome: 'success', context: ['代码', '校验'] })
+    if (otherWrite.status !== 200) throw new Error(`新根写入失败：${otherWrite.status}`)
+    // 切回原根：数据必须还在，且新根那条不能串过来
+    const backSource = pointAt(settings.storageRootFor(parent))
+    const restored = await caller(backSource, '/state')
+    if (restored.payload.data.totals.visible !== beforeVisible) throw new Error(`切回后条数 ${restored.payload.data.totals.visible}，期望 ${beforeVisible}`)
+    const restoredList = await caller(backSource, '/experiences')
+    if (restoredList.payload.data.rows.some((row) => row.intent === '新根第一条')) throw new Error('新根的记录串到原根了')
   })
 
   // ================= E. 错误 / 空态 =================
@@ -494,6 +556,25 @@ const main = async () => {
     const missing = types.filter((item) => typeof item.count !== 'number')
     if (missing.length > 0) throw new Error(`${missing.length}/${types.length} 个类型没有 count：${types.slice(0, 2).map((item) => `${item.name}=${JSON.stringify(item.count)}`).join(', ')}`)
   }, '全新空 .exp → GET /types（API.md：rows 含 count:number；实际无该字段，UI 靠 count||0 显示 0）')
+  // 第二轮新增：坏 manifest 且**连 buckets 目录都没有**（全新手建的空壳库最常见的样子）。
+  // 期望和 E2 一样：明确 storeError + notice，而不是「没有找到经验库文件」那种「空库」话术。
+  const bareBadDir = path.join(home, '坏库无分片', '.exp')
+  fs.mkdirSync(bareBadDir, { recursive: true })
+  fs.writeFileSync(path.join(bareBadDir, 'manifest.json'), '{ bad json', 'utf8')
+  const bareBadSource = pointAt(bareBadDir)
+
+  await suite.checkAsync('E7', '坏 manifest 且无 buckets：列表给 storeError + notice，不当空库', async () => {
+    const list = await caller(bareBadSource, '/experiences')
+    const data = list.payload.data || {}
+    const error = data.storeError
+    if (error === null || error === undefined) throw new Error('没有 storeError')
+    if (typeof error.code !== 'string' || error.code === '') throw new Error('storeError 缺 code')
+    if (typeof data.notice !== 'string' || data.notice === '') throw new Error('没有给用户 notice')
+    if (data.notice.includes('没有找到经验库文件')) throw new Error(`把坏库说成「没有找到经验库文件」：${data.notice}`)
+    const graph = await caller(bareBadSource, '/graph')
+    if (graph.payload.data.storeError === null || graph.payload.data.storeError === undefined) throw new Error('/graph 没有 storeError')
+  })
+
 
   return suite.summary()
 }
