@@ -166,6 +166,9 @@ dsh plugin --profile <profile> add ./dsh-engram-${version}.tgz
 MIT，第三方声明见 \`THIRD-PARTY-NOTICES.md\`。
 `, 'utf8')
 
+// 发布仓 README 以开发仓为准：安装版本、最近能力、工具清单只维护一份，避免发布时回退成旧介绍。
+copyFile(path.join(devRoot, 'README.md'), path.join(releaseRoot, 'README.md'))
+
 fs.writeFileSync(path.join(releaseRoot, '.gitignore'), `node_modules/\ndist/\n_tmp/\n*.tgz\n*.log\n.exp/\n`, 'utf8')
 
 if (!fs.existsSync(path.join(releaseRoot, 'RELEASES.md'))) {

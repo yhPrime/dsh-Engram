@@ -2,6 +2,16 @@
 
 Engram（记忆痕迹）：经验与技能引擎 + **经验库控制台**，一个标准 DSH 插件。
 
+当前版本：**0.20.6**。
+
+## 最近能力（0.20.x）
+
+- **经验/技能时效治理**：`active / stale / retired / superseded` 生命周期，半衰期 freshness，`appliesTo` 适用范围，`exp_review` 复核；旧经验可降权、退休、恢复，不删除历史。
+- **标签分类**：主分类只归档，标签承担检索指纹；对象/动作/主题/质量四面词表，`DSH-Engram → DSH插件`、`EigenFlux → 智能体平台`；自动分类只从词表选。
+- **关系图**：同标签经验虚线、可隐藏；经验云离分类主星更远；拖拽惯性、空闲呼吸、分类主星差速漂移与深度视差。
+- **迁移**：`tools/migrate-tags-v2.mjs` 默认 dry-run，`--apply` 前整包备份，只改 context，幂等。
+- **运行环境**：设置里可填当前模型/工具/环境，`exp_recall` 按 `appliesTo` 门控。
+
 ## 安装
 
 ```bash
@@ -9,7 +19,7 @@ npm pack
 dsh plugin --profile <profile> add ./dsh-engram-0.20.6.tgz
 ```
 
-重启 DSH 后只出现**一个**插件行「dsh-engram」：左侧栏多出「经验库」，控制台含概览 / 关系图 / 经验 / 检索 / 记录 / 技能 / 类型 / 冷档 / 使用记录 / 设置；工具面 `exp_record / exp_recall / exp_feedback / exp_consolidate / exp_type / exp_skill_attach` 同包内的 `/exp-ui/api` 一并生效。
+重启 DSH 后只出现**一个**插件行「dsh-engram」：左侧栏多出「经验库」，控制台含概览 / 关系图 / 经验 / 检索 / 记录 / 技能 / 类型 / 冷档 / 使用记录 / 设置；工具面 `exp_record / exp_recall / exp_feedback / exp_consolidate / exp_type / exp_skill_attach / exp_review` 同包内的 `/exp-ui/api` 一并生效。
 
 快捷键：`Ctrl/Cmd+K` 命令面板、`?` 快捷键表、`g` + `o/e/r/n/s/t/u/,` 跳页、`Shift+R` 刷新、`j/k` 列表移动。
 
