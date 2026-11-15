@@ -227,5 +227,11 @@ check('同标签经验边可见（不是几乎透明的 0.08 alpha）', () => {
   assert.ok(client.includes("isLabelEdge ? [3, 5]"), 'label 边没有可读虚线')
 })
 
+check('拖拽惯性 + 空闲呼吸（不是匀速转盘）', () => {
+  assert.ok(client.includes('cam.velYaw'), '没有拖拽角速度')
+  assert.ok(client.includes('Math.exp(-dt / 0.22)'), '惯性没有衰减')
+  assert.ok(client.includes('store.viewYaw = Math.sin(store.t * 0.9)'), '没有空闲呼吸')
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exitCode = failed > 0 ? 1 : 0
