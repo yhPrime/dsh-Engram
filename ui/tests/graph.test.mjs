@@ -62,7 +62,8 @@ check('节点形状函数只保留默认外观', () => {
 
 check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
   assert.ok(client.includes("kind === 'type'") && client.includes('Math.PI / 3'), '类型不是六边形')
-  assert.ok(client.includes("kind === 'skill'") && client.includes('radius * 1.18'), '技能不是菱形')
+  assert.ok(client.includes("kind === 'skill'") && client.includes('radius * 1.02'), '技能缩小时不是三角形收尾')
+  assert.equal(client.includes('ctx.lineTo(radius * 0.82, 0)'), false, '技能缩小又退回旧菱形')
   assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
   assert.ok(client.includes('const vignette = ctx.createRadialGradient'), '没有暗角')
   assert.ok(client.includes('(1 - Math.pow(weight, 0.65)) * 36'), '经验没按权重分层')
@@ -73,6 +74,7 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
 check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父转', () => {
   assert.ok(client.includes("root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra'"), '正多面体映射缺失')
   assert.ok(client.includes('const graphSolidForNode ='), '主技能没有单独形状')
+  assert.ok(client.includes('const polyMinRadius = node.kind === \'skill\' ? 1.8 : 2.8'), '技能缩小时过早退回 2D 轮廓')
   assert.ok(client.includes('function drawPolyhedron('), '没有线框多面体绘制')
   assert.ok(client.includes('entry.spinAngle = store.t'), '多面体没有自旋角')
   assert.ok(client.includes('const parentMap = new Map()'), '没有父子关系')
