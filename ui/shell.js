@@ -526,7 +526,18 @@ export function buildRecord(source, body = {}) {
   if (outcome !== '' && !['accepted', 'success', 'partial', 'unknown', 'failed', 'corrected', 'aborted'].includes(outcome)) {
     throw codedError('bad-outcome', `outcome 不合法：${outcome}`)
   }
-  return source.record(body)
+  // 分步回报：非法值拒绝、越界夹到 [-1,1]（与 kernel 的 normalizeStepRewards 同口径）。
+  const next = { ...body }
+  if (body.stepRewards !== undefined && body.stepRewards !== null) {
+    if (!Array.isArray(body.stepRewards)) throw codedError('bad-request', 'stepRewards 必须是数组')
+    next.stepRewards = body.stepRewards.map((item, index) => {
+      if (typeof item !== 'number' || !Number.isFinite(item)) {
+        throw codedError('bad-request', `stepRewards[${index}] 必须是数字，收到：${JSON.stringify(item)}`)
+      }
+      return Math.max(-1, Math.min(1, item))
+    })
+  }
+  return source.record(next)
 }
 
 /** `/review` 的 data：时效复核（due / verify / stale / retire / revive），经验与技能同一入口。 */

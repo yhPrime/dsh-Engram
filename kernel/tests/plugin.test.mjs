@@ -71,6 +71,22 @@ await check('每轮提示：renderHint 含类型目录/上限且有长度上限'
   assert.ok(full.length <= 900)
 })
 
+await check('apply：带事件上下文时注册自动记录钩子', async () => {
+  const registered = []
+  const listeners = []
+  const ctx = {
+    tools: { register: (tool) => registered.push(tool) },
+    on(event, handler) {
+      listeners.push({ event, handler })
+      return () => {}
+    },
+    effect(fn) { fn() },
+  }
+  await mod.apply(ctx, { dataDir: dir })
+  assert.deepEqual(listeners.map((item) => item.event).sort(), ['agent/turn-stopping', 'tools/result'])
+  assert.ok(listeners.every((item) => typeof item.handler === 'function'))
+})
+
 await check('apply：工具写读同一 dataDir', async () => {
   const registered = []
   await mod.apply(ctxWithTools(registered), { dataDir: dir })
