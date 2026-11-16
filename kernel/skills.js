@@ -88,12 +88,34 @@ export function assertSafeRelPath(value) {
   return parts.join('/')
 }
 
-/** 目录是不是链接（symlink 或 Windows junction）。junction 的 lstat 不报 symlink，要读 readlink。 */
+/** 同一路径比较（Windows 大小写不敏感；两边都先 path.resolve）。 */
+function samePath(left, right) {
+  const a = path.resolve(String(left))
+  const b = path.resolve(String(right))
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
+
+/**
+ * 目录**本身**是不是链接（symlink 或 Windows junction），不看祖先目录。
+ *
+ * 不能拿 `realpath(target) !== resolve(target)` 判：dataDir 本身可能是指向同步目录的 junction，
+ * 此时 `link/skills/x` 的 realpath 与自身必然不同，正常技能会被全判成链接——写入报成功、
+ * 读回/列表却全是空（静默不可见）。这里只比「自身 realpath」与「父目录 realpath + 自身名」：
+ * 相等说明这一层不是链接；祖先是不是链接不影响判定。祖先越界由 skillDirOf 的 skillsRoot
+ * 包含性检查负责。
+ */
 export function pathIsLink(target) {
+  const abs = path.resolve(String(target))
   try {
-    if (fs.lstatSync(target).isSymbolicLink()) return true
-    // Windows junction：lstat 报目录、readlink 抛 EINVAL；用 native realpath 解析后与自身不同来判定。
-    return path.resolve(fs.realpathSync.native(target)) !== path.resolve(String(target))
+    if (fs.lstatSync(abs).isSymbolicLink()) return true
+  } catch {
+    return false
+  }
+  // Windows junction 可能不报 symlink（不同 Node 版本行为不一），用父级 realpath 比对兜底。
+  try {
+    const real = fs.realpathSync.native(abs)
+    const parentReal = fs.realpathSync.native(path.dirname(abs))
+    return !samePath(real, path.join(parentReal, path.basename(abs)))
   } catch {
     return false
   }
@@ -181,6 +203,19 @@ export function writeFileAtomic(file, content) {
 
 function writeJsonFile(file, value) {
   writeFileAtomic(file, `${JSON.stringify(value, null, 2)}\n`)
+}
+
+/**
+ * corrupt/metaError 是 readSkill 给「本次读取」挂的诊断标记，不属于账本字段。
+ * 写回前剥离：否则引擎修好 skill.json 后，标记会随 existing.meta 一起写进新账本，
+ * 之后 metaRaw 已能解析却仍显示「账本损坏」，validateAllSkills 永久报警（R8 D2）。
+ * 成功写回即视为修复，内存对象里的标记也一并清掉（后续 pendingCommit 重写不再带病）。
+ */
+function stripMetaReadFlags(meta) {
+  if (meta === null || typeof meta !== 'object') return meta
+  delete meta.corrupt
+  delete meta.metaError
+  return meta
 }
 
 function parseFrontmatter(text) {
@@ -283,6 +318,10 @@ function normalizeMeta(raw, id) {
   meta.review_note = raw && raw.review_note ? String(raw.review_note).slice(0, 240) : ''
   meta.retired_at = normalizeIsoDate(raw && raw.retired_at)
   meta.retired_reason = raw && raw.retired_reason ? String(raw.retired_reason).slice(0, 120) : null
+  // corrupt/metaError 是 readSkill 的「本次读取」诊断标记，不是账本字段：旧数据若把标记写进磁盘，
+  // 不能再原样展开（否则账本已修复、健康检查仍永久报损坏）。是否损坏只由本次 metaRaw 能否解析决定。
+  delete meta.corrupt
+  delete meta.metaError
   return meta
 }
 
@@ -362,8 +401,15 @@ export function readSkill(dir, id = path.basename(dir)) {
     return null
   }
   const skillFile = path.join(dir, SKILL_FILENAME)
-  if (!fs.existsSync(skillFile)) return null
-  const { fields, body } = parseFrontmatter(fs.readFileSync(skillFile, 'utf8'))
+  let raw
+  try {
+    // 缺失（ENOENT）/ 是目录（EISDIR）/ 权限不足（EACCES）/ 读的瞬间被删都按「读不出」处理。
+    // 这里不能抛：listSkills 逐目录读，单个坏技能项会拖垮整库列表与普通召回（D1）。
+    raw = fs.readFileSync(skillFile, 'utf8')
+  } catch {
+    return null
+  }
+  const { fields, body } = parseFrontmatter(raw)
   let rel = String(id || path.basename(dir)).replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
   if (rel === '') rel = path.basename(dir)
   const metaPath = path.join(dir, META_FILENAME)
@@ -371,9 +417,13 @@ export function readSkill(dir, id = path.basename(dir)) {
   const meta = normalizeMeta(metaRaw, rel)
   // skill.json 存在但读不出来：不能静默当默认账本（confidence/obstacles/files 会像丢了一样）。
   // 读路径仍然返回技能（正文可用），但打上标记，validateAllSkills / 界面能看到「账本损坏」。
-  if (fs.existsSync(metaPath) && metaRaw === null) {
+  // 形状也要判：`[]` / `"x"` / `123` / `true` 都是合法 JSON，但不是账本对象，同样不能被静默当默认账本。
+  const metaNotObject = metaRaw !== null && (typeof metaRaw !== 'object' || Array.isArray(metaRaw))
+  if (fs.existsSync(metaPath) && (metaRaw === null || metaNotObject)) {
     meta.corrupt = true
-    meta.metaError = `技能账本损坏：${META_FILENAME}（无法解析，已按默认值显示；修复后可恢复计数）`
+    meta.metaError = metaRaw === null
+      ? `技能账本损坏：${META_FILENAME}（无法解析，已按默认值显示；修复后可恢复计数）`
+      : `技能账本损坏：${META_FILENAME}（不是账本对象，已按默认值显示；修复后可恢复计数）`
   }
   // 磁盘路径是唯一事实源：账本里的旧 id 不拦路，读出来按当前位置纠正（写回发生在下次落盘）。
   meta.id = rel
@@ -494,6 +544,8 @@ export function skillRuntimeOf(skill, options = {}) {
 /**
  * 召回时的正文裁剪（0.24.1）：长正文以前直接切前 6000 字，末尾的「## Resources / ## 脚本」
  * 正好被切掉——而那里才是脚本用法。现在保留开头 + 最后一节，中间省略。
+ * 两处切口（保留尾节的头部窗口、纯头部截断）都按字符边界收口，见 safeSliceEnd：
+ * 不把 emoji 等代理对字符切成孤立码元（否则落盘/传输时 UTF-8 会变成 U+FFFD）。
  */
 export function clipSkillBody(body, limit = 6000) {
   const raw = String(body || '')
@@ -503,10 +555,11 @@ export function clipSkillBody(body, limit = 6000) {
   const tailStart = headings.length > 0 ? headings[headings.length - 1].index : -1
   const tail = tailStart >= 0 ? raw.slice(tailStart) : ''
   if (tail !== '' && tail.length <= Math.floor(cap * 0.6)) {
-    const head = raw.slice(0, Math.max(0, cap - tail.length - 30))
+    // 头部窗口的收尾点也要收在字符边界：emoji 等非 BMP 字符占 2 码元，按码元直切会切出孤立代理。
+    const head = raw.slice(0, safeSliceEnd(raw, Math.max(0, cap - tail.length - 30)))
     return { text: `${head}\n…（中间省略）…\n${tail}`, truncated: true }
   }
-  return { text: raw.slice(0, cap), truncated: true }
+  return { text: raw.slice(0, safeSliceEnd(raw, cap)), truncated: true }
 }
 
 // 技能包里的这些目录不会放技能；跳过可避免为了找子技能去遍历上万个附件文件。
@@ -595,7 +648,7 @@ export function clearSkillsHintCache(dataDir) {
 export function writeSkill(dir, draft, meta) {
   fs.mkdirSync(dir, { recursive: true })
   writeFileAtomic(path.join(dir, SKILL_FILENAME), renderSkillMd(draft.name, draft.description, draft.body))
-  writeJsonFile(path.join(dir, META_FILENAME), meta)
+  writeJsonFile(path.join(dir, META_FILENAME), stripMetaReadFlags(meta))
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1037,7 +1090,7 @@ export function rewriteSkillIds(dataDir) {
     if (raw === null || typeof raw !== 'object') continue
     if (raw.id === skill.id) continue
     raw.id = skill.id
-    writeJsonFile(metaPath, raw)
+    writeJsonFile(metaPath, stripMetaReadFlags(raw))
     changed += 1
   }
   return changed
@@ -1145,11 +1198,11 @@ export function ensureSkillsRepo(dataDir) {
  */
 function commitMeta(dataDir, metaFile, meta, message) {
   meta.pendingCommit = false
-  writeJsonFile(metaFile, meta)
+  writeJsonFile(metaFile, stripMetaReadFlags(meta))
   const committed = commitSkills(dataDir, message)
   if (!committed) {
     meta.pendingCommit = true
-    writeJsonFile(metaFile, meta)
+    writeJsonFile(metaFile, stripMetaReadFlags(meta))
   }
   return committed
 }
@@ -1289,8 +1342,14 @@ function createSkillUnlocked(dataDir, draft) {
   const id = assertSafeRelPath(draft.id || draft.slug || slugify(draft.name))
   const dir = skillDirOf(dataDir, id)
   const existing = readSkill(dir, id)
-  const action = existing === null ? 'created' : 'updated'
-  const meta = existing === null ? defaultMeta(id) : existing.meta
+  // SKILL.md 暂时读不出（是目录 EISDIR / 文件被删）但账本 skill.json 还在：这仍是「更新已有技能」，
+  // 不能当新建把累积的 confidence/obstacles 冲回默认值（D1 的写路径一侧；读路径见 readSkill 的 try）。
+  const metaPath = path.join(dir, META_FILENAME)
+  const orphanLedger = existing === null && fs.existsSync(metaPath)
+  const action = existing !== null || orphanLedger ? 'updated' : 'created'
+  const meta = existing !== null
+    ? existing.meta
+    : orphanLedger ? normalizeMeta(readJsonFile(metaPath), id) : defaultMeta(id)
   meta.id = id
   meta.typeName = draft.typeName || meta.typeName || ''
   if (Array.isArray(draft.typeNames)) meta.typeNames = draft.typeNames.map(String).map((item) => item.trim()).filter((item) => item !== '').slice(0, 12)
@@ -1658,8 +1717,10 @@ export function applySkillObstacle(dataDir, slug, options = {}) {
  * 绝不静默成功（以前 feedback 裸 slug 返回成功但账本没写）。
  */
 export function resolveSkillId(dataDir, raw) {
-  const wanted = String(raw || '').trim().replace(/^skill:/, '').replace(/\\/g, '/')
-  if (wanted === '') throw new Error('技能 id 不能为空（形如 skill:<套件/技能名>）')
+  // 前缀与 tools.js 的显式技能分支保持一致：`skill:`（显式 id）与 `engram:`（会话技能目录条目名）
+  // 都接受，大小写不敏感（模型常把目录名原样抄回来）。
+  const wanted = String(raw || '').trim().replace(/^(?:skill|engram):/i, '').replace(/\\/g, '/')
+  if (wanted === '') throw new Error('技能 id 不能为空（形如 skill:<套件/技能名>；目录条目名 engram:<slug> 也接受）')
   const skills = listSkills(dataDir, { onlyLocal: true })
   const wantedLower = wanted.toLowerCase()
   const exact = skills.find((item) => String(item.slug || '').toLowerCase() === wantedLower)
@@ -1748,6 +1809,9 @@ const CATALOG_DIGEST_VERSION = 'engram-catalog-v1'
 const REUSE_ANCHOR_SKIP = new Set(['Resources', '脚本'])
 /** 单条锚点的建议上限（含 `## ` 前缀）：超长标题按此截断，保留可辨识前缀。 */
 const ANCHOR_MAX_CHARS = 60
+/** Markdown 围栏开/收行（锚点只认正文标题，围栏里的 `## ...` 是代码内容）。 */
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/u
+const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u
 /** 单条锚点继续收紧的长度阶梯：条数优先保留，先短锚点、最后才丢锚点。 */
 const ANCHOR_CAP_LADDER = [48, 40, 32]
 /** note 压缩到最短语义后，锚点还能再短一档。 */
@@ -1788,15 +1852,42 @@ export function sessionHashOf(sessionId) {
 }
 
 /**
+ * 把「切到这里为止」的码元下标收到字符边界：`end` 落在代理对中间时退一位。
+ * 只在 UTF-16 码元层面切片时用（emoji 等非 BMP 字符占 2 个码元）。
+ */
+function safeSliceEnd(value, end) {
+  if (end <= 0) return 0
+  if (end >= value.length) return value.length
+  const before = value.charCodeAt(end - 1)
+  if (before < 0xd800 || before > 0xdbff) return end
+  const after = value.charCodeAt(end)
+  return after >= 0xdc00 && after <= 0xdfff ? end - 1 : end
+}
+
+/**
+ * 把「从这里切起」的码元下标收到字符边界：`start` 落在代理对中间（低代理）时退一位，把整个字符纳入。
+ * 只在 UTF-16 码元层面取尾部窗口时用（emoji 等非 BMP 字符占 2 个码元）。
+ */
+function safeSliceStart(value, start) {
+  if (start <= 0) return 0
+  if (start >= value.length) return value.length
+  const at = value.charCodeAt(start)
+  if (at < 0xdc00 || at > 0xdfff) return start
+  const before = value.charCodeAt(start - 1)
+  return before >= 0xd800 && before <= 0xdbff ? start - 1 : start
+}
+
+/**
  * 截断到 `max` 个字符（含省略号）：`max <= 0` 返回空串，超长时留前缀 + `…`。
  * 用于把锚点/skillFile/兜底字段压进复用回执的硬预算（按字符计，与 JSON 长度口径接近）。
+ * 切片点按字符边界收口：不把 emoji 等代理对切成孤立码元（否则落盘 UTF-8 会变 U+FFFD）。
  */
 function clipChars(text, max) {
   const value = String(text === null || text === undefined ? '' : text)
   const cap = Math.trunc(Number(max))
   if (!Number.isFinite(cap) || cap <= 0) return ''
   if (value.length <= cap) return value
-  return `${value.slice(0, Math.max(1, cap - 1))}…`
+  return `${value.slice(0, safeSliceEnd(value, Math.max(1, cap - 1)))}…`
 }
 
 /**
@@ -1811,7 +1902,23 @@ export function skillAnchorsOf(body, limit = 3, options = {}) {
   const cap = positiveInt(limit, 3)
   const maxChars = positiveInt(options !== null && typeof options === 'object' ? options.maxChars : undefined, ANCHOR_MAX_CHARS)
   const anchors = []
-  for (const match of String(body || '').matchAll(/^##[ \t]+([^\n\r]+?)[ \t]*$/gmu)) {
+  const lines = String(body || '').split(/\r\n|[\n\r\u2028\u2029]/u)
+  let fence = null
+  for (const line of lines) {
+    if (fence !== null) {
+      // 围栏内一律是代码内容；只有同种标记、长度不短于开栏的收栏行才关掉围栏。
+      const close = FENCE_CLOSE_RE.exec(line)
+      if (close !== null && close[1][0] === fence.marker && close[1].length >= fence.length) fence = null
+      continue
+    }
+    // Markdown 围栏：≤3 空格缩进 + 连续 ≥3 个 ` 或 ~（反引号围栏的 info string 里不能再有反引号）。
+    const open = FENCE_OPEN_RE.exec(line)
+    if (open !== null && !(open[1][0] === '`' && open[2].includes('`'))) {
+      fence = { marker: open[1][0], length: open[1].length }
+      continue
+    }
+    const match = /^##[ \t]+([^\n\r]+?)[ \t]*$/u.exec(line)
+    if (match === null) continue
     const title = match[1].trim()
     if (title === '' || REUSE_ANCHOR_SKIP.has(title)) continue
     anchors.push(clipChars(`## ${title}`, maxChars))
@@ -1885,7 +1992,11 @@ export function skillGiveDecision(options = {}) {
   const givenAt = Number.isSafeInteger(options.givenAt)
     ? options.givenAt
     : (options.session !== null && options.session !== undefined && Number.isSafeInteger(options.session.seq) ? options.session.seq : null)
-  const stillVisible = previous !== null && visible !== null && Number.isSafeInteger(previous.givenAt) && visible.has(previous.givenAt)
+  // givenAt 约定为「给全文时的 session.seq（下一条事件 seq）」，不可能大于当前 seq：
+  // 未来时间戳（注册表被伪造/损坏、会话 seq 回退）不能算「仍在可见面」，按方向安全重给全文（§3.1/§3.4）。
+  const stillVisible = previous !== null && visible !== null && Number.isSafeInteger(previous.givenAt)
+    && visible.has(previous.givenAt)
+    && (!Number.isSafeInteger(givenAt) || previous.givenAt <= givenAt)
 
   if (previous !== null && previous.bodyHash === bodyHash && stillVisible && !load && reuseReceipt) {
     const reused = {
@@ -1992,7 +2103,14 @@ export function buildReuseReceipt(options = {}) {
   // ② 超长 skillFile 只留尾部（路径比锚点更长要，但比条数次要）。
   const skillFile = receipt.reused.skillFile
   if (skillFile.length > SKILL_FILE_TAIL_CHARS) {
-    receipt.reused.skillFile = `…${skillFile.slice(-(SKILL_FILE_TAIL_CHARS - 1))}`
+    const tailStart = skillFile.length - (SKILL_FILE_TAIL_CHARS - 1)
+    const cleanStart = safeSliceStart(skillFile, tailStart)
+    // 尾部窗口起点落在代理对中间（深层 emoji/CJK 目录名会命中）：把整个字符纳入窗口，
+    // 结果仍是 80 字、仍是原路径后缀，且不切出孤立代理码元（否则落盘 UTF-8 会变成 U+FFFD）。
+    // 这一种对齐下再加 `…` 会顶成 81 字，所以窗口扩到字符边界时不再带省略号。
+    receipt.reused.skillFile = cleanStart === tailStart
+      ? `…${skillFile.slice(tailStart)}`
+      : skillFile.slice(cleanStart)
   }
   if (fits()) return receipt
   // ③ 单条锚点继续收紧，条数优先保留。
@@ -2050,27 +2168,35 @@ export function skillCatalogUsageOf(sessionId, config = {}) {
 function clipCatalogDescription(text, limit) {
   const normalized = String(text || '').replace(/\s+/gu, ' ').trim()
   const cap = positiveInt(limit, CATALOG_DESCRIPTION_CHARS)
-  return normalized.length <= cap ? normalized : `${normalized.slice(0, Math.max(0, cap - 1))}…`
+  return normalized.length <= cap ? normalized : `${normalized.slice(0, safeSliceEnd(normalized, Math.max(0, cap - 1)))}…`
 }
 
 /**
  * 本会话目录快照：条目只来自**本会话已命中**的技能（注册表），不是全库。
  * 每条只有 `engram:` 前缀 + 名字（截断描述）；`bodyHashes` 与条目同序，参与 digest。
+ *
+ * 条目按 name 固定排序后再截断：注册表的 LRU 移位（§3.4 复用命中把条目移到 Map 末尾）
+ * 只改 Map 顺序、不改目录内容；若按 Map 顺序出条目，复用一次就会让 digest 变化、整份重发目录。
+ * 排序后 digest 只对「增删 / 描述变化 / 正文变化」敏感，符合 §1.3/§3.3 的补发触发条件。
  */
 export function catalogSnapshotOf(state, dataDir, config = {}) {
   const cfg = catalogConfigOf(config)
   const snapshot = { entries: [], bodyHashes: [] }
   if (state === null || state === undefined || !(state.skills instanceof Map)) return snapshot
+  const rows = []
   for (const slug of state.skills.keys()) {
     const skill = readSkillBySlug(dataDir, slug)
     if (skill === null) continue
-    snapshot.entries.push({
+    rows.push({
       name: `engram:${skill.slug}`,
       description: clipCatalogDescription(skill.description || skill.name || skill.slug, cfg.descriptionChars),
+      bodyHash: bodyHashOf(skill.body),
     })
-    snapshot.bodyHashes.push(bodyHashOf(skill.body))
-    if (snapshot.entries.length >= cfg.maxSkills) break
   }
+  rows.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+  const picked = rows.slice(0, cfg.maxSkills)
+  snapshot.entries = picked.map((row) => ({ name: row.name, description: row.description }))
+  snapshot.bodyHashes = picked.map((row) => row.bodyHash)
   return snapshot
 }
 
@@ -2123,10 +2249,13 @@ export function catalogHistoryOf(session, state = null) {
   }
   const anchor = state !== null && state !== undefined && Number.isSafeInteger(state.lastCatalogSeq) ? state.lastCatalogSeq : null
   const lastSeq = session.seq - 1
+  // 锚点倒流：lastCatalogSeq 可能因会话回退/注册表损坏比当前 seq 还大。此时按它算窗口会得到
+  // 空区间（high < low），可见面里的同版目录会被漏判 → hook 重复发「首发」目录。退回无锚点全量反扫。
+  const anchorUsable = anchor !== null && anchor >= 0 && anchor <= lastSeq
   // lastCatalogSeq 限界：上次发布的 seq 附近 ±64 条足够（本进程只在这个钩子里发目录）；
   // 没有记录时退全量反扫，但最多回看 CATALOG_SCAN_LIMIT 条。
-  const high = anchor === null ? lastSeq : Math.min(lastSeq, anchor + 64)
-  const low = anchor === null ? Math.max(0, lastSeq - CATALOG_SCAN_LIMIT) : Math.max(0, anchor - 1)
+  const high = anchorUsable ? Math.min(lastSeq, anchor + 64) : lastSeq
+  const low = anchorUsable ? Math.max(0, anchor - 1) : Math.max(0, lastSeq - CATALOG_SCAN_LIMIT)
   let published = false
   let newestSeq = null
   try {
@@ -2167,7 +2296,11 @@ export function renderCatalogText(entries, update = false) {
   lines.push('')
   lines.push('<available_skills>')
   if (list.length === 0) lines.push('- （本会话已无可用经验库技能）')
-  for (const entry of list) lines.push(`- \`${entry.name}\`: ${entry.description}`)
+  // 描述是用户可控数据（由 exp_record / exp_consolidate 的 action/note/intent 派生）：
+  // 原样拼进来时，描述里的 `</system-reminder>` / `<available_skills>` 会让包裹提前闭合，
+  // 清单后半段与收尾指引掉到提醒之外（R11-7 实测全文各出现 2 次）。渲染层把 `<` 中和成
+  // 全角 `＜`；只改 `content[0].text`，`source.entries` 保留原文，digest 与补发判定不变。
+  for (const entry of list) lines.push(`- \`${entry.name}\`: ${String(entry.description).replace(/</gu, '＜')}`)
   lines.push('</available_skills>')
   lines.push('')
   lines.push(list.length === 0
@@ -2200,6 +2333,25 @@ export function buildCatalogMessage(options = {}) {
 }
 
 /**
+ * 宿主回调里的会话键（与 `tools.js` 的 `hostSessionOf` 同口径）：
+ * `agent.id` 非空优先；宿主只给 `session.id` 时回退。
+ *
+ * 两条入口必须用同一个键：工具入口按 hostSessionOf 口径把命中记进 `session.id` 桶，
+ * pre-step 若只认 `agent.id` 就会取到空串 → `skillSessionOf('') === null` → 该会话的
+ * 目录永远不发布（静默失效）。抽成一个函数，避免两处再漂移。
+ */
+export function sessionIdOfAgent(agent) {
+  try {
+    if (agent === null || agent === undefined) return ''
+    if (typeof agent.id === 'string' && agent.id !== '') return agent.id
+    const session = agent.session !== undefined ? agent.session : null
+    return session !== null && session !== undefined && typeof session.id === 'string' ? session.id : ''
+  } catch {
+    return ''
+  }
+}
+
+/**
  * `agent/pre-step` 监听：注册表为空直接 return（不扫日志）；有目录消息可见且 digest 一致就 return；
  * 目录被压缩遮罩（日志在、可见面没了）或条目/正文变了 → 追加一条**整份替换**目录。
  *
@@ -2223,7 +2375,9 @@ export function createSkillCatalogHook(options = {}) {
       if (!cfg.enabled) return decision
       const agent = payload.agent
       const session = agent !== null && agent !== undefined && agent.session !== undefined ? agent.session : null
-      const sessionId = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
+      // 与 tools.js 的 hostSessionOf 同口径（agent.id 缺失时回退 session.id）：否则工具把命中记进
+      // session.id 桶、这里却取空键，目录永远不发布（R8 D1）。
+      const sessionId = sessionIdOfAgent(agent)
       const state = skillSessionOf(sessionId, { maxGiven: cfg.maxSkills })
       if (state === null || state.skills.size === 0) return decision
       let dataDir = ''

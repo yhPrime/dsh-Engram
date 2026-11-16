@@ -53,7 +53,7 @@ import { pendingBrief } from './brief.js'
 import { summarizeUserEdits } from './artifact-diff.js'
 import { ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
-import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillRuntimeOf, updateSkillMeta } from './skills.js'
+import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, facetOf, groupByFacet, saveTagOverride, validateNewTagName, validateTagSet } from './tag-registry.js'
 
@@ -83,9 +83,9 @@ function hostSessionOf(exec) {
     const agent = exec && exec.agent
     if (!agent) return { sessionId: '', cwd: '' }
     const session = agent.session || null
-    const sessionId = typeof agent.id === 'string' && agent.id !== ''
-      ? agent.id
-      : (session && typeof session.id === 'string' ? session.id : '')
+    // 会话键解析统一走 skills.js 的 sessionIdOfAgent（pre-step 目录钩子用同一个函数），
+    // 避免「工具记进 session.id 桶、钩子取空键」两处漂移。
+    const sessionId = sessionIdOfAgent(agent)
     const cwd = session && session.header && typeof session.header.cwd === 'string' ? session.header.cwd : ''
     return { sessionId, cwd }
   } catch {
@@ -525,7 +525,7 @@ export function buildTools(defineTool, config = {}) {
     description: '按任务意图召回历史经验。默认先做簇路由（确定性的簇内检索，无同族回退全库）；返回 brief（记忆简报）、route（路由结果）与 candidates。mode=advantage：按 JitRL 优势排序；mode=evidence：无成败对照，Â 不具区分度，改按相似度×证据强度排序。',
     parameters: {
       intent: { type: 'string', description: '当前任务意图。写「对象+任务+关键约束」（如「给研学课 PPT 插一页（深蓝色调）」）；只写「再来一页」这种省略句会因相似度不足召回不到。用 skill 直接取技能时可省略。' },
-      skill: { type: 'string', description: '可选：直接取这个技能（slug 或 id，可带 skill: 前缀，目录里是 engram:<slug>）。给了就跳过检索，按本会话三态决定给全文还是复用回执；找不到返回 no-such-skill，不退回普通召回。' },
+      skill: { type: 'string', description: '可选：直接取这个技能（slug 或 id；可带 skill: 前缀，也可原样用目录条目名 engram:<slug>，两种前缀都剥）。给了就跳过检索，按本会话三态决定给全文还是复用回执；找不到返回 no-such-skill，不退回普通召回。' },
       load: { type: 'boolean', description: '可选：true 时强制给全文（忽略复用态）。配合 skill 做「对不上锚点/压缩后重取」。' },
       limit: { type: 'number', description: '返回几条候选做法，默认 3；显式给就按给的值（≤8，簇内也不截到 4）。改稿/纠错要看「上次那条」时给 5~6。' },
       cluster: { type: 'string', description: '可选：直接指定簇（类型名或 id），跳过路由。' },
@@ -550,7 +550,9 @@ export function buildTools(defineTool, config = {}) {
       if (explicitSkill !== '') {
         return withStoreLock(dataDir, () => {
           const host = hostSessionOf(exec)
-          const raw = explicitSkill.replace(/^skill:/i, '').trim()
+          // 技能名前缀：显式 id 用 skill:，会话技能目录里的条目名是 engram:<slug>（计划书 §3.2），
+          // 两种都剥；模型照目录清单原样回填也必须能命中，否则压缩恢复第一跳就断。
+          const raw = explicitSkill.replace(/^(?:skill|engram):/i, '').trim()
           let skill = null
           try {
             skill = readSkillBySlug(dataDir, resolveSkillId(dataDir, raw))
