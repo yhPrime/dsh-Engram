@@ -168,6 +168,8 @@ MIT，第三方声明见 \`THIRD-PARTY-NOTICES.md\`。
 
 // 发布仓 README 以开发仓为准：安装版本、最近能力、工具清单只维护一份，避免发布时回退成旧介绍。
 copyFile(path.join(devRoot, 'README.md'), path.join(releaseRoot, 'README.md'))
+// README 配图：发布仓清理时会被删掉，必须跟着一起复制，否则 GitHub 上全是裂图。
+copyDir(path.join(devRoot, 'docs', 'images'), path.join(releaseRoot, 'docs', 'images'))
 
 fs.writeFileSync(path.join(releaseRoot, '.gitignore'), `node_modules/\ndist/\n_tmp/\n*.tgz\n*.log\n.exp/\n`, 'utf8')
 
