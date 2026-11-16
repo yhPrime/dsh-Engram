@@ -471,19 +471,23 @@ export function skillRuntimeOf(skill, options = {}) {
   for (const sub of ['references', 'templates', 'assets', 'data', 'examples']) {
     collectPackageFiles(dir, sub, references, 0, cap)
   }
+  const scriptRows = scripts.map((item) => ({
+    path: item.path,
+    abs: item.abs,
+    bytes: item.bytes,
+    run: runnerForScript(item.abs),
+  }))
+  const runnable = scriptRows.filter((item) => item.run !== null)
   return {
     dir,
     skillFile: path.join(dir, SKILL_FILENAME),
-    scripts: scripts.map((item) => ({
-      path: item.path,
-      abs: item.abs,
-      bytes: item.bytes,
-      run: runnerForScript(item.abs),
-    })),
+    scripts: scriptRows,
     references: references.slice(0, cap).map((item) => ({ path: item.path, abs: item.abs, bytes: item.bytes })),
-    usage: scripts.length > 0
+    usage: runnable.length > 0
       ? '自带脚本优先：先按 scripts[].run 直接执行，不要重写等价脚本；只有脚本识别不了（锚点漂移、复制页同号等边界）才自己写。'
-      : '没有自带脚本：按正文步骤做。',
+      : (scriptRows.length > 0
+        ? '有脚本但认不出解释器：先看脚本头部（shebang/注释）再决定怎么执行，别重写等价脚本。'
+        : '没有自带脚本：按正文步骤做。'),
   }
 }
 
