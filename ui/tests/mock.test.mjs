@@ -65,9 +65,10 @@ check('类型计数与可见条数一致', () => {
   assert.equal(statsOf(store).totalInsights, 12)
 })
 
-check('示例用法日志 10 行且按时间升序（面板会 reverse）', () => {
+check('示例用法日志 13 行且按时间升序（面板会 reverse）', () => {
   const usage = createMockUsage()
-  assert.equal(usage.length, 10)
+  // 0.21.0 P2：补了 3 行技能命中三态（first / reuse / regive），10 → 13。
+  assert.equal(usage.length, 13)
   for (let i = 1; i < usage.length; i += 1) {
     assert.ok(String(usage[i - 1].at) <= String(usage[i].at), '示例日志没有按时间升序')
   }

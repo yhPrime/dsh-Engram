@@ -35,9 +35,16 @@ await check('两个工具都注册，参数 schema 完整', () => {
   assert.ok(record && recall)
   assert.equal(record.parameters.intent.required, true)
   assert.equal(record.parameters.action.required, true)
-  assert.equal(recall.parameters.intent.required, true)
+  // 0.21.0：模型可以只带 skill 调 exp_recall 重取正文，intent 必须可选（计划书 §3.5）。
+  assert.ok(recall.parameters.intent.required !== true, 'intent 不应是必填')
+  assert.equal(typeof recall.parameters.skill, 'object')
+  assert.equal(typeof recall.parameters.load, 'object')
   assert.equal(typeof record.execute, 'function')
   assert.equal(typeof recall.execute, 'function')
+})
+
+await check('exp_recall：intent 与 skill 都不给时明确报错', () => {
+  assert.throws(() => recall.execute({}), /需要 intent/)
 })
 
 await check('exp_record：首次写入 added，落盘到分片 + manifest', () => {

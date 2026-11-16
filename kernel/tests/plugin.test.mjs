@@ -83,7 +83,7 @@ await check('apply：带事件上下文时注册自动记录钩子', async () =>
     effect(fn) { fn() },
   }
   await mod.apply(ctx, { dataDir: dir })
-  assert.deepEqual(listeners.map((item) => item.event).sort(), ['agent/turn-stopping', 'tools/result'])
+  assert.deepEqual(listeners.map((item) => item.event).sort(), ['agent/pre-step', 'agent/turn-stopping', 'tools/result'])
   assert.ok(listeners.every((item) => typeof item.handler === 'function'))
 })
 

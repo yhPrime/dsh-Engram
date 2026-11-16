@@ -16,15 +16,20 @@ import { spawnSync } from 'node:child_process'
 import {
   applySkillObstacle,
   applySkillOutcome,
+  bodyHashOf,
   createSkill,
   highConfidence,
   listSkills,
   matchSkill,
   readSkill,
+  resetSkillSessions,
+  sessionHashOf,
   skillsRootOf,
   validateSkill,
   writeFileAtomic,
 } from '../skills.js'
+import { buildTools } from '../tools.js'
+import { readUsage } from '../store.js'
 
 let passed = 0
 let failed = 0
@@ -431,6 +436,159 @@ check('git 只提交 skills 路径：用户已 staged 的无关文件不进提�
   assert.ok(!names.includes('unrelated.txt'), '无关文件不能被提交')
   const status = readGit(['status', '--porcelain'])
   assert.ok(status.includes('unrelated.txt'), '无关文件应仍留在工作区/暂存区')
+})
+
+/* -------------------------------------------------------------------------- */
+/* P0（0.21.0）：复用回执、三态 usage 行、load 重取、no-such-skill、总开关        */
+/* -------------------------------------------------------------------------- */
+
+const toolByName = (tools, name) => tools.find((item) => item.name === name)
+const hostSession = (seq, nodes) => ({ seq, surface: { nodes: [...nodes] } })
+const hostExec = (sessionId, session) => ({ agent: { id: sessionId, session } })
+
+/** 正文要有 3 条二级标题锚点，外加一段足够长的正文（复用回执不得含它）。 */
+const p0Body = (marker) => [
+  '# 何时用',
+  '写技能复用测试时。',
+  '',
+  '## 做法',
+  '- 先读正文再动手',
+  marker,
+  '',
+  '## 避免',
+  '- 别从复用回执猜步骤',
+  '',
+  '## 常见例外',
+  '- 宿主读不到可见面时每次全文',
+  '',
+].join('\n')
+
+check('P0 三态：首次全文 → 第二次复用回执（≤400 字、3 锚点、不含正文大段）', () => {
+  resetSkillSessions()
+  const dataDir = newDataDir()
+  const marker = `正文细节标记${'细'.repeat(600)}`
+  const made = createSkill(dataDir, draft({ slug: 'p0-reuse', body: p0Body(marker) }))
+  // 先记一次真实使用：复用命中不得改 uses / lastUsedAt（uses === helped + hurt 硬不变量）。
+  applySkillOutcome(dataDir, made.slug, 'helped')
+  const metaFile = path.join(skillsRootOf(dataDir), made.slug, 'skill.json')
+  const before = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
+  const session = hostSession(20, [20])
+  const exec = hostExec('sess-p0-reuse', session)
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const first = recall.execute({ skill: made.slug }, exec)
+  assert.equal(first.mode, 'skill')
+  assert.deepEqual(first.give, { state: 'first', reason: 'first' })
+  assert.ok(first.skill.body.includes(marker), '首给必须是全文')
+  assert.ok(first.skill.body.length > 400)
+  // 宿主追加了这次工具结果：seq 前进，旧的 givenAt 仍在可见面。
+  session.seq = 22
+  session.surface.nodes = [20, 21]
+  const second = recall.execute({ skill: made.slug }, exec)
+  assert.equal(second.mode, 'skill-reuse')
+  const receiptText = JSON.stringify(second)
+  assert.ok(receiptText.length <= 400, `复用回执必须 ≤400 字，实际 ${receiptText.length}`)
+  assert.equal(second.reused.turn, 1)
+  assert.equal(second.reused.chars, readSkill(path.join(skillsRootOf(dataDir), made.slug)).body.length)
+  assert.ok(typeof second.reused.skillFile === 'string' && second.reused.skillFile.length > 0, '回执带 skillFile')
+  assert.deepEqual(second.anchors, ['## 做法', '## 避免', '## 常见例外'])
+  assert.ok(second.note.includes('load:true'), '回执要给重取指引')
+  assert.ok(!receiptText.includes(marker), '复用回执不得含正文大段')
+  const after = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
+  assert.equal(after.confidence.uses, before.confidence.uses, '复用不改 uses')
+  assert.equal(after.confidence.lastUsedAt, before.confidence.lastUsedAt, '复用不改 lastUsedAt')
+  assert.equal(after.confidence.helped, before.confidence.helped)
+  const rows = readUsage(dataDir, 20)
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].mode, 'skill')
+  assert.equal(rows[0].reused, 'first')
+  assert.equal(rows[1].mode, 'skill-reuse')
+  assert.equal(rows[1].reused, 'reuse')
+  for (const row of rows) {
+    assert.equal(row.skill, made.slug)
+    assert.match(row.session, /^[0-9a-f]{8}$/, 'usage 只落 8 位 session 短哈希')
+    assert.match(row.bodyHash, /^[0-9a-f]{16}$/, 'bodyHash 是 16 位')
+    assert.equal(row.catalog, true)
+    assert.equal(row.catalogSize, 1)
+  }
+  assert.equal(rows[0].session, sessionHashOf('sess-p0-reuse'))
+  assert.equal(rows[0].bodyHash, bodyHashOf(readSkill(path.join(skillsRootOf(dataDir), made.slug)).body))
+})
+
+check('P0 三态：bodyHash 变化重给全文；load:true 强制全文', () => {
+  resetSkillSessions()
+  const dataDir = newDataDir()
+  const made = createSkill(dataDir, draft({ slug: 'p0-regive', body: p0Body('旧正文细节') }))
+  const session = hostSession(20, [20])
+  const exec = hostExec('sess-p0-regive', session)
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  recall.execute({ skill: made.slug }, exec)
+  session.seq = 22
+  session.surface.nodes = [20, 21]
+  assert.equal(recall.execute({ skill: made.slug }, exec).mode, 'skill-reuse')
+  // 正文改一段 → bodyHash 变 → 重给全文（reason: body-changed）。
+  const mdFile = path.join(skillsRootOf(dataDir), made.slug, 'SKILL.md')
+  fs.appendFileSync(mdFile, '\n## 新章节\n- 正文已变化\n', 'utf8')
+  const newBody = readSkill(path.join(skillsRootOf(dataDir), made.slug)).body
+  session.seq = 24
+  session.surface.nodes = [20, 21, 22, 23]
+  const regiven = recall.execute({ skill: made.slug }, exec)
+  assert.equal(regiven.mode, 'skill')
+  assert.deepEqual(regiven.give, { state: 'regive', reason: 'body-changed' })
+  assert.ok(regiven.skill.body.includes('## 新章节'), '正文变化后必须重给全文')
+  // load:true：即便可见面里有上次结果、bodyHash 没变，也必须给全文。
+  session.seq = 26
+  session.surface.nodes = [24, 25]
+  const forced = recall.execute({ skill: made.slug, load: true }, exec)
+  assert.equal(forced.mode, 'skill')
+  assert.deepEqual(forced.give, { state: 'regive', reason: 'load' })
+  assert.ok(forced.skill.body.includes('## 新章节'))
+  const rows = readUsage(dataDir, 20)
+  assert.deepEqual(rows.map((row) => row.reused), ['first', 'reuse', 'regive', 'regive'])
+  assert.deepEqual(rows.map((row) => row.reuseReason), ['first', 'visible', 'body-changed', 'load'])
+  for (const row of rows) {
+    assert.match(row.session, /^[0-9a-f]{8}$/)
+    assert.match(row.bodyHash, /^[0-9a-f]{16}$/)
+  }
+  assert.equal(rows[2].bodyHash, bodyHashOf(newBody))
+  assert.equal(rows[3].session, sessionHashOf('sess-p0-regive'))
+})
+
+check('P0：skill 不存在返回 no-such-skill，不退回普通召回', () => {
+  resetSkillSessions()
+  const dataDir = newDataDir()
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const exec = hostExec('sess-p0-missing', hostSession(10, [10]))
+  const out = recall.execute({ skill: 'no-such-skill-xyz' }, exec)
+  assert.deepEqual(out, { error: 'no-such-skill', tried: 'no-such-skill-xyz' })
+  const prefixed = recall.execute({ skill: 'skill:no-such-skill-xyz' }, exec)
+  assert.equal(prefixed.error, 'no-such-skill')
+  assert.equal(prefixed.tried, 'skill:no-such-skill-xyz')
+})
+
+check('P0：skillCatalog=false 两次都全文，usage 无 session/bodyHash/reused 新键', () => {
+  resetSkillSessions()
+  const dataDir = newDataDir()
+  const marker = '总开关关闭仍给全文'
+  const made = createSkill(dataDir, draft({ slug: 'p0-off', body: p0Body(marker) }))
+  const recall = toolByName(buildTools((definition) => definition, { dataDir, skillCatalog: false }), 'exp_recall')
+  const session = hostSession(20, [20])
+  const exec = hostExec('sess-p0-off', session)
+  const first = recall.execute({ skill: made.slug }, exec)
+  session.seq = 22
+  session.surface.nodes = [20, 21]
+  const second = recall.execute({ skill: made.slug }, exec)
+  for (const out of [first, second]) {
+    assert.equal(out.mode, 'skill')
+    assert.equal(out.give, undefined)
+    assert.ok(out.skill.body.includes(marker), '总开关关闭时每次都给全文')
+  }
+  const rows = readUsage(dataDir, 20)
+  assert.equal(rows.length, 2)
+  for (const row of rows) {
+    for (const key of ['reused', 'reuseReason', 'bodyHash', 'session', 'catalog', 'catalogSize']) {
+      assert.equal(row[key], undefined, `skillCatalog=false 时 usage 不应有 ${key}`)
+    }
+  }
 })
 
 console.log('')
