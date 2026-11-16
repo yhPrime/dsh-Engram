@@ -203,10 +203,32 @@ check('召回带 runtime：脚本绝对路径 + 可直接执行的命令 + 自�
   assert.match(recalled.note, /自带脚本优先/)
 })
 
-check('长正文裁剪：保留末尾 Resources 节，中间标注省略', () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-skill-clip-'))
+check('长正文默认全文：命中即通读 SKILL.md，不截断', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-skill-full-'))
   const dataDir = path.join(base, '.exp')
   const tools = buildTools((definition) => definition, { dataDir })
+  const call = (name, args) => tools.find((item) => item.name === name).execute(args)
+  const filler = '中间步骤说明。\n'.repeat(500)
+  const made = createSkill(dataDir, {
+    name: '长正文页码技能（全文）',
+    description: '正文很长、脚本用法在末尾',
+    typeName: '环境 / 部署',
+    context: ['pagenum'],
+    triggers: ['页码', 'pagenum'],
+    body: `## 步骤\n${filler}\n## Resources\n\n- \`scripts/fix_pagenum.py\` — 页码脚本\n`,
+  })
+  for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
+  const recalled = call('exp_recall', { intent: '页码 pagenum 理顺' })
+  assert.equal(recalled.mode, 'skill')
+  assert.equal(recalled.skill.bodyTruncated, undefined)
+  assert.ok(recalled.skill.body.includes('## Resources'))
+  assert.ok(recalled.skill.body.length > 3000, `正文没有给全：${recalled.skill.body.length}`)
+})
+
+check('长正文裁剪：显式 clip 档才裁，且保留末尾 Resources 节', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-skill-clip-'))
+  const dataDir = path.join(base, '.exp')
+  const tools = buildTools((definition) => definition, { dataDir, skillBodyMode: 'clip' })
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   const filler = '中间步骤说明。\n'.repeat(900)
   const made = createSkill(dataDir, {
@@ -224,6 +246,20 @@ check('长正文裁剪：保留末尾 Resources 节，中间标注省略', () =>
   assert.ok(recalled.skill.body.includes('## Resources'), '裁剪把末尾 Resources 切掉了')
   assert.ok(recalled.skill.body.includes('中间省略'))
   assert.ok(recalled.skill.body.length <= 6300, `裁剪后仍过长：${recalled.skill.body.length}`)
+})
+
+check('用后 helped：写 lastVerifiedAt 并按易腐层重排 reviewAfter；hurt 不冒充验证', () => {
+  const { skill, dataDir, made } = setup()
+  assert.equal(skill().meta.lastVerifiedAt, null)
+  applySkillOutcome(dataDir, made.slug, 'helped', { intent: INTENT })
+  const after = skill().meta
+  assert.ok(typeof after.lastVerifiedAt === 'string' && after.lastVerifiedAt !== '', 'helped 后应写 lastVerifiedAt')
+  assert.ok(Date.parse(after.reviewAfter) > Date.parse(after.lastVerifiedAt), 'reviewAfter 应按易腐层往后排')
+  assert.equal(after.confidence.helped, 1)
+
+  const second = setup()
+  applySkillOutcome(second.dataDir, second.made.slug, 'hurt', { intent: INTENT })
+  assert.equal(second.skill().meta.lastVerifiedAt, null, 'hurt 不能冒充验证')
 })
 
 console.log('')

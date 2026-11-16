@@ -708,8 +708,14 @@ export function buildTools(defineTool, config = {}) {
         const similarityText = String(Math.round(maxSimilarity * 10000) / 10000)
         // 技能运行时：绝对路径 + 可直接执行的脚本命令；召回即可用，不要求先注册到全局。
         const runtime = skillRuntimeOf(hit.skill)
+        // 正文给多少：默认全文（像正常技能一样让模型通读），只有显式 `skillBodyMode:'clip'`
+        // 或超过安全上限（默认 30000 字符）才裁剪；裁剪也保留末尾 Resources/脚本节。
         const rawBody = String(hit.skill.body || '')
-        const clipped = clipSkillBody(rawBody, 6000)
+        const bodyMode = String(config.skillBodyMode || '').toLowerCase() === 'clip' ? 'clip' : 'full'
+        const bodyCap = bodyMode === 'clip'
+          ? 6000
+          : Math.max(6000, Number(config.skillBodyMaxChars) || 30000)
+        const clipped = clipSkillBody(rawBody, bodyCap)
         const skillPayload = {
           mode,
           intent: String(args.intent || ''),

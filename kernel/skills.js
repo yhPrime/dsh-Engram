@@ -1689,6 +1689,11 @@ function applySkillOutcomeUnlocked(dataDir, slug, result, options = {}) {
   }
   confidence.lastUsedAt = now
   if (result === 'helped') {
+    // 成功使用 = 一次真实验证（比人工 verify 更强的证据）：写 lastVerifiedAt 并按易腐层重排复核时间。
+    // 以前只更 lastUsedAt，界面一直显示「从未验证」，复核时间也只能靠最后使用时间推算。
+    skill.meta.lastVerifiedAt = now
+    const halfLife = HALF_LIFE_DAYS[skill.meta.volatility] || HALF_LIFE_DAYS[DEFAULT_SKILL_VOLATILITY] || HALF_LIFE_DAYS.semi
+    skill.meta.reviewAfter = new Date(Date.parse(now) + halfLife * 86400000).toISOString()
     for (const entry of Object.values(skill.meta.obstacles)) {
       entry.events = [...(entry.events || []), 'clean'].slice(-EVENTS_LIMIT)
       entry.streak = 0
