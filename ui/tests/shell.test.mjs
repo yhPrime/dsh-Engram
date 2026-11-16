@@ -11,6 +11,7 @@ import { API_PREFIX, handleRequest, pluginVersion, resolvePickedDirectory } from
 import { createMockSource } from '../mock.js'
 import { createLiveSource } from '../live.js'
 import { createSkill } from '../../kernel/skills.js'
+import { readStore } from '../../kernel/store.js'
 import { galleryHtml } from '../icons-gallery.js'
 
 // 把设置文件隔离到临时 HOME：否则会读到用户真实的 ~/.dsh/engram/settings.json
@@ -537,6 +538,40 @@ await check('POST /settings：内核参数落盘、可清空', async () => {
   }
 })
 
+
+await check('POST /settings：自动记录开关落盘（默认开，可改关再改回）', async () => {
+  const old = process.env.DSH_HOME
+  process.env.DSH_HOME = tempDir()
+  try {
+    const source = createLiveSource({ dataDir: tempDir() })
+    const first = await call(source, '/settings')
+    const field = first.payload.data.spec.config.find((item) => item.key === 'autoRecord')
+    assert.ok(field, 'spec 缺 autoRecord')
+    assert.equal(field.default, true)
+    await call(source, '/settings', { method: 'POST', body: { config: { autoRecord: false } } })
+    const off = await call(source, '/settings')
+    assert.equal(off.payload.data.config.autoRecord, false)
+    await call(source, '/settings', { method: 'POST', body: { config: { autoRecord: true } } })
+    const on = await call(source, '/settings')
+    assert.equal(on.payload.data.config.autoRecord, true)
+  } finally {
+    if (old === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = old
+  }
+})
+
+await check('POST /record：stepRewards 越界夹紧，非法值返回 400', async () => {
+  const dir = tempDir()
+  const source = createLiveSource({ dataDir: dir })
+  const made = await call(source, '/record', { method: 'POST', body: { intent: '分步回报夹紧', action: '两步走', outcome: 'success', stepRewards: [0.9, -5] } })
+  assert.equal(made.status, 200)
+  assert.equal(made.payload.data.G, -1)
+  const row = readStore(dir).experiences.find((item) => item.intent === '分步回报夹紧')
+  assert.ok(row, '记录没有落库')
+  assert.deepEqual(row.step_rewards, [0.9, -1])
+  const bad = await call(source, '/record', { method: 'POST', body: { intent: '分步回报非法', action: '两步走', outcome: 'success', stepRewards: ['abc'] } })
+  assert.equal(bad.status, 400)
+})
 
 await check('GET /graph：套件节点与父子边（总技能 + 组节点）', async () => {
   const dir = tempDir()
