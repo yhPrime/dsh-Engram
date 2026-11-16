@@ -184,6 +184,48 @@ check('技能修订不影响经验条：经验仍可见、不被技能取代', (
   assert.equal(row.superseded_by, null)
 })
 
+check('召回带 runtime：脚本绝对路径 + 可直接执行的命令 + 自带脚本优先提示', () => {
+  const { call, made, dataDir } = setup()
+  const dir = path.join(skillsRootOf(dataDir), made.slug)
+  fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'scripts', 'fix_pagenum.py'), 'print(1)\n', 'utf8')
+  fs.mkdirSync(path.join(dir, 'references'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'references', 'anchors.md'), '# anchors\n', 'utf8')
+  for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
+  const recalled = call('exp_recall', { intent: INTENT })
+  assert.equal(recalled.mode, 'skill')
+  const runtime = recalled.skill.runtime
+  assert.ok(runtime && runtime.dir.endsWith(made.slug), JSON.stringify(recalled.skill.runtime))
+  const script = runtime.scripts.find((item) => item.path === 'scripts/fix_pagenum.py')
+  assert.ok(script, JSON.stringify(runtime.scripts))
+  assert.equal(script.run, `python "${script.abs}"`)
+  assert.ok(runtime.references.some((item) => item.path === 'references/anchors.md'))
+  assert.match(recalled.note, /自带脚本优先/)
+})
+
+check('长正文裁剪：保留末尾 Resources 节，中间标注省略', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-skill-clip-'))
+  const dataDir = path.join(base, '.exp')
+  const tools = buildTools((definition) => definition, { dataDir })
+  const call = (name, args) => tools.find((item) => item.name === name).execute(args)
+  const filler = '中间步骤说明。\n'.repeat(900)
+  const made = createSkill(dataDir, {
+    name: '长正文页码技能',
+    description: '正文很长、脚本用法在末尾',
+    typeName: '环境 / 部署',
+    context: ['pagenum'],
+    triggers: ['页码', 'pagenum'],
+    body: `## 步骤\n${filler}\n## Resources\n\n- \`scripts/fix_pagenum.py\` — 页码脚本\n`,
+  })
+  for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
+  const recalled = call('exp_recall', { intent: '页码 pagenum 理顺' })
+  assert.equal(recalled.mode, 'skill')
+  assert.equal(recalled.skill.bodyTruncated, true)
+  assert.ok(recalled.skill.body.includes('## Resources'), '裁剪把末尾 Resources 切掉了')
+  assert.ok(recalled.skill.body.includes('中间省略'))
+  assert.ok(recalled.skill.body.length <= 6300, `裁剪后仍过长：${recalled.skill.body.length}`)
+})
+
 console.log('')
 console.log(`结果：通过 ${passed} 项，失败 ${failed} 项`)
 if (failed > 0) process.exit(1)
