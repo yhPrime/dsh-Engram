@@ -61,6 +61,7 @@ import {
   assertDeclaredBucketsIntact,
   buildManifest,
   compactStore,
+  dedupeRecordsById,
   hasShardFiles,
   manifestPath,
   migrateToShards,
@@ -348,9 +349,11 @@ function normalizeStore(raw) {
     : []
   const types = (rawTypes.length > 0 ? rawTypes : [{ ...SYSTEM_TYPE }]).map((type) => (type.id === SYSTEM_TYPE.id ? { ...type, system: true } : type))
   if (!types.some((type) => type.id === SYSTEM_TYPE.id)) types.push({ ...SYSTEM_TYPE })
-  const experiences = Array.isArray(raw.experiences)
+  // 同 id 多份只算一条（R6-D2）：分片被外部复制 / Git 合并取错一边时，同一条不能按两条计
+  // （dedupeRecordsById 按 hits/时间取较强的一份，字段不丢）。
+  const experiences = dedupeRecordsById(Array.isArray(raw.experiences)
     ? raw.experiences.filter((item) => item && typeof item === 'object' && !Array.isArray(item))
-    : []
+    : [])
   // typeId 悬空（types 丢失/被删）：读时归「未分类」，别让计数/召回读到幽灵类型。
   const typeIds = new Set(types.map((type) => type.id))
   for (const item of experiences) {
@@ -440,7 +443,9 @@ export function rebuildManifest(dataDir, options = {}) {
     cold: preserveCold ? options.cold : scan.cold,
     ...(typeof options.migratedFrom === 'string' && options.migratedFrom !== '' ? { migratedFrom: options.migratedFrom } : {}),
   }
-  const manifest = buildManifest(store, scan.buckets, previous)
+  // duplicates（R6-D2）：重建时看到过同 id 多份。只登记不在这里改分片（读路径不改事实源），
+  // 下一次 exp_record 见到这个标记会退全量读—改—写，把多出来的副本清掉。
+  const manifest = buildManifest(store, scan.buckets, previous, { duplicates: scan.duplicates })
   writeManifest(dataDir, manifest)
   clearHintCache(dataDir)
   return manifest
@@ -959,7 +964,12 @@ export function sanitizeUsageText(raw, limit = USAGE_TEXT_LIMIT) {
   }
   for (const [pattern, replacement] of USAGE_REDACTIONS) text = text.replace(pattern, replacement)
   const max = Math.max(0, Math.trunc(Number(limit) || USAGE_TEXT_LIMIT))
-  return text.length > max ? text.slice(0, max) : text
+  // 0.21.3 R8-D1：上限是「码点」不是 UTF-16 码元。slice 按码元切，emoji 会被劈出孤立代理码元
+  // （半个 emoji），和 cutField/truncateNote 的「按码点截断、不劈代理项」口径不一致。
+  // UTF-16 长度 ≤ max 时码点数必然 ≤ max，直接返回，不必为长文本先展开成数组。
+  if (text.length <= max) return text
+  const points = Array.from(text)
+  return points.length > max ? points.slice(0, max).join('') : text
 }
 
 /**

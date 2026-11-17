@@ -137,6 +137,12 @@ function typesFromManifest(manifest) {
   const taskCounts = stats !== null && stats.tasksByType !== null && typeof stats.tasksByType === 'object' ? stats.tasksByType : null
   if (taskCounts === null) return null
   const types = Array.isArray(manifest.types) ? manifest.types : []
+  // 类型声明漂移（R6 缺陷 D3）：`stats.tasksByType` 还引用 `manifest.types` 里没有的 typeId，
+  // 说明 manifest 只取到了一边 / 类型声明被手删而分片旧行仍在。逐项取数会把那些行整条算丢
+  // （实测「未分类:0」而可见 2 行）——与「stats 缺失」同属「计数不可信」，返回 null 让调用方
+  // 回退全量读 + listTypes；发生一次写盘后 manifest 就自愈了。
+  const knownTypeIds = new Set(types.map((type) => String((type && type.id) || '')))
+  if (Object.keys(taskCounts).some((typeId) => !knownTypeIds.has(String(typeId)))) return null
   return types
     .map((type) => ({
       id: type.id,
@@ -148,6 +154,46 @@ function typesFromManifest(manifest) {
       count: Number(taskCounts[type.id]) || 0,
     }))
     .sort((left, right) => Number(left.system) - Number(right.system) || right.count - left.count || left.name.localeCompare(right.name, 'zh'))
+}
+
+/**
+ * `manifest.taskIndex` 是否能用来回答「这个键下有没有别的类型的旧条」（R6 缺陷 D1 / R7 缺陷 D1）。
+ *
+ * 三种情况：
+ *  - 键在索引里、值全是 typeId：可信（但键在 `taskIndexDropped` 名单里时，它的行被截断甩过、
+ *    类型覆盖可能不全 → 不可信）；
+ *  - 键不在索引、也不在 `taskIndexDropped` 名单、且名单**精确存在**：确实是新键 → 可信；
+ *  - 键不在索引、名单缺失（truncated 但没有 dropped 名单，记不清了）→ 不可信。
+ *
+ * 值被手改/冲突写成 `[]` / `null` / `''` / 数字 / 布尔 / 对象 / 数字数组 / 超长垃圾串时一律不可信：
+ * 解析不出**全部**是 typeId 就退回慢路径（与「缺索引 / 空键」同一收口），由写盘的
+ * `mergeTaskIndex` 重建索引。R7 缺陷 R7-D1：原来只判「有非空片段」，于是 `0` / `true` /
+ * `[1,2]` / 5000 字符垃圾都被当成可信，快路径照旧把同一条重开。typeId 口径是本仓库统一的
+ * `ty_[A-Za-z0-9_-]{1,64}`（预设 `ty_dev`、新建 `ty_<8hex>`、分片名同口径清洗）。
+ * 键不存在仍视为可信（确实没有别的类型挂这个键）；值里是旧 typeId 也照旧用——那个类型的分片
+ * 还在盘上就仍能定位到旧条（R5 ④a 的既有契约：类型声明漂移不牵连分片读取）。
+ */
+const TASK_INDEX_TYPE_ID_RE = /^ty_[A-Za-z0-9_-]{1,64}$/
+function isTypeIdList(raw) {
+  if (typeof raw !== 'string') return false
+  const candidates = raw.split(',').map((typeId) => typeId.trim())
+  return candidates.length > 0 && candidates.every((typeId) => TASK_INDEX_TYPE_ID_RE.test(typeId))
+}
+
+function fastIndexTrusted(manifest, taskKey) {
+  if (manifest === null || manifest === undefined || taskKey === '') return true
+  const taskIndex = taskIndexOf(manifest)
+  if (taskIndex === null) return true
+  const raw = taskIndex[taskKey]
+  const dropped = Array.isArray(manifest.taskIndexDropped) ? manifest.taskIndexDropped : null
+  // 这个键有行被 600 键上限甩掉过：索引里即使还留着它，typeId 覆盖也可能不全 → 退慢。
+  if (dropped !== null && dropped.includes(taskKey)) return false
+  if (raw === undefined) {
+    // 有精确 dropped 名单 → 不在名单里就是新键，可放心走快路径；
+    // 只有 truncated 标记、没有名单（超预算记不清）→ 缺键一律不可信。
+    return manifest.taskIndexTruncated !== true || dropped !== null
+  }
+  return isTypeIdList(raw)
 }
 
 /**
@@ -360,10 +406,17 @@ export function buildTools(defineTool, config = {}) {
       // 快路径因此定位不到跨类型旧条；partial store 看不到别的类型的分片，upsert 只会新开一条——
       // 与慢路径的「就地改类型」分裂。空键时无从定位，退回慢路径。
       const fastKeyUsable = !(typeNameGiven && fastTaskKey === '')
+      // 索引值可信度（R6 缺陷 D1）：值被写坏（空数组/null/空串）时解析不出候选类型、定位不到
+      // 别的类型下的旧条，退回慢路径就地纠正，不能新开一条。缺失键仍可信。
+      const fastIndexUsable = !typeNameGiven || fastIndexTrusted(manifest, fastTaskKey)
+      // 分片重复 id（R6 缺陷 D2）：重建 manifest 时看到过同一条的多份副本（duplicates>0）。
+      // 副本可能躺在**任何**类型的分片里，partial 读看不全，快路径写回只能在 touched 类型内收敛，
+      // 别的分片里那份会留着。这时退回全量读—改—写（writeStore 重写所有类型，副本一次清干净）。
+      const fastDuplicateFree = !(manifest !== null && Number(manifest.duplicates) > 0)
       // 快路径自己 resolve 一次类型（可能要新建），upsert 里二次 resolve 时类型已存在 → created=false。
       // 所以「本次是否新建类型」要在快路径这一层记下来，否则快/慢两条入口的回执不一致（R3 缺陷 2）。
       let fastTypeCreated = false
-      if (manifest !== null && !haveVerdicts && taskIndex !== null && fastKeyUsable) {
+      if (manifest !== null && !haveVerdicts && taskIndex !== null && fastKeyUsable && fastIndexUsable && fastDuplicateFree) {
         const typeStore = {
           version: manifest.version,
           types: (Array.isArray(manifest.types) ? manifest.types : []).map((type) => ({ ...type })),
@@ -411,23 +464,32 @@ export function buildTools(defineTool, config = {}) {
             }
           }
           const loadedRows = readShardRecordsOfTypes(dataDir, manifest, [...loadedTypeIds]).records
-          const store = { version: manifest.version, types: typeStore.types, clusters: manifest.clusters, experiences: loadedRows }
-          pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
-          // skipClusters：partial store 上重算簇没有意义（别的类型没有行），由 recordShardWrite 按
-          // touched 类型重算（签名走 state 快速路径，成本很小）。
-          result = upsertExperience(store, upsertInput, { ...upsertOptions, skipClusters: true })
-          // 写回：touched = 读过的类型 + upsert 实际落到/新建的类型；每类都要给**全部行**（含墓碑）。
-          const rowsByType = groupRowsByType(store.experiences)
-          const touched = [...new Set([...loadedTypeIds, String(result.experience.typeId || targetTypeId)])]
-          const rowsPayload = {}
-          for (const typeId of touched) rowsPayload[typeId] = rowsByType[typeId] || []
-          const updated = recordShardWrite(dataDir, manifest, {
-            touchedTypeIds: touched,
-            rowsByType: rowsPayload,
-            types: store.types,
-            compact: config.compactShard,
-          })
-          activeCount = Number.isFinite(Number(updated.stats && updated.stats.visible)) ? Number(updated.stats.visible) : 0
+          // 错分片（R7 缺陷 R7-D3）：读到的行如果声明了没被读进来的类型，说明它是「跨类型新 id 的
+          // 唯一副本躺在别的类型分片里」（外部追加/Git 合并取错边）。快路径只写 touched 类型，
+          // groupRowsByType 会把它分到没写的类型 → 整行从盘上消失，而 mergeTypeStats 还保留该类型
+          // 旧计数（stats.visible 永久多 1，桶声明与实际一致所以不自愈）。退回慢路径让 writeStore
+          // 按行自己的 typeId 归位重写；正常数据里行 typeId 必在 loadedTypeIds 内，不触发。
+          const loadedTypeSet = new Set(loadedTypeIds)
+          const misplacedRow = loadedRows.some((row) => !loadedTypeSet.has(String((row && row.typeId) || SYSTEM_TYPE.id)))
+          if (!misplacedRow) {
+            const store = { version: manifest.version, types: typeStore.types, clusters: manifest.clusters, experiences: loadedRows }
+            pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
+            // skipClusters：partial store 上重算簇没有意义（别的类型没有行），由 recordShardWrite 按
+            // touched 类型重算（签名走 state 快速路径，成本很小）。
+            result = upsertExperience(store, upsertInput, { ...upsertOptions, skipClusters: true })
+            // 写回：touched = 读过的类型 + upsert 实际落到/新建的类型；每类都要给**全部行**（含墓碑）。
+            const rowsByType = groupRowsByType(store.experiences)
+            const touched = [...new Set([...loadedTypeIds, String(result.experience.typeId || targetTypeId)])]
+            const rowsPayload = {}
+            for (const typeId of touched) rowsPayload[typeId] = rowsByType[typeId] || []
+            const updated = recordShardWrite(dataDir, manifest, {
+              touchedTypeIds: touched,
+              rowsByType: rowsPayload,
+              types: store.types,
+              compact: config.compactShard,
+            })
+            activeCount = Number.isFinite(Number(updated.stats && updated.stats.visible)) ? Number(updated.stats.visible) : 0
+          }
         }
       }
 
@@ -459,8 +521,12 @@ export function buildTools(defineTool, config = {}) {
       // 而 outcome 合并会在 upsert 里把同一行就地置 decided。同一份回执不能既报 verdict=decided
       // 又把它列进 pending（否则模型会对已判定行重复回填，resolveVerdicts 不拒已判定行）。
       // 快路径/慢路径的行对象都是 store 内的引用，按 upsert 后的真实状态过滤即可。
+      // R7 缺陷 D2：被取代（superseded_by）/退休/删除的行 verdict 仍是 pending，只判 verdict
+      // 会把「本轮刚被取代」的 p1 又列成待判定（回执自相矛盾，模型还会重复回填）。按可见性一起滤。
       pendingOut = {
-        rows: pendingOut.rows.filter((item) => item !== null && typeof item === 'object' && item.verdict === 'pending'),
+        rows: pendingOut.rows.filter((item) => item !== null && typeof item === 'object'
+          && item.verdict === 'pending'
+          && !item.superseded_by && !item.retired_at && !item.deleted_at),
         skipped: pendingOut.skipped,
       }
       // 技能账本：用了技能就回填结果；撞到障碍就按签名计数（连续 3 次覆盖并归档）。
