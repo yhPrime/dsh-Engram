@@ -411,6 +411,16 @@ window.__ModuleLoader__.load({
 .eng-strong { font-weight: var(--eng-fw-strong); }
 .eng-row-button { width: 100%; border: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); background: transparent; color: inherit; font: inherit; text-align: left; }
 .eng-pending-row { display: flex; align-items: center; gap: var(--eng-s-2); }
+/* 待判定回填（0.21.1 P0）：勾选批量 + 单条点按；批量二次确认在同一行内完成，不弹系统框。 */
+.eng-pending-batch { display: flex; align-items: center; gap: var(--eng-s-2); flex-wrap: wrap; margin-top: var(--eng-s-2); }
+.eng-pending-pick { accent-color: var(--dsw-alias-link, #4176e6); flex: 0 0 auto; }
+/* 分步回报：一格一步，最低步（决定整条 G）标出来。 */
+.eng-step-rewards { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.eng-step-cell { min-width: 42px; padding: 1px 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); font-variant-numeric: tabular-nums; font-size: var(--eng-fs-micro); text-align: center; }
+.eng-step-weak { color: var(--dsw-alias-state-error-primary, #e5484d); outline: 1px solid currentColor; outline-offset: -1px; }
+.eng-src-line { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.eng-path-list { display: flex; flex-direction: column; gap: 4px; }
+.eng-path-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .eng-tabs { display: flex; gap: var(--eng-s-1); margin: var(--eng-s-3) 0 var(--eng-s-2); border-bottom: 1px solid var(--dsw-alias-border-l1); }
 .eng-tab { padding: var(--eng-s-1) var(--eng-s-2); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; }
 .eng-tab[data-active="true"] { color: var(--eng-accent-text); border-bottom-color: var(--eng-accent-text); font-weight: var(--eng-fw-strong); }
@@ -812,6 +822,111 @@ window.__ModuleLoader__.load({
       return h(Badge, { tone: 'muted' }, '易腐')
     }
     /**
+     * 经验来源（0.21.1 P0）：优先 row.origin（store 落 auto/manual/external）；
+     * 老数据没有 origin 或当年自动记录没落字段时，退 note 的 `[auto]` 前缀。
+     * 手动记录不写来源字段，所以「manual」是缺省态。
+     */
+    function sourceOf(row) {
+      const origin = String((row && row.origin) || '').trim()
+      if (origin === 'auto') return { key: 'auto', label: '自动', tone: 'warn' }
+      if (origin === 'external') return { key: 'external', label: '外部', tone: 'muted' }
+      const note = String((row && row.note) || '')
+      if (note.startsWith('[auto]')) return { key: 'auto', label: '自动', tone: 'warn' }
+      return { key: 'manual', label: '手动', tone: 'muted' }
+    }
+    function SourceBadge(props) {
+      const src = sourceOf(props.row)
+      return h(Badge, { tone: src.tone }, src.label)
+    }
+    /** 经验上的分步回报（内核字段是 step_rewards，行里是 stepRewards）。 */
+    function stepRewardsOf(row) {
+      if (row === null || row === undefined) return []
+      const list = Array.isArray(row.stepRewards) ? row.stepRewards : (Array.isArray(row.step_rewards) ? row.step_rewards : [])
+      return list.map(Number).filter((value) => Number.isFinite(value))
+    }
+    /** 分步摘要：几步、最低多少（最低步决定整条 G）。 */
+    function stepSummaryOf(row) {
+      const rewards = stepRewardsOf(row)
+      if (rewards.length === 0) return ''
+      return `${rewards.length} 步 · 最低 ${fmtNumber(Math.min(...rewards))}`
+    }
+    /**
+     * 待判定回填（0.21.1 P0）：三处 pending 列表共用。
+     * - 单条点按照旧；勾选后可批量，批量要再点一次确认（不用 confirm 弹窗）。
+     * - 后端逐条返回 ok/失败，失败原因直接显示，不整批回滚。
+     */
+    function PendingBackfill(props) {
+      const rows = Array.isArray(props.rows) ? props.rows : []
+      const labelOf = (key) => outcomeOf(key)[0]
+      const [picked, setPicked] = useState([])
+      const [pendingConfirm, setPendingConfirm] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [notice, setNotice] = useState('')
+      // 列表变了（回填后重拉）就把不存在的勾选清掉，避免下一次批量带上幽灵 id。
+      useEffect(() => {
+        const ids = new Set(rows.map((row) => row.id))
+        setPicked((prev) => prev.filter((id) => ids.has(id)))
+      }, [rows.map((row) => row.id).join('|')])
+      const toggle = (id) => setPicked((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id])
+      const submit = async (ids, outcome) => {
+        if (busy || ids.length === 0) return
+        setBusy(true)
+        setNotice('')
+        try {
+          const data = await request('/verdicts', { method: 'POST', body: { verdicts: ids.map((id) => ({ id, outcome })) } })
+          const results = Array.isArray(data) ? data : (data && Array.isArray(data.results) ? data.results : [])
+          const failed = results.filter((item) => item && item.ok === false)
+          setNotice(failed.length === 0
+            ? `已回填 ${ids.length} 条`
+            : `回填 ${Math.max(0, results.length - failed.length)}/${results.length} 条；失败：${failed.map((item) => `${item.id}（${item.error || '未知原因'}）`).join('；')}`)
+          setPicked([])
+          setPendingConfirm('')
+          if (typeof props.onChanged === 'function') props.onChanged()
+        } catch (error) {
+          setNotice(error && error.message ? error.message : String(error))
+        } finally {
+          setBusy(false)
+        }
+      }
+      const batchButton = (key) => {
+        const confirm = pendingConfirm === key
+        return h(Button, {
+          key,
+          small: true,
+          disabled: busy || picked.length === 0,
+          onClick: () => {
+            if (!confirm) { setPendingConfirm(key); return }
+            submit(picked, key)
+          },
+        }, confirm ? `确认${labelOf(key)} ${picked.length} 条` : labelOf(key))
+      }
+      return h('div', null,
+        rows.length === 0
+          ? h('div', { className: 'eng-muted' }, props.loading ? '读取中…' : '没有待判定的记录')
+          : h('div', { className: 'eng-stack' }, rows.map((row) => {
+            const step = stepSummaryOf(row)
+            const sub = [props.showId ? row.id : '', row.brief || '', step].filter((part) => part !== '').join(' · ')
+            return h('div', { key: row.id, className: 'eng-pending-row' },
+              h('input', { type: 'checkbox', className: 'eng-pending-pick', checked: picked.includes(row.id), onChange: () => toggle(row.id), 'aria-label': `选择待判定 ${row.id}` }),
+              h(SourceBadge, { row }),
+              h('div', { className: 'eng-row-main' },
+                h('div', { className: 'eng-row-intent' }, row.intent || row.action || '—'),
+                sub !== '' ? h('div', { className: 'eng-row-sub' }, sub) : null),
+              h('div', { className: 'eng-actions' },
+                h(Button, { small: true, disabled: busy, onClick: () => submit([row.id], 'success') }, '成功'),
+                h(Button, { small: true, disabled: busy, onClick: () => submit([row.id], 'corrected') }, '纠正'),
+                h(Button, { small: true, disabled: busy, onClick: () => submit([row.id], 'failed') }, '失败')))
+          })),
+        rows.length > 0
+          ? h('div', { className: 'eng-pending-batch' },
+            h('span', { className: 'eng-muted' }, `已选 ${picked.length} 条`),
+            batchButton('success'),
+            batchButton('corrected'),
+            batchButton('failed'),
+            notice !== '' ? h('span', { className: 'eng-muted' }, notice) : null)
+          : (notice !== '' ? h('div', { className: 'eng-muted' }, notice) : null))
+    }
+    /**
      * 悬浮说明层：挂在 <body> 下、`position: fixed` 定位。
      * 以前气泡是 `.eng-tip` 里的绝对定位子元素，面板一窄 / 一滚动就被 overflow 容器裁掉半截
      * （提示只露中间几行）。现在宽度按视口收（max-width 见 .eng-tip-layer），
@@ -1180,6 +1295,8 @@ window.__ModuleLoader__.load({
           setNotice(error && error.message ? error.message : String(error))
         }
       }
+      // 0.21.1 P0：批量回填交给共用组件；单条仍走 backfill（概览保持最短路径）。
+      const pendingChanged = () => { pending.reload(); if (typeof props.onChanged === 'function') props.onChanged() }
       const storageCell = (label, main, sub) => h('div', { key: label, style: { minWidth: 0 } },
         h('div', { className: 'eng-kpi-label' }, label),
         h('div', { className: 'eng-stat-main' }, main),
@@ -1245,7 +1362,7 @@ window.__ModuleLoader__.load({
                   const [label, tone] = outcomeOf(row.outcome)
                   return h('button', { key: row.id, type: 'button', className: 'eng-row eng-row-button', style: { gridTemplateColumns: '60px minmax(0,1fr) 70px' }, onClick: () => props.onOpen(row.id) },
                     h(Badge, { tone }, label),
-                    h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${row.typeName || '未分类'} · ${row.action || '—'}`)),
+                    h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${sourceOf(row).label} · ${row.typeName || '未分类'} · ${row.action || '—'}`)),
                     h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, `G ${fmtNumber(row.G)}`))
                 }))
                 : (recent.loading ? h(Skeleton, { rows: 4 }) : h(Empty, null, '还没有经验：去「记录」写第一条。'))),
@@ -1257,12 +1374,7 @@ window.__ModuleLoader__.load({
                 pending.error ? h(Banner, { bad: true }, pending.error) : null,
                 pendingRows.length === 0
                   ? h('div', { className: 'eng-muted' }, pending.loading ? '读取中…' : '没有待判定的记录')
-                  : h('div', { className: 'eng-stack' }, pendingRows.slice(0, 3).map((row) => h('div', { key: row.id, className: 'eng-pending-row' },
-                    h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || row.action || '—'), row.brief ? h('div', { className: 'eng-row-sub' }, row.brief) : null),
-                    h('div', { className: 'eng-actions' },
-                      h(Button, { small: true, onClick: () => backfill(row, 'success') }, '成功'),
-                      h(Button, { small: true, onClick: () => backfill(row, 'corrected') }, '纠正'),
-                      h(Button, { small: true, onClick: () => backfill(row, 'failed') }, '失败')))))),
+                  : h(PendingBackfill, { rows: pendingRows.slice(0, 3), loading: pending.loading, onChanged: pendingChanged }))),
               h('div', { className: 'eng-card eng-section-card' },
                 h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '快捷操作')),
                 h('div', { className: 'eng-actions' },
@@ -1275,7 +1387,7 @@ window.__ModuleLoader__.load({
                   const [label, tone] = skillStateOf(key)
                   return h(Badge, { key, tone }, `${label} ${summary[key] || 0}`)
                 })),
-                h('div', { className: 'eng-muted eng-section-note' }, state.notice || `共 ${totals.types || 0} 个类型`))))))
+                h('div', { className: 'eng-muted eng-section-note' }, state.notice || `共 ${totals.types || 0} 个类型`)))))
     }
 
     function Experiences(props) {
@@ -1283,6 +1395,8 @@ window.__ModuleLoader__.load({
       const [type, setType] = useState('')
       const [outcome, setOutcome] = useState('')
       const [lifecycle, setLifecycle] = useState('')
+      const [source, setSource] = useState('')
+      const [verdict, setVerdict] = useState('')
       const [sort, setSort] = useState('recent')
       const [pageSize, setPageSize] = useState(50)
       const [page, setPage] = useState(0)
@@ -1296,10 +1410,12 @@ window.__ModuleLoader__.load({
         if (type !== '') params.set('type', type)
         if (outcome !== '') params.set('outcome', outcome)
         if (lifecycle !== '') params.set('lifecycle', lifecycle)
+        if (source !== '') params.set('source', source)
+        if (verdict !== '') params.set('verdict', verdict)
         return request(`/experiences?${params.toString()}`)
-      }, [type, outcome, lifecycle, sort, page, pageSize]))
+      }, [type, outcome, lifecycle, source, verdict, sort, page, pageSize]))
       // 换筛选/排序/页大小时回到第一页，避免停在越界页码。
-      useEffect(() => { setPage(0) }, [type, outcome, lifecycle, sort, pageSize])
+      useEffect(() => { setPage(0) }, [type, outcome, lifecycle, source, verdict, sort, pageSize])
       useRefreshEvent(list.reload)
       const detail = useLoad(useCallback(() => selected === null ? Promise.resolve(null) : request(`/experience?id=${encodeURIComponent(selected)}`), [selected]))
       // 窄面板下列表与详情会被压成一列：选中后把详情卡片滚进视野，否则看起来「点了没反应」。
@@ -1415,6 +1531,14 @@ window.__ModuleLoader__.load({
             h('option', { value: 'retired' }, '已退休'),
             h('option', { value: 'superseded' }, '已被取代'),
             h('option', { value: 'all' }, '全部（含历史）')),
+          h('select', { className: 'eng-select', style: { width: 106 }, value: source, onChange: (event) => setSource(event.target.value), title: '按来源筛选：自动＝回合收尾钩子记的；手动＝exp_record / 控制台记的' },
+            h('option', { value: '' }, '全部来源'),
+            h('option', { value: 'auto' }, '自动记录'),
+            h('option', { value: 'manual' }, '手动记录')),
+          h('select', { className: 'eng-select', style: { width: 104 }, value: verdict, onChange: (event) => setVerdict(event.target.value), title: '按判定筛选：待判定是 outcome 留空、等回填的记录' },
+            h('option', { value: '' }, '全部判定'),
+            h('option', { value: 'pending' }, '待判定'),
+            h('option', { value: 'decided' }, '已判定')),
           h('select', { className: 'eng-select', style: { width: 120 }, value: sort, onChange: (event) => setSort(event.target.value) },
             h('option', { value: 'recent' }, '最近'),
             h('option', { value: 'g' }, 'G'),
@@ -1433,7 +1557,7 @@ window.__ModuleLoader__.load({
                 h(Badge, { tone }, label),
                 h(LifecycleBadge, { state: lifecycleStateOf(row) }),
                 h(VolatilityBadge, { volatility: row.volatility }),
-                h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${row.typeName || '未分类'} · ${row.action || '—'}`)),
+                h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${sourceOf(row).label} · ${row.typeName || '未分类'} · ${row.action || '—'}`)),
                 h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`),
                 h('span', { className: 'eng-muted' }, fmtTime(row.lastSeenAt || row.ts)))
             })),
@@ -1497,6 +1621,15 @@ window.__ModuleLoader__.load({
           toast('已复制 JSON')
         } catch { /* 剪贴板不可用就算了 */ }
       }
+      const copyText = (text, label) => {
+        try {
+          if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(String(text))
+          toast(`已复制${label || ''}`)
+        } catch { /* 剪贴板不可用就算了 */ }
+      }
+      const stepRewards = stepRewardsOf(row)
+      const stepWeakest = stepRewards.length > 0 ? Math.min(...stepRewards) : null
+      const artifacts = Array.isArray(row.artifacts) ? row.artifacts : []
       const tabs = [['overview', '概览'], ['history', `历史 ${events.length}`], ['feedback', `反馈 ${feedbackLog.length}`], ['raw', '原始']]
       const body = pane === 'history'
         ? (events.length === 0 ? h(Empty, null, '没有历史事件') : h('div', { className: 'eng-timeline' }, events.slice(-20).reverse().map((event, index) => h('div', { key: index, className: 'eng-timeline-item' },
@@ -1557,6 +1690,21 @@ window.__ModuleLoader__.load({
                 labelMessage ? h('span', { className: 'eng-muted' }, labelMessage) : null) : null,
               h('dl', { className: 'eng-kv' },
                 h('dt', null, '做法'), h('dd', null, row.action || '—'),
+                h('dt', null, '来源'), h('dd', null, h('span', { className: 'eng-src-line' }, h(SourceBadge, { row }),
+                  row.sessionId ? h('span', { className: 'eng-mono' }, `${String(row.sessionId).slice(0, 8)}${row.turn === null || row.turn === undefined ? '' : ` · 第 ${row.turn} 轮`}`) : h('span', { className: 'eng-muted' }, '未绑定会话'),
+                  row.sessionId ? h(Button, { small: true, onClick: () => copyText(row.sessionId, '会话 id') }, '复制会话') : null)),
+                h('dt', null, 'G 来源'), h('dd', null, row.GSource === 'feedback' ? '含反馈修正（helped/hurt 改过 G）' : '由结果判定'),
+                artifacts.length > 0 ? h('dt', null, '产物') : null,
+                artifacts.length > 0 ? h('dd', { className: 'eng-path-list' }, artifacts.map((file) => h('div', { key: file, className: 'eng-path-row' },
+                  h('span', { className: 'eng-mono', style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: String(file) }, String(file)),
+                  h(Button, { small: true, onClick: () => copyText(file, '路径') }, '复制')))) : null,
+                stepRewards.length > 0 ? h('dt', null, '分步回报') : null,
+                stepRewards.length > 0 ? h('dd', null,
+                  h('div', { className: 'eng-step-rewards' }, stepRewards.map((value, index) => h('span', {
+                    key: index,
+                    className: `eng-step-cell${value === stepWeakest ? ' eng-step-weak' : ''}`,
+                    title: value === stepWeakest ? '最弱一步：整条 G 取 min(reward, …stepRewards)' : `第 ${index + 1} 步`,
+                  }, fmtNumber(value))))) : null,
                 h('dt', null, '分类'), h('dd', null, row.typeName || '未分类'),
                 h('dt', null, '任务'), h('dd', null, row.kind === 'step' ? `步骤 ${row.stepIndex || '?'} / ${row.stepTotal || '?'}` : (row.kind || '整条')),
                 h('dt', null, '标签'), h('dd', null, rowTagGroups.length === 0 ? '无' : h('span', { className: 'eng-tag-groups-inline' }, rowTagGroups.map(([facet, names]) => h('span', { key: facet, className: 'eng-tag-inline-group' },
@@ -1590,7 +1738,7 @@ window.__ModuleLoader__.load({
                 h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, row.id)),
               row.note ? h('div', { className: 'eng-note' }, h('div', { className: 'eng-label' }, '备注'), h('div', { className: 'eng-pre' }, row.note)) : null)
       return h('div', { className: 'eng-detail' },
-        h('div', { className: 'eng-actions' }, h(Badge, { tone }, label), h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`)),
+        h('div', { className: 'eng-actions' }, h(Badge, { tone }, label), h(SourceBadge, { row }), h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`)),
         h('h3', { className: 'eng-detail-title' }, row.intent || '（无意图）'),
         lifeBits.length > 0 ? h('div', { className: 'eng-muted eng-warn-text' }, lifeBits.join(' · ')) : null,
         h('div', { className: 'eng-tabs', role: 'tablist' }, tabs.map(([key, text]) => h('button', {
@@ -1703,13 +1851,7 @@ window.__ModuleLoader__.load({
           result.brief ? h(Banner, null, result.brief) : null,
           pendingRows.length > 0 ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
             h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h('strong', null, `待判定（${pendingRows.length}）`), h('span', { className: 'eng-muted' }, '顺手回填，不用另开调用')),
-            h('div', { className: 'eng-stack' }, pendingRows.map((row) => h('div', { key: row.id, className: 'eng-row', style: { gridTemplateColumns: '120px minmax(0,1fr) auto' } },
-              h('span', { className: 'eng-mono' }, row.id),
-              h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-sub' }, row.brief || '—')),
-              h('div', { className: 'eng-actions' },
-                h(Button, { small: true, onClick: () => backfill(row.id, 'success') }, '成功'),
-                h(Button, { small: true, onClick: () => backfill(row.id, 'corrected') }, '纠正'),
-                h(Button, { small: true, onClick: () => backfill(row.id, 'failed') }, '失败')))))) : null,
+            h(PendingBackfill, { rows: pendingRows, showId: true, onChanged: run })) : null,
           result.skill ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
             h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h(Badge, { tone: 'brand' }, result.mode === 'skill-trial' ? '试用技能' : '高确定技能'), h('span', { className: 'eng-mono' }, result.skill.id)),
             h('h3', { className: 'eng-detail-title' }, result.skill.name),
@@ -1756,7 +1898,7 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'eng-muted', style: { marginTop: 4 } }, item.action || '—')))))))
     }
 
-    const EMPTY_RECORD = { intent: '', action: '', outcome: 'success', type: '', context: '', note: '', taskId: '', kind: 'task', stepIndex: '', stepTotal: '', expectedG: '', expectedOutcome: '', skillId: '', blockedBy: '' }
+    const EMPTY_RECORD = { intent: '', action: '', outcome: 'success', type: '', context: '', note: '', taskId: '', kind: 'task', stepIndex: '', stepTotal: '', stepRewards: '', expectedG: '', expectedOutcome: '', skillId: '', blockedBy: '' }
 
     function Record() {
       const [form, setForm] = useState(() => {
@@ -1769,6 +1911,7 @@ window.__ModuleLoader__.load({
       const [receipt, setReceipt] = useState(null)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
+      const [lastStep, setLastStep] = useState(null)
       // 标签词表（按面分组）：选择器用；读不到就退化成手动输入，不阻塞记录。
       const registry = useLoad(useCallback(() => request('/tag-registry'), []))
       const tagGroups = registry.data && registry.data.groups ? registry.data.groups : null
@@ -1781,12 +1924,19 @@ window.__ModuleLoader__.load({
       const reset = () => {
         setForm({ ...EMPTY_RECORD })
         setReceipt(null)
+        setLastStep(null)
         setError('')
         try { sessionStorage.removeItem('eng:record-draft') } catch { /* 忽略 */ }
       }
       const stepWarn = form.kind === 'step' && form.stepIndex !== '' && form.stepTotal !== '' && Number(form.stepIndex) > Number(form.stepTotal)
       const submit = async () => {
         if (busy || form.intent.trim() === '' || form.action.trim() === '' || stepWarn) return
+        // 分步回报（0.21.1 P0）：逗号/空格分隔；越界或非数字在提交前就拦，别等后端 400。
+        const parsedStepRewards = String(form.stepRewards === undefined ? '' : form.stepRewards).split(/[,，\s]+/).filter((item) => item !== '').map(Number)
+        if (parsedStepRewards.some((value) => !Number.isFinite(value) || value < -1 || value > 1)) {
+          setError('分步回报要是 -1..1 的数字，用逗号分隔（例如 0.8, 0.5, -0.2）')
+          return
+        }
         setBusy(true); setError(''); setReceipt(null)
         try {
           const body = {
@@ -1795,6 +1945,7 @@ window.__ModuleLoader__.load({
             note: form.note,
           }
           if (form.taskId.trim() !== '') body.taskId = form.taskId.trim()
+          if (parsedStepRewards.length > 0) body.stepRewards = parsedStepRewards
           if (form.kind === 'step') {
             body.kind = 'step'
             if (form.stepIndex !== '') body.stepIndex = Number(form.stepIndex)
@@ -1805,6 +1956,7 @@ window.__ModuleLoader__.load({
           if (form.skillId.trim() !== '') body.skillId = form.skillId.trim()
           if (form.blockedBy.trim() !== '') body.blockedBy = form.blockedBy.trim()
           setReceipt(await request('/record', { method: 'POST', body }))
+          setLastStep(parsedStepRewards.length > 0 ? Math.min(...parsedStepRewards) : null)
           try { sessionStorage.removeItem('eng:record-draft') } catch { /* 忽略 */ }
         } catch (caught) {
           setError(caught.message || String(caught))
@@ -1829,6 +1981,8 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'eng-bad-text' }, `已丢弃不合规标签：${receipt.tagsRejected.join('、')}（项目实例名/版本/路径不能当标签）`)
               : null,
             receipt.tagWarning ? h('div', { className: 'eng-warn-text' }, `标签提醒：${receipt.tagWarning}`) : null,
+            lastStep === null ? null : h('div', { className: 'eng-muted' }, `分步最低 ${fmtNumber(lastStep)}（整条 G 取最弱一步）`),
+            receipt.signWarning ? h('div', { className: 'eng-warn-text' }, receipt.signWarning) : null,
             h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: reset }, '再记一条'))) : null,
           group('必填（意图 / 做法 / 结果 / 类型）', [
             h(Field, { key: 'intent', label: '意图（做什么）', wide: true }, h('input', { className: 'eng-input', value: form.intent, onChange: update('intent'), placeholder: '例如：给研学课 PPT 插一页过渡页' })),
@@ -1851,6 +2005,7 @@ window.__ModuleLoader__.load({
             h(Field, { key: 'kind', label: '粒度' }, h('select', { className: 'eng-select', value: form.kind, onChange: update('kind') }, h('option', { value: 'task' }, '整条任务'), h('option', { value: 'step' }, '任务步骤'))),
             h(Field, { key: 'stepIndex', label: '步骤序号（kind=step）' }, h('input', { className: 'eng-input', type: 'number', value: form.stepIndex, onChange: update('stepIndex') })),
             h(Field, { key: 'stepTotal', label: '步骤总数（kind=step）' }, h('input', { className: 'eng-input', type: 'number', value: form.stepTotal, onChange: update('stepTotal') })),
+            h(Field, { key: 'stepRewards', label: '分步回报（逗号分隔）', hint: '数字 -1..1；整条 G 取最弱一步，越界由服务端夹到 [-1,1]' }, h('input', { className: 'eng-input', value: form.stepRewards || '', onChange: update('stepRewards'), placeholder: '0.8, 0.5, -0.2' })),
           ]),
           group('预期与技能（可选）', [
             h(Field, { key: 'expectedG', label: '预期 G' }, h('input', { className: 'eng-input', type: 'number', step: '0.05', value: form.expectedG, onChange: update('expectedG'), placeholder: '0.8' })),
@@ -2806,6 +2961,7 @@ window.__ModuleLoader__.load({
         await request('/verdicts', { method: 'POST', body: { verdicts: [{ id: row.id, outcome }] } })
         await Promise.all([pending.reload(), summary.reload(), usage.reload()])
       }
+      const pendingChanged = () => { pending.reload(); summary.reload(); usage.reload() }
       const error = usage.error || pending.error || summary.error
       const kpis = [
         ['调用次数', stat.calls, '次'],
@@ -2835,13 +2991,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, `待判定（${pendingRows.length}）`)),
           pendingRows.length === 0
             ? h('div', { className: 'eng-muted' }, pending.loading ? '读取中…' : '没有待判定的记录')
-            : h('div', { className: 'eng-stack' }, pendingRows.map((row) => h('div', { key: row.id, className: 'eng-pending-row' },
-              h('span', { className: 'eng-mono' }, row.id),
-              h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || row.action || '—'), row.brief ? h('div', { className: 'eng-row-sub' }, row.brief) : null),
-              h('div', { className: 'eng-actions' },
-                h(Button, { small: true, onClick: () => backfill(row, 'success') }, '成功'),
-                h(Button, { small: true, onClick: () => backfill(row, 'corrected') }, '纠正'),
-                h(Button, { small: true, onClick: () => backfill(row, 'failed') }, '失败')))))),
+            : h(PendingBackfill, { rows: pendingRows, loading: pending.loading, showId: true, onChanged: pendingChanged })),
         h('div', { className: 'eng-card eng-scroll eng-section' },
           h('div', { className: 'eng-toolbar', style: { padding: 'var(--eng-s-3)' } },
             h('select', { className: 'eng-select', style: { width: 160 }, value: tool, onChange: (event) => { setTool(event.target.value); setOpenRow(-1) } },

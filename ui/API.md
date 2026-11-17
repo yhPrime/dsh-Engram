@@ -711,3 +711,41 @@ body: `{ action: "login" | "repos" | "create" | "select" | "device-start" | "dev
 
 
 
+
+## 0.21.1 增量（P0：自动记录可见 + stepRewards + 来源/判定筛选）
+
+> 只增不删：老经验没有 `origin` / `step_rewards` / `artifacts` 时按空值解释，界面显示「手动 / 未绑定会话 / 无」。
+
+### GET /experiences（新查询参数 + 行字段）
+
+| 参数 | 取值 | 说明 |
+|---|---|---|
+| `source` | `auto` \| `manual` \| 空 | `auto` 只返回自动记录；`manual` 返回手记 + external（非 auto）；空 = 不过滤 |
+| `verdict` | `pending` \| `decided` \| `skipped` \| 空 | 精确匹配 `verdict` |
+
+行新增字段（`rowOf`）：
+
+| 字段 | 类型 | 来源 |
+|---|---|---|
+| `origin` | string | `auto` / `manual` / `external`（缺省 manual） |
+| `stepRewards` | number[] | 内核 `step_rewards`，非数字过滤 |
+| `artifacts` | string[] | 产物路径，最多 5 条 |
+| `sessionId` | string | 记录时绑定的会话 id |
+| `turn` | number \| null | 回合号 |
+| `cwd` | string | 记录时的工作目录 |
+
+### GET /pending（行新增字段）
+
+- `origin`：同 `/experiences`。
+- `kind`：`task` / `step`。
+- `stepRewards`：数字数组（缺省 `[]`）。
+
+### 记录来源（`origin`）
+
+- 内核 `record` 入参接受 `origin`：`auto`（回合收尾钩子）/ `manual`（模型或控制台）/ `external`；不传落 `manual`。
+- 自动记录钩子（`kernel/auto-record.js`）写 `origin: 'auto'`；`kernel/tools.js` 把 `args.origin` 透传给 store。
+- 控制台：经验列表行与详情显示「自动 / 手动 / 外部」；经验页可按来源与判定筛选；三处待判定列表（概览 / 检索回执 / 使用记录）可勾选批量回填，批量要二次确认，失败逐条回显。
+
+### POST /record（回执）
+
+- `signWarning`：outcome 与分步回报反号时返回（G 取最弱一步）；控制台记录页会显示，并在提交了分步回报时显示「分步最低 X」。

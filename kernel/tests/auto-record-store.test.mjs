@@ -46,6 +46,8 @@ test('钩子落库：一行 pending，intent/action/sessionId/turn 对得上；v
     assert.equal(row.verdict, 'pending')
     assert.match(row.action, /改 client\.js/)
     assert.match(row.note, /\[auto\]/)
+    // 0.21.1 P0：来源必须真落库（buildAutoRecord → exp_record → store 的 origin 透传链）。
+    assert.equal(row.origin, 'auto')
 
     // 回填走内核入口（工具层的 exp_record 还要求 intent/action，这里只验 pending→判定链）。
     const store2 = readStore(dataDir)
