@@ -108,7 +108,7 @@ function autoExperience(overrides = {}) {
     sessionId: 'abcdef123456',
     turn: 7,
     cwd: 'C:/work',
-    context: [],
+    context: ['DSH插件', 'UI更新'],
     ts: '2026-11-17T01:00:00.000Z',
     lastSeenAt: '2026-11-17T01:00:00.000Z',
     ...overrides,
@@ -138,6 +138,16 @@ check('详情面板：来源=自动、产物路径、会话/轮次、分步回�
   assert.ok(text.includes('分步回报'), '详情没有分步回报行')
   assert.ok(text.includes('eng-step-weak'), '最弱一步没被标出来')
   assert.ok(text.includes('由结果判定'), '详情没有 G 来源')
+  // 2026-11-17 反馈：详情里翻不到当前经验的标签和分类；顶部摘要必须紧跟标题。
+  const titleAt = text.indexOf('eng-detail-title')
+  // 用 children 精确匹配，避免命中 row.typeName 里的「未分类」子串。
+  const categoryAt = text.indexOf('"children":"分类"')
+  const tagAt = text.indexOf('"children":"标签"')
+  assert.ok(titleAt >= 0, '详情标题没渲染')
+  assert.ok(categoryAt > titleAt && categoryAt - titleAt < 900, '分类没放在详情标题下方')
+  assert.ok(tagAt > titleAt && tagAt - titleAt < 1200, '标签没放在详情标题下方')
+  assert.ok(text.includes('DSH插件'), '标签值没显示')
+  assert.ok(text.includes('UI更新'), '标签值没显示')
 })
 
 check('详情面板：手动记录不挂「自动」，也不显示空产物行', () => {

@@ -1731,12 +1731,7 @@ window.__ModuleLoader__.load({
                     className: `eng-step-cell${value === stepWeakest ? ' eng-step-weak' : ''}`,
                     title: value === stepWeakest ? '最弱一步：整条 G 取 min(reward, …stepRewards)' : `第 ${index + 1} 步`,
                   }, fmtNumber(value))))) : null,
-                h('dt', null, '分类'), h('dd', null, row.typeName || '未分类'),
                 h('dt', null, '任务'), h('dd', null, row.kind === 'step' ? `步骤 ${row.stepIndex || '?'} / ${row.stepTotal || '?'}` : (row.kind || '整条')),
-                h('dt', null, '标签'), h('dd', null, rowTagGroups.length === 0 ? '无' : h('span', { className: 'eng-tag-groups-inline' }, rowTagGroups.map(([facet, names]) => h('span', { key: facet, className: 'eng-tag-inline-group' },
-                  h('span', { className: 'eng-muted' }, `${TAG_FACET_LABELS[facet]}：`), names.join('、'))))),
-                rowMissing.length > 0 ? h('dt', null, '') : null,
-                rowMissing.length > 0 ? h('dd', { className: 'eng-tag-hint' }, `缺${rowMissing.map((facet) => TAG_FACET_LABELS[facet]).join('、')}：${rowMissing.map((facet) => TAG_FACET_HINTS[facet]).join('；')}`) : null,
                 Array.isArray(row.dimensions) && row.dimensions.length > 0 ? h('dt', null, '维度') : null,
                 Array.isArray(row.dimensions) && row.dimensions.length > 0 ? h('dd', null, row.dimensions.join('、')) : null,
                 row.expectedG === null || row.expectedG === undefined ? null : h('dt', null, '预期 G'),
@@ -1766,6 +1761,20 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'eng-detail' },
         h('div', { className: 'eng-actions' }, h(Badge, { tone }, label), h(SourceBadge, { row }), h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`)),
         h('h3', { className: 'eng-detail-title' }, row.intent || '（无意图）'),
+        // 分类与标签置顶（2026-11-17 反馈：详情里翻不到当前经验的标签和分类）。
+        h('div', { className: 'eng-card', style: { padding: 10, marginBottom: 10 } },
+          h('div', { className: 'eng-actions', style: { marginBottom: 6, flexWrap: 'wrap' } },
+            h('span', { className: 'eng-label' }, '分类'),
+            h(Badge, { tone: 'muted' }, row.typeName || '未分类')),
+          h('div', { className: 'eng-actions', style: { flexWrap: 'wrap' } },
+            h('span', { className: 'eng-label' }, '标签'),
+            rowTagGroups.length === 0
+              ? h('span', { className: 'eng-muted' }, '无')
+              : rowTagGroups.map(([facet, names]) => h('span', { key: facet, className: 'eng-tag-inline-group' },
+                h('span', { className: 'eng-muted' }, `${TAG_FACET_LABELS[facet]}：`), names.join('、')))),
+          rowMissing.length > 0
+            ? h('div', { className: 'eng-tag-hint' }, `缺${rowMissing.map((facet) => TAG_FACET_LABELS[facet]).join('、')}：${rowMissing.map((facet) => TAG_FACET_HINTS[facet]).join('；')}`)
+            : null),
         lifeBits.length > 0 ? h('div', { className: 'eng-muted eng-warn-text' }, lifeBits.join(' · ')) : null,
         h('div', { className: 'eng-tabs', role: 'tablist' }, tabs.map(([key, text]) => h('button', {
           key, type: 'button', role: 'tab', className: 'eng-tab', 'data-active': pane === key ? 'true' : 'false', 'aria-selected': pane === key ? 'true' : 'false',
