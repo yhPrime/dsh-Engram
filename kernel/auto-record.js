@@ -71,6 +71,20 @@ export function isNoiseUserText(value) {
   return NOISE_PREFIXES.some((prefix) => head.startsWith(prefix))
 }
 
+/** 只有空白 / 控制字符（含零宽字符）的文本：写进去也召回不到，不如不记。 */
+const INVISIBLE_ONLY = /^[\u0000-\u0020\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]*$/u
+
+/** 按**码点**安全截断：刀口落在代理对高位时退一格，别把 emoji 劈成孤立代理项。 */
+export function clipByCodePoint(value, max) {
+  const text = String(value === undefined || value === null ? '' : value)
+  const limit = Number(max)
+  if (!Number.isFinite(limit) || limit <= 0 || text.length <= limit) return text
+  let out = text.slice(0, limit)
+  const last = out.charCodeAt(out.length - 1)
+  if (last >= 0xd800 && last <= 0xdbff) out = out.slice(0, -1)
+  return out
+}
+
 /** 工具名是否算「做了交付」。 */
 export function isDeliverTool(name) {
   const tool = String(name || '').trim()
@@ -79,10 +93,13 @@ export function isDeliverTool(name) {
   return DELIVER_PREFIXES.some((prefix) => tool === prefix || tool.startsWith(prefix))
 }
 
-/** 意图是否值得自动记（太短、寒暄、宿主注入、时间戳都跳过）。 */
+/** 意图是否值得自动记（太短、寒暄、宿主注入、全不可见、时间戳都跳过）。 */
 export function isRecordableIntent(intent) {
   const text = String(intent || '').trim()
   if (text.length < 4) return false
+  // 只有控制字符 / 零宽字符的意图：store 写侧会拒收（0.23.1 契约），这里先挡住，
+  // 别让每个这种回合都在审计里留一条 'auto-record failed'。
+  if (INVISIBLE_ONLY.test(text)) return false
   if (isNoiseUserText(text)) return false
   const head = text.toLowerCase().replace(/[。！？!?.,，~～\s]/gu, '')
   if (CHITCHAT.has(head)) return false
@@ -105,7 +122,7 @@ export function describeTool(tool) {
   }
   if (name === 'pwsh') {
     const command = String(args.command || '').split(/\r?\n/u)[0].trim()
-    return command ? `跑 ${command.slice(0, 40)}` : '跑命令'
+    return command ? `跑 ${clipByCodePoint(command, 40)}` : '跑命令'
   }
   if (name === 'present') {
     const files = Array.isArray(args.files) ? args.files : []
@@ -128,7 +145,7 @@ export function summarizeProcess(tools, max = 6) {
     .map(describeTool)
     .filter((part) => part !== '')
   const unique = parts.filter((part, index) => index === 0 || part !== parts[index - 1])
-  return unique.slice(0, max).join(' → ').slice(0, 300)
+  return clipByCodePoint(unique.slice(0, max).join(' → '), 300)
 }
 
 /** 从工具参数里抽产物路径（write/edit/present）。 */
@@ -198,7 +215,7 @@ function signalTextOf({ intent, process, artifacts, cwd, tools }) {
   for (const tool of Array.isArray(tools) ? tools : []) {
     if (!tool || typeof tool !== 'object' || String(tool.name) !== 'pwsh') continue
     const command = (tool.args && tool.args.command) || ''
-    if (typeof command === 'string' && command.trim() !== '') commands.push(command.slice(0, 2000))
+    if (typeof command === 'string' && command.trim() !== '') commands.push(clipByCodePoint(command, 2000))
   }
   return [intent, process, ...commands, ...(Array.isArray(artifacts) ? artifacts : []), cwd]
     .filter((part) => typeof part === 'string' && part.trim() !== '')
@@ -275,9 +292,9 @@ export function buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir }
   if (artifacts.length > 0) noteParts.push(`产物：${artifacts.join('、')}`)
   const tags = autoTagsOf({ intent: text, process, artifacts, cwd, tools: list, dataDir })
   return {
-    intent: text.slice(0, 500),
-    action: process.slice(0, 2000),
-    note: noteParts.join('；').slice(0, 2000),
+    intent: clipByCodePoint(text, 500),
+    action: clipByCodePoint(process, 2000),
+    note: clipByCodePoint(noteParts.join('；'), 2000),
     sessionId,
     turn,
     cwd,
