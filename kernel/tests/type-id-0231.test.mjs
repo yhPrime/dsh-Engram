@@ -1,13 +1,14 @@
 /**
- * 0.23.1 两处已知局限的回归（计划书 §26）
+ * 0.23.1/0.23.2 的回归（计划书 §26）
  *
  * 1. 写侧可见性：只有空白 / C0-C1 控制字符的 intent、action 一律拒收，不再落「召回不到但统计算一条」的脏行；
- * 2. 类型 id 唯一：`rename` 保留旧 id，之后重新创建旧名会算出同一个 id —— 现在撞了就加盐重算，
- *    并且读库时把历史撞 id 的类型拆开、按「旧 id + 名字」把经验改挂过去。
+ * 2. 类型 id：0.23.2 起**创建时随机分配、不由名字推导、永不复用**（名字与 id 解耦）；
+ *    因此改名后重建旧名不会撞 id，也不需要加盐或读库迁移；读到同 id 两份类型按「库已损坏」直接报错。
  *
  * Run: node kernel/tests/type-id-0231.test.mjs
  */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -85,7 +86,7 @@ await check('② merge 到刚腾空的旧名：id 仍唯一，经验全挂目标
   assert.ok(target !== undefined, '目标类型应存在')
 })
 
-await check('③ 历史撞 id 的数据：读库自动拆开并按名字改挂经验', () => {
+await check('③ 历史撞 id 的数据：读库直接报错，不静默拆开（类型 id 必须唯一）', () => {
   const dir = tempDir('legacy')
   const legacy = {
     types: [
@@ -93,22 +94,32 @@ await check('③ 历史撞 id 的数据：读库自动拆开并按名字改挂�
       { id: 'ty_dup0001', name: '甲类', createdAt: '2026-01-02T00:00:00.000Z' },
       { id: 'ty_dup0001', name: '乙类', createdAt: '2026-01-03T00:00:00.000Z' },
     ],
-    experiences: [
-      { id: 'ex_a1', intent: '撞 id 探针：甲类那条', action: '记到甲类', outcome: 'success', G: 0.5, GOutcome: 0.5, ts: '2026-02-01T00:00:00.000Z', typeId: 'ty_dup0001', typeName: '甲类', verdict: 'decided', hits: 1 },
-      { id: 'ex_b1', intent: '撞 id 探针：乙类那条', action: '记到乙类', outcome: 'success', G: 0.5, GOutcome: 0.5, ts: '2026-02-02T00:00:00.000Z', typeId: 'ty_dup0001', typeName: '乙类', verdict: 'decided', hits: 1 },
-    ],
+    experiences: [],
   }
   fs.writeFileSync(path.join(dir, 'exp-lib.json'), JSON.stringify(legacy, null, 2), 'utf8')
+  assert.throws(() => readStore(dir), /类型 id 重复/, '同 id 两份类型 = 库已损坏，应显式报错')
+})
+
+await check('⑥ 新类型的 id 是随机分配、不由名字推导，连续建多个都不重复', () => {
+  const dir = tempDir('random')
   const store = readStore(dir)
-  const ids = store.types.map((type) => type.id)
-  assert.equal(new Set(ids).size, ids.length, `读库后类型 id 必须唯一：${ids.join(',')}`)
-  const jia = store.types.find((type) => type.name === '甲类')
-  const yi = store.types.find((type) => type.name === '乙类')
-  assert.ok(jia && yi && jia.id !== yi.id, '两个类型应各自持有不同 id')
-  const rowA = store.experiences.find((item) => item.id === 'ex_a1')
-  const rowB = store.experiences.find((item) => item.id === 'ex_b1')
-  assert.equal(rowA.typeId, jia.id, '甲类那条应挂到「甲类」的 id')
-  assert.equal(rowB.typeId, yi.id, '乙类那条应挂到「乙类」的 id')
+  const created = []
+  for (const name of ['甲类', '乙类', '丙类', '丁类']) created.push(createType(store, name, ''))
+  writeStore(dir, store)
+  const ids = created.map((type) => type.id)
+  assert.equal(new Set(ids).size, ids.length, `新建类型 id 必须各不相同：${ids.join(',')}`)
+  const now = readStore(dir)
+  // 与「名字哈希」脱钩：改名腾空名字后重建，id 也不会等于 sha1(名字) 前 8 位
+  renameType(now, '甲类', '戊类')
+  writeStore(dir, now)
+  const afterRename = readStore(dir)
+  const recreated = createType(afterRename, '甲类', '')
+  writeStore(dir, afterRename)
+  const sha1OfName = createHash('sha1').update('甲类').digest('hex').slice(0, 8)
+  assert.notEqual(recreated.id, `ty_${sha1OfName}`, '新 id 不应再是名字哈希（与名字解耦）')
+  const final = readStore(dir)
+  const finalIds = final.types.map((type) => type.id)
+  assert.equal(new Set(finalIds).size, finalIds.length, `读回后 id 仍须唯一：${finalIds.join(',')}`)
 })
 
 await check('④ 只有控制字符的 intent 被拒收，不落库', () => {
