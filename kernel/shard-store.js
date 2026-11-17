@@ -215,6 +215,10 @@ export function normalizeCold(raw) {
 export function taskKeyHash(intent, action) {
   const text = String(intent === undefined || intent === null ? '' : intent)
   if (text === '') return ''
+  // 0.21.3 R4 缺陷 D1：只有 C0/C1 控制字符（或控制字符+空白）的 intent 等同于空意图——
+  // 不能因为一串不可见字符就造出一个「同做法键」，让残渣行进入 taskIndex 参与定位。
+  // 注意只判「整串是否只剩不可见字符」：正常正文里夹带的控制字符仍原样参与哈希（R3/R4 白盒用例守着）。
+  if (text.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim() === '') return ''
   const actionKey = String(action === undefined || action === null ? '' : action).trim().toLowerCase()
   return createHash('sha1').update(`${text}\u0000${actionKey}`).digest('hex').slice(0, 16)
 }

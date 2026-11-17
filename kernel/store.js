@@ -1173,7 +1173,11 @@ export function sanitizeField(raw) {
  */
 function cutField(text, max) {
   const value = String(text || '')
-  return value.length <= max ? value : `${Array.from(value).slice(0, Math.max(0, max - 1)).join('')}…`
+  // 0.21.3 R5 缺陷 D1：上限是「码点」而不是 UTF-16 码元。用 value.length 判是否超限时，
+  // 恰好 500/2000 码点但含 emoji 的文本（UTF-16 更长）会被误截成 499/1999 码点 + …，
+  // 落库值与键虽然仍同源，入参却被悄悄改写（数据保真）。先 Array.from 数码点再比较。
+  const points = Array.from(value)
+  return points.length <= max ? value : `${points.slice(0, Math.max(0, max - 1)).join('')}…`
 }
 
 /**
@@ -1401,16 +1405,27 @@ export function upsertExperience(store, input, options = {}) {
   })
   let type = resolved.type
   const hasExplicitType = typeName !== ''
+  // 引擎路由给的类型（0.21.3 R3 缺陷 3）：自动记录的归族结果也是「有类型」，但那不是模型补的分类，
+  // 不能触发 allowRetype 的跨类型就地改写——否则自动记录会把另一类型下的手动未分类条改写成路由簇。
+  const typeAssignedByRoute = input.typeFromRoute === true
   const state = abstractState(intent, action)
   // 没给类型时，若同做法已有归属明确的经验，就继承它的类型再走合并/取代判断；
   // 否则第二次不带 type 重记会被当成「未分类的新条」，hits 永远不涨（2026-11-07 回归测出来）。
+  let inheritedFrom = null
   if (!hasExplicitType) {
     const owner = store.experiences.find((item) => !item.deleted_at && !item.superseded_by
       && item.typeId && item.typeId !== SYSTEM_TYPE.id
       && actionKeyOf(item.action) === actionKeyOf(action)
       && stateSimilarity(state, item.state || {}) >= mergeThreshold)
-    if (owner !== undefined) type = (store.types || []).find((entry) => entry.id === owner.typeId) || undefined
+    if (owner !== undefined) {
+      // 类型被删的悬挂引用仍按旧行为当「没有类型」处理（别把已删类型复活成 SYSTEM 再参与取代判断）。
+      type = (store.types || []).find((entry) => entry.id === owner.typeId) || undefined
+      if (type !== undefined) inheritedFrom = type
+    }
   }
+  // 回执要报「实际生效的类型」：继承来的归属同样要出现在 type 回执里，
+  // 否则 tools 会按 resolved.reason='no-type' 拼出「本条未分类」的提示，与落盘值矛盾（R3 缺陷 1）。
+  const effectiveType = inheritedFrom === null ? resolved : { ...resolved, type: inheritedFrom, reason: 'inherited' }
   const now = new Date().toISOString()
   const nowMs = Date.now()
   const decayDays = options.feedbackDecayDays === undefined ? DEFAULT_FEEDBACK_DECAY_DAYS : options.feedbackDecayDays
@@ -1487,7 +1502,7 @@ export function upsertExperience(store, input, options = {}) {
   // 用户说「这条分类错了」再带正确 typeName 重记同一 intent+action，旧条必须就地改类型、hits 累加，
   // 而不是两台各留一条（否则错分类继续参与召回与统计，D1 的「能分就再补一次 typeName」是死胡同）。
   // 注意只放宽**重复合并**这一处：退休负样本/复活/近似取代仍要求同类型，别把别的语义一起带崩。
-  const allowRetype = hasExplicitType && type !== undefined
+  const allowRetype = hasExplicitType && type !== undefined && typeAssignedByRoute !== true
   const sameTask = (item, options = {}) => {
     if ((item.kind || 'task') !== kind) return false
     if (options.crossType !== true) {
@@ -1565,7 +1580,7 @@ export function upsertExperience(store, input, options = {}) {
     }
     const retiredIds = retireNegatives(duplicate.id)
     if (options.skipClusters !== true) refreshClusters(store)
-    return { experience: duplicate, action: 'updated', retired: retiredIds, signMismatch, type: resolved, sanitized, typeRecoveredFromNote: recoveredType !== '' }
+    return { experience: duplicate, action: 'updated', retired: retiredIds, signMismatch, type: effectiveType, sanitized, typeRecoveredFromNote: recoveredType !== '' }
   }
 
   // 1b) 复活：同任务、同做法的**已被取代**条，如果又做成了 → 解除隐藏、就地更新，
@@ -1618,7 +1633,7 @@ export function upsertExperience(store, input, options = {}) {
       ? { type: 'revived', displaced: head === undefined ? null : head.id }
       : { type: 'revived', reason: 'retired' })
     if (options.skipClusters !== true) refreshClusters(store)
-    return { experience: revivable, action: 'revived', signMismatch, type: resolved, sanitized, typeRecoveredFromNote: recoveredType !== '' }
+    return { experience: revivable, action: 'revived', signMismatch, type: effectiveType, sanitized, typeRecoveredFromNote: recoveredType !== '' }
   }
 
   // 2) 近似替换：同类型、做法不同、意图相似度达阈值 → 新条 + 旧条 superseded_by。
@@ -1708,7 +1723,7 @@ export function upsertExperience(store, input, options = {}) {
   }
   const retiredIds = retireNegatives(experience.id)
   if (options.skipClusters !== true) refreshClusters(store)
-  return { experience, action: replaceTarget === undefined ? 'added' : 'superseded', supersededId: replaceTarget === undefined ? undefined : replaceTarget.id, retired: retiredIds, signMismatch, type: resolved, sanitized, typeRecoveredFromNote: recoveredType !== '' }
+  return { experience, action: replaceTarget === undefined ? 'added' : 'superseded', supersededId: replaceTarget === undefined ? undefined : replaceTarget.id, retired: retiredIds, signMismatch, type: effectiveType, sanitized, typeRecoveredFromNote: recoveredType !== '' }
 }
 
 /** 日志裁剪：优先淘汰 neutral（无信号），再淘汰最老的信号事件。

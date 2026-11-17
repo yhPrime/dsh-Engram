@@ -310,6 +310,8 @@ export function buildTools(defineTool, config = {}) {
         artifacts: args.artifacts,
         dimensions: args.dimensions,
         type: typeName,
+        // 这个类型是引擎按簇路由给的（不是模型补的）：store 不能用它触发跨类型就地改写。
+        typeFromRoute: routedCluster !== null,
         typeDescription: args.typeDescription,
         note: args.note,
         volatility: args.volatility,
@@ -352,26 +354,43 @@ export function buildTools(defineTool, config = {}) {
       // 同 intent+action 的旧条」。老 manifest 缺这份索引时宁可退回慢路径一次（写盘时补齐），
       // 也不能在看不到旧条的情况下新开一条——那等于把「补 typeName 就地纠正」变成永远的新增。
       const taskIndex = taskIndexOf(manifest)
-      if (manifest !== null && !haveVerdicts && taskIndex !== null) {
+      // 同做法键（显式给类型时才需要）：用来在 taskIndex 里定位**别的类型**下的同键旧条。
+      const fastTaskKey = typeNameGiven ? taskKeyOf(args.intent, args.action) : ''
+      // 0.21.3 R5 缺陷 D2（R4 修复的副作用）：控制字符-only 的 intent 算出空键、不进 taskIndex（R4 有意为之），
+      // 快路径因此定位不到跨类型旧条；partial store 看不到别的类型的分片，upsert 只会新开一条——
+      // 与慢路径的「就地改类型」分裂。空键时无从定位，退回慢路径。
+      const fastKeyUsable = !(typeNameGiven && fastTaskKey === '')
+      // 快路径自己 resolve 一次类型（可能要新建），upsert 里二次 resolve 时类型已存在 → created=false。
+      // 所以「本次是否新建类型」要在快路径这一层记下来，否则快/慢两条入口的回执不一致（R3 缺陷 2）。
+      let fastTypeCreated = false
+      if (manifest !== null && !haveVerdicts && taskIndex !== null && fastKeyUsable) {
         const typeStore = {
           version: manifest.version,
           types: (Array.isArray(manifest.types) ? manifest.types : []).map((type) => ({ ...type })),
           experiences: [],
           clusters: manifest.clusters,
         }
-        const resolved = resolveTypeForRecord(typeStore, typeNameGiven ? String(typeName) : '', {
-          typeDescription: args.typeDescription,
-          maxTypes: config.maxTypes,
-          newTypesPerDay: config.newTypesPerDay,
-          similarity: config.typeSimilarity,
-        })
+        // 自动记录归族：路由簇名就是目标类型，快路径要按它 resolve（否则会解析成「未分类」而被
+        // needsCrossTypeInheritance 退回慢路径，R1 的分片快路径等于没被自动记录用上，R3 缺陷 3）。
+        const resolved = resolveTypeForRecord(
+          typeStore,
+          typeNameGiven ? String(typeName) : (routedCluster === null ? '' : String(typeName)),
+          {
+            typeDescription: args.typeDescription,
+            maxTypes: config.maxTypes,
+            newTypesPerDay: config.newTypesPerDay,
+            similarity: config.typeSimilarity,
+          },
+        )
         // 没给显式类型、又落到「未分类」时，upsert 会跨类型继承归属——partial store 看不到别的类型，走慢路径。
-        const needsCrossTypeInheritance = !typeNameGiven
+        // 路由给的类型不需要继承（它自带归属），所以只有「模型没给 + 没路由」才退慢路径。
+        const needsCrossTypeInheritance = !typeNameGiven && routedCluster === null
           && resolved.type !== undefined && resolved.type !== null
           && resolved.type.id === SYSTEM_TYPE.id
         if (resolved.type !== undefined && resolved.type !== null && !needsCrossTypeInheritance) {
+          fastTypeCreated = resolved.created === true
           const targetTypeId = String(resolved.type.id)
-          if (!typeNameGiven) {
+          if (!typeNameGiven && routedCluster === null) {
             typeName = resolved.type.name
             upsertInput.type = typeName
           }
@@ -384,8 +403,8 @@ export function buildTools(defineTool, config = {}) {
           // 类型纠正：显式给了 typeName，而同一个「同做法键」在**别的类型**下也有行 →
           // 那些类型的分片必须一起读进来，否则 upsert 看不到旧条，只会新开一条。
           if (typeNameGiven) {
-            const key = taskKeyOf(args.intent, args.action)
-            const listed = key === '' ? '' : String(taskIndex[key] === undefined || taskIndex[key] === null ? '' : taskIndex[key])
+            // 空键在 gate 处已退回慢路径（R5 缺陷 D2），这里只处理非空键。
+            const listed = fastTaskKey === '' ? '' : String(taskIndex[fastTaskKey] === undefined || taskIndex[fastTaskKey] === null ? '' : taskIndex[fastTaskKey])
             for (const typeId of listed.split(',')) {
               const candidate = typeId.trim()
               if (candidate !== '' && candidate !== targetTypeId) loadedTypeIds.add(candidate)
@@ -421,6 +440,8 @@ export function buildTools(defineTool, config = {}) {
             typeName = route.name
             routedCluster = { clusterId: route.clusterId, name: route.name, score: route.score }
             upsertInput.type = typeName
+            // 老库没有 manifest 时自动记录只能走慢路径：路由类型同样不算模型给的分类。
+            upsertInput.typeFromRoute = true
           }
         }
         // 回填（0.13.0）：模型把上一条 pending 的判定带回来；插件只写回，不判断。
@@ -433,6 +454,14 @@ export function buildTools(defineTool, config = {}) {
         result = upsertExperience(store, upsertInput, upsertOptions)
         writeStore(dataDir, store)
         activeCount = visibleExperiences(store).length
+      }
+      // 回执自洽（0.21.3 R4 缺陷 1）：pending 快照取在 upsert 之前（「本轮新记的 pending 不当轮提醒」），
+      // 而 outcome 合并会在 upsert 里把同一行就地置 decided。同一份回执不能既报 verdict=decided
+      // 又把它列进 pending（否则模型会对已判定行重复回填，resolveVerdicts 不拒已判定行）。
+      // 快路径/慢路径的行对象都是 store 内的引用，按 upsert 后的真实状态过滤即可。
+      pendingOut = {
+        rows: pendingOut.rows.filter((item) => item !== null && typeof item === 'object' && item.verdict === 'pending'),
+        skipped: pendingOut.skipped,
       }
       // 技能账本：用了技能就回填结果；撞到障碍就按签名计数（连续 3 次覆盖并归档）。
       let skillResult = null
@@ -500,7 +529,7 @@ export function buildTools(defineTool, config = {}) {
         G: result.experience.G,
         typeName: result.experience.typeName,
         dimensions: Array.isArray(result.experience.dimensions) && result.experience.dimensions.length > 0 ? result.experience.dimensions : undefined,
-        typeCreated: typeInfo.created === true ? true : undefined,
+        typeCreated: typeInfo.created === true || fastTypeCreated === true ? true : undefined,
         typeMergedInto: typeInfo.mergedInto || undefined,
         // 未分类不再静默（0.21.3 D2）：类型被拒或被判「没有类型」都要回执告诉模型。
         // 自动记录不谈「补一次 typeName」（那条回执不给模型看），只留 rejected 的说法。
