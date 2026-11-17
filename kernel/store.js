@@ -74,6 +74,7 @@ import {
   shardsMismatch,
   storageBytes,
   storageFingerprint,
+  taskKeyHash,
   writeManifest,
   writeShards,
 } from './shard-store.js'
@@ -100,8 +101,11 @@ export const DEFAULT_MAX_TYPES = 24
 export const DEFAULT_NEW_TYPES_PER_DAY = 6
 export const DEFAULT_TYPE_SIMILARITY = 0.8
 
-/** 这些名字太泛，直接归「未分类」，不新建类型。 */
-const GENERIC_TYPE_NAMES = new Set(['其他', '其它', '杂项', '别的', '临时', '随便', '未分类', 'other', 'misc'])
+/**
+ * 这些名字太泛，直接归「未分类」，不新建类型。
+ * 「通用」是任务书口径里的通用词（0.21.3 R1 黑盒缺陷 2：以前会新建 `ty_xxx:通用`）。
+ */
+const GENERIC_TYPE_NAMES = new Set(['其他', '其它', '杂项', '别的', '临时', '随便', '通用', '未分类', 'other', 'misc'])
 
 export const FILE_NAME = 'exp-lib.json'
 export const SPACE_NAME = '经验库'
@@ -1163,6 +1167,26 @@ export function sanitizeField(raw) {
   return { text: text.trim(), sanitized }
 }
 
+/**
+ * 写侧字段上限（对抗测试发现）：10 万字符 note / 1 万字符 intent 会整段落库、把库撑大。
+ * 读侧本来只展示 300 字，写侧也按码点截断（不劈 emoji）。
+ */
+function cutField(text, max) {
+  const value = String(text || '')
+  return value.length <= max ? value : `${Array.from(value).slice(0, Math.max(0, max - 1)).join('')}…`
+}
+
+/**
+ * 「同做法键」的写入侧口径（0.21.3 R1）：清洗 + 截断后的 intent 和做法。
+ *
+ * 必须和 `upsertExperience` 落库时用的清洗/截断**完全一致**，否则键对不上、纠正路径失效。
+ * 存量行里的 intent/action 已是同一口径的值，所以 `shard-store` 直接对行算哈希就得到同一个键。
+ * @returns {string} 16 位十六进制键；intent 为空时返回 ''（空键不参与索引）
+ */
+export function taskKeyOf(intent, action) {
+  return taskKeyHash(cutField(sanitizeField(intent).text, 500), cutField(sanitizeField(action).text, 2000))
+}
+
 /** 从残渣里捞回本该在参数里的值（如 `<parameter name="type">PPT / 课件`）。 */
 export function extractParameter(raw, name) {
   const pattern = new RegExp(`<\\s*parameter[^>]*name\\s*=\\s*["']${String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*>([^<]*)`, 'i')
@@ -1344,12 +1368,6 @@ export function upsertExperience(store, input, options = {}) {
   const cleanIntent = sanitizeField(input.intent)
   const cleanAction = sanitizeField(input.action)
   const cleanNote = sanitizeField(rawNote)
-  // 写侧上限（对抗测试发现）：10 万字符 note / 1 万字符 intent 会整段落库、把库撑大。
-  // 读侧本来只展示 300 字，写侧也按码点截断（不劈 emoji）。
-  const cutField = (text, max) => {
-    const value = String(text || '')
-    return value.length <= max ? value : `${Array.from(value).slice(0, Math.max(0, max - 1)).join('')}…`
-  }
   const intent = cutField(cleanIntent.text, 500)
   const action = cutField(cleanAction.text, 2000)
   cleanNote.text = cutField(cleanNote.text, 2000)
@@ -1464,11 +1482,19 @@ export function upsertExperience(store, input, options = {}) {
   }
   // 同任务：kind 相同、类型相同；step 还要 stepIndex 相同；taskId 显式给出时必须相等，
   // 且**不把没有 taskId 的新记挂到别人的任务上**（2026-11-07 验收：无 taskId 的 step 曾复活别人的 step1）。
-  const sameTask = (item) => {
+  //
+  // 类型这一关有个例外（0.21.3 R1 缺陷 1/3）：**显式给了 typeName 时，类型变化当字段更新**。
+  // 用户说「这条分类错了」再带正确 typeName 重记同一 intent+action，旧条必须就地改类型、hits 累加，
+  // 而不是两台各留一条（否则错分类继续参与召回与统计，D1 的「能分就再补一次 typeName」是死胡同）。
+  // 注意只放宽**重复合并**这一处：退休负样本/复活/近似取代仍要求同类型，别把别的语义一起带崩。
+  const allowRetype = hasExplicitType && type !== undefined
+  const sameTask = (item, options = {}) => {
     if ((item.kind || 'task') !== kind) return false
-    const rowTypeId = item.typeId || SYSTEM_TYPE.id
-    const thisTypeId = type === undefined ? SYSTEM_TYPE.id : type.id
-    if (rowTypeId !== thisTypeId) return false
+    if (options.crossType !== true) {
+      const rowTypeId = item.typeId || SYSTEM_TYPE.id
+      const thisTypeId = type === undefined ? SYSTEM_TYPE.id : type.id
+      if (rowTypeId !== thisTypeId) return false
+    }
     if (kind === 'step') {
       const rowIndex = item.stepIndex === undefined || item.stepIndex === null ? null : Number(item.stepIndex)
       // stepIndex 缺失时也只匹配缺失的：否则「没编号的几步」会被当成同一步互相取代。
@@ -1489,7 +1515,7 @@ export function upsertExperience(store, input, options = {}) {
   // 分支判符号用**基准回报**（outcome 的符号），不用含反馈的 G：
   // 否则「成功但被 hurt 两次」的行会被当成负样本，重记失败原地合并、重记成功反而分裂（2026-11-07 验收实测）。
   const outcomeSignOf = (item) => signOf(item.GOutcome !== undefined && item.GOutcome !== null ? item.GOutcome : scoreOf(item.outcome))
-  const duplicate = active.find((item) => sameTask(item)
+  const duplicate = active.find((item) => sameTask(item, { crossType: allowRetype })
     && actionKeyOf(item.action) === actionKeyOf(action)
     && (hasOutcome ? (item.verdict === 'pending' || outcomeSignOf(item) === signOf(reward)) : true)
     && stateSimilarity(state, item.state || {}) >= mergeThreshold)

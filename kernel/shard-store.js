@@ -68,6 +68,18 @@ export const MANIFEST_MAX_BYTES = 128 * 1024
 export const CACHE_MAX_BYTES = 32 * 1024 * 1024
 /** manifest.pending 最多登记几条（提示段只需要最近几条）。 */
 export const PENDING_INDEX_LIMIT = 50
+/**
+ * manifest.taskIndex 最多登记几个键（0.21.3 R1 缺陷 1/3）。
+ *
+ * 为什么要它：记录快路径只读目标类型分片（task-9 的结构判据），看不到别的类型下
+ * 「同 intent + 同做法」的旧条——于是「用户说这条分类错了 → 带正确 typeName 重记」
+ * 会新开一条，而不是就地改类型。索引只存 `同做法键 → 出现过的 typeId`，
+ * 记录时用它判断「要不要多读一个类型」，真正的合并判据仍在 store.js（sameTask/相似度）。
+ *
+ * 它是**可重建缓存**：丢了只会让某条旧记录少一次就地纠正（退化成新开一条），不会丢数据。
+ * 上限按最近的行保留（manifest 有 128 KiB 预算，索引必须是数量级的，不是全量的）。
+ */
+export const TASK_INDEX_LIMIT = 600
 /** manifest.recent 每会话最多几条 / 总共最多几条（G5）。 */
 export const RECENT_PER_SESSION = 5
 export const RECENT_LIMIT = 100
@@ -192,6 +204,91 @@ export function normalizeCold(raw) {
   return { years }
 }
 
+/**
+ * 「同做法键」：intent + action（做法按 `actionKeyOf` 的口径 trim + lower）。
+ *
+ * 只用于 `manifest.taskIndex` 的**定位**，不参与合并判定——`upsertExperience` 里
+ * 仍要过 kind/stepIndex/taskId + actionKey + 状态相似度这几关。
+ * 与 store.js 的 `taskKeyOf` 同一口径：那边先把 intent/action 清洗+截断，这里只做哈希，
+ * 存量行的 intent/action 已是清洗后的值，所以两边算出来的是同一个键。
+ */
+export function taskKeyHash(intent, action) {
+  const text = String(intent === undefined || intent === null ? '' : intent)
+  if (text === '') return ''
+  const actionKey = String(action === undefined || action === null ? '' : action).trim().toLowerCase()
+  return createHash('sha1').update(`${text}\u0000${actionKey}`).digest('hex').slice(0, 16)
+}
+
+/**
+ * 一批行 → `{同做法键: 'typeId' | 'typeId,typeId'}`（只收可见行：合并只发生在可见条之间）。
+ * 超过上限时按**行顺序取最近的一段**（数组顺序=写入顺序），前面的老键丢掉。
+ */
+function taskIndexEntries(rows, limit = TASK_INDEX_LIMIT) {
+  const list = (Array.isArray(rows) ? rows : [])
+    .filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row) && !row.deleted_at && !row.superseded_by && !row.retired_at)
+  const capped = list.length > limit ? list.slice(list.length - limit) : list
+  const index = {}
+  for (const row of capped) {
+    const key = taskKeyHash(row.intent, row.action)
+    if (key === '') continue
+    const typeId = String(row.typeId || 'ty_other')
+    const previous = index[key]
+    if (previous === undefined) index[key] = typeId
+    else if (!previous.split(',').includes(typeId)) index[key] = `${previous},${typeId}`
+  }
+  return index
+}
+
+/**
+ * 增量维护同做法键索引：先摘掉 touched 类型贡献的 typeId（该类型的行被整体替换），
+ * 再按 `rowsByType` 里的新行补回。顺序 = 老键在前、新键在后，超上限时摘掉最前面的（最老）。
+ */
+function mergeTaskIndex(previous, touched, rowsByType) {
+  const touchedSet = new Set((Array.isArray(touched) ? touched : []).map(String))
+  const next = {}
+  if (previous !== null && previous !== undefined && typeof previous === 'object' && !Array.isArray(previous)) {
+    for (const [key, value] of Object.entries(previous)) {
+      if (key === '') continue
+      const kept = String(value === undefined || value === null ? '' : value)
+        .split(',')
+        .map((typeId) => typeId.trim())
+        .filter((typeId) => typeId !== '' && !touchedSet.has(typeId))
+      if (kept.length > 0) next[key] = [...new Set(kept)].join(',')
+    }
+  }
+  const freshRows = []
+  for (const typeId of touchedSet) {
+    if (Array.isArray(rowsByType[typeId])) freshRows.push(...rowsByType[typeId])
+  }
+  // 上限只对最终结果生效：先把这次的行全量展开（它们是最新的，不该被自己的上限截掉）。
+  const fresh = taskIndexEntries(freshRows, Number.MAX_SAFE_INTEGER)
+  for (const [key, value] of Object.entries(fresh)) {
+    const previousValue = next[key]
+    if (previousValue === undefined) next[key] = value
+    else {
+      const merged = new Set([...previousValue.split(','), ...value.split(',')].map((typeId) => typeId.trim()).filter((typeId) => typeId !== ''))
+      next[key] = [...merged].join(',')
+    }
+  }
+  const keys = Object.keys(next)
+  const overflow = keys.length - TASK_INDEX_LIMIT
+  if (overflow > 0) for (const key of keys.slice(0, overflow)) delete next[key]
+  return next
+}
+
+/**
+ * 同做法键索引（0.21.3 R1 缺陷 1/3）：`{键: 'typeId[,typeId]'}`。
+ *
+ * 消费方只有 `exp_record` 的快路径：显式给了 `typeName` 且索引里同一个键挂在**别的类型**下时，
+ * 把那些类型的分片一起读进来，让 upsert 有机会把旧条就地改类型（而不是新开一条）。
+ * 没有索引（老 manifest）时快路径不敢断言「没有跨类型旧条」，会退回慢路径一次，之后由写盘补上。
+ */
+export function taskIndexOf(manifest) {
+  const raw = manifest === null || manifest === undefined ? null : manifest.taskIndex
+  if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) return null
+  return raw
+}
+
 function normalizeManifest(raw) {
   return {
     schema: Number(raw.schema) || SHARD_SCHEMA,
@@ -204,6 +301,10 @@ function normalizeManifest(raw) {
     pending: Array.isArray(raw.pending) ? raw.pending : [],
     recent: Array.isArray(raw.recent) ? raw.recent : [],
     stats: raw.stats !== null && typeof raw.stats === 'object' && !Array.isArray(raw.stats) ? raw.stats : null,
+    // null = 「老 manifest 没有这份索引」（与「索引为空」区分：前者要退回慢路径一次补基线）。
+    taskIndex: raw.taskIndex !== null && raw.taskIndex !== undefined && typeof raw.taskIndex === 'object' && !Array.isArray(raw.taskIndex)
+      ? raw.taskIndex
+      : null,
     cold: normalizeCold(raw.cold),
     ...(typeof raw.migratedFrom === 'string' && raw.migratedFrom !== '' ? { migratedFrom: raw.migratedFrom } : {}),
   }
@@ -830,6 +931,18 @@ function downsampleManifest(manifest) {
     if (Buffer.byteLength(text, 'utf8') <= MANIFEST_MAX_BYTES) return manifest
     limit = Math.floor(limit / 2)
   }
+  // 同做法键索引也是可重建缓存：仍超限就摘最老的键（代价只是那条旧记录少一次就地纠正，不丢数据）。
+  let indexKeys = manifest.taskIndex !== null && manifest.taskIndex !== undefined && typeof manifest.taskIndex === 'object'
+    ? Object.keys(manifest.taskIndex)
+    : []
+  while (indexKeys.length > 0) {
+    text = `${JSON.stringify(manifest, null, 2)}\n`
+    if (Buffer.byteLength(text, 'utf8') <= MANIFEST_MAX_BYTES) return manifest
+    indexKeys = indexKeys.slice(Math.ceil(indexKeys.length / 2))
+    const trimmed = {}
+    for (const key of indexKeys) trimmed[key] = manifest.taskIndex[key]
+    manifest.taskIndex = trimmed
+  }
   for (const cluster of manifest.clusters) cluster.signature = { artifacts: [], tokens: [], cgrams: [] }
   return manifest
 }
@@ -850,6 +963,10 @@ export function buildManifest(store, buckets, previous = null, options = {}) {
     pending: pendingEntries(store),
     recent: Array.isArray(options.recent) ? options.recent : recentEntries(store),
     stats: options.stats !== undefined && options.stats !== null ? options.stats : statsEntries(store),
+    // 同做法键索引（0.21.3 R1）：全量重建时直接用全部行重算，增量路径由 writeTypeShards 维护。
+    taskIndex: options.taskIndex !== undefined && options.taskIndex !== null
+      ? options.taskIndex
+      : taskIndexEntries(store && store.experiences),
     cold: normalizeCold(previousCold),
   }
   const migratedFrom = options.migratedFrom
@@ -1381,6 +1498,16 @@ export function writeTypeShards(dataDir, manifest, payload = {}) {
   }
   const nextStats = mergeTypeStats(dir, manifest.stats, touched, computedByType)
   const nextRecent = mergeRecent(manifest.recent, touched, computedByType)
+  // 同做法键索引（0.21.3 R1）：老 manifest 没有索引时，用**没被本次写过的类型**的现存分片补出基线
+  // （touched 类型的分片刚被替换，不能按旧 manifest 去读，否则会读到半写状态）。
+  // 只补一次：写回之后 manifest 就带索引，后续都是纯增量。
+  let taskIndexBase = taskIndexOf(manifest)
+  if (taskIndexBase === null) {
+    const untouchedTypeIds = [...new Set(untouched.map((bucket) => String(bucket.typeId)))]
+      .filter((typeId) => !touched.includes(typeId))
+    taskIndexBase = taskIndexEntries(readShardRecordsOfTypes(dir, manifest, untouchedTypeIds).records, Number.MAX_SAFE_INTEGER)
+  }
+  const nextTaskIndex = mergeTaskIndex(taskIndexBase, touched, rowsByType)
   const nextTypes = Array.isArray(payload.types) ? payload.types.map((type) => ({ ...type })) : manifest.types
   const typeOrder = new Map((Array.isArray(nextTypes) ? nextTypes : []).map((type, index) => [String(type && type.id), index]))
   const next = {
@@ -1393,6 +1520,7 @@ export function writeTypeShards(dataDir, manifest, payload = {}) {
     )),
     stats: nextStats,
     recent: nextRecent,
+    taskIndex: nextTaskIndex,
     ...(Array.isArray(payload.pending) ? { pending: payload.pending } : {}),
     ...(payload.cold !== undefined && payload.cold !== null ? { cold: normalizeCold(payload.cold) } : {}),
   }

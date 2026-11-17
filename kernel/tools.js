@@ -35,6 +35,7 @@ import {
   visibleExperiences,
   renameType,
   scoreOf,
+  taskKeyOf,
   withStoreLock,
   upsertExperience,
   writeStore,
@@ -44,7 +45,7 @@ import {
   normalizeIsoDate,
   normalizeVolatility,
 } from './retrieval.js'
-import { readRecordsByIds, readShardRecordsOfTypes, recordShardWrite, writeTypeShards } from './shard-store.js'
+import { readRecordsByIds, readShardRecordsOfTypes, recordShardWrite, taskIndexOf, writeTypeShards } from './shard-store.js'
 import { findActiveSession, findRecordBinding, userMessageForRecord } from './session.js'
 import { measure, slimRecall, slimReceipt } from './token-budget.js'
 import { rankByTags } from './tag-rank.js'
@@ -234,7 +235,12 @@ export function buildTools(defineTool, config = {}) {
       // 且用独立门槛 autoRouteMinScore（默认 0.08，比召回路由的 0.17 松），见 §0.1 D3。
       // 路由只用 manifest 的 clusters 缓存（与全量重算的一致性有测试守着）。
       const isAutoRecord = String(args.origin || '').toLowerCase() === 'auto'
-      const autoRouteMinScore = Number.isFinite(Number(config.autoRouteMinScore)) ? Number(config.autoRouteMinScore) : AUTO_ROUTE_MIN_SCORE
+      // 门槛只认 (0, 1]（0.21.3 R1 健壮性缺陷 4）：`Number('')`=0 / 负数 / null / NaN 都会让门槛失效，
+      // 自动记录于是把 score=0 的无关意图也归族。非法值一律回落 AUTO_ROUTE_MIN_SCORE。
+      const rawAutoRouteMinScore = Number(config.autoRouteMinScore)
+      const autoRouteMinScore = Number.isFinite(rawAutoRouteMinScore) && rawAutoRouteMinScore > 0 && rawAutoRouteMinScore <= 1
+        ? rawAutoRouteMinScore
+        : AUTO_ROUTE_MIN_SCORE
       const autoAssign = isAutoRecord && config.autoAssign !== false && config.routing !== 'off'
       let typeName = args.typeName !== undefined ? args.typeName : args.type
       const typeNameGiven = !(typeName === undefined || typeName === null || String(typeName).trim() === '')
@@ -341,7 +347,12 @@ export function buildTools(defineTool, config = {}) {
 
       // 快路径（task-9）：有 manifest 且不需要跨类型回填时，只读目标类型（+ pending 所在类型）的行，
       // upsert 后走 recordShardWrite（定向写 + 压缩触发）。partial store 绝不交给 writeStore。
-      if (manifest !== null && !haveVerdicts) {
+      //
+      // 同做法键索引（0.21.3 R1 缺陷 1/3）是部分读的前提：没有它就不知道「别的类型下还有没有
+      // 同 intent+action 的旧条」。老 manifest 缺这份索引时宁可退回慢路径一次（写盘时补齐），
+      // 也不能在看不到旧条的情况下新开一条——那等于把「补 typeName 就地纠正」变成永远的新增。
+      const taskIndex = taskIndexOf(manifest)
+      if (manifest !== null && !haveVerdicts && taskIndex !== null) {
         const typeStore = {
           version: manifest.version,
           types: (Array.isArray(manifest.types) ? manifest.types : []).map((type) => ({ ...type })),
@@ -370,6 +381,16 @@ export function buildTools(defineTool, config = {}) {
             .filter((ref) => ref.id !== '')
           const loadedTypeIds = new Set([targetTypeId])
           for (const ref of pendingRefs) loadedTypeIds.add(ref.typeId)
+          // 类型纠正：显式给了 typeName，而同一个「同做法键」在**别的类型**下也有行 →
+          // 那些类型的分片必须一起读进来，否则 upsert 看不到旧条，只会新开一条。
+          if (typeNameGiven) {
+            const key = taskKeyOf(args.intent, args.action)
+            const listed = key === '' ? '' : String(taskIndex[key] === undefined || taskIndex[key] === null ? '' : taskIndex[key])
+            for (const typeId of listed.split(',')) {
+              const candidate = typeId.trim()
+              if (candidate !== '' && candidate !== targetTypeId) loadedTypeIds.add(candidate)
+            }
+          }
           const loadedRows = readShardRecordsOfTypes(dataDir, manifest, [...loadedTypeIds]).records
           const store = { version: manifest.version, types: typeStore.types, clusters: manifest.clusters, experiences: loadedRows }
           pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
