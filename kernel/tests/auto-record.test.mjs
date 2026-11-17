@@ -6,6 +6,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 import {
+  autoTagsOf,
   buildAutoRecord,
   createAutoRecorder,
   intentOfTurn,
@@ -185,4 +186,64 @@ test('createAutoRecorder: autoRecord=false 完全关闭', async () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('isRecordableIntent: 宿主注入的提醒不当意图', () => {
+  assert.equal(isRecordableIntent('<system-reminder>\nThe following information describes your current session'), false)
+  assert.equal(isRecordableIntent('MNEMON RUNTIME MEMORY SNAPSHOT\nEntry annotations default to importance'), false)
+  assert.equal(isRecordableIntent('background job pwsh-abc (pwsh: $x = 1) finished [status: completed]'), false)
+  assert.equal(isRecordableIntent('[MNEMON] Search Documents for substantial project records'), false)
+})
+
+test('autoTagsOf: 对象 + 动作都能从路径与真实命令里认出来', () => {
+  const tags = autoTagsOf({
+    intent: '把旧版本清掉，发布当前版本',
+    process: '跑 cd C:\\ws; git add -A; git commit -m x',
+    artifacts: ['C:\\ws\\kernel\\tools.js'],
+    cwd: 'C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev',
+    tools: [{ name: 'pwsh', args: { command: 'cd C:\\ws; git add -A; git commit -m x; git push' } }],
+  })
+  assert.deepEqual(tags, ['DSH插件', '提交', '推送'])
+})
+
+test('autoTagsOf: 认不出对象就不硬凑标签', () => {
+  const tags = autoTagsOf({ intent: '随便整理一下', process: '', cwd: '' })
+  assert.deepEqual(tags, [])
+})
+
+test('buildAutoRecord: 自动记录自带 context 标签', () => {
+  const r = buildAutoRecord({
+    sessionId: 's',
+    turn: 1,
+    cwd: 'C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev',
+    intent: '给插件补一次校验并提交',
+    tools: [
+      { name: 'pwsh', args: { command: 'npm test; git commit -m x' } },
+      { name: 'edit', args: { path: 'C:\\ws\\kernel\\tools.js' } },
+    ],
+  })
+  assert.ok(r !== null)
+  assert.deepEqual(r.context, ['DSH插件', '提交', '校验'])
+})
+test('intentOfTurn: 本回合先说宿主提醒，仍取后面那条真实用户消息', () => {
+  const events = [
+    { type: 'session', cwd: 'C:\\ws' },
+    { type: 'user/message', data: { content: [{ type: 'text', text: '给插件加自动记录' }] } },
+    { type: 'assistant/message', data: { turn: 1 } },
+    { type: 'user/message', data: { content: [{ type: 'text', text: '<system-reminder>\nThe following information describes your current session' }] } },
+    { type: 'user/message', data: { content: [{ type: 'text', text: '现在还是有自动记录，没有分类也没有标签' }] } },
+    { type: 'assistant/message', data: { turn: 2 } },
+  ]
+  assert.equal(intentOfTurn(events, 2), '现在还是有自动记录，没有分类也没有标签')
+})
+
+test('intentOfTurn: 只有宿主提醒时不硬凑上一条（返回空 → 不记）', () => {
+  const events = [
+    { type: 'session', cwd: 'C:\\ws' },
+    { type: 'user/message', data: { content: [{ type: 'text', text: '上一轮的话' }] } },
+    { type: 'assistant/message', data: { turn: 1 } },
+    { type: 'user/message', data: { content: [{ type: 'text', text: 'background job pwsh-abc finished [status: completed]' }] } },
+    { type: 'assistant/message', data: { turn: 2 } },
+  ]
+  assert.equal(intentOfTurn(events, 2), '')
 })

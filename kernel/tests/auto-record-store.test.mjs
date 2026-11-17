@@ -7,7 +7,7 @@ import test from 'node:test'
 
 import { createAutoRecorder } from '../auto-record.js'
 import { createTools } from '../engine.js'
-import { readStore, resolveVerdicts, writeStore } from '../store.js'
+import { ensureDefaultTypes, readStore, resolveVerdicts, writeStore } from '../store.js'
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -83,6 +83,42 @@ test('钩子落库：同一回合重复触发 turn-stopping 只落一条', async
     const store = readStore(dataDir)
     const rows = store.experiences.filter((item) => item.intent === '跑一遍自动记录测试')
     assert.equal(rows.length, 1)
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true })
+    fs.rmSync(sessionsRoot, { recursive: true, force: true })
+  }
+})
+
+test('自动记录自带分类与标签：标签落库，对象面兜底选档案柜', async () => {
+  const dataDir = tempDir('engram-store-')
+  const sessionsRoot = tempDir('engram-sessions-')
+  try {
+    writeSession(sessionsRoot, 'sess-tags', [
+      { type: 'session', cwd: 'C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev' },
+      { type: 'user/message', data: { content: [{ type: 'text', text: '给插件补一次校验并提交' }] } },
+      { type: 'assistant/message', data: { turn: 1 } },
+    ])
+    ensureDefaultTypes(dataDir)
+    const config = { dataDir, sessionsRoot }
+    const tools = createTools(config, (definition) => definition)
+    const record = tools.find((tool) => tool.name === 'exp_record')
+    const recorder = createAutoRecorder({ config, record, audit: () => {} })
+    recorder.onToolResult(
+      { agent: { id: 'sess-tags' }, name: 'pwsh', arguments: { command: 'npm test; git commit -m x' } },
+      { isError: false },
+    )
+    recorder.onToolResult(
+      { agent: { id: 'sess-tags' }, name: 'edit', arguments: { path: 'C:\\ws\\kernel\\tools.js' } },
+      { isError: false },
+    )
+    await recorder.onTurnStopping({ agent: { id: 'sess-tags' }, turn: 1 })
+
+    const store = readStore(dataDir)
+    const row = store.experiences.find((item) => item.intent === '给插件补一次校验并提交')
+    assert.ok(row, '自动记录没有落库')
+    assert.deepEqual(row.context, ['DSH插件', '提交', '校验'])
+    // 空库没有簇、路由接不住：按标签的对象面（DSH插件）落「开发」，不再挂未分类。
+    assert.equal(row.typeName, '开发')
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true })
     fs.rmSync(sessionsRoot, { recursive: true, force: true })
