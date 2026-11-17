@@ -850,6 +850,32 @@ window.__ModuleLoader__.load({
       if (rewards.length === 0) return ''
       return `${rewards.length} 步 · 最低 ${fmtNumber(Math.min(...rewards))}`
     }
+    /** 复制文本并给 Toast（组件树外也能调用）。 */
+    function copyToClipboard(text, label) {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(String(text))
+        toast(`已复制${label || ''}`)
+      } catch { /* 剪贴板不可用就算了 */ }
+    }
+    /**
+     * 技能固化进度（0.21.2 P1）：阈值与 kernel 的 highConfidence 同口径
+     * （≥3 次结案、helped 比例 ≥0.8、无未解障碍）。
+     */
+    function skillProgressOf(row) {
+      const uses = Number(row && row.uses) || 0
+      const helped = Number(row && row.helped) || 0
+      const hurt = Number(row && row.hurt) || 0
+      const ratio = uses === 0 ? 0 : helped / uses
+      const open = Number(row && row.openObstacles) || 0
+      const need = Math.max(0, 3 - uses)
+      const solid = uses >= 3 && ratio >= 0.8 && open === 0
+      const hint = solid
+        ? '已固化（≥3 次结案且 helped 比例 ≥0.8）'
+        : open > 0
+          ? `有 ${open} 个未解障碍：先解决障碍，再攒结案次数`
+          : `距固化：还差 ${need} 次 helped（当前比例 ${Math.round(ratio * 100)}%，需 ≥80%）`
+      return { uses, helped, hurt, ratio, open, need, solid, hint }
+    }
     /**
      * 待判定回填（0.21.1 P0）：三处 pending 列表共用。
      * - 单条点按照旧；勾选后可批量，批量要再点一次确认（不用 confirm 弹窗）。
@@ -1764,8 +1790,9 @@ window.__ModuleLoader__.load({
       const [intent, setIntent] = useState((props && props.seed) || '')
       const [context, setContext] = useState('')
       const [cluster, setCluster] = useState('')
-      const [flags, setFlags] = useState({ all: false, cold: false, detail: false, mark: false })
-      const [result, setResult] = useState(null)
+      const [flags, setFlags] = useState({ all: false, cold: false, detail: false, mark: false, shadow: false })
+      // seedResult 只给渲染测试用：召回结果由 useState 持有，不给入口就测不到影子/生命周期回执。
+      const [result, setResult] = useState(props && props.seedResult ? props.seedResult : null)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
       const types = Array.isArray(props && props.types) ? props.types : []
@@ -1778,6 +1805,7 @@ window.__ModuleLoader__.load({
           if (flags.cold) body.cold = true
           if (flags.detail) body.detail = true
           if (flags.mark) body.mark = true
+          if (flags.shadow) body.tagShadow = true
           if (cluster !== '') body.cluster = cluster
           setResult(await request('/recall', { method: 'POST', body }))
         } catch (caught) {
@@ -1830,7 +1858,7 @@ window.__ModuleLoader__.load({
           h('details', { style: { marginTop: 8 } },
             h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, '高级（全库 / 冷档 / 簇 / 明细 / 标记）'),
             h('div', { className: 'eng-actions', style: { marginTop: 8 } },
-              [['all', '全库检索（忽略路由）'], ['cold', '只查冷档'], ['detail', '返回明细（不瘦身）'], ['mark', '记为主动提取']].map(([key, label]) =>
+              [['all', '全库检索（忽略路由）'], ['cold', '只查冷档'], ['detail', '返回明细（不瘦身）'], ['mark', '记为主动提取'], ['shadow', '标签影子对照（只算不改）']].map(([key, label]) =>
                 h('label', { key, className: 'eng-actions', style: { fontWeight: 400 } },
                   h('input', { type: 'checkbox', checked: flags[key] === true, onChange: () => toggle(key) }),
                   h('span', { className: 'eng-muted' }, label))),
@@ -1849,6 +1877,28 @@ window.__ModuleLoader__.load({
             result.pendingSkills ? h(Badge, { tone: 'warn' }, `待补提交 ${result.pendingSkills}`) : null,
             h(Button, { small: true, onClick: copyResult }, '复制结果')),
           result.brief ? h(Banner, null, result.brief) : null,
+          // 0.21.2 P1：生命周期回执与适用性说明（后端早已透传，界面以前全丢掉）。
+          typeof result.lifecycleNote === 'string' && result.lifecycleNote !== '' ? h(Banner, null, result.lifecycleNote) : null,
+          typeof result.applicabilityNote === 'string' && result.applicabilityNote !== '' ? h(Banner, null, result.applicabilityNote) : null,
+          // 标签影子对照：只读元数据，不改候选顺序；没请求就没有这块。
+          result.tagShadow ? h('details', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
+            h('summary', { className: 'eng-label', style: { cursor: 'pointer' } },
+              `标签影子对照 · overlap@5 ${Number(result.tagShadow.overlapAt5) || 0}/${Math.min(5, Array.isArray(result.tagShadow.typeRoutingTop) ? result.tagShadow.typeRoutingTop.length : 0)} · 标签 top ${Array.isArray(result.tagShadow.tagTop) ? result.tagShadow.tagTop.length : 0}`),
+            h('div', { style: { marginTop: 10 } },
+              h('div', { className: 'eng-muted', style: { marginBottom: 6, fontSize: 12 } },
+                '查询标签：',
+                TAG_FACET_ORDER
+                  .filter((facet) => Array.isArray(result.tagShadow.queryTags && result.tagShadow.queryTags[facet]) && result.tagShadow.queryTags[facet].length > 0)
+                  .map((facet) => `${TAG_FACET_LABELS[facet]} ${result.tagShadow.queryTags[facet].join('、')}`)
+                  .join('；') || '无'),
+              (Array.isArray(result.tagShadow.tagTop) ? result.tagShadow.tagTop : []).slice(0, 5).map((item, index) => h('div', { key: item.id || index, className: 'eng-row', style: { gridTemplateColumns: '28px minmax(0,1fr) 64px', cursor: 'default' } },
+                h('span', { className: 'eng-mono' }, `#${index + 1}`),
+                h('div', { className: 'eng-row-main' },
+                  h('div', { className: 'eng-row-intent' }, item.intent || item.action || '—'),
+                  h('div', { className: 'eng-row-sub' }, `${Array.isArray(item.matchedTags) && item.matchedTags.length > 0 ? `命中 ${item.matchedTags.join('、')}` : '—'}${item.stale ? ' · 待复核' : ''}`)),
+                h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, fmtNumber(item.score)))),
+              result.tagShadow.note ? h('div', { className: 'eng-muted', style: { marginTop: 8, fontSize: 12 } }, result.tagShadow.note) : null,
+              h('div', { className: 'eng-muted', style: { marginTop: 8, fontSize: 12 } }, '影子只计算、不改变上面的候选顺序；只用于看标签排序与类型路由的差异。'))) : null,
           pendingRows.length > 0 ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
             h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h('strong', null, `待判定（${pendingRows.length}）`), h('span', { className: 'eng-muted' }, '顺手回填，不用另开调用')),
             h(PendingBackfill, { rows: pendingRows, showId: true, onChanged: run })) : null,
@@ -1856,6 +1906,18 @@ window.__ModuleLoader__.load({
             h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h(Badge, { tone: 'brand' }, result.mode === 'skill-trial' ? '试用技能' : '高确定技能'), h('span', { className: 'eng-mono' }, result.skill.id)),
             h('h3', { className: 'eng-detail-title' }, result.skill.name),
             h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, result.skill.description),
+            result.skill.runtime && result.skill.runtime.dir
+              ? h('div', { className: 'eng-muted', style: { marginBottom: 8, fontSize: 12 } }, `运行时：${result.skill.runtime.dir}${Array.isArray(result.skill.runtime.scripts) && result.skill.runtime.scripts.length > 0 ? ` · ${result.skill.runtime.scripts.length} 个可执行脚本` : ''}`)
+              : null,
+            // 命中自查（0.20.9 起模型侧就有，控制台以前看不到）：命中词 + 什么时候该判为错配。
+            result.skill.match && Array.isArray(result.skill.match.matchedTerms) && result.skill.match.matchedTerms.length > 0
+              ? h('div', { className: 'eng-actions', style: { marginBottom: 8, flexWrap: 'wrap' } }, h('span', { className: 'eng-label' }, '命中词'), result.skill.match.matchedTerms.slice(0, 12).map((term) => h(Badge, { key: term, tone: 'muted' }, term)))
+              : null,
+            result.skill.match && result.skill.match.selfCheck
+              ? h('details', { style: { marginBottom: 8 } },
+                h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, '命中自查'),
+                h('div', { className: 'eng-muted', style: { marginTop: 6, fontSize: 12 } }, result.skill.match.selfCheck))
+              : null,
             h('pre', { className: 'eng-pre' }, result.skill.body)) : null,
           recent.length > 0 ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
             h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h('strong', null, '最近做过'), h('span', { className: 'eng-muted' }, '同一会话的最近两条')),
@@ -1875,7 +1937,8 @@ window.__ModuleLoader__.load({
                   h('strong', null, item.action || '（无做法）'),
                   h('span', { className: 'eng-mono' }, `Â ${fmtNumber(item.advantage)}`),
                   h('span', { className: 'eng-muted' }, `support ${item.support || 0} · sim ${fmtNumber(item.mean_similarity !== undefined ? item.mean_similarity : item.meanSimilarity)}`),
-                  item.typeName ? h('span', { className: 'eng-muted' }, item.typeName) : null),
+                  item.typeName ? h('span', { className: 'eng-muted' }, item.typeName) : null,
+                  item.applicability === 'mismatch' ? h(Badge, { tone: 'bad' }, '环境不匹配') : item.applicability === 'partial' ? h(Badge, { tone: 'warn' }, '部分匹配') : null),
                 h('div', { className: 'eng-stack' }, (item.evidence || []).map((evidence) => {
                   const [label, tone] = outcomeOf(evidence.outcome)
                   return h('div', { key: evidence.id, className: 'eng-row', style: { gridTemplateColumns: '60px 64px minmax(0,1fr) auto', cursor: 'default' } },
@@ -1893,7 +1956,8 @@ window.__ModuleLoader__.load({
                       h(Button, { small: true, onClick: () => feedback(evidence.id, 'hurt') }, '没帮上')))
                 })))
             : h('div', { key: item.id, className: 'eng-card', style: { padding: 14 } },
-                h('div', { className: 'eng-actions', style: { marginBottom: 6 } }, h(Badge, { tone: outcomeOf(item.outcome)[1] }, outcomeOf(item.outcome)[0]), h('span', { className: 'eng-mono' }, `G ${fmtNumber(item.G)}`)),
+                h('div', { className: 'eng-actions', style: { marginBottom: 6 } }, h(Badge, { tone: outcomeOf(item.outcome)[1] }, outcomeOf(item.outcome)[0]), h('span', { className: 'eng-mono' }, `G ${fmtNumber(item.G)}`),
+                  item.applicability === 'mismatch' ? h(Badge, { tone: 'bad' }, '环境不匹配') : item.applicability === 'partial' ? h(Badge, { tone: 'warn' }, '部分匹配') : null),
                 h('div', { className: 'eng-row-intent' }, item.intent || '（无意图）'),
                 h('div', { className: 'eng-muted', style: { marginTop: 4 } }, item.action || '—')))))))
     }
@@ -2067,8 +2131,10 @@ window.__ModuleLoader__.load({
     function Skills(props) {
       const skills = useLoad(useCallback(() => request('/skills'), []))
       const validation = useLoad(useCallback(() => request('/validate'), []))
+      // 0.21.2 P1：技能详情要解释「会不会进会话目录」，读设置里的 skillCatalog / 上限。
+      const settings = useLoad(useCallback(() => request('/settings'), []))
       useRefreshEvent(skills.reload)
-      const [selected, setSelected] = useState(null)
+      const [selected, setSelected] = useState(props && props.initialPath ? props.initialPath : null)
       const [intent, setIntent] = useState('')
       const [context, setContext] = useState('')
       const [notice, setNotice] = useState('')
@@ -2079,8 +2145,15 @@ window.__ModuleLoader__.load({
       const [query, setQuery] = useState('')
       const [status, setStatus] = useState('')
       const [lifecycleFilter, setLifecycleFilter] = useState('')
-      const rows = skills.data ? skills.data.skills || [] : []
-      const tree = useMemo(() => normalizeSkillTree(skills.data), [skills.data])
+      const rows = skills.data ? skills.data.skills || [] : (Array.isArray(props.seedSkills) ? props.seedSkills : [])
+      const tree = useMemo(() => normalizeSkillTree(skills.data || (Array.isArray(props.seedSkills) ? { skills: props.seedSkills } : null)), [skills.data])
+      // 设置（或测试注入）里的目录配置：只用于把「目录资格」说清楚，不在这里改设置。
+      const engineConfig = (props.seedSettings && props.seedSettings.config && typeof props.seedSettings.config === 'object')
+        ? props.seedSettings.config
+        : (settings.data && settings.data.config && typeof settings.data.config === 'object' ? settings.data.config : {})
+      const catalogEnabled = engineConfig.skillCatalog !== false
+      const catalogMax = Number(engineConfig.catalogMaxSkills) || 5
+      const catalogChars = Number(engineConfig.catalogDescriptionChars) || 300
       const current = selected === null ? null : rowAtPath(rows, selected)
       const node = selected === null ? null : treeNodeAt(tree, selected) || (current === null ? null : {
         path: relativePathOf(current),
@@ -2336,6 +2409,32 @@ window.__ModuleLoader__.load({
                   current.lastVerifiedAt ? ` · 最后验证 ${fmtTime(current.lastVerifiedAt)}` : ' · 未登记验证时间',
                   current.reviewAfter ? ` · 建议复核 ${fmtTime(current.reviewAfter)}${current.reviewDue ? '（已到期）' : ''}` : '',
                   current.reviewNote ? ` · 复核记录：${current.reviewNote}` : ''),
+                // 0.21.2 P1：运行时（召回即用）与召回资格——让「模型到底拿到了什么」可核对。
+                current !== null && current.runtime
+                  ? h('div', { className: 'eng-card', style: { padding: 12, marginBottom: 10 } },
+                    h('div', { className: 'eng-label', style: { marginBottom: 6 } }, '运行时（召回时随正文交给模型）'),
+                    h('div', { className: 'eng-path-row' },
+                      h('span', { className: 'eng-mono', style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: current.runtime.skillFile || current.runtime.dir }, current.runtime.dir),
+                      h(Button, { small: true, onClick: () => copyToClipboard(current.runtime.dir, '技能目录') }, '复制目录')),
+                    (Array.isArray(current.runtime.scripts) ? current.runtime.scripts : []).map((script) => h('div', { key: script.path || script.abs, className: 'eng-path-row', style: { marginTop: 4 } },
+                      h('span', { className: 'eng-mono', style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: script.run || script.path }, script.run || script.path),
+                      script.run ? h(Button, { small: true, onClick: () => copyToClipboard(script.run, '命令') }, '复制命令') : null)),
+                    Array.isArray(current.runtime.references) && current.runtime.references.length > 0
+                      ? h('div', { className: 'eng-muted', style: { marginTop: 6, fontSize: 12 } }, `附件：${current.runtime.references.map((item) => item.path).join('、')}`)
+                      : null,
+                    current.runtime.usage ? h('div', { className: 'eng-muted', style: { marginTop: 6, fontSize: 12 } }, current.runtime.usage) : null)
+                  : (current !== null ? h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } }, '运行时：未登记（老 skill.json，或示例数据里没有真实目录）') : null),
+                current !== null
+                  ? h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } },
+                    `召回状态：正文 ${current.bodyHash ? String(current.bodyHash).slice(0, 16) : '未计算'} · 目录资格 ${catalogEnabled ? `有（上限 ${catalogMax} 条、按名称排序、描述截断 ${catalogChars} 字）` : '无（会话技能目录已关）'}`,
+                    current.bodyHash ? h(Button, { small: true, onClick: () => copyToClipboard(current.bodyHash, '正文 hash') }, '复制 hash') : null,
+                    catalogEnabled ? h(Button, { small: true, onClick: () => copyToClipboard(current.id || pathOfCurrent, '技能名') }, '复制技能名') : null)
+                  : null,
+                current !== null ? (() => {
+                  const progress = skillProgressOf(current)
+                  return h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } },
+                    `固化进度：uses ${progress.uses} · helped ${progress.helped} · hurt ${progress.hurt} · ${progress.hint}`)
+                })() : null,
                 isRootSkill
                   ? h('div', { className: 'eng-muted', style: { marginBottom: 8, fontSize: 12 } }, `套件：${Math.max(0, skillCount - 1)} 个子技能 · 已注册 ${registeredCount}/${skillCount}`)
                   : null,
