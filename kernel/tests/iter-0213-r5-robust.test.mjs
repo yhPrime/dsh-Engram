@@ -14,12 +14,13 @@
  *     → 先自愈再纠正，纠正落正确分片，已有行与注入行都不丢；
  *  ⑤ 并发 5 次同一条记录（Promise.all，含 2 次不同主分类）→ 条数 / hits / 最终类型确定，
  *     两次独立运行结果一致，分片无残留副本、usage 顺序不串；
- *  ⑥ intent 只有空白 / 只有控制字符 / 空白+控制混合 → taskKeyOf 返回空键、不进索引、不崩；
+ *  ⑥ intent 只有空白 / 只有控制字符 / 空白+控制混合 → taskKeyOf 返回空键；
+ *     0.23.1 起写侧判可见性、这类 intent 直接拒收不落库（空键路径只对纯函数层有意义）；
  *     正文里夹控制字符不能被过度归一；
  *  ⑦ 类型被删后又用旧 typeId 的引用重记 → 不悬挂、同条合并、索引无幽灵类型、召回不崩；
  *  ⑧（增）分片出现坏行 → 明确抛「分片损坏」，不静默少读；修好坏行后同条可继续纠正。
  *
- * 只测不改：不改内核、不改既有测试断言、不删用例。
+ * 只测不改内核；0.23.1 契约变更处只同步断言与说明（见计划书 §26），不删用例。
  * Run: node kernel/tests/iter-0213-r5-robust.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -448,7 +449,7 @@ await check('⑤ 并发 5 次同一条记录（Promise.all，含 2 次不同主�
 })
 
 // ⑥ intent 只有空白 / 只有控制字符 / 混合
-await check('⑥ intent 只有空白/控制字符/两者混合：taskKeyOf 空键、不进索引、不崩；正文夹控制字符不被过度归一', () => {
+await check('⑥ intent 只有空白/控制字符/两者混合：taskKeyOf 空键、写侧拒收不落库；正文夹控制字符不被过度归一', () => {
   const blanks = ['', '   ', '\n\t\r', '\u00a0\u3000', '\u2003\u2003']
   const controls = ['\u0000', '\u0000 ', '\u001f\u007f', '\u0085\u009f', '\u0000 \u0001\t', ' \u0000\u001f']
   for (const value of [...blanks, ...controls]) {
@@ -463,28 +464,26 @@ await check('⑥ intent 只有空白/控制字符/两者混合：taskKeyOf 空�
   for (const value of blanks) {
     assert.throws(
       () => agent.record({ intent: value, action: 'R5 空白意图动作', outcome: 'unknown' }),
-      /intent 与 action 必填/,
-      `只有空白的 intent（${JSON.stringify(value)}）必须被工具拒绝（不能落成一行业务数据）`,
+      /不能只有空白或控制字符/,
+      `只有空白的 intent（${JSON.stringify(value)}）必须被工具拒收（0.23.1 起写侧判可见性，不能落成一行业务数据）`,
     )
   }
   assert.equal(readStore(agent.dir).experiences.length, 0, '空白意图被拒后不应落库')
   assert.equal(fs.existsSync(manifestFile(agent.dir)), false, '空白意图被拒后不应写出 manifest')
 
+  // 0.23.1 起控制字符-only / 混合 intent 也在写侧拒收（以前会落 1 行不可见数据，属 §24 已知局限，已修）。
   for (const value of controls) {
-    assert.doesNotThrow(() => {
-      agent.record({ intent: value, action: 'R5 控制意图动作', outcome: 'unknown' })
-    }, `控制字符 intent（${JSON.stringify(value)}）不应让记录抛错`)
+    assert.throws(
+      () => agent.record({ intent: value, action: 'R5 控制意图动作', outcome: 'unknown' }),
+      /不能只有空白或控制字符/,
+      `控制字符 intent（${JSON.stringify(value)}）必须被工具拒收（0.23.1 起写侧判可见性，不能落成一行业务数据）`,
+    )
   }
   const store = readStore(agent.dir)
-  assert.equal(store.experiences.length, 1, '控制字符 intent 全部归到同一残渣行（实测），不能每次新增')
-  const manifest = readManifestFile(agent.dir)
-  assert.ok(manifest.taskIndex && typeof manifest.taskIndex === 'object', '控制字符记录后 manifest.taskIndex 仍应是对象')
-  assert.ok(!Object.prototype.hasOwnProperty.call(manifest.taskIndex, ''), '空键不能进 taskIndex')
-  for (const key of Object.keys(manifest.taskIndex)) {
-    assert.match(key, /^[0-9a-f]{16}$/, '索引里的键必须是 16 位十六进制（空键不能混进来）')
-  }
-  assert.doesNotThrow(() => agent.recall({ intent: '控制字符', limit: 3 }), '存在控制字符残渣行时召回不应抛错')
-  console.log(`       ⑥ 实测：${blanks.length + controls.length} 种空/控制意图键均为空串；5 种空白意图被拒、0 行；5 种控制意图不抛错、最终 1 行残渣、索引无空键`)
+  assert.equal(store.experiences.length, 0, '控制字符意图被拒后不应落库')
+  assert.equal(fs.existsSync(manifestFile(agent.dir)), false, '控制字符意图被拒后不应写出 manifest')
+  assert.doesNotThrow(() => agent.recall({ intent: '控制字符', limit: 3 }), '召回不应抛错')
+  console.log(`       ⑥ 实测：${blanks.length + controls.length} 种空/控制意图键均为空串；${blanks.length} 种空白 + ${controls.length} 种控制意图全部被拒收、0 行落库、不写 manifest`)
 })
 
 // ⑦ 类型删除后用旧 typeId 的引用重记

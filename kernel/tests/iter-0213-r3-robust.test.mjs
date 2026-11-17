@@ -8,11 +8,11 @@
  *     `taskIndex = {}`（值被清空而非字段缺失）是代码注释承认的已知退化；
  *  ④ manifest 与分片不一致（分片多一条、manifest 少一条）→ 先自愈再纠正，落正确分片且不丢行；
  *  ⑤ 并发 5 次同一条记录（含 3 种类型，Promise.all）→ 同 id、hits=5、最终类型确定、无脏写；
- *  ⑥ intent 只有空白 → taskKeyOf 空键、工具拒绝空意图；
+ *  ⑥ intent 只有空白 → taskKeyOf 空键、工具拒收空意图（0.23.1 起写侧判可见性，见计划书 §26）；
  *  ⑦ 类型被删后又用旧 typeId 的引用重记 → 不悬挂；
- *  ⑧ intent 只有控制字符 → taskKeyOf 应返回空键、不参与索引（本轮唯一红断言，见报告 D1）。
+ *  ⑧ intent 只有控制字符 → taskKeyOf 返回空键；0.23.1 起写侧拒收、不落库（空键路径只对纯函数层有意义）。
  *
- * 只测不改：不改内核、不改既有测试断言、不删用例。
+ * 只测不改内核；0.23.1 契约变更处只同步断言与说明（见计划书 §26），不删用例。
  * Run: node kernel/tests/iter-0213-r3-robust.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -379,7 +379,7 @@ await check('⑤ 并发 5 次同一条记录（含 3 种类型）：同 id、hit
 })
 
 // ⑥ intent 只有空白
-await check('⑥ intent 只有空白：taskKeyOf 返回空键、工具拒绝空意图且不落库', () => {
+await check('⑥ intent 只有空白：taskKeyOf 返回空键、工具拒收空意图且不落库', () => {
   for (const value of ['', '   ', '\n\t\r', '\u00a0\u3000']) {
     let key
     assert.doesNotThrow(() => { key = taskKeyOf(value, '做法') }, `空白 intent（${JSON.stringify(value)}）不应抛错`)
@@ -389,12 +389,12 @@ await check('⑥ intent 只有空白：taskKeyOf 返回空键、工具拒绝空�
   const agent = newAgent('whitespace-intent')
   assert.throws(
     () => agent.record({ intent: '   ', action: '空白意图动作', outcome: 'unknown' }),
-    /intent 与 action 必填/,
-    '只有空白的 intent 必须被工具拒绝（不能落成一行业务数据）',
+    /不能只有空白或控制字符/,
+    '只有空白的 intent 必须被工具拒绝（0.23.1 起写侧判可见性，不能落成一行业务数据）',
   )
   assert.equal(readStore(agent.dir).experiences.length, 0, '拒绝后不应落库')
   assert.equal(fs.existsSync(manifestFile(agent.dir)), false, '拒绝后不应写出 manifest')
-  console.log('       ⑥ 实测：4 种空白意图键均为空串；工具拒绝「intent 与 action 必填」、0 行落库')
+  console.log('       ⑥ 实测：4 种空白意图键均为空串；工具拒收「intent 不能只有空白或控制字符」、0 行落库')
 })
 
 // ⑦ 类型删除后用旧 typeId 的引用重记
@@ -443,34 +443,34 @@ await check('⑦ 类型删除后用旧 typeId 的引用重记：不悬挂、同�
   console.log(`       ⑦ 实测：旧 typeId ${oldType.id} → 新类型「${out.typeName}」同条 hits=${out.hits}；同名重建 id=${oldB.id}、无悬挂`)
 })
 
-// ⑧ intent 只有控制字符（本轮唯一红断言：期望空键，实际非空并进索引）
-await check('⑧ intent 只有控制字符：taskKeyOf 应返回空键、不参与索引且不崩', () => {
+// ⑧ intent 只有控制字符（纯函数层仍是空键；0.23.1 起写侧拒收）
+await check('⑧ intent 只有控制字符：taskKeyOf 返回空键、写侧拒收且不落库', () => {
   const controls = ['\u0000', '\u0000\u0001', '\u001f\u007f', '\u0000 \u0001']
 
-  // 先记录实际行为（不提前断言，保证失败时输出仍有完整证据）
+  // 纯函数层：taskKeyOf 行为未变（剥控制字符后为空），仍返回空键。
   const observed = controls.map((value) => {
     let key
-    assert.doesNotThrow(() => { key = taskKeyOf(value, '做法') }, `控制字符 intent（${JSON.stringify(value)}）不应抛错`)
+    assert.doesNotThrow(() => { key = taskKeyOf(value, '做法') }, `控制字符 intent（${JSON.stringify(value)}）纯函数层不应抛错`)
     return { value, key }
   })
 
+  // 写侧（0.23.1）：清洗后判可见性 → 只有控制字符直接拒收，不落库。
   const agent = newAgent('control-intent')
-  let out
-  assert.doesNotThrow(() => {
-    out = agent.record({ intent: '\u0000\u0001', action: '控制字符意图动作', outcome: 'unknown' })
-  }, '控制字符 intent 不应让记录抛错')
+  assert.throws(
+    () => agent.record({ intent: '\u0000\u0001', action: '控制字符意图动作', outcome: 'unknown' }),
+    /不能只有空白或控制字符/,
+    '只有控制字符的 intent 必须被工具拒绝（0.23.1 起写侧判可见性）',
+  )
   const store = readStore(agent.dir)
-  assert.equal(store.experiences.length, 1, '控制字符 intent 目前会被接受并落库（记录实际行为）')
-  const recordKey = taskKeyOf('\u0000\u0001', '控制字符意图动作')
-  const manifest = readManifestFile(agent.dir)
-  const indexed = manifest.taskIndex !== null && manifest.taskIndex !== undefined && manifest.taskIndex[recordKey] !== undefined
-  console.log(`       ⑧ 实测：控制字符 intent 键=${JSON.stringify(observed.map((item) => item.key))}；工具入口 ${out.action}；落库 1 行；索引命中=${indexed}`)
+  assert.equal(store.experiences.length, 0, '拒收后不应落库')
+  assert.equal(fs.existsSync(manifestFile(agent.dir)), false, '拒收后不应写出 manifest')
+  console.log(`       ⑧ 实测：控制字符 intent 键=${JSON.stringify(observed.map((item) => item.key))}；工具拒收「intent 不能只有空白或控制字符」、0 行落库、不写 manifest`)
 
   for (const item of observed) {
     assert.equal(
       item.key,
       '',
-      `只有控制字符的 intent（${JSON.stringify(item.value)}）应返回空键，实际 ${JSON.stringify(item.key)}；该键会进入 taskIndex（实测 indexed=${indexed}）`,
+      `只有控制字符的 intent（${JSON.stringify(item.value)}）应返回空键，实际 ${JSON.stringify(item.key)}`,
     )
   }
 })

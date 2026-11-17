@@ -24,10 +24,10 @@
  *      配置 0 回落 0.08 与 routeCluster({minScore:0}) 并存；
  *   ⑦ 已判定条跨类型重记后 verdict/expectedG/predictionError/history/usage 不丢；慢路径多笔 verdicts
  *      {ok:2} 汇总不丢；pending 不自列已判本行（R4 修复回归）；
- *   ⑧ 本轮新增角度：控制字符-only intent 落库但 taskKeyOf 为空键 → 快路径跨类型纠正定位不到旧条
- *      （预期红，缺陷证据）。
+ *   ⑧ 本轮新增角度：控制字符-only intent 在 taskKeyOf 层是空键；0.23.1 起写侧判可见性、
+ *      这类 intent 直接拒收不落库（空键路径只对纯函数层有意义，见计划书 §26）。
  *
- * 只测不改。未 commit / push / install / 重启。
+ * 只测不改内核；0.23.1 契约变更处只同步断言与说明（见计划书 §26），未 commit / push / install / 重启。
  * Run: node kernel/tests/iter-0213-r5-whitebox.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -712,40 +712,32 @@ await runCase('⑦ 跨类型重记后 verdict/expectedG/predictionError/history/
 })
 
 /* ------------------------------------------------------------------ */
-/* ⑧ 控制字符-only intent 的快路径定位（本轮新增角度，预期红）          */
+/* ⑧ 控制字符-only intent：纯函数层空键 + 写侧拒收（0.23.1 契约）      */
 /* ------------------------------------------------------------------ */
-await runCase('⑧ 控制字符-only intent：R4 修复让它不入索引，但快路径跨类型纠正因此定位不到旧条（与慢路径分裂）', async (t) => {
+await runCase('⑧ 控制字符-only intent：taskKeyOf 空键、写侧拒收不落库（快/慢两入口一致拒绝）', async (t) => {
   const INTENT = '\u0000 \u0001'
   const ACTION = '同一做法'
+  t.eq(taskKeyOf(INTENT, ACTION), '', '⑧ 纯函数层：控制字符-only intent 的键为空（taskKeyOf 行为未变）')
+
   const baseDir = newDir()
-  const first = recordOf(baseDir).execute({ intent: INTENT, action: ACTION, outcome: 'success', typeName: '甲类' })
-  t.eq(first.action, 'added', '⑧ 前置：控制字符-only intent 被工具接受并落库')
-  t.eq(rowsOf(baseDir).length, 1, '⑧ 前置：应落 1 行')
-  t.eq(taskKeyOf(INTENT, ACTION), '', '⑧ 前置：R4 修复后控制字符-only intent 的键为空')
-  const index = taskIndexOf(readManifest(baseDir))
-  t.eq(Object.keys(index).length, 0, '⑧ 前置：空键不进 taskIndex（索引为空对象）')
+  const firstAttempt = attempt(() => recordOf(baseDir).execute({ intent: INTENT, action: ACTION, outcome: 'success', typeName: '甲类' }))
+  t.eq(firstAttempt.ok, false, '⑧ 首记：写侧应拒收（0.23.1 起清洗后判可见性）')
+  t.ok(!firstAttempt.ok && /不能只有空白或控制字符/.test(firstAttempt.error), `⑧ 首记：拒收理由应为「不能只有空白或控制字符」（实际 ${JSON.stringify(firstAttempt.error)}）`)
+  t.eq(rowsOf(baseDir).length, 0, '⑧ 首记：拒收后库内 0 行')
+  t.eq(fs.existsSync(manifestPath(baseDir)), false, '⑧ 首记：拒收后不应写 manifest')
 
   const fastDir = copyDir(baseDir)
   const slowDir = slowPathCopyOf(baseDir)
   const fastAttempt = attempt(() => recordOf(fastDir).execute({ intent: INTENT, action: ACTION, outcome: 'success', typeName: '乙类' }))
   const slowAttempt = attempt(() => recordOf(slowDir).execute({ intent: INTENT, action: ACTION, outcome: 'success', typeName: '乙类' }))
 
-  // 两条入口必须对「这条输入是可纠正的旧条」给出一致判断（要么都拒、要么都改）。
+  // 快/慢两条入口必须对「这条输入不可写」给出一致判断（要么都拒、要么都错）。
   t.eq(fastAttempt.ok, slowAttempt.ok, `⑧：快/慢路径的接受/拒绝必须一致（快=${JSON.stringify(fastAttempt.ok ? fastAttempt.value.action : fastAttempt.error)} 慢=${JSON.stringify(slowAttempt.ok ? slowAttempt.value.action : slowAttempt.error)}）`)
-  if (fastAttempt.ok && slowAttempt.ok) {
-    const fastOut = fastAttempt.value
-    const slowOut = slowAttempt.value
-    t.eq(fastOut.action, slowOut.action, `⑧：快/慢路径 op 必须一致（快=${fastOut.action} 慢=${slowOut.action}）`)
-    t.eq(fastOut.id, slowOut.id, '⑧：快/慢路径必须命中同一条（id 相同）')
-    t.eq(rowsOf(fastDir).length, rowsOf(slowDir).length, '⑧：快/慢路径落库行数必须一致')
-    t.eq(fastOut.action, 'updated', '⑧：旧条已落库且显式给了新类型，快路径也应就地改类型而不是新开')
-    t.eq(fastOut.id, first.id, '⑧：快路径应保持旧条 id')
-    t.eq(fastOut.hits, 2, '⑧：快路径 hits 应累加到 2')
-    t.eq(fastOut.typeName, '乙类', '⑧：快路径类型应改成乙类')
-    t.eq(rowsOf(fastDir).length, 1, '⑧：快路径不应新增行')
-  }
-  console.log(`    ⑧ 实测：fast=${JSON.stringify(fastAttempt.ok ? { op: fastAttempt.value.action, id: fastAttempt.value.id, hits: fastAttempt.value.hits, type: fastAttempt.value.typeName, rows: rowsOf(fastDir).length } : { error: fastAttempt.error })}`)
-  console.log(`    ⑧ 实测：slow=${JSON.stringify(slowAttempt.ok ? { op: slowAttempt.value.action, id: slowAttempt.value.id, hits: slowAttempt.value.hits, type: slowAttempt.value.typeName, rows: rowsOf(slowDir).length } : { error: slowAttempt.error })}`)
+  t.ok(!fastAttempt.ok && /不能只有空白或控制字符/.test(fastAttempt.error), `⑧ 快路径：必须拒收（实际 ${JSON.stringify(fastAttempt.error)}）`)
+  t.ok(!slowAttempt.ok && /不能只有空白或控制字符/.test(slowAttempt.error), `⑧ 慢路径：必须拒收（实际 ${JSON.stringify(slowAttempt.error)}）`)
+  t.eq(rowsOf(fastDir).length, 0, '⑧ 快路径：拒收后 0 行')
+  t.eq(rowsOf(slowDir).length, 0, '⑧ 慢路径：拒收后 0 行')
+  console.log(`    ⑧ 实测：纯函数层键=${JSON.stringify(taskKeyOf(INTENT, ACTION))}；写侧三入口全部拒收「不能只有空白或控制字符」、0 行落库、不写 manifest`)
 })
 
 console.log('')

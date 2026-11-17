@@ -7,7 +7,7 @@
  * 工作树基线：`main` HEAD f43bb4f（0.21.3 实现 + R1~R5 修复已提交）；**工作树另有未提交的 R6 修复**
  * （`kernel/tools.js` / `kernel/shard-store.js` / `kernel/store.js`，`git diff --stat` 146+/24-），
  * R6 的四个用例文件也在工作树。本轮跑的是「HEAD + 这层未提交修复」，报告里已如实标基线。
- * 本轮只读验证：不改内核、不改既有用例断言、不删用例；未 commit / push / install / 重启。
+ * 本轮只读验证内核；0.23.1 契约变更处只同步断言与说明（见计划书 §26）、不删用例；未 commit / push / install / 重启。
  *
  * 与 R1~R6 白盒的分工：R6 已用「种子 3 行 + 甲乙类旧条 + 待判定条」这套夹具钉过同样七个角度。
  * 本轮（R7）换**探针与边界**，只打 R6 明确记为「未验」或没碰过的实现边界：
@@ -18,9 +18,9 @@
  *   ③ pending 过滤新增两条 R6 未验路径：pendingTtl 到期的 skipped、快照里「本轮被 supersede 的行」；
  *   ④ cutField 新增：note 2000 码点、10 万码点、截断诱发的同键合并、ZH 组合变音在边界；
  *   ⑤ taskKeyHash 新增：Zs/LineTerminator/零宽字符的分界（U+00A0/U+202F/U+2028/U+200B）、
- *      action 归一、正文夹带控制字符仍参与哈希；
+ *      action 归一、正文夹带控制字符仍参与哈希；空键 intent 0.23.1 起在写侧被拒收；
  *   ⑥ fastKeyUsable / fastIndexTrusted 新增：损坏索引值的修复、以及 taskIndex 600 键上限**淘汰后**
- *      跨类型重记的快/慢分歧（R6 §4 点名未验）；
+ *      跨类型重记的快/慢分歧（R6 §4 点名未验）；空键分支改为钉写侧拒收；
  *   ⑦ 提示段与默认值：有 pending 走「≤320」既有预算（hint-budget.test.mjs）、D1 措辞反向校验（旧口径不得回来）。
  *
  * Run: node kernel/tests/iter-0213-r7-whitebox.test.mjs
@@ -488,7 +488,7 @@ await runCase('④ cutField 码点边界：intent 500/499/501 与 action 2000/19
 /* ------------------------------------------------------------------ */
 /* ⑤ taskKeyHash 空键分界 + 索引登记                                   */
 /* ------------------------------------------------------------------ */
-await runCase('⑤ taskKeyHash：C0/C1/纯空白/Zs/LineTerminator/BOM 归一为空键，零宽字符（Cf）仍造出有效键（观察）；空键不入 taskIndex、正文夹带控制字符仍参与哈希', async (t) => {
+await runCase('⑤ taskKeyHash：C0/C1/纯空白/Zs/LineTerminator/BOM 归一为空键，零宽字符（Cf）仍造出有效键（观察）；空键写侧拒收、正文夹带控制字符仍参与哈希', async (t) => {
   // 空键：C0/C1 控制字符、C1 边界、纯空白、Zs（NBSP/窄不换行/全角空格）、行分隔符、BOM。
   const emptyProbes = [
     ['C0-only', '\u0000\u0001'],
@@ -528,15 +528,24 @@ await runCase('⑤ taskKeyHash：C0/C1/纯空白/Zs/LineTerminator/BOM 归一为
   const zw = taskKeyHash('\u200b', '做法')
   t.ok(zw !== '', `⑤ 观察项：零宽空格 U+200B（Cf）现状仍得到有效键（${JSON.stringify(zw)}）——R4 只剥 C0/C1，属口径边界`)
 
-  // 空键不入 taskIndex；有效键（含控制字符+文字）按时登记。
+  // 空键不入 taskIndex：0.23.1 起空键 intent 在写侧判可见性后直接拒收，不会落成行。
   {
     const dir = newDir()
     const record = recordOf(dir)
-    record.execute({ intent: '\u0000 \u0001', action: '同一做法', outcome: 'success', typeName: '甲类' })
-    record.execute({ intent: '\u0002\u0003', action: '另一做法', outcome: 'success', typeName: '甲类' })
-    t.eq(rowsOf(dir).length, 2, '⑤ 空键行照常落库（2 行，写侧不拒收是既有契约）')
-    t.deepEq(taskIndexOf(readManifest(dir)), {}, '⑤ 空键不得进 taskIndex（索引应为空对象）')
-    t.ok(!Object.prototype.hasOwnProperty.call(taskIndexOf(readManifest(dir)), ''), '⑤ taskIndex 里不得出现空字符串键')
+    for (const [label, intent, action] of [
+      ['控制字符-only', '\u0000 \u0001', '同一做法'],
+      ['控制字符-only 第二条', '\u0002\u0003', '另一做法'],
+    ]) {
+      let message = ''
+      try {
+        record.execute({ intent, action, outcome: 'success', typeName: '甲类' })
+      } catch (error) {
+        message = String(error && error.message ? error.message : error)
+      }
+      t.ok(message.includes('不能只有空白或控制字符'), `⑤ ${label}：写侧应拒收（实际 ${JSON.stringify(message)}）`)
+    }
+    t.eq(rowsOf(dir).length, 0, '⑤ 空键 intent 被拒后不应落库（0 行）')
+    t.eq(fs.existsSync(manifestPath(dir)), false, '⑤ 空键 intent 被拒后不应写 manifest')
   }
   {
     const dir = newDir()
@@ -551,55 +560,35 @@ await runCase('⑤ taskKeyHash：C0/C1/纯空白/Zs/LineTerminator/BOM 归一为
     t.ok(!Object.prototype.hasOwnProperty.call(index, ''), '⑤ 索引里不得混入空键')
     t.eq(taskKeyHash(rowsOf(dir)[0].intent, rowsOf(dir)[0].action), key, '⑤ 落库行重算的键应等于入参键')
   }
-  console.log('    空键：C0/C1/Zs/行分隔符/BOM 共 14 类全为空键且不入索引；观察项：零宽空格（Cf）仍造出有效键')
+  console.log('    空键：C0/C1/Zs/行分隔符/BOM 共 14 类全为空键，且写侧拒收不落库（0.23.1）；观察项：零宽空格（Cf）仍造出有效键')
 })
 
 /* ------------------------------------------------------------------ */
 /* ⑥ fastKeyUsable / fastIndexTrusted 分支 + taskIndex 600 键淘汰边界    */
 /* ------------------------------------------------------------------ */
-await runCase('⑥ fastKeyUsable/fastIndexTrusted：空键+显式同类型、空键+显式无旧条、空键+未给类型、损坏索引值修复；以及 600 键上限淘汰后跨类型重记的快/慢分歧', async (t) => {
+await runCase('⑥ fastKeyUsable/fastIndexTrusted：空键分支写侧拒收（三条路径都不落库）、损坏索引值修复；以及 600 键上限淘汰后跨类型重记的快/慢分歧', async (t) => {
   const CK_INTENT = '\u0000 \u0001'
   const CK_ACTION = '空键做法'
 
-  // 路径 1：空键 + 显式类型 + 同类型旧条 → 退慢路径就地合并，不是 added/2 行。
-  {
+  // 空键三条路径（显式同类型旧条 / 显式无旧条 / 未给类型）在 0.23.1 起都由写侧可见性判据拦下：
+  // fastKeyUsable 分支已走不到，钉住「拒收 + 0 行 + 不写 manifest」。
+  for (const [label, args] of [
+    ['⑥-1 空键+显式同类型', { intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '甲类' }],
+    ['⑥-2 空键+显式无旧条', { intent: CK_INTENT, action: '全新空键做法', outcome: 'success', typeName: '甲类' }],
+    ['⑥-3 空键+未给类型', { intent: CK_INTENT, action: CK_ACTION, outcome: 'success' }],
+  ]) {
     const dir = newDir()
-    const first = recordOf(dir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '甲类' })
-    const out = recordOf(dir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '甲类' })
-    t.eq(out.action, 'updated', '⑥-1 空键+显式同类型：应就地合并')
-    t.eq(out.id, first.id, '⑥-1：id 不变')
-    t.eq(out.hits, 2, '⑥-1：hits=2')
-    t.eq(rowsOf(dir).length, 1, '⑥-1：行数 1（空键不得退化成 2 行）')
-    t.deepEq(taskIndexOf(readManifest(dir)), {}, '⑥-1：空键行仍不进索引')
-  }
-
-  // 路径 2：空键 + 显式类型 + 没有旧条 → added 1 行，索引仍为空。
-  {
-    const dir = newDir()
-    const out = recordOf(dir).execute({ intent: CK_INTENT, action: '全新空键做法', outcome: 'success', typeName: '甲类' })
-    t.eq(out.action, 'added', '⑥-2 空键+显式无旧条：应 added')
-    t.eq(out.hits, 1, '⑥-2：hits=1')
-    t.eq(rowsOf(dir).length, 1, '⑥-2：行数 1')
-    t.deepEq(taskIndexOf(readManifest(dir)), {}, '⑥-2：空键不进索引')
-  }
-
-  // 路径 3：空键 + 未给类型 + 旧条未分类 → 未分类继承路径，两入口同形。
-  {
-    const base = newDir()
-    const first = recordOf(base).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success' })
-    t.eq(first.typeName, '未分类', '⑥-3 前置：首条落未分类')
-    const fastDir = copyDir(base)
-    const slowDir = slowPathCopyOf(base)
-    const fastOut = recordOf(fastDir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success' })
-    const slowOut = recordOf(slowDir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: undefined })
-    for (const [label, dir, out] of [['快路径目录', fastDir, fastOut], ['真慢路径目录', slowDir, slowOut]]) {
-      t.eq(out.action, 'updated', `⑥-3 ${label}：应就地合并`)
-      t.eq(out.id, first.id, `⑥-3 ${label}：id 不变`)
-      t.eq(out.hits, 2, `⑥-3 ${label}：hits=2`)
-      t.eq(rowsOf(dir).length, 1, `⑥-3 ${label}：行数 1`)
+    let message = ''
+    try {
+      recordOf(dir).execute({ ...args })
+    } catch (error) {
+      message = String(error && error.message ? error.message : error)
     }
-    t.deepEq(sixOf(fastOut), sixOf(slowOut), '⑥-3：六字段快/慢一致')
+    t.ok(message.includes('不能只有空白或控制字符'), `${label}：写侧应拒收（实际 ${JSON.stringify(message)}）`)
+    t.eq(rowsOf(dir).length, 0, `${label}：拒收后不应落库（0 行）`)
+    t.eq(fs.existsSync(manifestPath(dir)), false, `${label}：拒收后不应写 manifest`)
   }
+  t.eq(taskKeyOf(CK_INTENT, CK_ACTION), '', '⑥ 空键前置：该 intent 换算出的键为空（纯函数层）')
 
   // 路径 4：有效键 + 显式类型，但 taskIndex 的值被写坏（''）→ fastIndexTrusted=false 退慢路径，写回后索引修复。
   {
@@ -659,7 +648,7 @@ await runCase('⑥ fastKeyUsable/fastIndexTrusted：空键+显式同类型、空
     t.eq(rowsOf(fastDir).length, rowsOf(slowDir).length, '⑥-5 快/慢行数必须相等（不得多出重复行）')
     t.eq(fastSameKey.length, 1, `⑥-5 同 intent+action 只能有 1 行（实际 ${fastSameKey.map((item) => `${item.typeName}/${item.hits}`).join('+') || '无'}）`)
   }
-  console.log('    fastKeyUsable：空键三路径均不退化；损坏索引值退慢并修复；⑥-5 打 taskIndex 600 键淘汰边界')
+  console.log('    fastKeyUsable：空键三条路径均在写侧拒收（0 行、不写 manifest，0.23.1 判可见性）；损坏索引值退慢并修复；⑥-5 打 taskIndex 600 键淘汰边界')
 })
 
 /* ------------------------------------------------------------------ */

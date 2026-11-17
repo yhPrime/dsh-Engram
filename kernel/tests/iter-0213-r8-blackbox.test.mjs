@@ -14,9 +14,8 @@
  *    快路径与删 manifest 后的慢路径各验一次（同一口径）。
  * ④ typeCreated：`exp_type create` 预建的类型（再用它记录）必须报 undefined（且回执无该键）；
  *    同库新类型快路径 true、删 manifest 后新类型慢路径 true；已存在类型复用 undefined。
- * ⑤ 控制字符-only intent：不带类型记两次 → 合并 1 行 hits=2；带类型记两次同样合并
- *    （空键让快路径退慢路径，R5 缺陷 8 的回归点）；按原意图 `exp_recall` 召回不到（只进 recent），
- *    `exp_type list` 的计数被它影响且与库内行数一致。
+ * ⑤ 控制字符-only intent：0.23.1 起写侧判可见性直接拒收（不带类型/带类型都不落库）；
+ *    按原意图 `exp_recall` 召回不到，`exp_type list` 的计数不受它影响（§24 的「落 1 行」局限已修）。
  * ⑥ 500 码点 emoji intent 记两次（同做法）→ 合并 1 条、hits=2、库里 intent 原样不丢；
  *    并把同一口径扩到 action 的 2000 码点边界：恰好 2000 原样、2001 截到 2000 且不劈代理项，
  *    截断前后同做法键同源（再记一次仍合并）。
@@ -335,10 +334,9 @@ await check('④ typeCreated：预建类型 undefined、快路径新类型 true�
   assert.equal(typeNamesOf(dir).filter((name) => name === '检索调优').length, 1, `「检索调优」类型只该建一个：${typeNamesOf(dir).join('、')}`)
 })
 
-// ⑤ 控制字符-only intent：R4 只把「键/索引」半边归一为空键，写侧仍落 1 行（§24 已知局限）。
-// 本用例验用户可见语义：不抛错；不带类型记两次合并成 1 行 hits=2；带类型记两次也合并
-// （空键 → 快路径退慢路径，R5 缺陷 8 回归点）；按原意图召回不到，exp_type list 统计被它影响且与行数一致。
-await check('⑤ 控制字符-only intent：不带类型/带类型各记两次都合并 1 行 hits=2 + 召回不到 + exp_type 统计一致', () => {
+// ⑤ 控制字符-only intent：0.23.1 起写侧判可见性直接拒收（§24 的「落 1 行」已知局限已修，见计划书 §26）。
+// 本用例验用户可见语义：不带类型/带类型都被拒收、库内 0 行；按原意图召回不到；exp_type 统计不受影响。
+await check('⑤ 控制字符-only intent：不带类型/带类型都被写侧拒收、按原意图召回不到、exp_type 统计不受影响', () => {
   const dir = newDir('control-only-intent')
   const tools = toolsIn(dir)
   const record = toolIn(tools, 'exp_record')
@@ -346,60 +344,34 @@ await check('⑤ 控制字符-only intent：不带类型/带类型各记两次�
   const typeTool = toolIn(tools, 'exp_type')
   const ctrlIntent = '\u0001\u0002\u0007'
 
-  const first = record.execute({ intent: ctrlIntent, action: '控制字符残渣探针' })
-  assert.equal(first.action, 'added', `控制字符-only intent 仍应可记录（既有契约），实际 ${first.action}`)
-  assert.equal(first.typeName, '未分类', `不给类型应落未分类，实际 ${first.typeName}`)
-  assert.equal(first.typeWarning, D1_WARNING, `未分类应给 D1 提示：${JSON.stringify(first.typeWarning)}`)
-  const second = record.execute({ intent: ctrlIntent, action: '控制字符残渣探针' })
-  assert.equal(second.action, 'updated', `同做法再记应合并（不得因空键新开一条），实际 ${second.action}`)
-  assert.equal(second.id, first.id, `应合并到同一条：首条 ${first.id}，本次 ${second.id}`)
-  assert.equal(second.hits, 2, `合并后 hits 应为 2，实际 ${second.hits}`)
-
-  // 带显式类型：快路径的空键 gate 必须退回慢路径，否则会新开一条（R5 缺陷 8）。
-  const typedFirst = record.execute({ intent: ctrlIntent, action: '控制字符带类型探针', typeName: '办公' })
-  assert.equal(typedFirst.action, 'added', `带类型首条应新增，实际 ${typedFirst.action}`)
-  assert.equal(typedFirst.typeName, '办公', `带类型首条应落「办公」，实际 ${typedFirst.typeName}`)
-  const typedSecond = record.execute({ intent: ctrlIntent, action: '控制字符带类型探针', typeName: '办公' })
-  assert.equal(typedSecond.action, 'updated', `空键时显式类型重记也必须合并（快路径应退慢路径），实际 ${typedSecond.action}`)
-  assert.equal(typedSecond.id, typedFirst.id, `应合并到同一条：${typedFirst.id} vs ${typedSecond.id}`)
-  assert.equal(typedSecond.hits, 2, `合并后 hits 应为 2，实际 ${typedSecond.hits}`)
+  assert.throws(
+    () => record.execute({ intent: ctrlIntent, action: '控制字符残渣探针' }),
+    /不能只有空白或控制字符/,
+    '控制字符-only intent（不带类型）必须被工具拒收（0.23.1 起写侧判可见性）',
+  )
+  assert.throws(
+    () => record.execute({ intent: ctrlIntent, action: '控制字符带类型探针', typeName: '办公' }),
+    /不能只有空白或控制字符/,
+    '控制字符-only intent（带类型）同样必须被拒收（空键分支已不会走到快路径）',
+  )
 
   const rows = rowsOf(dir)
-  // §24 已知局限：写侧仍会落 1 行不可见数据（拒绝写会破坏「不抛错」契约）。
-  assert.equal(rows.length, 2, `应有 2 行（未分类 1 + 办公 1），实际 ${rows.length} 行：${rowDetail(rows)}`)
-  for (const [label, id, typeName, hits] of [['未分类', first.id, '未分类', 2], ['办公', typedFirst.id, '办公', 2]]) {
-    const row = rows.find((item) => item.id === id)
-    assert.ok(row !== undefined, `${label}行应已落盘`)
-    assert.equal(row.intent, ctrlIntent, `${label}行落库 intent 应与入参一致（只有控制字符），实际 ${JSON.stringify(row.intent)}`)
-    assert.equal(row.typeName, typeName, `${label}行应落「${typeName}」，实际 ${row.typeName}`)
-    assert.equal(row.hits, hits, `${label}行 hits 应为 ${hits}，实际 ${row.hits}`)
-  }
+  assert.equal(rows.length, 0, `两次拒收后库内应为 0 行，实际 ${rows.length} 行：${rowDetail(rows)}`)
 
-  // 用同一串控制字符当查询意图：全库检索也不该把它当候选（它只在 recent 里可见）。
+  // 用同一串控制字符当查询意图：全库检索也不该把它当候选。
   const recalled = recall.execute({ intent: ctrlIntent, all: true })
   const candidates = Array.isArray(recalled.candidates) ? recalled.candidates : []
   assert.equal(candidates.length, 0, `按原意图召回不该有候选，实际 ${candidates.length} 条：${JSON.stringify(candidates)}`)
-  const recentIds = (Array.isArray(recalled.recent) ? recalled.recent : []).map((item) => item && item.id)
-  assert.ok(recentIds.includes(first.id), `未分类行应只在 recent 里可见：recent=${JSON.stringify(recentIds)}`)
-  assert.ok(recentIds.includes(typedFirst.id), `办公行应只在 recent 里可见：recent=${JSON.stringify(recentIds)}`)
-  // 回执 pending 只提醒本会话最近 2 条、且提醒次数超 TTL 的会转 skipped（§13 既有机制）：
-  // 这里钉住「最新那条 pending 一定看得到」，较早的残渣行至少要在 recent 里可见（上面已断言）。
-  const pendingIds = pendingIdsOf(recalled)
-  assert.ok(pendingIds.includes(typedFirst.id), `办公行是 pending，应出现在回执 pending 里：${JSON.stringify(recalled.pending)}`)
   const defaultRecall = recall.execute({ intent: ctrlIntent })
   assert.equal((defaultRecall.candidates || []).length, 0, `默认召回同样不该给候选，实际 ${JSON.stringify(defaultRecall.candidates)}`)
 
-  // exp_type list 的统计口径：计数含这些残渣行，且与库内同类型行数一致。
+  // exp_type list 的统计口径：拒收的行不计入任何类型（也没有业务类型）。
   const listed = typeTool.execute({ action: 'list' })
-  assert.equal(listed.typeCount, 1, `除未分类外应有 1 个业务类型，实际 ${listed.typeCount}`)
-  for (const name of ['未分类', '办公']) {
-    const entry = typeEntryOf(listed, name)
-    const expected = rows.filter((row) => row.typeName === name).length
-    assert.ok(entry !== undefined, `exp_type list 应含「${name}」：${JSON.stringify(listed.types)}`)
-    assert.equal(typeof entry.count, 'number', `「${name}」count 应是数字，实际 ${typeof entry.count}`)
-    assert.equal(entry.count, expected, `「${name}」count 与库内行数不一致：count=${entry.count}、库内=${expected}`)
-  }
-  assert.equal(typeEntryOf(listed, '未分类').count, 1, `按 §24 已知局限未分类会计入统计：期望 1，实际 ${typeEntryOf(listed, '未分类').count}`)
+  assert.equal(listed.typeCount, 0, `不应有业务类型，实际 ${listed.typeCount}`)
+  const other = typeEntryOf(listed, '未分类')
+  assert.ok(other !== undefined, `exp_type list 应含「未分类」：${JSON.stringify(listed.types)}`)
+  assert.equal(typeof other.count, 'number', `「未分类」count 应是数字，实际 ${typeof other.count}`)
+  assert.equal(other.count, 0, `拒收的行不该计入未分类统计：期望 0，实际 ${other.count}`)
 })
 
 // ⑥ 500 码点含 emoji 的 intent：写侧按码点截断（R5 缺陷 7 回归点），恰好 500 码点必须原样保留；

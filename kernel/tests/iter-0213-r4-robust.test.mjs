@@ -11,11 +11,11 @@
  *  ④ manifest 与分片不一致：分片多一条（manifest 字节未更新）与 manifest 缺一条桶声明
  *     → 先自愈再纠正，落正确分片且不丢行；
  *  ⑤ 并发 5 次同一条记录（Promise.all，含 2 次不同类型）→ 最终条数 / hits / 类型是确定值，无脏写；
- *  ⑥ intent 只有空白（含全角空格）→ taskKeyOf 空键、工具拒绝、不落库；
- *  ⑦ intent 只有控制字符 → taskKeyOf 应返回空键、不进索引、不崩（R3 已知 D1，本轮复验）；
+ *  ⑥ intent 只有空白（含全角空格）→ taskKeyOf 空键、工具拒收、不落库（0.23.1 起写侧判可见性，见计划书 §26）；
+ *  ⑦ intent 只有控制字符 → taskKeyOf 返回空键；0.23.1 起写侧拒收、不进索引（空键路径只对纯函数层有意义）；
  *  ⑧ 类型被删后又用旧 typeId 的引用重记 → 不悬挂、同条合并、索引无幽灵类型。
  *
- * 只测不改：不改内核、不改既有测试断言、不删用例。
+ * 只测不改内核；0.23.1 契约变更处只同步断言与说明（见计划书 §26），不删用例。
  * Run: node kernel/tests/iter-0213-r4-robust.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -400,7 +400,7 @@ await check('⑤ 并发 5 次同一条记录（Promise.all，含 2 次不同类�
 })
 
 // ⑥ intent 只有空白
-await check('⑥ intent 只有空白（含全角空格）：taskKeyOf 返回空键、工具拒绝空意图且不落库', () => {
+await check('⑥ intent 只有空白（含全角空格）：taskKeyOf 返回空键、工具拒收空意图且不落库', () => {
   const blanks = ['', '   ', '\n\t\r', '\u00a0\u3000', '\u2003\u2003']
   for (const value of blanks) {
     let key
@@ -412,44 +412,47 @@ await check('⑥ intent 只有空白（含全角空格）：taskKeyOf 返回空�
   for (const value of blanks) {
     assert.throws(
       () => agent.record({ intent: value, action: '空白意图动作', outcome: 'unknown' }),
-      /intent 与 action 必填/,
-      `只有空白的 intent（${JSON.stringify(value)}）必须被工具拒绝（不能落成一行业务数据）`,
+      /不能只有空白或控制字符/,
+      `只有空白的 intent（${JSON.stringify(value)}）必须被工具拒收（0.23.1 起写侧判可见性，不能落成一行业务数据）`,
     )
   }
   assert.equal(readStore(agent.dir).experiences.length, 0, '拒绝后不应落库')
   assert.equal(fs.existsSync(manifestFile(agent.dir)), false, '拒绝后不应写出 manifest')
-  console.log('       ⑥ 实测：5 种空白意图键均为空串；工具全部拒绝「intent 与 action 必填」、0 行落库')
+  console.log('       ⑥ 实测：5 种空白意图键均为空串；工具全部拒收「intent 不能只有空白或控制字符」、0 行落库')
 })
 
-// ⑦ intent 只有控制字符（R3 已知 D1 的复验）
-await check('⑦ intent 只有控制字符：taskKeyOf 应返回空键、不进索引且不崩', () => {
+// ⑦ intent 只有控制字符（纯函数层仍是空键；0.23.1 起写侧拒收）
+await check('⑦ intent 只有控制字符：taskKeyOf 返回空键、写侧拒收且不进索引', () => {
   const controls = ['\u0000', '\u0000\u0001', '\u001f\u007f', '\u0002\u0003']
 
-  // 先记录实际行为（不提前断言，保证失败时输出仍有完整证据）
+  // 纯函数层：taskKeyOf 行为未变（剥控制字符后为空），仍返回空键。
   const observed = controls.map((value) => {
     let key
-    assert.doesNotThrow(() => { key = taskKeyOf(value, '做法') }, `控制字符 intent（${JSON.stringify(value)}）不应抛错`)
+    assert.doesNotThrow(() => { key = taskKeyOf(value, '做法') }, `控制字符 intent（${JSON.stringify(value)}）纯函数层不应抛错`)
     return { value, key }
   })
 
+  // 写侧（0.23.1）：清洗后判可见性 → 只有控制字符直接拒收，不落库。
   const agent = newAgent('control-intent')
-  let out
-  assert.doesNotThrow(() => {
-    out = agent.record({ intent: '\u0000\u0002', action: '控制字符意图动作', outcome: 'unknown' })
-  }, '控制字符 intent 不应让记录抛错')
+  assert.throws(
+    () => agent.record({ intent: '\u0000\u0002', action: '控制字符意图动作', outcome: 'unknown' }),
+    /不能只有空白或控制字符/,
+    '只有控制字符的 intent 必须被工具拒收（0.23.1 起写侧判可见性）',
+  )
   const store = readStore(agent.dir)
-  const recordKey = taskKeyOf('\u0000\u0002', '控制字符意图动作')
-  const manifest = fs.existsSync(manifestFile(agent.dir)) ? readManifestFile(agent.dir) : null
-  const indexed = manifest !== null && manifest.taskIndex !== null && manifest.taskIndex !== undefined && manifest.taskIndex[recordKey] !== undefined
-  console.log(`       ⑦ 实测：控制字符 intent 键=${JSON.stringify(observed.map((item) => item.key))}；工具入口 ${out.action}；落库 ${store.experiences.length} 行；索引命中=${indexed}`)
+  const indexed = fs.existsSync(manifestFile(agent.dir))
+    ? taskKeyOf('\u0000\u0002', '控制字符意图动作') in readManifestFile(agent.dir).taskIndex
+    : false
+  console.log(`       ⑦ 实测：控制字符 intent 键=${JSON.stringify(observed.map((item) => item.key))}；工具拒收「intent 不能只有空白或控制字符」；落库 ${store.experiences.length} 行；索引命中=${indexed}`)
 
   for (const item of observed) {
     assert.equal(
       item.key,
       '',
-      `只有控制字符的 intent（${JSON.stringify(item.value)}）应返回空键，实际 ${JSON.stringify(item.key)}；该键会进入 taskIndex（实测 indexed=${indexed}）`,
+      `只有控制字符的 intent（${JSON.stringify(item.value)}）应返回空键，实际 ${JSON.stringify(item.key)}`,
     )
   }
+  assert.equal(store.experiences.length, 0, '拒收后不应落库')
   assert.equal(indexed, false, '控制字符 intent 不应进入 taskIndex')
 })
 

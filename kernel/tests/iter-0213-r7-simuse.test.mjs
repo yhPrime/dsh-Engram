@@ -20,11 +20,11 @@
  *   ⑦ （新增角度）手动路径不归族，但自动记录会命中同一簇：自动路由**不能跨类型改写**
  *      那条手动未分类条（`typeFromRoute`），只能新开一条，旧条类型/hits 原样；
  *   ⑧ （新增角度）真实粘贴的脏输入：500 码点含 emoji 的 intent / 2000 码点含 emoji 的 note
- *      按码点截断不劈 emoji；控制字符-only intent 的空做法键让快路径退慢路径，重记仍合并不分裂。
+ *      按码点截断不劈 emoji；控制字符-only intent 在 0.23.1 起被写侧拒收（不落库，见计划书 §26）。
  *
  * 纪律：行为只经 exp_record / exp_recall / exp_type 的 execute() 观察；除核对落盘 store
  * （经验行 / 类型表）、manifest（stats / 同做法键索引）、分片记录外，不 import 内核业务函数。
- * 每个用例独立临时库，互不污染；不 commit/push/install/重启，不改已有测试断言、不删用例。
+ * 每个用例独立临时库，互不污染；0.23.1 契约变更处只同步断言与说明、不删用例；不 commit/push/install/重启。
  *
  * Run: node kernel/tests/iter-0213-r7-simuse.test.mjs
  */
@@ -622,7 +622,7 @@ await check('⑦ 手动漏填的未分类条不被自动路由跨类型改写：
   console.log(`   · 探针 ${probe.score}（手动不归族 → 未分类 + 提示）；自动 ${auto.id} 路由「开发」（score ${auto.routedCluster.score}）${auto.action} 新条；手动 ${manual.id} 仍 未分类/hits=${manualRow.hits}/decided；可见 ${rows.length} 条、开发=${countOf(list, '开发')} / 未分类=${countOf(list, '未分类')}；同做法键=${listed}`)
 })
 
-await check('⑧ 真实脏输入：500 码点含 emoji 的 intent / 2000 码点的 note 按码点不劈 emoji；控制字符-only intent 空键退慢路径、重记仍合并不分裂', () => {
+await check('⑧ 真实脏输入：500 码点含 emoji 的 intent / 2000 码点的 note 按码点不劈 emoji；控制字符-only intent 写侧拒收、不落库', () => {
   const agent = agentOf()
   const session = windowOf('sess-r7-case8')
 
@@ -644,24 +644,19 @@ await check('⑧ 真实脏输入：500 码点含 emoji 的 intent / 2000 码点�
   assert.equal(Array.from(longRow.note).length, 2000)
   assert.equal(longRow.note.endsWith('📦'), true, 'note 结尾 emoji 也要完整')
 
-  // 用户又从终端复制了一段只有控制字符的「标题」：写侧不拒收（已知局限：仍落 1 行），
-  // 但做法键必须为空 → 快路径退回慢路径，同一句再记一次要合并，而不是再裂一条。
+  // 用户又从终端复制了一段只有控制字符的「标题」：纯函数层键为空；
+  // 0.23.1 起写侧清洗后判可见性、直接拒收（不再落 1 行不可见数据，见计划书 §26）。
   const dirtyIntent = '\u0001\u0002\u0003\u0004\u0005'
-  assert.equal(taskKeyOf(dirtyIntent, '整理目录'), '', '控制字符-only intent 应算出空做法键')
-  const dirtyFirst = agent.record({ intent: dirtyIntent, action: '整理目录', outcome: 'success' }, session)
-  assert.equal(dirtyFirst.action, 'added')
-  assert.equal(dirtyFirst.typeName, '未分类')
-  assert.equal(dirtyFirst.typeWarning, '本条未分类——能分就再补一次 typeName，分不出来就保持原样。')
-  assert.equal(rowOf(agent.dir, dirtyFirst.id).intent, dirtyIntent, '写侧保持原样（控制字符不被静默改写）')
+  assert.equal(taskKeyOf(dirtyIntent, '整理目录'), '', '控制字符-only intent 应算出空做法键（纯函数层）')
+  assert.throws(
+    () => agent.record({ intent: dirtyIntent, action: '整理目录', outcome: 'success' }, session),
+    /不能只有空白或控制字符/,
+    '控制字符-only intent 必须被写侧拒收（0.23.1 起判可见性）',
+  )
 
-  const dirtyAgain = agent.record({ intent: dirtyIntent, action: '整理目录', outcome: 'success' }, session)
-  assert.equal(dirtyAgain.action, 'updated', `空键重记应合并而不是新增，实际 ${dirtyAgain.action}`)
-  assert.equal(dirtyAgain.id, dirtyFirst.id, '空键重记应落在同一条')
-  assert.equal(dirtyAgain.hits, 2, `空键重记 hits 应累加到 2：${dirtyAgain.hits}`)
-
-  // 总账：超长条 + 控制字符条 = 2 条；空键不进同做法键索引。
+  // 总账：只剩超长条 1 条（控制字符条被拒收）；空键不进同做法键索引。
   const rows = visibleRows(agent.dir)
-  assert.equal(rows.length, 2, `应只有 2 条可见（超长 1 + 控制字符 1），实际 ${rows.length}`)
+  assert.equal(rows.length, 1, `应只有 1 条可见（超长 1；控制字符条被拒收），实际 ${rows.length}`)
   const index = taskIndexOf(readManifest(agent.dir))
   assert.equal(Object.prototype.hasOwnProperty.call(index, ''), false, '空做法键不该进 taskIndex')
   for (const [key, value] of Object.entries(index)) {
@@ -669,9 +664,9 @@ await check('⑧ 真实脏输入：500 码点含 emoji 的 intent / 2000 码点�
   }
   const list = agent.type({ action: 'list' })
   assert.equal(countOf(list, '办公'), 1)
-  assert.equal(countOf(list, '未分类'), 1)
-  assert.equal(sumCounts(list), 2)
-  console.log(`   · intent ${Array.from(longRow.intent).length} 码点 / UTF-16 ${longRow.intent.length}、无省略号、结尾 ${longRow.intent.slice(-2)}；note ${Array.from(longRow.note).length} 码点完整；控制字符-only 键='${taskKeyOf(dirtyIntent, '整理目录')}'，首记 ${dirtyFirst.action}、重记 ${dirtyAgain.action}、同 id、hits=${dirtyAgain.hits}，可见 ${rows.length} 条，taskIndex 无空键`)
+  assert.equal(countOf(list, '未分类'), 0)
+  assert.equal(sumCounts(list), 1)
+  console.log(`   · intent ${Array.from(longRow.intent).length} 码点 / UTF-16 ${longRow.intent.length}、无省略号、结尾 ${longRow.intent.slice(-2)}；note ${Array.from(longRow.note).length} 码点完整；控制字符-only 键='${taskKeyOf(dirtyIntent, '整理目录')}'、写侧拒收「不能只有空白或控制字符」，可见 ${rows.length} 条，taskIndex 无空键`)
 })
 
 console.log('')

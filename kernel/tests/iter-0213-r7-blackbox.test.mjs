@@ -11,8 +11,8 @@
  * ③ 回执自洽：旧条已归属、这次不给类型 → typeName 与库里一致、**无**「本条未分类」提示。
  * ④ typeCreated：同一库首条（无 manifest → 慢路径）与第二条新类型（有 manifest → 快路径）
  *    都报 true；已存在类型报 undefined（快/慢两条入口口径一致）。
- * ⑤ 控制字符-only intent：落库后按原意图 exp_recall 召回不到（只进 recent/pending），
- *    exp_type list 的统计确实被它影响（未分类 count 含这行）——§24 已列为已知局限，本用例钉现状。
+ * ⑤ 控制字符-only intent：0.23.1 起写侧判可见性直接拒收、不落库；按原意图 exp_recall 召回不到，
+ *    exp_type list 的统计不受它影响（§24 的「落 1 行」已知局限已随契约变更修掉）。
  * ⑥ 500 码点含 emoji 的 intent 记两次（同做法）→ 合并 1 条、hits=2、库里 intent 原样不丢；
  *    溢出 1 码点时按码点截断到 500 且不劈代理项（R5 缺陷 7 的回归点）。
  * ⑦ usage 行：record/recall 逐行 JSON.parse、字段类型正确、ids 与回执一致、无坏行被静默跳过。
@@ -251,10 +251,9 @@ await check('④ typeCreated：首条慢路径 true、第二条新类型快路�
   }
 })
 
-// ⑤ 控制字符-only intent：R4 只把「键/索引」半边归一为空键，写侧仍落 1 行（§24 已知局限）。
-// 本用例验用户可见语义：不抛错、落 1 行、按原意图召回不到（不候选，只进 recent/pending）、
-// exp_type list 的未分类统计确实把它算进去（已知局限的可见后果），且不污染业务类型的计数。
-await check('⑤ 控制字符-only intent：落 1 行、按原意图召回不到、exp_type list 统计被它影响且只影响未分类', () => {
+// ⑤ 控制字符-only intent：0.23.1 起写侧判可见性直接拒收（§24 的「落 1 行」已知局限已修，见计划书 §26）。
+// 本用例验用户可见语义：拒收不落库、按原意图召回不到、exp_type list 的统计不受它影响，正常业务行照常。
+await check('⑤ 控制字符-only intent：写侧拒收不落库、按原意图召回不到、exp_type list 统计不受影响', () => {
   const dir = newDir('control-only-intent')
   const tools = toolsIn(dir)
   const record = toolIn(tools, 'exp_record')
@@ -262,42 +261,33 @@ await check('⑤ 控制字符-only intent：落 1 行、按原意图召回不到
   const typeTool = toolIn(tools, 'exp_type')
   const ctrlIntent = '\u0001\u0002\u0007'
 
-  const out = record.execute({ intent: ctrlIntent, action: '控制字符残渣探针' })
-  assert.equal(out.action, 'added', `控制字符-only intent 仍应可记录（既有契约），实际 ${out.action}`)
-  assert.equal(out.count, 1, `记录后计数应为 1，实际 ${out.count}`)
-  assert.equal(out.typeName, '未分类', `不给类型应落未分类，实际 ${out.typeName}`)
-  assert.equal(out.typeWarning, D1_WARNING, `未分类应给 D1 提示：${JSON.stringify(out.typeWarning)}`)
-  // 同一库再记一条正常业务行：用来证明控制字符行只影响未分类，不影响业务类型。
+  assert.throws(
+    () => record.execute({ intent: ctrlIntent, action: '控制字符残渣探针' }),
+    /不能只有空白或控制字符/,
+    '控制字符-only intent 必须被工具拒收（0.23.1 起写侧判可见性）',
+  )
+  // 同一库再记一条正常业务行：用来证明拒收没有影响正常写入，也不留未分类统计。
   const normal = record.execute({ intent: 'R7 控制字符探针：正常业务行', action: '正常记录', outcome: 'success', typeName: '办公' })
   assert.equal(normal.action, 'added', `正常行应新增，实际 ${normal.action}`)
   assert.equal(normal.typeName, '办公', `正常行应落「办公」，实际 ${normal.typeName}`)
 
   const rows = rowsOf(dir)
-  // §24 已知局限：写侧仍会落 1 行不可见数据（拒绝写会破坏「不抛错」契约）。
-  assert.equal(rows.length, 2, `应有 2 行（控制字符 1 + 正常 1），实际 ${rows.length} 行：${rowDetail(rows)}`)
-  const ctrlRow = rows.find((row) => row.id === out.id)
-  assert.ok(ctrlRow !== undefined, '控制字符行应已落盘')
-  assert.equal(ctrlRow.intent, ctrlIntent, `落库 intent 应与入参一致（只有控制字符），实际 ${JSON.stringify(ctrlRow.intent)}`)
-  assert.equal(ctrlRow.typeName, '未分类', `这行应落未分类，实际 ${ctrlRow.typeName}`)
+  assert.equal(rows.length, 1, `应只有 1 行（控制字符行被拒收、正常 1），实际 ${rows.length} 行：${rowDetail(rows)}`)
+  assert.equal(rows[0].intent, 'R7 控制字符探针：正常业务行', `库内不该有控制字符行，实际 ${JSON.stringify(rows[0].intent)}`)
 
-  // 用同一串控制字符当查询意图：全库检索也不该把它当候选（它只在 recent 里可见）。
+  // 用同一串控制字符当查询意图：全库检索也不该把它当候选。
   const recalled = recall.execute({ intent: ctrlIntent, all: true })
   const candidates = Array.isArray(recalled.candidates) ? recalled.candidates : []
   assert.equal(candidates.length, 0, `按原意图召回不该有候选，实际 ${candidates.length} 条：${JSON.stringify(candidates)}`)
-  assert.ok(!candidates.some((candidate) => (candidate.evidence || []).some((evidence) => evidence.id === ctrlRow.id)), '控制字符行不该出现在 candidates 里')
-  const recentIds = (Array.isArray(recalled.recent) ? recalled.recent : []).map((item) => item && item.id)
-  assert.ok(recentIds.includes(ctrlRow.id), `按原意图召回时它只该在 recent 里可见：recent=${JSON.stringify(recentIds)}`)
-  assert.ok(pendingIdsOf(recalled).includes(ctrlRow.id), `这行是 pending，应出现在回执 pending 里：${JSON.stringify(recalled.pending)}`)
   const defaultRecall = recall.execute({ intent: ctrlIntent })
   assert.equal((defaultRecall.candidates || []).length, 0, `默认召回同样不该给候选，实际 ${JSON.stringify(defaultRecall.candidates)}`)
 
-  // exp_type list 的统计口径：未分类 count 含这行（§24 已知局限的可见后果），业务类型不受影响。
+  // exp_type list 的统计口径：控制字符行不存在 → 未分类不该被它计入，业务类型只算正常行。
   const listed = typeTool.execute({ action: 'list' })
   const other = listed.types.find((type) => type.name === '未分类')
   assert.ok(other !== undefined, `exp_type list 应包含未分类：${JSON.stringify(listed.types)}`)
   assert.equal(typeof other.count, 'number', `未分类 count 应是数字，实际 ${typeof other.count}`)
-  assert.equal(other.count, rows.filter((row) => row.typeName === '未分类').length, `未分类 count 与库内行数不一致：count=${other.count}、库内=${rows.filter((row) => row.typeName === '未分类').length}`)
-  assert.equal(other.count, 1, `按 §24 已知局限控制字符行会计入统计：期望 1，实际 ${other.count}`)
+  assert.equal(other.count, 0, `拒收的控制字符行不该计入未分类统计：期望 0，实际 ${other.count}`)
   const office = listed.types.find((type) => type.name === '办公')
   assert.ok(office !== undefined, `exp_type list 应含「办公」：${JSON.stringify(listed.types)}`)
   assert.equal(office.count, 1, `正常业务行计数应为 1，实际 ${office.count}`)

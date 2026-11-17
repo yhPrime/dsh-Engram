@@ -14,7 +14,8 @@
  *     origin=auto、3 次不带类型）→ 同一 id、hits=1..6、最终类型确定、索引/usage 不串；
  *     两次独立运行归一化快照一致。
  *  ⑤ intent 含 `\u2028` / 零宽字符 / RTL 覆盖与 bidi 隔离符 / 孤立代理项 / 组合附加符 →
- *     键与落库/索引同源、重记合并；只有 `\u2028` 的 intent 被**干净拒绝**（不留残行、不改库）。
+ *     键与落库/索引同源、重记合并；只有 `\u2028` 的 intent 被**干净拒绝**（0.23.1 起错误文案是
+ *     「不能只有空白或控制字符」，不留残行、不改库）。
  *  ⑥ 10 万码点 action（国旗对 / 肤色修饰 / 组合符）与 10 万码点 intent → 分别截到 2000/500
  *     码点、键与落库同源、不劈代理对；恰好 2000 码点不截、2001 码点才截（不多截一码点）。
  *  ⑦ 类型被删后旧条仍在：按 id 删、重复删、未分类重记、显式给已删名重建 → 不悬挂、`exp_type
@@ -23,7 +24,7 @@
  *     以换行结尾、shadow 行可读；往**当前**文件尾部注入半行后 `readUsage` 不崩、只返回合法行，
  *     继续轮转后 `.1` 收敛成合法 JSON，不无限增长。
  *
- * 只测不改：不改内核、不改既有测试断言、不删用例、不 commit/push/install/重启。
+ * 只测不改内核；0.23.1 契约变更处只同步断言与说明（见计划书 §26）；不删用例、不 commit/push/install/重启。
  * Run: node kernel/tests/iter-0213-r8-robust.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -618,7 +619,7 @@ await check('⑤ intent 含 \\u2028/零宽/RTL 覆盖与隔离符/孤立代理�
     rejected = error
   }
   assert.ok(rejected !== null, 'U+2028-only intent 必须明确拒绝')
-  assert.match(String(rejected.message), /intent 与 action 必填/, `U+2028-only 的错误应说清楚必填（实测：${String(rejected.message).slice(0, 60)}）`)
+  assert.match(String(rejected.message), /不能只有空白或控制字符/, `U+2028-only 的错误应说清楚（0.23.1 起文案为「不能只有空白或控制字符」，实测：${String(rejected.message).slice(0, 60)}）`)
   assert.equal(visibleRows(trimAgent.dir).length, 0, 'U+2028-only 拒绝后不能留残行')
   assert.deepEqual(fs.readFileSync(manifestFile(trimAgent.dir)), before, '拒绝后 manifest 一个字节都不能改')
   let recallRejected = null

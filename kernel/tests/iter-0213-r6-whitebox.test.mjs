@@ -5,7 +5,7 @@
  *   §0.1 D1/D2/D3、§14 九项、§21.1、§22、§23、§24。
  *
  * 工作树基线：HEAD f43bb4f（0.21.3 实现 + R1~R5 修复全部已提交）。
- * 本轮只读验证：不改内核、不改既有用例断言、不删用例；未 commit / push / install / 重启。
+ * 本轮只读验证内核；0.23.1 契约变更处只同步断言与说明（见计划书 §26），不删用例；未 commit / push / install / 重启。
  *
  * 与 R1~R5 白盒的分工（R1/R2 钉旧口径，R3/R4/R5 已扫过 allowRetype / taskKeyOf 同源 /
  * 快慢同键 / 不外溢 / 「通用」/ 门槛 (0,1] / verdict 字段 / 控制字符空键）。本轮七个**新**角度：
@@ -18,8 +18,8 @@
  *   ④ cutField 码点边界：500/499/501 与 2000/1999/2001 码点 × {ASCII, 中文, emoji,
  *      ZWJ 家庭, 组合变音} 的落库长度 + 键与落库值同源 + 不劈代理项；
  *   ⑤ taskKeyHash：控制字符-only / 控制字符+文字 / 纯空白 / 全角空格 的空键判定，
- *      以及空键不入 taskIndex、非空键按时登记；
- *   ⑥ fastKeyUsable 分支：空键+显式类型 / 空键+未给类型 / 有效键+显式类型 的 op/id/行数/hits；
+ *      以及空键不入 taskIndex、非空键按时登记；0.23.1 起空键 intent 在写侧直接拒收；
+ *   ⑥ fastKeyUsable 分支：空键写侧拒收（不落库）/ 有效键+显式类型的 op/id/行数/hits；
  *   ⑦ 提示段与默认值未回归：瘦身档 ≤130、ENGINE_CONFIG_DEFAULTS 三键仍在且冻结。
  *
  * Run: node kernel/tests/iter-0213-r6-whitebox.test.mjs
@@ -450,7 +450,7 @@ await runCase('④ cutField 码点边界：500/499/501 与 2000/1999/2001 × {AS
 /* ------------------------------------------------------------------ */
 /* ⑤ taskKeyHash 空键判定与 taskIndex                                   */
 /* ------------------------------------------------------------------ */
-await runCase('⑤ taskKeyHash：控制字符-only / 纯空白 / 全角空格 → 空键；控制字符+文字 → 有效键；空键不入 taskIndex、有效键按时登记', async (t) => {
+await runCase('⑤ taskKeyHash：控制字符-only / 纯空白 / 全角空格 → 空键；控制字符+文字 → 有效键；空键写侧拒收、有效键按时登记', async (t) => {
   // 空键（控制字符整串不可见 / 只留空白）
   for (const [label, intent] of [
     ['控制字符-only', '\u0000\u0001'],
@@ -481,20 +481,25 @@ await runCase('⑤ taskKeyHash：控制字符-only / 纯空白 / 全角空格 �
   // action 口径：trim+lower（与 actionKeyOf 同源）。
   t.eq(taskKeyHash('任务甲', ' Do It '), taskKeyHash('任务甲', 'do it'), '⑤ action 只差大小写/首尾空白应同键')
 
-  // 空键不入 taskIndex
+  // 空键不入 taskIndex：0.23.1 起空键 intent 在写侧判可见性后直接拒收，不会落成行。
   {
     const dir = newDir()
     const record = recordOf(dir)
-    const first = record.execute({ intent: '\u0000 \u0001', action: '同一做法', outcome: 'success', typeName: '甲类' })
-    t.eq(first.action, 'added', '⑤ 控制字符-only 首条：应落库（写侧不拒收，已知局限不变）')
-    t.eq(rowsOf(dir).length, 1, '⑤ 控制字符-only：应落 1 行')
-    const index = taskIndexOf(readManifest(dir))
-    t.deepEq(index, {}, '⑤ 空键不得进 taskIndex（索引应为空对象）')
-    t.ok(!Object.prototype.hasOwnProperty.call(index, ''), '⑤ taskIndex 里不得出现空字符串键')
-    // 再多一条空键行：索引依然为空。
-    record.execute({ intent: '\u0002\u0003', action: '另一做法', outcome: 'success', typeName: '甲类' })
-    t.deepEq(taskIndexOf(readManifest(dir)), {}, '⑤ 多条空键行都不进 taskIndex')
-    t.eq(rowsOf(dir).length, 2, '⑤ 空键行照常落库（2 行）')
+    for (const [label, intent, action] of [
+      ['控制字符-only', '\u0000 \u0001', '同一做法'],
+      ['控制字符-only 第二条', '\u0002\u0003', '另一做法'],
+      ['纯空白', '   ', '空白做法'],
+    ]) {
+      let message = ''
+      try {
+        record.execute({ intent, action, outcome: 'success', typeName: '甲类' })
+      } catch (error) {
+        message = String(error && error.message ? error.message : error)
+      }
+      t.ok(message.includes('不能只有空白或控制字符'), `⑤ ${label}：写侧应拒收（实际 ${JSON.stringify(message)}）`)
+    }
+    t.eq(rowsOf(dir).length, 0, '⑤ 空键 intent 被拒后不应落库（0 行）')
+    t.eq(fs.existsSync(manifestPath(dir)), false, '⑤ 空键 intent 被拒后不应写 manifest')
   }
 
   // 有效键按时登记（控制字符+文字）
@@ -510,56 +515,60 @@ await runCase('⑤ taskKeyHash：控制字符-only / 纯空白 / 全角空格 �
     t.ok(!Object.prototype.hasOwnProperty.call(index, ''), '⑤ 索引里不得混入空键')
     t.eq(taskKeyHash(rowsOf(dir)[0].intent, rowsOf(dir)[0].action), key, '⑤ 落库行重算的键应等于入参键')
   }
-  console.log('    空键：控制字符-only/纯空白/全角空格均为空键且不入索引；控制字符+文字为有效键并登记；正文内控制字符不剔除')
+  console.log('    空键：控制字符-only/纯空白/全角空格均为空键，且写侧拒收不落库（0.23.1）；控制字符+文字为有效键并登记；正文内控制字符不剔除')
 })
 
 /* ------------------------------------------------------------------ */
 /* ⑥ fastKeyUsable 分支                                                */
 /* ------------------------------------------------------------------ */
-await runCase('⑥ fastKeyUsable：空键+显式类型退慢路径（不是 added/2 行）、空键+未给类型、有效键+显式类型 的 op/id/行数/hits', async (t) => {
+await runCase('⑥ fastKeyUsable：空键 intent 写侧拒收（不落库、不建行）、有效键+显式类型 的 op/id/行数/hits', async (t) => {
   const CK_INTENT = '\u0000 \u0001'
   const CK_ACTION = '同一做法'
 
-  // 路径 1：空键 + 显式类型。fastKeyUsable=false → 必须与真慢路径同结果（R5 缺陷 ⑧ 的回归）。
+  // 路径 1：空键 + 显式类型。fastKeyUsable 分支已不会走到：0.23.1 起写侧先判可见性直接拒收。
   {
     const base = newDir()
-    const first = recordOf(base).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '甲类' })
-    t.eq(first.action, 'added', '⑥-1 前置：首条 added（甲类）')
-    t.eq(taskKeyOf(CK_INTENT, CK_ACTION), '', '⑥-1 前置：该 intent 换算出的键为空')
-    t.deepEq(taskIndexOf(readManifest(base)), {}, '⑥-1 前置：空键不进索引')
+    let message = ''
+    try {
+      recordOf(base).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '甲类' })
+    } catch (error) {
+      message = String(error && error.message ? error.message : error)
+    }
+    t.ok(message.includes('不能只有空白或控制字符'), `⑥-1 空键+显式类型：写侧应拒收（实际 ${JSON.stringify(message)}）`)
+    t.eq(taskKeyOf(CK_INTENT, CK_ACTION), '', '⑥-1 前置：该 intent 换算出的键为空（纯函数层）')
+    t.eq(rowsOf(base).length, 0, '⑥-1：拒收后不应落库（0 行）')
+    t.eq(fs.existsSync(manifestPath(base)), false, '⑥-1：拒收后不应写 manifest')
     const fastDir = copyDir(base)
     const slowDir = slowPathCopyOf(base)
-    const fastOut = recordOf(fastDir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '乙类' })
-    const slowOut = recordOf(slowDir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '乙类' })
-    for (const [label, dir, out] of [['快路径目录（空键→退慢）', fastDir, fastOut], ['真慢路径目录', slowDir, slowOut]]) {
-      t.eq(out.action, 'updated', `⑥-1 ${label}：应就地改类型（不是 added）`)
-      t.eq(out.id, first.id, `⑥-1 ${label}：id 应保持首条`)
-      t.eq(out.hits, 2, `⑥-1 ${label}：hits 应累加到 2`)
-      t.eq(out.typeName, '乙类', `⑥-1 ${label}：类型应改成乙类`)
-      t.eq(rowsOf(dir).length, 1, `⑥-1 ${label}：行数应为 1（空键不得退化成 2 行）`)
+    let fastMessage = ''
+    let slowMessage = ''
+    try {
+      recordOf(fastDir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '乙类' })
+    } catch (error) {
+      fastMessage = String(error && error.message ? error.message : error)
     }
-    t.deepEq(sixOf(fastOut), sixOf(slowOut), '⑥-1：六字段快/慢必须一致')
-    t.deepEq(taskIndexOf(readManifest(fastDir)), {}, '⑥-1：空键行仍不进索引')
+    try {
+      recordOf(slowDir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '乙类' })
+    } catch (error) {
+      slowMessage = String(error && error.message ? error.message : error)
+    }
+    t.ok(fastMessage.includes('不能只有空白或控制字符'), `⑥-1 快路径目录：也应拒收（实际 ${JSON.stringify(fastMessage)}）`)
+    t.ok(slowMessage.includes('不能只有空白或控制字符'), `⑥-1 真慢路径目录：也应拒收（实际 ${JSON.stringify(slowMessage)}）`)
+    t.eq(rowsOf(fastDir).length, 0, '⑥-1 快路径目录：拒收后 0 行')
+    t.eq(rowsOf(slowDir).length, 0, '⑥-1 真慢路径目录：拒收后 0 行')
   }
 
-  // 路径 2：空键 + 未给类型（fastKeyUsable 为 true，但「未分类继承」把它送回慢路径）。
+  // 路径 2：空键 + 未给类型。同样在写侧就被拒收（不会落未分类，也不会进继承路径）。
   {
     const base = newDir()
-    const first = recordOf(base).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success' })
-    t.eq(first.action, 'added', '⑥-2 前置：首条 added（未分类）')
-    t.eq(first.typeName, '未分类', '⑥-2 前置：首条落未分类')
-    const fastDir = copyDir(base)
-    const slowDir = slowPathCopyOf(base)
-    const fastOut = recordOf(fastDir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success' })
-    const slowOut = recordOf(slowDir).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success' })
-    for (const [label, dir, out] of [['快路径目录', fastDir, fastOut], ['真慢路径目录', slowDir, slowOut]]) {
-      t.eq(out.action, 'updated', `⑥-2 ${label}：同键同类型（未分类）应就地合并`)
-      t.eq(out.id, first.id, `⑥-2 ${label}：id 不变`)
-      t.eq(out.hits, 2, `⑥-2 ${label}：hits 累加到 2`)
-      t.eq(out.typeName, '未分类', `⑥-2 ${label}：仍是未分类`)
-      t.eq(rowsOf(dir).length, 1, `⑥-2 ${label}：行数 1`)
+    let message = ''
+    try {
+      recordOf(base).execute({ intent: CK_INTENT, action: CK_ACTION, outcome: 'success' })
+    } catch (error) {
+      message = String(error && error.message ? error.message : error)
     }
-    t.deepEq(sixOf(fastOut), sixOf(slowOut), '⑥-2：六字段快/慢必须一致')
+    t.ok(message.includes('不能只有空白或控制字符'), `⑥-2 空键+未给类型：写侧应拒收（实际 ${JSON.stringify(message)}）`)
+    t.eq(rowsOf(base).length, 0, '⑥-2：拒收后不应落库（0 行）')
   }
 
   // 路径 3：有效键 + 显式类型（正常快路径）。
@@ -582,7 +591,7 @@ await runCase('⑥ fastKeyUsable：空键+显式类型退慢路径（不是 adde
     const key = taskKeyOf('有效键探针：任务', '同一做法')
     t.eq(taskIndexOf(readManifest(fastDir))[key], typeIdOf(fastDir, '乙类'), '⑥-3：索引应改指乙类')
   }
-  console.log('    三路径：空键+显式类型 updated/同 id/1 行/hits2（退慢路径，不是 added）；空键+未给类型 updated/1 行/hits2；有效键+显式类型 updated/1 行/hits2')
+  console.log('    三路径：空键两路径都在写侧拒收（0 行、不写 manifest，0.23.1 判可见性）；有效键+显式类型 updated/1 行/hits2')
 })
 
 /* ------------------------------------------------------------------ */

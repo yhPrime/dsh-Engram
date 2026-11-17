@@ -325,7 +325,7 @@ await runCase('①附 store 级 typeFromRoute：挡住显式类型跨类型合�
 /* ------------------------------------------------------------------ */
 /* ② 快/慢路径「同输入同回执」矩阵（8 个 R6/R7 没用过的输入）            */
 /* ------------------------------------------------------------------ */
-await runCase('② 快/慢同输入同回执矩阵（R8 输入集）：自动命中+异类型旧条/自动命中无旧条/verdicts/符号翻转/无 outcome 合并/空键跨类型/500 码点 ZWJ 新类型/step 同意图 × 六字段逐项相等', async (t) => {
+await runCase('② 快/慢同输入同回执矩阵（R8 输入集）：自动命中+异类型旧条/自动命中无旧条/verdicts/符号翻转/无 outcome 合并/500 码点 ZWJ 新类型/step 同意图 × 六字段逐项相等', async (t) => {
   const base = newDir()
   const seed = recordOf(base)
   for (const index of [1, 2, 3]) {
@@ -334,15 +334,13 @@ await runCase('② 快/慢同输入同回执矩阵（R8 输入集）：自动命
   const aOld = seed.execute({ intent: ROUTE_INTENT, action: '矩阵A做法', outcome: 'success', typeName: '甲类' })
   const dOld = seed.execute({ intent: '矩阵D：符号翻转', action: '做法D', outcome: 'success', typeName: '甲类' })
   const eOld = seed.execute({ intent: '矩阵E：无 outcome 合并', action: '做法E', outcome: 'success', typeName: '甲类' })
-  const fOld = seed.execute({ intent: '\u0000 \u0001', action: '矩阵F做法', outcome: 'success', typeName: '甲类' })
   const hOld = seed.execute({ intent: '矩阵H：步骤', action: '做法H', outcome: 'success', typeName: '甲类' })
   const q1 = seed.execute({ intent: '矩阵C：回填目标', action: '做法C1', typeName: '乙类' })
   const q2 = seed.execute({ intent: '矩阵C：留下待判定', action: '做法C2', typeName: '甲类' })
-  t.eq(rowsOf(base).length, 8, '前置：种子 1 行 + 甲类旧条 / 符号翻转条 / 无 outcome 条 / 空键条 / step 条 + 2 条 pending = 8 行')
+  t.eq(rowsOf(base).length, 7, '前置：种子 1 行 + 甲类旧条 / 符号翻转条 / 无 outcome 条 / step 条 + 2 条 pending = 7 行（原「空键旧条」格因 0.23.1 写侧拒收已删）')
   const baseIds = new Set(rowsOf(base).map((item) => item.id))
   t.eq(q1.verdict, 'pending', '前置：q1 pending')
   t.eq(q2.verdict, 'pending', '前置：q2 pending')
-  t.eq(fOld.typeName, '甲类', '前置：空键旧条在甲类')
   t.eq(rowOf(base, hOld.id).kind, 'task', '前置：矩阵 H 的旧条是整条任务（回执不带 kind，读落库行）')
   const gIntent = FAMILY.repeat(70) + '甲乙丙丁戊己庚辛壬癸'
   t.eq([...gIntent].length, 500, '前置：矩阵 G 的 intent 应恰好 500 码点（未触发截断的 ZWJ 边界）')
@@ -356,7 +354,6 @@ await runCase('② 快/慢同输入同回执矩阵（R8 输入集）：自动命
     ['C verdicts 回填', { intent: '矩阵C：新条', action: '做法C3', typeName: '甲类', verdicts: [{ id: q1.id, outcome: 'success' }] }, 'added', null],
     ['D 符号翻转', { intent: '矩阵D：符号翻转', action: '做法D', outcome: 'failed', typeName: '甲类' }, 'added', null],
     ['E 无 outcome 合并', { intent: '矩阵E：无 outcome 合并', action: '做法E', typeName: '甲类' }, 'updated', eOld.id],
-    ['F 空键+显式类型跨类型', { intent: '\u0000 \u0001', action: '矩阵F做法', outcome: 'success', typeName: '乙类' }, 'updated', fOld.id],
     ['G 500 码点 ZWJ+新类型', { intent: gIntent, action: '矩阵G做法', outcome: 'success', typeName: '矩阵G新类型' }, 'added', null],
     ['H step 同意图', { intent: '矩阵H：步骤', action: '做法H', outcome: 'success', typeName: '甲类', kind: 'step', stepIndex: 1, stepTotal: 2 }, 'added', null],
   ]
@@ -384,7 +381,7 @@ await runCase('② 快/慢同输入同回执矩阵（R8 输入集）：自动命
     observed.push({ label, op: fastOut.action, six: fastSix, typeName: fastOut.typeName, rows: rowsOf(fastDir).length })
   }
 
-  // 逐项抽检：证明这 8 个输入确实把六字段区分开了，否则「相等」没有信息量。
+  // 逐项抽检：证明这 7 个输入确实把六字段区分开了，否则「相等」没有信息量。
   t.eq(observed[0].six.routedCluster && observed[0].six.routedCluster.name, '测试迭代', 'A：自动命中应报 routedCluster=测试迭代')
   t.eq(rowOf(base, aOld.id).typeName, '甲类', 'A：异类型旧条在基座里仍是甲类（副本上的新增没动它）')
   t.eq(rowOf(base, aOld.id).hits, 1, 'A：异类型旧条 hits 未被累加')
@@ -397,16 +394,27 @@ await runCase('② 快/慢同输入同回执矩阵（R8 输入集）：自动命
   t.eq(observed[4].op, 'updated', 'E：无 outcome 合并应 updated')
   t.eq(observed[4].six.hits, 2, 'E：hits=2')
   t.eq(observed[4].six.verdict, 'decided', 'E：无 outcome 重记已判定条不得把它降级成 pending')
-  t.eq(observed[5].typeName, '乙类', 'F：空键跨类型应把旧条改成乙类')
-  t.eq(observed[5].six.hits, 2, 'F：hits=2')
-  t.eq(observed[5].rows, 8, 'F：行数仍 8（旧条就地改类型，不新增）')
-  t.eq(observed[6].six.typeCreated, true, 'G：新类型应报 typeCreated（快路径 created 合并）')
-  t.eq(observed[6].typeName, '矩阵G新类型', 'G：落新类型')
-  t.eq(observed[6].rows, 9, 'G：500 码点 intent 未截断，仍新增 1 行')
-  t.eq(observed[7].six.hits, 1, 'H：step 与 task 不合并，hits=1')
-  t.eq(observed[7].rows, 9, 'H：多出 1 行 step')
+  t.eq(observed[5].six.typeCreated, true, 'G：新类型应报 typeCreated（快路径 created 合并）')
+  t.eq(observed[5].typeName, '矩阵G新类型', 'G：落新类型')
+  t.eq(observed[5].rows, 8, 'G：500 码点 intent 未截断，仍新增 1 行')
+  t.eq(observed[6].six.hits, 1, 'H：step 与 task 不合并，hits=1')
+  t.eq(observed[6].rows, 8, 'H：多出 1 行 step')
   const rowsAfter = rowsOf(base)
-  t.eq(rowsAfter.length, 8, '矩阵跑完后基座行数不变（每格都在副本上跑）')
+  t.eq(rowsAfter.length, 7, '矩阵跑完后基座行数不变（每格都在副本上跑）')
+
+  // 原矩阵 F「空键 + 显式类型跨类型」格已删：0.23.1 起控制字符-only intent 在写侧就被拒收，
+  // 快路径没有「空键旧条」可跨类型纠正（空键只存在于纯函数层，见 ⑤/⑥ 与计划书 §26）。
+  {
+    const rejectDir = copyDir(base)
+    let message = ''
+    try {
+      recordOf(rejectDir).execute({ intent: '\u0000 \u0001', action: '矩阵F做法', outcome: 'success', typeName: '乙类' })
+    } catch (error) {
+      message = String(error && error.message ? error.message : error)
+    }
+    t.ok(message.includes('不能只有空白或控制字符'), `F（已删格）：空键 intent 应被写侧拒收（实际 ${JSON.stringify(message)}）`)
+    t.eq(rowsOf(rejectDir).length, rowsAfter.length, 'F（已删格）：拒收后行数不增加')
+  }
   console.log(`    矩阵：${observed.map((item) => `${item.label.split(' ')[0]}:${item.op}/hits=${item.six.hits}`).join(' ')}`)
 })
 
@@ -586,7 +594,7 @@ await runCase('④ cutField 码点边界：intent 499/500/501 与 action 1999/20
 /* ------------------------------------------------------------------ */
 /* ⑤ taskKeyHash 空键/有效键分界 + 索引 + raw vs 写侧                    */
 /* ------------------------------------------------------------------ */
-await runCase('⑤ taskKeyHash：控制字符-only / 纯空白 / 全角空格 → 空键，控制字符+文字 → 有效键；空键不入 taskIndex；全角空格的 raw 哈希与写侧键口径不同（观察）；控制字符前缀+文字超 500 码点被省略号救活（观察）', async (t) => {
+await runCase('⑤ taskKeyHash：控制字符-only / 纯空白 / 全角空格 → 空键，控制字符+文字 → 有效键；空键写侧拒收（不落库）；全角空格的 raw 哈希与写侧键口径不同（观察）；控制字符前缀+文字超 500 码点被省略号救活（观察）', async (t) => {
   // 空键探针（taskKeyHash 层）。
   const emptyProbes = [
     ['C0-only', '\u0000\u0001'],
@@ -622,31 +630,40 @@ await runCase('⑤ taskKeyHash：控制字符-only / 纯空白 / 全角空格 �
   t.ok(taskKeyHash('\u3000任务', '做法') !== taskKeyHash('任务', '做法'), '⑤ 观察：taskKeyHash 对全角空格前导敏感（raw 口径）')
   t.eq(taskKeyOf('\u3000任务', '做法'), taskKeyOf('任务', '做法'), '⑤ 写侧 taskKeyOf 先 sanitize/trim，全角空格不应造成两个键')
 
-  // 记录级：控制字符-only 落 1 行但不进索引；纯空白/全角空格-only 在写侧被「intent 必填」拒收。
+  // 记录级：0.23.1 起空键 intent 在写侧判可见性时直接拒收，不会落成行（空键只存在于纯函数层）。
   {
     const dir = newDir()
     const record = recordOf(dir)
-    record.execute({ intent: '\u0000\u0001', action: '空键一', outcome: 'success', typeName: '甲类' })
-    record.execute({ intent: '\u0000 \u0001', action: '空键二', outcome: 'success', typeName: '甲类' })
-    t.eq(rowsOf(dir).length, 2, '⑤ 控制字符-only 两行照常落库（写侧不拒收是既有契约）')
-    for (const [label, intent] of [['纯空白', '   '], ['全角空格', '\u3000'], ['空串', '']]) {
+    for (const [label, intent] of [
+      ['控制字符-only', '\u0000\u0001'],
+      ['控制字符+空白', '\u0000 \u0001'],
+      ['纯空白', '   '],
+      ['全角空格', '\u3000'],
+      ['空串', ''],
+    ]) {
       let message = ''
       try {
-        record.execute({ intent, action: '空键三', outcome: 'success', typeName: '甲类' })
+        record.execute({ intent, action: '空键一', outcome: 'success', typeName: '甲类' })
       } catch (error) {
         message = String(error && error.message ? error.message : error)
       }
-      t.ok(message.includes('intent 与 action 必填'), `⑤ ${label}：写侧应拒收（实际 ${JSON.stringify(message)}）`)
+      t.ok(message.includes('不能只有空白或控制字符'), `⑤ ${label}：写侧应拒收（实际 ${JSON.stringify(message)}）`)
     }
-    t.deepEq(taskIndexOf(readManifest(dir)), {}, '⑤ 空键不得进 taskIndex（索引应为空对象）')
-    t.ok(!Object.prototype.hasOwnProperty.call(taskIndexOf(readManifest(dir)), ''), '⑤ taskIndex 里不得出现空字符串键')
+    t.eq(rowsOf(dir).length, 0, '⑤ 空键 intent 被拒后不应落库（0 行）')
+    t.eq(fs.existsSync(manifestPath(dir)), false, '⑤ 空键 intent 被拒后不应写 manifest')
   }
 
-  // 有效键 + 空键混写：索引只登记有效键，且指向正确类型。
+  // 有效键 + 空键混写：空键输入被拒收，索引只登记有效键，且指向正确类型。
   {
     const dir = newDir()
     const record = recordOf(dir)
-    record.execute({ intent: '\u0000\u0001', action: '混写空键', outcome: 'success', typeName: '甲类' })
+    let message = ''
+    try {
+      record.execute({ intent: '\u0000\u0001', action: '混写空键', outcome: 'success', typeName: '甲类' })
+    } catch (error) {
+      message = String(error && error.message ? error.message : error)
+    }
+    t.ok(message.includes('不能只有空白或控制字符'), `⑤ 混写：空键 intent 应被拒收（实际 ${JSON.stringify(message)}）`)
     record.execute({ intent: '有效任务甲', action: '做法', outcome: 'success', typeName: '乙类' })
     record.execute({ intent: '\u0001 有效残渣', action: '做法', outcome: 'success', typeName: '甲类' })
     const index = taskIndexOf(readManifest(dir))
@@ -674,70 +691,50 @@ await runCase('⑤ taskKeyHash：控制字符-only / 纯空白 / 全角空格 �
     t.eq(taskKeyHash(stored, row.action), key, '⑤ 观察：救活的键与落库值仍同源')
     t.eq(taskIndexTypeOf(dir, key), '甲类', '⑤ 观察：救活的键会进 taskIndex')
   }
-  console.log('    空键：C0/C1/纯空白/全角空格/行分隔符/BOM 全为空键；纯空白与全角空格在写侧被「必填」拒收；观察：全角空格 raw vs 写侧不同源、控制字符前缀+截断后键被省略号救活')
+  console.log('    空键：C0/C1/纯空白/全角空格/行分隔符/BOM 全为空键，且这类 intent 都在写侧被拒收（0.23.1）；观察：全角空格 raw vs 写侧不同源、控制字符前缀+截断后键被省略号救活')
 })
 
 /* ------------------------------------------------------------------ */
-/* ⑥ fastKeyUsable 三分支                                               */
+/* ⑥ fastKeyUsable 三分支（空键两分支改为钉写侧拒收）                    */
 /* ------------------------------------------------------------------ */
-await runCase('⑥ fastKeyUsable 三分支：空键+显式类型+异类型旧条、空键+未给类型+有类型旧条、有效键+显式类型+异类型旧条，逐路径比 op/id/行数/hits 且快慢六字段相等', async (t) => {
+await runCase('⑥ fastKeyUsable 三分支：空键+显式类型/空键+未给类型都被写侧拒收（不落库），有效键+显式类型+异类型旧条 逐路径比 op/id/行数/hits 且快慢六字段相等', async (t) => {
   const CK_INTENT = '\u0000 \u0001'
   const CK_ACTION = '空键分支做法'
-  const build = (label) => {
+  const validIntent = '有效键分支任务'
+  const build = () => {
     const dir = newDir()
-    const old = recordOf(dir).execute({ intent: label.startsWith('空键') ? CK_INTENT : '有效键分支任务', action: CK_ACTION, outcome: 'success', typeName: '甲类' })
+    const old = recordOf(dir).execute({ intent: validIntent, action: CK_ACTION, outcome: 'success', typeName: '甲类' })
     return { dir, old }
   }
 
-  // 路径 1：空键 + 显式类型 + 旧条在**乙类之外**（甲类）→ fastKeyUsable=false 退慢路径，必须跨类型就地改类型。
-  {
-    const base = build('空键显式')
-    const fastDir = copyDir(base.dir)
-    const slowDir = slowPathCopyOf(base.dir)
-    const args = { intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '乙类' }
-    const fastOut = recordOf(fastDir).execute({ ...args })
-    const slowOut = recordOf(slowDir).execute({ ...args })
-    for (const [label, dir, out] of [['快路径目录', fastDir, fastOut], ['真慢路径目录', slowDir, slowOut]]) {
-      t.eq(out.action, 'updated', `⑥-1 ${label}：空键+显式类型+异类型旧条应就地改类型（不是 added）`)
-      t.eq(out.id, base.old.id, `⑥-1 ${label}：id 不变`)
-      t.eq(out.typeName, '乙类', `⑥-1 ${label}：类型应改成乙类`)
-      t.eq(out.hits, 2, `⑥-1 ${label}：hits=2`)
-      t.eq(rowsOf(dir).length, 1, `⑥-1 ${label}：行数 1（空键不得退化成 2 行）`)
-      t.eq(rowOf(dir, base.old.id).typeName, '乙类', `⑥-1 ${label}：旧条类型被就地改掉`)
-      t.deepEq(taskIndexOf(readManifest(dir)), {}, `⑥-1 ${label}：空键仍不进索引`)
+  // 路径 1/2：空键（+显式类型 / +未给类型）。0.23.1 起写侧判可见性直接拒收，
+  // fastKeyUsable 分支已走不到；钉住「拒收 + 0 行 + 不写 manifest」。
+  for (const [label, args] of [
+    ['⑥-1 空键+显式类型', { intent: CK_INTENT, action: CK_ACTION, outcome: 'success', typeName: '乙类' }],
+    ['⑥-2 空键+未给类型', { intent: CK_INTENT, action: CK_ACTION, outcome: 'success' }],
+  ]) {
+    const dir = newDir()
+    let message = ''
+    try {
+      recordOf(dir).execute({ ...args })
+    } catch (error) {
+      message = String(error && error.message ? error.message : error)
     }
-    t.deepEq(sixOf(fastOut), sixOf(slowOut), '⑥-1：六字段快/慢一致')
+    t.ok(message.includes('不能只有空白或控制字符'), `${label}：写侧应拒收（实际 ${JSON.stringify(message)}）`)
+    t.eq(rowsOf(dir).length, 0, `${label}：拒收后不应落库（0 行）`)
+    t.eq(fs.existsSync(manifestPath(dir)), false, `${label}：拒收后不应写 manifest`)
   }
-
-  // 路径 2：空键 + 未给类型 + 旧条**有类型**（甲类）→ 走继承（跨类型继承必须慢路径），不是新开未分类。
-  {
-    const base = build('空键无类型')
-    const fastDir = copyDir(base.dir)
-    const slowDir = slowPathCopyOf(base.dir)
-    const args = { intent: CK_INTENT, action: CK_ACTION, outcome: 'success' }
-    const fastOut = recordOf(fastDir).execute({ ...args })
-    const slowOut = recordOf(slowDir).execute({ ...args })
-    for (const [label, dir, out] of [['快路径目录', fastDir, fastOut], ['真慢路径目录', slowDir, slowOut]]) {
-      t.eq(out.action, 'updated', `⑥-2 ${label}：空键+未给类型应继承旧条合并`)
-      t.eq(out.id, base.old.id, `⑥-2 ${label}：id 不变`)
-      t.eq(out.typeName, '甲类', `⑥-2 ${label}：继承旧类型甲类`)
-      t.eq(out.hits, 2, `⑥-2 ${label}：hits=2`)
-      t.eq(out.typeWarning, undefined, `⑥-2 ${label}：继承来的归属不得报未分类提示`)
-      t.eq(rowsOf(dir).length, 1, `⑥-2 ${label}：行数 1`)
-      t.deepEq(taskIndexOf(readManifest(dir)), {}, `⑥-2 ${label}：空键仍不进索引`)
-    }
-    t.deepEq(sixOf(fastOut), sixOf(slowOut), '⑥-2：六字段快/慢一致')
-  }
+  t.eq(taskKeyOf(CK_INTENT, CK_ACTION), '', '⑥ 空键前置：该 intent 换算出的键为空（纯函数层）')
 
   // 路径 3：有效键 + 显式类型 + 异类型旧条 → taskIndex 定位到甲类，快路径加载两侧分片并就地改类型，索引改指乙类。
   {
-    const base = build('有效键显式')
-    const key = taskKeyOf('有效键分支任务', CK_ACTION)
+    const base = build()
+    const key = taskKeyOf(validIntent, CK_ACTION)
     t.ok(key !== '', '⑥-3 前置：有效键非空')
     t.eq(taskIndexTypeOf(base.dir, key), '甲类', '⑥-3 前置：索引应指向甲类')
     const fastDir = copyDir(base.dir)
     const slowDir = slowPathCopyOf(base.dir)
-    const args = { intent: '有效键分支任务', action: CK_ACTION, outcome: 'success', typeName: '乙类' }
+    const args = { intent: validIntent, action: CK_ACTION, outcome: 'success', typeName: '乙类' }
     const fastOut = recordOf(fastDir).execute({ ...args })
     const slowOut = recordOf(slowDir).execute({ ...args })
     for (const [label, dir, out] of [['快路径目录', fastDir, fastOut], ['真慢路径目录', slowDir, slowOut]]) {
@@ -750,7 +747,7 @@ await runCase('⑥ fastKeyUsable 三分支：空键+显式类型+异类型旧条
     t.deepEq(sixOf(fastOut), sixOf(slowOut), '⑥-3：六字段快/慢一致')
     t.eq(taskIndexTypeOf(fastDir, key), '乙类', '⑥-3：写回后索引应改指乙类（快路径定向写）')
   }
-  console.log('    fastKeyUsable：空键两路径都退慢路径（跨类型改类型 / 跨类型继承），有效键路径按索引定位；三条路径行数都是 1、hits 都是 2')
+  console.log('    fastKeyUsable：空键两分支均在写侧拒收（0 行、不写 manifest，0.23.1 判可见性），有效键路径按索引定位 1 行/hits=2')
 })
 
 /* ------------------------------------------------------------------ */
