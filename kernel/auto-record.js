@@ -179,8 +179,10 @@ const ACTION_RULES = [
   { tag: '分类', pattern: /\bexp_type\b|\bassignType\b|tag-registry/iu },
 ]
 
-/** 标签词表的用户覆盖按数据目录加载一次；读坏不拖垮记录。 */
-function loadTagOverrides(dataDir) {
+/** 产出类工具：没有任何命令可抽时，它们至少证明这一回合在「编写/交付」。 */
+const WRITE_TOOLS = new Set(['write', 'edit', 'present'])
+
+/** 标签词表的用户覆盖按数据目录加载一次；读坏不拖垮记录。 */function loadTagOverrides(dataDir) {
   const dir = String(dataDir || '').trim()
   if (dir === '') return
   try {
@@ -244,6 +246,11 @@ export function autoTagsOf({ intent, process, artifacts, cwd, tools, dataDir } =
     const before = tags.length
     push(rule.tag)
     if (tags.length > before) actionCount += 1
+  }
+  // 没有命令可抽的交付回合（只写 .pptx/.docx、present 交付）也要有动作面：
+  // 写/改/交付本身就是一个动作，别让文档类自动记录只剩对象标签。
+  if (actionCount === 0 && (Array.isArray(tools) ? tools : []).some((tool) => tool && WRITE_TOOLS.has(String(tool.name)))) {
+    push('编写')
   }
   for (const name of extracted.topic.slice(0, 2)) push(name)
   return tags.slice(0, 6)

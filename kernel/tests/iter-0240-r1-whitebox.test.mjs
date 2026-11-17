@@ -280,7 +280,8 @@ test('buildAutoRecord：tags 为空时对象上没有 context 键；dataDir 缺�
     sessionId: 's',
     turn: 1,
     intent: '随便整理一下',
-    tools: [{ name: 'edit', args: { path: String.raw`C:\ws\a.unknownext` } }],
+    // 用一个「交付类但不是写文件」的工具：没有对象/动作词可抽时不该硬塞 context。
+    tools: [{ name: 'web_fetch', args: { url: 'https://example.com' } }],
   })
   assert.ok(noTags !== null)
   assert.equal(Object.hasOwn(noTags, 'context'), false, 'tags 为空时不能写 context: []')
@@ -294,7 +295,7 @@ test('buildAutoRecord：tags 为空时对象上没有 context 键；dataDir 缺�
     tools: [{ name: 'write', args: { path: String.raw`C:\ws\a.unknownext` } }],
   })
   assert.ok(missingDataDir !== null)
-  assert.deepEqual(missingDataDir.context, ['课件', '研学课'], 'dataDir 不存在时按内建词表算标签')
+  assert.deepEqual(missingDataDir.context, ['课件', '编写', '研学课'], 'dataDir 不存在时按内建词表算标签（write → 动作面「编写」）')
 
   const messy = buildAutoRecord({
     sessionId: 's',
@@ -310,7 +311,7 @@ test('buildAutoRecord：tags 为空时对象上没有 context 键；dataDir 缺�
     ],
   })
   assert.ok(messy !== null, 'tools 里的 null / 缺 args 元素不能拖垮整条自动记录')
-  assert.deepEqual(messy.context, ['代码'])
+  assert.deepEqual(messy.context, ['代码', '编写'])
   assert.match(messy.action, /改 a\.js/u)
 })
 
@@ -448,7 +449,8 @@ test('标签兜底得到的类型不算模型显式分类：不触发 store 的�
     assert.equal(manualRow.typeName, '办公')
     assert.equal(manualRow.hits, 1, '办公旧条不能被自动记录更新')
     assert.equal(autoRow.typeName, '开发')
-    assert.deepEqual(autoRow.context, ['DSH插件'], '自动记录要自带对象标签')
+    // R3 缺陷①修复（0.24.0）：只写不跑命令的回合也要有动作面，edit/write 兜底成「编写」。
+    assert.deepEqual(autoRow.context, ['DSH插件', '编写'], '自动记录要自带对象标签 + 动作标签')
   } finally {
     cleanup(dataDir, sessionsRoot)
   }
