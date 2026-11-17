@@ -2853,7 +2853,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   }
   const active = visibleExperiences(store).length
   const lines = [
-    `经验库：先 exp_recall（intent 写「对象+任务」，别只写「再来一页」）；做完 exp_record（outcome 可省→pending，回执里用 verdicts 回填；被否定先 exp_feedback hurt）。共 ${active} 条。`,
+    `经验库：exp_recall 的 intent 写「对象+任务」；exp_record 顺手给主分类（分不出才留空），outcome 可省→pending，用 verdicts 回填；被否定 exp_feedback hurt。共 ${active} 条。`,
   ]
   const pending = pendingRows(store, 2)
   if (pending.length > 0) {

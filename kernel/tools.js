@@ -51,7 +51,7 @@ import { rankByTags } from './tag-rank.js'
 import { ensureTagOverrides } from './tag-registry.js'
 import { pendingBrief } from './brief.js'
 import { summarizeUserEdits } from './artifact-diff.js'
-import { ensureClusters, routeCluster } from './cluster.js'
+import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
@@ -194,7 +194,7 @@ export function buildTools(defineTool, config = {}) {
       action: { type: 'string', required: true, description: '采取的做法或方案名。' },
       outcome: { type: 'string', enum: ['accepted', 'success', 'partial', 'unknown', 'failed', 'corrected', 'aborted'], description: '结果；影响回报 G。' },
       // 不叫 type：与 JSON Schema 的 type 关键字同名时，provider 严格校验会把参数当关键字读。
-      typeName: { type: 'string', description: '类型名（可选）。不填归「未分类」；填了新名字会按需新建类型（受上限与近似合并限制）。' },
+      typeName: { type: 'string', description: '这条经验该归哪个主分类。先自己判断；实在判断不出来才留空，留空即落「未分类」。填了新名字会按需新建类型（受上限与近似合并限制）。' },
       typeDescription: { type: 'string', description: '新建类型时的描述（≤120 字）：这个类型收什么、召回时怎么用。复用已有类型时忽略。' },
       note: { type: 'string', description: '关键步骤、为什么有效、踩了什么坑。' },
       taskId: { type: 'string', description: '可选：多步任务的任务 id。同 taskId 的步骤会归到同一任务，统计按任务算一次。' },
@@ -228,14 +228,19 @@ export function buildTools(defineTool, config = {}) {
       const manifest = readManifest(dataDir)
       const host = hostSessionOf(exec)
       const hostCwd = host.cwd !== '' ? host.cwd : (config.cwd || process.cwd())
-      // 没给类型时按簇路由自动归族（config.routing='off' 或 autoAssign=false 可关）；落不进任何簇就保持「未分类」。
+      // 主分类由模型负责（0.21.3 计划书 §0.1 D1）：手动调用**不再自动归族**——没给就落「未分类」，
+      // 回执里给 typeWarning 提示模型补；分不出来保持原样也允许（D2：不阻断保存）。
+      // 只有自动记录（`args.origin==='auto'`，由 auto-record.js 传入）才用词面路由兜底，
+      // 且用独立门槛 autoRouteMinScore（默认 0.08，比召回路由的 0.17 松），见 §0.1 D3。
       // 路由只用 manifest 的 clusters 缓存（与全量重算的一致性有测试守着）。
-      const autoAssign = config.autoAssign !== false && config.routing !== 'off'
+      const isAutoRecord = String(args.origin || '').toLowerCase() === 'auto'
+      const autoRouteMinScore = Number.isFinite(Number(config.autoRouteMinScore)) ? Number(config.autoRouteMinScore) : AUTO_ROUTE_MIN_SCORE
+      const autoAssign = isAutoRecord && config.autoAssign !== false && config.routing !== 'off'
       let typeName = args.typeName !== undefined ? args.typeName : args.type
       const typeNameGiven = !(typeName === undefined || typeName === null || String(typeName).trim() === '')
       let routedCluster = null
       if (!typeNameGiven && autoAssign && manifest !== null) {
-        const route = routeCluster({ types: manifest.types, clusters: manifest.clusters }, String(args.intent || ''))
+        const route = routeCluster({ types: manifest.types, clusters: manifest.clusters }, String(args.intent || ''), { minScore: autoRouteMinScore })
         if (!route.fallback) {
           typeName = route.name
           routedCluster = { clusterId: route.clusterId, name: route.name, score: route.score }
@@ -389,8 +394,8 @@ export function buildTools(defineTool, config = {}) {
       // 慢路径（老库 / 带 verdicts 回填 / 需要跨类型继承）：保持 0.13 的全量读—改—写。
       if (result === null) {
         const store = readStore(dataDir)
-        if (!typeNameGiven && autoAssign) {
-          const route = routeCluster(store, String(args.intent || ''))
+        if (!typeNameGiven && autoAssign && routedCluster === null) {
+          const route = routeCluster(store, String(args.intent || ''), { minScore: autoRouteMinScore })
           if (!route.fallback) {
             typeName = route.name
             routedCluster = { clusterId: route.clusterId, name: route.name, score: route.score }
@@ -476,7 +481,13 @@ export function buildTools(defineTool, config = {}) {
         dimensions: Array.isArray(result.experience.dimensions) && result.experience.dimensions.length > 0 ? result.experience.dimensions : undefined,
         typeCreated: typeInfo.created === true ? true : undefined,
         typeMergedInto: typeInfo.mergedInto || undefined,
-        typeWarning: typeInfo.rejected ? `${typeInfo.reason}（已归「未分类」）` : undefined,
+        // 未分类不再静默（0.21.3 D2）：类型被拒或被判「没有类型」都要回执告诉模型。
+        // 自动记录不谈「补一次 typeName」（那条回执不给模型看），只留 rejected 的说法。
+        typeWarning: typeInfo.rejected
+          ? `${typeInfo.reason}（已归「未分类」）`
+          : !isAutoRecord && ['no-type', 'generic-name', 'invalid-name'].includes(String(typeInfo.reason || ''))
+            ? '本条未分类——能分就再补一次 typeName，分不出来就保持原样。'
+            : undefined,
         typeRecoveredFromNote: result.typeRecoveredFromNote === true ? true : undefined,
         noteSanitized: sanitized.note === true || sanitized.intent === true || sanitized.action === true ? true : undefined,
         routedCluster,
@@ -1029,6 +1040,17 @@ export function buildTools(defineTool, config = {}) {
         induction: typeof result.induction === 'string',
         marked: args.mark === true,
         markedCount: Number(result.marked) || 0,
+        // 影子 top5 落盘（0.21.3 计划书 §21.1）：只记 id 与重合度，够算「重合度 / 增量」两个判据，
+        // 不写正文、不改召回结果；tagShadow 关着时这一行不出现。
+        ...(tagShadowEnabled && payload.tagShadow !== undefined
+          ? {
+            shadow: {
+              overlapAt5: payload.tagShadow.overlapAt5,
+              tagTop: (payload.tagShadow.tagTop || []).slice(0, 5).map((item) => item && item.id).filter((id) => typeof id === 'string' && id !== ''),
+              typeTop: (payload.tagShadow.typeRoutingTop || []).slice(0, 5),
+            },
+          }
+          : {}),
         chars: measure(payload),
       }, usageOptions)
       return payload
