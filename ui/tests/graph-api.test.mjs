@@ -49,17 +49,20 @@ function fakeRes() {
   }
 }
 
-function fakeReq(url, method = 'GET') {
+function fakeReq(url, method = 'GET', body = null) {
+  const text = body === null ? '' : JSON.stringify(body)
   return {
     url,
     method,
-    async *[Symbol.asyncIterator]() {},
+    async *[Symbol.asyncIterator]() {
+      if (text !== '') yield Buffer.from(text)
+    },
   }
 }
 
 async function call(source, route, options = {}) {
   const res = fakeRes()
-  await handleRequest(fakeReq(`${API_PREFIX}${route}`, options.method || 'GET'), res, source, options.deps)
+  await handleRequest(fakeReq(`${API_PREFIX}${route}`, options.method || 'GET', options.body), res, source, options.deps)
   let payload = null
   try {
     payload = JSON.parse(res.body)
@@ -272,6 +275,35 @@ await check('POST /graph 仍是 405', async () => {
   const { status, payload } = await call(source, '/graph', { method: 'POST' })
   assert.equal(status, 405)
   assert.equal(payload.ok, false)
+})
+
+await check('POST /graph-perf 落盘到 ~/.dsh/engram/graph-perf.jsonl，只收白名单字段', async () => {
+  const source = createMockSource()
+  const sample = {
+    nodes: 278,
+    edges: 450,
+    fps: 60,
+    p50: 8.2,
+    p95: 11.4,
+    frame: 9.1,
+    phases: { edges: 2.1, nodes: 4.3 },
+    counts: { stroke: 120 },
+    tier: 'high',
+    secret: '不应落盘'.repeat(30),
+  }
+  const first = await call(source, '/graph-perf', { method: 'POST', body: sample })
+  assert.equal(first.status, 200)
+  assert.equal(first.payload.data.logged, true)
+  const file = path.join(testHome, 'engram', 'graph-perf.jsonl')
+  assert.ok(fs.existsSync(file), '没写 graph-perf.jsonl')
+  const lines = fs.readFileSync(file, 'utf8').trim().split('\n')
+  const last = JSON.parse(lines[lines.length - 1])
+  assert.equal(last.nodes, 278)
+  assert.equal(last.counts.stroke, 120)
+  assert.equal(last.secret, undefined, '不应落未知字段')
+  assert.ok(String(last.at).includes('T'), '缺 at 时间戳')
+  const wrong = await call(source, '/graph-perf', { method: 'GET' })
+  assert.equal(wrong.status, 405)
 })
 
 fs.rmSync(testHome, { recursive: true, force: true })

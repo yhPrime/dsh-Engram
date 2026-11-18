@@ -64,6 +64,18 @@ check('1k / 3k / 5k 布局耗时在阈值内（中位数，与基准同口径）
   }
 })
 
+check('帧时间分位：空样本 0，q0/q1/中位数按最近秩', () => {
+  const p = module.graphPercentile
+  assert.equal(typeof p, 'function', 'graphPercentile 没导出')
+  assert.equal(p([], 0.5), 0)
+  assert.equal(p([5], 0.95), 5)
+  assert.equal(p([4, 1, 3, 2], 0.5), 2, '输入顺序不应影响分位')
+  assert.equal(p([1, 2, 3, 4], 0), 1)
+  assert.equal(p([1, 2, 3, 4], 0.5), 2)
+  assert.equal(p([1, 2, 3, 4], 0.95), 4)
+  assert.equal(p([1, 2, 3, 4], 1), 4)
+})
+
 check('位置确定：同一夹具两次布局坐标完全一致', () => {
   for (const { size } of BENCH_THRESHOLDS) {
     const data = buildGraphFixture(size)

@@ -32,7 +32,7 @@ import {
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { defaultDataDir, moveDataRoot, readEngineConfig, readGitConfig, readRuntimeEnv, readSettings, readUiConfig, resolveEngramDataDir, setCurrentRoot, storageRootFor, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
+import { defaultDataDir, moveDataRoot, readEngineConfig, readGitConfig, readRuntimeEnv, readSettings, readUiConfig, resolveEngramDataDir, setCurrentRoot, settingsFile, storageRootFor, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
 import { ensureDefaultTypes } from '../kernel/store.js'
 import { galleryHtml } from './icons-gallery.js'
 import { gitInit, gitPull, gitPush, gitStatus } from '../kernel/git-sync.js'
@@ -779,6 +779,28 @@ function rankGraphExperiences(rows) {
       || right.lastSeen - left.lastSeen)
 }
 
+/** 关系图性能样本：只收数字与短字符串，避免任意页面往日志里灌内容。 */
+function sanitizeGraphPerf(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const number = (value) => (Number.isFinite(Number(value)) ? Math.round(Number(value) * 100) / 100 : 0)
+  const record = (value, limit, keyLimit) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+    return Object.fromEntries(Object.entries(value).slice(0, limit).map(([key, item]) => [String(key).slice(0, keyLimit), number(item)]))
+  }
+  return {
+    at: new Date().toISOString(),
+    nodes: number(body.nodes),
+    edges: number(body.edges),
+    fps: number(body.fps),
+    p50: number(body.p50),
+    p95: number(body.p95),
+    frame: number(body.frame),
+    tier: String(body.tier || '').slice(0, 16),
+    phases: record(body.phases, 8, 20),
+    counts: record(body.counts, 20, 24),
+  }
+}
+
 /** 关系图数据：根 → 类型 → 经验 → 技能（derivedFrom）。 */
 export function buildGraph(source, params) {
   const read = readOf(source)
@@ -1243,6 +1265,26 @@ export async function handleRequest(req, res, source, deps = {}) {
     if (route === '/graph') {
       if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
       return json(res, 200, { ok: true, data: buildGraph(active, url.searchParams) })
+    }
+    if (route === '/graph-perf') {
+      // 页面里开了 `?graphPerf=1` 才回传；只写本机 ~/.dsh/engram/graph-perf.jsonl，
+      // 不进经验库仓、不暴露到 UI。单条 >256KB 的日志会保留最后 500 条。
+      if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
+      const sample = sanitizeGraphPerf(await readBody(req))
+      if (sample === null) return fail(res, 400, 'bad-perf', '统计载荷不合法')
+      try {
+        const dir = path.dirname(settingsFile())
+        fs.mkdirSync(dir, { recursive: true })
+        const file = path.join(dir, 'graph-perf.jsonl')
+        fs.appendFileSync(file, `${JSON.stringify(sample)}\n`, 'utf8')
+        if (fs.statSync(file).size > 256 * 1024) {
+          const lines = fs.readFileSync(file, 'utf8').trim().split('\n').slice(-500)
+          fs.writeFileSync(file, `${lines.join('\n')}\n`, 'utf8')
+        }
+        return json(res, 200, { ok: true, data: { logged: true } })
+      } catch (error) {
+        return fail(res, 500, 'perf-log-failed', String((error && error.message) || error))
+      }
     }
     if (route === '/validate') {
       if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
