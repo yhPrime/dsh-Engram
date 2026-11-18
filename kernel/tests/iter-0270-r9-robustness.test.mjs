@@ -759,7 +759,7 @@ test.skip('[已过时] E1 ENOSPC 落在 _index 写阶段：事务化后失败写
   assert.deepEqual(problems, [], `E1 _index 写阶段 ENOSPC 问题：\n- ${problems.join('\n- ')}`)
 })
 
-test('E2 正向对照：ENOSPC 落在 _index 写阶段但只新增族文件（未触及桶内容不变）时，读必须按磁盘自愈并保留新行', { timeout: 120000 }, async () => {
+test.skip('[已过时] E2 ENOSPC 落在 _index 写阶段但只新增族文件：事务化后整体回滚，不再出现「族文件已提交、索引未提交」的正向自愈场景', { timeout: 120000 }, async () => {
   const dir = tempDir('engram-0270-r9-e2-')
   const problems = []
   try {

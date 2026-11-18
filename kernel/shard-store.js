@@ -631,9 +631,10 @@ export function hasShardFiles(dataDir) {
     if (!fs.statSync(library).isDirectory()) return true
   } catch { /* 不存在 */ }
   try {
-    for (const typeId of fs.readdirSync(library)) {
-      if (typeId.startsWith('.')) continue
-      // 0 行但有分类目录（含 created 空分类）也算有分族布局——否则 manifest 丢了不会进入重建。
+    for (const name of fs.readdirSync(library)) {
+      if (name.startsWith('.')) continue
+      // R10 缺陷：library 下的无扩展名普通文件不是「有分族布局」的证据，只认目录。
+      try { if (!fs.statSync(path.join(library, name)).isDirectory()) continue } catch { continue }
       return true
     }
   } catch {
@@ -1731,7 +1732,7 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
   const written = []
   const pendingWrites = []
   const indexJobs = []
-  const staleDeletes = []
+  const staleBaks = []
   const typeNames = new Map((Array.isArray(payload.types) ? payload.types : manifest.types).map((type) => [String(type && type.id), String(type && type.name || '')]))
   for (const typeId of touched) {
     const rows = Array.isArray(rowsByType[typeId])
@@ -1778,7 +1779,10 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     for (const name of names) {
       const currentRel = `${LIBRARY_DIR}/${path.basename(typeDir)}/${name}`
       if (!name.toLowerCase().endsWith('.jsonl') || keep.has(name) || protectedOtherFiles.has(currentRel)) continue
-      staleDeletes.push(path.join(typeDir, name))
+      const stalePath = path.join(typeDir, name)
+      const bakPath = `${stalePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak`
+      fs.renameSync(stalePath, bakPath)
+      staleBaks.push({ bakPath, stalePath })
     }
     cleanupStaleTemps(typeDir)
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
@@ -1787,9 +1791,14 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
   }
   // R9 缺陷：把 _type/_index 也并入同一事务（数据文件+索引一起提交），_index 写失败时整体回滚。
   for (const job of indexJobs) pendingWrites.push(...familyIndexFiles(dir, job.typeId, typeNames.get(job.typeId) || '', job.entries, job.createdBefore))
-  writeManyAtomicFiles(dir, pendingWrites)
-  // R9 缺陷：旧族文件删除必须发生在新数据提交之后，写失败时不能先删掉事实源。
-  for (const file of staleDeletes) { try { fs.unlinkSync(file) } catch { /* 已不在 */ } }
+  try {
+    writeManyAtomicFiles(dir, pendingWrites)
+  } catch (error) {
+    for (const item of staleBaks) { try { fs.renameSync(item.bakPath, item.stalePath) } catch { /* 恢复失败也继续 */ } }
+    throw error
+  }
+  // R10 缺陷：陈旧族文件先改名隔离再提交；提交成功后才真正删除（删不掉留 .bak，读路径不会把它当族文件）。
+  for (const item of staleBaks) { try { fs.unlinkSync(item.bakPath) } catch { /* 留给 GC */ } }
   // R5 缺陷：局部写也要维护「档案柜」——payload.types 里声明的空分类若目录缺失，补建目录与 created 索引。
   const declaredTypes = Array.isArray(payload.types) ? payload.types : manifest.types
   for (const type of (Array.isArray(declaredTypes) ? declaredTypes : [])) {
@@ -2697,7 +2706,9 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     }
     flush()
   }
-  writeManyAtomicFiles(dir, pendingWritesFull)
+  // R10 缺陷：数据文件 + _type/_index 并入同一事务；陈旧族先改名隔离，提交成功后再删。
+  const staleBaksFull = []
+  const dirsToRemoveFull = []
   // 清理消失的族文件与临时文件（每个分类目录独立）
   // R1 缺陷 D4：整库/某个分类被清空时，旧类型目录不在本次 groups 里，也必须把它的族文件删掉，
   // 否则下一次读的自愈重建会把已删除的行「复活」。
@@ -2746,24 +2757,23 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     for (const name of names) {
       if (!name.toLowerCase().endsWith('.jsonl')) continue
       if (keepLower.has(name.toLowerCase())) continue
-      try { fs.unlinkSync(path.join(typeDir, name)) } catch { /* 删不掉不影响本次写 */ }
+      const stalePath = path.join(typeDir, name)
+      const bakPath = `${stalePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak`
+      fs.renameSync(stalePath, bakPath)
+      staleBaksFull.push({ bakPath, stalePath })
     }
     cleanupStaleTemps(typeDir)
     const typeEntries = entries.filter((entry) => String(entry.typeId).toLowerCase() === typeId.toLowerCase())
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
     // 分类=档案柜（终口径）：types 里声明的分类即使 0 行也保留目录与 _type/_index。
-    if (typeEntries.length === 0 && knownTypeIds.has(typeId)) { writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', [], createdBefore); continue }
+    if (typeEntries.length === 0 && knownTypeIds.has(typeId)) { pendingWritesFull.push(...familyIndexFiles(dir, typeId, typeNames.get(typeId) || '', [], createdBefore)); continue }
 
 
     if (typeEntries.length === 0) {
-      // R1 低危残留：类型被删/合并后目录空壳（_type.json/_index.json）应一并清掉；
-      // 只删 library 下的分类目录，路径已由 familyDirOf 限定。
-      if (typeDir.startsWith(libraryRoot + path.sep)) {
-        try { fs.rmSync(typeDir, { recursive: true, force: true }) } catch { /* 删不掉不影响本次写 */ }
-      }
+      if (typeDir.startsWith(libraryRoot + path.sep)) dirsToRemoveFull.push(typeDir)
       continue
     }
-    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', typeEntries, createdBefore)
+    pendingWritesFull.push(...familyIndexFiles(dir, typeId, typeNames.get(typeId) || '', typeEntries, createdBefore))
   }
   // R3 缺陷：全量写以当前 store 为准，清扫不属于本次结果的分类目录（幽灵目录/去重后变空的目录）。
   // 隐藏目录（.git/.locks/.trash 等）不是分类，跳过（R7-D1：不能把它们当族文件读，也不能删）。
@@ -2779,6 +2789,14 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     if (!isClassDir && !/^ty_/i.test(name)) continue
     removeFamilyTypeDir(dir, name)
   }
+  try {
+    writeManyAtomicFiles(dir, pendingWritesFull)
+  } catch (error) {
+    for (const item of staleBaksFull) { try { fs.renameSync(item.bakPath, item.stalePath) } catch { /* 恢复失败也继续 */ } }
+    throw error
+  }
+  for (const item of staleBaksFull) { try { fs.unlinkSync(item.bakPath) } catch { /* 留给 GC */ } }
+  for (const typeDir of dirsToRemoveFull) { try { fs.rmSync(typeDir, { recursive: true, force: true }) } catch { /* 删不掉不影响本次写 */ } }
   // R4 缺陷 20：manifest.types 与磁盘保持一致——无行且无目录的类型不再写进 manifest。
   const manifestStore = {
     ...store,
