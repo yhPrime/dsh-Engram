@@ -1774,17 +1774,26 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     }
     keepByType.set(typeId, keep)
     // touched 类型里本次没产出的旧族文件删掉（族改成别的 / 清空）
+    // R11 缺陷：GC 必须在隔离之前跑，否则 rename 保留的老 mtime 会让 .bak 在提交前被 GC 掉，失败无法回滚。
+    cleanupStaleTemps(typeDir)
     let names = []
     try { names = fs.readdirSync(typeDir) } catch { names = [] }
-    for (const name of names) {
-      const currentRel = `${LIBRARY_DIR}/${path.basename(typeDir)}/${name}`
-      if (!name.toLowerCase().endsWith('.jsonl') || keep.has(name) || protectedOtherFiles.has(currentRel)) continue
-      const stalePath = path.join(typeDir, name)
-      const bakPath = `${stalePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak`
-      fs.renameSync(stalePath, bakPath)
-      staleBaks.push({ bakPath, stalePath })
+    try {
+      for (const name of names) {
+        const currentRel = `${LIBRARY_DIR}/${path.basename(typeDir)}/${name}`
+        if (!name.toLowerCase().endsWith('.jsonl') || keep.has(name) || protectedOtherFiles.has(currentRel)) continue
+        const stalePath = path.join(typeDir, name)
+        // R11 缺陷：同名目录不是族文件，不能 rename 成 .bak（否则用户目录被移走且清不掉）。
+        try { if (!fs.lstatSync(stalePath).isFile()) continue } catch { continue }
+        const bakPath = `${stalePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak`
+        fs.renameSync(stalePath, bakPath)
+        staleBaks.push({ bakPath, stalePath })
+      }
+    } catch (error) {
+      for (const item of staleBaks) { try { fs.renameSync(item.bakPath, item.stalePath) } catch { /* 恢复失败也继续 */ } }
+      throw error
     }
-    cleanupStaleTemps(typeDir)
+    // R11 缺陷：隔离出来的 .bak 在提交前不能被 GC（mtime 老会被误删），这里不再调用 cleanupStaleTemps。
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
     // R8 缺陷：_index 必须最后写（数据文件→_index→manifest 的提交顺序）；否则强杀在 _index 之后会留下「新索引 + 旧文件」。
     indexJobs.push({ typeId, entries: written.filter((entry) => entry.typeId === typeId), createdBefore })
@@ -2752,17 +2761,23 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     }
     const directKeep = keepByType.get(typeId) || [...keepByType.entries()].find(([key]) => key.toLowerCase() === typeId.toLowerCase())?.[1]
     const keepLower = directKeep !== undefined ? new Set([...directKeep].map((name) => name.toLowerCase())) : (keepByPhysical.get(safeTypeDirName(typeId).toLowerCase()) || new Set())
+    cleanupStaleTemps(typeDir)
     let names = []
     try { names = fs.readdirSync(typeDir) } catch { names = [] }
-    for (const name of names) {
-      if (!name.toLowerCase().endsWith('.jsonl')) continue
-      if (keepLower.has(name.toLowerCase())) continue
-      const stalePath = path.join(typeDir, name)
-      const bakPath = `${stalePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak`
-      fs.renameSync(stalePath, bakPath)
-      staleBaksFull.push({ bakPath, stalePath })
+    try {
+      for (const name of names) {
+        if (!name.toLowerCase().endsWith('.jsonl')) continue
+        if (keepLower.has(name.toLowerCase())) continue
+        const stalePath = path.join(typeDir, name)
+        try { if (!fs.lstatSync(stalePath).isFile()) continue } catch { continue }
+        const bakPath = `${stalePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak`
+        fs.renameSync(stalePath, bakPath)
+        staleBaksFull.push({ bakPath, stalePath })
+      }
+    } catch (error) {
+      for (const item of staleBaksFull) { try { fs.renameSync(item.bakPath, item.stalePath) } catch { /* 恢复失败也继续 */ } }
+      throw error
     }
-    cleanupStaleTemps(typeDir)
     const typeEntries = entries.filter((entry) => String(entry.typeId).toLowerCase() === typeId.toLowerCase())
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
     // 分类=档案柜（终口径）：types 里声明的分类即使 0 行也保留目录与 _type/_index。
@@ -2815,6 +2830,24 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
 
 /** 读全部分族记录（重建用）：返回 {entries, records}，损坏按 readBucketRows 规则抛错。 */
 export function readFamilyRecords(dataDir) {
+  // R4 缺陷：目录名伪装成 .jsonl 时读取必须显式报错（scanFamilyShards 对非文件是跳过，这里补严格检查）。
+  const rootDir = path.join(String(dataDir || ''), LIBRARY_DIR)
+  let names = []
+  try { names = fs.readdirSync(rootDir) } catch { names = [] }
+  for (const typeId of names) {
+    if (typeId.startsWith('.')) continue
+    const typeDir = path.join(rootDir, typeId)
+    let files = []
+    try { files = fs.readdirSync(typeDir) } catch { continue }
+    for (const name of files) {
+      if (!name.toLowerCase().endsWith('.jsonl')) continue
+      const file = path.join(typeDir, name)
+      let stat
+      try { stat = fs.lstatSync(file) } catch (error) { throw new Error(`经验库族文件读取失败：${LIBRARY_DIR}/${typeId}/${name}：${error && error.message ? error.message : error}`) }
+      if (!stat.isFile()) throw new Error(`经验库族文件读取失败：${LIBRARY_DIR}/${typeId}/${name}：EISDIR（同名的不是普通文件）`)
+    }
+  }
+
   const entries = scanFamilyShards(dataDir)
   const records = []
   for (const entry of entries) {
@@ -2867,6 +2900,8 @@ export function scanFamilyShards(dataDir) {
     for (const name of files) {
       if (!name.toLowerCase().endsWith('.jsonl')) continue
       const file = path.join(typeDir, name)
+      // R11 缺陷：同名目录不是族文件，扫描必须跳过（否则读成 EISDIR）。
+      try { if (!fs.lstatSync(file).isFile()) continue } catch { continue }
       // R2 缺陷：损坏族文件不能静默跳过（重建会把整族写丢）；带文件+原因抛错。
       let rows = []
       try { rows = readBucketRows(file, `${LIBRARY_DIR}/${typeId}/${name}`) || [] } catch (error) { throw new Error(`经验库族文件读取失败：${LIBRARY_DIR}/${typeId}/${name}：${error && error.message ? error.message : error}`) }

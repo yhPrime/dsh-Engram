@@ -392,9 +392,10 @@ function normalizeStore(raw) {
     const log = trimFeedbackLog(item.feedback_log)
     const signalCount = log.filter((event) => event && FEEDBACK_RESULTS[event.result] !== 0).length
     if (signalCount > 0) {
-      // 有信号事件：基准由 outcome 决定，G 由日志重放（单一真相）。
+      // 有信号事件：G 由日志重放（单一真相）；基准优先保留已浓缩的历史 GOutcome（R11 缺陷：不能每次读都重置）。
       item.feedback_log = log
-      item.GOutcome = round4(scoreOf(item.outcome))
+      const keptBase = item.GOutcome !== undefined && item.GOutcome !== null && Number.isFinite(Number(item.GOutcome)) ? round4(Number(item.GOutcome)) : round4(scoreOf(item.outcome))
+      item.GOutcome = keptBase
       item.G = replayFeedback(item.GOutcome, log)
       item.GSource = 'feedback'
       const counts = { helped: 0, hurt: 0, neutral: 0 }
@@ -501,6 +502,34 @@ export function rebuildManifest(dataDir, options = {}) {
               return !typeIndexUsable(rel)
             })
             if (uncommitted.length > 0) throw manifestError
+            // R11 缺陷：_index 缺失/未声明该文件时，截断（少行）与同 count 替换（hash 不符）必须拒绝，不能静默写回。
+            if (/hash\s*不符/u.test(String(manifestError.message || ''))) {
+              // 崩溃自愈：只有「该分类 _index 存在且与磁盘一致」才允许按磁盘重建（证明内容已提交）；否则按篡改拒绝。
+              for (const bucket of options.buckets) {
+                const rel = String(bucket && bucket.file || '')
+                if (rel === '') continue
+                const typeId = path.basename(path.dirname(rel))
+                if (!fs.existsSync(path.join(dataDir, 'library', typeId, '_index.json'))) throw manifestError
+              }
+              try {
+                assertFamilyIndexesIntact(dataDir)
+              } catch {
+                throw manifestError
+              }
+            }
+            const shrinkUncommitted = options.buckets.filter((bucket) => {
+              const rel = String(bucket && bucket.file || '')
+              if (rel === '') return false
+              let actual = 0
+              try {
+                const text = fs.readFileSync(path.join(dataDir, rel), 'utf8')
+                actual = text.split('\n').filter((line) => line.trim() !== '').length
+              } catch { return false }
+              const declared = Number(bucket.count) || 0
+              if (actual >= declared) return false
+              return !(typeIndexUsable(rel) && !declaredByIndex(rel))
+            })
+            if (shrinkUncommitted.length > 0) throw manifestError
             try {
               assertFamilyIndexesIntact(dataDir)
             } catch {
@@ -1828,8 +1857,11 @@ export function upsertExperience(store, input, options = {}) {
     revivable.outcome = outcome
     revivable.step_rewards = stepRewardsInput !== null ? stepRewardsInput : [reward]
     revivable.GOutcome = computedG
+    if (typeof input.family === 'string' && input.family.trim() !== '') revivable.family = input.family.trim().slice(0, 200)
     if (input.context !== undefined) revivable.context = context
     if (labels.length > 0) revivable.context = normalizeContext([...(Array.isArray(revivable.context) ? revivable.context : []), ...labels])
+    if (dimensions !== null) revivable.dimensions = dimensions
+    if (artifacts !== null) revivable.artifacts = artifacts
     applyLifecycleTo(revivable)
     applyExpectation(revivable)
     foldExpiredFeedback(revivable, nowMs, decayDays)
