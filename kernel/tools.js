@@ -87,13 +87,15 @@ function autoTypeFromTags(tags, types) {
 }
 
 /**
- * 查询标签：把 `extractQueryTags` 的分面结果摊平成数组（对象 → 动作 → 主题 → 质量，去重）。
+ * 查询标签：把 `extractQueryTags` 的分面结果摊平成数组。
  * 0.25.0 P1 复用点：抽词只跑一次，结果直接喂给既有 `contextMatch`，不新增排序代码。
+ * 面内顺序按排序权重（动作 0.55 > 主题 0.30 > 对象 0.15 > 质量）：截到 8 个时先保动作/主题，
+ * 否则「对象面词多」的意图会把动作信号整体挤掉。
  */
 function flattenQueryTags(queryTags) {
   if (queryTags === null || typeof queryTags !== 'object') return []
   const out = []
-  for (const facet of TAG_FACETS) {
+  for (const facet of ['action', 'topic', 'object', 'quality']) {
     for (const name of Array.isArray(queryTags[facet]) ? queryTags[facet] : []) {
       if (typeof name === 'string' && name !== '' && !out.includes(name)) out.push(name)
     }
@@ -961,9 +963,13 @@ export function buildTools(defineTool, config = {}) {
         } catch {
           // 词表覆盖读坏不拖垮召回：按内建词表抽词。
         }
-        const explicitTags = normalizeContext(args.context)
+        // 显式 context 先截到 8：contextMatch 本来最多 8 个标签，超长数组没意义，还会让 normalizeContext 的 O(n²) 拖慢召回。
+        const rawContext = Array.isArray(args.context) ? args.context.slice(0, TAG_MAX_COUNT) : args.context
+        const explicitTags = normalizeContext(rawContext)
         const autoTags = flattenQueryTags(extractQueryTags(String(args.intent || '')))
-        const mergedTags = normalizeContext([...explicitTags, ...autoTags])
+        // 显式优先：contextMatch 的分母是「合并后标签数」，合并会稀释显式标签的命中（2/2 变 2/7），
+        // 所以显式给了就只看显式；没给才用自动抽的标签。这样「显式 context 仍然生效」的既有语义不变。
+        const mergedTags = explicitTags.length > 0 ? explicitTags : autoTags
         if (tagRankMode === 'on' && mergedTags.length > 0) rankContext = mergedTags
         if (tagRankMode === 'shadow') tagRankShadow = { mode: 'shadow', queryTags: autoTags, explicit: explicitTags.length, merged: mergedTags.length }
       }
@@ -994,7 +1000,9 @@ export function buildTools(defineTool, config = {}) {
         }
       }
       // 相似度低于 0.20 且判 weak：不展示噪声候选（无关任务时避免「1 条沾边候选」被当推荐）。
-      if (result.weak === true && Number(result.topSimilarity || 0) < 0.2) result.candidates = []
+      // tagRank=on 时标签重排会压低「展示条最高词面相似度」，此时清空会把正常召回打成 0 条；
+      // 自动标签是加分信号，不该拥有「清空候选」的权力，所以 on 档跳过这道清空。
+      if (result.weak === true && Number(result.topSimilarity || 0) < 0.2 && tagRankMode !== 'on') result.candidates = []
       result.pendingSkills = pendingSkills
       // 待判定：随回执带出（≤2 条）。cold 模式不查待判定、更不写盘。
       // partial 路径用 manifest.pending 的 id+typeId 定向读 pending 所在类型，再定向写回
@@ -1138,6 +1146,19 @@ export function buildTools(defineTool, config = {}) {
           }),
         }
         if (tagShadowEnabled) skillPayload.tagShadow = buildTagShadow(candidates)
+        // 0.25.0 P1：技能命中早退也要落 tagRankApplied，否则影子报表会少算技能召回那一部分。
+        const skillShadow = (tagShadowEnabled && skillPayload.tagShadow !== undefined) || tagRankShadow !== null
+          ? {
+            ...(tagShadowEnabled && skillPayload.tagShadow !== undefined
+              ? {
+                overlapAt5: skillPayload.tagShadow.overlapAt5,
+                tagTop: (skillPayload.tagShadow.tagTop || []).slice(0, 5).map((item) => item && item.id).filter((id) => typeof id === 'string' && id !== ''),
+                typeTop: (skillPayload.tagShadow.typeRoutingTop || []).slice(0, 5),
+              }
+              : {}),
+            ...(tagRankShadow !== null ? { tagRankApplied: tagRankShadow } : {}),
+          }
+          : null
         logUsage(dataDir, {
           tool: 'exp_recall',
           intent: String(args.intent || ''),
@@ -1153,6 +1174,7 @@ export function buildTools(defineTool, config = {}) {
             ...(host.sessionId === '' ? {} : { session: sessionHashOf(host.sessionId) }),
             ...catalogUsage,
           }),
+          ...(skillShadow === null ? {} : { shadow: skillShadow }),
           chars: measure(skillPayload),
         }, usageOptions)
         return skillPayload
