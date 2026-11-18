@@ -183,7 +183,14 @@ check('词表视图：按面分组、other 兜底、必填面提示', () => {
   agent.record({ intent: '做课件', action: '改版式', outcome: 'success', context: ['课件', '偶发词'], type: '办公' })
   const view = tagRegistryView(readStore(dir), { minCount: 1 })
   assert.ok(view.groups.object.some((item) => item.name === '课件'))
-  assert.ok(view.groups.other.some((item) => item.name === '偶发词'), '未登记标签落 other')
+  // 0.26.0 写入即登记后同步：经 exp_record 写入的未知词会按粗判登记（偶发词判不出来 → topic），不再落 other。
+  assert.ok(view.groups.topic.some((item) => item.name === '偶发词'), '写入即登记的未知词落 topic')
+  assert.ok(!view.groups.other.some((item) => item.name === '偶发词'), '登记过的词不再落 other')
+  // 旧数据兼容：不经过写入登记、直接构造的旧库标签仍走 other 兜底。
+  const legacy = { version: 1, types: [], experiences: [] }
+  upsertExperience(legacy, { intent: '旧库记录', action: '老做法', outcome: 'success', context: ['历史偶发词'] })
+  const legacyView = tagRegistryView(legacy, { minCount: 1 })
+  assert.ok(legacyView.groups.other.some((item) => item.name === '历史偶发词'), '未登记的历史标签落 other')
   assert.ok(view.groups.action.length > 0, 'core 动作词应在 action 组')
   assert.equal(view.labels.action, '动作/任务')
   assert.equal(view.maxCount, 8)
