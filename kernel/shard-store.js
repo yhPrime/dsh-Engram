@@ -632,7 +632,7 @@ export function hasShardFiles(dataDir) {
   } catch { /* 不存在 */ }
   try {
     for (const name of fs.readdirSync(library)) {
-      if (name.startsWith('.')) continue
+      if (isIgnoredLibraryDir(name)) continue
       // R10 缺陷：library 下的无扩展名普通文件不是「有分族布局」的证据，只认目录。
       try { if (!fs.statSync(path.join(library, name)).isDirectory()) continue } catch { continue }
       return true
@@ -1385,6 +1385,12 @@ function familyIndexFiles(dataDir, typeId, typeName, entries, created = false) {
   ]
 }
 
+/** R12 缺陷：.bak/.tmp 目录是备份/临时物，不属于分类；隐藏目录也不算。 */
+function isIgnoredLibraryDir(name) {
+  const value = String(name || '')
+  return value.startsWith('.') || value.toLowerCase().endsWith('.bak') || value.toLowerCase().endsWith('.tmp')
+}
+
 function readBucketRows(file, label, options = {}) {
   let buffer
   try {
@@ -1582,11 +1588,12 @@ function rollbackColdAppends(dir, appends) {
  */
 export function readShardRecordsOfTypes(dataDir, manifest, typeIds = []) {
   if (manifest === null || manifest === undefined) throw new Error('readShardRecordsOfTypes 需要 manifest')
-  const wanted = new Set((Array.isArray(typeIds) ? typeIds : [typeIds]).map(String).filter((id) => id !== ''))
+  // R12 缺陷：桶 typeId 与文件目录仅大小写不同时也必须算同一分类（否则快速路径读不到旧行）。
+  const wanted = new Set((Array.isArray(typeIds) ? typeIds : [typeIds]).map((id) => String(id).toLowerCase()).filter((id) => id !== ''))
   const files = []
   const entries = []
   for (const bucket of manifest.buckets) {
-    if (wanted.size > 0 && !wanted.has(String(bucket.typeId))) continue
+    if (wanted.size > 0 && !wanted.has(String(bucket.typeId || '').toLowerCase())) continue
     files.push(bucket.file)
     const rows = readBucketRows(resolveBucketPath(dataDir, bucket.file), bucket.file, { bucket })
     for (const row of rows) entries.push({ row, bucketTypeId: String(bucket.typeId || '') })
@@ -1725,7 +1732,8 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     const rel = String(bucket.file || '')
     if (rel !== '') previousByName.set(rel, bucket)
   }
-  const untouched = manifest.buckets.filter((bucket) => !touched.includes(String(bucket.typeId)))
+  const touchedLower = new Set(touched.map((id) => String(id).toLowerCase()))
+  const untouched = manifest.buckets.filter((bucket) => !touchedLower.has(String(bucket.typeId || '').toLowerCase()))
   // R7-C2：未触及桶登记的文件一律保护，局部写不得删除别的分类声明的文件。
   const protectedOtherFiles = new Set(untouched.map((bucket) => String(bucket && bucket.file || '')).filter(Boolean))
   const keepByType = new Map()
@@ -2794,7 +2802,7 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
   // 隐藏目录（.git/.locks/.trash 等）不是分类，跳过（R7-D1：不能把它们当族文件读，也不能删）。
   const typeDirNames = new Set([...canonicalTypeIds].map((typeId) => safeTypeDirName(typeId).toLowerCase()))
   for (const name of rootDirs) {
-    if (name.startsWith('.')) continue
+    if (isIgnoredLibraryDir(name)) continue
     if (typeDirNames.has(name.toLowerCase())) continue
     // 非分类目录（没有 _type/_index）是用户自己的目录，不读也不删（R7-D1）。
     const foreignDir = path.join(libraryRoot, name)
@@ -2835,7 +2843,7 @@ export function readFamilyRecords(dataDir) {
   let names = []
   try { names = fs.readdirSync(rootDir) } catch { names = [] }
   for (const typeId of names) {
-    if (typeId.startsWith('.')) continue
+    if (isIgnoredLibraryDir(typeId)) continue
     const typeDir = path.join(rootDir, typeId)
     let files = []
     try { files = fs.readdirSync(typeDir) } catch { continue }
@@ -2887,7 +2895,7 @@ export function scanFamilyShards(dataDir) {
   let names = []
   try { names = fs.readdirSync(root) } catch { return entries }
   for (const typeId of names) {
-    if (typeId.startsWith('.')) continue
+    if (isIgnoredLibraryDir(typeId)) continue
     const typeDir = path.join(root, typeId)
     // R7-D1：只有带 _type.json 或 _index.json 的目录才是分类目录；用户自己放的其他目录不是经验。
     let hasMeta = false
@@ -2949,7 +2957,7 @@ export function scanFamilyTypeDirs(dataDir) {
   let types = []
   try { types = fs.readdirSync(root) } catch { return out }
   for (const typeId of types) {
-    if (typeId.startsWith('.')) continue
+    if (isIgnoredLibraryDir(typeId)) continue
     // 只认「显式创建的空分类」（_index.json 带 created:true）：幽灵 _type.json 不建类（R2-17）。
     // 有 _index.json 就认为这是一个合法的分类目录（空分类或曾有行）；只有 _type.json 的幽灵目录不建类。
     if (!fs.existsSync(path.join(root, typeId, '_index.json'))) continue
@@ -2972,7 +2980,7 @@ export function readFamilyTypeNames(dataDir) {
   let types = []
   try { types = fs.readdirSync(root) } catch { return names }
   for (const typeId of types) {
-    if (typeId.startsWith('.')) continue
+    if (isIgnoredLibraryDir(typeId)) continue
     try {
       const meta = JSON.parse(fs.readFileSync(path.join(root, typeId, '_type.json'), 'utf8'))
       if (typeof meta.name === 'string' && meta.name !== '') names.set(String(meta.typeId || typeId), meta.name)
@@ -2984,13 +2992,14 @@ export function readFamilyTypeNames(dataDir) {
 }
 
 /** 没有旧 manifest 时（manifest 丢失/损坏），用各分类 `_index.json` 的声明做核对。 */
-export function assertFamilyIndexesIntact(dataDir) {
+export function assertFamilyIndexesIntact(dataDir, onlyTypeIds = null) {
   const dir = String(dataDir || '')
   const root = path.join(dir, LIBRARY_DIR)
   let types = []
   try { types = fs.readdirSync(root) } catch { return }
   for (const typeId of types) {
-    if (typeId.startsWith('.')) continue
+    if (onlyTypeIds !== null && !onlyTypeIds.has(typeId)) continue
+    if (isIgnoredLibraryDir(typeId)) continue
     const typeDir = path.join(root, typeId)
     let parsed = null
     try { parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')) } catch { continue }
@@ -3062,7 +3071,7 @@ function countFamilyDeclaredRows(dataDir) {
   let seen = false
   let total = 0
   for (const typeId of types) {
-    if (typeId.startsWith('.')) continue
+    if (isIgnoredLibraryDir(typeId)) continue
     const typeDir = path.join(root, typeId)
     let parsed = null
     try { parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')) } catch { parsed = null }
@@ -3098,7 +3107,7 @@ function countFamilyRows(dataDir) {
   let types = []
   try { types = fs.readdirSync(root) } catch { return 0 }
   for (const typeId of types) {
-    if (typeId.startsWith('.')) continue
+    if (isIgnoredLibraryDir(typeId)) continue
     let names = []
     try { names = fs.readdirSync(path.join(root, typeId)).filter((name) => name.toLowerCase().endsWith('.jsonl')) } catch { names = [] }
     for (const name of names) {

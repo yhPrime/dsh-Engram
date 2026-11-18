@@ -82,6 +82,7 @@ import {
   FAMILY_LAYOUT,
   FAMILY_SCHEMA,
   familyDirOf,
+  contentHash,
   hasFamilyLayout,
   scanFamilyTypeDirs,
   scanColdNormalized,
@@ -504,15 +505,32 @@ export function rebuildManifest(dataDir, options = {}) {
             if (uncommitted.length > 0) throw manifestError
             // R11 缺陷：_index 缺失/未声明该文件时，截断（少行）与同 count 替换（hash 不符）必须拒绝，不能静默写回。
             if (/hash\s*不符/u.test(String(manifestError.message || ''))) {
-              // 崩溃自愈：只有「该分类 _index 存在且与磁盘一致」才允许按磁盘重建（证明内容已提交）；否则按篡改拒绝。
-              for (const bucket of options.buckets) {
+              // R12 缺陷：只看「实际 hash 与 manifest 不符」的桶；无关分类缺 _index 不能连坐。
+              const offenders = options.buckets.filter((bucket) => {
                 const rel = String(bucket && bucket.file || '')
-                if (rel === '') continue
+                if (rel === '') return false
+                try {
+                  const text = fs.readFileSync(path.join(dataDir, rel), 'utf8')
+                  return contentHash(text) !== String(bucket.hash || '')
+                } catch { return true }
+              })
+              const offenderTypes = new Set()
+              for (const bucket of offenders) {
+                const rel = String(bucket.file || '')
                 const typeId = path.basename(path.dirname(rel))
-                if (!fs.existsSync(path.join(dataDir, 'library', typeId, '_index.json'))) throw manifestError
+                offenderTypes.add(typeId)
+                // C2：冲突桶必须被该分类 _index 明确声明（否则没有「已提交」证据，按篡改拒绝）；
+                // hash 的逐项一致由随后的 assertFamilyIndexesIntact(仅冲突分类) 校验。
+                let declared = false
+                try {
+                  const parsed = JSON.parse(fs.readFileSync(path.join(dataDir, 'library', typeId, '_index.json'), 'utf8'))
+                  const item = (Array.isArray(parsed.families) ? parsed.families : []).find((entry) => path.basename(String(entry.file || '')) === path.basename(rel))
+                  declared = item !== undefined && typeof item.hash === 'string' && item.hash !== ''
+                } catch { declared = false }
+                if (!declared) throw manifestError
               }
               try {
-                assertFamilyIndexesIntact(dataDir)
+                assertFamilyIndexesIntact(dataDir, offenderTypes)
               } catch {
                 throw manifestError
               }
@@ -2211,6 +2229,14 @@ export function applyFeedback(store, id, input = {}, options = {}) {
     : new Date(Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now())
   const now = nowDate.toISOString()
   const nowMs = nowDate.getTime()
+  // R12 缺陷：折叠前先把终身计数从完整日志初始化（折叠只移除事件，计数不能丢也不能重复加）。
+  if (experience.feedback === undefined || experience.feedback === null || typeof experience.feedback !== 'object') {
+    const counts = { helped: 0, hurt: 0, neutral: 0 }
+    for (const event of Array.isArray(experience.feedback_log) ? experience.feedback_log : []) {
+      if (counts[event.result] !== undefined) counts[event.result] += 1
+    }
+    experience.feedback = counts
+  }
   // 写入时衰减：超窗事件折叠进 GOutcome（读时不折叠，避免 G 随日历漂移）。
   foldExpiredFeedback(experience, nowMs, options.decayDays === undefined ? DEFAULT_FEEDBACK_DECAY_DAYS : options.decayDays)
   const result = String(input.result || '').trim().toLowerCase()
