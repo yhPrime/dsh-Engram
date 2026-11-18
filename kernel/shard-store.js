@@ -624,11 +624,8 @@ export function hasShardFiles(dataDir) {
   const library = path.join(String(dataDir || ''), LIBRARY_DIR)
   try {
     for (const typeId of fs.readdirSync(library)) {
-      try {
-        if (fs.readdirSync(path.join(library, typeId)).some((name) => name.endsWith('.jsonl'))) return true
-      } catch {
-        // 子目录不可读
-      }
+      // 0 行但有分类目录（含 created 空分类）也算有分族布局——否则 manifest 丢了不会进入重建。
+      return true
     }
   } catch {
     // library 不存在
@@ -1293,7 +1290,7 @@ export function writeShards(dataDir, store, previousManifest = null, options = {
     const text = bucketTextOf(group.rows)
     const hash = contentHash(text)
     const before = previousByName.get(name)
-    const unchanged = before !== undefined && before.hash === hash
+    const unchanged = before !== undefined && before.hash === hash && fs.existsSync(path.join(dir, group.rel))
     if (!unchanged) writeFileAtomic(path.join(dir, group.rel), text)
     keepNames.add(name)
     entries.push({
@@ -1713,7 +1710,8 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
       try { fs.unlinkSync(path.join(typeDir, name)) } catch { /* 已不在 */ }
     }
     cleanupStaleTemps(typeDir)
-    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', written.filter((entry) => entry.typeId === typeId))
+    const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
+    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', written.filter((entry) => entry.typeId === typeId), createdBefore)
   }
   // stats / recent / taskIndex 就地合并（与旧布局同口径）
   const computedByType = new Map()
@@ -1800,7 +1798,7 @@ export function writeTypeShards(dataDir, manifest, payload = {}) {
       const hash = contentHash(text)
       const before = previousByName.get(name)
       // 指纹一样就不写：这是「写局部性」的来源（别的类型、甚至本类型的未变桶都不碰）。
-      if (before === undefined || before.hash !== hash) writeFileAtomic(path.join(dirBuckets, name), text)
+      if (before === undefined || before.hash !== hash || !fs.existsSync(path.join(dirBuckets, name))) writeFileAtomic(path.join(dirBuckets, name), text)
       keepNames.add(name)
       written.push({
         file: rel,
@@ -2527,14 +2525,16 @@ export function groupRecordsByFamily(store) {
 }
 
 /** 写一个分类目录下的 `_type.json` 与 `_index.json`（人肉可读 + 族清单）。 */
-function writeFamilyIndexes(dataDir, typeId, typeName, entries) {
+function writeFamilyIndexes(dataDir, typeId, typeName, entries, created = false) {
   const dir = familyDirOf(dataDir, typeId)
   fs.mkdirSync(dir, { recursive: true })
   writeFileAtomic(path.join(dir, '_type.json'), `${JSON.stringify({ typeId, name: typeName }, null, 2)}\n`)
   const families = entries.map((entry) => ({ file: entry.file, family: entry.family, count: entry.count, bytes: entry.bytes, latestTs: entry.latestTs, hash: entry.hash }))
   const unfiled = entries.filter((entry) => entry.family === UNFILED_FAMILY).reduce((sum, entry) => sum + entry.count, 0)
   const total = entries.reduce((sum, entry) => sum + entry.count, 0)
-  writeFileAtomic(path.join(dir, '_index.json'), `${JSON.stringify({ typeId, families, unfiled, total }, null, 2)}\n`)
+  // 空分类（没有任何族文件）一律带 created:true：重建/清理时据此保留「档案柜」；有行的分类不写该标记。
+  const isEmptyType = families.length === 0
+  writeFileAtomic(path.join(dir, '_index.json'), `${JSON.stringify({ typeId, families, unfiled, total, ...(created === true || isEmptyType ? { created: true } : {}) }, null, 2)}\n`)
 }
 
 /**
@@ -2589,7 +2589,9 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
   // 清理消失的族文件与临时文件（每个分类目录独立）
   // R1 缺陷 D4：整库/某个分类被清空时，旧类型目录不在本次 groups 里，也必须把它的族文件删掉，
   // 否则下一次读的自愈重建会把已删除的行「复活」。
-  const typeIds = new Set([...keepByType.keys(), ...entries.map((entry) => entry.typeId)])
+  // 只维护「本次有行」或「磁盘上已有目录」的类型：不主动为空分类建目录（R2 口径），已有目录则保留并刷新索引（R4 口径）。
+  const existingTypeIds = [...knownTypeIds].filter((typeId) => fs.existsSync(familyDirOf(dir, typeId)))
+  const typeIds = new Set([...keepByType.keys(), ...existingTypeIds, ...entries.map((entry) => entry.typeId)])
   if (previousManifest !== null && previousManifest !== undefined && Array.isArray(previousManifest.buckets)) {
     for (const bucket of previousManifest.buckets) {
       const typeId = String(bucket && bucket.typeId ? bucket.typeId : '')
@@ -2608,6 +2610,10 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     }
     cleanupStaleTemps(typeDir)
     const typeEntries = entries.filter((entry) => entry.typeId === typeId)
+    const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
+    // 分类=档案柜（终口径）：types 里声明的分类即使 0 行也保留目录与 _type/_index（created 标记原样保留）。
+    if (typeEntries.length === 0 && knownTypeIds.has(typeId)) { writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', [], createdBefore); continue }
+
 
     if (typeEntries.length === 0) {
       // R1 低危残留：类型被删/合并后目录空壳（_type.json/_index.json）应一并清掉；
@@ -2617,7 +2623,7 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
       }
       continue
     }
-    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', typeEntries)
+    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', typeEntries, createdBefore)
   }
   // R3 缺陷：全量写以当前 store 为准，清扫不属于本次结果的分类目录（幽灵目录/去重后变空的目录），
   // 保留显式创建的空分类（_index.created === true）。
@@ -2626,12 +2632,23 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
   // typeIds 是原始 typeId（可能含 / .），目录名是清洗后的；按目录名比较，别把刚写的目录当幽灵删掉。
   const typeDirNames = new Set([...typeIds].map((typeId) => safeTypeDirName(typeId)))
   for (const typeId of rootDirs) {
+    // 目录名不在 typeDirNames 里 = 类型已被删除/合并（或纯幽灵目录）：整目录移走。
+    // 仍声明的空分类已进 typeIds，前面的循环会刷新其 _index（并清掉陈旧族文件）。
     if (typeDirNames.has(typeId)) continue
-    let created = false
-    try { created = JSON.parse(fs.readFileSync(path.join(dir, LIBRARY_DIR, typeId, '_index.json'), 'utf8')).created === true } catch { created = false }
-    if (created) continue
     removeFamilyTypeDir(dir, typeId)
-  }  const manifest = buildManifest(store, entries, previousManifest, { ...options, layout: FAMILY_LAYOUT, schema: FAMILY_SCHEMA })
+  }
+  // R4 缺陷 20：manifest.types 与磁盘保持一致——无行且无目录的类型不再写进 manifest。
+  const manifestStore = {
+    ...store,
+    types: (Array.isArray(store.types) ? store.types : []).filter((type) => {
+      const typeId = String(type && type.id)
+      if (typeId === '' || typeId === 'ty_other') return true
+      if (entries.some((entry) => entry.typeId === typeId)) return true
+      return fs.existsSync(familyDirOf(dir, typeId))
+    }),
+  }
+
+  const manifest = buildManifest(store, entries, previousManifest, { ...options, layout: FAMILY_LAYOUT, schema: FAMILY_SCHEMA })
   writeManifest(dir, manifest)
   return manifest
 }
@@ -2730,9 +2747,8 @@ export function scanFamilyTypeDirs(dataDir) {
   try { types = fs.readdirSync(root) } catch { return out }
   for (const typeId of types) {
     // 只认「显式创建的空分类」（_index.json 带 created:true）：幽灵 _type.json 不建类（R2-17）。
-    let created = false
-    try { created = JSON.parse(fs.readFileSync(path.join(root, typeId, '_index.json'), 'utf8')).created === true } catch { created = false }
-    if (!created) continue
+    // 有 _index.json 就认为这是一个合法的分类目录（空分类或曾有行）；只有 _type.json 的幽灵目录不建类。
+    if (!fs.existsSync(path.join(root, typeId, '_index.json'))) continue
     let name = ''
     try {
       const meta = JSON.parse(fs.readFileSync(path.join(root, typeId, '_type.json'), 'utf8'))

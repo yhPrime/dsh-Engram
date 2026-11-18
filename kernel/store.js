@@ -49,6 +49,7 @@ import {
   TAG_MAX_COUNT,
   TAG_REQUIRED_FACETS,
   canonicalRegisteredName,
+  facetOf,
   coreTagsOf,
   describeTag,
   ensureTagOverrides,
@@ -893,6 +894,7 @@ export function withStoreLock(dataDir, fn, options = {}) {
   const waitMs = Number.isFinite(Number(options.waitMs)) && Number(options.waitMs) >= 0 ? Number(options.waitMs) : LOCK_WAIT_MS
   const deadline = Date.now() + waitMs
   let acquired = false
+  let reclaims = 0
   while (!acquired) {
     try {
       fs.mkdirSync(lockDir)
@@ -903,10 +905,14 @@ export function withStoreLock(dataDir, fn, options = {}) {
       const retryable = error && (error.code === 'EEXIST' || error.code === 'EPERM' || error.code === 'EACCES')
       if (!retryable) throw error
     }
+    // R4 缺陷：waitMs=0 时先把明显陈旧的锁回收一次（最多 3 次），再判超时——
+    // 否则会因毫秒边界随机抛「正被另一个进程写入」。3 次上限保证持续 EPERM/EACCES 不会死循环。
+    if (reclaims < 3 && lockIsStale(lockDir)) {
+      removeLockDir(lockDir)
+      reclaims += 1
+      continue
+    }
     if (Date.now() > deadline) throw new Error(`经验库正被另一个进程写入（锁 ${lockDir}），稍后重试`)
-    // R3 缺陷：lockIsStale 对「目录不存在」恒为真（持续 EPERM/EACCES 时目录根本没建出来）——
-    // 必须把 deadline 检查放在清理之前，否则 continue 会跳过超时判断、空转死循环。
-    if (lockIsStale(lockDir)) removeLockDir(lockDir)
     sleepSync(20)
   }
   heldLocks.add(key)
@@ -1699,6 +1705,8 @@ export function upsertExperience(store, input, options = {}) {
       duplicate.decidedBy = 'model'
       applyExpectation(duplicate)
     }
+    // R4 缺陷：重记时显式 family 必须生效（允许把已有经验重新归档）。
+    if (typeof input.family === 'string' && input.family.trim() !== '') duplicate.family = input.family.trim().slice(0, 200)
     if (input.context !== undefined) duplicate.context = context
     if (labels.length > 0) duplicate.context = normalizeContext([...(Array.isArray(duplicate.context) ? duplicate.context : []), ...labels])
     if (dimensions !== null) duplicate.dimensions = dimensions
@@ -1806,7 +1814,13 @@ export function upsertExperience(store, input, options = {}) {
     expectedG: expectedG,
     predictionError: expectedG === null ? null : round4(computedG - expectedG),
     context: normalizeContext([...context, ...labels]),
-    ...(typeof input.family === 'string' && input.family.trim() !== '' ? { family: input.family.trim().slice(0, 60) } : {}),
+    // 族键：显式 family 优先；否则取 context 里第一个动作面标签（与 exp_record 口径一致）。
+    // 不在这里截断族名（文件名侧有 40 码点 + 哈希尾缀，R4 缺陷：60 字截断会把两个长族名合并）。
+    ...(() => {
+      const explicitFamily = typeof input.family === 'string' && input.family.trim() !== '' ? input.family.trim() : ''
+      const derivedFamily = explicitFamily !== '' ? explicitFamily : (normalizeContext([...context, ...labels]).find((tag) => facetOf(tag) === 'action') || '')
+      return derivedFamily === '' ? {} : { family: derivedFamily.slice(0, 200) }
+    })(),
     ...(typeof input.skillId === 'string' && input.skillId.trim() !== '' ? { skillId: input.skillId.trim() } : {}),
     outcome,
     note: cleanNote.text,

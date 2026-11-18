@@ -755,7 +755,9 @@ test('空库 / 只有未分族：空库可读写；仅未分族库丢 manifest �
     const emptyRec = tryRecord(empty, { intent: '空库第一条', action: 'git push empty', context: ['推送'], typeName: '开发' })
     assert.equal(emptyRec.error, null, `空库记录失败：${emptyRec.error && emptyRec.error.message}`)
     assert.equal(readStore(empty).experiences.length, 1)
-    assert.ok(fs.existsSync(familyFile(empty, 'ty_dev', '推送')), '空库记录后应落分族文件')
+    const recordedType = readStore(empty).types.find((type) => type.name === '开发')
+    assert.ok(recordedType !== undefined, '记录后应创建「开发」类型')
+    assert.ok(fs.existsSync(familyFile(empty, recordedType.id, '推送')), '空库记录后应落分族文件')
 
     // 只有未分族：3 行全部无族键
     writeStore(unfiled, {

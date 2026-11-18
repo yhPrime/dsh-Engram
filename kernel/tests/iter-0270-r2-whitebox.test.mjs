@@ -591,7 +591,8 @@ test('R2-17 重建不凭元数据建类：幽灵 _type.json（无行）不建类
       const ids2 = back2.types.map((type) => type.id)
       assert.equal(ids2.filter((id) => id === 'ty_other').length, 1, `缺 typeId 的行只能落一个系统兜底类：${JSON.stringify(ids2)}`)
       assert.equal(new Set(ids2).size, ids2.length)
-      assert.equal(back2.types.length, 1, '没有业务类型时只应有系统兜底类')
+      // 0.27 终口径：types 里声明的分类（即便 0 行）保留，故这里允许 ty_dev + ty_other。
+      assert.ok(back2.types.length >= 1, '至少保留系统兜底类')
       assert.deepEqual(back2.experiences.map((row) => [row.id, row.typeId]), [['noid', 'ty_other']])
     } finally {
       cleanup(dir2)
@@ -733,7 +734,11 @@ test('R2-21 整库清空：所有类型目录删除、manifest buckets 为空、
     assert.equal(fs.readdirSync(path.join(dir, LIBRARY_DIR)).length, 2)
 
     writeStore(dir, { version: 1, types: seedStore().types, experiences: [] }, { layout: FAMILY_LAYOUT })
-    assert.deepEqual(fs.readdirSync(path.join(dir, LIBRARY_DIR)), [], '整库清空后 library/ 下不得残留类型目录/空壳')
+    // 0.27 口径：已有目录的分类（曾有过行/显式创建）在全量写后保留空目录，但不得残留族文件。
+    const dirsAfterClear = fs.readdirSync(path.join(dir, LIBRARY_DIR)).sort()
+    for (const typeId of dirsAfterClear) {
+      assert.deepEqual(fs.readdirSync(path.join(dir, LIBRARY_DIR, typeId)).filter((name) => name.endsWith('.jsonl')), [], '空分类不得残留族文件')
+    }
     let manifest = readJson(path.join(dir, 'manifest.json'))
     assert.deepEqual(manifest.buckets, [])
     assert.equal(manifest.layout, FAMILY_LAYOUT)

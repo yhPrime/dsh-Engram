@@ -4,6 +4,7 @@
  * 同一份数据、同一套语义；写入只走 exp_record（Provider 的通用 remember 被禁用）。
  * SDK 由 index.js 注入，测试用桩。
  */
+import fs from 'node:fs'
 
 import path from 'node:path'
 import {
@@ -464,7 +465,8 @@ export function buildTools(defineTool, config = {}) {
           : undefined,
         labels: lblGiven ? lblCheck.tags : undefined,
         // 0.27.0 族键：显式 family 优先，否则取第一个动作标签；没有动作标签 → 不写（落未分族）。
-        family: (typeof args.family === 'string' && args.family.trim() !== '') ? args.family.trim() : (allTags.find((tag) => facetOf(tag) === 'action') || undefined),
+        // 只传显式 family；自动推导放在 store 建行时做（R4 缺陷：就在更新时不能拿推导值覆盖用户显式族）。
+        family: (typeof args.family === 'string' && args.family.trim() !== '') ? args.family.trim() : undefined,
         skillId: args.skillId,
       }
       const upsertOptions = {
