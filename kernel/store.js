@@ -81,6 +81,8 @@ import {
   FAMILY_LAYOUT,
   FAMILY_SCHEMA,
   hasFamilyLayout,
+  scanFamilyTypeDirs,
+  scanColdNormalized,
   assertFamilyIndexesIntact,
   resolveLayout,
   normalizeCold,
@@ -461,8 +463,11 @@ export function rebuildManifest(dataDir, options = {}) {
     const deduped = dedupeRecordsById(scanFamily.records)
     const duplicates = scanFamily.records.length - deduped.length
     const typeNames = readFamilyTypeNames(dataDir)
+    // R3 修复：显式创建的空分类（_index.created=true）在重建时保留；幽灵 _type.json 不建类。
+    const dirTypes = scanFamilyTypeDirs(dataDir)
     const presentTypeIds = new Set(deduped.map((row) => String((row && row.typeId) || SYSTEM_TYPE.id)))
     presentTypeIds.add(SYSTEM_TYPE.id)
+    for (const [id, name] of dirTypes) { presentTypeIds.add(id); if (name !== '' && !typeNames.has(id)) typeNames.set(id, name) }
     const previousTypeNames = new Map((Array.isArray(options.types) ? options.types : []).map((type) => [String(type && type.id), String(type && type.name || '')]))
     // 名字来源优先级：_type.json → 旧 manifest.types → 行内 typeName → typeId（R2 缺陷：_type 丢失时不能退化）。
     const rowTypeNames = new Map()
@@ -477,10 +482,20 @@ export function rebuildManifest(dataDir, options = {}) {
     }))
     const storeFamily = normalizeStore({ version: Number(options.version) || 1, types: restoredTypes, experiences: deduped })
     ensureClusters(storeFamily)
-    // 用 writeFamilyShards 重写：数据、_index.json、manifest 一次收口（schema 3 + layout family）。
-    const manifestFamily = writeFamilyShards(dataDir, storeFamily, null, duplicates > 0 ? { duplicates } : {})
-    clearHintCache(dataDir)
-    return manifestFamily
+    // R3 修复：① 重建写盘必须持 store 锁（并发读自愈不能与持锁写入互相覆盖）；
+    //          ② 冷档登记从磁盘扫回来（manifest 丢了不能把 cold 清空）。
+    // R3 修复：读路径自愈要尊重写锁；锁被占用时**不写盘**，返回不可用标记由调用方降级读旧快照。
+    try {
+      return withStoreLock(dataDir, () => {
+        const coldFromDisk = scanColdNormalized(dataDir)
+        const manifestFamily = writeFamilyShards(dataDir, storeFamily, { cold: coldFromDisk }, duplicates > 0 ? { duplicates } : {})
+        clearHintCache(dataDir)
+        return manifestFamily
+      }, { waitMs: 0 })
+    } catch (error) {
+      if (lockBusyError(error)) return null
+      throw error
+    }
   }
   assertDeclaredBucketsIntact(dataDir, options.buckets, options.cold)
   const scan = scanShards(dataDir)
@@ -535,13 +550,15 @@ export function readManifest(dataDir) {
   if (manifest === null && !sharded) return null
   if (!sharded && fs.existsSync(storeFile(dataDir))) return null
   // 事实源在分片里：重建缓存。类型元数据只在 manifest 里有，能救就救。
-  return rebuildManifest(dataDir, {
+  const rebuiltManifest = rebuildManifest(dataDir, {
     version: manifest === null ? 1 : manifest.version,
     types: manifest === null ? undefined : manifest.types,
     buckets: manifest === null ? undefined : manifest.buckets,
     cold: manifest === null ? undefined : manifest.cold,
     migratedFrom: manifest === null ? '' : (manifest.migratedFrom || ''),
   })
+  // 锁被占用时重建被跳过（返回 null）：退回现有 manifest（可能是旧缓存），读路径降级不写盘。
+  return rebuiltManifest !== null ? rebuiltManifest : manifest
 }
 
 /**
@@ -568,7 +585,15 @@ function readStoreUncached(dataDir) {
   const manifest = readManifest(dataDir)
   let store
   if (manifest !== null) {
-    const records = readShardRecords(dataDir, manifest)
+    // 并发写窗口里的瞬时不一致（manifest 先于文件/半改名）：重试一次，仍失败才抛。
+    let records
+    try {
+      records = readShardRecords(dataDir, manifest)
+    } catch (error) {
+      if (!/分片|族文件/.test(String(error && error.message || ''))) throw error
+      sleepSync(15)
+      records = readShardRecords(dataDir, manifest)
+    }
     store = normalizeStore({ version: manifest.version, types: manifest.types, experiences: records })
     const declared = manifest.buckets.reduce((sum, bucket) => sum + (Number(bucket.count) || 0), 0)
     if (declared !== records.length) {
@@ -855,6 +880,10 @@ function removeLockDir(lockDir) {
   }
 }
 
+function lockBusyError(error) {
+  return Boolean(error) && /正被另一个进程写入/.test(String(error.message || ''))
+}
+
 export function withStoreLock(dataDir, fn, options = {}) {
   const key = path.resolve(String(dataDir || ''))
   if (heldLocks.has(key)) return fn()
@@ -874,11 +903,10 @@ export function withStoreLock(dataDir, fn, options = {}) {
       const retryable = error && (error.code === 'EEXIST' || error.code === 'EPERM' || error.code === 'EACCES')
       if (!retryable) throw error
     }
-    if (lockIsStale(lockDir)) {
-      removeLockDir(lockDir)
-      continue
-    }
     if (Date.now() > deadline) throw new Error(`经验库正被另一个进程写入（锁 ${lockDir}），稍后重试`)
+    // R3 缺陷：lockIsStale 对「目录不存在」恒为真（持续 EPERM/EACCES 时目录根本没建出来）——
+    // 必须把 deadline 检查放在清理之前，否则 continue 会跳过超时判断、空转死循环。
+    if (lockIsStale(lockDir)) removeLockDir(lockDir)
     sleepSync(20)
   }
   heldLocks.add(key)
