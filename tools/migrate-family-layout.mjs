@@ -9,6 +9,7 @@
  * 会做迁移前后一致性校验（id 集合、条数、除 family 外字段的 JSON 全等），不一致即非零退出。
  */
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 import { readStore, writeStore } from '../kernel/store.js'
@@ -41,7 +42,22 @@ if (dryRun) {
     process.exit(2)
   }
 }
-ensureTagOverrides(dataDir)
+// R6 缺陷：dry-run 必须在**临时副本**上读（读路径自愈会写盘），原库一个字节都不碰。
+let workDir = dataDir
+let dryCopy = ''
+if (dryRun) {
+  dryCopy = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-migrate-dry-'))
+  for (const name of ['buckets', 'library']) {
+    const src = path.join(dataDir, name)
+    if (fs.existsSync(src)) fs.cpSync(src, path.join(dryCopy, name), { recursive: true })
+  }
+  for (const name of ['manifest.json', 'exp-lib.legacy.json', 'tag-registry.json']) {
+    const src = path.join(dataDir, name)
+    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dryCopy, name))
+  }
+  workDir = dryCopy
+}
+ensureTagOverrides(workDir)
 // R5 缺陷：上次被强杀遗留的 *.tmp 在重跑迁移时先清掉（持锁语义由调用方保证为单进程迁移）。
 function cleanupStaleTmp(root) {
   let types = []
@@ -56,8 +72,8 @@ function cleanupStaleTmp(root) {
     }
   }
 }
-cleanupStaleTmp(path.join(dataDir, 'library'))
-const before = readStore(dataDir)
+if (!dryRun) cleanupStaleTmp(path.join(dataDir, 'library'))
+const before = readStore(workDir)
 const rows = Array.isArray(before.experiences) ? before.experiences : []
 
 function familyOfRow(row) {
@@ -83,6 +99,7 @@ const assigned = rows.map((row) => {
 console.log(`[migrate] 经验 ${rows.length} 条；族分布：${JSON.stringify([...counts.entries()].sort((a, b) => b[1] - a[1]))}`)
 if (dryRun) {
   console.log('[migrate] dry-run：只统计，不写盘')
+  if (dryCopy !== '') fs.rmSync(dryCopy, { recursive: true, force: true })
   process.exit(0)
 }
 

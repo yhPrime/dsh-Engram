@@ -540,6 +540,11 @@ export function readShardRecords(dataDir, manifest) {
   for (const bucket of manifest.buckets) {
     const file = resolveBucketPath(dataDir, bucket.file)
     const loaded = readBucketRows(file, bucket.file, { missing: 'throw', bucket })
+    // R6 缺陷：字节数相同的内容篡改/替换必须被 hash 抓到（legacy 与分族共用）。
+    if (typeof bucket.hash === 'string' && bucket.hash !== '') {
+      const text = bucketTextOf(loaded)
+      if (contentHash(text) !== bucket.hash) throw new Error(`经验库分片内容与 manifest 声明不一致：${bucket.file}（hash 不符，拒绝把替换/篡改内容当经验返回）`)
+    }
     for (const row of loaded) entries.push({ row, bucketTypeId: String(bucket.typeId || '') })
   }
   return dedupeRecordEntries(entries).map((entry) => entry.row)
@@ -598,7 +603,7 @@ function removeStaleBuckets(dir, keepNames) {
     return
   }
   for (const name of names) {
-    if (!name.endsWith('.jsonl')) continue
+    if (!name.toLowerCase().endsWith('.jsonl')) continue
     if (keepNames.has(name)) continue
     try {
       fs.unlinkSync(path.join(dir, name))
@@ -615,13 +620,16 @@ const COLD_NAME_RE = /^(\d{4})(?:-[a-z]+)?\.jsonl$/
 export function hasShardFiles(dataDir) {
   for (const sub of [bucketsPath(dataDir), coldPath(dataDir)]) {
     try {
-      if (fs.readdirSync(sub).some((name) => name.endsWith('.jsonl'))) return true
+      if (fs.readdirSync(sub).some((name) => name.toLowerCase().endsWith('.jsonl'))) return true
     } catch {
       // 目录不存在
     }
   }
   // 分族布局（0.27.0）：`library/<typeId>/*.jsonl`
   const library = path.join(String(dataDir || ''), LIBRARY_DIR)
+  try {
+    if (!fs.statSync(library).isDirectory()) return true
+  } catch { /* 不存在 */ }
   try {
     for (const typeId of fs.readdirSync(library)) {
       // 0 行但有分类目录（含 created 空分类）也算有分族布局——否则 manifest 丢了不会进入重建。
@@ -1238,7 +1246,7 @@ export function storageFingerprint(dataDir) {
     let names = []
     try { names = fs.readdirSync(typeDir).sort() } catch { names = [] }
     for (const name of names) {
-      if (!name.endsWith('.jsonl')) continue
+      if (!name.toLowerCase().endsWith('.jsonl')) continue
       statPart(`f/${typeId}/${name}`, path.join(typeDir, name))
     }
   }
@@ -1246,7 +1254,7 @@ export function storageFingerprint(dataDir) {
   for (const [label, sub] of [['b', bucketsPath(dir)], ['c', coldPath(dir)]]) {
     let names = []
     try {
-      names = fs.readdirSync(sub).filter((name) => name.endsWith('.jsonl')).sort()
+      names = fs.readdirSync(sub).filter((name) => name.toLowerCase().endsWith('.jsonl')).sort()
     } catch {
       names = []
     }
@@ -1720,6 +1728,11 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     if (typeId === '' || typeId === 'ty_other') continue
     const typeDirNow = familyDirOf(dir, typeId)
     if (fs.existsSync(path.join(typeDirNow, '_type.json')) && fs.existsSync(path.join(typeDirNow, '_index.json'))) continue
+    // 未触及但仍有族文件的分类不能补空索引（R6 缺陷：会把 total/families 写成 0，与磁盘不符）。
+    try {
+      const hasFamilyFiles = fs.readdirSync(typeDirNow).some((name) => name.toLowerCase().endsWith('.jsonl'))
+      if (hasFamilyFiles) continue
+    } catch { /* 目录不存在：按空分类补建 */ }
     markFamilyTypeCreated(dir, typeId, String(type && type.name || ''))
   }
 
@@ -2298,7 +2311,7 @@ export function storageSignature(dataDir) {
   for (const [label, sub] of [['b', bucketsPath(dir)], ['c', coldPath(dir)]]) {
     let names = []
     try {
-      names = fs.readdirSync(sub).filter((name) => name.endsWith('.jsonl')).sort()
+      names = fs.readdirSync(sub).filter((name) => name.toLowerCase().endsWith('.jsonl')).sort()
     } catch {
       names = []
     }
@@ -2398,7 +2411,7 @@ export function storageUsage(dataDir) {
   ]) {
     let names = []
     try {
-      names = fs.readdirSync(sub).filter((name) => name.endsWith('.jsonl'))
+      names = fs.readdirSync(sub).filter((name) => name.toLowerCase().endsWith('.jsonl'))
     } catch {
       names = []
     }
@@ -2616,7 +2629,7 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     let names = []
     try { names = fs.readdirSync(typeDir) } catch { names = [] }
     for (const name of names) {
-      if (!name.endsWith('.jsonl')) continue
+      if (!name.toLowerCase().endsWith('.jsonl')) continue
       if (keep.has(name)) continue
       try { fs.unlinkSync(path.join(typeDir, name)) } catch { /* 删不掉不影响本次写 */ }
     }
@@ -2642,11 +2655,11 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
   let rootDirs = []
   try { rootDirs = fs.readdirSync(path.join(dir, LIBRARY_DIR)) } catch { rootDirs = [] }
   // typeIds 是原始 typeId（可能含 / .），目录名是清洗后的；按目录名比较，别把刚写的目录当幽灵删掉。
-  const typeDirNames = new Set([...typeIds].map((typeId) => safeTypeDirName(typeId)))
+  const typeDirNames = new Set([...typeIds].map((typeId) => safeTypeDirName(typeId).toLowerCase()))
   for (const typeId of rootDirs) {
     // 目录名不在 typeDirNames 里 = 类型已被删除/合并（或纯幽灵目录）：整目录移走。
     // 仍声明的空分类已进 typeIds，前面的循环会刷新其 _index（并清掉陈旧族文件）。
-    if (typeDirNames.has(typeId)) continue
+    if (typeDirNames.has(typeId.toLowerCase())) continue
     removeFamilyTypeDir(dir, typeId)
   }
   // R4 缺陷 20：manifest.types 与磁盘保持一致——无行且无目录的类型不再写进 manifest。
@@ -2711,7 +2724,7 @@ export function scanFamilyShards(dataDir) {
     try { files = fs.readdirSync(typeDir) } catch { files = [] }
     const indexMap = familyIndexMap(typeDir)
     for (const name of files) {
-      if (!name.endsWith('.jsonl')) continue
+      if (!name.toLowerCase().endsWith('.jsonl')) continue
       const file = path.join(typeDir, name)
       // R2 缺陷：损坏族文件不能静默跳过（重建会把整族写丢）；带文件+原因抛错。
       let rows = []
@@ -2826,7 +2839,7 @@ export function familyLayoutPresent(dataDir) {
   const root = path.join(String(dataDir || ''), LIBRARY_DIR)
   try {
     for (const typeId of fs.readdirSync(root)) {
-      try { if (fs.readdirSync(path.join(root, typeId)).some((name) => name.endsWith('.jsonl'))) return true } catch { /* 子目录不可读 */ }
+      try { if (fs.readdirSync(path.join(root, typeId)).some((name) => name.toLowerCase().endsWith('.jsonl'))) return true } catch { /* 子目录不可读 */ }
     }
   } catch { /* library 不存在 */ }
   return false
@@ -2865,6 +2878,7 @@ function countFamilyDeclaredRows(dataDir) {
     const typeDir = path.join(root, typeId)
     let parsed = null
     try { parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')) } catch { parsed = null }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) continue
     if (parsed !== null) {
       seen = true
       for (const item of Array.isArray(parsed.families) ? parsed.families : []) total += Number(item.count) || 0
@@ -2872,7 +2886,7 @@ function countFamilyDeclaredRows(dataDir) {
     }
     // 没有 _index 的目录：按族文件实际行数计（布局裁决不依赖索引，R4-L03）。
     let names = []
-    try { names = fs.readdirSync(typeDir).filter((name) => name.endsWith('.jsonl')) } catch { names = [] }
+    try { names = fs.readdirSync(typeDir).filter((name) => name.toLowerCase().endsWith('.jsonl')) } catch { names = [] }
     for (const name of names) {
       seen = true
       try { total += fs.readFileSync(path.join(typeDir, name), 'utf8').split('\n').filter((line) => line.trim() !== '').length } catch { /* 读不到不计 */ }

@@ -457,6 +457,13 @@ export function rebuildManifest(dataDir, options = {}) {
   let rawManifest = null
   try { rawManifest = readManifestFile(dataDir) } catch { rawManifest = null }
   if (resolveLayout(dataDir, rawManifest) === 'family' && hasShardFiles(dataDir)) {
+    // R6 缺陷：library 根被替换成普通文件（ENOTDIR）时必须报结构损坏，不能静默按 0 行重建。
+    try {
+      const libraryStat = fs.statSync(path.join(dataDir, 'library'))
+      if (!libraryStat.isDirectory()) throw new Error('经验库结构损坏：library 不是目录')
+    } catch (error) {
+      if (error && /结构损坏/u.test(String(error.message || ''))) throw error
+    }
     // R4 严重缺陷：扫描 + 去重 + 重写必须在**同一把锁**内完成，否则读自愈会用旧快照覆盖并发写入。
     // 锁忙（只是读路径）时不写盘、返回 null，调用方降级读旧快照。
     try {
@@ -640,7 +647,10 @@ function readStoreUncached(dataDir) {
         break
       } catch (error) {
         const retryable = /分片|族文件/.test(String(error && error.message || ''))
-        if (!retryable) throw error
+        // R6 缺陷：永久性损坏（如 manifest 重复登记、count 冲突）不能当并发写一直重试；
+        // 只在写锁存在或前 3 次尝试内重试。
+        const lockPresent = fs.existsSync(lockDir)
+        if (!retryable || (!lockPresent && attempt >= 3)) throw error
         attempt += 1
         // 写锁在就等它释放（最多 10s），释放后再重读；锁不在时短暂退避再试。
         while (fs.existsSync(lockDir) && Date.now() < retryDeadline) sleepSync(20)
