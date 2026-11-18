@@ -126,11 +126,17 @@ await check('影子 top5 落盘：usage.jsonl 有 shadow{overlapAt5,tagTop,typeT
   assert.ok(!('tagShadow' in last), '落盘用 shadow 字段，不叫 tagShadow')
 })
 
-await check('影子关着时不写 shadow 键（不改变原契约）', () => {
+await check('影子关着时只写 tagRankApplied，不写 overlapAt5/tagTop/typeTop（0.25.0 契约变更）', () => {
   recall.execute({ intent: '黑盒测试 技能复用 回执' })
   const rows = readUsage(dir, 20)
   const last = rows[rows.length - 1]
-  assert.equal(last.shadow, undefined, '未开 tagShadow 时不该有 shadow 字段')
+  // 0.25.0 P1：tagRank=shadow 默认就要落「会加什么标签」，所以 shadow 对象会出现，但只带 tagRankApplied；
+  // tagShadow 关着时不再有 overlapAt5/tagTop/typeTop（这三项仍只由 tagShadow 触发）。
+  assert.equal(typeof last.shadow, 'object', 'tagRank=shadow 时应有 shadow 对象')
+  assert.equal(last.shadow.overlapAt5, undefined, '未开 tagShadow 时不该有 overlapAt5')
+  assert.equal(last.shadow.tagTop, undefined, '未开 tagShadow 时不该有 tagTop')
+  assert.equal(last.shadow.tagRankApplied.mode, 'shadow')
+  assert.ok(Array.isArray(last.shadow.tagRankApplied.queryTags))
 })
 
 await check('内核默认值：routing=on / autoAssign=true / autoRouteMinScore=0.08', () => {

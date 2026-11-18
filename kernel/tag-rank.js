@@ -184,8 +184,9 @@ export function shadowReport(dataDir) {
   for (const row of Array.isArray(rows) ? rows : []) {
     const shadow = row && row.shadow
     if (shadow === null || typeof shadow !== 'object') continue
-    // 只认真正的数字：null/''/false 以前会被 Number() 当 0，虚增样本又拉低中位数。
-    if (typeof shadow.overlapAt5 === 'number' && Number.isFinite(shadow.overlapAt5)) overlaps.push(shadow.overlapAt5)
+    // 只认 0–5 的真数字：null/''/false 以前会被 Number() 当 0（虚增样本、拉低中位数），越界值会把比例推出 0–1。
+    const overlap = shadow.overlapAt5
+    if (typeof overlap === 'number' && Number.isFinite(overlap) && overlap >= 0 && overlap <= 5) overlaps.push(overlap)
     if (shadow.tagRankApplied !== undefined) tagRankSamples += 1
   }
   const sorted = overlaps.slice().sort((left, right) => left - right)
