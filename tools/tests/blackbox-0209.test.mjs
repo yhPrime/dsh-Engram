@@ -70,12 +70,8 @@ await check('真 HTTP：/settings 的 autoRecord 默认关、可开可关', asyn
   })
 })
 
-await check('安装包：tgz 解包后入口可加载，注册工具与自动记录钩子', async () => {
-  const workRoot = makeWorkRoot('bb0209-pack')
-  const { pkgRoot, pkgFiles } = packAndExtract(worktreeRoot, workRoot)
-  assert.ok(pkgFiles.includes('kernel/auto-record.js'), '发布包缺 kernel/auto-record.js')
-  assert.ok(pkgFiles.includes('kernel/skills.js'), '发布包缺 kernel/skills.js')
-  const entry = await import(pathToFileURL(path.join(pkgRoot, 'index.js')).href)
+/** 宿主侧最小挂载面：工具注册 + 事件处理 + effect。 */
+function mountHost() {
   const registered = []
   const handlers = {}
   const ctx = {
@@ -87,6 +83,19 @@ await check('安装包：tgz 解包后入口可加载，注册工具与自动记
     },
     effect(fn) { fn() },
   }
+  return { registered, handlers, ctx }
+}
+
+await check('安装包：tgz 解包后入口可加载，注册工具与自动记录钩子', async () => {
+  const workRoot = makeWorkRoot('bb0209-pack')
+  const { pkgRoot, pkgFiles } = packAndExtract(worktreeRoot, workRoot)
+  assert.ok(pkgFiles.includes('kernel/auto-record.js'), '发布包缺 kernel/auto-record.js')
+  assert.ok(pkgFiles.includes('kernel/skills.js'), '发布包缺 kernel/skills.js')
+  const entry = await import(pathToFileURL(path.join(pkgRoot, 'index.js')).href)
+  // 每个场景独立 DSH_HOME：上一个用例可能把 settings.config 改成 { autoRecord: false }，
+  // 而设置页保存值按设计优先于插件行配置，会把这个场景的 autoRecord: true 压掉。
+  isolateHome()
+  const { registered, handlers, ctx } = mountHost()
   const dataDir = newDataDir()
   const sessionsRoot = tempDir('bb0209-sessions-')
   writeSession(sessionsRoot, 'sess-pkg', [
@@ -94,10 +103,13 @@ await check('安装包：tgz 解包后入口可加载，注册工具与自动记
     { type: 'user/message', data: { content: [{ type: 'text', text: '黑盒自动记录' }] } },
     { type: 'assistant/message', data: { turn: 1 } },
   ])
-  await entry.apply(ctx, { dataDir, sessionsRoot })
+  // 0.24.1 起自动记录默认关：这个场景显式打开。
+  await entry.apply(ctx, { dataDir, sessionsRoot, autoRecord: true })
   const names = registered.map((tool) => tool.name)
   assert.ok(names.includes('exp_record'), JSON.stringify(names))
-  assert.deepEqual(Object.keys(handlers).sort(), ['agent/turn-stopping', 'tools/result'])
+  for (const event of ['agent/turn-stopping', 'tools/result']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(handlers, event), `缺钩子 ${event}：${Object.keys(handlers).join(',')}`)
+  }
   const record = registered.find((tool) => tool.name === 'exp_record')
   const out = record.execute({ intent: '黑盒安装包写入', action: '解包后直接调工具', outcome: 'success' })
   assert.equal(out.action, 'added')
@@ -108,6 +120,27 @@ await check('安装包：tgz 解包后入口可加载，注册工具与自动记
   const engine = entry.createEngine({ dataDir })
   const pending = engine.pending(5)
   assert.ok(pending.some((row) => row.intent === '黑盒自动记录'), JSON.stringify(pending))
+})
+
+await check('安装包：没写 autoRecord 时默认不自动记录（0.24.2 口径）', async () => {
+  const workRoot = makeWorkRoot('bb0209-pack-off')
+  const { pkgRoot } = packAndExtract(worktreeRoot, workRoot)
+  const entry = await import(pathToFileURL(path.join(pkgRoot, 'index.js')).href)
+  isolateHome()
+  const { handlers, ctx } = mountHost()
+  const dataDir = newDataDir()
+  const sessionsRoot = tempDir('bb0209-sessions-off-')
+  writeSession(sessionsRoot, 'sess-off', [
+    { type: 'session', cwd: 'C:\\ws' },
+    { type: 'user/message', data: { content: [{ type: 'text', text: '黑盒默认关闭' }] } },
+    { type: 'assistant/message', data: { turn: 1 } },
+  ])
+  await entry.apply(ctx, { dataDir, sessionsRoot })
+  handlers['tools/result']({ agent: { id: 'sess-off' }, name: 'edit', arguments: { path: 'C:\\ws\\a.js' } }, { isError: false })
+  await handlers['agent/turn-stopping']({ agent: { id: 'sess-off' }, turn: 1 })
+  const engine = entry.createEngine({ dataDir })
+  const pending = engine.pending(5)
+  assert.equal(pending.some((row) => row.intent === '黑盒默认关闭'), false, `默认关时不该落库：${JSON.stringify(pending)}`)
 })
 
 console.log('')
