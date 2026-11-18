@@ -534,12 +534,16 @@ export function dedupeRecordsById(rows) {
  * 单桶损坏/丢失/UTF-8 非法/行数少于 manifest 声明都抛错，不静默少读——
  * 少读会被下一次写回覆盖成永久丢失（D3，2026-11-12）。
  */
-export function readShardRecords(dataDir, manifest) {
+export function readShardRecords(dataDir, manifest, options = {}) {
   if (manifest === null || manifest === undefined) throw new Error('readShardRecords 需要 manifest')
   const entries = []
   for (const bucket of manifest.buckets) {
     const file = resolveBucketPath(dataDir, bucket.file)
     const loaded = readBucketRows(file, bucket.file, { missing: 'throw', bucket })
+    if (options.verifyHash === true && typeof bucket.hash === 'string' && bucket.hash !== '') {
+      const text = bucketTextOf(loaded)
+      if (contentHash(text) !== bucket.hash) throw new Error(`经验库分片内容与 manifest 声明不一致：${bucket.file}（hash 不符，拒绝把替换/篡改内容当经验返回）`)
+    }
     for (const row of loaded) entries.push({ row, bucketTypeId: String(bucket.typeId || '') })
   }
   return dedupeRecordEntries(entries).map((entry) => entry.row)
@@ -1327,6 +1331,44 @@ const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: tr
  *  - `options.bucket` 给了声明 count 时校验行数：**少于声明即判损坏并报错**，拒绝返回不完整快照；
  *    多于声明说明 manifest 只是旧缓存（D1），交由调用方的自愈逻辑重建，不在这里报错。
  */
+/**
+ * R8 缺陷：多族写盘两边提交——先全部写临时文件，全部成功后再统一 rename。
+ * 任何一步失败只删临时文件，已存在的族文件一个字节都不动（避免半写导致丢行/整库不可读）。
+ */
+function writeManyAtomicFiles(dataDir, writes) {
+  if (!Array.isArray(writes) || writes.length === 0) return
+  const temps = []
+  const renamed = []
+  try {
+    for (const item of writes) {
+      const target = path.join(dataDir, item.rel)
+      fs.mkdirSync(path.dirname(target), { recursive: true })
+      const temp = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`
+      fs.writeFileSync(temp, item.text, 'utf8')
+      temps.push([temp, target])
+    }
+    // R8 缺陷：rename 阶段也可能中途失败（只读文件 EPERM）；先把将被覆盖的原文件备份，失败时回滚。
+    for (const [temp, target] of temps) {
+      const backup = fs.existsSync(target) ? `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak` : null
+      if (backup !== null) fs.copyFileSync(target, backup)
+      try {
+        fs.renameSync(temp, target)
+        renamed.push({ target, backup })
+      } catch (error) {
+        if (backup !== null) { try { fs.unlinkSync(backup) } catch { /* ignore */ } }
+        throw error
+      }
+    }
+    for (const item of renamed) { if (item.backup !== null) { try { fs.unlinkSync(item.backup) } catch { /* ignore */ } } }
+  } catch (error) {
+    for (const [temp] of temps) { try { fs.unlinkSync(temp) } catch { /* ignore */ } }
+    for (const item of renamed) {
+      if (item.backup !== null) { try { fs.renameSync(item.backup, item.target) } catch { /* 回滚失败也要继续 */ } }
+    }
+    throw error
+  }
+}
+
 function readBucketRows(file, label, options = {}) {
   let buffer
   try {
@@ -1672,6 +1714,8 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
   const protectedOtherFiles = new Set(untouched.map((bucket) => path.basename(String(bucket && bucket.file || ''))))
   const keepByType = new Map()
   const written = []
+  const pendingWrites = []
+  const indexJobs = []
   const typeNames = new Map((Array.isArray(payload.types) ? payload.types : manifest.types).map((type) => [String(type && type.id), String(type && type.name || '')]))
   for (const typeId of touched) {
     const rows = Array.isArray(rowsByType[typeId])
@@ -1696,7 +1740,7 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
         const text = bucketTextOf(chunk)
         const hash = contentHash(text)
         const before = previousByName.get(rel)
-        if (before === undefined || before.hash !== hash || !fs.existsSync(path.join(dir, rel))) writeFileAtomic(path.join(dir, rel), text)
+        if (before === undefined || before.hash !== hash || !fs.existsSync(path.join(dir, rel))) pendingWrites.push({ rel, text })
         keep.add(path.basename(rel))
         written.push({ file: rel, typeId, family, count: chunk.length, bytes: Buffer.byteLength(text, 'utf8'), latestTs: latestTsOf(chunk), hash })
         chunk = []
@@ -1721,8 +1765,11 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     }
     cleanupStaleTemps(typeDir)
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
-    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', written.filter((entry) => entry.typeId === typeId), createdBefore)
+    // R8 缺陷：_index 必须最后写（数据文件→_index→manifest 的提交顺序）；否则强杀在 _index 之后会留下「新索引 + 旧文件」。
+    indexJobs.push({ typeId, entries: written.filter((entry) => entry.typeId === typeId), createdBefore })
   }
+  writeManyAtomicFiles(dir, pendingWrites)
+  for (const job of indexJobs) writeFamilyIndexes(dir, job.typeId, typeNames.get(job.typeId) || '', job.entries, job.createdBefore)
   // R5 缺陷：局部写也要维护「档案柜」——payload.types 里声明的空分类若目录缺失，补建目录与 created 索引。
   const declaredTypes = Array.isArray(payload.types) ? payload.types : manifest.types
   for (const type of (Array.isArray(declaredTypes) ? declaredTypes : [])) {
@@ -2599,6 +2646,7 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
   }
   const entries = []
   const keepByType = new Map()
+  const pendingWritesFull = []
   const typeNames = new Map((Array.isArray(store && store.types) ? store.types : []).map((type) => [String(type && type.id), String(type && type.name || '')]))
   // R3 缺陷：分类（含 0 条经验的空分类）必须有自己的目录与 _type.json；全量写不能把它当空壳删掉。
   const knownTypeIds = new Set(typeNames.keys())
@@ -2612,7 +2660,7 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
       const text = bucketTextOf(chunk)
       const hash = contentHash(text)
       const before = previousByName.get(`${group.typeId}/${path.basename(rel)}`)
-        if (before === undefined || before.hash !== hash || !fs.existsSync(path.join(dir, rel))) writeFileAtomic(path.join(dir, rel), text)
+        if (before === undefined || before.hash !== hash || !fs.existsSync(path.join(dir, rel))) pendingWritesFull.push({ rel, text })
       const keep = keepByType.get(group.typeId) || new Set()
       keep.add(path.basename(rel))
       keepByType.set(group.typeId, keep)
@@ -2629,6 +2677,7 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     }
     flush()
   }
+  writeManyAtomicFiles(dir, pendingWritesFull)
   // 清理消失的族文件与临时文件（每个分类目录独立）
   // R1 缺陷 D4：整库/某个分类被清空时，旧类型目录不在本次 groups 里，也必须把它的族文件删掉，
   // 否则下一次读的自愈重建会把已删除的行「复活」。
@@ -2704,6 +2753,7 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     if (typeDirNames.has(name.toLowerCase())) continue
     // 非分类目录（没有 _type/_index）是用户自己的目录，不读也不删（R7-D1）。
     const foreignDir = path.join(libraryRoot, name)
+    try { if (!fs.statSync(foreignDir).isDirectory()) continue } catch { continue }
     let isClassDir = false
     try { isClassDir = fs.existsSync(path.join(foreignDir, '_index.json')) || fs.existsSync(path.join(foreignDir, '_type.json')) } catch { isClassDir = false }
     if (!isClassDir && !/^ty_/i.test(name)) continue
@@ -2812,6 +2862,8 @@ export function syncFamilyTypeName(dataDir, typeId, name) {
 
 /** 分类被删除/合并后移除目录。 */
 export function removeFamilyTypeDir(dataDir, typeId) {
+  // R8 缺陷：同名普通文件不是分类目录，读自愈不得删用户文件。
+  try { if (!fs.statSync(familyDirOf(dataDir, typeId)).isDirectory()) return } catch { return }
   const dir = familyDirOf(dataDir, typeId)
   if (!dir.startsWith(path.join(String(dataDir || ''), LIBRARY_DIR) + path.sep)) return
   try { fs.rmSync(dir, { recursive: true, force: true }) } catch { /* 删不掉不影响 */ }
@@ -2880,8 +2932,8 @@ export function assertFamilyIndexesIntact(dataDir) {
       const actual = rows === null ? 0 : rows.length
       if (actual < declared) throw new Error(`经验库分族文件损坏：${rel} 索引声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
       // R5/R6 缺陷：行数相同但内容被篡改（hash 不符）；hash 缺失时用 bytes 兜底。
-      if (actual === declared) {
-        const text = rows === null ? '' : bucketTextOf(rows)
+      if (actual >= declared) {
+        const text = rows === null ? '' : bucketTextOf(actual === declared ? rows : rows.slice(0, declared))
         if (typeof item.hash === 'string' && item.hash !== '') {
           if (contentHash(text) !== item.hash) throw new Error(`经验库分族文件损坏：${rel} 内容与 _index 声明不一致（hash 不符，拒绝用被改写的快照重建 manifest）`)
         } else if (Number(item.bytes) > 0 && Buffer.byteLength(text, 'utf8') !== Number(item.bytes)) {
@@ -2997,9 +3049,9 @@ export function assertFamilyBucketsIntact(dataDir, buckets) {
       throw new Error(`经验库分族文件损坏：${label} 声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
     }
     // R6 缺陷：同 count 的内容篡改/替换（hash 不符）；增长（外部追加行）按自愈放行（R2 口径）。
-    if (actual === declared && typeof bucket.hash === 'string' && bucket.hash !== '' && rows !== null) {
-      const text = bucketTextOf(rows)
-      if (contentHash(text) !== bucket.hash) throw new Error(`经验库分族文件内容与 manifest 声明不一致：${label}（hash 不符，拒绝把替换/篡改内容当经验返回）`)
+    if (typeof bucket.hash === 'string' && bucket.hash !== '' && rows !== null) {
+      const expected = actual === declared ? bucketTextOf(rows) : bucketTextOf(rows.slice(0, declared))
+      if (contentHash(expected) !== bucket.hash) throw new Error(`经验库分族文件内容与 manifest 声明不一致：${label}（hash 不符，拒绝把替换/篡改内容当经验返回）`)
     }
   }
 }

@@ -643,6 +643,15 @@ export function readStore(dataDir, options = {}) {
 }
 
 function readStoreUncached(dataDir) {
+  // R8 缺陷：写者持锁期间先等它释放（最多 3s）再读，避免读到「manifest 已换、族文件正重写」的中间态。
+  // 锁一直不释放就照旧降级读（只读、零写盘），由调用方重试。
+  const waitLock = `${storeFile(dataDir)}.lock`
+  let waitDeadline = Date.now() + 3000
+  while (fs.existsSync(waitLock) && Date.now() < waitDeadline) {
+    // 同进程已持锁时立即返回（withStoreLock 可重入；写路径内部会调用 readStore）。
+    try { if (Number(fs.readFileSync(path.join(waitLock, 'pid'), 'utf8')) === process.pid) break } catch { /* 无 pid 文件 */ }
+    sleepSync(20)
+  }
   const manifest = readManifest(dataDir)
   let store
   if (manifest !== null) {
