@@ -1228,6 +1228,19 @@ export function storageFingerprint(dataDir) {
     }
   }
   statPart('m', manifestPath(dir))
+  // R2 缺陷：分族布局下 family 文件在 library/，指纹必须覆盖，否则缓存会返回旧数据。
+  const libraryRoot = path.join(dir, LIBRARY_DIR)
+  let libraryTypes = []
+  try { libraryTypes = fs.readdirSync(libraryRoot).sort() } catch { libraryTypes = [] }
+  for (const typeId of libraryTypes) {
+    const typeDir = path.join(libraryRoot, typeId)
+    let names = []
+    try { names = fs.readdirSync(typeDir).sort() } catch { names = [] }
+    for (const name of names) {
+      if (!name.endsWith('.jsonl')) continue
+      statPart(`f/${typeId}/${name}`, path.join(typeDir, name))
+    }
+  }
   statPart('l', path.join(dir, LEGACY_SOURCE_FILE))
   for (const [label, sub] of [['b', bucketsPath(dir)], ['c', coldPath(dir)]]) {
     let names = []
@@ -2503,6 +2516,8 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
   const dir = String(dataDir || '')
   if (dir === '') throw new Error('writeFamilyShards 需要 dataDir（.exp 根目录）')
   const groups = groupRecordsByFamily(store)
+  // 0.27.0：即使本次没有行，也要建 library/ 根——布局标记必须能从磁盘看出来（空库丢 manifest 后不能退回 schema 2）。
+  fs.mkdirSync(path.join(dir, LIBRARY_DIR), { recursive: true })
   const previousByName = new Map()
   if (previousManifest !== null && previousManifest !== undefined && Array.isArray(previousManifest.buckets)) {
     for (const bucket of previousManifest.buckets) {
@@ -2625,8 +2640,9 @@ export function scanFamilyShards(dataDir) {
     for (const name of files) {
       if (!name.endsWith('.jsonl')) continue
       const file = path.join(typeDir, name)
+      // R2 缺陷：损坏族文件不能静默跳过（重建会把整族写丢）；带文件+原因抛错。
       let rows = []
-      try { rows = readBucketRows(file, `${LIBRARY_DIR}/${typeId}/${name}`) || [] } catch { continue }
+      try { rows = readBucketRows(file, `${LIBRARY_DIR}/${typeId}/${name}`) || [] } catch (error) { throw new Error(`经验库族文件读取失败：${LIBRARY_DIR}/${typeId}/${name}：${error && error.message ? error.message : error}`) }
       const text = bucketTextOf(rows)
       const family = indexMap.get(name) || familyNameFromFile(name)
       entries.push({ file: `${LIBRARY_DIR}/${typeId}/${name}`, typeId, family, count: rows.length, bytes: Buffer.byteLength(text, 'utf8'), latestTs: latestTsOf(rows), hash: contentHash(text) })
@@ -2653,6 +2669,86 @@ export function readFamilyTypeNames(dataDir) {
   return names
 }
 
+/** 没有旧 manifest 时（manifest 丢失/损坏），用各分类 `_index.json` 的声明做核对。 */
+export function assertFamilyIndexesIntact(dataDir) {
+  const dir = String(dataDir || '')
+  const root = path.join(dir, LIBRARY_DIR)
+  let types = []
+  try { types = fs.readdirSync(root) } catch { return }
+  for (const typeId of types) {
+    const typeDir = path.join(root, typeId)
+    let parsed = null
+    try { parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')) } catch { continue }
+    for (const item of Array.isArray(parsed.families) ? parsed.families : []) {
+      const declared = Number(item.count) || 0
+      if (declared <= 0) continue
+      const rel = String(item.file || '')
+      if (rel === '') continue
+      const rows = readBucketRows(resolveBucketPath(dir, rel), rel)
+      const actual = rows === null ? 0 : rows.length
+      if (actual < declared) throw new Error(`经验库分族文件损坏：${rel} 索引声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
+    }
+  }
+}
+/** 旧布局（buckets/）是否有分片文件。 */
+export function bucketsLayoutPresent(dataDir) {
+  try { return fs.readdirSync(bucketsPath(dataDir)).some((name) => name.endsWith('.jsonl')) } catch { return false }
+}
+
+/** 分族布局（library/）是否有族文件。 */
+export function familyLayoutPresent(dataDir) {
+  const root = path.join(String(dataDir || ''), LIBRARY_DIR)
+  try {
+    for (const typeId of fs.readdirSync(root)) {
+      try { if (fs.readdirSync(path.join(root, typeId)).some((name) => name.endsWith('.jsonl'))) return true } catch { /* 子目录不可读 */ }
+    }
+  } catch { /* library 不存在 */ }
+  return false
+}
+
+/**
+ * 布局判定（R2 缺陷修复）：manifest 的 layout 优先；manifest 不可用时，
+ * 「两套布局同时在」一律优先旧 buckets（旧数据完整，且避免半迁移被当成新布局读空）。
+ */
+export function resolveLayout(dataDir, manifest) {
+  if (manifest !== null && manifest !== undefined && manifest.layout === FAMILY_LAYOUT) return 'family'
+  if (manifest !== null && manifest !== undefined && typeof manifest.layout === 'string' && manifest.layout !== '') return 'legacy'
+  // manifest 不可用（丢失/损坏）时按「行数谁多信谁」：迁移完成后 library 行数 ≥ buckets；
+  // 半迁移（library 只有一部分）则 buckets 更多，仍走旧布局，避免把未迁完的新库当事实源。
+  const familyRows = countFamilyRows(dataDir)
+  const bucketRows = countBucketRows(dataDir)
+  // 空的分族库（只有目录、还没有行）也要保住 family 布局，否则写盘会退回 schema 2。
+  if (familyRows === 0 && bucketRows === 0) return hasFamilyLayout(dataDir) ? 'family' : 'legacy'
+  if (familyRows > 0 && familyRows >= bucketRows) return 'family'
+  if (bucketRows > 0) return 'legacy'
+  if (familyRows > 0) return 'family'
+  return 'legacy'
+}
+
+function countBucketRows(dataDir) {
+  let total = 0
+  let names = []
+  try { names = fs.readdirSync(bucketsPath(dataDir)).filter((name) => name.endsWith('.jsonl')) } catch { return 0 }
+  for (const name of names) {
+    try { total += fs.readFileSync(path.join(bucketsPath(dataDir), name), 'utf8').split('\n').filter((line) => line.trim() !== '').length } catch { /* 读不到不计 */ }
+  }
+  return total
+}
+
+function countFamilyRows(dataDir) {
+  let total = 0
+  const root = path.join(String(dataDir || ''), LIBRARY_DIR)
+  let types = []
+  try { types = fs.readdirSync(root) } catch { return 0 }
+  for (const typeId of types) {
+    let names = []
+    try { names = fs.readdirSync(path.join(root, typeId)).filter((name) => name.endsWith('.jsonl')) } catch { names = [] }
+    for (const name of names) {
+      try { total += fs.readFileSync(path.join(root, typeId, name), 'utf8').split('\n').filter((line) => line.trim() !== '').length } catch { /* 读不到不计 */ }
+    }
+  }
+  return total
+}
 /** 分族重建前的声明核对：文件缺失/行数少于 manifest 声明即报错，拒绝把丢行写回。 */
 export function assertFamilyBucketsIntact(dataDir, buckets) {
   if (!Array.isArray(buckets)) return

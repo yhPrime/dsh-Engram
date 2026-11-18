@@ -81,6 +81,8 @@ import {
   FAMILY_LAYOUT,
   FAMILY_SCHEMA,
   hasFamilyLayout,
+  assertFamilyIndexesIntact,
+  resolveLayout,
   normalizeCold,
   assertFamilyBucketsIntact,
   readFamilyRecords,
@@ -447,23 +449,36 @@ export function rebuildManifest(dataDir, options = {}) {
   // D3（2026-11-12）：旧 manifest 可解析时先核对它的声明——声明 count>0 的分片被清空/截断，
   // 重建会把「少了几行」当成事实写进新 manifest，等于把事故抹平。宁可报错，不许静默丢行。
   // 0.27.0：分族布局从 library/ 重建；旧布局仍按 buckets/ 重建。
-  if (hasFamilyLayout(dataDir) && hasShardFiles(dataDir)) {
-    // R1 缺陷：分族重建必须像旧布局一样先核对旧 manifest 的声明，文件缺失/少行时报错，不能静默丢行。
-    assertFamilyBucketsIntact(dataDir, options.buckets)
+  // R2 修复：布局由 resolveLayout 判定（manifest.layout 优先；manifest 不可用时两套都在一律走旧 buckets）。
+  let rawManifest = null
+  try { rawManifest = readManifestFile(dataDir) } catch { rawManifest = null }
+  if (resolveLayout(dataDir, rawManifest) === 'family' && hasShardFiles(dataDir)) {
+    // R2 修复：没有旧 manifest（丢失/损坏）时，用各分类 _index.json 的声明做核对，截断/缺失一律报错。
+    if (Array.isArray(options.buckets) && options.buckets.length > 0) assertFamilyBucketsIntact(dataDir, options.buckets)
+    else assertFamilyIndexesIntact(dataDir)
     const scanFamily = readFamilyRecords(dataDir)
+    // R2 修复：同 id 副本去重后重写族文件（clean），并登记 duplicates，避免每次读都自愈重写 manifest。
+    const deduped = dedupeRecordsById(scanFamily.records)
+    const duplicates = scanFamily.records.length - deduped.length
     const typeNames = readFamilyTypeNames(dataDir)
-    const presentTypeIds = new Set(scanFamily.records.map((row) => String((row && row.typeId) || SYSTEM_TYPE.id)))
+    const presentTypeIds = new Set(deduped.map((row) => String((row && row.typeId) || SYSTEM_TYPE.id)))
     presentTypeIds.add(SYSTEM_TYPE.id)
     const previousTypeNames = new Map((Array.isArray(options.types) ? options.types : []).map((type) => [String(type && type.id), String(type && type.name || '')]))
+    // 名字来源优先级：_type.json → 旧 manifest.types → 行内 typeName → typeId（R2 缺陷：_type 丢失时不能退化）。
+    const rowTypeNames = new Map()
+    for (const row of deduped) {
+      const id = String((row && row.typeId) || '')
+      const name = String((row && row.typeName) || '')
+      if (id !== '' && name !== '' && !rowTypeNames.has(id)) rowTypeNames.set(id, name)
+    }
     const restoredTypes = [...presentTypeIds].map((id) => ({
       id,
-      name: id === SYSTEM_TYPE.id ? SYSTEM_TYPE.name : (typeNames.get(id) || previousTypeNames.get(id) || id),
+      name: id === SYSTEM_TYPE.id ? SYSTEM_TYPE.name : (typeNames.get(id) || previousTypeNames.get(id) || rowTypeNames.get(id) || id),
     }))
-    const storeFamily = normalizeStore({ version: Number(options.version) || 1, types: restoredTypes, experiences: scanFamily.records })
+    const storeFamily = normalizeStore({ version: Number(options.version) || 1, types: restoredTypes, experiences: deduped })
     ensureClusters(storeFamily)
-    const previousFamily = { cold: normalizeCold(options.cold) }
-    const manifestFamily = buildManifest(storeFamily, scanFamily.entries, previousFamily, { layout: FAMILY_LAYOUT, schema: FAMILY_SCHEMA })
-    writeManifest(dataDir, manifestFamily)
+    // 用 writeFamilyShards 重写：数据、_index.json、manifest 一次收口（schema 3 + layout family）。
+    const manifestFamily = writeFamilyShards(dataDir, storeFamily, null, duplicates > 0 ? { duplicates } : {})
     clearHintCache(dataDir)
     return manifestFamily
   }
@@ -855,7 +870,9 @@ export function withStoreLock(dataDir, fn, options = {}) {
       acquired = true
       break
     } catch (error) {
-      if (error && error.code !== 'EEXIST') throw error
+      // Windows 并发时锁目录处于删除/创建中间态会返回 EPERM/EACCES（R2 缺陷）：按竞争重试。
+      const retryable = error && (error.code === 'EEXIST' || error.code === 'EPERM' || error.code === 'EACCES')
+      if (!retryable) throw error
     }
     if (lockIsStale(lockDir)) {
       removeLockDir(lockDir)
@@ -956,7 +973,8 @@ export function writeStore(dataDir, store, options = {}) {
   const shardInput = { version: payload.version, types: payload.types, experiences: payload.experiences }
   ensureClusters(shardInput)
   // 0.27.0：布局由 manifest.layout 决定；首次迁移由 options.layout='family' 显式指定。
-  const layoutFamily = (manifest !== null && manifest.layout === FAMILY_LAYOUT) || options.layout === FAMILY_LAYOUT
+  // R2 缺陷：manifest 丢失/损坏时布局判定不能只看 options；已有 library/ 目录就沿用分族布局（空库也一样）。
+  const layoutFamily = (manifest !== null && manifest.layout === FAMILY_LAYOUT) || options.layout === FAMILY_LAYOUT || (manifest === null && resolveLayout(dataDir, null) === 'family')
   let next = layoutFamily ? writeFamilyShards(dataDir, shardInput, manifest) : writeShards(dataDir, shardInput, manifest)
   // P2 容量治理（§4.4 / D4；§7.10 安全阀）：单桶 > 2 MiB、热档总字节 > 32 MiB、可见条数 > N_MAX 时，
   // 压缩当前最大的分片。压缩只动分片与冷档，manifest 在这里统一写一次（先数据后索引）。
