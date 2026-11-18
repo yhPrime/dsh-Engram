@@ -226,7 +226,7 @@ function countLockRemovals(lockDir, fn) {
  * 一、哈希 / 字节核对边界
  * ════════════════════════════════════════════════════════════════════════ */
 
-test.skip('[待修] R6-H01 [缺陷] manifest 有效 + 同 count 同字节篡改：读路径不核对 _index.hash，静默返回篡改内容', () => {
+test('R6-H01 [缺陷] manifest 有效 + 同 count 同字节篡改：读路径不核对 _index.hash，静默返回篡改内容', () => {
   const dir = tempDir('hash-same-byte')
   try {
     writeStore(dir, makeStore([row('a1', 'f'), row('a2', 'f')]), { layout: FAMILY_LAYOUT })
@@ -272,7 +272,7 @@ test.skip('[待修] R6-H01 [缺陷] manifest 有效 + 同 count 同字节篡改�
   }
 })
 
-test.skip('[待修] R6-H02 [缺陷] manifest 有效 + 同 count 变字节篡改：自愈只核 count，把篡改写回 _index/manifest', () => {
+test('R6-H02 [缺陷] manifest 有效 + 同 count 变字节篡改：自愈只核 count，把篡改写回 _index/manifest', () => {
   const dir = tempDir('hash-longer')
   try {
     writeStore(dir, makeStore([row('a1', 'f'), row('a2', 'f')]), { layout: FAMILY_LAYOUT })

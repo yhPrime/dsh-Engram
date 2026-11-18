@@ -252,7 +252,7 @@ function sameByteRow(text, patch) {
   throw new Error(`无法构造与原文等字节（${targetBytes}）的替换行`)
 }
 
-test.skip('[待修] B1 族文件被链接替换/等长改写：读不得静默接受替换内容（原行不得无声消失）', (t) => {
+test('B1 族文件被链接替换/等长改写：读不得静默接受替换内容（原行不得无声消失）', (t) => {
   const problems = []
   const linkedDir = makeFamilyStore()
   const swappedDir = makeFamilyStore()

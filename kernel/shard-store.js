@@ -2623,6 +2623,8 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
   for (const typeId of typeIds) {
     const typeDir = familyDirOf(dir, typeId)
     const keep = keepByType.get(typeId) || new Set()
+    // R6 缺陷：Windows 上目录名大小写等价，按 typeId 键可能对不上；任何本次写出的族文件都不许删。
+    const globalKeep = new Set([...keepByType.values()].flatMap((set) => [...set].map((name) => name.toLowerCase())))
     let names = []
     try { names = fs.readdirSync(typeDir) } catch { names = [] }
     for (const name of names) {
