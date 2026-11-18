@@ -247,3 +247,18 @@ test('intentOfTurn: 只有宿主提醒时不硬凑上一条（返回空 → 不�
   ]
   assert.equal(intentOfTurn(events, 2), '')
 })
+test('autoTagsOf：命令正文里的标签字面量不当对象/动作标签（0.24.1 回归）', () => {
+  // 0.24.0 的原始事故：改回填脚本的命令里带着 `tags: ['课件', '编写']` 字面量，
+  // 于是「推送发布安装」被安上了对象「课件」和动作「编写」。
+  const tags = autoTagsOf({
+    intent: '推送发布安装',
+    process: '改 RELEASES.md → 跑 git push origin main',
+    artifacts: ['C:\\ws\\RELEASES.md'],
+    cwd: 'C:\\Users\\yh\\WorkDeepSeek\\插件',
+    tools: [
+      { name: 'pwsh', args: { command: "$t = $t.Replace(\"tags: ['课件', '编写']\", 'x')" } },
+      { name: 'pwsh', args: { command: 'git commit -m x; git push origin main' } },
+    ],
+  })
+  assert.deepEqual(tags, ['DSH插件', '推送', '提交'], '命令里的「课件/编写」字面量不该进标签')
+})
