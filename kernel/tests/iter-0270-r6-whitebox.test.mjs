@@ -421,7 +421,7 @@ test('R6-H05 [缺陷] 族文件扩展名大小写变化：scanFamilyShards 只�
   }
 })
 
-test.skip('[待修] R6-H06 [缺陷] 分类目录仅大小写改名：readStore 抛「分片丢失」前先把族文件删了（数据丢失）', () => {
+test('R6-H06 [缺陷] 分类目录仅大小写改名：readStore 抛「分片丢失」前先把族文件删了（数据丢失）', () => {
   const dir = tempDir('case-type-dir')
   try {
     writeStore(dir, makeStore([row('a1', 'f'), row('a2', 'f')]), { layout: FAMILY_LAYOUT })
@@ -450,7 +450,7 @@ test.skip('[待修] R6-H06 [缺陷] 分类目录仅大小写改名：readStore �
   }
 })
 
-test.skip('[待修] R6-H07 [缺陷] _index.hash 缺失时同 count 篡改：bytes 不兜底，重建把篡改写回新声明', () => {
+test('R6-H07 [缺陷] _index.hash 缺失时同 count 篡改：bytes 不兜底，重建把篡改写回新声明', () => {
   const dir = tempDir('index-no-hash')
   try {
     writeStore(dir, makeStore([row('a1', 'f'), row('a2', 'f')]), { layout: FAMILY_LAYOUT })
@@ -605,7 +605,7 @@ test('R6-B03 纯空白重排：哈希按解析后的行核对，manifest 有效�
   }
 })
 
-test.skip('[待修] R6-B04 换序不改内容：manifest 缺失时按顺序敏感 hash 拒绝；manifest 有效时同字节穿过（边界）', () => {
+test('R6-B04 换序不改内容：manifest 有效/缺失都按 hash 拒绝（数据安全优先口径，2026-11-19 拍板）', () => {
   // 缺 manifest：顺序变了 → hash 不符 → 拒绝且零写
   const missingDir = tempDir('reorder-no-manifest')
   try {
@@ -629,7 +629,7 @@ test.skip('[待修] R6-B04 换序不改内容：manifest 缺失时按顺序敏�
     cleanup(missingDir)
   }
 
-  // manifest 有效：同字节换序不触发自愈，读回同一集合（边界：manifest 读路径只看字节）
+  // manifest 有效：hash 是顺序敏感的，换序同样按「内容与声明不一致」拒绝（与 H01 同口径，数据安全优先）。
   const validDir = tempDir('reorder-valid-manifest')
   try {
     writeStore(validDir, makeStore([row('a1', 'f'), row('a2', 'f')]), { layout: FAMILY_LAYOUT })
@@ -639,9 +639,9 @@ test.skip('[待修] R6-B04 换序不改内容：manifest 缺失时按顺序敏�
     const manifestFile = path.join(validDir, 'manifest.json')
     const manifestBefore = fs.readFileSync(manifestFile, 'utf8')
     const read = tryReadStore(validDir)
-    assert.equal(read.error, null, `同字节换序不应阻断读：${read.error && read.error.message}`)
-    assert.deepEqual(read.ids.slice().sort(), ['a1', 'a2'], '换序不得丢行/变 id')
-    assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '同字节换序不触发 manifest 重写（读路径只看 bytes）')
+    assert.ok(read.error !== null, '同字节换序也必须按 hash 拒绝（口径与 H01 一致：宁可拒绝，不静默接受改写）')
+    assert.match(String(read.error.message), /hash|哈希|不一致|损坏/u)
+    assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '拒绝时不得改写 manifest')
   } finally {
     cleanup(validDir)
   }
@@ -909,7 +909,7 @@ test('R6-C02 created 口径：非空分类不带 created；声明空分类带 cr
   }
 })
 
-test.skip('[待修] R6-C03 [缺陷] 局部写给未触及的非空分类补 created 空索引：total/families 与磁盘行数不符', () => {
+test('R6-C03 [缺陷] 局部写给未触及的非空分类补 created 空索引：total/families 与磁盘行数不符', () => {
   const problems = []
   // 变体 A：非空分类的 _index.json 丢失，局部写另一分类
   const dirA = tempDir('created-partial-index')

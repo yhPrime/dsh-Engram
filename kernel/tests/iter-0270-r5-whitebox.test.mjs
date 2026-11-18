@@ -654,7 +654,8 @@ test('R5-E05 created 空分类长出第一行再清空：族清单刷新、目�
     assert.equal(grownIndex.families.length, 1, '长出第一行后 _index 必须登记真实族')
     assert.equal(grownIndex.families[0].family, '推送')
     assert.equal(grownIndex.families[0].count, 1)
-    assert.equal(grownIndex.created, true, '历史 created 标记原样保留（清扫不据此豁免，见 R4-C04）')
+    // 0.27 终口径（R7-C01）：非空分类不写 created；清空后再回到空分类时才恢复 created:true。
+    assert.equal(grownIndex.created, undefined, '非空分类不得保留 created 标记（索引不随历史漂移）')
     assert.equal(grown.buckets.length, 1)
     assert.deepEqual(readStore(dir).experiences.map((row) => row.id), ['a1'], '第一行必须可读')
 

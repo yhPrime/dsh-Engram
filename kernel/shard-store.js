@@ -627,6 +627,7 @@ export function hasShardFiles(dataDir) {
   } catch { /* 不存在 */ }
   try {
     for (const typeId of fs.readdirSync(library)) {
+      if (typeId.startsWith('.')) continue
       // 0 行但有分类目录（含 created 空分类）也算有分族布局——否则 manifest 丢了不会进入重建。
       return true
     }
@@ -810,6 +811,8 @@ function familyShardsMismatch(dataDir, manifest) {
   for (const [rel, entry] of declared) {
     const found = actual.get(rel)
     if (found === undefined) return true
+    // R7-C2：桶登记的 typeId 必须与文件所在分类一致。
+    if (String(entry.typeId || '') !== '' && String(found.typeId || '') !== '' && String(entry.typeId).toLowerCase() !== String(found.typeId).toLowerCase()) return true
     if (Number(entry.bytes) !== found.bytes) return true
     // R6 缺陷：同字节数的内容篡改只能靠 hash 发现。
     if (typeof entry.hash === 'string' && entry.hash !== '' && typeof found.hash === 'string' && found.hash !== entry.hash) return true
@@ -1665,6 +1668,8 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     if (rel !== '') previousByName.set(rel, bucket)
   }
   const untouched = manifest.buckets.filter((bucket) => !touched.includes(String(bucket.typeId)))
+  // R7-C2：未触及桶登记的文件一律保护，局部写不得删除别的分类声明的文件。
+  const protectedOtherFiles = new Set(untouched.map((bucket) => path.basename(String(bucket && bucket.file || ''))))
   const keepByType = new Map()
   const written = []
   const typeNames = new Map((Array.isArray(payload.types) ? payload.types : manifest.types).map((type) => [String(type && type.id), String(type && type.name || '')]))
@@ -1711,7 +1716,7 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     let names = []
     try { names = fs.readdirSync(typeDir) } catch { names = [] }
     for (const name of names) {
-      if (!name.endsWith('.jsonl') || keep.has(name)) continue
+      if (!name.toLowerCase().endsWith('.jsonl') || keep.has(name) || protectedOtherFiles.has(name)) continue
       try { fs.unlinkSync(path.join(typeDir, name)) } catch { /* 已不在 */ }
     }
     cleanupStaleTemps(typeDir)
@@ -1725,11 +1730,29 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     if (typeId === '' || typeId === 'ty_other') continue
     const typeDirNow = familyDirOf(dir, typeId)
     if (fs.existsSync(path.join(typeDirNow, '_type.json')) && fs.existsSync(path.join(typeDirNow, '_index.json'))) continue
-    // 未触及但仍有族文件的分类不能补空索引（R6 缺陷：会把 total/families 写成 0，与磁盘不符）。
-    try {
-      const hasFamilyFiles = fs.readdirSync(typeDirNow).some((name) => name.toLowerCase().endsWith('.jsonl'))
-      if (hasFamilyFiles) continue
-    } catch { /* 目录不存在：按空分类补建 */ }
+    // 未触及但仍有族文件的分类：按磁盘文件重建它的 _index（不能补成空档案柜，也不能只跳过）。
+    let familyFileNames = []
+    try { familyFileNames = fs.readdirSync(typeDirNow).filter((name) => name.toLowerCase().endsWith('.jsonl')) } catch { familyFileNames = [] }
+    if (familyFileNames.length > 0) {
+      const typeDirName = path.basename(typeDirNow)
+      const entriesOfType = []
+      for (const name of familyFileNames) {
+        try {
+          const rows = readBucketRows(path.join(typeDirNow, name), `${LIBRARY_DIR}/${typeDirName}/${name}`) || []
+          const text = bucketTextOf(rows)
+          entriesOfType.push({
+            file: `${LIBRARY_DIR}/${typeDirName}/${name}`,
+            family: familyNameFromFile(name),
+            count: rows.length,
+            bytes: Buffer.byteLength(text, 'utf8'),
+            latestTs: latestTsOf(rows),
+            hash: contentHash(text),
+          })
+        } catch { /* 损坏文件交给读路径报错 */ }
+      }
+      if (entriesOfType.length > 0) writeFamilyIndexes(dir, typeId, String(type && type.name || ''), entriesOfType, false)
+      continue
+    }
     markFamilyTypeCreated(dir, typeId, String(type && type.name || ''))
   }
 
@@ -2552,9 +2575,9 @@ function writeFamilyIndexes(dataDir, typeId, typeName, entries, created = false)
   const families = entries.map((entry) => ({ file: entry.file, family: entry.family, count: entry.count, bytes: entry.bytes, latestTs: entry.latestTs, hash: entry.hash }))
   const unfiled = entries.filter((entry) => entry.family === UNFILED_FAMILY).reduce((sum, entry) => sum + entry.count, 0)
   const total = entries.reduce((sum, entry) => sum + entry.count, 0)
-  // 空分类（没有任何族文件）一律带 created:true：重建/清理时据此保留「档案柜」；有行的分类不写该标记。
+  // 空分类（没有任何族文件）带 created:true；一旦拿到行就撤掉该标记（R7-C01：索引不随历史漂移）。
   const isEmptyType = families.length === 0
-  writeFileAtomic(path.join(dir, '_index.json'), `${JSON.stringify({ typeId, families, unfiled, total, ...(created === true || isEmptyType ? { created: true } : {}) }, null, 2)}\n`)
+  writeFileAtomic(path.join(dir, '_index.json'), `${JSON.stringify({ typeId, families, unfiled, total, ...(isEmptyType ? { created: true } : {}) }, null, 2)}\n`)
 }
 
 /**
@@ -2620,46 +2643,71 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
       if (typeId !== '') typeIds.add(typeId)
     }
   }
-  for (const typeId of typeIds) {
-    const typeDir = familyDirOf(dir, typeId)
-    const keep = keepByType.get(typeId) || new Set()
-    // R6 缺陷：Windows 上目录名大小写等价，按 typeId 键可能对不上；任何本次写出的族文件都不许删。
-    const globalKeep = new Set([...keepByType.values()].flatMap((set) => [...set].map((name) => name.toLowerCase())))
+  // 物理目录映射（Windows 大小写不敏感：`TY_A` 与 `ty_a` 是同一个目录）：
+  // 先按磁盘上的真实名字解析每个 typeId 的目录，再逐个目录用**自己的** keep 清理——
+  // 不能用全局 keep 并集（R7-G02：会把别的分类的同名族文件留成幽灵，读自愈后行复活）。
+  const libraryRoot = path.join(dir, LIBRARY_DIR)
+  let rootDirs = []
+  try { rootDirs = fs.readdirSync(libraryRoot).filter((name) => !name.startsWith('.')) } catch { rootDirs = [] }
+  const physicalByLower = new Map(rootDirs.map((name) => [name.toLowerCase(), name]))
+  const actualDirOf = (typeId) => physicalByLower.get(safeTypeDirName(typeId).toLowerCase()) || safeTypeDirName(typeId)
+  // typeId 大小写归一：声明类型里有同一个 id（忽略大小写）时以声明为准，
+  // 避免扫描目录名（TY_A）与 store.typeId（ty_a）被当成两个分类互相删文件。
+  const declaredByLower = new Map([...knownTypeIds].map((id) => [String(id).toLowerCase(), String(id)]))
+  const canonicalTypeIds = new Set([...typeIds].map((id) => declaredByLower.get(String(id).toLowerCase()) || id))
+  for (const typeId of canonicalTypeIds) {
+    const dirName = actualDirOf(typeId)
+    const canonical = safeTypeDirName(typeId)
+    // Windows 大小写不敏感、但部分目录开启了 case-sensitive：把物理目录名规范成 canonical，
+    // 否则后续以 canonical 路径读写会 ENOENT（R6-H06）。
+    if (dirName !== canonical) {
+      try { fs.renameSync(path.join(libraryRoot, dirName), path.join(libraryRoot, canonical)) } catch { /* 改不动就按原名用 */ }
+    }
+    const typeDir = path.join(libraryRoot, canonical)
+    const keepByPhysical = new Map()
+    for (const [key, set] of keepByType) {
+      const physical = safeTypeDirName(key).toLowerCase()
+      if (!keepByPhysical.has(physical)) keepByPhysical.set(physical, new Set())
+      for (const name of set) keepByPhysical.get(physical).add(name.toLowerCase())
+    }
+    const directKeep = keepByType.get(typeId) || [...keepByType.entries()].find(([key]) => key.toLowerCase() === typeId.toLowerCase())?.[1]
+    const keepLower = directKeep !== undefined ? new Set([...directKeep].map((name) => name.toLowerCase())) : (keepByPhysical.get(safeTypeDirName(typeId).toLowerCase()) || new Set())
     let names = []
     try { names = fs.readdirSync(typeDir) } catch { names = [] }
     for (const name of names) {
       if (!name.toLowerCase().endsWith('.jsonl')) continue
-      if (keep.has(name)) continue
+      if (keepLower.has(name.toLowerCase())) continue
       try { fs.unlinkSync(path.join(typeDir, name)) } catch { /* 删不掉不影响本次写 */ }
     }
     cleanupStaleTemps(typeDir)
-    const typeEntries = entries.filter((entry) => entry.typeId === typeId)
+    const typeEntries = entries.filter((entry) => String(entry.typeId).toLowerCase() === typeId.toLowerCase())
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
-    // 分类=档案柜（终口径）：types 里声明的分类即使 0 行也保留目录与 _type/_index（created 标记原样保留）。
+    // 分类=档案柜（终口径）：types 里声明的分类即使 0 行也保留目录与 _type/_index。
     if (typeEntries.length === 0 && knownTypeIds.has(typeId)) { writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', [], createdBefore); continue }
 
 
     if (typeEntries.length === 0) {
       // R1 低危残留：类型被删/合并后目录空壳（_type.json/_index.json）应一并清掉；
       // 只删 library 下的分类目录，路径已由 familyDirOf 限定。
-      if (typeDir.startsWith(path.join(dir, LIBRARY_DIR) + path.sep)) {
+      if (typeDir.startsWith(libraryRoot + path.sep)) {
         try { fs.rmSync(typeDir, { recursive: true, force: true }) } catch { /* 删不掉不影响本次写 */ }
       }
       continue
     }
     writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', typeEntries, createdBefore)
   }
-  // R3 缺陷：全量写以当前 store 为准，清扫不属于本次结果的分类目录（幽灵目录/去重后变空的目录），
-  // 保留显式创建的空分类（_index.created === true）。
-  let rootDirs = []
-  try { rootDirs = fs.readdirSync(path.join(dir, LIBRARY_DIR)) } catch { rootDirs = [] }
-  // typeIds 是原始 typeId（可能含 / .），目录名是清洗后的；按目录名比较，别把刚写的目录当幽灵删掉。
-  const typeDirNames = new Set([...typeIds].map((typeId) => safeTypeDirName(typeId).toLowerCase()))
-  for (const typeId of rootDirs) {
-    // 目录名不在 typeDirNames 里 = 类型已被删除/合并（或纯幽灵目录）：整目录移走。
-    // 仍声明的空分类已进 typeIds，前面的循环会刷新其 _index（并清掉陈旧族文件）。
-    if (typeDirNames.has(typeId.toLowerCase())) continue
-    removeFamilyTypeDir(dir, typeId)
+  // R3 缺陷：全量写以当前 store 为准，清扫不属于本次结果的分类目录（幽灵目录/去重后变空的目录）。
+  // 隐藏目录（.git/.locks/.trash 等）不是分类，跳过（R7-D1：不能把它们当族文件读，也不能删）。
+  const typeDirNames = new Set([...canonicalTypeIds].map((typeId) => safeTypeDirName(typeId).toLowerCase()))
+  for (const name of rootDirs) {
+    if (name.startsWith('.')) continue
+    if (typeDirNames.has(name.toLowerCase())) continue
+    // 非分类目录（没有 _type/_index）是用户自己的目录，不读也不删（R7-D1）。
+    const foreignDir = path.join(libraryRoot, name)
+    let isClassDir = false
+    try { isClassDir = fs.existsSync(path.join(foreignDir, '_index.json')) || fs.existsSync(path.join(foreignDir, '_type.json')) } catch { isClassDir = false }
+    if (!isClassDir && !/^ty_/i.test(name)) continue
+    removeFamilyTypeDir(dir, name)
   }
   // R4 缺陷 20：manifest.types 与磁盘保持一致——无行且无目录的类型不再写进 manifest。
   const manifestStore = {
@@ -2718,7 +2766,13 @@ export function scanFamilyShards(dataDir) {
   let names = []
   try { names = fs.readdirSync(root) } catch { return entries }
   for (const typeId of names) {
+    if (typeId.startsWith('.')) continue
     const typeDir = path.join(root, typeId)
+    // R7-D1：只有带 _type.json 或 _index.json 的目录才是分类目录；用户自己放的其他目录不是经验。
+    let hasMeta = false
+    try { hasMeta = fs.existsSync(path.join(typeDir, '_index.json')) || fs.existsSync(path.join(typeDir, '_type.json')) } catch { hasMeta = false }
+    // 有元数据，或目录名像分类 id（ty_*，兼容外部直接摆放的族文件/旧测试夹具）。
+    if (!hasMeta && !/^ty_/i.test(typeId)) continue
     let files = []
     try { files = fs.readdirSync(typeDir) } catch { files = [] }
     const indexMap = familyIndexMap(typeDir)
@@ -2770,6 +2824,7 @@ export function scanFamilyTypeDirs(dataDir) {
   let types = []
   try { types = fs.readdirSync(root) } catch { return out }
   for (const typeId of types) {
+    if (typeId.startsWith('.')) continue
     // 只认「显式创建的空分类」（_index.json 带 created:true）：幽灵 _type.json 不建类（R2-17）。
     // 有 _index.json 就认为这是一个合法的分类目录（空分类或曾有行）；只有 _type.json 的幽灵目录不建类。
     if (!fs.existsSync(path.join(root, typeId, '_index.json'))) continue
@@ -2792,6 +2847,7 @@ export function readFamilyTypeNames(dataDir) {
   let types = []
   try { types = fs.readdirSync(root) } catch { return names }
   for (const typeId of types) {
+    if (typeId.startsWith('.')) continue
     try {
       const meta = JSON.parse(fs.readFileSync(path.join(root, typeId, '_type.json'), 'utf8'))
       if (typeof meta.name === 'string' && meta.name !== '') names.set(String(meta.typeId || typeId), meta.name)
@@ -2809,6 +2865,7 @@ export function assertFamilyIndexesIntact(dataDir) {
   let types = []
   try { types = fs.readdirSync(root) } catch { return }
   for (const typeId of types) {
+    if (typeId.startsWith('.')) continue
     const typeDir = path.join(root, typeId)
     let parsed = null
     try { parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')) } catch { continue }
@@ -2822,10 +2879,14 @@ export function assertFamilyIndexesIntact(dataDir) {
       const rows = readBucketRows(resolveBucketPath(dir, rel), rel)
       const actual = rows === null ? 0 : rows.length
       if (actual < declared) throw new Error(`经验库分族文件损坏：${rel} 索引声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
-      // R5 缺陷：行数相同但内容被篡改（bytes/hash 不符）也要拒绝，不能把声明静默改写。
-      if (actual === declared && typeof item.hash === 'string' && item.hash !== '') {
+      // R5/R6 缺陷：行数相同但内容被篡改（hash 不符）；hash 缺失时用 bytes 兜底。
+      if (actual === declared) {
         const text = rows === null ? '' : bucketTextOf(rows)
-        if (contentHash(text) !== item.hash) throw new Error(`经验库分族文件损坏：${rel} 内容与 _index 声明不一致（hash 不符，拒绝用被改写的快照重建 manifest）`)
+        if (typeof item.hash === 'string' && item.hash !== '') {
+          if (contentHash(text) !== item.hash) throw new Error(`经验库分族文件损坏：${rel} 内容与 _index 声明不一致（hash 不符，拒绝用被改写的快照重建 manifest）`)
+        } else if (Number(item.bytes) > 0 && Buffer.byteLength(text, 'utf8') !== Number(item.bytes)) {
+          throw new Error(`经验库分族文件损坏：${rel} 内容与 _index 声明不一致（bytes 不符，拒绝用被改写的快照重建 manifest）`)
+        }
       }
     }
   }
@@ -2876,11 +2937,11 @@ function countFamilyDeclaredRows(dataDir) {
   let seen = false
   let total = 0
   for (const typeId of types) {
+    if (typeId.startsWith('.')) continue
     const typeDir = path.join(root, typeId)
     let parsed = null
     try { parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')) } catch { parsed = null }
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) continue
-    if (parsed !== null) {
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
       seen = true
       for (const item of Array.isArray(parsed.families) ? parsed.families : []) total += Number(item.count) || 0
       continue
@@ -2912,8 +2973,9 @@ function countFamilyRows(dataDir) {
   let types = []
   try { types = fs.readdirSync(root) } catch { return 0 }
   for (const typeId of types) {
+    if (typeId.startsWith('.')) continue
     let names = []
-    try { names = fs.readdirSync(path.join(root, typeId)).filter((name) => name.endsWith('.jsonl')) } catch { names = [] }
+    try { names = fs.readdirSync(path.join(root, typeId)).filter((name) => name.toLowerCase().endsWith('.jsonl')) } catch { names = [] }
     for (const name of names) {
       try { total += fs.readFileSync(path.join(root, typeId, name), 'utf8').split('\n').filter((line) => line.trim() !== '').length } catch { /* 读不到不计 */ }
     }
@@ -2934,8 +2996,8 @@ export function assertFamilyBucketsIntact(dataDir, buckets) {
     if (actual < declared) {
       throw new Error(`经验库分族文件损坏：${label} 声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
     }
-    // R6 缺陷：同 count 的内容篡改/替换（hash 不符）；崩溃自愈由调用方用 _index 复核后放行。
-    if (typeof bucket.hash === 'string' && bucket.hash !== '' && rows !== null) {
+    // R6 缺陷：同 count 的内容篡改/替换（hash 不符）；增长（外部追加行）按自愈放行（R2 口径）。
+    if (actual === declared && typeof bucket.hash === 'string' && bucket.hash !== '' && rows !== null) {
       const text = bucketTextOf(rows)
       if (contentHash(text) !== bucket.hash) throw new Error(`经验库分族文件内容与 manifest 声明不一致：${label}（hash 不符，拒绝把替换/篡改内容当经验返回）`)
     }

@@ -489,7 +489,18 @@ export function rebuildManifest(dataDir, options = {}) {
                 return (Array.isArray(parsed.families) ? parsed.families : []).some((item) => path.basename(String(item.file || '')) === path.basename(rel))
               } catch { return false }
             }
-            if (missing.some((bucket) => !declaredByIndex(String(bucket.file || '')))) throw manifestError
+            // R7 缺陷：_index 已提交、manifest 未写的「合法缩族」（某族被整体搬空）不能当数据丢失。
+            // 只有「_index 仍声明该文件」或「该分类没有可核对的 _index」才拒绝。
+            const typeIndexUsable = (rel) => {
+              const typeId = path.basename(path.dirname(rel))
+              return fs.existsSync(path.join(dataDir, 'library', typeId, '_index.json'))
+            }
+            const uncommitted = missing.filter((bucket) => {
+              const rel = String(bucket.file || '')
+              if (declaredByIndex(rel)) return true
+              return !typeIndexUsable(rel)
+            })
+            if (uncommitted.length > 0) throw manifestError
             try {
               assertFamilyIndexesIntact(dataDir)
             } catch {
