@@ -5375,6 +5375,25 @@ window.__ModuleLoader__.load({
             h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, String(selection.id || '').replace(/^(exp|skill|type|suite):/, '')))))
     }
 
+    // 0.25.0 P0：影子判据只读卡片（数据来自 usage.shadow，不写盘、不改召回）。
+    function ShadowP0Card() {
+      const report = useLoad(useCallback(() => request('/shadow-report'), []))
+      if (report.error) return null
+      const d = report.data || {}
+      const pct = (value) => (typeof value === 'number' ? `${Math.round(value * 100)}%` : '—')
+      const coverage = d.coverage && typeof d.coverage === 'object' ? d.coverage : {}
+      return h('div', { className: 'eng-card eng-detail' },
+        h('h3', { className: 'eng-detail-title' }, '标签进查询 · P0 影子判据'),
+        h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '只读：数据来自现有 usage.shadow，不改召回。判据：样本 ≥20 次且 ≥2 周、重合比例 ≥0.6、覆盖率 ≥80%。'),
+        h('dl', { className: 'eng-kv' },
+          h('dt', null, '样本'), h('dd', null, String(d.samples === undefined ? 0 : d.samples)),
+          h('dt', null, '重合（Top5）'), h('dd', null, `${d.overlapMedian === null || d.overlapMedian === undefined ? '—' : d.overlapMedian} 条 / ${pct(d.overlapRatio)}`),
+          h('dt', null, '标签命中率'), h('dd', null, pct(d.tagHitRate)),
+          h('dt', null, '标签可用率'), h('dd', null, pct(d.tagReadyRate)),
+          h('dt', null, '标签覆盖率'), h('dd', null, `${pct(coverage.ratio)}（${coverage.objectAction || 0}/${coverage.visible || 0}）`)),
+        d.storeError ? h('div', { className: 'eng-muted', style: { marginTop: 8 } }, `库读取失败：${d.storeError}`) : null)
+    }
+
     function Settings(props) {
       const settings = useLoad(useCallback(() => request('/settings'), []))
       useRefreshEvent(settings.reload)
@@ -5924,7 +5943,8 @@ window.__ModuleLoader__.load({
           h('h3', { className: 'eng-detail-title' }, '内核参数'),
           h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '关系图主题/配色/旋转/泛光/浮尘都在「界面与关系图」里切换；内核算力参数保存后动态生效。'),
           h('div', { className: 'eng-form-grid' }, renderFields(spec.config, configDraft, setConfigDraft)),
-          h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, '保存内核参数')))
+          h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, '保存内核参数'))),
+        h(ShadowP0Card)
         ] : null,
         section === 'maintenance' ? [
         h('div', { className: 'eng-card eng-detail' },

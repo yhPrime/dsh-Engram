@@ -180,14 +180,22 @@ export function shadowReport(dataDir) {
   }
   const rows = readUsage(dir, 5000)
   const overlaps = []
+  let overlapping = 0
   let tagRankSamples = 0
+  let tagReady = 0
   for (const row of Array.isArray(rows) ? rows : []) {
     const shadow = row && row.shadow
     if (shadow === null || typeof shadow !== 'object') continue
     // 只认 0–5 的真数字：null/''/false 以前会被 Number() 当 0（虚增样本、拉低中位数），越界值会把比例推出 0–1。
     const overlap = shadow.overlapAt5
-    if (typeof overlap === 'number' && Number.isFinite(overlap) && overlap >= 0 && overlap <= 5) overlaps.push(overlap)
-    if (shadow.tagRankApplied !== undefined) tagRankSamples += 1
+    if (typeof overlap === 'number' && Number.isFinite(overlap) && overlap >= 0 && overlap <= 5) {
+      overlaps.push(overlap)
+      if (overlap > 0) overlapping += 1
+    }
+    if (shadow.tagRankApplied !== undefined) {
+      tagRankSamples += 1
+      if (Array.isArray(shadow.tagRankApplied.queryTags) && shadow.tagRankApplied.queryTags.length > 0) tagReady += 1
+    }
   }
   const sorted = overlaps.slice().sort((left, right) => left - right)
   const overlapMedian = sorted.length === 0
@@ -217,6 +225,9 @@ export function shadowReport(dataDir) {
     overlapMedian,
     overlapRatio: overlapMedian === null ? null : round4(overlapMedian / 5),
     tagRankSamples,
+    // 标签命中率：标签排序与类型路由 Top5 有交集的样本占比；标签可用率：抽得出标签的 shadow 样本占比。
+    tagHitRate: overlaps.length === 0 ? null : round4(overlapping / overlaps.length),
+    tagReadyRate: tagRankSamples === 0 ? null : round4(tagReady / tagRankSamples),
     coverage,
     thresholds: { samples: 20, overlap: 0.6, coverage: 0.8 },
     ...(storeError === '' ? {} : { storeError }),
