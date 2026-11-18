@@ -286,6 +286,7 @@ await check('POST /graph-perf 落盘到 ~/.dsh/engram/graph-perf.jsonl，只收�
     p50: 8.2,
     p95: 11.4,
     frame: 9.1,
+    size: { width: 1180, height: 760, dpr: 1.25 },
     phases: { edges: 2.1, nodes: 4.3 },
     counts: { stroke: 120 },
     tier: 'high',
@@ -300,6 +301,8 @@ await check('POST /graph-perf 落盘到 ~/.dsh/engram/graph-perf.jsonl，只收�
   const last = JSON.parse(lines[lines.length - 1])
   assert.equal(last.nodes, 278)
   assert.equal(last.counts.stroke, 120)
+  assert.equal(last.size.width, 1180)
+  assert.equal(last.size.dpr, 1.25)
   assert.equal(last.secret, undefined, '不应落未知字段')
   assert.ok(String(last.at).includes('T'), '缺 at 时间戳')
   const wrong = await call(source, '/graph-perf', { method: 'GET' })

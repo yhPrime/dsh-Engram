@@ -796,6 +796,7 @@ function sanitizeGraphPerf(body) {
     p95: number(body.p95),
     frame: number(body.frame),
     tier: String(body.tier || '').slice(0, 16),
+    size: record(body.size, 4, 12),
     phases: record(body.phases, 8, 20),
     counts: record(body.counts, 20, 24),
   }

@@ -5137,6 +5137,7 @@ window.__ModuleLoader__.load({
             const sample = {
               nodes: store.nodes.size,
               edges: store.edges.size,
+              size: { width: Math.round(width), height: Math.round(height), dpr: Math.round(dpr * 100) / 100 },
               fps: Math.round(1000 / Math.max(1, total / Math.max(1, frameTimes.length))),
               p50: Math.round(p50 * 10) / 10,
               p95: Math.round(p95 * 10) / 10,
