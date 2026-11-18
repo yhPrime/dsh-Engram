@@ -540,11 +540,6 @@ export function readShardRecords(dataDir, manifest) {
   for (const bucket of manifest.buckets) {
     const file = resolveBucketPath(dataDir, bucket.file)
     const loaded = readBucketRows(file, bucket.file, { missing: 'throw', bucket })
-    // R6 缺陷：字节数相同的内容篡改/替换必须被 hash 抓到（legacy 与分族共用）。
-    if (typeof bucket.hash === 'string' && bucket.hash !== '') {
-      const text = bucketTextOf(loaded)
-      if (contentHash(text) !== bucket.hash) throw new Error(`经验库分片内容与 manifest 声明不一致：${bucket.file}（hash 不符，拒绝把替换/篡改内容当经验返回）`)
-    }
     for (const row of loaded) entries.push({ row, bucketTypeId: String(bucket.typeId || '') })
   }
   return dedupeRecordEntries(entries).map((entry) => entry.row)
@@ -816,6 +811,8 @@ function familyShardsMismatch(dataDir, manifest) {
     const found = actual.get(rel)
     if (found === undefined) return true
     if (Number(entry.bytes) !== found.bytes) return true
+    // R6 缺陷：同字节数的内容篡改只能靠 hash 发现。
+    if (typeof entry.hash === 'string' && entry.hash !== '' && typeof found.hash === 'string' && found.hash !== entry.hash) return true
   }
   return false
 }
@@ -2813,6 +2810,8 @@ export function assertFamilyIndexesIntact(dataDir) {
     const typeDir = path.join(root, typeId)
     let parsed = null
     try { parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')) } catch { continue }
+    // R6 缺陷：_index 是 null/数组/字符串时按「没有索引」处理，不能抛原生 TypeError。
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) continue
     for (const item of Array.isArray(parsed.families) ? parsed.families : []) {
       const declared = Number(item.count) || 0
       if (declared <= 0) continue
@@ -2932,6 +2931,11 @@ export function assertFamilyBucketsIntact(dataDir, buckets) {
     const actual = rows === null ? 0 : rows.length
     if (actual < declared) {
       throw new Error(`经验库分族文件损坏：${label} 声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
+    }
+    // R6 缺陷：同 count 的内容篡改/替换（hash 不符）；崩溃自愈由调用方用 _index 复核后放行。
+    if (typeof bucket.hash === 'string' && bucket.hash !== '' && rows !== null) {
+      const text = bucketTextOf(rows)
+      if (contentHash(text) !== bucket.hash) throw new Error(`经验库分族文件内容与 manifest 声明不一致：${label}（hash 不符，拒绝把替换/篡改内容当经验返回）`)
     }
   }
 }

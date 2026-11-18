@@ -335,7 +335,7 @@ test('C1 _index.json 变成数组/字符串：读与重建都不得受影响（m
   }
 })
 
-test.skip('[待修] C2 _index.json 变成 null：manifest 丢失后必须能重建（不得抛原生 TypeError）', () => {
+test('C2 _index.json 变成 null：manifest 丢失后必须能重建（不得抛原生 TypeError）', () => {
   const dir = makeFamilyStore()
   try {
     const index = path.join(dir, 'library', 'ty_dev', '_index.json')
