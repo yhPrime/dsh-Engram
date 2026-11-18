@@ -1713,6 +1713,16 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
     writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', written.filter((entry) => entry.typeId === typeId), createdBefore)
   }
+  // R5 缺陷：局部写也要维护「档案柜」——payload.types 里声明的空分类若目录缺失，补建目录与 created 索引。
+  const declaredTypes = Array.isArray(payload.types) ? payload.types : manifest.types
+  for (const type of (Array.isArray(declaredTypes) ? declaredTypes : [])) {
+    const typeId = String(type && type.id)
+    if (typeId === '' || typeId === 'ty_other') continue
+    const typeDirNow = familyDirOf(dir, typeId)
+    if (fs.existsSync(path.join(typeDirNow, '_type.json')) && fs.existsSync(path.join(typeDirNow, '_index.json'))) continue
+    markFamilyTypeCreated(dir, typeId, String(type && type.name || ''))
+  }
+
   // stats / recent / taskIndex 就地合并（与旧布局同口径）
   const computedByType = new Map()
   for (const typeId of touched) {
@@ -2798,6 +2808,11 @@ export function assertFamilyIndexesIntact(dataDir) {
       const rows = readBucketRows(resolveBucketPath(dir, rel), rel)
       const actual = rows === null ? 0 : rows.length
       if (actual < declared) throw new Error(`经验库分族文件损坏：${rel} 索引声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
+      // R5 缺陷：行数相同但内容被篡改（bytes/hash 不符）也要拒绝，不能把声明静默改写。
+      if (actual === declared && typeof item.hash === 'string' && item.hash !== '') {
+        const text = rows === null ? '' : bucketTextOf(rows)
+        if (contentHash(text) !== item.hash) throw new Error(`经验库分族文件损坏：${rel} 内容与 _index 声明不一致（hash 不符，拒绝用被改写的快照重建 manifest）`)
+      }
     }
   }
 }
@@ -2824,16 +2839,46 @@ export function familyLayoutPresent(dataDir) {
 export function resolveLayout(dataDir, manifest) {
   if (manifest !== null && manifest !== undefined && manifest.layout === FAMILY_LAYOUT) return 'family'
   if (manifest !== null && manifest !== undefined && typeof manifest.layout === 'string' && manifest.layout !== '') return 'legacy'
-  // manifest 不可用（丢失/损坏）时按「行数谁多信谁」：迁移完成后 library 行数 ≥ buckets；
-  // 半迁移（library 只有一部分）则 buckets 更多，仍走旧布局，避免把未迁完的新库当事实源。
-  const familyRows = countFamilyRows(dataDir)
+  // manifest 不可用（丢失/损坏）时：
+  //  - family 侧优先用 **_index 声明**的行数比较（族文件缺失时不能按现存文件把 library 判小，R5 缺陷）；
+  //  - 声明数 ≥ buckets 行数 → family（缺文件由 _index 核对去报错，不静默回退旧桶）；
+  //  - 声明数 < buckets（半迁移中途）→ legacy，保证旧桶完整可读；
+  //  - 只有空分类目录 → family。
+  const familyDeclared = countFamilyDeclaredRows(dataDir)
+  const familyRows = familyDeclared !== null ? familyDeclared : countFamilyRows(dataDir)
   const bucketRows = countBucketRows(dataDir)
-  // 空的分族库（只有目录、还没有行）也要保住 family 布局，否则写盘会退回 schema 2。
   if (familyRows === 0 && bucketRows === 0) return hasFamilyLayout(dataDir) ? 'family' : 'legacy'
   if (familyRows > 0 && familyRows >= bucketRows) return 'family'
   if (bucketRows > 0) return 'legacy'
   if (familyRows > 0) return 'family'
   return 'legacy'
+}
+
+/** 从各分类 `_index.json` 汇总声明行数；一个 _index 都没读到返回 null（退回按文件计数）。 */
+function countFamilyDeclaredRows(dataDir) {
+  const root = path.join(String(dataDir || ''), LIBRARY_DIR)
+  let types = []
+  try { types = fs.readdirSync(root) } catch { return null }
+  let seen = false
+  let total = 0
+  for (const typeId of types) {
+    const typeDir = path.join(root, typeId)
+    let parsed = null
+    try { parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')) } catch { parsed = null }
+    if (parsed !== null) {
+      seen = true
+      for (const item of Array.isArray(parsed.families) ? parsed.families : []) total += Number(item.count) || 0
+      continue
+    }
+    // 没有 _index 的目录：按族文件实际行数计（布局裁决不依赖索引，R4-L03）。
+    let names = []
+    try { names = fs.readdirSync(typeDir).filter((name) => name.endsWith('.jsonl')) } catch { names = [] }
+    for (const name of names) {
+      seen = true
+      try { total += fs.readFileSync(path.join(typeDir, name), 'utf8').split('\n').filter((line) => line.trim() !== '').length } catch { /* 读不到不计 */ }
+    }
+  }
+  return seen ? total : null
 }
 
 function countBucketRows(dataDir) {

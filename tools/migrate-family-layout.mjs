@@ -32,7 +32,31 @@ if (!fs.existsSync(path.join(dataDir, 'manifest.json'))) {
   process.exit(2)
 }
 
+// R5 缺陷：dry-run 不能经读路径自愈写盘；manifest 不可读时直接拒绝（让用户先修或去掉 --dry-run）。
+if (dryRun) {
+  try {
+    JSON.parse(fs.readFileSync(path.join(dataDir, 'manifest.json'), 'utf8'))
+  } catch {
+    console.error('[migrate] manifest.json 不可读：dry-run 不做自愈写盘；请先修复 manifest 或去掉 --dry-run 执行迁移')
+    process.exit(2)
+  }
+}
 ensureTagOverrides(dataDir)
+// R5 缺陷：上次被强杀遗留的 *.tmp 在重跑迁移时先清掉（持锁语义由调用方保证为单进程迁移）。
+function cleanupStaleTmp(root) {
+  let types = []
+  try { types = fs.readdirSync(root) } catch { return }
+  for (const typeId of types) {
+    const dir = path.join(root, typeId)
+    let names = []
+    try { names = fs.readdirSync(dir) } catch { continue }
+    for (const name of names) {
+      if (!name.endsWith('.tmp')) continue
+      try { fs.unlinkSync(path.join(dir, name)) } catch { /* 删不掉不影响迁移 */ }
+    }
+  }
+}
+cleanupStaleTmp(path.join(dataDir, 'library'))
 const before = readStore(dataDir)
 const rows = Array.isArray(before.experiences) ? before.experiences : []
 

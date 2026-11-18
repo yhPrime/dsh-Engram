@@ -81,6 +81,7 @@ import {
   writeShards,
   FAMILY_LAYOUT,
   FAMILY_SCHEMA,
+  familyDirOf,
   hasFamilyLayout,
   scanFamilyTypeDirs,
   scanColdNormalized,
@@ -460,8 +461,37 @@ export function rebuildManifest(dataDir, options = {}) {
     // 锁忙（只是读路径）时不写盘、返回 null，调用方降级读旧快照。
     try {
       return withStoreLock(dataDir, () => {
-        if (Array.isArray(options.buckets) && options.buckets.length > 0) assertFamilyBucketsIntact(dataDir, options.buckets)
-        else assertFamilyIndexesIntact(dataDir)
+        // R5 缺陷：写进程在「族文件/_index 已改、manifest 未写」之间崩溃时，旧 manifest 计数会永远卡住重建。
+        // 规则：manifest 声明与实际不符时，只要 _index 与磁盘一致，就按磁盘（已提交的缩族/增长）重建；否则报错。
+        if (Array.isArray(options.buckets) && options.buckets.length > 0) {
+          try {
+            assertFamilyBucketsIntact(dataDir, options.buckets)
+          } catch (manifestError) {
+            // 只容忍「写进程在族文件/_index 之后、manifest 之前崩溃」这一类陈旧计数：
+            // 越界路径、文件缺失（_index 也不认识该文件）一律按损坏拒绝，不能自愈成少读。
+            if (/越界/u.test(String(manifestError && manifestError.message || ''))) throw manifestError
+            const missing = options.buckets.filter((bucket) => {
+              const rel = String(bucket && bucket.file || '')
+              if (rel === '') return false
+              try { return !fs.existsSync(path.join(dataDir, rel)) } catch { return true }
+            })
+            const declaredByIndex = (rel) => {
+              const typeId = path.dirname(rel).split(path.sep).pop()
+              try {
+                const parsed = JSON.parse(fs.readFileSync(path.join(familyDirOf(dataDir, typeId), '_index.json'), 'utf8'))
+                return (Array.isArray(parsed.families) ? parsed.families : []).some((item) => path.basename(String(item.file || '')) === path.basename(rel))
+              } catch { return false }
+            }
+            if (missing.some((bucket) => !declaredByIndex(String(bucket.file || '')))) throw manifestError
+            try {
+              assertFamilyIndexesIntact(dataDir)
+            } catch {
+              throw manifestError
+            }
+          }
+        } else {
+          assertFamilyIndexesIntact(dataDir)
+        }
         const scanFamily = readFamilyRecords(dataDir)
         const deduped = dedupeRecordsById(scanFamily.records)
         const duplicates = scanFamily.records.length - deduped.length
@@ -493,6 +523,16 @@ export function rebuildManifest(dataDir, options = {}) {
       throw error
     }
   }
+  // R5 缺陷：旧布局重建也要持锁（与分族分支一致）；锁忙时返回 null，由调用方降级读旧快照。
+  try {
+    return withStoreLock(dataDir, () => rebuildLegacyManifestUnlocked(dataDir, options), { waitMs: 0 })
+  } catch (error) {
+    if (lockBusyError(error)) return null
+    throw error
+  }
+}
+
+function rebuildLegacyManifestUnlocked(dataDir, options) {
   assertDeclaredBucketsIntact(dataDir, options.buckets, options.cold)
   const scan = scanShards(dataDir)
   // D5：旧 manifest 登记的冷档文件缺失时，保留这份登记（不要把 cold 清空）——
@@ -553,8 +593,15 @@ export function readManifest(dataDir) {
     cold: manifest === null ? undefined : manifest.cold,
     migratedFrom: manifest === null ? '' : (manifest.migratedFrom || ''),
   })
-  // 锁被占用时重建被跳过（返回 null）：退回现有 manifest（可能是旧缓存），读路径降级不写盘。
-  return rebuiltManifest !== null ? rebuiltManifest : manifest
+  // 锁被占用时重建被跳过（返回 null）：有旧 manifest 就降级读旧缓存；连 manifest 都没有则明确报锁忙，
+  // 不能返回 null 让调用方把库读成空（R5 缺陷）。
+  if (rebuiltManifest !== null) return rebuiltManifest
+  if (manifest === null) {
+    // 有旧单文件库时仍可降级读（零写盘）；连旧库都没有才报锁忙。
+    if (fs.existsSync(storeFile(dataDir))) return null
+    throw new Error('经验库正被另一个进程写入（manifest 缺失且自愈被跳过），稍后重试')
+  }
+  return manifest
 }
 
 /**
@@ -581,14 +628,25 @@ function readStoreUncached(dataDir) {
   const manifest = readManifest(dataDir)
   let store
   if (manifest !== null) {
-    // 并发写窗口里的瞬时不一致（manifest 先于文件/半改名）：重试一次，仍失败才抛。
+    // R5 缺陷：并发写盘（尤其是 2 MiB 级族文件重写）期间读会撞到短暂不一致。
+    // 读侧在「写锁存在」时等锁释放再重试，最多约 3 秒；锁不在或仍失败才抛。
+    const lockDir = `${storeFile(dataDir)}.lock`
+    const retryDeadline = Date.now() + 10000
     let records
-    try {
-      records = readShardRecords(dataDir, manifest)
-    } catch (error) {
-      if (!/分片|族文件/.test(String(error && error.message || ''))) throw error
-      sleepSync(15)
-      records = readShardRecords(dataDir, manifest)
+    let attempt = 0
+    for (;;) {
+      try {
+        records = readShardRecords(dataDir, manifest)
+        break
+      } catch (error) {
+        const retryable = /分片|族文件/.test(String(error && error.message || ''))
+        if (!retryable) throw error
+        attempt += 1
+        // 写锁在就等它释放（最多 10s），释放后再重读；锁不在时短暂退避再试。
+        while (fs.existsSync(lockDir) && Date.now() < retryDeadline) sleepSync(20)
+        if (Date.now() > retryDeadline) throw error
+        sleepSync(20)
+      }
     }
     store = normalizeStore({ version: manifest.version, types: manifest.types, experiences: records })
     const declared = manifest.buckets.reduce((sum, bucket) => sum + (Number(bucket.count) || 0), 0)
