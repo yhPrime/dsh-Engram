@@ -79,9 +79,12 @@ import {
   writeManifest,
   writeShards,
   FAMILY_LAYOUT,
+  FAMILY_SCHEMA,
   hasFamilyLayout,
   normalizeCold,
+  assertFamilyBucketsIntact,
   readFamilyRecords,
+  readFamilyTypeNames,
   scanFamilyShards,
   writeFamilyShards,
 } from './shard-store.js'
@@ -445,11 +448,21 @@ export function rebuildManifest(dataDir, options = {}) {
   // 重建会把「少了几行」当成事实写进新 manifest，等于把事故抹平。宁可报错，不许静默丢行。
   // 0.27.0：分族布局从 library/ 重建；旧布局仍按 buckets/ 重建。
   if (hasFamilyLayout(dataDir) && hasShardFiles(dataDir)) {
+    // R1 缺陷：分族重建必须像旧布局一样先核对旧 manifest 的声明，文件缺失/少行时报错，不能静默丢行。
+    assertFamilyBucketsIntact(dataDir, options.buckets)
     const scanFamily = readFamilyRecords(dataDir)
-    const storeFamily = normalizeStore({ version: Number(options.version) || 1, types: typesFromRecords(scanFamily.records, options.types), experiences: scanFamily.records })
+    const typeNames = readFamilyTypeNames(dataDir)
+    const presentTypeIds = new Set(scanFamily.records.map((row) => String((row && row.typeId) || SYSTEM_TYPE.id)))
+    presentTypeIds.add(SYSTEM_TYPE.id)
+    const previousTypeNames = new Map((Array.isArray(options.types) ? options.types : []).map((type) => [String(type && type.id), String(type && type.name || '')]))
+    const restoredTypes = [...presentTypeIds].map((id) => ({
+      id,
+      name: id === SYSTEM_TYPE.id ? SYSTEM_TYPE.name : (typeNames.get(id) || previousTypeNames.get(id) || id),
+    }))
+    const storeFamily = normalizeStore({ version: Number(options.version) || 1, types: restoredTypes, experiences: scanFamily.records })
     ensureClusters(storeFamily)
     const previousFamily = { cold: normalizeCold(options.cold) }
-    const manifestFamily = buildManifest(storeFamily, scanFamily.entries, previousFamily, { layout: FAMILY_LAYOUT })
+    const manifestFamily = buildManifest(storeFamily, scanFamily.entries, previousFamily, { layout: FAMILY_LAYOUT, schema: FAMILY_SCHEMA })
     writeManifest(dataDir, manifestFamily)
     clearHintCache(dataDir)
     return manifestFamily
@@ -546,7 +559,7 @@ function readStoreUncached(dataDir) {
     if (declared !== records.length) {
       // 条数与分片不符（并发合并 / 半写）：缓存自愈；已读到的记录照常返回，不丢数据。
       try {
-        rebuildManifest(dataDir, { version: manifest.version, types: manifest.types, migratedFrom: manifest.migratedFrom || '' })
+        rebuildManifest(dataDir, { version: manifest.version, types: manifest.types, buckets: manifest.buckets, cold: manifest.cold, migratedFrom: manifest.migratedFrom || '' })
       } catch {
         // 重建失败不影响本次读；下次写盘会覆盖 manifest。
       }

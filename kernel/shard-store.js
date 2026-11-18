@@ -2423,18 +2423,30 @@ export function familyOf(row) {
   return raw === '' ? UNFILED_FAMILY : raw
 }
 
-/** 族名 → 文件名（去非法字符、限长；超长用哈希尾缀防撞）。 */
+/**
+ * 族名 → 文件名（0.27.0 R1 修复）：**清洗名 + 原名哈希尾缀**保证单射。
+ * - 非法字符/空白折叠/大小写不同的族名不会撞同一文件（哈希取自原族名）；
+ * - `.`/`..`/空名 → `_~hash`，避免与「未分族」或路径穿越混淆；
+ * - 按码点截断 40 字（不劈代理对），哈希尾缀保证截断后仍可区分；
+ * - 分片后缀 `.N` 追加在哈希段之后，族名里形如 `.1` 的尾巴不会再与分片撞名。
+ */
 function safeFamilyFileName(family) {
   const raw = String(family === undefined || family === null ? '' : family)
   const cleaned = raw.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/gu, ' ').trim()
-  const base = cleaned === '' || cleaned === '.' || cleaned === '..' ? UNFILED_FAMILY : cleaned
-  if (base.length <= 60) return base
-  return `${base.slice(0, 60)}~${contentHash(base).slice(0, 8)}`
+  const base = cleaned === '' || cleaned === '.' || cleaned === '..' ? '_' : cleaned
+  const head = [...base].slice(0, 40).join('')
+  return `${head}~${contentHash(raw).slice(0, 8)}`
 }
 
-/** 族文件相对路径：`library/<typeId>/<族>.jsonl`（第 2 片起 `.1.jsonl`）。 */
+function safeTypeDirName(typeId) {
+  const raw = String(typeId === undefined || typeId === null || typeId === '' ? 'ty_other' : typeId)
+  const cleaned = raw.replace(/[\\/:*?"<>|.]/g, '_')
+  return cleaned === '' ? 'ty_other' : cleaned
+}
+
+/** 族文件相对路径：`library/<typeId>/<族~hash>.jsonl`（第 2 片起 `.1.jsonl`）。 */
 export function familyRelPath(typeId, family, index = 0) {
-  const safeType = String(typeId === undefined || typeId === null || typeId === '' ? 'ty_other' : typeId).replace(/[\\/:*?"<>|]/g, '_')
+  const safeType = safeTypeDirName(typeId)
   const name = safeFamilyFileName(family)
   return `${LIBRARY_DIR}/${safeType}/${name}${index > 0 ? `.${index}` : ''}.jsonl`
 }
@@ -2444,7 +2456,8 @@ export function hasFamilyLayout(dataDir) {
   return fs.existsSync(path.join(String(dataDir || ''), LIBRARY_DIR))
 }
 export function familyDirOf(dataDir, typeId) {
-  return path.join(String(dataDir || ''), LIBRARY_DIR, String(typeId === undefined || typeId === null || typeId === '' ? 'ty_other' : typeId))
+  // 与 familyRelPath 使用同一套清洗，避免「文件在 library/a_b/、索引写到 library/a/b/」的分叉。
+  return path.join(String(dataDir || ''), LIBRARY_DIR, safeTypeDirName(typeId))
 }
 
 /**
@@ -2528,7 +2541,15 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     flush()
   }
   // 清理消失的族文件与临时文件（每个分类目录独立）
+  // R1 缺陷 D4：整库/某个分类被清空时，旧类型目录不在本次 groups 里，也必须把它的族文件删掉，
+  // 否则下一次读的自愈重建会把已删除的行「复活」。
   const typeIds = new Set([...keepByType.keys(), ...entries.map((entry) => entry.typeId)])
+  if (previousManifest !== null && previousManifest !== undefined && Array.isArray(previousManifest.buckets)) {
+    for (const bucket of previousManifest.buckets) {
+      const typeId = String(bucket && bucket.typeId ? bucket.typeId : '')
+      if (typeId !== '') typeIds.add(typeId)
+    }
+  }
   for (const typeId of typeIds) {
     const typeDir = familyDirOf(dir, typeId)
     const keep = keepByType.get(typeId) || new Set()
@@ -2540,7 +2561,16 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
       try { fs.unlinkSync(path.join(typeDir, name)) } catch { /* 删不掉不影响本次写 */ }
     }
     cleanupStaleTemps(typeDir)
-    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', entries.filter((entry) => entry.typeId === typeId))
+    const typeEntries = entries.filter((entry) => entry.typeId === typeId)
+    if (typeEntries.length === 0) {
+      // R1 低危残留：类型被删/合并后目录空壳（_type.json/_index.json）应一并清掉；
+      // 只删 library 下的分类目录，路径已由 familyDirOf 限定。
+      if (typeDir.startsWith(path.join(dir, LIBRARY_DIR) + path.sep)) {
+        try { fs.rmSync(typeDir, { recursive: true, force: true }) } catch { /* 删不掉不影响本次写 */ }
+      }
+      continue
+    }
+    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', typeEntries)
   }
   const manifest = buildManifest(store, entries, previousManifest, { ...options, layout: FAMILY_LAYOUT, schema: FAMILY_SCHEMA })
   writeManifest(dir, manifest)
@@ -2559,6 +2589,28 @@ export function readFamilyRecords(dataDir) {
   return { entries, records }
 }
 /** 扫描 library/ 下所有族文件（重建索引用；不信任 manifest）。 */
+/** 从文件名反推族名（无 _index.json 时的兜底）：去掉 `.N` 分片后缀与 `~hash` 尾缀。 */
+export function familyNameFromFile(name) {
+  const base = String(name || '').replace(/\.jsonl$/i, '').replace(/\.\d+$/, '')
+  const cut = base.lastIndexOf('~')
+  return cut > 0 ? base.slice(0, cut) : base
+}
+
+/** 读某分类目录 `_index.json` 的 file→family 映射（没有/坏了返回空 Map）。 */
+function familyIndexMap(typeDir) {
+  const map = new Map()
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8'))
+    for (const item of Array.isArray(parsed.families) ? parsed.families : []) {
+      const file = path.basename(String(item.file || ''))
+      if (file !== '' && typeof item.family === 'string' && item.family !== '') map.set(file, item.family)
+    }
+  } catch {
+    // 索引缺失/损坏：调用方退回文件名推断
+  }
+  return map
+}
+
 export function scanFamilyShards(dataDir) {
   const dir = String(dataDir || '')
   const root = path.join(dir, LIBRARY_DIR)
@@ -2569,14 +2621,51 @@ export function scanFamilyShards(dataDir) {
     const typeDir = path.join(root, typeId)
     let files = []
     try { files = fs.readdirSync(typeDir) } catch { files = [] }
+    const indexMap = familyIndexMap(typeDir)
     for (const name of files) {
       if (!name.endsWith('.jsonl')) continue
       const file = path.join(typeDir, name)
       let rows = []
       try { rows = readBucketRows(file, `${LIBRARY_DIR}/${typeId}/${name}`) || [] } catch { continue }
       const text = bucketTextOf(rows)
-      entries.push({ file: `${LIBRARY_DIR}/${typeId}/${name}`, typeId, family: name.replace(/\.jsonl$/, ''), count: rows.length, bytes: Buffer.byteLength(text, 'utf8'), latestTs: latestTsOf(rows), hash: contentHash(text) })
+      const family = indexMap.get(name) || familyNameFromFile(name)
+      entries.push({ file: `${LIBRARY_DIR}/${typeId}/${name}`, typeId, family, count: rows.length, bytes: Buffer.byteLength(text, 'utf8'), latestTs: latestTsOf(rows), hash: contentHash(text) })
     }
   }
   return entries
+}
+
+/** 重建时恢复类型名：读每个分类目录的 `_type.json`。 */
+export function readFamilyTypeNames(dataDir) {
+  const dir = String(dataDir || '')
+  const root = path.join(dir, LIBRARY_DIR)
+  const names = new Map()
+  let types = []
+  try { types = fs.readdirSync(root) } catch { return names }
+  for (const typeId of types) {
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(root, typeId, '_type.json'), 'utf8'))
+      if (typeof meta.name === 'string' && meta.name !== '') names.set(String(meta.typeId || typeId), meta.name)
+    } catch {
+      // 没有 _type.json：名退化为 typeId
+    }
+  }
+  return names
+}
+
+/** 分族重建前的声明核对：文件缺失/行数少于 manifest 声明即报错，拒绝把丢行写回。 */
+export function assertFamilyBucketsIntact(dataDir, buckets) {
+  if (!Array.isArray(buckets)) return
+  for (const bucket of buckets) {
+    if (bucket === null || bucket === undefined) continue
+    const declared = Number(bucket.count)
+    if (!Number.isFinite(declared) || declared <= 0) continue
+    const label = String(bucket.file || '')
+    if (label === '') continue
+    const rows = readBucketRows(resolveBucketPath(dataDir, label), label)
+    const actual = rows === null ? 0 : rows.length
+    if (actual < declared) {
+      throw new Error(`经验库分族文件损坏：${label} 声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
+    }
+  }
 }
