@@ -262,7 +262,8 @@ function independentUsageStats(dir) {
     if (shadow === null || typeof shadow !== 'object') continue
     if (typeof shadow.overlapAt5 === 'number' && Number.isFinite(shadow.overlapAt5)
       && shadow.overlapAt5 >= 0 && shadow.overlapAt5 <= 5) overlaps.push(shadow.overlapAt5)
-    if (shadow.tagRankApplied !== undefined) tagRankCount += 1
+    // R4 修复后同步（0.25.0）：只有非 null 对象才计入 tagRankSamples（独立口径与报表保持一致）。
+    if (shadow.tagRankApplied !== null && typeof shadow.tagRankApplied === 'object') tagRankCount += 1
   }
   return { rows, overlaps, tagRankCount }
 }

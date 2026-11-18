@@ -369,7 +369,7 @@ test('6) shadowReport 独立对账：样本/中位数/比例/标签计数/覆盖
       { intent: '覆盖度夹具丙', action: '丙做法' },
       { intent: '覆盖度夹具丁', action: '丁做法', context: ['代码'] },
     ])
-    // 独立对账夹具：5 个 number 样本 + 4 个非 number 干扰 + 2 条 tagRankApplied（null 也计数）。
+    // 独立对账夹具：5 个 number 样本 + 4 个非 number 干扰 + 2 条 tagRankApplied（一条对象、一条 null）。
     writeUsageRows(dataDir, [
       { tool: 'exp_recall', shadow: { overlapAt5: 1 } },
       { tool: 'exp_recall', shadow: { overlapAt5: 4 } },
@@ -397,7 +397,9 @@ test('6) shadowReport 独立对账：样本/中位数/比例/标签计数/覆盖
       .filter((row) => row && row.shadow && typeof row.shadow.overlapAt5 === 'number' && Number.isFinite(row.shadow.overlapAt5))
       .map((row) => row.shadow.overlapAt5)
     const expectedMedian = medianOf(numeric)
-    const tagRankRows = usage.filter((row) => row && row.shadow && typeof row.shadow === 'object' && row.shadow.tagRankApplied !== undefined)
+    // R4 修复后同步（0.25.0）：只有「非 null 对象」才计入 tagRankSamples，null 行不进分母。
+    const tagRankRows = usage.filter((row) => row && row.shadow && typeof row.shadow === 'object'
+      && row.shadow.tagRankApplied !== null && typeof row.shadow.tagRankApplied === 'object')
 
     assert.equal(report.samples, numeric.length, `samples 应只数 number 的 overlapAt5：${JSON.stringify(report)}`)
     assert.equal(report.samples, 5, '非 number 的 overlapAt5 不应虚增样本')
@@ -406,7 +408,7 @@ test('6) shadowReport 独立对账：样本/中位数/比例/标签计数/覆盖
     assert.equal(report.overlapRatio, round4(expectedMedian / 5), 'overlapRatio 应为中位数 / 5')
     assert.equal(report.overlapRatio, 0.6)
     assert.equal(report.tagRankSamples, tagRankRows.length, 'tagRankSamples 应与 readUsage 复算结果一致')
-    assert.equal(report.tagRankSamples, 3, '两条捏造 + 一条真实 shadow 召回 = 3')
+    assert.equal(report.tagRankSamples, 2, '一条捏造对象 + 一条真实 shadow 召回 = 2（null 行不计）')
     assert.deepEqual(report.coverage, { visible: 4, objectAction: 2, noTags: 1, ratio: 0.5 }, '覆盖率应与库逐项对账')
     assert.deepEqual(report.thresholds, { samples: 20, overlap: 0.6, coverage: 0.8 })
     assert.equal(report.overlapRatio >= report.thresholds.overlap, true, '0.6 恰好触达阈值（比较的是比例不是条数）')

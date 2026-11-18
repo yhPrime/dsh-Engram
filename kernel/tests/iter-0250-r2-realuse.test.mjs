@@ -229,7 +229,8 @@ function independentUsageStats(dir) {
     shadowRows += 1
     // 与 shadowReport 新口径一致：只认真正的 number（R1 缺陷修复后）。
     if (typeof shadow.overlapAt5 === 'number' && Number.isFinite(shadow.overlapAt5)) overlaps.push(shadow.overlapAt5)
-    if (shadow.tagRankApplied !== undefined) tagRankCount += 1
+    // R4 修复后同步（0.25.0）：只有非 null 对象才计入 tagRankSamples（独立口径与报表保持一致）。
+    if (shadow.tagRankApplied !== null && typeof shadow.tagRankApplied === 'object') tagRankCount += 1
   }
   return { rows, overlaps, shadowRows, tagRankCount }
 }
@@ -416,7 +417,8 @@ test('② 真实 usage 独立解析 shadowReport：样本/中位数/比例/覆�
       assert.ok(Number.isFinite(shadow.overlapAt5), `第 ${index + 1} 行 overlapAt5 不是有限数`)
       assert.ok(shadow.overlapAt5 >= 0 && shadow.overlapAt5 <= 5, `overlapAt5 超出 0–5：${shadow.overlapAt5}`)
       newOverlaps.push(shadow.overlapAt5)
-      if (shadow.tagRankApplied !== undefined) {
+      if (shadow.tagRankApplied !== null && typeof shadow.tagRankApplied === 'object') {
+        // R4 修复后同步（0.25.0）：null/非对象行跳过，不再当作 tagRank 样本。
         assert.equal(shadow.tagRankApplied.mode, 'shadow')
         assert.ok(Array.isArray(shadow.tagRankApplied.queryTags))
         newTagRank += 1

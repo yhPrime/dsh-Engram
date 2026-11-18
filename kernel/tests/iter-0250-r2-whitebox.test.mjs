@@ -507,6 +507,9 @@ test('13) shadowReport 字段组合：仅 overlap / 仅 tagRankApplied / 两者�
     overlapMedian: 2,
     overlapRatio: 0.4,
     tagRankSamples: 0,
+    // R4 修复后同步（0.25.0）：1/3 都 >0 → 命中率 1；没有 tagRank 样本 → 可用率 null。
+    tagHitRate: 1,
+    tagReadyRate: null,
     coverage: { ...emptyCoverage },
     thresholds: { ...threshold },
   })
@@ -519,6 +522,9 @@ test('13) shadowReport 字段组合：仅 overlap / 仅 tagRankApplied / 两者�
     overlapMedian: null,
     overlapRatio: null,
     tagRankSamples: 1,
+    // R4 修复后同步（0.25.0）：没有 overlap 样本 → 命中率 null；这条 queryTags=['PPT'] 非空 → 可用率 1。
+    tagHitRate: null,
+    tagReadyRate: 1,
     coverage: { ...emptyCoverage },
     thresholds: { ...threshold },
   })
@@ -534,6 +540,9 @@ test('13) shadowReport 字段组合：仅 overlap / 仅 tagRankApplied / 两者�
     overlapMedian: 1,
     overlapRatio: 0.2,
     tagRankSamples: 2,
+    // R4 修复后同步（0.25.0）：0 与 2 → 命中率 1/2；两条里只有 queryTags=['PPT'] 那条可用 → 1/2。
+    tagHitRate: 0.5,
+    tagReadyRate: 0.5,
     coverage: { ...emptyCoverage },
     thresholds: { ...threshold },
   })
@@ -549,6 +558,9 @@ test('13) shadowReport 字段组合：仅 overlap / 仅 tagRankApplied / 两者�
     overlapMedian: null,
     overlapRatio: null,
     tagRankSamples: 0,
+    // R4 修复后同步（0.25.0）：两个分母都是 0，两个比率都是 null（不是 0）。
+    tagHitRate: null,
+    tagReadyRate: null,
     coverage: { ...emptyCoverage },
     thresholds: { ...threshold },
   })
@@ -585,6 +597,9 @@ test('14) shadowReport 组合与 coverage 正交：两者都有的 usage + 库�
     overlapMedian: 2,
     overlapRatio: 0.4,
     tagRankSamples: 2,
+    // R4 修复后同步（0.25.0）：1/3 都 >0 → 命中率 1；两条里只有 queryTags=['PPT'] 那条可用 → 可用率 0.5。
+    tagHitRate: 1,
+    tagReadyRate: 0.5,
     coverage: { visible: 2, objectAction: 1, noTags: 1, ratio: 0.5 },
     thresholds: { ...THRESHOLDS },
   })

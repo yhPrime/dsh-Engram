@@ -471,6 +471,9 @@ test('13) shadowReport：有 tagRankApplied 但没有 overlapAt5 时 samples=0/m
     // R1 缺陷修复后同步（0.25.0）：中位数换算成 0–1 比例，阈值 0.6 比的是它。
     overlapRatio: null,
     tagRankSamples: 1,
+    // R4 修复后同步（0.25.0）：P0 报表新增两个比率字段。
+    tagHitRate: null,
+    tagReadyRate: 1,
     coverage: { visible: 0, objectAction: 0, noTags: 0, ratio: null },
     thresholds: { samples: 20, overlap: 0.6, coverage: 0.8 },
   })
@@ -521,8 +524,10 @@ test('15) shadowReport：坏 JSON/空行/顶层标量跳过；shadow 为 null/�
   // 合法样本只有 2、4；数组 shadow 没有 overlapAt5 字段，不算样本。
   assert.equal(report.samples, 2, `样本口径不对：${JSON.stringify(report)}`)
   assert.equal(report.overlapMedian, 3)
-  // tagRankApplied !== undefined 才计数：null 计 1 条。
-  assert.equal(report.tagRankSamples, 1)
+  // R4 修复后同步（0.25.0）：只有「非 null 对象」才计样本；这一行的 tagRankApplied 是 null，跳过。
+  // 于是没有任何 tagRank 样本 → tagRankSamples=0、tagReadyRate=null。
+  assert.equal(report.tagRankSamples, 0)
+  assert.equal(report.tagReadyRate, null)
 })
 
 /* ─────────────── 16. shadowReport：覆盖率各分支 ─────────────── */

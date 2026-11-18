@@ -230,7 +230,8 @@ function usageShadowStats(dir) {
     shadowRows += 1
     // 与 shadowReport 新口径一致：只认真正的 number（R1 缺陷修复后同步（0.25.0））。
     if (typeof shadow.overlapAt5 === 'number' && Number.isFinite(shadow.overlapAt5)) overlaps.push(shadow.overlapAt5)
-    if (shadow.tagRankApplied !== undefined) tagRankCount += 1
+    // R4 修复后同步（0.25.0）：只有非 null 对象才计入 tagRankSamples（独立口径与报表保持一致）。
+    if (shadow.tagRankApplied !== null && typeof shadow.tagRankApplied === 'object') tagRankCount += 1
   }
   return { rows, overlaps, shadowRows, tagRankCount }
 }
@@ -446,7 +447,8 @@ test('③ shadowReport：真实 usage 不抛错，样本/中位数/覆盖率与�
       if (shadow && typeof shadow === 'object') {
         // R1 缺陷修复后同步（0.25.0）：只认真正的 number。
         if (typeof shadow.overlapAt5 === 'number' && Number.isFinite(shadow.overlapAt5)) newOverlaps.push(shadow.overlapAt5)
-        if (shadow.tagRankApplied !== undefined) newTagRank += 1
+        // R4 修复后同步（0.25.0）：null/非对象不计样本，与 shadowReport 口径一致。
+        if (shadow.tagRankApplied !== null && typeof shadow.tagRankApplied === 'object') newTagRank += 1
       }
     }
     assert.ok(newTagRank >= 1, '10 次 shadow 召回一行 tagRankApplied 都没落')

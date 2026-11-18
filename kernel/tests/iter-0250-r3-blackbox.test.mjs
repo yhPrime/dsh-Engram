@@ -376,7 +376,9 @@ test('5) 技能命中早退：usage.shadow 结构齐全（tagRankApplied + overl
 
     // 技能路径的 usage.shadow 要能被影子报表独立数到。
     const usage = recallUsage(dataDir)
-    const withApplied = usage.filter((row) => row && row.shadow && typeof row.shadow === 'object' && row.shadow.tagRankApplied !== undefined)
+    // R4 修复后同步（0.25.0）：独立口径只认「非 null 对象」的 tagRankApplied。
+    const withApplied = usage.filter((row) => row && row.shadow && typeof row.shadow === 'object'
+      && row.shadow.tagRankApplied !== null && typeof row.shadow.tagRankApplied === 'object')
     const report = shadowReport(dataDir)
     assert.equal(report.tagRankSamples, withApplied.length, '技能路径的 tagRankApplied 必须计入 shadowReport.tagRankSamples')
     assert.equal(report.tagRankSamples, 2, `off 行不带 shadow；shadow 与 context=[] 两次技能调用各一条：${report.tagRankSamples}`)
@@ -523,8 +525,10 @@ test('8) shadowReport 与 readUsage 独立对账：0–5 闭区间、越界/非�
         && row.shadow.overlapAt5 >= 0 && row.shadow.overlapAt5 <= 5)
       .map((row) => row.shadow.overlapAt5)
     const expectedMedian = medianOf(validOverlaps)
+    // R4 修复后同步（0.25.0）：只有「非 null 对象」才进分母；null 行不进 tagRankSamples。
     const expectedTagRankSamples = usage
-      .filter((row) => row && row.shadow && typeof row.shadow === 'object' && row.shadow.tagRankApplied !== undefined)
+      .filter((row) => row && row.shadow && typeof row.shadow === 'object'
+        && row.shadow.tagRankApplied !== null && typeof row.shadow.tagRankApplied === 'object')
       .length
 
     assert.deepEqual(validOverlaps, [0, 5], `合法样本应只有 0 和 5：${JSON.stringify(validOverlaps)}`)
@@ -534,7 +538,8 @@ test('8) shadowReport 与 readUsage 独立对账：0–5 闭区间、越界/非�
     assert.equal(report.overlapRatio, round4(2.5 / 5), 'overlapRatio 应为中位数 / 5')
     assert.equal(report.overlapRatio, 0.5)
     assert.equal(report.tagRankSamples, expectedTagRankSamples, 'tagRankSamples 应与 readUsage 独立复算一致')
-    assert.equal(report.tagRankSamples, 2, `只有两条 shadow.tagRankApplied（含 null）应计数：${report.tagRankSamples}`)
+    assert.equal(report.tagRankSamples, 1, `只有一条对象型 shadow.tagRankApplied（另一条 null 不计）应计数：${report.tagRankSamples}`)
+    assert.equal(report.tagReadyRate, 0, `{mode:'shadow'} 没有 queryTags → 可用率 0：${report.tagReadyRate}`)
 
     // 覆盖率与库逐项对账（夹具已知：2 条对象+动作、1 条无标签、1 条只有对象）。
     const visible = visibleExperiences(readStore(dataDir))

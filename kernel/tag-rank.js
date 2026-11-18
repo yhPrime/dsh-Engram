@@ -167,6 +167,8 @@ export function shadowReport(dataDir) {
       overlapMedian: null,
       overlapRatio: null,
       tagRankSamples: 0,
+      tagHitRate: null,
+      tagReadyRate: null,
       coverage: { visible: 0, objectAction: 0, noTags: 0, ratio: null },
       thresholds: { samples: 20, overlap: 0.6, coverage: 0.8 },
       noDataDir: true,
@@ -192,7 +194,8 @@ export function shadowReport(dataDir) {
       overlaps.push(overlap)
       if (overlap > 0) overlapping += 1
     }
-    if (shadow.tagRankApplied !== undefined) {
+    // 只有「非 null、非数组的对象」才算一条影子样本：null/字符串/数字/数组都是坏行，跳过。
+    if (shadow.tagRankApplied !== null && typeof shadow.tagRankApplied === 'object' && !Array.isArray(shadow.tagRankApplied)) {
       tagRankSamples += 1
       if (Array.isArray(shadow.tagRankApplied.queryTags) && shadow.tagRankApplied.queryTags.length > 0) tagReady += 1
     }

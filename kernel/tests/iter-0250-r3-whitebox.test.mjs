@@ -355,6 +355,9 @@ test('8) shadowReport：2.5 / 5 / 0 都是合法 overlapAt5，样本 3、中位�
     overlapMedian: 2.5,
     overlapRatio: 0.5,
     tagRankSamples: 0,
+    // R4 修复后同步（0.25.0）：2.5/5/0 里两条 >0 → 命中率 2/3；没有 tagRank 样本 → 可用率 null。
+    tagHitRate: 0.6667,
+    tagReadyRate: null,
     coverage: { ...ZERO_COVERAGE },
     thresholds: { ...THRESHOLDS },
   })
@@ -373,6 +376,9 @@ test('9) shadowReport：-0.1 / 5.1 越界剔除；混入合法值时 samples 只
     overlapMedian: null,
     overlapRatio: null,
     tagRankSamples: 0,
+    // R4 修复后同步（0.25.0）：没有有效样本 → 两个分母都空 → 两个比率都是 null。
+    tagHitRate: null,
+    tagReadyRate: null,
     coverage: { ...ZERO_COVERAGE },
     thresholds: { ...THRESHOLDS },
   }, '越界值不能把比例推出 0–1，也不能虚增样本')
@@ -390,6 +396,9 @@ test('9) shadowReport：-0.1 / 5.1 越界剔除；混入合法值时 samples 只
     overlapMedian: 2.5,
     overlapRatio: 0.5,
     tagRankSamples: 0,
+    // R4 修复后同步（0.25.0）：合法值 2.5/5/0 里两条 >0 → 命中率 2/3；越界行不进分母。
+    tagHitRate: 0.6667,
+    tagReadyRate: null,
     coverage: { ...ZERO_COVERAGE },
     thresholds: { ...THRESHOLDS },
   })
@@ -422,6 +431,9 @@ test('10) shadowReport：null/false/空串/字符串真值/true/数组/对象都
     overlapMedian: 3.75,
     overlapRatio: 0.75,
     tagRankSamples: 0,
+    // R4 修复后同步（0.25.0）：2.5/5 都 >0 → 命中率 1；没有 tagRank 样本 → 可用率 null。
+    tagHitRate: 1,
+    tagReadyRate: null,
     coverage: { ...ZERO_COVERAGE },
     thresholds: { ...THRESHOLDS },
   })
@@ -441,6 +453,9 @@ test('11) shadowReport：越界 overlap 不计入 samples，但同一行的 tagR
     overlapMedian: 2.5,
     overlapRatio: 0.5,
     tagRankSamples: 2,
+    // R4 修复后同步（0.25.0）：两条合法 overlap 都 >0 → 命中率 1；两条里只有 queryTags=['PPT'] 可用 → 0.5。
+    tagHitRate: 1,
+    tagReadyRate: 0.5,
     coverage: { ...ZERO_COVERAGE },
     thresholds: { ...THRESHOLDS },
   })
