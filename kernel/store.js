@@ -78,6 +78,12 @@ import {
   taskKeyHash,
   writeManifest,
   writeShards,
+  FAMILY_LAYOUT,
+  hasFamilyLayout,
+  normalizeCold,
+  readFamilyRecords,
+  scanFamilyShards,
+  writeFamilyShards,
 } from './shard-store.js'
 
 /** 只有系统兜底类型；业务类型不再预设，由模型在记录时按需创建（带防膨胀限制）。 */
@@ -437,6 +443,17 @@ function typesFromRecords(records, fallbackTypes) {
 export function rebuildManifest(dataDir, options = {}) {
   // D3（2026-11-12）：旧 manifest 可解析时先核对它的声明——声明 count>0 的分片被清空/截断，
   // 重建会把「少了几行」当成事实写进新 manifest，等于把事故抹平。宁可报错，不许静默丢行。
+  // 0.27.0：分族布局从 library/ 重建；旧布局仍按 buckets/ 重建。
+  if (hasFamilyLayout(dataDir) && hasShardFiles(dataDir)) {
+    const scanFamily = readFamilyRecords(dataDir)
+    const storeFamily = normalizeStore({ version: Number(options.version) || 1, types: typesFromRecords(scanFamily.records, options.types), experiences: scanFamily.records })
+    ensureClusters(storeFamily)
+    const previousFamily = { cold: normalizeCold(options.cold) }
+    const manifestFamily = buildManifest(storeFamily, scanFamily.entries, previousFamily, { layout: FAMILY_LAYOUT })
+    writeManifest(dataDir, manifestFamily)
+    clearHintCache(dataDir)
+    return manifestFamily
+  }
   assertDeclaredBucketsIntact(dataDir, options.buckets, options.cold)
   const scan = scanShards(dataDir)
   // D5：旧 manifest 登记的冷档文件缺失时，保留这份登记（不要把 cold 清空）——
@@ -925,11 +942,14 @@ export function writeStore(dataDir, store, options = {}) {
   // clusters 只落 manifest 当缓存；返回值保持旧形状（调用方零改动）。
   const shardInput = { version: payload.version, types: payload.types, experiences: payload.experiences }
   ensureClusters(shardInput)
-  let next = writeShards(dataDir, shardInput, manifest)
+  // 0.27.0：布局由 manifest.layout 决定；首次迁移由 options.layout='family' 显式指定。
+  const layoutFamily = (manifest !== null && manifest.layout === FAMILY_LAYOUT) || options.layout === FAMILY_LAYOUT
+  let next = layoutFamily ? writeFamilyShards(dataDir, shardInput, manifest) : writeShards(dataDir, shardInput, manifest)
   // P2 容量治理（§4.4 / D4；§7.10 安全阀）：单桶 > 2 MiB、热档总字节 > 32 MiB、可见条数 > N_MAX 时，
   // 压缩当前最大的分片。压缩只动分片与冷档，manifest 在这里统一写一次（先数据后索引）。
   const compactOptions = options.compact !== null && typeof options.compact === 'object' ? options.compact : {}
-  const compacted = compactStore(dataDir, next, compactOptions)
+  // 分族布局暂不做压缩下沉（族文件单文件 2 MiB 上限已保证拆片；冷档逻辑留待后续版本）。
+  const compacted = layoutFamily ? { compacted: [], removedIds: [], manifest: next } : compactStore(dataDir, next, compactOptions)
   if (compacted.compacted.length > 0) {
     // 下沉/清掉的记录要从内存视图里剔除，否则 manifest.stats/recent 会把它们还当热档算。
     const removed = new Set(compacted.removedIds.map(String))
@@ -1727,6 +1747,7 @@ export function upsertExperience(store, input, options = {}) {
     expectedG: expectedG,
     predictionError: expectedG === null ? null : round4(computedG - expectedG),
     context: normalizeContext([...context, ...labels]),
+    ...(typeof input.family === 'string' && input.family.trim() !== '' ? { family: input.family.trim().slice(0, 60) } : {}),
     ...(typeof input.skillId === 'string' && input.skillId.trim() !== '' ? { skillId: input.skillId.trim() } : {}),
     outcome,
     note: cleanNote.text,
@@ -3064,4 +3085,3 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
   if (text.length > maxCharacters) text = `${text.slice(0, Math.max(0, maxCharacters - 1))}…`
   return text
 }
-

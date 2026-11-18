@@ -439,6 +439,8 @@ export function buildTools(defineTool, config = {}) {
           ? (ctxCheck.tags.length === 0 && contextProvidedNonEmpty ? undefined : ctxCheck.tags)
           : undefined,
         labels: lblGiven ? lblCheck.tags : undefined,
+        // 0.27.0 族键：显式 family 优先，否则取第一个动作标签；没有动作标签 → 不写（落未分族）。
+        family: (typeof args.family === 'string' && args.family.trim() !== '') ? args.family.trim() : (allTags.find((tag) => facetOf(tag) === 'action') || undefined),
         skillId: args.skillId,
       }
       const upsertOptions = {

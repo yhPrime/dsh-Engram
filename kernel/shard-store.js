@@ -366,6 +366,8 @@ function normalizeManifest(raw) {
     ...(droppedExact ? { taskIndexDropped: droppedRaw } : {}),
     cold: normalizeCold(raw.cold),
     ...(typeof raw.migratedFrom === 'string' && raw.migratedFrom !== '' ? { migratedFrom: raw.migratedFrom } : {}),
+    // 布局标记（0.27.0 分族布局）：必须原样保留，否则读路径会当成旧布局而误重建。
+    ...(typeof raw.layout === 'string' && raw.layout !== '' ? { layout: raw.layout } : {}),
   }
 }
 
@@ -618,6 +620,19 @@ export function hasShardFiles(dataDir) {
       // 目录不存在
     }
   }
+  // 分族布局（0.27.0）：`library/<typeId>/*.jsonl`
+  const library = path.join(String(dataDir || ''), LIBRARY_DIR)
+  try {
+    for (const typeId of fs.readdirSync(library)) {
+      try {
+        if (fs.readdirSync(path.join(library, typeId)).some((name) => name.endsWith('.jsonl'))) return true
+      } catch {
+        // 子目录不可读
+      }
+    }
+  } catch {
+    // library 不存在
+  }
   return false
 }
 
@@ -695,6 +710,7 @@ export function scanShards(dataDir) {
  */
 export function shardsMismatch(dataDir, manifest) {
   if (manifest === null || manifest === undefined) return true
+  if (manifest.layout === FAMILY_LAYOUT) return familyShardsMismatch(dataDir, manifest)
   const dirBuckets = bucketsPath(dataDir)
   const entries = new Map()
   for (const bucket of manifest.buckets) {
@@ -780,6 +796,24 @@ export function assertDeclaredBucketsIntact(dataDir, buckets, cold = null) {
   throw new Error(`经验库分片损坏：${first.label} 声明 count=${first.declared}，实际 ${first.actual} 行（拒绝用不完整快照重建 manifest）`)
 }
 
+/** 分族布局的 manifest 与实际文件比对：路径集合 + 字节数（append/rename 都会改字节）。 */
+function familyShardsMismatch(dataDir, manifest) {
+  const declared = new Map()
+  for (const bucket of manifest.buckets) {
+    const rel = String(bucket.file || '')
+    if (rel === '') continue
+    declared.set(rel, bucket)
+  }
+  const actual = new Map()
+  for (const entry of scanFamilyShards(dataDir)) actual.set(entry.file, entry)
+  if (declared.size !== actual.size) return true
+  for (const [rel, entry] of declared) {
+    const found = actual.get(rel)
+    if (found === undefined) return true
+    if (Number(entry.bytes) !== found.bytes) return true
+  }
+  return false
+}
 /** 冷档相对旧 manifest 的净增条数（用于识别「行被压缩搬进冷档」的合法少行）。 */
 function coldGrowthTotal(dataDir, cold) {
   const declared = normalizeCold(cold)
@@ -1113,7 +1147,7 @@ export function buildManifest(store, buckets, previous = null, options = {}) {
     ? { index: options.taskIndex, dropped: [], truncated: false }
     : taskIndexEntries(store && store.experiences)
   const manifest = {
-    schema: SHARD_SCHEMA,
+    schema: options.schema !== undefined && options.schema !== null ? Number(options.schema) : SHARD_SCHEMA,
     version: Number(store && store.version) || 1,
     types: types.map((type) => ({ ...type })),
     clusters: manifestClusters(store, previous),
@@ -1136,6 +1170,8 @@ export function buildManifest(store, buckets, previous = null, options = {}) {
   if (typeof migratedFrom === 'string' && migratedFrom !== '') manifest.migratedFrom = migratedFrom
   // 重建时发现的重复 id 副本数（R6-D2）：只在显式传入（readManifest 自愈）时登记，写盘路径一律清掉。
   if (Number(options.duplicates) > 0) manifest.duplicates = Math.trunc(Number(options.duplicates))
+  // 布局标记（0.27.0）：分族布局只加一个字段，buckets 结构与旧版兼容。
+  if (options.layout !== undefined && options.layout !== null && String(options.layout) !== '') manifest.layout = String(options.layout)
   return downsampleManifest(manifest)
 }
 
@@ -1593,12 +1629,127 @@ function mergeRecent(previousRecent, touched, computedByType) {
  * @param {object[]} [payload.clusters] 新簇缓存（不传保留）
  * @param {object[]} [payload.pending] 待判定索引（传了才更新）
  */
+
+/** 分族布局的局部写：只重写 touched 类型的族文件，未触及的类型原样保留。 */
+function writeTypeFamilyShards(dataDir, manifest, payload) {
+  const dir = String(dataDir || '')
+  const touched = [...new Set((Array.isArray(payload.touchedTypeIds) ? payload.touchedTypeIds : []).map(String))]
+  const rowsByType = payload.rowsByType !== null && typeof payload.rowsByType === 'object' ? payload.rowsByType : {}
+  for (const typeId of Object.keys(rowsByType)) {
+    if (!touched.includes(String(typeId))) {
+      throw new Error(`writeTypeShards：rowsByType 里的类型 ${typeId} 不在 touchedTypeIds 里（局部写不许碰没声明的类型）`)
+    }
+  }
+  const previousByName = new Map()
+  for (const bucket of manifest.buckets) {
+    const rel = String(bucket.file || '')
+    if (rel !== '') previousByName.set(rel, bucket)
+  }
+  const untouched = manifest.buckets.filter((bucket) => !touched.includes(String(bucket.typeId)))
+  const keepByType = new Map()
+  const written = []
+  const typeNames = new Map((Array.isArray(payload.types) ? payload.types : manifest.types).map((type) => [String(type && type.id), String(type && type.name || '')]))
+  for (const typeId of touched) {
+    const rows = Array.isArray(rowsByType[typeId])
+      ? rowsByType[typeId].filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row))
+      : []
+    const groups = new Map()
+    for (const row of rows) {
+      const family = familyOf(row)
+      if (!groups.has(family)) groups.set(family, [])
+      groups.get(family).push(row)
+    }
+    const typeDir = familyDirOf(dir, typeId)
+    fs.mkdirSync(typeDir, { recursive: true })
+    const keep = new Set()
+    for (const [family, familyRows] of [...groups.entries()].sort((left, right) => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))) {
+      let chunk = []
+      let chunkIndex = 0
+      let bytes = 0
+      const flush = () => {
+        if (chunk.length === 0) return
+        const rel = familyRelPath(typeId, family, chunkIndex)
+        const text = bucketTextOf(chunk)
+        const hash = contentHash(text)
+        const before = previousByName.get(rel)
+        if (before === undefined || before.hash !== hash) writeFileAtomic(path.join(dir, rel), text)
+        keep.add(path.basename(rel))
+        written.push({ file: rel, typeId, family, count: chunk.length, bytes: Buffer.byteLength(text, 'utf8'), latestTs: latestTsOf(chunk), hash })
+        chunk = []
+        bytes = 0
+        chunkIndex += 1
+      }
+      for (const row of familyRows) {
+        const rowBytes = Buffer.byteLength(JSON.stringify(row), 'utf8') + 1
+        if (chunk.length > 0 && bytes + rowBytes > MAX_BUCKET_BYTES) flush()
+        chunk.push(row)
+        bytes += rowBytes
+      }
+      flush()
+    }
+    keepByType.set(typeId, keep)
+    // touched 类型里本次没产出的旧族文件删掉（族改成别的 / 清空）
+    let names = []
+    try { names = fs.readdirSync(typeDir) } catch { names = [] }
+    for (const name of names) {
+      if (!name.endsWith('.jsonl') || keep.has(name)) continue
+      try { fs.unlinkSync(path.join(typeDir, name)) } catch { /* 已不在 */ }
+    }
+    cleanupStaleTemps(typeDir)
+    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', written.filter((entry) => entry.typeId === typeId))
+  }
+  // stats / recent / taskIndex 就地合并（与旧布局同口径）
+  const computedByType = new Map()
+  for (const typeId of touched) {
+    computedByType.set(typeId, typeStatsOfRows(Array.isArray(rowsByType[typeId]) ? rowsByType[typeId] : []))
+  }
+  const nextStats = mergeTypeStats(dir, manifest.stats, touched, computedByType)
+  const nextRecent = mergeRecent(manifest.recent, touched, computedByType)
+  let taskIndexPrevious = {
+    index: taskIndexOf(manifest),
+    dropped: Array.isArray(manifest.taskIndexDropped) ? manifest.taskIndexDropped : null,
+    truncated: manifest.taskIndexTruncated === true,
+  }
+  if (taskIndexPrevious.index === null) {
+    const untouchedTypeIds = [...new Set(untouched.map((bucket) => String(bucket.typeId)))]
+      .filter((typeId) => !touched.includes(typeId))
+    taskIndexPrevious = {
+      index: taskIndexEntries(readShardRecordsOfTypes(dir, manifest, untouchedTypeIds).records, Number.MAX_SAFE_INTEGER).index,
+      dropped: [],
+      truncated: false,
+    }
+  }
+  const mergedIndex = mergeTaskIndex(taskIndexPrevious, touched, rowsByType)
+  const nextTypes = Array.isArray(payload.types) ? payload.types.map((type) => ({ ...type })) : manifest.types
+  const typeOrder = new Map((Array.isArray(nextTypes) ? nextTypes : []).map((type, index) => [String(type && type.id), index]))
+  const next = {
+    ...manifest,
+    types: nextTypes,
+    clusters: Array.isArray(payload.clusters) ? payload.clusters : manifest.clusters,
+    buckets: [...untouched, ...written].sort((left, right) => (
+      (typeOrder.get(String(left.typeId)) ?? Number.MAX_SAFE_INTEGER) - (typeOrder.get(String(right.typeId)) ?? Number.MAX_SAFE_INTEGER)
+      || (left.file < right.file ? -1 : left.file > right.file ? 1 : 0)
+    )),
+    stats: nextStats,
+    recent: nextRecent,
+    taskIndex: mergedIndex.index,
+    ...(Array.isArray(payload.pending) ? { pending: payload.pending } : {}),
+    ...(payload.cold !== undefined && payload.cold !== null ? { cold: normalizeCold(payload.cold) } : {}),
+  }
+  if (mergedIndex.truncated) next.taskIndexTruncated = true
+  else delete next.taskIndexTruncated
+  if (mergedIndex.dropped !== null && mergedIndex.dropped.length > 0) next.taskIndexDropped = mergedIndex.dropped
+  else delete next.taskIndexDropped
+  writeManifest(dir, next)
+  return next
+}
 export function writeTypeShards(dataDir, manifest, payload = {}) {
   if (manifest === null || manifest === undefined) throw new Error('writeTypeShards 需要 manifest（先 readManifest）')
   const dir = String(dataDir || '')
   if (dir === '') throw new Error('writeTypeShards 需要 dataDir（.exp 根目录）')
   const touched = [...new Set((Array.isArray(payload.touchedTypeIds) ? payload.touchedTypeIds : []).map(String))]
   if (touched.length === 0) return manifest
+  if (manifest.layout === FAMILY_LAYOUT) return writeTypeFamilyShards(dataDir, manifest, payload)
   const rowsByType = payload.rowsByType !== null && typeof payload.rowsByType === 'object' ? payload.rowsByType : {}
   for (const typeId of Object.keys(rowsByType)) {
     if (!touched.includes(String(typeId))) {
@@ -1795,6 +1946,8 @@ export function recordShardWrite(dataDir, manifest, payload = {}) {
   // pending 索引同样增量维护（partial 路径必须带上，否则新记的 pending 在提示段/回填入口里查不到）。
   const pending = Array.isArray(payload.pending) ? payload.pending : mergePending(manifest.pending, touched, rowsByType)
   let current = writeTypeShards(dir, manifest, { ...payload, types, clusters, pending })
+  // 分族布局不做压缩下沉（族文件已按 2 MiB 拆片；冷档逻辑待后续版本）。
+  if (current.layout === FAMILY_LAYOUT) return current
 
   // 容量闸（D4）：只看 touched 类型 + 热档总量 + 可见条数。
   const maxBucketBytes = Number.isFinite(Number(options.maxBucketBytes)) ? Number(options.maxBucketBytes) : MAX_BUCKET_BYTES
@@ -2250,4 +2403,180 @@ export function storageFileCount(dataDir) {
     for (const name of names) if (name.endsWith('.jsonl')) count += 1
   }
   return count
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 0.27.0 P0：分族存储（分类 → 文件夹 / 族 → 文件 / 经验 → 行）
+// 目标：分类只决定目录，族决定文件；检索读路径仍走 manifest.buckets 列表，形状不变。
+// 约束：不引入新存储引擎，复用现有 bucket 文本/哈希/原子写/manifest 构建。
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const FAMILY_LAYOUT = 'family'
+export const LIBRARY_DIR = 'library'
+export const UNFILED_FAMILY = '未分族'
+export const FAMILY_SCHEMA = 3
+
+/** 行的族键：`family` 字段优先；缺省 / 空值 → 未分族。 */
+export function familyOf(row) {
+  if (row === null || typeof row !== 'object' || Array.isArray(row)) return UNFILED_FAMILY
+  const raw = typeof row.family === 'string' ? row.family.trim() : ''
+  return raw === '' ? UNFILED_FAMILY : raw
+}
+
+/** 族名 → 文件名（去非法字符、限长；超长用哈希尾缀防撞）。 */
+function safeFamilyFileName(family) {
+  const raw = String(family === undefined || family === null ? '' : family)
+  const cleaned = raw.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/gu, ' ').trim()
+  const base = cleaned === '' || cleaned === '.' || cleaned === '..' ? UNFILED_FAMILY : cleaned
+  if (base.length <= 60) return base
+  return `${base.slice(0, 60)}~${contentHash(base).slice(0, 8)}`
+}
+
+/** 族文件相对路径：`library/<typeId>/<族>.jsonl`（第 2 片起 `.1.jsonl`）。 */
+export function familyRelPath(typeId, family, index = 0) {
+  const safeType = String(typeId === undefined || typeId === null || typeId === '' ? 'ty_other' : typeId).replace(/[\\/:*?"<>|]/g, '_')
+  const name = safeFamilyFileName(family)
+  return `${LIBRARY_DIR}/${safeType}/${name}${index > 0 ? `.${index}` : ''}.jsonl`
+}
+
+/** 是否已经切到分族布局（有 library/ 目录即视为是）。 */
+export function hasFamilyLayout(dataDir) {
+  return fs.existsSync(path.join(String(dataDir || ''), LIBRARY_DIR))
+}
+export function familyDirOf(dataDir, typeId) {
+  return path.join(String(dataDir || ''), LIBRARY_DIR, String(typeId === undefined || typeId === null || typeId === '' ? 'ty_other' : typeId))
+}
+
+/**
+ * 按 (typeId, family) 分组；未知类型落 `ty_other`；空族落 `未分族`。
+ * @returns {Map<string, {typeId:string, family:string, rel:string, rows:object[]}>}
+ */
+export function groupRecordsByFamily(store) {
+  const types = Array.isArray(store && store.types) ? store.types : []
+  const known = new Set(types.filter((type) => type && typeof type === 'object').map((type) => String(type.id)))
+  const groups = new Map()
+  for (const row of Array.isArray(store && store.experiences) ? store.experiences : []) {
+    if (row === null || typeof row !== 'object' || Array.isArray(row)) continue
+    const rawTypeId = String(row.typeId || '')
+    const typeId = known.has(rawTypeId) ? rawTypeId : 'ty_other'
+    const family = familyOf(row)
+    const key = `${typeId}\u0000${family}`
+    let group = groups.get(key)
+    if (group === undefined) {
+      group = { typeId, family, rel: familyRelPath(typeId, family, 0), rows: [] }
+      groups.set(key, group)
+    }
+    group.rows.push(row)
+  }
+  return groups
+}
+
+/** 写一个分类目录下的 `_type.json` 与 `_index.json`（人肉可读 + 族清单）。 */
+function writeFamilyIndexes(dataDir, typeId, typeName, entries) {
+  const dir = familyDirOf(dataDir, typeId)
+  fs.mkdirSync(dir, { recursive: true })
+  writeFileAtomic(path.join(dir, '_type.json'), `${JSON.stringify({ typeId, name: typeName }, null, 2)}\n`)
+  const families = entries.map((entry) => ({ file: entry.file, family: entry.family, count: entry.count, bytes: entry.bytes, latestTs: entry.latestTs, hash: entry.hash }))
+  const unfiled = entries.filter((entry) => entry.family === UNFILED_FAMILY).reduce((sum, entry) => sum + entry.count, 0)
+  const total = entries.reduce((sum, entry) => sum + entry.count, 0)
+  writeFileAtomic(path.join(dir, '_index.json'), `${JSON.stringify({ typeId, families, unfiled, total }, null, 2)}\n`)
+}
+
+/**
+ * 分族布局写盘：只重写内容变化的族文件（按 hash 比对），清理已消失的族文件。
+ * 返回新 manifest（layout: 'family', schema: 3）。
+ */
+export function writeFamilyShards(dataDir, store, previousManifest = null, options = {}) {
+  const dir = String(dataDir || '')
+  if (dir === '') throw new Error('writeFamilyShards 需要 dataDir（.exp 根目录）')
+  const groups = groupRecordsByFamily(store)
+  const previousByName = new Map()
+  if (previousManifest !== null && previousManifest !== undefined && Array.isArray(previousManifest.buckets)) {
+    for (const bucket of previousManifest.buckets) {
+      const name = path.basename(String(bucket.file || ''))
+      if (name !== '') previousByName.set(`${String(bucket.typeId || '')}/${name}`, bucket)
+    }
+  }
+  const entries = []
+  const keepByType = new Map()
+  const typeNames = new Map((Array.isArray(store && store.types) ? store.types : []).map((type) => [String(type && type.id), String(type && type.name || '')]))
+  for (const group of groups.values()) {
+    let chunk = []
+    let chunkIndex = 0
+    let bytes = 0
+    const flush = () => {
+      if (chunk.length === 0) return
+      const rel = familyRelPath(group.typeId, group.family, chunkIndex)
+      const text = bucketTextOf(chunk)
+      const hash = contentHash(text)
+      const before = previousByName.get(`${group.typeId}/${path.basename(rel)}`)
+      if (before === undefined || before.hash !== hash) writeFileAtomic(path.join(dir, rel), text)
+      const keep = keepByType.get(group.typeId) || new Set()
+      keep.add(path.basename(rel))
+      keepByType.set(group.typeId, keep)
+      entries.push({ file: rel, typeId: group.typeId, family: group.family, count: chunk.length, bytes: Buffer.byteLength(text, 'utf8'), latestTs: latestTsOf(chunk), hash })
+      chunk = []
+      bytes = 0
+      chunkIndex += 1
+    }
+    for (const row of group.rows) {
+      const rowBytes = Buffer.byteLength(JSON.stringify(row), 'utf8') + 1
+      if (chunk.length > 0 && bytes + rowBytes > MAX_BUCKET_BYTES) flush()
+      chunk.push(row)
+      bytes += rowBytes
+    }
+    flush()
+  }
+  // 清理消失的族文件与临时文件（每个分类目录独立）
+  const typeIds = new Set([...keepByType.keys(), ...entries.map((entry) => entry.typeId)])
+  for (const typeId of typeIds) {
+    const typeDir = familyDirOf(dir, typeId)
+    const keep = keepByType.get(typeId) || new Set()
+    let names = []
+    try { names = fs.readdirSync(typeDir) } catch { names = [] }
+    for (const name of names) {
+      if (!name.endsWith('.jsonl')) continue
+      if (keep.has(name)) continue
+      try { fs.unlinkSync(path.join(typeDir, name)) } catch { /* 删不掉不影响本次写 */ }
+    }
+    cleanupStaleTemps(typeDir)
+    writeFamilyIndexes(dir, typeId, typeNames.get(typeId) || '', entries.filter((entry) => entry.typeId === typeId))
+  }
+  const manifest = buildManifest(store, entries, previousManifest, { ...options, layout: FAMILY_LAYOUT, schema: FAMILY_SCHEMA })
+  writeManifest(dir, manifest)
+  return manifest
+}
+
+/** 读全部分族记录（重建用）：返回 {entries, records}，损坏按 readBucketRows 规则抛错。 */
+export function readFamilyRecords(dataDir) {
+  const entries = scanFamilyShards(dataDir)
+  const records = []
+  for (const entry of entries) {
+    const file = resolveBucketPath(dataDir, entry.file)
+    const rows = readBucketRows(file, entry.file, { missing: 'throw', bucket: entry }) || []
+    for (const row of rows) records.push(row)
+  }
+  return { entries, records }
+}
+/** 扫描 library/ 下所有族文件（重建索引用；不信任 manifest）。 */
+export function scanFamilyShards(dataDir) {
+  const dir = String(dataDir || '')
+  const root = path.join(dir, LIBRARY_DIR)
+  const entries = []
+  let names = []
+  try { names = fs.readdirSync(root) } catch { return entries }
+  for (const typeId of names) {
+    const typeDir = path.join(root, typeId)
+    let files = []
+    try { files = fs.readdirSync(typeDir) } catch { files = [] }
+    for (const name of files) {
+      if (!name.endsWith('.jsonl')) continue
+      const file = path.join(typeDir, name)
+      let rows = []
+      try { rows = readBucketRows(file, `${LIBRARY_DIR}/${typeId}/${name}`) || [] } catch { continue }
+      const text = bucketTextOf(rows)
+      entries.push({ file: `${LIBRARY_DIR}/${typeId}/${name}`, typeId, family: name.replace(/\.jsonl$/, ''), count: rows.length, bytes: Buffer.byteLength(text, 'utf8'), latestTs: latestTsOf(rows), hash: contentHash(text) })
+    }
+  }
+  return entries
 }
