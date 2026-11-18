@@ -2589,9 +2589,11 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
   // 清理消失的族文件与临时文件（每个分类目录独立）
   // R1 缺陷 D4：整库/某个分类被清空时，旧类型目录不在本次 groups 里，也必须把它的族文件删掉，
   // 否则下一次读的自愈重建会把已删除的行「复活」。
-  // 只维护「本次有行」或「磁盘上已有目录」的类型：不主动为空分类建目录（R2 口径），已有目录则保留并刷新索引（R4 口径）。
-  const existingTypeIds = [...knownTypeIds].filter((typeId) => fs.existsSync(familyDirOf(dir, typeId)))
-  const typeIds = new Set([...keepByType.keys(), ...existingTypeIds, ...entries.map((entry) => entry.typeId)])
+  // 分类=档案柜（终口径）：store.types 里声明的分类都保目录与 _type/_index（空分类 created:true）；
+  // R4 缺陷：外部删掉空分类目录后再全量写，目录会被重建，manifest 与磁盘不再分叉。
+  // 系统「未分类」不预建目录（无行时没有意义，R2 合并用例也按此口径）。
+  const declaredTypeIds = [...knownTypeIds].filter((typeId) => typeId !== 'ty_other')
+  const typeIds = new Set([...keepByType.keys(), ...declaredTypeIds, ...entries.map((entry) => entry.typeId)])
   if (previousManifest !== null && previousManifest !== undefined && Array.isArray(previousManifest.buckets)) {
     for (const bucket of previousManifest.buckets) {
       const typeId = String(bucket && bucket.typeId ? bucket.typeId : '')

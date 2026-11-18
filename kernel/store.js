@@ -456,38 +456,33 @@ export function rebuildManifest(dataDir, options = {}) {
   let rawManifest = null
   try { rawManifest = readManifestFile(dataDir) } catch { rawManifest = null }
   if (resolveLayout(dataDir, rawManifest) === 'family' && hasShardFiles(dataDir)) {
-    // R2 修复：没有旧 manifest（丢失/损坏）时，用各分类 _index.json 的声明做核对，截断/缺失一律报错。
-    if (Array.isArray(options.buckets) && options.buckets.length > 0) assertFamilyBucketsIntact(dataDir, options.buckets)
-    else assertFamilyIndexesIntact(dataDir)
-    const scanFamily = readFamilyRecords(dataDir)
-    // R2 修复：同 id 副本去重后重写族文件（clean），并登记 duplicates，避免每次读都自愈重写 manifest。
-    const deduped = dedupeRecordsById(scanFamily.records)
-    const duplicates = scanFamily.records.length - deduped.length
-    const typeNames = readFamilyTypeNames(dataDir)
-    // R3 修复：显式创建的空分类（_index.created=true）在重建时保留；幽灵 _type.json 不建类。
-    const dirTypes = scanFamilyTypeDirs(dataDir)
-    const presentTypeIds = new Set(deduped.map((row) => String((row && row.typeId) || SYSTEM_TYPE.id)))
-    presentTypeIds.add(SYSTEM_TYPE.id)
-    for (const [id, name] of dirTypes) { presentTypeIds.add(id); if (name !== '' && !typeNames.has(id)) typeNames.set(id, name) }
-    const previousTypeNames = new Map((Array.isArray(options.types) ? options.types : []).map((type) => [String(type && type.id), String(type && type.name || '')]))
-    // 名字来源优先级：_type.json → 旧 manifest.types → 行内 typeName → typeId（R2 缺陷：_type 丢失时不能退化）。
-    const rowTypeNames = new Map()
-    for (const row of deduped) {
-      const id = String((row && row.typeId) || '')
-      const name = String((row && row.typeName) || '')
-      if (id !== '' && name !== '' && !rowTypeNames.has(id)) rowTypeNames.set(id, name)
-    }
-    const restoredTypes = [...presentTypeIds].map((id) => ({
-      id,
-      name: id === SYSTEM_TYPE.id ? SYSTEM_TYPE.name : (typeNames.get(id) || previousTypeNames.get(id) || rowTypeNames.get(id) || id),
-    }))
-    const storeFamily = normalizeStore({ version: Number(options.version) || 1, types: restoredTypes, experiences: deduped })
-    ensureClusters(storeFamily)
-    // R3 修复：① 重建写盘必须持 store 锁（并发读自愈不能与持锁写入互相覆盖）；
-    //          ② 冷档登记从磁盘扫回来（manifest 丢了不能把 cold 清空）。
-    // R3 修复：读路径自愈要尊重写锁；锁被占用时**不写盘**，返回不可用标记由调用方降级读旧快照。
+    // R4 严重缺陷：扫描 + 去重 + 重写必须在**同一把锁**内完成，否则读自愈会用旧快照覆盖并发写入。
+    // 锁忙（只是读路径）时不写盘、返回 null，调用方降级读旧快照。
     try {
       return withStoreLock(dataDir, () => {
+        if (Array.isArray(options.buckets) && options.buckets.length > 0) assertFamilyBucketsIntact(dataDir, options.buckets)
+        else assertFamilyIndexesIntact(dataDir)
+        const scanFamily = readFamilyRecords(dataDir)
+        const deduped = dedupeRecordsById(scanFamily.records)
+        const duplicates = scanFamily.records.length - deduped.length
+        const typeNames = readFamilyTypeNames(dataDir)
+        const dirTypes = scanFamilyTypeDirs(dataDir)
+        const presentTypeIds = new Set(deduped.map((row) => String((row && row.typeId) || SYSTEM_TYPE.id)))
+        presentTypeIds.add(SYSTEM_TYPE.id)
+        for (const [id, name] of dirTypes) { presentTypeIds.add(id); if (name !== '' && !typeNames.has(id)) typeNames.set(id, name) }
+        const previousTypeNames = new Map((Array.isArray(options.types) ? options.types : []).map((type) => [String(type && type.id), String(type && type.name || '')]))
+        const rowTypeNames = new Map()
+        for (const row of deduped) {
+          const id = String((row && row.typeId) || '')
+          const name = String((row && row.typeName) || '')
+          if (id !== '' && name !== '' && !rowTypeNames.has(id)) rowTypeNames.set(id, name)
+        }
+        const restoredTypes = [...presentTypeIds].map((id) => ({
+          id,
+          name: id === SYSTEM_TYPE.id ? SYSTEM_TYPE.name : (typeNames.get(id) || previousTypeNames.get(id) || rowTypeNames.get(id) || id),
+        }))
+        const storeFamily = normalizeStore({ version: Number(options.version) || 1, types: restoredTypes, experiences: deduped })
+        ensureClusters(storeFamily)
         const coldFromDisk = scanColdNormalized(dataDir)
         const manifestFamily = writeFamilyShards(dataDir, storeFamily, { cold: coldFromDisk }, duplicates > 0 ? { duplicates } : {})
         clearHintCache(dataDir)

@@ -749,7 +749,10 @@ test('空库 / 只有未分族：空库可读写；仅未分族库丢 manifest �
     assert.equal(emptyManifest.buckets.length, 0)
     // 修复后：空分族库也保留 library/ 根作为布局标记（否则丢 manifest 后退回 schema 2），但不得建类型目录。
     assert.equal(fs.existsSync(path.join(empty, 'library')), true, '空分族库应保留 library/ 作为布局标记')
-    assert.deepEqual(fs.readdirSync(path.join(empty, 'library')), [], '空库不得凭空创建类型目录/族文件')
+    // 0.27 档案柜口径：types 里声明的分类可有空目录，但不得有族文件。
+    for (const typeId of fs.readdirSync(path.join(empty, 'library'))) {
+      assert.deepEqual(fs.readdirSync(path.join(empty, 'library', typeId)).filter((name) => name.endsWith('.jsonl')), [], '空库不得有族文件')
+    }
     assert.equal(readStore(empty).experiences.length, 0)
 
     const emptyRec = tryRecord(empty, { intent: '空库第一条', action: 'git push empty', context: ['推送'], typeName: '开发' })
@@ -811,8 +814,9 @@ test('空库丢 manifest 后再记录 → 布局不得从 family/schema3 静默�
     const libraryRoot = path.join(dir, 'library')
     assert.ok(fs.existsSync(libraryRoot), '应继续写 library/ 分族布局')
     const typeDirs = fs.readdirSync(libraryRoot).filter((name) => fs.statSync(path.join(libraryRoot, name)).isDirectory())
-    assert.equal(typeDirs.length, 1, `记录后 library/ 下应恰有一个类型目录，实际：${JSON.stringify(typeDirs)}`)
-    assert.equal(jsonlNames(path.join(libraryRoot, typeDirs[0])).length, 1, '新记录应落进族文件')
+    assert.ok(typeDirs.length >= 1, `记录后 library/ 下应有类型目录，实际：${JSON.stringify(typeDirs)}`)
+    const familyFiles = typeDirs.flatMap((typeId) => jsonlNames(path.join(libraryRoot, typeId)))
+    assert.equal(familyFiles.length, 1, '新记录应落进族文件')
     assert.equal(fs.existsSync(path.join(dir, 'buckets')), false, '不得退回 buckets/ 旧布局')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
