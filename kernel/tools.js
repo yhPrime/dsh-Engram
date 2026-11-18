@@ -49,7 +49,7 @@ import { readRecordsByIds, readShardRecordsOfTypes, recordShardWrite, taskIndexO
 import { findActiveSession, findRecordBinding, userMessageForRecord } from './session.js'
 import { measure, slimRecall, slimReceipt } from './token-budget.js'
 import { rankByTags } from './tag-rank.js'
-import { ensureTagOverrides } from './tag-registry.js'
+import { extractQueryTags, ensureTagOverrides } from './tag-registry.js'
 import { pendingBrief } from './brief.js'
 import { summarizeUserEdits } from './artifact-diff.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
@@ -84,6 +84,21 @@ function autoTypeFromTags(tags, types) {
     if (hit !== undefined) return String(hit.name)
   }
   return ''
+}
+
+/**
+ * 查询标签：把 `extractQueryTags` 的分面结果摊平成数组（对象 → 动作 → 主题 → 质量，去重）。
+ * 0.25.0 P1 复用点：抽词只跑一次，结果直接喂给既有 `contextMatch`，不新增排序代码。
+ */
+function flattenQueryTags(queryTags) {
+  if (queryTags === null || typeof queryTags !== 'object') return []
+  const out = []
+  for (const facet of TAG_FACETS) {
+    for (const name of Array.isArray(queryTags[facet]) ? queryTags[facet] : []) {
+      if (typeof name === 'string' && name !== '' && !out.includes(name)) out.push(name)
+    }
+  }
+  return out.slice(0, TAG_MAX_COUNT)
 }
 
 function renderJson(_args, value) {
@@ -933,7 +948,26 @@ export function buildTools(defineTool, config = {}) {
       // 运行环境（P1）：设置里的 currentModel/currentTool/currentEnvironment 为默认，
       // 本次调用的 currentEnv 字段级覆盖；都没有时是空环境 → applicability=unscoped（不硬拦）。
       const currentEnv = mergeRuntimeEnv(readRuntimeEnv(config), args.currentEnv)
-      const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: args.context, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText, includeMismatched: args.includeMismatched === true, current: currentEnv }
+      // 0.25.0 P1：标签进查询（复用 contextMatch，不新增排序代码）。
+      // - on：把自动抽出的 queryTags 并进 context（显式传的 context 在前、自动的补充）；
+      // - shadow：照常召回，只把「会加什么标签」记进 usage，不改候选；
+      // - off：完全不抽（退回 0.24.x 行为）。
+      const tagRankMode = coldMode ? 'off' : (config.tagRank === 'on' ? 'on' : (config.tagRank === 'off' ? 'off' : 'shadow'))
+      let rankContext = args.context
+      let tagRankShadow = null
+      if (tagRankMode !== 'off') {
+        try {
+          ensureTagOverrides(dataDir)
+        } catch {
+          // 词表覆盖读坏不拖垮召回：按内建词表抽词。
+        }
+        const explicitTags = normalizeContext(args.context)
+        const autoTags = flattenQueryTags(extractQueryTags(String(args.intent || '')))
+        const mergedTags = normalizeContext([...explicitTags, ...autoTags])
+        if (tagRankMode === 'on' && mergedTags.length > 0) rankContext = mergedTags
+        if (tagRankMode === 'shadow') tagRankShadow = { mode: 'shadow', queryTags: autoTags, explicit: explicitTags.length, merged: mergedTags.length }
+      }
+      const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: rankContext, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText, includeMismatched: args.includeMismatched === true, current: currentEnv }
       if (Array.isArray(recentRows)) rankOptions.recentRows = recentRows
       const result = rankExperiences(store, String(args.intent || ''), recallLimit, rankOptions)
       // 类型路由影子（P1）：只在显式 tagShadow / config.tagShadow 时计算；只读、不碰 candidates。
@@ -1202,12 +1236,18 @@ export function buildTools(defineTool, config = {}) {
         markedCount: Number(result.marked) || 0,
         // 影子 top5 落盘（0.21.3 计划书 §21.1）：只记 id 与重合度，够算「重合度 / 增量」两个判据，
         // 不写正文、不改召回结果；tagShadow 关着时这一行不出现。
-        ...(tagShadowEnabled && payload.tagShadow !== undefined
+        // 0.25.0 P1：tagRank=shadow 时把「会加什么标签」也记进来（tagRankApplied），供 P0 报表用。
+        ...((tagShadowEnabled && payload.tagShadow !== undefined) || tagRankShadow !== null
           ? {
             shadow: {
-              overlapAt5: payload.tagShadow.overlapAt5,
-              tagTop: (payload.tagShadow.tagTop || []).slice(0, 5).map((item) => item && item.id).filter((id) => typeof id === 'string' && id !== ''),
-              typeTop: (payload.tagShadow.typeRoutingTop || []).slice(0, 5),
+              ...(tagShadowEnabled && payload.tagShadow !== undefined
+                ? {
+                  overlapAt5: payload.tagShadow.overlapAt5,
+                  tagTop: (payload.tagShadow.tagTop || []).slice(0, 5).map((item) => item && item.id).filter((id) => typeof id === 'string' && id !== ''),
+                  typeTop: (payload.tagShadow.typeRoutingTop || []).slice(0, 5),
+                }
+                : {}),
+              ...(tagRankShadow !== null ? { tagRankApplied: tagRankShadow } : {}),
             },
           }
           : {}),

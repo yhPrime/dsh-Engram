@@ -11,8 +11,8 @@
  * 质量分只复用现有 G（归一成 0..1），不写回历史；stale 经验照算但标注 stale。
  */
 import { lifecycleOf } from './retrieval.js'
-import { canonicalTag, visibleExperiences } from './store.js'
-import { extractQueryTags, TAG_FACETS } from './tag-registry.js'
+import { canonicalTag, readStore, readUsage, visibleExperiences } from './store.js'
+import { extractQueryTags, facetOf, TAG_FACETS } from './tag-registry.js'
 
 /** 面权重（总和 1）：动作 > 主题 > 对象。 */
 export const TAG_FACET_WEIGHTS = Object.freeze({ action: 0.55, topic: 0.30, object: 0.15 })
@@ -148,5 +148,52 @@ export function rankByTags(store, intent, options = {}) {
     queryTags,
     top: scored.slice(0, limit),
     total: scored.length,
+  }
+}
+
+/**
+ * P0 影子判据报表（0.25.0，只读）。
+ *
+ * 数据全部来自现成的东西：`usage.jsonl` 里 0.21.3 起落的 `shadow{overlapAt5}`、
+ * 0.25.0 起落的 `shadow.tagRankApplied`，以及库本身的标签覆盖度——不新增埋点、不写盘。
+ *
+ * @returns {{samples:number, overlapMedian:number|null, tagRankSamples:number, coverage:{visible:number, objectAction:number, noTags:number, ratio:number|null}, thresholds:object}}
+ */
+export function shadowReport(dataDir) {
+  const rows = readUsage(dataDir, 5000)
+  const overlaps = []
+  let tagRankSamples = 0
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const shadow = row && row.shadow
+    if (shadow === null || typeof shadow !== 'object') continue
+    if (Number.isFinite(Number(shadow.overlapAt5))) overlaps.push(Number(shadow.overlapAt5))
+    if (shadow.tagRankApplied !== undefined) tagRankSamples += 1
+  }
+  const sorted = overlaps.slice().sort((left, right) => left - right)
+  const overlapMedian = sorted.length === 0
+    ? null
+    : (sorted.length % 2 === 1
+      ? sorted[(sorted.length - 1) / 2]
+      : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2)
+  const coverage = { visible: 0, objectAction: 0, noTags: 0, ratio: null }
+  try {
+    const visible = visibleExperiences(readStore(dataDir))
+    coverage.visible = visible.length
+    for (const row of visible) {
+      const tags = Array.isArray(row.context) ? row.context : []
+      if (tags.length === 0) coverage.noTags += 1
+      const facets = new Set(tags.map((tag) => facetOf(tag)).filter((facet) => facet !== null))
+      if (facets.has('object') && facets.has('action')) coverage.objectAction += 1
+    }
+    coverage.ratio = coverage.visible === 0 ? null : round4(coverage.objectAction / coverage.visible)
+  } catch {
+    // 库读坏时只给 usage 部分，不让报表拖垮页面。
+  }
+  return {
+    samples: overlaps.length,
+    overlapMedian,
+    tagRankSamples,
+    coverage,
+    thresholds: { samples: 20, overlap: 0.6, coverage: 0.8 },
   }
 }
