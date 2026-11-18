@@ -8,7 +8,7 @@
  *   ④ autoAssign=false → 自动记录全落未分类；手动行为不变；改回 true 恢复；
  *   ⑤ autoRouteMinScore 0.99 → 自动也不归族；调回 0.08 → 同一意图恢复；
  *   ⑥ 影子开跑 5 次召回 → usage 里 5 行 shadow，overlapAt5 与各自 tagTop/typeTop 手算一致；
- *   ⑦ 提示段补了主分类引导，瘦身档仍 ≤130 字符；
+ *   ⑦ 提示段补了主分类引导，瘦身档仍 ≤160 字符；
  *   ⑧ 自动记录未分类回执不冒充「补一次 typeName」，手动未分类仍给该提示。
  *
  * 剧本写法：自动记录走 `buildAutoRecord`（auto-record.js 生成 origin='auto' 的入参）→
@@ -259,13 +259,13 @@ await check('⑥ 影子开跑 5 次召回：usage 5 行 shadow，overlapAt5 与�
   console.log(`   · 5 行 shadow 全部对齐手算；首行 overlapAt5=${rows[0].shadow.overlapAt5}（tagTop ${rows[0].shadow.tagTop.length} / typeTop ${rows[0].shadow.typeTop.length}）`)
 })
 
-await check('⑦ 提示段补了主分类引导，瘦身档仍 ≤130 字符', () => {
+await check('⑦ 提示段补了主分类引导，瘦身档仍 ≤160 字符', () => {
   const agent = agentOf()
   seedFamily(agent)
   const hint = renderHint({ dataDir: agent.dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(hint.includes('主分类'), `提示段缺主分类引导：${hint}`)
   assert.ok(hint.includes('分不出才留空'), `提示段缺 D1 定稿措辞：${hint}`)
-  assert.ok(hint.length <= 130, `瘦身档（无 pending）实际 ${hint.length} 字符：${hint}`)
+  assert.ok(hint.length <= 160, `瘦身档（无 pending）实际 ${hint.length} 字符：${hint}`)
 
   // 有 pending 时守 320 上限，引导句不能被 pending 行挤掉。
   const store = readStore(agent.dir)
@@ -286,7 +286,7 @@ await check('⑦ 提示段补了主分类引导，瘦身档仍 ≤130 字符', (
   const withPending = renderHint({ dataDir: agent.dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(withPending.includes('分不出才留空'), '有 pending 时主分类引导也要在')
   assert.ok(withPending.length <= 320, `瘦身档（有 pending）实际 ${withPending.length} 字符：${withPending}`)
-  console.log(`   · 瘦身档长度：无 pending ${hint.length} / 有 pending ${withPending.length}（预算 130 / 320）`)
+  console.log(`   · 瘦身档长度：无 pending ${hint.length} / 有 pending ${withPending.length}（预算 160 / 320）`)
 })
 
 await check('⑧ 自动记录未分类回执不冒充「补一次 typeName」；手动未分类仍给该提示', () => {

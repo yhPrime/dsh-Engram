@@ -14,7 +14,7 @@
  *  ②b 命中时慢路径不重复路由（routedCluster 只保留快路径那一次的结果）；
  *  ⑤ shadow 落盘：top5 截断、tagTop 只留非空 id、overlapAt5 与 tagTop∩typeTop 一致；
  *  ⑥ readEngineConfig 合并优先级：保存值覆盖默认值；默认值对象被 Object.freeze；
- *  ⑦ 瘦身档提示段在 active=0 / active=12345 下都 ≤130 字符且含「主分类」。
+ *  ⑦ 瘦身档提示段在 active=0 / active=12345 下都 ≤160 字符且含「主分类」。
  *
  * Run: node kernel/tests/iter-0213-r1-whitebox.test.mjs
  */
@@ -318,10 +318,10 @@ await check('⑥ readEngineConfig：保存值覆盖默认值；ENGINE_CONFIG_DEF
 /* ------------------------------------------------------------------ */
 /* ⑦ 瘦身档提示段长度 + 主分类引导                                        */
 /* ------------------------------------------------------------------ */
-await check('⑦ 瘦身档提示段：active=0 与 active=12345 都 ≤130 字符且含「主分类」', () => {
+await check('⑦ 瘦身档提示段：active=0 与 active=12345 都 ≤160 字符且含「主分类」', () => {
   const emptyDir = newDir()
   const hintEmpty = renderHintSlim({ dataDir: emptyDir, hintMode: 'slim', hintSkills: false }, 1400)
-  assert.ok(hintEmpty.length <= 130, `active=0 实长 ${hintEmpty.length}：${hintEmpty}`)
+  assert.ok(hintEmpty.length <= 160, `active=0 实长 ${hintEmpty.length}：${hintEmpty}`)
   assert.ok(hintEmpty.includes('主分类'), `active=0 提示段缺「主分类」：${hintEmpty}`)
   assert.ok(hintEmpty.includes('exp_record'), '主分类引导要挂在 exp_record 上')
 
@@ -341,10 +341,10 @@ await check('⑦ 瘦身档提示段：active=0 与 active=12345 都 ≤130 字�
   }))
   writeStore(bigDir, store)
   const hintBig = renderHintSlim({ dataDir: bigDir, hintMode: 'slim', hintSkills: false }, 1400)
-  assert.ok(hintBig.length <= 130, `active=12345 实长 ${hintBig.length}：${hintBig}`)
+  assert.ok(hintBig.length <= 160, `active=12345 实长 ${hintBig.length}：${hintBig}`)
   assert.ok(hintBig.includes('主分类'), `active=12345 提示段缺「主分类」：${hintBig}`)
   assert.ok(hintBig.includes('12345'), '条数要如实写进提示段')
-  console.log(`    长度：active=0 → ${hintEmpty.length} 字符；active=12345 → ${hintBig.length} 字符（均 ≤130）`)
+  console.log(`    长度：active=0 → ${hintEmpty.length} 字符；active=12345 → ${hintBig.length} 字符（均 ≤160）`)
 })
 
 /* ------------------------------------------------------------------ */

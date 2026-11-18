@@ -25,7 +25,7 @@
  *      全角空格对比、以及「控制字符前缀 + 文字且超 500 码点被截断后键被省略号救活」的实现边界；
  *   ⑥ fastKeyUsable 三分支：空键+显式类型+**异类型**旧条、空键+未给类型+**有类型**旧条、有效键+显式类型
  *      +异类型旧条，逐路径比 op / id / 行数 / hits，并比快慢六字段；
- *   ⑦ 提示段与默认值未回归：瘦身档 ≤130、D1 提示句逐字进提示段且只出现一次、有 pending ≤320、
+ *   ⑦ 提示段与默认值未回归：瘦身档 ≤160、D1 提示句逐字进提示段且只出现一次、有 pending ≤320、
  *      ENGINE_CONFIG_DEFAULTS 三键仍在且冻结（严格模式写入被拒）。
  *
  * Run: node kernel/tests/iter-0213-r8-whitebox.test.mjs
@@ -753,11 +753,11 @@ await runCase('⑥ fastKeyUsable 三分支：空键+显式类型/空键+未给�
 /* ------------------------------------------------------------------ */
 /* ⑦ 提示段与默认值                                                     */
 /* ------------------------------------------------------------------ */
-await runCase('⑦ 提示段与默认值：瘦身档 ≤130、D1 提示句逐字进提示段且只出现一次、有 pending ≤320、ENGINE_CONFIG_DEFAULTS 三键在且冻结', async (t) => {
+await runCase('⑦ 提示段与默认值：瘦身档 ≤160、D1 提示句逐字进提示段且只出现一次、有 pending ≤320、ENGINE_CONFIG_DEFAULTS 三键在且冻结', async (t) => {
   const HINT_D1_SENTENCE = 'exp_record 顺手给主分类（分不出才留空）'
   const emptyDir = newDir()
   const hintEmpty = renderHintSlim({ dataDir: emptyDir, hintMode: 'slim', hintSkills: false }, 1400)
-  t.ok(hintEmpty.length <= 130, `⑦ 空库瘦身档应 ≤130 字符（实际 ${hintEmpty.length}）：${hintEmpty}`)
+  t.ok(hintEmpty.length <= 160, `⑦ 空库瘦身档应 ≤160 字符（实际 ${hintEmpty.length}）：${hintEmpty}`)
   t.ok(hintEmpty.includes(HINT_D1_SENTENCE), '⑦ 提示段应逐字包含 D1 定稿句「exp_record 顺手给主分类（分不出才留空）」')
   t.eq(hintEmpty.split(HINT_D1_SENTENCE).length - 1, 1, '⑦ D1 定稿句在提示段里只能出现一次')
   t.eq(hintEmpty.split('主分类').length - 1, 1, '⑦ 「主分类」全提示段只出现一次（不重复堆提示）')
@@ -765,13 +765,13 @@ await runCase('⑦ 提示段与默认值：瘦身档 ≤130、D1 提示句逐字
   t.ok(hintEmpty.includes('共 0 条'), '⑦ 空库应如实写 0 条')
   t.eq(hintEmpty.split('\n').length, 1, '⑦ 空库瘦身档应只有一行')
 
-  // 有记录但无 pending：仍 ≤130；条数如实。
+  // 有记录但无 pending：仍 ≤160；条数如实。
   const recDir = newDir()
   for (const index of [1, 2, 3]) {
     recordOf(recDir).execute({ intent: `常态经验 ${index}`, action: `做法 ${index}`, outcome: 'success', typeName: '甲类' })
   }
   const hintRec = renderHintSlim({ dataDir: recDir, hintMode: 'slim', hintSkills: false }, 1400)
-  t.ok(hintRec.length <= 130, `⑦ 常态库瘦身档应 ≤130 字符（实际 ${hintRec.length}）`)
+  t.ok(hintRec.length <= 160, `⑦ 常态库瘦身档应 ≤160 字符（实际 ${hintRec.length}）`)
   t.ok(hintRec.includes('共 3 条'), '⑦ 常态库应如实写 3 条')
   t.ok(!hintRec.includes('待判定'), '⑦ 无 pending 时不得出现待判定行')
 
@@ -783,9 +783,9 @@ await runCase('⑦ 提示段与默认值：瘦身档 ≤130、D1 提示句逐字
   t.ok(hintPending.includes(pend.id), '⑦ 待判定行应带 id 便于 verdicts 回填')
   t.ok(hintPending.length <= 320, `⑦ 有 pending 的瘦身档应 ≤320 字符（既有预算，实际 ${hintPending.length}）`)
 
-  // 默认入口 renderHint 未指定 hintMode 时也必须落瘦身档（≤130）且带 D1 句。
+  // 默认入口 renderHint 未指定 hintMode 时也必须落瘦身档（≤160）且带 D1 句。
   const hintDefault = renderHint({ dataDir: newDir(), hintSkills: false }, 1400)
-  t.ok(hintDefault.length <= 130, `⑦ 默认入口应落瘦身档（实际 ${hintDefault.length}）`)
+  t.ok(hintDefault.length <= 160, `⑦ 默认入口应落瘦身档（实际 ${hintDefault.length}）`)
   t.ok(hintDefault.includes(HINT_D1_SENTENCE), '⑦ 默认入口也应带 D1 定稿句')
 
   // 内核默认值三键仍在、取值正确、冻结、严格模式写入被拒。
@@ -805,7 +805,7 @@ await runCase('⑦ 提示段与默认值：瘦身档 ≤130、D1 提示句逐字
   }
   t.eq(mutationBlocked, true, '⑦ 严格模式下改冻结默认值应抛错（防止运行期被就地改口径）')
   t.eq(ENGINE_CONFIG_DEFAULTS.routing, 'on', '⑦ 被拒的写入不得改变默认值')
-  console.log(`    提示段：空库 ${hintEmpty.length} / 常态 ${hintRec.length} / 默认入口 ${hintDefault.length} 字符（≤130）；有 pending ${hintPending.length} 字符（≤320）`)
+  console.log(`    提示段：空库 ${hintEmpty.length} / 常态 ${hintRec.length} / 默认入口 ${hintDefault.length} 字符（≤160）；有 pending ${hintPending.length} 字符（≤320）`)
 })
 
 /** 某个键在 taskIndex 里指向的类型名（没有该键/索引缺失返回 null）。 */

@@ -654,10 +654,10 @@ await runCase('⑥ fastKeyUsable/fastIndexTrusted：空键分支写侧拒收（�
 /* ------------------------------------------------------------------ */
 /* ⑦ 提示段与默认值                                                    */
 /* ------------------------------------------------------------------ */
-await runCase('⑦ 提示段与默认值：常态瘦身档 ≤130、有 pending ≤320（既有预算）、D1 措辞正反两向、ENGINE_CONFIG_DEFAULTS 三键冻结', async (t) => {
+await runCase('⑦ 提示段与默认值：常态瘦身档 ≤160、有 pending ≤320（既有预算）、D1 措辞正反两向、ENGINE_CONFIG_DEFAULTS 三键冻结', async (t) => {
   const emptyDir = newDir()
   const hintEmpty = renderHintSlim({ dataDir: emptyDir, hintMode: 'slim', hintSkills: false }, 1400)
-  t.ok(hintEmpty.length <= 130, `⑦ 空库瘦身档应 ≤130 字符（实际 ${hintEmpty.length}）：${hintEmpty}`)
+  t.ok(hintEmpty.length <= 160, `⑦ 空库瘦身档应 ≤160 字符（实际 ${hintEmpty.length}）：${hintEmpty}`)
   t.ok(hintEmpty.includes('主分类'), '⑦ 空库提示段应含「主分类」引导')
   t.ok(hintEmpty.includes('顺手给主分类'), '⑦ 引导应表达「顺手给主分类」')
   t.ok(hintEmpty.includes('分不出'), '⑦ 引导应带「分不出才留空」的默认方向')
@@ -680,7 +680,7 @@ await runCase('⑦ 提示段与默认值：常态瘦身档 ≤130、有 pending 
   }))
   writeStore(bigDir, bigStore)
   const hintBig = renderHintSlim({ dataDir: bigDir, hintMode: 'slim', hintSkills: false }, 1400)
-  t.ok(hintBig.length <= 130, `⑦ 大库瘦身档应 ≤130 字符（实际 ${hintBig.length}）`)
+  t.ok(hintBig.length <= 160, `⑦ 大库瘦身档应 ≤160 字符（实际 ${hintBig.length}）`)
   t.ok(hintBig.includes('12345'), '⑦ 大库提示段应如实写条数')
 
   const pendingDir = newDir()
@@ -715,7 +715,7 @@ await runCase('⑦ 提示段与默认值：常态瘦身档 ≤130、有 pending 
   }
   t.eq(mutationBlocked, true, '⑦ 严格模式下改冻结默认值应抛错（防止运行期被就地改口径）')
   t.eq(ENGINE_CONFIG_DEFAULTS.routing, 'on', '⑦ 被拒的写入不得改变默认值')
-  console.log(`    提示段：空库 ${hintEmpty.length} 字符 / 大库 ${hintBig.length} 字符（≤130）；有 pending ${hintPending.length} 字符（≤320 既有预算）`)
+  console.log(`    提示段：空库 ${hintEmpty.length} 字符 / 大库 ${hintBig.length} 字符（≤160）；有 pending ${hintPending.length} 字符（≤320 既有预算）`)
 })
 
 console.log('')

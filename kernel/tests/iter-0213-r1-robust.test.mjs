@@ -9,7 +9,7 @@
  *  ⑤ shadow.tagTop 里空串 / 无 id / null id → 过滤后落盘仍是合法非空 id 数组；
  *  ⑥ 并发 5 次 record（自动+手动混）→ 类型不串、usage 行数 = 调用次数；
  *  ⑦ usage.jsonl 超上限轮转后 shadow 行仍可读；
- *  ⑧ 瘦身档提示段含主分类引导且 ≤130 字符（§22.1 store.js 条目）。
+ *  ⑧ 瘦身档提示段含主分类引导且 ≤160 字符（§22.1 store.js 条目）。
  *
  * 只测不改：不改内核、不改既有断言。
  * Run: node kernel/tests/iter-0213-r1-robust.test.mjs
@@ -301,14 +301,14 @@ await check('⑦ usage.jsonl 超上限轮转后 shadow 行仍可读', () => {
 })
 
 // ⑧ 提示段主分类引导 + 预算
-await check('⑧ 瘦身档提示段含主分类引导且 ≤130 字符', () => {
+await check('⑧ 瘦身档提示段含主分类引导且 ≤160 字符', () => {
   const agent = newAgent('hint')
   seedCluster(agent)
   const hint = renderHint({ dataDir: agent.dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(hint.includes('主分类'), `瘦身档提示段应引导主分类：${hint}`)
   assert.ok(hint.includes('分不出才留空'), `提示段应说明「分不出才留空」：${hint}`)
   assert.ok(hint.includes('exp_record'), '提示段仍需提到 exp_record')
-  assert.ok(hint.length <= 130, `瘦身档仍须 ≤130 字符，实际 ${hint.length}：${hint}`)
+  assert.ok(hint.length <= 160, `瘦身档仍须 ≤160 字符，实际 ${hint.length}：${hint}`)
 })
 
 console.log('')

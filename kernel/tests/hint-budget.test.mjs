@@ -1,5 +1,5 @@
 /**
- * 提示段预算（0.13.0）：瘦身档常态 ≤130 字符，有 pending ≤320；full 档仍是完整目录。
+ * 提示段预算（0.13.0）：瘦身档常态 ≤160 字符，有 pending ≤320；full 档仍是完整目录。
  *
  * Run: node tests/hint-budget.test.mjs
  */
@@ -37,11 +37,14 @@ store.experiences.push(
 )
 writeStore(dir, store)
 
-check('瘦身档（无 pending，不列技能）≤130 字符', () => {
+check('瘦身档（无 pending，不列技能）≤160 字符', () => {
   const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
-  assert.ok(hint.length <= 130, `实际 ${hint.length} 字符：${hint}`)
+  assert.ok(hint.length <= 160, `实际 ${hint.length} 字符：${hint}`)
   assert.ok(hint.includes('exp_recall'))
   assert.ok(hint.includes('verdicts'))
+  // 0.24.3 口径：提醒记录经验，但不是什么都记、也不是每轮都记。
+  assert.ok(hint.includes('不必每轮'), '提示段应说明不必每轮都记')
+  assert.ok(hint.includes('流水账'), '提示段应说明流水账不记')
   assert.ok(!hint.includes('类型/簇'))
 })
 

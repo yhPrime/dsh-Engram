@@ -14,7 +14,7 @@
  *     以及 manifest 缺 taskIndex 时走慢路径也**不重复路由**（幽灵簇反证）；
  *  ⑤ shadow 落盘：先 slice(0,5) 再过滤（不是先过滤再 slice）+ null/缺 id 被过滤 + overlapAt5 自洽；
  *  ⑥ readEngineConfig 合并优先级：保存值无条件覆盖默认值（0/'' 也保留原值，校验在 tools 入口）；
- *  ⑦ 瘦身档提示段 active=0 / active=12345 都 ≤130 且「主分类」句在第一行（技能目录之前）。
+ *  ⑦ 瘦身档提示段 active=0 / active=12345 都 ≤160 且「主分类」句在第一行（技能目录之前）。
  *
  * 只测不改：不改内核、不改既有断言。未 commit / push / install / 重启。
  * Run: node kernel/tests/iter-0213-r2-whitebox.test.mjs
@@ -463,12 +463,12 @@ await check('⑥ readEngineConfig：保存值无条件覆盖默认（0/\'\' 不�
 /* ------------------------------------------------------------------ */
 /* ⑦ 瘦身档提示段长度 + 主分类引导                                        */
 /* ------------------------------------------------------------------ */
-await check('⑦ 瘦身档提示段：active=0 / active=12345 都 ≤130、含「主分类」且在第一行', () => {
+await check('⑦ 瘦身档提示段：active=0 / active=12345 都 ≤160、含「主分类」且在第一行', () => {
   const hintOf = (dir) => renderHintSlim({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
 
   const emptyDir = newDir()
   const hintEmpty = hintOf(emptyDir)
-  assert.ok(hintEmpty.length <= 130, `active=0 实长 ${hintEmpty.length}：${hintEmpty}`)
+  assert.ok(hintEmpty.length <= 160, `active=0 实长 ${hintEmpty.length}：${hintEmpty}`)
   assert.ok(hintEmpty.includes('exp_record'), '主分类引导要挂在 exp_record 上')
   assert.ok(hintEmpty.includes('主分类'), `active=0 提示段缺「主分类」：${hintEmpty}`)
   assert.ok(hintEmpty.includes('分不出才留空'), `主分类引导要用「分不出才留空」口径：${hintEmpty}`)
@@ -492,12 +492,12 @@ await check('⑦ 瘦身档提示段：active=0 / active=12345 都 ≤130、含�
   }))
   writeStore(bigDir, store)
   const hintBig = hintOf(bigDir)
-  assert.ok(hintBig.length <= 130, `active=12345 实长 ${hintBig.length}：${hintBig}`)
+  assert.ok(hintBig.length <= 160, `active=12345 实长 ${hintBig.length}：${hintBig}`)
   assert.ok(hintBig.includes('主分类'), `active=12345 提示段缺「主分类」：${hintBig}`)
   assert.ok(hintBig.includes('分不出才留空'), 'active=12345 仍要保留完整引导口径')
   assert.ok(hintBig.includes('12345'), '条数要如实写进提示段')
   assert.ok(hintBig.split('\n')[0].includes('主分类'), '条数变长也不能把「主分类」挤出第一行')
-  console.log(`    长度：active=0 → ${hintEmpty.length} 字符；active=12345 → ${hintBig.length} 字符（均 ≤130）`)
+  console.log(`    长度：active=0 → ${hintEmpty.length} 字符；active=12345 → ${hintBig.length} 字符（均 ≤160）`)
   console.log(`    提示段第一行：${hintEmpty.split('\n')[0]}`)
 })
 

@@ -8,7 +8,7 @@
  *   ④ 设置页把 autoAssign 关掉（同一工具实例，不重启）→ 自动记录全落未分类；手动行为不变；改回 true 恢复；
  *   ⑤ 设置页把 autoRouteMinScore 调到 0.99 → 自动也不归族；调回 0.08 → 同一意图恢复；
  *   ⑥ 影子开跑 5 次召回 → usage 里 5 行 shadow，overlapAt5 与各自 tagTop/typeTop 手算一致；
- *   ⑦ 提示段（下一轮模型真正看到的那行）带主分类引导，瘦身档仍 ≤130 字符。
+ *   ⑦ 提示段（下一轮模型真正看到的那行）带主分类引导，瘦身档仍 ≤160 字符。
  *
  * 与 R1 的区别（同角度不同剧本）：
  *   - 自动记录统一走 `buildAutoRecord`（auto-record.js 的纯函数，宿主 turn-stopping 同款入口）生成入参，
@@ -347,14 +347,14 @@ await check('⑥ 影子开跑 5 次召回：usage 5 行 shadow，overlapAt5 与�
   console.log(`   · 第 6 次（未开 tagShadow）不写 shadow；全库带 shadow 的 usage 恰为 5 行`)
 })
 
-await check('⑦ 提示段带主分类引导（下一轮模型真正看到的那行），瘦身档仍 ≤130 字符', () => {
+await check('⑦ 提示段带主分类引导（下一轮模型真正看到的那行），瘦身档仍 ≤160 字符', () => {
   const agent = agentOf()
   seedFamily(agent)
   const hint = renderHint({ dataDir: agent.dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(hint.includes('主分类'), `提示段缺主分类引导：${hint}`)
   assert.ok(hint.includes('分不出才留空'), `提示段缺 D1 定稿措辞：${hint}`)
   assert.ok(hint.includes('exp_record'), '提示段应说明 exp_record 顺手给主分类')
-  assert.ok(hint.length <= 130, `瘦身档（无 pending）实际 ${hint.length} 字符：${hint}`)
+  assert.ok(hint.length <= 160, `瘦身档（无 pending）实际 ${hint.length} 字符：${hint}`)
 
   // 自动记录会留下 pending（默认 pending 路径），下一轮提示段多一行但引导句不能被挤掉。
   agent.record(autoTurn('整理桌面的截图文件到文档目录', 'docs/shots-hint.md', 11))
@@ -362,7 +362,7 @@ await check('⑦ 提示段带主分类引导（下一轮模型真正看到的那
   assert.ok(withPending.includes('分不出才留空'), '有 pending 时主分类引导也要在')
   assert.ok(withPending.includes('待判定'), '自动记录的 pending 应出现在下一轮提示段')
   assert.ok(withPending.length <= 320, `瘦身档（有 pending）实际 ${withPending.length} 字符：${withPending}`)
-  console.log(`   · 瘦身档长度：无 pending ${hint.length} / 有 pending ${withPending.length}（预算 130 / 320）`)
+  console.log(`   · 瘦身档长度：无 pending ${hint.length} / 有 pending ${withPending.length}（预算 160 / 320）`)
 })
 
 console.log('')

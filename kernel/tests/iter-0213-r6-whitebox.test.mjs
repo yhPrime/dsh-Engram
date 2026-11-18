@@ -20,7 +20,7 @@
  *   ⑤ taskKeyHash：控制字符-only / 控制字符+文字 / 纯空白 / 全角空格 的空键判定，
  *      以及空键不入 taskIndex、非空键按时登记；0.23.1 起空键 intent 在写侧直接拒收；
  *   ⑥ fastKeyUsable 分支：空键写侧拒收（不落库）/ 有效键+显式类型的 op/id/行数/hits；
- *   ⑦ 提示段与默认值未回归：瘦身档 ≤130、ENGINE_CONFIG_DEFAULTS 三键仍在且冻结。
+ *   ⑦ 提示段与默认值未回归：瘦身档 ≤160、ENGINE_CONFIG_DEFAULTS 三键仍在且冻结。
  *
  * Run: node kernel/tests/iter-0213-r6-whitebox.test.mjs
  */
@@ -597,11 +597,11 @@ await runCase('⑥ fastKeyUsable：空键 intent 写侧拒收（不落库、不�
 /* ------------------------------------------------------------------ */
 /* ⑦ 提示段与内核默认值未回归                                           */
 /* ------------------------------------------------------------------ */
-await runCase('⑦ 提示段与默认值：瘦身档 ≤130 且含主分类引导；ENGINE_CONFIG_DEFAULTS 的 routing/autoAssign/autoRouteMinScore 仍在、取值正确且冻结', async (t) => {
-  // 瘦身档（无 pending 时的一行常态）预算 ≤130。
+await runCase('⑦ 提示段与默认值：瘦身档 ≤160 且含主分类引导；ENGINE_CONFIG_DEFAULTS 的 routing/autoAssign/autoRouteMinScore 仍在、取值正确且冻结', async (t) => {
+  // 瘦身档（无 pending 时的一行常态）预算 ≤160。
   const emptyDir = newDir()
   const hintEmpty = renderHintSlim({ dataDir: emptyDir, hintMode: 'slim', hintSkills: false }, 1400)
-  t.ok(hintEmpty.length <= 130, `⑦ 空库瘦身档应 ≤130 字符（实际 ${hintEmpty.length}）：${hintEmpty}`)
+  t.ok(hintEmpty.length <= 160, `⑦ 空库瘦身档应 ≤160 字符（实际 ${hintEmpty.length}）：${hintEmpty}`)
   t.ok(hintEmpty.includes('主分类'), '⑦ 空库提示段应含「主分类」引导')
   t.ok(hintEmpty.includes('exp_record'), '⑦ 主分类引导应挂在 exp_record 上')
   t.ok(hintEmpty.includes('exp_recall'), '⑦ 提示段应仍含 exp_recall 用法')
@@ -622,7 +622,7 @@ await runCase('⑦ 提示段与默认值：瘦身档 ≤130 且含主分类引�
   }))
   writeStore(bigDir, bigStore)
   const hintBig = renderHintSlim({ dataDir: bigDir, hintMode: 'slim', hintSkills: false }, 1400)
-  t.ok(hintBig.length <= 130, `⑦ 大库瘦身档应 ≤130 字符（实际 ${hintBig.length}）：${hintBig}`)
+  t.ok(hintBig.length <= 160, `⑦ 大库瘦身档应 ≤160 字符（实际 ${hintBig.length}）：${hintBig}`)
   t.ok(hintBig.includes('主分类'), '⑦ 大库提示段应含「主分类」引导')
   t.ok(hintBig.includes('12345'), '⑦ 大库提示段应如实写条数')
 
@@ -650,7 +650,7 @@ await runCase('⑦ 提示段与默认值：瘦身档 ≤130 且含主分类引�
   t.eq(mutationBlocked, true, '⑦ 严格模式下改冻结默认值应抛错（防止运行期被就地改口径）')
   t.eq(ENGINE_CONFIG_DEFAULTS.routing, 'on', '⑦ 被拒的写入不得改变默认值')
 
-  console.log(`    提示段：空库 ${hintEmpty.length} 字符 / 大库 ${hintBig.length} 字符（均 ≤130）；有 pending 时 ${hintPending.length} 字符（含待判定行，设计上多一行）`)
+  console.log(`    提示段：空库 ${hintEmpty.length} 字符 / 大库 ${hintBig.length} 字符（均 ≤160）；有 pending 时 ${hintPending.length} 字符（含待判定行，设计上多一行）`)
 })
 
 console.log('')
