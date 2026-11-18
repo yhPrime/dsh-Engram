@@ -640,7 +640,8 @@ try {
     const problems = []
     for (const code of ['EPERM', 'EACCES']) {
       const result = spawnSync(process.execPath, [scriptFile, dataDir, code], {
-        timeout: 1500,
+        // 并行跑全量时 node 启动可能 >1.5s（Windows 冷启动），超时放宽到 15s，只防死循环不防慢机器。
+        timeout: 15000,
         encoding: 'utf8',
         windowsHide: true,
       })
