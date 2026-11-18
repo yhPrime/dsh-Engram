@@ -107,7 +107,16 @@ function reconcileFamilyTypeDirs(dataDir, store) {
   let dirs = []
   try { dirs = fs.readdirSync(root) } catch { dirs = [] }
   for (const typeId of dirs) {
-    if (!known.has(typeId)) removeFamilyTypeDir(dataDir, typeId)
+    if (known.has(typeId)) continue
+    // R9 缺陷：只清「像分类目录」的项（有 _type/_index 或 ty_* 名）；用户自建目录/文件不删。
+    if (typeId.startsWith('.')) continue
+    let isClassDir = false
+    try { isClassDir = fs.statSync(path.join(root, typeId)).isDirectory() } catch { isClassDir = false }
+    if (!isClassDir) continue
+    let hasMeta = false
+    try { hasMeta = fs.existsSync(path.join(root, typeId, '_index.json')) || fs.existsSync(path.join(root, typeId, '_type.json')) } catch { hasMeta = false }
+    if (!hasMeta && !/^ty_/i.test(typeId)) continue
+    removeFamilyTypeDir(dataDir, typeId)
   }
   const withRows = new Set((Array.isArray(store.experiences) ? store.experiences : []).map((row) => String((row && row.typeId) || 'ty_other')))
   for (const [typeId, name] of known) {

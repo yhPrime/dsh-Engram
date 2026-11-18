@@ -1709,7 +1709,7 @@ export function upsertExperience(store, input, options = {}) {
   const applyExpectation = (row) => {
     const expected = expectedG !== null
       ? expectedG
-      : (Number.isFinite(Number(row.expectedG)) ? Number(row.expectedG) : null)
+      : (row.expectedG !== undefined && row.expectedG !== null && Number.isFinite(Number(row.expectedG)) ? Number(row.expectedG) : null)
     if (expected === null) {
       row.expectedG = null
       row.predictionError = null
@@ -2143,9 +2143,10 @@ function syncDerivedFeedback(row) {
   const previous = row.feedback !== null && typeof row.feedback === 'object' ? row.feedback : null
   const last = log[log.length - 1]
   // 计数是「一生」的，日志是最近 20 条：两者分工不同，不互相推导。
-  row.feedback = previous !== null
-    ? { ...previous, ...(last !== undefined ? { lastAt: last.at, lastResult: last.result } : {}) }
-    : { ...counts, ...(last !== undefined ? { lastAt: last.at, lastResult: last.result } : {}) }
+  // R9 缺陷：从未反馈过时不要凭空造零计数 feedback 对象（证据不应多出字段）。
+  if (previous !== null) row.feedback = { ...previous, ...(last !== undefined ? { lastAt: last.at, lastResult: last.result } : {}) }
+  else if (last !== undefined) row.feedback = { ...counts, lastAt: last.at, lastResult: last.result }
+  else if (Object.hasOwn(row, 'feedback')) delete row.feedback
   return row
 }
 

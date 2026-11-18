@@ -437,7 +437,8 @@ function cleanupStaleTemps(dir) {
     return
   }
   for (const name of names) {
-    if (!name.endsWith('.tmp')) continue
+    // R9 缺陷：崩溃残留的 .tmp/.bak 都要 GC（.bak 是两阶段写备份，正常路径会删，崩溃窗口会留）。
+    if (!name.endsWith('.tmp') && !name.endsWith('.bak')) continue
     const full = path.join(dir, name)
     try {
       if (now - fs.statSync(full).mtimeMs > 600000) fs.unlinkSync(full)
@@ -1344,8 +1345,8 @@ function writeManyAtomicFiles(dataDir, writes) {
       const target = path.join(dataDir, item.rel)
       fs.mkdirSync(path.dirname(target), { recursive: true })
       const temp = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`
-      fs.writeFileSync(temp, item.text, 'utf8')
       temps.push([temp, target])
+      fs.writeFileSync(temp, item.text, 'utf8')
     }
     // R8 缺陷：rename 阶段也可能中途失败（只读文件 EPERM）；先把将被覆盖的原文件备份，失败时回滚。
     for (const [temp, target] of temps) {
@@ -1353,7 +1354,7 @@ function writeManyAtomicFiles(dataDir, writes) {
       if (backup !== null) fs.copyFileSync(target, backup)
       try {
         fs.renameSync(temp, target)
-        renamed.push({ target, backup })
+        renamed.push({ target, backup, created: backup === null })
       } catch (error) {
         if (backup !== null) { try { fs.unlinkSync(backup) } catch { /* ignore */ } }
         throw error
@@ -1364,9 +1365,23 @@ function writeManyAtomicFiles(dataDir, writes) {
     for (const [temp] of temps) { try { fs.unlinkSync(temp) } catch { /* ignore */ } }
     for (const item of renamed) {
       if (item.backup !== null) { try { fs.renameSync(item.backup, item.target) } catch { /* 回滚失败也要继续 */ } }
+      else { try { fs.unlinkSync(item.target) } catch { /* 本次新建的文件回滚时删掉，避免未提交行被读自愈提交 */ } }
     }
     throw error
   }
+}
+
+/** 生成一个分类目录的 _type/_index 内容（不写盘，供两阶段写与索引一起提交）。 */
+function familyIndexFiles(dataDir, typeId, typeName, entries, created = false) {
+  const dirName = safeTypeDirName(typeId)
+  const families = entries.map((entry) => ({ file: entry.file, family: entry.family, count: entry.count, bytes: entry.bytes, latestTs: entry.latestTs, hash: entry.hash }))
+  const unfiled = entries.filter((entry) => entry.family === UNFILED_FAMILY).reduce((sum, entry) => sum + entry.count, 0)
+  const total = entries.reduce((sum, entry) => sum + entry.count, 0)
+  const isEmptyType = families.length === 0
+  return [
+    { rel: `${LIBRARY_DIR}/${dirName}/_type.json`, text: `${JSON.stringify({ typeId, name: typeName }, null, 2)}\n` },
+    { rel: `${LIBRARY_DIR}/${dirName}/_index.json`, text: `${JSON.stringify({ typeId, families, unfiled, total, ...(isEmptyType ? { created: true } : {}) }, null, 2)}\n` },
+  ]
 }
 
 function readBucketRows(file, label, options = {}) {
@@ -1711,11 +1726,12 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
   }
   const untouched = manifest.buckets.filter((bucket) => !touched.includes(String(bucket.typeId)))
   // R7-C2：未触及桶登记的文件一律保护，局部写不得删除别的分类声明的文件。
-  const protectedOtherFiles = new Set(untouched.map((bucket) => path.basename(String(bucket && bucket.file || ''))))
+  const protectedOtherFiles = new Set(untouched.map((bucket) => String(bucket && bucket.file || '')).filter(Boolean))
   const keepByType = new Map()
   const written = []
   const pendingWrites = []
   const indexJobs = []
+  const staleDeletes = []
   const typeNames = new Map((Array.isArray(payload.types) ? payload.types : manifest.types).map((type) => [String(type && type.id), String(type && type.name || '')]))
   for (const typeId of touched) {
     const rows = Array.isArray(rowsByType[typeId])
@@ -1760,16 +1776,20 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     let names = []
     try { names = fs.readdirSync(typeDir) } catch { names = [] }
     for (const name of names) {
-      if (!name.toLowerCase().endsWith('.jsonl') || keep.has(name) || protectedOtherFiles.has(name)) continue
-      try { fs.unlinkSync(path.join(typeDir, name)) } catch { /* 已不在 */ }
+      const currentRel = `${LIBRARY_DIR}/${path.basename(typeDir)}/${name}`
+      if (!name.toLowerCase().endsWith('.jsonl') || keep.has(name) || protectedOtherFiles.has(currentRel)) continue
+      staleDeletes.push(path.join(typeDir, name))
     }
     cleanupStaleTemps(typeDir)
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
     // R8 缺陷：_index 必须最后写（数据文件→_index→manifest 的提交顺序）；否则强杀在 _index 之后会留下「新索引 + 旧文件」。
     indexJobs.push({ typeId, entries: written.filter((entry) => entry.typeId === typeId), createdBefore })
   }
+  // R9 缺陷：把 _type/_index 也并入同一事务（数据文件+索引一起提交），_index 写失败时整体回滚。
+  for (const job of indexJobs) pendingWrites.push(...familyIndexFiles(dir, job.typeId, typeNames.get(job.typeId) || '', job.entries, job.createdBefore))
   writeManyAtomicFiles(dir, pendingWrites)
-  for (const job of indexJobs) writeFamilyIndexes(dir, job.typeId, typeNames.get(job.typeId) || '', job.entries, job.createdBefore)
+  // R9 缺陷：旧族文件删除必须发生在新数据提交之后，写失败时不能先删掉事实源。
+  for (const file of staleDeletes) { try { fs.unlinkSync(file) } catch { /* 已不在 */ } }
   // R5 缺陷：局部写也要维护「档案柜」——payload.types 里声明的空分类若目录缺失，补建目录与 created 索引。
   const declaredTypes = Array.isArray(payload.types) ? payload.types : manifest.types
   for (const type of (Array.isArray(declaredTypes) ? declaredTypes : [])) {

@@ -827,8 +827,15 @@ try {
             problems.push(`cut=${cut}：中断后 manifest 被改写（迁移必须“先数据后索引”，manifest 最后写）`)
           }
           if (cut >= 1 && cut <= 7) {
-            const partial = walkFiles(path.join(dir, 'library'), (full, name) => name.endsWith('.jsonl')).length
-            if (partial === 0) problems.push(`cut=${cut}：注入点应已写入部分族文件，实际 library 里没有 .jsonl`)
+            // 0.27 两阶段写：注入点可能还没进入 rename 提交或只提交一部分；只要求残留文件无半写。
+            const partialFiles = walkFiles(path.join(dir, 'library'), (full, name) => name.endsWith('.jsonl'))
+            for (const file of partialFiles) {
+              try {
+                for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+                  if (line.trim() !== '') JSON.parse(line)
+                }
+              } catch { problems.push(`cut=${cut}：中断残留半写族文件 ${file}`) }
+            }
           }
           const rerun = runMigrate(dir)
           if (!/一致性校验通过/.test(rerun)) problems.push(`cut=${cut}：重跑迁移未通过一致性校验：${rerun.slice(0, 300)}`)
