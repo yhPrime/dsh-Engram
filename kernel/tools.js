@@ -986,6 +986,7 @@ export function buildTools(defineTool, config = {}) {
       let tagRankShadow = null
       // 声明放在块外：weak 清空判断在 if 块外读它（R3 缺陷：块内 const 在块外不可见，弱相关召回必崩）。
       let tagRankAppliedNow = false
+      let tagQuery = null
       if (tagRankMode !== 'off') {
         try {
           ensureTagOverrides(dataDir)
@@ -993,16 +994,24 @@ export function buildTools(defineTool, config = {}) {
           // 词表覆盖读坏不拖垮召回：按内建词表抽词。
         }
         // 抽词只看前 12000 字：标签是短词，2MB 意图没必要整段扫描（超长文本会拖慢召回）。
-        const autoTags = flattenQueryTags(extractQueryTags(String(args.intent || '').slice(0, 12000)))
+        const queryFacets = extractQueryTags(String(args.intent || '').slice(0, 12000))
+        const autoTags = flattenQueryTags(queryFacets)
         // 显式优先：contextMatch 的分母是「查询标签数」，合并会稀释显式标签的命中（2/2 变 2/7），
         // 所以只要调用方给了 context（哪怕是空数组/全非法），就只用显式；完全没给才用自动抽的标签。
         const mergedTags = explicitProvided ? explicitTags : autoTags
-        tagRankAppliedNow = tagRankMode === 'on' && mergedTags.length > 0
-        // on 才改用 mergedTags；off/shadow 用同一个清洗后的显式值（影子必须与 off 完全一致）。
-        if (tagRankMode === 'on') rankContext = mergedTags
-        if (tagRankMode === 'shadow') tagRankShadow = { mode: 'shadow', queryTags: autoTags, explicit: explicitTags.length, merged: mergedTags.length }
+        // on：自动标签走「对象→动作 软优先」（tagScore 按 IDF 加权，只加分不筛池），不再占用 contextMatch；
+        // 显式 context 仍按老口径（调用方明确要情境优先，行为不变）。
+        if (tagRankMode === 'on' && !explicitProvided) {
+          tagQuery = { object: queryFacets.object.slice(), action: queryFacets.action.slice() }
+          tagRankAppliedNow = tagQuery.object.length + tagQuery.action.length > 0
+          rankContext = []
+        } else {
+          tagRankAppliedNow = tagRankMode === 'on' && mergedTags.length > 0
+          if (tagRankMode === 'on') rankContext = mergedTags
+        }
+        if (tagRankMode === 'shadow') tagRankShadow = { mode: 'shadow', queryTags: autoTags, object: queryFacets.object.length, action: queryFacets.action.length, explicit: explicitTags.length, merged: mergedTags.length }
       }
-      const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: rankContext, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText, includeMismatched: args.includeMismatched === true, current: currentEnv }
+      const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: rankContext, tagBonusOnly: tagRankAppliedNow && tagQuery !== null, tagQuery, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText, includeMismatched: args.includeMismatched === true, current: currentEnv }
       if (Array.isArray(recentRows)) rankOptions.recentRows = recentRows
       const result = rankExperiences(store, String(args.intent || ''), recallLimit, rankOptions)
       // 类型路由影子（P1）：只在显式 tagShadow / config.tagShadow 时计算；只读、不碰 candidates。

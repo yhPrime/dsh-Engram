@@ -2566,6 +2566,29 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
     }
   })
 
+  // P1（0.26.0）：标签软优先——对象/动作标签按 IDF 加权后只做加分，不筛候选池。
+  // tagScore = Σ idf(object 命中) + Σ idf(action 命中)，idf = ln(可见行数 / 含该标签的可见行数)。
+  const tagBonusOnly = options.tagBonusOnly === true
+  if (tagBonusOnly && options.tagQuery !== null && typeof options.tagQuery === 'object') {
+    const wanted = [...(Array.isArray(options.tagQuery.object) ? options.tagQuery.object : []), ...(Array.isArray(options.tagQuery.action) ? options.tagQuery.action : [])]
+    if (wanted.length > 0) {
+      const df = new Map()
+      for (const row of experiences) for (const tag of normalizeContext(row.context)) df.set(tag, (df.get(tag) || 0) + 1)
+      const total = experiences.length
+      const idf = (tag) => { const count = Number(df.get(tag)) || 0; return count > 0 ? Math.log(total / count) : 0 }
+      const weightOf = new Map(wanted.map((tag) => [tag, idf(tag)]))
+      for (const item of candidates) {
+        const row = byId.get((item.evidence[0] || {}).id)
+        const rowTags = row === undefined || row === null ? [] : normalizeContext(row.context)
+        let score = 0
+        for (const tag of rowTags) {
+          const weight = weightOf.get(tag)
+          if (weight !== undefined) score += weight
+        }
+        item.tagScore = round4(score)
+      }
+    }
+  }
   // 适用性不匹配：默认不返回（计划书 §5.3）；调用方显式 includeMismatched=true 才带出来。
   const applicabilityFiltered = candidates.filter((item) => item.applicability === 'mismatch').length
   if (options.includeMismatched !== true) candidates = candidates.filter((item) => item.applicability !== 'mismatch')
@@ -2592,7 +2615,8 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
     for (const item of candidates) item.rank_score = item.evidence_strength
   }
   // 编码特异性：查询给了情境线索时，情境命中的候选优先（不改 Â，只做线索优先）。
-  if (queryContext.length > 0) {
+  // 标签软优先（tagBonusOnly）不抢排序第一键：只在下面的混排里加分（0.26.0 §13）。
+  if (queryContext.length > 0 && !tagBonusOnly) {
     const weighted = (item) => (degenerate ? item.evidence_strength : item.rank_score) * lifecycleWeightOf(item) * (1 + 0.5 * (Number(item.contextMatch) || 0))
     candidates.sort((left, right) => (
       (Number(right.contextMatch) || 0) - (Number(left.contextMatch) || 0)
@@ -2605,11 +2629,13 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
   // 相关性与优势混排（0.13.0，行为模拟发现）：只按 Â 排会被成熟条占满，新记的条永远排不上来；
   // 改为 `0.6×相似度 + 0.4×rank_score`，让「像不像当前任务」成为主序，Â 做次序。必须排在截断之前。
   // 给了情境线索时不混排：情境优先是另一条独立的排序（见上），混排会把它的优先权盖掉。
-  if (options.rankBlend !== false && !degenerate && queryContext.length === 0) {
+  if (options.rankBlend !== false && !degenerate && (queryContext.length === 0 || tagBonusOnly)) {
     // 时效权重：rank = base × (0.70 + 0.30 × freshness) × lifecycleWeight（stale ×0.55 / partial ×0.85）。
+    // tagBonusOnly：再乘 (1 + 0.5 × tagScore)，tagScore 已按 IDF 加权（稀有标签分高），只影响加分不筛池。
     const blend = (item) => (0.6 * (Number(item.mean_similarity) || 0) + 0.4 * (Number(item.rank_score) || 0))
       * (FRESHNESS_RANK_FLOOR + FRESHNESS_RANK_SPAN * (Number.isFinite(Number(item.freshness)) ? Number(item.freshness) : 1))
       * lifecycleWeightOf(item)
+      * (tagBonusOnly ? (1 + 0.5 * (Number(item.tagScore) || 0)) : 1)
     candidates.sort((left, right) => (
       blend(right) - blend(left)
       || right.support - left.support
