@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { moveDataRoot, readEngineConfig, readRuntimeEnv, mergeRuntimeEnv, readSettings, resolveEngramDataDir, setCurrentRoot, settingsFile, storageRootFor, writeEngineConfig } from '../settings.js'
+import { ENGINE_CONFIG_DEFAULTS, moveDataRoot, readEngineConfig, readRuntimeEnv, mergeRuntimeEnv, readSettings, resolveEngramDataDir, setCurrentRoot, settingsFile, storageRootFor, writeEngineConfig } from '../settings.js'
 import { ensureDefaultTypes, readStore } from '../store.js'
 
 let passed = 0
@@ -38,6 +38,14 @@ check('设置文件在 $DSH_HOME/engram/settings.json', () => {
 check('默认目录：$DSH_HOME/.exp', () => {
   const env = newEnv()
   assert.equal(resolveEngramDataDir({}, env), path.join(env.DSH_HOME, '.exp'))
+})
+
+check('引擎缺省：自动记录默认关（0.24.1 用户口径）', () => {
+  const env = newEnv()
+  assert.equal(ENGINE_CONFIG_DEFAULTS.autoRecord, false)
+  assert.equal(readEngineConfig(env).autoRecord, false)
+  writeEngineConfig({ autoRecord: true }, env)
+  assert.equal(readEngineConfig(env).autoRecord, true, '显式打开后要能读到 true')
 })
 
 check('settings.currentRoot 生效；config.dataDir 优先', () => {

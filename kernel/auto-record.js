@@ -13,7 +13,8 @@
  * - **标签也要自带**（0.24.x）：自动记录没有模型参与，只能按词表 + 工具信号确定性打标签，
  *   否则每条自动记录都是「无标签」，用户要在控制台一条条补。
  * - 模型本回合已经手动 exp_record 的，不再重复记。
- * - 默认开启，`autoRecord: false` 可关。
+ * - **默认关闭**（0.24.1 用户口径）：`ENGINE_CONFIG_DEFAULTS.autoRecord = false`，插件入口的 config
+ *   代理把缺省值补成 false；要记由设置页或插件行显式打开。每轮都落一条待判定经验既没人回填又占库。
  */
 
 import path from 'node:path'
@@ -363,6 +364,14 @@ export function createAutoRecorder({ config, record, audit }) {
   const buffers = new Map()
   const handled = new Set()
 
+  /**
+   * 缺省值由配置层给（`ENGINE_CONFIG_DEFAULTS.autoRecord = false`，插件入口的 config 代理补齐），
+   * 这里只把「显式关」当关闭——测试与外部调用传进来的 config 不带这个键时仍按旧行为。
+   */
+  function enabled() {
+    return config.autoRecord !== false
+  }
+
   /** 标签词表的用户覆盖按数据目录加载（配置代理每次读最新设置）。 */
   function dataDirOf() {
     try {
@@ -374,7 +383,7 @@ export function createAutoRecorder({ config, record, audit }) {
 
   function onToolResult(exec, result) {
     try {
-      if (config.autoRecord === false) return
+      if (!enabled()) return
       const sessionId = exec && exec.agent && typeof exec.agent.id === 'string' ? exec.agent.id : ''
       if (sessionId === '') return
       const list = buffers.get(sessionId) || []
@@ -392,7 +401,7 @@ export function createAutoRecorder({ config, record, audit }) {
   }
 
   async function onTurnStopping(payload) {
-    if (config.autoRecord === false) return
+    if (!enabled()) return
     const agent = payload && payload.agent
     const sessionId = agent && typeof agent.id === 'string' ? agent.id : ''
     const turn = Number(payload && payload.turn)

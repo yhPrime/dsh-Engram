@@ -54,18 +54,19 @@ await check('真 HTTP：/record 的 stepRewards 越界夹紧、非法值 400', a
   })
 })
 
-await check('真 HTTP：/settings 的 autoRecord 默认开、可关可开', async () => {
+await check('真 HTTP：/settings 的 autoRecord 默认关、可开可关', async () => {
   await withApi({ source: 'live', dataDir: newDataDir() }, async (api) => {
     const first = await api.call('/settings')
     const field = first.json.data.spec.config.find((item) => item.key === 'autoRecord')
     assert.ok(field, 'spec 缺 autoRecord')
-    assert.equal(field.default, true)
-    await api.call('/settings', { method: 'POST', body: { config: { autoRecord: false } } })
-    const off = await api.call('/settings')
-    assert.equal(off.json.data.config.autoRecord, false)
+    assert.equal(field.default, false)
+    assert.equal(first.json.data.config.autoRecord, false, '没存过时应按默认关')
     await api.call('/settings', { method: 'POST', body: { config: { autoRecord: true } } })
     const on = await api.call('/settings')
     assert.equal(on.json.data.config.autoRecord, true)
+    await api.call('/settings', { method: 'POST', body: { config: { autoRecord: false } } })
+    const off = await api.call('/settings')
+    assert.equal(off.json.data.config.autoRecord, false)
   })
 })
 

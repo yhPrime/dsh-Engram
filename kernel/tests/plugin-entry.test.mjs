@@ -10,6 +10,7 @@
  */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -17,6 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, '..', '..')
 
 const entry = await import(pathToFileURL(path.join(root, 'plugin.js')).href)
+const kernelEntry = await import(pathToFileURL(path.join(root, 'kernel', 'plugin.js')).href)
 
 const tools = []
 const sections = []
@@ -80,6 +82,22 @@ await check('包清单可从 exports 解析：./package.json / ./client 都要�
   assert.ok(fs.existsSync(path.join(root, pkg.exports['./client'])), '客户端半文件不存在')
   assert.equal(pkg.icon, './icon.svg')
   assert.ok(fs.existsSync(path.join(root, 'icon.svg')), '图标不存在')
+})
+
+await check('配置视图：autoRecord 没存过就是关，插件行显式 true 才开，缺省不压插件行', () => {
+  const old = process.env.DSH_HOME
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-cfg-'))
+  process.env.DSH_HOME = home
+  try {
+    assert.equal(kernelEntry.createConfigView({}).autoRecord, false, '缺省应为关')
+    assert.equal(kernelEntry.createConfigView({ autoRecord: true }).autoRecord, true, '插件行显式 true 应生效')
+    assert.equal(kernelEntry.createConfigView({}).skillCatalog, true, '其它缺省值仍要补上')
+    assert.equal(kernelEntry.createConfigView({ skillCatalog: false }).skillCatalog, false, '缺省值不能压插件行配置')
+  } finally {
+    if (old === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = old
+    fs.rmSync(home, { recursive: true, force: true })
+  }
 })
 
 await check('apply 不直接读 ctx.webServer（Cordis 会报 without inject）', async () => {

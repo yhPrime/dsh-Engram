@@ -539,7 +539,7 @@ await check('POST /settings：内核参数落盘、可清空', async () => {
 })
 
 
-await check('POST /settings：自动记录开关落盘（默认开，可改关再改回）', async () => {
+await check('POST /settings：自动记录开关落盘（默认关，可开再关）', async () => {
   const old = process.env.DSH_HOME
   process.env.DSH_HOME = tempDir()
   try {
@@ -547,13 +547,14 @@ await check('POST /settings：自动记录开关落盘（默认开，可改关�
     const first = await call(source, '/settings')
     const field = first.payload.data.spec.config.find((item) => item.key === 'autoRecord')
     assert.ok(field, 'spec 缺 autoRecord')
-    assert.equal(field.default, true)
-    await call(source, '/settings', { method: 'POST', body: { config: { autoRecord: false } } })
-    const off = await call(source, '/settings')
-    assert.equal(off.payload.data.config.autoRecord, false)
+    assert.equal(field.default, false)
+    assert.equal(first.payload.data.config.autoRecord, false, '没存过时应按默认关')
     await call(source, '/settings', { method: 'POST', body: { config: { autoRecord: true } } })
     const on = await call(source, '/settings')
     assert.equal(on.payload.data.config.autoRecord, true)
+    await call(source, '/settings', { method: 'POST', body: { config: { autoRecord: false } } })
+    const off = await call(source, '/settings')
+    assert.equal(off.payload.data.config.autoRecord, false)
   } finally {
     if (old === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = old
