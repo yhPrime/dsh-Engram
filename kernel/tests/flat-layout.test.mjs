@@ -114,5 +114,35 @@ check('exp_family create：空族登记可见、可删除，第一次写入前�
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
+check('flat 同族跨类型写不互相覆盖；manifest 降级/外部追加后读自愈保持 flat（P0 回归）', () => {
+  const dir = tmp()
+  try {
+    ensureDefaultTypes(dir)
+    const tools = buildTools((definition) => definition, { dataDir: dir })
+    const call = (name, args) => tools.find((tool) => tool.name === name).execute(args)
+    call('exp_record', { intent: '任务甲', action: '做法甲', outcome: 'success', family: '族一', type: '类型甲' })
+    call('exp_record', { intent: '任务乙', action: '做法乙', outcome: 'success', family: '族一', type: '类型乙' })
+    const store = readStore(dir)
+    assert.equal(store.experiences.length, 2, '同族跨类型两条都要在（定向写不能覆盖）')
+    const files = fs.readdirSync(path.join(dir, 'library')).filter((name) => name.endsWith('.jsonl'))
+    assert.equal(files.length, 1, '同族只应有一个 flat 族文件')
+    const rowsInFile = fs.readFileSync(path.join(dir, 'library', files[0]), 'utf8').trim().split('\n').length
+    assert.equal(rowsInFile, 2)
+
+    // manifest 被降级成空（多设备/Git 合并后常见）：读必须按 library 的 flat 族文件自愈。
+    const raw = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ schema: 2, version: 1, types: raw.types, stats: { all: 0 }, buckets: [] }), 'utf8')
+    const healed = readStore(dir)
+    assert.equal(healed.experiences.length, 2, '空桶 manifest 不能把库读成 0 条')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).layout, 'family-flat')
+
+    // 外部追加一行（另一台设备 / Git 合并）：读要能吸收并保持 flat。
+    fs.appendFileSync(path.join(dir, 'library', files[0]), JSON.stringify({ id: 'ex_external', intent: '外部追加', action: 'x', family: '族一', typeId: 'ty_other', typeName: '未分类', outcome: 'success', ts: '2026-11-20T00:00:00.000Z', lastSeenAt: '2026-11-20T00:00:00.000Z' }) + '\n', 'utf8')
+    const merged = readStore(dir)
+    assert.equal(merged.experiences.length, 3, '外部追加的行要被读回')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).layout, 'family-flat')
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
 console.log(`\n结果：通过 ${passed} 项，失败 ${failed} 项`)
 process.exit(failed === 0 ? 0 : 1)
