@@ -1820,6 +1820,8 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     keepByType.set(typeId, keep)
     // touched 类型里本次没产出的旧族文件删掉（族改成别的 / 清空）
     // R11 缺陷：GC 必须在隔离之前跑，否则 rename 保留的老 mtime 会让 .bak 在提交前被 GC 掉，失败无法回滚。
+    // flat：所有类型共享 library 根，不能按单个类型 GC（会误删其它类型的族文件），统一在循环后做一次。
+    if (!flatLayout) {
     cleanupStaleTemps(typeDir)
     let names = []
     try { names = fs.readdirSync(typeDir) } catch { names = [] }
@@ -1838,10 +1840,37 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
       for (const item of staleBaks) { try { fs.renameSync(item.bakPath, item.stalePath) } catch { /* 恢复失败也继续 */ } }
       throw error
     }
+    }
     // R11 缺陷：隔离出来的 .bak 在提交前不能被 GC（mtime 老会被误删），这里不再调用 cleanupStaleTemps。
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
     // R8 缺陷：_index 必须最后写（数据文件→_index→manifest 的提交顺序）；否则强杀在 _index 之后会留下「新索引 + 旧文件」。
     indexJobs.push({ typeId, entries: written.filter((entry) => entry.typeId === typeId), createdBefore })
+  }
+  if (flatLayout) {
+    // 一次性 GC：保留所有类型本次写出的族文件，删除根下陈旧 .jsonl。
+    cleanupStaleTemps(path.join(dir, LIBRARY_DIR))
+    const keepAll = new Set([...keepByType.values()].flatMap((set) => [...set]))
+    // 未触及类型的族文件也必须在 flat GC 里保留。
+    for (const bucket of untouched) keepAll.add(path.basename(String(bucket && bucket.file || '')))
+    let names = []
+    try { names = fs.readdirSync(path.join(dir, LIBRARY_DIR)) } catch { names = [] }
+    const flatBaks = []
+    try {
+      for (const name of names) {
+        if (!name.toLowerCase().endsWith('.jsonl') || keepAll.has(name)) continue
+        const stalePath = path.join(dir, LIBRARY_DIR, name)
+        try { if (!fs.lstatSync(stalePath).isFile()) continue } catch { continue }
+        const bakPath = `${stalePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak`
+        fs.renameSync(stalePath, bakPath)
+        flatBaks.push({ bakPath, stalePath })
+      }
+    } catch (error) {
+      for (const item of flatBaks) { try { fs.renameSync(item.bakPath, item.stalePath) } catch { /* ignore */ } }
+      throw error
+    }
+    for (const item of flatBaks) { try { fs.unlinkSync(item.bakPath) } catch { /* 留给 GC */ } }
+    indexJobs.length = 0
+    indexJobs.push({ typeId: '', entries: [...untouched, ...written], createdBefore: false })
   }
   // R9 缺陷：把 _type/_index 也并入同一事务（数据文件+索引一起提交），_index 写失败时整体回滚。
   for (const job of indexJobs) pendingWrites.push(...familyIndexFiles(dir, job.typeId, typeNames.get(job.typeId) || '', job.entries, job.createdBefore))

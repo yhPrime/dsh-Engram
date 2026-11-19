@@ -78,5 +78,24 @@ check('exp_family：list / rename / merge / assign / 缺省未分族', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
+check('flat 多类型：族文件共享 library 根，GC 不误删其它类型', () => {
+  const dir = tmp()
+  try {
+    ensureDefaultTypes(dir)
+    const tools = buildTools((definition) => definition, { dataDir: dir })
+    const call = (name, args) => tools.find((tool) => tool.name === name).execute(args)
+    call('exp_record', { intent: '开发推送', action: 'git push', outcome: 'success', family: '推送', type: '开发' })
+    call('exp_record', { intent: '办公校验', action: '检查文档', outcome: 'success', family: '校验', type: '办公' })
+    let files = fs.readdirSync(path.join(dir, 'library')).filter((name) => name.endsWith('.jsonl'))
+    assert.equal(files.length, 2)
+    call('exp_family', { action: 'rename', family: '推送', newName: '提交' })
+    files = fs.readdirSync(path.join(dir, 'library')).filter((name) => name.endsWith('.jsonl'))
+    assert.equal(files.length, 2, '改名不应删掉另一个类型的族文件')
+    const store = readStore(dir)
+    assert.equal(store.experiences.length, 2)
+    assert.deepEqual(store.experiences.map((row) => row.family).sort(), ['提交', '校验'])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
 console.log(`\n结果：通过 ${passed} 项，失败 ${failed} 项`)
 process.exit(failed === 0 ? 0 : 1)
