@@ -255,6 +255,7 @@ test('autoTagsOf：命令正文里的标签字面量不当对象/动作标签（
     process: '改 RELEASES.md → 跑 git push origin main',
     artifacts: ['C:\\ws\\RELEASES.md'],
     cwd: 'C:\\Users\\yh\\WorkDeepSeek\\插件',
+    dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'exp-autotags-')),
     tools: [
       { name: 'pwsh', args: { command: "$t = $t.Replace(\"tags: ['课件', '编写']\", 'x')" } },
       { name: 'pwsh', args: { command: 'git commit -m x; git push origin main' } },
