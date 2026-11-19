@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { ensureDefaultTypes, readStore } from '../store.js'
+import { readCreatedFamilies } from '../family-tools.js'
 import { buildTools } from '../core.js'
 
 let passed = 0
@@ -94,6 +95,22 @@ check('flat 多类型：族文件共享 library 根，GC 不误删其它类型',
     const store = readStore(dir)
     assert.equal(store.experiences.length, 2)
     assert.deepEqual(store.experiences.map((row) => row.family).sort(), ['提交', '校验'])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+check('exp_family create：空族登记可见、可删除，第一次写入前就有名字', () => {
+  const dir = tmp()
+  try {
+    ensureDefaultTypes(dir)
+    const tools = buildTools((definition) => definition, { dataDir: dir })
+    const call = (name, args) => tools.find((tool) => tool.name === name).execute(args)
+    const created = call('exp_family', { action: 'create', family: '新族' })
+    assert.equal(created.created, true)
+    assert.deepEqual(readCreatedFamilies(dir), ['新族'])
+    const listed = call('exp_family', { action: 'list' })
+    assert.ok(listed.families.some((item) => item.family === '新族' && item.count === 0))
+    call('exp_family', { action: 'delete', family: '新族' })
+    assert.deepEqual(readCreatedFamilies(dir), [])
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
