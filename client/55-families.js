@@ -1,12 +1,14 @@
 /* module: 55-families */
     function Families(props) {
       const data = useLoad(useCallback(() => request('/families'), []))
-      useRefreshEvent(data.reload)
+      const objects = useLoad(useCallback(() => request('/objects'), []))
+      useRefreshEvent(useCallback(() => { data.reload(); objects.reload() }, [data.reload, objects.reload]))
       const [preview, setPreview] = useState(null)
       const [confirming, setConfirming] = useState(false)
       const [notice, setNotice] = useState('')
       const [busy, setBusy] = useState(false)
       const [showUnfiled, setShowUnfiled] = useState(false)
+      const [refsOpen, setRefsOpen] = useState('')
       const dialogRef = useRef(null)
       const manageRef = useRef(null)
       const [managing, setManaging] = useState(false)
@@ -47,6 +49,34 @@
       const families = data.data ? data.data.families || [] : []
       const unfiled = data.data ? Number(data.data.unfiled) || 0 : 0
       const unfiledRows = data.data ? data.data.unfiledRows || [] : []
+      // 对象链引用：只读 /objects，按 steps[].family（已解析别名）聚合，供每族展开看「被哪些链引用」。
+      const refsByFamily = (() => {
+        const map = new Map()
+        const list = objects.data && Array.isArray(objects.data.objects) ? objects.data.objects : []
+        const walk = (steps, object, chainIndex, base) => {
+          (Array.isArray(steps) ? steps : []).forEach((step, index) => {
+            const name = String((step && step.family) || '').trim()
+            const here = [...base, index + 1]
+            if (name !== '' && name !== '(族已删除)') {
+              const hit = map.get(name) || []
+              hit.push({ object, chainIndex, stepPath: here })
+              map.set(name, hit)
+            }
+            (Array.isArray(step && step.branches) ? step.branches : []).forEach((branch) => walk(branch.steps, object, chainIndex, [...here, 0]))
+          })
+        }
+        list.forEach((obj) => (Array.isArray(obj.chains) ? obj.chains : []).forEach((chain, index) => walk(chain.steps, obj.object, index + 1, [])))
+        return map
+      })()
+      const refsPanel = refsOpen === '' ? null : (() => {
+        const refs = refsByFamily.get(refsOpen) || []
+        return h('div', { className: 'eng-card', style: { padding: 15, marginTop: 14 } },
+          h('div', { className: 'eng-section-head' },
+            h('h3', { className: 'eng-section-title' }, '「' + refsOpen + '」被这些对象链引用'),
+            h('span', { className: 'eng-muted' }, refs.length + ' 处')),
+          h('div', { className: 'eng-mono', style: { fontSize: 12, lineHeight: 1.8 } },
+            refs.map((ref, index) => h('div', { key: index }, ref.object + ' · 链 ' + ref.chainIndex + ' · 步骤 ' + ref.stepPath.join('.')))))
+      })()
       const runBackfill = async (dryRun) => {
         setBusy(true)
         setNotice('')
@@ -74,7 +104,17 @@
         h('td', null, item.family),
         h('td', { className: 'eng-mono' }, String(item.count || 0)),
         h('td', { className: 'eng-row-intent', title: item.representative ? item.representative.intent : '' }, item.representative ? item.representative.intent + '（G ' + Number(item.representative.G || 0).toFixed(2) + '）' : '—'),
-        h('td', { className: 'eng-muted' }, item.representative && item.representative.lastSeenAt ? String(item.representative.lastSeenAt).slice(0, 10) : '—')))
+        h('td', { className: 'eng-muted' }, item.representative && item.representative.lastSeenAt ? String(item.representative.lastSeenAt).slice(0, 10) : '—'),
+        h('td', null, (() => {
+          const refs = refsByFamily.get(item.family) || []
+          if (refs.length === 0) return h('span', { className: 'eng-muted' }, '—')
+          return h('button', {
+            type: 'button',
+            className: 'eng-subnav-item',
+            'aria-expanded': refsOpen === item.family ? 'true' : 'false',
+            onClick: (event) => { event.stopPropagation(); setRefsOpen(refsOpen === item.family ? '' : item.family) },
+          }, refs.length + ' 条链')
+        })())))
       const previewPanel = preview === null ? null : h('div', { className: 'eng-card', style: { padding: 15, marginTop: 14 } },
         h('div', { className: 'eng-section-head' },
           h('h3', { className: 'eng-section-title' }, (preview.dryRun ? '补族预览' : '已补族') + '（' + (preview.filled || 0) + ' 条）'),
@@ -88,7 +128,7 @@
           h('span', { className: 'eng-muted' }, '共 ' + unfiled + ' 条')),
         unfiledRows.length === 0
           ? h('div', { className: 'eng-muted' }, '没有未分族行')
-          : h('div', { className: 'eng-mono', style: { fontSize: 12, lineHeight: 1.8 } }, unfiledRows.map((row) => h('div', { key: row.id }, (row.typeName || row.typeId) + ' · ' + row.intent)))) : null
+          : h('div', { className: 'eng-mono', style: { fontSize: 12, lineHeight: 1.8 } }, unfiledRows.map((row) => h('div', { key: row.id }, (row.intent || row.id))))) : null
       const manageModal = h('dialog', {
         ref: manageRef,
         className: 'eng-dialog',
@@ -132,7 +172,7 @@
           h(Button, { small: true, kind: 'primary', disabled: busy || preview === null || (preview.filled || 0) === 0, onClick: () => setConfirming(true) }, '执行补族')),
         h('div', { className: 'eng-card eng-scroll', style: { padding: 0 } },
           h('table', { className: 'eng-table' },
-            h('thead', null, h('tr', null, h('th', null, '族'), h('th', null, '条数'), h('th', null, '族代表'), h('th', null, '最近使用'))),
+            h('thead', null, h('tr', null, h('th', null, '族'), h('th', null, '条数'), h('th', null, '族代表'), h('th', null, '最近使用'), h('th', null, '对象链'))),
             h('tbody', null, familyRows))),
         h('div', { style: { marginTop: 14 } },
           h('button', {
@@ -142,6 +182,7 @@
             onClick: () => setShowUnfiled((open) => !open),
           }, h('span', null, '未分族 ' + unfiled + ' 条'), h('span', { className: 'eng-nav-count' }, showUnfiled ? '收起' : '展开'))),
         unfiledPanel,
+        refsPanel,
         previewPanel,
         manageModal,
         confirmModal)

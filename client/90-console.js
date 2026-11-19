@@ -222,7 +222,7 @@
         if (tab === 'overview') return h(Overview, { state, onGo: go, onChanged: loadState, onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         if (tab === 'graph') return h(Graph)
         if (tab === 'experiences') return h(Experiences, { key: 'exp-' + safeFilters.typeId + '|' + safeFilters.family, state, focusId, seedFilters: safeFilters, onChanged: loadState, onSearch: (value) => { setRecallSeed(value); setTab('recall') } })
-        if (tab === 'recall') return h(Recall, { seed: recallSeed, types: state ? state.types : [] })
+        if (tab === 'recall') return h(Recall, { seed: recallSeed })
         if (tab === 'record') return h(Record)
         if (tab === 'skills') return h(Skills, { onChanged: loadState })
         if (tab === 'families') return h(Families, { onChanged: loadState, onOpenFamily: (typeId, family) => { setExpFilters({ typeId: typeId || '', family: family || '' }); setTab('experiences') } })

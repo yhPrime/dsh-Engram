@@ -5,10 +5,11 @@
       // 0.22.0 P2：自动记录被关掉时要在概览看得见，否则会以为钩子坏了。
       const settings = useLoad(useCallback(() => request('/settings'), []))
       const families = useLoad(useCallback(() => request('/families'), []))
+      const objects = useLoad(useCallback(() => request('/objects'), []))
       const autoRecordState = (props.seedSettings && props.seedSettings.config && typeof props.seedSettings.config === 'object')
         ? props.seedSettings.config.autoRecord
         : (settings.data && settings.data.config ? settings.data.config.autoRecord : undefined)
-      useRefreshEvent(useCallback(() => { recent.reload(); pending.reload(); settings.reload(); families.reload() }, [recent.reload, pending.reload, settings.reload, families.reload]))
+      useRefreshEvent(useCallback(() => { recent.reload(); pending.reload(); settings.reload(); families.reload(); objects.reload() }, [recent.reload, pending.reload, settings.reload, families.reload, objects.reload]))
       const [coldOpen, setColdOpen] = useState(Boolean(props.state && props.state.cold && Number(props.state.cold.total) > 0))
       const [notice, setNotice] = useState('')
       const state = props.state || {}
@@ -23,9 +24,11 @@
       const familyRows = familyList.slice(0, 6).map((item) => [item.family, Number(item.count) || 0])
       const familyMax = Math.max(1, ...familyRows.map(([, value]) => value))
       const pendingRows = Array.isArray(pending.data) ? pending.data : []
+      const objectTotal = objects.data && objects.data.available !== false ? Number(objects.data.total) || 0 : null
       const kpis = [
         ['可见经验', totals.visible, '条'],
         ['固化技能', totals.skills, '个'],
+        ['对象', objectTotal, '个'],
         ['今日调用', usage.today, '次'],
         ['库大小', fmtBytes(state.bytes), ''],
       ]
