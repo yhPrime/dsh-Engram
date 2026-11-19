@@ -47,7 +47,7 @@ import {
   normalizeIsoDate,
   normalizeVolatility,
 } from './retrieval.js'
-import { readRecordsByIds, readShardRecordsOfTypes, recordShardWrite, taskIndexOf, writeTypeShards } from './shard-store.js'
+import { readFamilyByName, readRecordsByIds, readShardRecordsOfTypes, recordShardWrite, taskIndexOf, writeTypeShards } from './shard-store.js'
 import { findActiveSession, findRecordBinding, userMessageForRecord } from './session.js'
 import { measure, slimRecall, slimReceipt } from './token-budget.js'
 import { rankByTags } from './tag-rank.js'
@@ -830,6 +830,7 @@ export function buildTools(defineTool, config = {}) {
       intent: { type: 'string', description: '当前任务意图。写「对象+任务+关键约束」（如「给研学课 PPT 插一页（深蓝色调）」）；只写「再来一页」这种省略句会因相似度不足召回不到。用 skill 直接取技能时可省略。' },
       skill: { type: 'string', description: '可选：直接取这个技能（slug 或 id；可带 skill: 前缀，也可原样用目录条目名 engram:<slug>，两种前缀都剥）。给了就跳过检索，按本会话三态决定给全文还是复用回执；找不到返回 no-such-skill，不退回普通召回。' },
       group: { type: 'string', description: '可选：按技能组取名字（组名 = skills/ 顶层目录名，如「动画」「ai-base-tools」；根下独立技能组名「未分组」）。返回组内技能名 + 一句话描述，不含正文；组不存在明确报错。' },
+      family: { type: 'string', description: '可选：按动作族取经验（族名见提示段「经验族」行，如「写断言」「未分族」）。只读该族分片、不扫全库；族内 >8 条按相似度排，否则按最近使用倒序直接给；族不存在明确报错。' },
       load: { type: 'boolean', description: '可选：true 时强制给全文（忽略复用态）。配合 skill 做「对不上锚点/压缩后重取」。' },
       limit: { type: 'number', description: '返回几条候选做法，默认 3；显式给就按给的值（≤8，簇内也不截到 4）。改稿/纠错要看「上次那条」时给 5~6。' },
       cluster: { type: 'string', description: '可选：直接指定簇（类型名或 id），跳过路由。' },
@@ -987,6 +988,41 @@ export function buildTools(defineTool, config = {}) {
           group: pickedGroup.name,
           skills: rows.length,
           hit: rows.length > 0,
+          chars: measure(payload),
+        }, usageOptions)
+        return payload
+      }
+      // 0.37 P6：按动作族取经验（E1）。分片本来就按族存，只读那一个文件，不扫全库。
+      const explicitFamily = args.family === undefined || args.family === null ? '' : String(args.family).trim()
+      if (explicitFamily !== '') {
+        const manifest = readManifest(dataDir)
+        const rows = readFamilyByName(dataDir, explicitFamily)
+        const visibleRows = rows.filter((row) => !row.deleted_at && !row.superseded_by && !row.retired_at)
+        const familyLimit = Math.max(1, Math.min(8, Math.trunc(Number(args.limit) || 3)))
+        const FAMILY_RANK_THRESHOLD = 8
+        const candidates = visibleRows.length > FAMILY_RANK_THRESHOLD
+          ? (rankExperiences({ types: manifest !== null ? manifest.types : [], experiences: visibleRows }, String(args.intent || ''), familyLimit).candidates || [])
+          : visibleRows
+            .slice()
+            .sort((left, right) => String(right.lastSeenAt || right.ts || '').localeCompare(String(left.lastSeenAt || left.ts || '')))
+            .slice(0, familyLimit)
+            .map((row) => ({ id: row.id, intent: row.intent, action: row.action, outcome: row.outcome, G: row.G, lastSeenAt: row.lastSeenAt || row.ts || '' }))
+        const payload = {
+          mode: 'family',
+          family: explicitFamily,
+          count: visibleRows.length,
+          candidates,
+          note: visibleRows.length > FAMILY_RANK_THRESHOLD
+            ? '族内超过 8 条，按相似度排了前几条；要别的做法换 intent 或给 limit。'
+            : '族内不足 8 条，按最近使用倒序直接给，没算相似度。',
+        }
+        logUsage(dataDir, {
+          tool: 'exp_recall',
+          intent: String(args.intent || ''),
+          mode: 'family',
+          family: explicitFamily,
+          candidates: candidates.length,
+          hit: candidates.length > 0,
           chars: measure(payload),
         }, usageOptions)
         return payload
