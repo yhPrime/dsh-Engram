@@ -21,15 +21,18 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import test, { beforeEach } from 'node:test'
 
 import { createTools } from '../engine.js'
 import { readStore, readUsage, writeStore } from '../store.js'
+import { resetTagOverridesForTests } from '../tag-registry.js'
 import { shadowReport } from '../tag-rank.js'
 
 /* ---------------------------------------------------------------- 公共夹具 */
 
 const AGENT = { agent: { id: 'blackbox-0250-r2' } }
+// 0.37：词表覆盖是进程级索引；每个用例都从内建词表起步，避免上一个用例的自动登记影响抽词。
+beforeEach(() => resetTagOverridesForTests())
 const NORMAL_QUERY = 'DSH插件 提交 校验'
 /** 普通命中：三条与查询词面相近、一条无关（无关条保证「候选数」不是恒真）。 */
 const NORMAL_ROWS = [
@@ -138,7 +141,7 @@ function makeSkill(dataDir, options) {
 
 /* ---------------------------------------------------------------- 用例 */
 
-test('1) 普通命中：shadow 与 off 候选逐字段一致；usage 只多写 mode/queryTags/explicit/merged', () => {
+test('1) 普通命中：shadow 与 off 候选逐字段一致；usage 只多写 mode/queryTags/action/explicit/merged', () => {
   const dataDir = tempDir('normal')
   try {
     recordAll(dataDir, NORMAL_ROWS)
@@ -155,8 +158,8 @@ test('1) 普通命中：shadow 与 off 候选逐字段一致；usage 只多写 m
 
     const applied = appliedOf(shadowRow)
     assert.ok(applied, `shadow 模式没落 tagRankApplied：${JSON.stringify(shadowRow)}`)
-    assert.deepEqual(keysOf(applied), ['explicit', 'merged', 'mode', 'queryTags'], `tagRankApplied 字段不合约：${JSON.stringify(applied)}`)
-    assert.deepEqual(applied, { mode: 'shadow', queryTags: ['提交', '校验', 'DSH插件'], explicit: 0, merged: 3 })
+    assert.deepEqual(keysOf(applied), ['action', 'explicit', 'merged', 'mode', 'queryTags'], `tagRankApplied 字段不合约：${JSON.stringify(applied)}`)
+    assert.deepEqual(applied, { mode: 'shadow', queryTags: ['提交', '校验'], action: 2, explicit: 0, merged: 2 })
     assert.deepEqual(keysOf(shadowRow.shadow), ['tagRankApplied'], '未开 tagShadow 时 usage.shadow 只应有 tagRankApplied')
 
     assertJsonStable(shadow, 'exp_recall 回执 JSON 往返后应语义一致')
@@ -185,7 +188,8 @@ test('2) 显式 context：shadow/off 候选一致；queryTags 仍只来自自动
     const applied = appliedOf(shadowRow)
     assert.deepEqual(applied, {
       mode: 'shadow',
-      queryTags: ['提交', '校验', 'DSH插件'],
+      queryTags: ['提交', '校验'],
+      action: 2,
       explicit: 2,
       merged: 2,
     }, `显式 context 存在时 merged 必须等于 explicit，queryTags 只记自动抽词：${JSON.stringify(applied)}`)
@@ -240,7 +244,8 @@ test('3) 弱相关边界：off/shadow 清空候选，on 跳过清空且同标签
     assert.deepEqual(shadow.candidates, off.candidates, 'shadow 不得绕过清空，候选必须与 off 一致')
 
     const applied = appliedOf(shadowRow)
-    assert.deepEqual(applied, { mode: 'shadow', queryTags: ['编写', '研学课', '课件', '版式', '插页'], explicit: 5, merged: 5 })
+    // 0.37：课件/插页/版式 由「写入即登记」按 inferTagFacet 归主题面，抽词顺序为 动作 → 主题。
+    assert.deepEqual(applied, { mode: 'shadow', queryTags: ['编写', '研学课', '课件', '插页', '版式'], action: 1, explicit: 5, merged: 5 })
 
     assert.ok(on.candidates.length > 0, 'on 档应跳过「weak 且 topSimilarity<0.2 清空候选」，候选数不能为 0')
     assert.equal(on.weak, true, 'on 档仍应如实报告 weak/topSimilarity')
@@ -253,7 +258,7 @@ test('3) 弱相关边界：off/shadow 清空候选，on 跳过清空且同标签
   }
 })
 
-test('4) 技能命中早退：shadow 与 off 候选一致；usage.shadow 存在且与普通路径同形', () => {
+test('4) 技能不再从 intent 召回早退（0.37 P3）：shadow 与 off 候选一致；usage.shadow 存在且与普通路径同形', () => {
   const dataDir = tempDir('skill')
   try {
     makeSkill(dataDir, {
@@ -269,25 +274,25 @@ test('4) 技能命中早退：shadow 与 off 候选一致；usage.shadow 存在�
     const off = recallTool(dataDir, 'off').execute({ intent, context, limit: 5 }, AGENT)
     const shadow = recallTool(dataDir, 'shadow').execute({ intent, context, limit: 5 }, AGENT)
 
-    assert.equal(off.mode, 'skill-trial', `夹具应命中技能早退分支：${off.mode}`)
-    assert.equal(shadow.mode, off.mode, 'shadow 不得改变技能命中模式')
-    assert.equal(shadow.skill && shadow.skill.id, 'deck-page-skill')
-    assert.equal(off.skill && off.skill.id, 'deck-page-skill')
-    assert.deepEqual(shadow.candidates, off.candidates, '技能早退分支的候选必须与 off 完全一致')
-    assert.ok(shadow.candidates.length > 0, '技能命中时经验候选应并列返回')
+    assert.equal(off.mode, 'evidence', `0.37 P3 后技能不再从 intent 召回早退：${off.mode}`)
+    assert.equal(shadow.mode, off.mode, 'shadow 不得改变召回模式')
+    assert.equal(shadow.skill, undefined, '技能目录存在也不应随 intent 召回返回正文')
+    assert.deepEqual(shadow.candidates, off.candidates, '候选必须与 off 完全一致')
+    assert.ok(shadow.candidates.length > 0, '经验候选应正常返回')
 
     const rows = recallUsage(dataDir)
     const offRow = rows[rows.length - 2]
     const shadowRow = rows[rows.length - 1]
-    assert.equal(offRow.mode, 'skill-trial', `技能路径的 usage.mode 应为 skill-trial：${offRow.mode}`)
-    assert.equal(offRow.skill, 'deck-page-skill')
-    assert.equal(appliedOf(offRow), undefined, `off 技能路径不应写 tagRankApplied：${JSON.stringify(offRow.shadow)}`)
+    assert.equal(offRow.mode, 'evidence', `usage.mode 应记录普通召回：${offRow.mode}`)
+    assert.equal(offRow.skill, undefined)
+    assert.equal(appliedOf(offRow), undefined, `off 路径不应写 tagRankApplied：${JSON.stringify(offRow.shadow)}`)
 
     const applied = appliedOf(shadowRow)
-    assert.ok(applied, `技能命中早退分支没有写 usage.shadow.tagRankApplied：${JSON.stringify(shadowRow)}`)
-    assert.deepEqual(applied, { mode: 'shadow', queryTags: ['PPT', '课件', '版式', '插页'], explicit: 2, merged: 2 })
-    assert.deepEqual(keysOf(applied), ['explicit', 'merged', 'mode', 'queryTags'], '技能路径 tagRankApplied 字段应与普通路径同形')
-    assert.deepEqual(keysOf(shadowRow.shadow), ['tagRankApplied'], '技能路径 usage.shadow 结构应与普通路径同形')
+    assert.ok(applied, `没有写 usage.shadow.tagRankApplied：${JSON.stringify(shadowRow)}`)
+    // 0.37：课件/版式/插页 由「写入即登记」归主题面（object 面已删），自动抽词即这三个。
+    assert.deepEqual(applied, { mode: 'shadow', queryTags: ['课件', '版式', '插页'], action: 0, explicit: 2, merged: 2 })
+    assert.deepEqual(keysOf(applied), ['action', 'explicit', 'merged', 'mode', 'queryTags'], 'tagRankApplied 字段应与普通路径同形')
+    assert.deepEqual(keysOf(shadowRow.shadow), ['tagRankApplied'], 'usage.shadow 结构应与普通路径同形')
 
     // 同目录再走一次普通路径：两条 tagRankApplied 的键集合与字段类型必须同形。
     recallTool(dataDir, 'shadow').execute({ intent: NORMAL_QUERY, limit: 3 }, AGENT)
@@ -306,13 +311,12 @@ test('4) 技能命中早退：shadow 与 off 候选一致；usage.shadow 存在�
     assert.deepEqual(keysOf(bothShadow), ['overlapAt5', 'tagRankApplied', 'tagTop', 'typeTop'], `技能路径组合影子字段不合约：${JSON.stringify(bothShadow)}`)
     assert.deepEqual(bothShadow.tagRankApplied, applied, '组合影子里的 tagRankApplied 应与纯 tagRank shadow 一致')
 
-    // 回执 JSON 往返：业务字段一致；技能回执当前残留 pending/verdicts 两个 undefined 键（见报告「附带观察」）。
+    // 回执 JSON 往返：业务字段一致（0.37 P3 后普通召回回执不再带 skill 字段）。
     const back = jsonRoundTrip(shadow)
     assert.equal(back.mode, shadow.mode)
-    assert.equal(back.skill.id, shadow.skill.id)
-    assert.deepEqual(back.candidates, shadow.candidates, '技能回执 JSON 往返后候选应一致')
-    assert.equal(shadow.pending, undefined, 'characterization：技能回执显式带了 pending: undefined')
-    assert.equal(shadow.verdicts, undefined, 'characterization：技能回执显式带了 verdicts: undefined')
+    assert.deepEqual(back.candidates, shadow.candidates, '回执 JSON 往返后候选应一致')
+    assert.equal(shadow.pending, undefined, 'characterization：回执显式带了 pending: undefined')
+    assert.equal(shadow.verdicts, undefined, 'characterization：回执显式带了 verdicts: undefined')
     assert.deepEqual(Object.keys(back), Object.keys(shadow).filter((key) => shadow[key] !== undefined), 'JSON 往返会丢掉值为 undefined 的键')
     assert.deepEqual(jsonRoundTrip(applied), applied, '技能路径 tagRankApplied JSON 往返后应完全一致')
   } finally {
@@ -362,7 +366,7 @@ test('6) shadowReport 独立对账：样本/中位数/比例/标签计数/覆盖
   const dataDir = tempDir('report')
   const otherDir = tempDir('report-other')
   try {
-    // 覆盖率夹具：2 条对象+动作齐全、1 条无标签、1 条只有对象。
+    // 覆盖率夹具：2 条带动作面标签、1 条无标签、1 条只有主题面标签（无动作面）。
     recordAll(dataDir, [
       { intent: '覆盖度夹具甲', action: '甲做法', context: ['代码', '提交'] },
       { intent: '覆盖度夹具乙', action: '乙做法', context: ['课件', '编写'] },
@@ -409,6 +413,7 @@ test('6) shadowReport 独立对账：样本/中位数/比例/标签计数/覆盖
     assert.equal(report.overlapRatio, 0.6)
     assert.equal(report.tagRankSamples, tagRankRows.length, 'tagRankSamples 应与 readUsage 复算结果一致')
     assert.equal(report.tagRankSamples, 2, '一条捏造对象 + 一条真实 shadow 召回 = 2（null 行不计）')
+    // 0.37：objectAction 字段名保留，语义改为「带动作面标签的经验数」：甲(提交)、乙(编写) 各 1 条。
     assert.deepEqual(report.coverage, { visible: 4, objectAction: 2, noTags: 1, ratio: 0.5 }, '覆盖率应与库逐项对账')
     assert.deepEqual(report.thresholds, { samples: 20, overlap: 0.6, coverage: 0.8 })
     assert.equal(report.overlapRatio >= report.thresholds.overlap, true, '0.6 恰好触达阈值（比较的是比例不是条数）')

@@ -22,15 +22,18 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import test from 'node:test'
+import test, { beforeEach } from 'node:test'
 
 import { createTools } from '../engine.js'
 import { readStore, readUsage, visibleExperiences } from '../store.js'
+import { resetTagOverridesForTests } from '../tag-registry.js'
 import { shadowReport } from '../tag-rank.js'
 
 /* ---------------------------------------------------------------- 公共夹具 */
 
 const AGENT = { agent: { id: 'blackbox-0250-r3' } }
+// 0.37：词表覆盖是进程级索引；每个用例都从内建词表起步，避免上一个用例的自动登记影响抽词。
+beforeEach(() => resetTagOverridesForTests())
 const NORMAL_QUERY = 'DSH插件 提交 校验'
 /** 普通命中：三条与查询词面相近、一条无关（无关条保证「有候选」不是恒真）。 */
 const NORMAL_ROWS = [
@@ -191,7 +194,7 @@ test('1) shadow 入口：不传 context 与 context=[] 必须不同（merged=自
   }
 })
 
-test('2) on 入口：不传 context 走自动标签（有 contextMatch），context=[] 是无上下文（无 contextMatch）', () => {
+test('2) on 入口：不传 context 时自动标签走 tagScore 软加分；context=[] 与不传都不产生 contextMatch', () => {
   const dataDir = tempDir('empty-on')
   try {
     recordAll(dataDir, NORMAL_ROWS)
@@ -199,9 +202,9 @@ test('2) on 入口：不传 context 走自动标签（有 contextMatch），cont
     const emptyContext = recallTool(dataDir, 'on').execute({ intent: NORMAL_QUERY, context: [], limit: 5, detail: true }, AGENT)
 
     assert.ok(noContext.candidates.length > 0, '普通命中夹具下 on 不传 context 应有候选')
+    // 0.37：自动标签走 tagBonusOnly（tagScore 软加分），不再写 contextMatch。
     for (const candidate of noContext.candidates) {
-      assert.equal(typeof candidate.contextMatch, 'number', `on 不传 context 应带自动标签算出的 contextMatch：${JSON.stringify(candidate.evidence[0])}`)
-      assert.ok(candidate.contextMatch > 0 && candidate.contextMatch <= 1, `contextMatch 应在 (0,1]：${candidate.contextMatch}`)
+      assert.equal('contextMatch' in candidate, false, `on 不传 context 时自动标签不占用 contextMatch：${JSON.stringify(candidate)}`)
     }
 
     assert.equal(emptyContext.candidates.length, noContext.candidates.length, 'context=[] 只应改变上下文语义，不应改变候选数量')
@@ -315,7 +318,7 @@ test('4) on 档显式合法 context：候选不为 0；同标签行=1、半命�
   }
 })
 
-test('5) 技能命中早退：usage.shadow 结构齐全（tagRankApplied + overlapAt5/tagTop/typeTop），候选与 off 一致', () => {
+test('5) 技能不再从 intent 召回早退（0.37 P3）：usage.shadow 结构齐全（tagRankApplied + overlapAt5/tagTop/typeTop），候选与 off 一致', () => {
   const dataDir = tempDir('skill-shadow')
   try {
     makeSkill(dataDir, {
@@ -331,22 +334,24 @@ test('5) 技能命中早退：usage.shadow 结构齐全（tagRankApplied + overl
 
     const off = recallTool(dataDir, 'off').execute({ intent, context: explicit, limit: 5, detail: true }, AGENT)
     const shadow = recallTool(dataDir, 'shadow', { tagShadow: true }).execute({ intent, context: explicit, limit: 5, detail: true }, AGENT)
-    assert.match(String(off.mode), /^skill/, `夹具应命中技能早退分支：${off.mode}`)
-    assert.equal(shadow.mode, off.mode, 'shadow 不得改变技能命中模式')
-    assert.equal(shadow.skill && shadow.skill.id, 'deck-page-skill')
-    assert.deepEqual(shadow.candidates, off.candidates, '技能早退分支的候选必须与 off 完全一致')
+    assert.equal(off.mode, 'evidence', `0.37 P3 后技能不再从 intent 召回早退：${off.mode}`)
+    assert.equal(shadow.mode, off.mode, 'shadow 不得改变召回模式')
+    assert.equal(shadow.skill, undefined, '技能目录存在也不应随 intent 召回返回正文')
+    assert.deepEqual(shadow.candidates, off.candidates, '候选必须与 off 完全一致')
 
     const shadowRow = lastRecallUsage(dataDir)
-    assert.equal(shadowRow.mode, off.mode, `技能路径的 usage.mode 应记录技能模式：${shadowRow.mode}`)
-    assert.equal(shadowRow.skill, 'deck-page-skill')
-    assert.deepEqual(keysOf(shadowRow.shadow), ['overlapAt5', 'tagRankApplied', 'tagTop', 'typeTop'], `技能路径组合影子字段不合约：${JSON.stringify(shadowRow.shadow)}`)
+    assert.equal(shadowRow.mode, off.mode, `usage.mode 应记录普通召回：${shadowRow.mode}`)
+    assert.equal(shadowRow.skill, undefined)
+    assert.deepEqual(keysOf(shadowRow.shadow), ['overlapAt5', 'tagRankApplied', 'tagTop', 'typeTop'], `组合影子字段不合约：${JSON.stringify(shadowRow.shadow)}`)
 
     const applied = appliedOf(shadowRow)
-    assert.deepEqual(keysOf(applied), ['explicit', 'merged', 'mode', 'queryTags'], `tagRankApplied 字段不合约：${JSON.stringify(applied)}`)
+    assert.deepEqual(keysOf(applied), ['action', 'explicit', 'merged', 'mode', 'queryTags'], `tagRankApplied 字段不合约：${JSON.stringify(applied)}`)
     assert.equal(applied.mode, 'shadow')
     assert.equal(applied.explicit, 2, `显式 context 应计 2 个标签：${JSON.stringify(applied)}`)
     assert.equal(applied.merged, 2, `显式 context 存在时 merged 必须等于 explicit：${JSON.stringify(applied)}`)
-    assert.ok(Array.isArray(applied.queryTags) && applied.queryTags.includes('PPT'), `queryTags 应只来自自动抽词：${JSON.stringify(applied.queryTags)}`)
+    // 0.37：课件/版式/插页 由「写入即登记」归主题面（object 面已删），queryTags 只来自自动抽词。
+    assert.deepEqual(applied.queryTags, ['课件', '版式', '插页'], `queryTags 应只来自自动抽词：${JSON.stringify(applied.queryTags)}`)
+    assert.equal(applied.action, 0)
     assert.equal(JSON.stringify(applied.queryTags).includes('代码'), false, '显式标签不应混进 queryTags')
 
     const shadowUsage = shadowRow.shadow
@@ -413,7 +418,7 @@ test('6) 回执 JSON 往返：on/shadow/技能三类无 NaN/Infinity，业务字
     const shadowBack = jsonRoundTrip(shadow)
     assert.deepEqual(shadowBack.candidates, canonicalJsonValue(shadow.candidates), 'shadow 回执往返后候选应一致（-0 归一为 0）')
 
-    // 技能回执：业务字段往返一致；pending/verdicts 当前显式带 undefined（characterization）。
+    // 技能目录存在时（0.37 P3 后不再从 intent 召回早退）：回执仍是普通 evidence 结构，JSON 往返语义一致。
     makeSkill(skillDir, {
       slug: 'deck-page-skill',
       name: '课件插页版式',
@@ -423,18 +428,12 @@ test('6) 回执 JSON 往返：on/shadow/技能三类无 NaN/Infinity，业务字
       { intent: '修改 PPTX 课件某一页的版式与插页', action: '克隆页再改字', context: ['课件', '版式', '插页'] },
     ])
     const skill = recallTool(skillDir, 'shadow', { tagShadow: true }).execute({ intent: '修改 PPTX 课件某一页的版式与插页', context: ['课件', '版式'], limit: 5, detail: true }, AGENT)
-    assert.match(String(skill.mode), /^skill/)
-    assertJsonSemantics(skill, '技能回执 JSON 往返后应语义一致')
-    assert.equal(Object.keys(skill).includes('pending'), true, 'characterization：技能回执显式带 pending 键')
-    assert.equal(skill.pending, undefined, 'characterization：技能回执的 pending 为 undefined')
-    assert.equal(Object.keys(skill).includes('verdicts'), true, 'characterization：技能回执显式带 verdicts 键')
-    assert.equal(skill.verdicts, undefined, 'characterization：技能回执的 verdicts 为 undefined')
+    assert.equal(skill.mode, 'evidence')
+    assert.equal(skill.skill, undefined)
+    assertJsonSemantics(skill, '技能目录存在时回执 JSON 往返后应语义一致')
     const skillBack = jsonRoundTrip(skill)
-    assert.equal('pending' in skillBack, false, 'JSON 往返会丢掉值为 undefined 的键（pending）')
-    assert.equal('verdicts' in skillBack, false, 'JSON 往返会丢掉值为 undefined 的键（verdicts）')
-    assert.deepEqual(skillBack.candidates, canonicalJsonValue(skill.candidates), '技能回执往返后候选应一致（-0 归一为 0）')
-    assert.equal(skillBack.skill.id, skill.skill.id)
-    assert.deepEqual(jsonRoundTrip(skill.tagShadow), skill.tagShadow, '技能回执 tagShadow JSON 往返后应完全一致')
+    assert.deepEqual(skillBack.candidates, canonicalJsonValue(skill.candidates), '回执往返后候选应一致（-0 归一为 0）')
+    assert.deepEqual(jsonRoundTrip(skill.tagShadow), skill.tagShadow, '回执 tagShadow JSON 往返后应完全一致')
   } finally {
     fs.rmSync(normalDir, { recursive: true, force: true })
     fs.rmSync(skillDir, { recursive: true, force: true })
@@ -462,8 +461,9 @@ test('7) weak 弱相关：off/shadow 清空候选；on 无上下文也清空，o
     const onAuto = recallTool(dataDir, 'on').execute({ intent, limit: 5, detail: true }, AGENT)
     assert.equal(onAuto.weak, true, 'on 仍应如实报告 weak')
     assert.ok(onAuto.candidates.length > 0, 'on + 自动标签（merged>0）应跳过清空，候选数不能为 0')
+    // 0.37：自动标签走 tagScore 软加分，不再写 contextMatch；候选非空本身就是「标签层已生效」的证据。
     for (const candidate of onAuto.candidates) {
-      assert.equal(typeof candidate.contextMatch, 'number', '自动标签参与时应有 contextMatch')
+      assert.equal('contextMatch' in candidate, false, '自动标签走软优先，不占用 contextMatch')
     }
 
     // off / shadow 不受标签层影响，仍走原有清空。
@@ -482,7 +482,7 @@ test('7) weak 弱相关：off/shadow 清空候选；on 无上下文也清空，o
 test('8) shadowReport 与 readUsage 独立对账：0–5 闭区间、越界/非数字剔除、中位数/比例/样本逐项复算', () => {
   const dataDir = tempDir('report')
   try {
-    // 覆盖率夹具：2 条对象+动作齐全、1 条无标签、1 条只有对象。
+    // 覆盖率夹具：2 条带动作面标签、1 条无标签、1 条只有主题面标签（无动作面）。
     recordAll(dataDir, [
       { intent: '覆盖度夹具甲', action: '甲做法', context: ['代码', '提交'] },
       { intent: '覆盖度夹具乙', action: '乙做法', context: ['课件', '编写'] },
@@ -541,7 +541,7 @@ test('8) shadowReport 与 readUsage 独立对账：0–5 闭区间、越界/非�
     assert.equal(report.tagRankSamples, 1, `只有一条对象型 shadow.tagRankApplied（另一条 null 不计）应计数：${report.tagRankSamples}`)
     assert.equal(report.tagReadyRate, 0, `{mode:'shadow'} 没有 queryTags → 可用率 0：${report.tagReadyRate}`)
 
-    // 覆盖率与库逐项对账（夹具已知：2 条对象+动作、1 条无标签、1 条只有对象）。
+    // 覆盖率与库逐项对账（夹具已知：2 条带动作面、1 条无标签、1 条只有主题面）。
     const visible = visibleExperiences(readStore(dataDir))
     assert.equal(visible.length, 4, '覆盖率夹具应可见 4 条')
     assert.equal(report.coverage.visible, visible.length)

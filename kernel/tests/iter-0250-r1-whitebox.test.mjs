@@ -104,7 +104,7 @@ function storeRow(id, action, context, intent = 'DSH插件 提交') {
   }
 }
 
-const emptyFacets = { object: [], action: [], topic: [], quality: [] }
+const emptyFacets = { action: [], topic: [], quality: [] }
 
 beforeEach(() => resetTagOverridesForTests())
 
@@ -121,7 +121,7 @@ after(() => {
 
 /* ─────────────── 1. shadow：queryTags 的面顺序、explicit/merged 精确 ─────────────── */
 
-test('1) shadow：queryTags 按 动作→主题→对象→质量 摊平，explicit=0 时 merged 等于自动标签数', () => {
+test('1) shadow：queryTags 按 动作→主题→质量 摊平，explicit=0 时 merged 等于自动标签数', () => {
   const dataDir = tempDir()
   const out = recallOf(dataDir, { tagRank: 'shadow' }).execute(
     { intent: '修 DSH插件 的 提交 校验，研学课 避免假绿', limit: 2 },
@@ -134,12 +134,13 @@ test('1) shadow：queryTags 按 动作→主题→对象→质量 摊平，expli
   assert.ok(applied, `shadow 没落 tagRankApplied：${JSON.stringify(lastRecallUsage(dataDir))}`)
   assert.deepEqual(applied, {
     mode: 'shadow',
-    // extractQueryTags 给出 object:[DSH插件]、action:[提交,校验]、topic:[研学课]、quality:[假绿]，
-    // flattenQueryTags 再按排序权重（动作 → 主题 → 对象 → 质量）摊平。顺序是白盒契约，不能用 includes 代替。
-    // R1 缺陷修复后同步（0.25.0）
-    queryTags: ['提交', '校验', '研学课', 'DSH插件', '假绿'],
+    // extractQueryTags 给出 action:[提交,校验]、topic:[研学课]、quality:[假绿]（0.37：object 面已删，
+    // 「DSH插件」不再是登记标签），flattenQueryTags 再按排序权重（动作 → 主题 → 质量）摊平。
+    // 顺序是白盒契约，不能用 includes 代替。
+    queryTags: ['提交', '校验', '研学课', '假绿'],
+    action: 2,
     explicit: 0,
-    merged: 5,
+    merged: 4,
   })
 })
 
@@ -153,6 +154,7 @@ test('1b) 非空但无标签的意图：shadow 写空 queryTags/explicit=0/merge
   assert.deepEqual(tagRankAppliedOf(lastRecallUsage(dataDir)), {
     mode: 'shadow',
     queryTags: [],
+    action: 0,
     explicit: 0,
     merged: 0,
   })
@@ -165,9 +167,9 @@ test('1b) 非空但无标签的意图：shadow 写空 queryTags/explicit=0/merge
   }
 })
 
-/* ─────────────── 2. shadow：自动标签在对象面优先下截到 8（边界） ─────────────── */
+/* ─────────────── 2. shadow：自动标签在动作面优先下截到 8（边界） ─────────────── */
 
-test('2) shadow：自动标签按动作面在前截到 8，动作/主题面先保、对象/质量面在标签丰富意图里被截掉', () => {
+test('2) shadow：自动标签按动作面在前截到 8，动作/主题面先保、质量面在标签丰富意图里被截掉', () => {
   const dataDir = tempDir()
   const intent = [
     'DSH插件', 'PPT', 'Word', 'Excel', 'WPS', '课件', '任务卡', '版式', '插页',
@@ -175,21 +177,23 @@ test('2) shadow：自动标签按动作面在前截到 8，动作/主题面先�
     '研学课', '思政', '互动推演', '史实核校', '假绿', '负控', '不可判定', '独立性', '指纹', '截断',
   ].join(' ')
   const extracted = extractQueryTags(intent)
-  assert.equal(extracted.object.length, 9, '前提：对象面命中 9 个标签')
+  // 0.37：PPT/Word/PPT 等产物词不再登记成标签，只剩动作 9 个、主题 4 个、质量 6 个。
   assert.equal(extracted.action.length, 9, '前提：动作面命中 9 个标签')
+  assert.equal(extracted.topic.length, 4, '前提：主题面命中 4 个标签')
+  assert.equal('object' in extracted, false, 'object 面已删除')
 
   recallOf(dataDir, { tagRank: 'shadow' }).execute({ intent, limit: 2 }, AGENT)
   const applied = tagRankAppliedOf(lastRecallUsage(dataDir))
   assert.ok(applied)
-  // 修复后：flattenQueryTags 按 动作 → 主题 → 对象 → 质量 摊平，再在合面之后 slice(0, 8)。
-  // 动作面 9 个占满 8 个名额（「编写」是动作面第 9 个），主题/对象/质量面整体被截掉。
-  // R1 缺陷修复后同步（0.25.0）
+  // 修复后：flattenQueryTags 按 动作 → 主题 → 质量 摊平，再在合面之后 slice(0, 8)。
+  // 动作面 9 个占满 8 个名额（「编写」是动作面第 9 个），主题/质量面整体被截掉。
   assert.deepEqual(applied.queryTags, ['提交', '推送', '校验', '验收', '恢复', '分类', '沉淀', '注册'])
+  assert.equal(applied.action, 9)
   assert.equal(applied.merged, 8)
   for (const tag of applied.queryTags) {
     assert.equal(facetOf(tag), 'action', `截断后应只剩动作面标签，实际 ${tag} 的面是 ${facetOf(tag)}`)
   }
-  for (const dropped of ['编写', '研学课', '假绿', 'PPT', 'DSH插件']) {
+  for (const dropped of ['编写', '研学课', '假绿']) {
     assert.equal(applied.queryTags.includes(dropped), false, `不该出现被截掉的 ${dropped}`)
   }
 })
@@ -200,9 +204,9 @@ test('3) shadow：显式 context 先归一（别名/大小写/重复项）；显
   const dataDir = tempDir()
   recallOf(dataDir, { tagRank: 'shadow' }).execute(
     {
-      intent: 'DSH插件 提交',
-      // 期望归一：dsH 插件 → DSH插件；两个「提交」合成一个；PPT 保留。
-      context: ['dsH 插件', '提交', '提交', 'PPT'],
+      intent: '提交 校验',
+      // 期望归一：commit → 提交；研学课程 → 研学课；两个「提交」/「假绿」各合成一个。
+      context: ['commit', '提交', '研学课程', '假绿', '假绿'],
       limit: 2,
     },
     AGENT,
@@ -210,10 +214,10 @@ test('3) shadow：显式 context 先归一（别名/大小写/重复项）；显
   const applied = tagRankAppliedOf(lastRecallUsage(dataDir))
   assert.ok(applied)
   assert.equal(applied.explicit, 3, `显式标签应先归一：${JSON.stringify(applied)}`)
-  // 自动标签只用于观测（queryTags 仍是 动作→主题→对象 的摊平顺序）；显式存在时 merged=explicit=3，
+  // 自动标签只用于观测（queryTags 仍是 动作→主题 的摊平顺序）；显式存在时 merged=explicit=3，
   // 不再叠加自动标签（旧行为是合并后去重）。
-  // R1 缺陷修复后同步（0.25.0）
-  assert.deepEqual(applied.queryTags, ['提交', 'DSH插件'])
+  assert.deepEqual(applied.queryTags, ['提交', '校验'])
+  assert.equal(applied.action, 2)
   assert.equal(applied.merged, applied.explicit, '显式存在时 merged 应等于 explicit，不再与自动标签合并')
 })
 
@@ -221,7 +225,8 @@ test('3) shadow：显式 context 先归一（别名/大小写/重复项）；显
 
 test('4) on：显式 context 填满 8 个时，自动标签被 normalizeContext 截掉（显式在前的可观测证据）', () => {
   const dataDir = tempDir()
-  const explicit = ['代码', 'PPT', 'Word', 'WPS', '课件', '任务卡', '版式', '插页']
+  // 0.37：对象面已删除，改用 8 个登记在册的动作/主题标签填满显式名额。
+  const explicit = ['推送', '验收', '恢复', '分类', '沉淀', '注册', '编写', '研学课']
   writeLegacyStore(dataDir, [
     storeRow('ex_explicit', '甲做法', explicit, '提交并校验'),
     storeRow('ex_auto', '乙做法', ['提交', '校验'], '提交并校验'),
@@ -234,6 +239,7 @@ test('4) on：显式 context 填满 8 个时，自动标签被 normalizeContext 
   assert.equal(applied.explicit, 8)
   assert.equal(applied.merged, 8)
   assert.deepEqual(applied.queryTags, ['提交', '校验'])
+  assert.equal(applied.action, 2)
 
   // on 档真正把 merged 交给排序：显式存在时分母就是显式 8 个，显式命中行 contextMatch=1（8/8），
   // 自动标签行=0（0/8）。若自动标签仍被合并进来，分母会膨胀，两条都不会是 1/0。
@@ -255,30 +261,31 @@ test('5) on：显式 context 存在时分母=显式标签数（不并入自动�
   // 同样的意图与两条夹具：A 只命中显式标签，B 命中两个自动标签。
   writeLegacyStore(dataDir, [
     storeRow('ex_a', '甲做法', ['校验']),
-    storeRow('ex_b', '乙做法', ['DSH插件', '提交']),
+    storeRow('ex_b', '乙做法', ['研学课', '提交']),
   ])
   const explicit = ['校验']
 
   // off：不抽自动标签，queryContext 只来自显式 context → A=1、B=0，且没有 shadow 记录。
-  const off = recallOf(dataDir, { tagRank: 'off' }).execute({ intent: 'DSH插件 提交', context: explicit, limit: 5 }, AGENT)
+  const off = recallOf(dataDir, { tagRank: 'off' }).execute({ intent: '提交 校验', context: explicit, limit: 5 }, AGENT)
   assert.equal(off.candidates[0].evidence[0].id, 'ex_a', 'off 档应让显式命中行在前')
   assert.equal(off.candidates[0].contextMatch, 1)
   assert.equal(tagRankAppliedOf(lastRecallUsage(dataDir)), undefined)
 
   // shadow：候选与 off 完全一致，只多写 tagRankApplied。
-  const shadow = recallOf(dataDir, { tagRank: 'shadow' }).execute({ intent: 'DSH插件 提交', context: explicit, limit: 5 }, AGENT)
+  const shadow = recallOf(dataDir, { tagRank: 'shadow' }).execute({ intent: '提交 校验', context: explicit, limit: 5 }, AGENT)
   assert.deepEqual(shadow.candidates, off.candidates, 'shadow 不得改变候选')
   const applied = tagRankAppliedOf(lastRecallUsage(dataDir))
   // R1 缺陷修复后同步（0.25.0）：显式存在时 merged=explicit（旧行为是 1 显式 + 2 自动 = 3）。
   assert.deepEqual(applied, {
     mode: 'shadow',
-    queryTags: ['提交', 'DSH插件'],
+    queryTags: ['提交', '校验'],
+    action: 2,
     explicit: 1,
     merged: 1,
   })
 
   // on：显式存在时 queryContext 只剩 [校验]（长度 1）→ A=1/1、B=0，A 仍在前。
-  const on = recallOf(dataDir, { tagRank: 'on' }).execute({ intent: 'DSH插件 提交', context: explicit, limit: 5 }, AGENT)
+  const on = recallOf(dataDir, { tagRank: 'on' }).execute({ intent: '提交 校验', context: explicit, limit: 5 }, AGENT)
   assert.equal(on.candidates[0].evidence[0].id, 'ex_a', 'on 档显式命中行仍应在首位')
   const byId = new Map()
   for (const candidate of on.candidates) {
@@ -287,10 +294,11 @@ test('5) on：显式 context 存在时分母=显式标签数（不并入自动�
   assert.equal(byId.get('ex_a').contextMatch, 1, '1/1：显式标签全命中')
   assert.equal(byId.get('ex_b').contextMatch, 0, '0/1：自动标签不参与 on 档分母')
 
-  // on 且不给显式 context：queryContext 只有 auto 两个 → B=1、A=0。
-  const onAutoOnly = recallOf(dataDir, { tagRank: 'on' }).execute({ intent: 'DSH插件 提交', limit: 5 }, AGENT)
+  // on 且不给显式 context：queryContext 只有 auto 两个 → B 排首位（自动标签生效）。
+  const onAutoOnly = recallOf(dataDir, { tagRank: 'on' }).execute({ intent: '提交 校验', limit: 5 }, AGENT)
   assert.equal(onAutoOnly.candidates[0].evidence[0].id, 'ex_b', '仅自动标签时 B 也应在首位')
-  assert.equal(onAutoOnly.candidates[0].contextMatch, 1)
+  // on 无显式 context 走 tagBonusOnly（只按 tagScore 加分），不写 contextMatch。
+  assert.equal(onAutoOnly.candidates[0].contextMatch, undefined, '自动标签走软优先，不占用 contextMatch')
 })
 
 /* ─────────────── 6. 三档 + 非法值矩阵 ─────────────── */
@@ -316,8 +324,9 @@ test('6) tagRank 档位矩阵：只有小写 on/off 生效，其余（缺省/空
     const mode = applied === undefined ? 'none' : applied.mode
     assert.equal(mode, item.expected, `${item.label}：期望 ${item.expected}，实际 ${mode}`)
     if (applied !== undefined) {
-      // R1 缺陷修复后同步（0.25.0）：摊平顺序为 动作 → 主题 → 对象 → 质量。
-      assert.deepEqual(applied.queryTags, ['提交', 'DSH插件'], `${item.label}：抽词结果不该变`)
+      // R1 缺陷修复后同步（0.25.0）：摊平顺序为 动作 → 主题 → 质量；0.37 去掉 object 面。
+      assert.deepEqual(applied.queryTags, ['提交'], `${item.label}：抽词结果不该变`)
+      assert.equal(applied.action, 1)
     }
     observed.push({ label: item.label, mode })
   }
@@ -351,7 +360,7 @@ test('7) coldMode 恒 off：tagRank=on/shadow/off/缺省 都不抽自动标签�
 
 /* ─────────────── 8. intent 空/纯空白 ─────────────── */
 
-test('8) intent 为空串/纯空白：exp_recall 明确报错、只落一条 ok:false 的 usage；extractQueryTags 返回四个空面', () => {
+test('8) intent 为空串/纯空白：exp_recall 明确报错、只落一条 ok:false 的 usage；extractQueryTags 返回三个空面', () => {
   for (const intent of ['', '   ', '\n\t  ', '\u3000']) {
     const dataDir = tempDir('engram-iter0250-wb-blank-')
     assert.throws(
@@ -383,10 +392,11 @@ test('9) 超长 intent（5000+ 字符）：抽词正确，usage.intent 截到 12
   assert.ok(row.intent.startsWith('DSH插件 提交'), `截断后应保留开头：${row.intent.slice(0, 20)}`)
   assert.deepEqual(tagRankAppliedOf(row), {
     mode: 'shadow',
-    // R1 缺陷修复后同步（0.25.0）：动作面在对象面前。
-    queryTags: ['提交', 'DSH插件'],
+    // R1 缺陷修复后同步（0.25.0）：动作面在前；0.37 起「DSH插件」不再是登记标签。
+    queryTags: ['提交'],
+    action: 1,
     explicit: 0,
-    merged: 2,
+    merged: 1,
   })
 })
 
@@ -399,7 +409,7 @@ test('10) ensureTagOverrides：空目录返回 false、首次加载 true、同�
   assert.equal(ensureTagOverrides(dataDir), true, '新目录首次应返回 true')
   assert.equal(ensureTagOverrides(dataDir), false, '同一目录第二次应返回 false（按目录缓存）')
   assert.equal(registrySnapshot().overrideDir, dataDir)
-  assert.equal(facetOf('DSH插件'), 'object', '内建词表仍可用')
+  assert.equal(facetOf('提交'), 'action', '内建词表仍可用')
 })
 
 /* ─────────────── 11. ensureTagOverrides 读坏不崩 ─────────────── */
@@ -410,8 +420,8 @@ test('11) ensureTagOverrides 读坏不崩：坏 JSON/空文件/tags 非数组/�
     { label: '空文件', raw: '' },
     { label: 'tags 非数组', raw: JSON.stringify({ version: 1, tags: 'oops' }) },
     { label: '坏 facet', raw: JSON.stringify([{ name: '复盘', facet: 'bogus' }]) },
-    // 同名覆盖内建词：PPT 被声明成 action，必须被过滤（内建优先）。
-    { label: '同名覆盖', raw: JSON.stringify([{ name: 'PPT', facet: 'action' }]) },
+    // 同名覆盖内建词：提交 被声明成 topic，必须被过滤（内建优先）。
+    { label: '同名覆盖', raw: JSON.stringify([{ name: '提交', facet: 'topic' }]) },
   ]
   for (const item of cases) {
     resetTagOverridesForTests()
@@ -419,15 +429,15 @@ test('11) ensureTagOverrides 读坏不崩：坏 JSON/空文件/tags 非数组/�
     fs.writeFileSync(path.join(dataDir, 'tag-registry.json'), item.raw, 'utf8')
     assert.doesNotThrow(() => ensureTagOverrides(dataDir), `${item.label}：ensureTagOverrides 抛错`)
     assert.equal(facetOf('复盘'), null, `${item.label}：坏条目不该生效`)
-    assert.equal(facetOf('PPT'), 'object', `${item.label}：内建面不该被用户覆盖`)
-    assert.deepEqual(extractQueryTags('复盘 DSH插件 提交').object, ['DSH插件'], `${item.label}：应退回内建词表`)
+    assert.equal(facetOf('提交'), 'action', `${item.label}：内建面不该被用户覆盖`)
+    assert.deepEqual(extractQueryTags('复盘 DSH插件 提交').action, ['提交'], `${item.label}：应退回内建词表`)
 
     // 集成：exp_recall 内部会调 ensureTagOverrides，坏文件不能拖垮 shadow 落盘。
     recallOf(dataDir, { tagRank: 'shadow' }).execute({ intent: 'DSH插件 提交', limit: 2 }, AGENT)
     const applied = tagRankAppliedOf(lastRecallUsage(dataDir))
     assert.ok(applied, `${item.label}：recall 没写 tagRankApplied`)
-    // R1 缺陷修复后同步（0.25.0）：摊平顺序为 动作 → 主题 → 对象 → 质量。
-    assert.deepEqual(applied.queryTags, ['提交', 'DSH插件'], `${item.label}：抽词应退回内建词表`)
+    // R1 缺陷修复后同步（0.25.0）：摊平顺序为 动作 → 主题 → 质量；0.37 去掉 object 面。
+    assert.deepEqual(applied.queryTags, ['提交'], `${item.label}：抽词应退回内建词表`)
   }
 
   // tag-registry.json 是目录（读文件抛 EISDIR/EPERM）也不能崩。
@@ -435,7 +445,7 @@ test('11) ensureTagOverrides 读坏不崩：坏 JSON/空文件/tags 非数组/�
   const dirDataDir = tempDir('engram-iter0250-wb-regdir-')
   fs.mkdirSync(path.join(dirDataDir, 'tag-registry.json'))
   assert.doesNotThrow(() => ensureTagOverrides(dirDataDir), 'tag-registry.json 是目录时抛错')
-  assert.equal(facetOf('DSH插件'), 'object')
+  assert.equal(facetOf('研学课'), 'topic')
 })
 
 /* ─────────────── 12. 用户覆盖的正向语义 ─────────────── */
@@ -445,18 +455,18 @@ test('12) ensureTagOverrides 读好：用户标签参与抽词与分面，内建
   fs.writeFileSync(path.join(dataDir, 'tag-registry.json'), JSON.stringify({
     version: 1,
     tags: [
-      { name: '复盘', facet: 'object', description: '复盘文档。', aliases: ['review'] },
+      { name: '复盘', facet: 'topic', description: '复盘文档。', aliases: ['review'] },
       { name: '复盘归档', facet: 'action', description: '', aliases: [] },
-      { name: 'PPT', facet: 'action', description: '', aliases: [] },
+      { name: '提交', facet: 'topic', description: '', aliases: [] },
     ],
   }), 'utf8')
   assert.equal(ensureTagOverrides(dataDir), true)
-  assert.equal(facetOf('复盘'), 'object')
-  assert.equal(facetOf('review'), 'object', '别名应能解析到用户标签')
+  assert.equal(facetOf('复盘'), 'topic')
+  assert.equal(facetOf('review'), 'topic', '别名应能解析到用户标签')
   assert.equal(facetOf('复盘归档'), 'action')
-  assert.equal(facetOf('PPT'), 'object', '内建词面优先于用户覆盖')
+  assert.equal(facetOf('提交'), 'action', '内建词面优先于用户覆盖')
   const extracted = extractQueryTags('做一次复盘 review，然后复盘归档')
-  assert.deepEqual(extracted.object, ['复盘'])
+  assert.deepEqual(extracted.topic, ['复盘'])
   assert.deepEqual(extracted.action, ['复盘归档'])
 })
 
@@ -532,13 +542,13 @@ test('15) shadowReport：坏 JSON/空行/顶层标量跳过；shadow 为 null/�
 
 /* ─────────────── 16. shadowReport：覆盖率各分支 ─────────────── */
 
-test('16) shadowReport 覆盖率：对象+动作齐全、无标签、facet=null 标签、墓碑行排除', () => {
+test('16) shadowReport 覆盖率：动作面齐全计数（objectAction 字段保留）、无标签、facet=null 标签、墓碑行排除', () => {
   const dataDir = tempDir('engram-iter0250-wb-coverage-')
   const now = new Date().toISOString()
   writeLegacyStore(dataDir, [
     storeRow('r_full', 'a', ['DSH插件', '提交']),
     storeRow('r_empty', 'b', []),
-    // 未登记标签：canonicalTag 会保留，但 facetOf=null，既不算 objectAction 也不算 noTags。
+    // 未登记标签：canonicalTag 会保留，但 facetOf=null，既不算动作面也不算 noTags。
     storeRow('r_unknown', 'c', ['未登记词']),
     storeRow('r_object_only', 'd', ['PPT']),
     { ...storeRow('r_deleted', 'e', ['PPT', '提交'], 'x'), deleted_at: now },
@@ -546,7 +556,8 @@ test('16) shadowReport 覆盖率：对象+动作齐全、无标签、facet=null 
     { ...storeRow('r_superseded', 'g', ['PPT', '提交'], 'x'), superseded_by: 'r_full' },
   ])
   const report = shadowReport(dataDir)
-  // 可见 4 条；对象+动作齐全 1 条（r_full）；空 context 1 条（r_empty）；比例 1/4。
+  // 可见 4 条；0.37 起 objectAction 改为统计「带动作面标签的经验数」：只有 r_full（提交）算 1 条；
+  // 空 context 1 条（r_empty）；比例 1/4。
   assert.deepEqual(report.coverage, { visible: 4, objectAction: 1, noTags: 1, ratio: 0.25 })
 })
 
@@ -605,10 +616,11 @@ test('18b) tagShadow 与 tagRank 同时开启：usage.shadow 同时带 overlapAt
   assert.ok(Array.isArray(bothRow.shadow.tagTop))
   assert.deepEqual(bothRow.shadow.tagRankApplied, {
     mode: 'shadow',
-    // R1 缺陷修复后同步（0.25.0）：动作面在对象面前。
-    queryTags: ['提交', 'DSH插件'],
+    // R1 缺陷修复后同步（0.25.0）：动作面在前；0.37 起「DSH插件」不再是登记标签。
+    queryTags: ['提交'],
+    action: 1,
     explicit: 0,
-    merged: 2,
+    merged: 1,
   })
   const bothReport = shadowReport(dataDir)
   assert.equal(bothReport.samples, 1, 'overlapAt5 应进样本')
@@ -665,6 +677,7 @@ test('20) shadowReport 空/缺省 dataDir：返回 noDataDir 占位且不读当�
     assert.equal(explicit.overlapMedian, 4)
     assert.equal(explicit.overlapRatio, 0.8)
     assert.equal(explicit.coverage.visible, 1)
+    // 0.37 起 objectAction 统计「带动作面标签的经验数」，r_cwd 带「提交」→ 比例 1。
     assert.equal(explicit.coverage.ratio, 1)
   } finally {
     process.chdir(previous)
