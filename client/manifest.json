@@ -1,0 +1,143 @@
+{
+  "module": "dsh-engram",
+  "source": "client.js",
+  "headerPrefix": "/* module: ",
+  "modules": [
+    {
+      "name": "00-shell",
+      "file": "client/00-shell.js",
+      "lines": [
+        1,
+        32
+      ]
+    },
+    {
+      "name": "10-css",
+      "file": "client/10-css.js",
+      "lines": [
+        33,
+        480
+      ]
+    },
+    {
+      "name": "20-helpers",
+      "file": "client/20-helpers.js",
+      "lines": [
+        481,
+        1097
+      ]
+    },
+    {
+      "name": "22-atoms",
+      "file": "client/22-atoms.js",
+      "lines": [
+        1098,
+        1369
+      ]
+    },
+    {
+      "name": "30-overview",
+      "file": "client/30-overview.js",
+      "lines": [
+        1370,
+        1513
+      ]
+    },
+    {
+      "name": "35-experiences",
+      "file": "client/35-experiences.js",
+      "lines": [
+        1514,
+        1874
+      ]
+    },
+    {
+      "name": "40-recall-record",
+      "file": "client/40-recall-record.js",
+      "lines": [
+        1875,
+        2221
+      ]
+    },
+    {
+      "name": "50-skills",
+      "file": "client/50-skills.js",
+      "lines": [
+        2222,
+        3054
+      ]
+    },
+    {
+      "name": "55-families",
+      "file": "client/55-families.js",
+      "lines": [
+        3055,
+        3236
+      ]
+    },
+    {
+      "name": "60-usage",
+      "file": "client/60-usage.js",
+      "lines": [
+        3237,
+        3415
+      ]
+    },
+    {
+      "name": "65-graph-theme",
+      "file": "client/65-graph-theme.js",
+      "lines": [
+        3416,
+        4250
+      ]
+    },
+    {
+      "name": "70-graph",
+      "file": "client/70-graph.js",
+      "lines": [
+        4251,
+        5487
+      ]
+    },
+    {
+      "name": "75-settings",
+      "file": "client/75-settings.js",
+      "lines": [
+        5488,
+        6075
+      ]
+    },
+    {
+      "name": "80-objects",
+      "file": "client/80-objects.js",
+      "lines": [
+        6076,
+        6147
+      ]
+    },
+    {
+      "name": "85-nav",
+      "file": "client/85-nav.js",
+      "lines": [
+        6148,
+        6187
+      ]
+    },
+    {
+      "name": "90-console",
+      "file": "client/90-console.js",
+      "lines": [
+        6188,
+        6485
+      ]
+    },
+    {
+      "name": "95-entry",
+      "file": "client/95-entry.js",
+      "lines": [
+        6486,
+        6654
+      ]
+    }
+  ]
+}

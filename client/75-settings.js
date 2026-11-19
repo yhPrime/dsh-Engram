@@ -1,0 +1,589 @@
+/* module: 75-settings */
+    // 0.25.0 P0：影子判据只读卡片（数据来自 usage.shadow，不写盘、不改召回）。
+    function ShadowP0Card() {
+      const report = useLoad(useCallback(() => request('/shadow-report'), []))
+      if (report.error) return null
+      const d = report.data || {}
+      const pct = (value) => (typeof value === 'number' ? `${Math.round(value * 100)}%` : '—')
+      const coverage = d.coverage && typeof d.coverage === 'object' ? d.coverage : {}
+      return h('div', { className: 'eng-card eng-detail' },
+        h('h3', { className: 'eng-detail-title' }, '标签进查询 · P0 影子判据'),
+        h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '只读：数据来自现有 usage.shadow，不改召回。判据：样本 ≥20 次且 ≥2 周、重合比例 ≥0.6、覆盖率 ≥80%。'),
+        h('dl', { className: 'eng-kv' },
+          h('dt', null, '样本'), h('dd', null, String(d.samples === undefined ? 0 : d.samples)),
+          h('dt', null, '重合（Top5）'), h('dd', null, `${d.overlapMedian === null || d.overlapMedian === undefined ? '—' : d.overlapMedian} 条 / ${pct(d.overlapRatio)}`),
+          h('dt', null, '标签命中率'), h('dd', null, pct(d.tagHitRate)),
+          h('dt', null, '标签可用率'), h('dd', null, pct(d.tagReadyRate)),
+          h('dt', null, '标签覆盖率'), h('dd', null, `${pct(coverage.ratio)}（${coverage.objectAction || 0}/${coverage.visible || 0}）`)),
+        d.storeError ? h('div', { className: 'eng-muted', style: { marginTop: 8 } }, `库读取失败：${d.storeError}`) : null)
+    }
+
+    function Settings(props) {
+      const settings = useLoad(useCallback(() => request('/settings'), []))
+      useRefreshEvent(settings.reload)
+      const validation = useLoad(useCallback(() => request('/validate'), []))
+      const [rootInput, setRootInput] = useState('')
+      const [notice, setNotice] = useState('')
+      const [busy, setBusy] = useState(false)
+      const [configDraft, setConfigDraft] = useState({})
+      const [uiDraft, setUiDraft] = useState({})
+      const [gitDraft, setGitDraft] = useState({})
+      const [syncNotice, setSyncNotice] = useState('')
+      const sync = useLoad(useCallback(() => request('/sync'), []))
+      const [ghUser, setGhUser] = useState(null)
+      const [ghRepos, setGhRepos] = useState(null)
+      const [ghNotice, setGhNotice] = useState('')
+      const [ghBusy, setGhBusy] = useState(false)
+      const [newRepoName, setNewRepoName] = useState('')
+      const [newRepoPrivate, setNewRepoPrivate] = useState(true)
+      const [device, setDevice] = useState(null)
+      const [repoSearch, setRepoSearch] = useState('')
+      const [pushConflict, setPushConflict] = useState(null)
+      const repoInputRef = useRef(null)
+      const [section, setSection] = useState(props && props.section ? String(props.section) : 'storage')
+      const [density, setDensity] = useState(() => {
+        try { return localStorage.getItem('eng:density') === 'compact' ? 'compact' : 'comfortable' } catch { return 'comfortable' }
+      })
+      // 密度只作用于本机显示：写 localStorage，并直接改根节点，不重载插件。
+      const saveDensity = (value) => {
+        const next = value === 'compact' ? 'compact' : 'comfortable'
+        setDensity(next)
+        try { localStorage.setItem('eng:density', next) } catch { /* 隐私模式忽略 */ }
+        try {
+          if (typeof document !== 'undefined') {
+            const root = document.querySelector('.eng-app')
+            if (root !== null) root.setAttribute('data-density', next)
+          }
+        } catch { /* 测试环境没有 document */ }
+      }
+      const deviceStart = async () => {
+        setGhBusy(true); setGhNotice('')
+        try {
+          const data = await request('/github', { method: 'POST', body: { action: 'device-start' } })
+          setDevice({ ...data, status: 'waiting' })
+          setGhNotice(`${data.opened ? '已打开浏览器' : '请手动打开浏览器'}，${data.copied ? '验证码已复制到剪贴板' : '验证码请手动复制'}`)
+        } catch (caught) {
+          setGhNotice(caught.message || String(caught))
+        } finally {
+          setGhBusy(false)
+        }
+      }
+      const deviceCheckNow = async () => {
+        setGhBusy(true); setGhNotice('')
+        try {
+          const data = await request('/github', { method: 'POST', body: { action: 'device-poll' } })
+          if (data.status === 'authorized') {
+            setDevice((previous) => (previous === null ? previous : { ...previous, status: 'authorized' }))
+            if (data.user) setGhUser(data.user)
+            setGhNotice(`已登录：${data.user && data.user.login ? data.user.login : 'GitHub'}`)
+          } else if (data.status === 'expired' || data.status === 'denied') {
+            setDevice((previous) => (previous === null ? previous : { ...previous, status: data.status }))
+            setGhNotice(data.status === 'expired' ? '设备码过期了，重新点一次登录' : '授权被拒绝')
+          } else {
+            const waitSeconds = Math.ceil((Number(data.waitMs) || 0) / 1000)
+            const label = data.status === 'slow-down' ? 'GitHub 要求放慢轮询' : '还没收到授权'
+            setGhNotice(waitSeconds > 0 ? `${label}，${waitSeconds} 秒后可再检查` : `${label}，稍等再点，或等自动轮询`)
+          }
+        } catch (caught) {
+          const message = caught.message || String(caught)
+          if (/没有正在进行的登录/u.test(message)) {
+            setDevice(null)
+            setGhNotice('这个登录会话已失效（插件重载或超时），重新点一次「用 GitHub 登录」')
+          } else {
+            setGhNotice(message)
+          }
+        } finally {
+          setGhBusy(false)
+        }
+      }
+      const deviceCancel = async () => {
+        try {
+          await request('/github', { method: 'POST', body: { action: 'device-cancel' } })
+        } catch {
+          // 取消失败也没关系：状态机在 host 里
+        }
+        setDevice(null)
+      }
+      useEffect(() => {
+        if (device === null || device.status !== 'waiting') return undefined
+        let cancelled = false
+        const interval = Math.max(5, Number(device.interval) || 5)
+        const tick = async () => {
+          try {
+            const data = await request('/github', { method: 'POST', body: { action: 'device-poll' } })
+            if (cancelled) return
+            if (data.status === 'authorized') {
+              setDevice((previous) => (previous === null ? previous : { ...previous, status: 'authorized' }))
+              if (data.user) setGhUser(data.user)
+              setGhNotice(`已登录：${data.user && data.user.login ? data.user.login : 'GitHub'}`)
+              return
+            }
+            if (data.status === 'expired' || data.status === 'denied') {
+              setDevice((previous) => (previous === null ? previous : { ...previous, status: data.status }))
+              setGhNotice(data.status === 'expired' ? '设备码过期了，重新点一次登录' : '授权被拒绝')
+            } else if (data.status === 'slow-down') {
+              setDevice((previous) => (previous === null ? previous : { ...previous, interval: data.interval || previous.interval }))
+              setGhNotice('GitHub 要求放慢轮询，已自动延长检查间隔')
+            } else if (data.waitMs) {
+              setGhNotice(`等待授权中：还差 ${Math.ceil((Number(data.waitMs) || 0) / 1000)} 秒才查下一次`)
+            }
+          } catch (caught) {
+            if (cancelled) return
+            const message = caught.message || String(caught)
+            if (/没有正在进行的登录/u.test(message)) {
+              setDevice(null)
+              setGhNotice('这个登录会话已失效（插件重载或超时），重新点一次「用 GitHub 登录」')
+            } else {
+              setGhNotice(message)
+            }
+          }
+        }
+        tick()
+        const timer = setInterval(tick, interval * 1000)
+        return () => {
+          cancelled = true
+          clearInterval(timer)
+        }
+      }, [device === null ? null : device.userCode, device === null ? null : device.status])
+      const ghRun = async (action, body, label) => {
+        setGhBusy(true); setGhNotice('')
+        try {
+          const data = await request('/github', { method: 'POST', body: { action, ...body } })
+          if (action === 'login') {
+            setGhUser(data)
+            setGhNotice(`已登录：${data.login}`)
+          } else if (action === 'repos') {
+            setGhRepos(Array.isArray(data.repos) ? data.repos : [])
+            setGhNotice(`读到 ${data.repos ? data.repos.length : 0} 个仓库`)
+          } else {
+            // 注意别用 sync 当局部变量名——外层 `sync` 是 /sync 的 useLoad 句柄，
+            // 之前这里 `const sync = data.sync` 把句柄遮盖成普通对象，sync.reload 直接 TypeError，
+            // 用户只看到「sync.reload is not a function」，真正的推送失败原因被吞掉。
+            const pushResult = data.sync || null
+            const initResult = data.init || null
+            try {
+              await sync.reload()
+            } catch (caught) {
+              console.error('[engram] sync.reload failed', caught)
+            }
+            try {
+              await settings.reload()
+            } catch (caught) {
+              console.error('[engram] settings.reload failed', caught)
+            }
+            if (initResult !== null && initResult.ok === false) {
+              setGhNotice(`${label}：初始化失败 —— ${initResult.reason || '未知原因'}`)
+            } else if (pushResult === null) {
+              setGhNotice(`${label}：仓库已就绪，但还没推送（没有远端或初始化未完成）`)
+            } else if (pushResult.needsDecision) {
+              setPushConflict(pushResult)
+              setGhNotice(`${label}：远端有本机没有的提交，等你决定`)
+            } else if (pushResult.ok) {
+              setGhNotice(`${label}：已提交并推送${pushResult.commit ? `（${pushResult.commit}）` : ''}${pushResult.reason ? `；${pushResult.reason}` : ''}`)
+            } else {
+              setGhNotice(`${label}：推送没成功 —— ${pushResult.reason || '未知原因'}`)
+            }
+            if (action === 'create') setNewRepoName('')
+          }
+        } catch (caught) {
+          setGhNotice(caught.message || String(caught))
+        } finally {
+          setGhBusy(false)
+        }
+      }
+      useEffect(() => {
+        if (!settings.data) return
+        setRootInput(settings.data.currentRoot || settings.data.dataDir || '')
+        setConfigDraft(settings.data.config || {})
+        setUiDraft(settings.data.ui || {})
+        setGitDraft(settings.data.git || {})
+        if (settings.data.git && settings.data.git.login) setGhUser({ login: settings.data.git.login })
+      }, [settings.data])
+      const syncAction = async (action, label) => {
+        if (action === 'push') {
+          await runPush({})
+          return
+        }
+        setBusy(true); setSyncNotice('')
+        try {
+          const result = await request('/sync', { method: 'POST', body: { action } })
+          await sync.reload()
+          if (action === 'status') {
+            setSyncNotice(result && result.isRepo
+              ? `仓库就绪 · 分支 ${result.branch || '—'} · ${result.dirtyCount} 个未提交 · 领先 ${result.ahead} / 落后 ${result.behind}`
+              : '还没初始化仓库：点「连接并同步」会顺手初始化')
+            return
+          }
+          if (action === 'disconnect') {
+            setSyncNotice('已断开仓库（本地提交历史与 GitHub 登录都保留）')
+            return
+          }
+          const reason = result && typeof result.reason === 'string' ? result.reason : ''
+          const overwriteNote = result && result.overwrote
+            ? `（用本地覆盖了远端${result.backupRef ? `；旧远端 HEAD 存在 ${result.backupRef}` : ''}）`
+            : ''
+          setSyncNotice(reason === '' ? `${label}完成${overwriteNote}` : `${label}：${reason}${overwriteNote}`)
+        } catch (caught) {
+          setSyncNotice(caught.message || String(caught))
+        } finally {
+          setBusy(false)
+        }
+      }
+      /**
+       * 统一推送入口：碰到「远端有本机没有的提交」时抛给弹窗决定，
+       * 覆盖 = force 再推一次；另建分支 = 换个目标分支再推。
+       */
+      const runPush = async (options = {}) => {
+        setBusy(true); setSyncNotice('')
+        try {
+          const body = { action: 'push' }
+          if (options.force === true) body.force = true
+          if (options.branch) body.branch = options.branch
+          const result = await request('/sync', { method: 'POST', body })
+          await sync.reload()
+          if (result && result.needsDecision) {
+            setPushConflict(result)
+            setSyncNotice(result.reason || '远端有本机没有的提交')
+            return
+          }
+          const reason = result && typeof result.reason === 'string' ? result.reason : ''
+          const overwriteNote = result && result.overwrote
+            ? `（用本地覆盖了远端${result.backupRef ? `；旧远端 HEAD 存在 ${result.backupRef}` : ''}）`
+            : ''
+          setSyncNotice(reason === '' ? `同步完成${overwriteNote}` : `同步：${reason}`)
+        } catch (caught) {
+          setSyncNotice(caught.message || String(caught))
+        } finally {
+          setBusy(false)
+        }
+      }
+      const resolvePushConflict = async (choice) => {
+        const conflict = pushConflict
+        setPushConflict(null)
+        if (choice === 'switch') {
+          setSyncNotice('选一个仓库或粘贴地址，再点「连接并同步」')
+          if (repoInputRef.current && typeof repoInputRef.current.focus === 'function') repoInputRef.current.focus()
+          return
+        }
+        if (choice === 'overwrite') {
+          await runPush({ force: true })
+          return
+        }
+        // 另建分支：推到新分支上，原分支不动；成功后把备份目标改成新分支。
+        const stamp = new Date()
+        const pad = (value) => String(value).padStart(2, '0')
+        const name = `engram-${stamp.getFullYear()}${pad(stamp.getMonth() + 1)}${pad(stamp.getDate())}-${pad(stamp.getHours())}${pad(stamp.getMinutes())}`
+        try {
+          await request('/settings', { method: 'POST', body: { git: { ...gitDraft, branch: name } } })
+          setGitDraft({ ...gitDraft, branch: name })
+          await settings.reload()
+        } catch (caught) {
+          setSyncNotice(caught.message || String(caught))
+          return
+        }
+        await runPush({ branch: name })
+        if (conflict) setSyncNotice(`已推到新分支 ${name}；原分支保持原样`)
+      }
+      const post = async (payload) => {
+        setBusy(true); setNotice('')
+        try {
+          await request('/settings', { method: 'POST', body: payload })
+          await Promise.all([settings.reload(), validation.reload()])
+          if (props.onChanged) props.onChanged()
+          setNotice('已保存')
+        } catch (caught) {
+          setNotice(caught.message || String(caught))
+        } finally {
+          setBusy(false)
+        }
+      }
+      // ── Git 同步（模仿记忆插件那块）：状态一行、操作一排、仓库直接连接，不用二次确认 ──
+      const syncData = sync.data || null
+      const gitUrlNow = String((syncData && syncData.remote) || (gitDraft && gitDraft.repoUrl) || '')
+      const connectedNow = Boolean(syncData && syncData.configured)
+      const branchNow = String((syncData && (syncData.branch || syncData.targetBranch)) || (gitDraft && gitDraft.branch) || 'main')
+      const advancedGitFields = (((settings.data && settings.data.spec) || {}).git || []).filter((field) => ['repoUrl', 'branch', 'autoBackupMinutes'].indexOf(field.key) === -1)
+      const filteredRepos = (ghRepos || []).filter((repo) => repoSearch.trim() === '' || String(repo.fullName || '').toLowerCase().includes(repoSearch.trim().toLowerCase()))
+      const connectRepo = async () => {
+        const url = String((gitDraft && gitDraft.repoUrl) || '').trim()
+        if (url === '') {
+          setGhNotice('先填仓库地址')
+          return
+        }
+        setBusy(true); setGhNotice('')
+        try {
+          await request('/settings', { method: 'POST', body: { git: { ...gitDraft, repoUrl: url } } })
+          await settings.reload()
+          const pushed = await request('/sync', { method: 'POST', body: { action: 'push' } })
+          await sync.reload()
+          if (pushed && pushed.ok) setGhNotice(`已连接并同步${pushed.commit ? `（${pushed.commit}）` : ''}${pushed.reason ? `；${pushed.reason}` : ''}`)
+          else setGhNotice(`已连接；推送没成功 —— ${(pushed && pushed.reason) || '未知原因'}`)
+          if (props.onChanged) props.onChanged()
+        } catch (caught) {
+          setGhNotice(caught.message || String(caught))
+        } finally {
+          setBusy(false)
+        }
+      }
+      const saveAutoBackup = async (minutes) => {
+        const next = { ...gitDraft, autoBackupMinutes: minutes }
+        setGitDraft(next)
+        setBusy(true); setSyncNotice('')
+        try {
+          await request('/settings', { method: 'POST', body: { git: next } })
+          await Promise.all([settings.reload(), sync.reload()])
+          setSyncNotice(minutes === 0 ? '自动同步已关闭' : `自动同步：每 ${minutes} 分钟`)
+        } catch (caught) {
+          setSyncNotice(caught.message || String(caught))
+        } finally {
+          setBusy(false)
+        }
+      }
+      const saveRoot = async (value, note) => {
+        setBusy(true); setNotice('')
+        try {
+          await request('/settings', { method: 'POST', body: { currentRoot: value } })
+          setNotice(value === '' ? '已恢复默认目录' : `已切换存储位置${note ? `（${note}）` : ''}`)
+          await Promise.all([settings.reload(), validation.reload()])
+          if (props.onChanged) props.onChanged()
+        } catch (caught) {
+          setNotice(caught.message || String(caught))
+        } finally {
+          setBusy(false)
+        }
+      }
+      // 「选择文件夹」：弹宿主自己的系统选目录窗口（跟选工作区同一个），选完直接用。
+      // 宿主没有窗口能力（远程浏览器等）时退回手填路径，不假装点过窗口。
+      const pickRoot = async () => {
+        setNotice(''); setBusy(true)
+        let picked = null
+        try {
+          picked = await request('/pick-directory', { method: 'POST' })
+        } catch (caught) {
+          setNotice(caught.message || String(caught))
+          setBusy(false)
+          return
+        }
+        setBusy(false)
+        if (!picked || picked.canceled === true || String(picked.path || '').trim() === '') {
+          setNotice('没选目录，位置没变')
+          return
+        }
+        setRootInput(picked.path)
+        await saveRoot(picked.path, picked.note)
+      }
+      const draftSetter = (setter) => (key, value) => setter((previous) => ({ ...previous, [key]: value }))
+      const renderFields = (fields, draft, setDraft) => {
+        const output = []
+        let group = ''
+        for (const field of fields || []) {
+          // 分组标题（P1「运行环境」）：同一组字段只出现一次小标题；没有 group 的按原样平铺。
+          if (typeof field.group === 'string' && field.group !== '' && field.group !== group) {
+            group = field.group
+            output.push(h('div', { key: `group-${field.group}`, className: 'eng-label', style: { gridColumn: '1 / -1', marginTop: 8 } }, field.group))
+          }
+          const value = draft[field.key]
+          const update = draftSetter(setDraft)
+          let control
+          if (field.type === 'boolean') {
+            // 未保存过的项按字段声明的默认值显示（如「自动记录回合」默认关），而不是一律显示关。
+            const checked = value === undefined ? field.default === true : value === true
+            control = h('label', { className: 'eng-actions', style: { fontWeight: 400 } },
+              h('input', { type: 'checkbox', checked, onChange: (event) => update(field.key, event.target.checked) }),
+              h('span', { className: 'eng-muted' }, checked ? (value === undefined ? '开（默认）' : '开') : '关'))
+          } else if (field.type === 'enum') {
+            control = h('select', { className: 'eng-select', value: value === undefined ? '' : String(value), onChange: (event) => update(field.key, event.target.value) },
+              h('option', { value: '' }, '默认'),
+              (field.values || []).map((option) => h('option', { key: option, value: option }, (field.labels && field.labels[option]) || option)))
+          } else if (field.type === 'number') {
+            control = h('input', { className: 'eng-input', type: 'number', step: 'any', placeholder: '默认', value: value === undefined ? '' : String(value), onChange: (event) => update(field.key, event.target.value) })
+          } else {
+            control = h('input', { className: 'eng-input', placeholder: '默认', value: value === undefined ? '' : String(value), onChange: (event) => update(field.key, event.target.value) })
+          }
+          output.push(h(Field, { key: field.key, label: field.label, hint: field.hint, tip: field.tip }, control))
+        }
+        return output
+      }
+      if (settings.error) return h(Banner, { bad: true }, settings.error)
+      const data = settings.data || {}
+      const storage = data.storage !== null && typeof data.storage === 'object' ? data.storage : null
+      const legacy = storage !== null && storage.legacy !== null && typeof storage.legacy === 'object' ? storage.legacy : null
+      const spec = data.spec || { config: [], ui: [], git: [] }
+      const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与关系图'], ['maintenance', '维护']]
+      const subnav = h('div', { className: 'eng-subnav' }, nav.map(([id, label]) => h('button', {
+        key: id,
+        type: 'button',
+        className: 'eng-subnav-item',
+        'data-active': section === id ? 'true' : 'false',
+        onClick: () => setSection(id),
+      }, label)))
+      return h('div', { className: 'eng-fill eng-stack' },
+        subnav,
+        h('div', { className: 'eng-scroll eng-stack' },
+        section === 'storage' ? [
+        h('div', { className: 'eng-card eng-detail' },
+          h('h3', { className: 'eng-detail-title' }, '存储位置'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '选一个父目录，经验库会自动建在它下面的 .exp 里；也可以直接选已有的 .exp。'),
+          h('div', { className: 'eng-actions', style: { marginBottom: 10 } },
+            h('input', {
+              className: 'eng-input',
+              style: { flex: '1 1 320px' },
+              value: rootInput,
+              onChange: (event) => setRootInput(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key !== 'Enter' || busy) return
+                event.preventDefault()
+                if (rootInput.trim() !== '') saveRoot(rootInput.trim())
+              },
+              placeholder: '例如：C:/Users/yh/WorkDeepSeek（会自动建 .exp）',
+            }),
+            h(Button, { kind: 'primary', disabled: busy, onClick: pickRoot }, '选择文件夹…'),
+            rootInput.trim() !== '' && rootInput.trim() !== String(data.currentRoot || '')
+              ? h(Button, { disabled: busy, onClick: () => saveRoot(rootInput.trim()) }, '用这个路径')
+              : null,
+            h(Button, { disabled: busy, onClick: () => saveRoot('') }, '恢复默认')),
+          notice ? h(Banner, null, notice) : null,
+          h('dl', { className: 'eng-kv' },
+            h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
+            h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
+            h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
+            h('dt', null, '大小'), h('dd', null, fmtBytes(data.bytes)),
+            h('dt', null, '版本'), h('dd', null, data.version || '—'))),
+        h('div', { className: 'eng-card eng-detail' },
+          h('h3', { className: 'eng-detail-title' }, '存储结构'),
+          storage === null
+            ? h('div', { className: 'eng-muted' }, '暂无存储信息（还没读到 manifest）')
+            : h('div', null,
+              h('dl', { className: 'eng-kv' },
+                h('dt', null, 'manifest'), h('dd', { className: 'eng-mono' }, fmtBytes(storage.manifestBytes)),
+                h('dt', null, '分片'), h('dd', null, `${storage.bucketFiles || 0} 个文件 · ${fmtBytes(storage.bucketBytes)}`),
+                h('dt', null, '冷档'), h('dd', null, Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件 · ${fmtBytes(storage.coldBytes)}` : '暂无（安全阀未触发）'),
+                h('dt', null, 'legacy'), h('dd', null, legacy && legacy.exists ? `${fmtBytes(legacy.bytes)} · 迁移前快照，可删` : '无'),
+                h('dt', null, '总计'), h('dd', null, `${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件`))))
+      ] : null,
+        section === 'backup' ? [
+        h('div', { className: 'eng-card eng-detail' },
+          h('h3', { className: 'eng-detail-title' }, 'Git 同步'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 12 } }, '把经验库当普通 git 仓库同步到远端：只提交当前数据目录，拉取只做 fast-forward，冲突交回给人。选好仓库就等于连上了，不用再点第二次。'),
+          h('div', { className: 'eng-git-status' },
+            h(Badge, { tone: connectedNow ? 'ok' : 'muted' }, connectedNow ? '已连接' : '未连接'),
+            h('span', { className: 'eng-mono', style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, connectedNow ? gitUrlNow : '选一个仓库，或填地址连接'),
+            h('span', { className: 'eng-muted' }, `分支 ${branchNow}`),
+            h('span', { className: 'eng-muted' }, String(gitDraft.pushStrategy || 'overwrite') === 'fast-forward' ? '策略：只允许快进' : String(gitDraft.pushStrategy || 'ask') === 'ask' ? '策略：远端有新提交时问我' : '策略：本地覆盖云端'),
+            syncData ? h('span', { className: 'eng-muted' }, `${syncData.dirtyCount} 个未提交`) : null,
+            syncData && syncData.lastCommitAt ? h('span', { className: 'eng-muted' }, `上次同步 ${fmtTime(syncData.lastCommitAt)}`) : null),
+          h('div', { className: 'eng-actions', style: { margin: '10px 0 14px' } },
+            h(Button, { kind: 'primary', disabled: busy || !connectedNow, onClick: () => syncAction('push', '同步') }, '立即同步'),
+            h(Button, { disabled: busy || !connectedNow, onClick: () => syncAction('pull', '拉取') }, '拉取'),
+            h(Button, { disabled: busy, onClick: () => syncAction('status', '检查') }, '检查远端'),
+            h(Button, { disabled: busy || !connectedNow, onClick: () => syncAction('disconnect', '断开') }, '断开')),
+          h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, 'GitHub 账号'),
+          h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
+            device === null || device.status !== 'waiting'
+              ? h(Button, { kind: ghUser ? undefined : 'primary', disabled: ghBusy, onClick: deviceStart }, ghUser ? '重新登录 GitHub' : '用 GitHub 登录')
+              : h(Button, { disabled: ghBusy, onClick: deviceCancel }, '取消登录'),
+            ghUser ? h(Badge, { tone: 'brand' }, `@${ghUser.login}`) : h('span', { className: 'eng-muted' }, '未登录'),
+            h(Button, { disabled: ghBusy || ghUser === null, onClick: () => ghRun('repos', {}, '读取仓库') }, '刷新仓库列表')),
+          device === null ? null : h('div', { className: 'eng-banner', style: { display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 } },
+            device.status === 'waiting'
+              ? h('div', null,
+                '在浏览器打开 ',
+                h('a', { href: device.verificationUri || 'https://github.com/login/device', target: '_blank', rel: 'noreferrer' }, device.verificationUri || 'https://github.com/login/device'),
+                '，输入设备码 ',
+                h('span', { className: 'eng-mono', style: { fontWeight: 700, letterSpacing: '.08em' } }, device.userCode || ''),
+                '；授权后会自动继续。',
+                h('div', { className: 'eng-actions', style: { marginTop: 6 } },
+                  h(Button, { small: true, onClick: async () => { try { await navigator.clipboard.writeText(device.userCode || ''); setGhNotice('设备码已复制') } catch { setGhNotice('浏览器不让复制，请手动选中设备码') } } }, '复制设备码'),
+                  h(Button, { kind: 'primary', small: true, disabled: ghBusy, onClick: deviceCheckNow }, '我已授权，立即检查')))
+              : device.status === 'authorized'
+                ? '登录成功，令牌已保存在这台电脑'
+                : `登录未完成：${device.status === 'expired' ? '设备码过期' : '授权被拒绝'}`),
+          h('div', { className: 'eng-label', style: { margin: '4px 0 8px' } }, '仓库地址'),
+          h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
+            h('input', { ref: repoInputRef, className: 'eng-input', style: { flex: '1 1 280px' }, placeholder: 'https://github.com/<你>/<仓库>.git', value: gitDraft.repoUrl || '', onChange: (event) => setGitDraft({ ...gitDraft, repoUrl: event.target.value }) }),
+            h('input', { className: 'eng-input', style: { width: 120 }, placeholder: '分支', value: gitDraft.branch || '', onChange: (event) => setGitDraft({ ...gitDraft, branch: event.target.value }) }),
+            h(Button, { disabled: busy || String(gitDraft.repoUrl || '').trim() === '', onClick: connectRepo }, '连接并同步')),
+          h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, '我的仓库'),
+          h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
+            h('input', { className: 'eng-input', style: { flex: '1 1 240px' }, placeholder: '搜索仓库，或输入新仓库名', value: repoSearch, onChange: (event) => setRepoSearch(event.target.value) })),
+          ghRepos === null
+            ? h('div', { className: 'eng-muted', style: { padding: '4px 0 10px' } }, ghUser === null ? '登录 GitHub 后可以直接选仓库或新建' : '点「刷新仓库列表」读取仓库')
+            : h('div', { className: 'eng-git-repos' }, filteredRepos.length === 0
+              ? h('div', { className: 'eng-muted', style: { padding: '10px 12px' } }, ghRepos.length === 0 ? '这个账号还没有仓库，用下面的「新建并连接」' : '没有匹配的仓库')
+              : filteredRepos.map((repo) => {
+                const isCurrent = connectedNow && gitUrlNow === repo.cloneUrl
+                return h('div', { key: repo.fullName, className: 'eng-git-repo' },
+                  h('div', { className: 'eng-row-main' },
+                    h('div', { className: 'eng-row-intent' }, repo.fullName),
+                    h('div', { className: 'eng-row-sub' }, `${repo.private ? '私有' : '公开'} · ${repo.defaultBranch || 'main'} · ${fmtTime(repo.updatedAt)}`)),
+                  isCurrent
+                    ? h(Badge, { tone: 'ok' }, '当前')
+                    : h(Button, { small: true, disabled: busy || ghBusy, onClick: () => ghRun('select', { repoUrl: repo.cloneUrl }, `连接 ${repo.fullName}`) }, '连接'))
+              })),
+          h('div', { className: 'eng-actions', style: { margin: '10px 0 4px' } },
+            h('input', { className: 'eng-input', style: { flex: '1 1 200px' }, placeholder: '新仓库名，例如 engram-backup', value: newRepoName, onChange: (event) => setNewRepoName(event.target.value) }),
+            h('label', { className: 'eng-actions', style: { fontWeight: 400 } },
+              h('input', { type: 'checkbox', checked: newRepoPrivate, onChange: (event) => setNewRepoPrivate(event.target.checked) }),
+              h('span', { className: 'eng-muted' }, newRepoPrivate ? '私有' : '公开')),
+            h(Button, { kind: 'primary', disabled: busy || ghBusy || newRepoName.trim() === '', onClick: () => ghRun('create', { name: newRepoName.trim(), private: newRepoPrivate }, '新建并连接') }, '新建并连接')),
+          h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, '自动同步'),
+          h('div', { className: 'eng-actions' },
+            h('select', { className: 'eng-select', value: String(gitDraft.autoBackupMinutes === undefined ? 0 : gitDraft.autoBackupMinutes), onChange: (event) => saveAutoBackup(Number(event.target.value)) },
+              [[0, '关闭（只手动同步）'], [60, '每小时'], [360, '每 6 小时'], [1440, '每天']].map(([value, label]) => h('option', { key: value, value: String(value) }, label))),
+            h('span', { className: 'eng-muted' }, '到点自动 commit + push；没有改动就跳过')),
+          h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, '高级（令牌 / 提交作者）'),
+          h('div', { className: 'eng-form-grid' }, renderFields(advancedGitFields, gitDraft, setGitDraft)),
+          h('div', { className: 'eng-actions', style: { marginTop: 10 } }, h(Button, { disabled: busy, onClick: () => post({ git: gitDraft }) }, '保存高级设置')),
+          syncNotice ? h(Banner, null, syncNotice) : null,
+          ghNotice ? h(Banner, null, ghNotice) : null,
+          sync.error ? h(Banner, { bad: true }, sync.error) : null,
+          pushConflict
+            ? h(PushConflictDialog, {
+              conflict: pushConflict,
+              busy,
+              onClose: () => setPushConflict(null),
+              onOverwrite: () => resolvePushConflict('overwrite'),
+              onNewBranch: () => resolvePushConflict('branch'),
+              onSwitchRepo: () => resolvePushConflict('switch'),
+            })
+            : null)
+        ] : null,
+
+        section === 'ui' ? [
+        h('div', { className: 'eng-card eng-detail' },
+          h('h3', { className: 'eng-detail-title' }, '界面与关系图'),
+          h('div', { className: 'eng-form-grid' }, renderFields(spec.ui, uiDraft, setUiDraft)),
+          h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '外观跟随 DSH 主题：白底 + 蓝强调 + 灰点缀；切换浅色 / 深色或换肤会自动生效。'),
+          h('div', { className: 'eng-field' },
+            h('label', { className: 'eng-label' }, '界面密度'),
+            h('select', { className: 'eng-select', value: density, onChange: (event) => saveDensity(event.target.value) },
+              h('option', { value: 'comfortable' }, '舒适（行 36px）'),
+              h('option', { value: 'compact' }, '紧凑（行 30px）')),
+            h('span', { className: 'eng-muted' }, '只改本机显示，保存后立即生效；字号与圆角不随密度变。')),
+          h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ ui: uiDraft }) }, '保存数据源')))
+        ] : null,
+        section === 'kernel' ? [
+        h('div', { className: 'eng-card eng-detail' },
+          h('h3', { className: 'eng-detail-title' }, '内核参数'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '关系图主题/配色/旋转/泛光/浮尘都在「界面与关系图」里切换；内核算力参数保存后动态生效。'),
+          h('div', { className: 'eng-form-grid' }, renderFields(spec.config, configDraft, setConfigDraft)),
+          h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, '保存内核参数'))),
+        h(ShadowP0Card)
+        ] : null,
+        section === 'maintenance' ? [
+        h('div', { className: 'eng-card eng-detail' },
+          h('h3', { className: 'eng-detail-title' }, '技能校验'),
+          validation.data && validation.data.problems && validation.data.problems.length > 0
+            ? validation.data.problems.map((item) => h('div', { key: item.slug, className: 'eng-muted', style: { marginBottom: 6 } }, `${item.slug}：${item.problems.join('；')}`))
+            : h('div', { className: 'eng-muted' }, '全部健康')),
+        h('div', { className: 'eng-card eng-detail' },
+          h('h3', { className: 'eng-detail-title' }, '运行信息'),
+          h('dl', { className: 'eng-kv' },
+            h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
+            h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
+            h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
+            h('dt', null, '大小'), h('dd', null, fmtBytes(data.bytes)),
+            h('dt', null, '版本'), h('dd', null, data.version || '—')))
+        ] : null))
+    }
+

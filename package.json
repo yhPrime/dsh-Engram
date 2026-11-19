@@ -65,7 +65,8 @@
     "test:tools": "node tools/tests/migrate-tags-v2.test.mjs && node tools/tests/build-release-list.test.mjs && node tools/tests/audit-migrate-tags-adversarial.test.mjs && node tools/tests/audit-migrate-round2.test.mjs && node tools/tests/audit-migrate-round3.test.mjs && node tools/tests/tool-schema.test.mjs && node tools/tests/refine-families.test.mjs",
     "test:blackbox": "node tools/tests/blackbox-0209.test.mjs",
     "audit": "node kernel/tools/audit.mjs",
-    "release": "node tools/build-release.mjs"
+    "release": "node tools/build-release.mjs",
+    "build:client": "node tools/build-client.mjs"
   },
   "engines": {
     "node": ">=22"
