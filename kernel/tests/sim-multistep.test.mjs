@@ -145,7 +145,7 @@ check('同 action 先失败后成功：新开一条，负样本保留（回归�
 
 check('跨类型多步：一次召回能看到 3 个类型（簇内不足 3 条仍回退全库）', () => {
   const agent = newAgent()
-  agent.record({ intent: '发布插件：先跑测试', action: 'npm test 全绿再打包', outcome: 'success', type: '环境 / 部署' })
+  agent.record({ intent: '发布插件：先跑测试', action: 'npm test 全绿; npm pack 打包', outcome: 'success', type: '环境 / 部署' })
   agent.record({ intent: '发布插件：改版本号并打包', action: '改 package.json 后 npm pack', outcome: 'failed', type: '代码 / 插件', note: '版本号没同步' })
   agent.record({ intent: '发布插件：写更新说明', action: '在 README 补 changelog', outcome: 'success', type: '文档 / 教案' })
   const recalled = agent.recall('发布插件', { limit: 3 })

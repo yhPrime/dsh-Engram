@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { canonicalRegisteredName, facetOf, registrySnapshot } from './tag-registry.js'
+import { GENERIC_FAMILY_NAMES, normalizeFamilyName } from './family-name.js'
 
 /** 动作面标签 → 父级（UI 分组用；不影响召回）。 */
 export const TAG_PARENT_MAP = Object.freeze({
@@ -171,8 +172,9 @@ export function manageFamilies(store, action, args = {}) {
     return raw === '' ? '未分族' : raw
   }
   const checkName = (raw) => {
-    const name = String(raw === undefined || raw === null ? '' : raw).trim()
+    const name = normalizeFamilyName(raw)
     if (name === '') throw new Error('族名不能为空')
+    if (GENERIC_FAMILY_NAMES.includes(name)) throw new Error('族名太泛，请用「动词+对象」，例如 git 推送 / 跑 npm 测试')
     if ([...name].length > 12) throw new Error('族名最多 12 字')
     if (facetOf(name) === 'object') throw new Error('对象面标签不能当族名（对象不参与标签/分族）')
     if (/[\\/:*?"<>|]/.test(name) || /^\d+\.\d+/.test(name)) throw new Error('族名不能是路径/版本号')
@@ -198,8 +200,8 @@ export function manageFamilies(store, action, args = {}) {
   if (action === 'rename' || action === 'merge') {
     const target = checkName(action === 'rename' ? args.newName : (args.newName || args.family))
     const sources = action === 'rename'
-      ? [String(args.family || '').trim()]
-      : (Array.isArray(args.names) ? args.names.map((name) => String(name).trim()) : [])
+      ? [normalizeFamilyName(args.family)]
+      : (Array.isArray(args.names) ? args.names.map((name) => normalizeFamilyName(name)) : [])
     if (sources.length === 0 || sources.some((name) => name === '')) throw new Error('需要来源族名')
     let changed = 0
     for (const row of rows) {
