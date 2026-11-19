@@ -403,6 +403,15 @@ check('显式配置优先：给了 mnemonDataDir 就不去扫 profile', () => {
   }
 })
 
+check('坏单文件库：合法 JSON 但顶层不是对象 / experiences 不是数组都要抛错（不能静默当空库）', () => {
+  for (const [label, body] of [['null', 'null'], ['array', '[]'], ['number', '42'], ['bad-rows', '{"version":1,"experiences":"x"}']]) {
+    const bad = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-legacy-bad-'))
+    fs.writeFileSync(path.join(bad, 'exp-lib.json'), body, 'utf8')
+    assert.throws(() => readStore(bad), /结构损坏|experiences 应为数组/, label)
+    fs.rmSync(bad, { recursive: true, force: true })
+  }
+})
+
 try {
   fs.rmSync(dir, { recursive: true, force: true })
 } catch {}
