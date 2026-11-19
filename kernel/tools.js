@@ -154,7 +154,7 @@ function reconcileFamilyTypeDirs(dataDir, store) {
 function flattenQueryTags(queryTags) {
   if (queryTags === null || typeof queryTags !== 'object') return []
   const out = []
-  for (const facet of ['action', 'topic', 'object', 'quality']) {
+  for (const facet of ['action', 'topic', 'quality']) {
     for (const name of Array.isArray(queryTags[facet]) ? queryTags[facet] : []) {
       if (typeof name === 'string' && name !== '' && !out.includes(name)) out.push(name)
     }
@@ -393,10 +393,6 @@ export function buildTools(defineTool, config = {}) {
         : (typeof args.context === 'string' && args.context.trim() !== '')
       const ctxCheck = validateTagSet(args.context)
       const lblCheck = validateTagSet(args.labels)
-      // 0.32：对象面标签不再参与标签体系（用户拍板）；写入时静默丢弃，只保留动作/主题/质量。
-      const dropObjectTags = (names) => (Array.isArray(names) ? names : []).filter((name) => facetOf(name) !== 'object')
-      ctxCheck.tags = dropObjectTags(ctxCheck.tags)
-      lblCheck.tags = dropObjectTags(lblCheck.tags)
       const allTags = [...ctxCheck.tags, ...lblCheck.tags]
         .filter((name, index, list) => list.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === index)
       const rejectedTags = [...ctxCheck.rejected, ...lblCheck.rejected]
@@ -1171,14 +1167,14 @@ export function buildTools(defineTool, config = {}) {
         // on：自动标签走「对象→动作 软优先」（tagScore 按 IDF 加权，只加分不筛池），不再占用 contextMatch；
         // 显式 context 仍按老口径（调用方明确要情境优先，行为不变）。
         if (tagRankMode === 'on' && !explicitProvided) {
-          tagQuery = { object: queryFacets.object.slice(), action: queryFacets.action.slice() }
-          tagRankAppliedNow = tagQuery.object.length + tagQuery.action.length > 0
+          tagQuery = { action: queryFacets.action.slice() }
+          tagRankAppliedNow = tagQuery.action.length > 0
           rankContext = []
         } else {
           tagRankAppliedNow = tagRankMode === 'on' && mergedTags.length > 0
           if (tagRankMode === 'on') rankContext = mergedTags
         }
-        if (tagRankMode === 'shadow') tagRankShadow = { mode: 'shadow', queryTags: autoTags, object: queryFacets.object.length, action: queryFacets.action.length, explicit: explicitTags.length, merged: mergedTags.length }
+        if (tagRankMode === 'shadow') tagRankShadow = { mode: 'shadow', queryTags: autoTags, action: queryFacets.action.length, explicit: explicitTags.length, merged: mergedTags.length }
       }
       const rankOptions = { routing, clusterId, consolidation: config.consolidation, consolidationMinSamples: config.consolidationMinSamples, context: rankContext, tagBonusOnly: tagRankAppliedNow && tagQuery !== null, tagQuery, explicitLimit: Number(args.limit) > 0, rankBlend: config.rankBlend !== false, recent: recentRequested, recentAllSessions, sessionId: coldMode ? '' : sessionIdText, includeMismatched: args.includeMismatched === true, current: currentEnv }
       if (Array.isArray(recentRows)) rankOptions.recentRows = recentRows
