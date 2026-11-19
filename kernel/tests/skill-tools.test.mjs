@@ -48,16 +48,21 @@ const setup = () => {
   return { dataDir, call, made, skill }
 }
 
-check('高确定技能：召回返回技能（经验候选并列）', () => {
+check('0.37：{intent} 不再返回技能（技能彻底退出召回）', () => {
   const { call, made, dataDir } = setup()
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
   const recalled = call('exp_recall', { intent: INTENT })
-  assert.equal(recalled.mode, 'skill')
-  assert.ok(Array.isArray(recalled.candidates), 'candidates 应为数组')
-  assert.equal(recalled.skill.id, made.slug)
-  assert.ok(recalled.skill.body.includes('## 做法'))
-  assert.ok(typeof recalled.skill.confidence.reason === 'string', JSON.stringify(recalled.skill.confidence))
-  assert.ok(recalled.skill.confidence.reason.includes('helped'))
+  assert.notEqual(recalled.mode, 'skill')
+  assert.notEqual(recalled.mode, 'skill-trial')
+})
+
+check('0.37：按 {skill} 明确取，仍给正文', () => {
+  const { call, made, dataDir } = setup()
+  for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
+  const got = call('exp_recall', { skill: made.slug })
+  assert.equal(got.mode, 'skill')
+  assert.equal(got.skill.id, made.slug)
+  assert.ok(got.skill.body.includes('## 做法'))
 })
 
 check('非高确定技能：召回仍走普通经验路径', () => {
@@ -91,10 +96,10 @@ check('record 带 skillId 成功：技能 confidence helped +1', () => {
   assert.equal(skill().meta.confidence.uses, 1)
 })
 
-check('feedback skill:hurt 降级：后续召回不再只返回技能', () => {
+check('feedback skill:hurt：{intent} 不再返回技能（技能已退出召回）', () => {
   const { call, made, dataDir } = setup()
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const before = call('exp_recall', { intent: INTENT })
+  const before = call('exp_recall', { skill: made.slug })
   assert.equal(before.mode, 'skill')
   for (let i = 0; i < 2; i += 1) call('exp_feedback', { id: `skill:${made.slug}`, result: 'hurt' })
   const after = call('exp_recall', { intent: INTENT })
@@ -192,7 +197,7 @@ check('召回带 runtime：脚本绝对路径 + 可直接执行的命令 + 自�
   fs.mkdirSync(path.join(dir, 'references'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'references', 'anchors.md'), '# anchors\n', 'utf8')
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const recalled = call('exp_recall', { intent: INTENT })
+  const recalled = call('exp_recall', { skill: made.slug })
   assert.equal(recalled.mode, 'skill')
   const runtime = recalled.skill.runtime
   assert.ok(runtime && runtime.dir.endsWith(made.slug), JSON.stringify(recalled.skill.runtime))
@@ -218,7 +223,7 @@ check('长正文默认全文：命中即通读 SKILL.md，不截断', () => {
     body: `## 步骤\n${filler}\n## Resources\n\n- \`scripts/fix_pagenum.py\` — 页码脚本\n`,
   })
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const recalled = call('exp_recall', { intent: '页码 pagenum 理顺' })
+  const recalled = call('exp_recall', { skill: made.slug })
   assert.equal(recalled.mode, 'skill')
   assert.equal(recalled.skill.bodyTruncated, undefined)
   assert.ok(recalled.skill.body.includes('## Resources'))
@@ -240,7 +245,7 @@ check('长正文裁剪：显式 clip 档才裁，且保留末尾 Resources 节',
     body: `## 步骤\n${filler}\n## Resources\n\n- \`scripts/fix_pagenum.py\` — 页码脚本\n`,
   })
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const recalled = call('exp_recall', { intent: '页码 pagenum 理顺' })
+  const recalled = call('exp_recall', { skill: made.slug })
   assert.equal(recalled.mode, 'skill')
   assert.equal(recalled.skill.bodyTruncated, true)
   assert.ok(recalled.skill.body.includes('## Resources'), '裁剪把末尾 Resources 切掉了')
