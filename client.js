@@ -3816,7 +3816,7 @@ window.__ModuleLoader__.load({
       return { tetra, cube, octa, dodeca, icosa }
     }
     const GRAPH_SOLIDS = buildGraphSolids()
-    const GRAPH_SOLID_FOR_KIND = { root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra' }
+    const GRAPH_SOLID_FOR_KIND = { root: 'icosa', family: 'dodeca', suite: 'cube', skill: 'tetra' }
     const GRAPH_SUN_DEFAULT = { hot: '#ffffff', glow: '#ffffff', ray: '#ffffff', core: '#ffffff' }
     const GRAPH_SUN_UNIVERSE = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }
     const GRAPH_SUN_COSMOS = { hot: '#e6f0ff', glow: '#5d8dff', ray: '#eef6ff', core: '#ffffff' }
@@ -3898,8 +3898,8 @@ window.__ModuleLoader__.load({
     function drawGraphShape(ctx, radius, kind = 'experience') {
       if (radius <= 0.2) return
       ctx.beginPath()
-      if (kind === 'type') {
-        // 类型是“主星”：六边形，和经验的圆点一眼分得开。
+      if (kind === 'family') {
+        // 族是“主星”：六边形，和经验的圆点一眼分得开。
         for (let index = 0; index < 6; index += 1) {
           const angle = (Math.PI / 3) * index - Math.PI / 6
           const x = Math.cos(angle) * radius * 1.04
@@ -4226,7 +4226,7 @@ window.__ModuleLoader__.load({
       }
       const rand = (text) => (hash(text) % 100000) / 100000
       const nodeById = new Map(nodes.map((node) => [node.id, node]))
-      const types = nodes.filter((node) => node.kind === 'type')
+      const families = nodes.filter((node) => node.kind === 'family')
       const experiences = nodes.filter((node) => node.kind === 'experience')
       const hierarchy = nodes.filter((node) => node.kind === 'skill' || node.kind === 'suite')
       const parentOf = new Map()
@@ -4245,8 +4245,8 @@ window.__ModuleLoader__.load({
         }
       }
       const centers = new Map()
-      const total = Math.max(1, types.length)
-      types.forEach((node, index) => {
+      const total = Math.max(1, families.length)
+      families.forEach((node, index) => {
         const y = total === 1 ? 0 : 0.88 - (index / (total - 1)) * 1.76
         const ring = Math.sqrt(Math.max(0, 1 - y * y))
         const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(node.id) * 0.5
@@ -4254,15 +4254,15 @@ window.__ModuleLoader__.load({
         centers.set(node.id, { x: Math.cos(phi) * ring * radius, y: y * radius * 0.78, z: Math.sin(phi) * ring * radius })
       })
       const positions = new Map()
-      for (const node of types) positions.set(node.id, centers.get(node.id))
-      const expByType = new Map()
+      for (const node of families) positions.set(node.id, centers.get(node.id))
+      const expByFamily = new Map()
       for (const node of experiences) {
-        const key = `type:${node.typeId}`
-        const list = expByType.get(key) || []
+        const key = `family:${node.family}`
+        const list = expByFamily.get(key) || []
         list.push(node)
-        expByType.set(key, list)
+        expByFamily.set(key, list)
       }
-      for (const [key, list] of expByType) {
+      for (const [key, list] of expByFamily) {
         const center = centers.get(key) || { x: 0, y: 0, z: 0 }
         // 同类型经验用黄金角均匀铺在球壳上，只按权重调半径，不再随机堆成团。
         list.sort((left, right) => (Number(right.weight) || 0) - (Number(left.weight) || 0))
@@ -4381,7 +4381,7 @@ window.__ModuleLoader__.load({
       const [recentOnly, setRecentOnly] = useState(false)
       // 「加载全部」：临时跳过 1,200 上限；「图例点击」：只看某一类（不覆盖 kindFilter）。
       const [allowAll, setAllowAll] = useState(false)
-      const [focusedType, setFocusedType] = useState(null)
+      const [focusedFamily, setFocusedFamily] = useState(null)
       const [isolate, setIsolate] = useState(false)
       const isolateRef = useRef(isolate)
       isolateRef.current = isolate
@@ -4424,9 +4424,9 @@ window.__ModuleLoader__.load({
             total: allNodes.length,
           }
         }
-        if (focusedType !== null) {
-          const nodes = (data.nodes || []).filter((node) => node.id === focusedType
-            || (node.kind === 'experience' && `type:${node.typeId}` === focusedType))
+        if (focusedFamily !== null) {
+          const nodes = (data.nodes || []).filter((node) => node.id === focusedFamily
+            || (node.kind === 'experience' && `family:${node.family}` === focusedFamily))
           const ids = new Set(nodes.map((node) => node.id))
           data = { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
         }
@@ -4454,7 +4454,7 @@ window.__ModuleLoader__.load({
         const ids = new Set(nodes.map((node) => node.id))
         const edges = (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target))
         return { ...data, nodes, edges }
-      }, [graph.data, allowAll, focusedType, simple, hideTagEdges, kindFilter, resultFilter, recentOnly])
+      }, [graph.data, allowAll, focusedFamily, simple, hideTagEdges, kindFilter, resultFilter, recentOnly])
       const searchHits = useMemo(() => {
         const term = query.trim().toLowerCase()
         if (term === '') return []
@@ -4616,7 +4616,7 @@ window.__ModuleLoader__.load({
         const radiusOf = (node, weight) => {
           const w = Math.max(0.06, Math.min(1, Number(weight) || 0.3))
           if (node.kind === 'root') return 9 + Math.pow(w, 0.85) * 3
-          if (node.kind === 'type') return 4 + Math.pow(w, 0.85) * 7
+          if (node.kind === 'family') return 4 + Math.pow(w, 0.85) * 7
           if (node.kind === 'suite') return 6 + Math.pow(w, 0.85) * 6
           if (node.kind === 'skill') return 4.5 + Math.pow(w, 0.9) * 5.5
           return 1.1 + Math.pow(w, 0.9) * 3.2
@@ -4642,7 +4642,7 @@ window.__ModuleLoader__.load({
           const positions = layoutGraph(data)
           const parentMap = new Map()
           for (const edge of data.edges || []) {
-            if (edge.kind === 'type') parentMap.set(edge.target, edge.source)
+            if (edge.kind === 'family') parentMap.set(edge.target, edge.source)
             else if (edge.kind === 'suite') parentMap.set(edge.target, edge.source)
           }
           const seen = new Set()
@@ -4664,7 +4664,7 @@ window.__ModuleLoader__.load({
               existing.targetAlpha = 1
               existing.parentId = parentMap.get(node.id) || null
               existing.orbitSpeed = node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0
-              existing.spinSpeed = node.kind === 'type' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08
+              existing.spinSpeed = node.kind === 'family' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08
             } else {
               store.nodes.set(node.id, {
                 node, x: shape.x, y: shape.y, z: shape.z,
@@ -4672,7 +4672,7 @@ window.__ModuleLoader__.load({
                 targetX: shape.x, targetY: shape.y, targetZ: shape.z,
                 parentId: parentMap.get(node.id) || null,
                 orbitSpeed: node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0,
-                spinSpeed: node.kind === 'type' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08,
+                spinSpeed: node.kind === 'family' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08,
                 spinAngle: 0,
                 r: 0, alpha: 0, targetAlpha: 1,
                 currentWeight: 0.08, targetWeight: Number(node.weight) || 0.3,
@@ -4966,7 +4966,7 @@ window.__ModuleLoader__.load({
           // 分类主星本身用更慢的角速度绕根漂移；经验云跟着主星当前位置走，
           // 这样主星、经验云、技能带不是同一块板在转。
           for (const entry of store.nodes.values()) {
-            if (entry.node.kind !== 'type') continue
+            if (entry.node.kind !== 'family') continue
             const angle = store.t * 0.018 + (entry.phase || 0)
             entry.x = entry.baseX * Math.cos(angle) - entry.baseZ * Math.sin(angle)
             entry.y = entry.baseY
@@ -4974,7 +4974,7 @@ window.__ModuleLoader__.load({
           }
           for (const entry of store.nodes.values()) {
             const parent = entry.parentId ? store.nodes.get(entry.parentId) : null
-            if (entry.node.kind === 'type') {
+            if (entry.node.kind === 'family') {
               // 上面第一遍已经算过主星漂移。
             } else if (parent && parent !== entry) {
               // 小经验像小星星一样绕分类节点公转；技能仍随套件的自旋走。
@@ -4983,8 +4983,8 @@ window.__ModuleLoader__.load({
                 : (parent.spinAngle || 0)
               const dx = entry.baseX - parent.baseX
               const dz = entry.baseZ - parent.baseZ
-              const pivotX = parent.node.kind === 'type' ? parent.x : parent.baseX
-              const pivotZ = parent.node.kind === 'type' ? parent.z : parent.baseZ
+              const pivotX = parent.node.kind === 'family' ? parent.x : parent.baseX
+              const pivotZ = parent.node.kind === 'family' ? parent.z : parent.baseZ
               entry.x = pivotX + dx * Math.cos(angle) - dz * Math.sin(angle)
               entry.z = pivotZ + dx * Math.sin(angle) + dz * Math.cos(angle)
               entry.y = entry.baseY
@@ -5116,7 +5116,7 @@ window.__ModuleLoader__.load({
             const isSelected = store.selected !== null && store.selected === node.id
             // 三类节点分开取色：经验=主色、类型=第二停靠点、技能=高亮色。
             // 这样主题渐变（多停靠点）才看得出来，不然图上一片单色。
-            const color = node.kind === 'skill' ? (palette.highlight || palette.node) : node.kind === 'suite' ? (palette.node2 || palette.node) : node.kind === 'type' ? (palette.node2 || palette.node) : palette.node
+            const color = node.kind === 'skill' ? (palette.highlight || palette.node) : node.kind === 'suite' ? (palette.node2 || palette.node) : node.kind === 'family' ? (palette.node2 || palette.node) : palette.node
             const breathing = node.recent ? 1 + Math.sin(store.t * 1.8 + entry.phase) * 0.09 : 1 + Math.sin(store.t * 0.9 + entry.phase) * 0.02
             const nearFactor = Math.min(1.6, Math.max(0.35, entry.screenF))
             let energy = 1
@@ -5193,11 +5193,11 @@ window.__ModuleLoader__.load({
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
               const solid = graphSolidForNode(node)
               const polyMinRadius = node.kind === 'skill' ? 1.8 : 2.8
-              const poly = solid && screenRadius > polyMinRadius && (node.kind === 'type' || node.kind === 'suite' || node.kind === 'root' || isSelected || node.kind === 'skill') && (isSelected || polyBudget > 0)
+              const poly = solid && screenRadius > polyMinRadius && (node.kind === 'family' || node.kind === 'suite' || node.kind === 'root' || isSelected || node.kind === 'skill') && (isSelected || polyBudget > 0)
               if (poly) {
                 polyBudget -= 1
                 drawPolyhedron(ctx, screenRadius * 1.55, color, solid, entry.spinAngle, {
-                  faceAlpha: node.kind === 'root' ? 0.20 : node.kind === 'type' ? 0.38 : node.kind === 'skill' ? 0.42 : 0.42,
+                  faceAlpha: node.kind === 'root' ? 0.20 : node.kind === 'family' ? 0.38 : node.kind === 'skill' ? 0.42 : 0.42,
                   edgeAlpha: 0.95,
                   glow: true,
                 })
@@ -5291,7 +5291,7 @@ window.__ModuleLoader__.load({
           addLabel(store.selected === null ? null : store.nodes.get(store.selected), 0)
           addLabel(store.hovered === null ? null : store.nodes.get(store.hovered), 0)
           for (const entry of store.nodes.values()) {
-            if (entry.node.kind === 'type') addLabel(entry, 1)
+            if (entry.node.kind === 'family') addLabel(entry, 1)
             else if (entry.node.kind === 'suite') addLabel(entry, 2)
             else if (entry.node.kind === 'experience' && entry.screenF > 1.05 && entry.currentWeight >= 0.5) addLabel(entry, 3)
           }
@@ -5402,8 +5402,8 @@ window.__ModuleLoader__.load({
           : surfaceNow === 'dark'
             ? { background: '#0b1020' }
             : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
-      const typeNodes = graph.data && Array.isArray(graph.data.nodes) ? graph.data.nodes.filter((node) => node.kind === 'type') : []
-      const focusedTypeNode = focusedType === null ? null : (typeNodes.find((node) => node.id === focusedType) || null)
+      const familyNodes = graph.data && Array.isArray(graph.data.nodes) ? graph.data.nodes.filter((node) => node.kind === 'family') : []
+      const focusedFamilyNode = focusedFamily === null ? null : (familyNodes.find((node) => node.id === focusedFamily) || null)
       const graphSummary = graph.data && graph.data.summary ? graph.data.summary : null
       const zoomBy = (factor) => { if (zoomRef.current) zoomRef.current(factor) }
       const cycleNode = (direction) => {
@@ -5489,8 +5489,8 @@ window.__ModuleLoader__.load({
                   onClick: () => { selectNode(node); setQuery('') },
                 }, `${node.label || node.id} · ${node.kind}`))) : null),
           h('div', { className: 'eng-graph-drawer-label' }, '筛选'),
-          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图类型筛选' },
-            [['all', '全部'], ['experience', '经验'], ['skill', '技能'], ['type', '类型'], ['suite', '套件']].map(([key, label]) => h('button', {
+          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图节点筛选' },
+            [['all', '全部'], ['family', '族'], ['experience', '经验'], ['skill', '技能'], ['suite', '套件']].map(([key, label]) => h('button', {
               key,
               type: 'button',
               'data-active': kindFilter === key ? 'true' : 'false',
@@ -5517,15 +5517,15 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', 'data-active': hideTagEdges ? 'true' : 'false', 'aria-pressed': hideTagEdges ? 'true' : 'false', title: '隐藏/显示共同标签的小经验之间的虚线', onClick: toggleTagEdges }, hideTagEdges ? '显示同标签连线' : '隐藏同标签连线'),
             selection === null ? null : h('button', { type: 'button', 'data-active': isolate ? 'true' : 'false', 'aria-pressed': isolate ? 'true' : 'false', onClick: () => setIsolate((value) => !value) }, isolate ? '显示全部' : '只看邻居')),
           h('div', { className: 'eng-graph-drawer-label' }, '图例'),
-          graphSummary ? h('div', { className: 'eng-muted' }, `${graphSummary.types} 类 · ${graphSummary.experiences} 条经验 · ${graphSummary.skills} 个技能 · ${graphSummary.suites} 个套件`) : null,
-          h('div', { className: 'eng-graph-legend-inline' }, typeNodes.slice(0, 10).map((node) => h('button', {
+          graphSummary ? h('div', { className: 'eng-muted' }, `${graphSummary.families} 族 · ${graphSummary.experiences} 条经验 · ${graphSummary.skills} 个技能 · ${graphSummary.suites} 个套件`) : null,
+          h('div', { className: 'eng-graph-legend-inline' }, familyNodes.slice(0, 10).map((node) => h('button', {
             key: node.id,
             type: 'button',
             className: 'eng-graph-legend-btn',
-            'data-active': focusedType === node.id ? 'true' : 'false',
-            'aria-pressed': focusedType === node.id ? 'true' : 'false',
+            'data-active': focusedFamily === node.id ? 'true' : 'false',
+            'aria-pressed': focusedFamily === node.id ? 'true' : 'false',
             title: `只看「${node.label || node.id}」：本类节点 + 本类经验 + 相关边（再点一次恢复）`,
-            onClick: () => setFocusedType((current) => (current === node.id ? null : node.id)),
+            onClick: () => setFocusedFamily((current) => (current === node.id ? null : node.id)),
           },
           h('span', { className: 'eng-legend-dot' }),
           h('span', { className: 'eng-row-intent', title: node.label }, node.label || node.id),
@@ -5550,14 +5550,14 @@ window.__ModuleLoader__.load({
             .filter((node) => node.kind !== 'root')
             .slice(0, 300)
             .map((node) => h('li', { key: node.id },
-              h('button', { type: 'button', onClick: () => selectNode(node) }, `${node.label || node.id}（${({ type: '类型', suite: '套件', skill: '技能', experience: '经验' })[node.kind] || node.kind}）`)))),
+              h('button', { type: 'button', onClick: () => selectNode(node) }, `${node.label || node.id}（${({ family: '族', suite: '套件', skill: '技能', experience: '经验' })[node.kind] || node.kind}）`)))),
         (graph.error || (graph.data && graph.data.storeError))
           ? h('div', { style: { position: 'absolute', left: 14, top: 14, right: 14, zIndex: 3 } },
             h(Banner, { bad: true }, graph.error || `经验数据读取失败：${graph.data.storeError.message}${graph.data.storeError.file ? `（${graph.data.storeError.file}）` : ''}`))
           : null,
         (graph.data && (graph.data.nodes.length > viewData.nodes.length || viewData.truncated || allowAll))
           ? h('div', { className: 'eng-graph-note' },
-            h('span', null, `${focusedTypeNode ? `只看「${focusedTypeNode.label || focusedTypeNode.id}」 · ` : ''}${allowAll && !viewData.truncated && viewData.nodes.length === graph.data.nodes.length
+            h('span', null, `${focusedFamilyNode ? `只看「${focusedFamilyNode.label || focusedFamilyNode.id}」 · ` : ''}${allowAll && !viewData.truncated && viewData.nodes.length === graph.data.nodes.length
               ? `已显示全部 ${viewData.nodes.length} 个节点`
               : `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}${viewData.truncated ? `（上限 ${GRAPH_NODE_CAP}）` : ''}`}`),
             (viewData.truncated || allowAll)
@@ -5572,7 +5572,7 @@ window.__ModuleLoader__.load({
               : null)
           : null,
         selection === null ? null : h('div', { className: 'eng-graph-detail' },
-          h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'type' ? 'brand' : outcomeOf(selection.outcome)[1] }, selection.kind === 'type' ? '类型' : selection.kind === 'suite' ? '套件' : selection.kind === 'skill' ? '技能' : '经验')),
+          h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'family' ? 'brand' : outcomeOf(selection.outcome)[1] }, selection.kind === 'family' ? '族' : selection.kind === 'suite' ? '套件' : selection.kind === 'skill' ? '技能' : '经验')),
           h('h3', { className: 'eng-graph-detail-title' }, selection.label || selection.id),
           h('dl', { className: 'eng-kv' },
             selection.kind === 'experience' ? h('dt', null, '结果') : null,
@@ -5583,9 +5583,9 @@ window.__ModuleLoader__.load({
             selection.kind === 'skill' && (selection.childCount || 0) > 0 ? h('dd', null, String(selection.childCount)) : null,
             selection.kind === 'suite' ? h('dt', null, '子技能数') : null,
             selection.kind === 'suite' ? h('dd', null, String(selection.count || 0)) : null,
-            selection.kind === 'type' ? h('dt', null, '经验数') : null,
-            selection.kind === 'type' ? h('dd', null, String(selection.count || 0)) : null,
-            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, String(selection.id || '').replace(/^(exp|skill|type|suite):/, '')))))
+            selection.kind === 'family' ? h('dt', null, '经验数') : null,
+            selection.kind === 'family' ? h('dd', null, String(selection.count || 0)) : null,
+            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, String(selection.id || '').replace(/^(exp|skill|family|suite):/, '')))))
     }
 
     // 0.25.0 P0：影子判据只读卡片（数据来自 usage.shadow，不写盘、不改召回）。

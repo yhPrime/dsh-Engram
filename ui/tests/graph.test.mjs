@@ -61,7 +61,7 @@ check('节点形状函数只保留默认外观', () => {
 })
 
 check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
-  assert.ok(client.includes("kind === 'type'") && client.includes('Math.PI / 3'), '类型不是六边形')
+  assert.ok(client.includes("kind === 'family'") && client.includes('Math.PI / 3'), '族不是六边形')
   assert.ok(client.includes("kind === 'skill'") && client.includes('radius * 1.02'), '技能缩小时不是三角形收尾')
   assert.equal(client.includes('ctx.lineTo(radius * 0.82, 0)'), false, '技能缩小又退回旧菱形')
   assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
@@ -72,7 +72,7 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
 })
 
 check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父转', () => {
-  assert.ok(client.includes("root: 'icosa', type: 'dodeca', suite: 'cube', skill: 'tetra'"), '正多面体映射缺失')
+  assert.ok(client.includes("root: 'icosa', family: 'dodeca', suite: 'cube', skill: 'tetra'"), '正多面体映射缺失')
   assert.ok(client.includes('const graphSolidForNode ='), '主技能没有单独形状')
   assert.ok(client.includes('const polyMinRadius = node.kind === \'skill\' ? 1.8 : 2.8'), '技能缩小时过早退回 2D 轮廓')
   assert.ok(client.includes('function drawPolyhedron('), '没有线框多面体绘制')
@@ -83,7 +83,7 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.equal(client.includes('shadowBlur = options.glow'), false, '还在逐边开 shadowBlur')
   assert.ok(client.includes('const GRAPH_POLY_BUDGET = 80'), '没有多面体帧预算')
   assert.ok(client.includes('const frontFaces ='), '没有正面片')
-  assert.ok(client.includes("node.kind === 'root' ? 0.20 : node.kind === 'type' ? 0.38"), '面还是太透')
+  assert.ok(client.includes("node.kind === 'root' ? 0.20 : node.kind === 'family' ? 0.38"), '面还是太透')
   assert.ok(client.includes('const bands = 6'), '棱没有按深度分档')
   assert.ok(client.includes('0.22 + 0.74 * Math.pow(depth, 1.15)'), '棱亮度没有平滑过渡')
 })
@@ -166,7 +166,7 @@ check('经验重力：权重越近、避开两极但不满赤道', () => {
 check('默认从北极侧约 15° 俯瞰，所有星球略离两极', () => {
   assert.ok(client.includes('pitch: 0.26'), '相机不是北极侧约 15°')
   assert.ok(client.includes('const LAT_LIMIT = 0.9'), '没有全局纬度限制')
-  assert.ok(client.includes('0.88 - (index / (total - 1)) * 1.76'), '类型还贴着极点')
+  assert.ok(client.includes('0.88 - (index / (total - 1)) * 1.76'), '族还贴着极点')
   assert.ok(client.includes('point.y = Math.sign(point.y) * maxY'), '极点没有轻微回拉')
 })
 
@@ -237,7 +237,7 @@ check('拖拽惯性 + 空闲呼吸（不是匀速转盘）', () => {
 
 check('差速旋转 + 深度视差（类型主星、经验云不同步）', () => {
   assert.ok(client.includes('store.t * 0.018'), '类型主星没有慢速漂移')
-  assert.ok(client.includes('const pivotX = parent.node.kind === \'type\' ? parent.x : parent.baseX'), '经验云没跟主星当前位置')
+  assert.ok(client.includes("const pivotX = parent.node.kind === 'family' ? parent.x : parent.baseX"), '经验云没跟主星当前位置')
   assert.ok(client.includes('const parallax = Math.sin(time * 0.55 + entry.phase)'), '没有深度视差')
 })
 

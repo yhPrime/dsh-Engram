@@ -149,6 +149,7 @@ await check('默认全量：mock 12 条经验全在，无截断，带 total/byKi
   assert.equal(data.truncated, false)
   assert.equal(byKindOf(data.nodes, 'experience').length, 12)
   assert.equal(data.summary.experiences, 12, 'summary.experiences 仍应是全量口径')
+  assert.equal(data.summary.families, 5, '示例库应聚出 5 个族（写课件/写文档/改代码/做调研/未分族）')
   assertGraphInvariants(data)
   // root 的 degree = 从 root 出发的边数（类型根边 + 独立技能边）。
   assert.equal(data.nodes.find((node) => node.id === 'root').degree, data.edges.filter((edge) => edge.source === 'root').length)
@@ -171,7 +172,7 @@ await check('summary 截断：只裁经验，root/type/skill/suite 骨架全留'
   assert.equal(byKindOf(summary.nodes, 'experience').length, 5)
   assert.equal(summary.byKind.experience, 5)
   assert.equal(summary.summary.experiences, 12, 'summary.experiences 不随截断变')
-  for (const kind of ['root', 'type', 'skill', 'suite']) {
+  for (const kind of ['root', 'family', 'skill', 'suite']) {
     assert.deepEqual(
       byKindOf(summary.nodes, kind).map((node) => node.id).sort(),
       byKindOf(full.nodes, kind).map((node) => node.id).sort(),
@@ -237,7 +238,7 @@ await check('limit 边界：0/负数夹到 1，非数字回默认 300，超上�
   assert.equal(byKindOf(smallData.nodes, 'experience').length, 1)
 })
 
-await check('空库：root + 系统类型，total 0、不截断、degree 0', async () => {
+await check('空库：只有 root，total 0、不截断、degree 0', async () => {
   const source = createLiveSource({ dataDir: tempDir() })
   const { status, payload } = await call(source, '/graph?scope=summary')
   assert.equal(status, 200)
@@ -245,11 +246,10 @@ await check('空库：root + 系统类型，total 0、不截断、degree 0', asy
   assert.equal(data.total, 0)
   assert.equal(data.truncated, false)
   assert.equal(byKindOf(data.nodes, 'experience').length, 0)
-  // 空库仍有系统兜底类型 ty_other：root → 类型 一条边，degree 各 1。
-  assert.equal(data.edges.length, 1)
-  assert.deepEqual(data.byKind, { root: 1, type: 1 })
-  assert.equal(data.nodes.find((node) => node.id === 'root').degree, 1)
-  assert.equal(data.nodes.find((node) => node.id === 'type:ty_other').degree, 1)
+  // 空库没有行就没有族：图里只剩 root，且没有边。
+  assert.equal(data.edges.length, 0)
+  assert.deepEqual(data.byKind, { root: 1 })
+  assert.equal(data.nodes.find((node) => node.id === 'root').degree, 0)
   assertGraphInvariants(data)
 })
 

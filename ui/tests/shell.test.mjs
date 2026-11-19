@@ -597,13 +597,13 @@ await check('GET /graph：套件节点与父子边（总技能 + 组节点）', 
   assert.equal(data.summary.suites, 2)
 })
 
-await check('GET /graph：根/类型/经验/技能节点与边齐全', async () => {
+await check('GET /graph：根/族/经验/技能节点与边齐全', async () => {
   const source = createMockSource()
   const { status, payload } = await call(source, '/graph')
   assert.equal(status, 200)
   const data = payload.data
   assert.ok(data.nodes.some((node) => node.kind === 'root'))
-  assert.ok(data.nodes.some((node) => node.kind === 'type'))
+  assert.ok(data.nodes.some((node) => node.kind === 'family'))
   assert.ok(data.nodes.some((node) => node.kind === 'experience'))
   assert.ok(data.nodes.some((node) => node.kind === 'skill'))
   assert.ok(data.edges.some((edge) => edge.kind === 'derived'))
