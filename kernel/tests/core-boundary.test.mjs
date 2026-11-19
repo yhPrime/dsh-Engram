@@ -32,7 +32,7 @@ async function check(name, fn) {
 
 // tag-registry.js（0.20.0 P0）：标签面/别名/命名校验，纯逻辑 + 只读可选覆盖文件，属核心模块。
 // tag-rank.js（P1 影子）：标签排序影子，只读 store，不写盘，属核心模块。
-const ALLOWED_CORE = new Set(['kernel.js', 'retrieval.js', 'cluster.js', 'store.js', 'shard-store.js', 'skills.js', 'tools.js', 'settings.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'family-name.js'])
+const ALLOWED_CORE = new Set(['kernel.js', 'retrieval.js', 'cluster.js', 'store.js', 'shard-store.js', 'skills.js', 'tools.js', 'settings.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'family-name.js', 'family-registry.js', 'objects.js'])
 const FORBIDDEN_IMPORTS = ['@deepseek-ai/', './provider', './plugin', './index']
 
 function importsOf(file) {
@@ -80,7 +80,7 @@ await check('core 工具工厂：无 DSH 也能建出工具并记录/召回', as
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-core-'))
   const tools = core.buildTools((definition) => definition, { dataDir: dir })
   const names = tools.map((tool) => tool.name).sort()
-  assert.deepEqual(names, ['exp_consolidate', 'exp_family', 'exp_feedback', 'exp_recall', 'exp_record', 'exp_review', 'exp_skill_attach', 'exp_type'])
+  assert.deepEqual(names, ['exp_consolidate', 'exp_family', 'exp_feedback', 'exp_object', 'exp_recall', 'exp_record', 'exp_review', 'exp_skill_attach', 'exp_type'])
   const call = (name, args) => tools.find((tool) => tool.name === name).execute(args)
   const recorded = call('exp_record', { intent: '冒烟：给插件跑测试', action: '先跑 npm test', outcome: 'success', type: '代码 / 插件' })
   assert.equal(recorded.action, 'added')

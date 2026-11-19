@@ -328,10 +328,11 @@ test('exp_family 端到端：空族重复 create 返回 created:false，空族�
     assert.match(String(second.note), /已存在/u)
     assert.deepEqual(readCreatedFamilies(dir), ['git 提交'])
 
-    // 空族可见（0 条）。
+    // 空族可见（0 条）；0.35 起回执带稳定族 id（对象链靠它引用族）。
     const listed = familyTool.execute({ action: 'list' })
     const empty = listed.families.find((item) => item.family === 'git 提交')
-    assert.deepEqual(empty, { family: 'git 提交', count: 0 })
+    assert.deepEqual({ family: empty.family, count: empty.count }, { family: 'git 提交', count: 0 })
+    assert.match(String(empty.id), /^fm_[0-9a-f]{8}$/u)
 
     // 裸泛词 create 仍然被拒。
     assert.throws(() => familyTool.execute({ action: 'create', family: '推送' }), /太泛/u)
