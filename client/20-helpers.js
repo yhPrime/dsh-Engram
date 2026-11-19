@@ -5,7 +5,7 @@
      * 标签面（0.20.0 P0）：与 kernel/tag-registry.js 的 TAG_FACET_LABELS 对齐。
      * UI 只负责「按面分组展示 + 缺面提示」，面的真相在服务端词表（GET /tag-registry）。
      */
-    const TAG_FACET_ORDER = ['object', 'action', 'topic', 'quality', 'other']
+    const TAG_FACET_ORDER = ['action', 'topic', 'quality', 'other']
     const TAG_FACET_LABELS = { object: '对象/项目类型', action: '动作/任务', topic: '主题/场景', quality: '质量/异常', other: '其他已用标签' }
     const TAG_FACET_HINTS = {
       object: '再补一个对象标签，例如 代码/PPT/课件/DSH插件',
@@ -24,10 +24,10 @@
       return null
     }
 
-    /** 缺哪些必填面（object/action）。 */
+    /** 缺哪些必填面：0.32 起对象面退出标签体系，只剩动作面必填。 */
     function missingTagFacets(tags, groups) {
       const list = Array.isArray(tags) ? tags : []
-      return ['object', 'action'].filter((facet) => !list.some((name) => tagFacetOf(name, groups) === facet))
+      return ['action'].filter((facet) => !list.some((name) => tagFacetOf(name, groups) === facet))
     }
 
     /** 组的并集：词表里所有标签（已选/未选都要能点）。 */
@@ -80,8 +80,8 @@
           : null,
         h('div', { className: 'eng-tag-groups' }, TAG_FACET_ORDER.filter((facet) => facet !== 'other' ? true : tagEntriesOf(groups, 'other').length > 0).map((facet) => {
           const entries = tagEntriesOf(groups, facet)
-          if (entries.length === 0 && !(facet === 'object' || facet === 'action')) return null
-          const required = facet === 'object' || facet === 'action'
+          if (entries.length === 0 && facet !== 'action') return null
+          const required = facet === 'action'
           return h('details', { key: facet, className: 'eng-tag-group', open: required || facet === 'topic' },
             h('summary', { className: 'eng-tag-group-title' }, TAG_FACET_LABELS[facet], required ? h('span', { className: 'eng-req-mark' }, ' 必填至少 1 个') : null, h('span', { className: 'eng-muted' }, ` · ${entries.length}`)),
             h('div', { className: 'eng-tag-chips' }, entries.length === 0

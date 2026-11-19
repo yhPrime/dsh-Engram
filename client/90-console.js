@@ -7,8 +7,10 @@
           if (raw === '') return null
           const [name, query = ''] = raw.split('?')
           if (name === '') return null
+          // 0.36 类型页退场：旧的 #types 深链重定向到族页，不落到兜底设置页。
+          const tab = name === 'types' ? 'families' : name
           const params = new URLSearchParams(query)
-          return { tab: name, typeId: String(params.get('type') || ''), family: String(params.get('family') || '') }
+          return { tab, typeId: String(params.get('type') || ''), family: String(params.get('family') || '') }
         } catch { return null }
       }
       const initialHash = readHashState()

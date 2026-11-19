@@ -128,15 +128,15 @@
       "file": "client/90-console.js",
       "lines": [
         6244,
-        6541
+        6543
       ]
     },
     {
       "name": "95-entry",
       "file": "client/95-entry.js",
       "lines": [
-        6542,
-        6710
+        6544,
+        6712
       ]
     }
   ]
