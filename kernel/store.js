@@ -545,9 +545,47 @@ export function rebuildManifest(dataDir, options = {}) {
               } catch { return false }
               const declared = Number(bucket.count) || 0
               if (actual >= declared) return false
+              const fullPath = path.join(dataDir, rel)
+              if (fs.existsSync(fullPath)) {
+                // 崩溃窗口：文件已缩、_index 已提交（count/hash 与磁盘一致）→ 允许；否则拒绝。
+                let committed = false
+                try {
+                  const text = fs.readFileSync(fullPath, 'utf8')
+                  const typeId = path.basename(path.dirname(rel))
+                  const parsed = JSON.parse(fs.readFileSync(path.join(dataDir, 'library', typeId, '_index.json'), 'utf8'))
+                  const item = (Array.isArray(parsed.families) ? parsed.families : []).find((entry) => path.basename(String(entry.file || '')) === path.basename(rel))
+                  committed = item !== undefined && Number(item.count) === actual && (typeof item.hash !== 'string' || item.hash === '' || item.hash === contentHash(text))
+                } catch { committed = false }
+                return !committed
+              }
+              // 文件整体消失：_index 存在且不再声明它 → 视为已提交的缩族（R7-S01）。
               return !(typeIndexUsable(rel) && !declaredByIndex(rel))
             })
             if (shrinkUncommitted.length > 0) throw manifestError
+            // R13 缺陷：混合冲突不能依赖「先抛哪个错」；对每个「等长但 hash 不符」的桶独立核对已提交证据。
+            const tamperTypes = new Set()
+            for (const bucket of options.buckets) {
+              const rel = String(bucket && bucket.file || '')
+              if (rel === '') continue
+              let text = null
+              try { text = fs.readFileSync(path.join(dataDir, rel), 'utf8') } catch { continue }
+              const actual = text.split('\n').filter((line) => line.trim() !== '').length
+              const declared = Number(bucket.count) || 0
+              if (actual !== declared) continue
+              if (typeof bucket.hash !== 'string' || bucket.hash === '' || contentHash(text) === bucket.hash) continue
+              const typeId = path.basename(path.dirname(rel))
+              tamperTypes.add(typeId)
+              let committed = false
+              try {
+                const parsed = JSON.parse(fs.readFileSync(path.join(dataDir, 'library', typeId, '_index.json'), 'utf8'))
+                const item = (Array.isArray(parsed.families) ? parsed.families : []).find((entry) => path.basename(String(entry.file || '')) === path.basename(rel))
+                committed = item !== undefined && typeof item.hash === 'string' && item.hash === contentHash(text)
+              } catch { committed = false }
+              if (!committed) throw manifestError
+            }
+            if (tamperTypes.size > 0) {
+              try { assertFamilyIndexesIntact(dataDir, tamperTypes) } catch { throw manifestError }
+            }
             try {
               assertFamilyIndexesIntact(dataDir)
             } catch {
@@ -1799,7 +1837,8 @@ export function upsertExperience(store, input, options = {}) {
   const signOf = (value) => (Number(value) > 0 ? 1 : (Number(value) < 0 ? -1 : 0))
   // 分支判符号用**基准回报**（outcome 的符号），不用含反馈的 G：
   // 否则「成功但被 hurt 两次」的行会被当成负样本，重记失败原地合并、重记成功反而分裂（2026-11-07 验收实测）。
-  const outcomeSignOf = (item) => signOf(item.GOutcome !== undefined && item.GOutcome !== null ? item.GOutcome : scoreOf(item.outcome))
+  // R13 缺陷：分支极性必须用 outcome 的符号；折叠后的 GOutcome 可能跨零，不能带偏分支。
+  const outcomeSignOf = (item) => signOf(scoreOf(item.outcome))
   const duplicate = active.find((item) => sameTask(item, { crossType: allowRetype })
     && actionKeyOf(item.action) === actionKeyOf(action)
     && (hasOutcome ? (item.verdict === 'pending' || outcomeSignOf(item) === signOf(reward)) : true)
@@ -1829,6 +1868,8 @@ export function upsertExperience(store, input, options = {}) {
     if (hasOutcome) {
       duplicate.outcome = outcome
       duplicate.step_rewards = stepRewardsInput !== null ? stepRewardsInput : [reward]
+      // R13 缺陷：先按旧基准折叠超窗事件，再换新基准（否则旧事件被叠加到新基准上）。
+      foldExpiredFeedback(duplicate, nowMs, decayDays)
       duplicate.GOutcome = computedG
       duplicate.verdict = 'decided'
       duplicate.verdictAt = now
@@ -1874,6 +1915,7 @@ export function upsertExperience(store, input, options = {}) {
     revivable.lastSeenAt = now
     revivable.outcome = outcome
     revivable.step_rewards = stepRewardsInput !== null ? stepRewardsInput : [reward]
+    foldExpiredFeedback(revivable, nowMs, decayDays)
     revivable.GOutcome = computedG
     if (typeof input.family === 'string' && input.family.trim() !== '') revivable.family = input.family.trim().slice(0, 200)
     if (input.context !== undefined) revivable.context = context
@@ -2182,7 +2224,8 @@ function syncDerivedFeedback(row) {
   const base = Number.isFinite(Number(row.GOutcome)) ? Number(row.GOutcome) : scoreOf(row.outcome)
   row.GOutcome = round4(base)
   const log = trimFeedbackLog(row.feedback_log)
-  row.feedback_log = log
+  // R13 缺陷：从未反馈过的行不写 feedback_log: []（字段污染）。
+  if (log.length > 0 || Object.hasOwn(row, 'feedback_log')) row.feedback_log = log
   const signalCount = log.filter((event) => event && FEEDBACK_RESULTS[event.result] !== 0).length
   row.G = signalCount > 0 ? replayFeedback(row.GOutcome, log) : row.GOutcome
   row.GSource = signalCount > 0 ? 'feedback' : 'outcome'

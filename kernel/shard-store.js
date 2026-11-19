@@ -687,6 +687,8 @@ export function scanShards(dataDir) {
   const bucketMeta = []
   for (const name of names) {
     const full = path.join(dirBuckets, name)
+    // R13 缺陷：形如 <type>.<n>.jsonl 的同名目录不是分片，扫描必须跳过（否则读/迁移 EISDIR）。
+    try { if (!fs.lstatSync(full).isFile()) continue } catch { continue }
     const rel = `${BUCKETS_DIR}/${name}`
     const bucketTypeId = BUCKET_NAME_RE.exec(name)[1]
     // 重建路径同样逐行做 UTF-8 校验：坏字节不能因为「manifest 坏了要重建」就被吞成 U+FFFD。
@@ -1383,6 +1385,15 @@ function familyIndexFiles(dataDir, typeId, typeName, entries, created = false) {
     { rel: `${LIBRARY_DIR}/${dirName}/_type.json`, text: `${JSON.stringify({ typeId, name: typeName }, null, 2)}\n` },
     { rel: `${LIBRARY_DIR}/${dirName}/_index.json`, text: `${JSON.stringify({ typeId, families, unfiled, total, ...(isEmptyType ? { created: true } : {}) }, null, 2)}\n` },
   ]
+}
+
+/** R13 缺陷：分类目录必须是库内真实目录（链接/junction 指向库外时一律不算分类）。 */
+function isTypeDirInsideLibrary(libraryRoot, typeDir) {
+  try {
+    const libraryReal = fs.realpathSync(libraryRoot)
+    const typeReal = fs.realpathSync(typeDir)
+    return typeReal === libraryReal || typeReal.startsWith(libraryReal + path.sep)
+  } catch { return false }
 }
 
 /** R12 缺陷：.bak/.tmp 目录是备份/临时物，不属于分类；隐藏目录也不算。 */
@@ -2845,6 +2856,7 @@ export function readFamilyRecords(dataDir) {
   for (const typeId of names) {
     if (isIgnoredLibraryDir(typeId)) continue
     const typeDir = path.join(rootDir, typeId)
+    if (!isTypeDirInsideLibrary(rootDir, typeDir)) continue
     let files = []
     try { files = fs.readdirSync(typeDir) } catch { continue }
     for (const name of files) {
@@ -2902,6 +2914,7 @@ export function scanFamilyShards(dataDir) {
     try { hasMeta = fs.existsSync(path.join(typeDir, '_index.json')) || fs.existsSync(path.join(typeDir, '_type.json')) } catch { hasMeta = false }
     // 有元数据，或目录名像分类 id（ty_*，兼容外部直接摆放的族文件/旧测试夹具）。
     if (!hasMeta && !/^ty_/i.test(typeId)) continue
+    if (!isTypeDirInsideLibrary(root, typeDir)) continue
     let files = []
     try { files = fs.readdirSync(typeDir) } catch { files = [] }
     const indexMap = familyIndexMap(typeDir)
@@ -2960,6 +2973,7 @@ export function scanFamilyTypeDirs(dataDir) {
     if (isIgnoredLibraryDir(typeId)) continue
     // 只认「显式创建的空分类」（_index.json 带 created:true）：幽灵 _type.json 不建类（R2-17）。
     // 有 _index.json 就认为这是一个合法的分类目录（空分类或曾有行）；只有 _type.json 的幽灵目录不建类。
+    if (!isTypeDirInsideLibrary(root, path.join(root, typeId))) continue
     if (!fs.existsSync(path.join(root, typeId, '_index.json'))) continue
     let name = ''
     try {
@@ -2981,6 +2995,7 @@ export function readFamilyTypeNames(dataDir) {
   try { types = fs.readdirSync(root) } catch { return names }
   for (const typeId of types) {
     if (isIgnoredLibraryDir(typeId)) continue
+    if (!isTypeDirInsideLibrary(root, path.join(root, typeId))) continue
     try {
       const meta = JSON.parse(fs.readFileSync(path.join(root, typeId, '_type.json'), 'utf8'))
       if (typeof meta.name === 'string' && meta.name !== '') names.set(String(meta.typeId || typeId), meta.name)
@@ -3001,6 +3016,7 @@ export function assertFamilyIndexesIntact(dataDir, onlyTypeIds = null) {
     if (onlyTypeIds !== null && !onlyTypeIds.has(typeId)) continue
     if (isIgnoredLibraryDir(typeId)) continue
     const typeDir = path.join(root, typeId)
+    if (!isTypeDirInsideLibrary(root, typeDir)) continue
     let parsed = null
     try { parsed = JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')) } catch { continue }
     // R6 缺陷：_index 是 null/数组/字符串时按「没有索引」处理，不能抛原生 TypeError。
@@ -3008,8 +3024,15 @@ export function assertFamilyIndexesIntact(dataDir, onlyTypeIds = null) {
     for (const item of Array.isArray(parsed.families) ? parsed.families : []) {
       const declared = Number(item.count) || 0
       if (declared <= 0) continue
-      const rel = String(item.file || '')
-      if (rel === '') continue
+      const declaredFile = String(item.file || '')
+      if (declaredFile === '') continue
+      // R13 缺陷：_index 的文件名必须锚定在本分类目录下；带 ../ 或指向别处的声明按越界拒绝，basename 声明锚定到本分类。
+      const normalizedDeclared = declaredFile.replace(/\\/g, '/')
+      const expectedPrefix = `${LIBRARY_DIR}/${typeId}/`
+      if (normalizedDeclared.includes('/') && !normalizedDeclared.startsWith(expectedPrefix)) {
+        throw new Error(`经验库分族文件损坏：_index 的 file 越界（${declaredFile}，必须位于 ${expectedPrefix}）`)
+      }
+      const rel = normalizedDeclared.includes('/') ? normalizedDeclared : `${LIBRARY_DIR}/${typeId}/${path.basename(normalizedDeclared)}`
       const rows = readBucketRows(resolveBucketPath(dir, rel), rel)
       const actual = rows === null ? 0 : rows.length
       if (actual < declared) throw new Error(`经验库分族文件损坏：${rel} 索引声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
