@@ -15,7 +15,10 @@ function walk(value, path, toolName) {
     value.forEach((item, index) => walk(item, `${path}[${index}]`, toolName))
     return
   }
-  if (value.type === 'object' && value.properties !== undefined && value.additionalProperties === undefined) {
+  // 宿主对「只要是 object」就要求显式 additionalProperties（带不带 properties 都一样）：
+  // 0.35.0 就是漏在 items 上（`{type:'object'}` 没有 properties），激活时报
+  // `parameters.chain.items.additionalProperties must be explicitly true or false`。
+  if (value.type === 'object' && value.additionalProperties === undefined) {
     bad.push(`${toolName}.${path}`)
   }
   for (const [key, child] of Object.entries(value)) walk(child, path === '' ? key : `${path}.${key}`, toolName)
