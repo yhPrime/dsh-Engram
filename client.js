@@ -5086,7 +5086,7 @@ window.__ModuleLoader__.load({
               const sun = node.kind === 'root' ? (paletteKey === 'universe' ? GRAPH_SUN_UNIVERSE : paletteKey === 'cosmos' ? GRAPH_SUN_COSMOS : GRAPH_SUN_DEFAULT) : null
               const haloColor = sun ? sun.glow : glowColor
               const haloRadius = screenRadius * 2
-              if (screenRadius > 2.2) {
+              if (screenRadius > 2.6) {
                 // 光晕和星芒用叠加混合：亮处更亮（星星是发光体），
                 // 浅色主题上也不会叠出一片脏兮兮的暗晕。
                 ctx.save()
@@ -5102,7 +5102,7 @@ window.__ModuleLoader__.load({
                 ctx.arc(0, 0, haloRadius, 0, Math.PI * 2)
                 ctx.fill()
                 // 小星点只给光晕，大一点的才加星芒，免得缩远后一片刺
-                if (screenRadius > 3.2) drawStarFlare(ctx, screenRadius * 2.6, haloColor, 0.26)
+                if (screenRadius > 3.8) drawStarFlare(ctx, screenRadius * 2.6, haloColor, 0.26)
                 ctx.restore()
               }
               // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
@@ -5126,7 +5126,10 @@ window.__ModuleLoader__.load({
               // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
               const solid = graphSolidForNode(node)
               const polyMinRadius = node.kind === 'skill' ? 1.8 : 2.8
-              const poly = solid && screenRadius > polyMinRadius && (node.kind === 'family' || node.kind === 'suite' || node.kind === 'root' || isSelected || node.kind === 'skill') && (isSelected || polyBudget > 0)
+              // 族主星 2D 化：47 个族全画正多面体会把预算顶到 76/80，画面也失去主次。
+              // 只有「条数 ≥8 的大族 / 选中 / 悬停」保留多面体，其余走六边形 + 光晕。
+              const familyPoly = isSelected || store.hovered === node.id || (Number(node.count) || 0) >= 8
+              const poly = solid && screenRadius > polyMinRadius && (node.kind === 'family' ? familyPoly : (node.kind === 'suite' || node.kind === 'root' || isSelected || node.kind === 'skill')) && (isSelected || polyBudget > 0)
               if (poly) {
                 polyBudget -= 1
                 drawPolyhedron(ctx, screenRadius * 1.55, color, solid, entry.spinAngle, {
