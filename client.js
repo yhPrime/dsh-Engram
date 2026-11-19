@@ -3077,6 +3077,7 @@ window.__ModuleLoader__.load({
       const [confirming, setConfirming] = useState(false)
       const [notice, setNotice] = useState('')
       const [busy, setBusy] = useState(false)
+      const [showUnfiled, setShowUnfiled] = useState(false)
       const dialogRef = useRef(null)
       // 原生 dialog 管焦点/Esc/遮罩；这里只负责开关与回执。
       useEffect(() => {
@@ -3090,6 +3091,7 @@ window.__ModuleLoader__.load({
       }, [confirming])
       const types = data.data ? data.data.types || [] : []
       const unfiled = data.data ? Number(data.data.unfiled) || 0 : 0
+      const unfiledRows = data.data ? data.data.unfiledRows || [] : []
       const current = types.find((type) => type.typeId === selected) || types[0] || null
       const totalFamilies = types.reduce((sum, type) => sum + (type.families || []).length, 0)
       const runBackfill = async (dryRun) => {
@@ -3111,6 +3113,13 @@ window.__ModuleLoader__.load({
         }
       }
       const previewRows = preview && Array.isArray(preview.changes) ? preview.changes.slice(0, 50) : []
+      const unfiledPanel = showUnfiled ? h('div', { className: 'eng-card', style: { padding: 15, marginTop: 14 } },
+        h('div', { className: 'eng-section-head' },
+          h('h3', { className: 'eng-section-title' }, '未分族行（前 50 条）'),
+          h('span', { className: 'eng-muted' }, '共 ' + unfiled + ' 条，无可推导的动作族')),
+        unfiledRows.length === 0
+          ? h('div', { className: 'eng-muted' }, '没有未分族行')
+          : h('div', { className: 'eng-mono', style: { fontSize: 12, lineHeight: 1.8 } }, unfiledRows.map((row) => h('div', { key: row.id }, (row.typeName || row.typeId) + ' · ' + row.intent)))) : null
       const typeList = types.length === 0
         ? h(Empty, null, '还没有分类')
         : types.map((type) => h('button', {
@@ -3165,6 +3174,10 @@ window.__ModuleLoader__.load({
         h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(180px, 240px) minmax(0, 1fr)', gap: 14, alignItems: 'start' } },
           h('div', { className: 'eng-card eng-scroll', style: { padding: 8, maxHeight: 520 } }, typeList),
           h('div', { className: 'eng-card eng-scroll', style: { padding: 0 } }, familyTable)),
+        h('div', { style: { marginTop: 14 } },
+          h('button', { type: 'button', className: 'eng-nav-item', 'aria-expanded': showUnfiled ? 'true' : 'false', onClick: () => setShowUnfiled((open) => !open) },
+            h('span', null, '未分族 ' + unfiled + ' 条'), h('span', { className: 'eng-nav-count' }, showUnfiled ? '收起' : '展开'))),
+        unfiledPanel,
         previewPanel,
         confirmModal)
     }

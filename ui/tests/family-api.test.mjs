@@ -1,6 +1,6 @@
 /** 0.28/0.29 UI 接口契约：标签分级树、分类/族树、补族预览、检索策略。mock 只在内存里。 */
 import assert from 'node:assert/strict'
-import { API_PREFIX, handleRequest } from '../shell.js'
+import { API_PREFIX, buildState, handleRequest } from '../shell.js'
 import { createMockSource } from '../mock.js'
 
 let passed = 0
@@ -52,6 +52,16 @@ await check('POST /families/backfill：mock 强制 dryRun，返回 changes 结�
   assert.equal(payload.ok, true)
   assert.equal(payload.data.dryRun, true)
   assert.ok(Array.isArray(payload.data.changes))
+})
+
+await check('GET /state.storage：分族字段形状', async () => {
+  const state = buildState(createMockSource())
+  assert.equal(state.storage.layout, 'family')
+  assert.equal(typeof state.storage.typeDirs, 'number')
+  assert.equal(typeof state.storage.familyFiles, 'number')
+  assert.equal(typeof state.storage.familyBytes, 'number')
+  assert.equal(typeof state.storage.indexFiles, 'number')
+  assert.equal(typeof state.storage.indexBytes, 'number')
 })
 
 await check('GET /retrieval-policy：档位 + 可见/族统计', async () => {
