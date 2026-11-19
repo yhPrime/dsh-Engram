@@ -314,7 +314,7 @@ await check('GET /graph?objects=1：对象层只读、默认关、悬空族不�
   assert.equal(on.nodes.filter((node) => node.kind === 'chain').length, 2)
   assert.equal(on.summary.objects, 1)
   assert.ok(on.edges.some((edge) => edge.kind === 'chain' && edge.source === 'object:ob_1'), '对象→链')
-  assert.equal(on.edges.filter((edge) => edge.kind === 'step').length, 1, '悬空族 id 不画边')
+  assert.equal(on.edges.filter((edge) => edge.kind === 'step').length, 1, '悬空族 id 不画边；同链重复族只画一条')
   assertGraphInvariants(on)
 })
 

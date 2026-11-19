@@ -96,47 +96,47 @@
       "file": "client/70-graph.js",
       "lines": [
         4319,
-        5562
+        5563
       ]
     },
     {
       "name": "75-settings",
       "file": "client/75-settings.js",
       "lines": [
-        5563,
-        6150
+        5564,
+        6151
       ]
     },
     {
       "name": "80-objects",
       "file": "client/80-objects.js",
       "lines": [
-        6151,
-        6227
+        6152,
+        6228
       ]
     },
     {
       "name": "85-nav",
       "file": "client/85-nav.js",
       "lines": [
-        6228,
-        6267
+        6229,
+        6268
       ]
     },
     {
       "name": "90-console",
       "file": "client/90-console.js",
       "lines": [
-        6268,
-        6567
+        6269,
+        6568
       ]
     },
     {
       "name": "95-entry",
       "file": "client/95-entry.js",
       "lines": [
-        6568,
-        6736
+        6569,
+        6737
       ]
     }
   ]

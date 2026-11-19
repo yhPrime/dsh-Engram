@@ -740,7 +740,7 @@
       for (const node of families) positions.set(node.id, centers.get(node.id))
       const expByFamily = new Map()
       for (const node of experiences) {
-        const key = `family:${node.family}`
+        const key = graphFamilyIdOf(node.family)
         const list = expByFamily.get(key) || []
         list.push(node)
         expByFamily.set(key, list)
