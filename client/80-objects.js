@@ -1,6 +1,6 @@
 /* module: 80-objects */
     /** 对象页（0.35 对象链的 UI 适配）：只读；写入口仍是 exp_object 工具。 */
-    function Objects() {
+    function Objects(props) {
       const load = useLoad(useCallback(() => request('/objects'), []))
       useRefreshEvent(useCallback(() => load.reload(), [load.reload]))
       const [selectedId, setSelectedId] = useState(null)
@@ -27,16 +27,20 @@
         return h('div', { key, style: { marginLeft: depth * 18 } },
           h('div', { style: { display: 'flex', gap: 8, alignItems: 'baseline', padding: '3px 0' } },
             h('span', { className: 'eng-mono eng-muted', style: { flex: '0 0 auto' } }, depth === 0 ? `${key.split('-').pop()}` : '·'),
-            h('span', { className: 'eng-row-intent' }, step.family || '未命名族'),
+            h('span', { className: 'eng-row-intent' },
+              typeof props.onOpenFamily === 'function'
+                ? h('button', { type: 'button', className: 'eng-subnav-item', onClick: () => props.onOpenFamily(step.family) }, step.family || '未命名族')
+                : (step.family || '未命名族')),
             failed ? h(Badge, { tone: 'bad' }, '失败') : null,
-            step.aliasOf ? h('span', { className: 'eng-muted' }, `原族 ${step.aliasOf}，已并入`) : null,
+            step.aliasOf ? h('span', { className: 'eng-muted' }, `由旧族合并而来（已并入「${step.family}」）`) : null,
             step.note ? h('span', { className: 'eng-muted' }, step.note) : null),
           branches.map((branch, branchIndex) => h('div', {
             key: `${key}-b${branchIndex}`,
             style: { marginLeft: 22, paddingLeft: 10, borderLeft: '1px solid var(--eng-line)' },
           },
-            h('div', { className: 'eng-muted', style: { padding: '2px 0' } },
-              `分支 · ${branch.when || '（未写原因）'}${branch.result === 'aborted' ? ' · 放弃收工' : ''}`),
+            h('div', { style: { padding: '2px 0', display: 'flex', gap: 6, alignItems: 'baseline' } },
+              h('span', { className: 'eng-muted' }, `分支 · ${branch.when || '（未写原因）'}`),
+              branch.result === 'aborted' ? h(Badge, { tone: 'bad' }, '放弃收工') : null),
             (Array.isArray(branch.steps) ? branch.steps : []).map((child, childIndex) => stepNode(child, depth + 1, `${key}-b${branchIndex}-${childIndex + 1}`)))))
       }
       const chainBlocks = (Array.isArray(current.chains) ? current.chains : []).map((chain, chainIndex) => h('div', { key: `c${chainIndex}`, className: 'eng-card', style: { marginBottom: 10 } },
@@ -60,6 +64,7 @@
           },
             h('span', { className: 'eng-row-intent' }, item.object),
             h('span', { className: 'eng-muted' }, `${Array.isArray(item.chains) ? item.chains.length : 0} 条链`),
+            h('span', { className: 'eng-muted' }, fmtTime(item.at)),
             Array.isArray(item.hints) && item.hints.length > 0 ? h(Badge, { tone: 'warn' }, `常用分支 ${item.hints.length}`) : null))),
         h('div', { className: 'eng-scroll' },
           h('div', { className: 'eng-card', style: { marginBottom: 10 } },

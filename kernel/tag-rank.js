@@ -112,10 +112,13 @@ export function rankByTags(store, intent, options = {}) {
       queryTags,
       top: [],
       total: 0,
-      // 纯对象意图：object 面权重为 0，不能既说「命中了对象标签」又说「没命中标签」。
-      note: Object.values(queryTags).some((list) => list.length > 0)
-        ? '只命中了不计权重的对象标签，加权查询为空（只影响影子，不影响默认召回）。'
-        : '意图里没有命中动作/主题/对象标签，标签影子排序为空（只影响影子，不影响默认召回）。',
+      // 只命中不计权重的面（对象权重 0、质量面永不加权）时，不能说「没命中标签」。
+      note: (() => {
+        const zeroFacets = Object.keys(queryTags).filter((facet) => queryTags[facet].length > 0 && !(TAG_FACET_WEIGHTS[facet] > 0))
+        if (zeroFacets.length === 0) return '意图里没有命中动作/主题/对象标签，标签影子排序为空（只影响影子，不影响默认召回）。'
+        const labels = { object: '对象', quality: '质量' }
+        return `只命中了不计权重的${zeroFacets.map((facet) => labels[facet] || facet).join('/')}标签，加权查询为空（只影响影子，不影响默认召回）。`
+      })(),
     }
   }
   const rows = visibleExperiences(store)

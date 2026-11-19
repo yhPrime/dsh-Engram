@@ -226,7 +226,7 @@
         if (tab === 'record') return h(Record)
         if (tab === 'skills') return h(Skills, { onChanged: loadState })
         if (tab === 'families') return h(Families, { onChanged: loadState, onOpenFamily: (typeId, family) => { setExpFilters({ typeId: typeId || '', family: family || '' }); setTab('experiences') } })
-        if (tab === 'objects') return h(Objects)
+        if (tab === 'objects') return h(Objects, { onOpenFamily: (family) => { setExpFilters({ typeId: '', family: family || '' }); setTab('experiences') } })
         if (tab === 'tags') return h(Tags, { onChanged: loadState })
         if (tab === 'cold') return h(Cold)
         if (tab === 'usage') return h(Usage)

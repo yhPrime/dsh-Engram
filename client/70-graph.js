@@ -1,4 +1,7 @@
 /* module: 70-graph */
+    // 族 id 转义与服务端 graphFamilyId 同口径：过滤「只看此族」时必须用同一条规则比较，否则带 : / % 的族会把经验全滤掉。
+    const graphFamilyIdOf = (name) => `family:${String(name || '').replace(/%/g, '%25').replace(/:/g, '%3A').replace(/\//g, '%2F')}`
+    const graphFamilyNameOf = (id) => String(id || '').replace(/^family:/, '').replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%25/g, '%')
     function Graph() {
       const graph = useLoad(useCallback(() => request('/graph'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
@@ -71,7 +74,7 @@
         }
         if (focusedFamily !== null) {
           const nodes = (data.nodes || []).filter((node) => node.id === focusedFamily
-            || (node.kind === 'experience' && `family:${node.family}` === focusedFamily))
+            || (node.kind === 'experience' && graphFamilyIdOf(node.family) === focusedFamily))
           const ids = new Set(nodes.map((node) => node.id))
           data = { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
         }
@@ -1233,6 +1236,6 @@
             selection.kind === 'suite' ? h('dd', null, String(selection.count || 0)) : null,
             selection.kind === 'family' ? h('dt', null, '经验数') : null,
             selection.kind === 'family' ? h('dd', null, String(selection.count || 0)) : null,
-            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, String(selection.id || '').replace(/^(exp|skill|family|suite):/, '')))))
+            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, selection.kind === 'family' ? graphFamilyNameOf(selection.id) : String(selection.id || '').replace(/^(exp|skill|suite):/, '')))))
     }
 

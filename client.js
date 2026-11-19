@@ -4293,6 +4293,9 @@ window.__ModuleLoader__.load({
       }
       return positions
     }
+    // 族 id 转义与服务端 graphFamilyId 同口径：过滤「只看此族」时必须用同一条规则比较，否则带 : / % 的族会把经验全滤掉。
+    const graphFamilyIdOf = (name) => `family:${String(name || '').replace(/%/g, '%25').replace(/:/g, '%3A').replace(/\//g, '%2F')}`
+    const graphFamilyNameOf = (id) => String(id || '').replace(/^family:/, '').replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%25/g, '%')
     function Graph() {
       const graph = useLoad(useCallback(() => request('/graph'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
@@ -4365,7 +4368,7 @@ window.__ModuleLoader__.load({
         }
         if (focusedFamily !== null) {
           const nodes = (data.nodes || []).filter((node) => node.id === focusedFamily
-            || (node.kind === 'experience' && `family:${node.family}` === focusedFamily))
+            || (node.kind === 'experience' && graphFamilyIdOf(node.family) === focusedFamily))
           const ids = new Set(nodes.map((node) => node.id))
           data = { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
         }
@@ -5527,7 +5530,7 @@ window.__ModuleLoader__.load({
             selection.kind === 'suite' ? h('dd', null, String(selection.count || 0)) : null,
             selection.kind === 'family' ? h('dt', null, '经验数') : null,
             selection.kind === 'family' ? h('dd', null, String(selection.count || 0)) : null,
-            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, String(selection.id || '').replace(/^(exp|skill|family|suite):/, '')))))
+            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, selection.kind === 'family' ? graphFamilyNameOf(selection.id) : String(selection.id || '').replace(/^(exp|skill|suite):/, '')))))
     }
 
     // 0.25.0 P0：影子判据只读卡片（数据来自 usage.shadow，不写盘、不改召回）。
@@ -6119,7 +6122,7 @@ window.__ModuleLoader__.load({
     }
 
     /** 对象页（0.35 对象链的 UI 适配）：只读；写入口仍是 exp_object 工具。 */
-    function Objects() {
+    function Objects(props) {
       const load = useLoad(useCallback(() => request('/objects'), []))
       useRefreshEvent(useCallback(() => load.reload(), [load.reload]))
       const [selectedId, setSelectedId] = useState(null)
@@ -6146,16 +6149,20 @@ window.__ModuleLoader__.load({
         return h('div', { key, style: { marginLeft: depth * 18 } },
           h('div', { style: { display: 'flex', gap: 8, alignItems: 'baseline', padding: '3px 0' } },
             h('span', { className: 'eng-mono eng-muted', style: { flex: '0 0 auto' } }, depth === 0 ? `${key.split('-').pop()}` : '·'),
-            h('span', { className: 'eng-row-intent' }, step.family || '未命名族'),
+            h('span', { className: 'eng-row-intent' },
+              typeof props.onOpenFamily === 'function'
+                ? h('button', { type: 'button', className: 'eng-subnav-item', onClick: () => props.onOpenFamily(step.family) }, step.family || '未命名族')
+                : (step.family || '未命名族')),
             failed ? h(Badge, { tone: 'bad' }, '失败') : null,
-            step.aliasOf ? h('span', { className: 'eng-muted' }, `原族 ${step.aliasOf}，已并入`) : null,
+            step.aliasOf ? h('span', { className: 'eng-muted' }, `由旧族合并而来（已并入「${step.family}」）`) : null,
             step.note ? h('span', { className: 'eng-muted' }, step.note) : null),
           branches.map((branch, branchIndex) => h('div', {
             key: `${key}-b${branchIndex}`,
             style: { marginLeft: 22, paddingLeft: 10, borderLeft: '1px solid var(--eng-line)' },
           },
-            h('div', { className: 'eng-muted', style: { padding: '2px 0' } },
-              `分支 · ${branch.when || '（未写原因）'}${branch.result === 'aborted' ? ' · 放弃收工' : ''}`),
+            h('div', { style: { padding: '2px 0', display: 'flex', gap: 6, alignItems: 'baseline' } },
+              h('span', { className: 'eng-muted' }, `分支 · ${branch.when || '（未写原因）'}`),
+              branch.result === 'aborted' ? h(Badge, { tone: 'bad' }, '放弃收工') : null),
             (Array.isArray(branch.steps) ? branch.steps : []).map((child, childIndex) => stepNode(child, depth + 1, `${key}-b${branchIndex}-${childIndex + 1}`)))))
       }
       const chainBlocks = (Array.isArray(current.chains) ? current.chains : []).map((chain, chainIndex) => h('div', { key: `c${chainIndex}`, className: 'eng-card', style: { marginBottom: 10 } },
@@ -6179,6 +6186,7 @@ window.__ModuleLoader__.load({
           },
             h('span', { className: 'eng-row-intent' }, item.object),
             h('span', { className: 'eng-muted' }, `${Array.isArray(item.chains) ? item.chains.length : 0} 条链`),
+            h('span', { className: 'eng-muted' }, fmtTime(item.at)),
             Array.isArray(item.hints) && item.hints.length > 0 ? h(Badge, { tone: 'warn' }, `常用分支 ${item.hints.length}`) : null))),
         h('div', { className: 'eng-scroll' },
           h('div', { className: 'eng-card', style: { marginBottom: 10 } },
@@ -6457,7 +6465,7 @@ window.__ModuleLoader__.load({
         if (tab === 'record') return h(Record)
         if (tab === 'skills') return h(Skills, { onChanged: loadState })
         if (tab === 'families') return h(Families, { onChanged: loadState, onOpenFamily: (typeId, family) => { setExpFilters({ typeId: typeId || '', family: family || '' }); setTab('experiences') } })
-        if (tab === 'objects') return h(Objects)
+        if (tab === 'objects') return h(Objects, { onOpenFamily: (family) => { setExpFilters({ typeId: '', family: family || '' }); setTab('experiences') } })
         if (tab === 'tags') return h(Tags, { onChanged: loadState })
         if (tab === 'cold') return h(Cold)
         if (tab === 'usage') return h(Usage)

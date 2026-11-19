@@ -122,9 +122,16 @@ const degreeOf = (edges, id) => edges.filter((edge) => edge.source === id || edg
 function assertGraphInvariants(data) {
   const ids = new Set(data.nodes.map((node) => node.id))
   assert.equal(ids.size, data.nodes.length, '节点 id 重复')
-  // 同向同 kind 的边不许重复（root→skill 的根边 + derived 根边曾重复过一次）。
-  const edgeKeys = new Set(data.edges.map((edge) => `${edge.source}|${edge.target}|${edge.kind}`))
-  assert.equal(edgeKeys.size, data.edges.length, '存在同向重复边')
+  // 非 label 边：同一对端点只许一条（root→skill 的 root/derived 重复曾是回归）；label 边按标签区分。
+  const pairs = new Set()
+  for (const edge of data.edges) {
+    if (edge.kind === 'label') continue
+    const key = `${edge.source}|${edge.target}`
+    assert.equal(pairs.has(key), false, `非 label 边重复：${key}`)
+    pairs.add(key)
+  }
+  const labelKeys = data.edges.filter((edge) => edge.kind === 'label').map((edge) => `${edge.source}|${edge.target}|${edge.label || ''}`)
+  assert.equal(new Set(labelKeys).size, labelKeys.length, '同标签边重复')
   for (const edge of data.edges) {
     assert.ok(ids.has(edge.source), `悬空边 source：${edge.source}`)
     assert.ok(ids.has(edge.target), `悬空边 target：${edge.target}`)
@@ -156,6 +163,17 @@ await check('默认全量：mock 12 条经验全在，无截断，带 total/byKi
   assertGraphInvariants(data)
   // root 的 degree = 从 root 出发的边数（类型根边 + 独立技能边）。
   assert.equal(data.nodes.find((node) => node.id === 'root').degree, data.edges.filter((edge) => edge.source === 'root').length)
+})
+
+await check('顶层独立技能只挂一条根边（root/derived 去重回归）', async () => {
+  const source = fakeSource([expRow('e1', 0.5, '2026-01-01T00:00:00.000Z')], {
+    skills: [{ id: 'solo', path: 'solo', name: '单干技能', derivedFrom: [] }],
+  })
+  const { payload } = await call(source, '/graph')
+  const rootEdges = payload.data.edges.filter((edge) => edge.source === 'root' && edge.target === 'skill:solo')
+  assert.equal(rootEdges.length, 1, `顶层独立技能应只有一条根边，实际 ${rootEdges.length}`)
+  assert.equal(rootEdges[0].kind, 'root')
+  assertGraphInvariants(payload.data)
 })
 
 await check('旧 client 兼容：只带 limit 不带 scope 仍返回全量', async () => {
