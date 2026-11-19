@@ -559,6 +559,36 @@ export function readShardRecords(dataDir, manifest, options = {}) {
   return dedupeRecordEntries(entries).map((entry) => entry.row)
 }
 
+/**
+ * 按动作族读一个分片（0.37 P6）。
+ *
+ * 分片本来就是按族存的（`layout: family-flat`），所以「按族取」= 从 manifest 找 file 再读那一个文件，
+ * 不需要全库扫描。族不存在要明确报错，不静默回退全库。
+ *
+ * @param {string} dataDir
+ * @param {string} family 族名（trim 后精确匹配；找不到再做一次大小写不敏感匹配）
+ * @returns {object[]} 该族全部记录
+ */
+export function readFamilyByName(dataDir, family) {
+  const wanted = String(family === undefined || family === null ? '' : family).trim()
+  if (wanted === '') throw new Error('族名不能为空')
+  const manifest = readManifestFile(dataDir)
+  if (manifest === null) throw new Error('经验库缺少 manifest，无法按族读取')
+  const buckets = Array.isArray(manifest.buckets) ? manifest.buckets : []
+  let bucket = buckets.find((item) => String(item.family) === wanted)
+  if (bucket === undefined) {
+    const lower = wanted.toLowerCase()
+    bucket = buckets.find((item) => String(item.family).toLowerCase() === lower)
+  }
+  if (bucket === undefined) {
+    const sample = buckets.slice(0, 5).map((item) => String(item.family)).join('、')
+    throw new Error(`没有这个族：${wanted}${sample === '' ? '' : `（现有如：${sample}）`}`)
+  }
+  const bucketFile = anchoredBucketFile(bucket)
+  const file = resolveBucketPath(dataDir, bucketFile)
+  return readBucketRows(file, bucketFile, { missing: 'throw', bucket }) || []
+}
+
 function latestTsOf(rows) {
   let latest = ''
   for (const row of rows) {

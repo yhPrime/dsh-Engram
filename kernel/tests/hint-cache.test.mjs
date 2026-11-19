@@ -57,15 +57,15 @@ check('listSkills（非提示路径）不吃缓存：每次都是新数组', () 
   assert.notEqual(a, b)
 })
 
-check('技能目录变了但没清缓存 → 仍给旧结果（证明确实缓存生效）', () => {
+check('技能目录变了 → mtime 签名变化，缓存立刻失效（0.37 P0）', () => {
   const before = listSkillsCached(dir, { onlyLocal: true })
   makeSkill('gamma', '伽马')
   const after = listSkillsCached(dir, { onlyLocal: true })
-  assert.equal(after.length, 2, `缓存期内应仍是 2 个，实际 ${after.length}`)
-  assert.equal(after, before)
+  assert.equal(after.length, 3, `目录变了应立刻可见，实际 ${after.length}`)
+  assert.notEqual(after, before, '目录变了应重扫，不能给同一引用')
 })
 
-check('clearSkillsHintCache 后立刻看到新技能', () => {
+check('clearSkillsHintCache 后仍可显式失效', () => {
   clearSkillsHintCache(dir)
   const fresh = listSkillsCached(dir, { onlyLocal: true })
   assert.equal(fresh.length, 3)
