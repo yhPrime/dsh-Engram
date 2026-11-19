@@ -6,6 +6,8 @@
  * 指标：Recall@5、无关候选占比（Top5 证据与 query 无共享词/信号）。
  * 用法：node tools/eval-policy.mjs [--data-dir <dir>] [--mode tagrank|routing|both] [--limit 5] [--max 200]
  */
+import fs from 'node:fs'
+import path from 'node:path'
 import { readStore } from '../kernel/store.js'
 import { rankExperiences } from '../kernel/store.js'
 import { extractQueryTags } from '../kernel/tag-registry.js'
@@ -73,4 +75,10 @@ if (mode === 'routing' || mode === 'both') {
   out.routingOn = evaluate('routing=on', taggedFor('on'))
   out.routingOff = evaluate('routing=off', taggedFor('off'))
 }
-console.log(JSON.stringify(out, null, 2))
+const report = { generatedAt: new Date().toISOString(), dataDir, queries: queries.length, ...out }
+try {
+  const cacheDir = path.join(dataDir, '.cache')
+  fs.mkdirSync(cacheDir, { recursive: true })
+  fs.writeFileSync(path.join(cacheDir, 'ab-report.json'), JSON.stringify(report, null, 2) + '\n', 'utf8')
+} catch { /* 报告写不了不影响 A/B 输出 */ }
+console.log(JSON.stringify(report, null, 2))
