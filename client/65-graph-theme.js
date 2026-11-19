@@ -722,6 +722,9 @@
           const list = derivedByTarget.get(edge.target) || []
           list.push(edge.source)
           derivedByTarget.set(edge.target, list)
+        } else if (edge.kind === 'chain') {
+          // 对象层：链贴在父对象旁边。
+          parentOf.set(edge.target, edge.source)
         }
       }
       const centers = new Map()
@@ -814,6 +817,23 @@
         const b = Math.acos(2 * rand(`${node.id}b`) - 1)
         const rr = 450 + rand(`${node.id}r`) * 90
         positions.set(node.id, { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr })
+      }
+      // 对象层外圈：对象按黄金角铺在 700+ 半径，链贴着父对象。
+      const extras = nodes.filter((node) => node.kind === 'object' || node.kind === 'chain')
+      let objectIndex = 0
+      for (const node of extras) {
+        if (positions.has(node.id)) continue
+        const parentId = parentOf.get(node.id)
+        const parent = parentId ? positions.get(parentId) : null
+        if (parent) {
+          const a = rand(`${node.id}a`) * Math.PI * 2
+          positions.set(node.id, { x: parent.x + Math.cos(a) * 34, y: parent.y + (rand(`${node.id}y`) - 0.5) * 40, z: parent.z + Math.sin(a) * 34 })
+          continue
+        }
+        const phi = objectIndex * 2.399963 + rand(`${node.id}a`) * 0.3
+        const rr = 700 + rand(`${node.id}r`) * 80
+        positions.set(node.id, { x: Math.cos(phi) * rr, y: (rand(`${node.id}y`) - 0.5) * 260, z: Math.sin(phi) * rr })
+        objectIndex += 1
       }
       // 所有星球都略微离开太阳两极：纬度限制 0.9；正好落在轴上的给一点横向偏移。
       const LAT_LIMIT = 0.9
