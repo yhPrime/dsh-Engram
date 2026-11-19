@@ -212,10 +212,9 @@ check('详情面板：选中一条经验时真的渲染出意图/做法/收起�
   const pane = module.DetailPane
   assert.equal(typeof pane, 'function', '详情面板没有导出给测试')
   const row = { id: 'ex_1', intent: '测试意图文本', action: '测试做法文本', outcome: 'success', G: 0.8, typeName: '代码 / 插件', context: ['windows', 'ppt'], dimensions: ['布局'], verdict: 'decided' }
-  const element = pane({ selected: 'ex_1', detail: { data: { row, history: [{ type: 'created', at: '2026-11-12T00:00:00.000Z' }], feedbackLog: [{ result: 'helped', at: '2026-11-12T01:00:00.000Z' }] }, error: '' }, send: () => {}, onClose: () => {}, types: [{ id: 'ty_dev', name: '开发' }], onAssign: async () => {}, labelOptions: [{ name: '主题', count: 2 }], onAddLabels: async () => {}, onAutoAssign: async () => {} })
+  const element = pane({ selected: 'ex_1', detail: { data: { row, history: [{ type: 'created', at: '2026-11-12T00:00:00.000Z' }], feedbackLog: [{ result: 'helped', at: '2026-11-12T01:00:00.000Z' }] }, error: '' }, send: () => {}, onClose: () => {}, labelOptions: [{ name: '主题', count: 2 }], onAddLabels: async () => {} })
   const serialized = JSON.stringify(element, (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(serialized.includes('选择已有标签'), '详情渲染时丢掉了标签选择器')
-  assert.ok(serialized.includes('一键分类'), '详情渲染时丢掉了一键分类')
   assert.ok(serialized.includes('测试意图文本'), '没渲染意图')
   assert.ok(serialized.includes('测试做法文本'), '没渲染做法')
   assert.ok(serialized.includes('windows'), '没渲染次级分类')
@@ -223,11 +222,8 @@ check('详情面板：选中一条经验时真的渲染出意图/做法/收起�
   assert.ok(serialized.includes('历史'), '没渲染历史')
   assert.ok(serialized.includes('收起'), '没有收起按钮')
   const source = fs.readFileSync(new URL('../../client.js', import.meta.url), 'utf8')
-  assert.ok(source.includes('移到该分类'), '详情里没有手动分类按钮')
-  assert.ok(source.includes('选择主分类'), '详情里没有主分类选择器')
-  assert.ok(source.includes('一键分类'), '没有一键分类按钮')
-  assert.ok(source.includes("request('/classify'"), '一键分类没有走临时会话路由')
-  assert.ok(source.includes('会产生额外 Token 消费'), '一键分类没有 Token 提示')
+  assert.equal(source.includes('移到该分类'), false, '类型退场后不该再有「移到该分类」')
+  assert.equal(source.includes("request('/classify'"), false, '类型退场后不该再走一键分类路由')
   assert.ok(source.includes('选择已有标签'), '没有已有标签选择')
   assert.ok(source.includes('新建标签'), '没有新建标签输入')
   assert.ok(source.includes('添加标签'), '没有添加标签按钮')
@@ -442,7 +438,7 @@ check('会话底部按钮：图标按钮，无文字无边框，尺寸对齐旁�
   assert.equal(children.length, 1)
   assert.equal(typeof children[0].type, 'function')
 })
-check('P2 概览：7 日柱条 / 类型分布 / 待判定块都渲染', () => {
+check('P2 概览：7 日柱条 / 族分布 / 待判定块都渲染', () => {
   const tree = module.Overview({
     state: {
       totals: { visible: 3, skills: 1, types: 1 },
@@ -454,7 +450,7 @@ check('P2 概览：7 日柱条 / 类型分布 / 待判定块都渲染', () => {
   })
   const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(serialized.includes('最近 7 天调用'), '缺 7 日柱条')
-  assert.ok(serialized.includes('类型分布'), '缺类型分布')
+  assert.ok(serialized.includes('族分布'), '缺族分布')
   assert.ok(serialized.includes('待判定'), '缺待判定块')
 })
 
@@ -496,10 +492,12 @@ check('P0 记录页：标签选择器按面分组，缺对象/动作有提示（
   assert.ok(record.includes('≤8'), '缺 8 个上限说明')
 })
 
-check('P0 类型页：文案改成「只归档，不参与召回排序」（计划书 §10.3）', () => {
-  const serialized = JSON.stringify(module.Types(), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(serialized.includes('不参与召回排序'), '类型页缺少口径说明')
-  assert.ok(serialized.includes('只归档，不参与排序'), '类型分布标题没改')
+check('0.36 类型退场：类型页与类型筛选都拆掉了（界面只说族）', () => {
+  assert.equal(typeof module.Types, 'undefined', '类型页组件应已删除')
+  const source = loaded.source
+  assert.equal(source.includes("tab === 'types'"), false, '不该还有类型页路由')
+  assert.equal(source.includes('全部类型'), false, '不该还有类型筛选')
+  assert.ok(source.includes('族分布'), '概览应改成族分布')
 })
 
 check('P2 关系图：设置抽屉含适配/暂停/图例', () => {
@@ -535,7 +533,7 @@ check('正多面体：五种顶点/棱/面数量正确，可自旋绘制', () =>
     assert.equal(solids[name].faces.length, faces, `${name} 面数`)
   }
   assert.equal(module.GRAPH_SOLID_FOR_KIND.root, 'icosa')
-  assert.equal(module.GRAPH_SOLID_FOR_KIND.type, 'dodeca')
+  assert.equal(module.GRAPH_SOLID_FOR_KIND.family, 'dodeca')
   assert.equal(module.GRAPH_SOLID_FOR_KIND.suite, 'cube')
   assert.equal(module.GRAPH_SOLID_FOR_KIND.skill, 'tetra')
   assert.equal(module.graphSolidForNode({ kind: 'skill', parent: '', depth: 0 }).faces.length, 8, '主技能应是八面体')
@@ -556,12 +554,12 @@ check('关系图布局 O(N+E)：1k/3k 可完成且位置确定', () => {
     const nodes = [{ id: 'root', kind: 'root' }]
     const edges = []
     for (let index = 0; index < 20; index += 1) {
-      nodes.push({ id: `type:t${index}`, kind: 'type', label: `T${index}`, weight: 0.8 })
-      edges.push({ source: 'root', target: `type:t${index}`, kind: 'root', strength: 0.1 })
+      nodes.push({ id: `family:t${index}`, kind: 'family', label: `T${index}`, weight: 0.8 })
+      edges.push({ source: 'root', target: `family:t${index}`, kind: 'root', strength: 0.1 })
     }
     for (let index = 0; index < experiences; index += 1) {
-      nodes.push({ id: `exp:e${index}`, kind: 'experience', typeId: `t${index % 20}`, weight: 0.2 + (index % 7) / 10 })
-      edges.push({ source: `type:t${index % 20}`, target: `exp:e${index}`, kind: 'type', strength: 0.5 })
+      nodes.push({ id: `exp:e${index}`, kind: 'experience', family: `t${index % 20}`, weight: 0.2 + (index % 7) / 10 })
+      edges.push({ source: `family:t${index % 20}`, target: `exp:e${index}`, kind: 'family', strength: 0.5 })
     }
     for (let index = 0; index < skills; index += 1) {
       nodes.push({ id: `skill:s${index}`, kind: 'skill', label: `S${index}`, weight: 0.5 })
@@ -657,7 +655,6 @@ check('每个页面都渲染出 eng-fill + 自己的滚动窗口', () => {
     ['检索', module.Recall, {}],
     ['记录', module.Record, {}],
     ['技能', module.Skills, {}],
-    ['类型', module.Types, { onChanged: () => {} }],
     ['冷档', module.Cold, {}],
     ['使用记录', module.Usage, {}],
     ['设置', module.Settings, {}],
