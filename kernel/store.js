@@ -511,7 +511,12 @@ export function rebuildManifest(dataDir, options = {}) {
                 if (rel === '') return false
                 try {
                   const text = fs.readFileSync(path.join(dataDir, rel), 'utf8')
-                  return contentHash(text) !== String(bucket.hash || '')
+                  if (String(bucket.hash || '') === '') return true
+                  const declared = Number(bucket.count) || 0
+                  const lines = text.split('\n').filter((line) => line.trim() !== '')
+                  // R14 缺陷：合法增长（前缀 hash 一致）不是冲突桶，不能因缺索引连坐整库。
+                  const prefixText = lines.slice(0, declared).map((line) => `${line}\n`).join('')
+                  return contentHash(prefixText) !== String(bucket.hash)
                 } catch { return true }
               })
               const offenderTypes = new Set()
@@ -2669,6 +2674,8 @@ export function resolveVerdicts(store, list = [], options = {}) {
     }
     const before = row.outcome
     row.outcome = outcome
+    // R14 缺陷：verdict 回填换基准前也必须先折叠超窗反馈（与 upsert 同口径）。
+    foldExpiredFeedback(row, Date.parse(now), options.decayDays === undefined ? DEFAULT_FEEDBACK_DECAY_DAYS : options.decayDays)
     row.GOutcome = round4(scoreOf(outcome))
     row.step_rewards = [row.GOutcome]
     syncDerivedFeedback(row)

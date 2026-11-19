@@ -535,12 +535,21 @@ export function dedupeRecordsById(rows) {
  * 单桶损坏/丢失/UTF-8 非法/行数少于 manifest 声明都抛错，不静默少读——
  * 少读会被下一次写回覆盖成永久丢失（D3，2026-11-12）。
  */
+export function anchoredBucketFile(bucket) {
+  const rel = String(bucket && bucket.file || '')
+  if (rel === '') return rel
+  if (rel.includes('/') || rel.includes('\\') || path.isAbsolute(rel)) return rel
+  const typeId = String(bucket && bucket.typeId || 'ty_other')
+  return `${LIBRARY_DIR}/${safeTypeDirName(typeId)}/${rel}`
+}
+
 export function readShardRecords(dataDir, manifest, options = {}) {
   if (manifest === null || manifest === undefined) throw new Error('readShardRecords 需要 manifest')
   const entries = []
   for (const bucket of manifest.buckets) {
-    const file = resolveBucketPath(dataDir, bucket.file)
-    const loaded = readBucketRows(file, bucket.file, { missing: 'throw', bucket })
+    const bucketFile = anchoredBucketFile(bucket)
+    const file = resolveBucketPath(dataDir, bucketFile)
+    const loaded = readBucketRows(file, bucketFile, { missing: 'throw', bucket })
     if (options.verifyHash === true && typeof bucket.hash === 'string' && bucket.hash !== '') {
       const text = bucketTextOf(loaded)
       if (contentHash(text) !== bucket.hash) throw new Error(`经验库分片内容与 manifest 声明不一致：${bucket.file}（hash 不符，拒绝把替换/篡改内容当经验返回）`)
@@ -1353,8 +1362,15 @@ function writeManyAtomicFiles(dataDir, writes) {
     }
     // R8 缺陷：rename 阶段也可能中途失败（只读文件 EPERM）；先把将被覆盖的原文件备份，失败时回滚。
     for (const [temp, target] of temps) {
-      const backup = fs.existsSync(target) ? `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak` : null
-      if (backup !== null) fs.copyFileSync(target, backup)
+      let backup = null
+      if (fs.existsSync(target)) {
+        // R14 缺陷：目标不是普通文件（被目录占位）时给可诊断错误，不把 copyfile/EPERM 抛给调用方。
+        let isFile = false
+        try { isFile = fs.lstatSync(target).isFile() } catch { isFile = false }
+        if (!isFile) throw new Error(`经验库结构损坏：${target} 不是普通文件（拒绝覆盖）`)
+        backup = `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.bak`
+        fs.copyFileSync(target, backup)
+      }
       try {
         fs.renameSync(temp, target)
         renamed.push({ target, backup, created: backup === null })
@@ -1605,8 +1621,9 @@ export function readShardRecordsOfTypes(dataDir, manifest, typeIds = []) {
   const entries = []
   for (const bucket of manifest.buckets) {
     if (wanted.size > 0 && !wanted.has(String(bucket.typeId || '').toLowerCase())) continue
-    files.push(bucket.file)
-    const rows = readBucketRows(resolveBucketPath(dataDir, bucket.file), bucket.file, { bucket })
+    const bucketFile = anchoredBucketFile(bucket)
+    files.push(bucketFile)
+    const rows = readBucketRows(resolveBucketPath(dataDir, bucketFile), bucketFile, { bucket })
     for (const row of rows) entries.push({ row, bucketTypeId: String(bucket.typeId || '') })
   }
   return { records: dedupeRecordEntries(entries).map((entry) => entry.row), files }
@@ -1754,6 +1771,10 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
   const staleBaks = []
   const typeNames = new Map((Array.isArray(payload.types) ? payload.types : manifest.types).map((type) => [String(type && type.id), String(type && type.name || '')]))
   for (const typeId of touched) {
+    const guardDir = familyDirOf(dir, typeId)
+    if (fs.existsSync(guardDir) && !isTypeDirInsideLibrary(path.join(dir, LIBRARY_DIR), guardDir)) {
+      throw new Error(`分类目录越界（链接指向库外，拒绝写入）：${guardDir}`)
+    }
     const rows = Array.isArray(rowsByType[typeId])
       ? rowsByType[typeId].filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row))
       : []
@@ -2764,6 +2785,10 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
   const declaredByLower = new Map([...knownTypeIds].map((id) => [String(id).toLowerCase(), String(id)]))
   const canonicalTypeIds = new Set([...typeIds].map((id) => declaredByLower.get(String(id).toLowerCase()) || id))
   for (const typeId of canonicalTypeIds) {
+    const guardDir = familyDirOf(dir, typeId)
+    if (fs.existsSync(guardDir) && !isTypeDirInsideLibrary(libraryRoot, guardDir)) {
+      throw new Error(`分类目录越界（链接指向库外，拒绝写入）：${guardDir}`)
+    }
     const dirName = actualDirOf(typeId)
     const canonical = safeTypeDirName(typeId)
     // Windows 大小写不敏感、但部分目录开启了 case-sensitive：把物理目录名规范成 canonical，
@@ -2857,6 +2882,9 @@ export function readFamilyRecords(dataDir) {
     if (isIgnoredLibraryDir(typeId)) continue
     const typeDir = path.join(rootDir, typeId)
     if (!isTypeDirInsideLibrary(rootDir, typeDir)) continue
+    let hasMeta = false
+    try { hasMeta = fs.existsSync(path.join(typeDir, '_index.json')) || fs.existsSync(path.join(typeDir, '_type.json')) } catch { hasMeta = false }
+    if (!hasMeta && !/^ty_/i.test(typeId)) continue
     let files = []
     try { files = fs.readdirSync(typeDir) } catch { continue }
     for (const name of files) {
@@ -3027,8 +3055,15 @@ export function assertFamilyIndexesIntact(dataDir, onlyTypeIds = null) {
       const declaredFile = String(item.file || '')
       if (declaredFile === '') continue
       // R13 缺陷：_index 的文件名必须锚定在本分类目录下；带 ../ 或指向别处的声明按越界拒绝，basename 声明锚定到本分类。
-      const normalizedDeclared = declaredFile.replace(/\\/g, '/')
       const expectedPrefix = `${LIBRARY_DIR}/${typeId}/`
+      let normalizedDeclared = declaredFile.replace(/\\/g, '/')
+      if (path.isAbsolute(declaredFile)) {
+        // R14 缺陷：库内绝对路径合法，收敛成相对路径；库外绝对路径仍拒绝。
+        const typeDirAbs = path.resolve(dir, LIBRARY_DIR, typeId)
+        const abs = path.resolve(declaredFile)
+        if (abs === typeDirAbs || abs.startsWith(typeDirAbs + path.sep)) normalizedDeclared = `${LIBRARY_DIR}/${typeId}/${path.basename(abs)}`
+        else throw new Error(`经验库分族文件损坏：_index 的 file 越界（${declaredFile}，必须位于 ${expectedPrefix}）`)
+      }
       if (normalizedDeclared.includes('/') && !normalizedDeclared.startsWith(expectedPrefix)) {
         throw new Error(`经验库分族文件损坏：_index 的 file 越界（${declaredFile}，必须位于 ${expectedPrefix}）`)
       }
@@ -3146,8 +3181,9 @@ export function assertFamilyBucketsIntact(dataDir, buckets) {
     if (bucket === null || bucket === undefined) continue
     const declared = Number(bucket.count)
     if (!Number.isFinite(declared) || declared <= 0) continue
-    const label = String(bucket.file || '')
+    let label = String(bucket.file || '')
     if (label === '') continue
+    if (!label.includes('/') && !label.includes('\\')) label = `${LIBRARY_DIR}/${safeTypeDirName(String(bucket.typeId || 'ty_other'))}/${label}`
     const rows = readBucketRows(resolveBucketPath(dataDir, label), label)
     const actual = rows === null ? 0 : rows.length
     if (actual < declared) {
