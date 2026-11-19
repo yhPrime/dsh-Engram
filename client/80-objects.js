@@ -33,7 +33,7 @@
             step.note ? h('span', { className: 'eng-muted' }, step.note) : null),
           branches.map((branch, branchIndex) => h('div', {
             key: `${key}-b${branchIndex}`,
-            style: { marginLeft: 22, paddingLeft: 10, borderLeft: '1px solid var(--eng-line, rgba(127,127,127,0.35))' },
+            style: { marginLeft: 22, paddingLeft: 10, borderLeft: '1px solid var(--eng-line)' },
           },
             h('div', { className: 'eng-muted', style: { padding: '2px 0' } },
               `分支 · ${branch.when || '（未写原因）'}${branch.result === 'aborted' ? ' · 放弃收工' : ''}`),

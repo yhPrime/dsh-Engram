@@ -70,8 +70,8 @@ const serialize = (tree) => JSON.stringify(deepRender(tree), (key, value) => (ty
 const { module, source } = loadClient()
 
 const DUE_ROWS = [
-  { id: 'e1', intent: '到期的经验 A', typeName: '开发', reviewAfter: '2026-11-01T00:00:00.000Z', lifecycle: { state: 'stale' } },
-  { id: 'e2', intent: '到期的经验 B', typeName: '办公', reviewAfter: '2026-11-02T00:00:00.000Z', lifecycle: { state: 'active' }, reviewDue: true },
+  { id: 'e1', intent: '到期的经验 A', family: '开发', reviewAfter: '2026-11-01T00:00:00.000Z', lifecycle: { state: 'stale' } },
+  { id: 'e2', intent: '到期的经验 B', family: '办公', reviewAfter: '2026-11-02T00:00:00.000Z', lifecycle: { state: 'active' }, reviewDue: true },
 ]
 
 const STALE_SKILL = {

@@ -63,6 +63,7 @@
   /* 主按钮文字色：JS 按强调色亮度覆写；默认白字（蓝底） */
   --eng-on-brand: #fff;
   /* 骨架屏 */
+  --eng-line: color-mix(in srgb, var(--dsw-alias-label-secondary) 28%, transparent);
   --eng-skeleton-base: color-mix(in srgb, var(--dsw-alias-label-secondary) 10%, transparent);
   --eng-skeleton-hi: color-mix(in srgb, var(--dsw-alias-label-secondary) 18%, transparent);
   /* 布局硬约束与最终属性放最后 */

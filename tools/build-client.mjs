@@ -51,8 +51,7 @@ function readManifest() {
   return manifest
 }
 
-function assemble() {
-  const manifest = readManifest()
+function assemble(manifest) {
   const pieces = []
   for (const entry of manifest.modules) {
     const filePath = path.join(ROOT, entry.file)
@@ -61,6 +60,25 @@ function assemble() {
     pieces.push(stripModuleHeader(raw, entry.file))
   }
   return { buffer: Buffer.concat(pieces), count: manifest.modules.length }
+}
+
+/** 按源片实际内容重算每片在产物里的行区间（起始行连续、无空洞）。 */
+function computeLineRanges(manifest) {
+  const ranges = []
+  let start = 1
+  for (const entry of manifest.modules) {
+    const raw = fs.readFileSync(path.join(ROOT, entry.file))
+    const content = stripModuleHeader(raw, entry.file)
+    let lines = 0
+    for (const byte of content) if (byte === LF) lines += 1
+    ranges.push([start, start + lines - 1])
+    start += lines
+  }
+  return ranges
+}
+
+function writeManifest(manifest) {
+  fs.writeFileSync(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`)
 }
 
 function locate(buffer, index) {
@@ -99,7 +117,14 @@ function main(argv) {
     console.error(`未知参数：${unknown.join(' ')}（只支持 --check）`)
     return 1
   }
-  const { buffer: assembled, count } = assemble()
+  const manifest = readManifest()
+  const { buffer: assembled, count } = assemble(manifest)
+  const ranges = computeLineRanges(manifest)
+  const staleLines = manifest.modules.some((entry, index) => !Array.isArray(entry.lines) || entry.lines[0] !== ranges[index][0] || entry.lines[1] !== ranges[index][1])
+  if (!checkOnly && staleLines) {
+    manifest.modules.forEach((entry, index) => { entry.lines = ranges[index] })
+    writeManifest(manifest)
+  }
   const digest = crypto.createHash('sha256').update(assembled).digest('hex')
   if (!checkOnly) {
     const previous = fs.existsSync(OUTPUT_PATH) ? fs.readFileSync(OUTPUT_PATH) : null
@@ -116,6 +141,10 @@ function main(argv) {
   const index = firstDiff(assembled, actual)
   if (index === -1) {
     console.log(`一致：client.js 与 client/ 源片逐字节相同（${assembled.length} 字节，${count} 个源片，sha256 ${digest}）`)
+    if (staleLines) {
+      console.error('manifest.lines 与源片行数不一致：先跑 npm run build:client 让它重算行区间')
+      return 1
+    }
     return 0
   }
   console.error('不一致：client.js 与 client/ 源片拼接结果不同')

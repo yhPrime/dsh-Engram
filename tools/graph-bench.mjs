@@ -104,11 +104,11 @@ export function buildGraphFixture(size) {
   const edges = []
 
   for (let index = 0; index < TYPE_COUNT; index += 1) {
-    const id = `type:t${String(index).padStart(2, '0')}`
+    const id = `family:t${String(index).padStart(2, '0')}`
     nodes.push({
       id,
-      kind: 'type',
-      label: `类型 ${index}`,
+      kind: 'family',
+      label: `族 ${index}`,
       weight: Number((0.35 + ((index % 7) / 7) * 0.6).toFixed(4)),
       count: experienceCount / TYPE_COUNT,
     })
@@ -118,16 +118,16 @@ export function buildGraphFixture(size) {
   const outcomes = ['success', 'accepted', 'partial', 'failed', 'corrected', 'unknown', 'success', 'partial']
   for (let index = 0; index < experienceCount; index += 1) {
     const id = expId(index)
-    const typeId = `t${String(index % TYPE_COUNT).padStart(2, '0')}`
+    const family = `t${String(index % TYPE_COUNT).padStart(2, '0')}`
     nodes.push({
       id,
       kind: 'experience',
       label: `经验 ${index}`,
-      typeId,
+      family,
       weight: Number((0.3 + ((index % 9) / 9) * 0.7).toFixed(4)),
       outcome: outcomes[index % outcomes.length],
     })
-    edges.push({ source: `type:${typeId}`, target: id, kind: 'type', strength: 0.25 + ((index % 6) / 6) * 0.5 })
+    edges.push({ source: `family:${family}`, target: id, kind: 'family', strength: 0.25 + ((index % 6) / 6) * 0.5 })
   }
 
   // 套件（宫格里的组节点）挂根，套件子技能用 suite 边；对应 buildGraph 的 walkSkill。
