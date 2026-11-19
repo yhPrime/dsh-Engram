@@ -62,7 +62,7 @@
               hit.push({ object, chainIndex, stepPath: here })
               map.set(name, hit)
             }
-            (Array.isArray(step && step.branches) ? step.branches : []).forEach((branch) => walk(branch.steps, object, chainIndex, [...here, 0]))
+            (Array.isArray(step && step.branches) ? step.branches : []).forEach((branch, branchIndex) => walk(branch.steps, object, chainIndex, [...here, branchIndex + 1]))
           })
         }
         list.forEach((obj) => (Array.isArray(obj.chains) ? obj.chains : []).forEach((chain, index) => walk(chain.steps, obj.object, index + 1, [])))

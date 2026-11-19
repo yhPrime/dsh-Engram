@@ -155,4 +155,10 @@ function main(argv) {
   return 1
 }
 
-process.exitCode = main(process.argv.slice(2))
+try {
+  process.exitCode = main(process.argv.slice(2))
+} catch (error) {
+  // 源片缺失/清单损坏这类可预期错误只打一行，不甩栈（--stack 时才需要栈）。
+  console.error(`构建失败：${error && error.message ? error.message : error}`)
+  process.exitCode = 1
+}

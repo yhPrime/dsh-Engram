@@ -170,7 +170,7 @@ check('hot()：坏库给 {store, error}，不再静默当空库', () => {
   assert.deepEqual(hot.store.experiences, [], '坏档仍要给可渲染的空 store')
   assert.equal(hot.error.code, 'store-unreadable')
   assert.ok(hot.error.message.length > 0)
-  assert.ok(String(hot.error.file).endsWith('manifest.json'), `error.file 应是 manifest 路径：${hot.error.file}`)
+  assert.ok(String(hot.error.file).endsWith('exp-lib.json'), `error.file 应指向真正坏掉的老库文件：${hot.error.file}`)
 })
 
 check('coldRows：分页/检索/年份；无冷档返回空结构', () => {

@@ -87,7 +87,7 @@ check('extractQueryTags：无命中/空意图都返回四个空面，不调模�
   }
 })
 
-check('rankByTags：动作权重 0.55 > 对象 0.15，匹配/缺失标签齐全', () => {
+check('rankByTags：对象面权重为 0（0.32 口径），动作权重主导', () => {
   const store = storeOf([
     row({ id: 'ex_both', action: '两者都有', context: ['提交', 'PPT'], G: 1 }),
     row({ id: 'ex_action', action: '只有动作', context: ['提交'], G: 1 }),
@@ -95,14 +95,24 @@ check('rankByTags：动作权重 0.55 > 对象 0.15，匹配/缺失标签齐全'
     row({ id: 'ex_other', action: '不相关', context: ['研学课'], G: 1 }),
   ])
   const ranked = rankByTags(store, '提交 PPT 文件')
-  assert.deepEqual(ranked.top.map((item) => item.id), ['ex_both', 'ex_action', 'ex_object'])
+  assert.equal(TAG_FACET_WEIGHTS.object, 0, '对象面权重必须是 0')
+  assert.deepEqual(ranked.top.map((item) => item.id), ['ex_action', 'ex_both', 'ex_object'])
   const byId = new Map(ranked.top.map((item) => [item.id, item]))
+  assert.equal(byId.get('ex_action').coverage, 1, '动作命中即满覆盖（对象面不计权重）')
   assert.equal(byId.get('ex_both').coverage, 1)
-  assert.ok(Math.abs(byId.get('ex_action').coverage - TAG_FACET_WEIGHTS.action / (TAG_FACET_WEIGHTS.action + TAG_FACET_WEIGHTS.object)) < 1e-3)
-  assert.ok(byId.get('ex_action').coverage > byId.get('ex_object').coverage, '动作权重必须高于对象')
   assert.deepEqual(byId.get('ex_action').matchedTags, ['提交'])
-  assert.deepEqual(byId.get('ex_action').missingTags, ['PPT'])
-  assert.equal(ranked.total, 3, '没有标签命中的经验不进 tagTop')
+  assert.deepEqual(byId.get('ex_action').missingTags, ['PPT'], '缺对象标签仍要列出来')
+  assert.equal(byId.get('ex_object').coverage, 0, '只命中对象面时覆盖度为 0')
+  assert.equal(ranked.total, 3, '有标签命中的经验仍进 tagTop，只是对象面不贡献分数')
+})
+
+check('rankByTags：纯对象意图不产出「全 0 分」的假排序', () => {
+  const store = storeOf([
+    row({ id: 'ex_obj', action: '只有对象', context: ['PPT'], G: 1 }),
+  ])
+  const ranked = rankByTags(store, 'PPT 文件')
+  assert.deepEqual(ranked.top, [], '没有权重 > 0 的面命中时应返回空视图')
+  assert.equal(ranked.total, 0)
 })
 
 check('rankByTags：类型完全不参与（换类型不改变 tagTop 顺序）', () => {
@@ -117,13 +127,13 @@ check('rankByTags：类型完全不参与（换类型不改变 tagTop 顺序）'
 
 check('rankByTags：stale 仍参与并标注；retired/superseded/deleted 排除', () => {
   const store = storeOf([
-    row({ id: 'ex_active', action: '有效', context: ['PPT'] }),
-    row({ id: 'ex_stale', action: '待复核', context: ['PPT'], stale_at: iso(1), stale_reason: 'review-due' }),
-    row({ id: 'ex_retired', action: '退休', context: ['PPT'], retired_at: iso(1) }),
-    row({ id: 'ex_superseded', action: '被取代', context: ['PPT'], superseded_by: 'ex_active' }),
-    row({ id: 'ex_deleted', action: '删除', context: ['PPT'], deleted_at: iso(1) }),
+    row({ id: 'ex_active', action: '有效', context: ['PPT', '提交'] }),
+    row({ id: 'ex_stale', action: '待复核', context: ['PPT', '提交'], stale_at: iso(1), stale_reason: 'review-due' }),
+    row({ id: 'ex_retired', action: '退休', context: ['PPT', '提交'], retired_at: iso(1) }),
+    row({ id: 'ex_superseded', action: '被取代', context: ['PPT', '提交'], superseded_by: 'ex_active' }),
+    row({ id: 'ex_deleted', action: '删除', context: ['PPT', '提交'], deleted_at: iso(1) }),
   ])
-  const ranked = rankByTags(store, 'PPT 文件')
+  const ranked = rankByTags(store, '提交 PPT 文件')
   const ids = ranked.top.map((item) => item.id)
   assert.deepEqual(ids.sort(), ['ex_active', 'ex_stale'])
   assert.equal(ranked.top.find((item) => item.id === 'ex_stale').stale, true)

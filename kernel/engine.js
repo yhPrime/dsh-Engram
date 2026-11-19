@@ -108,6 +108,12 @@ function fallbackStorageUsage(dataDir) {
     bucketFiles: buckets.files,
     coldBytes: cold.bytes,
     coldFiles: cold.files,
+    layout: 'fallback',
+    typeDirs: 0,
+    familyFiles: 0,
+    familyBytes: 0,
+    indexFiles: 0,
+    indexBytes: 0,
     legacy,
     single,
     fileCount: shardStore.storageFileCount(dir),
@@ -151,6 +157,13 @@ function storageUsageOf(dataDir) {
           bucketFiles: pick('bucketFiles', 0),
           coldBytes: pick('coldBytes', 0),
           coldFiles: pick('coldFiles', 0),
+          // 0.31/0.36：分族布局口径（storageUsage 已经算好，这里原样透传，别手工挑字段再漏掉）。
+          layout: usage.layout === undefined || usage.layout === null ? null : String(usage.layout),
+          typeDirs: pick('typeDirs', 0),
+          familyFiles: pick('familyFiles', 0),
+          familyBytes: pick('familyBytes', 0),
+          indexFiles: pick('indexFiles', 0),
+          indexBytes: pick('indexBytes', 0),
           legacy: usage.legacy !== null && typeof usage.legacy === 'object'
             ? { exists: usage.legacy.exists === true, bytes: Number(usage.legacy.bytes) || 0 }
             : { exists: false, bytes: 0 },

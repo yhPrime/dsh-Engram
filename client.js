@@ -3119,7 +3119,7 @@ window.__ModuleLoader__.load({
               hit.push({ object, chainIndex, stepPath: here })
               map.set(name, hit)
             }
-            (Array.isArray(step && step.branches) ? step.branches : []).forEach((branch) => walk(branch.steps, object, chainIndex, [...here, 0]))
+            (Array.isArray(step && step.branches) ? step.branches : []).forEach((branch, branchIndex) => walk(branch.steps, object, chainIndex, [...here, branchIndex + 1]))
           })
         }
         list.forEach((obj) => (Array.isArray(obj.chains) ? obj.chains : []).forEach((chain, index) => walk(chain.steps, obj.object, index + 1, [])))
@@ -6128,16 +6128,16 @@ window.__ModuleLoader__.load({
       const data = load.data || { available: false, total: 0, objects: [] }
       const objects = Array.isArray(data.objects) ? data.objects : []
       if (data.available === false) {
-        return h('div', { className: 'eng-card' },
+        return h('div', { className: 'eng-fill' }, h('div', { className: 'eng-card eng-scroll', style: { margin: 12 } },
           h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '对象链')),
           h(Empty, null, data.error
             ? `对象数据读不到：${data.error}`
-            : '还没有对象链。对象链由 exp_object 工具写入，记录一件事按什么顺序做完；控制台只读。'))
+            : '还没有对象链。对象链由 exp_object 工具写入，记录一件事按什么顺序做完；控制台只读。')))
       }
       if (objects.length === 0) {
-        return h('div', { className: 'eng-card' },
+        return h('div', { className: 'eng-fill' }, h('div', { className: 'eng-card eng-scroll', style: { margin: 12 } },
           h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '对象链')),
-          h(Empty, null, '还没有对象链。对象链由 exp_object 工具写入，记录一件事按什么顺序做完；控制台只读。'))
+          h(Empty, null, '还没有对象链。对象链由 exp_object 工具写入，记录一件事按什么顺序做完；控制台只读。')))
       }
       const current = objects.find((item) => item.id === selectedId) || objects[0]
       const stepNode = (step, depth, key) => {
@@ -6164,7 +6164,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'eng-muted' }, fmtTime(chain.at))),
         chain.note ? h('div', { className: 'eng-muted', style: { marginBottom: 6 } }, chain.note) : null,
         (Array.isArray(chain.steps) ? chain.steps : []).map((step, stepIndex) => stepNode(step, 0, `c${chainIndex}-s${stepIndex + 1}`))))
-      return h('div', { className: 'eng-split' },
+      return h('div', { className: 'eng-fill' }, h('div', { className: 'eng-split', style: { padding: 12 } },
         h('div', { className: 'eng-card eng-scroll' },
           h('div', { className: 'eng-section-head' },
             h('h3', { className: 'eng-section-title' }, '对象'),
@@ -6187,7 +6187,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'eng-muted' }, `${Array.isArray(current.chains) ? current.chains.length : 0} 条链 · ${fmtTime(current.at)}`)),
             (Array.isArray(current.hints) ? current.hints : []).map((hint, index) => h('div', { key: `h${index}`, className: 'eng-warn-text' },
               `常用分支：「${hint.when || '（未写原因）'}」在最近 ${hint.window} 条链里出现 ${hint.count} 次，建议并进主干`))),
-          chainBlocks))
+          chainBlocks)))
     }
 
     const NAV = [

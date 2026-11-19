@@ -190,7 +190,7 @@ await check('/graph 保持全量行（只验不改），节点/边照旧生成',
   assert.equal(payload.ok, true)
   const data = payload.data
   assert.ok(data.nodes.some((node) => node.kind === 'root'))
-  assert.ok(data.nodes.some((node) => node.kind === 'type' && node.id === 'type:ty_code'))
+  assert.ok(data.nodes.some((node) => node.kind === 'family' && node.label === '未分族'), '无 family 字段的行应落到「未分族」')
   assert.equal(data.nodes.filter((node) => node.kind === 'experience').length, 2)
   assert.ok(data.edges.length >= 2)
 })
