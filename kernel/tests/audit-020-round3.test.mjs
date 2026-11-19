@@ -91,14 +91,14 @@ check('守卫：reviewAfter 首尾空白不再改变时间语义', () => {
 check('守卫：context 传字符串时——非法保留旧标签，合法替换，空串清空', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
-  const first = engine.record({ intent: '字符串 context 三', action: 'a', outcome: 'success', typeName: '开发', context: ['代码', '校验'] })
+  const first = engine.record({ intent: '字符串 context 三', action: 'a', outcome: 'success', typeName: '开发', context: ['校验'] })
   engine.record({ intent: '字符串 context 三', action: 'a', outcome: 'success', typeName: '开发', context: 'engram-ui' })
   let row = readStore(dir).experiences.find((item) => item.id === first.id)
-  assert.deepEqual(row.context, ['代码', '校验'], '字符串全非法把旧标签清掉了')
+  assert.deepEqual(row.context, ['校验'], '字符串全非法把旧标签清掉了')
 
-  engine.record({ intent: '字符串 context 三', action: 'a', outcome: 'success', typeName: '开发', context: 'PPT' })
+  engine.record({ intent: '字符串 context 三', action: 'a', outcome: 'success', typeName: '开发', context: '提交' })
   row = readStore(dir).experiences.find((item) => item.id === first.id)
-  assert.deepEqual(row.context, ['PPT'], '字符串合法标签应替换 context')
+  assert.deepEqual(row.context, ['提交'], '字符串合法标签应替换 context')
 
   engine.record({ intent: '字符串 context 三', action: 'a', outcome: 'success', typeName: '开发', context: '' })
   row = readStore(dir).experiences.find((item) => item.id === first.id)
@@ -116,7 +116,7 @@ check('复现：labels-only 新记录也必须提示缺对象/缺动作（不能
   assert.match(String(onlyObject.tagWarning), /动作标签|动作/, `labels 只有对象时没有提示补动作：${JSON.stringify(onlyObject.tagWarning)}`)
 
   const onlyAction = engine.record({ intent: 'labels 只有动作三', action: 'b', outcome: 'success', typeName: '开发', labels: ['校验'] })
-  assert.match(String(onlyAction.tagWarning), /对象标签|对象/, `labels 只有动作时没有提示补对象：${JSON.stringify(onlyAction.tagWarning)}`)
+  assert.equal(onlyAction.tagWarning, undefined, `对象面已退出，有动作标签就不该再提示：${JSON.stringify(onlyAction.tagWarning)}`)
 })
 
 check('复现：全非法 context 保留旧标签后，回执不应再提示缺对象/缺动作', () => {
@@ -125,7 +125,7 @@ check('复现：全非法 context 保留旧标签后，回执不应再提示缺�
   const first = engine.record({ intent: '保留旧标签提示三', action: 'a', outcome: 'success', typeName: '开发', context: ['代码', '校验'] })
   const out = engine.record({ intent: '保留旧标签提示三', action: 'a', outcome: 'success', typeName: '开发', context: ['engram-ui'] })
   const row = readStore(dir).experiences.find((item) => item.id === first.id)
-  assert.deepEqual(row.context, ['代码', '校验'])
+  assert.deepEqual(row.context, ['校验'])
   assert.doesNotMatch(String(out.tagWarning), /对象标签/, `落盘已有对象「代码」，回执仍提示：${out.tagWarning}`)
   assert.doesNotMatch(String(out.tagWarning), /动作标签/, `落盘已有动作「校验」，回执仍提示：${out.tagWarning}`)
 })

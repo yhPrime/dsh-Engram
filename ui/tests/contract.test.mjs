@@ -152,8 +152,9 @@ await check('GET /tag-registry：按面分组、core 词在、带面与描述（
   const { status, payload } = await call(source, '/tag-registry')
   assert.equal(status, 200)
   const data = payload.data
-  assert.deepEqual(data.facets, ['object', 'action', 'topic', 'quality'])
-  assert.deepEqual(data.required, ['object', 'action'])
+  // 0.32：对象面退出标签体系，API 不再返回 object。
+  assert.deepEqual(data.facets, ['action', 'topic', 'quality'])
+  assert.deepEqual(data.required, ['action'])
   for (const facet of data.facets) {
     assert.ok(Array.isArray(data.groups[facet]), `缺 ${facet} 组`)
     assert.ok(data.groups[facet].length > 0, `${facet} 组为空（core 词没进词表）`)
@@ -167,7 +168,8 @@ await check('GET /tag-registry：按面分组、core 词在、带面与描述（
   // 项目实例名已归一，不再作为规范标签出现
   assert.equal(flat.some((item) => item.name === 'DSH-Engram'), false)
   assert.equal(flat.some((item) => item.name === 'EigenFlux'), false, 'EigenFlux 只应是隐藏别名')
-  assert.equal(flat.some((item) => item.name === '智能体平台'), true)
+  // 智能体平台 是对象面标签，已退出标签体系
+  assert.equal(flat.some((item) => item.name === '智能体平台'), false)
 })
 
 await check('错误体形状与文档一致（code + message）', async () => {

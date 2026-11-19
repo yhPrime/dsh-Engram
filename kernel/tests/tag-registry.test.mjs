@@ -63,7 +63,8 @@ check('词表：四个面都有 core 种子词，且没有重复名', () => {
   }
   const names = Object.values(snapshot.groups).flat().map((item) => item.name.toLowerCase())
   assert.equal(new Set(names).size, names.length, '词表有重名')
-  assert.ok(snapshot.required.includes('object') && snapshot.required.includes('action'), '必填面应为 object + action')
+  // 0.32：对象面退出标签体系，只要求动作面。
+  assert.deepEqual(snapshot.required, ['action'])
 })
 
 check('命名：1–12 字短名词通过', () => {
@@ -134,25 +135,25 @@ check('别名：EigenFlux → 智能体平台（已拍板 2026-11-14），不再
   assert.equal(facetOf('生意'), 'topic')
 })
 
-check('面校验：缺对象 / 缺动作都有对应提示', () => {
+check('面校验：只要求动作面（对象面已退出）', () => {
   const onlyAction = validateTagSet(['提交'])
-  assert.deepEqual(onlyAction.missing, ['object'])
-  assert.match(onlyAction.warning, /对象标签/)
+  assert.deepEqual(onlyAction.missing, [])
+  assert.equal(onlyAction.ok, true)
   const onlyObject = validateTagSet(['PPT'])
   assert.deepEqual(onlyObject.missing, ['action'])
   assert.match(onlyObject.warning, /动作标签/)
-  const ok = validateTagSet(['PPT', '提交', '研学课'])
+  const ok = validateTagSet(['提交', '研学课'])
   assert.deepEqual(ok.missing, [])
   assert.equal(ok.ok, true)
   const none = validateTagSet([])
-  assert.deepEqual(none.missing, ['object', 'action'])
+  assert.deepEqual(none.missing, ['action'])
   assert.equal(none.ok, false)
 })
 
-check('面校验：未登记的一次性标签不算对象/动作（仍保留，但会提示补面）', () => {
+check('面校验：未登记的一次性标签不算动作（仍保留，但会提示补面）', () => {
   const out = validateTagSet(['偶发词'])
   assert.deepEqual(out.tags, ['偶发词'])
-  assert.deepEqual(out.missing, ['object', 'action'])
+  assert.deepEqual(out.missing, ['action'])
   assert.deepEqual(out.facets.other, ['偶发词'])
 })
 
@@ -182,7 +183,8 @@ check('词表视图：按面分组、other 兜底、必填面提示', () => {
   const agent = agentOf(dir)
   agent.record({ intent: '做课件', action: '改版式', outcome: 'success', context: ['课件', '偶发词'], type: '办公' })
   const view = tagRegistryView(readStore(dir), { minCount: 1 })
-  assert.ok(view.groups.object.some((item) => item.name === '课件'))
+  // 0.32：对象面退出标签体系，API/视图不再有 object 组。
+  assert.equal(view.groups.object, undefined)
   // 0.26.0 写入即登记后同步：经 exp_record 写入的未知词会按粗判登记（偶发词判不出来 → topic），不再落 other。
   assert.ok(view.groups.topic.some((item) => item.name === '偶发词'), '写入即登记的未知词落 topic')
   assert.ok(!view.groups.other.some((item) => item.name === '偶发词'), '登记过的词不再落 other')
@@ -210,19 +212,20 @@ check('exp_record：DSH-Engram 写入后落成 DSH插件，实例名被丢弃并
   const dir = tmpDir('write')
   const agent = agentOf(dir)
   const out = agent.record({ intent: '做插件', action: '改内核', outcome: 'success', context: ['DSH-Engram', 'yxjd-explib'], type: '开发' })
-  assert.deepEqual(out.tags, ['DSH插件'])
+  // DSH-Engram 是对象面，0.32 起写入即丢弃；实例名仍进 tagsRejected。
+  assert.deepEqual(out.tags || [], [])
   assert.deepEqual(out.tagsRejected, ['yxjd-explib'])
   assert.match(out.tagWarning, /动作标签/, '缺动作应有提示')
   const row = agent.all().find((item) => item.id === out.id)
-  assert.deepEqual(row.context, ['DSH插件'], '实例名不落盘')
+  assert.deepEqual(row.context || [], [], '对象面与实例名都不落盘')
 })
 
-check('exp_record：对象 + 动作齐全时不回 tagWarning', () => {
+check('exp_record：有动作标签就不回 tagWarning（对象面被丢弃）', () => {
   const dir = tmpDir('ok')
   const agent = agentOf(dir)
   const out = agent.record({ intent: '交付插件', action: '提交并推送', outcome: 'success', context: ['DSH插件', '提交'], type: '开发' })
   assert.equal(out.tagWarning, undefined)
-  assert.deepEqual(out.tags, ['DSH插件', '提交'])
+  assert.deepEqual(out.tags, ['提交'])
 })
 
 check('exp_record：不传标签不回 tagWarning（旧调用方不被新增提示打扰）', () => {

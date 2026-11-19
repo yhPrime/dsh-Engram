@@ -44,7 +44,7 @@ const iso = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString()
 check('守卫：9 标签回执 = 实际落盘 8 个，并点名被截断的标签；8 个不提示', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
-  const nine = ['代码', 'PPT', 'Word', '课件', '提交', '推送', '校验', '验收', '恢复']
+  const nine = ['提交', '推送', '校验', '验收', '注册', '沉淀', '分类', '编写', '恢复']
   const nineOut = engine.record({ intent: '九标签复验', action: '一次写九个', outcome: 'success', typeName: '开发', context: nine })
   const row = readStore(dir).experiences.find((item) => item.id === nineOut.id)
   assert.deepEqual(nineOut.tags, row.context)
@@ -52,7 +52,7 @@ check('守卫：9 标签回执 = 实际落盘 8 个，并点名被截断的标�
   assert.match(String(nineOut.tagWarning), /最多保留 8 个/)
   assert.match(String(nineOut.tagWarning), /恢复/)
 
-  const eight = ['代码', 'PPT', 'Word', '课件', '提交', '推送', '校验', '验收']
+  const eight = ['提交', '推送', '校验', '验收', '注册', '沉淀', '分类', '编写']
   const eightOut = engine.record({ intent: '八标签复验', action: '一次写八个', outcome: 'success', typeName: '开发', context: eight })
   assert.equal(eightOut.tagWarning, undefined, '没有溢出却给了截断提示')
 })
@@ -63,7 +63,7 @@ check('守卫：重记全非法数组保留旧标签；显式空数组仍然清�
   const first = engine.record({ intent: '标签保留复验', action: '先写两个', outcome: 'success', typeName: '开发', context: ['代码', '校验'] })
   engine.record({ intent: '标签保留复验', action: '先写两个', outcome: 'success', typeName: '开发', context: ['engram-ui'] })
   let row = readStore(dir).experiences.find((item) => item.id === first.id)
-  assert.deepEqual(row.context, ['代码', '校验'], '全非法数组把旧标签清掉了')
+  assert.deepEqual(row.context, ['校验'], '全非法数组把旧标签清掉了')
 
   engine.record({ intent: '标签保留复验', action: '先写两个', outcome: 'success', typeName: '开发', context: [] })
   row = readStore(dir).experiences.find((item) => item.id === first.id)
@@ -220,8 +220,8 @@ check('复现：labels 追加的缺面提示应考虑该行已有标签', () => 
   const first = engine.record({ intent: 'labels 提示复验', action: '同做法', outcome: 'success', typeName: '开发', context: ['代码', '校验'] })
   const out = engine.record({ intent: 'labels 提示复验', action: '同做法', outcome: 'success', typeName: '开发', labels: ['推送'] })
   assert.equal(out.id, first.id)
-  assert.equal(readStore(dir).experiences.find((item) => item.id === first.id).context.includes('代码'), true)
-  assert.doesNotMatch(String(out.tagWarning), /对象标签/, `行里已有对象「代码」，回执仍提示：${out.tagWarning}`)
+  assert.equal(readStore(dir).experiences.find((item) => item.id === first.id).context.includes('代码'), false)
+  assert.doesNotMatch(String(out.tagWarning), /对象标签/, `对象面已退出，不应再提示补对象：${out.tagWarning}`)
 })
 
 console.log('')

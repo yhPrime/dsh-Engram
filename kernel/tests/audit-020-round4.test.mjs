@@ -59,100 +59,96 @@ function recordTwice(seedExtra, secondExtra) {
 /* 缺面提示矩阵：按最终落盘标签（savedTags）                                    */
 /* -------------------------------------------------------------------------- */
 
-check('守卫：labels-only 新记录缺面提示（对象/动作/齐全）', () => {
+check('守卫：labels-only 新记录缺面提示（对象面已退出，只要求动作）', () => {
   const objectOnly = recordOnce({ labels: ['代码'] })
   assert.match(String(objectOnly.made.tagWarning), /动作标签/)
   assert.doesNotMatch(String(objectOnly.made.tagWarning), /对象标签/)
-  assert.deepEqual(objectOnly.row.context, ['代码'])
+  assert.deepEqual(objectOnly.row.context || [], [])
 
   const actionOnly = recordOnce({ labels: ['校验'] })
-  assert.match(String(actionOnly.made.tagWarning), /对象标签/)
-  assert.doesNotMatch(String(actionOnly.made.tagWarning), /动作标签/)
+  assert.equal(actionOnly.made.tagWarning, undefined)
   assert.deepEqual(actionOnly.row.context, ['校验'])
 
   const full = recordOnce({ labels: ['代码', '校验'] })
   assert.equal(full.made.tagWarning, undefined)
+  assert.deepEqual(full.row.context, ['校验'])
 })
 
-check('守卫：context 只有质量标签时同时提示对象与动作', () => {
+check('守卫：context 只有质量标签时只提示动作', () => {
   const out = recordOnce({ context: ['假绿'] })
-  assert.match(String(out.made.tagWarning), /对象标签/)
+  assert.doesNotMatch(String(out.made.tagWarning), /对象标签/)
   assert.match(String(out.made.tagWarning), /动作标签/)
 })
 
-check('守卫：labels 追加按「旧 + 新」最终标签判断（追加后补齐另一面就不再提示）', () => {
+check('守卫：labels 追加按「旧 + 新」最终标签判断（有动作就不提示）', () => {
   const full = recordTwice({ context: ['代码', '校验'] }, { labels: ['提交'] })
   assert.equal(full.second.action, 'updated')
-  assert.deepEqual(full.row.context, ['代码', '校验', '提交'])
-  assert.equal(full.second.tagWarning, undefined, `补齐两面后仍提示：${full.second.tagWarning}`)
+  assert.deepEqual(full.row.context, ['校验', '提交'])
+  assert.equal(full.second.tagWarning, undefined, `有动作仍提示：${full.second.tagWarning}`)
 
-  // 只有对象时追加动作 → 追加后两面齐全，不提示。
   const fromObject = recordTwice({ context: ['代码'] }, { labels: ['提交'] })
-  assert.deepEqual(fromObject.row.context, ['代码', '提交'])
+  assert.deepEqual(fromObject.row.context, ['提交'])
   assert.equal(fromObject.second.tagWarning, undefined)
 
-  // 只有动作时追加对象 → 齐全，不提示。
   const fromAction = recordTwice({ context: ['校验'] }, { labels: ['代码'] })
-  assert.deepEqual(fromAction.row.context, ['校验', '代码'])
+  assert.deepEqual(fromAction.row.context, ['校验'])
   assert.equal(fromAction.second.tagWarning, undefined)
 })
 
-check('守卫：labels 追加后仍缺面时只提示缺的那一面', () => {
+check('守卫：labels 追加后仍缺动作时只提示动作', () => {
   const fromObject = recordTwice({ context: ['代码'] }, { labels: ['假绿'] })
-  assert.deepEqual(fromObject.row.context, ['代码', '假绿'])
+  assert.deepEqual(fromObject.row.context, ['假绿'])
   assert.match(String(fromObject.second.tagWarning), /动作标签/)
   assert.doesNotMatch(String(fromObject.second.tagWarning), /对象标签/)
 
   const fromAction = recordTwice({ context: ['校验'] }, { labels: ['假绿'] })
   assert.deepEqual(fromAction.row.context, ['校验', '假绿'])
-  assert.match(String(fromAction.second.tagWarning), /对象标签/)
-  assert.doesNotMatch(String(fromAction.second.tagWarning), /动作标签/)
+  assert.equal(fromAction.second.tagWarning, undefined)
 })
 
-check('守卫：全非法 context 保留旧标签时不再误报缺面（只报被拒标签）', () => {
+check('守卫：全非法 context 保留旧标签时只报被拒标签', () => {
   const full = recordTwice({ context: ['代码', '校验'] }, { context: ['engram-ui'] })
-  assert.deepEqual(full.row.context, ['代码', '校验'])
+  assert.deepEqual(full.row.context, ['校验'])
   assert.match(String(full.second.tagWarning), /已忽略「engram-ui」/)
   assert.doesNotMatch(String(full.second.tagWarning), /对象标签/)
   assert.doesNotMatch(String(full.second.tagWarning), /动作标签/)
 
   const objectOnly = recordTwice({ context: ['代码'] }, { context: ['engram-ui'] })
-  assert.deepEqual(objectOnly.row.context, ['代码'])
+  assert.deepEqual(objectOnly.row.context || [], [])
   assert.match(String(objectOnly.second.tagWarning), /动作标签/)
   assert.doesNotMatch(String(objectOnly.second.tagWarning), /对象标签/)
 })
 
-check('守卫：显式清空 context 后按空集提示两面', () => {
+check('守卫：显式清空 context 后只提示动作', () => {
   const cleared = recordTwice({ context: ['代码', '校验'] }, { context: [] })
   assert.deepEqual(cleared.row.context, [])
-  assert.match(String(cleared.second.tagWarning), /对象标签/)
+  assert.doesNotMatch(String(cleared.second.tagWarning), /对象标签/)
   assert.match(String(cleared.second.tagWarning), /动作标签/)
 })
 
-check('守卫：截断后按保留的 8 个判断缺面（动作被截掉就提示动作）', () => {
-  const objects = ['代码', 'PPT', 'Word', '课件', '任务卡', '版式', '插页', '网页应用']
-  const droppedAction = recordOnce({ context: [...objects, '提交'] })
+check('守卫：截断后按保留的 8 个判断缺面（动作面仍在，只点名被丢弃的提交）', () => {
+  const actions = ['验收', '注册', '沉淀', '分类', '编写', '推送', '恢复', '校验', '提交']
+  const droppedAction = recordOnce({ context: actions })
   assert.equal(droppedAction.row.context.length, 8)
-  assert.match(String(droppedAction.made.tagWarning), /动作标签/)
+  assert.doesNotMatch(String(droppedAction.made.tagWarning), /动作标签/)
   assert.match(String(droppedAction.made.tagWarning), /提交/)
 
-  const keptBoth = recordOnce({ context: ['代码', '提交', 'PPT', 'Word', '课件', '任务卡', '版式', '插页', 'Agent'] })
+  const keptBoth = recordOnce({ context: ['提交', '校验', '推送', '验收', '注册', '沉淀', '分类', '编写', '恢复'] })
   assert.equal(keptBoth.row.context.length, 8)
-  assert.doesNotMatch(String(keptBoth.made.tagWarning), /对象标签/)
   assert.doesNotMatch(String(keptBoth.made.tagWarning), /动作标签/)
   assert.match(String(keptBoth.made.tagWarning), /被截断|被丢弃/)
 })
 
-check('守卫：别名先归一再看面（DSH-Engram 算对象）', () => {
+check('守卫：别名先归一再看面（DSH-Engram 是对象，写入丢弃）', () => {
   const out = recordOnce({ labels: ['DSH-Engram'] })
-  assert.deepEqual(out.row.context, ['DSH插件'])
+  assert.deepEqual(out.row.context || [], [])
   assert.match(String(out.made.tagWarning), /动作标签/)
   assert.doesNotMatch(String(out.made.tagWarning), /对象标签/)
 })
 
 check('守卫：非法 labels-only 只报被拒，不误报缺面', () => {
   const out = recordTwice({ context: ['代码', '校验'] }, { labels: ['engram-ui'] })
-  assert.deepEqual(out.row.context, ['代码', '校验'])
+  assert.deepEqual(out.row.context, ['校验'])
   assert.match(String(out.second.tagWarning), /已忽略「engram-ui」/)
   assert.doesNotMatch(String(out.second.tagWarning), /对象标签/)
   assert.doesNotMatch(String(out.second.tagWarning), /动作标签/)

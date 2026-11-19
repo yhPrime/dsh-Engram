@@ -115,12 +115,12 @@ check('⑤ 同做法成功后失败教训退休；再失败复活同一条', () 
 })
 
 // ── 情境切换：同一意图，课件 vs 教案 ─────────────────────────────────────
-check('⑥ 情境切换：课件想起克隆页，教案想起改写原页', () => {
+check('⑥ 情境切换：研学课想起克隆页，思政想起改写原页', () => {
   const task = '给研学课 PPT 插一页过渡页'
-  agent.record({ intent: task, action: '克隆相邻页再改字', outcome: 'success', type: TYPE, context: ['课件'], taskId: 'task-ctx-day', kind: 'step', stepIndex: 1, stepTotal: 2 })
-  agent.record({ intent: task, action: '直接改写原页文案', outcome: 'success', type: TYPE, context: ['教案'], taskId: 'task-ctx-day', kind: 'step', stepIndex: 2, stepTotal: 2 })
-  assert.equal(agent.recall(task, { context: ['课件'] }).candidates[0].action, '克隆相邻页再改字')
-  assert.equal(agent.recall(task, { context: ['教案'] }).candidates[0].action, '直接改写原页文案')
+  agent.record({ intent: task, action: '克隆相邻页再改字', outcome: 'success', type: TYPE, context: ['研学课'], taskId: 'task-ctx-day', kind: 'step', stepIndex: 1, stepTotal: 2 })
+  agent.record({ intent: task, action: '直接改写原页文案', outcome: 'success', type: TYPE, context: ['思政'], taskId: 'task-ctx-day', kind: 'step', stepIndex: 2, stepTotal: 2 })
+  assert.equal(agent.recall(task, { context: ['研学课'] }).candidates[0].action, '克隆相邻页再改字')
+  assert.equal(agent.recall(task, { context: ['思政'] }).candidates[0].action, '直接改写原页文案')
 })
 
 // ── 巩固：同一时间线里已经积累了正负对照，应给候选规则 ────────────────────

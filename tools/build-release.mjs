@@ -26,7 +26,7 @@ const devRoot = path.dirname(here)
 const releaseRoot = path.resolve(process.argv[2] || path.join(devRoot, '..', 'dsh-Engram'))
 
 const ROOT_FILES = ['index.js', 'plugin.js', 'client.js', 'cordis.patch.yml', 'icon.svg']
-const KERNEL_FILES = ['index.js', 'plugin.js', 'core.js', 'engine.js', 'settings.js', 'store.js', 'shard-store.js', 'kernel.js', 'retrieval.js', 'cluster.js', 'skills.js', 'import-skill.js', 'tools.js', 'auto-record.js', 'git-sync.js', 'github.js', 'github-device.js', 'github-transport.js', 'chat-save.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'experience-classify.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js']
+const KERNEL_FILES = ['index.js', 'plugin.js', 'core.js', 'engine.js', 'settings.js', 'store.js', 'shard-store.js', 'kernel.js', 'retrieval.js', 'cluster.js', 'skills.js', 'import-skill.js', 'tools.js', 'auto-record.js', 'git-sync.js', 'github.js', 'github-device.js', 'github-transport.js', 'chat-save.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'experience-classify.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'action-split.js']
 const UI_FILES = ['shell.js', 'live.js', 'mock.js', 'data-source.js', 'icons-gallery.js']
 
 function copyFile(from, to) {
@@ -64,6 +64,7 @@ copyDir(path.join(devRoot, 'ui', 'locale'), path.join(releaseRoot, 'ui', 'locale
 copyFile(path.join(devRoot, 'ui', 'API.md'), path.join(releaseRoot, 'ui', 'API.md'))
 // 运维工具：安装包里也能直接跑标签迁移（默认 dry-run）
 copyFile(path.join(devRoot, 'tools', 'migrate-tags-v2.mjs'), path.join(releaseRoot, 'tools', 'migrate-tags-v2.mjs'))
+copyFile(path.join(devRoot, 'tools', 'split-actions.mjs'), path.join(releaseRoot, 'tools', 'split-actions.mjs'))
 
 // 清单：沿用开发仓的 exports / dsh 声明，只换版本与发布用字段
 const devPkg = JSON.parse(fs.readFileSync(path.join(devRoot, 'package.json'), 'utf8'))

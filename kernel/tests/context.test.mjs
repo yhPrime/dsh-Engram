@@ -45,11 +45,11 @@ function seed(agent) {
   // 用 kind=step + 不同 stepIndex，避免「同意图不同做法、都成功 → 互相取代」。
   agent.record({
     intent: '给研学课 PPT 插一页过渡页', action: '克隆相邻页再改字', outcome: 'success',
-    type: 'PPT / 课件', context: ['课件', '插页'], taskId: 'task-ctx', kind: 'step', stepIndex: 1, stepTotal: 2,
+    type: 'PPT / 课件', context: ['研学课'], taskId: 'task-ctx', kind: 'step', stepIndex: 1, stepTotal: 2,
   })
   agent.record({
     intent: '给研学课 PPT 插一页过渡页', action: '直接改写原页文案', outcome: 'success',
-    type: 'PPT / 课件', context: ['教案', '文字'], taskId: 'task-ctx', kind: 'step', stepIndex: 2, stepTotal: 2,
+    type: 'PPT / 课件', context: ['思政'], taskId: 'task-ctx', kind: 'step', stepIndex: 2, stepTotal: 2,
   })
 }
 
@@ -57,11 +57,11 @@ check('context 规范化：按词表归一（去重/别名/大小写）、超长
   const agent = newAgent()
   const made = agent.record({
     intent: '做 PPT', action: '克隆页', outcome: 'success', type: 'PPT / 课件',
-    context: [' 课件 ', 'PPT', 'ppt', 'a'.repeat(40), 'x', 'y', 'z', 'u', 'v', 'w'],
+    context: [' 提交 ', 'commit', 'a'.repeat(40), 'x', 'y', 'z', 'u', 'v', 'w', '推送'],
   })
   const row = agent.all().find((item) => item.id === made.id)
   // ppt 是大写标签 PPT 的别名 → 归一；超 12 字的不是标签 → 丢弃（0.20.0 起不再截断成 24 字）。
-  assert.deepEqual(row.context.slice(0, 3), ['课件', 'PPT', 'x'])
+  assert.deepEqual(row.context.slice(0, 3), ['提交', 'x', 'y'])
   assert.equal(row.context.length, 8)
 })
 
@@ -85,21 +85,21 @@ check('重复记录时 labels 是追加，不覆盖已有标签', () => {
   assert.ok(row.context.includes('性能'))
 })
 
-check('同一意图不同情境：召回应想起匹配的那条（课件 vs 教案）', () => {
+check('同一意图不同情境：召回应想起匹配的那条（研学课 vs 思政）', () => {
   const agent = newAgent()
   seed(agent)
-  const forDeck = agent.recall('给研学课 PPT 插一页过渡页', { context: ['课件'] })
+  const forDeck = agent.recall('给研学课 PPT 插一页过渡页', { context: ['研学课'] })
   assert.equal(forDeck.candidates[0].action, '克隆相邻页再改字')
-  const forDoc = agent.recall('给研学课 PPT 插一页过渡页', { context: ['教案'] })
+  const forDoc = agent.recall('给研学课 PPT 插一页过渡页', { context: ['思政'] })
   assert.equal(forDoc.candidates[0].action, '直接改写原页文案')
 })
 
 check('证据带 context 与 contextMatch；不带查询情境时两字段不出现', () => {
   const agent = newAgent()
   seed(agent)
-  const withCtx = agent.recall('给研学课 PPT 插一页过渡页', { context: ['课件'] })
+  const withCtx = agent.recall('给研学课 PPT 插一页过渡页', { context: ['研学课'] })
   const evidence = withCtx.candidates[0].evidence[0]
-  assert.deepEqual(evidence.context, ['课件', '插页'])
+  assert.deepEqual(evidence.context, ['研学课'])
   assert.equal(evidence.contextMatch, 1)
 
   const noCtx = agent.recall('给研学课 PPT 插一页过渡页')
@@ -119,13 +119,13 @@ check('没有匹配情境时不影响候选集合', () => {
 
 check('重记时可更新情境线索（不传则保留）', () => {
   const agent = newAgent()
-  const made = agent.record({ intent: '做 PPT', action: '克隆页', outcome: 'success', type: 'PPT / 课件', context: ['课件'] })
-  agent.record({ intent: '做 PPT', action: '克隆页', outcome: 'success', type: 'PPT / 课件', context: ['课件', '研学课'] })
+  const made = agent.record({ intent: '做 PPT', action: '克隆页', outcome: 'success', type: 'PPT / 课件', context: ['研学课'] })
+  agent.record({ intent: '做 PPT', action: '克隆页', outcome: 'success', type: 'PPT / 课件', context: ['研学课', '思政'] })
   let row = agent.all().find((item) => item.id === made.id)
-  assert.deepEqual(row.context, ['课件', '研学课'])
+  assert.deepEqual(row.context, ['研学课', '思政'])
   agent.record({ intent: '做 PPT', action: '克隆页', outcome: 'success', type: 'PPT / 课件' })
   row = agent.all().find((item) => item.id === made.id)
-  assert.deepEqual(row.context, ['课件', '研学课'], '不传 context 时保留')
+  assert.deepEqual(row.context, ['研学课', '思政'], '不传 context 时保留')
 })
 
 console.log('')

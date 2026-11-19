@@ -129,7 +129,8 @@ check('守卫：别名四条归一（DSH-Engram/EigenFlux/交友/生意）+ ppt 
     labels: ['校验', '代码'],
   })
   const row = readStore(dir).experiences.find((item) => item.id === made.id)
-  assert.deepEqual(row.context, ['DSH插件', '智能体平台', '社交', '交易', 'PPT', '校验', '代码'])
+  // 0.32：对象面（DSH插件/智能体平台/PPT/代码）退出标签体系，写入即丢弃。
+  assert.deepEqual(row.context, ['社交', '交易', '校验'])
 })
 
 check('守卫：项目实例名 / 版本 / 路径 / 提交号写入被拒且不落盘', () => {
@@ -143,7 +144,7 @@ check('守卫：项目实例名 / 版本 / 路径 / 提交号写入被拒且不�
     context: ['engram-ui', 'yxjd-explib', '0.20.0', 'feat/exp-020-audit', '代码', '校验'],
   })
   const row = readStore(dir).experiences.find((item) => item.id === made.id)
-  assert.deepEqual(row.context, ['代码', '校验'])
+  assert.deepEqual(row.context, ['校验'])
   for (const bad of ['engram-ui', 'yxjd-explib', '0.20.0', 'feat/exp-020-audit']) {
     assert.ok((made.tagsRejected || []).includes(bad), `${bad} 没进 tagsRejected`)
   }
@@ -166,7 +167,7 @@ check('守卫：空环境 + 无 appliesTo → unscoped，不因此隐藏任何�
 check('复现：9 个合规标签时，回执 tags 必须等于落盘 context（多出的要有提示）', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
-  const nine = ['代码', 'PPT', 'Word', '课件', '提交', '推送', '校验', '验收', '恢复']
+  const nine = ['提交', '推送', '校验', '验收', '恢复', '注册', '沉淀', '分类', '编写']
   const made = engine.record({ intent: '九个标签审计', action: '一次写九个合规标签', outcome: 'success', typeName: '开发', context: nine })
   const row = readStore(dir).experiences.find((item) => item.id === made.id)
   assert.equal(row.context.length, 8, '落盘应截到 8（当前实现行为）')

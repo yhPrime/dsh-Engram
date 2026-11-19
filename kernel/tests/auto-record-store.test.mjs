@@ -116,9 +116,10 @@ test('自动记录自带分类与标签：标签落库，对象面兜底选档�
     const store = readStore(dataDir)
     const row = store.experiences.find((item) => item.intent === '给插件补一次校验并提交')
     assert.ok(row, '自动记录没有落库')
-    assert.deepEqual(row.context, ['DSH插件', '提交', '校验'])
-    // 空库没有簇、路由接不住：按标签的对象面（DSH插件）落「开发」，不再挂未分类。
-    assert.equal(row.typeName, '开发')
+    // 0.32：对象面退出标签体系，DSH插件 这类对象标签写入即丢弃，只留动作面。
+    assert.deepEqual(row.context, ['提交', '校验'])
+    // 对象标签不再用于类型兜底：空库没有簇时落「未分类」。
+    assert.equal(row.typeName, '未分类')
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true })
     fs.rmSync(sessionsRoot, { recursive: true, force: true })

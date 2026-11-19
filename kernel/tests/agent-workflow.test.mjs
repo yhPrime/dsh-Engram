@@ -172,18 +172,18 @@ check('预测校准：预期成功却失败 → 误差为负；预期成功且�
   assert.equal(rows.find((item) => item.id === ok.id).predictionError, 0)
 })
 
-check('情境线索：同一任务在「课件」与「教案」情境下想起不同做法', () => {
+check('情境线索：同一任务在「研学课」与「思政」情境下想起不同做法', () => {
   const agent = newAgent()
   agent.record({
     intent: '给研学课 PPT 插一页过渡页', action: '克隆相邻页再改字', outcome: 'success',
-    type: TRUTH.insert.type, context: ['课件'], taskId: 'task-ctx-w', kind: 'step', stepIndex: 1, stepTotal: 2,
+    type: TRUTH.insert.type, context: ['研学课'], taskId: 'task-ctx-w', kind: 'step', stepIndex: 1, stepTotal: 2,
   })
   agent.record({
     intent: '给研学课 PPT 插一页过渡页', action: '直接改写原页文案', outcome: 'success',
-    type: TRUTH.insert.type, context: ['教案'], taskId: 'task-ctx-w', kind: 'step', stepIndex: 2, stepTotal: 2,
+    type: TRUTH.insert.type, context: ['思政'], taskId: 'task-ctx-w', kind: 'step', stepIndex: 2, stepTotal: 2,
   })
-  assert.equal(agent.recall('给研学课 PPT 插一页过渡页', { context: ['课件'] }).candidates[0].action, '克隆相邻页再改字')
-  assert.equal(agent.recall('给研学课 PPT 插一页过渡页', { context: ['教案'] }).candidates[0].action, '直接改写原页文案')
+  assert.equal(agent.recall('给研学课 PPT 插一页过渡页', { context: ['研学课'] }).candidates[0].action, '克隆相邻页再改字')
+  assert.equal(agent.recall('给研学课 PPT 插一页过渡页', { context: ['思政'] }).candidates[0].action, '直接改写原页文案')
 })
 
 check('提取即强化：主动提取累加 retrievals，不改排序', () => {
