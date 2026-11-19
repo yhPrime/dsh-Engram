@@ -8,7 +8,7 @@
 core.js     纯核心导出（kernel/retrieval/cluster/store/skills/tools），零 DSH 依赖
 engine.js   createEngine({ dataDir })：record/recall/feedback/consolidate/listSkills/validate/snapshot/hint
 settings.js 自己的数据位置：$DSH_HOME/engram/settings.json（currentRoot）+ 环境变量/默认目录
-tools.js    五个工具：exp_record / exp_recall / exp_feedback / exp_consolidate / exp_type
+tools.js    八个工具：exp_record / exp_recall / exp_feedback / exp_consolidate / exp_skill_attach / exp_type / exp_family / exp_object
 skills.js   技能沉淀（SKILL.md + skill.json，.exp/skills 独立 git）
 plugin.js   DSH 插件入口：注册工具 + 每轮提示段
 index.js    库入口：只导出 engine/tools/settings，不含 Provider
@@ -55,8 +55,10 @@ engine.snapshot()                              // { store, file, exists, bytes, 
 
 ```
 <dataDir>/
-  exp-lib.json          经验库（版本、类型、经验条目）
+  manifest.json         索引（types/clusters/buckets/pending/stats）
+  library/<族>~<hash>.jsonl  经验分片（family-flat：一族一文件）
   skills/<slug>/        SKILL.md + skill.json（技能，.exp 根独立 git）
+  objects.jsonl         对象链（可选；不存在即没有对象）
   .locks/               并发锁（不进提交）
   usage.jsonl           工具调用审计
 ```
@@ -64,7 +66,7 @@ engine.snapshot()                              // { store, file, exists, bytes, 
 ## 工具
 
 - `exp_record`：记做法与结果（支持任务/步骤、预期、情境、技能关联、障碍）
-- `exp_recall`：按意图召回（簇路由 + JitRL；高确定技能只返回技能）
+- `exp_recall`：按意图召回经验（簇路由 + JitRL）。技能**不再参与意图匹配**——按 `{skill}` 点名取正文、按 `{group}` 列组内名字、按 `{family}` 只读单个族分片
 - `exp_feedback`：用后反馈（经验 id 或 `skill:<slug>`）
 - `exp_consolidate`：同族 ≥3 且正负对照 → 沉淀技能
 - `exp_type`：类型管理
@@ -79,7 +81,11 @@ node tools/eval-routing.mjs
 
 ## 版本
 
-- 0.32.0：从 `dsh-exp-lib-provider` 改名 `dsh-engram`；
+- **0.37.0**：技能从「排序找」改成「索引点」——`exp_recall({intent})` 不再返回技能；`{group}` 按技能树顶层目录列名字；`{family}` 按动作族读分片（只读一个文件，不扫全库）；提示段改 L0 组计数 + E0 族目录；`listSkillsCached` 按 skills 树 mtime 失效；object 面及 15 条内建种子词物理删除（标签只剩 action/topic/quality）。
+- 0.36.0：UI 外壳重构 + 关系图族骨架连线；
+- 0.35.0：对象链（`objects.jsonl`）+ 动作族注册表；
+- 0.34.0：记录门槛与具体族名；
 - 0.33.0：**去 Provider**——删除 `provider.js`、index 不再导出 Provider；新增 `settings.js`（currentRoot/ENGRAM_DATA_DIR）；工具/插件/审计统一自有数据根；
+- 0.32.0：从 `dsh-exp-lib-provider` 改名 `dsh-engram`；
 - 旧数据（`.exp/exp-lib.json` + `skills/`）直接可读，不需要迁移。
 
