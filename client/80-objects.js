@@ -28,7 +28,7 @@
           h('div', { style: { display: 'flex', gap: 8, alignItems: 'baseline', padding: '3px 0' } },
             h('span', { className: 'eng-mono eng-muted', style: { flex: '0 0 auto' } }, depth === 0 ? `${key.split('-').pop()}` : '·'),
             h('span', { className: 'eng-row-intent' },
-              typeof props.onOpenFamily === 'function'
+              typeof props.onOpenFamily === 'function' && step.family !== '(族已删除)'
                 ? h('button', { type: 'button', className: 'eng-subnav-item', onClick: () => props.onOpenFamily(step.family) }, step.family || '未命名族')
                 : (step.family || '未命名族')),
             failed ? h(Badge, { tone: 'bad' }, '失败') : null,

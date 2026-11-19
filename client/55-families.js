@@ -173,7 +173,9 @@
         h('div', { className: 'eng-card eng-scroll', style: { padding: 0 } },
           h('table', { className: 'eng-table' },
             h('thead', null, h('tr', null, h('th', null, '族'), h('th', null, '条数'), h('th', null, '族代表'), h('th', null, '最近使用'), h('th', null, '对象链'))),
-            h('tbody', null, familyRows))),
+            h('tbody', null, familyRows.length === 0
+              ? h('tr', null, h('td', { colSpan: 5 }, h(Empty, null, '还没有族：记录经验时填「族」（记录页），不填会落「未分族」。')))
+              : familyRows))),
         h('div', { style: { marginTop: 14 } },
           h('button', {
             type: 'button',
