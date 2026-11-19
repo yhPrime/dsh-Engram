@@ -6610,7 +6610,6 @@ window.__ModuleLoader__.load({
       Skills,
       Recall,
       Record,
-      Types,
       Usage,
       Cold,
       pickAccent,
