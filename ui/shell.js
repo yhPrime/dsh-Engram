@@ -1152,6 +1152,38 @@ export async function handleRequest(req, res, source, deps = {}) {
       const families = [...flatFamilies.values()].sort((left, right) => (right.count - left.count) || (left.family < right.family ? -1 : 1))
       return json(res, 200, { ok: true, data: { types: data, families, unfiled, unfiledRows } })
     }
+    if (route === '/objects') {
+      if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
+      // 对象链（0.35）：只读视图。写入口仍是 exp_object 工具，控制台不做第二套写路径。
+      const read = readOf(active)
+      const dataDir = String(read.dataDir || '').trim()
+      if (active.mode !== 'live' || dataDir === '') {
+        return json(res, 200, { ok: true, data: { available: false, total: 0, objects: [] } })
+      }
+      try {
+        const objectsModule = await import('../kernel/objects.js')
+        const registryModule = await import('../kernel/family-registry.js')
+        const list = objectsModule.readObjects(dataDir)
+        const registry = registryModule.readFamilyRegistry(dataDir)
+        return json(res, 200, {
+          ok: true,
+          data: {
+            available: true,
+            total: list.length,
+            objects: list.map((obj) => ({
+              ...objectsModule.objectView(obj, registry),
+              hints: objectsModule.promotionHints(obj),
+            })),
+          },
+        })
+      } catch (error) {
+        // 0.35 内核未就位时不要把整页打崩：给空视图 + 原因。
+        return json(res, 200, {
+          ok: true,
+          data: { available: false, total: 0, objects: [], error: String((error && error.message) || error) },
+        })
+      }
+    }
     if (route === '/families/backfill') {
       if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
       const body = await readBody(req)
