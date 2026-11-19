@@ -260,6 +260,7 @@ window.__ModuleLoader__.load({
 .eng-table th { padding: 8px 8px; text-align: left; font-size: var(--eng-fs-micro); font-weight: 600; letter-spacing: .05em; color: var(--dsw-alias-label-secondary); border-bottom: 1px solid var(--dsw-alias-border-l1); }
 .eng-table td { padding: 8px 8px; border-bottom: 1px solid var(--dsw-alias-border-l1); vertical-align: top; }
 .eng-table tr:last-child td { border-bottom: 0; }
+.eng-table tbody tr:nth-child(even) { background: var(--eng-zebra); }
 .eng-scroll .eng-table thead th { position: sticky; top: 0; z-index: 1; background: var(--dsw-alias-bg-layer-1); }
 .eng-tip { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 4px; border-radius: 50%; border: 1px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-micro); font-weight: 600; line-height: 1; cursor: help; vertical-align: middle; }
 .eng-tip:hover, .eng-tip:focus-visible { color: var(--eng-accent-text); border-color: var(--eng-accent); outline: none; }
@@ -3230,7 +3231,9 @@ window.__ModuleLoader__.load({
         h('div', { className: 'eng-card eng-scroll', style: { padding: 0 } },
           h('table', { className: 'eng-table' },
             h('thead', null, h('tr', null, h('th', null, '族'), h('th', null, '条数'), h('th', null, '族代表'), h('th', null, '最近使用'), h('th', null, '对象链'))),
-            h('tbody', null, familyRows))),
+            h('tbody', null, familyRows.length === 0
+              ? h('tr', null, h('td', { colSpan: 5 }, h(Empty, null, '还没有族：记录经验时填「族」（记录页），不填会落「未分族」。')))
+              : familyRows))),
         h('div', { style: { marginTop: 14 } },
           h('button', {
             type: 'button',
