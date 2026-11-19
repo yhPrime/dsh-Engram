@@ -160,6 +160,12 @@ window.__ModuleLoader__.load({
 .eng-modal-warn { margin: 12px 0 12px; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); font-size: var(--eng-fs-sm); line-height: 1.65; color: var(--dsw-alias-label-secondary); }
 .eng-modal-warn b { color: var(--dsw-alias-label-primary); font-weight: 620; }
 .eng-modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+/* 原生 dialog：焦点/遮罩/Esc 交给平台；只做外观与滚动隔离 */
+.eng-dialog { padding: 0; border: 0; background: transparent; max-width: min(660px, calc(100vw - 32px)); }
+.eng-dialog:modal { overscroll-behavior: contain; }
+.eng-dialog::backdrop { background: rgba(0, 0, 0, .32); overscroll-behavior: contain; }
+/* 原生 progress：覆盖率条，accent-color 足够，不覆盖 UA 结构 */
+.eng-progress { width: 100%; height: 6px; accent-color: var(--eng-accent); }
 /* P3 命令面板 / 快捷键表 / Toast / 页面入场 */
 .eng-palette { width: min(560px, 100%); max-height: min(620px, 84vh); display: flex; flex-direction: column; gap: var(--eng-s-2); }
 .eng-palette-input { height: 36px; font-size: var(--eng-fs-body); }
@@ -3071,8 +3077,17 @@ window.__ModuleLoader__.load({
       const [confirming, setConfirming] = useState(false)
       const [notice, setNotice] = useState('')
       const [busy, setBusy] = useState(false)
-      const modalRef = useRef(null)
-      useModalFocus(modalRef, () => setConfirming(false), confirming)
+      const dialogRef = useRef(null)
+      // 原生 dialog 管焦点/Esc/遮罩；这里只负责开关与回执。
+      useEffect(() => {
+        const dialog = dialogRef.current
+        if (!dialog) return
+        if (confirming && !dialog.open) {
+          try { dialog.showModal() } catch { dialog.setAttribute('open', '') }
+        } else if (!confirming && dialog.open) {
+          dialog.close()
+        }
+      }, [confirming])
       const types = data.data ? data.data.types || [] : []
       const unfiled = data.data ? Number(data.data.unfiled) || 0 : 0
       const current = types.find((type) => type.typeId === selected) || types[0] || null
@@ -3126,13 +3141,18 @@ window.__ModuleLoader__.load({
         previewRows.length === 0
           ? h('div', { className: 'eng-muted' }, '没有可补的未分族行（能从动作标签推导的会在规则里自动补）。')
           : h('div', { className: 'eng-mono', style: { fontSize: 12, lineHeight: 1.8 } }, previewRows.map((change) => h('div', { key: change.id }, change.id + ' → ' + change.to))))
-      const confirmModal = confirming ? h('div', { className: 'eng-modal-mask', role: 'dialog', 'aria-modal': 'true', 'aria-label': '确认补族' },
-        h('div', { className: 'eng-modal', ref: modalRef },
-          h('h3', { className: 'eng-modal-title' }, '确认执行补族？'),
+      const confirmModal = h('dialog', {
+        ref: dialogRef,
+        className: 'eng-dialog',
+        'aria-labelledby': 'eng-backfill-title',
+        onClose: () => setConfirming(false),
+      },
+        h('div', { className: 'eng-modal' },
+          h('h3', { id: 'eng-backfill-title', className: 'eng-modal-title' }, '确认执行补族？'),
           h('div', { className: 'eng-muted', style: { marginBottom: 12 } }, '将把 ' + (preview ? preview.filled : 0) + ' 条未分族行写入 family 字段（只改族归属，不改内容/评分）。'),
           h('div', { className: 'eng-modal-actions' },
-            h(Button, { small: true, onClick: () => setConfirming(false) }, '取消'),
-            h(Button, { small: true, kind: 'primary', disabled: busy, onClick: () => runBackfill(false) }, busy ? '执行中…' : '确认执行')))) : null
+            h(Button, { small: true, onClick: () => { setConfirming(false); if (dialogRef.current && dialogRef.current.open) dialogRef.current.close() } }, '取消'),
+            h(Button, { small: true, kind: 'primary', disabled: busy, onClick: () => runBackfill(false) }, busy ? '执行中…' : '确认执行'))))
       return h('div', { className: 'eng-fill' },
         data.error ? h(Banner, { bad: true }, data.error) : null,
         notice ? h(Banner, null, notice) : null,
@@ -3156,11 +3176,13 @@ window.__ModuleLoader__.load({
       const total = data.data ? Number(data.data.total) || 0 : 0
       const labels = { object: '对象', action: '动作', topic: '主题', quality: '质量' }
       const hasAny = ['object', 'action', 'topic', 'quality'].some((facet) => (facets[facet] || []).some((group) => (group.children || []).length > 0))
-      const childOf = (child) => h('div', { key: child.name, style: { display: 'grid', gridTemplateColumns: 'minmax(80px, 160px) minmax(0, 1fr) 56px', gap: 8, alignItems: 'center', marginBottom: 2 } },
-        h('span', { className: 'eng-row-intent', title: child.name }, child.name, child.core ? h('span', { className: 'eng-muted' }, ' · core') : null),
-        h('div', { className: 'eng-dist-track', role: 'progressbar', 'aria-valuenow': Math.round((child.coverage || 0) * 100), 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': child.name + ' 覆盖率' },
-          h('div', { className: 'eng-dist-fill', style: { width: Math.round((child.coverage || 0) * 100) + '%' } })),
-        h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, Math.round((child.coverage || 0) * 100) + '%'))
+      const childOf = (child) => {
+        const percent = Math.round((child.coverage || 0) * 100)
+        return h('div', { key: child.name, style: { display: 'grid', gridTemplateColumns: 'minmax(80px, 160px) minmax(0, 1fr) 56px', gap: 8, alignItems: 'center', marginBottom: 2 } },
+          h('span', { className: 'eng-row-intent', title: child.name }, child.name, child.core ? h('span', { className: 'eng-muted' }, ' · core') : null),
+          h('progress', { className: 'eng-progress', max: 100, value: percent, 'aria-label': child.name + ' 覆盖率' }),
+          h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, percent + '%'))
+      }
       const groupOf = (group) => h('div', { key: group.parent, style: { marginBottom: 10 } },
         h('div', { className: 'eng-strong', style: { fontSize: 12, marginBottom: 4 } }, group.parent),
         (group.children || []).map(childOf))

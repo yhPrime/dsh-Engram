@@ -15,7 +15,7 @@ import { buildState } from '../shell.js'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, '..')
 const source = fs.readFileSync(path.join(root, '..', 'client.js'), 'utf8')
-const TABS = ['overview', 'graph', 'experiences', 'recall', 'record', 'skills', 'types', 'usage', 'settings']
+const TABS = ['overview', 'graph', 'experiences', 'families', 'tags', 'recall', 'record', 'skills', 'types', 'cold', 'usage', 'settings']
 
 let passed = 0
 let failed = 0
