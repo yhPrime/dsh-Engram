@@ -33,8 +33,8 @@ check('tagTree：覆盖率按可见行计、核心词 0 次也在树上、自由
   assert.ok(delivery && delivery.children.some((child) => child.name === '推送' && child.count === 2))
   const validation = action.find((group) => group.parent === '校验')
   assert.ok(validation.children.some((child) => child.name === '校验' && child.coverage === 0.4))
-  const object = tree.facets.object
-  assert.ok(object.length >= 1)
+  // 0.32：对象面退出标签体系，树里不再有 object 分区。
+  assert.equal(tree.facets.object, undefined)
   assert.ok(tree.facets.action.some((group) => group.children.some((child) => child.name === '编写')))
 })
 
