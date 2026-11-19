@@ -87,7 +87,7 @@ const panel = loadPanel()
 check('空数据渲染：不抛错，带品牌名与导航', () => {
   const tree = panel()
   const text = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  for (const label of ['经验库', '概览', '经验', '检索', '记录', '技能', '类型', '使用记录', '设置']) {
+  for (const label of ['经验库', '概览', '经验', '分类·族', '检索', '记录', '技能', '使用记录', '设置']) {
     assert.ok(text.includes(label), `缺少 ${label}`)
   }
 })

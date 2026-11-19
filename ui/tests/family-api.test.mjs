@@ -56,7 +56,7 @@ await check('POST /families/backfill：mock 强制 dryRun，返回 changes 结�
 
 await check('GET /state.storage：分族字段形状', async () => {
   const state = buildState(createMockSource())
-  assert.equal(state.storage.layout, 'family')
+  assert.equal(state.storage.layout, 'family-flat')
   assert.equal(typeof state.storage.typeDirs, 'number')
   assert.equal(typeof state.storage.familyFiles, 'number')
   assert.equal(typeof state.storage.familyBytes, 'number')

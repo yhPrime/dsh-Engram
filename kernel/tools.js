@@ -59,7 +59,7 @@ import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './setting
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet } from './tag-registry.js'
-import { hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
+import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
 
 const OUTPUT_SCHEMA = { type: 'object', additionalProperties: true }
 // 试用技能的门槛：略高于正式匹配下限，避免把不相关技能当试用塞给模型
@@ -1665,6 +1665,81 @@ export function buildTools(defineTool, config = {}) {
     },
   })
 
+  const familyTool = defineTool({
+    name: 'exp_family',
+    description: '管理动作族（0.33）：list 列出真实存在的族 / create 校验并登记新族（首次写入时落盘）/ rename 改名 / merge 合并 / assign 把经验指派到族 / delete 仅允许空族。族名 1–12 字短名词，对象面标签不能当族名。',
+    parameters: {
+      action: { type: 'string', enum: ['list', 'create', 'rename', 'merge', 'assign', 'delete'], required: true, description: '要执行的动作。' },
+      family: { type: 'string', description: 'create 的族名；rename/delete 的旧族名；assign 的目标族名。' },
+      newName: { type: 'string', description: 'rename 的新族名；merge 的目标族名。' },
+      names: { type: 'array', description: 'merge 的来源族名列表。' },
+      ids: { type: 'array', description: 'assign 的经验 id 列表（与 sourceId 二选一）。' },
+      sourceId: { type: 'string', description: 'assign 时按 sourceId 批量指派。' },
+    },
+    output: { schema: OUTPUT_SCHEMA, render: renderJson },
+    execute(args = {}) {
+      const dataDir = dataDirOf()
+      return withStoreLock(dataDir, () => {
+        const store = readStore(dataDir)
+        const action = String(args.action || '').trim()
+        const checkName = (raw) => {
+          const name = String(raw === undefined || raw === null ? '' : raw).trim()
+          if (name === '') throw new Error('族名不能为空')
+          if ([...name].length > 12) throw new Error('族名最多 12 字')
+          if (facetOf(name) === 'object') throw new Error('对象面标签不能当族名（对象不参与标签/分族）')
+          if (/[\\/:*?"<>|]/.test(name) || /^\d+\.\d+/.test(name)) throw new Error('族名不能是路径/版本号')
+          return name
+        }
+        const rowsOf = (family) => store.experiences.filter((row) => familyOf(row) === family)
+        if (action === 'list') {
+          const counts = new Map()
+          for (const row of store.experiences) {
+            const family = familyOf(row)
+            counts.set(family, (counts.get(family) || 0) + 1)
+          }
+          return { families: [...counts.entries()].map(([family, count]) => ({ family, count })).sort((a, b) => b.count - a.count) }
+        }
+        if (action === 'create') {
+          const family = checkName(args.family)
+          const exists = store.experiences.some((row) => familyOf(row) === family)
+          return { family, created: !exists, materialized: false, note: exists ? '族已存在' : '已登记；首次 exp_record.family 写入时落盘' }
+        }
+        if (action === 'rename' || action === 'merge') {
+          const target = checkName(action === 'rename' ? args.newName : (args.newName || args.family))
+          const sources = action === 'rename' ? [String(args.family || '').trim()] : (Array.isArray(args.names) ? args.names.map((name) => String(name).trim()) : [])
+          if (sources.length === 0 || sources.some((name) => name === '')) throw new Error('需要来源族名')
+          let changed = 0
+          for (const row of store.experiences) {
+            if (sources.includes(familyOf(row))) { row.family = target; row.actionFamily = target; changed += 1 }
+          }
+          if (changed > 0) writeStore(dataDir, store)
+          return { action, target, sources, changed }
+        }
+        if (action === 'assign') {
+          const target = checkName(args.family)
+          const ids = new Set(Array.isArray(args.ids) ? args.ids.map(String) : [])
+          const sourceId = String(args.sourceId || '')
+          let changed = 0
+          for (const row of store.experiences) {
+            if ((ids.size > 0 && ids.has(String(row.id))) || (sourceId !== '' && String(row.sourceId || '') === sourceId)) {
+              row.family = target; row.actionFamily = target; changed += 1
+            }
+          }
+          if (changed === 0) throw new Error('没有匹配的经验可指派')
+          writeStore(dataDir, store)
+          return { action, target, changed }
+        }
+        if (action === 'delete') {
+          const family = checkName(args.family)
+          const rows = rowsOf(family)
+          if (rows.length > 0) throw new Error('族里还有经验，先 exp_family assign 再删除')
+          return { family, deleted: true, note: '空族无需落盘；未分族不可删除' }
+        }
+        throw new Error('未知 action：' + action)
+      })
+    },
+  })
+
   const reviewTool = defineTool({
     name: 'exp_review',
     description: '经验/技能的时效复核：due 列到期/待复核清单（只读）；verify 确认仍有效（刷新 lastVerifiedAt / reviewAfter，清 stale）；stale 标待复核（不删除、不退休）；retire 退休（保留正文与历史，可 revive）；revive 恢复 active（需要 note 说明理由）。只改时效字段，不改 G / outcome / 反馈账本。',
@@ -1807,7 +1882,7 @@ export function buildTools(defineTool, config = {}) {
   // 成功行由各工具自己写（带业务字段）；这里只兜异常。
   // 注意：必须把宿主执行上下文 exec 原样透传（tool.execute(args, exec)），
   // 否则 exp_record/exp_recall 拿不到 agent.session.header.cwd 与 agent.id（B7）。
-  const guarded = [record, recall, feedback, consolidateTool, skillAttachTool, typeTool, reviewTool].map((tool) => ({
+  const guarded = [record, recall, feedback, consolidateTool, skillAttachTool, typeTool, familyTool, reviewTool].map((tool) => ({
     ...tool,
     execute(args = {}, exec) {
       try {

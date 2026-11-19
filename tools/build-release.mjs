@@ -65,6 +65,7 @@ copyFile(path.join(devRoot, 'ui', 'API.md'), path.join(releaseRoot, 'ui', 'API.m
 // 运维工具：安装包里也能直接跑标签迁移（默认 dry-run）
 copyFile(path.join(devRoot, 'tools', 'migrate-tags-v2.mjs'), path.join(releaseRoot, 'tools', 'migrate-tags-v2.mjs'))
 copyFile(path.join(devRoot, 'tools', 'split-actions.mjs'), path.join(releaseRoot, 'tools', 'split-actions.mjs'))
+copyFile(path.join(devRoot, 'tools', 'flatten-types.mjs'), path.join(releaseRoot, 'tools', 'flatten-types.mjs'))
 
 // 清单：沿用开发仓的 exports / dsh 声明，只换版本与发布用字段
 const devPkg = JSON.parse(fs.readFileSync(path.join(devRoot, 'package.json'), 'utf8'))
