@@ -197,6 +197,22 @@ check('坏的单文件库：结构坏（null/数组/types 非数组/id 重复）
   }
 })
 
+check('分片 manifest：类型 id 重复时 snapshot 也报坏库并指向 manifest.json', () => {
+  const dataDir = newDir()
+  fs.mkdirSync(dataDir, { recursive: true })
+  fs.writeFileSync(path.join(dataDir, 'manifest.json'), JSON.stringify({ version: 4, types: [{ id: 't1', name: 'A' }, { id: 't1', name: 'B' }], buckets: [], cold: null, pending: [], recent: [] }), 'utf8')
+  const snap = createEngine({ dataDir }).snapshot()
+  assert.equal(snap.corrupt, true)
+  assert.ok(String(snap.file).endsWith('manifest.json'))
+  assert.ok(String(snap.parseError).includes('类型 id 重复'))
+
+  // 非字符串 id 不参与判重（读路径也只认非空字符串），不能因此假报坏库。
+  const okDir = newDir()
+  fs.mkdirSync(okDir, { recursive: true })
+  fs.writeFileSync(path.join(okDir, 'manifest.json'), JSON.stringify({ version: 4, types: [{ id: 1, name: 'n' }, { id: '1', name: 's' }], buckets: [], cold: null, pending: [], recent: [] }), 'utf8')
+  assert.equal(createEngine({ dataDir: okDir }).snapshot().corrupt, false)
+})
+
 check('storageUsage 已落地时：field 形状与 engine 归一化一致', () => {
   if (typeof shard.storageUsage !== 'function') {
     throw new Error('G7 storageUsage 尚未导出——本项在 P1 尾部落地的下一轮会自动生效（当前用 engine 本地换算，其余断言仍有效）')

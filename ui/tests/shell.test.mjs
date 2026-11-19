@@ -1049,6 +1049,17 @@ await check('坏库：/state 带 storeError，检索态 200+storeError（不再 
   assert.equal(search.status, 200, '坏库检索不能 500')
   assert.equal(search.payload.data.storeError.code, 'store-unreadable')
   assert.equal(search.payload.data.mode, 'unavailable')
+  assert.equal(state.payload.data.totals.visible, 0, '坏库时 totals 不能再按 manifest 缓存报数')
+  assert.equal((state.payload.data.types || []).length, 0, '坏库时类型列表必须清空')
+
+  const dir2 = tempDir()
+  fs.writeFileSync(path.join(dir2, 'manifest.json'), JSON.stringify({ version: 4, types: [{ id: 't1', name: 'A' }, { id: 't1', name: 'B' }], buckets: [], cold: null, pending: [], recent: [] }), 'utf8')
+  const source2 = createLiveSource({ dataDir: dir2 })
+  const state2 = await call(source2, '/state')
+  assert.equal(state2.status, 200)
+  assert.equal(state2.payload.data.storeError.code, 'store-unreadable')
+  assert.ok(String(state2.payload.data.storeError.file).endsWith('manifest.json'))
+  assert.equal(state2.payload.data.totals.visible, 0)
 })
 
 fs.rmSync(testHome, { recursive: true, force: true })
