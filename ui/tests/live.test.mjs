@@ -173,6 +173,15 @@ check('hot()：坏库给 {store, error}，不再静默当空库', () => {
   assert.ok(String(hot.error.file).endsWith('exp-lib.json'), `error.file 应指向真正坏掉的老库文件：${hot.error.file}`)
 })
 
+check('hot()：坏 manifest.json 时 error.file 指向 manifest.json（不是不存在的 exp-lib.json）', () => {
+  const dataDir = newDataDir()
+  fs.mkdirSync(dataDir, { recursive: true })
+  fs.writeFileSync(path.join(dataDir, 'manifest.json'), '{ 坏', 'utf8')
+  const hot = createLiveSource({ dataDir }).hot()
+  assert.equal(hot.error.code, 'store-unreadable')
+  assert.ok(String(hot.error.file).endsWith('manifest.json'), `error.file 应指向 manifest.json：${hot.error.file}`)
+})
+
 check('coldRows：分页/检索/年份；无冷档返回空结构', () => {
   const dataDir = newDataDir()
   const engine = createEngine({ dataDir })

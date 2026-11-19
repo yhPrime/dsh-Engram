@@ -112,7 +112,10 @@ export function rankByTags(store, intent, options = {}) {
       queryTags,
       top: [],
       total: 0,
-      note: '意图里没有命中动作/主题/对象标签，标签影子排序为空（只影响影子，不影响默认召回）。',
+      // 纯对象意图：object 面权重为 0，不能既说「命中了对象标签」又说「没命中标签」。
+      note: Object.values(queryTags).some((list) => list.length > 0)
+        ? '只命中了不计权重的对象标签，加权查询为空（只影响影子，不影响默认召回）。'
+        : '意图里没有命中动作/主题/对象标签，标签影子排序为空（只影响影子，不影响默认召回）。',
     }
   }
   const rows = visibleExperiences(store)

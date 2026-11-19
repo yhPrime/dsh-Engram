@@ -33,7 +33,12 @@ function stripModuleHeader(buffer, file) {
 
 function readManifest() {
   if (!fs.existsSync(MANIFEST_PATH)) throw new Error(`找不到 ${path.relative(ROOT, MANIFEST_PATH)}`)
-  const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'))
+  let manifest = null
+  try {
+    manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'))
+  } catch (error) {
+    throw new Error(`manifest 解析失败：${path.relative(ROOT, MANIFEST_PATH)}：${error && error.message ? error.message : error}`)
+  }
   if (!Array.isArray(manifest.modules) || manifest.modules.length === 0) {
     throw new Error('manifest.modules 为空')
   }
@@ -158,7 +163,7 @@ function main(argv) {
 try {
   process.exitCode = main(process.argv.slice(2))
 } catch (error) {
-  // 源片缺失/清单损坏这类可预期错误只打一行，不甩栈（--stack 时才需要栈）。
+  // 源片缺失/清单损坏这类可预期错误只打一行，不甩栈。
   console.error(`构建失败：${error && error.message ? error.message : error}`)
   process.exitCode = 1
 }

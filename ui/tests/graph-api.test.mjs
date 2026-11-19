@@ -122,6 +122,9 @@ const degreeOf = (edges, id) => edges.filter((edge) => edge.source === id || edg
 function assertGraphInvariants(data) {
   const ids = new Set(data.nodes.map((node) => node.id))
   assert.equal(ids.size, data.nodes.length, '节点 id 重复')
+  // 同向同 kind 的边不许重复（root→skill 的根边 + derived 根边曾重复过一次）。
+  const edgeKeys = new Set(data.edges.map((edge) => `${edge.source}|${edge.target}|${edge.kind}`))
+  assert.equal(edgeKeys.size, data.edges.length, '存在同向重复边')
   for (const edge of data.edges) {
     assert.ok(ids.has(edge.source), `悬空边 source：${edge.source}`)
     assert.ok(ids.has(edge.target), `悬空边 target：${edge.target}`)

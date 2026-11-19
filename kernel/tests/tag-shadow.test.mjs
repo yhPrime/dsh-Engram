@@ -113,6 +113,7 @@ check('rankByTags：纯对象意图不产出「全 0 分」的假排序', () => 
   const ranked = rankByTags(store, 'PPT 文件')
   assert.deepEqual(ranked.top, [], '没有权重 > 0 的面命中时应返回空视图')
   assert.equal(ranked.total, 0)
+  assert.ok(String(ranked.note).includes('对象标签'), '提示应说明只命中了不计权重的对象标签')
 })
 
 check('rankByTags：类型完全不参与（换类型不改变 tagTop 顺序）', () => {
