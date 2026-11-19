@@ -56,7 +56,7 @@ import { pendingBrief } from './brief.js'
 import { summarizeUserEdits } from './artifact-diff.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
-import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillRuntimeOf, updateSkillMeta } from './skills.js'
+import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
@@ -829,6 +829,7 @@ export function buildTools(defineTool, config = {}) {
     parameters: {
       intent: { type: 'string', description: '当前任务意图。写「对象+任务+关键约束」（如「给研学课 PPT 插一页（深蓝色调）」）；只写「再来一页」这种省略句会因相似度不足召回不到。用 skill 直接取技能时可省略。' },
       skill: { type: 'string', description: '可选：直接取这个技能（slug 或 id；可带 skill: 前缀，也可原样用目录条目名 engram:<slug>，两种前缀都剥）。给了就跳过检索，按本会话三态决定给全文还是复用回执；找不到返回 no-such-skill，不退回普通召回。' },
+      group: { type: 'string', description: '可选：按技能组取名字（组名 = skills/ 顶层目录名，如「动画」「ai-base-tools」；根下独立技能组名「未分组」）。返回组内技能名 + 一句话描述，不含正文；组不存在明确报错。' },
       load: { type: 'boolean', description: '可选：true 时强制给全文（忽略复用态）。配合 skill 做「对不上锚点/压缩后重取」。' },
       limit: { type: 'number', description: '返回几条候选做法，默认 3；显式给就按给的值（≤8，簇内也不截到 4）。改稿/纠错要看「上次那条」时给 5~6。' },
       cluster: { type: 'string', description: '可选：直接指定簇（类型名或 id），跳过路由。' },
@@ -953,6 +954,42 @@ export function buildTools(defineTool, config = {}) {
           }, usageOptions)
           return payload
         })
+      }
+      // 0.37 P2：按组取名字（L1）。只给名字与一句话，不给正文；正文走 {skill}。
+      const explicitGroup = args.group === undefined || args.group === null ? '' : String(args.group).trim()
+      if (explicitGroup !== '') {
+        const grouped = skillGroupsOf(listSkillsCached(dataDir, { onlyLocal: true }))
+        const wanted = explicitGroup.toLowerCase()
+        const pickedGroup = explicitGroup === '未分组' || wanted === 'ungrouped'
+          ? { name: '未分组', skills: grouped.ungrouped }
+          : (grouped.groups.find((item) => item.name === explicitGroup)
+            || grouped.groups.find((item) => item.name.toLowerCase() === wanted)
+            || null)
+        if (pickedGroup === null) {
+          const names = [...grouped.groups.map((item) => item.name), '未分组'].join('、')
+          throw new Error(`没有这个技能组：${explicitGroup}（现有：${names}）`)
+        }
+        const rows = pickedGroup.skills.map((skill) => ({
+          name: String(skill.slug || skill.id || ''),
+          description: String(skill.description || '').replace(/\s+/gu, ' ').trim().slice(0, 80),
+        }))
+        const payload = {
+          mode: 'skill-group',
+          group: pickedGroup.name,
+          count: rows.length,
+          skills: rows,
+          note: '组内技能名与一句话描述（不含正文）。要用哪个就 exp_recall({skill:"<name>"}) 取正文。',
+        }
+        logUsage(dataDir, {
+          tool: 'exp_recall',
+          intent: String(args.intent || ''),
+          mode: 'skill-group',
+          group: pickedGroup.name,
+          skills: rows.length,
+          hit: rows.length > 0,
+          chars: measure(payload),
+        }, usageOptions)
+        return payload
       }
       if (String(args.intent || '').trim() === '') {
         throw new Error('exp_recall 需要 intent（或用 skill 直接取某个技能）')
