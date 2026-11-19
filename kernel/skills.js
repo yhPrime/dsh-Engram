@@ -897,6 +897,7 @@ export function registerSkillGlobally(dataDir, slug, options = {}) {
   }
   skill.meta.globalRegistered = { path: target, at: new Date().toISOString(), mode }
   commitMeta(dataDir, path.join(skill.dir, META_FILENAME), skill.meta, `skill(${id}): register globally`)
+  clearSkillsHintCache(dataDir)
   return { slug: id, id, leaf, targetDir: target, mode, registered: true }
 }
 
@@ -935,6 +936,7 @@ export function unregisterSkillFromDsh(dataDir, slug) {
   }
   delete skill.meta.globalRegistered
   commitMeta(dataDir, path.join(skill.dir, META_FILENAME), skill.meta, `skill(${id}): unregister globally`)
+  clearSkillsHintCache(dataDir)
   return { slug: id, id, leaf, targetDir: target, removed, registered: false }
 }
 
@@ -975,6 +977,7 @@ export function updateSkillMeta(dataDir, slug, patch = {}) {
   if (patch.retired_at !== undefined) meta.retired_at = normalizeIsoDate(patch.retired_at)
   if (patch.retired_reason !== undefined) meta.retired_reason = patch.retired_reason === null ? null : String(patch.retired_reason || '').slice(0, 120)
   const committed = commitMeta(dataDir, path.join(skill.dir, META_FILENAME), meta, `skill(${slug}): meta`)
+  clearSkillsHintCache(dataDir)
   return {
     slug,
     typeName: meta.typeName,
@@ -1000,6 +1003,7 @@ export function forgetSkill(dataDir, slug) {
   if (pathIsLink(skill.dir)) throw new Error(`拒绝删除链接：${slug}`)
   fs.rmSync(skill.dir, { recursive: true, force: true })
   const committed = commitSkills(dataDir, `skill(${skill.id}): forget`)
+  clearSkillsHintCache(dataDir)
   return { slug: skill.id, id: skill.id, deleted: true, unregistered, commit: committed }
 }
 
@@ -1150,6 +1154,7 @@ export function forgetSkillTree(dataDir, nodePath, options = {}) {
   if (pathIsLink(dir)) throw new Error(`拒绝删除链接：${id}`)
   fs.rmSync(dir, { recursive: true, force: true })
   const committed = commitSkills(dataDir, `skill(${id}): forget subtree (${members.length})`)
+  clearSkillsHintCache(dataDir)
   return { action: 'forget', path: id, deleted: true, total: members.length, unregistered, failed, commit: committed }
 }
 
@@ -1397,6 +1402,8 @@ export function createSkill(dataDir, draft) {
   const id = assertSafeRelPath(draft.id || draft.slug || slugify(draft.name))
   const locked = withSkillLock(dataDir, id, () => createSkillUnlocked(dataDir, { ...draft, id }))
   if (locked.busy === true) throw new Error(`技能正在被另一个进程写入：${id}`)
+  // 0.37 P0：写路径主动失效，导入/新建后当次可见（目录签名只覆盖到顶层，深层写入靠这一句）。
+  clearSkillsHintCache(dataDir)
   return locked.value
 }
 

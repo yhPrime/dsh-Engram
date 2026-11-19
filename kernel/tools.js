@@ -957,11 +957,15 @@ export function buildTools(defineTool, config = {}) {
       if (explicitGroup !== '') {
         const grouped = skillGroupsOf(listSkillsCached(dataDir, { onlyLocal: true }))
         const wanted = explicitGroup.toLowerCase()
-        const pickedGroup = explicitGroup === '未分组' || wanted === 'ungrouped'
-          ? { name: '未分组', skills: grouped.ungrouped }
-          : (grouped.groups.find((item) => item.name === explicitGroup)
-            || grouped.groups.find((item) => item.name.toLowerCase() === wanted)
-            || null)
+        // 真实组优先：「未分组」本身是伪组名，若盘上恰好有同名目录，不能让伪组把它遮住（首轮健壮性抓到）。
+        const realGroup = grouped.groups.find((item) => item.name === explicitGroup)
+          || grouped.groups.find((item) => item.name.toLowerCase() === wanted)
+          || null
+        const pickedGroup = realGroup !== null
+          ? realGroup
+          : (explicitGroup === '未分组' || wanted === 'ungrouped'
+            ? { name: '未分组', skills: grouped.ungrouped }
+            : null)
         if (pickedGroup === null) {
           const names = [...grouped.groups.map((item) => item.name), '未分组'].join('、')
           throw new Error(`没有这个技能组：${explicitGroup}（现有：${names}）`)
@@ -996,21 +1000,39 @@ export function buildTools(defineTool, config = {}) {
         const visibleRows = rows.filter((row) => !row.deleted_at && !row.superseded_by && !row.retired_at)
         const familyLimit = Math.max(1, Math.min(8, Math.trunc(Number(args.limit) || 3)))
         const FAMILY_RANK_THRESHOLD = 8
-        const candidates = visibleRows.length > FAMILY_RANK_THRESHOLD
+        // 两个分支的候选形状必须一致（首轮白盒抓到的缺陷）：都扁平成 {id,intent,action,outcome,G,lastSeenAt}。
+        // rankExperiences 的候选把行字段包在 evidence[0] 里，扁平化时按「顶层优先、evidence 兜底」取。
+        const flatCandidate = (row) => {
+          const source = (Array.isArray(row.evidence) && row.evidence[0]) || {}
+          return {
+            id: row.id || source.id || '',
+            intent: row.intent !== undefined ? row.intent : (source.intent !== undefined ? source.intent : ''),
+            action: row.action !== undefined ? row.action : (source.action !== undefined ? source.action : ''),
+            outcome: row.outcome !== undefined ? row.outcome : source.outcome,
+            G: row.G !== undefined ? row.G : source.G,
+            lastSeenAt: row.lastSeenAt || row.ts || source.lastSeenAt || source.ts || '',
+          }
+        }
+        // 族内 >8 条才排序；没给 intent 时没有相似度可算，退回「最近使用倒序」（首轮黑盒抓到的 note 与行为不符）。
+        const wantRank = visibleRows.length > FAMILY_RANK_THRESHOLD && String(args.intent || '').trim() !== ''
+        const candidates = wantRank
           ? (rankExperiences({ types: manifest !== null ? manifest.types : [], experiences: visibleRows }, String(args.intent || ''), familyLimit).candidates || [])
+            .map(flatCandidate)
           : visibleRows
             .slice()
             .sort((left, right) => String(right.lastSeenAt || right.ts || '').localeCompare(String(left.lastSeenAt || left.ts || '')))
             .slice(0, familyLimit)
-            .map((row) => ({ id: row.id, intent: row.intent, action: row.action, outcome: row.outcome, G: row.G, lastSeenAt: row.lastSeenAt || row.ts || '' }))
+            .map(flatCandidate)
         const payload = {
           mode: 'family',
           family: explicitFamily,
           count: visibleRows.length,
           candidates,
-          note: visibleRows.length > FAMILY_RANK_THRESHOLD
+          note: wantRank
             ? '族内超过 8 条，按相似度排了前几条；要别的做法换 intent 或给 limit。'
-            : '族内不足 8 条，按最近使用倒序直接给，没算相似度。',
+            : (visibleRows.length > FAMILY_RANK_THRESHOLD
+              ? '族内超过 8 条但没给 intent，按最近使用倒序给前几条；要相似度排序请带 intent。'
+              : '族内不足 8 条，按最近使用倒序直接给，没算相似度。'),
         }
         logUsage(dataDir, {
           tool: 'exp_recall',
