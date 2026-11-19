@@ -115,14 +115,14 @@ function overviewOf(tab) {
   return component
 }
 
-check('概览页：存储结构四格 + 总计 + legacy 可删（mock 有数据）', () => {
+check('概览页：分族存储四格（manifest/分类/族文件/冷档）+ 总计（mock 有数据）', () => {
   const Overview = overviewOf('overview')
   assert.equal(typeof Overview, 'function', '应能定位到 Overview 组件')
   const state = buildState(createMockSource())
   assert.ok(state.storage !== null && typeof state.storage === 'object', 'mock 应带 storage')
   assert.equal(state.cold.total, 2, 'mock 应造 2 条冷档')
   const text = JSON.stringify(Overview({ state, onGo: () => {}, onOpen: () => {} }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  for (const label of ['存储结构', 'manifest', '分片', '冷档', 'legacy', '可删', '总计', '个文件', '2 条']) {
+  for (const label of ['存储结构', 'manifest', '分类', '族文件', '冷档', '总计', '个文件', '2 条']) {
     assert.ok(text.includes(label), `缺少「${label}」`)
   }
 })
