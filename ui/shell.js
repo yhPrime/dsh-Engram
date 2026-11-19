@@ -43,7 +43,7 @@ import { classifyExperienceWithSession, localClassifyExperience } from '../kerne
 import { shadowReport } from '../kernel/tag-rank.js'
 import { normalizeContext, readStore, tagCatalog, tagRegistryView, writeStore } from '../kernel/store.js'
 import { validateTagSet } from '../kernel/tag-registry.js'
-import { backfillFamilies, derivedFamilyOf, representativesOf, tagTree, visibleRowsOf } from '../kernel/family-tools.js'
+import { backfillFamilies, derivedFamilyOf, manageFamilies, representativesOf, tagTree, visibleRowsOf } from '../kernel/family-tools.js'
 import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { spawn } from 'node:child_process'
@@ -1123,6 +1123,21 @@ export async function handleRequest(req, res, source, deps = {}) {
       }
       writeStore(dataDir, store)
       return json(res, 200, { ok: true, data: { dryRun: false, ...preview } })
+    }
+    if (route === '/families/manage') {
+      if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
+      const body = await readBody(req)
+      if (body === null || typeof body !== 'object' || String(body.action || '').trim() === '') {
+        return fail(res, 400, 'bad-request', '需要 action（list/create/rename/merge/assign/delete）')
+      }
+      const store = storeOf(active)
+      const outcome = manageFamilies(store, String(body.action || '').trim(), body)
+      if (outcome.changed) {
+        if (active.mode !== 'live') return json(res, 200, { ok: true, data: { ...outcome.result, dryRun: true } })
+        const dataDir = String((readOf(active) || {}).dataDir || '').trim() || resolveEngramDataDir()
+        writeStore(dataDir, store)
+      }
+      return json(res, 200, { ok: true, data: { ...outcome.result, dryRun: false } })
     }
     if (route === '/retrieval-policy') {
       if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
