@@ -15,6 +15,7 @@ import {
   listInsights,
   purgeTombstones,
   rankExperiences,
+  migrateStore,
   readStore,
   resolveDataDir,
   resolveToolDataDir,
@@ -401,6 +402,14 @@ check('显式配置优先：给了 mnemonDataDir 就不去扫 profile', () => {
     fs.rmSync(home, { recursive: true, force: true })
     fs.rmSync(explicitRoot, { recursive: true, force: true })
   }
+})
+
+check('迁移入口：exp-lib.json 内容为 null 时抛结构损坏，不建 manifest', () => {
+  const bad = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-migrate-null-'))
+  fs.writeFileSync(path.join(bad, 'exp-lib.json'), 'null', 'utf8')
+  assert.throws(() => migrateStore(bad), /结构损坏/, 'null 不能被当成没有老库')
+  assert.equal(fs.existsSync(path.join(bad, 'manifest.json')), false, '不能静默写 manifest')
+  fs.rmSync(bad, { recursive: true, force: true })
 })
 
 check('坏单文件库：合法 JSON 但顶层不是对象 / experiences 不是数组都要抛错（不能静默当空库）', () => {

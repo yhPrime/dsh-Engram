@@ -1038,6 +1038,19 @@ await check('P1 运行环境：/settings 落盘三字段，/recall 默认用它�
   assert.ok(shown.payload.data.candidates.some((candidate) => candidate.applicability === 'mismatch'))
 })
 
+await check('坏库：/state 带 storeError，检索态 200+storeError（不再 500）', async () => {
+  const dir = tempDir()
+  fs.writeFileSync(path.join(dir, 'exp-lib.json'), '{"version":1,"types":{}}', 'utf8')
+  const source = createLiveSource({ dataDir: dir })
+  const state = await call(source, '/state')
+  assert.equal(state.status, 200)
+  assert.equal(state.payload.data.storeError.code, 'store-unreadable')
+  const search = await call(source, '/experiences?query=' + encodeURIComponent('课件'))
+  assert.equal(search.status, 200, '坏库检索不能 500')
+  assert.equal(search.payload.data.storeError.code, 'store-unreadable')
+  assert.equal(search.payload.data.mode, 'unavailable')
+})
+
 fs.rmSync(testHome, { recursive: true, force: true })
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)

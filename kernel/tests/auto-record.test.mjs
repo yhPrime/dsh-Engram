@@ -197,6 +197,7 @@ test('isRecordableIntent: 宿主注入的提醒不当意图', () => {
 
 test('autoTagsOf: 对象 + 动作都能从路径与真实命令里认出来', () => {
   const tags = autoTagsOf({
+    dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'exp-autotags-')),
     intent: '把旧版本清掉，发布当前版本',
     process: '跑 cd C:\\ws; git add -A; git commit -m x',
     artifacts: ['C:\\ws\\kernel\\tools.js'],
@@ -251,6 +252,7 @@ test('autoTagsOf：命令正文里的标签字面量不当对象/动作标签（
   // 0.24.0 的原始事故：改回填脚本的命令里带着 `tags: ['课件', '编写']` 字面量，
   // 于是「推送发布安装」被安上了对象「课件」和动作「编写」。
   const tags = autoTagsOf({
+    dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'exp-autotags-')),
     intent: '推送发布安装',
     process: '改 RELEASES.md → 跑 git push origin main',
     artifacts: ['C:\\ws\\RELEASES.md'],
