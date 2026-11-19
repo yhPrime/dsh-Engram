@@ -20,7 +20,9 @@ const rows = [
 check('parentOfTag：动作面分组、其它面以面为父、未登记归其它', () => {
   assert.equal(parentOfTag('提交'), '交付')
   assert.equal(parentOfTag('校验'), '校验')
-  assert.equal(parentOfTag('Word'), 'object')
+  // 0.37：object 面已物理删除，Word 不再是登记词，按未登记归「其它」；主题面用现存词验证。
+  assert.equal(parentOfTag('研学课'), 'topic')
+  assert.equal(parentOfTag('Word'), '其它')
   assert.equal(parentOfTag('未知词'), '其它')
   assert.equal(TAG_PARENT_MAP.推送, '交付')
 })
