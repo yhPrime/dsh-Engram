@@ -185,6 +185,16 @@ check('坏的单文件库：corrupt=true、parseError 非空（不静默当空�
   assert.equal(snap.exists, true)
 })
 
+check('exp-lib.json 是目录（EISDIR）：corrupt=true 且 exists=true，不静默当空库', () => {
+  const dataDir = newDir()
+  fs.mkdirSync(path.join(dataDir, 'exp-lib.json'), { recursive: true })
+  const snap = createEngine({ dataDir }).snapshot()
+  assert.equal(snap.corrupt, true)
+  assert.equal(snap.exists, true)
+  assert.ok(String(snap.file).endsWith('exp-lib.json'))
+  assert.ok(String(snap.parseError).includes('路径被占用'))
+})
+
 check('坏的单文件库：结构坏（null/数组/types 非数组/id 重复）也 corrupt=true 并指向 exp-lib.json', () => {
   for (const [label, body] of [['null', 'null'], ['array', '[]'], ['types-not-array', '{"version":1,"types":{},"experiences":[]}'], ['dup-type-id', '{"version":1,"types":[{"id":"ty_x"},{"id":"ty_x"}],"experiences":[]}']]) {
     const dataDir = newDir()

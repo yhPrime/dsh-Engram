@@ -717,5 +717,10 @@ check('manifest：单包（dsh-engram）同时声明 bundle 与 client、图标�
   }
 })
 
+check('关系图布局：经验云的族键与服务端同口径转义（带 : / % 的族名不跑偏）', () => {
+  const source = fs.readFileSync(new URL('../../client.js', import.meta.url), 'utf8')
+  assert.ok(source.includes('const key = graphFamilyIdOf(node.family)'), '布局族键必须用转义的族 id')
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)

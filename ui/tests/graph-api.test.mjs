@@ -291,30 +291,37 @@ await check('坏桶：summary 也保持 200 + storeError，不假装成空库', 
   }
 })
 
-await check('GET /graph?objects=1：对象层只读、默认关、悬空族不画边', async () => {
+await check('GET /graph?objects=1：对象层只读、默认关、悬空/无经验族不画边、同链去重、缺 id 行不画', async () => {
   const dir = tempDir()
   fs.writeFileSync(path.join(dir, 'exp-lib.json'), JSON.stringify({
     version: 1,
     types: [{ id: 'ty_x', name: '演示' }],
     experiences: [{ id: 'ex_1', intent: '跑测试', action: 'npm test', family: '跑 npm 测试', outcome: 'success', G: 1, ts: '2026-11-19T00:00:00.000Z', lastSeenAt: '2026-11-19T00:00:00.000Z' }],
   }), 'utf8')
-  fs.writeFileSync(path.join(dir, 'families.json'), JSON.stringify({ families: [{ id: 'fm_aaaaaaa', name: '跑 npm 测试', aliases: [] }] }), 'utf8')
-  fs.writeFileSync(path.join(dir, 'objects.jsonl'), JSON.stringify({
+  // fm_bbbbbbb 只在注册表、没有可见经验行；fm_aliased 是 fm_aaaaaaa 的旧 id（别名解析后应去重）。
+  fs.writeFileSync(path.join(dir, 'families.json'), JSON.stringify({
+    families: [
+      { id: 'fm_aaaaaaa', name: '跑 npm 测试', aliases: ['fm_aliased'] },
+      { id: 'fm_bbbbbbb', name: '无经验族', aliases: [] },
+    ],
+  }), 'utf8')
+  const objectLine = (row) => JSON.stringify(row) + '\n'
+  fs.writeFileSync(path.join(dir, 'objects.jsonl'), objectLine({
     id: 'ob_1', object: '改标签系统', at: '2026-11-19T00:00:00.000Z',
     chains: [
-      { at: '2026-11-19T00:00:00.000Z', steps: [{ familyId: 'fm_aaaaaaa' }] },
-      { at: '2026-11-19T01:00:00.000Z', steps: [{ familyId: 'fm_ghost1' }] },
+      { at: '2026-11-19T00:00:00.000Z', steps: [{ familyId: 'fm_aaaaaaa' }, { familyId: 'fm_aliased' }] },
+      { at: '2026-11-19T01:00:00.000Z', steps: [{ familyId: 'fm_bbbbbbb' }, { familyId: 'fm_ghost01' }] },
     ],
-  }) + '\n', 'utf8')
+  }) + objectLine({ object: '缺 id 的脏行', chains: [{ steps: [{ familyId: 'fm_aaaaaaa' }] }] }), 'utf8')
   const source = createLiveSource({ dataDir: dir })
   const plain = (await call(source, '/graph')).payload.data
   assert.equal(plain.nodes.filter((node) => node.kind === 'object').length, 0, '默认不画对象层')
   const on = (await call(source, '/graph?objects=1')).payload.data
-  assert.equal(on.nodes.filter((node) => node.kind === 'object').length, 1)
-  assert.equal(on.nodes.filter((node) => node.kind === 'chain').length, 2)
+  assert.equal(on.nodes.filter((node) => node.kind === 'object').length, 1, '缺 id 脏行不生成对象节点')
+  assert.equal(on.nodes.filter((node) => node.kind === 'chain').length, 2, '缺 id 脏行不生成链节点')
   assert.equal(on.summary.objects, 1)
   assert.ok(on.edges.some((edge) => edge.kind === 'chain' && edge.source === 'object:ob_1'), '对象→链')
-  assert.equal(on.edges.filter((edge) => edge.kind === 'step').length, 1, '悬空族 id 不画边；同链重复族只画一条')
+  assert.equal(on.edges.filter((edge) => edge.kind === 'step').length, 1, '悬空/无经验族不画边；别名与重复族只画一条')
   assertGraphInvariants(on)
 })
 
