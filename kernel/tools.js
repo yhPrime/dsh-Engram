@@ -377,24 +377,36 @@ export function buildTools(defineTool, config = {}) {
         .filter((name, index, list) => list.findIndex((other) => other.toLowerCase() === name.toLowerCase()) === index)
       const rejectedTags = [...ctxCheck.rejected, ...lblCheck.rejected]
       // 0.34 记录门槛（平衡：严谨四条 + 复用）：通用单步成功、纯任务过程不记。
+      // 放行：负面结果、多步（≥3 步或 ≥2 个命令分隔）、用户口径、force；拒记返回
+      // { skipped, reason, suggestion }，不静默丢（计划书 §1）。
       const gateText = String(args.action || '')
       const gateOutcome = String(args.outcome || '').toLowerCase()
-      const gateNegative = ['failed', 'corrected', 'partial', 'aborted'].includes(gateOutcome) || /(失败|报错|被拒|不可用|error|failed|exception|超时|中断)/iu.test(String(args.note || ''))
+      const gateNegative = ['failed', 'corrected', 'partial', 'aborted'].includes(gateOutcome) || /(失败|报错|错误|被拒|不通过|不可用|error|failed|exception|超时|中断)/iu.test(String(args.note || ''))
       const gateSteps = gateText.split(/\s*(?:→|->|=>|；|;|\n|然后|接着)\s*/u).filter((part) => part.trim() !== '')
-      const gateMulti = gateSteps.length >= 3
+      const gateSeparatorCount = (gateText.match(/→|->|=>|；|;|\n|然后|接着/gu) || []).length
+      const gateMulti = gateSteps.length >= 3 || gateSeparatorCount >= 2
       const gateUser = /(用户|口径|以后都|约定|偏好|不要|必须)/u.test(String(args.intent || '') + String(args.note || ''))
-      const gateGeneric = /^\s*(?:git\s+(?:status|add|diff|log|show|pull|fetch)|npm\s+(?:install|i|test)|pnpm\s+install|pwd|ls|dir|cd|cat|get-content|get-childitem)\b/iu.test(gateText) && gateSteps.length < 2 && !gateNegative && !gateUser
+      // 通用单步：整条动作都是「查/看/装/切目录」这类命令（允许「跑/执行/运行/调用」前缀），
+      // 且不是多步。多步命令链（git add; commit; push）按 §1.3 放行，别把真实交付当通用单步拒掉。
+      const gateGenericStep = /^(?:跑|执行|运行|调用|打开)?\s*(?:git\s+(?:status|add|diff|log|show|pull|fetch|rev-parse|branch|remote)|npm\s+(?:install|i|test)|pnpm\s+(?:install|test|add)|yarn\s+install|pwd|ls|dir|cd|cat|get-content|get-childitem|open|echo|test-path|where|which|set-location)\b/iu
+      const gateGeneric = !gateMulti && gateSteps.length > 0 && gateSteps.every((step) => gateGenericStep.test(step))
       const rawFamily = typeof args.family === 'string' ? args.family.trim() : ''
       const normalizedFamily = rawFamily === '' ? '' : normalizeFamilyName(rawFamily)
       const familyGeneric = normalizedFamily !== '' && GENERIC_FAMILY_NAMES.includes(normalizedFamily)
-      if (args.force !== true && !gateNegative && !gateUser && (gateGeneric || familyGeneric || gateText.trim() === '')) {
+      // 空动作没有可记录内容（store 也会拒），force 也不放行；其余门槛 force 可覆盖。
+      if (gateText.trim() === '') {
+        return {
+          skipped: true,
+          reason: '没有可执行动作信息',
+          suggestion: '补一句「动词+对象」的具体动作再记；动作写不出就说明这条还不值得记',
+        }
+      }
+      if (args.force !== true && !gateNegative && !gateUser && (gateGeneric || familyGeneric)) {
         return {
           skipped: true,
           reason: familyGeneric
             ? '族名太泛，不能单独成为动作族'
-            : gateGeneric
-              ? '通用单步操作，模型本来就会，重学成本低'
-              : '没有可执行动作信息',
+            : '通用单步操作，模型本来就会，重学成本低',
           suggestion: familyGeneric ? '改用「动词+对象」，例如 git 推送 / 跑 npm 测试 / 改 React 页面' : '只记失败、非显然、多步或用户口径；确需记录可传 force:true',
         }
       }

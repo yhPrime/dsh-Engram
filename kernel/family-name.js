@@ -1,14 +1,82 @@
 /** 0.34：族名规范化 + 从 action 文本推导具体族（纯函数，可复核）。 */
 
-/** 裸泛词：不能单独当族名。 */
+/**
+ * 裸泛词：不能单独当族名（判据是**规范化之后**的整名）。
+ * 0.34 拍板口径：「执行/操作/处理/其它动作」这类只有动词、没有对象的宽词拒绝；
+ * 0.32 的 16 个宽族名（提交/推送/校验/修复/编写/验收/恢复/注册/沉淀/分类/部署/分析/整理/配置/执行/其它动作）
+ * 同样不能作为新族名——它们正是这次要拆掉的存量宽族。
+ */
 export const GENERIC_FAMILY_NAMES = Object.freeze([
-  '执行', '操作', '处理', '其它动作', '其它', '杂项', '干活', '校验', '验收', '分析', '整理', '编写', '提交', '推送', '注册', '还原', '测试',
+  '执行', '操作', '处理', '其它动作', '其它', '杂项', '干活',
+  '校验', '验收', '分析', '整理', '编写', '提交', '推送', '注册', '还原', '测试',
+  '修复', '恢复', '沉淀', '分类', '部署', '配置',
 ])
 
-/** 机械归一：NFKC、trim、折叠空白、拉丁小写；中文不变。 */
+/** 族名长度上限（码点）：1–12 字短名词。 */
+export const FAMILY_NAME_MAX_CHARS = 12
+
+/**
+ * 同义归一表：命令/工具写法 → 规范中文族名（键必须已经是归一后的形态：小写、单空格）。
+ * 只收**语义唯一**的映射；「推送」「校验」这类裸词不在表里，交给泛词拒绝。
+ */
+export const FAMILY_ALIASES = Object.freeze({
+  'git push': 'git 推送',
+  'git commit': 'git 提交',
+  'git tag': 'git 打标签',
+  'git clone': 'git 克隆',
+  'git status': 'git 查看',
+  'git diff': 'git 查看',
+  'git log': 'git 查看',
+  'git show': 'git 查看',
+  'git add': 'git 操作',
+  'git stash': 'git 操作',
+  'git checkout': 'git 操作',
+  'git switch': 'git 操作',
+  'git merge': 'git 操作',
+  'git rebase': 'git 操作',
+  'git pull': 'git 操作',
+  'git fetch': 'git 操作',
+  'git remote': 'git 操作',
+  'git subtree': '发布构建',
+  'git archive': '发布构建',
+  'npm test': '跑测试',
+  'npm run test': '跑测试',
+  'pnpm test': '跑测试',
+  'yarn test': '跑测试',
+  'node --test': '跑测试',
+  'npm install': '安装依赖',
+  'npm i': '安装依赖',
+  'pnpm install': '安装依赖',
+  'yarn install': '安装依赖',
+  'npm pack': '打包发布',
+  'npm run build': '构建产物',
+  'pnpm build': '构建产物',
+  'yarn build': '构建产物',
+  'dsh plugin': '安装插件',
+  'skills sync': '同步技能',
+})
+
+/**
+ * 机械归一 + 同义归一：NFKC、trim、折叠空白、拉丁小写、中文之间的多余空格去掉；
+ * 最后按别名表折到规范族名。中文本身不变。
+ *
+ * 「只差大小写/空格」必须折成同一个键（0.34 唯一性拍板）：
+ * `跑 测试` / `跑测试` → `跑测试`，`GIT  PUSH` → `git 推送`。
+ */
 export function normalizeFamilyName(raw) {
-  const text = String(raw === undefined || raw === null ? '' : raw).normalize('NFKC').trim()
-  return text.replace(/\s+/gu, ' ').toLowerCase()
+  let text = String(raw === undefined || raw === null ? '' : raw).normalize('NFKC').trim()
+  if (text === '') return ''
+  text = text.replace(/\s+/gu, ' ').toLowerCase()
+  // 中文之间的空格没有语义（「跑 测试」「改 文档」），折掉才能保证族键唯一；
+  // 拉丁词与中文之间的空格保留（git 推送 / 改 react 页面）。
+  text = text.replace(/(?<=[\p{Script=Han}]) +(?=[\p{Script=Han}])/gu, '')
+  return FAMILY_ALIASES[text] || text
+}
+
+/** 规范化后是否是裸泛词（空名不算泛词，由调用方单独报「不能为空」）。 */
+export function isGenericFamilyName(raw) {
+  const name = normalizeFamilyName(raw)
+  return name !== '' && GENERIC_FAMILY_NAMES.includes(name)
 }
 
 /** 由具体动作文本推导族名；认不出返回 ''（由调用方决定未分族/删除）。 */
