@@ -139,8 +139,9 @@ await check('影子关着时只写 tagRankApplied，不写 overlapAt5/tagTop/typ
   assert.ok(Array.isArray(last.shadow.tagRankApplied.queryTags))
 })
 
-await check('内核默认值：routing=on / autoAssign=true / autoRouteMinScore=0.08', () => {
-  assert.equal(ENGINE_CONFIG_DEFAULTS.routing, 'on')
+await check('内核默认值：routing=off（0.30 A/B）/ autoAssign=true / autoRouteMinScore=0.08', () => {
+  // 0.30.0：离线 A/B（tools/eval-policy.mjs，120 条同词金标）routing=off Recall@5 0.75 ≥ on 0.7333，默认切 off。
+  assert.equal(ENGINE_CONFIG_DEFAULTS.routing, 'off')
   assert.equal(ENGINE_CONFIG_DEFAULTS.autoAssign, true)
   assert.equal(ENGINE_CONFIG_DEFAULTS.autoRouteMinScore, 0.08)
   for (const key of ['routing', 'autoAssign', 'autoRouteMinScore']) {
