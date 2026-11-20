@@ -1107,6 +1107,15 @@ export function buildTools(defineTool, config = {}) {
         // rankExperiences 的候选把行字段包在 evidence[0] 里，扁平化时按「顶层优先、evidence 兜底」取。
         const flatCandidate = (row) => {
           const source = (Array.isArray(row.evidence) && row.evidence[0]) || {}
+          // 排序分支的候选字段可能包在 evidence 里；按 id 回原始行兜底，保证 family/context 不丢。
+          const original = row.id ? visibleRows.find((item) => item.id === row.id) : undefined
+          const pick = (key) => {
+            if (row[key] !== undefined) return row[key]
+            if (original !== undefined && original[key] !== undefined) return original[key]
+            return source[key]
+          }
+          const context = pick('context')
+          const family = pick('family')
           return {
             id: row.id || source.id || '',
             intent: row.intent !== undefined ? row.intent : (source.intent !== undefined ? source.intent : ''),
@@ -1114,6 +1123,9 @@ export function buildTools(defineTool, config = {}) {
             outcome: row.outcome !== undefined ? row.outcome : source.outcome,
             G: row.G !== undefined ? row.G : source.G,
             lastSeenAt: row.lastSeenAt || row.ts || source.lastSeenAt || source.ts || '',
+            // 0.38：按族召回要能看出「哪一族、哪个方向」，否则调用方拿不到复用线索。
+            family: family !== undefined && family !== '' ? family : explicitFamily,
+            ...(Array.isArray(context) && context.length > 0 ? { context, tags: context } : {}),
           }
         }
         // 族内 >8 条才排序；没给 intent 时没有相似度可算，退回「最近使用倒序」（首轮黑盒抓到的 note 与行为不符）。
