@@ -64,6 +64,8 @@ copyDir(path.join(devRoot, 'ui', 'locale'), path.join(releaseRoot, 'ui', 'locale
 copyFile(path.join(devRoot, 'ui', 'API.md'), path.join(releaseRoot, 'ui', 'API.md'))
 // 运维工具：安装包里也能直接跑标签迁移（默认 dry-run）
 copyFile(path.join(devRoot, 'tools', 'migrate-tags-v2.mjs'), path.join(releaseRoot, 'tools', 'migrate-tags-v2.mjs'))
+// 运维工具：安装包里可直接跑图性能读数汇总（只读）
+copyFile(path.join(devRoot, 'tools', 'graph-perf-report.mjs'), path.join(releaseRoot, 'tools', 'graph-perf-report.mjs'))
 copyFile(path.join(devRoot, 'tools', 'split-actions.mjs'), path.join(releaseRoot, 'tools', 'split-actions.mjs'))
 copyFile(path.join(devRoot, 'tools', 'flatten-types.mjs'), path.join(releaseRoot, 'tools', 'flatten-types.mjs'))
 
