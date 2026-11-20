@@ -6,7 +6,7 @@ import path from 'node:path'
 
 import { ensureDefaultTypes, readStore } from '../store.js'
 import { familiesFile, readFamilyRegistry, resolveFamilyRef } from '../family-registry.js'
-import { objectsFile, readObjects } from '../objects.js'
+import { buildSteps, objectsFile, readObjects } from '../objects.js'
 import { buildTools } from '../core.js'
 
 let passed = 0
@@ -189,6 +189,37 @@ check('读路径不建文件：没有对象库时 list/show 都不悄悄建 obje
     assert.equal(fs.existsSync(objectsFile(dir)), false)
     assert.equal(fs.existsSync(familiesFile(dir)), false)
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+// —— 0.38：对象步带方向（direction）——
+
+check('buildSteps：不要求方向时旧形状仍可建（向后兼容）', () => {
+  const steps = buildSteps([{ family: '跑 npm 测试', note: 'x' }], () => 'fm_1')
+  assert.deepEqual(steps, [{ familyId: 'fm_1', note: 'x' }])
+})
+
+check('buildSteps：requireDirection 时缺方向抛错', () => {
+  assert.throws(() => buildSteps([{ family: '跑 npm 测试' }], () => 'fm_1', { requireDirection: true, resolveDirection: () => '契约断言' }), /方向标签/u)
+})
+
+check('buildSteps：带方向时经 resolveDirection 规范化落库', () => {
+  const steps = buildSteps([{ family: '写断言', direction: '契约断言' }], () => 'fm_2', {
+    requireDirection: true,
+    resolveDirection: (family, direction) => {
+      assert.equal(family, '写断言')
+      assert.equal(direction, '契约断言')
+      return '契约断言'
+    },
+  })
+  assert.equal(steps[0].direction, '契约断言')
+  assert.equal(steps[0].familyId, 'fm_2')
+})
+
+check('buildSteps：resolveDirection 抛错时冒泡（非法方向不被吞）', () => {
+  assert.throws(() => buildSteps([{ family: '写断言', direction: '随便写' }], () => 'fm_2', {
+    requireDirection: true,
+    resolveDirection: () => { throw new Error('「随便写」不是方向标签') },
+  }), /不是方向标签/u)
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)
