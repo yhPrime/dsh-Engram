@@ -3405,7 +3405,14 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   if (finalSkillLine !== '') lines.push(finalSkillLine)
   if (familyLine !== '') lines.push(familyLine)
   const text = lines.join('\n')
-  return text.length > cap ? text.slice(0, Math.max(0, cap - 1)) : text
+  // 硬 cap 按码元截断，但截断点落在代理对中间时退一格（不劈 emoji，且 .length ≤ cap）。
+  if (text.length <= cap) return text
+  let cut = cap
+  if (cut > 0) {
+    const code = text.charCodeAt(cut - 1)
+    if (code >= 0xd800 && code <= 0xdbff) cut -= 1
+  }
+  return text.slice(0, cut)
 }
 
 /** 旧版完整提示段（hintMode:'full'）：类型目录 + 全量技能目录。 */

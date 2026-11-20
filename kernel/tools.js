@@ -1937,7 +1937,10 @@ export function buildTools(defineTool, config = {}) {
         }
         const { result, changed } = manageFamilies(store, action, managedArgs)
         if (changed) writeStore(dataDir, store)
-        syncCreatedFamilies(dataDir, action, managedArgs, result)
+        // 0.39：只读的 list 不写盘——只有改族动作才同步空族登记表。
+        if (action === 'create' || action === 'rename' || action === 'merge' || action === 'assign' || action === 'delete') {
+          syncCreatedFamilies(dataDir, action, managedArgs, result)
+        }
         if (retiredNote !== '') result.note = result.note ? `${result.note}；${retiredNote}` : retiredNote
         // 族稳定 id 跟着 rename/merge 走：rename 只改 name，merge 把来源 id 记进目标别名。
         const beforeRegistry = JSON.stringify(registry)
@@ -1978,10 +1981,14 @@ export function buildTools(defineTool, config = {}) {
           result.directionWarning = `指派到族「${clipText(result.target, 40)}」时摘除了不属于该族的方向：${result.droppedDirections.join('、')}`
         }
         if (action === 'list' && Array.isArray(result.families)) {
-          for (const family of readCreatedFamilies(dataDir)) {
-            if (!result.families.some((item) => item.family === family)) result.families.push({ family, count: 0 })
+          // 0.39：query 模式保持模糊搜的 score 顺序，不并入空族、不再按 count 重排（count 只在同分时做次序）。
+          const queryMode = typeof args.query === 'string' && args.query.trim() !== ''
+          if (!queryMode) {
+            for (const family of readCreatedFamilies(dataDir)) {
+              if (!result.families.some((item) => item.family === family)) result.families.push({ family, count: 0 })
+            }
+            result.families.sort((a, b) => (b.count - a.count) || (a.family < b.family ? -1 : 1))
           }
-          result.families.sort((a, b) => (b.count - a.count) || (a.family < b.family ? -1 : 1))
           for (const item of result.families) {
             const id = familyIdByName(registry, item.family)
             if (id !== '') item.id = id
