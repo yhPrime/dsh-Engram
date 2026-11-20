@@ -505,10 +505,11 @@ window.__ModuleLoader__.load({
       return null
     }
 
-    /** 缺哪些必填面：0.32 起对象面退出标签体系，只剩动作面必填。 */
-    function missingTagFacets(tags, groups) {
+    /** 缺哪些必填面：0.38 起动作由族承担，标签不再强制任何面（required 由服务端词表给，默认空）。 */
+    function missingTagFacets(tags, groups, required) {
       const list = Array.isArray(tags) ? tags : []
-      return ['action'].filter((facet) => !list.some((name) => tagFacetOf(name, groups) === facet))
+      const req = Array.isArray(required) ? required : []
+      return req.filter((facet) => !list.some((name) => tagFacetOf(name, groups) === facet))
     }
 
     /** 组的并集：词表里所有标签（已选/未选都要能点）。 */
@@ -541,7 +542,7 @@ window.__ModuleLoader__.load({
         }
         setDraft('')
       }
-      const missing = missingTagFacets(value, groups)
+      const missing = missingTagFacets(value, groups, view && Array.isArray(view.required) ? view.required : [])
       const known = new Set(TAG_FACET_ORDER.flatMap((facet) => tagEntriesOf(groups, facet).map((item) => item.name)))
       return h('div', { className: 'eng-tagpicker' },
         h('div', { className: 'eng-tag-selected' },
@@ -1738,8 +1739,10 @@ window.__ModuleLoader__.load({
       const rowTagGroups = TAG_FACET_ORDER
         .map((facet) => [facet, rowTags.filter((name) => facetOfRowTag(name) === facet)])
         .filter(([, names]) => names.length > 0)
-      // 0.37：object 面已删，详情只检查动作面。
-      const rowMissing = rowTags.length === 0 ? [] : ['action'].filter((facet) => !rowTags.some((name) => facetOfRowTag(name) === facet))
+      // 0.38：动作由族承担——有族就不再报「缺动作」；无族时才按老口径查动作面。
+      const rowFamily = String(row.family || '').trim()
+      const hasFamily = rowFamily !== '' && rowFamily !== '未分族'
+      const rowMissing = hasFamily || rowTags.length === 0 ? [] : ['action'].filter((facet) => !rowTags.some((name) => facetOfRowTag(name) === facet))
       const copyJson = () => {
         try {
           if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(data, null, 2))
@@ -2083,7 +2086,7 @@ window.__ModuleLoader__.load({
       const registry = useLoad(useCallback(() => request('/tag-registry'), []))
       const tagGroups = registry.data && registry.data.groups ? registry.data.groups : null
       const pickedTags = form.context.split(/[,，]/).map((item) => item.trim()).filter(Boolean)
-      const missingFacets = missingTagFacets(pickedTags, tagGroups || {})
+      const missingFacets = missingTagFacets(pickedTags, tagGroups || {}, registry.data && Array.isArray(registry.data.required) ? registry.data.required : [])
       useEffect(() => {
         try { sessionStorage.setItem('eng:record-draft', JSON.stringify(form)) } catch { /* 隐私模式忽略 */ }
       }, [form])
@@ -6156,6 +6159,7 @@ window.__ModuleLoader__.load({
               typeof props.onOpenFamily === 'function' && step.family !== '(族已删除)'
                 ? h('button', { type: 'button', className: 'eng-subnav-item', onClick: () => props.onOpenFamily(step.family) }, step.family || '未命名族')
                 : (step.family || '未命名族')),
+            step.direction ? h(Badge, { tone: 'muted' }, `方向 · ${step.direction}`) : null,
             failed ? h(Badge, { tone: 'bad' }, '失败') : null,
             step.aliasOf ? h('span', { className: 'eng-muted' }, `由旧族合并而来（已并入「${step.family}」）`) : null,
             step.note ? h('span', { className: 'eng-muted' }, step.note) : null),
