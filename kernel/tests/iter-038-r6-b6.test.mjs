@@ -601,18 +601,18 @@ check('5.2 跨族方向：exp_object 抛错、exp_record 拒记、exp_type label
   assert.match(labelAttempt.message, /写断言/u, `标签错误应点名行的族：${labelAttempt.message}`)
 })
 
-check('5.3 泛词族名：exp_family create 与 exp_record 都拒，并给「动词+对象」例子', () => {
+check('5.3 泛词族名：exp_family create 与 exp_record 都拒，并给「具体动作」例子', () => {
   const created = MAIN.invoke('exp_family', { action: 'create', family: '执行' })
   assert.equal(created.ok, false, `泛词族名「执行」不该建出来：${textOf(created.value)}`)
   assert.match(created.message, /太泛/u, `错误应说明族名太泛：${created.message}`)
-  assert.match(created.message, /动词\+对象/u, `错误应给「动词+对象」口径：${created.message}`)
+  assert.match(created.message, /具体动作|动词\+名词/u, `错误应给「具体动作」口径：${created.message}`)
   assert.match(created.message, /git 推送|跑 npm 测试/u, `错误应给例子：${created.message}`)
 
   const recorded = MAIN.invoke('exp_record', { intent: '泛词族重记', action: '按执行做法处理一批文件', outcome: 'success', family: '校验' })
   assert.equal(recorded.ok, true, `泛词族记录应走拒记回执：${recorded.ok ? textOf(recorded.value) : recorded.message}`)
   assert.equal(recorded.value.skipped, true, `泛词族不该落库：${textOf(recorded.value)}`)
   assert.match(String(recorded.value.reason || ''), /太泛/u, `拒记原因应说明族名太泛：${textOf(recorded.value)}`)
-  assert.match(String(recorded.value.suggestion || ''), /动词\+对象/u, `拒记建议应给「动词+对象」：${textOf(recorded.value)}`)
+  assert.match(String(recorded.value.suggestion || ''), /具体动作|动词\+名词/u, `拒记建议应给「具体动作」：${textOf(recorded.value)}`)
 })
 
 check('5.4 裸命令：exp_record 拒记并指路 exp_object', () => {

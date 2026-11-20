@@ -3379,7 +3379,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   }
   const active = visibleExperiences(store).length
   const lines = [
-    `经验库：记不记由你判断，不必每轮都记——只记以后能复用、能落成做法的；琐事与流水账不记。exp_recall(intent=对象+任务)；exp_record 顺手给主分类（分不出才留空），outcome 可省→pending，verdicts 回填；被否定 exp_feedback hurt。共 ${active} 条。`,
+    `经验库：不必每轮都记，只记可复用做法，流水账不记。搜：exp_recall(intent=描述目标+约束)；族=可复用动作；不知族名先 exp_family list query=<词> 搜。写：exp_record（对象=描述+族+方向），outcome 可省、verdicts 回填。共 ${active} 条。`,
   ]
   const pending = pendingRows(store, 2)
   if (pending.length > 0) {

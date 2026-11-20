@@ -130,7 +130,7 @@ check('2) 版本号（含 v 前缀、全角）一律拒：1.2.3 / 12.5 / v1.2.3 
 })
 
 check('2) [缺陷] 裸版本号 v1 / V1 未按版本号拒绝（只拦带点的版本）', () => {
-  // 规范化后 V1 → v1，仍是版本写法；族名要求「动词+对象」，裸版本号不应成为族名。
+  // 规范化后 V1 → v1，仍是版本写法；族名要求「具体动作」，裸版本号不应成为族名。
   assert.equal(normalizeFamilyName('V1'), 'v1')
   for (const value of ['v1', 'V1']) {
     assert.throws(
@@ -652,12 +652,12 @@ check('7) 对照：写清技法的记录不拒、不带 suggestion（不误导�
   assert.equal(rowById(out.id).family, '改代码')
 })
 
-check('7) 对照：族名太泛的 suggestion 仍指路「动词+对象」，不是任务流水', () => {
+check('7) 对照：族名太泛的 suggestion 仍指路「具体动作」，不是任务流水', () => {
   const out = call('exp_record', {
     intent: '整理记录', action: '改 a.js 补注释', outcome: 'success', family: '校验',
   })
   assertSkipped(out, /族名太泛/u)
-  assert.match(out.suggestion, /动词\+对象/u)
+  assert.match(out.suggestion, /具体动作|动词\+名词/u)
   assert.doesNotMatch(out.suggestion, /exp_object/u)
 })
 
