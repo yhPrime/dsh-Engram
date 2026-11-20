@@ -31,6 +31,7 @@
               typeof props.onOpenFamily === 'function' && step.family !== '(族已删除)'
                 ? h('button', { type: 'button', className: 'eng-subnav-item', onClick: () => props.onOpenFamily(step.family) }, step.family || '未命名族')
                 : (step.family || '未命名族')),
+            step.direction ? h(Badge, { tone: 'muted' }, `方向 · ${step.direction}`) : null,
             failed ? h(Badge, { tone: 'bad' }, '失败') : null,
             step.aliasOf ? h('span', { className: 'eng-muted' }, `由旧族合并而来（已并入「${step.family}」）`) : null,
             step.note ? h('span', { className: 'eng-muted' }, step.note) : null),

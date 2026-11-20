@@ -205,7 +205,7 @@
       const registry = useLoad(useCallback(() => request('/tag-registry'), []))
       const tagGroups = registry.data && registry.data.groups ? registry.data.groups : null
       const pickedTags = form.context.split(/[,，]/).map((item) => item.trim()).filter(Boolean)
-      const missingFacets = missingTagFacets(pickedTags, tagGroups || {})
+      const missingFacets = missingTagFacets(pickedTags, tagGroups || {}, registry.data && Array.isArray(registry.data.required) ? registry.data.required : [])
       useEffect(() => {
         try { sessionStorage.setItem('eng:record-draft', JSON.stringify(form)) } catch { /* 隐私模式忽略 */ }
       }, [form])

@@ -24,10 +24,11 @@
       return null
     }
 
-    /** 缺哪些必填面：0.32 起对象面退出标签体系，只剩动作面必填。 */
-    function missingTagFacets(tags, groups) {
+    /** 缺哪些必填面：0.38 起动作由族承担，标签不再强制任何面（required 由服务端词表给，默认空）。 */
+    function missingTagFacets(tags, groups, required) {
       const list = Array.isArray(tags) ? tags : []
-      return ['action'].filter((facet) => !list.some((name) => tagFacetOf(name, groups) === facet))
+      const req = Array.isArray(required) ? required : []
+      return req.filter((facet) => !list.some((name) => tagFacetOf(name, groups) === facet))
     }
 
     /** 组的并集：词表里所有标签（已选/未选都要能点）。 */
@@ -60,7 +61,7 @@
         }
         setDraft('')
       }
-      const missing = missingTagFacets(value, groups)
+      const missing = missingTagFacets(value, groups, view && Array.isArray(view.required) ? view.required : [])
       const known = new Set(TAG_FACET_ORDER.flatMap((facet) => tagEntriesOf(groups, facet).map((item) => item.name)))
       return h('div', { className: 'eng-tagpicker' },
         h('div', { className: 'eng-tag-selected' },

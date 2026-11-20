@@ -340,6 +340,7 @@ function stepView(step, registry) {
     out.family = ref.name
     if (ref.aliasOf !== null) out.aliasOf = ref.aliasOf
   }
+  if (step.direction !== undefined && step.direction !== '') out.direction = step.direction
   if (step.note !== undefined && step.note !== '') out.note = step.note
   if (step.outcome !== undefined && step.outcome !== '') out.outcome = step.outcome
   if (Array.isArray(step.branches) && step.branches.length > 0) {
