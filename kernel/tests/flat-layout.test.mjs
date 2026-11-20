@@ -136,6 +136,14 @@ check('flat 同族跨类型写不互相覆盖；manifest 降级/外部追加后�
     assert.equal(healed.experiences.length, 2, '空桶 manifest 不能把库读成 0 条')
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).layout, 'family-flat')
 
+    // manifest 被写成 family / legacy / 空字符串 + 0 桶（降级/合并的变体）：也必须按磁盘 flat 自愈。
+    for (const layout of ['family', 'legacy', '']) {
+      fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ schema: 2, version: 1, layout, types: raw.types, stats: { all: 0 }, buckets: [] }), 'utf8')
+      const rows = readStore(dir).experiences.length
+      assert.equal(rows, 2, `layout=${layout} 的 0 桶 manifest 不能把 flat 库读成 0 条`)
+      assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).layout, 'family-flat')
+    }
+
     // 外部追加一行（另一台设备 / Git 合并）：读要能吸收并保持 flat。
     fs.appendFileSync(path.join(dir, 'library', files[0]), JSON.stringify({ id: 'ex_external', intent: '外部追加', action: 'x', family: '族一', typeId: 'ty_other', typeName: '未分类', outcome: 'success', ts: '2026-11-20T00:00:00.000Z', lastSeenAt: '2026-11-20T00:00:00.000Z' }) + '\n', 'utf8')
     const merged = readStore(dir)
