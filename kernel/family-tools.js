@@ -4,7 +4,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { canonicalRegisteredName, facetOf, registrySnapshot } from './tag-registry.js'
+import { canonicalRegisteredName, directionFamilyOf, facetOf, registrySnapshot } from './tag-registry.js'
 import { FAMILY_NAME_MAX_CHARS, isGenericFamilyName, normalizeFamilyName } from './family-name.js'
 
 /**
@@ -36,7 +36,7 @@ export function validateFamilyName(raw) {
     throw new Error('族名太泛，请用「动词+对象」，例如 git 推送 / 跑 npm 测试')
   }
   if ([...name].length > FAMILY_NAME_MAX_CHARS) throw new Error(`族名最多 ${FAMILY_NAME_MAX_CHARS} 字`)
-  if (/[\\/:*?"<>|]/.test(name) || /^v?\d+(?:\.\d+){1,}/iu.test(name)) throw new Error('族名不能是路径/版本号')
+  if (/[\\/:*?"<>|]/.test(name) || /^v?\d+(?:\.\d+)*$/iu.test(name)) throw new Error('族名不能是路径/版本号')
   return name
 }
 
@@ -253,6 +253,13 @@ export function manageFamilies(store, action, args = {}) {
       if ((ids.size > 0 && ids.has(String(row.id))) || (sourceId !== '' && String(row.sourceId || '') === sourceId)) {
         row.family = target
         row.actionFamily = target
+        // 0.38：指派到新族时，方向标签若不属于新族就摘掉（防串族）。
+        const tags = Array.isArray(row.context) ? row.context : []
+        const kept = tags.filter((tag) => {
+          const dirFamily = directionFamilyOf(tag)
+          return dirFamily === null || dirFamily === '' || String(dirFamily).toLowerCase() === String(target).toLowerCase()
+        })
+        if (kept.length !== tags.length) row.context = kept
         changed += 1
       }
     }

@@ -142,6 +142,7 @@ export function buildSteps(rawList, resolveFamily, options = {}) {
   const { resolveDirection = null, requireDirection = false } = options
   return list.map((item) => {
     const source = item !== null && typeof item === 'object' && !Array.isArray(item) ? item : { family: item }
+    if (source.family !== undefined && source.family !== null && typeof source.family !== 'string') throw new Error('每一步的族名必须是字符串（[{ family, direction, note }]）')
     const familyName = normalizeFamilyName(source.family)
     if (familyName === '') throw new Error('每一步都要有族名：steps: [{ family, direction, note }]')
     const step = { familyId: resolveFamily(familyName) }
@@ -155,6 +156,7 @@ export function buildSteps(rawList, resolveFamily, options = {}) {
     const note = clipNote(source.note)
     if (note !== '') step.note = note
     if (source.outcome !== undefined && source.outcome !== null && String(source.outcome).trim() !== '') {
+      if (typeof source.outcome !== 'string') throw new Error(`对象步的 outcome 只能是 ${OUTCOMES.join(' / ')}（收到非字符串）`)
       const outcome = String(source.outcome).trim()
       if (!OUTCOMES.includes(outcome)) throw new Error(`outcome 只能是 ${OUTCOMES.join(' / ')}`)
       if (outcome !== 'ok') step.outcome = outcome

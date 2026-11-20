@@ -21,6 +21,12 @@ export const TAG_MAX_COUNT = 8
 export const TAG_RECOMMEND_MIN = 2
 export const TAG_RECOMMEND_MAX = 6
 
+/** 0.38：回执/告警里回显标签名要截断，别把 10 万字符的输入原样撑爆回执。 */
+function clipTag(value, max = 60) {
+  const text = String(value === undefined || value === null ? '' : value)
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
 /** 四个面。顺序即 UI 分组顺序。0.37：object 面已退休并物理删除。0.38：新增 direction（族内场景）。 */
 export const TAG_FACETS = ['action', 'direction', 'topic', 'quality']
 /** 参与意图抽取/召回打分的面（direction 是族内场景，不参与意图抽取）。 */
@@ -244,9 +250,15 @@ export function saveTagOverride(dataDir, { name, facet, description = '', aliase
   const text = `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), tags: next }, null, 2)}\n`
   const file = indexPath(dir)
   const temp = `${file}.${process.pid}.${Date.now()}.tmp`
-  fs.mkdirSync(path.dirname(file), { recursive: true })
-  fs.writeFileSync(temp, text, 'utf8')
-  fs.renameSync(temp, file)
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(temp, text, 'utf8')
+    fs.renameSync(temp, file)
+  } catch (error) {
+    // 0.38 健壮性：写失败（如路径被目录占用）要清掉临时文件，并给可读业务错误而不是裸 EPERM。
+    try { fs.unlinkSync(temp) } catch { /* 临时文件不存在就算了 */ }
+    throw new Error(`词表写入失败：${file} 路径不可写（可能被目录占用或无权限），已清理临时文件`)
+  }
   // 立刻生效：不用等下一次 ensureTagOverrides（同一个进程里 UI 马上要看到）。
   overrideEntries = readTagOverrides(dir)
   overridesDir = dir
@@ -255,6 +267,49 @@ export function saveTagOverride(dataDir, { name, facet, description = '', aliase
     ...overrideEntries.filter((entry) => !SEED.some((seed) => seed.name.toLowerCase() === String(entry.name || '').toLowerCase())),
   ])
   return { name: cleanName, facet: cleanFacet }
+}
+
+/**
+ * 0.38：族改名/合并后，把 direction 条目的归属族从旧名迁到新名。
+ * @param {Array<[string,string]>} mappings [旧族名, 新族名] 列表
+ * @returns {{moved:number}}
+ */
+export function remapDirectionFamily(dataDir, mappings) {
+  const dir = String(dataDir || '').trim()
+  if (dir === '') return { moved: 0 }
+  const pairs = (Array.isArray(mappings) ? mappings : [])
+    .map((pair) => [String((pair && pair[0]) || '').trim().toLowerCase(), String((pair && pair[1]) || '').trim()])
+    .filter(([from, to]) => from !== '' && to !== '' && from !== to.toLowerCase())
+  if (pairs.length === 0) return { moved: 0 }
+  const current = readTagOverrides(dir)
+  let moved = 0
+  const next = current.map((item) => {
+    if (item.facet !== 'direction') return item
+    const key = String(item.family || '').trim().toLowerCase()
+    const hit = pairs.find(([from]) => from === key)
+    if (hit === undefined) return item
+    moved += 1
+    return { ...item, family: hit[1] }
+  })
+  if (moved === 0) return { moved: 0 }
+  const file = indexPath(dir)
+  const temp = `${file}.${process.pid}.${Date.now()}.tmp`
+  const text = `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), tags: next }, null, 2)}\n`
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(temp, text, 'utf8')
+    fs.renameSync(temp, file)
+  } catch (error) {
+    try { fs.unlinkSync(temp) } catch { /* 忽略 */ }
+    throw new Error(`方向归属迁移写盘失败：${file} 路径不可写（可能被目录占用或无权限），已清理临时文件`)
+  }
+  overrideEntries = readTagOverrides(dir)
+  overridesDir = dir
+  indexFrom([
+    ...SEED.map((entry) => ({ ...entry, source: 'core' })),
+    ...overrideEntries.filter((entry) => !SEED.some((seed) => seed.name.toLowerCase() === String(entry.name || '').toLowerCase())),
+  ])
+  return { moved }
 }
 
 /** 测试用：把索引重置回内建词。 */
@@ -384,7 +439,7 @@ export function validateTagSet(values) {
     rejected,
     facets,
     missing,
-    warning: [warning, ...rejected.map((item) => `已忽略「${item.value}」：${item.reason}`)].filter(Boolean).join('；'),
+    warning: [warning, ...rejected.map((item) => `已忽略「${clipTag(item.value)}」：${clipTag(item.reason, 120)}`)].filter(Boolean).join('；'),
     ok: missing.length === 0 && rejected.length === 0,
   }
 }

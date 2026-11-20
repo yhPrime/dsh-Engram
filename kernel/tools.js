@@ -58,7 +58,7 @@ import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
-import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf } from './tag-registry.js'
+import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
 import { manageFamilies, readCreatedFamilies, syncCreatedFamilies, validateFamilyName } from './family-tools.js'
 import { GENERIC_FAMILY_NAMES, normalizeFamilyName, specificFamilyOf } from './family-name.js'
@@ -165,6 +165,33 @@ function flattenQueryTags(queryTags) {
 
 function renderJson(_args, value) {
   return [{ type: 'text', text: JSON.stringify(value) }]
+}
+
+/** 0.38：回执/报错里回显用户输入要截断，别把 10 万字符原样撑爆回执。 */
+function clipText(value, max = 60) {
+  const text = String(value === undefined || value === null ? '' : value)
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+/**
+ * 0.38：合并/重记后若行里出现「不属于该族」的方向标签，摘掉并返回被摘清单（交给回执告警，不静默串族）。
+ * 只按行当前族校验；行没有族则不动。
+ */
+function pruneRowForeignDirections(row) {
+  if (!row || !Array.isArray(row.context)) return []
+  const family = normalizeFamilyName(row.family)
+  if (family === '') return []
+  const dropped = []
+  const kept = row.context.filter((tag) => {
+    const dirFamily = directionFamilyOf(tag)
+    if (dirFamily !== null && dirFamily !== '' && normalizeFamilyName(dirFamily) !== family) {
+      dropped.push(tag)
+      return false
+    }
+    return true
+  })
+  if (dropped.length > 0) row.context = kept
+  return dropped
 }
 
 /**
@@ -388,6 +415,8 @@ export function buildTools(defineTool, config = {}) {
       return withStoreLock(dataDir, () => {
       // P3.5（task-9）：记录路径走 partial 读 + 定向写。manifest 是入口；老库（无 manifest）仍走全量。
       const manifest = readManifest(dataDir)
+      // 0.38 健壮性：写路径进方向校验前先按 dataDir 加载词表，冷启动（未召回）也能认到磁盘上已登记的方向。
+      try { ensureTagOverrides(dataDir) } catch { /* 坏词表按内建词走 */ }
       const host = hostSessionOf(exec)
       const hostCwd = host.cwd !== '' ? host.cwd : (config.cwd || process.cwd())
       // 标签写入规则（0.20.0 P0）：别名归一 + 命名校验 + 面覆盖。
@@ -444,6 +473,11 @@ export function buildTools(defineTool, config = {}) {
         }
       }
 
+      // 0.38：显式给了族名（哪怕全是空白）就不能静默当「没给」——规范化后为空要明确拒。
+      const familyProvided = typeof args.family === 'string' && args.family !== ''
+      if (familyProvided && normalizedFamily === '') {
+        return { skipped: true, reason: '族名不能为空（不能只给空白字符）', suggestion: '族名要是「动词+对象」的可复用动作模式；不需要族就别传 family' }
+      }
       // 0.38 P4：族名（显式/推导）必须过族名校验；force 只覆盖记录门槛，不覆盖族名合法性。
       // 推导族名：显式 > 首个「非泛词」动作面标签 > specificFamilyOf(action)。泛词动作标签不当族。
       const directionTags = allTags.filter((name) => facetOf(name) === 'direction')
@@ -602,6 +636,7 @@ export function buildTools(defineTool, config = {}) {
       let verdictResults = []
       let pendingOut = { rows: [], skipped: [] }
       let result = null
+      let directionDropped = []
       let activeCount = 0
 
       // 快路径（task-9）：有 manifest 且不需要跨类型回填时，只读目标类型（+ pending 所在类型）的行，
@@ -688,6 +723,8 @@ export function buildTools(defineTool, config = {}) {
             // skipClusters：partial store 上重算簇没有意义（别的类型没有行），由 recordShardWrite 按
             // touched 类型重算（签名走 state 快速路径，成本很小）。
             result = upsertExperience(store, upsertInput, { ...upsertOptions, skipClusters: true })
+            // 0.38：重记/合并后摘掉跨族方向（先摘再写盘，保证落库就干净）。
+            directionDropped = pruneRowForeignDirections(result.experience)
             // 写回：touched = 读过的类型 + upsert 实际落到/新建的类型；每类都要给**全部行**（含墓碑）。
             const rowsByType = groupRowsByType(store.experiences)
             const touched = [...new Set([...loadedTypeIds, String(result.experience.typeId || targetTypeId)])]
@@ -734,6 +771,7 @@ export function buildTools(defineTool, config = {}) {
         // 待判定队列在写入本条之前取：刚记的这条不算「提醒过一次」，下一轮才出现。
         pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
         result = upsertExperience(store, upsertInput, upsertOptions)
+        directionDropped = pruneRowForeignDirections(result.experience)
         writeStore(dataDir, store)
         activeCount = visibleExperiences(store).length
       }
@@ -794,15 +832,19 @@ export function buildTools(defineTool, config = {}) {
       const savedFacets = groupByFacet(savedTags)
       const savedMissingFacets = TAG_REQUIRED_FACETS.filter((facet) => savedFacets[facet].length === 0)
       const overflowTags = allTags.filter((tag) => !savedTags.some((saved) => saved.toLowerCase() === tag.toLowerCase()))
-      const finalTagWarning = (ctxGiven || lblGiven)
-        ? [
-          ...savedMissingFacets.map((facet) => TAG_FACET_HINTS[facet]),
-          ...rejectedTags.map((item) => `已忽略「${item.value}」：${item.reason}`),
-          overflowTags.length > 0
-            ? `标签最多保留 ${TAG_MAX_COUNT} 个，已保留：${savedTags.join('、')}；被截断/丢弃：${overflowTags.join('、')}`
-            : '',
-        ].filter(Boolean).join('；')
-        : ''
+      const directionWarn = directionDropped.map((tag) => `方向「${clipText(tag)}」不属于本经验的族「${clipText(result.experience && result.experience.family)}」，已摘除`)
+      const finalTagWarning = [
+        ...directionWarn,
+        ...((ctxGiven || lblGiven)
+          ? [
+            ...savedMissingFacets.map((facet) => TAG_FACET_HINTS[facet]),
+            ...rejectedTags.map((item) => `已忽略「${clipText(item.value)}」：${clipText(item.reason, 120)}`),
+            overflowTags.length > 0
+              ? `标签最多保留 ${TAG_MAX_COUNT} 个，已保留：${clipText(savedTags.join('、'), 120)}；被截断/丢弃：${clipText(overflowTags.join('、'), 120)}`
+              : '',
+          ]
+          : []),
+      ].filter(Boolean).join('；')
       const pending = config.pendingReceipt === false
         ? []
         : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item), edit: pendingEdit(item) }) }))
@@ -838,7 +880,7 @@ export function buildTools(defineTool, config = {}) {
         pending: pending.length > 0 ? pending : undefined,
         // 标签：归一后的清单 + 被丢弃的原文 + 缺面提示。模型看到 tagWarning 就能当场补一个动作标签。
         tags: savedTags.length > 0 ? savedTags : undefined,
-        tagsRejected: rejectedTags.length > 0 ? rejectedTags.map((item) => item.value) : undefined,
+        tagsRejected: rejectedTags.length > 0 ? rejectedTags.map((item) => clipText(item.value, 200)) : undefined,
         tagWarning: finalTagWarning === '' ? undefined : finalTagWarning,
         ...(skillResult === null ? {} : { skill: skillResult }),
         ...(skillWarning === null ? {} : { skillWarning }),
@@ -1604,7 +1646,7 @@ export function buildTools(defineTool, config = {}) {
         for (const raw of wanted) {
           const check = validateNewTagName(raw)
           if (!check.ok) {
-            problems.push(`「${raw}」${check.reason}`)
+            problems.push(`「${clipText(raw, 40)}」${clipText(check.reason, 120)}`)
             continue
           }
           if (!resolved.some((name) => name.toLowerCase() === check.name.toLowerCase())) resolved.push(check.name)
@@ -1614,17 +1656,17 @@ export function buildTools(defineTool, config = {}) {
           error.code = 'invalid'
           throw error
         }
-        // 未登记的新标签必须指定面（计划书 §5.2 / §8.1-4），登记进 .exp/tag-registry.json 后立即可用。
+        // 0.38：新标签的面/归属族、方向归属校验、标签上限——全部校验通过再写盘（拒收不留半写）。
         const unknown = resolved.filter((name) => facetOf(name) === null)
+        const facet = String(args.facet || '').trim()
+        const labelFamily = String(args.family || '').trim()
         if (unknown.length > 0) {
-          const facet = String(args.facet || '').trim()
           if (!TAG_FACETS.includes(facet)) {
             const error = new Error(`新标签 ${unknown.map((name) => `「${name}」`).join('')} 必须指定面：facet 取 ${TAG_FACETS.map((key) => `${key}(${TAG_FACET_LABELS[key]})`).join(' / ')}`)
             error.code = 'invalid'
             throw error
           }
           // 0.38：方向标签必须带族归属，且族要合法、已登记（拍板⑤）。
-          const labelFamily = String(args.family || '').trim()
           if (facet === 'direction') {
             if (labelFamily === '') {
               const error = new Error('登记方向标签必须给 family（这个方向属于哪个动作族）')
@@ -1632,21 +1674,23 @@ export function buildTools(defineTool, config = {}) {
               throw error
             }
             validateFamilyName(labelFamily)
-            const knownFamily = familyIsKnown(store, dataDir, labelFamily)
-            if (!knownFamily) {
+            if (!familyIsKnown(store, dataDir, labelFamily)) {
               const error = new Error(`方向归属族「${labelFamily}」未登记：先用该族记一条经验，或 exp_family create 登记族`)
               error.code = 'invalid'
               throw error
             }
           }
-          for (const name of unknown) saveTagOverride(dataDir, { name, facet, description: args.tagDescription, family: facet === 'direction' ? labelFamily : '' })
         }
-        // 0.38：方向标签挂到经验上时，归属族必须与该经验的族一致（防止跨族乱挂方向）。
+        // 方向归属族必须与经验行族一致（已登记方向 + 本次要登记的新方向都算）。
         const rowFamily = normalizeFamilyName(row.family)
+        const dirFamilyOfResolved = (name) => {
+          if (facetOf(name) === 'direction') return directionFamilyOf(name)
+          if (unknown.includes(name) && facet === 'direction') return labelFamily
+          return null
+        }
         for (const name of resolved) {
-          if (facetOf(name) !== 'direction') continue
-          const dirFamily = directionFamilyOf(name)
-          if (rowFamily !== '' && dirFamily !== null && normalizeFamilyName(dirFamily) !== rowFamily) {
+          const dirFamily = dirFamilyOfResolved(name)
+          if (dirFamily !== null && rowFamily !== '' && normalizeFamilyName(dirFamily) !== rowFamily) {
             const error = new Error(`方向「${name}」属于族「${dirFamily}」，与这条经验的族「${rowFamily}」不符`)
             error.code = 'invalid'
             throw error
@@ -1658,6 +1702,8 @@ export function buildTools(defineTool, config = {}) {
           error.code = 'invalid'
           throw error
         }
+        // 全部校验通过，才登记新标签（拒收不留词表半写）。
+        for (const name of unknown) saveTagOverride(dataDir, { name, facet, description: args.tagDescription, family: facet === 'direction' ? labelFamily : '' })
         row.context = normalizeContext(merged)
         writeStore(dataDir, store)
         const check = validateTagSet(row.context)
@@ -1800,6 +1846,13 @@ export function buildTools(defineTool, config = {}) {
           throw new Error(`族 id 注册表同步失败：${error && error.message ? error.message : error}`)
         }
         if (JSON.stringify(registry) !== beforeRegistry) writeFamilyRegistry(dataDir, registry)
+        // 0.38：族改名/合并后同步迁移方向归属（否则合法方向会被判跨族拒记）。
+        if (action === 'rename') {
+          remapDirectionFamily(dataDir, [[args.family, result.target || args.newName || '']])
+        } else if (action === 'merge') {
+          const mergeTarget = result.target || args.newName || ''
+          remapDirectionFamily(dataDir, (Array.isArray(args.names) ? args.names : []).map((name) => [name, mergeTarget]))
+        }
         if (action === 'list' && Array.isArray(result.families)) {
           for (const family of readCreatedFamilies(dataDir)) {
             if (!result.families.some((item) => item.family === family)) result.families.push({ family, count: 0 })
@@ -1838,6 +1891,8 @@ export function buildTools(defineTool, config = {}) {
       }
       return withStoreLock(dataDir, () => {
         const registry = readFamilyRegistry(dataDir)
+        // 0.38 健壮性：对象步方向校验前先加载词表，冷启动也能认到磁盘上已登记的方向。
+        try { ensureTagOverrides(dataDir) } catch { /* 坏词表按内建词走 */ }
         let registryDirty = false
         const resolveFamily = (name) => {
           const id = familyIdByName(registry, name)
