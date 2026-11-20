@@ -6,9 +6,9 @@
      * UI 只负责「按面分组展示 + 缺面提示」，面的真相在服务端词表（GET /tag-registry）。
      */
     const TAG_FACET_ORDER = ['action', 'topic', 'quality', 'other']
-    const TAG_FACET_LABELS = { object: '对象/项目类型', action: '动作/任务', topic: '主题/场景', quality: '质量/异常', other: '其他已用标签' }
+    // 0.37：object 面已在 kernel 物理删除，UI 常量同步去掉，否则详情页会提示「缺对象」。
+    const TAG_FACET_LABELS = { action: '动作/任务', topic: '主题/场景', quality: '质量/异常', other: '其他已用标签' }
     const TAG_FACET_HINTS = {
-      object: '再补一个对象标签，例如 代码/PPT/课件/DSH插件',
       action: '再补一个动作标签，例如 提交/推送/校验/验收',
     }
     const TAG_LIMIT = 8

@@ -222,7 +222,8 @@
       const rowTagGroups = TAG_FACET_ORDER
         .map((facet) => [facet, rowTags.filter((name) => facetOfRowTag(name) === facet)])
         .filter(([, names]) => names.length > 0)
-      const rowMissing = rowTags.length === 0 ? [] : ['object', 'action'].filter((facet) => !rowTags.some((name) => facetOfRowTag(name) === facet))
+      // 0.37：object 面已删，详情只检查动作面。
+      const rowMissing = rowTags.length === 0 ? [] : ['action'].filter((facet) => !rowTags.some((name) => facetOfRowTag(name) === facet))
       const copyJson = () => {
         try {
           if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(data, null, 2))
