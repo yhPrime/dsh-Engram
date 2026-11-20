@@ -167,6 +167,18 @@ function renderJson(_args, value) {
   return [{ type: 'text', text: JSON.stringify(value) }]
 }
 
+/**
+ * 0.38：族是否已登记——有经验行挂在该族下，或 families.json 里有该名。
+ * 方向登记时用它挡「挂到从未登记的族」。
+ */
+function familyIsKnown(store, dataDir, rawFamily) {
+  const name = normalizeFamilyName(rawFamily)
+  if (name === '') return false
+  const rows = Array.isArray(store && store.experiences) ? store.experiences : []
+  if (rows.some((row) => normalizeFamilyName(row && row.family) === name)) return true
+  return readFamilyRegistry(dataDir).some((entry) => normalizeFamilyName(entry && entry.name) === name)
+}
+
 /** 可选时间字段：未给=null；给了但解析不了就明确报错，不能静默改走推算。 */
 function checkedIsoDate(value, field) {
   if (value === undefined || value === null || String(value).trim() === '') return undefined
@@ -428,14 +440,31 @@ export function buildTools(defineTool, config = {}) {
           reason: familyGeneric
             ? '族名太泛，不能单独成为动作族'
             : '通用单步操作，模型本来就会，重学成本低',
-          suggestion: familyGeneric ? '改用「动词+对象」，例如 git 推送 / 跑 npm 测试 / 改 React 页面' : '只记失败、非显然、多步或用户口径；确需记录可传 force:true',
+          suggestion: familyGeneric ? '改用「动词+对象」，例如 git 推送 / 跑 npm 测试 / 改 React 页面' : '这是任务流水：这件任务怎么做的用 exp_object 记；可复用做法请写清技法，确需记录可传 force:true',
         }
       }
 
-      // 0.38 P4：显式族名必须过族名校验（堵对象词/泛词/超长绕过校验成族）；force 可覆盖（与门槛一致）。
-      if (rawFamily !== '' && args.force !== true) {
-        try { validateFamilyName(rawFamily) } catch (error) {
-          return { skipped: true, reason: error.message, suggestion: '族名要是「动词+对象」的可复用动作模式；具体任务用 exp_object 记' }
+      // 0.38 P4：族名（显式/推导）必须过族名校验；force 只覆盖记录门槛，不覆盖族名合法性。
+      // 推导族名：显式 > 首个「非泛词」动作面标签 > specificFamilyOf(action)。泛词动作标签不当族。
+      const directionTags = allTags.filter((name) => facetOf(name) === 'direction')
+      let effectiveFamily = normalizedFamily
+      if (effectiveFamily === '') {
+        const actionTag = allTags.find((name) => facetOf(name) === 'action' && !GENERIC_FAMILY_NAMES.includes(normalizeFamilyName(name))) || ''
+        effectiveFamily = actionTag
+      }
+      if (effectiveFamily === '') effectiveFamily = specificFamilyOf(gateText)
+      if (effectiveFamily !== '') {
+        try { validateFamilyName(effectiveFamily) } catch (error) {
+          return { skipped: true, reason: `族名不合法：${error.message}`, suggestion: '族名要是「动词+对象」的可复用动作模式；具体任务用 exp_object 记' }
+        }
+      }
+      // 0.38：引用方向时校验「归属族匹配」（未登记的词按普通标签处理，不算方向）。
+      if (effectiveFamily !== '' && directionTags.length > 0) {
+        for (const name of directionTags) {
+          const dirFamily = directionFamilyOf(name)
+          if (dirFamily !== null && normalizeFamilyName(dirFamily) !== normalizeFamilyName(effectiveFamily)) {
+            return { skipped: true, reason: `方向「${name}」属于族「${dirFamily}」，与这条记录的族「${effectiveFamily}」不符`, suggestion: '方向只能用该族已登记的方向标签；先 exp_type label 用正确族登记' }
+          }
         }
       }
       // 0.38 P1：对象流水拦截（拍板②）——裸单文件编辑 / 裸工具名命令，不是可复用做法。
@@ -1553,6 +1582,7 @@ export function buildTools(defineTool, config = {}) {
       typeDescription: { type: 'string', description: 'create/rename 时可选写描述（≤120 字）。' },
       facet: { type: 'string', enum: [...TAG_FACETS], description: `label 时给**新标签**指定面（已登记标签不用给）：${TAG_FACETS.map((key) => `${key}=${TAG_FACET_LABELS[key]}`).join('、')}。新标签会登记进 .exp/tag-registry.json。direction=族内场景方向，必须配 family。` },
       family: { type: 'string', description: 'label 登记 direction（方向）标签时必填：这个方向属于哪个动作族（族须已存在）。方向是族内场景短名词（如 写断言→契约断言/回归断言/探针先行），不收自由文本。' },
+      labels: { type: 'array', description: 'label 时要加到该经验上的标签名（数组）：已登记的直接用；未登记的须配 facet（登记新标签）。' },
       tagDescription: { type: 'string', description: 'label 登记新标签时的说明（≤120 字，给人看，不是标签本身）。' },
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
@@ -1593,7 +1623,7 @@ export function buildTools(defineTool, config = {}) {
             error.code = 'invalid'
             throw error
           }
-          // 0.38：方向标签必须带族归属，且族要合法（拍板⑤）。
+          // 0.38：方向标签必须带族归属，且族要合法、已登记（拍板⑤）。
           const labelFamily = String(args.family || '').trim()
           if (facet === 'direction') {
             if (labelFamily === '') {
@@ -1602,6 +1632,12 @@ export function buildTools(defineTool, config = {}) {
               throw error
             }
             validateFamilyName(labelFamily)
+            const knownFamily = familyIsKnown(store, dataDir, labelFamily)
+            if (!knownFamily) {
+              const error = new Error(`方向归属族「${labelFamily}」未登记：先用该族记一条经验，或 exp_family create 登记族`)
+              error.code = 'invalid'
+              throw error
+            }
           }
           for (const name of unknown) saveTagOverride(dataDir, { name, facet, description: args.tagDescription, family: facet === 'direction' ? labelFamily : '' })
         }

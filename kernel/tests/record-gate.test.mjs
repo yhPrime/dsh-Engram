@@ -84,14 +84,15 @@ test('记录门槛：用户口径放行（intent 或 note）', () => {
   }
 })
 
-test('记录门槛：force 覆盖通用单步与裸泛族名', () => {
+test('记录门槛：force 覆盖通用单步门槛，但不放行违规族名', () => {
   const h = setup()
   try {
     const forced = h.record.execute({ intent: '记一条环境怪癖', action: 'npm test', outcome: 'success', force: true })
     assert.notEqual(forced.skipped, true)
+    // 0.38：force 只覆盖记录门槛；族名合法性不可绕（「校验」是泛词，force 也不放行）。
     const forcedFamily = h.record.execute({ intent: '记一条本地事实', action: '改 a.js', outcome: 'success', family: '校验', force: true })
-    assert.notEqual(forcedFamily.skipped, true)
-    assert.equal(h.rows().length, 2)
+    assertSkipped(forcedFamily, /族名不合法|太泛/u)
+    assert.equal(h.rows().length, 1)
   } finally {
     h.close()
   }

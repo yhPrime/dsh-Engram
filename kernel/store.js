@@ -57,7 +57,7 @@ import {
   registrySnapshot,
 } from './tag-registry.js'
 import { derivedFamilyOf, representativesOf } from './family-tools.js'
-import { specificFamilyOf } from './family-name.js'
+import { specificFamilyOf, isGenericFamilyName } from './family-name.js'
 import {
   AVG_RECORD_BYTES,
   CACHE_MAX_BYTES,
@@ -2012,7 +2012,7 @@ export function upsertExperience(store, input, options = {}) {
     // 不在这里截断族名（文件名侧有 40 码点 + 哈希尾缀，R4 缺陷：60 字截断会把两个长族名合并）。
     ...(() => {
       const explicitFamily = typeof input.family === 'string' && input.family.trim() !== '' ? input.family.trim() : ''
-      const byActionTag = normalizeContext([...context, ...labels]).find((tag) => facetOf(tag) === 'action') || ''
+      const byActionTag = normalizeContext([...context, ...labels]).find((tag) => facetOf(tag) === 'action' && !isGenericFamilyName(tag)) || ''
       const derivedFamily = explicitFamily !== '' ? explicitFamily : (byActionTag !== '' ? byActionTag : specificFamilyOf(action))
       return derivedFamily === '' ? {} : { family: derivedFamily.slice(0, 200) }
     })(),

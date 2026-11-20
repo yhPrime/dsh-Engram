@@ -306,7 +306,7 @@ export const DEFAULT_OBJECT_MIN_STEPS = 3
 export function classifyAutoTurn(tools, { objectMinSteps = DEFAULT_OBJECT_MIN_STEPS } = {}) {
   const list = (Array.isArray(tools) ? tools : []).filter((tool) => tool && typeof tool.name === 'string')
   const delivered = list.filter((tool) => isDeliverTool(tool.name))
-  const min = Number.isFinite(Number(objectMinSteps)) && Number(objectMinSteps) >= 2 ? Math.trunc(Number(objectMinSteps)) : DEFAULT_OBJECT_MIN_STEPS
+  const min = Number.isFinite(Number(objectMinSteps)) && Number(objectMinSteps) >= 1 ? Math.trunc(Number(objectMinSteps)) : DEFAULT_OBJECT_MIN_STEPS
   return delivered.length >= min ? 'object' : 'experience'
 }
 

@@ -36,7 +36,7 @@ export function validateFamilyName(raw) {
     throw new Error('族名太泛，请用「动词+对象」，例如 git 推送 / 跑 npm 测试')
   }
   if ([...name].length > FAMILY_NAME_MAX_CHARS) throw new Error(`族名最多 ${FAMILY_NAME_MAX_CHARS} 字`)
-  if (/[\\/:*?"<>|]/.test(name) || /^\d+\.\d+/.test(name)) throw new Error('族名不能是路径/版本号')
+  if (/[\\/:*?"<>|]/.test(name) || /^v?\d+(?:\.\d+){1,}/iu.test(name)) throw new Error('族名不能是路径/版本号')
   return name
 }
 
