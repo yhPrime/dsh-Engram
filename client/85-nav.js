@@ -3,7 +3,7 @@
       ['overview', '概览', 'overview'],
       ['graph', '关系图', 'graph'],
       ['experiences', '经验', 'book'],
-      ['families', '分类·族', 'folder'],
+      ['families', '族', 'folder'],
       ['objects', '对象', 'chain'],
       ['tags', '标签分级', 'layers'],
       ['recall', '检索', 'search'],

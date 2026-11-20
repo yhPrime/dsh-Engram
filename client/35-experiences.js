@@ -330,7 +330,7 @@
         // 分类与标签置顶（2026-11-17 反馈：详情里翻不到当前经验的标签和分类）。
         h('div', { className: 'eng-card', style: { padding: 10, marginBottom: 10 } },
           h('div', { className: 'eng-actions', style: { marginBottom: 6, flexWrap: 'wrap' } },
-            h('span', { className: 'eng-label' }, '分类'),
+            h('span', { className: 'eng-label' }, '族'),
             h(Badge, { tone: 'muted' }, row.family || '未分族')),
           h('div', { className: 'eng-actions', style: { flexWrap: 'wrap' } },
             h('span', { className: 'eng-label' }, '标签'),

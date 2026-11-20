@@ -84,7 +84,6 @@
                 : storage.layout === 'family'
                   ? h('div', { className: 'eng-storage-grid' },
                     storageCell('manifest', fmtBytes(storage.manifestBytes), '分族清单'),
-                    storageCell('分类', `${storage.typeDirs || 0} 个`, `索引 ${storage.indexFiles || 0} 个`),
                     storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
                     storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '安全阀未触发'))
                   : h('div', { className: 'eng-muted' }, '仍是旧布局（schema 2）：请先迁移到分族布局，概览只展示新口径。'),
