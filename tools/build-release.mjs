@@ -66,6 +66,8 @@ copyFile(path.join(devRoot, 'ui', 'API.md'), path.join(releaseRoot, 'ui', 'API.m
 copyFile(path.join(devRoot, 'tools', 'migrate-tags-v2.mjs'), path.join(releaseRoot, 'tools', 'migrate-tags-v2.mjs'))
 copyFile(path.join(devRoot, 'tools', 'split-actions.mjs'), path.join(releaseRoot, 'tools', 'split-actions.mjs'))
 copyFile(path.join(devRoot, 'tools', 'flatten-types.mjs'), path.join(releaseRoot, 'tools', 'flatten-types.mjs'))
+// 0.37.0：p95 读数脚本原先只存在于发布仓（0.36.12 手动放的），每次构建都会被清掉；收进开发仓并纳入清单。
+copyFile(path.join(devRoot, 'tools', 'graph-perf-report.mjs'), path.join(releaseRoot, 'tools', 'graph-perf-report.mjs'))
 
 // 清单：沿用开发仓的 exports / dsh 声明，只换版本与发布用字段
 const devPkg = JSON.parse(fs.readFileSync(path.join(devRoot, 'package.json'), 'utf8'))
