@@ -224,7 +224,8 @@ test('buildAutoRecord: 自动记录自带 context 标签', () => {
     ],
   })
   assert.ok(r !== null)
-  assert.deepEqual(r.context, ['DSH插件', '提交', '校验'])
+  // 0.37：object 面已删，自动记录只带动作面。
+  assert.deepEqual(r.context, ['提交', '校验'])
 })
 test('intentOfTurn: 本回合先说宿主提醒，仍取后面那条真实用户消息', () => {
   const events = [
