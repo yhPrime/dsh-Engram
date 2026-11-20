@@ -65,11 +65,13 @@ engine.snapshot()                              // { store, file, exists, bytes, 
 
 ## 工具
 
-- `exp_record`：记做法与结果（支持任务/步骤、预期、情境、技能关联、障碍）
+- `exp_record`：记可复用做法与结果。**族=可复用动作模式**（`family`，动词+对象）；**方向=族内场景**（`context/labels` 里的 direction 标签，须是该族已登记方向）；裸命令/裸工具名/单文件无技法编辑会被拒记（那是任务流水，改用 `exp_object`）
 - `exp_recall`：按意图召回经验（簇路由 + JitRL）。技能**不再参与意图匹配**——按 `{skill}` 点名取正文、按 `{group}` 列组内名字、按 `{family}` 只读单个族分片
 - `exp_feedback`：用后反馈（经验 id 或 `skill:<slug>`）
 - `exp_consolidate`：同族 ≥3 且正负对照 → 沉淀技能
-- `exp_type`：类型管理
+- `exp_type`：类型/标签管理；登记 direction 标签须 `facet=direction` + `family`
+- `exp_family`：动作族管理（create/rename/merge/assign/delete）；建族前先 list 看近义族
+- `exp_object`：对象链——记录「这一件具体任务按什么顺序做完」，每步=方向+族；不参与召回
 
 ## 测试
 
@@ -81,6 +83,7 @@ node tools/eval-routing.mjs
 
 ## 版本
 
+- **0.38.0**：记录链路对齐「族=动作模式 / 方向=族内场景」——标签不再强制动作面（动作由族承担）；新增受控 `direction` 面（带族归属，`exp_type label` facet=direction+family 登记，不收自由文本）；对象步可带 `direction`；族名唯一校验 `validateFamilyName`（`exp_family`/`exp_object`/`exp_record` 共用，堵绕过校验建族）；裸单文件编辑/裸标识符拒记并指路 `exp_object`；族推导加 `specificFamilyOf` 兜底；`auto-record` 备好多步→对象/单步→经验分流（默认仍关、阈值可配）。
 - **0.37.0**：技能从「排序找」改成「索引点」——`exp_recall({intent})` 不再返回技能；`{group}` 按技能树顶层目录列名字；`{family}` 按动作族读分片（只读一个文件，不扫全库）；提示段改 L0 组计数 + E0 族目录；`listSkillsCached` 按 skills 树 mtime 失效；object 面及 15 条内建种子词物理删除（标签只剩 action/topic/quality）。
 - 0.36.0：UI 外壳重构 + 关系图族骨架连线；
 - 0.35.0：对象链（`objects.jsonl`）+ 动作族注册表；
