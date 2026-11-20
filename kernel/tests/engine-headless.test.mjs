@@ -1,5 +1,5 @@
 /**
- * engine headless 测试（M2）
+ * engine headless 测试（M2，0.38 口径）
  *
  * 不加载 Provider/插件，只 import engine.js，在临时目录跑完整经验循环：
  * 记录 → 召回 → 反馈 → 沉淀技能 → 采用 → 遇阻覆盖 → hurt 降级 → validate。
@@ -65,10 +65,17 @@ await check('headless 全链路：记录 → 沉淀 → 采用 → 遇阻覆盖 
   const made = engine.consolidate({ intent: '给 PPT 插页' })
   assert.equal(made.action, 'created')
   assert.equal(engine.listSkills().length, 1)
-  for (let i = 0; i < 3; i += 1) engine.feedback({ id: `skill:${made.slug}`, result: 'helped' })
-  const hit = engine.recall({ intent: '给 PPT 插页' })
+  let helped = null
+  for (let i = 0; i < 3; i += 1) helped = engine.feedback({ id: `skill:${made.slug}`, result: 'helped' })
+  assert.equal(helped.confident, true, '3 次 helped 后技能应进入高确定')
+  // 0.38：intent 召回不再接管技能；采用 = 显式 {skill} 取正文，经验召回另走 candidates。
+  const hit = engine.recall({ skill: `skill:${made.slug}` })
   assert.equal(hit.mode, 'skill')
-  assert.ok(Array.isArray(hit.candidates), 'candidates 应为数组（技能与经验并列返回）')
+  assert.equal(hit.skill.id, made.slug)
+  assert.ok(hit.skill.body.includes('## 做法'), hit.skill.body)
+  assert.ok(Array.isArray(hit.candidates), 'candidates 应为数组')
+  const plain = engine.recall({ intent: '给 PPT 插页' })
+  assert.ok(['advantage', 'evidence'].includes(plain.mode), `intent 召回 mode 异常：${plain.mode}`)
 
   let last = null
   for (let i = 0; i < 3; i += 1) {
@@ -82,8 +89,15 @@ await check('headless 全链路：记录 → 沉淀 → 采用 → 遇阻覆盖 
   assert.ok(skill.meta.revisions >= 1)
   assert.deepEqual(engine.validate(), [])
 
-  for (let i = 0; i < 2; i += 1) engine.feedback({ id: `skill:${made.slug}`, result: 'hurt' })
-  assert.notEqual(engine.recall({ intent: '给 PPT 插页' }).mode, 'skill')
+  // hurt 降级看技能账本：helped 3/5 = 0.6 < 0.8 → confident 回落。
+  let hurt = null
+  for (let i = 0; i < 2; i += 1) hurt = engine.feedback({ id: `skill:${made.slug}`, result: 'hurt' })
+  assert.equal(hurt.confident, false, 'hurt 拉低 helped 比例后应降级')
+  const confidence = engine.readSkill(made.slug).meta.confidence
+  assert.deepEqual(
+    { uses: confidence.uses, helped: confidence.helped, hurt: confidence.hurt },
+    { uses: 5, helped: 3, hurt: 2 },
+  )
 })
 
 await check('engine 导入图：不含 provider/plugin/index/@deepseek-ai', () => {

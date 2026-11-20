@@ -154,8 +154,9 @@ check('守卫：apply 前备份字节级等于迁移前；只改 context；manif
     void oldContext
     void newContext
   }
-  assert.deepEqual(rows.find((row) => row.id === 'ex_a').context, ['DSH插件', '代码'])
-  assert.deepEqual(rows.find((row) => row.id === 'ex_b').context, ['智能体平台', '交易', '社交', 'PPT'])
+  // 0.38：object 面已退休，DSH-Engram / EigenFlux / ppt 不再是别名，只归一主题标签。
+  assert.deepEqual(rows.find((row) => row.id === 'ex_a').context, ['DSH-Engram', '代码'])
+  assert.deepEqual(rows.find((row) => row.id === 'ex_b').context, ['EigenFlux', '交易', '社交', 'ppt'])
   // manifest 的其它区块不被迁移改写
   assert.deepEqual(manifest.types, beforeManifest.types)
   assert.deepEqual(manifest.cold, beforeManifest.cold)
@@ -222,11 +223,11 @@ check('守卫：空库（0 行）→ ok、无变更、不建备份', () => {
 /* -------------------------------------------------------------------------- */
 
 check('守卫：planRowOf 的结构修正/别名/去重/截断，不改其它字段', () => {
-  const row = rawRow('ex_plan', 'DSH-Engram')
+  const row = rawRow('ex_plan', '研学')
   const plan = planRowOf(row)
   assert.equal(plan.changed, true)
   assert.equal(plan.shapeFixed, true)
-  assert.deepEqual(plan.after, ['DSH插件'])
+  assert.deepEqual(plan.after, ['研学课'])
 
   const dup = planRowOf(rawRow('ex_dup', ['PPT', 'ppt', '校验', '校验']))
   assert.deepEqual(dup.after, ['PPT', '校验'])
@@ -263,7 +264,8 @@ check('复现：context 是对象时，迁移不得把数据写成 "[object Obje
 
 check('复现：apply 中途写失败时不得留下「一半行已迁移」的状态', () => {
   const rows = []
-  for (let i = 0; i < 30; i += 1) rows.push(rawRow(`ex_p_${i}`, ['DSH-Engram', '代码']))
+  // 0.38：用仍在词表里的别名（研学→研学课）才能真的走到写盘路径。
+  for (let i = 0; i < 30; i += 1) rows.push(rawRow(`ex_p_${i}`, ['研学', '代码']))
   const dir = fixture(rows)
   const manifest = readManifestFile(dir)
   assert.ok(manifest.buckets.length >= 2, 'fixture 至少要两个分片才能观测部分写')
@@ -285,7 +287,7 @@ check('复现：apply 中途写失败时不得留下「一半行已迁移」的�
     }
   })()
   assert.notEqual(afterRows, null, '写失败后库变得读不出来')
-  const migrated = afterRows.filter((row) => Array.isArray(row.context) && row.context.includes('DSH插件')).length
+  const migrated = afterRows.filter((row) => Array.isArray(row.context) && row.context.includes('研学课')).length
   assert.ok(
     migrated === 0 || migrated === afterRows.length,
     `写失败后留下部分迁移：${migrated}/${afterRows.length} 行已改；抛错=${threw ? threw.message : '(无)'}`,

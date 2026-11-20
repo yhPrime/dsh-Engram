@@ -77,7 +77,8 @@ function tempFilesOf(dir) {
 /* -------------------------------------------------------------------------- */
 
 check('守卫：manifest 只读时写前预检先拦（零写入、partial=false、备份可用）', () => {
-  const dir = fixture([0, 1, 2, 3, 4].map((i) => rawRow(`ex_m_${i}`, ['DSH-Engram', '代码'])))
+  // 0.38：用仍在词表里的别名（研学→研学课）才能真的走到写盘预检。
+  const dir = fixture([0, 1, 2, 3, 4].map((i) => rawRow(`ex_m_${i}`, ['研学', '代码'])))
   const manifestFile = path.join(dir, 'manifest.json')
   fs.chmodSync(manifestFile, 0o444)
   const before = snapshot(dir)
@@ -94,11 +95,11 @@ check('守卫：manifest 只读时写前预检先拦（零写入、partial=false
   assert.ok(report.backup !== '' && fs.existsSync(report.backup), '预检失败没有可用备份')
   assert.deepEqual(snapshot(dir), before, '预检失败却改了文件')
   assert.deepEqual(tempFilesOf(dir), [], '预检失败留下临时文件')
-  assert.equal(rowsOf(dir).filter((row) => row.context.includes('DSH插件')).length, 0)
+  assert.equal(rowsOf(dir).filter((row) => row.context.includes('研学课')).length, 0)
 })
 
 check('守卫：没有变更时 manifest 只读也不报错（幂等优先）', () => {
-  const dir = fixture([rawRow('ex_nochange_r3', ['DSH插件', '代码'])])
+  const dir = fixture([rawRow('ex_nochange_r3', ['代码', '校验'])])
   const manifestFile = path.join(dir, 'manifest.json')
   fs.chmodSync(manifestFile, 0o444)
   let report = null

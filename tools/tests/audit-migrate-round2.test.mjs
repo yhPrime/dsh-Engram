@@ -4,7 +4,7 @@
  * 第一轮修复了「对象 context 被写成 [object Object]」和「写到一半失败」；
  * 本文件盯修复的完整性：
  *  - 对象 context 拒绝写盘（含混合行）是否真的零写入；
- *  - 可写性预检是否覆盖 manifest（当前只查目录 + 分片）；
+ *  - 可写性预检覆盖 manifest 与分片；
  *  - 预检失败是否零写入、能否用备份恢复、有无残留临时文件；
  *  - 拒绝原因是否可定位到具体行（错误/报告里有没有 id）。
  *
@@ -127,7 +127,8 @@ function patchContextById(dir, id, value) {
 /* -------------------------------------------------------------------------- */
 
 check('守卫：对象 context 拒绝写盘；混合正常行时也整批拒绝，零写入零备份', () => {
-  const dir = fixture([rawRow('ex_ok_1', ['DSH-Engram', '代码']), rawRow('ex_struct_bad', ['代码']), rawRow('ex_ok_2', ['EigenFlux', '校验'])])
+  // 0.38：ex_ok_2 用仍在词表里的别名（交友→社交），保证「混合行里有真会变的行」，拒绝才验得实。
+  const dir = fixture([rawRow('ex_ok_1', ['研学', '代码']), rawRow('ex_struct_bad', ['代码']), rawRow('ex_ok_2', ['交友', '校验'])])
   assert.equal(patchContextById(dir, 'ex_struct_bad', { project: '某具体项目' }), true)
   const before = snapshot(dir)
   const backupsBefore = backupsOf(dir)
@@ -148,7 +149,8 @@ check('守卫：对象 context 拒绝写盘；混合正常行时也整批拒绝�
 /* -------------------------------------------------------------------------- */
 
 check('守卫：分片只读时预检先拦（零写入、partial=false、无 .tmp、备份路径可用）', () => {
-  const dir = fixture([0, 1, 2, 3, 4].map((i) => rawRow(`ex_ro_${i}`, ['DSH-Engram', '代码'])))
+  // 0.38：用仍在词表里的别名（研学→研学课）才能真的走到写盘预检。
+  const dir = fixture([0, 1, 2, 3, 4].map((i) => rawRow(`ex_ro_${i}`, ['研学', '代码'])))
   const manifest = readManifestFile(dir)
   const lastBucket = path.join(dir, manifest.buckets[manifest.buckets.length - 1].file)
   fs.chmodSync(lastBucket, 0o444)
@@ -166,11 +168,11 @@ check('守卫：分片只读时预检先拦（零写入、partial=false、无 .t
   assert.ok(report.backup !== '' && fs.existsSync(report.backup), '预检失败没有可用备份路径')
   assert.deepEqual(snapshot(dir), before, '预检失败却改了文件')
   assert.deepEqual(tempFilesOf(dir), [], '预检/写盘失败留下临时文件')
-  assert.equal(rowsOf(dir).filter((row) => row.context.includes('DSH插件')).length, 0, '预检失败却已有行被迁移')
+  assert.equal(rowsOf(dir).filter((row) => row.context.includes('研学课')).length, 0, '预检失败却已有行被迁移')
 })
 
 check('守卫：没有变更时，只读分片也不该报错（幂等优先于预检）', () => {
-  const dir = fixture([rawRow('ex_nochange', ['DSH插件', '代码'])])
+  const dir = fixture([rawRow('ex_nochange', ['代码', '校验'])])
   const manifest = readManifestFile(dir)
   const bucket = path.join(dir, manifest.buckets[0].file)
   fs.chmodSync(bucket, 0o444)
@@ -186,11 +188,11 @@ check('守卫：没有变更时，只读分片也不该报错（幂等优先于�
 })
 
 /* -------------------------------------------------------------------------- */
-/* 【复现】预检没覆盖 manifest：manifest 只读时仍会部分迁移（partial=true）     */
+/* 【守卫】写前预检覆盖 manifest：manifest 只读时零写入、不部分迁移             */
 /* -------------------------------------------------------------------------- */
 
-check('复现：manifest 只读时，写前预检应拦住（当前会写完分片才在 manifest 失败）', () => {
-  const dir = fixture([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => rawRow(`ex_manifest_ro_${i}`, ['DSH-Engram', '代码'])))
+check('守卫：manifest 只读时，写前预检先拦（零写入）', () => {
+  const dir = fixture([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => rawRow(`ex_manifest_ro_${i}`, ['研学', '代码'])))
   const manifestFile = path.join(dir, 'manifest.json')
   fs.chmodSync(manifestFile, 0o444)
   let report = null
@@ -199,7 +201,7 @@ check('复现：manifest 只读时，写前预检应拦住（当前会写完分�
   } finally {
     fs.chmodSync(manifestFile, 0o666)
   }
-  const migrated = rowsOf(dir).filter((row) => row.context.includes('DSH插件')).length
+  const migrated = rowsOf(dir).filter((row) => row.context.includes('研学课')).length
   assert.equal(migrated, 0, `manifest 只读时已改 ${migrated} 行（partial=${report.partial}，error=${String(report.error).slice(0, 60)}）`)
 })
 

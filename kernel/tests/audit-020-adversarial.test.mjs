@@ -117,7 +117,7 @@ check('守卫：freshness 只影响排序，不改 G / advantage / rank_score', 
 /* 【守卫】标签写入：别名归一 / 实例名拒绝 / 8 上限内正常                       */
 /* -------------------------------------------------------------------------- */
 
-check('守卫：别名四条归一（DSH-Engram/EigenFlux/交友/生意）+ ppt 大小写', () => {
+check('守卫：别名归一（交友/生意）+ 实例名拒收 + 对象面退休（代码/ppt 保留为主题）', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
   const made = engine.record({
@@ -129,8 +129,11 @@ check('守卫：别名四条归一（DSH-Engram/EigenFlux/交友/生意）+ ppt 
     labels: ['校验', '代码'],
   })
   const row = readStore(dir).experiences.find((item) => item.id === made.id)
-  // 0.32：对象面（DSH插件/智能体平台/PPT/代码）退出标签体系，写入即丢弃。
-  assert.deepEqual(row.context, ['社交', '交易', '校验'])
+  // 0.38 已改：object 面已物理删除，代码/ppt 不再按对象标签丢弃，改为普通主题标签落盘；
+  // EigenFlux 的原别名目标（智能体平台）随对象面一起删除，现按原词保留。
+  // DSH-Engram 仍按项目实例名拒收，交友/生意 继续按别名归一成 社交/交易。
+  assert.deepEqual(row.context, ['EigenFlux', '社交', '交易', 'ppt', '校验', '代码'])
+  assert.deepEqual(made.tagsRejected, ['DSH-Engram'])
 })
 
 check('守卫：项目实例名 / 版本 / 路径 / 提交号写入被拒且不落盘', () => {
@@ -144,10 +147,12 @@ check('守卫：项目实例名 / 版本 / 路径 / 提交号写入被拒且不�
     context: ['engram-ui', 'yxjd-explib', '0.20.0', 'feat/exp-020-audit', '代码', '校验'],
   })
   const row = readStore(dir).experiences.find((item) => item.id === made.id)
-  assert.deepEqual(row.context, ['校验'])
+  // 0.38：代码 不再是对象标签，按普通主题标签保留；四个实例名/版本/路径/提交号仍必须被拒。
+  assert.deepEqual(row.context, ['代码', '校验'])
   for (const bad of ['engram-ui', 'yxjd-explib', '0.20.0', 'feat/exp-020-audit']) {
     assert.ok((made.tagsRejected || []).includes(bad), `${bad} 没进 tagsRejected`)
   }
+  assert.ok(!(made.tagsRejected || []).includes('代码'), '代码 已不是对象标签，不应再被拒')
 })
 
 check('守卫：空环境 + 无 appliesTo → unscoped，不因此隐藏任何经验', () => {
@@ -279,7 +284,10 @@ check('守卫：tagShadow 开启后 candidates 完全不变（含 stale / mismat
   assert.equal(on.tagShadow === undefined, false, 'config.tagShadow=true 没打开影子')
   assert.ok(on.tagShadow.tagTop.every((item) => item.id !== 'ex_retired'), '影子把 retired 算进来了')
   assert.ok(on.tagShadow.tagTop.some((item) => item.id === 'ex_stale' && item.stale === true), '影子应保留 stale 但标 stale')
-  assert.ok(Array.isArray(on.tagShadow.queryTags.object) && on.tagShadow.queryTags.object.includes('PPT'))
+  // 0.38 已改：object 面从 queryTags 删除，intent 里的动作词只落 action 面；PPT 这类产物词不再抽成标签。
+  assert.equal('object' in on.tagShadow.queryTags, false, 'object 面已删除')
+  assert.ok(on.tagShadow.queryTags.action.includes('校验') && on.tagShadow.queryTags.action.includes('提交'), `动作面没抽到校验/提交：${JSON.stringify(on.tagShadow.queryTags)}`)
+  assert.ok(Array.isArray(on.tagShadow.queryTags.topic), '主题面仍应返回数组')
   assert.ok(Number.isFinite(on.tagShadow.overlapAt5))
 })
 

@@ -6,7 +6,8 @@
  *  - --apply 写盘 + 自动备份（备份里是旧内容）+ 只改 context；
  *  - 幂等：第二次 apply 无变更、字节不变；
  *  - 未知/非法标签策略（keep 保留并计数 / drop 丢弃）；
- *  - 别名归一：DSH-Engram→DSH插件、EigenFlux→智能体平台、交友→社交、生意→交易、ppt→PPT；
+ *  - 别名归一：研学→研学课、交友→社交、生意→交易（0.38 起 object 面已退休，
+ *    DSH-Engram / EigenFlux / ppt 这类实例名与产物名不再是别名，迁移原样保留）；
  *  - 去重、超上限截断、context 非数组修正、无 context 字段不碰；
  *  - 安全阀：旧单文件库拒绝、分片条数不符拒绝；
  *  - 计数报告 + CLI（--json / 坏参数退出码）；
@@ -117,13 +118,15 @@ const SEED = [
 ]
 
 check('planRowOf：别名归一 + 去重 + 只改 context（纯函数，无副作用）', () => {
-  const plan = planRowOf({ context: ['DSH-Engram', '代码', '代码'] })
+  const plan = planRowOf({ context: ['研学', '代码', '代码'] })
   assert.equal(plan.changed, true)
-  assert.deepEqual(plan.after, ['DSH插件', '代码'])
-  assert.deepEqual(plan.renames, [{ from: 'DSH-Engram', to: 'DSH插件' }])
+  assert.deepEqual(plan.after, ['研学课', '代码'])
+  assert.deepEqual(plan.renames, [{ from: '研学', to: '研学课' }])
   assert.equal(plan.deduped, 1)
-  const planar = planRowOf({ context: ['EigenFlux', '交友', '生意', '研学'] })
-  assert.deepEqual(planar.after, ['智能体平台', '社交', '交易', '研学课'])
+  const planar = planRowOf({ context: ['EigenFlux', '交友', '生意', '研学课'] })
+  assert.deepEqual(planar.after, ['EigenFlux', '社交', '交易', '研学课'])
+  // 0.38：object 面已退休，实例名/产物名不再是别名——迁移既不归一也不丢数据。
+  assert.deepEqual(planRowOf({ context: ['DSH-Engram', 'PPT'] }).after, ['DSH-Engram', 'PPT'])
   const none = planRowOf({})
   assert.equal(none, null)
 })
@@ -138,8 +141,9 @@ check('dry-run：不写盘、不建备份，但报告给全计数', () => {
   assert.equal(report.applied, false)
   assert.equal(report.totals.rows, 5)
   assert.equal(report.totals.rowsWithContext, 4, '没有 context 字段的行不算')
-  assert.equal(report.counts.changedRows, 4)
-  assert.equal(report.counts.unchangedRows, 0)
+  // 0.38：ex_a 的 DSH-Engram/代码 已无别名可归一（object 面退休），算未变更。
+  assert.equal(report.counts.changedRows, 3)
+  assert.equal(report.counts.unchangedRows, 1)
   assert.deepEqual(snapshot(dir), before, 'dry-run 改了盘')
   assert.deepEqual(backupsOf(dir), parentBefore, 'dry-run 建了备份')
 })
@@ -148,20 +152,21 @@ check('报告内容：别名计数、面缺口、明细上限', () => {
   const dir = fixture(SEED)
   const report = runMigration({ dataDir: dir, limit: 2 })
   const renames = new Map(report.counts.renames.map((item) => [item.from, item]))
-  assert.equal(renames.get('DSH-Engram').to, 'DSH插件')
-  assert.equal(renames.get('EigenFlux').to, '智能体平台')
+  assert.equal(renames.get('研学').to, '研学课')
   assert.equal(renames.get('交友').to, '社交')
   assert.equal(renames.get('生意').to, '交易')
-  assert.equal(renames.get('研学').to, '研学课')
-  assert.equal(renames.get('ppt').to, 'PPT')
-  assert.equal(renames.get('ppt').count, 1)
+  // 0.38：object 面已退休，DSH-Engram / ppt 不再是别名，不该出现在别名表里。
+  assert.equal(renames.size, 3)
+  assert.equal(renames.has('DSH-Engram'), false)
+  assert.equal(renames.has('ppt'), false)
   assert.equal(report.changes.length, 2, '明细按 limit 截断')
-  assert.equal(report.changesTotal, 4)
-  // ex_a 有对象代码、缺动作；ex_c 有校验动作、缺对象；ex_b/ex_d 齐全
-  assert.equal(report.counts.facetGaps.missingObject, 1)
-  assert.equal(report.counts.facetGaps.missingAction, 2)
+  assert.equal(report.changesTotal, 3)
+  // ex_b 有主题、无动作；ex_c 有校验动作；ex_d 有提交动作 → 只有 ex_b 缺动作。
+  // 0.38：object 面已退休，missingObject 恒等于变更行数（该字段仅为兼容保留）。
+  assert.equal(report.counts.facetGaps.missingObject, 3)
+  assert.equal(report.counts.facetGaps.missingAction, 1)
   const text = formatReport(report)
-  assert.ok(text.includes('DSH-Engram → DSH插件'), '人读报告缺别名行')
+  assert.ok(text.includes('研学 → 研学课'), '人读报告缺别名行')
   assert.ok(text.includes('冷档：未读取'), '人读报告缺冷档说明')
 })
 
@@ -180,8 +185,8 @@ check('--apply：先备份再写盘，只改 context，其它字段逐字段不�
   assert.deepEqual(backupRows.find((row) => row.id === 'ex_a').context, ['DSH-Engram', '代码'], '备份不是旧内容')
   // 写盘结果
   const after = rowsOf(dir)
-  assert.deepEqual(after.find((row) => row.id === 'ex_a').context, ['DSH插件', '代码'])
-  assert.deepEqual(after.find((row) => row.id === 'ex_b').context, ['智能体平台', '交易', '社交'])
+  assert.deepEqual(after.find((row) => row.id === 'ex_a').context, ['DSH-Engram', '代码'])
+  assert.deepEqual(after.find((row) => row.id === 'ex_b').context, ['EigenFlux', '交易', '社交'])
   assert.deepEqual(after.find((row) => row.id === 'ex_c').context, ['PPT', '校验'])
   assert.deepEqual(after.find((row) => row.id === 'ex_d').context, ['研学课', '提交'])
   assert.equal(after.find((row) => row.id === 'ex_e').context, undefined, '没有 context 的行被加了字段')
@@ -228,11 +233,11 @@ check('非法标签：默认 keep 保留原文（不丢数据）并计数；--un
 })
 
 check('结构修正：context 不是数组也能迁（并按条计数）；空标签丢弃', () => {
-  const dir = fixture([rawRow('ex_s', 'DSH-Engram'), rawRow('ex_t', ['  ', '交友'])])
+  const dir = fixture([rawRow('ex_s', '研学'), rawRow('ex_t', ['  ', '交友'])])
   const report = runMigration({ dataDir: dir })
   assert.equal(report.counts.shapeFixed, 1)
   runMigration({ dataDir: dir, apply: true })
-  assert.deepEqual(rowsOf(dir).find((row) => row.id === 'ex_s').context, ['DSH插件'])
+  assert.deepEqual(rowsOf(dir).find((row) => row.id === 'ex_s').context, ['研学课'])
   assert.deepEqual(rowsOf(dir).find((row) => row.id === 'ex_t').context, ['社交'])
 })
 
@@ -255,7 +260,7 @@ check('安全阀：旧单文件库拒绝迁移（不写盘）', () => {
 })
 
 check('安全阀：分片条数与 manifest 声明不符 → 拒绝（不写盘）', () => {
-  const dir = fixture([rawRow('ex_a', ['DSH-Engram'])])
+  const dir = fixture([rawRow('ex_a', ['研学'])])
   const manifestFile = path.join(dir, 'manifest.json')
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'))
   manifest.buckets[0].count = (Number(manifest.buckets[0].count) || 0) + 3
@@ -275,7 +280,7 @@ check('数据目录不存在 → ok:false（不抛异常）', () => {
 })
 
 check('备份跳过锁/缓存/临时文件', () => {
-  const dir = fixture([rawRow('ex_a', ['DSH-Engram'])])
+  const dir = fixture([rawRow('ex_a', ['研学'])])
   fs.mkdirSync(path.join(dir, '.locks'), { recursive: true })
   fs.writeFileSync(path.join(dir, '.locks', 'store.lock'), '1', 'utf8')
   fs.mkdirSync(path.join(dir, '.cache'), { recursive: true })
@@ -290,7 +295,7 @@ check('备份跳过锁/缓存/临时文件', () => {
 })
 
 check('CLI：--json 输出可解析、退出码 0；坏参数退出码 2（进程内跑，不 spawn）', () => {
-  const dir = fixture([rawRow('ex_a', ['DSH-Engram'])])
+  const dir = fixture([rawRow('ex_a', ['研学'])])
   const originalOut = process.stdout.write
   const originalErr = process.stderr.write
   let out = ''
@@ -333,7 +338,7 @@ check('parseArgs：各种写法', () => {
 })
 
 check('main()：--quiet 只打结论行（不写盘）', () => {
-  const dir = fixture([rawRow('ex_a', ['DSH-Engram'])])
+  const dir = fixture([rawRow('ex_a', ['研学'])])
   const before = snapshot(dir)
   const original = process.stdout.write
   let text = ''

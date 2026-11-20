@@ -63,7 +63,8 @@ check('守卫：重记全非法数组保留旧标签；显式空数组仍然清�
   const first = engine.record({ intent: '标签保留复验', action: '先写两个', outcome: 'success', typeName: '开发', context: ['代码', '校验'] })
   engine.record({ intent: '标签保留复验', action: '先写两个', outcome: 'success', typeName: '开发', context: ['engram-ui'] })
   let row = readStore(dir).experiences.find((item) => item.id === first.id)
-  assert.deepEqual(row.context, ['校验'], '全非法数组把旧标签清掉了')
+  // 0.38：代码 不再是对象标签，写入后保留为主题标签；全非法数组仍应保留旧标签。
+  assert.deepEqual(row.context, ['代码', '校验'], '全非法数组把旧标签清掉了')
 
   engine.record({ intent: '标签保留复验', action: '先写两个', outcome: 'success', typeName: '开发', context: [] })
   row = readStore(dir).experiences.find((item) => item.id === first.id)
@@ -112,10 +113,11 @@ check('守卫：appliesTo 字符串归一后，mismatch 默认隐藏、includeMi
 check('守卫：非法 reviewAfter 明确报错，且不产生行 / 不改复核时间', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
-  assert.throws(() => engine.record({ intent: '非法时间复验', action: 'a', outcome: 'success', typeName: '开发', reviewAfter: '不是日期' }), /reviewAfter/)
+  // 0.38 记录门槛会拒收裸标识符，这里用可复用动作描述，确保测的是 reviewAfter 校验本身。
+  assert.throws(() => engine.record({ intent: '非法时间复验', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', reviewAfter: '不是日期' }), /reviewAfter/)
   assert.equal(readStore(dir).experiences.length, 0, '非法 reviewAfter 仍写了行')
 
-  const made = engine.record({ intent: '合法时间复验', action: 'a', outcome: 'success', typeName: '开发' })
+  const made = engine.record({ intent: '合法时间复验', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发' })
   const before = readStore(dir).experiences.find((item) => item.id === made.id).lastVerifiedAt
   assert.throws(() => engine.review({ action: 'verify', id: made.id, reviewAfter: '不是日期' }), /reviewAfter/)
   const after = readStore(dir).experiences.find((item) => item.id === made.id)
@@ -196,32 +198,35 @@ check('复现：context 传字符串且全非法时也应保留旧标签（与�
 })
 
 /* -------------------------------------------------------------------------- */
-/* 【复现】reviewAfter 尾部空白改变时区语义（UTC 午夜 vs 本地午夜，差 8 小时）   */
+/* 【守卫】reviewAfter 首尾空白不改变时区语义（0.20 已修，改为守卫）             */
 /* -------------------------------------------------------------------------- */
 
-check('复现：reviewAfter 前后空白不应改变时间语义（应先 trim 再解析）', () => {
+check('守卫：reviewAfter 前后空白不应改变时间语义（先 trim 再解析）', () => {
   assert.equal(normalizeIsoDate('2026-11-20 '), normalizeIsoDate('2026-11-20'), '尾部空白把 UTC 午夜解析成本地午夜')
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
-  const plain = engine.record({ intent: '空白时间 A', action: 'a', outcome: 'success', typeName: '开发', reviewAfter: '2026-11-20' })
-  const spaced = engine.record({ intent: '空白时间 B', action: 'b', outcome: 'success', typeName: '开发', reviewAfter: ' 2026-11-20 ' })
+  const plain = engine.record({ intent: '空白时间 A', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', reviewAfter: '2026-11-20' })
+  const spaced = engine.record({ intent: '空白时间 B', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', reviewAfter: ' 2026-11-20 ' })
   const a = readStore(dir).experiences.find((item) => item.id === plain.id).reviewAfter
   const b = readStore(dir).experiences.find((item) => item.id === spaced.id).reviewAfter
   assert.equal(b, a, `同一日期因空白落成不同时间：${a} vs ${b}`)
 })
 
 /* -------------------------------------------------------------------------- */
-/* 【复现】labels 追加时缺面提示没看已存标签（行里已有对象仍提示缺对象）        */
+/* 【守卫】labels 追加按「旧 + 新」最终落盘标签判断，不误报缺面（0.38：动作面非必填）*/
 /* -------------------------------------------------------------------------- */
 
-check('复现：labels 追加的缺面提示应考虑该行已有标签', () => {
+check('守卫：labels 追加后标签落盘正确、不误报缺面', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
-  const first = engine.record({ intent: 'labels 提示复验', action: '同做法', outcome: 'success', typeName: '开发', context: ['代码', '校验'] })
-  const out = engine.record({ intent: 'labels 提示复验', action: '同做法', outcome: 'success', typeName: '开发', labels: ['推送'] })
+  const first = engine.record({ intent: 'labels 提示复验', action: '同做法改页面', outcome: 'success', typeName: '开发', context: ['代码', '校验'] })
+  const out = engine.record({ intent: 'labels 提示复验', action: '同做法改页面', outcome: 'success', typeName: '开发', labels: ['推送'] })
   assert.equal(out.id, first.id)
-  assert.equal(readStore(dir).experiences.find((item) => item.id === first.id).context.includes('代码'), false)
-  assert.doesNotMatch(String(out.tagWarning), /对象标签/, `对象面已退出，不应再提示补对象：${out.tagWarning}`)
+  // 0.38：object 面退休，代码 作为主题标签保留；labels 走追加语义。
+  assert.deepEqual(readStore(dir).experiences.find((item) => item.id === first.id).context, ['代码', '校验', '推送'])
+  // 0.38 动作面不再必填（拍板①），有代码/校验/推送 时不产生任何缺面告警。
+  assert.equal(out.tagWarning, undefined, `不应再缺面告警：${out.tagWarning}`)
+  assert.doesNotMatch(String(out.tagWarning), /对象标签/)
 })
 
 console.log('')

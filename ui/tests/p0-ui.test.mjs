@@ -108,6 +108,8 @@ function autoExperience(overrides = {}) {
     sessionId: 'abcdef123456',
     turn: 7,
     cwd: 'C:/work',
+    // 0.38：动作由族承担；详情顶部摘要用「族 + 标签」，不再有分类面。
+    family: '跑校验',
     context: ['DSH插件', 'UI更新'],
     ts: '2026-11-17T01:00:00.000Z',
     lastSeenAt: '2026-11-17T01:00:00.000Z',
@@ -140,11 +142,12 @@ check('详情面板：来源=自动、产物路径、会话/轮次、分步回�
   assert.ok(text.includes('由结果判定'), '详情没有 G 来源')
   // 2026-11-17 反馈：详情里翻不到当前经验的标签和分类；顶部摘要必须紧跟标题。
   const titleAt = text.indexOf('eng-detail-title')
-  // 用 children 精确匹配，避免命中 row.typeName 里的「未分类」子串。
-  const categoryAt = text.indexOf('"children":"分类"')
+  // 0.38：分类面已退休，改由「族 + 标签」表达；用 children 精确匹配，避免命中 typeName 里的「未分类」子串。
+  const familyAt = text.indexOf('"children":"族"')
   const tagAt = text.indexOf('"children":"标签"')
   assert.ok(titleAt >= 0, '详情标题没渲染')
-  assert.ok(categoryAt > titleAt && categoryAt - titleAt < 900, '分类没放在详情标题下方')
+  assert.ok(familyAt > titleAt && familyAt - titleAt < 900, '族没放在详情标题下方')
+  assert.ok(text.includes('跑校验'), '族值没显示')
   assert.ok(tagAt > titleAt && tagAt - titleAt < 1200, '标签没放在详情标题下方')
   assert.ok(text.includes('DSH插件'), '标签值没显示')
   assert.ok(text.includes('UI更新'), '标签值没显示')

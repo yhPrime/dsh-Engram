@@ -1,5 +1,5 @@
 /**
- * Agent 完整工作日验收（0.27.0）
+ * Agent 完整工作日验收（0.38.0 口径）
  *
  * 把各机制放进同一条时间线，看会不会互相打架：
  *   首跑失败（带预期）→ 学到好做法 → 重复（hits）→ 用后反馈
@@ -16,6 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { readStore, visibleExperiences } from '../store.js'
+import { readSkillBySlug } from '../skills.js'
 import { buildTools } from '../tools.js'
 
 let passed = 0
@@ -152,7 +153,7 @@ check('⑨ 跨任务迁移：常规课仍能召回同族好做法（克隆页至
 })
 
 // ── 换实例：持久化 ───────────────────────────────────────────────────────
-check('⑫ 技能：沉淀 → 采用 → 连续障碍覆盖 → hurt 降级', () => {
+check('⑫ 技能：沉淀 → 采用（显式取正文）→ 连续障碍覆盖 → hurt 降级', () => {
   const agent = new WorkAgent(fs.mkdtempSync(path.join(os.tmpdir(), 'exp-workday-skill-')))
   const intent = '给研学课 PPT 插一页过渡页'
   for (const [i, outcome, action] of [
@@ -164,8 +165,15 @@ check('⑫ 技能：沉淀 → 采用 → 连续障碍覆盖 → hurt 降级', (
   }
   const made = agent.call('exp_consolidate', { intent })
   assert.equal(made.action, 'created')
-  for (let i = 0; i < 3; i += 1) agent.feedback(`skill:${made.slug}`, 'helped')
-  assert.equal(agent.recall(intent).mode, 'skill')
+  // 0.38：intent 召回不再接管技能；「采用」= 3 次 helped 累积成高确定 + 显式 {skill} 取正文。
+  let helped = null
+  for (let i = 0; i < 3; i += 1) helped = agent.feedback(`skill:${made.slug}`, 'helped')
+  assert.equal(helped.confident, true, '3 次 helped 后技能应进入高确定')
+  const fetched = agent.recall(intent, { skill: `skill:${made.slug}` })
+  assert.equal(fetched.mode, 'skill')
+  assert.equal(fetched.skill.id, made.slug)
+  assert.ok(fetched.skill.body.includes('## 做法'), fetched.skill.body)
+  assert.notEqual(agent.recall(intent).mode, 'skill', 'intent 召回不应被技能接管')
   let last = null
   for (let i = 0; i < 3; i += 1) {
     last = agent.record({
@@ -174,8 +182,14 @@ check('⑫ 技能：沉淀 → 采用 → 连续障碍覆盖 → hurt 降级', (
     })
   }
   assert.equal(last.skill.action, 'replaced')
-  for (let i = 0; i < 2; i += 1) agent.feedback(`skill:${made.slug}`, 'hurt')
-  assert.notEqual(agent.recall(intent).mode, 'skill')
+  // hurt 降级看技能账本（不是召回模式）：helped 3/5 = 0.6 < 0.8，confident 必须回落。
+  let hurt = null
+  for (let i = 0; i < 2; i += 1) hurt = agent.feedback(`skill:${made.slug}`, 'hurt')
+  assert.equal(hurt.confident, false, 'hurt 拉低 helped 比例后应降级')
+  const skill = readSkillBySlug(agent.dir, made.slug)
+  assert.equal(skill.meta.confidence.helped, 3)
+  assert.equal(skill.meta.confidence.hurt, 2)
+  assert.equal(skill.meta.confidence.uses, 5)
 })
 
 check('⑩ 换实例持久化：新 Agent 同库仍能召回与看生命周期', () => {

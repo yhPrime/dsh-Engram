@@ -3,7 +3,7 @@
  *  - 同族 ≥3 且 ≥2 正 1 负 → 生成 .exp/skills/<slug>/（SKILL.md + skill.json + derivedFrom）；
  *  - 全成功 / 样本不足 → skipped；
  *  - 同 slug 再次沉淀 → updated（derivedFrom 合并，不重复建目录）；
- *  - 沉淀后可被高确定召回（与 0.30 的链路）。
+ *  - 沉淀后显式 {skill} 取正文；intent 召回只走经验候选（0.38 口径，技能不再按 intent 命中）。
  * Run: node tests/skill-consolidate.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -118,16 +118,22 @@ check('同 slug 再次沉淀 → updated，derivedFrom 合并且不重复建目�
   assert.equal(listSkills(agent.dataDir).length, 1)
 })
 
-check('沉淀 → 3 次 helped → exp_recall 返回技能（经验候选并列）', () => {
+check('沉淀 → 3 次 helped → 显式 {skill} 取正文；经验召回仍给候选', () => {
   const agent = newAgent()
   seed(agent)
   const made = agent.call('exp_consolidate', { intent: '给 PPT 插页' })
-  for (let i = 0; i < 3; i += 1) applySkillOutcome(agent.dataDir, made.slug, 'helped')
-  const recalled = agent.call('exp_recall', { intent: '给 PPT 插页' })
+  let helped = null
+  for (let i = 0; i < 3; i += 1) helped = applySkillOutcome(agent.dataDir, made.slug, 'helped')
+  assert.equal(helped.confident, true, '3 次 helped 后技能应进入高确定')
+  // 0.38：技能与经验分成两个入口——技能用显式 {skill} 取正文，intent 召回给经验候选。
+  const recalled = agent.call('exp_recall', { skill: `skill:${made.slug}` })
   assert.equal(recalled.mode, 'skill')
   assert.equal(recalled.skill.id, made.slug)
-  // 0.13 起技能与经验并列返回：技能给正文，候选给同类经验参考。
+  assert.ok(recalled.skill.body.includes('## 做法'), recalled.skill.body)
   assert.ok(Array.isArray(recalled.candidates), 'candidates 不是数组')
+  const plain = agent.call('exp_recall', { intent: '给 PPT 插页' })
+  assert.ok(['advantage', 'evidence'].includes(plain.mode), `经验召回 mode 异常：${plain.mode}`)
+  assert.ok(Array.isArray(plain.candidates), '经验召回应带 candidates 数组')
 })
 
 check('技能召回后遇阻：record 带 skillId+blockedBy 进入签名计数', () => {
