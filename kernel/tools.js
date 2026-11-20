@@ -58,9 +58,9 @@ import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
-import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet } from './tag-registry.js'
+import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
-import { manageFamilies, readCreatedFamilies, syncCreatedFamilies } from './family-tools.js'
+import { manageFamilies, readCreatedFamilies, syncCreatedFamilies, validateFamilyName } from './family-tools.js'
 import { GENERIC_FAMILY_NAMES, normalizeFamilyName } from './family-name.js'
 import {
   dropFamilyEntry,
@@ -1764,8 +1764,16 @@ export function buildTools(defineTool, config = {}) {
         const resolveFamily = (name) => {
           const id = familyIdByName(registry, name)
           if (id !== '') return id
+          // 0.38：自动登记稳定 id 前必须过族名校验（堵「绕过 exp_family 校验建族」的口子）。
+          validateFamilyName(name)
           registryDirty = true
           return ensureFamilyEntry(registry, name)
+        }
+        // 0.38：方向解析器——必须是该族已登记的方向标签（拍板⑤），否则抛错。
+        const resolveDirection = (familyName, direction) => {
+          const check = validateDirectionForFamily(direction, familyName)
+          if (!check.ok) throw new Error(check.reason)
+          return check.name
         }
         const hintViews = (obj) => promotionHints(obj).map((hint) => ({
           ...hint,
@@ -1816,13 +1824,13 @@ export function buildTools(defineTool, config = {}) {
           writeObjects(dataDir, objects)
           result = { action, deleted: obj.object, id: obj.id, remaining: objects.length }
         } else if (action === 'create') {
-          const steps = buildSteps(args.chain, resolveFamily)
+          const steps = buildSteps(args.chain, resolveFamily, { resolveDirection })
           const obj = createObject(objects, args.object, steps, { note: args.note })
           writeObjects(dataDir, objects)
           result = { action, id: obj.id, object: obj.object, chains: obj.chains.length, steps: steps.length }
         } else if (action === 'append') {
           const obj = requireObject(args.object)
-          const steps = buildSteps(args.chain, resolveFamily)
+          const steps = buildSteps(args.chain, resolveFamily, { resolveDirection })
           let at = null
           if (args.chainIndex === undefined || args.chainIndex === null || String(args.chainIndex).trim() === '') {
             at = appendChain(obj, steps, { note: args.note })
@@ -1833,7 +1841,7 @@ export function buildTools(defineTool, config = {}) {
           result = { action, id: obj.id, object: obj.object, chains: obj.chains.length, at }
         } else if (action === 'branch') {
           const obj = requireObject(args.object)
-          const steps = buildSteps(args.steps, resolveFamily)
+          const steps = buildSteps(args.steps, resolveFamily, { resolveDirection })
           const added = addBranch(obj, { chainIndex: args.chainIndex, stepPath: args.stepPath, when: args.when, steps, result: args.result })
           writeObjects(dataDir, objects)
           result = { action, id: obj.id, object: obj.object, ...added }

@@ -18,6 +18,28 @@ export const LEGACY_OBJECT_TAGS = new Set([
   'dsh', '关系图', '经验库',
 ])
 
+/**
+ * 0.38：族名唯一校验入口（族 = 可复用动作模式，「动词+对象」）。
+ * `exp_family` / `exp_object` / `exp_record` 三条建族路径共用，堵住「绕过校验自动建族」的口子。
+ * 合法返回规范化族名；非法抛错。纯函数，不写盘。
+ */
+export function validateFamilyName(raw) {
+  const name = normalizeFamilyName(raw)
+  if (name === '') throw new Error('族名不能为空')
+  if (name === '未分族') throw new Error('「未分族」是保留族名，不能创建/改名/指派')
+  // 0.37：object 面已在词表里删除，facetOf 认不出对象词，改用字面表兜住——
+  // 否则「代码」「课件」这类纯对象词会绕过校验变成族名（族名必须是「动词+对象」）。
+  if (LEGACY_OBJECT_TAGS.has(name.toLowerCase())) {
+    throw new Error('对象词不能当族名，请用「动词+对象」，例如 写脚本 / 改代码 / 跑测试')
+  }
+  if (isGenericFamilyName(name)) {
+    throw new Error('族名太泛，请用「动词+对象」，例如 git 推送 / 跑 npm 测试')
+  }
+  if ([...name].length > FAMILY_NAME_MAX_CHARS) throw new Error(`族名最多 ${FAMILY_NAME_MAX_CHARS} 字`)
+  if (/[\\/:*?"<>|]/.test(name) || /^\d+\.\d+/.test(name)) throw new Error('族名不能是路径/版本号')
+  return name
+}
+
 /** 动作面标签 → 父级（UI 分组用；不影响召回）。 */
 export const TAG_PARENT_MAP = Object.freeze({
   提交: '交付',
@@ -182,22 +204,7 @@ export function manageFamilies(store, action, args = {}) {
     const raw = row !== null && typeof row === 'object' && typeof row.family === 'string' ? row.family : ''
     return normalizeFamilyName(raw) || '未分族'
   }
-  const checkName = (raw) => {
-    const name = normalizeFamilyName(raw)
-    if (name === '') throw new Error('族名不能为空')
-    if (name === '未分族') throw new Error('「未分族」是保留族名，不能创建/改名/指派')
-    // 0.37：object 面已在词表里删除，facetOf 不再能认出对象词，改用字面表兜住——
-    // 否则「代码」「课件」这类纯对象词会绕过校验变成族名（族名必须是「动词+对象」）。
-    if (LEGACY_OBJECT_TAGS.has(name.toLowerCase())) {
-      throw new Error('对象词不能当族名，请用「动词+对象」，例如 写脚本 / 改代码 / 跑测试')
-    }
-    if (isGenericFamilyName(name)) {
-      throw new Error('族名太泛，请用「动词+对象」，例如 git 推送 / 跑 npm 测试')
-    }
-    if ([...name].length > FAMILY_NAME_MAX_CHARS) throw new Error(`族名最多 ${FAMILY_NAME_MAX_CHARS} 字`)
-    if (/[\\/:*?"<>|]/.test(name) || /^\d+\.\d+/.test(name)) throw new Error('族名不能是路径/版本号')
-    return name
-  }
+  const checkName = validateFamilyName
   const rowsOf = (family) => rows.filter((row) => familyOfRow(row) === family)
   if (action === 'list' || action === '' || action === undefined) {
     const counts = new Map()
