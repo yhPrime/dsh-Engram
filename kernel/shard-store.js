@@ -1792,6 +1792,26 @@ function mergeRecent(previousRecent, touched, computedByType) {
  * @param {object[]} [payload.pending] 待判定索引（传了才更新）
  */
 
+/** 0.38：flat 布局读某族文件（所有分片）里的全部行；读不到返回 []，坏文件交给读路径报错。 */
+function readFlatFamilyRows(dir, family) {
+  const rows = []
+  const root = path.join(dir, LIBRARY_DIR)
+  let names = []
+  try { names = fs.readdirSync(root) } catch { return rows }
+  const base = path.basename(familyRelPath('', family, 0, dir)) // <族~hash>.jsonl
+  const stem = base.replace(/\.jsonl$/i, '')
+  for (const name of names) {
+    if (!name.toLowerCase().endsWith('.jsonl')) continue
+    if (name !== `${stem}.jsonl` && !name.startsWith(`${stem}.`)) continue
+    try {
+      const file = path.join(root, name)
+      const read = readBucketRows(file, `${LIBRARY_DIR}/${name}`) || []
+      for (const row of read) rows.push(row)
+    } catch { /* 坏分片交给读路径报错 */ }
+  }
+  return rows
+}
+
 /** 分族布局的局部写：只重写 touched 类型的族文件，未触及的类型原样保留。 */
 function writeTypeFamilyShards(dataDir, manifest, payload) {
   const dir = String(dataDir || '')
@@ -1814,10 +1834,63 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
   const protectedOtherFiles = new Set(untouched.map((bucket) => String(bucket && bucket.file || '')).filter(Boolean))
   const keepByType = new Map()
   const written = []
+  const writtenFiles = new Set()
   const pendingWrites = []
   const indexJobs = []
   const staleBaks = []
   const typeNames = new Map((Array.isArray(payload.types) ? payload.types : manifest.types).map((type) => [String(type && type.id), String(type && type.name || '')]))
+  // 0.38：把「写一个族文件」抽成 emitFamily，flat 与非 flat 共用同一套分片/去重逻辑。
+  const emitFamily = (typeId, family, familyRows, keep) => {
+    let chunk = []
+    let chunkIndex = 0
+    let bytes = 0
+    const flush = () => {
+      if (chunk.length === 0) return
+      const rel = familyRelPath(typeId, family, chunkIndex, dir)
+      const text = bucketTextOf(chunk)
+      const hash = contentHash(text)
+      const before = previousByName.get(rel)
+      if (before === undefined || before.hash !== hash || !fs.existsSync(path.join(dir, rel))) pendingWrites.push({ rel, text })
+      keep.add(path.basename(rel))
+      writtenFiles.add(rel)
+      written.push({ file: rel, typeId, family, count: chunk.length, bytes: Buffer.byteLength(text, 'utf8'), latestTs: latestTsOf(chunk), hash })
+      chunk = []
+      bytes = 0
+      chunkIndex += 1
+    }
+    for (const row of familyRows) {
+      const rowBytes = Buffer.byteLength(JSON.stringify(row), 'utf8') + 1
+      if (chunk.length > 0 && bytes + rowBytes > MAX_BUCKET_BYTES) flush()
+      chunk.push(row)
+      bytes += rowBytes
+    }
+    flush()
+  }
+  if (flatLayout) {
+    // flat：族文件与 typeId 无关，必须按族聚合「所有 touched 类型」的行，并保留磁盘上未触及类型的同族行，
+    // 否则同族跨 typeId 时后写覆盖前写，丢旧行、根索引重复登记。
+    const flatGroups = new Map()
+    for (const typeId of touched) {
+      const rows = Array.isArray(rowsByType[typeId])
+        ? rowsByType[typeId].filter((row) => row !== null && typeof row === 'object' && !Array.isArray(row))
+        : []
+      for (const row of rows) {
+        const family = familyOf(row)
+        if (!flatGroups.has(family)) flatGroups.set(family, [])
+        flatGroups.get(family).push(row)
+      }
+    }
+    fs.mkdirSync(path.join(dir, LIBRARY_DIR), { recursive: true })
+    const keep = new Set()
+    const primaryType = touched[0] || ''
+    for (const [family, touchedRows] of [...flatGroups.entries()].sort((left, right) => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))) {
+      const foreign = readFlatFamilyRows(dir, family).filter((row) => row !== null && typeof row === 'object' && row.typeId && !touchedLower.has(String(row.typeId).toLowerCase()))
+      const seen = new Set(touchedRows.map((row) => row && row.id).filter(Boolean))
+      const rows = [...touchedRows, ...foreign.filter((row) => row && row.id && !seen.has(row.id))]
+      emitFamily(primaryType, family, rows, keep)
+    }
+    keepByType.set('__flat__', keep)
+  } else {
   for (const typeId of touched) {
     const guardDir = familyDirOf(dir, typeId)
     if (fs.existsSync(guardDir) && !isTypeDirInsideLibrary(path.join(dir, LIBRARY_DIR), guardDir)) {
@@ -1832,39 +1905,15 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
       if (!groups.has(family)) groups.set(family, [])
       groups.get(family).push(row)
     }
-    const typeDir = flatLayout ? path.join(dir, LIBRARY_DIR) : familyDirOf(dir, typeId)
+    const typeDir = familyDirOf(dir, typeId)
     fs.mkdirSync(typeDir, { recursive: true })
     const keep = new Set()
     for (const [family, familyRows] of [...groups.entries()].sort((left, right) => (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))) {
-      let chunk = []
-      let chunkIndex = 0
-      let bytes = 0
-      const flush = () => {
-        if (chunk.length === 0) return
-        const rel = familyRelPath(typeId, family, chunkIndex, dir)
-        const text = bucketTextOf(chunk)
-        const hash = contentHash(text)
-        const before = previousByName.get(rel)
-        if (before === undefined || before.hash !== hash || !fs.existsSync(path.join(dir, rel))) pendingWrites.push({ rel, text })
-        keep.add(path.basename(rel))
-        written.push({ file: rel, typeId, family, count: chunk.length, bytes: Buffer.byteLength(text, 'utf8'), latestTs: latestTsOf(chunk), hash })
-        chunk = []
-        bytes = 0
-        chunkIndex += 1
-      }
-      for (const row of familyRows) {
-        const rowBytes = Buffer.byteLength(JSON.stringify(row), 'utf8') + 1
-        if (chunk.length > 0 && bytes + rowBytes > MAX_BUCKET_BYTES) flush()
-        chunk.push(row)
-        bytes += rowBytes
-      }
-      flush()
+      emitFamily(typeId, family, familyRows, keep)
     }
     keepByType.set(typeId, keep)
     // touched 类型里本次没产出的旧族文件删掉（族改成别的 / 清空）
     // R11 缺陷：GC 必须在隔离之前跑，否则 rename 保留的老 mtime 会让 .bak 在提交前被 GC 掉，失败无法回滚。
-    // flat：所有类型共享 library 根，不能按单个类型 GC（会误删其它类型的族文件），统一在循环后做一次。
-    if (!flatLayout) {
     cleanupStaleTemps(typeDir)
     let names = []
     try { names = fs.readdirSync(typeDir) } catch { names = [] }
@@ -1883,11 +1932,11 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
       for (const item of staleBaks) { try { fs.renameSync(item.bakPath, item.stalePath) } catch { /* 恢复失败也继续 */ } }
       throw error
     }
-    }
     // R11 缺陷：隔离出来的 .bak 在提交前不能被 GC（mtime 老会被误删），这里不再调用 cleanupStaleTemps。
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
     // R8 缺陷：_index 必须最后写（数据文件→_index→manifest 的提交顺序）；否则强杀在 _index 之后会留下「新索引 + 旧文件」。
     indexJobs.push({ typeId, entries: written.filter((entry) => entry.typeId === typeId), createdBefore })
+  }
   }
   if (flatLayout) {
     // 一次性 GC：保留所有类型本次写出的族文件，删除根下陈旧 .jsonl。
@@ -1913,7 +1962,8 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     }
     for (const item of flatBaks) { try { fs.unlinkSync(item.bakPath) } catch { /* 留给 GC */ } }
     indexJobs.length = 0
-    indexJobs.push({ typeId: '', entries: [...untouched, ...written], createdBefore: false })
+    // 0.38：同一族文件只能登记一次——written 取代 untouched 里同文件的旧桶（否则 count 翻倍、readStore 报损坏）。
+    indexJobs.push({ typeId: '', entries: [...untouched.filter((bucket) => !writtenFiles.has(String(bucket && bucket.file || ''))), ...written], createdBefore: false })
   }
   // R9 缺陷：把 _type/_index 也并入同一事务（数据文件+索引一起提交），_index 写失败时整体回滚。
   for (const job of indexJobs) pendingWrites.push(...familyIndexFiles(dir, job.typeId, typeNames.get(job.typeId) || '', job.entries, job.createdBefore))
@@ -1986,7 +2036,7 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     ...manifest,
     types: nextTypes,
     clusters: Array.isArray(payload.clusters) ? payload.clusters : manifest.clusters,
-    buckets: [...untouched, ...written].sort((left, right) => (
+    buckets: [...untouched.filter((bucket) => !writtenFiles.has(String(bucket && bucket.file || ''))), ...written].sort((left, right) => (
       (typeOrder.get(String(left.typeId)) ?? Number.MAX_SAFE_INTEGER) - (typeOrder.get(String(right.typeId)) ?? Number.MAX_SAFE_INTEGER)
       || (left.file < right.file ? -1 : left.file > right.file ? 1 : 0)
     )),

@@ -461,8 +461,8 @@ check('D1 exp_type label：全空白 family（半角/制表/全角/NBSP/BOM）�
       () => call('exp_type', {
         action: 'label', id: seed.id, labels: ['空白族方向'], facet: 'direction', family,
       }),
-      /必须给 family/u,
-      `family=${JSON.stringify(family)} 应报「必须给 family」`,
+      /必须给 family|族名不能为空/u,
+      `family=${JSON.stringify(family)} 应报「必须给 family / 族名不能为空」`,
     )
   }
   assert.equal(fs.existsSync(wordlistFile(dir)), false, '被拒的登记不得在词表里留半条')

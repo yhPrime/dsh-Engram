@@ -262,6 +262,7 @@ export function manageFamilies(store, action, args = {}) {
     const ids = new Set(Array.isArray(args.ids) ? args.ids.map(String) : [])
     const sourceId = String(args.sourceId || '')
     let changed = 0
+    const droppedDirections = []
     for (const row of rows) {
       if ((ids.size > 0 && ids.has(String(row.id))) || (sourceId !== '' && String(row.sourceId || '') === sourceId)) {
         row.family = target
@@ -272,12 +273,18 @@ export function manageFamilies(store, action, args = {}) {
           const dirFamily = directionFamilyOf(tag)
           return dirFamily === null || dirFamily === '' || normalizeFamilyName(dirFamily) === normalizeFamilyName(target)
         })
-        if (kept.length !== tags.length) row.context = kept
+        if (kept.length !== tags.length) {
+          const keptLower = new Set(kept.map((tag) => String(tag).toLowerCase()))
+          for (const tag of tags) {
+            if (!keptLower.has(String(tag).toLowerCase())) droppedDirections.push(String(tag))
+          }
+          row.context = kept
+        }
         changed += 1
       }
     }
     if (changed === 0) throw new Error('没有匹配的经验可指派')
-    return { changed: true, result: { action, target, changed } }
+    return { changed: true, result: { action, target, changed, droppedDirections: [...new Set(droppedDirections)] } }
   }
   if (action === 'delete') {
     // 0.38：来源族名非字符串明确拒。

@@ -61,8 +61,9 @@ import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseRece
 import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
 import { manageFamilies, readCreatedFamilies, syncCreatedFamilies, validateFamilyName } from './family-tools.js'
-import { GENERIC_FAMILY_NAMES, normalizeFamilyName, specificFamilyOf } from './family-name.js'
+import { FAMILY_INVISIBLE_RE, GENERIC_FAMILY_NAMES, normalizeFamilyName, specificFamilyOf } from './family-name.js'
 import {
+  canonicalFamilyName,
   dropFamilyEntry,
   ensureFamilyEntry,
   familyIdByName,
@@ -487,16 +488,12 @@ export function buildTools(defineTool, config = {}) {
       if (args.family !== undefined && args.family !== null && typeof args.family !== 'string') {
         return { skipped: true, reason: '族名必须是字符串', suggestion: 'family 传「动词+对象」的族名字符串；不需要族就别传 family' }
       }
-      // 0.38：显式给了族名（哪怕全是空白）就不能静默当「没给」——规范化后为空要明确拒。
+      // 0.38：显式给了族名（哪怕全是空白/纯不可见）就不能静默当「没给」。
       const familyProvided = typeof args.family === 'string' && args.family !== ''
-      if (familyProvided && normalizedFamily === '') {
-        return { skipped: true, reason: '族名不能为空（不能只给空白字符）', suggestion: '族名要是「动词+对象」的可复用动作模式；不需要族就别传 family' }
-      }
-      // 0.38：显式族名用**原始**串校验（含不可见字符/BOM），不能先归一再校验——
-      // 否则 BOM 会被 NFKC 吃掉，静默落成可见族，与 validateFamilyName/exp_family 的口径不一致。
+      // 用**原始**串校验（含不可见字符/BOM），不能先归一再校验——否则 BOM 会被 NFKC 吃掉、纯空白/纯 BOM 文案也会分叉。
       if (familyProvided) {
         try { validateFamilyName(args.family) } catch (error) {
-          return { skipped: true, reason: `族名不合法：${error.message}`, suggestion: '族名要是「动词+对象」的可复用动作模式；具体任务用 exp_object 记' }
+          return { skipped: true, reason: `族名不合法：${error.message}`, suggestion: '族名要是「动词+对象」的可复用动作模式；具体任务用 exp_object 记，不需要族就别传 family' }
         }
       }
       // 0.38 P4：族名（显式/推导）必须过族名校验；force 只覆盖记录门槛，不覆盖族名合法性。
@@ -521,6 +518,10 @@ export function buildTools(defineTool, config = {}) {
             return { skipped: true, reason: `方向「${name}」属于族「${dirFamily}」，与这条记录的族「${effectiveFamily}」不符`, suggestion: '方向只能用该族已登记的方向标签；先 exp_type label 用正确族登记' }
           }
         }
+      }
+      // 0.38：改名/合并后的旧族名并入当前族名（不复活成幽灵旧族）；方向错配已在上面按旧名拒掉。
+      if (effectiveFamily !== '') {
+        effectiveFamily = canonicalFamilyName(readFamilyRegistry(dataDir), effectiveFamily)
       }
       // 0.38 P1：对象流水拦截（拍板②）——裸单文件编辑 / 裸工具名命令，不是可复用做法。
       // 负面/多步/用户口径/force 仍放行（与门槛一致）；清晰技法描述（哪怕短）不受影响。
@@ -642,7 +643,8 @@ export function buildTools(defineTool, config = {}) {
         labels: lblGiven ? lblCheck.tags : undefined,
         // 0.27.0 族键：显式 family 优先，否则取第一个动作标签；没有动作标签 → 不写（落未分族）。
         // 只传显式 family；自动推导放在 store 建行时做（R4 缺陷：就在更新时不能拿推导值覆盖用户显式族）。
-        family: (typeof args.family === 'string' && args.family.trim() !== '') ? (normalizeFamilyName(args.family) || args.family.trim()) : undefined,
+        // 0.38：显式族名用已规范化+旧名归一的 effectiveFamily，别再用原始 args.family（否则旧名会复活成幽灵族）。
+        family: (typeof args.family === 'string' && args.family.trim() !== '') ? (effectiveFamily || normalizeFamilyName(args.family) || args.family.trim()) : undefined,
         skillId: args.skillId,
       }
       const upsertOptions = {
@@ -1708,6 +1710,12 @@ export function buildTools(defineTool, config = {}) {
           error.code = 'invalid'
           throw error
         }
+        // 0.38：用原始串校验（含不可见字符/BOM）——String().trim() 会把首尾 BOM 吃掉，导致六入口口径不一致。
+        // 纯空白（无不可见符）留给下面报「必须给 family」；纯不可见符（如 U+FEFF）走校验器的「族名不能为空」。
+        if (typeof args.family === 'string' && args.family !== '') {
+          const plainBlank = args.family.trim() === '' && !FAMILY_INVISIBLE_RE.test(args.family)
+          if (!plainBlank) validateFamilyName(args.family)
+        }
         const labelFamily = String(args.family || '').trim()
         if (unknown.length > 0) {
           if (!TAG_FACETS.includes(facet)) {
@@ -1913,6 +1921,12 @@ export function buildTools(defineTool, config = {}) {
         if ((action === 'rename' || action === 'merge') && wordlistUnreadable(dataDir)) {
           result.directionWarning = '词表不可读（tag-registry.json 不是文件），方向归属未迁移；先修复词表文件再重试'
         }
+        // 0.38：assign 到另一族时摘掉了跨族方向——回执明确点出摘了哪些，不静默丢标签。
+        if (action === 'assign' && Array.isArray(result.droppedDirections) && result.droppedDirections.length > 0) {
+          const dropped = result.droppedDirections
+          result.droppedDirections = dropped.slice(0, 10).map((name) => clipText(name, 40))
+          result.directionWarning = `指派到族「${clipText(result.target, 40)}」时摘除了不属于该族的方向：${result.droppedDirections.join('、')}`
+        }
         if (action === 'list' && Array.isArray(result.families)) {
           for (const family of readCreatedFamilies(dataDir)) {
             if (!result.families.some((item) => item.family === family)) result.families.push({ family, count: 0 })
@@ -1962,6 +1976,7 @@ export function buildTools(defineTool, config = {}) {
           // 0.38：先对原始族名做完整校验（含不可见字符），再按归一名查 id——已登记的族也要校验，
           // 否则带 BOM 的「写\ufeff断言」会被归一成「写断言」静默复用。
           validateFamilyName(name)
+          // 0.38：旧族名（改名/合并前）由 familyIdByName 的 retired 命中直接解析到新族 id，不重建旧族。
           const id = familyIdByName(registry, name)
           if (id !== '') return id
           registryDirty = true

@@ -50,7 +50,10 @@ function normalizeRegistry(parsed) {
     const name = normalizeFamilyName(item.name)
     if (!/^fm_[A-Za-z0-9_-]{4,32}$/u.test(id) || name === '' || seen.has(id)) continue
     seen.add(id)
-    out.push({ id, name, aliases: unique(item.aliases).filter((alias) => alias !== id && /^fm_[A-Za-z0-9_-]{4,32}$/u.test(alias)) })
+    const aliases = unique(item.aliases).filter((alias) => alias !== id && /^fm_[A-Za-z0-9_-]{4,32}$/u.test(alias))
+    // 0.38：改名/合并后旧名进 retired，旧名仍能解析到这个族（不再复活成幽灵旧族）。
+    const retired = unique(item.retired).map((raw) => normalizeFamilyName(raw)).filter((oldName) => oldName !== '' && oldName !== name)
+    out.push({ id, name, aliases, ...(retired.length > 0 ? { retired } : {}) })
   }
   return out
 }
@@ -75,8 +78,30 @@ export function writeFamilyRegistry(dataDir, families) {
 export function familyIdByName(registry, rawName) {
   const name = normalizeFamilyName(rawName)
   if (name === '') return ''
-  const hit = (Array.isArray(registry) ? registry : []).find((entry) => entry.name === name)
+  const list = Array.isArray(registry) ? registry : []
+  const hit = list.find((entry) => entry.name === name || (Array.isArray(entry.retired) && entry.retired.includes(name)))
   return hit === undefined ? '' : hit.id
+}
+
+/** 0.38：把旧名（改名/合并前的名）归一到当前族名；认不出就返回规范化后的原名。 */
+export function canonicalFamilyName(registry, rawName) {
+  const name = normalizeFamilyName(rawName)
+  if (name === '') return ''
+  const list = Array.isArray(registry) ? registry : []
+  const hit = list.find((entry) => entry.name === name || (Array.isArray(entry.retired) && entry.retired.includes(name)))
+  return hit === undefined ? name : hit.name
+}
+
+/** 0.38：如果给的是「已退休的旧族名」，返回它现在对应的族名；否则 null。 */
+export function retiredFamilyTarget(registry, rawName) {
+  const name = normalizeFamilyName(rawName)
+  if (name === '') return null
+  const list = Array.isArray(registry) ? registry : []
+  for (const entry of list) {
+    if (entry.name === name) return null
+    if (Array.isArray(entry.retired) && entry.retired.includes(name)) return entry.name
+  }
+  return null
 }
 
 /** 按名取 id，缺则登记一条（只改内存，落盘由调用方决定）。 */
@@ -112,15 +137,21 @@ export function renameFamilyEntry(registry, rawOldName, rawNewName) {
   if (from === '' || to === '') throw new Error('族名不能为空')
   const source = registry.find((entry) => entry.name === from)
   if (source === undefined) {
-    // 旧名从没登记过：只保证目标名有稳定 id。
-    return { id: ensureFamilyEntry(registry, to), renamed: false }
+    // 旧名从没登记过：只保证目标名有稳定 id；但旧名要退休到目标族，别让它之后复活。
+    const id = ensureFamilyEntry(registry, to)
+    const entry = registry.find((item) => item.id === id)
+    if (entry !== undefined && from !== to) entry.retired = unique([...(entry.retired || []), from]).filter((oldName) => oldName !== to)
+    return { id, renamed: false }
   }
   const target = registry.find((entry) => entry.name === to && entry.id !== source.id)
   if (target === undefined) {
+    // 0.38：旧名退休——保留在 retired 里，旧名仍解析到本族（不复活成幽灵旧族）。
+    if (from !== to) source.retired = unique([...(source.retired || []), from]).filter((oldName) => oldName !== to)
     source.name = to
     return { id: source.id, renamed: from !== to }
   }
   target.aliases = unique([...target.aliases, source.id, ...source.aliases])
+  target.retired = unique([...(target.retired || []), source.name, ...(source.retired || [])]).filter((oldName) => oldName !== target.name)
   registry.splice(registry.indexOf(source), 1)
   return { id: target.id, renamed: from !== to, merged: true }
 }
@@ -134,8 +165,14 @@ export function mergeFamilyEntries(registry, rawNames, rawTargetName) {
     const name = normalizeFamilyName(rawName)
     if (name === '') continue
     const source = registry.find((entry) => entry.name === name && entry.id !== targetId)
-    if (source === undefined) continue
+    if (source === undefined) {
+      // 来源族从没登记过：把它退休到目标族，别让它之后复活。
+      if (name !== target.name) target.retired = unique([...(target.retired || []), name]).filter((oldName) => oldName !== target.name)
+      continue
+    }
     target.aliases = unique([...target.aliases, source.id, ...source.aliases])
+    // 0.38：来源名也退休到目标族的 retired，旧名解析到目标族（不复活）。
+    target.retired = unique([...(target.retired || []), source.name, ...(source.retired || [])]).filter((oldName) => oldName !== target.name)
     registry.splice(registry.indexOf(source), 1)
     merged += 1
   }
