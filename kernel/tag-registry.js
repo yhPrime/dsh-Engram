@@ -21,14 +21,17 @@ export const TAG_MAX_COUNT = 8
 export const TAG_RECOMMEND_MIN = 2
 export const TAG_RECOMMEND_MAX = 6
 
-/** 三个面。顺序即 UI 分组顺序。0.37：object 面已退休并物理删除。 */
-export const TAG_FACETS = ['action', 'topic', 'quality']
+/** 四个面。顺序即 UI 分组顺序。0.37：object 面已退休并物理删除。0.38：新增 direction（族内场景）。 */
+export const TAG_FACETS = ['action', 'direction', 'topic', 'quality']
+/** 参与意图抽取/召回打分的面（direction 是族内场景，不参与意图抽取）。 */
+const RANK_FACETS = ['action', 'topic', 'quality']
 
 /** 用户覆盖文件（相对数据根）：只放手动登记的新标签，内建词不写这里。 */
 export const TAG_REGISTRY_FILE = 'tag-registry.json'
 
 export const TAG_FACET_LABELS = {
   action: '动作/任务',
+  direction: '方向/场景',
   topic: '主题/场景',
   quality: '质量/异常',
   other: '其他已用标签',
@@ -39,9 +42,11 @@ export const TAG_FACET_HINTS = {
   action: '再补一个动作标签，例如 提交/推送/校验/验收',
 }
 
-/** 面 → 是否必填。对象与动作必填，主题与质量可选。 */
-// 0.32：对象面退出标签体系（用户拍板），只要求动作面。
-export const TAG_REQUIRED_FACETS = ['action']
+/**
+ * 面 → 是否必填。
+ * 0.38：动作语义由「族」承担，标签只表达方向/主题内容，不再强制动作面（拍板①）。
+ */
+export const TAG_REQUIRED_FACETS = []
 
 /**
  * 种子词表。
@@ -160,6 +165,8 @@ function indexFrom(entries) {
       core: entry.core === true,
       status: entry.status === 'pending' ? 'pending' : 'active',
       source: entry.source === 'user' ? 'user' : 'core',
+      // 0.38：direction 面带族归属（这个方向属于哪个动作族）；其余面为空串。
+      family: typeof entry.family === 'string' ? entry.family : '',
     }
     BY_NAME.set(item.name, item)
     if (!BY_ALIAS.has(item.name.toLowerCase())) BY_ALIAS.set(item.name.toLowerCase(), item.name)
@@ -200,6 +207,7 @@ export function readTagOverrides(dataDir) {
         facet: String(item && item.facet || '').trim(),
         description: String(item && item.description || '').trim(),
         aliases: Array.isArray(item && item.aliases) ? item.aliases.map(String) : [],
+        family: String(item && item.family || '').trim(),
         core: false,
         status: 'active',
         source: 'user',
@@ -214,13 +222,17 @@ export function readTagOverrides(dataDir) {
  * 登记一个用户标签（手动新增时必须带面）。
  * 写盘用「临时文件 + rename」，与 store 的写盘手法一致，绝不直接覆盖。
  */
-export function saveTagOverride(dataDir, { name, facet, description = '', aliases = [] } = {}) {
+export function saveTagOverride(dataDir, { name, facet, description = '', aliases = [], family = '' } = {}) {
   const dir = String(dataDir || '').trim()
   const cleanName = String(name || '').trim()
   const cleanFacet = String(facet || '').trim()
+  const cleanFamily = String(family || '').trim()
   if (dir === '') throw new Error('没有数据目录，无法登记标签')
   if (cleanName === '') throw new Error('标签名不能为空')
   if (!TAG_FACETS.includes(cleanFacet)) throw new Error(`标签面必须是 ${TAG_FACETS.join(' / ')} 之一`)
+  // 0.38：方向是族内场景，必须指明归属族（拍板⑤）；其余面不带族。
+  if (cleanFacet === 'direction' && cleanFamily === '') throw new Error('方向标签必须指明归属族（family）')
+  if (cleanFacet !== 'direction' && cleanFamily !== '') throw new Error('只有方向标签能带族归属（family）')
   const current = readTagOverrides(dir)
   if (current.some((item) => item.name.toLowerCase() === cleanName.toLowerCase())) {
     throw new Error(`标签「${cleanName}」已经登记过`)
@@ -228,7 +240,7 @@ export function saveTagOverride(dataDir, { name, facet, description = '', aliase
   if (SEED.some((item) => item.name.toLowerCase() === cleanName.toLowerCase())) {
     throw new Error(`标签「${cleanName}」是内建词，不需要再登记`)
   }
-  const next = [...current, { name: cleanName, facet: cleanFacet, description: String(description || '').slice(0, 120), aliases: aliases.map(String).slice(0, 8) }]
+  const next = [...current, { name: cleanName, facet: cleanFacet, description: String(description || '').slice(0, 120), aliases: aliases.map(String).slice(0, 8), ...(cleanFacet === 'direction' ? { family: cleanFamily } : {}) }]
   const text = `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), tags: next }, null, 2)}\n`
   const file = indexPath(dir)
   const temp = `${file}.${process.pid}.${Date.now()}.tmp`
@@ -379,7 +391,7 @@ export function validateTagSet(values) {
 
 /** 按面分组；未登记的进 other。名字保持调用方顺序。 */
 export function groupByFacet(values) {
-  const out = { action: [], topic: [], quality: [], other: [] }
+  const out = { action: [], direction: [], topic: [], quality: [], other: [] }
   for (const value of Array.isArray(values) ? values : []) {
     const name = String(value === undefined || value === null ? '' : value).trim()
     if (name === '') continue
@@ -405,7 +417,7 @@ export function extractQueryTags(intent) {
   const text = String(intent === undefined || intent === null ? '' : intent).replace(/\s+/gu, ' ').trim().toLowerCase()
   if (text === '') return queryTags
   for (const entry of BY_NAME.values()) {
-    const facet = TAG_FACETS.includes(entry.facet) ? entry.facet : null
+    const facet = RANK_FACETS.includes(entry.facet) ? entry.facet : null
     if (facet === null) continue
     const terms = [entry.name, ...entry.aliases]
       .map((term) => String(term || '').replace(/\s+/gu, ' ').trim().toLowerCase())
@@ -414,7 +426,7 @@ export function extractQueryTags(intent) {
     if (!queryTags[facet].some((name) => name.toLowerCase() === entry.name.toLowerCase())) queryTags[facet].push(entry.name)
   }
   // 同面的重叠词只留更具体的那个：意图里相邻的包含关系只保留长词，避免覆盖率被多余查询词拉低。
-  for (const facet of TAG_FACETS) {
+  for (const facet of RANK_FACETS) {
     const list = queryTags[facet]
     queryTags[facet] = list.filter((name, index) => !list.some((other, otherIndex) => (
       otherIndex !== index && other.toLowerCase() !== name.toLowerCase() && other.toLowerCase().includes(name.toLowerCase())
@@ -425,7 +437,7 @@ export function extractQueryTags(intent) {
 
 /** 词表快照（给 `/tag-registry` 与测试用）。含用户覆盖条目。 */
 export function registrySnapshot() {
-  const groups = { action: [], topic: [], quality: [] }
+  const groups = { action: [], direction: [], topic: [], quality: [] }
   for (const entry of BY_NAME.values()) {
     const bucket = groups[entry.facet]
     if (bucket === undefined) continue
@@ -437,6 +449,7 @@ export function registrySnapshot() {
       status: entry.status === 'pending' ? 'pending' : 'active',
       aliases: Array.isArray(entry.aliases) ? entry.aliases.slice() : [],
       source: entry.source === 'user' ? 'user' : 'core',
+      ...(entry.facet === 'direction' ? { family: entry.family || '' } : {}),
     })
   }
   return {
@@ -447,4 +460,44 @@ export function registrySnapshot() {
     groups,
     overrideDir: overridesDir,
   }
+}
+
+/** direction 标签的归属族；不是 direction 返回 null。 */
+export function directionFamilyOf(value) {
+  const target = aliasTarget(value)
+  const entry = target === null ? null : BY_NAME.get(target)
+  if (entry === undefined || entry === null || entry.facet !== 'direction') return null
+  return entry.family || ''
+}
+
+/** 某族下已登记的方向标签名（按登记顺序）。 */
+export function directionsOfFamily(family) {
+  const want = String(family || '').trim().toLowerCase()
+  if (want === '') return []
+  const names = []
+  for (const entry of BY_NAME.values()) {
+    if (entry.facet === 'direction' && String(entry.family || '').toLowerCase() === want) names.push(entry.name)
+  }
+  return names
+}
+
+/**
+ * 校验一个方向能否用于某族：必须是已登记 direction 标签 + 归属族匹配（拍板⑤）。
+ * family 为空时只校验「是已登记方向」。
+ * @returns {{ok: boolean, name: string, reason: string}}
+ */
+export function validateDirectionForFamily(value, family) {
+  const raw = String(value === undefined || value === null ? '' : value).replace(/\s+/gu, ' ').trim()
+  const fam = String(family || '').trim()
+  if (raw === '') return { ok: false, name: '', reason: '方向不能为空' }
+  const target = aliasTarget(raw)
+  if (target === null) return { ok: false, name: raw, reason: '方向必须是已登记的方向标签（先用 exp_type label 登记，facet=direction + family）' }
+  const entry = BY_NAME.get(target)
+  if (entry === undefined || entry === null || entry.facet !== 'direction') {
+    return { ok: false, name: target, reason: `「${target}」不是方向标签` }
+  }
+  if (fam !== '' && String(entry.family || '').toLowerCase() !== fam.toLowerCase()) {
+    return { ok: false, name: target, reason: `方向「${target}」属于族「${entry.family || '(未归属)'}」，不属于「${fam}」` }
+  }
+  return { ok: true, name: target, reason: '' }
 }

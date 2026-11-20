@@ -2566,8 +2566,8 @@ export function tagCatalog(store, options = {}) {
  */
 export function tagRegistryView(store, options = {}) {
   const catalog = tagCatalog(store, { ...options, limit: Math.max(1, Math.min(200, Math.trunc(Number(options.limit) || 200))) })
-  // 0.37：object 面已物理删除，tagRegistryView 只返回 action/topic/quality 三组。
-  const groups = { action: [], topic: [], quality: [], other: [] }
+  // 0.38：新增 direction（族内场景）分组；object 面仍不在。
+  const groups = { action: [], direction: [], topic: [], quality: [], other: [] }
   for (const item of catalog) {
     const bucket = item.facet !== null && TAG_FACETS.includes(item.facet) ? item.facet : 'other'
     groups[bucket].push(item)

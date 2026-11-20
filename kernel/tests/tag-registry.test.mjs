@@ -56,15 +56,17 @@ const agentOf = (dir) => {
   return { dir, record: (input) => call('exp_record', input), label: (input) => call('exp_type', { action: 'label', ...input }), all: () => readStore(dir).experiences }
 }
 
-check('词表：三个面都有 core 种子词，且没有重复名', () => {
+check('词表：动作/主题/质量有 core 种子词；direction 由数据按族登记，且没有重复名', () => {
   const snapshot = registrySnapshot()
-  for (const facet of TAG_FACETS) {
+  for (const facet of ['action', 'topic', 'quality']) {
     assert.ok(snapshot.groups[facet].length > 0, `${facet} 面没有词`)
   }
+  // 0.38：方向是族内场景，来自用户按族登记，不是内建 core 词。
+  assert.ok(Array.isArray(snapshot.groups.direction), 'direction 应有分组')
   const names = Object.values(snapshot.groups).flat().map((item) => item.name.toLowerCase())
   assert.equal(new Set(names).size, names.length, '词表有重名')
-  // 0.32：对象面退出标签体系，只要求动作面。
-  assert.deepEqual(snapshot.required, ['action'])
+  // 0.38：动作由族承担，标签不再强制任何面。
+  assert.deepEqual(snapshot.required, [])
 })
 
 check('命名：1–12 字短名词通过', () => {
@@ -116,25 +118,25 @@ check('别名：action/topic 面的别名仍归一（EigenFlux 随 object 面退
   assert.equal(tagEntry('智能体平台'), null, '智能体平台 已不在词表里')
 })
 
-check('面校验：只要求动作面（对象面已退出）', () => {
+check('面校验：0.38 起不再强制动作面（动作由族承担）', () => {
   const onlyAction = validateTagSet(['提交'])
   assert.deepEqual(onlyAction.missing, [])
   assert.equal(onlyAction.ok, true)
   const onlyObject = validateTagSet(['PPT'])
-  assert.deepEqual(onlyObject.missing, ['action'])
-  assert.match(onlyObject.warning, /动作标签/)
+  assert.deepEqual(onlyObject.missing, [])
+  assert.equal(onlyObject.warning, '')
   const ok = validateTagSet(['提交', '研学课'])
   assert.deepEqual(ok.missing, [])
   assert.equal(ok.ok, true)
   const none = validateTagSet([])
-  assert.deepEqual(none.missing, ['action'])
-  assert.equal(none.ok, false)
+  assert.deepEqual(none.missing, [])
+  assert.equal(none.ok, true)
 })
 
-check('面校验：未登记的一次性标签不算动作（仍保留，但会提示补面）', () => {
+check('面校验：未登记的一次性标签原样保留，不再提示补动作面', () => {
   const out = validateTagSet(['偶发词'])
   assert.deepEqual(out.tags, ['偶发词'])
-  assert.deepEqual(out.missing, ['action'])
+  assert.deepEqual(out.missing, [])
   assert.deepEqual(out.facets.other, ['偶发词'])
 })
 
@@ -197,7 +199,8 @@ check('exp_record：实例名写入即丢弃并回执 tagsRejected（object 面�
   // 0.37：object 面（含 DSH插件 种子词）物理删除后，DSH-Engram 只算实例名，和仓库名一起进 tagsRejected。
   assert.deepEqual(out.tags || [], [])
   assert.deepEqual(out.tagsRejected, ['DSH-Engram', 'yxjd-explib'])
-  assert.match(out.tagWarning, /动作标签/, '缺动作应有提示')
+  assert.match(out.tagWarning, /已忽略/, '实例名被忽略应有提示')
+  assert.doesNotMatch(out.tagWarning, /动作标签/, '0.38 起不再强制动作面')
   const row = agent.all().find((item) => item.id === out.id)
   assert.deepEqual(row.context || [], [], '实例名不落盘')
 })
