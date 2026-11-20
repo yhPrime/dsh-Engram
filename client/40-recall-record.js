@@ -278,7 +278,7 @@
             h(Field, { key: 'action', label: '做法', wide: true }, h('input', { className: 'eng-input', value: form.action, onChange: update('action'), placeholder: '可复用的具体做法' })),
             h(Field, { key: 'outcome', label: '结果' }, h('select', { className: 'eng-select', value: form.outcome, onChange: update('outcome') }, Object.keys(OUTCOMES).map((key) => h('option', { key, value: key }, OUTCOMES[key][0])))),
             h(Field, { key: 'family', label: '族（可选，留空落未分族）' }, h('input', { className: 'eng-input', value: form.family, onChange: update('family'), placeholder: '写课件' })),
-            h(Field, { key: 'context', label: `标签（至少 1 个动作，≤${TAG_LIMIT} 个）`, wide: true, hint: '标签只写类型不写实例名：写 DSH插件，不写 DSH-Engram；项目名放 intent/artifacts' },
+            h(Field, { key: 'context', label: `标签（方向/主题，≤${TAG_LIMIT} 个）`, wide: true, hint: '动作由族表达；标签写方向/主题（方向须是该族已登记场景，如 写断言→契约断言）；只写类型不写实例名：写 DSH插件，不写 DSH-Engram' },
               h(TagPicker, {
                 view: registry.data || null,
                 value: pickedTags,
