@@ -58,7 +58,7 @@ import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
-import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily } from './tag-registry.js'
+import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
 import { manageFamilies, readCreatedFamilies, syncCreatedFamilies, validateFamilyName } from './family-tools.js'
 import { GENERIC_FAMILY_NAMES, normalizeFamilyName, specificFamilyOf } from './family-name.js'
@@ -336,7 +336,7 @@ export function buildTools(defineTool, config = {}) {
 
   const record = defineTool({
     name: 'exp_record',
-    description: '记录一条工作经验（做法 + 结果）。同一做法会就地更新 hits，近似替换会写新条并标记旧条被取代。标签（context/labels，≤8）请凑出「至少 1 个动作 + 1 个主题」：动作如 提交/推送/校验/验收，主题如 研学课/课件/布局；0.37 起对象面已删除，别再打「代码/PPT/DSH插件」这类对象标签。只写大类会回 tagWarning。标签只写类型不写实例名（yxjd-explib 这类仓库名会被丢弃并记 tagsRejected）。',
+    description: '记录一条可复用的工作经验（做法 + 结果）。族=可复用动作模式（动词+对象，如 跑测试/写断言/git 推送），用 family 指定；方向标签=族内场景（如 写断言下的 契约断言/回归断言/探针先行），放 context/labels。同一做法就地更新 hits，近似替换写新条并标记旧条被取代。裸命令/裸工具名/单文件无技法编辑会被拒记——那是具体任务流水，改用 exp_object 记。标签只写类型不写实例名（仓库名等会被丢弃并记 tagsRejected）。',
     parameters: {
       intent: { type: 'string', required: true, description: '要做的任务/意图。' },
       action: { type: 'string', required: true, description: '采取的做法或方案名。' },
@@ -353,11 +353,11 @@ export function buildTools(defineTool, config = {}) {
       stepRewards: { type: 'array', description: '分步回报（数字数组）；整条记录时可用它代替单一 G。' },
       expectedOutcome: { type: 'string', enum: ['accepted', 'success', 'partial', 'unknown', 'failed', 'corrected', 'aborted'], description: '可选：做之前预期会怎样（结果词）。用于算预测误差。' },
       expectedG: { type: 'number', description: '可选：预期回报（-1..1），优先于 expectedOutcome。' },
-      context: { type: 'array', description: '可选：情境线索/次级分类（如产物/课程类型/工作区标签），≤8 个；召回时用于编码特异性匹配。' },
-      labels: { type: 'array', description: '可选：次级分类标签（≤8），与 context 合并；优先用 exp_type action=labels 列出的已有标签，已有无法满足才新建。' },
+      context: { type: 'array', description: '可选：方向/主题标签（≤8）。方向=族内场景（须是该族已登记方向，如 写断言→契约断言）；主题=场景/产物类型。召回时用于编码特异性匹配。' },
+      labels: { type: 'array', description: '可选：次级分类标签（≤8），与 context 合并；优先用 exp_type action=labels 列出的已有标签，已有无法满足才新建（方向标签新建须 facet=direction + family）。' },
       artifacts: { type: 'array', description: '可选：本次产物的路径（工作区相对路径，≤5）。给用户手改学习留锚点。' },
       dimensions: { type: 'array', description: '可选：能力维度（≤3 个短标签，如「布局」「语义理解」）；只存不校验。' },
-      family: { type: 'string', description: '可选：具体动作族（如 git 推送/跑 npm 测试/改 React 页面）；不填则落未分族。裸泛词（执行/其它动作/校验）会被拒。' },
+      family: { type: 'string', description: '可选：动作族=可复用动作模式（动词+对象，如 git 推送/跑测试/写断言）。不填则按动作标签/动作文本推导；对象词/裸泛词（执行/校验/代码）会被拒。建族前先 exp_family list 看有无近义族。' },
       force: { type: 'boolean', description: '可选：强制记录（覆盖记录门槛）。只在你确认这条经验重学成本高、但门槛误判时用。' },
       // 时效治理（0.20 P0）：全部可选；不填就是旧行为（读时按 semi 解释）。
       volatility: { type: 'string', enum: ['stable', 'semi', 'perishable'], description: '可选：易腐层。stable=偏好/硬约束，semi=判断原则（默认），perishable=具体步骤/命令/API。只影响召回降权与复核，不改 G。' },
@@ -1551,7 +1551,8 @@ export function buildTools(defineTool, config = {}) {
       id: { type: 'string', description: 'assign 时的经验 id（exp_recall 证据里的 id）。' },
       // 不叫 description：与 JSON Schema 的 description 关键字同名，provider 严格校验会误读。
       typeDescription: { type: 'string', description: 'create/rename 时可选写描述（≤120 字）。' },
-      facet: { type: 'string', enum: [...TAG_FACETS], description: `label 时给**新标签**指定面（已登记标签不用给）：${TAG_FACETS.map((key) => `${key}=${TAG_FACET_LABELS[key]}`).join('、')}。新标签会登记进 .exp/tag-registry.json。` },
+      facet: { type: 'string', enum: [...TAG_FACETS], description: `label 时给**新标签**指定面（已登记标签不用给）：${TAG_FACETS.map((key) => `${key}=${TAG_FACET_LABELS[key]}`).join('、')}。新标签会登记进 .exp/tag-registry.json。direction=族内场景方向，必须配 family。` },
+      family: { type: 'string', description: 'label 登记 direction（方向）标签时必填：这个方向属于哪个动作族（族须已存在）。方向是族内场景短名词（如 写断言→契约断言/回归断言/探针先行），不收自由文本。' },
       tagDescription: { type: 'string', description: 'label 登记新标签时的说明（≤120 字，给人看，不是标签本身）。' },
     },
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
@@ -1592,7 +1593,28 @@ export function buildTools(defineTool, config = {}) {
             error.code = 'invalid'
             throw error
           }
-          for (const name of unknown) saveTagOverride(dataDir, { name, facet, description: args.tagDescription })
+          // 0.38：方向标签必须带族归属，且族要合法（拍板⑤）。
+          const labelFamily = String(args.family || '').trim()
+          if (facet === 'direction') {
+            if (labelFamily === '') {
+              const error = new Error('登记方向标签必须给 family（这个方向属于哪个动作族）')
+              error.code = 'invalid'
+              throw error
+            }
+            validateFamilyName(labelFamily)
+          }
+          for (const name of unknown) saveTagOverride(dataDir, { name, facet, description: args.tagDescription, family: facet === 'direction' ? labelFamily : '' })
+        }
+        // 0.38：方向标签挂到经验上时，归属族必须与该经验的族一致（防止跨族乱挂方向）。
+        const rowFamily = normalizeFamilyName(row.family)
+        for (const name of resolved) {
+          if (facetOf(name) !== 'direction') continue
+          const dirFamily = directionFamilyOf(name)
+          if (rowFamily !== '' && dirFamily !== null && normalizeFamilyName(dirFamily) !== rowFamily) {
+            const error = new Error(`方向「${name}」属于族「${dirFamily}」，与这条经验的族「${rowFamily}」不符`)
+            error.code = 'invalid'
+            throw error
+          }
         }
         const merged = [...new Set([...existing, ...resolved])]
         if (merged.length > 8) {
@@ -1693,7 +1715,7 @@ export function buildTools(defineTool, config = {}) {
 
   const familyTool = defineTool({
     name: 'exp_family',
-    description: '管理动作族（0.33）：list 列出真实存在的族 / create 校验并登记新族（首次写入时落盘）/ rename 改名 / merge 合并 / assign 把经验指派到族 / delete 仅允许空族。族名 1–12 字短名词，对象面标签不能当族名。',
+    description: '管理动作族（族=可复用动作模式，动词+对象）：list 列出真实存在的族 / create 校验并登记新族 / rename 改名 / merge 合并 / assign 把经验指派到族 / delete 仅允许空族。建族前先 list 看有无近义族，有就复用或 merge，别重复造。对象词（代码/课件）与裸泛词（执行/校验）不能当族名。具体任务怎么做用 exp_object，不进族。',
     parameters: {
       action: { type: 'string', enum: ['list', 'create', 'rename', 'merge', 'assign', 'delete'], required: true, description: '要执行的动作。' },
       family: { type: 'string', description: 'create 的族名；rename/delete 的旧族名；assign 的目标族名。' },
@@ -1759,12 +1781,12 @@ export function buildTools(defineTool, config = {}) {
 
   const objectTool = defineTool({
     name: 'exp_object',
-    description: '对象链（0.35）：记录「这一件具体工作按什么顺序做完」。对象名 + 1..n 条链（每条 1..n 步，每步一个动作族）；某步失败可在该步下挂分支换一组动作。create 建对象+首条链 / append 追一条新链或补一步 / branch 给 failed 步骤挂分支 / show 读对象（族 id 解析成当前名）/ list 清单 / delete 删对象。不参与召回与排序；具体做法仍记 exp_record。',
+    description: '对象链：记录「这一件具体任务按什么顺序做完」。对象名 + 1..n 条链，每条 1..n 步，每步=方向标签+动作族（family 必填且须已登记；direction 可选但给了必须是该族已登记方向）；某步失败可在该步下挂分支换一组动作。create 建对象+首条链 / append 追链或补步 / branch 给 failed 步骤挂分支 / show 读对象 / list 清单 / delete 删对象。不参与召回与排序；可复用的做法/原则/踩坑记 exp_record，别把任务流水塞进经验。',
     parameters: {
       action: { type: 'string', enum: ['create', 'append', 'branch', 'show', 'list', 'delete'], required: true, description: '要执行的动作。' },
       object: { type: 'string', description: 'create 的对象名（1–40 字）；其余动作传对象名或 ob_ id。' },
-      chain: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'create/append 的步骤数组：[{ family: "跑 npm 测试", note: "可选", outcome: "failed" }]；family 必填，note 可选。' },
-      steps: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'branch 的动作组，与 chain 同形状。' },
+      chain: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'create/append 的步骤数组：[{ family: "跑测试", direction: "回归断言", note: "可选", outcome: "failed" }]；family 必填（须已登记族），direction 可选（给了须是该族已登记方向），note 可选。' },
+      steps: { type: 'array', items: { type: 'object', additionalProperties: true }, description: 'branch 的动作组，与 chain 同形状（family 必填、direction 可选受控）。' },
       chainIndex: { type: 'number', description: '从 1 起。append 指向已有链；branch 必填（要用作补步时对象+链一次写）。' },
       stepPath: { type: 'array', items: { type: 'number' }, description: '从 1 起：[步骤] 定位主干步骤；[步骤, 分支, 步骤] 定位分支里的步骤。branch 必填；append 补进分支时给偶数路径 [步骤, 分支]。' },
       when: { type: 'string', description: 'branch 必填：撞上什么具体意外（报错信息 / 环境不对），不要只写「失败」。' },
