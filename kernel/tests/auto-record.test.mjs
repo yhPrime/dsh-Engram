@@ -14,6 +14,7 @@ import {
   isRecordableIntent,
   summarizeProcess,
 } from '../auto-record.js'
+import { resetTagOverridesForTests } from '../tag-registry.js'
 
 test('isDeliverTool: 写/跑/导出算，只读与记忆自身不算', () => {
   assert.equal(isDeliverTool('write'), true)
@@ -196,6 +197,7 @@ test('isRecordableIntent: 宿主注入的提醒不当意图', () => {
 })
 
 test('autoTagsOf: 动作能从真实命令里认出来（对象面已删，路径不再产对象标签）', () => {
+  resetTagOverridesForTests() // 隔离：前面集成测试可能加载过真实词表（含「版本」等），这里只验内建词
   const tags = autoTagsOf({
     intent: '把旧版本清掉，发布当前版本',
     process: '跑 cd C:\\ws; git add -A; git commit -m x',
@@ -208,6 +210,7 @@ test('autoTagsOf: 动作能从真实命令里认出来（对象面已删，路�
 })
 
 test('autoTagsOf: 认不出对象就不硬凑标签', () => {
+  resetTagOverridesForTests()
   const tags = autoTagsOf({ intent: '随便整理一下', process: '', cwd: '' })
   assert.deepEqual(tags, [])
 })
@@ -250,6 +253,7 @@ test('intentOfTurn: 只有宿主提醒时不硬凑上一条（返回空 → 不�
   assert.equal(intentOfTurn(events, 2), '')
 })
 test('autoTagsOf：命令正文里的标签字面量不当对象/动作标签（0.24.1 回归）', () => {
+  resetTagOverridesForTests()
   // 0.24.0 的原始事故：改回填脚本的命令里带着 `tags: ['课件', '编写']` 字面量，
   // 于是「推送发布安装」被安上了对象「课件」和动作「编写」。
   const tags = autoTagsOf({

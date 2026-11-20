@@ -57,6 +57,7 @@ import {
   registrySnapshot,
 } from './tag-registry.js'
 import { derivedFamilyOf, representativesOf } from './family-tools.js'
+import { specificFamilyOf } from './family-name.js'
 import {
   AVG_RECORD_BYTES,
   CACHE_MAX_BYTES,
@@ -2007,11 +2008,12 @@ export function upsertExperience(store, input, options = {}) {
     expectedG: expectedG,
     predictionError: expectedG === null ? null : round4(computedG - expectedG),
     context: normalizeContext([...context, ...labels]),
-    // 族键：显式 family 优先；否则取 context 里第一个动作面标签（与 exp_record 口径一致）。
+    // 族键：显式 family 优先；否则取 context 里第一个动作面标签；再否则从动作文本推导（0.38 P2）。
     // 不在这里截断族名（文件名侧有 40 码点 + 哈希尾缀，R4 缺陷：60 字截断会把两个长族名合并）。
     ...(() => {
       const explicitFamily = typeof input.family === 'string' && input.family.trim() !== '' ? input.family.trim() : ''
-      const derivedFamily = explicitFamily !== '' ? explicitFamily : (normalizeContext([...context, ...labels]).find((tag) => facetOf(tag) === 'action') || '')
+      const byActionTag = normalizeContext([...context, ...labels]).find((tag) => facetOf(tag) === 'action') || ''
+      const derivedFamily = explicitFamily !== '' ? explicitFamily : (byActionTag !== '' ? byActionTag : specificFamilyOf(action))
       return derivedFamily === '' ? {} : { family: derivedFamily.slice(0, 200) }
     })(),
     ...(typeof input.skillId === 'string' && input.skillId.trim() !== '' ? { skillId: input.skillId.trim() } : {}),

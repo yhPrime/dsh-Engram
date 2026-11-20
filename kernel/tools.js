@@ -61,7 +61,7 @@ import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseRece
 import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
 import { manageFamilies, readCreatedFamilies, syncCreatedFamilies, validateFamilyName } from './family-tools.js'
-import { GENERIC_FAMILY_NAMES, normalizeFamilyName } from './family-name.js'
+import { GENERIC_FAMILY_NAMES, normalizeFamilyName, specificFamilyOf } from './family-name.js'
 import {
   dropFamilyEntry,
   ensureFamilyEntry,
@@ -429,6 +429,26 @@ export function buildTools(defineTool, config = {}) {
             ? '族名太泛，不能单独成为动作族'
             : '通用单步操作，模型本来就会，重学成本低',
           suggestion: familyGeneric ? '改用「动词+对象」，例如 git 推送 / 跑 npm 测试 / 改 React 页面' : '只记失败、非显然、多步或用户口径；确需记录可传 force:true',
+        }
+      }
+
+      // 0.38 P4：显式族名必须过族名校验（堵对象词/泛词/超长绕过校验成族）；force 可覆盖（与门槛一致）。
+      if (rawFamily !== '' && args.force !== true) {
+        try { validateFamilyName(rawFamily) } catch (error) {
+          return { skipped: true, reason: error.message, suggestion: '族名要是「动词+对象」的可复用动作模式；具体任务用 exp_object 记' }
+        }
+      }
+      // 0.38 P1：对象流水拦截（拍板②）——裸单文件编辑 / 裸工具名命令，不是可复用做法。
+      // 负面/多步/用户口径/force 仍放行（与门槛一致）；清晰技法描述（哪怕短）不受影响。
+      // origin=auto 暂放行：自动记录默认关、P5 会改造成「多步→对象」，届时再收紧。
+      const gateBareFileEdit = /^(?:改|修改|编辑|更新|重构)\s+\S+\.[A-Za-z0-9]+$/u.test(gateText.trim())
+      const gateBareIdentifier = /^[A-Za-z][A-Za-z0-9_.\-]*$/u.test(gateText.trim())
+      const gateIsAuto = String(args.origin || '').toLowerCase() === 'auto'
+      if (args.force !== true && !gateIsAuto && !gateNegative && !gateUser && !gateMulti && (gateBareFileEdit || gateBareIdentifier)) {
+        return {
+          skipped: true,
+          reason: gateBareFileEdit ? '单文件编辑无技法，是任务流水不是可复用动作模式' : '裸工具名/命令，不是可复用做法',
+          suggestion: '这件任务怎么做的用 exp_object 记；可复用做法请写出技法（如「改 X 逻辑以解决 Y」），别只丢文件名/命令',
         }
       }
 
