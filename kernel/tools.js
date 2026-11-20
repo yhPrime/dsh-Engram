@@ -448,6 +448,10 @@ export function buildTools(defineTool, config = {}) {
       // 放行：负面结果、多步（≥3 步或 ≥2 个命令分隔）、用户口径、force；拒记返回
       // { skipped, reason, suggestion }，不静默丢（计划书 §1）。
       const gateText = String(args.action || '')
+      // 0.38：outcome 非字符串（new String / 数组 / 带 toString 的对象）先按 typeof 拒，不靠 String() 强转后枚举兜底。
+      if (args.outcome !== undefined && args.outcome !== null && typeof args.outcome !== 'string') {
+        throw new Error('outcome 只能是字符串（accepted/success/partial/unknown/failed/corrected/aborted）')
+      }
       const gateOutcome = String(args.outcome || '').toLowerCase()
       const gateNegative = ['failed', 'corrected', 'partial', 'aborted'].includes(gateOutcome) || /(失败|报错|错误|被拒|不通过|不可用|error|failed|exception|超时|中断)/iu.test(String(args.note || ''))
       const gateSteps = gateText.split(/\s*(?:→|->|=>|；|;|\n|然后|接着)\s*/u).filter((part) => part.trim() !== '')
@@ -844,18 +848,19 @@ export function buildTools(defineTool, config = {}) {
       const overflowTags = allTags.filter((tag) => !savedTags.some((saved) => saved.toLowerCase() === tag.toLowerCase())
         && !directionDropped.some((dropped) => dropped.toLowerCase() === tag.toLowerCase()))
       const directionWarn = directionDropped.map((tag) => `方向「${clipText(tag)}」不属于本经验的族「${clipText(result.experience && result.experience.family)}」，已摘除`)
-      const finalTagWarning = [
+      // 0.38：整段告警限长，避免一次塞几十条超长标签把回执撑过 2KB。
+      const finalTagWarning = clipText([
         ...directionWarn,
         ...((ctxGiven || lblGiven)
           ? [
             ...savedMissingFacets.map((facet) => TAG_FACET_HINTS[facet]),
-            ...rejectedTags.map((item) => `已忽略「${clipText(item.value)}」：${clipText(item.reason, 120)}`),
+            ...rejectedTags.slice(0, 4).map((item) => `已忽略「${clipText(item.value)}」：${clipText(item.reason, 120)}`),
             overflowTags.length > 0
-              ? `标签最多保留 ${TAG_MAX_COUNT} 个，已保留：${clipText(savedTags.join('、'), 120)}；被截断/丢弃：${clipText(overflowTags.join('、'), 120)}`
+              ? `标签最多保留 ${TAG_MAX_COUNT} 个，已保留：${clipText(savedTags.join('、'), 120)}；被截断/丢弃：${clipText(overflowTags.slice(0, 5).join('、'), 120)}`
               : '',
           ]
           : []),
-      ].filter(Boolean).join('；')
+      ].filter(Boolean).join('；'), 900)
       const pending = config.pendingReceipt === false
         ? []
         : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item), edit: pendingEdit(item) }) }))
@@ -891,7 +896,7 @@ export function buildTools(defineTool, config = {}) {
         pending: pending.length > 0 ? pending : undefined,
         // 标签：归一后的清单 + 被丢弃的原文 + 缺面提示。模型看到 tagWarning 就能当场补一个动作标签。
         tags: savedTags.length > 0 ? savedTags : undefined,
-        tagsRejected: rejectedTags.length > 0 ? rejectedTags.map((item) => clipText(item.value, 200)) : undefined,
+        tagsRejected: rejectedTags.length > 0 ? rejectedTags.slice(0, 4).map((item) => clipText(item.value, 200)) : undefined,
         tagWarning: finalTagWarning === '' ? undefined : finalTagWarning,
         ...(skillResult === null ? {} : { skill: skillResult }),
         ...(skillWarning === null ? {} : { skillWarning }),
@@ -1096,6 +1101,8 @@ export function buildTools(defineTool, config = {}) {
         return payload
       }
       // 0.37 P6：按动作族取经验（E1）。分片本来就按族存，只读那一个文件，不扫全库。
+      // 0.38：族名非字符串明确拒（只读路径也不静默强转）。
+      if (args.family !== undefined && args.family !== null && typeof args.family !== 'string') throw new Error('族名必须是字符串（family）')
       const explicitFamily = args.family === undefined || args.family === null ? '' : String(args.family).trim()
       if (explicitFamily !== '') {
         const manifest = readManifest(dataDir)
@@ -1687,6 +1694,12 @@ export function buildTools(defineTool, config = {}) {
         // 0.38：新标签的面/归属族、方向归属校验、标签上限——全部校验通过再写盘（拒收不留半写）。
         const unknown = resolved.filter((name) => facetOf(name) === null)
         const facet = String(args.facet || '').trim()
+        // 0.38：归属族名非字符串明确拒，别 String() 强转后拿去登记方向。
+        if (args.family !== undefined && args.family !== null && typeof args.family !== 'string') {
+          const error = new Error('方向归属族必须是非空字符串（family）')
+          error.code = 'invalid'
+          throw error
+        }
         const labelFamily = String(args.family || '').trim()
         if (unknown.length > 0) {
           if (!TAG_FACETS.includes(facet)) {
@@ -1956,7 +1969,7 @@ export function buildTools(defineTool, config = {}) {
         const objects = readObjects(dataDir)
         const requireObject = (key) => {
           const found = findObject(objects, key)
-          if (found === null) throw new Error(`没有这个对象：${String(key || '').trim() || '(空)'}；先 create`)
+          if (found === null) throw new Error(`没有这个对象：${clipText(String(key || '').trim() || '(空)', 40)}；先 create`)
           return found
         }
         let result = null

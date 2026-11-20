@@ -24,10 +24,19 @@ export const LEGACY_OBJECT_TAGS = new Set([
  * 合法返回规范化族名；非法抛错。纯函数，不写盘。
  */
 export function validateFamilyName(raw) {
+  if (raw === undefined || raw === null) throw new Error('族名不能为空')
+  // 0.38：非字符串族名（数组/对象/数字）明确拒，别 String() 强转成族名。
+  if (typeof raw !== 'string') throw new Error('族名必须是字符串')
+  // 0.38：格式/不可见字符（\p{Cf}：零宽空格 U+200B / 双向控制符 U+202E / BOM U+FEFF / 词连接符 U+2060 …）
+  // 要在 normalizeFamilyName **之前**判（NFKC 会直接把部分吃掉，归一后就查不到）。
+  // 去掉它们后没有可见字 = 空族名；有可见字仍带 = 肉眼同名的隐形族，拒。
+  const withoutInvisible = raw.replace(/\p{Cf}/gu, '')
+  if (!/[\p{L}\p{N}]/u.test(withoutInvisible)) throw new Error('族名不能为空')
+  if (/\p{Cf}/u.test(raw)) throw new Error('族名不能含零宽/不可见字符')
   const name = normalizeFamilyName(raw)
   if (name === '') throw new Error('族名不能为空')
-  // 0.38：只含零宽/不可见字符的族名（trim 不掉）也要当空拒，别落成看不见的族名。
-  if (!/[\p{L}\p{N}]/u.test(name)) throw new Error('族名不能为空（没有可见字符）')
+  // 归一后仍带组合附着符（\p{M}，如 U+0301 组合重音 / U+FE0F 表情变体选择符）→ 肉眼同名族，拒。
+  if (/\p{M}/u.test(name)) throw new Error('族名不能含组合/不可见字符')
   if (name === '未分族') throw new Error('「未分族」是保留族名，不能创建/改名/指派')
   // 0.37：object 面已在词表里删除，facetOf 认不出对象词，改用字面表兜住——
   // 否则「代码」「课件」这类纯对象词会绕过校验变成族名（族名必须是「动词+对象」）。
@@ -225,6 +234,9 @@ export function manageFamilies(store, action, args = {}) {
     return { changed: false, result: { family, created: !exists, materialized: false, note: exists ? '族已存在' : '已登记；首次 exp_record.family 写入时落盘' } }
   }
   if (action === 'rename' || action === 'merge') {
+    // 0.38：来源族名非字符串明确拒，别 String()/normalize 强转成族名。
+    if (action === 'rename' && typeof args.family !== 'string') throw new Error('来源族名必须是字符串')
+    if (action === 'merge' && Array.isArray(args.names) && args.names.some((name) => typeof name !== 'string')) throw new Error('来源族名必须是字符串')
     const target = checkName(action === 'rename' ? args.newName : (args.newName || args.family))
     const sources = action === 'rename'
       ? [normalizeFamilyName(args.family)]
@@ -269,6 +281,8 @@ export function manageFamilies(store, action, args = {}) {
     return { changed: true, result: { action, target, changed } }
   }
   if (action === 'delete') {
+    // 0.38：来源族名非字符串明确拒。
+    if (typeof args.family !== 'string') throw new Error('族名必须是字符串')
     // 删除是「清理旧宽族」的合法出口：来源族名允许是泛词（推送/校验…），只做空名与保留名校验；
     // 目标语义才是「必须具体」，所以 create/rename/assign 走 checkName。
     const family = normalizeFamilyName(args.family)

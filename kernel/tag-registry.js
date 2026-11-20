@@ -159,11 +159,22 @@ const BY_ALIAS = new Map()
 
 /** 已加载的用户覆盖（`.exp/tag-registry.json`）所在的根；'' = 还没加载。 */
 let overridesDir = ''
+/** 上次加载时词表文件的 mtimeMs（-1 = 不存在）；用来发现别的进程改过词表、需要重载。 */
+let overridesMtime = -1
 /** 用户覆盖的条目（与 SEED 同形），按规范名。 */
 let overrideEntries = []
 
 function indexPath(dataDir) {
   return path.join(String(dataDir || '.'), TAG_REGISTRY_FILE)
+}
+
+/** 词表文件当前 mtimeMs；不存在/读不了返回 -1。 */
+function registryMtime(dir) {
+  try {
+    return fs.statSync(indexPath(dir)).mtimeMs
+  } catch {
+    return -1
+  }
 }
 
 function indexFrom(entries) {
@@ -193,11 +204,17 @@ function indexFrom(entries) {
 
 indexFrom(SEED.map((entry) => ({ ...entry, source: 'core' })))
 
-/** 把 `.exp/tag-registry.json` 的用户覆盖并进索引。同一目录只读一次。 */
+/**
+ * 把 `.exp/tag-registry.json` 的用户覆盖并进索引。
+ * 同一目录：mtime 没变才跳过；mtime 变了（别的进程改过词表）就重载——否则长驻进程会拿旧缓存判定，错摘/放行方向。
+ */
 export function ensureTagOverrides(dataDir) {
   const dir = String(dataDir || '').trim()
-  if (dir === '' || dir === overridesDir) return false
+  if (dir === '') return false
+  const mtime = registryMtime(dir)
+  if (dir === overridesDir && mtime === overridesMtime) return false
   overridesDir = dir
+  overridesMtime = mtime
   overrideEntries = readTagOverrides(dir)
   indexFrom([
     ...SEED.map((entry) => ({ ...entry, source: 'core' })),
@@ -269,6 +286,7 @@ export function saveTagOverride(dataDir, { name, facet, description = '', aliase
   // 立刻生效：不用等下一次 ensureTagOverrides（同一个进程里 UI 马上要看到）。
   overrideEntries = readTagOverrides(dir)
   overridesDir = dir
+  overridesMtime = registryMtime(dir)
   indexFrom([
     ...SEED.map((entry) => ({ ...entry, source: 'core' })),
     ...overrideEntries.filter((entry) => !SEED.some((seed) => seed.name.toLowerCase() === String(entry.name || '').toLowerCase())),
@@ -313,6 +331,7 @@ export function remapDirectionFamily(dataDir, mappings) {
   }
   overrideEntries = readTagOverrides(dir)
   overridesDir = dir
+  overridesMtime = registryMtime(dir)
   indexFrom([
     ...SEED.map((entry) => ({ ...entry, source: 'core' })),
     ...overrideEntries.filter((entry) => !SEED.some((seed) => seed.name.toLowerCase() === String(entry.name || '').toLowerCase())),
@@ -334,6 +353,7 @@ export function wordlistUnreadable(dataDir) {
 /** 测试用：把索引重置回内建词。 */
 export function resetTagOverridesForTests() {
   overridesDir = ''
+  overridesMtime = -1
   overrideEntries = []
   indexFrom(SEED.map((entry) => ({ ...entry, source: 'core' })))
 }
