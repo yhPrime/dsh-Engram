@@ -4,12 +4,35 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { canonicalRegisteredName, directionFamilyOf, directionsOfFamily, facetOf, registrySnapshot } from './tag-registry.js'
+import { canonicalRegisteredName, directionFamilyOf, directionsByFamily, directionsOfFamily, facetOf, registrySnapshot } from './tag-registry.js'
 import { FAMILY_INVISIBLE_RE, FAMILY_NAME_MAX_CHARS, isGenericFamilyName, normalizeFamilyName } from './family-name.js'
 import { cjkBigrams, stateSimilarity, tokenize } from './kernel.js'
 
 /** 0.39 P1：族模糊搜返回上限（先按 5 试，四轮测试再调）。 */
 const FAMILY_SEARCH_LIMIT = 5
+
+/** 0.39 P1：按 manifest.buckets 直接搜族（不读分片）——族多了也只对族名+方向标签做内存计算。 */
+export function searchFamiliesByBuckets(buckets, query, limit = FAMILY_SEARCH_LIMIT) {
+  const queryText = typeof query === 'string' ? query.trim() : ''
+  if (queryText === '') return null
+  const counts = new Map()
+  for (const bucket of Array.isArray(buckets) ? buckets : []) {
+    const family = String((bucket && bucket.family) || '').trim()
+    const count = Math.trunc(Number(bucket && bucket.count) || 0)
+    if (family === '' || count <= 0) continue
+    counts.set(family, (counts.get(family) || 0) + count)
+  }
+  const all = [...counts.entries()].map(([family, count]) => ({ family, count }))
+  const queryState = queryStateOf(queryText)
+  const queryNorm = normalizeFamilyName(queryText)
+  const dirMap = directionsByFamily()
+  const scored = all
+    .map((item) => ({ ...item, score: familyMatchScore(queryState, queryNorm, item.family, dirMap) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => (b.score - a.score) || (b.count - a.count))
+    .slice(0, limit)
+  return { families: scored, total: all.length, query: Array.from(queryText).slice(0, 200).join('') }
+}
 
 /** 0.39 P1：query 摘要只算一次（tokenize/cjkBigrams 贵，别每个族重算一遍）；超长 query 先截断，避免集合爆炸。 */
 function queryStateOf(query) {
@@ -18,10 +41,14 @@ function queryStateOf(query) {
 }
 
 /** 0.39 P1：query 与族（名 + 该族方向标签）的相似度，复用 kernel 的 token/bigram 双信号。 */
-function familyMatchScore(queryState, queryNorm, family) {
+function familyMatchScore(queryState, queryNorm, family, dirMap) {
   // 完全同名必须命中（1 字族名「写」「a」没有 bigram、tokenize 又会当停用词，不能算 0）。
   if (queryNorm !== '' && normalizeFamilyName(family) === queryNorm) return 1
-  const text = [family, ...(Array.isArray(directionsOfFamily(family)) ? directionsOfFamily(family) : [])].join(' ')
+  // 一次建好的「族→方向」映射优先（避免每族全表扫 BY_NAME）。
+  const directions = dirMap !== undefined
+    ? (dirMap.get(normalizeFamilyName(family)) || [])
+    : (Array.isArray(directionsOfFamily(family)) ? directionsOfFamily(family) : [])
+  const text = [family, ...directions].join(' ')
   const have = { tokens: tokenize(text), artifacts: [], cgrams: cjkBigrams(text.toLowerCase()) }
   return stateSimilarity(queryState, have)
 }
@@ -248,12 +275,14 @@ export function manageFamilies(store, action, args = {}) {
       // query 摘要只算一次；族侧逐族算（族名短，开销线性）。
       const queryState = queryStateOf(query)
       const queryNorm = normalizeFamilyName(query)
+      const dirMap = directionsByFamily()
       const scored = all
-        .map((item) => ({ ...item, score: familyMatchScore(queryState, queryNorm, item.family) }))
+        .map((item) => ({ ...item, score: familyMatchScore(queryState, queryNorm, item.family, dirMap) }))
         .filter((item) => item.score > 0)
         .sort((a, b) => (b.score - a.score) || (b.count - a.count))
         .slice(0, FAMILY_SEARCH_LIMIT)
-      return { changed: false, result: { families: scored, total: all.length, query } }
+      // 回显的 query 也截到 200 码点界（10 万字符 query 不能原样撑爆回执）。
+      return { changed: false, result: { families: scored, total: all.length, query: Array.from(query).slice(0, 200).join('') } }
     }
     return { changed: false, result: { families: all } }
   }
@@ -351,7 +380,8 @@ export function readCreatedFamilies(dataDir) {
 
 export function writeCreatedFamilies(dataDir, names) {
   const dir = path.join(String(dataDir || ''), 'library')
-  if (!fs.existsSync(dir)) return
+  // 0.39：未初始化的 dataDir（library/ 还没建）也要能登记空族，不能静默跳过导致 create 永远 created:true。
+  fs.mkdirSync(dir, { recursive: true })
   const list = []
   for (const item of Array.isArray(names) ? names : []) {
     const name = normalizeFamilyName(item)

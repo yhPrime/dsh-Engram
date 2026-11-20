@@ -60,7 +60,7 @@ import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseRece
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, updateTagFacet, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
-import { manageFamilies, readCreatedFamilies, syncCreatedFamilies, validateFamilyName } from './family-tools.js'
+import { manageFamilies, readCreatedFamilies, searchFamiliesByBuckets, syncCreatedFamilies, validateFamilyName } from './family-tools.js'
 import { FAMILY_INVISIBLE_RE, GENERIC_FAMILY_NAMES, normalizeFamilyName, specificFamilyOf } from './family-name.js'
 import {
   canonicalFamilyName,
@@ -1751,7 +1751,9 @@ export function buildTools(defineTool, config = {}) {
         // 0.38：用原始串校验（含不可见字符/BOM）——String().trim() 会把首尾 BOM 吃掉，导致六入口口径不一致。
         // 纯空白（无不可见符）留给下面报「必须给 family」；纯不可见符（如 U+FEFF）走校验器的「族名不能为空」。
         if (typeof args.family === 'string' && args.family !== '') {
-          const plainBlank = args.family.trim() === '' && !FAMILY_INVISIBLE_RE.test(args.family)
+          // 0.39：先剥掉标准空白（\t\n\r 也是 \p{Cc}），纯空白仍报「必须给 family」；只剩非空白不可见符才走校验器。
+          const withoutBlank = args.family.replace(/[\t\n\r]/gu, '')
+          const plainBlank = args.family.trim() === '' && !FAMILY_INVISIBLE_RE.test(withoutBlank)
           if (!plainBlank) validateFamilyName(args.family)
         }
         const labelFamily = String(args.family || '').trim()
@@ -1924,6 +1926,19 @@ export function buildTools(defineTool, config = {}) {
             throw new Error(`族「${name}」还被 ${refs.length} 处对象链引用（如对象「${first.object}」第 ${first.chainIndex} 条链），先把链里的引用改掉再删`)
           }
         }
+        // 0.39：list query 只读 manifest.buckets（不读分片）——族多了也快。
+        if (action === 'list' && typeof args.query === 'string' && args.query.trim() !== '') {
+          let buckets = null
+          try { buckets = (readManifest(dataDir) || {}).buckets } catch { buckets = null }
+          const queryResult = searchFamiliesByBuckets(buckets, args.query)
+          if (queryResult !== null) {
+            for (const item of queryResult.families) {
+              const id = familyIdByName(registry, item.family)
+              if (id !== '') item.id = id
+            }
+            return queryResult
+          }
+        }
         const store = readStore(dataDir)
         // 0.38：create/assign 的目标族名先把旧名归一到当前族名，别把旧名复活成幽灵族（同一 id 出现两次）。
         let managedArgs = args
@@ -1935,11 +1950,16 @@ export function buildTools(defineTool, config = {}) {
             managedArgs = { ...args, family: canonical }
           }
         }
+        // 0.39：create 的「是否首次」要含已登记的空族——第二次 create 同一空族应为 created:false。
+        const createdBefore = action === 'create' ? readCreatedFamilies(dataDir) : []
         const { result, changed } = manageFamilies(store, action, managedArgs)
         if (changed) writeStore(dataDir, store)
         // 0.39：只读的 list 不写盘——只有改族动作才同步空族登记表。
         if (action === 'create' || action === 'rename' || action === 'merge' || action === 'assign' || action === 'delete') {
           syncCreatedFamilies(dataDir, action, managedArgs, result)
+        }
+        if (action === 'create' && result.created === true && createdBefore.includes(normalizeFamilyName(result.family))) {
+          result.created = false
         }
         if (retiredNote !== '') result.note = result.note ? `${result.note}；${retiredNote}` : retiredNote
         // 族稳定 id 跟着 rename/merge 走：rename 只改 name，merge 把来源 id 记进目标别名。

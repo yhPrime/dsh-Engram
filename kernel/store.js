@@ -3314,6 +3314,11 @@ function clipHintText(text, limit) {
   return `${chars.slice(0, max - 1).join('')}…`
 }
 
+/** 0.39：把 \r\n/U+2028/U+2029/U+0085 等行分隔符换成空格——提示段是逐行拼的，名字里带分隔符会折行。 */
+function oneLine(text) {
+  return String(text === undefined || text === null ? '' : text).replace(/[\r\n\u2028\u2029\u0085]/g, ' ')
+}
+
 /**
  * L0（0.37 P1）：技能按组计数，如 `技能：ai-base-tools 8 / 动画 18 / 未分组 2（共 28）`。
  * 组数 > 10 时降级成 `技能 12 组（共 200）`：组名多到列不下，先保证长度有界。
@@ -3326,7 +3331,7 @@ function slimSkillLine(skills, limit = HINT_INDEX_LINE_CHARS) {
   if (groups.length === 0) return ''
   const text = groups.length > 10
     ? `技能 ${groups.length} 组（共 ${skills.length}）`
-    : `技能：${groups.map((group) => `${group.name} ${group.count}`).join(' / ')}（共 ${skills.length}）`
+    : `技能：${groups.map((group) => `${oneLine(group.name)} ${group.count}`).join(' / ')}（共 ${skills.length}）`
   return clipHintText(text, limit)
 }
 
@@ -3358,7 +3363,7 @@ function slimFamilyLine(dataDir, limit = HINT_INDEX_LINE_CHARS) {
   // 先按 top 10 出；放不下就少列几个族（可读的截断），最后一招才硬截断。
   let text = `经验族 ${rows.length} 个（共 ${total} 条）`
   for (let take = Math.min(10, rows.length); take >= 1; take -= 1) {
-    const shown = rows.slice(0, take).map(([family, count]) => `${family} ${count}`)
+    const shown = rows.slice(0, take).map(([family, count]) => `${oneLine(family)} ${count}`)
     const rest = rows.length - take
     const line = `经验族 ${rows.length}：${shown.join('、')}${rest > 0 ? `、…还有 ${rest}` : ''}（共 ${total} 条）`
     text = line
