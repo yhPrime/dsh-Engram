@@ -191,5 +191,23 @@ check('读路径不建文件：没有对象库时 list/show 都不悄悄建 obje
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
+check('objects.jsonl 是目录：报错点名对象库文件（不裸抛 EISDIR）', () => {
+  const { dir, call } = setup()
+  try {
+    fs.mkdirSync(objectsFile(dir))
+    assert.throws(() => call('exp_object', { action: 'list' }), /对象库损坏：objects\.jsonl 是目录/u)
+    assert.throws(() => readObjects(dir), /对象库损坏：objects\.jsonl 是目录/u)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+check('families.json 写失败时不留半成品对象（注册表先写）', () => {
+  const { dir, call } = setup()
+  try {
+    fs.mkdirSync(familiesFile(dir))
+    assert.throws(() => call('exp_object', { action: 'create', object: '对象甲', chain: [{ family: '跑测试' }] }))
+    assert.equal(fs.existsSync(objectsFile(dir)), false, '注册表失败不能先落对象文件')
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exitCode = 1
