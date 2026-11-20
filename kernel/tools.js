@@ -58,7 +58,7 @@ import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
-import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
+import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, updateTagFacet, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
 import { manageFamilies, readCreatedFamilies, syncCreatedFamilies, validateFamilyName } from './family-tools.js'
 import { FAMILY_INVISIBLE_RE, GENERIC_FAMILY_NAMES, normalizeFamilyName, specificFamilyOf } from './family-name.js'
@@ -655,6 +655,12 @@ export function buildTools(defineTool, config = {}) {
         typeSimilarity: config.typeSimilarity,
         feedbackDecayDays: config.feedbackDecayDays,
       }
+      // 0.38：store 推导出的族名若是改名/合并前的旧名，并入当前族（显式族名已在 upsertInput.family 归一）。
+      const canonicalizeRowFamily = (row) => {
+        if (row === null || typeof row !== 'object' || typeof row.family !== 'string' || row.family === '') return
+        const canonicalFamily = canonicalFamilyName(readFamilyRegistry(dataDir), row.family)
+        if (canonicalFamily !== row.family) row.family = canonicalFamily
+      }
       const haveVerdicts = Array.isArray(args.verdicts) && args.verdicts.length > 0
       let verdictResults = []
       let pendingOut = { rows: [], skipped: [] }
@@ -748,6 +754,7 @@ export function buildTools(defineTool, config = {}) {
             result = upsertExperience(store, upsertInput, { ...upsertOptions, skipClusters: true })
             // 0.38：重记/合并后摘掉跨族方向（先摘再写盘，保证落库就干净）。
             directionDropped = pruneRowForeignDirections(result.experience)
+            canonicalizeRowFamily(result.experience)
             // 写回：touched = 读过的类型 + upsert 实际落到/新建的类型；每类都要给**全部行**（含墓碑）。
             const rowsByType = groupRowsByType(store.experiences)
             const touched = [...new Set([...loadedTypeIds, String(result.experience.typeId || targetTypeId)])]
@@ -795,6 +802,7 @@ export function buildTools(defineTool, config = {}) {
         pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
         result = upsertExperience(store, upsertInput, upsertOptions)
         directionDropped = pruneRowForeignDirections(result.experience)
+        canonicalizeRowFamily(result.experience)
         writeStore(dataDir, store)
         activeCount = visibleExperiences(store).length
       }
@@ -1704,6 +1712,14 @@ export function buildTools(defineTool, config = {}) {
         // 0.38：新标签的面/归属族、方向归属校验、标签上限——全部校验通过再写盘（拒收不留半写）。
         const unknown = resolved.filter((name) => facetOf(name) === null)
         const facet = String(args.facet || '').trim()
+        // 0.38：label 指定 facet=direction 时，已登记成别的面（写入即登记常先记成 topic）的标签要纠正成方向，
+        // 不能静默丢面；也不能直接报错（调用方明确要登记方向）。
+        const reFacet = facet === 'direction'
+          ? resolved.filter((name) => {
+            const existingFacet = facetOf(name)
+            return existingFacet !== null && existingFacet !== 'direction'
+          })
+          : []
         // 0.38：归属族名非字符串明确拒，别 String() 强转后拿去登记方向。
         if (args.family !== undefined && args.family !== null && typeof args.family !== 'string') {
           const error = new Error('方向归属族必须是非空字符串（family）')
@@ -1717,32 +1733,30 @@ export function buildTools(defineTool, config = {}) {
           if (!plainBlank) validateFamilyName(args.family)
         }
         const labelFamily = String(args.family || '').trim()
-        if (unknown.length > 0) {
-          if (!TAG_FACETS.includes(facet)) {
-            const error = new Error(`新标签 ${unknown.map((name) => `「${name}」`).join('')} 必须指定面：facet 取 ${TAG_FACETS.map((key) => `${key}(${TAG_FACET_LABELS[key]})`).join(' / ')}`)
+        if (unknown.length > 0 && !TAG_FACETS.includes(facet)) {
+          const error = new Error(`新标签 ${unknown.map((name) => `「${name}」`).join('')} 必须指定面：facet 取 ${TAG_FACETS.map((key) => `${key}(${TAG_FACET_LABELS[key]})`).join(' / ')}`)
+          error.code = 'invalid'
+          throw error
+        }
+        // 0.38：方向标签（新登记，或把已登记成 topic 的词纠正成方向）都必须带合法且已登记的族归属（拍板⑤）。
+        if (facet === 'direction' && (unknown.length > 0 || reFacet.length > 0)) {
+          if (labelFamily === '') {
+            const error = new Error('登记方向标签必须给 family（这个方向属于哪个动作族）')
             error.code = 'invalid'
             throw error
           }
-          // 0.38：方向标签必须带族归属，且族要合法、已登记（拍板⑤）。
-          if (facet === 'direction') {
-            if (labelFamily === '') {
-              const error = new Error('登记方向标签必须给 family（这个方向属于哪个动作族）')
-              error.code = 'invalid'
-              throw error
-            }
-            validateFamilyName(labelFamily)
-            if (!familyIsKnown(store, dataDir, labelFamily)) {
-              const error = new Error(`方向归属族「${labelFamily}」未登记：先用该族记一条经验，或 exp_family create 登记族`)
-              error.code = 'invalid'
-              throw error
-            }
+          validateFamilyName(labelFamily)
+          if (!familyIsKnown(store, dataDir, labelFamily)) {
+            const error = new Error(`方向归属族「${labelFamily}」未登记：先用该族记一条经验，或 exp_family create 登记族`)
+            error.code = 'invalid'
+            throw error
           }
         }
         // 方向归属族必须与经验行族一致（已登记方向 + 本次要登记的新方向都算）。
         const rowFamily = normalizeFamilyName(row.family)
         const dirFamilyOfResolved = (name) => {
           if (facetOf(name) === 'direction') return directionFamilyOf(name)
-          if (unknown.includes(name) && facet === 'direction') return labelFamily
+          if ((unknown.includes(name) || reFacet.includes(name)) && facet === 'direction') return labelFamily
           return null
         }
         for (const name of resolved) {
@@ -1761,6 +1775,8 @@ export function buildTools(defineTool, config = {}) {
         }
         // 全部校验通过，才登记新标签（拒收不留词表半写）。
         for (const name of unknown) saveTagOverride(dataDir, { name, facet, description: args.tagDescription, family: facet === 'direction' ? labelFamily : '' })
+        // 0.38：把已登记成非方向的词纠正成方向（label 明确指定 facet=direction）。
+        for (const name of reFacet) updateTagFacet(dataDir, { name, facet: 'direction', family: labelFamily })
         row.context = normalizeContext(merged)
         writeStore(dataDir, store)
         const check = validateTagSet(row.context)
@@ -1886,9 +1902,20 @@ export function buildTools(defineTool, config = {}) {
           }
         }
         const store = readStore(dataDir)
-        const { result, changed } = manageFamilies(store, action, args)
+        // 0.38：create/assign 的目标族名先把旧名归一到当前族名，别把旧名复活成幽灵族（同一 id 出现两次）。
+        let managedArgs = args
+        let retiredNote = ''
+        if ((action === 'create' || action === 'assign') && typeof args.family === 'string') {
+          const canonical = canonicalFamilyName(registry, args.family)
+          if (canonical !== normalizeFamilyName(args.family)) {
+            retiredNote = `族名「${clipText(args.family)}」已并入「${clipText(canonical)}」`
+            managedArgs = { ...args, family: canonical }
+          }
+        }
+        const { result, changed } = manageFamilies(store, action, managedArgs)
         if (changed) writeStore(dataDir, store)
-        syncCreatedFamilies(dataDir, action, args, result)
+        syncCreatedFamilies(dataDir, action, managedArgs, result)
+        if (retiredNote !== '') result.note = result.note ? `${result.note}；${retiredNote}` : retiredNote
         // 族稳定 id 跟着 rename/merge 走：rename 只改 name，merge 把来源 id 记进目标别名。
         const beforeRegistry = JSON.stringify(registry)
         try {

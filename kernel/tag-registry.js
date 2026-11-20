@@ -307,6 +307,47 @@ export function saveTagOverride(dataDir, { name, facet, description = '', aliase
 }
 
 /**
+ * 0.38：改一个已登记标签的面（label 显式指定 facet=direction 时，纠正「写入即登记」先记成 topic 的方向词）。
+ * 未登记 / 非法面 / 非方向带族 一律业务错误。
+ */
+export function updateTagFacet(dataDir, { name, facet, family = '' } = {}) {
+  const dir = String(dataDir || '').trim()
+  const cleanName = String(name || '').trim()
+  const cleanFacet = String(facet || '').trim()
+  const cleanFamily = String(family || '').trim()
+  if (dir === '') throw new Error('没有数据目录，无法改标签面')
+  if (cleanName === '') throw new Error('标签名不能为空')
+  if (!TAG_FACETS.includes(cleanFacet)) throw new Error(`标签面必须是 ${TAG_FACETS.join(' / ')} 之一`)
+  if (cleanFacet === 'direction' && cleanFamily === '') throw new Error('方向标签必须指明归属族（family）')
+  if (cleanFacet !== 'direction' && cleanFamily !== '') throw new Error('只有方向标签能带族归属（family）')
+  const current = readTagOverrides(dir)
+  const index = current.findIndex((item) => item.name.toLowerCase() === cleanName.toLowerCase())
+  if (index < 0) throw new Error(`标签「${cleanName}」未登记，不能改面`)
+  const next = current.map((item, at) => (at === index
+    ? { ...item, facet: cleanFacet, ...(cleanFacet === 'direction' ? { family: normalizeFamilyName(cleanFamily) } : { family: '' }) }
+    : item))
+  const text = `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), tags: next }, null, 2)}\n`
+  const file = indexPath(dir)
+  const temp = `${file}.${process.pid}.${Date.now()}.tmp`
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(temp, text, 'utf8')
+    fs.renameSync(temp, file)
+  } catch (error) {
+    try { fs.unlinkSync(temp) } catch { /* 临时文件不存在就算了 */ }
+    throw new Error(`词表写入失败：${file} 路径不可写（可能被目录占用或无权限），已清理临时文件`)
+  }
+  overrideEntries = readTagOverrides(dir)
+  overridesDir = dir
+  overridesSignature = overridesSignatureOf(readOverridesRaw(dir))
+  indexFrom([
+    ...SEED.map((entry) => ({ ...entry, source: 'core' })),
+    ...overrideEntries.filter((entry) => !SEED.some((seed) => seed.name.toLowerCase() === String(entry.name || '').toLowerCase())),
+  ])
+  return { name: cleanName, facet: cleanFacet }
+}
+
+/**
  * 0.38：族改名/合并后，把 direction 条目的归属族从旧名迁到新名。
  * @param {Array<[string,string]>} mappings [旧族名, 新族名] 列表
  * @returns {{moved:number}}
