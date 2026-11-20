@@ -195,7 +195,7 @@ test('isRecordableIntent: 宿主注入的提醒不当意图', () => {
   assert.equal(isRecordableIntent('[MNEMON] Search Documents for substantial project records'), false)
 })
 
-test('autoTagsOf: 对象 + 动作都能从路径与真实命令里认出来', () => {
+test('autoTagsOf: 动作能从真实命令里认出来（对象面已删，路径不再产对象标签）', () => {
   const tags = autoTagsOf({
     intent: '把旧版本清掉，发布当前版本',
     process: '跑 cd C:\\ws; git add -A; git commit -m x',
@@ -203,7 +203,8 @@ test('autoTagsOf: 对象 + 动作都能从路径与真实命令里认出来', ()
     cwd: 'C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev',
     tools: [{ name: 'pwsh', args: { command: 'cd C:\\ws; git add -A; git commit -m x; git push' } }],
   })
-  assert.deepEqual(tags, ['DSH插件', '提交', '推送'])
+  // 0.37：object 面物理删除后，「DSH插件」不再是登记词，只留动作面。
+  assert.deepEqual(tags, ['提交', '推送'])
 })
 
 test('autoTagsOf: 认不出对象就不硬凑标签', () => {
@@ -260,5 +261,6 @@ test('autoTagsOf：命令正文里的标签字面量不当对象/动作标签（
       { name: 'pwsh', args: { command: 'git commit -m x; git push origin main' } },
     ],
   })
-  assert.deepEqual(tags, ['DSH插件', '推送', '提交'], '命令里的「课件/编写」字面量不该进标签')
+  // 0.37：object 面已物理删除，「DSH插件」不再是登记词，标签只剩动作面。
+  assert.deepEqual(tags, ['推送', '提交'], '命令里的「课件/编写」字面量不该进标签；对象面已删也不该再出 DSH插件')
 })
