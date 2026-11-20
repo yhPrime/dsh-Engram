@@ -2557,6 +2557,8 @@ export function tagCatalog(store, options = {}) {
         status: info === null ? 'unregistered' : info.status,
         description: info === null ? '' : info.description,
         source: info === null ? 'used' : info.source,
+        // 0.38：方向条目要带归属族，GET /tag-registry 的选择器/目录才能显示「哪个族的方向」。
+        ...(info !== null && info.facet === 'direction' ? { family: info.family || '' } : {}),
       }
     })
     .filter((item) => item.count >= minCount || keep.has(item.name))

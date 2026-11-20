@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { canonicalRegisteredName, directionFamilyOf, facetOf, registrySnapshot } from './tag-registry.js'
-import { FAMILY_NAME_MAX_CHARS, isGenericFamilyName, normalizeFamilyName } from './family-name.js'
+import { FAMILY_INVISIBLE_RE, FAMILY_NAME_MAX_CHARS, isGenericFamilyName, normalizeFamilyName } from './family-name.js'
 
 /**
  * 0.37：object 面已从词表物理删除（TAG_FACETS 只剩 action/topic/quality），
@@ -27,16 +27,15 @@ export function validateFamilyName(raw) {
   if (raw === undefined || raw === null) throw new Error('族名不能为空')
   // 0.38：非字符串族名（数组/对象/数字）明确拒，别 String() 强转成族名。
   if (typeof raw !== 'string') throw new Error('族名必须是字符串')
-  // 0.38：格式/不可见字符（\p{Cf}：零宽空格 U+200B / 双向控制符 U+202E / BOM U+FEFF / 词连接符 U+2060 …）
-  // 要在 normalizeFamilyName **之前**判（NFKC 会直接把部分吃掉，归一后就查不到）。
-  // 去掉它们后没有可见字 = 空族名；有可见字仍带 = 肉眼同名的隐形族，拒。
-  const withoutInvisible = raw.replace(/\p{Cf}/gu, '')
-  if (!/[\p{L}\p{N}]/u.test(withoutInvisible)) throw new Error('族名不能为空')
-  if (/\p{Cf}/u.test(raw)) throw new Error('族名不能含零宽/不可见字符')
+  // 0.38：可见/不可见判定要兼顾两类：NFKC 能合成的组合重音（cafe\u0301→café，合法放行）与
+  // 「归一后仍留着」的隐形字符（U+FE0F、零宽、填充符，拒）。所以先归一，再按归一结果与原始串两路判。
   const name = normalizeFamilyName(raw)
   if (name === '') throw new Error('族名不能为空')
-  // 归一后仍带组合附着符（\p{M}，如 U+0301 组合重音 / U+FE0F 表情变体选择符）→ 肉眼同名族，拒。
+  if (!/[\p{L}\p{N}]/u.test(name)) throw new Error('族名不能为空')
+  // 归一后仍带组合附着符（U+FE0F / 汉字+组合重音；被 NFKC 合成掉的拉丁重音不算）→ 拒。
   if (/\p{M}/u.test(name)) throw new Error('族名不能含组合/不可见字符')
+  // 原始串里的格式/填充符：NFKC 会把 \ufeff 之类直接吃掉（归一后查不到），所以查 raw。
+  if (FAMILY_INVISIBLE_RE.test(raw)) throw new Error('族名不能含零宽/不可见字符')
   if (name === '未分族') throw new Error('「未分族」是保留族名，不能创建/改名/指派')
   // 0.37：object 面已在词表里删除，facetOf 认不出对象词，改用字面表兜住——
   // 否则「代码」「课件」这类纯对象词会绕过校验变成族名（族名必须是「动词+对象」）。

@@ -492,6 +492,13 @@ export function buildTools(defineTool, config = {}) {
       if (familyProvided && normalizedFamily === '') {
         return { skipped: true, reason: '族名不能为空（不能只给空白字符）', suggestion: '族名要是「动词+对象」的可复用动作模式；不需要族就别传 family' }
       }
+      // 0.38：显式族名用**原始**串校验（含不可见字符/BOM），不能先归一再校验——
+      // 否则 BOM 会被 NFKC 吃掉，静默落成可见族，与 validateFamilyName/exp_family 的口径不一致。
+      if (familyProvided) {
+        try { validateFamilyName(args.family) } catch (error) {
+          return { skipped: true, reason: `族名不合法：${error.message}`, suggestion: '族名要是「动词+对象」的可复用动作模式；具体任务用 exp_object 记' }
+        }
+      }
       // 0.38 P4：族名（显式/推导）必须过族名校验；force 只覆盖记录门槛，不覆盖族名合法性。
       // 推导族名：显式 > 首个「非泛词」动作面标签 > specificFamilyOf(action)。泛词动作标签不当族。
       const directionTags = allTags.filter((name) => facetOf(name) === 'direction')
@@ -1114,8 +1121,9 @@ export function buildTools(defineTool, config = {}) {
         // rankExperiences 的候选把行字段包在 evidence[0] 里，扁平化时按「顶层优先、evidence 兜底」取。
         const flatCandidate = (row) => {
           const source = (Array.isArray(row.evidence) && row.evidence[0]) || {}
-          // 排序分支的候选字段可能包在 evidence 里；按 id 回原始行兜底，保证 family/context 不丢。
-          const original = row.id ? visibleRows.find((item) => item.id === row.id) : undefined
+          // 排序分支的候选字段可能包在 evidence 里；按 id 回原始行兜底，保证 family/context/lastSeenAt 不丢。
+          const rowId = row.id !== undefined && row.id !== '' ? row.id : source.id
+          const original = rowId ? visibleRows.find((item) => item.id === rowId) : undefined
           const pick = (key) => {
             if (row[key] !== undefined) return row[key]
             if (original !== undefined && original[key] !== undefined) return original[key]
@@ -1129,7 +1137,7 @@ export function buildTools(defineTool, config = {}) {
             action: row.action !== undefined ? row.action : (source.action !== undefined ? source.action : ''),
             outcome: row.outcome !== undefined ? row.outcome : source.outcome,
             G: row.G !== undefined ? row.G : source.G,
-            lastSeenAt: row.lastSeenAt || row.ts || source.lastSeenAt || source.ts || '',
+            lastSeenAt: pick('lastSeenAt') || pick('ts') || '',
             // 0.38：按族召回要能看出「哪一族、哪个方向」，否则调用方拿不到复用线索。
             family: family !== undefined && family !== '' ? family : explicitFamily,
             ...(Array.isArray(context) && context.length > 0 ? { context, tags: context } : {}),
@@ -1855,6 +1863,11 @@ export function buildTools(defineTool, config = {}) {
         const registry = readFamilyRegistry(dataDir)
         // 0.38 健壮性：assign 摘方向前先加载词表，冷启动也能认出磁盘上已登记的方向。
         try { ensureTagOverrides(dataDir) } catch { /* 坏词表按内建词走 */ }
+        // 0.38：词表不可读（坏 JSON / 被目录占用）时改族会断掉方向归属（迁不了也告不出），
+        // 先修复词表再 rename/merge，别把行改成新族、方向还挂旧族。
+        if ((action === 'rename' || action === 'merge') && wordlistUnreadable(dataDir)) {
+          throw new Error('词表不可读（tag-registry.json 是坏 JSON 或被目录占用）：先修复词表再改族，否则方向归属会断')
+        }
         // 0.35：删族前先看对象链是否还引用它（定稿 §10-3：拒删）。
         if (action === 'delete') {
           const name = normalizeFamilyName(args.family)
@@ -1946,10 +1959,11 @@ export function buildTools(defineTool, config = {}) {
         try { ensureTagOverrides(dataDir) } catch { /* 坏词表按内建词走 */ }
         let registryDirty = false
         const resolveFamily = (name) => {
+          // 0.38：先对原始族名做完整校验（含不可见字符），再按归一名查 id——已登记的族也要校验，
+          // 否则带 BOM 的「写\ufeff断言」会被归一成「写断言」静默复用。
+          validateFamilyName(name)
           const id = familyIdByName(registry, name)
           if (id !== '') return id
-          // 0.38：自动登记稳定 id 前必须过族名校验（堵「绕过 exp_family 校验建族」的口子）。
-          validateFamilyName(name)
           registryDirty = true
           return ensureFamilyEntry(registry, name)
         }

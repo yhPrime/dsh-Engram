@@ -15,6 +15,7 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 
 import { normalizeFamilyName } from './family-name.js'
+import { validateFamilyName } from './family-tools.js'
 import { resolveFamilyRef } from './family-registry.js'
 
 export const OBJECTS_FILE = 'objects.jsonl'
@@ -145,6 +146,8 @@ export function buildSteps(rawList, resolveFamily, options = {}) {
     if (source.family !== undefined && source.family !== null && typeof source.family !== 'string') throw new Error('每一步的族名必须是字符串（[{ family, direction, note }]）')
     const familyName = normalizeFamilyName(source.family)
     if (familyName === '') throw new Error('每一步都要有族名：steps: [{ family, direction, note }]')
+    // 0.38：与其它入口同口径——对原始族名跑 validateFamilyName（含不可见字符/泛词/长度），文案也一致。
+    validateFamilyName(source.family)
     const step = { familyId: resolveFamily(familyName) }
     const rawDirection = String(source.direction === undefined || source.direction === null ? '' : source.direction).trim()
     if (rawDirection === '') {

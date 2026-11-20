@@ -12,6 +12,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 import { normalizeFamilyName } from './family-name.js'
 
 /** 标签最长字符数（短名词）。旧规则同样是 12，这里只集中一处。 */
@@ -159,8 +160,8 @@ const BY_ALIAS = new Map()
 
 /** 已加载的用户覆盖（`.exp/tag-registry.json`）所在的根；'' = 还没加载。 */
 let overridesDir = ''
-/** 上次加载时词表文件的 mtimeMs（-1 = 不存在）；用来发现别的进程改过词表、需要重载。 */
-let overridesMtime = -1
+/** 上次加载时词表文件的内容指纹（长度+sha1）；用来发现别的进程改过词表、需要重载（同 mtime 也能发现）。 */
+let overridesSignature = ''
 /** 用户覆盖的条目（与 SEED 同形），按规范名。 */
 let overrideEntries = []
 
@@ -168,13 +169,18 @@ function indexPath(dataDir) {
   return path.join(String(dataDir || '.'), TAG_REGISTRY_FILE)
 }
 
-/** 词表文件当前 mtimeMs；不存在/读不了返回 -1。 */
-function registryMtime(dir) {
+/** 读词表原文（不存在/读不了返回 ''）。 */
+function readOverridesRaw(dir) {
   try {
-    return fs.statSync(indexPath(dir)).mtimeMs
+    return fs.readFileSync(indexPath(dir), 'utf8')
   } catch {
-    return -1
+    return ''
   }
+}
+
+/** 内容指纹：长度 + sha1。缓存重载判据不能只看 mtime——外部可能用 utimes 保持 mtime 不变而改内容。 */
+function overridesSignatureOf(raw) {
+  return `${raw.length}:${createHash('sha1').update(raw).digest('hex')}`
 }
 
 function indexFrom(entries) {
@@ -206,16 +212,18 @@ indexFrom(SEED.map((entry) => ({ ...entry, source: 'core' })))
 
 /**
  * 把 `.exp/tag-registry.json` 的用户覆盖并进索引。
- * 同一目录：mtime 没变才跳过；mtime 变了（别的进程改过词表）就重载——否则长驻进程会拿旧缓存判定，错摘/放行方向。
+ * 同一目录：内容指纹没变才跳过；变了（别的进程改过词表）就重载——否则长驻进程会拿旧缓存判定，错摘/放行方向。
+ * 用内容指纹而不是 mtime：外部可能 utimes 保持 mtime 不变而改内容。
  */
 export function ensureTagOverrides(dataDir) {
   const dir = String(dataDir || '').trim()
   if (dir === '') return false
-  const mtime = registryMtime(dir)
-  if (dir === overridesDir && mtime === overridesMtime) return false
+  const raw = readOverridesRaw(dir)
+  const signature = overridesSignatureOf(raw)
+  if (dir === overridesDir && signature === overridesSignature) return false
   overridesDir = dir
-  overridesMtime = mtime
-  overrideEntries = readTagOverrides(dir)
+  overridesSignature = signature
+  try { overrideEntries = parseTagOverrides(raw) } catch { overrideEntries = [] }
   indexFrom([
     ...SEED.map((entry) => ({ ...entry, source: 'core' })),
     // 用户覆盖不能改内建词的面（内建在前，同名的用户条目后被 Map.set 覆盖？——不，这里用「内建优先」顺序：
@@ -225,24 +233,28 @@ export function ensureTagOverrides(dataDir) {
   return true
 }
 
+/** 解析词表原文（坏 JSON 会抛；调用方决定当空还是当「不可读」）。 */
+function parseTagOverrides(raw) {
+  const parsed = JSON.parse(raw)
+  const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.tags) ? parsed.tags : [])
+  return list
+    .map((item) => ({
+      name: String(item && item.name || '').trim(),
+      facet: String(item && item.facet || '').trim(),
+      description: String(item && item.description || '').trim(),
+      aliases: Array.isArray(item && item.aliases) ? item.aliases.map(String) : [],
+      family: String(item && item.family || '').trim(),
+      core: false,
+      status: 'active',
+      source: 'user',
+    }))
+    .filter((item) => item.name !== '' && TAG_FACETS.includes(item.facet))
+}
+
 /** 读用户覆盖（坏文件当空，不让词表把面板拖垮）。 */
 export function readTagOverrides(dataDir) {
   try {
-    const raw = fs.readFileSync(indexPath(dataDir), 'utf8')
-    const parsed = JSON.parse(raw)
-    const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed && parsed.tags) ? parsed.tags : [])
-    return list
-      .map((item) => ({
-        name: String(item && item.name || '').trim(),
-        facet: String(item && item.facet || '').trim(),
-        description: String(item && item.description || '').trim(),
-        aliases: Array.isArray(item && item.aliases) ? item.aliases.map(String) : [],
-        family: String(item && item.family || '').trim(),
-        core: false,
-        status: 'active',
-        source: 'user',
-      }))
-      .filter((item) => item.name !== '' && TAG_FACETS.includes(item.facet))
+    return parseTagOverrides(readOverridesRaw(String(dataDir || '')))
   } catch {
     return []
   }
@@ -286,7 +298,7 @@ export function saveTagOverride(dataDir, { name, facet, description = '', aliase
   // 立刻生效：不用等下一次 ensureTagOverrides（同一个进程里 UI 马上要看到）。
   overrideEntries = readTagOverrides(dir)
   overridesDir = dir
-  overridesMtime = registryMtime(dir)
+  overridesSignature = overridesSignatureOf(readOverridesRaw(dir))
   indexFrom([
     ...SEED.map((entry) => ({ ...entry, source: 'core' })),
     ...overrideEntries.filter((entry) => !SEED.some((seed) => seed.name.toLowerCase() === String(entry.name || '').toLowerCase())),
@@ -331,7 +343,7 @@ export function remapDirectionFamily(dataDir, mappings) {
   }
   overrideEntries = readTagOverrides(dir)
   overridesDir = dir
-  overridesMtime = registryMtime(dir)
+  overridesSignature = overridesSignatureOf(readOverridesRaw(dir))
   indexFrom([
     ...SEED.map((entry) => ({ ...entry, source: 'core' })),
     ...overrideEntries.filter((entry) => !SEED.some((seed) => seed.name.toLowerCase() === String(entry.name || '').toLowerCase())),
@@ -343,17 +355,17 @@ export function remapDirectionFamily(dataDir, mappings) {
 export function wordlistUnreadable(dataDir) {
   const dir = String(dataDir || '').trim()
   if (dir === '') return false
-  try {
-    return !fs.statSync(indexPath(dir)).isFile()
-  } catch {
-    return false
-  }
+  let stat
+  try { stat = fs.statSync(indexPath(dir)) } catch { return false } // 文件不存在 = 词表为空，算可读
+  if (!stat.isFile()) return true // 被目录占用等
+  // 文件在但 JSON 坏了也当「不可读」：否则 rename/merge 静默以为方向迁移成功。
+  try { parseTagOverrides(readOverridesRaw(dir)); return false } catch { return true }
 }
 
 /** 测试用：把索引重置回内建词。 */
 export function resetTagOverridesForTests() {
   overridesDir = ''
-  overridesMtime = -1
+  overridesSignature = ''
   overrideEntries = []
   indexFrom(SEED.map((entry) => ({ ...entry, source: 'core' })))
 }
@@ -419,6 +431,8 @@ export function describeTag(value) {
     source: entry.source === 'user' ? 'user' : 'core',
     aliases: entry.aliases.slice(),
     aliased: target !== String(value === undefined || value === null ? '' : value).trim(),
+    // 0.38：方向条目要带归属族，GET /tag-registry 的 tagCatalog/groups.direction 才能显示「哪个族的方向」。
+    ...(entry.facet === 'direction' ? { family: entry.family || '' } : {}),
   }
 }
 

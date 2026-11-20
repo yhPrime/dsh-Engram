@@ -569,6 +569,12 @@ export function readShardRecords(dataDir, manifest, options = {}) {
  * @param {string} family 族名（trim 后精确匹配；找不到再做一次大小写不敏感匹配）
  * @returns {object[]} 该族全部记录
  */
+/** 0.38：报错里回显族名要截断（按码点，不劈代理对），别把 10 万字符入参原样塞进错误。 */
+function clipErrName(value, max = 60) {
+  const points = Array.from(String(value === undefined || value === null ? '' : value))
+  return points.length > max ? `${points.slice(0, max).join('')}…` : points.join('')
+}
+
 export function readFamilyByName(dataDir, family) {
   const wanted = String(family === undefined || family === null ? '' : family).trim()
   if (wanted === '') throw new Error('族名不能为空')
@@ -581,8 +587,11 @@ export function readFamilyByName(dataDir, family) {
     bucket = buckets.find((item) => String(item.family).toLowerCase() === lower)
   }
   if (bucket === undefined) {
-    const sample = buckets.slice(0, 5).map((item) => String(item.family)).join('、')
-    throw new Error(`没有这个族：${wanted}${sample === '' ? '' : `（现有如：${sample}）`}`)
+    // 老桶布局的 bucket 没有 family（是 undefined）：不能把 undefined 拼进文案，也不能原样回显超长入参。
+    const names = buckets.map((item) => String((item && item.family) === undefined || (item && item.family) === null ? '' : item.family)).filter((name) => name !== '')
+    const hint = names.length === 0 ? '；当前库不是按族分片（老桶布局），先迁移或 ensureDefaultTypes 再按族取' : ''
+    const sample = names.slice(0, 5).join('、')
+    throw new Error(`没有这个族：${clipErrName(wanted)}${sample === '' ? '' : `（现有如：${clipErrName(sample, 120)}）`}${hint}`)
   }
   const bucketFile = anchoredBucketFile(bucket)
   const file = resolveBucketPath(dataDir, bucketFile)
@@ -2960,15 +2969,18 @@ export function writeFamilyShards(dataDir, store, previousManifest = null, optio
     const typeEntries = entries.filter((entry) => String(entry.typeId).toLowerCase() === typeId.toLowerCase())
     const createdBefore = (() => { try { return JSON.parse(fs.readFileSync(path.join(typeDir, '_index.json'), 'utf8')).created === true } catch { return false } })()
     // 分类=档案柜（终口径）：types 里声明的分类即使 0 行也保留目录与 _type/_index。
-    if (typeEntries.length === 0 && knownTypeIds.has(typeId)) { pendingWritesFull.push(...familyIndexFiles(dir, typeId, typeNames.get(typeId) || '', [], createdBefore)); continue }
+    // flat 布局根 _index.json 只写一次（见循环后），这里不再按 typeId 写，否则某个 0 行的 typeId 会把整份根索引清空。
+    if (typeEntries.length === 0 && knownTypeIds.has(typeId)) { if (!flat) pendingWritesFull.push(...familyIndexFiles(dir, typeId, typeNames.get(typeId) || '', [], createdBefore)); continue }
 
 
     if (typeEntries.length === 0) {
       if (typeDir.startsWith(libraryRoot + path.sep)) dirsToRemoveFull.push(typeDir)
       continue
     }
-    pendingWritesFull.push(...familyIndexFiles(dir, typeId, typeNames.get(typeId) || '', typeEntries, createdBefore))
+    if (!flat) pendingWritesFull.push(...familyIndexFiles(dir, typeId, typeNames.get(typeId) || '', typeEntries, createdBefore))
   }
+  // flat 布局：所有族都在 library 根，根 _index.json 用全量 entries 写一次。
+  if (isFlatLayout(dir)) pendingWritesFull.push(...familyIndexFiles(dir, '', '', entries, false))
   // R3 缺陷：全量写以当前 store 为准，清扫不属于本次结果的分类目录（幽灵目录/去重后变空的目录）。
   // 隐藏目录（.git/.locks/.trash 等）不是分类，跳过（R7-D1：不能把它们当族文件读，也不能删）。
   const typeDirNames = new Set([...canonicalTypeIds].map((typeId) => safeTypeDirName(typeId).toLowerCase()))
