@@ -115,7 +115,7 @@ check('3) direction 缺 family → 抛错', () => {
 
 check('3) 非 direction 面带 family → 抛错（direction 之外不许带族）', () => {
   assert.throws(() => saveTagOverride(registryDir, { name: '随便主题', facet: 'topic', family: '写断言' }), /只有方向标签能带族归属/u)
-  assert.throws(() => saveTagOverride(registryDir, { name: '随便动作', facet: 'action', family: '写断言' }), /只有方向标签能带族归属/u)
+  assert.throws(() => saveTagOverride(registryDir, { name: '随便质量', facet: 'quality', family: '写断言' }), /只有方向标签能带族归属/u)
 })
 
 check('3) 非 direction 面不带 family 可正常登记，条目不带族归属', () => {
@@ -133,7 +133,7 @@ check('3) 登记边界：空目录/空名/非法面/重复/内建词', () => {
   assert.throws(() => saveTagOverride(registryDir, { name: '   ', facet: 'topic' }), /标签名不能为空/u)
   assert.throws(() => saveTagOverride(registryDir, { name: '对象面词', facet: 'object' }), /标签面必须是/u)
   assert.throws(() => registerDirection('契约断言', '写断言'), /已经登记过/u)
-  assert.throws(() => saveTagOverride(registryDir, { name: '推送', facet: 'action' }), /内建词/u)
+  assert.throws(() => saveTagOverride(registryDir, { name: '推送', facet: 'topic' }), /内建词/u)
 })
 
 check('3) 再登记两个方向 + 一个 git 族方向（顺序固定，供族内方向列表断言）', () => {

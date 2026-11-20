@@ -511,7 +511,7 @@ await check('3c 新词A 作为 direction 挂到错误族 → 拒收且 A 不落�
 await check('3d 正控：全法批 [新词丁, 新词戊] 一次落两个（避免上面的拒收是「永远拒」）', () => {
   const { dir, call, idA } = atomicFixture('atomic-ok')
   const before = fingerprint(dir)
-  const out = call('exp_type', { action: 'label', id: idA, labels: ['新词丁', '新词戊'], facet: 'action' })
+  const out = call('exp_type', { action: 'label', id: idA, labels: ['新词丁', '新词戊'], facet: 'topic' })
   assert.equal(out.ok, true, `全法批应成功：${out.error}`)
   const names = overridesOf(dir).map((item) => item.name)
   assert.ok(names.includes('新词丁') && names.includes('新词戊'), `全法批两个新词都应落词表：${JSON.stringify(names)}`)

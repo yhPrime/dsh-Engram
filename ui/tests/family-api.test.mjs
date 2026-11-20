@@ -26,11 +26,13 @@ await check('GET /tag-tree：三面 + 父级分组 + 覆盖率', async () => {
   const { status, payload } = await call('/tag-tree')
   assert.equal(status, 200)
   assert.equal(payload.ok, true)
-  for (const facet of ['action', 'topic', 'quality']) assert.ok(Array.isArray(payload.data.facets[facet]), facet)
+  for (const facet of ['direction', 'topic', 'quality']) assert.ok(Array.isArray(payload.data.facets[facet]), facet)
   assert.ok(payload.data.total >= 0)
-  // 示例数据不一定带动作标签：只验树结构（父级分组 + children 形状），计数由 kernel 单测覆盖。
-  assert.ok(payload.data.facets.action.length >= 1)
-  assert.ok(payload.data.facets.action.every((group) => typeof group.parent === 'string' && Array.isArray(group.children)))
+  // 0.40：action 面收敛，tag-tree 只剩三面。
+  assert.equal(payload.data.facets.action, undefined, '0.40 起 action 面不再出现')
+  for (const facet of ['direction', 'topic', 'quality']) {
+    assert.ok(payload.data.facets[facet].every((group) => typeof group.parent === 'string' && Array.isArray(group.children)), facet)
+  }
 })
 
 await check('GET /families：分类→族、计数、代表', async () => {
