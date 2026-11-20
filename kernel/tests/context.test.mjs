@@ -60,9 +60,11 @@ check('context 规范化：按词表归一（去重/别名/大小写）、超长
     context: [' 提交 ', 'commit', 'a'.repeat(40), 'x', 'y', 'z', 'u', 'v', 'w', '推送'],
   })
   const row = agent.all().find((item) => item.id === made.id)
-  // ppt 是大写标签 PPT 的别名 → 归一；超 12 字的不是标签 → 丢弃（0.20.0 起不再截断成 24 字）。
-  assert.deepEqual(row.context.slice(0, 3), ['提交', 'x', 'y'])
-  assert.equal(row.context.length, 8)
+  // 超 12 字的不是标签 → 丢弃（0.20.0 起不再截断成 24 字）。
+  // 0.38.1 族即动作：已登记 action 面标签（提交 / 别名 commit / 推送）不落 context，只留方向/主题。
+  assert.deepEqual(row.context.slice(0, 3), ['x', 'y', 'z'])
+  assert.equal(row.context.length, 6)
+  assert.ok(!row.context.includes('提交') && !row.context.includes('推送'), `action 面标签不该落库：${JSON.stringify(row.context)}`)
 })
 
 check('labels 作为次级分类并入 context', () => {

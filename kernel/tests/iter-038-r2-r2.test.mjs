@@ -211,7 +211,14 @@ check('泛词动作标签（推送/校验/提交/执行/编写/验收）+ 具体
     const row = rowOf(dir, out.id)
     assert.equal(row.family, expected, `标签「${label}」不能当族；应按动作文本推出「${expected}」，实际 ${row.family}`)
     assert.ok(!GENERIC_FAMILY_NAMES.includes(normalizeFamilyName(row.family)), `族不得是裸泛词：${row.family}`)
-    assert.ok(Array.isArray(row.context) && row.context.includes(label), `原动作标签应保留为标签：${JSON.stringify(row.context)}`)
+    // 0.38.1 族即动作：已登记 action 面的标签不落库（族承担动作），标签只留方向/主题。
+    // 「执行」等未登记面的泛词仍可作为普通标签留着（它不是 action 面）。
+    const labelIsAction = facetOf(label) === 'action'
+    assert.equal(
+      Array.isArray(row.context) && row.context.includes(label),
+      !labelIsAction,
+      `标签「${label}」的面=${facetOf(label)}，落库与否与面不符：${JSON.stringify(row.context)}`,
+    )
   }
 })
 

@@ -242,7 +242,8 @@ check('步骤2-a 记一条带泛词动作标签（校验）的 git push 流水�
     typeName: '开发',
   })
   expectAdded(pushReceipt, 'git push 流水')
-  assert.deepEqual(pushReceipt.tags, ['校验'], `回执标签不对：${JSON.stringify(pushReceipt.tags)}`)
+  // 0.38.1 族即动作：已登记 action 面标签（校验）不落库，回执也不再回显它。
+  assert.equal(pushReceipt.tags, undefined, `action 面标签不该出现在回执：${JSON.stringify(pushReceipt.tags)}`)
   assert.equal(pushReceipt.tagWarning, undefined, `泛词动作标签不该报缺动作告警：${pushReceipt.tagWarning}`)
 })
 
@@ -261,6 +262,8 @@ check('步骤2-c exp_recall({family:"git 推送"}) 能取到这条流水对应�
   assert.equal(reply.count, 1, `git 推送族内条数不对：${reply.count}`)
   assert.equal(reply.candidates.length, 1, `候选条数不对：${JSON.stringify(reply.candidates)}`)
   assert.equal(reply.candidates[0].action, '跑 git push 推送改动到远端', `候选动作不对：${JSON.stringify(reply.candidates[0])}`)
+  // 0.38.1：这条经验的行标签里不该留着 action 面的「校验」（动作由族承担）。
+  assert.equal(reply.candidates[0].context, undefined, `候选仍带着 action 面标签：${JSON.stringify(reply.candidates[0].context)}`)
 })
 
 check('步骤2-d 泛词动作标签仍可作为普通标签写在经验上（没被词表丢弃）', () => {

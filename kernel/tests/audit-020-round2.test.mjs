@@ -44,15 +44,16 @@ const iso = (daysAgo) => new Date(Date.now() - daysAgo * 86400000).toISOString()
 check('守卫：9 标签回执 = 实际落盘 8 个，并点名被截断的标签；8 个不提示', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
-  const nine = ['提交', '推送', '校验', '验收', '注册', '沉淀', '分类', '编写', '恢复']
+  // 0.38.1 族即动作：action 面标签（提交/推送/校验…）写入即剥离，压 8 上限改用 主题/质量 标签。
+  const nine = ['问答', '社交', '交易', '研学课', '思政', '互动推演', '史实核校', '假绿', '负控']
   const nineOut = engine.record({ intent: '九标签复验', action: '一次写九个', outcome: 'success', typeName: '开发', context: nine })
   const row = readStore(dir).experiences.find((item) => item.id === nineOut.id)
   assert.deepEqual(nineOut.tags, row.context)
   assert.equal(row.context.length, 8)
   assert.match(String(nineOut.tagWarning), /最多保留 8 个/)
-  assert.match(String(nineOut.tagWarning), /恢复/)
+  assert.match(String(nineOut.tagWarning), /负控/)
 
-  const eight = ['提交', '推送', '校验', '验收', '注册', '沉淀', '分类', '编写']
+  const eight = nine.slice(0, 8)
   const eightOut = engine.record({ intent: '八标签复验', action: '一次写八个', outcome: 'success', typeName: '开发', context: eight })
   assert.equal(eightOut.tagWarning, undefined, '没有溢出却给了截断提示')
 })
@@ -64,7 +65,9 @@ check('守卫：重记全非法数组保留旧标签；显式空数组仍然清�
   engine.record({ intent: '标签保留复验', action: '先写两个', outcome: 'success', typeName: '开发', context: ['engram-ui'] })
   let row = readStore(dir).experiences.find((item) => item.id === first.id)
   // 0.38：代码 不再是对象标签，写入后保留为主题标签；全非法数组仍应保留旧标签。
-  assert.deepEqual(row.context, ['代码', '校验'], '全非法数组把旧标签清掉了')
+  // 0.38.1 族即动作：校验 是 action 面标签，落库前剥离，旧标签里只剩 代码。
+  assert.deepEqual(row.context, ['代码'], '全非法数组把旧标签清掉了')
+  assert.ok(!row.context.includes('校验'), '校验 是 action 面标签，不该落进 context')
 
   engine.record({ intent: '标签保留复验', action: '先写两个', outcome: 'success', typeName: '开发', context: [] })
   row = readStore(dir).experiences.find((item) => item.id === first.id)
@@ -220,13 +223,22 @@ check('守卫：labels 追加后标签落盘正确、不误报缺面', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
   const first = engine.record({ intent: 'labels 提示复验', action: '同做法改页面', outcome: 'success', typeName: '开发', context: ['代码', '校验'] })
-  const out = engine.record({ intent: 'labels 提示复验', action: '同做法改页面', outcome: 'success', typeName: '开发', labels: ['推送'] })
+  const out = engine.record({ intent: 'labels 提示复验', action: '同做法改页面', outcome: 'success', typeName: '开发', labels: ['负控'] })
   assert.equal(out.id, first.id)
   // 0.38：object 面退休，代码 作为主题标签保留；labels 走追加语义。
-  assert.deepEqual(readStore(dir).experiences.find((item) => item.id === first.id).context, ['代码', '校验', '推送'])
-  // 0.38 动作面不再必填（拍板①），有代码/校验/推送 时不产生任何缺面告警。
+  // 0.38.1 族即动作：校验 属 action 面，落库前剥离，只剩 代码 与追加的 负控。
+  const row = readStore(dir).experiences.find((item) => item.id === first.id)
+  assert.deepEqual(row.context, ['代码', '负控'])
+  assert.ok(!row.context.includes('校验'), '校验 是 action 面标签，不该落进 context')
+  // 0.38 动作面不再必填（拍板①），有代码/负控 时不产生任何缺面告警。
   assert.equal(out.tagWarning, undefined, `不应再缺面告警：${out.tagWarning}`)
   assert.doesNotMatch(String(out.tagWarning), /对象标签/)
+
+  // labels 只给 action 面时：剥离后为空，同样不误报缺面。
+  const actionOnly = engine.record({ intent: '动作面剥离复验', action: '同做法改页面', outcome: 'success', typeName: '开发', labels: ['推送'] })
+  const actionRow = readStore(dir).experiences.find((item) => item.id === actionOnly.id)
+  assert.deepEqual(actionRow.context, [], 'action 面标签应在落库前剥离')
+  assert.equal(actionOnly.tagWarning, undefined, `action 面剥离不该报缺面：${actionOnly.tagWarning}`)
 })
 
 console.log('')

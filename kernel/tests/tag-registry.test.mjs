@@ -205,12 +205,13 @@ check('exp_record：实例名写入即丢弃并回执 tagsRejected（object 面�
   assert.deepEqual(row.context || [], [], '实例名不落盘')
 })
 
-check('exp_record：有动作标签就不回 tagWarning', () => {
+check('exp_record：有动作标签则落库时剥掉（族即动作，不回 tagWarning）', () => {
   const dir = tmpDir('ok')
   const agent = agentOf(dir)
   const out = agent.record({ intent: '交付插件', action: '提交并推送', outcome: 'success', context: ['研学课', '提交'], type: '开发' })
   assert.equal(out.tagWarning, undefined)
-  assert.deepEqual(out.tags, ['研学课', '提交'])
+  // 0.38：族即动作——已登记 action 面的「提交」不再落进 context，标签只留主题「研学课」。
+  assert.deepEqual(out.tags, ['研学课'])
 })
 
 check('exp_record：不传标签不回 tagWarning（旧调用方不被新增提示打扰）', () => {

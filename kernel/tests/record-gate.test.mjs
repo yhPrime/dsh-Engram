@@ -156,7 +156,9 @@ test('记录门槛：正常的具体动作记录不受影响', () => {
     const rows = h.rows()
     assert.equal(rows.length, 1)
     assert.equal(rows[0].intent, '给插件补一次校验门槛')
-    assert.ok(rows[0].context.includes('校验'))
+    // 0.38：族即动作——动作标签「校验」不再落进 context（族已承担动作），族按动作推为「改代码」。
+    assert.equal(rows[0].context.includes('校验'), false)
+    assert.equal(rows[0].family, '改代码')
   } finally {
     h.close()
   }

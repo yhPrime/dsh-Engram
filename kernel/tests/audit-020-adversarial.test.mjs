@@ -132,7 +132,9 @@ check('守卫：别名归一（交友/生意）+ 实例名拒收 + 对象面退�
   // 0.38 已改：object 面已物理删除，代码/ppt 不再按对象标签丢弃，改为普通主题标签落盘；
   // EigenFlux 的原别名目标（智能体平台）随对象面一起删除，现按原词保留。
   // DSH-Engram 仍按项目实例名拒收，交友/生意 继续按别名归一成 社交/交易。
-  assert.deepEqual(row.context, ['EigenFlux', '社交', '交易', 'ppt', '校验', '代码'])
+  // 0.38.1 族即动作：校验 属已登记 action 面，落库前剥离，不再出现在 context / 回执 tags。
+  assert.deepEqual(row.context, ['EigenFlux', '社交', '交易', 'ppt', '代码'])
+  assert.ok(!row.context.includes('校验'), 'action 面标签 校验 不该落进 context')
   assert.deepEqual(made.tagsRejected, ['DSH-Engram'])
 })
 
@@ -148,7 +150,9 @@ check('守卫：项目实例名 / 版本 / 路径 / 提交号写入被拒且不�
   })
   const row = readStore(dir).experiences.find((item) => item.id === made.id)
   // 0.38：代码 不再是对象标签，按普通主题标签保留；四个实例名/版本/路径/提交号仍必须被拒。
-  assert.deepEqual(row.context, ['代码', '校验'])
+  // 0.38.1 族即动作：校验 是 action 面标签，落库前剥离。
+  assert.deepEqual(row.context, ['代码'])
+  assert.ok(!row.context.includes('校验'), '校验 是 action 面标签，不该落进 context')
   for (const bad of ['engram-ui', 'yxjd-explib', '0.20.0', 'feat/exp-020-audit']) {
     assert.ok((made.tagsRejected || []).includes(bad), `${bad} 没进 tagsRejected`)
   }
@@ -172,11 +176,19 @@ check('守卫：空环境 + 无 appliesTo → unscoped，不因此隐藏任何�
 check('复现：9 个合规标签时，回执 tags 必须等于落盘 context（多出的要有提示）', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
-  const nine = ['提交', '推送', '校验', '验收', '恢复', '注册', '沉淀', '分类', '编写']
+  // 0.38.1 族即动作：action 面标签写入即剥离，压 8 上限改用 9 个 主题/质量 标签。
+  const nine = ['问答', '社交', '交易', '研学课', '思政', '互动推演', '史实核校', '假绿', '负控']
   const made = engine.record({ intent: '九个标签审计', action: '一次写九个合规标签', outcome: 'success', typeName: '开发', context: nine })
   const row = readStore(dir).experiences.find((item) => item.id === made.id)
   assert.equal(row.context.length, 8, '落盘应截到 8（当前实现行为）')
   assert.deepEqual(made.tags, row.context, `回执 tags=${JSON.stringify(made.tags)} 与落盘=${JSON.stringify(row.context)} 不一致，且 tagWarning=${JSON.stringify(made.tagWarning)}`)
+
+  // 9 个全是 action 面时：全部剥离，回执 tags 仍必须等于落盘（都是空），不能谎报已存数量。
+  const actions = ['提交', '推送', '校验', '验收', '恢复', '注册', '沉淀', '分类', '编写']
+  const stripped = engine.record({ intent: '九个动作标签审计', action: '一次写九个动作标签', outcome: 'success', typeName: '开发', context: actions })
+  const strippedRow = readStore(dir).experiences.find((item) => item.id === stripped.id)
+  assert.deepEqual(strippedRow.context, [], 'action 面标签应在落库前全部剥离')
+  assert.deepEqual(stripped.tags || [], strippedRow.context, `剥离后回执 tags=${JSON.stringify(stripped.tags)} 与落盘=${JSON.stringify(strippedRow.context)} 不一致`)
 })
 
 /* -------------------------------------------------------------------------- */

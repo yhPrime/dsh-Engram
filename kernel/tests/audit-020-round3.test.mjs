@@ -93,14 +93,15 @@ check('守卫：reviewAfter 首尾空白不再改变时间语义', () => {
 check('守卫：context 传字符串时——非法保留旧标签，合法替换，空串清空', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
-  const first = engine.record({ intent: '字符串 context 三', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', context: ['校验'] })
+  // 0.38.1 族即动作：action 面标签（校验/提交）写入即剥离，这里用 主题标签 走同一条字符串归一语义。
+  const first = engine.record({ intent: '字符串 context 三', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', context: ['社交'] })
   engine.record({ intent: '字符串 context 三', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', context: 'engram-ui' })
   let row = readStore(dir).experiences.find((item) => item.id === first.id)
-  assert.deepEqual(row.context, ['校验'], '字符串全非法把旧标签清掉了')
+  assert.deepEqual(row.context, ['社交'], '字符串全非法把旧标签清掉了')
 
-  engine.record({ intent: '字符串 context 三', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', context: '提交' })
+  engine.record({ intent: '字符串 context 三', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', context: '交易' })
   row = readStore(dir).experiences.find((item) => item.id === first.id)
-  assert.deepEqual(row.context, ['提交'], '字符串合法标签应替换 context')
+  assert.deepEqual(row.context, ['交易'], '字符串合法标签应替换 context')
 
   engine.record({ intent: '字符串 context 三', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', context: '' })
   row = readStore(dir).experiences.find((item) => item.id === first.id)
@@ -121,7 +122,8 @@ check('守卫：labels-only 记录标签照常落盘，不虚构缺面提示', (
 
   const onlyAction = engine.record({ intent: 'labels 只有动作三', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', labels: ['校验'] })
   assert.equal(onlyAction.tagWarning, undefined, `动作面已不必填，有动作标签时更不该提示：${JSON.stringify(onlyAction.tagWarning)}`)
-  assert.deepEqual(readStore(dir).experiences.find((item) => item.id === onlyAction.id).context, ['校验'])
+  // 0.38.1 族即动作：action 面标签落库前剥离（族承担动作语义），不留 context，也不虚构缺面提示。
+  assert.deepEqual(readStore(dir).experiences.find((item) => item.id === onlyAction.id).context, [], 'action 面标签应在落库前剥离')
 })
 
 check('守卫：全非法 context 保留旧标签后，回执只报被拒标签、不误报缺面', () => {
@@ -130,11 +132,12 @@ check('守卫：全非法 context 保留旧标签后，回执只报被拒标签�
   const first = engine.record({ intent: '保留旧标签提示三', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', context: ['代码', '校验'] })
   const out = engine.record({ intent: '保留旧标签提示三', action: '克隆相邻页再改字', outcome: 'success', typeName: '开发', context: ['engram-ui'] })
   const row = readStore(dir).experiences.find((item) => item.id === first.id)
-  // 0.38：代码 作为主题标签保留，全非法 context 不清旧标签。
-  assert.deepEqual(row.context, ['代码', '校验'])
+  // 0.38：代码 作为主题标签保留；0.38.1 族即动作：校验 属 action 面被剥离；全非法 context 仍不清旧标签。
+  assert.deepEqual(row.context, ['代码'])
+  assert.ok(!row.context.includes('校验'), '校验 是 action 面标签，不该落进 context')
   assert.match(String(out.tagWarning), /已忽略「engram-ui」/, `被拒标签没点名：${out.tagWarning}`)
   assert.doesNotMatch(String(out.tagWarning), /对象标签/, `落盘已有「代码」，回执仍提示：${out.tagWarning}`)
-  assert.doesNotMatch(String(out.tagWarning), /动作标签/, `落盘已有动作「校验」，回执仍提示：${out.tagWarning}`)
+  assert.doesNotMatch(String(out.tagWarning), /动作标签/, `回执仍提示缺面动作标签：${out.tagWarning}`)
 })
 
 console.log('')
