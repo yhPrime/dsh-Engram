@@ -149,8 +149,8 @@ test('manageFamilies create：具体名通过并归一；裸泛词/对象面/路
   }
   reject({ family: '执行' }, /太泛/u)
   reject({ family: ' 验 收 ' }, /太泛/u)
-  reject({ family: '代码' }, /对象面标签/u)
-  reject({ family: 'PPT' }, /对象面标签/u)
+  reject({ family: '代码' }, /对象词不能当族名/u)
+  reject({ family: 'PPT' }, /对象词不能当族名/u)
   reject({ family: 'C:/tmp/x' }, /路径/u)
   reject({ family: '1.2.3' }, /路径|版本/u)
   reject({ family: '改'.repeat(FAMILY_NAME_MAX_CHARS + 1) }, /最多 12 字/u)
@@ -217,7 +217,7 @@ test('manageFamilies assign：目标族键归一；泛词/对象面/无匹配拒
   assert.equal(store.experiences[0].family, 'git 提交')
   assert.equal(store.experiences[1].family, '跑测试')
   assert.throws(() => manageFamilies(store, 'assign', { family: '校验', ids: ['a'] }), /太泛/u)
-  assert.throws(() => manageFamilies(store, 'assign', { family: 'PPT', ids: ['a'] }), /对象面/u)
+  assert.throws(() => manageFamilies(store, 'assign', { family: 'PPT', ids: ['a'] }), /对象词不能当族名/u)
   assert.throws(() => manageFamilies(store, 'assign', { family: 'git 提交', ids: ['nope'] }), /没有匹配/u)
 })
 
