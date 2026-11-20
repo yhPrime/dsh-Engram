@@ -92,7 +92,7 @@ await check('apply：工具写读同一 dataDir', async () => {
   await mod.apply(ctxWithTools(registered), { dataDir: dir })
   const record = registered.find((tool) => tool.name === 'exp_record')
   const recall = registered.find((tool) => tool.name === 'exp_recall')
-  record.execute({ intent: '做一份任务卡', action: 'task-card-builder', outcome: 'success', type: '文档 / 教案' })
+  record.execute({ intent: '做一份任务卡', action: '生成任务卡 docx 并排版', outcome: 'success', type: '文档 / 教案' })
   const out = recall.execute({ intent: '做一份任务卡', limit: 3 })
   assert.ok(out.candidates.length >= 1)
   // 0.14.0 起落盘入口是 manifest.json（旧单文件迁移为 exp-lib.legacy.json）。

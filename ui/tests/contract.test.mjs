@@ -152,12 +152,13 @@ await check('GET /tag-registry：按面分组、core 词在、带面与描述（
   const { status, payload } = await call(source, '/tag-registry')
   assert.equal(status, 200)
   const data = payload.data
-  // 0.32：对象面退出标签体系，API 不再返回 object。
-  assert.deepEqual(data.facets, ['action', 'topic', 'quality'])
-  assert.deepEqual(data.required, ['action'])
+  // 0.38：新增 direction（族内场景）面；动作由族承担，不再强制任何面。
+  assert.deepEqual(data.facets, ['action', 'direction', 'topic', 'quality'])
+  assert.deepEqual(data.required, [])
   for (const facet of data.facets) {
     assert.ok(Array.isArray(data.groups[facet]), `缺 ${facet} 组`)
-    assert.ok(data.groups[facet].length > 0, `${facet} 组为空（core 词没进词表）`)
+    // direction 无内建 core 词（由数据按族登记），允许为空；其余面 core 词必须在。
+    if (facet !== 'direction') assert.ok(data.groups[facet].length > 0, `${facet} 组为空（core 词没进词表）`)
   }
   const flat = data.facets.flatMap((facet) => data.groups[facet])
   const submit = flat.find((item) => item.name === '提交')
