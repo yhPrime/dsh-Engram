@@ -70,8 +70,8 @@ check('label：给单条经验补标签，超过 8 个明确报错', () => {
   assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['yxjd-explib'] }), /项目实例名/)
   store.experiences[0].context = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']
   writeStore(dir, store)
-  // 已登记词（提交）能过命名与面校验，才会走到 8 个上限
-  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['提交'] }), /最多 8 个/)
+  // 已登记词（主题，topic 面）能过命名与面校验，才会走到 8 个上限；action 词（提交）会被剥掉，不再用它凑数。
+  assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['主题'] }), /最多 8 个/)
   assert.throws(() => typeTool.execute({ action: 'label', id: row.id, labels: ['别忘了技能也'] }), /短名词|句子片段/)
 })
 

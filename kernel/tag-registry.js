@@ -273,6 +273,8 @@ export function readTagOverrides(dataDir) {
 export function saveTagOverride(dataDir, { name, facet, description = '', aliases = [], family = '' } = {}) {
   const dir = String(dataDir || '').trim()
   const cleanName = String(name || '').trim()
+  // 0.40：facet 非字符串明确拒（别 String() 把 ['topic'] 强转成 'topic'）。
+  if (facet !== undefined && facet !== null && typeof facet !== 'string') throw new Error('标签面必须是字符串')
   const cleanFacet = String(facet || '').trim()
   const cleanFamily = String(family || '').trim()
   if (dir === '') throw new Error('没有数据目录，无法登记标签')
@@ -319,6 +321,8 @@ export function saveTagOverride(dataDir, { name, facet, description = '', aliase
 export function updateTagFacet(dataDir, { name, facet, family = '' } = {}) {
   const dir = String(dataDir || '').trim()
   const cleanName = String(name || '').trim()
+  // 0.40：facet 非字符串明确拒（同 saveTagOverride）。
+  if (facet !== undefined && facet !== null && typeof facet !== 'string') throw new Error('标签面必须是字符串')
   const cleanFacet = String(facet || '').trim()
   const cleanFamily = String(family || '').trim()
   if (dir === '') throw new Error('没有数据目录，无法改标签面')
