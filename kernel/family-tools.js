@@ -26,6 +26,8 @@ export const LEGACY_OBJECT_TAGS = new Set([
 export function validateFamilyName(raw) {
   const name = normalizeFamilyName(raw)
   if (name === '') throw new Error('族名不能为空')
+  // 0.38：只含零宽/不可见字符的族名（trim 不掉）也要当空拒，别落成看不见的族名。
+  if (!/[\p{L}\p{N}]/u.test(name)) throw new Error('族名不能为空（没有可见字符）')
   if (name === '未分族') throw new Error('「未分族」是保留族名，不能创建/改名/指派')
   // 0.37：object 面已在词表里删除，facetOf 认不出对象词，改用字面表兜住——
   // 否则「代码」「课件」这类纯对象词会绕过校验变成族名（族名必须是「动词+对象」）。
@@ -253,11 +255,11 @@ export function manageFamilies(store, action, args = {}) {
       if ((ids.size > 0 && ids.has(String(row.id))) || (sourceId !== '' && String(row.sourceId || '') === sourceId)) {
         row.family = target
         row.actionFamily = target
-        // 0.38：指派到新族时，方向标签若不属于新族就摘掉（防串族）。
+        // 0.38：指派到新族时，方向标签若不属于新族就摘掉（族键按 normalizeFamilyName 归一后比较，同族/别名族不摘）。
         const tags = Array.isArray(row.context) ? row.context : []
         const kept = tags.filter((tag) => {
           const dirFamily = directionFamilyOf(tag)
-          return dirFamily === null || dirFamily === '' || String(dirFamily).toLowerCase() === String(target).toLowerCase()
+          return dirFamily === null || dirFamily === '' || normalizeFamilyName(dirFamily) === normalizeFamilyName(target)
         })
         if (kept.length !== tags.length) row.context = kept
         changed += 1

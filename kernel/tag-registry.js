@@ -12,6 +12,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { normalizeFamilyName } from './family-name.js'
 
 /** 标签最长字符数（短名词）。旧规则同样是 12，这里只集中一处。 */
 export const TAG_MAX_CHARS = 12
@@ -21,10 +22,16 @@ export const TAG_MAX_COUNT = 8
 export const TAG_RECOMMEND_MIN = 2
 export const TAG_RECOMMEND_MAX = 6
 
-/** 0.38：回执/告警里回显标签名要截断，别把 10 万字符的输入原样撑爆回执。 */
+/** 0.38：回执/告警里回显标签名要截断，别把 10 万字符的输入原样撑爆回执。按码元截但在代理对边界退一格，不劈 emoji。 */
 function clipTag(value, max = 60) {
   const text = String(value === undefined || value === null ? '' : value)
-  return text.length > max ? `${text.slice(0, max)}…` : text
+  if (text.length <= max) return text
+  let cut = max
+  if (cut > 0) {
+    const code = text.charCodeAt(cut - 1)
+    if (code >= 0xd800 && code <= 0xdbff) cut -= 1
+  }
+  return `${text.slice(0, cut)}…`
 }
 
 /** 四个面。顺序即 UI 分组顺序。0.37：object 面已退休并物理删除。0.38：新增 direction（族内场景）。 */
@@ -246,7 +253,7 @@ export function saveTagOverride(dataDir, { name, facet, description = '', aliase
   if (SEED.some((item) => item.name.toLowerCase() === cleanName.toLowerCase())) {
     throw new Error(`标签「${cleanName}」是内建词，不需要再登记`)
   }
-  const next = [...current, { name: cleanName, facet: cleanFacet, description: String(description || '').slice(0, 120), aliases: aliases.map(String).slice(0, 8), ...(cleanFacet === 'direction' ? { family: cleanFamily } : {}) }]
+  const next = [...current, { name: cleanName, facet: cleanFacet, description: String(description || '').slice(0, 120), aliases: aliases.map(String).slice(0, 8), ...(cleanFacet === 'direction' ? { family: normalizeFamilyName(cleanFamily) } : {}) }]
   const text = `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), tags: next }, null, 2)}\n`
   const file = indexPath(dir)
   const temp = `${file}.${process.pid}.${Date.now()}.tmp`
@@ -277,22 +284,23 @@ export function saveTagOverride(dataDir, { name, facet, description = '', aliase
 export function remapDirectionFamily(dataDir, mappings) {
   const dir = String(dataDir || '').trim()
   if (dir === '') return { moved: 0 }
+  const file = indexPath(dir)
+  // 族名按 normalizeFamilyName 归一后匹配：行/注册表用的是规范化族键，原始串（内部空格/大小写）不能直接比。
   const pairs = (Array.isArray(mappings) ? mappings : [])
-    .map((pair) => [String((pair && pair[0]) || '').trim().toLowerCase(), String((pair && pair[1]) || '').trim()])
-    .filter(([from, to]) => from !== '' && to !== '' && from !== to.toLowerCase())
+    .map((pair) => [normalizeFamilyName(pair && pair[0]), normalizeFamilyName(pair && pair[1])])
+    .filter(([from, to]) => from !== '' && to !== '' && from !== to)
   if (pairs.length === 0) return { moved: 0 }
   const current = readTagOverrides(dir)
   let moved = 0
   const next = current.map((item) => {
     if (item.facet !== 'direction') return item
-    const key = String(item.family || '').trim().toLowerCase()
+    const key = normalizeFamilyName(item.family)
     const hit = pairs.find(([from]) => from === key)
     if (hit === undefined) return item
     moved += 1
     return { ...item, family: hit[1] }
   })
   if (moved === 0) return { moved: 0 }
-  const file = indexPath(dir)
   const temp = `${file}.${process.pid}.${Date.now()}.tmp`
   const text = `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), tags: next }, null, 2)}\n`
   try {
@@ -310,6 +318,17 @@ export function remapDirectionFamily(dataDir, mappings) {
     ...overrideEntries.filter((entry) => !SEED.some((seed) => seed.name.toLowerCase() === String(entry.name || '').toLowerCase())),
   ])
   return { moved }
+}
+
+/** 0.38：词表文件存在但不是普通文件（被目录占用等）→ true；不存在 → false。 */
+export function wordlistUnreadable(dataDir) {
+  const dir = String(dataDir || '').trim()
+  if (dir === '') return false
+  try {
+    return !fs.statSync(indexPath(dir)).isFile()
+  } catch {
+    return false
+  }
 }
 
 /** 测试用：把索引重置回内建词。 */
@@ -525,13 +544,13 @@ export function directionFamilyOf(value) {
   return entry.family || ''
 }
 
-/** 某族下已登记的方向标签名（按登记顺序）。 */
+/** 某族下已登记的方向标签名（族键按 normalizeFamilyName 归一后比较）。 */
 export function directionsOfFamily(family) {
-  const want = String(family || '').trim().toLowerCase()
+  const want = normalizeFamilyName(family)
   if (want === '') return []
   const names = []
   for (const entry of BY_NAME.values()) {
-    if (entry.facet === 'direction' && String(entry.family || '').toLowerCase() === want) names.push(entry.name)
+    if (entry.facet === 'direction' && normalizeFamilyName(entry.family) === want) names.push(entry.name)
   }
   return names
 }
@@ -551,7 +570,7 @@ export function validateDirectionForFamily(value, family) {
   if (entry === undefined || entry === null || entry.facet !== 'direction') {
     return { ok: false, name: target, reason: `「${target}」不是方向标签` }
   }
-  if (fam !== '' && String(entry.family || '').toLowerCase() !== fam.toLowerCase()) {
+  if (fam !== '' && normalizeFamilyName(entry.family) !== normalizeFamilyName(fam)) {
     return { ok: false, name: target, reason: `方向「${target}」属于族「${entry.family || '(未归属)'}」，不属于「${fam}」` }
   }
   return { ok: true, name: target, reason: '' }

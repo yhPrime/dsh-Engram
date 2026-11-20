@@ -155,11 +155,13 @@ export function buildSteps(rawList, resolveFamily, options = {}) {
     }
     const note = clipNote(source.note)
     if (note !== '') step.note = note
-    if (source.outcome !== undefined && source.outcome !== null && String(source.outcome).trim() !== '') {
+    if (source.outcome !== undefined && source.outcome !== null) {
       if (typeof source.outcome !== 'string') throw new Error(`对象步的 outcome 只能是 ${OUTCOMES.join(' / ')}（收到非字符串）`)
-      const outcome = String(source.outcome).trim()
-      if (!OUTCOMES.includes(outcome)) throw new Error(`outcome 只能是 ${OUTCOMES.join(' / ')}`)
-      if (outcome !== 'ok') step.outcome = outcome
+      const outcome = source.outcome.trim()
+      if (outcome !== '') {
+        if (!OUTCOMES.includes(outcome)) throw new Error(`outcome 只能是 ${OUTCOMES.join(' / ')}`)
+        if (outcome !== 'ok') step.outcome = outcome
+      }
     }
     return step
   })

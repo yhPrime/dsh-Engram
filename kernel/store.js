@@ -52,7 +52,6 @@ import {
   facetOf,
   coreTagsOf,
   describeTag,
-  directionFamilyOf,
   ensureTagOverrides,
   isStorableTag,
   registrySnapshot,
@@ -1690,28 +1689,6 @@ export function normalizeStepRewards(value) {
  * 写入前先清洗工具调用残渣：`</note>`、`<parameter name="type">…` 这类串味会把类型和正文一起弄脏。
  * @returns {{experience: object, action: 'updated'|'superseded'|'added', supersededId?: string, sanitized: {intent: boolean, action: boolean, note: boolean}, typeRecoveredFromNote: boolean}}
  */
-/**
- * 0.38：改族时，行里已有的方向标签若不属于新族就摘掉（防串族）。
- * 不整条拒记（重记/指派都是合法操作），只清理不合法的方向并返回摘掉的清单。
- */
-function pruneForeignDirections(row, nextFamily) {
-  const current = String(row && row.family || '').trim()
-  if (current === nextFamily) return []
-  const tags = Array.isArray(row && row.context) ? row.context : []
-  const kept = []
-  const removed = []
-  for (const tag of tags) {
-    const dirFamily = directionFamilyOf(tag)
-    if (dirFamily !== null && dirFamily !== '' && String(dirFamily).toLowerCase() !== String(nextFamily).toLowerCase()) {
-      removed.push(tag)
-      continue
-    }
-    kept.push(tag)
-  }
-  if (removed.length > 0) row.context = kept
-  return removed
-}
-
 export function upsertExperience(store, input, options = {}) {
   const rawNote = input.note === undefined || input.note === null ? '' : String(input.note)
   const cleanIntent = sanitizeField(input.intent)
@@ -1919,11 +1896,9 @@ export function upsertExperience(store, input, options = {}) {
       applyExpectation(duplicate)
     }
     // R4 缺陷：重记时显式 family 必须生效（允许把已有经验重新归档）。
-    if (typeof input.family === 'string' && input.family.trim() !== '') {
-      const nextFamily = input.family.trim().slice(0, 200)
-      pruneForeignDirections(duplicate, nextFamily)
-      duplicate.family = nextFamily
-    }
+    // R4 缺陷：重记时显式 family 必须生效（允许把已有经验重新归档）。
+    // 方向清理不在这里做：由 exp_record 在 upsert 之后统一摘「不属于该族」的方向并写进 tagWarning（不漏告警）。
+    if (typeof input.family === 'string' && input.family.trim() !== '') duplicate.family = input.family.trim().slice(0, 200)
     if (input.context !== undefined) duplicate.context = context
     if (labels.length > 0) duplicate.context = normalizeContext([...(Array.isArray(duplicate.context) ? duplicate.context : []), ...labels])
     if (dimensions !== null) duplicate.dimensions = dimensions
@@ -1963,11 +1938,7 @@ export function upsertExperience(store, input, options = {}) {
     revivable.step_rewards = stepRewardsInput !== null ? stepRewardsInput : [reward]
     foldExpiredFeedback(revivable, nowMs, decayDays)
     revivable.GOutcome = computedG
-    if (typeof input.family === 'string' && input.family.trim() !== '') {
-      const nextFamily = input.family.trim().slice(0, 200)
-      pruneForeignDirections(revivable, nextFamily)
-      revivable.family = nextFamily
-    }
+    if (typeof input.family === 'string' && input.family.trim() !== '') revivable.family = input.family.trim().slice(0, 200)
     if (input.context !== undefined) revivable.context = context
     if (labels.length > 0) revivable.context = normalizeContext([...(Array.isArray(revivable.context) ? revivable.context : []), ...labels])
     if (dimensions !== null) revivable.dimensions = dimensions

@@ -58,7 +58,7 @@ import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, sessionIdOfAgent, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
-import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily } from './tag-registry.js'
+import { TAG_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated, removeFamilyTypeDir, syncFamilyTypeName } from './shard-store.js'
 import { manageFamilies, readCreatedFamilies, syncCreatedFamilies, validateFamilyName } from './family-tools.js'
 import { GENERIC_FAMILY_NAMES, normalizeFamilyName, specificFamilyOf } from './family-name.js'
@@ -167,10 +167,16 @@ function renderJson(_args, value) {
   return [{ type: 'text', text: JSON.stringify(value) }]
 }
 
-/** 0.38：回执/报错里回显用户输入要截断，别把 10 万字符原样撑爆回执。 */
+/** 0.38：回执/报错里回显用户输入要截断，别把 10 万字符原样撑爆回执。按码元截但在代理对边界退一格，不劈 emoji。 */
 function clipText(value, max = 60) {
   const text = String(value === undefined || value === null ? '' : value)
-  return text.length > max ? `${text.slice(0, max)}…` : text
+  if (text.length <= max) return text
+  let cut = max
+  if (cut > 0) {
+    const code = text.charCodeAt(cut - 1)
+    if (code >= 0xd800 && code <= 0xdbff) cut -= 1
+  }
+  return `${text.slice(0, cut)}…`
 }
 
 /**
@@ -473,6 +479,10 @@ export function buildTools(defineTool, config = {}) {
         }
       }
 
+      // 0.38：显式族名类型错误（数字/数组/对象）必须明确拒，不能静默当「没给」再按推导族落库。
+      if (args.family !== undefined && args.family !== null && typeof args.family !== 'string') {
+        return { skipped: true, reason: '族名必须是字符串', suggestion: 'family 传「动词+对象」的族名字符串；不需要族就别传 family' }
+      }
       // 0.38：显式给了族名（哪怕全是空白）就不能静默当「没给」——规范化后为空要明确拒。
       const familyProvided = typeof args.family === 'string' && args.family !== ''
       if (familyProvided && normalizedFamily === '') {
@@ -831,7 +841,8 @@ export function buildTools(defineTool, config = {}) {
       const savedTags = normalizeContext(result.experience.context)
       const savedFacets = groupByFacet(savedTags)
       const savedMissingFacets = TAG_REQUIRED_FACETS.filter((facet) => savedFacets[facet].length === 0)
-      const overflowTags = allTags.filter((tag) => !savedTags.some((saved) => saved.toLowerCase() === tag.toLowerCase()))
+      const overflowTags = allTags.filter((tag) => !savedTags.some((saved) => saved.toLowerCase() === tag.toLowerCase())
+        && !directionDropped.some((dropped) => dropped.toLowerCase() === tag.toLowerCase()))
       const directionWarn = directionDropped.map((tag) => `方向「${clipText(tag)}」不属于本经验的族「${clipText(result.experience && result.experience.family)}」，已摘除`)
       const finalTagWarning = [
         ...directionWarn,
@@ -1632,6 +1643,8 @@ export function buildTools(defineTool, config = {}) {
       const dataDir = dataDirOf()
       return withStoreLock(dataDir, () => {
       const manifest = readManifest(dataDir)
+      // 0.38 健壮性：label 前先按 dataDir 加载词表，冷启动（真新进程）也能认到磁盘上已登记的方向/标签。
+      try { ensureTagOverrides(dataDir) } catch { /* 坏词表按内建词走 */ }
       const action = String(args.action || '').trim()
       if (action === 'label') {
         const store = readStore(dataDir)
@@ -1652,7 +1665,10 @@ export function buildTools(defineTool, config = {}) {
           if (!resolved.some((name) => name.toLowerCase() === check.name.toLowerCase())) resolved.push(check.name)
         }
         if (problems.length > 0) {
-          const error = new Error(`标签不合规：${problems.join('；')}`)
+          // 0.38：只回显前几条并截断，避免一次塞 100 条超长标签把报错撑到几百 KB。
+          const shown = problems.slice(0, 5).join('；')
+          const more = problems.length > 5 ? `；等 ${problems.length} 项不合规` : ''
+          const error = new Error(`标签不合规：${clipText(shown, 1000)}${more}`)
           error.code = 'invalid'
           throw error
         }
@@ -1812,6 +1828,8 @@ export function buildTools(defineTool, config = {}) {
       return withStoreLock(dataDir, () => {
         const action = String(args.action || '').trim()
         const registry = readFamilyRegistry(dataDir)
+        // 0.38 健壮性：assign 摘方向前先加载词表，冷启动也能认出磁盘上已登记的方向。
+        try { ensureTagOverrides(dataDir) } catch { /* 坏词表按内建词走 */ }
         // 0.35：删族前先看对象链是否还引用它（定稿 §10-3：拒删）。
         if (action === 'delete') {
           const name = normalizeFamilyName(args.family)
@@ -1853,6 +1871,10 @@ export function buildTools(defineTool, config = {}) {
           const mergeTarget = result.target || args.newName || ''
           remapDirectionFamily(dataDir, (Array.isArray(args.names) ? args.names : []).map((name) => [name, mergeTarget]))
         }
+        // 词表文件被目录占用时读不到方向，迁移会静默 0 条——回执要明确告警，别让调用方以为迁了。
+        if ((action === 'rename' || action === 'merge') && wordlistUnreadable(dataDir)) {
+          result.directionWarning = '词表不可读（tag-registry.json 不是文件），方向归属未迁移；先修复词表文件再重试'
+        }
         if (action === 'list' && Array.isArray(result.families)) {
           for (const family of readCreatedFamilies(dataDir)) {
             if (!result.families.some((item) => item.family === family)) result.families.push({ family, count: 0 })
@@ -1863,6 +1885,10 @@ export function buildTools(defineTool, config = {}) {
             if (id !== '') item.id = id
           }
         }
+        // 0.38：超长来源族名/名单/目标名进回执前截断（避免 10 万字符撑爆回执）。
+        if (Array.isArray(result.sources)) result.sources = result.sources.slice(0, 20).map((name) => clipText(name, 40))
+        if (typeof result.target === 'string') result.target = clipText(result.target, 40)
+        if (typeof result.family === 'string') result.family = clipText(result.family, 40)
         return result
       })
     },
