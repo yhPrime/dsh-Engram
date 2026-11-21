@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { readStore, storeFile, withStoreLock, writeStore } from '../store.js'
+import { PRESET_TYPES, ensureDefaultTypes, readStore, storeFile, withStoreLock, writeStore } from '../store.js'
 
 let passed = 0
 let failed = 0
@@ -161,6 +162,140 @@ check('崩溃残留 tmp：写入后清理掉旧的临时文件', () => {
   writeStore(dir, { types: [], experiences: [] })
   assert.equal(fs.existsSync(tmp), false, '旧 tmp 应被清掉')
 })
+
+/* ------------------------------------------------------------------------- *
+ * 0.44.1 P0-A：ensureDefaultTypes 的锁边界
+ *
+ * 修复前：先读快照、最后才由 writeStore 抢锁 → 另一个写者在等待期间落了经验，
+ * 初始化会用旧快照把它覆盖掉。修复后：整段「读—检查—建目录/manifest—写回」在
+ * 同一把 withStoreLock 内，锁内无缓存重读，并发写入的经验必须保留。
+ *
+ * 并发写者用子进程模拟（同进程锁可重入，构造不出真等待）。
+ * ------------------------------------------------------------------------- */
+
+function checkAsync(name, fn) {
+  return (async () => {
+    try {
+      await fn()
+      passed += 1
+      console.log(`  ok   ${name}`)
+    } catch (error) {
+      failed += 1
+      console.log(`  FAIL ${name}`)
+      console.log(`       ${error && error.stack ? error.stack : error}`)
+    }
+  })()
+}
+
+function waitForFile(file, timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + timeoutMs
+    const tick = () => {
+      if (fs.existsSync(file)) return resolve()
+      if (Date.now() > deadline) return reject(new Error(`等待子进程就绪超时：${file}`))
+      setTimeout(tick, 5)
+    }
+    tick()
+  })
+}
+
+const CHILD_WRITER = (storeUrl) => `import fs from 'node:fs'
+import { readStore, withStoreLock, writeStore } from ${JSON.stringify(storeUrl)}
+
+const [dir, readyFile] = process.argv.slice(2)
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+withStoreLock(dir, () => {
+  fs.writeFileSync(readyFile, 'ready')
+  // 持锁 4500ms > readStoreUncached 的 3s 读等待上限：
+  // 修复前父进程等锁超时后读到旧快照，随后用旧快照覆盖这条经验；
+  // 修复后父进程在 withStoreLock 里一直等到这里提交完，再读最新库。
+  sleep(4500)
+  const store = readStore(dir)
+  store.experiences.push({
+    id: 'ex_concurrent_init',
+    ts: new Date().toISOString(),
+    lastSeenAt: new Date().toISOString(),
+    hits: 1,
+    intent: '初始化等待期间并发写入的经验',
+    action: '另一个进程先写入',
+    outcome: 'success',
+    G: 0.8,
+    GOutcome: 0.8,
+    GSource: 'outcome',
+    typeId: 'ty_other',
+    typeName: '未分类',
+    context: [],
+  })
+  writeStore(dir, store)
+})
+`
+
+await checkAsync('ensureDefaultTypes 并发：另一写者持锁落经验 → 经验不丢、默认分类不重复、无锁/tmp 残留', async () => {
+  const dir = fresh()
+  const systemType = { id: 'ty_other', name: '未分类', description: '', system: true }
+  const legacyRow = {
+    id: 'ex_before_init',
+    ts: '2026-11-20T00:00:00.000Z',
+    lastSeenAt: '2026-11-20T00:00:00.000Z',
+    hits: 1,
+    intent: '老安装先落的经验',
+    action: '升级前先写了一条',
+    outcome: 'success',
+    G: 0.8,
+    GOutcome: 0.8,
+    GSource: 'outcome',
+    typeId: 'ty_other',
+    typeName: '未分类',
+    context: [],
+  }
+  writeStore(dir, { types: [systemType], experiences: [legacyRow] })
+  const toolDir = fresh()
+  const childFile = path.join(toolDir, 'concurrent-writer.mjs')
+  const readyFile = path.join(toolDir, 'ready')
+  fs.writeFileSync(childFile, CHILD_WRITER(new URL('../store.js', import.meta.url).href), 'utf8')
+  const child = spawn(process.execPath, [childFile, dir, readyFile], { stdio: 'ignore' })
+  const done = new Promise((resolve) => child.on('exit', resolve))
+  try {
+    await waitForFile(readyFile)
+    ensureDefaultTypes(dir)
+  } finally {
+    child.kill()
+    await done
+  }
+  const after = readStore(dir)
+  assert.ok(after.experiences.some((row) => row.id === 'ex_before_init'), '初始化前的老经验不能丢')
+  assert.ok(after.experiences.some((row) => row.id === 'ex_concurrent_init'), '等待期间并发写入的经验不能丢')
+  const business = after.types.filter((type) => type && type.system !== true)
+  assert.deepEqual(
+    business.map((type) => type.name).sort(),
+    PRESET_TYPES.map((type) => type.name).sort(),
+    '默认分类必须补齐且不重复',
+  )
+  const typeIds = after.types.map((type) => type.id)
+  assert.equal(new Set(typeIds).size, typeIds.length, '类型 id 必须唯一')
+  assert.deepEqual(lockOrTempLeftovers(dir), [], '不允许锁目录 / tmp 残留')
+  // 幂等：第二次调用不重复补分类，也不覆盖并发写入。
+  ensureDefaultTypes(dir)
+  const again = readStore(dir)
+  assert.equal(again.types.filter((type) => type && type.system !== true).length, business.length)
+  assert.ok(again.experiences.some((row) => row.id === 'ex_concurrent_init'))
+})
+
+function lockOrTempLeftovers(root) {
+  const out = []
+  const walk = (dir) => {
+    let entries = []
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name)
+      if (entry.name.endsWith('.lock') || entry.name.endsWith('.tmp')) out.push(full)
+      if (entry.isDirectory() && !entry.name.endsWith('.lock')) walk(full)
+    }
+  }
+  walk(root)
+  return out
+}
+
 console.log('')
 console.log(`结果：通过 ${passed} 项，失败 ${failed} 项`)
 if (failed > 0) process.exit(1)

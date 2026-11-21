@@ -15,169 +15,774 @@
  *
  * 不再做 import 路径改写：发布仓与开发仓同一套相对路径。
  *
- * Run: node tools/build-release.mjs [releaseRepoPath]
+ * 安全契约（0.44.1 P0-B，计划书 §5）：
+ * - 默认 dry-run，只有 --apply 才写目标仓；未知参数直接非零退出。
+ * - 任何删除/写入之前先跑 assertReleaseRoot：目标必须存在且是真实目录，
+ *   拒绝文件系统根、用户主目录、开发仓、开发仓父目录、开发仓内部路径；
+ *   自定义目标必须 package.json#name === 'dsh-engram'；有 .git 时必须是该仓工作树根。
+ * - 不再清空目标目录：按 .release-manifest.json 管理构建产物，只覆盖本次清单内文件，
+ *   只删除上一份清单登记、本次不再生成的旧产物；.git、RELEASES.md、*.tgz、未知用户文件默认保留。
+ * - 删除前逐项 lstat + containment + 路径无链接校验；文件用 unlinkSync、空目录用 rmdirSync，
+ *   绝不对链接/junction 做递归删除。
+ * - README 只认开发仓一份（不再写死模板）；目标仓 .gitignore 仅缺失时创建。
+ *
+ * Run:
+ *   node tools/build-release.mjs [releaseRepoPath]            # 预演（默认）
+ *   node tools/build-release.mjs [releaseRepoPath] --apply    # 执行
+ *   node tools/build-release.mjs --help
  */
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import crypto from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const devRoot = path.dirname(here)
-const releaseRoot = path.resolve(process.argv[2] || path.join(devRoot, '..', 'dsh-Engram'))
+const DEFAULT_DEV_ROOT = path.dirname(here)
+const DEFAULT_RELEASE_DIR_NAME = 'dsh-Engram'
+export const MANIFEST_NAME = '.release-manifest.json'
+const MANIFEST_GENERATOR = 'dsh-engram/tools/build-release.mjs'
+const GITIGNORE_CONTENT = 'node_modules/\ndist/\n_tmp/\n*.tgz\n*.log\n.exp/\n'
+const RELEASES_STUB = '# 发布记录\n'
 
-const ROOT_FILES = ['index.js', 'plugin.js', 'client.js', 'cordis.patch.yml', 'icon.svg']
-const KERNEL_FILES = ['index.js', 'plugin.js', 'core.js', 'engine.js', 'settings.js', 'store.js', 'shard-store.js', 'kernel.js', 'retrieval.js', 'cluster.js', 'skills.js', 'import-skill.js', 'tools.js', 'auto-record.js', 'git-sync.js', 'github.js', 'github-device.js', 'github-transport.js', 'chat-save.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'experience-classify.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'family-name.js', 'family-registry.js', 'objects.js', 'action-split.js']
-const UI_FILES = ['shell.js', 'live.js', 'mock.js', 'data-source.js', 'icons-gallery.js']
+export const ROOT_FILES = ['index.js', 'plugin.js', 'client.js', 'cordis.patch.yml', 'icon.svg']
+export const KERNEL_FILES = ['index.js', 'plugin.js', 'core.js', 'engine.js', 'settings.js', 'store.js', 'shard-store.js', 'kernel.js', 'retrieval.js', 'cluster.js', 'skills.js', 'import-skill.js', 'tools.js', 'auto-record.js', 'git-sync.js', 'github.js', 'github-device.js', 'github-transport.js', 'chat-save.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'experience-classify.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'family-name.js', 'family-registry.js', 'objects.js', 'action-split.js']
+export const UI_FILES = ['shell.js', 'live.js', 'mock.js', 'data-source.js', 'icons-gallery.js']
+export const TOOL_FILES = ['migrate-tags-v2.mjs', 'split-actions.mjs', 'flatten-types.mjs', 'graph-perf-report.mjs']
 
-function copyFile(from, to) {
-  fs.mkdirSync(path.dirname(to), { recursive: true })
-  fs.copyFileSync(from, to)
-}
-
-function copyDir(from, to) {
-  fs.mkdirSync(to, { recursive: true })
-  for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
-    const source = path.join(from, entry.name)
-    const target = path.join(to, entry.name)
-    if (entry.isDirectory()) copyDir(source, target)
-    else copyFile(source, target)
+export class BuildError extends Error {
+  constructor(message, code) {
+    super(message)
+    this.name = 'BuildError'
+    this.code = code || 'build'
   }
 }
 
-// 清理旧的发布结构（保留 .git 与发布记录）
-for (const entry of fs.readdirSync(releaseRoot)) {
-  if (entry === '.git' || entry === 'RELEASES.md') continue
-  fs.rmSync(path.join(releaseRoot, entry), { recursive: true, force: true })
+function samePath(left, right) {
+  const a = path.resolve(left)
+  const b = path.resolve(right)
+  if (process.platform === 'win32') return a.toLowerCase() === b.toLowerCase()
+  return a === b
 }
 
-// 包根
-for (const file of ROOT_FILES) copyFile(path.join(devRoot, file), path.join(releaseRoot, file))
-copyFile(path.join(devRoot, 'kernel', 'LICENSE'), path.join(releaseRoot, 'LICENSE'))
-copyFile(path.join(devRoot, 'kernel', 'THIRD-PARTY-NOTICES.md'), path.join(releaseRoot, 'THIRD-PARTY-NOTICES.md'))
-
-// 引擎
-for (const file of KERNEL_FILES) copyFile(path.join(devRoot, 'kernel', file), path.join(releaseRoot, 'kernel', file))
-
-// 控制台
-for (const file of UI_FILES) copyFile(path.join(devRoot, 'ui', file), path.join(releaseRoot, 'ui', file))
-copyDir(path.join(devRoot, 'ui', 'locale'), path.join(releaseRoot, 'ui', 'locale'))
-copyFile(path.join(devRoot, 'ui', 'API.md'), path.join(releaseRoot, 'ui', 'API.md'))
-// 运维工具：安装包里也能直接跑标签迁移（默认 dry-run）
-copyFile(path.join(devRoot, 'tools', 'migrate-tags-v2.mjs'), path.join(releaseRoot, 'tools', 'migrate-tags-v2.mjs'))
-copyFile(path.join(devRoot, 'tools', 'split-actions.mjs'), path.join(releaseRoot, 'tools', 'split-actions.mjs'))
-copyFile(path.join(devRoot, 'tools', 'flatten-types.mjs'), path.join(releaseRoot, 'tools', 'flatten-types.mjs'))
-// 0.37.0：p95 读数脚本原先只存在于发布仓（0.36.12 手动放的），每次构建都会被清掉；收进开发仓并纳入清单。
-copyFile(path.join(devRoot, 'tools', 'graph-perf-report.mjs'), path.join(releaseRoot, 'tools', 'graph-perf-report.mjs'))
-
-// 清单：沿用开发仓的 exports / dsh 声明，只换版本与发布用字段
-const devPkg = JSON.parse(fs.readFileSync(path.join(devRoot, 'package.json'), 'utf8'))
-const version = devPkg.version
-const pkg = {
-  name: 'dsh-engram',
-  version,
-  description: devPkg.description,
-  type: 'module',
-  main: './index.js',
-  exports: devPkg.exports,
-  files: devPkg.files,
-  icon: './icon.svg',
-  dsh: devPkg.dsh,
-  engines: devPkg.engines,
-  peerDependencies: devPkg.peerDependencies,
-  peerDependenciesMeta: devPkg.peerDependenciesMeta,
-  keywords: devPkg.keywords,
-  license: 'MIT',
-  author: 'yhPrime',
-  repository: { type: 'git', url: 'git+https://github.com/yhPrime/dsh-Engram.git' },
-  homepage: 'https://github.com/yhPrime/dsh-Engram#readme',
-  bugs: { url: 'https://github.com/yhPrime/dsh-Engram/issues' },
+function isInside(child, parent) {
+  const rel = path.relative(parent, child)
+  return rel !== '' && rel !== '.' && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel)
 }
-fs.writeFileSync(path.join(releaseRoot, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
 
-fs.writeFileSync(path.join(releaseRoot, 'README.md'), `# dsh-engram
-
-Engram（记忆痕迹）：经验与技能引擎 + **经验库控制台**，一个标准 DSH 插件。
-
-## 安装
-
-\`\`\`bash
-npm pack
-dsh plugin --profile <profile> add ./dsh-engram-${version}.tgz
-\`\`\`
-
-重启 DSH 后只出现**一个**插件行「dsh-engram」：左侧栏多出「经验库」，控制台含概览 / 关系图 / 经验 / 检索 / 记录 / 技能 / 类型 / 使用记录 / 设置；工具面 \`exp_record / exp_recall / exp_feedback / exp_consolidate / exp_type\` 同包内的 \`/exp-ui/api\` 一并生效。
-
-## 结构
-
-| 路径 | 作用 |
-|---|---|
-| \`plugin.js\` | 唯一入口：kernel 工具面 + 控制台 API |
-| \`cordis.patch.yml\` | 只插一条 \`engram\` 行 |
-| \`kernel/\` | 引擎：存储、检索、簇路由、沉淀、反馈、技能 |
-| \`ui/\` | 控制台：\`client.js\`（界面）、\`shell.js\`（API）、\`live.js\`/\`mock.js\`（数据源） |
-| \`icon.svg\` | 插件图标（经验库自有标记） |
-
-## 配置
-
-在 DSH 插件行或 \`~/.dsh/engram/settings.json\`：
-
-- \`dataDir\` / \`currentRoot\`：经验库目录（含 \`exp-lib.json\`）
-- \`source\`：\`live\`（默认）或 \`mock\`（仅演示）
-- 内核参数：\`hint\`、\`usageLog\`、\`feedbackEta\`、\`routing\`、\`maxTypes\` 等，全部可在控制台「设置」页修改。
-
-## Git 备份
-
-控制台「设置 → Git 仓库备份」里填远端，库就是一个普通 git 仓库（\`<dataDir>/.git\`）：
-
-- **远端**：\`https://…\` / \`ssh://…\` / \`git@host:path\` / 本机绝对路径；地址里不要写账号密码，https 用单独的 **token** 字段（只存在本机 \`settings.json\`，推送时走 \`http.extraHeader\`，错误信息里打码）。
-- **网络**：GitHub 请求先走 Node fetch；如果机器装了 TLS 拦截代理（Node 自带 CA 验不过，界面会显示 etch failed），会自动导出 Windows 根证书并按需缓存到 ~/.dsh/engram/system-ca.pem 后重试。\n- **GitHub 账号**：直接「用 GitHub 登录（免 token）」走 OAuth 设备码——浏览器打开验证页、输入一次性代码即可，token 自动存进本机设置（**不用手贴 PAT**；token 字段只作后备）→「加载我的仓库」→ 列表里点「用这个」，自动保存地址、初始化并推送；列表里没有合适的，就填个新仓库名，「新建仓库并推送」（GitHub 上建**空**仓库，不会撞初始提交）。
-- **动作**：初始化仓库（\`git init\` + 设 \`origin\`）、提交并推送（\`add -A -- .\` → commit → push）、拉取（只做 \`--ff-only\`，有分叉不自动合并）。
-- **自动备份**：\`autoBackupMinutes\` 大于 0 时按间隔自动提交推送（最小 15 分钟；没有改动会跳过）。
-- API：\`GET /exp-ui/api/sync\` 看状态，\`POST /exp-ui/api/sync\` 带 \`{action:"init"|"push"|"pull"|"status"}\`；GitHub 相关用 \`POST /exp-ui/api/github\`。
-
-## 技能与脚本
-
-经验沉淀出来的技能是**完整技能包**，不是一段散文：
-
-- \`<dataDir>/skills/<slug>/SKILL.md\`（frontmatter name/description + 正文）
-- \`<dataDir>/skills/<slug>/scripts/\`（脚本附件，登记在 \`skill.json\` 的 \`files\`，并在 \`SKILL.md\` 维护「## 脚本」清单）
-- 沉淀时可带：\`exp_consolidate\` 的 \`body\`（手写正文）/ \`files\`（脚本路径）/ \`install\`（同时装成 DSH 可加载技能）
-- 已有技能补料：\`exp_skill_attach\`（files / body / install）
-- 控制台「技能」页显示文件数，选中技能可「装到 DSH」（复制到 \`$DSH_HOME/skills/<slug>/\`，之后 \`skill\` 工具就能加载）
-
-## 借鉴与致谢
-
-这个插件是长期迭代出来的，不少设计来自公开项目与 DSH 生态。写清楚借了什么，免得以后当成原创：
-
-| 来源 | 借了什么 | 体现在哪 |
-|---|---|---|
-| [asdfd3/3d-memory-sea](https://github.com/asdfd3/3d-memory-sea) | 星海式关系图：球面簇布局、真三维透视投影、左键轨道旋转 / 滚轮推拉、按深度排序遮挡、流光与景深 | 控制台「关系图」页（0.9.0 起） |
-| [Yuuyuko-uu/dsh-xingxi](https://github.com/Yuuyuko-uu/dsh-xingxi) | 悬停只亮邻居、其余压暗；越新越亮的新近度表达；镜头自动适配 | 关系图交互（0.10.0 起） |
-| [DeepSeek Harness](https://github.com/deepseek-ai)（\`@deepseek-ai/dsh-client-modules\` 与 sidebar/slot 契约） | 插件双半结构、\`dsh.client\` 客户端 bundle 约定、\`sidebar.panellist\` 只返回图标本体的契约 | \`plugin.js\` / \`client.js\` 的整体形态 |
-| [omdsh-dev/dsh-mnemon](https://github.com/omdsh-dev/dsh-mnemon) | 本插件早期是它的记忆空间 Provider；分类型、按簇召回、经验与技能分层都从这套思路长出来 | kernel 的类型 / 簇 / 技能模型（0.11.0 起已解耦，不再依赖） |
-| 本仓库前身 \`dsh-exp-lib-provider\`（同作者） | \`exp-lib.json\` 存储格式、反馈学习率、退休 / 取代语义 | \`kernel/store.js\` 的兼容路径，源码里用 \`@legacy-provider\` 标注 |
-
-关系图的**配色不借任何预设主题**：默认直接读 DSH 运行时的主题 token（\`--dsw-alias-brand-primary\` 等），跟随你当前主题变化；预设配色只在手动选择时接管。
-
-### 历史沿革
-
-1. \`dsh-exp-lib-provider\`：作为 dsh-mnemon 的记忆空间 Provider，只提供数据面。
-2. \`dsh-engram\` 0.1–0.10：独立成「引擎」+「控制台外壳」两个插件。
-3. \`dsh-engram\` 0.11：合并为**一个插件**（工具面 + 控制台同包同入口），与记忆插件彻底解耦。
-
-## 许可
-
-MIT，第三方声明见 \`THIRD-PARTY-NOTICES.md\`。
-`, 'utf8')
-
-// 发布仓 README 以开发仓为准：安装版本、最近能力、工具清单只维护一份，避免发布时回退成旧介绍。
-copyFile(path.join(devRoot, 'README.md'), path.join(releaseRoot, 'README.md'))
-// README 配图：发布仓清理时会被删掉，必须跟着一起复制，否则 GitHub 上全是裂图。
-copyDir(path.join(devRoot, 'docs', 'images'), path.join(releaseRoot, 'docs', 'images'))
-
-fs.writeFileSync(path.join(releaseRoot, '.gitignore'), `node_modules/\ndist/\n_tmp/\n*.tgz\n*.log\n.exp/\n`, 'utf8')
-
-if (!fs.existsSync(path.join(releaseRoot, 'RELEASES.md'))) {
-  fs.writeFileSync(path.join(releaseRoot, 'RELEASES.md'), '# 发布记录\n', 'utf8')
+function isSafeRel(rel) {
+  if (typeof rel !== 'string' || rel === '') return false
+  if (path.isAbsolute(rel)) return false
+  if (rel.includes('\\')) return false
+  const segments = rel.split('/')
+  for (const segment of segments) {
+    if (segment === '' || segment === '.' || segment === '..') return false
+    if (segment.includes(':')) return false
+  }
+  return true
 }
-console.log(`release built: ${releaseRoot} (v${version})`)
+
+function targetPath(root, rel) {
+  if (!isSafeRel(rel)) throw new BuildError('非法相对路径：' + rel, 'unsafe-path')
+  const abs = path.resolve(root, ...rel.split('/'))
+  if (!isInside(abs, root)) throw new BuildError('路径越界：' + rel, 'unsafe-path')
+  return abs
+}
+
+function sha256File(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^$()|[\]\\]/g, '\\$&')
+}
+
+export function matchesPattern(pattern, rel) {
+  if (typeof pattern !== 'string' || pattern === '') return false
+  if (pattern === rel) return true
+  if (!pattern.includes('*')) return false
+  const segments = pattern.split('/').map(function (segment) {
+    if (segment === '**') return '.*'
+    return segment.split('*').map(escapeRegExp).join('[^/]*')
+  })
+  return new RegExp('^' + segments.join('/') + '$').test(rel)
+}
+
+export function parseArgs(argv) {
+  const list = Array.isArray(argv) ? argv : []
+  let apply = false
+  let dryRun = false
+  let help = false
+  let target = null
+  for (const raw of list) {
+    const arg = String(raw)
+    if (arg === '--apply') apply = true
+    else if (arg === '--dry-run') dryRun = true
+    else if (arg === '-h' || arg === '--help') help = true
+    else if (arg.startsWith('-')) throw new BuildError('未知参数：' + arg + '（只支持 [releaseRepoPath]、--apply、--dry-run、--help）', 'args')
+    else {
+      if (target !== null) throw new BuildError('只接受一个发布仓路径参数（多出：' + arg + '）', 'args')
+      target = arg
+    }
+  }
+  if (apply && dryRun) throw new BuildError('--apply 与 --dry-run 不能同时使用', 'args')
+  return { apply: apply && !dryRun, dryRun: !apply || dryRun, help, target }
+}
+
+export function resolveReleaseTarget(devRoot, targetArg) {
+  if (targetArg) return path.resolve(String(targetArg))
+  return path.resolve(devRoot, '..', DEFAULT_RELEASE_DIR_NAME)
+}
+
+export function assertDefaultTargetShape(devRoot, releaseRoot) {
+  const expected = path.resolve(devRoot, '..', DEFAULT_RELEASE_DIR_NAME)
+  if (!samePath(releaseRoot, expected)) throw new BuildError('默认发布仓必须是开发仓同级的 ' + DEFAULT_RELEASE_DIR_NAME + '（实际：' + releaseRoot + '）', 'default-target')
+}
+
+function findSymlinkInPath(root, abs) {
+  const rel = path.relative(root, abs)
+  if (rel === '') return null
+  const segments = rel.split(path.sep)
+  let current = root
+  for (let index = 0; index < segments.length - 1; index += 1) {
+    current = path.join(current, segments[index])
+    let stat
+    try {
+      stat = fs.lstatSync(current)
+    } catch (error) {
+      return null
+    }
+    if (stat.isSymbolicLink()) return current
+  }
+  return null
+}
+
+export function assertReleaseRoot(releaseRoot, devRoot) {
+  const target = path.resolve(releaseRoot)
+  const dev = path.resolve(devRoot)
+  let stat
+  try {
+    stat = fs.lstatSync(target)
+  } catch (error) {
+    throw new BuildError('目标仓不存在：' + target, 'not-found')
+  }
+  if (stat.isSymbolicLink()) throw new BuildError('目标仓不能是符号链接/junction 根：' + target, 'symlink-root')
+  if (!stat.isDirectory()) throw new BuildError('目标仓不是目录：' + target, 'not-dir')
+  const realTarget = fs.realpathSync(target)
+  const realDev = fs.realpathSync(dev)
+  const filesystemRoot = path.parse(realTarget).root
+  if (samePath(realTarget, filesystemRoot)) throw new BuildError('拒绝把文件系统根作为发布仓：' + realTarget, 'filesystem-root')
+  let realHome = null
+  try {
+    realHome = fs.realpathSync(os.homedir())
+  } catch (error) {
+    realHome = null
+  }
+  if (realHome && samePath(realTarget, realHome)) throw new BuildError('拒绝把用户主目录作为发布仓：' + realTarget, 'home')
+  if (samePath(realTarget, realDev)) throw new BuildError('拒绝把开发仓本身作为发布仓：' + realTarget, 'dev-root')
+  const devParent = path.dirname(realDev)
+  if (samePath(realTarget, devParent)) throw new BuildError('拒绝把开发仓的直接父目录作为发布仓：' + realTarget, 'dev-parent')
+  if (isInside(realTarget, realDev)) throw new BuildError('拒绝把发布仓放在开发仓内部：' + realTarget, 'inside-dev-root')
+  if (isInside(realDev, realTarget)) throw new BuildError('拒绝把开发仓的上级目录作为发布仓：' + realTarget, 'ancestor-of-dev-root')
+
+  const defaultTarget = path.resolve(dev, '..', DEFAULT_RELEASE_DIR_NAME)
+  if (samePath(target, defaultTarget)) {
+    const sibling = path.join(path.dirname(target), DEFAULT_RELEASE_DIR_NAME)
+    if (!samePath(target, sibling)) throw new BuildError('默认发布仓必须是开发仓同级的 ' + DEFAULT_RELEASE_DIR_NAME, 'default-target')
+    const pkgPath = path.join(target, 'package.json')
+    if (fs.existsSync(pkgPath)) {
+      let pkg = null
+      try {
+        pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+      } catch (error) {
+        throw new BuildError('默认目标的 package.json 无法解析：' + pkgPath, 'package-name')
+      }
+      if (!pkg || pkg.name !== 'dsh-engram') throw new BuildError('默认目标的 package.json#name 必须是 dsh-engram（实际：' + (pkg && pkg.name) + '）', 'package-name')
+    }
+  } else {
+    const pkgPath = path.join(target, 'package.json')
+    let pkg = null
+    try {
+      pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+    } catch (error) {
+      throw new BuildError('自定义目标缺少可解析的 package.json：' + pkgPath, 'package-missing')
+    }
+    if (!pkg || pkg.name !== 'dsh-engram') throw new BuildError('自定义目标的 package.json#name 必须是 dsh-engram（实际：' + (pkg && pkg.name) + '）', 'package-name')
+  }
+
+  const gitPath = path.join(target, '.git')
+  let gitStat = null
+  try {
+    gitStat = fs.lstatSync(gitPath)
+  } catch (error) {
+    gitStat = null
+  }
+  if (gitStat) {
+    if (gitStat.isSymbolicLink()) throw new BuildError('.git 是符号链接，无法确认工作树根：' + gitPath, 'git-root')
+    let top = ''
+    try {
+      top = String(execFileSync('git', ['-C', target, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).trim()
+    } catch (error) {
+      throw new BuildError('目标有 .git 但无法解析工作树根：' + (error.message || error), 'git-root')
+    }
+    if (!top || !samePath(top, realTarget)) throw new BuildError('目标不是该 .git 的工作树根（实际：' + (top || '空') + '）', 'git-root')
+  } else {
+    // 目标自身没有 .git：向上找最近的 .git，命中说明目标位于某工作树内部而不是根，拒绝。
+    let cursor = path.dirname(target)
+    while (true) {
+      let ancestorGit = null
+      try {
+        ancestorGit = fs.lstatSync(path.join(cursor, '.git'))
+      } catch (error) {
+        ancestorGit = null
+      }
+      if (ancestorGit) throw new BuildError('目标位于 git 工作树 ' + cursor + ' 内部但不是工作树根：' + target, 'git-root')
+      const next = path.dirname(cursor)
+      if (next === cursor) break
+      cursor = next
+    }
+  }
+}
+
+function walkSourceFiles(dir, prefix, out) {
+  let entries
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true })
+  } catch (error) {
+    throw new BuildError('读取源目录失败：' + dir + '（' + error.message + '）', 'source')
+  }
+  entries.sort(function (left, right) { return left.name < right.name ? -1 : left.name > right.name ? 1 : 0 })
+  for (const entry of entries) {
+    const rel = prefix ? prefix + '/' + entry.name : entry.name
+    if (entry.isSymbolicLink()) throw new BuildError('构建源不允许符号链接：' + path.join(dir, entry.name), 'source')
+    if (entry.isDirectory()) walkSourceFiles(path.join(dir, entry.name), rel, out)
+    else if (entry.isFile()) out.push(rel)
+  }
+}
+
+export function collectSources(devRoot) {
+  const dev = path.resolve(devRoot)
+  const devPkgPath = path.join(dev, 'package.json')
+  let devPkg
+  try {
+    devPkg = JSON.parse(fs.readFileSync(devPkgPath, 'utf8'))
+  } catch (error) {
+    throw new BuildError('读取开发仓 package.json 失败：' + devPkgPath + '（' + error.message + '）', 'source')
+  }
+  const version = devPkg.version
+  const releasePkg = {
+    name: 'dsh-engram',
+    version: version,
+    description: devPkg.description,
+    type: 'module',
+    main: './index.js',
+    exports: devPkg.exports,
+    files: devPkg.files,
+    icon: './icon.svg',
+    dsh: devPkg.dsh,
+    engines: devPkg.engines,
+    peerDependencies: devPkg.peerDependencies,
+    peerDependenciesMeta: devPkg.peerDependenciesMeta,
+    keywords: devPkg.keywords,
+    license: 'MIT',
+    author: 'yhPrime',
+    repository: { type: 'git', url: 'git+https://github.com/yhPrime/dsh-Engram.git' },
+    homepage: 'https://github.com/yhPrime/dsh-Engram#readme',
+    bugs: { url: 'https://github.com/yhPrime/dsh-Engram/issues' },
+  }
+  const entries = []
+  const seen = new Set()
+  function addFile(rel, from, pack) {
+    if (seen.has(rel)) throw new BuildError('构建清单重复路径：' + rel, 'manifest')
+    seen.add(rel)
+    entries.push({ rel: rel, from: from, pack: pack !== false })
+  }
+  function addContent(rel, text, pack) {
+    if (seen.has(rel)) throw new BuildError('构建清单重复路径：' + rel, 'manifest')
+    seen.add(rel)
+    entries.push({ rel: rel, content: Buffer.from(text, 'utf8'), pack: pack !== false })
+  }
+  for (const file of ROOT_FILES) addFile(file, path.join(dev, file), true)
+  addFile('LICENSE', path.join(dev, 'kernel', 'LICENSE'), true)
+  addFile('THIRD-PARTY-NOTICES.md', path.join(dev, 'kernel', 'THIRD-PARTY-NOTICES.md'), true)
+  for (const file of KERNEL_FILES) addFile('kernel/' + file, path.join(dev, 'kernel', file), true)
+  for (const file of UI_FILES) addFile('ui/' + file, path.join(dev, 'ui', file), true)
+  const localeFiles = []
+  walkSourceFiles(path.join(dev, 'ui', 'locale'), '', localeFiles)
+  for (const file of localeFiles) addFile('ui/locale/' + file, path.join(dev, 'ui', 'locale', file), true)
+  addFile('ui/API.md', path.join(dev, 'ui', 'API.md'), true)
+  for (const file of TOOL_FILES) addFile('tools/' + file, path.join(dev, 'tools', file), true)
+  addFile('README.md', path.join(dev, 'README.md'), true)
+  const imageFiles = []
+  walkSourceFiles(path.join(dev, 'docs', 'images'), '', imageFiles)
+  for (const file of imageFiles) addFile('docs/images/' + file, path.join(dev, 'docs', 'images', file), false)
+  addContent('package.json', JSON.stringify(releasePkg, null, 2) + '\n', true)
+  entries.sort(function (left, right) { return left.rel < right.rel ? -1 : left.rel > right.rel ? 1 : 0 })
+  return { entries: entries, devPkg: devPkg, releasePkg: releasePkg, version: version }
+}
+
+export function checkPackaging(entries, pkg) {
+  const patterns = pkg && Array.isArray(pkg.files) ? pkg.files.slice() : []
+  const missing = []
+  const exempt = []
+  for (const entry of entries) {
+    if (!entry.pack) {
+      exempt.push(entry.rel)
+      continue
+    }
+    if (entry.rel === 'package.json') continue
+    if (patterns.some(function (pattern) { return matchesPattern(pattern, entry.rel) })) continue
+    missing.push(entry.rel)
+  }
+  return { ok: missing.length === 0, patterns: patterns, missing: missing, exempt: exempt }
+}
+
+function readPreviousManifest(releaseRoot) {
+  const manifestPath = path.join(releaseRoot, MANIFEST_NAME)
+  let raw
+  try {
+    raw = fs.readFileSync(manifestPath, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return { manifest: null, warning: null }
+    return { manifest: null, warning: '无法读取上一份构建清单（' + error.message + '），本次不删除任何旧产物' }
+  }
+  try {
+    const data = JSON.parse(raw)
+    if (!data || typeof data !== 'object' || !data.files || typeof data.files !== 'object' || Array.isArray(data.files)) throw new Error('files 字段缺失或格式错误')
+    const files = {}
+    for (const rel of Object.keys(data.files)) {
+      if (!isSafeRel(rel)) throw new Error('清单包含非法路径：' + rel)
+      if (typeof data.files[rel] !== 'string') throw new Error('清单 hash 不是字符串：' + rel)
+      files[rel] = data.files[rel]
+    }
+    const dirs = []
+    if (Array.isArray(data.dirs)) {
+      for (const rel of data.dirs) {
+        if (isSafeRel(rel)) dirs.push(rel)
+      }
+    }
+    return { manifest: { files: files, dirs: dirs }, warning: null }
+  } catch (error) {
+    return { manifest: null, warning: '上一份构建清单无法解析（' + error.message + '），本次不删除任何旧产物' }
+  }
+}
+
+function isProtectedRel(rel) {
+  const base = rel.split('/').pop()
+  if (base === '.git') return true
+  if (rel === 'RELEASES.md') return true
+  if (rel === '.gitignore') return true
+  if (rel === MANIFEST_NAME) return true
+  if (/\.tgz$/i.test(base)) return true
+  return false
+}
+
+function collectPreserved(releaseRoot, desired, stale) {
+  const unknown = []
+  const protectedFound = []
+  function walk(dir, prefix) {
+    let entries
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch (error) {
+      return
+    }
+    entries.sort(function (left, right) { return left.name < right.name ? -1 : left.name > right.name ? 1 : 0 })
+    for (const entry of entries) {
+      const rel = prefix ? prefix + '/' + entry.name : entry.name
+      if (entry.name === '.git' || isProtectedRel(rel)) {
+        protectedFound.push(rel)
+        continue
+      }
+      if (desired.has(rel) || stale.has(rel)) continue
+      const abs = path.join(dir, entry.name)
+      let stat
+      try {
+        stat = fs.lstatSync(abs)
+      } catch (error) {
+        continue
+      }
+      if (stat.isSymbolicLink()) {
+        unknown.push(rel)
+        continue
+      }
+      if (stat.isDirectory()) {
+        walk(abs, rel)
+        continue
+      }
+      unknown.push(rel)
+    }
+  }
+  walk(releaseRoot, '')
+  unknown.sort()
+  protectedFound.sort()
+  return { unknown: unknown, protectedFound: protectedFound }
+}
+
+function writeEntry(releaseRoot, rel, stagingRoot) {
+  const src = targetPath(stagingRoot, rel)
+  const dst = targetPath(releaseRoot, rel)
+  const link = findSymlinkInPath(releaseRoot, dst)
+  if (link) throw new BuildError('写入路径经过符号链接/junction：' + rel + '（在 ' + link + '）', 'symlink-path')
+  let stat = null
+  try {
+    stat = fs.lstatSync(dst)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  if (stat && stat.isDirectory()) throw new BuildError('目标路径是目录，拒绝覆盖：' + rel, 'dir-conflict')
+  if (stat && stat.isSymbolicLink()) fs.unlinkSync(dst)
+  fs.mkdirSync(path.dirname(dst), { recursive: true })
+  const tmp = path.join(path.dirname(dst), '.' + path.basename(dst) + '.build-tmp-' + process.pid)
+  try {
+    fs.copyFileSync(src, tmp)
+    fs.renameSync(tmp, dst)
+  } catch (error) {
+    try {
+      fs.unlinkSync(tmp)
+    } catch (ignored) {
+      // 临时文件可能根本不存在
+    }
+    throw error
+  }
+}
+
+function applyPlan(context) {
+  const releaseRoot = context.releaseRoot
+  const stagingRoot = context.stagingRoot
+  const result = context.result
+  const stale = context.stale
+  const sortedStale = stale.slice().sort(function (left, right) { return right.length - left.length })
+  for (const rel of sortedStale) {
+    let abs
+    try {
+      abs = targetPath(releaseRoot, rel)
+    } catch (error) {
+      result.skippedDeletes.push({ rel: rel, reason: error.message })
+      continue
+    }
+    const link = findSymlinkInPath(releaseRoot, abs)
+    if (link) {
+      result.skippedDeletes.push({ rel: rel, reason: '路径含符号链接/junction，拒绝跟进（' + link + '）' })
+      continue
+    }
+    let stat = null
+    try {
+      stat = fs.lstatSync(abs)
+    } catch (error) {
+      if (error.code === 'ENOENT') continue
+      result.skippedDeletes.push({ rel: rel, reason: error.message })
+      continue
+    }
+    if (stat.isSymbolicLink()) {
+      result.skippedDeletes.push({ rel: rel, reason: '是符号链接/junction，拒绝跟进' })
+      continue
+    }
+    if (stat.isDirectory()) {
+      if (fs.readdirSync(abs).length === 0) {
+        fs.rmdirSync(abs)
+        result.deleted.push(rel)
+      } else {
+        result.skippedDeletes.push({ rel: rel, reason: '目录非空，保留' })
+      }
+      continue
+    }
+    fs.unlinkSync(abs)
+    result.deleted.push(rel)
+  }
+
+  const previousDirs = context.previousDirs.slice().sort(function (left, right) { return right.length - left.length })
+  for (const rel of previousDirs) {
+    if (context.desiredDirs.has(rel)) continue
+    let abs
+    try {
+      abs = targetPath(releaseRoot, rel)
+    } catch (error) {
+      continue
+    }
+    if (findSymlinkInPath(releaseRoot, abs)) continue
+    let stat
+    try {
+      stat = fs.lstatSync(abs)
+    } catch (error) {
+      continue
+    }
+    if (!stat.isDirectory() || stat.isSymbolicLink()) continue
+    if (fs.readdirSync(abs).length !== 0) continue
+    try {
+      fs.rmdirSync(abs)
+      result.prunedDirs.push(rel)
+    } catch (error) {
+      // 目录可能刚被其他进程写入，保留即可
+    }
+  }
+
+  const written = []
+  for (const entry of context.entries) {
+    if (context.unchanged.has(entry.rel)) continue
+    try {
+      writeEntry(releaseRoot, entry.rel, stagingRoot)
+      written.push(entry.rel)
+    } catch (error) {
+      throw new BuildError('apply 中断：' + entry.rel + ' 写入失败（' + error.message + '）。已写入 ' + written.length + ' 个文件，构建清单未更新；目标仓原有文件没有被清空。', 'apply')
+    }
+  }
+  result.written = written
+
+  const gitignorePath = path.join(releaseRoot, '.gitignore')
+  if (!fs.existsSync(gitignorePath)) {
+    fs.writeFileSync(gitignorePath, GITIGNORE_CONTENT, 'utf8')
+    result.gitignoreCreated = true
+  }
+  const releasesPath = path.join(releaseRoot, 'RELEASES.md')
+  if (!fs.existsSync(releasesPath)) {
+    fs.writeFileSync(releasesPath, RELEASES_STUB, 'utf8')
+    result.releasesCreated = true
+  }
+
+  const manifest = {
+    generator: MANIFEST_GENERATOR,
+    version: context.version,
+    files: context.hashes,
+    dirs: Array.from(context.desiredDirs).sort(),
+  }
+  const manifestPath = path.join(releaseRoot, MANIFEST_NAME)
+  const manifestTmp = manifestPath + '.build-tmp-' + process.pid
+  try {
+    fs.writeFileSync(manifestTmp, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+    fs.renameSync(manifestTmp, manifestPath)
+  } catch (error) {
+    try {
+      fs.unlinkSync(manifestTmp)
+    } catch (ignored) {
+      // 临时文件可能根本不存在
+    }
+    throw new BuildError('构建清单写入失败（' + error.message + '）；受管文件已更新但清单未登记，下次构建会按旧清单处理。', 'manifest')
+  }
+  result.manifestWritten = true
+}
+
+export function buildRelease(options) {
+  const opts = options || {}
+  const devRoot = path.resolve(opts.devRoot || DEFAULT_DEV_ROOT)
+  if (!opts.releaseRoot) throw new BuildError('缺少 releaseRoot', 'args')
+  const releaseRoot = path.resolve(opts.releaseRoot)
+  const apply = Boolean(opts.apply)
+  const stagingBase = path.resolve(opts.stagingBase || path.join(devRoot, '_tmp'))
+  assertReleaseRoot(releaseRoot, devRoot)
+  const sources = collectSources(devRoot)
+  const packaging = checkPackaging(sources.entries, sources.releasePkg)
+  if (apply && !packaging.ok) throw new BuildError('打包检查失败，拒绝 apply（以下文件会被复制但不会被 npm pack 带上）：' + packaging.missing.join(', '), 'packaging')
+
+  const previous = readPreviousManifest(releaseRoot)
+  const warnings = []
+  if (previous.warning) warnings.push(previous.warning)
+  const desired = new Set(sources.entries.map(function (entry) { return entry.rel }))
+  const desiredDirs = new Set()
+  for (const entry of sources.entries) {
+    const segments = entry.rel.split('/')
+    for (let index = 1; index < segments.length; index += 1) {
+      desiredDirs.add(segments.slice(0, index).join('/'))
+    }
+  }
+  const stale = []
+  if (previous.manifest) {
+    for (const rel of Object.keys(previous.manifest.files)) {
+      if (desired.has(rel) || isProtectedRel(rel)) continue
+      if (!isSafeRel(rel)) {
+        warnings.push('上一份清单含非法路径，已忽略：' + rel)
+        continue
+      }
+      stale.push(rel)
+    }
+    stale.sort()
+  } else if (!previous.warning) {
+    warnings.push('目标仓没有上一份构建清单：本次只新增/覆盖受管文件，不删除任何旧文件')
+  }
+
+  for (const entry of sources.entries) {
+    const abs = targetPath(releaseRoot, entry.rel)
+    const link = findSymlinkInPath(releaseRoot, abs)
+    if (link) throw new BuildError('受管路径经过符号链接/junction，拒绝写入：' + entry.rel + '（在 ' + link + '）', 'symlink-path')
+    let stat = null
+    try {
+      stat = fs.lstatSync(abs)
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw new BuildError('无法检查目标路径：' + entry.rel + '（' + error.message + '）', 'lstat')
+    }
+    if (stat && stat.isDirectory()) throw new BuildError('受管路径被目录占用，拒绝覆盖：' + entry.rel, 'dir-conflict')
+  }
+
+  fs.mkdirSync(stagingBase, { recursive: true })
+  const stagingRoot = fs.mkdtempSync(path.join(stagingBase, 'build-release-'))
+  try {
+    for (const entry of sources.entries) {
+      const dst = targetPath(stagingRoot, entry.rel)
+      fs.mkdirSync(path.dirname(dst), { recursive: true })
+      if (Object.prototype.hasOwnProperty.call(entry, 'content')) fs.writeFileSync(dst, entry.content)
+      else fs.copyFileSync(entry.from, dst)
+    }
+
+    const hashes = {}
+    const added = []
+    const overwritten = []
+    const unchanged = []
+    for (const entry of sources.entries) {
+      const staged = targetPath(stagingRoot, entry.rel)
+      const hash = sha256File(staged)
+      hashes[entry.rel] = hash
+      const abs = targetPath(releaseRoot, entry.rel)
+      let stat = null
+      try {
+        stat = fs.lstatSync(abs)
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw new BuildError('无法检查目标文件：' + entry.rel + '（' + error.message + '）', 'lstat')
+      }
+      if (!stat) added.push(entry.rel)
+      else if (stat.isSymbolicLink()) overwritten.push(entry.rel)
+      else if (stat.isFile() && sha256File(abs) === hash) unchanged.push(entry.rel)
+      else overwritten.push(entry.rel)
+    }
+
+    const preserved = collectPreserved(releaseRoot, desired, new Set(stale))
+    const result = {
+      mode: apply ? 'apply' : 'dry-run',
+      releaseRoot: releaseRoot,
+      version: sources.version,
+      stagingRoot: stagingRoot,
+      managed: sources.entries.map(function (entry) { return { rel: entry.rel, pack: Boolean(entry.pack), hash: hashes[entry.rel] } }),
+      counts: {
+        managed: sources.entries.length,
+        added: added.length,
+        overwritten: overwritten.length,
+        unchanged: unchanged.length,
+        stale: stale.length,
+        unknown: preserved.unknown.length,
+        protected: preserved.protectedFound.length,
+      },
+      added: added,
+      overwritten: overwritten,
+      unchanged: unchanged,
+      stale: stale,
+      preservedUnknown: preserved.unknown,
+      preservedProtected: preserved.protectedFound,
+      packaging: packaging,
+      previousManifest: Boolean(previous.manifest),
+      warnings: warnings,
+      manifestPath: path.join(releaseRoot, MANIFEST_NAME),
+      deleted: [],
+      skippedDeletes: [],
+      prunedDirs: [],
+      written: [],
+      gitignoreCreated: false,
+      releasesCreated: false,
+      manifestWritten: false,
+    }
+
+    if (apply) {
+      applyPlan({
+        releaseRoot: releaseRoot,
+        stagingRoot: stagingRoot,
+        entries: sources.entries,
+        hashes: hashes,
+        version: sources.version,
+        stale: stale,
+        previousDirs: previous.manifest ? previous.manifest.dirs : [],
+        desiredDirs: desiredDirs,
+        unchanged: new Set(unchanged),
+        result: result,
+      })
+    }
+    return result
+  } finally {
+    fs.rmSync(stagingRoot, { recursive: true, force: true })
+  }
+}
+
+function printResult(result) {
+  const label = result.mode === 'apply' ? 'apply' : 'dry-run'
+  console.log('[' + label + '] dsh-engram 发布构建')
+  console.log('target: ' + result.releaseRoot)
+  console.log('version: ' + result.version)
+  console.log('managed: ' + result.counts.managed + ' files (add ' + result.counts.added + ', overwrite ' + result.counts.overwritten + ', unchanged ' + result.counts.unchanged + ')')
+  if (result.added.length) {
+    console.log('  add:')
+    for (const rel of result.added) console.log('    + ' + rel)
+  }
+  if (result.overwritten.length) {
+    console.log('  overwrite:')
+    for (const rel of result.overwritten) console.log('    ~ ' + rel)
+  }
+  const deleting = result.mode === 'apply' ? result.deleted : result.stale
+  if (deleting.length) {
+    console.log(result.mode === 'apply' ? '  deleted (上一份清单、本次不再生成):' : '  delete (上一份清单、本次不再生成):')
+    for (const rel of deleting) console.log('    - ' + rel)
+  }
+  if (result.mode === 'apply' && result.skippedDeletes.length) {
+    console.log('  skip delete:')
+    for (const item of result.skippedDeletes) console.log('    ! ' + item.rel + ' — ' + item.reason)
+  }
+  if (result.mode === 'apply') console.log('written: ' + result.written.length + ' files')
+  console.log('preserved system: ' + (result.preservedProtected.length ? result.preservedProtected.join(', ') : '(none)'))
+  if (result.preservedUnknown.length) {
+    console.log('preserved unknown files: ' + result.preservedUnknown.length)
+    for (const rel of result.preservedUnknown) console.log('  ? ' + rel)
+  } else {
+    console.log('preserved unknown files: 0')
+  }
+  console.log('packaging check: ' + (result.packaging.ok ? 'OK' : 'FAIL') + ' — ' + result.packaging.patterns.length + ' patterns, ' + result.packaging.missing.length + ' missing, repo-only exempt ' + result.packaging.exempt.length)
+  if (!result.packaging.ok) {
+    for (const rel of result.packaging.missing) console.log('  missing from package.json#files: ' + rel)
+  }
+  if (result.gitignoreCreated) console.log('created .gitignore (was missing)')
+  if (result.releasesCreated) console.log('created RELEASES.md (was missing)')
+  if (result.mode === 'apply') console.log('manifest: ' + result.manifestPath + ' (' + result.counts.managed + ' files)')
+  else console.log('manifest: will write ' + result.manifestPath + ' (' + result.counts.managed + ' files)')
+  for (const warning of result.warnings) console.log('warning: ' + warning)
+  if (result.mode === 'apply') console.log('release built: ' + result.releaseRoot + ' (v' + result.version + ')')
+  else console.log('dry-run: no files written; re-run with --apply to execute')
+}
+
+function printUsage() {
+  console.log('用法: node tools/build-release.mjs [releaseRepoPath] [--apply]')
+  console.log('  默认 dry-run：只预演将新增/覆盖/删除的受管文件、保留的未知文件与打包检查，不写目标仓。')
+  console.log('  --apply     执行写入（只覆盖构建清单内的文件，只删除上一份清单登记且本次不再生成的旧产物）')
+  console.log('  --dry-run   显式预演（与默认相同）')
+  console.log('  -h, --help  显示本帮助')
+  console.log('  未知参数直接非零退出。发布仓按 .release-manifest.json 管理，未知用户文件、.git、RELEASES.md、*.tgz 默认保留。')
+}
+
+export function main(argv, options) {
+  const opts = options || {}
+  const devRoot = path.resolve(opts.devRoot || DEFAULT_DEV_ROOT)
+  try {
+    const args = parseArgs(argv === undefined ? process.argv.slice(2) : argv)
+    if (args.help) {
+      printUsage()
+      return 0
+    }
+    const releaseRoot = resolveReleaseTarget(devRoot, args.target)
+    if (!args.target) assertDefaultTargetShape(devRoot, releaseRoot)
+    assertReleaseRoot(releaseRoot, devRoot)
+    const result = buildRelease({ devRoot: devRoot, releaseRoot: releaseRoot, apply: args.apply, stagingBase: opts.stagingBase })
+    printResult(result)
+    if (!result.packaging.ok) {
+      console.error('build-release: 打包检查失败（' + result.packaging.missing.length + ' 个受管文件不在 package.json#files 内）')
+      return 1
+    }
+    return 0
+  } catch (error) {
+    if (error instanceof BuildError) {
+      console.error('build-release: ' + error.message)
+      return 1
+    }
+    console.error('build-release: ' + (error && error.stack ? error.stack : error))
+    return 1
+  }
+}
+
+const entryHref = process.argv[1] ? pathToFileURL(path.resolve(process.argv[1])).href : ''
+if (entryHref && entryHref === import.meta.url) {
+  process.exitCode = main()
+}

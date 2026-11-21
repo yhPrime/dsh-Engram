@@ -14,8 +14,9 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { createEngine } from '../../kernel/engine.js'
+import { readStore, withStoreLock, writeStore } from '../../kernel/store.js'
 import { createLiveSource } from '../live.js'
-import { buildState } from '../shell.js'
+import { API_PREFIX, buildState, handleRequest } from '../shell.js'
 
 let passed = 0
 let failed = 0
@@ -236,6 +237,193 @@ check('usage.byDay：按本地日期聚合 7 天、chars 求和', () => {
   assert.equal(usage.byDay[3].chars, 30)
   // 30 天前那行不进 7 日窗口，但仍在 total 里
   assert.equal(usage.total, 4)
+})
+
+/* ------------------------------------------------------------------------- *
+ * 0.44.1 P0-A：/classify 的锁边界与冲突契约；双写者陈旧快照
+ *
+ * - 模型调用在锁外；模型返回后进锁、无缓存重读，再决定是否应用；
+ * - 目标行 typeId / 规范化 context 在等待期间变化 → 409 classify-conflict；
+ * - 其它记录/其它字段的并发更新不判冲突，且必须保留。
+ * 只写 os.tmpdir() 临时库。
+ * ------------------------------------------------------------------------- */
+
+const liveTypes = () => ([
+  { id: 'ty_other', name: '未分类', system: true },
+  { id: 'ty_dev', name: '开发' },
+  { id: 'ty_off', name: '办公' },
+])
+
+function expRow(over = {}) {
+  return {
+    id: 'ex_seed_1',
+    ts: '2026-11-20T00:00:00.000Z',
+    lastSeenAt: '2026-11-20T00:00:00.000Z',
+    hits: 1,
+    intent: '整理表格',
+    action: '按列排序后另存',
+    outcome: 'success',
+    G: 0.8,
+    GOutcome: 0.8,
+    GSource: 'outcome',
+    verdict: 'decided',
+    typeId: 'ty_dev',
+    typeName: '开发',
+    context: [],
+    ...over,
+  }
+}
+
+function seedLive(dataDir, experiences, types = liveTypes()) {
+  fs.mkdirSync(dataDir, { recursive: true })
+  writeStore(dataDir, { types, experiences })
+  return dataDir
+}
+
+function fakeRes() {
+  return {
+    statusCode: 0,
+    body: '',
+    headers: {},
+    setHeader(name, value) { this.headers[name] = value },
+    end(text) { this.body = text },
+  }
+}
+
+function fakeReq(url, method = 'GET', body) {
+  const chunks = body === undefined ? [] : [Buffer.from(JSON.stringify(body), 'utf8')]
+  return {
+    url,
+    method,
+    async *[Symbol.asyncIterator]() { for (const chunk of chunks) yield chunk },
+  }
+}
+
+async function callLive(source, route, options = {}) {
+  const res = fakeRes()
+  await handleRequest(fakeReq(`${API_PREFIX}${route}`, options.method || 'GET', options.body), res, source, options.deps)
+  let payload = null
+  try { payload = JSON.parse(res.body) } catch { payload = null }
+  return { status: res.statusCode, payload }
+}
+
+/** 另一个写者的真实写路径：进锁 → 无缓存重读 → 改 → 写。 */
+function mutateStore(dataDir, fn) {
+  return withStoreLock(dataDir, () => {
+    const store = readStore(dataDir)
+    fn(store)
+    writeStore(dataDir, store)
+  })
+}
+
+/** 假模型会话：stream() 迭代前先执行并发写，再吐一行业务 JSON。 */
+function classifyDeps(concurrentWrite, reply) {
+  return {
+    getLlm: () => ({
+      stream: () => (async function* () {
+        await concurrentWrite()
+        yield JSON.stringify(reply)
+      })(),
+    }),
+    getRoute: () => ({ provider: 'test-provider', model: 'test-model' }),
+  }
+}
+
+function lockOrTempLeftovers(root) {
+  const out = []
+  const walk = (dir) => {
+    let entries = []
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name)
+      if (entry.name.endsWith('.lock') || entry.name.endsWith('.tmp')) out.push(full)
+      if (entry.isDirectory() && !entry.name.endsWith('.lock')) walk(full)
+    }
+  }
+  walk(root)
+  return out
+}
+
+async function checkAsync(name, fn) {
+  try {
+    await fn()
+    passed += 1
+    console.log(`  ok   ${name}`)
+  } catch (error) {
+    failed += 1
+    console.log(`  FAIL ${name}`)
+    console.log(`       ${error && error.stack ? error.stack : error}`)
+  }
+}
+
+await checkAsync('POST /classify：模型等待期间目标行 typeId 被改 → 409 classify-conflict，不覆盖新值', async () => {
+  const dataDir = seedLive(newDataDir(), [
+    expRow({ id: 'ex_cls_1', typeId: 'ty_dev', typeName: '开发' }),
+    expRow({ id: 'ex_other_1' }),
+  ])
+  const source = createLiveSource({ dataDir })
+  const deps = classifyDeps(() => mutateStore(dataDir, (store) => {
+    const row = store.experiences.find((item) => item.id === 'ex_cls_1')
+    row.typeId = 'ty_other'
+    row.typeName = '未分类'
+  }), { category: '办公', tags: [] })
+  const { status, payload } = await callLive(source, '/classify', { method: 'POST', body: { id: 'ex_cls_1' }, deps })
+  assert.equal(status, 409, JSON.stringify(payload))
+  assert.equal(payload.ok, false)
+  assert.equal(payload.error.code, 'classify-conflict')
+  const row = readStore(dataDir).experiences.find((item) => item.id === 'ex_cls_1')
+  assert.equal(row.typeId, 'ty_other', '不能覆盖并发写者的新分类')
+  assert.equal(row.typeName, '未分类')
+})
+
+await checkAsync('POST /classify：模型等待期间其它记录/字段被改 → 不判冲突，分类落到最新库且保留并发更新', async () => {
+  const dataDir = seedLive(newDataDir(), [
+    expRow({ id: 'ex_cls_2', typeId: 'ty_other', typeName: '未分类' }),
+    expRow({ id: 'ex_other_2', note: '旧备注' }),
+  ])
+  const source = createLiveSource({ dataDir })
+  const deps = classifyDeps(() => mutateStore(dataDir, (store) => {
+    store.experiences.find((row) => row.id === 'ex_other_2').note = '并发更新'
+    store.experiences.push(expRow({ id: 'ex_cls_new', intent: '并发写入的经验', typeId: 'ty_dev', typeName: '开发' }))
+  }), { category: '办公', tags: [] })
+  const { status, payload } = await callLive(source, '/classify', { method: 'POST', body: { id: 'ex_cls_2' }, deps })
+  assert.equal(status, 200, JSON.stringify(payload))
+  assert.equal(payload.data.typeName, '办公')
+  const after = readStore(dataDir)
+  const target = after.experiences.find((row) => row.id === 'ex_cls_2')
+  assert.equal(target.typeId, 'ty_off')
+  assert.equal(target.typeName, '办公')
+  assert.equal(after.experiences.find((row) => row.id === 'ex_other_2').note, '并发更新', '其它字段的并发更新必须保留')
+  assert.ok(after.experiences.some((row) => row.id === 'ex_cls_new'), '整库不能被旧快照覆盖')
+})
+
+await checkAsync('双写者陈旧快照：classify 等待期间另一写者改族并新增，最终两份修改都在、id 唯一、无锁/tmp 残留', async () => {
+  const dataDir = seedLive(newDataDir(), [
+    expRow({ id: 'ex_dw_1', typeId: 'ty_other', typeName: '未分类', family: '跑测试' }),
+    expRow({ id: 'ex_dw_2', family: '跑测试' }),
+  ])
+  const source = createLiveSource({ dataDir })
+  let second = null
+  const deps = classifyDeps(async () => {
+    second = await callLive(source, '/families/manage', {
+      method: 'POST',
+      body: { action: 'assign', ids: ['ex_dw_2'], family: '跑单元测试' },
+    })
+    mutateStore(dataDir, (store) => {
+      store.experiences.push(expRow({ id: 'ex_dw_new', intent: '第二个写者新增' }))
+    })
+  }, { category: '办公', tags: [] })
+  const first = await callLive(source, '/classify', { method: 'POST', body: { id: 'ex_dw_1' }, deps })
+  assert.equal(second.status, 200, JSON.stringify(second.payload))
+  assert.equal(first.status, 200, JSON.stringify(first.payload))
+  const after = readStore(dataDir)
+  assert.equal(after.experiences.find((row) => row.id === 'ex_dw_1').typeName, '办公', '写者 A 的分类要落盘')
+  assert.equal(after.experiences.find((row) => row.id === 'ex_dw_2').family, '跑单元测试', '写者 B 的族修改要保留')
+  assert.ok(after.experiences.some((row) => row.id === 'ex_dw_new'), '写者 B 的新增要保留')
+  const ids = after.experiences.map((row) => row.id)
+  assert.equal(new Set(ids).size, ids.length, 'id 必须唯一')
+  const root = path.dirname(dataDir)
+  assert.deepEqual(lockOrTempLeftovers(root), [], '不允许锁目录 / tmp 残留')
 })
 
 console.log('')
