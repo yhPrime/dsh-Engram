@@ -6186,7 +6186,8 @@ window.__ModuleLoader__.load({
         h('div', { className: 'eng-card eng-scroll' },
           h('div', { className: 'eng-section-head' },
             h('h3', { className: 'eng-section-title' }, '对象'),
-            h('span', { className: 'eng-muted' }, `${objects.length} 个`)),
+            h('span', { className: 'eng-muted' }, `${visible.length} 个`)),
+          h('div', { style: { padding: '0 8px 8px' } }, h('input', { className: 'eng-input', placeholder: '搜对象名 / 分支…', value: query, onChange: (event) => setQuery(event.target.value) })),
           visible.map((item) => h('button', {
             key: item.id,
             type: 'button',
