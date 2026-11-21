@@ -1,5 +1,7 @@
 # 发布记录 / Release policy
 
+> **本文件是历史快照，停在 0.24.3。** 当前发布记录的唯一位置是发布仓 `../dsh-Engram/RELEASES.md`。本文件只作历史对照保留，不再更新，也不删除旧内容。
+
 这是 **标准 DSH 插件发布仓**：仓库根目录就是可安装的插件包。
 
 - 安装：`npm pack` 后 `dsh plugin --profile <profile> add ./dsh-engram-<版本>.tgz`
