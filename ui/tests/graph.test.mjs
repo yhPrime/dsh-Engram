@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, '..', '..')
 const client = fs.readFileSync(path.join(root, 'client.js'), 'utf8')
-const shell = fs.readFileSync(path.join(root, 'ui', 'shell.js'), 'utf8')
+// 0.45.0 D3 拆分后：静态断言要扫 shell + 各领域 api 模块的并集。
+const shell = ['shell.js', 'api-core.js', 'api-family.js', 'api-skill.js', 'api-settings.js', 'api-graph.js'].map((name) => fs.readFileSync(path.join(root, 'ui', name), 'utf8')).join('\n')
 
 let passed = 0
 let failed = 0
