@@ -409,7 +409,8 @@
       const storage = data.storage !== null && typeof data.storage === 'object' ? data.storage : null
       const legacy = storage !== null && storage.legacy !== null && typeof storage.legacy === 'object' ? storage.legacy : null
       const spec = data.spec || { config: [], ui: [], git: [] }
-      const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与关系图'], ['maintenance', '维护']]
+      // 0.42 D2：「标签分级」不再占一级导航，收进设置 →「分类与标签」。
+      const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与关系图'], ['tags', '分类与标签'], ['maintenance', '维护']]
       const subnav = h('div', { className: 'eng-subnav' }, nav.map(([id, label]) => h('button', {
         key: id,
         type: 'button',
@@ -570,6 +571,7 @@
           h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, '保存内核参数'))),
         h(ShadowP0Card)
         ] : null,
+        section === 'tags' ? h(Tags, { onChanged: props.onChanged }) : null,
         section === 'maintenance' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '技能校验'),

@@ -256,6 +256,10 @@
 .eng-chipbar { display: flex; gap: 4px; flex-wrap: wrap; }
 .eng-chip { padding: 3px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-micro); cursor: pointer; }
 .eng-chip[data-on="true"] { border-color: transparent; background: var(--eng-accent-soft); color: var(--eng-accent-text); font-weight: 600; }
+/* 0.42：经验页的视图切换条（列表/族/对象/冷档）。它是 .eng-content 内与页面片并列的兄弟节点，
+   只吃一行高度，不参与 .eng-content > .eng-fill 那条高度契约。 */
+.eng-view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); padding-bottom: var(--eng-s-2); flex: 0 0 auto; }
+.eng-view-bar .eng-chip { height: var(--eng-chip-h); padding: 0 var(--eng-s-3); font-size: var(--eng-fs-sm); }
 .eng-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .eng-toolbar .eng-input { width: min(220px, 100%); }
 .eng-toolbar .eng-select { width: min(140px, 100%); }

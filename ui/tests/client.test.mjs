@@ -648,7 +648,7 @@ check('主面板对空数据渲染也不抛错，且标题是「经验库」', (
   assert.ok(serialized.includes('经验库'))
   assert.ok(serialized.includes('经验'))
   assert.ok(serialized.includes('技能'))
-  assert.ok(serialized.includes('使用记录'))
+  assert.ok(serialized.includes('运行记录'))
 })
 
 check('每个页面都渲染出 eng-fill + 自己的滚动窗口', () => {

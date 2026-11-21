@@ -1,5 +1,27 @@
 /* module: 35-experiences */
+    /**
+     * 经验页的容器（0.42 D1）：族 / 对象 / 冷档从一级导航降级成这里的视图。
+     *
+     * 容器自身不持有状态，直接把对应页面的根节点返回（三者根节点都是 `.eng-fill`），
+     * 这样 `.eng-content > .eng-fill > .eng-split` 这套高度/滚动契约一字不用改；
+     * 视图切换条由 Console 渲染在 `.eng-content` 里，理由同上。
+     */
     function Experiences(props) {
+      const view = props.view === 'families' || props.view === 'objects' || props.view === 'cold' ? props.view : 'list'
+      if (view === 'families') return h(Families, {
+        onChanged: props.onChanged,
+        // 点族里的一条 → 回列表视图并套上族筛选（原来这里是切 tab，现在只是换视图）。
+        onOpenFamily: (typeId, family) => { if (typeof props.onFamily === 'function') props.onFamily(typeId || '', family || '') },
+      })
+      if (view === 'objects') return h(Objects, {
+        onOpenFamily: (family) => { if (typeof props.onFamily === 'function') props.onFamily('', family || '') },
+      })
+      if (view === 'cold') return h(Cold)
+      return h(ExperienceList, props)
+    }
+
+    /** 列表视图：原经验页主体，逻辑未动。 */
+    function ExperienceList(props) {
       const seed = props.seedFilters || {}
       const [searchDraft, setSearchDraft] = useState('')
       const [family, setFamily] = useState(seed.family || '')

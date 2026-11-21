@@ -1,5 +1,22 @@
 /* module: 90-console */
     function Console() {
+      /**
+       * 旧路由 → 新路由的唯一映射点（0.42 D1 / R3）。
+       * 别处只吃规范化结果，不再各自判断 `#families` 这类旧形状。
+       */
+      const normalizeHash = (name, params) => {
+        const typeId = String(params.get('type') || '')
+        const family = String(params.get('family') || '')
+        const viewParam = String(params.get('view') || '')
+        // 0.36 类型页退场：旧的 #types 深链重定向到族页，不落到兜底设置页。
+        const route = name === 'types' ? 'families' : name
+        // 0.42 族 / 对象 / 冷档不再占导航，折叠成经验页内视图；路由本身保留。
+        if (NAV_VIEWS[route] !== undefined) return { tab: 'experiences', view: NAV_VIEWS[route], typeId, family }
+        // 0.42 标签分级收进设置 → 分类与标签。
+        if (route === 'tags') return { tab: 'settings', view: 'list', typeId: '', family: '', section: 'tags' }
+        const view = NAV_VIEWS[viewParam] !== undefined ? NAV_VIEWS[viewParam] : 'list'
+        return { tab: route, view, typeId, family }
+      }
       const readHashState = () => {
         try {
           if (typeof location === 'undefined' || typeof location.hash !== 'string') return null
@@ -7,17 +24,23 @@
           if (raw === '') return null
           const [name, query = ''] = raw.split('?')
           if (name === '') return null
-          // 0.36 类型页退场：旧的 #types 深链重定向到族页，不落到兜底设置页。
-          const tab = name === 'types' ? 'families' : name
-          const params = new URLSearchParams(query)
-          return { tab, typeId: String(params.get('type') || ''), family: String(params.get('family') || '') }
+          return normalizeHash(name, new URLSearchParams(query))
         } catch { return null }
       }
       const initialHash = readHashState()
       const [tab, setTab] = useState(initialHash === null ? 'overview' : initialHash.tab)
-      const [expFilters, setExpFilters] = useState({ typeId: initialHash === null ? '' : initialHash.typeId, family: initialHash === null ? '' : initialHash.family })
+      // view：经验页内的视图（列表 / 族 / 对象 / 冷档），跟筛选一起放在同一个对象里，
+      // 不再多开一个 state（`pages-smoke` 的桩按前三个 useState 的位置注入 tab/筛选）。
+      const [expFilters, setExpFilters] = useState({
+        typeId: initialHash === null ? '' : initialHash.typeId,
+        family: initialHash === null ? '' : initialHash.family,
+        view: initialHash === null || !initialHash.view ? 'list' : initialHash.view,
+      })
       // 渲染桩/极端情况下 state 可能是 null：统一兜底，避免整页崩。
-      const safeFilters = expFilters === null || typeof expFilters !== 'object' ? { typeId: '', family: '' } : expFilters
+      const safeFilters = expFilters === null || typeof expFilters !== 'object' ? { typeId: '', family: '', view: 'list' } : { typeId: '', family: '', view: 'list', ...expFilters }
+      const safeView = NAV_VIEWS[safeFilters.view] !== undefined ? NAV_VIEWS[safeFilters.view] : 'list'
+      // `#tags` 深链进来时一次性定位到设置的「分类与标签」；之后 Settings 自己管 section。
+      const deepLinkSection = initialHash !== null && initialHash.section ? initialHash.section : undefined
       const [focusId, setFocusId] = useState(null)
       const [density] = useState(() => {
         try { return localStorage.getItem('eng:density') === 'compact' ? 'compact' : 'comfortable' } catch { return 'comfortable' }
@@ -34,19 +57,22 @@
       // 当前页与族筛选写进 URL hash，刷新/深链接可还原（不占用 Graph 的 location.search）。
       useEffect(() => {
         if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function') return
-        const query = safeFilters.family !== ''
-          ? '?family=' + encodeURIComponent(safeFilters.family) + (safeFilters.typeId !== '' ? '&type=' + encodeURIComponent(safeFilters.typeId) : '')
-          : (safeFilters.typeId !== '' ? '?type=' + encodeURIComponent(safeFilters.typeId) : '')
+        // 0.42：经验页把「列表/族/对象/冷档」写进 hash，刷新与分享能还原同一个视图。
+        const params = new URLSearchParams()
+        if (tab === 'experiences' && safeView !== 'list') params.set('view', safeView)
+        if (safeFilters.family !== '') params.set('family', safeFilters.family)
+        if (safeFilters.typeId !== '') params.set('type', safeFilters.typeId)
+        const query = params.toString() === '' ? '' : '?' + params.toString()
         const next = '#' + tab + query
         if (window.location.hash !== next) window.history.replaceState(null, '', next)
-      }, [tab, safeFilters])
+      }, [tab, safeFilters, safeView])
       useEffect(() => {
         if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
         const onHash = () => {
           const parsed = readHashState()
           if (parsed === null) return
           setTab(parsed.tab)
-          setExpFilters({ typeId: parsed.typeId, family: parsed.family })
+          setExpFilters({ typeId: parsed.typeId, family: parsed.family, view: parsed.view })
         }
         window.addEventListener('hashchange', onHash)
         return () => window.removeEventListener('hashchange', onHash)
@@ -122,12 +148,13 @@
             return
           }
           if (Date.now() - goRef.current < 1200) {
+            // 12 条路由的快捷键一个不少；族/对象/冷档会落到经验页对应视图。
             const map = { o: 'overview', e: 'experiences', f: 'families', l: 'tags', r: 'recall', n: 'record', s: 'skills', u: 'usage', ',': 'settings' }
             const target = map[String(event.key).toLowerCase()]
             if (target !== undefined) {
               event.preventDefault()
               goRef.current = 0
-              setTab(target)
+              go(target)
             }
           }
         }
@@ -210,33 +237,65 @@
       }
       // 没有冷档就不占导航：安全阀未触发时「冷档」页没有意义。
       const coldVisible = counts.cold !== null && counts.cold > 0
+      // 0.42：导航只排 `entry[3] !== false` 的六项；12 条路由本身一条不少（R1）。
       const navBlock = NAV_GROUPS.map(([label, ids]) => {
         const items = ids
           .map((id) => NAV.find((entry) => entry[0] === id))
-          .filter((entry) => entry !== undefined && (entry[0] !== 'cold' || coldVisible))
+          .filter((entry) => entry !== undefined && entry[3] !== false && (entry[0] !== 'cold' || coldVisible))
         if (items.length === 0) return null
         return h('div', { className: 'eng-nav-group', key: label },
           h('div', { className: 'eng-nav-group-label' }, label),
           items.map(navButton))
       })
-      const go = (next) => setTab(next)
+      /** 切经验页内的视图（列表 / 族 / 对象 / 冷档），同时写回 hash。 */
+      const setView = (next) => {
+        const value = NAV_VIEWS[next] !== undefined ? NAV_VIEWS[next] : 'list'
+        setExpFilters((previous) => {
+          const base = previous === null || typeof previous !== 'object' ? { typeId: '', family: '' } : previous
+          return { ...base, view: value }
+        })
+      }
+      // 族 / 对象 / 冷档进经验页对应视图；其余照旧切页。命令面板与 g 快捷键都走这里。
+      const go = (next) => {
+        if (NAV_VIEWS[next] !== undefined) {
+          setView(next)
+          setTab('experiences')
+          return
+        }
+        // 已经停在经验页的某个视图里，再点一次「经验」= 回到列表，不会「点了没反应」。
+        if (next === 'experiences' && tab === 'experiences' && safeView !== 'list') {
+          setView('list')
+          return
+        }
+        setTab(next)
+      }
       const content = (() => {
         if (tab === 'overview') return h(Overview, { state, onGo: go, onChanged: loadState, onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         if (tab === 'graph') return h(Graph)
-        if (tab === 'experiences') return h(Experiences, { key: 'exp-' + safeFilters.typeId + '|' + safeFilters.family, state, focusId, seedFilters: safeFilters, onChanged: loadState, onSearch: (value) => { setRecallSeed(value); setTab('recall') } })
+        if (tab === 'experiences') return h(Experiences, {
+          key: 'exp-' + safeView + '|' + safeFilters.typeId + '|' + safeFilters.family,
+          view: safeView,
+          state,
+          focusId,
+          seedFilters: safeFilters,
+          onChanged: loadState,
+          // 从族 / 对象视图点进一条具体经验：回到列表视图并带上族筛选。
+          onFamily: (typeId, family) => setExpFilters({ typeId: typeId || '', family: family || '', view: 'list' }),
+          onSearch: (value) => { setRecallSeed(value); setTab('recall') },
+        })
         if (tab === 'recall') return h(Recall, { seed: recallSeed })
         if (tab === 'record') return h(Record)
         if (tab === 'skills') return h(Skills, { onChanged: loadState })
         if (tab === 'families') return h(Families, { onChanged: loadState, onOpenFamily: (typeId, family) => { setExpFilters({ typeId: typeId || '', family: family || '' }); setTab('experiences') } })
         if (tab === 'objects') return h(Objects, { onOpenFamily: (family) => { setExpFilters({ typeId: '', family: family || '' }); setTab('experiences') } })
-        if (tab === 'tags') return h(Tags, { onChanged: loadState })
+        if (tab === 'tags') return h(Settings, { onChanged: loadState, section: 'tags' })
         if (tab === 'cold') return h(Cold)
         if (tab === 'usage') return h(Usage)
-        return h(Settings, { onChanged: loadState })
+        return h(Settings, { onChanged: loadState, section: deepLinkSection })
       })()
       const source = state && state.source
       const paletteItems = [
-        ...NAV.filter(([id]) => id !== 'cold' || coldVisible).map(([id, label]) => ({ id: `go-${id}`, group: '前往', label, run: () => setTab(id) })),
+        ...NAV.filter(([id]) => id !== 'cold' || coldVisible).map(([id, label]) => ({ id: `go-${id}`, group: '前往', label, run: () => go(id) })),
         { id: 'new-record', group: '动作', label: '记录经验', run: () => setTab('record') },
         { id: 'recall', group: '动作', label: '检索召回', run: () => setTab('recall') },
         { id: 'import-skill', group: '动作', label: '添加技能', run: () => { setTab('skills'); setImportOpen(true) } },
@@ -250,10 +309,14 @@
           key: id,
           type: 'button',
           className: 'eng-nav-item',
-          'data-active': tab === id ? 'true' : 'false',
-          onClick: () => setTab(id),
+          // 旧路由（#families 等）已经折叠进经验页，但高亮仍要落在「经验」上。
+          'data-active': tab === id || (id === 'experiences' && NAV_VIEWS[tab] !== undefined) ? 'true' : 'false',
+          title: NAV_HINTS[id] || label,
+          onClick: () => go(id),
         }, h(NavIcon, { name: icon }), label, counts[id] === null || counts[id] === undefined ? null : h('span', { className: 'eng-nav-count' }, String(counts[id])))
       }
+      const currentNav = NAV.find((entry) => entry[0] === tab)
+      const pageLabel = currentNav ? currentNav[1] : TITLE
       const brandMark = h(EngramGlyph, { size: 18 })
       return h('div', { className: 'eng-app', 'data-density': density, ref: rootRef, style: fitHeight === null ? undefined : { height: `${fitHeight}px` } },
         h('aside', { className: 'eng-rail' },
@@ -266,7 +329,7 @@
             source && source.mode === 'mock' ? h('div', null, '示例数据（非真实库）') : null)),
         h('main', { className: 'eng-main' },
           h('header', { className: 'eng-top' },
-            h('div', null, h('h1', { className: 'eng-title' }, TITLE), h('div', { className: 'eng-sub' }, '经验与技能的本地控制台')),
+            h('div', null, h('h1', { className: 'eng-title' }, pageLabel), h('div', { className: 'eng-sub' }, '经验与技能的本地控制台')),
             h('div', { className: 'eng-top-right' },
               tab === 'skills' ? h(Button, { small: true, kind: 'primary', onClick: () => setImportOpen(true), title: '从外部导入一条技能（会开一个临时模型会话做分类/标签/排序）' }, '添加技能') : null,
               source && source.mode === 'mock' ? h(Badge, { tone: 'warn' }, '示例数据') : null,
@@ -277,10 +340,25 @@
             className: tab === 'graph' ? 'eng-content eng-content-full' : 'eng-content',
             'data-fill': tab === 'graph' ? 'false' : 'true',
           },
+            // 经验页的视图切换（0.42 D1）。放在 .eng-content 里当页面片的兄弟节点，
+            // 而不是包一层容器：包一层会让 `.eng-content > .eng-fill > .eng-split`
+            // 这套高度/滚动契约断掉（见 10-css.js:294-298）。
+            tab === 'experiences' ? h('div', { className: 'eng-view-bar', role: 'tablist', 'aria-label': '经验的查看方式' },
+              [['list', '列表', '逐条看每条经验'], ['families', '族', '按同类做法分组'], ['objects', '对象', '按一件件具体的事分组'], ['cold', '冷档', '很久没用的经验挪到这里省内存，可随时取回']]
+                .map(([key, text, tip]) => h('button', {
+                  key,
+                  type: 'button',
+                  role: 'tab',
+                  className: 'eng-chip',
+                  'data-on': safeView === key ? 'true' : 'false',
+                  'aria-selected': safeView === key ? 'true' : 'false',
+                  title: tip,
+                  onClick: () => setView(key),
+                }, text))) : null,
             error ? h(Banner, { bad: true }, error) : null,
             state && state.notice ? h(Banner, null, state.notice) : null,
             importNotice ? h(Banner, null, importNotice) : null,
-            h(PageBoundary, { key: `${tab}:${reloadToken}` }, content))),
+            h(PageBoundary, { key: `${tab}:${safeView}:${reloadToken}` }, content))),
         importOpen
           ? h(ImportSkillDialog, {
             // 用户要的是「装完弹窗就消失」：导入成功 → 关弹窗 + 刷新列表（refreshAll 顺带重挂页面）。
