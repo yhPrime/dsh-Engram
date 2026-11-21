@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 
 import path from 'node:path'
-import { cjkBigrams, stateSimilarity, tokenize } from './kernel.js'
+import { cjkBigrams, jaccard, stateSignature, stateSimilarity, tokenize } from './kernel.js'
 import {
   FEEDBACK_ETA,
   REVIEW_ACTIONS,
@@ -2101,11 +2101,13 @@ export function buildTools(defineTool, config = {}) {
           const items = objects.map((obj) => {
             const hints = hintViews(obj)
             const families = new Set()
-            const walk = (steps) => {
+            const walk = (steps, depth = 0) => {
+              if (depth > 64) return
               for (const step of Array.isArray(steps) ? steps : []) {
-                const ref = resolveFamilyRef(registry, step && step.familyId)
+                if (step === null || typeof step !== 'object') continue
+                const ref = resolveFamilyRef(registry, step.familyId)
                 if (ref !== null) families.add(ref.name)
-                for (const branch of Array.isArray(step && step.branches) ? step.branches : []) walk(branch.steps)
+                for (const branch of Array.isArray(step.branches) ? step.branches : []) walk(branch && branch.steps, depth + 1)
               }
             }
             for (const chain of Array.isArray(obj.chains) ? obj.chains : []) walk(chain.steps)
@@ -2120,24 +2122,29 @@ export function buildTools(defineTool, config = {}) {
             return item
           })
           // 0.41：按关键词/任务描述模糊搜对象（对象名 + 链的步：族名/方向/note），复用 kernel 的 token/bigram 双信号。
-          const queryText = typeof args.query === 'string' ? args.query.trim() : ''
+          // query 截到 200 码点、签名只算一次（10 万字符 query 不放大成 200×超长集合）。
+          const queryText = typeof args.query === 'string' ? Array.from(args.query.trim()).slice(0, 200).join('') : ''
           if (queryText !== '') {
-            const want = { tokens: tokenize(queryText), artifacts: [], cgrams: cjkBigrams(queryText.toLowerCase()) }
+            const wantSig = stateSignature({ tokens: tokenize(queryText), artifacts: [], cgrams: cjkBigrams(queryText.toLowerCase()) })
+            const wantMain = new Set([...wantSig.tokens, ...wantSig.artifacts])
             const byId = new Map(objects.map((obj) => [obj.id, obj]))
             const scored = items
               .map((item) => {
                 const obj = byId.get(item.id) || {}
                 const parts = [item.object, ...(item.families || [])]
-                const walk = (steps) => {
+                const walk = (steps, depth = 0) => {
+                  if (depth > 64) return
                   for (const step of Array.isArray(steps) ? steps : []) {
-                    parts.push(String((step && step.direction) || ''), String((step && step.note) || ''))
-                    for (const branch of Array.isArray(step && step.branches) ? step.branches : []) walk(branch.steps)
+                    if (step === null || typeof step !== 'object') continue
+                    parts.push(String(step.direction || ''), String(step.note || ''))
+                    for (const branch of Array.isArray(step.branches) ? step.branches : []) walk(branch && branch.steps, depth + 1)
                   }
                 }
                 for (const chain of Array.isArray(obj.chains) ? obj.chains : []) walk(chain.steps)
                 const text = parts.join(' ')
-                const have = { tokens: tokenize(text), artifacts: [], cgrams: cjkBigrams(text.toLowerCase()) }
-                return { ...item, score: stateSimilarity(want, have) }
+                const haveSig = stateSignature({ tokens: tokenize(text), artifacts: [], cgrams: cjkBigrams(text.toLowerCase()) })
+                const haveMain = new Set([...haveSig.tokens, ...haveSig.artifacts])
+                return { ...item, score: 0.75 * jaccard(wantMain, haveMain) + 0.25 * jaccard(wantSig.grams, haveSig.grams) }
               })
               .filter((item) => item.score > 0)
               .sort((a, b) => b.score - a.score)
