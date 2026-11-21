@@ -47,7 +47,7 @@ const GITIGNORE_CONTENT = 'node_modules/\ndist/\n_tmp/\n*.tgz\n*.log\n.exp/\n'
 const RELEASES_STUB = '# 发布记录\n'
 
 export const ROOT_FILES = ['index.js', 'plugin.js', 'client.js', 'cordis.patch.yml', 'icon.svg']
-export const KERNEL_FILES = ['index.js', 'plugin.js', 'core.js', 'engine.js', 'settings.js', 'store.js', 'shard-store.js', 'kernel.js', 'retrieval.js', 'cluster.js', 'skills.js', 'import-skill.js', 'tools.js', 'auto-record.js', 'git-sync.js', 'github.js', 'github-device.js', 'github-transport.js', 'chat-save.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'experience-classify.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'family-name.js', 'family-registry.js', 'objects.js', 'action-split.js']
+export const KERNEL_FILES = ['index.js', 'plugin.js', 'core.js', 'engine.js', 'settings.js', 'store.js', 'store-lock.js', 'shard-store.js', 'kernel.js', 'retrieval.js', 'cluster.js', 'skills.js', 'import-skill.js', 'tools.js', 'auto-record.js', 'git-sync.js', 'github.js', 'github-device.js', 'github-transport.js', 'chat-save.js', 'brief.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'experience-classify.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'family-name.js', 'family-registry.js', 'objects.js', 'action-split.js']
 export const UI_FILES = ['shell.js', 'live.js', 'mock.js', 'data-source.js', 'icons-gallery.js']
 export const TOOL_FILES = ['migrate-tags-v2.mjs', 'split-actions.mjs', 'flatten-types.mjs', 'graph-perf-report.mjs']
 
