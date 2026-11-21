@@ -93,12 +93,11 @@ window.__ModuleLoader__.load({
   --eng-ctrl-h: 32px; --eng-gap: var(--eng-s-4); --eng-block-gap: var(--eng-s-5);
   --eng-spark-h: 52px;
   /* 层级阶梯：数值只在这里出现，样式里一律走 token（0.43 D5）。
-     低→高：表头吸顶 → 画布详情卡 → 画布角落浮层 → 抽屉内搜索条 → 吸顶页头 → 抽屉/全屏 → 模态 → toast */
-  --eng-z-sticky: 1; --eng-z-card: 2; --eng-z-float: 3; --eng-z-panel: 4;
+     低→高：表头吸顶 → 画布详情卡 → 画布角落浮层 → 吸顶页头 → 抽屉/全屏 → 模态 → toast */
+  --eng-z-sticky: 1; --eng-z-card: 2; --eng-z-float: 3;
   --eng-z-top: 5; --eng-z-overlay: 6; --eng-z-modal: 60; --eng-z-toast: 2147483000;
-  /* 遮罩与浮层内的固定色 */
+  /* 遮罩 */
   --eng-scrim: rgba(0, 0, 0, .34);
-  --eng-on-palette: #fff; --eng-palette-ink: #1f2430; --eng-palette-light: #eef1f6;
   /* 主按钮文字色：JS 按强调色亮度覆写；默认白字（蓝底） */
   --eng-on-brand: #fff;
   /* 骨架屏 */
@@ -366,39 +365,41 @@ window.__ModuleLoader__.load({
 @keyframes eng-dash { to { stroke-dashoffset: -10; } }
 .eng-graph-canvas-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 420px; overflow: hidden; border-radius: var(--eng-r-4); background: transparent; }
 .eng-graph-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
-.eng-graph-fullscreen { position: absolute; top: 14px; right: 14px; z-index: var(--eng-z-overlay); width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
+.eng-graph-fullscreen { position: absolute; top: var(--eng-s-3); right: var(--eng-s-3); z-index: var(--eng-z-overlay); width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
 .eng-graph-fullscreen:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
 .eng-graph-fullscreen:focus-visible { outline: 2px solid var(--eng-accent-text); outline-offset: 2px; }
 .eng-graph-canvas-wrap:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; background: var(--dsw-alias-bg-base); }
 .eng-graph-canvas-wrap:fullscreen .eng-graph-fullscreen { top: 18px; right: 18px; }
 .eng-content-full { padding: 0; max-width: none; overflow: hidden; display: flex; }
 .eng-content-full .eng-graph-canvas-wrap { flex: 1 1 auto; height: 100%; min-height: 0; aspect-ratio: auto; border-radius: 0; }
-.eng-graph-detail { position: absolute; right: 14px; bottom: 14px; z-index: var(--eng-z-card); width: min(320px, 72%); padding: 12px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 88%, transparent); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.14); }
-.eng-graph-detail-title { font-size: var(--eng-fs-body); font-weight: 650; margin: 0 0 4px; word-break: break-word; }
+.eng-graph-detail { position: absolute; right: var(--eng-s-3); bottom: var(--eng-s-3); z-index: var(--eng-z-card); width: min(360px, calc(100% - var(--eng-s-6))); max-height: min(60%, 320px); overflow: auto; padding: var(--eng-s-3); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 88%, transparent); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.14); }
+.eng-graph-detail-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: var(--eng-fs-body); font-weight: 650; margin: 0 0 4px; word-break: break-word; }
 .eng-graph-detail-meta { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+/* 底部单卡（0.44 D7）：.eng-graph-note 原来是右下角独立的绝对定位浮层，
+   与详情卡位置完全重合；现在它降级成详情卡底部的一行说明。 */
+.eng-graph-detail-note { margin-top: var(--eng-s-2); padding-top: var(--eng-s-2); border-top: 1px solid var(--dsw-alias-border-l1); }
+.eng-graph-detail-note .eng-graph-note { position: static; right: auto; bottom: auto; flex-wrap: wrap; padding: 0; border: 0; background: none; backdrop-filter: none; box-shadow: none; }
+.eng-graph-detail-open { margin-top: var(--eng-s-2); width: 100%; height: var(--eng-btn-h-sm); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-2); background: var(--dsw-alias-bg-layer-1); color: var(--eng-accent-text); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; }
+.eng-graph-detail-open:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
+.eng-graph-detail-open:focus-visible { outline: var(--eng-focus-w) solid var(--eng-accent-text); outline-offset: var(--eng-focus-offset); }
+/* 读图失败横幅：位置与层级都走 token（原来内联写死 left/top:14 + zIndex:3）。 */
+.eng-graph-error { position: absolute; left: var(--eng-s-3); top: var(--eng-s-3); right: var(--eng-s-3); z-index: var(--eng-z-float); }
 /* 关系图右上角配色胶囊：跟随主题 / 蓝紫星辰（dsh-codex-effort-slider 的渐变） */
-.eng-graph-pill { position: absolute; top: 14px; right: 14px; z-index: var(--eng-z-float); display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); backdrop-filter: blur(10px); box-shadow: 0 6px 18px rgba(0,0,0,.10); }
-.eng-graph-pill button { border: 0; border-radius: var(--eng-r-full); padding: 4px 12px; font: inherit; font-size: var(--eng-fs-sm); line-height: 1.2; color: var(--dsw-alias-label-secondary); background: transparent; cursor: pointer; white-space: nowrap; }
-.eng-graph-pill button:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
-.eng-graph-pill button[data-active="true"] { color: var(--eng-on-palette); background: var(--eng-accent-strong); }
-.eng-graph-pill button[data-tone="codex"][data-active="true"] { background: linear-gradient(90deg, #4d93f8 0%, #6d28d9 42%, #9333ea 74%, #c084fc 100%); }
 /* 左下角：画布深浅背景切换（与右上角配色胶囊同一套皮肤） */
-.eng-graph-pill-bottom { top: auto; right: auto; bottom: 14px; left: 14px; }
-.eng-graph-pill-top { top: 14px; right: auto; left: 14px; }
-.eng-graph-note { position: absolute; right: 14px; bottom: 14px; z-index: var(--eng-z-float); display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); backdrop-filter: blur(10px); }
+.eng-graph-note { position: absolute; right: var(--eng-s-3); bottom: var(--eng-s-3); z-index: var(--eng-z-float); display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); backdrop-filter: blur(10px); }
 .eng-graph-note-btn { padding: 0 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); font: inherit; font-size: var(--eng-fs-micro); color: var(--eng-accent-text); background: var(--dsw-alias-bg-layer-1); cursor: pointer; }
 .eng-graph-note-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
-.eng-graph-drawer-toggle { position: absolute; top: 14px; left: 14px; z-index: var(--eng-z-overlay); padding: 6px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
+.eng-graph-drawer-toggle { position: absolute; top: var(--eng-s-3); left: var(--eng-s-3); z-index: var(--eng-z-overlay); padding: 6px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
 .eng-graph-drawer-toggle:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
-.eng-graph-drawer { position: absolute; top: 56px; left: 14px; z-index: var(--eng-z-overlay); width: min(330px, calc(100% - 28px)); max-height: calc(100% - 78px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 16px 40px rgba(0,0,0,.22); }
+.eng-graph-drawer { position: absolute; top: var(--eng-top-h); left: var(--eng-s-3); z-index: var(--eng-z-overlay); width: min(330px, calc(100% - 28px)); max-height: calc(100% - 78px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 16px 40px rgba(0,0,0,.22); }
 .eng-graph-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .eng-graph-drawer-close { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); padding: 2px 9px; font: inherit; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); cursor: pointer; }
 .eng-graph-drawer-label { margin-top: 4px; font-size: var(--eng-fs-micro); font-weight: 600; color: var(--dsw-alias-label-secondary); letter-spacing: .04em; }
-.eng-graph-drawer .eng-graph-search { position: static; width: 100%; padding: 0; }
+
 .eng-graph-drawer .eng-graph-filters button { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
 .eng-graph-drawer .eng-graph-filters button[data-active="true"] { color: var(--eng-accent-text); border-color: var(--eng-accent); background: var(--eng-accent-soft); }
 .eng-graph-legend-inline { display: flex; flex-direction: column; gap: var(--eng-s-1); max-height: 180px; overflow: auto; }
-.eng-graph-search { position: absolute; left: 14px; top: 58px; z-index: var(--eng-z-panel); width: min(320px, 72%); display: flex; flex-direction: column; gap: 6px; }
+.eng-graph-search { display: flex; flex-direction: column; gap: var(--eng-s-1); min-width: 0; }
 .eng-graph-search-input { width: 100%; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, transparent); backdrop-filter: blur(10px); }
 .eng-graph-search-hits { display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
 .eng-graph-search-hit { border: 0; border-radius: var(--eng-r-2); padding: 5px 8px; font: inherit; font-size: var(--eng-fs-sm); text-align: left; color: var(--dsw-alias-label-primary); background: transparent; cursor: pointer; }
@@ -407,16 +408,10 @@ window.__ModuleLoader__.load({
 .eng-graph-filters button { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); padding: 2px 9px; font: inherit; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 80%, transparent); cursor: pointer; }
 .eng-graph-filters button[data-active="true"] { color: var(--eng-accent-text); border-color: var(--eng-accent); background: var(--eng-accent-soft); }
 .eng-visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
-.eng-graph-legend { position: absolute; left: 14px; top: 178px; z-index: var(--eng-z-float); width: min(300px, 72%); display: flex; flex-direction: column; gap: var(--eng-s-2); padding: var(--eng-s-3); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
-.eng-graph-legend-list { display: flex; flex-direction: column; gap: var(--eng-s-1); max-height: 200px; overflow: auto; }
-.eng-graph-legend-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) 40px; gap: var(--eng-s-2); align-items: center; font-size: var(--eng-fs-sm); }
 .eng-graph-legend-btn { display: grid; grid-template-columns: 10px minmax(0, 1fr) 40px; gap: var(--eng-s-2); align-items: center; width: 100%; padding: 2px 6px; border: 1px solid transparent; border-radius: var(--eng-r-2); font: inherit; font-size: var(--eng-fs-sm); color: inherit; text-align: left; background: transparent; cursor: pointer; }
 .eng-graph-legend-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
 .eng-graph-legend-btn[data-active="true"] { color: var(--eng-accent-text); border-color: var(--eng-accent); background: var(--eng-accent-soft); }
 .eng-legend-dot { width: 7px; height: 7px; border-radius: var(--eng-r-full); background: var(--eng-accent); }
-.eng-graph-pill button[data-tone="light"] { color: var(--eng-palette-ink); }
-.eng-graph-pill button[data-tone="light"][data-active="true"] { color: var(--eng-palette-ink); background: var(--eng-palette-light); }
-.eng-graph-pill button[data-tone="dark"][data-active="true"] { color: #f4f6fb; background: #171b28; }
 .eng-warn-text { color: var(--eng-tone-warn-fg); }
 .eng-bad-text { color: var(--eng-tone-bad-fg); }
 /* P2 概览：7 日柱条 / 类型分布 / 存储格 / 待判定 */
@@ -1520,57 +1515,80 @@ window.__ModuleLoader__.load({
       const content = items.map(button)
       return semantic === 'nav' ? h('nav', hostProps, content) : h('div', hostProps, content)
     }
+    /**
+     * 首页 = 工作台（0.44 D6）。三块，按「要不要我动手」排序：
+     *   1 待我处理：待判定 / 到期复核 —— 不处理就会烂在库里的东西，排最前
+     *   2 库况：可见经验 / 技能 / 对象 + 7 日调用曲线 + 族分布前 6
+     *   3 快捷动作：记录经验 / 检索召回 / 沉淀技能
+     *
+     * 0.43 之前这里其实是运维面板：8 个区块，「存储结构」卡（manifest 字节、family-flat、
+     * schema 2）占着屏幕正中的主视觉，真正要处理的「待判定」被挤到右栏第三屏。
+     * 存储结构整卡已搬到 设置 → 维护；冷档折叠块去掉了（冷档本身是经验页的一个视图）；
+     * 「最近经验」与「技能状态」也不再占首页 —— 它们分别是经验页列表与技能页的首屏内容。
+     */
     function Overview(props) {
-      const recent = useLoad(useCallback(() => request('/experiences?limit=6'), []))
       const pending = useLoad(useCallback(() => request('/pending'), []))
-      // 0.22.0 P2：自动记录被关掉时要在概览看得见，否则会以为钩子坏了。
+      const due = useLoad(useCallback(() => request('/experiences?due=1&limit=200'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
       const families = useLoad(useCallback(() => request('/families'), []))
       const objects = useLoad(useCallback(() => request('/objects'), []))
       const autoRecordState = (props.seedSettings && props.seedSettings.config && typeof props.seedSettings.config === 'object')
         ? props.seedSettings.config.autoRecord
         : (settings.data && settings.data.config ? settings.data.config.autoRecord : undefined)
-      useRefreshEvent(useCallback(() => { recent.reload(); pending.reload(); settings.reload(); families.reload(); objects.reload() }, [recent.reload, pending.reload, settings.reload, families.reload, objects.reload]))
-      const [coldOpen, setColdOpen] = useState(Boolean(props.state && props.state.cold && Number(props.state.cold.total) > 0))
-      const [notice, setNotice] = useState('')
+      useRefreshEvent(useCallback(() => { pending.reload(); due.reload(); settings.reload(); families.reload(); objects.reload() }, [pending.reload, due.reload, settings.reload, families.reload, objects.reload]))
       const state = props.state || {}
       const totals = state.totals || {}
       const usage = state.usage || {}
       const summary = state.skillSummary || {}
-      const storage = state.storage !== null && typeof state.storage === 'object' ? state.storage : null
-      const cold = state.cold !== null && typeof state.cold === 'object' ? state.cold : { years: [], total: 0, samples: [] }
-      const legacy = storage !== null && storage.legacy !== null && typeof storage.legacy === 'object' ? storage.legacy : { exists: false, bytes: 0 }
       const byDay = Array.isArray(usage.byDay) ? usage.byDay : []
       const familyList = families.data && Array.isArray(families.data.families) ? families.data.families : []
       const familyRows = familyList.slice(0, 6).map((item) => [item.family, Number(item.count) || 0])
       const familyMax = Math.max(1, ...familyRows.map(([, value]) => value))
       const pendingRows = Array.isArray(pending.data) ? pending.data : []
+      const dueRows = due.data && Array.isArray(due.data.rows) ? due.data.rows : []
       const objectTotal = objects.data && objects.data.available !== false ? Number(objects.data.total) || 0 : null
       const kpis = [
         ['可见经验', totals.visible, '条'],
         ['固化技能', totals.skills, '个'],
         ['对象', objectTotal, '个'],
-        ['今日调用', usage.today, '次'],
-        ['库大小', fmtBytes(state.bytes), ''],
       ]
-      const backfill = async (row, outcome) => {
-        setNotice('')
-        try {
-          await request('/verdicts', { method: 'POST', body: { verdicts: [{ id: row.id, outcome }] } })
-          await pending.reload()
-          if (typeof props.onChanged === 'function') props.onChanged()
-        } catch (error) {
-          setNotice(error && error.message ? error.message : String(error))
-        }
-      }
-      // 0.21.1 P0：批量回填交给共用组件；单条仍走 backfill（概览保持最短路径）。
+      // 0.21.1 P0：批量回填交给共用组件；单条与批量都走 PendingBackfill，首页保持最短路径。
       const pendingChanged = () => { pending.reload(); if (typeof props.onChanged === 'function') props.onChanged() }
-      const storageCell = (label, main, sub) => h('div', { key: label, style: { minWidth: 0 } },
-        h('div', { className: 'eng-kpi-label' }, label),
-        h('div', { className: 'eng-stat-main' }, main),
-        sub ? h('div', { className: 'eng-muted' }, sub) : null)
+      const dueChanged = () => { due.reload(); if (typeof props.onChanged === 'function') props.onChanged() }
+      const todoCount = pendingRows.length + dueRows.length
       return h('div', { className: 'eng-fill' },
-        h('div', { className: 'eng-scroll' },
+        h('div', { className: 'eng-scroll eng-stack' },
+          autoRecordState === false
+            ? h('div', { className: 'eng-muted' }, '自动记录已关闭（默认关）：回合收尾不会自动落待判定经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
+            : null,
+
+          // ---- 1 待我处理 ----
+          h('div', { className: 'eng-section-head' },
+            h('h2', { className: 'eng-section-title' }, '待我处理'),
+            h('span', { className: 'eng-muted' }, todoCount === 0 ? '暂无待办' : `待判定 ${pendingRows.length} · 到期复核 ${dueRows.length}`)),
+          h('div', { className: 'eng-cols eng-section' },
+            h('div', { className: 'eng-card eng-section-card' },
+              h('div', { className: 'eng-section-head' },
+                h('h3', { className: 'eng-section-title' }, `待判定（${pendingRows.length}）`),
+                h(Button, { small: true, onClick: () => props.onGo('usage') }, '全部')),
+              h('div', { className: 'eng-muted eng-section-note' }, GLOSSARY.pending),
+              pending.error ? h(Banner, { bad: true }, pending.error) : null,
+              pendingRows.length === 0
+                ? h('div', { className: 'eng-muted' }, pending.loading ? '读取中…' : '没有待判定的记录')
+                : h(PendingBackfill, { rows: pendingRows.slice(0, 3), loading: pending.loading, onChanged: pendingChanged })),
+            h('div', { className: 'eng-card eng-section-card' },
+              h('div', { className: 'eng-section-head' },
+                h('h3', { className: 'eng-section-title' }, `到期复核（${dueRows.length}）`),
+                h('span', { className: 'eng-muted' }, '确认仍有效会刷新复核时间')),
+              due.error ? h(Banner, { bad: true }, due.error) : null,
+              dueRows.length === 0
+                ? h('div', { className: 'eng-muted' }, due.loading ? '读取中…' : '没有到期待复核的经验')
+                : h(ReviewDuePanel, { rows: dueRows, kind: '经验', loading: due.loading, onChanged: dueChanged }))),
+
+          // ---- 2 库况 ----
+          h('div', { className: 'eng-section-head' },
+            h('h2', { className: 'eng-section-title' }, '库况'),
+            h('span', { className: 'eng-muted' }, `库大小 ${fmtBytes(state.bytes)}`)),
           h('div', { className: 'eng-grid' }, kpis.map(([label, value, unit]) => h('div', { key: label, className: 'eng-card eng-kpi' },
             h('span', { className: 'eng-kpi-label' }, label),
             h('span', { className: 'eng-kpi-value' }, h(Metric, { value }), h('span', { className: 'eng-kpi-unit' }, unit))))),
@@ -1589,83 +1607,18 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'eng-row-intent', title: name }, name),
                   h('div', { className: 'eng-dist-track' }, h('div', { className: 'eng-dist-fill', style: { width: `${Math.round((value / familyMax) * 100)}%` } })),
                   h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, String(value))))))),
-          notice ? h(Banner, { bad: true }, notice) : null,
-          autoRecordState === false
-            ? h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '自动记录已关闭（默认关）：回合收尾不会自动落待判定经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
-            : null,          h('div', { className: 'eng-card eng-section eng-section-card' },
-            h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '存储结构')),
-            storage === null
-              ? h('div', { className: 'eng-muted' }, '暂无存储信息')
-              : storage.layout === 'family-flat'
-                ? h('div', { className: 'eng-storage-grid' },
-                  storageCell('manifest', fmtBytes(storage.manifestBytes), '单层族清单'),
-                  storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
-                  storageCell('索引', `${storage.indexFiles || 0} 个`, fmtBytes(storage.indexBytes)),
-                  storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '安全阀未触发'))
-                : storage.layout === 'family'
-                  ? h('div', { className: 'eng-storage-grid' },
-                    storageCell('manifest', fmtBytes(storage.manifestBytes), '分族清单'),
-                    storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
-                    storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '安全阀未触发'))
-                  : h('div', { className: 'eng-muted' }, '仍是旧布局（schema 2）：请先迁移到分族布局，概览只展示新口径。'),
-            storage !== null && (storage.layout === 'family' || storage.layout === 'family-flat') ? h('div', { className: 'eng-muted eng-section-note' },
-              `总计 ${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件 · 族 ${storage.familyFiles || 0}`) : null,
-            h('div', { className: 'eng-subsection' },
-              h('button', { type: 'button', className: 'eng-subsection-head', 'aria-expanded': coldOpen ? 'true' : 'false', onClick: () => setColdOpen((open) => !open) },
-                h('span', { className: 'eng-strong' }, '冷档'),
-                h('span', { className: 'eng-muted' }, cold.error ? '读取失败' : (Number(cold.total) > 0 ? `${cold.total} 条 · ${coldOpen ? '收起' : '展开'}` : '暂无冷档'))),
-              cold.error
-                ? h(Banner, { bad: true }, `冷档读取失败：${cold.error}`)
-                : (Number(cold.total) || 0) === 0
-                  ? h('div', { className: 'eng-muted eng-subsection-body' }, '暂无冷档（容量安全阀未触发）')
-                  : coldOpen
-                    ? h('div', { className: 'eng-subsection-body' },
-                      (cold.years || []).map((year) => h('div', { key: String(year.year), className: 'eng-muted' },
-                        `${year.year} 年 · ${year.count} 条 · ${fmtBytes(year.bytes)}`)),
-                      (cold.samples || []).slice(0, 50).map((row) => h('div', { key: row.id, className: 'eng-cold-row' },
-                        h('span', { className: 'eng-mono' }, row.id),
-                        h('span', { className: 'eng-row-main' }, row.intent || '（无意图）'),
-                        h('span', { className: 'eng-muted' }, `${row.family || '未分族'} · ${fmtTime(row.lastSeenAt)}`))))
-                    : null)),
-          h('div', { className: 'eng-cols eng-section' },
-            h('div', { className: 'eng-card' },
-              h('div', { className: 'eng-section-head eng-section-head-pad' },
-                h('h3', { className: 'eng-section-title' }, '最近经验'),
-                h(Button, { small: true, onClick: () => props.onGo('experiences') }, '全部')),
-              recent.error ? h(Banner, { bad: true }, recent.error) : null,
-              recent.data && recent.data.rows && recent.data.rows.length > 0
-                ? h('div', { className: 'eng-list' }, recent.data.rows.slice(0, 6).map((row) => {
-                  const [label, tone] = outcomeOf(row.outcome)
-                  return h('button', { key: row.id, type: 'button', className: 'eng-row eng-row-button', style: { gridTemplateColumns: '60px minmax(0,1fr) 70px' }, onClick: () => props.onOpen(row.id) },
-                    h(Badge, { tone }, label),
-                    h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${sourceOf(row).label} · ${row.family || '未分族'} · ${row.action || '—'}`)),
-                    h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, `G ${fmtNumber(row.G)}`))
-                }))
-                : (recent.loading ? h(Skeleton, { rows: 4 }) : h(Empty, null, '还没有经验：去「记录」写第一条。'))),
-            h('div', { className: 'eng-stack' },
-              h('div', { className: 'eng-card eng-section-card' },
-                h('div', { className: 'eng-section-head' },
-                  h('h3', { className: 'eng-section-title' }, `待判定（${pendingRows.length}）`),
-                  h(Button, { small: true, onClick: () => props.onGo('usage') }, '全部')),
-                pending.error ? h(Banner, { bad: true }, pending.error) : null,
-                pendingRows.length === 0
-                  ? h('div', { className: 'eng-muted' }, pending.loading ? '读取中…' : '没有待判定的记录')
-                  : h(PendingBackfill, { rows: pendingRows.slice(0, 3), loading: pending.loading, onChanged: pendingChanged }))),
-              h('div', { className: 'eng-card eng-section-card' },
-                h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '快捷操作')),
-                h('div', { className: 'eng-actions' },
-                  h(Button, { kind: 'primary', onClick: () => props.onGo('record') }, '记录经验'),
-                  h(Button, { onClick: () => props.onGo('recall') }, '检索召回'),
-                  h(Button, { onClick: () => props.onGo('skills') }, '沉淀技能'))),
-              h('div', { className: 'eng-card eng-section-card' },
-                h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '技能状态')),
-                h('div', { className: 'eng-chipbar' }, ['solid', 'trial', 'risky', 'blocked', 'new'].map((key) => {
-                  const [label, tone] = skillStateOf(key)
-                  return h(Badge, { key, tone }, `${label} ${summary[key] || 0}`)
-                })),
-                h('div', { className: 'eng-muted eng-section-note' }, state.notice || `共 ${familyList.length} 个族`)))))
-    }
 
+          // ---- 3 快捷动作 ----
+          h('div', { className: 'eng-card eng-section-card' },
+            h('div', { className: 'eng-section-head' },
+              h('h2', { className: 'eng-section-title' }, '快捷动作'),
+              h('span', { className: 'eng-muted' }, `技能固化 ${summary.solid || 0} 个`)),
+            h('div', { className: 'eng-actions' },
+              h(Button, { kind: 'primary', onClick: () => props.onGo('record') }, '记录经验'),
+              h(Button, { onClick: () => props.onGo('recall') }, '检索召回'),
+              h(Button, { onClick: () => props.onGo('skills') }, '沉淀技能')),
+            h('div', { className: 'eng-muted eng-section-note' }, state.notice || `共 ${familyList.length} 个族`))))
+    }
     /**
      * 经验页的容器（0.42 D1）：族 / 对象 / 冷档从一级导航降级成这里的视图。
      *
@@ -4474,7 +4427,9 @@ window.__ModuleLoader__.load({
     // 族 id 转义与服务端 graphFamilyId 同口径：过滤「只看此族」时必须用同一条规则比较，否则带 : / % 的族会把经验全滤掉。
     const graphFamilyIdOf = (name) => `family:${String(name || '').replace(/%/g, '%25').replace(/:/g, '%3A').replace(/\//g, '%2F')}`
     const graphFamilyNameOf = (id) => String(id || '').replace(/^family:/, '').replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%25/g, '%')
-    function Graph() {
+    function Graph(props) {
+      // 详情卡里的「在经验里打开」：由 Console 传入，跳到经验页并选中这一条。
+      const onOpen = props && typeof props.onOpen === 'function' ? props.onOpen : null
       const graph = useLoad(useCallback(() => request('/graph'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
       const canvasRef = useRef(null)
@@ -5536,6 +5491,25 @@ window.__ModuleLoader__.load({
         const next = nodes[(index + direction + nodes.length) % nodes.length]
         selectNode(next)
       }
+      // 0.44 D7：原本这里有两个各自绝对定位的浮层 —— .eng-graph-note 与 .eng-graph-detail
+      // 都钉在 right:14 / bottom:14，选中节点时叠在一起。现在合成一张底部单卡：
+      // 有选中就展开详情（note 降级为卡内一行），没选中才单独显示「已显示 N / M」。
+      const noteRow = (graph.data && (graph.data.nodes.length > viewData.nodes.length || viewData.truncated || allowAll))
+        ? h('div', { className: 'eng-graph-note' },
+          h('span', null, `${focusedFamilyNode ? `只看「${focusedFamilyNode.label || focusedFamilyNode.id}」 · ` : ''}${allowAll && !viewData.truncated && viewData.nodes.length === graph.data.nodes.length
+            ? `已显示全部 ${viewData.nodes.length} 个节点`
+            : `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}${viewData.truncated ? `（上限 ${GRAPH_NODE_CAP}）` : ''}`}`),
+          (viewData.truncated || allowAll)
+            ? h('button', {
+              type: 'button',
+              className: 'eng-graph-note-btn',
+              title: allowAll
+                ? '恢复 1,200 节点上限'
+                : (graph.data.nodes.length > GRAPH_NODE_CAP ? '大图可能掉帧：一次渲染全部节点' : '加载全部节点'),
+              onClick: () => setAllowAll((value) => !value),
+            }, allowAll ? `恢复 ${GRAPH_NODE_CAP}` : '加载全部')
+            : null)
+        : null
       return h('div', {
         ref: wrapRef,
         className: 'eng-graph-canvas-wrap',
@@ -5683,26 +5657,10 @@ window.__ModuleLoader__.load({
             .map((node) => h('li', { key: node.id },
               h('button', { type: 'button', onClick: () => selectNode(node) }, `${node.label || node.id}（${({ family: '族', suite: '套件', skill: '技能', experience: '经验' })[node.kind] || node.kind}）`)))),
         (graph.error || (graph.data && graph.data.storeError))
-          ? h('div', { style: { position: 'absolute', left: 14, top: 14, right: 14, zIndex: 3 } },
+          ? h('div', { className: 'eng-graph-error' },
             h(Banner, { bad: true }, graph.error || `经验数据读取失败：${graph.data.storeError.message}${graph.data.storeError.file ? `（${graph.data.storeError.file}）` : ''}`))
           : null,
-        (graph.data && (graph.data.nodes.length > viewData.nodes.length || viewData.truncated || allowAll))
-          ? h('div', { className: 'eng-graph-note' },
-            h('span', null, `${focusedFamilyNode ? `只看「${focusedFamilyNode.label || focusedFamilyNode.id}」 · ` : ''}${allowAll && !viewData.truncated && viewData.nodes.length === graph.data.nodes.length
-              ? `已显示全部 ${viewData.nodes.length} 个节点`
-              : `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}${viewData.truncated ? `（上限 ${GRAPH_NODE_CAP}）` : ''}`}`),
-            (viewData.truncated || allowAll)
-              ? h('button', {
-                type: 'button',
-                className: 'eng-graph-note-btn',
-                title: allowAll
-                  ? '恢复 1,200 节点上限'
-                  : (graph.data.nodes.length > GRAPH_NODE_CAP ? '大图可能掉帧：一次渲染全部节点' : '加载全部节点'),
-                onClick: () => setAllowAll((value) => !value),
-              }, allowAll ? `恢复 ${GRAPH_NODE_CAP}` : '加载全部')
-              : null)
-          : null,
-        selection === null ? null : h('div', { className: 'eng-graph-detail' },
+        selection === null ? noteRow : h('div', { className: 'eng-graph-detail' },
           h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'family' ? 'brand' : outcomeOf(selection.outcome)[1] }, selection.kind === 'family' ? '族' : selection.kind === 'suite' ? '套件' : selection.kind === 'skill' ? '技能' : '经验')),
           h('h3', { className: 'eng-graph-detail-title' }, selection.label || selection.id),
           h('dl', { className: 'eng-kv' },
@@ -5716,7 +5674,15 @@ window.__ModuleLoader__.load({
             selection.kind === 'suite' ? h('dd', null, String(selection.count || 0)) : null,
             selection.kind === 'family' ? h('dt', null, '经验数') : null,
             selection.kind === 'family' ? h('dd', null, String(selection.count || 0)) : null,
-            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, selection.kind === 'family' ? graphFamilyNameOf(selection.id) : String(selection.id || '').replace(/^(exp|skill|suite):/, '')))))
+            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, selection.kind === 'family' ? graphFamilyNameOf(selection.id) : String(selection.id || '').replace(/^(exp|skill|suite):/, ''))),
+          noteRow === null ? null : h('div', { className: 'eng-graph-detail-note' }, noteRow),
+          onOpen !== null && selection.kind === 'experience'
+            ? h('button', {
+              type: 'button',
+              className: 'eng-graph-detail-open',
+              onClick: () => onOpen(String(selection.id || '').replace(/^exp:/, '')),
+            }, '在经验里打开')
+            : null))
     }
 
     // 0.25.0 P0：影子判据只读卡片（数据来自 usage.shadow，不写盘、不改召回）。
@@ -6129,6 +6095,11 @@ window.__ModuleLoader__.load({
       const storage = data.storage !== null && typeof data.storage === 'object' ? data.storage : null
       const legacy = storage !== null && storage.legacy !== null && typeof storage.legacy === 'object' ? storage.legacy : null
       const spec = data.spec || { config: [], ui: [], git: [] }
+      // 存储结构卡的单元格（随 D6 从首页搬来）。
+      const storageCell = (label, main, sub) => h('div', { key: label, style: { minWidth: 0 } },
+        h('div', { className: 'eng-kpi-label' }, label),
+        h('div', { className: 'eng-stat-main' }, main),
+        sub ? h('div', { className: 'eng-muted' }, sub) : null)
       // 0.42 D2：「标签分级」不再占一级导航，收进设置 →「分类与标签」。
       const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与关系图'], ['tags', '分类与标签'], ['maintenance', '维护']]
       // 0.43 D3：这是页内二级导航，不是 tablist —— 用 nav 语义（aria-current）而不是 aria-selected。
@@ -6299,6 +6270,28 @@ window.__ModuleLoader__.load({
           h(Tags, { onChanged: props.onChanged }),
         ] : null,
         section === 'maintenance' ? [
+        // 0.44 D6：存储结构从首页搬到这里。首页不该出现 manifest / family-flat / schema
+        // 这类内核词，它们只在「排查为什么某条经验没落盘」时才有意义。
+        h('div', { className: 'eng-card eng-detail' },
+          h('h3', { className: 'eng-detail-title' }, '存储结构'),
+          h('div', { className: 'eng-muted eng-section-note' }, '文件的真实分布。平时不用看，排查「某条经验为什么没落盘」时才需要。'),
+          storage === null
+            ? h('div', { className: 'eng-muted' }, '暂无存储信息')
+            : storage.layout === 'family-flat'
+              ? h('div', { className: 'eng-storage-grid' },
+                storageCell('清单', fmtBytes(storage.manifestBytes), '一张索引表：有哪些族、各在哪个文件'),
+                storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
+                storageCell('查找索引', `${storage.indexFiles || 0} 个`, fmtBytes(storage.indexBytes)),
+                storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
+              : storage.layout === 'family'
+                ? h('div', { className: 'eng-storage-grid' },
+                  storageCell('清单', fmtBytes(storage.manifestBytes), '分族清单'),
+                  storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
+                  storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
+                : h('div', { className: 'eng-muted' }, '仍是旧布局（单文件）：请先迁移到分族布局，这里只展示新口径。'),
+          storage !== null && (storage.layout === 'family' || storage.layout === 'family-flat')
+            ? h('div', { className: 'eng-muted eng-section-note' }, `总计 ${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件 · 族 ${storage.familyFiles || 0}`)
+            : null),
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '技能校验'),
           validation.data && validation.data.problems && validation.data.problems.length > 0
@@ -6758,7 +6751,8 @@ window.__ModuleLoader__.load({
       }
       const content = (() => {
         if (tab === 'overview') return h(Overview, { state, onGo: go, onChanged: loadState, onOpen: (id) => { setFocusId(id); setTab('experiences') } })
-        if (tab === 'graph') return h(Graph)
+        // 关系图详情卡里的「在经验里打开」：跳经验页并选中这一条（0.44 D7）。
+        if (tab === 'graph') return h(Graph, { onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         if (tab === 'experiences') return h(Experiences, {
           key: 'exp-' + safeView + '|' + safeFilters.typeId + '|' + safeFilters.family,
           view: safeView,
@@ -6810,7 +6804,7 @@ window.__ModuleLoader__.load({
       const headerActions = [
         tab === 'skills' ? h(Button, { key: 'add-skill', small: true, kind: 'primary', onClick: () => setImportOpen(true), title: '从外部导入一条技能（会开一个临时模型会话做分类/标签/排序）' }, '添加技能') : null,
         source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn' }, '示例数据') : null,
-        state ? h('span', { key: 'ver', className: 'eng-muted' }, `v${state.version}`) : null,
+        // 0.43 D4：版本号不再挂顶栏，迁到 设置 → 维护（那里本来就有「版本」一行）。
         refreshedAt ? h('span', { key: 'refreshed', className: 'eng-muted', title: '最近一次刷新完成时间' }, `已刷新 ${refreshedAt}`) : null,
         h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll }, refreshing ? '刷新中…' : '刷新'),
       ].filter((node) => node !== null)

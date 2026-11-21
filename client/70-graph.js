@@ -2,7 +2,9 @@
     // 族 id 转义与服务端 graphFamilyId 同口径：过滤「只看此族」时必须用同一条规则比较，否则带 : / % 的族会把经验全滤掉。
     const graphFamilyIdOf = (name) => `family:${String(name || '').replace(/%/g, '%25').replace(/:/g, '%3A').replace(/\//g, '%2F')}`
     const graphFamilyNameOf = (id) => String(id || '').replace(/^family:/, '').replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%25/g, '%')
-    function Graph() {
+    function Graph(props) {
+      // 详情卡里的「在经验里打开」：由 Console 传入，跳到经验页并选中这一条。
+      const onOpen = props && typeof props.onOpen === 'function' ? props.onOpen : null
       const graph = useLoad(useCallback(() => request('/graph'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
       const canvasRef = useRef(null)
@@ -1064,6 +1066,25 @@
         const next = nodes[(index + direction + nodes.length) % nodes.length]
         selectNode(next)
       }
+      // 0.44 D7：原本这里有两个各自绝对定位的浮层 —— .eng-graph-note 与 .eng-graph-detail
+      // 都钉在 right:14 / bottom:14，选中节点时叠在一起。现在合成一张底部单卡：
+      // 有选中就展开详情（note 降级为卡内一行），没选中才单独显示「已显示 N / M」。
+      const noteRow = (graph.data && (graph.data.nodes.length > viewData.nodes.length || viewData.truncated || allowAll))
+        ? h('div', { className: 'eng-graph-note' },
+          h('span', null, `${focusedFamilyNode ? `只看「${focusedFamilyNode.label || focusedFamilyNode.id}」 · ` : ''}${allowAll && !viewData.truncated && viewData.nodes.length === graph.data.nodes.length
+            ? `已显示全部 ${viewData.nodes.length} 个节点`
+            : `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}${viewData.truncated ? `（上限 ${GRAPH_NODE_CAP}）` : ''}`}`),
+          (viewData.truncated || allowAll)
+            ? h('button', {
+              type: 'button',
+              className: 'eng-graph-note-btn',
+              title: allowAll
+                ? '恢复 1,200 节点上限'
+                : (graph.data.nodes.length > GRAPH_NODE_CAP ? '大图可能掉帧：一次渲染全部节点' : '加载全部节点'),
+              onClick: () => setAllowAll((value) => !value),
+            }, allowAll ? `恢复 ${GRAPH_NODE_CAP}` : '加载全部')
+            : null)
+        : null
       return h('div', {
         ref: wrapRef,
         className: 'eng-graph-canvas-wrap',
@@ -1211,26 +1232,10 @@
             .map((node) => h('li', { key: node.id },
               h('button', { type: 'button', onClick: () => selectNode(node) }, `${node.label || node.id}（${({ family: '族', suite: '套件', skill: '技能', experience: '经验' })[node.kind] || node.kind}）`)))),
         (graph.error || (graph.data && graph.data.storeError))
-          ? h('div', { style: { position: 'absolute', left: 14, top: 14, right: 14, zIndex: 3 } },
+          ? h('div', { className: 'eng-graph-error' },
             h(Banner, { bad: true }, graph.error || `经验数据读取失败：${graph.data.storeError.message}${graph.data.storeError.file ? `（${graph.data.storeError.file}）` : ''}`))
           : null,
-        (graph.data && (graph.data.nodes.length > viewData.nodes.length || viewData.truncated || allowAll))
-          ? h('div', { className: 'eng-graph-note' },
-            h('span', null, `${focusedFamilyNode ? `只看「${focusedFamilyNode.label || focusedFamilyNode.id}」 · ` : ''}${allowAll && !viewData.truncated && viewData.nodes.length === graph.data.nodes.length
-              ? `已显示全部 ${viewData.nodes.length} 个节点`
-              : `已显示 ${viewData.nodes.length} / ${graph.data.nodes.length}${viewData.truncated ? `（上限 ${GRAPH_NODE_CAP}）` : ''}`}`),
-            (viewData.truncated || allowAll)
-              ? h('button', {
-                type: 'button',
-                className: 'eng-graph-note-btn',
-                title: allowAll
-                  ? '恢复 1,200 节点上限'
-                  : (graph.data.nodes.length > GRAPH_NODE_CAP ? '大图可能掉帧：一次渲染全部节点' : '加载全部节点'),
-                onClick: () => setAllowAll((value) => !value),
-              }, allowAll ? `恢复 ${GRAPH_NODE_CAP}` : '加载全部')
-              : null)
-          : null,
-        selection === null ? null : h('div', { className: 'eng-graph-detail' },
+        selection === null ? noteRow : h('div', { className: 'eng-graph-detail' },
           h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'family' ? 'brand' : outcomeOf(selection.outcome)[1] }, selection.kind === 'family' ? '族' : selection.kind === 'suite' ? '套件' : selection.kind === 'skill' ? '技能' : '经验')),
           h('h3', { className: 'eng-graph-detail-title' }, selection.label || selection.id),
           h('dl', { className: 'eng-kv' },
@@ -1244,6 +1249,14 @@
             selection.kind === 'suite' ? h('dd', null, String(selection.count || 0)) : null,
             selection.kind === 'family' ? h('dt', null, '经验数') : null,
             selection.kind === 'family' ? h('dd', null, String(selection.count || 0)) : null,
-            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, selection.kind === 'family' ? graphFamilyNameOf(selection.id) : String(selection.id || '').replace(/^(exp|skill|suite):/, '')))))
+            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, selection.kind === 'family' ? graphFamilyNameOf(selection.id) : String(selection.id || '').replace(/^(exp|skill|suite):/, ''))),
+          noteRow === null ? null : h('div', { className: 'eng-graph-detail-note' }, noteRow),
+          onOpen !== null && selection.kind === 'experience'
+            ? h('button', {
+              type: 'button',
+              className: 'eng-graph-detail-open',
+              onClick: () => onOpen(String(selection.id || '').replace(/^exp:/, '')),
+            }, '在经验里打开')
+            : null))
     }
 

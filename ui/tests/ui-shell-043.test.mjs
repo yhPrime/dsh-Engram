@@ -218,8 +218,10 @@ check('样式里不再出现裸 z-index 数值（只能走 --eng-z-*）', () => 
 check('遮罩与浮层固定色已进 token', () => {
   assert.ok(source.includes('--eng-scrim: rgba(0, 0, 0, .34)'), '缺少 --eng-scrim')
   assert.equal(/background:\s*rgba\(0,\s*0,\s*0,\s*\.34\)/u.test(source), false, '仍有裸遮罩色')
-  assert.ok(source.includes('var(--eng-on-palette)'), '配色胶囊选中态没用 token')
-  assert.ok(source.includes('var(--eng-palette-ink)'), '浅色胶囊文字没用 token')
+  // 0.44 D7：配色胶囊（.eng-graph-pill）没有任何使用者，是和抽屉抢位置的死样式，
+  // 连同它那三个固定色 token 一起删掉了。这条守着它别回来。
+  assert.equal(/\.eng-graph-pill/u.test(source), false, '配色胶囊是死样式，应已删除')
+  assert.equal(source.includes('--eng-on-palette'), false, '配色胶囊已删，不该再留它的 token')
 })
 
 check('选中态不只靠颜色：chip 有边框、tab 有下划线，且都有 forced-colors 兜底', () => {

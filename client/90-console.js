@@ -271,7 +271,8 @@
       }
       const content = (() => {
         if (tab === 'overview') return h(Overview, { state, onGo: go, onChanged: loadState, onOpen: (id) => { setFocusId(id); setTab('experiences') } })
-        if (tab === 'graph') return h(Graph)
+        // 关系图详情卡里的「在经验里打开」：跳经验页并选中这一条（0.44 D7）。
+        if (tab === 'graph') return h(Graph, { onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         if (tab === 'experiences') return h(Experiences, {
           key: 'exp-' + safeView + '|' + safeFilters.typeId + '|' + safeFilters.family,
           view: safeView,
@@ -323,7 +324,7 @@
       const headerActions = [
         tab === 'skills' ? h(Button, { key: 'add-skill', small: true, kind: 'primary', onClick: () => setImportOpen(true), title: '从外部导入一条技能（会开一个临时模型会话做分类/标签/排序）' }, '添加技能') : null,
         source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn' }, '示例数据') : null,
-        state ? h('span', { key: 'ver', className: 'eng-muted' }, `v${state.version}`) : null,
+        // 0.43 D4：版本号不再挂顶栏，迁到 设置 → 维护（那里本来就有「版本」一行）。
         refreshedAt ? h('span', { key: 'refreshed', className: 'eng-muted', title: '最近一次刷新完成时间' }, `已刷新 ${refreshedAt}`) : null,
         h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll }, refreshing ? '刷新中…' : '刷新'),
       ].filter((node) => node !== null)

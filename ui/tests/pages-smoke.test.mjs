@@ -115,24 +115,29 @@ function overviewOf(tab) {
   return component
 }
 
-check('概览页：分族存储三格（manifest/族文件/冷档）+ 总计（mock 有数据）', () => {
+check('概览页：三块工作台（待我处理 / 库况 / 快捷动作），不再摆内核细节', () => {
   const Overview = overviewOf('overview')
   assert.equal(typeof Overview, 'function', '应能定位到 Overview 组件')
   const state = buildState(createMockSource())
   assert.ok(state.storage !== null && typeof state.storage === 'object', 'mock 应带 storage')
   assert.equal(state.cold.total, 2, 'mock 应造 2 条冷档')
   const text = JSON.stringify(Overview({ state, onGo: () => {}, onOpen: () => {} }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  for (const label of ['存储结构', 'manifest', '族文件', '冷档', '总计', '个文件', '2 条']) {
+  for (const label of ['待我处理', '库况', '快捷动作', '可见经验', '固化技能', '记录经验', '检索召回']) {
     assert.ok(text.includes(label), `缺少「${label}」`)
   }
 })
 
-check('概览页：无冷档显示「暂无冷档」，不空白不报错', () => {
+check('概览页首屏不出现存储结构的内核词（0.44 验收）', () => {
+  // 0.44 D6：存储结构整卡搬到 设置 → 维护。首页出现 manifest / family-flat / schema
+  // 就说明这次搬迁被回退了。
   const Overview = overviewOf('overview')
   const state = buildState(createMockSource())
-  const noCold = { ...state, cold: { years: [], total: 0, samples: [] } }
-  const text = JSON.stringify(Overview({ state: noCold, onGo: () => {}, onOpen: () => {} }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(text.includes('暂无冷档（容量安全阀未触发）'), '无冷档时应显示明确文案')
+  const text = JSON.stringify(Overview({ state, onGo: () => {}, onOpen: () => {} }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  for (const banned of ['存储结构', 'manifest', 'family-flat', 'schema 2', 'eng-storage-grid']) {
+    assert.equal(text.includes(banned), false, `概览不该再出现「${banned}」`)
+  }
+  // 冷档折叠块也去掉了：冷档本身是经验页的一个视图，不该在首页再讲一遍。
+  assert.equal(text.includes('安全阀未触发'), false, '概览不该再有冷档折叠块')
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

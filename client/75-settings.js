@@ -409,6 +409,11 @@
       const storage = data.storage !== null && typeof data.storage === 'object' ? data.storage : null
       const legacy = storage !== null && storage.legacy !== null && typeof storage.legacy === 'object' ? storage.legacy : null
       const spec = data.spec || { config: [], ui: [], git: [] }
+      // 存储结构卡的单元格（随 D6 从首页搬来）。
+      const storageCell = (label, main, sub) => h('div', { key: label, style: { minWidth: 0 } },
+        h('div', { className: 'eng-kpi-label' }, label),
+        h('div', { className: 'eng-stat-main' }, main),
+        sub ? h('div', { className: 'eng-muted' }, sub) : null)
       // 0.42 D2：「标签分级」不再占一级导航，收进设置 →「分类与标签」。
       const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与关系图'], ['tags', '分类与标签'], ['maintenance', '维护']]
       // 0.43 D3：这是页内二级导航，不是 tablist —— 用 nav 语义（aria-current）而不是 aria-selected。
@@ -579,6 +584,28 @@
           h(Tags, { onChanged: props.onChanged }),
         ] : null,
         section === 'maintenance' ? [
+        // 0.44 D6：存储结构从首页搬到这里。首页不该出现 manifest / family-flat / schema
+        // 这类内核词，它们只在「排查为什么某条经验没落盘」时才有意义。
+        h('div', { className: 'eng-card eng-detail' },
+          h('h3', { className: 'eng-detail-title' }, '存储结构'),
+          h('div', { className: 'eng-muted eng-section-note' }, '文件的真实分布。平时不用看，排查「某条经验为什么没落盘」时才需要。'),
+          storage === null
+            ? h('div', { className: 'eng-muted' }, '暂无存储信息')
+            : storage.layout === 'family-flat'
+              ? h('div', { className: 'eng-storage-grid' },
+                storageCell('清单', fmtBytes(storage.manifestBytes), '一张索引表：有哪些族、各在哪个文件'),
+                storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
+                storageCell('查找索引', `${storage.indexFiles || 0} 个`, fmtBytes(storage.indexBytes)),
+                storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
+              : storage.layout === 'family'
+                ? h('div', { className: 'eng-storage-grid' },
+                  storageCell('清单', fmtBytes(storage.manifestBytes), '分族清单'),
+                  storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
+                  storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
+                : h('div', { className: 'eng-muted' }, '仍是旧布局（单文件）：请先迁移到分族布局，这里只展示新口径。'),
+          storage !== null && (storage.layout === 'family' || storage.layout === 'family-flat')
+            ? h('div', { className: 'eng-muted eng-section-note' }, `总计 ${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件 · 族 ${storage.familyFiles || 0}`)
+            : null),
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '技能校验'),
           validation.data && validation.data.problems && validation.data.problems.length > 0
