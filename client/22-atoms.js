@@ -114,6 +114,23 @@
       return { data, error, loading, reload: load, setData }
     }
 
+    /**
+     * 页面抬头（0.43 D2）：标题 + 一句话说明 + 右侧主操作。
+     * 0.42 之前这三样分散在三处：rail 里一遍品牌、顶栏里一遍「经验库 / 经验与技能的本地控制台」、
+     * 页面主操作靠 `tab === 'skills' ? …` 临时拼进全局顶栏。现在统一由这一个组件承担，
+     * 品牌只在 rail 出现一次，副标题按页给（`NAV_HINTS`），主操作属于页面自己。
+     */
+    function PageHeader(props) {
+      const title = String(props.title || '')
+      const desc = String(props.desc || '')
+      const actions = props.actions === null || props.actions === undefined ? null : props.actions
+      return h('div', { className: 'eng-page-head' },
+        h('div', { className: 'eng-page-head-text' },
+          h('h1', { className: 'eng-title' }, title),
+          desc === '' ? null : h('p', { className: 'eng-sub' }, desc)),
+        actions === null ? null : h('div', { className: 'eng-page-head-actions' }, actions))
+    }
+
     function Banner(props) {
       return h('div', { className: `eng-banner${props.bad ? ' eng-banner-bad' : ''}` }, props.children)
     }

@@ -107,6 +107,9 @@
       useRefreshEvent,
       Graph,
       SaveExperienceAction,
+      // 0.43 新增的两个外壳组件：统一切换控件与页面抬头，都要能被渲染回归单独盯住。
+      Segmented,
+      PageHeader,
       Tip,
       showTipLayer,
       hideTipLayer,

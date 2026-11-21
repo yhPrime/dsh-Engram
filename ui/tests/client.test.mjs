@@ -679,7 +679,9 @@ check('顶部刷新有可见回执；真实数据不再占位子', () => {
   assert.ok(source.includes('reloadToken'), '刷新没有重新挂载当前页，列表不会重新请求')
   const tree = JSON.stringify(module.Console({}), (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(tree.includes('刷新'), '顶部没有刷新按钮')
-  assert.ok(tree.includes('经验与技能的本地控制台'), '控制台标题没渲染')
+  // 0.43 D2：全局副标题「经验与技能的本地控制台」拆成按页的一句话说明（PageHeader.desc）。
+  assert.ok(tree.includes('首页'), '页头没渲染当前页标题')
+  assert.ok(tree.includes('今天要处理什么'), '页头没有按页的一句话说明')
 })
 
 check('经验 / 技能页：左右两栏各自独立滚动（页面不再整页滚）', () => {

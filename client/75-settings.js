@@ -411,13 +411,15 @@
       const spec = data.spec || { config: [], ui: [], git: [] }
       // 0.42 D2：「标签分级」不再占一级导航，收进设置 →「分类与标签」。
       const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与关系图'], ['tags', '分类与标签'], ['maintenance', '维护']]
-      const subnav = h('div', { className: 'eng-subnav' }, nav.map(([id, label]) => h('button', {
-        key: id,
-        type: 'button',
-        className: 'eng-subnav-item',
-        'data-active': section === id ? 'true' : 'false',
-        onClick: () => setSection(id),
-      }, label)))
+      // 0.43 D3：这是页内二级导航，不是 tablist —— 用 nav 语义（aria-current）而不是 aria-selected。
+      const subnav = h(Segmented, {
+        items: nav.map(([key, label]) => ({ key, label })),
+        value: section,
+        onChange: setSection,
+        size: 'tab',
+        semantic: 'nav',
+        ariaLabel: '设置分区',
+      })
       return h('div', { className: 'eng-fill eng-stack' },
         subnav,
         h('div', { className: 'eng-scroll eng-stack' },
@@ -571,7 +573,11 @@
           h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, '保存内核参数'))),
         h(ShadowP0Card)
         ] : null,
-        section === 'tags' ? h(Tags, { onChanged: props.onChanged }) : null,
+        section === 'tags' ? [
+          // 0.43 D8：这个词从一级导航挪到这里，用户第一次见到它时得有一句人话。
+          h('div', { className: 'eng-muted eng-section-note' }, GLOSSARY.tags),
+          h(Tags, { onChanged: props.onChanged }),
+        ] : null,
         section === 'maintenance' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '技能校验'),

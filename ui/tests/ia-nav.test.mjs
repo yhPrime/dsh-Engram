@@ -219,19 +219,32 @@ check('经验页有 列表/族/对象/冷档 四个视图按钮，当前项可�
     if (typeof className === 'string' && className.split(/\s+/u).includes('eng-view-bar')) bar = node
   })
   assert.ok(bar !== null, '经验页缺视图切换条')
-  // children 可能被包成数组（h 的第三个参数是 map 结果），先拍平再数按钮。
+  // 0.43 D3：视图条改用统一的 Segmented 控件。它是个函数组件，
+  // 测试的 walk 不展开函数组件，所以这里手动执行一次再数按钮。
+  const seg = (bar.children || []).find((child) => child && typeof child.type === 'function' && child.type.name === 'Segmented')
+  assert.ok(seg !== undefined, '视图条应使用统一的 Segmented 控件')
+  assert.equal(seg.props.semantic, 'tabs', '视图切换要按 tablist 语义')
+  assert.equal(seg.props.value, 'cold', '当前视图应传给控件')
+  assert.equal(seg.props.items.length, 4, '应有 4 个视图项')
+  const rendered = seg.type(seg.props)
+  assert.equal(rendered.props.role, 'tablist', '视图切换条要有 tablist 语义')
+  assert.equal(rendered.props['aria-label'], '经验的查看方式', 'tablist 要有可访问名')
+  // 本文件的 createElement 桩把 children 一律存成数组（不写 props.children），先拍平再数。
   const flat = []
   const collect = (node) => {
     if (Array.isArray(node)) { node.forEach(collect); return }
     if (node !== null && typeof node === 'object') flat.push(node)
   }
-  ;(bar.children || []).forEach(collect)
+  ;(rendered.children || []).forEach(collect)
   const buttons = flat.filter((child) => child.type === 'button')
   assert.equal(buttons.length, 4, `视图按钮应有 4 个，实际 ${buttons.length}`)
-  const active = buttons.filter((button) => button.props['data-on'] === 'true')
+  const active = buttons.filter((button) => button.props['aria-selected'] === 'true')
   assert.equal(active.length, 1, '同时只能有一个视图被选中')
-  assert.equal(active[0].children[0], '冷档', '当前视图应为冷档')
-  assert.equal(bar.props.role, 'tablist', '视图切换条要有 tablist 语义')
+  // 标签包在 .eng-seg-label 里：button.children[0] 是那个 span，span.children[0] 才是文字。
+  assert.equal(active[0].children[0].children[0], '冷档', '当前视图应为冷档')
+  // roving tabindex：只有当前项进 Tab 序列。
+  const tabbable = buttons.filter((button) => button.props.tabIndex === 0)
+  assert.equal(tabbable.length, 1, '只应有一个视图项可被 Tab 聚焦')
 })
 
 check('切换视图条不包容器：页面根节点仍直接挂在 .eng-content 下', () => {

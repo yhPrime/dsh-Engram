@@ -263,7 +263,10 @@
       const stepRewards = stepRewardsOf(row)
       const stepWeakest = stepRewards.length > 0 ? Math.min(...stepRewards) : null
       const artifacts = Array.isArray(row.artifacts) ? row.artifacts : []
+      // 0.43 D3：原来这套 .eng-tabs 是手写的 tablist，现在与经验页视图条、
+      // 设置二级、关系图筛选共用同一个 Segmented（size='tab' 保留下划线密度）。
       const tabs = [['overview', '概览'], ['history', `历史 ${events.length}`], ['feedback', `反馈 ${feedbackLog.length}`], ['raw', '原始']]
+      const tabItems = tabs.map(([key, label]) => ({ key, label }))
       const body = pane === 'history'
         ? (events.length === 0 ? h(Empty, null, '没有历史事件') : h('div', { className: 'eng-timeline' }, events.slice(-20).reverse().map((event, index) => h('div', { key: index, className: 'eng-timeline-item' },
           h('span', { className: 'eng-mono' }, fmtTime(event && event.at)),
@@ -349,7 +352,7 @@
                 h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, row.id)),
               row.note ? h('div', { className: 'eng-note' }, h('div', { className: 'eng-label' }, '备注'), h('div', { className: 'eng-pre' }, row.note)) : null)
       return h('div', { className: 'eng-detail' },
-        h('div', { className: 'eng-actions' }, h(Badge, { tone }, label), h(SourceBadge, { row }), h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`)),
+        h('div', { className: 'eng-actions' }, h(Badge, { tone }, label), h(SourceBadge, { row }), h('span', { className: 'eng-mono', title: GLOSSARY.G }, `G ${fmtNumber(row.G)}`)),
         h('h3', { className: 'eng-detail-title' }, row.intent || '（无意图）'),
         // 分类与标签置顶（2026-11-17 反馈：详情里翻不到当前经验的标签和分类）。
         h('div', { className: 'eng-card', style: { padding: 10, marginBottom: 10 } },
@@ -366,10 +369,7 @@
             ? h('div', { className: 'eng-tag-hint' }, `缺${rowMissing.map((facet) => TAG_FACET_LABELS[facet]).join('、')}：${rowMissing.map((facet) => TAG_FACET_HINTS[facet]).join('；')}`)
             : null),
         lifeBits.length > 0 ? h('div', { className: 'eng-muted eng-warn-text' }, lifeBits.join(' · ')) : null,
-        h('div', { className: 'eng-tabs', role: 'tablist' }, tabs.map(([key, text]) => h('button', {
-          key, type: 'button', role: 'tab', className: 'eng-tab', 'data-active': pane === key ? 'true' : 'false', 'aria-selected': pane === key ? 'true' : 'false',
-          onClick: () => setPane(key),
-        }, text))),
+        h(Segmented, { items: tabItems, value: pane, onChange: setPane, size: 'tab', semantic: 'tabs', ariaLabel: '详情分区' }),
         h('div', { className: 'eng-tab-body' }, body),
         h('div', { className: 'eng-actions eng-detail-actions' },
           h(Button, { small: true, disabled: busy, onClick: () => send('helped') }, '有帮助'),

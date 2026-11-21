@@ -318,6 +318,15 @@
       const currentNav = NAV.find((entry) => entry[0] === tab)
       const pageLabel = currentNav ? currentNav[1] : TITLE
       const brandMark = h(EngramGlyph, { size: 18 })
+      // 页头（0.43 D2）：标题 + 本页一句话说明 + 本页主操作。
+      // 「添加技能」以前靠 `tab === 'skills'` 拼进全局顶栏，现在它是技能页自己的主操作。
+      const headerActions = [
+        tab === 'skills' ? h(Button, { key: 'add-skill', small: true, kind: 'primary', onClick: () => setImportOpen(true), title: '从外部导入一条技能（会开一个临时模型会话做分类/标签/排序）' }, '添加技能') : null,
+        source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn' }, '示例数据') : null,
+        state ? h('span', { key: 'ver', className: 'eng-muted' }, `v${state.version}`) : null,
+        refreshedAt ? h('span', { key: 'refreshed', className: 'eng-muted', title: '最近一次刷新完成时间' }, `已刷新 ${refreshedAt}`) : null,
+        h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll }, refreshing ? '刷新中…' : '刷新'),
+      ].filter((node) => node !== null)
       return h('div', { className: 'eng-app', 'data-density': density, ref: rootRef, style: fitHeight === null ? undefined : { height: `${fitHeight}px` } },
         h('aside', { className: 'eng-rail' },
           h('div', { className: 'eng-brand' },
@@ -329,32 +338,23 @@
             source && source.mode === 'mock' ? h('div', null, '示例数据（非真实库）') : null)),
         h('main', { className: 'eng-main' },
           h('header', { className: 'eng-top' },
-            h('div', null, h('h1', { className: 'eng-title' }, pageLabel), h('div', { className: 'eng-sub' }, '经验与技能的本地控制台')),
-            h('div', { className: 'eng-top-right' },
-              tab === 'skills' ? h(Button, { small: true, kind: 'primary', onClick: () => setImportOpen(true), title: '从外部导入一条技能（会开一个临时模型会话做分类/标签/排序）' }, '添加技能') : null,
-              source && source.mode === 'mock' ? h(Badge, { tone: 'warn' }, '示例数据') : null,
-              state ? h('span', { className: 'eng-muted' }, `v${state.version}`) : null,
-              refreshedAt ? h('span', { className: 'eng-muted', title: '最近一次刷新完成时间' }, `已刷新 ${refreshedAt}`) : null,
-              h(Button, { small: true, disabled: refreshing, onClick: refreshAll }, refreshing ? '刷新中…' : '刷新'))),
+            h(PageHeader, { title: pageLabel, desc: NAV_HINTS[tab] || '', actions: headerActions })),
           h('div', {
             className: tab === 'graph' ? 'eng-content eng-content-full' : 'eng-content',
             'data-fill': tab === 'graph' ? 'false' : 'true',
           },
-            // 经验页的视图切换（0.42 D1）。放在 .eng-content 里当页面片的兄弟节点，
+            // 经验页的视图切换（0.42 D1 / 0.43 D3）。放在 .eng-content 里当页面片的兄弟节点，
             // 而不是包一层容器：包一层会让 `.eng-content > .eng-fill > .eng-split`
-            // 这套高度/滚动契约断掉（见 10-css.js:294-298）。
-            tab === 'experiences' ? h('div', { className: 'eng-view-bar', role: 'tablist', 'aria-label': '经验的查看方式' },
-              [['list', '列表', '逐条看每条经验'], ['families', '族', '按同类做法分组'], ['objects', '对象', '按一件件具体的事分组'], ['cold', '冷档', '很久没用的经验挪到这里省内存，可随时取回']]
-                .map(([key, text, tip]) => h('button', {
-                  key,
-                  type: 'button',
-                  role: 'tab',
-                  className: 'eng-chip',
-                  'data-on': safeView === key ? 'true' : 'false',
-                  'aria-selected': safeView === key ? 'true' : 'false',
-                  title: tip,
-                  onClick: () => setView(key),
-                }, text))) : null,
+            // 这套高度/滚动契约断掉（见 10-css.js 的 data-fill 段落）。
+            tab === 'experiences' ? h('div', { className: 'eng-view-bar' },
+              h(Segmented, {
+                items: EXPERIENCE_VIEWS,
+                value: safeView,
+                onChange: setView,
+                size: 'chip',
+                semantic: 'tabs',
+                ariaLabel: '经验的查看方式',
+              })) : null,
             error ? h(Banner, { bad: true }, error) : null,
             state && state.notice ? h(Banner, null, state.notice) : null,
             importNotice ? h(Banner, null, importNotice) : null,

@@ -91,6 +91,14 @@ window.__ModuleLoader__.load({
   /* 密度（默认舒适档；compact 覆盖块紧跟其后） */
   --eng-row-h: 36px; --eng-row-py: 8px; --eng-card-pad: var(--eng-s-4);
   --eng-ctrl-h: 32px; --eng-gap: var(--eng-s-4); --eng-block-gap: var(--eng-s-5);
+  --eng-spark-h: 52px;
+  /* 层级阶梯：数值只在这里出现，样式里一律走 token（0.43 D5）。
+     低→高：表头吸顶 → 画布详情卡 → 画布角落浮层 → 抽屉内搜索条 → 吸顶页头 → 抽屉/全屏 → 模态 → toast */
+  --eng-z-sticky: 1; --eng-z-card: 2; --eng-z-float: 3; --eng-z-panel: 4;
+  --eng-z-top: 5; --eng-z-overlay: 6; --eng-z-modal: 60; --eng-z-toast: 2147483000;
+  /* 遮罩与浮层内的固定色 */
+  --eng-scrim: rgba(0, 0, 0, .34);
+  --eng-on-palette: #fff; --eng-palette-ink: #1f2430; --eng-palette-light: #eef1f6;
   /* 主按钮文字色：JS 按强调色亮度覆写；默认白字（蓝底） */
   --eng-on-brand: #fff;
   /* 骨架屏 */
@@ -107,7 +115,7 @@ window.__ModuleLoader__.load({
 }
 .eng-app[data-density="comfortable"] { --eng-row-h: 36px; --eng-row-py: 8px; --eng-card-pad: var(--eng-s-4); --eng-ctrl-h: 32px; --eng-gap: var(--eng-s-4); --eng-block-gap: var(--eng-s-5); }
 .eng-app[data-density="compact"] { --eng-row-h: 30px; --eng-row-py: 5px; --eng-card-pad: var(--eng-s-3); --eng-ctrl-h: 28px; --eng-gap: var(--eng-s-3); --eng-block-gap: var(--eng-s-4); }
-.eng-rail { width: var(--eng-rail-w); flex: 0 0 var(--eng-rail-w); display: flex; flex-direction: column; gap: 3px; padding: var(--eng-s-4) var(--eng-s-3); overflow-y: auto; min-height: 0; border-right: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-specific-sidebar-fill, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, var(--dsw-alias-bg-layer-2))); }
+.eng-rail { width: var(--eng-rail-w); flex: 0 0 var(--eng-rail-w); display: flex; flex-direction: column; gap: var(--eng-s-1); padding: var(--eng-s-4) var(--eng-s-3); overflow-y: auto; min-height: 0; border-right: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-specific-sidebar-fill, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, var(--dsw-alias-bg-layer-2))); }
 .eng-brand { display: flex; align-items: center; gap: 8px; padding: 4px 8px 16px; }
 .eng-brand-mark { width: 30px; height: 30px; border-radius: var(--eng-r-3); display: grid; place-items: center; color: var(--eng-accent-text); background: var(--eng-accent-soft); }
 .eng-brand-name { font-size: var(--eng-fs-h2); font-weight: 650; letter-spacing: .2px; }
@@ -124,15 +132,19 @@ window.__ModuleLoader__.load({
 .eng-nav-item { position: relative; }
 .eng-nav-item[data-active="true"]::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--eng-accent-text); }
 .eng-main { flex: 1 1 auto; min-width: 0; width: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.eng-top { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-3); padding: var(--eng-s-3) var(--eng-s-6); border-bottom: 1px solid var(--dsw-alias-border-l1); background: color-mix(in srgb, var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1)) 86%, transparent); backdrop-filter: blur(10px); }
+.eng-top { position: sticky; top: 0; z-index: var(--eng-z-top); display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-3); padding: var(--eng-s-3) var(--eng-s-6); border-bottom: 1px solid var(--dsw-alias-border-l1); background: color-mix(in srgb, var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1)) 86%, transparent); backdrop-filter: blur(10px); }
 .eng-title { margin: 0; font-size: var(--eng-fs-h1); line-height: var(--eng-lh-h1); font-weight: var(--eng-fw-heavy); letter-spacing: .1px; }
-.eng-sub { margin-top: 2px; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); }
+.eng-sub { margin: 2px 0 0; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); }
 .eng-top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+/* 页头（0.43 D2）：标题 + 一句话说明在左，主操作顶右；窄屏整体换行。 */
+.eng-page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-3); width: 100%; min-width: 0; }
+.eng-page-head-text { min-width: 0; flex: 1 1 auto; }
+.eng-page-head-actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-2); }
 .eng-modal { animation: eng-modal-in var(--eng-dur-4) var(--eng-ease-emphasized); }
 @keyframes eng-modal-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes eng-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .eng-modal-mask { animation: eng-fade-in var(--eng-dur-2) var(--eng-ease-standard); }
-.eng-modal-mask { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: var(--eng-s-5); background: rgba(0, 0, 0, .34); }
+.eng-modal-mask { position: fixed; inset: 0; z-index: var(--eng-z-modal); display: flex; align-items: center; justify-content: center; padding: var(--eng-s-5); background: var(--eng-scrim); }
 .eng-modal { width: min(660px, 100%); max-height: min(760px, 88vh); overflow: auto; padding: var(--eng-s-5); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-5); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-2); }
 .eng-modal-title { margin: 0 0 4px; font-size: var(--eng-fs-h2); font-weight: 650; }
 .eng-progress-text { font-size: var(--eng-fs-body); line-height: 1.6; margin: 4px 0 8px; }
@@ -178,7 +190,7 @@ window.__ModuleLoader__.load({
 .eng-palette-foot { display: flex; align-items: center; gap: var(--eng-s-2); padding-top: var(--eng-s-2); border-top: 1px solid var(--dsw-alias-border-l1); font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); }
 .eng-shortcut-list { display: flex; flex-direction: column; gap: var(--eng-s-2); max-height: 50vh; overflow: auto; }
 .eng-shortcut-row { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--eng-s-3); align-items: center; font-size: var(--eng-fs-sm); }
-.eng-toast-host { position: fixed; right: var(--eng-s-4); bottom: var(--eng-s-4); z-index: 2147483000; display: flex; flex-direction: column; gap: var(--eng-s-2); pointer-events: none; }
+.eng-toast-host { position: fixed; right: var(--eng-s-4); bottom: var(--eng-s-4); z-index: var(--eng-z-toast); display: flex; flex-direction: column; gap: var(--eng-s-2); pointer-events: none; }
 .eng-toast { pointer-events: auto; padding: var(--eng-s-2) var(--eng-s-3); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); font-size: var(--eng-fs-sm); animation: eng-toast-in var(--eng-dur-3) var(--eng-ease-emphasized); }
 .eng-toast[data-tone="bad"] { border-color: color-mix(in srgb, var(--eng-tone-bad-fg) 45%, var(--dsw-alias-border-l1)); color: var(--eng-tone-bad-fg); }
 .eng-toast[data-tone="ok"] { border-color: color-mix(in srgb, var(--eng-tone-ok-fg) 45%, var(--dsw-alias-border-l1)); color: var(--eng-tone-ok-fg); }
@@ -187,7 +199,7 @@ window.__ModuleLoader__.load({
 .eng-fill { animation: eng-page-in var(--eng-dur-3) var(--eng-ease-standard); }
 .eng-git-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); font-size: var(--eng-fs-sm); }
 /* 「添加技能」的拖拽落区：虚线框 + 中间提示，拖进来时高亮 */
-.eng-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 12px; padding: 26px 16px; border: 1.5px dashed var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: var(--eng-r-5); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 70%, transparent); text-align: center; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.eng-dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--eng-s-2); margin: var(--eng-s-3) 0; padding: var(--eng-s-7) var(--eng-s-4); border: 1.5px dashed var(--dsw-alias-border-l2, var(--dsw-alias-border-l1)); border-radius: var(--eng-r-5); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 70%, transparent); text-align: center; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
 .eng-dropzone:hover { border-color: color-mix(in srgb, var(--eng-accent) 55%, var(--dsw-alias-border-l2, var(--dsw-alias-border-l1))); }
 .eng-dropzone[data-dragging="true"] { border-color: var(--eng-accent); background: var(--eng-accent-soft); }
 .eng-dropzone-title { font-size: var(--eng-fs-h2); font-weight: 650; letter-spacing: .2px; }
@@ -261,12 +273,12 @@ window.__ModuleLoader__.load({
 .eng-table td { padding: 8px 8px; border-bottom: 1px solid var(--dsw-alias-border-l1); vertical-align: top; }
 .eng-table tr:last-child td { border-bottom: 0; }
 .eng-table tbody tr:nth-child(even) { background: var(--eng-zebra); }
-.eng-scroll .eng-table thead th { position: sticky; top: 0; z-index: 1; background: var(--dsw-alias-bg-layer-1); }
+.eng-scroll .eng-table thead th { position: sticky; top: 0; z-index: var(--eng-z-sticky); background: var(--dsw-alias-bg-layer-1); }
 .eng-tip { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; margin-left: 4px; border-radius: 50%; border: 1px solid var(--dsw-alias-border-l1); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-micro); font-weight: 600; line-height: 1; cursor: help; vertical-align: middle; }
 .eng-tip:hover, .eng-tip:focus-visible { color: var(--eng-accent-text); border-color: var(--eng-accent); outline: none; }
 /* 悬浮说明挂在 <body> 上（position: fixed）：宽度按视口上限收，左右上下再夹回视口内，
    不会被面板的 overflow 容器裁掉半截，也不会把长句子排出屏幕。 */
-.eng-tip-layer { position: fixed; z-index: 2147483000; box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 8px 8px; border-radius: var(--eng-r-2); border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, #ffffff); color: var(--dsw-alias-label-primary, #1f2329); font: 11px/1.55 ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; text-align: left; white-space: normal; word-break: break-word; overflow-wrap: anywhere; box-shadow: 0 8px 24px rgba(0,0,0,.2); pointer-events: none; }
+.eng-tip-layer { position: fixed; z-index: var(--eng-z-toast); box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 8px 8px; border-radius: var(--eng-r-2); border: 1px solid var(--dsw-alias-border-l1, rgba(0,0,0,.12)); background: var(--dsw-alias-bg-layer-2, #ffffff); color: var(--dsw-alias-label-primary, #1f2329); font: 11px/1.55 ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; text-align: left; white-space: normal; word-break: break-word; overflow-wrap: anywhere; box-shadow: 0 8px 24px rgba(0,0,0,.2); pointer-events: none; }
 .eng-subnav { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
 .eng-subnav-item { padding: 4px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; }
 .eng-subnav-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); color: var(--dsw-alias-label-primary); }
@@ -290,7 +302,6 @@ window.__ModuleLoader__.load({
 /* 0.42：经验页的视图切换条（列表/族/对象/冷档）。它是 .eng-content 内与页面片并列的兄弟节点，
    只吃一行高度，不参与 .eng-content > .eng-fill 那条高度契约。 */
 .eng-view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); padding-bottom: var(--eng-s-2); flex: 0 0 auto; }
-.eng-view-bar .eng-chip { height: var(--eng-chip-h); padding: 0 var(--eng-s-3); font-size: var(--eng-fs-sm); }
 .eng-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .eng-toolbar .eng-input { width: min(220px, 100%); }
 .eng-toolbar .eng-select { width: min(140px, 100%); }
@@ -317,6 +328,13 @@ window.__ModuleLoader__.load({
 .eng-crumb button:hover { color: var(--dsw-alias-label-primary); }
 .eng-crumb-sep { opacity: .5; }
 .eng-nav-sep { height: 1px; margin: 8px 8px; background: var(--dsw-alias-border-l1); }
+/* == 断点集中区（0.43 D6）：改断点只改这一块，别在别处新开 ==
+   为什么同一个断点写两遍：面板被宿主塞进可缩放的容器里，@container 看的是面板自身宽度，
+   @media 看的是窗口宽度 —— 面板被压窄（侧栏展开、分屏）时只有容器查询会触发。
+   两段规则内容一致，是有意的双轨兜底，不要「去重」掉其中一条。
+   面板宽度：980（两栏收成一栏）/ 680（导航从竖排改横排）；
+   窗口宽度：1180 / 860 与之一一对应。下面 314/321 行是同一断点的补充规则（data-fill 高度回退），
+   与该断点一起改。最后那条带容器名的 680 规则只服务于存储卡片，断点同名。 */
 @container (max-width: 980px) { .eng-cols, .eng-split { grid-template-columns: minmax(0, 1fr); } .eng-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eng-split[data-open="true"] > .eng-detail-card { order: -1; } }
 @container (max-width: 680px) { .eng-rail { width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); overflow: visible; } .eng-brand { padding: 0 8px 0 2px; } .eng-brand-sub { display: none; } .eng-nav { flex-direction: row; flex-wrap: wrap; } .eng-nav-item { width: auto; padding: 4px 8px; } .eng-nav-count, .eng-rail-foot, .eng-nav-sep { display: none; } .eng-content { padding: 12px; } .eng-top { padding: 8px 12px; } .eng-form-grid { grid-template-columns: minmax(0, 1fr); } .eng-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1180px) { .eng-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eng-cols, .eng-split { grid-template-columns: minmax(0, 1fr); } .eng-split[data-open="true"] > .eng-detail-card { order: -1; } }
@@ -348,31 +366,31 @@ window.__ModuleLoader__.load({
 @keyframes eng-dash { to { stroke-dashoffset: -10; } }
 .eng-graph-canvas-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 420px; overflow: hidden; border-radius: var(--eng-r-4); background: transparent; }
 .eng-graph-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
-.eng-graph-fullscreen { position: absolute; top: 14px; right: 14px; z-index: 6; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
+.eng-graph-fullscreen { position: absolute; top: 14px; right: 14px; z-index: var(--eng-z-overlay); width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
 .eng-graph-fullscreen:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
 .eng-graph-fullscreen:focus-visible { outline: 2px solid var(--eng-accent-text); outline-offset: 2px; }
 .eng-graph-canvas-wrap:fullscreen { width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; background: var(--dsw-alias-bg-base); }
 .eng-graph-canvas-wrap:fullscreen .eng-graph-fullscreen { top: 18px; right: 18px; }
 .eng-content-full { padding: 0; max-width: none; overflow: hidden; display: flex; }
 .eng-content-full .eng-graph-canvas-wrap { flex: 1 1 auto; height: 100%; min-height: 0; aspect-ratio: auto; border-radius: 0; }
-.eng-graph-detail { position: absolute; right: 14px; bottom: 14px; z-index: 2; width: min(320px, 72%); padding: 12px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 88%, transparent); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.14); }
+.eng-graph-detail { position: absolute; right: 14px; bottom: 14px; z-index: var(--eng-z-card); width: min(320px, 72%); padding: 12px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 88%, transparent); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.14); }
 .eng-graph-detail-title { font-size: var(--eng-fs-body); font-weight: 650; margin: 0 0 4px; word-break: break-word; }
 .eng-graph-detail-meta { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
 /* 关系图右上角配色胶囊：跟随主题 / 蓝紫星辰（dsh-codex-effort-slider 的渐变） */
-.eng-graph-pill { position: absolute; top: 14px; right: 14px; z-index: 3; display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); backdrop-filter: blur(10px); box-shadow: 0 6px 18px rgba(0,0,0,.10); }
+.eng-graph-pill { position: absolute; top: 14px; right: 14px; z-index: var(--eng-z-float); display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); backdrop-filter: blur(10px); box-shadow: 0 6px 18px rgba(0,0,0,.10); }
 .eng-graph-pill button { border: 0; border-radius: var(--eng-r-full); padding: 4px 12px; font: inherit; font-size: var(--eng-fs-sm); line-height: 1.2; color: var(--dsw-alias-label-secondary); background: transparent; cursor: pointer; white-space: nowrap; }
 .eng-graph-pill button:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
-.eng-graph-pill button[data-active="true"] { color: #fff; background: var(--eng-accent-strong); }
+.eng-graph-pill button[data-active="true"] { color: var(--eng-on-palette); background: var(--eng-accent-strong); }
 .eng-graph-pill button[data-tone="codex"][data-active="true"] { background: linear-gradient(90deg, #4d93f8 0%, #6d28d9 42%, #9333ea 74%, #c084fc 100%); }
 /* 左下角：画布深浅背景切换（与右上角配色胶囊同一套皮肤） */
 .eng-graph-pill-bottom { top: auto; right: auto; bottom: 14px; left: 14px; }
 .eng-graph-pill-top { top: 14px; right: auto; left: 14px; }
-.eng-graph-note { position: absolute; right: 14px; bottom: 14px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); backdrop-filter: blur(10px); }
+.eng-graph-note { position: absolute; right: 14px; bottom: 14px; z-index: var(--eng-z-float); display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 86%, transparent); color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); backdrop-filter: blur(10px); }
 .eng-graph-note-btn { padding: 0 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); font: inherit; font-size: var(--eng-fs-micro); color: var(--eng-accent-text); background: var(--dsw-alias-bg-layer-1); cursor: pointer; }
 .eng-graph-note-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
-.eng-graph-drawer-toggle { position: absolute; top: 14px; left: 14px; z-index: 6; padding: 6px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
+.eng-graph-drawer-toggle { position: absolute; top: 14px; left: 14px; z-index: var(--eng-z-overlay); padding: 6px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.10); }
 .eng-graph-drawer-toggle:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
-.eng-graph-drawer { position: absolute; top: 56px; left: 14px; z-index: 6; width: min(330px, calc(100% - 28px)); max-height: calc(100% - 78px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 16px 40px rgba(0,0,0,.22); }
+.eng-graph-drawer { position: absolute; top: 56px; left: 14px; z-index: var(--eng-z-overlay); width: min(330px, calc(100% - 28px)); max-height: calc(100% - 78px); overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); box-shadow: 0 16px 40px rgba(0,0,0,.22); }
 .eng-graph-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .eng-graph-drawer-close { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); padding: 2px 9px; font: inherit; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); cursor: pointer; }
 .eng-graph-drawer-label { margin-top: 4px; font-size: var(--eng-fs-micro); font-weight: 600; color: var(--dsw-alias-label-secondary); letter-spacing: .04em; }
@@ -380,7 +398,7 @@ window.__ModuleLoader__.load({
 .eng-graph-drawer .eng-graph-filters button { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }
 .eng-graph-drawer .eng-graph-filters button[data-active="true"] { color: var(--eng-accent-text); border-color: var(--eng-accent); background: var(--eng-accent-soft); }
 .eng-graph-legend-inline { display: flex; flex-direction: column; gap: var(--eng-s-1); max-height: 180px; overflow: auto; }
-.eng-graph-search { position: absolute; left: 14px; top: 58px; z-index: 4; width: min(320px, 72%); display: flex; flex-direction: column; gap: 6px; }
+.eng-graph-search { position: absolute; left: 14px; top: 58px; z-index: var(--eng-z-panel); width: min(320px, 72%); display: flex; flex-direction: column; gap: 6px; }
 .eng-graph-search-input { width: 100%; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, transparent); backdrop-filter: blur(10px); }
 .eng-graph-search-hits { display: flex; flex-direction: column; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
 .eng-graph-search-hit { border: 0; border-radius: var(--eng-r-2); padding: 5px 8px; font: inherit; font-size: var(--eng-fs-sm); text-align: left; color: var(--dsw-alias-label-primary); background: transparent; cursor: pointer; }
@@ -389,20 +407,20 @@ window.__ModuleLoader__.load({
 .eng-graph-filters button { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); padding: 2px 9px; font: inherit; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 80%, transparent); cursor: pointer; }
 .eng-graph-filters button[data-active="true"] { color: var(--eng-accent-text); border-color: var(--eng-accent); background: var(--eng-accent-soft); }
 .eng-visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important; }
-.eng-graph-legend { position: absolute; left: 14px; top: 178px; z-index: 3; width: min(300px, 72%); display: flex; flex-direction: column; gap: var(--eng-s-2); padding: var(--eng-s-3); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
+.eng-graph-legend { position: absolute; left: 14px; top: 178px; z-index: var(--eng-z-float); width: min(300px, 72%); display: flex; flex-direction: column; gap: var(--eng-s-2); padding: var(--eng-s-3); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-3); background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2)); box-shadow: var(--eng-shadow-1); }
 .eng-graph-legend-list { display: flex; flex-direction: column; gap: var(--eng-s-1); max-height: 200px; overflow: auto; }
 .eng-graph-legend-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) 40px; gap: var(--eng-s-2); align-items: center; font-size: var(--eng-fs-sm); }
 .eng-graph-legend-btn { display: grid; grid-template-columns: 10px minmax(0, 1fr) 40px; gap: var(--eng-s-2); align-items: center; width: 100%; padding: 2px 6px; border: 1px solid transparent; border-radius: var(--eng-r-2); font: inherit; font-size: var(--eng-fs-sm); color: inherit; text-align: left; background: transparent; cursor: pointer; }
 .eng-graph-legend-btn:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
 .eng-graph-legend-btn[data-active="true"] { color: var(--eng-accent-text); border-color: var(--eng-accent); background: var(--eng-accent-soft); }
 .eng-legend-dot { width: 7px; height: 7px; border-radius: var(--eng-r-full); background: var(--eng-accent); }
-.eng-graph-pill button[data-tone="light"] { color: #1f2430; }
-.eng-graph-pill button[data-tone="light"][data-active="true"] { color: #1f2430; background: #eef1f6; }
+.eng-graph-pill button[data-tone="light"] { color: var(--eng-palette-ink); }
+.eng-graph-pill button[data-tone="light"][data-active="true"] { color: var(--eng-palette-ink); background: var(--eng-palette-light); }
 .eng-graph-pill button[data-tone="dark"][data-active="true"] { color: #f4f6fb; background: #171b28; }
 .eng-warn-text { color: var(--eng-tone-warn-fg); }
 .eng-bad-text { color: var(--eng-tone-bad-fg); }
 /* P2 概览：7 日柱条 / 类型分布 / 存储格 / 待判定 */
-.eng-spark { display: flex; align-items: flex-end; gap: var(--eng-s-1); height: 52px; padding-top: var(--eng-s-2); }
+.eng-spark { display: flex; align-items: flex-end; gap: var(--eng-s-1); height: var(--eng-spark-h); padding-top: var(--eng-s-2); }
 .eng-spark-col { flex: 1 1 0; display: flex; align-items: flex-end; height: 100%; min-width: 6px; }
 .eng-spark-bar { width: 100%; min-height: 2px; border-radius: var(--eng-r-1) var(--eng-r-1) 0 0; background: color-mix(in srgb, var(--eng-accent) 55%, transparent); }
 .eng-dist { display: flex; flex-direction: column; gap: var(--eng-s-2); }
@@ -433,9 +451,31 @@ window.__ModuleLoader__.load({
 .eng-src-line { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .eng-path-list { display: flex; flex-direction: column; gap: 4px; }
 .eng-path-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.eng-tabs { display: flex; gap: var(--eng-s-1); margin: var(--eng-s-3) 0 var(--eng-s-2); border-bottom: 1px solid var(--dsw-alias-border-l1); }
-.eng-tab { padding: var(--eng-s-1) var(--eng-s-2); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; }
-.eng-tab[data-active="true"] { color: var(--eng-accent-text); border-bottom-color: var(--eng-accent-text); font-weight: var(--eng-fw-strong); }
+/* == 统一切换控件（0.43 D3）==
+   0.42 之前同一个交互有四种外观（eng-chip / eng-tab / eng-subnav-item / eng-graph-filters）。
+   现在只有 .eng-seg + .eng-seg-btn，靠 data-size 分两档密度：
+     chip — 经验页视图条、关系图抽屉筛选（24px 胶囊）
+     tab  — 详情面板分区、设置二级（一行带下划线）
+   选中态不靠颜色单独表达（WCAG 1.4.1）：chip 档同时改边框，tab 档再加 2px 下划线。
+   下划线用 border 不用 box-shadow —— forced-colors 下阴影会被抹掉，届时选中项就无从分辨。 */
+.eng-seg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); min-width: 0; }
+.eng-seg-btn { display: inline-flex; align-items: center; gap: var(--eng-s-1); margin: 0; border: 1px solid transparent; border-radius: var(--eng-r-full); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; cursor: pointer; transition: background var(--eng-dur-2) var(--eng-ease-standard), border-color var(--eng-dur-2) var(--eng-ease-standard), color var(--eng-dur-2) var(--eng-ease-standard); }
+.eng-seg-btn:hover { background: var(--eng-hover); color: var(--dsw-alias-label-primary); }
+.eng-seg-btn[data-active="true"] { border-color: var(--eng-accent); background: var(--eng-accent-soft); color: var(--eng-accent-text); font-weight: var(--eng-fw-strong); }
+.eng-seg-btn:disabled { opacity: .5; cursor: default; }
+.eng-seg-btn:focus-visible { outline: var(--eng-focus-w) solid var(--eng-accent-text); outline-offset: var(--eng-focus-offset); }
+.eng-seg-label { white-space: nowrap; }
+.eng-seg-count { opacity: .6; font-variant-numeric: tabular-nums; }
+.eng-seg[data-size="chip"] .eng-seg-btn { height: var(--eng-chip-h); padding: 0 var(--eng-s-3); border-color: var(--dsw-alias-border-l1); font-size: var(--eng-fs-sm); }
+.eng-seg[data-size="tab"] { border-bottom: 1px solid var(--dsw-alias-border-l1); }
+.eng-seg[data-size="tab"] .eng-seg-btn { position: relative; height: var(--eng-btn-h); padding: 0 var(--eng-s-2); border: 0; border-radius: 0; background: transparent; font-size: var(--eng-fs-sm); }
+.eng-seg[data-size="tab"] .eng-seg-btn[data-active="true"] { background: transparent; color: var(--eng-accent-text); }
+.eng-seg[data-size="tab"] .eng-seg-btn[data-active="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; border-block-end: 2px solid var(--eng-accent-text); }
+/* forced-colors 下背景与阴影都会消失：把选中项交给系统高亮色，别让它变成「看不出选中」。 */
+@media (forced-colors: active) {
+  .eng-seg-btn[data-active="true"] { border-color: Highlight; color: Highlight; }
+  .eng-seg[data-size="tab"] .eng-seg-btn[data-active="true"]::after { border-block-end-color: Highlight; }
+}
 .eng-tab-body { min-height: 120px; }
 .eng-timeline { display: flex; flex-direction: column; gap: var(--eng-s-2); }
 .eng-timeline-item { display: grid; grid-template-columns: 120px 90px minmax(0, 1fr); gap: var(--eng-s-2); align-items: center; font-size: var(--eng-fs-sm); }
@@ -1219,6 +1259,23 @@ window.__ModuleLoader__.load({
       return { data, error, loading, reload: load, setData }
     }
 
+    /**
+     * 页面抬头（0.43 D2）：标题 + 一句话说明 + 右侧主操作。
+     * 0.42 之前这三样分散在三处：rail 里一遍品牌、顶栏里一遍「经验库 / 经验与技能的本地控制台」、
+     * 页面主操作靠 `tab === 'skills' ? …` 临时拼进全局顶栏。现在统一由这一个组件承担，
+     * 品牌只在 rail 出现一次，副标题按页给（`NAV_HINTS`），主操作属于页面自己。
+     */
+    function PageHeader(props) {
+      const title = String(props.title || '')
+      const desc = String(props.desc || '')
+      const actions = props.actions === null || props.actions === undefined ? null : props.actions
+      return h('div', { className: 'eng-page-head' },
+        h('div', { className: 'eng-page-head-text' },
+          h('h1', { className: 'eng-title' }, title),
+          desc === '' ? null : h('p', { className: 'eng-sub' }, desc)),
+        actions === null ? null : h('div', { className: 'eng-page-head-actions' }, actions))
+    }
+
     function Banner(props) {
       return h('div', { className: `eng-banner${props.bad ? ' eng-banner-bad' : ''}` }, props.children)
     }
@@ -1376,6 +1433,93 @@ window.__ModuleLoader__.load({
       return h('span', null, display === undefined || display === null ? '—' : String(display))
     }
 
+    /**
+     * 统一的「同类切换」控件（0.43 D3）。
+     *
+     * 0.42 之前同一个交互有四种外观：`eng-chip`（经验页视图条）、`eng-tab`（详情面板）、
+     * `eng-subnav-item`（设置二级 / 族页）、`eng-graph-filters button`（关系图筛选）。
+     * 全部收成这一个组件，只保留两种密度 + 一种语义映射表。
+     *
+     * 语义按「这些按钮在做什么」分三档，而不是按长相：
+     *   - `tabs`   同区域的视图 / 面板切换 → `role="tablist"` + `role="tab"` + `aria-selected`
+     *   - `nav`    页内二级导航 → `<nav>` + `aria-current="page"`
+     *   - `filter` 筛选条件（可与其他筛选叠加） → `role="group"` + `aria-pressed`
+     * 不统一成 tablist 是刻意的：tablist 表达「一个面板区在一个时刻只显示一个」，
+     * 而设置页二级、关系图筛选都不是这个关系，硬套会让读屏用户听到错误的结构。
+     *
+     * 键盘：`←/→/Home/End` 只移动焦点，`Enter/Space`（按钮原生行为）才真正切换，
+     * 即 selection by activation。这些切换都会改写 hash 或触发请求，
+     * 不能让方向键扫一遍就把每个视图都请求一遍。
+     *
+     * 刻意零 hooks：`ui/tests/pages-smoke.test.mjs` 的 React 桩按 useState 的调用顺序
+     * 给 Console 注入预设值（tab / null / ''），组件里多一个 hook 会打乱那套注入。
+     */
+    function Segmented(props) {
+      const items = Array.isArray(props.items) ? props.items.filter((item) => item !== null && item !== undefined && item.key !== undefined) : []
+      if (items.length === 0) return null
+      const value = props.value
+      const size = props.size === 'tab' ? 'tab' : 'chip'
+      const semantic = props.semantic === 'nav' ? 'nav' : props.semantic === 'filter' ? 'filter' : 'tabs'
+      const label = String(props.ariaLabel || props.label || '')
+      const activeIndex = items.findIndex((item) => item.key === value)
+      // roving tabindex：只有当前项进 Tab 序列，否则要按 4~6 次 Tab 才能越过这一条。
+      const focusIndex = activeIndex >= 0 ? activeIndex : 0
+      const hint = props.hint === false ? null : props.hint
+
+      const onKeyDown = (event) => {
+        const key = event && event.key
+        if (key !== 'ArrowLeft' && key !== 'ArrowRight' && key !== 'Home' && key !== 'End') return
+        const host = event.currentTarget
+        const children = host && host.children ? Array.prototype.slice.call(host.children) : []
+        const buttons = children.filter((child) => child && String(child.tagName || '').toUpperCase() === 'BUTTON' && child.disabled !== true)
+        if (buttons.length === 0) return
+        const current = buttons.indexOf(event.target)
+        if (current < 0) return
+        let next = current
+        if (key === 'ArrowLeft') next = (current - 1 + buttons.length) % buttons.length
+        else if (key === 'ArrowRight') next = (current + 1) % buttons.length
+        else if (key === 'Home') next = 0
+        else next = buttons.length - 1
+        if (buttons[next] && typeof buttons[next].focus === 'function') {
+          if (typeof event.preventDefault === 'function') event.preventDefault()
+          buttons[next].focus()
+        }
+      }
+
+      const hostProps = { className: 'eng-seg', 'data-size': size, 'data-semantic': semantic, onKeyDown }
+      if (label !== '') hostProps['aria-label'] = label
+      if (semantic === 'tabs') hostProps.role = 'tablist'
+      else if (semantic === 'filter') hostProps.role = 'group'
+
+      const button = (item, index) => {
+        const active = activeIndex === index
+        const buttonProps = {
+          key: item.key,
+          type: 'button',
+          className: 'eng-seg-btn',
+          'data-active': active ? 'true' : 'false',
+          tabIndex: index === focusIndex ? 0 : -1,
+          disabled: item.disabled === true,
+          onClick: () => { if (typeof props.onChange === 'function') props.onChange(item.key) },
+        }
+        if (item.title || hint) buttonProps.title = item.title || hint
+        if (semantic === 'tabs') {
+          buttonProps.role = 'tab'
+          buttonProps['aria-selected'] = active ? 'true' : 'false'
+        } else if (semantic === 'nav') {
+          if (active) buttonProps['aria-current'] = 'page'
+        } else {
+          buttonProps['aria-pressed'] = active ? 'true' : 'false'
+        }
+        const count = item.count === undefined || item.count === null || item.count === '' ? null : item.count
+        return h('button', buttonProps,
+          h('span', { className: 'eng-seg-label' }, item.label),
+          count === null ? null : h('span', { className: 'eng-seg-count' }, String(count)))
+      }
+
+      const content = items.map(button)
+      return semantic === 'nav' ? h('nav', hostProps, content) : h('div', hostProps, content)
+    }
     function Overview(props) {
       const recent = useLoad(useCallback(() => request('/experiences?limit=6'), []))
       const pending = useLoad(useCallback(() => request('/pending'), []))
@@ -1786,7 +1930,10 @@ window.__ModuleLoader__.load({
       const stepRewards = stepRewardsOf(row)
       const stepWeakest = stepRewards.length > 0 ? Math.min(...stepRewards) : null
       const artifacts = Array.isArray(row.artifacts) ? row.artifacts : []
+      // 0.43 D3：原来这套 .eng-tabs 是手写的 tablist，现在与经验页视图条、
+      // 设置二级、关系图筛选共用同一个 Segmented（size='tab' 保留下划线密度）。
       const tabs = [['overview', '概览'], ['history', `历史 ${events.length}`], ['feedback', `反馈 ${feedbackLog.length}`], ['raw', '原始']]
+      const tabItems = tabs.map(([key, label]) => ({ key, label }))
       const body = pane === 'history'
         ? (events.length === 0 ? h(Empty, null, '没有历史事件') : h('div', { className: 'eng-timeline' }, events.slice(-20).reverse().map((event, index) => h('div', { key: index, className: 'eng-timeline-item' },
           h('span', { className: 'eng-mono' }, fmtTime(event && event.at)),
@@ -1872,7 +2019,7 @@ window.__ModuleLoader__.load({
                 h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, row.id)),
               row.note ? h('div', { className: 'eng-note' }, h('div', { className: 'eng-label' }, '备注'), h('div', { className: 'eng-pre' }, row.note)) : null)
       return h('div', { className: 'eng-detail' },
-        h('div', { className: 'eng-actions' }, h(Badge, { tone }, label), h(SourceBadge, { row }), h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`)),
+        h('div', { className: 'eng-actions' }, h(Badge, { tone }, label), h(SourceBadge, { row }), h('span', { className: 'eng-mono', title: GLOSSARY.G }, `G ${fmtNumber(row.G)}`)),
         h('h3', { className: 'eng-detail-title' }, row.intent || '（无意图）'),
         // 分类与标签置顶（2026-11-17 反馈：详情里翻不到当前经验的标签和分类）。
         h('div', { className: 'eng-card', style: { padding: 10, marginBottom: 10 } },
@@ -1889,10 +2036,7 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'eng-tag-hint' }, `缺${rowMissing.map((facet) => TAG_FACET_LABELS[facet]).join('、')}：${rowMissing.map((facet) => TAG_FACET_HINTS[facet]).join('；')}`)
             : null),
         lifeBits.length > 0 ? h('div', { className: 'eng-muted eng-warn-text' }, lifeBits.join(' · ')) : null,
-        h('div', { className: 'eng-tabs', role: 'tablist' }, tabs.map(([key, text]) => h('button', {
-          key, type: 'button', role: 'tab', className: 'eng-tab', 'data-active': pane === key ? 'true' : 'false', 'aria-selected': pane === key ? 'true' : 'false',
-          onClick: () => setPane(key),
-        }, text))),
+        h(Segmented, { items: tabItems, value: pane, onChange: setPane, size: 'tab', semantic: 'tabs', ariaLabel: '详情分区' }),
         h('div', { className: 'eng-tab-body' }, body),
         h('div', { className: 'eng-actions eng-detail-actions' },
           h(Button, { small: true, disabled: busy, onClick: () => send('helped') }, '有帮助'),
@@ -5468,26 +5612,32 @@ window.__ModuleLoader__.load({
                   onClick: () => { selectNode(node); setQuery('') },
                 }, `${node.label || node.id} · ${node.kind}`))) : null),
           h('div', { className: 'eng-graph-drawer-label' }, '筛选'),
-          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图节点筛选' },
-            [['all', '全部'], ['family', '族'], ['experience', '经验'], ['skill', '技能'], ['suite', '套件']].map(([key, label]) => h('button', {
-              key,
-              type: 'button',
-              'data-active': kindFilter === key ? 'true' : 'false',
-              onClick: () => setKindFilter(key),
-            }, label))),
-          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图结果筛选' },
-            [['all', '全部结果'], ['success', '成功'], ['partial', '部分'], ['failed', '失败'], ['unknown', '未知']].map(([key, label]) => h('button', {
-              key,
-              type: 'button',
-              'data-active': resultFilter === key ? 'true' : 'false',
-              onClick: () => setResultFilter(key),
-            }, label)),
+          // 0.43 D3：单选筛选统一走 Segmented（chip 密度）。容器不再自己画边框，
+          // 与设置页二级、经验页视图条共用一套选中态。
+          h(Segmented, {
+            items: [['all', '全部'], ['family', '族'], ['experience', '经验'], ['skill', '技能'], ['suite', '套件']].map(([key, label]) => ({ key, label })),
+            value: kindFilter,
+            onChange: setKindFilter,
+            size: 'chip',
+            semantic: 'filter',
+            ariaLabel: '关系图节点筛选',
+          }),
+          h('div', { className: 'eng-graph-filters' },
+            h(Segmented, {
+              items: [['all', '全部结果'], ['success', '成功'], ['partial', '部分'], ['failed', '失败'], ['unknown', '未知']].map(([key, label]) => ({ key, label })),
+              value: resultFilter,
+              onChange: setResultFilter,
+              size: 'chip',
+              semantic: 'filter',
+              ariaLabel: '关系图结果筛选',
+            }),
             h('button', {
               type: 'button',
+              className: 'eng-seg-btn',
               'data-active': recentOnly ? 'true' : 'false',
               'aria-pressed': recentOnly ? 'true' : 'false',
               onClick: () => setRecentOnly((value) => !value),
-            }, '最近 30 天')),
+            }, h('span', { className: 'eng-seg-label' }, '最近 30 天'))),
           h('div', { className: 'eng-graph-drawer-label' }, '视图'),
           h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图视图' },
             h('button', { type: 'button', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
@@ -5510,20 +5660,22 @@ window.__ModuleLoader__.load({
           h('span', { className: 'eng-row-intent', title: node.label }, node.label || node.id),
           h('span', { className: 'eng-mono' }, String(node.count || 0))))),
           h('div', { className: 'eng-graph-drawer-label' }, '外观'),
-          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图背景深浅' },
-            [['theme', '跟随主题'], ['light', '浅色'], ['dark', '深色']].map(([key, label]) => h('button', {
-              key,
-              type: 'button',
-              'data-active': surfaceNow === key ? 'true' : 'false',
-              onClick: () => pickSurface(key),
-            }, label))),
-          h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图配色' },
-            [['codex', '默认主题'], ['universe', '超能量体'], ['cosmos', '宇宙'], ['dsh', '跟随主题']].map(([key, label]) => h('button', {
-              key,
-              type: 'button',
-              'data-active': paletteNow === key ? 'true' : 'false',
-              onClick: () => pickPalette(key),
-            }, label)))) : null,
+          h(Segmented, {
+            items: [['theme', '跟随主题'], ['light', '浅色'], ['dark', '深色']].map(([key, label]) => ({ key, label })),
+            value: surfaceNow,
+            onChange: pickSurface,
+            size: 'chip',
+            semantic: 'filter',
+            ariaLabel: '关系图背景深浅',
+          }),
+          h(Segmented, {
+            items: [['codex', '默认主题'], ['universe', '超能量体'], ['cosmos', '宇宙'], ['dsh', '跟随主题']].map(([key, label]) => ({ key, label })),
+            value: paletteNow,
+            onChange: pickPalette,
+            size: 'chip',
+            semantic: 'filter',
+            ariaLabel: '关系图配色',
+          })) : null,
         h('ul', { className: 'eng-visually-hidden', 'aria-label': '关系图节点列表' },
           (viewData && Array.isArray(viewData.nodes) ? viewData.nodes : [])
             .filter((node) => node.kind !== 'root')
@@ -5979,13 +6131,15 @@ window.__ModuleLoader__.load({
       const spec = data.spec || { config: [], ui: [], git: [] }
       // 0.42 D2：「标签分级」不再占一级导航，收进设置 →「分类与标签」。
       const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与关系图'], ['tags', '分类与标签'], ['maintenance', '维护']]
-      const subnav = h('div', { className: 'eng-subnav' }, nav.map(([id, label]) => h('button', {
-        key: id,
-        type: 'button',
-        className: 'eng-subnav-item',
-        'data-active': section === id ? 'true' : 'false',
-        onClick: () => setSection(id),
-      }, label)))
+      // 0.43 D3：这是页内二级导航，不是 tablist —— 用 nav 语义（aria-current）而不是 aria-selected。
+      const subnav = h(Segmented, {
+        items: nav.map(([key, label]) => ({ key, label })),
+        value: section,
+        onChange: setSection,
+        size: 'tab',
+        semantic: 'nav',
+        ariaLabel: '设置分区',
+      })
       return h('div', { className: 'eng-fill eng-stack' },
         subnav,
         h('div', { className: 'eng-scroll eng-stack' },
@@ -6139,7 +6293,11 @@ window.__ModuleLoader__.load({
           h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, '保存内核参数'))),
         h(ShadowP0Card)
         ] : null,
-        section === 'tags' ? h(Tags, { onChanged: props.onChanged }) : null,
+        section === 'tags' ? [
+          // 0.43 D8：这个词从一级导航挪到这里，用户第一次见到它时得有一句人话。
+          h('div', { className: 'eng-muted eng-section-note' }, GLOSSARY.tags),
+          h(Tags, { onChanged: props.onChanged }),
+        ] : null,
         section === 'maintenance' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '技能校验'),
@@ -6283,6 +6441,32 @@ window.__ModuleLoader__.load({
      * 只是把它们折叠成 `#experiences?view=…`。
      */
     const NAV_VIEWS = { families: 'families', objects: 'objects', cold: 'cold' }
+
+    /**
+     * 术语表（0.43 D8）：内核词的一句人话。
+     * 只在这些词「第一次出现在用户眼前」的地方挂 title —— 导航项、视图条、详情里的 G 值、
+     * 设置的分类与标签。不铺满全站，否则每个数字都挂一个说明反而更吵。
+     */
+    const GLOSSARY = {
+      family: '族：把「同一类做法」的经验归到一起，比如都跟「写周报」有关',
+      object: '对象：一件件具体的事，比如「那次把 PPT 导成 PDF」',
+      G: '可靠度 G：0 到 1，越高表示这条经验被反复验证得越可靠',
+      pending: '待判定：经验已经存下来了，但还没确认它对不对',
+      skill: '技能：从经验里提炼出来、可以直接复用的做法',
+      cold: '冷档：很久没用到的经验先挪到一边省内存，随时能取回',
+      tags: '分类与标签：给经验贴的记号，用来分面筛选（方向 / 主题 / 质量）',
+    }
+
+    /**
+     * 经验页的四个视图（0.42 D1）。族 / 对象 / 冷档不占一级导航，靠这条视图条切换；
+     * 0.43 起由 `Segmented` 统一渲染，这里只留数据。
+     */
+    const EXPERIENCE_VIEWS = [
+      { key: 'list', label: '列表', title: '逐条看每条经验' },
+      { key: 'families', label: '族', title: '按同类做法分组' },
+      { key: 'objects', label: '对象', title: '按一件件具体的事分组' },
+      { key: 'cold', label: '冷档', title: '很久没用的经验挪到这里省内存，可随时取回' },
+    ]
 
     const PageBoundary = React.Component
       ? class PageBoundary extends React.Component {
@@ -6621,6 +6805,15 @@ window.__ModuleLoader__.load({
       const currentNav = NAV.find((entry) => entry[0] === tab)
       const pageLabel = currentNav ? currentNav[1] : TITLE
       const brandMark = h(EngramGlyph, { size: 18 })
+      // 页头（0.43 D2）：标题 + 本页一句话说明 + 本页主操作。
+      // 「添加技能」以前靠 `tab === 'skills'` 拼进全局顶栏，现在它是技能页自己的主操作。
+      const headerActions = [
+        tab === 'skills' ? h(Button, { key: 'add-skill', small: true, kind: 'primary', onClick: () => setImportOpen(true), title: '从外部导入一条技能（会开一个临时模型会话做分类/标签/排序）' }, '添加技能') : null,
+        source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn' }, '示例数据') : null,
+        state ? h('span', { key: 'ver', className: 'eng-muted' }, `v${state.version}`) : null,
+        refreshedAt ? h('span', { key: 'refreshed', className: 'eng-muted', title: '最近一次刷新完成时间' }, `已刷新 ${refreshedAt}`) : null,
+        h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll }, refreshing ? '刷新中…' : '刷新'),
+      ].filter((node) => node !== null)
       return h('div', { className: 'eng-app', 'data-density': density, ref: rootRef, style: fitHeight === null ? undefined : { height: `${fitHeight}px` } },
         h('aside', { className: 'eng-rail' },
           h('div', { className: 'eng-brand' },
@@ -6632,32 +6825,23 @@ window.__ModuleLoader__.load({
             source && source.mode === 'mock' ? h('div', null, '示例数据（非真实库）') : null)),
         h('main', { className: 'eng-main' },
           h('header', { className: 'eng-top' },
-            h('div', null, h('h1', { className: 'eng-title' }, pageLabel), h('div', { className: 'eng-sub' }, '经验与技能的本地控制台')),
-            h('div', { className: 'eng-top-right' },
-              tab === 'skills' ? h(Button, { small: true, kind: 'primary', onClick: () => setImportOpen(true), title: '从外部导入一条技能（会开一个临时模型会话做分类/标签/排序）' }, '添加技能') : null,
-              source && source.mode === 'mock' ? h(Badge, { tone: 'warn' }, '示例数据') : null,
-              state ? h('span', { className: 'eng-muted' }, `v${state.version}`) : null,
-              refreshedAt ? h('span', { className: 'eng-muted', title: '最近一次刷新完成时间' }, `已刷新 ${refreshedAt}`) : null,
-              h(Button, { small: true, disabled: refreshing, onClick: refreshAll }, refreshing ? '刷新中…' : '刷新'))),
+            h(PageHeader, { title: pageLabel, desc: NAV_HINTS[tab] || '', actions: headerActions })),
           h('div', {
             className: tab === 'graph' ? 'eng-content eng-content-full' : 'eng-content',
             'data-fill': tab === 'graph' ? 'false' : 'true',
           },
-            // 经验页的视图切换（0.42 D1）。放在 .eng-content 里当页面片的兄弟节点，
+            // 经验页的视图切换（0.42 D1 / 0.43 D3）。放在 .eng-content 里当页面片的兄弟节点，
             // 而不是包一层容器：包一层会让 `.eng-content > .eng-fill > .eng-split`
-            // 这套高度/滚动契约断掉（见 10-css.js:294-298）。
-            tab === 'experiences' ? h('div', { className: 'eng-view-bar', role: 'tablist', 'aria-label': '经验的查看方式' },
-              [['list', '列表', '逐条看每条经验'], ['families', '族', '按同类做法分组'], ['objects', '对象', '按一件件具体的事分组'], ['cold', '冷档', '很久没用的经验挪到这里省内存，可随时取回']]
-                .map(([key, text, tip]) => h('button', {
-                  key,
-                  type: 'button',
-                  role: 'tab',
-                  className: 'eng-chip',
-                  'data-on': safeView === key ? 'true' : 'false',
-                  'aria-selected': safeView === key ? 'true' : 'false',
-                  title: tip,
-                  onClick: () => setView(key),
-                }, text))) : null,
+            // 这套高度/滚动契约断掉（见 10-css.js 的 data-fill 段落）。
+            tab === 'experiences' ? h('div', { className: 'eng-view-bar' },
+              h(Segmented, {
+                items: EXPERIENCE_VIEWS,
+                value: safeView,
+                onChange: setView,
+                size: 'chip',
+                semantic: 'tabs',
+                ariaLabel: '经验的查看方式',
+              })) : null,
             error ? h(Banner, { bad: true }, error) : null,
             state && state.notice ? h(Banner, null, state.notice) : null,
             importNotice ? h(Banner, null, importNotice) : null,
@@ -6788,6 +6972,9 @@ window.__ModuleLoader__.load({
       useRefreshEvent,
       Graph,
       SaveExperienceAction,
+      // 0.43 新增的两个外壳组件：统一切换控件与页面抬头，都要能被渲染回归单独盯住。
+      Segmented,
+      PageHeader,
       Tip,
       showTipLayer,
       hideTipLayer,

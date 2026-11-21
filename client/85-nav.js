@@ -44,6 +44,32 @@
      */
     const NAV_VIEWS = { families: 'families', objects: 'objects', cold: 'cold' }
 
+    /**
+     * 术语表（0.43 D8）：内核词的一句人话。
+     * 只在这些词「第一次出现在用户眼前」的地方挂 title —— 导航项、视图条、详情里的 G 值、
+     * 设置的分类与标签。不铺满全站，否则每个数字都挂一个说明反而更吵。
+     */
+    const GLOSSARY = {
+      family: '族：把「同一类做法」的经验归到一起，比如都跟「写周报」有关',
+      object: '对象：一件件具体的事，比如「那次把 PPT 导成 PDF」',
+      G: '可靠度 G：0 到 1，越高表示这条经验被反复验证得越可靠',
+      pending: '待判定：经验已经存下来了，但还没确认它对不对',
+      skill: '技能：从经验里提炼出来、可以直接复用的做法',
+      cold: '冷档：很久没用到的经验先挪到一边省内存，随时能取回',
+      tags: '分类与标签：给经验贴的记号，用来分面筛选（方向 / 主题 / 质量）',
+    }
+
+    /**
+     * 经验页的四个视图（0.42 D1）。族 / 对象 / 冷档不占一级导航，靠这条视图条切换；
+     * 0.43 起由 `Segmented` 统一渲染，这里只留数据。
+     */
+    const EXPERIENCE_VIEWS = [
+      { key: 'list', label: '列表', title: '逐条看每条经验' },
+      { key: 'families', label: '族', title: '按同类做法分组' },
+      { key: 'objects', label: '对象', title: '按一件件具体的事分组' },
+      { key: 'cold', label: '冷档', title: '很久没用的经验挪到这里省内存，可随时取回' },
+    ]
+
     const PageBoundary = React.Component
       ? class PageBoundary extends React.Component {
           constructor(props) {
