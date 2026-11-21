@@ -460,14 +460,13 @@ check('P2 记录：分组渐进披露 + 草稿按钮', () => {
   assert.ok(serialized.includes('清空草稿'), '缺清空草稿')
 })
 
-check('P0 记录页：标签选择器按面分组，动作由族承担不再强制动作面（0.38）', () => {
+check('P0 记录页：标签选择器按三面分组，action 面已收敛不再出现（0.40）', () => {
   const view = {
-    facets: ['action', 'direction', 'topic', 'quality'],
-    labels: { action: '动作/任务', direction: '方向/场景', topic: '主题/场景', quality: '质量/异常', other: '其他已用标签' },
-    hints: { action: '再补一个动作标签，例如 提交/推送/校验/验收' },
+    facets: ['direction', 'topic', 'quality'],
+    labels: { direction: '方向/场景', topic: '主题/场景', quality: '质量/异常', other: '其他已用标签' },
+    hints: {},
     required: [],
     groups: {
-      action: [{ name: '提交', facet: 'action', core: true, count: 0 }, { name: '校验', facet: 'action', core: true, count: 41 }],
       direction: [{ name: '契约断言', facet: 'direction', family: '写断言', core: false, count: 3 }],
       topic: [{ name: '研学课', facet: 'topic', core: true, count: 2 }],
       quality: [{ name: '假绿', facet: 'quality', core: true, count: 4 }],
@@ -475,18 +474,20 @@ check('P0 记录页：标签选择器按面分组，动作由族承担不再强�
     },
   }
   const serialized = JSON.stringify(module.TagPicker({ view, value: [], onChange: () => {} }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  for (const label of ['动作/任务', '方向/场景', '主题/场景', '质量/异常']) {
+  for (const label of ['方向/场景', '主题/场景', '质量/异常']) {
     assert.ok(serialized.includes(label), `缺「${label}」分组`)
   }
+  // 0.40：action 面收敛（族即动作），选择器里不再出现「动作/任务」分组。
+  assert.equal(serialized.includes('动作/任务'), false, 'action 面已收敛，不该再出现在选择器里')
   assert.equal(serialized.includes('对象/项目类型'), false, '对象面已退出，不该再出现在选择器里')
   // 0.38：动作由族承担，required=[]，不再标必填、不再弹缺动作。
   assert.equal(serialized.includes('必填至少 1 个'), false, '动作面不该再标必填')
   assert.equal(serialized.includes('再补一个动作标签'), false, '动作由族承担，不该再弹缺动作')
-  assert.ok(serialized.includes('提交'), '词表标签没渲染')
+  assert.ok(serialized.includes('研学课'), '词表标签没渲染')
   assert.ok(serialized.includes('契约断言'), '方向标签没渲染')
   // 已选标签在顶部，且点一下能移除
-  const withValue = JSON.stringify(module.TagPicker({ view, value: ['提交'], onChange: () => {} }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(withValue.includes('提交 ×'), '已选标签没有可移除的样式')
+  const withValue = JSON.stringify(module.TagPicker({ view, value: ['研学课'], onChange: () => {} }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.ok(withValue.includes('研学课 ×'), '已选标签没有可移除的样式')
   // 记录页本身的口径文案（标签写方向/主题、只写类型、≤8）
   const record = JSON.stringify(module.Record(), (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(record.includes('不写 DSH-Engram'), '缺「标签只写类型」提示')
