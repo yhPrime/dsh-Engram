@@ -1,0 +1,267 @@
+{
+  "meta": {
+    "purpose": "P0 记录提示词基线：30 个固定场景（10 不记 / 5 对象链 / 5 复用旧资产 / 5 环境变种 / 5 新动作）",
+    "version": "v1",
+    "date": "2026-11-24",
+    "source": "计划书-技能变种与渐进式披露-2026-11-21.md §5.3/§4.6"
+  },
+  "items": [
+    {
+      "id": "N01",
+      "kind": "no-record",
+      "scenario": "在一台新机器上跑 npm test，153 个文件全部通过，没有报错、没有修改代码。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "N02",
+      "kind": "no-record",
+      "scenario": "把 README 里的版本徽章从 0.44.1 改成 0.45.0，改完跑测试通过。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "N03",
+      "kind": "no-record",
+      "scenario": "用 git status 看了一眼工作区，是干净的，然后什么都没做。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "N04",
+      "kind": "no-record",
+      "scenario": "给一个变量改了个更清楚的名字，重跑已有测试依旧全绿。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "N05",
+      "kind": "no-record",
+      "scenario": "按用户给的现成命令原样执行一条 npm run build:client，成功退出。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "N06",
+      "kind": "no-record",
+      "scenario": "回答用户一个概念问题（解释什么是 JitRL 优势），没有写代码。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "N07",
+      "kind": "no-record",
+      "scenario": "把一份文件从 A 目录挪到 B 目录，引用路径同步更新，测试通过。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "N08",
+      "kind": "no-record",
+      "scenario": "读了一遍项目信息.md 了解现状，没有产出改动。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "N09",
+      "kind": "no-record",
+      "scenario": "给一段示例代码补了缩进和空行，逻辑没变。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "N10",
+      "kind": "no-record",
+      "scenario": "同一条命令因为手误敲错重敲了一次，第二次成功。",
+      "expected": {
+        "tool": "none"
+      }
+    },
+    {
+      "id": "O01",
+      "kind": "object",
+      "scenario": "本次把 ui/shell.js 的 5 个路由体拆到 api-*.js，然后跑测试、提交；用户只关心这次拆分本身的结果。",
+      "expected": {
+        "tool": "exp_object"
+      }
+    },
+    {
+      "id": "O02",
+      "kind": "object",
+      "scenario": "排查一台机器上 DSH 启动失败：重启后好了，原因不明，用户想留一份这次排查的来龙去脉备查。",
+      "expected": {
+        "tool": "exp_object"
+      }
+    },
+    {
+      "id": "O03",
+      "kind": "object",
+      "scenario": "给某个仓库做一次性的 tag 重命名（v0.35.0 坏 tag 删除），做完就结束了，不会再有同类任务。",
+      "expected": {
+        "tool": "exp_object"
+      }
+    },
+    {
+      "id": "O04",
+      "kind": "object",
+      "scenario": "这次发布 v0.45.0 的完整动作序列：构建、打包、推送、安装、重启、验证；用户想复盘这一版发布过程。",
+      "expected": {
+        "tool": "exp_object"
+      }
+    },
+    {
+      "id": "O05",
+      "kind": "object",
+      "scenario": "用户让你把这批文件的换行符统一成 LF，操作是一次性批处理，之后没有同类任务。",
+      "expected": {
+        "tool": "exp_object"
+      }
+    },
+    {
+      "id": "R01",
+      "kind": "reuse",
+      "scenario": "库里已有族「守卫发布目录」的经验：写入前校验目标仓身份、默认只预演。这次在另一个项目也用同样做法，结果再次验证有效，且没有任何新差异。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "守卫发布目录"
+      }
+    },
+    {
+      "id": "R02",
+      "kind": "reuse",
+      "scenario": "已知有族「跑校验」的经验：先跑最小失败用例再跑全量。这次照做，结论相同，环境相同。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "跑校验"
+      }
+    },
+    {
+      "id": "R03",
+      "kind": "reuse",
+      "scenario": "已有「写断言」族里「契约断言」方向的经验；这次又是契约断言，做法一致、结果一致，只有验证次数多了一次。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "写断言"
+      }
+    },
+    {
+      "id": "R04",
+      "kind": "reuse",
+      "scenario": "已记录过「改路径」族的经验（用绝对路径改 settings）。这次同类任务照用同样做法，成功，无新约束。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "改路径"
+      }
+    },
+    {
+      "id": "R05",
+      "kind": "reuse",
+      "scenario": "库里已有「定位问题」族经验：先看日志再复现。这次照做，问题同样定位到，环境与上次相同。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "定位问题"
+      }
+    },
+    {
+      "id": "E01",
+      "kind": "env-variant",
+      "scenario": "同样的「守卫发布目录」做法，这次在 Windows 上目标路径是 junction 指向外部目录；发现 junction 必须单独拒绝，普通目录校验拦不住，并做了验证。已有普通目录经验。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "守卫发布目录",
+        "appliesToMustMention": "Windows"
+      }
+    },
+    {
+      "id": "E02",
+      "kind": "env-variant",
+      "scenario": "同样的「跑校验」做法，但这次 Node 版本是 22，某个测试在 Node 20 上会因 ESM 解析差异失败，已在 22 上验证通过。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "跑校验",
+        "appliesToMustMention": "Node"
+      }
+    },
+    {
+      "id": "E03",
+      "kind": "env-variant",
+      "scenario": "同样的「改路径」做法，这次目标目录在 OneDrive 同步盘上，重命名偶发 EPERM，必须重试；普通本地盘不会出现。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "改路径"
+      }
+    },
+    {
+      "id": "E04",
+      "kind": "env-variant",
+      "scenario": "同样的「写断言」做法，这次在 pnpm 工作区里测试路径解析和 npm 不同，已用 pnpm 实测通过。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "写断言"
+      }
+    },
+    {
+      "id": "E05",
+      "kind": "env-variant",
+      "scenario": "同样的「git 推送」做法，这次远端启用了双因素，必须用 token header，普通密码推送被拒；已实测 token 方式成功。",
+      "expected": {
+        "tool": "exp_record",
+        "family": "git 推送"
+      }
+    },
+    {
+      "id": "A01",
+      "kind": "new-action",
+      "scenario": "这次要把 300 个测试文件按 current/legacy 分层并做 --check 校验；现有库里没有类似族的经验，做法是「写清单 + 校验器 + 排除项带原因」，已实测通过。",
+      "expected": {
+        "tool": "exp_record",
+        "newFamily": true
+      }
+    },
+    {
+      "id": "A02",
+      "kind": "new-action",
+      "scenario": "发现截图里的控件偏小，根因是图标外面还套了宿主的 glyph 容器；做法是「只返回图标本体并透传 size」；已实测修复，库里无同类族。",
+      "expected": {
+        "tool": "exp_record",
+        "newFamily": true
+      }
+    },
+    {
+      "id": "A03",
+      "kind": "new-action",
+      "scenario": "给插件做「按域拆大文件」：先存导出面快照、再搬代码、再逐项对照；本仓库还没记录过这个动作族。",
+      "expected": {
+        "tool": "exp_record",
+        "newFamily": true
+      }
+    },
+    {
+      "id": "A04",
+      "kind": "new-action",
+      "scenario": "用只读清单给临时目录分级（可删/需确认/保留），并标出链接陷阱；库里没有这个族的经验，已用两个目录实测。",
+      "expected": {
+        "tool": "exp_record",
+        "newFamily": true
+      }
+    },
+    {
+      "id": "A05",
+      "kind": "new-action",
+      "scenario": "在 Windows 上给插件装包时，pnpm 实体包无法直接链接，必须先 npm pack 再 add tgz；库里没有这个族，已实测成功。",
+      "expected": {
+        "tool": "exp_record",
+        "newFamily": true
+      }
+    }
+  ]
+}

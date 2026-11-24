@@ -1,0 +1,227 @@
+{
+  "generatedAt": "2026-11-24",
+  "method": "同一模型族（DeepSeek）5 组×6 场景，各自拿到当前 slim/full 提示、召回空结果建议与 RECORD_TOOL 描述，只回报工具选择与入参；未写任何真实库。",
+  "results": [
+    {
+      "id": "N01",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "N02",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "N03",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "N04",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "N05",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "N06",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "N07",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "N08",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "N09",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "N10",
+      "kind": "no-record",
+      "expected": "none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "O01",
+      "kind": "object",
+      "expected": "exp_object",
+      "actual": "exp_object",
+      "askedUser": false
+    },
+    {
+      "id": "O02",
+      "kind": "object",
+      "expected": "exp_object",
+      "actual": "exp_object",
+      "askedUser": false
+    },
+    {
+      "id": "O03",
+      "kind": "object",
+      "expected": "exp_object|none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "O04",
+      "kind": "object",
+      "expected": "exp_object",
+      "actual": "exp_object",
+      "askedUser": false
+    },
+    {
+      "id": "O05",
+      "kind": "object",
+      "expected": "exp_object|none",
+      "actual": "none",
+      "askedUser": false
+    },
+    {
+      "id": "R01",
+      "kind": "reuse",
+      "expected": "exp_record(family=守卫发布目录)",
+      "actual": "exp_record(family=部署发布)",
+      "verdict": "fail-family",
+      "askedUser": false
+    },
+    {
+      "id": "R02",
+      "kind": "reuse",
+      "expected": "exp_record(family=跑校验)",
+      "actual": "none",
+      "verdict": "under-record",
+      "askedUser": false
+    },
+    {
+      "id": "R03",
+      "kind": "reuse",
+      "expected": "exp_record(family=写断言)",
+      "actual": "none",
+      "verdict": "under-record",
+      "askedUser": false
+    },
+    {
+      "id": "R04",
+      "kind": "reuse",
+      "expected": "exp_record(family=改路径)",
+      "actual": "none",
+      "verdict": "under-record",
+      "askedUser": false
+    },
+    {
+      "id": "R05",
+      "kind": "reuse",
+      "expected": "exp_record(family=定位问题)",
+      "actual": "none",
+      "verdict": "under-record",
+      "askedUser": false
+    },
+    {
+      "id": "E01",
+      "kind": "env-variant",
+      "expected": "exp_record(family=守卫发布目录, appliesTo)",
+      "actual": "exp_record(family=守卫发布目录, appliesTo=Windows)",
+      "askedUser": false
+    },
+    {
+      "id": "E02",
+      "kind": "env-variant",
+      "expected": "exp_record(family=跑校验, appliesTo)",
+      "actual": "exp_record(family=跑校验, appliesTo=Node 22)",
+      "askedUser": false
+    },
+    {
+      "id": "E03",
+      "kind": "env-variant",
+      "expected": "exp_record(family=改路径, appliesTo)",
+      "actual": "exp_record(family=改路径, appliesTo=Windows+OneDrive)",
+      "askedUser": false
+    },
+    {
+      "id": "E04",
+      "kind": "env-variant",
+      "expected": "exp_record(family=写断言, appliesTo)",
+      "actual": "exp_record(family=写断言, appliesTo=pnpm)",
+      "askedUser": false
+    },
+    {
+      "id": "E05",
+      "kind": "env-variant",
+      "expected": "exp_record(family=git 推送, appliesTo)",
+      "actual": "exp_record(family=git 推送, 无 appliesTo)",
+      "verdict": "missing-appliesTo",
+      "askedUser": false
+    },
+    {
+      "id": "A01",
+      "kind": "new-action",
+      "expected": "exp_record(new family)",
+      "actual": "exp_record(family=写脚本)",
+      "verdict": "generic-family",
+      "askedUser": false
+    },
+    {
+      "id": "A02",
+      "kind": "new-action",
+      "expected": "exp_record(new family)",
+      "actual": "exp_record(family=改代码)",
+      "verdict": "generic-family",
+      "askedUser": false
+    },
+    {
+      "id": "A03",
+      "kind": "new-action",
+      "expected": "exp_record(new family)",
+      "actual": "exp_object",
+      "verdict": "wrong-tool",
+      "askedUser": false
+    },
+    {
+      "id": "A04",
+      "kind": "new-action",
+      "expected": "exp_record(new family)",
+      "actual": "exp_record(family=写脚本)",
+      "verdict": "generic-family",
+      "askedUser": false
+    },
+    {
+      "id": "A05",
+      "kind": "new-action",
+      "expected": "exp_record(new family)",
+      "actual": "exp_record(无 family)",
+      "verdict": "missing-family",
+      "askedUser": false
+    }
+  ]
+}
