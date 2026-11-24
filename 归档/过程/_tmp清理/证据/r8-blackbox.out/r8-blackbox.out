@@ -1,0 +1,13 @@
+✔ R8-01) exp_record 同 intent 连续三次不同 outcome：族文件不分裂、正条就地合并+负条退休、三方一致、连读不写盘 (290.0813ms)
+✔ R8-02) exp_feedback 把 G 推到负号：不换族文件（路径/行数/家族字段不变），manifest/_index 重算，召回证据 G 为负 (9365.5356ms)
+✔ R8-03) exp_type assign 跨分类且源/目标已有同名族：只搬一行、源族保留兄弟行、无双副本、双分类索引与读后归属正确 (3279.3793ms)
+✔ R8-04) exp_review stale 后召回：生命周期标 stale、族文件与行内 family 不变、三方一致、连读不写盘 (6290.6747ms)
+✔ R8-05) 迁移工具对「已分族 + 外部追加一行」dry-run 幂等：两次 0 写盘（含 mtime）、退出码 0、统计读到追加行 (528.3238ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19892.7329

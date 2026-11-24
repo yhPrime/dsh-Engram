@@ -1,0 +1,11 @@
+import { readStore } from "../kernel/store.js";
+import { ensureTagOverrides, facetOf } from "../kernel/tag-registry.js";
+const exp = "C:/Users/yh/WorkDeepSeek/.exp";
+ensureTagOverrides(exp);
+const rows = readStore(exp).experiences;
+const row = rows.find(r => r.id === "ex_c17a4e76a424");
+console.log("样例行 族:", row.family, "| context:", JSON.stringify(row.context));
+let actionLeft = 0;
+for (const r of rows) for (const t of (r.context||[])) if (facetOf(t) === "action") actionLeft++;
+console.log("全库残留 action 标签数:", actionLeft);
+console.log("条数:", rows.length, "| 族数:", new Set(rows.map(r=>r.family)).size);

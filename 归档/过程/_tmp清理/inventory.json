@@ -1,0 +1,1145 @@
+[
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\audit-a-20261112-104209",
+    "name": "audit-a-20261112-104209",
+    "bytes": 43372767,
+    "files": 13311,
+    "links": 1,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\audit-b-20261112-104117",
+    "name": "audit-b-20261112-104117",
+    "bytes": 43914992,
+    "files": 13324,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-a-20261112-091857",
+    "name": "ext-a-20261112-091857",
+    "bytes": 183712022,
+    "files": 39780,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-b-20261112-091858",
+    "name": "ext-b-20261112-091858",
+    "bytes": 79707925,
+    "files": 13689,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\extc-a-20261112-094926",
+    "name": "extc-a-20261112-094926",
+    "bytes": 91469889,
+    "files": 26611,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\extc-b-20261112-094942",
+    "name": "extc-b-20261112-094942",
+    "bytes": 78495219,
+    "files": 13754,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\extd-a-20261112-101357",
+    "name": "extd-a-20261112-101357",
+    "bytes": 43518558,
+    "files": 13387,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\extd-b-20261112-101423",
+    "name": "extd-b-20261112-101423",
+    "bytes": 62047802,
+    "files": 13528,
+    "links": 1,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\exte-a-20261112-104003",
+    "name": "exte-a-20261112-104003",
+    "bytes": 51807678,
+    "files": 13378,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\exte-b-20261112-104020",
+    "name": "exte-b-20261112-104020",
+    "bytes": 54394981,
+    "files": 13362,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\final-20261112-002052",
+    "name": "final-20261112-002052",
+    "bytes": 109694115,
+    "files": 26577,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\final2-20261112-004321",
+    "name": "final2-20261112-004321",
+    "bytes": 70107333,
+    "files": 13389,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\npm-cache",
+    "name": "npm-cache",
+    "bytes": 42687794,
+    "files": 175,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-20261111-235734",
+    "name": "r8-20261111-235734",
+    "bytes": 85136811,
+    "files": 26482,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\rev-20261112-090037",
+    "name": "rev-20261112-090037",
+    "bytes": 264250639,
+    "files": 55559,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\robust-20261112-082801",
+    "name": "robust-20261112-082801",
+    "bytes": 93201754,
+    "files": 26608,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\runs",
+    "name": "runs",
+    "bytes": 322412461,
+    "files": 66035,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim-0130",
+    "name": "sim-0130",
+    "bytes": 1264978,
+    "files": 30,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim-a",
+    "name": "sim-a",
+    "bytes": 311323,
+    "files": 9,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim-b",
+    "name": "sim-b",
+    "bytes": 133677,
+    "files": 4,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim-c",
+    "name": "sim-c",
+    "bytes": 341095,
+    "files": 11,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim2-0130",
+    "name": "sim2-0130",
+    "bytes": 7169721,
+    "files": 281,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim3-0130",
+    "name": "sim3-0130",
+    "bytes": 4124275,
+    "files": 30,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim4-0130",
+    "name": "sim4-0130",
+    "bytes": 45908808,
+    "files": 13236,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim5-20261111-2309",
+    "name": "sim5-20261111-2309",
+    "bytes": 85975596,
+    "files": 26562,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim6-20261111-233102",
+    "name": "sim6-20261111-233102",
+    "bytes": 161326881,
+    "files": 39792,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\skill-20261111-231152",
+    "name": "skill-20261111-231152",
+    "bytes": 67121935,
+    "files": 13228,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\skillverify2-20261111-233043",
+    "name": "skillverify2-20261111-233043",
+    "bytes": 67891662,
+    "files": 13415,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\skillverify3-20261111-235801",
+    "name": "skillverify3-20261111-235801",
+    "bytes": 66098080,
+    "files": 13421,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify",
+    "name": "verify",
+    "bytes": 1960913,
+    "files": 86,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-0130",
+    "name": "verify-0130",
+    "bytes": 336477530,
+    "files": 69273,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify10",
+    "name": "verify10",
+    "bytes": 56190005,
+    "files": 13922,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify11",
+    "name": "verify11",
+    "bytes": 105334302,
+    "files": 16156,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify12",
+    "name": "verify12",
+    "bytes": 798148038,
+    "files": 239351,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify13",
+    "name": "verify13",
+    "bytes": 722348505,
+    "files": 118843,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify14",
+    "name": "verify14",
+    "bytes": 93187,
+    "files": 2,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify2",
+    "name": "verify2",
+    "bytes": 6192171,
+    "files": 271,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify3",
+    "name": "verify3",
+    "bytes": 42719487,
+    "files": 1630,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify4",
+    "name": "verify4",
+    "bytes": 240145410,
+    "files": 7753,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify5",
+    "name": "verify5",
+    "bytes": 192152671,
+    "files": 16075,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify6",
+    "name": "verify6",
+    "bytes": 106015334,
+    "files": 27057,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify7",
+    "name": "verify7",
+    "bytes": 44966213,
+    "files": 13301,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify8",
+    "name": "verify8",
+    "bytes": 53216060,
+    "files": 13743,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify9",
+    "name": "verify9",
+    "bytes": 68472343,
+    "files": 14404,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\audit-a-stamp.txt",
+    "name": "audit-a-stamp.txt",
+    "bytes": 17,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-api-workspace-controller_lib_types_directory-picker.js-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-api-workspace-controller_lib_types_directory-picker.js-.txt",
+    "bytes": 9842,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-api-workspace-controller_src_directory-picker.ts-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-api-workspace-controller_src_directory-picker.ts-.txt",
+    "bytes": 6909,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-client-ui-commands_src_client_directory.ts-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-client-ui-commands_src_client_directory.ts-.txt",
+    "bytes": 6829,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-client-ui-directory-picker-native_src_client_index.ts-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-client-ui-directory-picker-native_src_client_index.ts-.txt",
+    "bytes": 2204,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker_lib_index.js-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker_lib_index.js-.txt",
+    "bytes": 1845,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker_README.zh.md-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker_README.zh.md-.txt",
+    "bytes": 5882,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-auto_src_index.ts-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-auto_src_index.ts-.txt",
+    "bytes": 5189,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-auto_src_probe.ts-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-auto_src_probe.ts-.txt",
+    "bytes": 1702,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-auto_src_resolve.ts-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-auto_src_resolve.ts-.txt",
+    "bytes": 3071,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-native_README.zh.md-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-native_README.zh.md-.txt",
+    "bytes": 7111,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-native_src_native-picker.ts-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-host-directory-picker-native_src_native-picker.ts-.txt",
+    "bytes": 5909,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-web-app_cordis.patch.yml-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-web-app_cordis.patch.yml-.txt",
+    "bytes": 24174,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\ext-dsh_node_modules_@deepseek-ai_dsh-web-app_presets_standard.patch.yml-.txt",
+    "name": "ext-dsh_node_modules_@deepseek-ai_dsh-web-app_presets_standard.patch.yml-.txt",
+    "bytes": 7286,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\extc-b-current.txt",
+    "name": "extc-b-current.txt",
+    "bytes": 61,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\extract-session.mjs",
+    "name": "extract-session.mjs",
+    "bytes": 1792,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\final-current.txt",
+    "name": "final-current.txt",
+    "bytes": 60,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\final-kernel.log",
+    "name": "final-kernel.log",
+    "bytes": 26245,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\final-kernel2.log",
+    "name": "final-kernel2.log",
+    "bytes": 26248,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\final-test.log",
+    "name": "final-test.log",
+    "bytes": 25496,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\final-ui.log",
+    "name": "final-ui.log",
+    "bytes": 3368,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\final-ui2.log",
+    "name": "final-ui2.log",
+    "bytes": 5254,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-blackbox.out",
+    "name": "r8-blackbox.out",
+    "bytes": 915,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-blackbox.out.err",
+    "name": "r8-blackbox.out.err",
+    "bytes": 0,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-realuse.out",
+    "name": "r8-realuse.out",
+    "bytes": 785,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-realuse.out.err",
+    "name": "r8-realuse.out.err",
+    "bytes": 0,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-realuse2.out",
+    "name": "r8-realuse2.out",
+    "bytes": 4182,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-realuse2.out.err",
+    "name": "r8-realuse2.out.err",
+    "bytes": 0,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-robustness.out",
+    "name": "r8-robustness.out",
+    "bytes": 1421,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-robustness.out.err",
+    "name": "r8-robustness.out.err",
+    "bytes": 0,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-whitebox.out",
+    "name": "r8-whitebox.out",
+    "bytes": 1178,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\r8-whitebox.out.err",
+    "name": "r8-whitebox.out.err",
+    "bytes": 0,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim-0130-scenario.md",
+    "name": "sim-0130-scenario.md",
+    "bytes": 4466,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim2-0130-scenario.md",
+    "name": "sim2-0130-scenario.md",
+    "bytes": 3410,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim3-0130-scenario.md",
+    "name": "sim3-0130-scenario.md",
+    "bytes": 3829,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\sim4-0130-scenario.md",
+    "name": "sim4-0130-scenario.md",
+    "bytes": 3626,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\skill-0130-scenario.md",
+    "name": "skill-0130-scenario.md",
+    "bytes": 4031,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-0213-v1.log",
+    "name": "verify-0213-v1.log",
+    "bytes": 49,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-0213-v2.log",
+    "name": "verify-0213-v2.log",
+    "bytes": 101087,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-0231.log",
+    "name": "verify-0231.log",
+    "bytes": 101527,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-0232.log",
+    "name": "verify-0232.log",
+    "bytes": 101638,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-exp.mjs",
+    "name": "verify-exp.mjs",
+    "bytes": 753,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-github.py",
+    "name": "verify-github.py",
+    "bytes": 1968,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-pass1.log",
+    "name": "verify-pass1.log",
+    "bytes": 3365,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-pass2.log",
+    "name": "verify-pass2.log",
+    "bytes": 3376,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-real-migration.mjs",
+    "name": "verify-real-migration.mjs",
+    "bytes": 997,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-revert.mjs",
+    "name": "verify-revert.mjs",
+    "bytes": 611,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "container",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\_tmp\\verify-taxonomy.mjs",
+    "name": "verify-taxonomy.mjs",
+    "bytes": 626,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\accept-shard",
+    "name": "accept-shard",
+    "bytes": 612083232,
+    "files": 1331,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\audit-20261112-105509",
+    "name": "audit-20261112-105509",
+    "bytes": 48312209,
+    "files": 14061,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\exp-copy-test",
+    "name": "exp-copy-test",
+    "bytes": 265854,
+    "files": 48,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\exp-flat-migrate",
+    "name": "exp-flat-migrate",
+    "bytes": 86222283,
+    "files": 14598,
+    "links": 0,
+    "hasGit": true
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\exp-flat-test",
+    "name": "exp-flat-test",
+    "bytes": 86222283,
+    "files": 14598,
+    "links": 0,
+    "hasGit": true
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\exp-split-test",
+    "name": "exp-split-test",
+    "bytes": 85665758,
+    "files": 14555,
+    "links": 0,
+    "hasGit": true
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\fixer-task3",
+    "name": "fixer-task3",
+    "bytes": 6536386,
+    "files": 880,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\fixer-task7",
+    "name": "fixer-task7",
+    "bytes": 1018961,
+    "files": 14,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\p3c",
+    "name": "p3c",
+    "bytes": 3820040,
+    "files": 104,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\task8",
+    "name": "task8",
+    "bytes": 126842,
+    "files": 8,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\audit-d3.mjs",
+    "name": "audit-d3.mjs",
+    "bytes": 1532,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\final-check.mjs",
+    "name": "final-check.mjs",
+    "bytes": 491,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\final-test-1.log",
+    "name": "final-test-1.log",
+    "bytes": 83181,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\final-test-2.log",
+    "name": "final-test-2.log",
+    "bytes": 83181,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\final-test.log",
+    "name": "final-test.log",
+    "bytes": 87269,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\final-tools.log",
+    "name": "final-tools.log",
+    "bytes": 4557,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\final-ui-1.log",
+    "name": "final-ui-1.log",
+    "bytes": 19450,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\final-ui-2.log",
+    "name": "final-ui-2.log",
+    "bytes": 19450,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\final-ui.log",
+    "name": "final-ui.log",
+    "bytes": 19844,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\r8-test.log",
+    "name": "r8-test.log",
+    "bytes": 83180,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\r8-ui.log",
+    "name": "r8-ui.log",
+    "bytes": 19450,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-0381.mjs",
+    "name": "verify-0381.mjs",
+    "bytes": 639,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-flat-live.mjs",
+    "name": "verify-flat-live.mjs",
+    "bytes": 960,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-live-api.mjs",
+    "name": "verify-live-api.mjs",
+    "bytes": 1379,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-live-api2.mjs",
+    "name": "verify-live-api2.mjs",
+    "bytes": 1409,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-live-split.mjs",
+    "name": "verify-live-split.mjs",
+    "bytes": 1310,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-live.mjs",
+    "name": "verify-live.mjs",
+    "bytes": 648,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-rehearsal.mjs",
+    "name": "verify-rehearsal.mjs",
+    "bytes": 624,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-release-api.mjs",
+    "name": "verify-release-api.mjs",
+    "bytes": 3249,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-release-smoke.mjs",
+    "name": "verify-release-smoke.mjs",
+    "bytes": 1166,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-reps.mjs",
+    "name": "verify-reps.mjs",
+    "bytes": 508,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-restored.mjs",
+    "name": "verify-restored.mjs",
+    "bytes": 294,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-split.mjs",
+    "name": "verify-split.mjs",
+    "bytes": 1133,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify-verbatim.mjs",
+    "name": "verify-verbatim.mjs",
+    "bytes": 2404,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  },
+  {
+    "root": "dev",
+    "path": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev\\_tmp\\verify240.mjs",
+    "name": "verify240.mjs",
+    "bytes": 276,
+    "files": 1,
+    "links": 0,
+    "hasGit": false
+  }
+]
