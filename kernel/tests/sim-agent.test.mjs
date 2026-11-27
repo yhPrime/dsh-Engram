@@ -79,7 +79,7 @@ check('记忆 → 回想：正回报做法排在负回报前面，负样本仍�
   const bad = agent.record({ intent: '做研学课 PPT 插页', action: '直接套模板', outcome: 'failed', type: 'PPT / 课件', note: '页脚错位' })
   const recalled = agent.recall('做研学课 PPT 插页')
   assert.equal(recalled.candidates[0].action, '先定主题色再排版')
-  assert.equal(recalled.mode, 'advantage', '有正负对照时应走 advantage 排序')
+  assert.equal(recalled.mode, 'blend', '有正负对照时 auto 走 blend 排序（Â 参与 40%）')
   const ids = agent.evidenceIds(recalled)
   assert.ok(ids.includes(good.id) && ids.includes(bad.id), '两条都应被召回（负样本保留做对照）')
 })

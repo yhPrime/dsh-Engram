@@ -132,7 +132,7 @@ check('沉淀 → 3 次 helped → 显式 {skill} 取正文；经验召回仍给
   assert.ok(recalled.skill.body.includes('## 做法'), recalled.skill.body)
   assert.ok(Array.isArray(recalled.candidates), 'candidates 不是数组')
   const plain = agent.call('exp_recall', { intent: '给 PPT 插页' })
-  assert.ok(['advantage', 'evidence'].includes(plain.mode), `经验召回 mode 异常：${plain.mode}`)
+  assert.ok(['advantage', 'evidence', 'blend'].includes(plain.mode), `经验召回 mode 异常：${plain.mode}`)
   assert.ok(Array.isArray(plain.candidates), '经验召回应带 candidates 数组')
 })
 

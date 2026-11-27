@@ -87,7 +87,7 @@ check('学到好做法：成功后下次 top1 换成它', () => {
   agent.record({ intent: task.intent, action: '克隆相邻页再改字', outcome: 'success', type: TRUTH.insert.type })
   const recalled = agent.recall(task.intent)
   assert.equal(recalled.candidates[0].action, '克隆相邻页再改字')
-  assert.equal(recalled.mode, 'advantage')
+  assert.equal(recalled.mode, 'blend')
 })
 
 check('重复同一做法：就地更新、hits 递增（间隔重复）', () => {

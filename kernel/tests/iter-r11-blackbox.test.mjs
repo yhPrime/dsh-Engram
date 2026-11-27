@@ -775,7 +775,7 @@ await check('5 usage.jsonl 12 行逐行 JSON.parse、tool 键集封闭、at 合�
 
   assert.equal(plain.candidates, 0)
   assert.equal(plain.hit, false)
-  assert.ok(['advantage', 'evidence'].includes(plain.mode), `普通召回 mode 非法：${plain.mode}`)
+  assert.ok(['advantage', 'evidence', 'blend'].includes(plain.mode), `普通召回 mode 非法：${plain.mode}`)
   assert.equal(plain.cold, false)
   assert.equal(typeof plain.route, 'string')
   assert.equal(typeof plain.route_score, 'number')

@@ -430,7 +430,7 @@ check('4.2 exp_recall({family,intent})：族内排序分支候选同样带 famil
 
 check('4.3 exp_recall({intent})：回执顶层关键字段齐（不因 0.38 变形）', () => {
   const out = call('exp_recall', { intent: '按契约断言核对动画页差异', limit: 3 })
-  assert.ok(['evidence', 'advantage'].includes(out.mode), `意图召回模式异常：${out.mode}`)
+  assert.ok(['evidence', 'advantage', 'blend'].includes(out.mode), `意图召回模式异常：${out.mode}`)
   for (const key of ['intent', 'mode', 'brief', 'note', 'route', 'candidates', 'recent', 'pendingSkills']) {
     assert.ok(Object.prototype.hasOwnProperty.call(out, key), `意图召回缺顶层字段 ${key}：${JSON.stringify(Object.keys(out))}`)
   }

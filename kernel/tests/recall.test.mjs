@@ -4,7 +4,7 @@
  *  - artifact 别名归一（pptx / 幻灯片 / 课件 都算 ppt）；
  *  - 无关意图不许假召回；
  *  - 无成败对照时排序必须标 degenerate + mode=evidence，别假装 Â 有区分度；
- *  - 有对照（success vs failed）时回到 advantage 模式，好做法排前；
+ *  - 有对照（success vs failed）时 auto 走 blend 排序（Â 参与 40%），好做法排前；
  *  - 写入侧清洗工具调用残渣、从残渣里捞回丢失的类型；
  *  - exp_type assign 能定点改挂类型且不动 hits；
  *  - 回报口径只有 kernel 的 OUTCOME_SCORES 一份。
@@ -117,9 +117,9 @@ check('有对照：失败做法不被取代，两条都在（负样本必须留�
   assert.equal(visible.some((item) => item.outcome === 'failed'), true)
 })
 
-check('有对照：mode=advantage，成功做法advantage 为正、失败为负，且排在前', () => {
+check('有对照：auto→mode=blend，成功做法 advantage 为正、失败为负，且排在前', () => {
   const ranked = rankExperiences(contrast.store, '把插件发布到 GitHub', 5)
-  assert.equal(ranked.mode, 'advantage')
+  assert.equal(ranked.mode, 'blend')
   assert.equal(ranked.degenerate, false)
   assert.ok(ranked.advantage_spread > DEGENERATE_ADV_SPREAD, `spread=${ranked.advantage_spread}`)
   const top = ranked.candidates[0]

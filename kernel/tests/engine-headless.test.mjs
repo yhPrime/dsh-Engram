@@ -75,7 +75,7 @@ await check('headless 全链路：记录 → 沉淀 → 采用 → 遇阻覆盖 
   assert.ok(hit.skill.body.includes('## 做法'), hit.skill.body)
   assert.ok(Array.isArray(hit.candidates), 'candidates 应为数组')
   const plain = engine.recall({ intent: '给 PPT 插页' })
-  assert.ok(['advantage', 'evidence'].includes(plain.mode), `intent 召回 mode 异常：${plain.mode}`)
+  assert.ok(['advantage', 'evidence', 'blend'].includes(plain.mode), `intent 召回 mode 异常：${plain.mode}`)
 
   let last = null
   for (let i = 0; i < 3; i += 1) {

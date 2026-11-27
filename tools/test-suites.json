@@ -7,6 +7,8 @@
     "kernel": [
       "kernel/tests/kernel.test.mjs",
       "kernel/tests/recall.test.mjs",
+      "kernel/tests/retrieval-mode-046.test.mjs",
+      "kernel/tests/critic-filter-046.test.mjs",
       "kernel/tests/store.test.mjs",
       "kernel/tests/cluster.test.mjs",
       "kernel/tests/feedback.test.mjs",

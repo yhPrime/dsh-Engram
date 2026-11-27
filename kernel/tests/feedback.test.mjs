@@ -163,7 +163,7 @@ check('hurt 到负回报后，这条经验不再排第一', () => {
     note: '推错了旧树',
   })
   const before = rankExperiences(store, '把插件发布到 GitHub', 5)
-  assert.equal(before.mode, 'advantage', `mode=${before.mode}`)
+  assert.equal(before.mode, 'blend', `mode=${before.mode}`)
   assert.equal(before.candidates[0].action, good.action, '反馈前：验证过的做法排第一')
   for (let i = 0; i < 5; i += 1) applyFeedback(store, good.id, { result: 'hurt', note: '这次没帮上' })
   assert.ok(good.G < 0, `反馈后 G=${good.G}`)
