@@ -65,8 +65,8 @@ engine.snapshot()                              // { store, file, exists, bytes, 
 
 ## 工具
 
-- `exp_record`：记可复用做法与结果。**族=可复用动作模式**（`family`，动词+对象）；**方向=族内场景**（`context/labels` 里的 direction 标签，须是该族已登记方向）；裸命令/裸工具名/单文件无技法编辑会被拒记（那是任务流水，改用 `exp_object`）
-- `exp_recall`：按意图召回经验（簇路由 + JitRL）。技能**不再参与意图匹配**——按 `{skill}` 点名取正文、按 `{group}` 列组内名字、按 `{family}` 只读单个族分片
+- `exp_record`：记可复用做法与结果。**只记这套环境特有的东西**：这里能成、换个环境未必成的做法；这里会挂的做法（报错原文 + 触发条件 + 绕过）；这里特有的约束与口径。通用步骤不记。**族=可复用动作模式**（`family`，动词+对象）；**方向=族内场景**（`context/labels` 里的 direction 标签，须是该族已登记方向）；裸命令/裸工具名/单文件无技法编辑会被拒记（那是任务流水，改用 `exp_object`）
+- `exp_recall`：按意图召回经验（簇路由 + JitRL：相似度主序、Â 次序）。技能**不再参与意图匹配**——按 `{skill}` 点名取正文、按 `{group}` 列组内名字、按 `{family}` 只读单个族分片
 - `exp_feedback`：用后反馈（经验 id 或 `skill:<slug>`）
 - `exp_consolidate`：同族 ≥3 且正负对照 → 沉淀技能
 - `exp_type`：类型/标签管理；登记 direction 标签须 `facet=direction` + `family`
