@@ -24,7 +24,7 @@
 
 ## 二 论文与方法来源
 
-- **JitRL: Just-in-Time Reinforcement Learning for LLM Agent** —— `kernel.js` 的数学映射（状态抽象、折扣回报、非参数 critic、Â = Q̂ − V̂）。本包注释标的是 **arXiv:2601.18510**；公开的 `jitrl-skill` 引用 **arXiv:2501.18510**。两者编号不一致，**尚未核实是否为同一篇的不同版本**；对外引用前须先确认，确认后本文件与 `kernel.js` 注释一并订正。
+- **JitRL: Just-In-Time Reinforcement Learning — Continual Learning in LLM Agents Without Gradient Updates**（[arXiv:2601.18510](https://arxiv.org/abs/2601.18510)，v4）—— `kernel.js` 的数学映射（状态抽象、折扣回报、非参数 critic、Â = Q̂ − V̂）。2026-11-27 按 arXiv 检索核实：公开的 `jitrl-skill` 引用 **arXiv:2501.18510**，与论文实际编号不一致，以 **2601.18510** 为准；`kernel.js` 注释本就写的该编号，无需改动。
 - 分簇路由的门槛与「不引入 LLM 路由器」的判断依据：**arXiv:2610.38796** §C.2（对自带相似度检索的系统加路由无一致奖励、成本 +8–29%）。
 
 算法与思想本身不受版权保护；本包的实现是独立的，未复制上述论文作者或第三方仓库的代码。论文正文与图表的引用遵循学术引用惯例。
