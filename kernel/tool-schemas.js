@@ -7,7 +7,7 @@ import { TAG_FACET_LABELS, TAG_VISIBLE_FACETS } from './tag-registry.js'
 
 export const RECORD_TOOL = {
   name: 'exp_record',
-  description: '记录一条可复用的工作经验（做法 + 结果）。族=可复用动作（如 跑测试/写断言/git 推送），用 family 指定；方向标签=族内场景（如 写断言下的 契约断言/回归断言/探针先行），放 context/labels。同一做法就地更新 hits，近似替换写新条并标记旧条被取代。裸命令/裸工具名/单文件无技法编辑会被拒记——那是具体任务流水，改用 exp_object 记。标签只写类型不写实例名（仓库名等会被丢弃并记 tagsRejected）。',
+  description: '记录一条可复用的工作经验（做法 + 结果）。只记这套环境特有的东西：① 在这里能成、换个环境未必成的做法；② 在这里会挂的做法（报错原文 + 触发条件 + 绕过）；③ 这里特有的约束与口径。判断标准只有一条：下次在这台机器上遇到同类任务，这条能不能让我少踩一次坑。写清命令/参数/路径/版本/报错原文，通用步骤不记。族=可复用动作（如 跑测试/写断言/git 推送），用 family 指定；方向标签=族内场景（如 写断言下的 契约断言/回归断言/探针先行），放 context/labels。同一做法就地更新 hits，近似替换写新条并标记旧条被取代。裸命令/裸工具名/单文件无技法编辑会被拒记——那是具体任务流水，改用 exp_object 记。标签只写类型不写实例名（仓库名等会被丢弃并记 tagsRejected）。',
   parameters: {
     intent: { type: 'string', required: true, description: '要做的任务/意图。' },
     action: { type: 'string', required: true, description: '采取的做法或方案名。' },
