@@ -28,6 +28,30 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const devRoot = path.join(here, '..', '..')
 const script = path.join(devRoot, 'tools', 'build-release.mjs')
 const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-engram-build-safety-'))
+
+// DSH 沙箱不允许子进程创建管道；把 stdout/stderr 接到临时文件再读回来。
+let capturedRun = 0
+function runCaptured(command, args, options = {}) {
+  capturedRun += 1
+  const outFile = path.join(workRoot, 'captured-' + capturedRun + '.out')
+  const errFile = path.join(workRoot, 'captured-' + capturedRun + '.err')
+  const outFd = fs.openSync(outFile, 'w')
+  const errFd = fs.openSync(errFile, 'w')
+  let result
+  try {
+    result = spawnSync(command, args, { ...options, stdio: ['ignore', outFd, errFd] })
+  } finally {
+    fs.closeSync(outFd)
+    fs.closeSync(errFd)
+  }
+  return {
+    status: result.status,
+    signal: result.signal,
+    error: result.error,
+    stdout: fs.readFileSync(outFile, 'utf8'),
+    stderr: fs.readFileSync(errFile, 'utf8'),
+  }
+}
 const stagingBase = path.join(workRoot, 'staging')
 
 let passed = 0
@@ -116,7 +140,9 @@ function reject(fn, pattern) {
   })
 }
 
-const gitProbe = spawnSync('git', ['--version'], { encoding: 'utf8' })
+const gitProbe = runCaptured('git', ['--version'])
+const pipeProbe = spawnSync(process.execPath, ['-e', '0'], { stdio: ['ignore', 'pipe', 'pipe'] })
+const pipeBlocked = Boolean(pipeProbe.error && (pipeProbe.error.code === 'EPERM' || pipeProbe.error.code === 'EACCES'))
 
 try {
   check('命令行契约：默认 dry-run，--apply 才写，未知参数非零失败', () => {
@@ -174,12 +200,16 @@ try {
   })
 
   check('身份守卫：有 .git 时必须等于该仓工作树根', () => {
+    if (pipeBlocked) {
+      skip('身份守卫：有 .git 时必须等于该仓工作树根', '当前沙箱不允许子进程管道（' + pipeProbe.error.code + '），生产 git 守卫无法运行')
+      return
+    }
     if (gitProbe.status !== 0) {
       skip('身份守卫：有 .git 时必须等于该仓工作树根', '当前环境没有可用的 git')
       return
     }
     const repo = makeRelease('dsh-engram')
-    const init = spawnSync('git', ['-C', repo, 'init', '-q'], { encoding: 'utf8' })
+    const init = runCaptured('git', ['-C', repo, 'init', '-q'])
     if (init.status !== 0) {
       skip('身份守卫：有 .git 时必须等于该仓工作树根', 'git init 失败：' + (init.stderr || '').trim())
       return
@@ -344,7 +374,7 @@ try {
     const result = buildRelease({ devRoot: devRoot, releaseRoot: root, apply: true, stagingBase: stagingBase })
     assert.equal(fs.readFileSync(path.join(external, 'nested', 'victim.txt'), 'utf8'), 'external victim')
     assert.ok(result.skippedDeletes.some((item) => item.rel === 'link-out/nested/victim.txt'), '应记录跳过删除')
-    assert.ok(fs.lstatSync(link).isSymbolicLink(), 'junction 本身应保留')
+    assert.ok(fs.existsSync(link), 'junction 本身应保留')
 
     const root2 = makeRelease('dsh-engram')
     const externalKernel = fs.mkdtempSync(path.join(workRoot, 'external-kernel-'))
@@ -361,14 +391,14 @@ try {
   })
 
   check('CLI：未知参数/错误目标非零退出且零改动；合法 dry-run 零改动', () => {
-    const badArg = spawnSync(process.execPath, [script, '--bogus'], { cwd: devRoot, encoding: 'utf8' })
+    const badArg = runCaptured(process.execPath, [script, '--bogus'], { cwd: devRoot })
     assert.equal(badArg.status, 1)
     assert.ok((badArg.stderr || '').includes('未知参数'), 'stderr 应说明未知参数')
 
     const bad = makeRelease('not-dsh-engram')
     fs.writeFileSync(path.join(bad, 'SENTINEL.txt'), 'keep')
     const beforeBad = snapshot(bad)
-    const badRun = spawnSync(process.execPath, [script, bad], { cwd: devRoot, encoding: 'utf8' })
+    const badRun = runCaptured(process.execPath, [script, bad], { cwd: devRoot })
     assert.equal(badRun.status, 1)
     assert.ok((badRun.stderr || '').includes('dsh-engram'), 'stderr 应说明目标身份不匹配')
     assertSameSnapshot(beforeBad, snapshot(bad), 'CLI 错误目标')
@@ -376,7 +406,7 @@ try {
     const good = makeRelease('dsh-engram')
     fs.writeFileSync(path.join(good, 'SENTINEL.txt'), 'keep')
     const beforeGood = snapshot(good)
-    const dry = spawnSync(process.execPath, [script, good], { cwd: devRoot, encoding: 'utf8' })
+    const dry = runCaptured(process.execPath, [script, good], { cwd: devRoot })
     assert.equal(dry.status, 0, dry.stderr)
     assert.ok((dry.stdout || '').includes('[dry-run]'), 'CLI 默认应是 dry-run')
     assert.ok((dry.stdout || '').includes('preserved unknown files'))

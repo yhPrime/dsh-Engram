@@ -66,6 +66,26 @@ function samePath(left, right) {
   return a === b
 }
 
+// Node 24 在 Windows 上 lstat 不再把 junction 标成符号链接，readlink 也会 EINVAL；
+// 用 native realpath 与字面路径比较兜底。普通路径大小写差异走 samePath（不区分大小写）。
+function isLinkLike(target, stat) {
+  let info = stat
+  if (!info) {
+    try {
+      info = fs.lstatSync(target)
+    } catch (error) {
+      return false
+    }
+  }
+  if (info.isSymbolicLink()) return true
+  if (process.platform !== 'win32') return false
+  try {
+    return !samePath(path.resolve(target), fs.realpathSync.native(target))
+  } catch (error) {
+    return false
+  }
+}
+
 function isInside(child, parent) {
   const rel = path.relative(parent, child)
   return rel !== '' && rel !== '.' && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel)
@@ -153,7 +173,7 @@ function findSymlinkInPath(root, abs) {
     } catch (error) {
       return null
     }
-    if (stat.isSymbolicLink()) return current
+    if (isLinkLike(current, stat)) return current
   }
   return null
 }
@@ -167,9 +187,9 @@ export function assertReleaseRoot(releaseRoot, devRoot) {
   } catch (error) {
     throw new BuildError('目标仓不存在：' + target, 'not-found')
   }
-  if (stat.isSymbolicLink()) throw new BuildError('目标仓不能是符号链接/junction 根：' + target, 'symlink-root')
+  if (isLinkLike(target, stat)) throw new BuildError('目标仓不能是符号链接/junction 根：' + target, 'symlink-root')
   if (!stat.isDirectory()) throw new BuildError('目标仓不是目录：' + target, 'not-dir')
-  const realTarget = fs.realpathSync(target)
+  const realTarget = fs.realpathSync.native(target)
   const realDev = fs.realpathSync(dev)
   const filesystemRoot = path.parse(realTarget).root
   if (samePath(realTarget, filesystemRoot)) throw new BuildError('拒绝把文件系统根作为发布仓：' + realTarget, 'filesystem-root')
@@ -403,7 +423,7 @@ function collectPreserved(releaseRoot, desired, stale) {
       } catch (error) {
         continue
       }
-      if (stat.isSymbolicLink()) {
+      if (isLinkLike(abs, stat)) {
         unknown.push(rel)
         continue
       }
@@ -432,7 +452,7 @@ function writeEntry(releaseRoot, rel, stagingRoot) {
     if (error.code !== 'ENOENT') throw error
   }
   if (stat && stat.isDirectory()) throw new BuildError('目标路径是目录，拒绝覆盖：' + rel, 'dir-conflict')
-  if (stat && stat.isSymbolicLink()) fs.unlinkSync(dst)
+  if (stat && isLinkLike(dst, stat)) fs.unlinkSync(dst)
   fs.mkdirSync(path.dirname(dst), { recursive: true })
   const tmp = path.join(path.dirname(dst), '.' + path.basename(dst) + '.build-tmp-' + process.pid)
   try {
@@ -475,7 +495,7 @@ function applyPlan(context) {
       result.skippedDeletes.push({ rel: rel, reason: error.message })
       continue
     }
-    if (stat.isSymbolicLink()) {
+    if (isLinkLike(abs, stat)) {
       result.skippedDeletes.push({ rel: rel, reason: '是符号链接/junction，拒绝跟进' })
       continue
     }
