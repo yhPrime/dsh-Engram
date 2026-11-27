@@ -242,7 +242,7 @@ export function assertReleaseRoot(releaseRoot, devRoot) {
     if (gitStat.isSymbolicLink()) throw new BuildError('.git 是符号链接，无法确认工作树根：' + gitPath, 'git-root')
     let top = ''
     try {
-      top = String(execFileSync('git', ['-C', target, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).trim()
+      top = gitShowToplevel(target)
     } catch (error) {
       throw new BuildError('目标有 .git 但无法解析工作树根：' + (error.message || error), 'git-root')
     }
@@ -262,6 +262,23 @@ export function assertReleaseRoot(releaseRoot, devRoot) {
       if (next === cursor) break
       cursor = next
     }
+  }
+}
+
+// 沙箱可能禁止子进程管道；git 输出走临时文件，别用 encoding/pipe。
+function gitShowToplevel(target) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-git-'))
+  const outFile = path.join(dir, 'out.txt')
+  try {
+    const fd = fs.openSync(outFile, 'w')
+    try {
+      execFileSync('git', ['-C', target, 'rev-parse', '--show-toplevel'], { stdio: ['ignore', fd, 'ignore'] })
+    } finally {
+      fs.closeSync(fd)
+    }
+    return fs.readFileSync(outFile, 'utf8').trim()
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
   }
 }
 

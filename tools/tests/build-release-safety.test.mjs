@@ -141,8 +141,6 @@ function reject(fn, pattern) {
 }
 
 const gitProbe = runCaptured('git', ['--version'])
-const pipeProbe = spawnSync(process.execPath, ['-e', '0'], { stdio: ['ignore', 'pipe', 'pipe'] })
-const pipeBlocked = Boolean(pipeProbe.error && (pipeProbe.error.code === 'EPERM' || pipeProbe.error.code === 'EACCES'))
 
 try {
   check('命令行契约：默认 dry-run，--apply 才写，未知参数非零失败', () => {
@@ -200,10 +198,6 @@ try {
   })
 
   check('身份守卫：有 .git 时必须等于该仓工作树根', () => {
-    if (pipeBlocked) {
-      skip('身份守卫：有 .git 时必须等于该仓工作树根', '当前沙箱不允许子进程管道（' + pipeProbe.error.code + '），生产 git 守卫无法运行')
-      return
-    }
     if (gitProbe.status !== 0) {
       skip('身份守卫：有 .git 时必须等于该仓工作树根', '当前环境没有可用的 git')
       return
