@@ -74,6 +74,7 @@
     "test:legacy": "node tools/run-tests.mjs legacy",
     "test:release": "node tools/run-tests.mjs release",
     "test:check": "node tools/run-tests.mjs --check",
+    "test:eval": "node kernel/tests/eval-policy-046.test.mjs",
     "test:blackbox": "node tools/tests/blackbox-0209.test.mjs",
     "audit": "node kernel/tools/audit.mjs",
     "release": "node tools/build-release.mjs",

@@ -129,6 +129,16 @@ test('真文件副本：补丁后语法正确、断开硬链接、二次运行�
 
   // 已安装副本可能已经打过补丁（本机就是），先按逆变换还原成未打补丁的样子再测。
   const installedText = fs.readFileSync(installed, 'utf8')
+  // 已安装的插件来自外部，版本可能已改掉页脚结构；本用例只验证已知结构的补丁，
+  // 结构不认识就跳过（找错锚点硬打会把外部文件改坏）。
+  const knownStructure =
+    installedText.includes(FOOTER_ANCHOR) ||
+    (installedText.includes(PATCHED_CONDITION) && installedText.includes(EXPERIENCE_TEXT))
+  if (!knownStructure) {
+    fs.rmSync(scratch, { recursive: true, force: true })
+    t.skip('已安装 client.js 的页脚结构未知（上游版本已变），跳过真文件补丁用例')
+    return
+  }
   const wasPatched = installedText.includes(PATCHED_CONDITION) && installedText.includes(EXPERIENCE_TEXT)
   const unpatched = wasPatched
     ? installedText.split(PATCHED_CONDITION).join(FOOTER_ANCHOR).split(EXPERIENCE_TEXT).join(MEMORY_TEXT)
