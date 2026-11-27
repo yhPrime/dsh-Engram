@@ -25,7 +25,7 @@
  * Run: node kernel/tests/iter-038-r5-s5.test.mjs
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -37,6 +37,14 @@ import { readObjects } from '../objects.js'
 import { readFamilyRegistry } from '../family-registry.js'
 import { readTagOverrides } from '../tag-registry.js'
 import { normalizeFamilyName } from '../family-name.js'
+
+// 沙箱（如 DSH）禁止子进程管道时本测试无法运行：它的命题就是多进程通过 pipe 通信。
+// 用同样的探测把「环境不允许」与「真失败」分开，避免把环境限制记成回归。
+const pipeProbe = spawnSync(process.execPath, ['-e', '0'], { stdio: ['ignore', 'pipe', 'pipe'] })
+if (pipeProbe.error && (pipeProbe.error.code === 'EPERM' || pipeProbe.error.code === 'EACCES')) {
+  console.log('  SKIP r5-s5：当前沙箱不允许子进程管道（EPERM），多进程一致性用例无法运行')
+  process.exit(0)
+}
 
 let passed = 0
 let failed = 0

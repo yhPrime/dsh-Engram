@@ -7,6 +7,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -30,7 +31,23 @@ const MUST_HAVE = [
 ]
 
 function runRunner(args) {
-  return spawnSync(process.execPath, [RUNNER, ...args], { cwd: ROOT, encoding: 'utf8' })
+  // 沙箱可能禁止子进程管道；用临时文件接 stdout/stderr，别再走 encoding 的内部 pipe。
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'run-tests-'))
+  const outFile = path.join(dir, 'out.txt')
+  const errFile = path.join(dir, 'err.txt')
+  const outFd = fs.openSync(outFile, 'w')
+  const errFd = fs.openSync(errFile, 'w')
+  let result
+  try {
+    result = spawnSync(process.execPath, [RUNNER, ...args], { cwd: ROOT, stdio: ['ignore', outFd, errFd] })
+  } finally {
+    fs.closeSync(outFd)
+    fs.closeSync(errFd)
+  }
+  const stdout = fs.readFileSync(outFile, 'utf8')
+  const stderr = fs.readFileSync(errFile, 'utf8')
+  fs.rmSync(dir, { recursive: true, force: true })
+  return { ...result, stdout, stderr }
 }
 
 function readManifest() {
