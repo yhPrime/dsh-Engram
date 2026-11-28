@@ -632,7 +632,10 @@ export async function runFrameBench({ clientPath, frames = FRAMES, warmup = WARM
     counters.__rec.length = 0
     counters.__marks.length = 0
   }
+  const cpu0 = process.cpuUsage()
   pump(frames, true)
+  const cpuUsed = process.cpuUsage(cpu0)
+  const cpuTotalMs = (cpuUsed.user + cpuUsed.system) / 1000
   const sorted = frameTimes.slice().sort((a, b) => a - b)
   const trimLo = Math.floor(sorted.length * 0.1)
   const trimHi = Math.ceil(sorted.length * 0.9)
@@ -662,6 +665,8 @@ export async function runFrameBench({ clientPath, frames = FRAMES, warmup = WARM
     edges: last ? last.edges : null,
     size: last ? last.size : null,
     frameMs,
+    cpuMs: round2(cpuTotalMs),
+    cpuPerFrame: round2(cpuTotalMs / Math.max(1, frames)),
     appFrame: last ? last.frame : null,
     appP50: last ? last.p50 : null,
     appP95: last ? last.p95 : null,

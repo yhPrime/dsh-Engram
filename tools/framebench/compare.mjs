@@ -59,6 +59,7 @@ for (let round = 0; round < ROUNDS; round += 1) {
       p90: res.frameMs.p90,
       appP50: res.appP50,
       appP95: res.appP95,
+      cpu: res.cpuPerFrame,
       nodes: res.phases.nodes,
       edges: res.phases.edges,
       project: res.phases.project,
@@ -71,25 +72,64 @@ for (let round = 0; round < ROUNDS; round += 1) {
 const pick = (key, side) => perRound.map((row) => row[side][key])
 const result = {
   config: { rounds: ROUNDS, frames: FRAMES, warmup: WARMP, loadavg1: load },
-  dev: Object.fromEntries(['frame', 'p90', 'appP50', 'appP95', 'nodes', 'edges', 'project'].map((key) => [key, r2(median(pick(key, 'dev')))])),
-  rel: Object.fromEntries(['frame', 'p90', 'appP50', 'appP95', 'nodes', 'edges', 'project'].map((key) => [key, r2(median(pick(key, 'rel')))])),
+  dev: Object.fromEntries(['frame', 'p90', 'cpu', 'appP50', 'appP95', 'nodes', 'edges', 'project'].map((key) => [key, r2(median(pick(key, 'dev')))])),
+  rel: Object.fromEntries(['frame', 'p90', 'cpu', 'appP50', 'appP95', 'nodes', 'edges', 'project'].map((key) => [key, r2(median(pick(key, 'rel')))])),
   rounds: perRound.map((row) => ({
     round: row.round,
     devFrame: r2(row.dev.frame),
     relFrame: r2(row.rel.frame),
     devNodes: r2(row.dev.nodes),
     relNodes: r2(row.rel.nodes),
+    devCpu: r2(row.dev.cpu),
+    relCpu: r2(row.rel.cpu),
   })),
 }
 result.deltaPercent = {
   frame: pct(result.dev.frame, result.rel.frame),
+  cpu: pct(result.dev.cpu, result.rel.cpu),
   appP50: pct(result.dev.appP50, result.rel.appP50),
   appP95: pct(result.dev.appP95, result.rel.appP95),
   nodes: pct(result.dev.nodes, result.rel.nodes),
   edges: pct(result.dev.edges, result.rel.edges),
   project: pct(result.dev.project, result.rel.project),
 }
-const pairedFrame = perRound.map((row) => pct(row.dev.frame, row.rel.frame))
-const pairedNodes = perRound.map((row) => pct(row.dev.nodes, row.rel.nodes))
-result.pairedMedian = { frame: r2(median(pairedFrame)), nodes: r2(median(pairedNodes)) }
+const KEYS = ['frame', 'p90', 'cpu', 'appP50', 'appP95', 'nodes', 'edges', 'project']
+const paired = Object.fromEntries(KEYS.map((key) => [key, perRound.map((row) => pct(row.dev[key], row.rel[key]))]))
+
+// 成对差值的百分位 bootstrap 95% 置信区间：只回答「交替 A/B 下 dev 是否稳定更快」，
+// 不做跨机器外推（假 canvas 无光栅化，绝对毫秒不可比）。
+const mulberry32 = (seed) => {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+const bootstrapCI = (list, seed = 20261128, iters = 4000) => {
+  const clean = list.filter((value) => value !== null && Number.isFinite(value))
+  if (clean.length < 3) return null
+  const rand = mulberry32(seed)
+  const medians = []
+  for (let i = 0; i < iters; i += 1) {
+    const sample = []
+    for (let j = 0; j < clean.length; j += 1) sample.push(clean[Math.floor(rand() * clean.length)])
+    medians.push(median(sample))
+  }
+  medians.sort((a, b) => a - b)
+  const at = (q) => medians[Math.min(medians.length - 1, Math.max(0, Math.round(q * (medians.length - 1))))]
+  return [r2(at(0.025)), r2(at(0.975))]
+}
+result.paired = Object.fromEntries(KEYS.map((key) => {
+  const list = paired[key]
+  const clean = list.filter((value) => value !== null && Number.isFinite(value))
+  return [key, {
+    median: r2(median(clean)),
+    ci95: bootstrapCI(clean),
+    devFasterRounds: clean.filter((value) => value < 0).length,
+    rounds: clean.length,
+  }]
+}))
+result.pairedMedian = { frame: r2(median(paired.frame)), nodes: r2(median(paired.nodes)) }
 console.log(JSON.stringify(result, null, 2))
