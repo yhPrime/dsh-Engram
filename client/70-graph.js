@@ -202,15 +202,45 @@
         })
         // 渐变对象按「颜色 + 半径桶 + 明暗」缓存；坐标都在局部原点，
         // 画之前 translate 到节点位置，复用同一对象不会串位。
+        // 0.47：上限 256 < 节点数时每 1–2 帧整表清空一次，缓存等于没有；改为「命中移到队尾 +
+        // 满了只淘汰最旧一条」，上限按「节点 × 每颗节点用的 key 数」留足。
+        const RADIAL_CACHE_LIMIT = 2048
         const radialCache = new Map()
         const cachedRadial = (key, r0, r1, stops) => {
           const hit = radialCache.get(key)
-          if (hit) return hit
+          if (hit !== undefined) {
+            radialCache.delete(key)
+            radialCache.set(key, hit)
+            return hit
+          }
           const gradient = ctx.createRadialGradient(0, 0, r0, 0, 0, r1)
           for (const [offset, color] of stops) gradient.addColorStop(offset, color)
-          if (radialCache.size >= 256) radialCache.clear()
+          if (radialCache.size >= RADIAL_CACHE_LIMIT) {
+            const oldest = radialCache.keys().next().value
+            if (oldest !== undefined) radialCache.delete(oldest)
+          }
           radialCache.set(key, gradient)
           return gradient
+        }
+        // 暗角是纯静态的（只跟尺寸与明暗有关）：预渲染到离屏画布，每帧一次 drawImage（0.47）。
+        let vignetteCache = { key: '', surface: null }
+        const vignetteFor = (w, h, dark) => {
+          const key = w + 'x' + h + '|' + (dark ? 1 : 0)
+          if (vignetteCache.key === key && vignetteCache.surface !== null) return vignetteCache.surface
+          if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
+          const surface = document.createElement('canvas')
+          surface.width = Math.max(1, Math.round(w * dpr))
+          surface.height = Math.max(1, Math.round(h * dpr))
+          const vctx = surface.getContext('2d')
+          if (vctx === null) return null
+          vctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const gradient = vctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.18, w / 2, h / 2, Math.max(w, h) * 0.72)
+          gradient.addColorStop(0, 'rgba(0, 0, 0, 0)')
+          gradient.addColorStop(1, dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
+          vctx.fillStyle = gradient
+          vctx.fillRect(0, 0, w, h)
+          vignetteCache = { key, surface }
+          return surface
         }
         const frameTimes = []
         const phaseAvg = { project: 0, edges: 0, pulses: 0, nodes: 0, labels: 0 }
@@ -580,11 +610,17 @@
           const cy = height / 2
           ctx.clearRect(0, 0, width, height)
           // 很轻的暗角：让视线落在中间的主星上，浅色主题只加一点墨感。
-          const vignette = ctx.createRadialGradient(cx, cy, Math.min(width, height) * 0.18, cx, cy, Math.max(width, height) * 0.72)
-          vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
-          vignette.addColorStop(1, palette.dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
-          ctx.fillStyle = vignette
-          ctx.fillRect(0, 0, width, height)
+          // 预渲染版与逐帧重建版是同一条渐变，只是画一次存起来（0.47）。
+          const vignetteSurface = vignetteFor(width, height, palette.dark)
+          if (vignetteSurface !== null) {
+            ctx.drawImage(vignetteSurface, 0, 0, width, height)
+          } else {
+            const vignette = ctx.createRadialGradient(cx, cy, Math.min(width, height) * 0.18, cx, cy, Math.max(width, height) * 0.72)
+            vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
+            vignette.addColorStop(1, palette.dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
+            ctx.fillStyle = vignette
+            ctx.fillRect(0, 0, width, height)
+          }
           for (const particle of store.dust) {
             particle.x += particle.vx * dt
             particle.y += particle.vy * dt
@@ -808,7 +844,7 @@
                 // 浅色主题上也不会叠出一片脏兮兮的暗晕。
                 ctx.save()
                 ctx.globalCompositeOperation = 'lighter'
-                const haloKey = `halo|${haloColor}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
+                const haloKey = `halo|${haloColor}|${palette.dark ? 1 : 0}|${Math.round(screenRadius)}`
                 const halo = cachedRadial(haloKey, screenRadius * 0.34, haloRadius, [
                   [0, withAlpha(haloColor, 0.3)],
                   [0.42, withAlpha(haloColor, 0.1)],
@@ -824,7 +860,7 @@
               }
               // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
               if (node.kind === 'root') {
-                const coronaKey = `corona|${sun.hot}|${sun.glow}|${Math.round(screenRadius * 2) / 2}`
+                const coronaKey = `corona|${sun.hot}|${sun.glow}|${Math.round(screenRadius)}`
                 const corona = cachedRadial(coronaKey, screenRadius * 0.2, screenRadius * 4.6, [
                   [0, withAlpha(sun.hot, 0.36)],
                   [0.42, withAlpha(sun.glow, 0.16)],
@@ -855,7 +891,7 @@
                   glow: true,
                 })
                 if (node.kind === 'root') {
-                  const starKey = `star|${sun.hot}|${Math.round(screenRadius * 2) / 2}`
+                  const starKey = `star|${sun.hot}|${Math.round(screenRadius)}`
                   const starCore = cachedRadial(starKey, 0, screenRadius * 1.1, [
                     [0, 'rgba(255, 255, 255, 1)'],
                     [0.35, withAlpha(sun.hot, Math.min(1, 0.75 * STAR_CORE_BOOST))],
@@ -884,7 +920,7 @@
                 ctx.restore()
                 return
               }
-              const coreKey = `core|${color}|${hot}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
+              const coreKey = `core|${color}|${hot}|${palette.dark ? 1 : 0}|${Math.round(screenRadius)}`
               const core = cachedRadial(coreKey, 0, Math.max(0.6, screenRadius), [
                 [0, withAlpha(hot, 0.98)],
                 [0.5, withAlpha(color, 0.96)],
