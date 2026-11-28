@@ -3589,47 +3589,64 @@ window.__ModuleLoader__.load({
               h('div', { className: 'eng-muted', style: { marginTop: 12, fontSize: 11 } }, '冷档条目只读：不可反馈、不可编辑、不可删除。')))))
     }
 
+    /**
+     * 颜色换算缓存（0.47 性能：每帧几百次 withAlpha/lightenColor，正则解析一遍太浪费）。
+     * 纯函数结果按「源色 + 参数」记忆，颜色串来自调色板，键空间很小。
+     */
+    const colorMemo = new Map()
+    const memoColor = (key, build) => {
+      const hit = colorMemo.get(key)
+      if (hit !== undefined) return hit
+      const value = build()
+      if (colorMemo.size >= 512) colorMemo.clear()
+      colorMemo.set(key, value)
+      return value
+    }
     function lightenColor(color, amount = 0.55) {
       const text = String(color || '').trim()
-      let r = 0
-      let g = 0
-      let b = 0
-      let a = 1
-      const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
-      const rgb = text.match(/^rgba?\(([^)]+)\)$/i)
-      if (hex) {
-        const value = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
-        r = parseInt(value.slice(0, 2), 16)
-        g = parseInt(value.slice(2, 4), 16)
-        b = parseInt(value.slice(4, 6), 16)
-      } else if (rgb) {
-        const parts = rgb[1].split(/[\s,\/]+/).filter(Boolean)
-        r = Number(parts[0]) || 0
-        g = Number(parts[1]) || 0
-        b = Number(parts[2]) || 0
-        a = parts[3] === undefined ? 1 : Number(parts[3])
-      } else {
-        return color
-      }
-      const mix = (channel) => Math.round(channel + (255 - channel) * amount)
-      return `rgba(${mix(r)}, ${mix(g)}, ${mix(b)}, ${a})`
+      return memoColor('L|' + text + '|' + amount, () => {
+        let r = 0
+        let g = 0
+        let b = 0
+        let a = 1
+        const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+        const rgb = text.match(/^rgba?\(([^)]+)\)$/i)
+        if (hex) {
+          const value = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
+          r = parseInt(value.slice(0, 2), 16)
+          g = parseInt(value.slice(2, 4), 16)
+          b = parseInt(value.slice(4, 6), 16)
+        } else if (rgb) {
+          const parts = rgb[1].split(/[\s,\/]+/).filter(Boolean)
+          r = Number(parts[0]) || 0
+          g = Number(parts[1]) || 0
+          b = Number(parts[2]) || 0
+          a = parts[3] === undefined ? 1 : Number(parts[3])
+        } else {
+          return color
+        }
+        const mix = (channel) => Math.round(channel + (255 - channel) * amount)
+        return `rgba(${mix(r)}, ${mix(g)}, ${mix(b)}, ${a})`
+      })
     }
 
     /** 给任意颜色套一个 alpha（hex / rgb / rgba 都吃），用于「中心亮 → 边缘透明」的发光渐变。 */
     function withAlpha(color, alpha) {
       const text = String(color || '').trim()
       const value = Math.max(0, Math.min(1, Number.isFinite(alpha) ? alpha : 1))
-      const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/iu)
-      if (hex) {
-        const full = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
-        return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${value})`
-      }
-      const rgb = text.match(/^rgba?\(([^)]+)\)$/iu)
-      if (rgb) {
-        const parts = rgb[1].split(/[\s,\/]+/u).filter(Boolean)
-        return `rgba(${Math.round(Number(parts[0]) || 0)}, ${Math.round(Number(parts[1]) || 0)}, ${Math.round(Number(parts[2]) || 0)}, ${value})`
-      }
-      return `rgba(128, 128, 128, ${value})`
+      return memoColor('A|' + text + '|' + value, () => {
+        const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/iu)
+        if (hex) {
+          const full = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
+          return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${value})`
+        }
+        const rgb = text.match(/^rgba?\(([^)]+)\)$/iu)
+        if (rgb) {
+          const parts = rgb[1].split(/[\s,\/]+/u).filter(Boolean)
+          return `rgba(${Math.round(Number(parts[0]) || 0)}, ${Math.round(Number(parts[1]) || 0)}, ${Math.round(Number(parts[2]) || 0)}, ${value})`
+        }
+        return `rgba(128, 128, 128, ${value})`
+      })
     }
 
     /** 颜色 → {r,g,b}（hex / rgb / rgba）；解析不了返回 null。 */
@@ -4627,15 +4644,45 @@ window.__ModuleLoader__.load({
         })
         // 渐变对象按「颜色 + 半径桶 + 明暗」缓存；坐标都在局部原点，
         // 画之前 translate 到节点位置，复用同一对象不会串位。
+        // 0.47：上限 256 < 节点数时每 1–2 帧整表清空一次，缓存等于没有；改为「命中移到队尾 +
+        // 满了只淘汰最旧一条」，上限按「节点 × 每颗节点用的 key 数」留足。
+        const RADIAL_CACHE_LIMIT = 2048
         const radialCache = new Map()
         const cachedRadial = (key, r0, r1, stops) => {
           const hit = radialCache.get(key)
-          if (hit) return hit
+          if (hit !== undefined) {
+            radialCache.delete(key)
+            radialCache.set(key, hit)
+            return hit
+          }
           const gradient = ctx.createRadialGradient(0, 0, r0, 0, 0, r1)
           for (const [offset, color] of stops) gradient.addColorStop(offset, color)
-          if (radialCache.size >= 256) radialCache.clear()
+          if (radialCache.size >= RADIAL_CACHE_LIMIT) {
+            const oldest = radialCache.keys().next().value
+            if (oldest !== undefined) radialCache.delete(oldest)
+          }
           radialCache.set(key, gradient)
           return gradient
+        }
+        // 暗角是纯静态的（只跟尺寸与明暗有关）：预渲染到离屏画布，每帧一次 drawImage（0.47）。
+        let vignetteCache = { key: '', surface: null }
+        const vignetteFor = (w, h, dark) => {
+          const key = w + 'x' + h + '|' + (dark ? 1 : 0)
+          if (vignetteCache.key === key && vignetteCache.surface !== null) return vignetteCache.surface
+          if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
+          const surface = document.createElement('canvas')
+          surface.width = Math.max(1, Math.round(w * dpr))
+          surface.height = Math.max(1, Math.round(h * dpr))
+          const vctx = surface.getContext('2d')
+          if (vctx === null) return null
+          vctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const gradient = vctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.18, w / 2, h / 2, Math.max(w, h) * 0.72)
+          gradient.addColorStop(0, 'rgba(0, 0, 0, 0)')
+          gradient.addColorStop(1, dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
+          vctx.fillStyle = gradient
+          vctx.fillRect(0, 0, w, h)
+          vignetteCache = { key, surface }
+          return surface
         }
         const frameTimes = []
         const phaseAvg = { project: 0, edges: 0, pulses: 0, nodes: 0, labels: 0 }
@@ -5005,11 +5052,17 @@ window.__ModuleLoader__.load({
           const cy = height / 2
           ctx.clearRect(0, 0, width, height)
           // 很轻的暗角：让视线落在中间的主星上，浅色主题只加一点墨感。
-          const vignette = ctx.createRadialGradient(cx, cy, Math.min(width, height) * 0.18, cx, cy, Math.max(width, height) * 0.72)
-          vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
-          vignette.addColorStop(1, palette.dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
-          ctx.fillStyle = vignette
-          ctx.fillRect(0, 0, width, height)
+          // 预渲染版与逐帧重建版是同一条渐变，只是画一次存起来（0.47）。
+          const vignetteSurface = vignetteFor(width, height, palette.dark)
+          if (vignetteSurface !== null) {
+            ctx.drawImage(vignetteSurface, 0, 0, width, height)
+          } else {
+            const vignette = ctx.createRadialGradient(cx, cy, Math.min(width, height) * 0.18, cx, cy, Math.max(width, height) * 0.72)
+            vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
+            vignette.addColorStop(1, palette.dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
+            ctx.fillStyle = vignette
+            ctx.fillRect(0, 0, width, height)
+          }
           for (const particle of store.dust) {
             particle.x += particle.vx * dt
             particle.y += particle.vy * dt
@@ -5233,7 +5286,7 @@ window.__ModuleLoader__.load({
                 // 浅色主题上也不会叠出一片脏兮兮的暗晕。
                 ctx.save()
                 ctx.globalCompositeOperation = 'lighter'
-                const haloKey = `halo|${haloColor}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
+                const haloKey = `halo|${haloColor}|${palette.dark ? 1 : 0}|${Math.round(screenRadius)}`
                 const halo = cachedRadial(haloKey, screenRadius * 0.34, haloRadius, [
                   [0, withAlpha(haloColor, 0.3)],
                   [0.42, withAlpha(haloColor, 0.1)],
@@ -5249,7 +5302,7 @@ window.__ModuleLoader__.load({
               }
               // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
               if (node.kind === 'root') {
-                const coronaKey = `corona|${sun.hot}|${sun.glow}|${Math.round(screenRadius * 2) / 2}`
+                const coronaKey = `corona|${sun.hot}|${sun.glow}|${Math.round(screenRadius)}`
                 const corona = cachedRadial(coronaKey, screenRadius * 0.2, screenRadius * 4.6, [
                   [0, withAlpha(sun.hot, 0.36)],
                   [0.42, withAlpha(sun.glow, 0.16)],
@@ -5280,7 +5333,7 @@ window.__ModuleLoader__.load({
                   glow: true,
                 })
                 if (node.kind === 'root') {
-                  const starKey = `star|${sun.hot}|${Math.round(screenRadius * 2) / 2}`
+                  const starKey = `star|${sun.hot}|${Math.round(screenRadius)}`
                   const starCore = cachedRadial(starKey, 0, screenRadius * 1.1, [
                     [0, 'rgba(255, 255, 255, 1)'],
                     [0.35, withAlpha(sun.hot, Math.min(1, 0.75 * STAR_CORE_BOOST))],
@@ -5309,7 +5362,7 @@ window.__ModuleLoader__.load({
                 ctx.restore()
                 return
               }
-              const coreKey = `core|${color}|${hot}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
+              const coreKey = `core|${color}|${hot}|${palette.dark ? 1 : 0}|${Math.round(screenRadius)}`
               const core = cachedRadial(coreKey, 0, Math.max(0.6, screenRadius), [
                 [0, withAlpha(hot, 0.98)],
                 [0.5, withAlpha(color, 0.96)],
