@@ -324,9 +324,35 @@
     /** 主技能=没有父级的顶层技能，用正八面体；子技能仍是正四面体。 */
     const graphSolidForNode = (node) => (node && node.kind === 'skill' && (!node.parent || node.depth === 0) ? GRAPH_SOLIDS.octa : GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]])
 
+    /**
+     * 多面体的面/棱样式只跟「颜色 + 两个 alpha 档」有关，每帧却要拼 8 条 rgba 串（profile 里最贵的一段）。
+     * 按颜色记忆化，键空间 = 调色板颜色数 × 3 档，命中时只做一次 Map.get。
+     */
+    const POLY_STYLE_LIMIT = 512
+    const polyStyleCache = new Map()
+    const polyStyleFor = (color, faceAlpha, edgeAlpha) => {
+      const key = color + '|' + faceAlpha + '|' + edgeAlpha
+      const hit = polyStyleCache.get(key)
+      if (hit !== undefined) return hit
+      const light = lightenColor(color, 0.55)
+      const bands = Array.from({ length: 6 }, (_, band) => {
+        const depth = (band + 0.5) / 6
+        return withAlpha(light, Math.min(1, (0.22 + 0.74 * Math.pow(depth, 1.15)) * edgeAlpha))
+      })
+      const style = { face: withAlpha(color, faceAlpha), glow: withAlpha(color, 0.10), bands }
+      if (polyStyleCache.size >= POLY_STYLE_LIMIT) polyStyleCache.clear()
+      polyStyleCache.set(key, style)
+      return style
+    }
+
     /** 发光线框正多面体：面半透明、棱线带 shadowBlur，按 spine 自旋。 */
     function drawPolyhedron(ctx, radius, color, solid, spin, options = {}) {
       if (!solid || radius <= 0.4) return
+      const style = polyStyleFor(
+        color,
+        options.faceAlpha === undefined ? 0.36 : options.faceAlpha,
+        options.edgeAlpha === undefined ? 0.95 : options.edgeAlpha,
+      )
       const cosY = Math.cos(spin)
       const sinY = Math.sin(spin)
       const cosX = Math.cos(spin * 0.63)
@@ -345,7 +371,7 @@
       // 正面片合并成一次 fill。
       if (frontFaces.length > 0) {
         ctx.globalCompositeOperation = 'source-over'
-        ctx.fillStyle = withAlpha(color, options.faceAlpha === undefined ? 0.36 : options.faceAlpha)
+        ctx.fillStyle = style.face
         ctx.beginPath()
         for (const { face } of frontFaces) {
           face.forEach((index, order) => {
@@ -366,7 +392,7 @@
         buckets[Math.min(bands - 1, Math.floor(t * bands))].push(edge)
       }
       if (options.glow) {
-        ctx.strokeStyle = withAlpha(color, 0.10)
+        ctx.strokeStyle = style.glow
         ctx.lineWidth = baseWidth * 3.4
         ctx.beginPath()
         for (const { a, b } of edgeInfo) {
@@ -379,8 +405,7 @@
         const list = buckets[band]
         if (list.length === 0) continue
         const depth = (band + 0.5) / bands
-        const alpha = Math.min(1, (0.22 + 0.74 * Math.pow(depth, 1.15)) * (options.edgeAlpha === undefined ? 0.95 : options.edgeAlpha))
-        ctx.strokeStyle = withAlpha(lightenColor(color, 0.55), alpha)
+        ctx.strokeStyle = style.bands[band]
         ctx.lineWidth = baseWidth * (0.9 + depth * 0.18)
         ctx.beginPath()
         for (const { a, b } of list) {

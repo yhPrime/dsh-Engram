@@ -206,7 +206,8 @@
         // 满了只淘汰最旧一条」，上限按「节点 × 每颗节点用的 key 数」留足。
         const RADIAL_CACHE_LIMIT = 2048
         const radialCache = new Map()
-        const cachedRadial = (key, r0, r1, stops) => {
+        // 0.47b：stops 改成惰性工厂——命中缓存时不再每帧拼 rgba 串（profile 里 withAlpha+memoColor 占 ~31%）。
+        const cachedRadial = (key, r0, r1, makeStops) => {
           const hit = radialCache.get(key)
           if (hit !== undefined) {
             radialCache.delete(key)
@@ -214,7 +215,7 @@
             return hit
           }
           const gradient = ctx.createRadialGradient(0, 0, r0, 0, 0, r1)
-          for (const [offset, color] of stops) gradient.addColorStop(offset, color)
+          for (const [offset, color] of makeStops()) gradient.addColorStop(offset, color)
           if (radialCache.size >= RADIAL_CACHE_LIMIT) {
             const oldest = radialCache.keys().next().value
             if (oldest !== undefined) radialCache.delete(oldest)
@@ -245,6 +246,17 @@
         const frameTimes = []
         const phaseAvg = { project: 0, edges: 0, pulses: 0, nodes: 0, labels: 0 }
         const labelWidths = new Map()
+        // 节点每帧都要 hot/stroke/dot 三个颜色串；颜色只跟「节点色 + 调色板」有关，按节点记一次。
+        const nodeStyles = new WeakMap()
+        const paintStyleFor = (node, color, palette) => {
+          const key = palette.key + (palette.dark ? '|d|' : '|l|') + color
+          const hit = nodeStyles.get(node)
+          if (hit !== undefined && hit.key === key) return hit
+          const hot = lightenColor(color, palette.dark ? 0.55 : 0.72)
+          const style = { key, hot, stroke: withAlpha(palette.highlight || color, 0.85), dot: withAlpha(hot, 0.95) }
+          nodeStyles.set(node, style)
+          return style
+        }
         const store = stateRef.current
         const cam = store.cam
         const FOCAL = 1100
@@ -835,7 +847,8 @@
               // 恒星感 = 白热星心 + 本体色 + 十字星芒 + 很淡的外晕。
               // 之前外晕太浓太大、星心用中间调，叠在一起就成一团发霉的污渍。
               const glowColor = palette.glow || color
-              const hot = lightenColor(color, palette.dark ? 0.55 : 0.72)
+              const style = paintStyleFor(node, color, palette)
+              const hot = style.hot
               const sun = node.kind === 'root' ? (paletteKey === 'universe' ? GRAPH_SUN_UNIVERSE : paletteKey === 'cosmos' ? GRAPH_SUN_COSMOS : GRAPH_SUN_DEFAULT) : null
               const haloColor = sun ? sun.glow : glowColor
               const haloRadius = screenRadius * 2
@@ -845,7 +858,7 @@
                 ctx.save()
                 ctx.globalCompositeOperation = 'lighter'
                 const haloKey = `halo|${haloColor}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
-                const halo = cachedRadial(haloKey, screenRadius * 0.34, haloRadius, [
+                const halo = cachedRadial(haloKey, screenRadius * 0.34, haloRadius, () => [
                   [0, withAlpha(haloColor, 0.3)],
                   [0.42, withAlpha(haloColor, 0.1)],
                   [1, withAlpha(haloColor, 0)],
@@ -861,7 +874,7 @@
               // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
               if (node.kind === 'root') {
                 const coronaKey = `corona|${sun.hot}|${sun.glow}|${Math.round(screenRadius * 2) / 2}`
-                const corona = cachedRadial(coronaKey, screenRadius * 0.2, screenRadius * 4.6, [
+                const corona = cachedRadial(coronaKey, screenRadius * 0.2, screenRadius * 4.6, () => [
                   [0, withAlpha(sun.hot, 0.36)],
                   [0.42, withAlpha(sun.glow, 0.16)],
                   [1, withAlpha(sun.glow, 0)],
@@ -892,7 +905,7 @@
                 })
                 if (node.kind === 'root') {
                   const starKey = `star|${sun.hot}|${Math.round(screenRadius * 2) / 2}`
-                  const starCore = cachedRadial(starKey, 0, screenRadius * 1.1, [
+                  const starCore = cachedRadial(starKey, 0, screenRadius * 1.1, () => [
                     [0, 'rgba(255, 255, 255, 1)'],
                     [0.35, withAlpha(sun.hot, Math.min(1, 0.75 * STAR_CORE_BOOST))],
                     [1, withAlpha(sun.hot, 0)],
@@ -921,19 +934,19 @@
                 return
               }
               const coreKey = `core|${color}|${hot}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
-              const core = cachedRadial(coreKey, 0, Math.max(0.6, screenRadius), [
+              const core = cachedRadial(coreKey, 0, Math.max(0.6, screenRadius), () => [
                 [0, withAlpha(hot, 0.98)],
                 [0.5, withAlpha(color, 0.96)],
                 // 边缘留一点实色，别糊成一团：星星是「亮点 + 星芒」，不是一团雾
                 [1, withAlpha(color, 0.72)],
               ])
               ctx.fillStyle = core
-              ctx.strokeStyle = withAlpha(palette.highlight || color, 0.85)
+              ctx.strokeStyle = style.stroke
               ctx.lineWidth = isSelected ? 1.6 : 0.6
               drawGraphShape(ctx, screenRadius, node.kind)
               if (screenRadius > 1.6) {
                 // 星心那一点高光：整颗星最亮的位置，定出「光源在中心」
-                ctx.fillStyle = withAlpha(hot, 0.95)
+                ctx.fillStyle = style.dot
                 ctx.beginPath()
                 ctx.arc(0, 0, Math.max(0.7, screenRadius * 0.34), 0, Math.PI * 2)
                 ctx.fill()

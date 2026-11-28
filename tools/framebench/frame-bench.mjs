@@ -79,9 +79,9 @@ function buildFixture() {
     })
     edges.push({ source: 'family:' + family, target: 'exp:e' + String(i).padStart(6, '0'), kind: 'family', strength: 0.25 + Math.min(0.5, Math.abs(g) * 0.25) })
   }
-  // 28 个技能/套件：6 个套件各带 3 个技能 + 10 个顶层技能 = 28
-  const suiteCount = 6
-  const childPerSuite = 3
+  // 真实库里 28 个技能 = 1 个套件挂 25 个 + 3 个顶层技能；边另含 39 条 label 边
+  const suiteCount = 1
+  const childPerSuite = 25
   let skillIndex = 0
   for (let s = 0; s < suiteCount; s += 1) {
     const suiteId = 'suite:套件' + s
@@ -94,11 +94,17 @@ function buildFixture() {
       skillIndex += 1
     }
   }
-  for (let t = 0; t < 10; t += 1) {
+  for (let t = 0; t < 3; t += 1) {
     const id = 'skill:顶层' + t
     nodes.push({ id, kind: 'skill', label: '顶层技能 ' + t, parent: '', depth: 0, weight: 0.55 })
     edges.push({ source: 'root', target: id, kind: 'root', strength: 0.4 })
     skillIndex += 1
+  }
+  // 39 条 label 边：真实 payload 里 label 边把共享标签的经验两两连起来，这里按对连
+  for (let i = 0; i < 39; i += 1) {
+    const source = 'exp:e' + String((i * 2) % 314).padStart(6, '0')
+    const target = 'exp:e' + String((i * 2 + 1) % 314).padStart(6, '0')
+    edges.push({ source, target, kind: 'label', strength: 0.3 })
   }
   return {
     nodes,

@@ -248,6 +248,15 @@ check('关系图设置可隐藏同标签连线', () => {
   assert.ok(client.includes('隐藏同标签连线'), '设置里没有按钮')
 })
 
+check('0.47b 性能：stops 惰性化 / 多面体样式按色记忆 / 节点颜色按节点记忆', () => {
+  // 命中缓存时不再每帧拼 rgba 串（profile 里 withAlpha+memoColor 曾占 ~31%）。
+  assert.ok(client.includes('const cachedRadial = (key, r0, r1, makeStops) =>'), '渐变 stops 没改成惰性工厂')
+  assert.ok(client.includes('of makeStops()) gradient.addColorStop(offset, color)'), '命中路径仍在建 stops')
+  assert.equal(client.includes('cachedRadial(haloKey, screenRadius * 0.34, haloRadius, ['), false, '光晕 stops 仍在每帧拼')
+  assert.ok(client.includes('const polyStyleFor = (color, faceAlpha, edgeAlpha) =>'), '多面体样式没按色记忆')
+  assert.ok(client.includes('const paintStyleFor = (node, color, palette) =>'), '节点颜色没按节点记忆')
+})
+
 check('0.47 性能：渐变缓存 LRU / 暗角预渲染 / 颜色记忆化 / 半径桶保持 0.5px', () => {
   assert.equal(client.includes('radialCache.size >= 256) radialCache.clear()'), false, '渐变缓存还在整表清空')
   assert.ok(client.includes('const RADIAL_CACHE_LIMIT = 2048'), '没有放宽渐变缓存上限')
