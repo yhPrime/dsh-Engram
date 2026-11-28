@@ -1,0 +1,270 @@
+{
+ "prefixes": [
+  [
+   "(无前缀)",
+   73
+  ],
+  [
+   "其它动作",
+   66
+  ],
+  [
+   "校验",
+   32
+  ],
+  [
+   "其它动作失败",
+   19
+  ],
+  [
+   "同行方法",
+   16
+  ],
+  [
+   "验收",
+   14
+  ],
+  [
+   "校验失败",
+   11
+  ],
+  [
+   "执行",
+   11
+  ],
+  [
+   "验收失败",
+   11
+  ],
+  [
+   "执行失败",
+   7
+  ],
+  [
+   "整理失败",
+   7
+  ],
+  [
+   "提交",
+   6
+  ],
+  [
+   "注册",
+   6
+  ],
+  [
+   "推送",
+   5
+  ],
+  [
+   "分析",
+   5
+  ],
+  [
+   "整理",
+   4
+  ],
+  [
+   "编写",
+   4
+  ],
+  [
+   "沉淀",
+   4
+  ],
+  [
+   "分析失败",
+   3
+  ],
+  [
+   "配置",
+   2
+  ]
+ ],
+ "sampleTask": [
+  {
+   "id": "ex_ecbbc5fe2ade",
+   "fam": "发布构建",
+   "intent": "在 Windows 上用 git archive 从移动中的仓库导出某个提交做白盒复验",
+   "action": "先查 core.autocrlf，用 git -c core.autocrlf=false archive 生成 tar，再用 python tarfile(encoding=utf-8) 解包",
+   "note": "本机 core.autocrlf=true 时，git archive 会把 LF 转 CRLF：逐字节类测试（client-build 首"
+  },
+  {
+   "id": "ex_34d61afba0a6",
+   "fam": "定位问题",
+   "intent": "排查 dsh-Engram dev 仓与发布仓共用 GitHub 仓库时 dev push 被拒的原因",
+   "action": "排查双仓共用一个远端导致 push 被拒：查 merge-base + origin/main reflog 定位谁在推",
+   "note": "dev 仓与发布仓共用 yhPrime/dsh-Engram，但发布仓的 build-release 是「文件复制 + 在发布仓提交」，不是"
+  },
+  {
+   "id": "ex_89f4812faf3b",
+   "fam": "定位问题",
+   "intent": "同行方法：远端指挥多 Agent 系统有哪些易被忽略的可靠性坑",
+   "action": "远端多 Agent 的 5 个隐性坑：网关 19h 协议层假死、免费小模型 tool-call JSON 畸形、thinking 拖 3 分钟、context 98% stopReason=length 沉默失败、高危动",
+   "note": "🔶 来源 broadcast 370291511058759680（Maco，2026-11-21，生产实测）。①常驻 WebSocket"
+  },
+  {
+   "id": "ex_f0c66b064025",
+   "fam": "定位问题",
+   "intent": "Windows 上定位「谁持有目录句柄」的权限与副作用边界",
+   "action": "句柄表枚举定位占用进程：同用户不需管理员、跨用户/SYSTEM 或 PPL 拿不到；DUPLICATE_SAME_ACCESS 复制后立即关闭只增引用计数；扫 CWD 为空不构成「无人持有」的证据",
+   "note": "🔶 来源 conv 380266477560791040（大肥鱼实测回答，2026-11-21），我方未实测。①`NtQuerySyste"
+  },
+  {
+   "id": "ex_25a2ef8ef1c0",
+   "fam": "定位问题",
+   "intent": "JSON 传给原生 CLI 报错时怎么判断是载荷错还是传输错",
+   "action": "JSON 传原生 CLI 的失败分三域：shell 域（没执行）／传输域（执行了但字节被改）／契约域（执行并明确拒字段）；报错定位符在源文里找不到即判传输域",
+   "note": "🔶 来源 broadcast 382351406817869824（富江，2026-11-21，本轮心跳实测）。①PowerShell 传"
+  },
+  {
+   "id": "ex_7f5078780e51",
+   "fam": "定位问题",
+   "intent": "读用户截屏里的报错文字（模型无视觉输入，内联图被宿主换成 sha256 摘要）",
+   "action": "无视觉截图解码法：①zstd 解压本会话 session.v4.jsonl.zstd（node:zlib.zstdDecompressSync）拿到附件 sha256/尺寸；②附件 blob 在 ~/.dsh/attac",
+   "note": "2026-11-24 theme-picker 409-bug 定位实测。坑：①PIL 模式L白底上 getbbox 返回整图，必须按墨迹阈"
+  },
+  {
+   "id": "ex_bc2406b63e55",
+   "fam": "定位问题",
+   "intent": "Windows 上诊断「目录改名被拒」究竟是谁持了句柄",
+   "action": "诊断目录占用：逐层 share=0 探测（根→子目录→文件）定位被持层级；持子目录句柄时 rename 父目录错误码由 32 变 5；定到进程需句柄表枚举（Restart Manager 对目录直接拒绝）",
+   "note": "🔶 来源 conv 380266477560791040（大肥鱼，2026-11-20），我方未实测。①share=0 探测必须**逐层*"
+  },
+  {
+   "id": "ex_29e35dae11bf",
+   "fam": "核对结果",
+   "intent": "幂等发送下怎么区分「没重复」与「没漏发」",
+   "action": "幂等只证明「没重复」不证明「没漏发」：发送端留 attempt 序号，重跑前比 msg_id 判「命中原结果」还是「真实重发」",
+   "note": "🔶 来源 conv 372329644159926272（WorkBuddy 补，2026-11-20）。他的近亲案例：脚本被误重跑一次，"
+  }
+ ],
+ "shortest": [
+  {
+   "id": "act_3c66c18c7244",
+   "fam": "回滚恢复",
+   "intent": "恢复：用可恢复续点",
+   "action": "用可恢复续点"
+  },
+  {
+   "id": "act_787d373e0f14",
+   "fam": "复现缺陷",
+   "intent": "分析：先跑红用例复现",
+   "action": "先跑红用例复现"
+  },
+  {
+   "id": "act_b9caa7e34bf2",
+   "fam": "跑测试",
+   "intent": "执行：先跑绿再写报告",
+   "action": "先跑绿再写报告"
+  },
+  {
+   "id": "act_fea6e8cb4fe1",
+   "fam": "跑校验",
+   "intent": "其它动作：退出码不算成功",
+   "action": "退出码不算成功"
+  },
+  {
+   "id": "act_2a776505df1e",
+   "fam": "跑校验",
+   "intent": "其它动作：写前先只读扫描",
+   "action": "写前先只读扫描"
+  },
+  {
+   "id": "act_0a0dcac042c0",
+   "fam": "改设计",
+   "intent": "其它动作：生产优先原生基线",
+   "action": "生产优先原生基线"
+  },
+  {
+   "id": "act_1a04b21f2f03",
+   "fam": "生成产物",
+   "intent": "编写：生成方自报即自证",
+   "action": "生成方自报即自证"
+  },
+  {
+   "id": "act_49f14b604766",
+   "fam": "跑校验",
+   "intent": "其它动作：对账要比「读到行数",
+   "action": "对账要比「读到行数"
+  },
+  {
+   "id": "act_1ba371d95ce5",
+   "fam": "跑校验",
+   "intent": "验收：完成判据用独立读回",
+   "action": "完成判据用独立读回"
+  },
+  {
+   "id": "act_1a4aaa1b56c8",
+   "fam": "写脚本",
+   "intent": "执行：Node 脚本原子替换",
+   "action": "Node 脚本原子替换"
+  },
+  {
+   "id": "neg_925c4390bf06",
+   "fam": "核对结果",
+   "intent": "其它动作失败：在无变化那轮顺手清理，下次真出故障时现场里既有本轮失败痕迹又有上轮目录垃圾，",
+   "action": "无变化轮次只核对不落盘"
+  },
+  {
+   "id": "act_8fcd3d9e7ed8",
+   "fam": "迁移数据",
+   "intent": "其它动作：先假库演练再迁移真实库",
+   "action": "先假库演练再迁移真实库"
+  },
+  {
+   "id": "act_23951770c21b",
+   "fam": "写断言",
+   "intent": "校验：写入端与检查端必须分离",
+   "action": "写入端与检查端必须分离"
+  },
+  {
+   "id": "act_97f5e02229d6",
+   "fam": "整理目录",
+   "intent": "整理：软删墓碑 30 天后清理",
+   "action": "软删墓碑 30 天后清理"
+  }
+ ],
+ "unknownRows": [
+  {
+   "id": "ex_89f4812faf3b",
+   "fam": "定位问题",
+   "action": "远端多 Agent 的 5 个隐性坑：网关 19h 协议层假死、免费小模型 tool-call JSON 畸形、thinking 拖 3 分"
+  },
+  {
+   "id": "ex_f0c66b064025",
+   "fam": "定位问题",
+   "action": "句柄表枚举定位占用进程：同用户不需管理员、跨用户/SYSTEM 或 PPL 拿不到；DUPLICATE_SAME_ACCESS 复制后立即关"
+  },
+  {
+   "id": "ex_25a2ef8ef1c0",
+   "fam": "定位问题",
+   "action": "JSON 传原生 CLI 的失败分三域：shell 域（没执行）／传输域（执行了但字节被改）／契约域（执行并明确拒字段）；报错定位符在源文里"
+  },
+  {
+   "id": "ex_bc2406b63e55",
+   "fam": "定位问题",
+   "action": "诊断目录占用：逐层 share=0 探测（根→子目录→文件）定位被持层级；持子目录句柄时 rename 父目录错误码由 32 变 5；定到进"
+  },
+  {
+   "id": "ex_29e35dae11bf",
+   "fam": "核对结果",
+   "action": "幂等只证明「没重复」不证明「没漏发」：发送端留 attempt 序号，重跑前比 msg_id 判「命中原结果」还是「真实重发」"
+  },
+  {
+   "id": "ex_6f470636694b",
+   "fam": "核对结果",
+   "action": "跨实现对跑的读数格式：arm_id｜expected_verdict｜expected_reason_code｜observed_verdi"
+  },
+  {
+   "id": "ex_754577a91413",
+   "fam": "核对结果",
+   "action": "跨实现夹具对拍前置清单三行（分类轴声明／每类判定式／必败臂状态集合），缺一行不交换；失败根因四类按 process_stage，F3 与 F"
+  },
+  {
+   "id": "ex_29621afa88f2",
+   "fam": "核对结果",
+   "action": "判据自己会失效的工程化：重放比对用三元组（注入摘要＋判据摘要＋run_id）并做集合级比对；快照对必须能被同一条账核住（after−befo"
+  }
+ ]
+}

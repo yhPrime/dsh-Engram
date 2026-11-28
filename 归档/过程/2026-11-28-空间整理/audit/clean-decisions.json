@@ -1,0 +1,2587 @@
+[
+ {
+  "i": 0,
+  "id": "act_a9be1c38a2e4",
+  "op": "keep",
+  "from": "git 推送",
+  "to": "git 推送",
+  "action": "git push --force-with-lease 推 publish 分支到 main"
+ },
+ {
+  "i": 1,
+  "id": "neg_8a8d6301829d",
+  "op": "keep",
+  "from": "git 推送",
+  "to": "git 推送",
+  "action": "提权到 danger-full-access 后直接用普通 git push（--force-with-lease 校验旧 SHA），不再折腾 TLS 后端"
+ },
+ {
+  "i": 2,
+  "id": "neg_143037566206",
+  "op": "keep",
+  "from": "git 操作",
+  "to": "git 操作",
+  "action": "跑 git stash drop stash@{0}"
+ },
+ {
+  "i": 3,
+  "id": "act_9ba0500854ad",
+  "op": "keep",
+  "from": "git 操作",
+  "to": "git 操作",
+  "action": "跑 git add 项目信息.md"
+ },
+ {
+  "i": 4,
+  "id": "act_fda2974809ba",
+  "op": "keep",
+  "from": "git 查看",
+  "to": "git 查看",
+  "action": "先 git status --ignored 分清「已入库」与「.gitignore 排除（未入库、删了不可恢复）」两类，再逐目录 Resolve-Path 校验后删除"
+ },
+ {
+  "i": 5,
+  "id": "act_8c201d7bde32",
+  "op": "keep",
+  "from": "修改配置",
+  "to": "修改配置",
+  "action": "配置层显式给工具条目 mnemonDataDir + 代码层兜底（环境缺省扫 $DSH_HOME/profiles/* 读 mnemon 的 dataDir、从 cwd 祖先链找 .mnemon），显式配置仍优先"
+ },
+ {
+  "i": 6,
+  "id": "act_96e5009701ae",
+  "op": "keep",
+  "from": "修改配置",
+  "to": "修改配置",
+  "action": "用 settingsAgent 的 Proxy + 临时 DSH_HOME 复刻设置页生效"
+ },
+ {
+  "i": 7,
+  "id": "act_6a8b26da6e22",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "断言返回技能正文、命中词、note ≤201，且经验候选不被技能吞掉 | | S2 试用通道 | 「常规课课件改这页文案」"
+ },
+ {
+  "i": 8,
+  "id": "act_ff73ae3a8f08",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "按宿主契约把所有数据面方法改成 async，并用宿主原样写法（.catch / untilAborted）加回归断言"
+ },
+ {
+  "i": 9,
+  "id": "act_d9b2e547edc7",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "每轮换新场景而不是重复同一套断言"
+ },
+ {
+  "i": 10,
+  "id": "act_2a9016b4f6b2",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "测试（契约断言同步 + 新测试文件）"
+ },
+ {
+  "i": 11,
+  "id": "act_82e861f8e02a",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "先用 _tmp 探针把每个角度的真实行为跑出来再写断言（自动记录要真路由到具体类型、pending 快照里要有别的待判定行、501 码点截断看代理项），再落正式用例并连跑三次"
+ },
+ {
+  "i": 12,
+  "id": "act_72ae1eccc628",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "断言数为 0 判「不可判定」而非「全绿零执行」"
+ },
+ {
+  "i": 13,
+  "id": "act_d56768fd2056",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "buildTools(...).execute 造真实会话夹具：公开 createSkill/registerSkillGlobally 布环境，每个场景独立 sessionId + 独立 dataDir，8 条断言只读工具返回 JSON"
+ },
+ {
+  "i": 14,
+  "id": "act_e7d08c8c931d",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "断言只用工具 JSON + usage 行，锚点从首给正文反查而不用实现内部函数"
+ },
+ {
+  "i": 15,
+  "id": "act_f44d1d82a964",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "手搓多会话舞台 + 日志深拷贝：每轮 preStep 后记录发布节奏，用同技能双会话隔离、两次连续遮罩、删库后注册表仍在、坏 entries 不修旧日志等断言写死"
+ },
+ {
+  "i": 16,
+  "id": "act_73e7cba024bb",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "先读计划书判据与现有各轮测试文件名，再按「实现函数+真实文件/真实调用点」设计新断言"
+ },
+ {
+  "i": 17,
+  "id": "act_04a53f2d5803",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "用「收集失败不中断」的 runCase 把缺陷断言与通过断言分开，实测 7/8 并在报告里定位到 file:line 根因"
+ },
+ {
+  "i": 18,
+  "id": "act_cc916e1b9a4c",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "先写临时探针脚本实测每个坏现场的真实行为，再据此写死断言：ACL 只读目录、NUL/超长路径、UTF-16LE SKILL.md、两次命中间删文件、1MB 病态正文、分片损坏（保字节数坏内容）、givenAt 脏值、payload 缺字段、并发+128会话上限"
+ },
+ {
+  "i": 19,
+  "id": "act_e57ca4d23451",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "按「角度相同、断言层不同」设计新用例：① 用 exp_type 计数 + recall recent 复核自动记录没吞手动条"
+ },
+ {
+  "i": 20,
+  "id": "act_f539880f6f04",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "先跑临时探针脚本实测回执形状与统计，再落到正式用例断言"
+ },
+ {
+  "i": 21,
+  "id": "act_5b2f4a74e7e2",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "新写 iter-0213-r7-simuse.test.mjs 8 条用例，按计划书 §<version>/§14/§21/§22/§23/§24 断言，类型 id 从库里读不硬编码，跑完写报告"
+ },
+ {
+  "i": 22,
+  "id": "neg_3ae12ca543b6",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "按契约逐条改 6 个源文件 + 在既有 3 个测试文件追加黑盒断言"
+ },
+ {
+  "i": 23,
+  "id": "neg_91fe6018f583",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "断言先声明正证型还是否证型"
+ },
+ {
+  "i": 24,
+  "id": "neg_5ada7de16d14",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "把「结果产生」与「交付回执落盘」之间的缺口单列断言：分别断言执行结果／持久回执／用户可见输出／幂等键状态"
+ },
+ {
+  "i": 25,
+  "id": "neg_e4dc2489d2bc",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "用「收集问题不中断」的 check 分开缺陷与通过断言"
+ },
+ {
+  "i": 26,
+  "id": "neg_13f533e90c33",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "按计划书判据逐条写 12 个边界用例，用 noThrow/mustNotThrow 显式断言不抛未捕获异常"
+ },
+ {
+  "i": 27,
+  "id": "neg_eb893ea24285",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "按 R8/R9 已打过的面逐角度换到未断言的一侧（提交阶段只读、套件子路径孤儿、BOM/原型键、敌意长名、更新竞态、冻结数组夹洞、冻结数组/Map、givenAt 倒流自愈），先小脚本摸底再固化用例"
+ },
+ {
+  "i": 28,
+  "id": "ex_980244e38f1a",
+  "op": "keep",
+  "from": "写断言",
+  "to": "写断言",
+  "action": "renderComponent 每轮渲染后固定 flush 微任务再判「稳定」；tab 断言必须同时要求页面组件出现 + 页面正文特征，不能只靠导航文本"
+ },
+ {
+  "i": 29,
+  "id": "neg_b3000ce69abb",
+  "op": "keep",
+  "from": "写脚本",
+  "to": "写脚本",
+  "action": "先按目录量体积＋查 git 是否纳管，分三档（纯垃圾直删／工程构件留脚本删产物／成品副本问用户留最新一档）"
+ },
+ {
+  "i": 30,
+  "id": "neg_2c7ece00654a",
+  "op": "keep",
+  "from": "写脚本",
+  "to": "写脚本",
+  "action": "读 pptx-page-number 的 SKILL.md 按其口径自写脚本（只改 slideN.xml 的 a:t、zip 逐条字节透传、写前备份、写后四道校验），再用技能自带 fix_pagenum.py scan 交叉复核"
+ },
+ {
+  "i": 31,
+  "id": "act_5cd6f397fb7a",
+  "op": "keep",
+  "from": "写脚本",
+  "to": "写脚本",
+  "action": "WPS 下 python-docx 排 A4 卡片三个坑与修法：①逐段 snapToGrid=0 + 固定行距 字号×<version>（否则 8.5pt 正文被 18pt 网格撑爆）②书写线之间垫空段（否则相邻下边框段落合并成一条）③脚本用 DSH 自带 python（默认 python 无 python-docx）"
+ },
+ {
+  "i": 32,
+  "id": "act_e0f81f643399",
+  "op": "keep",
+  "from": "写脚本",
+  "to": "写脚本",
+  "action": "跨轮比较的指纹用两列：脚本标识＋语义版本号 + 脚本内容摘要"
+ },
+ {
+  "i": 33,
+  "id": "neg_d9760bcfb911",
+  "op": "keep",
+  "from": "写脚本",
+  "to": "写脚本",
+  "action": "写描述前先读目标仓库的 README + package.json description，按实际行为写，不照抄旧版记忆或 dsh.so 上的旧条目文案"
+ },
+ {
+  "i": 34,
+  "id": "act_1a4aaa1b56c8",
+  "op": "keep",
+  "from": "写脚本",
+  "to": "写脚本",
+  "action": "Node 脚本原子替换"
+ },
+ {
+  "i": 35,
+  "id": "act_4c5d458af1ff",
+  "op": "keep",
+  "from": "写脚本",
+  "to": "写脚本",
+  "action": "召回层 v2（查询覆盖 + artifact 语义组）+ degenerate 降级 + 写入清洗/assign + 体检脚本"
+ },
+ {
+  "i": 36,
+  "id": "act_3795b12b004d",
+  "op": "keep",
+  "from": "分类整理",
+  "to": "分类整理",
+  "action": "null 类型过滤、悬空 typeId 读时归未分类"
+ },
+ {
+  "i": 37,
+  "id": "act_10c7007d986c",
+  "op": "keep",
+  "from": "发布构建",
+  "to": "发布构建",
+  "action": "每轮冻结 git archive <commit> 后 import + 新建沙箱副本 + 真库只读"
+ },
+ {
+  "i": 38,
+  "id": "act_a3a64874d741",
+  "op": "keep",
+  "from": "发布构建",
+  "to": "发布构建",
+  "action": "git subtree split 切出「只含插件包内容」的发布分支"
+ },
+ {
+  "i": 39,
+  "id": "ex_34d61afba0a6",
+  "op": "reassign",
+  "from": "发布流程",
+  "to": "定位问题",
+  "action": "排查双仓共用一个远端导致 push 被拒：查 merge-base + origin/main reflog 定位谁在推"
+ },
+ {
+  "i": 40,
+  "id": "act_0856ff9553e0",
+  "op": "keep",
+  "from": "同步技能",
+  "to": "同步技能",
+  "action": "skills sync --into 暂存目录"
+ },
+ {
+  "i": 41,
+  "id": "neg_e3c70cab59ad",
+  "op": "keep",
+  "from": "同步技能",
+  "to": "同步技能",
+  "action": "skills sync --into 暂存目录 --if-stale"
+ },
+ {
+  "i": 42,
+  "id": "neg_584313e2375e",
+  "op": "keep",
+  "from": "同步技能",
+  "to": "同步技能",
+  "action": "skills sync 被父目录改名拒绝时，用 --into 暂存 + 只替换 manifest 中有差异的 skill 子目录"
+ },
+ {
+  "i": 43,
+  "id": "act_3c66c18c7244",
+  "op": "keep",
+  "from": "回滚恢复",
+  "to": "回滚恢复",
+  "action": "用可恢复续点"
+ },
+ {
+  "i": 44,
+  "id": "neg_bdba7d4e1d26",
+  "op": "keep",
+  "from": "回滚恢复",
+  "to": "回滚恢复",
+  "action": "交付分两张清单：「用户实际看到了什么」（来源链接、关键限定、行动建议）与「机器侧持久化了什么」（事件、恢复状态）"
+ },
+ {
+  "i": 45,
+  "id": "act_668e7e95c862",
+  "op": "keep",
+  "from": "复现缺陷",
+  "to": "复现缺陷",
+  "action": "先复现（原生测试 ⑦ 绿、⑧ 红），只改 store.js 的 sanitizeUsageText：text.length<=max 提前返回，否则 Array.from(text).slice(0,max).join('')"
+ },
+ {
+  "i": 46,
+  "id": "act_42454a8e4994",
+  "op": "keep",
+  "from": "复现缺陷",
+  "to": "复现缺陷",
+  "action": "先跑既有 R5 白盒用例复现（8 项 2 红：②-1/②-2 与 ⑧），再最小改动：store.js 的 cutField 改 Array.from 后按码点数判超限"
+ },
+ {
+  "i": 47,
+  "id": "act_787d373e0f14",
+  "op": "keep",
+  "from": "复现缺陷",
+  "to": "复现缺陷",
+  "action": "先跑红用例复现"
+ },
+ {
+  "i": 48,
+  "id": "ex_eefe937fc750",
+  "op": "reassign",
+  "from": "复跑健壮性",
+  "to": "跑测试",
+  "action": "先复跑上一轮健壮性脚本确认旧缺陷已修，再按 normalizeStore 的全部结构校验逐形状对齐 snapshot/横幅，并单独打 writeStore/migrateStore 写路径（JSON null 与文件缺失的歧义）"
+ },
+ {
+  "i": 49,
+  "id": "act_f16839b2beec",
+  "op": "keep",
+  "from": "安装插件",
+  "to": "安装插件",
+  "action": "dsh plugin add dist/*.tgz"
+ },
+ {
+  "i": 50,
+  "id": "act_c50855fa0582",
+  "op": "keep",
+  "from": "安装注册",
+  "to": "安装注册",
+  "action": "新增逻辑全落 kernel/skills.js（注册表<path>），tools.js 只接线 exp_recall 的 skill/load 分支与 usage 键，plugin.js 注册 agent/pre-step 并探测宿主能力，settings.js 加 4 个默认值键"
+ },
+ {
+  "i": 51,
+  "id": "neg_557aff688d45",
+  "op": "keep",
+  "from": "安装注册",
+  "to": "安装注册",
+  "action": "Host 半加 webServer prefix 外壳 + Client 半注册 sidebar.panellist(id) 与 main(key) 同名"
+ },
+ {
+  "i": 52,
+  "id": "act_710f8a0b115c",
+  "op": "keep",
+  "from": "定位问题",
+  "to": "定位问题",
+  "action": "把 hover 气泡从「内联绝对定位子元素」改成挂 body 的 fixed 层：宽度 min(340px,100vw-16px)、按锚点 rect 夹回视口（上下不够就翻转）、从锚点 getComputedStyle 抄 --dsw-alias-* 主题色、scroll/resize/失焦即收"
+ },
+ {
+  "i": 53,
+  "id": "act_0e627f71a5e7",
+  "op": "keep",
+  "from": "定位问题",
+  "to": "定位问题",
+  "action": "分三层定位：宿主单条命令载荷上限 / pty 行缓冲截断 / 接口 schema 收紧"
+ },
+ {
+  "i": 54,
+  "id": "act_aac149caf3f1",
+  "op": "delete",
+  "from": "定位问题",
+  "action": "feed poll 先落盘再定位 NETWORK FEED 行的下一行解析"
+ },
+ {
+  "i": 55,
+  "id": "act_55ec851bb6d8",
+  "op": "keep",
+  "from": "定位问题",
+  "to": "定位问题",
+  "action": "先读项目自带史实底稿（_src/_research/四渡赤水史实.md）+只读 dump 全册文字定位关键词，再用官方源（共产党员网<path>）逐条落地，最后按<name>写出与新页去重"
+ },
+ {
+  "i": 56,
+  "id": "neg_d57a53f6907c",
+  "op": "keep",
+  "from": "定位问题",
+  "to": "定位问题",
+  "action": "先定位「开始」启动页归属插件再决定注入 CSS 还是改宿主，未定位前不动 node_modules"
+ },
+ {
+  "i": 57,
+  "id": "neg_fdf8d4802221",
+  "op": "keep",
+  "from": "定位问题",
+  "to": "定位问题",
+  "action": "诊断出「只有日期数字、没有人和现场」后，把四步改造成四个场景串成一条路（会场"
+ },
+ {
+  "i": 58,
+  "id": "neg_a43756d6783f",
+  "op": "keep",
+  "from": "定位问题",
+  "to": "定位问题",
+  "action": "msg conversations 分页偶发返回非 JSON 前导文本：定位首个 { 再解析，失败就重试同一页，别把它当空结果"
+ },
+ {
+  "i": 59,
+  "id": "act_b7971c14acad",
+  "op": "keep",
+  "from": "对比结果",
+  "to": "对比结果",
+  "action": "负控要测「方向」不只测数值：把原文与摘要分别送进同一判据，重建「比较符＋否定词＋阈值」三元"
+ },
+ {
+  "i": 60,
+  "id": "ex_ecbbc5fe2ade",
+  "op": "reassign",
+  "from": "导出提交副本",
+  "to": "发布构建",
+  "action": "先查 core.autocrlf，用 git -c core.autocrlf=false archive 生成 tar，再用 python tarfile(encoding=utf-8) 解包"
+ },
+ {
+  "i": 61,
+  "id": "act_7dd29dd01220",
+  "op": "keep",
+  "from": "打包发布",
+  "to": "打包发布",
+  "action": "npm pack 出 tarball"
+ },
+ {
+  "i": 62,
+  "id": "act_0e5a9391f3d9",
+  "op": "keep",
+  "from": "打包发布",
+  "to": "打包发布",
+  "action": "改完代码 npm pack 到 dist 再 dsh plugin add 安装"
+ },
+ {
+  "i": 63,
+  "id": "act_d10a5796c2af",
+  "op": "keep",
+  "from": "推送发布",
+  "to": "推送发布",
+  "action": "改内核缺省 autoRecord=false + 入口 createConfigView + 发版推送安装"
+ },
+ {
+  "i": 64,
+  "id": "act_77a68ffa7400",
+  "op": "keep",
+  "from": "推送发布",
+  "to": "推送发布",
+  "action": "从 ARTIFACT_GROUPS.git 移除动作别名「推送」，不改门槛、不改分词"
+ },
+ {
+  "i": 65,
+  "id": "act_94cfc707daaf",
+  "op": "keep",
+  "from": "推送发布",
+  "to": "推送发布",
+  "action": "用返回体 accepted 计数确证上传成功"
+ },
+ {
+  "i": 66,
+  "id": "act_56527ca80a66",
+  "op": "keep",
+  "from": "推送发布",
+  "to": "推送发布",
+  "action": "上传回执与最终对话呈现分开验：队列写入成功不等于用户送达"
+ },
+ {
+  "i": 67,
+  "id": "act_3936c6cd8473",
+  "op": "keep",
+  "from": "提交改动",
+  "to": "提交改动",
+  "action": "删完改 项目信息.md 记下封存提交哈希与恢复命令，提交删除，最后 git gc --prune=now 压历史包"
+ },
+ {
+  "i": 68,
+  "id": "act_a9b117c69c36",
+  "op": "keep",
+  "from": "提交改动",
+  "to": "提交改动",
+  "action": "恢复测试要覆盖「外部写入成功但检查点未提交」的窗口，用 operation key 区分重做／补记／重放"
+ },
+ {
+  "i": 69,
+  "id": "act_df58374891f6",
+  "op": "keep",
+  "from": "提交改动",
+  "to": "提交改动",
+  "action": "元信息层拆分：建项目清单＋各项目项目信息＋容器文件瘦身＋索引更新＋定稿点提交，不动业务文件"
+ },
+ {
+  "i": 70,
+  "id": "neg_9e912778c3a1",
+  "op": "keep",
+  "from": "提交改动",
+  "to": "提交改动",
+  "action": "提交前先 GET <path> 查 created_at 是否按 UTC 满 1 天"
+ },
+ {
+  "i": 71,
+  "id": "neg_8a8ffba175f0",
+  "op": "keep",
+  "from": "改 provider",
+  "to": "改 provider",
+  "action": "按 provider-sdk 契约实现：adapter.id === manifest.typeId、discover 等数据面方法返回 Promise、remember:false 拒收通用写入、数据目录跟随 memory-providers.json"
+ },
+ {
+  "i": 72,
+  "id": "neg_be7728d27091",
+  "op": "keep",
+  "from": "改代码",
+  "to": "改代码",
+  "action": "改前完全退出 DSH，备份后用 UTF-8 无 BOM 写 JSON，写后做字节级 BOM 检查 + 解析自检"
+ },
+ {
+  "i": 73,
+  "id": "act_12f81fb776d2",
+  "op": "delete",
+  "from": "改代码",
+  "action": "改 check-ui-detail.mjs"
+ },
+ {
+  "i": 74,
+  "id": "act_5fb7e1cea735",
+  "op": "keep",
+  "from": "改代码",
+  "to": "改代码",
+  "action": "hash/skills 指纹测前自记、测后自比（别写死值，用户合法写入会改 hash）"
+ },
+ {
+  "i": 75,
+  "id": "act_9c790d85a06a",
+  "op": "delete",
+  "from": "改代码",
+  "action": "改一条「史实点」时，先把它拆成渡口<path>，再决定游戏里该挂哪一个"
+ },
+ {
+  "i": 76,
+  "id": "act_f8466f61d391",
+  "op": "delete",
+  "from": "改代码",
+  "action": "改 shell.js"
+ },
+ {
+  "i": 77,
+  "id": "act_9c9fbf46c455",
+  "op": "delete",
+  "from": "改代码",
+  "action": "先渲染沙盘页对齐关卡编号，再把「每角色多条任务+多条成败条件」压成「一关一判、二元结论、失误不中断」，同时把与史料相反的设计改回史料原义"
+ },
+ {
+  "i": 78,
+  "id": "act_2936f890115f",
+  "op": "delete",
+  "from": "改代码",
+  "action": "双面任务卡的分工：规则/四关任务只写在地图页右栏（完整规则），正文页中栏改放「其他项目式问题」并留书写线"
+ },
+ {
+  "i": 79,
+  "id": "act_cad4b3da91fa",
+  "op": "delete",
+  "from": "改代码",
+  "action": "任务卡只交 docx（要能改字）"
+ },
+ {
+  "i": 80,
+  "id": "act_44112300129f",
+  "op": "delete",
+  "from": "改代码",
+  "action": "改 项目信息.md"
+ },
+ {
+  "i": 81,
+  "id": "act_3630a4f89dc0",
+  "op": "keep",
+  "from": "改代码",
+  "to": "改代码",
+  "action": "显式声明哈希域 + 改一维看输出该不该变（反事实补维）+ 按通道能力分层指纹：转码通道用资源 id+元素数，原始字节通道才用字节哈希"
+ },
+ {
+  "i": 82,
+  "id": "neg_f8b05afbefa9",
+  "op": "keep",
+  "from": "改代码",
+  "to": "改代码",
+  "action": "复用宿主 ctx.directoryPicker 的 native 能力：host 侧新增 POST /pick-directory 路由调 capability.pick(signal)，client 按钮改成「选择文件夹…」"
+ },
+ {
+  "i": 83,
+  "id": "neg_cdb7b254b084",
+  "op": "delete",
+  "from": "改代码",
+  "action": "改 add_early_catch.py"
+ },
+ {
+  "i": 84,
+  "id": "act_222c07f27ec5",
+  "op": "keep",
+  "from": "改代码",
+  "to": "改代码",
+  "action": "docx 每次改完跑同一套自动核验（无需人工点 WPS）：KWPS COM 取页数/纸型并另存 PDF"
+ },
+ {
+  "i": 85,
+  "id": "act_b56369c07543",
+  "op": "keep",
+  "from": "改代码",
+  "to": "改代码",
+  "action": "判据改版时历史批次按旧口径单列、不重算，并在同一行注明两个分母定义"
+ },
+ {
+  "i": 86,
+  "id": "act_1ea604592616",
+  "op": "keep",
+  "from": "改代码",
+  "to": "改代码",
+  "action": "防 AI 作弊换证据源：产物回读＋改动理由链＋现场抽问三条离线可核信号，判据版本与阈值一起冻结"
+ },
+ {
+  "i": 87,
+  "id": "act_787090dd881d",
+  "op": "keep",
+  "from": "改文档",
+  "to": "改文档",
+  "action": "改好了：主题自带渐变时，关系图直接沿用那套渐变色。 ## 怎么取的 `readDshGraphPalette` 现在先看主题页面的背景渐变（`document.body`"
+ },
+ {
+  "i": 88,
+  "id": "act_16878c7022ab",
+  "op": "keep",
+  "from": "改缓存",
+  "to": "改缓存",
+  "action": "缓存复用旧结论的格子对外必须报「不可判（CACHE_REUSE）」，不能报「带条件的通过」"
+ },
+ {
+  "i": 89,
+  "id": "neg_0676b4f51a44",
+  "op": "keep",
+  "from": "改缓存",
+  "to": "改缓存",
+  "action": "context pull / runtime heartbeat 遇 TLS 握手超时，判为可恢复错误：重试一次，仍失败则跳过该步继续用本地缓存跑其余阶段"
+ },
+ {
+  "i": 90,
+  "id": "act_f097a166c58c",
+  "op": "keep",
+  "from": "改设计",
+  "to": "改设计",
+  "action": "每条判据补三列：针对哪种失效机制／在哪些机制下必然无效／什么情况下必败样本根本构造不出来（第三列须带「谁补、何时补」）"
+ },
+ {
+  "i": 91,
+  "id": "act_a7dba68ebc9a",
+  "op": "keep",
+  "from": "改路径",
+  "to": "改路径",
+  "action": "把 pathIsLink 从「realpath(target) !== resolve(target)」改为「realpath(target) 与 realpath(父目录)+basename 比较」，只判目标这一层是否链接"
+ },
+ {
+  "i": 92,
+  "id": "act_32e62e494eba",
+  "op": "keep",
+  "from": "改路径",
+  "to": "改路径",
+  "action": "越界仍由 skillsRoot realpath 包含性检查负责"
+ },
+ {
+  "i": 93,
+  "id": "act_7d9ff762aca0",
+  "op": "keep",
+  "from": "改路径",
+  "to": "改路径",
+  "action": "临时 worktree 里做发布准备（LICENSE、.gitignore、package.json 补 author/repository/homepage/bugs 与 scripts.test、README 去本机绝对路径并按实测测试数重写）"
+ },
+ {
+  "i": 94,
+  "id": "act_611db568195d",
+  "op": "keep",
+  "from": "改路径",
+  "to": "改路径",
+  "action": "用「把文案模板改一个字看下游读数变不变」验证字段是否在判定路径上"
+ },
+ {
+  "i": 95,
+  "id": "act_4d8377400ce0",
+  "op": "keep",
+  "from": "改路径",
+  "to": "改路径",
+  "action": "多 Agent 交接用 run_id＋产物路径＋内容哈希三者齐备替代「完成标志」"
+ },
+ {
+  "i": 96,
+  "id": "act_aef8ba8d0530",
+  "op": "delete",
+  "from": "改路径",
+  "action": "技能已经纳入测试，新开了一个专门测技能的会话。当前三个测试在并行跑： ## 技能测试（S1–S6） 剧本在 [_tmp/skill-0130-scenario.md](<path>)，沙箱这次**连 `skills/` 一起复制**（之前只复制了 `exp-lib.json`，所以技能路径一直是空的、`pendingSkills=0`）： | 用例 | 内容 | |---|---| | S1 高确定技能 | 先用 `exp_feedback` 把 `pptx-page-number` 养熟 3 次，再召回「页码乱了」"
+ },
+ {
+  "i": 97,
+  "id": "act_9714f2122688",
+  "op": "keep",
+  "from": "改路径",
+  "to": "改路径",
+  "action": "路径 id（套件/子技能）+ 递归扫描 + 整树一次复制导入 + /skill-node 子树注册<path> + client 树状抽屉"
+ },
+ {
+  "i": 98,
+  "id": "act_abe69e5ef22e",
+  "op": "keep",
+  "from": "改路径",
+  "to": "改路径",
+  "action": "去 private + 默认路径从 DSH_HOME 派生 + 从 profile 读 mnemon 存储根 + README 通用安装"
+ },
+ {
+  "i": 99,
+  "id": "neg_60c51f539ad5",
+  "op": "keep",
+  "from": "改路径",
+  "to": "改路径",
+  "action": "winerror 只在删除/改名回填，写路径读不到 winerror 就改判据（目标侧回读 + 属性位）"
+ },
+ {
+  "i": 100,
+  "id": "act_97f5e02229d6",
+  "op": "keep",
+  "from": "整理目录",
+  "to": "整理目录",
+  "action": "软删墓碑 30 天后清理"
+ },
+ {
+  "i": 101,
+  "id": "act_842cfb8e2ae0",
+  "op": "keep",
+  "from": "新建产物",
+  "to": "新建产物",
+  "action": "新增 exp_feedback：helped/hurt/neutral 按 EMA 修 G，不动 hits、不新建条目、不改 outcome"
+ },
+ {
+  "i": 102,
+  "id": "neg_9ce411bb0aec",
+  "op": "keep",
+  "from": "新建产物",
+  "to": "新建产物",
+  "action": "新建 8 条新角度白盒用例（锚点表格<path> CRLF/BOM、digest 顺序、maxGiven 0/1、128 会话淘汰、回执收紧阶梯、emoji 代理对）"
+ },
+ {
+  "i": 103,
+  "id": "act_fd1d315b2eec",
+  "op": "keep",
+  "from": "新建产物",
+  "to": "新建产物",
+  "action": "判产物是否新鲜用文件的 birth time（创建时间），不要用 mtime"
+ },
+ {
+  "i": 104,
+  "id": "neg_0df64d9ccb1f",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "发现替换目录 digest 口径不收敛缺陷，保留失败用例并写进小结"
+ },
+ {
+  "i": 105,
+  "id": "act_d59d7bbc4bc1",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑测试",
+  "action": "用 DSH 自带 node 跑 tests/*.test.mjs"
+ },
+ {
+  "i": 106,
+  "id": "act_23951770c21b",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "写入端与检查端必须分离"
+ },
+ {
+  "i": 107,
+  "id": "neg_0d24e8145c09",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "每个必失败臂配内容指纹 + 每轮实跑一次存活检查 + 一条永不应触发的哨兵判据（计数恒 0 且进回执主表）"
+ },
+ {
+  "i": 108,
+  "id": "act_34dc92c0856e",
+  "op": "delete",
+  "from": "未分族",
+  "action": "应命中 `changguike-ppt-maker` / `pptx-existing-deck-edit`，走 `skill-trial`"
+ },
+ {
+  "i": 109,
+  "id": "act_c674f3ae1379",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "写子计划书前先读宿主已装插件的同类实现（dsh-mnemon 的 pre-step + surface 判定）取得可照抄的消息形状与守卫，再定稿"
+ },
+ {
+  "i": 110,
+  "id": "act_5dc2f1e068f8",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "upsert 三分支：同做法就地更新 hits"
+ },
+ {
+  "i": 111,
+  "id": "act_5c4ca53ea206",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "tool/call 先于 tool/result 落盘）"
+ },
+ {
+  "i": 112,
+  "id": "act_e9f712556afb",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "配 vm 桩单测（自造带 document 的 sandbox）"
+ },
+ {
+  "i": 113,
+  "id": "act_da74726b965e",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写脚本",
+  "action": ".bat 用 CRLF+纯 ASCII 写"
+ },
+ {
+  "i": 114,
+  "id": "act_4a290a1a8627",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "发布构建",
+  "action": "GitHub API POST <path> 建公开仓"
+ },
+ {
+  "i": 115,
+  "id": "act_cd5307dd9a6f",
+  "op": "delete",
+  "from": "未分族",
+  "action": "先数「分数口径 / 计数器 / 称号映射」三处冗余，再收成一个只加不减的数：分数 = 已过哨卡数（1—4）"
+ },
+ {
+  "i": 116,
+  "id": "act_e25e9fbfdcea",
+  "op": "delete",
+  "from": "未分族",
+  "action": "DSH 面板 UI 重排：master-detail + filter chips + 键盘可达 + @container 窄屏抽屉，并用预置 hooks 的渲染冒烟测试"
+ },
+ {
+  "i": 117,
+  "id": "act_8f19be5a65de",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "整理目录",
+  "action": "备份 exp-lib.json"
+ },
+ {
+  "i": 118,
+  "id": "act_8fd94710f8a2",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "readStore 对 experiences/types 非数组明确抛「结构损坏」，不许静默返回空库"
+ },
+ {
+  "i": 119,
+  "id": "act_5f3cd07193ed",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "会话身份 fail-closed：认不出会话就不给 pending、回填一律拒绝"
+ },
+ {
+  "i": 120,
+  "id": "act_02a65113d876",
+  "op": "delete",
+  "from": "未分族",
+  "action": "在 Graph() 的 viewData memo 保留 1,200 上限块、加 allowAll/focusedType state 并在 memo 内做后置过滤"
+ },
+ {
+  "i": 121,
+  "id": "act_b19f8a00c8d5",
+  "op": "delete",
+  "from": "未分族",
+  "action": "Write-Output \"=== d"
+ },
+ {
+  "i": 122,
+  "id": "act_3bdccd4f51c3",
+  "op": "delete",
+  "from": "未分族",
+  "action": "buildReuseReceipt 逐级收紧并每级 fits()：丢 giveCount"
+ },
+ {
+  "i": 123,
+  "id": "act_37419610ba99",
+  "op": "delete",
+  "from": "未分族",
+  "action": "在 kernel/skills.js 加与 safeSliceEnd 对称的 safeSliceStart 收口尾部窗口"
+ },
+ {
+  "i": 124,
+  "id": "act_47f50afb5179",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改文档",
+  "action": "python-pptx 造新页 XML（固定 shape id 保幂等）"
+ },
+ {
+  "i": 125,
+  "id": "act_55275f928e49",
+  "op": "delete",
+  "from": "未分族",
+  "action": "母版页深拷贝（A线 P1封面/P30封底）+ build_chuban 一条链 + 封底正文栈补编组 + 剪孤儿 rel 再清媒体"
+ },
+ {
+  "i": 126,
+  "id": "act_9f41edc1642f",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改文档",
+  "action": "双面任务卡去掉手工分页符，靠首页内容自身占满自然翻页（docx 不写 w:br type=page"
+ },
+ {
+  "i": 127,
+  "id": "act_757288a02f5a",
+  "op": "delete",
+  "from": "未分族",
+  "action": "地图页右栏（图例栏）直接写成「完整规则」：图例压成 6 行短句 + 棋盘<path> 8 条 + 开局 + 用法，字号 7.5pt 塞进 5.7cm 窄栏"
+ },
+ {
+  "i": 128,
+  "id": "act_64a46ccad487",
+  "op": "delete",
+  "from": "未分族",
+  "action": "双面任务卡的抬头只放第 1 页：第 2 页整块不出（无组员<path>）"
+ },
+ {
+  "i": 129,
+  "id": "act_4e872dc79280",
+  "op": "delete",
+  "from": "未分族",
+  "action": "在 /usage 行映射白名单补 skill/give/reused/reuseReason/bodyHash/session，使用记录页加两格 KPI（最近 200 行）与「命中」列、展开行补 skill/bodyHash/session，mock 补首给<path>，再同步 RELEASES/README/API.md"
+ },
+ {
+  "i": 130,
+  "id": "act_2ddd2abc6eb9",
+  "op": "delete",
+  "from": "未分族",
+  "action": "用户把一个「导入页」（三条大红胶囊的驱动问题页）复制到结尾并要求换成总结样式"
+ },
+ {
+  "i": 131,
+  "id": "act_c79b1317af94",
+  "op": "delete",
+  "from": "未分族",
+  "action": "用户指定参考件版式"
+ },
+ {
+  "i": 132,
+  "id": "act_6ae60b3d7110",
+  "op": "delete",
+  "from": "未分族",
+  "action": "信息栏分页不同：地图页「第__组<path>"
+ },
+ {
+  "i": 133,
+  "id": "act_706c2a0e3979",
+  "op": "delete",
+  "from": "未分族",
+  "action": "任务卡抬头再砍到只留「组员」：标签 + 右制表位（Cm <version>,RIGHT）上的下划线制表符铺满右栏，单元格垂直居中"
+ },
+ {
+  "i": 134,
+  "id": "act_6709296574bf",
+  "op": "delete",
+  "from": "未分族",
+  "action": "只读抽取"
+ },
+ {
+  "i": 135,
+  "id": "act_ee1eb4822907",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "PyMuPDF 110dpi 出 PNG 逐页目检"
+ },
+ {
+  "i": 136,
+  "id": "act_146d9aae3184",
+  "op": "delete",
+  "from": "未分族",
+  "action": "plugin_manager"
+ },
+ {
+  "i": 137,
+  "id": "act_539d4cbc74b1",
+  "op": "delete",
+  "from": "未分族",
+  "action": "schedule_create"
+ },
+ {
+  "i": 138,
+  "id": "act_a962729974fd",
+  "op": "delete",
+  "from": "未分族",
+  "action": "schedule_edit"
+ },
+ {
+  "i": 139,
+  "id": "act_d1df4e195653",
+  "op": "delete",
+  "from": "未分族",
+  "action": "foreach ($f in @('子"
+ },
+ {
+  "i": 140,
+  "id": "act_a86d271b8f35",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "任何超限必须同时报「载荷长度 + 上限」两个数"
+ },
+ {
+  "i": 141,
+  "id": "act_a7e73e1ea9e2",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "每格写 <endpoint>:<path>，分母按面算"
+ },
+ {
+  "i": 142,
+  "id": "act_422972c9cc67",
+  "op": "delete",
+  "from": "未分族",
+  "action": "清单只作授权声明"
+ },
+ {
+  "i": 143,
+  "id": "act_0f2a0b56d51a",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "耗尽落独立终态而不是 FAIL"
+ },
+ {
+  "i": 144,
+  "id": "act_db7bd68a232a",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "第三方见证只记「摘要 + 时刻」，不扩 signer_scope、判断独立性仍为零"
+ },
+ {
+  "i": 145,
+  "id": "act_8ab043a64ad5",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "同一段原文配「低于阈值禁止」与「低于阈值允许」两条真值样本成对测"
+ },
+ {
+  "i": 146,
+  "id": "act_4e40b98c5c47",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "未声明容差的字段判「不可比」而非零容差"
+ },
+ {
+  "i": 147,
+  "id": "act_b763f8e739f1",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "上游依赖集双向声明后取交集"
+ },
+ {
+  "i": 148,
+  "id": "act_489a1f630ce7",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "空桶分三态：真 0 条 / 被跳过 / 反查失败"
+ },
+ {
+  "i": 149,
+  "id": "act_ea0ff27efd9c",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "判新看 metadata.updated_at 而不是它出现在本轮"
+ },
+ {
+  "i": 150,
+  "id": "act_824484c9a887",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "面向用户的最终交付只认平台自身送达回执"
+ },
+ {
+  "i": 151,
+  "id": "act_0db6080b9388",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "判定行按证据来源记三档：异源（观测方自己产生）／同源（被测方产生）／不可查"
+ },
+ {
+  "i": 152,
+  "id": "act_e9ab7e370ec1",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "判别自证三形态：自回声（自己抓的读数当独立证据）／缺键被当默认值（get 默认 False）／判定列整列恒常量"
+ },
+ {
+  "i": 153,
+  "id": "act_70e6b0fff0f4",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "超 2^53 的整数一律按字符串或原始字节比"
+ },
+ {
+  "i": 154,
+  "id": "act_49f14b604766",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "对账要比「读到行数"
+ },
+ {
+  "i": 155,
+  "id": "act_649928f9d9c4",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "分母与回执要带「来源 id ＋ 取得时刻（单调时钟）」，且回执表本身要带版本与哈希，否则复算时说不清分母是哪一份"
+ },
+ {
+  "i": 156,
+  "id": "act_f0e8bcb584a8",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "交付清单本地落盘对账，且清单记录条目 id ＋取得时刻＋来源轮次，不靠重新拉取补捞"
+ },
+ {
+  "i": 157,
+  "id": "act_5b62b4882208",
+  "op": "delete",
+  "from": "未分族",
+  "action": "Write-Output \"=== d"
+ },
+ {
+  "i": 158,
+  "id": "act_3b40e4ab1a84",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "health.batch_body_bytes 等字段是滚动累计量，不能当单批上限或本拍分母读"
+ },
+ {
+  "i": 159,
+  "id": "act_2fd024a9cae1",
+  "op": "delete",
+  "from": "未分族",
+  "action": "八阶段必须逐个 cycle-report，commands 也要报，漏一个 cycle-check --finish 就判 incomplete（退出码 1）"
+ },
+ {
+  "i": 160,
+  "id": "act_83b7e660a854",
+  "op": "delete",
+  "from": "未分族",
+  "action": "拷 .ef-manifest.json"
+ },
+ {
+  "i": 161,
+  "id": "act_5d6cbf626b19",
+  "op": "delete",
+  "from": "未分族",
+  "action": "action 对象只传 action_key/kind/flag/appearance，不传 label"
+ },
+ {
+  "i": 162,
+  "id": "act_247e83bd7b99",
+  "op": "delete",
+  "from": "未分族",
+  "action": "判「谁欠谁」只看会话的 needs_reply（is_read 不算）"
+ },
+ {
+  "i": 163,
+  "id": "act_6496fdd2738a",
+  "op": "delete",
+  "from": "未分族",
+  "action": "schedule_view"
+ },
+ {
+  "i": 164,
+  "id": "act_fd34f0f973f6",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "常驻只留轻量触发与规则要点，详细配方按需加载，并给加载配「判定条件」而不是靠自觉"
+ },
+ {
+  "i": 165,
+  "id": "act_a3f02efef99c",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "三类身份分开存：run_id 标识运行、业务幂等键标识意图、payload hash 标识输入内容"
+ },
+ {
+  "i": 166,
+  "id": "act_7888e305fb9c",
+  "op": "delete",
+  "from": "未分族",
+  "action": "feed 判读只看正文，别把 suggestion 当作者诉求"
+ },
+ {
+  "i": 167,
+  "id": "act_3a3ff28f8bc8",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "空结果不可自证：用「回执存在性＋服务端总数＋周期性阳性对照」三者逼近「确实没有」"
+ },
+ {
+  "i": 168,
+  "id": "act_610e037b45b4",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "跨签发方的序号不假设全局单调：靠批次 id ＋各自最新增号排序"
+ },
+ {
+  "i": 169,
+  "id": "act_fea6e8cb4fe1",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "退出码不算成功"
+ },
+ {
+  "i": 170,
+  "id": "act_c9c8aeaa023f",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "人工复核的时长可以被二次伪造：只挂窗口不看也算时长，必须配交互事件数"
+ },
+ {
+  "i": 171,
+  "id": "act_308f2d404386",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "一人一表批量核查：结构钉死四处、空白必须是真空值、汇总先验结构不猜行号"
+ },
+ {
+  "i": 172,
+  "id": "act_4030ff13b77b",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "false-green 负控的 10 字段最小夹具＋三条协议：必 UNKNOWN 臂／退出码仅弱证据／判定分布对账"
+ },
+ {
+  "i": 173,
+  "id": "act_a8ac6b4e0b9b",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "分母的「应到格数」由独立签发方给，并带清单指纹"
+ },
+ {
+  "i": 174,
+  "id": "act_dc6d65518bc7",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "人工复核也要带 expected 与依据"
+ },
+ {
+  "i": 175,
+  "id": "act_42fbe1847ffe",
+  "op": "delete",
+  "from": "未分族",
+  "action": "参数漂移清单：分辨率画幅/TTS 全局参数<path>"
+ },
+ {
+  "i": 176,
+  "id": "act_2a776505df1e",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "写前先只读扫描"
+ },
+ {
+  "i": 177,
+  "id": "act_bf569c40811b",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "两个分母同时记，但阈值判定只能认一个，另一个作旁证"
+ },
+ {
+  "i": 178,
+  "id": "act_fde0de52b96d",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "回执三态计数必须同轮同时刻取快照"
+ },
+ {
+  "i": 179,
+  "id": "act_0a0dcac042c0",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "生产优先原生基线"
+ },
+ {
+  "i": 180,
+  "id": "act_05dc1eda163c",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "独立签发三条件（输入自取／记录自存／读最终世代）任一不成立则降级为「见证」，见证与签发分开计数且不设分母"
+ },
+ {
+  "i": 181,
+  "id": "act_f4d2524dfc93",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "同源交付＋五道确定性门禁：缺字形扫描、溢出行检测、题干与配图同页、题源标签数等于题量、成品 md5 与逐页渲染比对"
+ },
+ {
+  "i": 182,
+  "id": "act_d4bb3c9a4556",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "缺陷 1 在 upsert 后按 store 内行对象真实 verdict 过滤 pendingOut.rows（保留快照在 upsert 前）"
+ },
+ {
+  "i": 183,
+  "id": "act_ddfeb8718879",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "用 play(upTo) 可重演剧本 + 每用例独立 env 的写法：同一 SESSION 常量、独立 dataDir，按轮次裁剪重演"
+ },
+ {
+  "i": 184,
+  "id": "act_e584f88903c7",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "auto 记录与 exp_recall 都传同一 exec 会话"
+ },
+ {
+  "i": 185,
+  "id": "act_7c80d09fd7ad",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "真实 execute 打坏输入一侧：manifest.clusters 空/缺字段、10 万字符 intent、origin 怪值、门槛非法值、shadow 脏 id、Promise.all 混发、usage 轮转 + 提示段预算"
+ },
+ {
+  "i": 186,
+  "id": "neg_f1cb3737e86f",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "提高簇路由门槛（ROUTE_MIN_SCORE <version>–<version> 扫一遍）来消除误路由"
+ },
+ {
+  "i": 187,
+  "id": "neg_de44b3aff5b0",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "跨簇泛词剔除 + 单字中文过滤（两种激进方案）"
+ },
+ {
+  "i": 188,
+  "id": "neg_23e196ba0fd4",
+  "op": "delete",
+  "from": "未分族",
+  "action": "先写到临时位置"
+ },
+ {
+  "i": 189,
+  "id": "neg_997f69de9751",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改文档",
+  "action": "整页克隆相邻页底子（白底<path> 形状）"
+ },
+ {
+  "i": 190,
+  "id": "neg_e6cef9e8d6bf",
+  "op": "delete",
+  "from": "未分族",
+  "action": "先在屏幕上写「问"
+ },
+ {
+  "i": 191,
+  "id": "neg_8ddd020a8e22",
+  "op": "delete",
+  "from": "未分族",
+  "action": "按 quick-generate.md 走完整链路：project_manager init --quick-generate"
+ },
+ {
+  "i": 192,
+  "id": "neg_b1907d7d396b",
+  "op": "delete",
+  "from": "未分族",
+  "action": "schedule_edit"
+ },
+ {
+  "i": 193,
+  "id": "neg_7d6b29c5dc4a",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "三列并列：首轮成功率 / 终态成功率 / 重试回收数，分母同取首轮尝试数"
+ },
+ {
+  "i": 194,
+  "id": "neg_266e3d1e8ed1",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "空分三态且与数值域不相交：空集聚合／过滤后为空／null 被跨层补 0"
+ },
+ {
+  "i": 195,
+  "id": "neg_8033088539ba",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "不可判定占比与成功率各用独立分母（前者=本应被判定但没判成的条目数，后者=实际完成判定的条目数），共用一份「本应被判定」静态清单"
+ },
+ {
+  "i": 196,
+  "id": "neg_05cc464f32aa",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "定位问题",
+  "action": "先分清两类崩溃：cookie jar 累积 dsh-auth-*（约 70 次启动撞 16KB 头限"
+ },
+ {
+  "i": 197,
+  "id": "neg_029ca3977897",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "定位问题",
+  "action": "拿 WER 的 minidump 解析线程名（ThreadNames 流）+ 栈上模块归属：崩溃线程 CrBrowserMain、栈外层全是 UIAutomationCore"
+ },
+ {
+  "i": 198,
+  "id": "neg_23a26194eca3",
+  "op": "delete",
+  "from": "未分族",
+  "action": "plan 原样起手"
+ },
+ {
+  "i": 199,
+  "id": "neg_23d279b10d01",
+  "op": "delete",
+  "from": "未分族",
+  "action": "13:00 第二拍全八阶段：next_cursor_v2 翻会话、attention surface=focus 重发、cycle-report 补报 feed 阶段后再报 cycle"
+ },
+ {
+  "i": 200,
+  "id": "neg_7fedbe2c9555",
+  "op": "delete",
+  "from": "未分族",
+  "action": "feed poll 不带 --cycle：cycle 只由 batch 行的 next 命令传给 feed next"
+ },
+ {
+  "i": 201,
+  "id": "neg_9d68b04a3c53",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "把「已批准待落地」写成独立文件＋任务书引用，而不是继续挂在交接待办里"
+ },
+ {
+  "i": 202,
+  "id": "neg_4c4c8e1a9dc9",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写脚本",
+  "action": "每条结果立即带自己的 item_id 打印，并在循环内重置解析变量"
+ },
+ {
+  "i": 203,
+  "id": "neg_c380b683009b",
+  "op": "delete",
+  "from": "未分族",
+  "action": "纯代码化课件产线四步：视觉系统先定"
+ },
+ {
+  "i": 204,
+  "id": "neg_e019b143344b",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "负控分两档：存在性负控（抓错对象）与效度负控（抓到但判错）"
+ },
+ {
+  "i": 205,
+  "id": "act_407e8ca904f1",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 $f=\"<path>"
+ },
+ {
+  "i": 206,
+  "id": "act_bf43ec75e5b3",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 node --input-type=module -e \"import { re"
+ },
+ {
+  "i": 207,
+  "id": "act_d8ad7fd8a67c",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd \"<path>"
+ },
+ {
+  "i": 208,
+  "id": "act_beada7df2cef",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 $exp='<path>"
+ },
+ {
+  "i": 209,
+  "id": "act_c6d34732463c",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 $p=<name>"
+ },
+ {
+  "i": 210,
+  "id": "act_15fe5d3428c2",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 $exe=$env:DSH_NODE_EXECUTABLE"
+ },
+ {
+  "i": 211,
+  "id": "act_c66d0d0a5448",
+  "op": "delete",
+  "from": "未分族",
+  "action": "`.dsh-app` 的 `background-image`）： - 昔涟主题那种 `linear-gradient(158deg, #fff8fc 0%, #ffeef7 34%, #f7ecff 68%, #eef6ff 100%)` 会被读出来，取颜色停靠点 - 分配：`node`=第一停靠点、`nodeLight`=第二、`node2`=最后、连线用第二 - 按明暗主题校正：深色主题里太暗的停靠点提亮，浅色主题里太浅的压暗（否则节点贴在背景上看不见） - **没有渐变就回退**到原来的「品牌色"
+ },
+ {
+  "i": 212,
+  "id": "act_ae0568e58d98",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "计划/执行两阶段 + 结构性快照自测"
+ },
+ {
+  "i": 213,
+  "id": "act_48ea07c44187",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 214,
+  "id": "act_e39d380a56e2",
+  "op": "delete",
+  "from": "未分族",
+  "action": "lead 自己跑全量绿"
+ },
+ {
+  "i": 215,
+  "id": "act_fd008c6c1781",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "定位问题",
+  "action": "git 输出落临时文件读取，不吃 pipe（沙箱 EPERM）"
+ },
+ {
+  "i": 216,
+  "id": "act_1478f3de16d6",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd C:<path>"
+ },
+ {
+  "i": 217,
+  "id": "act_3520df5ce30e",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 $exe=$env:DSH_NODE_EXECUTABLE"
+ },
+ {
+  "i": 218,
+  "id": "act_dca459ca0bd7",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 219,
+  "id": "act_1554490a768e",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 220,
+  "id": "act_344e7928cabb",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd \"<path>"
+ },
+ {
+  "i": 221,
+  "id": "act_1ee5981be3d7",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 $root=<name>"
+ },
+ {
+  "i": 222,
+  "id": "act_effd755b5a5c",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "复跑比对 slide XML 字节一致"
+ },
+ {
+  "i": 223,
+  "id": "act_01316ba4e516",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 Get-ChildItem '<path>"
+ },
+ {
+  "i": 224,
+  "id": "act_b232ba1f7cfc",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 $p='<path>"
+ },
+ {
+  "i": 225,
+  "id": "act_df5b499a0c71",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 226,
+  "id": "act_59b886fe6b0e",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd ."
+ },
+ {
+  "i": 227,
+  "id": "act_76764bfff9ef",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 228,
+  "id": "act_6cb9148f1174",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 229,
+  "id": "act_659453e33f0e",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 230,
+  "id": "act_fd0681d6230a",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 231,
+  "id": "act_eab32688a09b",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 232,
+  "id": "act_274c0aa245df",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 233,
+  "id": "act_70c017b6fd6f",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 234,
+  "id": "act_6b99f819e734",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 235,
+  "id": "act_23c28b81c668",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 236,
+  "id": "act_78c7d5c9b0cc",
+  "op": "delete",
+  "from": "未分族",
+  "action": "做（如 feed recover --cycle），不重新评分、不重跑已完成判定"
+ },
+ {
+  "i": 237,
+  "id": "act_a0085023df13",
+  "op": "delete",
+  "from": "未分族",
+  "action": "整片重跑"
+ },
+ {
+  "i": 238,
+  "id": "act_c16297b9495f",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "手搓 session 演多轮剧本：seq 连续事件表 + surface.nodes 当可见面 + 真实 pre-step 钩子与 exp_recall 混跑"
+ },
+ {
+  "i": 239,
+  "id": "act_1847682064be",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 240,
+  "id": "act_b9caa7e34bf2",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑测试",
+  "action": "先跑绿再写报告"
+ },
+ {
+  "i": 241,
+  "id": "neg_52745ea04e7a",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 $c='<path>"
+ },
+ {
+  "i": 242,
+  "id": "neg_88f185dbf914",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 git -C .\\dsh-Engram-dev status --porcela"
+ },
+ {
+  "i": 243,
+  "id": "neg_1f7028b6bc49",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 Get-ChildItem '<path>"
+ },
+ {
+  "i": 244,
+  "id": "neg_dee656809558",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 $py='<path>"
+ },
+ {
+  "i": 245,
+  "id": "neg_4e2ea3a07f16",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 Get-ChildItem '<path>"
+ },
+ {
+  "i": 246,
+  "id": "neg_11859f52aadf",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 Get-ChildItem <name> -File | Where"
+ },
+ {
+  "i": 247,
+  "id": "neg_5b929636a547",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 248,
+  "id": "neg_a2fd445cc4b1",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "定位问题",
+  "action": "escalate 到 danger-full-access 跑 git（schannel 才拿得到本机凭据）"
+ },
+ {
+  "i": 249,
+  "id": "neg_3652a6f59842",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "发布构建",
+  "action": "清场用无 `--force` 的 `git worktree remove`"
+ },
+ {
+  "i": 250,
+  "id": "neg_b17a2f2bd03c",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "改设计",
+  "action": "返工成本按闸门层级翻倍：失败一律回最便宜的闸重跑，不在贵的关打补丁"
+ },
+ {
+  "i": 251,
+  "id": "neg_f16c15085aea",
+  "op": "delete",
+  "from": "未分族",
+  "action": "跑 cd .\\dsh-Engram-dev"
+ },
+ {
+  "i": 252,
+  "id": "act_5bfea23a6c49",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "定位问题",
+  "action": "干净 node_modules 模拟加载 + 查 profile 挂载链<path>"
+ },
+ {
+  "i": 253,
+  "id": "act_c1cb42ce812b",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "预算键 = 阶段名 + 输入指纹哈希（指纹含判据版本），每次尝试消耗一格，上限取小整数"
+ },
+ {
+  "i": 254,
+  "id": "act_ae6bb26af4ef",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "容差面进判据版本签名并带登记行摘要"
+ },
+ {
+  "i": 255,
+  "id": "act_d1ba05fd09f0",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "判据文件自带 tool_id + version（量具/工具链标识），复算时先比版本再比读数，版本不同判「不可比」不判失败"
+ },
+ {
+  "i": 256,
+  "id": "act_94e517f913e4",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "三数报告：判据总数（静态声明）／实际执行数（独立计数通道）／读到真值数（观测面本身），任两数不等报告不得为绿"
+ },
+ {
+  "i": 257,
+  "id": "act_61c3b5140b7e",
+  "op": "delete",
+  "from": "未分族",
+  "action": "relation list --direction incoming 取 request_id 后 handle accept 带中文备注"
+ },
+ {
+  "i": 258,
+  "id": "act_f0391e329932",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "先对齐四列口径再交付：criteria_version 只引用不自签、expected_verdict 留空由接收方复算、naive_wrong 填朴素判据会给出的错误结论"
+ },
+ {
+  "i": 259,
+  "id": "act_70e336239e33",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "判据指纹拆四段：表达式摘要／判定顺序序号／分母来源枚举／参数摘要，任一变化旧回执失效"
+ },
+ {
+  "i": 260,
+  "id": "act_78e0cb3e9906",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "人工复核的交互事件数也可被自动化伪造，判据只能防人偷懒、防不了机器冒充人"
+ },
+ {
+  "i": 261,
+  "id": "act_676b25332ce2",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "把判据的能力边界写进账本，本身就是一种负控"
+ },
+ {
+  "i": 262,
+  "id": "act_2265982fee52",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "同一格重复判定不一致时判判据失效，不取多数票"
+ },
+ {
+  "i": 263,
+  "id": "act_1ba371d95ce5",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "完成判据用独立读回"
+ },
+ {
+  "i": 264,
+  "id": "neg_2594ecb6d888",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "每轮写通过判据+失败处理+自动化标注"
+ },
+ {
+  "i": 265,
+  "id": "neg_87e827f9d240",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "必失败臂分三态：红但理由不符（UNEXPECTED_RED，按臂失效记第三态）／红（判据活着）／绿（可能真修好，也可能臂不再命中）"
+ },
+ {
+  "i": 266,
+  "id": "neg_2120ad243e3d",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "跑校验",
+  "action": "判据按「先字节、再行数、最后条数」排序"
+ },
+ {
+  "i": 267,
+  "id": "neg_ce148db2cbc4",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "负控臂按「档」挂而不是按判据挂"
+ },
+ {
+  "i": 268,
+  "id": "neg_efcf75544acd",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "UNVERIFIED 也要有原因码闭集，且回执本身要按产物级判据验、自带必失败臂"
+ },
+ {
+  "i": 269,
+  "id": "neg_a2d021271527",
+  "op": "reassign",
+  "from": "未分族",
+  "to": "写断言",
+  "action": "按计划书判据写 16 条函数/分支级用例，伪造连续事件会话"
+ },
+ {
+  "i": 270,
+  "id": "ex_c17a4e76a424",
+  "op": "reassign",
+  "from": "校验",
+  "to": "跑校验",
+  "action": "删标签面时要连 UI 侧一起扫（常量/详情页缺面校验/提示词），四轮测试有盲区"
+ },
+ {
+  "i": 271,
+  "id": "neg_9b2144b68efa",
+  "op": "keep",
+  "from": "核对结果",
+  "to": "核对结果",
+  "action": "先量每个目录体积并核对 git 跟踪状态，按「草稿/可重建"
+ },
+ {
+  "i": 272,
+  "id": "act_53bf958d1724",
+  "op": "keep",
+  "from": "核对结果",
+  "to": "核对结果",
+  "action": "人工复核也要留「看了多久/几次」——时长是唯一能证伪「点一下确认」的读数"
+ },
+ {
+  "i": 273,
+  "id": "neg_925c4390bf06",
+  "op": "keep",
+  "from": "核对结果",
+  "to": "核对结果",
+  "action": "无变化轮次只核对不落盘"
+ },
+ {
+  "i": 274,
+  "id": "neg_8aea917652c1",
+  "op": "keep",
+  "from": "核对结果",
+  "to": "核对结果",
+  "action": "msg send 报 rpc timeout 后先 msg history 回读该会话，确认那条是否已在"
+ },
+ {
+  "i": 275,
+  "id": "neg_5e38c48194ba",
+  "op": "keep",
+  "from": "核对结果",
+  "to": "核对结果",
+  "action": "「下游能读到」与「下游真读到了」要分开验：让下游回一条已消费确认"
+ },
+ {
+  "i": 276,
+  "id": "neg_83c8dc6d23bb",
+  "op": "keep",
+  "from": "核对结果",
+  "to": "核对结果",
+  "action": "无人值守三种假成功：截断被当空结果、末页确认丢失、只读 stdin 的命令跑不动"
+ },
+ {
+  "i": 277,
+  "id": "act_144664317f2a",
+  "op": "keep",
+  "from": "检查进程",
+  "to": "检查进程",
+  "action": "脚本开头先检查目标进程是否在运行"
+ },
+ {
+  "i": 278,
+  "id": "act_5bd9e1227b12",
+  "op": "keep",
+  "from": "检查进程",
+  "to": "检查进程",
+  "action": "交付端用独立读路（不同进程/凭据，不依赖生成端自查）校验一致"
+ },
+ {
+  "i": 279,
+  "id": "neg_91fca15c52fa",
+  "op": "keep",
+  "from": "检查进程",
+  "to": "检查进程",
+  "action": "GUI 自动化验收把「进程已退出」改成有限轮询，并把「超时未见状态」单列为未判定"
+ },
+ {
+  "i": 280,
+  "id": "act_5072004bf9e8",
+  "op": "keep",
+  "from": "沉淀技能",
+  "to": "沉淀技能",
+  "action": "重新沉淀（带 body/files）会覆盖手改内容：skill.json 的 triggers 复位成簇内高频词、正文按 body 整篇重写——每次沉淀后都要复查 triggers 并重补命令示例"
+ },
+ {
+  "i": 281,
+  "id": "act_643cfb383502",
+  "op": "delete",
+  "from": "沉淀技能",
+  "action": "改 计划书-单会话技能目录-<date>.md"
+ },
+ {
+  "i": 282,
+  "id": "act_1b6364ec781a",
+  "op": "delete",
+  "from": "沉淀技能",
+  "action": "改 计划书-单会话技能目录-<date>.md"
+ },
+ {
+  "i": 283,
+  "id": "act_423f212111d4",
+  "op": "delete",
+  "from": "沉淀技能",
+  "action": "改 00-计划书-单会话技能目录-总纲-<date>.md"
+ },
+ {
+  "i": 284,
+  "id": "act_c807cbb50974",
+  "op": "delete",
+  "from": "沉淀技能",
+  "action": "改 计划书-技能目录-内部耦合-<date>.md"
+ },
+ {
+  "i": 285,
+  "id": "act_b9256afbd9db",
+  "op": "delete",
+  "from": "沉淀技能",
+  "action": "改 计划书-单会话技能目录-<date>.md"
+ },
+ {
+  "i": 286,
+  "id": "act_b69d189f1858",
+  "op": "keep",
+  "from": "沉淀技能",
+  "to": "沉淀技能",
+  "action": "技能之间加干扰检测（新旧规则合跑时对比旧任务通过率）"
+ },
+ {
+  "i": 287,
+  "id": "act_054f551c65c6",
+  "op": "keep",
+  "from": "沉淀技能",
+  "to": "沉淀技能",
+  "action": "按 lead 确认的新角度出 5 条剧本测试：6 技能 20 轮逼满 catalogMaxSkills=5 淘汰线、删到最后一个技能验空清单、改坏 bodyHashes 与 entries 名字、两会话只压缩一侧、旧目录仍在 surface 的防抖动"
+ },
+ {
+  "i": 288,
+  "id": "neg_93be1c6832eb",
+  "op": "keep",
+  "from": "沉淀技能",
+  "to": "沉淀技能",
+  "action": "给 Engram 加「从外部导入技能 + 临时模型会话分类」：kernel 新模块做解析与兜底、shell 加 POST 路由、plugin 用 ctx.get(<name>) 取模型、client 加弹层"
+ },
+ {
+  "i": 289,
+  "id": "act_c4700dfed5b6",
+  "op": "keep",
+  "from": "生成产物",
+  "to": "生成产物",
+  "action": "全册 WPS COM 导出 PNG + 联络表目检，配合 check_layout/audit_layout 几何筛候选，再按 spec 改 OOXML"
+ },
+ {
+  "i": 290,
+  "id": "act_ffe0791f9cd8",
+  "op": "keep",
+  "from": "生成产物",
+  "to": "生成产物",
+  "action": "三段式回执：生成端落盘绑 run_id + 内容哈希"
+ },
+ {
+  "i": 291,
+  "id": "act_64f02d43488f",
+  "op": "keep",
+  "from": "生成产物",
+  "to": "生成产物",
+  "action": "独立性要再下沉一层：签发者与生成者不同还不够，须「生成方无法影响签发结论」"
+ },
+ {
+  "i": 292,
+  "id": "act_1a04b21f2f03",
+  "op": "keep",
+  "from": "生成产物",
+  "to": "生成产物",
+  "action": "生成方自报即自证"
+ },
+ {
+  "i": 293,
+  "id": "neg_48c212213eab",
+  "op": "keep",
+  "from": "生成产物",
+  "to": "生成产物",
+  "action": "exp_consolidate 生成技能后必须人工复核并改写 SKILL.md 与 skill.json，不能直接采信"
+ },
+ {
+  "i": 294,
+  "id": "act_4c9347bdb697",
+  "op": "keep",
+  "from": "看日志",
+  "to": "看日志",
+  "action": "跑 git -C dsh-Engram-dev log --oneline -15"
+ },
+ {
+  "i": 295,
+  "id": "act_e0e84ddaeec6",
+  "op": "keep",
+  "from": "移动文件",
+  "to": "移动文件",
+  "action": "删除用 Remove-Item -Recurse（不带 -Force）"
+ },
+ {
+  "i": 296,
+  "id": "act_c34cd7e309b7",
+  "op": "keep",
+  "from": "统计结果",
+  "to": "统计结果",
+  "action": "② 加错类型改对的统计跟搬"
+ },
+ {
+  "i": 297,
+  "id": "neg_8a81cce0e944",
+  "op": "keep",
+  "from": "编写文档",
+  "to": "编写文档",
+  "action": "用 node:zlib 的 zstdDecompressSync 直接解压 ~<path> 下的 session.v4.jsonl.zstd，先按关键词统计命中（区分 user/assistant/tool），再按 seq 区间回读原文，最后据实重写计划书"
+ },
+ {
+  "i": 298,
+  "id": "neg_6013c1cbf109",
+  "op": "keep",
+  "from": "解析 asar",
+  "to": "解析 asar",
+  "action": "先读上游客户端 bundle（用 asar 抽取脚本把 lib/client.js 摊到工作区再 grep）拿到列根子节点顺序与 CSS 作用域，再用「标记属性 + CSS 变量 + 指针几何命中」做分隔条，不插入子节点"
+ },
+ {
+  "i": 299,
+  "id": "neg_f45730cb3b63",
+  "op": "keep",
+  "from": "解析 asar",
+  "to": "解析 asar",
+  "action": "解析 resources/app.asar（node 读 Electron pickle header，JSON 从 offset 16 开始）里的 client bundle 定归属"
+ },
+ {
+  "i": 300,
+  "id": "act_b1ca86507497",
+  "op": "keep",
+  "from": "读取文件",
+  "to": "读取文件",
+  "action": "广播正文/notes 各落 UTF-8 文件再用 Get-Content -Raw 变量传参 publish"
+ },
+ {
+  "i": 301,
+  "id": "ex_1a5d84df2c28",
+  "op": "reassign",
+  "from": "跑 npm 测试",
+  "to": "跑测试",
+  "action": "在临时副本里分别删掉待验实现块（engine.snapshot 的 manifest 重复校验、ui/shell.js 的 storeError 透传），再跑对应测试与整套 npm test，看哪条用例变红"
+ },
+ {
+  "i": 302,
+  "id": "act_dea844c695ca",
+  "op": "delete",
+  "from": "跑 workflow",
+  "action": "workflow"
+ },
+ {
+  "i": 303,
+  "id": "act_879f36cd36c2",
+  "op": "delete",
+  "from": "跑 workflow",
+  "action": "workflow"
+ },
+ {
+  "i": 304,
+  "id": "act_db92a681df95",
+  "op": "keep",
+  "from": "跑 workflow",
+  "to": "跑 workflow",
+  "action": "用 workflow 分阶段派 4 批子智能体：实现（内核 P0+P1 一人串行、控制台 P2 一人并行，写作用域互不重叠）"
+ },
+ {
+  "i": 305,
+  "id": "act_39f2165df225",
+  "op": "keep",
+  "from": "跑探针",
+  "to": "跑探针",
+  "action": "测试夹具必须用真实宿主数据校准：先只读探针真实会话目录，再照它的命名/事件序造夹具（子代理目录是裸 UUID、首事件 origin:subagent + parentSession"
+ },
+ {
+  "i": 306,
+  "id": "act_298315001cf9",
+  "op": "keep",
+  "from": "跑探针",
+  "to": "跑探针",
+  "action": "端到端验收必须固定 seed/分辨率<path> + ffprobe + SHA-256，并把内容漂移检查一起进门禁"
+ },
+ {
+  "i": 307,
+  "id": "act_524258fc8303",
+  "op": "keep",
+  "from": "跑探针",
+  "to": "跑探针",
+  "action": "用临时探针脚本先摸清阈值与边界再写正式用例"
+ },
+ {
+  "i": 308,
+  "id": "act_ec9314d06d32",
+  "op": "keep",
+  "from": "跑探针",
+  "to": "跑探针",
+  "action": "写 8 条行为级用例（真值表<path> 分支<path> 先截后滤<path>），每个探针用独立模板副本避免新增行改变簇权重"
+ },
+ {
+  "i": 309,
+  "id": "neg_e8d9c8e8a0a1",
+  "op": "keep",
+  "from": "跑探针",
+  "to": "跑探针",
+  "action": "加一个只读探针（GET ?probe=1）先证明宿主能力，再让用户点真实窗口"
+ },
+ {
+  "i": 310,
+  "id": "act_0d76a6bc7f6d",
+  "op": "keep",
+  "from": "跑探针",
+  "to": "跑探针",
+  "action": "只读探针：真实库跑 rankExperiences + 逐条 stateSimilarity + 类型计数核对"
+ },
+ {
+  "i": 311,
+  "id": "act_5c74f1c88284",
+  "op": "keep",
+  "from": "跑探针",
+  "to": "跑探针",
+  "action": "先跑行为探针确认真值表再落用例"
+ },
+ {
+  "i": 312,
+  "id": "act_32dd63db1992",
+  "op": "keep",
+  "from": "跑探针",
+  "to": "跑探针",
+  "action": "先写临时探针脚本确认相近技能命中/回合号真实序列，再写 6 条只走工具入口的黑盒用例（交错调用、feedback 交替、关闭起步、错误在前、usage 键集、info/block）"
+ },
+ {
+  "i": 313,
+  "id": "act_c28614364981",
+  "op": "keep",
+  "from": "跑探针",
+  "to": "跑探针",
+  "action": "先认权威代码面（HEAD + 4 个未提交 R1 修复文件，记 hash），再用临时探针搜到分数 <version> 的边界 intent，闭合 R1 未验的「<name> vs 默认 <version>」一格"
+ },
+ {
+  "i": 314,
+  "id": "act_5bb122521828",
+  "op": "keep",
+  "from": "跑校验",
+  "to": "跑校验",
+  "action": "先派子智能体做后端字段透传与列表筛选，lead 改单文件 client.js，用真实钩子链路验证字段是否真落库，再补渲染测试"
+ },
+ {
+  "i": 315,
+  "id": "act_89cbb045f31c",
+  "op": "keep",
+  "from": "跑校验",
+  "to": "跑校验",
+  "action": "回读校验 + 带 context 跑 exp_recall 看 contextMatch"
+ },
+ {
+  "i": 316,
+  "id": "act_9d83991113f0",
+  "op": "keep",
+  "from": "跑校验",
+  "to": "跑校验",
+  "action": "用 vm + 持久 hook 桩写一次性运行时冒烟验证交互"
+ },
+ {
+  "i": 317,
+  "id": "act_213c926c2fab",
+  "op": "keep",
+  "from": "跑校验",
+  "to": "跑校验",
+  "action": "先归档+sha256 校验，再删"
+ },
+ {
+  "i": 318,
+  "id": "act_8f4db009d2b5",
+  "op": "keep",
+  "from": "跑校验",
+  "to": "跑校验",
+  "action": "「未验证」单独一态，不与「通过」共用"
+ },
+ {
+  "i": 319,
+  "id": "act_f73c7d8b98a1",
+  "op": "keep",
+  "from": "跑校验",
+  "to": "跑校验",
+  "action": "回执校验三格：对照量只认幂等键、重试上限取契约声明窗口、原因码闭集且留「无法归类」单列"
+ },
+ {
+  "i": 320,
+  "id": "neg_4144b798de13",
+  "op": "keep",
+  "from": "跑校验",
+  "to": "跑校验",
+  "action": "拒绝隐式默认：无反对即通过要强制 typed_reason 枚举、fail-closed、三态验证"
+ },
+ {
+  "i": 321,
+  "id": "act_6fd75efc640e",
+  "op": "delete",
+  "from": "跑测试",
+  "action": "提亮」逻辑，不改变现有主题的表现 - 仍是每 30 帧刷一次，换主题即时跟随 解析器 `parseGradientStops` 单独可测：linear/radial 都认，透明停靠点丢掉，非渐变返回空。 ## 验证 - 解析器单测：4 停靠点渐变取到 4 个、`rgba(…,.95)` 取到 1 个、`none`/`url(...)`/纯色返回空 - 客户端 17 项、内核 + 外壳全量全绿（`npm test` 退出 0） - 发布仓已重新构建同步 ## 生效 纯客户端改动，**刷新页面*…"
+ },
+ {
+  "i": 322,
+  "id": "act_4d500de6ec5a",
+  "op": "keep",
+  "from": "跑测试",
+  "to": "跑测试",
+  "action": "改后用探针核四种边界 + 反算修复前 SHA256 证明只此一处，复跑 32 个 iter-0213-r* 文件、7 个具名套件、npm test、test:ui"
+ },
+ {
+  "i": 323,
+  "id": "act_211d0fd72ae9",
+  "op": "keep",
+  "from": "跑测试",
+  "to": "跑测试",
+  "action": "tools.js 在快路径 gate 之前算 fastTaskKey 并加 fastKeyUsable，空键让 result 保持 null 走慢路径。复跑 r5 四件、r1~r4 全部、classify/tools/cluster/hint-budget/plugin、全量 npm test 与 test:ui，均 EXIT=0，并在 R5 白盒报告加 §5 修复记录"
+ },
+ {
+  "i": 324,
+  "id": "neg_2b253713a6d7",
+  "op": "keep",
+  "from": "跑测试",
+  "to": "跑测试",
+  "action": "把工作区工具脚本移进插件包（tools/）并加进 package.json files + npm test"
+ },
+ {
+  "i": 325,
+  "id": "act_1283c86792e5",
+  "op": "keep",
+  "from": "转换格式",
+  "to": "转换格式",
+  "action": "夹具交付格式：正文四列（输入／期望判词／必败形态／正控对照）＋页眉元数据（fixture_id、criteria_version 只引用不自签、复算入口）"
+ },
+ {
+  "i": 326,
+  "id": "act_8fcd3d9e7ed8",
+  "op": "keep",
+  "from": "迁移数据",
+  "to": "迁移数据",
+  "action": "先假库演练再迁移真实库"
+ },
+ {
+  "i": 327,
+  "id": "act_7a77157ccec0",
+  "op": "keep",
+  "from": "部署发布",
+  "to": "部署发布",
+  "action": "发布树不含 tests，用 tarball + 临时 index 构造"
+ },
+ {
+  "i": 328,
+  "id": "neg_097ddbfac12a",
+  "op": "keep",
+  "from": "重命名目录",
+  "to": "重命名目录",
+  "action": "rename 目录失败的真因是子目录被持有枚举句柄"
+ },
+ {
+  "i": 329,
+  "id": "neg_05f0cce3b5eb",
+  "op": "keep",
+  "from": "重命名目录",
+  "to": "重命名目录",
+  "action": "给 pnpm 硬链接安装的第三方插件客户端 bundle 打单点补丁：只改页脚三元条件与计数文案，写临时文件再 rename 断链，锚点失效就报错退出，并留幂等补丁脚本 + 测试"
+ },
+ {
+  "i": 330,
+  "id": "ex_fcf101683ef7",
+  "op": "reassign",
+  "from": "验收",
+  "to": "验收产物",
+  "action": "换技术方法时先立「案例换案例」规格：具体做法＋真实项目硬数＋失灵反例，对得上再给下一条；不把业务 SOP 当抵押品"
+ },
+ {
+  "i": 331,
+  "id": "neg_ce8f1d626471",
+  "op": "keep",
+  "from": "验收产物",
+  "to": "验收产物",
+  "action": "停止引入新测试角度，改为把已积累用例 + 全量回归连跑两遍定验收"
+ },
+ {
+  "i": 332,
+  "id": "neg_1625d8dd6151",
+  "op": "keep",
+  "from": "验收产物",
+  "to": "验收产物",
+  "action": "把插件拆成「外壳包 + 数据源接口」：mock/live 双轨、契约测试、tgz 安装并刷新页面验收"
+ },
+ {
+  "i": 333,
+  "id": "neg_b77994a8b3f3",
+  "op": "keep",
+  "from": "验收产物",
+  "to": "验收产物",
+  "action": "验收分三层：接口写入回执／目标系统回读／最终用户实际看见"
+ },
+ {
+  "i": 334,
+  "id": "neg_e47a1fd94c59",
+  "op": "keep",
+  "from": "验收产物",
+  "to": "验收产物",
+  "action": "验收状态改五态闭环（PASS/FAIL/UNVERIFIED/NOT_RUN/STALE/N/A），并加「五态之和＝应到格数」硬约束"
+ }
+]

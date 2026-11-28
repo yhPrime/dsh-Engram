@@ -1,0 +1,5810 @@
+{
+ "ws": "C:\\Users\\yh\\WorkDeepSeek\\插件\\dsh-Engram-dev",
+ "archived": [],
+ "reparse": [],
+ "inventory": [
+  {
+   "name": "_clean.ps1",
+   "kind": "file",
+   "bytes": 2694,
+   "files": 1,
+   "mtime": "2026-11-24 12:17:02"
+  },
+  {
+   "name": "_clean2.ps1",
+   "kind": "file",
+   "bytes": 1466,
+   "files": 1,
+   "mtime": "2026-11-24 12:33:06"
+  },
+  {
+   "name": "_clean3.ps1",
+   "kind": "file",
+   "bytes": 1567,
+   "files": 1,
+   "mtime": "2026-11-24 12:34:22"
+  },
+  {
+   "name": "_ev.ps1",
+   "kind": "file",
+   "bytes": 790,
+   "files": 1,
+   "mtime": "2026-11-24 12:13:55"
+  },
+  {
+   "name": "_inv.ps1",
+   "kind": "file",
+   "bytes": 2526,
+   "files": 1,
+   "mtime": "2026-11-24 12:03:04"
+  },
+  {
+   "name": "_prep.ps1",
+   "kind": "file",
+   "bytes": 1725,
+   "files": 1,
+   "mtime": "2026-11-24 12:10:11"
+  },
+  {
+   "name": "_remain.ps1",
+   "kind": "file",
+   "bytes": 398,
+   "files": 1,
+   "mtime": "2026-11-24 12:32:59"
+  },
+  {
+   "name": "a1-compare",
+   "kind": "dir",
+   "bytes": 48774,
+   "files": 16,
+   "mtime": "2026-11-27 20:07:52"
+  },
+  {
+   "name": "action-dist.mjs",
+   "kind": "file",
+   "bytes": 1056,
+   "files": 1,
+   "mtime": "2026-11-19 11:52:11"
+  },
+  {
+   "name": "action-samples.mjs",
+   "kind": "file",
+   "bytes": 779,
+   "files": 1,
+   "mtime": "2026-11-19 11:52:22"
+  },
+  {
+   "name": "add-audit-scripts.mjs",
+   "kind": "file",
+   "bytes": 704,
+   "files": 1,
+   "mtime": "2026-11-15 14:42:08"
+  },
+  {
+   "name": "add-release-test.mjs",
+   "kind": "file",
+   "bytes": 394,
+   "files": 1,
+   "mtime": "2026-11-15 14:32:24"
+  },
+  {
+   "name": "add-round2-scripts.mjs",
+   "kind": "file",
+   "bytes": 495,
+   "files": 1,
+   "mtime": "2026-11-15 14:50:13"
+  },
+  {
+   "name": "add-round3-scripts.mjs",
+   "kind": "file",
+   "bytes": 594,
+   "files": 1,
+   "mtime": "2026-11-15 14:57:10"
+  },
+  {
+   "name": "add-round4-script.mjs",
+   "kind": "file",
+   "bytes": 299,
+   "files": 1,
+   "mtime": "2026-11-15 15:01:38"
+  },
+  {
+   "name": "add-schema-script.mjs",
+   "kind": "file",
+   "bytes": 292,
+   "files": 1,
+   "mtime": "2026-11-15 15:23:55"
+  },
+  {
+   "name": "add-tool-files.mjs",
+   "kind": "file",
+   "bytes": 277,
+   "files": 1,
+   "mtime": "2026-11-15 14:36:03"
+  },
+  {
+   "name": "all-rows.tsv",
+   "kind": "file",
+   "bytes": 44695,
+   "files": 1,
+   "mtime": "2026-11-20 10:50:24"
+  },
+  {
+   "name": "all-test-fails.txt",
+   "kind": "file",
+   "bytes": 0,
+   "files": 1,
+   "mtime": "2026-11-21 09:26:33"
+  },
+  {
+   "name": "all-tests-summary.txt",
+   "kind": "file",
+   "bytes": 695,
+   "files": 1,
+   "mtime": "2026-11-20 12:21:22"
+  },
+  {
+   "name": "all-tests-summary10.txt",
+   "kind": "file",
+   "bytes": 658,
+   "files": 1,
+   "mtime": "2026-11-20 19:12:11"
+  },
+  {
+   "name": "all-tests-summary11.txt",
+   "kind": "file",
+   "bytes": 658,
+   "files": 1,
+   "mtime": "2026-11-20 19:29:36"
+  },
+  {
+   "name": "all-tests-summary12.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-20 20:03:43"
+  },
+  {
+   "name": "all-tests-summary13.txt",
+   "kind": "file",
+   "bytes": 401,
+   "files": 1,
+   "mtime": "2026-11-20 20:23:55"
+  },
+  {
+   "name": "all-tests-summary14.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-20 20:34:41"
+  },
+  {
+   "name": "all-tests-summary15.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-20 20:44:22"
+  },
+  {
+   "name": "all-tests-summary16.txt",
+   "kind": "file",
+   "bytes": 99,
+   "files": 1,
+   "mtime": "2026-11-20 21:15:05"
+  },
+  {
+   "name": "all-tests-summary17.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-20 21:21:42"
+  },
+  {
+   "name": "all-tests-summary18.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-20 21:41:34"
+  },
+  {
+   "name": "all-tests-summary19.txt",
+   "kind": "file",
+   "bytes": 63,
+   "files": 1,
+   "mtime": "2026-11-20 22:02:48"
+  },
+  {
+   "name": "all-tests-summary2.txt",
+   "kind": "file",
+   "bytes": 693,
+   "files": 1,
+   "mtime": "2026-11-20 12:59:15"
+  },
+  {
+   "name": "all-tests-summary20.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-20 22:09:17"
+  },
+  {
+   "name": "all-tests-summary21.txt",
+   "kind": "file",
+   "bytes": 200,
+   "files": 1,
+   "mtime": "2026-11-20 22:55:55"
+  },
+  {
+   "name": "all-tests-summary22.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-20 23:03:23"
+  },
+  {
+   "name": "all-tests-summary23.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-20 23:20:44"
+  },
+  {
+   "name": "all-tests-summary24.txt",
+   "kind": "file",
+   "bytes": 58,
+   "files": 1,
+   "mtime": "2026-11-20 23:27:41"
+  },
+  {
+   "name": "all-tests-summary25.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-20 23:32:22"
+  },
+  {
+   "name": "all-tests-summary26.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-21 08:37:29"
+  },
+  {
+   "name": "all-tests-summary27.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-21 08:52:56"
+  },
+  {
+   "name": "all-tests-summary28.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-21 09:03:32"
+  },
+  {
+   "name": "all-tests-summary29.txt",
+   "kind": "file",
+   "bytes": 51,
+   "files": 1,
+   "mtime": "2026-11-21 09:15:04"
+  },
+  {
+   "name": "all-tests-summary3.txt",
+   "kind": "file",
+   "bytes": 658,
+   "files": 1,
+   "mtime": "2026-11-20 13:06:53"
+  },
+  {
+   "name": "all-tests-summary30.txt",
+   "kind": "file",
+   "bytes": 16,
+   "files": 1,
+   "mtime": "2026-11-21 09:26:33"
+  },
+  {
+   "name": "all-tests-summary4.txt",
+   "kind": "file",
+   "bytes": 658,
+   "files": 1,
+   "mtime": "2026-11-20 13:14:54"
+  },
+  {
+   "name": "all-tests-summary5.txt",
+   "kind": "file",
+   "bytes": 658,
+   "files": 1,
+   "mtime": "2026-11-20 13:34:16"
+  },
+  {
+   "name": "all-tests-summary6.txt",
+   "kind": "file",
+   "bytes": 658,
+   "files": 1,
+   "mtime": "2026-11-20 13:47:00"
+  },
+  {
+   "name": "all-tests-summary7.txt",
+   "kind": "file",
+   "bytes": 658,
+   "files": 1,
+   "mtime": "2026-11-20 14:00:12"
+  },
+  {
+   "name": "all-tests-summary8.txt",
+   "kind": "file",
+   "bytes": 658,
+   "files": 1,
+   "mtime": "2026-11-20 14:03:52"
+  },
+  {
+   "name": "all-tests-summary9.txt",
+   "kind": "file",
+   "bytes": 658,
+   "files": 1,
+   "mtime": "2026-11-20 18:40:48"
+  },
+  {
+   "name": "analyze-skills.cjs",
+   "kind": "file",
+   "bytes": 1879,
+   "files": 1,
+   "mtime": "2026-11-21 17:28:28"
+  },
+  {
+   "name": "archive-66109c4",
+   "kind": "dir",
+   "bytes": 1611488,
+   "files": 126,
+   "mtime": "2026-11-12 10:55:10"
+  },
+  {
+   "name": "archive-delta-f40d273",
+   "kind": "dir",
+   "bytes": 1631769,
+   "files": 126,
+   "mtime": "2026-11-12 11:51:06"
+  },
+  {
+   "name": "archive-r2-0945b09",
+   "kind": "dir",
+   "bytes": 1630129,
+   "files": 126,
+   "mtime": "2026-11-12 11:32:50"
+  },
+  {
+   "name": "archive-r2-9502db6",
+   "kind": "dir",
+   "bytes": 1619606,
+   "files": 126,
+   "mtime": "2026-11-12 11:23:43"
+  },
+  {
+   "name": "asar",
+   "kind": "dir",
+   "bytes": 2143718,
+   "files": 86,
+   "mtime": "2026-11-10 10:38:41"
+  },
+  {
+   "name": "asar-extract.mjs",
+   "kind": "file",
+   "bytes": 1381,
+   "files": 1,
+   "mtime": "2026-11-10 09:39:16"
+  },
+  {
+   "name": "asar-get.mjs",
+   "kind": "file",
+   "bytes": 857,
+   "files": 1,
+   "mtime": "2026-11-09 23:23:45"
+  },
+  {
+   "name": "asar-list.mjs",
+   "kind": "file",
+   "bytes": 822,
+   "files": 1,
+   "mtime": "2026-11-09 23:23:57"
+  },
+  {
+   "name": "asar-pkgs.mjs",
+   "kind": "file",
+   "bytes": 604,
+   "files": 1,
+   "mtime": "2026-11-09 23:23:52"
+  },
+  {
+   "name": "asar-scan.mjs",
+   "kind": "file",
+   "bytes": 1022,
+   "files": 1,
+   "mtime": "2026-11-09 23:19:55"
+  },
+  {
+   "name": "asar-scan2.mjs",
+   "kind": "file",
+   "bytes": 1173,
+   "files": 1,
+   "mtime": "2026-11-09 23:23:38"
+  },
+  {
+   "name": "audit",
+   "kind": "dir",
+   "bytes": 46129,
+   "files": 34,
+   "mtime": "2026-11-10 00:00:16"
+  },
+  {
+   "name": "audit2",
+   "kind": "dir",
+   "bytes": 69505,
+   "files": 43,
+   "mtime": "2026-11-10 00:02:33"
+  },
+  {
+   "name": "autoreg-test.log",
+   "kind": "file",
+   "bytes": 26615,
+   "files": 1,
+   "mtime": "2026-11-18 21:36:38"
+  },
+  {
+   "name": "autoreg-test2.log",
+   "kind": "file",
+   "bytes": 17182,
+   "files": 1,
+   "mtime": "2026-11-18 21:39:36"
+  },
+  {
+   "name": "autoreg-test3.log",
+   "kind": "file",
+   "bytes": 83176,
+   "files": 1,
+   "mtime": "2026-11-18 21:45:28"
+  },
+  {
+   "name": "autoreg-ui.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 21:38:30"
+  },
+  {
+   "name": "autoreg-ui2.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 21:40:32"
+  },
+  {
+   "name": "autoreg-ui3.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 21:45:45"
+  },
+  {
+   "name": "backup-block.txt",
+   "kind": "file",
+   "bytes": 8322,
+   "files": 1,
+   "mtime": "2026-11-10 14:29:21"
+  },
+  {
+   "name": "baseline-compare.cjs",
+   "kind": "file",
+   "bytes": 617,
+   "files": 1,
+   "mtime": "2026-11-20 12:21:43"
+  },
+  {
+   "name": "baseline-test.log",
+   "kind": "file",
+   "bytes": 39334,
+   "files": 1,
+   "mtime": "2026-11-11 17:03:21"
+  },
+  {
+   "name": "bench-cache.mjs",
+   "kind": "file",
+   "bytes": 654,
+   "files": 1,
+   "mtime": "2026-11-19 23:49:52"
+  },
+  {
+   "name": "bench-e2e.mjs",
+   "kind": "file",
+   "bytes": 1495,
+   "files": 1,
+   "mtime": "2026-11-19 23:12:13"
+  },
+  {
+   "name": "bench-family.mjs",
+   "kind": "file",
+   "bytes": 2377,
+   "files": 1,
+   "mtime": "2026-11-19 23:19:15"
+  },
+  {
+   "name": "bench-recall.mjs",
+   "kind": "file",
+   "bytes": 2219,
+   "files": 1,
+   "mtime": "2026-11-19 23:11:39"
+  },
+  {
+   "name": "blackbox-final-full.log",
+   "kind": "file",
+   "bytes": 74911,
+   "files": 1,
+   "mtime": "2026-11-15 21:15:53"
+  },
+  {
+   "name": "blackbox-full-1.log",
+   "kind": "file",
+   "bytes": 74909,
+   "files": 1,
+   "mtime": "2026-11-15 21:06:56"
+  },
+  {
+   "name": "bump-0201.mjs",
+   "kind": "file",
+   "bytes": 902,
+   "files": 1,
+   "mtime": "2026-11-15 15:23:39"
+  },
+  {
+   "name": "bump-0202.mjs",
+   "kind": "file",
+   "bytes": 984,
+   "files": 1,
+   "mtime": "2026-11-15 16:32:24"
+  },
+  {
+   "name": "bump-0203.mjs",
+   "kind": "file",
+   "bytes": 964,
+   "files": 1,
+   "mtime": "2026-11-15 16:43:30"
+  },
+  {
+   "name": "bump-0204.mjs",
+   "kind": "file",
+   "bytes": 899,
+   "files": 1,
+   "mtime": "2026-11-15 16:46:09"
+  },
+  {
+   "name": "bump-0205.mjs",
+   "kind": "file",
+   "bytes": 904,
+   "files": 1,
+   "mtime": "2026-11-15 16:48:46"
+  },
+  {
+   "name": "bump-0206.mjs",
+   "kind": "file",
+   "bytes": 891,
+   "files": 1,
+   "mtime": "2026-11-15 17:23:22"
+  },
+  {
+   "name": "bump-0207.mjs",
+   "kind": "file",
+   "bytes": 1171,
+   "files": 1,
+   "mtime": "2026-11-15 21:20:35"
+  },
+  {
+   "name": "bump-0208.mjs",
+   "kind": "file",
+   "bytes": 783,
+   "files": 1,
+   "mtime": "2026-11-16 08:28:20"
+  },
+  {
+   "name": "check-backup.mjs",
+   "kind": "file",
+   "bytes": 509,
+   "files": 1,
+   "mtime": "2026-11-19 15:36:52"
+  },
+  {
+   "name": "check-before-hash.cjs",
+   "kind": "file",
+   "bytes": 1151,
+   "files": 1,
+   "mtime": "2026-11-17 22:16:39"
+  },
+  {
+   "name": "check-detail-all.mjs",
+   "kind": "file",
+   "bytes": 616,
+   "files": 1,
+   "mtime": "2026-11-09 22:49:01"
+  },
+  {
+   "name": "check-detail.mjs",
+   "kind": "file",
+   "bytes": 656,
+   "files": 1,
+   "mtime": "2026-11-09 22:48:11"
+  },
+  {
+   "name": "check-idents.mjs",
+   "kind": "file",
+   "bytes": 3201,
+   "files": 1,
+   "mtime": "2026-11-21 17:33:35"
+  },
+  {
+   "name": "check-kernel-files.mjs",
+   "kind": "file",
+   "bytes": 416,
+   "files": 1,
+   "mtime": "2026-11-14 02:02:37"
+  },
+  {
+   "name": "check-kernel-release.mjs",
+   "kind": "file",
+   "bytes": 403,
+   "files": 1,
+   "mtime": "2026-11-15 14:32:04"
+  },
+  {
+   "name": "check-new-rows.mjs",
+   "kind": "file",
+   "bytes": 479,
+   "files": 1,
+   "mtime": "2026-11-20 12:15:51"
+  },
+  {
+   "name": "check-ui-files.mjs",
+   "kind": "file",
+   "bytes": 324,
+   "files": 1,
+   "mtime": "2026-11-14 02:02:41"
+  },
+  {
+   "name": "client-modules-index.js",
+   "kind": "file",
+   "bytes": 47586,
+   "files": 1,
+   "mtime": "2026-11-09 23:24:56"
+  },
+  {
+   "name": "closure-1-test.log",
+   "kind": "file",
+   "bytes": 83180,
+   "files": 1,
+   "mtime": "2026-11-18 14:06:50"
+  },
+  {
+   "name": "closure-1-ui.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 14:07:10"
+  },
+  {
+   "name": "closure-2-test.log",
+   "kind": "file",
+   "bytes": 83182,
+   "files": 1,
+   "mtime": "2026-11-18 14:11:53"
+  },
+  {
+   "name": "closure-2-ui.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 14:12:15"
+  },
+  {
+   "name": "commit-hash.mjs",
+   "kind": "file",
+   "bytes": 1262,
+   "files": 1,
+   "mtime": "2026-11-27 23:50:43"
+  },
+  {
+   "name": "commit-utc.txt",
+   "kind": "file",
+   "bytes": 354,
+   "files": 1,
+   "mtime": "2026-11-27 23:50:50"
+  },
+  {
+   "name": "commit-write.mjs",
+   "kind": "file",
+   "bytes": 996,
+   "files": 1,
+   "mtime": "2026-11-27 23:50:49"
+  },
+  {
+   "name": "contracts",
+   "kind": "dir",
+   "bytes": 72864,
+   "files": 11,
+   "mtime": "2026-11-21 17:33:10"
+  },
+  {
+   "name": "dbg-buildskills.mjs",
+   "kind": "file",
+   "bytes": 1271,
+   "files": 1,
+   "mtime": "2026-11-11 17:13:58"
+  },
+  {
+   "name": "dbg-mock-tree.mjs",
+   "kind": "file",
+   "bytes": 524,
+   "files": 1,
+   "mtime": "2026-11-19 09:59:51"
+  },
+  {
+   "name": "dbg-unknown.mjs",
+   "kind": "file",
+   "bytes": 813,
+   "files": 1,
+   "mtime": "2026-11-27 20:12:45"
+  },
+  {
+   "name": "dbg-unknown2.mjs",
+   "kind": "file",
+   "bytes": 900,
+   "files": 1,
+   "mtime": "2026-11-27 20:12:56"
+  },
+  {
+   "name": "dbg-unknown3.mjs",
+   "kind": "file",
+   "bytes": 562,
+   "files": 1,
+   "mtime": "2026-11-27 20:13:06"
+  },
+  {
+   "name": "dbg-unknown4.mjs",
+   "kind": "file",
+   "bytes": 1151,
+   "files": 1,
+   "mtime": "2026-11-27 20:13:27"
+  },
+  {
+   "name": "desktop-runtime.json",
+   "kind": "file",
+   "bytes": 4942461,
+   "files": 1,
+   "mtime": "2026-11-10 14:11:39"
+  },
+  {
+   "name": "diag-readstore.mjs",
+   "kind": "file",
+   "bytes": 990,
+   "files": 1,
+   "mtime": "2026-11-20 10:23:21"
+  },
+  {
+   "name": "doc-bullet.txt",
+   "kind": "file",
+   "bytes": 426,
+   "files": 1,
+   "mtime": "2026-11-10 15:34:51"
+  },
+  {
+   "name": "doc-entry.txt",
+   "kind": "file",
+   "bytes": 1303,
+   "files": 1,
+   "mtime": "2026-11-10 15:34:23"
+  },
+  {
+   "name": "draw-icons.ps1",
+   "kind": "file",
+   "bytes": 4774,
+   "files": 1,
+   "mtime": "2026-11-10 01:00:59"
+  },
+  {
+   "name": "draw-icons2.ps1",
+   "kind": "file",
+   "bytes": 6236,
+   "files": 1,
+   "mtime": "2026-11-10 01:02:10"
+  },
+  {
+   "name": "dump-families.mjs",
+   "kind": "file",
+   "bytes": 825,
+   "files": 1,
+   "mtime": "2026-11-20 12:15:33"
+  },
+  {
+   "name": "dump-match.mjs",
+   "kind": "file",
+   "bytes": 152,
+   "files": 1,
+   "mtime": "2026-11-10 16:46:44"
+  },
+  {
+   "name": "dump-review.mjs",
+   "kind": "file",
+   "bytes": 207,
+   "files": 1,
+   "mtime": "2026-11-15 14:31:58"
+  },
+  {
+   "name": "dump-rows.mjs",
+   "kind": "file",
+   "bytes": 651,
+   "files": 1,
+   "mtime": "2026-11-20 10:50:24"
+  },
+  {
+   "name": "dump-schema.mjs",
+   "kind": "file",
+   "bytes": 245,
+   "files": 1,
+   "mtime": "2026-11-15 14:28:18"
+  },
+  {
+   "name": "dump-storage.mjs",
+   "kind": "file",
+   "bytes": 247,
+   "files": 1,
+   "mtime": "2026-11-19 10:41:38"
+  },
+  {
+   "name": "entry-test-data",
+   "kind": "dir",
+   "bytes": 747696,
+   "files": 2,
+   "mtime": "2026-11-27 20:52:26"
+  },
+  {
+   "name": "err.txt",
+   "kind": "file",
+   "bytes": 660,
+   "files": 1,
+   "mtime": "2026-11-10 17:49:37"
+  },
+  {
+   "name": "evidence.cjs",
+   "kind": "file",
+   "bytes": 390,
+   "files": 1,
+   "mtime": "2026-11-21 17:40:11"
+  },
+  {
+   "name": "exp-eval-046",
+   "kind": "dir",
+   "bytes": 97466577,
+   "files": 15160,
+   "mtime": "2026-11-27 20:22:25"
+  },
+  {
+   "name": "f1.log",
+   "kind": "file",
+   "bytes": 84101,
+   "files": 1,
+   "mtime": "2026-11-19 14:24:30"
+  },
+  {
+   "name": "f1u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 14:25:08"
+  },
+  {
+   "name": "f2.log",
+   "kind": "file",
+   "bytes": 10745,
+   "files": 1,
+   "mtime": "2026-11-19 14:27:58"
+  },
+  {
+   "name": "f3.log",
+   "kind": "file",
+   "bytes": 14090,
+   "files": 1,
+   "mtime": "2026-11-19 14:28:28"
+  },
+  {
+   "name": "f4.log",
+   "kind": "file",
+   "bytes": 13863,
+   "files": 1,
+   "mtime": "2026-11-19 14:28:58"
+  },
+  {
+   "name": "f5.log",
+   "kind": "file",
+   "bytes": 84108,
+   "files": 1,
+   "mtime": "2026-11-19 14:35:54"
+  },
+  {
+   "name": "f5u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 14:36:23"
+  },
+  {
+   "name": "f6u.log",
+   "kind": "file",
+   "bytes": 11004,
+   "files": 1,
+   "mtime": "2026-11-19 14:37:26"
+  },
+  {
+   "name": "f7u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 14:38:18"
+  },
+  {
+   "name": "fake-exp",
+   "kind": "dir",
+   "bytes": 63914756,
+   "files": 26362,
+   "mtime": "2026-11-10 17:44:17"
+  },
+  {
+   "name": "fake-skills-test.mjs",
+   "kind": "file",
+   "bytes": 5918,
+   "files": 1,
+   "mtime": "2026-11-09 23:39:37"
+  },
+  {
+   "name": "families-240.txt",
+   "kind": "file",
+   "bytes": 46166,
+   "files": 1,
+   "mtime": "2026-11-20 12:15:33"
+  },
+  {
+   "name": "family-preview.mjs",
+   "kind": "file",
+   "bytes": 997,
+   "files": 1,
+   "mtime": "2026-11-19 11:48:06"
+  },
+  {
+   "name": "family-status.mjs",
+   "kind": "file",
+   "bytes": 1562,
+   "files": 1,
+   "mtime": "2026-11-19 11:47:59"
+  },
+  {
+   "name": "family-test.log",
+   "kind": "file",
+   "bytes": 83185,
+   "files": 1,
+   "mtime": "2026-11-18 23:03:33"
+  },
+  {
+   "name": "family-test2.log",
+   "kind": "file",
+   "bytes": 83183,
+   "files": 1,
+   "mtime": "2026-11-18 23:08:16"
+  },
+  {
+   "name": "family-test3.log",
+   "kind": "file",
+   "bytes": 83178,
+   "files": 1,
+   "mtime": "2026-11-18 23:27:11"
+  },
+  {
+   "name": "family-test4.log",
+   "kind": "file",
+   "bytes": 83180,
+   "files": 1,
+   "mtime": "2026-11-18 23:48:15"
+  },
+  {
+   "name": "family-ui.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 23:03:55"
+  },
+  {
+   "name": "family-ui2.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 23:08:37"
+  },
+  {
+   "name": "family-ui3.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 23:27:29"
+  },
+  {
+   "name": "family-ui4.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 23:48:34"
+  },
+  {
+   "name": "fault-results.json",
+   "kind": "file",
+   "bytes": 5063,
+   "files": 1,
+   "mtime": "2026-11-19 22:36:04"
+  },
+  {
+   "name": "fb2.jpg",
+   "kind": "file",
+   "bytes": 113953,
+   "files": 1,
+   "mtime": "2026-11-10 11:14:08"
+  },
+  {
+   "name": "fb3.jpg",
+   "kind": "file",
+   "bytes": 32424,
+   "files": 1,
+   "mtime": "2026-11-10 13:24:29"
+  },
+  {
+   "name": "fb4.jpg",
+   "kind": "file",
+   "bytes": 109350,
+   "files": 1,
+   "mtime": "2026-11-10 14:41:06"
+  },
+  {
+   "name": "fb5.jpg",
+   "kind": "file",
+   "bytes": 47805,
+   "files": 1,
+   "mtime": "2026-11-10 15:04:11"
+  },
+  {
+   "name": "feedback.jpg",
+   "kind": "file",
+   "bytes": 121964,
+   "files": 1,
+   "mtime": "2026-11-10 10:41:49"
+  },
+  {
+   "name": "fix-context-string.mjs",
+   "kind": "file",
+   "bytes": 813,
+   "files": 1,
+   "mtime": "2026-11-15 14:48:47"
+  },
+  {
+   "name": "fix-profile.mjs",
+   "kind": "file",
+   "bytes": 958,
+   "files": 1,
+   "mtime": "2026-11-09 22:58:29"
+  },
+  {
+   "name": "fix-schema.mjs",
+   "kind": "file",
+   "bytes": 540,
+   "files": 1,
+   "mtime": "2026-11-15 14:42:27"
+  },
+  {
+   "name": "flat-debug.mjs",
+   "kind": "file",
+   "bytes": 852,
+   "files": 1,
+   "mtime": "2026-11-19 14:38:43"
+  },
+  {
+   "name": "flat-debug2.mjs",
+   "kind": "file",
+   "bytes": 416,
+   "files": 1,
+   "mtime": "2026-11-19 14:39:03"
+  },
+  {
+   "name": "flat-fam-debug.mjs",
+   "kind": "file",
+   "bytes": 1338,
+   "files": 1,
+   "mtime": "2026-11-19 14:40:31"
+  },
+  {
+   "name": "full-test.log",
+   "kind": "file",
+   "bytes": 40987,
+   "files": 1,
+   "mtime": "2026-11-11 17:19:43"
+  },
+  {
+   "name": "fuzz-r13.mjs",
+   "kind": "file",
+   "bytes": 14898,
+   "files": 1,
+   "mtime": "2026-11-19 07:28:28"
+  },
+  {
+   "name": "g1.log",
+   "kind": "file",
+   "bytes": 84436,
+   "files": 1,
+   "mtime": "2026-11-19 14:47:26"
+  },
+  {
+   "name": "g1u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 14:47:55"
+  },
+  {
+   "name": "g2.log",
+   "kind": "file",
+   "bytes": 84627,
+   "files": 1,
+   "mtime": "2026-11-19 15:05:06"
+  },
+  {
+   "name": "g2u.log",
+   "kind": "file",
+   "bytes": 20324,
+   "files": 1,
+   "mtime": "2026-11-19 15:05:36"
+  },
+  {
+   "name": "g3.log",
+   "kind": "file",
+   "bytes": 84434,
+   "files": 1,
+   "mtime": "2026-11-19 15:12:23"
+  },
+  {
+   "name": "g3u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 15:13:02"
+  },
+  {
+   "name": "galaxy-check.mjs",
+   "kind": "file",
+   "bytes": 5134,
+   "files": 1,
+   "mtime": "2026-11-11 17:59:23"
+  },
+  {
+   "name": "galaxy-edges.json",
+   "kind": "file",
+   "bytes": 14563,
+   "files": 1,
+   "mtime": "2026-11-11 18:19:18"
+  },
+  {
+   "name": "galaxy-points.json",
+   "kind": "file",
+   "bytes": 34092,
+   "files": 1,
+   "mtime": "2026-11-11 18:19:18"
+  },
+  {
+   "name": "galaxy-points.mjs",
+   "kind": "file",
+   "bytes": 3167,
+   "files": 1,
+   "mtime": "2026-11-11 18:18:43"
+  },
+  {
+   "name": "galaxy-preview.png",
+   "kind": "file",
+   "bytes": 252837,
+   "files": 1,
+   "mtime": "2026-11-11 18:19:19"
+  },
+  {
+   "name": "galaxy-preview.py",
+   "kind": "file",
+   "bytes": 7155,
+   "files": 1,
+   "mtime": "2026-11-11 18:19:18"
+  },
+  {
+   "name": "galaxy-render.py",
+   "kind": "file",
+   "bytes": 2201,
+   "files": 1,
+   "mtime": "2026-11-11 18:02:11"
+  },
+  {
+   "name": "galaxy-tilt.png",
+   "kind": "file",
+   "bytes": 75812,
+   "files": 1,
+   "mtime": "2026-11-11 18:02:56"
+  },
+  {
+   "name": "galaxy-top.png",
+   "kind": "file",
+   "bytes": 83194,
+   "files": 1,
+   "mtime": "2026-11-11 18:02:56"
+  },
+  {
+   "name": "gh-release.mjs",
+   "kind": "file",
+   "bytes": 2234,
+   "files": 1,
+   "mtime": "2026-11-09 23:46:36"
+  },
+  {
+   "name": "gh-topics.mjs",
+   "kind": "file",
+   "bytes": 1951,
+   "files": 1,
+   "mtime": "2026-11-09 23:45:38"
+  },
+  {
+   "name": "git-ask-test.txt",
+   "kind": "file",
+   "bytes": 2473,
+   "files": 1,
+   "mtime": "2026-11-10 15:29:56"
+  },
+  {
+   "name": "git-cred.mjs",
+   "kind": "file",
+   "bytes": 260,
+   "files": 1,
+   "mtime": "2026-11-27 23:39:24"
+  },
+  {
+   "name": "git-strategy-test.txt",
+   "kind": "file",
+   "bytes": 2322,
+   "files": 1,
+   "mtime": "2026-11-10 14:56:14"
+  },
+  {
+   "name": "graph-canvas-component.txt",
+   "kind": "file",
+   "bytes": 16738,
+   "files": 1,
+   "mtime": "2026-11-09 20:51:08"
+  },
+  {
+   "name": "graph-dist.mjs",
+   "kind": "file",
+   "bytes": 1062,
+   "files": 1,
+   "mtime": "2026-11-15 16:32:13"
+  },
+  {
+   "name": "graph-fix-test.log",
+   "kind": "file",
+   "bytes": 41058,
+   "files": 1,
+   "mtime": "2026-11-11 17:49:26"
+  },
+  {
+   "name": "graph-force-component.txt",
+   "kind": "file",
+   "bytes": 16693,
+   "files": 1,
+   "mtime": "2026-11-09 21:14:42"
+  },
+  {
+   "name": "graph-sea-component.txt",
+   "kind": "file",
+   "bytes": 18197,
+   "files": 1,
+   "mtime": "2026-11-09 21:26:01"
+  },
+  {
+   "name": "h1.log",
+   "kind": "file",
+   "bytes": 84437,
+   "files": 1,
+   "mtime": "2026-11-19 15:21:36"
+  },
+  {
+   "name": "h1u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 15:15:07"
+  },
+  {
+   "name": "h2.log",
+   "kind": "file",
+   "bytes": 27721,
+   "files": 1,
+   "mtime": "2026-11-19 15:23:32"
+  },
+  {
+   "name": "head-client.js",
+   "kind": "file",
+   "bytes": 153775,
+   "files": 1,
+   "mtime": "2026-11-10 14:30:40"
+  },
+  {
+   "name": "heal-real-index.mjs",
+   "kind": "file",
+   "bytes": 800,
+   "files": 1,
+   "mtime": "2026-11-20 19:40:38"
+  },
+  {
+   "name": "i1.log",
+   "kind": "file",
+   "bytes": 84514,
+   "files": 1,
+   "mtime": "2026-11-19 15:34:27"
+  },
+  {
+   "name": "i1u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 15:34:58"
+  },
+  {
+   "name": "icon-candidates-2.png",
+   "kind": "file",
+   "bytes": 40970,
+   "files": 1,
+   "mtime": "2026-11-10 01:02:15"
+  },
+  {
+   "name": "icon-candidates.png",
+   "kind": "file",
+   "bytes": 28409,
+   "files": 1,
+   "mtime": "2026-11-10 01:01:04"
+  },
+  {
+   "name": "icon-gallery.html",
+   "kind": "file",
+   "bytes": 19063,
+   "files": 1,
+   "mtime": "2026-11-10 01:02:23"
+  },
+  {
+   "name": "idf-test.log",
+   "kind": "file",
+   "bytes": 83181,
+   "files": 1,
+   "mtime": "2026-11-18 22:09:00"
+  },
+  {
+   "name": "idf-ui.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 22:09:20"
+  },
+  {
+   "name": "init-check.mjs",
+   "kind": "file",
+   "bytes": 941,
+   "files": 1,
+   "mtime": "2026-11-19 14:04:48"
+  },
+  {
+   "name": "init-check2.mjs",
+   "kind": "file",
+   "bytes": 837,
+   "files": 1,
+   "mtime": "2026-11-19 14:04:55"
+  },
+  {
+   "name": "insert-doc.mjs",
+   "kind": "file",
+   "bytes": 456,
+   "files": 1,
+   "mtime": "2026-11-10 15:34:53"
+  },
+  {
+   "name": "insert-doc2.mjs",
+   "kind": "file",
+   "bytes": 806,
+   "files": 1,
+   "mtime": "2026-11-10 17:55:45"
+  },
+  {
+   "name": "inspect-clean.mjs",
+   "kind": "file",
+   "bytes": 559,
+   "files": 1,
+   "mtime": "2026-11-20 10:57:07"
+  },
+  {
+   "name": "intents-scripted.json",
+   "kind": "file",
+   "bytes": 264,
+   "files": 1,
+   "mtime": "2026-11-10 16:48:24"
+  },
+  {
+   "name": "intents.json",
+   "kind": "file",
+   "bytes": 273,
+   "files": 1,
+   "mtime": "2026-11-10 16:46:30"
+  },
+  {
+   "name": "iter-0240-r1-whitebox.log",
+   "kind": "file",
+   "bytes": 3137,
+   "files": 1,
+   "mtime": "2026-11-18 00:54:41"
+  },
+  {
+   "name": "iter-0240-r2-blackbox.log",
+   "kind": "file",
+   "bytes": 1498,
+   "files": 1,
+   "mtime": "2026-11-18 01:03:37"
+  },
+  {
+   "name": "iter-0240-r3-realuse.log",
+   "kind": "file",
+   "bytes": 21109,
+   "files": 1,
+   "mtime": "2026-11-18 01:14:14"
+  },
+  {
+   "name": "iter-0240-r4-robustness.log",
+   "kind": "file",
+   "bytes": 7917,
+   "files": 1,
+   "mtime": "2026-11-18 01:24:21"
+  },
+  {
+   "name": "iter-0241-r1-whitebox.log",
+   "kind": "file",
+   "bytes": 2598,
+   "files": 1,
+   "mtime": "2026-11-18 09:12:16"
+  },
+  {
+   "name": "iter-0241-r2-blackbox.log",
+   "kind": "file",
+   "bytes": 1366,
+   "files": 1,
+   "mtime": "2026-11-18 09:17:11"
+  },
+  {
+   "name": "iter-0241-r3-realuse.log",
+   "kind": "file",
+   "bytes": 24283,
+   "files": 1,
+   "mtime": "2026-11-18 09:22:56"
+  },
+  {
+   "name": "iter-0241-r4-robustness.log",
+   "kind": "file",
+   "bytes": 3664,
+   "files": 1,
+   "mtime": "2026-11-18 09:28:14"
+  },
+  {
+   "name": "iter-0250-final-sync.log",
+   "kind": "file",
+   "bytes": 50869,
+   "files": 1,
+   "mtime": "2026-11-18 13:09:37"
+  },
+  {
+   "name": "iter-0250-r1-blackbox.log",
+   "kind": "file",
+   "bytes": 1070,
+   "files": 1,
+   "mtime": "2026-11-18 12:13:16"
+  },
+  {
+   "name": "iter-0250-r1-realuse.log",
+   "kind": "file",
+   "bytes": 7023,
+   "files": 1,
+   "mtime": "2026-11-18 12:29:06"
+  },
+  {
+   "name": "iter-0250-r1-robustness.log",
+   "kind": "file",
+   "bytes": 4926,
+   "files": 1,
+   "mtime": "2026-11-18 12:16:55"
+  },
+  {
+   "name": "iter-0250-r1-sync.log",
+   "kind": "file",
+   "bytes": 14353,
+   "files": 1,
+   "mtime": "2026-11-18 12:36:11"
+  },
+  {
+   "name": "iter-0250-r1-whitebox.log",
+   "kind": "file",
+   "bytes": 2946,
+   "files": 1,
+   "mtime": "2026-11-18 12:18:29"
+  },
+  {
+   "name": "iter-0250-r2-blackbox-run2.log",
+   "kind": "file",
+   "bytes": 901,
+   "files": 1,
+   "mtime": "2026-11-18 12:45:47"
+  },
+  {
+   "name": "iter-0250-r2-blackbox.log",
+   "kind": "file",
+   "bytes": 901,
+   "files": 1,
+   "mtime": "2026-11-18 12:46:25"
+  },
+  {
+   "name": "iter-0250-r2-realuse.log",
+   "kind": "file",
+   "bytes": 11400,
+   "files": 1,
+   "mtime": "2026-11-18 12:47:18"
+  },
+  {
+   "name": "iter-0250-r2-robustness.log",
+   "kind": "file",
+   "bytes": 4373,
+   "files": 1,
+   "mtime": "2026-11-18 12:48:00"
+  },
+  {
+   "name": "iter-0250-r2-whitebox.log",
+   "kind": "file",
+   "bytes": 2475,
+   "files": 1,
+   "mtime": "2026-11-18 12:43:48"
+  },
+  {
+   "name": "iter-0250-r3-blackbox.log",
+   "kind": "file",
+   "bytes": 2317,
+   "files": 1,
+   "mtime": "2026-11-18 12:54:53"
+  },
+  {
+   "name": "iter-0250-r3-realuse.log",
+   "kind": "file",
+   "bytes": 18786,
+   "files": 1,
+   "mtime": "2026-11-18 13:00:41"
+  },
+  {
+   "name": "iter-0250-r3-robustness.log",
+   "kind": "file",
+   "bytes": 14885,
+   "files": 1,
+   "mtime": "2026-11-18 12:58:25"
+  },
+  {
+   "name": "iter-0250-r3-whitebox.log",
+   "kind": "file",
+   "bytes": 5843,
+   "files": 1,
+   "mtime": "2026-11-18 12:53:28"
+  },
+  {
+   "name": "iter-0250-r4-blackbox.log",
+   "kind": "file",
+   "bytes": 833,
+   "files": 1,
+   "mtime": "2026-11-18 13:47:24"
+  },
+  {
+   "name": "iter-0250-r4-r1probe.log",
+   "kind": "file",
+   "bytes": 1049,
+   "files": 1,
+   "mtime": "2026-11-18 13:45:13"
+  },
+  {
+   "name": "iter-0250-r4-realuse.log",
+   "kind": "file",
+   "bytes": 5621,
+   "files": 1,
+   "mtime": "2026-11-18 13:46:07"
+  },
+  {
+   "name": "iter-0250-r4-robustness.log",
+   "kind": "file",
+   "bytes": 9057,
+   "files": 1,
+   "mtime": "2026-11-18 13:46:00"
+  },
+  {
+   "name": "iter-0250-r4-sync.log",
+   "kind": "file",
+   "bytes": 92084,
+   "files": 1,
+   "mtime": "2026-11-18 13:59:36"
+  },
+  {
+   "name": "iter-0250-r4-whitebox.log",
+   "kind": "file",
+   "bytes": 6493,
+   "files": 1,
+   "mtime": "2026-11-18 13:45:31"
+  },
+  {
+   "name": "iter-0270-r1-blackbox.log",
+   "kind": "file",
+   "bytes": 11636,
+   "files": 1,
+   "mtime": "2026-11-18 23:16:19"
+  },
+  {
+   "name": "iter-0270-r1-realuse.log",
+   "kind": "file",
+   "bytes": 5176,
+   "files": 1,
+   "mtime": "2026-11-18 23:14:56"
+  },
+  {
+   "name": "iter-0270-r1-robustness.log",
+   "kind": "file",
+   "bytes": 8672,
+   "files": 1,
+   "mtime": "2026-11-18 23:14:16"
+  },
+  {
+   "name": "iter-0270-r1-sync.log",
+   "kind": "file",
+   "bytes": 16951,
+   "files": 1,
+   "mtime": "2026-11-18 23:22:58"
+  },
+  {
+   "name": "iter-0270-r1-whitebox.log",
+   "kind": "file",
+   "bytes": 11467,
+   "files": 1,
+   "mtime": "2026-11-18 23:14:25"
+  },
+  {
+   "name": "iter-0270-r10-blackbox.log",
+   "kind": "file",
+   "bytes": 842,
+   "files": 1,
+   "mtime": "2026-11-19 05:16:26"
+  },
+  {
+   "name": "iter-0270-r10-realuse.log",
+   "kind": "file",
+   "bytes": 3275,
+   "files": 1,
+   "mtime": "2026-11-19 05:21:28"
+  },
+  {
+   "name": "iter-0270-r10-robustness.log",
+   "kind": "file",
+   "bytes": 7754,
+   "files": 1,
+   "mtime": "2026-11-19 05:15:23"
+  },
+  {
+   "name": "iter-0270-r10-whitebox.log",
+   "kind": "file",
+   "bytes": 4092,
+   "files": 1,
+   "mtime": "2026-11-19 05:11:00"
+  },
+  {
+   "name": "iter-0270-r11-blackbox.log",
+   "kind": "file",
+   "bytes": 5918,
+   "files": 1,
+   "mtime": "2026-11-19 06:08:54"
+  },
+  {
+   "name": "iter-0270-r11-realuse.log",
+   "kind": "file",
+   "bytes": 2875,
+   "files": 1,
+   "mtime": "2026-11-19 06:10:22"
+  },
+  {
+   "name": "iter-0270-r11-robustness.log",
+   "kind": "file",
+   "bytes": 9101,
+   "files": 1,
+   "mtime": "2026-11-19 06:00:02"
+  },
+  {
+   "name": "iter-0270-r11-whitebox.log",
+   "kind": "file",
+   "bytes": 5422,
+   "files": 1,
+   "mtime": "2026-11-19 05:56:52"
+  },
+  {
+   "name": "iter-0270-r12-blackbox.log",
+   "kind": "file",
+   "bytes": 960,
+   "files": 1,
+   "mtime": "2026-11-19 06:49:15"
+  },
+  {
+   "name": "iter-0270-r12-realuse.log",
+   "kind": "file",
+   "bytes": 2481,
+   "files": 1,
+   "mtime": "2026-11-19 06:50:59"
+  },
+  {
+   "name": "iter-0270-r12-robustness.log",
+   "kind": "file",
+   "bytes": 5257,
+   "files": 1,
+   "mtime": "2026-11-19 06:44:39"
+  },
+  {
+   "name": "iter-0270-r12-whitebox.log",
+   "kind": "file",
+   "bytes": 7503,
+   "files": 1,
+   "mtime": "2026-11-19 06:44:21"
+  },
+  {
+   "name": "iter-0270-r13-blackbox.log",
+   "kind": "file",
+   "bytes": 4407,
+   "files": 1,
+   "mtime": "2026-11-19 07:36:03"
+  },
+  {
+   "name": "iter-0270-r13-realuse.log",
+   "kind": "file",
+   "bytes": 4792,
+   "files": 1,
+   "mtime": "2026-11-19 07:39:03"
+  },
+  {
+   "name": "iter-0270-r13-robustness.log",
+   "kind": "file",
+   "bytes": 9108,
+   "files": 1,
+   "mtime": "2026-11-19 07:29:24"
+  },
+  {
+   "name": "iter-0270-r13-whitebox.log",
+   "kind": "file",
+   "bytes": 8149,
+   "files": 1,
+   "mtime": "2026-11-19 07:28:21"
+  },
+  {
+   "name": "iter-0270-r14-blackbox.log",
+   "kind": "file",
+   "bytes": 1130,
+   "files": 1,
+   "mtime": "2026-11-19 08:31:39"
+  },
+  {
+   "name": "iter-0270-r14-realuse.log",
+   "kind": "file",
+   "bytes": 2760,
+   "files": 1,
+   "mtime": "2026-11-19 08:34:26"
+  },
+  {
+   "name": "iter-0270-r14-robustness.log",
+   "kind": "file",
+   "bytes": 11080,
+   "files": 1,
+   "mtime": "2026-11-19 08:23:32"
+  },
+  {
+   "name": "iter-0270-r14-whitebox.log",
+   "kind": "file",
+   "bytes": 8990,
+   "files": 1,
+   "mtime": "2026-11-19 08:25:08"
+  },
+  {
+   "name": "iter-0270-r2-blackbox.log",
+   "kind": "file",
+   "bytes": 2737,
+   "files": 1,
+   "mtime": "2026-11-18 23:33:33"
+  },
+  {
+   "name": "iter-0270-r2-realuse.log",
+   "kind": "file",
+   "bytes": 3135,
+   "files": 1,
+   "mtime": "2026-11-18 23:32:28"
+  },
+  {
+   "name": "iter-0270-r2-robustness-concurrency-eperm.log",
+   "kind": "file",
+   "bytes": 17810,
+   "files": 1,
+   "mtime": "2026-11-18 23:36:14"
+  },
+  {
+   "name": "iter-0270-r2-robustness.log",
+   "kind": "file",
+   "bytes": 16874,
+   "files": 1,
+   "mtime": "2026-11-18 23:37:44"
+  },
+  {
+   "name": "iter-0270-r2-sync.log",
+   "kind": "file",
+   "bytes": 11893,
+   "files": 1,
+   "mtime": "2026-11-18 23:43:44"
+  },
+  {
+   "name": "iter-0270-r2-whitebox.log",
+   "kind": "file",
+   "bytes": 4727,
+   "files": 1,
+   "mtime": "2026-11-18 23:35:11"
+  },
+  {
+   "name": "iter-0270-r3-blackbox.log",
+   "kind": "file",
+   "bytes": 8041,
+   "files": 1,
+   "mtime": "2026-11-18 23:59:30"
+  },
+  {
+   "name": "iter-0270-r3-realuse.log",
+   "kind": "file",
+   "bytes": 2685,
+   "files": 1,
+   "mtime": "2026-11-18 23:53:01"
+  },
+  {
+   "name": "iter-0270-r3-robustness.log",
+   "kind": "file",
+   "bytes": 11270,
+   "files": 1,
+   "mtime": "2026-11-18 23:58:18"
+  },
+  {
+   "name": "iter-0270-r3-whitebox.log",
+   "kind": "file",
+   "bytes": 7436,
+   "files": 1,
+   "mtime": "2026-11-18 23:55:43"
+  },
+  {
+   "name": "iter-0270-r4-blackbox.log",
+   "kind": "file",
+   "bytes": 8942,
+   "files": 1,
+   "mtime": "2026-11-19 00:24:14"
+  },
+  {
+   "name": "iter-0270-r4-realuse.log",
+   "kind": "file",
+   "bytes": 12343,
+   "files": 1,
+   "mtime": "2026-11-19 00:21:23"
+  },
+  {
+   "name": "iter-0270-r4-robustness.log",
+   "kind": "file",
+   "bytes": 11048,
+   "files": 1,
+   "mtime": "2026-11-19 00:55:03"
+  },
+  {
+   "name": "iter-0270-r4-whitebox.log",
+   "kind": "file",
+   "bytes": 17668,
+   "files": 1,
+   "mtime": "2026-11-19 00:21:58"
+  },
+  {
+   "name": "iter-0270-r5-blackbox.log",
+   "kind": "file",
+   "bytes": 3640,
+   "files": 1,
+   "mtime": "2026-11-19 01:12:19"
+  },
+  {
+   "name": "iter-0270-r5-realuse.log",
+   "kind": "file",
+   "bytes": 3726,
+   "files": 1,
+   "mtime": "2026-11-19 01:09:49"
+  },
+  {
+   "name": "iter-0270-r5-robustness.log",
+   "kind": "file",
+   "bytes": 28724,
+   "files": 1,
+   "mtime": "2026-11-19 01:17:27"
+  },
+  {
+   "name": "iter-0270-r5-whitebox.log",
+   "kind": "file",
+   "bytes": 11552,
+   "files": 1,
+   "mtime": "2026-11-19 01:13:35"
+  },
+  {
+   "name": "iter-0270-r6-blackbox.log",
+   "kind": "file",
+   "bytes": 3836,
+   "files": 1,
+   "mtime": "2026-11-19 01:57:03"
+  },
+  {
+   "name": "iter-0270-r6-realuse.log",
+   "kind": "file",
+   "bytes": 2579,
+   "files": 1,
+   "mtime": "2026-11-19 01:59:51"
+  },
+  {
+   "name": "iter-0270-r6-robustness.log",
+   "kind": "file",
+   "bytes": 10311,
+   "files": 1,
+   "mtime": "2026-11-19 01:58:49"
+  },
+  {
+   "name": "iter-0270-r6-whitebox.log",
+   "kind": "file",
+   "bytes": 13475,
+   "files": 1,
+   "mtime": "2026-11-19 02:03:01"
+  },
+  {
+   "name": "iter-0270-r7-blackbox.log",
+   "kind": "file",
+   "bytes": 4808,
+   "files": 1,
+   "mtime": "2026-11-19 02:34:32"
+  },
+  {
+   "name": "iter-0270-r7-realuse.log",
+   "kind": "file",
+   "bytes": 4086,
+   "files": 1,
+   "mtime": "2026-11-19 02:35:06"
+  },
+  {
+   "name": "iter-0270-r7-robustness.log",
+   "kind": "file",
+   "bytes": 9810,
+   "files": 1,
+   "mtime": "2026-11-19 02:35:56"
+  },
+  {
+   "name": "iter-0270-r7-whitebox.log",
+   "kind": "file",
+   "bytes": 9384,
+   "files": 1,
+   "mtime": "2026-11-19 02:32:08"
+  },
+  {
+   "name": "iter-0270-r8-blackbox.log",
+   "kind": "file",
+   "bytes": 922,
+   "files": 1,
+   "mtime": "2026-11-19 03:07:29"
+  },
+  {
+   "name": "iter-0270-r8-realuse.log",
+   "kind": "file",
+   "bytes": 4212,
+   "files": 1,
+   "mtime": "2026-11-19 03:11:21"
+  },
+  {
+   "name": "iter-0270-r8-robustness.log",
+   "kind": "file",
+   "bytes": 7644,
+   "files": 1,
+   "mtime": "2026-11-19 03:10:43"
+  },
+  {
+   "name": "iter-0270-r8-whitebox-run2.log",
+   "kind": "file",
+   "bytes": 3376,
+   "files": 1,
+   "mtime": "2026-11-19 03:09:01"
+  },
+  {
+   "name": "iter-0270-r8-whitebox.log",
+   "kind": "file",
+   "bytes": 3375,
+   "files": 1,
+   "mtime": "2026-11-19 03:08:59"
+  },
+  {
+   "name": "iter-0270-r9-blackbox.log",
+   "kind": "file",
+   "bytes": 4902,
+   "files": 1,
+   "mtime": "2026-11-19 04:37:05"
+  },
+  {
+   "name": "iter-0270-r9-realuse.log",
+   "kind": "file",
+   "bytes": 5043,
+   "files": 1,
+   "mtime": "2026-11-19 04:39:26"
+  },
+  {
+   "name": "iter-0270-r9-robustness.log",
+   "kind": "file",
+   "bytes": 6515,
+   "files": 1,
+   "mtime": "2026-11-19 04:38:16"
+  },
+  {
+   "name": "iter-0270-r9-whitebox.log",
+   "kind": "file",
+   "bytes": 7556,
+   "files": 1,
+   "mtime": "2026-11-19 04:38:45"
+  },
+  {
+   "name": "iter-all-20261117-004713.log",
+   "kind": "file",
+   "bytes": 11604,
+   "files": 1,
+   "mtime": "2026-11-17 00:52:18"
+  },
+  {
+   "name": "j1.log",
+   "kind": "file",
+   "bytes": 84514,
+   "files": 1,
+   "mtime": "2026-11-19 16:01:07"
+  },
+  {
+   "name": "j1u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 16:01:34"
+  },
+  {
+   "name": "junc-probe2-1795782603039",
+   "kind": "dir",
+   "bytes": 2,
+   "files": 2,
+   "mtime": "2026-11-27 20:30:03"
+  },
+  {
+   "name": "k1u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 16:09:12"
+  },
+  {
+   "name": "kernel-familyfilter.log",
+   "kind": "file",
+   "bytes": 48244,
+   "files": 1,
+   "mtime": "2026-11-19 11:16:23"
+  },
+  {
+   "name": "kernel-familyfilter2.log",
+   "kind": "file",
+   "bytes": 84098,
+   "files": 1,
+   "mtime": "2026-11-19 11:23:31"
+  },
+  {
+   "name": "kernel-final.log",
+   "kind": "file",
+   "bytes": 84055,
+   "files": 1,
+   "mtime": "2026-11-19 11:08:08"
+  },
+  {
+   "name": "kernel-native.log",
+   "kind": "file",
+   "bytes": 84055,
+   "files": 1,
+   "mtime": "2026-11-19 10:55:01"
+  },
+  {
+   "name": "kernel-rest.txt",
+   "kind": "file",
+   "bytes": 4168,
+   "files": 1,
+   "mtime": "2026-11-27 20:15:31"
+  },
+  {
+   "name": "kernel-urlab.log",
+   "kind": "file",
+   "bytes": 84104,
+   "files": 1,
+   "mtime": "2026-11-19 11:40:25"
+  },
+  {
+   "name": "l1.log",
+   "kind": "file",
+   "bytes": 20395,
+   "files": 1,
+   "mtime": "2026-11-19 16:42:10"
+  },
+  {
+   "name": "l1u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 16:42:36"
+  },
+  {
+   "name": "l2.log",
+   "kind": "file",
+   "bytes": 34159,
+   "files": 1,
+   "mtime": "2026-11-19 16:45:34"
+  },
+  {
+   "name": "l3.log",
+   "kind": "file",
+   "bytes": 65134,
+   "files": 1,
+   "mtime": "2026-11-19 16:50:19"
+  },
+  {
+   "name": "last-test.log",
+   "kind": "file",
+   "bytes": 1336,
+   "files": 1,
+   "mtime": "2026-11-27 20:19:39"
+  },
+  {
+   "name": "list-items.cjs",
+   "kind": "file",
+   "bytes": 1507,
+   "files": 1,
+   "mtime": "2026-11-21 17:30:31"
+  },
+  {
+   "name": "m1.log",
+   "kind": "file",
+   "bytes": 87262,
+   "files": 1,
+   "mtime": "2026-11-19 17:08:44"
+  },
+  {
+   "name": "m1u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 17:09:07"
+  },
+  {
+   "name": "m2.log",
+   "kind": "file",
+   "bytes": 87262,
+   "files": 1,
+   "mtime": "2026-11-19 17:14:18"
+  },
+  {
+   "name": "m2tools.log",
+   "kind": "file",
+   "bytes": 4557,
+   "files": 1,
+   "mtime": "2026-11-19 17:09:22"
+  },
+  {
+   "name": "m2u.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 17:14:44"
+  },
+  {
+   "name": "make-flat-copy.mjs",
+   "kind": "file",
+   "bytes": 1166,
+   "files": 1,
+   "mtime": "2026-11-19 14:17:24"
+  },
+  {
+   "name": "migrate-0381-cleanup.mjs",
+   "kind": "file",
+   "bytes": 3303,
+   "files": 1,
+   "mtime": "2026-11-20 20:37:14"
+  },
+  {
+   "name": "mirror-back.src.txt",
+   "kind": "file",
+   "bytes": 112,
+   "files": 1,
+   "mtime": "2026-11-10 16:49:40"
+  },
+  {
+   "name": "mirror-in.src.txt",
+   "kind": "file",
+   "bytes": 113,
+   "files": 1,
+   "mtime": "2026-11-10 16:48:08"
+  },
+  {
+   "name": "mirror-out.src.txt",
+   "kind": "file",
+   "bytes": 113,
+   "files": 1,
+   "mtime": "2026-11-10 16:48:08"
+  },
+  {
+   "name": "mirror_dance.py",
+   "kind": "file",
+   "bytes": 4957,
+   "files": 1,
+   "mtime": "2026-11-10 17:49:42"
+  },
+  {
+   "name": "mk-root-pkg.mjs",
+   "kind": "file",
+   "bytes": 2993,
+   "files": 1,
+   "mtime": "2026-11-09 22:56:27"
+  },
+  {
+   "name": "mock-overview-cold.html",
+   "kind": "file",
+   "bytes": 6721,
+   "files": 1,
+   "mtime": "2026-11-12 21:19:08"
+  },
+  {
+   "name": "mock-overview-cold.png",
+   "kind": "file",
+   "bytes": 53100,
+   "files": 1,
+   "mtime": "2026-11-12 21:19:09"
+  },
+  {
+   "name": "mock-overview-no-cold.html",
+   "kind": "file",
+   "bytes": 6140,
+   "files": 1,
+   "mtime": "2026-11-12 21:19:08"
+  },
+  {
+   "name": "mock-overview-no-cold.png",
+   "kind": "file",
+   "bytes": 43380,
+   "files": 1,
+   "mtime": "2026-11-12 21:13:51"
+  },
+  {
+   "name": "npm-test-046-2.log",
+   "kind": "file",
+   "bytes": 160828,
+   "files": 1,
+   "mtime": "2026-11-27 20:48:37"
+  },
+  {
+   "name": "npm-test-046-3.log",
+   "kind": "file",
+   "bytes": 189177,
+   "files": 1,
+   "mtime": "2026-11-27 20:55:15"
+  },
+  {
+   "name": "npm-test-046.log",
+   "kind": "file",
+   "bytes": 157461,
+   "files": 1,
+   "mtime": "2026-11-27 20:43:47"
+  },
+  {
+   "name": "npm-test-exit.txt",
+   "kind": "file",
+   "bytes": 8,
+   "files": 1,
+   "mtime": "2026-11-16 22:26:55"
+  },
+  {
+   "name": "npm-test-p12.log",
+   "kind": "file",
+   "bytes": 14429,
+   "files": 1,
+   "mtime": "2026-11-20 12:15:27"
+  },
+  {
+   "name": "npm-test.log",
+   "kind": "file",
+   "bytes": 79205,
+   "files": 1,
+   "mtime": "2026-11-16 22:26:55"
+  },
+  {
+   "name": "npmtest-005340.log",
+   "kind": "file",
+   "bytes": 79220,
+   "files": 1,
+   "mtime": "2026-11-17 00:57:20"
+  },
+  {
+   "name": "o1.txt",
+   "kind": "file",
+   "bytes": 101,
+   "files": 1,
+   "mtime": "2026-11-10 17:49:42"
+  },
+  {
+   "name": "o2.txt",
+   "kind": "file",
+   "bytes": 101,
+   "files": 1,
+   "mtime": "2026-11-10 17:49:42"
+  },
+  {
+   "name": "o3.txt",
+   "kind": "file",
+   "bytes": 100,
+   "files": 1,
+   "mtime": "2026-11-10 17:49:42"
+  },
+  {
+   "name": "obad.txt",
+   "kind": "file",
+   "bytes": 27,
+   "files": 1,
+   "mtime": "2026-11-10 17:50:23"
+  },
+  {
+   "name": "p0-baseline",
+   "kind": "dir",
+   "bytes": 14780,
+   "files": 1,
+   "mtime": "2026-11-24 12:00:08"
+  },
+  {
+   "name": "p0-test-1.log",
+   "kind": "file",
+   "bytes": 83182,
+   "files": 1,
+   "mtime": "2026-11-19 00:11:23"
+  },
+  {
+   "name": "p0-test-2.log",
+   "kind": "file",
+   "bytes": 83180,
+   "files": 1,
+   "mtime": "2026-11-19 00:43:08"
+  },
+  {
+   "name": "p0-test-3.log",
+   "kind": "file",
+   "bytes": 83180,
+   "files": 1,
+   "mtime": "2026-11-19 01:04:19"
+  },
+  {
+   "name": "p0-test-4.log",
+   "kind": "file",
+   "bytes": 83187,
+   "files": 1,
+   "mtime": "2026-11-19 01:46:27"
+  },
+  {
+   "name": "p0-test-5.log",
+   "kind": "file",
+   "bytes": 83178,
+   "files": 1,
+   "mtime": "2026-11-19 01:50:21"
+  },
+  {
+   "name": "p0-test-6.log",
+   "kind": "file",
+   "bytes": 76902,
+   "files": 1,
+   "mtime": "2026-11-19 02:08:18"
+  },
+  {
+   "name": "p0-test-7.log",
+   "kind": "file",
+   "bytes": 83180,
+   "files": 1,
+   "mtime": "2026-11-19 02:12:40"
+  },
+  {
+   "name": "p0-test-8.log",
+   "kind": "file",
+   "bytes": 83176,
+   "files": 1,
+   "mtime": "2026-11-19 02:17:47"
+  },
+  {
+   "name": "p0-test-9.log",
+   "kind": "file",
+   "bytes": 83177,
+   "files": 1,
+   "mtime": "2026-11-19 02:23:53"
+  },
+  {
+   "name": "p0-ui-1.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 00:11:41"
+  },
+  {
+   "name": "p0-ui-2.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 01:04:38"
+  },
+  {
+   "name": "p0-ui-3.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 01:46:45"
+  },
+  {
+   "name": "p0-ui-4.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 01:50:39"
+  },
+  {
+   "name": "p0-ui-5.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 02:08:37"
+  },
+  {
+   "name": "p0-ui-6.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 02:12:58"
+  },
+  {
+   "name": "p0-ui-7.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 02:18:05"
+  },
+  {
+   "name": "p0-ui-8.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 02:24:13"
+  },
+  {
+   "name": "p3a-smoke.mjs",
+   "kind": "file",
+   "bytes": 685,
+   "files": 1,
+   "mtime": "2026-11-20 11:55:18"
+  },
+  {
+   "name": "p3b-pin-HEAD",
+   "kind": "dir",
+   "bytes": 1925392,
+   "files": 140,
+   "mtime": "2026-11-12 14:34:08"
+  },
+  {
+   "name": "p3b-pin-HEAD.tar",
+   "kind": "file",
+   "bytes": 2048000,
+   "files": 1,
+   "mtime": "2026-11-12 14:34:08"
+  },
+  {
+   "name": "p3b-t1-pin",
+   "kind": "dir",
+   "bytes": 2052903,
+   "files": 144,
+   "mtime": "2026-11-12 15:42:07"
+  },
+  {
+   "name": "p3b-t1-pin.tar",
+   "kind": "file",
+   "bytes": 2129920,
+   "files": 1,
+   "mtime": "2026-11-12 15:29:52"
+  },
+  {
+   "name": "parse-skills.cjs",
+   "kind": "file",
+   "bytes": 1887,
+   "files": 1,
+   "mtime": "2026-11-21 17:28:16"
+  },
+  {
+   "name": "patch-030-docs.mjs",
+   "kind": "file",
+   "bytes": 1919,
+   "files": 1,
+   "mtime": "2026-11-19 10:28:43"
+  },
+  {
+   "name": "patch-030.mjs",
+   "kind": "file",
+   "bytes": 803,
+   "files": 1,
+   "mtime": "2026-11-19 10:01:24"
+  },
+  {
+   "name": "patch-031-record.mjs",
+   "kind": "file",
+   "bytes": 2053,
+   "files": 1,
+   "mtime": "2026-11-19 10:55:10"
+  },
+  {
+   "name": "patch-031-record2.mjs",
+   "kind": "file",
+   "bytes": 2177,
+   "files": 1,
+   "mtime": "2026-11-19 10:55:22"
+  },
+  {
+   "name": "patch-031-release.mjs",
+   "kind": "file",
+   "bytes": 1645,
+   "files": 1,
+   "mtime": "2026-11-19 11:27:23"
+  },
+  {
+   "name": "patch-0311.mjs",
+   "kind": "file",
+   "bytes": 1724,
+   "files": 1,
+   "mtime": "2026-11-19 11:40:31"
+  },
+  {
+   "name": "patch-0311b.mjs",
+   "kind": "file",
+   "bytes": 1135,
+   "files": 1,
+   "mtime": "2026-11-19 11:40:46"
+  },
+  {
+   "name": "patch-032-final.mjs",
+   "kind": "file",
+   "bytes": 1479,
+   "files": 1,
+   "mtime": "2026-11-19 13:08:34"
+  },
+  {
+   "name": "patch-032-version.mjs",
+   "kind": "file",
+   "bytes": 1340,
+   "files": 1,
+   "mtime": "2026-11-19 13:02:21"
+  },
+  {
+   "name": "patch-033-docs.mjs",
+   "kind": "file",
+   "bytes": 1464,
+   "files": 1,
+   "mtime": "2026-11-19 14:57:59"
+  },
+  {
+   "name": "patch-033-done.mjs",
+   "kind": "file",
+   "bytes": 1651,
+   "files": 1,
+   "mtime": "2026-11-19 15:46:38"
+  },
+  {
+   "name": "patch-033-final.mjs",
+   "kind": "file",
+   "bytes": 1614,
+   "files": 1,
+   "mtime": "2026-11-19 15:13:10"
+  },
+  {
+   "name": "patch-033-handoff.mjs",
+   "kind": "file",
+   "bytes": 915,
+   "files": 1,
+   "mtime": "2026-11-19 15:13:19"
+  },
+  {
+   "name": "patch-033-impact.mjs",
+   "kind": "file",
+   "bytes": 2266,
+   "files": 1,
+   "mtime": "2026-11-19 14:08:17"
+  },
+  {
+   "name": "patch-033-init.mjs",
+   "kind": "file",
+   "bytes": 1092,
+   "files": 1,
+   "mtime": "2026-11-19 14:05:08"
+  },
+  {
+   "name": "patch-033-live-revert.mjs",
+   "kind": "file",
+   "bytes": 973,
+   "files": 1,
+   "mtime": "2026-11-19 15:39:38"
+  },
+  {
+   "name": "patch-033-ui-handoff.mjs",
+   "kind": "file",
+   "bytes": 963,
+   "files": 1,
+   "mtime": "2026-11-19 15:21:44"
+  },
+  {
+   "name": "patch-033-v11.mjs",
+   "kind": "file",
+   "bytes": 426,
+   "files": 1,
+   "mtime": "2026-11-19 14:14:39"
+  },
+  {
+   "name": "patch-0331-handoff.mjs",
+   "kind": "file",
+   "bytes": 586,
+   "files": 1,
+   "mtime": "2026-11-19 16:02:28"
+  },
+  {
+   "name": "patch-0332-handoff.mjs",
+   "kind": "file",
+   "bytes": 694,
+   "files": 1,
+   "mtime": "2026-11-19 16:10:24"
+  },
+  {
+   "name": "patch-034-draft.mjs",
+   "kind": "file",
+   "bytes": 549,
+   "files": 1,
+   "mtime": "2026-11-19 16:50:40"
+  },
+  {
+   "name": "patch-034-final-record.mjs",
+   "kind": "file",
+   "bytes": 1880,
+   "files": 1,
+   "mtime": "2026-11-19 17:14:54"
+  },
+  {
+   "name": "patch-034-finalize.mjs",
+   "kind": "file",
+   "bytes": 634,
+   "files": 1,
+   "mtime": "2026-11-19 16:52:45"
+  },
+  {
+   "name": "patch-034-release.mjs",
+   "kind": "file",
+   "bytes": 1248,
+   "files": 1,
+   "mtime": "2026-11-19 17:31:07"
+  },
+  {
+   "name": "patch-034-unique.mjs",
+   "kind": "file",
+   "bytes": 1667,
+   "files": 1,
+   "mtime": "2026-11-19 16:39:43"
+  },
+  {
+   "name": "patch-ab-report.mjs",
+   "kind": "file",
+   "bytes": 2130,
+   "files": 1,
+   "mtime": "2026-11-19 11:34:43"
+  },
+  {
+   "name": "patch-atomic.mjs",
+   "kind": "file",
+   "bytes": 3860,
+   "files": 1,
+   "mtime": "2026-11-19 03:11:49"
+  },
+  {
+   "name": "patch-atomic2.mjs",
+   "kind": "file",
+   "bytes": 2954,
+   "files": 1,
+   "mtime": "2026-11-19 03:11:57"
+  },
+  {
+   "name": "patch-audit-tags.mjs",
+   "kind": "file",
+   "bytes": 827,
+   "files": 1,
+   "mtime": "2026-11-19 12:37:56"
+  },
+  {
+   "name": "patch-audit2.mjs",
+   "kind": "file",
+   "bytes": 2185,
+   "files": 1,
+   "mtime": "2026-11-19 12:42:34"
+  },
+  {
+   "name": "patch-b2test.mjs",
+   "kind": "file",
+   "bytes": 1345,
+   "files": 1,
+   "mtime": "2026-11-19 05:22:51"
+  },
+  {
+   "name": "patch-bak.mjs",
+   "kind": "file",
+   "bytes": 397,
+   "files": 1,
+   "mtime": "2026-11-19 04:41:27"
+  },
+  {
+   "name": "patch-banner-fix.mjs",
+   "kind": "file",
+   "bytes": 1131,
+   "files": 1,
+   "mtime": "2026-11-19 11:16:36"
+  },
+  {
+   "name": "patch-c2d1.mjs",
+   "kind": "file",
+   "bytes": 3378,
+   "files": 1,
+   "mtime": "2026-11-19 02:39:02"
+  },
+  {
+   "name": "patch-c2d1b.mjs",
+   "kind": "file",
+   "bytes": 3005,
+   "files": 1,
+   "mtime": "2026-11-19 02:39:17"
+  },
+  {
+   "name": "patch-canon.mjs",
+   "kind": "file",
+   "bytes": 1123,
+   "files": 1,
+   "mtime": "2026-11-19 02:38:15"
+  },
+  {
+   "name": "patch-context-test.mjs",
+   "kind": "file",
+   "bytes": 1690,
+   "files": 1,
+   "mtime": "2026-11-19 12:15:01"
+  },
+  {
+   "name": "patch-context-test2.mjs",
+   "kind": "file",
+   "bytes": 2169,
+   "files": 1,
+   "mtime": "2026-11-19 12:16:33"
+  },
+  {
+   "name": "patch-context-test3.mjs",
+   "kind": "file",
+   "bytes": 355,
+   "files": 1,
+   "mtime": "2026-11-19 12:17:22"
+  },
+  {
+   "name": "patch-core-boundary.mjs",
+   "kind": "file",
+   "bytes": 278,
+   "files": 1,
+   "mtime": "2026-11-19 12:24:25"
+  },
+  {
+   "name": "patch-core-familyname.mjs",
+   "kind": "file",
+   "bytes": 277,
+   "files": 1,
+   "mtime": "2026-11-19 16:45:40"
+  },
+  {
+   "name": "patch-created-families.mjs",
+   "kind": "file",
+   "bytes": 2359,
+   "files": 1,
+   "mtime": "2026-11-19 15:55:04"
+  },
+  {
+   "name": "patch-created-list.mjs",
+   "kind": "file",
+   "bytes": 1136,
+   "files": 1,
+   "mtime": "2026-11-19 15:55:25"
+  },
+  {
+   "name": "patch-created-test.mjs",
+   "kind": "file",
+   "bytes": 1341,
+   "files": 1,
+   "mtime": "2026-11-19 16:01:45"
+  },
+  {
+   "name": "patch-created-wire.mjs",
+   "kind": "file",
+   "bytes": 2704,
+   "files": 1,
+   "mtime": "2026-11-19 15:55:12"
+  },
+  {
+   "name": "patch-d1.mjs",
+   "kind": "file",
+   "bytes": 1267,
+   "files": 1,
+   "mtime": "2026-11-19 06:11:40"
+  },
+  {
+   "name": "patch-d1b.mjs",
+   "kind": "file",
+   "bytes": 605,
+   "files": 1,
+   "mtime": "2026-11-19 06:12:29"
+  },
+  {
+   "name": "patch-d1c.mjs",
+   "kind": "file",
+   "bytes": 1308,
+   "files": 1,
+   "mtime": "2026-11-19 06:20:34"
+  },
+  {
+   "name": "patch-dbg.mjs",
+   "kind": "file",
+   "bytes": 1266,
+   "files": 1,
+   "mtime": "2026-11-19 06:53:01"
+  },
+  {
+   "name": "patch-dotdirs.mjs",
+   "kind": "file",
+   "bytes": 2416,
+   "files": 1,
+   "mtime": "2026-11-19 02:37:26"
+  },
+  {
+   "name": "patch-expfilters.mjs",
+   "kind": "file",
+   "bytes": 345,
+   "files": 1,
+   "mtime": "2026-11-19 11:11:30"
+  },
+  {
+   "name": "patch-export.mjs",
+   "kind": "file",
+   "bytes": 285,
+   "files": 1,
+   "mtime": "2026-11-19 08:40:48"
+  },
+  {
+   "name": "patch-families-flat-ui.mjs",
+   "kind": "file",
+   "bytes": 6895,
+   "files": 1,
+   "mtime": "2026-11-19 14:37:00"
+  },
+  {
+   "name": "patch-families-flat.mjs",
+   "kind": "file",
+   "bytes": 1101,
+   "files": 1,
+   "mtime": "2026-11-19 14:36:35"
+  },
+  {
+   "name": "patch-family-api.mjs",
+   "kind": "file",
+   "bytes": 1420,
+   "files": 1,
+   "mtime": "2026-11-19 15:14:28"
+  },
+  {
+   "name": "patch-family-delete-ui.mjs",
+   "kind": "file",
+   "bytes": 1365,
+   "files": 1,
+   "mtime": "2026-11-19 16:08:38"
+  },
+  {
+   "name": "patch-family-filter.mjs",
+   "kind": "file",
+   "bytes": 4380,
+   "files": 1,
+   "mtime": "2026-11-19 11:11:19"
+  },
+  {
+   "name": "patch-family-name2.mjs",
+   "kind": "file",
+   "bytes": 2108,
+   "files": 1,
+   "mtime": "2026-11-19 16:40:10"
+  },
+  {
+   "name": "patch-family-test-lists.mjs",
+   "kind": "file",
+   "bytes": 1430,
+   "files": 1,
+   "mtime": "2026-11-19 14:28:14"
+  },
+  {
+   "name": "patch-family-tool.mjs",
+   "kind": "file",
+   "bytes": 5070,
+   "files": 1,
+   "mtime": "2026-11-19 14:27:48"
+  },
+  {
+   "name": "patch-family-tool2.mjs",
+   "kind": "file",
+   "bytes": 1979,
+   "files": 1,
+   "mtime": "2026-11-19 15:14:00"
+  },
+  {
+   "name": "patch-family-tools.mjs",
+   "kind": "file",
+   "bytes": 1402,
+   "files": 1,
+   "mtime": "2026-11-19 09:58:15"
+  },
+  {
+   "name": "patch-family-ui.mjs",
+   "kind": "file",
+   "bytes": 4450,
+   "files": 1,
+   "mtime": "2026-11-19 15:14:39"
+  },
+  {
+   "name": "patch-familytools-test.mjs",
+   "kind": "file",
+   "bytes": 387,
+   "files": 1,
+   "mtime": "2026-11-19 13:20:37"
+  },
+  {
+   "name": "patch-finaltest.mjs",
+   "kind": "file",
+   "bytes": 1587,
+   "files": 1,
+   "mtime": "2026-11-19 11:08:15"
+  },
+  {
+   "name": "patch-flat-gate-tests.mjs",
+   "kind": "file",
+   "bytes": 3830,
+   "files": 1,
+   "mtime": "2026-11-19 16:41:36"
+  },
+  {
+   "name": "patch-flat-gc.mjs",
+   "kind": "file",
+   "bytes": 1069,
+   "files": 1,
+   "mtime": "2026-11-19 14:40:47"
+  },
+  {
+   "name": "patch-flat-multitype-test.mjs",
+   "kind": "file",
+   "bytes": 1511,
+   "files": 1,
+   "mtime": "2026-11-19 15:22:16"
+  },
+  {
+   "name": "patch-flat-partial-gc.mjs",
+   "kind": "file",
+   "bytes": 3211,
+   "files": 1,
+   "mtime": "2026-11-19 15:22:09"
+  },
+  {
+   "name": "patch-flat-partial-preserve.mjs",
+   "kind": "file",
+   "bytes": 760,
+   "files": 1,
+   "mtime": "2026-11-19 15:22:27"
+  },
+  {
+   "name": "patch-flat-test2.mjs",
+   "kind": "file",
+   "bytes": 395,
+   "files": 1,
+   "mtime": "2026-11-19 14:40:57"
+  },
+  {
+   "name": "patch-flat-tool-import.mjs",
+   "kind": "file",
+   "bytes": 367,
+   "files": 1,
+   "mtime": "2026-11-19 14:26:49"
+  },
+  {
+   "name": "patch-flat1.mjs",
+   "kind": "file",
+   "bytes": 4142,
+   "files": 1,
+   "mtime": "2026-11-19 14:15:54"
+  },
+  {
+   "name": "patch-flat2.mjs",
+   "kind": "file",
+   "bytes": 1676,
+   "files": 1,
+   "mtime": "2026-11-19 14:16:19"
+  },
+  {
+   "name": "patch-flat3.mjs",
+   "kind": "file",
+   "bytes": 3133,
+   "files": 1,
+   "mtime": "2026-11-19 14:16:33"
+  },
+  {
+   "name": "patch-flat4.mjs",
+   "kind": "file",
+   "bytes": 2694,
+   "files": 1,
+   "mtime": "2026-11-19 14:16:39"
+  },
+  {
+   "name": "patch-flat5.mjs",
+   "kind": "file",
+   "bytes": 2078,
+   "files": 1,
+   "mtime": "2026-11-19 14:17:18"
+  },
+  {
+   "name": "patch-fulltx.mjs",
+   "kind": "file",
+   "bytes": 3645,
+   "files": 1,
+   "mtime": "2026-11-19 05:22:09"
+  },
+  {
+   "name": "patch-guards.mjs",
+   "kind": "file",
+   "bytes": 2199,
+   "files": 1,
+   "mtime": "2026-11-19 02:37:32"
+  },
+  {
+   "name": "patch-handoff-030.mjs",
+   "kind": "file",
+   "bytes": 1073,
+   "files": 1,
+   "mtime": "2026-11-19 10:29:32"
+  },
+  {
+   "name": "patch-handoff-0311.mjs",
+   "kind": "file",
+   "bytes": 880,
+   "files": 1,
+   "mtime": "2026-11-19 11:43:47"
+  },
+  {
+   "name": "patch-handoff-032fix.mjs",
+   "kind": "file",
+   "bytes": 1009,
+   "files": 1,
+   "mtime": "2026-11-19 13:28:04"
+  },
+  {
+   "name": "patch-handoff-final.mjs",
+   "kind": "file",
+   "bytes": 862,
+   "files": 1,
+   "mtime": "2026-11-19 11:08:53"
+  },
+  {
+   "name": "patch-handoff-uiplan.mjs",
+   "kind": "file",
+   "bytes": 962,
+   "files": 1,
+   "mtime": "2026-11-19 10:34:04"
+  },
+  {
+   "name": "patch-hashcount.mjs",
+   "kind": "file",
+   "bytes": 1179,
+   "files": 1,
+   "mtime": "2026-11-19 02:44:13"
+  },
+  {
+   "name": "patch-import-required.mjs",
+   "kind": "file",
+   "bytes": 382,
+   "files": 1,
+   "mtime": "2026-11-19 12:20:26"
+  },
+  {
+   "name": "patch-indexatomic.mjs",
+   "kind": "file",
+   "bytes": 1709,
+   "files": 1,
+   "mtime": "2026-11-19 04:41:38"
+  },
+  {
+   "name": "patch-init-flat.mjs",
+   "kind": "file",
+   "bytes": 649,
+   "files": 1,
+   "mtime": "2026-11-19 14:18:03"
+  },
+  {
+   "name": "patch-init-flat2.mjs",
+   "kind": "file",
+   "bytes": 911,
+   "files": 1,
+   "mtime": "2026-11-19 14:18:15"
+  },
+  {
+   "name": "patch-keep.mjs",
+   "kind": "file",
+   "bytes": 922,
+   "files": 1,
+   "mtime": "2026-11-19 02:38:40"
+  },
+  {
+   "name": "patch-keep2.mjs",
+   "kind": "file",
+   "bytes": 1590,
+   "files": 1,
+   "mtime": "2026-11-19 02:49:13"
+  },
+  {
+   "name": "patch-manage-family.mjs",
+   "kind": "file",
+   "bytes": 3474,
+   "files": 1,
+   "mtime": "2026-11-19 15:13:45"
+  },
+  {
+   "name": "patch-manage-family2.mjs",
+   "kind": "file",
+   "bytes": 716,
+   "files": 1,
+   "mtime": "2026-11-19 15:13:54"
+  },
+  {
+   "name": "patch-manage-normalize.mjs",
+   "kind": "file",
+   "bytes": 1208,
+   "files": 1,
+   "mtime": "2026-11-19 16:41:22"
+  },
+  {
+   "name": "patch-memory-spaces-JiAzLX",
+   "kind": "dir",
+   "bytes": 521467,
+   "files": 1,
+   "mtime": "2026-11-27 20:24:50"
+  },
+  {
+   "name": "patch-memory-spaces-eltz0P",
+   "kind": "dir",
+   "bytes": 521467,
+   "files": 1,
+   "mtime": "2026-11-27 20:09:33"
+  },
+  {
+   "name": "patch-memory-spaces-t5NPmp",
+   "kind": "dir",
+   "bytes": 521467,
+   "files": 1,
+   "mtime": "2026-11-27 20:15:24"
+  },
+  {
+   "name": "patch-migtests.mjs",
+   "kind": "file",
+   "bytes": 1377,
+   "files": 1,
+   "mtime": "2026-11-19 04:54:29"
+  },
+  {
+   "name": "patch-migtests2.mjs",
+   "kind": "file",
+   "bytes": 1209,
+   "files": 1,
+   "mtime": "2026-11-19 04:54:54"
+  },
+  {
+   "name": "patch-mock-storage.mjs",
+   "kind": "file",
+   "bytes": 460,
+   "files": 1,
+   "mtime": "2026-11-19 10:46:07"
+  },
+  {
+   "name": "patch-mock-storage2.mjs",
+   "kind": "file",
+   "bytes": 514,
+   "files": 1,
+   "mtime": "2026-11-19 10:46:42"
+  },
+  {
+   "name": "patch-multistep-gate.mjs",
+   "kind": "file",
+   "bytes": 271,
+   "files": 1,
+   "mtime": "2026-11-19 16:42:58"
+  },
+  {
+   "name": "patch-native.mjs",
+   "kind": "file",
+   "bytes": 5079,
+   "files": 1,
+   "mtime": "2026-11-19 10:47:25"
+  },
+  {
+   "name": "patch-noinfo.mjs",
+   "kind": "file",
+   "bytes": 923,
+   "files": 1,
+   "mtime": "2026-11-19 16:40:26"
+  },
+  {
+   "name": "patch-norm.mjs",
+   "kind": "file",
+   "bytes": 1072,
+   "files": 1,
+   "mtime": "2026-11-19 02:38:33"
+  },
+  {
+   "name": "patch-object-off.mjs",
+   "kind": "file",
+   "bytes": 1101,
+   "files": 1,
+   "mtime": "2026-11-19 12:09:22"
+  },
+  {
+   "name": "patch-object-warning.mjs",
+   "kind": "file",
+   "bytes": 872,
+   "files": 1,
+   "mtime": "2026-11-19 12:19:58"
+  },
+  {
+   "name": "patch-object-write.mjs",
+   "kind": "file",
+   "bytes": 1047,
+   "files": 1,
+   "mtime": "2026-11-19 12:09:45"
+  },
+  {
+   "name": "patch-order.mjs",
+   "kind": "file",
+   "bytes": 1790,
+   "files": 1,
+   "mtime": "2026-11-19 03:21:32"
+  },
+  {
+   "name": "patch-overview-flat.mjs",
+   "kind": "file",
+   "bytes": 3584,
+   "files": 1,
+   "mtime": "2026-11-19 14:36:46"
+  },
+  {
+   "name": "patch-pages-smoke.mjs",
+   "kind": "file",
+   "bytes": 636,
+   "files": 1,
+   "mtime": "2026-11-19 10:43:17"
+  },
+  {
+   "name": "patch-partial-flat.mjs",
+   "kind": "file",
+   "bytes": 1030,
+   "files": 1,
+   "mtime": "2026-11-19 14:39:40"
+  },
+  {
+   "name": "patch-plan-family.mjs",
+   "kind": "file",
+   "bytes": 617,
+   "files": 1,
+   "mtime": "2026-11-19 11:23:38"
+  },
+  {
+   "name": "patch-plan-final.mjs",
+   "kind": "file",
+   "bytes": 3138,
+   "files": 1,
+   "mtime": "2026-11-19 10:44:49"
+  },
+  {
+   "name": "patch-plugin-test.mjs",
+   "kind": "file",
+   "bytes": 526,
+   "files": 1,
+   "mtime": "2026-11-19 14:28:40"
+  },
+  {
+   "name": "patch-plugin-test2.mjs",
+   "kind": "file",
+   "bytes": 530,
+   "files": 1,
+   "mtime": "2026-11-19 14:29:08"
+  },
+  {
+   "name": "patch-r11.mjs",
+   "kind": "file",
+   "bytes": 5653,
+   "files": 1,
+   "mtime": "2026-11-19 06:10:57"
+  },
+  {
+   "name": "patch-r11b.mjs",
+   "kind": "file",
+   "bytes": 1172,
+   "files": 1,
+   "mtime": "2026-11-19 06:11:27"
+  },
+  {
+   "name": "patch-r11c.mjs",
+   "kind": "file",
+   "bytes": 2092,
+   "files": 1,
+   "mtime": "2026-11-19 06:20:25"
+  },
+  {
+   "name": "patch-r12.mjs",
+   "kind": "file",
+   "bytes": 2213,
+   "files": 1,
+   "mtime": "2026-11-19 06:51:34"
+  },
+  {
+   "name": "patch-r12b.mjs",
+   "kind": "file",
+   "bytes": 1928,
+   "files": 1,
+   "mtime": "2026-11-19 06:51:48"
+  },
+  {
+   "name": "patch-r12c.mjs",
+   "kind": "file",
+   "bytes": 2877,
+   "files": 1,
+   "mtime": "2026-11-19 06:52:15"
+  },
+  {
+   "name": "patch-r12d.mjs",
+   "kind": "file",
+   "bytes": 1585,
+   "files": 1,
+   "mtime": "2026-11-19 06:52:24"
+  },
+  {
+   "name": "patch-r12e.mjs",
+   "kind": "file",
+   "bytes": 1548,
+   "files": 1,
+   "mtime": "2026-11-19 06:52:31"
+  },
+  {
+   "name": "patch-r12f.mjs",
+   "kind": "file",
+   "bytes": 634,
+   "files": 1,
+   "mtime": "2026-11-19 06:53:10"
+  },
+  {
+   "name": "patch-r12g.mjs",
+   "kind": "file",
+   "bytes": 1563,
+   "files": 1,
+   "mtime": "2026-11-19 07:02:11"
+  },
+  {
+   "name": "patch-r13.mjs",
+   "kind": "file",
+   "bytes": 3762,
+   "files": 1,
+   "mtime": "2026-11-19 07:39:48"
+  },
+  {
+   "name": "patch-r13b.mjs",
+   "kind": "file",
+   "bytes": 1991,
+   "files": 1,
+   "mtime": "2026-11-19 07:41:20"
+  },
+  {
+   "name": "patch-r13c.mjs",
+   "kind": "file",
+   "bytes": 2078,
+   "files": 1,
+   "mtime": "2026-11-19 07:41:32"
+  },
+  {
+   "name": "patch-r13d.mjs",
+   "kind": "file",
+   "bytes": 2896,
+   "files": 1,
+   "mtime": "2026-11-19 07:41:42"
+  },
+  {
+   "name": "patch-r13e.mjs",
+   "kind": "file",
+   "bytes": 434,
+   "files": 1,
+   "mtime": "2026-11-19 07:41:54"
+  },
+  {
+   "name": "patch-r13f.mjs",
+   "kind": "file",
+   "bytes": 1308,
+   "files": 1,
+   "mtime": "2026-11-19 07:52:26"
+  },
+  {
+   "name": "patch-r14.mjs",
+   "kind": "file",
+   "bytes": 2598,
+   "files": 1,
+   "mtime": "2026-11-19 08:35:47"
+  },
+  {
+   "name": "patch-r14b.mjs",
+   "kind": "file",
+   "bytes": 3688,
+   "files": 1,
+   "mtime": "2026-11-19 08:40:37"
+  },
+  {
+   "name": "patch-r14c.mjs",
+   "kind": "file",
+   "bytes": 1041,
+   "files": 1,
+   "mtime": "2026-11-19 08:40:57"
+  },
+  {
+   "name": "patch-r8.mjs",
+   "kind": "file",
+   "bytes": 3617,
+   "files": 1,
+   "mtime": "2026-11-19 03:12:05"
+  },
+  {
+   "name": "patch-r9.mjs",
+   "kind": "file",
+   "bytes": 4191,
+   "files": 1,
+   "mtime": "2026-11-19 04:40:28"
+  },
+  {
+   "name": "patch-r9b.mjs",
+   "kind": "file",
+   "bytes": 1030,
+   "files": 1,
+   "mtime": "2026-11-19 04:40:45"
+  },
+  {
+   "name": "patch-record-gate.mjs",
+   "kind": "file",
+   "bytes": 3592,
+   "files": 1,
+   "mtime": "2026-11-19 16:41:16"
+  },
+  {
+   "name": "patch-rel-list.mjs",
+   "kind": "file",
+   "bytes": 284,
+   "files": 1,
+   "mtime": "2026-11-19 10:14:37"
+  },
+  {
+   "name": "patch-release-files.mjs",
+   "kind": "file",
+   "bytes": 245,
+   "files": 1,
+   "mtime": "2026-11-19 12:29:06"
+  },
+  {
+   "name": "patch-release-files2.mjs",
+   "kind": "file",
+   "bytes": 636,
+   "files": 1,
+   "mtime": "2026-11-19 12:33:21"
+  },
+  {
+   "name": "patch-release-register.mjs",
+   "kind": "file",
+   "bytes": 836,
+   "files": 1,
+   "mtime": "2026-11-19 17:03:55"
+  },
+  {
+   "name": "patch-render-nav.mjs",
+   "kind": "file",
+   "bytes": 411,
+   "files": 1,
+   "mtime": "2026-11-19 14:37:41"
+  },
+  {
+   "name": "patch-reps.mjs",
+   "kind": "file",
+   "bytes": 1954,
+   "files": 1,
+   "mtime": "2026-11-19 10:00:58"
+  },
+  {
+   "name": "patch-rollback.mjs",
+   "kind": "file",
+   "bytes": 1910,
+   "files": 1,
+   "mtime": "2026-11-19 03:12:57"
+  },
+  {
+   "name": "patch-round4.mjs",
+   "kind": "file",
+   "bytes": 5329,
+   "files": 1,
+   "mtime": "2026-11-19 12:52:13"
+  },
+  {
+   "name": "patch-round4b.mjs",
+   "kind": "file",
+   "bytes": 818,
+   "files": 1,
+   "mtime": "2026-11-19 12:56:55"
+  },
+  {
+   "name": "patch-routing-test.mjs",
+   "kind": "file",
+   "bytes": 616,
+   "files": 1,
+   "mtime": "2026-11-19 10:21:42"
+  },
+  {
+   "name": "patch-safe-filters.mjs",
+   "kind": "file",
+   "bytes": 1923,
+   "files": 1,
+   "mtime": "2026-11-19 11:35:39"
+  },
+  {
+   "name": "patch-selflock.mjs",
+   "kind": "file",
+   "bytes": 833,
+   "files": 1,
+   "mtime": "2026-11-19 04:18:56"
+  },
+  {
+   "name": "patch-shardfiles.mjs",
+   "kind": "file",
+   "bytes": 945,
+   "files": 1,
+   "mtime": "2026-11-19 05:22:18"
+  },
+  {
+   "name": "patch-smoke-tabs.mjs",
+   "kind": "file",
+   "bytes": 435,
+   "files": 1,
+   "mtime": "2026-11-19 10:48:08"
+  },
+  {
+   "name": "patch-splitter2.mjs",
+   "kind": "file",
+   "bytes": 2460,
+   "files": 1,
+   "mtime": "2026-11-19 12:02:45"
+  },
+  {
+   "name": "patch-splitter3.mjs",
+   "kind": "file",
+   "bytes": 1530,
+   "files": 1,
+   "mtime": "2026-11-19 12:05:50"
+  },
+  {
+   "name": "patch-stalebak.mjs",
+   "kind": "file",
+   "bytes": 1275,
+   "files": 1,
+   "mtime": "2026-11-19 05:22:29"
+  },
+  {
+   "name": "patch-storage-test.mjs",
+   "kind": "file",
+   "bytes": 337,
+   "files": 1,
+   "mtime": "2026-11-19 15:05:43"
+  },
+  {
+   "name": "patch-storage-ui.mjs",
+   "kind": "file",
+   "bytes": 2593,
+   "files": 1,
+   "mtime": "2026-11-19 10:33:11"
+  },
+  {
+   "name": "patch-store-import.mjs",
+   "kind": "file",
+   "bytes": 299,
+   "files": 1,
+   "mtime": "2026-11-19 12:08:57"
+  },
+  {
+   "name": "patch-string-ctx.mjs",
+   "kind": "file",
+   "bytes": 1014,
+   "files": 1,
+   "mtime": "2026-11-19 12:47:20"
+  },
+  {
+   "name": "patch-tag-tests.mjs",
+   "kind": "file",
+   "bytes": 3902,
+   "files": 1,
+   "mtime": "2026-11-19 12:18:43"
+  },
+  {
+   "name": "patch-tagtree-object.mjs",
+   "kind": "file",
+   "bytes": 479,
+   "files": 1,
+   "mtime": "2026-11-19 13:09:17"
+  },
+  {
+   "name": "patch-tagtree-tests.mjs",
+   "kind": "file",
+   "bytes": 457,
+   "files": 1,
+   "mtime": "2026-11-19 13:15:05"
+  },
+  {
+   "name": "patch-tagview-object.mjs",
+   "kind": "file",
+   "bytes": 2846,
+   "files": 1,
+   "mtime": "2026-11-19 12:10:49"
+  },
+  {
+   "name": "patch-tests-object.mjs",
+   "kind": "file",
+   "bytes": 1452,
+   "files": 1,
+   "mtime": "2026-11-19 12:11:48"
+  },
+  {
+   "name": "patch-tools-import-manage.mjs",
+   "kind": "file",
+   "bytes": 475,
+   "files": 1,
+   "mtime": "2026-11-19 15:14:17"
+  },
+  {
+   "name": "patch-tydirs.mjs",
+   "kind": "file",
+   "bytes": 566,
+   "files": 1,
+   "mtime": "2026-11-19 02:42:57"
+  },
+  {
+   "name": "patch-ui-api.mjs",
+   "kind": "file",
+   "bytes": 3708,
+   "files": 1,
+   "mtime": "2026-11-19 09:57:40"
+  },
+  {
+   "name": "patch-ui-components.mjs",
+   "kind": "file",
+   "bytes": 9285,
+   "files": 1,
+   "mtime": "2026-11-19 10:42:01"
+  },
+  {
+   "name": "patch-ui-families2.mjs",
+   "kind": "file",
+   "bytes": 6761,
+   "files": 1,
+   "mtime": "2026-11-19 10:42:21"
+  },
+  {
+   "name": "patch-ui-pages1.mjs",
+   "kind": "file",
+   "bytes": 6459,
+   "files": 1,
+   "mtime": "2026-11-19 10:41:29"
+  },
+  {
+   "name": "patch-ui-pages2.mjs",
+   "kind": "file",
+   "bytes": 5154,
+   "files": 1,
+   "mtime": "2026-11-19 10:41:47"
+  },
+  {
+   "name": "patch-ui-storage2.mjs",
+   "kind": "file",
+   "bytes": 2167,
+   "files": 1,
+   "mtime": "2026-11-19 10:40:14"
+  },
+  {
+   "name": "patch-ui-tags2.mjs",
+   "kind": "file",
+   "bytes": 3030,
+   "files": 1,
+   "mtime": "2026-11-19 10:42:36"
+  },
+  {
+   "name": "patch-ui-test.mjs",
+   "kind": "file",
+   "bytes": 1186,
+   "files": 1,
+   "mtime": "2026-11-19 10:00:09"
+  },
+  {
+   "name": "patch-unfiled.mjs",
+   "kind": "file",
+   "bytes": 3973,
+   "files": 1,
+   "mtime": "2026-11-19 11:01:05"
+  },
+  {
+   "name": "patch-unfiled2.mjs",
+   "kind": "file",
+   "bytes": 445,
+   "files": 1,
+   "mtime": "2026-11-19 11:01:13"
+  },
+  {
+   "name": "patch-url-ab.mjs",
+   "kind": "file",
+   "bytes": 4635,
+   "files": 1,
+   "mtime": "2026-11-19 11:35:02"
+  },
+  {
+   "name": "patch-version-placeholder.mjs",
+   "kind": "file",
+   "bytes": 321,
+   "files": 1,
+   "mtime": "2026-11-19 12:02:02"
+  },
+  {
+   "name": "patch-version2.mjs",
+   "kind": "file",
+   "bytes": 405,
+   "files": 1,
+   "mtime": "2026-11-19 12:02:08"
+  },
+  {
+   "name": "patch-waitlock.mjs",
+   "kind": "file",
+   "bytes": 726,
+   "files": 1,
+   "mtime": "2026-11-19 03:18:42"
+  },
+  {
+   "name": "patch-workday-ctx.mjs",
+   "kind": "file",
+   "bytes": 804,
+   "files": 1,
+   "mtime": "2026-11-19 12:21:53"
+  },
+  {
+   "name": "pkg-skills.js",
+   "kind": "file",
+   "bytes": 0,
+   "files": 1,
+   "mtime": "2026-11-10 16:47:34"
+  },
+  {
+   "name": "probe-039.mjs",
+   "kind": "file",
+   "bytes": 730,
+   "files": 1,
+   "mtime": "2026-11-20 21:06:31"
+  },
+  {
+   "name": "probe-040.mjs",
+   "kind": "file",
+   "bytes": 584,
+   "files": 1,
+   "mtime": "2026-11-20 22:50:15"
+  },
+  {
+   "name": "probe-041.mjs",
+   "kind": "file",
+   "bytes": 1084,
+   "files": 1,
+   "mtime": "2026-11-21 08:29:37"
+  },
+  {
+   "name": "probe-aged.mjs",
+   "kind": "file",
+   "bytes": 1834,
+   "files": 1,
+   "mtime": "2026-11-19 07:31:05"
+  },
+  {
+   "name": "probe-aged2.mjs",
+   "kind": "file",
+   "bytes": 2521,
+   "files": 1,
+   "mtime": "2026-11-19 07:31:12"
+  },
+  {
+   "name": "probe-aged3.mjs",
+   "kind": "file",
+   "bytes": 3382,
+   "files": 1,
+   "mtime": "2026-11-19 07:32:21"
+  },
+  {
+   "name": "probe-assign2.mjs",
+   "kind": "file",
+   "bytes": 2764,
+   "files": 1,
+   "mtime": "2026-11-19 08:14:52"
+  },
+  {
+   "name": "probe-assign3.mjs",
+   "kind": "file",
+   "bytes": 3128,
+   "files": 1,
+   "mtime": "2026-11-19 08:15:05"
+  },
+  {
+   "name": "probe-auto-tags.mjs",
+   "kind": "file",
+   "bytes": 263,
+   "files": 1,
+   "mtime": "2026-11-20 10:13:50"
+  },
+  {
+   "name": "probe-cat.mjs",
+   "kind": "file",
+   "bytes": 271,
+   "files": 1,
+   "mtime": "2026-11-20 13:56:01"
+  },
+  {
+   "name": "probe-cleanup.mjs",
+   "kind": "file",
+   "bytes": 1670,
+   "files": 1,
+   "mtime": "2026-11-20 20:14:52"
+  },
+  {
+   "name": "probe-detail.cjs",
+   "kind": "file",
+   "bytes": 1862,
+   "files": 1,
+   "mtime": "2026-11-12 10:56:46"
+  },
+  {
+   "name": "probe-detail.mjs",
+   "kind": "file",
+   "bytes": 935,
+   "files": 1,
+   "mtime": "2026-11-20 20:08:41"
+  },
+  {
+   "name": "probe-evidence.mjs",
+   "kind": "file",
+   "bytes": 418,
+   "files": 1,
+   "mtime": "2026-11-20 21:30:01"
+  },
+  {
+   "name": "probe-facets.mjs",
+   "kind": "file",
+   "bytes": 499,
+   "files": 1,
+   "mtime": "2026-11-20 20:25:01"
+  },
+  {
+   "name": "probe-fam-grain.mjs",
+   "kind": "file",
+   "bytes": 676,
+   "files": 1,
+   "mtime": "2026-11-20 10:39:40"
+  },
+  {
+   "name": "probe-familyof.mjs",
+   "kind": "file",
+   "bytes": 694,
+   "files": 1,
+   "mtime": "2026-11-20 20:08:59"
+  },
+  {
+   "name": "probe-filler.mjs",
+   "kind": "file",
+   "bytes": 390,
+   "files": 1,
+   "mtime": "2026-11-20 18:26:12"
+  },
+  {
+   "name": "probe-flat2.mjs",
+   "kind": "file",
+   "bytes": 1258,
+   "files": 1,
+   "mtime": "2026-11-20 18:56:56"
+  },
+  {
+   "name": "probe-flat3.mjs",
+   "kind": "file",
+   "bytes": 1264,
+   "files": 1,
+   "mtime": "2026-11-20 18:57:02"
+  },
+  {
+   "name": "probe-flat4.mjs",
+   "kind": "file",
+   "bytes": 1362,
+   "files": 1,
+   "mtime": "2026-11-20 18:58:29"
+  },
+  {
+   "name": "probe-git.mjs",
+   "kind": "file",
+   "bytes": 683,
+   "files": 1,
+   "mtime": "2026-11-27 20:28:00"
+  },
+  {
+   "name": "probe-guard.mjs",
+   "kind": "file",
+   "bytes": 512,
+   "files": 1,
+   "mtime": "2026-11-20 20:16:41"
+  },
+  {
+   "name": "probe-hint039.mjs",
+   "kind": "file",
+   "bytes": 282,
+   "files": 1,
+   "mtime": "2026-11-20 21:09:20"
+  },
+  {
+   "name": "probe-improved.mjs",
+   "kind": "file",
+   "bytes": 1309,
+   "files": 1,
+   "mtime": "2026-11-20 20:15:23"
+  },
+  {
+   "name": "probe-index.mjs",
+   "kind": "file",
+   "bytes": 1079,
+   "files": 1,
+   "mtime": "2026-11-20 14:10:33"
+  },
+  {
+   "name": "probe-index2.mjs",
+   "kind": "file",
+   "bytes": 742,
+   "files": 1,
+   "mtime": "2026-11-20 14:10:40"
+  },
+  {
+   "name": "probe-index3.mjs",
+   "kind": "file",
+   "bytes": 1319,
+   "files": 1,
+   "mtime": "2026-11-20 14:10:48"
+  },
+  {
+   "name": "probe-invisible.mjs",
+   "kind": "file",
+   "bytes": 359,
+   "files": 1,
+   "mtime": "2026-11-20 13:53:06"
+  },
+  {
+   "name": "probe-junc2.mjs",
+   "kind": "file",
+   "bytes": 945,
+   "files": 1,
+   "mtime": "2026-11-27 20:30:02"
+  },
+  {
+   "name": "probe-junction.mjs",
+   "kind": "file",
+   "bytes": 468,
+   "files": 1,
+   "mtime": "2026-11-27 20:28:58"
+  },
+  {
+   "name": "probe-junction2.mjs",
+   "kind": "file",
+   "bytes": 769,
+   "files": 1,
+   "mtime": "2026-11-27 20:29:06"
+  },
+  {
+   "name": "probe-junction3.mjs",
+   "kind": "file",
+   "bytes": 565,
+   "files": 1,
+   "mtime": "2026-11-27 20:29:11"
+  },
+  {
+   "name": "probe-manifest.mjs",
+   "kind": "file",
+   "bytes": 987,
+   "files": 1,
+   "mtime": "2026-11-19 23:18:35"
+  },
+  {
+   "name": "probe-multitype.mjs",
+   "kind": "file",
+   "bytes": 604,
+   "files": 1,
+   "mtime": "2026-11-20 18:49:06"
+  },
+  {
+   "name": "probe-narrow.mjs",
+   "kind": "file",
+   "bytes": 1010,
+   "files": 1,
+   "mtime": "2026-11-20 20:15:35"
+  },
+  {
+   "name": "probe-oa2.mjs",
+   "kind": "file",
+   "bytes": 905,
+   "files": 1,
+   "mtime": "2026-11-20 10:38:24"
+  },
+  {
+   "name": "probe-other-action.mjs",
+   "kind": "file",
+   "bytes": 679,
+   "files": 1,
+   "mtime": "2026-11-20 10:37:55"
+  },
+  {
+   "name": "probe-outcome.mjs",
+   "kind": "file",
+   "bytes": 713,
+   "files": 1,
+   "mtime": "2026-11-20 13:53:07"
+  },
+  {
+   "name": "probe-r4.out",
+   "kind": "file",
+   "bytes": 2769,
+   "files": 1,
+   "mtime": "2026-11-19 00:16:13"
+  },
+  {
+   "name": "probe-r9-cov.mjs",
+   "kind": "file",
+   "bytes": 2005,
+   "files": 1,
+   "mtime": "2026-11-19 04:34:46"
+  },
+  {
+   "name": "probe-r9-foreign.mjs",
+   "kind": "file",
+   "bytes": 2674,
+   "files": 1,
+   "mtime": "2026-11-19 04:32:10"
+  },
+  {
+   "name": "probe-r9-ghost.mjs",
+   "kind": "file",
+   "bytes": 2942,
+   "files": 1,
+   "mtime": "2026-11-19 04:30:41"
+  },
+  {
+   "name": "probe-r9-ghost2.mjs",
+   "kind": "file",
+   "bytes": 2639,
+   "files": 1,
+   "mtime": "2026-11-19 04:30:50"
+  },
+  {
+   "name": "probe-r9-ghost3.mjs",
+   "kind": "file",
+   "bytes": 2491,
+   "files": 1,
+   "mtime": "2026-11-19 04:31:01"
+  },
+  {
+   "name": "probe-r9-ghost4.mjs",
+   "kind": "file",
+   "bytes": 2672,
+   "files": 1,
+   "mtime": "2026-11-19 04:31:09"
+  },
+  {
+   "name": "probe-r9-ghost5.mjs",
+   "kind": "file",
+   "bytes": 2807,
+   "files": 1,
+   "mtime": "2026-11-19 04:31:29"
+  },
+  {
+   "name": "probe-r9-locality.mjs",
+   "kind": "file",
+   "bytes": 3090,
+   "files": 1,
+   "mtime": "2026-11-19 04:34:19"
+  },
+  {
+   "name": "probe-r9-recall.mjs",
+   "kind": "file",
+   "bytes": 2457,
+   "files": 1,
+   "mtime": "2026-11-19 04:33:09"
+  },
+  {
+   "name": "probe-r9-types.mjs",
+   "kind": "file",
+   "bytes": 4628,
+   "files": 1,
+   "mtime": "2026-11-19 04:31:48"
+  },
+  {
+   "name": "probe-r9-types2.mjs",
+   "kind": "file",
+   "bytes": 2171,
+   "files": 1,
+   "mtime": "2026-11-19 04:32:02"
+  },
+  {
+   "name": "probe-r9-usage.mjs",
+   "kind": "file",
+   "bytes": 5293,
+   "files": 1,
+   "mtime": "2026-11-19 04:33:49"
+  },
+  {
+   "name": "probe-refine-dry.mjs",
+   "kind": "file",
+   "bytes": 1189,
+   "files": 1,
+   "mtime": "2026-11-20 10:49:42"
+  },
+  {
+   "name": "probe-rename.mjs",
+   "kind": "file",
+   "bytes": 1192,
+   "files": 1,
+   "mtime": "2026-11-20 18:50:00"
+  },
+  {
+   "name": "probe-ret.mjs",
+   "kind": "file",
+   "bytes": 794,
+   "files": 1,
+   "mtime": "2026-11-20 18:51:08"
+  },
+  {
+   "name": "probe-ret2.mjs",
+   "kind": "file",
+   "bytes": 1098,
+   "files": 1,
+   "mtime": "2026-11-20 19:03:49"
+  },
+  {
+   "name": "probe-shapes.cjs",
+   "kind": "file",
+   "bytes": 758,
+   "files": 1,
+   "mtime": "2026-11-12 10:56:33"
+  },
+  {
+   "name": "probe-skill-miss.mjs",
+   "kind": "file",
+   "bytes": 2371,
+   "files": 1,
+   "mtime": "2026-11-19 22:29:15"
+  },
+  {
+   "name": "probe-tagtree.mjs",
+   "kind": "file",
+   "bytes": 391,
+   "files": 1,
+   "mtime": "2026-11-20 22:14:23"
+  },
+  {
+   "name": "probe3.mjs",
+   "kind": "file",
+   "bytes": 1039,
+   "files": 1,
+   "mtime": "2026-11-19 22:29:45"
+  },
+  {
+   "name": "probe4.mjs",
+   "kind": "file",
+   "bytes": 1363,
+   "files": 1,
+   "mtime": "2026-11-19 22:42:07"
+  },
+  {
+   "name": "probe5.mjs",
+   "kind": "file",
+   "bytes": 201,
+   "files": 1,
+   "mtime": "2026-11-19 22:42:53"
+  },
+  {
+   "name": "probe6.mjs",
+   "kind": "file",
+   "bytes": 1117,
+   "files": 1,
+   "mtime": "2026-11-19 22:54:26"
+  },
+  {
+   "name": "probe7.mjs",
+   "kind": "file",
+   "bytes": 486,
+   "files": 1,
+   "mtime": "2026-11-19 22:54:42"
+  },
+  {
+   "name": "probe8.mjs",
+   "kind": "file",
+   "bytes": 964,
+   "files": 1,
+   "mtime": "2026-11-19 23:05:24"
+  },
+  {
+   "name": "push-via-api-final.mjs",
+   "kind": "file",
+   "bytes": 2542,
+   "files": 1,
+   "mtime": "2026-11-27 23:51:06"
+  },
+  {
+   "name": "push-via-api.mjs",
+   "kind": "file",
+   "bytes": 4937,
+   "files": 1,
+   "mtime": "2026-11-27 23:49:31"
+  },
+  {
+   "name": "r1-blackbox-before.txt",
+   "kind": "file",
+   "bytes": 17385,
+   "files": 1,
+   "mtime": "2026-11-18 23:18:24"
+  },
+  {
+   "name": "r1-realuse-before.txt",
+   "kind": "file",
+   "bytes": 4417,
+   "files": 1,
+   "mtime": "2026-11-18 23:18:32"
+  },
+  {
+   "name": "r1-robustness-before.txt",
+   "kind": "file",
+   "bytes": 9546,
+   "files": 1,
+   "mtime": "2026-11-18 23:18:36"
+  },
+  {
+   "name": "r1-whitebox-before.txt",
+   "kind": "file",
+   "bytes": 19780,
+   "files": 1,
+   "mtime": "2026-11-18 23:18:20"
+  },
+  {
+   "name": "r10-run1.txt",
+   "kind": "file",
+   "bytes": 1245,
+   "files": 1,
+   "mtime": "2026-11-17 01:41:01"
+  },
+  {
+   "name": "r10-run2.txt",
+   "kind": "file",
+   "bytes": 1245,
+   "files": 1,
+   "mtime": "2026-11-17 01:41:06"
+  },
+  {
+   "name": "r10-test1.log",
+   "kind": "file",
+   "bytes": 83182,
+   "files": 1,
+   "mtime": "2026-11-19 05:45:32"
+  },
+  {
+   "name": "r10-test2.log",
+   "kind": "file",
+   "bytes": 83175,
+   "files": 1,
+   "mtime": "2026-11-19 05:49:31"
+  },
+  {
+   "name": "r10-ui1.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 05:45:51"
+  },
+  {
+   "name": "r10-ui2.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 05:49:49"
+  },
+  {
+   "name": "r11-probe1.mjs",
+   "kind": "file",
+   "bytes": 1540,
+   "files": 1,
+   "mtime": "2026-11-19 05:53:11"
+  },
+  {
+   "name": "r11-probe10.mjs",
+   "kind": "file",
+   "bytes": 1433,
+   "files": 1,
+   "mtime": "2026-11-19 05:55:48"
+  },
+  {
+   "name": "r11-probe3.mjs",
+   "kind": "file",
+   "bytes": 1993,
+   "files": 1,
+   "mtime": "2026-11-19 05:53:53"
+  },
+  {
+   "name": "r11-probe67.mjs",
+   "kind": "file",
+   "bytes": 2518,
+   "files": 1,
+   "mtime": "2026-11-19 05:54:37"
+  },
+  {
+   "name": "r11-test1.log",
+   "kind": "file",
+   "bytes": 83180,
+   "files": 1,
+   "mtime": "2026-11-19 06:31:51"
+  },
+  {
+   "name": "r11-test2.log",
+   "kind": "file",
+   "bytes": 83177,
+   "files": 1,
+   "mtime": "2026-11-19 06:35:48"
+  },
+  {
+   "name": "r11-ui1.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 06:32:09"
+  },
+  {
+   "name": "r11-ui2.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 06:36:07"
+  },
+  {
+   "name": "r12-test1.log",
+   "kind": "file",
+   "bytes": 83179,
+   "files": 1,
+   "mtime": "2026-11-19 07:14:37"
+  },
+  {
+   "name": "r12-test2.log",
+   "kind": "file",
+   "bytes": 83182,
+   "files": 1,
+   "mtime": "2026-11-19 07:18:37"
+  },
+  {
+   "name": "r12-ui1.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 07:14:55"
+  },
+  {
+   "name": "r12-ui2.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 07:18:55"
+  },
+  {
+   "name": "r13-test1.log",
+   "kind": "file",
+   "bytes": 83182,
+   "files": 1,
+   "mtime": "2026-11-19 08:06:43"
+  },
+  {
+   "name": "r13-test2.log",
+   "kind": "file",
+   "bytes": 83180,
+   "files": 1,
+   "mtime": "2026-11-19 08:10:43"
+  },
+  {
+   "name": "r13-ui1.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 08:07:02"
+  },
+  {
+   "name": "r13-ui2.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 08:11:02"
+  },
+  {
+   "name": "r14-rob-run1.log",
+   "kind": "file",
+   "bytes": 11086,
+   "files": 1,
+   "mtime": "2026-11-19 08:38:46"
+  },
+  {
+   "name": "r14-rob-run2.log",
+   "kind": "file",
+   "bytes": 11079,
+   "files": 1,
+   "mtime": "2026-11-19 08:38:51"
+  },
+  {
+   "name": "r14-test1.log",
+   "kind": "file",
+   "bytes": 83187,
+   "files": 1,
+   "mtime": "2026-11-19 09:00:21"
+  },
+  {
+   "name": "r14-test2.log",
+   "kind": "file",
+   "bytes": 83186,
+   "files": 1,
+   "mtime": "2026-11-19 09:05:35"
+  },
+  {
+   "name": "r14-ui1.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 09:00:45"
+  },
+  {
+   "name": "r14-ui2.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 09:06:03"
+  },
+  {
+   "name": "r15-test.log",
+   "kind": "file",
+   "bytes": 73927,
+   "files": 1,
+   "mtime": "2026-11-19 10:07:24"
+  },
+  {
+   "name": "r15-test2.log",
+   "kind": "file",
+   "bytes": 73922,
+   "files": 1,
+   "mtime": "2026-11-19 10:14:02"
+  },
+  {
+   "name": "r15-test3.log",
+   "kind": "file",
+   "bytes": 82770,
+   "files": 1,
+   "mtime": "2026-11-19 10:21:10"
+  },
+  {
+   "name": "r15-ui.log",
+   "kind": "file",
+   "bytes": 19775,
+   "files": 1,
+   "mtime": "2026-11-19 10:07:57"
+  },
+  {
+   "name": "r15-ui2.log",
+   "kind": "file",
+   "bytes": 19775,
+   "files": 1,
+   "mtime": "2026-11-19 10:14:32"
+  },
+  {
+   "name": "r16-test.log",
+   "kind": "file",
+   "bytes": 84028,
+   "files": 1,
+   "mtime": "2026-11-19 10:28:03"
+  },
+  {
+   "name": "r16-ui.log",
+   "kind": "file",
+   "bytes": 19775,
+   "files": 1,
+   "mtime": "2026-11-19 10:28:34"
+  },
+  {
+   "name": "r2",
+   "kind": "dir",
+   "bytes": 6594781,
+   "files": 128,
+   "mtime": "2026-11-12 11:51:48"
+  },
+  {
+   "name": "r4-probe.mjs",
+   "kind": "file",
+   "bytes": 3794,
+   "files": 1,
+   "mtime": "2026-11-19 00:17:12"
+  },
+  {
+   "name": "r4-probe2.mjs",
+   "kind": "file",
+   "bytes": 2554,
+   "files": 1,
+   "mtime": "2026-11-19 00:18:00"
+  },
+  {
+   "name": "r4-probe3.mjs",
+   "kind": "file",
+   "bytes": 1966,
+   "files": 1,
+   "mtime": "2026-11-19 00:18:39"
+  },
+  {
+   "name": "r7-baseline-r6.log",
+   "kind": "file",
+   "bytes": 3029,
+   "files": 1,
+   "mtime": "2026-11-19 02:27:57"
+  },
+  {
+   "name": "r7-final-a.log",
+   "kind": "file",
+   "bytes": 4962,
+   "files": 1,
+   "mtime": "2026-11-17 21:02:29"
+  },
+  {
+   "name": "r7-final-b.log",
+   "kind": "file",
+   "bytes": 4962,
+   "files": 1,
+   "mtime": "2026-11-17 21:02:41"
+  },
+  {
+   "name": "r7-run2.log",
+   "kind": "file",
+   "bytes": 4962,
+   "files": 1,
+   "mtime": "2026-11-17 21:00:17"
+  },
+  {
+   "name": "r7-run3.log",
+   "kind": "file",
+   "bytes": 4962,
+   "files": 1,
+   "mtime": "2026-11-17 21:00:48"
+  },
+  {
+   "name": "r9-test.log",
+   "kind": "file",
+   "bytes": 83181,
+   "files": 1,
+   "mtime": "2026-11-19 05:04:27"
+  },
+  {
+   "name": "r9-ui.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-19 05:04:45"
+  },
+  {
+   "name": "read-fake-packages.mjs",
+   "kind": "file",
+   "bytes": 321,
+   "files": 1,
+   "mtime": "2026-11-11 17:26:49"
+  },
+  {
+   "name": "real-direction-smoke.mjs",
+   "kind": "file",
+   "bytes": 1000,
+   "files": 1,
+   "mtime": "2026-11-20 13:15:24"
+  },
+  {
+   "name": "real-dryrun.log",
+   "kind": "file",
+   "bytes": 7854,
+   "files": 1,
+   "mtime": "2026-11-11 17:09:08"
+  },
+  {
+   "name": "real-library-after.txt",
+   "kind": "file",
+   "bytes": 1575652,
+   "files": 1,
+   "mtime": "2026-11-10 17:01:14"
+  },
+  {
+   "name": "real-library-baseline.txt",
+   "kind": "file",
+   "bytes": 1575652,
+   "files": 1,
+   "mtime": "2026-11-10 16:40:00"
+  },
+  {
+   "name": "real-probe",
+   "kind": "dir",
+   "bytes": 669,
+   "files": 1,
+   "mtime": "2026-11-12 10:55:15"
+  },
+  {
+   "name": "refine-dry.mjs",
+   "kind": "file",
+   "bytes": 2708,
+   "files": 1,
+   "mtime": "2026-11-19 16:34:52"
+  },
+  {
+   "name": "refine-dry2.mjs",
+   "kind": "file",
+   "bytes": 654,
+   "files": 1,
+   "mtime": "2026-11-19 16:39:57"
+  },
+  {
+   "name": "refine-families-test.log",
+   "kind": "file",
+   "bytes": 1137,
+   "files": 1,
+   "mtime": "2026-11-19 16:58:45"
+  },
+  {
+   "name": "render-mock-overview.mjs",
+   "kind": "file",
+   "bytes": 6071,
+   "files": 1,
+   "mtime": "2026-11-12 21:13:35"
+  },
+  {
+   "name": "repro-delete.mjs",
+   "kind": "file",
+   "bytes": 1817,
+   "files": 1,
+   "mtime": "2026-11-18 23:19:00"
+  },
+  {
+   "name": "repro-merge.mjs",
+   "kind": "file",
+   "bytes": 1546,
+   "files": 1,
+   "mtime": "2026-11-18 23:19:07"
+  },
+  {
+   "name": "repro-r3.mjs",
+   "kind": "file",
+   "bytes": 978,
+   "files": 1,
+   "mtime": "2026-11-18 13:04:10"
+  },
+  {
+   "name": "residual-20261128.mjs",
+   "kind": "file",
+   "bytes": 878,
+   "files": 1,
+   "mtime": "2026-11-28 11:58:22"
+  },
+  {
+   "name": "run-all-tests.cjs",
+   "kind": "file",
+   "bytes": 606,
+   "files": 1,
+   "mtime": "2026-11-20 12:17:09"
+  },
+  {
+   "name": "scan-asar.mjs",
+   "kind": "file",
+   "bytes": 435,
+   "files": 1,
+   "mtime": "2026-11-10 17:11:29"
+  },
+  {
+   "name": "scan-object-tags.mjs",
+   "kind": "file",
+   "bytes": 1322,
+   "files": 1,
+   "mtime": "2026-11-20 10:22:04"
+  },
+  {
+   "name": "scan2.mjs",
+   "kind": "file",
+   "bytes": 1048,
+   "files": 1,
+   "mtime": "2026-11-20 10:25:28"
+  },
+  {
+   "name": "scan3.mjs",
+   "kind": "file",
+   "bytes": 448,
+   "files": 1,
+   "mtime": "2026-11-20 10:25:36"
+  },
+  {
+   "name": "scenario-020.mjs",
+   "kind": "file",
+   "bytes": 2318,
+   "files": 1,
+   "mtime": "2026-11-15 14:31:29"
+  },
+  {
+   "name": "scenario-020a.mjs",
+   "kind": "file",
+   "bytes": 1726,
+   "files": 1,
+   "mtime": "2026-11-15 14:31:36"
+  },
+  {
+   "name": "scenario-out.json",
+   "kind": "file",
+   "bytes": 10365,
+   "files": 1,
+   "mtime": "2026-11-15 14:31:42"
+  },
+  {
+   "name": "scenario-review.json",
+   "kind": "file",
+   "bytes": 11039,
+   "files": 1,
+   "mtime": "2026-11-15 14:31:52"
+  },
+  {
+   "name": "scenario-review.mjs",
+   "kind": "file",
+   "bytes": 1795,
+   "files": 1,
+   "mtime": "2026-11-15 14:31:51"
+  },
+  {
+   "name": "schema.txt",
+   "kind": "file",
+   "bytes": 8644,
+   "files": 1,
+   "mtime": "2026-11-15 14:28:18"
+  },
+  {
+   "name": "seed-directions.mjs",
+   "kind": "file",
+   "bytes": 3354,
+   "files": 1,
+   "mtime": "2026-11-20 12:29:09"
+  },
+  {
+   "name": "selftest-verbose.log",
+   "kind": "file",
+   "bytes": 48505,
+   "files": 1,
+   "mtime": "2026-11-11 17:08:18"
+  },
+  {
+   "name": "session-skill-draft.patch",
+   "kind": "file",
+   "bytes": 12880,
+   "files": 1,
+   "mtime": "2026-11-16 13:09:23"
+  },
+  {
+   "name": "settings-audit.mjs",
+   "kind": "file",
+   "bytes": 16036,
+   "files": 1,
+   "mtime": "2026-11-10 00:02:29"
+  },
+  {
+   "name": "smoke-write.mjs",
+   "kind": "file",
+   "bytes": 1275,
+   "files": 1,
+   "mtime": "2026-11-19 10:21:23"
+  },
+  {
+   "name": "split-dry.mjs",
+   "kind": "file",
+   "bytes": 704,
+   "files": 1,
+   "mtime": "2026-11-19 12:02:23"
+  },
+  {
+   "name": "split-skills.mjs",
+   "kind": "file",
+   "bytes": 10421,
+   "files": 1,
+   "mtime": "2026-11-21 17:34:16"
+  },
+  {
+   "name": "split-stats.mjs",
+   "kind": "file",
+   "bytes": 590,
+   "files": 1,
+   "mtime": "2026-11-19 13:02:11"
+  },
+  {
+   "name": "split-test.log",
+   "kind": "file",
+   "bytes": 16355,
+   "files": 1,
+   "mtime": "2026-11-19 12:10:05"
+  },
+  {
+   "name": "split-ui.log",
+   "kind": "file",
+   "bytes": 10659,
+   "files": 1,
+   "mtime": "2026-11-19 12:10:25"
+  },
+  {
+   "name": "stat-skill-hit.mjs",
+   "kind": "file",
+   "bytes": 3460,
+   "files": 1,
+   "mtime": "2026-11-19 22:28:54"
+  },
+  {
+   "name": "store-before.js",
+   "kind": "file",
+   "bytes": 155082,
+   "files": 1,
+   "mtime": "2026-11-17 22:16:09"
+  },
+  {
+   "name": "suite-tree-fake",
+   "kind": "dir",
+   "bytes": 61266,
+   "files": 427,
+   "mtime": "2026-11-11 17:08:55"
+  },
+  {
+   "name": "suite-tree-selftest.mjs",
+   "kind": "file",
+   "bytes": 17611,
+   "files": 1,
+   "mtime": "2026-11-11 17:07:56"
+  },
+  {
+   "name": "t1-pin2",
+   "kind": "dir",
+   "bytes": 2010937,
+   "files": 143,
+   "mtime": "2026-11-12 15:47:37"
+  },
+  {
+   "name": "t1-pin2.tar",
+   "kind": "file",
+   "bytes": 2129920,
+   "files": 1,
+   "mtime": "2026-11-12 15:43:06"
+  },
+  {
+   "name": "t1.mjs",
+   "kind": "file",
+   "bytes": 268,
+   "files": 1,
+   "mtime": "2026-11-20 10:23:51"
+  },
+  {
+   "name": "t10.log",
+   "kind": "file",
+   "bytes": 28161,
+   "files": 1,
+   "mtime": "2026-11-19 12:21:17"
+  },
+  {
+   "name": "t11.log",
+   "kind": "file",
+   "bytes": 34108,
+   "files": 1,
+   "mtime": "2026-11-19 12:24:08"
+  },
+  {
+   "name": "t12.log",
+   "kind": "file",
+   "bytes": 73967,
+   "files": 1,
+   "mtime": "2026-11-19 12:28:38"
+  },
+  {
+   "name": "t13.log",
+   "kind": "file",
+   "bytes": 73973,
+   "files": 1,
+   "mtime": "2026-11-19 12:33:12"
+  },
+  {
+   "name": "t14.log",
+   "kind": "file",
+   "bytes": 75618,
+   "files": 1,
+   "mtime": "2026-11-19 12:37:37"
+  },
+  {
+   "name": "t15.log",
+   "kind": "file",
+   "bytes": 77304,
+   "files": 1,
+   "mtime": "2026-11-19 12:42:15"
+  },
+  {
+   "name": "t16.log",
+   "kind": "file",
+   "bytes": 78392,
+   "files": 1,
+   "mtime": "2026-11-19 12:47:11"
+  },
+  {
+   "name": "t17.log",
+   "kind": "file",
+   "bytes": 82377,
+   "files": 1,
+   "mtime": "2026-11-19 12:51:50"
+  },
+  {
+   "name": "t18.log",
+   "kind": "file",
+   "bytes": 81525,
+   "files": 1,
+   "mtime": "2026-11-19 12:56:45"
+  },
+  {
+   "name": "t19.log",
+   "kind": "file",
+   "bytes": 84100,
+   "files": 1,
+   "mtime": "2026-11-19 13:01:40"
+  },
+  {
+   "name": "t2.log",
+   "kind": "file",
+   "bytes": 16355,
+   "files": 1,
+   "mtime": "2026-11-19 12:11:02"
+  },
+  {
+   "name": "t2.mjs",
+   "kind": "file",
+   "bytes": 693,
+   "files": 1,
+   "mtime": "2026-11-20 10:24:06"
+  },
+  {
+   "name": "t20.log",
+   "kind": "file",
+   "bytes": 84103,
+   "files": 1,
+   "mtime": "2026-11-19 13:07:03"
+  },
+  {
+   "name": "t21.log",
+   "kind": "file",
+   "bytes": 84405,
+   "files": 1,
+   "mtime": "2026-11-19 13:14:34"
+  },
+  {
+   "name": "t22.log",
+   "kind": "file",
+   "bytes": 84406,
+   "files": 1,
+   "mtime": "2026-11-19 13:20:02"
+  },
+  {
+   "name": "t23.log",
+   "kind": "file",
+   "bytes": 84104,
+   "files": 1,
+   "mtime": "2026-11-19 13:25:20"
+  },
+  {
+   "name": "t3.log",
+   "kind": "file",
+   "bytes": 23965,
+   "files": 1,
+   "mtime": "2026-11-19 12:12:36"
+  },
+  {
+   "name": "t3.mjs",
+   "kind": "file",
+   "bytes": 569,
+   "files": 1,
+   "mtime": "2026-11-20 10:24:45"
+  },
+  {
+   "name": "t4.log",
+   "kind": "file",
+   "bytes": 23956,
+   "files": 1,
+   "mtime": "2026-11-19 12:13:48"
+  },
+  {
+   "name": "t4.mjs",
+   "kind": "file",
+   "bytes": 706,
+   "files": 1,
+   "mtime": "2026-11-20 10:25:14"
+  },
+  {
+   "name": "t5.log",
+   "kind": "file",
+   "bytes": 25270,
+   "files": 1,
+   "mtime": "2026-11-19 12:15:46"
+  },
+  {
+   "name": "t5.mjs",
+   "kind": "file",
+   "bytes": 492,
+   "files": 1,
+   "mtime": "2026-11-20 10:26:02"
+  },
+  {
+   "name": "t6.log",
+   "kind": "file",
+   "bytes": 24793,
+   "files": 1,
+   "mtime": "2026-11-19 12:17:12"
+  },
+  {
+   "name": "t7.log",
+   "kind": "file",
+   "bytes": 27255,
+   "files": 1,
+   "mtime": "2026-11-19 12:18:03"
+  },
+  {
+   "name": "t8.log",
+   "kind": "file",
+   "bytes": 26907,
+   "files": 1,
+   "mtime": "2026-11-19 12:19:25"
+  },
+  {
+   "name": "t9.log",
+   "kind": "file",
+   "bytes": 6777,
+   "files": 1,
+   "mtime": "2026-11-19 12:20:03"
+  },
+  {
+   "name": "t_bad.src.txt",
+   "kind": "file",
+   "bytes": 28,
+   "files": 1,
+   "mtime": "2026-11-10 17:50:22"
+  },
+  {
+   "name": "t_comma.src.txt",
+   "kind": "file",
+   "bytes": 101,
+   "files": 1,
+   "mtime": "2026-11-10 17:49:12"
+  },
+  {
+   "name": "t_space.src.txt",
+   "kind": "file",
+   "bytes": 101,
+   "files": 1,
+   "mtime": "2026-11-10 17:49:12"
+  },
+  {
+   "name": "tag-registry-before-seed.json",
+   "kind": "file",
+   "bytes": 12359,
+   "files": 1,
+   "mtime": "2026-11-20 12:08:43"
+  },
+  {
+   "name": "targeted-005224.log",
+   "kind": "file",
+   "bytes": 2313,
+   "files": 1,
+   "mtime": "2026-11-17 00:53:36"
+  },
+  {
+   "name": "task2-family-name.log",
+   "kind": "file",
+   "bytes": 1751,
+   "files": 1,
+   "mtime": "2026-11-19 16:58:51"
+  },
+  {
+   "name": "task2-family-store.log",
+   "kind": "file",
+   "bytes": 620,
+   "files": 1,
+   "mtime": "2026-11-19 16:59:02"
+  },
+  {
+   "name": "task2-family-tools.log",
+   "kind": "file",
+   "bytes": 467,
+   "files": 1,
+   "mtime": "2026-11-19 16:59:01"
+  },
+  {
+   "name": "task2-flat-layout.log",
+   "kind": "file",
+   "bytes": 458,
+   "files": 1,
+   "mtime": "2026-11-19 16:59:01"
+  },
+  {
+   "name": "task2-record-gate.log",
+   "kind": "file",
+   "bytes": 825,
+   "files": 1,
+   "mtime": "2026-11-19 16:59:05"
+  },
+  {
+   "name": "task2-tools.log",
+   "kind": "file",
+   "bytes": 402,
+   "files": 1,
+   "mtime": "2026-11-19 16:59:07"
+  },
+  {
+   "name": "test-0240.log",
+   "kind": "file",
+   "bytes": 82801,
+   "files": 1,
+   "mtime": "2026-11-18 01:34:53"
+  },
+  {
+   "name": "test-0241.log",
+   "kind": "file",
+   "bytes": 83073,
+   "files": 1,
+   "mtime": "2026-11-18 09:35:16"
+  },
+  {
+   "name": "test-0250-v2.log",
+   "kind": "file",
+   "bytes": 83185,
+   "files": 1,
+   "mtime": "2026-11-18 13:34:18"
+  },
+  {
+   "name": "test-0250.log",
+   "kind": "file",
+   "bytes": 82824,
+   "files": 1,
+   "mtime": "2026-11-18 13:27:04"
+  },
+  {
+   "name": "test-apply-copy.mjs",
+   "kind": "file",
+   "bytes": 1603,
+   "files": 1,
+   "mtime": "2026-11-20 11:00:36"
+  },
+  {
+   "name": "test-flat.mjs",
+   "kind": "file",
+   "bytes": 517,
+   "files": 1,
+   "mtime": "2026-11-19 14:17:46"
+  },
+  {
+   "name": "test-flat2.mjs",
+   "kind": "file",
+   "bytes": 476,
+   "files": 1,
+   "mtime": "2026-11-19 14:17:51"
+  },
+  {
+   "name": "test.log",
+   "kind": "file",
+   "bytes": 35776,
+   "files": 1,
+   "mtime": "2026-11-10 10:45:30"
+  },
+  {
+   "name": "test10.log",
+   "kind": "file",
+   "bytes": 29686,
+   "files": 1,
+   "mtime": "2026-11-10 13:38:29"
+  },
+  {
+   "name": "test11.log",
+   "kind": "file",
+   "bytes": 30064,
+   "files": 1,
+   "mtime": "2026-11-10 13:39:45"
+  },
+  {
+   "name": "test12.log",
+   "kind": "file",
+   "bytes": 37871,
+   "files": 1,
+   "mtime": "2026-11-10 13:41:09"
+  },
+  {
+   "name": "test13.log",
+   "kind": "file",
+   "bytes": 38195,
+   "files": 1,
+   "mtime": "2026-11-10 14:17:17"
+  },
+  {
+   "name": "test14.log",
+   "kind": "file",
+   "bytes": 36202,
+   "files": 1,
+   "mtime": "2026-11-10 14:29:51"
+  },
+  {
+   "name": "test15.log",
+   "kind": "file",
+   "bytes": 38488,
+   "files": 1,
+   "mtime": "2026-11-10 14:47:26"
+  },
+  {
+   "name": "test16.log",
+   "kind": "file",
+   "bytes": 38708,
+   "files": 1,
+   "mtime": "2026-11-10 14:53:30"
+  },
+  {
+   "name": "test17.log",
+   "kind": "file",
+   "bytes": 38836,
+   "files": 1,
+   "mtime": "2026-11-10 15:08:22"
+  },
+  {
+   "name": "test18.log",
+   "kind": "file",
+   "bytes": 38835,
+   "files": 1,
+   "mtime": "2026-11-10 15:18:20"
+  },
+  {
+   "name": "test19.log",
+   "kind": "file",
+   "bytes": 39056,
+   "files": 1,
+   "mtime": "2026-11-10 15:33:52"
+  },
+  {
+   "name": "test2.log",
+   "kind": "file",
+   "bytes": 35776,
+   "files": 1,
+   "mtime": "2026-11-10 10:48:42"
+  },
+  {
+   "name": "test20.log",
+   "kind": "file",
+   "bytes": 39095,
+   "files": 1,
+   "mtime": "2026-11-10 17:55:32"
+  },
+  {
+   "name": "test21.log",
+   "kind": "file",
+   "bytes": 39068,
+   "files": 1,
+   "mtime": "2026-11-10 15:49:10"
+  },
+  {
+   "name": "test22.log",
+   "kind": "file",
+   "bytes": 39068,
+   "files": 1,
+   "mtime": "2026-11-10 15:57:38"
+  },
+  {
+   "name": "test23.log",
+   "kind": "file",
+   "bytes": 39068,
+   "files": 1,
+   "mtime": "2026-11-10 16:01:11"
+  },
+  {
+   "name": "test24.log",
+   "kind": "file",
+   "bytes": 39067,
+   "files": 1,
+   "mtime": "2026-11-10 16:07:50"
+  },
+  {
+   "name": "test25.log",
+   "kind": "file",
+   "bytes": 39068,
+   "files": 1,
+   "mtime": "2026-11-10 16:28:15"
+  },
+  {
+   "name": "test26.log",
+   "kind": "file",
+   "bytes": 39066,
+   "files": 1,
+   "mtime": "2026-11-10 16:49:11"
+  },
+  {
+   "name": "test27.log",
+   "kind": "file",
+   "bytes": 39068,
+   "files": 1,
+   "mtime": "2026-11-10 16:53:33"
+  },
+  {
+   "name": "test28.log",
+   "kind": "file",
+   "bytes": 39068,
+   "files": 1,
+   "mtime": "2026-11-10 16:59:46"
+  },
+  {
+   "name": "test29.log",
+   "kind": "file",
+   "bytes": 39067,
+   "files": 1,
+   "mtime": "2026-11-10 17:13:59"
+  },
+  {
+   "name": "test3.log",
+   "kind": "file",
+   "bytes": 35842,
+   "files": 1,
+   "mtime": "2026-11-10 10:56:57"
+  },
+  {
+   "name": "test30.log",
+   "kind": "file",
+   "bytes": 39068,
+   "files": 1,
+   "mtime": "2026-11-10 17:17:39"
+  },
+  {
+   "name": "test31.log",
+   "kind": "file",
+   "bytes": 23525,
+   "files": 1,
+   "mtime": "2026-11-10 17:37:28"
+  },
+  {
+   "name": "test32.log",
+   "kind": "file",
+   "bytes": 25808,
+   "files": 1,
+   "mtime": "2026-11-10 17:40:01"
+  },
+  {
+   "name": "test33.log",
+   "kind": "file",
+   "bytes": 39095,
+   "files": 1,
+   "mtime": "2026-11-10 17:43:16"
+  },
+  {
+   "name": "test34.log",
+   "kind": "file",
+   "bytes": 39095,
+   "files": 1,
+   "mtime": "2026-11-10 17:57:26"
+  },
+  {
+   "name": "test35.log",
+   "kind": "file",
+   "bytes": 39095,
+   "files": 1,
+   "mtime": "2026-11-10 18:00:31"
+  },
+  {
+   "name": "test36.log",
+   "kind": "file",
+   "bytes": 39154,
+   "files": 1,
+   "mtime": "2026-11-10 18:03:22"
+  },
+  {
+   "name": "test37.log",
+   "kind": "file",
+   "bytes": 39241,
+   "files": 1,
+   "mtime": "2026-11-11 14:13:38"
+  },
+  {
+   "name": "test38.log",
+   "kind": "file",
+   "bytes": 39307,
+   "files": 1,
+   "mtime": "2026-11-11 14:16:44"
+  },
+  {
+   "name": "test39.log",
+   "kind": "file",
+   "bytes": 39240,
+   "files": 1,
+   "mtime": "2026-11-11 14:19:20"
+  },
+  {
+   "name": "test4.log",
+   "kind": "file",
+   "bytes": 35907,
+   "files": 1,
+   "mtime": "2026-11-10 11:04:06"
+  },
+  {
+   "name": "test40.log",
+   "kind": "file",
+   "bytes": 39242,
+   "files": 1,
+   "mtime": "2026-11-11 14:33:16"
+  },
+  {
+   "name": "test41.log",
+   "kind": "file",
+   "bytes": 39339,
+   "files": 1,
+   "mtime": "2026-11-11 15:41:45"
+  },
+  {
+   "name": "test42.log",
+   "kind": "file",
+   "bytes": 39334,
+   "files": 1,
+   "mtime": "2026-11-11 15:51:16"
+  },
+  {
+   "name": "test43.log",
+   "kind": "file",
+   "bytes": 39334,
+   "files": 1,
+   "mtime": "2026-11-11 16:20:43"
+  },
+  {
+   "name": "test5.log",
+   "kind": "file",
+   "bytes": 36120,
+   "files": 1,
+   "mtime": "2026-11-10 11:20:19"
+  },
+  {
+   "name": "test6.log",
+   "kind": "file",
+   "bytes": 36193,
+   "files": 1,
+   "mtime": "2026-11-10 11:27:50"
+  },
+  {
+   "name": "test7.log",
+   "kind": "file",
+   "bytes": 36193,
+   "files": 1,
+   "mtime": "2026-11-10 11:30:26"
+  },
+  {
+   "name": "test8.log",
+   "kind": "file",
+   "bytes": 36192,
+   "files": 1,
+   "mtime": "2026-11-10 11:43:53"
+  },
+  {
+   "name": "test9.log",
+   "kind": "file",
+   "bytes": 37792,
+   "files": 1,
+   "mtime": "2026-11-10 13:30:20"
+  },
+  {
+   "name": "testlogs",
+   "kind": "dir",
+   "bytes": 9838,
+   "files": 12,
+   "mtime": "2026-11-21 17:39:10"
+  },
+  {
+   "name": "testui-0241.log",
+   "kind": "file",
+   "bytes": 19382,
+   "files": 1,
+   "mtime": "2026-11-18 09:35:49"
+  },
+  {
+   "name": "testui-0250-v2.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 13:34:35"
+  },
+  {
+   "name": "testui-0250.log",
+   "kind": "file",
+   "bytes": 19450,
+   "files": 1,
+   "mtime": "2026-11-18 13:27:41"
+  },
+  {
+   "name": "typeid-dist.mjs",
+   "kind": "file",
+   "bytes": 245,
+   "files": 1,
+   "mtime": "2026-11-20 11:05:25"
+  },
+  {
+   "name": "u10.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 12:21:40"
+  },
+  {
+   "name": "u12.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 12:29:01"
+  },
+  {
+   "name": "u19.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 13:02:03"
+  },
+  {
+   "name": "u2.log",
+   "kind": "file",
+   "bytes": 10778,
+   "files": 1,
+   "mtime": "2026-11-19 12:11:21"
+  },
+  {
+   "name": "u20.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 13:07:27"
+  },
+  {
+   "name": "u21.log",
+   "kind": "file",
+   "bytes": 20238,
+   "files": 1,
+   "mtime": "2026-11-19 13:15:01"
+  },
+  {
+   "name": "u22.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 13:20:24"
+  },
+  {
+   "name": "u23.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 13:25:44"
+  },
+  {
+   "name": "u3.log",
+   "kind": "file",
+   "bytes": 10763,
+   "files": 1,
+   "mtime": "2026-11-19 12:12:56"
+  },
+  {
+   "name": "u4.log",
+   "kind": "file",
+   "bytes": 10763,
+   "files": 1,
+   "mtime": "2026-11-19 12:14:10"
+  },
+  {
+   "name": "u5.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 12:16:08"
+  },
+  {
+   "name": "u7.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 12:18:25"
+  },
+  {
+   "name": "u9.log",
+   "kind": "file",
+   "bytes": 11097,
+   "files": 1,
+   "mtime": "2026-11-19 12:20:18"
+  },
+  {
+   "name": "ui-adapt-test.log",
+   "kind": "file",
+   "bytes": 11966,
+   "files": 1,
+   "mtime": "2026-11-19 10:43:07"
+  },
+  {
+   "name": "ui-adapt-test2.log",
+   "kind": "file",
+   "bytes": 11987,
+   "files": 1,
+   "mtime": "2026-11-19 10:43:44"
+  },
+  {
+   "name": "ui-adapt-test3.log",
+   "kind": "file",
+   "bytes": 11987,
+   "files": 1,
+   "mtime": "2026-11-19 10:46:34"
+  },
+  {
+   "name": "ui-adapt-test4.log",
+   "kind": "file",
+   "bytes": 19796,
+   "files": 1,
+   "mtime": "2026-11-19 10:47:13"
+  },
+  {
+   "name": "ui-familyfilter.log",
+   "kind": "file",
+   "bytes": 9550,
+   "files": 1,
+   "mtime": "2026-11-19 11:11:53"
+  },
+  {
+   "name": "ui-familyfilter2.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 11:17:08"
+  },
+  {
+   "name": "ui-final.log",
+   "kind": "file",
+   "bytes": 19796,
+   "files": 1,
+   "mtime": "2026-11-19 11:01:44"
+  },
+  {
+   "name": "ui-final2.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 11:08:46"
+  },
+  {
+   "name": "ui-native.log",
+   "kind": "file",
+   "bytes": 19796,
+   "files": 1,
+   "mtime": "2026-11-19 10:47:56"
+  },
+  {
+   "name": "ui-native2.log",
+   "kind": "file",
+   "bytes": 19796,
+   "files": 1,
+   "mtime": "2026-11-19 10:48:39"
+  },
+  {
+   "name": "ui-urlab.log",
+   "kind": "file",
+   "bytes": 12977,
+   "files": 1,
+   "mtime": "2026-11-19 11:35:27"
+  },
+  {
+   "name": "ui-urlab2.log",
+   "kind": "file",
+   "bytes": 19844,
+   "files": 1,
+   "mtime": "2026-11-19 11:36:09"
+  },
+  {
+   "name": "verify-content-20261128.mjs",
+   "kind": "file",
+   "bytes": 1075,
+   "files": 1,
+   "mtime": "2026-11-28 11:57:27"
+  },
+  {
+   "name": "write-032-plan.mjs",
+   "kind": "file",
+   "bytes": 3814,
+   "files": 1,
+   "mtime": "2026-11-19 11:52:38"
+  },
+  {
+   "name": "write-033-plan.mjs",
+   "kind": "file",
+   "bytes": 5148,
+   "files": 1,
+   "mtime": "2026-11-19 14:03:42"
+  },
+  {
+   "name": "write-034-plan.mjs",
+   "kind": "file",
+   "bytes": 3114,
+   "files": 1,
+   "mtime": "2026-11-19 16:34:42"
+  },
+  {
+   "name": "wt-045",
+   "kind": "dir",
+   "bytes": 11139008,
+   "files": 376,
+   "mtime": "2026-11-27 20:09:39"
+  },
+  {
+   "name": "备份",
+   "kind": "dir",
+   "bytes": 172636609,
+   "files": 29205,
+   "mtime": "2026-11-19 12:04:44"
+  }
+ ],
+ "deleted": {
+  "top_entries": 0,
+  "files": 0,
+  "bytes": 0
+ },
+ "root": [],
+ "failures": []
+}
