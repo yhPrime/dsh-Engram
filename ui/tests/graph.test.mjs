@@ -248,5 +248,15 @@ check('关系图设置可隐藏同标签连线', () => {
   assert.ok(client.includes('隐藏同标签连线'), '设置里没有按钮')
 })
 
+check('0.47 性能：渐变缓存不清表 / 1px 半径桶 / 暗角预渲染 / 颜色记忆化', () => {
+  assert.equal(client.includes('radialCache.size >= 256) radialCache.clear()'), false, '渐变缓存还在整表清空')
+  assert.ok(client.includes('const RADIAL_CACHE_LIMIT = 2048'), '没有放宽渐变缓存上限')
+  assert.equal(client.includes('Math.round(screenRadius * 2) / 2'), false, '半径桶还是 0.5px')
+  assert.ok(client.includes('${Math.round(screenRadius)}`'), '半径桶不是 1px')
+  assert.ok(client.includes('const vignetteFor = (w, h, dark) =>'), '暗角没有预渲染')
+  assert.ok(client.includes('ctx.drawImage(vignetteSurface, 0, 0, width, height)'), '暗角没有 drawImage 回放')
+  assert.ok(client.includes('const memoColor = (key, build) =>'), '颜色换算没有记忆化')
+})
+
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exitCode = failed > 0 ? 1 : 0
