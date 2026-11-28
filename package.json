@@ -80,7 +80,8 @@
     "release": "node tools/build-release.mjs",
     "build:client": "node tools/build-client.mjs",
     "bench:graph": "node tools/framebench/compare.mjs",
-    "bench:graph:ops": "node tools/framebench/opdiff.mjs"
+    "bench:graph:ops": "node tools/framebench/opdiff.mjs",
+    "bench:graph:pixels": "node tools/framebench/pixel-diff.mjs"
   },
   "engines": {
     "node": ">=22"

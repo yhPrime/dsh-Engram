@@ -5286,7 +5286,7 @@ window.__ModuleLoader__.load({
                 // 浅色主题上也不会叠出一片脏兮兮的暗晕。
                 ctx.save()
                 ctx.globalCompositeOperation = 'lighter'
-                const haloKey = `halo|${haloColor}|${palette.dark ? 1 : 0}|${Math.round(screenRadius)}`
+                const haloKey = `halo|${haloColor}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
                 const halo = cachedRadial(haloKey, screenRadius * 0.34, haloRadius, [
                   [0, withAlpha(haloColor, 0.3)],
                   [0.42, withAlpha(haloColor, 0.1)],
@@ -5302,7 +5302,7 @@ window.__ModuleLoader__.load({
               }
               // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
               if (node.kind === 'root') {
-                const coronaKey = `corona|${sun.hot}|${sun.glow}|${Math.round(screenRadius)}`
+                const coronaKey = `corona|${sun.hot}|${sun.glow}|${Math.round(screenRadius * 2) / 2}`
                 const corona = cachedRadial(coronaKey, screenRadius * 0.2, screenRadius * 4.6, [
                   [0, withAlpha(sun.hot, 0.36)],
                   [0.42, withAlpha(sun.glow, 0.16)],
@@ -5333,7 +5333,7 @@ window.__ModuleLoader__.load({
                   glow: true,
                 })
                 if (node.kind === 'root') {
-                  const starKey = `star|${sun.hot}|${Math.round(screenRadius)}`
+                  const starKey = `star|${sun.hot}|${Math.round(screenRadius * 2) / 2}`
                   const starCore = cachedRadial(starKey, 0, screenRadius * 1.1, [
                     [0, 'rgba(255, 255, 255, 1)'],
                     [0.35, withAlpha(sun.hot, Math.min(1, 0.75 * STAR_CORE_BOOST))],
@@ -5362,7 +5362,7 @@ window.__ModuleLoader__.load({
                 ctx.restore()
                 return
               }
-              const coreKey = `core|${color}|${hot}|${palette.dark ? 1 : 0}|${Math.round(screenRadius)}`
+              const coreKey = `core|${color}|${hot}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
               const core = cachedRadial(coreKey, 0, Math.max(0.6, screenRadius), [
                 [0, withAlpha(hot, 0.98)],
                 [0.5, withAlpha(color, 0.96)],

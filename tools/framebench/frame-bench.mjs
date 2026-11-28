@@ -230,6 +230,35 @@ function makeFastCtx() {
   return ctx
 }
 
+/** 真 Skia 画布注入：给假 canvas 元素接一块 @napi-rs/canvas 的离屏画布，"width/height"
+ *  赋值同步到真画布，getContext 返回真 2D ctx。用于逐像素 diff（tools/framebench/pixel-diff.mjs）。 */
+function attachRealCanvas(element, module, created) {
+  const real = module.createCanvas(1, 1)
+  created.push(real)
+  let w = 1
+  let h = 1
+  Object.defineProperty(element, 'width', {
+    configurable: true,
+    get: () => w,
+    set: (value) => { w = Math.max(1, Math.round(Number(value) || 1)); real.width = w },
+  })
+  Object.defineProperty(element, 'height', {
+    configurable: true,
+    get: () => h,
+    set: (value) => { h = Math.max(1, Math.round(Number(value) || 1)); real.height = h },
+  })
+  const ctx = real.getContext('2d')
+  // 应用层把「离屏 surface」当 canvas 元素用（document.createElement('canvas')），drawImage 收到的是
+  // 假元素而不是真画布；这里把它换成 __realCanvas，其余参数原样透传给 Skia。
+  const drawImage = ctx.drawImage.bind(ctx)
+  ctx.drawImage = (image, ...args) => drawImage(image && image.__realCanvas ? image.__realCanvas : image, ...args)
+  element.getContext = () => ctx
+  element.toDataURL = () => 'data:image/png;base64,' + real.toBuffer('image/png').toString('base64')
+  element.transferControlToOffscreen = () => ({})
+  element.__realCanvas = real
+  return element
+}
+
 function makeElement(tag, counters) {
   const style = {}
   const element = {
@@ -285,11 +314,15 @@ function makeElement(tag, counters) {
     animate() { return { cancel() {}, finished: Promise.resolve() } },
   }
   if (String(tag).toLowerCase() === 'canvas') {
-    element.width = 0
-    element.height = 0
-    element.getContext = () => (counters.__instrument === false ? makeFastCtx() : makeCtx(counters))
-    element.toDataURL = () => 'data:image/png;base64,'
-    element.transferControlToOffscreen = () => ({})
+    if (counters.__realCanvasModule) {
+      attachRealCanvas(element, counters.__realCanvasModule, counters.__realCanvases)
+    } else {
+      element.width = 0
+      element.height = 0
+      element.getContext = () => (counters.__instrument === false ? makeFastCtx() : makeCtx(counters))
+      element.toDataURL = () => 'data:image/png;base64,'
+      element.transferControlToOffscreen = () => ({})
+    }
   }
   return element
 }
@@ -532,10 +565,25 @@ function attachRefs(element, counters) {
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-export async function runFrameBench({ clientPath, frames = FRAMES, warmup = WARMP, settings = {}, instrument = true, record = false }) {
+export async function runFrameBench({
+  clientPath,
+  frames = FRAMES,
+  warmup = WARMP,
+  settings = {},
+  instrument = true,
+  record = false,
+  // 真 Skia 画布（注入 @napi-rs/canvas 模块）：像素级 diff / 截图用，见 pixel-diff.mjs
+  realCanvas = null,
+  // 像素 diff 必须逐像素可复现：把 performance.now 钉在假时钟上，否则动画相位漂移
+  pinClock = false,
+}) {
   const source = fs.readFileSync(clientPath, 'utf8')
   const counters = makeCtxCounters()
   counters.__instrument = instrument
+  if (realCanvas) {
+    counters.__realCanvasModule = realCanvas
+    counters.__realCanvases = []
+  }
   if (record) {
     counters.__rec = []
     counters.__marks = []
@@ -545,10 +593,11 @@ export async function runFrameBench({ clientPath, frames = FRAMES, warmup = WARM
   const sandbox = createSandbox({ data, settings, counters, react })
   const rafQueue = new Map()
   let rafSeq = 0
-  const clock = { now: nodePerf.now() + 16 }
+  // 像素 diff 要求两次渲染的动画相位完全一致：pinClock 时用固定起点，否则用真实时间
+  const clock = { now: pinClock ? 1_000_000 : nodePerf.now() + 16 }
   // 画法 diff 要求逐像素可复现：record 模式下把 performance.now 也钉在假时钟上，
   // 否则挂载到开泵之间的真实耗时会让 store.t 起点漂几毫秒，画出来的位置差零点几像素。
-  if (record) sandbox.performance = { now: () => clock.now, timeOrigin: 0, mark() {}, measure() {}, getEntriesByName: () => [] }
+  if (record || pinClock) sandbox.performance = { now: () => clock.now, timeOrigin: 0, mark() {}, measure() {}, getEntriesByName: () => [] }
   sandbox.requestAnimationFrame = (cb) => { rafSeq += 1; rafQueue.set(rafSeq, cb); return rafSeq }
   sandbox.cancelAnimationFrame = (id) => { rafQueue.delete(id) }
 
@@ -675,6 +724,19 @@ export async function runFrameBench({ clientPath, frames = FRAMES, warmup = WARM
     opsPerFrame: perFrame,
     sliceMedians,
     record: record ? { ops: counters.__rec, marks: counters.__marks } : null,
+    // 真画布模式下按创建顺序给出每块离屏画布（0 通常是主画布，1 是暗角 surface）
+    canvases: realCanvas
+      ? counters.__realCanvases.map((canvas, index) => ({
+        index,
+        width: canvas.width,
+        height: canvas.height,
+        toPNG: () => canvas.toBuffer('image/png'),
+        pixels: () => {
+          const image = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+          return { data: image.data, width: canvas.width, height: canvas.height }
+        },
+      }))
+      : null,
   }
 }
 
