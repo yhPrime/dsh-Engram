@@ -35,6 +35,15 @@
 
 ## 当前发布
 
+- **v0.46.2（控制台缩放适配修复补丁：0.46.1 宽屏下 rail 与正文上下堆叠）** — 只改控制台外壳；0.46.1 的诊断与断点方案没错，错在把 rail 留在了内壳外面
+  - **0.46.1 引入的问题**：22e93dc 把 `.eng-app` 固定成 `column`，却让 `<aside class="eng-rail">` 与新增的 `.eng-body` 平级，成了两个 flex 子节点——宽屏下导航被压到左上角一条、下面直接接正文，导航后半截与「系统」组被裁掉
+  - **修法**：rail 移进 `.eng-body`，渲染树变成 `.eng-app > .eng-body > (aside.eng-rail + main.eng-main)`；`.eng-app` 只剩一个 flex 子节点（column 无害），两轨断点切 `.eng-body` 方向才真正等于「rail 与 main 换行」
+  - **回归**：`ui/tests/eng-tokens.test.mjs` 断言升级为嵌套契约——`.eng-body` 开标签后紧跟 `.eng-rail` 开标签，且 `.eng-body` 全源唯一；`npm run test:ui` **28/28**
+
+- **v0.46.1（控制台缩放适配修复：宿主压窄面板时布局塌陷）** — 只改控制台外壳，不改引擎、磁盘格式与工具 schema
+  - **根因**：`.eng-app` 同时是 flex 容器与容器查询容器，`@container (max-width:680px)` 只能改后代、改不了容器自身 `flex-direction`；唯一把外壳改竖排的是 `@media (max-width:860px)`（看窗口宽度）。面板被宿主压窄、窗口仍宽时，导航整条横排、`.eng-main` 被挤出容器，右侧整片空白
+  - **修法**：新增内壳 `.eng-body` 包住 rail + main，`.eng-app` 固定 `column`；容器查询与媒体查询两轨都切 `.eng-body` 方向，`.eng-rail` 断点规则不动
+  - **回归**：`ui/tests/eng-tokens.test.mjs` 新增源码断言（两轨都须出现 `.eng-body { flex-direction: column; }`、禁止改 `.eng-app` 方向）；`client.js` 重建且 `client-build` 字节契约通过；`npm test` **157/157**
 - **v0.46.0（召回公式定位校准：相似度主序、Â 次序；记录只记环境特有）** — 不改磁盘格式与检索底座，把「Â 到底在排序里占多少」说清并用度量定档
   - **检索档位显式**：新增 `retrievalMode` = auto / advantage / evidence / blend。auto 解析为 blend（`0.6×平均相似度 + 0.4×(Â×置信度)`，再 × 时效），advantage 才完全按 Â×置信度，evidence 按相似度×证据强度；不再靠候选集退化隐式切换。usage 与瘦身回执同时记 `mode` 与 `rankMode`
   - **critic 过滤未判定条**：`criticUnknownMode` 默认 `filter`，`outcome=unknown` 不再以 G=0 拉低 V̂、也不虚增 support；只有 unknown 的动作按「未验证」乐观排序并带 `attempted:true`，legacy 档可回退。只影响排序 critic，不改返回的候选集
@@ -672,12 +681,6 @@
 - v0.7.1：标准 DSH 插件单包（内核 0.33.3 / 外壳 0.7.1）
 - v0.7.0：首个标准发布（此前为 monorepo 开发布局）
 
-## 当前发布
-
-- **v0.46.1（控制台缩放适配修复：宿主压窄面板时布局塌陷）** — 只改控制台外壳，不改引擎、磁盘格式与工具 schema
-  - **根因**：`.eng-app` 同时是 flex 容器与容器查询容器，`@container (max-width:680px)` 只能改后代、改不了容器自身 `flex-direction`；唯一把外壳改竖排的是 `@media (max-width:860px)`（看窗口宽度）。面板被宿主压窄、窗口仍宽时，导航整条横排、`.eng-main` 被挤出容器，右侧整片空白
-  - **修法**：新增内壳 `.eng-body` 包住 rail + main，`.eng-app` 固定 `column`；容器查询与媒体查询两轨都切 `.eng-body` 方向，`.eng-rail` 断点规则不动
-  - **回归**：`ui/tests/eng-tokens.test.mjs` 新增源码断言（两轨都须出现 `.eng-body { flex-direction: column; }`、禁止改 `.eng-app` 方向）；`client.js` 重建且 `client-build` 字节契约通过；`npm test` **157/157**
 - **v0.37.0（技能索引导航 + 经验按族取 + object 面物理删除；含 0.36 全部改动）**
   - 技能从「排序找」改成「索引点」：`exp_recall({intent})` 不再返回技能（`matchSkill` 命中判定与 skill-trial 分支删除）；新增 `{group}` 按技能树顶层目录列名字（只给名字 + 一句话，不给正文），`{skill}` 点名取正文不变
   - 经验按族取：新增 `exp_recall({family})`，只读该族一个分片（`readFamilyByName`），族内 >8 条才走相似度排序、否则按最近使用倒序；不扫全库

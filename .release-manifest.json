@@ -1,11 +1,11 @@
 {
   "generator": "dsh-engram/tools/build-release.mjs",
-  "version": "0.46.1",
+  "version": "0.46.2",
   "files": {
     "LICENSE": "9c9f9a88566cc6f292ecae6ca60bd195ea57ebdc378b69ea1cfef4df224998ca",
-    "README.md": "cac2409ada106fb5d3b3f05e0c5b546bc6c38022b03aa94776f5845f3df7db49",
+    "README.md": "8f7a19c2afa7f333b74db250f0bf20546fcc10088e08ccbc486c82170bb1f643",
     "THIRD-PARTY-NOTICES.md": "85add8b15dc4ef420bd9a6183969bfe61cf07e3363d26f20f08714c3430ea2b9",
-    "client.js": "f2b91a14b0ab4ee699daa7ea93f7d7b934416e2b6af5a6e84775240d16f733f4",
+    "client.js": "3f1f63e7206bb83886c9a0da908a26614a5dd997795de27df1ac4689690cbf85",
     "cordis.patch.yml": "d4f584278ec7329d63e4a08cdf0289a9e97b918de905a1753cf800048d249748",
     "docs/images/console.svg": "b2067fcc669e7c0a574165389e3d4a53bba0db9f1a7e31a8d17f3cfac31a0b8a",
     "docs/images/graph.svg": "a69d9eec786e346dea097f77834c4c81389e916894a6aa989825a48bd8e0f93f",
@@ -56,7 +56,7 @@
     "kernel/tool-helpers.js": "35fc2613e28a7fe6af776151a1e7bda0c3d07143a802484ed07f700dca5970ca",
     "kernel/tool-schemas.js": "15477e053e0363a9c9c815c499ccac59c6dd1fcf71f61c3168db9f5dc8aa53d4",
     "kernel/tools.js": "c240363e3dd0a5c3cf2dced492db13232b36fd07d60f5a27eaedf004de8c874a",
-    "package.json": "a8c2dd4b30438c02e343e284449987f386c6404d1f319be0720def9e6ebced68",
+    "package.json": "828697fddc5d8039957c9c681fb603c004c9f54a10cfa4452a193722edd35ba9",
     "plugin.js": "f20fd447a1547f6fff5eaca510d7cbee722d9ebd73089ba34973b3a783e03662",
     "tools/flatten-types.mjs": "9f85cc81bc521e3725d0d11ae634265971353992500dc2e688d1706c25576b46",
     "tools/graph-perf-report.mjs": "11f260d4c34514680045789f45c0a007fcbd44a45d3bf66f30ece5442ee1df4f",
