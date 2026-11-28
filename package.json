@@ -78,7 +78,9 @@
     "test:blackbox": "node tools/tests/blackbox-0209.test.mjs",
     "audit": "node kernel/tools/audit.mjs",
     "release": "node tools/build-release.mjs",
-    "build:client": "node tools/build-client.mjs"
+    "build:client": "node tools/build-client.mjs",
+    "bench:graph": "node tools/framebench/compare.mjs",
+    "bench:graph:ops": "node tools/framebench/opdiff.mjs"
   },
   "engines": {
     "node": ">=22"
