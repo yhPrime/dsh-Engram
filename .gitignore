@@ -6,4 +6,5 @@ _tmp/
 .exp/
 .exp-lib/
 usage.jsonl
+.pnpm-store/
 备份/
