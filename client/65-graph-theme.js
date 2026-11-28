@@ -1,45 +1,62 @@
 /* module: 65-graph-theme */
+    /**
+     * 颜色换算缓存（0.47 性能：每帧几百次 withAlpha/lightenColor，正则解析一遍太浪费）。
+     * 纯函数结果按「源色 + 参数」记忆，颜色串来自调色板，键空间很小。
+     */
+    const colorMemo = new Map()
+    const memoColor = (key, build) => {
+      const hit = colorMemo.get(key)
+      if (hit !== undefined) return hit
+      const value = build()
+      if (colorMemo.size >= 512) colorMemo.clear()
+      colorMemo.set(key, value)
+      return value
+    }
     function lightenColor(color, amount = 0.55) {
       const text = String(color || '').trim()
-      let r = 0
-      let g = 0
-      let b = 0
-      let a = 1
-      const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
-      const rgb = text.match(/^rgba?\(([^)]+)\)$/i)
-      if (hex) {
-        const value = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
-        r = parseInt(value.slice(0, 2), 16)
-        g = parseInt(value.slice(2, 4), 16)
-        b = parseInt(value.slice(4, 6), 16)
-      } else if (rgb) {
-        const parts = rgb[1].split(/[\s,\/]+/).filter(Boolean)
-        r = Number(parts[0]) || 0
-        g = Number(parts[1]) || 0
-        b = Number(parts[2]) || 0
-        a = parts[3] === undefined ? 1 : Number(parts[3])
-      } else {
-        return color
-      }
-      const mix = (channel) => Math.round(channel + (255 - channel) * amount)
-      return `rgba(${mix(r)}, ${mix(g)}, ${mix(b)}, ${a})`
+      return memoColor('L|' + text + '|' + amount, () => {
+        let r = 0
+        let g = 0
+        let b = 0
+        let a = 1
+        const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+        const rgb = text.match(/^rgba?\(([^)]+)\)$/i)
+        if (hex) {
+          const value = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
+          r = parseInt(value.slice(0, 2), 16)
+          g = parseInt(value.slice(2, 4), 16)
+          b = parseInt(value.slice(4, 6), 16)
+        } else if (rgb) {
+          const parts = rgb[1].split(/[\s,\/]+/).filter(Boolean)
+          r = Number(parts[0]) || 0
+          g = Number(parts[1]) || 0
+          b = Number(parts[2]) || 0
+          a = parts[3] === undefined ? 1 : Number(parts[3])
+        } else {
+          return color
+        }
+        const mix = (channel) => Math.round(channel + (255 - channel) * amount)
+        return `rgba(${mix(r)}, ${mix(g)}, ${mix(b)}, ${a})`
+      })
     }
 
     /** 给任意颜色套一个 alpha（hex / rgb / rgba 都吃），用于「中心亮 → 边缘透明」的发光渐变。 */
     function withAlpha(color, alpha) {
       const text = String(color || '').trim()
       const value = Math.max(0, Math.min(1, Number.isFinite(alpha) ? alpha : 1))
-      const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/iu)
-      if (hex) {
-        const full = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
-        return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${value})`
-      }
-      const rgb = text.match(/^rgba?\(([^)]+)\)$/iu)
-      if (rgb) {
-        const parts = rgb[1].split(/[\s,\/]+/u).filter(Boolean)
-        return `rgba(${Math.round(Number(parts[0]) || 0)}, ${Math.round(Number(parts[1]) || 0)}, ${Math.round(Number(parts[2]) || 0)}, ${value})`
-      }
-      return `rgba(128, 128, 128, ${value})`
+      return memoColor('A|' + text + '|' + value, () => {
+        const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/iu)
+        if (hex) {
+          const full = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
+          return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${value})`
+        }
+        const rgb = text.match(/^rgba?\(([^)]+)\)$/iu)
+        if (rgb) {
+          const parts = rgb[1].split(/[\s,\/]+/u).filter(Boolean)
+          return `rgba(${Math.round(Number(parts[0]) || 0)}, ${Math.round(Number(parts[1]) || 0)}, ${Math.round(Number(parts[2]) || 0)}, ${value})`
+        }
+        return `rgba(128, 128, 128, ${value})`
+      })
     }
 
     /** 颜色 → {r,g,b}（hex / rgb / rgba）；解析不了返回 null。 */
