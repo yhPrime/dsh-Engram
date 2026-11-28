@@ -55,7 +55,9 @@ check('容器命名 + 内容宽度 token', () => {
 check('断点双轨都切内壳方向（容器查询改不了 .eng-app 自身）', () => {
   // 0.46.x 缩放修复：.eng-app 是查询容器，方向开关必须挂在内壳 .eng-body 上。
   assert.ok(source.includes('.eng-body { flex: 1 1 auto; display: flex; flex-direction: row;'), '缺 .eng-body 内壳横排规则')
-  assert.ok(source.includes("h('div', { className: 'eng-body' }"), '根节点没包 .eng-body')
+  // 嵌套契约：rail 与 main 必须同在 .eng-body 里——0.46.1 把它们放成兄弟，宽屏直接上下堆叠。
+  assert.ok(source.includes("h('div', { className: 'eng-body' },\n          h('aside', { className: 'eng-rail' },"), '.eng-rail 不在 .eng-body 内')
+  assert.strictEqual(source.split("className: 'eng-body'").length - 1, 1, '.eng-body 只该有一个')
   const containerTrack = source.indexOf('@container (max-width: 680px)')
   const windowTrack = source.indexOf('@media (max-width: 860px)')
   const columnSwitch = '.eng-body { flex-direction: column; }'
