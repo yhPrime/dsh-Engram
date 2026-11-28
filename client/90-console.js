@@ -337,7 +337,8 @@
           h('div', { className: 'eng-rail-foot' },
             h('div', { className: 'eng-mono', style: { marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: state ? state.dataDir : '' }, state ? state.dataDir : '读取中…'),
             source && source.mode === 'mock' ? h('div', null, '示例数据（非真实库）') : null)),
-        h('main', { className: 'eng-main' },
+        h('div', { className: 'eng-body' },
+          h('main', { className: 'eng-main' },
           h('header', { className: 'eng-top' },
             h(PageHeader, { title: pageLabel, desc: NAV_HINTS[tab] || '', actions: headerActions })),
           h('div', {
@@ -359,7 +360,7 @@
             error ? h(Banner, { bad: true }, error) : null,
             state && state.notice ? h(Banner, null, state.notice) : null,
             importNotice ? h(Banner, null, importNotice) : null,
-            h(PageBoundary, { key: `${tab}:${safeView}:${reloadToken}` }, content))),
+            h(PageBoundary, { key: `${tab}:${safeView}:${reloadToken}` }, content)))),
         importOpen
           ? h(ImportSkillDialog, {
             // 用户要的是「装完弹窗就消失」：导入成功 → 关弹窗 + 刷新列表（refreshAll 顺带重挂页面）。

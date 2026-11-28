@@ -52,6 +52,18 @@ check('容器命名 + 内容宽度 token', () => {
   assert.ok(source.includes('max-width: min(var(--eng-content-max), 100%)'), '内容区没用 --eng-content-max')
 })
 
+check('断点双轨都切内壳方向（容器查询改不了 .eng-app 自身）', () => {
+  // 0.46.x 缩放修复：.eng-app 是查询容器，方向开关必须挂在内壳 .eng-body 上。
+  assert.ok(source.includes('.eng-body { flex: 1 1 auto; display: flex; flex-direction: row;'), '缺 .eng-body 内壳横排规则')
+  assert.ok(source.includes("h('div', { className: 'eng-body' }"), '根节点没包 .eng-body')
+  const containerTrack = source.indexOf('@container (max-width: 680px)')
+  const windowTrack = source.indexOf('@media (max-width: 860px)')
+  const columnSwitch = '.eng-body { flex-direction: column; }'
+  assert.ok(containerTrack >= 0 && source.indexOf(columnSwitch, containerTrack) > containerTrack, '容器轨没切 .eng-body 竖排')
+  assert.ok(windowTrack >= 0 && source.indexOf(columnSwitch, windowTrack) > windowTrack, '窗口轨没切 .eng-body 竖排')
+  assert.ok(source.indexOf('.eng-app { flex-direction: column; }') < 0, '.eng-app 上不该再挂方向（容器轨不生效）')
+})
+
 check('骨架/错误态/Kbd 已进组件与样式', () => {
   for (const name of ['function Skeleton', 'function ErrorState', 'function Kbd']) {
     assert.ok(source.includes(name), `缺 ${name}`)
