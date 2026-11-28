@@ -105,7 +105,7 @@ window.__ModuleLoader__.load({
   --eng-skeleton-base: color-mix(in srgb, var(--dsw-alias-label-secondary) 10%, transparent);
   --eng-skeleton-hi: color-mix(in srgb, var(--dsw-alias-label-secondary) 18%, transparent);
   /* 布局硬约束与最终属性放最后 */
-  display: flex; width: 100%; max-width: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column; width: 100%; max-width: 100%; box-sizing: border-box;
   height: 100%; max-height: 100%; min-height: 0; overflow: hidden;
   container-type: inline-size; container-name: eng;
   background: var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1));
@@ -114,6 +114,8 @@ window.__ModuleLoader__.load({
 }
 .eng-app[data-density="comfortable"] { --eng-row-h: 36px; --eng-row-py: 8px; --eng-card-pad: var(--eng-s-4); --eng-ctrl-h: 32px; --eng-gap: var(--eng-s-4); --eng-block-gap: var(--eng-s-5); }
 .eng-app[data-density="compact"] { --eng-row-h: 30px; --eng-row-py: 5px; --eng-card-pad: var(--eng-s-3); --eng-ctrl-h: 28px; --eng-gap: var(--eng-s-3); --eng-block-gap: var(--eng-s-4); }
+/* 内壳（0.46.x 缩放修复）：rail + main 的唯一一行；方向开关挂这里，不挂 .eng-app（容器查询改不了容器自身）。 */
+.eng-body { flex: 1 1 auto; display: flex; flex-direction: row; width: 100%; min-width: 0; min-height: 0; }
 .eng-rail { width: var(--eng-rail-w); flex: 0 0 var(--eng-rail-w); display: flex; flex-direction: column; gap: var(--eng-s-1); padding: var(--eng-s-4) var(--eng-s-3); overflow-y: auto; min-height: 0; border-right: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-specific-sidebar-fill, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, var(--dsw-alias-bg-layer-2))); }
 .eng-brand { display: flex; align-items: center; gap: 8px; padding: 4px 8px 16px; }
 .eng-brand-mark { width: 30px; height: 30px; border-radius: var(--eng-r-3); display: grid; place-items: center; color: var(--eng-accent-text); background: var(--eng-accent-soft); }
@@ -331,13 +333,14 @@ window.__ModuleLoader__.load({
    为什么同一个断点写两遍：面板被宿主塞进可缩放的容器里，@container 看的是面板自身宽度，
    @media 看的是窗口宽度 —— 面板被压窄（侧栏展开、分屏）时只有容器查询会触发。
    两段规则内容一致，是有意的双轨兜底，不要「去重」掉其中一条。
+    方向开关（横排/竖排）一律写 .eng-body，不写 .eng-app —— 容器查询改不了容器自身。
    面板宽度：980（两栏收成一栏）/ 680（导航从竖排改横排）；
    窗口宽度：1180 / 860 与之一一对应。下面 314/321 行是同一断点的补充规则（data-fill 高度回退），
    与该断点一起改。最后那条带容器名的 680 规则只服务于存储卡片，断点同名。 */
 @container (max-width: 980px) { .eng-cols, .eng-split { grid-template-columns: minmax(0, 1fr); } .eng-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eng-split[data-open="true"] > .eng-detail-card { order: -1; } }
-@container (max-width: 680px) { .eng-rail { width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); overflow: visible; } .eng-brand { padding: 0 8px 0 2px; } .eng-brand-sub { display: none; } .eng-nav { flex-direction: row; flex-wrap: wrap; } .eng-nav-item { width: auto; padding: 4px 8px; } .eng-nav-count, .eng-rail-foot, .eng-nav-sep { display: none; } .eng-content { padding: 12px; } .eng-top { padding: 8px 12px; } .eng-form-grid { grid-template-columns: minmax(0, 1fr); } .eng-grid { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 680px) { .eng-body { flex-direction: column; } .eng-rail { width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); overflow: visible; } .eng-brand { padding: 0 8px 0 2px; } .eng-brand-sub { display: none; } .eng-nav { flex-direction: row; flex-wrap: wrap; } .eng-nav-item { width: auto; padding: 4px 8px; } .eng-nav-count, .eng-rail-foot, .eng-nav-sep { display: none; } .eng-content { padding: 12px; } .eng-top { padding: 8px 12px; } .eng-form-grid { grid-template-columns: minmax(0, 1fr); } .eng-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1180px) { .eng-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eng-cols, .eng-split { grid-template-columns: minmax(0, 1fr); } .eng-split[data-open="true"] > .eng-detail-card { order: -1; } }
-@media (max-width: 860px) { .eng-app { flex-direction: column; } .eng-rail { width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); } .eng-brand { padding: 0 8px 0 2px; } .eng-brand-sub { display: none; } .eng-nav { flex-direction: row; flex-wrap: wrap; } .eng-nav-item { width: auto; padding: 4px 8px; } .eng-nav-count, .eng-rail-foot, .eng-nav-sep { display: none; } .eng-content { padding: 12px; } .eng-top { padding: 8px 12px; } .eng-form-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .eng-body { flex-direction: column; } .eng-rail { width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); } .eng-brand { padding: 0 8px 0 2px; } .eng-brand-sub { display: none; } .eng-nav { flex-direction: row; flex-wrap: wrap; } .eng-nav-item { width: auto; padding: 4px 8px; } .eng-nav-count, .eng-rail-foot, .eng-nav-sep { display: none; } .eng-content { padding: 12px; } .eng-top { padding: 8px 12px; } .eng-form-grid { grid-template-columns: minmax(0, 1fr); } }
 /* 选中技能时详情卡置顶；管理卡再压它上面（order -2 < -1）。
    注意：这两条是全局的——之前只给详情 -1、没管管理卡，管理卡就掉到详情下面去了。 */
 .eng-split[data-open="true"] .eng-stack > .eng-skill-actions { order: -2; }
@@ -3589,47 +3592,64 @@ window.__ModuleLoader__.load({
               h('div', { className: 'eng-muted', style: { marginTop: 12, fontSize: 11 } }, '冷档条目只读：不可反馈、不可编辑、不可删除。')))))
     }
 
+    /**
+     * 颜色换算缓存（0.47 性能：每帧几百次 withAlpha/lightenColor，正则解析一遍太浪费）。
+     * 纯函数结果按「源色 + 参数」记忆，颜色串来自调色板，键空间很小。
+     */
+    const colorMemo = new Map()
+    const memoColor = (key, build) => {
+      const hit = colorMemo.get(key)
+      if (hit !== undefined) return hit
+      const value = build()
+      if (colorMemo.size >= 512) colorMemo.clear()
+      colorMemo.set(key, value)
+      return value
+    }
     function lightenColor(color, amount = 0.55) {
       const text = String(color || '').trim()
-      let r = 0
-      let g = 0
-      let b = 0
-      let a = 1
-      const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
-      const rgb = text.match(/^rgba?\(([^)]+)\)$/i)
-      if (hex) {
-        const value = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
-        r = parseInt(value.slice(0, 2), 16)
-        g = parseInt(value.slice(2, 4), 16)
-        b = parseInt(value.slice(4, 6), 16)
-      } else if (rgb) {
-        const parts = rgb[1].split(/[\s,\/]+/).filter(Boolean)
-        r = Number(parts[0]) || 0
-        g = Number(parts[1]) || 0
-        b = Number(parts[2]) || 0
-        a = parts[3] === undefined ? 1 : Number(parts[3])
-      } else {
-        return color
-      }
-      const mix = (channel) => Math.round(channel + (255 - channel) * amount)
-      return `rgba(${mix(r)}, ${mix(g)}, ${mix(b)}, ${a})`
+      return memoColor('L|' + text + '|' + amount, () => {
+        let r = 0
+        let g = 0
+        let b = 0
+        let a = 1
+        const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+        const rgb = text.match(/^rgba?\(([^)]+)\)$/i)
+        if (hex) {
+          const value = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
+          r = parseInt(value.slice(0, 2), 16)
+          g = parseInt(value.slice(2, 4), 16)
+          b = parseInt(value.slice(4, 6), 16)
+        } else if (rgb) {
+          const parts = rgb[1].split(/[\s,\/]+/).filter(Boolean)
+          r = Number(parts[0]) || 0
+          g = Number(parts[1]) || 0
+          b = Number(parts[2]) || 0
+          a = parts[3] === undefined ? 1 : Number(parts[3])
+        } else {
+          return color
+        }
+        const mix = (channel) => Math.round(channel + (255 - channel) * amount)
+        return `rgba(${mix(r)}, ${mix(g)}, ${mix(b)}, ${a})`
+      })
     }
 
     /** 给任意颜色套一个 alpha（hex / rgb / rgba 都吃），用于「中心亮 → 边缘透明」的发光渐变。 */
     function withAlpha(color, alpha) {
       const text = String(color || '').trim()
       const value = Math.max(0, Math.min(1, Number.isFinite(alpha) ? alpha : 1))
-      const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/iu)
-      if (hex) {
-        const full = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
-        return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${value})`
-      }
-      const rgb = text.match(/^rgba?\(([^)]+)\)$/iu)
-      if (rgb) {
-        const parts = rgb[1].split(/[\s,\/]+/u).filter(Boolean)
-        return `rgba(${Math.round(Number(parts[0]) || 0)}, ${Math.round(Number(parts[1]) || 0)}, ${Math.round(Number(parts[2]) || 0)}, ${value})`
-      }
-      return `rgba(128, 128, 128, ${value})`
+      return memoColor('A|' + text + '|' + value, () => {
+        const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/iu)
+        if (hex) {
+          const full = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
+          return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${value})`
+        }
+        const rgb = text.match(/^rgba?\(([^)]+)\)$/iu)
+        if (rgb) {
+          const parts = rgb[1].split(/[\s,\/]+/u).filter(Boolean)
+          return `rgba(${Math.round(Number(parts[0]) || 0)}, ${Math.round(Number(parts[1]) || 0)}, ${Math.round(Number(parts[2]) || 0)}, ${value})`
+        }
+        return `rgba(128, 128, 128, ${value})`
+      })
     }
 
     /** 颜色 → {r,g,b}（hex / rgb / rgba）；解析不了返回 null。 */
@@ -3897,9 +3917,35 @@ window.__ModuleLoader__.load({
     /** 主技能=没有父级的顶层技能，用正八面体；子技能仍是正四面体。 */
     const graphSolidForNode = (node) => (node && node.kind === 'skill' && (!node.parent || node.depth === 0) ? GRAPH_SOLIDS.octa : GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]])
 
+    /**
+     * 多面体的面/棱样式只跟「颜色 + 两个 alpha 档」有关，每帧却要拼 8 条 rgba 串（profile 里最贵的一段）。
+     * 按颜色记忆化，键空间 = 调色板颜色数 × 3 档，命中时只做一次 Map.get。
+     */
+    const POLY_STYLE_LIMIT = 512
+    const polyStyleCache = new Map()
+    const polyStyleFor = (color, faceAlpha, edgeAlpha) => {
+      const key = color + '|' + faceAlpha + '|' + edgeAlpha
+      const hit = polyStyleCache.get(key)
+      if (hit !== undefined) return hit
+      const light = lightenColor(color, 0.55)
+      const bands = Array.from({ length: 6 }, (_, band) => {
+        const depth = (band + 0.5) / 6
+        return withAlpha(light, Math.min(1, (0.22 + 0.74 * Math.pow(depth, 1.15)) * edgeAlpha))
+      })
+      const style = { face: withAlpha(color, faceAlpha), glow: withAlpha(color, 0.10), bands }
+      if (polyStyleCache.size >= POLY_STYLE_LIMIT) polyStyleCache.clear()
+      polyStyleCache.set(key, style)
+      return style
+    }
+
     /** 发光线框正多面体：面半透明、棱线带 shadowBlur，按 spine 自旋。 */
     function drawPolyhedron(ctx, radius, color, solid, spin, options = {}) {
       if (!solid || radius <= 0.4) return
+      const style = polyStyleFor(
+        color,
+        options.faceAlpha === undefined ? 0.36 : options.faceAlpha,
+        options.edgeAlpha === undefined ? 0.95 : options.edgeAlpha,
+      )
       const cosY = Math.cos(spin)
       const sinY = Math.sin(spin)
       const cosX = Math.cos(spin * 0.63)
@@ -3918,7 +3964,7 @@ window.__ModuleLoader__.load({
       // 正面片合并成一次 fill。
       if (frontFaces.length > 0) {
         ctx.globalCompositeOperation = 'source-over'
-        ctx.fillStyle = withAlpha(color, options.faceAlpha === undefined ? 0.36 : options.faceAlpha)
+        ctx.fillStyle = style.face
         ctx.beginPath()
         for (const { face } of frontFaces) {
           face.forEach((index, order) => {
@@ -3939,7 +3985,7 @@ window.__ModuleLoader__.load({
         buckets[Math.min(bands - 1, Math.floor(t * bands))].push(edge)
       }
       if (options.glow) {
-        ctx.strokeStyle = withAlpha(color, 0.10)
+        ctx.strokeStyle = style.glow
         ctx.lineWidth = baseWidth * 3.4
         ctx.beginPath()
         for (const { a, b } of edgeInfo) {
@@ -3952,8 +3998,7 @@ window.__ModuleLoader__.load({
         const list = buckets[band]
         if (list.length === 0) continue
         const depth = (band + 0.5) / bands
-        const alpha = Math.min(1, (0.22 + 0.74 * Math.pow(depth, 1.15)) * (options.edgeAlpha === undefined ? 0.95 : options.edgeAlpha))
-        ctx.strokeStyle = withAlpha(lightenColor(color, 0.55), alpha)
+        ctx.strokeStyle = style.bands[band]
         ctx.lineWidth = baseWidth * (0.9 + depth * 0.18)
         ctx.beginPath()
         for (const { a, b } of list) {
@@ -4627,19 +4672,61 @@ window.__ModuleLoader__.load({
         })
         // 渐变对象按「颜色 + 半径桶 + 明暗」缓存；坐标都在局部原点，
         // 画之前 translate 到节点位置，复用同一对象不会串位。
+        // 0.47：上限 256 < 节点数时每 1–2 帧整表清空一次，缓存等于没有；改为「命中移到队尾 +
+        // 满了只淘汰最旧一条」，上限按「节点 × 每颗节点用的 key 数」留足。
+        const RADIAL_CACHE_LIMIT = 2048
         const radialCache = new Map()
-        const cachedRadial = (key, r0, r1, stops) => {
+        // 0.47b：stops 改成惰性工厂——命中缓存时不再每帧拼 rgba 串（profile 里 withAlpha+memoColor 占 ~31%）。
+        const cachedRadial = (key, r0, r1, makeStops) => {
           const hit = radialCache.get(key)
-          if (hit) return hit
+          if (hit !== undefined) {
+            radialCache.delete(key)
+            radialCache.set(key, hit)
+            return hit
+          }
           const gradient = ctx.createRadialGradient(0, 0, r0, 0, 0, r1)
-          for (const [offset, color] of stops) gradient.addColorStop(offset, color)
-          if (radialCache.size >= 256) radialCache.clear()
+          for (const [offset, color] of makeStops()) gradient.addColorStop(offset, color)
+          if (radialCache.size >= RADIAL_CACHE_LIMIT) {
+            const oldest = radialCache.keys().next().value
+            if (oldest !== undefined) radialCache.delete(oldest)
+          }
           radialCache.set(key, gradient)
           return gradient
+        }
+        // 暗角是纯静态的（只跟尺寸与明暗有关）：预渲染到离屏画布，每帧一次 drawImage（0.47）。
+        let vignetteCache = { key: '', surface: null }
+        const vignetteFor = (w, h, dark) => {
+          const key = w + 'x' + h + '|' + (dark ? 1 : 0)
+          if (vignetteCache.key === key && vignetteCache.surface !== null) return vignetteCache.surface
+          if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
+          const surface = document.createElement('canvas')
+          surface.width = Math.max(1, Math.round(w * dpr))
+          surface.height = Math.max(1, Math.round(h * dpr))
+          const vctx = surface.getContext('2d')
+          if (vctx === null) return null
+          vctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const gradient = vctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.18, w / 2, h / 2, Math.max(w, h) * 0.72)
+          gradient.addColorStop(0, 'rgba(0, 0, 0, 0)')
+          gradient.addColorStop(1, dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
+          vctx.fillStyle = gradient
+          vctx.fillRect(0, 0, w, h)
+          vignetteCache = { key, surface }
+          return surface
         }
         const frameTimes = []
         const phaseAvg = { project: 0, edges: 0, pulses: 0, nodes: 0, labels: 0 }
         const labelWidths = new Map()
+        // 节点每帧都要 hot/stroke/dot 三个颜色串；颜色只跟「节点色 + 调色板」有关，按节点记一次。
+        const nodeStyles = new WeakMap()
+        const paintStyleFor = (node, color, palette) => {
+          const key = palette.key + (palette.dark ? '|d|' : '|l|') + color
+          const hit = nodeStyles.get(node)
+          if (hit !== undefined && hit.key === key) return hit
+          const hot = lightenColor(color, palette.dark ? 0.55 : 0.72)
+          const style = { key, hot, stroke: withAlpha(palette.highlight || color, 0.85), dot: withAlpha(hot, 0.95) }
+          nodeStyles.set(node, style)
+          return style
+        }
         const store = stateRef.current
         const cam = store.cam
         const FOCAL = 1100
@@ -5005,11 +5092,17 @@ window.__ModuleLoader__.load({
           const cy = height / 2
           ctx.clearRect(0, 0, width, height)
           // 很轻的暗角：让视线落在中间的主星上，浅色主题只加一点墨感。
-          const vignette = ctx.createRadialGradient(cx, cy, Math.min(width, height) * 0.18, cx, cy, Math.max(width, height) * 0.72)
-          vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
-          vignette.addColorStop(1, palette.dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
-          ctx.fillStyle = vignette
-          ctx.fillRect(0, 0, width, height)
+          // 预渲染版与逐帧重建版是同一条渐变，只是画一次存起来（0.47）。
+          const vignetteSurface = vignetteFor(width, height, palette.dark)
+          if (vignetteSurface !== null) {
+            ctx.drawImage(vignetteSurface, 0, 0, width, height)
+          } else {
+            const vignette = ctx.createRadialGradient(cx, cy, Math.min(width, height) * 0.18, cx, cy, Math.max(width, height) * 0.72)
+            vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
+            vignette.addColorStop(1, palette.dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
+            ctx.fillStyle = vignette
+            ctx.fillRect(0, 0, width, height)
+          }
           for (const particle of store.dust) {
             particle.x += particle.vx * dt
             particle.y += particle.vy * dt
@@ -5224,7 +5317,8 @@ window.__ModuleLoader__.load({
               // 恒星感 = 白热星心 + 本体色 + 十字星芒 + 很淡的外晕。
               // 之前外晕太浓太大、星心用中间调，叠在一起就成一团发霉的污渍。
               const glowColor = palette.glow || color
-              const hot = lightenColor(color, palette.dark ? 0.55 : 0.72)
+              const style = paintStyleFor(node, color, palette)
+              const hot = style.hot
               const sun = node.kind === 'root' ? (paletteKey === 'universe' ? GRAPH_SUN_UNIVERSE : paletteKey === 'cosmos' ? GRAPH_SUN_COSMOS : GRAPH_SUN_DEFAULT) : null
               const haloColor = sun ? sun.glow : glowColor
               const haloRadius = screenRadius * 2
@@ -5234,7 +5328,7 @@ window.__ModuleLoader__.load({
                 ctx.save()
                 ctx.globalCompositeOperation = 'lighter'
                 const haloKey = `halo|${haloColor}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
-                const halo = cachedRadial(haloKey, screenRadius * 0.34, haloRadius, [
+                const halo = cachedRadial(haloKey, screenRadius * 0.34, haloRadius, () => [
                   [0, withAlpha(haloColor, 0.3)],
                   [0.42, withAlpha(haloColor, 0.1)],
                   [1, withAlpha(haloColor, 0)],
@@ -5250,7 +5344,7 @@ window.__ModuleLoader__.load({
               // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
               if (node.kind === 'root') {
                 const coronaKey = `corona|${sun.hot}|${sun.glow}|${Math.round(screenRadius * 2) / 2}`
-                const corona = cachedRadial(coronaKey, screenRadius * 0.2, screenRadius * 4.6, [
+                const corona = cachedRadial(coronaKey, screenRadius * 0.2, screenRadius * 4.6, () => [
                   [0, withAlpha(sun.hot, 0.36)],
                   [0.42, withAlpha(sun.glow, 0.16)],
                   [1, withAlpha(sun.glow, 0)],
@@ -5281,7 +5375,7 @@ window.__ModuleLoader__.load({
                 })
                 if (node.kind === 'root') {
                   const starKey = `star|${sun.hot}|${Math.round(screenRadius * 2) / 2}`
-                  const starCore = cachedRadial(starKey, 0, screenRadius * 1.1, [
+                  const starCore = cachedRadial(starKey, 0, screenRadius * 1.1, () => [
                     [0, 'rgba(255, 255, 255, 1)'],
                     [0.35, withAlpha(sun.hot, Math.min(1, 0.75 * STAR_CORE_BOOST))],
                     [1, withAlpha(sun.hot, 0)],
@@ -5310,19 +5404,19 @@ window.__ModuleLoader__.load({
                 return
               }
               const coreKey = `core|${color}|${hot}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
-              const core = cachedRadial(coreKey, 0, Math.max(0.6, screenRadius), [
+              const core = cachedRadial(coreKey, 0, Math.max(0.6, screenRadius), () => [
                 [0, withAlpha(hot, 0.98)],
                 [0.5, withAlpha(color, 0.96)],
                 // 边缘留一点实色，别糊成一团：星星是「亮点 + 星芒」，不是一团雾
                 [1, withAlpha(color, 0.72)],
               ])
               ctx.fillStyle = core
-              ctx.strokeStyle = withAlpha(palette.highlight || color, 0.85)
+              ctx.strokeStyle = style.stroke
               ctx.lineWidth = isSelected ? 1.6 : 0.6
               drawGraphShape(ctx, screenRadius, node.kind)
               if (screenRadius > 1.6) {
                 // 星心那一点高光：整颗星最亮的位置，定出「光源在中心」
-                ctx.fillStyle = withAlpha(hot, 0.95)
+                ctx.fillStyle = style.dot
                 ctx.beginPath()
                 ctx.arc(0, 0, Math.max(0.7, screenRadius * 0.34), 0, Math.PI * 2)
                 ctx.fill()
@@ -6817,7 +6911,8 @@ window.__ModuleLoader__.load({
           h('div', { className: 'eng-rail-foot' },
             h('div', { className: 'eng-mono', style: { marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: state ? state.dataDir : '' }, state ? state.dataDir : '读取中…'),
             source && source.mode === 'mock' ? h('div', null, '示例数据（非真实库）') : null)),
-        h('main', { className: 'eng-main' },
+        h('div', { className: 'eng-body' },
+          h('main', { className: 'eng-main' },
           h('header', { className: 'eng-top' },
             h(PageHeader, { title: pageLabel, desc: NAV_HINTS[tab] || '', actions: headerActions })),
           h('div', {
@@ -6839,7 +6934,7 @@ window.__ModuleLoader__.load({
             error ? h(Banner, { bad: true }, error) : null,
             state && state.notice ? h(Banner, null, state.notice) : null,
             importNotice ? h(Banner, null, importNotice) : null,
-            h(PageBoundary, { key: `${tab}:${safeView}:${reloadToken}` }, content))),
+            h(PageBoundary, { key: `${tab}:${safeView}:${reloadToken}` }, content)))),
         importOpen
           ? h(ImportSkillDialog, {
             // 用户要的是「装完弹窗就消失」：导入成功 → 关弹窗 + 刷新列表（refreshAll 顺带重挂页面）。

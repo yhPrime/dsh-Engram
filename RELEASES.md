@@ -674,6 +674,10 @@
 
 ## 当前发布
 
+- **v0.46.1（控制台缩放适配修复：宿主压窄面板时布局塌陷）** — 只改控制台外壳，不改引擎、磁盘格式与工具 schema
+  - **根因**：`.eng-app` 同时是 flex 容器与容器查询容器，`@container (max-width:680px)` 只能改后代、改不了容器自身 `flex-direction`；唯一把外壳改竖排的是 `@media (max-width:860px)`（看窗口宽度）。面板被宿主压窄、窗口仍宽时，导航整条横排、`.eng-main` 被挤出容器，右侧整片空白
+  - **修法**：新增内壳 `.eng-body` 包住 rail + main，`.eng-app` 固定 `column`；容器查询与媒体查询两轨都切 `.eng-body` 方向，`.eng-rail` 断点规则不动
+  - **回归**：`ui/tests/eng-tokens.test.mjs` 新增源码断言（两轨都须出现 `.eng-body { flex-direction: column; }`、禁止改 `.eng-app` 方向）；`client.js` 重建且 `client-build` 字节契约通过；`npm test` **157/157**
 - **v0.37.0（技能索引导航 + 经验按族取 + object 面物理删除；含 0.36 全部改动）**
   - 技能从「排序找」改成「索引点」：`exp_recall({intent})` 不再返回技能（`matchSkill` 命中判定与 skill-trial 分支删除）；新增 `{group}` 按技能树顶层目录列名字（只给名字 + 一句话，不给正文），`{skill}` 点名取正文不变
   - 经验按族取：新增 `exp_recall({family})`，只读该族一个分片（`readFamilyByName`），族内 >8 条才走相似度排序、否则按最近使用倒序；不扫全库
