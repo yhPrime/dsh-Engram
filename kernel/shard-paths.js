@@ -86,11 +86,18 @@ export const FAMILY_LAYOUT = 'family'
 export const FLAT_LAYOUT = 'family-flat'
 export const LIBRARY_DIR = 'library'
 
-/** 0.33：单层族布局（library/<族~hash>.jsonl）。 */
+/** 0.33：单层族布局（library/<族~hash>.jsonl）。manifest 丢失/未写时按 library 根内容回退判定。 */
 export function isFlatLayout(dataDir) {
+  const dir = String(dataDir || '')
   try {
-    const manifest = JSON.parse(fs.readFileSync(path.join(String(dataDir || ''), 'manifest.json'), 'utf8'))
-    return manifest.layout === FLAT_LAYOUT
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
+    if (manifest.layout === FLAT_LAYOUT) return true
+    if (typeof manifest.layout === 'string' && manifest.layout !== '') return false
+  } catch { /* manifest 不可读：按磁盘回退 */ }
+  // 分目录布局的族文件只在 library/<typeId>/ 子目录；library 根出现族文件或根索引即 flat。
+  try {
+    const names = fs.readdirSync(path.join(dir, LIBRARY_DIR))
+    return names.includes('_index.json') || names.some((name) => name.toLowerCase().endsWith('.jsonl'))
   } catch { return false }
 }
 export const UNFILED_FAMILY = '未分族'

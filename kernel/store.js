@@ -40,7 +40,7 @@ import { listSkillsCached, skillGroupsOf } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { pendingBrief } from './brief.js'
 import { resolveEngramDataDir } from './settings.js'
-import { FILE_NAME, isStoreLockHeld, sleepSync, storeFile, withStoreLock } from './store-lock.js'
+import { FILE_NAME, isStoreLockHeld, lockBusyError, sleepSync, storeFile, withStoreLock } from './store-lock.js'
 // 标签词表（0.20.0 P0）：面/别名/core/命名校验。store 只做归一与词表统计，规则在 registry 里。
 import {
   TAG_FACETS,
@@ -99,6 +99,26 @@ import {
   scanFamilyShards,
   writeFamilyShards,
 } from './shard-store.js'
+
+/**
+ * 分族索引文件：flat（library/<族~hash>.jsonl）所有族共用根 library/_index.json；
+ * 分目录布局（library/<typeId>/<族~hash>.jsonl）用 library/<typeId>/_index.json。
+ */
+function familyIndexFileForRel(dataDir, rel) {
+  const normalized = String(rel || '').replace(/\\/g, '/')
+  const parts = normalized.split('/').filter((part) => part !== '' && part !== '.')
+  if (parts.length <= 2) return path.join(String(dataDir || ''), 'library', '_index.json')
+  return path.join(familyDirOf(dataDir, parts[1]), '_index.json')
+}
+
+/** 从对应的 _index.json 找某个族文件的条目（按 basename）；没有/读不了返回 null。 */
+function familyIndexEntryFor(dataDir, rel) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(familyIndexFileForRel(dataDir, rel), 'utf8'))
+    const base = path.basename(String(rel || ''))
+    return (Array.isArray(parsed.families) ? parsed.families : []).find((item) => path.basename(String(item.file || '')) === base) ?? null
+  } catch { return null }
+}
 
 /** 只有系统兜底类型；业务类型不再预设，由模型在记录时按需创建（带防膨胀限制）。 */
 export const SYSTEM_TYPE = Object.freeze({
@@ -473,19 +493,10 @@ export function rebuildManifest(dataDir, options = {}) {
               if (rel === '') return false
               try { return !fs.existsSync(path.join(dataDir, rel)) } catch { return true }
             })
-            const declaredByIndex = (rel) => {
-              const typeId = path.dirname(rel).split(path.sep).pop()
-              try {
-                const parsed = JSON.parse(fs.readFileSync(path.join(familyDirOf(dataDir, typeId), '_index.json'), 'utf8'))
-                return (Array.isArray(parsed.families) ? parsed.families : []).some((item) => path.basename(String(item.file || '')) === path.basename(rel))
-              } catch { return false }
-            }
+            const declaredByIndex = (rel) => familyIndexEntryFor(dataDir, rel) !== null
             // R7 缺陷：_index 已提交、manifest 未写的「合法缩族」（某族被整体搬空）不能当数据丢失。
             // 只有「_index 仍声明该文件」或「该分类没有可核对的 _index」才拒绝。
-            const typeIndexUsable = (rel) => {
-              const typeId = path.basename(path.dirname(rel))
-              return fs.existsSync(path.join(dataDir, 'library', typeId, '_index.json'))
-            }
+            const typeIndexUsable = (rel) => fs.existsSync(familyIndexFileForRel(dataDir, rel))
             const uncommitted = missing.filter((bucket) => {
               const rel = String(bucket.file || '')
               if (declaredByIndex(rel)) return true
@@ -515,12 +526,8 @@ export function rebuildManifest(dataDir, options = {}) {
                 offenderTypes.add(typeId)
                 // C2：冲突桶必须被该分类 _index 明确声明（否则没有「已提交」证据，按篡改拒绝）；
                 // hash 的逐项一致由随后的 assertFamilyIndexesIntact(仅冲突分类) 校验。
-                let declared = false
-                try {
-                  const parsed = JSON.parse(fs.readFileSync(path.join(dataDir, 'library', typeId, '_index.json'), 'utf8'))
-                  const item = (Array.isArray(parsed.families) ? parsed.families : []).find((entry) => path.basename(String(entry.file || '')) === path.basename(rel))
-                  declared = item !== undefined && typeof item.hash === 'string' && item.hash !== ''
-                } catch { declared = false }
+                const indexItem = familyIndexEntryFor(dataDir, rel)
+                const declared = indexItem !== null && typeof indexItem.hash === 'string' && indexItem.hash !== ''
                 if (!declared) throw manifestError
               }
               try {
@@ -545,10 +552,8 @@ export function rebuildManifest(dataDir, options = {}) {
                 let committed = false
                 try {
                   const text = fs.readFileSync(fullPath, 'utf8')
-                  const typeId = path.basename(path.dirname(rel))
-                  const parsed = JSON.parse(fs.readFileSync(path.join(dataDir, 'library', typeId, '_index.json'), 'utf8'))
-                  const item = (Array.isArray(parsed.families) ? parsed.families : []).find((entry) => path.basename(String(entry.file || '')) === path.basename(rel))
-                  committed = item !== undefined && Number(item.count) === actual && (typeof item.hash !== 'string' || item.hash === '' || item.hash === contentHash(text))
+                  const item = familyIndexEntryFor(dataDir, rel)
+                  committed = item !== null && Number(item.count) === actual && (typeof item.hash !== 'string' || item.hash === '' || item.hash === contentHash(text))
                 } catch { committed = false }
                 return !committed
               }
@@ -569,12 +574,8 @@ export function rebuildManifest(dataDir, options = {}) {
               if (typeof bucket.hash !== 'string' || bucket.hash === '' || contentHash(text) === bucket.hash) continue
               const typeId = path.basename(path.dirname(rel))
               tamperTypes.add(typeId)
-              let committed = false
-              try {
-                const parsed = JSON.parse(fs.readFileSync(path.join(dataDir, 'library', typeId, '_index.json'), 'utf8'))
-                const item = (Array.isArray(parsed.families) ? parsed.families : []).find((entry) => path.basename(String(entry.file || '')) === path.basename(rel))
-                committed = item !== undefined && typeof item.hash === 'string' && item.hash === contentHash(text)
-              } catch { committed = false }
+              const item = familyIndexEntryFor(dataDir, rel)
+              const committed = item !== null && typeof item.hash === 'string' && item.hash === contentHash(text)
               if (!committed) throw manifestError
             }
             if (tamperTypes.size > 0) {

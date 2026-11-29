@@ -35,6 +35,15 @@
 
 ## 当前发布
 
+- **v0.46.3（重建路径两处修复：lockBusyError 未定义吞错、flat 布局 manifest 丢失重建丢数据）** — 只改内核重建路径；不新增工具、不改磁盘格式与工具 schema
+  - **缺陷 1：重建路径抛 `lockBusyError is not defined`** — 手工改过分片或 `_index.json` 后，manifest 的 count/bytes/hash 与磁盘不符 → 重建分支内部 `assertDeclaredBucketsIntact` / `assertFamilyBucketsIntact` 抛出真实错误 → 外层 catch 调 `lockBusyError(error)`，但 `kernel/store-lock.js` 只定义了该函数却没 export，`store.js` 也没导入 → ReferenceError 把真实报错整个吞掉，只剩一行无信息量的报错
+  - **修法**：`store-lock.js` 的 `lockBusyError` 改为 export，`store.js` 的 import 补上；两处重建 catch（分族分支、旧布局分支）恢复正常判锁
+  - **缺陷 2：flat 布局（0.33+ 默认）manifest 丢失时重建会丢数据** —(a) `isFlatLayout` 只看 manifest，manifest 缺失即判为 nested，`scanFamilyShards` 跳过 library 根下所有 `*.jsonl` → 重建写出空清单，下一次写入把孤儿族文件 GC 掉；(b) 重建的「已提交证据」查找写死 `library/<typeId>/_index.json`，flat 只有根 `library/_index.json`，永远读不到 → 已提交的缩族/整族移除被当成不完整快照永久拒绝；(c) `assertFamilyIndexesIntact` 从不核对 flat 根索引 → 分片被截断/篡改、manifest 又丢失时静默接受空库
+  - **修法**：`shard-paths.js` 的 `isFlatLayout` 在 manifest 不可读时回退「library 根有 `_index.json` 或 `*.jsonl`」；`store.js` 新增 `familyIndexFileForRel` / `familyIndexEntryFor`，按 rel 是否带分类子目录选根索引或分目录索引，替换重建里五处索引定位；`shard-store.js` 新增 `assertFlatRootIndexIntact`（根索引 families 逐条核对 count/bytes/hash，file 越界拒绝，纯追加按前缀 hash 放行），在 `assertFamilyIndexesIntact` 开头调用
+  - **报错可诊断**：所有「manifest/分片不一致」错误统一前缀，括号内补 声明/实际 hash 前 8 位、行数；原有断言子串（`索引声明 count=2，实际 1 行`、`hash 不符`、`拒绝用不完整快照重建 manifest` 等）全部保留
+  - **回归**：新增 `kernel/tests/manifest-rebuild-lockbusy.test.mjs`（4 例，修复前 3 例以原始 ReferenceError 复现）与 `kernel/tests/flat-rebuild-recovery.test.mjs`（8 例，修复前 6 例失败：manifest 丢失丢数据、已提交缩族/移除被拒）；current 套件 **159/159 文件通过**（kernel 121 / ui 28 / tools 10），legacy 210 不变
+  - 已知未修（既有行为，与本版无关）：真实库混合布局下 flat 扫描只看 library 根，「未分族」只读到 1 条（`family-read` 的真实库冒烟例在 0.46.2 基线同样红）；升级本包需重启 DSH 生效
+
 - **v0.46.2（控制台缩放适配修复补丁：0.46.1 宽屏下 rail 与正文上下堆叠）** — 只改控制台外壳；0.46.1 的诊断与断点方案没错，错在把 rail 留在了内壳外面
   - **0.46.1 引入的问题**：22e93dc 把 `.eng-app` 固定成 `column`，却让 `<aside class="eng-rail">` 与新增的 `.eng-body` 平级，成了两个 flex 子节点——宽屏下导航被压到左上角一条、下面直接接正文，导航后半截与「系统」组被裁掉
   - **修法**：rail 移进 `.eng-body`，渲染树变成 `.eng-app > .eng-body > (aside.eng-rail + main.eng-main)`；`.eng-app` 只剩一个 flex 子节点（column 无害），两轨断点切 `.eng-body` 方向才真正等于「rail 与 main 换行」
