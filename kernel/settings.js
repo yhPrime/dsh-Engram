@@ -128,7 +128,7 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   routing: 'off',
   autoAssign: true,
   autoRouteMinScore: 0.08,
-  // 回合收尾自动记录（0.24.1 用户口径）：**默认关闭**——每轮都落一条待判定经验是噪音，
+  // 回合收尾自动记录（0.24.1 用户口径）：**默认关闭**——每轮都落一条经验是噪音，
   // 既没人回填又占库。要记就显式打开（设置页「自动记录回合」或插件行 autoRecord: true）。
   autoRecord: false,
   // 标签进查询（0.25.0 计划书 P1）：复用既有 contextMatch，不新增排序代码。

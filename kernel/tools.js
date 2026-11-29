@@ -23,7 +23,6 @@ import {
   mergeTypes,
   nextReviewAfter,
   normalizeContext,
-  pendingTasks,
   rankExperiences,
   reviewExperience,
   tagCatalog,
@@ -31,7 +30,6 @@ import {
   readManifest,
   readStore,
   resolveTypeForRecord,
-  resolveVerdicts,
   visibleExperiences,
   renameType,
   scoreOf,
@@ -49,8 +47,6 @@ import { findActiveSession, findRecordBinding, userMessageForRecord } from './se
 import { measure, slimRecall, slimReceipt } from './token-budget.js'
 import { rankByTags } from './tag-rank.js'
 import { extractQueryTags, ensureTagOverrides } from './tag-registry.js'
-import { pendingBrief } from './brief.js'
-import { summarizeUserEdits } from './artifact-diff.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
@@ -100,33 +96,6 @@ export function buildTools(defineTool, config = {}) {
   const dataDirOf = () => resolveEngramDataDir(config)
   // 用法日志（零 token）：只回答「召回到底有没有被用起来」；config.usageLog=false 可关。
   const usageOptions = { enabled: config.usageLog !== false, maxBytes: config.usageLogMaxBytes }
-  // 手改摘要（P3）：有 artifacts 就对比「上次提交版 vs 用户版」，压成 ≤80 字放进 brief。
-  const pendingEdit = (item) => {
-    if (item === undefined || item === null || !Array.isArray(item.artifacts) || item.artifacts.length === 0) return ''
-    const cwd = String(item.cwd || config.cwd || '').trim()
-    if (cwd === '') return ''
-    try {
-      return summarizeUserEdits({ cwd, artifacts: item.artifacts }).summary
-    } catch {
-      return ''
-    }
-  }
-  // 回填结果的回执：只报「成功几条 + 失败明细」，不把入参原样回显（省 token，模型知道自己传了什么）。
-  const verdictSummary = (results) => {
-    if (!Array.isArray(results) || results.length === 0) return undefined
-    const failed = results.filter((item) => item.ok !== true).map((item) => ({ id: item.id, error: String(item.error || '').slice(0, 60) }))
-    return { ok: results.length - failed.length, ...(failed.length > 0 ? { failed } : {}) }
-  }
-  const pendingQuote = (item) => {
-    const stored = item && item.evidence && typeof item.evidence.quote === 'string' ? item.evidence.quote : ''
-    if (stored !== '') return stored
-    if (item === undefined || item === null || !item.sessionId || item.turn === undefined || item.turn === null) return ''
-    try {
-      return userMessageForRecord({ sessionId: item.sessionId, turn: item.turn }, { sessionsRoot: config.sessionsRoot, dataDir: dataDirOf() })
-    } catch {
-      return ''
-    }
-  }
 
   const record = defineTool({
     ...RECORD_TOOL,
@@ -304,9 +273,9 @@ export function buildTools(defineTool, config = {}) {
           binding = null
         }
       }
-      // 认不出唯一 turn 时至少要有会话归属，保证 pending/回填有主：
+      // 认不出唯一 turn 时至少要有会话归属（recent 隔离要靠它）：
       // 宿主给了确切 agent/session id 就直接用；否则退回「本工作区最近写入的会话」。
-      // 一个会话都读不到 → undefined，后续 strict 路径不显示 pending、回填一律拒绝。
+      // 一个会话都读不到 → undefined，后续 recent 严格路径不显示跨会话内容。
       let activeSession = null
       if (config.autoBind !== false) {
         try {
@@ -323,9 +292,8 @@ export function buildTools(defineTool, config = {}) {
         intent: args.intent,
         action: args.action,
         outcome: args.outcome,
-        verdict: (args.outcome === undefined || args.outcome === null || String(args.outcome).trim() === '') ? 'pending' : 'decided',
         // 用上面算好的 sessionId：binding 为 null 时退回「最近写入会话」，
-        // 否则 tool/call 尚未落盘（宿主约 5s 才刷盘）会让本行 sessionId=undefined，成为谁也算不到的孤儿 pending。
+        // 否则 tool/call 尚未落盘（宿主约 5s 才刷盘）会让本行 sessionId=undefined。
         sessionId,
         turn: binding === null ? undefined : binding.turn,
         cwd: (typeof args.cwd === 'string' && args.cwd.trim() !== '') ? args.cwd.trim() : (binding === null ? (host.cwd !== '' ? host.cwd : undefined) : binding.cwd),
@@ -383,14 +351,11 @@ export function buildTools(defineTool, config = {}) {
         const kept = row.context.filter((name) => facetOf(name) !== 'action' && (family === '' || normalizeFamilyName(name) !== family))
         if (kept.length !== row.context.length) row.context = kept
       }
-      const haveVerdicts = Array.isArray(args.verdicts) && args.verdicts.length > 0
-      let verdictResults = []
-      let pendingOut = { rows: [], skipped: [] }
       let result = null
       let directionDropped = []
       let activeCount = 0
 
-      // 快路径（task-9）：有 manifest 且不需要跨类型回填时，只读目标类型（+ pending 所在类型）的行，
+      // 快路径（task-9）：有 manifest 时只读目标类型的行，
       // upsert 后走 recordShardWrite（定向写 + 压缩触发）。partial store 绝不交给 writeStore。
       //
       // 同做法键索引（0.21.3 R1 缺陷 1/3）是部分读的前提：没有它就不知道「别的类型下还有没有
@@ -413,7 +378,7 @@ export function buildTools(defineTool, config = {}) {
       // 快路径自己 resolve 一次类型（可能要新建），upsert 里二次 resolve 时类型已存在 → created=false。
       // 所以「本次是否新建类型」要在快路径这一层记下来，否则快/慢两条入口的回执不一致（R3 缺陷 2）。
       let fastTypeCreated = false
-      if (manifest !== null && !haveVerdicts && taskIndex !== null && fastKeyUsable && fastIndexUsable && fastDuplicateFree) {
+      if (manifest !== null && taskIndex !== null && fastKeyUsable && fastIndexUsable && fastDuplicateFree) {
         const typeStore = {
           version: manifest.version,
           types: (Array.isArray(manifest.types) ? manifest.types : []).map((type) => ({ ...type })),
@@ -444,12 +409,7 @@ export function buildTools(defineTool, config = {}) {
             typeName = resolved.type.name
             upsertInput.type = typeName
           }
-          // pending 提醒/TTL 要跨类型：按 manifest.pending 的 typeId 定向读，别加载全库。
-          const pendingRefs = (Array.isArray(manifest.pending) ? manifest.pending : [])
-            .map((entry) => ({ id: String((entry && entry.id) || ''), typeId: String((entry && entry.typeId) || SYSTEM_TYPE.id) }))
-            .filter((ref) => ref.id !== '')
           const loadedTypeIds = new Set([targetTypeId])
-          for (const ref of pendingRefs) loadedTypeIds.add(ref.typeId)
           // 类型纠正：显式给了 typeName，而同一个「同做法键」在**别的类型**下也有行 →
           // 那些类型的分片必须一起读进来，否则 upsert 看不到旧条，只会新开一条。
           if (typeNameGiven) {
@@ -470,7 +430,6 @@ export function buildTools(defineTool, config = {}) {
           const misplacedRow = loadedRows.some((row) => !loadedTypeSet.has(String((row && row.typeId) || SYSTEM_TYPE.id)))
           if (!misplacedRow) {
             const store = { version: manifest.version, types: typeStore.types, clusters: manifest.clusters, experiences: loadedRows }
-            pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
             // skipClusters：partial store 上重算簇没有意义（别的类型没有行），由 recordShardWrite 按
             // touched 类型重算（签名走 state 快速路径，成本很小）。
             result = upsertExperience(store, upsertInput, { ...upsertOptions, skipClusters: true })
@@ -494,7 +453,7 @@ export function buildTools(defineTool, config = {}) {
         }
       }
 
-      // 慢路径（老库 / 带 verdicts 回填 / 需要跨类型继承）：保持 0.13 的全量读—改—写。
+      // 慢路径（老库 / 需要跨类型继承）：保持 0.13 的全量读—改—写。
       if (result === null) {
         const store = readStore(dataDir)
         if (!typeNameGiven && autoAssign && routedCluster === null && !typeFromTags) {
@@ -516,13 +475,6 @@ export function buildTools(defineTool, config = {}) {
             }
           }
         }
-        // 回填（0.13.0）：模型把上一条 pending 的判定带回来；插件只写回，不判断。
-        // 只允许回填本会话自己的待判定（以前 B 会话能改 A 会话的行）。
-        verdictResults = haveVerdicts
-          ? resolveVerdicts(store, args.verdicts, { sessionId, requireSession: config.autoBind !== false })
-          : []
-        // 待判定队列在写入本条之前取：刚记的这条不算「提醒过一次」，下一轮才出现。
-        pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
         result = upsertExperience(store, upsertInput, upsertOptions)
         directionDropped = pruneRowForeignDirections(result.experience)
         canonicalizeRowFamily(result.experience)
@@ -530,18 +482,7 @@ export function buildTools(defineTool, config = {}) {
         writeStore(dataDir, store)
         activeCount = visibleExperiences(store).length
       }
-      // 回执自洽（0.21.3 R4 缺陷 1）：pending 快照取在 upsert 之前（「本轮新记的 pending 不当轮提醒」），
-      // 而 outcome 合并会在 upsert 里把同一行就地置 decided。同一份回执不能既报 verdict=decided
-      // 又把它列进 pending（否则模型会对已判定行重复回填，resolveVerdicts 不拒已判定行）。
-      // 快路径/慢路径的行对象都是 store 内的引用，按 upsert 后的真实状态过滤即可。
-      // R7 缺陷 D2：被取代（superseded_by）/退休/删除的行 verdict 仍是 pending，只判 verdict
-      // 会把「本轮刚被取代」的 p1 又列成待判定（回执自相矛盾，模型还会重复回填）。按可见性一起滤。
-      pendingOut = {
-        rows: pendingOut.rows.filter((item) => item !== null && typeof item === 'object'
-          && item.verdict === 'pending'
-          && !item.superseded_by && !item.retired_at && !item.deleted_at),
-        skipped: pendingOut.skipped,
-      }
+
       // 技能账本：用了技能就回填结果；撞到障碍就按签名计数（连续 3 次覆盖并归档）。
       let skillResult = null
       let skillWarning = null
@@ -567,11 +508,11 @@ export function buildTools(defineTool, config = {}) {
           } else if (blocked.length === 1) {
             skillResult = applySkillObstacle(dataDir, slug, { blockedBy: blocked[0], label: args.note, intent: args.intent })
           } else {
-            // 未判定（pending）的技能使用不记 helped：G=0 只是「还没结论」，记成功会虚抬置信度。
-            const skillVerdict = result.experience.verdict === 'pending'
+            // outcome 缺省落 unknown（G=0）时记 neutral：还没结论，记成功会虚抬置信度。
+            const skillOutcome = result.experience.outcome === 'unknown'
               ? 'neutral'
               : (Number(result.experience.G) < 0 ? 'hurt' : 'helped')
-            skillResult = applySkillOutcome(dataDir, slug, skillVerdict, { intent: args.intent })
+            skillResult = applySkillOutcome(dataDir, slug, skillOutcome, { intent: args.intent })
           }
           const warning = skillResult.action === 'multi'
             ? (skillResult.results.find((item) => typeof item.warning === 'string') || {}).warning
@@ -602,13 +543,9 @@ export function buildTools(defineTool, config = {}) {
           ]
           : []),
       ].filter(Boolean).join('；'), 900)
-      const pending = config.pendingReceipt === false
-        ? []
-        : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item), edit: pendingEdit(item) }) }))
       const receipt = slimReceipt({
         action: result.action,
         id: result.experience.id,
-        verdict: result.experience.verdict,
         hits: result.experience.hits,
         outcome: result.experience.outcome,
         G: result.experience.G,
@@ -633,8 +570,6 @@ export function buildTools(defineTool, config = {}) {
         signWarning: result.signMismatch === true
           ? `outcome（${result.experience.outcome}）与分步回报反号：G=${result.experience.G} 取最弱一步，统计会按 G 记失败。`
           : undefined,
-        verdicts: verdictSummary(verdictResults),
-        pending: pending.length > 0 ? pending : undefined,
         // 标签：归一后的清单 + 被丢弃的原文 + 缺面提示。模型看到 tagWarning 就能当场补一个动作标签。
         tags: savedTags.length > 0 ? savedTags : undefined,
         tagsRejected: rejectedTags.length > 0 ? rejectedTags.slice(0, 4).map((item) => clipText(item.value, 200)) : undefined,
@@ -649,7 +584,6 @@ export function buildTools(defineTool, config = {}) {
         intent: result.experience.intent,
         action: result.experience.action,
         outcome: result.experience.outcome,
-        verdict: result.experience.verdict,
         typeName: result.experience.typeName,
         hits: result.experience.hits,
         chars: measure(receipt),
@@ -903,7 +837,7 @@ export function buildTools(defineTool, config = {}) {
       }
       const host = hostSessionOf(exec)
       const hostCwd = host.cwd !== '' ? host.cwd : (config.cwd || process.cwd())
-      // 召回也要拿到当前会话：pending 只发本会话的，回填也只能结自己的账。
+      // 召回也要拿到当前会话：recent 只发本会话的，跨会话内容不外泄。
       // 宿主给了确切 agent/session id 就直接用；否则退回本工作区最近写入的会话。
       let activeSession = null
       if (config.autoBind !== false) {
@@ -916,11 +850,6 @@ export function buildTools(defineTool, config = {}) {
         }
       }
       const sessionId = coldMode ? undefined : (activeSession === null ? undefined : activeSession.sessionId)
-      // 回填（0.13.0）：召回时顺手把上一条 pending 结掉，模型不必为判定新开一次调用。
-      // cold 模式只读：不结账、不写盘（否则会把冷档子集当成整库写回去）。
-      const verdictResults = !coldMode && Array.isArray(args.verdicts) && args.verdicts.length > 0
-        ? resolveVerdicts(fullStore(), args.verdicts, { sessionId, requireSession: config.autoBind !== false })
-        : []
       // 技能优先：高确定技能命中时只返回技能本身，不再列具体经验。
       // 只拿还没全局注册的技能：注册过的交给 DSH 当普通技能用，经验库不再排序它
       // cold 模式不参与技能匹配：查冷档就是查冷档，别被技能正文盖掉。
@@ -943,13 +872,12 @@ export function buildTools(defineTool, config = {}) {
 
       /**
        * 命中簇时只读「主簇 + 次簇(≥0.7×主) + 未分类」的分片，再走同一个 rankExperiences。
-       * 回退全量的条件（任一命中）：无 manifest / 冷档 / routing≠on / 有 verdicts 回写 /
+       * 回退全量的条件（任一命中）：无 manifest / 冷档 / routing≠on /
        * recent 需要跨全部会话却没有索引 / 路由 fallback / 收窄后不足 3 条（rankExperiences 此时本来就会退回全量 pool）。
-       * 写回（mark / pending 提醒）走 writeTypeShards + touched 类型的全部行；
+       * 写回（mark）走 writeTypeShards + touched 类型的全部行；
        * 红线：partial store 绝不交给 writeStore。
        */
       const canDownPush = manifest !== null && !coldMode && routing === 'on'
-        && verdictResults.length === 0
         && !(recentRequested && recentAllSessions && sessionIdText === '')
       let store = null
       let usedPartial = false
@@ -966,7 +894,7 @@ export function buildTools(defineTool, config = {}) {
             && Number(second.score) >= Number(route.score) * 0.7
           if (secondUsable) typeIds.add(String(second.clusterId))
           const loaded = readShardRecordsOfTypes(dataDir, manifest, [...typeIds])
-          const visibleRows = loaded.records.filter((row) => row && !row.deleted_at && !row.superseded_by && !row.retired_at && row.verdict !== 'skipped')
+          const visibleRows = loaded.records.filter((row) => row && !row.deleted_at && !row.superseded_by && !row.retired_at)
           const primaryRows = visibleRows.filter((row) => String(row.typeId) === String(route.clusterId) || String(row.typeId) === SYSTEM_TYPE.id)
           const secondaryRows = secondUsable ? visibleRows.filter((row) => String(row.typeId) === String(second.clusterId)) : []
           if (primaryRows.length + secondaryRows.length >= 3) {
@@ -1074,39 +1002,6 @@ export function buildTools(defineTool, config = {}) {
       // 自动标签是加分信号，不该拥有「清空候选」的权力，所以 on 档跳过这道清空。
       if (result.weak === true && Number(result.topSimilarity || 0) < 0.2 && !tagRankAppliedNow) result.candidates = []
       result.pendingSkills = pendingSkills
-      // 待判定：随回执带出（≤2 条）。cold 模式不查待判定、更不写盘。
-      // partial 路径用 manifest.pending 的 id+typeId 定向读 pending 所在类型，再定向写回
-      // （task-6 的 writeTypeShards 会就地重算 touched 类型的 stats/recent，不在这里手工算）。
-      let pendingOut
-      if (coldMode) {
-        pendingOut = { rows: [], skipped: [] }
-      } else if (usedPartial && manifest !== null && Array.isArray(manifest.pending) && manifest.pending.length > 0) {
-        const refs = manifest.pending
-          .map((entry) => ({ id: String((entry && entry.id) || ''), typeId: String((entry && entry.typeId) || SYSTEM_TYPE.id) }))
-          .filter((ref) => ref.id !== '')
-        const pendingTypeIds = [...new Set(refs.map((ref) => ref.typeId))]
-        const loadedPending = readShardRecordsOfTypes(dataDir, manifest, pendingTypeIds)
-        const pendingStore = { version: manifest.version, types: manifest.types, clusters: manifest.clusters, experiences: loadedPending.records }
-        pendingOut = pendingTasks(pendingStore, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
-        if (pendingOut.rows.length > 0 || pendingOut.skipped.length > 0) {
-          const rowsByType = groupRowsByType(pendingStore.experiences)
-          writeTypeShards(dataDir, readManifest(dataDir), {
-            touchedTypeIds: pendingTypeIds,
-            rowsByType: Object.fromEntries(pendingTypeIds.map((typeId) => [typeId, rowsByType[typeId] || []])),
-          })
-        }
-      } else {
-        pendingOut = pendingTasks(store, 2, { pendingTtl: config.pendingTtl, sessionId, strict: config.autoBind !== false })
-      }
-      const verdictWrote = verdictResults.some((item) => item.ok)
-      const fullPendingWrote = !usedPartial && (pendingOut.rows.length > 0 || pendingOut.skipped.length > 0)
-      if (!coldMode && (verdictWrote || fullPendingWrote)) {
-        if (fullStoreCache === null) throw new Error('P3-B 内部错误：写回需要全量 store，但当前是 partial 读路径（partial store 不能交给 writeStore）')
-        writeStore(dataDir, fullStoreCache)
-      }
-      const pending = config.pendingReceipt === false
-        ? []
-        : pendingOut.rows.map((item) => ({ id: item.id, brief: pendingBrief(item, { quote: pendingQuote(item), edit: pendingEdit(item) }) }))
       // 归纳提示（实验，2026-11-07）：同族样本够多时给一段原料让模型自己归纳；config.induction=false 可关。
       if (config.induction !== false) {
         // 归纳只用「本次可见」的候选：提示里写的是「本次可见 N 条」，N 必须与返回条数一致。
@@ -1144,8 +1039,6 @@ export function buildTools(defineTool, config = {}) {
         ? result
         : slimRecall(result, { limit: recallLimit })
       if (payload !== null && typeof payload === 'object') {
-        if (pending.length > 0) payload.pending = pending
-        if (verdictResults.length > 0) payload.verdicts = verdictSummary(verdictResults)
         if (typeof result.induction === 'string') payload.induction = result.induction
         if (Number(result.marked) > 0) payload.marked = Number(result.marked)
         payload.pendingSkills = pendingSkills

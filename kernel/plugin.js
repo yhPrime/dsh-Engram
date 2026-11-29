@@ -66,7 +66,7 @@ export async function apply(ctx, rawConfig = {}) {
   }
 
   const tools = createTools(config, defineTool)
-  // 自动记录钩子（0.24.1）：回合收尾时把交付过程落成 pending 经验；**默认关闭**，`autoRecord: true` 才开。
+  // 自动记录钩子（0.24.1）：回合收尾时把交付过程落成一条经验；**默认关闭**，`autoRecord: true` 才开。
   const recordTool = tools.find((tool) => tool.name === 'exp_record') || null
   const objectTool = tools.find((tool) => tool.name === 'exp_object') || null
   const recorder = recordTool === null ? null : createAutoRecorder({ config, record: recordTool, object: objectTool, audit })
