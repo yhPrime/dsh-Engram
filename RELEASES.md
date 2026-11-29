@@ -35,6 +35,12 @@
 
 ## 当前发布
 
+- **v0.47.0（移除「手动判定经验成败」：exp_record 缺省 outcome 直接落 unknown）** — 用户口径：不该存在「让用户判断经验成没成功」的功能
+  - `exp_record` 不给 `outcome` 时直接记 `unknown`（G=0，决定态），不再挂「待判定」；`exp_record` / `exp_recall` 去掉 `verdicts` 参数与回执里的 `pending`/`verdicts`，记录结果不再带 `verdict`
+  - 删 `pendingRows` / `pendingTasks` / `resolveVerdicts` / `pendingBrief`、每会话 pending 上限与 TTL 转 skipped、`manifest.pending` 索引、提示段「待判定 N 条」行与「verdicts 回填」字样；`kernel/brief.js` 整文件删除
+  - 控制台删 `GET /pending`、`POST /verdicts`、`PendingBackfill`、概览/用量待判定卡、经验列表「判定」筛选与字段；设置去掉 `pendingTtl` / `pendingReceipt`
+  - 旧数据不重写：历史 `verdict=pending` 行按普通 `unknown` 读取；升级后若外部脚本调 `/pending` 或传 `verdicts`，需自行移除
+
 - **v0.46.3（重建路径两处修复：lockBusyError 未定义吞错、flat 布局 manifest 丢失重建丢数据）** — 只改内核重建路径；不新增工具、不改磁盘格式与工具 schema
   - **缺陷 1：重建路径抛 `lockBusyError is not defined`** — 手工改过分片或 `_index.json` 后，manifest 的 count/bytes/hash 与磁盘不符 → 重建分支内部 `assertDeclaredBucketsIntact` / `assertFamilyBucketsIntact` 抛出真实错误 → 外层 catch 调 `lockBusyError(error)`，但 `kernel/store-lock.js` 只定义了该函数却没 export，`store.js` 也没导入 → ReferenceError 把真实报错整个吞掉，只剩一行无信息量的报错
   - **修法**：`store-lock.js` 的 `lockBusyError` 改为 export，`store.js` 的 import 补上；两处重建 catch（分族分支、旧布局分支）恢复正常判锁

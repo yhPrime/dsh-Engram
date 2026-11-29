@@ -417,7 +417,7 @@ window.__ModuleLoader__.load({
 .eng-legend-dot { width: 7px; height: 7px; border-radius: var(--eng-r-full); background: var(--eng-accent); }
 .eng-warn-text { color: var(--eng-tone-warn-fg); }
 .eng-bad-text { color: var(--eng-tone-bad-fg); }
-/* P2 概览：7 日柱条 / 类型分布 / 存储格 / 待判定 */
+/* P2 概览：7 日柱条 / 类型分布 / 存储格 */
 .eng-spark { display: flex; align-items: flex-end; gap: var(--eng-s-1); height: var(--eng-spark-h); padding-top: var(--eng-s-2); }
 .eng-spark-col { flex: 1 1 0; display: flex; align-items: flex-end; height: 100%; min-width: 6px; }
 .eng-spark-bar { width: 100%; min-height: 2px; border-radius: var(--eng-r-1) var(--eng-r-1) 0 0; background: color-mix(in srgb, var(--eng-accent) 55%, transparent); }
@@ -439,7 +439,7 @@ window.__ModuleLoader__.load({
 .eng-strong { font-weight: var(--eng-fw-strong); }
 .eng-row-button { width: 100%; border: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); background: transparent; color: inherit; font: inherit; text-align: left; }
 .eng-pending-row { display: flex; align-items: center; gap: var(--eng-s-2); }
-/* 待判定回填（0.21.1 P0）：勾选批量 + 单条点按；批量二次确认在同一行内完成，不弹系统框。 */
+/* 批量动作行（0.22.0）：勾选批量 + 单条点按；批量二次确认在同一行内完成，不弹系统框。 */
 .eng-pending-batch { display: flex; align-items: center; gap: var(--eng-s-2); flex-wrap: wrap; margin-top: var(--eng-s-2); }
 .eng-pending-pick { accent-color: var(--dsw-alias-link, #4176e6); flex: 0 0 auto; }
 /* 分步回报：一格一步，最低步（决定整条 G）标出来。 */
@@ -928,82 +928,6 @@ window.__ModuleLoader__.load({
           ? `有 ${open} 个未解障碍：先解决障碍，再攒结案次数`
           : `距固化：还差 ${need} 次 helped（当前比例 ${Math.round(ratio * 100)}%，需 ≥80%）`
       return { uses, helped, hurt, ratio, open, need, solid, hint }
-    }
-    /**
-     * 待判定回填（0.21.1 P0）：三处 pending 列表共用。
-     * - 单条点按照旧；勾选后可批量，批量要再点一次确认（不用 confirm 弹窗）。
-     * - 后端逐条返回 ok/失败，失败原因直接显示，不整批回滚。
-     */
-    function PendingBackfill(props) {
-      const rows = Array.isArray(props.rows) ? props.rows : []
-      const labelOf = (key) => outcomeOf(key)[0]
-      const [picked, setPicked] = useState([])
-      const [pendingConfirm, setPendingConfirm] = useState('')
-      const [busy, setBusy] = useState(false)
-      const [notice, setNotice] = useState('')
-      // 列表变了（回填后重拉）就把不存在的勾选清掉，避免下一次批量带上幽灵 id。
-      useEffect(() => {
-        const ids = new Set(rows.map((row) => row.id))
-        setPicked((prev) => prev.filter((id) => ids.has(id)))
-      }, [rows.map((row) => row.id).join('|')])
-      const toggle = (id) => setPicked((prev) => prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id])
-      const submit = async (ids, outcome) => {
-        if (busy || ids.length === 0) return
-        setBusy(true)
-        setNotice('')
-        try {
-          const data = await request('/verdicts', { method: 'POST', body: { verdicts: ids.map((id) => ({ id, outcome })) } })
-          const results = Array.isArray(data) ? data : (data && Array.isArray(data.results) ? data.results : [])
-          const failed = results.filter((item) => item && item.ok === false)
-          setNotice(failed.length === 0
-            ? `已回填 ${ids.length} 条`
-            : `回填 ${Math.max(0, results.length - failed.length)}/${results.length} 条；失败：${failed.map((item) => `${item.id}（${item.error || '未知原因'}）`).join('；')}`)
-          setPicked([])
-          setPendingConfirm('')
-          if (typeof props.onChanged === 'function') props.onChanged()
-        } catch (error) {
-          setNotice(error && error.message ? error.message : String(error))
-        } finally {
-          setBusy(false)
-        }
-      }
-      const batchButton = (key) => {
-        const confirm = pendingConfirm === key
-        return h(Button, {
-          key,
-          small: true,
-          disabled: busy || picked.length === 0,
-          onClick: () => {
-            if (!confirm) { setPendingConfirm(key); return }
-            submit(picked, key)
-          },
-        }, confirm ? `确认${labelOf(key)} ${picked.length} 条` : labelOf(key))
-      }
-      return h('div', null,
-        rows.length === 0
-          ? h('div', { className: 'eng-muted' }, props.loading ? '读取中…' : '没有待判定的记录')
-          : h('div', { className: 'eng-stack' }, rows.map((row) => {
-            const step = stepSummaryOf(row)
-            const sub = [props.showId ? row.id : '', row.brief || '', step].filter((part) => part !== '').join(' · ')
-            return h('div', { key: row.id, className: 'eng-pending-row' },
-              h('input', { type: 'checkbox', className: 'eng-pending-pick', checked: picked.includes(row.id), onChange: () => toggle(row.id), 'aria-label': `选择待判定 ${row.id}` }),
-              h(SourceBadge, { row }),
-              h('div', { className: 'eng-row-main' },
-                h('div', { className: 'eng-row-intent' }, row.intent || row.action || '—'),
-                sub !== '' ? h('div', { className: 'eng-row-sub' }, sub) : null),
-              h('div', { className: 'eng-actions' },
-                h(Button, { small: true, disabled: busy, onClick: () => submit([row.id], 'success') }, '成功'),
-                h(Button, { small: true, disabled: busy, onClick: () => submit([row.id], 'corrected') }, '纠正'),
-                h(Button, { small: true, disabled: busy, onClick: () => submit([row.id], 'failed') }, '失败')))
-          })),
-        rows.length > 0
-          ? h('div', { className: 'eng-pending-batch' },
-            h('span', { className: 'eng-muted' }, `已选 ${picked.length} 条`),
-            batchButton('success'),
-            batchButton('corrected'),
-            batchButton('failed'),
-            notice !== '' ? h('span', { className: 'eng-muted' }, notice) : null)
-          : (notice !== '' ? h('div', { className: 'eng-muted' }, notice) : null))
     }
     /**
      * 到期复核清单（0.22.0 P2）：经验页与技能页共用。
@@ -1520,17 +1444,16 @@ window.__ModuleLoader__.load({
     }
     /**
      * 首页 = 工作台（0.44 D6）。三块，按「要不要我动手」排序：
-     *   1 待我处理：待判定 / 到期复核 —— 不处理就会烂在库里的东西，排最前
+     *   1 待我处理：到期复核 —— 不处理就会烂在库里的东西，排最前
      *   2 库况：可见经验 / 技能 / 对象 + 7 日调用曲线 + 族分布前 6
      *   3 快捷动作：记录经验 / 检索召回 / 沉淀技能
      *
      * 0.43 之前这里其实是运维面板：8 个区块，「存储结构」卡（manifest 字节、family-flat、
-     * schema 2）占着屏幕正中的主视觉，真正要处理的「待判定」被挤到右栏第三屏。
+     * 存储结构整卡已搬到 设置 → 维护；冷档折叠块去掉了（冷档经验页的一个视图）；
      * 存储结构整卡已搬到 设置 → 维护；冷档折叠块去掉了（冷档本身是经验页的一个视图）；
      * 「最近经验」与「技能状态」也不再占首页 —— 它们分别是经验页列表与技能页的首屏内容。
      */
     function Overview(props) {
-      const pending = useLoad(useCallback(() => request('/pending'), []))
       const due = useLoad(useCallback(() => request('/experiences?due=1&limit=200'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
       const families = useLoad(useCallback(() => request('/families'), []))
@@ -1538,7 +1461,7 @@ window.__ModuleLoader__.load({
       const autoRecordState = (props.seedSettings && props.seedSettings.config && typeof props.seedSettings.config === 'object')
         ? props.seedSettings.config.autoRecord
         : (settings.data && settings.data.config ? settings.data.config.autoRecord : undefined)
-      useRefreshEvent(useCallback(() => { pending.reload(); due.reload(); settings.reload(); families.reload(); objects.reload() }, [pending.reload, due.reload, settings.reload, families.reload, objects.reload]))
+      useRefreshEvent(useCallback(() => { due.reload(); settings.reload(); families.reload(); objects.reload() }, [due.reload, settings.reload, families.reload, objects.reload]))
       const state = props.state || {}
       const totals = state.totals || {}
       const usage = state.usage || {}
@@ -1547,7 +1470,6 @@ window.__ModuleLoader__.load({
       const familyList = families.data && Array.isArray(families.data.families) ? families.data.families : []
       const familyRows = familyList.slice(0, 6).map((item) => [item.family, Number(item.count) || 0])
       const familyMax = Math.max(1, ...familyRows.map(([, value]) => value))
-      const pendingRows = Array.isArray(pending.data) ? pending.data : []
       const dueRows = due.data && Array.isArray(due.data.rows) ? due.data.rows : []
       const objectTotal = objects.data && objects.data.available !== false ? Number(objects.data.total) || 0 : null
       const kpis = [
@@ -1555,30 +1477,18 @@ window.__ModuleLoader__.load({
         ['固化技能', totals.skills, '个'],
         ['对象', objectTotal, '个'],
       ]
-      // 0.21.1 P0：批量回填交给共用组件；单条与批量都走 PendingBackfill，首页保持最短路径。
-      const pendingChanged = () => { pending.reload(); if (typeof props.onChanged === 'function') props.onChanged() }
       const dueChanged = () => { due.reload(); if (typeof props.onChanged === 'function') props.onChanged() }
-      const todoCount = pendingRows.length + dueRows.length
       return h('div', { className: 'eng-fill' },
         h('div', { className: 'eng-scroll eng-stack' },
           autoRecordState === false
-            ? h('div', { className: 'eng-muted' }, '自动记录已关闭（默认关）：回合收尾不会自动落待判定经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
+            ? h('div', { className: 'eng-muted' }, '自动记录已关闭（默认关）：回合收尾不会自动落经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
             : null,
 
           // ---- 1 待我处理 ----
           h('div', { className: 'eng-section-head' },
             h('h2', { className: 'eng-section-title' }, '待我处理'),
-            h('span', { className: 'eng-muted' }, todoCount === 0 ? '暂无待办' : `待判定 ${pendingRows.length} · 到期复核 ${dueRows.length}`)),
+            h('span', { className: 'eng-muted' }, dueRows.length === 0 ? '暂无待办' : `到期复核 ${dueRows.length}`)),
           h('div', { className: 'eng-cols eng-section' },
-            h('div', { className: 'eng-card eng-section-card' },
-              h('div', { className: 'eng-section-head' },
-                h('h3', { className: 'eng-section-title' }, `待判定（${pendingRows.length}）`),
-                h(Button, { small: true, onClick: () => props.onGo('usage') }, '全部')),
-              h('div', { className: 'eng-muted eng-section-note' }, GLOSSARY.pending),
-              pending.error ? h(Banner, { bad: true }, pending.error) : null,
-              pendingRows.length === 0
-                ? h('div', { className: 'eng-muted' }, pending.loading ? '读取中…' : '没有待判定的记录')
-                : h(PendingBackfill, { rows: pendingRows.slice(0, 3), loading: pending.loading, onChanged: pendingChanged })),
             h('div', { className: 'eng-card eng-section-card' },
               h('div', { className: 'eng-section-head' },
                 h('h3', { className: 'eng-section-title' }, `到期复核（${dueRows.length}）`),
@@ -1651,7 +1561,6 @@ window.__ModuleLoader__.load({
       const [outcome, setOutcome] = useState('')
       const [lifecycle, setLifecycle] = useState('')
       const [source, setSource] = useState('')
-      const [verdict, setVerdict] = useState('')
       const [sort, setSort] = useState('recent')
       const [pageSize, setPageSize] = useState(50)
       const [page, setPage] = useState(0)
@@ -1666,11 +1575,10 @@ window.__ModuleLoader__.load({
         if (outcome !== '') params.set('outcome', outcome)
         if (lifecycle !== '') params.set('lifecycle', lifecycle)
         if (source !== '') params.set('source', source)
-        if (verdict !== '') params.set('verdict', verdict)
         return request(`/experiences?${params.toString()}`)
-      }, [outcome, lifecycle, source, verdict, sort, page, pageSize, family]))
+      }, [outcome, lifecycle, source, sort, page, pageSize, family]))
       // 换筛选/排序/页大小时回到第一页，避免停在越界页码。
-      useEffect(() => { setPage(0) }, [outcome, lifecycle, source, verdict, sort, pageSize])
+      useEffect(() => { setPage(0) }, [outcome, lifecycle, source, sort, pageSize])
       useRefreshEvent(list.reload)
       const detail = useLoad(useCallback(() => selected === null ? Promise.resolve(null) : request(`/experience?id=${encodeURIComponent(selected)}`), [selected]))
       // 窄面板下列表与详情会被压成一列：选中后把详情卡片滚进视野，否则看起来「点了没反应」。
@@ -1787,10 +1695,6 @@ window.__ModuleLoader__.load({
             h('option', { value: '' }, '全部来源'),
             h('option', { value: 'auto' }, '自动记录'),
             h('option', { value: 'manual' }, '手动记录')),
-          h('select', { className: 'eng-select', style: { width: 104 }, value: verdict, onChange: (event) => setVerdict(event.target.value), title: '按判定筛选：待判定是 outcome 留空、等回填的记录' },
-            h('option', { value: '' }, '全部判定'),
-            h('option', { value: 'pending' }, '待判定'),
-            h('option', { value: 'decided' }, '已判定')),
           h('select', { className: 'eng-select', style: { width: 120 }, value: sort, onChange: (event) => setSort(event.target.value) },
             h('option', { value: 'recent' }, '最近'),
             h('option', { value: 'g' }, 'G'),
@@ -1955,7 +1859,6 @@ window.__ModuleLoader__.load({
                 h('dt', null, '反馈'), h('dd', null, row.feedback ? `有帮助 ${row.feedback.helped || 0} / 没帮上 ${row.feedback.hurt || 0}` : '无'),
                 row.retrievals > 0 ? h('dt', null, '主动提取') : null,
                 row.retrievals > 0 ? h('dd', null, `${row.retrievals} 次`) : null,
-                h('dt', null, '判定'), h('dd', null, row.verdict === 'pending' ? '待判定' : (row.verdict || '—')),
                 h('dt', null, '时效'), h('dd', null, [
                   h(LifecycleBadge, { key: 'lifecycle', state: lifecycleStateOf(row) }),
                   h('span', { key: 'volatility' }, `${VOLATILITY_LABELS[row.volatility] || row.volatility || '半稳定'}${row.freshness === undefined ? '' : ` · 新鲜度 ${fmtNumber(row.freshness)}`}`),
@@ -2044,17 +1947,8 @@ window.__ModuleLoader__.load({
           setError(caught.message || String(caught))
         }
       }
-      const backfill = async (id, outcome) => {
-        try {
-          await request('/verdicts', { method: 'POST', body: { verdicts: [{ id, outcome }] } })
-          await run()
-        } catch (caught) {
-          setError(caught.message || String(caught))
-        }
-      }
       const candidates = result ? (result.candidates || result.rows || []) : []
       const recent = result && Array.isArray(result.recent) ? result.recent : []
-      const pendingRows = result && Array.isArray(result.pending) ? result.pending : []
       const route = result && result.route !== null && typeof result.route === 'object' ? result.route : null
       const engineShape = candidates.some((item) => Array.isArray(item.evidence))
       const copyResult = () => {
@@ -2133,9 +2027,6 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, fmtNumber(item.score)))),
               result.tagShadow.note ? h('div', { className: 'eng-muted', style: { marginTop: 8, fontSize: 12 } }, result.tagShadow.note) : null,
               h('div', { className: 'eng-muted', style: { marginTop: 8, fontSize: 12 } }, '影子只计算、不改变上面的候选顺序；只用于看标签排序与类型路由的差异。'))) : null,
-          pendingRows.length > 0 ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
-            h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h('strong', null, `待判定（${pendingRows.length}）`), h('span', { className: 'eng-muted' }, '顺手回填，不用另开调用')),
-            h(PendingBackfill, { rows: pendingRows, showId: true, onChanged: run })) : null,
           result.skill ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
             h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h(Badge, { tone: 'brand' }, result.mode === 'skill-trial' ? '试用技能' : '高确定技能'), h('span', { className: 'eng-mono' }, result.skill.id)),
             h('h3', { className: 'eng-detail-title' }, result.skill.name),
@@ -3415,13 +3306,11 @@ window.__ModuleLoader__.load({
 
     function Usage() {
       const usage = useLoad(useCallback(() => request('/usage?limit=200'), []))
-      const pending = useLoad(useCallback(() => request('/pending'), []))
       const summary = useLoad(useCallback(() => request('/usage-summary'), []))
-      useRefreshEvent(useCallback(() => { usage.reload(); pending.reload(); summary.reload() }, [usage.reload, pending.reload, summary.reload]))
+      useRefreshEvent(useCallback(() => { usage.reload(); summary.reload() }, [usage.reload, summary.reload]))
       const [openRow, setOpenRow] = useState(-1)
       const [tool, setTool] = useState('')
       const rows = usage.data ? usage.data.rows || [] : []
-      const pendingRows = Array.isArray(pending.data) ? pending.data : []
       const stat = summary.data || { calls: 0, chars: 0, avgChars: 0, withChars: 0, byTool: {} }
       const byTool = stat.byTool || {}
       const toolRows = Object.entries(byTool).sort((left, right) => (Number(right[1]) || 0) - (Number(left[1]) || 0))
@@ -3456,12 +3345,7 @@ window.__ModuleLoader__.load({
       }
       const reuseCount = rows.filter((row) => String(row.reused || '') === 'reuse').length
       const regiveCount = rows.filter((row) => String(row.reused || '') === 'regive').length
-      const backfill = async (row, outcome) => {
-        await request('/verdicts', { method: 'POST', body: { verdicts: [{ id: row.id, outcome }] } })
-        await Promise.all([pending.reload(), summary.reload(), usage.reload()])
-      }
-      const pendingChanged = () => { pending.reload(); summary.reload(); usage.reload() }
-      const error = usage.error || pending.error || summary.error
+      const error = usage.error || summary.error
       const kpis = [
         ['调用次数', stat.calls, '次'],
         ['回执字符', stat.chars, ''],
@@ -3486,11 +3370,6 @@ window.__ModuleLoader__.load({
               h('span', { className: 'eng-row-intent', title: name }, name),
               h('div', { className: 'eng-dist-track' }, h('div', { className: 'eng-dist-fill', style: { width: `${Math.round(((Number(count) || 0) / toolMax) * 100)}%` } })),
               h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, String(count))))))),
-        h('div', { className: 'eng-card eng-section-card eng-section' },
-          h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, `待判定（${pendingRows.length}）`)),
-          pendingRows.length === 0
-            ? h('div', { className: 'eng-muted' }, pending.loading ? '读取中…' : '没有待判定的记录')
-            : h(PendingBackfill, { rows: pendingRows, loading: pending.loading, showId: true, onChanged: pendingChanged })),
         h('div', { className: 'eng-card eng-scroll eng-section' },
           h('div', { className: 'eng-toolbar', style: { padding: 'var(--eng-s-3)' } },
             h('select', { className: 'eng-select', style: { width: 160 }, value: tool, onChange: (event) => { setTool(event.target.value); setOpenRow(-1) } },
@@ -6538,7 +6417,6 @@ window.__ModuleLoader__.load({
       family: '族：把「同一类做法」的经验归到一起，比如都跟「写周报」有关',
       object: '对象：一件件具体的事，比如「那次把 PPT 导成 PDF」',
       G: '可靠度 G：0 到 1，越高表示这条经验被反复验证得越可靠',
-      pending: '待判定：经验已经存下来了，但还没确认它对不对',
       skill: '技能：从经验里提炼出来、可以直接复用的做法',
       cold: '冷档：很久没用到的经验先挪到一边省内存，随时能取回',
       tags: '分类与标签：给经验贴的记号，用来分面筛选（方向 / 主题 / 质量）',
@@ -7028,8 +6906,7 @@ window.__ModuleLoader__.load({
     return {
       // 暴露给测试：详情面板/设置页/各页面都要能单独渲染，防「点击后空白」「设置页堆成一坨」「整页滚」回归。
       DetailPane,
-      // 待判定批量回填 / 到期复核清单：两处都是列表+批量动作，单独导出给渲染回归。
-      PendingBackfill,
+      // 到期复核清单：列表+批量动作，单独导出给渲染回归。
       ReviewDuePanel,
       // 标签选择器单独导出：按面分组与缺面提示都要能被渲染测试盯住（0.20.0 P0）。
       TagPicker,

@@ -3,7 +3,7 @@
  *
  * 公共件（json/fail/readBody、storeOf·storeReadOf·readOf、safeSkills·metaOf、空库回退）
  * 被 api-family / api-skill / api-settings / api-graph 共用；`createRequestHandler`
- * 持有唯一的按原顺序分派表，通用路由（health/state/experiences/usage/pending…）也在这里。
+ * 持有唯一的按原顺序分派表，通用路由（health/state/experiences/usage…）也在这里。
  * 领域路由由 ui/shell.js 注入，避免与领域模块互相 import 成环。
  */
 
@@ -290,16 +290,6 @@ export function buildFeedback(source, id, result) {
   return source.feedback(id, result)
 }
 
-/** `/pending` 的 data：待判定队列（最多 5 条）。 */
-export function buildPending(source) {
-  return source && typeof source.pending === 'function' ? source.pending(5) : []
-}
-
-/** `/verdicts` 的 data：把回填交给 source（逐条返回 ok/失败原因）。 */
-export function buildVerdicts(source, list) {
-  if (!source || typeof source.verdicts !== 'function') throw new Error('当前数据源不支持判定回填')
-  return source.verdicts(Array.isArray(list) ? list : [])
-}
 
 /** `/usage-summary` 的 data：调用次数与回执字符数汇总（token 账）。 */
 export function buildUsageSummary(source) {
@@ -539,8 +529,6 @@ export function createRequestHandler(domains = {}) {
       if (route === '/types') return await family.handleTypes(ctx)
       if (route === '/skills') return await skill.handleSkills(ctx)
       if (route === '/usage') return await handleUsage(ctx)
-      if (route === '/pending') return await handlePending(ctx)
-      if (route === '/verdicts') return await handleVerdicts(ctx)
       if (route === '/usage-summary') return await handleUsageSummary(ctx)
       if (route === '/recall') return await handleRecall(ctx)
       if (route === '/record') return await handleRecord(ctx)
@@ -673,22 +661,6 @@ export function handleUsage(ctx) {
   return json(res, 200, { ok: true, data: { rows } })
 }
 
-export function handlePending(ctx) {
-  const { req, res, active, url, method, deps } = ctx
-  if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
-  return json(res, 200, { ok: true, data: buildPending(active) })
-}
-
-export async function handleVerdicts(ctx) {
-  const { req, res, active, url, method, deps } = ctx
-  if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
-  const body = await readBody(req)
-  try {
-    return json(res, 200, { ok: true, data: buildVerdicts(active, body && body.verdicts) })
-  } catch (error) {
-    return fail(res, 400, 'verdict-failed', String((error && error.message) || error))
-  }
-}
 
 export function handleUsageSummary(ctx) {
   const { req, res, active, url, method, deps } = ctx

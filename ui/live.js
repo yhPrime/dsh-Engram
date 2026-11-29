@@ -337,15 +337,6 @@ export function createLiveSource(config = {}) {
       return engine.listSkills().map(skillRowFromEngine).sort((a, b) => (Number(b.order) || 0) - (Number(a.order) || 0) || String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)) || a.name.localeCompare(b.name, 'zh'))
     },
 
-    pending(limit = 5) {
-      if (engine === null) return []
-      return engine.pending(limit)
-    },
-
-    verdicts(list) {
-      if (engine === null) throw codedError('read-only', '没有 dataDir，无法回填判定。')
-      return engine.resolveVerdicts(Array.isArray(list) ? list : [])
-    },
 
     usageSummary() {
       const rows = this.usageRows(200)
