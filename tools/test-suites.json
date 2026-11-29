@@ -5,6 +5,7 @@
   "source": "current 初始 = 根 package.json 的 test / test:kernel / test:ui / test:tools 并集（151 个）+ 本计划/本轮新增回归；其余全部登记为 legacy。",
   "current": {
     "kernel": [
+      "kernel/tests/flat-rebuild-recovery.test.mjs",
       "kernel/tests/manifest-rebuild-lockbusy.test.mjs",
       "kernel/tests/kernel.test.mjs",
       "kernel/tests/recall.test.mjs",
