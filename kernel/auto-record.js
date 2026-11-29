@@ -1,5 +1,5 @@
 /**
- * 自动记录钩子（0.24.1）：回合收尾时把「这轮做了什么」落成一条待判定经验。
+ * 自动记录钩子（0.24.1）：回合收尾时把「这轮做了什么」落成一条经验。
  *
  * 为什么用 `agent/turn-stopping`：它在回合真正关闭前触发（serial、会被 await），
  * 此时工具都跑完了，模型也不会再输出；不会在回合中途重复记。
@@ -8,13 +8,13 @@
  * - 只记「有交付动作」的回合：纯问答、纯检索、寒暄不记，避免把经验库冲成日志。
  * - 宿主注入的提醒（`<system-reminder>` / 运行时记忆快照 / 后台任务通知）不是用户意图，不记；
  *   以前它们会顶替真实用户消息成为 intent，落成一堆看不出内容的脏行。
- * - outcome 缺省 → pending：自动判成败不可靠，留给 verdicts 回填或 exp_feedback 修正。
+ * - outcome 缺省 → unknown：自动判成败不可靠，留给 exp_feedback 修正（unknown 的 G=0）。
  * - 过程写进 note（工具序列 + 产物路径），结果留给用户/模型后补。
  * - **标签也要自带**（0.24.x）：自动记录没有模型参与，只能按词表 + 工具信号确定性打标签，
  *   否则每条自动记录都是「无标签」，用户要在控制台一条条补。
  * - 模型本回合已经手动 exp_record 的，不再重复记。
  * - **默认关闭**（0.24.1 用户口径）：`ENGINE_CONFIG_DEFAULTS.autoRecord = false`，插件入口的 config
- *   代理把缺省值补成 false；要记由设置页或插件行显式打开。每轮都落一条待判定经验既没人回填又占库。
+ *   代理把缺省值补成 false；要记由设置页或插件行显式打开。每轮都落一条经验既没人回填又占库。
  */
 
 import path from 'node:path'
@@ -385,7 +385,7 @@ export function buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir }
     artifacts,
     // 标签必须自带（0.24.x）：自动记录没有模型参与，事后没人补，用户只能一条条手填。
     ...(tags.length === 0 ? {} : { context: tags }),
-    // 不写 outcome：走 pending，等回执/用户纠正回填。
+    // 不写 outcome：落 unknown（G=0），事后由 exp_feedback 修正。
   }
 }
 

@@ -62,7 +62,7 @@ await check('每轮提示：renderHint 含类型目录/上限且有长度上限'
   const hint = renderHint({ dataDir: dir, providerStateFile: path.join(dir, 'none.json'), mnemonDataDir: path.join(dir, 'none') })
   // 0.13.0：默认瘦身档只留用法与条数，不再列类型目录。
   assert.ok(hint.includes('exp_recall'))
-  assert.ok(hint.includes('verdicts'))
+  assert.ok(hint.includes('exp_record'))
   assert.ok(hint.length <= 900)
   // full 档保留类型目录（回滚用）。
   const full = renderHintFull({ dataDir: dir, providerStateFile: path.join(dir, 'none.json'), mnemonDataDir: path.join(dir, 'none') })

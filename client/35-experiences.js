@@ -28,7 +28,6 @@
       const [outcome, setOutcome] = useState('')
       const [lifecycle, setLifecycle] = useState('')
       const [source, setSource] = useState('')
-      const [verdict, setVerdict] = useState('')
       const [sort, setSort] = useState('recent')
       const [pageSize, setPageSize] = useState(50)
       const [page, setPage] = useState(0)
@@ -43,11 +42,10 @@
         if (outcome !== '') params.set('outcome', outcome)
         if (lifecycle !== '') params.set('lifecycle', lifecycle)
         if (source !== '') params.set('source', source)
-        if (verdict !== '') params.set('verdict', verdict)
         return request(`/experiences?${params.toString()}`)
-      }, [outcome, lifecycle, source, verdict, sort, page, pageSize, family]))
+      }, [outcome, lifecycle, source, sort, page, pageSize, family]))
       // 换筛选/排序/页大小时回到第一页，避免停在越界页码。
-      useEffect(() => { setPage(0) }, [outcome, lifecycle, source, verdict, sort, pageSize])
+      useEffect(() => { setPage(0) }, [outcome, lifecycle, source, sort, pageSize])
       useRefreshEvent(list.reload)
       const detail = useLoad(useCallback(() => selected === null ? Promise.resolve(null) : request(`/experience?id=${encodeURIComponent(selected)}`), [selected]))
       // 窄面板下列表与详情会被压成一列：选中后把详情卡片滚进视野，否则看起来「点了没反应」。
@@ -164,10 +162,6 @@
             h('option', { value: '' }, '全部来源'),
             h('option', { value: 'auto' }, '自动记录'),
             h('option', { value: 'manual' }, '手动记录')),
-          h('select', { className: 'eng-select', style: { width: 104 }, value: verdict, onChange: (event) => setVerdict(event.target.value), title: '按判定筛选：待判定是 outcome 留空、等回填的记录' },
-            h('option', { value: '' }, '全部判定'),
-            h('option', { value: 'pending' }, '待判定'),
-            h('option', { value: 'decided' }, '已判定')),
           h('select', { className: 'eng-select', style: { width: 120 }, value: sort, onChange: (event) => setSort(event.target.value) },
             h('option', { value: 'recent' }, '最近'),
             h('option', { value: 'g' }, 'G'),
@@ -332,7 +326,6 @@
                 h('dt', null, '反馈'), h('dd', null, row.feedback ? `有帮助 ${row.feedback.helped || 0} / 没帮上 ${row.feedback.hurt || 0}` : '无'),
                 row.retrievals > 0 ? h('dt', null, '主动提取') : null,
                 row.retrievals > 0 ? h('dd', null, `${row.retrievals} 次`) : null,
-                h('dt', null, '判定'), h('dd', null, row.verdict === 'pending' ? '待判定' : (row.verdict || '—')),
                 h('dt', null, '时效'), h('dd', null, [
                   h(LifecycleBadge, { key: 'lifecycle', state: lifecycleStateOf(row) }),
                   h('span', { key: 'volatility' }, `${VOLATILITY_LABELS[row.volatility] || row.volatility || '半稳定'}${row.freshness === undefined ? '' : ` · 新鲜度 ${fmtNumber(row.freshness)}`}`),

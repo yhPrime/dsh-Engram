@@ -35,17 +35,8 @@
           setError(caught.message || String(caught))
         }
       }
-      const backfill = async (id, outcome) => {
-        try {
-          await request('/verdicts', { method: 'POST', body: { verdicts: [{ id, outcome }] } })
-          await run()
-        } catch (caught) {
-          setError(caught.message || String(caught))
-        }
-      }
       const candidates = result ? (result.candidates || result.rows || []) : []
       const recent = result && Array.isArray(result.recent) ? result.recent : []
-      const pendingRows = result && Array.isArray(result.pending) ? result.pending : []
       const route = result && result.route !== null && typeof result.route === 'object' ? result.route : null
       const engineShape = candidates.some((item) => Array.isArray(item.evidence))
       const copyResult = () => {
@@ -124,9 +115,6 @@
                 h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, fmtNumber(item.score)))),
               result.tagShadow.note ? h('div', { className: 'eng-muted', style: { marginTop: 8, fontSize: 12 } }, result.tagShadow.note) : null,
               h('div', { className: 'eng-muted', style: { marginTop: 8, fontSize: 12 } }, '影子只计算、不改变上面的候选顺序；只用于看标签排序与类型路由的差异。'))) : null,
-          pendingRows.length > 0 ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
-            h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h('strong', null, `待判定（${pendingRows.length}）`), h('span', { className: 'eng-muted' }, '顺手回填，不用另开调用')),
-            h(PendingBackfill, { rows: pendingRows, showId: true, onChanged: run })) : null,
           result.skill ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
             h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h(Badge, { tone: 'brand' }, result.mode === 'skill-trial' ? '试用技能' : '高确定技能'), h('span', { className: 'eng-mono' }, result.skill.id)),
             h('h3', { className: 'eng-detail-title' }, result.skill.name),

@@ -85,8 +85,6 @@ const CORE_TESTS = [
   'kernel/tests/cluster.test.mjs',
   'kernel/tests/hint-cache.test.mjs',
   'kernel/tests/tools.test.mjs',
-  'kernel/tests/pending.test.mjs',
-  'kernel/tests/verdicts.test.mjs',
   'kernel/tests/engine-headless.test.mjs',
   'kernel/tests/plugin.test.mjs',
 ]
@@ -96,8 +94,7 @@ const HASH_FIELDS = [
   'id', 'ts', 'lastSeenAt', 'hits', 'intent', 'action', 'state', 'step_rewards',
   'G', 'GOutcome', 'outcome', 'note', 'origin', 'typeId', 'typeName', 'typeSource',
   'deleted_at', 'superseded_by', 'retired_at', 'supersedes', 'feedback_log',
-  'feedback', 'lastFeedbackAt', 'context', 'verdict', 'verdictAt', 'decidedBy',
-  'pendingReminders', 'dimensions', 'taskId', 'kind', 'stepIndex', 'stepTotal',
+  'feedback', 'lastFeedbackAt', 'context', 'dimensions', 'taskId', 'kind', 'stepIndex', 'stepTotal',
   'failedStep', 'expectedG', 'predictionError', 'history',
 ]
 

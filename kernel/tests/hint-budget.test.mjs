@@ -1,5 +1,5 @@
 /**
- * 提示段预算（0.13.0）：瘦身档常态 ≤160 字符，有 pending ≤320；full 档仍是完整目录。
+ * 提示段预算（0.13.0）：瘦身档常态 ≤160 字符；full 档仍是完整目录。
  *
  * Run: node tests/hint-budget.test.mjs
  */
@@ -41,7 +41,7 @@ check('瘦身档（无 pending，不列技能）≤160 字符', () => {
   const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(hint.length <= 160, `实际 ${hint.length} 字符：${hint}`)
   assert.ok(hint.includes('exp_recall'))
-  assert.ok(hint.includes('verdicts'))
+  assert.ok(hint.includes('exp_record'))
   // 0.24.3 口径：提醒记录经验，但不是什么都记、也不是每轮都记。
   assert.ok(hint.includes('不必每轮'), '提示段应说明不必每轮都记')
   assert.ok(hint.includes('流水账'), '提示段应说明流水账不记')
@@ -51,16 +51,6 @@ check('瘦身档（无 pending，不列技能）≤160 字符', () => {
 check('瘦身档：不列技能时也不出现技能目录', () => {
   const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(!hint.includes('技能：'))
-})
-
-check('有 pending：提示段加一行，总长 ≤320', () => {
-  const withPending = readStore(dir)
-  withPending.experiences.push({ id: 'ex_p', intent: '给 PPT 加装饰', action: '先画一个圆', outcome: 'unknown', G: 0, ts: '2026-11-03T00:00:00.000Z', typeId: 'ty_ppt', typeName: 'PPT / 课件', verdict: 'pending', registeredAt: '2026-11-03T00:00:00.000Z', hits: 1 })
-  writeStore(dir, withPending)
-  const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
-  assert.ok(hint.includes('待判定'), '应提示待判定')
-  assert.ok(hint.includes('ex_p'), '应带出 id')
-  assert.ok(hint.length <= 320, `实际 ${hint.length} 字符：${hint}`)
 })
 
 check('full 档：保留类型目录（回滚用）', () => {

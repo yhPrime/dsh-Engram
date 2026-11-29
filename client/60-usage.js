@@ -1,13 +1,11 @@
 /* module: 60-usage */
     function Usage() {
       const usage = useLoad(useCallback(() => request('/usage?limit=200'), []))
-      const pending = useLoad(useCallback(() => request('/pending'), []))
       const summary = useLoad(useCallback(() => request('/usage-summary'), []))
-      useRefreshEvent(useCallback(() => { usage.reload(); pending.reload(); summary.reload() }, [usage.reload, pending.reload, summary.reload]))
+      useRefreshEvent(useCallback(() => { usage.reload(); summary.reload() }, [usage.reload, summary.reload]))
       const [openRow, setOpenRow] = useState(-1)
       const [tool, setTool] = useState('')
       const rows = usage.data ? usage.data.rows || [] : []
-      const pendingRows = Array.isArray(pending.data) ? pending.data : []
       const stat = summary.data || { calls: 0, chars: 0, avgChars: 0, withChars: 0, byTool: {} }
       const byTool = stat.byTool || {}
       const toolRows = Object.entries(byTool).sort((left, right) => (Number(right[1]) || 0) - (Number(left[1]) || 0))
@@ -42,12 +40,7 @@
       }
       const reuseCount = rows.filter((row) => String(row.reused || '') === 'reuse').length
       const regiveCount = rows.filter((row) => String(row.reused || '') === 'regive').length
-      const backfill = async (row, outcome) => {
-        await request('/verdicts', { method: 'POST', body: { verdicts: [{ id: row.id, outcome }] } })
-        await Promise.all([pending.reload(), summary.reload(), usage.reload()])
-      }
-      const pendingChanged = () => { pending.reload(); summary.reload(); usage.reload() }
-      const error = usage.error || pending.error || summary.error
+      const error = usage.error || summary.error
       const kpis = [
         ['调用次数', stat.calls, '次'],
         ['回执字符', stat.chars, ''],
@@ -72,11 +65,6 @@
               h('span', { className: 'eng-row-intent', title: name }, name),
               h('div', { className: 'eng-dist-track' }, h('div', { className: 'eng-dist-fill', style: { width: `${Math.round(((Number(count) || 0) / toolMax) * 100)}%` } })),
               h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, String(count))))))),
-        h('div', { className: 'eng-card eng-section-card eng-section' },
-          h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, `待判定（${pendingRows.length}）`)),
-          pendingRows.length === 0
-            ? h('div', { className: 'eng-muted' }, pending.loading ? '读取中…' : '没有待判定的记录')
-            : h(PendingBackfill, { rows: pendingRows, loading: pending.loading, showId: true, onChanged: pendingChanged })),
         h('div', { className: 'eng-card eng-scroll eng-section' },
           h('div', { className: 'eng-toolbar', style: { padding: 'var(--eng-s-3)' } },
             h('select', { className: 'eng-select', style: { width: 160 }, value: tool, onChange: (event) => { setTool(event.target.value); setOpenRow(-1) } },

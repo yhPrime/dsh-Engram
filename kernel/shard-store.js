@@ -105,8 +105,6 @@ export const COLD_RETAIN_YEARS = 3
 export const MANIFEST_MAX_BYTES = 128 * 1024
 /** 分片读缓存上限。 */
 export const CACHE_MAX_BYTES = 32 * 1024 * 1024
-/** manifest.pending 最多登记几条（提示段只需要最近几条）。 */
-export const PENDING_INDEX_LIMIT = 50
 /**
  * manifest.taskIndex 最多登记几个键（0.21.3 R1 缺陷 1/3）。
  *
@@ -283,7 +281,6 @@ function normalizeManifest(raw) {
     buckets: Array.isArray(raw.buckets)
       ? raw.buckets.filter((bucket) => bucket && typeof bucket === 'object' && typeof bucket.file === 'string' && bucket.file !== '')
       : [],
-    pending: Array.isArray(raw.pending) ? raw.pending : [],
     recent: Array.isArray(raw.recent) ? raw.recent : [],
     stats: raw.stats !== null && typeof raw.stats === 'object' && !Array.isArray(raw.stats) ? raw.stats : null,
     // null = 「老 manifest 没有这份索引」（与「索引为空」区分：前者要退回慢路径一次补基线）。
@@ -766,18 +763,6 @@ function sameJson(left, right) {
   return JSON.stringify(left) === JSON.stringify(right)
 }
 
-/** 提示段「待判定」只读 manifest（§4.2），不加载经验正文。 */
-function pendingEntries(store) {
-  const rows = (Array.isArray(store && store.experiences) ? store.experiences : [])
-    .filter((row) => row && !row.deleted_at && !row.superseded_by && !row.retired_at && row.verdict === 'pending')
-    .sort((left, right) => String(right.registeredAt || right.ts || '').localeCompare(String(left.registeredAt || left.ts || '')))
-    .slice(0, PENDING_INDEX_LIMIT)
-  return rows.map((row) => ({
-    id: String(row.id || ''),
-    typeId: String(row.typeId || 'ty_other'),
-    intent: String(row.intent || '').slice(0, 120),
-  }))
-}
 
 /** recent 的统一排序：at 倒序、id 升序（同秒也确定，全量与增量两条路才对得上）。 */
 function compareRecent(left, right) {
@@ -1024,7 +1009,6 @@ export function buildManifest(store, buckets, previous = null, options = {}) {
     types: types.map((type) => ({ ...type })),
     clusters: manifestClusters(store, previous),
     buckets: Array.isArray(buckets) ? buckets : [],
-    pending: pendingEntries(store),
     recent: Array.isArray(options.recent) ? options.recent : recentEntries(store),
     stats: options.stats !== undefined && options.stats !== null ? options.stats : statsEntries(store),
     // 同做法键索引（0.21.3 R1）：全量重建时直接用全部行重算，增量路径由 writeTypeShards 维护。
@@ -1346,14 +1330,13 @@ function mergeRecent(previousRecent, touched, computedByType) {
  *
  * stats / recent 由本函数**就地维护**（单一真相，task-6）：只按写入的行重算 touched 类型，
  * 其它类型保留原值；调用方不要自己算一遍（两份口径必然漂移）。`payload.stats` / `payload.recent`
- * 保留字段只为兼容旧调用，**会被忽略**。pending 索引传了就替换、不传保持。
+ * 保留字段只为兼容旧调用，**会被忽略**。
  *
  * @param {object} payload
  * @param {string[]} payload.touchedTypeIds
  * @param {Record<string, object[]>} payload.rowsByType
  * @param {object[]} [payload.types] 新类型目录（不传保留）
  * @param {object[]} [payload.clusters] 新簇缓存（不传保留）
- * @param {object[]} [payload.pending] 待判定索引（传了才更新）
  */
 
 /** 0.38：flat 布局读某族文件（所有分片）里的全部行；读不到返回 []，坏文件交给读路径报错。 */
@@ -1607,7 +1590,6 @@ function writeTypeFamilyShards(dataDir, manifest, payload) {
     stats: nextStats,
     recent: nextRecent,
     taskIndex: mergedIndex.index,
-    ...(Array.isArray(payload.pending) ? { pending: payload.pending } : {}),
     ...(payload.cold !== undefined && payload.cold !== null ? { cold: normalizeCold(payload.cold) } : {}),
   }
   if (mergedIndex.truncated) next.taskIndexTruncated = true
@@ -1720,7 +1702,6 @@ export function writeTypeShards(dataDir, manifest, payload = {}) {
     stats: nextStats,
     recent: nextRecent,
     taskIndex: nextTaskIndex,
-    ...(Array.isArray(payload.pending) ? { pending: payload.pending } : {}),
     ...(payload.cold !== undefined && payload.cold !== null ? { cold: normalizeCold(payload.cold) } : {}),
   }
   // 索引完整性标记（R7-D1）：增量写无法证明索引完整，老 manifest 截断过就仍是截断；
@@ -1734,37 +1715,6 @@ export function writeTypeShards(dataDir, manifest, payload = {}) {
   return next
 }
 
-/** 一批行 → 待判定索引条目（与 buildManifest 里的口径一致）。 */
-function pendingEntriesOfRows(rows) {
-  return (Array.isArray(rows) ? rows : [])
-    .filter((row) => row && !row.deleted_at && !row.superseded_by && !row.retired_at && row.verdict === 'pending')
-    .sort((left, right) => String(right.registeredAt || right.ts || '').localeCompare(String(left.registeredAt || left.ts || '')))
-    .slice(0, PENDING_INDEX_LIMIT)
-    .map((row) => ({
-      id: String(row.id || ''),
-      typeId: String(row.typeId || 'ty_other'),
-      intent: String(row.intent || '').slice(0, 120),
-    }))
-}
-
-/** 增量维护 pending 索引：只替换 touched 类型的条目；顺序对消费者不重要（只按 id/typeId 定向取行）。 */
-function mergePending(previousPending, touched, rowsByType) {
-  const touchedSet = new Set(touched.map(String))
-  const kept = (Array.isArray(previousPending) ? previousPending : [])
-    .filter((entry) => entry !== null && typeof entry === 'object' && !touchedSet.has(String(entry.typeId)))
-  const fresh = []
-  for (const typeId of touched) fresh.push(...pendingEntriesOfRows(rowsByType[typeId]))
-  const seen = new Set()
-  const out = []
-  for (const entry of [...fresh, ...kept]) {
-    const id = String(entry.id || '')
-    if (id === '' || seen.has(id)) continue
-    seen.add(id)
-    out.push(entry)
-    if (out.length >= PENDING_INDEX_LIMIT) break
-  }
-  return out
-}
 
 /**
  * touched 类型的簇缓存重建（task-9）：只换被写的类型，其它类型沿用旧条目。
@@ -1817,9 +1767,7 @@ export function recordShardWrite(dataDir, manifest, payload = {}) {
   const types = Array.isArray(payload.types) ? payload.types : manifest.types
   // 簇缓存也随这次写更新（否则下一次召回路由读到陈旧签名/统计，记录会被路由到错类型）。
   const clusters = Array.isArray(payload.clusters) ? payload.clusters : mergeTouchedClusters(manifest, types, touched, rowsByType)
-  // pending 索引同样增量维护（partial 路径必须带上，否则新记的 pending 在提示段/回填入口里查不到）。
-  const pending = Array.isArray(payload.pending) ? payload.pending : mergePending(manifest.pending, touched, rowsByType)
-  let current = writeTypeShards(dir, manifest, { ...payload, types, clusters, pending })
+  let current = writeTypeShards(dir, manifest, { ...payload, types, clusters })
   // 分族布局不做压缩下沉（族文件已按 2 MiB 拆片；冷档逻辑待后续版本）。
   if (current.layout === FAMILY_LAYOUT || current.layout === FLAT_LAYOUT) return current
 

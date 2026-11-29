@@ -5,7 +5,7 @@
  *  ② 否定要能打到当轮那条（hurt 后 G 下降）；
  *  ③ 未分类的条在簇内召回里不能消失；
  *  ④ 换做法成功要产生新旧交替（旧条被取代）；
- *  ⑤ pending 要在下一次调用被回填。
+ *  ⑤ 缺省 outcome 直接落 unknown，不产生待判定。
  *
  * Run: node tests/usability.test.mjs
  */
@@ -90,25 +90,20 @@ check('④ 换做法成功：旧做法被取代（新旧交替可见）', () => 
   assert.ok(oldRow.superseded_by === next.id || oldRow.retired_at, '旧做法应被取代或退休，而不是并排当同事')
 })
 
-check('⑤ pending 在下一次调用必须被回填', () => {
+check('⑤ 缺省 outcome 直接落 unknown，不产生待判定', () => {
   const agent = newAgent()
   const made = agent.record({ intent: '给研学课 PPT 插一页过渡页', action: '先套模板', typeName: 'PPT / 课件' })
-  assert.equal(agent.store().experiences.find((item) => item.id === made.id).verdict, 'pending')
-  const filled = agent.record({
-    intent: '给研学课 PPT 插一页过渡页',
-    action: '先套模板',
-    typeName: 'PPT / 课件',
-    verdicts: [{ id: made.id, outcome: 'success' }],
-  })
-  assert.equal(filled.verdicts.ok, 1)
-  assert.equal(agent.store().experiences.find((item) => item.id === made.id).verdict, 'decided')
+  const row = agent.store().experiences.find((item) => item.id === made.id)
+  assert.equal(row.outcome, 'unknown')
+  assert.equal(row.verdict, undefined, '不再写 verdict 字段')
+  assert.equal(row.G, 0)
 })
 
 check('⑥ 字符数只做记录：单任务（2 轮 + 1 召回 + 1 记录）不超过 20,000（防失控，不做 token 目标）', () => {
   const agent = newAgent()
   const first = agent.record({ intent: '给研学课 PPT 插一页过渡页', action: '先套模板', typeName: 'PPT / 课件' })
   const recalled = agent.recall('给研学课 PPT 插一页过渡页')
-  const second = agent.record({ intent: '给研学课 PPT 插一页过渡页', action: '先套模板', typeName: 'PPT / 课件', verdicts: [{ id: first.id, outcome: 'success' }] })
+  const second = agent.record({ intent: '给研学课 PPT 插一页过渡页', action: '先套模板', typeName: 'PPT / 课件', outcome: 'success' })
   const total = measure(recalled) + measure(first) + measure(second)
   assert.ok(total < 20000, `单任务回执合计 ${total} 字符`)
 })

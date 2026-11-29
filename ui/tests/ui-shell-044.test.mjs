@@ -52,10 +52,10 @@ check('概览不再渲染存储结构与冷档折叠块', () => {
   }
 })
 
-check('概览把待判定与到期复核并成「待我处理」', () => {
+check('概览的「待我处理」只剩到期复核', () => {
   const start = source.indexOf('function Overview(props)')
   const body = source.slice(start, source.indexOf('function Skills(', start))
-  assert.ok(body.includes('PendingBackfill'), '待判定列表丢了')
+  assert.ok(!body.includes('PendingBackfill'), '待判定列表应已移除')
   assert.ok(body.includes('ReviewDuePanel'), '到期复核列表丢了')
   assert.ok(body.includes("request('/experiences?due=1"), '到期复核没有自己的数据源')
 })

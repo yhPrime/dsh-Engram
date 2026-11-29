@@ -8,9 +8,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { pendingBrief } from '../brief.js'
+
 import { findActiveSession } from '../session.js'
-import { pendingTasks, rankExperiences, resolveVerdicts, upsertExperience } from '../store.js'
+import { rankExperiences, upsertExperience } from '../store.js'
 import { readStore } from '../store.js'
 import { buildTools } from '../tools.js'
 
@@ -31,45 +31,12 @@ function check(name, fn) {
 
 const newStore = () => ({ version: 1, types: [], experiences: [] })
 
-check('pending 按会话隔离：B 看不到 A 的待判定', () => {
-  const store = newStore()
-  const a = upsertExperience(store, { intent: '给研学课 PPT 插一页过渡页', action: '套模板', sessionId: 'sess-A', verdict: 'pending' }).experience
-  const rowsB = store.experiences.filter((item) => item.verdict === 'pending' && item.sessionId === 'sess-B')
-  assert.equal(rowsB.length, 0)
-  assert.equal(store.experiences.find((item) => item.id === a.id).sessionId, 'sess-A')
-})
-
-check('回填按会话归属：B 结不了 A 的账', () => {
-  const store = newStore()
-  const a = upsertExperience(store, { intent: '给研学课 PPT 插一页过渡页', action: '套模板', sessionId: 'sess-A', verdict: 'pending' }).experience
-  const denied = resolveVerdicts(store, [{ id: a.id, outcome: 'success' }], { sessionId: 'sess-B' })
-  assert.equal(denied[0].ok, false)
-  assert.match(denied[0].error, /不属于当前会话/)
-  const allowed = resolveVerdicts(store, [{ id: a.id, outcome: 'success' }], { sessionId: 'sess-A' })
-  assert.equal(allowed[0].ok, true)
-})
-
-check('回填列表重复 id 去重：只处理一次', () => {
-  const store = newStore()
-  const a = upsertExperience(store, { intent: '导出 PDF 中文字体方块', action: '嵌字体', sessionId: 'sess-A', verdict: 'pending' }).experience
-  const results = resolveVerdicts(store, [
-    { id: a.id, outcome: 'success' },
-    { id: a.id, outcome: 'failed' },
-  ], { sessionId: 'sess-A' })
-  assert.equal(results.length, 1)
-})
-
 check('写侧上限：10 万字符 note / 1 万字符 intent 被截断', () => {
   const store = newStore()
   const row = upsertExperience(store, { intent: 'x'.repeat(10000), action: 'y'.repeat(10000), note: 'z'.repeat(100000) }).experience
   assert.ok(row.intent.length <= 500, String(row.intent.length))
   assert.ok(row.action.length <= 2000, String(row.action.length))
   assert.ok(row.note.length <= 2000, String(row.note.length))
-})
-
-check('brief 按码点截断：emoji 不产生孤立代理项', () => {
-  const brief = pendingBrief({ intent: `过渡页${'😀'.repeat(30)}` }, { quote: `用户${'🎉'.repeat(30)}` })
-  assert.doesNotMatch(brief, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
 })
 
 check('老化：180 天旧条不压当天新条', () => {
@@ -88,21 +55,6 @@ check('老化：180 天旧条不压当天新条', () => {
   const first = result.candidates[0]
   const firstAction = first && first.evidence && first.evidence[0] ? first.evidence[0].action : ''
   assert.match(firstAction, /新做法/, `top1=${firstAction}`)
-})
-
-check('requireSession：认不出会话时回填一律拒绝', () => {
-  const store = newStore()
-  const a = upsertExperience(store, { intent: '导出 PDF', action: '嵌字体', sessionId: 'sess-A', verdict: 'pending' }).experience
-  const denied = resolveVerdicts(store, [{ id: a.id, outcome: 'success' }], { requireSession: true })
-  assert.equal(denied[0].ok, false)
-  assert.match(denied[0].error, /无法确定会话/)
-})
-
-check('strict：认不出会话时不显示 pending', () => {
-  const store = newStore()
-  upsertExperience(store, { intent: '导出 PDF', action: '嵌字体', sessionId: 'sess-A', verdict: 'pending' })
-  assert.equal(pendingTasks(store, 2, { strict: true }).rows.length, 0)
-  assert.equal(pendingTasks(store, 2, { sessionId: 'sess-A', strict: true }).rows.length, 1)
 })
 
 check('findActiveSession：返回最近写入的会话', () => {
@@ -203,10 +155,6 @@ check('回归 B3：tool/call 未落盘时写行仍归属最近会话，不是孤
   const out = record.execute({ intent: '给研学课 PPT 插一页过渡页', action: '套模板' })
   const row = readStore(dataDir).experiences.find((item) => item.id === out.id)
   assert.equal(row.sessionId, 'session-b3', 'binding 为 null 时也要写 fallback sessionId')
-  // 下一轮同一会话能看到这条 pending（不是孤儿）。
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
-  const recalled = recall.execute({ intent: '给研学课 PPT 插一页过渡页' })
-  assert.ok((recalled.pending || []).some((item) => item.id === out.id), JSON.stringify(recalled.pending))
   fs.rmSync(dataDir, { recursive: true, force: true })
   fs.rmSync(root, { recursive: true, force: true })
 })
@@ -235,22 +183,6 @@ check('回归 H4：三工作区并行，工具面各自按 config.cwd 归属（A
   })
   fs.rmSync(dataDir, { recursive: true, force: true })
   fs.rmSync(root, { recursive: true, force: true })
-})
-
-check('回归 B4：pending 上限按会话各自 ≤2，不推进别的会话的提醒计数', () => {
-  const store = newStore()
-  // 关掉近似合并，保证三条真是三条（默认阈值会把 a1/a2/a3 并成一条）。
-  const noMerge = { mergeThreshold: 2, replaceThreshold: 2 }
-  const a1 = upsertExperience(store, { intent: 'A1', action: 'a1', sessionId: 'sess-A', verdict: 'pending' }, noMerge).experience
-  const a2 = upsertExperience(store, { intent: 'A2', action: 'a2', sessionId: 'sess-A', verdict: 'pending' }, noMerge).experience
-  const a3 = upsertExperience(store, { intent: 'A3', action: 'a3', sessionId: 'sess-A', verdict: 'pending' }, noMerge).experience
-  const b1 = upsertExperience(store, { intent: 'B1', action: 'b1', sessionId: 'sess-B', verdict: 'pending' }, noMerge).experience
-  const own = pendingTasks(store, 2, { sessionId: 'sess-A' })
-  assert.equal(own.rows.length, 2, '本会话最多 2 条')
-  const aRows = store.experiences.filter((item) => item.sessionId === 'sess-A')
-  assert.equal(aRows.filter((item) => Number(item.pendingReminders) > 0).length, 2, '只有展示的 2 条推进提醒')
-  assert.equal(Number(store.experiences.find((item) => item.id === b1.id).pendingReminders) || 0, 0, '别的会话不能被推进')
-  assert.ok(a1.id && a2.id && a3.id, '三条都在')
 })
 
 check('回归 BUG-5：recent 的 intent/action 按码点截断，不劈 emoji', () => {

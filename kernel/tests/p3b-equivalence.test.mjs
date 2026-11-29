@@ -51,7 +51,7 @@ const missingApis = (names) => names.filter((name) => !hasApi(name))
 function makeEngine(dataDir) {
   return createEngine({
     dataDir,
-    config: { routing: 'on', slimRecall: false, pendingReceipt: false },
+    config: { routing: 'on', slimRecall: false },
   })
 }
 
@@ -252,7 +252,7 @@ await check('T1c 召回等价（recent 段存在时的默认路径）', () => {
   const reference = referenceRecall(dataDir, intent, 5, { sessionId })
   assert.ok(Array.isArray(reference.recent) && reference.recent.length > 0, '测试数据应产生 recent 段')
   // 走真实工具入口，exec.agent.id 提供会话（engine.recall 不能传 exec，所以这里用 createTools）。
-  const tools = createTools({ dataDir, routing: 'on', slimRecall: false, pendingReceipt: false })
+  const tools = createTools({ dataDir, routing: 'on', slimRecall: false })
   const recallTool = tools.find((tool) => tool.name === 'exp_recall')
   assert.ok(recallTool !== undefined, '应有 exp_recall 工具')
   const tool = recallTool.execute({ intent, limit: 5 }, { agent: { id: sessionId } })
@@ -285,30 +285,6 @@ await check('T1d mark 写回局部性：只重写候选所在类型的分片', (
   assert.deepEqual(unexpected, [], `mark 不能重写非候选类型的桶：${unexpected.join(', ')}`)
   const marked = readStore(dataDir).experiences.filter((row) => (Number(row.retrievals) || 0) > 0).length
   assert.ok(marked > 0, 'retrievals 应落盘')
-  return null
-})
-
-await check('T1e 待判定写回局部性：partial 召回只重写 pending 所在类型', () => {
-  const missing = missingApis(['readShardRecordsOfTypes', 'writeTypeShards'])
-  if (missing.length > 0) return { skip: `${missing.join(', ')}（等 P2/task-3 导出；pending 提醒写回要走 writeTypeShards）` }
-  const dataDir = newDir()
-  const tools = createTools({ dataDir, routing: 'on', slimRecall: false, pendingReceipt: true })
-  const recordTool = tools.find((tool) => tool.name === 'exp_record')
-  const recallTool = tools.find((tool) => tool.name === 'exp_recall')
-  const exec = { agent: { id: 'sess-pending' } }
-  recordTool.execute({ intent: '给研学课 PPT 插一页', action: '克隆相邻页再改字 pptx', outcome: 'success', type: PPT }, exec)
-  recordTool.execute({ intent: '给研学课 PPT 加过渡页', action: '新建一页大标题 pptx', outcome: 'success', type: PPT }, exec)
-  recordTool.execute({ intent: '把研学课 PPT 导出成 PDF', action: 'LibreOffice 无头转换 pptx', outcome: 'success', type: PPT }, exec)
-  recordTool.execute({ intent: '给研学课 PPT 改页码', action: '母版里统一改页码域', type: PPT }, exec) // 无 outcome → pending
-  const manifestBefore = readManifest(dataDir)
-  assert.ok(Array.isArray(manifestBefore.pending) && manifestBefore.pending.length >= 1, '应有 pending 索引')
-  const before = bucketSignature(dataDir)
-  const out = recallTool.execute({ intent: '给研学课 PPT 插一页', limit: 5 }, exec)
-  assert.ok(Array.isArray(out.pending) && out.pending.length >= 1, '回执应带出本会话的 pending')
-  const pendingTypes = new Set((manifestBefore.pending || []).map((entry) => String(entry.typeId || 'ty_other')))
-  const changed = diffKeys(before, bucketSignature(dataDir))
-  const unexpected = changed.filter((name) => ![...pendingTypes].some((typeId) => name.startsWith(`${typeId}.`)))
-  assert.deepEqual(unexpected, [], `pending 写回不能碰其它类型：${unexpected.join(', ')}`)
   return null
 })
 

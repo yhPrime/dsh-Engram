@@ -793,25 +793,6 @@ export function createMockSource() {
     skills() {
       return skills.map((row) => ({ ...row, ...skillLifecycleOf(row) }))
     },
-    pending(limit = 5) {
-      return [
-        { id: 'ex_mock_p1', intent: '给研学课 PPT 插一页过渡页', action: '新建一页：居中大标题 + 副标题', verdict: 'pending', registeredAt: new Date().toISOString(), brief: '上一轮：给研学课 PPT 插一页过渡页' },
-        { id: 'ex_mock_p2', intent: '把课件导出成 PDF', action: 'LibreOffice 无头转换', verdict: 'pending', registeredAt: new Date().toISOString(), brief: '上一轮：导出 PDF' },
-      ].slice(0, limit)
-    },
-
-    verdicts(list) {
-      // 逐条校验，和 live 同口径：未知 id / 非法 outcome 都 ok:false，不能一律 ok:true。
-      const allowed = ['accepted', 'success', 'partial', 'unknown', 'failed', 'corrected', 'aborted']
-      return (Array.isArray(list) ? list : []).map((item) => {
-        const id = String((item && item.id) || '').trim()
-        const outcome = String((item && item.outcome) || '').trim().toLowerCase()
-        if (id === '') return { id, ok: false, error: 'id 必填' }
-        if (!store.experiences.some((row) => row.id === id)) return { id, ok: false, error: '没有这条经验' }
-        if (!allowed.includes(outcome)) return { id, ok: false, error: `outcome 不合法：${outcome || '(空)'}` }
-        return { id, ok: true, outcome }
-      })
-    },
 
     usageSummary() {
       const rows = this.usageRows(200)

@@ -438,7 +438,7 @@ check('会话底部按钮：图标按钮，无文字无边框，尺寸对齐旁�
   assert.equal(children.length, 1)
   assert.equal(typeof children[0].type, 'function')
 })
-check('P2 概览：7 日柱条 / 族分布 / 待判定块都渲染', () => {
+check('P2 概览：7 日柱条 / 族分布 / 待我处理块都渲染', () => {
   const tree = module.Overview({
     state: {
       totals: { visible: 3, skills: 1, types: 1 },
@@ -451,7 +451,7 @@ check('P2 概览：7 日柱条 / 族分布 / 待判定块都渲染', () => {
   const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(serialized.includes('最近 7 天调用'), '缺 7 日柱条')
   assert.ok(serialized.includes('族分布'), '缺族分布')
-  assert.ok(serialized.includes('待判定'), '缺待判定块')
+  assert.ok(serialized.includes('待我处理'), '缺待我处理块')
 })
 
 check('P2 记录：分组渐进披露 + 草稿按钮', () => {

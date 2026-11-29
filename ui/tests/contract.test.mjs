@@ -202,17 +202,17 @@ await check('/skills 返回文档里列的全部字段', async () => {
   }
 })
 
-await check('A1 /experiences 行带情境/维度/预期回报/判定/提取次数', async () => {
+await check('A1 /experiences 行带情境/维度/预期回报/提取次数', async () => {
   const { payload } = await call(source, '/experiences')
   const row = payload.data.rows.find((item) => item.id === 'ex_mock_01')
   assert.ok(row, '示例数据里应有 ex_mock_01')
-  for (const key of ['context', 'dimensions', 'expectedG', 'verdict', 'retrievals']) {
+  for (const key of ['context', 'dimensions', 'expectedG', 'retrievals']) {
     assert.ok(Object.prototype.hasOwnProperty.call(row, key), `rows[] 缺少 ${key}`)
   }
   assert.deepEqual(row.context, ['Windows / Office 2019', '课件交付'])
   assert.deepEqual(row.dimensions, ['排版', '字体'])
   assert.equal(row.expectedG, 0.9)
-  assert.equal(typeof row.verdict, 'string')
+
   assert.equal(typeof row.retrievals, 'number')
   // 老记录没有这些字段时给安全默认（不能是 undefined 混进界面）
   const plain = payload.data.rows.find((item) => item.id === 'ex_mock_10')
@@ -314,7 +314,7 @@ await check('X3 坏档：列表/关系图给 storeError，详情 503', async () 
   assert.equal((await call(source, '/graph')).payload.data.storeError, null)
 })
 
-await check('A4 /recall 透传 all/cold/cluster/detail/mark/verdicts/includeMismatched/currentEnv', async () => {
+await check('A4 /recall 透传 all/cold/cluster/detail/mark/includeMismatched/currentEnv', async () => {
   const seen = []
   const stub = {
     id: 'stub',
@@ -326,7 +326,7 @@ await check('A4 /recall 透传 all/cold/cluster/detail/mark/verdicts/includeMism
       return { mode: 'evidence', rows: [], note: '', warning: null, brief: '', route: null, advantageSpread: 0 }
     },
   }
-  const extra = { all: true, cold: true, cluster: '簇A', detail: true, mark: true, verdicts: [{ id: 'ex_1', outcome: 'helped' }], includeMismatched: true, currentEnv: { models: ['deepseek-flash'], tools: ['dsh-engram@0.20.0'], environment: 'Windows' } }
+  const extra = { all: true, cold: true, cluster: '簇A', detail: true, mark: true, includeMismatched: true, currentEnv: { models: ['deepseek-flash'], tools: ['dsh-engram@0.20.0'], environment: 'Windows' } }
   const full = await call(stub, '/recall', { method: 'POST', body: { intent: '透传检查', limit: 2, context: ['课件'], ...extra } })
   assert.equal(full.status, 200)
   assert.equal(seen[0].intent, '透传检查')

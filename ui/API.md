@@ -53,7 +53,6 @@
 | `ids-required` | 400 | 存会话时缺少 `messageId` |
 | `repo-required` | 400 | `select` 缺少 `repoUrl` |
 | `reason-required` | 400 | `revive` 缺少 `note` 理由 |
-| `verdict-failed` | 400 | 判定回填整体失败 |
 | `skill-global-failed` | 400 | 技能全局注册 / 取消注册失败 |
 | `skill-node-failed` | 400 | 技能节点操作失败 |
 | `skill-meta-failed` | 400 | 技能元数据修改失败 |
@@ -95,8 +94,6 @@
 | GET | `/types` | 读 | 主分类列表 |
 | GET | `/skills` | 读 | 固化技能列表 + 目录树 |
 | GET | `/usage` | 读 | `exp_*` 调用流水 |
-| GET | `/pending` | 读 | 待判定队列 |
-| POST | `/verdicts` | 写 | 批量回填判定 |
 | GET | `/usage-summary` | 读 | 调用次数与回执字符数汇总 |
 | POST | `/recall` | 读 | 跑一次召回 |
 | POST | `/record` | 写 | 写一条经验 |
@@ -172,7 +169,6 @@
 | `type` | string | 按 `typeId` 过滤（仅列表态） |
 | `outcome` | string | success / partial / failed / corrected / aborted / unknown |
 | `source` | string | `auto` 只看自动记录；`manual` 看手记 + external；其它不过滤 |
-| `verdict` | string | 精确匹配 `verdict`（pending / decided / skipped …） |
 | `lifecycle` | string | `active` / `stale` / `retired` / `superseded` / `visible`（默认）/ `all` |
 | `family` | string | 按族过滤；`__unfiled__` 表示未分族 |
 | `volatility` | string | `stable` / `semi` / `perishable` |
@@ -192,7 +188,7 @@
 | `outcome` / `G` / `GOutcome` / `GSource` | 结果与回报（`feedback` 或 `outcome`） |
 | `hits` / `retrievals` | 用过次数 / 主动检索次数 |
 | `origin` / `kind` / `taskId` / `stepIndex` / `stepTotal` | 来源与任务步骤 |
-| `context` / `dimensions` / `expectedG` / `verdict` | 标签、能力维度、预期回报、判定 |
+| `context` / `dimensions` / `expectedG` | 标签、能力维度、预期回报 |
 | `stepRewards` / `artifacts` / `sessionId` / `turn` / `cwd` | 分步回报、产物、会话绑定 |
 | `createdAt` / `lastSeenAt` | ISO 时间 |
 | `feedback` | `{ helped, hurt, neutral, window, lastAt, lastResult }` 或 `null` |
@@ -356,10 +352,6 @@
 
 按新→旧返回 `rows[]`：`at / tool / ok / op / intent / action / feedback / id / error / limit / routeScore / ids / chars / skill / reused / bodyHash`。`limit` 默认 100、上限 500。
 
-### GET /pending
-
-待判定队列，最多 5 条：`{ id, intent, action, verdict, registeredAt, brief, origin, kind, stepRewards }`。
-
 ### GET /usage-summary
 
 调用次数与回执字符数汇总：`{ calls, chars, avgChars, byTool }`（部分数据源另给 `withChars`）。
@@ -454,13 +446,13 @@ Git 备份状态：
 
 ### POST /recall
 
-请求体：`{ intent, context?, limit? }`；`limit` 夹在 1..50，默认 8。透传高级参数：`all`、`cold`、`cluster`、`detail`、`mark`、`verdicts`、`includeMismatched`、`currentEnv`（未传的不覆盖内核默认值）。
+请求体：`{ intent, context?, limit? }`；`limit` 夹在 1..50，默认 8。透传高级参数：`all`、`cold`、`cluster`、`detail`、`mark`、`includeMismatched`、`currentEnv`（未传的不覆盖内核默认值）。
 
 返回 `{ mode, candidates, skill?, pendingSkills?, note? }`；live 走 `engine.recall`，mock 是简化召回。缺 `intent` → 400 `intent-required`。冷档查询用 `{ intent, cold: true }`，只读、不写盘。
 
 ### POST /record
 
-请求体字段：`intent`（必填）、`action`（必填）、`outcome`、`typeName`、`typeDescription`、`family`、`force`、`context` / `labels`、`note`、`taskId`、`kind`、`stepIndex`、`stepTotal`、`failedStep`、`stepRewards`、`expectedOutcome` / `expectedG`、`skillId`、`blockedBy` / `blockedByList`、`origin`、`artifacts`、`dimensions`、`verdicts`、`cwd`、`volatility`、`appliesTo`、`reviewAfter`、`reviewNote`。
+请求体字段：`intent`（必填）、`action`（必填）、`outcome`、`typeName`、`typeDescription`、`family`、`force`、`context` / `labels`、`note`、`taskId`、`kind`、`stepIndex`、`stepTotal`、`failedStep`、`stepRewards`、`expectedOutcome` / `expectedG`、`skillId`、`blockedBy` / `blockedByList`、`origin`、`artifacts`、`dimensions`、`cwd`、`volatility`、`appliesTo`、`reviewAfter`、`reviewNote`。
 
 > 注意：分类参数叫 `typeName`（不叫 `type`——`type` 是 JSON Schema 关键字，宿主严格校验会误读）。
 
@@ -489,10 +481,6 @@ Git 备份状态：
 - 成功回执：`{ action, id, lifecycle, volatility, freshness, lastVerifiedAt, reviewAfter, reviewDue, staleAt?, retiredAt? }`（技能为 `<slug>` + 同名字段）。
 - 缺 id → 400 `id-required`；未知 action → 400 `bad-action`；已取代的经验 → 409 `not-feedbackable`；mock 同样支持（只改内存）。
 - 只改时效字段，`G` / `outcome` / `GOutcome` / `feedback_log` 一律不动。
-
-### POST /verdicts
-
-请求体：`{ "verdicts": [{ "id": "ex_…", "outcome": "success" }] }`。逐条回执 `{ id, ok, outcome? , error? }`，不整批回滚。数据源不支持时 400 `verdict-failed`。
 
 ### POST /consolidate
 

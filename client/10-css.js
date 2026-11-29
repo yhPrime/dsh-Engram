@@ -386,7 +386,7 @@
 .eng-legend-dot { width: 7px; height: 7px; border-radius: var(--eng-r-full); background: var(--eng-accent); }
 .eng-warn-text { color: var(--eng-tone-warn-fg); }
 .eng-bad-text { color: var(--eng-tone-bad-fg); }
-/* P2 概览：7 日柱条 / 类型分布 / 存储格 / 待判定 */
+/* P2 概览：7 日柱条 / 类型分布 / 存储格 */
 .eng-spark { display: flex; align-items: flex-end; gap: var(--eng-s-1); height: var(--eng-spark-h); padding-top: var(--eng-s-2); }
 .eng-spark-col { flex: 1 1 0; display: flex; align-items: flex-end; height: 100%; min-width: 6px; }
 .eng-spark-bar { width: 100%; min-height: 2px; border-radius: var(--eng-r-1) var(--eng-r-1) 0 0; background: color-mix(in srgb, var(--eng-accent) 55%, transparent); }
@@ -408,7 +408,7 @@
 .eng-strong { font-weight: var(--eng-fw-strong); }
 .eng-row-button { width: 100%; border: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); background: transparent; color: inherit; font: inherit; text-align: left; }
 .eng-pending-row { display: flex; align-items: center; gap: var(--eng-s-2); }
-/* 待判定回填（0.21.1 P0）：勾选批量 + 单条点按；批量二次确认在同一行内完成，不弹系统框。 */
+/* 批量动作行（0.22.0）：勾选批量 + 单条点按；批量二次确认在同一行内完成，不弹系统框。 */
 .eng-pending-batch { display: flex; align-items: center; gap: var(--eng-s-2); flex-wrap: wrap; margin-top: var(--eng-s-2); }
 .eng-pending-pick { accent-color: var(--dsw-alias-link, #4176e6); flex: 0 0 auto; }
 /* 分步回报：一格一步，最低步（决定整条 G）标出来。 */

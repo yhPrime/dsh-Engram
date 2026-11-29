@@ -22,7 +22,7 @@ import { canonicalTag } from '../kernel/store.js'
 export const FEEDBACK_ETA = 0.35
 
 /** `/recall` 里原样透传给内核的高级参数（A4）：外壳与 live 共用同一份清单，避免漂移。 */
-export const RECALL_PASSTHROUGH_KEYS = ['all', 'cold', 'cluster', 'detail', 'mark', 'verdicts', 'includeMismatched', 'currentEnv']
+export const RECALL_PASSTHROUGH_KEYS = ['all', 'cold', 'cluster', 'detail', 'mark', 'includeMismatched', 'currentEnv']
 
 /** 建一个空库（读不到数据时用它兜底，界面不崩）。 */
 export function emptyStore() {
@@ -108,7 +108,6 @@ export function rowOf(experience) {
       : [],
     dimensions: Array.isArray(experience.dimensions) ? experience.dimensions.map(String) : [],
     expectedG: Number.isFinite(Number(experience.expectedG)) ? Number(experience.expectedG) : null,
-    verdict: String(experience.verdict || ''),
     retrievals: Math.max(0, Math.trunc(Number(experience.retrievals) || 0)),
     taskId: String(experience.taskId || ''),
     stepIndex: Number.isFinite(Number(experience.stepIndex)) ? Number(experience.stepIndex) : null,
@@ -192,8 +191,6 @@ export function listOf(store, params) {
   const outcomeFilter = String(params.get('outcome') || '')
   // 来源筛选：'auto' 只看自动记录，'manual' 看手记 + external；其它值不过滤。
   const sourceFilter = String(params.get('source') || '')
-  // 判定筛选：非空时精确匹配 verdict（pending / decided / skipped …）。
-  const verdictFilter = String(params.get('verdict') || '')
   const lifecycleFilter = String(params.get('lifecycle') || '')
   const familyFilter = String(params.get('family') || '')
   const volatilityFilter = String(params.get('volatility') || '')
@@ -232,7 +229,6 @@ export function listOf(store, params) {
       if (sourceFilter === 'manual') return row.origin !== 'auto'
       return true
     })
-    .filter((row) => verdictFilter === '' || row.verdict === verdictFilter)
   const sorted = sortRows(rows, sort)
   return {
     mode: 'list',

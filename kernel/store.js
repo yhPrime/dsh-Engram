@@ -38,7 +38,6 @@ import {
 } from './retrieval.js'
 import { listSkillsCached, skillGroupsOf } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
-import { pendingBrief } from './brief.js'
 import { resolveEngramDataDir } from './settings.js'
 import { FILE_NAME, isStoreLockHeld, lockBusyError, sleepSync, storeFile, withStoreLock } from './store-lock.js'
 // 标签词表（0.20.0 P0）：面/别名/core/命名校验。store 只做归一与词表统计，规则在 registry 里。
@@ -847,7 +846,7 @@ export function ensureDefaultTypes(dataDir) {
     if (!fs.existsSync(path.join(String(dataDir || ''), 'manifest.json'))) {
       writeManifest(dataDir, {
         schema: 4, version: 1, types: next.types.map((type) => ({ ...type })), clusters: [],
-        buckets: [], pending: [], recent: [], stats: null, taskIndex: [], cold: { years: [], total: 0 }, layout: FLAT_LAYOUT,
+        buckets: [], recent: [], stats: null, taskIndex: [], cold: { years: [], total: 0 }, layout: FLAT_LAYOUT,
       })
     }
     writeStore(dataDir, next, { layout: FLAT_LAYOUT })
@@ -927,7 +926,7 @@ export function readColdStore(dataDir) {
  * 提示段专用读缓存（0.14.0）：`renderHint` 在每次模型请求都会被求值，而 `readStore` 要全量解析、
  * 逐条重放 G、重算簇签名——真实库 122 条约 24 ms，其后随条数线性上涨。
  *
- * 只给提示段用：计数、待判定、类型目录、技能名这几项容得下「manifest 没变就沿用」；记录/召回/
+ * 只给提示段用：计数、类型目录、技能名这几项容得下「manifest 没变就沿用」；记录/召回/
  * 控制台仍走 `readStore` 原路，不吃这份缓存，所以正确性不受影响。
  *
  * 失效：同进程写完立刻清；跨进程靠 manifest 指纹（见下）。
@@ -1561,7 +1560,7 @@ export function upsertExperience(store, input, options = {}) {
   if (intent === '' || action === '') throw new Error('intent 与 action 必填')
   const mergeThreshold = Number.isFinite(Number(options.mergeThreshold)) ? Number(options.mergeThreshold) : DEFAULT_MERGE_THRESHOLD
   const replaceThreshold = Number.isFinite(Number(options.replaceThreshold)) ? Number(options.replaceThreshold) : DEFAULT_REPLACE_THRESHOLD
-  // 结果可以不给（0.13.0）：缺省就挂「待判定」，等模型拿到用户后续反应再回填。
+  // 结果可以不给：缺省直接落 unknown（G=0，决定态），不再有「待判定」队列。
   const rawOutcome = input.outcome === undefined || input.outcome === null ? '' : String(input.outcome).trim()
   const hasOutcome = rawOutcome !== ''
   const outcome = hasOutcome ? rawOutcome : 'unknown'
@@ -1573,7 +1572,6 @@ export function upsertExperience(store, input, options = {}) {
     && !Object.prototype.hasOwnProperty.call(OUTCOME_SCORES, String(input.expectedOutcome).trim())) {
     throw new Error(`expectedOutcome 只能是 ${Object.keys(OUTCOME_SCORES).join(' / ')}，收到：${input.expectedOutcome}`)
   }
-  const wantPending = input.verdict === 'pending' || (!hasOutcome && input.verdict !== 'decided')
   // 类型丢了但残渣里有（`<parameter name="type">PPT / 课件`）→ 捞回来，别让它掉进「未分类」。
   const explicitType = String(input.type || '').trim()
   const recoveredType = explicitType === '' ? extractParameter(rawNote, 'type') : ''
@@ -1716,7 +1714,7 @@ export function upsertExperience(store, input, options = {}) {
   const outcomeSignOf = (item) => signOf(scoreOf(item.outcome))
   const duplicate = active.find((item) => sameTask(item, { crossType: allowRetype })
     && actionKeyOf(item.action) === actionKeyOf(action)
-    && (hasOutcome ? (item.verdict === 'pending' || outcomeSignOf(item) === signOf(reward)) : true)
+    && (hasOutcome ? outcomeSignOf(item) === signOf(reward) : true)
     && stateSimilarity(state, item.state || {}) >= mergeThreshold)
   // 负样本退休（2026-11-07）：同一做法已有成功 → 旧的失败条转为历史（软隐、可复活），
   // 不再永远挡在召回前面。不按日历：失败被证明可绕过才算「学过了」。
@@ -1746,9 +1744,6 @@ export function upsertExperience(store, input, options = {}) {
       // R13 缺陷：先按旧基准折叠超窗事件，再换新基准（否则旧事件被叠加到新基准上）。
       foldExpiredFeedback(duplicate, nowMs, decayDays)
       duplicate.GOutcome = computedG
-      duplicate.verdict = 'decided'
-      duplicate.verdictAt = now
-      duplicate.decidedBy = 'model'
       applyExpectation(duplicate)
     }
     // R4 缺陷：重记时显式 family 必须生效（允许把已有经验重新归档）。
@@ -1878,9 +1873,6 @@ export function upsertExperience(store, input, options = {}) {
     outcome,
     note: cleanNote.text,
     origin: input.origin === 'auto' ? 'auto' : input.origin === 'external' ? 'external' : 'manual',
-    verdict: wantPending ? 'pending' : 'decided',
-    verdictAt: wantPending ? null : now,
-    decidedBy: wantPending ? null : 'model',
     registeredAt: now,
     ...(typeof input.sessionId === 'string' && input.sessionId.trim() !== '' ? { sessionId: input.sessionId.trim() } : {}),
     ...(Number.isInteger(Number(input.turn)) ? { turn: Number(input.turn) } : {}),
@@ -1904,25 +1896,6 @@ export function upsertExperience(store, input, options = {}) {
     pushHistory(experience, { type: 'created', supersedes: replaceTarget.id })
   }
   store.experiences.push(experience)
-  // pending 上限（task-7 B4）：按**会话各自**最多挂 2 条，超了把该会话最旧的转 skipped。
-  // 以前是全局 2 条——第三个窗口记账会把第一个窗口的 pending 顶成 skipped（跨窗口互相踩）。
-  if (wantPending) {
-    const groups = new Map()
-    for (const item of store.experiences) {
-      if (!item || item.deleted_at || item.superseded_by || item.retired_at || item.verdict !== 'pending') continue
-      const key = typeof item.sessionId === 'string' ? item.sessionId : ''
-      if (!groups.has(key)) groups.set(key, [])
-      groups.get(key).push(item)
-    }
-    for (const waiting of groups.values()) {
-      waiting.sort((left, right) => String(left.registeredAt || left.ts || '').localeCompare(String(right.registeredAt || right.ts || '')))
-      for (const extra of waiting.slice(0, Math.max(0, waiting.length - 2))) {
-        extra.verdict = 'skipped'
-        extra.verdictAt = now
-        extra.decidedBy = 'auto-cap'
-      }
-    }
-  }
   const retiredIds = retireNegatives(experience.id)
   if (options.skipClusters !== true) refreshClusters(store)
   return { experience, action: replaceTarget === undefined ? 'added' : 'superseded', supersededId: replaceTarget === undefined ? undefined : replaceTarget.id, retired: retiredIds, signMismatch, type: effectiveType, sanitized, typeRecoveredFromNote: recoveredType !== '' }
@@ -2459,117 +2432,6 @@ export function visibleExperiences(store, options = {}) {
   })
 }
 
-/** 待判定队列（只读，不改状态）：最近 limit 条 verdict=pending。 */
-export function pendingRows(store, limit = 2, options = {}) {
-  const max = Math.max(1, Math.min(5, Math.trunc(Number(limit) || 2)))
-  // 会话归属（0.13.0）：带 sessionId 时只返回本会话的待判定，别把别的会话的原始意图带出来。
-  const sessionId = typeof options.sessionId === 'string' ? options.sessionId.trim() : ''
-  // 认不出会话（strict）时宁可不显示：否则会把别的会话的 pending 泄漏出去。
-  if (options.strict === true && sessionId === '') return []
-  return (Array.isArray(store.experiences) ? store.experiences : [])
-    .filter((item) => item && !item.deleted_at && !item.superseded_by && !item.retired_at && item.verdict === 'pending')
-    .filter((item) => sessionId === '' || item.sessionId === sessionId)
-    .sort((left, right) => String(right.registeredAt || right.ts || '').localeCompare(String(left.registeredAt || left.ts || '')))
-    .slice(0, max)
-}
-
-/**
- * 把待判定队列带进回执：提醒次数 +1；超过 pendingTtl 次仍未回填 → 转 skipped（止损）。
- * 会修改 store，调用方负责 writeStore。
- * @returns {{rows: object[], skipped: string[]}}
- */
-export function pendingTasks(store, limit = 2, options = {}) {
-  const max = Math.max(1, Math.min(5, Math.trunc(Number(limit) || 2)))
-  const ttl = Math.max(1, Math.trunc(Number(options.pendingTtl) || 3))
-  const now = new Date().toISOString()
-  // 会话归属（0.13.0）：pendingRows 先按 sessionId 过滤再截断，所以上限是「每个会话各自 ≤2」；
-  // 会话未知时（autoBind=false 的脚本/运维路径）退化为全局队列，这是显式选择不绑会话的语义。
-  const rows = []
-  const skipped = []
-  for (const item of pendingRows(store, max + 1, { sessionId: options.sessionId, strict: options.strict })) {
-    const reminders = (Number(item.pendingReminders) || 0) + 1
-    if (reminders > ttl) {
-      item.verdict = 'skipped'
-      item.verdictAt = now
-      item.decidedBy = 'auto-ttl'
-      pushHistory(item, { type: 'verdict-skipped', at: now, reason: 'ttl' })
-      skipped.push(item.id)
-      continue
-    }
-    item.pendingReminders = reminders
-    rows.push(item)
-    if (rows.length >= max) break
-  }
-  return { rows, skipped }
-}
-
-/**
- * 回填判定：模型给 `verdicts: [{id, outcome, dimensions?}]`，这里只负责写回。
- * 判定逻辑不在这里——插件不判断「成没成」，那是模型的事。
- * @returns {Array<{id: string, ok: boolean, error?: string, outcome?: string, G?: number, dimensions?: string[]}>}
- */
-export function resolveVerdicts(store, list = [], options = {}) {
-  // 同一 id 在列表里出现多次只处理一次（后者会覆盖前者；一次回执里重复回填没意义）。
-  const seen = new Set()
-  const entries = []
-  for (const raw of Array.isArray(list) ? list : []) {
-    const key = String((raw && raw.id) || '').trim()
-    if (key !== '') {
-      if (seen.has(key)) continue
-      seen.add(key)
-    }
-    entries.push(raw)
-  }
-  const sessionId = typeof options.sessionId === 'string' ? options.sessionId.trim() : ''
-  // requireSession：工具路径认不出会话就一律拒绝回填（UI/运维仍可显式回填）。
-  if (options.requireSession === true && sessionId === '') {
-    return entries.map((raw) => ({ id: String((raw && raw.id) || '').trim(), ok: false, error: '无法确定会话，不能回填' }))
-  }
-  const now = options.now instanceof Date ? options.now.toISOString() : new Date().toISOString()
-  const results = []
-  for (const raw of entries) {
-    const id = String((raw && raw.id) || '').trim()
-    if (id === '') {
-      results.push({ id, ok: false, error: 'id 必填（取自回执 pending[].id）' })
-      continue
-    }
-    const row = (Array.isArray(store.experiences) ? store.experiences : []).find((item) => String(item.id) === id)
-    if (row === undefined) {
-      results.push({ id, ok: false, error: '没有这条经验' })
-      continue
-    }
-    if (row.deleted_at) {
-      results.push({ id, ok: false, error: '这条已删除' })
-      continue
-    }
-    if (sessionId !== '' && row.sessionId !== sessionId) {
-      results.push({ id, ok: false, error: '不属于当前会话，不能回填' })
-      continue
-    }
-    const outcome = String((raw && raw.outcome) || '').trim()
-    if (!Object.prototype.hasOwnProperty.call(OUTCOME_SCORES, outcome)) {
-      results.push({ id, ok: false, error: `outcome 只能是 ${Object.keys(OUTCOME_SCORES).join('/')}，收到：${outcome}` })
-      continue
-    }
-    const before = row.outcome
-    row.outcome = outcome
-    // R14 缺陷：verdict 回填换基准前也必须先折叠超窗反馈（与 upsert 同口径）。
-    foldExpiredFeedback(row, Date.parse(now), options.decayDays === undefined ? DEFAULT_FEEDBACK_DECAY_DAYS : options.decayDays)
-    row.GOutcome = round4(scoreOf(outcome))
-    row.step_rewards = [row.GOutcome]
-    syncDerivedFeedback(row)
-    row.verdict = 'decided'
-    row.verdictAt = now
-    row.decidedBy = 'model'
-    const dims = normalizeDimensions(raw && raw.dimensions)
-    if (dims !== null) row.dimensions = dims
-    if (raw && raw.note !== undefined && String(raw.note).trim() !== '') row.note = String(raw.note).trim().slice(0, 300)
-    pushHistory(row, { type: 'verdict', at: now, outcome, from: before })
-    results.push({ id, ok: true, outcome, G: row.G, dimensions: row.dimensions || [] })
-  }
-  if (results.some((item) => item.ok)) refreshClusters(store)
-  return results
-}
 
 /**
  * 按意图召回并排序。
@@ -2650,8 +2512,7 @@ function applyContextPriority(candidates) {
 }
 
 export function rankExperiences(store, intent, limit = 8, options = {}) {
-  // 待判定超时转为 skipped 的条不再参与召回：它们从未被判过，拿它们当候选会误导。
-  const experiences = visibleExperiences(store, options).filter((item) => item.verdict !== 'skipped')
+  const experiences = visibleExperiences(store, options)
   const routingMode = ['off', 'shadow', 'on'].includes(String(options.routing || '').toLowerCase())
     ? String(options.routing).toLowerCase()
     : 'off'
@@ -2945,7 +2806,7 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
     if (sessionId === '' && options.recentAllSessions !== true) return []
     return [...recentSource]
       .map((row) => ({ row, similarity: similarityV2(query, stateOf(row.intent, row.action)) }))
-      .filter((item) => item.row.verdict !== 'skipped' && (sessionId === '' || item.row.sessionId === sessionId))
+      .filter((item) => sessionId === '' || item.row.sessionId === sessionId)
       .sort((left, right) => String(right.row.lastSeenAt || right.row.ts || '').localeCompare(String(left.row.lastSeenAt || left.row.ts || '')))
       .slice(0, 2)
       .map((item) => ({
@@ -2957,7 +2818,6 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
         G: item.row.G,
         similarity: round4(item.similarity),
         ...(Array.isArray(item.row.dimensions) && item.row.dimensions.length > 0 ? { dimensions: item.row.dimensions } : {}),
-        ...(item.row.verdict === 'pending' ? { pending: true } : {}),
       }))
   })() : null
 
@@ -3202,7 +3062,7 @@ export function assignType(store, id, nameOrId) {
 }
 
 /**
- * 每轮提示段（0.13.0）：默认瘦身档——常态一行，有 pending 加一行，技能只列前几个；
+ * 每轮提示段（0.13.0）：默认瘦身档——常态一行，技能只列前几个；
  * 固定开销从 1,359 字符降到 ~120。`hintMode:'full'` 回到旧版全量目录。
  */
 export function renderHint(config = {}, maxCharacters = 900) {
@@ -3281,7 +3141,7 @@ function slimFamilyLine(dataDir, limit = HINT_INDEX_LINE_CHARS) {
   return clipHintText(text, max)
 }
 
-/** 瘦身档：只留「怎么用 + 有几条 + 待判定 + 技能组 / 经验族目录」。 */
+/** 瘦身档：只留「怎么用 + 有几条 + 技能组 / 经验族目录」。 */
 export function renderHintSlim(config = {}, maxCharacters = 1400) {
   const cap = Math.max(80, Math.trunc(Number(maxCharacters) || 1400))
   const dataDir = resolveEngramDataDir(config)
@@ -3293,14 +3153,9 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   }
   const active = visibleExperiences(store).length
   const lines = [
-    `经验库：不必每轮都记，只记可复用做法，流水账不记。搜：exp_recall(intent=描述目标+约束)；族=可复用动作；不知族名先 exp_family list query=<词> 搜。写：exp_record（对象=描述+族+方向，verdicts 回填）；多步任务用 exp_object。共 ${active} 条。`,
+    `经验库：不必每轮都记，只记可复用做法，流水账不记。搜：exp_recall(intent=描述目标+约束)；族=可复用动作；不知族名先 exp_family list query=<词> 搜。写：exp_record（对象=描述+族+方向）；多步任务用 exp_object。共 ${active} 条。`,
   ]
-  const pending = pendingRows(store, 2)
-  if (pending.length > 0) {
-    const briefs = pending.map((item) => `${item.id}｜${pendingBrief(item)}`).join('；')
-    lines.push(`待判定 ${pending.length} 条：${briefs}`)
-  }
-  // 瘦身档的软上限：默认 118 字符（无 pending 时留出余量给技能名）；有 pending 时优先保证 pending 行。
+  // 瘦身档的软上限：默认 360 字符。
   const softCap = Math.max(80, Math.min(cap, Math.trunc(Number(config.hintSlimChars) || 360)))
   // 0.37 P1：L0 技能组计数。`hintSkills:false` 仍整体关掉技能行（配置键语义不变）。
   let skillLine = ''

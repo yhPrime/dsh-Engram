@@ -201,9 +201,9 @@ check('结构判据：快路径只读目标类型分片、写入只动目标类�
   const bucketWrites = [...new Set(writePaths.filter((file) => normalize(file).includes('/buckets/') && normalize(file).endsWith('.jsonl')))].map(normalize)
   const manifestWrites = writePaths.filter((file) => normalize(file).endsWith('/manifest.json'))
   console.log(`       结构读数：读分片 ${bucketReads.length}/${totalBuckets} 个｜写分片 ${bucketWrites.length} 个｜manifest 写 ${manifestWrites.length} 次｜缓存命中 ${abstractStateCacheStats().hits}`)
-  // 主判据 1：只读目标类型的 1–2 个分片（+ 至多 1 个 pending 类型分片 → 上限 3）
+  // 主判据 1：只读目标类型的 1–2 个分片（不再为目标外的 pending 类型多读）。
   assert.ok(bucketReads.length > 0, '快路径必须至少读目标类型分片')
-  assert.ok(bucketReads.length <= 3, `快路径最多读 3 个分片（目标 1-2 + pending 至多 1），实际 ${bucketReads.length}`)
+  assert.ok(bucketReads.length <= 2, `快路径最多读 2 个分片（目标 1-2），实际 ${bucketReads.length}`)
   assert.ok(bucketReads.length < totalBuckets, `快路径不能读全部分片（实际 ${bucketReads.length}/${totalBuckets}）`)
   for (const file of bucketReads) {
     assert.ok(file.includes(`${targetTypeId}.`), `只该读目标类型分片（${targetTypeId}），实际读了 ${file}`)
@@ -292,7 +292,7 @@ check('abstractState 缓存：冷/暖结果逐字段一致（缓存只加速、�
   const cold = run(false)
   const warm = run(true)
   assert.ok(warm.hits > cold.hits, `暖缓存应命中更多（冷 ${cold.hits} / 暖 ${warm.hits}）`)
-  for (const key of ['hits', 'G', 'GOutcome', 'outcome', 'verdict', 'typeId', 'superseded_by', 'deleted_at']) {
+  for (const key of ['hits', 'G', 'GOutcome', 'outcome', 'typeId', 'superseded_by', 'deleted_at']) {
     assert.deepEqual(warm.row[key], cold.row[key], `缓存冷/暖的 ${key} 必须一致`)
   }
   assert.deepEqual(warm.row.feedback_log, cold.row.feedback_log)
@@ -339,7 +339,7 @@ check('写后全量等价 + 其它类型分片 mtime/字节不变（证明走定
   assert.equal(added.outcome, 'success')
   assert.equal(Number(added.G), 0.8)
   assert.equal(added.hits, 1)
-  assert.equal(added.verdict, 'decided')
+
   assert.equal(added.typeName, 'PPT / 课件')
   // 其它类型分片不动（慢路径 writeStore 会重写全部桶 → mtime 会变）
   const filesAfter = filesOf(dir)
@@ -404,7 +404,7 @@ check('fast/slow 等价 #1：同类型近重复 → hits+1 等字段逐字段一
   const pick = (store) => store.experiences.find((row) => row.id === 'ex_seed_0')
   const left = pick(fast)
   const right = pick(slow)
-  for (const key of ['hits', 'G', 'GOutcome', 'GSource', 'outcome', 'verdict', 'decidedBy', 'typeId', 'deleted_at', 'superseded_by']) {
+  for (const key of ['hits', 'G', 'GOutcome', 'GSource', 'outcome', 'typeId', 'deleted_at', 'superseded_by']) {
     assert.deepEqual(left[key], right[key], `近重复字段 ${key} 必须一致`)
   }
   assert.deepEqual(left.feedback_log, right.feedback_log, 'feedback_log 必须一致')
@@ -449,7 +449,7 @@ check('fast/slow 等价 #2：近似替换 → superseded 链逐字段一致', ()
   assert.equal(oldFast.supersedes, oldSlow.supersedes)
   assert.equal(newFast.supersedes, oldFast.id)
   assert.equal(newSlow.supersedes, oldSlow.id)
-  for (const key of ['hits', 'G', 'GOutcome', 'outcome', 'verdict', 'typeId', 'deleted_at']) {
+  for (const key of ['hits', 'G', 'GOutcome', 'outcome', 'typeId', 'deleted_at']) {
     assert.deepEqual(newFast[key], newSlow[key], `新条字段 ${key} 必须一致`)
     assert.deepEqual(oldFast[key], oldSlow[key], `旧条字段 ${key} 必须一致`)
   }

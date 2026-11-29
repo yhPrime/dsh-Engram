@@ -187,7 +187,7 @@ check('rowOf：stepRewards 清洗、artifacts 截 5、turn 归一', () => {
   assert.equal(missing.cwd, '')
 })
 
-check('listOf：source=auto/manual 与 verdict=pending 筛选生效，total 跟着筛选', () => {
+check('listOf：source=auto/manual 筛选生效，total 跟着筛选', () => {
   const store = {
     experiences: [
       autoExperience(),
@@ -203,10 +203,10 @@ check('listOf：source=auto/manual 与 verdict=pending 筛选生效，total 跟�
   assert.equal(auto.rows[0].id, 'e-auto-1')
   const manual = listOf(store, params({ source: 'manual' }))
   assert.equal(manual.total, 2, 'manual 应包含 external（非 auto）')
-  const pending = listOf(store, params({ verdict: 'pending' }))
-  assert.equal(pending.total, 1)
-  assert.equal(pending.rows[0].id, 'e-auto-1')
-  const combined = listOf(store, params({ source: 'manual', verdict: 'decided' }))
+  const pending = null
+
+
+  const combined = listOf(store, params({ source: 'manual' }))
   assert.equal(combined.total, 2)
 })
 
@@ -217,12 +217,12 @@ check('B1 透传：tools.js 的 upsertInput 带 origin，auto-record 传 origin=
   assert.ok(auto.includes("origin: 'auto'"), 'auto-record 没标来源')
 })
 
-check('经验页：工具栏有「全部来源 / 全部判定」筛选（源码级，页面依赖请求）', () => {
-  for (const label of ['全部来源', '自动记录', '全部判定', '待判定']) {
+check('经验页：工具栏有「全部来源」筛选（源码级，页面依赖请求）', () => {
+  for (const label of ['全部来源', '自动记录']) {
     assert.ok(clientSource.includes(label), `经验页缺少筛选项：${label}`)
   }
   assert.ok(clientSource.includes("params.set('source', source)"), '来源筛选没进请求参数')
-  assert.ok(clientSource.includes("params.set('verdict', verdict)"), '判定筛选没进请求参数')
+  assert.ok(!clientSource.includes("'verdict'"), '判定筛选应已移除')
 })
 
 console.log(`\n结果：通过 ${passed} 项，失败 ${failed} 项`)

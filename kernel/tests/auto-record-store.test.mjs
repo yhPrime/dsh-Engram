@@ -1,4 +1,4 @@
-/** 自动记录端到端（0.24.1）：钩子 → exp_record 真落库 → pending → verdicts 回填。 */
+/** 自动记录端到端（0.24.1）：钩子 → exp_record 真落库（outcome 缺省落 unknown）。 */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -7,7 +7,7 @@ import test from 'node:test'
 
 import { createAutoRecorder } from '../auto-record.js'
 import { createTools } from '../engine.js'
-import { ensureDefaultTypes, readStore, resolveVerdicts, writeStore } from '../store.js'
+import { ensureDefaultTypes, readStore } from '../store.js'
 
 function tempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
@@ -19,7 +19,7 @@ function writeSession(root, sessionId, events) {
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), events.map((event) => JSON.stringify(event)).join('\n'), 'utf8')
 }
 
-test('钩子落库：一行 pending，intent/action/sessionId/turn 对得上；verdicts 能回填成 success', async () => {
+test('钩子落库：一行 unknown，intent/action/sessionId/turn 对得上', async () => {
   const dataDir = tempDir('engram-store-')
   const sessionsRoot = tempDir('engram-sessions-')
   try {
@@ -43,21 +43,12 @@ test('钩子落库：一行 pending，intent/action/sessionId/turn 对得上；v
     const row = store.experiences.find((item) => item.intent === '给设置页加自动记录开关')
     assert.ok(row, '自动记录没有落库')
     assert.equal(row.sessionId, 'sess-e2e')
-    assert.equal(row.verdict, 'pending')
+    assert.equal(row.outcome, 'unknown')
     assert.match(row.action, /改 client\.js/)
     assert.match(row.note, /\[auto\]/)
     // 0.21.1 P0：来源必须真落库（buildAutoRecord → exp_record → store 的 origin 透传链）。
     assert.equal(row.origin, 'auto')
 
-    // 回填走内核入口（工具层的 exp_record 还要求 intent/action，这里只验 pending→判定链）。
-    const store2 = readStore(dataDir)
-    const results = resolveVerdicts(store2, [{ id: row.id, outcome: 'success' }], { sessionId: 'sess-e2e', requireSession: true })
-    assert.equal(results[0].ok, true)
-    writeStore(dataDir, store2)
-    const after = readStore(dataDir)
-    const filled = after.experiences.find((item) => item.id === row.id)
-    assert.equal(filled.verdict, 'decided')
-    assert.equal(filled.G, 0.8)
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true })
     fs.rmSync(sessionsRoot, { recursive: true, force: true })

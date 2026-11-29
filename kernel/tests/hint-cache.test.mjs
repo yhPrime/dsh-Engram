@@ -39,7 +39,7 @@ function makeSkill(slug, name) {
 
 // 先铺 1 条经验 + 2 个技能
 const base = readStore(dir)
-base.experiences.push({ id: 'ex_1', intent: '给课件插页', action: '克隆相邻页', outcome: 'success', G: 0.8, GOutcome: 0.8, ts: '2026-11-12T00:00:00.000Z', typeId: 'ty_other', typeName: '未分类', verdict: 'decided', hits: 1 })
+base.experiences.push({ id: 'ex_1', intent: '给课件插页', action: '克隆相邻页', outcome: 'success', G: 0.8, GOutcome: 0.8, ts: '2026-11-12T00:00:00.000Z', typeId: 'ty_other', typeName: '未分类', hits: 1 })
 writeStore(dir, base)
 makeSkill('alpha', '阿尔法')
 makeSkill('beta', '贝塔')
@@ -81,11 +81,11 @@ check('提示段连续两次文本一致', () => {
 check('writeStore 后提示段立刻看到新条（同进程失效）', () => {
   const before = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
   const next = readStore(dir)
-  next.experiences.push({ id: 'ex_2', intent: '给课件加装饰', action: '先画一个圆', outcome: 'unknown', G: 0, ts: '2026-11-12T01:00:00.000Z', typeId: 'ty_other', typeName: '未分类', verdict: 'pending', registeredAt: '2026-11-12T01:00:00.000Z', hits: 1 })
+  next.experiences.push({ id: 'ex_2', intent: '给课件加装饰', action: '先画一个圆', outcome: 'unknown', G: 0, ts: '2026-11-12T01:00:00.000Z', typeId: 'ty_other', typeName: '未分类', registeredAt: '2026-11-12T01:00:00.000Z', hits: 1 })
   writeStore(dir, next)
   const after = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.notEqual(after, before, '写盘后提示段必须变')
-  assert.ok(after.includes('待判定'), `应出现待判定行：${after}`)
+  assert.ok(after.includes('共 2 条'), `应看到新条计数：${after}`)
 })
 
 check('readStore 永远是最新（不吃提示缓存）', () => {
@@ -103,23 +103,15 @@ check('指纹只认 manifest：只改分片（不动 manifest）时提示段缓�
   const before = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
   const manifest = readManifest(dir)
   assert.notEqual(manifest, null, '这个用例要求已经是分片布局')
-  // 找一条 decided 的记录，改成 pending：真被重算的话提示段会多出「待判定」行。
-  let patchedFile = ''
-  for (const bucket of manifest.buckets) {
-    const file = path.join(dir, bucket.file)
-    const text = fs.readFileSync(file, 'utf8')
-    const patched = text.replace('"verdict":"decided"', '"verdict":"pending"')
-    if (patched !== text) {
-      fs.writeFileSync(file, patched, 'utf8')
-      patchedFile = file
-      break
-    }
-  }
-  assert.notEqual(patchedFile, '', '夹具里应有一条 verdict=decided 的记录')
+  // 往分片里追加一条克隆行：真被重算的话提示段计数会变。
+  const file = path.join(dir, manifest.buckets[0].file)
+  const lines = fs.readFileSync(file, 'utf8').split('\n').filter((line) => line.trim() !== '')
+  const first = JSON.parse(lines[0])
+  fs.writeFileSync(file, lines.concat(JSON.stringify({ ...first, id: 'ex_patch' })).join('\n') + '\n', 'utf8')
   const after = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.equal(after, before, 'manifest 没变 → 提示段继续用缓存（指纹来源只有 manifest，不扫分片）')
   // readStore 不吃提示缓存：分片的改动它立刻能看到，说明上面确实是缓存命中而不是数据没变。
-  assert.ok(readStore(dir).experiences.some((row) => row.verdict === 'pending'), 'readStore 应看到分片改动')
+  assert.ok(readStore(dir).experiences.some((row) => row.id === 'ex_patch'), 'readStore 应看到分片改动')
 })
 
 console.log('')

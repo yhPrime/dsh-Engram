@@ -121,13 +121,7 @@ check('dimensions 写进去要能看到（召回 evidence 带 dimensions）', ()
   const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-dims-'))
   const tools3 = buildTools((definition) => definition, { dataDir: dir3, autoBind: false, induction: false })
   const call3 = (name, args) => tools3.find((item) => item.name === name).execute(args)
-  const made = call3('exp_record', { intent: '给 PPT 加装饰元素', action: '先画一个圆放在标题旁', typeName: 'PPT / 课件' })
-  call3('exp_record', {
-    intent: '给 PPT 加装饰元素',
-    action: '先画一个圆放在标题旁',
-    typeName: 'PPT / 课件',
-    verdicts: [{ id: made.id, outcome: 'corrected', dimensions: ['布局'] }],
-  })
+  const made = call3('exp_record', { intent: '给 PPT 加装饰元素', action: '先画一个圆放在标题旁', typeName: 'PPT / 课件', outcome: 'corrected', dimensions: ['布局'] })
   const payload = call3('exp_recall', { intent: '给 PPT 加装饰元素' })
   const evidence = (payload.candidates || []).flatMap((candidate) => candidate.evidence || [])
   const row = evidence.find((item) => item.id === made.id)

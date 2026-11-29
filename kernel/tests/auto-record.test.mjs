@@ -74,7 +74,7 @@ test('buildAutoRecord: 模型本回合已 exp_record → null（不重复记）'
   assert.equal(result, null)
 })
 
-test('buildAutoRecord: 正常回合落 pending（不写 outcome），note 带过程与产物', () => {
+test('buildAutoRecord: 正常回合不带 outcome（由存储层落 unknown），note 带过程与产物', async () => {
   const result = buildAutoRecord({
     sessionId: 'sess-1',
     turn: 3,
@@ -117,7 +117,7 @@ function writeSession(root, sessionId, events) {
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), events.map((event) => JSON.stringify(event)).join('\n'), 'utf8')
 }
 
-test('createAutoRecorder: 回合收尾时调用 exp_record 落一条 pending', async () => {
+test('createAutoRecorder: 回合收尾时调用 exp_record 落一条经验', async () => {
   const root = tempRoot()
   try {
     writeSession(root, 'sess-auto', [
