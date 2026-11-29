@@ -2802,14 +2802,15 @@ export function assertFamilyIndexesIntact(dataDir, onlyTypeIds = null) {
       const rel = normalizedDeclared.includes('/') ? normalizedDeclared : `${LIBRARY_DIR}/${typeId}/${path.basename(normalizedDeclared)}`
       const rows = readBucketRows(resolveBucketPath(dir, rel), rel)
       const actual = rows === null ? 0 : rows.length
-      if (actual < declared) throw new Error(`经验库分族文件损坏：${rel} 索引声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
+      if (actual < declared) throw new Error(`manifest/分片不一致：经验库分族文件损坏：${rel} 索引声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
       // R5/R6 缺陷：行数相同但内容被篡改（hash 不符）；hash 缺失时用 bytes 兜底。
       if (actual >= declared) {
         const text = rows === null ? '' : bucketTextOf(actual === declared ? rows : rows.slice(0, declared))
         if (typeof item.hash === 'string' && item.hash !== '') {
-          if (contentHash(text) !== item.hash) throw new Error(`经验库分族文件损坏：${rel} 内容与 _index 声明不一致（hash 不符，拒绝用被改写的快照重建 manifest）`)
+          const actualHash = contentHash(text)
+          if (actualHash !== item.hash) throw new Error(`manifest/分片不一致：经验库分族文件损坏：${rel} 内容与 _index 声明不一致（hash 不符：声明 ${item.hash.slice(0, 8)}／实际 ${actualHash.slice(0, 8)}，行数 声明 ${declared}／实际 ${actual}，拒绝用被改写的快照重建 manifest）`)
         } else if (Number(item.bytes) > 0 && Buffer.byteLength(text, 'utf8') !== Number(item.bytes)) {
-          throw new Error(`经验库分族文件损坏：${rel} 内容与 _index 声明不一致（bytes 不符，拒绝用被改写的快照重建 manifest）`)
+          throw new Error(`manifest/分片不一致：经验库分族文件损坏：${rel} 内容与 _index 声明不一致（bytes 不符：声明 ${Number(item.bytes)}／实际 ${Buffer.byteLength(text, 'utf8')}，行数 声明 ${declared}／实际 ${actual}，拒绝用被改写的快照重建 manifest）`)
         }
       }
     }
@@ -2919,12 +2920,15 @@ export function assertFamilyBucketsIntact(dataDir, buckets) {
     const rows = readBucketRows(resolveBucketPath(dataDir, label), label)
     const actual = rows === null ? 0 : rows.length
     if (actual < declared) {
-      throw new Error(`经验库分族文件损坏：${label} 声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
+      throw new Error(`manifest/分片不一致：经验库分族文件损坏：${label} 声明 count=${declared}，实际 ${actual} 行（拒绝用不完整快照重建 manifest）`)
     }
     // R6 缺陷：同 count 的内容篡改/替换（hash 不符）；增长（外部追加行）按自愈放行（R2 口径）。
     if (typeof bucket.hash === 'string' && bucket.hash !== '' && rows !== null) {
       const expected = actual === declared ? bucketTextOf(rows) : bucketTextOf(rows.slice(0, declared))
-      if (contentHash(expected) !== bucket.hash) throw new Error(`经验库分族文件内容与 manifest 声明不一致：${label}（hash 不符，拒绝把替换/篡改内容当经验返回）`)
+      const actualHash = contentHash(expected)
+      if (actualHash !== bucket.hash) {
+        throw new Error(`manifest/分片不一致：经验库分族文件内容与 manifest 声明不一致：${label}（hash 不符：声明 ${String(bucket.hash).slice(0, 8)}／实际 ${actualHash.slice(0, 8)}，行数 声明 ${declared}／实际 ${actual}，拒绝把替换/篡改内容当经验返回）`)
+      }
     }
   }
 }

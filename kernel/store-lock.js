@@ -108,7 +108,7 @@ function removeLockDir(lockDir) {
   }
 }
 
-function lockBusyError(error) {
+export function lockBusyError(error) {
   return Boolean(error) && /正被另一个进程写入/.test(String(error.message || ''))
 }
 

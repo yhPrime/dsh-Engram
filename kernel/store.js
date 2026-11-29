@@ -40,7 +40,7 @@ import { listSkillsCached, skillGroupsOf } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { pendingBrief } from './brief.js'
 import { resolveEngramDataDir } from './settings.js'
-import { FILE_NAME, isStoreLockHeld, sleepSync, storeFile, withStoreLock } from './store-lock.js'
+import { FILE_NAME, isStoreLockHeld, lockBusyError, sleepSync, storeFile, withStoreLock } from './store-lock.js'
 // 标签词表（0.20.0 P0）：面/别名/core/命名校验。store 只做归一与词表统计，规则在 registry 里。
 import {
   TAG_FACETS,
