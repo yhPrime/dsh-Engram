@@ -238,15 +238,10 @@
       // 没有冷档就不占导航：安全阀未触发时「冷档」页没有意义。
       const coldVisible = counts.cold !== null && counts.cold > 0
       // 0.42：导航只排 `entry[3] !== false` 的六项；12 条路由本身一条不少（R1）。
-      const navBlock = NAV_GROUPS.map(([label, ids]) => {
-        const items = ids
-          .map((id) => NAV.find((entry) => entry[0] === id))
-          .filter((entry) => entry !== undefined && entry[3] !== false && (entry[0] !== 'cold' || coldVisible))
-        if (items.length === 0) return null
-        return h('div', { className: 'eng-nav-group', key: label },
-          h('div', { className: 'eng-nav-group-label' }, label),
-          items.map(navButton))
-      })
+      const navItems = NAV_GROUPS
+        .flatMap(([, ids]) => ids)
+        .map((id) => NAV.find((entry) => entry[0] === id))
+        .filter((entry) => entry !== undefined && entry[3] !== false && (entry[0] !== 'cold' || coldVisible))
       /** 切经验页内的视图（列表 / 族 / 对象 / 冷档），同时写回 hash。 */
       const setView = (next) => {
         const value = NAV_VIEWS[next] !== undefined ? NAV_VIEWS[next] : 'list'
@@ -318,33 +313,41 @@
       }
       const currentNav = NAV.find((entry) => entry[0] === tab)
       const pageLabel = currentNav ? currentNav[1] : TITLE
-      const brandMark = h(EngramGlyph, { size: 18 })
+      const brandMark = h(EngramGlyph, { size: 20 })
       // 页头（0.43 D2）：标题 + 本页一句话说明 + 本页主操作。
       // 「添加技能」以前靠 `tab === 'skills'` 拼进全局顶栏，现在它是技能页自己的主操作。
       const headerActions = [
         tab === 'skills' ? h(Button, { key: 'add-skill', small: true, kind: 'primary', onClick: () => setImportOpen(true), title: '从外部导入一条技能（会开一个临时模型会话做分类/标签/排序）' }, '添加技能') : null,
-        source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn' }, '示例数据') : null,
-        // 0.43 D4：版本号不再挂顶栏，迁到 设置 → 维护（那里本来就有「版本」一行）。
-        refreshedAt ? h('span', { key: 'refreshed', className: 'eng-muted', title: '最近一次刷新完成时间' }, `已刷新 ${refreshedAt}`) : null,
-        h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll }, refreshing ? '刷新中…' : '刷新'),
+
       ].filter((node) => node !== null)
       return h('div', { className: 'eng-app', 'data-density': density, ref: rootRef, style: fitHeight === null ? undefined : { height: `${fitHeight}px` } },
         h('div', { className: 'eng-body' },
-          h('aside', { className: 'eng-rail' },
-            h('div', { className: 'eng-brand' },
-              h('span', { className: 'eng-brand-mark' }, brandMark),
-              h('div', null, h('div', { className: 'eng-brand-name' }, TITLE), h('div', { className: 'eng-brand-sub' }, 'ENG RAM'))),
-            h('nav', { className: 'eng-nav' }, navBlock),
-            h('div', { className: 'eng-rail-foot' },
-              h('div', { className: 'eng-mono', style: { marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: state ? state.dataDir : '' }, state ? state.dataDir : '读取中…'),
-              source && source.mode === 'mock' ? h('div', null, '示例数据（非真实库）') : null)),
-          h('main', { className: 'eng-main' },
           h('header', { className: 'eng-top' },
-            h(PageHeader, { title: pageLabel, desc: NAV_HINTS[tab] || '', actions: headerActions })),
+            h('div', { className: 'eng-brand' },
+              h('span', { className: 'eng-brand-mark', title: state ? '数据目录：' + state.dataDir : '' }, brandMark),
+              h('div', { className: 'eng-brand-text' },
+                h('div', { className: 'eng-brand-name' }, TITLE),
+                h('div', { className: 'eng-brand-sub' }, '经验与技能引擎'))),
+            h('div', { className: 'eng-toolbar' },
+              h('button', {
+                key: 'search',
+                type: 'button',
+                className: 'eng-search',
+                title: '搜索与命令（Ctrl / ⌘ + K）',
+                onClick: () => setPaletteOpen(true),
+              }, h(NavIcon, { name: 'search' }), h('span', { className: 'eng-search-text' }, '搜索经验、技能、页面…'), h(Kbd, null, '⌘K')),
+              h('button', { key: 'help', type: 'button', className: 'eng-icon-btn', title: '快捷键与术语（?）', onClick: () => setShortcutsOpen(true) }, '?'),
+              source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn', title: '当前读的是示例数据，不是真实库' }, '示例数据') : null,
+              h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll, title: refreshedAt ? '最近刷新 ' + refreshedAt + '（Shift + R）' : '重新拉取数据（Shift + R）' }, refreshing ? '刷新中…' : '刷新'))),
+          h('nav', { className: 'eng-tabbar', 'aria-label': '主导航' }, navItems.map(navButton)),
+          h('main', { className: 'eng-main' },
           h('div', {
             className: tab === 'graph' ? 'eng-content eng-content-full' : 'eng-content',
             'data-fill': tab === 'graph' ? 'false' : 'true',
           },
+            // 页头进内容区、跟内容一起滚：顶部只留品牌行 + 页签，视觉重心交给区块本身。
+            tab === 'graph' ? null : h('div', { className: 'eng-page-head-wrap' },
+              h(PageHeader, { title: pageLabel, desc: NAV_HINTS[tab] || '', actions: headerActions })),
             // 经验页的视图切换（0.42 D1 / 0.43 D3）。放在 .eng-content 里当页面片的兄弟节点，
             // 而不是包一层容器：包一层会让 `.eng-content > .eng-fill > .eng-split`
             // 这套高度/滚动契约断掉（见 10-css.js 的 data-fill 段落）。
