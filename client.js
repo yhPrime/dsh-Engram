@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
   --eng-fs-mono: 11px; --eng-lh-mono: 1.6;
   --eng-fw-normal: 400; --eng-fw-medium: 500; --eng-fw-strong: 600; --eng-fw-heavy: 650;
   /* 圆角 */
-  --eng-r-1: 6px; --eng-r-2: 8px; --eng-r-3: 10px; --eng-r-4: 12px; --eng-r-5: 14px; --eng-r-full: 999px;
+  --eng-r-1: 6px; --eng-r-2: 8px; --eng-r-3: 10px; --eng-r-4: 12px; --eng-r-5: 14px; --eng-r-6: 18px; --eng-r-full: 999px;
   /* 阴影：只有浮层用，卡片只用 1px 边框 */
   --eng-shadow-1: 0 8px 24px rgba(0, 0, 0, .12);
   --eng-shadow-2: 0 18px 48px rgba(0, 0, 0, .20);
@@ -104,36 +104,48 @@ window.__ModuleLoader__.load({
   --eng-line: color-mix(in srgb, var(--dsw-alias-label-secondary) 28%, transparent);
   --eng-skeleton-base: color-mix(in srgb, var(--dsw-alias-label-secondary) 10%, transparent);
   --eng-skeleton-hi: color-mix(in srgb, var(--dsw-alias-label-secondary) 18%, transparent);
+  /* 顶部品牌行与浮动页签共用的水平留白 */
+  --eng-gutter: clamp(12px, 2.4vw, 24px);
   /* 布局硬约束与最终属性放最后 */
   display: flex; flex-direction: column; width: 100%; max-width: 100%; box-sizing: border-box;
   height: 100%; max-height: 100%; min-height: 0; overflow: hidden;
   container-type: inline-size; container-name: eng;
-  background: var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1));
+  background: radial-gradient(900px 420px at 50% -260px, color-mix(in srgb, var(--eng-accent) 12%, transparent), transparent 72%), linear-gradient(180deg, color-mix(in srgb, var(--eng-accent) 4%, transparent), transparent 240px), var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1));
   color: var(--dsw-alias-label-primary);
   font: var(--eng-fs-body)/var(--eng-lh-body) ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
 }
 .eng-app[data-density="comfortable"] { --eng-row-h: 36px; --eng-row-py: 8px; --eng-card-pad: var(--eng-s-4); --eng-ctrl-h: 32px; --eng-gap: var(--eng-s-4); --eng-block-gap: var(--eng-s-5); }
 .eng-app[data-density="compact"] { --eng-row-h: 30px; --eng-row-py: 5px; --eng-card-pad: var(--eng-s-3); --eng-ctrl-h: 28px; --eng-gap: var(--eng-s-3); --eng-block-gap: var(--eng-s-4); }
-/* 内壳（0.46.x 缩放修复）：rail + main 的唯一一行；方向开关挂这里，不挂 .eng-app（容器查询改不了容器自身）。 */
-.eng-body { flex: 1 1 auto; display: flex; flex-direction: row; width: 100%; min-width: 0; min-height: 0; }
-.eng-rail { width: var(--eng-rail-w); flex: 0 0 var(--eng-rail-w); display: flex; flex-direction: column; gap: var(--eng-s-1); padding: var(--eng-s-4) var(--eng-s-3); overflow-y: auto; min-height: 0; border-right: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-specific-sidebar-fill, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, var(--dsw-alias-bg-layer-2))); }
-.eng-brand { display: flex; align-items: center; gap: 8px; padding: 4px 8px 16px; }
-.eng-brand-mark { width: 30px; height: 30px; border-radius: var(--eng-r-3); display: grid; place-items: center; color: var(--eng-accent-text); background: var(--eng-accent-soft); }
-.eng-brand-name { font-size: var(--eng-fs-h2); font-weight: 650; letter-spacing: .2px; }
-.eng-brand-sub { margin-top: 1px; font-size: var(--eng-fs-micro); letter-spacing: .16em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
-.eng-nav { display: flex; flex-direction: column; gap: 2px; }
-.eng-nav-item { display: flex; align-items: center; gap: var(--eng-s-2); width: 100%; min-height: 32px; padding: var(--eng-s-1) var(--eng-s-3); border: 0; border-radius: var(--eng-r-2); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; text-align: left; cursor: pointer; }
+/* 内壳（0.48）：顶部品牌行 + 页签 + 内容三行叠放；不再有左侧竖栏。 */
+.eng-body { flex: 1 1 auto; display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 0; }
+.eng-brand { display: flex; align-items: center; gap: var(--eng-s-3); min-width: 0; }
+.eng-brand-mark { width: 42px; height: 42px; flex: 0 0 42px; border-radius: var(--eng-r-4); display: grid; place-items: center; color: var(--eng-on-brand); background: linear-gradient(140deg, var(--eng-accent-fill), color-mix(in srgb, var(--eng-accent) 45%, #7c5cff)); box-shadow: 0 6px 18px color-mix(in srgb, var(--eng-accent) 30%, transparent); }
+.eng-brand-text { min-width: 0; }
+.eng-brand-name { font-size: 22px; line-height: 28px; font-weight: var(--eng-fw-heavy); letter-spacing: .2px; }
+.eng-brand-sub { margin-top: 1px; font-size: var(--eng-fs-sm); letter-spacing: .02em; color: var(--dsw-alias-label-secondary); }
+.eng-toolbar { display: flex; align-items: center; gap: var(--eng-s-2); flex-wrap: wrap; justify-content: flex-end; }
+.eng-search { display: inline-flex; align-items: center; gap: var(--eng-s-2); height: 34px; padding: 0 var(--eng-s-3); border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, var(--dsw-alias-label-secondary) 30%); border-radius: var(--eng-r-3); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 72%, transparent); color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; transition: border-color var(--eng-dur-2) var(--eng-ease-standard), background var(--eng-dur-2) var(--eng-ease-standard); }
+.eng-search:hover { border-color: var(--eng-accent); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
+.eng-search-text { white-space: nowrap; }
+.eng-icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-sm); cursor: pointer; }
+.eng-icon-btn:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); }
+/* 浮动页签条：玻璃底 + 大圆角，选中的页签是实心白片（0.48） */
+.eng-tabbar { flex: 0 0 auto; display: flex; gap: var(--eng-s-1); width: calc(100% - var(--eng-gutter) * 2); max-width: calc(var(--eng-content-max) - var(--eng-gutter) * 2); margin: var(--eng-s-4) auto 0; padding: var(--eng-s-1); border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, var(--dsw-alias-label-secondary) 30%); border-radius: 15px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 72%, transparent); backdrop-filter: blur(10px); overflow-x: auto; }
+.eng-nav-item { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: var(--eng-s-2); min-height: 36px; padding: 0 var(--eng-s-3); border: 0; border-radius: 11px; background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; text-align: center; white-space: nowrap; cursor: pointer; transition: background var(--eng-dur-2) var(--eng-ease-standard), color var(--eng-dur-2) var(--eng-ease-standard); }
 .eng-nav-item:hover { background: var(--dsw-alias-interactive-bg-hover, var(--eng-ink-8)); color: var(--dsw-alias-label-primary); }
-.eng-nav-item[data-active="true"] { background: var(--eng-accent-soft); color: var(--eng-accent-text); font-weight: 600; }
+.eng-nav-item[data-active="true"] { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-weight: var(--eng-fw-strong); box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l1), 0 1px 2px rgba(0,0,0,.06); }
 .eng-nav-item:focus-visible { outline: 2px solid var(--eng-accent-text); outline-offset: 1px; }
-.eng-nav-count { margin-left: auto; font-size: var(--eng-fs-micro); opacity: .72; font-variant-numeric: tabular-nums; }
-.eng-rail-foot { margin-top: auto; padding: var(--eng-s-3) var(--eng-s-3) 2px; border-top: 1px solid var(--dsw-alias-border-l1); font-size: var(--eng-fs-micro); line-height: 1.6; color: var(--dsw-alias-label-secondary); }
-.eng-nav-group + .eng-nav-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--dsw-alias-border-l1); }
-.eng-nav-group-label { padding: var(--eng-s-2) var(--eng-s-3) var(--eng-s-1); font-size: var(--eng-fs-micro); font-weight: var(--eng-fw-strong); letter-spacing: .08em; color: var(--dsw-alias-label-secondary); opacity: .8; }
-.eng-nav-item { position: relative; }
-.eng-nav-item[data-active="true"]::before { content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--eng-accent-text); }
+.eng-nav-count { margin-left: 2px; font-size: var(--eng-fs-micro); opacity: .72; font-variant-numeric: tabular-nums; }
+/* 页头进内容区，跟内容一起滚（0.48） */
+.eng-page-head-wrap { flex: 0 0 auto; padding-bottom: var(--eng-s-2); }
+.eng-app[data-density="compact"] .eng-top { padding-top: var(--eng-s-5); }
+.eng-app[data-density="compact"] .eng-brand-mark { width: 38px; height: 38px; flex-basis: 38px; }
+.eng-app[data-density="compact"] .eng-brand-name { font-size: 20px; line-height: 26px; }
+.eng-app[data-density="compact"] .eng-tabbar { margin-top: var(--eng-s-3); }
+.eng-app[data-density="compact"] .eng-nav-item { min-height: 32px; }
+
 .eng-main { flex: 1 1 auto; min-width: 0; width: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.eng-top { position: sticky; top: 0; z-index: var(--eng-z-top); display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-3); padding: var(--eng-s-3) var(--eng-s-6); border-bottom: 1px solid var(--dsw-alias-border-l1); background: color-mix(in srgb, var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1)) 86%, transparent); backdrop-filter: blur(10px); }
+.eng-top { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--eng-s-4); width: 100%; max-width: min(var(--eng-content-max), 100%); margin: 0 auto; padding: var(--eng-s-6) var(--eng-gutter) 0; }
 .eng-title { margin: 0; font-size: var(--eng-fs-h1); line-height: var(--eng-lh-h1); font-weight: var(--eng-fw-heavy); letter-spacing: .1px; }
 .eng-sub { margin: 2px 0 0; font-size: var(--eng-fs-micro); color: var(--dsw-alias-label-secondary); }
 .eng-top-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -214,7 +226,7 @@ window.__ModuleLoader__.load({
 .eng-content { flex: 1 1 auto; width: 100%; max-width: min(var(--eng-content-max), 100%); min-height: 0; margin: 0 auto; padding: clamp(var(--eng-s-3), 2.4vw, var(--eng-s-6)); overflow-y: auto; overflow-x: auto; }
 .eng-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .eng-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-.eng-card { min-width: 0; border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, var(--dsw-alias-label-secondary) 30%); border-radius: var(--eng-r-4); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+.eng-card { min-width: 0; border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, var(--dsw-alias-label-secondary) 30%); border-radius: var(--eng-r-6); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 1px 2px rgba(0,0,0,.03); }
 .eng-kpi { display: flex; flex-direction: column; gap: var(--eng-s-1); padding: var(--eng-card-pad); }
 .eng-kpi-label { font-size: var(--eng-fs-micro); letter-spacing: .08em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
 .eng-kpi-value { font-size: var(--eng-fs-display); line-height: var(--eng-lh-display); font-weight: var(--eng-fw-heavy); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -333,14 +345,14 @@ window.__ModuleLoader__.load({
    为什么同一个断点写两遍：面板被宿主塞进可缩放的容器里，@container 看的是面板自身宽度，
    @media 看的是窗口宽度 —— 面板被压窄（侧栏展开、分屏）时只有容器查询会触发。
    两段规则内容一致，是有意的双轨兜底，不要「去重」掉其中一条。
-    方向开关（横排/竖排）一律写 .eng-body，不写 .eng-app —— 容器查询改不了容器自身。
-   面板宽度：980（两栏收成一栏）/ 680（导航从竖排改横排）；
+    页签形态（横向）不随断点改方向：680 以下页签条横向滚动、搜索框收窄、副标语收起。
+   面板宽度：980（两栏收成一栏）/ 680（顶部工具条收紧）；
    窗口宽度：1180 / 860 与之一一对应。下面 314/321 行是同一断点的补充规则（data-fill 高度回退），
    与该断点一起改。最后那条带容器名的 680 规则只服务于存储卡片，断点同名。 */
 @container (max-width: 980px) { .eng-cols, .eng-split { grid-template-columns: minmax(0, 1fr); } .eng-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eng-split[data-open="true"] > .eng-detail-card { order: -1; } }
-@container (max-width: 680px) { .eng-body { flex-direction: column; } .eng-rail { width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); overflow: visible; } .eng-brand { padding: 0 8px 0 2px; } .eng-brand-sub { display: none; } .eng-nav { flex-direction: row; flex-wrap: wrap; } .eng-nav-item { width: auto; padding: 4px 8px; } .eng-nav-count, .eng-rail-foot, .eng-nav-sep { display: none; } .eng-content { padding: 12px; } .eng-top { padding: 8px 12px; } .eng-form-grid { grid-template-columns: minmax(0, 1fr); } .eng-grid { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 680px) { .eng-top { padding-top: var(--eng-s-4); gap: var(--eng-s-2); } .eng-search { flex: 1 1 160px; } .eng-search-text { display: none; } .eng-nav-item { flex: 0 0 auto; } .eng-brand-sub { display: none; } .eng-content { padding: 12px; } .eng-form-grid { grid-template-columns: minmax(0, 1fr); } .eng-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1180px) { .eng-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .eng-cols, .eng-split { grid-template-columns: minmax(0, 1fr); } .eng-split[data-open="true"] > .eng-detail-card { order: -1; } }
-@media (max-width: 860px) { .eng-body { flex-direction: column; } .eng-rail { width: 100%; flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--dsw-alias-border-l1); } .eng-brand { padding: 0 8px 0 2px; } .eng-brand-sub { display: none; } .eng-nav { flex-direction: row; flex-wrap: wrap; } .eng-nav-item { width: auto; padding: 4px 8px; } .eng-nav-count, .eng-rail-foot, .eng-nav-sep { display: none; } .eng-content { padding: 12px; } .eng-top { padding: 8px 12px; } .eng-form-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .eng-top { padding-top: var(--eng-s-4); gap: var(--eng-s-2); } .eng-search { flex: 1 1 160px; } .eng-search-text { display: none; } .eng-nav-item { flex: 0 0 auto; } .eng-brand-sub { display: none; } .eng-content { padding: 12px; } .eng-form-grid { grid-template-columns: minmax(0, 1fr); } .eng-grid { grid-template-columns: minmax(0, 1fr); } }
 /* 选中技能时详情卡置顶；管理卡再压它上面（order -2 < -1）。
    注意：这两条是全局的——之前只给详情 -1、没管管理卡，管理卡就掉到详情下面去了。 */
 .eng-split[data-open="true"] .eng-stack > .eng-skill-actions { order: -2; }
@@ -425,7 +437,7 @@ window.__ModuleLoader__.load({
 .eng-dist-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) 40px; gap: var(--eng-s-2); align-items: center; font-size: var(--eng-fs-sm); }
 .eng-dist-track { height: 6px; border-radius: var(--eng-r-full); background: var(--eng-ink-8); overflow: hidden; }
 .eng-dist-fill { height: 100%; border-radius: inherit; background: var(--eng-accent); }
-.eng-section-card { padding: var(--eng-card-pad); }
+.eng-section-card { padding: var(--eng-card-pad); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 76%, transparent); backdrop-filter: blur(6px); }
 .eng-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--eng-s-2); margin-bottom: var(--eng-s-2); }
 .eng-section-head-pad { padding: var(--eng-s-3) var(--eng-s-3) var(--eng-s-1); margin-bottom: 0; }
 .eng-section-note { margin-top: var(--eng-s-2); }
@@ -6690,15 +6702,10 @@ window.__ModuleLoader__.load({
       // 没有冷档就不占导航：安全阀未触发时「冷档」页没有意义。
       const coldVisible = counts.cold !== null && counts.cold > 0
       // 0.42：导航只排 `entry[3] !== false` 的六项；12 条路由本身一条不少（R1）。
-      const navBlock = NAV_GROUPS.map(([label, ids]) => {
-        const items = ids
-          .map((id) => NAV.find((entry) => entry[0] === id))
-          .filter((entry) => entry !== undefined && entry[3] !== false && (entry[0] !== 'cold' || coldVisible))
-        if (items.length === 0) return null
-        return h('div', { className: 'eng-nav-group', key: label },
-          h('div', { className: 'eng-nav-group-label' }, label),
-          items.map(navButton))
-      })
+      const navItems = NAV_GROUPS
+        .flatMap(([, ids]) => ids)
+        .map((id) => NAV.find((entry) => entry[0] === id))
+        .filter((entry) => entry !== undefined && entry[3] !== false && (entry[0] !== 'cold' || coldVisible))
       /** 切经验页内的视图（列表 / 族 / 对象 / 冷档），同时写回 hash。 */
       const setView = (next) => {
         const value = NAV_VIEWS[next] !== undefined ? NAV_VIEWS[next] : 'list'
@@ -6770,33 +6777,41 @@ window.__ModuleLoader__.load({
       }
       const currentNav = NAV.find((entry) => entry[0] === tab)
       const pageLabel = currentNav ? currentNav[1] : TITLE
-      const brandMark = h(EngramGlyph, { size: 18 })
+      const brandMark = h(EngramGlyph, { size: 20 })
       // 页头（0.43 D2）：标题 + 本页一句话说明 + 本页主操作。
       // 「添加技能」以前靠 `tab === 'skills'` 拼进全局顶栏，现在它是技能页自己的主操作。
       const headerActions = [
         tab === 'skills' ? h(Button, { key: 'add-skill', small: true, kind: 'primary', onClick: () => setImportOpen(true), title: '从外部导入一条技能（会开一个临时模型会话做分类/标签/排序）' }, '添加技能') : null,
-        source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn' }, '示例数据') : null,
-        // 0.43 D4：版本号不再挂顶栏，迁到 设置 → 维护（那里本来就有「版本」一行）。
-        refreshedAt ? h('span', { key: 'refreshed', className: 'eng-muted', title: '最近一次刷新完成时间' }, `已刷新 ${refreshedAt}`) : null,
-        h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll }, refreshing ? '刷新中…' : '刷新'),
+
       ].filter((node) => node !== null)
       return h('div', { className: 'eng-app', 'data-density': density, ref: rootRef, style: fitHeight === null ? undefined : { height: `${fitHeight}px` } },
         h('div', { className: 'eng-body' },
-          h('aside', { className: 'eng-rail' },
-            h('div', { className: 'eng-brand' },
-              h('span', { className: 'eng-brand-mark' }, brandMark),
-              h('div', null, h('div', { className: 'eng-brand-name' }, TITLE), h('div', { className: 'eng-brand-sub' }, 'ENG RAM'))),
-            h('nav', { className: 'eng-nav' }, navBlock),
-            h('div', { className: 'eng-rail-foot' },
-              h('div', { className: 'eng-mono', style: { marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: state ? state.dataDir : '' }, state ? state.dataDir : '读取中…'),
-              source && source.mode === 'mock' ? h('div', null, '示例数据（非真实库）') : null)),
-          h('main', { className: 'eng-main' },
           h('header', { className: 'eng-top' },
-            h(PageHeader, { title: pageLabel, desc: NAV_HINTS[tab] || '', actions: headerActions })),
+            h('div', { className: 'eng-brand' },
+              h('span', { className: 'eng-brand-mark', title: state ? '数据目录：' + state.dataDir : '' }, brandMark),
+              h('div', { className: 'eng-brand-text' },
+                h('div', { className: 'eng-brand-name' }, TITLE),
+                h('div', { className: 'eng-brand-sub' }, '经验与技能引擎'))),
+            h('div', { className: 'eng-toolbar' },
+              h('button', {
+                key: 'search',
+                type: 'button',
+                className: 'eng-search',
+                title: '搜索与命令（Ctrl / ⌘ + K）',
+                onClick: () => setPaletteOpen(true),
+              }, h(NavIcon, { name: 'search' }), h('span', { className: 'eng-search-text' }, '搜索经验、技能、页面…'), h(Kbd, null, '⌘K')),
+              h('button', { key: 'help', type: 'button', className: 'eng-icon-btn', title: '快捷键与术语（?）', onClick: () => setShortcutsOpen(true) }, '?'),
+              source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn', title: '当前读的是示例数据，不是真实库' }, '示例数据') : null,
+              h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll, title: refreshedAt ? '最近刷新 ' + refreshedAt + '（Shift + R）' : '重新拉取数据（Shift + R）' }, refreshing ? '刷新中…' : '刷新'))),
+          h('nav', { className: 'eng-tabbar', 'aria-label': '主导航' }, navItems.map(navButton)),
+          h('main', { className: 'eng-main' },
           h('div', {
             className: tab === 'graph' ? 'eng-content eng-content-full' : 'eng-content',
             'data-fill': tab === 'graph' ? 'false' : 'true',
           },
+            // 页头进内容区、跟内容一起滚：顶部只留品牌行 + 页签，视觉重心交给区块本身。
+            tab === 'graph' ? null : h('div', { className: 'eng-page-head-wrap' },
+              h(PageHeader, { title: pageLabel, desc: NAV_HINTS[tab] || '', actions: headerActions })),
             // 经验页的视图切换（0.42 D1 / 0.43 D3）。放在 .eng-content 里当页面片的兄弟节点，
             // 而不是包一层容器：包一层会让 `.eng-content > .eng-fill > .eng-split`
             // 这套高度/滚动契约断掉（见 10-css.js 的 data-fill 段落）。
