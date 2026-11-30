@@ -132,7 +132,12 @@
     }
 
     function Banner(props) {
-      return h('div', { className: `eng-banner${props.bad ? ' eng-banner-bad' : ''}` }, props.children)
+      const role = props.role === undefined ? undefined : props.role
+      return h('div', {
+        className: `eng-banner${props.bad ? ' eng-banner-bad' : ''}`,
+        role,
+        'aria-live': role === 'status' ? 'polite' : undefined,
+      }, props.children)
     }
 
     /** 轻量提示：组件树外也能调用（复制成功/失败），Console 统一收集成 Toast。 */

@@ -193,7 +193,8 @@ export async function handleSync(ctx) {
   const body = await readBody(req)
   const action = String((body && body.action) || 'push').trim().toLowerCase()
   if (!['init', 'push', 'pull', 'status', 'disconnect'].includes(action)) return fail(res, 400, 'bad-action', `未知动作：${action}`)
-  if (action === 'status') return json(res, 200, { ok: true, data: await gitStatus(dataDir, config) })
+  // 「检查远端」必须真去 fetch：gitStatus 本身只读本地跟踪引用，不联网就永远看不出远端新提交。
+  if (action === 'status') return json(res, 200, { ok: true, data: await gitStatus(dataDir, config, { fetch: true }) })
   if (action === 'init') return json(res, 200, { ok: true, data: await gitInit(dataDir, config) })
   if (action === 'pull') return json(res, 200, { ok: true, data: await gitPull(dataDir, config) })
   if (action === 'disconnect') {

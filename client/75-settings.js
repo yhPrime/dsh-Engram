@@ -25,6 +25,10 @@
       const [rootInput, setRootInput] = useState('')
       const [notice, setNotice] = useState('')
       const [busy, setBusy] = useState(false)
+      const [busyLabel, setBusyLabel] = useState('')
+      // 反馈三层：按钮上「…中」、导航下方状态行、右下角 toast——只靠页脚横幅等于没反馈。
+      const begin = (label) => { setBusy(true); setBusyLabel(label) }
+      const endBusy = () => { setBusy(false); setBusyLabel('') }
       const [configDraft, setConfigDraft] = useState({})
       const [uiDraft, setUiDraft] = useState({})
       const [gitDraft, setGitDraft] = useState({})
@@ -55,9 +59,10 @@
             if (root !== null) root.setAttribute('data-density', next)
           }
         } catch { /* 测试环境没有 document */ }
+        setNotice(next === 'compact' ? '界面密度：紧凑（只改本机显示）' : '界面密度：舒适（只改本机显示）')
       }
       const deviceStart = async () => {
-        setGhBusy(true); setGhNotice('')
+        setGhBusy(true); setGhNotice(''); begin('正在向 GitHub 申请设备码…')
         try {
           const data = await request('/github', { method: 'POST', body: { action: 'device-start' } })
           setDevice({ ...data, status: 'waiting' })
@@ -65,11 +70,11 @@
         } catch (caught) {
           setGhNotice(caught.message || String(caught))
         } finally {
-          setGhBusy(false)
+          setGhBusy(false); endBusy()
         }
       }
       const deviceCheckNow = async () => {
-        setGhBusy(true); setGhNotice('')
+        setGhBusy(true); setGhNotice(''); begin('正在检查 GitHub 授权…')
         try {
           const data = await request('/github', { method: 'POST', body: { action: 'device-poll' } })
           if (data.status === 'authorized') {
@@ -93,7 +98,7 @@
             setGhNotice(message)
           }
         } finally {
-          setGhBusy(false)
+          setGhBusy(false); endBusy()
         }
       }
       const deviceCancel = async () => {
@@ -103,6 +108,7 @@
           // 取消失败也没关系：状态机在 host 里
         }
         setDevice(null)
+        setGhNotice('已取消这次登录')
       }
       useEffect(() => {
         if (device === null || device.status !== 'waiting') return undefined
@@ -146,7 +152,7 @@
         }
       }, [device === null ? null : device.userCode, device === null ? null : device.status])
       const ghRun = async (action, body, label) => {
-        setGhBusy(true); setGhNotice('')
+        setGhBusy(true); setGhNotice(''); begin(`正在${label}…`)
         try {
           const data = await request('/github', { method: 'POST', body: { action, ...body } })
           if (action === 'login') {
@@ -188,7 +194,7 @@
         } catch (caught) {
           setGhNotice(caught.message || String(caught))
         } finally {
-          setGhBusy(false)
+          setGhBusy(false); endBusy()
         }
       }
       useEffect(() => {
@@ -204,14 +210,24 @@
           await runPush({})
           return
         }
-        setBusy(true); setSyncNotice('')
+        begin(`${action === 'status' ? '正在检查远端' : `正在${label}`}…`); setSyncNotice('')
         try {
-          const result = await request('/sync', { method: 'POST', body: { action } })
-          await sync.reload()
+          // git push/fetch 可能几十秒：给足超时，但绝不无限等。
+          const result = await request('/sync', { method: 'POST', body: { action }, timeoutMs: 120000 })
+          try {
+            await sync.reload()
+          } catch (caught) {
+            console.error('[engram] sync.reload failed', caught)
+          }
           if (action === 'status') {
-            setSyncNotice(result && result.isRepo
-              ? `仓库就绪 · 分支 ${result.branch || '—'} · ${result.dirtyCount} 个未提交 · 领先 ${result.ahead} / 落后 ${result.behind}`
-              : '还没初始化仓库：点「连接并同步」会顺手初始化')
+            if (!result || !result.isRepo) {
+              setSyncNotice('还没初始化仓库：点「连接并同步」会顺手初始化')
+            } else {
+              const remoteNote = result.fetched
+                ? (result.fetchError ? `远端检查失败（${result.fetchError}）` : '已从远端取回最新引用')
+                : '只看本地状态（没有联网）'
+              setSyncNotice(`检查完成 · 分支 ${result.branch || '—'} · ${result.dirtyCount} 个未提交 · 领先 ${result.ahead} / 落后 ${result.behind} · ${remoteNote}`)
+            }
             return
           }
           if (action === 'disconnect') {
@@ -226,7 +242,7 @@
         } catch (caught) {
           setSyncNotice(caught.message || String(caught))
         } finally {
-          setBusy(false)
+          endBusy()
         }
       }
       /**
@@ -234,13 +250,17 @@
        * 覆盖 = force 再推一次；另建分支 = 换个目标分支再推。
        */
       const runPush = async (options = {}) => {
-        setBusy(true); setSyncNotice('')
+        begin('正在同步…'); setSyncNotice('')
         try {
           const body = { action: 'push' }
           if (options.force === true) body.force = true
           if (options.branch) body.branch = options.branch
-          const result = await request('/sync', { method: 'POST', body })
-          await sync.reload()
+          const result = await request('/sync', { method: 'POST', body, timeoutMs: 120000 })
+          try {
+            await sync.reload()
+          } catch (caught) {
+            console.error('[engram] sync.reload failed', caught)
+          }
           if (result && result.needsDecision) {
             setPushConflict(result)
             setSyncNotice(result.reason || '远端有本机没有的提交')
@@ -254,7 +274,7 @@
         } catch (caught) {
           setSyncNotice(caught.message || String(caught))
         } finally {
-          setBusy(false)
+          endBusy()
         }
       }
       const resolvePushConflict = async (choice) => {
@@ -285,16 +305,21 @@
         if (conflict) setSyncNotice(`已推到新分支 ${name}；原分支保持原样`)
       }
       const post = async (payload) => {
-        setBusy(true); setNotice('')
+        begin('正在保存设置…'); setNotice('')
         try {
           await request('/settings', { method: 'POST', body: payload })
-          await Promise.all([settings.reload(), validation.reload()])
+          // 重新读取失败不该盖掉「已保存」这个结论。
+          try {
+            await Promise.all([settings.reload(), validation.reload()])
+          } catch (caught) {
+            console.error('[engram] settings.reload failed', caught)
+          }
           if (props.onChanged) props.onChanged()
           setNotice('已保存')
         } catch (caught) {
           setNotice(caught.message || String(caught))
         } finally {
-          setBusy(false)
+          endBusy()
         }
       }
       // ── Git 同步（模仿记忆插件那块）：状态一行、操作一排、仓库直接连接，不用二次确认 ──
@@ -310,61 +335,77 @@
           setGhNotice('先填仓库地址')
           return
         }
-        setBusy(true); setGhNotice('')
+        begin('正在连接仓库并同步…'); setGhNotice('')
         try {
           await request('/settings', { method: 'POST', body: { git: { ...gitDraft, repoUrl: url } } })
-          await settings.reload()
-          const pushed = await request('/sync', { method: 'POST', body: { action: 'push' } })
-          await sync.reload()
+          try {
+            await settings.reload()
+          } catch (caught) {
+            console.error('[engram] settings.reload failed', caught)
+          }
+          const pushed = await request('/sync', { method: 'POST', body: { action: 'push' }, timeoutMs: 120000 })
+          try {
+            await sync.reload()
+          } catch (caught) {
+            console.error('[engram] sync.reload failed', caught)
+          }
           if (pushed && pushed.ok) setGhNotice(`已连接并同步${pushed.commit ? `（${pushed.commit}）` : ''}${pushed.reason ? `；${pushed.reason}` : ''}`)
           else setGhNotice(`已连接；推送没成功 —— ${(pushed && pushed.reason) || '未知原因'}`)
           if (props.onChanged) props.onChanged()
         } catch (caught) {
           setGhNotice(caught.message || String(caught))
         } finally {
-          setBusy(false)
+          endBusy()
         }
       }
       const saveAutoBackup = async (minutes) => {
         const next = { ...gitDraft, autoBackupMinutes: minutes }
         setGitDraft(next)
-        setBusy(true); setSyncNotice('')
+        begin('正在保存自动同步设置…'); setSyncNotice('')
         try {
           await request('/settings', { method: 'POST', body: { git: next } })
-          await Promise.all([settings.reload(), sync.reload()])
+          try {
+            await Promise.all([settings.reload(), sync.reload()])
+          } catch (caught) {
+            console.error('[engram] reload failed', caught)
+          }
           setSyncNotice(minutes === 0 ? '自动同步已关闭' : `自动同步：每 ${minutes} 分钟`)
         } catch (caught) {
           setSyncNotice(caught.message || String(caught))
         } finally {
-          setBusy(false)
+          endBusy()
         }
       }
       const saveRoot = async (value, note) => {
-        setBusy(true); setNotice('')
+        begin('正在切换存储位置…'); setNotice('')
         try {
           await request('/settings', { method: 'POST', body: { currentRoot: value } })
           setNotice(value === '' ? '已恢复默认目录' : `已切换存储位置${note ? `（${note}）` : ''}`)
-          await Promise.all([settings.reload(), validation.reload()])
+          try {
+            await Promise.all([settings.reload(), validation.reload()])
+          } catch (caught) {
+            console.error('[engram] reload failed', caught)
+          }
           if (props.onChanged) props.onChanged()
         } catch (caught) {
           setNotice(caught.message || String(caught))
         } finally {
-          setBusy(false)
+          endBusy()
         }
       }
       // 「选择文件夹」：弹宿主自己的系统选目录窗口（跟选工作区同一个），选完直接用。
       // 宿主没有窗口能力（远程浏览器等）时退回手填路径，不假装点过窗口。
       const pickRoot = async () => {
-        setNotice(''); setBusy(true)
+        setNotice(''); begin('正在打开文件夹选择窗口…')
         let picked = null
         try {
           picked = await request('/pick-directory', { method: 'POST' })
         } catch (caught) {
           setNotice(caught.message || String(caught))
-          setBusy(false)
+          endBusy()
           return
         }
-        setBusy(false)
+        endBusy()
         if (!picked || picked.canceled === true || String(picked.path || '').trim() === '') {
           setNotice('没选目录，位置没变')
           return
@@ -404,6 +445,20 @@
         }
         return output
       }
+      // 任何一条状态提示都同步往右下角弹一次 toast：提示在页脚时用户根本看不见。
+      const spokenRef = useRef({ page: '', sync: '', gh: '' })
+      useEffect(() => {
+        const slots = [
+          ['page', notice, /失败|没成功|错误|超时|过期|拒绝|不能|不合法|不可用|未完成|没选/u],
+          ['sync', syncNotice, /失败|超时|错误|没成功|不合法|不可用|未完成|还没/u],
+          ['gh', ghNotice, /失败|超时|错误|没成功|拒绝|过期|不能|不合法|未完成|没/u],
+        ]
+        for (const [key, message, pattern] of slots) {
+          if (message === '' || message === spokenRef.current[key]) continue
+          spokenRef.current[key] = message
+          toast(message, pattern.test(message) ? 'bad' : 'ok')
+        }
+      }, [notice, syncNotice, ghNotice])
       if (settings.error) return h(Banner, { bad: true }, settings.error)
       const data = settings.data || {}
       const storage = data.storage !== null && typeof data.storage === 'object' ? data.storage : null
@@ -427,6 +482,9 @@
       })
       return h('div', { className: 'eng-fill eng-stack' },
         subnav,
+        // 通用反馈：不论哪个分区的按钮，结果都固定显示在导航正下方。
+        notice !== '' ? h(Banner, { role: 'status' }, notice) : null,
+        busyLabel !== '' ? h(Banner, { role: 'status' }, busyLabel) : null,
         h('div', { className: 'eng-scroll eng-stack' },
         section === 'storage' ? [
         h('div', { className: 'eng-card eng-detail' },
@@ -450,7 +508,6 @@
               ? h(Button, { disabled: busy, onClick: () => saveRoot(rootInput.trim()) }, '用这个路径')
               : null,
             h(Button, { disabled: busy, onClick: () => saveRoot('') }, '恢复默认')),
-          notice ? h(Banner, null, notice) : null,
           h('dl', { className: 'eng-kv' },
             h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
@@ -480,11 +537,13 @@
             h('span', { className: 'eng-muted' }, String(gitDraft.pushStrategy || 'overwrite') === 'fast-forward' ? '策略：只允许快进' : String(gitDraft.pushStrategy || 'ask') === 'ask' ? '策略：远端有新提交时问我' : '策略：本地覆盖云端'),
             syncData ? h('span', { className: 'eng-muted' }, `${syncData.dirtyCount} 个未提交`) : null,
             syncData && syncData.lastCommitAt ? h('span', { className: 'eng-muted' }, `上次同步 ${fmtTime(syncData.lastCommitAt)}`) : null),
-          h('div', { className: 'eng-actions', style: { margin: '10px 0 14px' } },
-            h(Button, { kind: 'primary', disabled: busy || !connectedNow, onClick: () => syncAction('push', '同步') }, '立即同步'),
-            h(Button, { disabled: busy || !connectedNow, onClick: () => syncAction('pull', '拉取') }, '拉取'),
-            h(Button, { disabled: busy, onClick: () => syncAction('status', '检查') }, '检查远端'),
-            h(Button, { disabled: busy || !connectedNow, onClick: () => syncAction('disconnect', '断开') }, '断开')),
+          h('div', { className: 'eng-actions', style: { margin: '10px 0 6px' } },
+            h(Button, { kind: 'primary', disabled: busy || !connectedNow, 'aria-busy': busyLabel.startsWith('正在同步'), onClick: () => syncAction('push', '同步') }, busyLabel.startsWith('正在同步') ? '同步中…' : '立即同步'),
+            h(Button, { disabled: busy || !connectedNow, 'aria-busy': busyLabel.startsWith('正在拉取'), onClick: () => syncAction('pull', '拉取') }, busyLabel.startsWith('正在拉取') ? '拉取中…' : '拉取'),
+            h(Button, { disabled: busy, 'aria-busy': busyLabel.startsWith('正在检查'), onClick: () => syncAction('status', '检查') }, busyLabel.startsWith('正在检查') ? '检查中…' : '检查远端'),
+            h(Button, { disabled: busy || !connectedNow, 'aria-busy': busyLabel.startsWith('正在断开'), onClick: () => syncAction('disconnect', '断开') }, busyLabel.startsWith('正在断开') ? '断开中…' : '断开')),
+          syncNotice ? h(Banner, { role: 'status' }, syncNotice) : null,
+          ghNotice ? h(Banner, { role: 'status' }, ghNotice) : null,
           h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, 'GitHub 账号'),
           h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
             device === null || device.status !== 'waiting'
@@ -510,7 +569,7 @@
           h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
             h('input', { ref: repoInputRef, className: 'eng-input', style: { flex: '1 1 280px' }, placeholder: 'https://github.com/<你>/<仓库>.git', value: gitDraft.repoUrl || '', onChange: (event) => setGitDraft({ ...gitDraft, repoUrl: event.target.value }) }),
             h('input', { className: 'eng-input', style: { width: 120 }, placeholder: '分支', value: gitDraft.branch || '', onChange: (event) => setGitDraft({ ...gitDraft, branch: event.target.value }) }),
-            h(Button, { disabled: busy || String(gitDraft.repoUrl || '').trim() === '', onClick: connectRepo }, '连接并同步')),
+            h(Button, { disabled: busy || String(gitDraft.repoUrl || '').trim() === '', 'aria-busy': busyLabel.startsWith('正在连接'), onClick: connectRepo }, busyLabel.startsWith('正在连接') ? '连接中…' : '连接并同步')),
           h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, '我的仓库'),
           h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
             h('input', { className: 'eng-input', style: { flex: '1 1 240px' }, placeholder: '搜索仓库，或输入新仓库名', value: repoSearch, onChange: (event) => setRepoSearch(event.target.value) })),
@@ -541,10 +600,8 @@
             h('span', { className: 'eng-muted' }, '到点自动 commit + push；没有改动就跳过')),
           h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, '高级（令牌 / 提交作者）'),
           h('div', { className: 'eng-form-grid' }, renderFields(advancedGitFields, gitDraft, setGitDraft)),
-          h('div', { className: 'eng-actions', style: { marginTop: 10 } }, h(Button, { disabled: busy, onClick: () => post({ git: gitDraft }) }, '保存高级设置')),
-          syncNotice ? h(Banner, null, syncNotice) : null,
-          ghNotice ? h(Banner, null, ghNotice) : null,
-          sync.error ? h(Banner, { bad: true }, sync.error) : null,
+          h('div', { className: 'eng-actions', style: { marginTop: 10 } }, h(Button, { disabled: busy, onClick: () => post({ git: gitDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存高级设置')),
+          sync.error ? h(Banner, { bad: true, role: 'status' }, sync.error) : null,
           pushConflict
             ? h(PushConflictDialog, {
               conflict: pushConflict,
@@ -568,14 +625,14 @@
               h('option', { value: 'comfortable' }, '舒适（行 36px）'),
               h('option', { value: 'compact' }, '紧凑（行 30px）')),
             h('span', { className: 'eng-muted' }, '只改本机显示，保存后立即生效；字号与圆角不随密度变。')),
-          h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ ui: uiDraft }) }, '保存数据源')))
+          h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ ui: uiDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存数据源')))
         ] : null,
         section === 'kernel' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '内核参数'),
           h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '关系图主题/配色/旋转/泛光/浮尘都在「界面与关系图」里切换；内核算力参数保存后动态生效。'),
           h('div', { className: 'eng-form-grid' }, renderFields(spec.config, configDraft, setConfigDraft)),
-          h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, '保存内核参数'))),
+          h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存内核参数'))),
         h(ShadowP0Card)
         ] : null,
         section === 'tags' ? [

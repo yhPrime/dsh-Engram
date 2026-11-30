@@ -127,6 +127,24 @@ await check('状态：干净、远程一致、有最近提交', async () => {
   assert.equal(status.lastCommitSubject, '测试备份')
 })
 
+await check('检查远端：默认只看本地，fetch:true 才看到远端新提交', async () => {
+  // 另一台设备先推一条，本地跟踪引用没更新——「检查远端」必须真 fetch 才能看见。
+  fs.writeFileSync(path.join(clone, 'remote-ahead.md'), 'ahead', 'utf8')
+  git(clone, ['add', '-A'])
+  git(clone, ['-c', 'user.name=C', '-c', 'user.email=c@d', 'commit', '--quiet', '-m', 'remote ahead'])
+  git(clone, ['push', '--quiet', 'origin', 'main'])
+  const local = await gitStatus(work, config)
+  assert.equal(local.fetched, false)
+  assert.equal(local.checkedAt, '')
+  assert.equal(local.behind, 0, '不联网时不该假装知道远端领先')
+  const fetched = await gitStatus(work, config, { fetch: true })
+  assert.equal(fetched.fetched, true)
+  assert.equal(fetched.fetchError, '')
+  assert.equal(fetched.behind, 1)
+  assert.equal(fetched.ahead, 0)
+  assert.ok(fetched.checkedAt !== '')
+})
+
 await check('fast-forward 拉取：远端新增文件能拉下来', async () => {
   fs.writeFileSync(path.join(clone, 'skills.md'), '技能目录', 'utf8')
   git(clone, ['add', '-A'])

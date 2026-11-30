@@ -128,6 +128,7 @@
       "ui/tests/mock.test.mjs",
       "ui/tests/shell.test.mjs",
       "ui/tests/client.test.mjs",
+      "ui/tests/settings-feedback.test.mjs",
       "ui/tests/contract.test.mjs",
       "ui/tests/render.test.mjs",
       "ui/tests/live.test.mjs",

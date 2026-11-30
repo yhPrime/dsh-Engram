@@ -301,19 +301,38 @@
         init.headers['content-type'] = 'application/json'
         init.body = JSON.stringify(options.body)
       }
-      const response = await fetch(`${API}${path}`, init)
-      let payload = null
+      // 没有超时的请求会一直转：git push/fetch 卡住时按钮永远灰着、一句提示都没有。
+      const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 30000
+      const controller = typeof AbortController === 'function' ? new AbortController() : null
+      let timer = null
+      if (controller !== null) {
+        init.signal = controller.signal
+        timer = setTimeout(() => controller.abort(), timeoutMs)
+      }
       try {
-        payload = await response.json()
-      } catch {
-        payload = null
+        const response = await fetch(`${API}${path}`, init)
+        let payload = null
+        try {
+          payload = await response.json()
+        } catch {
+          payload = null
+        }
+        if (!payload || payload.ok !== true) {
+          const error = new Error((payload && payload.error && payload.error.message) || `请求失败（HTTP ${response.status}）`)
+          error.code = payload && payload.error ? payload.error.code : 'http'
+          throw error
+        }
+        return payload.data
+      } catch (caught) {
+        if (controller !== null && controller.signal.aborted) {
+          const error = new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒没有响应）：${path}`)
+          error.code = 'timeout'
+          throw error
+        }
+        throw caught
+      } finally {
+        if (timer !== null) clearTimeout(timer)
       }
-      if (!payload || payload.ok !== true) {
-        const error = new Error((payload && payload.error && payload.error.message) || `请求失败（HTTP ${response.status}）`)
-        error.code = payload && payload.error ? payload.error.code : 'http'
-        throw error
-      }
-      return payload.data
     }
 
     function Badge(props) {
