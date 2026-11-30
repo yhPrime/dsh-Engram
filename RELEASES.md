@@ -35,6 +35,12 @@
 
 ## 当前发布
 
+- **v0.48.0（控制台外壳与隔壁超级智能体插件对齐：顶部品牌行 + 浮动横向页签）** — 用户口径：喜欢隔壁 `dsh-superAgent-yh` 的控制台 UI，直接学过来
+  - 布局：删掉左侧竖栏 `aside.eng-rail`，改为顶部品牌行（渐变标记 + 标题 + 「经验与技能引擎」副标语）+ 工具条（搜索 ⌘K / 帮助 / 刷新）+ 居中浮动横向页签（6 项带图标与计数）；页头 `PageHeader` 从 sticky 顶栏移进内容区、随正文滚动（关系图页不渲染页头）
+  - 视觉：新增 `--eng-gutter` / `--eng-r-6`；`.eng-app` 三层背景（顶部 radial 光晕 + 4% accent 底色 + 基础底色）；卡片与磁贴圆角 18px、分区卡 76% 玻璃底 + blur(6px)
+  - 响应式：两轨断点（容器查询 680 / 媒体查询 860）统一只收紧顶部——搜索框吃掉剩余宽度、隐藏搜索文字与副标语、页签项不再拉伸，页签不换方向
+  - 交互未变：导航项标签、hash 路由、快捷键、数据源与全部页面逻辑不动，只换外壳
+  - 回归：`ui/tests/eng-tokens.test.mjs` 断点断言改写为「双轨只收紧顶部」；`ia-nav` / `ui-shell-043` 仍绿；`npm test` 155/155
 - **v0.47.0（移除「手动判定经验成败」：exp_record 缺省 outcome 直接落 unknown）** — 用户口径：不该存在「让用户判断经验成没成功」的功能
   - `exp_record` 不给 `outcome` 时直接记 `unknown`（G=0，决定态），不再挂「待判定」；`exp_record` / `exp_recall` 去掉 `verdicts` 参数与回执里的 `pending`/`verdicts`，记录结果不再带 `verdict`
   - 删 `pendingRows` / `pendingTasks` / `resolveVerdicts` / `pendingBrief`、每会话 pending 上限与 TTL 转 skipped、`manifest.pending` 索引、提示段「待判定 N 条」行与「verdicts 回填」字样；`kernel/brief.js` 整文件删除
