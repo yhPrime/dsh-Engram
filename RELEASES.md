@@ -35,6 +35,12 @@
 
 ## 当前发布
 
+- **v0.48.1（设置页「备份与账号」的按钮全部有可见反馈：同步给结果、检查远端真联网）** — 用户口径：同步后没结果，成功还是没成功？检查远端点了也没反应；按钮点击都要有反馈
+  - 反馈层：设置页统一忙碌态 `begin/endBusy`——点击后按钮变「同步中…/拉取中…/检查中…/断开中…」并置 `aria-busy`；结果横幅移到页签导航下方（原来沉在页脚，要滚到底才看得到），加 `role=status` 播报，并同步弹全局 toast
+  - 检查远端：`POST /sync {action:"status"}` 现在真跑 `git fetch --prune origin <branch>`（默认 20s 超时），回 `fetched/fetchError/checkedAt`，并用 `refs/remotes/origin/<branch>` 重算 ahead/behind；默认 `GET /sync` 仍只读本地、不联网
+  - 超时：客户端 `request()` 默认 30s（同步动作 120s）超时，卡住时报「请求超时（N 秒没有响应）」，不再无限转圈
+  - 覆盖范围：设置页所有保存/操作按钮（存储位置、备份与账号、GitHub 登录与断开、内核参数、界面与关系图、分类与标签、维护）都有忙碌态与结果提示
+  - 回归：新增 `ui/tests/settings-feedback.test.mjs`（7 条契约）；`kernel/tests/git-sync.test.mjs` 补「默认只看本地、fetch:true 才看到远端新提交」；`npm test` 156/156
 - **v0.48.0（控制台外壳与隔壁超级智能体插件对齐：顶部品牌行 + 浮动横向页签）** — 用户口径：喜欢隔壁 `dsh-superAgent-yh` 的控制台 UI，直接学过来
   - 布局：删掉左侧竖栏 `aside.eng-rail`，改为顶部品牌行（渐变标记 + 标题 + 「经验与技能引擎」副标语）+ 工具条（搜索 ⌘K / 帮助 / 刷新）+ 居中浮动横向页签（6 项带图标与计数）；页头 `PageHeader` 从 sticky 顶栏移进内容区、随正文滚动（关系图页不渲染页头）
   - 视觉：新增 `--eng-gutter` / `--eng-r-6`；`.eng-app` 三层背景（顶部 radial 光晕 + 4% accent 底色 + 基础底色）；卡片与磁贴圆角 18px、分区卡 76% 玻璃底 + blur(6px)
