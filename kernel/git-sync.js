@@ -91,6 +91,21 @@ function tokenArgs(repoUrl, token) {
   return ['-c', `http.extraHeader=AUTHORIZATION: basic ${basic}`]
 }
 
+/** 从远端取回最新引用（只读：fetch --prune，不改工作区、不改本地分支）。 */
+async function fetchOrigin(dataDir, resolved, timeoutMs) {
+  if (resolved.repoUrl === '') return { code: 1, stdout: '', stderr: '还没设置远端仓库' }
+  let branch = ''
+  try {
+    branch = validateBranch(resolved.branch)
+  } catch (error) {
+    return { code: 1, stdout: '', stderr: error && error.message ? error.message : '分支名不合法' }
+  }
+  return runGit([...tokenArgs(resolved.repoUrl, resolved.token), 'fetch', '--prune', 'origin', branch], {
+    cwd: dataDir,
+    timeout: timeoutMs || 20000,
+  })
+}
+
 export async function gitAvailable() {
   const result = await runGit(['--version'], { timeout: 8000 })
   return result.code === 0
@@ -100,7 +115,7 @@ export async function gitAvailable() {
  * 仓库状态：是否仓库、远程、分支、未提交数量、领先/落后、最近一次提交。
  * 任何一步失败都只记进 `error`，其余字段给默认值（界面照常显示）。
  */
-export async function gitStatus(dataDir, config = {}) {
+export async function gitStatus(dataDir, config = {}, options = {}) {
   const resolved = resolveGitConfig(config)
   const state = {
     available: await gitAvailable(),
@@ -117,6 +132,10 @@ export async function gitStatus(dataDir, config = {}) {
     targetBranch: resolved.branch,
     autoBackupMinutes: resolved.autoBackupMinutes,
     error: '',
+    // 「检查远端」专用：默认 false，读到的是本地跟踪引用；显式 fetch 后才是远端的真实领先/落后。
+    fetched: false,
+    fetchError: '',
+    checkedAt: '',
   }
   if (!state.available) {
     state.error = '这台机器上找不到 git 命令'
@@ -148,6 +167,29 @@ export async function gitStatus(dataDir, config = {}) {
     const [at, subject] = last.stdout.trim().split('\t')
     state.lastCommitAt = at || ''
     state.lastCommitSubject = subject || ''
+  }
+  // options.fetch=true 才联网；默认读状态仍然零网络，保持 GET /sync 快。
+  if (options.fetch === true && state.configured && resolved.repoUrl !== '') {
+    const fetched = await fetchOrigin(dataDir, resolved, options.fetchTimeout)
+    state.fetched = fetched.code === 0
+    state.fetchError = fetched.code === 0 ? '' : mask(tail(fetched.stderr), resolved.token)
+    state.checkedAt = new Date().toISOString()
+    if (fetched.code === 0) {
+      let target = ''
+      try {
+        target = `refs/remotes/origin/${validateBranch(resolved.branch)}`
+      } catch {
+        target = ''
+      }
+      if (target !== '') {
+        const remoteCounts = await runGit(['rev-list', '--left-right', '--count', `${target}...HEAD`], { cwd: dataDir })
+        if (remoteCounts.code === 0) {
+          const [behind, ahead] = remoteCounts.stdout.trim().split(/\s+/u)
+          state.behind = Math.trunc(Number(behind) || 0)
+          state.ahead = Math.trunc(Number(ahead) || 0)
+        }
+      }
+    }
   }
   return state
 }
