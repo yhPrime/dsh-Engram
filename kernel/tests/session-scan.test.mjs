@@ -412,12 +412,18 @@ function withTask10Root(count, matcher) {
   const root = task8Root()
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-idx-'))
   const work = path.join(root, 'work-space')
+  const base = Date.now()
   for (let index = 0; index < count; index += 1) {
-    writeZstdSession(root, 'ws', `session-${String(index).padStart(3, '0')}`, work, baseEvents(
-      `session-${String(index).padStart(3, '0')}`,
+    const id = `session-${String(index).padStart(3, '0')}`
+    const file = writeZstdSession(root, 'ws', id, work, baseEvents(
+      id,
       work,
       matcher(index, count) ? { intent: '索引意图', action: '索引做法' } : undefined,
     ))
+    // 让「最新」由 mtime 严格决定：同毫秒内写完的多个文件在 ext4 上 mtime 会相同，
+    // 排序只剩 readdir 顺序，Linux 上会取不到 matcher 指定的那一个（Windows 恰好错开）。
+    const time = new Date(base - (count - index) * 1000)
+    fs.utimesSync(file, time, time)
   }
   return { root, dataDir, work }
 }
