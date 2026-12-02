@@ -111,7 +111,7 @@ export function isRecordableIntent(intent) {
 function baseName(value) {
   const text = String(value || '').trim()
   if (text === '') return ''
-  return path.basename(text.replace(/[\\/]+$/u, '')) || text
+  return path.basename(text.replace(/[\\/]+$/u, '').replace(/\\/gu, '/')) || text
 }
 
 /** 把一个工具调用压成短句，供 note 记录过程。 */

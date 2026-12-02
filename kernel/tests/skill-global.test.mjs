@@ -110,7 +110,7 @@ await check('忘记技能：删掉技能目录；注册着的先取消注册，�
 await check('目标被换成普通文件：取消注册必须报错并保留登记、文件不删', () => {
   createSkill(dataDir, { slug: 'global-demo', name: '全局演示', description: '测试', body: '# 何时用\n测试', typeName: '代码 / 插件' })
   const out = registerSkillGlobally(dataDir, 'global-demo', { root: globalRoot })
-  fs.rmdirSync(out.targetDir)
+  try { fs.rmdirSync(out.targetDir) } catch { fs.unlinkSync(out.targetDir) }
   fs.writeFileSync(out.targetDir, 'not-a-link', 'utf8')
   assert.throws(() => unregisterSkillFromDsh(dataDir, 'global-demo'), /目标已不是链接/)
   assert.equal(fs.readFileSync(out.targetDir, 'utf8'), 'not-a-link', '普通文件被删了')
