@@ -43,6 +43,7 @@
     "ui/live.js",
     "ui/mock.js",
     "ui/data-source.js",
+    "ui/platform.mjs",
     "ui/locale/*.json",
     "ui/API.md",
     "README.md",

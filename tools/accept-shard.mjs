@@ -53,7 +53,19 @@ const FIXTURE_DIR = path.join(TMP_ROOT, 'fixtures')
 const DEFAULT_FIXTURE = path.join(FIXTURE_DIR, 'exp-lib-snapshot.json')
 const ACCEPT_ROOT = path.join(TMP_ROOT, 'accept-shard')
 const DEFAULT_BASELINE = path.join(ACCEPT_ROOT, 'baseline.json')
-const DEFAULT_REAL_LIB = 'C:\\Users\\yh\\WorkDeepSeek\\.exp\\exp-lib.json'
+/**
+ * 真实经验库路径：环境变量优先，其次 ~/WorkDeepSeek/.exp，Windows 再回退到作者本机路径。
+ * 环境变量指向文件（.json）时直接用，指向目录时拼 exp-lib.json。
+ */
+function resolveDefaultRealLib() {
+  const configured = String(process.env.ENGRAM_REAL_EXP || process.env.ENGRAM_REAL_EXP_DIR || process.env.REAL_EXP || '').trim()
+  if (configured !== '') return /\.json$/iu.test(configured) ? configured : path.join(configured, 'exp-lib.json')
+  const candidate = path.join(os.homedir(), 'WorkDeepSeek', '.exp', 'exp-lib.json')
+  if (fs.existsSync(candidate)) return candidate
+  if (process.platform === 'win32') return 'C:\\Users\\yh\\WorkDeepSeek\\.exp\\exp-lib.json'
+  return candidate
+}
+const DEFAULT_REAL_LIB = resolveDefaultRealLib()
 
 /** fixture 旁的哈希清单 / 提示段 golden（换 --fixture 时跟着换目录，不写死）。 */
 function sidecarPath(fixturePath, suffix) {
@@ -169,7 +181,7 @@ const USAGE = `P4 验收台架（存储分片 0.14.0）
     --regression=core|all|off   回归判据范围（默认 core：10 个关键文件）
     --bounds=3x|quick    上界判据的数据规模（默认 3x = 3×N_MAX；quick = 10x 快跑）
     --samples=5          每个耗时项取样次数（默认 5，取中位数）
-    --real-lib=<路径>    真实库路径（只读；默认 C:\\Users\\yh\\WorkDeepSeek\\.exp\\exp-lib.json）
+    --real-lib=<路径>    真实库路径（只读；默认 ${DEFAULT_REAL_LIB}）
     --fixture=<路径>     golden fixture 路径（默认 _tmp/fixtures/exp-lib-snapshot.json）
     --keep-runs=2        保留最近几次运行目录（默认 2，旧的自动删）
     --no-git             跳过需 git 的判据（J7）

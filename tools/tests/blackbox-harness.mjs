@@ -35,8 +35,17 @@ export function isolateHome() {
   return home
 }
 
+/**
+ * 真实 .exp 目录：环境变量优先（ENGRAM_REAL_EXP / ENGRAM_REAL_EXP_DIR / REAL_EXP），
+ * 其次 ~/WorkDeepSeek/.exp；Windows 无变量且目录不存在时保留作者本机路径回退。
+ */
 export function realExpPath() {
-  return process.env.REAL_EXP || 'C:\\Users\\yh\\WorkDeepSeek\\.exp'
+  const configured = String(process.env.ENGRAM_REAL_EXP || process.env.ENGRAM_REAL_EXP_DIR || process.env.REAL_EXP || '').trim()
+  if (configured !== '') return /\.json$/iu.test(configured) ? path.dirname(configured) : configured
+  const candidate = path.join(os.homedir(), 'WorkDeepSeek', '.exp')
+  if (fs.existsSync(candidate)) return candidate
+  if (process.platform === 'win32') return 'C:\\Users\\yh\\WorkDeepSeek\\.exp'
+  return candidate
 }
 
 export async function loadShell() {

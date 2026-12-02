@@ -10,6 +10,7 @@
     "data-source.js",
     "mock.js",
     "live.js",
+    "platform.mjs",
     "client.js",
     "locale/*.json",
     "API.md"

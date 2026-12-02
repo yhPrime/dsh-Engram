@@ -6,7 +6,6 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
 import { defaultDataDir, moveDataRoot, readEngineConfig, readGitConfig, readRuntimeEnv, readUiConfig, resolveEngramDataDir, setCurrentRoot, storageRootFor, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
 import { ensureDefaultTypes } from '../kernel/store.js'
 import { gitInit, gitPull, gitPush, gitStatus } from '../kernel/git-sync.js'
@@ -14,6 +13,7 @@ import { findSessionFile, probeSessions, saveTurnAsExperience } from '../kernel/
 import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { json, fail, readBody, readOf, metaOf, pluginVersion, resetSourceCache, describeDirectoryPicker, pickDirectory } from './api-core.js'
+import { copyToClipboard, openExternal } from './platform.mjs'
 
 /** 设置页可编辑项（全部都在这里，未知键不落盘）。 */
 export const SETTINGS_SPEC = {
@@ -91,33 +91,7 @@ function sanitizeSettings(input, fields) {
 /** 设备码登录的临时会话（只存在内存，不落盘；成功换到 token 才写 settings）。 */
 let deviceSession = null
 
-/** 打开系统浏览器（尽力而为，失败不影响登录流程）。 */
-function openExternal(url) {
-  try {
-    const command = process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open'
-    const child = spawn(command, [url], { detached: true, stdio: 'ignore', windowsHide: true })
-    child.unref()
-    return true
-  } catch {
-    return false
-  }
-}
-
-/** 把验证码写进系统剪贴板（Windows 用 clip.exe；其他平台尽力而为）。 */
-function copyToClipboard(text) {
-  return new Promise((resolve) => {
-    try {
-      const command = process.platform === 'win32' ? 'clip' : process.platform === 'darwin' ? 'pbcopy' : 'xclip'
-      const args = process.platform === 'linux' ? ['-selection', 'clipboard'] : []
-      const child = spawn(command, args, { windowsHide: true })
-      child.on('error', () => resolve(false))
-      child.on('close', (code) => resolve(code === 0))
-      child.stdin.end(text)
-    } catch {
-      resolve(false)
-    }
-  })
-}
+/** 打开系统浏览器 / 写系统剪贴板：实现见 ./platform.mjs（跨平台、失败返回 false、不抛异常）。 */
 
 export function buildSettings(source) {
   const read = readOf(source)
@@ -264,7 +238,7 @@ export async function handleGithub(ctx) {
     // 自动打开浏览器 + 自动复制验证码（都尽力而为，失败不阻断）。
     // 自动化验证时传 noOpen:true，避免抢用户的浏览器和剪贴板。
     const quiet = body && body.noOpen === true
-    const opened = quiet ? false : openExternal(flow.verificationUri)
+    const opened = quiet ? false : await openExternal(flow.verificationUri)
     const copied = quiet ? false : await copyToClipboard(flow.userCode)
     return json(res, 200, {
       ok: true,

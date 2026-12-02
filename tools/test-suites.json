@@ -152,7 +152,8 @@
       "ui/tests/iter-035-r5-objects-api.test.mjs",
       "ui/tests/ia-nav.test.mjs",
       "ui/tests/ui-shell-043.test.mjs",
-      "ui/tests/ui-shell-044.test.mjs"
+      "ui/tests/ui-shell-044.test.mjs",
+      "ui/tests/platform.test.mjs"
     ],
     "tools": [
       "tools/tests/migrate-tags-v2.test.mjs",
