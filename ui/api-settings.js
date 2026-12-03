@@ -6,7 +6,6 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
 import { defaultDataDir, moveDataRoot, readEngineConfig, readGitConfig, readRuntimeEnv, readUiConfig, resolveEngramDataDir, setCurrentRoot, storageRootFor, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
 import { ensureDefaultTypes } from '../kernel/store.js'
 import { gitInit, gitPull, gitPush, gitStatus } from '../kernel/git-sync.js'
@@ -14,6 +13,7 @@ import { findSessionFile, probeSessions, saveTurnAsExperience } from '../kernel/
 import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { json, fail, readBody, readOf, metaOf, pluginVersion, resetSourceCache, describeDirectoryPicker, pickDirectory } from './api-core.js'
+import { copyToClipboard, openExternal } from './platform.mjs'
 
 /** 设置页可编辑项（全部都在这里，未知键不落盘）。 */
 export const SETTINGS_SPEC = {
@@ -23,6 +23,12 @@ export const SETTINGS_SPEC = {
     { key: 'hintSkills', label: '提示段列技能', type: 'boolean', tip: '瘦身档里是否列技能名（按顺序最多 8 个）；关掉后技能只在 exp_recall 命中时出现。' },
     { key: 'recallLimitDefault', label: '召回默认条数', type: 'number', hint: '默认 3', tip: 'exp_recall 不传 limit 时返回几条候选。显式传 limit 时按传的来（上限 8）。' },
     { key: 'autoRecord', label: '自动记录回合', type: 'boolean', default: false, hint: '默认关', tip: '默认关闭。打开后每个回合收尾时，把这一轮的交付动作自动记成一条经验（note 里带工具序列与产物）；每轮都记会攒下大量没人回看的行。纯问答、寒暄、以及本回合已经手动 exp_record 的不会重复记；关着就完全依赖模型手动记录。' },
+    // 0.49.0 被动召回：模型不主动 exp_recall 时，也能在每轮开头看到 1–2 条相关经验。
+    { key: 'passiveRecall', label: '被动召回', type: 'enum', values: ['off', 'shadow', 'on'], labels: { off: '关', shadow: '影子（默认，只记账）', on: '生效（注入提醒）' }, hint: '默认 shadow', tip: 'shadow：每轮照常检索并写 usage 判据，但不改消息，用来验证准确率；on：真正把 1–2 条经验作为一条用户消息插到本轮输入前；off：完全不读库。建议先 shadow 观察几天再切 on。' },
+    { key: 'passiveRecallMaxItems', label: '被动召回条数', type: 'number', group: '被动召回', hint: '默认 2，范围 1–5', tip: '每轮最多注入几条经验；默认 2。条数越多越容易混进无关经验，先别调高。' },
+    { key: 'passiveRecallMaxChars', label: '被动召回字数', type: 'number', group: '被动召回', hint: '默认 600，按字符计', tip: '注入提醒的总字符上限（含标题行），默认 600；单条正文也会截断，避免一条长经验把上下文吃掉。' },
+    { key: 'passiveRecallMinScore', label: '被动召回门槛', type: 'number', group: '被动召回', hint: '0~1，默认 0.20', tip: '候选平均相似度低于这个值就不注入；调高更保守（少注入、更准），调低更激进。0.20 是计划书预登记的起点。' },
+    { key: 'passiveRecallCooldownTurns', label: '被动召回冷却回合', type: 'number', group: '被动召回', hint: '默认 1，0=不冷却', tip: '同一回合内最多注入一次；默认 1。填 0 时同一回合的多次 pre-step 也会各自尝试（仍按内容指纹去重）。' },
     { key: 'tagShadow', label: '标签影子对照', type: 'boolean', default: false, hint: '默认关', tip: '打开后每次召回都额外算一遍「只按标签排序」的结果（不改候选顺序与数量），用于观察标签排序与类型路由的差异；控制台检索页可临时勾选查看，不必长期打开。' },
     { key: 'tagRank', label: '标签进查询', type: 'enum', values: ['shadow', 'on', 'off'], labels: { shadow: '影子（默认，只记录）', on: '生效', off: '关' }, hint: '默认 shadow', tip: 'shadow：从意图自动抽标签，只写 usage 供判据报表，不改召回；on：把抽出的标签并进 context，走既有 contextMatch 加分（复用同一套排序，不新增打分代码）；off：完全不抽。0.30 A/B：同词 Recall 0.7333（on=off），换说法集缺失、未达 +10pp，故默认仍 shadow。' },
     { key: 'skillBodyMode', label: '技能正文模式', type: 'enum', values: ['full', 'clip'], labels: { full: '全文（默认）', clip: '裁剪 6000 字（排障）' }, hint: '默认全文', tip: '全文＝像普通技能一样让模型通读（安全上限 30000 字，超了保留开头与 Resources/脚本节）；裁剪＝只给前 6000 字并保留末尾脚本节，仅用于排障或省 token。' },
@@ -91,33 +97,7 @@ function sanitizeSettings(input, fields) {
 /** 设备码登录的临时会话（只存在内存，不落盘；成功换到 token 才写 settings）。 */
 let deviceSession = null
 
-/** 打开系统浏览器（尽力而为，失败不影响登录流程）。 */
-function openExternal(url) {
-  try {
-    const command = process.platform === 'win32' ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open'
-    const child = spawn(command, [url], { detached: true, stdio: 'ignore', windowsHide: true })
-    child.unref()
-    return true
-  } catch {
-    return false
-  }
-}
-
-/** 把验证码写进系统剪贴板（Windows 用 clip.exe；其他平台尽力而为）。 */
-function copyToClipboard(text) {
-  return new Promise((resolve) => {
-    try {
-      const command = process.platform === 'win32' ? 'clip' : process.platform === 'darwin' ? 'pbcopy' : 'xclip'
-      const args = process.platform === 'linux' ? ['-selection', 'clipboard'] : []
-      const child = spawn(command, args, { windowsHide: true })
-      child.on('error', () => resolve(false))
-      child.on('close', (code) => resolve(code === 0))
-      child.stdin.end(text)
-    } catch {
-      resolve(false)
-    }
-  })
-}
+/** 打开系统浏览器 / 写系统剪贴板：实现见 ./platform.mjs（跨平台、失败返回 false、不抛异常）。 */
 
 export function buildSettings(source) {
   const read = readOf(source)
@@ -264,7 +244,7 @@ export async function handleGithub(ctx) {
     // 自动打开浏览器 + 自动复制验证码（都尽力而为，失败不阻断）。
     // 自动化验证时传 noOpen:true，避免抢用户的浏览器和剪贴板。
     const quiet = body && body.noOpen === true
-    const opened = quiet ? false : openExternal(flow.verificationUri)
+    const opened = quiet ? false : await openExternal(flow.verificationUri)
     const copied = quiet ? false : await copyToClipboard(flow.userCode)
     return json(res, 200, {
       ok: true,

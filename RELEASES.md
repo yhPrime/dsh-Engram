@@ -35,6 +35,15 @@
 
 ## 当前发布
 
+- **v0.49.0（被动召回 + 闭环评测：默认 shadow，不改排序公式）** — 用户口径：参考优秀记忆插件补差距，只做「递送与度量」，其余推后
+  - 新增 `agent/pre-step` 被动召回：每轮按当前用户请求构建 top1–2 条候选经验，默认只记账不注入；切 `on` 时以原生 UserMessage 追加，带 `source.kind=engram-passive-recall`
+  - 硬阀：最多 2 条 / 600 字符、低于相关度阈值不注入、lifecycle 作废/过期/不适用一律过滤、同会话指纹去重
+  - 提示段联动：`on` 时系统提示经验段压到 ≤200 字符；shadow/off 维持原预算，避免与注入重复占上下文
+  - 新增设置：`passiveRecall` / `passiveRecallMaxItems` / `passiveRecallMaxChars` / `passiveRecallMinScore` / `passiveRecallCooldownTurns`
+  - usage 账本新增 `inject` 事件：mode、sessionId、turn、ids、scores、chars、latencyMs、skipped、fingerprint
+  - 新增 `tools/eval-inject.mjs`（50 例：40 正例 + 10 负例 + 12 干扰项 + 6 条作废/过期）与 `tools/eval-e2e.mjs`（12 任务双臂骨架 + dry-run + smoke）
+  - 验收：Precision@1/@2 = 1.00/1.00、无关注入 0、作废泄漏 0、字符 P50 120 / P95 161、pre-step P95 15ms、重复 0；全量测试 158/158
+  - 已知限制：fixture 为合成等价种子，不外推到口语化改写；e2e 仅桩 smoke，不作为收益结论；默认 shadow，观察 3 天后再评估切 `on`
 - **v0.48.1（设置页「备份与账号」的按钮全部有可见反馈：同步给结果、检查远端真联网）** — 用户口径：同步后没结果，成功还是没成功？检查远端点了也没反应；按钮点击都要有反馈
   - 反馈层：设置页统一忙碌态 `begin/endBusy`——点击后按钮变「同步中…/拉取中…/检查中…/断开中…」并置 `aria-busy`；结果横幅移到页签导航下方（原来沉在页脚，要滚到底才看得到），加 `role=status` 播报，并同步弹全局 toast
   - 检查远端：`POST /sync {action:"status"}` 现在真跑 `git fetch --prune origin <branch>`（默认 20s 超时），回 `fetched/fetchError/checkedAt`，并用 `refs/remotes/origin/<branch>` 重算 ahead/behind；默认 `GET /sync` 仍只读本地、不联网

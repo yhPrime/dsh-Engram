@@ -5761,7 +5761,9 @@ window.__ModuleLoader__.load({
         try {
           const data = await request('/github', { method: 'POST', body: { action: 'device-start' } })
           setDevice({ ...data, status: 'waiting' })
-          setGhNotice(`${data.opened ? '已打开浏览器' : '请手动打开浏览器'}，${data.copied ? '验证码已复制到剪贴板' : '验证码请手动复制'}`)
+          const openHint = data.opened ? '已打开浏览器' : `请手动打开浏览器 ${data.verificationUri || 'https://github.com/login/device'}`
+          const copyHint = data.copied ? '验证码已复制到剪贴板' : '验证码请手动复制（也可点上方横幅里的「复制设备码」）'
+          setGhNotice(`${openHint}，${copyHint}`)
         } catch (caught) {
           setGhNotice(caught.message || String(caught))
         } finally {
