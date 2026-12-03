@@ -5,13 +5,20 @@
 <h3 align="center">Engram（记忆痕迹）· 经验与技能引擎 + 经验库控制台，一个标准 DSH 插件</h3>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.48.1-6f5bd6">
+  <img alt="version" src="https://img.shields.io/badge/version-0.49.0-6f5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fa46a">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22-339933">
   <img alt="platform" src="https://img.shields.io/badge/DSH-plugin-4f7fc4">
 </p>
 
 > 让 agent 记住「这件事上次是怎么做成的」，下次遇到同类任务直接端出来 —— 而不是每轮从零开始。
+
+### 30 秒看懂
+
+- **是什么**：一个标准 DSH 插件——给 agent 一个跨会话的经验库，加一个能看、能筛、能审、能改的本地控制台。
+- **解决什么**：同类任务每次从零开始；经验记下来就烂在库里，换个会话说没就没。
+- **怎么用**：`exp_record` 记下「做法 + 结果」→ 下次同类任务 `exp_recall` 先翻旧账 → 用完 `exp_feedback` 回一句实话；同族攒够了 `exp_consolidate` 沉淀成带脚本的技能包。
+- **不做什么**：不把对话原文塞进上下文、不额外调模型做检索、不替 agent 自动注册全局技能；被动召回默认只记账不注入（见[被动召回](#passive)）。
 
 > **定位**：本插件为基于 JitRL 论文《Just-In-Time Reinforcement Learning: Continual Learning in LLM Agents Without Gradient Updates》（[arXiv:2601.18510](https://arxiv.org/abs/2601.18510)）设想的「无梯度更新的持续学习」在 DSH 上的工程实现——召回以「像不像当前任务」为主序、以用后回报（Â = Q̂ − V̂）为次序；有成败对照时 Â 参与排序，没有对照时退回相似度 × 证据强度。**目前仍在探索阶段**，机制、接口与磁盘格式都可能调整。
 
@@ -20,13 +27,58 @@
 | 常见做法 | 忆痕的做法 |
 |---|---|
 | 记忆存在上下文里，换个会话说没就没 | 落盘成经验库，跨会话、跨项目都还在 |
-| 关键词命中就算相关 | 簇路由先收窄，再按相似度 + 回报 + 时效打分 |
+| 关键词命中就算相关 | 四因子相似度打分，再叠加回报与时效 |
 | 记完就烂在库里 | 半衰期降权、到期复核、退休或标记被取代 |
 | 知识只是一段文字 | 同族经验沉淀成带脚本的技能包 |
 | 只有模型自己知道 | 控制台里人能看、能筛、能审、能改 |
+| 每次都得想起来「该翻旧账」 | 可选被动召回：每轮自动带 1–2 条相关经验 |
 
 ---
 
+## 目录
+
+- **上手**：[安装](#install) · [快速上手](#quickstart)
+- **是什么**：[一条闭环](#loop) · [召回](#recall) · [经验会过时](#lifecycle) · [被动召回](#passive)
+- **看与用**：[控制台](#console) · [关系图](#graph)
+- **沉淀**：[技能](#skills) · [技能命中](#skill-hit)
+- **细节**：[存储、备份与设置](#storage) · [目录结构](#layout) · [版本记录](#changelog) · [借鉴与致谢](#credits) · [许可](#license)
+
+---
+
+<a id="install"></a>
+## 安装
+
+```bash
+npm pack
+dsh plugin --profile <profile> add ./dsh-engram-0.49.0.tgz
+```
+
+重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「经验库」，工具面 `exp_*` 与控制台 API `/exp-ui/api` 同包同入口。
+
+要求 Node ≥ 22、DSH 客户端模块可用；`@deepseek-ai/dsh-client-ui-primitives`、`@deepseek-ai/dsh-tools` 都是可选 peer，拿不到会退化成自绘图标。
+
+<a id="quickstart"></a>
+## 快速上手
+
+```text
+① 做完一件事，记下来
+   exp_record(intent="给研学课 PPT 插一页", action="用 16:9 母版重排 + 统一字号",
+              outcome="accepted", labels=["课件","PPT","布局"])
+
+② 下次同类任务，先翻旧账
+   exp_recall(intent="给课件 PPT 加一页过渡页（深蓝色调）")
+
+③ 用过之后回一句实话
+   exp_feedback(id="<候选 id>", result="helped")
+```
+
+跑几轮之后去控制台「关系图」看，经验会自己聚到分类主星周围；同族攒够了，`exp_consolidate` 就会提示可以沉淀成技能。
+
+**快捷键**：`Ctrl/Cmd+K` 命令面板 · `?` 快捷键表 · `g` + `o/e/r/n/s/t/u/,` 跳页 · `Shift+R` 刷新 · `j/k` 列表上下移动。
+
+---
+
+<a id="loop"></a>
 ## 一条闭环
 
 <div align="center">
@@ -38,7 +90,7 @@
 | 工具 | 干什么 | 关键点 |
 |---|---|---|
 | `exp_record` | 把一次做法写成经验 | 同一做法就地更新，近似的新做法会把旧条标成「被取代」；标签凑「对象 + 动作」 |
-| `exp_recall` | 按任务意图召回旧经验 | 簇路由 → 打分 → 排序，只回一小段简报，默认 3 条 |
+| `exp_recall` | 按任务意图召回旧经验 | 打分 → 排序，只回一小段简报，默认 3 条 |
 | `exp_feedback` | 回报用后结果 | `helped / hurt / neutral` 按 EMA 修正回报 G，下次排序就按新 G |
 | `exp_consolidate` | 同族经验沉淀成技能 | 同族 ≥3 条且正负都有才允许，生成 `SKILL.md` + `skill.json` 账本 |
 | `exp_skill_attach` | 给已有技能补正文 / 挂脚本 | 脚本进 `scripts/`，并在 `SKILL.md` 维护「## 脚本」清单 |
@@ -49,7 +101,8 @@
 
 ---
 
-## 控制台：6 个可见导航 + 12 条保留路由
+<a id="console"></a>
+## 控制台：6 个导航 + 6 条保留路由
 
 <div align="center">
   <img src="docs/images/console.svg" alt="经验库控制台结构示意" width="100%">
@@ -57,32 +110,37 @@
 
 左侧栏多出「经验库」入口，打开就是一个独立控制台 —— 既看数据，也发动作，不用回聊天窗口敲命令。
 
+外壳在 0.48.0 换成**顶部品牌行 + 浮动横向页签**：插件名、版本与库况在一条品牌行里，页签浮在内容上方；窗口窄下来页签可横向滑动，正文仍保持「填满高度 + 内部滚动」。
+
 一级导航只留六项：
 
 | 导航 | 看什么 / 做什么 |
 |---|---|
-| **首页** | 待我处理（待判定 / 到期复核）、库况和快捷动作 |
+| **首页** | 工作台三块，按「要不要我动手」排：待我处理（到期复核）、库况（可见经验 / 技能 / 对象 + 7 日调用曲线 + 族分布前 6）、快捷动作（记录经验 / 检索召回 / 沉淀技能） |
 | **经验** | 列表 / 族 / 对象 / 冷档四个视图；筛选、排序、单条详情与反馈历史 |
 | **技能** | 技能包列表、目录树、正文与脚本、导入、注册到全局、遗忘 |
 | **关系图** | 三维星海视图：族主星、经验节点、同标签连线 |
 | **运行记录** | `exp_*` 调用流水（`usage.jsonl`）与命中统计 |
-| **设置** | 存储位置 / 备份与账号 / 内核参数 / 界面与关系图 / 维护 / 分类与标签 |
+| **设置** | 存储位置 / 备份与账号 / 内核参数 / 界面与关系图 / 分类与标签 / 维护 |
 
-12 条 hash 路由一条没删，仍可直接深链：`#overview` `#graph` `#experiences` `#families` `#objects` `#cold` `#tags` `#recall` `#record` `#skills` `#usage` `#settings`。其中 `#families` / `#objects` / `#cold` 落到经验页的对应视图，`#types` 这类旧链接折到族视图，`#tags` 落到设置的「分类与标签」；检索与记录不占导航，但 `#recall` / `#record` 路由仍在（记录也是顶栏主按钮，检索可用经验页搜索框的「召回预览」或 `Ctrl/Cmd+K`）。
+另外六条路由保留、但不占导航位置（0.42 起折叠）：`#families` / `#objects` / `#cold` 落到经验页的对应视图，`#tags` 落到设置的「分类与标签」，`#recall` / `#record` 仍可深链（记录也是顶栏主按钮；检索可用经验页搜索框的「召回预览」或 `Ctrl/Cmd+K`）。12 个页签一条没删，深链、书签、命令面板都还能到。
+
+**术语表**（0.43 起）：族 / 对象 / G（可靠度）/ 技能 / 冷档 / 分类与标签这些内核词，第一次出现在导航、视图条、详情里的 G 值和设置页时，旁边挂一句人话（悬停可见）；不铺满全站，免得每个数字都挂一条说明反而更吵。
 
 > 关系图之外的页面都做了「填满高度 + 内部滚动」，窗口窄到 1180px 以下会自动回落整页滚动；表格表头在滚动时吸顶。
 
 ---
 
+<a id="recall"></a>
 ## 召回：不靠关键词，也不靠热度
 
 <div align="center">
-  <img src="docs/images/recall.svg" alt="召回流程：簇路由、打分、排序、输出" width="100%">
+  <img src="docs/images/recall.svg" alt="召回流程：粗筛、打分、排序、输出" width="100%">
 </div>
 
 一次 `exp_recall` 走四步，全程确定性计算，不额外调模型：
 
-1. **簇路由**：先按素材类型和产物找「同族」。`routing` 可设 `on / shadow / off` —— `shadow` 只记录路由结果、不实际收窄，用来对比效果；没有同族就老老实实回退全库。手动 `exp_record` **不自动归族**（主分类由模型自己判断，没给就落「未分类」并在回执里提示补）；只有回合收尾的自动记录才走更松的门槛（`autoRouteMinScore`，默认 0.08）归族。
+1. **簇路由（可选，默认关闭）**：按素材类型和产物先收窄到「同族」。`routing` 三档 `on / shadow / off`，默认 `off` —— 0.30.0 用 120 条同词金标做过离线 A/B，`off` 的 Recall@5 0.75 高于 `on` 的 0.7333，想把「按族收窄」当显式调试手段时再开；`shadow` 只记录路由结果、不实际收窄。手动 `exp_record` **不自动归族**（主分类由模型自己判断，没给就落「未分类」并在回执里提示补）；只有回合收尾的自动记录才走更松的门槛（`autoRouteMinScore`，默认 0.08）归族。
 2. **打分**：相似度由四个因子组成，覆盖率占大头，保证短意图也召得回：
 
    | 因子 | 权重 | 说明 |
@@ -94,16 +152,30 @@
 
    相似度低于 `0.12` 的直接不参与估计。
 
-3. **排序**：先按「像不像当前任务」算平均相似度，有成败对照时再算 JitRL 的 Â = Q̂ − V̂ 与置信度；最终 `base = 0.6 × 相似度 + 0.4 × (Â × 置信度)`，不按「谁用得多」。同类样本回报几乎相同（Â 极差过小）时 Â 区分不出好坏，整段改用「相似度 × 证据强度」。时效也进排序：`rank = base × (0.70 + 0.30 × freshness)`。
+3. **排序**：先按「像不像当前任务」算平均相似度，有成败对照时再算 JitRL 的 Â = Q̂ − V̂ 与置信度。档位由 `retrievalMode` 决定：
+
+   | 档位 | 怎么排 |
+   |---|---|
+   | `auto`（默认） | 同类样本回报几乎相同（Â 区分不出好坏）→ `evidence`；能混排 → `blend`；查询带情境线索时按 `advantage` 排 |
+   | `blend` | `0.6 × 相似度 + 0.4 × (Â × 置信度)` |
+   | `advantage` | `Â × 置信度`，只看回报、不看相似度（测公式本身时用） |
+   | `evidence` | 没有成败对照时按「相似度 × 支持度 × 证据质量」排 |
+
+   时效也进排序：`rank = base × (0.70 + 0.30 × freshness)`。回执里的 `mode` 是**实际生效**档位，`rankMode` 是请求档位（含 `auto`）—— 日志据此能看出公式到底有没有参与排序。
+
+   `criticUnknownMode` 默认 `filter`：结果为 `unknown` 的经验不进 critic，避免没有对照的样本把 Â 拉偏；要回退旧行为用 `legacy`。
+
 4. **输出**：返回 `brief`（简报）+ `route`（路由结果）+ `candidates`（候选做法）。默认瘦身档，`detail: true` 才给全字段。
 
-还有两条防踩坑的设计：
+还有几条防踩坑的设计：
 
 - **适用范围门控**：经验声明了 `appliesTo`（模型 / 工具版本 / 环境）时，当前环境不匹配就默认不召回；要看得传 `includeMismatched: true`，命中会标 `applicability=mismatch`。
 - **命中词自查**：返回里带 `matchedTerms`，词面碰巧重合的假匹配（比如「页面动画」撞上「PPT 页面」）模型自己就能看出来，换个更具体的意图重试。
+- **标签进查询**（`tagRank`，默认 `shadow`）：从意图里抽动作 / 主题 / 对象标签（权重 0.55 / 0.30 / 0.15）。`shadow` 只抽、只记账，不改召回；`on` 才并进情境加分；`off` 完全不抽。
 
 ---
 
+<a id="lifecycle"></a>
 ## 经验会过时，但不会被悄悄删掉
 
 <div align="center">
@@ -129,6 +201,7 @@
 
 ---
 
+<a id="graph"></a>
 ## 关系图：把库看成一片星海
 
 <div align="center">
@@ -144,6 +217,7 @@
 
 ---
 
+<a id="skills"></a>
 ## 技能：沉淀出来的是完整技能包
 
 同族经验攒够（≥3 条，且正负结果都有），`exp_consolidate` 会给出一个技能 —— 不是一篇散文，是能直接用的包：
@@ -162,6 +236,7 @@
 
 ---
 
+<a id="skill-hit"></a>
 ## 技能命中：首给全文，再命中给短回执，压缩后重取
 
 技能正文不再「每次命中都按原价重发」。同一次会话里命中同一个技能，回执分三态：
@@ -175,10 +250,28 @@
 - **正文不复原，只重取**：复用回执里写着 3 条锚点（正文里的二级标题原文）。拿锚点对不上当前任务、或者需要具体步骤和脚本时，调 `exp_recall({ skill: '<slug>', load: true })` 现读文件重取正文 —— 拿到的永远是当前这一版，不是压缩前的旧版。
 - **会话技能目录**：本会话命中过的技能会发一条清单（条目名带 `engram:` 前缀，只有名字 + 截断描述，不含正文和路径）。清单被压缩遮掉时，下一步自动补发一份替换版并声明旧清单作废，模型照清单里的名字重新 `exp_recall` 即可，不用凭印象硬做。
 - **两个开关**：设置 → 内核参数里有「会话技能目录」（`skillCatalog`）和「复用短回执」（`reuseReceipt`），默认都开。关掉「会话技能目录」就完全退回旧行为（每次命中都给全文、不发清单也不补发）；排障时可关掉「复用短回执」强制每次看全文。目录条数上限（`catalogMaxSkills`，默认 5）与描述截断长度（`catalogDescriptionChars`，默认 300）只在 `~/.dsh/engram/settings.json` 里改，不在设置页。
-- **在哪里看**：控制台「使用记录」页的「命中」列直接显示首给 / 复用 / 重给，KPI 有「复用命中 / 重给全文」两格，展开某一行还能看到对应的 `skill` 与 `bodyHash`（正文版本）。
+- **在哪里看**：控制台「运行记录」页的「命中」列直接显示首给 / 复用 / 重给，KPI 有「复用命中 / 重给全文」两格，展开某一行还能看到对应的 `skill` 与 `bodyHash`（正文版本）。
 
 ---
 
+<a id="passive"></a>
+## 被动召回：不必先想起「该翻旧账」（0.49.0）
+
+`exp_recall` 要模型主动想起来才有用；被动召回把这件事挪到每轮回答之前：在 `agent/pre-step` 阶段按当前请求挑 1–2 条最相关的经验，作为一条普通 user 消息挂到会话里。
+
+- **不碰系统提示**：只在消息列表追加一条 `source.kind = "engram-passive-recall"`、`form = "inject"` 的普通消息，不改 system prompt，避免打断宿主缓存。
+- **消息长什么样**：首行「【一痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：」，随后每条「【族】场景 → 做法（成功/失败）」。
+- **三档开关** `passiveRecall`：`off` 不读库、不记账；`shadow`（默认）照算、记账、不注入，先用真实流量验证精度；`on` 真正注入，同时把每轮提示段压到 ≤200 字符，避免索引与注入双份开销。
+- **体积与条数**：最多 2 条（`passiveRecallMaxItems`）、整条 ≤600 字符（`passiveRecallMaxChars`）、相似度低于 0.20 不注入（`passiveRecallMinScore`）。
+- **只给能用的**：`superseded` / `retired` / 已过期 / 适用范围 `mismatch` 一律不进；同一会话按「意图 + 命中 id 集」去重，最小间隔 1 轮（`passiveRecallCooldownTurns`）。
+- **账本**：`usage.jsonl` 写 `event: "inject"`，记 `mode` / `sessionId` / `ids` / `scores` / `chars` / `latencyMs` / `skipped`（`repeat | low-score | weak | empty | error`），不写经验正文。
+- **出问题不拖垮会话**：读库、排序、追加消息任一步失败，只写审计，本轮回答照常进行。
+
+> 版本说明：被动召回 0.49.0 才进主线，0.48.1 及更早没有这个开关。升级后默认 `shadow`，确认账本里 `inject` 行的精度与体积没问题，再在设置 → 内核参数里切 `on`。
+
+---
+
+<a id="storage"></a>
 ## 存储、备份与设置
 
 - **数据目录**：`manifest.json` + `buckets/` 分片存储（老库 `exp-lib.json` 直接兼容）。超出容量上限的老经验下沉到「冷档」，是安全阀，不是删除。
@@ -186,75 +279,61 @@
   - 推送策略三档：**检测到远端有新提交时问我**（默认）/ 直接本地覆盖云端（覆盖前先把旧远端 HEAD 存进 `refs/engram/overwritten/*`）/ 只允许快进。
   - GitHub 用**设备码登录**，不用手贴 PAT：浏览器打开验证页、输入一次性代码，token 自动存进本机设置，然后「加载我的仓库」点选即可。机器有 TLS 拦截代理时会自动导出系统根证书重试。
   - 可以设自动备份间隔（最小 15 分钟，没有改动就跳过）。
-- **设置**：写在 `~/.dsh/engram/settings.json`，控制台分六组 —— 存储位置 / 备份与账号 / 内核参数 / 界面与关系图 / 分类与标签 / 维护。
-- **提示段**：每轮系统提示里会多一段「【经验库】」说明。默认瘦身档约 150 字符（什么时候该记 + 怎么用 + 条数 + 前几个技能），可以关掉，也可以换成完整档（列全部类型与技能，约 1300 字符）。
+- **设置**：写在 `~/.dsh/engram/settings.json`，控制台分六组 —— 存储位置 / 备份与账号 / 内核参数 / 界面与关系图 / 分类与标签 / 维护。保存后有明确的成功 / 失败提示，不用猜有没有生效。
+- **提示段**：每轮系统提示里会多一段「经验库」说明。瘦身档默认约 360 字符（该记什么 + 怎么搜 + 条数 + 技能与族索引，索引合计再受 260 字符约束），可以整体关掉，也可以换成完整档（≤900 字符，列出全部分类与技能）；被动召回 `on` 时瘦身档自动压到 ≤200 字符。
+- **自动记录**：回合收尾可自动落一条经验（`autoRecord`，**默认关闭**）—— 每轮都落一条是噪音，既没人回填又占库；要记就显式打开。
 - **会话里随手存**：助手消息下方的「存经验」按钮，直接从会话记录里挑内容写成经验，不用手工复制。
 
 ---
 
-## 安装
-
-```bash
-npm pack
-dsh plugin --profile <profile> add ./dsh-engram-0.48.1.tgz
-```
-
-重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「经验库」，工具面 `exp_*` 与控制台 API `/exp-ui/api` 同包同入口。
-
-要求 Node ≥ 22、DSH 客户端模块可用；`@deepseek-ai/dsh-client-ui-primitives`、`@deepseek-ai/dsh-tools` 都是可选 peer，拿不到会退化成自绘图标。
-
-## 快速上手
-
-```text
-① 做完一件事，记下来
-   exp_record(intent="给研学课 PPT 插一页", action="用 16:9 母版重排 + 统一字号",
-              outcome="accepted", labels=["课件","PPT","布局"])
-
-② 下次同类任务，先翻旧账
-   exp_recall(intent="给课件 PPT 加一页过渡页（深蓝色调）")
-
-③ 用过之后回一句实话
-   exp_feedback(id="<候选 id>", result="helped")
-```
-
-跑几轮之后去控制台「关系图」看，经验会自己聚到分类主星周围；同族攒够了，`exp_consolidate` 就会提示可以沉淀成技能。
-
-**快捷键**：`Ctrl/Cmd+K` 命令面板 · `?` 快捷键表 · `g` + `o/e/r/n/s/t/u/,` 跳页 · `Shift+R` 刷新 · `j/k` 列表上下移动。
-
----
-
+<a id="layout"></a>
 ## 目录结构
 
 | 路径 | 作用 |
 |---|---|
 | `plugin.js` | 唯一入口：内核工具面 + 控制台 API |
 | `cordis.patch.yml` | 只插一条 `engram` 行（裸包名） |
-| `kernel/` | 引擎：存储分片、检索、簇路由、沉淀、反馈、技能、时效、Git 同步 |
+| `kernel/` | 引擎：存储分片、检索与排序、簇路由、沉淀、反馈、技能、时效、Git 同步、被动召回 |
 | `ui/shell.js` | 控制台 API 外壳 |
 | `ui/live.js` / `ui/mock.js` | 数据源：真实库 / 内置示例数据（mock 只用于看界面） |
-| `client.js` | 控制台界面（DSH 模块加载器 bundle） |
+| `client/` | 控制台界面源码（按模块拆分的客户端 bundle） |
+| `client.js` | 客户端 bundle 构建产物（DSH 模块加载器入口） |
 | `docs/images/` | README 配图（SVG） |
-| `tools/migrate-tags-v2.mjs` | 标签迁移脚本，默认 dry-run，`--apply` 前整包备份 |
+| `tools/` | 构建、发布与评测脚本：`build-release.mjs` / `publish-release.mjs` / `run-tests.mjs` / `eval-*.mjs` / `migrate-*.mjs` |
 
+<a id="changelog"></a>
 ## 版本记录
 
 README 只讲当前能力，不再逐版罗列。当前版本以包根 `package.json` 为准；每个版本具体改了什么，唯一发布记录在发布仓的 `RELEASES.md`（开发仓同级路径 `../dsh-Engram/RELEASES.md`）。开发仓内的 `RELEASES.md` 只是历史快照，不再追加版本记录。
 
 ---
 
+<a id="credits"></a>
 ## 借鉴与致谢
 
-这个插件是长期迭代出来的，不少设计来自公开项目与 DSH 生态。写清楚借了什么，免得以后当成原创；完整清单（含论文与方法来源）在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+这个插件是长期迭代出来的，不少设计来自公开项目与 DSH 生态。写清楚借了什么，免得以后当成原创；完整清单（含论文与方法来源、许可证）在 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 | 来源 | 借了什么 | 体现在哪 |
 |---|---|---|
 | [asdfd3/3d-memory-sea](https://github.com/asdfd3/3d-memory-sea) | 星海式关系图：球面簇布局、真三维透视投影、轨道旋转 / 滚轮推拉、按深度遮挡、流光与景深 | 控制台「关系图」页（0.9.0 起） |
 | [Yuuyuko-uu/dsh-xingxi](https://github.com/Yuuyuko-uu/dsh-xingxi) | 悬停只亮邻居其余压暗、越新越亮的新近度表达、镜头自动适配 | 关系图交互（0.10.0 起） |
 | [DeepSeek Harness](https://github.com/deepseek-ai) | 插件双半结构、`dsh.client` bundle 约定、`sidebar.panellist` 只返回图标本体的契约 | `plugin.js` / `client.js` 的整体形态 |
+| dsh-superAgent-yh（同作者） | 控制台外壳：顶部品牌行 + 浮动横向页签、页签与内容的留白体系 | 控制台外壳（0.48.0 起） |
 | [omdsh-dev/dsh-mnemon](https://github.com/omdsh-dev/dsh-mnemon) | 本插件早期是它的记忆空间 Provider；分类型、按簇召回、经验与技能分层都从这套思路长出来 | kernel 的类型 / 簇 / 技能模型（0.11.0 起解耦，不再依赖） |
-| [libiwolve/dsh-experience-library](https://github.com/libiwolve/dsh-experience-library) 等 | 「程序性经验」与「陈述性记忆」分层的定位、按证据分级打分、检索到 ≠ 注入的裁决立场 | kernel 的经验模型与反馈口径（详见第三方声明） |
-| JitRL：Just-in-Time Reinforcement Learning | `kernel.js` 的数学映射：状态抽象、折扣回报、非参数 critic、Â = Q̂ − V̂ | `exp_recall` 的排序依据 |
+| [libiwolve/dsh-experience-library](https://github.com/libiwolve/dsh-experience-library) | 「程序性经验」与「陈述性记忆」分层的定位；三层检验（清单可见 → 触发翻书 → 抽样验证）与「空闲派活」思路（本包未实现空闲派活，只作调研对照） | 经验分层与召回口径 |
+| [creativedswork/dsh-expmem](https://github.com/creativedswork/dsh-expmem) | 经验记录的信任状态与「取代」关系只追加不改写；recency / importance / relevance 三因子思路（本包用 JitRL 的 Â 排序，未采用其打分） | `superseded` 语义与召回对照 |
+| [pk14742952-AD/dsh-host-rsi](https://github.com/pk14742952-AD/dsh-host-rsi) | L1 / L2 / L3 信号阶梯与「未验证进隔离区」的取舍（本包 `exp_feedback` 只取「用后回报」这一层） | 反馈与置信度 |
+| [GIT121995/dsh-memory-gate](https://github.com/GIT121995/dsh-memory-gate) | 「检索到 ≠ 注入」的裁决立场；用后 helped / harmful 反馈修正置信度的思路（本包用 EMA 修正回报 G，实现自写） | `exp_feedback` 与注入边界 |
+| [superSizzzz/dsh-pitfalls](https://github.com/superSizzzz/dsh-pitfalls) | 负样本档案例（现象 / 根因 / 解法）的结构；「宁可空手也不给错答案」的检索阈值口径 | 召回阈值与失败经验记录 |
+| [zilliztech/memsearch](https://github.com/zilliztech/memsearch) | memory → skill 自进化路线的方向对照 | 沉淀技能的整体方向 |
+| [EvoMap/evolver-dsh-plugin](https://github.com/EvoMap/evolver-dsh-plugin) | 按证据分级（L1 检查通过 / L2 改动保留 / L3 用户纠正）给策略打分的做法（本包只保留 outcome 与用后反馈两层） | 回报 G 的分级思路 |
+| [babushkai/jitrl-skill](https://github.com/babushkai/jitrl-skill) | 同一 JitRL 算法在 Claude Code 上的实现形态（双索引 / episode 加权 / 动态阈值）与「用上下文注入近似 logit 调整」的说明 | 被动召回与 kernel 对照（kernel 为独立实现） |
+| [Phant0Meow/dsh-meow-memory](https://github.com/Phant0Meow/dsh-meow-memory) | 七层记忆与 lesson 层的分层方式；dream 整理调度思路（本包未实现调度） | 分层与时效治理参考 |
+| [bugtakue/dsh-ronge-adaptive-skill-archive](https://github.com/bugtakue/dsh-ronge-adaptive-skill-archive) | 技能推荐 + 经验权重学习 + 探索配额的方向对照（本包未实现探索配额） | 技能推荐方向 |
+| JitRL：Just-in-Time Reinforcement Learning | `kernel.js` 的数学映射：状态抽象、折扣回报、非参数 critic、Â = Q̂ − V̂（[arXiv:2601.18510](https://arxiv.org/abs/2601.18510)） | `exp_recall` 的排序依据 |
 | 前身 `dsh-exp-lib-provider`（同作者） | `exp-lib.json` 存储格式、反馈学习率、退休 / 取代语义 | `kernel/store.js` 兼容路径，源码用 `@legacy-provider` 标注 |
+
+表里标「本包未实现」的只是方向对照，不当作能力宣称。
 
 关系图的**配色不借任何预设主题**：默认直接读 DSH 运行时的主题 token，跟随当前主题变化；预设配色只在手动选择时接管。
 
@@ -264,6 +343,7 @@ README 只讲当前能力，不再逐版罗列。当前版本以包根 `package.
 2. `dsh-engram` 0.1–0.10：独立成「引擎」+「控制台外壳」两个插件。
 3. `dsh-engram` 0.11 起：合并为**一个插件**（工具面 + 控制台同包同入口），与记忆插件彻底解耦。
 
+<a id="license"></a>
 ## 许可
 
 MIT，第三方声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
