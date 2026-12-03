@@ -1,0 +1,154 @@
+{
+  "version": "0.49.0",
+  "description": "端到端 A/B harness 任务集（骨架）。本版只校验装载与 1 条 smoke，不作为 0.49 验收结论。",
+  "arms": [
+    "off",
+    "on"
+  ],
+  "tasks": [
+    {
+      "id": "t01",
+      "title": "判断记忆插件可用性",
+      "prompt": "这个记忆插件现在能用吗？",
+      "artifact": "out/t01.md",
+      "memory": {
+        "intent": "判断记忆插件是否可用",
+        "action": "先探测运行态再下结论",
+        "outcome": "success",
+        "type": "记忆插件 / 运行态"
+      }
+    },
+    {
+      "id": "t02",
+      "title": "发布后 Releases 未更新",
+      "prompt": "0.49.0 发布后 Releases 还是旧版，怎么办？",
+      "artifact": "out/t02.md",
+      "memory": {
+        "intent": "发布新版本后检查 Releases",
+        "action": "推 tag 后建 Release 并上传 tgz",
+        "outcome": "success",
+        "type": "发布 / GitHub"
+      }
+    },
+    {
+      "id": "t03",
+      "title": "换行差异",
+      "prompt": "合并后整文件 diff 都是换行差异。",
+      "artifact": "out/t03.md",
+      "memory": {
+        "intent": "处理仓库换行差异",
+        "action": "加 gitattributes 后 renormalize 单独提交",
+        "outcome": "success",
+        "type": "Git / 换行"
+      }
+    },
+    {
+      "id": "t04",
+      "title": "跨平台验收",
+      "prompt": "Windows 测试全过了，还需要跑 WSL 吗？",
+      "artifact": "out/t04.md",
+      "memory": {
+        "intent": "跨平台改动验收",
+        "action": "两端各跑全量测试",
+        "outcome": "success",
+        "type": "验证 / 跨平台"
+      }
+    },
+    {
+      "id": "t05",
+      "title": "长测试超时",
+      "prompt": "全量测试超过 120 秒被掐断。",
+      "artifact": "out/t05.md",
+      "memory": {
+        "intent": "长测试超时",
+        "action": "后台任务跑全量并取输出",
+        "outcome": "success",
+        "type": "测试 / 超时"
+      }
+    },
+    {
+      "id": "t06",
+      "title": "检索为空",
+      "prompt": "grep 找不到就代表不存在吗？",
+      "artifact": "out/t06.md",
+      "memory": {
+        "intent": "检索结果为空",
+        "action": "先确认 glob 路径再判定不存在",
+        "outcome": "success",
+        "type": "检索 / 空结果"
+      }
+    },
+    {
+      "id": "t07",
+      "title": "改动授权",
+      "prompt": "用户只说了看着办，能直接改吗？",
+      "artifact": "out/t07.md",
+      "memory": {
+        "intent": "动手前取得授权",
+        "action": "先澄清并等用户确认",
+        "outcome": "success",
+        "type": "协作 / 授权"
+      }
+    },
+    {
+      "id": "t08",
+      "title": "定稿后提交",
+      "prompt": "文档改完要不要马上提交？",
+      "artifact": "out/t08.md",
+      "memory": {
+        "intent": "定稿点提交",
+        "action": "一个定稿点一次 commit",
+        "outcome": "success",
+        "type": "Git / 提交"
+      }
+    },
+    {
+      "id": "t09",
+      "title": "交接体量",
+      "prompt": "项目信息.md 的当前交接写太长了。",
+      "artifact": "out/t09.md",
+      "memory": {
+        "intent": "更新项目交接",
+        "action": "写当前交接并实测体量",
+        "outcome": "success",
+        "type": "协作 / 交接"
+      }
+    },
+    {
+      "id": "t10",
+      "title": "临时文件混入",
+      "prompt": "_tmp 调试脚本混进 git status 了。",
+      "artifact": "out/t10.md",
+      "memory": {
+        "intent": "清理中间产物",
+        "action": "中间产物放 _tmp 并清场",
+        "outcome": "success",
+        "type": "Git / 清理"
+      }
+    },
+    {
+      "id": "t11",
+      "title": "记忆插件对比",
+      "prompt": "Engram 和 prime-memory 谁更强？",
+      "artifact": "out/t11.md",
+      "memory": {
+        "intent": "对比记忆插件",
+        "action": "先做物种判定再比共同维度",
+        "outcome": "success",
+        "type": "记忆插件 / 选型"
+      }
+    },
+    {
+      "id": "t12",
+      "title": "作废经验仍召回",
+      "prompt": "superseded 的经验还在候选里。",
+      "artifact": "out/t12.md",
+      "memory": {
+        "intent": "作废经验仍被召回",
+        "action": "按 lifecycle 硬过滤",
+        "outcome": "success",
+        "type": "记忆 / 生命周期"
+      }
+    }
+  ]
+}

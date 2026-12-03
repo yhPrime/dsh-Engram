@@ -13,6 +13,7 @@ import { createAutoRecorder } from './auto-record.js'
 import { ensureDefaultTypes, renderHint } from './store.js'
 import { ENGINE_CONFIG_DEFAULTS, readSavedEngineConfig, resolveEngramDataDir } from './settings.js'
 import { createSkillCatalogHook } from './skills.js'
+import { createPassiveRecallHook, normalizePassiveMode } from './passive-recall.js'
 
 export const name = 'dsh-engram'
 // Cordis 标准：等 tools / systemPrompt 服务就绪后再 apply。
@@ -78,6 +79,13 @@ export async function apply(ctx, rawConfig = {}) {
     audit: (line) => audit(config, line),
   })
   audit(config, `apply: skill catalog ${catalogHook.disabled ? 'disabled (skillCatalog=false)' : 'enabled'}`)
+  // 被动召回（0.49.0）：pre-step 自动带 1–2 条相关经验；默认 shadow（只记账不注入）。
+  const passiveHook = createPassiveRecallHook({
+    config,
+    dataDirOf: () => resolveEngramDataDir(config),
+    audit: (line) => audit(config, line),
+  })
+  audit(config, `apply: passive recall mode ${normalizePassiveMode(config.passiveRecall)}`)
   // 宿主会话面探测：探不到只记日志（降级为每次命中给全文 + 尾部重取提示），不影响工具面。
   let surfaceProbe = 'unknown'
   try {
@@ -111,6 +119,8 @@ export async function apply(ctx, rawConfig = {}) {
       }
       const offCatalog = catalogHook.register(target)
       if (typeof offCatalog === 'function') offs.push(offCatalog)
+      const offPassive = passiveHook.register(target)
+      if (typeof offPassive === 'function') offs.push(offPassive)
       return () => {
         for (const off of offs) {
           if (typeof off === 'function') off()
@@ -131,7 +141,16 @@ export async function apply(ctx, rawConfig = {}) {
       audit(config, 'apply: systemPrompt unavailable, hint skipped')
       return
     }
-    prompt.section({ name: 'exp-lib', order: 160, text: () => renderHint(config, Number(config.maxHintChars) || 1400) })
+    prompt.section({
+      name: 'exp-lib',
+      order: 160,
+      text: () => renderHint(config, Number(config.maxHintChars) || 1400, {
+        // 被动召回 on 时注入会额外占预算：提示段压到 200，避免一段经验提醒把固定开销翻倍。
+        // 计划书 §5.4 原意是「本轮有注入才压」，但系统提示段渲染早于 pre-step 注入判定，
+        // 这里按开关档位恒压；shadow/off 维持原 360。
+        budget: normalizePassiveMode(config.passiveRecall) === 'on' ? 200 : undefined,
+      }),
+    })
     audit(config, 'apply: prompt section registered')
   }
 

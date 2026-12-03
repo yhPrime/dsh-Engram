@@ -1,0 +1,43 @@
+{
+  "at": "2026-12-03T02:14:23.680Z",
+  "kind": "smoke",
+  "task": "t01",
+  "workspace": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-pjlKDV\\engram-eval-e2e-ws-yMnNkB",
+  "arms": [
+    {
+      "arm": "off",
+      "injected": false,
+      "ids": [],
+      "injectedChars": 0,
+      "estimatedInputTokens": 228,
+      "injectedRatio": 0,
+      "artifact": {
+        "path": "off\\out\\t01.md",
+        "exists": true,
+        "nonEmpty": true,
+        "heading": true
+      },
+      "usageRows": 0
+    },
+    {
+      "arm": "on",
+      "injected": true,
+      "ids": [
+        "ex_e66cb90a4331",
+        "ex_1bce43b202c4"
+      ],
+      "injectedChars": 97,
+      "estimatedInputTokens": 253,
+      "injectedRatio": 0.1064,
+      "artifact": {
+        "path": "on\\out\\t01.md",
+        "exists": true,
+        "nonEmpty": true,
+        "heading": true
+      },
+      "usageRows": 1
+    }
+  ],
+  "plumbingOk": true,
+  "note": "桩执行，仅验证双臂接线与产物断言位；任务完成度与 token 收益留待 0.50 真实模型 A/B。"
+}

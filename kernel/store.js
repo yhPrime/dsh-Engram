@@ -3065,9 +3065,9 @@ export function assignType(store, id, nameOrId) {
  * 每轮提示段（0.13.0）：默认瘦身档——常态一行，技能只列前几个；
  * 固定开销从 1,359 字符降到 ~120。`hintMode:'full'` 回到旧版全量目录。
  */
-export function renderHint(config = {}, maxCharacters = 900) {
+export function renderHint(config = {}, maxCharacters = 900, options = {}) {
   if (config && config.hintMode === 'full') return renderHintFull(config, maxCharacters)
-  return renderHintSlim(config, maxCharacters)
+  return renderHintSlim(config, maxCharacters, options)
 }
 
 /** 0.37 P1/P7：提示段两条索引行（L0 技能组 / E0 经验族）的单行与合计预算。 */
@@ -3142,7 +3142,7 @@ function slimFamilyLine(dataDir, limit = HINT_INDEX_LINE_CHARS) {
 }
 
 /** 瘦身档：只留「怎么用 + 有几条 + 技能组 / 经验族目录」。 */
-export function renderHintSlim(config = {}, maxCharacters = 1400) {
+export function renderHintSlim(config = {}, maxCharacters = 1400, options = {}) {
   const cap = Math.max(80, Math.trunc(Number(maxCharacters) || 1400))
   const dataDir = resolveEngramDataDir(config)
   let store
@@ -3155,8 +3155,13 @@ export function renderHintSlim(config = {}, maxCharacters = 1400) {
   const lines = [
     `经验库：不必每轮都记，只记可复用做法，流水账不记。搜：exp_recall(intent=描述目标+约束)；族=可复用动作；不知族名先 exp_family list query=<词> 搜。写：exp_record（对象=描述+族+方向）；多步任务用 exp_object。共 ${active} 条。`,
   ]
-  // 瘦身档的软上限：默认 360 字符。
-  const softCap = Math.max(80, Math.min(cap, Math.trunc(Number(config.hintSlimChars) || 360)))
+  // 瘦身档的软上限：默认 360 字符；调用方可用 options.budget 再压（0.49.0 被动召回 on → 200）。
+  const budget = Number(options && options.budget)
+  const softCap = Math.max(80, Math.min(
+    cap,
+    Math.trunc(Number(config.hintSlimChars) || 360),
+    Number.isFinite(budget) && budget > 0 ? Math.trunc(budget) : Number.POSITIVE_INFINITY,
+  ))
   // 0.37 P1：L0 技能组计数。`hintSkills:false` 仍整体关掉技能行（配置键语义不变）。
   let skillLine = ''
   if (!(config && config.hintSkills === false)) {

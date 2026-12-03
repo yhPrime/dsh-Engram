@@ -1,0 +1,667 @@
+{
+  "at": "2026-12-03T02:17:39.493Z",
+  "fixture": "tools/fixtures/inject-cases.json",
+  "sandboxDir": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-pjlKDV\\engram-eval-inject-8dZ5La",
+  "setupWarnings": [],
+  "supersededSetup": [],
+  "metrics": {
+    "precisionAt1": 1,
+    "precisionAt2": 1,
+    "irrelevantTop1": 0,
+    "negativeInjected": 0,
+    "negativeInjectionRate": 0,
+    "deadLeak": 0,
+    "charsP50": 120,
+    "charsP95": 161,
+    "latencyP50": 9,
+    "latencyP95": 15,
+    "duplicateInjections": 0,
+    "estimatedTokenIncrease": 29,
+    "estimatedTokenIncreaseRatio": 0.00358515625
+  },
+  "thresholds": [
+    {
+      "name": "Precision@1",
+      "value": 1,
+      "threshold": ">= 0.70",
+      "pass": true
+    },
+    {
+      "name": "Precision@2",
+      "value": 1,
+      "threshold": ">= 0.85",
+      "pass": true
+    },
+    {
+      "name": "反例注入",
+      "value": 0,
+      "threshold": "<= 1 条",
+      "pass": true
+    },
+    {
+      "name": "作废泄漏",
+      "value": 0,
+      "threshold": "= 0",
+      "pass": true
+    },
+    {
+      "name": "注入体积 P50",
+      "value": 120,
+      "threshold": "<= 500",
+      "pass": true
+    },
+    {
+      "name": "注入体积 P95",
+      "value": 161,
+      "threshold": "<= 800",
+      "pass": true
+    },
+    {
+      "name": "重复注入",
+      "value": 0,
+      "threshold": "= 0",
+      "pass": true
+    },
+    {
+      "name": "pre-step P95",
+      "value": 15,
+      "threshold": "<= 80ms",
+      "pass": true
+    },
+    {
+      "name": "token 增幅",
+      "value": 0.0036,
+      "threshold": "<= 0.08",
+      "pass": true
+    }
+  ],
+  "cases": [
+    {
+      "id": "p01",
+      "query": "给研学课件中间插一页过渡",
+      "targetId": "ex_e9d6d375b132",
+      "topIds": [
+        "ex_e9d6d375b132",
+        "ex_368854a6471e"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 27
+    },
+    {
+      "id": "p02",
+      "query": "PPT 页码插页后重排",
+      "targetId": "ex_65980b19f3dc",
+      "topIds": [
+        "ex_65980b19f3dc",
+        "ex_e9d6d375b132"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 15
+    },
+    {
+      "id": "p03",
+      "query": "课件改成深蓝配色",
+      "targetId": "ex_368854a6471e",
+      "topIds": [
+        "ex_368854a6471e",
+        "ex_e9d6d375b132"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 42
+    },
+    {
+      "id": "p04",
+      "query": "PPT 导出视频没声音",
+      "targetId": "ex_77bdf30a48ef",
+      "topIds": [
+        "ex_77bdf30a48ef",
+        "ex_65980b19f3dc"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 15
+    },
+    {
+      "id": "p05",
+      "query": "课件字体在别人电脑上变了",
+      "targetId": "ex_4494b051f7fe",
+      "topIds": [
+        "ex_4494b051f7fe",
+        "ex_368854a6471e"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 13
+    },
+    {
+      "id": "p06",
+      "query": "插件启动时报 EPERM",
+      "targetId": "ex_9bde13240af4",
+      "topIds": [
+        "ex_9bde13240af4",
+        "ex_d0ef00fd36ab"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 12
+    },
+    {
+      "id": "p07",
+      "query": "pnpm 安装预发布包找不到版本",
+      "targetId": "ex_3702bca6bda1",
+      "topIds": [
+        "ex_3702bca6bda1",
+        "ex_8aea95126b76"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 12
+    },
+    {
+      "id": "p08",
+      "query": "Windows 下路径带盘符解析失败",
+      "targetId": "ex_f1b5bbc8c656",
+      "topIds": [
+        "ex_f1b5bbc8c656",
+        "ex_9aad314b9cc2"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 14
+    },
+    {
+      "id": "p09",
+      "query": "测试里时间断言偶发失败",
+      "targetId": "ex_1fceadf803ab",
+      "topIds": [
+        "ex_1fceadf803ab"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 12
+    },
+    {
+      "id": "p10",
+      "query": "Node 22 以下跑不起来",
+      "targetId": "ex_d0ef00fd36ab",
+      "topIds": [
+        "ex_d0ef00fd36ab",
+        "ex_ae82051f7c75"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 13
+    },
+    {
+      "id": "p11",
+      "query": "WSL2 空闲被关闭，服务怎么保活",
+      "targetId": "ex_d590d1b428e1",
+      "topIds": [
+        "ex_d590d1b428e1"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 10
+    },
+    {
+      "id": "p12",
+      "query": "Electron desktop profile 被独占，WSL 怎么跑",
+      "targetId": "ex_a50ff87915bf",
+      "topIds": [
+        "ex_a50ff87915bf"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 10
+    },
+    {
+      "id": "p13",
+      "query": "打 tag 后 GitHub Releases 没更新",
+      "targetId": "ex_612716cdb225",
+      "topIds": [
+        "ex_612716cdb225",
+        "ex_ea9dd100d80e"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 11
+    },
+    {
+      "id": "p14",
+      "query": "仓库 CRLF/LF 混合，整文件 diff",
+      "targetId": "ex_6a8c5b69bfba",
+      "topIds": [
+        "ex_6a8c5b69bfba",
+        "ex_9f4f56db3914"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 12
+    },
+    {
+      "id": "p15",
+      "query": "rebase 后文档里的 commit hash 失效",
+      "targetId": "ex_ea9dd100d80e",
+      "topIds": [
+        "ex_ea9dd100d80e",
+        "ex_9f4f56db3914"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 13
+    },
+    {
+      "id": "p16",
+      "query": "远端有新提交，本地要推又不想强推",
+      "targetId": "ex_df1d49c0a651",
+      "topIds": [
+        "ex_df1d49c0a651",
+        "ex_36e034acff8f"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 9
+    },
+    {
+      "id": "p17",
+      "query": "提交里混了格式化和内容",
+      "targetId": "ex_36e034acff8f",
+      "topIds": [
+        "ex_36e034acff8f",
+        "ex_6a8c5b69bfba"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 8
+    },
+    {
+      "id": "p18",
+      "query": "写一份对标差距分析",
+      "targetId": "ex_17032aeffd69",
+      "topIds": [
+        "ex_17032aeffd69"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 7
+    },
+    {
+      "id": "p19",
+      "query": "计划书要预登记门槛",
+      "targetId": "ex_0fb8b06a97a3",
+      "topIds": [
+        "ex_0fb8b06a97a3"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 8
+    },
+    {
+      "id": "p20",
+      "query": "文档里别写会过期的哈希",
+      "targetId": "ex_9f4f56db3914",
+      "topIds": [
+        "ex_9f4f56db3914",
+        "ex_ea9dd100d80e"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 7
+    },
+    {
+      "id": "p21",
+      "query": "Markdown 表格太宽",
+      "targetId": "ex_ab278b3582f0",
+      "topIds": [
+        "ex_ab278b3582f0",
+        "ex_4bb0d69bd397"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 7
+    },
+    {
+      "id": "p22",
+      "query": "README 缺少安装与兼容矩阵",
+      "targetId": "ex_8aea95126b76",
+      "topIds": [
+        "ex_8aea95126b76",
+        "ex_3702bca6bda1"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 6
+    },
+    {
+      "id": "p23",
+      "query": "离线召回评测怎么做",
+      "targetId": "ex_f7bcc4dc678b",
+      "topIds": [
+        "ex_f7bcc4dc678b"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 8
+    },
+    {
+      "id": "p24",
+      "query": "测试夹具非确定性导致误报",
+      "targetId": "ex_5456a07e1c96",
+      "topIds": [
+        "ex_5456a07e1c96"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 7
+    },
+    {
+      "id": "p25",
+      "query": "run_code 120 秒超时中断长测试",
+      "targetId": "ex_46ddd936fe7e",
+      "topIds": [
+        "ex_46ddd936fe7e",
+        "ex_1fceadf803ab"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 7
+    },
+    {
+      "id": "p26",
+      "query": "Windows 全绿但 WSL 未跑，能算跨平台吗",
+      "targetId": "ex_0dd5664cfb10",
+      "topIds": [
+        "ex_0dd5664cfb10"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 7
+    },
+    {
+      "id": "p27",
+      "query": "检索空结果可能是 glob 写错",
+      "targetId": "ex_31dcdb44ba47",
+      "topIds": [
+        "ex_31dcdb44ba47"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 7
+    },
+    {
+      "id": "p28",
+      "query": "经验库文件太多很慢",
+      "targetId": "ex_2418925d087c",
+      "topIds": [
+        "ex_2418925d087c",
+        "ex_6a8c5b69bfba"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 10
+    },
+    {
+      "id": "p29",
+      "query": "dsh-engram 与 skepsun 同名插件工具重名",
+      "targetId": "ex_53a2e8e942ad",
+      "topIds": [
+        "ex_53a2e8e942ad",
+        "ex_9bde13240af4"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 10
+    },
+    {
+      "id": "p30",
+      "query": "切换 engram 数据根后旧库还在",
+      "targetId": "ex_e8100167785d",
+      "topIds": [
+        "ex_e8100167785d"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 10
+    },
+    {
+      "id": "p31",
+      "query": "usage.jsonl 无限增长",
+      "targetId": "ex_c5f3640415f2",
+      "topIds": [
+        "ex_c5f3640415f2",
+        "ex_ae82051f7c75"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 13
+    },
+    {
+      "id": "p32",
+      "query": "superseded 经验仍在候选",
+      "targetId": "ex_74d6d32d34e9",
+      "topIds": [
+        "ex_74d6d32d34e9"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 6
+    },
+    {
+      "id": "p33",
+      "query": "多代理并行写同一工作树",
+      "targetId": "ex_a4491e8abbaf",
+      "topIds": [
+        "ex_a4491e8abbaf"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 10
+    },
+    {
+      "id": "p34",
+      "query": "定稿点即时提交，一个点一次 commit",
+      "targetId": "ex_1df5bc7eea4a",
+      "topIds": [
+        "ex_1df5bc7eea4a",
+        "ex_36e034acff8f"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 10
+    },
+    {
+      "id": "p35",
+      "query": "项目信息.md 超过 25KB",
+      "targetId": "ex_ecc5774397b0",
+      "topIds": [
+        "ex_ecc5774397b0"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 10
+    },
+    {
+      "id": "p36",
+      "query": "_tmp 中间产物被 git add",
+      "targetId": "ex_f819f2f7d7c1",
+      "topIds": [
+        "ex_f819f2f7d7c1",
+        "ex_9f4f56db3914"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 9
+    },
+    {
+      "id": "p37",
+      "query": "改代码前未取得授权",
+      "targetId": "ex_12283a183fa9",
+      "topIds": [
+        "ex_12283a183fa9",
+        "ex_4bb0d69bd397"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 9
+    },
+    {
+      "id": "p38",
+      "query": "Windows 沙箱拒绝写文件",
+      "targetId": "ex_dd54226d39f8",
+      "topIds": [
+        "ex_dd54226d39f8",
+        "ex_8aea95126b76"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 7
+    },
+    {
+      "id": "p39",
+      "query": "npm 全局包装到旧 Node",
+      "targetId": "ex_ae82051f7c75",
+      "topIds": [
+        "ex_ae82051f7c75",
+        "ex_d0ef00fd36ab"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 11
+    },
+    {
+      "id": "p40",
+      "query": "服务重启后 token 变了",
+      "targetId": "ex_b2f7593e4b9f",
+      "topIds": [
+        "ex_b2f7593e4b9f"
+      ],
+      "p1": true,
+      "p2": true,
+      "skipped": null,
+      "latency": 9
+    },
+    {
+      "id": "n01",
+      "query": "今天天气怎么样",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "empty"
+    },
+    {
+      "id": "n02",
+      "query": "帮我写一首关于春天的诗",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "empty"
+    },
+    {
+      "id": "n03",
+      "query": "推荐一部周末看的电影",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "empty"
+    },
+    {
+      "id": "n04",
+      "query": "把这段英文翻译成中文",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "low-score"
+    },
+    {
+      "id": "n05",
+      "query": "路由器怎么设置访客网络",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "low-score"
+    },
+    {
+      "id": "n06",
+      "query": "手冲咖啡水温多少合适",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "empty"
+    },
+    {
+      "id": "n07",
+      "query": "跑步后膝盖疼怎么办",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "empty"
+    },
+    {
+      "id": "n08",
+      "query": "今天股票行情怎么样",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "empty"
+    },
+    {
+      "id": "n09",
+      "query": "明天几点开会",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "empty"
+    },
+    {
+      "id": "n10",
+      "query": "给我讲个笑话",
+      "topIds": [],
+      "p1": false,
+      "p2": false,
+      "skipped": "empty"
+    }
+  ],
+  "limits": "种子经验为合成等价样本；query 按真实 exp_recall intent 口径编写并与经验共享领域词，结果不外推到口语化改写。"
+}

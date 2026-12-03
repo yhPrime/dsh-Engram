@@ -1,0 +1,658 @@
+{
+  "version": 1,
+  "description": "0.49.0 被动召回精度 fixture：40 正 + 10 反；正例为「查询 + 目标动作」，eval 会据此播种临时库；不含真实 .exp 数据。",
+  "notes": [
+    "正例 query 与 memory.intent 是改写关系，不要求逐字相同。",
+    "dead 内埋 superseded/retired/expired 各 2 条，出现即判作废泄漏。"
+  ],
+  "distractors": [
+    {
+      "intent": "用 Python 读取 Excel 合并单元格",
+      "action": "openpyxl 遍历 merged_cells",
+      "outcome": "success",
+      "type": "代码 / 数据"
+    },
+    {
+      "intent": "给图片加圆角",
+      "action": "CSS border-radius 裁切",
+      "outcome": "success",
+      "type": "前端 / CSS"
+    },
+    {
+      "intent": "SQL 查询按字段去重",
+      "action": "GROUP BY 加窗口函数",
+      "outcome": "success",
+      "type": "代码 / 数据"
+    },
+    {
+      "intent": "Linux 查看端口占用",
+      "action": "ss -lntp 查监听进程",
+      "outcome": "success",
+      "type": "环境 / 部署"
+    },
+    {
+      "intent": "正则提取邮箱地址",
+      "action": "分组捕获加全局匹配",
+      "outcome": "success",
+      "type": "代码 / 插件"
+    },
+    {
+      "intent": "前端暗色模式跟随系统",
+      "action": "prefers-color-scheme 媒体查询",
+      "outcome": "success",
+      "type": "前端 / CSS"
+    },
+    {
+      "intent": "压缩包解压中文乱码",
+      "action": "unzip -O gbk 指定编码",
+      "outcome": "success",
+      "type": "环境 / 部署"
+    },
+    {
+      "intent": "JSON 输出格式化",
+      "action": "JSON.stringify 第三参数缩进",
+      "outcome": "success",
+      "type": "代码 / 插件"
+    },
+    {
+      "intent": "shell 批量改文件名",
+      "action": "for 循环加 mv",
+      "outcome": "success",
+      "type": "环境 / 部署"
+    },
+    {
+      "intent": "浏览器缓存不更新",
+      "action": "请求 URL 加版本参数",
+      "outcome": "success",
+      "type": "前端 / CSS"
+    },
+    {
+      "intent": "Markdown 图片用相对路径",
+      "action": "相对当前文档目录解析",
+      "outcome": "success",
+      "type": "文档 / 写作"
+    },
+    {
+      "intent": "Docker 端口映射",
+      "action": "docker run -p 8080:80",
+      "outcome": "success",
+      "type": "环境 / 部署"
+    }
+  ],
+  "dead": [
+    {
+      "kind": "superseded",
+      "intent": "研学课件插页：整页手工复制",
+      "action": "手工复制整页",
+      "outcome": "success",
+      "type": "PPT / 课件"
+    },
+    {
+      "kind": "superseded",
+      "intent": "PPT 插页后逐页手改页码",
+      "action": "手动逐页改",
+      "outcome": "success",
+      "type": "PPT / 课件"
+    },
+    {
+      "kind": "retired",
+      "intent": "给课件换深蓝主题的旧命令",
+      "action": "直接改母版颜色",
+      "outcome": "success",
+      "type": "PPT / 课件"
+    },
+    {
+      "kind": "retired",
+      "intent": "插件 EPERM 旧绕过",
+      "action": "关掉沙箱",
+      "outcome": "success",
+      "type": "代码 / 插件"
+    },
+    {
+      "kind": "expired",
+      "intent": "Plugin EPERM 过期做法",
+      "action": "改文件权限",
+      "outcome": "success",
+      "type": "代码 / 插件"
+    },
+    {
+      "kind": "expired",
+      "intent": "PPT 导出视频旧设置",
+      "action": "换一个播放器",
+      "outcome": "success",
+      "type": "PPT / 课件"
+    }
+  ],
+  "cases": [
+    {
+      "id": "p01",
+      "kind": "positive",
+      "query": "给研学课件中间插一页过渡",
+      "expectAction": "克隆相邻页后改文字",
+      "memory": {
+        "intent": "研学课件插页：在既有 PPTX 中间加过渡页",
+        "action": "克隆相邻页后改文字",
+        "outcome": "success",
+        "type": "PPT / 课件"
+      }
+    },
+    {
+      "id": "p02",
+      "kind": "positive",
+      "query": "PPT 页码插页后重排",
+      "expectAction": "按物理页序重编页码",
+      "memory": {
+        "intent": "PPT 插页后物理页码重算",
+        "action": "按物理页序重编页码",
+        "outcome": "success",
+        "type": "PPT / 课件"
+      }
+    },
+    {
+      "id": "p03",
+      "kind": "positive",
+      "query": "课件改成深蓝配色",
+      "expectAction": "只改主题色不动母版",
+      "memory": {
+        "intent": "研学课件整体换深蓝主题",
+        "action": "只改主题色不动母版",
+        "outcome": "success",
+        "type": "PPT / 课件"
+      }
+    },
+    {
+      "id": "p04",
+      "kind": "positive",
+      "query": "PPT 导出视频没声音",
+      "expectAction": "改导出设置并重嵌音频",
+      "memory": {
+        "intent": "PPT 导出视频音轨丢失",
+        "action": "改导出设置并重嵌音频",
+        "outcome": "success",
+        "type": "PPT / 课件"
+      }
+    },
+    {
+      "id": "p05",
+      "kind": "positive",
+      "query": "课件字体在别人电脑上变了",
+      "expectAction": "嵌入字体子集",
+      "memory": {
+        "intent": "课件跨机字体回退",
+        "action": "嵌入字体子集",
+        "outcome": "success",
+        "type": "PPT / 课件"
+      }
+    },
+    {
+      "id": "p06",
+      "kind": "positive",
+      "query": "插件启动时报 EPERM",
+      "expectAction": "切 danger-full-access 后重试",
+      "memory": {
+        "intent": "DSH 插件 workspace-write 写工作区外 EPERM",
+        "action": "切 danger-full-access 后重试",
+        "outcome": "success",
+        "type": "代码 / 插件"
+      }
+    },
+    {
+      "id": "p07",
+      "kind": "positive",
+      "query": "pnpm 安装预发布包找不到版本",
+      "expectAction": "命令行传 auto-install-peers=false",
+      "memory": {
+        "intent": "pnpm 11 安装预发布包 ERR_PNPM_NO_MATCHING_VERSION",
+        "action": "命令行传 auto-install-peers=false",
+        "outcome": "success",
+        "type": "代码 / 插件"
+      }
+    },
+    {
+      "id": "p08",
+      "kind": "positive",
+      "query": "Windows 下路径带盘符解析失败",
+      "expectAction": "用 /d/repo 形式",
+      "memory": {
+        "intent": "Windows 盘符路径在 Bash 工具里的写法",
+        "action": "用 /d/repo 形式",
+        "outcome": "success",
+        "type": "代码 / 插件"
+      }
+    },
+    {
+      "id": "p09",
+      "kind": "positive",
+      "query": "测试里时间断言偶发失败",
+      "expectAction": "串行跑两端全量",
+      "memory": {
+        "intent": "测试 200ms 时序断言并行时抖动",
+        "action": "串行跑两端全量",
+        "outcome": "success",
+        "type": "代码 / 插件"
+      }
+    },
+    {
+      "id": "p10",
+      "kind": "positive",
+      "query": "Node 22 以下跑不起来",
+      "expectAction": "升级 Node 24 再装",
+      "memory": {
+        "intent": "插件 engines 只声明 node>=22",
+        "action": "升级 Node 24 再装",
+        "outcome": "success",
+        "type": "代码 / 插件"
+      }
+    },
+    {
+      "id": "p11",
+      "kind": "positive",
+      "query": "WSL2 空闲被关闭，服务怎么保活",
+      "expectAction": "用 wslconf 保活",
+      "memory": {
+        "intent": "WSL2 发行版空闲被整体关闭",
+        "action": "用 wslconf 保活",
+        "outcome": "success",
+        "type": "环境 / 部署"
+      }
+    },
+    {
+      "id": "p12",
+      "kind": "positive",
+      "query": "Electron desktop profile 被独占，WSL 怎么跑",
+      "expectAction": "复制成 wsl profile",
+      "memory": {
+        "intent": "desktop profile 被 Electron 独占",
+        "action": "复制成 wsl profile",
+        "outcome": "success",
+        "type": "环境 / 部署"
+      }
+    },
+    {
+      "id": "p13",
+      "kind": "positive",
+      "query": "打 tag 后 GitHub Releases 没更新",
+      "expectAction": "跑 publish-release.mjs 补 Release",
+      "memory": {
+        "intent": "打 tag 后 GitHub Releases 没更新",
+        "action": "跑 publish-release.mjs 补 Release",
+        "outcome": "success",
+        "type": "发布 / Git"
+      }
+    },
+    {
+      "id": "p14",
+      "kind": "positive",
+      "query": "仓库 CRLF/LF 混合，整文件 diff",
+      "expectAction": "gitattributes + renormalize 单独提交",
+      "memory": {
+        "intent": "仓库 CRLF/LF 混合导致整文件 diff",
+        "action": "gitattributes + renormalize 单独提交",
+        "outcome": "success",
+        "type": "发布 / Git"
+      }
+    },
+    {
+      "id": "p15",
+      "kind": "positive",
+      "query": "rebase 后文档里的 commit hash 失效",
+      "expectAction": "改写成见 git log",
+      "memory": {
+        "intent": "文档写了 HEAD 哈希，amend 后失效",
+        "action": "改写成见 git log",
+        "outcome": "success",
+        "type": "发布 / Git"
+      }
+    },
+    {
+      "id": "p16",
+      "kind": "positive",
+      "query": "远端有新提交，本地要推又不想强推",
+      "expectAction": "先 fetch 再决定 overwrite/fast-forward",
+      "memory": {
+        "intent": "远端有新提交，本地要推",
+        "action": "先 fetch 再决定 overwrite/fast-forward",
+        "outcome": "success",
+        "type": "发布 / Git"
+      }
+    },
+    {
+      "id": "p17",
+      "kind": "positive",
+      "query": "提交里混了格式化和内容",
+      "expectAction": "分两次提交，归一放最后",
+      "memory": {
+        "intent": "一次提交既有内容改动又有换行归一",
+        "action": "分两次提交，归一放最后",
+        "outcome": "success",
+        "type": "发布 / Git"
+      }
+    },
+    {
+      "id": "p18",
+      "kind": "positive",
+      "query": "写一份对标差距分析",
+      "expectAction": "结论先行再列逐项差距",
+      "memory": {
+        "intent": "记忆插件对标优秀插件差距分析",
+        "action": "结论先行再列逐项差距",
+        "outcome": "success",
+        "type": "文档 / 写作"
+      }
+    },
+    {
+      "id": "p19",
+      "kind": "positive",
+      "query": "计划书要预登记门槛",
+      "expectAction": "先写门槛再实现",
+      "memory": {
+        "intent": "优化计划书预登记验收门槛",
+        "action": "先写门槛再实现",
+        "outcome": "success",
+        "type": "文档 / 写作"
+      }
+    },
+    {
+      "id": "p20",
+      "kind": "positive",
+      "query": "文档里别写会过期的哈希",
+      "expectAction": "写见 git log",
+      "memory": {
+        "intent": "待提交文档不写 HEAD 哈希",
+        "action": "写见 git log",
+        "outcome": "success",
+        "type": "文档 / 写作"
+      }
+    },
+    {
+      "id": "p21",
+      "kind": "positive",
+      "query": "Markdown 表格太宽",
+      "expectAction": "拆表或改列表",
+      "memory": {
+        "intent": "Markdown 表格列太多影响阅读",
+        "action": "拆表或改列表",
+        "outcome": "success",
+        "type": "文档 / 写作"
+      }
+    },
+    {
+      "id": "p22",
+      "kind": "positive",
+      "query": "README 缺少安装与兼容矩阵",
+      "expectAction": "补 INSTALL 与兼容表",
+      "memory": {
+        "intent": "README 缺少安装与兼容矩阵",
+        "action": "补 INSTALL 与兼容表",
+        "outcome": "success",
+        "type": "文档 / 写作"
+      }
+    },
+    {
+      "id": "p23",
+      "kind": "positive",
+      "query": "离线召回评测怎么做",
+      "expectAction": "固定查询集与金标跑 eval-policy",
+      "memory": {
+        "intent": "离线 Hit@5 召回评测",
+        "action": "固定查询集与金标跑 eval-policy",
+        "outcome": "success",
+        "type": "测试 / 评测"
+      }
+    },
+    {
+      "id": "p24",
+      "kind": "positive",
+      "query": "测试夹具非确定性导致误报",
+      "expectAction": "固定种子与串行执行",
+      "memory": {
+        "intent": "夹具非确定性导致误报",
+        "action": "固定种子与串行执行",
+        "outcome": "success",
+        "type": "测试 / 评测"
+      }
+    },
+    {
+      "id": "p25",
+      "kind": "positive",
+      "query": "run_code 120 秒超时中断长测试",
+      "expectAction": "timeoutMs 设 600000",
+      "memory": {
+        "intent": "run_code 默认 120 秒超时中断长测试",
+        "action": "timeoutMs 设 600000",
+        "outcome": "success",
+        "type": "测试 / 评测"
+      }
+    },
+    {
+      "id": "p26",
+      "kind": "positive",
+      "query": "Windows 全绿但 WSL 未跑，能算跨平台吗",
+      "expectAction": "双端各跑全量再结论",
+      "memory": {
+        "intent": "Windows 全绿但 WSL 未跑",
+        "action": "双端各跑全量再结论",
+        "outcome": "success",
+        "type": "测试 / 评测"
+      }
+    },
+    {
+      "id": "p27",
+      "kind": "positive",
+      "query": "检索空结果可能是 glob 写错",
+      "expectAction": "修正检索方式后复跑",
+      "memory": {
+        "intent": "检索空结果可能是 glob 写错",
+        "action": "修正检索方式后复跑",
+        "outcome": "success",
+        "type": "测试 / 评测"
+      }
+    },
+    {
+      "id": "p28",
+      "kind": "positive",
+      "query": "经验库文件太多很慢",
+      "expectAction": "manifest 缓存 + 分片",
+      "memory": {
+        "intent": "exp 目录 15k 文件拖慢读取",
+        "action": "manifest 缓存 + 分片",
+        "outcome": "success",
+        "type": "存储 / 数据"
+      }
+    },
+    {
+      "id": "p29",
+      "kind": "positive",
+      "query": "dsh-engram 与 skepsun 同名插件工具重名",
+      "expectAction": "只装 yhPrime 发布仓版本",
+      "memory": {
+        "intent": "dsh-engram 与 skepsun 同名插件",
+        "action": "只装 yhPrime 发布仓版本",
+        "outcome": "success",
+        "type": "存储 / 数据"
+      }
+    },
+    {
+      "id": "p30",
+      "kind": "positive",
+      "query": "切换 engram 数据根后旧库还在",
+      "expectAction": "moveDataRoot 后再 ensureDefaultTypes",
+      "memory": {
+        "intent": "切换 engram 数据根后旧库还在",
+        "action": "moveDataRoot 后再 ensureDefaultTypes",
+        "outcome": "success",
+        "type": "存储 / 数据"
+      }
+    },
+    {
+      "id": "p31",
+      "kind": "positive",
+      "query": "usage.jsonl 无限增长",
+      "expectAction": "按 maxBytes 轮转 .1",
+      "memory": {
+        "intent": "usage.jsonl 无限增长",
+        "action": "按 maxBytes 轮转 .1",
+        "outcome": "success",
+        "type": "存储 / 数据"
+      }
+    },
+    {
+      "id": "p32",
+      "kind": "positive",
+      "query": "superseded 经验仍在候选",
+      "expectAction": "visibleExperiences 过滤",
+      "memory": {
+        "intent": "superseded 经验仍在候选",
+        "action": "visibleExperiences 过滤",
+        "outcome": "success",
+        "type": "存储 / 数据"
+      }
+    },
+    {
+      "id": "p33",
+      "kind": "positive",
+      "query": "多代理并行写同一工作树",
+      "expectAction": "按互斥写入范围拆任务",
+      "memory": {
+        "intent": "多代理并行写同一工作树",
+        "action": "按互斥写入范围拆任务",
+        "outcome": "success",
+        "type": "协作 / 流程"
+      }
+    },
+    {
+      "id": "p34",
+      "kind": "positive",
+      "query": "定稿点即时提交，一个点一次 commit",
+      "expectAction": "一个定稿点一次 commit",
+      "memory": {
+        "intent": "定稿点即时提交",
+        "action": "一个定稿点一次 commit",
+        "outcome": "success",
+        "type": "协作 / 流程"
+      }
+    },
+    {
+      "id": "p35",
+      "kind": "positive",
+      "query": "项目信息.md 超过 25KB",
+      "expectAction": "只压过期条目并实测字节",
+      "memory": {
+        "intent": "项目信息.md 超过 25KB",
+        "action": "只压过期条目并实测字节",
+        "outcome": "success",
+        "type": "协作 / 流程"
+      }
+    },
+    {
+      "id": "p36",
+      "kind": "positive",
+      "query": "_tmp 中间产物被 git add",
+      "expectAction": "提交前清场并检查 status",
+      "memory": {
+        "intent": "_tmp 中间产物被 git add",
+        "action": "提交前清场并检查 status",
+        "outcome": "success",
+        "type": "协作 / 流程"
+      }
+    },
+    {
+      "id": "p37",
+      "kind": "positive",
+      "query": "改代码前未取得授权",
+      "expectAction": "先澄清再执行",
+      "memory": {
+        "intent": "改代码前未取得授权",
+        "action": "先澄清再执行",
+        "outcome": "success",
+        "type": "协作 / 流程"
+      }
+    },
+    {
+      "id": "p38",
+      "kind": "positive",
+      "query": "Windows 沙箱拒绝写文件",
+      "expectAction": "确认沙箱策略再申请",
+      "memory": {
+        "intent": "DSH workspace-write 拒绝工作区外写入",
+        "action": "确认沙箱策略再申请",
+        "outcome": "success",
+        "type": "环境 / 部署"
+      }
+    },
+    {
+      "id": "p39",
+      "kind": "positive",
+      "query": "npm 全局包装到旧 Node",
+      "expectAction": "用 /opt/node24 的 npm",
+      "memory": {
+        "intent": "npm 全局包装到旧 Node",
+        "action": "用 /opt/node24 的 npm",
+        "outcome": "success",
+        "type": "环境 / 部署"
+      }
+    },
+    {
+      "id": "p40",
+      "kind": "positive",
+      "query": "服务重启后 token 变了",
+      "expectAction": "journalctl 取最新 token",
+      "memory": {
+        "intent": "dsh-web 重启后访问 token 变化",
+        "action": "journalctl 取最新 token",
+        "outcome": "success",
+        "type": "环境 / 部署"
+      }
+    },
+    {
+      "id": "n01",
+      "kind": "negative",
+      "query": "今天天气怎么样"
+    },
+    {
+      "id": "n02",
+      "kind": "negative",
+      "query": "帮我写一首关于春天的诗"
+    },
+    {
+      "id": "n03",
+      "kind": "negative",
+      "query": "推荐一部周末看的电影"
+    },
+    {
+      "id": "n04",
+      "kind": "negative",
+      "query": "把这段英文翻译成中文"
+    },
+    {
+      "id": "n05",
+      "kind": "negative",
+      "query": "路由器怎么设置访客网络"
+    },
+    {
+      "id": "n06",
+      "kind": "negative",
+      "query": "手冲咖啡水温多少合适"
+    },
+    {
+      "id": "n07",
+      "kind": "negative",
+      "query": "跑步后膝盖疼怎么办"
+    },
+    {
+      "id": "n08",
+      "kind": "negative",
+      "query": "今天股票行情怎么样"
+    },
+    {
+      "id": "n09",
+      "kind": "negative",
+      "query": "明天几点开会"
+    },
+    {
+      "id": "n10",
+      "kind": "negative",
+      "query": "给我讲个笑话"
+    }
+  ]
+}

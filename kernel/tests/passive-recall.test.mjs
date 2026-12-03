@@ -1,0 +1,215 @@
+/**
+ * 0.49.0 被动召回测试：候选构建 / 三道阀 / 注入钩子 / 记账 / 提示段预算。
+ * Run: node kernel/tests/passive-recall.test.mjs
+ */
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+import {
+  PASSIVE_KIND,
+  buildPassiveCandidates,
+  createPassiveRecallHook,
+  latestTurnOf,
+  latestUserIntentOf,
+  normalizePassiveMode,
+  renderPassiveMessage,
+  resetPassiveStateForTests,
+} from '../passive-recall.js'
+import { readStore, readUsage, renderHint, upsertExperience, writeStore } from '../store.js'
+
+let passed = 0
+let failed = 0
+
+async function check(name, fn) {
+  try {
+    await fn()
+    passed += 1
+    console.log('  ok   ' + name)
+  } catch (error) {
+    failed += 1
+    console.log('  FAIL ' + name)
+    console.log('       ' + (error && error.message ? error.message : error))
+  }
+}
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-passive-recall-'))
+const store = readStore(dir)
+
+const seed = [
+  { intent: '给研学课件补一页过渡页', action: '克隆相邻页并改文字', outcome: 'success', type: 'PPT / 课件' },
+  { intent: '研学课件史实核校流程', action: '先读史实底稿再落字', outcome: 'success', type: 'PPT / 课件' },
+  { intent: '手工重排课件页码的旧做法', action: '手工重排全部页码', outcome: 'corrected', type: 'PPT / 课件' },
+  { intent: '整份复制课件的过期做法', action: '直接复制整份课件', outcome: 'failed', type: 'PPT / 课件' },
+  { intent: '别的模型专用的课件命令', action: '别的模型专用命令', outcome: 'success', type: 'PPT / 课件' },
+]
+for (const row of seed) upsertExperience(store, row)
+// upsert 只改内存对象；被动召回走 readStore，必须先落盘。
+writeStore(dir, store)
+const seeded = store
+const byIntent = (text) => seeded.experiences.find((row) => row.intent === text)
+const superseded = byIntent('手工重排课件页码的旧做法')
+assert.ok(superseded, 'superseded fixture 必须存在')
+superseded.superseded_by = 'some-newer-id'
+const expired = byIntent('整份复制课件的过期做法')
+assert.ok(expired, 'expired fixture 必须存在')
+expired.valid_to = '2000-01-01T00:00:00.000Z'
+const mismatched = byIntent('别的模型专用的课件命令')
+assert.ok(mismatched, 'mismatch fixture 必须存在')
+mismatched.appliesTo = { models: ['gpt-other'] }
+writeStore(dir, seeded)
+assert.equal(readStore(dir).experiences.length, seed.length)
+
+const deadIds = new Set([superseded.id, expired.id, mismatched.id])
+const baseConfig = { passiveRecall: 'on', passiveRecallMinScore: 0.2, passiveRecallMaxItems: 2, passiveRecallMaxChars: 600, currentModel: 'deepseek-flash' }
+
+function makeSession(id) {
+  const events = []
+  const nodes = []
+  let seq = 0
+  const push = (type, data) => {
+    seq += 1
+    events.push({ seq, type, data })
+    nodes.push(seq)
+  }
+  const session = {
+    id,
+    surface: { nodes },
+    eventAt: (target) => events.find((event) => event.seq === target) || null,
+  }
+  return { session, push }
+}
+
+function fakeTurn(handle, turn, text) {
+  handle.push('turn/start', { turn })
+  handle.push('user/message', { source: { kind: 'user' }, content: [{ type: 'text', text }] })
+}
+
+await check('normalizePassiveMode：只认三档，未知回落 shadow', () => {
+  assert.equal(normalizePassiveMode('off'), 'off')
+  assert.equal(normalizePassiveMode(' ON '), 'on')
+  assert.equal(normalizePassiveMode('shadow'), 'shadow')
+  assert.equal(normalizePassiveMode('bogus'), 'shadow')
+  assert.equal(normalizePassiveMode(undefined), 'shadow')
+})
+
+await check('buildPassiveCandidates：空意图 / 空目录给明确 skipped', () => {
+  assert.equal(buildPassiveCandidates({ dataDir: dir, intent: '', config: baseConfig }).skipped, 'empty')
+  assert.equal(buildPassiveCandidates({ dataDir: '', intent: '给研学课件补一页过渡页', config: baseConfig }).skipped, 'error')
+})
+
+await check('buildPassiveCandidates：作废 / 过期 / 适用性 mismatch 不出现', () => {
+  const built = buildPassiveCandidates({ dataDir: dir, intent: '给研学课件补一页过渡页', config: baseConfig })
+  assert.ok(built.items.length >= 1, '至少召回一条')
+  assert.equal(built.items.every((item) => !deadIds.has(item.id)), true)
+  assert.equal(built.items.length <= 2, true)
+  for (const row of [superseded, expired, mismatched]) {
+    const hit = buildPassiveCandidates({ dataDir: dir, intent: row.intent, config: baseConfig })
+    assert.equal(hit.items.some((item) => item.id === row.id), false, '不应注入 ' + row.intent)
+  }
+})
+
+await check('buildPassiveCandidates：条数上限生效且正文条目不超 maxItems', () => {
+  const built = buildPassiveCandidates({ dataDir: dir, intent: '给研学课件补一页过渡页', config: { ...baseConfig, passiveRecallMaxItems: 1 } })
+  assert.equal(built.items.length, 1)
+})
+
+await check('renderPassiveMessage：带标题、按 maxChars 截断', () => {
+  const built = buildPassiveCandidates({ dataDir: dir, intent: '给研学课件补一页过渡页', config: baseConfig })
+  const text = renderPassiveMessage({ ...built, maxChars: 120 }, baseConfig)
+  assert.ok(text.startsWith('【一痕·经验提醒】'))
+  assert.ok(Array.from(text).length <= 120)
+  assert.ok(text.includes('→'))
+})
+
+await check('latestUserIntentOf / latestTurnOf：跳过自注入与技能目录', () => {
+  const handle = makeSession('sess-scan')
+  handle.push('turn/start', { turn: 2 })
+  handle.push('user/message', { source: { kind: 'user' }, content: [{ type: 'text', text: '真人问题' }] })
+  handle.push('user/message', { source: { kind: PASSIVE_KIND }, content: [{ type: 'text', text: '自注入' }] })
+  handle.push('user/message', { source: { kind: 'engram-skill-catalog' }, content: [{ type: 'text', text: '技能目录' }] })
+  assert.equal(latestUserIntentOf(handle.session), '真人问题')
+  assert.equal(latestTurnOf(handle.session), 2)
+})
+
+await check('钩子 off：不读库、不写账、不追加消息', async () => {
+  resetPassiveStateForTests()
+  const handle = makeSession('sess-off')
+  fakeTurn(handle, 1, '给研学课件补一页过渡页')
+  const decision = { messages: [] }
+  const hook = createPassiveRecallHook({ config: { ...baseConfig, passiveRecall: 'off' }, dataDirOf: () => dir })
+  await hook.listener({ agent: { id: 'sess-off', session: handle.session } }, async () => decision)
+  assert.equal(decision.messages.length, 0)
+  assert.equal(readUsage(dir).filter((row) => row.sessionId === 'sess-off').length, 0)
+})
+
+await check('钩子 shadow：只记账、不追加消息', async () => {
+  resetPassiveStateForTests()
+  const handle = makeSession('sess-shadow')
+  fakeTurn(handle, 1, '给研学课件补一页过渡页')
+  const decision = { messages: [] }
+  const hook = createPassiveRecallHook({ config: { ...baseConfig, passiveRecall: 'shadow' }, dataDirOf: () => dir })
+  await hook.listener({ agent: { id: 'sess-shadow', session: handle.session } }, async () => decision)
+  assert.equal(decision.messages.length, 0)
+  const rows = readUsage(dir).filter((row) => row.sessionId === 'sess-shadow')
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].mode, 'shadow')
+  assert.equal(rows[0].skipped, null)
+  assert.ok(rows[0].ids.length >= 1)
+  assert.equal(rows[0].intent, undefined)
+})
+
+await check('钩子 on：追加一条普通 UserMessage，并防同轮重复', async () => {
+  resetPassiveStateForTests()
+  const handle = makeSession('sess-on')
+  fakeTurn(handle, 1, '给研学课件补一页过渡页')
+  const decision = { messages: [{ id: 'keep-1' }] }
+  const hook = createPassiveRecallHook({ config: { ...baseConfig, passiveRecall: 'on' }, dataDirOf: () => dir })
+  const agent = { id: 'sess-on', session: handle.session }
+  await hook.listener({ agent }, async () => decision)
+  assert.equal(decision.messages.length, 2)
+  const injected = decision.messages[1]
+  assert.equal(injected.role, 'user')
+  assert.equal(injected.source.kind, PASSIVE_KIND)
+  assert.ok(Array.from(injected.content[0].text).length <= 600)
+  const first = readUsage(dir).filter((row) => row.sessionId === 'sess-on')
+  assert.equal(first.length, 1)
+  assert.equal(first[0].skipped, null)
+
+  await hook.listener({ agent }, async () => decision)
+  assert.equal(decision.messages.length, 2)
+  const second = readUsage(dir).filter((row) => row.sessionId === 'sess-on')
+  assert.equal(second.length, 2)
+  assert.equal(second[1].skipped, 'repeat')
+})
+
+await check('钩子 on：同内容换轮次也按指纹去重', async () => {
+  resetPassiveStateForTests()
+  const handle = makeSession('sess-fingerprint')
+  fakeTurn(handle, 1, '给研学课件补一页过渡页')
+  fakeTurn(handle, 2, '给研学课件补一页过渡页')
+  const decision = { messages: [] }
+  const hook = createPassiveRecallHook({ config: { ...baseConfig, passiveRecall: 'on', passiveRecallCooldownTurns: 0 }, dataDirOf: () => dir })
+  const agent = { id: 'sess-fingerprint', session: handle.session }
+  await hook.listener({ agent }, async () => decision)
+  await hook.listener({ agent }, async () => decision)
+  assert.equal(decision.messages.length, 1)
+  const rows = readUsage(dir).filter((row) => row.sessionId === 'sess-fingerprint')
+  assert.equal(rows[1].skipped, 'repeat')
+})
+
+await check('提示段：注入档预算 200，影子档维持 360', () => {
+  const onHint = renderHint({ dataDir: dir, passiveRecall: 'on' }, 1400, { budget: 200 })
+  const shadowHint = renderHint({ dataDir: dir, passiveRecall: 'shadow' }, 1400)
+  assert.ok(onHint.length <= 200, 'onHint=' + onHint.length)
+  assert.ok(shadowHint.length <= 360, 'shadowHint=' + shadowHint.length)
+})
+
+try {
+  fs.rmSync(dir, { recursive: true, force: true })
+} catch {}
+
+console.log('')
+console.log('结果：通过 ' + passed + ' 项，失败 ' + failed + ' 项')
+if (failed > 0) process.exit(1)

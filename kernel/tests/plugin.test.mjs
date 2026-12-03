@@ -83,7 +83,9 @@ await check('apply：带事件上下文时注册自动记录钩子', async () =>
     effect(fn) { fn() },
   }
   await mod.apply(ctx, { dataDir: dir })
-  assert.deepEqual(listeners.map((item) => item.event).sort(), ['agent/pre-step', 'agent/turn-stopping', 'tools/result'])
+  // 0.49.0：技能目录与被动召回都挂 agent/pre-step，事件名唯一集合不变、pre-step 计两次。
+  assert.deepEqual([...new Set(listeners.map((item) => item.event))].sort(), ['agent/pre-step', 'agent/turn-stopping', 'tools/result'])
+  assert.equal(listeners.filter((item) => item.event === 'agent/pre-step').length, 2)
   assert.ok(listeners.every((item) => typeof item.handler === 'function'))
 })
 
