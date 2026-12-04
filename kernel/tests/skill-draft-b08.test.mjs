@@ -13,6 +13,7 @@ import path from 'node:path'
 
 import { buildAutoSkillDraft, confirmSkillDraft, discardSkillDraft, listSkills } from '../skills.js'
 import { buildTools } from '../tools.js'
+import { readUsage } from '../store.js'
 
 let passed = 0
 let failed = 0
@@ -85,6 +86,21 @@ check('exp_record 3 条同族 success → 自动生成 1 条待固化候选', ()
   assert.equal(skills.length, 1)
   assert.equal(skills[0].meta.pendingCommit, true)
   assert.equal(skills[0].meta.derivedFrom.length, 3)
+})
+
+check('候选被跳过时 usage 留痕（reason 可查）', () => {
+  // 样本不足是常态：不留痕。
+  const sparse = newAgent()
+  sparse.call('exp_record', { type: '环境 / 部署', family: '装插件环境', outcome: 'success', intent: '装插件：一条', action: '动作' })
+  assert.equal(readUsage(sparse.dataDir, 300).filter((row) => row && row.event === 'auto-skill-skipped').length, 0, '不足 3 条不该留痕')
+  // 够 3 条但最近 3 条含负回报 → has-negative。
+  const other = newAgent()
+  const neg = { type: '环境 / 部署', family: '装插件环境' }
+  other.call('exp_record', { ...neg, outcome: 'success', intent: '装插件：甲', action: '甲' })
+  other.call('exp_record', { ...neg, outcome: 'success', intent: '装插件：乙', action: '乙' })
+  other.call('exp_record', { ...neg, outcome: 'failed', intent: '装插件：丙', action: '丙' })
+  const negSkips = readUsage(other.dataDir, 300).filter((row) => row && row.event === 'auto-skill-skipped')
+  assert.ok(negSkips.some((row) => row.reason === 'has-negative'), '负回报族要留 has-negative')
 })
 
 check('confirmSkillDraft：确认后 pendingCommit=false，derivedFrom 保留', () => {

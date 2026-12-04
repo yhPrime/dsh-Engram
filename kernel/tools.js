@@ -98,11 +98,21 @@ const TRIAL_MIN_SIMILARITY = 0.18
  * @param {object} experience - 刚落库的经验行
  * @returns {object|null} `{action:'created', slug, pendingCommit:true, derivedFrom}`；不满足或跳过时 null
  */
-function maybeDraftAutoSkill(dataDir, experience) {
+function maybeDraftAutoSkill(dataDir, experience, onSkip = () => {}) {
+  // B-08 审计：每个放弃分支都要带原因留痕，否则「为什么没生成候选」无从排查。
+  const skip = (reason) => {
+    try {
+      onSkip(reason)
+    } catch {
+      // 记账失败不影响主流程。
+    }
+    return null
+  }
   const family = familyKeyOf(experience)
   if (family === '' || family === '未分族') return null
   const store = readStore(dataDir)
   const rows = store.experiences.filter((row) => familyKeyOf(row) === family)
+  // 样本不足是常态，不留痕；够 3 条之后的每个放弃分支才值得解释。
   if (rows.length < 3) return null
   // store 行序不是写入序（分桶文件重写会换序），ts 又是 ISO 字符串，必须真解析后再排；
   // 只按 ts 排会让同一毫秒内连写的几条顺序不定，所以用 findIndex 判「刚写的这条在不在前三」，
@@ -118,16 +128,16 @@ function maybeDraftAutoSkill(dataDir, experience) {
   }
   const ordered = rows.slice().sort((left, right) => tsValue(right) - tsValue(left))
   const position = ordered.findIndex((row) => String(row.id) === String(experience.id))
-  if (position < 0 || position > 2) return null
+  if (position < 0 || position > 2) return skip('not-in-recent-three')
   const recent = ordered.slice(0, 3)
-  if (!recent.every((row) => (Number(row.G) || 0) > 0)) return null
+  if (!recent.every((row) => (Number(row.G) || 0) > 0)) return skip('has-negative')
   const draft = buildAutoSkillDraft(recent)
-  if (draft === null) return null
+  if (draft === null) return skip('draft-rejected')
   const derived = new Set(draft.derivedFrom)
   for (const skill of listSkills(dataDir)) {
-    if (skill.id === draft.id) return null
+    if (skill.id === draft.id) return skip('already-derived')
     const known = skill.meta && Array.isArray(skill.meta.derivedFrom) ? skill.meta.derivedFrom : []
-    if (known.some((id) => derived.has(String(id)))) return null
+    if (known.some((id) => derived.has(String(id)))) return skip('already-derived')
   }
   const created = createSkill(dataDir, draft)
   return { action: 'created', slug: created.slug, pendingCommit: true, derivedFrom: draft.derivedFrom }
@@ -571,9 +581,12 @@ export function buildTools(defineTool, config = {}) {
       }
       // 0.51 B-08：同族连续 3 条成功 → 生成「待固化」候选（只写新目录，不改已有技能）。
       let autoSkill = null
-      if (config.skillAutoDraft !== false && Number(result.experience.G) > 0) {
+      // 负回报也要进来：整族前三条里出现负回报时要在 usage 留 'has-negative'，不能静默跳过。
+      if (config.skillAutoDraft !== false) {
         try {
-          autoSkill = maybeDraftAutoSkill(dataDir, result.experience)
+          autoSkill = maybeDraftAutoSkill(dataDir, result.experience, (reason) => {
+            logUsage(dataDir, { tool: 'exp_record', event: 'auto-skill-skipped', reason }, usageOptions)
+          })
         } catch {
           autoSkill = null
         }
