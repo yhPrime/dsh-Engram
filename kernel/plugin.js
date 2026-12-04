@@ -9,11 +9,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { createTools } from './engine.js'
-import { createAutoRecorder } from './auto-record.js'
-import { ensureDefaultTypes, renderHint } from './store.js'
+import { ensureDefaultTypes, logUsage, renderHint } from './store.js'
 import { ENGINE_CONFIG_DEFAULTS, readSavedEngineConfig, resolveEngramDataDir } from './settings.js'
 import { createSkillCatalogHook } from './skills.js'
-import { createPassiveRecallHook, normalizePassiveMode } from './passive-recall.js'
+import { noteBoot, noteMissing, versionReport } from './version.js'
 
 export const name = 'dsh-engram'
 // Cordis 标准：等 tools / systemPrompt 服务就绪后再 apply。
@@ -28,6 +27,28 @@ function audit(config, line) {
   } catch {
     // 审计失败不影响插件加载。
   }
+}
+
+/**
+ * 可选模块按需加载（0.52 B-14）：缺一个文件只关掉对应功能，工具面照常注册。
+ * 旧版在顶层静态 import，坏一个文件整个插件就是「未运行」（F11）。
+ */
+async function optionalModule(specifier, config, affected) {
+  try {
+    return await import(specifier)
+  } catch (error) {
+    const detail = error && error.message ? error.message : String(error)
+    // 0.52 B-17 ②③：缺件要能被 /health 与设置页看见，而不是只留在审计日志里。
+    noteMissing(String(specifier).replace(/^\.\//, ''), detail)
+    audit(config, `apply: module ${specifier} unavailable (${affected} disabled): ${detail}`)
+    return null
+  }
+}
+
+/** passive-recall 缺失时的兜底：与 normalizePassiveMode 同口径（未知值 → shadow）。 */
+function fallbackPassiveMode(value) {
+  const mode = String(value === undefined || value === null ? '' : value).trim().toLowerCase()
+  return mode === 'on' || mode === 'off' || mode === 'shadow' ? mode : 'shadow'
 }
 
 /**
@@ -50,6 +71,7 @@ export function createConfigView(rawConfig = {}) {
 
 export async function apply(ctx, rawConfig = {}) {
   const config = createConfigView(rawConfig)
+  const startedAt = Date.now()
   let defineTool = (definition) => definition
   // 首次安装 / 换到全新目录：开箱即用的默认主分类。
   // 已有业务类型或经验时 ensureDefaultTypes 自己会跳过，不覆盖用户数据。
@@ -67,25 +89,62 @@ export async function apply(ctx, rawConfig = {}) {
   }
 
   const tools = createTools(config, defineTool)
-  // 自动记录钩子（0.24.1）：回合收尾时把交付过程落成一条经验；**默认关闭**，`autoRecord: true` 才开。
+  // 自动记录钩子（0.24.1 引入 / 0.51 B-06 默认开）：回合收尾时把交付过程落成一条经验；关掉用 `autoRecord: false`。
   const recordTool = tools.find((tool) => tool.name === 'exp_record') || null
   const objectTool = tools.find((tool) => tool.name === 'exp_object') || null
-  const recorder = recordTool === null ? null : createAutoRecorder({ config, record: recordTool, object: objectTool, audit })
+  // 自动记录是可选项：auto-record.js 缺件只关自动记录，exp_* 工具面不受影响。
+  const autoRecordModule = recordTool === null ? null : await optionalModule('./auto-record.js', config, 'auto record')
+  const recorder = recordTool === null || autoRecordModule === null || typeof autoRecordModule.createAutoRecorder !== 'function'
+    ? null
+    : autoRecordModule.createAutoRecorder({ config, record: recordTool, object: objectTool, audit })
   // 单会话技能目录（0.21.1 P1）：pre-step 按可见面判目录在不在，被压缩遮罩就整份补发。
   // 启动自检只探「宿主会话面能力」；真正的运行时探测在钩子里，缺失就降级 + 写审计，绝不抛错。
   const catalogHook = createSkillCatalogHook({
     config,
     dataDirOf: () => resolveEngramDataDir(config),
     audit: (line) => audit(config, line),
+    // 0.51 B-12 ①：目录发布 = 技能进上下文，记一条 usage（event:'skill-shown'）。
+    onShown: (info) => {
+      try {
+        if (info === null || info === undefined || info.dataDir === '') return
+        logUsage(info.dataDir, {
+          tool: 'skill-catalog',
+          event: 'skill-shown',
+          ...(info.sessionId === '' ? {} : { session: info.sessionId }),
+          skills: info.slugs.slice(0, 5),
+          size: info.slugs.length,
+        })
+      } catch {
+        // 记账失败不影响目录发布。
+      }
+    },
   })
   audit(config, `apply: skill catalog ${catalogHook.disabled ? 'disabled (skillCatalog=false)' : 'enabled'}`)
   // 被动召回（0.49.0）：pre-step 自动带 1–2 条相关经验；默认 shadow（只记账不注入）。
-  const passiveHook = createPassiveRecallHook({
-    config,
-    dataDirOf: () => resolveEngramDataDir(config),
-    audit: (line) => audit(config, line),
-  })
-  audit(config, `apply: passive recall mode ${normalizePassiveMode(config.passiveRecall)}`)
+  // 同理：passive-recall.js 缺件只关被动召回，提示段与工具面照常。
+  const passiveModule = await optionalModule('./passive-recall.js', config, 'passive recall')
+  const passiveModeOf = passiveModule && typeof passiveModule.normalizePassiveMode === 'function'
+    ? passiveModule.normalizePassiveMode
+    : fallbackPassiveMode
+  const passiveHook = passiveModule && typeof passiveModule.createPassiveRecallHook === 'function'
+    ? passiveModule.createPassiveRecallHook({
+      config,
+      dataDirOf: () => resolveEngramDataDir(config),
+      audit: (line) => audit(config, line),
+    })
+    : { disabled: true, register: () => null }
+  audit(config, `apply: passive recall mode ${passiveModeOf(config.passiveRecall)}${passiveModule === null ? ' (module unavailable)' : ''}`)
+  // 0.52 B-17 ①②：启动自检只记账、不阻断。三处版本不一致时明确告警（升级半装/手改最常见）。
+  const versions = versionReport()
+  const bootMs = Date.now() - startedAt
+  noteBoot({ tools: tools.map((tool) => tool.name), toolCount: tools.length, passiveMode: passiveModeOf(config.passiveRecall), ms: bootMs })
+  audit(config, `apply: version ${versions.running} running / ${versions.installed} installed / ${versions.host === '' ? 'no host dep' : versions.host} · tools=${tools.length} · boot=${bootMs}ms`)
+  if (versions.consistent !== true) {
+    audit(config, `apply: version mismatch running=${versions.running} installed=${versions.installed} host=${versions.host} (升级可能没生效，重启前先核对已装副本)`)
+  }
+  if (versions.hostMatch === false) {
+    audit(config, `apply: host dependency declares ${versions.host}, installed ${versions.installed}`)
+  }
   // 宿主会话面探测：探不到只记日志（降级为每次命中给全文 + 尾部重取提示），不影响工具面。
   let surfaceProbe = 'unknown'
   try {
@@ -148,7 +207,7 @@ export async function apply(ctx, rawConfig = {}) {
         // 被动召回 on 时注入会额外占预算：提示段压到 200，避免一段经验提醒把固定开销翻倍。
         // 计划书 §5.4 原意是「本轮有注入才压」，但系统提示段渲染早于 pre-step 注入判定，
         // 这里按开关档位恒压；shadow/off 维持原 360。
-        budget: normalizePassiveMode(config.passiveRecall) === 'on' ? 200 : undefined,
+        budget: passiveModeOf(config.passiveRecall) === 'on' ? 200 : undefined,
       }),
     })
     audit(config, 'apply: prompt section registered')

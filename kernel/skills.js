@@ -104,6 +104,99 @@ export function summarizeSignature(text) {
   return line === '' ? '未命名障碍' : line.slice(0, 60)
 }
 
+/**
+ * 0.51 B-09：固化分组键。优先经验族（family）；空族回退到标签（按 rank 顺序取前 2 个）。
+ * @returns {string} 非空分组键（兜底「未分族」）
+ */
+export function familyKeyOf(row) {
+  const family = String((row && row.family) || '').trim()
+  if (family !== '') return family
+  const tags = Array.isArray(row && row.tags)
+    ? row.tags.map((tag) => String(tag || '').trim()).filter((tag) => tag !== '')
+    : []
+  if (tags.length > 0) return tags.slice(0, 2).join(' / ')
+  return '未分族'
+}
+
+/** 组内按 intent 相似度聚簇，返回最大簇（同族不同事不能混成一条技能）。 */
+function clusterByIntent(list, threshold) {
+  const clusters = []
+  const negatives = []
+  for (const row of Array.isArray(list) ? list : []) {
+    // 反例 intent 常写「直接套模板」这类失败路线，和正例词面相似度很低；
+    // 先只让正例按 intent 聚簇，反例稍后按 taskId / 相似度 / 唯一簇归位。
+    if (Number(row.G) < 0) {
+      negatives.push(row)
+      continue
+    }
+    const text = String(row.intent || '')
+    let target = null
+    for (const cluster of clusters) {
+      const similarity = stateSimilarity(abstractState(text), abstractState(String(cluster[0].intent || '')))
+      if (similarity >= threshold) {
+        target = cluster
+        break
+      }
+    }
+    if (target === null) clusters.push([row])
+    else target.push(row)
+  }
+  for (const row of negatives) {
+    let best = null
+    let bestSimilarity = threshold
+    for (const cluster of clusters) {
+      if (row.taskId && cluster.some((item) => item.taskId && item.taskId === row.taskId)) {
+        best = cluster
+        break
+      }
+      for (const item of cluster) {
+        const similarity = stateSimilarity(abstractState(String(row.intent || '')), abstractState(String(item.intent || '')))
+        if (similarity >= bestSimilarity) {
+          bestSimilarity = similarity
+          best = cluster
+        }
+      }
+    }
+    if (best === null && clusters.length === 1) best = clusters[0]
+    if (best === null) clusters.push([row])
+    else best.push(row)
+  }
+  clusters.sort((left, right) => right.length - left.length)
+  return clusters[0] || []
+}
+
+/**
+ * 0.51 B-10：从 intent/action 里取可读的稳定短语。
+ * 去括注、去省略号、去尾部标点；超长按最近的词边界截断，避免写出半句。
+ */
+export function skillPhrase(text, limit = 60) {
+  let out = String(text || '')
+    .replace(/[（(][^）)]*[）)]/g, '')
+    .replace(/[…]|\.{3,}/g, '')
+    .replace(/[\s，,、；;：:。.!！?？|\\/]+$/u, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (out.length > limit) {
+    const head = out.slice(0, limit)
+    const boundary = Math.max(...[' ', '，', ',', '；', ';', '、', '。'].map((mark) => head.lastIndexOf(mark)))
+    out = (boundary >= Math.max(8, Math.floor(limit / 3)) ? head.slice(0, boundary) : head).trim()
+  }
+  return out
+}
+
+const LINT_PLACEHOLDERS = Object.freeze([
+  { name: '省略号', pattern: /…|\.{3}/ },
+  { name: '未留存', pattern: /未留存/ },
+  { name: 'emoji', pattern: /emoji/i },
+])
+
+/** 0.51 B-10：生成正文的占位词检查；命中返回 { hits }，干净返回 null。 */
+export function lintSkillBody(body) {
+  const text = String(body || '')
+  const hits = LINT_PLACEHOLDERS.filter((item) => item.pattern.test(text)).map((item) => item.name)
+  return hits.length === 0 ? null : { hits }
+}
+
 /** 从同族经验归纳出技能草稿：≥minSamples 条、≥2 正 ≥1 负、抽共同词与反例。 */
 export function deriveSkillDraft(candidates, options = {}) {
   const intent = String(options.intent || '').trim()
@@ -114,17 +207,47 @@ export function deriveSkillDraft(candidates, options = {}) {
       if (!rows.some((row) => row.id === evidence.id)) rows.push(evidence)
     }
   }
+  // 0.51 B-09：分组键改用经验族（family），空族回退标签；typeName 只做过滤，不再当分组键。
+  const typeNameFilter = String(options.typeName || '').trim()
+  const scoped = typeNameFilter === '' ? rows : rows.filter((row) => String(row.typeName || '') === typeNameFilter)
   const groups = new Map()
-  for (const row of rows) {
-    const key = String(row.typeName || '未分类')
+  const loose = []
+  for (const row of scoped) {
+    const key = familyKeyOf(row)
+    // 旧行常只有 family 或只有标签：两样都没有的行不单独成组，先挂起，稍后按 intent 归并。
+    if (key === '未分族') {
+      loose.push(row)
+      continue
+    }
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(row)
+  }
+  for (const row of loose) {
+    let bestKey = null
+    let bestSimilarity = 0.5
+    for (const [key, list] of groups) {
+      if (row.taskId && list.some((item) => item.taskId && item.taskId === row.taskId)) {
+        bestKey = key
+        break
+      }
+      const similarity = stateSimilarity(abstractState(String(row.intent || '')), abstractState(String(list[0].intent || '')))
+      if (similarity >= bestSimilarity) {
+        bestSimilarity = similarity
+        bestKey = key
+      }
+    }
+    const key = bestKey === null ? '未分族' : bestKey
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(row)
   }
   let best = null
-  for (const [typeName, list] of groups) {
-    if (best === null || list.length > best.list.length) best = { typeName, list }
+  for (const [family, list] of groups) {
+    if (best === null || list.length > best.list.length) best = { family, list }
   }
   if (best === null || best.list.length < minSamples) return null
+  // 同族 ≠ 同一件事：「改页面」下可能既有加开关也有改布局；组内再按 intent 相似度取最大簇。
+  best = { family: best.family, list: clusterByIntent(best.list, Math.max(0, Number(options.clusterSimilarity) || 0.5)) }
+  if (best.list.length < minSamples) return null
   const positives = best.list.filter((row) => (Number(row.G) || 0) > 0)
   const negatives = best.list.filter((row) => (Number(row.G) || 0) < 0)
   if (positives.length < 2 || negatives.length === 0) return null
@@ -148,24 +271,113 @@ export function deriveSkillDraft(candidates, options = {}) {
   const shared = [...posFreq.entries()].filter(([, count]) => count >= need).map(([token]) => token)
   const avoid = [...negFreq.keys()].filter((token) => !shared.includes(token))
   if (shared.length === 0 && avoid.length === 0) return null
-  const label = options.name || `${best.typeName}：${shared[0] || avoid[0] || '经验'}`
-  const positiveActions = [...new Set(positives.map((row) => String(row.action || '').trim()).filter(Boolean))].slice(0, 3)
-  const negativeActions = [...new Set(negatives.map((row) => String(row.action || '').trim()).filter(Boolean))].slice(0, 3)
-  const procedure = positiveActions.length > 0
-    ? positiveActions.map((action) => `- 优先：${action.slice(0, 80)}`).join('\n')
-    : '- （按经验做法执行）'
-  const avoidLines = negativeActions.length > 0
-    ? negativeActions.map((action) => `- 避免：${action.slice(0, 80)}`).join('\n')
-    : '- （暂无明确反例）'
+  const label = options.name || `${best.family}：${shared[0] || avoid[0] || '经验'}`
+  // 0.51 B-10：正文只收稳定短语，按 hits、最近 ts 排序；正例 3–5、反例 1–3。
+  const byHitsThenRecent = (left, right) => (Number(right.hits) || 0) - (Number(left.hits) || 0)
+    || String(right.ts || '').localeCompare(String(left.ts || ''))
+  const positiveActions = [...new Set(positives.slice().sort(byHitsThenRecent).map((row) => skillPhrase(row.action)).filter(Boolean))].slice(0, 5)
+  const negativeRows = negatives.slice().sort(byHitsThenRecent).slice(0, 3)
+  const scenes = [...new Set(best.list.map((row) => skillPhrase(row.intent)).filter(Boolean))]
+  if (scenes.length === 0 && intent !== '') scenes.push(skillPhrase(intent))
+  const sections = [
+    '## 适用场景',
+    ...(scenes.length > 0 ? scenes.slice(0, 5).map((text) => `- ${text}`) : ['- （未采集到具体场景）']),
+    '',
+    '## 步骤',
+    ...(positiveActions.length > 0 ? positiveActions.map((action) => `- 优先：${action}`) : ['- （按经验做法执行）']),
+    '',
+    '## 坑',
+    ...(negativeRows.length > 0
+      ? negativeRows.map((row) => {
+        const action = skillPhrase(row.action)
+        const obstacles = Array.isArray(row.obstacles)
+          ? row.obstacles.map((name) => skillPhrase(name, 24)).filter(Boolean).slice(0, 3)
+          : []
+        return `- 避免：${action || '这条失败做法'}${obstacles.length > 0 ? `（障碍：${obstacles.join('、')}）` : ''}`
+      })
+      : ['- （暂无明确反例）']),
+  ]
   return {
     slug: slugify(label),
     name: label.slice(0, 48),
     description: (intent || label).slice(0, 120),
-    typeName: best.typeName,
+    // typeName 只做过滤：技能落账时取簇内出现最多的那个类型，保留旧字段语义。
+    typeName: (() => {
+      const counts = new Map()
+      for (const row of best.list) {
+        const key = String(row.typeName || '')
+        if (key !== '') counts.set(key, (counts.get(key) || 0) + 1)
+      }
+      return [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] || typeNameFilter
+    })(),
     context: Array.isArray(options.context) ? options.context : [],
     triggers: [...shared, ...avoid].slice(0, 8),
     derivedFrom: best.list.map((row) => row.id),
-    body: `# 何时用\n${intent || label}\n\n## 做法\n${procedure}\n\n## 避免\n${avoidLines}\n\n## 常见例外\n`,
+    // 0.51 B-10：模板版本随技能落账，旧技能不自动重写。
+    templateVersion: 'b10-1',
+    body: `${sections.join('\n')}\n`,
+  }
+}
+
+/**
+ * 0.51 B-08：同族连续 3 条成功 → 自动沉淀候选（只落盘、不提交）。
+ *
+ * 与 deriveSkillDraft 的分工：那条是显式 exp_consolidate 的沉淀路径（可直接提交），
+ * 这条是 exp_record 之后的自动触发，产出 pendingCommit:true 的候选，等人在技能页确认。
+ * 因此这里只用安全的信息（来源 intent/action 短语 + 一条占位提醒），绝不自动改写已有技能。
+ *
+ * @param {object[]} rows - 同族经验（store 行），至少 3 条且全为 G>0
+ * @param {object} [options] - `{context}` 追加到技能上下文
+ * @returns {object|null} 候选草稿；条件不满足或正文不过占位词检查时返回 null
+ */
+export function buildAutoSkillDraft(rows, options = {}) {
+  const list = (Array.isArray(rows) ? rows : [])
+    .filter((row) => row !== null && typeof row === 'object' && String(row.id || '') !== '' && (Number(row.G) || 0) > 0)
+  if (list.length < 3) return null
+  const family = familyKeyOf(list[0])
+  if (family === '未分族') return null
+  const tsValueOf = (row) => {
+    const raw = row && row.ts
+    const asNumber = Number(raw)
+    if (String(raw === undefined || raw === null ? '' : raw).trim() !== '' && Number.isFinite(asNumber)) return asNumber
+    const parsed = Date.parse(String(raw === undefined || raw === null ? '' : raw))
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  const ordered = list.slice().sort((left, right) => tsValueOf(right) - tsValueOf(left))
+  const scenes = [...new Set(ordered.map((row) => skillPhrase(row.intent)).filter((text) => text !== ''))].slice(0, 5)
+  const actions = [...new Set(ordered.map((row) => skillPhrase(row.action)).filter((text) => text !== ''))].slice(0, 5)
+  if (actions.length === 0) return null
+  const sections = [
+    '## 适用场景',
+    ...(scenes.length > 0 ? scenes.map((text) => '- ' + text) : ['- （自动沉淀候选：来源未给出可复用的场景短语）']),
+    '',
+    '## 步骤',
+    ...actions.map((action) => '- ' + action),
+    '',
+    '## 坑',
+    '- 这 3 条来源都是成功记录；确认前请补一条真实反例（来自失败记录或已知风险）。',
+  ]
+  const body = sections.join('\n') + '\n'
+  if (lintSkillBody(body) !== null) return null
+  const typeCounts = new Map()
+  for (const row of ordered) {
+    const key = String(row.typeName || '')
+    if (key !== '') typeCounts.set(key, (typeCounts.get(key) || 0) + 1)
+  }
+  const typeName = [...typeCounts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] || ''
+  const label = family + '：' + actions[0]
+  const description = String(scenes[0] || family).slice(0, 120)
+  return {
+    id: slugify(label),
+    name: label.slice(0, 48),
+    description,
+    typeName,
+    context: Array.isArray(options.context) ? options.context : [],
+    triggers: [family],
+    derivedFrom: ordered.map((row) => String(row.id)).slice(0, 3),
+    templateVersion: 'b10-1',
+    pendingCommit: true,
+    body,
   }
 }
 
@@ -205,6 +417,37 @@ export function skillGroupsOf(skills) {
     groups: [...groups.entries()].map(([name, items]) => ({ name, skills: items })),
     ungrouped,
   }
+}
+
+/**
+ * 0.51 B-11：技能来源三分口径。`draft` = 自动沉淀待确认候选（pendingCommit）；
+ * `derived` = 由经验沉淀出来（derivedFrom 非空）；`import` = 外部导入包（只有 SKILL.md）。
+ * 旧技能没有这两个字段，一律算导入——「共 N 个技能」里的大多数本来就不该算沉淀。
+ */
+export function skillSourceOf(skill) {
+  const meta = (skill && skill.meta) || {}
+  if (meta.pendingCommit === true) return 'draft'
+  return Array.isArray(meta.derivedFrom) && meta.derivedFrom.length > 0 ? 'derived' : 'import'
+}
+
+/** 计数口径：derived + imported + drafts === total；提示段与技能页共用同一份数。 */
+export function countSkillSources(list) {
+  const rows = Array.isArray(list) ? list : []
+  const counts = { derived: 0, imported: 0, drafts: 0, total: rows.length }
+  for (const skill of rows) {
+    const source = skillSourceOf(skill)
+    if (source === 'draft') counts.drafts += 1
+    else if (source === 'derived') counts.derived += 1
+    else counts.imported += 1
+  }
+  return counts
+}
+
+/** catalog：四项口径（derived/imported/drafts/groups）+ 总数，提示段与技能页统一取它。 */
+export function skillCatalogOf(list) {
+  const rows = Array.isArray(list) ? list : []
+  const counts = countSkillSources(rows)
+  return { ...counts, groups: skillGroupsOf(rows).groups.length }
 }
 
 /** 提交 skills/ 路径；失败返回 false（写入仍然保留，调用方记 pendingCommit）。 */
@@ -309,6 +552,41 @@ function persistSkill(dataDir, dir, draft, meta, message) {
   return committed
 }
 
+/**
+ * 0.51 B-08：确认一条待固化候选——清 pendingCommit 并把候选正文/账本提交。
+ * 已确认过的返回 already（不重复写盘）；缺 derivedFrom 的返回 not-draft。
+ * @param {string} dataDir - `.exp` 目录
+ * @param {string} slug - 技能 slug
+ */
+export function confirmSkillDraft(dataDir, slug) {
+  const skill = readSkillBySlug(dataDir, slug)
+  if (skill === null) throw new Error('没有这个技能：' + slug)
+  if (skill.meta.pendingCommit !== true) return { action: 'already', slug }
+  const derivedFrom = Array.isArray(skill.meta.derivedFrom)
+    ? skill.meta.derivedFrom.filter((id) => typeof id === 'string' && id.trim() !== '')
+    : []
+  if (derivedFrom.length === 0) return { action: 'not-draft', slug }
+  const out = updateSkillMeta(dataDir, slug, {})
+  return { action: 'confirmed', slug, derivedFrom, commit: out.commit === true }
+}
+
+/**
+ * 0.51 B-08：丢弃一条待固化候选——删掉整个技能目录并提交删除。
+ * 只处理 pendingCommit:true 的候选；已确认的技能不会被误删。
+ * @param {string} dataDir - `.exp` 目录
+ * @param {string} slug - 技能 slug
+ */
+export function discardSkillDraft(dataDir, slug) {
+  const skill = readSkillBySlug(dataDir, slug)
+  if (skill === null) throw new Error('没有这个技能：' + slug)
+  if (skill.meta.pendingCommit !== true) return { action: 'not-draft', slug }
+  if (pathIsLink(skill.dir)) throw new Error('拒绝删除符号链接：' + slug)
+  fs.rmSync(skill.dir, { recursive: true, force: true })
+  const commit = commitSkills(dataDir, 'skill: ' + (skill.id || slug) + ' — 丢弃待固化候选')
+  clearSkillsHintCache(dataDir)
+  return { action: 'discarded', slug, commit: commit === true }
+}
+
 function createSkillUnlocked(dataDir, draft) {
   const id = assertSafeRelPath(draft.id || draft.slug || slugify(draft.name))
   const dir = skillDirOf(dataDir, id)
@@ -333,12 +611,29 @@ function createSkillUnlocked(dataDir, draft) {
   if (Array.isArray(draft.derivedFrom)) {
     meta.derivedFrom = [...new Set([...meta.derivedFrom, ...draft.derivedFrom.map(String)])].slice(0, 50)
   }
+  // 0.51 B-10：模板版本随账本落定，旧技能不因新模板自动重写。
+  if (typeof draft.templateVersion === 'string' && draft.templateVersion.trim() !== '') {
+    meta.templateVersion = draft.templateVersion.trim().slice(0, 24)
+  }
   const body = typeof draft.body === 'string' && draft.body.trim() !== ''
     ? (existing !== null ? mergeSkillBodies(existing.body, draft.body) : draft.body.trim())
     : (existing !== null ? existing.body : defaultBody(draft))
   const message = action === 'created'
     ? `skill: ${id} — 创建（源自 ${meta.derivedFrom.length} 条经验）`
     : `skill: ${id} — 更新定义`
+  // 0.51 B-08：自动沉淀候选只落盘、不提交——确认（confirmSkillDraft）才 commit，
+  // 丢弃（discardSkillDraft）直接删目录；两条路径都不改写已有技能。
+  if (draft.pendingCommit === true && action === 'created') {
+    meta.pendingCommit = true
+    if (Array.isArray(draft.derivedFrom)) meta.derivedFrom = draft.derivedFrom.map(String).slice(0, 50)
+    writeSkill(dir, {
+      name: draft.name || id,
+      description: draft.description || '',
+      body,
+    }, meta)
+    clearSkillsHintCache(dataDir)
+    return { action, slug: id, id, dir, commit: false, pendingCommit: true }
+  }
   const committed = persistSkill(dataDir, dir, {
     name: draft.name || (existing !== null ? existing.name : id),
     description: draft.description || (existing !== null ? existing.description : ''),
@@ -735,6 +1030,48 @@ function applySkillOutcomeUnlocked(dataDir, slug, result, options = {}) {
   const committed = persistSkill(dataDir, dir, { name: skill.name, description: skill.description, body: skill.body }, skill.meta, `skill: ${slug} — 用后反馈 ${result}`)
   const warning = skillWarningFor(skill, options.intent)
   return { action: 'feedback', slug, result, confident: highConfidence(skill.meta), commit: committed, ...(warning ? { warning } : {}) }
+}
+/**
+ * 弱信号：回合 success 且有技能在上下文 → 记一次「推断使用」（0.51 B-12）。
+ *
+ * 只累加 `confidence.inferredUses`（与真实回执 helped/hurt **分开统计**），绝不改 uses——
+ * `uses === helped + hurt` 是技能账本的硬不变量（validateSkill 会校验）。只合并 confidence
+ * 两个键、其余账本字段原样保留；一次调用只提交一次 git，避免每轮写盘把仓库刷满。
+ */
+export function recordInferredSkillUses(dataDir, slugs, options = {}) {
+  void options
+  const list = Array.isArray(slugs)
+    ? [...new Set(slugs.map((slug) => String(slug || '').trim()).filter((slug) => slug !== ''))]
+    : []
+  if (list.length === 0) return { slugs: [], commit: false, recorded: 0 }
+  const now = new Date().toISOString()
+  const recorded = []
+  for (const slug of list) {
+    let skill = null
+    try {
+      skill = readSkillBySlug(dataDir, slug)
+    } catch {
+      skill = null
+    }
+    if (skill === null) continue
+    const metaPath = path.join(skill.dir, META_FILENAME)
+    const raw = readJsonFile(metaPath)
+    if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) continue
+    const confidence = raw.confidence !== null && typeof raw.confidence === 'object' ? { ...raw.confidence } : {}
+    confidence.inferredUses = (Number(confidence.inferredUses) || 0) + 1
+    confidence.lastInferredAt = now
+    writeJsonFile(metaPath, { ...raw, confidence })
+    recorded.push(slug)
+  }
+  if (recorded.length === 0) return { slugs: [], commit: false, recorded: 0 }
+  let commit = false
+  try {
+    commit = commitSkills(dataDir, 'skill: 推断使用 ' + recorded.length + ' 个技能') === true
+  } catch {
+    commit = false
+  }
+  clearSkillsHintCache(dataDir)
+  return { slugs: recorded, commit, recorded: recorded.length }
 }
 
 /** 用后结果（带锁）。 */
@@ -1363,6 +1700,17 @@ export function createSkillCatalogHook(options = {}) {
         update: history.published === true,
       })
       if (Number.isSafeInteger(session && session.seq)) state.lastCatalogSeq = session.seq
+      // 0.51 B-12 ①：目录真发出去才算「技能进上下文」，由宿主侧记账（skills.js 不引 store，避免环）。
+      if (typeof options.onShown === 'function') {
+        try {
+          const slugs = snapshot.entries
+            .map((entry) => String(entry.name || '').replace(/^engram:/, ''))
+            .filter((slug) => slug !== '')
+          options.onShown({ dataDir, sessionId, entries: snapshot.entries, slugs })
+        } catch {
+          // 记账失败不影响目录发布。
+        }
+      }
       return {
         ...decision,
         messages: existingIndex >= 0

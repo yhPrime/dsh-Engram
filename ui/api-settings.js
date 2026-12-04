@@ -7,12 +7,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { defaultDataDir, moveDataRoot, readEngineConfig, readGitConfig, readRuntimeEnv, readUiConfig, resolveEngramDataDir, setCurrentRoot, storageRootFor, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
+import { gitCredentialStatus, migratePlaintextToken, publicGitConfig } from '../kernel/git-auth.js'
 import { ensureDefaultTypes } from '../kernel/store.js'
 import { gitInit, gitPull, gitPush, gitStatus } from '../kernel/git-sync.js'
 import { findSessionFile, probeSessions, saveTurnAsExperience } from '../kernel/chat-save.js'
 import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { json, fail, readBody, readOf, metaOf, pluginVersion, resetSourceCache, describeDirectoryPicker, pickDirectory } from './api-core.js'
+import { bootInfoOf, versionReport } from '../kernel/version.js'
+import { approveCredential, credentialHelperOf, resolveToken, sealToken } from '../kernel/git-credential.js'
 import { copyToClipboard, openExternal } from './platform.mjs'
 
 /** 设置页可编辑项（全部都在这里，未知键不落盘）。 */
@@ -22,7 +25,11 @@ export const SETTINGS_SPEC = {
     { key: 'hintMode', label: '提示段样式', type: 'enum', values: ['slim', 'full'], labels: { slim: '瘦身（默认，约 150 字符）', full: '完整（含类型/技能目录）' }, tip: '瘦身档只写「该不该记 + 怎么用 + 条数 + 前几个技能」；完整档会列全部类型与技能，每轮固定开销约 1,300 字符。' },
     { key: 'hintSkills', label: '提示段列技能', type: 'boolean', tip: '瘦身档里是否列技能名（按顺序最多 8 个）；关掉后技能只在 exp_recall 命中时出现。' },
     { key: 'recallLimitDefault', label: '召回默认条数', type: 'number', hint: '默认 3', tip: 'exp_recall 不传 limit 时返回几条候选。显式传 limit 时按传的来（上限 8）。' },
-    { key: 'autoRecord', label: '自动记录回合', type: 'boolean', default: false, hint: '默认关', tip: '默认关闭。打开后每个回合收尾时，把这一轮的交付动作自动记成一条经验（note 里带工具序列与产物）；每轮都记会攒下大量没人回看的行。纯问答、寒暄、以及本回合已经手动 exp_record 的不会重复记；关着就完全依赖模型手动记录。' },
+    { key: 'autoRecord', label: '自动记录回合', type: 'boolean', default: true, hint: '默认开', tip: '0.51 起默认开启：每个回合收尾时，把这一轮的交付动作自动记成一条经验（note 里带工具序列与产物）。带三道闸——① 本回合至少有一次交付动作（写/改/跑/导出/安装/发布），纯问答与只读不记；② 同会话 intent 相似度 ≥ 阈值（默认 0.9）视为重复，只把旧经验 hits+1、不新增；③ 每会话最多 30 条（可改）。关掉后完全静默，不读会话也不写库。' },
+    { key: 'autoRecordDedupeSimilarity', label: '自动记录查重阈值', type: 'number', group: '自动记录', hint: '0~1，默认 0.9', tip: '同会话内新意图与已有记录的意图相似度（去空白标点后按字符二元组 Jaccard）达到这个值，就视为同一件事：只把旧条 hits+1，不再新增。调低更容易合并（库更干净但可能误并），调高更严格。' },
+    { key: 'autoRecordSessionCap', label: '自动记录每会话上限', type: 'number', group: '自动记录', hint: '默认 30 条', tip: '单个会话最多自动落多少条经验；到顶后本会话不再新增（手动 exp_record 不受影响）。调大能让长会话继续沉淀，调小防止跑飞的会话把库冲成日志。' },
+    { key: 'skillAutoDraft', label: '自动沉淀候选', type: 'boolean', default: true, hint: '默认开', tip: '打开后，exp_record 写入同族连续 3 条成功经验、且没有对应技能时，自动在 skills/ 下生成一条「待固化」候选（pendingCommit:true），并在技能页显示确认/丢弃按钮；确认前不提交、不参与召回，也不会改写已有技能。置 false 即整体回滚。' },
+    { key: 'skillUsageInference', label: '推断技能使用', type: 'boolean', default: true, hint: '默认开', tip: '打开后，回合成功（自动判为 success）且本会话上下文里有技能时，给这些技能各记一次「推断使用」（inferredUses），只进统计、与真实回执分开，不改 uses/helped/hurt；真实使用仍靠 exp_feedback 回填。置 false 即回滚。' },
     // 0.49.0 被动召回：模型不主动 exp_recall 时，也能在每轮开头看到 1–2 条相关经验。
     { key: 'passiveRecall', label: '被动召回', type: 'enum', values: ['off', 'shadow', 'on'], labels: { off: '关', shadow: '影子（只记账，不注入）', on: '生效（注入提醒）' }, hint: '默认 on', tip: 'on：真正把 1–2 条经验作为一条用户消息插到本轮输入前；shadow：每轮照常检索并写 usage 判据，但不改消息（想先验证准确率时用）；off：完全不读库。' },
     { key: 'passiveRecallMaxItems', label: '被动召回条数', type: 'number', group: '被动召回', hint: '默认 2，范围 1–5', tip: '每轮最多注入几条经验；默认 2。条数越多越容易混进无关经验，先别调高。' },
@@ -66,10 +73,9 @@ export const SETTINGS_SPEC = {
     { key: 'graphDust', label: '浮尘数量', type: 'number', hint: '0~240', tip: '背景里漂浮的尘埃粒子数量（0~240）；太吃性能就调低。' },
   ],
   git: [
-    { key: 'repoUrl', label: '远端仓库', type: 'string', hint: 'https://… 或 git@host:path 或本机绝对路径', tip: '经验库会以这个仓库为备份目标。https 推公开/私有仓库都行；地址里不要写账号密码，token 填在下面。' },
+    { key: 'repoUrl', label: '远端仓库', type: 'string', hint: 'https://… 或 git@host:path 或本机绝对路径', tip: '经验库会以这个仓库为备份目标。https 推公开/私有仓库都行；地址里不要写账号密码——token 只放系统凭据管理器，插件不往设置文件里存。' },
     { key: 'branch', label: '分支', type: 'string', hint: '默认 main', tip: '推送到哪个分支；不存在会自动建。' },
     { key: 'pushStrategy', label: '推送策略', type: 'enum', values: ['ask', 'overwrite', 'fast-forward'], labels: { ask: '检测到远端有新提交时问我（默认）', overwrite: '直接本地覆盖云端', 'fast-forward': '只允许快进' }, tip: '本地覆盖云端：远端有本机没有的提交时直接用本机强推（覆盖前会把旧远端 HEAD 存到本地的 refs/engram/overwritten/*，还能捞回来）。只允许快进：分叉就报错、交回人处理。经验库是本机资产、云端只是备份，所以默认本地赢。' },
-    { key: 'token', label: '访问 token（可选）', type: 'string', hint: '设备登录成功后自动填；也可手动贴 PAT', tip: '优先用上面的「用 GitHub 登录」（设备码，免 token）。这里只作后备：手动贴 GitHub PAT（classic 勾 repo），或设备登录后自动写入。它只存在本机 ~/.dsh/engram/settings.json，推送时走 http.extraHeader，错误信息里打码。' },
     { key: 'authorName', label: '提交作者名', type: 'string', hint: '留空用全局 git 身份', tip: '写进 commit 的作者名；留空就用你机器上的 git 全局配置。' },
     { key: 'authorEmail', label: '提交作者邮箱', type: 'string', hint: '留空用全局 git 身份', tip: '写进 commit 的邮箱；留空用全局 git 配置。' },
     { key: 'autoBackupMinutes', label: '自动备份间隔（分钟）', type: 'number', hint: '0 = 关闭；最小 15', tip: '开启后插件会按这个间隔自动 commit + push（没有改动就跳过）。0 表示只手动推送；最小 15 分钟，避免频繁推。' },
@@ -103,6 +109,9 @@ export function buildSettings(source) {
   const read = readOf(source)
   const extra = source && typeof source.settings === 'function' ? source.settings() : {}
   const storage = read.storage !== null && typeof read.storage === 'object' ? read.storage : null
+  // 0.52 B-17 ④：设置页要看得到「运行中 / 已装 / 数据目录 / 缺件」，不能只有页面顶部一个版本号。
+  const versions = versionReport()
+  const boot = bootInfoOf()
   return {
     source: metaOf(source),
     dataDir: String(read.dataDir || ''),
@@ -113,7 +122,37 @@ export function buildSettings(source) {
     ...(storage !== null ? { storage } : {}),
     currentRoot: String(extra.currentRoot || ''),
     version: pluginVersion(),
+    gitAuth: gitCredentialStatus(),
+    runtime: {
+      versions,
+      tools: boot.tools,
+      passiveMode: boot.passiveMode,
+      bootMs: boot.ms,
+      missing: boot.missing,
+    },
   }
+}
+
+/** 0.52 B-15：token 只进系统凭据管理器；没配 helper 时才用 DPAPI 密文；两者都不可用才退回明文（设置页会明示）。 */
+async function storeGithubToken(token) {
+  const value = String(token || '').trim()
+  if (value === '') return 'none'
+  const repoUrl = String(readGitConfig().repoUrl || '').trim() || 'https://github.com'
+  const helper = await credentialHelperOf()
+  if (String(helper || '').trim() !== '') {
+    const approved = await approveCredential(repoUrl, value)
+    if (approved.ok === true) {
+      writeGitConfig({ token: '', tokenEnc: '' })
+      return 'system'
+    }
+  }
+  const sealed = await sealToken(value)
+  if (typeof sealed === 'string' && sealed !== '') {
+    writeGitConfig({ token: '', tokenEnc: sealed })
+    return 'encrypted'
+  }
+  writeGitConfig({ token: value, tokenEnc: '' })
+  return 'plaintext'
 }
 
 export async function handlePickDirectory(ctx) {
@@ -157,11 +196,14 @@ export async function handleSettings(ctx) {
     if (body && body.config !== undefined) writeEngineConfig(sanitizeSettings(body.config, SETTINGS_SPEC.config))
     if (body && body.ui !== undefined) writeUiConfig(sanitizeSettings(body.ui, SETTINGS_SPEC.ui))
     if (body && body.git !== undefined) writeGitConfig(sanitizeSettings(body.git, SETTINGS_SPEC.git))
+    // 0.52 B-15：保存设置时顺手把历史明文 token 迁到系统凭据管理器（没有明文就什么都不做）。
+    const credential = await migratePlaintextToken()
+    if (credential.migrated && credential.storage === 'removed') return json(res, 200, { ok: true, data: { action: 'saved', credential } })
     resetSourceCache()
     return json(res, 200, { ok: true, data: { action: 'saved' } })
   }
   if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET/POST')
-  return json(res, 200, { ok: true, data: { ...buildSettings(active), config: readEngineConfig(), ui: readUiConfig(), git: readGitConfig(), runtime: readRuntimeEnv(), spec: SETTINGS_SPEC } })
+  return json(res, 200, { ok: true, data: { ...buildSettings(active), config: readEngineConfig(), ui: readUiConfig(), git: publicGitConfig(), runtime: readRuntimeEnv(), spec: SETTINGS_SPEC } })
 }
 
 export async function handleSync(ctx) {
@@ -284,7 +326,7 @@ export async function handleGithub(ctx) {
     }
     if (deviceSession !== null) deviceSession.nextPollAt = Date.now() + deviceSession.interval * 1000
     if (polled.status === 'authorized') {
-      writeGitConfig({ token: polled.token })
+      await storeGithubToken(polled.token)
       deviceSession = null
       let user = null
       try {
@@ -306,11 +348,11 @@ export async function handleGithub(ctx) {
     deviceSession = null
     return json(res, 200, { ok: true, data: { status: 'cancelled' } })
   }
-  // 允许临时传 token（第一次登录），传了就顺手存下来，后面不用再贴。
+  // 允许临时传 token（第一次登录），传了就交给系统凭据管理器，后面不用再贴。
   const provided = String((body && body.token) || '').trim()
-  if (provided !== '') writeGitConfig({ token: provided })
+  if (provided !== '') await storeGithubToken(provided)
   const git = readGitConfig()
-  const token = provided !== '' ? provided : git.token
+  const token = provided !== '' ? provided : (await resolveToken(git.repoUrl || 'https://github.com', { token: git.token, tokenEnc: git.tokenEnc })).token
   if (!['login', 'repos', 'create', 'select'].includes(action)) return fail(res, 400, 'bad-action', `未知动作：${action}`)
   const dataDir = String((active.read && active.read().dataDir) || '').trim() || resolveEngramDataDir()
   if (action === 'login') {

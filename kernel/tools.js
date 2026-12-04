@@ -49,7 +49,7 @@ import { rankByTags } from './tag-rank.js'
 import { extractQueryTags, ensureTagOverrides } from './tag-registry.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
-import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
+import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildAutoSkillDraft, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, familyKeyOf, lintSkillBody, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_VISIBLE_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, updateTagFacet, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated } from './shard-store.js'
@@ -86,6 +86,52 @@ import { CONSOLIDATE_TOOL, FAMILY_TOOL, FEEDBACK_TOOL, OBJECT_TOOL, RECALL_TOOL,
 const OUTPUT_SCHEMA = { type: 'object', additionalProperties: true }
 // 试用技能的门槛：略高于正式匹配下限，避免把不相关技能当试用塞给模型
 const TRIAL_MIN_SIMILARITY = 0.18
+
+/**
+ * 0.51 B-08：exp_record 之后的自动沉淀触发（同族连续 3 条成功且没有对应技能时，建待固化候选）。
+ *
+ * 只看「最近 3 条」：同族行按 ts 稳定降序排（同毫秒时后写的行在前），要求第一条就是刚落库的这条，
+ * 且这 3 条 G>0。已有技能的 derivedFrom 与这 3 条有交集、或同名 slug 已存在时跳过——
+ * 这里绝不改写已有技能，只新建 pendingCommit:true 的候选。
+ *
+ * @param {string} dataDir - `.exp` 目录
+ * @param {object} experience - 刚落库的经验行
+ * @returns {object|null} `{action:'created', slug, pendingCommit:true, derivedFrom}`；不满足或跳过时 null
+ */
+function maybeDraftAutoSkill(dataDir, experience) {
+  const family = familyKeyOf(experience)
+  if (family === '' || family === '未分族') return null
+  const store = readStore(dataDir)
+  const rows = store.experiences.filter((row) => familyKeyOf(row) === family)
+  if (rows.length < 3) return null
+  // store 行序不是写入序（分桶文件重写会换序），ts 又是 ISO 字符串，必须真解析后再排；
+  // 只按 ts 排会让同一毫秒内连写的几条顺序不定，所以用 findIndex 判「刚写的这条在不在前三」，
+  // 不要求它恰好排第一。
+  const tsValue = (row) => {
+    const raw = row && row.ts
+    const text = String(raw === undefined || raw === null ? '' : raw).trim()
+    if (text === '') return 0
+    const asNumber = Number(text)
+    if (Number.isFinite(asNumber)) return asNumber
+    const parsed = Date.parse(text)
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  const ordered = rows.slice().sort((left, right) => tsValue(right) - tsValue(left))
+  const position = ordered.findIndex((row) => String(row.id) === String(experience.id))
+  if (position < 0 || position > 2) return null
+  const recent = ordered.slice(0, 3)
+  if (!recent.every((row) => (Number(row.G) || 0) > 0)) return null
+  const draft = buildAutoSkillDraft(recent)
+  if (draft === null) return null
+  const derived = new Set(draft.derivedFrom)
+  for (const skill of listSkills(dataDir)) {
+    if (skill.id === draft.id) return null
+    const known = skill.meta && Array.isArray(skill.meta.derivedFrom) ? skill.meta.derivedFrom : []
+    if (known.some((id) => derived.has(String(id)))) return null
+  }
+  const created = createSkill(dataDir, draft)
+  return { action: 'created', slug: created.slug, pendingCommit: true, derivedFrom: draft.derivedFrom }
+}
 
 /**
  * @param {Function} defineTool - `@deepseek-ai/dsh-tools` 的 defineTool
@@ -292,6 +338,9 @@ export function buildTools(defineTool, config = {}) {
         intent: args.intent,
         action: args.action,
         outcome: args.outcome,
+        // 0.51 B-07：自动判的 outcome 带来源标记；obstacles 是失败工具名（固化时写「坑」）。
+        outcomeSource: args.outcomeSource,
+        obstacles: args.obstacles,
         // 用上面算好的 sessionId：binding 为 null 时退回「最近写入会话」，
         // 否则 tool/call 尚未落盘（宿主约 5s 才刷盘）会让本行 sessionId=undefined。
         sessionId,
@@ -520,6 +569,15 @@ export function buildTools(defineTool, config = {}) {
           if (typeof warning === 'string') skillWarning = warning
         }
       }
+      // 0.51 B-08：同族连续 3 条成功 → 生成「待固化」候选（只写新目录，不改已有技能）。
+      let autoSkill = null
+      if (config.skillAutoDraft !== false && Number(result.experience.G) > 0) {
+        try {
+          autoSkill = maybeDraftAutoSkill(dataDir, result.experience)
+        } catch {
+          autoSkill = null
+        }
+      }
       const typeInfo = result.type || {}
       const sanitized = result.sanitized || {}
       // 回执必须说实际落盘的标签：store.normalizeContext 会去重/截到 8 个，
@@ -576,6 +634,7 @@ export function buildTools(defineTool, config = {}) {
         tagWarning: finalTagWarning === '' ? undefined : finalTagWarning,
         ...(skillResult === null ? {} : { skill: skillResult }),
         ...(skillWarning === null ? {} : { skillWarning }),
+        ...(autoSkill === null ? {} : { autoSkill }),
       })
       logUsage(dataDir, {
         tool: 'exp_record',
@@ -596,6 +655,7 @@ export function buildTools(defineTool, config = {}) {
             warned: typeof skillWarning === 'string',
           },
         }),
+        ...(autoSkill === null ? {} : { autoSkill }),
       }, usageOptions)
       return receipt
       })
@@ -656,6 +716,7 @@ export function buildTools(defineTool, config = {}) {
             const receipt = buildReuseReceipt({ slug: skill.slug, entry: decision.entry, skillFile: runtime === null ? '' : runtime.skillFile })
             logUsage(dataDir, {
               tool: 'exp_recall',
+              event: 'skill-shown',
               intent,
               mode: 'skill-reuse',
               skill: skill.slug,
@@ -700,6 +761,7 @@ export function buildTools(defineTool, config = {}) {
           }
           logUsage(dataDir, {
             tool: 'exp_recall',
+            event: 'skill-shown',
             intent,
             mode: 'skill',
             skill: skill.slug,
@@ -1139,7 +1201,8 @@ export function buildTools(defineTool, config = {}) {
           return { action: 'skill-neutral', id: args.id, slug, result: 'neutral', hint: 'neutral 不改技能 confidence（没有证据说明更好或更差）。' }
         }
         const out = applySkillOutcome(dataDir, slug, args.result)
-        logUsage(dataDir, { tool: 'exp_feedback', id: args.id, result: args.result, skill: slug, confident: out.confident, commit: out.commit }, usageOptions)
+        // B-12 ②：真实回执显式标 inferred:false，与弱信号的 inferred:true 分开统计。
+        logUsage(dataDir, { tool: 'exp_feedback', id: args.id, result: args.result, skill: slug, confident: out.confident, commit: out.commit, inferred: false }, usageOptions)
         return {
           action: 'skill-feedback',
           id: args.id,
@@ -1147,6 +1210,7 @@ export function buildTools(defineTool, config = {}) {
           result: args.result,
           confident: out.confident,
           commit: out.commit === true,
+          inferred: false,
           hint: args.result === 'hurt'
             ? 'hurt 会拉低 helped 比例：跌出阈值后召回不再只返回技能，具体经验重新可见。'
             : 'helped 累积到 ≥3 次且比例 ≥0.8 后，该技能才会被高确定召回。',
@@ -1199,9 +1263,21 @@ export function buildTools(defineTool, config = {}) {
       if (draft === null) {
         return { action: 'skipped', reason: '同族样本不足或无正负对照（需要 ≥3 条，其中 ≥2 正 ≥1 负；全成功/全失败不沉淀）' }
       }
+      // 0.51 B-10：正文生成后先过占位词检查，命中（省略号/未留存/emoji）就拒写并留审计痕迹。
+      const bodyOverride = typeof args.body === 'string' && args.body.trim() !== '' ? args.body : null
+      const lint = lintSkillBody(bodyOverride !== null ? bodyOverride : draft.body)
+      if (lint !== null) {
+        logUsage(dataDir, {
+          tool: 'exp_consolidate',
+          event: 'lint-rejected',
+          slug: draft.slug,
+          hits: lint.hits.join('|'),
+        }, usageOptions)
+        return { action: 'skipped', reason: `正文未过占位词检查（${lint.hits.join('、')}），未写入技能目录` }
+      }
       const made = createSkill(dataDir, {
         ...draft,
-        ...(typeof args.body === 'string' && args.body.trim() !== '' ? { body: args.body } : {}),
+        ...(bodyOverride !== null ? { body: bodyOverride } : {}),
       })
       const attached = Array.isArray(args.files) && args.files.length > 0 ? attachSkillFiles(dataDir, made.slug, args.files) : null
       logUsage(dataDir, {

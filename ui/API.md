@@ -57,6 +57,7 @@
 | `skill-node-failed` | 400 | 技能节点操作失败 |
 | `skill-meta-failed` | 400 | 技能元数据修改失败 |
 | `skill-forget-failed` | 400 | 技能删除失败 |
+| `skill-draft-failed` | 400 | 待固化候选确认 / 丢弃失败 |
 | `turn-not-found` | 400 | 会话里找不到该消息 |
 | `picker-unavailable` | 400 | 宿主没有系统目录选择器 |
 | `not-found` | 404 | 路由、经验或技能不存在 |
@@ -106,6 +107,7 @@
 | POST | `/skill-node` | 写 | 技能节点 register / unregister / forget / detach |
 | POST | `/skill-meta` | 写 | 改技能分类与便签 |
 | POST | `/skill-forget` | 写 | 删除技能目录 |
+| POST | `/skill-draft` | 写 | 确认 / 丢弃自动沉淀的技能候选 |
 | POST | `/type` | 写 | 主分类管理 |
 | GET | `/classify-diag` | 读 | 自动分类能力自检 |
 | POST | `/classify` | 写 | 对一条经验跑自动分类（模型调用在锁外，应用在锁内） |
@@ -119,6 +121,8 @@
 | POST | `/settings` | 写 | 保存存储位置 / config / ui / git |
 | GET | `/sync` | 读 | Git 备份状态 |
 | POST | `/sync` | 写 | init / push / pull / status / disconnect |
+| GET | `/retention` | 读 | 数据体积治理清单（用法日志 / 隐藏行 / 技能历史） |
+| POST | `/retention` | 写 | 执行整理，或还原某个归档文件 |
 | GET | `/chat-save-probe` | 读 | 探测会话文件可读性 |
 | POST | `/chat-save` | 写 | 把会话里的一轮存成经验 |
 | POST | `/github` | 写 | GitHub 登录、仓库列表、建仓、选仓 |
@@ -341,10 +345,11 @@
 
 固化技能列表 + 状态分布 + 目录树。来源是 `<dataDir>/skills/`（`SKILL.md` + `skill.json`）；mock 给内置示例技能。
 
-返回 `{ source, notice, total, summary, skills, tree }`：
+返回 `{ source, notice, total, catalog, summary, skills, tree }`：
 
+- `catalog`：`{ derived, imported, drafts, groups, total }`——沉淀 = `derivedFrom` 非空，导入 = 只有 `SKILL.md` 的外部包，待固化 = `pendingCommit` 待确认候选；三项之和 == `total`，提示段（`技能：沉淀 X / 导入 Y / 待固化 Z`）与此处同一份计数。
 - `summary`：`{ total, solid, trial, risky, new, blocked }`
-- `skills[]`：`id / path / name / description / body / typeName / context / triggers / uses / helped / hurt / attempts / ratio / confident / status / revisions / obstacleCount / openObstacleCount / resolvedCount / derivedFrom / pendingCommit / lastUsedAt / updatedAt / depth / parentPath / rootName / childCount / runtime / bodyHash` 以及生命周期字段（`lifecycle` / `freshness` / `volatility` / `lastVerifiedAt` / `reviewAfter` / `reviewDue` / `appliesTo` / `staleAt` / `staleReason` / `reviewNote` / `retiredAt` / `retiredReason`）。
+- `skills[]`：`id / path / name / description / body / typeName / context / triggers / uses / helped / hurt / inferredUses / attempts / ratio / confident / status / revisions / obstacleCount / openObstacleCount / resolvedCount / derivedFrom / pendingCommit / source / lastUsedAt / updatedAt / depth / parentPath / rootName / childCount / runtime / bodyHash` 以及生命周期字段（`lifecycle` / `freshness` / `volatility` / `lastVerifiedAt` / `reviewAfter` / `reviewDue` / `appliesTo` / `staleAt` / `staleReason` / `reviewNote` / `retiredAt` / `retiredReason`）。
 - `status` 只会是 `solid` / `trial` / `risky` / `new` / `blocked`。
 - `runtime` 是召回时交给模型的运行时清单（`dir` / `skillFile` / `scripts[].run` / `references` / `usage`），控制台截到 12 条附件；mock 没有真实目录时为 `null`。
 - `tree[]`：`{ id, path, name, kind: 'skill'|'group', depth, rootName, parentPath, skillCount, registeredCount, childCount, children }`。
@@ -416,6 +421,21 @@ Git 备份状态：
   "error": ""
 }
 ```
+
+### GET /retention
+
+数据体积治理清单（只读预演）：`{ dir, now, policy:{usageDays,archiveDays,skillVersions}, usage:{file,total,fold,keep,bytes,summaryRows}, archive:{count,bytes,active,total,files[]}, skills:{historyFiles,prunable,bytes}, total:{bytes,files}, git:{isRepo} }`。
+
+`policy` 缺省 30 / 90 / 3；可用查询参数 `usageDays` / `archiveDays` / `skillVersions` 覆盖。`archive.files` 是 `archive/` 下可还原的文件（`file` 相对路径、`count`、`created`、`restoredAt`）。
+
+### POST /retention
+
+`{ action: "apply" | "restore", usageDays?, archiveDays?, skillVersions?, message?, file? }`。
+
+- `apply`：有 `.git` 时先提交一次备份（失败即 409 且不动数据）；折叠阈值外的用法日志；把旧的 superseded / deleted / retired 行写进 `archive/<时间戳>.jsonl` 并整库重写，**活跃条数前后必须一致**；每个技能 `.history/` 只留最近 N 份。返回 `{ ok, git, folded, archive:{count,file}, skills:{pruned}, activeBefore, activeAfter, activeUnchanged, bytesBefore, bytesAfter, filesBefore, filesAfter, freedBytes }`。
+- `restore`：用 `file` 指回 `archive/` 下的归档，按 id 去重还原：`{ ok, restored, skipped }`。
+
+路径越界、提交失败或执行失败返回 409 / 500 `retention-failed`；`action` 非法 400。
 
 ### GET /classify-diag
 
@@ -549,6 +569,15 @@ Git 备份状态：
 
 请求体：`{ slug }` → `{ slug, deleted, unregistered }`。注册中的会先取消注册；删整个套件用 `/skill-node` 的 `forget`（带 `expect`）。mock → 400 `unsupported`；缺 slug → 400 `slug-required`；失败 → 400 `skill-forget-failed`。
 
+### POST /skill-draft
+
+请求体：`{ slug, action: confirm|discard, expect? }` → confirm 返回 `{ action: 'confirmed', slug, derivedFrom, commit }`，discard 返回 `{ action: 'discarded', slug, commit }`。
+
+- 只对 `pendingCommit === true` 的自动沉淀候选有效；非候选返回 `action: 'already'` / `'not-draft'`，不改动任何文件。
+- `confirm` 清掉 `pendingCommit`、保留 `derivedFrom`，并提交候选目录里未跟踪的 SKILL.md / skill.json。
+- `discard` 删掉候选整个目录（链接目录拒绝），不碰来源经验。
+- mock → 400 `unsupported`；缺 slug → 400 `slug-required`；坏 action → 400 `bad-action`；失败 → 400 `skill-draft-failed`。
+
 ### POST /type
 
 请求体：`{ action: create|rename|merge|delete|assign, … }` → 类型管理回执。mock → 501 `unsupported`。
@@ -595,6 +624,7 @@ Git 备份状态：
 - `currentRoot`：切换存储位置并迁移数据；失败 → 409 `root-move-failed`。
 - `config` / `ui` / `git`：按 `spec` 声明过的键写入；`null` 或空串等于「恢复默认」（删键），未声明的键不落盘、不误删。
 - 保存后下一次请求即生效（无需重启）；成功返回 `{ action: "saved" }`。
+- 保存时若设置文件里还有明文 GitHub token（`git.token`），会先留 `settings.json.bak`，再迁到系统凭据管理器（不可用时 DPAPI 密文）；两者都不可用时删掉明文并在回执里带 `credential` 说明需重新登录。
 
 ### POST /sync
 
@@ -603,7 +633,7 @@ Git 备份状态：
 - `init`：在数据目录 `git init` 并设置 `origin`（已存在则只更新 origin）。
 - `push`：`git add -A -- .` → 有改动就 commit → `git push -u origin <branch>`；`force: true` 按设置的推送策略强推（覆盖前把旧远端 HEAD 存进 `refs/engram/overwritten/*`）。
 - `pull`：`fetch` + `merge --ff-only`；分叉不自动合并，返回原因。
-- `disconnect`：只清 `repoUrl`，本地提交历史与 GitHub 登录令牌保留。
+- `disconnect`：只清 `repoUrl`，本地提交历史与系统凭据管理器里的登录凭据都保留。
 - 失败不抛 500，用 `ok:false + reason` 表达；未知 action → 400 `bad-action`。
 
 ### POST /github
@@ -611,11 +641,11 @@ Git 备份状态：
 请求体：`{ action, token?, name?, private?, repoUrl?, message?, noOpen? }`。
 
 - `device-start` → `{ userCode, verificationUri, expiresIn, interval, opened, copied }`：GitHub OAuth 设备码登录；`noOpen: true` 时不抢浏览器与剪贴板。
-- `device-poll` → `{ status: pending | slow-down | authorized | expired | denied, interval?, user? }`；`authorized` 时 token 已写入设置，无需再传。节奏由宿主掌握，轮询过快只会得到 `pending` + `waitMs`。
+- `device-poll` → `{ status: pending | slow-down | authorized | expired | denied, interval?, user? }`；`authorized` 时 token 已交给系统凭据管理器（设置文件不留明文），无需再传。节奏由宿主掌握，轮询过快只会得到 `pending` + `waitMs`。
 - `device-cancel` → `{ status: "cancelled" }`。
 - `login` → `{ ok, login, name, avatarUrl }`；`repos` → `{ ok, total, repos: [...] }`（owner + collaborator，最多 100）。
 - `create` → 建空仓库（`auto_init: false`）、存地址、`git init` + 推送；`select` → 选中已有仓库，存地址后初始化并推送。
-- `token` 可随请求临时传入，传了就写进设置的 `git.token`；之后无需再贴。
+- `token` 可随请求临时传入（仅本次使用）：传了就交给系统凭据管理器，不可用时 DPAPI 密文兜底；之后无需再贴。`GET /settings` 只回 `gitAuth`（`storage` / `label` / `masked` / `hint`），不回 token。
 - 错误码：`bad-action`、`repo-required`（select 缺 repoUrl）、`github`（GitHub 返回错误 / 没 token / 仓库名校验）。
 
 ### POST /chat-save

@@ -118,7 +118,7 @@ export function defaultMeta(id) {
     notes: [],
     context: [],
     triggers: [],
-    confidence: { uses: 0, helped: 0, hurt: 0, lastUsedAt: null },
+    confidence: { uses: 0, helped: 0, hurt: 0, inferredUses: 0, lastUsedAt: null },
     revisions: 0,
     obstacles: {},
     resolved: [],
@@ -144,7 +144,7 @@ export function defaultMeta(id) {
 
 function normalizeMeta(raw, id) {
   const meta = { ...defaultMeta(id), ...(raw && typeof raw === 'object' ? raw : {}) }
-  meta.confidence = { uses: 0, helped: 0, hurt: 0, lastUsedAt: null, ...(raw && raw.confidence) }
+  meta.confidence = { uses: 0, helped: 0, hurt: 0, inferredUses: 0, lastUsedAt: null, ...(raw && raw.confidence) }
   meta.obstacles = raw && raw.obstacles && typeof raw.obstacles === 'object' ? raw.obstacles : {}
   meta.resolved = Array.isArray(raw && raw.resolved) ? raw.resolved.slice(-RESOLVED_LIMIT) : []
   meta.derivedFrom = Array.isArray(raw && raw.derivedFrom) ? raw.derivedFrom : []
@@ -347,11 +347,45 @@ export function clipSkillBody(body, limit = 6000) {
   return { text: raw.slice(0, safeSliceEnd(raw, cap)), truncated: true }
 }
 
-/** 写技能目录（SKILL.md + skill.json）。 */
+/**
+ * 写技能目录（SKILL.md + skill.json）。
+ *
+ * B-16 ③：覆盖前把旧正文快照到 `.history/SKILL-<时间>.md`，每个技能只留最近 3 份；
+ * 快照失败不影响本次写入（历史版本是附加价值，不是写盘前提）。
+ */
 export function writeSkill(dir, draft, meta) {
   fs.mkdirSync(dir, { recursive: true })
-  writeFileAtomic(path.join(dir, SKILL_FILENAME), renderSkillMd(draft.name, draft.description, draft.body))
+  const skillFile = path.join(dir, SKILL_FILENAME)
+  const nextMd = renderSkillMd(draft.name, draft.description, draft.body)
+  snapshotSkillHistory(dir, skillFile, nextMd, HISTORY_KEEP)
+  writeFileAtomic(skillFile, nextMd)
   writeJsonFile(path.join(dir, META_FILENAME), stripMetaReadFlags(meta))
+}
+
+/** 技能历史版本目录名与保留份数（B-16 ③）。 */
+export const SKILL_HISTORY_DIR = '.history'
+export const HISTORY_KEEP = 3
+
+/** 把即将被覆盖的 SKILL.md 存一份到 .history/，只留最近 keep 份。返回快照路径（无需快照时 ''）。 */
+export function snapshotSkillHistory(dir, skillFile, nextMd, keep = HISTORY_KEEP) {
+  try {
+    if (!fs.existsSync(skillFile)) return ''
+    const previous = fs.readFileSync(skillFile, 'utf8')
+    if (previous === nextMd) return ''
+    const historyDir = path.join(dir, SKILL_HISTORY_DIR)
+    fs.mkdirSync(historyDir, { recursive: true })
+    const stamp = new Date().toISOString().replace(/[:.]/gu, '-')
+    let target = path.join(historyDir, `SKILL-${stamp}.md`)
+    if (fs.existsSync(target)) target = path.join(historyDir, `SKILL-${stamp}-${process.pid}.md`)
+    fs.writeFileSync(target, previous, 'utf8')
+    const files = fs.readdirSync(historyDir).filter((name) => name.endsWith('.md')).sort()
+    for (const name of files.slice(0, Math.max(0, files.length - keep))) {
+      try { fs.rmSync(path.join(historyDir, name), { force: true }) } catch { /* 下次再清 */ }
+    }
+    return target
+  } catch {
+    return ''
+  }
 }
 
 /* -------------------------------------------------------------------------- */

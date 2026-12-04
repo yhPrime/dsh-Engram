@@ -1,14 +1,14 @@
 /**
  * exp-ui — 固化技能相关路由。
  *
- * /skills /skills/import /skill-feedback /skill-global /skill-node /skill-meta /skill-forget
+ * /skills /skills/import /skill-feedback /skill-global /skill-node /skill-meta /skill-forget /skill-draft
  * + 技能列表与导入的 builder（buildSkills / buildImportSkill / buildSkillFeedback）。
  */
 
 import { codedError } from './data-source.js'
 import { resolveEngramDataDir } from '../kernel/settings.js'
 import { importSkills } from '../kernel/import-skill.js'
-import { applySkillNodeAction, bodyHashOf, buildSkillTree, forgetSkill, registerSkillGlobally, skillRuntimeOf, unregisterSkillFromDsh, updateSkillMeta } from '../kernel/skills.js'
+import { applySkillNodeAction, bodyHashOf, buildSkillTree, confirmSkillDraft, discardSkillDraft, forgetSkill, registerSkillGlobally, skillCatalogOf, skillRuntimeOf, skillSourceOf, unregisterSkillFromDsh, updateSkillMeta } from '../kernel/skills.js'
 import { json, fail, readBody, readOf, metaOf, safeSkills, skillSummaryOf, typeListOf, resetSourceCache } from './api-core.js'
 
 function treeOrderOf(node) {
@@ -64,9 +64,13 @@ export function buildSkills(source) {
     source: metaOf(source),
     notice: String(read.notice || ''),
     total: rows.length,
+    // 0.51 B-11：沉淀 / 导入 / 待固化 三项口径，与提示段同源（kernel/skills.js skillCatalogOf）。
+    catalog: skillCatalogOf(rows),
     summary: skillSummaryOf(rows),
     skills: decorateSkillRows(tree, rows).map((row) => ({
       ...row,
+      // 每行标来源，界面据此显示「待固化」而不是把所有导入包都算沉淀。
+      source: skillSourceOf(row),
       // 0.21.2 P1：召回时交给模型的运行时清单（绝对路径 + 可执行命令），控制台详情直接展示。
       // cap 收小：控制台只用来核对，不需要把 24 个附件全列出来。
       runtime: skillRuntimeOf(row, { cap: 12 }),
@@ -197,6 +201,26 @@ export async function handleSkillMeta(ctx) {
     return json(res, 200, { ok: true, data: result })
   } catch (error) {
     return fail(res, 400, 'skill-meta-failed', error && error.message ? error.message : String(error))
+  }
+}
+
+/** 0.51 B-08：待固化候选的确认 / 丢弃（只对 pendingCommit:true 的技能生效）。 */
+export async function handleSkillDraft(ctx) {
+  const { req, res, active, method } = ctx
+  if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
+  const body = await readBody(req)
+  const slug = String((body && body.slug) || '').trim()
+  if (slug === '') return fail(res, 400, 'slug-required', '缺少技能 slug')
+  const action = String((body && body.action) || '').trim().toLowerCase()
+  if (!['confirm', 'discard'].includes(action)) return fail(res, 400, 'bad-action', 'action 只能是 confirm / discard')
+  if (active.mode !== 'live') return fail(res, 400, 'unsupported', '示例数据不支持候选确认/丢弃')
+  const dataDir = String((active.read && active.read().dataDir) || '').trim() || resolveEngramDataDir()
+  try {
+    const result = action === 'confirm' ? confirmSkillDraft(dataDir, slug) : discardSkillDraft(dataDir, slug)
+    resetSourceCache()
+    return json(res, 200, { ok: true, data: result })
+  } catch (error) {
+    return fail(res, 400, 'skill-draft-failed', error && error.message ? error.message : String(error))
   }
 }
 

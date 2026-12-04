@@ -5,7 +5,7 @@
 <h3 align="center">Engram（记忆痕迹）· 经验与技能引擎 + 经验库控制台，一个标准 DSH 插件</h3>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.50.0-6f5bd6">
+  <img alt="version" src="https://img.shields.io/badge/version-0.52.0-6f5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fa46a">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22-339933">
   <img alt="platform" src="https://img.shields.io/badge/DSH-plugin-4f7fc4">
@@ -50,7 +50,7 @@
 
 ```bash
 npm pack
-dsh plugin --profile <profile> add ./dsh-engram-0.50.0.tgz
+dsh plugin --profile <profile> add ./dsh-engram-0.52.0.tgz
 ```
 
 重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「经验库」，工具面 `exp_*` 与控制台 API `/exp-ui/api` 同包同入口。
@@ -274,14 +274,16 @@ dsh plugin --profile <profile> add ./dsh-engram-0.50.0.tgz
 <a id="storage"></a>
 ## 存储、备份与设置
 
-- **数据目录**：`manifest.json` + `buckets/` 分片存储（老库 `exp-lib.json` 直接兼容）。超出容量上限的老经验下沉到「冷档」，是安全阀，不是删除。
+- **数据目录**：`manifest.json` + `buckets/` 分片存储（老库 `exp-lib.json` 直接兼容）。超出容量上限的老经验下沉到「冷档」，是安全阀，不是删除。整理时归档的隐藏行落在 `archive/*.jsonl`，`usage-summary.jsonl` 是折叠后的用法账本，两者都不进召回热路径。
 - **Git 备份**：库本身就是一个普通 git 仓库（`<dataDir>/.git`），控制台「设置 → 备份与账号」里填远端即可 init / 提交推送 / 拉取。
   - 推送策略三档：**检测到远端有新提交时问我**（默认）/ 直接本地覆盖云端（覆盖前先把旧远端 HEAD 存进 `refs/engram/overwritten/*`）/ 只允许快进。
-  - GitHub 用**设备码登录**，不用手贴 PAT：浏览器打开验证页、输入一次性代码，token 自动存进本机设置，然后「加载我的仓库」点选即可。机器有 TLS 拦截代理时会自动导出系统根证书重试。
+  - GitHub 用**设备码登录**，不用手贴 PAT：浏览器打开验证页、输入一次性代码，令牌**交给系统凭据管理器**（Git Credential Manager，`git credential approve`），设置文件里不留明文；管理器不可用时才用 Windows DPAPI 加密存本机。设置页只显示「凭据档位 + 掩码」，日志永不打印令牌。机器有 TLS 拦截代理时会自动导出系统根证书重试。
   - 可以设自动备份间隔（最小 15 分钟，没有改动就跳过）。
 - **设置**：写在 `~/.dsh/engram/settings.json`，控制台分六组 —— 存储位置 / 备份与账号 / 内核参数 / 界面与关系图 / 分类与标签 / 维护。保存后有明确的成功 / 失败提示，不用猜有没有生效。
 - **提示段**：每轮系统提示里会多一段「经验库」说明。瘦身档默认约 360 字符（该记什么 + 怎么搜 + 条数 + 技能与族索引，索引合计再受 260 字符约束），可以整体关掉，也可以换成完整档（≤900 字符，列出全部分类与技能）；被动召回 `on` 时瘦身档自动压到 ≤200 字符。
-- **自动记录**：回合收尾可自动落一条经验（`autoRecord`，**默认关闭**）—— 每轮都落一条是噪音，既没人回填又占库；要记就显式打开。
+- **自动记录**：回合收尾自动落一条经验（`autoRecord`，**0.51 起默认开启**），带三道闸——只记有交付动作的回合、同会话 intent 相似 ≥0.9 只把旧条 hits+1、每会话最多 30 条（阈值与上限都可改）。不想记就在设置页关掉，关掉后完全静默。
+- **版本自检**：启动时对齐「运行中 / 已装 / 宿主依赖」三处版本，`/health` 与设置 → 维护「运行信息」给出运行中版本、被动召回档位、已注册工具名单、缺件与启动耗时；不一致在设置页红字提示，不用猜升级有没有生效。
+- **数据保留**：设置 → 维护「数据体积与整理」先出只读清单，再一键整理——30 天前的用法日志折叠进 `usage-summary.jsonl`、90 天前的已取代/已删除行移进 `archive/`（可逐条还原）、每个技能历史只留最近 3 份。活跃经验一条不删；有 git 仓库时整理前先自动提交一次，失败就不动手。
 - **会话里随手存**：助手消息下方的「存经验」按钮，直接从会话记录里挑内容写成经验，不用手工复制。
 
 ---

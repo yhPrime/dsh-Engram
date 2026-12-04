@@ -36,7 +36,7 @@ import {
   stateOf,
   volatilityOf,
 } from './retrieval.js'
-import { listSkillsCached, skillGroupsOf } from './skills.js'
+import { countSkillSources, listSkillsCached, skillGroupsOf, skillSourceOf } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { resolveEngramDataDir } from './settings.js'
 import { FILE_NAME, isStoreLockHeld, lockBusyError, sleepSync, storeFile, withStoreLock } from './store-lock.js'
@@ -1064,6 +1064,47 @@ export function bumpAdoptions(dataDir, ids) {
   return bumpCounter(dataDir, ids, 'adoptions')
 }
 
+/** B-06 意图归一：NFKC + 小写 + 去空白/标点/符号，用于同会话近重复判定。 */
+export function intentKeyOf(raw) {
+  return String(raw === null || raw === undefined ? '' : raw).normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '')
+}
+
+/** B-06 意图相似度：归一键相等 → 1；任一为空 → 0；否则字符二元组 Jaccard（同 typeNameSimilarity 口径）。 */
+export function intentSimilarityOf(left, right) {
+  const a = intentKeyOf(left)
+  const b = intentKeyOf(right)
+  if (a === '' || b === '') return 0
+  if (a === b) return 1
+  return typeNameSimilarity(a, b)
+}
+
+/**
+ * B-06 闸②的写入侧：同会话近重复不新增，只把旧行 hits+1 并把 ts/lastSeenAt 推到当前。
+ * 失败（读/写盘异常、找不到行）返回 false，由调用方决定是否继续落新条。
+ */
+export function bumpNearDuplicate(dataDir, id) {
+  const wanted = String(id === null || id === undefined ? '' : id)
+  if (wanted === '') return false
+  let store
+  try {
+    store = readStore(dataDir)
+  } catch {
+    return false
+  }
+  const row = (Array.isArray(store.experiences) ? store.experiences : []).find((item) => String(item.id) === wanted)
+  if (!row) return false
+  const now = new Date().toISOString()
+  row.hits = (Number(row.hits) || 1) + 1
+  row.ts = now
+  row.lastSeenAt = now
+  try {
+    writeStore(dataDir, store)
+  } catch {
+    return false
+  }
+  return true
+}
+
 /**
  * 写经验库（对外签名与返回语义不变）：分片布局 —— 全部分片 + manifest。
  *
@@ -1614,6 +1655,15 @@ export function upsertExperience(store, input, options = {}) {
   if (hasOutcome && !Object.prototype.hasOwnProperty.call(OUTCOME_SCORES, rawOutcome)) {
     throw new Error(`outcome 只能是 ${Object.keys(OUTCOME_SCORES).join(' / ')}，收到：${rawOutcome}`)
   }
+  // 0.51 B-07：自动判成败的来源标记 + 失败工具名（只有自动记录带；手动/反馈不带）。
+  const outcomeSource = input.outcomeSource === 'auto' ? 'auto' : ''
+  const obstaclesInput = Array.isArray(input.obstacles)
+    ? [...new Set(input.obstacles.map((name) => String(name || '').trim().slice(0, 40)).filter((name) => name !== ''))].slice(0, 10)
+    : []
+  const autoMetaOf = () => ({
+    ...(outcomeSource === '' ? {} : { outcomeSource }),
+    ...(obstaclesInput.length === 0 ? {} : { obstacles: obstaclesInput }),
+  })
   if (input.expectedOutcome !== undefined && input.expectedOutcome !== null && String(input.expectedOutcome).trim() !== ''
     && !Object.prototype.hasOwnProperty.call(OUTCOME_SCORES, String(input.expectedOutcome).trim())) {
     throw new Error(`expectedOutcome 只能是 ${Object.keys(OUTCOME_SCORES).join(' / ')}，收到：${input.expectedOutcome}`)
@@ -1805,6 +1855,7 @@ export function upsertExperience(store, input, options = {}) {
     foldExpiredFeedback(duplicate, nowMs, decayDays)
     syncDerivedFeedback(duplicate)
     if (cleanNote.text !== '') duplicate.note = cleanNote.text
+    Object.assign(duplicate, autoMetaOf())
     if (hasExplicitType && type !== undefined) {
       duplicate.typeId = type.id
       duplicate.typeName = type.name
@@ -1847,6 +1898,7 @@ export function upsertExperience(store, input, options = {}) {
     if (stepTotal !== null) revivable.stepTotal = stepTotal
     if (failedStep !== null) revivable.failedStep = failedStep
     if (cleanNote.text !== '') revivable.note = cleanNote.text
+    Object.assign(revivable, autoMetaOf())
     // 先清掉「谁曾取代它」的指针，避免悬空链。
     for (const item of store.experiences) {
       if (item.supersedes === revivable.id && item.id !== revivable.id) item.supersedes = null
@@ -1917,6 +1969,7 @@ export function upsertExperience(store, input, options = {}) {
     })(),
     ...(typeof input.skillId === 'string' && input.skillId.trim() !== '' ? { skillId: input.skillId.trim() } : {}),
     outcome,
+    ...autoMetaOf(),
     note: cleanNote.text,
     origin: input.origin === 'auto' ? 'auto' : input.origin === 'external' ? 'external' : 'manual',
     registeredAt: now,
@@ -2643,6 +2696,14 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
           note: truncateNote(evidence.note),
           similarity: evidence.similarity,
           typeName: experience ? experience.typeName : '',
+          // 0.51 B-09：固化按 family（空族回退标签）分组，证据必须带出这两个字段；
+          // 没有就不占字符。
+          ...(experience && typeof experience.family === 'string' && experience.family.trim() !== '' ? { family: experience.family.trim() } : {}),
+          ...(experience && Array.isArray(experience.tags) && experience.tags.length > 0 ? { tags: experience.tags.slice(0, 8) } : {}),
+          ...(experience && Array.isArray(experience.obstacles) && experience.obstacles.length > 0 ? { obstacles: experience.obstacles.slice(0, 10) } : {}),
+          // 0.51 B-10：正文排序靠 hits、最近 ts，证据必须带出这两个字段。
+          ...(experience && Number(experience.hits) > 0 ? { hits: Number(experience.hits) } : {}),
+          ...(experience && typeof experience.ts === 'string' && experience.ts !== '' ? { ts: experience.ts } : {}),
           taskId: experience ? (experience.taskId || experience.id) : undefined,
           kind: experience ? (experience.kind || 'task') : undefined,
           stepIndex: experience ? (experience.stepIndex === undefined ? null : experience.stepIndex) : undefined,
@@ -3143,14 +3204,16 @@ function oneLine(text) {
 function slimSkillLine(skills, limit = HINT_INDEX_LINE_CHARS) {
   const list = Array.isArray(skills) ? skills : []
   if (list.length === 0) return ''
-  const derived = list.filter((skill) => Array.isArray((skill.meta || {}).derivedFrom) && skill.meta.derivedFrom.length > 0)
-  const imported = list.length - derived.length
+  // 0.51 B-11：与技能页共用同一份计数（derived/imported/drafts），导入包不再算沉淀。
+  const counts = countSkillSources(list)
+  const derived = list.filter((skill) => skillSourceOf(skill) === 'derived')
   const names = derived
     .slice(0, 3)
     .map((skill) => clipHintText(oneLine(skill.name || skill.slug || ''), 12))
     .filter((name) => name !== '')
   const namePart = names.length > 0 ? `（${names.join('、')}${derived.length > names.length ? '…' : ''}）` : ''
-  const text = `技能：沉淀 ${derived.length}${namePart} / 导入 ${imported}（共 ${list.length}）`
+  const draftPart = counts.drafts > 0 ? ` / 待固化 ${counts.drafts}` : ''
+  const text = `技能：沉淀 ${counts.derived}${namePart} / 导入 ${counts.imported}${draftPart}（共 ${counts.total}）`
   return clipHintText(text, limit)
 }
 

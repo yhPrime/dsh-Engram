@@ -1517,7 +1517,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'eng-fill' },
         h('div', { className: 'eng-scroll eng-stack' },
           autoRecordState === false
-            ? h('div', { className: 'eng-muted' }, '自动记录已关闭（默认关）：回合收尾不会自动落经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
+            ? h('div', { className: 'eng-muted' }, '自动记录已关闭（手动关的）：回合收尾不会自动落经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
             : null,
 
           // ---- 1 待我处理 ----
@@ -2307,6 +2307,8 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = useState('')
       const [lifecycleFilter, setLifecycleFilter] = useState('')
       const rows = skills.data ? skills.data.skills || [] : (Array.isArray(props.seedSkills) ? props.seedSkills : [])
+      // 0.51 B-11：来源三分计数由服务端算好（沉淀 / 导入 / 待固化），这里只负责展示。
+      const catalog = skills.data && skills.data.catalog && typeof skills.data.catalog === 'object' ? skills.data.catalog : null
       const tree = useMemo(() => normalizeSkillTree(skills.data || (Array.isArray(props.seedSkills) ? { skills: props.seedSkills } : null)), [skills.data])
       // 设置（或测试注入）里的目录配置：只用于把「目录资格」说清楚，不在这里改设置。
       const engineConfig = (props.seedSettings && props.seedSettings.config && typeof props.seedSettings.config === 'object')
@@ -2439,6 +2441,29 @@ window.__ModuleLoader__.load({
       // 管理动作单独一张卡，压在详情卡上面；按钮按节点类型分组（先于详情构造，保持「管理卡在上」的源码顺序）
       const actionsCard = node === null ? null : h('div', { className: 'eng-card eng-skill-actions' },
         isSimple && current !== null ? [
+          ...(current.source === 'draft' ? [
+            h(Button, {
+              key: 'simple-draft-confirm',
+              small: true,
+              kind: 'primary',
+              title: '确认这个自动沉淀候选：清掉待固化标记并提交目录',
+              onClick: () => act(async () => {
+                const out = await request('/skill-draft', { method: 'POST', body: { slug: current.id || pathOfCurrent, action: 'confirm' } })
+                return out.action === 'confirmed' ? '已固化技能：' + out.slug : '候选状态未变（' + out.action + '）'
+              }),
+            }, '确认固化'),
+            h(Button, {
+              key: 'simple-draft-discard',
+              small: true,
+              kind: 'danger',
+              title: '删除这个待固化候选目录；来源经验与已有技能都不受影响',
+              onClick: () => act(async () => {
+                const out = await request('/skill-draft', { method: 'POST', body: { slug: current.id || pathOfCurrent, action: 'discard' } })
+                setSelected(null)
+                return '已丢弃候选：' + out.slug
+              }),
+            }, '丢弃候选'),
+          ] : []),
           h(Button, {
             key: 'simple-register',
             small: true,
@@ -2648,7 +2673,11 @@ window.__ModuleLoader__.load({
             h('option', { value: 'active' }, '有效'),
             h('option', { value: 'stale' }, '待复核'),
             h('option', { value: 'retired' }, '已退休')),
-          h('span', { className: 'eng-muted' }, filtering ? `${visible.length} 个匹配` : `共 ${rows.length} 个技能`),
+          h('span', { className: 'eng-muted' }, filtering
+            ? `${visible.length} 个匹配`
+            : catalog !== null
+              ? `沉淀 ${catalog.derived} / 导入 ${catalog.imported}${Number(catalog.drafts) > 0 ? ` / 待固化 ${catalog.drafts}` : ''}（共 ${rows.length}）`
+              : `共 ${rows.length} 个技能`),
           h(Button, { small: true, onClick: () => setSkillDueOpen((open) => !open) }, `到期复核 ${dueSkillRows.length}`)),
         skillDueOpen ? h('div', { className: 'eng-card', style: { padding: 12, marginBottom: 10 } },
           h('div', { className: 'eng-section-head' },
@@ -2704,10 +2733,12 @@ window.__ModuleLoader__.load({
                     itemKind === 'skill' && row !== null ? h(LifecycleBadge, { state: lifecycleStateOf(row) }) : null,
                     itemKind === 'skill' && row !== null ? h(VolatilityBadge, { volatility: row.volatility }) : null,
                     itemKind === 'skill'
-                      ? h('span', { className: 'eng-muted' }, `uses ${row !== null ? row.uses || 0 : 0} · helped ${row !== null ? row.helped || 0 : 0} · hurt ${row !== null ? row.hurt || 0 : 0}`)
+                      ? h('span', { className: 'eng-muted' }, `uses ${row !== null ? row.uses || 0 : 0} · helped ${row !== null ? row.helped || 0 : 0} · hurt ${row !== null ? row.hurt || 0 : 0}${row !== null && Number(row.inferredUses || 0) > 0 ? ` · 推断 ${row.inferredUses}` : ''}`)
                       : h('span', { className: 'eng-muted' }, `已注册 ${itemRegistered}/${itemCount}`),
                     row !== null && row.globalRegistered ? h(Badge, { tone: 'brand' }, '全局') : null,
-                    row !== null && row.pendingCommit ? h(Badge, { tone: 'warn' }, '待补提交') : null,
+                    row !== null && row.source === 'draft'
+                      ? h(Badge, { tone: 'warn' }, '待固化')
+                      : row !== null && row.pendingCommit ? h(Badge, { tone: 'warn' }, '待补提交') : null,
                     itemKind === 'skill'
                       ? h('span', { className: 'eng-muted' }, `文件 ${row !== null ? row.packageFiles || (Array.isArray(row.files) ? row.files.length : 0) : 0}`)
                       : null)),
@@ -5745,6 +5776,61 @@ window.__ModuleLoader__.load({
         d.storeError ? h('div', { className: 'eng-muted', style: { marginTop: 8 } }, `库读取失败：${d.storeError}`) : null)
     }
 
+    // 0.52 B-16：数据体积与整理。先看只读清单（GET /retention），再点整理；归档文件可逐条还原。
+    function RetentionCard() {
+      const plan = useLoad(useCallback(() => request('/retention'), []))
+      const [busy, setWorking] = useState(false)
+      const [notice, setNotice] = useState('')
+      const d = plan.data || {}
+      const policy = d.policy && typeof d.policy === 'object' ? d.policy : {}
+      const usage = d.usage && typeof d.usage === 'object' ? d.usage : {}
+      const archive = d.archive && typeof d.archive === 'object' ? d.archive : {}
+      const skills = d.skills && typeof d.skills === 'object' ? d.skills : {}
+      const total = d.total && typeof d.total === 'object' ? d.total : {}
+      const files = Array.isArray(archive.files) ? archive.files : []
+      const run = async (body, label) => {
+        setWorking(true)
+        setNotice(label + '…')
+        try {
+          const result = (await request('/retention', { method: 'POST', body, timeoutMs: 120000 })) || {}
+          if (body.action === 'restore') {
+            setNotice('已还原 ' + (result.restored || 0) + ' 条' + (result.skipped ? '，跳过 ' + result.skipped + ' 条（库里已有）' : ''))
+          } else {
+            setNotice('整理完成：折叠用法 ' + (result.folded || 0) + ' 条、归档 ' + ((result.archive && result.archive.count) || 0) + ' 条、清理技能历史 ' + ((result.skills && result.skills.pruned) || 0) + ' 份，释放 ' + fmtBytes(result.freedBytes || 0) + (result.activeUnchanged === false ? '（警告：活跃条数变了，请检查）' : ''))
+          }
+          await plan.reload()
+        } catch (error) {
+          setNotice('没成功：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setWorking(false)
+        }
+      }
+      return h('div', { className: 'eng-card eng-detail' },
+        h('h3', { className: 'eng-detail-title' }, '数据体积与整理'),
+        h('div', { className: 'eng-muted eng-section-note' }, '只动本来就不参与召回的数据：旧用法日志折叠成按天汇总，已取代/已删除的旧行移进 archive/（可还原），技能历史只留最近几份；活跃经验一条不删。有 git 仓库时先自动提交一次再动手。'),
+        plan.error
+          ? h('div', { className: 'eng-bad-text' }, '清单读取失败：' + plan.error)
+          : h('dl', { className: 'eng-kv' },
+            h('dt', null, '数据占用'), h('dd', null, fmtBytes(total.bytes || 0) + ' · ' + (total.files || 0) + ' 个文件'),
+            h('dt', null, '用法日志'), h('dd', null, '可折叠 ' + (usage.fold || 0) + ' 条 · 保留 ' + (usage.keep || 0) + ' 条（阈值 ' + (policy.usageDays === undefined ? 30 : policy.usageDays) + ' 天）'),
+            h('dt', null, '隐藏经验'), h('dd', null, '可归档 ' + (archive.count || 0) + ' 条 · 活跃 ' + (archive.active || 0) + ' 条不动（阈值 ' + (policy.archiveDays === undefined ? 90 : policy.archiveDays) + ' 天）'),
+            h('dt', null, '技能历史'), h('dd', null, '可清理 ' + (skills.prunable || 0) + ' 份 · 现有 ' + (skills.historyFiles || 0) + ' 份（每技能留 ' + (policy.skillVersions === undefined ? 3 : policy.skillVersions) + ' 份）'),
+            h('dt', null, '整理前备份'), h('dd', null, d.git && d.git.isRepo ? '有 git 仓库，会先提交' : '没有 git 仓库，跳过提交')),
+        h('div', { className: 'eng-actions', style: { marginTop: 10 } },
+          h(Button, { disabled: busy, onClick: () => plan.reload() }, '重新扫描'),
+          h(Button, { kind: 'primary', disabled: busy, onClick: () => run({ action: 'apply' }, '正在整理') }, busy ? '整理中…' : '立即整理')),
+        notice !== '' ? h(Banner, { role: 'status' }, notice) : null,
+        files.length === 0
+          ? h('div', { className: 'eng-muted', style: { marginTop: 10 } }, '还没有归档文件。')
+          : h('div', { style: { marginTop: 10 } },
+            h('div', { className: 'eng-label', style: { marginBottom: 6 } }, '归档文件（可还原）'),
+            files.map((entry) => h('div', { key: entry.file, className: 'eng-actions', style: { marginBottom: 6 } },
+              h('span', { className: 'eng-mono', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, entry.file + ' · ' + entry.count + ' 条' + (entry.created ? ' · ' + fmtTime(entry.created) : '')),
+              entry.restoredAt
+                ? h(Badge, { tone: 'muted' }, '已还原')
+                : h(Button, { small: true, disabled: busy, onClick: () => run({ action: 'restore', file: entry.file }, '正在还原') }, '还原')))))
+    }
+
     function Settings(props) {
       const settings = useLoad(useCallback(() => request('/settings'), []))
       useRefreshEvent(settings.reload)
@@ -6192,6 +6278,9 @@ window.__ModuleLoader__.load({
       const data = settings.data || {}
       const storage = data.storage !== null && typeof data.storage === 'object' ? data.storage : null
       const legacy = storage !== null && storage.legacy !== null && typeof storage.legacy === 'object' ? storage.legacy : null
+      // 0.52 B-17 ④：运行中 / 已装 / 缺件都要在页面上，不能只靠顶部版本号一个数字。
+      const runtime = data.runtime !== null && typeof data.runtime === 'object' ? data.runtime : null
+      const versions = runtime !== null && runtime.versions !== null && typeof runtime.versions === 'object' ? runtime.versions : null
       const spec = data.spec || { config: [], ui: [], git: [] }
       // 存储结构卡的单元格（随 D6 从首页搬来）。
       const storageCell = (label, main, sub) => h('div', { key: label, style: { minWidth: 0 } },
@@ -6242,7 +6331,11 @@ window.__ModuleLoader__.load({
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
             h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '大小'), h('dd', null, fmtBytes(data.bytes)),
-            h('dt', null, '版本'), h('dd', null, data.version || '—'))),
+            h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
+            h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'))),
+        versions !== null && versions.consistent === false
+          ? h('div', { className: 'eng-bad-text', style: { marginBottom: 12 } }, `运行中 ${versions.running} ≠ 已装 ${versions.installed}：升级可能没生效（或副本被手改），重启 DSH 后以运行中为准。`)
+          : null,
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '存储结构'),
           storage === null
@@ -6292,8 +6385,19 @@ window.__ModuleLoader__.load({
                   h(Button, { small: true, onClick: async () => { try { await navigator.clipboard.writeText(device.userCode || ''); setGhNotice('设备码已复制') } catch { setGhNotice('浏览器不让复制，请手动选中设备码') } } }, '复制设备码'),
                   h(Button, { kind: 'primary', small: true, disabled: ghBusy, onClick: deviceCheckNow }, '我已授权，立即检查')))
               : device.status === 'authorized'
-                ? '登录成功，令牌已保存在这台电脑'
+                ? '登录成功，令牌已交给系统凭据管理器（设置文件里不留明文）'
                 : `登录未完成：${device.status === 'expired' ? '设备码过期' : '授权被拒绝'}`),
+          (() => {
+            const gitAuth = settings.data && settings.data.gitAuth ? settings.data.gitAuth : null
+            if (gitAuth === null) return null
+            return h('div', { className: 'eng-muted', style: { marginBottom: 8 } },
+              '凭据：', h('span', { className: 'eng-mono' }, gitAuth.label),
+              gitAuth.masked ? ` · ${gitAuth.masked}` : '',
+              gitAuth.storage === 'plaintext'
+                ? h('span', { className: 'eng-bad-text' }, ' · 点「保存高级设置」或重新登录即迁移')
+                : null,
+              gitAuth.hint ? h('div', { style: { marginTop: 2, fontSize: 12 } }, gitAuth.hint) : null)
+          })(),
           h('div', { className: 'eng-label', style: { margin: '4px 0 8px' } }, '仓库地址'),
           h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
             h('input', { ref: repoInputRef, className: 'eng-input', style: { flex: '1 1 280px' }, placeholder: 'https://github.com/<你>/<仓库>.git', value: gitDraft.repoUrl || '', onChange: (event) => setGitDraft({ ...gitDraft, repoUrl: event.target.value }) }),
@@ -6327,7 +6431,7 @@ window.__ModuleLoader__.load({
             h('select', { className: 'eng-select', value: String(gitDraft.autoBackupMinutes === undefined ? 0 : gitDraft.autoBackupMinutes), onChange: (event) => saveAutoBackup(Number(event.target.value)) },
               [[0, '关闭（只手动同步）'], [60, '每小时'], [360, '每 6 小时'], [1440, '每天']].map(([value, label]) => h('option', { key: value, value: String(value) }, label))),
             h('span', { className: 'eng-muted' }, '到点自动 commit + push；没有改动就跳过')),
-          h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, '高级（令牌 / 提交作者）'),
+          h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, '高级（提交作者 / 自动备份）'),
           h('div', { className: 'eng-form-grid' }, renderFields(advancedGitFields, gitDraft, setGitDraft)),
           h('div', { className: 'eng-actions', style: { marginTop: 10 } }, h(Button, { disabled: busy, onClick: () => post({ git: gitDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存高级设置')),
           sync.error ? h(Banner, { bad: true, role: 'status' }, sync.error) : null,
@@ -6370,6 +6474,7 @@ window.__ModuleLoader__.load({
           h(Tags, { onChanged: props.onChanged }),
         ] : null,
         section === 'maintenance' ? [
+        h(RetentionCard),
         // 0.44 D6：存储结构从首页搬到这里。首页不该出现 manifest / family-flat / schema
         // 这类内核词，它们只在「排查为什么某条经验没落盘」时才有意义。
         h('div', { className: 'eng-card eng-detail' },
@@ -6404,7 +6509,12 @@ window.__ModuleLoader__.load({
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
             h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '大小'), h('dd', null, fmtBytes(data.bytes)),
-            h('dt', null, '版本'), h('dd', null, data.version || '—')))
+            h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
+            h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'),
+            h('dt', null, '被动召回'), h('dd', null, runtime !== null && runtime.passiveMode ? runtime.passiveMode : '—'),
+            h('dt', null, '已注册工具'), h('dd', { className: 'eng-mono' }, runtime !== null && Array.isArray(runtime.tools) && runtime.tools.length > 0 ? `${runtime.tools.length} 个 · ${runtime.tools.join(' / ')}` : '—'),
+            h('dt', null, '缺件'), h('dd', null, runtime !== null && Array.isArray(runtime.missing) && runtime.missing.length > 0 ? runtime.missing.join(' / ') : '无'),
+            h('dt', null, '启动耗时'), h('dd', null, runtime !== null && Number(runtime.bootMs) > 0 ? `${runtime.bootMs} ms` : '—')))
         ] : null))
     }
 

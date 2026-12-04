@@ -12,34 +12,26 @@ import { createMockSource } from './mock.js'
 import { FEEDBACK_ETA, RECALL_PASSTHROUGH_KEYS, codedError, detailOf, effectSummary, emptyStore, listOf, numberParam, recallOf, statsOf, statsOfManifest, typesOf, typesOfManifest, usageSummary } from './data-source.js'
 import fs from 'node:fs'
 import path from 'node:path'
-import { readUiConfig } from '../kernel/settings.js'
+import { readUiConfig, resolveEngramDataDir } from '../kernel/settings.js'
+import { applyRetention, planRetention, restoreArchive } from '../kernel/retention.js'
+import { bootInfoOf, runningVersionOf, versionReport } from '../kernel/version.js'
 import { galleryHtml } from './icons-gallery.js'
+import { API_PREFIX, APP_NAME } from './constants.js'
 
-/** 客户端调用前缀（与 client.js 拼的 URL 一致）。 */
-export const API_PREFIX = '/exp-ui/api'
-/** 外显名；与真实经验库（exp-lib）区分开。 */
-export const APP_NAME = '经验库'
+// 两个常量单独放 constants.js（0.52 B-14）：包入口 index.js 在 UI 半缺件时仍要能加载，
+// 不能为了两个字符串把整个 api-core/shell 依赖链静态拉进来。
+export { API_PREFIX, APP_NAME }
 
 const DEFAULT_LIMIT = 100
 const MAX_LIMIT = 300
 
-let cachedVersion = ''
-/** 插件版本：读包根 package.json（老布局回退到 ui/package.json），读不到用 0.0.0。 */
+/**
+ * 插件版本 = 正在跑的代码在加载时读到的版本（kernel/version.js 快照）。
+ * 0.52 B-17：磁盘上的副本可能已被手改/半装，那个值走 versionReport().installed 单独展示，
+ * 不能拿它冒充「运行中」。
+ */
 export function pluginVersion() {
-  if (cachedVersion !== '') return cachedVersion
-  for (const url of [new URL('../package.json', import.meta.url), new URL('./package.json', import.meta.url)]) {
-    try {
-      const raw = JSON.parse(fs.readFileSync(url, 'utf8'))
-      if (typeof raw.version === 'string' && raw.version !== '') {
-        cachedVersion = raw.version
-        return cachedVersion
-      }
-    } catch {
-      // 试下一个位置
-    }
-  }
-  cachedVersion = '0.0.0'
-  return cachedVersion
+  return runningVersionOf()
 }
 
 /** 客户端半最近一次回打（诊断用；每次插件重载清空）。 */
@@ -538,6 +530,7 @@ export function createRequestHandler(domains = {}) {
       if (route === '/usage') return await handleUsage(ctx)
       if (route === '/usage-summary') return await handleUsageSummary(ctx)
       if (route === '/effect') return await handleEffect(ctx)
+      if (route === '/retention') return await handleRetention(ctx)
       if (route === '/recall') return await handleRecall(ctx)
       if (route === '/record') return await handleRecord(ctx)
       if (route === '/review') return await handleReview(ctx)
@@ -548,6 +541,7 @@ export function createRequestHandler(domains = {}) {
       if (route === '/skill-node') return await skill.handleSkillNode(ctx)
       if (route === '/skill-meta') return await skill.handleSkillMeta(ctx)
       if (route === '/skill-forget') return await skill.handleSkillForget(ctx)
+      if (route === '/skill-draft') return await skill.handleSkillDraft(ctx)
       if (route === '/type') return await family.handleType(ctx)
       if (route === '/classify-diag') return await family.handleClassifyDiag(ctx)
       if (route === '/classify') return await family.handleClassify(ctx)
@@ -607,12 +601,22 @@ export function handleHealth(ctx) {
     })
     if (clientProbes.length > 8) clientProbes = clientProbes.slice(-8)
   }
+  // 0.52 B-17 ③：版本三项（running/installed/host）、已注册工具、被动召回档位都放进来，
+  // 装机后不用翻审计日志就能核对「装的是什么、跑的是什么」。
+  const versions = versionReport()
+  const boot = bootInfoOf()
   return json(res, 200, {
     ok: true,
     data: {
       ok: true,
       app: APP_NAME,
-      version: pluginVersion(),
+      version: versions.running,
+      versions,
+      tools: boot.tools,
+      toolCount: boot.toolCount,
+      passiveMode: boot.passiveMode,
+      bootMs: boot.ms,
+      missing: boot.missing.map((item) => item.module),
       source: active.id,
       readOnly: active.readOnly === true,
       client: clientProbes,
@@ -680,6 +684,38 @@ export function handleEffect(ctx) {
   const { req, res, active, method } = ctx
   if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
   return json(res, 200, { ok: true, data: buildEffect(active) })
+}
+
+/** 数据体积治理（B-16）：GET 只读清单，POST action=apply 执行 / action=restore 还原归档。 */
+export async function handleRetention(ctx) {
+  const { req, res, active, url, method } = ctx
+  const dataDir = String((active.read && active.read().dataDir) || '').trim() || resolveEngramDataDir()
+  const policy = (source) => {
+    const pick = (key) => {
+      const raw = source && source[key] !== undefined ? source[key] : url.searchParams.get(key)
+      // 没传 / 传空 = 用内核默认值（30/90/3）；不能把 null 当 0，否则 GET 一查就把 30 天缩成 0 天。
+      if (raw === null || raw === undefined || String(raw).trim() === '') return undefined
+      const value = Number(raw)
+      return Number.isFinite(value) && value >= 0 ? value : undefined
+    }
+    return { usageDays: pick('usageDays'), archiveDays: pick('archiveDays'), skillVersions: pick('skillVersions') }
+  }
+  try {
+    if (method === 'GET') return json(res, 200, { ok: true, data: planRetention(dataDir, policy(null)) })
+    if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 GET / POST')
+    const body = await readBody(req)
+    const action = String((body && body.action) || 'apply')
+    if (action === 'restore') {
+      if (!body || !body.file) return fail(res, 400, 'bad-request', '还原需要给出 archive/ 下的文件名')
+      const restored = restoreArchive(dataDir, body.file)
+      return json(res, restored.ok === false ? 409 : 200, { ok: restored.ok !== false, data: restored })
+    }
+    if (action !== 'apply') return fail(res, 400, 'bad-request', 'action 只能是 apply 或 restore')
+    const result = await applyRetention(dataDir, { ...policy(body), message: body && body.message })
+    return json(res, result.ok === false ? 409 : 200, { ok: result.ok !== false, data: result })
+  } catch (error) {
+    return fail(res, 500, 'retention-failed', error && error.message ? error.message : String(error))
+  }
 }
 
 export async function handleRecall(ctx) {

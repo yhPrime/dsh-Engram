@@ -35,6 +35,22 @@
 
 ## 当前发布
 
+- **v0.52.0（工程与安全：打包闭包、缺件降级、凭据迁出、数据治理、版本自检）** — 0.51.0 的写入/固化批次（B-06–B-12）与本批 P2（B-13–B-17）一起发布
+  - **B-06 自动记录默认开 + 三闸** — `autoRecord` 默认 `true`；只记有交付动作的回合、同会话 intent 相似 ≥0.9 只给旧条 `hits+1`（`autoRecordDedupeSimilarity`）、每会话最多 30 条（`autoRecordSessionCap`）；关掉彻底静默
+  - **B-07 自动记录判 outcome** — 交付成功记 `success`、全失败记 `failed`、成败都有记 `partial`，失败工具名截断写入 `obstacles`；`outcomeSource:'auto'` 可被 `exp_feedback` 覆盖，`unknown` 只留给无工具无产物
+  - **B-08 固化触发器** — `exp_record` 后同族连续 3 条 `success` 自动产候选（三节模板、`pendingCommit:true`、`derivedFrom` 记来源 id），不覆盖已有技能；技能页可逐条确认/丢弃，`skillAutoDraft=false` 退出
+  - **B-09 固化按经验族分组** — 分组键从大类型改为 `family`（空族回退标签前 2，再按 taskId/intent 相似并簇），反例单独聚；`typeName` 只做过滤，产出不再混杂
+  - **B-10 技能正文模板化** — 来源只取 intent 稳定短语（去括注/省略号、60 字按词边界截断），正例 3–5、反例 1–3，固定「适用场景 / 步骤 / 坑」三节，坑来自 `obstacles`；生成后过占位词 lint，命中「…」「未留存」等拒写并记 audit
+  - **B-11 技能来源三分** — catalog 返回 `{derived, imported, drafts, groups}` 且三者加总为 total，提示段与控制台同源；26 个导入包不再显示成「已沉淀」
+  - **B-12 技能使用回执** — 技能进上下文记 `skill-shown`；`exp_feedback(skill, …)` 记真实回执（`inferred:false`）；回合 success 且技能在上下文时记弱信号 `inferredUses`，与真实使用分开统计；`skillUsageInference=false` 回滚推断
+  - **B-13 打包闭包检查** — 新增 `tools/check-closure.mjs`：静态扫全包相对 import/require，目标不在包内即 fail 点名；从 `index.js` 做可达性 BFS；挂进 `npm test` 与打包结尾，缺文件的包不再出厂
+  - **B-14 缺可选文件不拖垮插件** — `plugin.js` 顶层只留内核必需依赖，`auto-record` / `passive-recall` / UI shell 改为 `await import()`；失败记 audit、只关对应功能（UI 缺件时工具面照常可用），不再整插件「未运行」
+  - **B-15 GitHub token 不落 settings.json** — 推送/拉取前用 `git credential fill` 取凭据（Windows 走 Git Credential Manager）；登录与保存设置时迁移：管理器可用则 `git credential approve`，否则 Windows DPAPI 密文，两者都不可用才删明文并提示重登；设置页只显示「凭据档位 + 掩码」，日志不打印 token
+  - **B-16 数据保留与体积治理** — 设置 → 维护「数据体积与整理」先给只读清单再执行：30 天前用法日志折叠进 `usage-summary.jsonl`、90 天前已取代/已删除行移入 `archive/*.jsonl`（可逐条还原、退出召回热路径）、每个技能历史只留最近 3 份；活跃条数前后断言一致，有 git 仓库时整理前自动提交，失败不动数据
+  - **B-17 版本自检与运行信息** — 启动时对齐「运行中 / 已装 / 宿主依赖」三处版本，`/health` 与设置 → 维护「运行信息」给出运行中版本、被动召回档位、已注册工具名单、缺件与启动耗时；不一致红字告警
+  - **测试**：current kernel 131/131、ui 29/29、tools 11/11 全绿；新增 retention/git-credential/version-selfcheck/plugin-degrade/check-closure 等用例；发布门禁 release 全绿
+  - **回滚位**：`autoRecord=false`、`autoRecordOutcome=false`、`skillAutoDraft=false`、`skillGroupBy='legacy'`、`skillUsageInference=false`；凭据可从 `settings.json.bak` 恢复，归档可整目录移回
+
 - **v0.50.0（递送与可见：被动召回默认 on、召回即计数、提示段压成单行、控制台生效卡）** — 用户口径：先修「看得出在生效」这一层（计划书 P0 五条，0.50.0 批）
   - **B-01 被动召回默认 `shadow` → `on`** — `readEngineConfig()` 是「默认值 + 已保存」，只改出厂默认即可让从没设过的用户生效；显式 `shadow`/`off` 原样保留，不写迁移标记
   - **B-02 被动召回查询变体** — 候选查询从「原句」扩到最多 3 条：原句、上一条用户消息、首尾 60 字短查询（头部去「请你/帮我/能不能」等虚词），按 RRF（k=60、权重 0.3）合并排序；`passiveRecallQueryExpand:false` 可整体回滚到 0.49.0 单查询
