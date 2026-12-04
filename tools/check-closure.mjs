@@ -7,6 +7,9 @@
  * 这里补上另一半：
  *   ① 静态扫包内所有 .js/.mjs 的相对 import/require/export-from，解析结果不在包内即 FAIL 点名；
  *   ② 从入口（index.js / client.js / tools/*.mjs）做 import 图 BFS，报告不可达文件；
+ *      注意：unreachable 只作参考。0.50 B-14 起可选模块用 import('./' + name + '.js') 懒加载，
+ *      扫描器解析不了模板拼接的动态 specifier，kernel/index.js、auto-record.js、passive-recall.js、
+ *      credential-helper.mjs 会稳定出现在 unreachable 里，不代表漏打包（构建清单与复制阶段仍会硬失败）。
  *   ③ 开发仓里存在、package.json#files 声明了、但本次构建没进包的，也算 FAIL。
  * 输出机器可读、最多 3 行；可单独运行，也由 build-release 在 staging 阶段与 npm test 调用。
  *
