@@ -292,6 +292,9 @@ export function buildTools(defineTool, config = {}) {
         intent: args.intent,
         action: args.action,
         outcome: args.outcome,
+        // 0.51 B-07：自动判的 outcome 带来源标记；obstacles 是失败工具名（固化时写「坑」）。
+        outcomeSource: args.outcomeSource,
+        obstacles: args.obstacles,
         // 用上面算好的 sessionId：binding 为 null 时退回「最近写入会话」，
         // 否则 tool/call 尚未落盘（宿主约 5s 才刷盘）会让本行 sessionId=undefined。
         sessionId,

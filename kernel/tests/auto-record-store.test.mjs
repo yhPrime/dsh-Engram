@@ -19,7 +19,7 @@ function writeSession(root, sessionId, events) {
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), events.map((event) => JSON.stringify(event)).join('\n'), 'utf8')
 }
 
-test('钩子落库：一行 unknown，intent/action/sessionId/turn 对得上', async () => {
+test('钩子落库：0.51 B-07 起按工具成败落 outcome（单次成功 → success），intent/action/sessionId/turn 对得上', async () => {
   const dataDir = tempDir('engram-store-')
   const sessionsRoot = tempDir('engram-sessions-')
   try {
@@ -43,7 +43,8 @@ test('钩子落库：一行 unknown，intent/action/sessionId/turn 对得上', a
     const row = store.experiences.find((item) => item.intent === '给设置页加自动记录开关')
     assert.ok(row, '自动记录没有落库')
     assert.equal(row.sessionId, 'sess-e2e')
-    assert.equal(row.outcome, 'unknown')
+    assert.equal(row.outcome, 'success')
+    assert.equal(row.outcomeSource, 'auto')
     assert.match(row.action, /改 client\.js/)
     assert.match(row.note, /\[auto\]/)
     // 0.21.1 P0：来源必须真落库（buildAutoRecord → exp_record → store 的 origin 透传链）。

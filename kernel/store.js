@@ -1614,6 +1614,15 @@ export function upsertExperience(store, input, options = {}) {
   if (hasOutcome && !Object.prototype.hasOwnProperty.call(OUTCOME_SCORES, rawOutcome)) {
     throw new Error(`outcome 只能是 ${Object.keys(OUTCOME_SCORES).join(' / ')}，收到：${rawOutcome}`)
   }
+  // 0.51 B-07：自动判成败的来源标记 + 失败工具名（只有自动记录带；手动/反馈不带）。
+  const outcomeSource = input.outcomeSource === 'auto' ? 'auto' : ''
+  const obstaclesInput = Array.isArray(input.obstacles)
+    ? [...new Set(input.obstacles.map((name) => String(name || '').trim().slice(0, 40)).filter((name) => name !== ''))].slice(0, 10)
+    : []
+  const autoMetaOf = () => ({
+    ...(outcomeSource === '' ? {} : { outcomeSource }),
+    ...(obstaclesInput.length === 0 ? {} : { obstacles: obstaclesInput }),
+  })
   if (input.expectedOutcome !== undefined && input.expectedOutcome !== null && String(input.expectedOutcome).trim() !== ''
     && !Object.prototype.hasOwnProperty.call(OUTCOME_SCORES, String(input.expectedOutcome).trim())) {
     throw new Error(`expectedOutcome 只能是 ${Object.keys(OUTCOME_SCORES).join(' / ')}，收到：${input.expectedOutcome}`)
@@ -1805,6 +1814,7 @@ export function upsertExperience(store, input, options = {}) {
     foldExpiredFeedback(duplicate, nowMs, decayDays)
     syncDerivedFeedback(duplicate)
     if (cleanNote.text !== '') duplicate.note = cleanNote.text
+    Object.assign(duplicate, autoMetaOf())
     if (hasExplicitType && type !== undefined) {
       duplicate.typeId = type.id
       duplicate.typeName = type.name
@@ -1847,6 +1857,7 @@ export function upsertExperience(store, input, options = {}) {
     if (stepTotal !== null) revivable.stepTotal = stepTotal
     if (failedStep !== null) revivable.failedStep = failedStep
     if (cleanNote.text !== '') revivable.note = cleanNote.text
+    Object.assign(revivable, autoMetaOf())
     // 先清掉「谁曾取代它」的指针，避免悬空链。
     for (const item of store.experiences) {
       if (item.supersedes === revivable.id && item.id !== revivable.id) item.supersedes = null
@@ -1917,6 +1928,7 @@ export function upsertExperience(store, input, options = {}) {
     })(),
     ...(typeof input.skillId === 'string' && input.skillId.trim() !== '' ? { skillId: input.skillId.trim() } : {}),
     outcome,
+    ...autoMetaOf(),
     note: cleanNote.text,
     origin: input.origin === 'auto' ? 'auto' : input.origin === 'external' ? 'external' : 'manual',
     registeredAt: now,

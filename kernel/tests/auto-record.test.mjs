@@ -74,7 +74,7 @@ test('buildAutoRecord: 模型本回合已 exp_record → null（不重复记）'
   assert.equal(result, null)
 })
 
-test('buildAutoRecord: 正常回合不带 outcome（由存储层落 unknown），note 带过程与产物', async () => {
+test('buildAutoRecord: 0.51 B-07 起按交付动作判 outcome（成功+失败 → partial），note 带过程与产物', async () => {
   const result = buildAutoRecord({
     sessionId: 'sess-1',
     turn: 3,
@@ -89,7 +89,9 @@ test('buildAutoRecord: 正常回合不带 outcome（由存储层落 unknown）�
   assert.equal(result.sessionId, 'sess-1')
   assert.equal(result.turn, 3)
   assert.equal(result.cwd, 'C:\\ws')
-  assert.equal(result.outcome, undefined)
+  assert.equal(result.outcome, 'partial')
+  assert.equal(result.outcomeSource, 'auto')
+  assert.deepEqual(result.obstacles, ['pwsh'])
   assert.equal(result.volatility, 'perishable')
   assert.match(result.note, /\[auto\]/)
   assert.match(result.note, /1 次工具失败/)

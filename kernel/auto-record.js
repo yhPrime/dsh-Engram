@@ -352,10 +352,27 @@ export function buildAutoObject({ sessionId, turn, cwd, intent, tools, objectMin
 }
 
 /**
+ * 0.51 B-07：回合级自动成败。只由**交付动作**的失败信号推导，判据固定：
+ * 成功交付 0 条且失败>0 → failed；失败 0 条且成功>0 → success；两边都有 → partial。
+ * 工具成功不等于任务成功，所以 success 仍可能被 exp_feedback 改写（outcomeSource 标来源）。
+ * @returns {'failed'|'success'|'partial'|''} '' = 判不出
+ */
+export function autoOutcomeOf(deliveredOk, deliveredFailed) {
+  const ok = Number(deliveredOk) || 0
+  const bad = Number(deliveredFailed) || 0
+  if (bad === 0 && ok > 0) return 'success'
+  if (ok === 0 && bad > 0) return 'failed'
+  if (ok > 0 && bad > 0) return 'partial'
+  return ''
+}
+
+/**
  * 纯函数：根据一回合的工具序列生成 exp_record 入参。
+ * @param {object} input
+ * @param {boolean} [outcomeEnabled=true] 0.51 B-07：config.autoRecordOutcome=false 时不写 outcome
  * @returns {object|null} null = 不该自动记
  */
-export function buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir }) {
+export function buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir, outcomeEnabled = true }) {
   const text = String(intent || '').trim()
   if (!isRecordableIntent(text)) return null
   const list = (Array.isArray(tools) ? tools : []).filter((tool) => tool && typeof tool.name === 'string')
@@ -365,8 +382,13 @@ export function buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir }
   const process = summarizeProcess(list)
   if (process === '') return null
   const failed = list.filter((tool) => tool.isError === true).length
+  // 0.51 B-07：交付动作的成败决定 outcome；失败工具名截断落 obstacles，供固化时写进「坑」。
+  const deliveredFailed = delivered.filter((tool) => tool.isError === true)
+  const autoOutcome = outcomeEnabled === false ? '' : autoOutcomeOf(delivered.length - deliveredFailed.length, deliveredFailed.length)
+  const obstacles = [...new Set(list.filter((tool) => tool.isError === true).map((tool) => clipByCodePoint(tool.name, 40)).filter((name) => name !== ''))].slice(0, 10)
   const artifacts = artifactsOf(list)
   const noteParts = [`[auto] ${delivered.length} 次交付动作${failed > 0 ? `，${failed} 次工具失败` : ''}`, `过程：${process}`]
+  if (obstacles.length > 0) noteParts.push(`失败：${obstacles.join('、')}`)
   if (artifacts.length > 0) noteParts.push(`产物：${artifacts.join('、')}`)
   const tags = autoTagsOf({ intent: text, process, artifacts, cwd, tools: list, dataDir })
   return {
@@ -385,7 +407,9 @@ export function buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir }
     artifacts,
     // 标签必须自带（0.24.x）：自动记录没有模型参与，事后没人补，用户只能一条条手填。
     ...(tags.length === 0 ? {} : { context: tags }),
-    // 不写 outcome：落 unknown（G=0），事后由 exp_feedback 修正。
+    // 0.51 B-07：自动判成败（unknown 只留给无交付动作的回合，那种回合在上面已 return null）。
+    ...(autoOutcome === '' ? {} : { outcome: autoOutcome, outcomeSource: 'auto' }),
+    ...(obstacles.length === 0 ? {} : { obstacles }),
   }
 }
 
@@ -486,7 +510,7 @@ export function createAutoRecorder({ config, record, object = null, audit }) {
           return
         }
       }
-      const args = buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir: dataDirOf() })
+      const args = buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir: dataDirOf(), outcomeEnabled: config.autoRecordOutcome !== false })
       if (args === null) return
       const exec = { agent: { id: sessionId, session: { header: { cwd: args.cwd } } } }
       await record.execute(args, exec)
