@@ -359,7 +359,7 @@
 
 ### GET /effect
 
-被动召回到底生效了多少（0.50.0 B-04）：只统计 `tool === 'passive-recall'` 的 usage 行。
+被动召回到底生效了多少（B-04）：只统计 `tool === 'passive-recall'` 的 usage 行。
 
 `{ total, injected, shadowOnly, injectedItems, injectRate, avgChars, maxScore, medScore, lastAt, skipped, top }`
 
