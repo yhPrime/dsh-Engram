@@ -112,39 +112,39 @@
       "file": "client/75-settings.js",
       "lines": [
         5760,
-        6520
+        6522
       ]
     },
     {
       "name": "80-objects",
       "file": "client/80-objects.js",
       "lines": [
-        6521,
-        6602
+        6523,
+        6604
       ]
     },
     {
       "name": "85-nav",
       "file": "client/85-nav.js",
       "lines": [
-        6603,
-        6690
+        6605,
+        6692
       ]
     },
     {
       "name": "90-console",
       "file": "client/90-console.js",
       "lines": [
-        6691,
-        7073
+        6693,
+        7075
       ]
     },
     {
       "name": "95-entry",
       "file": "client/95-entry.js",
       "lines": [
-        7074,
-        7244
+        7076,
+        7246
       ]
     }
   ]
