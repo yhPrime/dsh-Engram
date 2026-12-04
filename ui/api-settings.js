@@ -24,7 +24,7 @@ export const SETTINGS_SPEC = {
     { key: 'recallLimitDefault', label: '召回默认条数', type: 'number', hint: '默认 3', tip: 'exp_recall 不传 limit 时返回几条候选。显式传 limit 时按传的来（上限 8）。' },
     { key: 'autoRecord', label: '自动记录回合', type: 'boolean', default: false, hint: '默认关', tip: '默认关闭。打开后每个回合收尾时，把这一轮的交付动作自动记成一条经验（note 里带工具序列与产物）；每轮都记会攒下大量没人回看的行。纯问答、寒暄、以及本回合已经手动 exp_record 的不会重复记；关着就完全依赖模型手动记录。' },
     // 0.49.0 被动召回：模型不主动 exp_recall 时，也能在每轮开头看到 1–2 条相关经验。
-    { key: 'passiveRecall', label: '被动召回', type: 'enum', values: ['off', 'shadow', 'on'], labels: { off: '关', shadow: '影子（默认，只记账）', on: '生效（注入提醒）' }, hint: '默认 shadow', tip: 'shadow：每轮照常检索并写 usage 判据，但不改消息，用来验证准确率；on：真正把 1–2 条经验作为一条用户消息插到本轮输入前；off：完全不读库。建议先 shadow 观察几天再切 on。' },
+    { key: 'passiveRecall', label: '被动召回', type: 'enum', values: ['off', 'shadow', 'on'], labels: { off: '关', shadow: '影子（只记账，不注入）', on: '生效（注入提醒）' }, hint: '默认 on', tip: 'on：真正把 1–2 条经验作为一条用户消息插到本轮输入前；shadow：每轮照常检索并写 usage 判据，但不改消息（想先验证准确率时用）；off：完全不读库。' },
     { key: 'passiveRecallMaxItems', label: '被动召回条数', type: 'number', group: '被动召回', hint: '默认 2，范围 1–5', tip: '每轮最多注入几条经验；默认 2。条数越多越容易混进无关经验，先别调高。' },
     { key: 'passiveRecallMaxChars', label: '被动召回字数', type: 'number', group: '被动召回', hint: '默认 600，按字符计', tip: '注入提醒的总字符上限（含标题行），默认 600；单条正文也会截断，避免一条长经验把上下文吃掉。' },
     { key: 'passiveRecallMinScore', label: '被动召回门槛', type: 'number', group: '被动召回', hint: '0~1，默认 0.20', tip: '候选平均相似度低于这个值就不注入；调高更保守（少注入、更准），调低更激进。0.20 是计划书预登记的起点。' },

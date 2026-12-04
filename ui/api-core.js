@@ -9,7 +9,7 @@
 
 import { createLiveSource, resolveLiveDataDir } from './live.js'
 import { createMockSource } from './mock.js'
-import { FEEDBACK_ETA, RECALL_PASSTHROUGH_KEYS, codedError, detailOf, emptyStore, listOf, numberParam, recallOf, statsOf, statsOfManifest, typesOf, typesOfManifest, usageSummary } from './data-source.js'
+import { FEEDBACK_ETA, RECALL_PASSTHROUGH_KEYS, codedError, detailOf, effectSummary, emptyStore, listOf, numberParam, recallOf, statsOf, statsOfManifest, typesOf, typesOfManifest, usageSummary } from './data-source.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { readUiConfig } from '../kernel/settings.js'
@@ -298,6 +298,13 @@ export function buildUsageSummary(source) {
     : { calls: 0, chars: 0, avgChars: 0, byTool: {} }
 }
 
+/** `/effect` 的 data：被动召回生效摘要（B-04）。 */
+export function buildEffect(source) {
+  return source && typeof source.effectSummary === 'function'
+    ? source.effectSummary()
+    : effectSummary([])
+}
+
 /**
  * 控制台动作：召回 / 记录 / 沉淀 / 类型 / 校验 / 设置。
  * live 交给 kernel engine；mock 能做记录与简化召回，其余明确「示例模式不支持」。
@@ -530,6 +537,7 @@ export function createRequestHandler(domains = {}) {
       if (route === '/skills') return await skill.handleSkills(ctx)
       if (route === '/usage') return await handleUsage(ctx)
       if (route === '/usage-summary') return await handleUsageSummary(ctx)
+      if (route === '/effect') return await handleEffect(ctx)
       if (route === '/recall') return await handleRecall(ctx)
       if (route === '/record') return await handleRecord(ctx)
       if (route === '/review') return await handleReview(ctx)
@@ -666,6 +674,12 @@ export function handleUsageSummary(ctx) {
   const { req, res, active, url, method, deps } = ctx
   if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
   return json(res, 200, { ok: true, data: buildUsageSummary(active) })
+}
+
+export function handleEffect(ctx) {
+  const { req, res, active, method } = ctx
+  if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
+  return json(res, 200, { ok: true, data: buildEffect(active) })
 }
 
 export async function handleRecall(ctx) {

@@ -142,12 +142,17 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 0.46.0 A2/D3：unknown 结果不进 critic（filter）；legacy 保留 0.45.0 行为，供回退与对拍。
   criticUnknownMode: 'filter',
   // 0.49.0 被动召回（计划书 §5）：pre-step 自动带 1–2 条相关经验。
-  // - off：完全不读库；shadow：照算、记账，但不改 messages（默认，先攒 3 天判据）；on：真正注入。
-  passiveRecall: 'shadow',
+  // - off：完全不读库；shadow：照算、记账，但不改 messages；on：真正注入。
+  // 0.50.0 B-01：默认由 shadow 改 on——出厂就生效，否则用户永远看不到经验被用上。
+  // 想只看判据不注入的，显式存 shadow（设置页或插件行），readEngineConfig 会尊重已存值。
+  passiveRecall: 'on',
   passiveRecallMaxItems: 2,
   passiveRecallMaxChars: 600,
   passiveRecallMinScore: 0.2,
   passiveRecallCooldownTurns: 1,
+  // 0.50.0 B-02：多查询变体（原句 + 上一条用户消息 + 短查询）。长消息单查询会被稀释，
+  // 置 false 可整体回滚到 0.49.0 的单查询行为。
+  passiveRecallQueryExpand: true,
 })
 
 /** 磁盘上真实保存的内核参数（不含默认值）。插件行配置的覆盖判断走这里，避免默认值压掉插件行。 */

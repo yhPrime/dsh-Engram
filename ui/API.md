@@ -95,6 +95,7 @@
 | GET | `/skills` | 读 | 固化技能列表 + 目录树 |
 | GET | `/usage` | 读 | `exp_*` 调用流水 |
 | GET | `/usage-summary` | 读 | 调用次数与回执字符数汇总 |
+| GET | `/effect` | 读 | 被动召回生效摘要（注入/判定/跳过/被注入经验） |
 | POST | `/recall` | 读 | 跑一次召回 |
 | POST | `/record` | 写 | 写一条经验 |
 | POST | `/review` | 写 | 经验 / 技能时效复核 |
@@ -355,6 +356,17 @@
 ### GET /usage-summary
 
 调用次数与回执字符数汇总：`{ calls, chars, avgChars, byTool }`（部分数据源另给 `withChars`）。
+
+### GET /effect
+
+被动召回到底生效了多少（0.50.0 B-04）：只统计 `tool === 'passive-recall'` 的 usage 行。
+
+`{ total, injected, shadowOnly, injectedItems, injectRate, avgChars, maxScore, medScore, lastAt, skipped, top }`
+
+- `total` 判定轮数；`injected` 真正注入轮数；`shadowOnly = total - injected`（shadow 模式只记账）。
+- `injectRate = injected / total`；`injectedItems` 为各轮注入条数之和；`avgChars` 为注入正文平均字符数。
+- `skipped`：`{ 原因: 次数 }`（`empty` / `low-score` / `cooldown` / `disabled` 等）。
+- `top[]`：被注入最多的经验 `{ id, count, lastQuery }`，降序取前 10；`lastQuery` 是最近一次触发它的意图摘要。
 
 ### GET /graph
 

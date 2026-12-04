@@ -10,7 +10,7 @@
 
 import { createHash, randomUUID } from 'node:crypto'
 
-import { logUsage, rankExperiences, readStore } from './store.js'
+import { bumpRetrievals, logUsage, rankExperiences, readStore } from './store.js'
 import { readRuntimeEnv } from './settings.js'
 import { lifecycleOf } from './retrieval.js'
 import { SESSION_CATALOG_KIND } from './skills.js'
@@ -25,6 +25,11 @@ const DEFAULT_MAX_ITEMS = 2
 const DEFAULT_MAX_CHARS = 600
 const DEFAULT_MIN_SCORE = 0.2
 const DEFAULT_COOLDOWN_TURNS = 1
+const MAX_QUERY_VARIANTS = 3
+const VARIANTS_CLIP_CHARS = 200
+const SHORT_QUERY_CHARS = 60
+const RRF_K = 60
+const RRF_WEIGHT = 0.3
 
 /** 归一三档开关：未知值一律回落 shadow（宁可少注入，也不静默全开）。 */
 export function normalizePassiveMode(value) {
@@ -70,6 +75,38 @@ function isDeadLifecycle(lifecycle) {
   return lifecycle === 'deleted' || lifecycle === 'superseded' || lifecycle === 'retired'
 }
 
+/**
+ * B-02：确定性查询变体（不用分词器、不调模型）。
+ * 长用户消息会把关键句稀释到阈值以下，所以除了原句，再补最近一条用户消息与一个短查询。
+ * 变体按顺序去重，最多 MAX_QUERY_VARIANTS 个。
+ */
+export function passiveQueryVariants(intent, extraTexts = []) {
+  const variants = []
+  const push = (text) => {
+    const clipped = clipText(String(text === undefined || text === null ? '' : text).trim(), VARIANTS_CLIP_CHARS).trim()
+    if (clipped !== '' && !variants.includes(clipped)) variants.push(clipped)
+  }
+  const merged = [String(intent || '')]
+    .concat((Array.isArray(extraTexts) ? extraTexts : []).slice(0, 2).map((text) => String(text || '')))
+    .filter((text) => text.trim() !== '')
+    .join(' ')
+  push(merged)
+  // 长消息里请求可能在前半句也可能在末尾；短查询取首尾各 60 个码点，两段都试。
+  push(shortEdgeOf(merged, 'head'))
+  push(shortEdgeOf(merged, 'tail'))
+  return variants.slice(0, MAX_QUERY_VARIANTS)
+}
+
+/** 去掉常见开头虚词后取开头或结尾 SHORT_QUERY_CHARS 个码点，作为「动作+对象」的粗短查询。 */
+function shortEdgeOf(text, edge) {
+  const chars = Array.from(String(text === undefined || text === null ? '' : text).replace(/[\s\u3000]+/gu, ' ').trim())
+  if (chars.length <= SHORT_QUERY_CHARS) return ''
+  const head = edge === 'tail' ? chars.slice(-SHORT_QUERY_CHARS) : chars.slice(0, SHORT_QUERY_CHARS)
+  let value = head.join('')
+  if (edge !== 'tail') value = value.replace(/^(请你|请|帮我|帮忙|麻烦你|麻烦|现在|我们|能不能|可不可以|你)+/u, '')
+  return value.trim()
+}
+
 function skippedReasonOf(items, candidates, topSimilarity, minScore) {
   if (items.length > 0) return null
   if (candidates.length === 0) return 'empty'
@@ -103,23 +140,58 @@ export function buildPassiveCandidates(options = {}) {
   } catch {
     return empty('error')
   }
-  let ranked
-  try {
-    ranked = rankExperiences(store, rawIntent, Math.max(8, maxItems * 2), {
-      routing: config.routing,
-      retrievalMode: config.retrievalMode,
-      criticUnknownMode: config.criticUnknownMode,
-      current: readRuntimeEnv(config),
-      // 主动注入绝不带 mismatch：它默认就被滤掉，这里显式写死避免将来默认值变化。
-      includeMismatched: false,
-      now,
-    })
-  } catch {
-    return empty('error')
+  const extraTexts = Array.isArray(options.extraTexts) ? options.extraTexts : []
+  // B-02 可回滚：passiveRecallQueryExpand=false 退回单查询（0.49.0 行为）。
+  const variants = config.passiveRecallQueryExpand === false
+    ? [rawIntent]
+    : passiveQueryVariants(rawIntent, extraTexts)
+  if (variants.length === 0) return empty('empty')
+  const rankOptions = {
+    routing: config.routing,
+    retrievalMode: config.retrievalMode,
+    criticUnknownMode: config.criticUnknownMode,
+    current: readRuntimeEnv(config),
+    // 主动注入绝不带 mismatch：它默认就被滤掉，这里显式写死避免将来默认值变化。
+    includeMismatched: false,
+    now,
   }
 
-  const candidates = Array.isArray(ranked && ranked.candidates) ? ranked.candidates : []
-  const topSimilarity = round4(ranked && ranked.topSimilarity)
+  // B-02：多查询 + RRF 合并。每个变体各召回一次，同一条经验按
+  // 「相似度 + 0.3×1/(60+排名)」合流；相似度取各变体最高值，避免长消息把关键句埋掉。
+  const merged = new Map()
+  let topSimilarity = 0
+  for (const variant of variants) {
+    let ranked
+    try {
+      ranked = rankExperiences(store, variant, Math.max(8, maxItems * 2), rankOptions)
+    } catch {
+      continue
+    }
+    topSimilarity = Math.max(topSimilarity, round4(ranked && ranked.topSimilarity))
+    const rankedCandidates = Array.isArray(ranked && ranked.candidates) ? ranked.candidates : []
+    rankedCandidates.forEach((candidate, rank) => {
+      if (candidate === null || typeof candidate !== 'object') return
+      const evidence = Array.isArray(candidate.evidence) ? candidate.evidence : []
+      const primary = evidence[0]
+      if (primary === undefined || primary === null) return
+      const key = String(primary.id)
+      const similarity = Number(candidate.mean_similarity) || 0
+      const rrf = 1 / (RRF_K + rank + 1)
+      const seen = merged.get(key)
+      if (seen === undefined) {
+        merged.set(key, { candidate, similarity, rrf })
+        return
+      }
+      seen.rrf += rrf
+      if (similarity > seen.similarity) {
+        seen.candidate = candidate
+        seen.similarity = similarity
+      }
+    })
+  }
+  const candidates = Array.from(merged.values())
+    .sort((left, right) => (right.similarity + RRF_WEIGHT * right.rrf) - (left.similarity + RRF_WEIGHT * left.rrf))
+    .map((entry) => entry.candidate)
   const rowsById = new Map()
   for (const row of Array.isArray(store.experiences) ? store.experiences : []) {
     rowsById.set(String(row.id), row)
@@ -163,6 +235,7 @@ export function buildPassiveCandidates(options = {}) {
     skipped: skippedReasonOf(limited, candidates, topSimilarity, minScore),
     topSimilarity,
     maxChars,
+    variantCount: variants.length,
   }
 }
 
@@ -220,13 +293,15 @@ function nodesOf(session) {
   return nodes
 }
 
-/** 从会话可见面倒扫最近一条「真人用户消息」；跳过本插件注入的提醒与技能目录。 */
-export function latestUserIntentOf(session, options = {}) {
+/** 从会话可见面倒扫最近 N 条「真人用户消息」；跳过本插件注入的提醒与技能目录。 */
+export function latestUserIntentsOf(session, options = {}) {
   const nodes = nodesOf(session)
-  if (nodes === null || typeof session.eventAt !== 'function') return ''
+  if (nodes === null || typeof session.eventAt !== 'function') return []
+  const want = clampInt(options.limit, 1, 1, 4)
   const lookback = clampInt(options.lookback, 200, 1, 2000)
   const scanned = Math.min(nodes.length, lookback)
-  for (let offset = 0; offset < scanned; offset += 1) {
+  const texts = []
+  for (let offset = 0; offset < scanned && texts.length < want; offset += 1) {
     const seq = nodes[nodes.length - 1 - offset]
     let event = null
     try {
@@ -240,9 +315,14 @@ export function latestUserIntentOf(session, options = {}) {
       : {}
     if (source.kind === PASSIVE_KIND || source.kind === SESSION_CATALOG_KIND) continue
     const text = messageTextOf(event)
-    if (text !== '') return text
+    if (text !== '') texts.push(text)
   }
-  return ''
+  return texts
+}
+
+/** 最近一条真人用户消息（B-02 起内部走 latestUserIntentsOf）。 */
+export function latestUserIntentOf(session, options = {}) {
+  return latestUserIntentsOf(session, { ...options, limit: 1 })[0] || ''
 }
 
 /** 从会话事件里取当前回合号；宿主的 turn/start 事件带 data.turn。取不到返回 null。 */
@@ -317,7 +397,8 @@ export function createPassiveRecallHook(options = {}) {
 
   const log = (dataDir, entry) => {
     try {
-      logUsage(dataDir, { tool: 'passive-recall', event: 'inject', ...entry }, {
+      // B-03：shadow 只记「算过」，on 才记「注入」；两者必须可区分，否则注入率永远算不清。
+      logUsage(dataDir, { tool: 'passive-recall', event: entry.mode === 'on' ? 'inject' : 'shadow', ...entry }, {
         enabled: config.usageLog !== false,
         maxBytes: config.usageLogMaxBytes,
       })
@@ -342,7 +423,8 @@ export function createPassiveRecallHook(options = {}) {
       const sessionId = agent !== null && typeof agent.id === 'string' && agent.id !== ''
         ? agent.id
         : (session !== null && typeof session.id === 'string' ? session.id : '')
-      const intent = latestUserIntentOf(session)
+      const intents = latestUserIntentsOf(session, { limit: 2 })
+      const intent = intents[0] || ''
       const turn = latestTurnOf(session)
       const entryState = sessionStateOf(state, sessionId)
       const cooldown = clampInt(config.passiveRecallCooldownTurns, DEFAULT_COOLDOWN_TURNS, 0, 20)
@@ -364,7 +446,7 @@ export function createPassiveRecallHook(options = {}) {
       entryState.lastAttemptTurn = turn
 
       const dataDir = String(dataDirOf() || '')
-      const built = buildPassiveCandidates({ dataDir, intent, config })
+      const built = buildPassiveCandidates({ dataDir, intent, extraTexts: intents.slice(1), config })
       const chars = built.items.length === 0 ? 0 : Array.from(renderPassiveMessage(built, config)).length
       const baseEntry = {
         mode,
@@ -374,6 +456,9 @@ export function createPassiveRecallHook(options = {}) {
         scores: built.items.map((item) => item.score),
         chars,
         latencyMs: Date.now() - startedAt,
+        // B-02 取证：记下判定用的查询与变体数，下轮才能回放「为什么没注入」。
+        query: clipText(intent, 120),
+        variants: Number(built.variantCount) || 1,
       }
       if (built.items.length === 0) {
         log(dataDir, { ...baseEntry, skipped: built.skipped || 'empty', fingerprint: '' })
@@ -414,6 +499,12 @@ export function createPassiveRecallHook(options = {}) {
       }
       rememberFingerprint(entryState, fingerprint)
       entryState.lastInjectTurn = turn
+      // B-03：真正进了上下文的经验才算「被提取」；只发一条 id 给账本，其余照旧。
+      try {
+        bumpRetrievals(dataDir, built.items.flatMap((item) => [item.id, ...(Array.isArray(item.ids) ? item.ids : [])]))
+      } catch {
+        // 计数失败不影响注入。
+      }
       log(dataDir, { ...baseEntry, chars: Array.from(text).length, skipped: null, fingerprint })
       return decision
     } catch (error) {
