@@ -607,6 +607,7 @@ Git 备份状态：
 - `currentRoot`：切换存储位置并迁移数据；失败 → 409 `root-move-failed`。
 - `config` / `ui` / `git`：按 `spec` 声明过的键写入；`null` 或空串等于「恢复默认」（删键），未声明的键不落盘、不误删。
 - 保存后下一次请求即生效（无需重启）；成功返回 `{ action: "saved" }`。
+- 保存时若设置文件里还有明文 GitHub token（`git.token`），会先留 `settings.json.bak`，再迁到系统凭据管理器（不可用时 DPAPI 密文）；两者都不可用时删掉明文并在回执里带 `credential` 说明需重新登录。
 
 ### POST /sync
 
@@ -615,7 +616,7 @@ Git 备份状态：
 - `init`：在数据目录 `git init` 并设置 `origin`（已存在则只更新 origin）。
 - `push`：`git add -A -- .` → 有改动就 commit → `git push -u origin <branch>`；`force: true` 按设置的推送策略强推（覆盖前把旧远端 HEAD 存进 `refs/engram/overwritten/*`）。
 - `pull`：`fetch` + `merge --ff-only`；分叉不自动合并，返回原因。
-- `disconnect`：只清 `repoUrl`，本地提交历史与 GitHub 登录令牌保留。
+- `disconnect`：只清 `repoUrl`，本地提交历史与系统凭据管理器里的登录凭据都保留。
 - 失败不抛 500，用 `ok:false + reason` 表达；未知 action → 400 `bad-action`。
 
 ### POST /github
@@ -623,11 +624,11 @@ Git 备份状态：
 请求体：`{ action, token?, name?, private?, repoUrl?, message?, noOpen? }`。
 
 - `device-start` → `{ userCode, verificationUri, expiresIn, interval, opened, copied }`：GitHub OAuth 设备码登录；`noOpen: true` 时不抢浏览器与剪贴板。
-- `device-poll` → `{ status: pending | slow-down | authorized | expired | denied, interval?, user? }`；`authorized` 时 token 已写入设置，无需再传。节奏由宿主掌握，轮询过快只会得到 `pending` + `waitMs`。
+- `device-poll` → `{ status: pending | slow-down | authorized | expired | denied, interval?, user? }`；`authorized` 时 token 已交给系统凭据管理器（设置文件不留明文），无需再传。节奏由宿主掌握，轮询过快只会得到 `pending` + `waitMs`。
 - `device-cancel` → `{ status: "cancelled" }`。
 - `login` → `{ ok, login, name, avatarUrl }`；`repos` → `{ ok, total, repos: [...] }`（owner + collaborator，最多 100）。
 - `create` → 建空仓库（`auto_init: false`）、存地址、`git init` + 推送；`select` → 选中已有仓库，存地址后初始化并推送。
-- `token` 可随请求临时传入，传了就写进设置的 `git.token`；之后无需再贴。
+- `token` 可随请求临时传入（仅本次使用）：传了就交给系统凭据管理器，不可用时 DPAPI 密文兜底；之后无需再贴。`GET /settings` 只回 `gitAuth`（`storage` / `label` / `masked` / `hint`），不回 token。
 - 错误码：`bad-action`、`repo-required`（select 缺 repoUrl）、`github`（GitHub 返回错误 / 没 token / 仓库名校验）。
 
 ### POST /chat-save

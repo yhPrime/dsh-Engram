@@ -8,6 +8,8 @@
  *  - 任何失败都返回结构化原因，不 throw 到工具层（除了参数校验）。
  */
 import { execFile } from 'node:child_process'
+
+import { resolveToken } from './git-credential.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -52,6 +54,20 @@ export function resolveGitConfig(config = {}) {
     autoBackupMinutes,
     pushStrategy,
   }
+}
+
+/**
+ * 0.52 B-15：动作前补 token——显式传的 > 系统凭据管理器 > DPAPI 密文。
+ * 在内存里用，不写回配置；拿不到就按匿名推送走（失败信息照常打码）。
+ */
+async function withResolvedToken(resolved, repoUrl, config = {}) {
+  if (resolved.token !== '') return resolved
+  const found = await resolveToken(String(repoUrl || resolved.repoUrl || '').trim(), { tokenEnc: config.tokenEnc })
+  if (found.token !== '') {
+    resolved.token = found.token
+    resolved.tokenSource = found.source
+  }
+  return resolved
 }
 
 function runGit(args, options = {}) {
@@ -170,6 +186,7 @@ export async function gitStatus(dataDir, config = {}, options = {}) {
   }
   // options.fetch=true 才联网；默认读状态仍然零网络，保持 GET /sync 快。
   if (options.fetch === true && state.configured && resolved.repoUrl !== '') {
+    await withResolvedToken(resolved, resolved.repoUrl, config)
     const fetched = await fetchOrigin(dataDir, resolved, options.fetchTimeout)
     state.fetched = fetched.code === 0
     state.fetchError = fetched.code === 0 ? '' : mask(tail(fetched.stderr), resolved.token)
@@ -241,6 +258,7 @@ export async function gitPush(dataDir, config = {}, options = {}) {
   const remote = await runGit(['config', '--get', 'remote.origin.url'], { cwd: dataDir })
   const repoUrl = remote.code === 0 ? remote.stdout.trim() : resolved.repoUrl
   if (repoUrl === '') return { ok: false, action: 'push', committed, pushed: false, reason: '没有配置远端仓库（设置里填 repoUrl 或先初始化）' }
+  await withResolvedToken(resolved, repoUrl, config)
   // 先把远端分支同步到 origin/<branch>，才判断得清「会不会覆盖别人」。
   await runGit([...tokenArgs(repoUrl, resolved.token), 'fetch', '--quiet', 'origin', `${branch}:refs/remotes/origin/${branch}`], { cwd: dataDir })
   const remoteHead = await runGit(['rev-parse', 'origin/' + branch], { cwd: dataDir })
@@ -312,6 +330,7 @@ export async function gitPull(dataDir, config = {}) {
   const remote = await runGit(['config', '--get', 'remote.origin.url'], { cwd: dataDir })
   const repoUrl = remote.code === 0 ? remote.stdout.trim() : resolved.repoUrl
   if (repoUrl === '') return { ok: false, action: 'pull', reason: '没有配置远端仓库' }
+  await withResolvedToken(resolved, repoUrl, config)
   // 显式写目标 ref：只写 fetch origin <branch> 时不一定更新 origin/<branch>，后面 merge 就会找不到
   const fetch = await runGit([...tokenArgs(repoUrl, resolved.token), 'fetch', '--quiet', 'origin', `${branch}:refs/remotes/origin/${branch}`], { cwd: dataDir })
   if (fetch.code !== 0) return { ok: false, action: 'pull', reason: mask(tail(fetch.stderr || fetch.stdout), resolved.token) }

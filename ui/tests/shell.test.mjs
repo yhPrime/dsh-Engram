@@ -634,6 +634,31 @@ await check('GET /settings：spec 含 git 组，有歧义的项都带 tip', asyn
   assert.equal(payload.data.git.autoBackupMinutes, 0)
 })
 
+await check('GET /settings：凭据只回状态与掩码，不回 token（B-15）', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-cred-settings-'))
+  const old = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const file = path.join(home, 'engram', 'settings.json')
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    const token = `gho_${'b'.repeat(30)}`
+    fs.writeFileSync(file, JSON.stringify({ git: { repoUrl: 'https://github.com/x/y.git', token, login: 'demo' } }), 'utf8')
+    const source = createLiveSource({ dataDir: tempDir() })
+    const { status, payload } = await call(source, '/settings')
+    assert.equal(status, 200)
+    const specKeys = payload.data.spec.git.map((field) => field.key)
+    assert.equal(specKeys.includes('token'), false, '设置项里不该再有 token 字段')
+    assert.equal(Object.prototype.hasOwnProperty.call(payload.data.git, 'token'), false)
+    assert.equal(Object.prototype.hasOwnProperty.call(payload.data.git, 'tokenEnc'), false)
+    assert.equal(payload.data.gitAuth.storage, 'plaintext')
+    assert.match(payload.data.gitAuth.masked, /^gho_…/)
+    assert.equal(JSON.stringify(payload.data.git).includes('gho_bbbb'), false, '接口不能回显 token')
+  } finally {
+    if (old === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = old
+  }
+})
+
 if (pipeBlocked) {
   console.log('  SKIP /sync 两例：当前沙箱不允许子进程管道（EPERM），git 状态无法读取')
 } else await check('GET /sync：未初始化也返回完整状态；未知动作 400', async () => {

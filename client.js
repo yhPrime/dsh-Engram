@@ -6330,8 +6330,19 @@ window.__ModuleLoader__.load({
                   h(Button, { small: true, onClick: async () => { try { await navigator.clipboard.writeText(device.userCode || ''); setGhNotice('设备码已复制') } catch { setGhNotice('浏览器不让复制，请手动选中设备码') } } }, '复制设备码'),
                   h(Button, { kind: 'primary', small: true, disabled: ghBusy, onClick: deviceCheckNow }, '我已授权，立即检查')))
               : device.status === 'authorized'
-                ? '登录成功，令牌已保存在这台电脑'
+                ? '登录成功，令牌已交给系统凭据管理器（设置文件里不留明文）'
                 : `登录未完成：${device.status === 'expired' ? '设备码过期' : '授权被拒绝'}`),
+          (() => {
+            const gitAuth = settings.data && settings.data.gitAuth ? settings.data.gitAuth : null
+            if (gitAuth === null) return null
+            return h('div', { className: 'eng-muted', style: { marginBottom: 8 } },
+              '凭据：', h('span', { className: 'eng-mono' }, gitAuth.label),
+              gitAuth.masked ? ` · ${gitAuth.masked}` : '',
+              gitAuth.storage === 'plaintext'
+                ? h('span', { className: 'eng-bad-text' }, ' · 点「保存高级设置」或重新登录即迁移')
+                : null,
+              gitAuth.hint ? h('div', { style: { marginTop: 2, fontSize: 12 } }, gitAuth.hint) : null)
+          })(),
           h('div', { className: 'eng-label', style: { margin: '4px 0 8px' } }, '仓库地址'),
           h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
             h('input', { ref: repoInputRef, className: 'eng-input', style: { flex: '1 1 280px' }, placeholder: 'https://github.com/<你>/<仓库>.git', value: gitDraft.repoUrl || '', onChange: (event) => setGitDraft({ ...gitDraft, repoUrl: event.target.value }) }),
@@ -6365,7 +6376,7 @@ window.__ModuleLoader__.load({
             h('select', { className: 'eng-select', value: String(gitDraft.autoBackupMinutes === undefined ? 0 : gitDraft.autoBackupMinutes), onChange: (event) => saveAutoBackup(Number(event.target.value)) },
               [[0, '关闭（只手动同步）'], [60, '每小时'], [360, '每 6 小时'], [1440, '每天']].map(([value, label]) => h('option', { key: value, value: String(value) }, label))),
             h('span', { className: 'eng-muted' }, '到点自动 commit + push；没有改动就跳过')),
-          h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, '高级（令牌 / 提交作者）'),
+          h('div', { className: 'eng-label', style: { margin: '16px 0 8px' } }, '高级（提交作者 / 自动备份）'),
           h('div', { className: 'eng-form-grid' }, renderFields(advancedGitFields, gitDraft, setGitDraft)),
           h('div', { className: 'eng-actions', style: { marginTop: 10 } }, h(Button, { disabled: busy, onClick: () => post({ git: gitDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存高级设置')),
           sync.error ? h(Banner, { bad: true, role: 'status' }, sync.error) : null,

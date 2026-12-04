@@ -7,6 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { defaultDataDir, moveDataRoot, readEngineConfig, readGitConfig, readRuntimeEnv, readUiConfig, resolveEngramDataDir, setCurrentRoot, storageRootFor, writeEngineConfig, writeGitConfig, writeUiConfig } from '../kernel/settings.js'
+import { gitCredentialStatus, migratePlaintextToken, publicGitConfig } from '../kernel/git-auth.js'
 import { ensureDefaultTypes } from '../kernel/store.js'
 import { gitInit, gitPull, gitPush, gitStatus } from '../kernel/git-sync.js'
 import { findSessionFile, probeSessions, saveTurnAsExperience } from '../kernel/chat-save.js'
@@ -14,6 +15,7 @@ import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { json, fail, readBody, readOf, metaOf, pluginVersion, resetSourceCache, describeDirectoryPicker, pickDirectory } from './api-core.js'
 import { bootInfoOf, versionReport } from '../kernel/version.js'
+import { approveCredential, credentialHelperOf, resolveToken, sealToken } from '../kernel/git-credential.js'
 import { copyToClipboard, openExternal } from './platform.mjs'
 
 /** 设置页可编辑项（全部都在这里，未知键不落盘）。 */
@@ -71,10 +73,9 @@ export const SETTINGS_SPEC = {
     { key: 'graphDust', label: '浮尘数量', type: 'number', hint: '0~240', tip: '背景里漂浮的尘埃粒子数量（0~240）；太吃性能就调低。' },
   ],
   git: [
-    { key: 'repoUrl', label: '远端仓库', type: 'string', hint: 'https://… 或 git@host:path 或本机绝对路径', tip: '经验库会以这个仓库为备份目标。https 推公开/私有仓库都行；地址里不要写账号密码，token 填在下面。' },
+    { key: 'repoUrl', label: '远端仓库', type: 'string', hint: 'https://… 或 git@host:path 或本机绝对路径', tip: '经验库会以这个仓库为备份目标。https 推公开/私有仓库都行；地址里不要写账号密码——token 只放系统凭据管理器，插件不往设置文件里存。' },
     { key: 'branch', label: '分支', type: 'string', hint: '默认 main', tip: '推送到哪个分支；不存在会自动建。' },
     { key: 'pushStrategy', label: '推送策略', type: 'enum', values: ['ask', 'overwrite', 'fast-forward'], labels: { ask: '检测到远端有新提交时问我（默认）', overwrite: '直接本地覆盖云端', 'fast-forward': '只允许快进' }, tip: '本地覆盖云端：远端有本机没有的提交时直接用本机强推（覆盖前会把旧远端 HEAD 存到本地的 refs/engram/overwritten/*，还能捞回来）。只允许快进：分叉就报错、交回人处理。经验库是本机资产、云端只是备份，所以默认本地赢。' },
-    { key: 'token', label: '访问 token（可选）', type: 'string', hint: '设备登录成功后自动填；也可手动贴 PAT', tip: '优先用上面的「用 GitHub 登录」（设备码，免 token）。这里只作后备：手动贴 GitHub PAT（classic 勾 repo），或设备登录后自动写入。它只存在本机 ~/.dsh/engram/settings.json，推送时走 http.extraHeader，错误信息里打码。' },
     { key: 'authorName', label: '提交作者名', type: 'string', hint: '留空用全局 git 身份', tip: '写进 commit 的作者名；留空就用你机器上的 git 全局配置。' },
     { key: 'authorEmail', label: '提交作者邮箱', type: 'string', hint: '留空用全局 git 身份', tip: '写进 commit 的邮箱；留空用全局 git 配置。' },
     { key: 'autoBackupMinutes', label: '自动备份间隔（分钟）', type: 'number', hint: '0 = 关闭；最小 15', tip: '开启后插件会按这个间隔自动 commit + push（没有改动就跳过）。0 表示只手动推送；最小 15 分钟，避免频繁推。' },
@@ -121,6 +122,7 @@ export function buildSettings(source) {
     ...(storage !== null ? { storage } : {}),
     currentRoot: String(extra.currentRoot || ''),
     version: pluginVersion(),
+    gitAuth: gitCredentialStatus(),
     runtime: {
       versions,
       tools: boot.tools,
@@ -129,6 +131,28 @@ export function buildSettings(source) {
       missing: boot.missing,
     },
   }
+}
+
+/** 0.52 B-15：token 只进系统凭据管理器；没配 helper 时才用 DPAPI 密文；两者都不可用才退回明文（设置页会明示）。 */
+async function storeGithubToken(token) {
+  const value = String(token || '').trim()
+  if (value === '') return 'none'
+  const repoUrl = String(readGitConfig().repoUrl || '').trim() || 'https://github.com'
+  const helper = await credentialHelperOf()
+  if (String(helper || '').trim() !== '') {
+    const approved = await approveCredential(repoUrl, value)
+    if (approved.ok === true) {
+      writeGitConfig({ token: '', tokenEnc: '' })
+      return 'system'
+    }
+  }
+  const sealed = await sealToken(value)
+  if (typeof sealed === 'string' && sealed !== '') {
+    writeGitConfig({ token: '', tokenEnc: sealed })
+    return 'encrypted'
+  }
+  writeGitConfig({ token: value, tokenEnc: '' })
+  return 'plaintext'
 }
 
 export async function handlePickDirectory(ctx) {
@@ -172,11 +196,14 @@ export async function handleSettings(ctx) {
     if (body && body.config !== undefined) writeEngineConfig(sanitizeSettings(body.config, SETTINGS_SPEC.config))
     if (body && body.ui !== undefined) writeUiConfig(sanitizeSettings(body.ui, SETTINGS_SPEC.ui))
     if (body && body.git !== undefined) writeGitConfig(sanitizeSettings(body.git, SETTINGS_SPEC.git))
+    // 0.52 B-15：保存设置时顺手把历史明文 token 迁到系统凭据管理器（没有明文就什么都不做）。
+    const credential = await migratePlaintextToken()
+    if (credential.migrated && credential.storage === 'removed') return json(res, 200, { ok: true, data: { action: 'saved', credential } })
     resetSourceCache()
     return json(res, 200, { ok: true, data: { action: 'saved' } })
   }
   if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET/POST')
-  return json(res, 200, { ok: true, data: { ...buildSettings(active), config: readEngineConfig(), ui: readUiConfig(), git: readGitConfig(), runtime: readRuntimeEnv(), spec: SETTINGS_SPEC } })
+  return json(res, 200, { ok: true, data: { ...buildSettings(active), config: readEngineConfig(), ui: readUiConfig(), git: publicGitConfig(), runtime: readRuntimeEnv(), spec: SETTINGS_SPEC } })
 }
 
 export async function handleSync(ctx) {
@@ -299,7 +326,7 @@ export async function handleGithub(ctx) {
     }
     if (deviceSession !== null) deviceSession.nextPollAt = Date.now() + deviceSession.interval * 1000
     if (polled.status === 'authorized') {
-      writeGitConfig({ token: polled.token })
+      await storeGithubToken(polled.token)
       deviceSession = null
       let user = null
       try {
@@ -321,11 +348,11 @@ export async function handleGithub(ctx) {
     deviceSession = null
     return json(res, 200, { ok: true, data: { status: 'cancelled' } })
   }
-  // 允许临时传 token（第一次登录），传了就顺手存下来，后面不用再贴。
+  // 允许临时传 token（第一次登录），传了就交给系统凭据管理器，后面不用再贴。
   const provided = String((body && body.token) || '').trim()
-  if (provided !== '') writeGitConfig({ token: provided })
+  if (provided !== '') await storeGithubToken(provided)
   const git = readGitConfig()
-  const token = provided !== '' ? provided : git.token
+  const token = provided !== '' ? provided : (await resolveToken(git.repoUrl || 'https://github.com', { token: git.token, tokenEnc: git.tokenEnc })).token
   if (!['login', 'repos', 'create', 'select'].includes(action)) return fail(res, 400, 'bad-action', `未知动作：${action}`)
   const dataDir = String((active.read && active.read().dataDir) || '').trim() || resolveEngramDataDir()
   if (action === 'login') {

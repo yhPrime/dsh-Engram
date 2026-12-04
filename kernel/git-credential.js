@@ -1,0 +1,204 @@
+/**
+ * GitHub 凭据存取（0.52 B-15）：插件不把 token 落进 settings.json。
+ *
+ * 主路是系统凭据管理器（Windows 上即 GCM / DPAPI 后端）：
+ *   - 存：`git credential approve`，把 protocol/host/username/password 交给 git 配置的 helper；
+ *   - 取：`git credential fill`，推送/调 GitHub API 前临时取回，只留在内存里。
+ * 兜底是系统 DPAPI 加密串（Windows PowerShell ConvertFrom-SecureString，同一用户可解）：
+ * 凭据管理器不可用（没装 helper、被策略禁用）时才用，密文放 settings.json 的 git.tokenEnc。
+ *
+ * 本模块只处理「怎么拿/怎么存」，不碰 settings 文件本身；迁移与状态展示在 settings.js。
+ */
+import { spawn } from 'node:child_process'
+
+export const CREDENTIAL_TIMEOUT_MS = 8000
+export const DPAPI_TIMEOUT_MS = 15000
+export const DEFAULT_HOST_URL = 'https://github.com'
+
+const SEAL_SCRIPT = '$h=[Console]::In.ReadToEnd(); $b=ConvertTo-SecureString -String $h -AsPlainText -Force | ConvertFrom-SecureString; Write-Output $b'
+const UNSEAL_SCRIPT = '$h=[Console]::In.ReadToEnd(); $s=ConvertTo-SecureString $h; Write-Output ([Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)))'
+
+/** 只有 https 远端能交给 git 凭据管理器；ssh / 本机路径返回 null。 */
+export function credentialTarget(repoUrl) {
+  const url = String(repoUrl || '').trim()
+  if (!/^https?:\/\//iu.test(url)) return null
+  let host = ''
+  try {
+    host = new URL(url).hostname
+  } catch {
+    return null
+  }
+  if (host === '') return null
+  return { protocol: 'https', host }
+}
+
+/** git credential 协议输入：每行 key=value，空行结尾。 */
+export function credentialLines(target, extra = {}) {
+  const lines = [`protocol=${target.protocol}`, `host=${target.host}`]
+  for (const key of Object.keys(extra)) {
+    if (extra[key] === undefined || extra[key] === null || extra[key] === '') continue
+    lines.push(`${key}=${extra[key]}`)
+  }
+  return `${lines.join('\n')}\n\n`
+}
+
+/** 解析 git credential 输出（fill 的 stdout）。 */
+export function parseCredential(text) {
+  const fields = {}
+  for (const line of String(text || '').split(/\r?\n/u)) {
+    const at = line.indexOf('=')
+    if (at <= 0) continue
+    fields[line.slice(0, at).trim()] = line.slice(at + 1)
+  }
+  return fields
+}
+
+/** 给界面看的掩码：不落全量 token，也不把长度当秘密。 */
+export function maskToken(token) {
+  const value = String(token || '').trim()
+  if (value === '') return ''
+  if (value.length <= 8) return '****'
+  return `${value.slice(0, 4)}…${value.slice(-4)}`
+}
+
+/** 粗判一段文本里有没有 GitHub token（验收用：settings.json 不应命中）。 */
+export function isPlainToken(text) {
+  return /gh[psor]_[A-Za-z0-9]{20,}/u.test(String(text || ''))
+}
+
+function runCommand(command, args, input, timeoutMs) {
+  return new Promise((resolve) => {
+    let child
+    try {
+      child = spawn(command, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+    } catch (error) {
+      resolve({ code: -1, stdout: '', stderr: String(error && error.message ? error.message : error) })
+      return
+    }
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    const finish = (code) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve({ code, stdout, stderr })
+    }
+    const timer = setTimeout(() => {
+      try { child.kill() } catch { /* 已经退出 */ }
+      finish(-1)
+    }, timeoutMs)
+    child.stdout.on('data', (chunk) => { stdout += String(chunk) })
+    child.stderr.on('data', (chunk) => { stderr += String(chunk) })
+    child.on('error', (error) => {
+      stderr += String(error && error.message ? error.message : error)
+      finish(-1)
+    })
+    child.on('close', (code) => finish(typeof code === 'number' ? code : -1))
+    child.stdin.on('error', () => { /* 子进程提前退出时忽略 EPIPE */ })
+    child.stdin.end(input)
+  })
+}
+
+/** 向系统凭据管理器要 token；拿不到返回 null（不抛错、不打印内容）。 */
+export async function fillCredential(repoUrl, options = {}) {
+  const target = credentialTarget(repoUrl)
+  if (target === null) return null
+  const result = await runCommand(
+    options.gitCommand || 'git',
+    ['credential', 'fill'],
+    credentialLines(target),
+    Number(options.timeoutMs) || CREDENTIAL_TIMEOUT_MS,
+  )
+  if (result.code !== 0) return null
+  const fields = parseCredential(result.stdout)
+  const token = String(fields.password || '').trim()
+  if (token === '') return null
+  return { token, username: String(fields.username || '').trim(), source: 'git-credential' }
+}
+
+/** 把 token 交给系统凭据管理器。失败只回原因（不含 token）。 */
+export async function approveCredential(repoUrl, token, options = {}) {
+  const value = String(token || '').trim()
+  if (value === '') return { ok: false, reason: '空 token' }
+  const target = credentialTarget(repoUrl)
+  if (target === null) return { ok: false, reason: '只有 https 远端能交给系统凭据管理器' }
+  const result = await runCommand(
+    options.gitCommand || 'git',
+    ['credential', 'approve'],
+    credentialLines(target, { username: options.username || 'x-access-token', password: value }),
+    Number(options.timeoutMs) || CREDENTIAL_TIMEOUT_MS,
+  )
+  if (result.code === 0) return { ok: true, source: 'git-credential' }
+  const detail = String(result.stderr || '').trim().split(/\r?\n/u)[0] || '未知原因'
+  return { ok: false, reason: `凭据管理器不可用（${detail.slice(0, 120)}）` }
+}
+
+export function dpapiAvailable(platform = process.platform) {
+  return platform === 'win32'
+}
+
+/** DPAPI 加密（Windows）：返回密文串；不可用或失败返回 null。 */
+export async function sealToken(token, options = {}) {
+  const value = String(token || '')
+  if (value === '' || !dpapiAvailable()) return null
+  const result = await runCommand(
+    options.powershellCommand || 'powershell',
+    ['-NoProfile', '-NonInteractive', '-Command', SEAL_SCRIPT],
+    value,
+    Number(options.dpapiTimeoutMs) || DPAPI_TIMEOUT_MS,
+  )
+  if (result.code !== 0) return null
+  const sealed = result.stdout.trim()
+  return sealed === '' ? null : sealed
+}
+
+/** DPAPI 解密：只在同一 Windows 用户下有效；失败返回 ''。 */
+export async function unsealToken(sealed, options = {}) {
+  const value = String(sealed || '').trim()
+  if (value === '' || !dpapiAvailable()) return ''
+  const result = await runCommand(
+    options.powershellCommand || 'powershell',
+    ['-NoProfile', '-NonInteractive', '-Command', UNSEAL_SCRIPT],
+    value,
+    Number(options.dpapiTimeoutMs) || DPAPI_TIMEOUT_MS,
+  )
+  if (result.code !== 0) return ''
+  return result.stdout.trim()
+}
+
+/**
+ * 系统有没有配置 git 凭据 helper（Windows 装 Git for Windows 通常就是 manager）。
+ * 没配置时 `git credential approve` 会静默成功但什么都没存，所以要单独问一句。
+ */
+export async function credentialHelperOf(options = {}) {
+  const result = await runCommand(
+    options.gitCommand || 'git',
+    ['config', '--get-all', 'credential.helper'],
+    '',
+    Number(options.timeoutMs) || CREDENTIAL_TIMEOUT_MS,
+  )
+  if (result.code !== 0) return ''
+  return result.stdout.split(/\r?\n/u).map((line) => line.trim()).filter((line) => line !== '').join(' ')
+}
+
+/**
+ * 取 token 的统一顺序：调用方显式传的（仅内存）→ 系统凭据管理器 → DPAPI 密文 → 空。
+ * 返回 {token, source}，source 只用于审计与界面状态，不含 token 本身。
+ */
+export async function resolveToken(repoUrl, options = {}) {
+  const inline = String(options.token || '').trim()
+  if (inline !== '') return { token: inline, source: 'inline' }
+  const fill = typeof options.fill === 'function' ? options.fill : fillCredential
+  const found = await fill(String(repoUrl || '').trim() || DEFAULT_HOST_URL, options)
+  if (found !== null && found !== undefined && String(found.token || '') !== '') {
+    return { token: String(found.token), source: found.source || 'git-credential' }
+  }
+  const sealed = String(options.tokenEnc || '').trim()
+  if (sealed !== '') {
+    const unseal = typeof options.unseal === 'function' ? options.unseal : unsealToken
+    const plain = await unseal(sealed, options)
+    if (typeof plain === 'string' && plain !== '') return { token: plain, source: 'encrypted' }
+  }
+  return { token: '', source: 'none' }
+}
