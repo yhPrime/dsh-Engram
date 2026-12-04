@@ -15,7 +15,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { RECALL_PASSTHROUGH_KEYS, codedError, emptyStore, skillRowOf } from './data-source.js'
+import { RECALL_PASSTHROUGH_KEYS, codedError, effectSummary, emptyStore, skillRowOf } from './data-source.js'
 import { createEngine } from '../kernel/engine.js'
 import { readSettings, resolveEngramDataDir } from '../kernel/settings.js'
 
@@ -337,6 +337,11 @@ export function createLiveSource(config = {}) {
       return engine.listSkills().map(skillRowFromEngine).sort((a, b) => (Number(b.order) || 0) - (Number(a.order) || 0) || String(b.lastUsedAt).localeCompare(String(a.lastUsedAt)) || a.name.localeCompare(b.name, 'zh'))
     },
 
+
+    /** 被动召回生效摘要（B-04）：读同一本 usage，不额外落盘。 */
+    effectSummary() {
+      return effectSummary(this.usageRows(500))
+    },
 
     usageSummary() {
       const rows = this.usageRows(200)

@@ -10,7 +10,7 @@
  *     超长备注、任务步骤、没有反馈、没有备注、未知结果。
  */
 
-import { applyFeedbackTo, codedError, recallOf, scoreOf, skillRowOf } from './data-source.js'
+import { applyFeedbackTo, codedError, effectSummary, recallOf, scoreOf, skillRowOf } from './data-source.js'
 import { HALF_LIFE_DAYS, lifecycleMetaOf, normalizeIsoDate, normalizeVolatility, volatilityOf } from '../kernel/retrieval.js'
 import { validateTagSet } from '../kernel/tag-registry.js'
 
@@ -792,6 +792,10 @@ export function createMockSource() {
     },
     skills() {
       return skills.map((row) => ({ ...row, ...skillLifecycleOf(row) }))
+    },
+
+    effectSummary() {
+      return effectSummary(this.usageRows(200))
     },
 
     usageSummary() {

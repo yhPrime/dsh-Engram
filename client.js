@@ -3343,7 +3343,9 @@ window.__ModuleLoader__.load({
     function Usage() {
       const usage = useLoad(useCallback(() => request('/usage?limit=200'), []))
       const summary = useLoad(useCallback(() => request('/usage-summary'), []))
-      useRefreshEvent(useCallback(() => { usage.reload(); summary.reload() }, [usage.reload, summary.reload]))
+      // B-04：被动召回到底注入了什么、为什么跳过，单独一个只读摘要（服务端 /effect）。
+      const effect = useLoad(useCallback(() => request('/effect'), []))
+      useRefreshEvent(useCallback(() => { usage.reload(); summary.reload(); effect.reload() }, [usage.reload, summary.reload, effect.reload]))
       const [openRow, setOpenRow] = useState(-1)
       const [tool, setTool] = useState('')
       const rows = usage.data ? usage.data.rows || [] : []
@@ -3382,6 +3384,35 @@ window.__ModuleLoader__.load({
       const reuseCount = rows.filter((row) => String(row.reused || '') === 'reuse').length
       const regiveCount = rows.filter((row) => String(row.reused || '') === 'regive').length
       const error = usage.error || summary.error
+      const passive = effect.data || { total: 0, injected: 0, shadowOnly: 0, injectedItems: 0, injectRate: 0, skipped: {}, avgChars: 0, maxScore: 0, medScore: 0, lastAt: '', top: [] }
+      const skipRows = Object.entries(passive.skipped || {}).sort((left, right) => (Number(right[1]) || 0) - (Number(left[1]) || 0))
+      const effectCard = h('div', { className: 'eng-card eng-section' },
+        h('div', { className: 'eng-section-head' },
+          h('h3', { className: 'eng-section-title' }, '被动召回生效'),
+          h('span', { className: 'eng-muted' }, passive.lastAt ? `最近注入 ${fmtTime(passive.lastAt)}` : '还没有注入记录')),
+        effect.error
+          ? h('div', { className: 'eng-muted' }, '读不到生效数据（服务端可能还是旧版，重启 DSH 后可用）：' + effect.error)
+          : passive.total === 0
+            ? h(Empty, null, '还没有被动召回判定：确认插件已加载，或到设置页把「被动召回」打开')
+            : h('div', null,
+              h('div', { className: 'eng-grid' }, [
+                ['注入次数', passive.injected, '次', '真正插进上下文的轮次数'],
+                ['判定次数', passive.total, '次', '每轮都判定一次；shadow 只记账不注入'],
+                ['注入率', `${Math.round(passive.injectRate * 100)}%`, '', '注入次数 ÷ 判定次数；过低说明召回命中不足'],
+                ['注入条数', passive.injectedItems, '条', '所有注入轮次的条数之和'],
+                ['平均字符', passive.avgChars, '字', '每次注入的正文长度，上限 600'],
+                ['最高分', passive.maxScore, '', '候选相似度最高分；门槛默认 0.20'],
+              ].map(([label, value, unit, tip]) => h('div', { key: label, className: 'eng-card eng-kpi', title: tip || undefined },
+                h('span', { className: 'eng-kpi-label' }, label),
+                h('span', { className: 'eng-kpi-value' }, h(Metric, { value }), h('span', { className: 'eng-kpi-unit' }, unit))))),
+              skipRows.length === 0 ? null : h('div', { className: 'eng-muted', style: { marginTop: 8 } },
+                '跳过原因：' + skipRows.map(([name, count]) => `${name} ${count}`).join(' · ')),
+              (passive.top || []).length === 0 ? null : h('div', { style: { marginTop: 10 } },
+                h('div', { className: 'eng-muted', style: { marginBottom: 4 } }, '被注入最多的经验'),
+                passive.top.slice(0, 5).map((item) => h('div', { key: item.id, className: 'eng-dist-row' },
+                  h('span', { className: 'eng-mono', title: item.lastQuery || item.id }, item.id),
+                  h('span', { className: 'eng-muted', style: { flex: 1, marginLeft: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, item.lastQuery || '—'),
+                  h('span', { className: 'eng-mono' }, `${item.count} 次`))))))
       const kpis = [
         ['调用次数', stat.calls, '次'],
         ['回执字符', stat.chars, ''],
@@ -3393,6 +3424,7 @@ window.__ModuleLoader__.load({
       ]
       return h('div', { className: 'eng-fill' },
         error ? h(Banner, { bad: true }, error) : null,
+        effectCard,
         h('div', { className: 'eng-grid' }, kpis.map(([label, value, unit, tip]) => h('div', { key: label, className: 'eng-card eng-kpi', title: tip || undefined },
           h('span', { className: 'eng-kpi-label' }, label),
           h('span', { className: 'eng-kpi-value' }, h(Metric, { value }), h('span', { className: 'eng-kpi-unit' }, unit))))),

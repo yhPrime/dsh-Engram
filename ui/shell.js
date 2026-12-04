@@ -58,6 +58,7 @@ export {
   buildRecord,
   buildReview,
   buildState,
+  buildEffect,
   buildUsageSummary,
   buildValidate,
   createSource,

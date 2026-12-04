@@ -540,6 +540,51 @@ function localDateKey(date) {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+/** 被动召回生效摘要（B-04）：只读 usage 行，不碰经验库。 */
+export function effectSummary(rows) {
+  const list = (Array.isArray(rows) ? rows : []).filter((row) => String(row.tool || '') === 'passive-recall')
+  const skipped = {}
+  const byId = new Map()
+  const scores = []
+  let injected = 0
+  let injectedItems = 0
+  let chars = 0
+  let lastAt = ''
+  for (const row of list) {
+    const kind = row.event === 'inject' ? 'inject' : 'shadow'
+    const key = String(row.skipped || (kind === 'inject' ? 'injected' : 'shadow-only'))
+    skipped[key] = (skipped[key] || 0) + 1
+    if (kind !== 'inject' || row.skipped) continue
+    injected += 1
+    injectedItems += Array.isArray(row.ids) ? row.ids.length : 0
+    chars += Number(row.chars) || 0
+    if (String(row.at || '') > lastAt) lastAt = String(row.at || '')
+    const rowScores = Array.isArray(row.scores) ? row.scores.map(Number).filter(Number.isFinite) : []
+    scores.push(...rowScores)
+    for (const id of Array.isArray(row.ids) ? row.ids : []) {
+      const entry = byId.get(String(id)) || { id: String(id), count: 0, lastQuery: '' }
+      entry.count += 1
+      if (String(row.query || '') !== '') entry.lastQuery = String(row.query)
+      byId.set(String(id), entry)
+    }
+  }
+  scores.sort((a, b) => a - b)
+  const total = list.length
+  return {
+    total,
+    injected,
+    shadowOnly: total - injected,
+    injectedItems,
+    injectRate: total === 0 ? 0 : round4(injected / total),
+    skipped,
+    avgChars: injected === 0 ? 0 : Math.round(chars / injected),
+    maxScore: scores.length === 0 ? 0 : round4(scores[scores.length - 1]),
+    medScore: scores.length === 0 ? 0 : round4(scores[Math.floor(scores.length / 2)]),
+    lastAt,
+    top: [...byId.values()].sort((a, b) => b.count - a.count).slice(0, 10),
+  }
+}
+
 /** 用法日志摘要。 */
 export function usageSummary(rows) {
   const list = Array.isArray(rows) ? rows : []

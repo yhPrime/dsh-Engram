@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 import { API_PREFIX, handleRequest } from '../shell.js'
 import { createMockSource } from '../mock.js'
+import { effectSummary } from '../data-source.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, '..')
@@ -60,7 +61,7 @@ async function call(source, route, options = {}) {
 const source = createMockSource()
 
 await check('API.md 覆盖全部路由与错误码', () => {
-  for (const route of ['/health', '/state', '/experiences', '/experience', '/feedback', '/types', '/tag-registry', '/skills', '/usage', '/settings', '/sync', '/github', '/skill-global', '/skill-meta', '/skill-forget', '/chat-save']) {
+  for (const route of ['/health', '/state', '/experiences', '/experience', '/feedback', '/types', '/tag-registry', '/skills', '/usage', '/effect', '/settings', '/sync', '/github', '/skill-global', '/skill-meta', '/skill-forget', '/chat-save']) {
     assert.ok(doc.includes(route), `文档缺少路由 ${route}`)
   }
   for (const code of ['id-required', 'bad-result', 'not-found', 'read-only', 'method-not-allowed', 'not-feedbackable', 'internal', 'bad-action', 'github', 'repo-required', 'slug-required', 'ids-required', 'turn-not-found']) {
@@ -432,6 +433,37 @@ await check('P1 /settings 暴露运行环境三项（spec + runtime）', async (
   for (const key of ['currentModel', 'currentTool', 'currentEnvironment', 'models', 'tools', 'environment']) {
     assert.ok(Object.prototype.hasOwnProperty.call(data.runtime, key), `runtime 缺少 ${key}`)
   }
+})
+
+await check('B-04 /effect 路由与摘要字段齐全', async () => {
+  const { status, payload } = await call(source, '/effect')
+  assert.equal(status, 200)
+  const data = payload.data
+  for (const key of ['total', 'injected', 'shadowOnly', 'injectedItems', 'injectRate', 'skipped', 'avgChars', 'maxScore', 'medScore', 'lastAt', 'top']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(data, key), `/effect 缺少 ${key}`)
+  }
+  assert.equal(data.total, data.injected + data.shadowOnly)
+  assert.ok(Array.isArray(data.top))
+})
+
+await check('B-04 effectSummary：注入/skip/条数/分数聚合口径', () => {
+  const data = effectSummary([
+    { tool: 'passive-recall', event: 'inject', ids: ['a', 'b'], chars: 100, at: '2026-01-01T00:00:00Z', scores: [0.4, 0.3], query: 'q1' },
+    { tool: 'passive-recall', event: 'inject', ids: ['a'], chars: 50, at: '2026-01-02T00:00:00Z', scores: [0.2], query: 'q2' },
+    { tool: 'passive-recall', event: 'shadow', skipped: 'low-score' },
+    { tool: 'exp_recall', event: 'inject', ids: ['zzz'], chars: 999, scores: [0.9] },
+  ])
+  assert.equal(data.total, 3, '只统计 passive-recall 行')
+  assert.equal(data.injected, 2)
+  assert.equal(data.shadowOnly, 1)
+  assert.equal(data.injectedItems, 3)
+  assert.equal(data.injectRate, 0.6667)
+  assert.equal(data.avgChars, 75)
+  assert.equal(data.maxScore, 0.4)
+  assert.equal(data.medScore, 0.3)
+  assert.equal(data.lastAt, '2026-01-02T00:00:00Z')
+  assert.equal(data.skipped['low-score'], 1)
+  assert.deepEqual(data.top[0], { id: 'a', count: 2, lastQuery: 'q2' })
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)
