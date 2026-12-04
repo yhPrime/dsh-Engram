@@ -64,7 +64,11 @@ check('同族 2 正 1 负 → 生成技能目录，含 derivedFrom/typeName/cont
   assert.equal(skill.meta.derivedFrom.length, 3)
   assert.ok(skill.body.includes('优先'))
   assert.ok(skill.body.includes('避免'))
-  assert.ok(skill.body.includes('## 常见例外'))
+  // 0.51 B-10：正文改为「适用场景 / 步骤 / 坑」三节，模板版本随技能落账。
+  assert.ok(skill.body.includes('## 适用场景'))
+  assert.ok(skill.body.includes('## 步骤'))
+  assert.ok(skill.body.includes('## 坑'))
+  assert.equal(skill.meta.templateVersion, 'b10-1')
 })
 
 check('自动沉淀的技能天生高排序（order 90）', () => {
@@ -81,7 +85,7 @@ check('技能正文含动作词，不被意图词（ppt/插页）占满', () => 
   const made = agent.call('exp_consolidate', { intent: '给 PPT 插页' })
   const skill = readSkill(path.join(skillsRootOf(agent.dataDir), made.slug))
   const lines = skill.body.split(/\r?\n/)
-  const start = lines.findIndex((line) => line.trim() === '## 做法')
+  const start = lines.findIndex((line) => line.trim() === '## 步骤')
   assert.ok(start >= 0)
   const procedure = []
   for (let i = start + 1; i < lines.length && !/^##\s/.test(lines[i]); i += 1) if (lines[i].trim() !== '') procedure.push(lines[i])
@@ -129,7 +133,7 @@ check('沉淀 → 3 次 helped → 显式 {skill} 取正文；经验召回仍给
   const recalled = agent.call('exp_recall', { skill: `skill:${made.slug}` })
   assert.equal(recalled.mode, 'skill')
   assert.equal(recalled.skill.id, made.slug)
-  assert.ok(recalled.skill.body.includes('## 做法'), recalled.skill.body)
+  assert.ok(recalled.skill.body.includes('## 步骤'), recalled.skill.body)
   assert.ok(Array.isArray(recalled.candidates), 'candidates 不是数组')
   const plain = agent.call('exp_recall', { intent: '给 PPT 插页' })
   assert.ok(['advantage', 'evidence', 'blend'].includes(plain.mode), `经验召回 mode 异常：${plain.mode}`)

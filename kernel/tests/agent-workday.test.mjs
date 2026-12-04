@@ -172,7 +172,7 @@ check('⑫ 技能：沉淀 → 采用（显式取正文）→ 连续障碍覆盖
   const fetched = agent.recall(intent, { skill: `skill:${made.slug}` })
   assert.equal(fetched.mode, 'skill')
   assert.equal(fetched.skill.id, made.slug)
-  assert.ok(fetched.skill.body.includes('## 做法'), fetched.skill.body)
+  assert.ok(fetched.skill.body.includes('## 步骤'), fetched.skill.body)
   assert.notEqual(agent.recall(intent).mode, 'skill', 'intent 召回不应被技能接管')
   let last = null
   for (let i = 0; i < 3; i += 1) {

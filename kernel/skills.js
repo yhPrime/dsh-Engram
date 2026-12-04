@@ -165,6 +165,38 @@ function clusterByIntent(list, threshold) {
   return clusters[0] || []
 }
 
+/**
+ * 0.51 B-10：从 intent/action 里取可读的稳定短语。
+ * 去括注、去省略号、去尾部标点；超长按最近的词边界截断，避免写出半句。
+ */
+export function skillPhrase(text, limit = 60) {
+  let out = String(text || '')
+    .replace(/[（(][^）)]*[）)]/g, '')
+    .replace(/[…]|\.{3,}/g, '')
+    .replace(/[\s，,、；;：:。.!！?？|\\/]+$/u, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (out.length > limit) {
+    const head = out.slice(0, limit)
+    const boundary = Math.max(...[' ', '，', ',', '；', ';', '、', '。'].map((mark) => head.lastIndexOf(mark)))
+    out = (boundary >= Math.max(8, Math.floor(limit / 3)) ? head.slice(0, boundary) : head).trim()
+  }
+  return out
+}
+
+const LINT_PLACEHOLDERS = Object.freeze([
+  { name: '省略号', pattern: /…|\.{3}/ },
+  { name: '未留存', pattern: /未留存/ },
+  { name: 'emoji', pattern: /emoji/i },
+])
+
+/** 0.51 B-10：生成正文的占位词检查；命中返回 { hits }，干净返回 null。 */
+export function lintSkillBody(body) {
+  const text = String(body || '')
+  const hits = LINT_PLACEHOLDERS.filter((item) => item.pattern.test(text)).map((item) => item.name)
+  return hits.length === 0 ? null : { hits }
+}
+
 /** 从同族经验归纳出技能草稿：≥minSamples 条、≥2 正 ≥1 负、抽共同词与反例。 */
 export function deriveSkillDraft(candidates, options = {}) {
   const intent = String(options.intent || '').trim()
@@ -240,14 +272,31 @@ export function deriveSkillDraft(candidates, options = {}) {
   const avoid = [...negFreq.keys()].filter((token) => !shared.includes(token))
   if (shared.length === 0 && avoid.length === 0) return null
   const label = options.name || `${best.family}：${shared[0] || avoid[0] || '经验'}`
-  const positiveActions = [...new Set(positives.map((row) => String(row.action || '').trim()).filter(Boolean))].slice(0, 3)
-  const negativeActions = [...new Set(negatives.map((row) => String(row.action || '').trim()).filter(Boolean))].slice(0, 3)
-  const procedure = positiveActions.length > 0
-    ? positiveActions.map((action) => `- 优先：${action.slice(0, 80)}`).join('\n')
-    : '- （按经验做法执行）'
-  const avoidLines = negativeActions.length > 0
-    ? negativeActions.map((action) => `- 避免：${action.slice(0, 80)}`).join('\n')
-    : '- （暂无明确反例）'
+  // 0.51 B-10：正文只收稳定短语，按 hits、最近 ts 排序；正例 3–5、反例 1–3。
+  const byHitsThenRecent = (left, right) => (Number(right.hits) || 0) - (Number(left.hits) || 0)
+    || String(right.ts || '').localeCompare(String(left.ts || ''))
+  const positiveActions = [...new Set(positives.slice().sort(byHitsThenRecent).map((row) => skillPhrase(row.action)).filter(Boolean))].slice(0, 5)
+  const negativeRows = negatives.slice().sort(byHitsThenRecent).slice(0, 3)
+  const scenes = [...new Set(best.list.map((row) => skillPhrase(row.intent)).filter(Boolean))]
+  if (scenes.length === 0 && intent !== '') scenes.push(skillPhrase(intent))
+  const sections = [
+    '## 适用场景',
+    ...(scenes.length > 0 ? scenes.slice(0, 5).map((text) => `- ${text}`) : ['- （未采集到具体场景）']),
+    '',
+    '## 步骤',
+    ...(positiveActions.length > 0 ? positiveActions.map((action) => `- 优先：${action}`) : ['- （按经验做法执行）']),
+    '',
+    '## 坑',
+    ...(negativeRows.length > 0
+      ? negativeRows.map((row) => {
+        const action = skillPhrase(row.action)
+        const obstacles = Array.isArray(row.obstacles)
+          ? row.obstacles.map((name) => skillPhrase(name, 24)).filter(Boolean).slice(0, 3)
+          : []
+        return `- 避免：${action || '这条失败做法'}${obstacles.length > 0 ? `（障碍：${obstacles.join('、')}）` : ''}`
+      })
+      : ['- （暂无明确反例）']),
+  ]
   return {
     slug: slugify(label),
     name: label.slice(0, 48),
@@ -264,7 +313,9 @@ export function deriveSkillDraft(candidates, options = {}) {
     context: Array.isArray(options.context) ? options.context : [],
     triggers: [...shared, ...avoid].slice(0, 8),
     derivedFrom: best.list.map((row) => row.id),
-    body: `# 何时用\n${intent || label}\n\n## 做法\n${procedure}\n\n## 避免\n${avoidLines}\n\n## 常见例外\n`,
+    // 0.51 B-10：模板版本随技能落账，旧技能不自动重写。
+    templateVersion: 'b10-1',
+    body: `${sections.join('\n')}\n`,
   }
 }
 
@@ -431,6 +482,10 @@ function createSkillUnlocked(dataDir, draft) {
   }
   if (Array.isArray(draft.derivedFrom)) {
     meta.derivedFrom = [...new Set([...meta.derivedFrom, ...draft.derivedFrom.map(String)])].slice(0, 50)
+  }
+  // 0.51 B-10：模板版本随账本落定，旧技能不因新模板自动重写。
+  if (typeof draft.templateVersion === 'string' && draft.templateVersion.trim() !== '') {
+    meta.templateVersion = draft.templateVersion.trim().slice(0, 24)
   }
   const body = typeof draft.body === 'string' && draft.body.trim() !== ''
     ? (existing !== null ? mergeSkillBodies(existing.body, draft.body) : draft.body.trim())

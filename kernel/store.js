@@ -2659,6 +2659,10 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
           // 没有就不占字符。
           ...(experience && typeof experience.family === 'string' && experience.family.trim() !== '' ? { family: experience.family.trim() } : {}),
           ...(experience && Array.isArray(experience.tags) && experience.tags.length > 0 ? { tags: experience.tags.slice(0, 8) } : {}),
+          ...(experience && Array.isArray(experience.obstacles) && experience.obstacles.length > 0 ? { obstacles: experience.obstacles.slice(0, 10) } : {}),
+          // 0.51 B-10：正文排序靠 hits、最近 ts，证据必须带出这两个字段。
+          ...(experience && Number(experience.hits) > 0 ? { hits: Number(experience.hits) } : {}),
+          ...(experience && typeof experience.ts === 'string' && experience.ts !== '' ? { ts: experience.ts } : {}),
           taskId: experience ? (experience.taskId || experience.id) : undefined,
           kind: experience ? (experience.kind || 'task') : undefined,
           stepIndex: experience ? (experience.stepIndex === undefined ? null : experience.stepIndex) : undefined,

@@ -49,7 +49,7 @@ import { rankByTags } from './tag-rank.js'
 import { extractQueryTags, ensureTagOverrides } from './tag-registry.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
-import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
+import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, lintSkillBody, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_VISIBLE_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, updateTagFacet, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated } from './shard-store.js'
@@ -1202,9 +1202,21 @@ export function buildTools(defineTool, config = {}) {
       if (draft === null) {
         return { action: 'skipped', reason: '同族样本不足或无正负对照（需要 ≥3 条，其中 ≥2 正 ≥1 负；全成功/全失败不沉淀）' }
       }
+      // 0.51 B-10：正文生成后先过占位词检查，命中（省略号/未留存/emoji）就拒写并留审计痕迹。
+      const bodyOverride = typeof args.body === 'string' && args.body.trim() !== '' ? args.body : null
+      const lint = lintSkillBody(bodyOverride !== null ? bodyOverride : draft.body)
+      if (lint !== null) {
+        logUsage(dataDir, {
+          tool: 'exp_consolidate',
+          event: 'lint-rejected',
+          slug: draft.slug,
+          hits: lint.hits.join('|'),
+        }, usageOptions)
+        return { action: 'skipped', reason: `正文未过占位词检查（${lint.hits.join('、')}），未写入技能目录` }
+      }
       const made = createSkill(dataDir, {
         ...draft,
-        ...(typeof args.body === 'string' && args.body.trim() !== '' ? { body: args.body } : {}),
+        ...(bodyOverride !== null ? { body: bodyOverride } : {}),
       })
       const attached = Array.isArray(args.files) && args.files.length > 0 ? attachSkillFiles(dataDir, made.slug, args.files) : null
       logUsage(dataDir, {
