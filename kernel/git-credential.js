@@ -133,9 +133,19 @@ export async function approveCredential(repoUrl, token, options = {}) {
     credentialLines(target, { username: options.username || 'x-access-token', password: value }),
     Number(options.timeoutMs) || CREDENTIAL_TIMEOUT_MS,
   )
-  if (result.code === 0) return { ok: true, source: 'git-credential' }
-  const detail = String(result.stderr || '').trim().split(/\r?\n/u)[0] || '未知原因'
-  return { ok: false, reason: `凭据管理器不可用（${detail.slice(0, 120)}）` }
+  if (result.code !== 0) {
+    const detail = String(result.stderr || '').trim().split(/\r?\n/u)[0] || '未知原因'
+    return { ok: false, reason: `凭据管理器不可用（${detail.slice(0, 120)}）` }
+  }
+  // 0.53 修复（B-18 回归）：git 对「store 失败的 helper」仍然 exit 0（写入成败被吞掉），
+  // 只判退出码会把失败当成功，随后调用方清掉 token/tokenEnc → token 静默丢失。
+  // 写完用同一个 helper 读回校验；读不回或内容不一致都算失败，交给调用方走 DPAPI 兜底。
+  const fill = typeof options.fill === 'function' ? options.fill : fillCredential
+  const back = await fill(repoUrl, options)
+  if (back === null || back === undefined || String(back.token || '') !== value) {
+    return { ok: false, reason: '凭据管理器写入未生效（读回不一致）' }
+  }
+  return { ok: true, source: 'git-credential' }
 }
 
 export function dpapiAvailable(platform = process.platform) {

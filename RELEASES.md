@@ -35,6 +35,15 @@
 
 ## 当前发布
 
+- **v0.54.0（迭代修复批：凭据写入校验、来源三分、被动召回取证、缺件档位与 UI 刷新）**
+  - **B-18 凭据写入校验** — helper 退出码 0 不再当成功：写入后用同一 helper 读回比对，不一致返回失败并保留原凭据；随包 helper 的 store 分支失败改非零退出
+  - **B-11 技能来源三分修正** — 内核与界面两种技能形状都能识别 `pendingCommit` / `derivedFrom`，catalog 的 `derived` 不再恒 0；新增三种形状计数一致断言
+  - **B-15 凭据掩码与存量迁移** — 加密档/系统档也回显 `tokenHint` 掩码；启动时若 settings.json 只有 DPAPI 密文则自动迁移到凭据管理器（解不开原样保留）；设置页不再显示空白
+  - **被动召回取证修正** — 只把真人消息当作意图来源（跳过 time-context / dsh-ops / subagent 注入）；turn 查找窗口 200→2000 且接受任意带 `data.turn` 的事件，冷却判断不再失效
+  - **B-10 占位词误杀** — lint 去掉省略号条目（真实 22/28 技能被误杀），保留「未留存」与 emoji；`…`、`...` 写法恢复正常
+  - **B-14/B-17 缺件档位** — 被动召回模块缺件时 `/health` 报 `off`（不再误报配置档位），启动审计与提示段同口径；启动时顺带执行凭据迁移
+  - **B-08 留痕与 UI** — 自动候选被 lint/样本不足拒绝时写审计；设置页两个设备码登录成功分支即时刷新，成功文案不再写死「系统凭据管理器」；文档口径统一为被动召回默认 `on`
+  - **测试**：current kernel 135 / ui 29 / tools 11，共 175；release 门禁含打包冒烟
 - **v0.53.0（凭据：内置 helper，token 直接进 Windows 凭据管理器）**
   - 新增随包 `kernel/credential-helper.mjs`：git credential helper，store/get/erase 走 stdin 协议；后端用 PowerShell 内联 C# 调 Win32 `CredWriteW/CredReadW/CredDeleteW`，target 为 `git:<protocol>://<host>`，token 不进 argv；非 Windows 静默返回
   - `git-credential` 新增 `availableCredentialHelper`：系统 `wincred` 可用即用（零体积），否则回落到随包 helper；`bundledHelperSpec` 用 git 的 `!node "helper"` 语法，路径带空格/中文可用；探测结果缓存，`fresh` 可绕过

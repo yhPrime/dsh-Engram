@@ -5,7 +5,7 @@
 <h3 align="center">Engram（记忆痕迹）· 经验与技能引擎 + 经验库控制台，一个标准 DSH 插件</h3>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.53.0-6f5bd6">
+  <img alt="version" src="https://img.shields.io/badge/version-0.54.0-6f5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fa46a">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22-339933">
   <img alt="platform" src="https://img.shields.io/badge/DSH-plugin-4f7fc4">
@@ -18,7 +18,7 @@
 - **是什么**：一个标准 DSH 插件——给 agent 一个跨会话的经验库，加一个能看、能筛、能审、能改的本地控制台。
 - **解决什么**：同类任务每次从零开始；经验记下来就烂在库里，换个会话说没就没。
 - **怎么用**：`exp_record` 记下「做法 + 结果」→ 下次同类任务 `exp_recall` 先翻旧账 → 用完 `exp_feedback` 回一句实话；同族攒够了 `exp_consolidate` 沉淀成带脚本的技能包。
-- **不做什么**：不把对话原文塞进上下文、不额外调模型做检索、不替 agent 自动注册全局技能；被动召回默认只记账不注入（见[被动召回](#passive)）。
+- **不做什么**：不把对话原文塞进上下文、不额外调模型做检索、不替 agent 自动注册全局技能；被动召回默认注入 1–2 条相关经验（`passiveRecall: on`，可切 `shadow` 只记账 / `off` 关闭；见[被动召回](#passive)）。
 
 > **定位**：本插件为基于 JitRL 论文《Just-In-Time Reinforcement Learning: Continual Learning in LLM Agents Without Gradient Updates》（[arXiv:2601.18510](https://arxiv.org/abs/2601.18510)）设想的「无梯度更新的持续学习」在 DSH 上的工程实现——召回以「像不像当前任务」为主序、以用后回报（Â = Q̂ − V̂）为次序；有成败对照时 Â 参与排序，没有对照时退回相似度 × 证据强度。**目前仍在探索阶段**，机制、接口与磁盘格式都可能调整。
 
@@ -50,7 +50,7 @@
 
 ```bash
 npm pack
-dsh plugin --profile <profile> add ./dsh-engram-0.53.0.tgz
+dsh plugin --profile <profile> add ./dsh-engram-0.54.0.tgz
 ```
 
 重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「经验库」，工具面 `exp_*` 与控制台 API `/exp-ui/api` 同包同入口。

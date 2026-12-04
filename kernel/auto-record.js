@@ -16,7 +16,8 @@
  * - **默认开启 + 三闸**（0.51 B-06 / R7）：`ENGINE_CONFIG_DEFAULTS.autoRecord = true`。
  *   ① 仍只记有交付动作的回合（纯问答/只读不写）；② 同会话 intent 相似 ≥ 阈值视为重复，
  *   只把旧行 hits+1 并把 ts 推到当前，不新增；③ 每会话上限（默认 30）条。
- *   关掉（`autoRecord: false`）时整段静默：不读会话、不读库、不写 audit。
+ *   关掉（`autoRecord: false`）时自动记录静默：不读会话、不落经验；但 B-12 弱信号推断
+ *   仍按 `skillUsageInference` 独立执行（两者解耦，真机就是 autoRecord 关、推断开）。
  */
 
 import path from 'node:path'
@@ -536,7 +537,8 @@ export function createAutoRecorder({ config, record, object = null, audit }) {
 
   function onToolResult(exec, result) {
     try {
-      if (!enabled()) return
+      // 推断（B-12 ③）需要工具序列判回合成败，所以只要推断开着就继续收集。
+      if (!enabled() && config.skillUsageInference === false) return
       const sessionId = exec && exec.agent && typeof exec.agent.id === 'string' ? exec.agent.id : ''
       if (sessionId === '') return
       const list = buffers.get(sessionId) || []
@@ -554,11 +556,14 @@ export function createAutoRecorder({ config, record, object = null, audit }) {
   }
 
   async function onTurnStopping(payload) {
-    if (!enabled()) return
     const agent = payload && payload.agent
     const sessionId = agent && typeof agent.id === 'string' ? agent.id : ''
     const turn = Number(payload && payload.turn)
     if (sessionId === '' || !Number.isFinite(turn)) return
+    // 0.51 B-12 ③ 与自动记录解耦：autoRecord 关掉时仍要推断技能使用（真机就是这种配置）。
+    const autoOn = enabled()
+    const inferenceOn = config.skillUsageInference !== false
+    if (!autoOn && !inferenceOn) return
     const key = `${sessionId}:${turn}`
     if (handled.has(key)) return
     handled.add(key)
@@ -566,6 +571,18 @@ export function createAutoRecorder({ config, record, object = null, audit }) {
     const tools = buffers.get(sessionId) || []
     buffers.delete(sessionId)
     if (tools.length === 0) return
+    // 推断只看交付动作的成败，与是否落经验、autoRecordOutcome 无关。
+    const signalDelivered = tools.filter((tool) => tool && isDeliverTool(tool.name))
+    const signalFailed = signalDelivered.filter((tool) => tool.isError === true).length
+    const signalOutcome = autoOutcomeOf(signalDelivered.length - signalFailed, signalFailed)
+    if (inferenceOn && signalDelivered.length > 0) {
+      try {
+        inferSkillUsesOnSuccess({ config, dataDir: dataDirOf(), sessionId, turn, outcome: signalOutcome, audit: (line) => audit(config, line) })
+      } catch (error) {
+        audit(config, `skill-inferred failed: ${error && error.message ? error.message : String(error)}`)
+      }
+    }
+    if (!autoOn) return
     try {
       const file = findSessionFile(sessionId, { sessionsRoot: config.sessionsRoot })
       if (file === '') return
@@ -606,12 +623,6 @@ export function createAutoRecorder({ config, record, object = null, audit }) {
       }
       const exec = { agent: { id: sessionId, session: { header: { cwd: args.cwd } } } }
       await record.execute(args, exec)
-      // 0.51 B-12 ③：弱信号（见 inferSkillUsesOnSuccess 注释）。
-      try {
-        inferSkillUsesOnSuccess({ config, dataDir, sessionId, turn, outcome: args.outcome, audit: (line) => audit(config, line) })
-      } catch (error) {
-        audit(config, `skill-inferred failed: ${error && error.message ? error.message : String(error)}`)
-      }
       audit(config, `auto-record: turn ${turn} session ${sessionId} (${args.action.slice(0, 120)})`)
     } catch (error) {
       audit(config, `auto-record failed: ${error && error.message ? error.message : String(error)}`)

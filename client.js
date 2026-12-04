@@ -5896,6 +5896,7 @@ window.__ModuleLoader__.load({
             setDevice((previous) => (previous === null ? previous : { ...previous, status: 'authorized' }))
             if (data.user) setGhUser(data.user)
             setGhNotice(`已登录：${data.user && data.user.login ? data.user.login : 'GitHub'}`)
+            await settings.reload()
           } else if (data.status === 'expired' || data.status === 'denied') {
             setDevice((previous) => (previous === null ? previous : { ...previous, status: data.status }))
             setGhNotice(data.status === 'expired' ? '设备码过期了，重新点一次登录' : '授权被拒绝')
@@ -5937,6 +5938,7 @@ window.__ModuleLoader__.load({
               setDevice((previous) => (previous === null ? previous : { ...previous, status: 'authorized' }))
               if (data.user) setGhUser(data.user)
               setGhNotice(`已登录：${data.user && data.user.login ? data.user.login : 'GitHub'}`)
+              await settings.reload()
               return
             }
             if (data.status === 'expired' || data.status === 'denied') {
@@ -6242,7 +6244,7 @@ window.__ModuleLoader__.load({
           const update = draftSetter(setDraft)
           let control
           if (field.type === 'boolean') {
-            // 未保存过的项按字段声明的默认值显示（如「自动记录回合」默认关），而不是一律显示关。
+            // 未保存过的项按字段声明的默认值显示（如「自动记录回合」0.51 起默认开），而不是一律显示关。
             const checked = value === undefined ? field.default === true : value === true
             control = h('label', { className: 'eng-actions', style: { fontWeight: 400 } },
               h('input', { type: 'checkbox', checked, onChange: (event) => update(field.key, event.target.checked) }),
@@ -6330,7 +6332,7 @@ window.__ModuleLoader__.load({
             h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
             h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
-            h('dt', null, '大小'), h('dd', null, fmtBytes(data.bytes)),
+            h('dt', null, '该文件大小'), h('dd', null, fmtBytes(data.bytes)),
             h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
             h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'))),
         versions !== null && versions.consistent === false
@@ -6385,7 +6387,7 @@ window.__ModuleLoader__.load({
                   h(Button, { small: true, onClick: async () => { try { await navigator.clipboard.writeText(device.userCode || ''); setGhNotice('设备码已复制') } catch { setGhNotice('浏览器不让复制，请手动选中设备码') } } }, '复制设备码'),
                   h(Button, { kind: 'primary', small: true, disabled: ghBusy, onClick: deviceCheckNow }, '我已授权，立即检查')))
               : device.status === 'authorized'
-                ? '登录成功，令牌已交给系统凭据管理器（设置文件里不留明文）'
+                ? '登录成功，令牌已保存（存放位置见下方「凭据」）'
                 : `登录未完成：${device.status === 'expired' ? '设备码过期' : '授权被拒绝'}`),
           (() => {
             const gitAuth = settings.data && settings.data.gitAuth ? settings.data.gitAuth : null
@@ -6508,11 +6510,11 @@ window.__ModuleLoader__.load({
             h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
             h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
-            h('dt', null, '大小'), h('dd', null, fmtBytes(data.bytes)),
+            h('dt', null, '该文件大小'), h('dd', null, fmtBytes(data.bytes)),
             h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
             h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'),
             h('dt', null, '被动召回'), h('dd', null, runtime !== null && runtime.passiveMode ? runtime.passiveMode : '—'),
-            h('dt', null, '已注册工具'), h('dd', { className: 'eng-mono' }, runtime !== null && Array.isArray(runtime.tools) && runtime.tools.length > 0 ? `${runtime.tools.length} 个 · ${runtime.tools.join(' / ')}` : '—'),
+            h('dt', null, '已注册工具'), h('dd', { className: 'eng-mono' }, runtime !== null && Array.isArray(runtime.toolNames) && runtime.toolNames.length > 0 ? `${runtime.toolNames.length} 个 · ${runtime.toolNames.join(' / ')}` : '—'),
             h('dt', null, '缺件'), h('dd', null, runtime !== null && Array.isArray(runtime.missing) && runtime.missing.length > 0 ? runtime.missing.join(' / ') : '无'),
             h('dt', null, '启动耗时'), h('dd', null, runtime !== null && Number(runtime.bootMs) > 0 ? `${runtime.bootMs} ms` : '—')))
         ] : null))

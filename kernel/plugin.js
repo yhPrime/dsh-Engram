@@ -10,7 +10,7 @@ import path from 'node:path'
 
 import { createTools } from './engine.js'
 import { ensureDefaultTypes, logUsage, renderHint } from './store.js'
-import { ENGINE_CONFIG_DEFAULTS, readSavedEngineConfig, resolveEngramDataDir } from './settings.js'
+import { ENGINE_CONFIG_DEFAULTS, readSavedEngineConfig, readSettings, resolveEngramDataDir } from './settings.js'
 import { createSkillCatalogHook } from './skills.js'
 import { noteBoot, noteMissing, versionReport } from './version.js'
 
@@ -126,6 +126,8 @@ export async function apply(ctx, rawConfig = {}) {
   const passiveModeOf = passiveModule && typeof passiveModule.normalizePassiveMode === 'function'
     ? passiveModule.normalizePassiveMode
     : fallbackPassiveMode
+  // 0.52 B-14/B-17：模块缺件时真实档位是 off（不读库也不注入），不能照配置档位上报。
+  const passiveMode = passiveModule === null ? 'off' : passiveModeOf(config.passiveRecall)
   const passiveHook = passiveModule && typeof passiveModule.createPassiveRecallHook === 'function'
     ? passiveModule.createPassiveRecallHook({
       config,
@@ -133,17 +135,30 @@ export async function apply(ctx, rawConfig = {}) {
       audit: (line) => audit(config, line),
     })
     : { disabled: true, register: () => null }
-  audit(config, `apply: passive recall mode ${passiveModeOf(config.passiveRecall)}${passiveModule === null ? ' (module unavailable)' : ''}`)
+  audit(config, `apply: passive recall mode ${passiveMode}${passiveModule === null ? ' (module unavailable)' : ''}`)
   // 0.52 B-17 ①②：启动自检只记账、不阻断。三处版本不一致时明确告警（升级半装/手改最常见）。
   const versions = versionReport()
   const bootMs = Date.now() - startedAt
-  noteBoot({ tools: tools.map((tool) => tool.name), toolCount: tools.length, passiveMode: passiveModeOf(config.passiveRecall), ms: bootMs })
+  noteBoot({ tools: tools.map((tool) => tool.name), toolCount: tools.length, passiveMode, ms: bootMs })
   audit(config, `apply: version ${versions.running} running / ${versions.installed} installed / ${versions.host === '' ? 'no host dep' : versions.host} · tools=${tools.length} · boot=${bootMs}ms`)
   if (versions.consistent !== true) {
     audit(config, `apply: version mismatch running=${versions.running} installed=${versions.installed} host=${versions.host} (升级可能没生效，重启前先核对已装副本)`)
   }
   if (versions.hostMatch === false) {
     audit(config, `apply: host dependency declares ${versions.host}, installed ${versions.installed}`)
+  }
+  // 0.52 B-15：升级后首次启动就把存量明文 / DPAPI 密文迁到系统凭据管理器；没有凭据零成本跳过。
+  try {
+    const legacyGit = readSettings().git
+    if (legacyGit && (legacyGit.token || legacyGit.tokenEnc)) {
+      const gitAuth = await optionalModule('./git-auth.js', config, 'credential migration')
+      if (gitAuth && typeof gitAuth.migratePlaintextToken === 'function') {
+        const migration = await gitAuth.migratePlaintextToken()
+        audit(config, `apply: credential migration ${migration.migrated === true ? migration.storage : 'noop'}${migration.reason ? ` (${migration.reason})` : ''}`)
+      }
+    }
+  } catch (error) {
+    audit(config, `apply: credential migration failed: ${error && error.message ? error.message : String(error)}`)
   }
   // 宿主会话面探测：探不到只记日志（降级为每次命中给全文 + 尾部重取提示），不影响工具面。
   let surfaceProbe = 'unknown'
@@ -207,7 +222,7 @@ export async function apply(ctx, rawConfig = {}) {
         // 被动召回 on 时注入会额外占预算：提示段压到 200，避免一段经验提醒把固定开销翻倍。
         // 计划书 §5.4 原意是「本轮有注入才压」，但系统提示段渲染早于 pre-step 注入判定，
         // 这里按开关档位恒压；shadow/off 维持原 360。
-        budget: passiveModeOf(config.passiveRecall) === 'on' ? 200 : undefined,
+        budget: passiveMode === 'on' ? 200 : undefined,
       }),
     })
     audit(config, 'apply: prompt section registered')

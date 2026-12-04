@@ -185,7 +185,6 @@ export function skillPhrase(text, limit = 60) {
 }
 
 const LINT_PLACEHOLDERS = Object.freeze([
-  { name: '省略号', pattern: /…|\.{3}/ },
   { name: '未留存', pattern: /未留存/ },
   { name: 'emoji', pattern: /emoji/i },
 ])
@@ -426,8 +425,12 @@ export function skillGroupsOf(skills) {
  */
 export function skillSourceOf(skill) {
   const meta = (skill && skill.meta) || {}
-  if (meta.pendingCommit === true) return 'draft'
-  return Array.isArray(meta.derivedFrom) && meta.derivedFrom.length > 0 ? 'derived' : 'import'
+  // 0.53 修复（B-11 回归）：界面行（ui/live.js skillRowFromEngine）把 meta 拍平到顶层，
+  // 只读 meta 会让 GET /skills 的 derived 恒为 0、同一行却带 derivedFrom。两种形状都要认。
+  const pending = meta.pendingCommit === true || (skill !== null && typeof skill === 'object' && skill.pendingCommit === true)
+  if (pending) return 'draft'
+  const derivedFrom = (skill !== null && typeof skill === 'object' && skill.derivedFrom) || meta.derivedFrom
+  return Array.isArray(derivedFrom) && derivedFrom.length > 0 ? 'derived' : 'import'
 }
 
 /** 计数口径：derived + imported + drafts === total；提示段与技能页共用同一份数。 */

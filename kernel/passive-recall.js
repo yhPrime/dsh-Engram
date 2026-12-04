@@ -4,7 +4,7 @@
  * 设计边界（计划书 §4）：
  * - 只在 `agent/pre-step` 追加一条普通 UserMessage，不碰 system prompt，避免打断宿主缓存；
  * - 只复用 rankExperiences / visibleExperiences 的既有排序，不新增打分公式、不引向量库；
- * - 默认 shadow：算得出、记账、不真正注入；用户确认 3 天无异常后再切 on；
+ * - 默认 on（0.51 B-01 起）：算得出、真正注入；切 shadow 只记账不注入，切 off 整个关掉；
  * - 任何异常只吞到本模块并写审计，绝不让 pre-step 失败拖垮整轮会话。
  */
 
@@ -18,6 +18,8 @@ import { SESSION_CATALOG_KIND } from './skills.js'
 /** 注入消息的 source.kind：会话事件扫描时据此跳过自己（与技能目录同一套约定）。 */
 export const PASSIVE_KIND = 'engram-passive-recall'
 export const PASSIVE_FORM = 'inject'
+/** 真人用户消息的 source.kind；其余（time-context / dsh-ops:* / 子代理通知）都是宿主注入。 */
+const USER_KIND = 'user'
 
 const VALID_MODES = new Set(['off', 'shadow', 'on'])
 const MAX_FINGERPRINTS_PER_SESSION = 80
@@ -314,6 +316,11 @@ export function latestUserIntentsOf(session, options = {}) {
       ? event.data.source
       : {}
     if (source.kind === PASSIVE_KIND || source.kind === SESSION_CATALOG_KIND) continue
+    // 0.53 修复（被动召回 P1）：宿主注入的提醒（time-context / dsh-ops:* / subagent-settled /
+    // agent-message）role 也是 user，但 source.kind 明确不是 'user'；它们会顶掉真人意图，
+    // 让召回拿「Your last program did not open with a plan line」去检索。只有真人消息
+    // （kind='user'）与没有标注的老消息才算意图。
+    if (typeof source.kind === 'string' && source.kind !== '' && source.kind !== USER_KIND) continue
     const text = messageTextOf(event)
     if (text !== '') texts.push(text)
   }
@@ -325,11 +332,15 @@ export function latestUserIntentOf(session, options = {}) {
   return latestUserIntentsOf(session, { ...options, limit: 1 })[0] || ''
 }
 
-/** 从会话事件里取当前回合号；宿主的 turn/start 事件带 data.turn。取不到返回 null。 */
+/**
+ * 从会话事件里取当前回合号。宿主的 turn/start、step/start、assistant/message、tool/call 都带 data.turn，
+ * 0.53 修复：原来只认最后 200 个节点内的 turn/start——长回合里 pre-step 距 turn/start 常超过 200 个事件，
+ * 于是 turn 恒为 null，冷却判定（同回合只试一次）永远不成立。现在放宽 lookback 并接受任意带 turn 的事件。
+ */
 export function latestTurnOf(session) {
   const nodes = nodesOf(session)
   if (nodes === null || typeof session.eventAt !== 'function') return null
-  const scanned = Math.min(nodes.length, 200)
+  const scanned = Math.min(nodes.length, 2000)
   for (let offset = 0; offset < scanned; offset += 1) {
     const seq = nodes[nodes.length - 1 - offset]
     let event = null
@@ -338,9 +349,9 @@ export function latestTurnOf(session) {
     } catch {
       event = null
     }
-    if (event === null || typeof event !== 'object' || event.type !== 'turn/start') continue
+    if (event === null || typeof event !== 'object') continue
     const turn = Number(event.data && event.data.turn)
-    return Number.isInteger(turn) && turn > 0 ? turn : null
+    if (Number.isInteger(turn) && turn > 0) return turn
   }
   return null
 }
@@ -425,7 +436,9 @@ export function createPassiveRecallHook(options = {}) {
         : (session !== null && typeof session.id === 'string' ? session.id : '')
       const intents = latestUserIntentsOf(session, { limit: 2 })
       const intent = intents[0] || ''
-      const turn = latestTurnOf(session)
+      // 0.53 修复：pre-step payload 若直接带回合号优先用它（同回合冷却更准），取不到再扫会话事件。
+      const payloadTurn = Number(payload.turn)
+      const turn = Number.isInteger(payloadTurn) && payloadTurn > 0 ? payloadTurn : latestTurnOf(session)
       const entryState = sessionStateOf(state, sessionId)
       const cooldown = clampInt(config.passiveRecallCooldownTurns, DEFAULT_COOLDOWN_TURNS, 0, 20)
       const sameTurn = turn !== null && entryState.lastAttemptTurn === turn

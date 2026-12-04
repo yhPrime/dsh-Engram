@@ -15,7 +15,7 @@ import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { json, fail, readBody, readOf, metaOf, pluginVersion, resetSourceCache, describeDirectoryPicker, pickDirectory } from './api-core.js'
 import { bootInfoOf, versionReport } from '../kernel/version.js'
-import { approveCredential, availableCredentialHelper, resolveToken, sealToken } from '../kernel/git-credential.js'
+import { approveCredential, availableCredentialHelper, maskToken, resolveToken, sealToken } from '../kernel/git-credential.js'
 import { copyToClipboard, openExternal } from './platform.mjs'
 
 /** 设置页可编辑项（全部都在这里，未知键不落盘）。 */
@@ -125,7 +125,8 @@ export function buildSettings(source) {
     gitAuth: gitCredentialStatus(),
     runtime: {
       versions,
-      tools: boot.tools,
+      toolNames: boot.tools,
+      toolCount: boot.tools.length,
       passiveMode: boot.passiveMode,
       bootMs: boot.ms,
       missing: boot.missing,
@@ -143,16 +144,17 @@ async function storeGithubToken(token) {
   if (String(helper.spec || '').trim() !== '') {
     const approved = await approveCredential(repoUrl, value, { helperSpec: helper.spec })
     if (approved.ok === true) {
-      writeGitConfig({ token: '', tokenEnc: '' })
+      // 0.52 B-15：只留首尾掩码，完整 token 不落 settings.json。
+      writeGitConfig({ token: '', tokenEnc: '', tokenHint: maskToken(value) })
       return 'system'
     }
   }
   const sealed = await sealToken(value)
   if (typeof sealed === 'string' && sealed !== '') {
-    writeGitConfig({ token: '', tokenEnc: sealed })
+    writeGitConfig({ token: '', tokenEnc: sealed, tokenHint: maskToken(value) })
     return 'encrypted'
   }
-  writeGitConfig({ token: value, tokenEnc: '' })
+  writeGitConfig({ token: value, tokenEnc: '', tokenHint: '' })
   return 'plaintext'
 }
 
@@ -204,7 +206,8 @@ export async function handleSettings(ctx) {
     return json(res, 200, { ok: true, data: { action: 'saved' } })
   }
   if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET/POST')
-  return json(res, 200, { ok: true, data: { ...buildSettings(active), config: readEngineConfig(), ui: readUiConfig(), git: publicGitConfig(), runtime: readRuntimeEnv(), spec: SETTINGS_SPEC } })
+  const built = buildSettings(active)
+  return json(res, 200, { ok: true, data: { ...built, config: readEngineConfig(), ui: readUiConfig(), git: publicGitConfig(), runtime: { ...readRuntimeEnv(), ...built.runtime }, spec: SETTINGS_SPEC } })
 }
 
 export async function handleSync(ctx) {

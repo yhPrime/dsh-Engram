@@ -395,8 +395,9 @@
 
 `{ source, dataDir, file, exists, bytes, updatedAt, storage?, currentRoot, version, config, ui, git, runtime, spec }`。
 
-- `config` / `ui` / `git`：已保存的覆盖值（没存过的键不出现，界面显示默认）。
-- `runtime`：`{ currentModel, currentTool, currentEnvironment, models, tools, environment }`，用于解释 `appliesTo`。
+- `config` / `ui` / `git`：已保存的覆盖值（没存过的键不出现，界面显示默认）。`git` 不含 `token` / `tokenEnc`，凭据状态另见 `gitAuth`。
+- `gitAuth`：`{ storage, label, masked, hasLogin, hint }`，`storage` 取 `plaintext` / `encrypted` / `system`。
+- `runtime`：`{ currentModel, currentTool, currentEnvironment, models, tools, environment, versions, toolNames, toolCount, passiveMode, bootMs, missing }`。前六项是 `appliesTo` 的判定环境；`versions` 为 `{ running, installed, host, consistent, hostMatch }`；`toolNames` / `toolCount` 是本次启动注册的工具，`missing` 是启动时降级的可选模块。
 - `spec`：三组设置项字段说明 `{ config[], ui[], git[] }`，每项 `{ key, label, type, values?, labels?, hint?, tip?, default?, group? }`。
 
 ### GET /sync
