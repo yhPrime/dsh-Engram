@@ -100,7 +100,9 @@ await check('缺 passive-recall.js：kernel.apply 不抛，exp_record/exp_recall
     assert.equal(sections.length, 1, '提示段应照常注册')
     const log = auditLines(dataDir)
     assert.match(log, /module \.\/passive-recall\.js unavailable \(passive recall disabled\)/)
-    assert.match(log, /passive recall mode on \(module unavailable\)/)
+    assert.match(log, /passive recall mode off \(module unavailable\)/)
+    const version = await import(pathToFileURL(path.join(base, 'kernel', 'version.js')).href)
+    assert.equal(version.bootInfoOf().passiveMode, 'off', '缺件时 /health 的 passiveMode 必须是 off')
   } finally {
     fs.rmSync(base, { recursive: true, force: true })
   }
@@ -129,6 +131,26 @@ await check('缺 ui/platform.mjs：index.js 可 import、apply 不抛、工具�
     assert.ok(names.includes('exp_record'), `exp_record 没注册：${names.join(',')}`)
     assert.equal(mounts.includes('/exp-ui/api'), false, 'UI 缺件时不应挂控制台路由')
     assert.match(auditLines(dataDir), /console api unavailable \(UI 缺件/)
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+// ③ 升级首启：存量 fake 密文解不开时保留密文，审计可见，且不影响工具面。
+await check('启动迁移存量凭据：解不开的密文保留，审计写 noop/encrypted，工具面不受影响', async () => {
+  const base = makeFixture()
+  try {
+    const home = path.join(base, 'home')
+    fs.mkdirSync(path.join(home, 'engram'), { recursive: true })
+    fs.writeFileSync(path.join(home, 'engram', 'settings.json'), JSON.stringify({ git: { tokenEnc: 'NOT-A-REAL-CIPHER' } }), 'utf8')
+    const entry = await import(pathToFileURL(path.join(base, 'kernel', 'plugin.js')).href)
+    const { ctx, registered } = makeCtx()
+    const dataDir = path.join(base, 'data')
+    await withHome(base, () => entry.apply(ctx, { dataDir, hint: false }))
+    assert.ok(registered.some((tool) => tool.name === 'exp_record'))
+    const saved = JSON.parse(fs.readFileSync(path.join(home, 'engram', 'settings.json'), 'utf8'))
+    assert.equal(saved.git.tokenEnc, 'NOT-A-REAL-CIPHER', '解不开的密文不能丢')
+    assert.match(auditLines(dataDir), /credential migration (noop|encrypted|failed)/)
   } finally {
     fs.rmSync(base, { recursive: true, force: true })
   }
