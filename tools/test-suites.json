@@ -128,7 +128,8 @@
       "kernel/tests/iter-038-r7-w7.test.mjs",
       "kernel/tests/iter-038-r7-b7.test.mjs",
       "kernel/tests/iter-038-r7-s7.test.mjs",
-      "kernel/tests/iter-038-r7-r7.test.mjs"
+      "kernel/tests/iter-038-r7-r7.test.mjs",
+      "kernel/tests/skill-catalog-b11.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",

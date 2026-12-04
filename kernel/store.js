@@ -36,7 +36,7 @@ import {
   stateOf,
   volatilityOf,
 } from './retrieval.js'
-import { listSkillsCached, skillGroupsOf } from './skills.js'
+import { countSkillSources, listSkillsCached, skillGroupsOf, skillSourceOf } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { resolveEngramDataDir } from './settings.js'
 import { FILE_NAME, isStoreLockHeld, lockBusyError, sleepSync, storeFile, withStoreLock } from './store-lock.js'
@@ -3163,14 +3163,16 @@ function oneLine(text) {
 function slimSkillLine(skills, limit = HINT_INDEX_LINE_CHARS) {
   const list = Array.isArray(skills) ? skills : []
   if (list.length === 0) return ''
-  const derived = list.filter((skill) => Array.isArray((skill.meta || {}).derivedFrom) && skill.meta.derivedFrom.length > 0)
-  const imported = list.length - derived.length
+  // 0.51 B-11：与技能页共用同一份计数（derived/imported/drafts），导入包不再算沉淀。
+  const counts = countSkillSources(list)
+  const derived = list.filter((skill) => skillSourceOf(skill) === 'derived')
   const names = derived
     .slice(0, 3)
     .map((skill) => clipHintText(oneLine(skill.name || skill.slug || ''), 12))
     .filter((name) => name !== '')
   const namePart = names.length > 0 ? `（${names.join('、')}${derived.length > names.length ? '…' : ''}）` : ''
-  const text = `技能：沉淀 ${derived.length}${namePart} / 导入 ${imported}（共 ${list.length}）`
+  const draftPart = counts.drafts > 0 ? ` / 待固化 ${counts.drafts}` : ''
+  const text = `技能：沉淀 ${counts.derived}${namePart} / 导入 ${counts.imported}${draftPart}（共 ${counts.total}）`
   return clipHintText(text, limit)
 }
 

@@ -8,7 +8,7 @@
 import { codedError } from './data-source.js'
 import { resolveEngramDataDir } from '../kernel/settings.js'
 import { importSkills } from '../kernel/import-skill.js'
-import { applySkillNodeAction, bodyHashOf, buildSkillTree, confirmSkillDraft, discardSkillDraft, forgetSkill, registerSkillGlobally, skillRuntimeOf, unregisterSkillFromDsh, updateSkillMeta } from '../kernel/skills.js'
+import { applySkillNodeAction, bodyHashOf, buildSkillTree, confirmSkillDraft, discardSkillDraft, forgetSkill, registerSkillGlobally, skillCatalogOf, skillRuntimeOf, skillSourceOf, unregisterSkillFromDsh, updateSkillMeta } from '../kernel/skills.js'
 import { json, fail, readBody, readOf, metaOf, safeSkills, skillSummaryOf, typeListOf, resetSourceCache } from './api-core.js'
 
 function treeOrderOf(node) {
@@ -64,9 +64,13 @@ export function buildSkills(source) {
     source: metaOf(source),
     notice: String(read.notice || ''),
     total: rows.length,
+    // 0.51 B-11：沉淀 / 导入 / 待固化 三项口径，与提示段同源（kernel/skills.js skillCatalogOf）。
+    catalog: skillCatalogOf(rows),
     summary: skillSummaryOf(rows),
     skills: decorateSkillRows(tree, rows).map((row) => ({
       ...row,
+      // 每行标来源，界面据此显示「待固化」而不是把所有导入包都算沉淀。
+      source: skillSourceOf(row),
       // 0.21.2 P1：召回时交给模型的运行时清单（绝对路径 + 可执行命令），控制台详情直接展示。
       // cap 收小：控制台只用来核对，不需要把 24 个附件全列出来。
       runtime: skillRuntimeOf(row, { cap: 12 }),

@@ -24,6 +24,8 @@
       const [status, setStatus] = useState('')
       const [lifecycleFilter, setLifecycleFilter] = useState('')
       const rows = skills.data ? skills.data.skills || [] : (Array.isArray(props.seedSkills) ? props.seedSkills : [])
+      // 0.51 B-11：来源三分计数由服务端算好（沉淀 / 导入 / 待固化），这里只负责展示。
+      const catalog = skills.data && skills.data.catalog && typeof skills.data.catalog === 'object' ? skills.data.catalog : null
       const tree = useMemo(() => normalizeSkillTree(skills.data || (Array.isArray(props.seedSkills) ? { skills: props.seedSkills } : null)), [skills.data])
       // 设置（或测试注入）里的目录配置：只用于把「目录资格」说清楚，不在这里改设置。
       const engineConfig = (props.seedSettings && props.seedSettings.config && typeof props.seedSettings.config === 'object')
@@ -156,7 +158,7 @@
       // 管理动作单独一张卡，压在详情卡上面；按钮按节点类型分组（先于详情构造，保持「管理卡在上」的源码顺序）
       const actionsCard = node === null ? null : h('div', { className: 'eng-card eng-skill-actions' },
         isSimple && current !== null ? [
-          ...(current.pendingCommit === true ? [
+          ...(current.source === 'draft' ? [
             h(Button, {
               key: 'simple-draft-confirm',
               small: true,
@@ -388,7 +390,11 @@
             h('option', { value: 'active' }, '有效'),
             h('option', { value: 'stale' }, '待复核'),
             h('option', { value: 'retired' }, '已退休')),
-          h('span', { className: 'eng-muted' }, filtering ? `${visible.length} 个匹配` : `共 ${rows.length} 个技能`),
+          h('span', { className: 'eng-muted' }, filtering
+            ? `${visible.length} 个匹配`
+            : catalog !== null
+              ? `沉淀 ${catalog.derived} / 导入 ${catalog.imported}${Number(catalog.drafts) > 0 ? ` / 待固化 ${catalog.drafts}` : ''}（共 ${rows.length}）`
+              : `共 ${rows.length} 个技能`),
           h(Button, { small: true, onClick: () => setSkillDueOpen((open) => !open) }, `到期复核 ${dueSkillRows.length}`)),
         skillDueOpen ? h('div', { className: 'eng-card', style: { padding: 12, marginBottom: 10 } },
           h('div', { className: 'eng-section-head' },
@@ -447,7 +453,9 @@
                       ? h('span', { className: 'eng-muted' }, `uses ${row !== null ? row.uses || 0 : 0} · helped ${row !== null ? row.helped || 0 : 0} · hurt ${row !== null ? row.hurt || 0 : 0}`)
                       : h('span', { className: 'eng-muted' }, `已注册 ${itemRegistered}/${itemCount}`),
                     row !== null && row.globalRegistered ? h(Badge, { tone: 'brand' }, '全局') : null,
-                    row !== null && row.pendingCommit ? h(Badge, { tone: 'warn' }, '待补提交') : null,
+                    row !== null && row.source === 'draft'
+                      ? h(Badge, { tone: 'warn' }, '待固化')
+                      : row !== null && row.pendingCommit ? h(Badge, { tone: 'warn' }, '待补提交') : null,
                     itemKind === 'skill'
                       ? h('span', { className: 'eng-muted' }, `文件 ${row !== null ? row.packageFiles || (Array.isArray(row.files) ? row.files.length : 0) : 0}`)
                       : null)),

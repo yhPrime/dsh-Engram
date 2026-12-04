@@ -419,6 +419,37 @@ export function skillGroupsOf(skills) {
   }
 }
 
+/**
+ * 0.51 B-11：技能来源三分口径。`draft` = 自动沉淀待确认候选（pendingCommit）；
+ * `derived` = 由经验沉淀出来（derivedFrom 非空）；`import` = 外部导入包（只有 SKILL.md）。
+ * 旧技能没有这两个字段，一律算导入——「共 N 个技能」里的大多数本来就不该算沉淀。
+ */
+export function skillSourceOf(skill) {
+  const meta = (skill && skill.meta) || {}
+  if (meta.pendingCommit === true) return 'draft'
+  return Array.isArray(meta.derivedFrom) && meta.derivedFrom.length > 0 ? 'derived' : 'import'
+}
+
+/** 计数口径：derived + imported + drafts === total；提示段与技能页共用同一份数。 */
+export function countSkillSources(list) {
+  const rows = Array.isArray(list) ? list : []
+  const counts = { derived: 0, imported: 0, drafts: 0, total: rows.length }
+  for (const skill of rows) {
+    const source = skillSourceOf(skill)
+    if (source === 'draft') counts.drafts += 1
+    else if (source === 'derived') counts.derived += 1
+    else counts.imported += 1
+  }
+  return counts
+}
+
+/** catalog：四项口径（derived/imported/drafts/groups）+ 总数，提示段与技能页统一取它。 */
+export function skillCatalogOf(list) {
+  const rows = Array.isArray(list) ? list : []
+  const counts = countSkillSources(rows)
+  return { ...counts, groups: skillGroupsOf(rows).groups.length }
+}
+
 /** 提交 skills/ 路径；失败返回 false（写入仍然保留，调用方记 pendingCommit）。 */
 function skillWarningFor(skill, intent) {
   if (!skill) return null

@@ -343,10 +343,11 @@
 
 固化技能列表 + 状态分布 + 目录树。来源是 `<dataDir>/skills/`（`SKILL.md` + `skill.json`）；mock 给内置示例技能。
 
-返回 `{ source, notice, total, summary, skills, tree }`：
+返回 `{ source, notice, total, catalog, summary, skills, tree }`：
 
+- `catalog`：`{ derived, imported, drafts, groups, total }`——沉淀 = `derivedFrom` 非空，导入 = 只有 `SKILL.md` 的外部包，待固化 = `pendingCommit` 待确认候选；三项之和 == `total`，提示段（`技能：沉淀 X / 导入 Y / 待固化 Z`）与此处同一份计数。
 - `summary`：`{ total, solid, trial, risky, new, blocked }`
-- `skills[]`：`id / path / name / description / body / typeName / context / triggers / uses / helped / hurt / attempts / ratio / confident / status / revisions / obstacleCount / openObstacleCount / resolvedCount / derivedFrom / pendingCommit / lastUsedAt / updatedAt / depth / parentPath / rootName / childCount / runtime / bodyHash` 以及生命周期字段（`lifecycle` / `freshness` / `volatility` / `lastVerifiedAt` / `reviewAfter` / `reviewDue` / `appliesTo` / `staleAt` / `staleReason` / `reviewNote` / `retiredAt` / `retiredReason`）。
+- `skills[]`：`id / path / name / description / body / typeName / context / triggers / uses / helped / hurt / attempts / ratio / confident / status / revisions / obstacleCount / openObstacleCount / resolvedCount / derivedFrom / pendingCommit / source / lastUsedAt / updatedAt / depth / parentPath / rootName / childCount / runtime / bodyHash` 以及生命周期字段（`lifecycle` / `freshness` / `volatility` / `lastVerifiedAt` / `reviewAfter` / `reviewDue` / `appliesTo` / `staleAt` / `staleReason` / `reviewNote` / `retiredAt` / `retiredReason`）。
 - `status` 只会是 `solid` / `trial` / `risky` / `new` / `blocked`。
 - `runtime` 是召回时交给模型的运行时清单（`dir` / `skillFile` / `scripts[].run` / `references` / `usage`），控制台截到 12 条附件；mock 没有真实目录时为 `null`。
 - `tree[]`：`{ id, path, name, kind: 'skill'|'group', depth, rootName, parentPath, skillCount, registeredCount, childCount, children }`。

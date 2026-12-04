@@ -198,5 +198,16 @@ check('B7：/skills 行带 runtime 与 bodyHash（真实目录才给运行时）
   assert.ok(data.skills.every((row) => row.runtime === null || (typeof row.runtime === 'object' && typeof row.runtime.dir === 'string')), 'runtime 形状不对')
 })
 
+check('B11：/skills 返回沉淀 / 导入 / 待固化三项口径，行带 source', () => {
+  const source = createMockSource()
+  const data = buildSkills(source)
+  assert.ok(data.catalog && typeof data.catalog === 'object', '/skills 缺 catalog')
+  const { derived, imported, drafts, total } = data.catalog
+  assert.equal(total, data.skills.length, 'catalog.total 与行数不一致')
+  assert.equal(derived + imported + drafts, total, '三项没有加总到总数')
+  assert.ok(typeof data.catalog.groups === 'number', 'catalog 缺 groups')
+  assert.ok(data.skills.every((row) => ['derived', 'import', 'draft'].includes(row.source)), '/skills 行缺 source 三分')
+})
+
 console.log(`\n结果：通过 ${passed} 项，失败 ${failed} 项`)
 if (failed > 0) process.exitCode = 1
