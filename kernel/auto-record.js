@@ -13,8 +13,10 @@
  * - **标签也要自带**（0.24.x）：自动记录没有模型参与，只能按词表 + 工具信号确定性打标签，
  *   否则每条自动记录都是「无标签」，用户要在控制台一条条补。
  * - 模型本回合已经手动 exp_record 的，不再重复记。
- * - **默认关闭**（0.24.1 用户口径）：`ENGINE_CONFIG_DEFAULTS.autoRecord = false`，插件入口的 config
- *   代理把缺省值补成 false；要记由设置页或插件行显式打开。每轮都落一条经验既没人回填又占库。
+ * - **默认开启 + 三闸**（0.51 B-06 / R7）：`ENGINE_CONFIG_DEFAULTS.autoRecord = true`。
+ *   ① 仍只记有交付动作的回合（纯问答/只读不写）；② 同会话 intent 相似 ≥ 阈值视为重复，
+ *   只把旧行 hits+1 并把 ts 推到当前，不新增；③ 每会话上限（默认 30）条。
+ *   关掉（`autoRecord: false`）时整段静默：不读会话、不读库、不写 audit。
  */
 
 import path from 'node:path'
@@ -25,7 +27,7 @@ import { resolveEngramDataDir } from './settings.js'
 import { ensureTagOverrides, extractQueryTags, facetOf } from './tag-registry.js'
 import { specificFamilyOf } from './family-name.js'
 import { recordInferredSkillUses, skillSessionOf } from './skills.js'
-import { logUsage } from './store.js'
+import { bumpNearDuplicate, intentSimilarityOf, logUsage, readStore } from './store.js'
 
 /** 这些工具不构成「做完的活」：只读、记忆自身、流程控制。 */
 const NON_DELIVER_TOOLS = new Set([
@@ -463,6 +465,50 @@ export function inferSkillUsesOnSuccess(options = {}) {
   audit(`skill-inferred: turn ${turn} session ${sessionId} (${inferred.slugs.length})`)
   return { slugs: inferred.slugs, commit: inferred.commit === true }
 }
+/** B-06 闸②阈值：非法值（NaN / ≤0 / >1）回落到 0.9。 */
+function nearDuplicateThresholdOf(config) {
+  const raw = Number(config && config.autoRecordDedupeSimilarity)
+  return Number.isFinite(raw) && raw > 0 && raw <= 1 ? raw : 0.9
+}
+
+/** B-06 闸③上限：非法值（NaN / ≤0）回落到 30；小数向下取整。 */
+function sessionCapOf(config) {
+  const raw = Number(config && config.autoRecordSessionCap)
+  if (!Number.isFinite(raw) || raw <= 0) return 30
+  return Math.max(1, Math.trunc(raw))
+}
+
+/**
+ * B-06 闸②：同会话近重复判定（纯函数，便于单测）。
+ *
+ * 只跟同一个 session 的活记录比：别的会话即使同一句话也是另一件事；
+ * 墓碑行（已删 deleted_at / 已取代 superseded_by / 已退休 retired_at）不再代表「做过」，跳过。
+ * @returns {object|null} 命中的旧行（调用方据此 hits+1），没有则 null
+ */
+export function pickNearDuplicate(rows, sessionId, intent, threshold = 0.9) {
+  const wantedSession = String(sessionId === null || sessionId === undefined ? '' : sessionId)
+  if (wantedSession === '' || String(intent || '').trim() === '') return null
+  const limit = Number.isFinite(Number(threshold)) && Number(threshold) > 0 ? Number(threshold) : 0.9
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || String(row.sessionId || '') !== wantedSession) continue
+    if (row.deleted_at || row.superseded_by || row.retired_at) continue
+    if (intentSimilarityOf(intent, row.intent) >= limit) return row
+  }
+  return null
+}
+
+/** B-06 闸③：会话内有效记录数（墓碑不计），封顶判定用。 */
+export function countSessionRecords(rows, sessionId) {
+  const wantedSession = String(sessionId === null || sessionId === undefined ? '' : sessionId)
+  if (wantedSession === '') return 0
+  let count = 0
+  for (const row of Array.isArray(rows) ? rows : []) {
+    if (!row || String(row.sessionId || '') !== wantedSession) continue
+    if (row.deleted_at || row.superseded_by || row.retired_at) continue
+    count += 1
+  }
+  return count
+}
 /**
  * 钩子本体：在 plugin.apply 里注册到 `tools/result` 与 `agent/turn-stopping`。
  * @param {{config: object, record: object, audit: (config: object, line: string) => void}} deps
@@ -472,8 +518,8 @@ export function createAutoRecorder({ config, record, object = null, audit }) {
   const handled = new Set()
 
   /**
-   * 缺省值由配置层给（`ENGINE_CONFIG_DEFAULTS.autoRecord = false`，插件入口的 config 代理补齐），
-   * 这里只把「显式关」当关闭——测试与外部调用传进来的 config 不带这个键时仍按旧行为。
+   * 缺省值由配置层给（`ENGINE_CONFIG_DEFAULTS.autoRecord = true`，插件入口的 config 代理补齐），
+   * 这里只把「显式关」当关闭——测试与外部调用传进来的 config 不带这个键时按 0.51 的默认开处理。
    */
   function enabled() {
     return config.autoRecord !== false
@@ -537,13 +583,32 @@ export function createAutoRecorder({ config, record, object = null, audit }) {
           return
         }
       }
-      const args = buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir: dataDirOf(), outcomeEnabled: config.autoRecordOutcome !== false })
+      const dataDir = dataDirOf()
+      const args = buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir, outcomeEnabled: config.autoRecordOutcome !== false })
       if (args === null) return
+      // B-06 三闸（R7）：合并优先于封顶——合并不增长，不该被 cap 挡掉。
+      let rows = []
+      try {
+        rows = readStore(dataDir).experiences
+      } catch {
+        rows = []
+      }
+      const near = pickNearDuplicate(rows, sessionId, args.intent, nearDuplicateThresholdOf(config))
+      if (near !== null) {
+        const bumped = bumpNearDuplicate(dataDir, near.id)
+        audit(config, `auto-record near-duplicate: turn ${turn} session ${sessionId} → ${near.id} (hits+1=${bumped})`)
+        return
+      }
+      const cap = sessionCapOf(config)
+      if (countSessionRecords(rows, sessionId) >= cap) {
+        audit(config, `auto-record skipped: session cap ${cap}`)
+        return
+      }
       const exec = { agent: { id: sessionId, session: { header: { cwd: args.cwd } } } }
       await record.execute(args, exec)
       // 0.51 B-12 ③：弱信号（见 inferSkillUsesOnSuccess 注释）。
       try {
-        inferSkillUsesOnSuccess({ config, dataDir: dataDirOf(), sessionId, turn, outcome: args.outcome, audit: (line) => audit(config, line) })
+        inferSkillUsesOnSuccess({ config, dataDir, sessionId, turn, outcome: args.outcome, audit: (line) => audit(config, line) })
       } catch (error) {
         audit(config, `skill-inferred failed: ${error && error.message ? error.message : String(error)}`)
       }

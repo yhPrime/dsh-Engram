@@ -54,19 +54,19 @@ await check('真 HTTP：/record 的 stepRewards 越界夹紧、非法值 400', a
   })
 })
 
-await check('真 HTTP：/settings 的 autoRecord 默认关、可开可关', async () => {
+await check('真 HTTP：/settings 的 autoRecord 默认开（0.51 B-06）、可关可开', async () => {
   await withApi({ source: 'live', dataDir: newDataDir() }, async (api) => {
     const first = await api.call('/settings')
     const field = first.json.data.spec.config.find((item) => item.key === 'autoRecord')
     assert.ok(field, 'spec 缺 autoRecord')
-    assert.equal(field.default, false)
-    assert.equal(first.json.data.config.autoRecord, false, '没存过时应按默认关')
-    await api.call('/settings', { method: 'POST', body: { config: { autoRecord: true } } })
-    const on = await api.call('/settings')
-    assert.equal(on.json.data.config.autoRecord, true)
+    assert.equal(field.default, true)
+    assert.equal(first.json.data.config.autoRecord, true, '没存过时应按默认开')
     await api.call('/settings', { method: 'POST', body: { config: { autoRecord: false } } })
     const off = await api.call('/settings')
     assert.equal(off.json.data.config.autoRecord, false)
+    await api.call('/settings', { method: 'POST', body: { config: { autoRecord: true } } })
+    const on = await api.call('/settings')
+    assert.equal(on.json.data.config.autoRecord, true)
   })
 })
 
@@ -122,7 +122,7 @@ await check('安装包：tgz 解包后入口可加载，注册工具与自动记
   assert.ok(pending.some((row) => row.intent === '黑盒自动记录'), JSON.stringify(pending))
 })
 
-await check('安装包：没写 autoRecord 时默认不自动记录（0.24.2 口径）', async () => {
+await check('安装包：显式 autoRecord:false 时完全不自动记录（0.51 回滚位）', async () => {
   const workRoot = makeWorkRoot('bb0209-pack-off')
   const { pkgRoot } = packAndExtract(worktreeRoot, workRoot)
   const entry = await import(pathToFileURL(path.join(pkgRoot, 'index.js')).href)
@@ -132,15 +132,15 @@ await check('安装包：没写 autoRecord 时默认不自动记录（0.24.2 口
   const sessionsRoot = tempDir('bb0209-sessions-off-')
   writeSession(sessionsRoot, 'sess-off', [
     { type: 'session', cwd: 'C:\\ws' },
-    { type: 'user/message', data: { content: [{ type: 'text', text: '黑盒默认关闭' }] } },
+    { type: 'user/message', data: { content: [{ type: 'text', text: '黑盒显式关闭' }] } },
     { type: 'assistant/message', data: { turn: 1 } },
   ])
-  await entry.apply(ctx, { dataDir, sessionsRoot })
+  await entry.apply(ctx, { dataDir, sessionsRoot, autoRecord: false })
   handlers['tools/result']({ agent: { id: 'sess-off' }, name: 'edit', arguments: { path: 'C:\\ws\\a.js' } }, { isError: false })
   await handlers['agent/turn-stopping']({ agent: { id: 'sess-off' }, turn: 1 })
   const engine = entry.createEngine({ dataDir })
   const pending = engine.pending(5)
-  assert.equal(pending.some((row) => row.intent === '黑盒默认关闭'), false, `默认关时不该落库：${JSON.stringify(pending)}`)
+  assert.equal(pending.some((row) => row.intent === '黑盒显式关闭'), false, `显式关闭时不该落库：${JSON.stringify(pending)}`)
 })
 
 console.log('')

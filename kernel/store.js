@@ -1064,6 +1064,47 @@ export function bumpAdoptions(dataDir, ids) {
   return bumpCounter(dataDir, ids, 'adoptions')
 }
 
+/** B-06 意图归一：NFKC + 小写 + 去空白/标点/符号，用于同会话近重复判定。 */
+export function intentKeyOf(raw) {
+  return String(raw === null || raw === undefined ? '' : raw).normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '')
+}
+
+/** B-06 意图相似度：归一键相等 → 1；任一为空 → 0；否则字符二元组 Jaccard（同 typeNameSimilarity 口径）。 */
+export function intentSimilarityOf(left, right) {
+  const a = intentKeyOf(left)
+  const b = intentKeyOf(right)
+  if (a === '' || b === '') return 0
+  if (a === b) return 1
+  return typeNameSimilarity(a, b)
+}
+
+/**
+ * B-06 闸②的写入侧：同会话近重复不新增，只把旧行 hits+1 并把 ts/lastSeenAt 推到当前。
+ * 失败（读/写盘异常、找不到行）返回 false，由调用方决定是否继续落新条。
+ */
+export function bumpNearDuplicate(dataDir, id) {
+  const wanted = String(id === null || id === undefined ? '' : id)
+  if (wanted === '') return false
+  let store
+  try {
+    store = readStore(dataDir)
+  } catch {
+    return false
+  }
+  const row = (Array.isArray(store.experiences) ? store.experiences : []).find((item) => String(item.id) === wanted)
+  if (!row) return false
+  const now = new Date().toISOString()
+  row.hits = (Number(row.hits) || 1) + 1
+  row.ts = now
+  row.lastSeenAt = now
+  try {
+    writeStore(dataDir, store)
+  } catch {
+    return false
+  }
+  return true
+}
+
 /**
  * 写经验库（对外签名与返回语义不变）：分片布局 —— 全部分片 + manifest。
  *

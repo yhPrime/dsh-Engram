@@ -22,7 +22,9 @@ export const SETTINGS_SPEC = {
     { key: 'hintMode', label: '提示段样式', type: 'enum', values: ['slim', 'full'], labels: { slim: '瘦身（默认，约 150 字符）', full: '完整（含类型/技能目录）' }, tip: '瘦身档只写「该不该记 + 怎么用 + 条数 + 前几个技能」；完整档会列全部类型与技能，每轮固定开销约 1,300 字符。' },
     { key: 'hintSkills', label: '提示段列技能', type: 'boolean', tip: '瘦身档里是否列技能名（按顺序最多 8 个）；关掉后技能只在 exp_recall 命中时出现。' },
     { key: 'recallLimitDefault', label: '召回默认条数', type: 'number', hint: '默认 3', tip: 'exp_recall 不传 limit 时返回几条候选。显式传 limit 时按传的来（上限 8）。' },
-    { key: 'autoRecord', label: '自动记录回合', type: 'boolean', default: false, hint: '默认关', tip: '默认关闭。打开后每个回合收尾时，把这一轮的交付动作自动记成一条经验（note 里带工具序列与产物）；每轮都记会攒下大量没人回看的行。纯问答、寒暄、以及本回合已经手动 exp_record 的不会重复记；关着就完全依赖模型手动记录。' },
+    { key: 'autoRecord', label: '自动记录回合', type: 'boolean', default: true, hint: '默认开', tip: '0.51 起默认开启：每个回合收尾时，把这一轮的交付动作自动记成一条经验（note 里带工具序列与产物）。带三道闸——① 本回合至少有一次交付动作（写/改/跑/导出/安装/发布），纯问答与只读不记；② 同会话 intent 相似度 ≥ 阈值（默认 0.9）视为重复，只把旧经验 hits+1、不新增；③ 每会话最多 30 条（可改）。关掉后完全静默，不读会话也不写库。' },
+    { key: 'autoRecordDedupeSimilarity', label: '自动记录查重阈值', type: 'number', group: '自动记录', hint: '0~1，默认 0.9', tip: '同会话内新意图与已有记录的意图相似度（去空白标点后按字符二元组 Jaccard）达到这个值，就视为同一件事：只把旧条 hits+1，不再新增。调低更容易合并（库更干净但可能误并），调高更严格。' },
+    { key: 'autoRecordSessionCap', label: '自动记录每会话上限', type: 'number', group: '自动记录', hint: '默认 30 条', tip: '单个会话最多自动落多少条经验；到顶后本会话不再新增（手动 exp_record 不受影响）。调大能让长会话继续沉淀，调小防止跑飞的会话把库冲成日志。' },
     { key: 'skillAutoDraft', label: '自动沉淀候选', type: 'boolean', default: true, hint: '默认开', tip: '打开后，exp_record 写入同族连续 3 条成功经验、且没有对应技能时，自动在 skills/ 下生成一条「待固化」候选（pendingCommit:true），并在技能页显示确认/丢弃按钮；确认前不提交、不参与召回，也不会改写已有技能。置 false 即整体回滚。' },
     { key: 'skillUsageInference', label: '推断技能使用', type: 'boolean', default: true, hint: '默认开', tip: '打开后，回合成功（自动判为 success）且本会话上下文里有技能时，给这些技能各记一次「推断使用」（inferredUses），只进统计、与真实回执分开，不改 uses/helped/hurt；真实使用仍靠 exp_feedback 回填。置 false 即回滚。' },
     // 0.49.0 被动召回：模型不主动 exp_recall 时，也能在每轮开头看到 1–2 条相关经验。

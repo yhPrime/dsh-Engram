@@ -133,11 +133,11 @@ check(`设置项覆盖：三组共 ${fields.length} 项，其中 ${tipped.length
   assert.ok(tipped.length >= 20, `带说明的项太少：${tipped.length}`)
 })
 
-check('自动记录开关：在设置里，默认关', () => {
+check('自动记录开关：在设置里，默认开（0.51 B-06）', () => {
   const field = fields.find((item) => item.group === 'config' && item.key === 'autoRecord')
   assert.ok(field, 'SETTINGS_SPEC.config 缺 autoRecord')
   assert.equal(field.type, 'boolean')
-  assert.equal(field.default, false)
+  assert.equal(field.default, true)
 })
 
 for (const [width, height, label] of [[320, 560, '窄视口 320px'], [420, 720, '中等视口 420px'], [1280, 900, '宽视口 1280px']]) {

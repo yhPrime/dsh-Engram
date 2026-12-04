@@ -84,13 +84,13 @@ await check('包清单可从 exports 解析：./package.json / ./client 都要�
   assert.ok(fs.existsSync(path.join(root, 'icon.svg')), '图标不存在')
 })
 
-await check('配置视图：autoRecord 没存过就是关，插件行显式 true 才开，缺省不压插件行', () => {
+await check('配置视图：autoRecord 没存过就是开（0.51 B-06），插件行显式 false 才关，缺省不压插件行', () => {
   const old = process.env.DSH_HOME
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-cfg-'))
   process.env.DSH_HOME = home
   try {
-    assert.equal(kernelEntry.createConfigView({}).autoRecord, false, '缺省应为关')
-    assert.equal(kernelEntry.createConfigView({ autoRecord: true }).autoRecord, true, '插件行显式 true 应生效')
+    assert.equal(kernelEntry.createConfigView({}).autoRecord, true, '缺省应为开')
+    assert.equal(kernelEntry.createConfigView({ autoRecord: false }).autoRecord, false, '插件行显式 false 应生效')
     assert.equal(kernelEntry.createConfigView({}).skillCatalog, true, '其它缺省值仍要补上')
     assert.equal(kernelEntry.createConfigView({ skillCatalog: false }).skillCatalog, false, '缺省值不能压插件行配置')
   } finally {

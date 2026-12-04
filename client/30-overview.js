@@ -38,7 +38,7 @@
       return h('div', { className: 'eng-fill' },
         h('div', { className: 'eng-scroll eng-stack' },
           autoRecordState === false
-            ? h('div', { className: 'eng-muted' }, '自动记录已关闭（默认关）：回合收尾不会自动落经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
+            ? h('div', { className: 'eng-muted' }, '自动记录已关闭（手动关的）：回合收尾不会自动落经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
             : null,
 
           // ---- 1 待我处理 ----

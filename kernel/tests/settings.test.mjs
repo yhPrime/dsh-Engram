@@ -40,12 +40,14 @@ check('默认目录：$DSH_HOME/.exp', () => {
   assert.equal(resolveEngramDataDir({}, env), path.join(env.DSH_HOME, '.exp'))
 })
 
-check('引擎缺省：自动记录默认关（0.24.1 用户口径）', () => {
+check('引擎缺省：自动记录默认开（0.51 B-06），可显式关', () => {
   const env = newEnv()
-  assert.equal(ENGINE_CONFIG_DEFAULTS.autoRecord, false)
-  assert.equal(readEngineConfig(env).autoRecord, false)
-  writeEngineConfig({ autoRecord: true }, env)
-  assert.equal(readEngineConfig(env).autoRecord, true, '显式打开后要能读到 true')
+  assert.equal(ENGINE_CONFIG_DEFAULTS.autoRecord, true)
+  assert.equal(readEngineConfig(env).autoRecord, true)
+  assert.equal(ENGINE_CONFIG_DEFAULTS.autoRecordDedupeSimilarity, 0.9)
+  assert.equal(ENGINE_CONFIG_DEFAULTS.autoRecordSessionCap, 30)
+  writeEngineConfig({ autoRecord: false }, env)
+  assert.equal(readEngineConfig(env).autoRecord, false, '显式关闭后要能读到 false')
 })
 
 check('settings.currentRoot 生效；config.dataDir 优先', () => {
