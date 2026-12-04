@@ -237,6 +237,31 @@ if (reportPath !== '') {
   console.log('报告：' + reportPath + ' / ' + reportPath.replace(/\.md$/, '.json'))
 }
 
+// B-02 离线回放（合成口径）：把正例 query 包进 ~120 字真实语气长消息，模拟「整条用户消息当查询」。
+// 历史 27 条 shadow 判定没存 query 文本，无法真正回放那 27 条；这里是等价复现，报告里须写明口径。
+if (flag('--long')) {
+  const longQueryOf = (query) => '我先说下背景：这两天一直在处理一个卡住的问题，前面试过几种办法都不太顺，现在有点着急。具体来说，' + query + '。我希望能直接给结论和下一步怎么做，不用再问一遍细节，时间比较紧，麻烦你了。'
+  const runLong = (queryExpand) => {
+    let injected = 0
+    let hit = 0
+    const sims = []
+    for (const item of positives) {
+      const built = buildPassiveCandidates({ dataDir: dir, intent: longQueryOf(item.query), config: { ...config, passiveRecallQueryExpand: queryExpand } })
+      if (built.items.length > 0) injected += 1
+      const targetId = visibleByAction.get(item.memory.action)
+      if (targetId !== undefined && built.items.slice(0, 2).some((entry) => entry.id === targetId)) hit += 1
+      if (built.topSimilarity > 0) sims.push(built.topSimilarity)
+    }
+    return { injected, hit, simP50: percentile(sims, 0.5) }
+  }
+  const single = runLong(false)
+  const multi = runLong(true)
+  console.log('')
+  console.log('长消息回放（40 正例合成包裹，口径：等价复现，不是历史 27 条）')
+  console.log('  单查询  ：可注入 ' + single.injected + '/40，Top2 命中 ' + single.hit + '/40，top1 相似度 P50 = ' + single.simP50)
+  console.log('  多变体  ：可注入 ' + multi.injected + '/40，Top2 命中 ' + multi.hit + '/40，top1 相似度 P50 = ' + multi.simP50)
+}
+
 if (!flag('--keep')) {
   try {
     fs.rmSync(dir, { recursive: true, force: true })

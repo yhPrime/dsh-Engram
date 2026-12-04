@@ -211,7 +211,9 @@ check('exp_recall：tagShadow 不影响候选内容（candidate 字段逐个相�
   seed(agent)
   const before = agent.recall({ intent: '提交并校验 PPT 课件' })
   const after = agent.recall({ intent: '提交并校验 PPT 课件', tagShadow: true })
-  assert.deepEqual(JSON.parse(JSON.stringify(after.candidates)), JSON.parse(JSON.stringify(before.candidates)))
+  // B-03 起 exp_recall 会给命中行累加 retrievals，比对内容前剥掉这两个计数。
+  const stripCounters = (list) => JSON.parse(JSON.stringify(list, (key, value) => (key === 'retrievals' || key === 'adoptions' ? undefined : value)))
+  assert.deepEqual(stripCounters(after.candidates), stripCounters(before.candidates))
 })
 
 console.log('')

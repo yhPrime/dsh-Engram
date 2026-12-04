@@ -14,6 +14,7 @@ import {
   latestTurnOf,
   latestUserIntentOf,
   normalizePassiveMode,
+  passiveQueryVariants,
   renderPassiveMessage,
   resetPassiveStateForTests,
 } from '../passive-recall.js'
@@ -208,6 +209,23 @@ await check('提示段：注入档预算 200，影子档维持 360', () => {
   const shadowHint = renderHint({ dataDir: dir, passiveRecall: 'shadow' }, 1400)
   assert.ok(onHint.length <= 200, 'onHint=' + onHint.length)
   assert.ok(shadowHint.length <= 360, 'shadowHint=' + shadowHint.length)
+})
+
+await check('passiveQueryVariants：原句 + 上一条消息 + 首尾短查询，去重且不超过 3 个', () => {
+  const longText = '我先说下背景：这两天一直在处理一个卡住的问题，具体来说，给研学课件补一页过渡页。时间比较紧，麻烦你了。'
+  const variants = passiveQueryVariants(longText, ['上一轮说过的内容'])
+  assert.ok(variants.length >= 1 && variants.length <= 3)
+  assert.equal(new Set(variants).size, variants.length)
+  assert.ok(variants.some((text) => text.includes('上一轮说过的内容')), '上一条用户消息应进入变体')
+  assert.deepEqual(passiveQueryVariants('补一页过渡页'), ['补一页过渡页'])
+})
+
+await check('buildPassiveCandidates：开关关闭退回单查询，开启时变体数 2–3', () => {
+  const longText = '我先说下背景：这两天一直在处理一个卡住的问题，前面试过几种办法都不太顺，现在有点着急，希望能尽快推进。具体来说，给研学课件补一页过渡页，风格跟前面保持一致就好。另外时间比较紧，麻烦你直接给结论和下一步，不用再问细节。' 
+  const off = buildPassiveCandidates({ dataDir: dir, intent: longText, extraTexts: ['上一轮说过的内容'], config: { ...baseConfig, passiveRecallQueryExpand: false } })
+  assert.equal(off.variantCount, 1)
+  const on = buildPassiveCandidates({ dataDir: dir, intent: longText, extraTexts: ['上一轮说过的内容'], config: baseConfig })
+  assert.ok(on.variantCount > 1 && on.variantCount <= 3, 'variantCount=' + on.variantCount)
 })
 
 try {
