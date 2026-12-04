@@ -158,6 +158,8 @@ await check('钩子 shadow：只记账、不追加消息', async () => {
   assert.equal(rows[0].skipped, null)
   assert.ok(rows[0].ids.length >= 1)
   assert.equal(rows[0].intent, undefined)
+  // B-03：影子只是算过，不能算「被提取」——retrievals 必须保持全 0。
+  assert.ok(readStore(dir).experiences.every((row) => !row.retrievals))
 })
 
 await check('钩子 on：追加一条普通 UserMessage，并防同轮重复', async () => {
@@ -176,6 +178,8 @@ await check('钩子 on：追加一条普通 UserMessage，并防同轮重复', a
   const first = readUsage(dir).filter((row) => row.sessionId === 'sess-on')
   assert.equal(first.length, 1)
   assert.equal(first[0].skipped, null)
+  // B-03：真注入过的经验才累加 retrievals。
+  assert.ok(readStore(dir).experiences.some((row) => Number(row.retrievals) >= 1))
 
   await hook.listener({ agent }, async () => decision)
   assert.equal(decision.messages.length, 2)

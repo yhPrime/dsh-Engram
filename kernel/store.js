@@ -1019,6 +1019,52 @@ export function migrateStore(dataDir) {
 }
 
 /**
+ * 计数累加（B-03）：把 ids 对应经验的某个计数字段各加 1 并落盘。
+ *
+ * 只动计数，不改排序与正文；读/写失败返回 0（计数不能拖垮调用方）。
+ * @param {string} dataDir
+ * @param {string[]} ids
+ * @param {'retrievals'|'adoptions'} field
+ * @returns {number} 实际加 1 的条数
+ */
+function bumpCounter(dataDir, ids, field) {
+  const wanted = new Set((Array.isArray(ids) ? ids : []).map((id) => String(id)).filter((id) => id !== ''))
+  if (wanted.size === 0) return 0
+  let store
+  try {
+    store = readStore(dataDir)
+  } catch {
+    return 0
+  }
+  let bumped = 0
+  for (const row of Array.isArray(store.experiences) ? store.experiences : []) {
+    if (!wanted.has(String(row.id))) continue
+    row[field] = (Number(row[field]) || 0) + 1
+    bumped += 1
+  }
+  if (bumped === 0) return 0
+  try {
+    writeStore(dataDir, store)
+  } catch {
+    return 0
+  }
+  return bumped
+}
+
+/**
+ * B-03 提取计数：`retrievals` = 被送进上下文（主动召回返回候选 + 被动注入）。
+ * 影子判定不调用它——影子只是「算过」，不能算「被提取」。
+ */
+export function bumpRetrievals(dataDir, ids) {
+  return bumpCounter(dataDir, ids, 'retrievals')
+}
+
+/** B-03 采纳计数：`adoptions` = 显式 `mark:true`，说明这条经验真被用上了。 */
+export function bumpAdoptions(dataDir, ids) {
+  return bumpCounter(dataDir, ids, 'adoptions')
+}
+
+/**
  * 写经验库（对外签名与返回语义不变）：分片布局 —— 全部分片 + manifest。
  *
  * **这是「全量重写」入口**：它会按 `store.experiences` 重建所有类型的分片，

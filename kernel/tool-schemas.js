@@ -54,7 +54,7 @@ export const RECALL_TOOL = {
     limit: { type: 'number', description: '返回几条候选做法，默认 3；显式给就按给的值（≤8，簇内也不截到 4）。改稿/纠错要看「上次那条」时给 5~6。' },
     cluster: { type: 'string', description: '可选：直接指定簇（类型名或 id），跳过路由。' },
     context: { type: 'array', description: '可选：当前任务的情境线索；给了就优先召回情境匹配的经验。' },
-    mark: { type: 'boolean', description: '可选：把这次召回记为一次「主动提取」（累加 retrievals，用于证据展示，不改排序）。' },
+    mark: { type: 'boolean', description: '可选：把这次召回记为一次「采纳」（累加 adoptions；retrievals 在召回时已自动累计，不改排序）。' },
     all: { type: 'boolean', description: '可选：强制全库检索，忽略路由。' },
     cold: { type: 'boolean', description: '可选：查冷档（超出容量上限被下沉的老经验，默认不参与召回）。只读，不写盘。' },
     detail: { type: 'boolean', description: '可选：返回完整回执（含全部字段与长 note）；默认瘦身档省 token。' },

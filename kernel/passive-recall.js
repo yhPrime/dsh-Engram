@@ -10,7 +10,7 @@
 
 import { createHash, randomUUID } from 'node:crypto'
 
-import { logUsage, rankExperiences, readStore } from './store.js'
+import { bumpRetrievals, logUsage, rankExperiences, readStore } from './store.js'
 import { readRuntimeEnv } from './settings.js'
 import { lifecycleOf } from './retrieval.js'
 import { SESSION_CATALOG_KIND } from './skills.js'
@@ -317,7 +317,8 @@ export function createPassiveRecallHook(options = {}) {
 
   const log = (dataDir, entry) => {
     try {
-      logUsage(dataDir, { tool: 'passive-recall', event: 'inject', ...entry }, {
+      // B-03：shadow 只记「算过」，on 才记「注入」；两者必须可区分，否则注入率永远算不清。
+      logUsage(dataDir, { tool: 'passive-recall', event: entry.mode === 'on' ? 'inject' : 'shadow', ...entry }, {
         enabled: config.usageLog !== false,
         maxBytes: config.usageLogMaxBytes,
       })
@@ -414,6 +415,12 @@ export function createPassiveRecallHook(options = {}) {
       }
       rememberFingerprint(entryState, fingerprint)
       entryState.lastInjectTurn = turn
+      // B-03：真正进了上下文的经验才算「被提取」；只发一条 id 给账本，其余照旧。
+      try {
+        bumpRetrievals(dataDir, built.items.flatMap((item) => [item.id, ...(Array.isArray(item.ids) ? item.ids : [])]))
+      } catch {
+        // 计数失败不影响注入。
+      }
       log(dataDir, { ...baseEntry, chars: Array.from(text).length, skipped: null, fingerprint })
       return decision
     } catch (error) {

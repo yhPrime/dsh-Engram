@@ -292,7 +292,10 @@ check('守卫：tagShadow 开启后 candidates 完全不变（含 stale / mismat
   const args = { intent: '给 PPT 做校验并提交', limit: 5, currentEnv: { tools: ['dsh-engram@0.20.0'] }, includeMismatched: true }
   const off = createEngine({ dataDir: dir }).recall(args)
   const on = createEngine({ dataDir: dir, config: { tagShadow: true } }).recall(args)
-  assert.equal(JSON.stringify(on.candidates), JSON.stringify(off.candidates), 'tagShadow 改变了 candidates')
+  // 0.50.0 B-03：召回本身会累加 retrievals（落盘计数），两次召回后证据里的计数必然不同；
+  // 本条守卫只验 tagShadow 不改候选，故比对前剥掉计数。
+  const stripCounters = (list) => JSON.parse(JSON.stringify(list, (key, value) => (key === 'retrievals' || key === 'adoptions' ? undefined : value)))
+  assert.equal(JSON.stringify(stripCounters(on.candidates)), JSON.stringify(stripCounters(off.candidates)), 'tagShadow 改变了 candidates')
   assert.equal(on.tagShadow === undefined, false, 'config.tagShadow=true 没打开影子')
   assert.ok(on.tagShadow.tagTop.every((item) => item.id !== 'ex_retired'), '影子把 retired 算进来了')
   assert.ok(on.tagShadow.tagTop.some((item) => item.id === 'ex_stale' && item.stale === true), '影子应保留 stale 但标 stale')

@@ -1,6 +1,6 @@
 /**
  * 提取即强化测试（0.26.0）
- *  - 只有 exp_recall({ mark: true }) 才累加 retrievals；普通召回不写库；
+ *  - 0.50.0 B-03 起：召回返回候选就累加 retrievals；mark 只是显式采纳信号；
  *  - 只标记这次返回的证据，不碰其它条；
  *  - 证据带 retrievals；持久化后还在；
  *  - 不改排序（先只观察）。
@@ -58,11 +58,14 @@ check('mark:true 才累加 retrievals；只标记返回的证据', () => {
   assert.equal(marked.length, recalled.marked)
 })
 
-check('普通召回不写库：retrievals 保持 0', () => {
+check('普通召回也累加：不进上下文的影子不计，进了的才计', () => {
   const agent = newAgent()
   seed(agent)
+  const first = agent.recall('给研学课 PPT 插一页过渡页')
+  assert.ok(first.candidates.length > 0)
+  assert.ok(agent.all().some((item) => Number(item.retrievals) === 1))
   agent.recall('给研学课 PPT 插一页过渡页')
-  assert.ok(agent.all().every((item) => !item.retrievals))
+  assert.equal(agent.all().find((item) => item.action === '克隆相邻页再改字').retrievals, 2)
 })
 
 check('证据带 retrievals（有才带）', () => {

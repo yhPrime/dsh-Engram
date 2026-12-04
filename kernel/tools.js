@@ -1008,14 +1008,23 @@ export function buildTools(defineTool, config = {}) {
         const induction = buildInduction(result.candidates, { minSamples: config.inductionMinSamples })
         if (induction !== null) result.induction = induction
       }
-      // 提取即强化（0.26.0）：只有调用方显式 mark 才记「主动提取」次数，读到不写、不污染排序。
-      if (!coldMode && args.mark === true) {
+      // 提取即强化（0.26.0；0.50.0 B-03 修正）：召回返回了候选就算「被提取」，默认累加 retrievals。
+      // 旧行为只有 mark:true 才记，结果全库 retrievals 恒为 0，「经验到底被用过没有」永远不可证；
+      // mark 保留为显式采纳信号，只影响 usage 记账，不再决定是否计数。排序仍然不被计数影响。
+      if (!coldMode) {
         const recalledIds = new Set(result.candidates.flatMap((candidate) => (candidate.evidence || []).map((evidence) => evidence.id)))
+        // B-03/R3：retrievals 只要进了上下文就记；adoptions 只记显式 mark:true（真被采纳）。
+        const adopted = args.mark === true
         let marked = 0
+        let adoptionCount = 0
         const markedTypes = new Set()
         for (const row of store.experiences) {
           if (!recalledIds.has(row.id)) continue
           row.retrievals = (Number(row.retrievals) || 0) + 1
+          if (adopted) {
+            row.adoptions = (Number(row.adoptions) || 0) + 1
+            adoptionCount += 1
+          }
           marked += 1
           markedTypes.add(String(row.typeId || SYSTEM_TYPE.id))
         }
@@ -1033,6 +1042,7 @@ export function buildTools(defineTool, config = {}) {
           }
         }
         result.marked = marked
+        result.adopted = adoptionCount
       }
       // 瘦身（0.13.0）：默认只回 2 条、去掉重复字段与空值；detail:true 返回原始 payload。
       const payload = args.detail === true || config.slimRecall === false
@@ -1041,6 +1051,7 @@ export function buildTools(defineTool, config = {}) {
       if (payload !== null && typeof payload === 'object') {
         if (typeof result.induction === 'string') payload.induction = result.induction
         if (Number(result.marked) > 0) payload.marked = Number(result.marked)
+        if (Number(result.adopted) > 0) payload.adopted = Number(result.adopted)
         payload.pendingSkills = pendingSkills
         // 0.39 P2：回执顶层带「本次命中的族」（≤3），模型从结果里就知道族名怎么叫，不必背全族目录。
         const familyHits = new Map()
