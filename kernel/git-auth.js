@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs'
 
-import { approveCredential, availableCredentialHelper, maskToken, sealToken } from './git-credential.js'
+import { approveCredential, availableCredentialHelper, maskToken, sealToken, unsealToken } from './git-credential.js'
 import { readGitConfig, readSettings, settingsFile, writeGitConfig } from './settings.js'
 
 /**
@@ -19,6 +19,8 @@ export function gitCredentialStatus(env = process.env) {
   const inline = String(git.token || '').trim()
   const sealed = String(git.tokenEnc || '').trim()
   const hasLogin = String(git.login || '').trim() !== ''
+  // 0.52 B-15：token 已不落盘后，掩码只能靠写入时留下的首尾提示（不含完整 token）。
+  const hint = String(git.tokenHint || '').trim()
   if (inline !== '') {
     return {
       storage: 'plaintext',
@@ -32,7 +34,7 @@ export function gitCredentialStatus(env = process.env) {
     return {
       storage: 'encrypted',
       label: '加密存储（本机 DPAPI）',
-      masked: '',
+      masked: hint,
       hasLogin,
       hint: '凭据管理器不可用时的兜底：密文只在这台电脑的当前 Windows 用户下可解，换用户或换机读不出来。',
     }
@@ -40,7 +42,7 @@ export function gitCredentialStatus(env = process.env) {
   return {
     storage: 'system',
     label: '系统凭据管理器（git credential）',
-    masked: '',
+    masked: hint,
     hasLogin,
     hint: '插件不保存 token：写在 Windows 凭据管理器里（系统 wincred 或插件自带 helper 写入），settings.json 里不出现明文。',
   }
@@ -65,8 +67,19 @@ export function publicGitConfig(env = process.env) {
 export async function migratePlaintextToken(env = process.env, options = {}) {
   const raw = readSettings(env).git
   const git = raw !== null && typeof raw === 'object' ? raw : {}
-  const token = String(git.token || '').trim()
-  if (token === '') return { migrated: false, storage: String(git.tokenEnc || '').trim() !== '' ? 'encrypted' : 'system', backup: '' }
+  let token = String(git.token || '').trim()
+  const sealedNow = String(git.tokenEnc || '').trim()
+  // 0.52 B-15：存量 DPAPI 密文也要迁到凭据管理器；解不开就原样保留（换机/换用户仍可回滚）。
+  if (token === '' && sealedNow !== '') {
+    const unseal = typeof options.unseal === 'function' ? options.unseal : unsealToken
+    try {
+      token = String((await unseal(sealedNow, options)) || '').trim()
+    } catch {
+      token = ''
+    }
+    if (token === '') return { migrated: false, storage: 'encrypted', backup: '' }
+  }
+  if (token === '') return { migrated: false, storage: 'system', backup: '' }
   const file = settingsFile(env)
   const backup = `${file}.bak`
   try {
@@ -92,16 +105,16 @@ export async function migratePlaintextToken(env = process.env, options = {}) {
   // 没配 helper 时 git credential approve 会静默成功但什么都没存，所以先看 helper 在不在。
   const stored = helperName === '' ? { ok: false } : await approve(repoUrl, token, { ...options, helperSpec })
   if (stored !== null && stored !== undefined && stored.ok === true) {
-    writeGitConfig({ token: '', tokenEnc: '' }, env)
+    writeGitConfig({ token: '', tokenEnc: '', tokenHint: maskToken(token) }, env)
     return { migrated: true, storage: 'system', backup }
   }
   const seal = typeof options.seal === 'function' ? options.seal : sealToken
   const sealed = await seal(token, options)
   if (typeof sealed === 'string' && sealed !== '') {
-    writeGitConfig({ token: '', tokenEnc: sealed }, env)
+    writeGitConfig({ token: '', tokenEnc: sealed, tokenHint: maskToken(token) }, env)
     return { migrated: true, storage: 'encrypted', backup }
   }
   // 两条路都不可用：仍然清掉明文（验收要求不再出现 gho_），交给用户重新登录。
-  writeGitConfig({ token: '', tokenEnc: '' }, env)
+  writeGitConfig({ token: '', tokenEnc: '', tokenHint: '' }, env)
   return { migrated: true, storage: 'removed', backup, reason: '凭据管理器与 DPAPI 都不可用，已删除明文 token，请重新登录 GitHub' }
 }

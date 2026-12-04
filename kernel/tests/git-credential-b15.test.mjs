@@ -99,10 +99,15 @@ await check('凭据档位：明文 / 加密 / 系统；公开配置剔除 token 
 
   writeGitConfig({ token: '', tokenEnc: 'DPAPI-CIPHER' }, env)
   assert.equal(gitCredentialStatus(env).storage, 'encrypted')
-  assert.equal(gitCredentialStatus(env).masked, '')
+  assert.equal(gitCredentialStatus(env).masked, '', '没有写入提示时只能留空')
 
   writeGitConfig({ tokenEnc: '' }, env)
   assert.equal(gitCredentialStatus(env).storage, 'system')
+
+  // 0.52 修复：系统档 token 已不落盘，掩码来自写入时留下的首尾提示。
+  writeGitConfig({ tokenHint: maskToken(TOKEN) }, env)
+  assert.equal(gitCredentialStatus(env).storage, 'system')
+  assert.match(gitCredentialStatus(env).masked, /^gho_…/, '系统档也要显示掩码')
 
   writeGitConfig({ token: TOKEN, tokenEnc: 'DPAPI-CIPHER' }, env)
   const open = publicGitConfig(env)
@@ -129,9 +134,34 @@ await check('迁移：凭据管理器可用 → 明文搬走、留 settings.json
   assert.equal(isPlainToken(fs.readFileSync(backup, 'utf8')), true, '.bak 是回滚点，要留原文')
   assert.equal(isPlainToken(fs.readFileSync(file, 'utf8')), false, 'settings.json 不能再出现 gho_')
   assert.equal(readSettings(env).git.token, undefined)
+  assert.match(String(readSettings(env).git.tokenHint || ''), /^gho_…/, '迁移后留首尾掩码供设置页显示')
   // 凭据管理器有货：resolveToken 能取回来（推送路径复用同一函数）。
   const got = await resolveToken('https://github.com/x/y.git', { fill: async () => ({ token: TOKEN, source: 'git-credential' }) })
   assert.equal(got.token, TOKEN)
+})
+
+await check('迁移：存量 DPAPI 密文 → 凭据管理器；解不开则原样保留', async () => {
+  const env = newEnv()
+  writeGitConfig({ repoUrl: 'https://github.com/x/y.git', tokenEnc: 'DPAPI-CIPHER' }, env)
+  const ok = await migratePlaintextToken(env, {
+    helper: async () => 'manager',
+    unseal: async () => TOKEN,
+    approve: async (_url, token) => ({ ok: token === TOKEN }),
+  })
+  assert.equal(ok.migrated, true)
+  assert.equal(ok.storage, 'system')
+  assert.equal(readSettings(env).git.tokenEnc, undefined, '升级后密文不该继续留在文件里')
+  assert.match(String(readSettings(env).git.tokenHint || ''), /^gho_…/)
+
+  const broken = newEnv()
+  writeGitConfig({ tokenEnc: 'DPAPI-CIPHER' }, broken)
+  const kept = await migratePlaintextToken(broken, {
+    helper: async () => 'manager',
+    unseal: async () => { throw new Error('wrong user') },
+    approve: async () => ({ ok: true }),
+  })
+  assert.equal(kept.migrated, false)
+  assert.equal(readSettings(broken).git.tokenEnc, 'DPAPI-CIPHER', '解不开的密文不能丢')
 })
 
 await check('迁移：已有 .bak 不覆盖（更早的回滚点优先）', async () => {
