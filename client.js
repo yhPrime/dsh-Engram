@@ -5776,6 +5776,61 @@ window.__ModuleLoader__.load({
         d.storeError ? h('div', { className: 'eng-muted', style: { marginTop: 8 } }, `库读取失败：${d.storeError}`) : null)
     }
 
+    // 0.52 B-16：数据体积与整理。先看只读清单（GET /retention），再点整理；归档文件可逐条还原。
+    function RetentionCard() {
+      const plan = useLoad(useCallback(() => request('/retention'), []))
+      const [busy, setWorking] = useState(false)
+      const [notice, setNotice] = useState('')
+      const d = plan.data || {}
+      const policy = d.policy && typeof d.policy === 'object' ? d.policy : {}
+      const usage = d.usage && typeof d.usage === 'object' ? d.usage : {}
+      const archive = d.archive && typeof d.archive === 'object' ? d.archive : {}
+      const skills = d.skills && typeof d.skills === 'object' ? d.skills : {}
+      const total = d.total && typeof d.total === 'object' ? d.total : {}
+      const files = Array.isArray(archive.files) ? archive.files : []
+      const run = async (body, label) => {
+        setWorking(true)
+        setNotice(label + '…')
+        try {
+          const result = (await request('/retention', { method: 'POST', body, timeoutMs: 120000 })) || {}
+          if (body.action === 'restore') {
+            setNotice('已还原 ' + (result.restored || 0) + ' 条' + (result.skipped ? '，跳过 ' + result.skipped + ' 条（库里已有）' : ''))
+          } else {
+            setNotice('整理完成：折叠用法 ' + (result.folded || 0) + ' 条、归档 ' + ((result.archive && result.archive.count) || 0) + ' 条、清理技能历史 ' + ((result.skills && result.skills.pruned) || 0) + ' 份，释放 ' + fmtBytes(result.freedBytes || 0) + (result.activeUnchanged === false ? '（警告：活跃条数变了，请检查）' : ''))
+          }
+          await plan.reload()
+        } catch (error) {
+          setNotice('没成功：' + (error && error.message ? error.message : String(error)))
+        } finally {
+          setWorking(false)
+        }
+      }
+      return h('div', { className: 'eng-card eng-detail' },
+        h('h3', { className: 'eng-detail-title' }, '数据体积与整理'),
+        h('div', { className: 'eng-muted eng-section-note' }, '只动本来就不参与召回的数据：旧用法日志折叠成按天汇总，已取代/已删除的旧行移进 archive/（可还原），技能历史只留最近几份；活跃经验一条不删。有 git 仓库时先自动提交一次再动手。'),
+        plan.error
+          ? h('div', { className: 'eng-bad-text' }, '清单读取失败：' + plan.error)
+          : h('dl', { className: 'eng-kv' },
+            h('dt', null, '数据占用'), h('dd', null, fmtBytes(total.bytes || 0) + ' · ' + (total.files || 0) + ' 个文件'),
+            h('dt', null, '用法日志'), h('dd', null, '可折叠 ' + (usage.fold || 0) + ' 条 · 保留 ' + (usage.keep || 0) + ' 条（阈值 ' + (policy.usageDays === undefined ? 30 : policy.usageDays) + ' 天）'),
+            h('dt', null, '隐藏经验'), h('dd', null, '可归档 ' + (archive.count || 0) + ' 条 · 活跃 ' + (archive.active || 0) + ' 条不动（阈值 ' + (policy.archiveDays === undefined ? 90 : policy.archiveDays) + ' 天）'),
+            h('dt', null, '技能历史'), h('dd', null, '可清理 ' + (skills.prunable || 0) + ' 份 · 现有 ' + (skills.historyFiles || 0) + ' 份（每技能留 ' + (policy.skillVersions === undefined ? 3 : policy.skillVersions) + ' 份）'),
+            h('dt', null, '整理前备份'), h('dd', null, d.git && d.git.isRepo ? '有 git 仓库，会先提交' : '没有 git 仓库，跳过提交')),
+        h('div', { className: 'eng-actions', style: { marginTop: 10 } },
+          h(Button, { disabled: busy, onClick: () => plan.reload() }, '重新扫描'),
+          h(Button, { kind: 'primary', disabled: busy, onClick: () => run({ action: 'apply' }, '正在整理') }, busy ? '整理中…' : '立即整理')),
+        notice !== '' ? h(Banner, { role: 'status' }, notice) : null,
+        files.length === 0
+          ? h('div', { className: 'eng-muted', style: { marginTop: 10 } }, '还没有归档文件。')
+          : h('div', { style: { marginTop: 10 } },
+            h('div', { className: 'eng-label', style: { marginBottom: 6 } }, '归档文件（可还原）'),
+            files.map((entry) => h('div', { key: entry.file, className: 'eng-actions', style: { marginBottom: 6 } },
+              h('span', { className: 'eng-mono', style: { flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } }, entry.file + ' · ' + entry.count + ' 条' + (entry.created ? ' · ' + fmtTime(entry.created) : '')),
+              entry.restoredAt
+                ? h(Badge, { tone: 'muted' }, '已还原')
+                : h(Button, { small: true, disabled: busy, onClick: () => run({ action: 'restore', file: entry.file }, '正在还原') }, '还原')))))
+    }
+
     function Settings(props) {
       const settings = useLoad(useCallback(() => request('/settings'), []))
       useRefreshEvent(settings.reload)
@@ -6419,6 +6474,7 @@ window.__ModuleLoader__.load({
           h(Tags, { onChanged: props.onChanged }),
         ] : null,
         section === 'maintenance' ? [
+        h(RetentionCard),
         // 0.44 D6：存储结构从首页搬到这里。首页不该出现 manifest / family-flat / schema
         // 这类内核词，它们只在「排查为什么某条经验没落盘」时才有意义。
         h('div', { className: 'eng-card eng-detail' },

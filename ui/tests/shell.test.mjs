@@ -659,6 +659,27 @@ await check('GET /settings：凭据只回状态与掩码，不回 token（B-15�
   }
 })
 
+await check('GET/POST /retention：清单形状与执行结果（B-16）', async () => {
+  const dir = tempDir()
+  const source = createLiveSource({ dataDir: dir })
+  const listed = await call(source, '/retention')
+  assert.equal(listed.status, 200)
+  const plan = listed.payload.data
+  assert.equal(typeof plan.usage.fold, 'number')
+  assert.equal(typeof plan.usage.keep, 'number')
+  assert.equal(typeof plan.archive.active, 'number')
+  assert.ok(Array.isArray(plan.archive.files), '归档清单要给可还原的文件名')
+  assert.equal(plan.policy.usageDays, 30)
+  assert.equal(typeof plan.total.bytes, 'number')
+  const applied = await call(source, '/retention', { method: 'POST', body: { action: 'apply' } })
+  assert.equal(applied.status, 200)
+  assert.equal(applied.payload.data.ok, true)
+  assert.equal(applied.payload.data.activeUnchanged, true)
+  assert.equal(typeof applied.payload.data.freedBytes, 'number')
+  const bad = await call(source, '/retention', { method: 'POST', body: { action: 'restore' } })
+  assert.equal(bad.status, 400)
+})
+
 if (pipeBlocked) {
   console.log('  SKIP /sync 两例：当前沙箱不允许子进程管道（EPERM），git 状态无法读取')
 } else await check('GET /sync：未初始化也返回完整状态；未知动作 400', async () => {

@@ -12,7 +12,8 @@ import { createMockSource } from './mock.js'
 import { FEEDBACK_ETA, RECALL_PASSTHROUGH_KEYS, codedError, detailOf, effectSummary, emptyStore, listOf, numberParam, recallOf, statsOf, statsOfManifest, typesOf, typesOfManifest, usageSummary } from './data-source.js'
 import fs from 'node:fs'
 import path from 'node:path'
-import { readUiConfig } from '../kernel/settings.js'
+import { readUiConfig, resolveEngramDataDir } from '../kernel/settings.js'
+import { applyRetention, planRetention, restoreArchive } from '../kernel/retention.js'
 import { bootInfoOf, runningVersionOf, versionReport } from '../kernel/version.js'
 import { galleryHtml } from './icons-gallery.js'
 import { API_PREFIX, APP_NAME } from './constants.js'
@@ -529,6 +530,7 @@ export function createRequestHandler(domains = {}) {
       if (route === '/usage') return await handleUsage(ctx)
       if (route === '/usage-summary') return await handleUsageSummary(ctx)
       if (route === '/effect') return await handleEffect(ctx)
+      if (route === '/retention') return await handleRetention(ctx)
       if (route === '/recall') return await handleRecall(ctx)
       if (route === '/record') return await handleRecord(ctx)
       if (route === '/review') return await handleReview(ctx)
@@ -682,6 +684,38 @@ export function handleEffect(ctx) {
   const { req, res, active, method } = ctx
   if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
   return json(res, 200, { ok: true, data: buildEffect(active) })
+}
+
+/** 数据体积治理（B-16）：GET 只读清单，POST action=apply 执行 / action=restore 还原归档。 */
+export async function handleRetention(ctx) {
+  const { req, res, active, url, method } = ctx
+  const dataDir = String((active.read && active.read().dataDir) || '').trim() || resolveEngramDataDir()
+  const policy = (source) => {
+    const pick = (key) => {
+      const raw = source && source[key] !== undefined ? source[key] : url.searchParams.get(key)
+      // 没传 / 传空 = 用内核默认值（30/90/3）；不能把 null 当 0，否则 GET 一查就把 30 天缩成 0 天。
+      if (raw === null || raw === undefined || String(raw).trim() === '') return undefined
+      const value = Number(raw)
+      return Number.isFinite(value) && value >= 0 ? value : undefined
+    }
+    return { usageDays: pick('usageDays'), archiveDays: pick('archiveDays'), skillVersions: pick('skillVersions') }
+  }
+  try {
+    if (method === 'GET') return json(res, 200, { ok: true, data: planRetention(dataDir, policy(null)) })
+    if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 GET / POST')
+    const body = await readBody(req)
+    const action = String((body && body.action) || 'apply')
+    if (action === 'restore') {
+      if (!body || !body.file) return fail(res, 400, 'bad-request', '还原需要给出 archive/ 下的文件名')
+      const restored = restoreArchive(dataDir, body.file)
+      return json(res, restored.ok === false ? 409 : 200, { ok: restored.ok !== false, data: restored })
+    }
+    if (action !== 'apply') return fail(res, 400, 'bad-request', 'action 只能是 apply 或 restore')
+    const result = await applyRetention(dataDir, { ...policy(body), message: body && body.message })
+    return json(res, result.ok === false ? 409 : 200, { ok: result.ok !== false, data: result })
+  } catch (error) {
+    return fail(res, 500, 'retention-failed', error && error.message ? error.message : String(error))
+  }
 }
 
 export async function handleRecall(ctx) {

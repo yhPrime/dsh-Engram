@@ -121,6 +121,8 @@
 | POST | `/settings` | 写 | 保存存储位置 / config / ui / git |
 | GET | `/sync` | 读 | Git 备份状态 |
 | POST | `/sync` | 写 | init / push / pull / status / disconnect |
+| GET | `/retention` | 读 | 数据体积治理清单（用法日志 / 隐藏行 / 技能历史） |
+| POST | `/retention` | 写 | 执行整理，或还原某个归档文件 |
 | GET | `/chat-save-probe` | 读 | 探测会话文件可读性 |
 | POST | `/chat-save` | 写 | 把会话里的一轮存成经验 |
 | POST | `/github` | 写 | GitHub 登录、仓库列表、建仓、选仓 |
@@ -419,6 +421,21 @@ Git 备份状态：
   "error": ""
 }
 ```
+
+### GET /retention
+
+数据体积治理清单（只读预演）：`{ dir, now, policy:{usageDays,archiveDays,skillVersions}, usage:{file,total,fold,keep,bytes,summaryRows}, archive:{count,bytes,active,total,files[]}, skills:{historyFiles,prunable,bytes}, total:{bytes,files}, git:{isRepo} }`。
+
+`policy` 缺省 30 / 90 / 3；可用查询参数 `usageDays` / `archiveDays` / `skillVersions` 覆盖。`archive.files` 是 `archive/` 下可还原的文件（`file` 相对路径、`count`、`created`、`restoredAt`）。
+
+### POST /retention
+
+`{ action: "apply" | "restore", usageDays?, archiveDays?, skillVersions?, message?, file? }`。
+
+- `apply`：有 `.git` 时先提交一次备份（失败即 409 且不动数据）；折叠阈值外的用法日志；把旧的 superseded / deleted / retired 行写进 `archive/<时间戳>.jsonl` 并整库重写，**活跃条数前后必须一致**；每个技能 `.history/` 只留最近 N 份。返回 `{ ok, git, folded, archive:{count,file}, skills:{pruned}, activeBefore, activeAfter, activeUnchanged, bytesBefore, bytesAfter, filesBefore, filesAfter, freedBytes }`。
+- `restore`：用 `file` 指回 `archive/` 下的归档，按 id 去重还原：`{ ok, restored, skipped }`。
+
+路径越界、提交失败或执行失败返回 409 / 500 `retention-failed`；`action` 非法 400。
 
 ### GET /classify-diag
 

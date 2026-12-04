@@ -232,6 +232,30 @@ export async function gitInit(dataDir, config = {}) {
 }
 
 /**
+ * 只提交、不推送（B-16：整理数据前先留一个本地提交点；失败就不动数据）。
+ * @returns {{ok:boolean, action:'commit', committed:boolean, commit?:string, reason?:string, skipped?:boolean}}
+ */
+export async function gitCommit(dataDir, config = {}, options = {}) {
+  const resolved = resolveGitConfig(config)
+  if (!fs.existsSync(path.join(dataDir, '.git'))) {
+    return { ok: false, action: 'commit', committed: false, skipped: true, reason: '还不是 git 仓库' }
+  }
+  const message = String(options.message || '').trim() || `经验库整理前备份 ${new Date().toISOString().slice(0, 19).replace('T', ' ')}`
+  const add = await runGit(['add', '-A', '--', '.'], { cwd: dataDir })
+  if (add.code !== 0) return { ok: false, action: 'commit', committed: false, reason: mask(tail(add.stderr), resolved.token) }
+  const staged = await runGit(['diff', '--cached', '--name-only'], { cwd: dataDir })
+  const dirty = staged.code === 0 && staged.stdout.trim() !== ''
+  if (!dirty) return { ok: true, action: 'commit', committed: false, reason: '没有新的改动' }
+  const identity = []
+  if (resolved.authorName !== '') identity.push('-c', `user.name=${resolved.authorName}`)
+  if (resolved.authorEmail !== '') identity.push('-c', `user.email=${resolved.authorEmail}`)
+  const commit = await runGit([...identity, 'commit', '--quiet', '-m', message, '--', '.'], { cwd: dataDir })
+  if (commit.code !== 0) return { ok: false, action: 'commit', committed: false, reason: mask(tail(commit.stderr), resolved.token) }
+  const head = await runGit(['rev-parse', '--short', 'HEAD'], { cwd: dataDir })
+  return { ok: true, action: 'commit', committed: true, commit: head.code === 0 ? head.stdout.trim() : '', message }
+}
+
+/**
  * 提交并推送。
  * @returns {{ok:boolean, action:'push', committed:boolean, pushed:boolean, reason?:string, commit?:string}}
  */
