@@ -48,7 +48,7 @@ const RELEASES_STUB = '# 发布记录\n'
 
 export const ROOT_FILES = ['index.js', 'plugin.js', 'client.js', 'cordis.patch.yml', 'icon.svg']
 export const KERNEL_FILES = ['index.js', 'plugin.js', 'core.js', 'engine.js', 'settings.js', 'store.js', 'store-lock.js', 'shard-store.js', 'shard-paths.js', 'shard-io.js', 'shard-cold.js', 'skill-paths.js', 'skill-files.js', 'skill-registry.js', 'tool-helpers.js', 'tool-schemas.js', 'kernel.js', 'retrieval.js', 'passive-recall.js', 'cluster.js', 'skills.js', 'import-skill.js', 'tools.js', 'auto-record.js', 'git-sync.js', 'github.js', 'github-device.js', 'github-transport.js', 'chat-save.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'experience-classify.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'family-name.js', 'family-registry.js', 'objects.js', 'action-split.js']
-export const UI_FILES = ['shell.js', 'api-core.js', 'api-family.js', 'api-skill.js', 'api-settings.js', 'api-graph.js', 'live.js', 'mock.js', 'data-source.js', 'icons-gallery.js']
+export const UI_FILES = ['shell.js', 'api-core.js', 'api-family.js', 'api-skill.js', 'api-settings.js', 'api-graph.js', 'live.js', 'mock.js', 'data-source.js', 'icons-gallery.js', 'platform.mjs']
 export const TOOL_FILES = ['migrate-tags-v2.mjs', 'split-actions.mjs', 'flatten-types.mjs', 'graph-perf-report.mjs']
 
 export class BuildError extends Error {
@@ -345,6 +345,12 @@ export function collectSources(devRoot) {
   addFile('THIRD-PARTY-NOTICES.md', path.join(dev, 'kernel', 'THIRD-PARTY-NOTICES.md'), true)
   for (const file of KERNEL_FILES) addFile('kernel/' + file, path.join(dev, 'kernel', file), true)
   for (const file of UI_FILES) addFile('ui/' + file, path.join(dev, 'ui', file), true)
+  // 白名单漂移防线：ui/ 下新出现的模块（.js/.mjs）一律入包，漏加白名单不再导致发布物缺文件。
+  for (const name of fs.readdirSync(path.join(dev, 'ui'))) {
+    if (!/\.(?:js|mjs)$/u.test(name)) continue
+    if (UI_FILES.indexOf(name) !== -1) continue
+    addFile('ui/' + name, path.join(dev, 'ui', name), true)
+  }
   const localeFiles = []
   walkSourceFiles(path.join(dev, 'ui', 'locale'), '', localeFiles)
   for (const file of localeFiles) addFile('ui/locale/' + file, path.join(dev, 'ui', 'locale', file), true)
