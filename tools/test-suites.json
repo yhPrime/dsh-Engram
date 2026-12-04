@@ -67,6 +67,7 @@
       "kernel/tests/session-scan.test.mjs",
       "kernel/tests/hint-budget.test.mjs",
       "kernel/tests/passive-recall.test.mjs",
+      "kernel/tests/retrieval-accounting.test.mjs",
       "kernel/tests/recall-budget.test.mjs",
       "kernel/tests/usability.test.mjs",
       "kernel/tests/store-safety.test.mjs",
