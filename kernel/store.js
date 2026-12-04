@@ -3116,9 +3116,10 @@ export function renderHint(config = {}, maxCharacters = 900, options = {}) {
   return renderHintSlim(config, maxCharacters, options)
 }
 
-/** 0.37 P1/P7：提示段两条索引行（L0 技能组 / E0 经验族）的单行与合计预算。 */
+/** 0.37 P1/P7：提示段索引行（L0 技能）的单行预算。 */
 const HINT_INDEX_LINE_CHARS = 120
-const HINT_INDEX_PAIR_CHARS = 260
+/** 0.50 B-05（R5）：瘦身档提示段整体一行，≤160 字符。 */
+const HINT_SLIM_CHARS = 160
 
 /** 按码点截断（不折行），截断处补省略号；超预算也不让调用方拿到更长的串。 */
 function clipHintText(text, limit) {
@@ -3135,29 +3136,29 @@ function oneLine(text) {
 }
 
 /**
- * L0（0.37 P1）：技能按组计数，如 `技能：ai-base-tools 8 / 动画 18 / 未分组 2（共 28）`。
- * 组数 > 10 时降级成 `技能 12 组（共 200）`：组名多到列不下，先保证长度有界。
+ * L0（0.50 B-05）：只报来源计数，如 `技能：沉淀 3（动作经验-断言、…） / 导入 26（共 29）`。
+ * 「沉淀」= skill.meta.derivedFrom 非空；导入包（只有 SKILL.md、无 derivedFrom）只报个数不点名。
+ * 以前把 26 个导入包一起算成「技能」，提示段成了广告牌。
  */
 function slimSkillLine(skills, limit = HINT_INDEX_LINE_CHARS) {
-  const grouped = skillGroupsOf(skills)
-  const groups = grouped.groups.map((group) => ({ name: group.name, count: group.skills.length }))
-  // 「未分组」是根下独立技能的伪组，与各组并列计数（计划书 §3.2）。
-  if (grouped.ungrouped.length > 0) groups.push({ name: '未分组', count: grouped.ungrouped.length })
-  if (groups.length === 0) return ''
-  const text = groups.length > 10
-    ? `技能 ${groups.length} 组（共 ${skills.length}）`
-    : `技能：${groups.map((group) => `${oneLine(group.name)} ${group.count}`).join(' / ')}（共 ${skills.length}）`
+  const list = Array.isArray(skills) ? skills : []
+  if (list.length === 0) return ''
+  const derived = list.filter((skill) => Array.isArray((skill.meta || {}).derivedFrom) && skill.meta.derivedFrom.length > 0)
+  const imported = list.length - derived.length
+  const names = derived
+    .slice(0, 3)
+    .map((skill) => clipHintText(oneLine(skill.name || skill.slug || ''), 12))
+    .filter((name) => name !== '')
+  const namePart = names.length > 0 ? `（${names.join('、')}${derived.length > names.length ? '…' : ''}）` : ''
+  const text = `技能：沉淀 ${derived.length}${namePart} / 导入 ${imported}（共 ${list.length}）`
   return clipHintText(text, limit)
 }
 
 /**
- * E0（0.37 P7）：经验族目录，如 `经验族 47：未分族 166、写断言 21、…还有 37（共 329 条）`。
- * 数据来自 `manifest.buckets`（每项 `{family, count}`，可重建缓存）；读不到 / buckets 为空 /
- * 没有 family 列（旧扁平布局）时整行不出。按条数降序取 top 10，其余只报个数。
+ * E0（0.50 B-05）：只报族数（`经验族 41`），不再列 top10 族名——一行放不下目录，
+ * 族名交给 exp_family list query 搜。数据仍来自 `manifest.buckets`（`{family, count}`）。
  */
-function slimFamilyLine(dataDir, limit = HINT_INDEX_LINE_CHARS) {
-  const max = Math.max(0, Math.trunc(Number(limit) || 0))
-  if (max < 16) return ''
+function slimFamilyCount(dataDir) {
   let manifest = null
   try {
     manifest = readManifestFile(dataDir)
@@ -3165,29 +3166,17 @@ function slimFamilyLine(dataDir, limit = HINT_INDEX_LINE_CHARS) {
     manifest = null
   }
   const buckets = manifest && Array.isArray(manifest.buckets) ? manifest.buckets : []
-  const counts = new Map()
+  const families = new Set()
   for (const bucket of buckets) {
     const family = String((bucket && bucket.family) || '').trim()
     const count = Math.trunc(Number(bucket && bucket.count) || 0)
     if (family === '' || count <= 0) continue
-    counts.set(family, (counts.get(family) || 0) + count)
+    families.add(family)
   }
-  if (counts.size === 0) return ''
-  const rows = [...counts.entries()].sort((left, right) => (right[1] - left[1]) || (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))
-  const total = rows.reduce((sum, row) => sum + row[1], 0)
-  // 先按 top 10 出；放不下就少列几个族（可读的截断），最后一招才硬截断。
-  let text = `经验族 ${rows.length} 个（共 ${total} 条）`
-  for (let take = Math.min(10, rows.length); take >= 1; take -= 1) {
-    const shown = rows.slice(0, take).map(([family, count]) => `${oneLine(family)} ${count}`)
-    const rest = rows.length - take
-    const line = `经验族 ${rows.length}：${shown.join('、')}${rest > 0 ? `、…还有 ${rest}` : ''}（共 ${total} 条）`
-    text = line
-    if (line.length <= max) return line
-  }
-  return clipHintText(text, max)
+  return families.size > 0 ? `经验族 ${families.size}` : ''
 }
 
-/** 瘦身档：只留「怎么用 + 有几条 + 技能组 / 经验族目录」。 */
+/** 瘦身档（0.50 B-05）：一行说清「怎么用 + 有几条 + 技能来源 + 族数」，整行 ≤160 字符。 */
 export function renderHintSlim(config = {}, maxCharacters = 1400, options = {}) {
   const cap = Math.max(80, Math.trunc(Number(maxCharacters) || 1400))
   const dataDir = resolveEngramDataDir(config)
@@ -3198,41 +3187,37 @@ export function renderHintSlim(config = {}, maxCharacters = 1400, options = {}) 
     store = { types: [{ ...SYSTEM_TYPE }], experiences: [] }
   }
   const active = visibleExperiences(store).length
-  const lines = [
-    `经验库：不必每轮都记，只记可复用做法，流水账不记。搜：exp_recall(intent=描述目标+约束)；族=可复用动作；不知族名先 exp_family list query=<词> 搜。写：exp_record（对象=描述+族+方向）；多步任务用 exp_object。共 ${active} 条。`,
-  ]
-  // 瘦身档的软上限：默认 360 字符；调用方可用 options.budget 再压（0.49.0 被动召回 on → 200）。
+  // 软上限：默认 160（R5）；调用方可用 options.budget 再压（被动召回 on → 200）。
   const budget = Number(options && options.budget)
   const softCap = Math.max(80, Math.min(
     cap,
-    Math.trunc(Number(config.hintSlimChars) || 360),
+    Math.trunc(Number(config.hintSlimChars) || HINT_SLIM_CHARS),
     Number.isFinite(budget) && budget > 0 ? Math.trunc(budget) : Number.POSITIVE_INFINITY,
   ))
-  // 0.37 P1：L0 技能组计数。`hintSkills:false` 仍整体关掉技能行（配置键语义不变）。
-  let skillLine = ''
-  if (!(config && config.hintSkills === false)) {
+  // 优先保「库条数 + 三个工具名」；技能来源与族数只在整段放得下时追加。
+  // 预算很小时（<120）宁可不列，也不留半个「技能：」——旧断言与可读性都要求这点。
+  const extras = []
+  if (softCap >= 120 && !(config && config.hintSkills === false)) {
     try {
-      skillLine = slimSkillLine(listSkillsCached(dataDir, { onlyLocal: true }))
+      extras.push(slimSkillLine(listSkillsCached(dataDir, { onlyLocal: true }), HINT_INDEX_LINE_CHARS))
     } catch {
-      skillLine = ''
+      /* 技能目录读不出来就不列 */
     }
   }
-  // L0 + E0 合计 ≤260 字符（超了截断不折行），且仍受 slim 软上限约束：新行不把提示段撑长。
-  const indexRoom = Math.max(0, Math.min(HINT_INDEX_PAIR_CHARS, softCap - lines.join('\n').length - (skillLine === '' ? 0 : 1)))
-  const finalSkillLine = clipHintText(skillLine, Math.min(HINT_INDEX_LINE_CHARS, indexRoom))
-  const familyRoom = finalSkillLine === '' ? indexRoom : Math.max(0, indexRoom - finalSkillLine.length - 1)
-  const familyLine = slimFamilyLine(dataDir, Math.min(HINT_INDEX_LINE_CHARS, familyRoom))
-  if (finalSkillLine !== '') lines.push(finalSkillLine)
-  if (familyLine !== '') lines.push(familyLine)
-  const text = lines.join('\n')
-  // 硬 cap 按码元截断，但截断点落在代理对中间时退一格（不劈 emoji，且 .length ≤ cap）。
-  if (text.length <= cap) return text
-  let cut = cap
-  if (cut > 0) {
-    const code = text.charCodeAt(cut - 1)
-    if (code >= 0xd800 && code <= 0xdbff) cut -= 1
+  if (softCap >= 120) {
+    try {
+      extras.push(slimFamilyCount(dataDir))
+    } catch {
+      /* 族目录读不出来就不列 */
+    }
   }
-  return text.slice(0, cut)
+  let text = `【经验库】共 ${active} 条 · exp_recall 取经验 / exp_record 记一条 / exp_object 记多步`
+  for (const extra of extras) {
+    if (extra === '') continue
+    const next = `${text} · ${extra}`
+    if (next.length <= softCap) text = next
+  }
+  return clipHintText(text, Math.min(cap, softCap))
 }
 
 /** 旧版完整提示段（hintMode:'full'）：类型目录 + 全量技能目录。 */

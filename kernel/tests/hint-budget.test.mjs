@@ -1,5 +1,5 @@
 /**
- * 提示段预算（0.13.0）：瘦身档常态 ≤160 字符；full 档仍是完整目录。
+ * 提示段预算（0.50 B-05 / R5）：瘦身档只留一行 ≤160 字符；技能只报「沉淀 / 导入」计数；full 档回滚旧样式。
  *
  * Run: node tests/hint-budget.test.mjs
  */
@@ -37,15 +37,38 @@ store.experiences.push(
 )
 writeStore(dir, store)
 
-check('瘦身档（无 pending，不列技能）≤160 字符', () => {
+/** 造一个技能目录：meta 非空即「沉淀」，只有 SKILL.md 的算「导入」。 */
+function makeSkill(slug, name, derivedFrom) {
+  const skillDir = path.join(dir, 'skills', slug)
+  fs.mkdirSync(skillDir, { recursive: true })
+  fs.writeFileSync(path.join(skillDir, 'SKILL.md'), `---\nname: ${name}\ndescription: ${name} 专用说明\n---\n\n正文\n`, 'utf8')
+  if (Array.isArray(derivedFrom) && derivedFrom.length > 0) {
+    fs.writeFileSync(path.join(skillDir, 'skill.json'), `${JSON.stringify({ derivedFrom }, null, 2)}\n`, 'utf8')
+  }
+}
+makeSkill('import-a', '导入甲')
+makeSkill('import-b', '导入乙')
+makeSkill('derived-c', '沉淀丙', ['ex_a', 'ex_b'])
+
+check('瘦身档（不列技能）：单行 ≤160，含三个工具名与库条数', () => {
   const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(hint.length <= 160, `实际 ${hint.length} 字符：${hint}`)
-  assert.ok(hint.includes('exp_recall'))
-  assert.ok(hint.includes('exp_record'))
-  // 0.24.3 口径：提醒记录经验，但不是什么都记、也不是每轮都记。
-  assert.ok(hint.includes('不必每轮'), '提示段应说明不必每轮都记')
-  assert.ok(hint.includes('流水账'), '提示段应说明流水账不记')
+  assert.equal(hint.includes('\n'), false, `瘦身档应只有一行：${JSON.stringify(hint)}`)
+  for (const word of ['exp_recall', 'exp_record', 'exp_object', '共 2 条']) {
+    assert.ok(hint.includes(word), `提示段缺「${word}」：${hint}`)
+  }
   assert.ok(!hint.includes('类型/簇'))
+})
+
+check('瘦身档：技能只报「沉淀 / 导入」计数，导入包不点名', () => {
+  const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: true }, 1400)
+  assert.ok(hint.length <= 160, `实际 ${hint.length} 字符：${hint}`)
+  assert.ok(hint.includes('技能：沉淀 1'), `沉淀计数不对：${hint}`)
+  assert.ok(hint.includes('导入 2'), `导入计数不对：${hint}`)
+  assert.ok(hint.includes('（共 3）'), `技能总数不对：${hint}`)
+  assert.ok(hint.includes('沉淀丙'), `沉淀技能应被点名：${hint}`)
+  assert.equal(hint.includes('导入甲'), false, `导入包不该进提示段：${hint}`)
+  assert.equal(hint.includes('导入乙'), false, `导入包不该进提示段：${hint}`)
 })
 
 check('瘦身档：不列技能时也不出现技能目录', () => {
@@ -60,9 +83,10 @@ check('full 档：保留类型目录（回滚用）', () => {
   assert.ok(renderHintFull({ dataDir: dir }, 2000).includes('类型/簇'))
 })
 
-check('预算裁剪：cap 很小时不超长', () => {
+check('预算裁剪：cap 很小时不超长，且不挤技能行', () => {
   const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: true }, 100)
   assert.ok(hint.length <= 100)
+  assert.ok(!hint.includes('技能：'), `cap 100 时不应挤技能行：${hint}`)
 })
 
 console.log('')
