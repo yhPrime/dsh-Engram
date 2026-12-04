@@ -6512,7 +6512,7 @@ window.__ModuleLoader__.load({
             h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
             h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'),
             h('dt', null, '被动召回'), h('dd', null, runtime !== null && runtime.passiveMode ? runtime.passiveMode : '—'),
-            h('dt', null, '已注册工具'), h('dd', { className: 'eng-mono' }, runtime !== null && Array.isArray(runtime.tools) && runtime.tools.length > 0 ? `${runtime.tools.length} 个 · ${runtime.tools.join(' / ')}` : '—'),
+            h('dt', null, '已注册工具'), h('dd', { className: 'eng-mono' }, runtime !== null && Array.isArray(runtime.toolNames) && runtime.toolNames.length > 0 ? `${runtime.toolNames.length} 个 · ${runtime.toolNames.join(' / ')}` : '—'),
             h('dt', null, '缺件'), h('dd', null, runtime !== null && Array.isArray(runtime.missing) && runtime.missing.length > 0 ? runtime.missing.join(' / ') : '无'),
             h('dt', null, '启动耗时'), h('dd', null, runtime !== null && Number(runtime.bootMs) > 0 ? `${runtime.bootMs} ms` : '—')))
         ] : null))

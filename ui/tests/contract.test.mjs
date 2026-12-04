@@ -433,6 +433,12 @@ await check('P1 /settings 暴露运行环境三项（spec + runtime）', async (
   for (const key of ['currentModel', 'currentTool', 'currentEnvironment', 'models', 'tools', 'environment']) {
     assert.ok(Object.prototype.hasOwnProperty.call(data.runtime, key), `runtime 缺少 ${key}`)
   }
+  // B-17 字段必须活着到接口：runtime 曾被 readRuntimeEnv() 整体覆盖，页面因此恒显示占位。
+  for (const key of ['versions', 'toolNames', 'toolCount', 'passiveMode', 'bootMs', 'missing']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(data.runtime, key), `runtime 缺少 ${key}`)
+  }
+  assert.ok(Array.isArray(data.runtime.toolNames), 'runtime.toolNames 应为数组')
+  assert.ok(typeof data.runtime.versions.installed === 'string' && data.runtime.versions.installed !== '', 'runtime.versions.installed 应非空')
 })
 
 await check('B-04 /effect 路由与摘要字段齐全', async () => {

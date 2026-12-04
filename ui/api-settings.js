@@ -125,7 +125,8 @@ export function buildSettings(source) {
     gitAuth: gitCredentialStatus(),
     runtime: {
       versions,
-      tools: boot.tools,
+      toolNames: boot.tools,
+      toolCount: boot.tools.length,
       passiveMode: boot.passiveMode,
       bootMs: boot.ms,
       missing: boot.missing,
@@ -204,7 +205,8 @@ export async function handleSettings(ctx) {
     return json(res, 200, { ok: true, data: { action: 'saved' } })
   }
   if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET/POST')
-  return json(res, 200, { ok: true, data: { ...buildSettings(active), config: readEngineConfig(), ui: readUiConfig(), git: publicGitConfig(), runtime: readRuntimeEnv(), spec: SETTINGS_SPEC } })
+  const built = buildSettings(active)
+  return json(res, 200, { ok: true, data: { ...built, config: readEngineConfig(), ui: readUiConfig(), git: publicGitConfig(), runtime: { ...readRuntimeEnv(), ...built.runtime }, spec: SETTINGS_SPEC } })
 }
 
 export async function handleSync(ctx) {
