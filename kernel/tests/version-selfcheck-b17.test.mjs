@@ -112,7 +112,10 @@ await check('GET /settings：runtime 带运行中/已装/工具/缺件', async (
   assert.equal(typeof data.version, 'string')
   assert.equal(data.runtime.versions.installed, data.version)
   assert.equal(data.runtime.versions.consistent, true)
-  assert.deepEqual(data.runtime.tools, ['exp_record'])
+  // buildSettings 里工具清单字段叫 toolNames：readRuntimeEnv() 自带 tools（环境声明的工具），
+  // HTTP 层合并时两者不能同名，界面按 toolNames 渲染（client/75-settings.js）。
+  assert.deepEqual(data.runtime.toolNames, ['exp_record'])
+  assert.equal(data.runtime.toolCount, 1)
   assert.equal(data.runtime.passiveMode, 'shadow')
   assert.equal(data.runtime.bootMs, 7)
   assert.equal(data.runtime.missing.length, 1)
