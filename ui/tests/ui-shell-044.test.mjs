@@ -76,7 +76,9 @@ check('版本号只在设置里出现，不再挂顶栏', () => {
   const consoleStart = source.indexOf('function Console(')
   const consoleBody = source.slice(consoleStart, source.indexOf('function Settings(', consoleStart))
   assert.equal(/v\$\{state\.version\}/u.test(consoleBody), false, '顶栏还在显示版本号')
-  assert.ok(source.includes("h('dt', null, '版本')"), '设置里应保留版本一行')
+  // 0.52 B-17：设置页把「版本」拆成运行中/已装两行，仍必须留在设置里。
+  assert.ok(source.includes("'运行中版本'"), '设置里应保留运行中版本一行')
+  assert.ok(source.includes("'已装版本'"), '设置里应保留已装版本一行')
 })
 
 // ---- 3. 关系图浮层收纳 ----

@@ -465,6 +465,9 @@
       const data = settings.data || {}
       const storage = data.storage !== null && typeof data.storage === 'object' ? data.storage : null
       const legacy = storage !== null && storage.legacy !== null && typeof storage.legacy === 'object' ? storage.legacy : null
+      // 0.52 B-17 ④：运行中 / 已装 / 缺件都要在页面上，不能只靠顶部版本号一个数字。
+      const runtime = data.runtime !== null && typeof data.runtime === 'object' ? data.runtime : null
+      const versions = runtime !== null && runtime.versions !== null && typeof runtime.versions === 'object' ? runtime.versions : null
       const spec = data.spec || { config: [], ui: [], git: [] }
       // 存储结构卡的单元格（随 D6 从首页搬来）。
       const storageCell = (label, main, sub) => h('div', { key: label, style: { minWidth: 0 } },
@@ -515,7 +518,11 @@
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
             h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '大小'), h('dd', null, fmtBytes(data.bytes)),
-            h('dt', null, '版本'), h('dd', null, data.version || '—'))),
+            h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
+            h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'))),
+        versions !== null && versions.consistent === false
+          ? h('div', { className: 'eng-bad-text', style: { marginBottom: 12 } }, `运行中 ${versions.running} ≠ 已装 ${versions.installed}：升级可能没生效（或副本被手改），重启 DSH 后以运行中为准。`)
+          : null,
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '存储结构'),
           storage === null
@@ -677,7 +684,12 @@
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
             h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '大小'), h('dd', null, fmtBytes(data.bytes)),
-            h('dt', null, '版本'), h('dd', null, data.version || '—')))
+            h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
+            h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'),
+            h('dt', null, '被动召回'), h('dd', null, runtime !== null && runtime.passiveMode ? runtime.passiveMode : '—'),
+            h('dt', null, '已注册工具'), h('dd', { className: 'eng-mono' }, runtime !== null && Array.isArray(runtime.tools) && runtime.tools.length > 0 ? `${runtime.tools.length} 个 · ${runtime.tools.join(' / ')}` : '—'),
+            h('dt', null, '缺件'), h('dd', null, runtime !== null && Array.isArray(runtime.missing) && runtime.missing.length > 0 ? runtime.missing.join(' / ') : '无'),
+            h('dt', null, '启动耗时'), h('dd', null, runtime !== null && Number(runtime.bootMs) > 0 ? `${runtime.bootMs} ms` : '—')))
         ] : null))
     }
 

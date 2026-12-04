@@ -13,6 +13,7 @@ import { FEEDBACK_ETA, RECALL_PASSTHROUGH_KEYS, codedError, detailOf, effectSumm
 import fs from 'node:fs'
 import path from 'node:path'
 import { readUiConfig } from '../kernel/settings.js'
+import { bootInfoOf, runningVersionOf, versionReport } from '../kernel/version.js'
 import { galleryHtml } from './icons-gallery.js'
 import { API_PREFIX, APP_NAME } from './constants.js'
 
@@ -23,23 +24,13 @@ export { API_PREFIX, APP_NAME }
 const DEFAULT_LIMIT = 100
 const MAX_LIMIT = 300
 
-let cachedVersion = ''
-/** 插件版本：读包根 package.json（老布局回退到 ui/package.json），读不到用 0.0.0。 */
+/**
+ * 插件版本 = 正在跑的代码在加载时读到的版本（kernel/version.js 快照）。
+ * 0.52 B-17：磁盘上的副本可能已被手改/半装，那个值走 versionReport().installed 单独展示，
+ * 不能拿它冒充「运行中」。
+ */
 export function pluginVersion() {
-  if (cachedVersion !== '') return cachedVersion
-  for (const url of [new URL('../package.json', import.meta.url), new URL('./package.json', import.meta.url)]) {
-    try {
-      const raw = JSON.parse(fs.readFileSync(url, 'utf8'))
-      if (typeof raw.version === 'string' && raw.version !== '') {
-        cachedVersion = raw.version
-        return cachedVersion
-      }
-    } catch {
-      // 试下一个位置
-    }
-  }
-  cachedVersion = '0.0.0'
-  return cachedVersion
+  return runningVersionOf()
 }
 
 /** 客户端半最近一次回打（诊断用；每次插件重载清空）。 */
@@ -608,12 +599,22 @@ export function handleHealth(ctx) {
     })
     if (clientProbes.length > 8) clientProbes = clientProbes.slice(-8)
   }
+  // 0.52 B-17 ③：版本三项（running/installed/host）、已注册工具、被动召回档位都放进来，
+  // 装机后不用翻审计日志就能核对「装的是什么、跑的是什么」。
+  const versions = versionReport()
+  const boot = bootInfoOf()
   return json(res, 200, {
     ok: true,
     data: {
       ok: true,
       app: APP_NAME,
-      version: pluginVersion(),
+      version: versions.running,
+      versions,
+      tools: boot.tools,
+      toolCount: boot.toolCount,
+      passiveMode: boot.passiveMode,
+      bootMs: boot.ms,
+      missing: boot.missing.map((item) => item.module),
       source: active.id,
       readOnly: active.readOnly === true,
       client: clientProbes,

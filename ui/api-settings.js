@@ -13,6 +13,7 @@ import { findSessionFile, probeSessions, saveTurnAsExperience } from '../kernel/
 import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { json, fail, readBody, readOf, metaOf, pluginVersion, resetSourceCache, describeDirectoryPicker, pickDirectory } from './api-core.js'
+import { bootInfoOf, versionReport } from '../kernel/version.js'
 import { copyToClipboard, openExternal } from './platform.mjs'
 
 /** 设置页可编辑项（全部都在这里，未知键不落盘）。 */
@@ -107,6 +108,9 @@ export function buildSettings(source) {
   const read = readOf(source)
   const extra = source && typeof source.settings === 'function' ? source.settings() : {}
   const storage = read.storage !== null && typeof read.storage === 'object' ? read.storage : null
+  // 0.52 B-17 ④：设置页要看得到「运行中 / 已装 / 数据目录 / 缺件」，不能只有页面顶部一个版本号。
+  const versions = versionReport()
+  const boot = bootInfoOf()
   return {
     source: metaOf(source),
     dataDir: String(read.dataDir || ''),
@@ -117,6 +121,13 @@ export function buildSettings(source) {
     ...(storage !== null ? { storage } : {}),
     currentRoot: String(extra.currentRoot || ''),
     version: pluginVersion(),
+    runtime: {
+      versions,
+      tools: boot.tools,
+      passiveMode: boot.passiveMode,
+      bootMs: boot.ms,
+      missing: boot.missing,
+    },
   }
 }
 

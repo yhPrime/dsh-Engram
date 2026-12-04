@@ -12,6 +12,7 @@ import { createTools } from './engine.js'
 import { ensureDefaultTypes, logUsage, renderHint } from './store.js'
 import { ENGINE_CONFIG_DEFAULTS, readSavedEngineConfig, resolveEngramDataDir } from './settings.js'
 import { createSkillCatalogHook } from './skills.js'
+import { noteBoot, noteMissing, versionReport } from './version.js'
 
 export const name = 'dsh-engram'
 // Cordis 标准：等 tools / systemPrompt 服务就绪后再 apply。
@@ -36,7 +37,10 @@ async function optionalModule(specifier, config, affected) {
   try {
     return await import(specifier)
   } catch (error) {
-    audit(config, `apply: module ${specifier} unavailable (${affected} disabled): ${error && error.message ? error.message : String(error)}`)
+    const detail = error && error.message ? error.message : String(error)
+    // 0.52 B-17 ②③：缺件要能被 /health 与设置页看见，而不是只留在审计日志里。
+    noteMissing(String(specifier).replace(/^\.\//, ''), detail)
+    audit(config, `apply: module ${specifier} unavailable (${affected} disabled): ${detail}`)
     return null
   }
 }
@@ -67,6 +71,7 @@ export function createConfigView(rawConfig = {}) {
 
 export async function apply(ctx, rawConfig = {}) {
   const config = createConfigView(rawConfig)
+  const startedAt = Date.now()
   let defineTool = (definition) => definition
   // 首次安装 / 换到全新目录：开箱即用的默认主分类。
   // 已有业务类型或经验时 ensureDefaultTypes 自己会跳过，不覆盖用户数据。
@@ -129,6 +134,17 @@ export async function apply(ctx, rawConfig = {}) {
     })
     : { disabled: true, register: () => null }
   audit(config, `apply: passive recall mode ${passiveModeOf(config.passiveRecall)}${passiveModule === null ? ' (module unavailable)' : ''}`)
+  // 0.52 B-17 ①②：启动自检只记账、不阻断。三处版本不一致时明确告警（升级半装/手改最常见）。
+  const versions = versionReport()
+  const bootMs = Date.now() - startedAt
+  noteBoot({ tools: tools.map((tool) => tool.name), toolCount: tools.length, passiveMode: passiveModeOf(config.passiveRecall), ms: bootMs })
+  audit(config, `apply: version ${versions.running} running / ${versions.installed} installed / ${versions.host === '' ? 'no host dep' : versions.host} · tools=${tools.length} · boot=${bootMs}ms`)
+  if (versions.consistent !== true) {
+    audit(config, `apply: version mismatch running=${versions.running} installed=${versions.installed} host=${versions.host} (升级可能没生效，重启前先核对已装副本)`)
+  }
+  if (versions.hostMatch === false) {
+    audit(config, `apply: host dependency declares ${versions.host}, installed ${versions.installed}`)
+  }
   // 宿主会话面探测：探不到只记日志（降级为每次命中给全文 + 尾部重取提示），不影响工具面。
   let surfaceProbe = 'unknown'
   try {
