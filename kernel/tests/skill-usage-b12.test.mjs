@@ -14,7 +14,7 @@ import path from 'node:path'
 import { createSkill, createSkillCatalogHook, readSkillBySlug, skillSessionOf } from '../skills.js'
 import { buildTools } from '../tools.js'
 import { readUsage } from '../store.js'
-import { inferSkillUsesOnSuccess } from '../auto-record.js'
+import { createAutoRecorder, inferSkillUsesOnSuccess } from '../auto-record.js'
 
 let passed = 0
 let failed = 0
@@ -116,6 +116,32 @@ await check('③ 成功回合 + 上下文中技能 → inferredUses+1，uses 不
   assert.equal(rows[0].inferred, true)
   assert.deepEqual(rows[0].skills, [slug])
   assert.equal(rows[0].turn, 3)
+})
+
+await check('④ autoRecord=false 时仍按 skillUsageInference 推断（解耦）', async () => {
+  const agent = newAgent({ autoRecord: false, skillCatalog: false })
+  const slug = makeSkill(agent.dataDir)
+  const sessionId = 'b12-decoupled-s'
+  skillSessionOf(sessionId, { maxGiven: 5 }).skills.set(slug, { givenAt: 0 })
+  const audits = []
+  const recorder = createAutoRecorder({
+    config: { autoRecord: false, dataDir: agent.dataDir },
+    record: null,
+    audit: (cfg, line) => audits.push(line),
+  })
+  recorder.onToolResult({ agent: { id: sessionId }, name: 'write', arguments: { path: 'x.txt' } }, { isError: false })
+  await recorder.onTurnStopping({ agent: { id: sessionId }, turn: 7 })
+  const after = readSkillBySlug(agent.dataDir, slug)
+  assert.equal(after.meta.confidence.inferredUses, 1, '自动记录关闭不得连带关掉推断')
+  assert.equal(after.meta.confidence.uses, 0, '推断不写 uses')
+  assert.ok(audits.some((line) => /skill-inferred/.test(line)), '推断要留 audit')
+  // 交付动作失败 → 回合不算 success，不推断。
+  const failedSession = 'b12-decoupled-fail-s'
+  skillSessionOf(failedSession, { maxGiven: 5 }).skills.set(slug, { givenAt: 0 })
+  const recorder2 = createAutoRecorder({ config: { autoRecord: false, dataDir: agent.dataDir }, record: null, audit: () => {} })
+  recorder2.onToolResult({ agent: { id: failedSession }, name: 'write', arguments: { path: 'y.txt' } }, { isError: true })
+  await recorder2.onTurnStopping({ agent: { id: failedSession }, turn: 8 })
+  assert.equal(readSkillBySlug(agent.dataDir, slug).meta.confidence.inferredUses, 1, '失败回合不得推断')
 })
 
 await check('③ 失败 / 部分成败 / 无技能 / 开关 false 都不推断', () => {
