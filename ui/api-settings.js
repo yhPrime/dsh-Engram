@@ -15,7 +15,7 @@ import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { json, fail, readBody, readOf, metaOf, pluginVersion, resetSourceCache, describeDirectoryPicker, pickDirectory } from './api-core.js'
 import { bootInfoOf, versionReport } from '../kernel/version.js'
-import { approveCredential, credentialHelperOf, resolveToken, sealToken } from '../kernel/git-credential.js'
+import { approveCredential, availableCredentialHelper, resolveToken, sealToken } from '../kernel/git-credential.js'
 import { copyToClipboard, openExternal } from './platform.mjs'
 
 /** 设置页可编辑项（全部都在这里，未知键不落盘）。 */
@@ -138,9 +138,10 @@ async function storeGithubToken(token) {
   const value = String(token || '').trim()
   if (value === '') return 'none'
   const repoUrl = String(readGitConfig().repoUrl || '').trim() || 'https://github.com'
-  const helper = await credentialHelperOf()
-  if (String(helper || '').trim() !== '') {
-    const approved = await approveCredential(repoUrl, value)
+  // 0.53：系统 wincred 优先，没有就用随包 helper，两条路都写进 Windows 凭据管理器。
+  const helper = await availableCredentialHelper()
+  if (String(helper.spec || '').trim() !== '') {
+    const approved = await approveCredential(repoUrl, value, { helperSpec: helper.spec })
     if (approved.ok === true) {
       writeGitConfig({ token: '', tokenEnc: '' })
       return 'system'

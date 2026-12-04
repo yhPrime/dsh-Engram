@@ -35,6 +35,12 @@
 
 ## 当前发布
 
+- **v0.53.0（凭据：内置 helper，token 直接进 Windows 凭据管理器）**
+  - 新增随包 `kernel/credential-helper.mjs`：git credential helper，store/get/erase 走 stdin 协议；后端用 PowerShell 内联 C# 调 Win32 `CredWriteW/CredReadW/CredDeleteW`，target 为 `git:<protocol>://<host>`，token 不进 argv；非 Windows 静默返回
+  - `git-credential` 新增 `availableCredentialHelper`：系统 `wincred` 可用即用（零体积），否则回落到随包 helper；`bundledHelperSpec` 用 git 的 `!node "helper"` 语法，路径带空格/中文可用；探测结果缓存，`fresh` 可绕过
+  - 设置保存、设备码登录、明文迁移都按同一档位写凭据管理器，成功即清空 `token/tokenEnc`；凭据管理器与 DPAPI 都不可用时才退回明文（设置页明示）
+  - 兼容：老机器无 helper 时行为不变（DPAPI 密文），token 仍不落 settings.json；回滚点仍是 `settings.json.bak`
+  - 测试：kernel 132（新增 `credential-helper-b18` 6 条）/ ui 29 / tools 11；release 门禁含打包冒烟
 - **v0.52.0（工程与安全：打包闭包、缺件降级、凭据迁出、数据治理、版本自检）** — 0.51.0 的写入/固化批次（B-06–B-12）与本批 P2（B-13–B-17）一起发布
   - **B-06 自动记录默认开 + 三闸** — `autoRecord` 默认 `true`；只记有交付动作的回合、同会话 intent 相似 ≥0.9 只给旧条 `hits+1`（`autoRecordDedupeSimilarity`）、每会话最多 30 条（`autoRecordSessionCap`）；关掉彻底静默
   - **B-07 自动记录判 outcome** — 交付成功记 `success`、全失败记 `failed`、成败都有记 `partial`，失败工具名截断写入 `obstacles`；`outcomeSource:'auto'` 可被 `exp_feedback` 覆盖，`unknown` 只留给无工具无产物
