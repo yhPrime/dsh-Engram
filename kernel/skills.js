@@ -185,7 +185,6 @@ export function skillPhrase(text, limit = 60) {
 }
 
 const LINT_PLACEHOLDERS = Object.freeze([
-  { name: '省略号', pattern: /…|\.{3}/ },
   { name: '未留存', pattern: /未留存/ },
   { name: 'emoji', pattern: /emoji/i },
 ])

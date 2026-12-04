@@ -95,10 +95,12 @@ check('生成正文三节齐全，正例按 hits 排序且 ≤5，反例 ≤3 �
   assert.equal(lintSkillBody(body), null, '干净正文不应命中占位词')
 })
 
-check('lintSkillBody：省略号 / 未留存 / emoji 都会命中', () => {
-  assert.deepEqual(lintSkillBody('先克隆…'), { hits: ['省略号'] })
+check('lintSkillBody：未留存 / emoji 命中；正文省略号不算占位（0.52 审计 22/28 真实技能被误杀）', () => {
   assert.deepEqual(lintSkillBody('结果未留存'), { hits: ['未留存'] })
   assert.deepEqual(lintSkillBody('这里写了 emoji 占位'), { hits: ['emoji'] })
+  assert.equal(lintSkillBody('先克隆…'), null, '中文省略号是正常写法')
+  assert.equal(lintSkillBody('--title-pages ...'), null, '命令行省略号是正常写法')
+  assert.equal(lintSkillBody('[RIGID][首帧][…]'), null, '方括号里的省略号是正常写法')
   assert.equal(lintSkillBody('## 步骤\n- 优先：先克隆再改字'), null)
 })
 
