@@ -104,6 +104,67 @@ export function summarizeSignature(text) {
   return line === '' ? '未命名障碍' : line.slice(0, 60)
 }
 
+/**
+ * 0.51 B-09：固化分组键。优先经验族（family）；空族回退到标签（按 rank 顺序取前 2 个）。
+ * @returns {string} 非空分组键（兜底「未分族」）
+ */
+export function familyKeyOf(row) {
+  const family = String((row && row.family) || '').trim()
+  if (family !== '') return family
+  const tags = Array.isArray(row && row.tags)
+    ? row.tags.map((tag) => String(tag || '').trim()).filter((tag) => tag !== '')
+    : []
+  if (tags.length > 0) return tags.slice(0, 2).join(' / ')
+  return '未分族'
+}
+
+/** 组内按 intent 相似度聚簇，返回最大簇（同族不同事不能混成一条技能）。 */
+function clusterByIntent(list, threshold) {
+  const clusters = []
+  const negatives = []
+  for (const row of Array.isArray(list) ? list : []) {
+    // 反例 intent 常写「直接套模板」这类失败路线，和正例词面相似度很低；
+    // 先只让正例按 intent 聚簇，反例稍后按 taskId / 相似度 / 唯一簇归位。
+    if (Number(row.G) < 0) {
+      negatives.push(row)
+      continue
+    }
+    const text = String(row.intent || '')
+    let target = null
+    for (const cluster of clusters) {
+      const similarity = stateSimilarity(abstractState(text), abstractState(String(cluster[0].intent || '')))
+      if (similarity >= threshold) {
+        target = cluster
+        break
+      }
+    }
+    if (target === null) clusters.push([row])
+    else target.push(row)
+  }
+  for (const row of negatives) {
+    let best = null
+    let bestSimilarity = threshold
+    for (const cluster of clusters) {
+      if (row.taskId && cluster.some((item) => item.taskId && item.taskId === row.taskId)) {
+        best = cluster
+        break
+      }
+      for (const item of cluster) {
+        const similarity = stateSimilarity(abstractState(String(row.intent || '')), abstractState(String(item.intent || '')))
+        if (similarity >= bestSimilarity) {
+          bestSimilarity = similarity
+          best = cluster
+        }
+      }
+    }
+    if (best === null && clusters.length === 1) best = clusters[0]
+    if (best === null) clusters.push([row])
+    else best.push(row)
+  }
+  clusters.sort((left, right) => right.length - left.length)
+  return clusters[0] || []
+}
+
 /** 从同族经验归纳出技能草稿：≥minSamples 条、≥2 正 ≥1 负、抽共同词与反例。 */
 export function deriveSkillDraft(candidates, options = {}) {
   const intent = String(options.intent || '').trim()
@@ -114,17 +175,47 @@ export function deriveSkillDraft(candidates, options = {}) {
       if (!rows.some((row) => row.id === evidence.id)) rows.push(evidence)
     }
   }
+  // 0.51 B-09：分组键改用经验族（family），空族回退标签；typeName 只做过滤，不再当分组键。
+  const typeNameFilter = String(options.typeName || '').trim()
+  const scoped = typeNameFilter === '' ? rows : rows.filter((row) => String(row.typeName || '') === typeNameFilter)
   const groups = new Map()
-  for (const row of rows) {
-    const key = String(row.typeName || '未分类')
+  const loose = []
+  for (const row of scoped) {
+    const key = familyKeyOf(row)
+    // 旧行常只有 family 或只有标签：两样都没有的行不单独成组，先挂起，稍后按 intent 归并。
+    if (key === '未分族') {
+      loose.push(row)
+      continue
+    }
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(row)
+  }
+  for (const row of loose) {
+    let bestKey = null
+    let bestSimilarity = 0.5
+    for (const [key, list] of groups) {
+      if (row.taskId && list.some((item) => item.taskId && item.taskId === row.taskId)) {
+        bestKey = key
+        break
+      }
+      const similarity = stateSimilarity(abstractState(String(row.intent || '')), abstractState(String(list[0].intent || '')))
+      if (similarity >= bestSimilarity) {
+        bestSimilarity = similarity
+        bestKey = key
+      }
+    }
+    const key = bestKey === null ? '未分族' : bestKey
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push(row)
   }
   let best = null
-  for (const [typeName, list] of groups) {
-    if (best === null || list.length > best.list.length) best = { typeName, list }
+  for (const [family, list] of groups) {
+    if (best === null || list.length > best.list.length) best = { family, list }
   }
   if (best === null || best.list.length < minSamples) return null
+  // 同族 ≠ 同一件事：「改页面」下可能既有加开关也有改布局；组内再按 intent 相似度取最大簇。
+  best = { family: best.family, list: clusterByIntent(best.list, Math.max(0, Number(options.clusterSimilarity) || 0.5)) }
+  if (best.list.length < minSamples) return null
   const positives = best.list.filter((row) => (Number(row.G) || 0) > 0)
   const negatives = best.list.filter((row) => (Number(row.G) || 0) < 0)
   if (positives.length < 2 || negatives.length === 0) return null
@@ -148,7 +239,7 @@ export function deriveSkillDraft(candidates, options = {}) {
   const shared = [...posFreq.entries()].filter(([, count]) => count >= need).map(([token]) => token)
   const avoid = [...negFreq.keys()].filter((token) => !shared.includes(token))
   if (shared.length === 0 && avoid.length === 0) return null
-  const label = options.name || `${best.typeName}：${shared[0] || avoid[0] || '经验'}`
+  const label = options.name || `${best.family}：${shared[0] || avoid[0] || '经验'}`
   const positiveActions = [...new Set(positives.map((row) => String(row.action || '').trim()).filter(Boolean))].slice(0, 3)
   const negativeActions = [...new Set(negatives.map((row) => String(row.action || '').trim()).filter(Boolean))].slice(0, 3)
   const procedure = positiveActions.length > 0
@@ -161,7 +252,15 @@ export function deriveSkillDraft(candidates, options = {}) {
     slug: slugify(label),
     name: label.slice(0, 48),
     description: (intent || label).slice(0, 120),
-    typeName: best.typeName,
+    // typeName 只做过滤：技能落账时取簇内出现最多的那个类型，保留旧字段语义。
+    typeName: (() => {
+      const counts = new Map()
+      for (const row of best.list) {
+        const key = String(row.typeName || '')
+        if (key !== '') counts.set(key, (counts.get(key) || 0) + 1)
+      }
+      return [...counts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] || typeNameFilter
+    })(),
     context: Array.isArray(options.context) ? options.context : [],
     triggers: [...shared, ...avoid].slice(0, 8),
     derivedFrom: best.list.map((row) => row.id),

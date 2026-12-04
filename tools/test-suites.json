@@ -47,6 +47,7 @@
       "kernel/tests/skills.test.mjs",
       "kernel/tests/skill-tools.test.mjs",
       "kernel/tests/skill-consolidate.test.mjs",
+    "kernel/tests/skill-derive-b09.test.mjs",
       "kernel/tests/induction.test.mjs",
       "kernel/tests/induction-scale.test.mjs",
       "kernel/tests/patch-memory-spaces-footer.test.mjs",

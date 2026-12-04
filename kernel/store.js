@@ -2655,6 +2655,10 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
           note: truncateNote(evidence.note),
           similarity: evidence.similarity,
           typeName: experience ? experience.typeName : '',
+          // 0.51 B-09：固化按 family（空族回退标签）分组，证据必须带出这两个字段；
+          // 没有就不占字符。
+          ...(experience && typeof experience.family === 'string' && experience.family.trim() !== '' ? { family: experience.family.trim() } : {}),
+          ...(experience && Array.isArray(experience.tags) && experience.tags.length > 0 ? { tags: experience.tags.slice(0, 8) } : {}),
           taskId: experience ? (experience.taskId || experience.id) : undefined,
           kind: experience ? (experience.kind || 'task') : undefined,
           stepIndex: experience ? (experience.stepIndex === undefined ? null : experience.stepIndex) : undefined,
