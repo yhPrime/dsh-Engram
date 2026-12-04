@@ -57,6 +57,7 @@
 | `skill-node-failed` | 400 | 技能节点操作失败 |
 | `skill-meta-failed` | 400 | 技能元数据修改失败 |
 | `skill-forget-failed` | 400 | 技能删除失败 |
+| `skill-draft-failed` | 400 | 待固化候选确认 / 丢弃失败 |
 | `turn-not-found` | 400 | 会话里找不到该消息 |
 | `picker-unavailable` | 400 | 宿主没有系统目录选择器 |
 | `not-found` | 404 | 路由、经验或技能不存在 |
@@ -106,6 +107,7 @@
 | POST | `/skill-node` | 写 | 技能节点 register / unregister / forget / detach |
 | POST | `/skill-meta` | 写 | 改技能分类与便签 |
 | POST | `/skill-forget` | 写 | 删除技能目录 |
+| POST | `/skill-draft` | 写 | 确认 / 丢弃自动沉淀的技能候选 |
 | POST | `/type` | 写 | 主分类管理 |
 | GET | `/classify-diag` | 读 | 自动分类能力自检 |
 | POST | `/classify` | 写 | 对一条经验跑自动分类（模型调用在锁外，应用在锁内） |
@@ -548,6 +550,15 @@ Git 备份状态：
 ### POST /skill-forget
 
 请求体：`{ slug }` → `{ slug, deleted, unregistered }`。注册中的会先取消注册；删整个套件用 `/skill-node` 的 `forget`（带 `expect`）。mock → 400 `unsupported`；缺 slug → 400 `slug-required`；失败 → 400 `skill-forget-failed`。
+
+### POST /skill-draft
+
+请求体：`{ slug, action: confirm|discard, expect? }` → confirm 返回 `{ action: 'confirmed', slug, derivedFrom, commit }`，discard 返回 `{ action: 'discarded', slug, commit }`。
+
+- 只对 `pendingCommit === true` 的自动沉淀候选有效；非候选返回 `action: 'already'` / `'not-draft'`，不改动任何文件。
+- `confirm` 清掉 `pendingCommit`、保留 `derivedFrom`，并提交候选目录里未跟踪的 SKILL.md / skill.json。
+- `discard` 删掉候选整个目录（链接目录拒绝），不碰来源经验。
+- mock → 400 `unsupported`；缺 slug → 400 `slug-required`；坏 action → 400 `bad-action`；失败 → 400 `skill-draft-failed`。
 
 ### POST /type
 

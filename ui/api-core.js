@@ -548,6 +548,7 @@ export function createRequestHandler(domains = {}) {
       if (route === '/skill-node') return await skill.handleSkillNode(ctx)
       if (route === '/skill-meta') return await skill.handleSkillMeta(ctx)
       if (route === '/skill-forget') return await skill.handleSkillForget(ctx)
+      if (route === '/skill-draft') return await skill.handleSkillDraft(ctx)
       if (route === '/type') return await family.handleType(ctx)
       if (route === '/classify-diag') return await family.handleClassifyDiag(ctx)
       if (route === '/classify') return await family.handleClassify(ctx)

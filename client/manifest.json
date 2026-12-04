@@ -72,79 +72,79 @@
       "file": "client/50-skills.js",
       "lines": [
         2285,
-        3117
+        3140
       ]
     },
     {
       "name": "55-families",
       "file": "client/55-families.js",
       "lines": [
-        3118,
-        3342
+        3141,
+        3365
       ]
     },
     {
       "name": "60-usage",
       "file": "client/60-usage.js",
       "lines": [
-        3343,
-        3541
+        3366,
+        3564
       ]
     },
     {
       "name": "65-graph-theme",
       "file": "client/65-graph-theme.js",
       "lines": [
-        3542,
-        4418
+        3565,
+        4441
       ]
     },
     {
       "name": "70-graph",
       "file": "client/70-graph.js",
       "lines": [
-        4419,
-        5728
+        4442,
+        5751
       ]
     },
     {
       "name": "75-settings",
       "file": "client/75-settings.js",
       "lines": [
-        5729,
-        6410
+        5752,
+        6433
       ]
     },
     {
       "name": "80-objects",
       "file": "client/80-objects.js",
       "lines": [
-        6411,
-        6492
+        6434,
+        6515
       ]
     },
     {
       "name": "85-nav",
       "file": "client/85-nav.js",
       "lines": [
-        6493,
-        6580
+        6516,
+        6603
       ]
     },
     {
       "name": "90-console",
       "file": "client/90-console.js",
       "lines": [
-        6581,
-        6963
+        6604,
+        6986
       ]
     },
     {
       "name": "95-entry",
       "file": "client/95-entry.js",
       "lines": [
-        6964,
-        7134
+        6987,
+        7157
       ]
     }
   ]

@@ -2439,6 +2439,29 @@ window.__ModuleLoader__.load({
       // 管理动作单独一张卡，压在详情卡上面；按钮按节点类型分组（先于详情构造，保持「管理卡在上」的源码顺序）
       const actionsCard = node === null ? null : h('div', { className: 'eng-card eng-skill-actions' },
         isSimple && current !== null ? [
+          ...(current.pendingCommit === true ? [
+            h(Button, {
+              key: 'simple-draft-confirm',
+              small: true,
+              kind: 'primary',
+              title: '确认这个自动沉淀候选：清掉待固化标记并提交目录',
+              onClick: () => act(async () => {
+                const out = await request('/skill-draft', { method: 'POST', body: { slug: current.id || pathOfCurrent, action: 'confirm' } })
+                return out.action === 'confirmed' ? '已固化技能：' + out.slug : '候选状态未变（' + out.action + '）'
+              }),
+            }, '确认固化'),
+            h(Button, {
+              key: 'simple-draft-discard',
+              small: true,
+              kind: 'danger',
+              title: '删除这个待固化候选目录；来源经验与已有技能都不受影响',
+              onClick: () => act(async () => {
+                const out = await request('/skill-draft', { method: 'POST', body: { slug: current.id || pathOfCurrent, action: 'discard' } })
+                setSelected(null)
+                return '已丢弃候选：' + out.slug
+              }),
+            }, '丢弃候选'),
+          ] : []),
           h(Button, {
             key: 'simple-register',
             small: true,

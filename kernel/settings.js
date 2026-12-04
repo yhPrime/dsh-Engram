@@ -131,6 +131,9 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 回合收尾自动记录（0.24.1 用户口径）：**默认关闭**——每轮都落一条经验是噪音，
   // 既没人回填又占库。要记就显式打开（设置页「自动记录回合」或插件行 autoRecord: true）。
   autoRecord: false,
+  // 0.51 B-08：同族连续 3 条成功 → 自动生成「待固化」技能候选（pendingCommit:true），
+  // 只写 skills/<slug>/ 不动已有技能；确认/丢弃在控制台技能页。置 false 整体回滚。
+  skillAutoDraft: true,
   // 标签进查询（0.25.0 计划书 P1）：复用既有 contextMatch，不新增排序代码。
   // - shadow：抽 queryTags 并记录（usage.shadow.tagRankApplied），不改召回；
   // - on：把自动抽出的标签并进 context，走 contextMatch 加分；

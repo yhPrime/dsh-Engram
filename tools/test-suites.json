@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "测试分层清单：current（当前契约）/ legacy（历史回归）/ excluded（不能自动运行，必写原因）。只登记，不删除；--check 以磁盘实际 *.test.mjs 为准。",
-  "updatedAt": "2026-11-21",
+  "updatedAt": "2026-12-04",
   "source": "current 初始 = 根 package.json 的 test / test:kernel / test:ui / test:tools 并集（151 个）+ 本计划/本轮新增回归；其余全部登记为 legacy。",
   "current": {
     "kernel": [
@@ -49,6 +49,7 @@
       "kernel/tests/skill-consolidate.test.mjs",
       "kernel/tests/skill-derive-b09.test.mjs",
       "kernel/tests/skill-body-b10.test.mjs",
+      "kernel/tests/skill-draft-b08.test.mjs",
       "kernel/tests/induction.test.mjs",
       "kernel/tests/induction-scale.test.mjs",
       "kernel/tests/patch-memory-spaces-footer.test.mjs",

@@ -1,14 +1,14 @@
 /**
  * exp-ui — 固化技能相关路由。
  *
- * /skills /skills/import /skill-feedback /skill-global /skill-node /skill-meta /skill-forget
+ * /skills /skills/import /skill-feedback /skill-global /skill-node /skill-meta /skill-forget /skill-draft
  * + 技能列表与导入的 builder（buildSkills / buildImportSkill / buildSkillFeedback）。
  */
 
 import { codedError } from './data-source.js'
 import { resolveEngramDataDir } from '../kernel/settings.js'
 import { importSkills } from '../kernel/import-skill.js'
-import { applySkillNodeAction, bodyHashOf, buildSkillTree, forgetSkill, registerSkillGlobally, skillRuntimeOf, unregisterSkillFromDsh, updateSkillMeta } from '../kernel/skills.js'
+import { applySkillNodeAction, bodyHashOf, buildSkillTree, confirmSkillDraft, discardSkillDraft, forgetSkill, registerSkillGlobally, skillRuntimeOf, unregisterSkillFromDsh, updateSkillMeta } from '../kernel/skills.js'
 import { json, fail, readBody, readOf, metaOf, safeSkills, skillSummaryOf, typeListOf, resetSourceCache } from './api-core.js'
 
 function treeOrderOf(node) {
@@ -197,6 +197,26 @@ export async function handleSkillMeta(ctx) {
     return json(res, 200, { ok: true, data: result })
   } catch (error) {
     return fail(res, 400, 'skill-meta-failed', error && error.message ? error.message : String(error))
+  }
+}
+
+/** 0.51 B-08：待固化候选的确认 / 丢弃（只对 pendingCommit:true 的技能生效）。 */
+export async function handleSkillDraft(ctx) {
+  const { req, res, active, method } = ctx
+  if (method !== 'POST') return fail(res, 405, 'method-not-allowed', '只用 POST')
+  const body = await readBody(req)
+  const slug = String((body && body.slug) || '').trim()
+  if (slug === '') return fail(res, 400, 'slug-required', '缺少技能 slug')
+  const action = String((body && body.action) || '').trim().toLowerCase()
+  if (!['confirm', 'discard'].includes(action)) return fail(res, 400, 'bad-action', 'action 只能是 confirm / discard')
+  if (active.mode !== 'live') return fail(res, 400, 'unsupported', '示例数据不支持候选确认/丢弃')
+  const dataDir = String((active.read && active.read().dataDir) || '').trim() || resolveEngramDataDir()
+  try {
+    const result = action === 'confirm' ? confirmSkillDraft(dataDir, slug) : discardSkillDraft(dataDir, slug)
+    resetSourceCache()
+    return json(res, 200, { ok: true, data: result })
+  } catch (error) {
+    return fail(res, 400, 'skill-draft-failed', error && error.message ? error.message : String(error))
   }
 }
 

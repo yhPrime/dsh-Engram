@@ -320,6 +320,68 @@ export function deriveSkillDraft(candidates, options = {}) {
 }
 
 /**
+ * 0.51 B-08：同族连续 3 条成功 → 自动沉淀候选（只落盘、不提交）。
+ *
+ * 与 deriveSkillDraft 的分工：那条是显式 exp_consolidate 的沉淀路径（可直接提交），
+ * 这条是 exp_record 之后的自动触发，产出 pendingCommit:true 的候选，等人在技能页确认。
+ * 因此这里只用安全的信息（来源 intent/action 短语 + 一条占位提醒），绝不自动改写已有技能。
+ *
+ * @param {object[]} rows - 同族经验（store 行），至少 3 条且全为 G>0
+ * @param {object} [options] - `{context}` 追加到技能上下文
+ * @returns {object|null} 候选草稿；条件不满足或正文不过占位词检查时返回 null
+ */
+export function buildAutoSkillDraft(rows, options = {}) {
+  const list = (Array.isArray(rows) ? rows : [])
+    .filter((row) => row !== null && typeof row === 'object' && String(row.id || '') !== '' && (Number(row.G) || 0) > 0)
+  if (list.length < 3) return null
+  const family = familyKeyOf(list[0])
+  if (family === '未分族') return null
+  const tsValueOf = (row) => {
+    const raw = row && row.ts
+    const asNumber = Number(raw)
+    if (String(raw === undefined || raw === null ? '' : raw).trim() !== '' && Number.isFinite(asNumber)) return asNumber
+    const parsed = Date.parse(String(raw === undefined || raw === null ? '' : raw))
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  const ordered = list.slice().sort((left, right) => tsValueOf(right) - tsValueOf(left))
+  const scenes = [...new Set(ordered.map((row) => skillPhrase(row.intent)).filter((text) => text !== ''))].slice(0, 5)
+  const actions = [...new Set(ordered.map((row) => skillPhrase(row.action)).filter((text) => text !== ''))].slice(0, 5)
+  if (actions.length === 0) return null
+  const sections = [
+    '## 适用场景',
+    ...(scenes.length > 0 ? scenes.map((text) => '- ' + text) : ['- （自动沉淀候选：来源未给出可复用的场景短语）']),
+    '',
+    '## 步骤',
+    ...actions.map((action) => '- ' + action),
+    '',
+    '## 坑',
+    '- 这 3 条来源都是成功记录；确认前请补一条真实反例（来自失败记录或已知风险）。',
+  ]
+  const body = sections.join('\n') + '\n'
+  if (lintSkillBody(body) !== null) return null
+  const typeCounts = new Map()
+  for (const row of ordered) {
+    const key = String(row.typeName || '')
+    if (key !== '') typeCounts.set(key, (typeCounts.get(key) || 0) + 1)
+  }
+  const typeName = [...typeCounts.entries()].sort((left, right) => right[1] - left[1])[0]?.[0] || ''
+  const label = family + '：' + actions[0]
+  const description = String(scenes[0] || family).slice(0, 120)
+  return {
+    id: slugify(label),
+    name: label.slice(0, 48),
+    description,
+    typeName,
+    context: Array.isArray(options.context) ? options.context : [],
+    triggers: [family],
+    derivedFrom: ordered.map((row) => String(row.id)).slice(0, 3),
+    templateVersion: 'b10-1',
+    pendingCommit: true,
+    body,
+  }
+}
+
+/**
  * 按技能树顶层目录分组（0.37 P1/P2 共用）。
  *
  * 组 = slug 的第一段；套件入口技能的 slug 没有斜杠（`ai-base-tools`），
@@ -459,6 +521,41 @@ function persistSkill(dataDir, dir, draft, meta, message) {
   return committed
 }
 
+/**
+ * 0.51 B-08：确认一条待固化候选——清 pendingCommit 并把候选正文/账本提交。
+ * 已确认过的返回 already（不重复写盘）；缺 derivedFrom 的返回 not-draft。
+ * @param {string} dataDir - `.exp` 目录
+ * @param {string} slug - 技能 slug
+ */
+export function confirmSkillDraft(dataDir, slug) {
+  const skill = readSkillBySlug(dataDir, slug)
+  if (skill === null) throw new Error('没有这个技能：' + slug)
+  if (skill.meta.pendingCommit !== true) return { action: 'already', slug }
+  const derivedFrom = Array.isArray(skill.meta.derivedFrom)
+    ? skill.meta.derivedFrom.filter((id) => typeof id === 'string' && id.trim() !== '')
+    : []
+  if (derivedFrom.length === 0) return { action: 'not-draft', slug }
+  const out = updateSkillMeta(dataDir, slug, {})
+  return { action: 'confirmed', slug, derivedFrom, commit: out.commit === true }
+}
+
+/**
+ * 0.51 B-08：丢弃一条待固化候选——删掉整个技能目录并提交删除。
+ * 只处理 pendingCommit:true 的候选；已确认的技能不会被误删。
+ * @param {string} dataDir - `.exp` 目录
+ * @param {string} slug - 技能 slug
+ */
+export function discardSkillDraft(dataDir, slug) {
+  const skill = readSkillBySlug(dataDir, slug)
+  if (skill === null) throw new Error('没有这个技能：' + slug)
+  if (skill.meta.pendingCommit !== true) return { action: 'not-draft', slug }
+  if (pathIsLink(skill.dir)) throw new Error('拒绝删除符号链接：' + slug)
+  fs.rmSync(skill.dir, { recursive: true, force: true })
+  const commit = commitSkills(dataDir, 'skill: ' + (skill.id || slug) + ' — 丢弃待固化候选')
+  clearSkillsHintCache(dataDir)
+  return { action: 'discarded', slug, commit: commit === true }
+}
+
 function createSkillUnlocked(dataDir, draft) {
   const id = assertSafeRelPath(draft.id || draft.slug || slugify(draft.name))
   const dir = skillDirOf(dataDir, id)
@@ -493,6 +590,19 @@ function createSkillUnlocked(dataDir, draft) {
   const message = action === 'created'
     ? `skill: ${id} — 创建（源自 ${meta.derivedFrom.length} 条经验）`
     : `skill: ${id} — 更新定义`
+  // 0.51 B-08：自动沉淀候选只落盘、不提交——确认（confirmSkillDraft）才 commit，
+  // 丢弃（discardSkillDraft）直接删目录；两条路径都不改写已有技能。
+  if (draft.pendingCommit === true && action === 'created') {
+    meta.pendingCommit = true
+    if (Array.isArray(draft.derivedFrom)) meta.derivedFrom = draft.derivedFrom.map(String).slice(0, 50)
+    writeSkill(dir, {
+      name: draft.name || id,
+      description: draft.description || '',
+      body,
+    }, meta)
+    clearSkillsHintCache(dataDir)
+    return { action, slug: id, id, dir, commit: false, pendingCommit: true }
+  }
   const committed = persistSkill(dataDir, dir, {
     name: draft.name || (existing !== null ? existing.name : id),
     description: draft.description || (existing !== null ? existing.description : ''),
