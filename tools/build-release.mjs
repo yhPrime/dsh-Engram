@@ -37,6 +37,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { checkClosure, formatReport } from './check-closure.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const DEFAULT_DEV_ROOT = path.dirname(here)
@@ -667,6 +668,14 @@ export function buildRelease(options) {
       else fs.copyFileSync(entry.from, dst)
     }
 
+    // B-13：打包闭包检查——包内相对 import 必须闭合，且 package.json#files 声明的文件必须真的进包。
+    // 0.49.0 缺 ui/platform.mjs 就是这一层没查：staging 是「本次构建真正会带上」的视图。
+    const packedRels = sources.entries.filter(function (entry) { return entry.pack !== false }).map(function (entry) { return entry.rel })
+    const closure = checkClosure({ root: stagingRoot, files: packedRels })
+    if (!closure.ok) {
+      throw new BuildError('打包闭包检查失败：' + formatReport(closure).join(' | '), 'closure')
+    }
+
     const hashes = {}
     const added = []
     const overwritten = []
@@ -711,6 +720,7 @@ export function buildRelease(options) {
       preservedUnknown: preserved.unknown,
       preservedProtected: preserved.protectedFound,
       packaging: packaging,
+      closure: closure,
       previousManifest: Boolean(previous.manifest),
       warnings: warnings,
       manifestPath: path.join(releaseRoot, MANIFEST_NAME),
@@ -775,6 +785,7 @@ function printResult(result) {
     console.log('preserved unknown files: 0')
   }
   console.log('packaging check: ' + (result.packaging.ok ? 'OK' : 'FAIL') + ' — ' + result.packaging.patterns.length + ' patterns, ' + result.packaging.missing.length + ' missing, repo-only exempt ' + result.packaging.exempt.length)
+  if (result.closure) console.log('closure check: ' + (result.closure.ok ? 'OK' : 'FAIL') + ' — ' + result.closure.files + ' files, ' + result.closure.edges + ' edges, unreachable ' + result.closure.unreachable.length)
   if (!result.packaging.ok) {
     for (const rel of result.packaging.missing) console.log('  missing from package.json#files: ' + rel)
   }

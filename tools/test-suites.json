@@ -174,7 +174,8 @@
       "tools/tests/build-release-safety.test.mjs",
       "tools/tests/refine-families.test.mjs",
       "tools/tests/run-tests.test.mjs",
-      "tools/tests/docs-contract.test.mjs"
+      "tools/tests/docs-contract.test.mjs",
+      "tools/tests/closure-check.test.mjs"
     ]
   },
   "legacy": {

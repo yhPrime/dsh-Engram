@@ -68,13 +68,14 @@
     }
   },
   "scripts": {
-    "test": "node tools/run-tests.mjs",
+    "test": "node tools/check-closure.mjs && node tools/run-tests.mjs",
     "test:kernel": "node tools/run-tests.mjs --area kernel",
     "test:ui": "node tools/run-tests.mjs --area ui",
     "test:tools": "node tools/run-tests.mjs --area tools",
     "test:legacy": "node tools/run-tests.mjs legacy",
     "test:release": "node tools/run-tests.mjs release",
     "test:check": "node tools/run-tests.mjs --check",
+    "check:closure": "node tools/check-closure.mjs",
     "test:eval": "node kernel/tests/eval-policy-046.test.mjs",
     "test:blackbox": "node tools/tests/blackbox-0209.test.mjs",
     "audit": "node kernel/tools/audit.mjs",

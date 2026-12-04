@@ -126,15 +126,18 @@ test('清单无重复登记，且每条 excluded 都写了原因', () => {
   }
 })
 
-test('package.json 已接线到 runner，不再保留超长 && 命令链', () => {
+test('package.json 已接线到 runner：test = 闭包门禁 + runner，其余单条命令', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
-  assert.equal(pkg.scripts.test, 'node tools/run-tests.mjs')
+  // B-13：npm test 先跑打包闭包检查再跑全部 current，仍只保留这一条两段命令链。
+  assert.equal(pkg.scripts.test, 'node tools/check-closure.mjs && node tools/run-tests.mjs')
+  assert.equal(pkg.scripts['check:closure'], 'node tools/check-closure.mjs')
+  assert.equal(pkg.scripts.test.split(' && ').length, 2, 'test 只允许闭包门禁 + runner 两段')
   assert.equal(pkg.scripts['test:kernel'], 'node tools/run-tests.mjs --area kernel')
   assert.equal(pkg.scripts['test:ui'], 'node tools/run-tests.mjs --area ui')
   assert.equal(pkg.scripts['test:tools'], 'node tools/run-tests.mjs --area tools')
   assert.equal(pkg.scripts['test:legacy'], 'node tools/run-tests.mjs legacy')
   assert.equal(pkg.scripts['test:release'], 'node tools/run-tests.mjs release')
-  for (const name of ['test', 'test:kernel', 'test:ui', 'test:tools', 'test:legacy', 'test:release']) {
+  for (const name of ['test:kernel', 'test:ui', 'test:tools', 'test:legacy', 'test:release']) {
     assert.ok(!pkg.scripts[name].includes(' && '), name + ' 不应再使用命令链')
   }
 })
