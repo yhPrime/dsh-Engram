@@ -5,7 +5,7 @@
 <h3 align="center">Engram（记忆痕迹）· 经验与技能引擎 + 经验库控制台，一个标准 DSH 插件</h3>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.49.0-6f5bd6">
+  <img alt="version" src="https://img.shields.io/badge/version-0.50.0-6f5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fa46a">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22-339933">
   <img alt="platform" src="https://img.shields.io/badge/DSH-plugin-4f7fc4">
@@ -50,7 +50,7 @@
 
 ```bash
 npm pack
-dsh plugin --profile <profile> add ./dsh-engram-0.49.0.tgz
+dsh plugin --profile <profile> add ./dsh-engram-0.50.0.tgz
 ```
 
 重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「经验库」，工具面 `exp_*` 与控制台 API `/exp-ui/api` 同包同入口。
@@ -261,13 +261,13 @@ dsh plugin --profile <profile> add ./dsh-engram-0.49.0.tgz
 
 - **不碰系统提示**：只在消息列表追加一条 `source.kind = "engram-passive-recall"`、`form = "inject"` 的普通消息，不改 system prompt，避免打断宿主缓存。
 - **消息长什么样**：首行「【一痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：」，随后每条「【族】场景 → 做法（成功/失败）」。
-- **三档开关** `passiveRecall`：`off` 不读库、不记账；`shadow`（默认）照算、记账、不注入，先用真实流量验证精度；`on` 真正注入，同时把每轮提示段压到 ≤200 字符，避免索引与注入双份开销。
+- **三档开关** `passiveRecall`：`off` 不读库、不记账；`on`（0.50.0 起默认）真正注入；`shadow` 照算、记账、不注入，想先用真实流量验证精度就切它，同时把每轮提示段压到 ≤200 字符，避免索引与注入双份开销。
 - **体积与条数**：最多 2 条（`passiveRecallMaxItems`）、整条 ≤600 字符（`passiveRecallMaxChars`）、相似度低于 0.20 不注入（`passiveRecallMinScore`）。
 - **只给能用的**：`superseded` / `retired` / 已过期 / 适用范围 `mismatch` 一律不进；同一会话按「意图 + 命中 id 集」去重，最小间隔 1 轮（`passiveRecallCooldownTurns`）。
 - **账本**：`usage.jsonl` 写 `event: "inject"`，记 `mode` / `sessionId` / `ids` / `scores` / `chars` / `latencyMs` / `skipped`（`repeat | low-score | weak | empty | error`），不写经验正文。
 - **出问题不拖垮会话**：读库、排序、追加消息任一步失败，只写审计，本轮回答照常进行。
 
-> 版本说明：被动召回 0.49.0 才进主线，0.48.1 及更早没有这个开关。升级后默认 `shadow`，确认账本里 `inject` 行的精度与体积没问题，再在设置 → 内核参数里切 `on`。
+> 版本说明：被动召回 0.49.0 才进主线（默认 `shadow`），0.48.1 及更早没有这个开关。0.50.0 起默认 `on`；若想先只观察精度与体积，可在设置 → 内核参数里切回 `shadow`（只记账、不注入），看完账本再切回 `on`。
 
 ---
 

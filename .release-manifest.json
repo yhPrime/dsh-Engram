@@ -3,7 +3,7 @@
   "version": "0.50.0",
   "files": {
     "LICENSE": "9c9f9a88566cc6f292ecae6ca60bd195ea57ebdc378b69ea1cfef4df224998ca",
-    "README.md": "8bf3fc07f74339092ab475b9d1baef064d96e1256a51ccbbd09bda3e738a22f0",
+    "README.md": "82b970b99c9eaa05b15cfdea22bb4fc36c550136f2c1f478b4f8f0c5421afaf9",
     "THIRD-PARTY-NOTICES.md": "85add8b15dc4ef420bd9a6183969bfe61cf07e3363d26f20f08714c3430ea2b9",
     "client.js": "df561431ff9d14aa5c40a86df02d141d3bb3f15e8d1eee12530b9e9b93b14ff8",
     "cordis.patch.yml": "d4f584278ec7329d63e4a08cdf0289a9e97b918de905a1753cf800048d249748",
@@ -62,7 +62,7 @@
     "tools/graph-perf-report.mjs": "11f260d4c34514680045789f45c0a007fcbd44a45d3bf66f30ece5442ee1df4f",
     "tools/migrate-tags-v2.mjs": "ac97665784068a102ea2cd5a203860fd48c6703524eab1933735925357d21911",
     "tools/split-actions.mjs": "9ce9827b1719313a9283a84c0fc3f4902566a3dbdb738c2288cb640475f20497",
-    "ui/API.md": "65599a073f388bf3eae386de6a95f88217f0c7018748a388c7bd07aaef01661d",
+    "ui/API.md": "38d35c0f036bc2518465cf0ece387b8260455f6d92022d4078a35023b773e75e",
     "ui/api-core.js": "3d2c09f99e56d624de324f2b1f50016b43ef9f7ef9056b238521cf78d0c5d64f",
     "ui/api-family.js": "f58d0977d1778371f3a5fe669e6e0f9c7298fc9625d168bdd57465bc0b4c0fab",
     "ui/api-graph.js": "acadff242b68ee925ca4163f3245f6192087f84c8359ff5b3cfe855ee3360e04",
