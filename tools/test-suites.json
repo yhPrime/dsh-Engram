@@ -137,7 +137,8 @@
       "kernel/tests/skill-usage-b12.test.mjs",
       "kernel/tests/plugin-degrade-b14.test.mjs",
       "kernel/tests/version-selfcheck-b17.test.mjs",
-      "kernel/tests/skill-source-b11.test.mjs"
+      "kernel/tests/skill-source-b11.test.mjs",
+      "kernel/tests/credential-approve-verify-b18.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",

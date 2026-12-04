@@ -157,7 +157,13 @@ async function main() {
   if (mode === 'store') {
     const password = String(fields.password || '')
     if (password === '') return
-    await vaultStore(target, String(fields.username || 'x-access-token'), password)
+    const stored = await vaultStore(target, String(fields.username || 'x-access-token'), password)
+    // 0.53 修复（B-18 回归）：写失败必须显式非零退出，否则 git 与插件都会以为存成功了。
+    // 只回固定文案，不回显 token；git 仍会按自己的退出码继续，插件的读回校验负责最终判定。
+    if (stored !== true) {
+      process.exitCode = 1
+      process.stderr.write('credential store failed\n')
+    }
     return
   }
   if (mode === 'erase') {
