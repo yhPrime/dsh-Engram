@@ -716,6 +716,7 @@ export function buildTools(defineTool, config = {}) {
             const receipt = buildReuseReceipt({ slug: skill.slug, entry: decision.entry, skillFile: runtime === null ? '' : runtime.skillFile })
             logUsage(dataDir, {
               tool: 'exp_recall',
+              event: 'skill-shown',
               intent,
               mode: 'skill-reuse',
               skill: skill.slug,
@@ -760,6 +761,7 @@ export function buildTools(defineTool, config = {}) {
           }
           logUsage(dataDir, {
             tool: 'exp_recall',
+            event: 'skill-shown',
             intent,
             mode: 'skill',
             skill: skill.slug,
@@ -1199,7 +1201,8 @@ export function buildTools(defineTool, config = {}) {
           return { action: 'skill-neutral', id: args.id, slug, result: 'neutral', hint: 'neutral 不改技能 confidence（没有证据说明更好或更差）。' }
         }
         const out = applySkillOutcome(dataDir, slug, args.result)
-        logUsage(dataDir, { tool: 'exp_feedback', id: args.id, result: args.result, skill: slug, confident: out.confident, commit: out.commit }, usageOptions)
+        // B-12 ②：真实回执显式标 inferred:false，与弱信号的 inferred:true 分开统计。
+        logUsage(dataDir, { tool: 'exp_feedback', id: args.id, result: args.result, skill: slug, confident: out.confident, commit: out.commit, inferred: false }, usageOptions)
         return {
           action: 'skill-feedback',
           id: args.id,
@@ -1207,6 +1210,7 @@ export function buildTools(defineTool, config = {}) {
           result: args.result,
           confident: out.confident,
           commit: out.commit === true,
+          inferred: false,
           hint: args.result === 'hurt'
             ? 'hurt 会拉低 helped 比例：跌出阈值后召回不再只返回技能，具体经验重新可见。'
             : 'helped 累积到 ≥3 次且比例 ≥0.8 后，该技能才会被高确定召回。',

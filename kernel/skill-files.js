@@ -118,7 +118,7 @@ export function defaultMeta(id) {
     notes: [],
     context: [],
     triggers: [],
-    confidence: { uses: 0, helped: 0, hurt: 0, lastUsedAt: null },
+    confidence: { uses: 0, helped: 0, hurt: 0, inferredUses: 0, lastUsedAt: null },
     revisions: 0,
     obstacles: {},
     resolved: [],
@@ -144,7 +144,7 @@ export function defaultMeta(id) {
 
 function normalizeMeta(raw, id) {
   const meta = { ...defaultMeta(id), ...(raw && typeof raw === 'object' ? raw : {}) }
-  meta.confidence = { uses: 0, helped: 0, hurt: 0, lastUsedAt: null, ...(raw && raw.confidence) }
+  meta.confidence = { uses: 0, helped: 0, hurt: 0, inferredUses: 0, lastUsedAt: null, ...(raw && raw.confidence) }
   meta.obstacles = raw && raw.obstacles && typeof raw.obstacles === 'object' ? raw.obstacles : {}
   meta.resolved = Array.isArray(raw && raw.resolved) ? raw.resolved.slice(-RESOLVED_LIMIT) : []
   meta.derivedFrom = Array.isArray(raw && raw.derivedFrom) ? raw.derivedFrom : []

@@ -24,6 +24,7 @@ export const SETTINGS_SPEC = {
     { key: 'recallLimitDefault', label: '召回默认条数', type: 'number', hint: '默认 3', tip: 'exp_recall 不传 limit 时返回几条候选。显式传 limit 时按传的来（上限 8）。' },
     { key: 'autoRecord', label: '自动记录回合', type: 'boolean', default: false, hint: '默认关', tip: '默认关闭。打开后每个回合收尾时，把这一轮的交付动作自动记成一条经验（note 里带工具序列与产物）；每轮都记会攒下大量没人回看的行。纯问答、寒暄、以及本回合已经手动 exp_record 的不会重复记；关着就完全依赖模型手动记录。' },
     { key: 'skillAutoDraft', label: '自动沉淀候选', type: 'boolean', default: true, hint: '默认开', tip: '打开后，exp_record 写入同族连续 3 条成功经验、且没有对应技能时，自动在 skills/ 下生成一条「待固化」候选（pendingCommit:true），并在技能页显示确认/丢弃按钮；确认前不提交、不参与召回，也不会改写已有技能。置 false 即整体回滚。' },
+    { key: 'skillUsageInference', label: '推断技能使用', type: 'boolean', default: true, hint: '默认开', tip: '打开后，回合成功（自动判为 success）且本会话上下文里有技能时，给这些技能各记一次「推断使用」（inferredUses），只进统计、与真实回执分开，不改 uses/helped/hurt；真实使用仍靠 exp_feedback 回填。置 false 即回滚。' },
     // 0.49.0 被动召回：模型不主动 exp_recall 时，也能在每轮开头看到 1–2 条相关经验。
     { key: 'passiveRecall', label: '被动召回', type: 'enum', values: ['off', 'shadow', 'on'], labels: { off: '关', shadow: '影子（只记账，不注入）', on: '生效（注入提醒）' }, hint: '默认 on', tip: 'on：真正把 1–2 条经验作为一条用户消息插到本轮输入前；shadow：每轮照常检索并写 usage 判据，但不改消息（想先验证准确率时用）；off：完全不读库。' },
     { key: 'passiveRecallMaxItems', label: '被动召回条数', type: 'number', group: '被动召回', hint: '默认 2，范围 1–5', tip: '每轮最多注入几条经验；默认 2。条数越多越容易混进无关经验，先别调高。' },

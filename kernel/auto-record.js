@@ -24,6 +24,8 @@ import { readSessionEvents, sessionCwd, userMessagesAfterTurn, userMessagesOfSes
 import { resolveEngramDataDir } from './settings.js'
 import { ensureTagOverrides, extractQueryTags, facetOf } from './tag-registry.js'
 import { specificFamilyOf } from './family-name.js'
+import { recordInferredSkillUses, skillSessionOf } from './skills.js'
+import { logUsage } from './store.js'
 
 /** 这些工具不构成「做完的活」：只读、记忆自身、流程控制。 */
 const NON_DELIVER_TOOLS = new Set([
@@ -437,6 +439,31 @@ export function intentOfTurn(events, turn) {
 }
 
 /**
+ * 0.51 B-12 ③：弱信号。回合成功且本会话已进上下文的技能 → 各记一次「推断使用」。
+ *
+ * 与真实回执分开统计：只加 confidence.inferredUses + usage(inferred:true)，绝不动 uses/helped/hurt
+ * （uses === helped + hurt 是硬不变量）。失败 / 部分成败不推断，宁缺毋滥。
+ * 导出给测试直接驱动（不依赖真实会话文件）。回滚位：config.skillUsageInference === false。
+ */
+export function inferSkillUsesOnSuccess(options = {}) {
+  const config = options.config !== null && typeof options.config === 'object' ? options.config : {}
+  const audit = typeof options.audit === 'function' ? options.audit : () => {}
+  const dataDir = String(options.dataDir || '')
+  const sessionId = String(options.sessionId || '')
+  const turn = Number(options.turn)
+  if (config.skillUsageInference === false) return null
+  if (options.outcome !== 'success') return null
+  if (dataDir === '' || sessionId === '') return null
+  const state = skillSessionOf(sessionId)
+  const slugs = state === null ? [] : [...state.skills.keys()].slice(0, 5)
+  if (slugs.length === 0) return null
+  const inferred = recordInferredSkillUses(dataDir, slugs, { turn })
+  if (inferred.recorded === 0) return null
+  logUsage(dataDir, { tool: 'skill-usage', event: 'used', inferred: true, session: sessionId, turn, skills: inferred.slugs, commit: inferred.commit === true })
+  audit(`skill-inferred: turn ${turn} session ${sessionId} (${inferred.slugs.length})`)
+  return { slugs: inferred.slugs, commit: inferred.commit === true }
+}
+/**
  * 钩子本体：在 plugin.apply 里注册到 `tools/result` 与 `agent/turn-stopping`。
  * @param {{config: object, record: object, audit: (config: object, line: string) => void}} deps
  */
@@ -514,6 +541,12 @@ export function createAutoRecorder({ config, record, object = null, audit }) {
       if (args === null) return
       const exec = { agent: { id: sessionId, session: { header: { cwd: args.cwd } } } }
       await record.execute(args, exec)
+      // 0.51 B-12 ③：弱信号（见 inferSkillUsesOnSuccess 注释）。
+      try {
+        inferSkillUsesOnSuccess({ config, dataDir: dataDirOf(), sessionId, turn, outcome: args.outcome, audit: (line) => audit(config, line) })
+      } catch (error) {
+        audit(config, `skill-inferred failed: ${error && error.message ? error.message : String(error)}`)
+      }
       audit(config, `auto-record: turn ${turn} session ${sessionId} (${args.action.slice(0, 120)})`)
     } catch (error) {
       audit(config, `auto-record failed: ${error && error.message ? error.message : String(error)}`)

@@ -134,6 +134,9 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 0.51 B-08：同族连续 3 条成功 → 自动生成「待固化」技能候选（pendingCommit:true），
   // 只写 skills/<slug>/ 不动已有技能；确认/丢弃在控制台技能页。置 false 整体回滚。
   skillAutoDraft: true,
+  // 0.51 B-12：回合 success 且有技能在上下文 → 记一次「推断使用」（confidence.inferredUses），
+  // 只做统计、不改 uses（uses === helped + hurt 是硬不变量）。置 false 即整体回滚推断。
+  skillUsageInference: true,
   // 标签进查询（0.25.0 计划书 P1）：复用既有 contextMatch，不新增排序代码。
   // - shadow：抽 queryTags 并记录（usage.shadow.tagRankApplied），不改召回；
   // - on：把自动抽出的标签并进 context，走 contextMatch 加分；

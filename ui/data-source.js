@@ -683,6 +683,7 @@ export function skillRowOf(input = {}) {
     order: Math.max(0, Math.min(100, Math.trunc(Number(input.order) || 0))),
     files: Array.isArray(input.files) ? input.files.map(String) : [],
     uses: Math.max(0, Math.trunc(Number(input.uses) || 0)),
+    inferredUses: Math.max(0, Math.trunc(Number(input.inferredUses) || 0)),
     helped,
     hurt,
     attempts: state.attempts,

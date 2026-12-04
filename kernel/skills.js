@@ -1031,6 +1031,48 @@ function applySkillOutcomeUnlocked(dataDir, slug, result, options = {}) {
   const warning = skillWarningFor(skill, options.intent)
   return { action: 'feedback', slug, result, confident: highConfidence(skill.meta), commit: committed, ...(warning ? { warning } : {}) }
 }
+/**
+ * 弱信号：回合 success 且有技能在上下文 → 记一次「推断使用」（0.51 B-12）。
+ *
+ * 只累加 `confidence.inferredUses`（与真实回执 helped/hurt **分开统计**），绝不改 uses——
+ * `uses === helped + hurt` 是技能账本的硬不变量（validateSkill 会校验）。只合并 confidence
+ * 两个键、其余账本字段原样保留；一次调用只提交一次 git，避免每轮写盘把仓库刷满。
+ */
+export function recordInferredSkillUses(dataDir, slugs, options = {}) {
+  void options
+  const list = Array.isArray(slugs)
+    ? [...new Set(slugs.map((slug) => String(slug || '').trim()).filter((slug) => slug !== ''))]
+    : []
+  if (list.length === 0) return { slugs: [], commit: false, recorded: 0 }
+  const now = new Date().toISOString()
+  const recorded = []
+  for (const slug of list) {
+    let skill = null
+    try {
+      skill = readSkillBySlug(dataDir, slug)
+    } catch {
+      skill = null
+    }
+    if (skill === null) continue
+    const metaPath = path.join(skill.dir, META_FILENAME)
+    const raw = readJsonFile(metaPath)
+    if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) continue
+    const confidence = raw.confidence !== null && typeof raw.confidence === 'object' ? { ...raw.confidence } : {}
+    confidence.inferredUses = (Number(confidence.inferredUses) || 0) + 1
+    confidence.lastInferredAt = now
+    writeJsonFile(metaPath, { ...raw, confidence })
+    recorded.push(slug)
+  }
+  if (recorded.length === 0) return { slugs: [], commit: false, recorded: 0 }
+  let commit = false
+  try {
+    commit = commitSkills(dataDir, 'skill: 推断使用 ' + recorded.length + ' 个技能') === true
+  } catch {
+    commit = false
+  }
+  clearSkillsHintCache(dataDir)
+  return { slugs: recorded, commit, recorded: recorded.length }
+}
 
 /** 用后结果（带锁）。 */
 export function applySkillOutcome(dataDir, slug, result, options = {}) {
@@ -1658,6 +1700,17 @@ export function createSkillCatalogHook(options = {}) {
         update: history.published === true,
       })
       if (Number.isSafeInteger(session && session.seq)) state.lastCatalogSeq = session.seq
+      // 0.51 B-12 ①：目录真发出去才算「技能进上下文」，由宿主侧记账（skills.js 不引 store，避免环）。
+      if (typeof options.onShown === 'function') {
+        try {
+          const slugs = snapshot.entries
+            .map((entry) => String(entry.name || '').replace(/^engram:/, ''))
+            .filter((slug) => slug !== '')
+          options.onShown({ dataDir, sessionId, entries: snapshot.entries, slugs })
+        } catch {
+          // 记账失败不影响目录发布。
+        }
+      }
       return {
         ...decision,
         messages: existingIndex >= 0

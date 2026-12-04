@@ -10,7 +10,7 @@ import path from 'node:path'
 
 import { createTools } from './engine.js'
 import { createAutoRecorder } from './auto-record.js'
-import { ensureDefaultTypes, renderHint } from './store.js'
+import { ensureDefaultTypes, logUsage, renderHint } from './store.js'
 import { ENGINE_CONFIG_DEFAULTS, readSavedEngineConfig, resolveEngramDataDir } from './settings.js'
 import { createSkillCatalogHook } from './skills.js'
 import { createPassiveRecallHook, normalizePassiveMode } from './passive-recall.js'
@@ -77,6 +77,21 @@ export async function apply(ctx, rawConfig = {}) {
     config,
     dataDirOf: () => resolveEngramDataDir(config),
     audit: (line) => audit(config, line),
+    // 0.51 B-12 ①：目录发布 = 技能进上下文，记一条 usage（event:'skill-shown'）。
+    onShown: (info) => {
+      try {
+        if (info === null || info === undefined || info.dataDir === '') return
+        logUsage(info.dataDir, {
+          tool: 'skill-catalog',
+          event: 'skill-shown',
+          ...(info.sessionId === '' ? {} : { session: info.sessionId }),
+          skills: info.slugs.slice(0, 5),
+          size: info.slugs.length,
+        })
+      } catch {
+        // 记账失败不影响目录发布。
+      }
+    },
   })
   audit(config, `apply: skill catalog ${catalogHook.disabled ? 'disabled (skillCatalog=false)' : 'enabled'}`)
   // 被动召回（0.49.0）：pre-step 自动带 1–2 条相关经验；默认 shadow（只记账不注入）。

@@ -450,7 +450,7 @@
                     itemKind === 'skill' && row !== null ? h(LifecycleBadge, { state: lifecycleStateOf(row) }) : null,
                     itemKind === 'skill' && row !== null ? h(VolatilityBadge, { volatility: row.volatility }) : null,
                     itemKind === 'skill'
-                      ? h('span', { className: 'eng-muted' }, `uses ${row !== null ? row.uses || 0 : 0} · helped ${row !== null ? row.helped || 0 : 0} · hurt ${row !== null ? row.hurt || 0 : 0}`)
+                      ? h('span', { className: 'eng-muted' }, `uses ${row !== null ? row.uses || 0 : 0} · helped ${row !== null ? row.helped || 0 : 0} · hurt ${row !== null ? row.hurt || 0 : 0}${row !== null && Number(row.inferredUses || 0) > 0 ? ` · 推断 ${row.inferredUses}` : ''}`)
                       : h('span', { className: 'eng-muted' }, `已注册 ${itemRegistered}/${itemCount}`),
                     row !== null && row.globalRegistered ? h(Badge, { tone: 'brand' }, '全局') : null,
                     row !== null && row.source === 'draft'
