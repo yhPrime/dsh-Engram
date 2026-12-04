@@ -1,6 +1,6 @@
 {
   "name": "dsh-engram",
-  "version": "0.52.0",
+  "version": "0.53.0",
   "description": "Engram（记忆痕迹）：经验与技能引擎 + 经验库控制台，一个标准 DSH 插件。",
   "type": "module",
   "main": "./index.js",
@@ -31,6 +31,7 @@
     "cordis.patch.yml",
     "icon.svg",
     "kernel/*.js",
+    "kernel/*.mjs",
     "kernel/LICENSE",
     "kernel/THIRD-PARTY-NOTICES.md",
     "client.js",

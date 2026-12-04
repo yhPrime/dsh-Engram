@@ -27,6 +27,7 @@
     "kernel/tests/auto-record-outcome.test.mjs",
     "kernel/tests/git-credential-b15.test.mjs",
     "kernel/tests/retention-b16.test.mjs",
+    "kernel/tests/credential-helper-b18.test.mjs",
       "kernel/tests/auto-record-store.test.mjs",
       "kernel/tests/auto-record-edge.test.mjs",
       "kernel/tests/auto-record-gates-b06.test.mjs",

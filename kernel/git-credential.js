@@ -10,10 +10,14 @@
  * 本模块只处理「怎么拿/怎么存」，不碰 settings 文件本身；迁移与状态展示在 settings.js。
  */
 import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 export const CREDENTIAL_TIMEOUT_MS = 8000
 export const DPAPI_TIMEOUT_MS = 15000
 export const DEFAULT_HOST_URL = 'https://github.com'
+/** 随包分发的 helper（0.53）：用绝对路径调用，不依赖全局 git 配置。 */
+export const BUNDLED_HELPER_FILE = fileURLToPath(new URL('./credential-helper.mjs', import.meta.url))
+const PROBE_TARGET = { protocol: 'https', host: 'engram-probe.invalid' }
 
 const SEAL_SCRIPT = '$h=[Console]::In.ReadToEnd(); $b=ConvertTo-SecureString -String $h -AsPlainText -Force | ConvertFrom-SecureString; Write-Output $b'
 const UNSEAL_SCRIPT = '$h=[Console]::In.ReadToEnd(); $s=ConvertTo-SecureString $h; Write-Output ([Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)))'
@@ -106,7 +110,7 @@ export async function fillCredential(repoUrl, options = {}) {
   if (target === null) return null
   const result = await runCommand(
     options.gitCommand || 'git',
-    ['credential', 'fill'],
+    [...helperArgs(options), 'credential', 'fill'],
     credentialLines(target),
     Number(options.timeoutMs) || CREDENTIAL_TIMEOUT_MS,
   )
@@ -125,7 +129,7 @@ export async function approveCredential(repoUrl, token, options = {}) {
   if (target === null) return { ok: false, reason: '只有 https 远端能交给系统凭据管理器' }
   const result = await runCommand(
     options.gitCommand || 'git',
-    ['credential', 'approve'],
+    [...helperArgs(options), 'credential', 'approve'],
     credentialLines(target, { username: options.username || 'x-access-token', password: value }),
     Number(options.timeoutMs) || CREDENTIAL_TIMEOUT_MS,
   )
@@ -165,6 +169,54 @@ export async function unsealToken(sealed, options = {}) {
   )
   if (result.code !== 0) return ''
   return result.stdout.trim()
+}
+
+function quoteArg(value) {
+  return `"${String(value).replace(/"/gu, '\\"')}"`
+}
+
+/** git 的 `!` helper 语法：交给 shell 执行，路径有空格/中文都能过。 */
+export function bundledHelperSpec(nodeCommand = process.execPath, helperFile = BUNDLED_HELPER_FILE) {
+  return `!${quoteArg(nodeCommand)} ${quoteArg(helperFile)}`
+}
+
+function helperArgs(options = {}) {
+  const spec = String(options.helperSpec || '').trim()
+  return spec === '' ? [] : ['-c', `credential.helper=${spec}`]
+}
+
+/** wincred 是否真的能跑：没这个子命令时 git 会报 is not a git command。 */
+export async function wincredAvailable(options = {}) {
+  const result = await runCommand(
+    options.gitCommand || 'git',
+    ['-c', 'credential.helper=wincred', 'credential', 'fill'],
+    credentialLines(PROBE_TARGET),
+    Number(options.probeTimeoutMs) || 5000,
+  )
+  if (/is not a git command|not found|unknown/iu.test(result.stderr)) return false
+  // 有 wincred 时 fill 只会因为「库里没有这条」而失败（exit 128 + could not read Username）。
+  return result.code === 0 || /could not read (Username|Password)|no credentials/iu.test(result.stderr)
+}
+
+let cachedHelper = null
+
+/**
+ * 0.53：插件优先用系统 wincred（零体积、系统库），否则用随包 helper。
+ * 两者都把凭据放进 Windows 凭据管理器，差别只在谁去写。
+ */
+export async function availableCredentialHelper(options = {}) {
+  if (options.fresh !== true && cachedHelper !== null) return cachedHelper
+  const probe = typeof options.wincred === 'function' ? options.wincred : wincredAvailable
+  const found = (await probe(options)) === true
+    ? { kind: 'system', spec: 'wincred' }
+    : { kind: 'bundled', spec: bundledHelperSpec(options.nodeCommand, options.helperFile) }
+  if (options.fresh !== true) cachedHelper = found
+  return found
+}
+
+/** 测试用：清掉 helper 探测缓存。 */
+export function resetCredentialHelperCache() {
+  cachedHelper = null
 }
 
 /**

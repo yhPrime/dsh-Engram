@@ -6,7 +6,7 @@
  */
 import fs from 'node:fs'
 
-import { approveCredential, credentialHelperOf, maskToken, sealToken } from './git-credential.js'
+import { approveCredential, availableCredentialHelper, maskToken, sealToken } from './git-credential.js'
 import { readGitConfig, readSettings, settingsFile, writeGitConfig } from './settings.js'
 
 /**
@@ -42,7 +42,7 @@ export function gitCredentialStatus(env = process.env) {
     label: '系统凭据管理器（git credential）',
     masked: '',
     hasLogin,
-    hint: '插件不保存 token：推送前向系统凭据管理器要（Windows 走 GCM），settings.json 里不出现明文。',
+    hint: '插件不保存 token：写在 Windows 凭据管理器里（系统 wincred 或插件自带 helper 写入），settings.json 里不出现明文。',
   }
 }
 
@@ -76,11 +76,21 @@ export async function migratePlaintextToken(env = process.env, options = {}) {
     // 备份失败不阻断迁移：明文留在 settings.json 里更糟。
   }
   const repoUrl = String(git.repoUrl || '').trim() || 'https://github.com'
-  const helper = typeof options.helper === 'function' ? options.helper : credentialHelperOf
-  const helperName = String((await helper(options)) || '').trim()
+  // 0.53：系统 wincred 优先 → 随包 helper；两条路都把凭据写进 Windows 凭据管理器。
+  let helperName = ''
+  let helperSpec = ''
+  if (typeof options.helper === 'function') {
+    helperName = String((await options.helper(options)) || '').trim()
+  } else {
+    const resolveHelper = typeof options.availableHelper === 'function' ? options.availableHelper : availableCredentialHelper
+    const found = (await resolveHelper(options)) || { kind: 'none', spec: '' }
+    helperName = found.kind === 'none' ? '' : String(found.kind)
+    helperSpec = String(found.spec || '')
+  }
+
   const approve = typeof options.approve === 'function' ? options.approve : approveCredential
   // 没配 helper 时 git credential approve 会静默成功但什么都没存，所以先看 helper 在不在。
-  const stored = helperName === '' ? { ok: false } : await approve(repoUrl, token, options)
+  const stored = helperName === '' ? { ok: false } : await approve(repoUrl, token, { ...options, helperSpec })
   if (stored !== null && stored !== undefined && stored.ok === true) {
     writeGitConfig({ token: '', tokenEnc: '' }, env)
     return { migrated: true, storage: 'system', backup }
