@@ -35,6 +35,7 @@
     "kernel/THIRD-PARTY-NOTICES.md",
     "client.js",
     "ui/shell.js",
+    "ui/constants.js",
     "ui/api-core.js",
     "ui/api-family.js",
     "ui/api-skill.js",

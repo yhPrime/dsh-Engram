@@ -17,7 +17,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import * as kernel from './kernel/plugin.js'
-import { API_PREFIX, createApi } from './ui/shell.js'
 import { readGitConfig, resolveEngramDataDir } from './kernel/settings.js'
 import { gitPush } from './kernel/git-sync.js'
 
@@ -37,8 +36,9 @@ function audit(config, line) {
 }
 
 /** 在已声明 webServer 的上下文里注册控制台 API。 */
-function mountConsole(webCtx, config) {
+function mountConsole(webCtx, config, shell) {
   try {
+    const { API_PREFIX, createApi } = shell
     // 「添加技能」的分类/标签/排序要开一个临时模型会话。
     // llm 与 agentDefaultModel 都不在 inject 里（缺了也不能拖垮插件），
     // 所以只经 ctx.get 取、取不到就退回本地归类，读取本身也包一层兜底。
@@ -87,10 +87,19 @@ function mountConsole(webCtx, config) {
 
 export async function apply(ctx, rawConfig = {}) {
   await kernel.apply(ctx, rawConfig)
+  // 控制台半按需加载（0.52 B-14）：UI 缺一个文件不再拖垮插件激活。
+  // 旧版顶层 `import { API_PREFIX, createApi } from './ui/shell.js'`，
+  // 0.49.0 缺 ui/platform.mjs 时整包 import 直接失败，插件显示「未运行」。
+  let shell = null
+  try {
+    shell = await import('./ui/shell.js')
+  } catch (error) {
+    audit(rawConfig, `apply: console api unavailable (UI 缺件，工具面不受影响): ${error && error.message ? error.message : String(error)}`)
+  }
   // 只能用 ctx.inject 拿到带 webServer 声明的上下文；没有该服务的宿主永不触发。
-  if (ctx && typeof ctx.inject === 'function') {
+  if (shell !== null && ctx && typeof ctx.inject === 'function') {
     try {
-      ctx.inject(['webServer'], (webCtx) => mountConsole(webCtx, rawConfig))
+      ctx.inject(['webServer'], (webCtx) => mountConsole(webCtx, rawConfig, shell))
     } catch (error) {
       audit(rawConfig, `apply: webServer inject failed: ${error && error.message ? error.message : String(error)}`)
     }

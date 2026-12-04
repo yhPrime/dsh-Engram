@@ -14,11 +14,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { readUiConfig } from '../kernel/settings.js'
 import { galleryHtml } from './icons-gallery.js'
+import { API_PREFIX, APP_NAME } from './constants.js'
 
-/** 客户端调用前缀（与 client.js 拼的 URL 一致）。 */
-export const API_PREFIX = '/exp-ui/api'
-/** 外显名；与真实经验库（exp-lib）区分开。 */
-export const APP_NAME = '经验库'
+// 两个常量单独放 constants.js（0.52 B-14）：包入口 index.js 在 UI 半缺件时仍要能加载，
+// 不能为了两个字符串把整个 api-core/shell 依赖链静态拉进来。
+export { API_PREFIX, APP_NAME }
 
 const DEFAULT_LIMIT = 100
 const MAX_LIMIT = 300
