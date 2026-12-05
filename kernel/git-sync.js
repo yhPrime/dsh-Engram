@@ -9,7 +9,7 @@
  */
 import { execFile } from 'node:child_process'
 
-import { resolveToken } from './git-credential.js'
+import { ephemeralCredentialArgs, resolveToken } from './git-credential.js'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -57,7 +57,7 @@ export function resolveGitConfig(config = {}) {
 }
 
 /**
- * 0.52 B-15：动作前补 token——显式传的 > 系统凭据管理器 > DPAPI 密文。
+ * 0.55：动作前补 token——显式传的 > DPAPI 密文（不再问系统凭据管理器）。
  * 在内存里用，不写回配置；拿不到就按匿名推送走（失败信息照常打码）。
  */
 async function withResolvedToken(resolved, repoUrl, config = {}) {
@@ -100,11 +100,17 @@ function tail(text, max = 400) {
   return raw.length <= max ? raw : raw.slice(raw.length - max)
 }
 
-/** https 推送时用 extraHeader 带 token（不落 argv 的 URL 里，也不进 remote url）。 */
-function tokenArgs(repoUrl, token) {
-  if (token === '' || !/^https?:\/\//iu.test(repoUrl)) return []
-  const basic = Buffer.from(`x-access-token:${token}`, 'utf8').toString('base64')
-  return ['-c', `http.extraHeader=AUTHORIZATION: basic ${basic}`]
+/**
+ * 0.55（照 dsh-mnemon）：每次网络操作注入一次性凭据 store，调用完即删。
+ * 先清空 credential.helper 链，避免 git 落到 GCM 弹「Select an account」。
+ */
+async function runGitWithCredential(args, options, repoUrl, token) {
+  const prepared = ephemeralCredentialArgs(repoUrl, token)
+  try {
+    return await runGit([...prepared.args, ...args], options)
+  } finally {
+    prepared.cleanup()
+  }
 }
 
 /** 从远端取回最新引用（只读：fetch --prune，不改工作区、不改本地分支）。 */
@@ -116,7 +122,7 @@ async function fetchOrigin(dataDir, resolved, timeoutMs) {
   } catch (error) {
     return { code: 1, stdout: '', stderr: error && error.message ? error.message : '分支名不合法' }
   }
-  return runGit([...tokenArgs(resolved.repoUrl, resolved.token), 'fetch', '--prune', 'origin', branch], {
+  return runGitWithCredential(['fetch', '--prune', 'origin', branch], {
     cwd: dataDir,
     timeout: timeoutMs || 20000,
   })
@@ -284,7 +290,7 @@ export async function gitPush(dataDir, config = {}, options = {}) {
   if (repoUrl === '') return { ok: false, action: 'push', committed, pushed: false, reason: '没有配置远端仓库（设置里填 repoUrl 或先初始化）' }
   await withResolvedToken(resolved, repoUrl, config)
   // 先把远端分支同步到 origin/<branch>，才判断得清「会不会覆盖别人」。
-  await runGit([...tokenArgs(repoUrl, resolved.token), 'fetch', '--quiet', 'origin', `${branch}:refs/remotes/origin/${branch}`], { cwd: dataDir })
+  await runGitWithCredential(['fetch', '--quiet', 'origin', `${branch}:refs/remotes/origin/${branch}`], { cwd: dataDir }, repoUrl, resolved.token)
   const remoteHead = await runGit(['rev-parse', 'origin/' + branch], { cwd: dataDir })
   const remoteSha = remoteHead.code === 0 ? remoteHead.stdout.trim() : ''
   const ancestor = remoteSha === '' ? null : await runGit(['merge-base', '--is-ancestor', remoteSha, 'HEAD'], { cwd: dataDir })
@@ -318,10 +324,10 @@ export async function gitPush(dataDir, config = {}, options = {}) {
   }
   // 推 HEAD，不推「本地同名分支」：本地分支可能叫 master、配置里的目标分支叫 main
   // （新建仓库默认 main），直接 `push origin main` 会报 src refspec does not match any。
-  const pushArgs = [...tokenArgs(repoUrl, resolved.token), 'push', '-u']
+  const pushArgs = ['push', '-u']
   if (behindRemote) pushArgs.push('--force')
   pushArgs.push('origin', `HEAD:refs/heads/${targetBranch}`)
-  const push = await runGit(pushArgs, { cwd: dataDir })
+  const push = await runGitWithCredential(pushArgs, { cwd: dataDir }, repoUrl, resolved.token)
   if (push.code !== 0) {
     return { ok: false, action: 'push', committed, pushed: false, reason: mask(tail(push.stderr || push.stdout), resolved.token) }
   }
@@ -356,7 +362,7 @@ export async function gitPull(dataDir, config = {}) {
   if (repoUrl === '') return { ok: false, action: 'pull', reason: '没有配置远端仓库' }
   await withResolvedToken(resolved, repoUrl, config)
   // 显式写目标 ref：只写 fetch origin <branch> 时不一定更新 origin/<branch>，后面 merge 就会找不到
-  const fetch = await runGit([...tokenArgs(repoUrl, resolved.token), 'fetch', '--quiet', 'origin', `${branch}:refs/remotes/origin/${branch}`], { cwd: dataDir })
+  const fetch = await runGitWithCredential(['fetch', '--quiet', 'origin', `${branch}:refs/remotes/origin/${branch}`], { cwd: dataDir }, repoUrl, resolved.token)
   if (fetch.code !== 0) return { ok: false, action: 'pull', reason: mask(tail(fetch.stderr || fetch.stdout), resolved.token) }
   const merge = await runGit(['merge', '--ff-only', '--quiet', `origin/${branch}`], { cwd: dataDir })
   if (merge.code !== 0) return { ok: false, action: 'pull', reason: `需要手动合并（本地有独立提交）：${mask(tail(merge.stderr || merge.stdout), resolved.token)}` }

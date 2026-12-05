@@ -6387,7 +6387,7 @@ window.__ModuleLoader__.load({
                   h(Button, { small: true, onClick: async () => { try { await navigator.clipboard.writeText(device.userCode || ''); setGhNotice('设备码已复制') } catch { setGhNotice('浏览器不让复制，请手动选中设备码') } } }, '复制设备码'),
                   h(Button, { kind: 'primary', small: true, disabled: ghBusy, onClick: deviceCheckNow }, '我已授权，立即检查')))
               : device.status === 'authorized'
-                ? '登录成功，令牌已保存（存放位置见下方「凭据」）'
+                ? '登录成功，令牌已在本机加密保存（见下方「凭据」）'
                 : `登录未完成：${device.status === 'expired' ? '设备码过期' : '授权被拒绝'}`),
           (() => {
             const gitAuth = settings.data && settings.data.gitAuth ? settings.data.gitAuth : null

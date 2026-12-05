@@ -147,14 +147,15 @@ export async function apply(ctx, rawConfig = {}) {
   if (versions.hostMatch === false) {
     audit(config, `apply: host dependency declares ${versions.host}, installed ${versions.installed}`)
   }
-  // 0.52 B-15：升级后首次启动就把存量明文 / DPAPI 密文迁到系统凭据管理器；没有凭据零成本跳过。
+  // 0.55：明文先封成 DPAPI 密文；旧版存在系统凭据管理器里的 token 一次性搬过来（显式 helper，不经过 GCM）。
   try {
-    const legacyGit = readSettings().git
-    if (legacyGit && (legacyGit.token || legacyGit.tokenEnc)) {
-      const gitAuth = await optionalModule('./git-auth.js', config, 'credential migration')
-      if (gitAuth && typeof gitAuth.migratePlaintextToken === 'function') {
-        const migration = await gitAuth.migratePlaintextToken()
-        audit(config, `apply: credential migration ${migration.migrated === true ? migration.storage : 'noop'}${migration.reason ? ` (${migration.reason})` : ''}`)
+    const gitAuth = await optionalModule('./git-auth.js', config, 'credential adoption')
+    if (gitAuth && typeof gitAuth.migratePlaintextToken === 'function') {
+      const migration = await gitAuth.migratePlaintextToken()
+      audit(config, `apply: credential migration ${migration.migrated === true ? migration.storage : 'noop'}${migration.reason ? ` (${migration.reason})` : ''}`)
+      if (migration.migrated !== true && typeof gitAuth.adoptSystemToken === 'function') {
+        const adopted = await gitAuth.adoptSystemToken()
+        if (adopted.adopted === true) audit(config, 'apply: credential adopted from system store')
       }
     }
   } catch (error) {

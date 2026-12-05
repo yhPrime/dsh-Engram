@@ -396,7 +396,7 @@
 `{ source, dataDir, file, exists, bytes, updatedAt, storage?, currentRoot, version, config, ui, git, runtime, spec }`。
 
 - `config` / `ui` / `git`：已保存的覆盖值（没存过的键不出现，界面显示默认）。`git` 不含 `token` / `tokenEnc`，凭据状态另见 `gitAuth`。
-- `gitAuth`：`{ storage, label, masked, hasLogin, hint }`，`storage` 取 `plaintext` / `encrypted` / `system`。
+- `gitAuth`：`{ storage, label, masked, hasLogin, hint }`，`storage` 取 `plaintext` / `encrypted` / `none`（0.55 起不再有系统凭据库档位）。
 - `runtime`：`{ currentModel, currentTool, currentEnvironment, models, tools, environment, versions, toolNames, toolCount, passiveMode, bootMs, missing }`。前六项是 `appliesTo` 的判定环境；`versions` 为 `{ running, installed, host, consistent, hostMatch }`；`toolNames` / `toolCount` 是本次启动注册的工具，`missing` 是启动时降级的可选模块。
 - `spec`：三组设置项字段说明 `{ config[], ui[], git[] }`，每项 `{ key, label, type, values?, labels?, hint?, tip?, default?, group? }`。
 
@@ -625,7 +625,7 @@ Git 备份状态：
 - `currentRoot`：切换存储位置并迁移数据；失败 → 409 `root-move-failed`。
 - `config` / `ui` / `git`：按 `spec` 声明过的键写入；`null` 或空串等于「恢复默认」（删键），未声明的键不落盘、不误删。
 - 保存后下一次请求即生效（无需重启）；成功返回 `{ action: "saved" }`。
-- 保存时若设置文件里还有明文 GitHub token（`git.token`），会先留 `settings.json.bak`，再迁到系统凭据管理器（不可用时 DPAPI 密文）；两者都不可用时删掉明文并在回执里带 `credential` 说明需重新登录。
+- 保存时若设置文件里还有明文 GitHub token（`git.token`），会先留 `settings.json.bak`，再封成 Windows DPAPI 密文（0.55 起不再写系统凭据管理器）；封不了才删掉明文并在回执里带 `credential` 说明需重新登录。
 
 ### POST /sync
 
@@ -634,7 +634,7 @@ Git 备份状态：
 - `init`：在数据目录 `git init` 并设置 `origin`（已存在则只更新 origin）。
 - `push`：`git add -A -- .` → 有改动就 commit → `git push -u origin <branch>`；`force: true` 按设置的推送策略强推（覆盖前把旧远端 HEAD 存进 `refs/engram/overwritten/*`）。
 - `pull`：`fetch` + `merge --ff-only`；分叉不自动合并，返回原因。
-- `disconnect`：只清 `repoUrl`，本地提交历史与系统凭据管理器里的登录凭据都保留。
+- `disconnect`：只清 `repoUrl`，本地提交历史与本机 DPAPI 密文凭据都保留。
 - 失败不抛 500，用 `ok:false + reason` 表达；未知 action → 400 `bad-action`。
 
 ### POST /github
@@ -642,11 +642,11 @@ Git 备份状态：
 请求体：`{ action, token?, name?, private?, repoUrl?, message?, noOpen? }`。
 
 - `device-start` → `{ userCode, verificationUri, expiresIn, interval, opened, copied }`：GitHub OAuth 设备码登录；`noOpen: true` 时不抢浏览器与剪贴板。
-- `device-poll` → `{ status: pending | slow-down | authorized | expired | denied, interval?, user? }`；`authorized` 时 token 已交给系统凭据管理器（设置文件不留明文），无需再传。节奏由宿主掌握，轮询过快只会得到 `pending` + `waitMs`。
+- `device-poll` → `{ status: pending | slow-down | authorized | expired | denied, interval?, user? }`；`authorized` 时 token 已用 Windows DPAPI 加密存到本机 settings.json（不留明文），无需再传。节奏由宿主掌握，轮询过快只会得到 `pending` + `waitMs`。
 - `device-cancel` → `{ status: "cancelled" }`。
 - `login` → `{ ok, login, name, avatarUrl }`；`repos` → `{ ok, total, repos: [...] }`（owner + collaborator，最多 100）。
 - `create` → 建空仓库（`auto_init: false`）、存地址、`git init` + 推送；`select` → 选中已有仓库，存地址后初始化并推送。
-- `token` 可随请求临时传入（仅本次使用）：传了就交给系统凭据管理器，不可用时 DPAPI 密文兜底；之后无需再贴。`GET /settings` 只回 `gitAuth`（`storage` / `label` / `masked` / `hint`），不回 token。
+- `token` 可随请求临时传入（仅本次使用）：传了就封成 DPAPI 密文存本机；之后无需再贴。`GET /settings` 只回 `gitAuth`（`storage` / `label` / `masked` / `hint`），不回 token。
 - 错误码：`bad-action`、`repo-required`（select 缺 repoUrl）、`github`（GitHub 返回错误 / 没 token / 仓库名校验）。
 
 ### POST /chat-save

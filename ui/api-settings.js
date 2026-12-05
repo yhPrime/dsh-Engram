@@ -15,7 +15,7 @@ import { githubCreateRepo, githubLogin, githubRepos } from '../kernel/github.js'
 import { pollDeviceFlow, startDeviceFlow } from '../kernel/github-device.js'
 import { json, fail, readBody, readOf, metaOf, pluginVersion, resetSourceCache, describeDirectoryPicker, pickDirectory } from './api-core.js'
 import { bootInfoOf, versionReport } from '../kernel/version.js'
-import { approveCredential, availableCredentialHelper, maskToken, resolveToken, sealToken } from '../kernel/git-credential.js'
+import { maskToken, resolveToken, sealToken } from '../kernel/git-credential.js'
 import { copyToClipboard, openExternal } from './platform.mjs'
 
 /** 设置页可编辑项（全部都在这里，未知键不落盘）。 */
@@ -134,21 +134,10 @@ export function buildSettings(source) {
   }
 }
 
-/** 0.52 B-15：token 只进系统凭据管理器；没配 helper 时才用 DPAPI 密文；两者都不可用才退回明文（设置页会明示）。 */
+/** 0.55（照 dsh-mnemon）：token 只在本机加密保存，不写系统凭据库、不调 git credential approve。 */
 async function storeGithubToken(token) {
   const value = String(token || '').trim()
   if (value === '') return 'none'
-  const repoUrl = String(readGitConfig().repoUrl || '').trim() || 'https://github.com'
-  // 0.53：系统 wincred 优先，没有就用随包 helper，两条路都写进 Windows 凭据管理器。
-  const helper = await availableCredentialHelper()
-  if (String(helper.spec || '').trim() !== '') {
-    const approved = await approveCredential(repoUrl, value, { helperSpec: helper.spec })
-    if (approved.ok === true) {
-      // 0.52 B-15：只留首尾掩码，完整 token 不落 settings.json。
-      writeGitConfig({ token: '', tokenEnc: '', tokenHint: maskToken(value) })
-      return 'system'
-    }
-  }
   const sealed = await sealToken(value)
   if (typeof sealed === 'string' && sealed !== '') {
     writeGitConfig({ token: '', tokenEnc: sealed, tokenHint: maskToken(value) })

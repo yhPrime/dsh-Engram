@@ -35,6 +35,14 @@
 
 ## 当前发布
 
+- **v0.55.0（凭据只在本机：DPAPI 密文 + 一次性注入，不再碰系统凭据库）** — 用户口径：照 dsh-mnemon 的做法，别再有 GCM 账号选择框
+  - **token 只在本机加密保存** — 设备码登录 / 保存设置 / 明文迁移一律封成 Windows DPAPI 密文（`tokenEnc`）并记首尾掩码 `tokenHint`，设置文件里不留明文；不再写系统凭据管理器、不再调 `git credential approve`
+  - **推送 / 拉取改为一次性凭据** — 每次 git 调用临时写 `.engram-credentials.<pid>.<seq>.tmp`（0600，单行 `https://x-access-token:<token>@<host>`），argv 用 `-c credential.helper=` 清空继承链 + `credential.helper=store --file=<临时文件>`，调用结束 `finally` 删除；不再把 token 放进 `http.extraHeader` 进程参数
+  - **升级迁移** — 首次启动时若 `settings.json` 只有旧 wincred 条目，用显式 helper 读一次搬成 `tokenEnc`（不弹 GCM）；已有密文原样保留，解不开不丢
+  - **设置页凭据档位** — 去掉「系统凭据管理器」档，只剩 `plaintext`（待迁移）/ `encrypted`（本机 DPAPI）/ `none`；成功文案改「令牌已在本机加密保存」
+  - **文档** — README 凭据段、`ui/API.md` 的 `gitAuth.storage` 枚举与 `/github`、`/settings` 说明同步
+  - **测试** — current kernel 135 / ui 29 / tools 11 共 175 全绿；`git-credential-b15` 16 条（新增一次性凭据文件、argv、cleanup、adoptSystemToken）、`credential-helper-b18` 5 条、`credential-approve-verify-b18` 2 条
+  - **回滚** — `settings.json.bak`；仍可在设置页手工粘 token（走同一 DPAPI 路径）
 - **v0.54.0（迭代修复批：凭据写入校验、来源三分、被动召回取证、缺件档位与 UI 刷新）**
   - **B-18 凭据写入校验** — helper 退出码 0 不再当成功：写入后用同一 helper 读回比对，不一致返回失败并保留原凭据；随包 helper 的 store 分支失败改非零退出
   - **B-11 技能来源三分修正** — 内核与界面两种技能形状都能识别 `pendingCommit` / `derivedFrom`，catalog 的 `derived` 不再恒 0；新增三种形状计数一致断言
