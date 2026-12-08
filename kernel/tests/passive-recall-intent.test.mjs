@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict'
 
-import { PASSIVE_KIND, latestTurnOf, latestUserIntentsOf } from '../passive-recall.js'
+import { PASSIVE_KIND, latestTurnOf, latestUserIntentOf, latestUserIntentsOf } from '../passive-recall.js'
 
 let passed = 0
 let failed = 0
@@ -28,6 +28,10 @@ function userEvent(kind, text) {
   const data = { role: 'user', content: [{ type: 'text', text }] }
   if (kind !== undefined) data.source = { kind }
   return { type: 'user/message', data }
+}
+
+function splicedEvent(inserted) {
+  return { type: 'agent/inbox/spliced', data: { inserted } }
 }
 
 function makeSession(events) {
@@ -82,6 +86,39 @@ check('latestTurnOf：step/start 等事件的 data.turn 同样算数（取最近
 check('latestTurnOf：没有任何回合号时返回 null', () => {
   assert.equal(latestTurnOf(makeSession([{ type: 'tool/result', data: {} }])), null)
   assert.equal(latestTurnOf(null), null)
+})
+
+check('子智能体任务：agent/inbox/spliced 里的真人正文算意图（盲测 P0）', () => {
+  const session = makeSession([
+    splicedEvent([
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '修一下 CSV 订单解析器：数量列没校验，NaN 会静默混进来' }] },
+    ]),
+  ])
+  assert.deepEqual(latestUserIntentsOf(session, { limit: 2 }), ['修一下 CSV 订单解析器：数量列没校验，NaN 会静默混进来'])
+  assert.equal(latestUserIntentOf(session), '修一下 CSV 订单解析器：数量列没校验，NaN 会静默混进来')
+})
+
+check('spliced 里的宿主注入与助手消息不算意图', () => {
+  const session = makeSession([
+    splicedEvent([
+      { role: 'user', source: { kind: 'time-context' }, content: [{ type: 'text', text: 'Time sampled while preparing turn 1…' }] },
+      { role: 'user', source: { kind: 'dsh-ops:plan-nudge' }, content: [{ type: 'text', text: 'Your last program did not open with a plan line.' }] },
+      { role: 'assistant', content: [{ type: 'text', text: '我先看看这个解析器。' }] },
+    ]),
+  ])
+  assert.deepEqual(latestUserIntentsOf(session, { limit: 2 }), [])
+})
+
+check('spliced 与 user/message 混排仍按时间倒序；同一 spliced 内取较新的真人文', () => {
+  const session = makeSession([
+    userEvent('user', '第一条：先跑一遍现有测试'),
+    splicedEvent([
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '第二条：再补一个回归' }] },
+      { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '第三条：最后交报告' }] },
+    ]),
+    userEvent('time-context', 'Time sampled while preparing turn 2, step 1 …'),
+  ])
+  assert.deepEqual(latestUserIntentsOf(session, { limit: 4 }), ['第三条：最后交报告', '第二条：再补一个回归', '第一条：先跑一遍现有测试'])
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)
