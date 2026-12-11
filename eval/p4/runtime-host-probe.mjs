@@ -42,6 +42,21 @@ const SECOND_UTTERANCES = [
   },
 ];
 
+const THIRD_UTTERANCES = [
+  {
+    seq: 6,
+    role: 'user',
+    turn: 4,
+    text: '第三批验证要确认缓存下来的宿主服务不是只能用两次。连续跑第三个巩固 job 时，provider 和 model 仍要显式传入，source 仍要是 llm；如果宿主拒绝，就把原始错误写进结果，不允许静默退回规则路径。',
+  },
+  {
+    seq: 7,
+    role: 'assistant',
+    turn: 4,
+    text: '明白。第三次巩固完成后还要检查图：主题和原子继续增加，边没有悬空，verify.ok 为 true，quarantine 为空。这样才算跨 job 复用成立，而不是第一次调用的残留。',
+  },
+];
+
 function countFiles(dir) {
   let total = 0;
   if (!fs.existsSync(dir)) return 0;
@@ -85,6 +100,7 @@ export function apply(ctx) {
       });
       const first = await pipeline.ingestSession('runtime-host-probe', { utterances: UTTERANCES });
       const second = await pipeline.ingestSession('runtime-host-probe', { utterances: SECOND_UTTERANCES });
+      const third = await pipeline.ingestSession('runtime-host-probe', { utterances: THIRD_UTTERANCES });
       pipeline.close();
       pipeline = null;
 
@@ -100,6 +116,7 @@ export function apply(ctx) {
         root,
         first,
         second,
+        third,
         audit,
         stats,
         verify,

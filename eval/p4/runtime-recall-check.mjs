@@ -2,7 +2,7 @@ import path from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { buildTools } from '../../kernel/tools.js'
 
-const dataDir = path.resolve('_tmp/p4/runtime-host')
+const dataDir = path.resolve(process.env.GAM_DATA_DIR || '_tmp/p4/runtime-host')
 const list = buildTools((definition) => definition, {
   dataDir,
   autoBind: false,
