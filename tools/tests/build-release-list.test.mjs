@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import {
   ROOT_FILES,
   KERNEL_FILES,
+  CHANNEL_FILES,
   UI_FILES,
   TOOL_FILES,
   collectSources,
@@ -46,6 +47,16 @@ check('kernel 发布清单覆盖全部 kernel/*.js', () => {
   assert.ok(listed.has('tag-registry.js'), '发布清单漏了 tag-registry.js')
   assert.ok(listed.has('tag-rank.js'), '发布清单漏了 tag-rank.js')
   assert.ok(listed.has('experience-classify.js'), '发布清单漏了 experience-classify.js')
+})
+
+check('consolidate/runtime.js 与 channel 发布清单覆盖实际模块', () => {
+  assert.ok(KERNEL_FILES.includes('consolidate/runtime.js'), '发布清单漏了 consolidate/runtime.js')
+  const actualChannel = fs.readdirSync(path.join(root, 'channel')).filter((name) => name.endsWith('.mjs')).sort()
+  assert.deepEqual(actualChannel, CHANNEL_FILES.slice().sort(), 'channel 发布清单与实际 .mjs 不一致')
+  assert.ok(pkg.files.includes('channel/*.mjs'), 'package.files 没包含 channel/*.mjs')
+  const sources = collectSources(root)
+  const missing = actualChannel.filter((name) => !sources.entries.some((entry) => entry.rel === 'channel/' + name && entry.pack))
+  assert.deepEqual(missing, [], '构建清单漏了 channel 文件：' + missing.join(', '))
 })
 
 check('ui 发布清单覆盖全部 ui/*.js', () => {
