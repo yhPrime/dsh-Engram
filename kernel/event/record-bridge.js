@@ -186,7 +186,8 @@ export function openGamStore(options = {}) {
     }
   }
 
-  return { root: gamRoot, appendRecord, readAll, verify, stats, close }
+  // P2/P3 运行期流水线复用同一组句柄：图有 writer.lock，另开一个会抢锁。
+  return { root: gamRoot, appendRecord, readAll, verify, stats, close, graph, pages, events }
 }
 
 const shared = new Map()
