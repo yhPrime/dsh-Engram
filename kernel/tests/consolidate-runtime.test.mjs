@@ -106,3 +106,50 @@ test('turn-stopping 钩子只跑一次并在空闲后可等待', async (t) => {
   assert.ok(stats.themes >= 1)
   assert.equal(await pipeline.onTurnStopping({ sessionId: '' }), null)
 })
+
+test('宿主 llm 服务在首个 job 后被释放时仍复用缓存', async (t) => {
+  const root = tempRoot(t)
+  let llmAvailable = true
+  let routeAvailable = true
+  let streams = 0
+  const service = {
+    async *stream() {
+      streams += 1
+      yield {
+        type: 'text-delta',
+        text: JSON.stringify({
+          theme: { title: '缓存主题', summary: '宿主服务释放后仍应可调用', entities: ['记忆'] },
+          atomics: [{ statement: '原话与身份必须保留', kind: 'fact', confidence: 0.9 }],
+          relations: [],
+        }),
+      }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+      llmAvailable = false
+      routeAvailable = false
+    },
+  }
+  const ctx = {
+    get(name) {
+      if (name === 'llm') return llmAvailable ? service : null
+      if (name === 'agentDefaultModel') {
+        return routeAvailable ? { currentSelection: () => ({ provider: 'fake-provider', model: 'fake-model' }) } : null
+      }
+      return null
+    },
+  }
+  const pipeline = createGamPipeline({
+    config: { consolidation: 'on', consolidationMaxTokens: 20, consolidationThreshold: 0.5 },
+    dataDirOf: () => root,
+    ctx,
+  })
+  t.after(() => pipeline.close())
+
+  const first = await pipeline.ingestSession('s-cache', { utterances: utterances(1, 4) })
+  assert.equal(first.consolidated.results[0].source, 'llm')
+  assert.equal(llmAvailable, false, '首个 job 完成后宿主上下文应已释放')
+
+  const second = await pipeline.ingestSession('s-cache', { utterances: utterances(1, 6) })
+  assert.ok(second.consolidated && second.consolidated.processed >= 1)
+  assert.equal(second.consolidated.results[0].source, 'llm')
+  assert.equal(streams, 2)
+})

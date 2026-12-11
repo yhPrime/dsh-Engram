@@ -64,6 +64,8 @@ export function createGamPipeline(options = {}) {
   let busy = false
   let last = Promise.resolve(null)
   let hostChatPromise = null
+  let hostLlm = null
+  let hostRoute = null
 
   async function loadUtterances(sessionId) {
     const file = findSessionFile(sessionId, { sessionsRoot: config.sessionsRoot })
@@ -74,20 +76,30 @@ export function createGamPipeline(options = {}) {
   async function resolveLlm() {
     if (options.llm !== undefined) return options.llm
     if (ctx === null || typeof ctx.get !== 'function') return null
-    let service = null
-    try {
-      service = ctx.get('llm')
-    } catch {
-      service = null
+    if (!hostLlm) {
+      try {
+        hostLlm = ctx.get('llm')
+      } catch {
+        hostLlm = null
+      }
     }
-    if (!service || typeof service.stream !== 'function') return null
+    if (!hostLlm || typeof hostLlm.stream !== 'function') return null
     if (hostChatPromise === null) {
       hostChatPromise = import('../../channel/host.mjs').catch(() => null)
     }
     const host = await hostChatPromise
     if (!host || typeof host.hostChat !== 'function') return null
+    if (!hostRoute) {
+      try {
+        hostRoute = host.resolveHostRoute(ctx, {})
+      } catch {
+        hostRoute = null
+      }
+    }
     return async (prompt) => {
       const result = await host.hostChat(ctx, {
+        llm: hostLlm,
+        ...(hostRoute ? { provider: hostRoute.provider, model: hostRoute.model } : {}),
         user: String(prompt),
         maxTokens: 16000,
         timeoutMs: 120000,
