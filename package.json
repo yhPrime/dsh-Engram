@@ -32,6 +32,13 @@
     "icon.svg",
     "kernel/*.js",
     "kernel/*.mjs",
+    "kernel/event/*.js",
+    "kernel/graph/*.js",
+    "kernel/consolidate/*.js",
+    "kernel/retrieval-graph/*.js",
+    "kernel/models/*.js",
+    "kernel/source/*.js",
+    "kernel/migrate/*.js",
     "kernel/LICENSE",
     "kernel/THIRD-PARTY-NOTICES.md",
     "client.js",
@@ -56,7 +63,8 @@
     "tools/migrate-tags-v2.mjs",
     "tools/split-actions.mjs",
     "tools/flatten-types.mjs",
-    "tools/graph-perf-report.mjs"
+    "tools/graph-perf-report.mjs",
+    "tools/gam-migrate.mjs"
   ],
   "icon": "./icon.svg",
   "dsh": {

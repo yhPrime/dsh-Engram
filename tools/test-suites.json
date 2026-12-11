@@ -154,7 +154,8 @@
       "kernel/tests/consolidator.test.mjs",
       "kernel/tests/consolidator-edge.test.mjs",
       "kernel/tests/graph-retrieval.test.mjs",
-      "kernel/tests/graph-recall-tool.test.mjs"
+      "kernel/tests/graph-recall-tool.test.mjs",
+      "kernel/tests/p5-migration.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
