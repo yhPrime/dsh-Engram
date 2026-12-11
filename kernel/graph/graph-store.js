@@ -316,6 +316,13 @@ export function openGraphStore(options = {}) {
       return edges.get(String(edgeId || '')) || null
     }
 
+    function listEdges(options = {}) {
+      const role = options.role === undefined || options.role === null || options.role === '' ? '' : String(options.role)
+      const limit = Math.max(1, Math.min(10000, Math.trunc(Number(options.limit) || 10000)))
+      const all = [...edges.values()].filter((edge) => role === '' || edge.role === role)
+      return { total: all.length, items: all.slice(0, limit) }
+    }
+
     function unresolved() {
       return [...edges.values()].filter((edge) => edge.resolved === false)
     }
@@ -362,7 +369,7 @@ export function openGraphStore(options = {}) {
       releaseLock()
     }
 
-    return { putNode, getNode, hasNode, listNodes, nodeHistory, linkPointer, outgoing, incoming, getEdge, unresolved, verify, stats, close, root, dir }
+    return { putNode, getNode, hasNode, listNodes, nodeHistory, linkPointer, outgoing, incoming, getEdge, listEdges, unresolved, verify, stats, close, root, dir }
   } catch (error) {
     releaseLock()
     throw error
