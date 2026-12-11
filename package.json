@@ -32,6 +32,7 @@
     "icon.svg",
     "kernel/*.js",
     "kernel/*.mjs",
+    "channel/*.mjs",
     "kernel/event/*.js",
     "kernel/graph/*.js",
     "kernel/consolidate/*.js",
