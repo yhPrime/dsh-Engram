@@ -2,8 +2,8 @@
 /**
  * 统一测试 runner：按 tools/test-suites.json 分层执行 *.test.mjs。
  *
- *   node tools/run-tests.mjs                 当前契约 current 全部（kernel → ui → tools）
- *   node tools/run-tests.mjs --area kernel   只跑 current.kernel（同理 ui / tools）
+ *   node tools/run-tests.mjs                 当前契约 current 全部（kernel → ui → tools → channel）
+ *   node tools/run-tests.mjs --area kernel   只跑 current.kernel（同理 ui / tools / channel）
  *   node tools/run-tests.mjs legacy          历史回归 legacy 全部
  *   node tools/run-tests.mjs release         发布验收 = current + 客户端一致性 + 发布安全 + 打包冒烟
  *   node tools/run-tests.mjs --list           只列将运行的文件，不执行（stdout 一行一个路径）
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const MANIFEST_PATH = path.join(ROOT, 'tools', 'test-suites.json')
-const AREAS = ['kernel', 'ui', 'tools']
+const AREAS = ['kernel', 'ui', 'tools', 'channel']
 const MODES = ['current', 'legacy', 'release']
 const SKIP_DIRS = new Set(['.git', 'node_modules', '_tmp'])
 const RELEASE_LABEL = 'release（current + 客户端一致性 + 发布安全 + 打包冒烟）'

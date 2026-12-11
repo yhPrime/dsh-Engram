@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUNNER = path.join(ROOT, 'tools', 'run-tests.mjs')
 const MANIFEST_PATH = path.join(ROOT, 'tools', 'test-suites.json')
-const AREAS = ['kernel', 'ui', 'tools']
+const AREAS = ['kernel', 'ui', 'tools', 'channel']
 const SELF = 'tools/tests/run-tests.test.mjs'
 // 历史回归第一批登记数：现有四入口之外的全部用例，只登记不删除。
 const EXPECTED_LEGACY = 210

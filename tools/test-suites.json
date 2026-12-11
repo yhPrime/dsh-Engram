@@ -143,9 +143,6 @@
       "kernel/tests/event-log.test.mjs",
       "kernel/tests/graph-store.test.mjs",
       "kernel/tests/session-source.test.mjs",
-      "channel/tests/host.test.mjs",
-      "channel/tests/direct.test.mjs",
-      "channel/tests/channel.test.mjs",
       "kernel/tests/p1-storage-integration.test.mjs",
       "kernel/tests/p1-record-bridge.test.mjs",
       "kernel/tests/consolidate-boundary.test.mjs",
@@ -202,6 +199,11 @@
       "tools/tests/run-tests.test.mjs",
       "tools/tests/docs-contract.test.mjs",
       "tools/tests/closure-check.test.mjs"
+    ],
+    "channel": [
+      "channel/tests/host.test.mjs",
+      "channel/tests/direct.test.mjs",
+      "channel/tests/channel.test.mjs"
     ]
   },
   "legacy": {
@@ -419,7 +421,8 @@
       "tools/tests/blackbox-api-flows.test.mjs",
       "tools/tests/blackbox-api-round2.test.mjs",
       "tools/tests/blackbox-migrate-cli.test.mjs"
-    ]
+    ],
+    "channel": []
   },
   "excluded": [],
   "release": {
