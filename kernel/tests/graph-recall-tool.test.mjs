@@ -12,6 +12,8 @@ import path from 'node:path'
 import { buildTools } from '../tools.js'
 import { readStore } from '../store.js'
 import { closeAllGamStores } from '../event/record-bridge.js'
+import { openGraphStore } from '../graph/graph-store.js'
+import { openPageStore } from '../event/page-store.js'
 
 function tempRoot() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'engram-graph-recall-'))
@@ -44,6 +46,55 @@ function seed(dataDir, options = {}) {
   closeAllGamStores()
   return receipts
 }
+
+function seedMemoryGraph(dataDir, text) {
+  const root = path.join(dataDir, 'gam')
+  const pages = openPageStore({ root })
+  const page = pages.put({ text, sessionId: 'session-memory', seqFrom: 10, seqTo: 20, tokenCount: 120 })
+  const graph = openGraphStore({ root })
+  const theme = graph.putNode({
+    granularity: 'theme',
+    kind: 'memory',
+    title: '记忆与身份',
+    cSum: '用户希望系统保留原话、身份与时间线',
+    attributes: { sessionId: 'session-memory', pageId: page.pageId, startSeq: 10, endSeq: 20, entities: ['记忆', '身份'] },
+  })
+  const atomic = graph.putNode({
+    granularity: 'atomic',
+    kind: 'fact',
+    statement: '用户要求即使 AGI 到来也要认出本人',
+    attributes: { sessionId: 'session-memory', pageId: page.pageId, startSeq: 10, endSeq: 20, order: 0, conf: 0.9 },
+  })
+  graph.linkPointer({ from: theme.nodeId, to: { kind: 'page', id: page.pageId }, role: 'source' })
+  graph.linkPointer({ from: atomic.nodeId, to: { kind: 'page', id: page.pageId }, role: 'source' })
+  graph.linkPointer({ from: theme.nodeId, to: { kind: 'node', id: atomic.nodeId }, role: 'theme' })
+  graph.close()
+}
+
+test('只有会话节点：exp_recall 返回 memories 与原文摘录', () => {
+  const dataDir = tempRoot()
+  try {
+    const text = '用户说：不只是经验了，是记忆。我希望在 AGI 到来后，你还能记得我。'
+    seedMemoryGraph(dataDir, text)
+    const { recall } = toolsFor(dataDir, { graphRetrieval: true })
+    const result = recall.execute({ intent: '记忆 身份 原话', limit: 3 }, {})
+    assert.equal(result.mode, 'graph-memory', JSON.stringify(result).slice(0, 500))
+    assert.deepEqual(result.candidates, [])
+    assert.ok(result.memories.length >= 1, JSON.stringify(result).slice(0, 500))
+    const found = result.memories.find((item) => String(item.excerpt || '').includes('AGI'))
+    assert.ok(found, JSON.stringify(result).slice(0, 800))
+    assert.ok(String(found.summary || '').includes('记忆') || String(found.summary || '').includes('AGI'))
+    assert.ok(found.pageId)
+    assert.equal(found.raw_unavailable, undefined)
+
+    const full = toolsFor(dataDir, { graphRetrieval: true, slimRecall: false }).recall.execute({ intent: '记忆 身份 原话', limit: 3 }, {})
+    assert.ok(Array.isArray(full.memories))
+    assert.ok(full.memories[0].pageChars >= text.length)
+    assert.equal(full.memories[0].excerpt.includes('AGI'), true)
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
 
 test('默认图路径：exp_recall 命中图节点并回经验行', () => {
   const dataDir = tempRoot()

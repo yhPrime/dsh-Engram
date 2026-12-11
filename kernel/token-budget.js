@@ -14,6 +14,7 @@ const CUT_BRIEF = 120
 const CUT_INTENT = 60
 const CUT_ACTION = 100
 const CUT_TEXT = 240
+const CUT_PAGE = 600
 
 function cut(text, max) {
   const value = String(text === undefined || text === null ? '' : text).replace(/\s+/gu, ' ').trim()
@@ -154,6 +155,26 @@ function slimCandidate(candidate, index) {
   return out
 }
 
+function slimMemory(memory) {
+  if (memory === null || typeof memory !== 'object') return null
+  const out = {
+    nodeId: cut(memory.nodeId, 80),
+    granularity: memory.granularity,
+    kind: memory.kind,
+    summary: cut(memory.summary, CUT_TEXT),
+    excerpt: cut(memory.excerpt, CUT_PAGE),
+    score: round(memory.score),
+  }
+  if (typeof memory.sessionId === 'string' && memory.sessionId !== '') out.sessionId = cut(memory.sessionId, 100)
+  if (typeof memory.pageId === 'string' && memory.pageId !== '') out.pageId = cut(memory.pageId, 80)
+  if (memory.seqFrom !== undefined && memory.seqFrom !== null && Number.isFinite(Number(memory.seqFrom))) out.seqFrom = Number(memory.seqFrom)
+  if (memory.seqTo !== undefined && memory.seqTo !== null && Number.isFinite(Number(memory.seqTo))) out.seqTo = Number(memory.seqTo)
+  if (memory.createdAt !== undefined && memory.createdAt !== null && String(memory.createdAt) !== '') out.createdAt = cut(memory.createdAt, 40)
+  if (memory.pageChars !== undefined && memory.pageChars !== null && Number.isFinite(Number(memory.pageChars))) out.pageChars = Number(memory.pageChars)
+  if (memory.raw_unavailable === true) out.raw_unavailable = true
+  return compact(out)
+}
+
 /**
  * 召回回执瘦身。
  * @param {object} payload - rankExperiences 的原始返回
@@ -191,6 +212,8 @@ export function slimRecall(payload, options = {}) {
   }
   const candidates = Array.isArray(payload.candidates) ? payload.candidates.slice(0, limit) : []
   out.candidates = candidates.map(slimCandidate).filter((item) => item !== null)
+  const memories = Array.isArray(payload.memories) ? payload.memories.slice(0, limit) : []
+  if (memories.length > 0) out.memories = memories.map(slimMemory).filter((item) => item !== null)
   if (Array.isArray(payload.recent) && payload.recent.length > 0) out.recent = payload.recent.slice(0, 2)
   if (payload.consolidated !== undefined) out.consolidated = payload.consolidated
   const slim = compact(out)
