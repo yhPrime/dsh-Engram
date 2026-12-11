@@ -49,6 +49,7 @@ import { rankByTags } from './tag-rank.js'
 import { extractQueryTags, ensureTagOverrides } from './tag-registry.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
+import { getGamStore } from './event/record-bridge.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildAutoSkillDraft, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, familyKeyOf, lintSkillBody, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_VISIBLE_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, updateTagFacet, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
@@ -542,6 +543,30 @@ export function buildTools(defineTool, config = {}) {
         activeCount = visibleExperiences(store).length
       }
 
+      // P1（计划书 §5）：GAM 事件层同步双写。默认关（config.gamStore === true 才开），
+      // 只 append 到 <dataDir>/gam，不改经验库；失败也不影响本条记录落库。
+      let gamReceipt = null
+      if (config.gamStore === true) {
+        try {
+          const gam = getGamStore(dataDir)
+          const written = gam.appendRecord({
+            args,
+            experience: result.experience,
+            sessionId: sessionId || host.sessionId || '',
+            cwd: host.cwd || '',
+            turn: binding === null ? undefined : binding.turn,
+          })
+          gamReceipt = {
+            seq: written.eventSeq,
+            pageId: written.pageId,
+            ...(written.nodeId === null ? {} : { nodeId: written.nodeId }),
+            ...(written.warnings.length > 0 ? { warnings: written.warnings.slice(0, 3) } : {}),
+          }
+        } catch (error) {
+          gamReceipt = { error: clipText(String((error && error.message) || error), 200) }
+        }
+      }
+
       // 技能账本：用了技能就回填结果；撞到障碍就按签名计数（连续 3 次覆盖并归档）。
       let skillResult = null
       let skillWarning = null
@@ -648,6 +673,7 @@ export function buildTools(defineTool, config = {}) {
         ...(skillResult === null ? {} : { skill: skillResult }),
         ...(skillWarning === null ? {} : { skillWarning }),
         ...(autoSkill === null ? {} : { autoSkill }),
+        ...(gamReceipt === null ? {} : { gam: gamReceipt }),
       })
       logUsage(dataDir, {
         tool: 'exp_record',

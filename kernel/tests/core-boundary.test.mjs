@@ -32,7 +32,8 @@ async function check(name, fn) {
 
 // tag-registry.js（0.20.0 P0）：标签面/别名/命名校验，纯逻辑 + 只读可选覆盖文件，属核心模块。
 // tag-rank.js（P1 影子）：标签排序影子，只读 store，不写盘，属核心模块。
-const ALLOWED_CORE = new Set(['kernel.js', 'retrieval.js', 'cluster.js', 'store.js', 'store-lock.js', 'shard-store.js', 'shard-paths.js', 'shard-io.js', 'shard-cold.js', 'skills.js', 'skill-paths.js', 'skill-files.js', 'skill-registry.js', 'tools.js', 'settings.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'family-name.js', 'family-registry.js', 'objects.js', 'tool-helpers.js', 'tool-schemas.js'])
+// P1（计划书 §5）：事件层/原文页/图骨架/记录桥均为纯 Node 存储模块，属核心。
+const ALLOWED_CORE = new Set(['kernel.js', 'retrieval.js', 'cluster.js', 'store.js', 'store-lock.js', 'shard-store.js', 'shard-paths.js', 'shard-io.js', 'shard-cold.js', 'skills.js', 'skill-paths.js', 'skill-files.js', 'skill-registry.js', 'tools.js', 'settings.js', 'session.js', 'token-budget.js', 'ooxml.js', 'artifact-diff.js', 'tag-registry.js', 'tag-rank.js', 'family-tools.js', 'family-name.js', 'family-registry.js', 'objects.js', 'tool-helpers.js', 'tool-schemas.js', 'event-log.js', 'page-store.js', 'record-bridge.js', 'graph-store.js'])
 const FORBIDDEN_IMPORTS = ['@deepseek-ai/', './provider', './plugin', './index']
 
 function importsOf(file) {

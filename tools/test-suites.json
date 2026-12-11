@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "测试分层清单：current（当前契约）/ legacy（历史回归）/ excluded（不能自动运行，必写原因）。只登记，不删除；--check 以磁盘实际 *.test.mjs 为准。",
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-11",
   "source": "current 初始 = 根 package.json 的 test / test:kernel / test:ui / test:tools 并集（151 个）+ 本计划/本轮新增回归；其余全部登记为 legacy。",
   "current": {
     "kernel": [
@@ -139,7 +139,15 @@
       "kernel/tests/version-selfcheck-b17.test.mjs",
       "kernel/tests/skill-source-b11.test.mjs",
       "kernel/tests/credential-approve-verify-b18.test.mjs",
-      "kernel/tests/passive-recall-intent.test.mjs"
+      "kernel/tests/passive-recall-intent.test.mjs",
+      "kernel/tests/event-log.test.mjs",
+      "kernel/tests/graph-store.test.mjs",
+      "kernel/tests/session-source.test.mjs",
+      "channel/tests/host.test.mjs",
+      "channel/tests/direct.test.mjs",
+      "channel/tests/channel.test.mjs",
+      "kernel/tests/p1-storage-integration.test.mjs",
+      "kernel/tests/p1-record-bridge.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
