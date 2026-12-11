@@ -68,6 +68,30 @@ test('prefers block-end text over deltas', async () => {
   assert.equal(result.text, 'pong');
 });
 
+test('accepts an explicitly captured llm service after ctx is gone', async () => {
+  const captured = makeCtx({
+    chunks: [
+      { type: 'text-delta', text: 'po' },
+      { type: 'text-delta', text: 'ng' },
+      { type: 'finish', reason: { kind: 'stop' } },
+    ],
+  });
+  const ctx = {
+    get(name) {
+      if (name === 'agentDefaultModel') return { currentSelection: () => ({ provider: 'deepseek-account', model: 'deepseek-flash' }) };
+      return null;
+    },
+  };
+  const result = await hostChat(ctx, { user: 'ping', llm: captured.ctx.get('llm'), maxTokens: 32 });
+  assert.equal(result.text, 'pong');
+  assert.equal(captured.calls.length, 1);
+});
+
+test('rejects empty text when finish is max-tokens', async () => {
+  const { ctx } = makeCtx({ chunks: [{ type: 'finish', reason: { kind: 'max-tokens' } }] });
+  await assert.rejects(() => hostChat(ctx, { user: 'ping' }), /host llm returned empty text/);
+});
+
 test('surfaces finish error messages', async () => {
   const { ctx } = makeCtx({
     chunks: [{ type: 'finish', reason: { kind: 'error', failure: { message: 'boom' } } }],

@@ -352,6 +352,7 @@ function textOf(content) {
  */
 export function toUtterances(events, options = {}) {
   const includeSpliced = options.includeSpliced === true
+  const includeInjected = options.includeInjected === true
   const out = []
   for (const event of Array.isArray(events) ? events : []) {
     if (event === null || typeof event !== 'object') continue
@@ -384,6 +385,9 @@ export function toUtterances(events, options = {}) {
       continue
     }
     if (text === '') continue
+    // 默认只收真人 user 原话；run_code 提示、system-reminder、memory/skill 注入等
+    // 也以 user/message 形式出现，source.kind 不是 user，混进来会污染边界与巩固。
+    if (!includeInjected && kind === 'user/message' && role === 'user' && sourceKind !== '' && sourceKind !== 'user') continue
     out.push({
       seq: Number(event.seq) || null,
       time: Number(event.time) || null,

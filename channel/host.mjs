@@ -86,7 +86,9 @@ export function normalizeUsage(usage) {
 
 export async function hostChat(ctx, options) {
   const opts = options || {};
-  const llm = getHostLlm(ctx);
+  // Batch callers can capture the service once and keep using it after the host
+  // turn disposes its context; otherwise every call re-resolves ctx.get('llm').
+  const llm = opts.llm || getHostLlm(ctx);
   if (!llm) throw new ChannelUnavailableError('host llm service is not registered (ctx.get("llm"))');
   const route = resolveHostRoute(ctx, opts);
   const timeoutMs = opts.timeoutMs === undefined ? 60000 : opts.timeoutMs;
@@ -123,12 +125,16 @@ export async function hostChat(ctx, options) {
     const detail = finish.failure && finish.failure.message ? ': ' + finish.failure.message : '';
     throw new Error('host llm ' + finish.kind + detail);
   }
+  const text = (blockText || deltaText).trim();
+  if (text === '' && finish && finish.kind && finish.kind !== 'stop') {
+    throw new Error('host llm returned empty text (finish=' + finish.kind + ')');
+  }
   return {
     ok: true,
     channel: HOST_CHANNEL,
     provider: route.provider,
     model: route.model,
-    text: (blockText || deltaText).trim(),
+    text,
     usage: normalizeUsage(usage),
     finish,
     latencyMs: Date.now() - startedAt,

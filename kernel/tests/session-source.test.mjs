@@ -183,9 +183,13 @@ test('toUtterances: 抽 user/assistant 原话，sha256 稳定，空文本跳过'
     { seq: 4, time: 12, type: 'assistant/message', data: { message: { id: 'a4', content: [] } } },
     { seq: 5, time: 13, type: 'assistant/message', data: { message: { id: 'a5', content: [{ type: 'text', text: '   ' }] } } },
     { seq: 6, time: 14, type: 'tool/call', data: { name: 'x' } },
+    { seq: 8, time: 16, type: 'user/message', data: { id: 'u8', content: [{ type: 'text', text: '注入上下文' }], source: { kind: 'runtime-context' } } },
   ]
   const says = toUtterances(events)
-  assert.equal(says.length, 2)
+  assert.equal(says.length, 2, '默认过滤 source.kind 不是 user 的注入消息')
+  const injected = toUtterances(events, { includeInjected: true })
+  assert.equal(injected.length, 3)
+  assert.equal(injected[2].sourceKind, 'runtime-context')
   assert.equal(says[0].role, 'user')
   assert.equal(says[0].messageId, 'u2')
   assert.equal(says[0].sourceKind, 'user')
