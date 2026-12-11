@@ -156,7 +156,8 @@
       "kernel/tests/graph-retrieval.test.mjs",
       "kernel/tests/graph-recall-tool.test.mjs",
       "kernel/tests/p5-migration.test.mjs",
-      "kernel/tests/consolidate-runtime.test.mjs"
+      "kernel/tests/consolidate-runtime.test.mjs",
+      "kernel/tests/consolidate-read-concurrency.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
