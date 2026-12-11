@@ -154,6 +154,8 @@ export function openIngest({
       text,
       tokenCount: totalTokens,
       sessionId,
+      seqFrom: first.seq,
+      seqTo: last.seq,
       actor: 'system',
       createdAt: now(),
     })
@@ -225,6 +227,7 @@ export function openIngest({
   function complete(key) {
     const job = jobs.get(key)
     if (!job) return false
+    if (job.status === 'complete') return true
     appendJsonl(queueFile, { type: 'complete', key, ts: now() })
     job.status = 'complete'
     persistState({ phase: 'semantic', lastConsolidatedKey: key })

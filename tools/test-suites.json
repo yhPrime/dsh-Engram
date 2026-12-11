@@ -149,7 +149,10 @@
       "kernel/tests/p1-storage-integration.test.mjs",
       "kernel/tests/p1-record-bridge.test.mjs",
       "kernel/tests/consolidate-boundary.test.mjs",
-      "kernel/tests/consolidate-ingest.test.mjs"
+      "kernel/tests/consolidate-ingest.test.mjs",
+      "kernel/tests/consolidate-summarize.test.mjs",
+      "kernel/tests/consolidator.test.mjs",
+      "kernel/tests/consolidator-edge.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
