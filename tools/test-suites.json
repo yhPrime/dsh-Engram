@@ -147,7 +147,9 @@
       "channel/tests/direct.test.mjs",
       "channel/tests/channel.test.mjs",
       "kernel/tests/p1-storage-integration.test.mjs",
-      "kernel/tests/p1-record-bridge.test.mjs"
+      "kernel/tests/p1-record-bridge.test.mjs",
+      "kernel/tests/consolidate-boundary.test.mjs",
+      "kernel/tests/consolidate-ingest.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
