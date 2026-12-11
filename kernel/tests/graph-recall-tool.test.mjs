@@ -177,3 +177,19 @@ test('mark：图路径命中经验写回 retrievals/adoptions', () => {
     fs.rmSync(dataDir, { recursive: true, force: true })
   }
 })
+
+test('readOnly:true：legacy 召回不写计数，mark 也不写', () => {
+  const dataDir = tempRoot()
+  try {
+    seed(dataDir)
+    const { recall } = toolsFor(dataDir, { legacyRanking: true, graphRetrieval: false, readOnly: true, slimRecall: false })
+    const before = readStore(dataDir).experiences.map((row) => ({ id: row.id, retrievals: Number(row.retrievals) || 0, adoptions: Number(row.adoptions) || 0 }))
+    const plain = recall.execute({ intent: '部署前测试', limit: 2 }, {})
+    assert.ok(plain.candidates.length >= 1)
+    recall.execute({ intent: '部署前测试', limit: 2, mark: true }, {})
+    const after = readStore(dataDir).experiences.map((row) => ({ id: row.id, retrievals: Number(row.retrievals) || 0, adoptions: Number(row.adoptions) || 0 }))
+    assert.deepEqual(after, before)
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})

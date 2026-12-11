@@ -74,7 +74,7 @@ export function runDualRun(options = {}) {
     error.code = 'DUAL_RUN_NO_QUERIES'
     throw error
   }
-  const common = { dataDir, slimRecall: false, usageLog: false, autoRecord: false }
+  const common = { dataDir, slimRecall: false, usageLog: false, autoRecord: false, readOnly: true }
   const legacyTool = toolsFor({ ...common, legacyRanking: true, graphRetrieval: false })('exp_recall')
   const graphTool = toolsFor({ ...common, legacyRanking: false, graphRetrieval: true })('exp_recall')
   const runOne = (tool, item) => {

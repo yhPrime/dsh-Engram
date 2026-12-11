@@ -1127,7 +1127,8 @@ export function buildTools(defineTool, config = {}) {
       // 提取即强化（0.26.0；0.50.0 B-03 修正）：召回返回了候选就算「被提取」，默认累加 retrievals。
       // 旧行为只有 mark:true 才记，结果全库 retrievals 恒为 0，「经验到底被用过没有」永远不可证；
       // mark 保留为显式采纳信号，只影响 usage 记账，不再决定是否计数。排序仍然不被计数影响。
-      if (!coldMode) {
+      // readOnly:true 只给复核/双跑用：不写 retrievals/adoptions，默认行为不变。
+      if (!coldMode && config.readOnly !== true) {
         const recalledIds = new Set(result.candidates.flatMap((candidate) => (candidate.evidence || []).map((evidence) => evidence.id)))
         // B-03/R3：retrievals 只要进了上下文就记；adoptions 只记显式 mark:true（真被采纳）。
         const adopted = args.mark === true
@@ -1254,9 +1255,10 @@ export function buildTools(defineTool, config = {}) {
         if (graphPayload === null) return runLegacyRecall()
         // 提取即强化：与 legacy 路径同口径，只给命中的经验行加 retrievals；mark 才加 adoptions。
         // 未 mark 时不碰经验库（省一次锁 + readStore），让默认图路径的 P95 不被计数写拖慢。
+        // readOnly:true 时即使 mark 也不写（复核/双跑用）。
         let marked = 0
         let adopted = 0
-        if (args.mark === true) {
+        if (args.mark === true && config.readOnly !== true) {
           withStoreLock(dataDir, () => {
             try {
               const store = readStore(dataDir)
