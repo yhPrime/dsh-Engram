@@ -60,7 +60,7 @@ const manifestOf = (dir) => {
 }
 
 // §0.1 D1 定稿的「缺省回执」原文从计划书取；`typeName` 的反引号是 Markdown 装饰，去掉再比。
-const PLAN_PATH = fileURLToPath(new URL('../../docs/计划书/计划书-标签分类与召回治理-2026-11-14.md', import.meta.url))
+const PLAN_PATH = fileURLToPath(new URL('../../归档/计划书-2026-12-11/计划书/计划书-标签分类与召回治理-2026-11-14.md', import.meta.url))
 const planText = fs.readFileSync(PLAN_PATH, 'utf8')
 const hintLine = planText.split(/\r?\n/).find((line) => line.includes('缺省回执（未命中类型时）'))
 const hintMatch = /「([^」]+)」/.exec(hintLine || '')
