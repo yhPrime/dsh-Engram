@@ -5,7 +5,7 @@
      * 标签面（0.20.0 P0）：与 kernel/tag-registry.js 的 TAG_FACET_LABELS 对齐。
      * UI 只负责「按面分组展示 + 缺面提示」，面的真相在服务端词表（GET /tag-registry）。
      */
-    // 0.40：action 面已收敛（族即动作），UI 只展示三面；action 面留作 kernel 内部识别用。
+    // 0.40：action 面已收敛（由记忆分片承担），UI 只展示三面；action 面留作 kernel 内部识别用。
     const TAG_FACET_ORDER = ['direction', 'topic', 'quality', 'other']
     // 0.37：object 面已在 kernel 物理删除，UI 常量同步去掉，否则详情页会提示「缺对象」。
     const TAG_FACET_LABELS = { action: '动作/任务', direction: '方向/场景', topic: '主题/场景', quality: '质量/异常', other: '其他已用标签' }
@@ -25,7 +25,7 @@
       return null
     }
 
-    /** 缺哪些必填面：0.38 起动作由族承担，标签不再强制任何面（required 由服务端词表给，默认空）。 */
+    /** 缺哪些必填面：0.38 起动作由记忆分片承担，标签不再强制任何面（required 由服务端词表给，默认空）。 */
     function missingTagFacets(tags, groups, required) {
       const list = Array.isArray(tags) ? tags : []
       const req = Array.isArray(required) ? required : []
@@ -158,7 +158,7 @@
 
     /* ------------------------------------------------------------------
      * 技能套件树：路径 id、展开状态、面包屑/互链的纯函数。
-     * 服务端 `/skills` 的 tree 是权威；旧响应没有 tree 时用平铺 rows 兜底，
+     * 服务端 `/skills` 的 tree 是权威；响应没带 tree 时用平铺 rows 兜底，
      * 保证单技能 / 老内核下页面照常可用。
      * ------------------------------------------------------------------ */
     const SUITE_OPEN_KEY = 'eng-suite-open'
@@ -256,7 +256,7 @@
       return segments.map((segment, index) => segments.slice(0, index + 1).join('/'))
     }
 
-    /** 从平铺 rows 兜底出一层树（旧响应 / 单技能）。 */
+    /** 从平铺 rows 兜底出一层树（未带 tree 的响应 / 单技能）。 */
     function normalizeSkillTree(data) {
       const rows = data !== null && data !== undefined && Array.isArray(data.skills) ? data.skills : []
       const given = data !== null && data !== undefined && Array.isArray(data.tree) ? data.tree.filter((node) => node !== null && node !== undefined && typeof node.path === 'string' && node.path !== '') : []
@@ -371,9 +371,9 @@
       return h(Badge, { tone: 'muted' }, '易腐')
     }
     /**
-     * 经验来源（0.21.1 P0）：优先 row.origin（store 落 auto/manual/external）；
-     * 老数据没有 origin 或当年自动记录没落字段时，退 note 的 `[auto]` 前缀。
-     * 手动记录不写来源字段，所以「manual」是缺省态。
+     * 记忆来源（0.21.1 P0）：优先 row.origin（store 落 auto/manual/external）；
+     * 老数据没有 origin 或当年自动沉淀没落字段时，退 note 的 `[auto]` 前缀。
+     * 手动沉淀不写来源字段，所以「manual」是缺省态。
      */
     function sourceOf(row) {
       const origin = String((row && row.origin) || '').trim()
@@ -387,7 +387,7 @@
       const src = sourceOf(props.row)
       return h(Badge, { tone: src.tone }, src.label)
     }
-    /** 经验上的分步回报（内核字段是 step_rewards，行里是 stepRewards）。 */
+    /** 记忆上的分步回报（内核字段是 step_rewards，行里是 stepRewards）。 */
     function stepRewardsOf(row) {
       if (row === null || row === undefined) return []
       const list = Array.isArray(row.stepRewards) ? row.stepRewards : (Array.isArray(row.step_rewards) ? row.step_rewards : [])
@@ -426,8 +426,8 @@
       return { uses, helped, hurt, ratio, open, need, solid, hint }
     }
     /**
-     * 到期复核清单（0.22.0 P2）：经验页与技能页共用。
-     * 逐条调 /review（经验 id 直接用；技能 id 要加 `skill:` 前缀），单条与勾选批量走同一路径。
+     * 到期复核清单（0.22.0 P2）：记忆页与技能页共用。
+     * 逐条调 /review（记忆 id 直接用；技能 id 要加 `skill:` 前缀），单条与勾选批量走同一路径。
      */
     function ReviewDuePanel(props) {
       const rows = Array.isArray(props.rows) ? props.rows : []
@@ -474,10 +474,10 @@
       }
       return h('div', null,
         rows.length === 0
-          ? h('div', { className: 'eng-muted' }, `没有到期待复核的${props.kind || '记录'}`)
+          ? h('div', { className: 'eng-muted' }, `没有到期待复核的${props.kind || '记忆'}`)
           : h('div', { className: 'eng-stack' }, rows.map((row) => {
             const id = idOf(row)
-            const sub = [props.kind, row.family || '未分族', row.reviewAfter ? `建议复核 ${fmtTime(row.reviewAfter)}` : '', lifecycleStateOf(row) === 'stale' ? '待复核' : '']
+            const sub = [props.kind, row.family || '未分组', row.reviewAfter ? `建议复核 ${fmtTime(row.reviewAfter)}` : '', lifecycleStateOf(row) === 'stale' ? '待复核' : '']
               .filter((part) => part !== '' && part !== undefined).join(' · ')
             return h('div', { key: id, className: 'eng-pending-row' },
               h('input', { type: 'checkbox', className: 'eng-pending-pick', checked: picked.includes(id), onChange: () => toggle(id), 'aria-label': `选择 ${id}` }),

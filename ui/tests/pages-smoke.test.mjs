@@ -15,7 +15,7 @@ import { buildState } from '../shell.js'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.join(here, '..')
 const source = fs.readFileSync(path.join(root, '..', 'client.js'), 'utf8')
-const TABS = ['overview', 'graph', 'experiences', 'families', 'tags', 'recall', 'record', 'skills', 'objects', 'cold', 'usage', 'settings']
+const TABS = ['overview', 'graph', 'experiences', 'tags', 'recall', 'skills', 'usage', 'settings']
 
 let passed = 0
 let failed = 0
@@ -89,7 +89,7 @@ function walk(node, visit) {
   for (const child of node.children || []) walk(child, visit)
 }
 
-check('八个页面（空数据）渲染不抛错', () => {
+check('八个 tab（空数据）渲染不抛错', () => {
   for (const tab of TABS) {
     const tree = buildTree(tab)
     walk(tree, () => {})
@@ -136,9 +136,8 @@ check('概览页：三块工作台（待我处理 / 库况 / 快捷动作），�
   assert.equal(typeof Overview, 'function', '应能定位到 Overview 组件')
   const state = buildState(createMockSource())
   assert.ok(state.storage !== null && typeof state.storage === 'object', 'mock 应带 storage')
-  assert.equal(state.cold.total, 2, 'mock 应造 2 条冷档')
   const text = JSON.stringify(Overview({ state, onGo: () => {}, onOpen: () => {} }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  for (const label of ['待我处理', '库况', '快捷动作', '可见经验', '固化技能', '记录经验', '检索召回']) {
+  for (const label of ['待我处理', '库况', '快捷动作', '记忆原子', '固化技能', '检索召回']) {
     assert.ok(text.includes(label), `缺少「${label}」`)
   }
 })
@@ -152,8 +151,8 @@ check('概览页首屏不出现存储结构的内核词（0.44 验收）', () =>
   for (const banned of ['存储结构', 'manifest', 'family-flat', 'schema 2', 'eng-storage-grid']) {
     assert.equal(text.includes(banned), false, `概览不该再出现「${banned}」`)
   }
-  // 冷档折叠块也去掉了：冷档本身是经验页的一个视图，不该在首页再讲一遍。
-  assert.equal(text.includes('安全阀未触发'), false, '概览不该再有冷档折叠块')
+  // 冷存储折叠块也去掉了：不该在首页再讲一遍。
+  assert.equal(text.includes('安全阀未触发'), false, '概览不该再有冷存储折叠块')
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

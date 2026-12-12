@@ -90,8 +90,8 @@ check('右下的 note 与 detail 合成一张卡（不再是两个各自绝对�
   assert.ok(nested.test(source), '嵌进详情卡的 .eng-graph-note 必须是静态流，否则会叠在卡片外面')
 })
 
-check('详情卡带「在经验里打开」，且由 Console 注入跳转', () => {
-  assert.ok(source.includes("'在经验里打开'"), '详情卡缺少打开经验的入口')
+check('详情卡带「查看记忆预览」，且由 Console 注入跳转', () => {
+  assert.ok(source.includes("'查看记忆预览'"), '详情卡缺少查看记忆的入口')
   assert.ok(/h\(Graph, \{ onOpen:/.test(source), 'Console 没把 onOpen 传给关系图')
 })
 

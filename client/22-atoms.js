@@ -116,7 +116,7 @@
 
     /**
      * 页面抬头（0.43 D2）：标题 + 一句话说明 + 右侧主操作。
-     * 0.42 之前这三样分散在三处：rail 里一遍品牌、顶栏里一遍「记忆图谱 / 经验与技能的本地控制台」、
+     * 0.42 之前这三样分散在三处：rail 里一遍品牌、顶栏里一遍「记忆图谱 / 记忆与技能的本地控制台」、
      * 页面主操作靠 `tab === 'skills' ? …` 临时拼进全局顶栏。现在统一由这一个组件承担，
      * 品牌只在 rail 出现一次，副标题按页给（`NAV_HINTS`），主操作属于页面自己。
      */
@@ -194,7 +194,7 @@
     const SHORTCUTS = [
       ['Ctrl / Cmd + K', '命令面板'],
       ['?', '快捷键表'],
-      ['g 然后 o / e / f / l / r / n / s / u / ,', '跳概览 / 经验 / 族 / 标签分级 / 检索 / 记录 / 技能 / 使用记录 / 设置'],
+      ['g 然后 o / e / r / s / u / ,', '跳概览 / 记忆 / 检索 / 技能 / 使用统计 / 设置'],
       ['j / k / Enter', '列表下移 / 上移 / 打开'],
       ['Ctrl / Cmd + Enter', '表单提交'],
       ['Shift + R', '刷新当前页'],
@@ -230,7 +230,7 @@
           h('input', {
             ref: inputRef,
             className: 'eng-input eng-palette-input',
-            placeholder: '输入命令，例如「记录」「刷新」「导入」…',
+            placeholder: '输入命令，例如「检索」「刷新」「导入」…',
             value: query,
             onChange: (event) => setQuery(event.target.value),
             onKeyDown: (event) => {

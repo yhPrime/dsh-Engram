@@ -1,44 +1,32 @@
 /* module: 30-overview */
     /**
-     * 首页 = 工作台（0.44 D6）。三块，按「要不要我动手」排序：
-     *   1 待我处理：到期复核 —— 不处理就会烂在库里的东西，排最前
-     *   2 库况：可见经验 / 技能 / 对象 + 7 日调用曲线 + 族分布前 6
-     *   3 快捷动作：记录经验 / 检索召回 / 沉淀技能
-     *
-     * 0.43 之前这里其实是运维面板：8 个区块，「存储结构」卡（manifest 字节、family-flat、
-     * 存储结构整卡已搬到 设置 → 维护；冷档折叠块去掉了（冷档经验页的一个视图）；
-     * 存储结构整卡已搬到 设置 → 维护；冷档折叠块去掉了（冷档本身是经验页的一个视图）；
-     * 「最近经验」与「技能状态」也不再占首页 —— 它们分别是经验页列表与技能页的首屏内容。
+     * 首页 = 工作台（GAM 口径）。三块，按「要不要我动手」排序：
+     *   1 待我处理：到期复核 —— 不处理就会过期的记忆，排最前
+     *   2 库况：记忆原子 / 技能 + 7 日调用曲线
+     *   3 快捷动作：检索召回 / 沉淀技能（记忆由会话自动沉淀，首页不再有手工入口）
      */
     function Overview(props) {
       const due = useLoad(useCallback(() => request('/experiences?due=1&limit=200'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
-      const families = useLoad(useCallback(() => request('/families'), []))
-      const objects = useLoad(useCallback(() => request('/objects'), []))
       const autoRecordState = (props.seedSettings && props.seedSettings.config && typeof props.seedSettings.config === 'object')
         ? props.seedSettings.config.autoRecord
         : (settings.data && settings.data.config ? settings.data.config.autoRecord : undefined)
-      useRefreshEvent(useCallback(() => { due.reload(); settings.reload(); families.reload(); objects.reload() }, [due.reload, settings.reload, families.reload, objects.reload]))
+      useRefreshEvent(useCallback(() => { due.reload(); settings.reload() }, [due.reload, settings.reload]))
       const state = props.state || {}
       const totals = state.totals || {}
       const usage = state.usage || {}
       const summary = state.skillSummary || {}
       const byDay = Array.isArray(usage.byDay) ? usage.byDay : []
-      const familyList = families.data && Array.isArray(families.data.families) ? families.data.families : []
-      const familyRows = familyList.slice(0, 6).map((item) => [item.family, Number(item.count) || 0])
-      const familyMax = Math.max(1, ...familyRows.map(([, value]) => value))
       const dueRows = due.data && Array.isArray(due.data.rows) ? due.data.rows : []
-      const objectTotal = objects.data && objects.data.available !== false ? Number(objects.data.total) || 0 : null
       const kpis = [
-        ['可见经验', totals.visible, '条'],
+        ['记忆原子', totals.visible, '条'],
         ['固化技能', totals.skills, '个'],
-        ['对象', objectTotal, '个'],
       ]
       const dueChanged = () => { due.reload(); if (typeof props.onChanged === 'function') props.onChanged() }
       return h('div', { className: 'eng-fill' },
         h('div', { className: 'eng-scroll eng-stack' },
           autoRecordState === false
-            ? h('div', { className: 'eng-muted' }, '自动记录已关闭（手动关的）：回合收尾不会自动落经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
+            ? h('div', { className: 'eng-muted' }, '自动沉淀已关闭（手动关的）：回合收尾不会自动落记忆；要打开去「设置 → 内核参数」。')
             : null,
           h(GamOverview, { onGo: props.onGo }),
 
@@ -53,8 +41,8 @@
                 h('span', { className: 'eng-muted' }, '确认仍有效会刷新复核时间')),
               due.error ? h(Banner, { bad: true }, due.error) : null,
               dueRows.length === 0
-                ? h('div', { className: 'eng-muted' }, due.loading ? '读取中…' : '没有到期待复核的经验')
-                : h(ReviewDuePanel, { rows: dueRows, kind: '经验', loading: due.loading, onChanged: dueChanged }))),
+                ? h('div', { className: 'eng-muted' }, due.loading ? '读取中…' : '没有到期待复核的记忆')
+                : h(ReviewDuePanel, { rows: dueRows, kind: '记忆', loading: due.loading, onChanged: dueChanged }))),
 
           // ---- 2 库况 ----
           h('div', { className: 'eng-section-head' },
@@ -69,15 +57,8 @@
                 h('h3', { className: 'eng-section-title' }, '最近 7 天调用'),
                 h('span', { className: 'eng-muted' }, `合计 ${byDay.reduce((sum, point) => sum + (Number(point.count) || 0), 0)} 次`)),
               byDay.length === 0
-                ? h(Empty, null, '暂无调用记录')
-                : h(Sparkline, { points: byDay, label: '最近 7 天调用次数' })),
-            h('div', { className: 'eng-card eng-section-card' },
-              h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '族分布'), h('span', { className: 'eng-muted' }, `共 ${familyList.length} 族`)),
-              familyRows.length === 0 ? h(Empty, null, '还没有族数据') : h('div', { className: 'eng-dist' },
-                familyRows.map(([name, value]) => h('div', { key: name, className: 'eng-dist-row' },
-                  h('span', { className: 'eng-row-intent', title: name }, name),
-                  h('div', { className: 'eng-dist-track' }, h('div', { className: 'eng-dist-fill', style: { width: `${Math.round((value / familyMax) * 100)}%` } })),
-                  h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, String(value))))))),
+                ? h(Empty, null, '暂无调用')
+                : h(Sparkline, { points: byDay, label: '最近 7 天调用次数' }))),
 
           // ---- 3 快捷动作 ----
           h('div', { className: 'eng-card eng-section-card' },
@@ -85,8 +66,7 @@
               h('h2', { className: 'eng-section-title' }, '快捷动作'),
               h('span', { className: 'eng-muted' }, `技能固化 ${summary.solid || 0} 个`)),
             h('div', { className: 'eng-actions' },
-              h(Button, { kind: 'primary', onClick: () => props.onGo('record') }, '记录经验'),
-              h(Button, { onClick: () => props.onGo('recall') }, '检索召回'),
+              h(Button, { kind: 'primary', onClick: () => props.onGo('recall') }, '检索召回'),
               h(Button, { onClick: () => props.onGo('skills') }, '沉淀技能')),
-            h('div', { className: 'eng-muted eng-section-note' }, state.notice || `共 ${familyList.length} 个族`))))
+            h('div', { className: 'eng-muted eng-section-note' }, state.notice || '记忆由会话自动沉淀'))))
     }

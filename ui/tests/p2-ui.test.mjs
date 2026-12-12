@@ -106,11 +106,11 @@ check('到期复核入口：经验页按 due=1 拉清单，技能页按 reviewDu
   assert.ok(source.includes('`skill:${row.id || row.path}`'), '技能批量复核没加 skill: 前缀')
 })
 
-check('概览：autoRecord=false 时给出「自动记录已关闭」提示，开时不出现', () => {
+check('概览：autoRecord=false 时给出「自动沉淀已关闭」提示，开时不出现', () => {
   const off = serialize(module.Overview({ state: {}, seedSettings: { config: { autoRecord: false } }, onGo: () => {}, onOpen: () => {} }))
-  assert.ok(off.includes('自动记录已关闭'), '关闭自动记录时概览没有提示')
+  assert.ok(off.includes('自动沉淀已关闭'), '关闭自动沉淀时概览没有提示')
   const on = serialize(module.Overview({ state: {}, seedSettings: { config: { autoRecord: true } }, onGo: () => {}, onOpen: () => {} }))
-  assert.equal(on.includes('自动记录已关闭'), false, '开着自动记录时不该提示')
+  assert.equal(on.includes('自动沉淀已关闭'), false, '开着自动沉淀时不该提示')
 })
 
 check('设置：skillBodyMode 是 enum，full/clip 两档', () => {

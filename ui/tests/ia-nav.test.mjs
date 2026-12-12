@@ -1,8 +1,8 @@
 /**
- * IA 收敛回归（0.42 P1）：导航只剩六项、12 条路由一条不少、旧深链折叠到经验页视图。
+ * IA 收敛回归（GAM 口径）：导航七项、旧深链全部折叠到既有一页，不再有视图切换条。
  *
- * 为什么单独一个测试文件：`pages-smoke` 用桩把页面都跑一遍，但它不关心「导航上看得见几项」；
- * 而 0.42 改的恰恰是「可见性」和「hash 形状」。这里有断言，才不会下次又被悄悄改回去。
+ * 为什么单独一个测试文件：pages-smoke 用桩把页面都跑一遍，但它不关心「导航上看得见几项」；
+ * 而这轮改的恰恰是「可见性」和「hash 形状」。这里有断言，才不会下次又被悄悄改回去。
  * Run: node ui/tests/ia-nav.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -45,7 +45,7 @@ const React = {
 
 const primitivesStub = { IconChecklistOutlineRegular: (props) => ({ type: 'primitives-icon', props }) }
 
-/** 按指定 hash 载入客户端（`location` 缺失时模拟「没有深链」的首屏）。 */
+/** 按指定 hash 载入客户端（location 缺失时模拟「没有深链」的首屏）。 */
 function loadWithHash(hash) {
   let moduleConfig = null
   const sandbox = {
@@ -116,16 +116,16 @@ function pageNames(tree) {
 
 // ---- 1. 导航可见项 ----
 
-check('一级导航恰好八项，且按 主区/系统 两组排列', () => {
+check('一级导航恰好七项（GAM 口径，无记录页），按 主区/系统 两组排列', () => {
   const { tree } = renderConsole(null)
   const labels = navLabels(tree)
-  assert.deepEqual(labels, ['首页', '记忆图谱', '检索', '记录', '经验', '技能', '运行记录', '设置'])
+  assert.deepEqual(labels, ['首页', '记忆图谱', '检索', '记忆', '技能', '使用统计', '设置'])
 })
 
-check('内核结构词不再占导航：族/对象/冷档/分类与标签都退出一级导航', () => {
+check('内核结构词不再占导航：族/对象/冷档/分类与标签/记录都退出一级导航', () => {
   const { tree } = renderConsole(null)
   const labels = navLabels(tree)
-  for (const hidden of ['族', '对象', '冷档', '标签分级', '分类与标签']) {
+  for (const hidden of ['族', '对象', '冷档', '标签分级', '分类与标签', '记录']) {
     assert.equal(labels.includes(hidden), false, `「${hidden}」不该出现在一级导航里`)
   }
 })
@@ -137,71 +137,66 @@ check('导航项都有 hover 解释（不用先学内核词）', () => {
     const className = element.props && element.props.className
     if (typeof className === 'string' && className.split(/\s+/u).includes('eng-nav-item')) titles.push(element.props.title)
   })
-  assert.equal(titles.length, 8)
+  assert.equal(titles.length, 7)
   for (const title of titles) assert.ok(typeof title === 'string' && title !== '', '导航项缺 title 解释')
 })
 
-// ---- 2. 12 条路由 ----
+// ---- 2. 深链 ----
 
 const ROUTES = {
-  '#overview': { page: 'Overview' },
-  '#graph': { page: 'Graph' },
-  '#experiences': { page: 'Experiences', view: 'list' },
-  '#families': { page: 'Experiences', view: 'families' },
-  '#objects': { page: 'Experiences', view: 'objects' },
-  '#cold': { page: 'Experiences', view: 'cold' },
-  '#tags': { page: 'Settings', section: 'tags' },
-  '#recall': { page: 'Recall' },
-  '#record': { page: 'Record' },
-  '#skills': { page: 'Skills' },
-  '#usage': { page: 'Usage' },
-  '#settings': { page: 'Settings' },
+  '#overview': 'Overview',
+  '#graph': 'Graph',
+  '#experiences': 'Experiences',
+  '#recall': 'Recall',
+  '#skills': 'Skills',
+  '#usage': 'Usage',
+  '#settings': 'Settings',
+  '#tags': 'Settings',
 }
 
-check('12 条 hash 都能解析到对应页面（路由一条没删）', () => {
-  for (const [hash, expect] of Object.entries(ROUTES)) {
+check('现行 8 条 hash 都能解析到对应页面', () => {
+  for (const [hash, page] of Object.entries(ROUTES)) {
     const { tree } = renderConsole(hash)
     const names = pageNames(tree)
-    assert.ok(names.includes(expect.page), `${hash} 应渲染 ${expect.page}，实际：${names.join('/')}`)
+    assert.ok(names.includes(page), `${hash} 应渲染 ${page}，实际：${names.join('/')}`)
   }
 })
 
-check('族 / 对象 / 冷档旧深链落到经验页，且视图参数正确', () => {
-  for (const view of ['families', 'objects', 'cold']) {
-    const { tree } = renderConsole('#' + view)
-    let element = null
-    walk(tree, (node) => { if (nameOf(node) === 'Experiences') element = node })
-    assert.ok(element !== null, `#${view} 没落到经验页`)
-    assert.equal(element.props.view, view, `#${view} 的视图参数应为 ${view}`)
-    // 容器自身分派到对应组件（容器不套壳，根节点仍是页面自己的 .eng-fill）
-    const inner = nameOf(element.type(element.props))
-    const want = { families: 'Families', objects: 'Objects', cold: 'Cold' }[view]
-    assert.equal(inner, want, `#${view} 应分派到 ${want}，实际 ${inner}`)
+const RETIRED = ['#families', '#objects', '#cold', '#types', '#record']
+check('旧深链（族/对象/冷档/类型/记录）不再落到对应旧页，折叠到既有一页或首页', () => {
+  for (const hash of RETIRED) {
+    const { tree } = renderConsole(hash)
+    const names = pageNames(tree)
+    assert.equal(names.includes('Families'), false, `${hash} 不该再渲染 Families`)
+    assert.equal(names.includes('Objects'), false, `${hash} 不该再渲染 Objects`)
+    assert.equal(names.includes('Cold'), false, `${hash} 不该再渲染 Cold`)
+    assert.equal(names.includes('Record'), false, `${hash} 不该再渲染 Record`)
+    assert.ok(names.includes('Overview') || names.includes('Experiences') || names.includes('Settings'), `${hash} 应折叠到既有一页，实际：${names.join('/')}`)
   }
 })
 
-check('带视图的深链 #experiences?view=objects 也能还原', () => {
+check('#record 不再是写入口：落到首页且页面里没有人工记录表单', () => {
+  const { tree } = renderConsole('#record')
+  const names = pageNames(tree)
+  assert.ok(names.includes('Overview'), '#record 应折叠到首页')
+  const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.equal(serialized.includes('POST'), false, '首页不该有写请求语义')
+})
+
+check('带视图参数的旧深链 #experiences?view=objects 也能安全还原（不再分派旧视图）', () => {
   const { tree } = renderConsole('#experiences?view=objects')
   let element = null
   walk(tree, (node) => { if (nameOf(node) === 'Experiences') element = node })
-  assert.ok(element !== null, '没落到经验页')
-  assert.equal(element.props.view, 'objects')
+  assert.ok(element !== null, '没落到记忆层级页')
+  assert.equal(element.props.view, undefined, '层级页不再接收视图参数')
 })
 
-check('0.36 的旧深链 #types 仍然到族视图（不落到兜底设置页）', () => {
-  const { tree } = renderConsole('#types')
-  let element = null
-  walk(tree, (node) => { if (nameOf(node) === 'Experiences') element = node })
-  assert.ok(element !== null, '#types 应折叠到经验页')
-  assert.equal(element.props.view, 'families')
-})
-
-check('0.42 的 #tags 落到设置的「分类与标签」小节', () => {
+check('#tags 落到设置的标签小节', () => {
   const { tree } = renderConsole('#tags')
   let element = null
   walk(tree, (node) => { if (nameOf(node) === 'Settings') element = node })
   assert.ok(element !== null, '#tags 应渲染设置页')
-  assert.equal(element.props.section, 'tags', '应定位到分类与标签小节')
+  assert.equal(element.props.section, 'tags', '应定位到标签小节')
 })
 
 check('没写 hash 时默认落在首页', () => {
@@ -209,49 +204,14 @@ check('没写 hash 时默认落在首页', () => {
   assert.ok(pageNames(tree).includes('Overview'))
 })
 
-// ---- 3. 视图切换条 ----
+// ---- 3. 记忆层级页形态 ----
 
-check('经验页有 列表/族/对象/冷档 四个视图按钮，当前项可读', () => {
-  const { tree } = renderConsole('#experiences?view=cold')
-  let bar = null
-  walk(tree, (node) => {
-    const className = node.props && node.props.className
-    if (typeof className === 'string' && className.split(/\s+/u).includes('eng-view-bar')) bar = node
-  })
-  assert.ok(bar !== null, '经验页缺视图切换条')
-  // 0.43 D3：视图条改用统一的 Segmented 控件。它是个函数组件，
-  // 测试的 walk 不展开函数组件，所以这里手动执行一次再数按钮。
-  const seg = (bar.children || []).find((child) => child && typeof child.type === 'function' && child.type.name === 'Segmented')
-  assert.ok(seg !== undefined, '视图条应使用统一的 Segmented 控件')
-  assert.equal(seg.props.semantic, 'tabs', '视图切换要按 tablist 语义')
-  assert.equal(seg.props.value, 'cold', '当前视图应传给控件')
-  assert.equal(seg.props.items.length, 4, '应有 4 个视图项')
-  const rendered = seg.type(seg.props)
-  assert.equal(rendered.props.role, 'tablist', '视图切换条要有 tablist 语义')
-  assert.equal(rendered.props['aria-label'], '经验的查看方式', 'tablist 要有可访问名')
-  // 本文件的 createElement 桩把 children 一律存成数组（不写 props.children），先拍平再数。
-  const flat = []
-  const collect = (node) => {
-    if (Array.isArray(node)) { node.forEach(collect); return }
-    if (node !== null && typeof node === 'object') flat.push(node)
-  }
-  ;(rendered.children || []).forEach(collect)
-  const buttons = flat.filter((child) => child.type === 'button')
-  assert.equal(buttons.length, 4, `视图按钮应有 4 个，实际 ${buttons.length}`)
-  const active = buttons.filter((button) => button.props['aria-selected'] === 'true')
-  assert.equal(active.length, 1, '同时只能有一个视图被选中')
-  // 标签包在 .eng-seg-label 里：button.children[0] 是那个 span，span.children[0] 才是文字。
-  assert.equal(active[0].children[0].children[0], '冷档', '当前视图应为冷档')
-  // roving tabindex：只有当前项进 Tab 序列。
-  const tabbable = buttons.filter((button) => button.props.tabIndex === 0)
-  assert.equal(tabbable.length, 1, '只应有一个视图项可被 Tab 聚焦')
-})
-
-check('切换视图条不包容器：页面根节点仍直接挂在 .eng-content 下', () => {
-  // 这是 `.eng-content > .eng-fill > .eng-split` 高度契约的前提；
-  // 若哪天有人给经验页套了一层 div，这条会红，提醒他先看 10-css.js:294-298。
-  assert.ok(source.includes("tab === 'experiences' ? h('div', { className: 'eng-view-bar'"), '视图条应是 .eng-content 的直接子节点')
-  assert.ok(source.includes('return h(ExperienceList, props)'), '列表视图应直接返回原页面，不套壳')
+check('记忆层级页是只读树：没有视图切换条，也没有 Families/Objects/Cold 分派', () => {
+  assert.equal(source.includes('eng-view-bar'), false, '视图切换条应已拆除')
+  assert.equal(source.includes('h(Families'), false, '不该再分派 Families')
+  assert.equal(source.includes('h(Objects'), false, '不该再分派 Objects')
+  assert.equal(source.includes('h(Cold'), false, '不该再分派 Cold')
+  assert.ok(source.includes('h(ExperienceHierarchy, props)'), '记忆层级页应挂层级预览主体')
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)

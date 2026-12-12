@@ -237,10 +237,9 @@ check('断点双轨有注释说明，不会被当成重复删掉', () => {
 
 check('各页确实用上了统一控件', () => {
   for (const anchor of [
-    "h(Segmented, { items: tabItems",                        // 经验详情分区
     'semantic: \'nav\',',                                    // 设置二级
     "ariaLabel: '关系图节点筛选'",                            // 关系图筛选
-    'h(Segmented, {',                                        // Console 视图条
+    'h(Segmented, {',                                        // 记忆层级 / 关系图统一分段控件
   ]) {
     assert.ok(source.includes(anchor), `没找到落地位置：${anchor}`)
   }

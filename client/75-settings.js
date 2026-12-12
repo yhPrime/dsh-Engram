@@ -49,13 +49,13 @@
       }
       return h('div', { className: 'eng-card eng-detail' },
         h('h3', { className: 'eng-detail-title' }, '数据体积与整理'),
-        h('div', { className: 'eng-muted eng-section-note' }, '只动本来就不参与召回的数据：旧用法日志折叠成按天汇总，已取代/已删除的旧行移进 archive/（可还原），技能历史只留最近几份；活跃经验一条不删。有 git 仓库时先自动提交一次再动手。'),
+        h('div', { className: 'eng-muted eng-section-note' }, '只动本来就不参与召回的数据：历史用法日志折叠成按天汇总，已取代/已删除的行移进 archive/（可还原），技能历史只留最近几份；活跃记忆一条不删。有 git 仓库时先自动提交一次再动手。'),
         plan.error
           ? h('div', { className: 'eng-bad-text' }, '清单读取失败：' + plan.error)
           : h('dl', { className: 'eng-kv' },
             h('dt', null, '数据占用'), h('dd', null, fmtBytes(total.bytes || 0) + ' · ' + (total.files || 0) + ' 个文件'),
             h('dt', null, '用法日志'), h('dd', null, '可折叠 ' + (usage.fold || 0) + ' 条 · 保留 ' + (usage.keep || 0) + ' 条（阈值 ' + (policy.usageDays === undefined ? 30 : policy.usageDays) + ' 天）'),
-            h('dt', null, '隐藏经验'), h('dd', null, '可归档 ' + (archive.count || 0) + ' 条 · 活跃 ' + (archive.active || 0) + ' 条不动（阈值 ' + (policy.archiveDays === undefined ? 90 : policy.archiveDays) + ' 天）'),
+            h('dt', null, '已归档记忆'), h('dd', null, '可归档 ' + (archive.count || 0) + ' 条 · 活跃 ' + (archive.active || 0) + ' 条不动（阈值 ' + (policy.archiveDays === undefined ? 90 : policy.archiveDays) + ' 天）'),
             h('dt', null, '技能历史'), h('dd', null, '可清理 ' + (skills.prunable || 0) + ' 份 · 现有 ' + (skills.historyFiles || 0) + ' 份（每技能留 ' + (policy.skillVersions === undefined ? 3 : policy.skillVersions) + ' 份）'),
             h('dt', null, '整理前备份'), h('dd', null, d.git && d.git.isRepo ? '有 git 仓库，会先提交' : '没有 git 仓库，跳过提交')),
         h('div', { className: 'eng-actions', style: { marginTop: 10 } },
@@ -295,7 +295,7 @@
           }
           const reason = result && typeof result.reason === 'string' ? result.reason : ''
           const overwriteNote = result && result.overwrote
-            ? `（用本地覆盖了远端${result.backupRef ? `；旧远端 HEAD 存在 ${result.backupRef}` : ''}）`
+            ? `（用本地覆盖了远端${result.backupRef ? `；远端先前的 HEAD 已备份 ${result.backupRef}` : ''}）`
             : ''
           setSyncNotice(reason === '' ? `${label}完成${overwriteNote}` : `${label}：${reason}${overwriteNote}`)
         } catch (caught) {
@@ -327,7 +327,7 @@
           }
           const reason = result && typeof result.reason === 'string' ? result.reason : ''
           const overwriteNote = result && result.overwrote
-            ? `（用本地覆盖了远端${result.backupRef ? `；旧远端 HEAD 存在 ${result.backupRef}` : ''}）`
+            ? `（用本地覆盖了远端${result.backupRef ? `；远端先前的 HEAD 已备份 ${result.backupRef}` : ''}）`
             : ''
           setSyncNotice(reason === '' ? `同步完成${overwriteNote}` : `同步：${reason}`)
         } catch (caught) {
@@ -486,7 +486,7 @@
           const update = draftSetter(setDraft)
           let control
           if (field.type === 'boolean') {
-            // 未保存过的项按字段声明的默认值显示（如「自动记录回合」0.51 起默认开），而不是一律显示关。
+            // 未保存过的项按字段声明的默认值显示（如「自动沉淀回合」0.51 起默认开），而不是一律显示关。
             const checked = value === undefined ? field.default === true : value === true
             control = h('label', { className: 'eng-actions', style: { fontWeight: 400 } },
               h('input', { type: 'checkbox', checked, onChange: (event) => update(field.key, event.target.checked) }),
@@ -544,7 +544,7 @@
       })
       return h('div', { className: 'eng-fill eng-stack' },
         subnav,
-        // 通用反馈：不论哪个分区的按钮，结果都固定显示在导航正下方。
+        // 通用反馈：不论哪个分区的按钮，回执都固定显示在导航正下方。
         notice !== '' ? h(Banner, { role: 'status' }, notice) : null,
         busyLabel !== '' ? h(Banner, { role: 'status' }, busyLabel) : null,
         h('div', { className: 'eng-scroll eng-stack' },
@@ -573,7 +573,7 @@
           h('dl', { className: 'eng-kv' },
             h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
-            h('dt', null, '旧经验数据文件（回退）'), h('dd', { className: 'eng-mono' }, data.file || '—'),
+            h('dt', null, '先前数据文件（回退）'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '该文件大小'), h('dd', null, fmtBytes(data.bytes)),
             h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
             h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'))),
@@ -588,7 +588,7 @@
               h('dl', { className: 'eng-kv' },
                 h('dt', null, 'manifest'), h('dd', { className: 'eng-mono' }, fmtBytes(storage.manifestBytes)),
                 h('dt', null, '分片'), h('dd', null, `${storage.bucketFiles || 0} 个文件 · ${fmtBytes(storage.bucketBytes)}`),
-                h('dt', null, '冷档'), h('dd', null, Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件 · ${fmtBytes(storage.coldBytes)}` : '暂无（安全阀未触发）'),
+                h('dt', null, '冷存储'), h('dd', null, Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件 · ${fmtBytes(storage.coldBytes)}` : '暂无（安全阀未触发）'),
                 h('dt', null, 'legacy'), h('dd', null, legacy && legacy.exists ? `${fmtBytes(legacy.bytes)} · 迁移前快照，可删` : '无'),
                 h('dt', null, '总计'), h('dd', null, `${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件`))))
       ] : null,
@@ -707,7 +707,7 @@
         section === 'kernel' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '内核参数'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '记忆图谱关系星图的主题/配色/旋转/泛光/浮尘在「界面与记忆图谱」里切换；内核算力参数保存后动态生效。GAM 流水线开关与图谱计数见下方只读状态卡（旧「沉淀候选」开关已移除，避免与流水线共用 consolidation 键）。'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '记忆图谱关系星图的主题/配色/旋转/泛光/浮尘在「界面与记忆图谱」里切换；内核算力参数保存后动态生效。GAM 流水线开关与图谱计数见下方只读状态卡（「沉淀候选」开关已移除，避免与流水线共用 consolidation 键）。'),
           h('div', { className: 'eng-form-grid' }, renderFields(spec.config.filter((field) => field.key !== 'consolidation' && field.key !== 'consolidationMinSamples'), configDraft, setConfigDraft)),
           h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存内核参数'))),
         h(GamStatusCard),
@@ -721,26 +721,26 @@
         section === 'maintenance' ? [
         h(RetentionCard),
         // 0.44 D6：存储结构从首页搬到这里。首页不该出现 manifest / family-flat / schema
-        // 这类内核词，它们只在「排查为什么某条经验没落盘」时才有意义。
+        // 这类内核词，它们只在「排查为什么某条记忆没落盘」时才有意义。
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '存储结构'),
-          h('div', { className: 'eng-muted eng-section-note' }, '文件的真实分布。平时不用看，排查「某条经验为什么没落盘」时才需要。'),
+          h('div', { className: 'eng-muted eng-section-note' }, '文件的真实分布。平时不用看，排查「某条记忆为什么没落盘」时才需要。'),
           storage === null
             ? h('div', { className: 'eng-muted' }, '暂无存储信息')
             : storage.layout === 'family-flat'
               ? h('div', { className: 'eng-storage-grid' },
-                storageCell('清单', fmtBytes(storage.manifestBytes), '一张索引表：有哪些族、各在哪个文件'),
-                storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
+                storageCell('清单', fmtBytes(storage.manifestBytes), '一张索引表：有哪些记忆分片、各在哪个文件'),
+                storageCell('记忆分片', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
                 storageCell('查找索引', `${storage.indexFiles || 0} 个`, fmtBytes(storage.indexBytes)),
-                storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
+                storageCell('冷存储', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
               : storage.layout === 'family'
                 ? h('div', { className: 'eng-storage-grid' },
-                  storageCell('清单', fmtBytes(storage.manifestBytes), '分族清单'),
-                  storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
-                  storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
-                : h('div', { className: 'eng-muted' }, '仍是旧布局（单文件）：请先迁移到分族布局，这里只展示新口径。'),
+                  storageCell('清单', fmtBytes(storage.manifestBytes), '分片清单'),
+                  storageCell('记忆分片', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
+                  storageCell('冷存储', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
+                : h('div', { className: 'eng-muted' }, '仍是单文件布局：请先迁移到分片布局，这里只展示新口径。'),
           storage !== null && (storage.layout === 'family' || storage.layout === 'family-flat')
-            ? h('div', { className: 'eng-muted eng-section-note' }, `总计 ${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件 · 族 ${storage.familyFiles || 0}`)
+            ? h('div', { className: 'eng-muted eng-section-note' }, `总计 ${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件 · 分片 ${storage.familyFiles || 0}`)
             : null),
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '技能校验'),
@@ -752,7 +752,7 @@
           h('dl', { className: 'eng-kv' },
             h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
-            h('dt', null, '旧经验数据文件（回退）'), h('dd', { className: 'eng-mono' }, data.file || '—'),
+            h('dt', null, '先前数据文件（回退）'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '该文件大小'), h('dd', null, fmtBytes(data.bytes)),
             h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
             h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'),

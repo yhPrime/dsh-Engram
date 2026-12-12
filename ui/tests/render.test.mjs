@@ -1,5 +1,5 @@
 /**
- * 经验库控制台渲染冒烟：新控制台外壳（左栏 + 八个页面入口）不带数据渲染不抛错。
+ * 记忆控制台渲染冒烟：GAM 控制台外壳（左栏 + 七个页面入口）不带数据渲染不抛错。
  * Run: node tests/render.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -87,8 +87,8 @@ const panel = loadPanel()
 check('空数据渲染：不抛错，带品牌名与导航', () => {
   const tree = panel()
   const text = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  // 0.42 IA 收敛：一级导航只剩六项；族/对象/冷档/检索/记录/标签分级不再占导航（路由仍在）。
-  for (const label of ['Engram 记忆图谱', '首页', '记忆图谱', '检索', '记录', '经验', '技能', '运行记录', '设置']) {
+  // GAM 口径：一级导航七项；记录/族/对象/冷档入口已移除。
+  for (const label of ['Engram 记忆图谱', '首页', '记忆图谱', '检索', '记忆', '技能', '使用统计', '设置']) {
     assert.ok(text.includes(label), `缺少 ${label}`)
   }
 })

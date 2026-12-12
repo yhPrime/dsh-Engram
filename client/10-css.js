@@ -281,9 +281,6 @@
 .eng-chipbar { display: flex; gap: 4px; flex-wrap: wrap; }
 .eng-chip { padding: 3px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-micro); cursor: pointer; }
 .eng-chip[data-on="true"] { border-color: transparent; background: var(--eng-accent-soft); color: var(--eng-accent-text); font-weight: 600; }
-/* 0.42：经验页的视图切换条（列表/族/对象/冷档）。它是 .eng-content 内与页面片并列的兄弟节点，
-   只吃一行高度，不参与 .eng-content > .eng-fill 那条高度契约。 */
-.eng-view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); padding-bottom: var(--eng-s-2); flex: 0 0 auto; }
 .eng-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .eng-toolbar .eng-input { width: min(220px, 100%); }
 .eng-toolbar .eng-select { width: min(140px, 100%); }
@@ -423,7 +420,7 @@
 /* 批量动作行（0.22.0）：勾选批量 + 单条点按；批量二次确认在同一行内完成，不弹系统框。 */
 .eng-pending-batch { display: flex; align-items: center; gap: var(--eng-s-2); flex-wrap: wrap; margin-top: var(--eng-s-2); }
 .eng-pending-pick { accent-color: var(--dsw-alias-link, #4176e6); flex: 0 0 auto; }
-/* 分步回报：一格一步，最低步（决定整条 G）标出来。 */
+/* 分步回报：一格一步，最低步（决定整条可靠度）标出来。 */
 .eng-step-rewards { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .eng-step-cell { min-width: 42px; padding: 1px 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); font-variant-numeric: tabular-nums; font-size: var(--eng-fs-micro); text-align: center; }
 .eng-step-weak { color: var(--dsw-alias-state-error-primary, #e5484d); outline: 1px solid currentColor; outline-offset: -1px; }
@@ -433,7 +430,7 @@
 /* == 统一切换控件（0.43 D3）==
    0.42 之前同一个交互有四种外观（eng-chip / eng-tab / eng-subnav-item / eng-graph-filters）。
    现在只有 .eng-seg + .eng-seg-btn，靠 data-size 分两档密度：
-     chip — 经验页视图条、关系图抽屉筛选（24px 胶囊）
+     chip — 关系图抽屉筛选等场景（24px 胶囊）
      tab  — 详情面板分区、设置二级（一行带下划线）
    选中态不靠颜色单独表达（WCAG 1.4.1）：chip 档同时改边框，tab 档再加 2px 下划线。
    下划线用 border 不用 box-shadow —— forced-colors 下阴影会被抹掉，届时选中项就无从分辨。 */
