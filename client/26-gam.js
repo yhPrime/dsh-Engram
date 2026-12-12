@@ -189,6 +189,7 @@
               semantic: 'nav',
               ariaLabel: '图谱信息层',
             }),
+            props.onGraph ? h(Button, { small: true, onClick: () => props.onGraph() }, '图形视图') : null,
             h(Button, { small: true, disabled: gam.loading, onClick: () => gam.reload() }, gam.loading ? '刷新中…' : '刷新'))),
         h('div', { className: 'eng-graph-memory-body eng-scroll' }, renderBody()))
     }
