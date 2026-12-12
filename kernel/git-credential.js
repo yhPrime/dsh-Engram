@@ -10,6 +10,9 @@
  * 本模块只处理「怎么拿/怎么存」，不碰 settings 文件本身；迁移与状态展示在 settings.js。
  */
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const CREDENTIAL_TIMEOUT_MS = 8000
@@ -244,17 +247,49 @@ export async function credentialHelperOf(options = {}) {
   return result.stdout.split(/\r?\n/u).map((line) => line.trim()).filter((line) => line !== '').join(' ')
 }
 
+let ephemeralSequence = 0
+
 /**
- * 取 token 的统一顺序：调用方显式传的（仅内存）→ 系统凭据管理器 → DPAPI 密文 → 空。
+ * 0.55（照 dsh-mnemon）：每次 git 调用临时写一个凭据 store 文件。
+ * 参数里先用空的 `credential.helper=` 清空继承的 helper 链（否则会调到 GCM，
+ * 多点登录时弹「Select an account」），再挂 `store --file=<临时文件>`；
+ * 调用方用 finally 调 cleanup() 删除，token 不落 argv、不写系统凭据库。
+ */
+export function ephemeralCredentialArgs(repoUrl, token, options = {}) {
+  const value = String(token || '').trim()
+  const target = credentialTarget(repoUrl)
+  if (value === '' || target === null) return { args: [], file: '', cleanup: () => {} }
+  ephemeralSequence += 1
+  const dir = String(options.dir || os.tmpdir())
+  const file = path.join(dir, `.engram-credentials.${process.pid}.${ephemeralSequence}.tmp`)
+  fs.writeFileSync(file, `https://x-access-token:${encodeURIComponent(value)}@${target.host}\n`, { encoding: 'utf8', mode: 0o600 })
+  return {
+    args: [
+      '-c', 'credential.helper=',
+      '-c', `credential.helper=store --file=${quoteArg(file)}`,
+      '-c', 'credential.useHttpPath=false',
+    ],
+    file,
+    cleanup: () => {
+      try { fs.rmSync(file, { force: true }) } catch { /* 已经删掉 */ }
+    },
+  }
+}
+
+/**
+ * 取 token 的统一顺序：调用方显式传的（仅内存）→ DPAPI 密文 → 空。
+ * 0.55 起默认不再向系统凭据管理器要 token：那会拉起 GCM 的账号选择框。
+ * 只有调用方显式传 fill 时才走旧路径（一次性迁移/测试用）。
  * 返回 {token, source}，source 只用于审计与界面状态，不含 token 本身。
  */
 export async function resolveToken(repoUrl, options = {}) {
   const inline = String(options.token || '').trim()
   if (inline !== '') return { token: inline, source: 'inline' }
-  const fill = typeof options.fill === 'function' ? options.fill : fillCredential
-  const found = await fill(String(repoUrl || '').trim() || DEFAULT_HOST_URL, options)
-  if (found !== null && found !== undefined && String(found.token || '') !== '') {
-    return { token: String(found.token), source: found.source || 'git-credential' }
+  if (typeof options.fill === 'function') {
+    const found = await options.fill(String(repoUrl || '').trim() || DEFAULT_HOST_URL, options)
+    if (found !== null && found !== undefined && String(found.token || '') !== '') {
+      return { token: String(found.token), source: found.source || 'git-credential' }
+    }
   }
   const sealed = String(options.tokenEnc || '').trim()
   if (sealed !== '') {

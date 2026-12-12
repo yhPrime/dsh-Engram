@@ -136,7 +136,7 @@ await check('approve/fill/resolveToken 带 helperSpec（仅 Windows）：真凭�
     assert.equal(saved.ok, true, JSON.stringify(saved))
     const got = await fillCredential(PROBE_URL, { helperSpec: spec })
     assert.equal(got && got.token, PROBE_SECRET)
-    const resolved = await resolveToken(PROBE_URL, { helperSpec: spec })
+    const resolved = await resolveToken(PROBE_URL, { helperSpec: spec, fill: (url, opts) => fillCredential(url, opts) })
     assert.equal(resolved.token, PROBE_SECRET)
     assert.equal(resolved.source, 'git-credential')
   } finally {
@@ -146,32 +146,19 @@ await check('approve/fill/resolveToken 带 helperSpec（仅 Windows）：真凭�
   assert.equal(gone, null, '擦除后 fill 应取不到')
 })
 
-await check('迁移：系统 wincred 档位把 helperSpec=wincred 传给 approve，明文清空', async () => {
+await check('迁移：明文直接封成 DPAPI 密文（不再走 approve）', async () => {
   const env = newEnv()
   writeGitConfig({ repoUrl: 'https://github.com/x/y.git', token: TOKEN }, env)
-  const calls = []
+  let sealedToken = ''
   const result = await migratePlaintextToken(env, {
-    availableHelper: async () => ({ kind: 'system', spec: 'wincred' }),
-    approve: async (_url, token, options) => { calls.push({ token, spec: options.helperSpec }); return { ok: true } },
+    seal: async (value) => { sealedToken = value; return 'DPAPI-CIPHER' },
   })
   assert.equal(result.migrated, true)
-  assert.equal(result.storage, 'system')
-  assert.deepEqual(calls, [{ token: TOKEN, spec: 'wincred' }])
+  assert.equal(result.storage, 'encrypted')
+  assert.equal(sealedToken, TOKEN)
   assert.equal(readSettings(env).git.token, undefined)
+  assert.equal(readSettings(env).git.tokenEnc, 'DPAPI-CIPHER')
   assert.equal(fs.readFileSync(settingsFile(env), 'utf8').includes(TOKEN), false)
-})
-
-await check('迁移：随包 helper 档位把 !node …/credential-helper.mjs 传给 approve', async () => {
-  const env = newEnv()
-  writeGitConfig({ repoUrl: 'https://github.com/x/y.git', token: TOKEN }, env)
-  let seen = ''
-  const result = await migratePlaintextToken(env, {
-    availableHelper: async () => ({ kind: 'bundled', spec: '!"C:\\node\\node.exe" "C:\\p\\credential-helper.mjs"' }),
-    approve: async (_url, _token, options) => { seen = options.helperSpec; return { ok: true } },
-  })
-  assert.equal(result.storage, 'system')
-  assert.match(seen, /^!/u)
-  assert.match(seen, /credential-helper\.mjs/u)
 })
 
 console.log(`\n${passed} passed, ${failed} failed`)
