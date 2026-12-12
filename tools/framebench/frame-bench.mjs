@@ -37,82 +37,79 @@ const WARMP = (() => {
 const BT = String.fromCharCode(96)
 const now = () => nodePerf.now()
 
-/* ---------------- 夹具：与 ui/api-graph.js buildGraph 同形 ---------------- */
-function buildFixture() {
-  const familyNames = []
-  for (let i = 0; i < 39; i += 1) familyNames.push('族' + String(i).padStart(2, '0') + '号实验记录')
-  const nodes = [{ id: 'root', kind: 'root', label: '经验库' }]
-  const edges = []
-  const counts = new Array(39).fill(0)
-  for (let i = 0; i < 314; i += 1) counts[i % 39] += 1
-  familyNames.forEach((name, index) => {
-    const id = 'family:' + name
-    nodes.push({ id, kind: 'family', label: name, count: counts[index], weight: Math.min(1, 0.35 + counts[index] / 12) })
-    edges.push({ source: 'root', target: id, kind: 'root', strength: 0.3 + Math.min(0.4, counts[index] / 30) })
-  })
-  const outcomes = ['success', 'accepted', 'partial', 'failed', 'corrected', 'unknown']
+/* ---------------- 夹具：与 GET /gam 同形（14 主题 / 216 原子 / 794 边） ---------------- */
+function buildGamFixture() {
+  const themeNames = ['课程与课件', '研学活动', '图形与界面', '检索与记忆', '构建与发布', '测试与验证', '数据处理', '工具与环境', '协作与流程', '内容与文案', '性能与观测', '配置与设置', '问题排查', '其他经验']
+  const themeCounts = [20, 19, 18, 17, 17, 16, 16, 15, 15, 14, 14, 13, 12, 10]
   const labels = [
     '给研学课 PPT 插一页深蓝渐变封面',
     '把检索器改成两阶段召回并补回归断言',
     '关系星图节点阶段耗时压到四毫秒以内',
-    '经验库按族分片读取并做交叉校验',
+    '记忆图谱按主题归纳后保留原子原文',
     '把技能定义模板化后批量生成',
+    '构建发布树并核对装机副本哈希',
   ]
   const day = 86400000
-  const base = Date.parse('2026-11-20T10:00:00+08:00')
-  for (let i = 0; i < 314; i += 1) {
-    const family = familyNames[i % 39]
-    const g = ((i % 21) - 10) / 10
-    nodes.push({
-      id: 'exp:e' + String(i).padStart(6, '0'),
-      kind: 'experience',
-      label: labels[i % labels.length] + ' #' + i,
-      action: '记录经验',
-      outcome: outcomes[i % outcomes.length],
-      G: g,
-      family,
-      typeId: 'ty' + (i % 12),
-      typeName: '类型' + (i % 12),
-      lastSeenAt: new Date(base + (i % 40) * day).toISOString(),
-      weight: Math.min(1, 0.3 + Math.abs(g) * 0.35),
-      recent: i % 3 === 0,
+  const base = Date.parse('2026-12-12T10:00:00+08:00')
+  const themes = []
+  const atomics = []
+  const edges = []
+
+  themeNames.forEach((title, index) => {
+    const id = 'theme:t' + String(index + 1).padStart(2, '0')
+    themes.push({
+      nodeId: id,
+      granularity: 'theme',
+      kind: 'memory',
+      title,
+      statement: title + '下的归纳主题',
+      pinned: index === 0,
+      updatedAt: new Date(base - index * day).toISOString(),
     })
-    edges.push({ source: 'family:' + family, target: 'exp:e' + String(i).padStart(6, '0'), kind: 'family', strength: 0.25 + Math.min(0.5, Math.abs(g) * 0.25) })
-  }
-  // 真实库里 28 个技能 = 1 个套件挂 25 个 + 3 个顶层技能；边另含 39 条 label 边
-  const suiteCount = 1
-  const childPerSuite = 25
-  let skillIndex = 0
-  for (let s = 0; s < suiteCount; s += 1) {
-    const suiteId = 'suite:套件' + s
-    nodes.push({ id: suiteId, kind: 'suite', label: '套件 ' + s, parent: '', depth: 0, weight: 0.5 + s / 10 })
-    edges.push({ source: 'root', target: suiteId, kind: 'root', strength: 0.55 })
-    for (let c = 0; c < childPerSuite; c += 1) {
-      const id = 'skill:套件' + s + '/' + c
-      nodes.push({ id, kind: 'skill', label: '技能 ' + s + '-' + c, parent: suiteId, depth: 1, weight: 0.5 })
-      edges.push({ source: suiteId, target: id, kind: 'suite', strength: 0.45 })
-      skillIndex += 1
+    edges.push({ from: 'root', to: { kind: 'node', id }, role: 'root', resolved: true })
+  })
+
+  let cursor = 0
+  themeCounts.forEach((count, themeIndex) => {
+    const themeId = themes[themeIndex].nodeId
+    for (let i = 0; i < count; i += 1) {
+      const id = 'atomic:a' + String(cursor + 1).padStart(3, '0')
+      atomics.push({
+        nodeId: id,
+        granularity: 'atomic',
+        kind: 'memory',
+        title: labels[cursor % labels.length] + ' #' + cursor,
+        statement: '关于' + themeNames[themeIndex] + '的一条原子记忆，保留原话与当时的判断。',
+        updatedAt: new Date(base - (cursor % 90) * day).toISOString(),
+        attributes: {
+          experienceId: 'exp:e' + String(cursor).padStart(6, '0'),
+          intent: labels[cursor % labels.length],
+          action: '记录经验',
+          outcome: ['success', 'accepted', 'partial', 'failed', 'corrected', 'unknown'][cursor % 6],
+          typeName: '类型' + (cursor % 12),
+          family: themeNames[themeIndex],
+          G: ((cursor % 21) - 10) / 10,
+          tags: ['主题' + themeIndex],
+        },
+      })
+      edges.push({ from: themeId, to: { kind: 'node', id }, role: 'theme', resolved: true })
+      cursor += 1
     }
+  })
+
+  // 原子间线索边保留在原始边里，但 gamGraphData 只取 role=theme 的顶层关系。
+  for (let i = 0; i < 564; i += 1) {
+    const source = atomics[i % atomics.length].nodeId
+    const target = atomics[(i * 7 + 3) % atomics.length].nodeId
+    edges.push({ from: source, to: { kind: 'node', id: target }, role: 'label', resolved: true })
   }
-  for (let t = 0; t < 3; t += 1) {
-    const id = 'skill:顶层' + t
-    nodes.push({ id, kind: 'skill', label: '顶层技能 ' + t, parent: '', depth: 0, weight: 0.55 })
-    edges.push({ source: 'root', target: id, kind: 'root', strength: 0.4 })
-    skillIndex += 1
-  }
-  // 39 条 label 边：真实 payload 里 label 边把共享标签的经验两两连起来，这里按对连
-  for (let i = 0; i < 39; i += 1) {
-    const source = 'exp:e' + String((i * 2) % 314).padStart(6, '0')
-    const target = 'exp:e' + String((i * 2 + 1) % 314).padStart(6, '0')
-    edges.push({ source, target, kind: 'label', strength: 0.3 })
-  }
+
   return {
-    nodes,
+    status: 'ok',
+    counts: { nodes: themes.length + atomics.length, themes: themes.length, atomics: atomics.length, edges: edges.length },
+    themes,
+    atomics,
     edges,
-    storeError: null,
-    total: 314,
-    truncated: false,
-    summary: { families: familyNames.length, experiences: 314, skills: skillIndex, suites: suiteCount },
   }
 }
 
@@ -594,7 +591,7 @@ export async function runFrameBench({
     counters.__rec = []
     counters.__marks = []
   }
-  const data = buildFixture()
+  const data = buildGamFixture()
   const react = makeReact()
   const sandbox = createSandbox({ data, settings, counters, react })
   const rafQueue = new Map()
