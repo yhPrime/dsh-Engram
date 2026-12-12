@@ -116,16 +116,16 @@ function pageNames(tree) {
 
 // ---- 1. 导航可见项 ----
 
-check('一级导航恰好六项，且按 主区/系统 两组排列', () => {
+check('一级导航恰好八项，且按 主区/系统 两组排列', () => {
   const { tree } = renderConsole(null)
   const labels = navLabels(tree)
-  assert.deepEqual(labels, ['首页', '经验', '技能', '关系图', '运行记录', '设置'])
+  assert.deepEqual(labels, ['首页', '记忆图谱', '检索', '记录', '经验', '技能', '运行记录', '设置'])
 })
 
-check('内核结构词不再占导航：族/对象/冷档/检索/记录/分类与标签都退出一级导航', () => {
+check('内核结构词不再占导航：族/对象/冷档/分类与标签都退出一级导航', () => {
   const { tree } = renderConsole(null)
   const labels = navLabels(tree)
-  for (const hidden of ['族', '对象', '冷档', '检索', '记录', '标签分级', '分类与标签']) {
+  for (const hidden of ['族', '对象', '冷档', '标签分级', '分类与标签']) {
     assert.equal(labels.includes(hidden), false, `「${hidden}」不该出现在一级导航里`)
   }
 })
@@ -137,7 +137,7 @@ check('导航项都有 hover 解释（不用先学内核词）', () => {
     const className = element.props && element.props.className
     if (typeof className === 'string' && className.split(/\s+/u).includes('eng-nav-item')) titles.push(element.props.title)
   })
-  assert.equal(titles.length, 6)
+  assert.equal(titles.length, 8)
   for (const title of titles) assert.ok(typeof title === 'string' && title !== '', '导航项缺 title 解释')
 })
 

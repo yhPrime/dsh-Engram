@@ -96,6 +96,21 @@ check('八个页面（空数据）渲染不抛错', () => {
   }
 })
 
+check('记忆图谱页：默认进 GAM 记忆层，不落到旧经验库画布', () => {
+  const tree = buildTree('graph')
+  let layer = null
+  let sawMemory = false
+  let sawLegacy = false
+  walk(tree, (element) => {
+    if (element.type.name === 'Graph') layer = element.props && element.props.layer
+    if (element.type.name === 'MemoryGraph') sawMemory = true
+    if (element.type.name === 'Graph') sawLegacy = layer !== 'memory'
+  })
+  assert.equal(layer, 'memory', 'Console 应把图层默认设为 memory')
+  assert.ok(sawMemory, '应渲染 MemoryGraph')
+  assert.equal(sawLegacy, false, '默认不应渲染旧经验库画布')
+})
+
 check('经验页：list.data=null 不再读 rows.length', () => {
   const tree = buildTree('experiences')
   let rendered = false

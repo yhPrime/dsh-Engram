@@ -147,8 +147,8 @@ export const DEFAULT_TYPE_SIMILARITY = 0.8
  */
 const GENERIC_TYPE_NAMES = new Set(['其他', '其它', '杂项', '别的', '临时', '随便', '通用', '未分类', 'other', 'misc'])
 
-export const SPACE_NAME = '经验库'
-export const SPACE_DESCRIPTION = '存放工作的经验：每条记录做法与结果，按 JitRL 优势召回，供接同类任务前参考。'
+export const SPACE_NAME = 'Engram 记忆图谱'
+export const SPACE_DESCRIPTION = 'Engram 的长期记忆图谱：保留经历、身份、纠正、承诺与做法，按图召回，接同类任务前先读。'
 export const DEFAULT_MERGE_THRESHOLD = 0.9
 export const DEFAULT_REPLACE_THRESHOLD = 0.9
 export const DEFAULT_TOMBSTONE_DAYS = 30
@@ -363,10 +363,10 @@ function emptyStore() {
 function normalizeStore(raw) {
   // 结构损坏不能静默降级成空库：空快照被下一次写回会覆盖原数据（对抗测试实测丢 2 条）。
   if (raw.experiences !== undefined && raw.experiences !== null && !Array.isArray(raw.experiences)) {
-    throw new Error(`经验库结构损坏：experiences 应为数组，实际是 ${typeof raw.experiences}`)
+    throw new Error(`Engram 数据结构损坏：experiences 应为数组，实际是 ${typeof raw.experiences}`)
   }
   if (raw.types !== undefined && raw.types !== null && !Array.isArray(raw.types)) {
-    throw new Error(`经验库结构损坏：types 应为数组，实际是 ${typeof raw.types}`)
+    throw new Error(`Engram 数据结构损坏：types 应为数组，实际是 ${typeof raw.types}`)
   }
   const rawTypes = Array.isArray(raw.types)
     ? raw.types.filter((type) => type && typeof type === 'object' && !Array.isArray(type) && typeof type.id === 'string' && type.id !== '')
@@ -378,7 +378,7 @@ function normalizeStore(raw) {
   const seenTypeIds = new Set()
   for (const type of types) {
     if (seenTypeIds.has(type.id)) {
-      throw new Error(`经验库结构损坏：类型 id 重复（${type.id}）——一个 id 只能对应一个类型`)
+      throw new Error(`Engram 数据结构损坏：类型 id 重复（${type.id}）——一个 id 只能对应一个类型`)
     }
     seenTypeIds.add(type.id)
   }
@@ -470,7 +470,7 @@ export function rebuildManifest(dataDir, options = {}) {
     // R6 缺陷：library 根被替换成普通文件（ENOTDIR）时必须报结构损坏，不能静默按 0 行重建。
     try {
       const libraryStat = fs.statSync(path.join(dataDir, 'library'))
-      if (!libraryStat.isDirectory()) throw new Error('经验库结构损坏：library 不是目录')
+      if (!libraryStat.isDirectory()) throw new Error('Engram 数据结构损坏：library 不是目录')
     } catch (error) {
       if (error && /结构损坏/u.test(String(error.message || ''))) throw error
     }
@@ -677,7 +677,7 @@ export function readManifest(dataDir) {
   // manifest 存在但解析失败、磁盘上又没有分片或旧库可回退时，不能当成「空库」：
   // 用户会以为数据凭空消失，下一次写入还可能覆盖掉现场。这里明确报不可读。
   if (broken && !sharded && !fs.existsSync(storeFile(dataDir))) {
-    throw new Error(`经验库 manifest.json 解析失败：${String((parseError && parseError.message) || parseError)}（${manifestPath(dataDir)}）`)
+    throw new Error(`Engram 数据 manifest.json 解析失败：${String((parseError && parseError.message) || parseError)}（${manifestPath(dataDir)}）`)
   }
   // 没有分片可参考：要么是还没迁移的老库（有 exp-lib.json），要么本来就是空库。
   if (manifest === null && !sharded) return null
@@ -696,7 +696,7 @@ export function readManifest(dataDir) {
   if (manifest === null) {
     // 有旧单文件库时仍可降级读（零写盘）；连旧库都没有才报锁忙。
     if (fs.existsSync(storeFile(dataDir))) return null
-    throw new Error('经验库正被另一个进程写入（manifest 缺失且自愈被跳过），稍后重试')
+    throw new Error('Engram 数据正被另一个进程写入（manifest 缺失且自愈被跳过），稍后重试')
   }
   return manifest
 }
@@ -2634,7 +2634,7 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
   }
   if (experiences.length === 0) {
     // 空库同样算「没有足够相关」：调用方（界面/模型）靠 weak 判断要不要硬推候选。
-    return attach({ intent, V: 0, neighbor_count: 0, mode: 'evidence', degenerate: true, note: '经验库没有可见条目。', candidates: [], weak: true, topSimilarity: 0 })
+    return attach({ intent, V: 0, neighbor_count: 0, mode: 'evidence', degenerate: true, note: 'Engram 记忆图谱没有可见条目。', candidates: [], weak: true, topSimilarity: 0 })
   }
   const queryContext = normalizeContext(options.context)
   const k = Math.max(1, Math.trunc(Number(limit) || 8))
@@ -3274,7 +3274,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400, options = {}) 
       /* 族目录读不出来就不列 */
     }
   }
-  let text = `【经验库】共 ${active} 条 · exp_recall 取经验 / exp_record 记一条 / exp_object 记多步`
+  let text = `【Engram 记忆图谱】共 ${active} 条 · exp_recall 取经验 / exp_record 记一条 / exp_object 记多步`
   for (const extra of extras) {
     if (extra === '') continue
     const next = `${text} · ${extra}`
@@ -3298,7 +3298,7 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
   const clusters = Array.isArray(store.clusters) ? store.clusters : []
   const nonEmptyClusters = clusters.filter((cluster) => (Number(cluster.stats && cluster.stats.count) || 0) > 0).length
   const lines = [
-    "【经验库】记不记由你判断，不必每轮都记：只记以后能复用、能落成做法的（踩坑、纠正、验证过的流程），琐事与流水账不记。接同类任务先用 exp_recall(intent)：默认相似度主序、Â 次序；mode=evidence 表示没有成败对照，排的是证据强度。记时用 exp_record（同一意图换做法复用同一 intent）；用过某条用 exp_feedback 报 helped/hurt。类型用 exp_type 管。沉淀技能能带脚本：exp_consolidate(…, files:[…], install:true) 或对已有技能用 exp_skill_attach。",
+    "【Engram 记忆图谱】记不记由你判断，不必每轮都记：只记以后能复用、能落成做法的（踩坑、纠正、验证过的流程），琐事与流水账不记。接同类任务先用 exp_recall(intent)：默认相似度主序、Â 次序；mode=evidence 表示没有成败对照，排的是证据强度。记时用 exp_record（同一意图换做法复用同一 intent）；用过某条用 exp_feedback 报 helped/hurt。类型用 exp_type 管。沉淀技能能带脚本：exp_consolidate(…, files:[…], install:true) 或对已有技能用 exp_skill_attach。",
     `共 ${active} 条（类型 ${userTypes.length}/${maxTypes}，簇 ${nonEmptyClusters}/${clusters.length}）；召回先按簇路由，无同族回退全库。`,
     "类型/簇（描述越具体，写入与召回越准）：",
   ]

@@ -143,7 +143,7 @@ check('模块加载时不发请求（首屏才请求）', () => {
 const { ctx, injected, registrations } = makeCtx()
 module.apply(ctx)
 
-check('注册四处：侧栏经验库、主面板、插件页卡片、会话底部「存经验」', () => {
+check('注册四处：侧栏记忆图谱、主面板、插件页卡片、会话底部「存经验」', () => {
   assert.deepEqual(injected, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions'])
   const names = registrations.map((entry) => entry.registration.name)
   assert.deepEqual(names, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions'])
@@ -152,12 +152,12 @@ check('注册四处：侧栏经验库、主面板、插件页卡片、会话底�
   }
 })
 
-check('侧栏 id 与主面板 key 都是 exp-ui，label 是「经验库」', () => {
+check('侧栏 id 与主面板 key 都是 exp-ui，label 是「Engram 记忆图谱」', () => {
   const panellist = registrations.find((entry) => entry.registration.name === 'sidebar.panellist')
   const main = registrations.find((entry) => entry.registration.name === 'main')
   assert.equal(panellist.registration.id, 'exp-ui')
   assert.equal(main.registration.key, 'exp-ui')
-  assert.equal(panellist.registration.label(), '经验库')
+  assert.equal(panellist.registration.label(), 'Engram 记忆图谱')
 })
 
 check('侧栏那格只放自己的 16 栅格标记：按 size 透传、没有按钮/点击', () => {
@@ -198,7 +198,7 @@ check('插件页卡片挂在自己的包名上（dsh-engram）', () => {
   assert.equal(card.registration.key, 'dsh-engram')
   const element = card.component()
   assert.equal(typeof element.type, 'string')
-  assert.ok(JSON.stringify(element).includes('经验库'))
+  assert.ok(JSON.stringify(element).includes('Engram 记忆图谱'))
 })
 
 check('主面板首屏（state=null）渲染不抛错', () => {
@@ -425,14 +425,14 @@ check('会话底部按钮：图标按钮，无文字无边框，尺寸对齐旁�
   assert.equal(typeof action, 'function', '按钮组件没有导出给测试')
   const element = action({ sessionId: 's1', messageId: 'm1' })
   assert.equal(element.type, 'button')
-  assert.equal(element.props['aria-label'], '存入经验库')
+  assert.equal(element.props['aria-label'], '记入记忆图谱')
   assert.equal(element.props.style.width, 'calc(28px + var(--dsh-content-font-delta, 0px))')
   assert.equal(element.props.style.height, 'calc(28px + var(--dsh-content-font-delta, 0px))')
   assert.equal(element.props.style.border, 'none')
   assert.equal(element.props.style.padding, '6px')
   assert.equal(element.props.style.borderRadius, 'var(--dsw-radius-sm, 6px)')
   assert.equal(element.props.style.background, 'transparent')
-  assert.ok(String(element.props.title).includes('存进经验库'))
+  assert.ok(String(element.props.title).includes('记入记忆图谱'))
   // 只放图标：不能有文字子节点
   const children = (element.children || []).filter((child) => child !== null && child !== undefined)
   assert.equal(children.length, 1)
@@ -619,7 +619,7 @@ check('设置页：二级菜单分屏，默认只露出「存储位置」一档'
   const settings = module.Settings
   assert.equal(typeof settings, 'function', '设置页没有导出给测试')
   const serialized = JSON.stringify(settings({}), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  for (const label of ['存储位置', '备份与账号', '内核参数', '界面与关系图', '维护']) {
+  for (const label of ['存储位置', '备份与账号', '内核参数', '界面与记忆图谱', '维护']) {
     assert.ok(serialized.includes(label), `缺少二级菜单：${label}`)
   }
   assert.ok(serialized.includes('恢复默认'), '存储位置的操作没渲染')
@@ -642,11 +642,11 @@ check('设置页：每一档都能单独渲染出自己的内容', () => {
   assert.ok(render('maintenance').includes('技能校验'))
   assert.ok(render('maintenance').includes('运行信息'))
 })
-check('主面板对空数据渲染也不抛错，且标题是「经验库」', () => {
+check('主面板对空数据渲染也不抛错，且标题是「Engram 记忆图谱」', () => {
   const panel = registrations.find((entry) => entry.registration.name === 'main').component
   const tree = panel({})
   const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(serialized.includes('经验库'))
+  assert.ok(serialized.includes('Engram 记忆图谱'))
   assert.ok(serialized.includes('经验'))
   assert.ok(serialized.includes('技能'))
   assert.ok(serialized.includes('运行记录'))
@@ -718,7 +718,7 @@ check('manifest：单包（dsh-engram）同时声明 bundle 与 client、图标�
   assert.ok(icon.size > 0 && icon.size < 256 * 1024)
   for (const locale of ['zh', 'en']) {
     const dict = JSON.parse(fs.readFileSync(path.join(root, 'locale', `${locale}.json`), 'utf8'))
-    assert.equal(dict.meta.title, locale === 'zh' ? '经验库' : 'Engram')
+    assert.equal(dict.meta.title, locale === 'zh' ? 'Engram 记忆图谱' : 'Engram')
     assert.ok(dict.meta.description.length > 10)
   }
 })

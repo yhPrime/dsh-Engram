@@ -398,7 +398,7 @@ export function createMockUsage() {
     { at: minutesAgo(21), tool: 'exp_feedback', ok: true, id: 'ex_mock_01', feedback: 'helped' },
     { at: minutesAgo(35), tool: 'exp_recall', ok: true, intent: '修插件启动报错', limit: 4, route_score: 0.18, ids: ['ex_mock_04'] },
     { at: minutesAgo(52), tool: 'exp_type', ok: true, op: 'list' },
-    { at: minutesAgo(70), tool: 'exp_recall', ok: false, intent: '给一个不存在的任务找做法', error: '经验库没有可见条目。' },
+    { at: minutesAgo(70), tool: 'exp_recall', ok: false, intent: '给一个不存在的任务找做法', error: 'Engram 记忆图谱没有可见条目。' },
     { at: minutesAgo(95), tool: 'exp_record', ok: true, intent: '批量改文件名前缀时把顺序改乱了', action: '用通配符一次性重命名全部文件', op: 'added' },
     { at: minutesAgo(140), tool: 'exp_feedback', ok: true, id: 'ex_mock_03', feedback: 'neutral' },
     { at: minutesAgo(180), tool: 'exp_recall', ok: true, intent: '导出表格前先冻结表头', limit: 3, route_score: 0.24, ids: ['ex_mock_11'] },
@@ -715,7 +715,7 @@ export function createMockSource() {
     mode: 'mock',
     label: '示例数据',
     readOnly: false,
-    notice: '当前是示例数据（exp-ui 内置）：可以放心点，反馈只改这份假数据，不会写入真实经验库。',
+    notice: '当前是示例数据（exp-ui 内置）：可以放心点，反馈只改这份假数据，不会写入真实 Engram 数据。',
     read() {
       const bucketBytes = Buffer.byteLength(JSON.stringify(store), 'utf8')
       const manifestBytes = 46 * 1024

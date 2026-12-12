@@ -1586,11 +1586,11 @@ export function renderCatalogText(entries, update = false) {
   const list = Array.isArray(entries) ? entries : []
   const lines = ['<system-reminder>']
   lines.push(update
-    ? '经验库技能清单已更新，替换本会话此前所有同类清单；只用这份里的名字。'
-    : '这是本会话已命中的经验库技能清单。正文已在上文；要细节按 exp_recall({skill, load:true}) 重取，别从清单猜步骤。')
+    ? 'Engram 技能清单已更新，替换本会话此前所有同类清单；只用这份里的名字。'
+    : '这是本会话已命中的 Engram 技能清单。正文已在上文；要细节按 exp_recall({skill, load:true}) 重取，别从清单猜步骤。')
   lines.push('')
   lines.push('<available_skills>')
-  if (list.length === 0) lines.push('- （本会话已无可用经验库技能）')
+  if (list.length === 0) lines.push('- （本会话已无可用 Engram 技能）')
   // 描述是用户可控数据（由 exp_record / exp_consolidate 的 action/note/intent 派生）：
   // 原样拼进来时，描述里的 `</system-reminder>` / `<available_skills>` 会让包裹提前闭合，
   // 清单后半段与收尾指引掉到提醒之外（R11-7 实测全文各出现 2 次）。渲染层把 `<` 中和成
@@ -1599,7 +1599,7 @@ export function renderCatalogText(entries, update = false) {
   lines.push('</available_skills>')
   lines.push('')
   lines.push(list.length === 0
-    ? '此前的经验库技能清单作废，不要再用那些名字。'
+    ? '此前的 Engram 技能清单作废，不要再用那些名字。'
     : "清单只有名字与截断描述，不带正文。对不上锚点或正文已不在上文时，先用 exp_recall({skill:'<slug>', load:true}) 取回正文再动手。")
   lines.push('</system-reminder>')
   return lines.join('\n')

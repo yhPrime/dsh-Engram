@@ -139,7 +139,7 @@ const { module, source } = loadClient(doc, {
     '--dsw-alias-border-l1': 'rgba(255, 255, 255, 0.14)',
   },
 })
-const LONG_TIP = '开启时，每轮系统提示里会多一段以「【经验库】」开头的说明（条数/类型目录/用法）。关掉后要重载插件才会撤掉已经注册的那一段——保存后提示段不会立刻消失。'
+const LONG_TIP = '开启时，每轮系统提示里会多一段以「【Engram 记忆图谱】」开头的说明（条数/类型目录/用法）。关掉后要重载插件才会撤掉已经注册的那一段——保存后提示段不会立刻消失。'
 
 check('样式：气泡在 body 层 fixed 定位，宽度按视口上限收（旧的内联气泡已移除）', () => {
   assert.ok(source.includes('.eng-tip-layer'), '缺少 .eng-tip-layer 样式')

@@ -1,8 +1,8 @@
 /* module: 00-shell */
 /**
- * 经验库控制台（dsh-engram client 半）
+ * Engram 记忆图谱控制台（dsh-engram client 半）
  *
- * 八个页面覆盖内核全部能力：概览 / 关系图 / 经验 / 族 / 对象 / 检索 / 记录 / 技能 / 使用记录 / 设置。
+ * 八个导航覆盖内核全部能力：首页 / 记忆图谱 / 检索 / 记录 / 经验 / 技能 / 运行记录 / 设置；族、对象、标签、冷档保留为隐藏路由。
  * 只通过 `/exp-ui/api/*` 访问数据；mock 与 live 返回形状一致。
  */
 
@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
 
     const PANEL_ID = 'exp-ui'
     const PACKAGE_NAME = 'dsh-engram'
-    const TITLE = '经验库'
+    const TITLE = 'Engram 记忆图谱'
     const API = '/exp-ui/api'
 
     const STYLE_ID = 'dsh-engram/styles'

@@ -42,6 +42,8 @@
       // `#tags` 深链进来时一次性定位到设置的「分类与标签」；之后 Settings 自己管 section。
       const deepLinkSection = initialHash !== null && initialHash.section ? initialHash.section : undefined
       const [focusId, setFocusId] = useState(null)
+      // 记忆图谱页的层：memory = GAM 主题/原子/关系边；experience = 旧经验视图（回退）关系图。
+      const [graphLayer, setGraphLayer] = useState('memory')
       const [density] = useState(() => {
         try { return localStorage.getItem('eng:density') === 'compact' ? 'compact' : 'comfortable' } catch { return 'comfortable' }
       })
@@ -267,7 +269,7 @@
       const content = (() => {
         if (tab === 'overview') return h(Overview, { state, onGo: go, onChanged: loadState, onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         // 关系图详情卡里的「在经验里打开」：跳经验页并选中这一条（0.44 D7）。
-        if (tab === 'graph') return h(Graph, { onOpen: (id) => { setFocusId(id); setTab('experiences') } })
+        if (tab === 'graph') return h(Graph, { onOpen: (id) => { setFocusId(id); setTab('experiences') }, layer: graphLayer, onLayer: setGraphLayer })
         if (tab === 'experiences') return h(Experiences, {
           key: 'exp-' + safeView + '|' + safeFilters.typeId + '|' + safeFilters.family,
           view: safeView,
@@ -327,7 +329,7 @@
               h('span', { className: 'eng-brand-mark', title: state ? '数据目录：' + state.dataDir : '' }, brandMark),
               h('div', { className: 'eng-brand-text' },
                 h('div', { className: 'eng-brand-name' }, TITLE),
-                h('div', { className: 'eng-brand-sub' }, '经验与技能引擎'))),
+                h('div', { className: 'eng-brand-sub' }, 'GAM 记忆图谱 · 经验与技能引擎'))),
             h('div', { className: 'eng-toolbar' },
               h('button', {
                 key: 'search',
@@ -335,7 +337,7 @@
                 className: 'eng-search',
                 title: '搜索与命令（Ctrl / ⌘ + K）',
                 onClick: () => setPaletteOpen(true),
-              }, h(NavIcon, { name: 'search' }), h('span', { className: 'eng-search-text' }, '搜索经验、技能、页面…'), h(Kbd, null, '⌘K')),
+              }, h(NavIcon, { name: 'search' }), h('span', { className: 'eng-search-text' }, '搜索记忆、经验、技能、页面…'), h(Kbd, null, '⌘K')),
               h('button', { key: 'help', type: 'button', className: 'eng-icon-btn', title: '快捷键与术语（?）', onClick: () => setShortcutsOpen(true) }, '?'),
               source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn', title: '当前读的是示例数据，不是真实库' }, '示例数据') : null,
               h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll, title: refreshedAt ? '最近刷新 ' + refreshedAt + '（Shift + R）' : '重新拉取数据（Shift + R）' }, refreshing ? '刷新中…' : '刷新'))),

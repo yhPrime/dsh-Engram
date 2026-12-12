@@ -115,7 +115,7 @@ await check('缺 ui/platform.mjs：index.js 可 import、apply 不抛、工具�
     fs.rmSync(path.join(base, 'ui', 'platform.mjs'), { force: true })
     const entry = await import(pathToFileURL(path.join(base, 'index.js')).href)
     assert.equal(entry.API_PREFIX, '/exp-ui/api')
-    assert.equal(entry.APP_NAME, '经验库')
+    assert.equal(entry.APP_NAME, 'Engram 记忆图谱')
     assert.equal(typeof entry.buildState, 'function', '构建器名字仍保留')
     await assert.rejects(() => entry.buildState({}), /platform|ERR_MODULE_NOT_FOUND/, '缺件时构建器调用应失败而不是驻留')
 

@@ -88,7 +88,7 @@ check('空数据渲染：不抛错，带品牌名与导航', () => {
   const tree = panel()
   const text = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
   // 0.42 IA 收敛：一级导航只剩六项；族/对象/冷档/检索/记录/标签分级不再占导航（路由仍在）。
-  for (const label of ['经验库', '首页', '经验', '技能', '关系图', '运行记录', '设置']) {
+  for (const label of ['Engram 记忆图谱', '首页', '记忆图谱', '检索', '记录', '经验', '技能', '运行记录', '设置']) {
     assert.ok(text.includes(label), `缺少 ${label}`)
   }
 })

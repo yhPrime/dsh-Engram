@@ -126,7 +126,7 @@ await check('GET /health：app=exp-ui、mock、可写', async () => {
   const { status, payload } = await mockCall('/health')
   assert.equal(status, 200)
   assert.equal(payload.ok, true)
-  assert.equal(payload.data.app, '经验库')
+  assert.equal(payload.data.app, 'Engram 记忆图谱')
   assert.equal(payload.data.version, pluginVersion())
   assert.equal(payload.data.source, 'mock')
   assert.equal(payload.data.readOnly, false)
@@ -136,7 +136,7 @@ await check('GET /state：15/12/6 与示例数据说明', async () => {
   const { status, payload } = await mockCall('/state')
   assert.equal(status, 200)
   const data = payload.data
-  assert.equal(data.app, '经验库')
+  assert.equal(data.app, 'Engram 记忆图谱')
   assert.equal(data.source.mode, 'mock')
   assert.equal(data.source.label, '示例数据')
   assert.equal(data.source.readOnly, false)
@@ -346,7 +346,7 @@ await check('live：没配 dataDir 时按默认/设置目录（无文件则空�
     const state = await call(source, '/state')
     assert.equal(state.status, 200)
     assert.equal(state.payload.data.exists, false)
-    assert.ok(state.payload.data.notice.includes('没有找到经验库文件'))
+    assert.ok(state.payload.data.notice.includes('没有找到 Engram 数据文件'))
   } finally {
     if (old === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = old

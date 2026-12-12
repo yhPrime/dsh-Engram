@@ -1425,7 +1425,7 @@ export function buildTools(defineTool, config = {}) {
         derivedFromCount: draft.derivedFrom.length,
         commit: made.commit,
         files: attached === null ? [] : attached.files.map((item) => item.path),
-        hint: `技能已写入 .exp/skills/${made.slug}/（归经验库自己管，不写 DSH skills 目录）；${attached === null ? '' : `附件 ${attached.files.length} 个（scripts/）；`}先用 exp_feedback("skill:${made.slug}", "helped") 累积，≥3 次且比例 ≥0.8 后 exp_recall 会只返回它。`,
+        hint: `技能已写入 .exp/skills/${made.slug}/（归记忆图谱自己管，不写 DSH skills 目录）；${attached === null ? '' : `附件 ${attached.files.length} 个（scripts/）；`}先用 exp_feedback("skill:${made.slug}", "helped") 累积，≥3 次且比例 ≥0.8 后 exp_recall 会只返回它。`,
       }
     },
   })

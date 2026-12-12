@@ -485,6 +485,28 @@
 .eng-tag-new { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-2); }
 .eng-tag-groups-inline { display: flex; flex-direction: column; gap: 2px; }
 .eng-tag-inline-group { display: block; }
+/* GAM 记忆层（0.56 UI）：只读图谱、状态卡；宽窄屏自适应与长文本折行 */
+.eng-graph-memory { display: flex; flex-direction: column; gap: var(--eng-s-3); height: 100%; min-height: 0; padding: var(--eng-s-4); }
+.eng-graph-memory-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--eng-s-2); }
+.eng-graph-memory-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.eng-gam-stack { display: flex; flex-direction: column; gap: var(--eng-s-3); min-width: 0; }
+.eng-gam-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--eng-s-2); }
+.eng-gam-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--eng-s-2); }
+.eng-gam-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-2); margin-bottom: var(--eng-s-2); }
+.eng-gam-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); min-width: 0; }
+.eng-gam-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--eng-s-2); align-items: start; padding: var(--eng-s-2); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-2); background: var(--dsw-alias-bg-layer-1); min-width: 0; }
+.eng-gam-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eng-gam-title { min-width: 0; overflow-wrap: anywhere; word-break: break-word; font-weight: var(--eng-fw-strong); }
+.eng-gam-text { max-height: 7.5em; overflow: auto; color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.eng-gam-meta { color: var(--dsw-alias-label-tertiary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--eng-fs-micro); overflow-wrap: anywhere; word-break: break-word; }
+.eng-gam-node { display: flex; flex-direction: column; gap: var(--eng-s-1); min-width: 0; }
+/* 旧经验视图（回退）层：左上角标明当前口径，并提供回到记忆层 */
+.eng-graph-layer-bar { position: absolute; top: var(--eng-s-3); left: var(--eng-s-3); z-index: var(--eng-z-card); display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); }
+.eng-graph-layer-tag { padding: 2px var(--eng-s-2); border: 1px solid var(--eng-tone-warn-fg); border-radius: var(--eng-r-full); background: var(--eng-tone-warn-bg); color: var(--eng-tone-warn-fg); font-size: var(--eng-fs-micro); }
+@media (max-width: 720px) {
+  .eng-graph-memory { padding: var(--eng-s-2); }
+  .eng-gam-row { grid-template-columns: 1fr; }
+}
 /* 系统减弱动效：无位移、无 shimmer、无缩放（放在 PANEL_CSS 最后） */
 @media (prefers-reduced-motion: reduce) {
   .eng-app *, .eng-app *::before, .eng-app *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

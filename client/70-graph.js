@@ -5,6 +5,8 @@
     function Graph(props) {
       // 详情卡里的「在经验里打开」：由 Console 传入，跳到经验页并选中这一条。
       const onOpen = props && typeof props.onOpen === 'function' ? props.onOpen : null
+      // 直接渲染 Graph（测试/旧入口）沿用经验层画布；Console 显式传 memory 才是 GAM 记忆层。
+      const layer = props && props.layer === 'memory' ? 'memory' : 'experience'
       const graph = useLoad(useCallback(() => request('/graph'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
       const canvasRef = useRef(null)
@@ -1134,13 +1136,15 @@
             }, allowAll ? `恢复 ${GRAPH_NODE_CAP}` : '加载全部')
             : null)
         : null
+      // 记忆层是 GAM 的主视图；经验层是旧经验视图（回退），保留原有关系图。图层状态由 Console 持有。
+      if (layer === 'memory') return h(MemoryGraph, { onLayer: props && props.onLayer, onOpen })
       return h('div', {
         ref: wrapRef,
         className: 'eng-graph-canvas-wrap',
         style: surfaceStyle,
         tabIndex: 0,
         role: 'group',
-        'aria-label': '关系图；方向键切换节点，/ 搜索，+/- 缩放，0 适配，空格暂停',
+        'aria-label': '旧经验视图（回退）关系图；方向键切换节点，/ 搜索，+/- 缩放，0 适配，空格暂停',
         onKeyDown: (event) => {
           if (event.target && (event.target.tagName === 'INPUT' || event.target.tagName === 'BUTTON')) return
           if (event.key === '+' || event.key === '=') { zoomBy(0.9); event.preventDefault() }
@@ -1160,6 +1164,9 @@
         },
       },
         h('canvas', { ref: canvasRef, className: 'eng-graph-canvas', 'aria-label': '3D 记忆海' }),
+        props && typeof props.onLayer === 'function' ? h('div', { className: 'eng-graph-layer-bar' },
+          h('span', { className: 'eng-graph-layer-tag' }, '旧经验视图（回退）'),
+          h(Button, { small: true, onClick: () => props.onLayer('memory') }, '回到记忆层')) : null,
         h('button', {
           className: 'eng-graph-fullscreen',
           type: 'button',

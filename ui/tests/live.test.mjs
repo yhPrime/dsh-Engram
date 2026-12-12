@@ -70,7 +70,7 @@ check('没有 dataDir：按默认目录兜底，空库不抛错', () => {
     assert.equal(read.exists, false)
     assert.equal(read.manifest, null)
     assert.deepEqual(source.hot().store.experiences, [])
-    assert.ok(read.notice.includes('没有找到经验库文件'))
+    assert.ok(read.notice.includes('没有找到 Engram 数据文件'))
     assert.equal(source.readOnly, false)
   } finally {
     if (old === undefined) delete process.env.DSH_HOME

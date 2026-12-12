@@ -30,10 +30,10 @@
         }
       }
       const title = state === 'ok'
-        ? '已存入经验库（控制台「经验」页可看到，结果待回填）'
+        ? '已记入记忆图谱（控制台「经验」与「记忆图谱」页可查，结果待回填）'
         : state === 'err'
           ? `存入失败：${detail || '未知原因'}（点一下重试）`
-          : '把这条对话存进经验库'
+          : '把这条对话记入记忆图谱'
       // 和宿主 MessageIconActions 完全同一套尺寸/配色（28px 盒子、6px 内边距、radius-sm、tertiary 色、hover 变色）
       const style = {
         display: 'inline-flex',
@@ -61,7 +61,7 @@
         className: 'eng-save-exp',
         style,
         title,
-        'aria-label': '存入经验库',
+        'aria-label': '记入记忆图谱',
         'data-state': state,
         disabled: state === 'busy',
         onClick: save,
@@ -136,8 +136,8 @@
         function BundleCard() {
           return h('div', { className: 'eng-card', style: { padding: 16 } },
             h('div', { className: 'eng-brand-name' }, TITLE),
-            h('div', { className: 'eng-muted', style: { margin: '6px 0 12px' } }, '经验与技能的本地控制台：记录、检索、沉淀、校验。'),
-            h(Button, { kind: 'primary', onClick: () => ctx.layout.selectPanel(PANEL_ID) }, '打开经验库'))
+            h('div', { className: 'eng-muted', style: { margin: '6px 0 12px' } }, 'Engram 记忆图谱控制台：记忆 / 经验 / 技能，可记录、检索、沉淀、校验。'),
+            h(Button, { kind: 'primary', onClick: () => ctx.layout.selectPanel(PANEL_ID) }, '打开记忆图谱'))
         }
         try {
           disposers.push(ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 45, label: () => TITLE }, PanelGlyph)))

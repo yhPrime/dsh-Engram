@@ -1,7 +1,7 @@
 {
   "name": "dsh-engram",
-  "version": "0.54.0",
-  "description": "Engram（记忆痕迹）：经验与技能引擎 + 经验库控制台，一个标准 DSH 插件。",
+  "version": "0.55.0",
+  "description": "Engram（记忆痕迹）：GAM 记忆图谱 + 经验与技能引擎，一个标准 DSH 插件。",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -50,6 +50,7 @@
     "ui/api-skill.js",
     "ui/api-settings.js",
     "ui/api-graph.js",
+    "ui/api-gam.js",
     "ui/live.js",
     "ui/mock.js",
     "ui/data-source.js",

@@ -186,8 +186,8 @@
             small: true,
             kind: current.globalRegistered ? undefined : 'primary',
             title: current.globalRegistered
-              ? '把链接从 DSH skills 目录里删掉，技能回到经验库排序'
-              : '链接进 DSH 的 skills 目录：之后由 DSH 当普通技能加载，经验库不再排序它',
+              ? '把链接从 DSH skills 目录里删掉，技能回到记忆图谱排序'
+              : '链接进 DSH 的 skills 目录：之后由 DSH 当普通技能加载，记忆图谱不再排序它',
             onClick: () => act(async () => {
               const out = await request('/skill-global', { method: 'POST', body: { slug: current.id || pathOfCurrent, action: current.globalRegistered ? 'unregister' : 'register' } })
               return out.registered
@@ -199,7 +199,7 @@
             key: 'simple-forget',
             small: true,
             kind: 'danger',
-            title: confirmForget === pathOfCurrent ? '再点一次就删掉这个技能目录' : '从经验库删除这个技能',
+            title: confirmForget === pathOfCurrent ? '再点一次就删掉这个技能目录' : '从记忆图谱删除这个技能',
             onClick: () => {
               if (confirmForget !== pathOfCurrent) {
                 setConfirmForget(pathOfCurrent)
@@ -226,7 +226,7 @@
             key: 'root-forget',
             small: true,
             kind: 'danger',
-            title: confirmForget === pathOfCurrent ? `再点一次会删除整棵子树（${skillCount} 个技能）` : '连同全部子技能从经验库删除',
+            title: confirmForget === pathOfCurrent ? `再点一次会删除整棵子树（${skillCount} 个技能）` : '连同全部子技能从记忆图谱删除',
             onClick: () => {
               if (confirmForget !== pathOfCurrent) {
                 setConfirmForget(pathOfCurrent)
@@ -248,7 +248,7 @@
             key: 'child-forget',
             small: true,
             kind: 'danger',
-            title: confirmForget === pathOfCurrent ? '再点一次就删掉这个技能（含后代）' : '从经验库删除这个技能（含后代）',
+            title: confirmForget === pathOfCurrent ? '再点一次就删掉这个技能（含后代）' : '从记忆图谱删除这个技能（含后代）',
             onClick: () => {
               if (confirmForget !== pathOfCurrent) {
                 setConfirmForget(pathOfCurrent)
@@ -363,16 +363,16 @@
                   currentReviewState !== 'active' ? h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'revive', note: '控制台恢复使用' } }); return '已恢复技能' }) }, '恢复') : null),
                 h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } }, isRootSkill || isChild
                   ? (allRegistered
-                    ? `已全部注册到全局（${registeredCount}/${skillCount}）：DSH 会把它们当普通技能加载，经验库不再排序/召回。`
+                    ? `已全部注册到全局（${registeredCount}/${skillCount}）：DSH 会把它们当普通技能加载，记忆图谱不再排序/召回。`
                     : `套件内已注册 ${registeredCount}/${skillCount} 个技能；注册 / 取消注册在管理卡里按子树执行。`)
                   : (current !== null && current.globalRegistered
-                    ? `已注册到全局（${current.globalPath || 'DSH skills 目录'}）：DSH 会把它当真实技能加载，经验库不再排序/召回它；点「取消注册」回到经验库管理。`
-                    : '还没注册到全局：它归经验库自己管，召回时按需以技能形态交给模型；要当普通技能用就点「注册技能到全局」。')),
-                // 0.21.0 P2：两条路互斥，别让人以为注册后还能享受经验库的复用回执/排序。
+                    ? `已注册到全局（${current.globalPath || 'DSH skills 目录'}）：DSH 会把它当真实技能加载，记忆图谱不再排序/召回它；点「取消注册」回到记忆图谱管理。`
+                    : '还没注册到全局：它归记忆图谱自己管，召回时按需以技能形态交给模型；要当普通技能用就点「注册技能到全局」。')),
+                // 0.21.0 P2：两条路互斥，别让人以为注册后还能享受记忆图谱的复用回执/排序。
                 isGroup
                   ? null
                   : h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } },
-                    '注册到全局与经验库召回二选一：注册到全局＝交给 DSH 当普通技能加载，经验库就不再排序 / 召回 / 发复用回执；留在经验库＝由 exp_recall 按需把正文交给模型（首给全文、再命中给短回执、压缩后重取）。两边同时要，只会得到两份正文、两套口径。'),
+                    '注册到全局与记忆图谱召回二选一：注册到全局＝交给 DSH 当普通技能加载，记忆图谱就不再排序 / 召回 / 发复用回执；留在记忆图谱＝由 exp_recall 按需把正文交给模型（首给全文、再命中给短回执、压缩后重取）。两边同时要，只会得到两份正文、两套口径。'),
                 current !== null && Array.isArray(current.files) && current.files.length > 0
                   ? h('div', { style: { marginBottom: 10 } }, h('div', { className: 'eng-label', style: { marginBottom: 4 } }, '脚本附件'), current.files.map((file) => h('div', { key: file, className: 'eng-mono eng-muted' }, file)))
                   : null,
@@ -504,7 +504,7 @@
     /**
      * 「添加技能」：把外部技能拖进来 / 选文件夹 / 选 SKILL.md 导入。
      *
-     * 安装位置是固定的（经验库 `.exp/skills/<slug>/`），所以不再让用户填路径——
+     * 安装位置是固定的（记忆图谱 `.exp/skills/<slug>/`），所以不再让用户填路径——
      * 路径框除了制造「填了也没用」的误会没有别的用。浏览器读不到任意路径，
      * 只能读用户亲手选/拖的文件，因此入口做成拖拽区 + 两个选择器。
      *

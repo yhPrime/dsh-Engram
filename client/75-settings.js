@@ -532,7 +532,7 @@
         h('div', { className: 'eng-stat-main' }, main),
         sub ? h('div', { className: 'eng-muted' }, sub) : null)
       // 0.42 D2：「标签分级」不再占一级导航，收进设置 →「分类与标签」。
-      const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与关系图'], ['tags', '分类与标签'], ['maintenance', '维护']]
+      const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与记忆图谱'], ['tags', '分类与标签'], ['maintenance', '维护']]
       // 0.43 D3：这是页内二级导航，不是 tablist —— 用 nav 语义（aria-current）而不是 aria-selected。
       const subnav = h(Segmented, {
         items: nav.map(([key, label]) => ({ key, label })),
@@ -551,7 +551,7 @@
         section === 'storage' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '存储位置'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '选一个父目录，经验库会自动建在它下面的 .exp 里；也可以直接选已有的 .exp。'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '选一个父目录，Engram 会自动建在它下面的 .exp 里；也可以直接选已有的 .exp。'),
           h('div', { className: 'eng-actions', style: { marginBottom: 10 } },
             h('input', {
               className: 'eng-input',
@@ -573,7 +573,7 @@
           h('dl', { className: 'eng-kv' },
             h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
-            h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
+            h('dt', null, '旧经验数据文件（回退）'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '该文件大小'), h('dd', null, fmtBytes(data.bytes)),
             h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
             h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'))),
@@ -595,7 +595,7 @@
         section === 'backup' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, 'Git 同步'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 12 } }, '把经验库当普通 git 仓库同步到远端：只提交当前数据目录，拉取只做 fast-forward，冲突交回给人。选好仓库就等于连上了，不用再点第二次。'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 12 } }, '把 Engram 数据目录当普通 git 仓库同步到远端：只提交当前数据目录，拉取只做 fast-forward，冲突交回给人。选好仓库就等于连上了，不用再点第二次。'),
           h('div', { className: 'eng-git-status' },
             h(Badge, { tone: connectedNow ? 'ok' : 'muted' }, connectedNow ? '已连接' : '未连接'),
             h('span', { className: 'eng-mono', style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, connectedNow ? gitUrlNow : '选一个仓库，或填地址连接'),
@@ -629,7 +629,7 @@
                   h(Button, { small: true, onClick: async () => { try { await navigator.clipboard.writeText(device.userCode || ''); setGhNotice('设备码已复制') } catch { setGhNotice('浏览器不让复制，请手动选中设备码') } } }, '复制设备码'),
                   h(Button, { kind: 'primary', small: true, disabled: ghBusy, onClick: deviceCheckNow }, '我已授权，立即检查')))
               : device.status === 'authorized'
-                ? '登录成功，令牌已保存（存放位置见下方「凭据」）'
+                ? '登录成功，令牌已在本机加密保存（见下方「凭据」）'
                 : `登录未完成：${device.status === 'expired' ? '设备码过期' : '授权被拒绝'}`),
           (() => {
             const gitAuth = settings.data && settings.data.gitAuth ? settings.data.gitAuth : null
@@ -693,7 +693,7 @@
 
         section === 'ui' ? [
         h('div', { className: 'eng-card eng-detail' },
-          h('h3', { className: 'eng-detail-title' }, '界面与关系图'),
+          h('h3', { className: 'eng-detail-title' }, '界面与记忆图谱'),
           h('div', { className: 'eng-form-grid' }, renderFields(spec.ui, uiDraft, setUiDraft)),
           h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '外观跟随 DSH 主题：白底 + 蓝强调 + 灰点缀；切换浅色 / 深色或换肤会自动生效。'),
           h('div', { className: 'eng-field' },
@@ -707,9 +707,10 @@
         section === 'kernel' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '内核参数'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '关系图主题/配色/旋转/泛光/浮尘都在「界面与关系图」里切换；内核算力参数保存后动态生效。'),
-          h('div', { className: 'eng-form-grid' }, renderFields(spec.config, configDraft, setConfigDraft)),
+          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '旧经验视图（回退）关系图的主题/配色/旋转/泛光/浮尘在「界面与记忆图谱」里切换，GAM 记忆层跟随 DSH 主题；内核算力参数保存后动态生效。GAM 流水线开关与图谱计数见下方只读状态卡（旧「沉淀候选」开关已移除，避免与流水线共用 consolidation 键）。'),
+          h('div', { className: 'eng-form-grid' }, renderFields(spec.config.filter((field) => field.key !== 'consolidation' && field.key !== 'consolidationMinSamples'), configDraft, setConfigDraft)),
           h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存内核参数'))),
+        h(GamStatusCard),
         h(ShadowP0Card)
         ] : null,
         section === 'tags' ? [
@@ -751,7 +752,7 @@
           h('dl', { className: 'eng-kv' },
             h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
-            h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
+            h('dt', null, '旧经验数据文件（回退）'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '该文件大小'), h('dd', null, fmtBytes(data.bytes)),
             h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
             h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'),

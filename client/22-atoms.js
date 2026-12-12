@@ -51,8 +51,8 @@
     function Kbd(props) {
       return h('kbd', { className: 'eng-kbd' }, props.children)
     }
-    /** 经验库自己的标记：双侧记忆弧 + 中心节点（侧栏、品牌位、卡片共用一套）。 */
-    /** 经验库标记（B：记忆螺旋）——外圈收进内圈，中心一点；侧栏、面板头、卡片共用。 */
+    /** 记忆图谱自己的标记：双侧记忆弧 + 中心节点（侧栏、品牌位、卡片共用一套）。 */
+    /** 记忆图谱标记（B：记忆螺旋）——外圈收进内圈，中心一点；侧栏、面板头、卡片共用。 */
     function EngramGlyph(props) {
       const size = props && Number(props.size) > 0 ? Number(props.size) : 16
       const weight = props && Number(props.strokeWidth) > 0 ? Number(props.strokeWidth) : 1.25
@@ -116,7 +116,7 @@
 
     /**
      * 页面抬头（0.43 D2）：标题 + 一句话说明 + 右侧主操作。
-     * 0.42 之前这三样分散在三处：rail 里一遍品牌、顶栏里一遍「经验库 / 经验与技能的本地控制台」、
+     * 0.42 之前这三样分散在三处：rail 里一遍品牌、顶栏里一遍「记忆图谱 / 经验与技能的本地控制台」、
      * 页面主操作靠 `tab === 'skills' ? …` 临时拼进全局顶栏。现在统一由这一个组件承担，
      * 品牌只在 rail 出现一次，副标题按页给（`NAV_HINTS`），主操作属于页面自己。
      */

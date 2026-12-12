@@ -36,6 +36,8 @@
         }
       }
       const candidates = result ? (result.candidates || result.rows || []) : []
+      const memories = result && Array.isArray(result.memories) ? result.memories : []
+      const graphCandidates = candidates.filter((item) => item && item.graph)
       const recent = result && Array.isArray(result.recent) ? result.recent : []
       const route = result && result.route !== null && typeof result.route === 'object' ? result.route : null
       const engineShape = candidates.some((item) => Array.isArray(item.evidence))
@@ -85,7 +87,8 @@
         h('div', { className: 'eng-scroll' },
           result === null ? h(Empty, null, '输入意图后点「检索」，候选会出现在这里') : h('div', null,
           h('div', { className: 'eng-actions', style: { marginBottom: 12 } },
-            h(Badge, { tone: result.mode === 'skill' || result.mode === 'skill-trial' ? 'brand' : result.mode === 'advantage' ? 'ok' : 'muted' }, `mode=${result.mode}`),
+            h(Badge, { tone: result.mode === 'skill' || result.mode === 'skill-trial' ? 'brand' : result.mode === 'graph' || result.mode === 'graph-memory' ? 'ok' : result.mode === 'advantage' ? 'ok' : 'muted' }, `mode=${result.mode === 'graph-memory' ? '记忆图谱 · 会话' : result.mode === 'graph' ? '记忆图谱 · 经验' : result.mode}`),
+            result.rankMode ? h(Badge, { tone: 'muted' }, `rank=${result.rankMode}`) : null,
             h('span', { className: 'eng-muted' }, `候选 ${candidates.length} 组`),
             result.cold ? h(Badge, { tone: 'warn' }, '冷档查询') : null,
             result.weak ? h(Badge, { tone: 'warn' }, `相关度低${result.topSimilarity === undefined ? '' : ` ${fmtNumber(result.topSimilarity)}`}`) : null,
@@ -93,6 +96,22 @@
             result.pendingSkills ? h(Badge, { tone: 'warn' }, `待补提交 ${result.pendingSkills}`) : null,
             h(Button, { small: true, onClick: copyResult }, '复制结果')),
           result.brief ? h(Banner, null, result.brief) : null,
+          memories.length > 0 ? h('details', { className: 'eng-card', style: { padding: 16, marginBottom: 12 }, open: true },
+            h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, `会话记忆（${memories.length}）· 来自记忆图谱节点`),
+            h('div', { className: 'eng-stack', style: { marginTop: 10 } }, memories.slice(0, 8).map((memory, index) => h('div', { key: memory.nodeId || index, className: 'eng-card', style: { padding: 12 } },
+              h('div', { className: 'eng-actions' },
+                h(Badge, { tone: 'brand' }, memory.granularity === 'theme' ? '主题' : '原子'),
+                memory.kind ? h(Badge, { tone: 'muted' }, memory.kind) : null,
+                h('span', { className: 'eng-mono' }, `score ${fmtNumber(memory.score)}`),
+                memory.raw_unavailable ? h(Badge, { tone: 'warn' }, '原文不可用') : null),
+              h('div', { className: 'eng-gam-text' }, memory.summary || memory.excerpt || '—'),
+              memory.excerpt && memory.summary && memory.excerpt !== memory.summary
+                ? h('details', null, h('summary', { className: 'eng-muted', style: { cursor: 'pointer' } }, '原文节选'), h('div', { className: 'eng-gam-text' }, memory.excerpt))
+                : null,
+              h('div', { className: 'eng-gam-meta' }, [memory.sessionId ? `会话 ${memory.sessionId}` : '', memory.pageId ? `页 ${memory.pageId}` : '', memory.createdAt ? fmtTime(memory.createdAt) : ''].filter(Boolean).join(' · ') || memory.nodeId || ''))))) : null,
+          graphCandidates.length > 0 ? h('div', { className: 'eng-gam-chips', style: { marginBottom: 10 } },
+            h('span', { className: 'eng-muted' }, '图谱候选：'),
+            graphCandidates.slice(0, 8).map((item, index) => h(Badge, { key: item.id || index, tone: 'ok' }, `${item.graph.granularity || 'node'} · ${fmtNumber(item.graph.score)}`))) : null,
           // 0.21.2 P1：生命周期回执与适用性说明（后端早已透传，界面以前全丢掉）。
           typeof result.lifecycleNote === 'string' && result.lifecycleNote !== '' ? h(Banner, null, result.lifecycleNote) : null,
           typeof result.applicabilityNote === 'string' && result.applicabilityNote !== '' ? h(Banner, null, result.applicabilityNote) : null,
@@ -260,6 +279,8 @@
             receipt.tagWarning ? h('div', { className: 'eng-warn-text' }, `标签提醒：${receipt.tagWarning}`) : null,
             lastStep === null ? null : h('div', { className: 'eng-muted' }, `分步最低 ${fmtNumber(lastStep)}（整条 G 取最弱一步）`),
             receipt.signWarning ? h('div', { className: 'eng-warn-text' }, receipt.signWarning) : null,
+            receipt.gamReceipt ? h('div', { className: 'eng-muted' }, `记忆图谱回执：seq=${receipt.gamReceipt.seq === undefined ? '—' : receipt.gamReceipt.seq} · page=${receipt.gamReceipt.pageId || '—'}${receipt.gamReceipt.nodeId ? ` · node=${receipt.gamReceipt.nodeId}` : ''}`) : null,
+            receipt.gamReceipt && Array.isArray(receipt.gamReceipt.warnings) && receipt.gamReceipt.warnings.length > 0 ? h('div', { className: 'eng-warn-text' }, `图谱提醒：${receipt.gamReceipt.warnings.join('；')}`) : null,
             h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: reset }, '再记一条'))) : null,
           group('必填（意图 / 做法 / 结果 / 族）', [
             h(Field, { key: 'intent', label: '意图（做什么）', wide: true }, h('input', { className: 'eng-input', value: form.intent, onChange: update('intent'), placeholder: '例如：给研学课 PPT 插一页过渡页' })),

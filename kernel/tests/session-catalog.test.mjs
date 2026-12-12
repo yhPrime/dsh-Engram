@@ -128,7 +128,7 @@ await check('首次命中后：首发目录（engram: 前缀、描述截断 300�
   assert.equal(entry.description.length, 300, '描述截断到 300 字')
   assert.ok(entry.description.endsWith('…'))
   const text = message.content[0].text
-  assert.ok(text.includes('这是本会话已命中的经验库技能清单'))
+  assert.ok(text.includes('这是本会话已命中的 Engram 技能清单'))
   assert.ok(text.includes('exp_recall({skill, load:true})'))
   assert.ok(text.includes(`engram:${skill.slug}`))
   assert.ok(!text.includes('## 做法'), '清单不带正文')
@@ -169,7 +169,7 @@ await check('被压缩遮罩（surface 不含该 seq）：补发 update:true 整
   const message = out.messages[0]
   assert.equal(message.source.kind, SESSION_CATALOG_KIND)
   assert.equal(message.source.update, true, '替换目录必须带 update:true')
-  assert.ok(message.content[0].text.includes('经验库技能清单已更新，替换本会话此前所有同类清单'))
+  assert.ok(message.content[0].text.includes('Engram 技能清单已更新，替换本会话此前所有同类清单'))
   assert.equal(message.source.entries.length, 1)
   assert.equal(message.source.entries[0].name, `engram:${skill.slug}`)
   session.appendCatalog(11, message)

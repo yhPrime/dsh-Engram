@@ -2,7 +2,7 @@
   "name": "dsh-engram-console",
   "version": "0.11.0",
   "private": true,
-  "description": "经验库控制台外壳（内部分层：只提供 client 与控制台 API，不单独安装；对外由 dsh-engram 一个插件发布）。",
+  "description": "Engram 记忆图谱控制台外壳（内部分层：只提供 client 与控制台 API，不单独安装；对外由 dsh-engram 一个插件发布）。",
   "type": "module",
   "main": "shell.js",
   "files": [
