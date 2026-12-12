@@ -7,7 +7,7 @@
 
     function gamRoleLabel(role) { return GAM_ROLE_LABELS[role] || role || '其他' }
 
-    // 配置值可能是 true / 'on' / 'off' / 旧布尔值：统一成三态，未知就 null。
+    // 配置值可能是 true / 'on' / 'off' / 布尔值：统一成三态，未知就 null。
     function gamConfigState(value) {
       if (value === true) return true
       if (value === false) return false
@@ -72,7 +72,7 @@
             : null,
           h('div', { className: 'eng-gam-meta' }, '更新 ' + fmtTime(node.updatedAt) + (node.validTo ? ' · 有效期止 ' + fmtTime(node.validTo) : '')),
           attrs.experienceId && props.onOpen
-            ? h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: () => props.onOpen(attrs.experienceId) }, '在经验页打开'))
+            ? h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: () => props.onOpen(attrs.experienceId) }, '查看记忆预览'))
             : null)
       }
 
@@ -84,13 +84,11 @@
           h('div', { className: 'eng-gam-row-main' },
             h('div', { className: 'eng-actions' },
               h('span', { className: 'eng-gam-title' }, node.title || node.statement || node.nodeId),
-              h(Badge, { tone: 'muted' }, node.kind || '原子'),
-              typeof attrs.G === 'number' ? h('span', { className: 'eng-gam-meta' }, 'G ' + fmtNumber(attrs.G)) : null,
-              attrs.outcome ? h('span', { className: 'eng-gam-meta' }, attrs.outcome) : null),
+              h(Badge, { tone: 'muted' }, node.kind || '原子')),
             node.title && node.statement ? h('div', { className: 'eng-gam-text' }, node.statement) : null,
             meta ? h('div', { className: 'eng-gam-meta' }, meta) : null),
           attrs.experienceId && props.onOpen
-            ? h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: () => props.onOpen(attrs.experienceId) }, '在经验页打开'))
+            ? h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: () => props.onOpen(attrs.experienceId) }, '查看记忆预览'))
             : null)
       }
 
@@ -113,7 +111,7 @@
         if (status === 'missing') {
           return h('div', { className: 'eng-card eng-detail' },
             h('h3', { className: 'eng-detail-title' }, '还没有构建记忆图谱'),
-            h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '本机还没有 gam/graph/nodes.jsonl。记录经验或开启巩固流水线后，内核会把会话主题与原子节点写进图；控制台只读展示，不在这里建图。'),
+            h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '本机还没有 gam/graph/nodes.jsonl。开启巩固流水线后，内核会把会话主题与原子节点写进图；控制台只读展示，不在这里建图。'),
             h('dl', { className: 'eng-kv' },
               h('dt', null, '数据目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
               h('dt', null, '图目录'), h('dd', { className: 'eng-mono' }, data.root || '—')),
@@ -127,7 +125,7 @@
         if (status === 'empty') {
           return h('div', { className: 'eng-card eng-detail' },
             h('h3', { className: 'eng-detail-title' }, '图已建，还没有节点'),
-            h('div', { className: 'eng-muted' }, 'gam/graph/nodes.jsonl 存在但还没有主题或原子。等下一次巩固或记录后，再点刷新。'),
+            h('div', { className: 'eng-muted' }, 'gam/graph/nodes.jsonl 存在但还没有主题或原子。等下一次巩固后，再点刷新。'),
             h('div', { className: 'eng-actions' }, h(Button, { onClick: () => gam.reload() }, '刷新')))
         }
         return h('div', { className: 'eng-gam-stack' },
@@ -150,7 +148,7 @@
           h('div', null,
             sectionHead('原子（' + atomics.length + '）', '按更新时间排序，最多展示 100 条', GLOSSARY.atomic),
             h('div', { className: 'eng-gam-toolbar' },
-              h('input', { className: 'eng-input', style: { flex: '1 1 220px' }, placeholder: '搜索标题 / 陈述 / 族 / 标签', value: query, onChange: (event) => setQuery(event.target.value) }),
+              h('input', { className: 'eng-input', style: { flex: '1 1 220px' }, placeholder: '搜索标题 / 陈述 / 标签', value: query, onChange: (event) => setQuery(event.target.value) }),
               h('span', { className: 'eng-muted' }, '匹配 ' + filteredAtomics.length + ' 条')),
             filteredAtomics.length === 0
               ? h(Empty, null, atomics.length === 0 ? '还没有原子节点' : '没有匹配的原子')
@@ -173,7 +171,7 @@
             h('div', { className: 'eng-actions' },
               h('h2', { className: 'eng-section-title' }, '记忆图谱'),
               h(Badge, { tone: GAM_STATUS_TONES[status] || 'muted' }, GAM_STATUS_LABELS[status] || status)),
-            h('div', { className: 'eng-muted' }, 'GAM 记忆图谱：主题 → 原子 → 关系边。经验与技能仍在「经验」「技能」页。')),
+            h('div', { className: 'eng-muted' }, 'GAM 记忆图谱：主题 → 原子 → 关系边。')),
           h('div', { className: 'eng-gam-toolbar' },
             props.onGraph ? h(Button, { small: true, onClick: () => props.onGraph() }, '看关系图') : null,
             h(Button, { small: true, disabled: gam.loading, onClick: () => gam.reload() }, gam.loading ? '刷新中…' : '刷新'))),
@@ -185,7 +183,7 @@
       return withTags > 0 ? label + ' ' + nodes.length + ' 个 · 带标签 ' + withTags + ' 个' : label + ' ' + nodes.length + ' 个'
     }
 
-    // 设置 → 内核参数：只读 GAM 状态卡（替代旧的 consolidation 写开关）。
+    // 设置 → 内核参数：只读 GAM 状态卡（consolidation 开关只读展示）。
     function GamStatusCard() {
       const gam = useLoad(useCallback(() => request('/gam'), []))
       const data = gam.data || {}
@@ -196,7 +194,7 @@
       const statusText = GAM_STATUS_LABELS[status] || status
       return h('div', { className: 'eng-card eng-detail' },
         h('h3', { className: 'eng-detail-title' }, '记忆图谱（GAM）状态'),
-        h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '只读：写入开关与巩固流水线由插件配置控制。旧「沉淀候选」开关与 GAM 流水线共用 consolidation 键，已从可编辑项移除，避免误关生产流水线。'),
+        h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '只读：写入开关与巩固流水线由插件配置控制。「沉淀候选」开关与 GAM 流水线共用 consolidation 键，已从可编辑项移除，避免误关生产流水线。'),
         gam.error
           ? h('div', { className: 'eng-bad-text' }, gam.error)
           : h('dl', { className: 'eng-kv' },
@@ -221,7 +219,7 @@
       const hint = status === 'error'
         ? '记忆图谱读取失败：' + gam.error
         : status === 'missing'
-          ? '记忆图谱还没建：记录经验或开启巩固后，内核会把主题与原子写进图。'
+          ? '记忆图谱还没建：开启巩固后，内核会把主题与原子写进图。'
           : status === 'corrupt'
             ? '图文件损坏：' + (data.message || '请检查 gam/graph/nodes.jsonl')
             : status === 'empty'

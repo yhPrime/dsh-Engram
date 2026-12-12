@@ -4,7 +4,7 @@
       const [context, setContext] = useState('')
       const [cluster, setCluster] = useState('')
       const [flags, setFlags] = useState({ all: false, cold: false, detail: false, mark: false, shadow: false })
-      // seedResult 只给渲染测试用：召回结果由 useState 持有，不给入口就测不到影子/生命周期回执。
+      // seedResult 只给渲染测试用：召回候选由 useState 持有，不给入口就测不到影子/生命周期回执。
       const [result, setResult] = useState(props && props.seedResult ? props.seedResult : null)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
@@ -27,14 +27,7 @@
           setBusy(false)
         }
       }
-      const feedback = async (id, value) => {
-        try {
-          await request('/feedback', { method: 'POST', body: { id, result: value } })
-          await run()
-        } catch (caught) {
-          setError(caught.message || String(caught))
-        }
-      }
+
       const candidates = result ? (result.candidates || result.rows || []) : []
       const memories = result && Array.isArray(result.memories) ? result.memories : []
       const graphCandidates = candidates.filter((item) => item && item.graph)
@@ -48,10 +41,10 @@
           if (result.skill) lines.push(`## 技能：${result.skill.name}\n${result.skill.body}`)
           for (const candidate of candidates) {
             lines.push(`## ${candidate.action || '（无做法）'}（Â ${fmtNumber(candidate.advantage)}，support ${candidate.support || 0}）`)
-            for (const evidence of candidate.evidence || []) lines.push(`- [${evidence.outcome}] G ${fmtNumber(evidence.G)} · ${evidence.intent || ''}${evidence.note ? ` — ${evidence.note}` : ''}`)
+            for (const evidence of candidate.evidence || []) lines.push(`- ${evidence.intent || ''}${evidence.note ? ` — ${evidence.note}` : ''}`)
           }
           if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(lines.join('\n'))
-          toast('已复制检索结果')
+          toast('已复制检索内容')
         } catch { /* 剪贴板不可用就算了 */ }
       }
       const policy = useLoad(useCallback(() => request('/retrieval-policy'), []))
@@ -74,9 +67,9 @@
               h('textarea', { className: 'eng-textarea', placeholder: '例如：把课件导出成 PDF，字体要嵌进去', value: intent, onChange: (event) => setIntent(event.target.value), onKeyDown: (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) run() } })),
             h(Field, { label: '标签（逗号分隔，可选）' }, h('input', { className: 'eng-input', placeholder: '插件, 主题, 性能', value: context, onChange: (event) => setContext(event.target.value) }))),
           h('details', { style: { marginTop: 8 } },
-            h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, '高级（全库 / 冷档 / 簇 / 明细 / 标记）'),
+            h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, '高级（全库 / 簇 / 明细 / 标记）'),
             h('div', { className: 'eng-actions', style: { marginTop: 8 } },
-              [['all', '全库检索（忽略路由）'], ['cold', '只查冷档'], ['detail', '返回明细（不瘦身）'], ['mark', '记为主动提取'], ['shadow', '标签影子对照（只算不改）']].map(([key, label]) =>
+              [['all', '全库检索（忽略路由）'], ['detail', '返回明细（不瘦身）'], ['mark', '记为主动提取'], ['shadow', '标签影子对照（只算不改）']].map(([key, label]) =>
                 h('label', { key, className: 'eng-actions', style: { fontWeight: 400 } },
                   h('input', { type: 'checkbox', checked: flags[key] === true, onChange: () => toggle(key) }),
                   h('span', { className: 'eng-muted' }, label))),
@@ -87,14 +80,14 @@
         h('div', { className: 'eng-scroll' },
           result === null ? h(Empty, null, '输入意图后点「检索」，候选会出现在这里') : h('div', null,
           h('div', { className: 'eng-actions', style: { marginBottom: 12 } },
-            h(Badge, { tone: result.mode === 'skill' || result.mode === 'skill-trial' ? 'brand' : result.mode === 'graph' || result.mode === 'graph-memory' ? 'ok' : result.mode === 'advantage' ? 'ok' : 'muted' }, `mode=${result.mode === 'graph-memory' ? '记忆图谱 · 会话' : result.mode === 'graph' ? '记忆图谱 · 经验' : result.mode}`),
+            h(Badge, { tone: result.mode === 'skill' || result.mode === 'skill-trial' ? 'brand' : result.mode === 'graph' || result.mode === 'graph-memory' ? 'ok' : result.mode === 'advantage' ? 'ok' : 'muted' }, `mode=${result.mode === 'graph-memory' ? '记忆图谱 · 会话' : result.mode === 'graph' ? '记忆图谱 · 原子' : result.mode}`),
             result.rankMode ? h(Badge, { tone: 'muted' }, `rank=${result.rankMode}`) : null,
             h('span', { className: 'eng-muted' }, `候选 ${candidates.length} 组`),
-            result.cold ? h(Badge, { tone: 'warn' }, '冷档查询') : null,
+
             result.weak ? h(Badge, { tone: 'warn' }, `相关度低${result.topSimilarity === undefined ? '' : ` ${fmtNumber(result.topSimilarity)}`}`) : null,
             route ? h(Badge, { tone: route.fallback ? 'muted' : 'ok' }, route.fallback ? '回退全库' : `簇 ${route.name} · ${fmtNumber(route.score)}`) : null,
             result.pendingSkills ? h(Badge, { tone: 'warn' }, `待补提交 ${result.pendingSkills}`) : null,
-            h(Button, { small: true, onClick: copyResult }, '复制结果')),
+            h(Button, { small: true, onClick: copyResult }, '复制检索')),
           result.brief ? h(Banner, null, result.brief) : null,
           memories.length > 0 ? h('details', { className: 'eng-card', style: { padding: 16, marginBottom: 12 }, open: true },
             h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, `会话记忆（${memories.length}）· 来自记忆图谱节点`),
@@ -154,15 +147,10 @@
           recent.length > 0 ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
             h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h('strong', null, '最近做过'), h('span', { className: 'eng-muted' }, '同一会话的最近两条')),
             h('div', { className: 'eng-stack' }, recent.map((row) => {
-              const [label, tone] = outcomeOf(row.outcome)
-              return h('div', { key: row.id, className: 'eng-row', style: { gridTemplateColumns: '60px 64px minmax(0,1fr)', cursor: 'default' } },
-                h(Badge, { tone }, label),
-                h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`),
+              return h('div', { key: row.id, className: 'eng-row', style: { gridTemplateColumns: 'minmax(0,1fr)', cursor: 'default' } },
                 h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${row.action || '—'} · sim ${fmtNumber(row.similarity)}`)))
             }))) : null,
-          typeof result.induction === 'string' && result.induction !== '' ? h('details', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
-            h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, '归纳提示（原料，不是结论）'),
-            h('pre', { className: 'eng-pre', style: { marginTop: 8 } }, result.induction)) : null,
+
           candidates.length === 0 ? h(Empty, null, result.note || '没有相近候选') : h('div', { className: 'eng-stack' }, candidates.map((item, index) => engineShape
             ? h('div', { key: item.action || index, className: 'eng-card', style: { padding: 14 } },
                 h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
@@ -172,152 +160,22 @@
                   item.family ? h('span', { className: 'eng-muted' }, item.family) : null,
                   item.applicability === 'mismatch' ? h(Badge, { tone: 'bad' }, '环境不匹配') : item.applicability === 'partial' ? h(Badge, { tone: 'warn' }, '部分匹配') : null),
                 h('div', { className: 'eng-stack' }, (item.evidence || []).map((evidence) => {
-                  const [label, tone] = outcomeOf(evidence.outcome)
-                  return h('div', { key: evidence.id, className: 'eng-row', style: { gridTemplateColumns: '60px 64px minmax(0,1fr) auto', cursor: 'default' } },
-                    h(Badge, { tone }, label),
-                    h('span', { className: 'eng-mono' }, `G ${fmtNumber(evidence.G)}`),
+                  return h('div', { key: evidence.id, className: 'eng-row', style: { gridTemplateColumns: 'minmax(0,1fr)', cursor: 'default' } },
                     h('div', { className: 'eng-row-main' },
                       h('div', { className: 'eng-row-sub' }, `${evidence.id} · sim ${fmtNumber(evidence.similarity)}`),
                       evidence.intent ? h('div', { className: 'eng-row-sub' }, evidence.intent) : null,
                       evidence.note ? h('div', { className: 'eng-row-sub' }, evidence.note) : null,
                       Array.isArray(evidence.context) && evidence.context.length > 0 ? h('div', { className: 'eng-row-sub' }, `标签：${evidence.context.join('、')}`) : null,
                       Array.isArray(evidence.dimensions) && evidence.dimensions.length > 0 ? h('div', { className: 'eng-row-sub' }, `维度：${evidence.dimensions.join('、')}`) : null,
-                      evidence.lifecycle ? h('div', { className: 'eng-row-sub' }, `生命周期：${evidence.lifecycle.type || ''} ${fmtTime(evidence.lifecycle.at)}`) : null),
-                    h('div', { className: 'eng-actions' },
-                      h(Button, { small: true, onClick: () => feedback(evidence.id, 'helped') }, '有帮助'),
-                      h(Button, { small: true, onClick: () => feedback(evidence.id, 'hurt') }, '没帮上')))
+                      evidence.lifecycle ? h('div', { className: 'eng-row-sub' }, `生命周期：${evidence.lifecycle.type || ''} ${fmtTime(evidence.lifecycle.at)}`) : null))
                 })))
             : h('div', { key: item.id, className: 'eng-card', style: { padding: 14 } },
-                h('div', { className: 'eng-actions', style: { marginBottom: 6 } }, h(Badge, { tone: outcomeOf(item.outcome)[1] }, outcomeOf(item.outcome)[0]), h('span', { className: 'eng-mono' }, `G ${fmtNumber(item.G)}`),
+                h('div', { className: 'eng-actions', style: { marginBottom: 6 } }, 
                   item.applicability === 'mismatch' ? h(Badge, { tone: 'bad' }, '环境不匹配') : item.applicability === 'partial' ? h(Badge, { tone: 'warn' }, '部分匹配') : null),
                 h('div', { className: 'eng-row-intent' }, item.intent || '（无意图）'),
                 h('div', { className: 'eng-muted', style: { marginTop: 4 } }, item.action || '—')))))))
     }
 
-    const EMPTY_RECORD = { intent: '', action: '', outcome: 'success', family: '', context: '', note: '', taskId: '', kind: 'task', stepIndex: '', stepTotal: '', stepRewards: '', expectedG: '', expectedOutcome: '', skillId: '', blockedBy: '' }
-
-    function Record() {
-      const [form, setForm] = useState(() => {
-        try {
-          const raw = sessionStorage.getItem('eng:record-draft')
-          if (raw !== null) return { ...EMPTY_RECORD, ...JSON.parse(raw) }
-        } catch { /* 无 sessionStorage 或坏草稿就从头填 */ }
-        return { ...EMPTY_RECORD }
-      })
-      const [receipt, setReceipt] = useState(null)
-      const [error, setError] = useState('')
-      const [busy, setBusy] = useState(false)
-      const [lastStep, setLastStep] = useState(null)
-      // 标签词表（按面分组）：选择器用；读不到就退化成手动输入，不阻塞记录。
-      const registry = useLoad(useCallback(() => request('/tag-registry'), []))
-      const tagGroups = registry.data && registry.data.groups ? registry.data.groups : null
-      const pickedTags = form.context.split(/[,，]/).map((item) => item.trim()).filter(Boolean)
-      const missingFacets = missingTagFacets(pickedTags, tagGroups || {}, registry.data && Array.isArray(registry.data.required) ? registry.data.required : [])
-      useEffect(() => {
-        try { sessionStorage.setItem('eng:record-draft', JSON.stringify(form)) } catch { /* 隐私模式忽略 */ }
-      }, [form])
-      const update = (key) => (event) => setForm({ ...form, [key]: event.target.value })
-      const reset = () => {
-        setForm({ ...EMPTY_RECORD })
-        setReceipt(null)
-        setLastStep(null)
-        setError('')
-        try { sessionStorage.removeItem('eng:record-draft') } catch { /* 忽略 */ }
-      }
-      const stepWarn = form.kind === 'step' && form.stepIndex !== '' && form.stepTotal !== '' && Number(form.stepIndex) > Number(form.stepTotal)
-      const submit = async () => {
-        if (busy || form.intent.trim() === '' || form.action.trim() === '' || stepWarn) return
-        // 分步回报（0.21.1 P0）：逗号/空格分隔；越界或非数字在提交前就拦，别等后端 400。
-        const parsedStepRewards = String(form.stepRewards === undefined ? '' : form.stepRewards).split(/[,，\s]+/).filter((item) => item !== '').map(Number)
-        if (parsedStepRewards.some((value) => !Number.isFinite(value) || value < -1 || value > 1)) {
-          setError('分步回报要是 -1..1 的数字，用逗号分隔（例如 0.8, 0.5, -0.2）')
-          return
-        }
-        setBusy(true); setError(''); setReceipt(null)
-        try {
-          const body = {
-            intent: form.intent, action: form.action, outcome: form.outcome, family: form.family,
-            context: form.context.trim() === '' ? [] : form.context.split(/[,，]/).map((item) => item.trim()).filter(Boolean),
-            note: form.note,
-          }
-          if (form.taskId.trim() !== '') body.taskId = form.taskId.trim()
-          if (parsedStepRewards.length > 0) body.stepRewards = parsedStepRewards
-          if (form.kind === 'step') {
-            body.kind = 'step'
-            if (form.stepIndex !== '') body.stepIndex = Number(form.stepIndex)
-            if (form.stepTotal !== '') body.stepTotal = Number(form.stepTotal)
-          }
-          if (form.expectedG !== '') body.expectedG = Number(form.expectedG)
-          if (form.expectedOutcome !== '') body.expectedOutcome = form.expectedOutcome
-          if (form.skillId.trim() !== '') body.skillId = form.skillId.trim()
-          if (form.blockedBy.trim() !== '') body.blockedBy = form.blockedBy.trim()
-          setReceipt(await request('/record', { method: 'POST', body }))
-          setLastStep(parsedStepRewards.length > 0 ? Math.min(...parsedStepRewards) : null)
-          try { sessionStorage.removeItem('eng:record-draft') } catch { /* 忽略 */ }
-        } catch (caught) {
-          setError(caught.message || String(caught))
-        } finally {
-          setBusy(false)
-        }
-      }
-      const group = (title, children, open = false) => h('details', { className: 'eng-form-group', open },
-        h('summary', { className: 'eng-form-group-title' }, title),
-        h('div', { className: 'eng-form-grid' }, children))
-      return h('div', { className: 'eng-fill' },
-        h('form', { className: 'eng-card eng-scroll eng-record', onSubmit: (event) => { event.preventDefault(); submit() } },
-          error ? h(Banner, { bad: true }, error) : null,
-          stepWarn ? h(Banner, { bad: true }, '步骤序号不能大于步骤总数') : null,
-          receipt ? h('div', { className: 'eng-receipt' },
-            h('div', { className: 'eng-receipt-title' }, '已记录'),
-            h('div', { className: 'eng-muted' }, `action=${receipt.action} · id=${receipt.id} · G=${fmtNumber(receipt.G)}${receipt.skillWarning ? ` · ${receipt.skillWarning}` : ''}`),
-            Array.isArray(receipt.tags) && receipt.tags.length > 0
-              ? h('div', { className: 'eng-muted' }, `标签：${receipt.tags.join('、')}`)
-              : null,
-            Array.isArray(receipt.tagsRejected) && receipt.tagsRejected.length > 0
-              ? h('div', { className: 'eng-bad-text' }, `已丢弃不合规标签：${receipt.tagsRejected.join('、')}（项目实例名/版本/路径不能当标签）`)
-              : null,
-            receipt.tagWarning ? h('div', { className: 'eng-warn-text' }, `标签提醒：${receipt.tagWarning}`) : null,
-            lastStep === null ? null : h('div', { className: 'eng-muted' }, `分步最低 ${fmtNumber(lastStep)}（整条 G 取最弱一步）`),
-            receipt.signWarning ? h('div', { className: 'eng-warn-text' }, receipt.signWarning) : null,
-            receipt.gamReceipt ? h('div', { className: 'eng-muted' }, `记忆图谱回执：seq=${receipt.gamReceipt.seq === undefined ? '—' : receipt.gamReceipt.seq} · page=${receipt.gamReceipt.pageId || '—'}${receipt.gamReceipt.nodeId ? ` · node=${receipt.gamReceipt.nodeId}` : ''}`) : null,
-            receipt.gamReceipt && Array.isArray(receipt.gamReceipt.warnings) && receipt.gamReceipt.warnings.length > 0 ? h('div', { className: 'eng-warn-text' }, `图谱提醒：${receipt.gamReceipt.warnings.join('；')}`) : null,
-            h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: reset }, '再记一条'))) : null,
-          group('必填（意图 / 做法 / 结果 / 族）', [
-            h(Field, { key: 'intent', label: '意图（做什么）', wide: true }, h('input', { className: 'eng-input', value: form.intent, onChange: update('intent'), placeholder: '例如：给研学课 PPT 插一页过渡页' })),
-            h(Field, { key: 'action', label: '做法', wide: true }, h('input', { className: 'eng-input', value: form.action, onChange: update('action'), placeholder: '可复用的具体做法' })),
-            h(Field, { key: 'outcome', label: '结果' }, h('select', { className: 'eng-select', value: form.outcome, onChange: update('outcome') }, Object.keys(OUTCOMES).map((key) => h('option', { key, value: key }, OUTCOMES[key][0])))),
-            h(Field, { key: 'family', label: '族（可选，留空落未分族）' }, h('input', { className: 'eng-input', value: form.family, onChange: update('family'), placeholder: '写课件' })),
-            h(Field, { key: 'context', label: `标签（方向/主题，≤${TAG_LIMIT} 个）`, wide: true, hint: '动作由族表达；标签写方向/主题（方向须是该族已登记场景，如 写断言→契约断言）；只写类型不写实例名：写 DSH插件，不写 DSH-Engram' },
-              h(TagPicker, {
-                view: registry.data || null,
-                value: pickedTags,
-                onChange: (tags) => setForm({ ...form, context: tags.join(',') }),
-              }),
-              registry.error ? h('span', { className: 'eng-muted' }, `词表读取失败（${registry.error}），可直接手输标签`) : null,
-              missingFacets.length > 0 && pickedTags.length > 0
-                ? h('div', { className: 'eng-tag-hint' }, '保存仍可用，但这条记录会带 tagWarning：', missingFacets.map((facet) => TAG_FACET_HINTS[facet]).join('；'))
-                : null),
-          ], true),
-          group('任务与步骤（可选，记录多步任务时）', [
-            h(Field, { key: 'taskId', label: '任务 id' }, h('input', { className: 'eng-input', value: form.taskId, onChange: update('taskId') })),
-            h(Field, { key: 'kind', label: '粒度' }, h('select', { className: 'eng-select', value: form.kind, onChange: update('kind') }, h('option', { value: 'task' }, '整条任务'), h('option', { value: 'step' }, '任务步骤'))),
-            h(Field, { key: 'stepIndex', label: '步骤序号（kind=step）' }, h('input', { className: 'eng-input', type: 'number', value: form.stepIndex, onChange: update('stepIndex') })),
-            h(Field, { key: 'stepTotal', label: '步骤总数（kind=step）' }, h('input', { className: 'eng-input', type: 'number', value: form.stepTotal, onChange: update('stepTotal') })),
-            h(Field, { key: 'stepRewards', label: '分步回报（逗号分隔）', hint: '数字 -1..1；整条 G 取最弱一步，越界由服务端夹到 [-1,1]' }, h('input', { className: 'eng-input', value: form.stepRewards || '', onChange: update('stepRewards'), placeholder: '0.8, 0.5, -0.2' })),
-          ]),
-          group('预期与技能（可选）', [
-            h(Field, { key: 'expectedG', label: '预期 G' }, h('input', { className: 'eng-input', type: 'number', step: '0.05', value: form.expectedG, onChange: update('expectedG'), placeholder: '0.8' })),
-            h(Field, { key: 'expectedOutcome', label: '预期结果' }, h('select', { className: 'eng-select', value: form.expectedOutcome, onChange: update('expectedOutcome') }, h('option', { value: '' }, '不设置'), ['accepted','success','partial','unknown','failed','corrected','aborted'].map((key) => h('option', { key, value: key }, OUTCOMES[key] ? OUTCOMES[key][0] : key)))),
-            h(Field, { key: 'skillId', label: '技能 id' }, h('input', { className: 'eng-input', value: form.skillId, onChange: update('skillId'), placeholder: 'skill:<slug>' })),
-            h(Field, { key: 'blockedBy', label: '受阻描述' }, h('input', { className: 'eng-input', value: form.blockedBy, onChange: update('blockedBy'), placeholder: '页脚错位 第 3 行' })),
-          ]),
-          group('备注', [
-            h(Field, { key: 'note', label: '为什么有效 / 踩了什么坑', wide: true }, h('textarea', { className: 'eng-textarea', value: form.note, onChange: update('note') })),
-          ]),
-          h('div', { className: 'eng-actions' },
-            h(Button, { kind: 'primary', disabled: busy || form.intent.trim() === '' || form.action.trim() === '' || stepWarn, onClick: submit }, busy ? '提交中…' : '记录'),
-            h(Button, { disabled: busy, onClick: reset }, '清空草稿'))))
-    }
 
     /**
      * 技能的分类 + 便签编辑器：一个技能可以挂多个分类、多条便签（技能套件常用）。

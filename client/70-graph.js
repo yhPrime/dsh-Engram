@@ -1,5 +1,5 @@
 /* module: 70-graph */
-    // 族 id 转义与服务端 graphFamilyId 同口径：过滤「只看此族」时必须用同一条规则比较，否则带 : / % 的族会把经验全滤掉。
+    // 主题 id 转义与服务端 graphFamilyId 同口径：过滤「只看此主题」时必须用同一条规则比较，否则带 : / % 的主题 id 会把原子全滤掉。
     const graphFamilyIdOf = (name) => `family:${String(name || '').replace(/%/g, '%25').replace(/:/g, '%3A').replace(/\//g, '%2F')}`
     const graphFamilyNameOf = (id) => String(id || '').replace(/^family:/, '').replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%25/g, '%')
     // GAM 记忆层只画顶层关系：根 → 主题 → 原子。原子之间的因果/支持/相斥边留在线索层，
@@ -51,14 +51,11 @@
         for (const atomic of list) {
           const attrs = atomic.attributes || {}
           const id = 'atomic:' + atomic.nodeId
-          const g = Number(attrs.G)
           const recency = Math.max(0.15, Math.min(1, 1 - ageDays(atomic.updatedAt) / 180))
           nodes.push({
             id, kind: 'experience', label: shortText(atomic.title || atomic.statement || atomic.nodeId, 42),
             family: title, parentId: familyId, statement: atomic.statement,
             experienceId: attrs.experienceId || null,
-            outcome: attrs.outcome || 'unknown',
-            G: Number.isFinite(g) ? g : null,
             lastSeenAt: atomic.updatedAt || attrs.lastSeenAt || null,
             weight: Math.max(0.18, Math.min(1, (Number.isFinite(g) ? 0.5 + g * 0.35 : 0.45) * 0.6 + recency * 0.4)),
             recent: ageDays(atomic.updatedAt) < 14,
@@ -78,11 +75,11 @@
       }
     }
     function Graph(props) {
-      // 详情卡里的「在经验里打开」：由 Console 传入，跳到经验页并选中这一条。
+      // 详情卡里的「查看记忆预览」：由 Console 传入，跳到记忆预览页（nodeId 锚点可后续经 hash 参数带上）。
       const onOpen = props && typeof props.onOpen === 'function' ? props.onOpen : null
       // 关系图只有一个数据源：GAM 的顶层投影（根 → 主题 → 原子）。
       const gamFeed = useLoad(useCallback(() => request('/gam'), []))
-      const [memoryList, setMemoryList] = useState(false)
+
       const gamView = useMemo(() => gamGraphData(gamFeed.data), [gamFeed.data])
       const graph = {
         data: gamFeed.data ? gamView : null,
@@ -101,8 +98,7 @@
       const [simple, setSimple] = useState(false)
       const [query, setQuery] = useState('')
       const [kindFilter, setKindFilter] = useState('all')
-      const [resultFilter, setResultFilter] = useState('all')
-      const [recentOnly, setRecentOnly] = useState(false)
+
       // 「加载全部」：临时跳过 1,200 上限；「图例点击」：只看某一类（不覆盖 kindFilter）。
       const [allowAll, setAllowAll] = useState(false)
       const [focusedFamily, setFocusedFamily] = useState(null)
@@ -153,20 +149,7 @@
           const ids = new Set(nodes.map((node) => node.id))
           data = { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
         }
-        if (resultFilter !== 'all' || recentOnly) {
-          const cutoff = recentOnly ? Date.now() - 30 * 86400000 : null
-          const nodes = (data.nodes || []).filter((node) => {
-            if (node.kind !== 'experience') return true
-            if (resultFilter !== 'all' && node.outcome !== resultFilter) return false
-            if (cutoff !== null) {
-              const stamp = Date.parse(String(node.lastSeenAt || ''))
-              if (!Number.isFinite(stamp) || stamp < cutoff) return false
-            }
-            return true
-          })
-          const ids = new Set(nodes.map((node) => node.id))
-          data = { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
-        }
+
         if (!simple) {
           if (kindFilter === 'all') return data
           const nodes = (data.nodes || []).filter((node) => node.kind === kindFilter)
@@ -177,7 +160,7 @@
         const ids = new Set(nodes.map((node) => node.id))
         const edges = (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target))
         return { ...data, nodes, edges }
-      }, [graph.data, allowAll, focusedFamily, simple, kindFilter, resultFilter, recentOnly])
+      }, [graph.data, allowAll, focusedFamily, simple, kindFilter])
       const searchHits = useMemo(() => {
         const term = query.trim().toLowerCase()
         if (term === '') return []
@@ -276,7 +259,7 @@
         // 渐变对象按「颜色 + 半径桶 + 明暗」缓存；坐标都在局部原点，
         // 画之前 translate 到节点位置，复用同一对象不会串位。
         // 0.47：上限 256 < 节点数时每 1–2 帧整表清空一次，缓存等于没有；改为「命中移到队尾 +
-        // 满了只淘汰最旧一条」，上限按「节点 × 每颗节点用的 key 数」留足。
+        // 满了只淘汰最早一条」，上限按「节点 × 每颗节点用的 key 数」留足。
         const RADIAL_CACHE_LIMIT = 2048
         const radialCache = new Map()
         // 0.47b：stops 改成惰性工厂——命中缓存时不再每帧拼 rgba 串（profile 里 withAlpha+memoColor 占 ~31%）。
@@ -429,7 +412,7 @@
               existing.targetAlpha = 1
               existing.parentId = parentMap.get(node.id) || null
               existing.orbitSpeed = node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0
-              existing.spinSpeed = node.kind === 'family' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08
+              existing.spinSpeed = node.kind === 'family' ? 0.10 : node.kind === 'root' ? 0.06 : 0.08
             } else {
               store.nodes.set(node.id, {
                 node, x: shape.x, y: shape.y, z: shape.z,
@@ -437,7 +420,7 @@
                 targetX: shape.x, targetY: shape.y, targetZ: shape.z,
                 parentId: parentMap.get(node.id) || null,
                 orbitSpeed: node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0,
-                spinSpeed: node.kind === 'family' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08,
+                spinSpeed: node.kind === 'family' ? 0.10 : node.kind === 'root' ? 0.06 : 0.08,
                 spinAngle: 0,
                 r: 0, alpha: 0, targetAlpha: 1,
                 currentWeight: 0.08, targetWeight: Number(node.weight) || 0.3,
@@ -734,8 +717,8 @@
             entry.alpha += (entry.targetAlpha - entry.alpha) * Math.min(1, dt * 4)
             entry.r += (radiusOf(entry.node, entry.currentWeight) - entry.r) * Math.min(1, dt * 6)
           }
-          // 分类主星本身用更慢的角速度绕根漂移；经验云跟着主星当前位置走，
-          // 这样主星、经验云、技能带不是同一块板在转。
+          // 分类主星本身用更慢的角速度绕根漂移；原子云跟着主星当前位置走，
+          // 这样主星、原子云、技能带不是同一块板在转。
           for (const entry of store.nodes.values()) {
             if (entry.node.kind !== 'family') continue
             const angle = store.t * 0.018 + (entry.phase || 0)
@@ -748,7 +731,7 @@
             if (entry.node.kind === 'family') {
               // 上面第一遍已经算过主星漂移。
             } else if (parent && parent !== entry) {
-              // 小经验像小星星一样绕分类节点公转；技能仍随套件的自旋走。
+              // 小原子像小星星一样绕主题节点公转；技能仍随套件的自旋走。
               const angle = entry.node.kind === 'experience'
                 ? store.t * (entry.orbitSpeed || 0.24)
                 : (parent.spinAngle || 0)
@@ -885,9 +868,9 @@
             if (entry.screenX < -60 || entry.screenX > width + 60 || entry.screenY < -60 || entry.screenY > height + 60) continue
             const node = entry.node
             const isSelected = store.selected !== null && store.selected === node.id
-            // 三类节点分开取色：经验=主色、类型=第二停靠点、技能=高亮色。
+            // 三类节点分开取色：原子=主色、主题=第二停靠点、技能=高亮色。
             // 这样主题渐变（多停靠点）才看得出来，不然图上一片单色。
-            const color = node.kind === 'skill' ? (palette.highlight || palette.node) : node.kind === 'suite' ? (palette.node2 || palette.node) : node.kind === 'family' ? (palette.node2 || palette.node) : palette.node
+            const color = node.kind === 'skill' ? (palette.highlight || palette.node) : node.kind === 'family' ? (palette.node2 || palette.node) : palette.node
             const breathing = node.recent ? 1 + Math.sin(store.t * 1.8 + entry.phase) * 0.09 : 1 + Math.sin(store.t * 0.9 + entry.phase) * 0.02
             const nearFactor = Math.min(1.6, Math.max(0.35, entry.screenF))
             let energy = 1
@@ -962,11 +945,11 @@
                 else drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, store.t)
                 ctx.restore()
               }
-              // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
+              // 正多面体：发光线框 + 半透明面；技能/原子缩小后仍退回 2D 轮廓。
               const solid = graphSolidForNode(node)
               const polyMinRadius = node.kind === 'skill' ? 1.8 : 2.8
-              // 族主星 2D 化：47 个族全画正多面体会把预算顶到 76/80，画面也失去主次。
-              // 只有「条数 ≥8 的大族 / 选中 / 悬停」保留多面体，其余走六边形 + 光晕。
+              // 主题主星 2D 化：全部主题都画正多面体会把预算顶到 76/80，画面也失去主次。
+              // 只有「条数 ≥8 的大主题 / 选中 / 悬停」保留多面体，其余走六边形 + 光晕。
               const familyPoly = isSelected || store.hovered === node.id || (Number(node.count) || 0) >= 8
               const poly = solid && screenRadius > polyMinRadius && (node.kind === 'family' ? familyPoly : (node.kind === 'suite' || node.kind === 'root' || isSelected || node.kind === 'skill')) && (isSelected || polyBudget > 0)
               if (poly) {
@@ -1208,8 +1191,7 @@
             }, allowAll ? `恢复 ${GRAPH_NODE_CAP}` : '加载全部')
             : null)
         : null
-      // 清单视图沿用同一批 GAM 数据；关系图画布只有这一个入口。
-      if (memoryList) return h(MemoryGraph, { onOpen, onGraph: () => setMemoryList(false) })
+
       return h('div', {
         ref: wrapRef,
         className: 'eng-graph-canvas-wrap',
@@ -1237,8 +1219,7 @@
       },
         h('canvas', { ref: canvasRef, className: 'eng-graph-canvas', 'aria-label': '3D 记忆海' }),
         h('div', { className: 'eng-graph-view-bar' },
-          h('span', { className: 'eng-graph-view-tag' }, '关系图'),
-          h(Button, { small: true, onClick: () => setMemoryList(true) }, '清单视图')),
+          h('span', { className: 'eng-graph-view-tag' }, '关系图')),
         h('button', {
           className: 'eng-graph-fullscreen',
           type: 'button',
@@ -1290,7 +1271,7 @@
                 }, `${node.label || node.id} · ${kindLabels[node.kind] || node.kind}`))) : null),
           h('div', { className: 'eng-graph-drawer-label' }, '筛选'),
           // 0.43 D3：单选筛选统一走 Segmented（chip 密度）。容器不再自己画边框，
-          // 与设置页二级、经验页视图条共用一套选中态。
+          // 与设置页二级共用一套选中态。
           h(Segmented, {
             items: [['all', '全部'], ['family', '主题'], ['experience', '原子']].map(([key, label]) => ({ key, label })),
             value: kindFilter,
@@ -1299,22 +1280,7 @@
             semantic: 'filter',
             ariaLabel: '关系图节点筛选',
           }),
-          h('div', { className: 'eng-graph-filters' },
-            h(Segmented, {
-              items: [['all', '全部结果'], ['success', '成功'], ['partial', '部分'], ['failed', '失败'], ['unknown', '未知']].map(([key, label]) => ({ key, label })),
-              value: resultFilter,
-              onChange: setResultFilter,
-              size: 'chip',
-              semantic: 'filter',
-              ariaLabel: '关系图结果筛选',
-            }),
-            h('button', {
-              type: 'button',
-              className: 'eng-seg-btn',
-              'data-active': recentOnly ? 'true' : 'false',
-              'aria-pressed': recentOnly ? 'true' : 'false',
-              onClick: () => setRecentOnly((value) => !value),
-            }, h('span', { className: 'eng-seg-label' }, '最近 30 天'))),
+
           h('div', { className: 'eng-graph-drawer-label' }, '视图'),
           h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图视图' },
             h('button', { type: 'button', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
@@ -1364,13 +1330,11 @@
             h(Banner, { bad: true }, graph.error))
           : null,
         selection === null ? noteRow : h('div', { className: 'eng-graph-detail' },
-          h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'family' ? 'brand' : outcomeOf(selection.outcome)[1] }, kindLabels[selection.kind] || selection.kind)),
+          h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'family' ? 'brand' : 'muted' }, kindLabels[selection.kind] || selection.kind)),
           h('h3', { className: 'eng-graph-detail-title' }, selection.label || selection.id),
           h('dl', { className: 'eng-kv' },
-            selection.statement ? h('dt', null, selection.kind === 'family' ? '说明' : '陈述') : null,
-            selection.statement ? h('dd', null, selection.statement) : null,
-            selection.kind === 'experience' ? h('dt', null, '结果') : null,
-            selection.kind === 'experience' ? h('dd', null, `${outcomeOf(selection.outcome)[0]} · G ${fmtNumber(selection.G)}`) : null,
+
+
             selection.kind === 'skill' ? h('dt', null, '使用') : null,
             selection.kind === 'skill' ? h('dd', null, `uses ${selection.uses || 0} · helped ${selection.helped || 0} · hurt ${selection.hurt || 0}`) : null,
             selection.kind === 'skill' && (selection.childCount || 0) > 0 ? h('dt', null, '子技能') : null,
@@ -1386,7 +1350,7 @@
               type: 'button',
               className: 'eng-graph-detail-open',
               onClick: () => onOpen(selection.experienceId),
-            }, '在经验里打开')
+            }, '查看记忆预览')
             : null))
     }
 

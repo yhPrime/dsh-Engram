@@ -209,8 +209,8 @@ check('P2：搜索 / 筛选 / 键盘 / 隔离 / 读屏 / 触屏', () => {
   assert.ok(client.includes('eng-visually-hidden'), '没有读屏列表')
   assert.ok(client.includes("addEventListener('touchstart'"), '没有触屏 pinch')
   assert.ok(client.includes('screenF > 1.05 && entry.currentWeight >= 0.5'), '没有放大后高权重经验标签')
-  assert.ok(client.includes('resultFilter'), '没有结果筛选')
-  assert.ok(client.includes('recentOnly'), '没有最近 30 天筛选')
+  assert.ok(!client.includes('resultFilter'), '经验时代的结果筛选应已移除（GAM 口径）')
+  assert.ok(!client.includes('recentOnly'), '经验时代的最近 30 天筛选应已移除（GAM 口径）')
 })
 
 check('关系图进出全屏时按视口比例缩放', () => {
