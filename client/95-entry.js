@@ -1,6 +1,6 @@
 /* module: 95-entry */
     /**
-     * 会话底部的「存入经验」按钮。
+     * 会话底部的「存入记忆图谱」按钮。
      * 聊天区可能在 shadow DOM 里，外部样式表进不去，所以全部用内联样式，
      * 尺寸/颜色/悬停都对齐旁边那些图标按钮（只留图标，不带文字和边框）。
      */
@@ -30,7 +30,7 @@
         }
       }
       const title = state === 'ok'
-        ? '已记入记忆图谱（控制台「经验」与「记忆图谱」页可查，结果待回填）'
+        ? '已记入记忆图谱（控制台「记忆」页可查）'
         : state === 'err'
           ? `存入失败：${detail || '未知原因'}（点一下重试）`
           : '把这条对话记入记忆图谱'
@@ -73,7 +73,6 @@
     }
     return {
       // 暴露给测试：详情面板/设置页/各页面都要能单独渲染，防「点击后空白」「设置页堆成一坨」「整页滚」回归。
-      DetailPane,
       // 到期复核清单：列表+批量动作，单独导出给渲染回归。
       ReviewDuePanel,
       // 标签选择器单独导出：按面分组与缺面提示都要能被渲染测试盯住（0.20.0 P0）。
@@ -85,9 +84,8 @@
       Overview,
       Skills,
       Recall,
-      Record,
+      Experiences,
       Usage,
-      Cold,
       pickAccent,
       layoutGraph,
       graphPercentile,
@@ -136,7 +134,7 @@
         function BundleCard() {
           return h('div', { className: 'eng-card', style: { padding: 16 } },
             h('div', { className: 'eng-brand-name' }, TITLE),
-            h('div', { className: 'eng-muted', style: { margin: '6px 0 12px' } }, 'Engram 记忆图谱控制台：记忆 / 经验 / 技能，可记录、检索、沉淀、校验。'),
+            h('div', { className: 'eng-muted', style: { margin: '6px 0 12px' } }, 'Engram 记忆图谱控制台：记忆 / 技能，检索、沉淀、校验；记忆由会话自动沉淀。'),
             h(Button, { kind: 'primary', onClick: () => ctx.layout.selectPanel(PANEL_ID) }, '打开记忆图谱'))
         }
         try {
