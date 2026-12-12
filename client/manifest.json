@@ -16,143 +16,143 @@
       "file": "client/10-css.js",
       "lines": [
         33,
-        558
+        555
       ]
     },
     {
       "name": "20-helpers",
       "file": "client/20-helpers.js",
       "lines": [
-        559,
-        1121
+        556,
+        1118
       ]
     },
     {
       "name": "22-atoms",
       "file": "client/22-atoms.js",
       "lines": [
-        1122,
-        1415
+        1119,
+        1412
       ]
     },
     {
       "name": "23-segmented",
       "file": "client/23-segmented.js",
       "lines": [
-        1416,
-        1502
+        1413,
+        1499
       ]
     },
     {
       "name": "26-gam",
       "file": "client/26-gam.js",
       "lines": [
-        1503,
-        1744
+        1500,
+        1739
       ]
     },
     {
       "name": "30-overview",
       "file": "client/30-overview.js",
       "lines": [
-        1745,
-        1835
+        1740,
+        1810
       ]
     },
     {
       "name": "35-experiences",
       "file": "client/35-experiences.js",
       "lines": [
-        1836,
-        2214
+        1811,
+        1943
       ]
     },
     {
       "name": "40-recall-record",
       "file": "client/40-recall-record.js",
       "lines": [
-        2215,
-        2570
+        1944,
+        2157
       ]
     },
     {
       "name": "50-skills",
       "file": "client/50-skills.js",
       "lines": [
-        2571,
-        3434
+        2158,
+        3021
       ]
     },
     {
       "name": "55-families",
       "file": "client/55-families.js",
       "lines": [
-        3435,
-        3659
+        3022,
+        3059
       ]
     },
     {
       "name": "60-usage",
       "file": "client/60-usage.js",
       "lines": [
-        3660,
-        3858
+        3060,
+        3184
       ]
     },
     {
       "name": "65-graph-theme",
       "file": "client/65-graph-theme.js",
       "lines": [
-        3859,
-        4735
+        3185,
+        4061
       ]
     },
     {
       "name": "70-graph",
       "file": "client/70-graph.js",
       "lines": [
-        4736,
-        6126
+        4062,
+        5416
       ]
     },
     {
       "name": "75-settings",
       "file": "client/75-settings.js",
       "lines": [
-        6127,
-        6890
+        5417,
+        6180
       ]
     },
     {
       "name": "80-objects",
       "file": "client/80-objects.js",
       "lines": [
-        6891,
-        6972
+        6181,
+        6188
       ]
     },
     {
       "name": "85-nav",
       "file": "client/85-nav.js",
       "lines": [
-        6973,
-        7067
+        6189,
+        6262
       ]
     },
     {
       "name": "90-console",
       "file": "client/90-console.js",
       "lines": [
-        7068,
-        7450
+        6263,
+        6613
       ]
     },
     {
       "name": "95-entry",
       "file": "client/95-entry.js",
       "lines": [
-        7451,
-        7621
+        6614,
+        6782
       ]
     }
   ]

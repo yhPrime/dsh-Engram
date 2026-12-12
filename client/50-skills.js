@@ -2,7 +2,7 @@
     /**
      * 技能页：按 `/skills.tree` 渲染套件抽屉。
      *
-     * 结构以服务端目录树为权威（`tree`）；旧响应没有 tree 时用平铺 `skills` 兜底成一层。
+     * 结构以服务端目录树为权威（`tree`）；服务端目录树缺 `tree` 时用平铺 `skills` 兜底成一层。
      * 展开状态只把「开着的」节点写进 localStorage['eng-suite-open']，默认全收起。
      * 详情与管理动作按节点类型分三种：独立技能 / 根技能（含子技能）/ 组节点（只有子技能）。
      */
@@ -173,7 +173,7 @@
               key: 'simple-draft-discard',
               small: true,
               kind: 'danger',
-              title: '删除这个待固化候选目录；来源经验与已有技能都不受影响',
+              title: '删除这个待固化候选目录；来源记忆与已有技能都不受影响',
               onClick: () => act(async () => {
                 const out = await request('/skill-draft', { method: 'POST', body: { slug: current.id || pathOfCurrent, action: 'discard' } })
                 setSelected(null)
@@ -192,7 +192,7 @@
               const out = await request('/skill-global', { method: 'POST', body: { slug: current.id || pathOfCurrent, action: current.globalRegistered ? 'unregister' : 'register' } })
               return out.registered
                 ? `已注册到全局：${out.targetDir}`
-                : `已取消注册${out.removed ? '' : '（链接本来就不在了，已清理记录）'}`
+                : `已取消注册${out.removed ? '' : '（链接本来就不在了，已清理条目）'}`
             }),
           }, current.globalRegistered ? '取消注册' : '注册技能到全局'),
           h(Button, {
@@ -315,7 +315,7 @@
                   current.freshness === undefined ? '' : ` · 新鲜度 ${fmtNumber(current.freshness)}`,
                   current.lastVerifiedAt ? ` · 最后验证 ${fmtTime(current.lastVerifiedAt)}` : ' · 未登记验证时间',
                   current.reviewAfter ? ` · 建议复核 ${fmtTime(current.reviewAfter)}${current.reviewDue ? '（已到期）' : ''}` : '',
-                  current.reviewNote ? ` · 复核记录：${current.reviewNote}` : ''),
+                  current.reviewNote ? ` · 复核结论：${current.reviewNote}` : ''),
                 // 0.21.2 P1：运行时（召回即用）与召回资格——让「模型到底拿到了什么」可核对。
                 current !== null && current.runtime
                   ? h('div', { className: 'eng-card', style: { padding: 12, marginBottom: 10 } },
@@ -403,7 +403,7 @@
           h(ReviewDuePanel, { rows: dueSkillRows, kind: '技能', idOf: (row) => `skill:${row.id || row.path}`, onChanged: dueSkillsChanged })) : null,
         h('div', { className: 'eng-split', 'data-open': node === null ? 'false' : 'true' },
           h('div', { className: 'eng-card' },
-            visible.length === 0 ? (skills.loading ? h(Skeleton, { rows: 5 }) : skills.error ? h(ErrorState, { message: skills.error, onRetry: skills.reload }) : h(Empty, null, '还没有固化技能：至少 3 条同族经验（含正负对照）后沉淀')) : visible.map(({ node: item, depth }) => {
+            visible.length === 0 ? (skills.loading ? h(Skeleton, { rows: 5 }) : skills.error ? h(ErrorState, { message: skills.error, onRetry: skills.reload }) : h(Empty, null, '还没有固化技能：至少 3 条同源记忆（含正负对照）后沉淀')) : visible.map(({ node: item, depth }) => {
               const row = rowAtPath(rows, item.path)
               const itemKind = item.kind === 'group' ? 'group' : 'skill'
               const itemCount = nodeSkillCountOf(item)
@@ -464,9 +464,9 @@
           h('div', { className: 'eng-stack' },
             h('div', { className: 'eng-card', style: { padding: 15 } },
               h('h3', { className: 'eng-section-title', style: { marginBottom: 8 } }, '沉淀技能'),
-              h(Field, { label: '同族意图' }, h('input', { className: 'eng-input', value: intent, onChange: (event) => setIntent(event.target.value), placeholder: '例如：给 PPT 插页' })),
+              h(Field, { label: '沉淀意图' }, h('input', { className: 'eng-input', value: intent, onChange: (event) => setIntent(event.target.value), placeholder: '例如：给 PPT 插页' })),
               h(Field, { label: '标签（逗号分隔，可选）' }, h('input', { className: 'eng-input', value: context, onChange: (event) => setContext(event.target.value) })),
-              h(Button, { kind: 'primary', disabled: intent.trim() === '', onClick: () => act(async () => { const out = await request('/consolidate', { method: 'POST', body: { intent, context: context.trim() === '' ? [] : context.split(/[,，]/).map((item) => item.trim()).filter(Boolean) } }); return `沉淀结果：${out.action}${out.slug ? `（${out.slug}）` : ''}` }) }, '沉淀')),
+              h(Button, { kind: 'primary', disabled: intent.trim() === '', onClick: () => act(async () => { const out = await request('/consolidate', { method: 'POST', body: { intent, context: context.trim() === '' ? [] : context.split(/[,，]/).map((item) => item.trim()).filter(Boolean) } }); return `沉淀完成：${out.action}${out.slug ? `（${out.slug}）` : ''}` }) }, '沉淀')),
             h('div', { className: 'eng-card', style: { padding: 15 } },
               h('h3', { className: 'eng-section-title', style: { marginBottom: 8 } }, '技能校验'),
               validation.data && validation.data.problems && validation.data.problems.length > 0
@@ -478,7 +478,7 @@
 
     /**
      * 在拖进来的文件夹里收集所有 SKILL.md（浏览器只有 FileSystemEntry，没有路径）。
-     * 每个结果带 `fullPath`，用来还原 `<根目录>/<子目录>/SKILL.md` 的套件层级。
+     * 每项带 `fullPath`，用来还原 `<根目录>/<子目录>/SKILL.md` 的套件层级。
      * 深度限制 8 层、最多 60 个，避免用户把整个盘拖进来卡死。
      */
     async function collectSkillEntries(entry, depth, out) {
@@ -526,7 +526,7 @@
           h('div', { className: 'eng-muted', style: { lineHeight: 1.8, marginTop: 6 } },
             `这个仓库比本机多 ${ahead} 个提交（分支 ${conflict.branch || '—'}）。要继续推送，先选一种处置：`),
           h('ul', { className: 'eng-req', style: { marginTop: 10 } },
-            h('li', null, h('b', null, '覆盖远端'), '：用本机内容强推。覆盖前会把旧远端 HEAD 存进本地的 refs/engram/overwritten/*，需要时能捞回来。'),
+            h('li', null, h('b', null, '覆盖远端'), '：用本机内容强推。覆盖前会把远端先前的 HEAD 存进本地的 refs/engram/overwritten/*，需要时能捞回来。'),
             h('li', null, h('b', null, '换远端仓库'), '：不动这个仓库，改成推到另一个仓库。'),
             h('li', null, h('b', null, '另建分支'), '：推到新分支上，原分支保持原样；之后的备份默认走新分支。')),
           h('div', { className: 'eng-modal-actions', style: { flexWrap: 'wrap' } },
@@ -754,7 +754,7 @@
           if (batch !== null) {
           const agg = { suite: true, count: 0, items: [] }
           const rows = batch.map((item) => ({ name: item.name, path: pathForItem(item), state: "waiting", category: "", tags: [], error: "", model: "", classifier: "", note: "", skipped: 0 }))
-          // 逐个导入：进度条前进一格，同时把该技能的分类结果写进下面的列表
+          // 逐个导入：进度条前进一格，同时把该技能的分类结论写进下面的列表
           for (let index = 0; index < batch.length; index += 1) {
             rows[index].state = "running"
             setProgress({ total: batch.length, done: index, current: rows[index].name, rows: rows.map((row) => ({ ...row })) })
