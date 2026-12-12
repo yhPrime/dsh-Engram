@@ -1,7 +1,7 @@
 /* module: 65-graph-theme */
     /**
      * 颜色换算缓存（0.47 性能：每帧几百次 withAlpha/lightenColor，正则解析一遍太浪费）。
-     * 纯函数结果按「源色 + 参数」记忆，颜色串来自调色板，键空间很小。
+     * 纯函数输出按「源色 + 参数」记忆，颜色串来自调色板，键空间很小。
      */
     const colorMemo = new Map()
     const memoColor = (key, build) => {
@@ -421,7 +421,7 @@
       if (radius <= 0.2) return
       ctx.beginPath()
       if (kind === 'family') {
-        // 族是“主星”：六边形，和经验的圆点一眼分得开。
+        // 主题是“主星”：六边形，和原子的圆点一眼分得开。
         for (let index = 0; index < 6; index += 1) {
           const angle = (Math.PI / 3) * index - Math.PI / 6
           const x = Math.cos(angle) * radius * 1.04
@@ -432,7 +432,7 @@
         ctx.closePath()
       } else if (kind === 'skill') {
         // 技能是四面体：缩小到线框画不动时，用三角形轮廓收尾；
-        // 不要退回旧的菱形，否则同一种节点在缩放时会“变形”。
+        // 不退回通用菱形，否则同一种节点在缩放时会“变形”。
         ctx.moveTo(0, -radius * 1.18)
         ctx.lineTo(radius * 1.02, radius * 0.72)
         ctx.lineTo(-radius * 1.02, radius * 0.72)
@@ -731,7 +731,7 @@
     }
 
     /**
-     * 关系图布局（纯函数，O(N+E)）：类型球面锚点、经验按类型分层、技能/套件按父子环摆放。
+     * 关系图布局（纯函数，O(N+E)）：主题按同心环带分布，原子在各自主题盘内按向日葵螺旋铺开。
      * 抽出来是为了能单测 1k/3k 夹具；不依赖 React / DOM。
      */
     function layoutGraph(data) {
@@ -766,44 +766,97 @@
           derivedByTarget.set(edge.target, list)
         }
       }
-      const centers = new Map()
-      const total = Math.max(1, families.length)
-      families.forEach((node, index) => {
-        const y = total === 1 ? 0 : 0.88 - (index / (total - 1)) * 1.76
-        const ring = Math.sqrt(Math.max(0, 1 - y * y))
-        const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(node.id) * 0.5
-        const radius = 360 + rand(`${node.id}r`) * 40
-        centers.set(node.id, { x: Math.cos(phi) * ring * radius, y: y * radius * 0.78, z: Math.sin(phi) * ring * radius })
-      })
       const positions = new Map()
-      for (const node of families) positions.set(node.id, centers.get(node.id))
+      // 原子优先按投影层给的 parentId 归团；旧夹具没有 parentId 时才退回 family 名称。
       const expByFamily = new Map()
       for (const node of experiences) {
-        const key = `family:${node.family}`
+        const key = node.parentId || `family:${node.family}`
         const list = expByFamily.get(key) || []
         list.push(node)
         expByFamily.set(key, list)
       }
-      for (const [key, list] of expByFamily) {
-        const center = centers.get(key) || { x: 0, y: 0, z: 0 }
-        // 同类型经验用黄金角均匀铺在球壳上，只按权重调半径，不再随机堆成团。
-        list.sort((left, right) => (Number(right.weight) || 0) - (Number(left.weight) || 0))
+      const clusters = families.map((node) => {
+        const list = expByFamily.get(node.id) || []
+        return { node, list, radius: 28 + 10.5 * Math.sqrt(Math.max(1, list.length)) }
+      }).sort((left, right) => right.radius - left.radius
+        || right.list.length - left.list.length
+        || String(left.node.id).localeCompare(String(right.node.id)))
+      const centers = new Map()
+      const clusterFrames = new Map()
+      if (clusters.length > 0) {
+        // 主题按外接圆半径从大到小分环：同一环上按弧长占位，环间再留一圈呼吸带。
+        const gap = 34
+        let ringRadius = clusters[0].radius + 100
+        let index = 0
+        let ringIndex = 0
+        while (index < clusters.length) {
+          if (ringIndex > 0) ringRadius += clusters[index].radius * 1.7 + 60
+          const start = rand(`layout:ring:${ringIndex}`) * Math.PI * 2
+          let cursor = start
+          let placed = 0
+          while (index < clusters.length) {
+            const cluster = clusters[index]
+            const arc = (cluster.radius * 2 + gap) / ringRadius
+            if (placed > 0 && cursor + arc - start > Math.PI * 2) break
+            const angle = cursor + arc / 2
+            // 环带不是平的：用低频波浪抬降主题，投影后才不会挤成一条横线。
+            const wave = Math.sin(angle * 2 + ringIndex * 0.9) * ringRadius * 0.18
+            const yJitter = (rand(`${cluster.node.id}y`) - 0.5) * (ringIndex === 0 ? 60 : 110)
+            centers.set(cluster.node.id, {
+              x: Math.cos(angle) * ringRadius,
+              y: wave + yJitter + (ringIndex % 2 === 0 ? -20 : 30),
+              z: Math.sin(angle) * ringRadius,
+            })
+            clusterFrames.set(cluster.node.id, {
+              angle,
+              tiltX: (rand(`${cluster.node.id}tx`) - 0.5) * 0.42,
+              tiltZ: (rand(`${cluster.node.id}tz`) - 0.5) * 0.42,
+            })
+            positions.set(cluster.node.id, centers.get(cluster.node.id))
+            cursor += arc
+            placed += 1
+            index += 1
+          }
+          ringIndex += 1
+        }
+      }
+      for (const cluster of clusters) {
+        const center = centers.get(cluster.node.id) || { x: 0, y: 0, z: 0 }
+        const frame = clusterFrames.get(cluster.node.id) || { angle: 0, tiltX: 0, tiltZ: 0 }
+        const list = cluster.list.slice().sort((left, right) => (Number(right.weight) || 0) - (Number(left.weight) || 0)
+          || String(left.id).localeCompare(String(right.id)))
+        const cosX = Math.cos(frame.tiltX)
+        const sinX = Math.sin(frame.tiltX)
+        const cosZ = Math.cos(frame.tiltZ)
+        const sinZ = Math.sin(frame.tiltZ)
         for (let index = 0; index < list.length; index += 1) {
           const node = list[index]
-          const weight = Math.max(0.06, Math.min(1, Number(node.weight) || 0.3))
-          const y = list.length === 1 ? 0.18 : 0.55 - (index / (list.length - 1)) * 1.1
-          const ring = Math.sqrt(Math.max(0, 1 - y * y))
-          const phi = index * 2.399963 + rand(`${node.id}a`) * 0.3
-          // 经验云离分类主星至少 90：旧半径 22–56 会让小节点堆在分类节点脸上。
-          // 同类型越多，壳层跟着放大，避免节点数一多又挤成一团。
-          const cloud = 82 + Math.min(60, Math.sqrt(Math.max(1, list.length)) * 8)
-          const rr = cloud + (1 - Math.pow(weight, 0.65)) * 36 + rand(`${node.id}r`) * 3
+          // 向日葵盘：越靠中心权重越高，盘面按主题各自倾角铺开，避免所有云团都糊在一个平面上。
+          const spread = list.length === 1 ? 0 : Math.sqrt((index + 0.5) / list.length)
+          const rr = 16 + cluster.radius * 0.9 * spread
+          const theta = index * 2.399963 + frame.angle + rand(`${node.id}a`) * 0.35
+          const lx = Math.cos(theta) * rr
+          const lz = Math.sin(theta) * rr
+          const ly = (rand(`${node.id}y`) - 0.5) * (8 + cluster.radius * 0.2) * (1 - spread * 0.35)
+          const z1 = ly * sinX + lz * cosX
+          const y1 = ly * cosX - lz * sinX
           positions.set(node.id, {
-            x: center.x + Math.cos(phi) * ring * rr,
-            y: center.y + y * rr * 0.72,
-            z: center.z + Math.sin(phi) * ring * rr,
+            x: center.x + lx * cosZ - y1 * sinZ,
+            y: center.y + lx * sinZ + y1 * cosZ,
+            z: center.z + z1,
           })
         }
+      }
+      // 没有主题归属的原子仍给一个确定的外环位置，不能丢在原点。
+      for (const node of experiences) {
+        if (positions.has(node.id)) continue
+        const angle = rand(`${node.id}a`) * Math.PI * 2
+        const rr = 120 + rand(`${node.id}r`) * 80
+        positions.set(node.id, {
+          x: Math.cos(angle) * rr,
+          y: (rand(`${node.id}y`) - 0.5) * 60,
+          z: Math.sin(angle) * rr,
+        })
       }
       const queue = []
       let skillIndex = 0

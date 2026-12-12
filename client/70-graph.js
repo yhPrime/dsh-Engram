@@ -51,14 +51,17 @@
         for (const atomic of list) {
           const attrs = atomic.attributes || {}
           const id = 'atomic:' + atomic.nodeId
-          const recency = Math.max(0.15, Math.min(1, 1 - ageDays(atomic.updatedAt) / 180))
+          const days = ageDays(atomic.updatedAt)
+          const recency = Math.max(0.15, Math.min(1, 1 - days / 180))
           nodes.push({
             id, kind: 'experience', label: shortText(atomic.title || atomic.statement || atomic.nodeId, 42),
             family: title, parentId: familyId, statement: atomic.statement,
             experienceId: attrs.experienceId || null,
             lastSeenAt: atomic.updatedAt || attrs.lastSeenAt || null,
             weight: Math.max(0.18, Math.min(1, 0.45 * 0.6 + recency * 0.4)),
-            recent: ageDays(atomic.updatedAt) < 14,
+            // 亮度衰减只跟记忆年龄有关，投影时算一次，绘制每帧直接读。
+            energy: 0.45 + 0.55 * Math.exp(-days / 120),
+            recent: days < 14,
             nodeId: atomic.nodeId,
           })
           edges.push({ source: familyId, target: id, kind: 'family', strength: 1 })
@@ -265,11 +268,8 @@
         // 0.47b：stops 改成惰性工厂——命中缓存时不再每帧拼 rgba 串（profile 里 withAlpha+memoColor 占 ~31%）。
         const cachedRadial = (key, r0, r1, makeStops) => {
           const hit = radialCache.get(key)
-          if (hit !== undefined) {
-            radialCache.delete(key)
-            radialCache.set(key, hit)
-            return hit
-          }
+          // 命中直接返回：LRU 的 delete+set 会让 Map 写放大，半径桶稳定后不需要严苛 LRU。
+          if (hit !== undefined) return hit
           const gradient = ctx.createRadialGradient(0, 0, r0, 0, 0, r1)
           for (const [offset, color] of makeStops()) gradient.addColorStop(offset, color)
           if (radialCache.size >= RADIAL_CACHE_LIMIT) {
@@ -369,14 +369,12 @@
           if (node.kind === 'skill') return 4.5 + Math.pow(w, 0.9) * 5.5
           return 1.1 + Math.pow(w, 0.9) * 3.2
         }
-        const project = (entry, time) => {
+        // 相机三角每帧只算一次，投影里上百个节点共用，避免每节点 4 次 sin/cos。
+        const project = (entry, time, camera) => {
           const wx = entry.x + Math.sin(time / 3200 + entry.phase) * 7
           const wy = entry.y + Math.cos(time / 4100 + entry.phase) * 5
           const wz = entry.z + Math.sin(time / 2700 + entry.phase * 1.3) * 7
-          const cy = Math.cos(cam.yaw + (store.viewYaw || 0))
-          const sy = Math.sin(cam.yaw + (store.viewYaw || 0))
-          const cp = Math.cos(cam.pitch + (store.viewPitch || 0))
-          const sp = Math.sin(cam.pitch + (store.viewPitch || 0))
+          const { cy, sy, cp, sp } = camera
           const x1 = wx * cy - wz * sy
           const z1 = wx * sy + wz * cy
           const y1 = wy * cp - z1 * sp
@@ -676,6 +674,12 @@
           if (rotation !== 0 && store.dragging === null && now > (store.autoPauseUntil || 0)) cam.yaw += rotation * dt
           const cx = width / 2
           const cy = height / 2
+          const cameraTrig = {
+            cy: Math.cos(cam.yaw + (store.viewYaw || 0)),
+            sy: Math.sin(cam.yaw + (store.viewYaw || 0)),
+            cp: Math.cos(cam.pitch + (store.viewPitch || 0)),
+            sp: Math.sin(cam.pitch + (store.viewPitch || 0)),
+          }
           ctx.clearRect(0, 0, width, height)
           // 很轻的暗角：让视线落在中间的主星上，浅色主题只加一点墨感。
           // 预渲染版与逐帧重建版是同一条渐变，只是画一次存起来（0.47）。
@@ -747,7 +751,7 @@
               entry.y = entry.baseY
               entry.z = entry.baseZ
             }
-            const projected = project(entry, store.t)
+            const projected = project(entry, store.t, cameraTrig)
             entry.screenX = projected.x
             entry.screenY = projected.y
             entry.screenF = projected.f
@@ -861,7 +865,10 @@
             ctx.restore()
           }
           const tPulses = performance.now()
-          const ordered = [...store.nodes.values()].sort((left, right) => right.depth - left.depth)
+          const ordered = store.ordered || (store.ordered = [])
+          ordered.length = 0
+          for (const entry of store.nodes.values()) ordered.push(entry)
+          ordered.sort((left, right) => right.depth - left.depth)
           let polyBudget = GRAPH_POLY_BUDGET
           for (const entry of ordered) {
             if (entry.alpha <= 0.01) { if (entry.targetAlpha === 0) store.nodes.delete(entry.node.id); continue }
@@ -873,14 +880,7 @@
             const color = node.kind === 'skill' ? (palette.highlight || palette.node) : node.kind === 'family' ? (palette.node2 || palette.node) : palette.node
             const breathing = node.recent ? 1 + Math.sin(store.t * 1.8 + entry.phase) * 0.09 : 1 + Math.sin(store.t * 0.9 + entry.phase) * 0.02
             const nearFactor = Math.min(1.6, Math.max(0.35, entry.screenF))
-            let energy = 1
-            if (node.kind === 'experience' && node.lastSeenAt) {
-              const stamp = Date.parse(String(node.lastSeenAt))
-              if (Number.isFinite(stamp)) {
-                const days = Math.max(0, (Date.now() - stamp) / 86400000)
-                energy = 0.45 + 0.55 * Math.exp(-days / 120)
-              }
-            }
+            const energy = node.kind === 'experience' && Number.isFinite(node.energy) ? node.energy : 1
             const related = focusId === null || neighbors.has(node.id)
             const alphaBase = entry.alpha * Math.min(1, 0.2 + entry.screenF * 0.85) * breathing * energy * (related ? 1 : (isolateRef.current && focusId !== null ? 0.06 : 0.3)) * (isSelected ? 1.2 : 1)
             const screenRadius = Math.max(0.4, entry.r * entry.screenF * (0.85 + entry.currentWeight * 0.3))
@@ -1057,7 +1057,7 @@
           const placedLabels = []
           let labelCount = 0
           for (const candidate of candidates) {
-            if (labelCount >= 40) break
+            if (labelCount >= 16) break
             const entry = candidate.entry
             const raw = String(entry.node.label || entry.node.id || '')
             if (raw === '') continue
@@ -1067,11 +1067,23 @@
               textWidth = ctx.measureText(label).width
               labelWidths.set(label, textWidth)
             }
-            const x = Math.max(6, Math.min(width - textWidth - 20, entry.screenX + Math.max(8, entry.r * entry.screenF) + 6))
-            const y = Math.max(6, Math.min(height - 30, entry.screenY - 10))
-            const box = { x: x - 2, y: y - 2, w: textWidth + 18, h: 24 }
-            if (placedLabels.some((other) => box.x < other.x + other.w && box.x + box.w > other.x && box.y < other.y + other.h && box.y + box.h > other.y)) continue
+            // 右半边的星把标签放到左侧，靠近边缘时不再被迫挤成一列；
+            // 上下再给几档错位，主题多的时候也能尽量每个都露出来。
+            const side = entry.screenX > width * 0.62 ? -1 : 1
+            const rawX = entry.screenX + side * (Math.max(8, entry.r * entry.screenF) + 6) - (side < 0 ? textWidth : 0)
+            const x = Math.max(6, Math.min(width - textWidth - 20, rawX))
+            const yOffsets = [0, -22, 22, -44, 44]
+            let box = null
+            for (const offset of yOffsets) {
+              const y = Math.max(6, Math.min(height - 30, entry.screenY - 10 + offset))
+              const candidateBox = { x: x - 2, y: y - 2, w: textWidth + 18, h: 24 }
+              if (placedLabels.some((other) => candidateBox.x < other.x + other.w && candidateBox.x + candidateBox.w > other.x && candidateBox.y < other.y + other.h && candidateBox.y + candidateBox.h > other.y)) continue
+              box = candidateBox
+              break
+            }
+            if (box === null) continue
             placedLabels.push(box)
+            const y = box.y + 2
             labelCount += 1
             ctx.save()
             ctx.globalAlpha = 0.94
