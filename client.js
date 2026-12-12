@@ -531,9 +531,9 @@ window.__ModuleLoader__.load({
 .eng-gam-text { max-height: 7.5em; overflow: auto; color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .eng-gam-meta { color: var(--dsw-alias-label-tertiary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--eng-fs-micro); overflow-wrap: anywhere; word-break: break-word; }
 .eng-gam-node { display: flex; flex-direction: column; gap: var(--eng-s-1); min-width: 0; }
-/* 旧经验视图（回退）层：左上角标明当前口径，并提供回到记忆层 */
-.eng-graph-layer-bar { position: absolute; top: var(--eng-s-3); left: var(--eng-s-3); z-index: var(--eng-z-card); display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); }
-.eng-graph-layer-tag { padding: 2px var(--eng-s-2); border: 1px solid var(--eng-tone-warn-fg); border-radius: var(--eng-r-full); background: var(--eng-tone-warn-bg); color: var(--eng-tone-warn-fg); font-size: var(--eng-fs-micro); }
+/* 关系图左上角：标明唯一画布口径，并提供同数据的清单视图入口 */
+.eng-graph-view-bar { position: absolute; top: var(--eng-s-3); left: var(--eng-s-3); z-index: var(--eng-z-card); display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); }
+.eng-graph-view-tag { padding: 2px var(--eng-s-2); border: 1px solid var(--eng-tone-warn-fg); border-radius: var(--eng-r-full); background: var(--eng-tone-warn-bg); color: var(--eng-tone-warn-fg); font-size: var(--eng-fs-micro); }
 @media (max-width: 720px) {
   .eng-graph-memory { padding: var(--eng-s-2); }
   .eng-gam-row { grid-template-columns: 1fr; }
@@ -1618,15 +1618,12 @@ window.__ModuleLoader__.load({
             h('dl', { className: 'eng-kv' },
               h('dt', null, '数据目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
               h('dt', null, '图目录'), h('dd', { className: 'eng-mono' }, data.root || '—')),
-            h('div', { className: 'eng-actions' },
-              h(Button, { onClick: () => gam.reload() }, '刷新'),
-              props.onLayer ? h(Button, { onClick: () => props.onLayer('experience') }, '切到旧经验视图（回退）') : null))
+            h('div', { className: 'eng-actions' }, h(Button, { onClick: () => gam.reload() }, '刷新')))
         }
         if (status === 'corrupt') {
           return h('div', { className: 'eng-stack' },
             h(ErrorState, { title: '记忆图谱文件读取失败', message: data.message || '图文件损坏或不完整', onRetry: gam.reload }),
-            h('div', { className: 'eng-gam-meta' }, '图目录：' + (data.root || '—')),
-            props.onLayer ? h('div', { className: 'eng-actions' }, h(Button, { onClick: () => props.onLayer('experience') }, '先切到旧经验视图（回退）')) : null)
+            h('div', { className: 'eng-gam-meta' }, '图目录：' + (data.root || '—')))
         }
         if (status === 'empty') {
           return h('div', { className: 'eng-card eng-detail' },
@@ -1677,20 +1674,9 @@ window.__ModuleLoader__.load({
             h('div', { className: 'eng-actions' },
               h('h2', { className: 'eng-section-title' }, '记忆图谱'),
               h(Badge, { tone: GAM_STATUS_TONES[status] || 'muted' }, GAM_STATUS_LABELS[status] || status)),
-            h('div', { className: 'eng-muted' }, 'GAM 记忆层：主题 → 原子 → 关系边。经验与技能仍在「经验」「技能」页；旧关系图视图保留为回退。')),
+            h('div', { className: 'eng-muted' }, 'GAM 记忆图谱：主题 → 原子 → 关系边。经验与技能仍在「经验」「技能」页。')),
           h('div', { className: 'eng-gam-toolbar' },
-            h(Segmented, {
-              items: [
-                { key: 'memory', label: '记忆层' },
-                { key: 'experience', label: '经验层 · 旧经验视图（回退）' },
-              ],
-              value: 'memory',
-              onChange: (value) => { if (value === 'experience' && props.onLayer) props.onLayer('experience') },
-              size: 'chip',
-              semantic: 'nav',
-              ariaLabel: '图谱信息层',
-            }),
-            props.onGraph ? h(Button, { small: true, onClick: () => props.onGraph() }, '图形视图') : null,
+            props.onGraph ? h(Button, { small: true, onClick: () => props.onGraph() }, '看关系图') : null,
             h(Button, { small: true, disabled: gam.loading, onClick: () => gam.reload() }, gam.loading ? '刷新中…' : '刷新'))),
         h('div', { className: 'eng-graph-memory-body eng-scroll' }, renderBody()))
     }
@@ -4828,16 +4814,16 @@ window.__ModuleLoader__.load({
     function Graph(props) {
       // 详情卡里的「在经验里打开」：由 Console 传入，跳到经验页并选中这一条。
       const onOpen = props && typeof props.onOpen === 'function' ? props.onOpen : null
-      // 直接渲染 Graph（测试/旧入口）沿用经验层画布；Console 显式传 memory 才是 GAM 记忆层。
-      const layer = props && props.layer === 'memory' ? 'memory' : 'experience'
-      const memory = layer === 'memory'
-      const graphFeed = useLoad(useCallback(() => request('/graph'), []))
+      // 关系图只有一个数据源：GAM 的顶层投影（根 → 主题 → 原子）。
       const gamFeed = useLoad(useCallback(() => request('/gam'), []))
       const [memoryList, setMemoryList] = useState(false)
-      const gamView = useMemo(() => (memory ? gamGraphData(gamFeed.data) : null), [memory, gamFeed.data])
-      const graph = memory
-        ? { data: gamFeed.data ? gamView : null, loading: gamFeed.loading, error: gamFeed.error || (gamView && gamView.error) || null, reload: gamFeed.reload }
-        : graphFeed
+      const gamView = useMemo(() => gamGraphData(gamFeed.data), [gamFeed.data])
+      const graph = {
+        data: gamFeed.data ? gamView : null,
+        loading: gamFeed.loading,
+        error: gamFeed.error || (gamView && gamView.error) || null,
+        reload: gamFeed.reload,
+      }
       const settings = useLoad(useCallback(() => request('/settings'), []))
       const canvasRef = useRef(null)
       const wrapRef = useRef(null)
@@ -4847,16 +4833,6 @@ window.__ModuleLoader__.load({
       const [selection, setSelection] = useState(null)
       const [paused, setPaused] = useState(false)
       const [simple, setSimple] = useState(false)
-      const [hideTagEdges, setHideTagEdges] = useState(() => {
-        try { return localStorage.getItem('eng:graphTagEdges') === 'hide' } catch { return false }
-      })
-      const toggleTagEdges = () => {
-        setHideTagEdges((value) => {
-          const next = !value
-          try { localStorage.setItem('eng:graphTagEdges', next ? 'hide' : 'show') } catch { /* 隐私模式忽略 */ }
-          return next
-        })
-      }
       const [query, setQuery] = useState('')
       const [kindFilter, setKindFilter] = useState('all')
       const [resultFilter, setResultFilter] = useState('all')
@@ -4890,7 +4866,6 @@ window.__ModuleLoader__.load({
       const viewData = useMemo(() => {
         if (!graph.data) return graph.data
         let data = graph.data
-        if (hideTagEdges) data = { ...data, edges: (data.edges || []).filter((edge) => edge.kind !== 'label') }
         const allNodes = Array.isArray(data.nodes) ? data.nodes : []
         if (!allowAll && allNodes.length > GRAPH_NODE_CAP) {
           const structural = allNodes.filter((node) => node.kind !== 'experience')
@@ -4936,7 +4911,7 @@ window.__ModuleLoader__.load({
         const ids = new Set(nodes.map((node) => node.id))
         const edges = (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target))
         return { ...data, nodes, edges }
-      }, [graph.data, allowAll, focusedFamily, simple, hideTagEdges, kindFilter, resultFilter, recentOnly])
+      }, [graph.data, allowAll, focusedFamily, simple, kindFilter, resultFilter, recentOnly])
       const searchHits = useMemo(() => {
         const term = query.trim().toLowerCase()
         if (term === '') return []
@@ -5937,9 +5912,7 @@ window.__ModuleLoader__.load({
             ? { background: '#0b1020' }
             : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
       const familyNodes = graph.data && Array.isArray(graph.data.nodes) ? graph.data.nodes.filter((node) => node.kind === 'family') : []
-      const kindLabels = memory
-        ? { root: '根', family: '主题', experience: '原子' }
-        : { root: '根', family: '族', experience: '经验', skill: '技能', suite: '套件' }
+      const kindLabels = { root: '根', family: '主题', experience: '原子' }
       const focusedFamilyNode = focusedFamily === null ? null : (familyNodes.find((node) => node.id === focusedFamily) || null)
       const graphSummary = graph.data && graph.data.summary ? graph.data.summary : null
       const zoomBy = (factor) => { if (zoomRef.current) zoomRef.current(factor) }
@@ -5969,15 +5942,15 @@ window.__ModuleLoader__.load({
             }, allowAll ? `恢复 ${GRAPH_NODE_CAP}` : '加载全部')
             : null)
         : null
-      // 记忆层是 GAM 的主视图；经验层是旧经验视图（回退），保留原有关系图。图层状态由 Console 持有。
-      if (memory && memoryList) return h(MemoryGraph, { onLayer: props && props.onLayer, onOpen, onGraph: () => setMemoryList(false) })
+      // 清单视图沿用同一批 GAM 数据；关系图画布只有这一个入口。
+      if (memoryList) return h(MemoryGraph, { onOpen, onGraph: () => setMemoryList(false) })
       return h('div', {
         ref: wrapRef,
         className: 'eng-graph-canvas-wrap',
         style: surfaceStyle,
         tabIndex: 0,
         role: 'group',
-        'aria-label': memory ? 'GAM 记忆层关系图；方向键切换主题与原子，/ 搜索，+/- 缩放，0 适配，空格暂停' : '旧经验视图（回退）关系图；方向键切换节点，/ 搜索，+/- 缩放，0 适配，空格暂停',
+        'aria-label': 'GAM 记忆图谱关系图；方向键切换主题与原子，/ 搜索，+/- 缩放，0 适配，空格暂停',
         onKeyDown: (event) => {
           if (event.target && (event.target.tagName === 'INPUT' || event.target.tagName === 'BUTTON')) return
           if (event.key === '+' || event.key === '=') { zoomBy(0.9); event.preventDefault() }
@@ -5997,10 +5970,9 @@ window.__ModuleLoader__.load({
         },
       },
         h('canvas', { ref: canvasRef, className: 'eng-graph-canvas', 'aria-label': '3D 记忆海' }),
-        props && typeof props.onLayer === 'function' ? h('div', { className: 'eng-graph-layer-bar' },
-          h('span', { className: 'eng-graph-layer-tag' }, memory ? '记忆层' : '旧经验视图（回退）'),
-          memory ? h(Button, { small: true, onClick: () => setMemoryList(true) }, '清单视图') : null,
-          h(Button, { small: true, onClick: () => props.onLayer(memory ? 'experience' : 'memory') }, memory ? '旧经验视图（回退）' : '回到记忆层')) : null,
+        h('div', { className: 'eng-graph-view-bar' },
+          h('span', { className: 'eng-graph-view-tag' }, '关系图'),
+          h(Button, { small: true, onClick: () => setMemoryList(true) }, '清单视图')),
         h('button', {
           className: 'eng-graph-fullscreen',
           type: 'button',
@@ -6054,9 +6026,7 @@ window.__ModuleLoader__.load({
           // 0.43 D3：单选筛选统一走 Segmented（chip 密度）。容器不再自己画边框，
           // 与设置页二级、经验页视图条共用一套选中态。
           h(Segmented, {
-            items: (memory
-              ? [['all', '全部'], ['family', '主题'], ['experience', '原子']]
-              : [['all', '全部'], ['family', '族'], ['experience', '经验'], ['skill', '技能'], ['suite', '套件']]).map(([key, label]) => ({ key, label })),
+            items: [['all', '全部'], ['family', '主题'], ['experience', '原子']].map(([key, label]) => ({ key, label })),
             value: kindFilter,
             onChange: setKindFilter,
             size: 'chip',
@@ -6084,19 +6054,17 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
             h('button', { type: 'button', 'data-active': paused ? 'true' : 'false', onClick: () => setPaused((value) => !value) }, paused ? '继续旋转' : '暂停旋转'),
             h('button', { type: 'button', 'data-active': simple ? 'true' : 'false', 'aria-pressed': simple ? 'true' : 'false', onClick: () => setSimple((value) => !value) }, '精简视图'),
-            memory ? null : h('button', { type: 'button', 'data-active': hideTagEdges ? 'true' : 'false', 'aria-pressed': hideTagEdges ? 'true' : 'false', title: '隐藏/显示共同标签的小经验之间的虚线', onClick: toggleTagEdges }, hideTagEdges ? '显示同标签连线' : '隐藏同标签连线'),
             selection === null ? null : h('button', { type: 'button', 'data-active': isolate ? 'true' : 'false', 'aria-pressed': isolate ? 'true' : 'false', onClick: () => setIsolate((value) => !value) }, isolate ? '显示全部' : '只看邻居')),
           h('div', { className: 'eng-graph-drawer-label' }, '图例'),
-          graphSummary ? h('div', { className: 'eng-muted' }, memory
-            ? graphSummary.families + ' 个主题 · ' + graphSummary.experiences + ' 条原子 · 只画根 → 主题 → 原子'
-            : `${graphSummary.families} 族 · ${graphSummary.experiences} 条经验 · ${graphSummary.skills} 个技能 · ${graphSummary.suites} 个套件`) : null,
+          graphSummary ? h('div', { className: 'eng-muted' },
+            graphSummary.families + ' 个主题 · ' + graphSummary.experiences + ' 条原子 · 只画根 → 主题 → 原子') : null,
           h('div', { className: 'eng-graph-legend-inline' }, familyNodes.slice(0, 10).map((node) => h('button', {
             key: node.id,
             type: 'button',
             className: 'eng-graph-legend-btn',
             'data-active': focusedFamily === node.id ? 'true' : 'false',
             'aria-pressed': focusedFamily === node.id ? 'true' : 'false',
-            title: '只看「' + (node.label || node.id) + '」：' + (memory ? '本主题 + 它的原子' : '本类节点 + 本类经验') + ' + 相关边（再点一次恢复）',
+            title: '只看「' + (node.label || node.id) + '」：本主题 + 它的原子 + 相关边（再点一次恢复）',
             onClick: () => setFocusedFamily((current) => (current === node.id ? null : node.id)),
           },
           h('span', { className: 'eng-legend-dot' }),
@@ -6125,16 +6093,16 @@ window.__ModuleLoader__.load({
             .slice(0, 300)
             .map((node) => h('li', { key: node.id },
               h('button', { type: 'button', onClick: () => selectNode(node) }, `${node.label || node.id}（${kindLabels[node.kind] || node.kind}）`)))),
-        (graph.error || (graph.data && graph.data.storeError))
+        graph.error
           ? h('div', { className: 'eng-graph-error' },
-            h(Banner, { bad: true }, graph.error || (memory ? '记忆图谱读取失败' : `经验数据读取失败：${graph.data.storeError.message}${graph.data.storeError.file ? `（${graph.data.storeError.file}）` : ''}`)))
+            h(Banner, { bad: true }, graph.error))
           : null,
         selection === null ? noteRow : h('div', { className: 'eng-graph-detail' },
           h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'family' ? 'brand' : outcomeOf(selection.outcome)[1] }, kindLabels[selection.kind] || selection.kind)),
           h('h3', { className: 'eng-graph-detail-title' }, selection.label || selection.id),
           h('dl', { className: 'eng-kv' },
-            memory && selection.statement ? h('dt', null, selection.kind === 'family' ? '说明' : '陈述') : null,
-            memory && selection.statement ? h('dd', null, selection.statement) : null,
+            selection.statement ? h('dt', null, selection.kind === 'family' ? '说明' : '陈述') : null,
+            selection.statement ? h('dd', null, selection.statement) : null,
             selection.kind === 'experience' ? h('dt', null, '结果') : null,
             selection.kind === 'experience' ? h('dd', null, `${outcomeOf(selection.outcome)[0]} · G ${fmtNumber(selection.G)}`) : null,
             selection.kind === 'skill' ? h('dt', null, '使用') : null,
@@ -6143,15 +6111,15 @@ window.__ModuleLoader__.load({
             selection.kind === 'skill' && (selection.childCount || 0) > 0 ? h('dd', null, String(selection.childCount)) : null,
             selection.kind === 'suite' ? h('dt', null, '子技能数') : null,
             selection.kind === 'suite' ? h('dd', null, String(selection.count || 0)) : null,
-            selection.kind === 'family' ? h('dt', null, memory ? '原子数' : '经验数') : null,
+            selection.kind === 'family' ? h('dt', null, '原子数') : null,
             selection.kind === 'family' ? h('dd', null, String(selection.count || 0)) : null,
             h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, selection.kind === 'family' ? graphFamilyNameOf(selection.id) : (selection.experienceId || String(selection.id || '').replace(/^(exp|skill|suite):/, '')))),
           noteRow === null ? null : h('div', { className: 'eng-graph-detail-note' }, noteRow),
-          onOpen !== null && selection.kind === 'experience' && (!memory || selection.experienceId)
+          onOpen !== null && selection.kind === 'experience' && selection.experienceId
             ? h('button', {
               type: 'button',
               className: 'eng-graph-detail-open',
-              onClick: () => onOpen(memory ? selection.experienceId : String(selection.id || '').replace(/^exp:/, '')),
+              onClick: () => onOpen(selection.experienceId),
             }, '在经验里打开')
             : null))
     }
@@ -6864,7 +6832,7 @@ window.__ModuleLoader__.load({
         section === 'kernel' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '内核参数'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '旧经验视图（回退）关系图的主题/配色/旋转/泛光/浮尘在「界面与记忆图谱」里切换，GAM 记忆层跟随 DSH 主题；内核算力参数保存后动态生效。GAM 流水线开关与图谱计数见下方只读状态卡（旧「沉淀候选」开关已移除，避免与流水线共用 consolidation 键）。'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '记忆图谱关系星图的主题/配色/旋转/泛光/浮尘在「界面与记忆图谱」里切换；内核算力参数保存后动态生效。GAM 流水线开关与图谱计数见下方只读状态卡（旧「沉淀候选」开关已移除，避免与流水线共用 consolidation 键）。'),
           h('div', { className: 'eng-form-grid' }, renderFields(spec.config.filter((field) => field.key !== 'consolidation' && field.key !== 'consolidationMinSamples'), configDraft, setConfigDraft)),
           h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存内核参数'))),
         h(GamStatusCard),
@@ -7033,7 +7001,7 @@ window.__ModuleLoader__.load({
     /** 导航项的 hover 解释：让人不必先学内核词（0.42 D8）。 */
     const NAV_HINTS = {
       overview: '今天要处理什么、记忆图谱与经验积压怎么样',
-      graph: 'GAM 记忆图谱：主题 / 原子 / 关系边；经验关系图作为旧经验视图（回退）层',
+      graph: 'GAM 记忆图谱：主题 / 原子 / 关系边同一张星图；清单视图看 KPI、主题卡与边细目',
       recall: '按意图检索经验，同时读取图谱里的会话记忆',
       record: '记一条经验，回执里会带记忆图谱落点',
       experiences: '所有记下来的经验，可按族 / 对象 / 冷档切换着看',
@@ -7140,8 +7108,6 @@ window.__ModuleLoader__.load({
       // `#tags` 深链进来时一次性定位到设置的「分类与标签」；之后 Settings 自己管 section。
       const deepLinkSection = initialHash !== null && initialHash.section ? initialHash.section : undefined
       const [focusId, setFocusId] = useState(null)
-      // 记忆图谱页的层：memory = GAM 主题/原子/关系边；experience = 旧经验视图（回退）关系图。
-      const [graphLayer, setGraphLayer] = useState('memory')
       const [density] = useState(() => {
         try { return localStorage.getItem('eng:density') === 'compact' ? 'compact' : 'comfortable' } catch { return 'comfortable' }
       })
@@ -7367,7 +7333,7 @@ window.__ModuleLoader__.load({
       const content = (() => {
         if (tab === 'overview') return h(Overview, { state, onGo: go, onChanged: loadState, onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         // 关系图详情卡里的「在经验里打开」：跳经验页并选中这一条（0.44 D7）。
-        if (tab === 'graph') return h(Graph, { onOpen: (id) => { setFocusId(id); setTab('experiences') }, layer: graphLayer, onLayer: setGraphLayer })
+        if (tab === 'graph') return h(Graph, { onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         if (tab === 'experiences') return h(Experiences, {
           key: 'exp-' + safeView + '|' + safeFilters.typeId + '|' + safeFilters.family,
           view: safeView,

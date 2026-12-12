@@ -707,7 +707,7 @@
         section === 'kernel' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '内核参数'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '旧经验视图（回退）关系图的主题/配色/旋转/泛光/浮尘在「界面与记忆图谱」里切换，GAM 记忆层跟随 DSH 主题；内核算力参数保存后动态生效。GAM 流水线开关与图谱计数见下方只读状态卡（旧「沉淀候选」开关已移除，避免与流水线共用 consolidation 键）。'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '记忆图谱关系星图的主题/配色/旋转/泛光/浮尘在「界面与记忆图谱」里切换；内核算力参数保存后动态生效。GAM 流水线开关与图谱计数见下方只读状态卡（旧「沉淀候选」开关已移除，避免与流水线共用 consolidation 键）。'),
           h('div', { className: 'eng-form-grid' }, renderFields(spec.config.filter((field) => field.key !== 'consolidation' && field.key !== 'consolidationMinSamples'), configDraft, setConfigDraft)),
           h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存内核参数'))),
         h(GamStatusCard),

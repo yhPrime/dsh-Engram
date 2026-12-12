@@ -42,8 +42,6 @@
       // `#tags` 深链进来时一次性定位到设置的「分类与标签」；之后 Settings 自己管 section。
       const deepLinkSection = initialHash !== null && initialHash.section ? initialHash.section : undefined
       const [focusId, setFocusId] = useState(null)
-      // 记忆图谱页的层：memory = GAM 主题/原子/关系边；experience = 旧经验视图（回退）关系图。
-      const [graphLayer, setGraphLayer] = useState('memory')
       const [density] = useState(() => {
         try { return localStorage.getItem('eng:density') === 'compact' ? 'compact' : 'comfortable' } catch { return 'comfortable' }
       })
@@ -269,7 +267,7 @@
       const content = (() => {
         if (tab === 'overview') return h(Overview, { state, onGo: go, onChanged: loadState, onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         // 关系图详情卡里的「在经验里打开」：跳经验页并选中这一条（0.44 D7）。
-        if (tab === 'graph') return h(Graph, { onOpen: (id) => { setFocusId(id); setTab('experiences') }, layer: graphLayer, onLayer: setGraphLayer })
+        if (tab === 'graph') return h(Graph, { onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         if (tab === 'experiences') return h(Experiences, {
           key: 'exp-' + safeView + '|' + safeFilters.typeId + '|' + safeFilters.family,
           view: safeView,

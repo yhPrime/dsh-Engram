@@ -111,8 +111,8 @@
 | POST | `/type` | 写 | 主分类管理 |
 | GET | `/classify-diag` | 读 | 自动分类能力自检 |
 | POST | `/classify` | 写 | 对一条经验跑自动分类（模型调用在锁外，应用在锁内） |
-| GET | `/graph` | 读 | 旧经验视图关系图节点与边（控制台「旧经验视图（回退）」层） |
-| GET | `/gam` | 读 | GAM 记忆层：主题 / 原子 / 关系边 / 来源页 / 覆盖率计数与列表 |
+| GET | `/graph` | 读 | 旧经验关系图数据（仅兼容；记忆图谱页已改用 `/gam`） |
+| GET | `/gam` | 读 | GAM 记忆图谱：主题 / 原子 / 关系边 / 来源页 / 覆盖率计数与列表 |
 | GET | `/shadow-report` | 读 | 标签影子判据报表（仅 live） |
 | POST | `/graph-perf` | 写 | 关系图性能样本写本机日志 |
 | GET | `/validate` | 读 | 技能目录自检 |
@@ -388,7 +388,7 @@
 
 ### GET /gam
 
-GAM 记忆层只读视图。直接读 `<dataDir>/gam/graph/nodes.jsonl` 与 `pointers.jsonl`（`openGraphStore({ lock: false })`），不写盘、不触发巩固。永远不会 4xx：图不存在或读坏时用 `status` 表达。
+GAM 记忆图谱只读视图。直接读 `<dataDir>/gam/graph/nodes.jsonl` 与 `pointers.jsonl`（`openGraphStore({ lock: false })`），不写盘、不触发巩固。永远不会 4xx：图不存在或读坏时用 `status` 表达。
 
 ```json
 {

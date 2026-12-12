@@ -360,9 +360,9 @@ check('关系图节点是「中心向外发光」而不是球体高光', () => {
 check('关系图页：整块画布 + 设置抽屉入口', () => {
   const tree = JSON.stringify(module.Graph({}), (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(tree.includes('eng-graph-canvas'), '没有画布')
-  const memoryTree = JSON.stringify(module.Graph({ layer: 'memory' }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(memoryTree.includes('eng-graph-canvas'), '记忆层没有画布')
-  assert.ok(!memoryTree.includes('eng-gam-kpi'), '记忆层仍在渲染卡片墙')
+  assert.ok(tree.includes('eng-graph-view-tag'), '没有单图视图条')
+  assert.ok(!tree.includes('旧经验视图'), '仍在渲染旧图层入口')
+  assert.ok(!tree.includes('eng-gam-kpi'), '关系图仍在渲染卡片墙')
   assert.ok(tree.includes('eng-graph-drawer-toggle'), '没有设置抽屉入口')
   const source = loaded.source
   assert.ok(source.includes('eng-graph-drawer'), '没有设置抽屉')

@@ -242,10 +242,10 @@ check('差速旋转 + 深度视差（类型主星、经验云不同步）', () =
   assert.ok(client.includes('const parallax = Math.sin(time * 0.55 + entry.phase)'), '没有深度视差')
 })
 
-check('关系图设置可隐藏同标签连线', () => {
-  assert.ok(client.includes('eng:graphTagEdges'), '没有持久化开关')
-  assert.ok(client.includes("edge.kind !== 'label'"), '没有过滤 label 边')
-  assert.ok(client.includes('隐藏同标签连线'), '设置里没有按钮')
+check('关系图设置已移除旧经验视图的同标签连线开关', () => {
+  assert.equal(client.includes('eng:graphTagEdges'), false, '旧的持久化开关还在')
+  assert.equal(client.includes("edge.kind !== 'label'"), false, '旧的 label 边过滤还在')
+  assert.equal(client.includes('隐藏同标签连线'), false, '设置里还留着旧按钮')
 })
 
 check('0.47b 性能：stops 惰性化 / 多面体样式按色记忆 / 节点颜色按节点记忆', () => {

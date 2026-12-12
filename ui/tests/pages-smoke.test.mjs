@@ -96,16 +96,20 @@ check('八个页面（空数据）渲染不抛错', () => {
   }
 })
 
-check('记忆图谱页：默认进 GAM 记忆层，渲染关系图而非卡片墙', () => {
+check('记忆图谱页：只渲染一个 GAM 关系图，不再有旧图层入口', () => {
   const tree = buildTree('graph')
-  let layer = null
+  let graphCount = 0
+  let graphProps = null
   let sawMemory = false
   walk(tree, (element) => {
-    if (element.type.name === 'Graph') layer = element.props && element.props.layer
+    if (element.type.name === 'Graph') { graphCount += 1; graphProps = element.props || {} }
     if (element.type.name === 'MemoryGraph') sawMemory = true
   })
-  assert.equal(layer, 'memory', 'Console 应把图层默认设为 memory')
-  assert.equal(sawMemory, false, '默认应渲染关系图，不应进卡片墙')
+  assert.ok(graphProps !== null, '没有渲染关系图')
+  assert.equal(graphCount, 1, '记忆图谱页应只有一个关系图')
+  assert.equal(sawMemory, false, '默认应渲染关系图，不应进清单视图')
+  assert.equal(graphProps.layer, undefined, '关系图不应再接收图层参数')
+  assert.equal(graphProps.onLayer, undefined, '关系图不应再接收图层切换回调')
 })
 
 check('经验页：list.data=null 不再读 rows.length', () => {

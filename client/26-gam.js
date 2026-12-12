@@ -117,15 +117,12 @@
             h('dl', { className: 'eng-kv' },
               h('dt', null, '数据目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
               h('dt', null, '图目录'), h('dd', { className: 'eng-mono' }, data.root || '—')),
-            h('div', { className: 'eng-actions' },
-              h(Button, { onClick: () => gam.reload() }, '刷新'),
-              props.onLayer ? h(Button, { onClick: () => props.onLayer('experience') }, '切到旧经验视图（回退）') : null))
+            h('div', { className: 'eng-actions' }, h(Button, { onClick: () => gam.reload() }, '刷新')))
         }
         if (status === 'corrupt') {
           return h('div', { className: 'eng-stack' },
             h(ErrorState, { title: '记忆图谱文件读取失败', message: data.message || '图文件损坏或不完整', onRetry: gam.reload }),
-            h('div', { className: 'eng-gam-meta' }, '图目录：' + (data.root || '—')),
-            props.onLayer ? h('div', { className: 'eng-actions' }, h(Button, { onClick: () => props.onLayer('experience') }, '先切到旧经验视图（回退）')) : null)
+            h('div', { className: 'eng-gam-meta' }, '图目录：' + (data.root || '—')))
         }
         if (status === 'empty') {
           return h('div', { className: 'eng-card eng-detail' },
@@ -176,20 +173,9 @@
             h('div', { className: 'eng-actions' },
               h('h2', { className: 'eng-section-title' }, '记忆图谱'),
               h(Badge, { tone: GAM_STATUS_TONES[status] || 'muted' }, GAM_STATUS_LABELS[status] || status)),
-            h('div', { className: 'eng-muted' }, 'GAM 记忆层：主题 → 原子 → 关系边。经验与技能仍在「经验」「技能」页；旧关系图视图保留为回退。')),
+            h('div', { className: 'eng-muted' }, 'GAM 记忆图谱：主题 → 原子 → 关系边。经验与技能仍在「经验」「技能」页。')),
           h('div', { className: 'eng-gam-toolbar' },
-            h(Segmented, {
-              items: [
-                { key: 'memory', label: '记忆层' },
-                { key: 'experience', label: '经验层 · 旧经验视图（回退）' },
-              ],
-              value: 'memory',
-              onChange: (value) => { if (value === 'experience' && props.onLayer) props.onLayer('experience') },
-              size: 'chip',
-              semantic: 'nav',
-              ariaLabel: '图谱信息层',
-            }),
-            props.onGraph ? h(Button, { small: true, onClick: () => props.onGraph() }, '图形视图') : null,
+            props.onGraph ? h(Button, { small: true, onClick: () => props.onGraph() }, '看关系图') : null,
             h(Button, { small: true, disabled: gam.loading, onClick: () => gam.reload() }, gam.loading ? '刷新中…' : '刷新'))),
         h('div', { className: 'eng-graph-memory-body eng-scroll' }, renderBody()))
     }
