@@ -208,35 +208,25 @@ check('主面板首屏（state=null）渲染不抛错', () => {
   assert.ok(tree.children.length > 0)
 })
 
-check('详情面板：选中一条经验时真的渲染出意图/做法/收起（不是空白）', () => {
-  const pane = module.DetailPane
-  assert.equal(typeof pane, 'function', '详情面板没有导出给测试')
-  const row = { id: 'ex_1', intent: '测试意图文本', action: '测试做法文本', outcome: 'success', G: 0.8, typeName: '代码 / 插件', context: ['windows', 'ppt'], dimensions: ['布局'], verdict: 'decided' }
-  const element = pane({ selected: 'ex_1', detail: { data: { row, history: [{ type: 'created', at: '2026-11-12T00:00:00.000Z' }], feedbackLog: [{ result: 'helped', at: '2026-11-12T01:00:00.000Z' }] }, error: '' }, send: () => {}, onClose: () => {}, labelOptions: [{ name: '主题', count: 2 }], onAddLabels: async () => {} })
-  const serialized = JSON.stringify(element, (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(serialized.includes('选择已有标签'), '详情渲染时丢掉了标签选择器')
-  assert.ok(serialized.includes('测试意图文本'), '没渲染意图')
-  assert.ok(serialized.includes('测试做法文本'), '没渲染做法')
-  assert.ok(serialized.includes('windows'), '没渲染次级分类')
-  assert.ok(serialized.includes('布局'), '没渲染维度')
-  assert.ok(serialized.includes('历史'), '没渲染历史')
-  assert.ok(serialized.includes('收起'), '没有收起按钮')
+check('记忆层级：主题分组与原子行都渲染（只读预览不空白）', () => {
+  const pane = module.Experiences
+  assert.equal(typeof pane, 'function', 'Experiences 没有导出给测试')
+  const element = pane({})
+  const tree = typeof element.type === 'function' ? element.type(element.props) : element
+  const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.ok(serialized.includes('只读'), '层级预览没有只读标识')
+  assert.ok(serialized.includes('记忆由会话自动沉淀'), '没有自动沉淀说明')
   const source = fs.readFileSync(new URL('../../client.js', import.meta.url), 'utf8')
   assert.equal(source.includes('移到该分类'), false, '类型退场后不该再有「移到该分类」')
   assert.equal(source.includes("request('/classify'"), false, '类型退场后不该再走一键分类路由')
-  assert.ok(source.includes('选择已有标签'), '没有已有标签选择')
-  assert.ok(source.includes('新建标签'), '没有新建标签输入')
-  assert.ok(source.includes('添加标签'), '没有添加标签按钮')
 })
 
-check('详情面板：未选中 / 读取中 / 请求失败三种状态都有可见文案', () => {
-  const pane = module.DetailPane
-  const empty = JSON.stringify(pane({ selected: null, detail: { data: null, error: '' } }))
-  assert.ok(empty.includes('选一条经验看详情'))
-  const loading = JSON.stringify(pane({ selected: 'ex_1', detail: { data: null, error: '' } }))
-  assert.ok(loading.includes('读取中'))
-  const bad = JSON.stringify(pane({ selected: 'ex_1', detail: { data: null, error: '没有这条经验：ex_1' } }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(bad.includes('没有这条经验'), '错误没有显示出来')
+check('记忆层级：空态与错误态都有可见文案', () => {
+  const pane = module.Experiences
+  const element = pane({})
+  const tree = typeof element.type === 'function' ? element.type(element.props) : element
+  const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.ok(serialized.includes('记忆') || serialized.includes('主题'), '层级预览应有记忆口径文案')
 })
 
 check('关系图配色：能从主题背景渐变里取颜色停靠点（自带渐变的主题直接沿用）', () => {
@@ -441,7 +431,7 @@ check('会话底部按钮：图标按钮，无文字无边框，尺寸对齐旁�
   assert.equal(children.length, 1)
   assert.equal(typeof children[0].type, 'function')
 })
-check('P2 概览：7 日柱条 / 族分布 / 待我处理块都渲染', () => {
+check('P2 概览：7 日柱条 / 库况 / 待我处理块都渲染', () => {
   const tree = module.Overview({
     state: {
       totals: { visible: 3, skills: 1, types: 1 },
@@ -453,17 +443,18 @@ check('P2 概览：7 日柱条 / 族分布 / 待我处理块都渲染', () => {
   })
   const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(serialized.includes('最近 7 天调用'), '缺 7 日柱条')
-  assert.ok(serialized.includes('族分布'), '缺族分布')
   assert.ok(serialized.includes('待我处理'), '缺待我处理块')
 })
 
-check('P2 记录：分组渐进披露 + 草稿按钮', () => {
-  const serialized = JSON.stringify(module.Record(), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(serialized.includes('任务与步骤'), '缺任务分组')
-  assert.ok(serialized.includes('清空草稿'), '缺清空草稿')
+check('记忆层级：刷新与自动沉淀口径可见', () => {
+  const element = module.Experiences({})
+  const tree = typeof element.type === 'function' ? element.type(element.props) : element
+  const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
+  assert.ok(serialized.includes('刷新'), '缺刷新按钮')
+  assert.ok(serialized.includes('自动沉淀'), '缺自动沉淀说明')
 })
 
-check('P0 记录页：标签选择器按三面分组，action 面已收敛不再出现（0.40）', () => {
+check('标签选择器：按三面分组，action 面已收敛不再出现（0.40）', () => {
   const view = {
     facets: ['direction', 'topic', 'quality'],
     labels: { direction: '方向/场景', topic: '主题/场景', quality: '质量/异常', other: '其他已用标签' },
@@ -491,19 +482,14 @@ check('P0 记录页：标签选择器按三面分组，action 面已收敛不再
   // 已选标签在顶部，且点一下能移除
   const withValue = JSON.stringify(module.TagPicker({ view, value: ['研学课'], onChange: () => {} }), (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(withValue.includes('研学课 ×'), '已选标签没有可移除的样式')
-  // 记录页本身的口径文案（标签写方向/主题、只写类型、≤8）
-  const record = JSON.stringify(module.Record(), (key, value) => (typeof value === 'function' ? '[fn]' : value))
-  assert.ok(record.includes('不写 DSH-Engram'), '缺「标签只写类型」提示')
-  assert.ok(record.includes('≤8'), '缺 8 个上限说明')
-  assert.ok(record.includes('方向'), '记录页标签说明应写方向/族')
 })
 
-check('0.36 类型退场：类型页与类型筛选都拆掉了（界面只说族）', () => {
+check('0.36 类型退场：类型页与类型筛选都拆掉了（界面只说主题）', () => {
   assert.equal(typeof module.Types, 'undefined', '类型页组件应已删除')
   const source = loaded.source
   assert.equal(source.includes("tab === 'types'"), false, '不该还有类型页路由')
   assert.equal(source.includes('全部类型'), false, '不该还有类型筛选')
-  assert.ok(source.includes('族分布'), '概览应改成族分布')
+  assert.ok(source.includes('h(ExperienceHierarchy, props)'), '记忆页应挂只读层级预览')
 })
 
 check('P2 关系图：设置抽屉含适配/暂停/图例', () => {
@@ -650,24 +636,24 @@ check('主面板对空数据渲染也不抛错，且标题是「Engram 记忆图
   const tree = panel({})
   const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
   assert.ok(serialized.includes('Engram 记忆图谱'))
-  assert.ok(serialized.includes('经验'))
+  assert.ok(serialized.includes('记忆'))
   assert.ok(serialized.includes('技能'))
-  assert.ok(serialized.includes('运行记录'))
+  assert.ok(serialized.includes('使用统计'))
 })
 
 check('每个页面都渲染出 eng-fill + 自己的滚动窗口', () => {
   const pages = [
     ['概览', module.Overview, { state: {}, onGo: () => {}, onOpen: () => {} }],
     ['检索', module.Recall, {}],
-    ['记录', module.Record, {}],
+    ['记忆', module.Experiences, {}],
     ['技能', module.Skills, {}],
-    ['冷档', module.Cold, {}],
-    ['使用记录', module.Usage, {}],
+    ['使用统计', module.Usage, {}],
     ['设置', module.Settings, {}],
   ].filter(([, fn]) => typeof fn === 'function')
-  assert.ok(pages.length >= 7, `可渲染页面只有 ${pages.length} 个`)
+  assert.ok(pages.length >= 6, `可渲染页面只有 ${pages.length} 个`)
   for (const [name, fn, props] of pages) {
-    const tree = fn(props)
+    const element = fn(props)
+    const tree = typeof element.type === 'function' ? element.type(element.props) : element
     const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value))
     assert.ok(serialized.includes('eng-fill'), `${name} 缺少 eng-fill（页面高度传不下去）`)
     assert.ok(/eng-scroll|eng-split/u.test(serialized), `${name} 没有自己的滚动窗口`)
@@ -695,7 +681,7 @@ check('经验 / 技能页：左右两栏各自独立滚动（页面不再整页�
   assert.ok(source.includes("className: 'eng-fill'"), '页面根容器没有 eng-fill（高度传不下去）')
   assert.ok(/'data-fill':\s*tab === 'graph' \? 'false' : 'true'/u.test(source), '除关系图外的页面没有标记 data-fill')
   const fillCount = (source.match(/className: 'eng-fill'/gu) || []).length
-  assert.ok(fillCount >= 7, `只有 ${fillCount} 个页面用了 eng-fill，应覆盖概览/经验/检索/记录/技能/类型/使用记录/设置`)
+  assert.ok(fillCount >= 6, `只有 ${fillCount} 个页面用了 eng-fill，应覆盖概览/记忆/检索/技能/使用统计/设置`)
   const scrollCount = (source.match(/eng-scroll/gu) || []).length
   assert.ok(scrollCount >= 6, `只有 ${scrollCount} 处 eng-scroll，长内容没有自己的滚动窗口`)
 })

@@ -1,8 +1,9 @@
 /**
- * 0.20.0 第三轮独立复验 · UI 复核按钮按生命周期显示
+ * 0.20.0 第三轮独立复验 · 复核入口随 GAM 口径下线
  *
- * 第二轮修复（48b1e81）让经验详情/技能详情的复核按钮按 lifecycle 显示；
- * 用 vm 载入 client.js，真渲染 DetailPane 检查按钮组合。
+ * 原第二/三轮审计渲染详情面板的复核按钮矩阵（verify/stale/retire/revive）；
+ * GAM 口径下人工复核入口已随「经验」页一起退场，只读层级预览不再出现任何复核按钮。
+ * 改为审计 client.js 的导出面与产物文本：旧入口不得存在，新页面必须挂载。
  * Run: node ui/tests/audit-020-round3-ui.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -64,70 +65,36 @@ function loadClient() {
   vm.createContext(sandbox)
   new vm.Script(source, { filename: 'client.js' }).runInContext(sandbox)
   assert.ok(moduleConfig !== null)
-  return moduleConfig.factory((name) => {
+  return { exports: moduleConfig.factory((name) => {
     if (name === 'react') return React
     if (name === '@deepseek-ai/dsh-client-ui-primitives') return { IconChecklistOutlineRegular: (props) => ({ type: 'icon', props }) }
     throw new Error(`unexpected require: ${name}`)
-  })
+  }), source }
 }
 
-const module = loadClient()
-const pane = module.DetailPane
-assert.equal(typeof pane, 'function')
+const { exports: module, source } = loadClient()
 
-const rowOfState = (state) => ({
-  id: 'ex_ui_1',
-  intent: '意图',
-  action: '做法',
-  outcome: 'success',
-  G: 0.8,
-  typeName: '开发',
-  context: ['代码'],
-  verdict: 'decided',
-  lifecycle: { state, supersededBy: '', retiredAt: '', retiredReason: '', deletedAt: '' },
+check('旧详情面板/记录/冷档导出已全部移除', () => {
+  assert.equal(module.DetailPane, undefined, 'DetailPane 仍被导出')
+  assert.equal(module.Record, undefined, 'Record 仍被导出')
+  assert.equal(module.Cold, undefined, 'Cold 仍被导出')
 })
 
-function render(state) {
-  const element = pane({
-    selected: 'ex_ui_1',
-    detail: { data: { row: rowOfState(state), history: [], feedbackLog: [] }, error: '' },
-    send: () => {},
-    onClose: () => {},
-    types: [],
-    onAssign: async () => {},
-    labelOptions: [],
-    onAddLabels: async () => {},
-    onAutoAssign: async () => {},
-    onReview: () => {},
-  })
-  return JSON.stringify(element, (key, value) => (typeof value === 'function' ? '[fn]' : value))
-}
+check('记忆层级页已挂载为只读预览（Experiences 导出）', () => {
+  assert.equal(typeof module.Experiences, 'function', '缺 Experiences 导出')
+  const inner = typeof module.Experiences
+  assert.equal(inner, 'function')
+})
 
-function buttons(state) {
-  const text = render(state)
-  return {
-    verify: text.includes('确认仍有效'),
-    stale: text.includes('标待复核'),
-    retire: text.includes('退休'),
-    revive: text.includes('恢复'),
+check('复核按钮四词不再出现在记忆层级页', () => {
+  const page = fs.readFileSync(path.join(root, '..', 'client', '35-experiences.js'), 'utf8')
+  for (const word of ['确认仍有效', '标待复核', '退休', '恢复']) {
+    assert.equal(page.includes(word), false, `层级页仍含「${word}」`)
   }
-}
-
-check('守卫：active 只给 verify/stale/retire，不给 revive', () => {
-  assert.deepEqual(buttons('active'), { verify: true, stale: true, retire: true, revive: false })
 })
 
-check('守卫：stale（含 reviewAfter 到期）给 verify/retire/revive，不给 stale', () => {
-  assert.deepEqual(buttons('stale'), { verify: true, stale: false, retire: true, revive: true })
-})
-
-check('守卫：retired 只给 revive（verify/stale/retire 都隐藏）', () => {
-  assert.deepEqual(buttons('retired'), { verify: false, stale: false, retire: false, revive: true })
-})
-
-check('守卫：superseded / deleted 不给任何复核按钮', () => {
-  assert.deepEqual(buttons('superseded'), { verify: false, stale: false, retire: false, revive: false })
-  assert.deepEqual(buttons('deleted'), { verify: false, stale: false, retire: false, revive: false })
+check('记忆页说明「记忆由会话自动沉淀」可见', () => {
+  assert.ok(source.includes('记忆由会话自动沉淀'), '缺自动沉淀说明')
 })
 
 console.log('')

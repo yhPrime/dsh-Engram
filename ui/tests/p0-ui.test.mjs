@@ -1,11 +1,10 @@
 /**
- * P0（0.21.1）UI 更新回归：自动记录可读 + stepRewards + 来源/判定筛选。
+ * P0 UI 更新回归（GAM 口径）：rowOf/listOf 的数据面与 origin 透传。
  *
- * 盯四件事：
- *  1. 详情面板能看到来源、产物、会话、分步回报、G 来源（T4）；
- *  2. 记录页有分步回报输入（R4）；
- *  3. rowOf / listOf 的来源与判定筛选（T6 的 data-source 侧）；
- *  4. 自动记录真的把 origin 透传进 store 之前的参数链（B1 静默失效过）。
+ * 盯三件事：
+ *  1. rowOf / listOf 的来源筛选与字段清洗（T6 的 data-source 侧）；
+ *  2. 自动沉淀真的把 origin 透传进 store 之前的参数链（B1 静默失效过）；
+ *  3. 人工记录入口已拆除（0.21.1 的记录页与详情面板随 GAM 口径退场）。
  *
  * Run: node ui/tests/p0-ui.test.mjs
  */
@@ -117,57 +116,25 @@ function autoExperience(overrides = {}) {
   }
 }
 
-check('详情面板：来源=自动、产物路径、会话/轮次、分步回报（最弱步）、G 来源', () => {
+check('rowOf：自动沉淀记忆的 origin/stepRewards/artifacts 字段齐全', () => {
   const row = rowOf(autoExperience())
   assert.equal(row.origin, 'auto', 'rowOf 丢 origin')
   assert.deepEqual(row.stepRewards, [0.8, 0.5, -0.2], 'rowOf 没带 stepRewards')
   assert.deepEqual(row.artifacts, ['dsh-Engram-dev/client.js'])
-  const tree = module.DetailPane({
-    selected: row.id,
-    detail: { data: { row, history: [], feedbackLog: [] } },
-    send() {},
-    onClose() {},
-    busy: false,
-    types: [],
-    labelOptions: [],
-  })
-  const text = serialize(deepRender(tree))
-  assert.ok(text.includes('自动'), '详情没显示「自动」来源徽标')
-  assert.ok(text.includes('产物'), '详情没有「产物」行')
-  assert.ok(text.includes('dsh-Engram-dev/client.js'), '详情没有产物路径')
-  assert.ok(text.includes('复制会话'), '详情没有复制会话入口')
-  assert.ok(text.includes('第 7 轮'), '详情没显示回链轮次')
-  assert.ok(text.includes('分步回报'), '详情没有分步回报行')
-  assert.ok(text.includes('eng-step-weak'), '最弱一步没被标出来')
-  assert.ok(text.includes('由结果判定'), '详情没有 G 来源')
-  // 2026-11-17 反馈：详情里翻不到当前经验的标签和分类；顶部摘要必须紧跟标题。
-  const titleAt = text.indexOf('eng-detail-title')
-  // 0.38：分类面已退休，改由「族 + 标签」表达；用 children 精确匹配，避免命中 typeName 里的「未分类」子串。
-  const familyAt = text.indexOf('"children":"族"')
-  const tagAt = text.indexOf('"children":"标签"')
-  assert.ok(titleAt >= 0, '详情标题没渲染')
-  assert.ok(familyAt > titleAt && familyAt - titleAt < 900, '族没放在详情标题下方')
-  assert.ok(text.includes('跑校验'), '族值没显示')
-  assert.ok(tagAt > titleAt && tagAt - titleAt < 1200, '标签没放在详情标题下方')
-  assert.ok(text.includes('DSH插件'), '标签值没显示')
-  assert.ok(text.includes('UI更新'), '标签值没显示')
 })
 
-check('详情面板：手动记录不挂「自动」，也不显示空产物行', () => {
+check('rowOf：手动来源清洗后不渲染空产物/空分步（字段级）', () => {
   const row = rowOf(autoExperience({ id: 'e-manual-1', origin: 'manual', note: '手记', artifacts: [], sessionId: '', turn: undefined, step_rewards: [] }))
-  const tree = module.DetailPane({ selected: row.id, detail: { data: { row, history: [], feedbackLog: [] } }, send() {}, onClose() {}, busy: false, types: [], labelOptions: [] })
-  const text = serialize(deepRender(tree))
-  assert.ok(text.includes('手动'), '手动记录没显示「手动」')
-  assert.equal(text.includes('自动'), false, '手动记录被误标为自动')
-  assert.equal(text.includes('"产物"'), false, '空产物还渲染了「产物」行')
-  assert.equal(text.includes('分步回报'), false, '空 stepRewards 还渲染了分步回报')
+  assert.deepEqual(row.artifacts, [], '空产物应清成空数组')
+  assert.deepEqual(row.stepRewards, [], '空 stepRewards 应清成空数组')
+  assert.equal(row.sessionId, '', '空 sessionId 应清成空串')
+  assert.equal(row.turn, null, '缺轮次应归一为 null')
 })
 
-check('记录页有分步回报输入（字段名与内核参数一致：stepRewards）', () => {
-  const text = serialize(module.Record({}))
-  assert.ok(text.includes('分步回报（逗号分隔）'), '记录页没有分步回报输入')
-  assert.ok(text.includes('stepRewards'), '字段没绑定到 stepRewards')
-  assert.ok(text.includes('最弱一步'), '缺少「整条 G 取最弱一步」的说明')
+check('人工记录入口已拆除：没有 Record 页、没有 /experiences 写请求', () => {
+  assert.equal(typeof module.Record, 'undefined', 'Record 组件应已删除')
+  assert.equal(clientSource.includes("request('/experiences', { method: 'POST'"), false, 'UI 不该再有 /experiences 写请求')
+  assert.ok(clientSource.includes('记忆由会话自动沉淀'), '应保留自动沉淀口径说明')
 })
 
 check('rowOf：stepRewards 清洗、artifacts 截 5、turn 归一', () => {
@@ -217,12 +184,10 @@ check('B1 透传：tools.js 的 upsertInput 带 origin，auto-record 传 origin=
   assert.ok(auto.includes("origin: 'auto'"), 'auto-record 没标来源')
 })
 
-check('经验页：工具栏有「全部来源」筛选（源码级，页面依赖请求）', () => {
-  for (const label of ['全部来源', '自动记录']) {
-    assert.ok(clientSource.includes(label), `经验页缺少筛选项：${label}`)
-  }
-  assert.ok(clientSource.includes("params.set('source', source)"), '来源筛选没进请求参数')
+check('经验页：只读层级预览，不带来源筛选与反馈按钮', () => {
+  assert.equal(clientSource.includes('全部来源'), false, '来源筛选应已移除')
   assert.ok(!clientSource.includes("'verdict'"), '判定筛选应已移除')
+  assert.ok(clientSource.includes('只读'), '层级预览应标只读')
 })
 
 console.log(`\n结果：通过 ${passed} 项，失败 ${failed} 项`)
