@@ -67,9 +67,9 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
   assert.equal(client.includes('ctx.lineTo(radius * 0.82, 0)'), false, '技能缩小又退回旧菱形')
   assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
   assert.ok(client.includes('const vignette = ctx.createRadialGradient'), '没有暗角')
-  assert.ok(client.includes('(1 - Math.pow(weight, 0.65)) * 36'), '经验没按权重分层')
-  assert.ok(client.includes('const cloud = 82 + Math.min(60, Math.sqrt(Math.max(1, list.length)) * 8)'), '经验云没有随数量扩壳')
-  assert.ok(client.includes('const rr = cloud + (1 - Math.pow(weight, 0.65)) * 36'), '经验云没有离分类主星留出间距')
+  assert.ok(client.includes('radius: 28 + 10.5 * Math.sqrt(Math.max(1, list.length))'), '原子盘没有随数量扩壳')
+  assert.ok(client.includes('(Number(right.weight) || 0) - (Number(left.weight) || 0)'), '原子没有按权重排序')
+  assert.ok(client.includes('const rr = 16 + cluster.radius * 0.9 * spread'), '原子没有按权重铺在盘内')
 })
 
 check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父转', () => {
@@ -159,15 +159,18 @@ check('小经验绕分类节点公转', () => {
   assert.ok(client.includes('0.16 + 0.30 * Math.pow'), '轨速没有按权重变化')
 })
 
-check('经验重力：权重越近、避开两极但不满赤道', () => {
-  assert.ok(client.includes("const y = list.length === 1 ? 0.18 : 0.55 - (index / (list.length - 1)) * 1.1"), '纬度还覆盖两极或全赤道')
-  assert.ok(client.includes('const rr = cloud + (1 - Math.pow(weight, 0.65)) * 36'), '轨道半径没有按权重')
+check('星团布局：主题分环、原子向日葵盘', () => {
+  assert.ok(client.includes('let ringRadius = clusters[0].radius + 100'), '主题没有按环带分布')
+  assert.ok(client.includes('const arc = (cluster.radius * 2 + gap) / ringRadius'), '同环没有按弧长占位')
+  assert.ok(client.includes('const theta = index * 2.399963 + frame.angle'), '原子没有按向日葵螺旋铺开')
+  assert.ok(client.includes('const rr = 16 + cluster.radius * 0.9 * spread'), '原子盘没有按权重给出半径')
 })
 
-check('默认从北极侧约 15° 俯瞰，所有星球略离两极', () => {
+check('默认从北极侧约 15° 俯瞰，主题环带起伏但不贴极点', () => {
   assert.ok(client.includes('pitch: 0.26'), '相机不是北极侧约 15°')
   assert.ok(client.includes('const LAT_LIMIT = 0.9'), '没有全局纬度限制')
-  assert.ok(client.includes('0.88 - (index / (total - 1)) * 1.76'), '族还贴着极点')
+  assert.ok(client.includes('const wave = Math.sin(angle * 2 + ringIndex * 0.9)'), '主题环带没有起伏')
+  assert.ok(client.includes('const yJitter ='), '主题没有高度错层')
   assert.ok(client.includes('point.y = Math.sign(point.y) * maxY'), '极点没有轻微回拉')
 })
 
