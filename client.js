@@ -4117,7 +4117,7 @@ window.__ModuleLoader__.load({
             family: title, parentId: familyId, statement: atomic.statement,
             experienceId: attrs.experienceId || null,
             lastSeenAt: atomic.updatedAt || attrs.lastSeenAt || null,
-            weight: Math.max(0.18, Math.min(1, (Number.isFinite(g) ? 0.5 + g * 0.35 : 0.45) * 0.6 + recency * 0.4)),
+            weight: Math.max(0.18, Math.min(1, 0.45 * 0.6 + recency * 0.4)),
             recent: ageDays(atomic.updatedAt) < 14,
             nodeId: atomic.nodeId,
           })
