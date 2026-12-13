@@ -10,4 +10,4 @@
 /** 客户端调用前缀（与 client.js 拼的 URL 一致）。 */
 export const API_PREFIX = '/exp-ui/api'
 /** 外显名；与真实经验库（exp-lib）区分开。 */
-export const APP_NAME = '经验库'
+export const APP_NAME = 'Engram 记忆图谱'

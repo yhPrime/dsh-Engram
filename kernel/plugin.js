@@ -97,6 +97,18 @@ export async function apply(ctx, rawConfig = {}) {
   const recorder = recordTool === null || autoRecordModule === null || typeof autoRecordModule.createAutoRecorder !== 'function'
     ? null
     : autoRecordModule.createAutoRecorder({ config, record: recordTool, object: objectTool, audit })
+  // P2/P3 运行期流水线（计划书 §5，opt-in）：consolidation=on 才在回合收尾读会话、灌摄入缓冲并巩固一个 job。
+  // 模块缺件只关流水线；经验工具面与自动记录不受影响。
+  const pipelineModule = await optionalModule('./consolidate/runtime.js', config, 'gam pipeline')
+  const gamPipeline = pipelineModule && typeof pipelineModule.createGamPipeline === 'function'
+    ? pipelineModule.createGamPipeline({
+      config,
+      dataDirOf: () => resolveEngramDataDir(config),
+      audit: (line) => audit(config, line),
+      ctx,
+    })
+    : null
+  audit(config, `apply: gam pipeline ${gamPipeline === null ? 'unavailable' : (gamPipeline.disabled ? 'disabled (consolidation=off)' : 'enabled')}`)
   // 单会话技能目录（0.21.1 P1）：pre-step 按可见面判目录在不在，被压缩遮罩就整份补发。
   // 启动自检只探「宿主会话面能力」；真正的运行时探测在钩子里，缺失就降级 + 写审计，绝不抛错。
   const catalogHook = createSkillCatalogHook({
@@ -196,10 +208,14 @@ export async function apply(ctx, rawConfig = {}) {
       if (typeof offCatalog === 'function') offs.push(offCatalog)
       const offPassive = passiveHook.register(target)
       if (typeof offPassive === 'function') offs.push(offPassive)
+      if (gamPipeline !== null && gamPipeline.disabled !== true) {
+        offs.push(target.on('agent/turn-stopping', (payload) => gamPipeline.onTurnStopping(payload)))
+      }
       return () => {
         for (const off of offs) {
           if (typeof off === 'function') off()
         }
+        if (gamPipeline !== null && gamPipeline.disabled !== true) gamPipeline.close()
       }
     }
     // 事件注册归插件上下文所有：卸载/禁用时一起摘掉，不留悬挂监听。

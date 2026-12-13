@@ -236,7 +236,7 @@ export function createLiveSource(config = {}) {
           exists: false,
           bytes: 0,
           updatedAt: null,
-          notice: 'exp-ui 还没接入真实经验库：config.dataDir 未设置，当前按空库显示。',
+          notice: 'Engram 控制台还没接入真实数据目录：config.dataDir 未设置，当前按空库显示。',
         }
       }
       try {
@@ -250,8 +250,8 @@ export function createLiveSource(config = {}) {
           bytes: snapshot.bytes,
           updatedAt: snapshot.updatedAt,
           notice: snapshot.corrupt
-            ? `经验库文件读不了：${snapshot.parseError}；已按空库显示。`
-            : (snapshot.exists ? '' : `没有找到经验库文件：${file}（先跑一次 exp_record，或确认 dataDir 配置）`),
+            ? `Engram 数据文件读不了：${snapshot.parseError}；已按空库显示。`
+            : (snapshot.exists ? '' : `没有找到 Engram 数据文件：${file}（先跑一次 exp_record，或确认 dataDir 配置）`),
         }
       } catch (error) {
         const missing = Boolean(error && error.code === 'ENOENT')
@@ -264,8 +264,8 @@ export function createLiveSource(config = {}) {
           bytes: 0,
           updatedAt: null,
           notice: missing
-            ? `没有找到经验库文件：${file}（先跑一次 exp_record，或确认 dataDir 配置）`
-            : `经验库文件读不了：${String((error && error.message) || error)}；已按空库显示。`,
+            ? `没有找到 Engram 数据文件：${file}（先跑一次 exp_record，或确认 dataDir 配置）`
+            : `Engram 数据文件读不了：${String((error && error.message) || error)}；已按空库显示。`,
         }
       }
     },

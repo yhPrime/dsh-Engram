@@ -97,7 +97,7 @@ export function buildGraph(source, params) {
   // summary 只裁经验：root/族/技能/套件全留，保证图骨架不塌。
   const keptRows = options.summary ? rankGraphExperiences(rows).slice(0, options.limit).map((entry) => entry.row) : rows
   const skills = source && typeof source.skills === 'function' ? (source.skills() || []) : []
-  const nodes = [{ id: 'root', kind: 'root', label: '经验库' }]
+  const nodes = [{ id: 'root', kind: 'root', label: '旧经验数据（回退）' }]
   const edges = []
   const families = new Map()
   const familyNameOf = (row) => {

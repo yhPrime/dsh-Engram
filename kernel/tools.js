@@ -49,7 +49,10 @@ import { rankByTags } from './tag-rank.js'
 import { extractQueryTags, ensureTagOverrides } from './tag-registry.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
-import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildAutoSkillDraft, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, familyKeyOf, lintSkillBody, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
+import { getGamStore } from './event/record-bridge.js'
+import { graphRecallSync, graphRecallWithModels } from './retrieval-graph/graph-recall.js'
+import { createLocalModels } from './models/index.js'
+import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildAutoSkillDraft, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, familyKeyOf, lintSkillBody, listSkills, listSkillsCached, matchSkill, readSkillBySlug, renderSkillSections, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_VISIBLE_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, updateTagFacet, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated } from './shard-store.js'
@@ -152,6 +155,19 @@ export function buildTools(defineTool, config = {}) {
   const dataDirOf = () => resolveEngramDataDir(config)
   // 用法日志（零 token）：只回答「召回到底有没有被用起来」；config.usageLog=false 可关。
   const usageOptions = { enabled: config.usageLog !== false, maxBytes: config.usageLogMaxBytes }
+  // P4：只有显式开 gamRerank 才加载本地双模型；失败返回 null，图检索自动退回词面/β。
+  let localModelsPromise = null
+  const modelsOf = () => {
+    if (config.models !== undefined) return config.models
+    if (localModelsPromise === null) {
+      localModelsPromise = createLocalModels({
+        modelDir: config.modelsDir,
+        numThreads: config.modelThreads,
+        loadRuntime: config.modelLoadRuntime,
+      }).catch(() => null)
+    }
+    return localModelsPromise
+  }
 
   const record = defineTool({
     ...RECORD_TOOL,
@@ -542,6 +558,30 @@ export function buildTools(defineTool, config = {}) {
         activeCount = visibleExperiences(store).length
       }
 
+      // P1（计划书 §5）：GAM 事件层同步双写。默认关（config.gamStore === true 才开），
+      // 只 append 到 <dataDir>/gam，不改经验库；失败也不影响本条记录落库。
+      let gamReceipt = null
+      if (config.gamStore === true) {
+        try {
+          const gam = getGamStore(dataDir)
+          const written = gam.appendRecord({
+            args,
+            experience: result.experience,
+            sessionId: sessionId || host.sessionId || '',
+            cwd: host.cwd || '',
+            turn: binding === null ? undefined : binding.turn,
+          })
+          gamReceipt = {
+            seq: written.eventSeq,
+            pageId: written.pageId,
+            ...(written.nodeId === null ? {} : { nodeId: written.nodeId }),
+            ...(written.warnings.length > 0 ? { warnings: written.warnings.slice(0, 3) } : {}),
+          }
+        } catch (error) {
+          gamReceipt = { error: clipText(String((error && error.message) || error), 200) }
+        }
+      }
+
       // 技能账本：用了技能就回填结果；撞到障碍就按签名计数（连续 3 次覆盖并归档）。
       let skillResult = null
       let skillWarning = null
@@ -582,7 +622,8 @@ export function buildTools(defineTool, config = {}) {
       // 0.51 B-08：同族连续 3 条成功 → 生成「待固化」候选（只写新目录，不改已有技能）。
       let autoSkill = null
       // 负回报也要进来：整族前三条里出现负回报时要在 usage 留 'has-negative'，不能静默跳过。
-      if (config.skillAutoDraft !== false) {
+      // 0.56.0：写侧自动候选默认关（skillAutoCandidate=false）；显式打开后仍受 skillAutoDraft 总闸约束。
+      if (config.skillAutoCandidate === true && config.skillAutoDraft !== false) {
         try {
           autoSkill = maybeDraftAutoSkill(dataDir, result.experience, (reason) => {
             logUsage(dataDir, { tool: 'exp_record', event: 'auto-skill-skipped', reason }, usageOptions)
@@ -648,6 +689,7 @@ export function buildTools(defineTool, config = {}) {
         ...(skillResult === null ? {} : { skill: skillResult }),
         ...(skillWarning === null ? {} : { skillWarning }),
         ...(autoSkill === null ? {} : { autoSkill }),
+        ...(gamReceipt === null ? {} : { gam: gamReceipt }),
       })
       logUsage(dataDir, {
         tool: 'exp_record',
@@ -743,9 +785,16 @@ export function buildTools(defineTool, config = {}) {
             }, usageOptions)
             return receipt
           }
-          const bodyMode = String(config.skillBodyMode || '').toLowerCase() === 'clip' ? 'clip' : 'full'
-          const bodyCap = bodyMode === 'clip' ? 6000 : Math.max(6000, Number(config.skillBodyMaxChars) || 30000)
-          const clipped = clipSkillBody(rawBody, bodyCap)
+          // 0.56.0 渐进式披露 T2：默认 sections 档（必需段 + 与 intent 最相关的 2 段）；
+          // load:true 或 skillBodyMode:'full' 才整篇。正文永不自动注入（I3），只有点名才来。
+          const bodyModeRaw = String(config.skillBodyMode || 'sections').toLowerCase()
+          // 0.56.0 起新增 sections 档；显式 clip 档保留旧行为（6000 字符头+末节裁剪），兼容既有用法。
+          const bodyMode = bodyModeRaw === 'full' ? 'full' : (bodyModeRaw === 'clip' ? 'clip' : 'sections')
+          const bodyCap = Math.max(6000, Number(config.skillBodyMaxChars) || 30000)
+          const wantFullBody = args.load === true || bodyMode === 'full'
+          const wantClipBody = !wantFullBody && bodyMode === 'clip'
+          const clipped = wantFullBody || wantClipBody ? clipSkillBody(rawBody, wantClipBody ? 6000 : bodyCap) : null
+          const rendered = wantFullBody || wantClipBody ? null : renderSkillSections(rawBody, { intent, maxOptional: 2 })
           const payload = {
             mode: 'skill',
             intent,
@@ -753,10 +802,22 @@ export function buildTools(defineTool, config = {}) {
               id: skill.slug,
               name: skill.name,
               description: skill.description,
-              body: clipped.truncated
-                ? `${clipped.text}\n…（正文过长已截断，共 ${rawBody.length} 字符；完整内容用 read 读 ${runtime !== null ? runtime.skillFile : '技能目录下的 SKILL.md'}）`
-                : clipped.text,
-              ...(clipped.truncated ? { bodyTruncated: true, bodyChars: rawBody.length } : {}),
+              body: wantFullBody
+                ? (clipped.truncated
+                  ? clipped.text + '\n…（正文过长已截断，共 ' + rawBody.length + ' 字符；完整内容用 read 读 ' + (runtime !== null ? runtime.skillFile : '技能目录下的 SKILL.md') + '）'
+                  : clipped.text)
+                : wantClipBody ? clipped.text
+                  : rendered.body + (rendered.omitted.length === 0 ? '' : '\n\n（其余章节已省略：' + rendered.omitted.join('、') + '；用 load:true 取全文）'),
+              ...((wantFullBody || wantClipBody) && clipped.truncated ? { bodyTruncated: true, bodyChars: rawBody.length } : {}),
+              ...(rendered === null ? {} : {
+                sections: {
+                  given: rendered.sections,
+                  omitted: rendered.omitted,
+                  sectionHashes: rendered.sectionHashes,
+                  bodyHash: rendered.bodyHash,
+                  loadHint: '要全文：exp_recall({skill:"' + skill.slug + '",load:true})。',
+                },
+              }),
               runtime,
               context: skill.meta.context,
               files: (skill.meta.files || []).map((item) => item.path),
@@ -902,7 +963,7 @@ export function buildTools(defineTool, config = {}) {
       if (String(args.intent || '').trim() === '') {
         throw new Error('exp_recall 需要 intent（或用 skill 直接取某个技能）')
       }
-      return withStoreLock(dataDir, () => {
+      const runLegacyRecall = () => withStoreLock(dataDir, () => {
       // P3-B（T1）：manifest 是只读路径入口；需要全量时再懒读，避免「命中簇也读全库」。
       const manifest = coldMode ? null : readManifest(dataDir)
       let fullStoreCache = null
@@ -1086,7 +1147,8 @@ export function buildTools(defineTool, config = {}) {
       // 提取即强化（0.26.0；0.50.0 B-03 修正）：召回返回了候选就算「被提取」，默认累加 retrievals。
       // 旧行为只有 mark:true 才记，结果全库 retrievals 恒为 0，「经验到底被用过没有」永远不可证；
       // mark 保留为显式采纳信号，只影响 usage 记账，不再决定是否计数。排序仍然不被计数影响。
-      if (!coldMode) {
+      // readOnly:true 只给复核/双跑用：不写 retrievals/adoptions，默认行为不变。
+      if (!coldMode && config.readOnly !== true) {
         const recalledIds = new Set(result.candidates.flatMap((candidate) => (candidate.evidence || []).map((evidence) => evidence.id)))
         // B-03/R3：retrievals 只要进了上下文就记；adoptions 只记显式 mark:true（真被采纳）。
         const adopted = args.mark === true
@@ -1198,6 +1260,103 @@ export function buildTools(defineTool, config = {}) {
       }, usageOptions)
       return payload
       })
+
+      // P4（计划书 §5）：图检索主路径。默认开，但只在 <dataDir>/gam/graph 有数据、
+      // 且调用方没显式关掉/没要全库检索时接手；否则落回既有排序。
+      const graphEnabled = config.legacyRanking !== true
+        && config.graphRetrieval !== false
+        && args.all !== true
+        && !coldMode
+      if (!graphEnabled) return runLegacyRecall()
+      const graphLimit = Math.max(1, Math.min(8, Math.trunc(Number(args.limit) || Number(config.recallLimitDefault) || 3)))
+      // 0.56.0：技能卡只读主题节点的 procedural；env 用运行时环境过滤（I4），
+      // 卡片成品 ≤skillCardChars，不进提示段、不自动注入正文（I1/I2/I3）。
+      // 图检索路径独立作用域：运行时环境 + 调用方覆盖（与 legacy 同口径，I4 变体过滤用）。
+      const graphCurrentEnv = mergeRuntimeEnv(readRuntimeEnv(config), args.currentEnv)
+      const skillCardOptions = {
+        enabled: config.skillGraph !== false,
+        chars: Number(config.skillCardChars) || 240,
+        max: Number(config.skillCardMax) || 1,
+        themeScore: Number.isFinite(Number(config.skillCardThemeScore)) ? Number(config.skillCardThemeScore) : 0.28,
+        currentEnv: graphCurrentEnv,
+      }
+      const graphArgs = {
+        dataDir,
+        intent: String(args.intent || ''),
+        limit: graphLimit,
+        now: Date.now(),
+        skillCard: skillCardOptions,
+      }
+
+      const finalizeGraphRecall = (graphPayload) => {
+        if (graphPayload === null) return runLegacyRecall()
+        // 提取即强化：与 legacy 路径同口径，只给命中的经验行加 retrievals；mark 才加 adoptions。
+        // 未 mark 时不碰经验库（省一次锁 + readStore），让默认图路径的 P95 不被计数写拖慢。
+        // readOnly:true 时即使 mark 也不写（复核/双跑用）。
+        let marked = 0
+        let adopted = 0
+        if (args.mark === true && config.readOnly !== true) {
+          withStoreLock(dataDir, () => {
+            try {
+              const store = readStore(dataDir)
+              const recalledIds = new Set(graphPayload.candidates.flatMap((candidate) => (candidate.evidence || []).map((evidence) => evidence.id)))
+              for (const row of store.experiences) {
+                if (!recalledIds.has(row.id)) continue
+                row.retrievals = (Number(row.retrievals) || 0) + 1
+                row.adoptions = (Number(row.adoptions) || 0) + 1
+                adopted += 1
+                marked += 1
+              }
+              if (marked > 0) writeStore(dataDir, store)
+            } catch {
+              // 计数写失败不回滚召回：图结果仍然可用，只是本次没记上。
+            }
+          })
+        }
+        let pendingSkills = 0
+        try {
+          pendingSkills = listSkillsCached(dataDir, { onlyLocal: true }).filter((skill) => skill.meta.pendingCommit === true).length
+        } catch {
+          pendingSkills = 0
+        }
+        const payload = args.detail === true || config.slimRecall === false
+          ? graphPayload
+          : slimRecall(graphPayload, { limit: graphLimit })
+        if (payload !== null && typeof payload === 'object') {
+          payload.pendingSkills = pendingSkills
+          if (marked > 0) payload.marked = marked
+          if (adopted > 0) payload.adopted = adopted
+        }
+        logUsage(dataDir, {
+          tool: 'exp_recall',
+          intent: String(args.intent || ''),
+          candidates: graphPayload.candidates.length,
+          neighbors: graphPayload.neighbor_count,
+          hit: graphPayload.candidates.length > 0
+            || (Array.isArray(graphPayload.memories) && graphPayload.memories.length > 0)
+            || (graphPayload.skillCard !== undefined && graphPayload.skillCard !== null),
+          mode: 'graph',
+          rankMode: 'graph',
+          ...(Array.isArray(graphPayload.memories) && graphPayload.memories.length > 0 ? { memories: graphPayload.memories.length } : {}),
+          graphRerank: graphPayload.graph && graphPayload.graph.rerank ? graphPayload.graph.rerank : 'none',
+          ...(graphPayload.skillCard === undefined || graphPayload.skillCard === null ? {} : { skillCard: graphPayload.skillCard.slug }),
+          ids: graphPayload.candidates.slice(0, 3).map((candidate) => ((candidate.evidence || [])[0] || {}).id).filter(Boolean),
+          marked: args.mark === true,
+          markedCount: marked,
+          chars: measure(payload),
+        }, usageOptions)
+        return payload
+      }
+
+      const syncGraph = graphRecallSync(graphArgs)
+      if (syncGraph !== null && config.gamRerank !== 'on') return finalizeGraphRecall(syncGraph)
+      if (config.gamRerank === 'on') {
+        return Promise.resolve(modelsOf())
+          .then((models) => graphRecallWithModels({ ...graphArgs, models }))
+          .then((graphPayload) => finalizeGraphRecall(graphPayload))
+          .catch(() => runLegacyRecall())
+      }
+      return runLegacyRecall()
     },
   })
 
@@ -1306,7 +1465,7 @@ export function buildTools(defineTool, config = {}) {
         derivedFromCount: draft.derivedFrom.length,
         commit: made.commit,
         files: attached === null ? [] : attached.files.map((item) => item.path),
-        hint: `技能已写入 .exp/skills/${made.slug}/（归经验库自己管，不写 DSH skills 目录）；${attached === null ? '' : `附件 ${attached.files.length} 个（scripts/）；`}先用 exp_feedback("skill:${made.slug}", "helped") 累积，≥3 次且比例 ≥0.8 后 exp_recall 会只返回它。`,
+        hint: `技能已写入 .exp/skills/${made.slug}/（归记忆图谱自己管，不写 DSH skills 目录）；${attached === null ? '' : `附件 ${attached.files.length} 个（scripts/）；`}先用 exp_feedback("skill:${made.slug}", "helped") 累积，≥3 次且比例 ≥0.8 后 exp_recall 会只返回它。`,
       }
     },
   })

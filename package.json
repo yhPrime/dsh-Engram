@@ -1,7 +1,7 @@
 {
   "name": "dsh-engram",
-  "version": "0.55.0",
-  "description": "Engram（记忆痕迹）：经验与技能引擎 + 经验库控制台，一个标准 DSH 插件。",
+  "version": "0.56.0",
+  "description": "Engram（记忆痕迹）：GAM 记忆图谱 + 经验与技能引擎，一个标准 DSH 插件。",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -32,6 +32,14 @@
     "icon.svg",
     "kernel/*.js",
     "kernel/*.mjs",
+    "channel/*.mjs",
+    "kernel/event/*.js",
+    "kernel/graph/*.js",
+    "kernel/consolidate/*.js",
+    "kernel/retrieval-graph/*.js",
+    "kernel/models/*.js",
+    "kernel/source/*.js",
+    "kernel/migrate/*.js",
     "kernel/LICENSE",
     "kernel/THIRD-PARTY-NOTICES.md",
     "client.js",
@@ -42,6 +50,7 @@
     "ui/api-skill.js",
     "ui/api-settings.js",
     "ui/api-graph.js",
+    "ui/api-gam.js",
     "ui/live.js",
     "ui/mock.js",
     "ui/data-source.js",
@@ -56,7 +65,8 @@
     "tools/migrate-tags-v2.mjs",
     "tools/split-actions.mjs",
     "tools/flatten-types.mjs",
-    "tools/graph-perf-report.mjs"
+    "tools/graph-perf-report.mjs",
+    "tools/gam-migrate.mjs"
   ],
   "icon": "./icon.svg",
   "dsh": {

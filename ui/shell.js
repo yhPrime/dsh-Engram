@@ -12,6 +12,7 @@
  *   api-skill.js    固化技能（列表 / 导入 / 反馈 / 全局注册 / 节点 / 元数据 / 删除）
  *   api-settings.js 设置 / 同步 / GitHub 登录 / 选目录 / 会话转存
  *   api-graph.js    关系图 / 影子报表 / 对象链 / 冷档
+ *   api-gam.js      记忆图谱（GAM）只读快照 /gam
  *
  * 本文件只做装配与再导出：外部导入路径（plugin.js、ui/tests）一律不变，
  * 导出名与拆分前逐字相同。分派顺序由 api-core.js 的 createRequestHandler 保证。
@@ -23,6 +24,7 @@
 
 import { createRequestHandler, createSource } from './api-core.js'
 import * as familyDomain from './api-family.js'
+import * as gamDomain from './api-gam.js'
 import * as graphDomain from './api-graph.js'
 import * as settingsDomain from './api-settings.js'
 import * as skillDomain from './api-skill.js'
@@ -36,6 +38,7 @@ export const handleRequest = createRequestHandler({
   skill: skillDomain,
   settings: settingsDomain,
   graph: graphDomain,
+  gam: gamDomain,
 })
 
 /**

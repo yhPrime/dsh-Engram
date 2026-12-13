@@ -13,7 +13,7 @@
 
   <rect width="1200" height="700" rx="26" fill="url(#gbg)"/>
 
-  <text x="70" y="86" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="30" font-weight="700" fill="#f4f7ff">关系图：把经验库看成一片星海</text>
+  <text x="70" y="86" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="30" font-weight="700" fill="#f4f7ff">关系图：旧经验视图的三维星海</text>
   <text x="70" y="118" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="16" fill="#8b9ac0">分类是主星，经验绕着自己那一簇转；同标签的经验用虚线牵着</text>
 
   <rect x="70" y="150" width="1060" height="470" rx="18" fill="url(#gspace)" stroke="#232c47"/>

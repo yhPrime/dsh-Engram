@@ -117,7 +117,7 @@ export function galleryHtml() {
     </article>`).join('')
 
   return `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>经验库图标候选</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Engram 图标候选</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; padding: 28px; background: #1b1b22; color: #ece9f2;
@@ -139,7 +139,7 @@ export function galleryHtml() {
     border-radius: 10px; background: #1d1c23; color: #cfc9dd; }
 </style></head>
 <body>
-  <h1>经验库图标候选</h1>
+  <h1>Engram 图标候选</h1>
   <p class="sub">每个候选给 64（安装/插件页）、24（面板头）、16 与 24（侧栏那格，用 currentColor 描边）。回复字母即可（比如「选 C」）。</p>
   <div class="grid">${cards}</div>
 </body></html>`

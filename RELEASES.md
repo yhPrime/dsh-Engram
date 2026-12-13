@@ -35,6 +35,14 @@
 
 ## 当前发布
 
+- **v0.56.0（技能功能 GAM 适配：技能卡随主题出现，渐进式披露）** — 技能改挂主题节点 attributes.procedural
+  - `exp_recall` 命中主题时附 1 行技能卡（≤240 字、最多 1 张、带「+N 变体」），未命中零成本；同上主题按 env 选最佳变体
+  - 提示段不再出现技能名 / 组名 / 计数（成本与技能库规模解耦）
+  - 正文档三档：`sections`（默认，安全 / 硬约束段永不省略）/ `clip` / `full`；全文只经 `exp_recall({skill,load:true})`
+  - 写侧：`createSkill` / `confirmSkillDraft` 把 procedural 发布到主题节点，反馈刷新 conf；自动候选默认关
+  - 迁移 `kernel/migrate/skills-graph.js`：真机 32 技能全部挂上 7 个主题，orphan=0，重放 migrated=0
+  - 新增设置：`skillGraph` / `skillAutoCandidate` / `skillBodyMode` / `skillCardChars` / `skillCardMax` / `skillCardThemeScore`
+  - 验收：current 197/197 全绿；10 / 100 / 1000 技能三档注入 p50/p95 不变
 - **v0.55.0（凭据只在本机：DPAPI 密文 + 一次性注入，不再碰系统凭据库）** — 用户口径：照 dsh-mnemon 的做法，别再有 GCM 账号选择框
   - **token 只在本机加密保存** — 设备码登录 / 保存设置 / 明文迁移一律封成 Windows DPAPI 密文（`tokenEnc`）并记首尾掩码 `tokenHint`，设置文件里不留明文；不再写系统凭据管理器、不再调 `git credential approve`
   - **推送 / 拉取改为一次性凭据** — 每次 git 调用临时写 `.engram-credentials.<pid>.<seq>.tmp`（0600，单行 `https://x-access-token:<token>@<host>`），argv 用 `-c credential.helper=` 清空继承链 + `credential.helper=store --file=<临时文件>`，调用结束 `finally` 删除；不再把 token 放进 `http.extraHeader` 进程参数

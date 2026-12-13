@@ -164,6 +164,27 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 0.50.0 B-02：多查询变体（原句 + 上一条用户消息 + 短查询）。长消息单查询会被稀释，
   // 置 false 可整体回滚到 0.49.0 的单查询行为。
   passiveRecallQueryExpand: true,
+  // P0–P5 GAM 分阶段开关（计划书 §10）。默认保守，关掉即回 0.55 行为：
+  // - gamStore：写路径镜像事件/原文页/图；默认关，先观察写入成本。
+  // - graphRetrieval：有图数据时 exp_recall 走三步检索；无图/失败自动回 legacy。
+  // - legacyRanking：强制旧排序；true 时 graphRetrieval 不生效。
+  // - gamRerank：'off' 同步；'on' 才用 cross-encoder 异步重排。
+  // - consolidation：摄入/边界/巩固流水线；默认 off，尚未接 engine。
+  // - forgetting：遗忘策略；'off' 默认，soft/hard 见计划书 §10.1。
+  gamStore: false,
+  graphRetrieval: true,
+  legacyRanking: false,
+  // 0.56.0 技能 GAM 适配（计划书 2026-12-13 §8）：技能挂到主题节点上参与自动召回，
+  // 但提示段零技能信息，每轮最多一张 ≤240 字的技能卡；正文只在 {skill,load:true} 时给。
+  skillGraph: true,
+  skillAutoCandidate: false,
+  skillBodyMode: 'sections',
+  skillCardChars: 240,
+  skillCardMax: 1,
+  skillCardThemeScore: 0.28,
+  gamRerank: 'off',
+  consolidation: 'off',
+  forgetting: 'off',
 })
 
 /** 磁盘上真实保存的内核参数（不含默认值）。插件行配置的覆盖判断走这里，避免默认值压掉插件行。 */

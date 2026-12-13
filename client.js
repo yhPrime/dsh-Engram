@@ -1,7 +1,7 @@
 /**
- * 经验库控制台（dsh-engram client 半）
+ * Engram 记忆图谱控制台（dsh-engram client 半）
  *
- * 八个页面覆盖内核全部能力：概览 / 关系图 / 经验 / 族 / 对象 / 检索 / 记录 / 技能 / 使用记录 / 设置。
+ * 七个导航覆盖内核全部能力：首页 / 记忆图谱 / 检索 / 记忆 / 技能 / 使用统计 / 设置；标签分级收进设置页。
  * 只通过 `/exp-ui/api/*` 访问数据；mock 与 live 返回形状一致。
  */
 
@@ -14,7 +14,7 @@ window.__ModuleLoader__.load({
 
     const PANEL_ID = 'exp-ui'
     const PACKAGE_NAME = 'dsh-engram'
-    const TITLE = '经验库'
+    const TITLE = 'Engram 记忆图谱'
     const API = '/exp-ui/api'
 
     const STYLE_ID = 'dsh-engram/styles'
@@ -312,9 +312,6 @@ window.__ModuleLoader__.load({
 .eng-chipbar { display: flex; gap: 4px; flex-wrap: wrap; }
 .eng-chip { padding: 3px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-full); background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: var(--eng-fs-micro); cursor: pointer; }
 .eng-chip[data-on="true"] { border-color: transparent; background: var(--eng-accent-soft); color: var(--eng-accent-text); font-weight: 600; }
-/* 0.42：经验页的视图切换条（列表/族/对象/冷档）。它是 .eng-content 内与页面片并列的兄弟节点，
-   只吃一行高度，不参与 .eng-content > .eng-fill 那条高度契约。 */
-.eng-view-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); padding-bottom: var(--eng-s-2); flex: 0 0 auto; }
 .eng-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .eng-toolbar .eng-input { width: min(220px, 100%); }
 .eng-toolbar .eng-select { width: min(140px, 100%); }
@@ -454,7 +451,7 @@ window.__ModuleLoader__.load({
 /* 批量动作行（0.22.0）：勾选批量 + 单条点按；批量二次确认在同一行内完成，不弹系统框。 */
 .eng-pending-batch { display: flex; align-items: center; gap: var(--eng-s-2); flex-wrap: wrap; margin-top: var(--eng-s-2); }
 .eng-pending-pick { accent-color: var(--dsw-alias-link, #4176e6); flex: 0 0 auto; }
-/* 分步回报：一格一步，最低步（决定整条 G）标出来。 */
+/* 分步回报：一格一步，最低步（决定整条可靠度）标出来。 */
 .eng-step-rewards { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .eng-step-cell { min-width: 42px; padding: 1px 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); font-variant-numeric: tabular-nums; font-size: var(--eng-fs-micro); text-align: center; }
 .eng-step-weak { color: var(--dsw-alias-state-error-primary, #e5484d); outline: 1px solid currentColor; outline-offset: -1px; }
@@ -464,7 +461,7 @@ window.__ModuleLoader__.load({
 /* == 统一切换控件（0.43 D3）==
    0.42 之前同一个交互有四种外观（eng-chip / eng-tab / eng-subnav-item / eng-graph-filters）。
    现在只有 .eng-seg + .eng-seg-btn，靠 data-size 分两档密度：
-     chip — 经验页视图条、关系图抽屉筛选（24px 胶囊）
+     chip — 关系图抽屉筛选等场景（24px 胶囊）
      tab  — 详情面板分区、设置二级（一行带下划线）
    选中态不靠颜色单独表达（WCAG 1.4.1）：chip 档同时改边框，tab 档再加 2px 下划线。
    下划线用 border 不用 box-shadow —— forced-colors 下阴影会被抹掉，届时选中项就无从分辨。 */
@@ -516,6 +513,28 @@ window.__ModuleLoader__.load({
 .eng-tag-new { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-2); }
 .eng-tag-groups-inline { display: flex; flex-direction: column; gap: 2px; }
 .eng-tag-inline-group { display: block; }
+/* GAM 记忆层（0.56 UI）：只读图谱、状态卡；宽窄屏自适应与长文本折行 */
+.eng-graph-memory { display: flex; flex-direction: column; gap: var(--eng-s-3); height: 100%; min-height: 0; padding: var(--eng-s-4); }
+.eng-graph-memory-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--eng-s-2); }
+.eng-graph-memory-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.eng-gam-stack { display: flex; flex-direction: column; gap: var(--eng-s-3); min-width: 0; }
+.eng-gam-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--eng-s-2); }
+.eng-gam-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--eng-s-2); }
+.eng-gam-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-2); margin-bottom: var(--eng-s-2); }
+.eng-gam-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); min-width: 0; }
+.eng-gam-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--eng-s-2); align-items: start; padding: var(--eng-s-2); border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--eng-r-2); background: var(--dsw-alias-bg-layer-1); min-width: 0; }
+.eng-gam-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eng-gam-title { min-width: 0; overflow-wrap: anywhere; word-break: break-word; font-weight: var(--eng-fw-strong); }
+.eng-gam-text { max-height: 7.5em; overflow: auto; color: var(--dsw-alias-label-secondary); font-size: var(--eng-fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.eng-gam-meta { color: var(--dsw-alias-label-tertiary); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--eng-fs-micro); overflow-wrap: anywhere; word-break: break-word; }
+.eng-gam-node { display: flex; flex-direction: column; gap: var(--eng-s-1); min-width: 0; }
+/* 关系图左上角：标明唯一画布口径，并提供同数据的清单视图入口 */
+.eng-graph-view-bar { position: absolute; top: var(--eng-s-3); left: var(--eng-s-3); z-index: var(--eng-z-card); display: flex; flex-wrap: wrap; align-items: center; gap: var(--eng-s-1); }
+.eng-graph-view-tag { padding: 2px var(--eng-s-2); border: 1px solid var(--eng-tone-warn-fg); border-radius: var(--eng-r-full); background: var(--eng-tone-warn-bg); color: var(--eng-tone-warn-fg); font-size: var(--eng-fs-micro); }
+@media (max-width: 720px) {
+  .eng-graph-memory { padding: var(--eng-s-2); }
+  .eng-gam-row { grid-template-columns: 1fr; }
+}
 /* 系统减弱动效：无位移、无 shimmer、无缩放（放在 PANEL_CSS 最后） */
 @media (prefers-reduced-motion: reduce) {
   .eng-app *, .eng-app *::before, .eng-app *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
@@ -540,7 +559,7 @@ window.__ModuleLoader__.load({
      * 标签面（0.20.0 P0）：与 kernel/tag-registry.js 的 TAG_FACET_LABELS 对齐。
      * UI 只负责「按面分组展示 + 缺面提示」，面的真相在服务端词表（GET /tag-registry）。
      */
-    // 0.40：action 面已收敛（族即动作），UI 只展示三面；action 面留作 kernel 内部识别用。
+    // 0.40：action 面已收敛（由记忆分片承担），UI 只展示三面；action 面留作 kernel 内部识别用。
     const TAG_FACET_ORDER = ['direction', 'topic', 'quality', 'other']
     // 0.37：object 面已在 kernel 物理删除，UI 常量同步去掉，否则详情页会提示「缺对象」。
     const TAG_FACET_LABELS = { action: '动作/任务', direction: '方向/场景', topic: '主题/场景', quality: '质量/异常', other: '其他已用标签' }
@@ -560,7 +579,7 @@ window.__ModuleLoader__.load({
       return null
     }
 
-    /** 缺哪些必填面：0.38 起动作由族承担，标签不再强制任何面（required 由服务端词表给，默认空）。 */
+    /** 缺哪些必填面：0.38 起动作由记忆分片承担，标签不再强制任何面（required 由服务端词表给，默认空）。 */
     function missingTagFacets(tags, groups, required) {
       const list = Array.isArray(tags) ? tags : []
       const req = Array.isArray(required) ? required : []
@@ -693,7 +712,7 @@ window.__ModuleLoader__.load({
 
     /* ------------------------------------------------------------------
      * 技能套件树：路径 id、展开状态、面包屑/互链的纯函数。
-     * 服务端 `/skills` 的 tree 是权威；旧响应没有 tree 时用平铺 rows 兜底，
+     * 服务端 `/skills` 的 tree 是权威；响应没带 tree 时用平铺 rows 兜底，
      * 保证单技能 / 老内核下页面照常可用。
      * ------------------------------------------------------------------ */
     const SUITE_OPEN_KEY = 'eng-suite-open'
@@ -791,7 +810,7 @@ window.__ModuleLoader__.load({
       return segments.map((segment, index) => segments.slice(0, index + 1).join('/'))
     }
 
-    /** 从平铺 rows 兜底出一层树（旧响应 / 单技能）。 */
+    /** 从平铺 rows 兜底出一层树（未带 tree 的响应 / 单技能）。 */
     function normalizeSkillTree(data) {
       const rows = data !== null && data !== undefined && Array.isArray(data.skills) ? data.skills : []
       const given = data !== null && data !== undefined && Array.isArray(data.tree) ? data.tree.filter((node) => node !== null && node !== undefined && typeof node.path === 'string' && node.path !== '') : []
@@ -906,9 +925,9 @@ window.__ModuleLoader__.load({
       return h(Badge, { tone: 'muted' }, '易腐')
     }
     /**
-     * 经验来源（0.21.1 P0）：优先 row.origin（store 落 auto/manual/external）；
-     * 老数据没有 origin 或当年自动记录没落字段时，退 note 的 `[auto]` 前缀。
-     * 手动记录不写来源字段，所以「manual」是缺省态。
+     * 记忆来源（0.21.1 P0）：优先 row.origin（store 落 auto/manual/external）；
+     * 老数据没有 origin 或当年自动沉淀没落字段时，退 note 的 `[auto]` 前缀。
+     * 手动沉淀不写来源字段，所以「manual」是缺省态。
      */
     function sourceOf(row) {
       const origin = String((row && row.origin) || '').trim()
@@ -922,7 +941,7 @@ window.__ModuleLoader__.load({
       const src = sourceOf(props.row)
       return h(Badge, { tone: src.tone }, src.label)
     }
-    /** 经验上的分步回报（内核字段是 step_rewards，行里是 stepRewards）。 */
+    /** 记忆上的分步回报（内核字段是 step_rewards，行里是 stepRewards）。 */
     function stepRewardsOf(row) {
       if (row === null || row === undefined) return []
       const list = Array.isArray(row.stepRewards) ? row.stepRewards : (Array.isArray(row.step_rewards) ? row.step_rewards : [])
@@ -961,8 +980,8 @@ window.__ModuleLoader__.load({
       return { uses, helped, hurt, ratio, open, need, solid, hint }
     }
     /**
-     * 到期复核清单（0.22.0 P2）：经验页与技能页共用。
-     * 逐条调 /review（经验 id 直接用；技能 id 要加 `skill:` 前缀），单条与勾选批量走同一路径。
+     * 到期复核清单（0.22.0 P2）：记忆页与技能页共用。
+     * 逐条调 /review（记忆 id 直接用；技能 id 要加 `skill:` 前缀），单条与勾选批量走同一路径。
      */
     function ReviewDuePanel(props) {
       const rows = Array.isArray(props.rows) ? props.rows : []
@@ -1009,10 +1028,10 @@ window.__ModuleLoader__.load({
       }
       return h('div', null,
         rows.length === 0
-          ? h('div', { className: 'eng-muted' }, `没有到期待复核的${props.kind || '记录'}`)
+          ? h('div', { className: 'eng-muted' }, `没有到期待复核的${props.kind || '记忆'}`)
           : h('div', { className: 'eng-stack' }, rows.map((row) => {
             const id = idOf(row)
-            const sub = [props.kind, row.family || '未分族', row.reviewAfter ? `建议复核 ${fmtTime(row.reviewAfter)}` : '', lifecycleStateOf(row) === 'stale' ? '待复核' : '']
+            const sub = [props.kind, row.family || '未分组', row.reviewAfter ? `建议复核 ${fmtTime(row.reviewAfter)}` : '', lifecycleStateOf(row) === 'stale' ? '待复核' : '']
               .filter((part) => part !== '' && part !== undefined).join(' · ')
             return h('div', { key: id, className: 'eng-pending-row' },
               h('input', { type: 'checkbox', className: 'eng-pending-pick', checked: picked.includes(id), onChange: () => toggle(id), 'aria-label': `选择 ${id}` }),
@@ -1149,8 +1168,8 @@ window.__ModuleLoader__.load({
     function Kbd(props) {
       return h('kbd', { className: 'eng-kbd' }, props.children)
     }
-    /** 经验库自己的标记：双侧记忆弧 + 中心节点（侧栏、品牌位、卡片共用一套）。 */
-    /** 经验库标记（B：记忆螺旋）——外圈收进内圈，中心一点；侧栏、面板头、卡片共用。 */
+    /** 记忆图谱自己的标记：双侧记忆弧 + 中心节点（侧栏、品牌位、卡片共用一套）。 */
+    /** 记忆图谱标记（B：记忆螺旋）——外圈收进内圈，中心一点；侧栏、面板头、卡片共用。 */
     function EngramGlyph(props) {
       const size = props && Number(props.size) > 0 ? Number(props.size) : 16
       const weight = props && Number(props.strokeWidth) > 0 ? Number(props.strokeWidth) : 1.25
@@ -1214,7 +1233,7 @@ window.__ModuleLoader__.load({
 
     /**
      * 页面抬头（0.43 D2）：标题 + 一句话说明 + 右侧主操作。
-     * 0.42 之前这三样分散在三处：rail 里一遍品牌、顶栏里一遍「经验库 / 经验与技能的本地控制台」、
+     * 0.42 之前这三样分散在三处：rail 里一遍品牌、顶栏里一遍「记忆图谱 / 记忆与技能的本地控制台」、
      * 页面主操作靠 `tab === 'skills' ? …` 临时拼进全局顶栏。现在统一由这一个组件承担，
      * 品牌只在 rail 出现一次，副标题按页给（`NAV_HINTS`），主操作属于页面自己。
      */
@@ -1292,7 +1311,7 @@ window.__ModuleLoader__.load({
     const SHORTCUTS = [
       ['Ctrl / Cmd + K', '命令面板'],
       ['?', '快捷键表'],
-      ['g 然后 o / e / f / l / r / n / s / u / ,', '跳概览 / 经验 / 族 / 标签分级 / 检索 / 记录 / 技能 / 使用记录 / 设置'],
+      ['g 然后 o / e / r / s / u / ,', '跳概览 / 记忆 / 检索 / 技能 / 使用统计 / 设置'],
       ['j / k / Enter', '列表下移 / 上移 / 打开'],
       ['Ctrl / Cmd + Enter', '表单提交'],
       ['Shift + R', '刷新当前页'],
@@ -1328,7 +1347,7 @@ window.__ModuleLoader__.load({
           h('input', {
             ref: inputRef,
             className: 'eng-input eng-palette-input',
-            placeholder: '输入命令，例如「记录」「刷新」「导入」…',
+            placeholder: '输入命令，例如「检索」「刷新」「导入」…',
             value: query,
             onChange: (event) => setQuery(event.target.value),
             onKeyDown: (event) => {
@@ -1394,8 +1413,8 @@ window.__ModuleLoader__.load({
     /**
      * 统一的「同类切换」控件（0.43 D3）。
      *
-     * 0.42 之前同一个交互有四种外观：`eng-chip`（经验页视图条）、`eng-tab`（详情面板）、
-     * `eng-subnav-item`（设置二级 / 族页）、`eng-graph-filters button`（关系图筛选）。
+     * 0.42 之前同一个交互有四种外观：`eng-chip`（记忆页视图条）、`eng-tab`（详情面板）、
+     * `eng-subnav-item`（设置二级 / 标签页）、`eng-graph-filters button`（关系图筛选）。
      * 全部收成这一个组件，只保留两种密度 + 一种语义映射表。
      *
      * 语义按「这些按钮在做什么」分三档，而不是按长相：
@@ -1478,47 +1497,276 @@ window.__ModuleLoader__.load({
       const content = items.map(button)
       return semantic === 'nav' ? h('nav', hostProps, content) : h('div', hostProps, content)
     }
+    // GAM（Graph-Augmented Memory）信息架构：主题 / 原子 / 关系边。
+    // 全部只读展示 /gam；写入开关与巩固流水线由插件配置控制，界面不写配置。
+    const GAM_ROLE_LABELS = { source: '来源', mention: '提及', causal: '因果', theme: '主题', cross: '跨域', supports: '支持', contradicts: '相斥' }
+    const GAM_STATUS_LABELS = { ok: '已建图', empty: '空图', missing: '未建图', corrupt: '图损坏', error: '读取失败', loading: '读取中' }
+    const GAM_STATUS_TONES = { ok: 'ok', empty: 'muted', missing: 'warn', corrupt: 'bad', error: 'bad', loading: 'muted' }
+
+    function gamRoleLabel(role) { return GAM_ROLE_LABELS[role] || role || '其他' }
+
+    // 配置值可能是 true / 'on' / 'off' / 布尔值：统一成三态，未知就 null。
+    function gamConfigState(value) {
+      if (value === true) return true
+      if (value === false) return false
+      if (value === null || value === undefined || String(value).trim() === '') return null
+      const text = String(value).trim().toLowerCase()
+      if (text === 'on' || text === 'true') return true
+      if (text === 'off' || text === 'false') return false
+      return null
+    }
+
+    function gamStateText(value) {
+      const state = gamConfigState(value)
+      return state === null ? '未设置' : (state ? '开' : '关')
+    }
+
+    function MemoryGraph(props) {
+      props = props || {}
+      const gam = useLoad(useCallback(() => request('/gam'), []))
+      const [query, setQuery] = useState('')
+      const [roleFilter, setRoleFilter] = useState('all')
+      useRefreshEvent(useCallback(() => gam.reload(), [gam.reload]))
+      const data = gam.data || {}
+      const counts = data.counts || {}
+      const config = data.config || {}
+      const themes = Array.isArray(data.themes) ? data.themes : []
+      const atomics = Array.isArray(data.atomics) ? data.atomics : []
+      const edges = Array.isArray(data.edges) ? data.edges : []
+      const pending = gam.loading && !gam.data
+      const status = gam.error ? 'error' : pending ? 'loading' : (data.status || 'missing')
+      const keyword = query.trim().toLowerCase()
+      const matches = (node) => {
+        if (keyword === '') return true
+        const attrs = node.attributes || {}
+        const text = [node.title, node.statement, node.kind, attrs.intent, attrs.action, attrs.family, attrs.typeName, (attrs.tags || []).join(' ')]
+          .filter(Boolean).join(' ').toLowerCase()
+        return text.indexOf(keyword) >= 0
+      }
+      const filteredThemes = themes.filter(matches)
+      const filteredAtomics = atomics.filter(matches)
+      const roleCounts = data.roleCounts && typeof data.roleCounts === 'object' ? data.roleCounts : {}
+      const roles = Object.keys(roleCounts)
+      const visibleEdges = roleFilter === 'all' ? edges : edges.filter((edge) => edge.role === roleFilter)
+
+      const kpi = (label, value, unit, tip) => h('div', { key: label, className: 'eng-card eng-kpi' },
+        h('span', { className: 'eng-kpi-label', title: tip }, label),
+        h('span', { className: 'eng-kpi-value' }, String(value === undefined || value === null ? '—' : value), h('span', { className: 'eng-kpi-unit' }, unit)))
+
+      const sectionHead = (title, note, tip) => h('div', { className: 'eng-section-head' },
+        h('h3', { className: 'eng-section-title', title: tip }, title),
+        note ? h('span', { className: 'eng-muted' }, note) : null)
+
+      const themeCard = (node) => {
+        const attrs = node.attributes || {}
+        return h('div', { key: node.nodeId, className: 'eng-card eng-gam-node' },
+          h('div', { className: 'eng-actions' },
+            h('strong', { className: 'eng-gam-title' }, node.title || node.statement || node.nodeId),
+            h(Badge, { tone: 'muted' }, '主题'),
+            node.pinned ? h(Badge, { tone: 'brand' }, '钉住') : null),
+          node.statement ? h('div', { className: 'eng-gam-text' }, node.statement) : null,
+          Array.isArray(attrs.tags) && attrs.tags.length > 0
+            ? h('div', { className: 'eng-gam-chips' }, attrs.tags.map((tag) => h(Badge, { key: tag, tone: 'muted' }, tag)))
+            : null,
+          h('div', { className: 'eng-gam-meta' }, '更新 ' + fmtTime(node.updatedAt) + (node.validTo ? ' · 有效期止 ' + fmtTime(node.validTo) : '')),
+          attrs.experienceId && props.onOpen
+            ? h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: () => props.onOpen(attrs.experienceId) }, '查看记忆预览'))
+            : null)
+      }
+
+      const atomicRow = (node) => {
+        const attrs = node.attributes || {}
+        const meta = [attrs.family, attrs.typeName, attrs.pageId ? '页 ' + attrs.pageId : '', attrs.sessionId ? '会话 ' + attrs.sessionId : '']
+          .filter(Boolean).join(' · ')
+        return h('div', { key: node.nodeId, className: 'eng-gam-row' },
+          h('div', { className: 'eng-gam-row-main' },
+            h('div', { className: 'eng-actions' },
+              h('span', { className: 'eng-gam-title' }, node.title || node.statement || node.nodeId),
+              h(Badge, { tone: 'muted' }, node.kind || '原子')),
+            node.title && node.statement ? h('div', { className: 'eng-gam-text' }, node.statement) : null,
+            meta ? h('div', { className: 'eng-gam-meta' }, meta) : null),
+          attrs.experienceId && props.onOpen
+            ? h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: () => props.onOpen(attrs.experienceId) }, '查看记忆预览'))
+            : null)
+      }
+
+      const edgeRow = (edge) => h('div', { key: edge.edgeId, className: 'eng-gam-row' },
+        h('div', { className: 'eng-gam-row-main' },
+          h('div', { className: 'eng-actions' },
+            h(Badge, { tone: edge.role === 'contradicts' ? 'bad' : 'muted' }, gamRoleLabel(edge.role)),
+            h('span', { className: 'eng-gam-meta' }, edge.from + ' → ' + edge.to.kind + ':' + edge.to.id),
+            edge.resolved ? null : h(Badge, { tone: 'warn' }, '未解析')),
+          h('div', { className: 'eng-gam-meta' }, [
+            edge.confidence === null || edge.confidence === undefined ? '' : '置信 ' + fmtNumber(edge.confidence),
+            edge.ts ? fmtTime(edge.ts) : '',
+            edge.evidence ? '证据 ' + edge.evidence + ' 条' : '',
+          ].filter(Boolean).join(' · '))),
+        null)
+
+      const renderBody = () => {
+        if (status === 'loading') return h(Skeleton, { rows: 8 })
+        if (status === 'error') return h(ErrorState, { title: '记忆图谱读取失败', message: gam.error, onRetry: gam.reload })
+        if (status === 'missing') {
+          return h('div', { className: 'eng-card eng-detail' },
+            h('h3', { className: 'eng-detail-title' }, '还没有构建记忆图谱'),
+            h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '本机还没有 gam/graph/nodes.jsonl。开启巩固流水线后，内核会把会话主题与原子节点写进图；控制台只读展示，不在这里建图。'),
+            h('dl', { className: 'eng-kv' },
+              h('dt', null, '数据目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
+              h('dt', null, '图目录'), h('dd', { className: 'eng-mono' }, data.root || '—')),
+            h('div', { className: 'eng-actions' }, h(Button, { onClick: () => gam.reload() }, '刷新')))
+        }
+        if (status === 'corrupt') {
+          return h('div', { className: 'eng-stack' },
+            h(ErrorState, { title: '记忆图谱文件读取失败', message: data.message || '图文件损坏或不完整', onRetry: gam.reload }),
+            h('div', { className: 'eng-gam-meta' }, '图目录：' + (data.root || '—')))
+        }
+        if (status === 'empty') {
+          return h('div', { className: 'eng-card eng-detail' },
+            h('h3', { className: 'eng-detail-title' }, '图已建，还没有节点'),
+            h('div', { className: 'eng-muted' }, 'gam/graph/nodes.jsonl 存在但还没有主题或原子。等下一次巩固后，再点刷新。'),
+            h('div', { className: 'eng-actions' }, h(Button, { onClick: () => gam.reload() }, '刷新')))
+        }
+        return h('div', { className: 'eng-gam-stack' },
+          h('div', { className: 'eng-gam-kpis' },
+            kpi('主题', counts.themes, '个', GLOSSARY.theme),
+            kpi('原子', counts.atomics, '个', GLOSSARY.atomic),
+            kpi('关系边', counts.edges, '条', GLOSSARY.pointer),
+            kpi('未解析', counts.unresolved, '条'),
+            kpi('页', counts.pages, '个', GLOSSARY.page),
+            kpi('事件', counts.events, '个')),
+          h('div', { className: 'eng-gam-chips' },
+            h(Badge, { tone: config.gamStore ? 'ok' : 'warn' }, '记忆写入 ' + gamStateText(config.gamStore)),
+            h(Badge, { tone: gamConfigState(config.consolidation) ? 'ok' : 'muted' }, '巩固流水线 ' + gamStateText(config.consolidation)),
+            h('span', { className: 'eng-gam-meta' }, '采样 ' + fmtTime(data.generatedAt) + ' · ' + (data.dataDir || ''))),
+          h('div', null,
+            sectionHead('主题（' + themes.length + '）', attrsNote(themes, '主题'), GLOSSARY.theme),
+            filteredThemes.length === 0
+              ? h(Empty, null, themes.length === 0 ? '当前图只有原子，还没有主题节点' : '没有匹配的主题')
+              : h('div', { className: 'eng-gam-grid' }, filteredThemes.map(themeCard))),
+          h('div', null,
+            sectionHead('原子（' + atomics.length + '）', '按更新时间排序，最多展示 100 条', GLOSSARY.atomic),
+            h('div', { className: 'eng-gam-toolbar' },
+              h('input', { className: 'eng-input', style: { flex: '1 1 220px' }, placeholder: '搜索标题 / 陈述 / 标签', value: query, onChange: (event) => setQuery(event.target.value) }),
+              h('span', { className: 'eng-muted' }, '匹配 ' + filteredAtomics.length + ' 条')),
+            filteredAtomics.length === 0
+              ? h(Empty, null, atomics.length === 0 ? '还没有原子节点' : '没有匹配的原子')
+              : h('div', { className: 'eng-gam-stack' }, filteredAtomics.slice(0, 100).map(atomicRow)),
+            filteredAtomics.length > 100 ? h('div', { className: 'eng-muted' }, '只显示前 100 条，用搜索缩小范围。') : null),
+          h('div', null,
+            sectionHead('关系边（' + edges.length + '）', '角色分布来自 pointers；最多展示 50 条', GLOSSARY.pointer),
+            h('div', { className: 'eng-gam-chips' },
+              h('button', { type: 'button', className: 'eng-chip', 'data-on': roleFilter === 'all' ? 'true' : undefined, onClick: () => setRoleFilter('all') }, '全部 ' + edges.length),
+              roles.map((role) => h('button', { key: role, type: 'button', className: 'eng-chip', 'data-on': roleFilter === role ? 'true' : undefined, onClick: () => setRoleFilter(role) }, gamRoleLabel(role) + ' ' + (roleCounts[role] || 0)))),
+            visibleEdges.length === 0
+              ? h(Empty, null, edges.length === 0 ? '还没有关系边' : '这个角色下没有边')
+              : h('div', { className: 'eng-gam-stack' }, visibleEdges.slice(0, 50).map(edgeRow)),
+            visibleEdges.length > 50 ? h('div', { className: 'eng-muted' }, '只显示前 50 条，用角色筛选缩小范围。') : null))
+      }
+
+      return h('div', { className: 'eng-graph-memory' },
+        h('div', { className: 'eng-graph-memory-head' },
+          h('div', { className: 'eng-gam-stack' },
+            h('div', { className: 'eng-actions' },
+              h('h2', { className: 'eng-section-title' }, '记忆图谱'),
+              h(Badge, { tone: GAM_STATUS_TONES[status] || 'muted' }, GAM_STATUS_LABELS[status] || status)),
+            h('div', { className: 'eng-muted' }, 'GAM 记忆图谱：主题 → 原子 → 关系边。')),
+          h('div', { className: 'eng-gam-toolbar' },
+            props.onGraph ? h(Button, { small: true, onClick: () => props.onGraph() }, '看关系图') : null,
+            h(Button, { small: true, disabled: gam.loading, onClick: () => gam.reload() }, gam.loading ? '刷新中…' : '刷新'))),
+        h('div', { className: 'eng-graph-memory-body eng-scroll' }, renderBody()))
+    }
+
+    function attrsNote(nodes, label) {
+      const withTags = nodes.filter((node) => node && node.attributes && Array.isArray(node.attributes.tags) && node.attributes.tags.length > 0).length
+      return withTags > 0 ? label + ' ' + nodes.length + ' 个 · 带标签 ' + withTags + ' 个' : label + ' ' + nodes.length + ' 个'
+    }
+
+    // 设置 → 内核参数：只读 GAM 状态卡（consolidation 开关只读展示）。
+    function GamStatusCard() {
+      const gam = useLoad(useCallback(() => request('/gam'), []))
+      const data = gam.data || {}
+      const counts = data.counts || {}
+      const config = data.config || {}
+      const pending = gam.loading && !gam.data
+      const status = gam.error ? 'error' : pending ? 'loading' : (data.status || 'missing')
+      const statusText = GAM_STATUS_LABELS[status] || status
+      return h('div', { className: 'eng-card eng-detail' },
+        h('h3', { className: 'eng-detail-title' }, '记忆图谱（GAM）状态'),
+        h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '只读：写入开关与巩固流水线由插件配置控制。「沉淀候选」开关与 GAM 流水线共用 consolidation 键，已从可编辑项移除，避免误关生产流水线。'),
+        gam.error
+          ? h('div', { className: 'eng-bad-text' }, gam.error)
+          : h('dl', { className: 'eng-kv' },
+            h('dt', null, '图状态'), h('dd', null, statusText + (data.message ? '：' + data.message : '')),
+            h('dt', null, '主题 / 原子'), h('dd', null, (counts.themes || 0) + ' / ' + (counts.atomics || 0)),
+            h('dt', null, '关系边'), h('dd', null, String(counts.edges || 0)),
+            h('dt', null, '记忆写入（gamStore）'), h('dd', null, gamStateText(config.gamStore)),
+            h('dt', null, '巩固流水线（consolidation）'), h('dd', null, gamStateText(config.consolidation)),
+            h('dt', null, '图目录'), h('dd', { className: 'eng-mono' }, data.root || '—'),
+            h('dt', null, '采样时间'), h('dd', null, fmtTime(data.generatedAt))),
+        h('div', { className: 'eng-actions' }, h(Button, { small: true, disabled: gam.loading, onClick: () => gam.reload() }, gam.loading ? '刷新中…' : '刷新状态')))
+    }
+
+    // 首页：记忆图谱计数块（独立请求 /gam，读不到就显示未建图，不阻塞首页）。
+    function GamOverview(props) {
+      props = props || {}
+      const gam = useLoad(useCallback(() => request('/gam'), []))
+      const data = gam.data || {}
+      const counts = data.counts || {}
+      const pending = gam.loading && !gam.data
+      const status = gam.error ? 'error' : pending ? 'loading' : (data.status || 'missing')
+      const hint = status === 'error'
+        ? '记忆图谱读取失败：' + gam.error
+        : status === 'missing'
+          ? '记忆图谱还没建：开启巩固后，内核会把主题与原子写进图。'
+          : status === 'corrupt'
+            ? '图文件损坏：' + (data.message || '请检查 gam/graph/nodes.jsonl')
+            : status === 'empty'
+              ? '图已建，还没有主题或原子节点。'
+              : '主题 → 原子 → 关系边；点「记忆图谱」看结构与边，点「图谱检索」看召回命中的会话记忆。'
+      return h('div', { className: 'eng-card eng-section-card' },
+        h('div', { className: 'eng-section-head' },
+          h('h2', { className: 'eng-section-title' }, '记忆图谱'),
+          h('span', { className: 'eng-muted' }, GAM_STATUS_LABELS[status] || status)),
+        h('div', { className: 'eng-grid' },
+          [['主题', counts.themes, '个'], ['原子', counts.atomics, '个'], ['关系边', counts.edges, '条']].map(([label, value, unit]) =>
+            h('div', { key: label, className: 'eng-card eng-kpi' },
+              h('span', { className: 'eng-kpi-label' }, label),
+              h('span', { className: 'eng-kpi-value' }, String(value === undefined || value === null ? '—' : value), h('span', { className: 'eng-kpi-unit' }, unit))))),
+        h('div', { className: 'eng-actions' },
+          h(Button, { onClick: () => props.onGo && props.onGo('graph') }, '打开记忆图谱'),
+          h(Button, { onClick: () => props.onGo && props.onGo('recall') }, '图谱检索')),
+        h('div', { className: 'eng-muted eng-section-note' }, hint))
+    }
     /**
-     * 首页 = 工作台（0.44 D6）。三块，按「要不要我动手」排序：
-     *   1 待我处理：到期复核 —— 不处理就会烂在库里的东西，排最前
-     *   2 库况：可见经验 / 技能 / 对象 + 7 日调用曲线 + 族分布前 6
-     *   3 快捷动作：记录经验 / 检索召回 / 沉淀技能
-     *
-     * 0.43 之前这里其实是运维面板：8 个区块，「存储结构」卡（manifest 字节、family-flat、
-     * 存储结构整卡已搬到 设置 → 维护；冷档折叠块去掉了（冷档经验页的一个视图）；
-     * 存储结构整卡已搬到 设置 → 维护；冷档折叠块去掉了（冷档本身是经验页的一个视图）；
-     * 「最近经验」与「技能状态」也不再占首页 —— 它们分别是经验页列表与技能页的首屏内容。
+     * 首页 = 工作台（GAM 口径）。三块，按「要不要我动手」排序：
+     *   1 待我处理：到期复核 —— 不处理就会过期的记忆，排最前
+     *   2 库况：记忆原子 / 技能 + 7 日调用曲线
+     *   3 快捷动作：检索召回 / 沉淀技能（记忆由会话自动沉淀，首页不再有手工入口）
      */
     function Overview(props) {
       const due = useLoad(useCallback(() => request('/experiences?due=1&limit=200'), []))
       const settings = useLoad(useCallback(() => request('/settings'), []))
-      const families = useLoad(useCallback(() => request('/families'), []))
-      const objects = useLoad(useCallback(() => request('/objects'), []))
       const autoRecordState = (props.seedSettings && props.seedSettings.config && typeof props.seedSettings.config === 'object')
         ? props.seedSettings.config.autoRecord
         : (settings.data && settings.data.config ? settings.data.config.autoRecord : undefined)
-      useRefreshEvent(useCallback(() => { due.reload(); settings.reload(); families.reload(); objects.reload() }, [due.reload, settings.reload, families.reload, objects.reload]))
+      useRefreshEvent(useCallback(() => { due.reload(); settings.reload() }, [due.reload, settings.reload]))
       const state = props.state || {}
       const totals = state.totals || {}
       const usage = state.usage || {}
       const summary = state.skillSummary || {}
       const byDay = Array.isArray(usage.byDay) ? usage.byDay : []
-      const familyList = families.data && Array.isArray(families.data.families) ? families.data.families : []
-      const familyRows = familyList.slice(0, 6).map((item) => [item.family, Number(item.count) || 0])
-      const familyMax = Math.max(1, ...familyRows.map(([, value]) => value))
       const dueRows = due.data && Array.isArray(due.data.rows) ? due.data.rows : []
-      const objectTotal = objects.data && objects.data.available !== false ? Number(objects.data.total) || 0 : null
       const kpis = [
-        ['可见经验', totals.visible, '条'],
+        ['记忆原子', totals.visible, '条'],
         ['固化技能', totals.skills, '个'],
-        ['对象', objectTotal, '个'],
       ]
       const dueChanged = () => { due.reload(); if (typeof props.onChanged === 'function') props.onChanged() }
       return h('div', { className: 'eng-fill' },
         h('div', { className: 'eng-scroll eng-stack' },
           autoRecordState === false
-            ? h('div', { className: 'eng-muted' }, '自动记录已关闭（手动关的）：回合收尾不会自动落经验；要记去「设置 → 内核参数 → 自动记录回合」打开。')
+            ? h('div', { className: 'eng-muted' }, '自动沉淀已关闭（手动关的）：回合收尾不会自动落记忆；要打开去「设置 → 内核参数」。')
             : null,
+          h(GamOverview, { onGo: props.onGo }),
 
           // ---- 1 待我处理 ----
           h('div', { className: 'eng-section-head' },
@@ -1531,8 +1779,8 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'eng-muted' }, '确认仍有效会刷新复核时间')),
               due.error ? h(Banner, { bad: true }, due.error) : null,
               dueRows.length === 0
-                ? h('div', { className: 'eng-muted' }, due.loading ? '读取中…' : '没有到期待复核的经验')
-                : h(ReviewDuePanel, { rows: dueRows, kind: '经验', loading: due.loading, onChanged: dueChanged }))),
+                ? h('div', { className: 'eng-muted' }, due.loading ? '读取中…' : '没有到期待复核的记忆')
+                : h(ReviewDuePanel, { rows: dueRows, kind: '记忆', loading: due.loading, onChanged: dueChanged }))),
 
           // ---- 2 库况 ----
           h('div', { className: 'eng-section-head' },
@@ -1547,15 +1795,8 @@ window.__ModuleLoader__.load({
                 h('h3', { className: 'eng-section-title' }, '最近 7 天调用'),
                 h('span', { className: 'eng-muted' }, `合计 ${byDay.reduce((sum, point) => sum + (Number(point.count) || 0), 0)} 次`)),
               byDay.length === 0
-                ? h(Empty, null, '暂无调用记录')
-                : h(Sparkline, { points: byDay, label: '最近 7 天调用次数' })),
-            h('div', { className: 'eng-card eng-section-card' },
-              h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '族分布'), h('span', { className: 'eng-muted' }, `共 ${familyList.length} 族`)),
-              familyRows.length === 0 ? h(Empty, null, '还没有族数据') : h('div', { className: 'eng-dist' },
-                familyRows.map(([name, value]) => h('div', { key: name, className: 'eng-dist-row' },
-                  h('span', { className: 'eng-row-intent', title: name }, name),
-                  h('div', { className: 'eng-dist-track' }, h('div', { className: 'eng-dist-fill', style: { width: `${Math.round((value / familyMax) * 100)}%` } })),
-                  h('span', { className: 'eng-mono', style: { textAlign: 'right' } }, String(value))))))),
+                ? h(Empty, null, '暂无调用')
+                : h(Sparkline, { points: byDay, label: '最近 7 天调用次数' }))),
 
           // ---- 3 快捷动作 ----
           h('div', { className: 'eng-card eng-section-card' },
@@ -1563,396 +1804,149 @@ window.__ModuleLoader__.load({
               h('h2', { className: 'eng-section-title' }, '快捷动作'),
               h('span', { className: 'eng-muted' }, `技能固化 ${summary.solid || 0} 个`)),
             h('div', { className: 'eng-actions' },
-              h(Button, { kind: 'primary', onClick: () => props.onGo('record') }, '记录经验'),
-              h(Button, { onClick: () => props.onGo('recall') }, '检索召回'),
+              h(Button, { kind: 'primary', onClick: () => props.onGo('recall') }, '检索召回'),
               h(Button, { onClick: () => props.onGo('skills') }, '沉淀技能')),
-            h('div', { className: 'eng-muted eng-section-note' }, state.notice || `共 ${familyList.length} 个族`))))
+            h('div', { className: 'eng-muted eng-section-note' }, state.notice || '记忆由会话自动沉淀'))))
     }
     /**
-     * 经验页的容器（0.42 D1）：族 / 对象 / 冷档从一级导航降级成这里的视图。
-     *
-     * 容器自身不持有状态，直接把对应页面的根节点返回（三者根节点都是 `.eng-fill`），
-     * 这样 `.eng-content > .eng-fill > .eng-split` 这套高度/滚动契约一字不用改；
-     * 视图切换条由 Console 渲染在 `.eng-content` 里，理由同上。
+     * 记忆层级预览（GAM 口径）：只读地展示 主题 → 原子 两级树，数据源 /gam。
+     * 这里没有任何写入口：记忆由会话自动沉淀，本页只负责看。
+     * 容器保持与 Console 的既有调用约定兼容：多余 props 一律忽略。
      */
     function Experiences(props) {
-      const view = props.view === 'families' || props.view === 'objects' || props.view === 'cold' ? props.view : 'list'
-      if (view === 'families') return h(Families, {
-        onChanged: props.onChanged,
-        // 点族里的一条 → 回列表视图并套上族筛选（原来这里是切 tab，现在只是换视图）。
-        onOpenFamily: (typeId, family) => { if (typeof props.onFamily === 'function') props.onFamily(typeId || '', family || '') },
-      })
-      if (view === 'objects') return h(Objects, {
-        onOpenFamily: (family) => { if (typeof props.onFamily === 'function') props.onFamily('', family || '') },
-      })
-      if (view === 'cold') return h(Cold)
-      return h(ExperienceList, props)
+      return h(ExperienceHierarchy, props)
     }
 
-    /** 列表视图：原经验页主体，逻辑未动。 */
-    function ExperienceList(props) {
-      const seed = props.seedFilters || {}
-      const [searchDraft, setSearchDraft] = useState('')
-      const [family, setFamily] = useState(seed.family || '')
-      const [outcome, setOutcome] = useState('')
-      const [lifecycle, setLifecycle] = useState('')
-      const [source, setSource] = useState('')
-      const [sort, setSort] = useState('recent')
-      const [pageSize, setPageSize] = useState(50)
-      const [page, setPage] = useState(0)
-      const [selected, setSelected] = useState(props.focusId || null)
-      const [sending, setSending] = useState(false)
-      const [notice, setNotice] = useState('')
-      const detailRef = useRef(null)
-      useEffect(() => { if (props.focusId) setSelected(props.focusId) }, [props.focusId])
-      const list = useLoad(useCallback(() => {
-        const params = new URLSearchParams({ limit: String(pageSize), offset: String(page * pageSize), sort })
-      if (family !== '') params.set('family', family)
-        if (outcome !== '') params.set('outcome', outcome)
-        if (lifecycle !== '') params.set('lifecycle', lifecycle)
-        if (source !== '') params.set('source', source)
-        return request(`/experiences?${params.toString()}`)
-      }, [outcome, lifecycle, source, sort, page, pageSize, family]))
-      // 换筛选/排序/页大小时回到第一页，避免停在越界页码。
-      useEffect(() => { setPage(0) }, [outcome, lifecycle, source, sort, pageSize])
-      useRefreshEvent(list.reload)
-      const detail = useLoad(useCallback(() => selected === null ? Promise.resolve(null) : request(`/experience?id=${encodeURIComponent(selected)}`), [selected]))
-      // 窄面板下列表与详情会被压成一列：选中后把详情卡片滚进视野，否则看起来「点了没反应」。
-      useEffect(() => {
-        const node = detailRef.current
-        if (selected === null || node === null || typeof node.scrollIntoView !== 'function') return
-        node.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-      }, [selected, detail.data])
-      const rows = (list.data && (list.data.rows || list.data.candidates)) || []
-      // j/k 在列表里移动选中；输入框/文本域里不拦截。
-      useEffect(() => {
-        if (typeof window === 'undefined') return undefined
-        const handler = (event) => {
-          const tag = event.target && event.target.tagName ? String(event.target.tagName) : ''
-          if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return
-          if (event.key !== 'j' && event.key !== 'k') return
-          if (rows.length === 0) return
-          const currentIndex = rows.findIndex((row) => row.id === selected)
-          const nextIndex = Math.max(0, Math.min(rows.length - 1, (currentIndex < 0 ? 0 : currentIndex + (event.key === 'j' ? 1 : -1))))
-          event.preventDefault()
-          setSelected(rows[nextIndex].id)
-        }
-        window.addEventListener('keydown', handler)
-        return () => window.removeEventListener('keydown', handler)
-      }, [rows, selected])
-      const total = list.data ? Number(list.data.total) || 0 : 0
-      const pages = Math.max(1, Math.ceil(total / pageSize))
-      const storeError = list.data && list.data.storeError
-      const send = async (result) => {
-        if (selected === null || sending) return
-        setSending(true)
-        setNotice('')
-        const detailSnapshot = detail.data
-        const listSnapshot = list.data
-        const target = result === 'helped' ? 1 : result === 'hurt' ? -1 : null
-        const optimisticG = (value) => target === null ? value : Math.round((Number(value) + 0.35 * (target - Number(value))) * 1e4) / 1e4
-        // 乐观更新：先改当前行与列表里的 G/计数，请求回来再用服务端结果覆盖。
-        if (detailSnapshot && detailSnapshot.row) {
-          const row = detailSnapshot.row
-          const feedback = { helped: 0, hurt: 0, neutral: 0, ...(row.feedback || {}) }
-          if (target !== null) feedback[result] = (Number(feedback[result]) || 0) + 1
-          detail.setData({ ...detailSnapshot, row: { ...row, G: optimisticG(row.G), feedback } })
-        }
-        if (listSnapshot && Array.isArray(listSnapshot.rows)) {
-          list.setData({ ...listSnapshot, rows: listSnapshot.rows.map((row) => row.id === selected ? { ...row, G: optimisticG(row.G) } : row) })
-        }
-        try {
-          await request('/feedback', { method: 'POST', body: { id: selected, result } })
-          await Promise.all([list.reload(), detail.reload()])
-          if (typeof props.onChanged === 'function') props.onChanged()
-        } catch (error) {
-          if (detailSnapshot !== undefined) detail.setData(detailSnapshot)
-          if (listSnapshot !== undefined) list.setData(listSnapshot)
-          setNotice(error && error.message ? error.message : String(error))
-        } finally {
-          setSending(false)
-        }
-      }
-      /** 时效复核（0.20 P0）：确认有效 / 标待复核 / 退休 / 恢复；只改时效字段，不动 G。 */
-      const review = async (action, note) => {
-        if (selected === null || sending) return
-        setSending(true)
-        setNotice('')
-        try {
-          const body = { id: selected, action }
-          if (typeof note === 'string' && note !== '') body.note = note
-          await request('/review', { method: 'POST', body })
-          await Promise.all([list.reload(), detail.reload()])
-          if (typeof props.onChanged === 'function') props.onChanged()
-          setNotice(action === 'verify' ? '已确认仍有效（刷新了复核时间）'
-            : action === 'stale' ? '已标为待复核（不会删除，也不会退休）'
-              : action === 'retire' ? '已退休（正文与历史都保留，可恢复）'
-                : '已恢复为有效')
-        } catch (error) {
-          setNotice(error && error.message ? error.message : String(error))
-        } finally {
-          setSending(false)
-        }
-      }
-      const labelCatalog = useLoad(useCallback(() => request('/type', { method: 'POST', body: { action: 'labels' } }), []))
-      // 0.22.0 P2：到期复核清单（`/?due=1` 由 listOf 按 reviewDue / stale 过滤）。
-      const due = useLoad(useCallback(() => request('/experiences?due=1&limit=200'), []))
-      const [dueOpen, setDueOpen] = useState(false)
-      const dueRows = due.data && Array.isArray(due.data.rows) ? due.data.rows : []
-      const dueChanged = () => {
-        due.reload()
-        list.reload()
-        if (selected !== null) detail.reload()
-        if (typeof props.onChanged === 'function') props.onChanged()
-      }
-      const addLabels = async (id, tags, facet) => {
-        const out = await request('/type', { method: 'POST', body: { action: 'label', id, labels: tags, ...(facet === undefined ? {} : { facet }) } })
-        await Promise.all([list.reload(), detail.reload(), labelCatalog.reload()])
-        props.onChanged()
-        return out
-      }
+    /** 层级预览主体：主题=卡片分组头（可折叠），原子=列表行。 */
+    function ExperienceHierarchy(props) {
+      const feed = useLoad(useCallback(() => request('/gam'), []))
+      useRefreshEvent(feed.reload)
+      const tree = useMemo(() => gamHierarchy(feed.data), [feed.data])
+      const [collapsed, setCollapsed] = useState(() => new Set())
+      const toggle = (id) => setCollapsed((previous) => {
+        const next = new Set(previous)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      })
+      const counts = feed.data && feed.data.counts ? feed.data.counts : null
+      const status = feed.data && feed.data.status
+      const emptyBody = h(Empty, null, '记忆由会话自动沉淀')
+      let content = null
+      if (feed.loading && !feed.data) content = h(Skeleton, { rows: 6 })
+      else if (feed.error) content = h(ErrorState, { title: '记忆图谱读取失败', message: feed.error, onRetry: feed.reload })
+      else if (status === 'corrupt') content = h(ErrorState, { title: '记忆图谱读坏', message: (feed.data && feed.data.message) || '图谱日志读坏，等下一次巩固重建后再看', onRetry: feed.reload })
+      else if (status === 'missing') content = h(Empty, null, '记忆图谱还没有构建：', h('div', { className: 'eng-muted', style: { marginTop: 6 } }, '记忆由会话自动沉淀'))
+      else if (status === 'empty' || !tree || tree.groups.length === 0) content = emptyBody
+      else content = h('div', null, tree.groups.map((group) => h(ThemeSection, {
+        key: group.id,
+        group,
+        collapsed: collapsed.has(group.id),
+        onToggle: () => toggle(group.id),
+      })))
       return h('div', { className: 'eng-fill' },
-        list.error ? h(Banner, { bad: true }, list.error) : null,
-        family !== '' ? h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '当前只看族「' + family + '」', h('button', { type: 'button', className: 'eng-subnav-item', style: { marginLeft: 8 }, onClick: () => setFamily('') }, '清除')) : null,
-        storeError ? h(Banner, { bad: true }, `经验数据读取失败：${storeError.message}${storeError.file ? `（${storeError.file}）` : ''}`) : null,
-        notice ? h(Banner, { bad: true }, notice) : null,
+        tree && tree.storeError ? h(Banner, { bad: true }, '记忆图谱读取失败：' + (tree.storeError.message || '') + (tree.storeError.file ? '（' + tree.storeError.file + '）' : '')) : null,
         h('div', { className: 'eng-toolbar' },
-          h('input', { className: 'eng-input', placeholder: '按意图检索（回车跳到检索页）…', value: searchDraft, onChange: (event) => setSearchDraft(event.target.value), onKeyDown: (event) => { if (event.key === 'Enter' && searchDraft.trim() !== '') props.onSearch(searchDraft.trim()) } }),
-          h('select', { className: 'eng-select', value: outcome, onChange: (event) => setOutcome(event.target.value) },
-            h('option', { value: '' }, '全部结果'), Object.keys(OUTCOMES).map((key) => h('option', { key, value: key }, OUTCOMES[key][0]))),
-          h('select', { className: 'eng-select', style: { width: 128 }, value: lifecycle, onChange: (event) => setLifecycle(event.target.value), title: '按生命周期筛选：stale 是待复核，retired/superseded 默认不在列表里' },
-            h('option', { value: '' }, '全部生命周期'),
-            h('option', { value: 'active' }, '有效'),
-            h('option', { value: 'stale' }, '待复核'),
-            h('option', { value: 'retired' }, '已退休'),
-            h('option', { value: 'superseded' }, '已被取代'),
-            h('option', { value: 'all' }, '全部（含历史）')),
-          h('select', { className: 'eng-select', style: { width: 106 }, value: source, onChange: (event) => setSource(event.target.value), title: '按来源筛选：自动＝回合收尾钩子记的；手动＝exp_record / 控制台记的' },
-            h('option', { value: '' }, '全部来源'),
-            h('option', { value: 'auto' }, '自动记录'),
-            h('option', { value: 'manual' }, '手动记录')),
-          h('select', { className: 'eng-select', style: { width: 120 }, value: sort, onChange: (event) => setSort(event.target.value) },
-            h('option', { value: 'recent' }, '最近'),
-            h('option', { value: 'g' }, 'G'),
-            h('option', { value: 'hits' }, '用过次数')),
-          h('span', { className: 'eng-muted' }, `${total} 条`),
-          h(Button, { small: true, disabled: searchDraft.trim() === '', onClick: () => props.onSearch(searchDraft.trim()) }, '检索'),
-          h(Button, { small: true, disabled: list.loading, onClick: list.reload }, list.loading ? '刷新中…' : '刷新'),
-          h(Button, { small: true, onClick: () => setDueOpen((open) => !open) }, `到期复核 ${dueRows.length}`)),
-        dueOpen ? h('div', { className: 'eng-card', style: { padding: 12, marginBottom: 10 } },
-          h('div', { className: 'eng-section-head' },
-            h('h3', { className: 'eng-section-title' }, `到期复核（${dueRows.length}）`),
-            h('span', { className: 'eng-muted' }, '确认仍有效会刷新复核时间；标待复核不删除、不退休。')),
-          due.error ? h(Banner, { bad: true }, due.error) : null,
-          h(ReviewDuePanel, { rows: dueRows, kind: '经验', loading: due.loading, onChanged: dueChanged })) : null,
-        h('div', { className: 'eng-split', 'data-open': selected === null ? 'false' : 'true' },
-          h('div', { className: 'eng-card' },
-            rows.length === 0
-              ? (list.loading ? h(Skeleton, { rows: 6 }) : list.error ? h(ErrorState, { message: list.error, onRetry: list.reload }) : h(Empty, null, '没有符合条件的经验'))
-              : h('div', { className: 'eng-list' }, rows.map((row) => {
-              const [label, tone] = outcomeOf(row.outcome)
-              return h('button', { key: row.id, type: 'button', className: 'eng-row eng-row-button', 'data-on': selected === row.id ? 'true' : 'false', onClick: () => setSelected(row.id) },
-                h(Badge, { tone }, label),
-                h(LifecycleBadge, { state: lifecycleStateOf(row) }),
-                h(VolatilityBadge, { volatility: row.volatility }),
-                h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${sourceOf(row).label} · ${row.family || '未分族'} · ${row.action || '—'}`)),
-                h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`),
-                h('span', { className: 'eng-muted' }, fmtTime(row.lastSeenAt || row.ts)))
-            })),
-            h('div', { className: 'eng-pager' },
-              h('span', { className: 'eng-muted' }, `共 ${total} 条 · 第 ${page + 1}/${pages} 页`),
-              h('select', { className: 'eng-select', style: { width: 96 }, value: String(pageSize), onChange: (event) => setPageSize(Number(event.target.value)) },
-                [50, 100, 200].map((size) => h('option', { key: size, value: String(size) }, `${size} 条/页`))),
-              h(Button, { small: true, disabled: page <= 0, onClick: () => setPage(page - 1) }, '上一页'),
-              h(Button, { small: true, disabled: page + 1 >= pages, onClick: () => setPage(page + 1) }, '下一页'))),
-          h('div', { className: 'eng-card eng-detail-card', ref: detailRef },
-            h(DetailPane, { key: selected === null ? 'empty' : selected, selected, detail, send, busy: sending, labelOptions: (labelCatalog.data && labelCatalog.data.labels) || [], onAddLabels: addLabels, onReview: review, onClose: () => setSelected(null) }))))
+          h('span', { className: 'eng-muted' }, counts ? `主题 ${counts.themes} · 原子 ${counts.atomics} · 关系边 ${counts.edges}` : '只读预览'),
+          h('span', { className: 'eng-muted', style: { marginLeft: 'auto' } }, '只读 · 记忆由会话自动沉淀'),
+          h(Button, { small: true, disabled: feed.loading, onClick: feed.reload }, feed.loading ? '刷新中…' : '刷新')),
+        h('div', { className: 'eng-scroll' }, content))
+    }
+
+    /** 单个主题卡片：分组头（点按折叠/展开）+ 原子行列表。 */
+    function ThemeSection(props) {
+      const { group, collapsed, onToggle } = props
+      const theme = group.theme
+      const title = theme ? (theme.title || theme.statement || theme.nodeId) : '未归类'
+      return h('div', { className: 'eng-card', style: { marginBottom: 10 } },
+        h('button', {
+          type: 'button',
+          className: 'eng-row eng-row-button',
+          'aria-expanded': collapsed ? 'false' : 'true',
+          onClick: onToggle,
+        },
+          h('span', { className: 'eng-mono', style: { width: 16, textAlign: 'center', flexShrink: 0 } }, collapsed ? '▸' : '▾'),
+          h('div', { className: 'eng-row-main' },
+            h('div', { className: 'eng-row-intent' }, shortText(title, 48)),
+            theme && theme.statement && theme.statement !== theme.title ? h('div', { className: 'eng-row-sub' }, shortText(theme.statement, 90)) : null),
+          theme && theme.pinned ? h(Badge, { tone: 'warn' }, '置顶') : null,
+          theme && ageDays(theme.updatedAt) < 14 ? h(Badge, { tone: 'ok' }, '近期') : null,
+          h(Badge, { tone: 'muted' }, String(group.items.length)),
+          h('span', { className: 'eng-muted' }, theme ? fmtTime(theme.updatedAt) : '')),
+        collapsed ? null : (group.items.length === 0
+          ? h('div', { className: 'eng-row', style: { paddingLeft: 24 } }, h('span', { className: 'eng-muted' }, '这个主题下还没有原子'))
+          : h('div', { className: 'eng-list' }, group.items.map((atomic) => h(AtomicRow, { key: atomic.nodeId, atomic })))))
+    }
+
+    /** 原子行：标题 + 原话节选 + 更新时间 + 置顶/近期徽标。只读，不可选中。 */
+    function AtomicRow(props) {
+      const atomic = props.atomic
+      const attrs = atomic.attributes || {}
+      const title = atomic.title || atomic.statement || atomic.nodeId
+      const badges = [
+        atomic.pinned ? h(Badge, { key: 'pin', tone: 'warn' }, '置顶') : null,
+        ageDays(atomic.updatedAt) < 14 ? h(Badge, { key: 'recent', tone: 'ok' }, '近期') : null,
+      ].filter((node) => node !== null)
+      return h('div', { className: 'eng-row', style: { paddingLeft: 24 } },
+        h('div', { className: 'eng-row-main' },
+          h('div', { className: 'eng-row-intent' }, shortText(title, 60)),
+          atomic.statement && atomic.statement !== title ? h('div', { className: 'eng-row-sub' }, shortText(atomic.statement, 110)) : null,
+          attrs.sessionId ? h('div', { className: 'eng-row-sub' }, h('span', { className: 'eng-mono' }, String(attrs.sessionId).slice(0, 8))) : null),
+        badges,
+        h('span', { className: 'eng-muted' }, fmtTime(atomic.updatedAt)))
     }
 
     /**
-     * 右侧详情面板。单独抽成组件：既让「选中 → 详情」有可渲染的单元测试，
-     * 也避免再出现「内联立即执行函数漏了调用、React 收到函数子节点渲染空白」那类事故。
+     * /gam 投影成 主题 → 原子 两级树。口径与关系星图（70-graph）一致：
+     * 主题归属看 edges 里 role='theme' 且已解析的 node→node 边；
+     * 挂不进任何主题的原子落「未归类」。这里内联同口径的小工具，不引星图内部函数。
      */
-    function DetailPane(props) {
-      const { selected, detail, send, onClose, busy } = props
-      const [labelPick, setLabelPick] = useState('')
-      const [newLabel, setNewLabel] = useState('')
-      const [newLabelFacet, setNewLabelFacet] = useState('topic')
-      const [labelBusy, setLabelBusy] = useState(false)
-      const [labelMessage, setLabelMessage] = useState('')
-      const [pane, setPane] = useState('overview')
-      useEffect(() => { setLabelPick(''); setNewLabel(''); setLabelBusy(false); setLabelMessage(''); setPane('overview') }, [selected])
-      if (selected === null) return h(Empty, null, '选一条经验看详情')
-      if (detail && detail.error) return h(ErrorState, { title: '读取详情失败', message: detail.error, onRetry: detail.reload })
-      const data = detail ? detail.data : null
-      if (data === null || data === undefined || !data.row) return h(Empty, null, '读取中…')
-      const row = data.row
-      const [label, tone] = outcomeOf(row.outcome)
-      const life = row.lifecycle || {}
-      const lifeBits = [
-        life.supersededBy ? `被取代（${life.supersededBy}）` : '',
-        life.retiredAt ? `退休 ${fmtTime(life.retiredAt)}` : '',
-        life.deletedAt ? `删除 ${fmtTime(life.deletedAt)}` : '',
-      ].filter((item) => item !== '')
-      const reviewState = lifecycleStateOf(row)
-      const events = Array.isArray(data.history) ? data.history : []
-      const feedbackLog = Array.isArray(data.feedbackLog) ? data.feedbackLog : []
-      // 标签按面分组（计划书 §10.2）：面的真相来自 /type labels（tagCatalog 带 facet），未登记的落「其他」。
-      const labelCatalogOf = Array.isArray(props.labelOptions) ? props.labelOptions : []
-      const facetOfRowTag = (name) => {
-        const hit = labelCatalogOf.find((item) => item.name === name)
-        return hit && TAG_FACET_ORDER.includes(hit.facet) ? hit.facet : 'other'
+    function gamHierarchy(raw) {
+      if (!raw || raw.status !== 'ok') return null
+      const themes = Array.isArray(raw.themes) ? raw.themes : []
+      const atomics = Array.isArray(raw.atomics) ? raw.atomics : []
+      const edges = Array.isArray(raw.edges) ? raw.edges : []
+      const parentOf = new Map()
+      for (const edge of edges) {
+        if (edge.role !== 'theme' || !edge.resolved) continue
+        if (edge.from && edge.to && edge.to.kind === 'node') parentOf.set(edge.to.id, edge.from)
       }
-      const rowTags = Array.isArray(row.context) ? row.context : []
-      const rowTagGroups = TAG_FACET_ORDER
-        .map((facet) => [facet, rowTags.filter((name) => facetOfRowTag(name) === facet)])
-        .filter(([, names]) => names.length > 0)
-      // 0.38：动作由族承担——有族就不再报「缺动作」；无族时才按老口径查动作面。
-      const rowFamily = String(row.family || '').trim()
-      const hasFamily = rowFamily !== '' && rowFamily !== '未分族'
-      const rowMissing = hasFamily || rowTags.length === 0 ? [] : ['action'].filter((facet) => !rowTags.some((name) => facetOfRowTag(name) === facet))
-      const copyJson = () => {
-        try {
-          if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(data, null, 2))
-          toast('已复制 JSON')
-        } catch { /* 剪贴板不可用就算了 */ }
+      const children = new Map(themes.map((theme) => [theme.nodeId, []]))
+      const unassigned = []
+      for (const atomic of atomics) {
+        const parent = parentOf.get(atomic.nodeId)
+        if (parent && children.has(parent)) children.get(parent).push(atomic)
+        else unassigned.push(atomic)
       }
-      const copyText = (text, label) => {
-        try {
-          if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(String(text))
-          toast(`已复制${label || ''}`)
-        } catch { /* 剪贴板不可用就算了 */ }
-      }
-      const stepRewards = stepRewardsOf(row)
-      const stepWeakest = stepRewards.length > 0 ? Math.min(...stepRewards) : null
-      const artifacts = Array.isArray(row.artifacts) ? row.artifacts : []
-      // 0.43 D3：原来这套 .eng-tabs 是手写的 tablist，现在与经验页视图条、
-      // 设置二级、关系图筛选共用同一个 Segmented（size='tab' 保留下划线密度）。
-      const tabs = [['overview', '概览'], ['history', `历史 ${events.length}`], ['feedback', `反馈 ${feedbackLog.length}`], ['raw', '原始']]
-      const tabItems = tabs.map(([key, label]) => ({ key, label }))
-      const body = pane === 'history'
-        ? (events.length === 0 ? h(Empty, null, '没有历史事件') : h('div', { className: 'eng-timeline' }, events.slice(-20).reverse().map((event, index) => h('div', { key: index, className: 'eng-timeline-item' },
-          h('span', { className: 'eng-mono' }, fmtTime(event && event.at)),
-          h('span', { className: 'eng-strong' }, (event && event.type) || '事件'),
-          h('span', { className: 'eng-muted' }, [event && event.result, event && event.reason, event && event.by].filter(Boolean).join(' · ') || '—')))))
-        : pane === 'feedback'
-          ? (feedbackLog.length === 0 ? h(Empty, null, '没有反馈记录') : h('div', { className: 'eng-timeline' }, feedbackLog.slice(-20).reverse().map((event, index) => h('div', { key: index, className: 'eng-timeline-item' },
-            h('span', { className: 'eng-mono' }, fmtTime(event && event.at)),
-            h(Badge, { tone: event && event.result === 'helped' ? 'ok' : event && event.result === 'hurt' ? 'bad' : 'muted' }, (event && event.result) || '反馈'),
-            h('span', { className: 'eng-muted' }, row.feedback ? `累计 有帮助 ${row.feedback.helped || 0} / 没帮上 ${row.feedback.hurt || 0}` : '—')))))
-          : pane === 'raw'
-            ? h('div', null,
-              h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h(Button, { small: true, onClick: copyJson }, '复制 JSON')),
-              h('pre', { className: 'eng-pre eng-pre-json' }, JSON.stringify(data, null, 2)))
-            : h('div', null,
-              typeof props.onAddLabels === 'function' ? h('div', { className: 'eng-actions', style: { marginBottom: 12, flexWrap: 'wrap' } },
-                h('span', { className: 'eng-label' }, '标签'),
-                h('select', { className: 'eng-select', style: { width: 170 }, value: labelPick, onChange: (event) => setLabelPick(event.target.value) },
-                  h('option', { value: '' }, '选择已有标签…'),
-                  TAG_FACET_ORDER.map((facet) => {
-                    const options = (Array.isArray(props.labelOptions) ? props.labelOptions : []).filter((item) => (item.facet === null || item.facet === undefined ? 'other' : item.facet) === facet && !(Array.isArray(row.context) && row.context.includes(item.name)))
-                    if (options.length === 0) return null
-                    return h('optgroup', { key: facet, label: TAG_FACET_LABELS[facet] }, options.map((item) => h('option', { key: item.name, value: item.name }, `${item.name}${item.count > 0 ? ` (${item.count})` : ' · 种子'}`)))
-                  })),
-                h('input', { className: 'eng-input', style: { width: 140 }, placeholder: '新建标签…', value: newLabel, onChange: (event) => setNewLabel(event.target.value) }),
-                h('select', { className: 'eng-select', style: { width: 132 }, value: newLabelFacet, onChange: (event) => setNewLabelFacet(event.target.value), title: '新标签必须指定面（计划书 §5.2）' },
-                  TAG_FACET_ORDER.filter((facet) => facet !== 'other').map((facet) => h('option', { key: facet, value: facet }, TAG_FACET_LABELS[facet]))),
-                h(Button, { small: true, disabled: labelBusy || (labelPick === '' && newLabel.trim() === ''), onClick: async () => {
-                  const created = newLabel.split(/[,，]/).map((item) => item.trim()).filter(Boolean)
-                  const tags = [...(labelPick === '' ? [] : [labelPick]), ...created]
-                  setLabelBusy(true)
-                  setLabelMessage('')
-                  try {
-                    const out = await props.onAddLabels(row.id, tags, created.length > 0 ? newLabelFacet : undefined)
-                    setLabelMessage(out && out.tagWarning ? `标签已添加；${out.tagWarning}` : '标签已添加')
-                    setLabelPick('')
-                    setNewLabel('')
-                  } catch (error) { setLabelMessage(error && error.message ? error.message : '添加失败') } finally { setLabelBusy(false) }
-                } }, labelBusy ? '添加中…' : '添加标签'),
-                labelMessage ? h('span', { className: 'eng-muted' }, labelMessage) : null) : null,
-              h('dl', { className: 'eng-kv' },
-                h('dt', null, '做法'), h('dd', null, row.action || '—'),
-                h('dt', null, '来源'), h('dd', null, h('span', { className: 'eng-src-line' }, h(SourceBadge, { row }),
-                  row.sessionId ? h('span', { className: 'eng-mono' }, `${String(row.sessionId).slice(0, 8)}${row.turn === null || row.turn === undefined ? '' : ` · 第 ${row.turn} 轮`}`) : h('span', { className: 'eng-muted' }, '未绑定会话'),
-                  row.sessionId ? h(Button, { small: true, onClick: () => copyText(row.sessionId, '会话 id') }, '复制会话') : null)),
-                h('dt', null, 'G 来源'), h('dd', null, row.GSource === 'feedback' ? '含反馈修正（helped/hurt 改过 G）' : '由结果判定'),
-                artifacts.length > 0 ? h('dt', null, '产物') : null,
-                artifacts.length > 0 ? h('dd', { className: 'eng-path-list' }, artifacts.map((file) => h('div', { key: file, className: 'eng-path-row' },
-                  h('span', { className: 'eng-mono', style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: String(file) }, String(file)),
-                  h(Button, { small: true, onClick: () => copyText(file, '路径') }, '复制')))) : null,
-                stepRewards.length > 0 ? h('dt', null, '分步回报') : null,
-                stepRewards.length > 0 ? h('dd', null,
-                  h('div', { className: 'eng-step-rewards' }, stepRewards.map((value, index) => h('span', {
-                    key: index,
-                    className: `eng-step-cell${value === stepWeakest ? ' eng-step-weak' : ''}`,
-                    title: value === stepWeakest ? '最弱一步：整条 G 取 min(reward, …stepRewards)' : `第 ${index + 1} 步`,
-                  }, fmtNumber(value))))) : null,
-                h('dt', null, '任务'), h('dd', null, row.kind === 'step' ? `步骤 ${row.stepIndex || '?'} / ${row.stepTotal || '?'}` : (row.kind || '整条')),
-                Array.isArray(row.dimensions) && row.dimensions.length > 0 ? h('dt', null, '维度') : null,
-                Array.isArray(row.dimensions) && row.dimensions.length > 0 ? h('dd', null, row.dimensions.join('、')) : null,
-                row.expectedG === null || row.expectedG === undefined ? null : h('dt', null, '预期 G'),
-                row.expectedG === null || row.expectedG === undefined ? null : h('dd', null, `${fmtNumber(row.expectedG)}（误差 ${fmtNumber((Number(row.G) || 0) - Number(row.expectedG))}）`),
-                h('dt', null, '反馈'), h('dd', null, row.feedback ? `有帮助 ${row.feedback.helped || 0} / 没帮上 ${row.feedback.hurt || 0}` : '无'),
-                row.retrievals > 0 ? h('dt', null, '主动提取') : null,
-                row.retrievals > 0 ? h('dd', null, `${row.retrievals} 次`) : null,
-                h('dt', null, '时效'), h('dd', null, [
-                  h(LifecycleBadge, { key: 'lifecycle', state: lifecycleStateOf(row) }),
-                  h('span', { key: 'volatility' }, `${VOLATILITY_LABELS[row.volatility] || row.volatility || '半稳定'}${row.freshness === undefined ? '' : ` · 新鲜度 ${fmtNumber(row.freshness)}`}`),
-                ]),
-                row.lastVerifiedAt ? h('dt', null, '最后验证') : null,
-                row.lastVerifiedAt ? h('dd', { className: 'eng-mono' }, fmtTime(row.lastVerifiedAt)) : null,
-                row.reviewAfter ? h('dt', null, '建议复核') : null,
-                row.reviewAfter ? h('dd', { className: 'eng-mono' }, `${fmtTime(row.reviewAfter)}${row.reviewDue ? '（已到期）' : ''}`) : null,
-                row.appliesTo ? h('dt', null, '适用范围') : null,
-                row.appliesTo ? h('dd', null, [].concat(
-                  Array.isArray(row.appliesTo.models) && row.appliesTo.models.length > 0 ? [`模型：${row.appliesTo.models.join('、')}`] : [],
-                  Array.isArray(row.appliesTo.tools) && row.appliesTo.tools.length > 0 ? [`工具：${row.appliesTo.tools.join('、')}`] : [],
-                  row.appliesTo.environment ? [`环境：${row.appliesTo.environment}`] : [],
-                ).join(' · ')) : null,
-                row.reviewNote ? h('dt', null, '复核记录') : null,
-                row.reviewNote ? h('dd', null, row.reviewNote) : null,
-                h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, row.id)),
-              row.note ? h('div', { className: 'eng-note' }, h('div', { className: 'eng-label' }, '备注'), h('div', { className: 'eng-pre' }, row.note)) : null)
-      return h('div', { className: 'eng-detail' },
-        h('div', { className: 'eng-actions' }, h(Badge, { tone }, label), h(SourceBadge, { row }), h('span', { className: 'eng-mono', title: GLOSSARY.G }, `G ${fmtNumber(row.G)}`)),
-        h('h3', { className: 'eng-detail-title' }, row.intent || '（无意图）'),
-        // 分类与标签置顶（2026-11-17 反馈：详情里翻不到当前经验的标签和分类）。
-        h('div', { className: 'eng-card', style: { padding: 10, marginBottom: 10 } },
-          h('div', { className: 'eng-actions', style: { marginBottom: 6, flexWrap: 'wrap' } },
-            h('span', { className: 'eng-label' }, '族'),
-            h(Badge, { tone: 'muted' }, row.family || '未分族')),
-          h('div', { className: 'eng-actions', style: { flexWrap: 'wrap' } },
-            h('span', { className: 'eng-label' }, '标签'),
-            rowTagGroups.length === 0
-              ? h('span', { className: 'eng-muted' }, '无')
-              : rowTagGroups.map(([facet, names]) => h('span', { key: facet, className: 'eng-tag-inline-group' },
-                h('span', { className: 'eng-muted' }, `${TAG_FACET_LABELS[facet]}：`), names.join('、')))),
-          rowMissing.length > 0
-            ? h('div', { className: 'eng-tag-hint' }, `缺${rowMissing.map((facet) => TAG_FACET_LABELS[facet]).join('、')}：${rowMissing.map((facet) => TAG_FACET_HINTS[facet]).join('；')}`)
-            : null),
-        lifeBits.length > 0 ? h('div', { className: 'eng-muted eng-warn-text' }, lifeBits.join(' · ')) : null,
-        h(Segmented, { items: tabItems, value: pane, onChange: setPane, size: 'tab', semantic: 'tabs', ariaLabel: '详情分区' }),
-        h('div', { className: 'eng-tab-body' }, body),
-        h('div', { className: 'eng-actions eng-detail-actions' },
-          h(Button, { small: true, disabled: busy, onClick: () => send('helped') }, '有帮助'),
-          h(Button, { small: true, disabled: busy, onClick: () => send('hurt') }, '没帮上'),
-          h(Button, { small: true, disabled: busy, onClick: () => send('neutral') }, '中性'),
-          typeof props.onReview === 'function' && (reviewState === 'active' || reviewState === 'stale' || reviewState === 'retired') ? (
-            h('span', { style: { display: 'inline-flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' } },
-              reviewState !== 'retired' ? h(Button, { small: true, disabled: busy, onClick: () => props.onReview('verify') }, '确认仍有效') : null,
-              reviewState === 'active' ? h(Button, { small: true, disabled: busy, onClick: () => props.onReview('stale') }, '标待复核') : null,
-              reviewState !== 'retired' ? h(Button, { small: true, disabled: busy, onClick: () => props.onReview('retire') }, '退休') : null,
-              reviewState !== 'active' ? h(Button, { small: true, disabled: busy, onClick: () => props.onReview('revive', '控制台恢复使用') }, '恢复') : null)
-          ) : null,
-          h(Button, { small: true, onClick: onClose }, '收起')))
+      const groups = themes.map((theme) => ({ id: theme.nodeId, theme, items: children.get(theme.nodeId) || [] }))
+      if (unassigned.length > 0) groups.push({ id: '__unassigned__', theme: null, items: unassigned })
+      return { groups, storeError: raw.storeError || null }
     }
 
+    // 与关系星图同口径的文本/时间小工具：解析不了的时间记为远古，超长文本截断加省略号。
+    function ageDays(stamp) {
+      const ms = Date.parse(String(stamp || ''))
+      return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 86400000) : 9999
+    }
+
+    function shortText(value, max) {
+      const text = String(value || '')
+      return text.length > max ? text.slice(0, max - 1) + '…' : text
+    }
+
+    /**
+     * 详情面板随层级预览一并退场：层级预览是纯只读，没有行内写操作面板。
+     * 保留空壳只为兼容 95-entry 的对外导出名；真正展示由记忆层级预览承担。
+     */
+    function DetailPane() {
+      return null
+    }
     function Recall(props) {
       const [intent, setIntent] = useState((props && props.seed) || '')
       const [context, setContext] = useState('')
       const [cluster, setCluster] = useState('')
       const [flags, setFlags] = useState({ all: false, cold: false, detail: false, mark: false, shadow: false })
-      // seedResult 只给渲染测试用：召回结果由 useState 持有，不给入口就测不到影子/生命周期回执。
+      // seedResult 只给渲染测试用：召回候选由 useState 持有，不给入口就测不到影子/生命周期回执。
       const [result, setResult] = useState(props && props.seedResult ? props.seedResult : null)
       const [error, setError] = useState('')
       const [busy, setBusy] = useState(false)
@@ -1975,15 +1969,10 @@ window.__ModuleLoader__.load({
           setBusy(false)
         }
       }
-      const feedback = async (id, value) => {
-        try {
-          await request('/feedback', { method: 'POST', body: { id, result: value } })
-          await run()
-        } catch (caught) {
-          setError(caught.message || String(caught))
-        }
-      }
+
       const candidates = result ? (result.candidates || result.rows || []) : []
+      const memories = result && Array.isArray(result.memories) ? result.memories : []
+      const graphCandidates = candidates.filter((item) => item && item.graph)
       const recent = result && Array.isArray(result.recent) ? result.recent : []
       const route = result && result.route !== null && typeof result.route === 'object' ? result.route : null
       const engineShape = candidates.some((item) => Array.isArray(item.evidence))
@@ -1994,10 +1983,10 @@ window.__ModuleLoader__.load({
           if (result.skill) lines.push(`## 技能：${result.skill.name}\n${result.skill.body}`)
           for (const candidate of candidates) {
             lines.push(`## ${candidate.action || '（无做法）'}（Â ${fmtNumber(candidate.advantage)}，support ${candidate.support || 0}）`)
-            for (const evidence of candidate.evidence || []) lines.push(`- [${evidence.outcome}] G ${fmtNumber(evidence.G)} · ${evidence.intent || ''}${evidence.note ? ` — ${evidence.note}` : ''}`)
+            for (const evidence of candidate.evidence || []) lines.push(`- ${evidence.intent || ''}${evidence.note ? ` — ${evidence.note}` : ''}`)
           }
           if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(lines.join('\n'))
-          toast('已复制检索结果')
+          toast('已复制检索内容')
         } catch { /* 剪贴板不可用就算了 */ }
       }
       const policy = useLoad(useCallback(() => request('/retrieval-policy'), []))
@@ -2020,9 +2009,9 @@ window.__ModuleLoader__.load({
               h('textarea', { className: 'eng-textarea', placeholder: '例如：把课件导出成 PDF，字体要嵌进去', value: intent, onChange: (event) => setIntent(event.target.value), onKeyDown: (event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) run() } })),
             h(Field, { label: '标签（逗号分隔，可选）' }, h('input', { className: 'eng-input', placeholder: '插件, 主题, 性能', value: context, onChange: (event) => setContext(event.target.value) }))),
           h('details', { style: { marginTop: 8 } },
-            h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, '高级（全库 / 冷档 / 簇 / 明细 / 标记）'),
+            h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, '高级（全库 / 簇 / 明细 / 标记）'),
             h('div', { className: 'eng-actions', style: { marginTop: 8 } },
-              [['all', '全库检索（忽略路由）'], ['cold', '只查冷档'], ['detail', '返回明细（不瘦身）'], ['mark', '记为主动提取'], ['shadow', '标签影子对照（只算不改）']].map(([key, label]) =>
+              [['all', '全库检索（忽略路由）'], ['detail', '返回明细（不瘦身）'], ['mark', '记为主动提取'], ['shadow', '标签影子对照（只算不改）']].map(([key, label]) =>
                 h('label', { key, className: 'eng-actions', style: { fontWeight: 400 } },
                   h('input', { type: 'checkbox', checked: flags[key] === true, onChange: () => toggle(key) }),
                   h('span', { className: 'eng-muted' }, label))),
@@ -2033,14 +2022,31 @@ window.__ModuleLoader__.load({
         h('div', { className: 'eng-scroll' },
           result === null ? h(Empty, null, '输入意图后点「检索」，候选会出现在这里') : h('div', null,
           h('div', { className: 'eng-actions', style: { marginBottom: 12 } },
-            h(Badge, { tone: result.mode === 'skill' || result.mode === 'skill-trial' ? 'brand' : result.mode === 'advantage' ? 'ok' : 'muted' }, `mode=${result.mode}`),
+            h(Badge, { tone: result.mode === 'skill' || result.mode === 'skill-trial' ? 'brand' : result.mode === 'graph' || result.mode === 'graph-memory' ? 'ok' : result.mode === 'advantage' ? 'ok' : 'muted' }, `mode=${result.mode === 'graph-memory' ? '记忆图谱 · 会话' : result.mode === 'graph' ? '记忆图谱 · 原子' : result.mode}`),
+            result.rankMode ? h(Badge, { tone: 'muted' }, `rank=${result.rankMode}`) : null,
             h('span', { className: 'eng-muted' }, `候选 ${candidates.length} 组`),
-            result.cold ? h(Badge, { tone: 'warn' }, '冷档查询') : null,
+
             result.weak ? h(Badge, { tone: 'warn' }, `相关度低${result.topSimilarity === undefined ? '' : ` ${fmtNumber(result.topSimilarity)}`}`) : null,
             route ? h(Badge, { tone: route.fallback ? 'muted' : 'ok' }, route.fallback ? '回退全库' : `簇 ${route.name} · ${fmtNumber(route.score)}`) : null,
             result.pendingSkills ? h(Badge, { tone: 'warn' }, `待补提交 ${result.pendingSkills}`) : null,
-            h(Button, { small: true, onClick: copyResult }, '复制结果')),
+            h(Button, { small: true, onClick: copyResult }, '复制检索')),
           result.brief ? h(Banner, null, result.brief) : null,
+          memories.length > 0 ? h('details', { className: 'eng-card', style: { padding: 16, marginBottom: 12 }, open: true },
+            h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, `会话记忆（${memories.length}）· 来自记忆图谱节点`),
+            h('div', { className: 'eng-stack', style: { marginTop: 10 } }, memories.slice(0, 8).map((memory, index) => h('div', { key: memory.nodeId || index, className: 'eng-card', style: { padding: 12 } },
+              h('div', { className: 'eng-actions' },
+                h(Badge, { tone: 'brand' }, memory.granularity === 'theme' ? '主题' : '原子'),
+                memory.kind ? h(Badge, { tone: 'muted' }, memory.kind) : null,
+                h('span', { className: 'eng-mono' }, `score ${fmtNumber(memory.score)}`),
+                memory.raw_unavailable ? h(Badge, { tone: 'warn' }, '原文不可用') : null),
+              h('div', { className: 'eng-gam-text' }, memory.summary || memory.excerpt || '—'),
+              memory.excerpt && memory.summary && memory.excerpt !== memory.summary
+                ? h('details', null, h('summary', { className: 'eng-muted', style: { cursor: 'pointer' } }, '原文节选'), h('div', { className: 'eng-gam-text' }, memory.excerpt))
+                : null,
+              h('div', { className: 'eng-gam-meta' }, [memory.sessionId ? `会话 ${memory.sessionId}` : '', memory.pageId ? `页 ${memory.pageId}` : '', memory.createdAt ? fmtTime(memory.createdAt) : ''].filter(Boolean).join(' · ') || memory.nodeId || ''))))) : null,
+          graphCandidates.length > 0 ? h('div', { className: 'eng-gam-chips', style: { marginBottom: 10 } },
+            h('span', { className: 'eng-muted' }, '图谱候选：'),
+            graphCandidates.slice(0, 8).map((item, index) => h(Badge, { key: item.id || index, tone: 'ok' }, `${item.graph.granularity || 'node'} · ${fmtNumber(item.graph.score)}`))) : null,
           // 0.21.2 P1：生命周期回执与适用性说明（后端早已透传，界面以前全丢掉）。
           typeof result.lifecycleNote === 'string' && result.lifecycleNote !== '' ? h(Banner, null, result.lifecycleNote) : null,
           typeof result.applicabilityNote === 'string' && result.applicabilityNote !== '' ? h(Banner, null, result.applicabilityNote) : null,
@@ -2083,15 +2089,10 @@ window.__ModuleLoader__.load({
           recent.length > 0 ? h('div', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
             h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h('strong', null, '最近做过'), h('span', { className: 'eng-muted' }, '同一会话的最近两条')),
             h('div', { className: 'eng-stack' }, recent.map((row) => {
-              const [label, tone] = outcomeOf(row.outcome)
-              return h('div', { key: row.id, className: 'eng-row', style: { gridTemplateColumns: '60px 64px minmax(0,1fr)', cursor: 'default' } },
-                h(Badge, { tone }, label),
-                h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`),
+              return h('div', { key: row.id, className: 'eng-row', style: { gridTemplateColumns: 'minmax(0,1fr)', cursor: 'default' } },
                 h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${row.action || '—'} · sim ${fmtNumber(row.similarity)}`)))
             }))) : null,
-          typeof result.induction === 'string' && result.induction !== '' ? h('details', { className: 'eng-card', style: { padding: 16, marginBottom: 12 } },
-            h('summary', { className: 'eng-label', style: { cursor: 'pointer' } }, '归纳提示（原料，不是结论）'),
-            h('pre', { className: 'eng-pre', style: { marginTop: 8 } }, result.induction)) : null,
+
           candidates.length === 0 ? h(Empty, null, result.note || '没有相近候选') : h('div', { className: 'eng-stack' }, candidates.map((item, index) => engineShape
             ? h('div', { key: item.action || index, className: 'eng-card', style: { padding: 14 } },
                 h('div', { className: 'eng-actions', style: { marginBottom: 8 } },
@@ -2101,150 +2102,22 @@ window.__ModuleLoader__.load({
                   item.family ? h('span', { className: 'eng-muted' }, item.family) : null,
                   item.applicability === 'mismatch' ? h(Badge, { tone: 'bad' }, '环境不匹配') : item.applicability === 'partial' ? h(Badge, { tone: 'warn' }, '部分匹配') : null),
                 h('div', { className: 'eng-stack' }, (item.evidence || []).map((evidence) => {
-                  const [label, tone] = outcomeOf(evidence.outcome)
-                  return h('div', { key: evidence.id, className: 'eng-row', style: { gridTemplateColumns: '60px 64px minmax(0,1fr) auto', cursor: 'default' } },
-                    h(Badge, { tone }, label),
-                    h('span', { className: 'eng-mono' }, `G ${fmtNumber(evidence.G)}`),
+                  return h('div', { key: evidence.id, className: 'eng-row', style: { gridTemplateColumns: 'minmax(0,1fr)', cursor: 'default' } },
                     h('div', { className: 'eng-row-main' },
                       h('div', { className: 'eng-row-sub' }, `${evidence.id} · sim ${fmtNumber(evidence.similarity)}`),
                       evidence.intent ? h('div', { className: 'eng-row-sub' }, evidence.intent) : null,
                       evidence.note ? h('div', { className: 'eng-row-sub' }, evidence.note) : null,
                       Array.isArray(evidence.context) && evidence.context.length > 0 ? h('div', { className: 'eng-row-sub' }, `标签：${evidence.context.join('、')}`) : null,
                       Array.isArray(evidence.dimensions) && evidence.dimensions.length > 0 ? h('div', { className: 'eng-row-sub' }, `维度：${evidence.dimensions.join('、')}`) : null,
-                      evidence.lifecycle ? h('div', { className: 'eng-row-sub' }, `生命周期：${evidence.lifecycle.type || ''} ${fmtTime(evidence.lifecycle.at)}`) : null),
-                    h('div', { className: 'eng-actions' },
-                      h(Button, { small: true, onClick: () => feedback(evidence.id, 'helped') }, '有帮助'),
-                      h(Button, { small: true, onClick: () => feedback(evidence.id, 'hurt') }, '没帮上')))
+                      evidence.lifecycle ? h('div', { className: 'eng-row-sub' }, `生命周期：${evidence.lifecycle.type || ''} ${fmtTime(evidence.lifecycle.at)}`) : null))
                 })))
             : h('div', { key: item.id, className: 'eng-card', style: { padding: 14 } },
-                h('div', { className: 'eng-actions', style: { marginBottom: 6 } }, h(Badge, { tone: outcomeOf(item.outcome)[1] }, outcomeOf(item.outcome)[0]), h('span', { className: 'eng-mono' }, `G ${fmtNumber(item.G)}`),
+                h('div', { className: 'eng-actions', style: { marginBottom: 6 } }, 
                   item.applicability === 'mismatch' ? h(Badge, { tone: 'bad' }, '环境不匹配') : item.applicability === 'partial' ? h(Badge, { tone: 'warn' }, '部分匹配') : null),
                 h('div', { className: 'eng-row-intent' }, item.intent || '（无意图）'),
                 h('div', { className: 'eng-muted', style: { marginTop: 4 } }, item.action || '—')))))))
     }
 
-    const EMPTY_RECORD = { intent: '', action: '', outcome: 'success', family: '', context: '', note: '', taskId: '', kind: 'task', stepIndex: '', stepTotal: '', stepRewards: '', expectedG: '', expectedOutcome: '', skillId: '', blockedBy: '' }
-
-    function Record() {
-      const [form, setForm] = useState(() => {
-        try {
-          const raw = sessionStorage.getItem('eng:record-draft')
-          if (raw !== null) return { ...EMPTY_RECORD, ...JSON.parse(raw) }
-        } catch { /* 无 sessionStorage 或坏草稿就从头填 */ }
-        return { ...EMPTY_RECORD }
-      })
-      const [receipt, setReceipt] = useState(null)
-      const [error, setError] = useState('')
-      const [busy, setBusy] = useState(false)
-      const [lastStep, setLastStep] = useState(null)
-      // 标签词表（按面分组）：选择器用；读不到就退化成手动输入，不阻塞记录。
-      const registry = useLoad(useCallback(() => request('/tag-registry'), []))
-      const tagGroups = registry.data && registry.data.groups ? registry.data.groups : null
-      const pickedTags = form.context.split(/[,，]/).map((item) => item.trim()).filter(Boolean)
-      const missingFacets = missingTagFacets(pickedTags, tagGroups || {}, registry.data && Array.isArray(registry.data.required) ? registry.data.required : [])
-      useEffect(() => {
-        try { sessionStorage.setItem('eng:record-draft', JSON.stringify(form)) } catch { /* 隐私模式忽略 */ }
-      }, [form])
-      const update = (key) => (event) => setForm({ ...form, [key]: event.target.value })
-      const reset = () => {
-        setForm({ ...EMPTY_RECORD })
-        setReceipt(null)
-        setLastStep(null)
-        setError('')
-        try { sessionStorage.removeItem('eng:record-draft') } catch { /* 忽略 */ }
-      }
-      const stepWarn = form.kind === 'step' && form.stepIndex !== '' && form.stepTotal !== '' && Number(form.stepIndex) > Number(form.stepTotal)
-      const submit = async () => {
-        if (busy || form.intent.trim() === '' || form.action.trim() === '' || stepWarn) return
-        // 分步回报（0.21.1 P0）：逗号/空格分隔；越界或非数字在提交前就拦，别等后端 400。
-        const parsedStepRewards = String(form.stepRewards === undefined ? '' : form.stepRewards).split(/[,，\s]+/).filter((item) => item !== '').map(Number)
-        if (parsedStepRewards.some((value) => !Number.isFinite(value) || value < -1 || value > 1)) {
-          setError('分步回报要是 -1..1 的数字，用逗号分隔（例如 0.8, 0.5, -0.2）')
-          return
-        }
-        setBusy(true); setError(''); setReceipt(null)
-        try {
-          const body = {
-            intent: form.intent, action: form.action, outcome: form.outcome, family: form.family,
-            context: form.context.trim() === '' ? [] : form.context.split(/[,，]/).map((item) => item.trim()).filter(Boolean),
-            note: form.note,
-          }
-          if (form.taskId.trim() !== '') body.taskId = form.taskId.trim()
-          if (parsedStepRewards.length > 0) body.stepRewards = parsedStepRewards
-          if (form.kind === 'step') {
-            body.kind = 'step'
-            if (form.stepIndex !== '') body.stepIndex = Number(form.stepIndex)
-            if (form.stepTotal !== '') body.stepTotal = Number(form.stepTotal)
-          }
-          if (form.expectedG !== '') body.expectedG = Number(form.expectedG)
-          if (form.expectedOutcome !== '') body.expectedOutcome = form.expectedOutcome
-          if (form.skillId.trim() !== '') body.skillId = form.skillId.trim()
-          if (form.blockedBy.trim() !== '') body.blockedBy = form.blockedBy.trim()
-          setReceipt(await request('/record', { method: 'POST', body }))
-          setLastStep(parsedStepRewards.length > 0 ? Math.min(...parsedStepRewards) : null)
-          try { sessionStorage.removeItem('eng:record-draft') } catch { /* 忽略 */ }
-        } catch (caught) {
-          setError(caught.message || String(caught))
-        } finally {
-          setBusy(false)
-        }
-      }
-      const group = (title, children, open = false) => h('details', { className: 'eng-form-group', open },
-        h('summary', { className: 'eng-form-group-title' }, title),
-        h('div', { className: 'eng-form-grid' }, children))
-      return h('div', { className: 'eng-fill' },
-        h('form', { className: 'eng-card eng-scroll eng-record', onSubmit: (event) => { event.preventDefault(); submit() } },
-          error ? h(Banner, { bad: true }, error) : null,
-          stepWarn ? h(Banner, { bad: true }, '步骤序号不能大于步骤总数') : null,
-          receipt ? h('div', { className: 'eng-receipt' },
-            h('div', { className: 'eng-receipt-title' }, '已记录'),
-            h('div', { className: 'eng-muted' }, `action=${receipt.action} · id=${receipt.id} · G=${fmtNumber(receipt.G)}${receipt.skillWarning ? ` · ${receipt.skillWarning}` : ''}`),
-            Array.isArray(receipt.tags) && receipt.tags.length > 0
-              ? h('div', { className: 'eng-muted' }, `标签：${receipt.tags.join('、')}`)
-              : null,
-            Array.isArray(receipt.tagsRejected) && receipt.tagsRejected.length > 0
-              ? h('div', { className: 'eng-bad-text' }, `已丢弃不合规标签：${receipt.tagsRejected.join('、')}（项目实例名/版本/路径不能当标签）`)
-              : null,
-            receipt.tagWarning ? h('div', { className: 'eng-warn-text' }, `标签提醒：${receipt.tagWarning}`) : null,
-            lastStep === null ? null : h('div', { className: 'eng-muted' }, `分步最低 ${fmtNumber(lastStep)}（整条 G 取最弱一步）`),
-            receipt.signWarning ? h('div', { className: 'eng-warn-text' }, receipt.signWarning) : null,
-            h('div', { className: 'eng-actions' }, h(Button, { small: true, onClick: reset }, '再记一条'))) : null,
-          group('必填（意图 / 做法 / 结果 / 族）', [
-            h(Field, { key: 'intent', label: '意图（做什么）', wide: true }, h('input', { className: 'eng-input', value: form.intent, onChange: update('intent'), placeholder: '例如：给研学课 PPT 插一页过渡页' })),
-            h(Field, { key: 'action', label: '做法', wide: true }, h('input', { className: 'eng-input', value: form.action, onChange: update('action'), placeholder: '可复用的具体做法' })),
-            h(Field, { key: 'outcome', label: '结果' }, h('select', { className: 'eng-select', value: form.outcome, onChange: update('outcome') }, Object.keys(OUTCOMES).map((key) => h('option', { key, value: key }, OUTCOMES[key][0])))),
-            h(Field, { key: 'family', label: '族（可选，留空落未分族）' }, h('input', { className: 'eng-input', value: form.family, onChange: update('family'), placeholder: '写课件' })),
-            h(Field, { key: 'context', label: `标签（方向/主题，≤${TAG_LIMIT} 个）`, wide: true, hint: '动作由族表达；标签写方向/主题（方向须是该族已登记场景，如 写断言→契约断言）；只写类型不写实例名：写 DSH插件，不写 DSH-Engram' },
-              h(TagPicker, {
-                view: registry.data || null,
-                value: pickedTags,
-                onChange: (tags) => setForm({ ...form, context: tags.join(',') }),
-              }),
-              registry.error ? h('span', { className: 'eng-muted' }, `词表读取失败（${registry.error}），可直接手输标签`) : null,
-              missingFacets.length > 0 && pickedTags.length > 0
-                ? h('div', { className: 'eng-tag-hint' }, '保存仍可用，但这条记录会带 tagWarning：', missingFacets.map((facet) => TAG_FACET_HINTS[facet]).join('；'))
-                : null),
-          ], true),
-          group('任务与步骤（可选，记录多步任务时）', [
-            h(Field, { key: 'taskId', label: '任务 id' }, h('input', { className: 'eng-input', value: form.taskId, onChange: update('taskId') })),
-            h(Field, { key: 'kind', label: '粒度' }, h('select', { className: 'eng-select', value: form.kind, onChange: update('kind') }, h('option', { value: 'task' }, '整条任务'), h('option', { value: 'step' }, '任务步骤'))),
-            h(Field, { key: 'stepIndex', label: '步骤序号（kind=step）' }, h('input', { className: 'eng-input', type: 'number', value: form.stepIndex, onChange: update('stepIndex') })),
-            h(Field, { key: 'stepTotal', label: '步骤总数（kind=step）' }, h('input', { className: 'eng-input', type: 'number', value: form.stepTotal, onChange: update('stepTotal') })),
-            h(Field, { key: 'stepRewards', label: '分步回报（逗号分隔）', hint: '数字 -1..1；整条 G 取最弱一步，越界由服务端夹到 [-1,1]' }, h('input', { className: 'eng-input', value: form.stepRewards || '', onChange: update('stepRewards'), placeholder: '0.8, 0.5, -0.2' })),
-          ]),
-          group('预期与技能（可选）', [
-            h(Field, { key: 'expectedG', label: '预期 G' }, h('input', { className: 'eng-input', type: 'number', step: '0.05', value: form.expectedG, onChange: update('expectedG'), placeholder: '0.8' })),
-            h(Field, { key: 'expectedOutcome', label: '预期结果' }, h('select', { className: 'eng-select', value: form.expectedOutcome, onChange: update('expectedOutcome') }, h('option', { value: '' }, '不设置'), ['accepted','success','partial','unknown','failed','corrected','aborted'].map((key) => h('option', { key, value: key }, OUTCOMES[key] ? OUTCOMES[key][0] : key)))),
-            h(Field, { key: 'skillId', label: '技能 id' }, h('input', { className: 'eng-input', value: form.skillId, onChange: update('skillId'), placeholder: 'skill:<slug>' })),
-            h(Field, { key: 'blockedBy', label: '受阻描述' }, h('input', { className: 'eng-input', value: form.blockedBy, onChange: update('blockedBy'), placeholder: '页脚错位 第 3 行' })),
-          ]),
-          group('备注', [
-            h(Field, { key: 'note', label: '为什么有效 / 踩了什么坑', wide: true }, h('textarea', { className: 'eng-textarea', value: form.note, onChange: update('note') })),
-          ]),
-          h('div', { className: 'eng-actions' },
-            h(Button, { kind: 'primary', disabled: busy || form.intent.trim() === '' || form.action.trim() === '' || stepWarn, onClick: submit }, busy ? '提交中…' : '记录'),
-            h(Button, { disabled: busy, onClick: reset }, '清空草稿'))))
-    }
 
     /**
      * 技能的分类 + 便签编辑器：一个技能可以挂多个分类、多条便签（技能套件常用）。
@@ -2285,7 +2158,7 @@ window.__ModuleLoader__.load({
     /**
      * 技能页：按 `/skills.tree` 渲染套件抽屉。
      *
-     * 结构以服务端目录树为权威（`tree`）；旧响应没有 tree 时用平铺 `skills` 兜底成一层。
+     * 结构以服务端目录树为权威（`tree`）；服务端目录树缺 `tree` 时用平铺 `skills` 兜底成一层。
      * 展开状态只把「开着的」节点写进 localStorage['eng-suite-open']，默认全收起。
      * 详情与管理动作按节点类型分三种：独立技能 / 根技能（含子技能）/ 组节点（只有子技能）。
      */
@@ -2456,7 +2329,7 @@ window.__ModuleLoader__.load({
               key: 'simple-draft-discard',
               small: true,
               kind: 'danger',
-              title: '删除这个待固化候选目录；来源经验与已有技能都不受影响',
+              title: '删除这个待固化候选目录；来源记忆与已有技能都不受影响',
               onClick: () => act(async () => {
                 const out = await request('/skill-draft', { method: 'POST', body: { slug: current.id || pathOfCurrent, action: 'discard' } })
                 setSelected(null)
@@ -2469,20 +2342,20 @@ window.__ModuleLoader__.load({
             small: true,
             kind: current.globalRegistered ? undefined : 'primary',
             title: current.globalRegistered
-              ? '把链接从 DSH skills 目录里删掉，技能回到经验库排序'
-              : '链接进 DSH 的 skills 目录：之后由 DSH 当普通技能加载，经验库不再排序它',
+              ? '把链接从 DSH skills 目录里删掉，技能回到记忆图谱排序'
+              : '链接进 DSH 的 skills 目录：之后由 DSH 当普通技能加载，记忆图谱不再排序它',
             onClick: () => act(async () => {
               const out = await request('/skill-global', { method: 'POST', body: { slug: current.id || pathOfCurrent, action: current.globalRegistered ? 'unregister' : 'register' } })
               return out.registered
                 ? `已注册到全局：${out.targetDir}`
-                : `已取消注册${out.removed ? '' : '（链接本来就不在了，已清理记录）'}`
+                : `已取消注册${out.removed ? '' : '（链接本来就不在了，已清理条目）'}`
             }),
           }, current.globalRegistered ? '取消注册' : '注册技能到全局'),
           h(Button, {
             key: 'simple-forget',
             small: true,
             kind: 'danger',
-            title: confirmForget === pathOfCurrent ? '再点一次就删掉这个技能目录' : '从经验库删除这个技能',
+            title: confirmForget === pathOfCurrent ? '再点一次就删掉这个技能目录' : '从记忆图谱删除这个技能',
             onClick: () => {
               if (confirmForget !== pathOfCurrent) {
                 setConfirmForget(pathOfCurrent)
@@ -2509,7 +2382,7 @@ window.__ModuleLoader__.load({
             key: 'root-forget',
             small: true,
             kind: 'danger',
-            title: confirmForget === pathOfCurrent ? `再点一次会删除整棵子树（${skillCount} 个技能）` : '连同全部子技能从经验库删除',
+            title: confirmForget === pathOfCurrent ? `再点一次会删除整棵子树（${skillCount} 个技能）` : '连同全部子技能从记忆图谱删除',
             onClick: () => {
               if (confirmForget !== pathOfCurrent) {
                 setConfirmForget(pathOfCurrent)
@@ -2531,7 +2404,7 @@ window.__ModuleLoader__.load({
             key: 'child-forget',
             small: true,
             kind: 'danger',
-            title: confirmForget === pathOfCurrent ? '再点一次就删掉这个技能（含后代）' : '从经验库删除这个技能（含后代）',
+            title: confirmForget === pathOfCurrent ? '再点一次就删掉这个技能（含后代）' : '从记忆图谱删除这个技能（含后代）',
             onClick: () => {
               if (confirmForget !== pathOfCurrent) {
                 setConfirmForget(pathOfCurrent)
@@ -2598,7 +2471,7 @@ window.__ModuleLoader__.load({
                   current.freshness === undefined ? '' : ` · 新鲜度 ${fmtNumber(current.freshness)}`,
                   current.lastVerifiedAt ? ` · 最后验证 ${fmtTime(current.lastVerifiedAt)}` : ' · 未登记验证时间',
                   current.reviewAfter ? ` · 建议复核 ${fmtTime(current.reviewAfter)}${current.reviewDue ? '（已到期）' : ''}` : '',
-                  current.reviewNote ? ` · 复核记录：${current.reviewNote}` : ''),
+                  current.reviewNote ? ` · 复核结论：${current.reviewNote}` : ''),
                 // 0.21.2 P1：运行时（召回即用）与召回资格——让「模型到底拿到了什么」可核对。
                 current !== null && current.runtime
                   ? h('div', { className: 'eng-card', style: { padding: 12, marginBottom: 10 } },
@@ -2646,16 +2519,16 @@ window.__ModuleLoader__.load({
                   currentReviewState !== 'active' ? h(Button, { small: true, onClick: () => act(async () => { await request('/review', { method: 'POST', body: { id: `skill:${current.id || pathOfCurrent}`, action: 'revive', note: '控制台恢复使用' } }); return '已恢复技能' }) }, '恢复') : null),
                 h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } }, isRootSkill || isChild
                   ? (allRegistered
-                    ? `已全部注册到全局（${registeredCount}/${skillCount}）：DSH 会把它们当普通技能加载，经验库不再排序/召回。`
+                    ? `已全部注册到全局（${registeredCount}/${skillCount}）：DSH 会把它们当普通技能加载，记忆图谱不再排序/召回。`
                     : `套件内已注册 ${registeredCount}/${skillCount} 个技能；注册 / 取消注册在管理卡里按子树执行。`)
                   : (current !== null && current.globalRegistered
-                    ? `已注册到全局（${current.globalPath || 'DSH skills 目录'}）：DSH 会把它当真实技能加载，经验库不再排序/召回它；点「取消注册」回到经验库管理。`
-                    : '还没注册到全局：它归经验库自己管，召回时按需以技能形态交给模型；要当普通技能用就点「注册技能到全局」。')),
-                // 0.21.0 P2：两条路互斥，别让人以为注册后还能享受经验库的复用回执/排序。
+                    ? `已注册到全局（${current.globalPath || 'DSH skills 目录'}）：DSH 会把它当真实技能加载，记忆图谱不再排序/召回它；点「取消注册」回到记忆图谱管理。`
+                    : '还没注册到全局：它归记忆图谱自己管，召回时按需以技能形态交给模型；要当普通技能用就点「注册技能到全局」。')),
+                // 0.21.0 P2：两条路互斥，别让人以为注册后还能享受记忆图谱的复用回执/排序。
                 isGroup
                   ? null
                   : h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } },
-                    '注册到全局与经验库召回二选一：注册到全局＝交给 DSH 当普通技能加载，经验库就不再排序 / 召回 / 发复用回执；留在经验库＝由 exp_recall 按需把正文交给模型（首给全文、再命中给短回执、压缩后重取）。两边同时要，只会得到两份正文、两套口径。'),
+                    '注册到全局与记忆图谱召回二选一：注册到全局＝交给 DSH 当普通技能加载，记忆图谱就不再排序 / 召回 / 发复用回执；留在记忆图谱＝由 exp_recall 按需把正文交给模型（首给全文、再命中给短回执、压缩后重取）。两边同时要，只会得到两份正文、两套口径。'),
                 current !== null && Array.isArray(current.files) && current.files.length > 0
                   ? h('div', { style: { marginBottom: 10 } }, h('div', { className: 'eng-label', style: { marginBottom: 4 } }, '脚本附件'), current.files.map((file) => h('div', { key: file, className: 'eng-mono eng-muted' }, file)))
                   : null,
@@ -2686,7 +2559,7 @@ window.__ModuleLoader__.load({
           h(ReviewDuePanel, { rows: dueSkillRows, kind: '技能', idOf: (row) => `skill:${row.id || row.path}`, onChanged: dueSkillsChanged })) : null,
         h('div', { className: 'eng-split', 'data-open': node === null ? 'false' : 'true' },
           h('div', { className: 'eng-card' },
-            visible.length === 0 ? (skills.loading ? h(Skeleton, { rows: 5 }) : skills.error ? h(ErrorState, { message: skills.error, onRetry: skills.reload }) : h(Empty, null, '还没有固化技能：至少 3 条同族经验（含正负对照）后沉淀')) : visible.map(({ node: item, depth }) => {
+            visible.length === 0 ? (skills.loading ? h(Skeleton, { rows: 5 }) : skills.error ? h(ErrorState, { message: skills.error, onRetry: skills.reload }) : h(Empty, null, '还没有固化技能：至少 3 条同源记忆（含正负对照）后沉淀')) : visible.map(({ node: item, depth }) => {
               const row = rowAtPath(rows, item.path)
               const itemKind = item.kind === 'group' ? 'group' : 'skill'
               const itemCount = nodeSkillCountOf(item)
@@ -2747,9 +2620,9 @@ window.__ModuleLoader__.load({
           h('div', { className: 'eng-stack' },
             h('div', { className: 'eng-card', style: { padding: 15 } },
               h('h3', { className: 'eng-section-title', style: { marginBottom: 8 } }, '沉淀技能'),
-              h(Field, { label: '同族意图' }, h('input', { className: 'eng-input', value: intent, onChange: (event) => setIntent(event.target.value), placeholder: '例如：给 PPT 插页' })),
+              h(Field, { label: '沉淀意图' }, h('input', { className: 'eng-input', value: intent, onChange: (event) => setIntent(event.target.value), placeholder: '例如：给 PPT 插页' })),
               h(Field, { label: '标签（逗号分隔，可选）' }, h('input', { className: 'eng-input', value: context, onChange: (event) => setContext(event.target.value) })),
-              h(Button, { kind: 'primary', disabled: intent.trim() === '', onClick: () => act(async () => { const out = await request('/consolidate', { method: 'POST', body: { intent, context: context.trim() === '' ? [] : context.split(/[,，]/).map((item) => item.trim()).filter(Boolean) } }); return `沉淀结果：${out.action}${out.slug ? `（${out.slug}）` : ''}` }) }, '沉淀')),
+              h(Button, { kind: 'primary', disabled: intent.trim() === '', onClick: () => act(async () => { const out = await request('/consolidate', { method: 'POST', body: { intent, context: context.trim() === '' ? [] : context.split(/[,，]/).map((item) => item.trim()).filter(Boolean) } }); return `沉淀完成：${out.action}${out.slug ? `（${out.slug}）` : ''}` }) }, '沉淀')),
             h('div', { className: 'eng-card', style: { padding: 15 } },
               h('h3', { className: 'eng-section-title', style: { marginBottom: 8 } }, '技能校验'),
               validation.data && validation.data.problems && validation.data.problems.length > 0
@@ -2761,7 +2634,7 @@ window.__ModuleLoader__.load({
 
     /**
      * 在拖进来的文件夹里收集所有 SKILL.md（浏览器只有 FileSystemEntry，没有路径）。
-     * 每个结果带 `fullPath`，用来还原 `<根目录>/<子目录>/SKILL.md` 的套件层级。
+     * 每项带 `fullPath`，用来还原 `<根目录>/<子目录>/SKILL.md` 的套件层级。
      * 深度限制 8 层、最多 60 个，避免用户把整个盘拖进来卡死。
      */
     async function collectSkillEntries(entry, depth, out) {
@@ -2787,7 +2660,7 @@ window.__ModuleLoader__.load({
     /**
      * 「添加技能」：把外部技能拖进来 / 选文件夹 / 选 SKILL.md 导入。
      *
-     * 安装位置是固定的（经验库 `.exp/skills/<slug>/`），所以不再让用户填路径——
+     * 安装位置是固定的（记忆图谱 `.exp/skills/<slug>/`），所以不再让用户填路径——
      * 路径框除了制造「填了也没用」的误会没有别的用。浏览器读不到任意路径，
      * 只能读用户亲手选/拖的文件，因此入口做成拖拽区 + 两个选择器。
      *
@@ -2809,7 +2682,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'eng-muted', style: { lineHeight: 1.8, marginTop: 6 } },
             `这个仓库比本机多 ${ahead} 个提交（分支 ${conflict.branch || '—'}）。要继续推送，先选一种处置：`),
           h('ul', { className: 'eng-req', style: { marginTop: 10 } },
-            h('li', null, h('b', null, '覆盖远端'), '：用本机内容强推。覆盖前会把旧远端 HEAD 存进本地的 refs/engram/overwritten/*，需要时能捞回来。'),
+            h('li', null, h('b', null, '覆盖远端'), '：用本机内容强推。覆盖前会把远端先前的 HEAD 存进本地的 refs/engram/overwritten/*，需要时能捞回来。'),
             h('li', null, h('b', null, '换远端仓库'), '：不动这个仓库，改成推到另一个仓库。'),
             h('li', null, h('b', null, '另建分支'), '：推到新分支上，原分支保持原样；之后的备份默认走新分支。')),
           h('div', { className: 'eng-modal-actions', style: { flexWrap: 'wrap' } },
@@ -3037,7 +2910,7 @@ window.__ModuleLoader__.load({
           if (batch !== null) {
           const agg = { suite: true, count: 0, items: [] }
           const rows = batch.map((item) => ({ name: item.name, path: pathForItem(item), state: "waiting", category: "", tags: [], error: "", model: "", classifier: "", note: "", skipped: 0 }))
-          // 逐个导入：进度条前进一格，同时把该技能的分类结果写进下面的列表
+          // 逐个导入：进度条前进一格，同时把该技能的分类结论写进下面的列表
           for (let index = 0; index < batch.length; index += 1) {
             rows[index].state = "running"
             setProgress({ total: batch.length, done: index, current: rows[index].name, rows: rows.map((row) => ({ ...row })) })
@@ -3146,197 +3019,11 @@ window.__ModuleLoader__.load({
 
     }
 
-    function Families(props) {
-      const data = useLoad(useCallback(() => request('/families'), []))
-      const objects = useLoad(useCallback(() => request('/objects'), []))
-      useRefreshEvent(useCallback(() => { data.reload(); objects.reload() }, [data.reload, objects.reload]))
-      const [preview, setPreview] = useState(null)
-      const [confirming, setConfirming] = useState(false)
-      const [notice, setNotice] = useState('')
-      const [busy, setBusy] = useState(false)
-      const [showUnfiled, setShowUnfiled] = useState(false)
-      const [refsOpen, setRefsOpen] = useState('')
-      const dialogRef = useRef(null)
-      const manageRef = useRef(null)
-      const [managing, setManaging] = useState(false)
-      const [manageAction, setManageAction] = useState('create')
-      const [manageFamily, setManageFamily] = useState('')
-      const [manageNewName, setManageNewName] = useState('')
-      const [manageNames, setManageNames] = useState('')
-      const [manageIds, setManageIds] = useState('')
-      useEffect(() => {
-        const dialog = manageRef.current
-        if (!dialog) return
-        if (managing && !dialog.open) { try { dialog.showModal() } catch { dialog.setAttribute('open', '') } }
-        else if (!managing && dialog.open) dialog.close()
-      }, [managing])
-      const runManage = async () => {
-        setBusy(true); setNotice('')
-        try {
-          const body = { action: manageAction, family: manageFamily.trim(), newName: manageNewName.trim() }
-          if (manageAction === 'merge') body.names = manageNames.split(',').map((x) => x.trim()).filter(Boolean)
-          if (manageAction === 'assign') body.ids = manageIds.split(',').map((x) => x.trim()).filter(Boolean)
-          const out = await request('/families/manage', { method: 'POST', body })
-          setManaging(false)
-          setNotice('族操作完成：' + manageAction + (out.changed ? '（' + out.changed + ' 条）' : ''))
-          await data.reload()
-          if (props.onChanged) props.onChanged()
-        } catch (caught) { setNotice(caught && caught.message ? caught.message : String(caught)) }
-        finally { setBusy(false) }
-      }
-      useEffect(() => {
-        const dialog = dialogRef.current
-        if (!dialog) return
-        if (confirming && !dialog.open) {
-          try { dialog.showModal() } catch { dialog.setAttribute('open', '') }
-        } else if (!confirming && dialog.open) {
-          dialog.close()
-        }
-      }, [confirming])
-      const families = data.data ? data.data.families || [] : []
-      const unfiled = data.data ? Number(data.data.unfiled) || 0 : 0
-      const unfiledRows = data.data ? data.data.unfiledRows || [] : []
-      // 对象链引用：只读 /objects，按 steps[].family（已解析别名）聚合，供每族展开看「被哪些链引用」。
-      const refsByFamily = (() => {
-        const map = new Map()
-        const list = objects.data && Array.isArray(objects.data.objects) ? objects.data.objects : []
-        const walk = (steps, object, chainIndex, base) => {
-          (Array.isArray(steps) ? steps : []).forEach((step, index) => {
-            const name = String((step && step.family) || '').trim()
-            const here = [...base, index + 1]
-            if (name !== '' && name !== '(族已删除)') {
-              const hit = map.get(name) || []
-              hit.push({ object, chainIndex, stepPath: here })
-              map.set(name, hit)
-            }
-            (Array.isArray(step && step.branches) ? step.branches : []).forEach((branch, branchIndex) => walk(branch.steps, object, chainIndex, [...here, branchIndex + 1]))
-          })
-        }
-        list.forEach((obj) => (Array.isArray(obj.chains) ? obj.chains : []).forEach((chain, index) => walk(chain.steps, obj.object, index + 1, [])))
-        return map
-      })()
-      const refsPanel = refsOpen === '' ? null : (() => {
-        const refs = refsByFamily.get(refsOpen) || []
-        return h('div', { className: 'eng-card', style: { padding: 15, marginTop: 14 } },
-          h('div', { className: 'eng-section-head' },
-            h('h3', { className: 'eng-section-title' }, '「' + refsOpen + '」被这些对象链引用'),
-            h('span', { className: 'eng-muted' }, refs.length + ' 处')),
-          h('div', { className: 'eng-mono', style: { fontSize: 12, lineHeight: 1.8 } },
-            refs.map((ref, index) => h('div', { key: index }, ref.object + ' · 链 ' + ref.chainIndex + ' · 步骤 ' + ref.stepPath.join('.')))))
-      })()
-      const runBackfill = async (dryRun) => {
-        setBusy(true)
-        setNotice('')
-        try {
-          const out = await request('/families/backfill', { method: 'POST', body: { dryRun } })
-          setPreview(out)
-          if (!dryRun) {
-            setConfirming(false)
-            await data.reload()
-            if (props.onChanged) props.onChanged()
-          }
-          setNotice(dryRun ? '补族预览完成' : '已补 ' + (out.filled || 0) + ' 条')
-        } catch (caught) {
-          setNotice(caught && caught.message ? caught.message : String(caught))
-        } finally {
-          setBusy(false)
-        }
-      }
-      const previewRows = preview && Array.isArray(preview.changes) ? preview.changes.slice(0, 50) : []
-      const familyRows = families.map((item) => h('tr', {
-        key: item.family,
-        style: { cursor: 'pointer' },
-        onClick: () => { if (props.onOpenFamily) props.onOpenFamily('', item.family) },
-      },
-        h('td', null, item.family),
-        h('td', { className: 'eng-mono' }, String(item.count || 0)),
-        h('td', { className: 'eng-row-intent', title: item.representative ? item.representative.intent : '' }, item.representative ? item.representative.intent + '（G ' + Number(item.representative.G || 0).toFixed(2) + '）' : '—'),
-        h('td', { className: 'eng-muted' }, item.representative && item.representative.lastSeenAt ? String(item.representative.lastSeenAt).slice(0, 10) : '—'),
-        h('td', null, (() => {
-          const refs = refsByFamily.get(item.family) || []
-          if (refs.length === 0) return h('span', { className: 'eng-muted' }, '—')
-          return h('button', {
-            type: 'button',
-            className: 'eng-subnav-item',
-            'aria-expanded': refsOpen === item.family ? 'true' : 'false',
-            onClick: (event) => { event.stopPropagation(); setRefsOpen(refsOpen === item.family ? '' : item.family) },
-          }, refs.length + ' 条链')
-        })())))
-      const previewPanel = preview === null ? null : h('div', { className: 'eng-card', style: { padding: 15, marginTop: 14 } },
-        h('div', { className: 'eng-section-head' },
-          h('h3', { className: 'eng-section-title' }, (preview.dryRun ? '补族预览' : '已补族') + '（' + (preview.filled || 0) + ' 条）'),
-          h('span', { className: 'eng-muted' }, '扫描 ' + (preview.scanned || 0) + ' 条，跳过 ' + (preview.skipped || 0) + ' 条')),
-        previewRows.length === 0
-          ? h('div', { className: 'eng-muted' }, '没有可补的未分族行。')
-          : h('div', { className: 'eng-mono', style: { fontSize: 12, lineHeight: 1.8 } }, previewRows.map((change) => h('div', { key: change.id }, change.id + ' → ' + change.to))))
-      const unfiledPanel = showUnfiled ? h('div', { className: 'eng-card', style: { padding: 15, marginTop: 14 } },
-        h('div', { className: 'eng-section-head' },
-          h('h3', { className: 'eng-section-title' }, '未分族行（前 50 条）'),
-          h('span', { className: 'eng-muted' }, '共 ' + unfiled + ' 条')),
-        unfiledRows.length === 0
-          ? h('div', { className: 'eng-muted' }, '没有未分族行')
-          : h('div', { className: 'eng-mono', style: { fontSize: 12, lineHeight: 1.8 } }, unfiledRows.map((row) => h('div', { key: row.id }, (row.intent || row.id))))) : null
-      const manageModal = h('dialog', {
-        ref: manageRef,
-        className: 'eng-dialog',
-        'aria-labelledby': 'eng-manage-title',
-        onClose: () => setManaging(false),
-      },
-        h('div', { className: 'eng-modal' },
-          h('h3', { id: 'eng-manage-title', className: 'eng-modal-title' }, '管理族'),
-          h('div', { className: 'eng-form-grid' },
-            h(Field, { label: '动作' }, h('select', { className: 'eng-input', value: manageAction, onChange: (event) => setManageAction(event.target.value) },
-              h('option', { value: 'create' }, '新建族'), h('option', { value: 'rename' }, '改名'), h('option', { value: 'merge' }, '合并'), h('option', { value: 'assign' }, '指派'), h('option', { value: 'delete' }, '删除（仅空族）'))),
-            h(Field, { label: manageAction === 'assign' ? '目标族' : '族名' }, h('input', { className: 'eng-input', value: manageFamily, onChange: (event) => setManageFamily(event.target.value) })),
-            manageAction === 'rename' || manageAction === 'merge' ? h(Field, { label: '新族名' }, h('input', { className: 'eng-input', value: manageNewName, onChange: (event) => setManageNewName(event.target.value) })) : null,
-            manageAction === 'merge' ? h(Field, { label: '来源族（逗号分隔）' }, h('input', { className: 'eng-input', value: manageNames, onChange: (event) => setManageNames(event.target.value) })) : null,
-            manageAction === 'assign' ? h(Field, { label: '经验 id（逗号分隔）' }, h('input', { className: 'eng-input', value: manageIds, onChange: (event) => setManageIds(event.target.value) })) : null),
-          manageAction === 'delete' ? h('div', { className: 'eng-muted', style: { marginTop: 8 } }, '只允许删除空族；族里还有经验时先「指派」到别的族。') : null,
-          h('div', { className: 'eng-modal-actions' },
-            h(Button, { small: true, onClick: () => setManaging(false) }, '取消'),
-            h(Button, { small: true, kind: 'primary', disabled: busy, onClick: runManage }, busy ? '处理中…' : '提交'))))
-      const confirmModal = h('dialog', {
-        ref: dialogRef,
-        className: 'eng-dialog',
-        'aria-labelledby': 'eng-backfill-title',
-        onClose: () => setConfirming(false),
-      },
-        h('div', { className: 'eng-modal' },
-          h('h3', { id: 'eng-backfill-title', className: 'eng-modal-title' }, '确认执行补族？'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 12 } }, '将把 ' + (preview ? preview.filled : 0) + ' 条未分族行写入 family 字段（只改族归属，不改内容/评分）。'),
-          h('div', { className: 'eng-modal-actions' },
-            h(Button, { small: true, onClick: () => { setConfirming(false); if (dialogRef.current && dialogRef.current.open) dialogRef.current.close() } }, '取消'),
-            h(Button, { small: true, kind: 'primary', disabled: busy, onClick: () => runBackfill(false) }, busy ? '执行中…' : '确认执行'))))
-      return h('div', { className: 'eng-fill' },
-        data.error ? h(Banner, { bad: true }, data.error) : null,
-        notice ? h(Banner, null, notice) : null,
-        h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '族由模型显式创建：exp_record 带 family，首次写入即落盘；不预置族，未给族落「未分族」。'),
-        h('div', { className: 'eng-card', style: { padding: 15, marginBottom: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' } },
-          h('span', { className: 'eng-strong' }, '族 ' + families.length + ' · 未分族 ' + unfiled),
-          h('span', { style: { flex: 1 } }),
-          h(Button, { small: true, onClick: () => setManaging(true) }, '管理族'),
-          h(Button, { small: true, disabled: busy, onClick: () => runBackfill(true) }, busy ? '处理中…' : '预览补族'),
-          h(Button, { small: true, kind: 'primary', disabled: busy || preview === null || (preview.filled || 0) === 0, onClick: () => setConfirming(true) }, '执行补族')),
-        h('div', { className: 'eng-card eng-scroll', style: { padding: 0 } },
-          h('table', { className: 'eng-table' },
-            h('thead', null, h('tr', null, h('th', null, '族'), h('th', null, '条数'), h('th', null, '族代表'), h('th', null, '最近使用'), h('th', null, '对象链'))),
-            h('tbody', null, familyRows.length === 0
-              ? h('tr', null, h('td', { colSpan: 5 }, h(Empty, null, '还没有族：记录经验时填「族」（记录页），不填会落「未分族」。')))
-              : familyRows))),
-        h('div', { style: { marginTop: 14 } },
-          h('button', {
-            type: 'button',
-            className: 'eng-nav-item',
-            'aria-expanded': showUnfiled ? 'true' : 'false',
-            onClick: () => setShowUnfiled((open) => !open),
-          }, h('span', null, '未分族 ' + unfiled + ' 条'), h('span', { className: 'eng-nav-count' }, showUnfiled ? '收起' : '展开'))),
-        unfiledPanel,
-        refsPanel,
-        previewPanel,
-        manageModal,
-        confirmModal)
-    }
-
+    /**
+     * 本文件只保留标签面板（Tags），供设置页「分类与标签」复用。
+     * 原管理台面已随 GAM 口径收编退场：记忆按 主题 → 原子 组织，
+     * 管理动作不再走界面（exp_* 工具仍可用）。
+     */
     function Tags() {
       const data = useLoad(useCallback(() => request('/tag-tree'), []))
       useRefreshEvent(data.reload)
@@ -3365,12 +3052,11 @@ window.__ModuleLoader__.load({
       }
       return h('div', { className: 'eng-fill' },
         data.error ? h(Banner, { bad: true }, data.error) : null,
-        h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '标签分级只用于展示与补族规则；对象面已退出标签体系（另有他用）。共 ' + total + ' 条可见经验。'),
+        h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '标签分级只用于展示与检索排序；对象面已退出标签体系（另有他用）。共 ' + total + ' 条可见记忆。'),
         data.loading && !hasAny ? h(Skeleton, { rows: 5 }) : null,
         !data.loading && !hasAny ? h(Empty, null, '还没有可统计的标签') : null,
         ['direction', 'topic', 'quality'].map(facetOf))
     }
-
     function Usage() {
       const usage = useLoad(useCallback(() => request('/usage?limit=200'), []))
       const summary = useLoad(useCallback(() => request('/usage-summary'), []))
@@ -3420,9 +3106,9 @@ window.__ModuleLoader__.load({
       const effectCard = h('div', { className: 'eng-card eng-section' },
         h('div', { className: 'eng-section-head' },
           h('h3', { className: 'eng-section-title' }, '被动召回生效'),
-          h('span', { className: 'eng-muted' }, passive.lastAt ? `最近注入 ${fmtTime(passive.lastAt)}` : '还没有注入记录')),
+          h('span', { className: 'eng-muted' }, passive.lastAt ? `最近注入 ${fmtTime(passive.lastAt)}` : '还没有注入条目')),
         effect.error
-          ? h('div', { className: 'eng-muted' }, '读不到生效数据（服务端可能还是旧版，重启 DSH 后可用）：' + effect.error)
+          ? h('div', { className: 'eng-muted' }, '读不到生效数据（服务端尚未支持，重启 DSH 后可用）：' + effect.error)
           : passive.total === 0
             ? h(Empty, null, '还没有被动召回判定：确认插件已加载，或到设置页把「被动召回」打开')
             : h('div', null,
@@ -3439,7 +3125,7 @@ window.__ModuleLoader__.load({
               skipRows.length === 0 ? null : h('div', { className: 'eng-muted', style: { marginTop: 8 } },
                 '跳过原因：' + skipRows.map(([name, count]) => `${name} ${count}`).join(' · ')),
               (passive.top || []).length === 0 ? null : h('div', { style: { marginTop: 10 } },
-                h('div', { className: 'eng-muted', style: { marginBottom: 4 } }, '被注入最多的经验'),
+                h('div', { className: 'eng-muted', style: { marginBottom: 4 } }, '被注入最多的条目'),
                 passive.top.slice(0, 5).map((item) => h('div', { key: item.id, className: 'eng-dist-row' },
                   h('span', { className: 'eng-mono', title: item.lastQuery || item.id }, item.id),
                   h('span', { className: 'eng-muted', style: { flex: 1, marginLeft: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, item.lastQuery || '—'),
@@ -3450,8 +3136,8 @@ window.__ModuleLoader__.load({
         ['平均每次', stat.avgChars, '字'],
         ['有字符统计', `${stat.withChars || 0}/${stat.calls || 0}`, ''],
         // 这两格只能按本页拉到的那批行数数（usage 行自带 reused），所以标题里写明口径。
-        ['复用命中', reuseCount, '次', '本页最近 200 条记录里 reused=reuse 的次数：同一技能本会话给过全文且仍在可见上下文，只回短回执'],
-        ['重给全文', regiveCount, '次', '本页最近 200 条记录里 reused=regive 的次数：上次给的正文已被压缩遮掉，本次重发全文'],
+        ['复用命中', reuseCount, '次', '本页最近 200 条里 reused=reuse 的次数：同一技能本会话给过全文且仍在可见上下文，只回短回执'],
+        ['重给全文', regiveCount, '次', '本页最近 200 条里 reused=regive 的次数：上次给的正文已被压缩遮掉，本次重发全文'],
       ]
       return h('div', { className: 'eng-fill' },
         error ? h(Banner, { bad: true }, error) : null,
@@ -3476,9 +3162,9 @@ window.__ModuleLoader__.load({
               toolRows.map(([name]) => h('option', { key: name, value: name }, name))),
             h('span', { className: 'eng-muted' }, `${visibleRows.length} 条`)),
           visibleRows.length === 0
-            ? (usage.loading ? h(Skeleton, { rows: 6 }) : usage.error ? h(ErrorState, { message: usage.error, onRetry: usage.reload }) : h(Empty, null, '还没有调用记录'))
+            ? (usage.loading ? h(Skeleton, { rows: 6 }) : usage.error ? h(ErrorState, { message: usage.error, onRetry: usage.reload }) : h(Empty, null, '还没有调用条目'))
             : h('table', { className: 'eng-table' },
-              h('thead', null, h('tr', null, h('th', null, '时间'), h('th', null, '工具'), h('th', null, '意图'), h('th', null, '命中'), h('th', null, '字符'), h('th', null, '结果'))),
+              h('thead', null, h('tr', null, h('th', null, '时间'), h('th', null, '工具'), h('th', null, '意图'), h('th', null, '命中'), h('th', null, '字符'), h('th', null, '状态'))),
               h('tbody', null, visibleRows.map((row, index) => [
                   h('tr', { key: `r${index}`, tabIndex: 0, style: { cursor: 'pointer' }, onClick: () => setOpenRow(openRow === index ? -1 : index), onKeyDown: (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpenRow(openRow === index ? -1 : index) } } },
                   h('td', { className: 'eng-mono' }, fmtTime(row.at)),
@@ -3496,83 +3182,9 @@ window.__ModuleLoader__.load({
                     + ` · bodyHash=${row.bodyHash || '—'}`
                     + (row.error ? ` · 错误：${row.error}` : ''))) : null])))))
     }
-
-    /**
-     * 冷档（0.14 P2）：容量安全阀下沉的老经验，只读。
-     * 数据来自 GET /cold；不做反馈/编辑，避免把只读子集写回整库。
-     */
-    function Cold() {
-      const limit = 50
-      const [draft, setDraft] = useState('')
-      const [query, setQuery] = useState('')
-      const [year, setYear] = useState('')
-      const [page, setPage] = useState(0)
-      const [selected, setSelected] = useState(null)
-      const list = useLoad(useCallback(() => {
-        const params = new URLSearchParams({ offset: String(page * limit), limit: String(limit) })
-        if (query !== '') params.set('query', query)
-        if (year !== '') params.set('year', year)
-        return request(`/cold?${params.toString()}`)
-      }, [page, query, year]))
-      useRefreshEvent(list.reload)
-      useEffect(() => { setPage(0) }, [query, year])
-      const data = list.data || {}
-      const rows = Array.isArray(data.rows) ? data.rows : []
-      const years = Array.isArray(data.years) ? data.years : []
-      const total = Number(data.total) || 0
-      const pages = Math.max(1, Math.ceil(total / limit))
-      const current = selected === null ? null : rows.find((row) => row.id === selected) || null
-      const submit = () => { setQuery(draft.trim()); setPage(0) }
-      return h('div', { className: 'eng-fill' },
-        list.error ? h(Banner, { bad: true }, list.error) : null,
-        data.error ? h(Banner, { bad: true }, `冷档读取失败：${data.error}`) : null,
-        h(Banner, null, '冷档只读：容量安全阀触发后下沉的老经验，默认不参与召回；这里只查，不写回整库。'),
-        h('div', { className: 'eng-toolbar' },
-          h('input', {
-            className: 'eng-input',
-            placeholder: '按意图/做法/类型搜冷档（回车）…',
-            value: draft,
-            onChange: (event) => setDraft(event.target.value),
-            onKeyDown: (event) => { if (event.key === 'Enter') submit() },
-          }),
-          h('select', { className: 'eng-select', style: { width: 130 }, value: year, onChange: (event) => setYear(event.target.value) },
-            h('option', { value: '' }, '全部年份'),
-            years.map((item) => h('option', { key: item.year, value: String(item.year) }, `${item.year} 年 · ${item.count} 条`))),
-          h(Button, { small: true, onClick: submit }, '搜索'),
-          h(Button, { small: true, onClick: () => { setDraft(''); setQuery(''); setYear('') } }, '清空'),
-          h('span', { className: 'eng-muted' }, `${total} 条`)),
-        h('div', { className: 'eng-split', 'data-open': current === null ? 'false' : 'true' },
-          h('div', { className: 'eng-card' },
-            rows.length === 0
-              ? (list.loading ? h(Skeleton, { rows: 5 }) : list.error ? h(ErrorState, { message: list.error, onRetry: list.reload }) : h(Empty, null, '没有冷档记录（安全阀未触发）'))
-              : h('div', { className: 'eng-list' }, rows.map((row) => {
-              const [label, tone] = outcomeOf(row.outcome)
-              return h('button', { key: row.id, type: 'button', className: 'eng-row eng-row-button', 'data-on': selected === row.id ? 'true' : 'false', onClick: () => setSelected(row.id) },
-                h(Badge, { tone }, label),
-                h('div', { className: 'eng-row-main' }, h('div', { className: 'eng-row-intent' }, row.intent || '（无意图）'), h('div', { className: 'eng-row-sub' }, `${row.family || '未分族'} · ${row.action || '—'}`)),
-                h('span', { className: 'eng-mono' }, `G ${fmtNumber(row.G)}`),
-                h('span', { className: 'eng-muted' }, fmtTime(row.lastSeenAt)))
-            })),
-            h('div', { className: 'eng-pager' },
-              h('span', { className: 'eng-muted' }, `共 ${total} 条 · 第 ${page + 1}/${pages} 页`),
-              h(Button, { small: true, disabled: page <= 0, onClick: () => setPage(page - 1) }, '上一页'),
-              h(Button, { small: true, disabled: page + 1 >= pages, onClick: () => setPage(page + 1) }, '下一页'))),
-          h('div', { className: 'eng-card eng-detail-card' },
-            current === null ? h(Empty, null, '选一条冷档看只读详情') : h('div', { className: 'eng-detail' },
-              h('div', { className: 'eng-actions', style: { marginBottom: 8 } }, h(Badge, { tone: 'muted' }, '冷档'), h('span', { className: 'eng-mono' }, `G ${fmtNumber(current.G)}`)),
-              h('h3', { className: 'eng-detail-title' }, current.intent || '（无意图）'),
-              h('dl', { className: 'eng-kv' },
-                h('dt', null, '做法'), h('dd', null, current.action || '—'),
-                h('dt', null, '族'), h('dd', null, current.family || '未分族'),
-                h('dt', null, '结果'), h('dd', null, outcomeOf(current.outcome)[0]),
-                h('dt', null, '最后使用'), h('dd', null, fmtTime(current.lastSeenAt)),
-                h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, current.id)),
-              h('div', { className: 'eng-muted', style: { marginTop: 12, fontSize: 11 } }, '冷档条目只读：不可反馈、不可编辑、不可删除。')))))
-    }
-
     /**
      * 颜色换算缓存（0.47 性能：每帧几百次 withAlpha/lightenColor，正则解析一遍太浪费）。
-     * 纯函数结果按「源色 + 参数」记忆，颜色串来自调色板，键空间很小。
+     * 纯函数输出按「源色 + 参数」记忆，颜色串来自调色板，键空间很小。
      */
     const colorMemo = new Map()
     const memoColor = (key, build) => {
@@ -3992,7 +3604,7 @@ window.__ModuleLoader__.load({
       if (radius <= 0.2) return
       ctx.beginPath()
       if (kind === 'family') {
-        // 族是“主星”：六边形，和经验的圆点一眼分得开。
+        // 主题是“主星”：六边形，和原子的圆点一眼分得开。
         for (let index = 0; index < 6; index += 1) {
           const angle = (Math.PI / 3) * index - Math.PI / 6
           const x = Math.cos(angle) * radius * 1.04
@@ -4003,7 +3615,7 @@ window.__ModuleLoader__.load({
         ctx.closePath()
       } else if (kind === 'skill') {
         // 技能是四面体：缩小到线框画不动时，用三角形轮廓收尾；
-        // 不要退回旧的菱形，否则同一种节点在缩放时会“变形”。
+        // 不退回通用菱形，否则同一种节点在缩放时会“变形”。
         ctx.moveTo(0, -radius * 1.18)
         ctx.lineTo(radius * 1.02, radius * 0.72)
         ctx.lineTo(-radius * 1.02, radius * 0.72)
@@ -4302,7 +3914,7 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 关系图布局（纯函数，O(N+E)）：类型球面锚点、经验按类型分层、技能/套件按父子环摆放。
+     * 关系图布局（纯函数，O(N+E)）：主题按同心环带分布，原子在各自主题盘内按向日葵螺旋铺开。
      * 抽出来是为了能单测 1k/3k 夹具；不依赖 React / DOM。
      */
     function layoutGraph(data) {
@@ -4337,44 +3949,97 @@ window.__ModuleLoader__.load({
           derivedByTarget.set(edge.target, list)
         }
       }
-      const centers = new Map()
-      const total = Math.max(1, families.length)
-      families.forEach((node, index) => {
-        const y = total === 1 ? 0 : 0.88 - (index / (total - 1)) * 1.76
-        const ring = Math.sqrt(Math.max(0, 1 - y * y))
-        const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(node.id) * 0.5
-        const radius = 360 + rand(`${node.id}r`) * 40
-        centers.set(node.id, { x: Math.cos(phi) * ring * radius, y: y * radius * 0.78, z: Math.sin(phi) * ring * radius })
-      })
       const positions = new Map()
-      for (const node of families) positions.set(node.id, centers.get(node.id))
+      // 原子优先按投影层给的 parentId 归团；旧夹具没有 parentId 时才退回 family 名称。
       const expByFamily = new Map()
       for (const node of experiences) {
-        const key = `family:${node.family}`
+        const key = node.parentId || `family:${node.family}`
         const list = expByFamily.get(key) || []
         list.push(node)
         expByFamily.set(key, list)
       }
-      for (const [key, list] of expByFamily) {
-        const center = centers.get(key) || { x: 0, y: 0, z: 0 }
-        // 同类型经验用黄金角均匀铺在球壳上，只按权重调半径，不再随机堆成团。
-        list.sort((left, right) => (Number(right.weight) || 0) - (Number(left.weight) || 0))
+      const clusters = families.map((node) => {
+        const list = expByFamily.get(node.id) || []
+        return { node, list, radius: 28 + 10.5 * Math.sqrt(Math.max(1, list.length)) }
+      }).sort((left, right) => right.radius - left.radius
+        || right.list.length - left.list.length
+        || String(left.node.id).localeCompare(String(right.node.id)))
+      const centers = new Map()
+      const clusterFrames = new Map()
+      if (clusters.length > 0) {
+        // 主题按外接圆半径从大到小分环：同一环上按弧长占位，环间再留一圈呼吸带。
+        const gap = 34
+        let ringRadius = clusters[0].radius + 100
+        let index = 0
+        let ringIndex = 0
+        while (index < clusters.length) {
+          if (ringIndex > 0) ringRadius += clusters[index].radius * 1.7 + 60
+          const start = rand(`layout:ring:${ringIndex}`) * Math.PI * 2
+          let cursor = start
+          let placed = 0
+          while (index < clusters.length) {
+            const cluster = clusters[index]
+            const arc = (cluster.radius * 2 + gap) / ringRadius
+            if (placed > 0 && cursor + arc - start > Math.PI * 2) break
+            const angle = cursor + arc / 2
+            // 环带不是平的：用低频波浪抬降主题，投影后才不会挤成一条横线。
+            const wave = Math.sin(angle * 2 + ringIndex * 0.9) * ringRadius * 0.18
+            const yJitter = (rand(`${cluster.node.id}y`) - 0.5) * (ringIndex === 0 ? 60 : 110)
+            centers.set(cluster.node.id, {
+              x: Math.cos(angle) * ringRadius,
+              y: wave + yJitter + (ringIndex % 2 === 0 ? -20 : 30),
+              z: Math.sin(angle) * ringRadius,
+            })
+            clusterFrames.set(cluster.node.id, {
+              angle,
+              tiltX: (rand(`${cluster.node.id}tx`) - 0.5) * 0.42,
+              tiltZ: (rand(`${cluster.node.id}tz`) - 0.5) * 0.42,
+            })
+            positions.set(cluster.node.id, centers.get(cluster.node.id))
+            cursor += arc
+            placed += 1
+            index += 1
+          }
+          ringIndex += 1
+        }
+      }
+      for (const cluster of clusters) {
+        const center = centers.get(cluster.node.id) || { x: 0, y: 0, z: 0 }
+        const frame = clusterFrames.get(cluster.node.id) || { angle: 0, tiltX: 0, tiltZ: 0 }
+        const list = cluster.list.slice().sort((left, right) => (Number(right.weight) || 0) - (Number(left.weight) || 0)
+          || String(left.id).localeCompare(String(right.id)))
+        const cosX = Math.cos(frame.tiltX)
+        const sinX = Math.sin(frame.tiltX)
+        const cosZ = Math.cos(frame.tiltZ)
+        const sinZ = Math.sin(frame.tiltZ)
         for (let index = 0; index < list.length; index += 1) {
           const node = list[index]
-          const weight = Math.max(0.06, Math.min(1, Number(node.weight) || 0.3))
-          const y = list.length === 1 ? 0.18 : 0.55 - (index / (list.length - 1)) * 1.1
-          const ring = Math.sqrt(Math.max(0, 1 - y * y))
-          const phi = index * 2.399963 + rand(`${node.id}a`) * 0.3
-          // 经验云离分类主星至少 90：旧半径 22–56 会让小节点堆在分类节点脸上。
-          // 同类型越多，壳层跟着放大，避免节点数一多又挤成一团。
-          const cloud = 82 + Math.min(60, Math.sqrt(Math.max(1, list.length)) * 8)
-          const rr = cloud + (1 - Math.pow(weight, 0.65)) * 36 + rand(`${node.id}r`) * 3
+          // 向日葵盘：越靠中心权重越高，盘面按主题各自倾角铺开，避免所有云团都糊在一个平面上。
+          const spread = list.length === 1 ? 0 : Math.sqrt((index + 0.5) / list.length)
+          const rr = 16 + cluster.radius * 0.9 * spread
+          const theta = index * 2.399963 + frame.angle + rand(`${node.id}a`) * 0.35
+          const lx = Math.cos(theta) * rr
+          const lz = Math.sin(theta) * rr
+          const ly = (rand(`${node.id}y`) - 0.5) * (8 + cluster.radius * 0.2) * (1 - spread * 0.35)
+          const z1 = ly * sinX + lz * cosX
+          const y1 = ly * cosX - lz * sinX
           positions.set(node.id, {
-            x: center.x + Math.cos(phi) * ring * rr,
-            y: center.y + y * rr * 0.72,
-            z: center.z + Math.sin(phi) * ring * rr,
+            x: center.x + lx * cosZ - y1 * sinZ,
+            y: center.y + lx * sinZ + y1 * cosZ,
+            z: center.z + z1,
           })
         }
+      }
+      // 没有主题归属的原子仍给一个确定的外环位置，不能丢在原点。
+      for (const node of experiences) {
+        if (positions.has(node.id)) continue
+        const angle = rand(`${node.id}a`) * Math.PI * 2
+        const rr = 120 + rand(`${node.id}r`) * 80
+        positions.set(node.id, {
+          x: Math.cos(angle) * rr,
+          y: (rand(`${node.id}y`) - 0.5) * 60,
+          z: Math.sin(angle) * rr,
+        })
       }
       const queue = []
       let skillIndex = 0
@@ -4447,13 +4112,97 @@ window.__ModuleLoader__.load({
       }
       return positions
     }
-    // 族 id 转义与服务端 graphFamilyId 同口径：过滤「只看此族」时必须用同一条规则比较，否则带 : / % 的族会把经验全滤掉。
+    // 主题 id 转义与服务端 graphFamilyId 同口径：过滤「只看此主题」时必须用同一条规则比较，否则带 : / % 的主题 id 会把原子全滤掉。
     const graphFamilyIdOf = (name) => `family:${String(name || '').replace(/%/g, '%25').replace(/:/g, '%3A').replace(/\//g, '%2F')}`
     const graphFamilyNameOf = (id) => String(id || '').replace(/^family:/, '').replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%25/g, '%')
+    // GAM 记忆层只画顶层关系：根 → 主题 → 原子。原子之间的因果/支持/相斥边留在线索层，
+    // 不铺进这个视图，避免把 14 个主题的骨架淹成毛线球。
+    function gamGraphData(raw) {
+      const emptySummary = { families: 0, experiences: 0, skills: 0, suites: 0 }
+      if (!raw || raw.status !== 'ok') {
+        const status = raw && raw.status ? raw.status : 'error'
+        return {
+          nodes: [], edges: [], summary: emptySummary, status,
+          error: status === 'missing' ? '还没有构建记忆图谱' : status === 'empty' ? '图已建，还没有主题或原子节点' : '记忆图谱读取失败',
+        }
+      }
+      const themes = Array.isArray(raw.themes) ? raw.themes : []
+      const atomics = Array.isArray(raw.atomics) ? raw.atomics : []
+      const rawEdges = Array.isArray(raw.edges) ? raw.edges : []
+      const parentOf = new Map()
+      for (const edge of rawEdges) {
+        if (edge.role !== 'theme' || !edge.resolved) continue
+        if (edge.from && edge.to && edge.to.kind === 'node') parentOf.set(edge.to.id, edge.from)
+      }
+      const ageDays = (stamp) => {
+        const ms = Date.parse(String(stamp || ''))
+        return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 86400000) : 9999
+      }
+      const shortText = (value, max) => {
+        const text = String(value || '')
+        return text.length > max ? text.slice(0, max - 1) + '…' : text
+      }
+      const children = new Map(themes.map((theme) => [theme.nodeId, []]))
+      const unassigned = []
+      for (const atomic of atomics) {
+        const parent = parentOf.get(atomic.nodeId)
+        if (parent && children.has(parent)) children.get(parent).push(atomic)
+        else unassigned.push(atomic)
+      }
+      const maxCount = Math.max(1, ...Array.from(children.values(), (list) => list.length))
+      const nodes = [{ id: 'root', kind: 'root', label: 'Engram 记忆图谱', count: atomics.length, weight: 1 }]
+      const edges = []
+      const addTheme = (theme, list, title, familyId) => {
+        nodes.push({
+          id: familyId, kind: 'family', label: title, family: title,
+          count: list.length, weight: 0.22 + 0.78 * (list.length / maxCount),
+          statement: theme && theme.statement, pinned: theme && theme.pinned,
+          updatedAt: theme && theme.updatedAt, themeId: theme && theme.nodeId,
+          recent: ageDays(theme && theme.updatedAt) < 14,
+        })
+        edges.push({ source: 'root', target: familyId, kind: 'root', strength: 1 })
+        for (const atomic of list) {
+          const attrs = atomic.attributes || {}
+          const id = 'atomic:' + atomic.nodeId
+          const days = ageDays(atomic.updatedAt)
+          const recency = Math.max(0.15, Math.min(1, 1 - days / 180))
+          nodes.push({
+            id, kind: 'experience', label: shortText(atomic.title || atomic.statement || atomic.nodeId, 42),
+            family: title, parentId: familyId, statement: atomic.statement,
+            experienceId: attrs.experienceId || null,
+            lastSeenAt: atomic.updatedAt || attrs.lastSeenAt || null,
+            weight: Math.max(0.18, Math.min(1, 0.45 * 0.6 + recency * 0.4)),
+            // 亮度衰减只跟记忆年龄有关，投影时算一次，绘制每帧直接读。
+            energy: 0.45 + 0.55 * Math.exp(-days / 120),
+            recent: days < 14,
+            nodeId: atomic.nodeId,
+          })
+          edges.push({ source: familyId, target: id, kind: 'family', strength: 1 })
+        }
+      }
+      for (const theme of themes) {
+        addTheme(theme, children.get(theme.nodeId) || [], shortText(theme.title || theme.statement || theme.nodeId, 48), 'family:' + theme.nodeId)
+      }
+      if (unassigned.length > 0) addTheme(null, unassigned, '未归类', 'family:__unassigned__')
+      return {
+        nodes, edges,
+        summary: { families: themes.length + (unassigned.length > 0 ? 1 : 0), experiences: atomics.length, skills: 0, suites: 0 },
+        status: 'ok',
+      }
+    }
     function Graph(props) {
-      // 详情卡里的「在经验里打开」：由 Console 传入，跳到经验页并选中这一条。
+      // 详情卡里的「查看记忆预览」：由 Console 传入，跳到记忆预览页（nodeId 锚点可后续经 hash 参数带上）。
       const onOpen = props && typeof props.onOpen === 'function' ? props.onOpen : null
-      const graph = useLoad(useCallback(() => request('/graph'), []))
+      // 关系图只有一个数据源：GAM 的顶层投影（根 → 主题 → 原子）。
+      const gamFeed = useLoad(useCallback(() => request('/gam'), []))
+
+      const gamView = useMemo(() => gamGraphData(gamFeed.data), [gamFeed.data])
+      const graph = {
+        data: gamFeed.data ? gamView : null,
+        loading: gamFeed.loading,
+        error: gamFeed.error || (gamView && gamView.error) || null,
+        reload: gamFeed.reload,
+      }
       const settings = useLoad(useCallback(() => request('/settings'), []))
       const canvasRef = useRef(null)
       const wrapRef = useRef(null)
@@ -4463,20 +4212,9 @@ window.__ModuleLoader__.load({
       const [selection, setSelection] = useState(null)
       const [paused, setPaused] = useState(false)
       const [simple, setSimple] = useState(false)
-      const [hideTagEdges, setHideTagEdges] = useState(() => {
-        try { return localStorage.getItem('eng:graphTagEdges') === 'hide' } catch { return false }
-      })
-      const toggleTagEdges = () => {
-        setHideTagEdges((value) => {
-          const next = !value
-          try { localStorage.setItem('eng:graphTagEdges', next ? 'hide' : 'show') } catch { /* 隐私模式忽略 */ }
-          return next
-        })
-      }
       const [query, setQuery] = useState('')
       const [kindFilter, setKindFilter] = useState('all')
-      const [resultFilter, setResultFilter] = useState('all')
-      const [recentOnly, setRecentOnly] = useState(false)
+
       // 「加载全部」：临时跳过 1,200 上限；「图例点击」：只看某一类（不覆盖 kindFilter）。
       const [allowAll, setAllowAll] = useState(false)
       const [focusedFamily, setFocusedFamily] = useState(null)
@@ -4506,7 +4244,6 @@ window.__ModuleLoader__.load({
       const viewData = useMemo(() => {
         if (!graph.data) return graph.data
         let data = graph.data
-        if (hideTagEdges) data = { ...data, edges: (data.edges || []).filter((edge) => edge.kind !== 'label') }
         const allNodes = Array.isArray(data.nodes) ? data.nodes : []
         if (!allowAll && allNodes.length > GRAPH_NODE_CAP) {
           const structural = allNodes.filter((node) => node.kind !== 'experience')
@@ -4524,24 +4261,11 @@ window.__ModuleLoader__.load({
         }
         if (focusedFamily !== null) {
           const nodes = (data.nodes || []).filter((node) => node.id === focusedFamily
-            || (node.kind === 'experience' && graphFamilyIdOf(node.family) === focusedFamily))
+            || (node.kind === 'experience' && (node.parentId === focusedFamily || graphFamilyIdOf(node.family) === focusedFamily)))
           const ids = new Set(nodes.map((node) => node.id))
           data = { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
         }
-        if (resultFilter !== 'all' || recentOnly) {
-          const cutoff = recentOnly ? Date.now() - 30 * 86400000 : null
-          const nodes = (data.nodes || []).filter((node) => {
-            if (node.kind !== 'experience') return true
-            if (resultFilter !== 'all' && node.outcome !== resultFilter) return false
-            if (cutoff !== null) {
-              const stamp = Date.parse(String(node.lastSeenAt || ''))
-              if (!Number.isFinite(stamp) || stamp < cutoff) return false
-            }
-            return true
-          })
-          const ids = new Set(nodes.map((node) => node.id))
-          data = { ...data, nodes, edges: (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target)) }
-        }
+
         if (!simple) {
           if (kindFilter === 'all') return data
           const nodes = (data.nodes || []).filter((node) => node.kind === kindFilter)
@@ -4552,7 +4276,7 @@ window.__ModuleLoader__.load({
         const ids = new Set(nodes.map((node) => node.id))
         const edges = (data.edges || []).filter((edge) => ids.has(edge.source) && ids.has(edge.target))
         return { ...data, nodes, edges }
-      }, [graph.data, allowAll, focusedFamily, simple, hideTagEdges, kindFilter, resultFilter, recentOnly])
+      }, [graph.data, allowAll, focusedFamily, simple, kindFilter])
       const searchHits = useMemo(() => {
         const term = query.trim().toLowerCase()
         if (term === '') return []
@@ -4651,17 +4375,14 @@ window.__ModuleLoader__.load({
         // 渐变对象按「颜色 + 半径桶 + 明暗」缓存；坐标都在局部原点，
         // 画之前 translate 到节点位置，复用同一对象不会串位。
         // 0.47：上限 256 < 节点数时每 1–2 帧整表清空一次，缓存等于没有；改为「命中移到队尾 +
-        // 满了只淘汰最旧一条」，上限按「节点 × 每颗节点用的 key 数」留足。
+        // 满了只淘汰最早一条」，上限按「节点 × 每颗节点用的 key 数」留足。
         const RADIAL_CACHE_LIMIT = 2048
         const radialCache = new Map()
         // 0.47b：stops 改成惰性工厂——命中缓存时不再每帧拼 rgba 串（profile 里 withAlpha+memoColor 占 ~31%）。
         const cachedRadial = (key, r0, r1, makeStops) => {
           const hit = radialCache.get(key)
-          if (hit !== undefined) {
-            radialCache.delete(key)
-            radialCache.set(key, hit)
-            return hit
-          }
+          // 命中直接返回：LRU 的 delete+set 会让 Map 写放大，半径桶稳定后不需要严苛 LRU。
+          if (hit !== undefined) return hit
           const gradient = ctx.createRadialGradient(0, 0, r0, 0, 0, r1)
           for (const [offset, color] of makeStops()) gradient.addColorStop(offset, color)
           if (radialCache.size >= RADIAL_CACHE_LIMIT) {
@@ -4761,14 +4482,12 @@ window.__ModuleLoader__.load({
           if (node.kind === 'skill') return 4.5 + Math.pow(w, 0.9) * 5.5
           return 1.1 + Math.pow(w, 0.9) * 3.2
         }
-        const project = (entry, time) => {
+        // 相机三角每帧只算一次，投影里上百个节点共用，避免每节点 4 次 sin/cos。
+        const project = (entry, time, camera) => {
           const wx = entry.x + Math.sin(time / 3200 + entry.phase) * 7
           const wy = entry.y + Math.cos(time / 4100 + entry.phase) * 5
           const wz = entry.z + Math.sin(time / 2700 + entry.phase * 1.3) * 7
-          const cy = Math.cos(cam.yaw + (store.viewYaw || 0))
-          const sy = Math.sin(cam.yaw + (store.viewYaw || 0))
-          const cp = Math.cos(cam.pitch + (store.viewPitch || 0))
-          const sp = Math.sin(cam.pitch + (store.viewPitch || 0))
+          const { cy, sy, cp, sp } = camera
           const x1 = wx * cy - wz * sy
           const z1 = wx * sy + wz * cy
           const y1 = wy * cp - z1 * sp
@@ -4804,7 +4523,7 @@ window.__ModuleLoader__.load({
               existing.targetAlpha = 1
               existing.parentId = parentMap.get(node.id) || null
               existing.orbitSpeed = node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0
-              existing.spinSpeed = node.kind === 'family' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08
+              existing.spinSpeed = node.kind === 'family' ? 0.10 : node.kind === 'root' ? 0.06 : 0.08
             } else {
               store.nodes.set(node.id, {
                 node, x: shape.x, y: shape.y, z: shape.z,
@@ -4812,7 +4531,7 @@ window.__ModuleLoader__.load({
                 targetX: shape.x, targetY: shape.y, targetZ: shape.z,
                 parentId: parentMap.get(node.id) || null,
                 orbitSpeed: node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0,
-                spinSpeed: node.kind === 'family' ? 0.10 : node.kind === 'suite' ? 0.12 : node.kind === 'skill' ? 0.14 : node.kind === 'root' ? 0.06 : 0.08,
+                spinSpeed: node.kind === 'family' ? 0.10 : node.kind === 'root' ? 0.06 : 0.08,
                 spinAngle: 0,
                 r: 0, alpha: 0, targetAlpha: 1,
                 currentWeight: 0.08, targetWeight: Number(node.weight) || 0.3,
@@ -5068,6 +4787,12 @@ window.__ModuleLoader__.load({
           if (rotation !== 0 && store.dragging === null && now > (store.autoPauseUntil || 0)) cam.yaw += rotation * dt
           const cx = width / 2
           const cy = height / 2
+          const cameraTrig = {
+            cy: Math.cos(cam.yaw + (store.viewYaw || 0)),
+            sy: Math.sin(cam.yaw + (store.viewYaw || 0)),
+            cp: Math.cos(cam.pitch + (store.viewPitch || 0)),
+            sp: Math.sin(cam.pitch + (store.viewPitch || 0)),
+          }
           ctx.clearRect(0, 0, width, height)
           // 很轻的暗角：让视线落在中间的主星上，浅色主题只加一点墨感。
           // 预渲染版与逐帧重建版是同一条渐变，只是画一次存起来（0.47）。
@@ -5109,8 +4834,8 @@ window.__ModuleLoader__.load({
             entry.alpha += (entry.targetAlpha - entry.alpha) * Math.min(1, dt * 4)
             entry.r += (radiusOf(entry.node, entry.currentWeight) - entry.r) * Math.min(1, dt * 6)
           }
-          // 分类主星本身用更慢的角速度绕根漂移；经验云跟着主星当前位置走，
-          // 这样主星、经验云、技能带不是同一块板在转。
+          // 分类主星本身用更慢的角速度绕根漂移；原子云跟着主星当前位置走，
+          // 这样主星、原子云、技能带不是同一块板在转。
           for (const entry of store.nodes.values()) {
             if (entry.node.kind !== 'family') continue
             const angle = store.t * 0.018 + (entry.phase || 0)
@@ -5123,7 +4848,7 @@ window.__ModuleLoader__.load({
             if (entry.node.kind === 'family') {
               // 上面第一遍已经算过主星漂移。
             } else if (parent && parent !== entry) {
-              // 小经验像小星星一样绕分类节点公转；技能仍随套件的自旋走。
+              // 小原子像小星星一样绕主题节点公转；技能仍随套件的自旋走。
               const angle = entry.node.kind === 'experience'
                 ? store.t * (entry.orbitSpeed || 0.24)
                 : (parent.spinAngle || 0)
@@ -5139,7 +4864,7 @@ window.__ModuleLoader__.load({
               entry.y = entry.baseY
               entry.z = entry.baseZ
             }
-            const projected = project(entry, store.t)
+            const projected = project(entry, store.t, cameraTrig)
             entry.screenX = projected.x
             entry.screenY = projected.y
             entry.screenF = projected.f
@@ -5253,26 +4978,22 @@ window.__ModuleLoader__.load({
             ctx.restore()
           }
           const tPulses = performance.now()
-          const ordered = [...store.nodes.values()].sort((left, right) => right.depth - left.depth)
+          const ordered = store.ordered || (store.ordered = [])
+          ordered.length = 0
+          for (const entry of store.nodes.values()) ordered.push(entry)
+          ordered.sort((left, right) => right.depth - left.depth)
           let polyBudget = GRAPH_POLY_BUDGET
           for (const entry of ordered) {
             if (entry.alpha <= 0.01) { if (entry.targetAlpha === 0) store.nodes.delete(entry.node.id); continue }
             if (entry.screenX < -60 || entry.screenX > width + 60 || entry.screenY < -60 || entry.screenY > height + 60) continue
             const node = entry.node
             const isSelected = store.selected !== null && store.selected === node.id
-            // 三类节点分开取色：经验=主色、类型=第二停靠点、技能=高亮色。
+            // 三类节点分开取色：原子=主色、主题=第二停靠点、技能=高亮色。
             // 这样主题渐变（多停靠点）才看得出来，不然图上一片单色。
-            const color = node.kind === 'skill' ? (palette.highlight || palette.node) : node.kind === 'suite' ? (palette.node2 || palette.node) : node.kind === 'family' ? (palette.node2 || palette.node) : palette.node
+            const color = node.kind === 'skill' ? (palette.highlight || palette.node) : node.kind === 'family' ? (palette.node2 || palette.node) : palette.node
             const breathing = node.recent ? 1 + Math.sin(store.t * 1.8 + entry.phase) * 0.09 : 1 + Math.sin(store.t * 0.9 + entry.phase) * 0.02
             const nearFactor = Math.min(1.6, Math.max(0.35, entry.screenF))
-            let energy = 1
-            if (node.kind === 'experience' && node.lastSeenAt) {
-              const stamp = Date.parse(String(node.lastSeenAt))
-              if (Number.isFinite(stamp)) {
-                const days = Math.max(0, (Date.now() - stamp) / 86400000)
-                energy = 0.45 + 0.55 * Math.exp(-days / 120)
-              }
-            }
+            const energy = node.kind === 'experience' && Number.isFinite(node.energy) ? node.energy : 1
             const related = focusId === null || neighbors.has(node.id)
             const alphaBase = entry.alpha * Math.min(1, 0.2 + entry.screenF * 0.85) * breathing * energy * (related ? 1 : (isolateRef.current && focusId !== null ? 0.06 : 0.3)) * (isSelected ? 1.2 : 1)
             const screenRadius = Math.max(0.4, entry.r * entry.screenF * (0.85 + entry.currentWeight * 0.3))
@@ -5337,11 +5058,11 @@ window.__ModuleLoader__.load({
                 else drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, store.t)
                 ctx.restore()
               }
-              // 正多面体：发光线框 + 半透明面；技能/经验缩小后仍退回 2D 轮廓。
+              // 正多面体：发光线框 + 半透明面；技能/原子缩小后仍退回 2D 轮廓。
               const solid = graphSolidForNode(node)
               const polyMinRadius = node.kind === 'skill' ? 1.8 : 2.8
-              // 族主星 2D 化：47 个族全画正多面体会把预算顶到 76/80，画面也失去主次。
-              // 只有「条数 ≥8 的大族 / 选中 / 悬停」保留多面体，其余走六边形 + 光晕。
+              // 主题主星 2D 化：全部主题都画正多面体会把预算顶到 76/80，画面也失去主次。
+              // 只有「条数 ≥8 的大主题 / 选中 / 悬停」保留多面体，其余走六边形 + 光晕。
               const familyPoly = isSelected || store.hovered === node.id || (Number(node.count) || 0) >= 8
               const poly = solid && screenRadius > polyMinRadius && (node.kind === 'family' ? familyPoly : (node.kind === 'suite' || node.kind === 'root' || isSelected || node.kind === 'skill')) && (isSelected || polyBudget > 0)
               if (poly) {
@@ -5449,7 +5170,7 @@ window.__ModuleLoader__.load({
           const placedLabels = []
           let labelCount = 0
           for (const candidate of candidates) {
-            if (labelCount >= 40) break
+            if (labelCount >= 16) break
             const entry = candidate.entry
             const raw = String(entry.node.label || entry.node.id || '')
             if (raw === '') continue
@@ -5459,11 +5180,23 @@ window.__ModuleLoader__.load({
               textWidth = ctx.measureText(label).width
               labelWidths.set(label, textWidth)
             }
-            const x = Math.max(6, Math.min(width - textWidth - 20, entry.screenX + Math.max(8, entry.r * entry.screenF) + 6))
-            const y = Math.max(6, Math.min(height - 30, entry.screenY - 10))
-            const box = { x: x - 2, y: y - 2, w: textWidth + 18, h: 24 }
-            if (placedLabels.some((other) => box.x < other.x + other.w && box.x + box.w > other.x && box.y < other.y + other.h && box.y + box.h > other.y)) continue
+            // 右半边的星把标签放到左侧，靠近边缘时不再被迫挤成一列；
+            // 上下再给几档错位，主题多的时候也能尽量每个都露出来。
+            const side = entry.screenX > width * 0.62 ? -1 : 1
+            const rawX = entry.screenX + side * (Math.max(8, entry.r * entry.screenF) + 6) - (side < 0 ? textWidth : 0)
+            const x = Math.max(6, Math.min(width - textWidth - 20, rawX))
+            const yOffsets = [0, -22, 22, -44, 44]
+            let box = null
+            for (const offset of yOffsets) {
+              const y = Math.max(6, Math.min(height - 30, entry.screenY - 10 + offset))
+              const candidateBox = { x: x - 2, y: y - 2, w: textWidth + 18, h: 24 }
+              if (placedLabels.some((other) => candidateBox.x < other.x + other.w && candidateBox.x + candidateBox.w > other.x && candidateBox.y < other.y + other.h && candidateBox.y + candidateBox.h > other.y)) continue
+              box = candidateBox
+              break
+            }
+            if (box === null) continue
             placedLabels.push(box)
+            const y = box.y + 2
             labelCount += 1
             ctx.save()
             ctx.globalAlpha = 0.94
@@ -5553,6 +5286,7 @@ window.__ModuleLoader__.load({
             ? { background: '#0b1020' }
             : surfaceNow === 'light' ? { background: '#f6f8fc' } : undefined
       const familyNodes = graph.data && Array.isArray(graph.data.nodes) ? graph.data.nodes.filter((node) => node.kind === 'family') : []
+      const kindLabels = { root: '根', family: '主题', experience: '原子' }
       const focusedFamilyNode = focusedFamily === null ? null : (familyNodes.find((node) => node.id === focusedFamily) || null)
       const graphSummary = graph.data && graph.data.summary ? graph.data.summary : null
       const zoomBy = (factor) => { if (zoomRef.current) zoomRef.current(factor) }
@@ -5582,13 +5316,14 @@ window.__ModuleLoader__.load({
             }, allowAll ? `恢复 ${GRAPH_NODE_CAP}` : '加载全部')
             : null)
         : null
+
       return h('div', {
         ref: wrapRef,
         className: 'eng-graph-canvas-wrap',
         style: surfaceStyle,
         tabIndex: 0,
         role: 'group',
-        'aria-label': '关系图；方向键切换节点，/ 搜索，+/- 缩放，0 适配，空格暂停',
+        'aria-label': 'GAM 记忆图谱关系图；方向键切换主题与原子，/ 搜索，+/- 缩放，0 适配，空格暂停',
         onKeyDown: (event) => {
           if (event.target && (event.target.tagName === 'INPUT' || event.target.tagName === 'BUTTON')) return
           if (event.key === '+' || event.key === '=') { zoomBy(0.9); event.preventDefault() }
@@ -5608,6 +5343,8 @@ window.__ModuleLoader__.load({
         },
       },
         h('canvas', { ref: canvasRef, className: 'eng-graph-canvas', 'aria-label': '3D 记忆海' }),
+        h('div', { className: 'eng-graph-view-bar' },
+          h('span', { className: 'eng-graph-view-tag' }, '关系图')),
         h('button', {
           className: 'eng-graph-fullscreen',
           type: 'button',
@@ -5656,50 +5393,35 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'eng-graph-search-hit',
                   onClick: () => { selectNode(node); setQuery('') },
-                }, `${node.label || node.id} · ${node.kind}`))) : null),
+                }, `${node.label || node.id} · ${kindLabels[node.kind] || node.kind}`))) : null),
           h('div', { className: 'eng-graph-drawer-label' }, '筛选'),
           // 0.43 D3：单选筛选统一走 Segmented（chip 密度）。容器不再自己画边框，
-          // 与设置页二级、经验页视图条共用一套选中态。
+          // 与设置页二级共用一套选中态。
           h(Segmented, {
-            items: [['all', '全部'], ['family', '族'], ['experience', '经验'], ['skill', '技能'], ['suite', '套件']].map(([key, label]) => ({ key, label })),
+            items: [['all', '全部'], ['family', '主题'], ['experience', '原子']].map(([key, label]) => ({ key, label })),
             value: kindFilter,
             onChange: setKindFilter,
             size: 'chip',
             semantic: 'filter',
             ariaLabel: '关系图节点筛选',
           }),
-          h('div', { className: 'eng-graph-filters' },
-            h(Segmented, {
-              items: [['all', '全部结果'], ['success', '成功'], ['partial', '部分'], ['failed', '失败'], ['unknown', '未知']].map(([key, label]) => ({ key, label })),
-              value: resultFilter,
-              onChange: setResultFilter,
-              size: 'chip',
-              semantic: 'filter',
-              ariaLabel: '关系图结果筛选',
-            }),
-            h('button', {
-              type: 'button',
-              className: 'eng-seg-btn',
-              'data-active': recentOnly ? 'true' : 'false',
-              'aria-pressed': recentOnly ? 'true' : 'false',
-              onClick: () => setRecentOnly((value) => !value),
-            }, h('span', { className: 'eng-seg-label' }, '最近 30 天'))),
+
           h('div', { className: 'eng-graph-drawer-label' }, '视图'),
           h('div', { className: 'eng-graph-filters', role: 'group', 'aria-label': '关系图视图' },
             h('button', { type: 'button', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
             h('button', { type: 'button', 'data-active': paused ? 'true' : 'false', onClick: () => setPaused((value) => !value) }, paused ? '继续旋转' : '暂停旋转'),
             h('button', { type: 'button', 'data-active': simple ? 'true' : 'false', 'aria-pressed': simple ? 'true' : 'false', onClick: () => setSimple((value) => !value) }, '精简视图'),
-            h('button', { type: 'button', 'data-active': hideTagEdges ? 'true' : 'false', 'aria-pressed': hideTagEdges ? 'true' : 'false', title: '隐藏/显示共同标签的小经验之间的虚线', onClick: toggleTagEdges }, hideTagEdges ? '显示同标签连线' : '隐藏同标签连线'),
             selection === null ? null : h('button', { type: 'button', 'data-active': isolate ? 'true' : 'false', 'aria-pressed': isolate ? 'true' : 'false', onClick: () => setIsolate((value) => !value) }, isolate ? '显示全部' : '只看邻居')),
           h('div', { className: 'eng-graph-drawer-label' }, '图例'),
-          graphSummary ? h('div', { className: 'eng-muted' }, `${graphSummary.families} 族 · ${graphSummary.experiences} 条经验 · ${graphSummary.skills} 个技能 · ${graphSummary.suites} 个套件`) : null,
+          graphSummary ? h('div', { className: 'eng-muted' },
+            graphSummary.families + ' 个主题 · ' + graphSummary.experiences + ' 条原子 · 只画根 → 主题 → 原子') : null,
           h('div', { className: 'eng-graph-legend-inline' }, familyNodes.slice(0, 10).map((node) => h('button', {
             key: node.id,
             type: 'button',
             className: 'eng-graph-legend-btn',
             'data-active': focusedFamily === node.id ? 'true' : 'false',
             'aria-pressed': focusedFamily === node.id ? 'true' : 'false',
-            title: `只看「${node.label || node.id}」：本类节点 + 本类经验 + 相关边（再点一次恢复）`,
+            title: '只看「' + (node.label || node.id) + '」：本主题 + 它的原子 + 相关边（再点一次恢复）',
             onClick: () => setFocusedFamily((current) => (current === node.id ? null : node.id)),
           },
           h('span', { className: 'eng-legend-dot' }),
@@ -5727,33 +5449,33 @@ window.__ModuleLoader__.load({
             .filter((node) => node.kind !== 'root')
             .slice(0, 300)
             .map((node) => h('li', { key: node.id },
-              h('button', { type: 'button', onClick: () => selectNode(node) }, `${node.label || node.id}（${({ family: '族', suite: '套件', skill: '技能', experience: '经验' })[node.kind] || node.kind}）`)))),
-        (graph.error || (graph.data && graph.data.storeError))
+              h('button', { type: 'button', onClick: () => selectNode(node) }, `${node.label || node.id}（${kindLabels[node.kind] || node.kind}）`)))),
+        graph.error
           ? h('div', { className: 'eng-graph-error' },
-            h(Banner, { bad: true }, graph.error || `经验数据读取失败：${graph.data.storeError.message}${graph.data.storeError.file ? `（${graph.data.storeError.file}）` : ''}`))
+            h(Banner, { bad: true }, graph.error))
           : null,
         selection === null ? noteRow : h('div', { className: 'eng-graph-detail' },
-          h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'family' ? 'brand' : outcomeOf(selection.outcome)[1] }, selection.kind === 'family' ? '族' : selection.kind === 'suite' ? '套件' : selection.kind === 'skill' ? '技能' : '经验')),
+          h('div', { className: 'eng-graph-detail-meta' }, h(Badge, { tone: selection.kind === 'skill' ? 'warn' : selection.kind === 'suite' ? 'brand' : selection.kind === 'family' ? 'brand' : 'muted' }, kindLabels[selection.kind] || selection.kind)),
           h('h3', { className: 'eng-graph-detail-title' }, selection.label || selection.id),
           h('dl', { className: 'eng-kv' },
-            selection.kind === 'experience' ? h('dt', null, '结果') : null,
-            selection.kind === 'experience' ? h('dd', null, `${outcomeOf(selection.outcome)[0]} · G ${fmtNumber(selection.G)}`) : null,
+
+
             selection.kind === 'skill' ? h('dt', null, '使用') : null,
             selection.kind === 'skill' ? h('dd', null, `uses ${selection.uses || 0} · helped ${selection.helped || 0} · hurt ${selection.hurt || 0}`) : null,
             selection.kind === 'skill' && (selection.childCount || 0) > 0 ? h('dt', null, '子技能') : null,
             selection.kind === 'skill' && (selection.childCount || 0) > 0 ? h('dd', null, String(selection.childCount)) : null,
             selection.kind === 'suite' ? h('dt', null, '子技能数') : null,
             selection.kind === 'suite' ? h('dd', null, String(selection.count || 0)) : null,
-            selection.kind === 'family' ? h('dt', null, '经验数') : null,
+            selection.kind === 'family' ? h('dt', null, '原子数') : null,
             selection.kind === 'family' ? h('dd', null, String(selection.count || 0)) : null,
-            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, selection.kind === 'family' ? graphFamilyNameOf(selection.id) : String(selection.id || '').replace(/^(exp|skill|suite):/, ''))),
+            h('dt', null, 'id'), h('dd', { className: 'eng-mono' }, selection.kind === 'family' ? graphFamilyNameOf(selection.id) : (selection.experienceId || String(selection.id || '').replace(/^(exp|skill|suite):/, '')))),
           noteRow === null ? null : h('div', { className: 'eng-graph-detail-note' }, noteRow),
-          onOpen !== null && selection.kind === 'experience'
+          onOpen !== null && selection.kind === 'experience' && selection.experienceId
             ? h('button', {
               type: 'button',
               className: 'eng-graph-detail-open',
-              onClick: () => onOpen(String(selection.id || '').replace(/^exp:/, '')),
-            }, '在经验里打开')
+              onClick: () => onOpen(selection.experienceId),
+            }, '查看记忆预览')
             : null))
     }
 
@@ -5807,13 +5529,13 @@ window.__ModuleLoader__.load({
       }
       return h('div', { className: 'eng-card eng-detail' },
         h('h3', { className: 'eng-detail-title' }, '数据体积与整理'),
-        h('div', { className: 'eng-muted eng-section-note' }, '只动本来就不参与召回的数据：旧用法日志折叠成按天汇总，已取代/已删除的旧行移进 archive/（可还原），技能历史只留最近几份；活跃经验一条不删。有 git 仓库时先自动提交一次再动手。'),
+        h('div', { className: 'eng-muted eng-section-note' }, '只动本来就不参与召回的数据：历史用法日志折叠成按天汇总，已取代/已删除的行移进 archive/（可还原），技能历史只留最近几份；活跃记忆一条不删。有 git 仓库时先自动提交一次再动手。'),
         plan.error
           ? h('div', { className: 'eng-bad-text' }, '清单读取失败：' + plan.error)
           : h('dl', { className: 'eng-kv' },
             h('dt', null, '数据占用'), h('dd', null, fmtBytes(total.bytes || 0) + ' · ' + (total.files || 0) + ' 个文件'),
             h('dt', null, '用法日志'), h('dd', null, '可折叠 ' + (usage.fold || 0) + ' 条 · 保留 ' + (usage.keep || 0) + ' 条（阈值 ' + (policy.usageDays === undefined ? 30 : policy.usageDays) + ' 天）'),
-            h('dt', null, '隐藏经验'), h('dd', null, '可归档 ' + (archive.count || 0) + ' 条 · 活跃 ' + (archive.active || 0) + ' 条不动（阈值 ' + (policy.archiveDays === undefined ? 90 : policy.archiveDays) + ' 天）'),
+            h('dt', null, '已归档记忆'), h('dd', null, '可归档 ' + (archive.count || 0) + ' 条 · 活跃 ' + (archive.active || 0) + ' 条不动（阈值 ' + (policy.archiveDays === undefined ? 90 : policy.archiveDays) + ' 天）'),
             h('dt', null, '技能历史'), h('dd', null, '可清理 ' + (skills.prunable || 0) + ' 份 · 现有 ' + (skills.historyFiles || 0) + ' 份（每技能留 ' + (policy.skillVersions === undefined ? 3 : policy.skillVersions) + ' 份）'),
             h('dt', null, '整理前备份'), h('dd', null, d.git && d.git.isRepo ? '有 git 仓库，会先提交' : '没有 git 仓库，跳过提交')),
         h('div', { className: 'eng-actions', style: { marginTop: 10 } },
@@ -6053,7 +5775,7 @@ window.__ModuleLoader__.load({
           }
           const reason = result && typeof result.reason === 'string' ? result.reason : ''
           const overwriteNote = result && result.overwrote
-            ? `（用本地覆盖了远端${result.backupRef ? `；旧远端 HEAD 存在 ${result.backupRef}` : ''}）`
+            ? `（用本地覆盖了远端${result.backupRef ? `；远端先前的 HEAD 已备份 ${result.backupRef}` : ''}）`
             : ''
           setSyncNotice(reason === '' ? `${label}完成${overwriteNote}` : `${label}：${reason}${overwriteNote}`)
         } catch (caught) {
@@ -6085,7 +5807,7 @@ window.__ModuleLoader__.load({
           }
           const reason = result && typeof result.reason === 'string' ? result.reason : ''
           const overwriteNote = result && result.overwrote
-            ? `（用本地覆盖了远端${result.backupRef ? `；旧远端 HEAD 存在 ${result.backupRef}` : ''}）`
+            ? `（用本地覆盖了远端${result.backupRef ? `；远端先前的 HEAD 已备份 ${result.backupRef}` : ''}）`
             : ''
           setSyncNotice(reason === '' ? `同步完成${overwriteNote}` : `同步：${reason}`)
         } catch (caught) {
@@ -6244,7 +5966,7 @@ window.__ModuleLoader__.load({
           const update = draftSetter(setDraft)
           let control
           if (field.type === 'boolean') {
-            // 未保存过的项按字段声明的默认值显示（如「自动记录回合」0.51 起默认开），而不是一律显示关。
+            // 未保存过的项按字段声明的默认值显示（如「自动沉淀回合」0.51 起默认开），而不是一律显示关。
             const checked = value === undefined ? field.default === true : value === true
             control = h('label', { className: 'eng-actions', style: { fontWeight: 400 } },
               h('input', { type: 'checkbox', checked, onChange: (event) => update(field.key, event.target.checked) }),
@@ -6290,7 +6012,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'eng-stat-main' }, main),
         sub ? h('div', { className: 'eng-muted' }, sub) : null)
       // 0.42 D2：「标签分级」不再占一级导航，收进设置 →「分类与标签」。
-      const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与关系图'], ['tags', '分类与标签'], ['maintenance', '维护']]
+      const nav = [['storage', '存储位置'], ['backup', '备份与账号'], ['kernel', '内核参数'], ['ui', '界面与记忆图谱'], ['tags', '分类与标签'], ['maintenance', '维护']]
       // 0.43 D3：这是页内二级导航，不是 tablist —— 用 nav 语义（aria-current）而不是 aria-selected。
       const subnav = h(Segmented, {
         items: nav.map(([key, label]) => ({ key, label })),
@@ -6302,14 +6024,14 @@ window.__ModuleLoader__.load({
       })
       return h('div', { className: 'eng-fill eng-stack' },
         subnav,
-        // 通用反馈：不论哪个分区的按钮，结果都固定显示在导航正下方。
+        // 通用反馈：不论哪个分区的按钮，回执都固定显示在导航正下方。
         notice !== '' ? h(Banner, { role: 'status' }, notice) : null,
         busyLabel !== '' ? h(Banner, { role: 'status' }, busyLabel) : null,
         h('div', { className: 'eng-scroll eng-stack' },
         section === 'storage' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '存储位置'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '选一个父目录，经验库会自动建在它下面的 .exp 里；也可以直接选已有的 .exp。'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '选一个父目录，Engram 会自动建在它下面的 .exp 里；也可以直接选已有的 .exp。'),
           h('div', { className: 'eng-actions', style: { marginBottom: 10 } },
             h('input', {
               className: 'eng-input',
@@ -6331,7 +6053,7 @@ window.__ModuleLoader__.load({
           h('dl', { className: 'eng-kv' },
             h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
-            h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
+            h('dt', null, '先前数据文件（回退）'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '该文件大小'), h('dd', null, fmtBytes(data.bytes)),
             h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
             h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'))),
@@ -6346,14 +6068,14 @@ window.__ModuleLoader__.load({
               h('dl', { className: 'eng-kv' },
                 h('dt', null, 'manifest'), h('dd', { className: 'eng-mono' }, fmtBytes(storage.manifestBytes)),
                 h('dt', null, '分片'), h('dd', null, `${storage.bucketFiles || 0} 个文件 · ${fmtBytes(storage.bucketBytes)}`),
-                h('dt', null, '冷档'), h('dd', null, Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件 · ${fmtBytes(storage.coldBytes)}` : '暂无（安全阀未触发）'),
+                h('dt', null, '冷存储'), h('dd', null, Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件 · ${fmtBytes(storage.coldBytes)}` : '暂无（安全阀未触发）'),
                 h('dt', null, 'legacy'), h('dd', null, legacy && legacy.exists ? `${fmtBytes(legacy.bytes)} · 迁移前快照，可删` : '无'),
                 h('dt', null, '总计'), h('dd', null, `${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件`))))
       ] : null,
         section === 'backup' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, 'Git 同步'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 12 } }, '把经验库当普通 git 仓库同步到远端：只提交当前数据目录，拉取只做 fast-forward，冲突交回给人。选好仓库就等于连上了，不用再点第二次。'),
+          h('div', { className: 'eng-muted', style: { marginBottom: 12 } }, '把 Engram 数据目录当普通 git 仓库同步到远端：只提交当前数据目录，拉取只做 fast-forward，冲突交回给人。选好仓库就等于连上了，不用再点第二次。'),
           h('div', { className: 'eng-git-status' },
             h(Badge, { tone: connectedNow ? 'ok' : 'muted' }, connectedNow ? '已连接' : '未连接'),
             h('span', { className: 'eng-mono', style: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, connectedNow ? gitUrlNow : '选一个仓库，或填地址连接'),
@@ -6451,7 +6173,7 @@ window.__ModuleLoader__.load({
 
         section === 'ui' ? [
         h('div', { className: 'eng-card eng-detail' },
-          h('h3', { className: 'eng-detail-title' }, '界面与关系图'),
+          h('h3', { className: 'eng-detail-title' }, '界面与记忆图谱'),
           h('div', { className: 'eng-form-grid' }, renderFields(spec.ui, uiDraft, setUiDraft)),
           h('div', { className: 'eng-muted', style: { marginBottom: 8 } }, '外观跟随 DSH 主题：白底 + 蓝强调 + 灰点缀；切换浅色 / 深色或换肤会自动生效。'),
           h('div', { className: 'eng-field' },
@@ -6465,9 +6187,10 @@ window.__ModuleLoader__.load({
         section === 'kernel' ? [
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '内核参数'),
-          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '关系图主题/配色/旋转/泛光/浮尘都在「界面与关系图」里切换；内核算力参数保存后动态生效。'),
-          h('div', { className: 'eng-form-grid' }, renderFields(spec.config, configDraft, setConfigDraft)),
+          h('div', { className: 'eng-muted', style: { marginBottom: 10 } }, '记忆图谱关系星图的主题/配色/旋转/泛光/浮尘在「界面与记忆图谱」里切换；内核算力参数保存后动态生效。GAM 流水线开关与图谱计数见下方只读状态卡（「沉淀候选」开关已移除，避免与流水线共用 consolidation 键）。'),
+          h('div', { className: 'eng-form-grid' }, renderFields(spec.config.filter((field) => field.key !== 'consolidation' && field.key !== 'consolidationMinSamples'), configDraft, setConfigDraft)),
           h('div', { className: 'eng-actions' }, h(Button, { kind: 'primary', disabled: busy, onClick: () => post({ config: configDraft }) }, busyLabel.startsWith('正在保存设置') ? '保存中…' : '保存内核参数'))),
+        h(GamStatusCard),
         h(ShadowP0Card)
         ] : null,
         section === 'tags' ? [
@@ -6478,26 +6201,26 @@ window.__ModuleLoader__.load({
         section === 'maintenance' ? [
         h(RetentionCard),
         // 0.44 D6：存储结构从首页搬到这里。首页不该出现 manifest / family-flat / schema
-        // 这类内核词，它们只在「排查为什么某条经验没落盘」时才有意义。
+        // 这类内核词，它们只在「排查为什么某条记忆没落盘」时才有意义。
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '存储结构'),
-          h('div', { className: 'eng-muted eng-section-note' }, '文件的真实分布。平时不用看，排查「某条经验为什么没落盘」时才需要。'),
+          h('div', { className: 'eng-muted eng-section-note' }, '文件的真实分布。平时不用看，排查「某条记忆为什么没落盘」时才需要。'),
           storage === null
             ? h('div', { className: 'eng-muted' }, '暂无存储信息')
             : storage.layout === 'family-flat'
               ? h('div', { className: 'eng-storage-grid' },
-                storageCell('清单', fmtBytes(storage.manifestBytes), '一张索引表：有哪些族、各在哪个文件'),
-                storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
+                storageCell('清单', fmtBytes(storage.manifestBytes), '一张索引表：有哪些记忆分片、各在哪个文件'),
+                storageCell('记忆分片', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
                 storageCell('查找索引', `${storage.indexFiles || 0} 个`, fmtBytes(storage.indexBytes)),
-                storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
+                storageCell('冷存储', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
               : storage.layout === 'family'
                 ? h('div', { className: 'eng-storage-grid' },
-                  storageCell('清单', fmtBytes(storage.manifestBytes), '分族清单'),
-                  storageCell('族文件', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
-                  storageCell('冷档', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
-                : h('div', { className: 'eng-muted' }, '仍是旧布局（单文件）：请先迁移到分族布局，这里只展示新口径。'),
+                  storageCell('清单', fmtBytes(storage.manifestBytes), '分片清单'),
+                  storageCell('记忆分片', `${storage.familyFiles || 0} 个`, fmtBytes(storage.familyBytes)),
+                  storageCell('冷存储', Number(storage.coldFiles) > 0 ? fmtBytes(storage.coldBytes) : '暂无', Number(storage.coldFiles) > 0 ? `${storage.coldFiles} 个文件` : '容量安全阀未触发'))
+                : h('div', { className: 'eng-muted' }, '仍是单文件布局：请先迁移到分片布局，这里只展示新口径。'),
           storage !== null && (storage.layout === 'family' || storage.layout === 'family-flat')
-            ? h('div', { className: 'eng-muted eng-section-note' }, `总计 ${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件 · 族 ${storage.familyFiles || 0}`)
+            ? h('div', { className: 'eng-muted eng-section-note' }, `总计 ${fmtBytes(storage.totalBytes)} · ${storage.fileCount || 0} 个文件 · 分片 ${storage.familyFiles || 0}`)
             : null),
         h('div', { className: 'eng-card eng-detail' },
           h('h3', { className: 'eng-detail-title' }, '技能校验'),
@@ -6509,7 +6232,7 @@ window.__ModuleLoader__.load({
           h('dl', { className: 'eng-kv' },
             h('dt', null, '当前根'), h('dd', { className: 'eng-mono' }, data.currentRoot || '（未设置，用默认）'),
             h('dt', null, '生效目录'), h('dd', { className: 'eng-mono' }, data.dataDir || '—'),
-            h('dt', null, '经验库文件'), h('dd', { className: 'eng-mono' }, data.file || '—'),
+            h('dt', null, '先前数据文件（回退）'), h('dd', { className: 'eng-mono' }, data.file || '—'),
             h('dt', null, '该文件大小'), h('dd', null, fmtBytes(data.bytes)),
             h('dt', null, '运行中版本'), h('dd', null, data.version || '—'),
             h('dt', null, '已装版本'), h('dd', null, versions !== null && versions.installed ? versions.installed : '—'),
@@ -6520,156 +6243,68 @@ window.__ModuleLoader__.load({
         ] : null))
     }
 
-    /** 对象页（0.35 对象链的 UI 适配）：只读；写入口仍是 exp_object 工具。 */
-    function Objects(props) {
-      const load = useLoad(useCallback(() => request('/objects'), []))
-      useRefreshEvent(useCallback(() => load.reload(), [load.reload]))
-      const [selectedId, setSelectedId] = useState(null)
-      const [query, setQuery] = useState('')
-      if (load.loading && !load.data) return h(Skeleton, { rows: 6 })
-      if (load.error) return h(ErrorState, { message: load.error, onRetry: load.reload })
-      const data = load.data || { available: false, total: 0, objects: [] }
-      const objects = Array.isArray(data.objects) ? data.objects : []
-      if (data.available === false) {
-        return h('div', { className: 'eng-fill' }, h('div', { className: 'eng-card eng-scroll', style: { margin: 12 } },
-          h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '对象链')),
-          h(Empty, null, data.error
-            ? `对象数据读不到：${data.error}`
-            : '还没有对象链。对象链由 exp_object 工具写入，记录一件事按什么顺序做完；控制台只读。')))
-      }
-      if (objects.length === 0) {
-        return h('div', { className: 'eng-fill' }, h('div', { className: 'eng-card eng-scroll', style: { margin: 12 } },
-          h('div', { className: 'eng-section-head' }, h('h3', { className: 'eng-section-title' }, '对象链')),
-          h(Empty, null, '还没有对象链。多步任务用 exp_object 记分步链（对象名=任务、一条链=一次做法、一步=族+方向）；控制台只读。')))
-      }
-      const needle = query.trim()
-      const visible = needle === '' ? objects : objects.filter((item) => String(item.object || '').includes(needle) || (Array.isArray(item.hints) ? item.hints : []).some((hint) => String(hint.when || '').includes(needle)))
-      const current = visible.find((item) => item.id === selectedId) || visible[0] || objects[0]
-      const stepNode = (step, depth, key) => {
-        const failed = step.outcome === 'failed'
-        const branches = Array.isArray(step.branches) ? step.branches : []
-        return h('div', { key, style: { marginLeft: depth * 18 } },
-          h('div', { style: { display: 'flex', gap: 8, alignItems: 'baseline', padding: '3px 0' } },
-            h('span', { className: 'eng-mono eng-muted', style: { flex: '0 0 auto' } }, depth === 0 ? `${key.split('-').pop()}` : '·'),
-            h('span', { className: 'eng-row-intent' },
-              typeof props.onOpenFamily === 'function' && step.family !== '(族已删除)'
-                ? h('button', { type: 'button', className: 'eng-subnav-item', onClick: () => props.onOpenFamily(step.family) }, step.family || '未命名族')
-                : (step.family || '未命名族')),
-            step.direction ? h(Badge, { tone: 'muted' }, `方向 · ${step.direction}`) : null,
-            failed ? h(Badge, { tone: 'bad' }, '失败') : null,
-            step.aliasOf ? h('span', { className: 'eng-muted' }, `由旧族合并而来（已并入「${step.family}」）`) : null,
-            step.note ? h('span', { className: 'eng-muted' }, step.note) : null),
-          branches.map((branch, branchIndex) => h('div', {
-            key: `${key}-b${branchIndex}`,
-            style: { marginLeft: 22, paddingLeft: 10, borderLeft: '1px solid var(--eng-line)' },
-          },
-            h('div', { style: { padding: '2px 0', display: 'flex', gap: 6, alignItems: 'baseline' } },
-              h('span', { className: 'eng-muted' }, `分支 · ${branch.when || '（未写原因）'}`),
-              branch.result === 'aborted' ? h(Badge, { tone: 'bad' }, '放弃收工') : null),
-            (Array.isArray(branch.steps) ? branch.steps : []).map((child, childIndex) => stepNode(child, depth + 1, `${key}-b${branchIndex}-${childIndex + 1}`)))))
-      }
-      const chainBlocks = (Array.isArray(current.chains) ? current.chains : []).map((chain, chainIndex) => h('div', { key: `c${chainIndex}`, className: 'eng-card', style: { marginBottom: 10 } },
-        h('div', { className: 'eng-section-head' },
-          h('h3', { className: 'eng-section-title' }, `链 ${chainIndex + 1}`),
-          h('span', { className: 'eng-muted' }, fmtTime(chain.at))),
-        chain.note ? h('div', { className: 'eng-muted', style: { marginBottom: 6 } }, chain.note) : null,
-        (Array.isArray(chain.steps) ? chain.steps : []).map((step, stepIndex) => stepNode(step, 0, `c${chainIndex}-s${stepIndex + 1}`))))
-      return h('div', { className: 'eng-fill' }, h('div', { className: 'eng-split', style: { padding: 12 } },
-        h('div', { className: 'eng-card eng-scroll' },
-          h('div', { className: 'eng-section-head' },
-            h('h3', { className: 'eng-section-title' }, '对象'),
-            h('span', { className: 'eng-muted' }, `${visible.length} 个`)),
-          h('div', { style: { padding: '0 8px 8px' } }, h('input', { className: 'eng-input', placeholder: '搜对象名 / 分支…', value: query, onChange: (event) => setQuery(event.target.value) })),
-          visible.map((item) => h('button', {
-            key: item.id,
-            type: 'button',
-            className: 'eng-row',
-            'data-active': current.id === item.id ? 'true' : 'false',
-            onClick: () => setSelectedId(item.id),
-            style: { display: 'flex', gap: 8, alignItems: 'center', width: '100%', textAlign: 'left' },
-          },
-            h('span', { className: 'eng-row-intent' }, item.object),
-            h('span', { className: 'eng-muted' }, `${Array.isArray(item.chains) ? item.chains.length : 0} 条链`),
-            h('span', { className: 'eng-muted' }, fmtTime(item.at)),
-            Array.isArray(item.hints) && item.hints.length > 0 ? h(Badge, { tone: 'warn' }, `常用分支 ${item.hints.length}`) : null))),
-        h('div', { className: 'eng-scroll' },
-          h('div', { className: 'eng-card', style: { marginBottom: 10 } },
-            h('div', { className: 'eng-section-head' },
-              h('h3', { className: 'eng-section-title' }, current.object),
-              h('span', { className: 'eng-muted' }, `${Array.isArray(current.chains) ? current.chains.length : 0} 条链 · ${fmtTime(current.at)}`)),
-            (Array.isArray(current.hints) ? current.hints : []).map((hint, index) => h('div', { key: `h${index}`, className: 'eng-warn-text' },
-              `常用分支：「${hint.when || '（未写原因）'}」在最近 ${hint.window} 条链里出现 ${hint.count} 次，建议并进主干`))),
-          chainBlocks)))
-    }
-
     /**
-     * 一级导航。每项四位：`[id, 标签, 图标, 进不进导航]`。
-     * 第 4 位写 `false` 表示「路由保留、但不占导航位置」（0.42 D1/D3）：
-     * 族/对象/冷档变成经验页内的视图，检索/记录变成全局入口（顶栏 + 经验页搜索）。
+     * 对象链视图已随 GAM 口径收编退场：控制台不再提供这一页，
+     * Console 对本文件的引用由 route-a 同步删除（95-entry 的导出同理）。
+     * 这里保留空壳组件，防止合并窗口期出现「挂载对象页组件」未定义的运行时错误。
+     */
+    function Objects() {
+      return null
+    }
+    /**
+     * 一级导航（GAM 口径，七项）。每项四位：`[id, 标签, 图标, 进不进导航]`。
+     * 第 4 位写 `false` 表示「路由保留、但不占导航位置」：目前只有标签分级一项。
      * 顺序即显示顺序；分组的先后由 NAV_GROUPS 决定。
      */
     const NAV = [
       ['overview', '首页', 'overview'],
-      ['experiences', '经验', 'book'],
+      ['graph', '记忆图谱', 'graph'],
+      ['recall', '检索', 'search'],
+      ['experiences', '记忆', 'book'],
       ['skills', '技能', 'spark'],
-      ['graph', '关系图', 'graph'],
-      ['usage', '运行记录', 'clock'],
+      ['usage', '使用统计', 'clock'],
       ['settings', '设置', 'gear'],
-      // 以下六条只保留路由：深链、书签、命令面板仍然能到，只是不进左侧导航。
-      ['families', '族', 'folder', false],
-      ['objects', '对象', 'chain', false],
+      // 下面这条只保留路由：深链、命令面板仍然能到，只是不进左侧导航。
       ['tags', '分类与标签', 'layers', false],
-      ['recall', '检索', 'search', false],
-      ['record', '记录', 'plus', false],
-      ['cold', '冷档', 'archive', false],
     ]
 
-    /** 导航两组：日常做的四件事 + 系统类两项。 */
+    /** 导航两组：日常做的事 + 系统类两项。 */
     const NAV_GROUPS = [
-      ['主区', ['overview', 'experiences', 'skills', 'graph']],
+      ['主区', ['overview', 'graph', 'recall', 'experiences', 'skills']],
       ['系统', ['usage', 'settings']],
     ]
 
     /** 导航项的 hover 解释：让人不必先学内核词（0.42 D8）。 */
     const NAV_HINTS = {
-      overview: '今天要处理什么、库况怎么样',
-      experiences: '所有记下来的经验，可按族 / 对象 / 冷档切换着看',
-      skills: '从经验里提炼出来、可直接复用的做法',
-      graph: '经验之间怎么连起来的',
-      usage: '被检索、被用到的历史记录',
+      overview: '今天要处理什么、记忆图谱与复核积压怎么样',
+      graph: 'GAM 记忆图谱：主题 / 原子 / 关系边同一张三维星图',
+      recall: '按意图检索记忆，同时读取图谱里的会话记忆',
+      experiences: '只读 GAM 层级预览（主题 → 原子）',
+      skills: '从记忆里沉淀出来、可直接复用的做法',
+      usage: '被检索、被用到的使用情况',
       settings: '存储位置、备份、内核参数、分类与标签',
     }
 
     /**
-     * 旧路由 → 经验页内视图（0.42 D1）。
-     * 路由一条不删（`ui/tests/pages-smoke.test.mjs` 的 TABS 断言了 12 个 id），
-     * 只是把它们折叠成 `#experiences?view=…`。
-     */
-    const NAV_VIEWS = { families: 'families', objects: 'objects', cold: 'cold' }
-
-    /**
      * 术语表（0.43 D8）：内核词的一句人话。
-     * 只在这些词「第一次出现在用户眼前」的地方挂 title —— 导航项、视图条、详情里的 G 值、
+     * 只在这些词「第一次出现在用户眼前」的地方挂 title —— 导航项、详情里的可靠度、
      * 设置的分类与标签。不铺满全站，否则每个数字都挂一个说明反而更吵。
      */
     const GLOSSARY = {
-      family: '族：把「同一类做法」的经验归到一起，比如都跟「写周报」有关',
-      object: '对象：一件件具体的事，比如「那次把 PPT 导成 PDF」',
-      G: '可靠度 G：0 到 1，越高表示这条经验被反复验证得越可靠',
-      skill: '技能：从经验里提炼出来、可以直接复用的做法',
-      cold: '冷档：很久没用到的经验先挪到一边省内存，随时能取回',
-      tags: '分类与标签：给经验贴的记号，用来分面筛选（方向 / 主题 / 质量）',
+      skill: '技能：从记忆里沉淀出来、可以直接复用的做法',
+      tags: '分类与标签：给记忆贴的记号，用来分面筛选（方向 / 主题 / 质量）',
+      theme: '主题：GAM 里一批原子的上位概括，回答「这段记忆在讲什么」',
+      atomic: '原子：GAM 里单条可检索的记忆，通常来自一段会话',
+      pointer: '关系边：把原子/主题连到来源事件、页或其他节点的边，带角色与置信度',
+      page: '来源页：记忆落在会话的哪一页（page）',
+      coverage: '覆盖率：检索打分里意图被候选覆盖的比例（算法词，不在图谱页展示）',
     }
 
     /**
-     * 经验页的四个视图（0.42 D1）。族 / 对象 / 冷档不占一级导航，靠这条视图条切换；
-     * 0.43 起由 `Segmented` 统一渲染，这里只留数据。
+     * 记忆页的视图（GAM 口径）：只读层级预览，由 `Segmented` 统一渲染，这里只留数据。
      */
     const EXPERIENCE_VIEWS = [
-      { key: 'list', label: '列表', title: '逐条看每条经验' },
-      { key: 'families', label: '族', title: '按同类做法分组' },
-      { key: 'objects', label: '对象', title: '按一件件具体的事分组' },
-      { key: 'cold', label: '冷档', title: '很久没用的经验挪到这里省内存，可随时取回' },
+      { key: 'layers', label: '层级', title: '只读 GAM 层级预览（主题 → 原子）' },
     ]
 
     const PageBoundary = React.Component
@@ -6692,21 +6327,19 @@ window.__ModuleLoader__.load({
 
     function Console() {
       /**
-       * 旧路由 → 新路由的唯一映射点（0.42 D1 / R3）。
-       * 别处只吃规范化结果，不再各自判断 `#families` 这类旧形状。
+       * 深链 → 路由的唯一映射点（GAM 口径）。
+       * 已删路由与手工入口深链统一在这里折回，别处只吃规范化输出。
        */
       const normalizeHash = (name, params) => {
         const typeId = String(params.get('type') || '')
         const family = String(params.get('family') || '')
-        const viewParam = String(params.get('view') || '')
-        // 0.36 类型页退场：旧的 #types 深链重定向到族页，不落到兜底设置页。
-        const route = name === 'types' ? 'families' : name
-        // 0.42 族 / 对象 / 冷档不再占导航，折叠成经验页内视图；路由本身保留。
-        if (NAV_VIEWS[route] !== undefined) return { tab: 'experiences', view: NAV_VIEWS[route], typeId, family }
-        // 0.42 标签分级收进设置 → 分类与标签。
-        if (route === 'tags') return { tab: 'settings', view: 'list', typeId: '', family: '', section: 'tags' }
-        const view = NAV_VIEWS[viewParam] !== undefined ? NAV_VIEWS[viewParam] : 'list'
-        return { tab: route, view, typeId, family }
+        // GAM 口径：已删路由的深链统一折回记忆层级页。
+        const route = name === 'types' || name === 'families' || name === 'objects' || name === 'cold' ? 'experiences' : name
+        // GAM 口径：手工入口深链折回首页（挂载后另有「记忆由会话自动沉淀」提示）。
+        if (route === 'record') return { tab: 'overview', typeId: '', family: '' }
+        // GAM 口径：标签分级收进设置 → 分类与标签。
+        if (route === 'tags') return { tab: 'settings', typeId: '', family: '', section: 'tags' }
+        return { tab: route, typeId, family }
       }
       const readHashState = () => {
         try {
@@ -6720,16 +6353,14 @@ window.__ModuleLoader__.load({
       }
       const initialHash = readHashState()
       const [tab, setTab] = useState(initialHash === null ? 'overview' : initialHash.tab)
-      // view：经验页内的视图（列表 / 族 / 对象 / 冷档），跟筛选一起放在同一个对象里，
-      // 不再多开一个 state（`pages-smoke` 的桩按前三个 useState 的位置注入 tab/筛选）。
+      // 记忆页筛选（GAM 口径只读层级预览不再分视图），跟 tab 放进相邻的 state 块
+      // （`pages-smoke` 的桩按前三个 useState 的位置注入 tab/筛选）。
       const [expFilters, setExpFilters] = useState({
         typeId: initialHash === null ? '' : initialHash.typeId,
         family: initialHash === null ? '' : initialHash.family,
-        view: initialHash === null || !initialHash.view ? 'list' : initialHash.view,
       })
       // 渲染桩/极端情况下 state 可能是 null：统一兜底，避免整页崩。
-      const safeFilters = expFilters === null || typeof expFilters !== 'object' ? { typeId: '', family: '', view: 'list' } : { typeId: '', family: '', view: 'list', ...expFilters }
-      const safeView = NAV_VIEWS[safeFilters.view] !== undefined ? NAV_VIEWS[safeFilters.view] : 'list'
+      const safeFilters = expFilters === null || typeof expFilters !== 'object' ? { typeId: '', family: '' } : { typeId: '', family: '', ...expFilters }
       // `#tags` 深链进来时一次性定位到设置的「分类与标签」；之后 Settings 自己管 section。
       const deepLinkSection = initialHash !== null && initialHash.section ? initialHash.section : undefined
       const [focusId, setFocusId] = useState(null)
@@ -6745,28 +6376,40 @@ window.__ModuleLoader__.load({
       const [importNotice, setImportNotice] = useState('')
       const [refreshedAt, setRefreshedAt] = useState('')
       const [reloadToken, setReloadToken] = useState(0)
-      // 当前页与族筛选写进 URL hash，刷新/深链接可还原（不占用 Graph 的 location.search）。
+      // 当前页与筛选条件写进 URL hash，刷新/深链接可还原（不占用 Graph 的 location.search）。
       useEffect(() => {
         if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function') return
-        // 0.42：经验页把「列表/族/对象/冷档」写进 hash，刷新与分享能还原同一个视图。
         const params = new URLSearchParams()
-        if (tab === 'experiences' && safeView !== 'list') params.set('view', safeView)
         if (safeFilters.family !== '') params.set('family', safeFilters.family)
         if (safeFilters.typeId !== '') params.set('type', safeFilters.typeId)
         const query = params.toString() === '' ? '' : '?' + params.toString()
         const next = '#' + tab + query
         if (window.location.hash !== next) window.history.replaceState(null, '', next)
-      }, [tab, safeFilters, safeView])
+      }, [tab, safeFilters])
       useEffect(() => {
         if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
         const onHash = () => {
+          let name = ''
+          try { name = String(location.hash || '').replace(/^#/, '').split('?')[0] } catch { name = '' }
           const parsed = readHashState()
           if (parsed === null) return
+          // 手工入口深链折回首页：顺带提示记忆由会话自动沉淀。
+          if (name === 'record') toast('记忆由会话自动沉淀')
           setTab(parsed.tab)
-          setExpFilters({ typeId: parsed.typeId, family: parsed.family, view: parsed.view })
+          setExpFilters({ typeId: parsed.typeId, family: parsed.family })
         }
         window.addEventListener('hashchange', onHash)
         return () => window.removeEventListener('hashchange', onHash)
+      }, [])
+      // GAM 口径：初次带 #record 深链进来时折回首页并提示一次。
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        try {
+          const raw = String(window.location.hash || '').replace(/^#/, '').split('?')[0]
+          if (raw !== 'record') return undefined
+          const timer = setTimeout(() => toast('记忆由会话自动沉淀'), 120)
+          return () => clearTimeout(timer)
+        } catch { return undefined }
       }, [])
       // 「添加技能」弹层：只在技能页出现，放在顶部右侧、版本号左边。
       const [importOpen, setImportOpen] = useState(false)
@@ -6839,8 +6482,8 @@ window.__ModuleLoader__.load({
             return
           }
           if (Date.now() - goRef.current < 1200) {
-            // 12 条路由的快捷键一个不少；族/对象/冷档会落到经验页对应视图。
-            const map = { o: 'overview', e: 'experiences', f: 'families', l: 'tags', r: 'recall', n: 'record', s: 'skills', u: 'usage', ',': 'settings' }
+            // GAM 口径的导航快捷键：只覆盖现存页面。
+            const map = { o: 'overview', e: 'experiences', r: 'recall', s: 'skills', u: 'usage', ',': 'settings' }
             const target = map[String(event.key).toLowerCase()]
             if (target !== undefined) {
               event.preventDefault()
@@ -6923,67 +6566,40 @@ window.__ModuleLoader__.load({
       const counts = {
         experiences: state ? state.totals.visible : null,
         skills: state ? state.totals.skills : null,
-        cold: state && state.cold ? Number(state.cold.total) || null : null,
         usage: state && state.usage ? state.usage.total : null,
       }
-      // 没有冷档就不占导航：安全阀未触发时「冷档」页没有意义。
-      const coldVisible = counts.cold !== null && counts.cold > 0
-      // 0.42：导航只排 `entry[3] !== false` 的六项；12 条路由本身一条不少（R1）。
+      // GAM 口径：导航只排 `entry[3] !== false` 的项；已删路由不再进导航。
       const navItems = NAV_GROUPS
         .flatMap(([, ids]) => ids)
         .map((id) => NAV.find((entry) => entry[0] === id))
-        .filter((entry) => entry !== undefined && entry[3] !== false && (entry[0] !== 'cold' || coldVisible))
-      /** 切经验页内的视图（列表 / 族 / 对象 / 冷档），同时写回 hash。 */
-      const setView = (next) => {
-        const value = NAV_VIEWS[next] !== undefined ? NAV_VIEWS[next] : 'list'
-        setExpFilters((previous) => {
-          const base = previous === null || typeof previous !== 'object' ? { typeId: '', family: '' } : previous
-          return { ...base, view: value }
-        })
-      }
-      // 族 / 对象 / 冷档进经验页对应视图；其余照旧切页。命令面板与 g 快捷键都走这里。
+        .filter((entry) => entry !== undefined && entry[3] !== false)
+      // GAM 口径：导航只切页（只读层级预览是记忆页的唯一视图）。命令面板与 g 快捷键都走这里。
       const go = (next) => {
-        if (NAV_VIEWS[next] !== undefined) {
-          setView(next)
-          setTab('experiences')
-          return
-        }
-        // 已经停在经验页的某个视图里，再点一次「经验」= 回到列表，不会「点了没反应」。
-        if (next === 'experiences' && tab === 'experiences' && safeView !== 'list') {
-          setView('list')
-          return
-        }
         setTab(next)
       }
       const content = (() => {
         if (tab === 'overview') return h(Overview, { state, onGo: go, onChanged: loadState, onOpen: (id) => { setFocusId(id); setTab('experiences') } })
-        // 关系图详情卡里的「在经验里打开」：跳经验页并选中这一条（0.44 D7）。
+        // 关系图详情卡里的「在记忆里打开」：跳记忆页并选中这一条（0.44 D7）。
         if (tab === 'graph') return h(Graph, { onOpen: (id) => { setFocusId(id); setTab('experiences') } })
         if (tab === 'experiences') return h(Experiences, {
-          key: 'exp-' + safeView + '|' + safeFilters.typeId + '|' + safeFilters.family,
-          view: safeView,
+          key: 'exp-' + safeFilters.typeId + '|' + safeFilters.family,
           state,
           focusId,
           seedFilters: safeFilters,
           onChanged: loadState,
-          // 从族 / 对象视图点进一条具体经验：回到列表视图并带上族筛选。
-          onFamily: (typeId, family) => setExpFilters({ typeId: typeId || '', family: family || '', view: 'list' }),
+          // 从图谱详情点进一条具体记忆：带上筛选定位。
+          onFamily: (typeId, family) => setExpFilters({ typeId: typeId || '', family: family || '' }),
           onSearch: (value) => { setRecallSeed(value); setTab('recall') },
         })
         if (tab === 'recall') return h(Recall, { seed: recallSeed })
-        if (tab === 'record') return h(Record)
         if (tab === 'skills') return h(Skills, { onChanged: loadState })
-        if (tab === 'families') return h(Families, { onChanged: loadState, onOpenFamily: (typeId, family) => { setExpFilters({ typeId: typeId || '', family: family || '' }); setTab('experiences') } })
-        if (tab === 'objects') return h(Objects, { onOpenFamily: (family) => { setExpFilters({ typeId: '', family: family || '' }); setTab('experiences') } })
         if (tab === 'tags') return h(Settings, { onChanged: loadState, section: 'tags' })
-        if (tab === 'cold') return h(Cold)
         if (tab === 'usage') return h(Usage)
         return h(Settings, { onChanged: loadState, section: deepLinkSection })
       })()
       const source = state && state.source
       const paletteItems = [
-        ...NAV.filter(([id]) => id !== 'cold' || coldVisible).map(([id, label]) => ({ id: `go-${id}`, group: '前往', label, run: () => go(id) })),
-        { id: 'new-record', group: '动作', label: '记录经验', run: () => setTab('record') },
+        ...NAV.map(([id, label]) => ({ id: `go-${id}`, group: '前往', label, run: () => go(id) })),
         { id: 'recall', group: '动作', label: '检索召回', run: () => setTab('recall') },
         { id: 'import-skill', group: '动作', label: '添加技能', run: () => { setTab('skills'); setImportOpen(true) } },
         { id: 'refresh-page', group: '动作', label: '刷新当前页', run: () => { loadState(); if (typeof window !== 'undefined') window.dispatchEvent(new Event('eng-refresh')); toast('已刷新') } },
@@ -6996,8 +6612,7 @@ window.__ModuleLoader__.load({
           key: id,
           type: 'button',
           className: 'eng-nav-item',
-          // 旧路由（#families 等）已经折叠进经验页，但高亮仍要落在「经验」上。
-          'data-active': tab === id || (id === 'experiences' && NAV_VIEWS[tab] !== undefined) ? 'true' : 'false',
+          'data-active': tab === id ? 'true' : 'false',
           title: NAV_HINTS[id] || label,
           onClick: () => go(id),
         }, h(NavIcon, { name: icon }), label, counts[id] === null || counts[id] === undefined ? null : h('span', { className: 'eng-nav-count' }, String(counts[id])))
@@ -7018,7 +6633,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'eng-brand-mark', title: state ? '数据目录：' + state.dataDir : '' }, brandMark),
               h('div', { className: 'eng-brand-text' },
                 h('div', { className: 'eng-brand-name' }, TITLE),
-                h('div', { className: 'eng-brand-sub' }, '经验与技能引擎'))),
+                h('div', { className: 'eng-brand-sub' }, 'GAM 记忆图谱 · 记忆与技能'))),
             h('div', { className: 'eng-toolbar' },
               h('button', {
                 key: 'search',
@@ -7026,7 +6641,7 @@ window.__ModuleLoader__.load({
                 className: 'eng-search',
                 title: '搜索与命令（Ctrl / ⌘ + K）',
                 onClick: () => setPaletteOpen(true),
-              }, h(NavIcon, { name: 'search' }), h('span', { className: 'eng-search-text' }, '搜索经验、技能、页面…'), h(Kbd, null, '⌘K')),
+              }, h(NavIcon, { name: 'search' }), h('span', { className: 'eng-search-text' }, '搜索记忆、技能、页面…'), h(Kbd, null, '⌘K')),
               h('button', { key: 'help', type: 'button', className: 'eng-icon-btn', title: '快捷键与术语（?）', onClick: () => setShortcutsOpen(true) }, '?'),
               source && source.mode === 'mock' ? h(Badge, { key: 'mock', tone: 'warn', title: '当前读的是示例数据，不是真实库' }, '示例数据') : null,
               h(Button, { key: 'refresh', small: true, disabled: refreshing, onClick: refreshAll, title: refreshedAt ? '最近刷新 ' + refreshedAt + '（Shift + R）' : '重新拉取数据（Shift + R）' }, refreshing ? '刷新中…' : '刷新'))),
@@ -7039,22 +6654,10 @@ window.__ModuleLoader__.load({
             // 页头进内容区、跟内容一起滚：顶部只留品牌行 + 页签，视觉重心交给区块本身。
             tab === 'graph' ? null : h('div', { className: 'eng-page-head-wrap' },
               h(PageHeader, { title: pageLabel, desc: NAV_HINTS[tab] || '', actions: headerActions })),
-            // 经验页的视图切换（0.42 D1 / 0.43 D3）。放在 .eng-content 里当页面片的兄弟节点，
-            // 而不是包一层容器：包一层会让 `.eng-content > .eng-fill > .eng-split`
-            // 这套高度/滚动契约断掉（见 10-css.js 的 data-fill 段落）。
-            tab === 'experiences' ? h('div', { className: 'eng-view-bar' },
-              h(Segmented, {
-                items: EXPERIENCE_VIEWS,
-                value: safeView,
-                onChange: setView,
-                size: 'chip',
-                semantic: 'tabs',
-                ariaLabel: '经验的查看方式',
-              })) : null,
             error ? h(Banner, { bad: true }, error) : null,
             state && state.notice ? h(Banner, null, state.notice) : null,
             importNotice ? h(Banner, null, importNotice) : null,
-            h(PageBoundary, { key: `${tab}:${safeView}:${reloadToken}` }, content)))),
+            h(PageBoundary, { key: `${tab}:${reloadToken}` }, content)))),
         importOpen
           ? h(ImportSkillDialog, {
             // 用户要的是「装完弹窗就消失」：导入成功 → 关弹窗 + 刷新列表（refreshAll 顺带重挂页面）。
@@ -7074,7 +6677,7 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 会话底部的「存入经验」按钮。
+     * 会话底部的「存入记忆图谱」按钮。
      * 聊天区可能在 shadow DOM 里，外部样式表进不去，所以全部用内联样式，
      * 尺寸/颜色/悬停都对齐旁边那些图标按钮（只留图标，不带文字和边框）。
      */
@@ -7104,10 +6707,10 @@ window.__ModuleLoader__.load({
         }
       }
       const title = state === 'ok'
-        ? '已存入经验库（控制台「经验」页可看到，结果待回填）'
+        ? '已记入记忆图谱（控制台「记忆」页可查）'
         : state === 'err'
           ? `存入失败：${detail || '未知原因'}（点一下重试）`
-          : '把这条对话存进经验库'
+          : '把这条对话记入记忆图谱'
       // 和宿主 MessageIconActions 完全同一套尺寸/配色（28px 盒子、6px 内边距、radius-sm、tertiary 色、hover 变色）
       const style = {
         display: 'inline-flex',
@@ -7135,7 +6738,7 @@ window.__ModuleLoader__.load({
         className: 'eng-save-exp',
         style,
         title,
-        'aria-label': '存入经验库',
+        'aria-label': '记入记忆图谱',
         'data-state': state,
         disabled: state === 'busy',
         onClick: save,
@@ -7147,7 +6750,6 @@ window.__ModuleLoader__.load({
     }
     return {
       // 暴露给测试：详情面板/设置页/各页面都要能单独渲染，防「点击后空白」「设置页堆成一坨」「整页滚」回归。
-      DetailPane,
       // 到期复核清单：列表+批量动作，单独导出给渲染回归。
       ReviewDuePanel,
       // 标签选择器单独导出：按面分组与缺面提示都要能被渲染测试盯住（0.20.0 P0）。
@@ -7159,9 +6761,8 @@ window.__ModuleLoader__.load({
       Overview,
       Skills,
       Recall,
-      Record,
+      Experiences,
       Usage,
-      Cold,
       pickAccent,
       layoutGraph,
       graphPercentile,
@@ -7210,8 +6811,8 @@ window.__ModuleLoader__.load({
         function BundleCard() {
           return h('div', { className: 'eng-card', style: { padding: 16 } },
             h('div', { className: 'eng-brand-name' }, TITLE),
-            h('div', { className: 'eng-muted', style: { margin: '6px 0 12px' } }, '经验与技能的本地控制台：记录、检索、沉淀、校验。'),
-            h(Button, { kind: 'primary', onClick: () => ctx.layout.selectPanel(PANEL_ID) }, '打开经验库'))
+            h('div', { className: 'eng-muted', style: { margin: '6px 0 12px' } }, 'Engram 记忆图谱控制台：记忆 / 技能，检索、沉淀、校验；记忆由会话自动沉淀。'),
+            h(Button, { kind: 'primary', onClick: () => ctx.layout.selectPanel(PANEL_ID) }, '打开记忆图谱'))
         }
         try {
           disposers.push(ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 45, label: () => TITLE }, PanelGlyph)))

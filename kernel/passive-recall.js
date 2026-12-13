@@ -290,12 +290,31 @@ function messageTextOf(event) {
   return pieces.join('\n').trim()
 }
 
+/**
+ * 从 agent/inbox/spliced 事件里取真人用户文本（子智能体任务就是这种投递）。
+ * 只收 role='user' 且 source.kind 为空或 'user' 的条目；宿主注入与助手消息一律跳过。
+ */
+function splicedUserTextsOf(event) {
+  const data = event !== null && event.data !== null && typeof event.data === 'object' ? event.data : null
+  const inserted = data !== null && Array.isArray(data.inserted) ? data.inserted : []
+  const texts = []
+  for (const item of inserted) {
+    if (item === null || typeof item !== 'object' || item.role !== 'user') continue
+    const source = item.source !== null && typeof item.source === 'object' ? item.source : {}
+    if (source.kind === PASSIVE_KIND || source.kind === SESSION_CATALOG_KIND) continue
+    if (typeof source.kind === 'string' && source.kind !== '' && source.kind !== USER_KIND) continue
+    const text = Array.isArray(item.content) ? messageTextOf({ data: { content: item.content } }) : ''
+    if (text !== '') texts.push(text)
+  }
+  return texts
+}
+
 function nodesOf(session) {
   const nodes = session && session.surface && Array.isArray(session.surface.nodes) ? session.surface.nodes : null
   return nodes
 }
 
-/** 从会话可见面倒扫最近 N 条「真人用户消息」；跳过本插件注入的提醒与技能目录。 */
+/** 从会话可见面倒扫最近 N 条「真人用户消息」（含 agent/inbox/spliced 投递的任务）；跳过本插件注入的提醒与技能目录。 */
 export function latestUserIntentsOf(session, options = {}) {
   const nodes = nodesOf(session)
   if (nodes === null || typeof session.eventAt !== 'function') return []
@@ -311,7 +330,17 @@ export function latestUserIntentsOf(session, options = {}) {
     } catch {
       event = null
     }
-    if (event === null || typeof event !== 'object' || event.type !== 'user/message') continue
+    if (event === null || typeof event !== 'object') continue
+    if (event.type === 'agent/inbox/spliced') {
+      // 盲测 P0 修复：子智能体任务不是以 user/message 投递，而是 agent/inbox/spliced，任务正文在
+      // data.inserted[].content（role='user'、source.kind='user'）。原实现只认 user/message，
+      // 把整条事件 continue 掉 → intent 恒空 → 被动召回对子会话永久空转。
+      // 解析沿用 kernel/chat-save.js:117 userTextOf 的既有格局，并同样过滤宿主注入。
+      const spliced = splicedUserTextsOf(event)
+      for (let index = spliced.length - 1; index >= 0 && texts.length < want; index -= 1) texts.push(spliced[index])
+      continue
+    }
+    if (event.type !== 'user/message') continue
     const source = event.data !== null && typeof event.data === 'object' && event.data.source !== null && typeof event.data.source === 'object'
       ? event.data.source
       : {}

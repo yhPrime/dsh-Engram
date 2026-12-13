@@ -1,6 +1,6 @@
-# exp-ui 接口文档（当前契约）
+# Engram 记忆图谱控制台接口文档（当前契约）
 
-> 外显名 **exp-ui**，是经验库的**界面外壳**，与真实经验库（`exp-lib` / `dsh-engram`）分开命名。
+> 外显名 **Engram 记忆图谱**（`APP_NAME`），是 dsh-engram 的**界面外壳**；数据面仍是真实 Engram 数据目录（`exp-lib` / `dsh-engram`）。GAM 图查询只读。
 >
 > 本文按 `ui/shell.js` 的 `handleRequest` **实际路由**逐条重核：路由、方法、错误码与读写能力都以代码为准。版本号统一写作 `<package-version>`，真实值以包根 `package.json` 为准，`/health` 与 `/state` 在运行时回显。
 
@@ -13,12 +13,14 @@
 
 | 数据源 | config | 读 | 写 |
 |---|---|---|---|
-| `live`（默认） | `source: live` + `dataDir` | 真实经验库：`manifest.json` + `library/*.jsonl`（旧单文件 `exp-lib.json` 兼容） | **可写**：记录、反馈、复核、判定回填、族管理 / 补族、技能导入 / 元数据 / 注册 / 遗忘、设置与 Git 备份 |
+| `live`（默认） | `source: live` + `dataDir` | 真实 Engram 数据目录：`manifest.json` + `library/*.jsonl`（旧单文件 `exp-lib.json` 兼容），GAM 图另见 `gam/graph/nodes.jsonl` 与 `pointers.jsonl` | **可写**：记录、反馈、复核、判定回填、族管理 / 补族、技能导入 / 元数据 / 注册 / 遗忘、设置与 Git 备份 |
 | `mock` | `source: mock` | 内置示例数据（进程内存） | 记录、反馈、复核、判定回填只改这份假数据，不落盘；沉淀、类型管理、技能全局操作、自动分类、族落盘、Git 返回不支持 |
 
 - 不传 `source` 时默认 `live`；`dataDir` 缺省依次取插件行 config、`ENGRAM_DATA_DIR`、设置的「存储位置」当前根，最后是 `$DSH_HOME/engram/data`。
 - 两套数据源返回**相同形状**。`data.source.readOnly` 是历史兼容字段，当前 mock 与 live 都是 `false`；界面按具体动作是否支持判断（400/501 `unsupported`），**不再把 live 当只读**。
 - 读失败不假装空库：热档读坏给 `storeError` / `store-unreadable`，冷档读坏给 `cold-unreadable`。
+
+> UI 口径（GAM 适配后）：控制台界面已移除人工记录、反馈、复核、族管理 / 补族、对象链与冷档入口；本节的写能力仍保留，供工具与 agent 使用，界面不再调用。
 
 ## 2. 响应外壳与错误码
 
@@ -82,15 +84,15 @@
 | GET | `/icons` | 读 | 图标画廊 HTML（不是 JSON） |
 | GET | `/health` | 读 | 存活探针 + 版本 + 客户端回打探针 |
 | GET | `/state` | 读 | 控制台概览（轻量 manifest + 统计） |
-| GET | `/experiences` | 读 | 经验列表；带 `query` 时切召回态 |
+| GET | `/experiences` | 读 | 经验列表；带 `query` 时切召回态（UI：列表 / 筛选视图已下线） |
 | GET | `/experience` | 读 | 单条详情 + 历史 + 反馈日志 |
-| GET | `/cold` | 读 | 冷档分页列表 |
+| GET | `/cold` | 读 | 冷档分页列表（UI 已不再使用） |
 | GET | `/tag-registry` | 读 | 标签词表（按面分组） |
 | GET | `/tag-tree` | 读 | 标签树 |
-| GET | `/families` | 读 | 扁平族表 + 类型兼容视图 + 未分族 |
-| GET | `/objects` | 读 | 对象链只读视图 |
-| POST | `/families/backfill` | 读 / 写 | 补族：默认只预演，`dryRun:false` 才写 |
-| POST | `/families/manage` | 写 | 族管理：list / create / rename / merge / assign / delete |
+| GET | `/families` | 读 | 扁平族表 + 类型兼容视图 + 未分族（UI 已不再使用） |
+| GET | `/objects` | 读 | 对象链只读视图（UI 已不再使用） |
+| POST | `/families/backfill` | 读 / 写 | 补族：默认只预演，`dryRun:false` 才写（UI 已不再使用） |
+| POST | `/families/manage` | 写 | 族管理：list / create / rename / merge / assign / delete（UI 已不再使用） |
 | GET | `/retrieval-policy` | 读 | 当前检索策略与 A/B 报表摘要 |
 | GET | `/types` | 读 | 主分类列表 |
 | GET | `/skills` | 读 | 固化技能列表 + 目录树 |
@@ -111,7 +113,8 @@
 | POST | `/type` | 写 | 主分类管理 |
 | GET | `/classify-diag` | 读 | 自动分类能力自检 |
 | POST | `/classify` | 写 | 对一条经验跑自动分类（模型调用在锁外，应用在锁内） |
-| GET | `/graph` | 读 | 关系图节点与边 |
+| GET | `/graph` | 读 | 旧经验关系图数据（仅兼容；记忆图谱页已改用 `/gam`） |
+| GET | `/gam` | 读 | GAM 记忆图谱：主题 / 原子 / 关系边 / 来源页 / 覆盖率计数与列表 |
 | GET | `/shadow-report` | 读 | 标签影子判据报表（仅 live） |
 | POST | `/graph-perf` | 写 | 关系图性能样本写本机日志 |
 | GET | `/validate` | 读 | 技能目录自检 |
@@ -137,11 +140,11 @@
 ### GET /health
 
 ```json
-{ "ok": true, "data": { "ok": true, "app": "经验库", "version": "<package-version>", "source": "live", "readOnly": false, "client": [] } }
+{ "ok": true, "data": { "ok": true, "app": "Engram 记忆图谱", "version": "<package-version>", "source": "live", "readOnly": false, "client": [] } }
 ```
 
 - `?client=1&phase=…&id=…&panels=…&errors=…&note=…` 是客户端半加载后的回打探针：只记在内存（最多保留最近 8 条），用于区分「客户端没加载」与「加载了但没注册」。
-- `app` 固定为 `经验库`（`APP_NAME`）。
+- `app` 固定为 `Engram 记忆图谱`（`APP_NAME`）。
 
 ### GET /state
 
@@ -149,7 +152,7 @@
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `app` / `version` | string | 固定 `经验库` / 包版本 |
+| `app` / `version` | string | 固定 `Engram 记忆图谱` / 包版本 |
 | `source` | object | `{ id, mode, label, readOnly }` |
 | `dataDir` / `file` | string | 数据目录 / manifest 路径 |
 | `exists` / `bytes` | boolean / number | 数据文件是否存在 / 字节数 |
@@ -235,6 +238,8 @@
 - 冷档文件缺失 / 坏行 → 500 `cold-unreadable`。
 - 冷档只读：没有反馈 / 编辑 / 删除接口。
 
+> UI 口径：冷档界面已随 GAM 适配移除；本接口保留，供工具与 agent 查询。
+
 ### GET /tag-registry
 
 标签词表：core 种子词 + 已复用（≥2 条经验）+ 用户登记，按面分组；标签选择器直接照这份渲染。
@@ -288,6 +293,8 @@
 - `unfiled` 只统计「推导不出族」的行（通常为 0），不是「未分族」的条数；`unfiledRows` 是这类行的前 50 条。
 - 族代表取该（类型, 族）内 G 最高者，G 相同取最近使用。
 
+> UI 口径：族管理台面已随 GAM 适配移除；本接口保留，供工具与 agent 使用。
+
 ### GET /objects
 
 对象链只读视图：`<dataDir>/objects.jsonl` 的每一行 = 一件具体工作的实际过程。写入口只有工具 `exp_object`，控制台不做第二套写路径。
@@ -324,6 +331,8 @@
 - `chains` 1..n 条；`steps` 1..n 步；`steps[].outcome` 只写 `failed` / `skipped`（缺省 = ok）；`branches` 只挂 failed 步，可嵌套（深度上限 3）。
 - `hints[].steps` 是**族 id 列表**，渲染时按族注册表解析成当前族名。
 - 不参与召回与排序；文件不存在时不建文件。
+
+> UI 口径：对象链界面已随 GAM 适配移除；本接口保留，供工具与 agent 使用。
 
 ### GET /retrieval-policy
 
@@ -385,6 +394,31 @@
 - 查询参数：`scope=summary` 只裁经验节点；`limit` 只在 summary 下生效（默认 300、夹在 1..1200），不带 `scope` 时全量、忽略 `limit`。
 - `total` 是截断前可见经验数；`truncated` 表示经验节点是否被裁；被裁掉的 experience 不留下残边。读坏时 200 + `storeError`，节点/边为空但不 500。
 
+### GET /gam
+
+GAM 记忆图谱只读视图。直接读 `<dataDir>/gam/graph/nodes.jsonl` 与 `pointers.jsonl`（`openGraphStore({ lock: false })`），不写盘、不触发巩固。永远不会 4xx：图不存在或读坏时用 `status` 表达。
+
+```json
+{
+  "ok": true,
+  "data": {
+    "status": "ok",
+    "dataDir": "…", "root": "…",
+    "config": { "gamStore": true, "consolidation": "on", "autoRecord": false },
+    "generatedAt": "2026-12-12T…",
+    "counts": { "nodes": 230, "themes": 0, "atomics": 230, "edges": 794, "pointers": 794, "unresolved": 0, "pages": 12, "events": 210 },
+    "themes": [], "atomics": [], "edges": [],
+    "roleCounts": { "source": 794 },
+    "targetKindCounts": { "event": 3, "page": 791 }
+  }
+}
+```
+
+- `status`：`ok` / `empty`（图存在但没有节点）/ `missing`（图未构建）/ `corrupt`（日志读坏）。后三者带 `message`，界面据此分「空库 / 图未构建 / 图损坏」三态。
+- `counts.nodes = themes + atomics`；`edges` 与 `pointers` 当前同源计数，分开保留以兼容后续非 pointer 边。`pages` / `events` 由 `targetKindCounts` 汇总。
+- `themes` / `atomics` 各最多 500 条（`listNodes`），`edges` 最多 2000 条（`listEdges`）；节点标题 / 陈述截到 600 字，长文本前端再折行。
+- `config` 是当前**运行态**读取值，只读展示；`consolidation` 与 GAM 摄入流水线共用，设置页不再提供写入开关。
+
 ### GET /validate
 
 ```json
@@ -415,7 +449,7 @@ Git 备份状态：
   "ahead": 0,
   "behind": 0,
   "lastCommitAt": "2026-11-09T16:00:00.000Z",
-  "lastCommitSubject": "经验库备份 2026-11-09 16:00:00",
+  "lastCommitSubject": "Engram 备份 2026-11-09 16:00:00",
   "configured": true,
   "targetBranch": "main",
   "autoBackupMinutes": 0,
@@ -477,6 +511,8 @@ Git 备份状态：
 | `result` 非法 | 400 `bad-result` |
 | `id` 不存在 | 404 `not-found` |
 
+> UI 口径：界面已移除反馈按钮（证据行只读化）；本接口保留，供工具与 agent 使用。
+
 ### POST /recall
 
 请求体：`{ intent, context?, limit? }`；`limit` 夹在 1..50，默认 8。透传高级参数：`all`、`cold`、`cluster`、`detail`、`mark`、`includeMismatched`、`currentEnv`（未传的不覆盖内核默认值）。
@@ -494,6 +530,8 @@ Git 备份状态：
 - 回执由内核生成：`action` / `id` / `G` / `skill?`，另可能带 `tags` / `tagsRejected` / `tagWarning` / `signWarning`。
 - **门槛拒记**：被记录门槛拦下时仍是 HTTP 200，但 `data` 是 `{ skipped: true, reason, suggestion }`，表示**没有落库**（不产生 id / hits / verdict / typeName）。界面按提示展示，不要当写入失败。模型确认误判时传 `force: true` 重试。
 - 缺 `intent` / `action` → 400 `intent-required` / `action-required`；坏 `outcome` → 400 `bad-outcome`。
+
+> UI 口径：人工记录入口已随 GAM 适配移除（记忆由会话自动沉淀）；本接口保留，供工具与 agent 使用。
 
 ### POST /review
 
@@ -550,7 +588,7 @@ Git 备份状态：
 
 请求体：`{ slug, action: register|unregister }` → `{ slug, targetDir, mode, registered, action }`。
 
-`slug` 也接受套件子技能的相对路径（`套件/子技能`）。`register` 把技能目录链接（优先 junction，建不了才复制）到 `$DSH_HOME/skills/<叶子名>/`，之后按普通 DSH 技能加载；注册后经验库不再排序 / 召回它。`unregister` 删链接并清记录。目标被占用时 400 `skill-global-failed`，绝不覆盖。mock → 400 `unsupported`；缺 slug → 400 `slug-required`；坏 action → 400 `bad-action`。
+`slug` 也接受套件子技能的相对路径（`套件/子技能`）。`register` 把技能目录链接（优先 junction，建不了才复制）到 `$DSH_HOME/skills/<叶子名>/`，之后按普通 DSH 技能加载；注册后记忆图谱的召回不再排序 / 召回它。`unregister` 删链接并清记录。目标被占用时 400 `skill-global-failed`，绝不覆盖。mock → 400 `unsupported`；缺 slug → 400 `slug-required`；坏 action → 400 `bad-action`。
 
 ### POST /skill-node
 
@@ -603,6 +641,8 @@ Git 备份状态：
 - `delete`：`{ family }` → `{ family, deleted, note }`；只能删空族，族里还有经验时失败。
 - 缺 action → 400 `bad-request`。live 写路径在锁内无缓存重读后执行，空族登记与族操作同一把锁；mock 只在内存演一遍，回执带 `dryRun` 标记。
 - 已知粗糙面：族名 / 动作校验失败时内核抛的是**普通 Error**（没有业务 `code`），外壳兜底按 500 `internal` 返回，具体原因在 `error.message`；这一条按当前实现记录，不是 400。
+
+> UI 口径：族管理 / 补族界面已随 GAM 适配移除；本接口保留，供工具与 agent 使用。
 
 ### POST /classify
 
@@ -657,7 +697,7 @@ Git 备份状态：
 
 ### POST /graph-perf
 
-请求体：性能样本（`nodes` / `edges` / `fps` / `p50` / `p95` / `frame` / `tier` / `size` / `phases` / `counts`）。只写本机 `~/.dsh/engram/graph-perf.jsonl`，不进经验库仓、不暴露到 UI；单文件 >256KB 时只保留最后 500 条。载荷不合法 → 400 `bad-perf`；写失败 → 500 `perf-log-failed`。
+请求体：性能样本（`nodes` / `edges` / `fps` / `p50` / `p95` / `frame` / `tier` / `size` / `phases` / `counts`）。只写本机 `~/.dsh/engram/graph-perf.jsonl`，不进 Engram 数据仓、不暴露到 UI；单文件 >256KB 时只保留最后 500 条。载荷不合法 → 400 `bad-perf`；写失败 → 500 `perf-log-failed`。
 
 ### POST /pick-directory
 

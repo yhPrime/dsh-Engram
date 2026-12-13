@@ -19,6 +19,8 @@ import { createHash, randomUUID } from 'node:crypto'
 
 import { abstractState, stateSimilarity } from './kernel.js'
 import { DEFAULT_SKILL_VOLATILITY, HALF_LIFE_DAYS } from './retrieval.js'
+import { lexicalScore, tokenizeGraphText } from './retrieval-graph/retriever.js'
+import { openGraphStore } from './graph/graph-store.js'
 
 import {
   SKILLS_DIRNAME,
@@ -570,7 +572,12 @@ export function confirmSkillDraft(dataDir, slug) {
     : []
   if (derivedFrom.length === 0) return { action: 'not-draft', slug }
   const out = updateSkillMeta(dataDir, slug, {})
-  return { action: 'confirmed', slug, derivedFrom, commit: out.commit === true }
+  let published = null
+  try {
+    const refreshed = readSkillBySlug(dataDir, slug)
+    if (refreshed !== null) published = publishSkillToGraph(dataDir, refreshed)
+  } catch { published = null }
+  return { action: 'confirmed', slug, derivedFrom, commit: out.commit === true, published }
 }
 
 /**
@@ -618,6 +625,10 @@ function createSkillUnlocked(dataDir, draft) {
   if (typeof draft.templateVersion === 'string' && draft.templateVersion.trim() !== '') {
     meta.templateVersion = draft.templateVersion.trim().slice(0, 24)
   }
+  // 写侧（0.56.0）：新建技能可显式带 graph.topicIds（迁移/手动沉淀），没带就按 typeName 解析。
+  if (draft.graph && typeof draft.graph === 'object' && Array.isArray(draft.graph.topicIds)) {
+    meta.graph = { topicIds: draft.graph.topicIds.map(String).filter((item) => item.trim() !== '').slice(0, 8) }
+  }
   const body = typeof draft.body === 'string' && draft.body.trim() !== ''
     ? (existing !== null ? mergeSkillBodies(existing.body, draft.body) : draft.body.trim())
     : (existing !== null ? existing.body : defaultBody(draft))
@@ -642,7 +653,13 @@ function createSkillUnlocked(dataDir, draft) {
     description: draft.description || (existing !== null ? existing.description : ''),
     body,
   }, meta, message)
-  return { action, slug: id, id, dir, commit: committed }
+  const made = { action, slug: id, id, dir, commit: committed }
+  // 技能落盘后立即发布到主题节点：这样「沉淀 → 下一次意图召回」之间不需要迁移脚本。
+  try {
+    const refreshed = readSkillBySlug(dataDir, id)
+    if (refreshed !== null) made.published = publishSkillToGraph(dataDir, refreshed)
+  } catch { /* 图发布失败不影响技能落盘 */ }
+  return made
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1086,7 +1103,15 @@ export function applySkillOutcome(dataDir, slug, result, options = {}) {
     return { action: 'invalid', slug }
   }
   const locked = withSkillLock(dataDir, assertSafeRelPath(String(slug)), () => applySkillOutcomeUnlocked(dataDir, slug, result, options), options)
-  return locked.busy === true ? { action: 'busy', slug } : locked.value
+  if (locked.busy === true) return { action: 'busy', slug }
+  // 反馈会改 conf：把新值刷回主题节点，卡片排序与置信度才不过期（I4）。
+  if (locked.value !== null && typeof locked.value === 'object' && locked.value.action === 'feedback') {
+    try {
+      const refreshed = readSkillBySlug(dataDir, slug)
+      if (refreshed !== null) publishSkillToGraph(dataDir, refreshed)
+    } catch { /* 图刷新失败不影响反馈 */ }
+  }
+  return locked.value
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1443,6 +1468,226 @@ export function buildReuseReceipt(options = {}) {
 }
 
 /** 技能目录/复用回执的四个配置键；缺省值见 `kernel/settings.js` 的 `ENGINE_CONFIG_DEFAULTS`。 */
+/** 图发布（0.56.0 写侧）：把技能账本挂到主题节点的 attributes.procedural，参与自动召回。 */
+function skillTopicIdsOf(dataDir, meta, options = {}) {
+  const graphMeta = meta && meta.graph && typeof meta.graph === 'object' ? meta.graph : null
+  const declared = graphMeta !== null && Array.isArray(graphMeta.topicIds) ? graphMeta.topicIds.map(String).filter((id) => id.trim() !== '') : []
+  if (declared.length > 0) return declared
+  const base = String(dataDir || '')
+  if (base === '') return []
+  const typeName = String((meta && meta.typeName) || '').trim()
+  const id = String((meta && meta.id) || '')
+  const groupName = id.includes('/') ? id.split('/')[0] : '未分组'
+  const store = openGraphStore({ root: path.join(base, 'gam') })
+  try {
+    const themes = store.listNodes({ granularity: 'theme', limit: 10000 }).items
+    const byType = typeName === '' ? null : themes.find((node) => String((node.attributes && node.attributes.themeKey) || '') === 'type:' + typeName)
+    if (byType) return [byType.nodeId]
+    const byTitle = typeName === '' ? null : themes.find((node) => String(node.title || '') === typeName)
+    if (byTitle) return [byTitle.nodeId]
+    // 类型主题不存在时按 type:<typeName> 新建：新技能落盘即可被召回，不依赖先跑迁移。
+    const themeKey = 'type:' + (typeName === '' ? groupName : typeName)
+    const made = store.putNode({
+      granularity: 'theme',
+      kind: 'type',
+      title: typeName === '' ? groupName : typeName,
+      attributes: { themeKey },
+      idempotencyKey: themeKey,
+      actor: options.actor || 'skill',
+    })
+    return [made.nodeId]
+  } catch {
+    return []
+  } finally {
+    try { store.close() } catch { /* 关闭失败不影响发布结果 */ }
+  }
+}
+
+export function publishSkillToGraph(dataDir, skill, options = {}) {
+  const base = String(dataDir || '')
+  const meta = skill && skill.meta && typeof skill.meta === 'object' ? skill.meta : {}
+  if (base === '') return { published: 0, reason: 'no-data-dir' }
+  if (!fs.existsSync(path.join(base, 'gam', 'graph', 'nodes.jsonl'))) return { published: 0, reason: 'no-graph' }
+  const entry = skillGraphEntryOf(skill, { appliesTo: meta.appliesTo })
+  if (entry === null) return { published: 0, reason: 'no-entry' }
+  const declared = Array.isArray(options.topicIds) ? options.topicIds.map(String).filter((id) => id.trim() !== '') : []
+  const topicIds = declared.length > 0 ? declared : skillTopicIdsOf(base, meta, options)
+  if (topicIds.length === 0) return { published: 0, reason: 'no-topic' }
+  const store = openGraphStore({ root: path.join(base, 'gam') })
+  let published = 0
+  let error = ''
+  try {
+    for (const topicId of topicIds) {
+      const node = store.getNode(topicId)
+      if (node === null) continue
+      const attributes = node.attributes && typeof node.attributes === 'object' ? { ...node.attributes } : {}
+      const procedural = Array.isArray(attributes.procedural)
+        ? attributes.procedural.filter((item) => String((item && item.slug) || '') !== entry.slug)
+        : []
+      procedural.push(entry)
+      attributes.procedural = procedural
+      store.putNode({
+        nodeId: node.nodeId,
+        granularity: node.granularity,
+        kind: node.kind,
+        title: node.title,
+        statement: node.statement,
+        cSum: node.cSum,
+        attributes,
+        pinned: node.pinned === true,
+        actor: 'skill',
+      })
+      published += 1
+    }
+  } catch (caught) {
+    error = String((caught && caught.message) || caught)
+  } finally {
+    try { store.close() } catch { /* 关闭失败不影响发布结果 */ }
+  }
+  if (published > 0 && skill && typeof skill.dir === 'string' && skill.dir !== '') {
+    try {
+      meta.graph = { topicIds }
+      writeJsonFile(path.join(skill.dir, META_FILENAME), meta)
+      clearSkillsHintCache(base)
+    } catch { /* 账本回写失败不回滚图 */ }
+  }
+  return { published, topicIds, reason: published > 0 ? 'ok' : 'topic-missing', ...(error === '' ? {} : { error }) }
+}
+/** GAM 适配（0.56.0）：把技能账本归一成主题节点 attributes.procedural 的一条。 */
+export function skillGraphEntryOf(skill, options = {}) {
+  const meta = skill && skill.meta && typeof skill.meta === 'object' ? skill.meta : {}
+  const slug = String((skill && (skill.slug || skill.id)) || meta.id || '').trim()
+  if (slug === '') return null
+  const description = String((skill && skill.description) || meta.description || '').replace(/\s+/gu, ' ').trim()
+  const firstSentence = description.match(/^[^。！？!?.]*[。！？!?.]?/u)
+  const oneLiner = clipChars(firstSentence === null ? description : firstSentence[0], 80)
+  const rawTriggers = Array.isArray(meta.triggers) ? meta.triggers : (Array.isArray(meta.context) ? meta.context : [])
+  const trigger = clipChars(rawTriggers.map((item) => String(item).trim()).filter((item) => item !== '').slice(0, 3).join(' / '), 60)
+  const rawEnv = meta.appliesTo && typeof meta.appliesTo === 'object'
+    ? meta.appliesTo
+    : (options.appliesTo && typeof options.appliesTo === 'object' ? options.appliesTo : null)
+  const env = {
+    models: Array.isArray(rawEnv && rawEnv.models) ? rawEnv.models.map((item) => String(item)).filter((item) => item !== '') : [],
+    tools: Array.isArray(rawEnv && rawEnv.tools) ? rawEnv.tools.map((item) => String(item)).filter((item) => item !== '') : [],
+    environment: rawEnv && rawEnv.environment !== undefined && rawEnv.environment !== null ? String(rawEnv.environment) : '',
+  }
+  const confidence = meta.confidence && typeof meta.confidence === 'object' ? meta.confidence : {}
+  const helped = Math.max(0, Number(confidence.helped) || 0)
+  const hurt = Math.max(0, Number(confidence.hurt) || 0)
+  const total = helped + hurt
+  return {
+    slug: slug,
+    oneLiner: oneLiner,
+    trigger: trigger,
+    env: env,
+    conf: total > 0 ? Math.round((helped / total) * 100) / 100 : 0.5,
+    variantOf: null,
+    evidence: {
+      experienceIds: Array.isArray(meta.derivedFrom) ? meta.derivedFrom.map((item) => String(item)) : [],
+      eventIds: [],
+    },
+    updatedAt: String(options.updatedAt || new Date().toISOString()),
+  }
+}
+
+/** 必需段白名单：这些章节永不因相似度低被省略（安全/边界类）。 */
+const MANDATORY_SECTION_RE = /(安全|硬约束|不做|边界|数据安全|禁止|例外|前置|依赖)/u
+
+/** 按二级标题切 SKILL.md；代码围栏里的 ## 不算标题。文档前言单列 key=__preamble__。 */
+export function splitSkillSections(body) {
+  const text = String(body === undefined || body === null ? '' : body)
+  const lines = text.split(/\r\n|[\n\r\u2028\u2029]/u)
+  const sections = []
+  let current = { title: '', lines: [] }
+  let fence = null
+  for (const line of lines) {
+    if (fence !== null) {
+      current.lines.push(line)
+      const close = /^ {0,3}(\x60{3,}|~{3,})\s*$/u.exec(line)
+      if (close !== null && close[1][0] === fence) fence = null
+      continue
+    }
+    const open = FENCE_OPEN_RE.exec(line)
+    if (open !== null) {
+      fence = open[1][0]
+      current.lines.push(line)
+      continue
+    }
+    const match = /^##[ \t]+([^\n\r]+?)[ \t]*$/u.exec(line)
+    if (match === null) {
+      current.lines.push(line)
+      continue
+    }
+    sections.push(current)
+    current = { title: match[1].trim(), lines: [] }
+  }
+  sections.push(current)
+  const out = []
+  for (const item of sections) {
+    const sectionText = item.lines.join('\n').trim()
+    if (item.title === '' && sectionText === '') continue
+    out.push({
+      key: item.title === '' ? '__preamble__' : item.title,
+      title: item.title,
+      text: sectionText,
+      hash: bodyHashOf(item.title + '\n' + sectionText),
+    })
+  }
+  return out
+}
+
+/**
+ * 渐进式披露 T2：必需段 + 与 intent 最相关的 1-2 段，其余只给章节名与 hash。
+ * 短正文（<=1200 字）整篇给，不做切分。
+ */
+export function renderSkillSections(body, options = {}) {
+  const raw = String(body === undefined || body === null ? '' : body)
+  const maxOptional = positiveInt(options.maxOptional, 2)
+  const intent = String(options.intent || '')
+  const minChars = positiveInt(options.minChars, 1200)
+  const sections = splitSkillSections(raw)
+  if (raw.length <= minChars || sections.length <= 1) {
+    const bodyText = sections.length === 1 && sections[0].title === '' ? sections[0].text : raw
+    return {
+      full: true,
+      body: bodyText,
+      sections: sections.map((section) => ({ title: section.title, hash: section.hash, mandatory: MANDATORY_SECTION_RE.test(section.title) })),
+      omitted: [],
+      sectionHashes: Object.fromEntries(sections.map((section) => [section.key, section.hash])),
+      bodyHash: bodyHashOf(raw),
+      chars: bodyText.length,
+    }
+  }
+  const tokens = tokenizeGraphText(intent)
+  const mandatory = sections.filter((section) => MANDATORY_SECTION_RE.test(section.title))
+  const optional = sections.filter((section) => !MANDATORY_SECTION_RE.test(section.title))
+  const scored = optional.map((section, index) => ({
+    section: section,
+    index: index,
+    score: tokens.size === 0 ? 0 : lexicalScore(tokens, { title: section.title, statement: section.text.slice(0, 600) }),
+  }))
+  scored.sort((left, right) => right.score - left.score || left.index - right.index)
+  const picked = []
+  for (const item of scored) {
+    if (picked.length >= maxOptional) break
+    if (tokens.size === 0 || item.score > 0) picked.push(item.section)
+  }
+  if (picked.length === 0) picked.push(...optional.slice(0, maxOptional))
+  const keep = new Set([...mandatory, ...picked].map((section) => section.key))
+  const chosen = sections.filter((section) => keep.has(section.key))
+  const bodyText = chosen.map((section) => (section.title === '' ? section.text : '## ' + section.title + '\n\n' + section.text)).join('\n\n').trim()
+  const omitted = sections.filter((section) => !keep.has(section.key)).map((section) => section.title).filter((title) => title !== '')
+  return {
+    full: false,
+    body: bodyText,
+    sections: chosen.map((section) => ({ title: section.title, hash: section.hash, mandatory: MANDATORY_SECTION_RE.test(section.title) })),
+    omitted: omitted,
+    sectionHashes: Object.fromEntries(sections.map((section) => [section.key, section.hash])),
+    bodyHash: bodyHashOf(raw),
+    chars: bodyText.length,
+  }
+}
+
 export function catalogConfigOf(config = {}) {
   const source = config !== null && typeof config === 'object' ? config : {}
   return {
@@ -1586,11 +1831,11 @@ export function renderCatalogText(entries, update = false) {
   const list = Array.isArray(entries) ? entries : []
   const lines = ['<system-reminder>']
   lines.push(update
-    ? '经验库技能清单已更新，替换本会话此前所有同类清单；只用这份里的名字。'
-    : '这是本会话已命中的经验库技能清单。正文已在上文；要细节按 exp_recall({skill, load:true}) 重取，别从清单猜步骤。')
+    ? 'Engram 技能清单已更新，替换本会话此前所有同类清单；只用这份里的名字。'
+    : '这是本会话已命中的 Engram 技能清单。正文已在上文；要细节按 exp_recall({skill, load:true}) 重取，别从清单猜步骤。')
   lines.push('')
   lines.push('<available_skills>')
-  if (list.length === 0) lines.push('- （本会话已无可用经验库技能）')
+  if (list.length === 0) lines.push('- （本会话已无可用 Engram 技能）')
   // 描述是用户可控数据（由 exp_record / exp_consolidate 的 action/note/intent 派生）：
   // 原样拼进来时，描述里的 `</system-reminder>` / `<available_skills>` 会让包裹提前闭合，
   // 清单后半段与收尾指引掉到提醒之外（R11-7 实测全文各出现 2 次）。渲染层把 `<` 中和成
@@ -1599,7 +1844,7 @@ export function renderCatalogText(entries, update = false) {
   lines.push('</available_skills>')
   lines.push('')
   lines.push(list.length === 0
-    ? '此前的经验库技能清单作废，不要再用那些名字。'
+    ? '此前的 Engram 技能清单作废，不要再用那些名字。'
     : "清单只有名字与截断描述，不带正文。对不上锚点或正文已不在上文时，先用 exp_recall({skill:'<slug>', load:true}) 取回正文再动手。")
   lines.push('</system-reminder>')
   return lines.join('\n')

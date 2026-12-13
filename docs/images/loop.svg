@@ -46,7 +46,7 @@
   <g>
     <circle cx="600" cy="390" r="118" fill="#6366f1" fill-opacity="0.05"/>
     <circle cx="600" cy="390" r="92" fill="#1a2340" stroke="#4a5b8f" stroke-width="1.5"/>
-    <text x="600" y="382" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="22" font-weight="700" fill="#e6ecff">经验库</text>
+    <text x="600" y="382" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="22" font-weight="700" fill="#e6ecff">记忆图谱</text>
     <text x="600" y="412" text-anchor="middle" font-family="Consolas,'DejaVu Sans Mono',monospace" font-size="14" fill="#8b9ac0">.exp</text>
   </g>
 

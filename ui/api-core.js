@@ -405,7 +405,7 @@ export function resolvePickedDirectory(picked) {
   if (looksLikeLibrary(dir)) return { path: dir, note: '' }
   const nested = path.join(dir, '.exp')
   if (looksLikeLibrary(nested)) return { path: nested, note: '用的是该文件夹下的 .exp' }
-  return { path: dir, note: '这里还没有经验库，选它等于从这个文件夹新建一份空库' }
+  return { path: dir, note: '这里还没有 Engram 数据目录，选它等于从这个文件夹新建一份空库' }
 }
 
 /**
@@ -492,13 +492,14 @@ export async function readBody(req) {
  * 注入而不是直接 import 领域模块：领域模块反过来要用本文件的公共件，
  * 直接互 import 会成环。分派顺序与原实现逐条一致——顺序即早退顺序，禁止重排。
  *
- * @param domains - `{ family, skill, settings, graph }`，各自导出本领域的路由函数。
+ * @param domains - `{ family, skill, settings, graph, gam }`，各自导出本领域的路由函数。
  */
 export function createRequestHandler(domains = {}) {
   const family = domains.family || {}
   const skill = domains.skill || {}
   const settings = domains.settings || {}
   const graph = domains.graph || {}
+  const gam = domains.gam || {}
 
   /** 处理一条请求；测试可直接调用（不必起宿主）。 */
   return async function handleRequest(req, res, source, deps = {}) {
@@ -548,6 +549,7 @@ export function createRequestHandler(domains = {}) {
       if (route === '/graph') return await graph.handleGraph(ctx)
       if (route === '/shadow-report') return await graph.handleShadowReport(ctx)
       if (route === '/graph-perf') return await graph.handleGraphPerf(ctx)
+      if (route === '/gam') return await gam.handleGam(ctx)
       if (route === '/validate') return await handleValidate(ctx)
       if (route === '/pick-directory') return await settings.handlePickDirectory(ctx)
       if (route === '/settings') return await settings.handleSettings(ctx)

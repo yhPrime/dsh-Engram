@@ -307,7 +307,7 @@ export function buildBrief(store, route, candidates = [], maxCharacters = 300) {
   const list = Array.isArray(candidates) ? candidates : []
   const lines = []
   if (route === null || route === undefined || route.fallback) {
-    lines.push(`【经验库】没有同族经验，已全库检索（${list.length} 条候选；无成败对照时参考证据而非排名）。`)
+    lines.push(`【Engram 记忆图谱】没有同族经验，已全库检索（${list.length} 条候选；无成败对照时参考证据而非排名）。`)
   } else {
     // 同一份派生缓存也可能被手改/损坏（0.21.3 R2 健壮性 D1）：`tools.js` 的 partial 路径把**未清洗**的
     // `manifest.clusters` 交给这里，`[null]` 时以前在 `item.id` 上抛 TypeError，把整次召回打断。
