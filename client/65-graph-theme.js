@@ -357,15 +357,46 @@
       const sinY = Math.sin(spin)
       const cosX = Math.cos(spin * 0.63)
       const sinX = Math.sin(spin * 0.63)
-      const points = solid.vertices.map((vertex) => {
+      // 每帧 14 个主题 × 数十个顶点/面，逐帧 map/filter 会制造大量短命对象。
+      // 投影数组只跟 solid 有关，挂到 solid 上复用；每帧只改写数值、不重新分配。
+      const scratch = solid.__scratch || (solid.__scratch = {
+        points: solid.vertices.map(() => ({ x: 0, y: 0, z: 0 })),
+        edgeInfo: solid.edges.map(([a, b]) => ({ a, b, depth: 0 })),
+        faceDepth: solid.faces.map((face) => ({ face, z: 0 })),
+        frontFaces: [],
+        buckets: Array.from({ length: 6 }, () => []),
+      })
+      const points = scratch.points
+      for (let index = 0; index < solid.vertices.length; index += 1) {
+        const vertex = solid.vertices[index]
         const x = vertex[0] * cosY + vertex[2] * sinY
         const z = -vertex[0] * sinY + vertex[2] * cosY
         const y = vertex[1]
-        return { x: x * radius, y: (y * cosX - z * sinX) * radius, z: y * sinX + z * cosX }
-      })
-      const edgeInfo = solid.edges.map(([a, b]) => ({ a, b, depth: (points[a].z + points[b].z) / 2 }))
-      const faceDepth = solid.faces.map((face) => ({ face, z: face.reduce((sum, index) => sum + points[index].z, 0) / face.length }))
-      const frontFaces = faceDepth.filter((face) => face.z >= 0)
+        const point = points[index]
+        point.x = x * radius
+        point.y = (y * cosX - z * sinX) * radius
+        point.z = y * sinX + z * cosX
+      }
+      const edgeInfo = scratch.edgeInfo
+      for (let index = 0; index < solid.edges.length; index += 1) {
+        const edge = solid.edges[index]
+        const info = edgeInfo[index]
+        info.a = edge[0]
+        info.b = edge[1]
+        info.depth = (points[edge[0]].z + points[edge[1]].z) / 2
+      }
+      const faceDepth = scratch.faceDepth
+      for (let index = 0; index < solid.faces.length; index += 1) {
+        const face = solid.faces[index]
+        let sum = 0
+        for (let order = 0; order < face.length; order += 1) sum += points[face[order]].z
+        const info = faceDepth[index]
+        info.face = face
+        info.z = sum / face.length
+      }
+      const frontFaces = scratch.frontFaces
+      frontFaces.length = 0
+      for (const face of faceDepth) if (face.z >= 0) frontFaces.push(face)
       const baseWidth = Math.max(0.65, Math.min(2.2, radius * 0.075))
       ctx.save()
       // 正面片合并成一次 fill。
@@ -386,7 +417,8 @@
       ctx.globalCompositeOperation = 'lighter'
       // 棱按深度分 6 档：从背后 0.22 渐亮到正面 0.96，不再“转到一半突然变暗”。
       const bands = 6
-      const buckets = Array.from({ length: bands }, () => [])
+      const buckets = scratch.buckets
+      for (let index = 0; index < bands; index += 1) buckets[index].length = 0
       for (const edge of edgeInfo) {
         const t = Math.max(0, Math.min(1, (edge.depth + 1) / 2))
         buckets[Math.min(bands - 1, Math.floor(t * bands))].push(edge)
