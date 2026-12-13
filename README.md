@@ -5,7 +5,7 @@
 <h3 align="center">Engram（记忆痕迹）· GAM 记忆图谱 + 经验与技能引擎，一个标准 DSH 插件</h3>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.59.0-6f5bd6">
+  <img alt="version" src="https://img.shields.io/badge/version-0.59.1-6f5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fa46a">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22-339933">
   <img alt="platform" src="https://img.shields.io/badge/DSH-plugin-4f7fc4">
@@ -51,7 +51,7 @@
 
 ```bash
 npm pack
-dsh plugin --profile <profile> add ./dsh-engram-0.59.0.tgz
+dsh plugin --profile <profile> add ./dsh-engram-0.59.1.tgz
 ```
 
 重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「Engram 记忆图谱」，工具面 `engram_*` 与控制台 API `/exp-ui/api` 同包同入口。
@@ -278,6 +278,7 @@ dsh plugin --profile <profile> add ./dsh-engram-0.59.0.tgz
 - **体积与条数**：经验最多 2 条（`passiveRecallMaxItems`）、经验块 ≤600 字符（`passiveRecallMaxChars`）、相似度低于 0.20 不注入（`passiveRecallMinScore`）。
 - **图记忆卡（0.59.0，GAM）**：同一轮从图里按词面相似度取 1–2 条主题 / 原子摘要（`passiveRecallMemory: on`，条数 `passiveRecallMemoryLimit`、整卡 ≤400 字符 `passiveRecallMemoryMaxChars`、门槛 0.4 `passiveRecallMemoryMinScore`），首行「【忆痕·记忆提醒】与当前请求相关的历史记忆（自动检索，仅供参考）：」。只读图、只给摘要、不调模型；`off` 即完全不查图。
 - **开箱即用的前提（0.59.0）**：`gamStore` / `graphRetrieval` / `consolidation` 默认开，装完就会自动写事件与原文页、每回合巩固封口页、有图时召回走图路径；记忆卡要图里有数据，通常从下一轮开始出现。
+- **记忆卡取当前轮（0.59.1）**：检索意图优先取本步从 inbox 领取的批次（`agent/pre-step` 的 `payload.messages`），不再只扫会话事件——回合首个 pre-step 时当前消息还没落成 `user/message`，旧实现会拿上一轮意图检索，记忆卡晚一轮。
 - **只给能用的**：`superseded` / `retired` / 已过期 / 适用范围 `mismatch` 一律不进；同一会话按「意图 + 命中 id 集」去重，最小间隔 1 轮（`passiveRecallCooldownTurns`）。
 - **账本**：`usage.jsonl` 写 `event: "inject"`，记 `mode` / `sessionId` / `ids` / `scores` / `chars` / `latencyMs` / `skipped`（`repeat | low-score | weak | empty | error`），不写经验正文。
 - **出问题不拖垮会话**：读库、排序、追加消息任一步失败，只写审计，本轮回答照常进行。

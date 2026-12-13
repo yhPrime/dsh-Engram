@@ -296,6 +296,30 @@ function messageTextOf(event) {
   return pieces.join('\n').trim()
 }
 
+function normalizeIntentKey(text) {
+  return String(text).toLowerCase().replace(/\s+/gu, ' ').trim()
+}
+
+/**
+ * 0.59.1：pre-step 的 payload.messages 是「本步从 inbox 领走的批次」。回合首个 pre-step 时这些消息
+ * 还没写进会话事件（要等 step/start 之后才落 user/message），只扫 session.surface 只能读到上一轮的
+ * 意图 —— 表现就是记忆卡晚一轮。这里先取本批次的真人文本，扫面结果只用来兜底和补上一条。
+ */
+function userTextsOfBatch(messages) {
+  if (!Array.isArray(messages)) return []
+  const texts = []
+  for (const item of messages) {
+    if (item === null || typeof item !== 'object' || item.role !== 'user') continue
+    const source = item.source !== null && typeof item.source === 'object' ? item.source : {}
+    if (source.kind === PASSIVE_KIND || source.kind === SESSION_CATALOG_KIND) continue
+    if (typeof source.kind === 'string' && source.kind !== '' && source.kind !== USER_KIND) continue
+    const text = Array.isArray(item.content) ? messageTextOf({ data: { content: item.content } }) : ''
+    if (text !== '') texts.push(text)
+  }
+  // 批次是时间序，倒过来让最新一条排最前。
+  return texts.reverse()
+}
+
 /**
  * 从 agent/inbox/spliced 事件里取真人用户文本（子智能体任务就是这种投递）。
  * 只收 role='user' 且 source.kind 为空或 'user' 的条目；宿主注入与助手消息一律跳过。
@@ -393,7 +417,7 @@ export function latestTurnOf(session) {
 
 /** 指纹：归一后的意图 + 排序后的条目 id。同一轮重复执行时用它防重复注入。 */
 function fingerprintOf(intent, ids) {
-  const normalizedIntent = String(intent).toLowerCase().replace(/\s+/gu, ' ').trim()
+  const normalizedIntent = normalizeIntentKey(intent)
   const normalizedIds = [...ids].map(String).sort().join(',')
   return createHash('sha256').update(normalizedIntent + '\u0000' + normalizedIds).digest('hex').slice(0, 16)
 }
@@ -469,7 +493,10 @@ export function createPassiveRecallHook(options = {}) {
       const sessionId = agent !== null && typeof agent.id === 'string' && agent.id !== ''
         ? agent.id
         : (session !== null && typeof session.id === 'string' ? session.id : '')
-      const intents = latestUserIntentsOf(session, { limit: 2 })
+      const scanned = latestUserIntentsOf(session, { limit: 2 })
+      const batch = userTextsOfBatch(payload.messages)
+      const seen = new Set(batch.map(normalizeIntentKey))
+      const intents = [...batch, ...scanned.filter((text) => !seen.has(normalizeIntentKey(text)))].slice(0, 2)
       const intent = intents[0] || ''
       // 0.53 修复：pre-step payload 若直接带回合号优先用它（同回合冷却更准），取不到再扫会话事件。
       const payloadTurn = Number(payload.turn)
