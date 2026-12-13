@@ -7011,7 +7011,6 @@ window.__ModuleLoader__.load({
             name: 'conversation.chat.assistant-actions',
             id: 'save-experience',
             order: 95,
-            inject: (sessionId) => ({ props: { sessionId } }),
           }, SaveExperienceAction)))
         } catch (error) { failures.push(`chat-save:${error && error.message ? error.message : String(error)}`); console.error('[engram] chat save registration failed', error) }
         try {

@@ -174,14 +174,25 @@ export async function apply(ctx, rawConfig = {}) {
     audit(config, `apply: credential migration failed: ${error && error.message ? error.message : String(error)}`)
   }
   // 宿主会话面探测：探不到只记日志（降级为每次命中给全文 + 尾部重取提示），不影响工具面。
-  let surfaceProbe = 'unknown'
-  try {
-    const sessionSdk = await import('@deepseek-ai/dsh-session')
-    surfaceProbe = sessionSdk && (typeof sessionSdk.SurfaceManager === 'function' || typeof sessionSdk.foldSurface === 'function') ? 'ok' : 'partial'
-  } catch {
-    surfaceProbe = 'unavailable'
+  // 0.3 起 @deepseek-ai/dsh-session 只剩类型/常量/校验器，SurfaceManager 与 foldSurface 搬到了
+  // @deepseek-ai/dsh-session-store；先探新家，探不到再退回旧包（0.2 仍从 dsh-session 导出）。
+  let surfaceProbe = 'unavailable'
+  let surfaceSource = ''
+  for (const specifier of ['@deepseek-ai/dsh-session-store', '@deepseek-ai/dsh-session']) {
+    try {
+      const sessionSdk = await import(specifier)
+      if (sessionSdk && (typeof sessionSdk.SurfaceManager === 'function' || typeof sessionSdk.foldSurface === 'function')) {
+        surfaceProbe = 'ok'
+        surfaceSource = ` (${specifier.split('/').pop()})`
+        break
+      }
+      surfaceProbe = 'partial'
+    } catch {
+      // 这个包不可用就试下一个。
+    }
   }
   audit(config, `apply: session surface probe ${surfaceProbe}`)
+  if (surfaceSource !== '') audit(config, `apply: session surface from ${surfaceSource.trim()}`)
 
   const register = (target) => {
     // 一次性把「宿主转换后的 JSON Schema」记进审计日志：provider 严格校验报错时（如
