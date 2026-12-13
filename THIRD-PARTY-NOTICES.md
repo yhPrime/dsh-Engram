@@ -10,7 +10,7 @@
 |---|---|---|
 | [libiwolve/dsh-experience-library](https://github.com/libiwolve/dsh-experience-library) | MIT（Copyright (c) 2026 libiwolve） | 「程序性经验」与「陈述性记忆」分层的定位；三层检验（清单可见 → 触发翻书 → 抽样验证）与「空闲派活」思路——本包**未实现**空闲派活，仅在调研中对照 |
 | [creativedswork/dsh-expmem](https://github.com/creativedswork/dsh-expmem) | MIT（Copyright (c) 2026 Creative DSWork contributors） | 经验记录的信任状态与「取代」关系只追加不改写；检索的 recency/importance/relevance 三因子思路（本包用 JitRL 的 Â 排序，未采用其打分） |
-| [pk14742952-AD/dsh-host-rsi](https://github.com/pk14742952-AD/dsh-host-rsi) | MIT（Copyright (c) 2026 DSH HOST RSI contributors） | L1/L2/L3 信号阶梯与「未验证进隔离区」的取舍；本包 v0.4.0 的 `exp_feedback` 只取「用后回报」这一层，未实现自动捕获与隔离区 |
+| [pk14742952-AD/dsh-host-rsi](https://github.com/pk14742952-AD/dsh-host-rsi) | MIT（Copyright (c) 2026 DSH HOST RSI contributors） | L1/L2/L3 信号阶梯与「未验证进隔离区」的取舍；本包 v0.4.0 的 `engram_feedback` 只取「用后回报」这一层，未实现自动捕获与隔离区 |
 | [GIT121995/dsh-memory-gate](https://github.com/GIT121995/dsh-memory-gate) | MIT | 「检索到 ≠ 注入」的裁决立场；用后 helped/harmful 反馈修正置信度的思路（本包用 EMA 修正回报 G，算法与实现均为自写） |
 | [superSizzzz/dsh-pitfalls](https://github.com/superSizzzz/dsh-pitfalls) | MIT | 负样本档案例（现象 / 根因 / 解法）的结构；「宁可空手也不给错答案」的检索阈值口径 |
 | [zilliztech/memsearch](https://github.com/zilliztech/memsearch) | MIT（Copyright (c) 2025 Zilliz Inc.） | memory → skill 自进化路线的方向对照（本包未实现技能固化） |

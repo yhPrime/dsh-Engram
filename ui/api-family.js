@@ -138,7 +138,7 @@ export async function handleFamiliesManage(ctx) {
   }
   const dataDir = String((readOf(active) || {}).dataDir || '').trim() || resolveEngramDataDir()
   // 0.44.1 P0-A（A2）：写路径在锁内无缓存重读后再执行 manageFamilies；
-  // 空族登记表同步与族操作放进同一个外层锁，避免与 exp_family 对登记表交错写。
+  // 空族登记表同步与族操作放进同一个外层锁，避免与 engram_family 对登记表交错写。
   const outcome = withStoreLock(dataDir, () => {
     const store = readStore(dataDir)
     const result = manageFamilies(store, action, body)

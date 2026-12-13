@@ -1,5 +1,5 @@
 /**
- * 被动召回（0.49.0 T1.1–T1.5）：把「模型主动 exp_recall」变成「每轮自动带 1–2 条相关经验」。
+ * 被动召回（0.49.0 T1.1–T1.5）：把「模型主动 engram_recall」变成「每轮自动带 1–2 条相关经验」。
  *
  * 设计边界（计划书 §4）：
  * - 只在 `agent/pre-step` 追加一条普通 UserMessage，不碰 system prompt，避免打断宿主缓存；
@@ -263,7 +263,7 @@ export function renderPassiveMessage(result, config = {}) {
     120,
     2000,
   )
-  const lines = ['【一痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：']
+  const lines = ['【忆痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：']
   items.forEach((item, index) => {
     const family = item.family === '' ? '' : '【' + clipText(item.family, 16) + '】'
     const scene = clipText(item.intent, 44)

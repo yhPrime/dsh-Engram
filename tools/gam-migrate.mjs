@@ -14,6 +14,7 @@
  * drill 永远在副本上操作，不碰 --data-dir 源库。
  */
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
 import { resolveEngramDataDir } from '../kernel/settings.js'
@@ -21,6 +22,7 @@ import { readStore } from '../kernel/store.js'
 import { backfillStore, verifyBackfill } from '../kernel/migrate/backfill.js'
 import { createBackup, verifyBackup, restoreBackup, copyDataDir } from '../kernel/migrate/backup.js'
 import { makeQueries, runDualRun } from '../kernel/migrate/dual-run.js'
+import { importPrimeMemories, scanPrimeMemories, verifyPrimeImport } from '../kernel/migrate/prime-memory.js'
 
 const USAGE = [
   '用法：node tools/gam-migrate.mjs <command> [options]',
@@ -31,6 +33,8 @@ const USAGE = [
   '  restore       恢复到空目标目录（需 --apply）',
   '  backfill      老经验回填事件/页/图（默认 dry-run，--apply 写盘）',
   '  coverage      回填覆盖率',
+  '  prime-import  元忆（prime-memory）记忆导入 GAM（默认 dry-run，--apply 写盘）',
+  '  prime-coverage 元忆导入覆盖率',
   '  dual-run      legacy 与 graph 双跑对比',
   '  drill         备份→副本→回填→双跑→恢复演练（需 --apply，只在副本上跑）',
   '',
@@ -38,6 +42,8 @@ const USAGE = [
   '  --data-dir <dir>    源库目录（默认 ENGRAM_DATA_DIR 或设置里的数据根）',
   '  --backup-dir <dir>  备份目录（默认源库同级 <name>-backup-<stamp>）',
   '  --target-dir <dir>  恢复目标目录（默认备份同级 <name>-restore）',
+  '  --source-dir <dir>  元忆源目录（默认 %USERPROFILE%/.dsh/memory）',
+  '  --include-disabled  连 *.memory.md.disable（停用/被取代版本）一起导入',
   '  --work-dir <dir>    drill 副本目录（默认源库同级 <name>-drill-<stamp>）',
   '  --limit <n>         双跑查询条数，默认 100',
   '  --git-head <sha>    写入备份清单的 git 版本',
@@ -76,6 +82,12 @@ function numberOption(value, fallback) {
 function dataDirOf(flags) {
   const explicit = typeof flags['data-dir'] === 'string' ? flags['data-dir'] : ''
   return explicit !== '' ? path.resolve(explicit) : resolveEngramDataDir({})
+}
+
+function sourceDirOf(flags) {
+  const explicit = typeof flags['source-dir'] === 'string' ? flags['source-dir'] : ''
+  if (explicit !== '') return path.resolve(explicit)
+  return path.join(os.homedir(), '.dsh', 'memory')
 }
 
 function backupDirOf(flags, dataDir) {
@@ -132,6 +144,19 @@ function main(argv) {
   if (command === 'coverage') {
     const store = readStore(dataDir)
     print({ command, dataDir, ...verifyBackfill({ dataDir, store }) })
+    return 0
+  }
+  if (command === 'prime-import') {
+    const sourceDir = sourceDirOf(flags)
+    const includeDisabled = flags['include-disabled'] === true
+    const scan = scanPrimeMemories({ sourceDir, includeDisabled })
+    const result = importPrimeMemories({ dataDir, sourceDir, includeDisabled, scan, apply: flags.apply === true })
+    print({ command, dataDir, ...result })
+    return 0
+  }
+  if (command === 'prime-coverage') {
+    const sourceDir = sourceDirOf(flags)
+    print({ command, dataDir, ...verifyPrimeImport({ dataDir, sourceDir, includeDisabled: flags['include-disabled'] === true }) })
     return 0
   }
   if (command === 'dual-run') {

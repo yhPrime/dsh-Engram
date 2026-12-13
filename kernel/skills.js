@@ -323,8 +323,8 @@ export function deriveSkillDraft(candidates, options = {}) {
 /**
  * 0.51 B-08：同族连续 3 条成功 → 自动沉淀候选（只落盘、不提交）。
  *
- * 与 deriveSkillDraft 的分工：那条是显式 exp_consolidate 的沉淀路径（可直接提交），
- * 这条是 exp_record 之后的自动触发，产出 pendingCommit:true 的候选，等人在技能页确认。
+ * 与 deriveSkillDraft 的分工：那条是显式 engram_consolidate 的沉淀路径（可直接提交），
+ * 这条是 engram_record 之后的自动触发，产出 pendingCommit:true 的候选，等人在技能页确认。
  * 因此这里只用安全的信息（来源 intent/action 短语 + 一条占位提醒），绝不自动改写已有技能。
  *
  * @param {object[]} rows - 同族经验（store 行），至少 3 条且全为 G>0
@@ -1124,7 +1124,7 @@ export function applySkillOutcome(dataDir, slug, result, options = {}) {
  * 口径（计划书 §1/§3）：
  * - 只借机制，不借宿主 `ctx.skills`；注册表是**纯内存**的，重启即丢（宁可多给一次全文）；
  * - 目录消息手搓成 V2 `UserMessage`（零 `@deepseek-ai/*` import），`source.kind` 用自定义值；
- * - 正文不复原：压缩遮罩后由模型用 `exp_recall({skill, load:true})` 重取。
+ * - 正文不复原：压缩遮罩后由模型用 `engram_recall({skill, load:true})` 重取。
  */
 export const SESSION_CATALOG_KIND = 'engram-skill-catalog'
 /** 宿主 `ContextForm` 封闭词表里的「清单」语义。 */
@@ -1384,7 +1384,7 @@ export function skillGiveDecision(options = {}) {
  *     截断超长 slug，保证 `JSON.stringify(receipt).length <= REUSE_RECEIPT_MAX_CHARS`。
  *
  * 语义不变：只要预算容得下，回执必含 `reused:{turn,chars,skillFile}`、
- * 「对不上锚点就 exp_recall({skill:'<slug>', load:true}) 重取，别凭印象执行步骤」这句。
+ * 「对不上锚点就 engram_recall({skill:'<slug>', load:true}) 重取，别凭印象执行步骤」这句。
  */
 export function buildReuseReceipt(options = {}) {
   const slug = String(options.slug || '')
@@ -1392,9 +1392,9 @@ export function buildReuseReceipt(options = {}) {
   const turn = Number.isFinite(Number(entry.turn)) ? Number(entry.turn) : 0
   const chars = Number.isFinite(Number(entry.chars)) ? Number(entry.chars) : 0
   const anchorsAll = (Array.isArray(entry.anchors) ? entry.anchors : []).slice(0, 3)
-  const noteFull = `复用回执：第 ${turn} 回合已给过全文（${chars} 字），本次不重发。对不上锚点就 exp_recall({skill:'${slug}', load:true}) 重取，别凭印象执行步骤。`
-  const noteShort = `第 ${turn} 回合已给全文；对不上锚点就 exp_recall({skill:'${slug}', load:true}) 重取，别凭印象执行步骤。`
-  const noteMin = `对不上锚点就 exp_recall({skill:'${slug}', load:true}) 重取。`
+  const noteFull = `复用回执：第 ${turn} 回合已给过全文（${chars} 字），本次不重发。对不上锚点就 engram_recall({skill:'${slug}', load:true}) 重取，别凭印象执行步骤。`
+  const noteShort = `第 ${turn} 回合已给全文；对不上锚点就 engram_recall({skill:'${slug}', load:true}) 重取，别凭印象执行步骤。`
+  const noteMin = `对不上锚点就 engram_recall({skill:'${slug}', load:true}) 重取。`
   const receipt = {
     mode: 'skill-reuse',
     skill: slug,
@@ -1832,11 +1832,11 @@ export function renderCatalogText(entries, update = false) {
   const lines = ['<system-reminder>']
   lines.push(update
     ? 'Engram 技能清单已更新，替换本会话此前所有同类清单；只用这份里的名字。'
-    : '这是本会话已命中的 Engram 技能清单。正文已在上文；要细节按 exp_recall({skill, load:true}) 重取，别从清单猜步骤。')
+    : '这是本会话已命中的 Engram 技能清单。正文已在上文；要细节按 engram_recall({skill, load:true}) 重取，别从清单猜步骤。')
   lines.push('')
   lines.push('<available_skills>')
   if (list.length === 0) lines.push('- （本会话已无可用 Engram 技能）')
-  // 描述是用户可控数据（由 exp_record / exp_consolidate 的 action/note/intent 派生）：
+  // 描述是用户可控数据（由 engram_record / engram_consolidate 的 action/note/intent 派生）：
   // 原样拼进来时，描述里的 `</system-reminder>` / `<available_skills>` 会让包裹提前闭合，
   // 清单后半段与收尾指引掉到提醒之外（R11-7 实测全文各出现 2 次）。渲染层把 `<` 中和成
   // 全角 `＜`；只改 `content[0].text`，`source.entries` 保留原文，digest 与补发判定不变。
@@ -1845,7 +1845,7 @@ export function renderCatalogText(entries, update = false) {
   lines.push('')
   lines.push(list.length === 0
     ? '此前的 Engram 技能清单作废，不要再用那些名字。'
-    : "清单只有名字与截断描述，不带正文。对不上锚点或正文已不在上文时，先用 exp_recall({skill:'<slug>', load:true}) 取回正文再动手。")
+    : "清单只有名字与截断描述，不带正文。对不上锚点或正文已不在上文时，先用 engram_recall({skill:'<slug>', load:true}) 取回正文再动手。")
   lines.push('</system-reminder>')
   return lines.join('\n')
 }

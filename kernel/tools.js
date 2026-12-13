@@ -1,7 +1,7 @@
 /**
- * 工具面：exp_record / exp_recall / exp_feedback / exp_type。
+ * 工具面：engram_record / engram_recall / engram_feedback / engram_type。
  *
- * 同一份数据、同一套语义；写入只走 exp_record（Provider 的通用 remember 被禁用）。
+ * 同一份数据、同一套语义；写入只走 engram_record（Provider 的通用 remember 被禁用）。
  * SDK 由 index.js 注入，测试用桩。
  */
 import { cjkBigrams, jaccard, stateSignature, stateSimilarity, tokenize } from './kernel.js'
@@ -91,7 +91,7 @@ const OUTPUT_SCHEMA = { type: 'object', additionalProperties: true }
 const TRIAL_MIN_SIMILARITY = 0.18
 
 /**
- * 0.51 B-08：exp_record 之后的自动沉淀触发（同族连续 3 条成功且没有对应技能时，建待固化候选）。
+ * 0.51 B-08：engram_record 之后的自动沉淀触发（同族连续 3 条成功且没有对应技能时，建待固化候选）。
  *
  * 只看「最近 3 条」：同族行按 ts 稳定降序排（同毫秒时后写的行在前），要求第一条就是刚落库的这条，
  * 且这 3 条 G>0。已有技能的 derivedFrom 与这 3 条有交集、或同名 slug 已存在时跳过——
@@ -235,7 +235,7 @@ export function buildTools(defineTool, config = {}) {
           reason: familyGeneric
             ? '族名太泛，不能单独成为动作族'
             : '通用单步操作，模型本来就会，重学成本低',
-          suggestion: familyGeneric ? '改用具体动作，例如 git 推送 / 跑 npm 测试 / 改 React 页面' : '这是任务流水：这件任务怎么做的用 exp_object 记；可复用做法请写清技法，确需记录可传 force:true',
+          suggestion: familyGeneric ? '改用具体动作，例如 git 推送 / 跑 npm 测试 / 改 React 页面' : '这是任务流水：这件任务怎么做的用 engram_object 记；可复用做法请写清技法，确需记录可传 force:true',
         }
       }
 
@@ -248,7 +248,7 @@ export function buildTools(defineTool, config = {}) {
       // 用**原始**串校验（含不可见字符/BOM），不能先归一再校验——否则 BOM 会被 NFKC 吃掉、纯空白/纯 BOM 文案也会分叉。
       if (familyProvided) {
         try { validateFamilyName(args.family) } catch (error) {
-          return { skipped: true, reason: `族名不合法：${error.message}`, suggestion: '族名要是具体动作（如 写脚本/改代码/跑测试）；具体任务用 exp_object 记，不需要族就别传 family' }
+          return { skipped: true, reason: `族名不合法：${error.message}`, suggestion: '族名要是具体动作（如 写脚本/改代码/跑测试）；具体任务用 engram_object 记，不需要族就别传 family' }
         }
       }
       // 0.38 P4：族名（显式/推导）必须过族名校验；force 只覆盖记录门槛，不覆盖族名合法性。
@@ -262,7 +262,7 @@ export function buildTools(defineTool, config = {}) {
       if (effectiveFamily === '') effectiveFamily = specificFamilyOf(gateText)
       if (effectiveFamily !== '') {
         try { validateFamilyName(effectiveFamily) } catch (error) {
-          return { skipped: true, reason: `族名不合法：${error.message}`, suggestion: '族名要是具体动作（如 写脚本/改代码/跑测试）；具体任务用 exp_object 记' }
+          return { skipped: true, reason: `族名不合法：${error.message}`, suggestion: '族名要是具体动作（如 写脚本/改代码/跑测试）；具体任务用 engram_object 记' }
         }
       }
       // 0.38：引用方向时校验「归属族匹配」（未登记的词按普通标签处理，不算方向）。
@@ -270,7 +270,7 @@ export function buildTools(defineTool, config = {}) {
         for (const name of directionTags) {
           const dirFamily = directionFamilyOf(name)
           if (dirFamily !== null && normalizeFamilyName(dirFamily) !== normalizeFamilyName(effectiveFamily)) {
-            return { skipped: true, reason: `方向「${name}」属于族「${dirFamily}」，与这条记录的族「${effectiveFamily}」不符`, suggestion: '方向只能用该族已登记的方向标签；先 exp_type label 用正确族登记' }
+            return { skipped: true, reason: `方向「${name}」属于族「${dirFamily}」，与这条记录的族「${effectiveFamily}」不符`, suggestion: '方向只能用该族已登记的方向标签；先 engram_type label 用正确族登记' }
           }
         }
       }
@@ -288,11 +288,11 @@ export function buildTools(defineTool, config = {}) {
         return {
           skipped: true,
           reason: gateBareFileEdit ? '单文件编辑无技法，是任务流水不是可复用动作模式' : '裸工具名/命令，不是可复用做法',
-          suggestion: '这件任务怎么做的用 exp_object 记；可复用做法请写出技法（如「改 X 逻辑以解决 Y」），别只丢文件名/命令',
+          suggestion: '这件任务怎么做的用 engram_object 记；可复用做法请写出技法（如「改 X 逻辑以解决 Y」），别只丢文件名/命令',
         }
       }
 
-      // 0.26.0：写入即登记（计划书 §11.6）。以前 exp_record 只查形态不登记，历史库 213 个标签里 170 个未登记，
+      // 0.26.0：写入即登记（计划书 §11.6）。以前 engram_record 只查形态不登记，历史库 213 个标签里 170 个未登记，
       // 查询侧 extractQueryTags 抽不到，标签等于白写。未知词按粗判给一个面并登记，失败不阻断记录。
       for (const name of allTags) {
         if (facetOf(name) !== null) continue
@@ -353,7 +353,7 @@ export function buildTools(defineTool, config = {}) {
         try {
           activeSession = host.sessionId !== ''
             ? { sessionId: host.sessionId, file: '', cwd: host.cwd }
-            : findActiveSession({ sessionsRoot: config.sessionsRoot, cwd: hostCwd, tool: 'exp_record', intent: args.intent, dataDir })
+            : findActiveSession({ sessionsRoot: config.sessionsRoot, cwd: hostCwd, tool: 'engram_record', intent: args.intent, dataDir })
         } catch {
           activeSession = null
         }
@@ -586,7 +586,7 @@ export function buildTools(defineTool, config = {}) {
       let skillResult = null
       let skillWarning = null
       if (typeof args.skillId === 'string' && args.skillId.trim() !== '') {
-        // 与 exp_feedback 同口径：裸 slug 也要解析套件前缀；解析不了要明确告知，不能静默 missing。
+        // 与 engram_feedback 同口径：裸 slug 也要解析套件前缀；解析不了要明确告知，不能静默 missing。
         let slug = ''
         try {
           slug = resolveSkillId(dataDir, args.skillId)
@@ -626,7 +626,7 @@ export function buildTools(defineTool, config = {}) {
       if (config.skillAutoCandidate === true && config.skillAutoDraft !== false) {
         try {
           autoSkill = maybeDraftAutoSkill(dataDir, result.experience, (reason) => {
-            logUsage(dataDir, { tool: 'exp_record', event: 'auto-skill-skipped', reason }, usageOptions)
+            logUsage(dataDir, { tool: 'engram_record', event: 'auto-skill-skipped', reason }, usageOptions)
           })
         } catch {
           autoSkill = null
@@ -692,7 +692,7 @@ export function buildTools(defineTool, config = {}) {
         ...(gamReceipt === null ? {} : { gam: gamReceipt }),
       })
       logUsage(dataDir, {
-        tool: 'exp_record',
+        tool: 'engram_record',
         op: result.action,
         id: result.experience.id,
         intent: result.experience.intent,
@@ -724,7 +724,7 @@ export function buildTools(defineTool, config = {}) {
       const dataDir = dataDirOf()
       // cold:true 只查冷档（P2）：冷档默认不参与召回，这是显式入口；cold 模式只读、不写盘。
       const coldMode = args.cold === true
-      // 显式按技能取（0.21.0 P0）：`exp_recall({skill:'<slug>', load:true})`。
+      // 显式按技能取（0.21.0 P0）：`engram_recall({skill:'<slug>', load:true})`。
       // 给了 skill 就跳过检索，直接按本会话三态决定给全文还是复用回执；找不到明确报错，不静默退回普通召回。
       const explicitSkill = args.skill === undefined || args.skill === null ? '' : String(args.skill).trim()
       if (explicitSkill !== '') {
@@ -770,7 +770,7 @@ export function buildTools(defineTool, config = {}) {
           if (decision !== null && decision.state === 'reuse') {
             const receipt = buildReuseReceipt({ slug: skill.slug, entry: decision.entry, skillFile: runtime === null ? '' : runtime.skillFile })
             logUsage(dataDir, {
-              tool: 'exp_recall',
+              tool: 'engram_recall',
               event: 'skill-shown',
               intent,
               mode: 'skill-reuse',
@@ -815,7 +815,7 @@ export function buildTools(defineTool, config = {}) {
                   omitted: rendered.omitted,
                   sectionHashes: rendered.sectionHashes,
                   bodyHash: rendered.bodyHash,
-                  loadHint: '要全文：exp_recall({skill:"' + skill.slug + '",load:true})。',
+                  loadHint: '要全文：engram_recall({skill:"' + skill.slug + '",load:true})。',
                 },
               }),
               runtime,
@@ -826,7 +826,7 @@ export function buildTools(defineTool, config = {}) {
             candidates: [],
             recent: [],
             pendingSkills: 0,
-            note: '按 skill 指定直接取正文：照做；成功用 exp_feedback 回填，遇阻记 skillId+blockedBy。'
+            note: '按 skill 指定直接取正文：照做；成功用 engram_feedback 回填，遇阻记 skillId+blockedBy。'
               + (runtime !== null && runtime.scripts.length > 0 ? ` ${runtime.usage}` : ''),
             ...(decision === null ? {} : {
               give: { state: decision.state, reason: decision.reason },
@@ -834,7 +834,7 @@ export function buildTools(defineTool, config = {}) {
             }),
           }
           logUsage(dataDir, {
-            tool: 'exp_recall',
+            tool: 'engram_recall',
             event: 'skill-shown',
             intent,
             mode: 'skill',
@@ -879,10 +879,10 @@ export function buildTools(defineTool, config = {}) {
           group: pickedGroup.name,
           count: rows.length,
           skills: rows,
-          note: '组内技能名与一句话描述（不含正文）。要用哪个就 exp_recall({skill:"<name>"}) 取正文。',
+          note: '组内技能名与一句话描述（不含正文）。要用哪个就 engram_recall({skill:"<name>"}) 取正文。',
         }
         logUsage(dataDir, {
-          tool: 'exp_recall',
+          tool: 'engram_recall',
           intent: String(args.intent || ''),
           mode: 'skill-group',
           group: pickedGroup.name,
@@ -950,7 +950,7 @@ export function buildTools(defineTool, config = {}) {
               : '族内不足 8 条，按最近使用倒序直接给，没算相似度。'),
         }
         logUsage(dataDir, {
-          tool: 'exp_recall',
+          tool: 'engram_recall',
           intent: String(args.intent || ''),
           mode: 'family',
           family: explicitFamily,
@@ -961,7 +961,7 @@ export function buildTools(defineTool, config = {}) {
         return payload
       }
       if (String(args.intent || '').trim() === '') {
-        throw new Error('exp_recall 需要 intent（或用 skill 直接取某个技能）')
+        throw new Error('engram_recall 需要 intent（或用 skill 直接取某个技能）')
       }
       const runLegacyRecall = () => withStoreLock(dataDir, () => {
       // P3-B（T1）：manifest 是只读路径入口；需要全量时再懒读，避免「命中簇也读全库」。
@@ -980,7 +980,7 @@ export function buildTools(defineTool, config = {}) {
         try {
           activeSession = host.sessionId !== ''
             ? { sessionId: host.sessionId, file: '', cwd: host.cwd }
-            : findActiveSession({ sessionsRoot: config.sessionsRoot, cwd: hostCwd, tool: 'exp_recall', intent: args.intent, dataDir })
+            : findActiveSession({ sessionsRoot: config.sessionsRoot, cwd: hostCwd, tool: 'engram_recall', intent: args.intent, dataDir })
         } catch {
           activeSession = null
         }
@@ -998,7 +998,7 @@ export function buildTools(defineTool, config = {}) {
       let clusterId
       if (args.cluster !== undefined && args.cluster !== null && String(args.cluster).trim() !== '') {
         const type = findType(manifest !== null ? manifest.types : fullStore().types, String(args.cluster))
-        if (type === null) throw new Error(`没有这个簇：${String(args.cluster)}（用 exp_type list 看现有类型）`)
+        if (type === null) throw new Error(`没有这个簇：${String(args.cluster)}（用 engram_type list 看现有类型）`)
         clusterId = type.id
       }
       const recallLimit = Math.max(1, Math.min(8, Math.trunc(Number(args.limit) || Number(config.recallLimitDefault) || 3)))
@@ -1224,7 +1224,7 @@ export function buildTools(defineTool, config = {}) {
         if (tagShadowEnabled) payload.tagShadow = buildTagShadow()
       }
       logUsage(dataDir, {
-        tool: 'exp_recall',
+        tool: 'engram_recall',
         intent: String(args.intent || ''),
         candidates: result.candidates.length,
         neighbors: result.neighbor_count,
@@ -1328,7 +1328,7 @@ export function buildTools(defineTool, config = {}) {
           if (adopted > 0) payload.adopted = adopted
         }
         logUsage(dataDir, {
-          tool: 'exp_recall',
+          tool: 'engram_recall',
           intent: String(args.intent || ''),
           candidates: graphPayload.candidates.length,
           neighbors: graphPayload.neighbor_count,
@@ -1374,7 +1374,7 @@ export function buildTools(defineTool, config = {}) {
         }
         const out = applySkillOutcome(dataDir, slug, args.result)
         // B-12 ②：真实回执显式标 inferred:false，与弱信号的 inferred:true 分开统计。
-        logUsage(dataDir, { tool: 'exp_feedback', id: args.id, result: args.result, skill: slug, confident: out.confident, commit: out.commit, inferred: false }, usageOptions)
+        logUsage(dataDir, { tool: 'engram_feedback', id: args.id, result: args.result, skill: slug, confident: out.confident, commit: out.commit, inferred: false }, usageOptions)
         return {
           action: 'skill-feedback',
           id: args.id,
@@ -1393,7 +1393,7 @@ export function buildTools(defineTool, config = {}) {
       const result = applyFeedback(store, args.id, { result: args.result, intent: args.intent, note: args.note }, { eta: config.feedbackEta, decayDays: config.feedbackDecayDays })
       writeStore(dataDir, store)
       logUsage(dataDir, {
-        tool: 'exp_feedback',
+        tool: 'engram_feedback',
         id: result.id,
         result: result.result,
         G_before: result.G_before,
@@ -1440,7 +1440,7 @@ export function buildTools(defineTool, config = {}) {
       const lint = lintSkillBody(bodyOverride !== null ? bodyOverride : draft.body)
       if (lint !== null) {
         logUsage(dataDir, {
-          tool: 'exp_consolidate',
+          tool: 'engram_consolidate',
           event: 'lint-rejected',
           slug: draft.slug,
           hits: lint.hits.join('|'),
@@ -1453,7 +1453,7 @@ export function buildTools(defineTool, config = {}) {
       })
       const attached = Array.isArray(args.files) && args.files.length > 0 ? attachSkillFiles(dataDir, made.slug, args.files) : null
       logUsage(dataDir, {
-        tool: 'exp_consolidate',
+        tool: 'engram_consolidate',
         slug: made.slug,
         derivedFrom: draft.derivedFrom.length,
         commit: made.commit,
@@ -1465,7 +1465,7 @@ export function buildTools(defineTool, config = {}) {
         derivedFromCount: draft.derivedFrom.length,
         commit: made.commit,
         files: attached === null ? [] : attached.files.map((item) => item.path),
-        hint: `技能已写入 .exp/skills/${made.slug}/（归记忆图谱自己管，不写 DSH skills 目录）；${attached === null ? '' : `附件 ${attached.files.length} 个（scripts/）；`}先用 exp_feedback("skill:${made.slug}", "helped") 累积，≥3 次且比例 ≥0.8 后 exp_recall 会只返回它。`,
+        hint: `技能已写入 .exp/skills/${made.slug}/（归记忆图谱自己管，不写 DSH skills 目录）；${attached === null ? '' : `附件 ${attached.files.length} 个（scripts/）；`}先用 engram_feedback("skill:${made.slug}", "helped") 累积，≥3 次且比例 ≥0.8 后 engram_recall 会只返回它。`,
       }
     },
   })
@@ -1493,7 +1493,7 @@ export function buildTools(defineTool, config = {}) {
       // 先写正文、再挂附件：附件会在正文末尾追加「## 脚本」，反过来会被正文重写覆盖。
       const attached = Array.isArray(args.files) && args.files.length > 0 ? attachSkillFiles(dataDir, slug, args.files) : null
       const skill = readSkillBySlug(dataDir, slug)
-      logUsage(dataDir, { tool: 'exp_skill_attach', slug, files: attached === null ? 0 : attached.added.length }, usageOptions)
+      logUsage(dataDir, { tool: 'engram_skill_attach', slug, files: attached === null ? 0 : attached.added.length }, usageOptions)
       return {
         action: 'attached',
         slug,
@@ -1596,7 +1596,7 @@ export function buildTools(defineTool, config = {}) {
           }
           validateFamilyName(labelFamily)
           if (!familyIsKnown(store, dataDir, labelFamily)) {
-            const error = new Error(`方向归属族「${labelFamily}」未登记：先用该族记一条经验，或 exp_family create 登记族`)
+            const error = new Error(`方向归属族「${labelFamily}」未登记：先用该族记一条经验，或 engram_family create 登记族`)
             error.code = 'invalid'
             throw error
           }
@@ -1616,7 +1616,7 @@ export function buildTools(defineTool, config = {}) {
             throw error
           }
         }
-        // 0.40：手动 label 也不得把 action 面标签写回 context（与 exp_record 剥 action 标签同口径）。
+        // 0.40：手动 label 也不得把 action 面标签写回 context（与 engram_record 剥 action 标签同口径）。
         const merged = [...new Set([...existing, ...resolved])].filter((name) => facetOf(name) !== 'action')
         if (merged.length > 8) {
           const error = new Error('标签最多 8 个，请先删掉一些旧标签')
@@ -1677,7 +1677,7 @@ export function buildTools(defineTool, config = {}) {
       }
       if (result !== null) {
         logUsage(dataDir, {
-          tool: 'exp_type',
+          tool: 'engram_type',
           op: action,
           target: String(args.name || args.id || args.newName || ''),
         }, usageOptions)
@@ -1707,7 +1707,7 @@ export function buildTools(defineTool, config = {}) {
       writeStore(dataDir, store)
       reconcileFamilyTypeDirs(dataDir, store)
       logUsage(dataDir, {
-        tool: 'exp_type',
+        tool: 'engram_type',
         op: action,
         target: String(args.name || args.id || args.newName || ''),
       }, usageOptions)
@@ -1971,7 +1971,7 @@ export function buildTools(defineTool, config = {}) {
           result = { action, id: obj.id, object: obj.object, ...added }
         }
         if (registryDirty) writeFamilyRegistry(dataDir, registry)
-        logUsage(dataDir, { tool: 'exp_object', op: action, target: String(args.object || '') }, usageOptions)
+        logUsage(dataDir, { tool: 'engram_object', op: action, target: String(args.object || '') }, usageOptions)
         return result
       })
     },
@@ -2007,7 +2007,7 @@ export function buildTools(defineTool, config = {}) {
             reviewAfter: meta.reviewAfter,
             reviewDue: meta.reviewDue,
           }))
-        logUsage(dataDir, { tool: 'exp_review', op: 'due', due: due.length, skills: skills.length }, usageOptions)
+        logUsage(dataDir, { tool: 'engram_review', op: 'due', due: due.length, skills: skills.length }, usageOptions)
         return {
           action,
           total: due.length + skills.length,
@@ -2073,7 +2073,7 @@ export function buildTools(defineTool, config = {}) {
           patch.reviewAfter = reviewAfterInput || nextReviewAfter(now, effectiveVolatility)
         }
         const out = updateSkillMeta(dataDir, slug, patch)
-        logUsage(dataDir, { tool: 'exp_review', op: action, id, slug, volatility: effectiveVolatility }, usageOptions)
+        logUsage(dataDir, { tool: 'engram_review', op: action, id, slug, volatility: effectiveVolatility }, usageOptions)
         return { action, id, slug, commit: out.commit, ...out.lifecycle }
       }
       return withStoreLock(dataDir, () => {
@@ -2082,7 +2082,7 @@ export function buildTools(defineTool, config = {}) {
         if (out.ok !== true) throw new Error(out.error || '复核失败')
         writeStore(dataDir, store)
         logUsage(dataDir, {
-          tool: 'exp_review',
+          tool: 'engram_review',
           op: action,
           id,
           volatility: out.meta.volatility,
@@ -2107,7 +2107,7 @@ export function buildTools(defineTool, config = {}) {
   // 失败调用也要留痕：否则「调用次数」的分母只含成功调用，使用率会被高估。
   // 成功行由各工具自己写（带业务字段）；这里只兜异常。
   // 注意：必须把宿主执行上下文 exec 原样透传（tool.execute(args, exec)），
-  // 否则 exp_record/exp_recall 拿不到 agent.session.header.cwd 与 agent.id（B7）。
+  // 否则 engram_record/engram_recall 拿不到 agent.session.header.cwd 与 agent.id（B7）。
   const guarded = [record, recall, feedback, consolidateTool, skillAttachTool, typeTool, familyTool, objectTool, reviewTool].map((tool) => ({
     ...tool,
     execute(args = {}, exec) {

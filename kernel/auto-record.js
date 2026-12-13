@@ -8,11 +8,11 @@
  * - 只记「有交付动作」的回合：纯问答、纯检索、寒暄不记，避免把经验库冲成日志。
  * - 宿主注入的提醒（`<system-reminder>` / 运行时记忆快照 / 后台任务通知）不是用户意图，不记；
  *   以前它们会顶替真实用户消息成为 intent，落成一堆看不出内容的脏行。
- * - outcome 缺省 → unknown：自动判成败不可靠，留给 exp_feedback 修正（unknown 的 G=0）。
+ * - outcome 缺省 → unknown：自动判成败不可靠，留给 engram_feedback 修正（unknown 的 G=0）。
  * - 过程写进 note（工具序列 + 产物路径），结果留给用户/模型后补。
  * - **标签也要自带**（0.24.x）：自动记录没有模型参与，只能按词表 + 工具信号确定性打标签，
  *   否则每条自动记录都是「无标签」，用户要在控制台一条条补。
- * - 模型本回合已经手动 exp_record 的，不再重复记。
+ * - 模型本回合已经手动 engram_record 的，不再重复记。
  * - **默认开启 + 三闸**（0.51 B-06 / R7）：`ENGINE_CONFIG_DEFAULTS.autoRecord = true`。
  *   ① 仍只记有交付动作的回合（纯问答/只读不写）；② 同会话 intent 相似 ≥ 阈值视为重复，
  *   只把旧行 hits+1 并把 ts 推到当前，不新增；③ 每会话上限（默认 30）条。
@@ -95,7 +95,7 @@ export function clipByCodePoint(value, max) {
 /** 工具名是否算「做了交付」。 */
 export function isDeliverTool(name) {
   const tool = String(name || '').trim()
-  if (tool === '' || tool.startsWith('exp_')) return false
+  if (tool === '' || tool.startsWith('engram_')) return false
   if (NON_DELIVER_TOOLS.has(tool)) return false
   return DELIVER_PREFIXES.some((prefix) => tool === prefix || tool.startsWith(prefix))
 }
@@ -199,8 +199,8 @@ const ACTION_RULES = [
   { tag: '推送', pattern: /\bgit\b[^\n]{0,160}\bpush\b/iu },
   { tag: '校验', pattern: /\b(?:npm|pnpm|yarn)\s+(?:run\s+)?test\b|\btest:ui\b|\bvitest\b|\bnode\s+[^\n]*test\.(?:mjs|js|cjs)\b|\baudit\b/iu },
   { tag: '注册', pattern: /\bplugin_manager\b|\binstall_bundle\b|\bremove_bundle\b|\bdsh\s+plugin\b/iu },
-  { tag: '沉淀', pattern: /\bexp_consolidate\b|\bexp_skill_attach\b/iu },
-  { tag: '分类', pattern: /\bexp_type\b|\bassignType\b|tag-registry/iu },
+  { tag: '沉淀', pattern: /\bengram_consolidate\b|\bengram_skill_attach\b/iu },
+  { tag: '分类', pattern: /\bengram_type\b|\bassignType\b|tag-registry/iu },
 ]
 
 /** 产出类工具：没有任何命令可抽时，它们至少证明这一回合在「编写/交付」。 */
@@ -325,7 +325,7 @@ function toolActionText(tool) {
 }
 
 /**
- * 0.38 P5：多步回合 → exp_object create 入参（每步=推导出的动作族；方向自动记录给不出，留空）。
+ * 0.38 P5：多步回合 → engram_object create 入参（每步=推导出的动作族；方向自动记录给不出，留空）。
  * 推不出族的步骤跳过；没有可用步骤返回 null（回退经验/不记）。对象名取意图截断，重名由调用方兜底。
  * @returns {object|null}
  */
@@ -333,7 +333,7 @@ export function buildAutoObject({ sessionId, turn, cwd, intent, tools, objectMin
   const text = String(intent || '').trim()
   if (!isRecordableIntent(text)) return null
   const list = (Array.isArray(tools) ? tools : []).filter((tool) => tool && typeof tool.name === 'string')
-  if (list.some((tool) => tool.name === 'exp_record' || tool.name === 'exp_object')) return null
+  if (list.some((tool) => tool.name === 'engram_record' || tool.name === 'engram_object')) return null
   const delivered = list.filter((tool) => isDeliverTool(tool.name))
   if (classifyAutoTurn(list, { objectMinSteps }) !== 'object') return null
   const chain = []
@@ -359,7 +359,7 @@ export function buildAutoObject({ sessionId, turn, cwd, intent, tools, objectMin
 /**
  * 0.51 B-07：回合级自动成败。只由**交付动作**的失败信号推导，判据固定：
  * 成功交付 0 条且失败>0 → failed；失败 0 条且成功>0 → success；两边都有 → partial。
- * 工具成功不等于任务成功，所以 success 仍可能被 exp_feedback 改写（outcomeSource 标来源）。
+ * 工具成功不等于任务成功，所以 success 仍可能被 engram_feedback 改写（outcomeSource 标来源）。
  * @returns {'failed'|'success'|'partial'|''} '' = 判不出
  */
 export function autoOutcomeOf(deliveredOk, deliveredFailed) {
@@ -372,7 +372,7 @@ export function autoOutcomeOf(deliveredOk, deliveredFailed) {
 }
 
 /**
- * 纯函数：根据一回合的工具序列生成 exp_record 入参。
+ * 纯函数：根据一回合的工具序列生成 engram_record 入参。
  * @param {object} input
  * @param {boolean} [outcomeEnabled=true] 0.51 B-07：config.autoRecordOutcome=false 时不写 outcome
  * @returns {object|null} null = 不该自动记
@@ -381,7 +381,7 @@ export function buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir, 
   const text = String(intent || '').trim()
   if (!isRecordableIntent(text)) return null
   const list = (Array.isArray(tools) ? tools : []).filter((tool) => tool && typeof tool.name === 'string')
-  if (list.some((tool) => tool.name === 'exp_record')) return null
+  if (list.some((tool) => tool.name === 'engram_record')) return null
   const delivered = list.filter((tool) => isDeliverTool(tool.name))
   if (delivered.length === 0) return null
   const process = summarizeProcess(list)
@@ -406,7 +406,7 @@ export function buildAutoRecord({ sessionId, turn, cwd, intent, tools, dataDir, 
     // 过程性记录易腐：默认按 perishable 复核，别让它长期霸占排序。
     volatility: 'perishable',
     // 来源标记：自动记录与模型手记要能区分（store.record 已支持 input.origin）。
-    // 主分类不在这里算：exp_record 见到 origin==='auto' 会用 autoRouteMinScore 归族（0.21.3 计划书 §0.1 D3），
+    // 主分类不在这里算：engram_record 见到 origin==='auto' 会用 autoRouteMinScore 归族（0.21.3 计划书 §0.1 D3），
     // 这样自动记录与手动记录共用一条写入路径，避免两套逻辑漂移。
     origin: 'auto',
     artifacts,

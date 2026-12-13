@@ -225,13 +225,13 @@ export function createEngine(options = {}) {
   return {
     dataDir,
     config,
-    record: (input = {}) => call('exp_record', input),
-    recall: (input = {}) => call('exp_recall', input),
-    feedback: (input = {}) => call('exp_feedback', input),
-    consolidate: (input = {}) => call('exp_consolidate', input),
-    types: (input = { action: 'list' }) => call('exp_type', input),
+    record: (input = {}) => call('engram_record', input),
+    recall: (input = {}) => call('engram_recall', input),
+    feedback: (input = {}) => call('engram_feedback', input),
+    consolidate: (input = {}) => call('engram_consolidate', input),
+    types: (input = { action: 'list' }) => call('engram_type', input),
     /** 时效复核（0.20 P0）：due / verify / stale / retire / revive。 */
-    review: (input = {}) => call('exp_review', input),
+    review: (input = {}) => call('engram_review', input),
     tools: () => tools.map((tool) => tool.name),
     listSkills: () => listSkills(dataDir),
     readSkill: (slug) => readSkillBySlug(dataDir, slug),
@@ -349,7 +349,7 @@ export function createEngine(options = {}) {
      * 给 /experiences 列表、/experience 详情、/graph 用；页面级操作，调用方自己决定缓存。
      *
      * task-7：传 `{ cache: true }` 启用存储层读缓存——**只给只读调用方**。
-     * 引擎里的写路径与 tools.js（exp_record/exp_feedback）
+     * 引擎里的写路径与 tools.js（engram_record/engram_feedback）
      * 一律走默认无缓存读，避免读-改-写拿到缓存旧对象丢更新。
      */
     readHot: () => readStore(dataDir, { cache: true }),

@@ -255,7 +255,7 @@ function mergeTaskIndex(previous, touched, rowsByType) {
 /**
  * 同做法键索引（0.21.3 R1 缺陷 1/3）：`{键: 'typeId[,typeId]'}`。
  *
- * 消费方只有 `exp_record` 的快路径：显式给了 `typeName` 且索引里同一个键挂在**别的类型**下时，
+ * 消费方只有 `engram_record` 的快路径：显式给了 `typeName` 且索引里同一个键挂在**别的类型**下时，
  * 把那些类型的分片一起读进来，让 upsert 有机会把旧条就地改类型（而不是新开一条）。
  * 没有索引（老 manifest）时快路径不敢断言「没有跨类型旧条」，会退回慢路径一次，之后由写盘补上。
  */
@@ -287,7 +287,7 @@ function normalizeManifest(raw) {
     taskIndex: raw.taskIndex !== null && raw.taskIndex !== undefined && typeof raw.taskIndex === 'object' && !Array.isArray(raw.taskIndex)
       ? raw.taskIndex
       : null,
-    // 重建时看到过的重复 id 副本数（R6-D2，派生缓存）：>0 时 exp_record 走全量读—改—写清掉副本。
+    // 重建时看到过的重复 id 副本数（R6-D2，派生缓存）：>0 时 engram_record 走全量读—改—写清掉副本。
     ...(Number(raw.duplicates) > 0 ? { duplicates: Math.trunc(Number(raw.duplicates)) } : {}),
     // 同做法键索引被截断过（R7-D1，派生缓存）：缺键不再等于「别的类型没有旧条」，快路径要退慢一次。
     ...(indexTruncated ? { taskIndexTruncated: true } : {}),
@@ -589,7 +589,7 @@ export function scanShards(dataDir) {
     const keptRows = keptByFile.get(bucket.file) || []
     return { ...bucket, count: keptRows.length, latestTs: latestTsOf(keptRows) }
   })
-  // 重建时看到的重复副本数（R6-D2）：manifest 里留个标记，下一次 exp_record 据此退全量
+  // 重建时看到的重复副本数（R6-D2）：manifest 里留个标记，下一次 engram_record 据此退全量
   // 读—改—写（writeStore 会重写所有类型的分片，副本自然清掉）；没有标记就只能在 touched
   // 类型里收敛，别的类型分片里的副本会一直留着、盘上仍两份。
   return { records: kept.map((entry) => entry.row), buckets, cold: scanCold(dir), duplicates: entries.length - kept.length }
@@ -884,7 +884,7 @@ function summarizeStats(byType, tasksByType) {
  * 口径与 store.js 的 statsOf 一致（`deleted_at` 优先，其次 superseded_by / retired_at）。
  *
  * `byType[typeId].visible` 是**行数**；`tasksByType[typeId]` 是**按 taskId 去重的任务数**
- * （多步任务 kind=step 同一个 taskId 只算一次）——`exp_type list` 的 count 用后者，
+ * （多步任务 kind=step 同一个 taskId 只算一次）——`engram_type list` 的 count 用后者，
  * 两者不可互推，缺了 multi-step 就会对不上（P3-B 实测）。
  */
 export function statsEntries(store) {
@@ -1325,7 +1325,7 @@ function mergeRecent(previousRecent, touched, computedByType) {
  *
  * 调用方必须保证 `rowsByType` 是那些类型的**完整行集合**（不是增量 diff，**也不是只有可见行**）——
  * 墓碑 / superseded / retired 行也要带上：漏了它们等于把它们物理删掉，压缩的清理规则与
- * `exp_type` 的计数都会跟着失真。这个函数按类型整体替换，漏传的行会被当成删除。
+ * `engram_type` 的计数都会跟着失真。这个函数按类型整体替换，漏传的行会被当成删除。
  * **反之，任何 partial store 都不许交给 `store.writeStore()`**——那是全量重写，会把其它类型删掉。
  *
  * stats / recent 由本函数**就地维护**（单一真相，task-6）：只按写入的行重算 touched 类型，
@@ -1744,7 +1744,7 @@ function mergeTouchedClusters(manifest, types, touched, rowsByType) {
 }
 
 /**
- * 定向写 + 压缩触发（task-9）：`exp_record` 的落盘入口（把记录路径从 `writeStore` 的全量
+ * 定向写 + 压缩触发（task-9）：`engram_record` 的落盘入口（把记录路径从 `writeStore` 的全量
  * 重写里解放出来，10x 库单条记录从 315 ms 降到毫秒级）。
  *
  * 1. 先 `writeTypeShards`：只替换 touched 类型的桶，stats/recent 由它就地维护；

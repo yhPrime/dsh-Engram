@@ -2,7 +2,7 @@
  * ETG 事件层（P1，计划书 §3.1 / §5）：append-only、单写者、哈希链，零模型。
  *
  * 约束：
- *  - 只追加：每次 exp_* 调用写一条事件，原文/原参数留在 payload，永不改写；
+ *  - 只追加：每次 engram_* 调用写一条事件，原文/原参数留在 payload，永不改写；
  *  - 单写者：根目录 writer.lock 目录锁，pid + 心跳判活，崩溃残留可回收；
  *  - 哈希链：每行带 prev/hash；id 由事件正文（不含 prev/hash）确定，重放可验；
  *  - 分段：events/events-000001.jsonl 起，按 segmentBytes 轮转，读端按文件名顺序拼接；

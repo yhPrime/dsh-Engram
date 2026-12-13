@@ -127,7 +127,7 @@ export const SYSTEM_TYPE = Object.freeze({
 })
 
 /** 类型防膨胀：上限、每天新增上限、名称近似判定阈值。 */
-/** 新库默认主分类：发布版开箱即用；次级分类由 exp_record.labels 自由挂。 */
+/** 新库默认主分类：发布版开箱即用；次级分类由 engram_record.labels 自由挂。 */
 export const PRESET_TYPES = Object.freeze([
   { id: 'ty_dev', name: '开发', description: '代码、插件、测试、UI、视觉、交互等开发工作；具体方向放标签。', source: 'preset' },
   { id: 'ty_office', name: '办公', description: 'Word / PPT / Excel 等办公文档、课件、表格与版式。', source: 'preset' },
@@ -192,7 +192,7 @@ function dshHome() {
  * `resolveEngramDataDir()`：
  *   config.dataDir / ENGRAM_DATA_DIR → ~/.dsh/engram/settings.json 的 currentRoot
  *   → ~/.dsh/engram/data
- * 工具面（exp_record / exp_recall / …）与插件入口都走那一条，不读这里的逻辑。
+ * 工具面（engram_record / engram_recall / …）与插件入口都走那一条，不读这里的逻辑。
  *
  * 这里仍在用的只有兼容函数本身（老库迁移路径），提示段与工具面自 0.13.0 起
  * 都走 `resolveEngramDataDir()`，不再读 `.mnemon` 里的旧映射。
@@ -645,7 +645,7 @@ function rebuildLegacyManifestUnlocked(dataDir, options) {
     ...(typeof options.migratedFrom === 'string' && options.migratedFrom !== '' ? { migratedFrom: options.migratedFrom } : {}),
   }
   // duplicates（R6-D2）：重建时看到过同 id 多份。只登记不在这里改分片（读路径不改事实源），
-  // 下一次 exp_record 见到这个标记会退全量读—改—写，把多出来的副本清掉。
+  // 下一次 engram_record 见到这个标记会退全量读—改—写，把多出来的副本清掉。
   const manifest = buildManifest(store, scan.buckets, previous, { duplicates: scan.duplicates })
   writeManifest(dataDir, manifest)
   clearHintCache(dataDir)
@@ -784,7 +784,7 @@ function readStoreUncached(dataDir) {
  * 调用方怎么用（**只读路径**）：
  *   const store = readStore(dataDir, { cache: true })   // engine.snapshot / 控制台状态接口
  *
- * ⚠️ 写路径（`tools.js`、exp_record / exp_feedback / 任何「读—改—写」）**必须不传 cache**：
+ * ⚠️ 写路径（`tools.js`、engram_record / engram_feedback / 任何「读—改—写」）**必须不传 cache**：
  * 缓存对象是冻结的，改不动；更关键的是「读旧对象 → 改 → 写回」会把别人的更新覆盖掉。
  *
  * 键：`storageFingerprint`（manifest + 每个分片/冷档的 `mtimeNs:size:ino`）。
@@ -897,12 +897,12 @@ function readStoreCached(dataDir, options = {}) {
 }
 
 /**
- * 读冷档（`exp_recall({ cold: true })` 用）：把 `cold/<year>-<a|b|…>.jsonl` 聚合成与
+ * 读冷档（`engram_recall({ cold: true })` 用）：把 `cold/<year>-<a|b|…>.jsonl` 聚合成与
  * `readStore` 同形状的 store，只给「显式查冷档」这一条路。
  *
  * 冷档默认不参与召回、不进关系图、不进簇统计、不计入提示段条数（§7.1）；
  * 这个函数不改变任何热档口径，也不写盘。
- * 注意：冷档记录不可 `exp_feedback`（不在热档 store 里，按 id 找不到）——这是预期行为。
+ * 注意：冷档记录不可 `engram_feedback`（不在热档 store 里，按 id 找不到）——这是预期行为。
  */
 export function readColdStore(dataDir) {
   // D5（2026-11-12）：先看**原始** manifest 的冷档登记——`readManifest` 的自愈会把缺失的冷档
@@ -1843,7 +1843,7 @@ export function upsertExperience(store, input, options = {}) {
     }
     // R4 缺陷：重记时显式 family 必须生效（允许把已有经验重新归档）。
     // R4 缺陷：重记时显式 family 必须生效（允许把已有经验重新归档）。
-    // 方向清理不在这里做：由 exp_record 在 upsert 之后统一摘「不属于该族」的方向并写进 tagWarning（不漏告警）。
+    // 方向清理不在这里做：由 engram_record 在 upsert 之后统一摘「不属于该族」的方向并写进 tagWarning（不漏告警）。
     if (typeof input.family === 'string' && input.family.trim() !== '') duplicate.family = input.family.trim().slice(0, 200)
     if (input.context !== undefined) duplicate.context = context
     if (labels.length > 0) duplicate.context = normalizeContext([...(Array.isArray(duplicate.context) ? duplicate.context : []), ...labels])
@@ -2203,16 +2203,16 @@ function syncDerivedFeedback(row) {
  * `GSource === 'feedback'` 标出这条被反馈修正过。
  *
  * @param {object} store
- * @param {string} id - 经验 id（取自 exp_recall 的 evidence[].id）
+ * @param {string} id - 经验 id（取自 engram_recall 的 evidence[].id）
  * @param {{result?: string, intent?: string, note?: string}} input
  * @param {{eta?: number}} [options]
  * @returns {{id: string, result: string, G_before: number, G_after: number, changed: boolean, outcome: string, typeName: string, feedback: object}}
  */
 export function applyFeedback(store, id, input = {}, options = {}) {
   const target = String(id || '').trim()
-  if (target === '') throw new Error('id 必填（取自 exp_recall 的 evidence[].id）')
+  if (target === '') throw new Error('id 必填（取自 engram_recall 的 evidence[].id）')
   const experience = (Array.isArray(store.experiences) ? store.experiences : []).find((item) => String(item.id) === target)
-  if (experience === undefined) throw new Error(`没有这条经验：${target}（id 取自 exp_recall 的 evidence[].id）`)
+  if (experience === undefined) throw new Error(`没有这条经验：${target}（id 取自 engram_recall 的 evidence[].id）`)
   if (experience.deleted_at) throw new Error(`这条经验已删除，不能再反馈：${target}`)
   if (experience.superseded_by) throw new Error(`这条经验已被 ${experience.superseded_by} 取代，请给新条反馈：${target}`)
   if (experience.retired_at) throw new Error(`这条经验已退休（${experience.retired_reason || 'retired'}），不再参与召回；再次失败会自动复活：${target}`)
@@ -2285,7 +2285,7 @@ export function applyFeedback(store, id, input = {}, options = {}) {
   }
 }
 
-/** exp_review 的合法动作。 */
+/** engram_review 的合法动作。 */
 export const REVIEW_ACTIONS = Object.freeze(['due', 'verify', 'stale', 'retire', 'revive'])
 /** 复核结论上限（计划书 §4.1：review_note ≤240 字）。 */
 export const REVIEW_NOTE_LIMIT = 240
@@ -2312,7 +2312,7 @@ function reviewReasonOf(input, fallback) {
 }
 
 /**
- * exp_review 的经验侧状态转换（纯写操作，调用方负责 writeStore）。
+ * engram_review 的经验侧状态转换（纯写操作，调用方负责 writeStore）。
  * 语义边界：retired_at / superseded_by 仍是最高优先级；这里只增删自己的 stale/verify 字段，
  * 不动 G / outcome / GOutcome / feedback（计划书 §2「不把时效混进 G/Â」）。
  * @returns {{ok: boolean, action: string, id: string, row?: object, error?: string, meta?: object}}
@@ -2873,7 +2873,7 @@ export function rankExperiences(store, intent, limit = 8, options = {}) {
   weak = truncated.length === 0 || shownSimilarity < 0.4
   let note
   if (neighbors.length === 0) {
-    note = `没有相似度 ≥ ${RECALL_MIN_SIMILARITY} 的历史经验；先按常规做法做，做完用 exp_record 记一条（失败/被纠正也要记，负样本才让排序有信息量）。`
+    note = `没有相似度 ≥ ${RECALL_MIN_SIMILARITY} 的历史经验；先按常规做法做，做完用 engram_record 记一条（失败/被纠正也要记，负样本才让排序有信息量）。`
   } else if (weak) {
     note = `没有足够相关的历史经验（最高相似度 ${round4(shownSimilarity)}）；先按常规做，做完记一条，别硬套下面的候选。`
   } else if (effectiveMode === 'evidence') {
@@ -3150,7 +3150,7 @@ export function deleteType(store, nameOrId) {
 /**
  * 把单条经验改挂到另一个类型（定点修脏数据用）。
  *
- * 为什么需要它：以前一条记错类型的经验只能靠 exp_record 重记——那会把 hits 加 1，
+ * 为什么需要它：以前一条记错类型的经验只能靠 engram_record 重记——那会把 hits 加 1，
  * 伪造出一次「复现」，把支持度统计弄脏。考点是「改挂」，不是「重记」。
  */
 export function assignType(store, id, nameOrId) {
@@ -3158,7 +3158,7 @@ export function assignType(store, id, nameOrId) {
   const experience = store.experiences.find((item) => String(item.id) === String(id || '').trim())
   if (experience === undefined) throw new Error(`没有这条经验：${String(id)}`)
   const type = findType(store.types, nameOrId)
-  if (type === null) throw new Error(`没有这个类型：${String(nameOrId)}（要新建请先 exp_type create）`)
+  if (type === null) throw new Error(`没有这个类型：${String(nameOrId)}（要新建请先 engram_type create）`)
   if (type.system === true || type.id === SYSTEM_TYPE.id) throw new Error('「未分类」不能作为改挂目标')
   const from = experience.typeName || SYSTEM_TYPE.name
   experience.typeId = type.id
@@ -3197,7 +3197,7 @@ function oneLine(text) {
 
 /**
  * E0（0.50 B-05）：只报族数（`经验族 41`），不再列 top10 族名——一行放不下目录，
- * 族名交给 exp_family list query 搜。数据仍来自 `manifest.buckets`（`{family, count}`）。
+ * 族名交给 engram_family list query 搜。数据仍来自 `manifest.buckets`（`{family, count}`）。
  */
 function slimFamilyCount(dataDir) {
   let manifest = null
@@ -3237,7 +3237,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400, options = {}) 
   ))
   // 优先保「库条数 + 三个工具名」；技能来源与族数只在整段放得下时追加。
   // 预算很小时（<120）宁可不列，也不留半个「技能：」——旧断言与可读性都要求这点。
-  // 0.56.0：提示段零技能信息（I2）——技能名/组名/计数一律不进，技能只走 exp_recall 的卡片。
+  // 0.56.0：提示段零技能信息（I2）——技能名/组名/计数一律不进，技能只走 engram_recall 的卡片。
   const extras = []
   if (softCap >= 120) {
     try {
@@ -3246,7 +3246,7 @@ export function renderHintSlim(config = {}, maxCharacters = 1400, options = {}) 
       /* 族目录读不出来就不列 */
     }
   }
-  let text = `【Engram 记忆图谱】共 ${active} 条 · exp_recall 取经验 / exp_record 记一条 / exp_object 记多步`
+  let text = `【Engram 记忆图谱】共 ${active} 条 · engram_recall 取经验 / engram_record 记一条 / engram_object 记多步`
   for (const extra of extras) {
     if (extra === '') continue
     const next = `${text} · ${extra}`
@@ -3270,7 +3270,7 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
   const clusters = Array.isArray(store.clusters) ? store.clusters : []
   const nonEmptyClusters = clusters.filter((cluster) => (Number(cluster.stats && cluster.stats.count) || 0) > 0).length
   const lines = [
-    "【Engram 记忆图谱】记不记由你判断，不必每轮都记：只记以后能复用、能落成做法的（踩坑、纠正、验证过的流程），琐事与流水账不记。接同类任务先用 exp_recall(intent)：默认相似度主序、Â 次序；mode=evidence 表示没有成败对照，排的是证据强度。记时用 exp_record（同一意图换做法复用同一 intent）；用过某条用 exp_feedback 报 helped/hurt。类型用 exp_type 管。沉淀技能能带脚本：exp_consolidate(…, files:[…]) 产技能包，补附件用 exp_skill_attach。",
+    "【Engram 记忆图谱】记不记由你判断，不必每轮都记：只记以后能复用、能落成做法的（踩坑、纠正、验证过的流程），琐事与流水账不记。接同类任务先用 engram_recall(intent)：默认相似度主序、Â 次序；mode=evidence 表示没有成败对照，排的是证据强度。记时用 engram_record（同一意图换做法复用同一 intent）；用过某条用 engram_feedback 报 helped/hurt。类型用 engram_type 管。沉淀技能能带脚本：engram_consolidate(…, files:[…]) 产技能包，补附件用 engram_skill_attach。",
     `共 ${active} 条（类型 ${userTypes.length}/${maxTypes}，簇 ${nonEmptyClusters}/${clusters.length}）；召回先按簇路由，无同族回退全库。`,
     "类型/簇（描述越具体，写入与召回越准）：",
   ]
@@ -3278,7 +3278,7 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
     const description = String(type.description || "").replace(/\s+/g, " ").trim()
     lines.push(`- ${type.name}${description === "" ? "" : `：${description.length > 40 ? `${description.slice(0, 39)}…` : description}`}`)
   }
-  // 0.56.0（I2）：传统 full 档也不再列技能目录——技能只从 exp_recall 的技能卡出现。
+  // 0.56.0（I2）：传统 full 档也不再列技能目录——技能只从 engram_recall 的技能卡出现。
   let text = lines.join("\n")
   if (text.length > maxCharacters) text = `${text.slice(0, Math.max(0, maxCharacters - 1))}…`
   return text

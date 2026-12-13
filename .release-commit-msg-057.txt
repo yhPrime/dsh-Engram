@@ -1,0 +1,6 @@
+release: 0.57.0 工具名重构（exp_* → engram_*）
+
+- 9 个工具面统一 engram_ 前缀，不留兼容别名；usage.jsonl 历史旧名原样保留
+- 前缀判断 / tag-registry「沉淀」别名 / 提示段 / UI 文案同步；被动召回头部「一痕」→「忆痕」
+- 新增守卫测试 kernel/tests/tool-names-engram.test.mjs 防回流；KERNEL_FILES 补 migrate/prime-memory.js
+- 197 文件全量 RAN=197 / FAILED 空（干净树）；client.js 与源片逐字节一致

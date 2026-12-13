@@ -2528,7 +2528,7 @@ window.__ModuleLoader__.load({
                 isGroup
                   ? null
                   : h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } },
-                    '注册到全局与记忆图谱召回二选一：注册到全局＝交给 DSH 当普通技能加载，记忆图谱就不再排序 / 召回 / 发复用回执；留在记忆图谱＝由 exp_recall 按需把正文交给模型（首给全文、再命中给短回执、压缩后重取）。两边同时要，只会得到两份正文、两套口径。'),
+                    '注册到全局与记忆图谱召回二选一：注册到全局＝交给 DSH 当普通技能加载，记忆图谱就不再排序 / 召回 / 发复用回执；留在记忆图谱＝由 engram_recall 按需把正文交给模型（首给全文、再命中给短回执、压缩后重取）。两边同时要，只会得到两份正文、两套口径。'),
                 current !== null && Array.isArray(current.files) && current.files.length > 0
                   ? h('div', { style: { marginBottom: 10 } }, h('div', { className: 'eng-label', style: { marginBottom: 4 } }, '脚本附件'), current.files.map((file) => h('div', { key: file, className: 'eng-mono eng-muted' }, file)))
                   : null,
@@ -3022,7 +3022,7 @@ window.__ModuleLoader__.load({
     /**
      * 本文件只保留标签面板（Tags），供设置页「分类与标签」复用。
      * 原管理台面已随 GAM 口径收编退场：记忆按 主题 → 原子 组织，
-     * 管理动作不再走界面（exp_* 工具仍可用）。
+     * 管理动作不再走界面（engram_* 工具仍可用）。
      */
     function Tags() {
       const data = useLoad(useCallback(() => request('/tag-tree'), []))
@@ -3540,15 +3540,46 @@ window.__ModuleLoader__.load({
       const sinY = Math.sin(spin)
       const cosX = Math.cos(spin * 0.63)
       const sinX = Math.sin(spin * 0.63)
-      const points = solid.vertices.map((vertex) => {
+      // 每帧 14 个主题 × 数十个顶点/面，逐帧 map/filter 会制造大量短命对象。
+      // 投影数组只跟 solid 有关，挂到 solid 上复用；每帧只改写数值、不重新分配。
+      const scratch = solid.__scratch || (solid.__scratch = {
+        points: solid.vertices.map(() => ({ x: 0, y: 0, z: 0 })),
+        edgeInfo: solid.edges.map(([a, b]) => ({ a, b, depth: 0 })),
+        faceDepth: solid.faces.map((face) => ({ face, z: 0 })),
+        frontFaces: [],
+        buckets: Array.from({ length: 6 }, () => []),
+      })
+      const points = scratch.points
+      for (let index = 0; index < solid.vertices.length; index += 1) {
+        const vertex = solid.vertices[index]
         const x = vertex[0] * cosY + vertex[2] * sinY
         const z = -vertex[0] * sinY + vertex[2] * cosY
         const y = vertex[1]
-        return { x: x * radius, y: (y * cosX - z * sinX) * radius, z: y * sinX + z * cosX }
-      })
-      const edgeInfo = solid.edges.map(([a, b]) => ({ a, b, depth: (points[a].z + points[b].z) / 2 }))
-      const faceDepth = solid.faces.map((face) => ({ face, z: face.reduce((sum, index) => sum + points[index].z, 0) / face.length }))
-      const frontFaces = faceDepth.filter((face) => face.z >= 0)
+        const point = points[index]
+        point.x = x * radius
+        point.y = (y * cosX - z * sinX) * radius
+        point.z = y * sinX + z * cosX
+      }
+      const edgeInfo = scratch.edgeInfo
+      for (let index = 0; index < solid.edges.length; index += 1) {
+        const edge = solid.edges[index]
+        const info = edgeInfo[index]
+        info.a = edge[0]
+        info.b = edge[1]
+        info.depth = (points[edge[0]].z + points[edge[1]].z) / 2
+      }
+      const faceDepth = scratch.faceDepth
+      for (let index = 0; index < solid.faces.length; index += 1) {
+        const face = solid.faces[index]
+        let sum = 0
+        for (let order = 0; order < face.length; order += 1) sum += points[face[order]].z
+        const info = faceDepth[index]
+        info.face = face
+        info.z = sum / face.length
+      }
+      const frontFaces = scratch.frontFaces
+      frontFaces.length = 0
+      for (const face of faceDepth) if (face.z >= 0) frontFaces.push(face)
       const baseWidth = Math.max(0.65, Math.min(2.2, radius * 0.075))
       ctx.save()
       // 正面片合并成一次 fill。
@@ -3569,7 +3600,8 @@ window.__ModuleLoader__.load({
       ctx.globalCompositeOperation = 'lighter'
       // 棱按深度分 6 档：从背后 0.22 渐亮到正面 0.96，不再“转到一半突然变暗”。
       const bands = 6
-      const buckets = Array.from({ length: bands }, () => [])
+      const buckets = scratch.buckets
+      for (let index = 0; index < bands; index += 1) buckets[index].length = 0
       for (const edge of edgeInfo) {
         const t = Math.max(0, Math.min(1, (edge.depth + 1) / 2))
         buckets[Math.min(bands - 1, Math.floor(t * bands))].push(edge)
@@ -4214,6 +4246,17 @@ window.__ModuleLoader__.load({
       const [simple, setSimple] = useState(false)
       const [query, setQuery] = useState('')
       const [kindFilter, setKindFilter] = useState('all')
+      // 节点名默认不显示：大图里文字层既糊又贵；开关在「关系图设置」里，按本机记忆。
+      const [showLabels, setShowLabels] = useState(() => {
+        try { return localStorage.getItem('eng:graphLabels') === '1' } catch { return false }
+      })
+      const showLabelsRef = useRef(showLabels)
+      showLabelsRef.current = showLabels
+      const toggleLabels = () => {
+        const next = !showLabels
+        setShowLabels(next)
+        try { localStorage.setItem('eng:graphLabels', next ? '1' : '0') } catch {}
+      }
 
       // 「加载全部」：临时跳过 1,200 上限；「图例点击」：只看某一类（不覆盖 kindFilter）。
       const [allowAll, setAllowAll] = useState(false)
@@ -4392,6 +4435,48 @@ window.__ModuleLoader__.load({
           radialCache.set(key, gradient)
           return gradient
         }
+        // 原子里绝大多数在屏幕上只有 1–3px。逐颗 save/translate/scale + 两个径向渐变，
+        // 画出来的细节肉眼不可见，却占掉节点阶段的大头。这里按 0.25px 半径分桶预渲染
+        // 「热核 + 本体色 + 细描边」，绘制时一次 drawImage，叠色顺序仍是逐颗合成，不会糊成一片。
+        const atomSpriteCache = new Map()
+        const atomSpriteFor = (color, bucket, dark) => {
+          const key = `${palette.key}|${dark ? 1 : 0}|${color}|${bucket}`
+          const hit = atomSpriteCache.get(key)
+          if (hit !== undefined) return hit
+          if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
+          const pad = 1
+          const sizeCss = bucket * 2 + pad * 2
+          const surface = document.createElement('canvas')
+          surface.width = Math.max(2, Math.ceil(sizeCss * dpr))
+          surface.height = Math.max(2, Math.ceil(sizeCss * dpr))
+          const sctx = surface.getContext('2d')
+          if (sctx === null) return null
+          sctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const center = sizeCss / 2
+          const hot = lightenColor(color, dark ? 0.55 : 0.72)
+          const core = sctx.createRadialGradient(center, center, 0, center, center, bucket)
+          core.addColorStop(0, withAlpha(hot, 0.98))
+          core.addColorStop(0.5, withAlpha(color, 0.96))
+          core.addColorStop(1, withAlpha(color, 0.72))
+          sctx.fillStyle = core
+          sctx.beginPath()
+          sctx.arc(center, center, bucket, 0, Math.PI * 2)
+          sctx.fill()
+          sctx.strokeStyle = withAlpha(palette.highlight || color, 0.85)
+          sctx.lineWidth = 0.6
+          sctx.beginPath()
+          sctx.arc(center, center, bucket, 0, Math.PI * 2)
+          sctx.stroke()
+          if (bucket > 1.6) {
+            sctx.fillStyle = withAlpha(hot, 0.95)
+            sctx.beginPath()
+            sctx.arc(center, center, Math.max(0.7, bucket * 0.34), 0, Math.PI * 2)
+            sctx.fill()
+          }
+          const sprite = { surface, sizeCss, bucket }
+          atomSpriteCache.set(key, sprite)
+          return sprite
+        }
         // 暗角是纯静态的（只跟尺寸与明暗有关）：预渲染到离屏画布，每帧一次 drawImage（0.47）。
         let vignetteCache = { key: '', surface: null }
         const vignetteFor = (w, h, dark) => {
@@ -4429,6 +4514,9 @@ window.__ModuleLoader__.load({
         const store = stateRef.current
         const cam = store.cam
         const FOCAL = 1100
+        // 原子公转角速度量化后查表：每帧只算 64 组 sin/cos，代替每原子 2 次三角函数。
+        const ORBIT_SCALE = 128
+        const ORBIT_BUCKETS = 64
         let width = 0
         let height = 0
         let dpr = 1
@@ -4482,20 +4570,27 @@ window.__ModuleLoader__.load({
           if (node.kind === 'skill') return 4.5 + Math.pow(w, 0.9) * 5.5
           return 1.1 + Math.pow(w, 0.9) * 3.2
         }
-        // 相机三角每帧只算一次，投影里上百个节点共用，避免每节点 4 次 sin/cos。
-        const project = (entry, time, camera) => {
-          const wx = entry.x + Math.sin(time / 3200 + entry.phase) * 7
-          const wy = entry.y + Math.cos(time / 4100 + entry.phase) * 5
-          const wz = entry.z + Math.sin(time / 2700 + entry.phase * 1.3) * 7
-          const { cy, sy, cp, sp } = camera
+        // 相机三角每帧只算一次；节点的相位漂移用和角公式展开，每帧只算一次公共三角，
+        // 节点循环里只剩乘加。1200 节点时这一步省掉约 5 次 sin/cos/节点。
+        const project = (entry, trig) => {
+          const wx = entry.x + (trig.sin1 * entry.phaseCos + trig.cos1 * entry.phaseSin) * 7
+          const wy = entry.y + (trig.cos2 * entry.phaseCos - trig.sin2 * entry.phaseSin) * 5
+          const wz = entry.z + (trig.sin3 * entry.phase13Cos + trig.cos3 * entry.phase13Sin) * 7
+          const { cy, sy, cp, sp } = trig
           const x1 = wx * cy - wz * sy
           const z1 = wx * sy + wz * cy
           const y1 = wy * cp - z1 * sp
           const z2 = wy * sp + z1 * cp
           const depth = cam.dist + z2
-          const f = FOCAL / Math.max(180, depth)
-          const parallax = Math.sin(time * 0.55 + entry.phase) * 9 * Math.min(0.55, Math.abs(z2) / Math.max(300, cam.dist))
-          return { x: width / 2 + x1 * f - cam.panX + parallax, y: height / 2 + y1 * f - cam.panY, f, depth }
+          const f = FOCAL / (depth < 180 ? 180 : depth)
+          const zAbs = z2 < 0 ? -z2 : z2
+          const falloff = zAbs / (cam.dist > 300 ? cam.dist : 300)
+          const parallax = (trig.sin55 * entry.phaseCos + trig.cos55 * entry.phaseSin) * 9 * (falloff > 0.55 ? 0.55 : falloff)
+          // 原地写回：每帧 1200 个投影对象会让 GC 和属性访问都变贵。
+          entry.screenX = width / 2 + x1 * f - cam.panX + parallax
+          entry.screenY = height / 2 + y1 * f - cam.panY
+          entry.screenF = f
+          entry.depth = depth
         }
         const sync = (data) => {
           const positions = layoutGraph(data)
@@ -4520,10 +4615,16 @@ window.__ModuleLoader__.load({
               existing.targetY = shape.y
               existing.targetZ = shape.z
               existing.targetWeight = Number(node.weight) || 0.3
+              existing.targetRadius = radiusOf(node, existing.targetWeight)
               existing.targetAlpha = 1
               existing.parentId = parentMap.get(node.id) || null
               existing.orbitSpeed = node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0
+              existing.orbitIndex = Math.max(0, Math.min(ORBIT_BUCKETS - 1, Math.round(existing.orbitSpeed * ORBIT_SCALE)))
               existing.spinSpeed = node.kind === 'family' ? 0.10 : node.kind === 'root' ? 0.06 : 0.08
+              existing.phaseSin = Math.sin(existing.phase)
+              existing.phaseCos = Math.cos(existing.phase)
+              existing.phase13Sin = Math.sin(existing.phase * 1.3)
+              existing.phase13Cos = Math.cos(existing.phase * 1.3)
             } else {
               store.nodes.set(node.id, {
                 node, x: shape.x, y: shape.y, z: shape.z,
@@ -4535,9 +4636,18 @@ window.__ModuleLoader__.load({
                 spinAngle: 0,
                 r: 0, alpha: 0, targetAlpha: 1,
                 currentWeight: 0.08, targetWeight: Number(node.weight) || 0.3,
+                targetRadius: radiusOf(node, Number(node.weight) || 0.3),
                 phase: rand(`${node.id}p`) * Math.PI * 2, drift: 0.7 + rand(`${node.id}d`) * 0.8,
+                phaseSin: 0, phaseCos: 1, phase13Sin: 0, phase13Cos: 1,
+                orbitIndex: 0,
                 screenX: 0, screenY: 0, screenF: 1, depth: 1,
               })
+              const created = store.nodes.get(node.id)
+              created.phaseSin = Math.sin(created.phase)
+              created.phaseCos = Math.cos(created.phase)
+              created.phase13Sin = Math.sin(created.phase * 1.3)
+              created.phase13Cos = Math.cos(created.phase * 1.3)
+              created.orbitIndex = Math.max(0, Math.min(ORBIT_BUCKETS - 1, Math.round(created.orbitSpeed * ORBIT_SCALE)))
             }
           }
           for (const [id, entry] of store.nodes) if (!seen.has(id)) entry.targetAlpha = 0
@@ -4792,6 +4902,17 @@ window.__ModuleLoader__.load({
             sy: Math.sin(cam.yaw + (store.viewYaw || 0)),
             cp: Math.cos(cam.pitch + (store.viewPitch || 0)),
             sp: Math.sin(cam.pitch + (store.viewPitch || 0)),
+            sin1: Math.sin(store.t / 3200), cos1: Math.cos(store.t / 3200),
+            sin2: Math.sin(store.t / 4100), cos2: Math.cos(store.t / 4100),
+            sin3: Math.sin(store.t / 2700), cos3: Math.cos(store.t / 2700),
+            sin55: Math.sin(store.t * 0.55), cos55: Math.cos(store.t * 0.55),
+          }
+          const orbitSin = store.orbitSin || (store.orbitSin = new Float32Array(ORBIT_BUCKETS))
+          const orbitCos = store.orbitCos || (store.orbitCos = new Float32Array(ORBIT_BUCKETS))
+          for (let index = 0; index < ORBIT_BUCKETS; index += 1) {
+            const angle = store.t * index / ORBIT_SCALE
+            orbitSin[index] = Math.sin(angle)
+            orbitCos[index] = Math.cos(angle)
           }
           ctx.clearRect(0, 0, width, height)
           // 很轻的暗角：让视线落在中间的主星上，浅色主题只加一点墨感。
@@ -4832,7 +4953,7 @@ window.__ModuleLoader__.load({
             entry.spinAngle = store.t * (entry.spinSpeed || 0) + entry.phase
             entry.currentWeight += (entry.targetWeight - entry.currentWeight) * Math.min(1, dt * 4)
             entry.alpha += (entry.targetAlpha - entry.alpha) * Math.min(1, dt * 4)
-            entry.r += (radiusOf(entry.node, entry.currentWeight) - entry.r) * Math.min(1, dt * 6)
+            entry.r += (entry.targetRadius - entry.r) * Math.min(1, dt * 6)
           }
           // 分类主星本身用更慢的角速度绕根漂移；原子云跟着主星当前位置走，
           // 这样主星、原子云、技能带不是同一块板在转。
@@ -4849,26 +4970,22 @@ window.__ModuleLoader__.load({
               // 上面第一遍已经算过主星漂移。
             } else if (parent && parent !== entry) {
               // 小原子像小星星一样绕主题节点公转；技能仍随套件的自旋走。
-              const angle = entry.node.kind === 'experience'
-                ? store.t * (entry.orbitSpeed || 0.24)
-                : (parent.spinAngle || 0)
+              const orbitIndex = entry.orbitIndex || 0
+              const cosA = entry.node.kind === 'experience' ? orbitCos[orbitIndex] : Math.cos(parent.spinAngle || 0)
+              const sinA = entry.node.kind === 'experience' ? orbitSin[orbitIndex] : Math.sin(parent.spinAngle || 0)
               const dx = entry.baseX - parent.baseX
               const dz = entry.baseZ - parent.baseZ
               const pivotX = parent.node.kind === 'family' ? parent.x : parent.baseX
               const pivotZ = parent.node.kind === 'family' ? parent.z : parent.baseZ
-              entry.x = pivotX + dx * Math.cos(angle) - dz * Math.sin(angle)
-              entry.z = pivotZ + dx * Math.sin(angle) + dz * Math.cos(angle)
+              entry.x = pivotX + dx * cosA - dz * sinA
+              entry.z = pivotZ + dx * sinA + dz * cosA
               entry.y = entry.baseY
             } else {
               entry.x = entry.baseX
               entry.y = entry.baseY
               entry.z = entry.baseZ
             }
-            const projected = project(entry, store.t, cameraTrig)
-            entry.screenX = projected.x
-            entry.screenY = projected.y
-            entry.screenF = projected.f
-            entry.depth = projected.depth
+            project(entry, cameraTrig)
           }
           const tProject = performance.now()
           const focusId = store.selected !== null ? store.selected : store.hovered
@@ -4889,6 +5006,10 @@ window.__ModuleLoader__.load({
           const neighbors = store.neighborSet
           const edgeList = store.edges
           const pulses = []
+          let lastDash = ''
+          let lastBlur = 0
+          let lastStroke = ''
+          let lastShadow = ''
           for (const [key, edgeState] of edgeList) {
             edgeState.currentStrength += (edgeState.targetStrength - edgeState.currentStrength) * Math.min(1, dt * 3)
             const from = store.nodes.get(edgeState.edge.source)
@@ -4900,7 +5021,6 @@ window.__ModuleLoader__.load({
             const near = (from.screenF + to.screenF) * 0.5
             const bright = focusId !== null && (edgeState.edge.source === focusId || edgeState.edge.target === focusId)
             const relatedEdge = focusId === null || bright
-            ctx.globalAlpha = Math.min(1, (0.025 + strength * 0.32) * near * (bright ? 1.9 : 1)) * (relatedEdge ? 1 : (isolateRef.current ? 0.02 : 0.1))
             const isSuiteEdge = edgeState.edge.kind === 'suite'
             const isLabelEdge = edgeState.edge.kind === 'label'
             // 同标签关系是“弱连接”，但必须看得见：原先 0.025 + 0.32×strength ≈ 0.08 透明度，
@@ -4910,13 +5030,20 @@ window.__ModuleLoader__.load({
             } else {
               ctx.globalAlpha = Math.min(1, (0.025 + strength * 0.32) * near * (bright ? 1.9 : 1)) * (relatedEdge ? 1 : (isolateRef.current ? 0.02 : 0.1))
             }
-            ctx.strokeStyle = isLabelEdge ? (palette.node2 || palette.edge) : (isSuiteEdge ? (palette.glow || palette.node) : (palette.edge || palette.node))
+            const strokeColor = isLabelEdge ? (palette.node2 || palette.edge) : (isSuiteEdge ? (palette.glow || palette.node) : (palette.edge || palette.node))
+            if (strokeColor !== lastStroke) { ctx.strokeStyle = strokeColor; lastStroke = strokeColor }
             ctx.lineWidth = isLabelEdge
               ? (0.7 + strength * 2.4) * near
               : (0.2 + strength * (bright ? 2.4 : (isSuiteEdge ? 2.1 : 1.7))) * near
-            ctx.setLineDash(isLabelEdge ? [3, 5] : (edgeState.edge.kind === 'suite' ? [5, 3] : (edgeState.edge.kind === 'derived' ? [2, 3] : [])))
-            ctx.shadowBlur = !isLabelEdge && bloom && bright ? (4 + strength * 10) * near : 0
-            ctx.shadowColor = edgeState.edge.kind === 'derived' ? palette.node2 : palette.glow
+            const dash = isLabelEdge ? 'label' : (isSuiteEdge ? 'suite' : (edgeState.edge.kind === 'derived' ? 'derived' : ''))
+            if (dash !== lastDash) {
+              ctx.setLineDash(dash === 'label' ? [3, 5] : dash === 'suite' ? [5, 3] : dash === 'derived' ? [2, 3] : [])
+              lastDash = dash
+            }
+            const blur = !isLabelEdge && bloom && bright ? (4 + strength * 10) * near : 0
+            if (blur !== lastBlur) { ctx.shadowBlur = blur; lastBlur = blur }
+            const shadow = edgeState.edge.kind === 'derived' ? palette.node2 : palette.glow
+            if (shadow !== lastShadow) { ctx.shadowColor = shadow; lastShadow = shadow }
             ctx.beginPath()
             ctx.moveTo(from.screenX, from.screenY)
             ctx.lineTo(to.screenX, to.screenY)
@@ -4928,7 +5055,7 @@ window.__ModuleLoader__.load({
                 const progress = particles[0]
                 const dx = to.screenX - from.screenX
                 const dy = to.screenY - from.screenY
-                if (Math.hypot(dx, dy) > 1) {
+                if (dx * dx + dy * dy > 1) {
                   const px = from.screenX + dx * progress
                   const py = from.screenY + dy * progress
                   pulses.push({
@@ -4988,15 +5115,44 @@ window.__ModuleLoader__.load({
             if (entry.screenX < -60 || entry.screenX > width + 60 || entry.screenY < -60 || entry.screenY > height + 60) continue
             const node = entry.node
             const isSelected = store.selected !== null && store.selected === node.id
+            const glitchNode = glitch && (node.recent || isSelected)
             // 三类节点分开取色：原子=主色、主题=第二停靠点、技能=高亮色。
             // 这样主题渐变（多停靠点）才看得出来，不然图上一片单色。
             const color = node.kind === 'skill' ? (palette.highlight || palette.node) : node.kind === 'family' ? (palette.node2 || palette.node) : palette.node
-            const breathing = node.recent ? 1 + Math.sin(store.t * 1.8 + entry.phase) * 0.09 : 1 + Math.sin(store.t * 0.9 + entry.phase) * 0.02
-            const nearFactor = Math.min(1.6, Math.max(0.35, entry.screenF))
             const energy = node.kind === 'experience' && Number.isFinite(node.energy) ? node.energy : 1
             const related = focusId === null || neighbors.has(node.id)
-            const alphaBase = entry.alpha * Math.min(1, 0.2 + entry.screenF * 0.85) * breathing * energy * (related ? 1 : (isolateRef.current && focusId !== null ? 0.06 : 0.3)) * (isSelected ? 1.2 : 1)
             const screenRadius = Math.max(0.4, entry.r * entry.screenF * (0.85 + entry.currentWeight * 0.3))
+            const baseAlpha = entry.alpha * Math.min(1, 0.2 + entry.screenF * 0.85) * energy * (related ? 1 : (isolateRef.current && focusId !== null ? 0.06 : 0.3)) * (isSelected ? 1.2 : 1)
+            // L3a：1px 左右的星点直接按绝对坐标画实心圆，省掉 save/translate/scale 与渐变。
+            if (screenRadius <= 1.1 && !isSelected && !glitchNode) {
+              ctx.globalAlpha = Math.max(0, Math.min(1, baseAlpha))
+              ctx.fillStyle = color
+              ctx.beginPath()
+              ctx.arc(entry.screenX, entry.screenY, Math.max(0.5, screenRadius), 0, Math.PI * 2)
+              ctx.fill()
+              continue
+            }
+            // L3b：1–2.8px 的原子用预渲染贴图；逐颗 drawImage 仍按深度顺序合成，
+            // 密集处的叠色和原来的径向渐变一致。
+            if (node.kind === 'experience' && screenRadius > 1.1 && screenRadius <= 2.8 && !isSelected && !glitchNode) {
+              const bucket = Math.round(screenRadius * 4) / 4
+              let sprite = entry.sprite
+              if (sprite === undefined || entry.spriteBucket !== bucket || entry.spriteColor !== color || entry.spriteDark !== palette.dark || entry.spritePalette !== palette.key) {
+                sprite = atomSpriteFor(color, bucket, palette.dark)
+                entry.sprite = sprite
+                entry.spriteBucket = bucket
+                entry.spriteColor = color
+                entry.spriteDark = palette.dark
+                entry.spritePalette = palette.key
+              }
+              if (sprite !== null) {
+                ctx.globalAlpha = Math.max(0, Math.min(1, baseAlpha))
+                ctx.drawImage(sprite.surface, entry.screenX - sprite.sizeCss / 2, entry.screenY - sprite.sizeCss / 2, sprite.sizeCss, sprite.sizeCss)
+                continue
+              }
+            }
+            const breathing = node.recent ? 1 + Math.sin(store.t * 1.8 + entry.phase) * 0.09 : 1 + Math.sin(store.t * 0.9 + entry.phase) * 0.02
+            const alphaBase = baseAlpha * breathing
             const paint = (offsetX, offsetY, alphaMultiplier) => {
               ctx.save()
               ctx.translate(entry.screenX + offsetX, entry.screenY + offsetY)
@@ -5004,7 +5160,7 @@ window.__ModuleLoader__.load({
               ctx.shadowBlur = 0
               ctx.shadowColor = 'transparent'
               ctx.scale(breathing, breathing)
-              // L3：缩到 1px 左右只画实心点，不建渐变/光晕/星芒。
+              // 选中/闪烁的小节点仍走完整画法，保留光晕与重影。
               if (screenRadius <= 1.1) {
                 ctx.fillStyle = color
                 ctx.beginPath()
@@ -5016,7 +5172,13 @@ window.__ModuleLoader__.load({
               // 恒星感 = 白热星心 + 本体色 + 十字星芒 + 很淡的外晕。
               // 之前外晕太浓太大、星心用中间调，叠在一起就成一团发霉的污渍。
               const glowColor = palette.glow || color
-              const style = paintStyleFor(node, color, palette)
+              let style = entry.paintStyle
+              if (style === undefined || entry.styleColor !== color || entry.stylePalette !== palette.key) {
+                style = paintStyleFor(node, color, palette)
+                entry.paintStyle = style
+                entry.styleColor = color
+                entry.stylePalette = palette.key
+              }
               const hot = style.hot
               const sun = node.kind === 'root' ? (paletteKey === 'universe' ? GRAPH_SUN_UNIVERSE : paletteKey === 'cosmos' ? GRAPH_SUN_COSMOS : GRAPH_SUN_DEFAULT) : null
               const haloColor = sun ? sun.glow : glowColor
@@ -5026,12 +5188,20 @@ window.__ModuleLoader__.load({
                 // 浅色主题上也不会叠出一片脏兮兮的暗晕。
                 ctx.save()
                 ctx.globalCompositeOperation = 'lighter'
-                const haloKey = `halo|${haloColor}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
-                const halo = cachedRadial(haloKey, screenRadius * 0.34, haloRadius, () => [
-                  [0, withAlpha(haloColor, 0.3)],
-                  [0.42, withAlpha(haloColor, 0.1)],
-                  [1, withAlpha(haloColor, 0)],
-                ])
+                const haloBucket = Math.round(screenRadius * 2) / 2
+                const haloDark = palette.dark ? 1 : 0
+                let halo = entry.halo
+                if (halo === undefined || entry.haloColor !== haloColor || entry.haloBucket !== haloBucket || entry.haloDark !== haloDark) {
+                  halo = cachedRadial(`halo|${haloColor}|${haloDark}|${haloBucket}`, screenRadius * 0.34, haloRadius, () => [
+                    [0, withAlpha(haloColor, 0.3)],
+                    [0.42, withAlpha(haloColor, 0.1)],
+                    [1, withAlpha(haloColor, 0)],
+                  ])
+                  entry.halo = halo
+                  entry.haloColor = haloColor
+                  entry.haloBucket = haloBucket
+                  entry.haloDark = haloDark
+                }
                 ctx.fillStyle = halo
                 ctx.beginPath()
                 ctx.arc(0, 0, haloRadius, 0, Math.PI * 2)
@@ -5102,13 +5272,22 @@ window.__ModuleLoader__.load({
                 ctx.restore()
                 return
               }
-              const coreKey = `core|${color}|${hot}|${palette.dark ? 1 : 0}|${Math.round(screenRadius * 2) / 2}`
-              const core = cachedRadial(coreKey, 0, Math.max(0.6, screenRadius), () => [
-                [0, withAlpha(hot, 0.98)],
-                [0.5, withAlpha(color, 0.96)],
-                // 边缘留一点实色，别糊成一团：星星是「亮点 + 星芒」，不是一团雾
-                [1, withAlpha(color, 0.72)],
-              ])
+              const coreBucket = Math.round(screenRadius * 2) / 2
+              const coreDark = palette.dark ? 1 : 0
+              let core = entry.coreGradient
+              if (core === undefined || entry.coreColor !== color || entry.coreHot !== hot || entry.coreBucket !== coreBucket || entry.coreDark !== coreDark) {
+                core = cachedRadial(`core|${color}|${hot}|${coreDark}|${coreBucket}`, 0, Math.max(0.6, screenRadius), () => [
+                  [0, withAlpha(hot, 0.98)],
+                  [0.5, withAlpha(color, 0.96)],
+                  // 边缘留一点实色，别糊成一团：星星是「亮点 + 星芒」，不是一团雾
+                  [1, withAlpha(color, 0.72)],
+                ])
+                entry.coreGradient = core
+                entry.coreColor = color
+                entry.coreHot = hot
+                entry.coreBucket = coreBucket
+                entry.coreDark = coreDark
+              }
               ctx.fillStyle = core
               ctx.strokeStyle = style.stroke
               ctx.lineWidth = isSelected ? 1.6 : 0.6
@@ -5151,6 +5330,8 @@ window.__ModuleLoader__.load({
             }
           }
           const tNodes = performance.now()
+          // 节点名默认关闭；开关打开才走标签布局与 measureText。
+          if (showLabelsRef.current) {
           ctx.font = '11px ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif'
           const candidates = []
           const seenLabels = new Set()
@@ -5211,6 +5392,7 @@ window.__ModuleLoader__.load({
             ctx.fillStyle = palette.dark ? '#f1f5f9' : '#0f172a'
             ctx.fillText(label, x + 7, y + 14)
             ctx.restore()
+          }
           }
           ctx.globalAlpha = 1
           ctx.shadowBlur = 0
@@ -5411,6 +5593,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
             h('button', { type: 'button', 'data-active': paused ? 'true' : 'false', onClick: () => setPaused((value) => !value) }, paused ? '继续旋转' : '暂停旋转'),
             h('button', { type: 'button', 'data-active': simple ? 'true' : 'false', 'aria-pressed': simple ? 'true' : 'false', onClick: () => setSimple((value) => !value) }, '精简视图'),
+            h('button', { type: 'button', title: '显示节点名（默认关闭，按本机记忆）', 'data-active': showLabels ? 'true' : 'false', 'aria-pressed': showLabels ? 'true' : 'false', onClick: toggleLabels }, '显示节点名'),
             selection === null ? null : h('button', { type: 'button', 'data-active': isolate ? 'true' : 'false', 'aria-pressed': isolate ? 'true' : 'false', onClick: () => setIsolate((value) => !value) }, isolate ? '显示全部' : '只看邻居')),
           h('div', { className: 'eng-graph-drawer-label' }, '图例'),
           graphSummary ? h('div', { className: 'eng-muted' },

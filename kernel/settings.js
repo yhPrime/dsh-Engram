@@ -166,7 +166,7 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   passiveRecallQueryExpand: true,
   // P0–P5 GAM 分阶段开关（计划书 §10）。默认保守，关掉即回 0.55 行为：
   // - gamStore：写路径镜像事件/原文页/图；默认关，先观察写入成本。
-  // - graphRetrieval：有图数据时 exp_recall 走三步检索；无图/失败自动回 legacy。
+  // - graphRetrieval：有图数据时 engram_recall 走三步检索；无图/失败自动回 legacy。
   // - legacyRanking：强制旧排序；true 时 graphRetrieval 不生效。
   // - gamRerank：'off' 同步；'on' 才用 cross-encoder 异步重排。
   // - consolidation：摄入/边界/巩固流水线；默认 off，尚未接 engine。
@@ -249,7 +249,7 @@ export function readRuntimeEnv(config = {}, env = process.env) {
   }
 }
 
-/** 把 exp_recall 的 currentEnv 覆盖合并到设置里的默认环境（字段级，未给的不覆盖）。 */
+/** 把 engram_recall 的 currentEnv 覆盖合并到设置里的默认环境（字段级，未给的不覆盖）。 */
 export function mergeRuntimeEnv(base = {}, override = null) {
   if (override === null || override === undefined || typeof override !== 'object') return base
   const listOf = (value) => {

@@ -35,6 +35,14 @@
 
 ## 当前发布
 
+- **v0.57.0（工具名重构：9 个工具面 exp_* → engram_*，破坏性变更，不留别名）** — 工具名统一换成 engram_ 前缀
+  - 新名：`engram_record` / `engram_recall` / `engram_feedback` / `engram_consolidate` / `engram_skill_attach` / `engram_type` / `engram_family` / `engram_object` / `engram_review`
+  - 不留兼容别名：旧 `exp_*` 调用视为未知工具；`usage.jsonl` 里历史旧名原样保留（审计记录不改写）
+  - 派发/前缀判断（`startsWith('engram_')`）、tag-registry「沉淀」别名、提示段与 UI 文案同步；被动召回块头部「一痕·经验提醒」→「忆痕·经验提醒」
+  - 新增守卫测试 `kernel/tests/tool-names-engram.test.mjs`（注册面 + 源码扫描 + 头部文案），防旧名回流
+  - 打包白名单 `KERNEL_FILES` 补 `migrate/prime-memory.js`（0.56.0 已存在的闭包缺项）
+  - 门禁：197 文件全量 `RAN=197 / FAILED 空`（干净树）；`client.js` 与源片逐字节一致
+
 - **v0.56.0（技能功能 GAM 适配：技能卡随主题出现，渐进式披露）** — 技能改挂主题节点 attributes.procedural
   - `exp_recall` 命中主题时附 1 行技能卡（≤240 字、最多 1 张、带「+N 变体」），未命中零成本；同上主题按 env 选最佳变体
   - 提示段不再出现技能名 / 组名 / 计数（成本与技能库规模解耦）

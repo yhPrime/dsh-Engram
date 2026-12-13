@@ -5,7 +5,7 @@
 <h3 align="center">Engram（记忆痕迹）· GAM 记忆图谱 + 经验与技能引擎，一个标准 DSH 插件</h3>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.56.0-6f5bd6">
+  <img alt="version" src="https://img.shields.io/badge/version-0.57.0-6f5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fa46a">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22-339933">
   <img alt="platform" src="https://img.shields.io/badge/DSH-plugin-4f7fc4">
@@ -17,7 +17,7 @@
 
 - **是什么**：一个标准 DSH 插件——写入侧是 GAM 记忆图谱（graph / theme / atomic / experience / edge），读出侧是经验召回与技能沉淀，外加一个能看、能筛、能审、能改的本地控制台。
 - **解决什么**：同类任务每次从零开始；经验记下来就烂在库里，换个会话说没就没；会话记忆只写不读、主题与原子散在磁盘上没人看得见。
-- **怎么用**：`exp_record` 写一条经验（GAM 开启时同时落图：事件 → 来源页 → 原子 → 主题，回执带 `gamReceipt`）→ 下次同类任务 `exp_recall` 先翻旧账（图路径返回会话记忆与经验候选，`mode` 为 `graph-memory` 或 `graph`）→ 用完 `exp_feedback` 回一句实话；同族攒够了 `exp_consolidate` 沉淀成带脚本的技能包。
+- **怎么用**：`engram_record` 写一条经验（GAM 开启时同时落图：事件 → 来源页 → 原子 → 主题，回执带 `gamReceipt`）→ 下次同类任务 `engram_recall` 先翻旧账（图路径返回会话记忆与经验候选，`mode` 为 `graph-memory` 或 `graph`）→ 用完 `engram_feedback` 回一句实话；同族攒够了 `engram_consolidate` 沉淀成带脚本的技能包。
 - **怎么看**：控制台「记忆图谱」页直接进入 GAM 三维关系图——根 → 主题 → 原子，原子之间的边不画；KPI、主题卡片、原子清单、关系边筛选与来源页/事件计数放在同页的「清单视图」。
 - **不做什么**：不把对话原文塞进上下文、不额外调模型做检索、不替 agent 自动注册全局技能；被动召回默认注入 1–2 条相关经验（`passiveRecall: on`，可切 `shadow` 只记账 / `off` 关闭；见[被动召回](#passive)）。
 
@@ -51,10 +51,10 @@
 
 ```bash
 npm pack
-dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
+dsh plugin --profile <profile> add ./dsh-engram-0.57.0.tgz
 ```
 
-重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「Engram 记忆图谱」，工具面 `exp_*` 与控制台 API `/exp-ui/api` 同包同入口。
+重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「Engram 记忆图谱」，工具面 `engram_*` 与控制台 API `/exp-ui/api` 同包同入口。
 
 要求 Node ≥ 22、DSH 客户端模块可用；`@deepseek-ai/dsh-client-ui-primitives`、`@deepseek-ai/dsh-tools` 都是可选 peer，拿不到会退化成自绘图标。
 
@@ -63,17 +63,17 @@ dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
 
 ```text
 ① 做完一件事，记下来
-   exp_record(intent="给研学课 PPT 插一页", action="用 16:9 母版重排 + 统一字号",
+   engram_record(intent="给研学课 PPT 插一页", action="用 16:9 母版重排 + 统一字号",
               outcome="accepted", labels=["课件","PPT","布局"])
 
 ② 下次同类任务，先翻旧账
-   exp_recall(intent="给课件 PPT 加一页过渡页（深蓝色调）")
+   engram_recall(intent="给课件 PPT 加一页过渡页（深蓝色调）")
 
 ③ 用过之后回一句实话
-   exp_feedback(id="<候选 id>", result="helped")
+   engram_feedback(id="<候选 id>", result="helped")
 ```
 
-跑几轮之后去控制台「记忆图谱」看：关系图能看到主题与原子，清单视图能看原子属性和关系边；同族攒够了，`exp_consolidate` 就会提示可以沉淀成技能。
+跑几轮之后去控制台「记忆图谱」看：关系图能看到主题与原子，清单视图能看原子属性和关系边；同族攒够了，`engram_consolidate` 就会提示可以沉淀成技能。
 
 **快捷键**：`Ctrl/Cmd+K` 命令面板 · `?` 快捷键表 · `g` + 首字母跳页（映射以命令面板为准）· `Shift+R` 刷新 · `j/k` 列表上下移动。
 
@@ -90,15 +90,15 @@ dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
 
 | 工具 | 干什么 | 关键点 |
 |---|---|---|
-| `exp_record` | 把一次做法写成经验 | 同一做法就地更新，近似的新做法会把旧条标成「被取代」；标签凑「对象 + 动作」 |
-| `exp_recall` | 按任务意图召回旧经验 | 打分 → 排序，只回一小段简报，默认 3 条 |
-| `exp_feedback` | 回报用后结果 | `helped / hurt / neutral` 按 EMA 修正回报 G，下次排序就按新 G |
-| `exp_consolidate` | 同族经验沉淀成技能 | 同族 ≥3 条且正负都有才允许，生成 `SKILL.md` + `skill.json` 账本 |
-| `exp_skill_attach` | 给已有技能补正文 / 挂脚本 | 脚本进 `scripts/`，并在 `SKILL.md` 维护「## 脚本」清单 |
-| `exp_type` | 管理主分类与标签词表 | list / create / rename / merge / delete / assign / labels |
-| `exp_family` | 管理动作族 | list / create / rename / merge / assign / delete；族名 `<动词><对象>`，1–12 字 |
-| `exp_object` | 记一件具体工作按什么顺序做完 | 对象名 + 1..n 条链（每条 1..n 步）；某步失败可挂分支换动作，同一步可挂多条；不参与召回排序 |
-| `exp_review` | 复核经验时效 | due 到期清单、verify、stale、retire、revive |
+| `engram_record` | 把一次做法写成经验 | 同一做法就地更新，近似的新做法会把旧条标成「被取代」；标签凑「对象 + 动作」 |
+| `engram_recall` | 按任务意图召回旧经验 | 打分 → 排序，只回一小段简报，默认 3 条 |
+| `engram_feedback` | 回报用后结果 | `helped / hurt / neutral` 按 EMA 修正回报 G，下次排序就按新 G |
+| `engram_consolidate` | 同族经验沉淀成技能 | 同族 ≥3 条且正负都有才允许，生成 `SKILL.md` + `skill.json` 账本 |
+| `engram_skill_attach` | 给已有技能补正文 / 挂脚本 | 脚本进 `scripts/`，并在 `SKILL.md` 维护「## 脚本」清单 |
+| `engram_type` | 管理主分类与标签词表 | list / create / rename / merge / delete / assign / labels |
+| `engram_family` | 管理动作族 | list / create / rename / merge / assign / delete；族名 `<动词><对象>`，1–12 字 |
+| `engram_object` | 记一件具体工作按什么顺序做完 | 对象名 + 1..n 条链（每条 1..n 步）；某步失败可挂分支换动作，同一步可挂多条；不参与召回排序 |
+| `engram_review` | 复核经验时效 | due 到期清单、verify、stale、retire、revive |
 
 ---
 
@@ -123,7 +123,7 @@ dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
 | **记录** | 记一条经验；GAM 开启时回执额外显示图坐标（`seq` / `pageId` / `nodeId`）与写入告警 |
 | **经验** | 旧经验数据（回退）的列表 / 族 / 对象 / 冷档四个视图；筛选、排序、单条详情与反馈历史 |
 | **技能** | 技能包列表、目录树、正文与脚本、导入、注册到全局、遗忘 |
-| **运行记录** | `exp_*` 调用流水（`usage.jsonl`）与命中统计 |
+| **运行记录** | `engram_*` 调用流水（`usage.jsonl`）与命中统计 |
 | **设置** | 存储位置 / 备份与账号 / 内核参数 / 界面与记忆图谱 / 分类与标签 / 维护；内核参数页顶部是 GAM 只读状态卡（不提供可写开关） |
 
 另外四条路由保留、但不占导航位置：`#families` / `#objects` / `#cold` 落到经验页的对应视图，`#tags` 落到设置的「分类与标签」。12 条路由一条没删，深链、书签、命令面板都还能到。`#recall` / `#record` 在 GAM 适配后升为一级导航。
@@ -141,9 +141,9 @@ dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
   <img src="docs/images/recall.svg" alt="召回流程：粗筛、打分、排序、输出" width="100%">
 </div>
 
-一次 `exp_recall` 走四步，全程确定性计算，不额外调模型：
+一次 `engram_recall` 走四步，全程确定性计算，不额外调模型：
 
-1. **簇路由（可选，默认关闭）**：按素材类型和产物先收窄到「同族」。`routing` 三档 `on / shadow / off`，默认 `off` —— 0.30.0 用 120 条同词金标做过离线 A/B，`off` 的 Recall@5 0.75 高于 `on` 的 0.7333，想把「按族收窄」当显式调试手段时再开；`shadow` 只记录路由结果、不实际收窄。手动 `exp_record` **不自动归族**（主分类由模型自己判断，没给就落「未分类」并在回执里提示补）；只有回合收尾的自动记录才走更松的门槛（`autoRouteMinScore`，默认 0.08）归族。
+1. **簇路由（可选，默认关闭）**：按素材类型和产物先收窄到「同族」。`routing` 三档 `on / shadow / off`，默认 `off` —— 0.30.0 用 120 条同词金标做过离线 A/B，`off` 的 Recall@5 0.75 高于 `on` 的 0.7333，想把「按族收窄」当显式调试手段时再开；`shadow` 只记录路由结果、不实际收窄。手动 `engram_record` **不自动归族**（主分类由模型自己判断，没给就落「未分类」并在回执里提示补）；只有回合收尾的自动记录才走更松的门槛（`autoRouteMinScore`，默认 0.08）归族。
 2. **打分**：相似度由四个因子组成，覆盖率占大头，保证短意图也召得回：
 
    | 因子 | 权重 | 说明 |
@@ -200,7 +200,7 @@ dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
 | `semi`（判断原则，默认） | 180 天 |
 | `perishable`（具体步骤、命令、API） | 45 天 |
 
-`freshness = 0.5 ^ (年龄 / 半衰期)`。到期了不是删掉，而是进 `exp_review` 的 `due` 清单，由人或模型决定 `verify`（仍然有效）还是 `retire`（退休）—— 历史一律保留。
+`freshness = 0.5 ^ (年龄 / 半衰期)`。到期了不是删掉，而是进 `engram_review` 的 `due` 清单，由人或模型决定 `verify`（仍然有效）还是 `retire`（退休）—— 历史一律保留。
 
 ---
 
@@ -233,7 +233,7 @@ dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
 <a id="skills"></a>
 ## 技能：沉淀出来的是完整技能包
 
-同族经验攒够（≥3 条，且正负结果都有），`exp_consolidate` 会给出一个技能 —— 不是一篇散文，是能直接用的包：
+同族经验攒够（≥3 条，且正负结果都有），`engram_consolidate` 会给出一个技能 —— 不是一篇散文，是能直接用的包：
 
 ```
 <dataDir>/skills/<slug>/
@@ -242,7 +242,7 @@ dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
 └── scripts/          # 脚本附件，登记在 skill.json 的 files
 ```
 
-- 沉淀时可带 `body`（手写正文）和 `files`（脚本路径）；已有技能用 `exp_skill_attach` 补料。
+- 沉淀时可带 `body`（手写正文）和 `files`（脚本路径）；已有技能用 `engram_skill_attach` 补料。
 - 召回时**技能与经验并列返回**：技能给正文，旁边最多附 3 条同类经验做参照，不会互相遮住。
 - 技能**不会**偷偷写进 `$DSH_HOME/skills/`。要它变成 DSH 全局技能，得在控制台技能详情里手动点「注册技能到全局」（junction 到 DSH skills，建不了链接才复制）；注册后记忆图谱的召回不再排序它，按钮变「取消注册」。
 - 「忘记技能」是两步确认删目录，注册中的会先取消注册。
@@ -260,8 +260,8 @@ dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
 | **复用**：给过、且那条结果还在可见上下文里 | ≤400 字短回执：`reused` 元信息 + 3 条正文二级标题锚点 + 重取入口 | 几百字 |
 | **重给**：给过、但正文已被压缩遮掉 | 全文 + 「上文版本可能已被压缩，以此为准」 | 4–7k token |
 
-- **正文不复原，只重取**：复用回执里写着 3 条锚点（正文里的二级标题原文）。拿锚点对不上当前任务、或者需要具体步骤和脚本时，调 `exp_recall({ skill: '<slug>', load: true })` 现读文件重取正文 —— 拿到的永远是当前这一版，不是压缩前的旧版。
-- **会话技能目录**：本会话命中过的技能会发一条清单（条目名带 `engram:` 前缀，只有名字 + 截断描述，不含正文和路径）。清单被压缩遮掉时，下一步自动补发一份替换版并声明旧清单作废，模型照清单里的名字重新 `exp_recall` 即可，不用凭印象硬做。
+- **正文不复原，只重取**：复用回执里写着 3 条锚点（正文里的二级标题原文）。拿锚点对不上当前任务、或者需要具体步骤和脚本时，调 `engram_recall({ skill: '<slug>', load: true })` 现读文件重取正文 —— 拿到的永远是当前这一版，不是压缩前的旧版。
+- **会话技能目录**：本会话命中过的技能会发一条清单（条目名带 `engram:` 前缀，只有名字 + 截断描述，不含正文和路径）。清单被压缩遮掉时，下一步自动补发一份替换版并声明旧清单作废，模型照清单里的名字重新 `engram_recall` 即可，不用凭印象硬做。
 - **两个开关**：设置 → 内核参数里有「会话技能目录」（`skillCatalog`）和「复用短回执」（`reuseReceipt`），默认都开。关掉「会话技能目录」就完全退回旧行为（每次命中都给全文、不发清单也不补发）；排障时可关掉「复用短回执」强制每次看全文。目录条数上限（`catalogMaxSkills`，默认 5）与描述截断长度（`catalogDescriptionChars`，默认 300）只在 `~/.dsh/engram/settings.json` 里改，不在设置页。
 - **在哪里看**：控制台「运行记录」页的「命中」列直接显示首给 / 复用 / 重给，KPI 有「复用命中 / 重给全文」两格，展开某一行还能看到对应的 `skill` 与 `bodyHash`（正文版本）。
 
@@ -270,7 +270,7 @@ dsh plugin --profile <profile> add ./dsh-engram-0.56.0.tgz
 <a id="passive"></a>
 ## 被动召回：不必先想起「该翻旧账」（0.49.0）
 
-`exp_recall` 要模型主动想起来才有用；被动召回把这件事挪到每轮回答之前：在 `agent/pre-step` 阶段按当前请求挑 1–2 条最相关的经验，作为一条普通 user 消息挂到会话里。
+`engram_recall` 要模型主动想起来才有用；被动召回把这件事挪到每轮回答之前：在 `agent/pre-step` 阶段按当前请求挑 1–2 条最相关的经验，作为一条普通 user 消息挂到会话里。
 
 - **不碰系统提示**：只在消息列表追加一条 `source.kind = "engram-passive-recall"`、`form = "inject"` 的普通消息，不改 system prompt，避免打断宿主缓存。
 - **消息长什么样**：首行「【一痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：」，随后每条「【族】场景 → 做法（成功/失败）」。
@@ -337,15 +337,15 @@ README 只讲当前能力，不再逐版罗列。当前版本以包根 `package.
 | [omdsh-dev/dsh-mnemon](https://github.com/omdsh-dev/dsh-mnemon) | 本插件早期是它的记忆空间 Provider；分类型、按簇召回、经验与技能分层都从这套思路长出来 | kernel 的类型 / 簇 / 技能模型（0.11.0 起解耦，不再依赖） |
 | [libiwolve/dsh-experience-library](https://github.com/libiwolve/dsh-experience-library) | 「程序性经验」与「陈述性记忆」分层的定位；三层检验（清单可见 → 触发翻书 → 抽样验证）与「空闲派活」思路（本包未实现空闲派活，只作调研对照） | 经验分层与召回口径 |
 | [creativedswork/dsh-expmem](https://github.com/creativedswork/dsh-expmem) | 经验记录的信任状态与「取代」关系只追加不改写；recency / importance / relevance 三因子思路（本包用 JitRL 的 Â 排序，未采用其打分） | `superseded` 语义与召回对照 |
-| [pk14742952-AD/dsh-host-rsi](https://github.com/pk14742952-AD/dsh-host-rsi) | L1 / L2 / L3 信号阶梯与「未验证进隔离区」的取舍（本包 `exp_feedback` 只取「用后回报」这一层） | 反馈与置信度 |
-| [GIT121995/dsh-memory-gate](https://github.com/GIT121995/dsh-memory-gate) | 「检索到 ≠ 注入」的裁决立场；用后 helped / harmful 反馈修正置信度的思路（本包用 EMA 修正回报 G，实现自写） | `exp_feedback` 与注入边界 |
+| [pk14742952-AD/dsh-host-rsi](https://github.com/pk14742952-AD/dsh-host-rsi) | L1 / L2 / L3 信号阶梯与「未验证进隔离区」的取舍（本包 `engram_feedback` 只取「用后回报」这一层） | 反馈与置信度 |
+| [GIT121995/dsh-memory-gate](https://github.com/GIT121995/dsh-memory-gate) | 「检索到 ≠ 注入」的裁决立场；用后 helped / harmful 反馈修正置信度的思路（本包用 EMA 修正回报 G，实现自写） | `engram_feedback` 与注入边界 |
 | [superSizzzz/dsh-pitfalls](https://github.com/superSizzzz/dsh-pitfalls) | 负样本档案例（现象 / 根因 / 解法）的结构；「宁可空手也不给错答案」的检索阈值口径 | 召回阈值与失败经验记录 |
 | [zilliztech/memsearch](https://github.com/zilliztech/memsearch) | memory → skill 自进化路线的方向对照 | 沉淀技能的整体方向 |
 | [EvoMap/evolver-dsh-plugin](https://github.com/EvoMap/evolver-dsh-plugin) | 按证据分级（L1 检查通过 / L2 改动保留 / L3 用户纠正）给策略打分的做法（本包只保留 outcome 与用后反馈两层） | 回报 G 的分级思路 |
 | [babushkai/jitrl-skill](https://github.com/babushkai/jitrl-skill) | 同一 JitRL 算法在 Claude Code 上的实现形态（双索引 / episode 加权 / 动态阈值）与「用上下文注入近似 logit 调整」的说明 | 被动召回与 kernel 对照（kernel 为独立实现） |
 | [Phant0Meow/dsh-meow-memory](https://github.com/Phant0Meow/dsh-meow-memory) | 七层记忆与 lesson 层的分层方式；dream 整理调度思路（本包未实现调度） | 分层与时效治理参考 |
 | [bugtakue/dsh-ronge-adaptive-skill-archive](https://github.com/bugtakue/dsh-ronge-adaptive-skill-archive) | 技能推荐 + 经验权重学习 + 探索配额的方向对照（本包未实现探索配额） | 技能推荐方向 |
-| JitRL：Just-in-Time Reinforcement Learning | `kernel.js` 的数学映射：状态抽象、折扣回报、非参数 critic、Â = Q̂ − V̂（[arXiv:2601.18510](https://arxiv.org/abs/2601.18510)） | `exp_recall` 的排序依据 |
+| JitRL：Just-in-Time Reinforcement Learning | `kernel.js` 的数学映射：状态抽象、折扣回报、非参数 critic、Â = Q̂ − V̂（[arXiv:2601.18510](https://arxiv.org/abs/2601.18510)） | `engram_recall` 的排序依据 |
 | 前身 `dsh-exp-lib-provider`（同作者） | `exp-lib.json` 存储格式、反馈学习率、退休 / 取代语义 | `kernel/store.js` 兼容路径，源码用 `@legacy-provider` 标注 |
 
 表里标「本包未实现」的只是方向对照，不当作能力宣称。

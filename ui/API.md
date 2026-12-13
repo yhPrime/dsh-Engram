@@ -96,7 +96,7 @@
 | GET | `/retrieval-policy` | 读 | 当前检索策略与 A/B 报表摘要 |
 | GET | `/types` | 读 | 主分类列表 |
 | GET | `/skills` | 读 | 固化技能列表 + 目录树 |
-| GET | `/usage` | 读 | `exp_*` 调用流水 |
+| GET | `/usage` | 读 | `engram_*` 调用流水 |
 | GET | `/usage-summary` | 读 | 调用次数与回执字符数汇总 |
 | GET | `/effect` | 读 | 被动召回生效摘要（注入/判定/跳过/被注入经验） |
 | POST | `/recall` | 读 | 跑一次召回 |
@@ -297,7 +297,7 @@
 
 ### GET /objects
 
-对象链只读视图：`<dataDir>/objects.jsonl` 的每一行 = 一件具体工作的实际过程。写入口只有工具 `exp_object`，控制台不做第二套写路径。
+对象链只读视图：`<dataDir>/objects.jsonl` 的每一行 = 一件具体工作的实际过程。写入口只有工具 `engram_object`，控制台不做第二套写路径。
 
 ```json
 {

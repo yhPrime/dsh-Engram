@@ -283,7 +283,7 @@ export function handleCold(ctx) {
 export async function handleObjects(ctx) {
   const { req, res, active, url, method, deps } = ctx
   if (method !== 'GET') return fail(res, 405, 'method-not-allowed', '只用 GET')
-  // 对象链（0.35）：只读视图。写入口仍是 exp_object 工具，控制台不做第二套写路径。
+  // 对象链（0.35）：只读视图。写入口仍是 engram_object 工具，控制台不做第二套写路径。
   const read = readOf(active)
   const dataDir = String(read.dataDir || '').trim()
   if (active.mode !== 'live' || dataDir === '') {

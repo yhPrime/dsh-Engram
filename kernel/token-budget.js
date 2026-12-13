@@ -64,7 +64,7 @@ function slimEvidence(evidence, first) {
     outcome: evidence.outcome,
     G: round(evidence.G),
     similarity: round(evidence.similarity),
-    // 0.39：每条证据带上所属族，模型才知道「这条属于哪族」（exp_recall 描述按此承诺）。
+    // 0.39：每条证据带上所属族，模型才知道「这条属于哪族」（engram_recall 描述按此承诺）。
     ...(typeof evidence.family === 'string' && evidence.family !== '' ? { family: cut(evidence.family, 40) } : {}),
   }
   // 同一候选的第 2 条证据只留可比较的最小字段（谁、结果、分数），细节看首条；
@@ -227,7 +227,7 @@ export function slimRecall(payload, options = {}) {
   return result
 }
 
-/** 任意回执的瘦身（去空字段），用于 exp_record / exp_feedback 的返回。 */
+/** 任意回执的瘦身（去空字段），用于 engram_record / engram_feedback 的返回。 */
 export function slimReceipt(receipt) {
   return compact(receipt)
 }

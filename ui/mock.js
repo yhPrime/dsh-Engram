@@ -388,21 +388,21 @@ export function createMockStore() {
 /** 示例用法日志（新→旧；外壳会 reverse）。 */
 export function createMockUsage() {
   const rows = [
-    { at: minutesAgo(2), tool: 'exp_recall', ok: true, intent: '把 PPT 导出成 PDF', limit: 4, route_score: 0.21, ids: ['ex_mock_01', 'ex_mock_02'] },
+    { at: minutesAgo(2), tool: 'engram_recall', ok: true, intent: '把 PPT 导出成 PDF', limit: 4, route_score: 0.21, ids: ['ex_mock_01', 'ex_mock_02'] },
     // 0.21.0 P2：技能命中三态（first 首给 / reuse 复用短回执 / regive 压缩后重给全文）。
     // skill + bodyHash 进 /usage 白名单，界面「命中」列与展开行靠这三行才看得到。
-    { at: minutesAgo(4), tool: 'exp_recall', ok: true, intent: '把 PPT 导出成 PDF 前先查字体', skill: 'ppt-export-pdf', bodyHash: '9f2c41d7b8a05e63', reused: 'reuse', chars: 286 },
-    { at: minutesAgo(14), tool: 'exp_recall', ok: true, intent: '给研学课做一套 20 页的 PPT', skill: 'ppt-export-pdf', bodyHash: '9f2c41d7b8a05e63', reused: 'regive', chars: 5120 },
-    { at: minutesAgo(26), tool: 'exp_recall', ok: true, intent: '修插件启动报错', skill: 'plugin-async-contract', bodyHash: '3d7be1c9a24f8e50', reused: 'first', chars: 4380 },
-    { at: minutesAgo(9), tool: 'exp_record', ok: true, intent: '给面板加检索框并接入召回', action: '前端提交 query，后端走召回接口', op: 'added' },
-    { at: minutesAgo(21), tool: 'exp_feedback', ok: true, id: 'ex_mock_01', feedback: 'helped' },
-    { at: minutesAgo(35), tool: 'exp_recall', ok: true, intent: '修插件启动报错', limit: 4, route_score: 0.18, ids: ['ex_mock_04'] },
-    { at: minutesAgo(52), tool: 'exp_type', ok: true, op: 'list' },
-    { at: minutesAgo(70), tool: 'exp_recall', ok: false, intent: '给一个不存在的任务找做法', error: 'Engram 记忆图谱没有可见条目。' },
-    { at: minutesAgo(95), tool: 'exp_record', ok: true, intent: '批量改文件名前缀时把顺序改乱了', action: '用通配符一次性重命名全部文件', op: 'added' },
-    { at: minutesAgo(140), tool: 'exp_feedback', ok: true, id: 'ex_mock_03', feedback: 'neutral' },
-    { at: minutesAgo(180), tool: 'exp_recall', ok: true, intent: '导出表格前先冻结表头', limit: 3, route_score: 0.24, ids: ['ex_mock_11'] },
-    { at: minutesAgo(260), tool: 'exp_record', ok: true, intent: '给研学课做一套 20 页的 PPT', action: '先定主题色和版式骨架', op: 'updated' },
+    { at: minutesAgo(4), tool: 'engram_recall', ok: true, intent: '把 PPT 导出成 PDF 前先查字体', skill: 'ppt-export-pdf', bodyHash: '9f2c41d7b8a05e63', reused: 'reuse', chars: 286 },
+    { at: minutesAgo(14), tool: 'engram_recall', ok: true, intent: '给研学课做一套 20 页的 PPT', skill: 'ppt-export-pdf', bodyHash: '9f2c41d7b8a05e63', reused: 'regive', chars: 5120 },
+    { at: minutesAgo(26), tool: 'engram_recall', ok: true, intent: '修插件启动报错', skill: 'plugin-async-contract', bodyHash: '3d7be1c9a24f8e50', reused: 'first', chars: 4380 },
+    { at: minutesAgo(9), tool: 'engram_record', ok: true, intent: '给面板加检索框并接入召回', action: '前端提交 query，后端走召回接口', op: 'added' },
+    { at: minutesAgo(21), tool: 'engram_feedback', ok: true, id: 'ex_mock_01', feedback: 'helped' },
+    { at: minutesAgo(35), tool: 'engram_recall', ok: true, intent: '修插件启动报错', limit: 4, route_score: 0.18, ids: ['ex_mock_04'] },
+    { at: minutesAgo(52), tool: 'engram_type', ok: true, op: 'list' },
+    { at: minutesAgo(70), tool: 'engram_recall', ok: false, intent: '给一个不存在的任务找做法', error: 'Engram 记忆图谱没有可见条目。' },
+    { at: minutesAgo(95), tool: 'engram_record', ok: true, intent: '批量改文件名前缀时把顺序改乱了', action: '用通配符一次性重命名全部文件', op: 'added' },
+    { at: minutesAgo(140), tool: 'engram_feedback', ok: true, id: 'ex_mock_03', feedback: 'neutral' },
+    { at: minutesAgo(180), tool: 'engram_recall', ok: true, intent: '导出表格前先冻结表头', limit: 3, route_score: 0.24, ids: ['ex_mock_11'] },
+    { at: minutesAgo(260), tool: 'engram_record', ok: true, intent: '给研学课做一套 20 页的 PPT', action: '先定主题色和版式骨架', op: 'updated' },
   ]
   return rows.sort((a, b) => String(a.at).localeCompare(String(b.at)))
 }
@@ -596,7 +596,7 @@ function skillLifecycleOf(row) {
   }
 }
 
-/** 示例数据的时效复核：只改内存里的假数据，语义与 live 的 exp_review 一致。 */
+/** 示例数据的时效复核：只改内存里的假数据，语义与 live 的 engram_review 一致。 */
 function reviewMock(store, skills, args = {}) {
   const action = String(args.action || '').trim().toLowerCase()
   if (!['due', 'verify', 'stale', 'retire', 'revive'].includes(action)) {
@@ -788,7 +788,7 @@ export function createMockSource() {
     },
     usageRows(limit) {
       const size = Math.max(1, Math.min(500, Math.trunc(Number(limit) || 100)))
-      return usage.slice(-size).map((row) => ({ ...row, chars: Number(row.chars) || (row.tool === 'exp_recall' ? 1800 : 260) }))
+      return usage.slice(-size).map((row) => ({ ...row, chars: Number(row.chars) || (row.tool === 'engram_recall' ? 1800 : 260) }))
     },
     skills() {
       return skills.map((row) => ({ ...row, ...skillLifecycleOf(row) }))
@@ -866,7 +866,7 @@ export function createMockSource() {
         tagWarning: tagCheck.warning === '' ? undefined : tagCheck.warning,
       }
     },
-    /** 时效复核（0.20 P0）：与 live 的 exp_review 同一套动作，只改内存假数据。 */
+    /** 时效复核（0.20 P0）：与 live 的 engram_review 同一套动作，只改内存假数据。 */
     review(args = {}) {
       return reviewMock(store, skills, args)
     },
