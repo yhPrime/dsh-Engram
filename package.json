@@ -1,6 +1,6 @@
 {
   "name": "dsh-engram",
-  "version": "0.59.0",
+  "version": "0.59.1",
   "description": "Engram（记忆痕迹）：GAM 记忆图谱 + 经验与技能引擎，一个标准 DSH 插件。",
   "type": "module",
   "main": "./index.js",

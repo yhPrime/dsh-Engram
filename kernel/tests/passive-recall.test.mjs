@@ -189,6 +189,40 @@ await check('钩子 on：追加一条普通 UserMessage，并防同轮重复', a
   assert.equal(second[1].skipped, 'repeat')
 })
 
+await check('钩子 on：用本步领取的 payload.messages 检索，不晚一轮', async () => {
+  resetPassiveStateForTests()
+  const handle = makeSession('sess-batch')
+  fakeTurn(handle, 1, '重启了')
+  const hook = createPassiveRecallHook({ config: { ...baseConfig, passiveRecall: 'on' }, dataDirOf: () => dir })
+  await hook.listener({
+    agent: { id: 'sess-batch', session: handle.session },
+    turn: 2,
+    messages: [{ id: 'u-1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '给研学课件补一页过渡页' }] }],
+  }, async () => ({ messages: [] }))
+  const rows = readUsage(dir).filter((row) => row.sessionId === 'sess-batch')
+  assert.equal(rows.length, 1)
+  // 会话里只有上一轮的「重启了」；判定必须用本步领取的新消息。
+  assert.equal(rows[0].query, '给研学课件补一页过渡页')
+  assert.ok(rows[0].ids.length >= 1)
+  assert.equal(rows[0].skipped, null)
+
+  resetPassiveStateForTests()
+  const handle2 = makeSession('sess-batch2')
+  fakeTurn(handle2, 1, '重启了')
+  const hook2 = createPassiveRecallHook({ config: { ...baseConfig, passiveRecall: 'on' }, dataDirOf: () => dir })
+  await hook2.listener({
+    agent: { id: 'sess-batch2', session: handle2.session },
+    turn: 2,
+    messages: [
+      { id: 'ctx', role: 'user', source: { kind: 'runtime-context' }, content: [{ type: 'text', text: '当前时间 2026-12-14' }] },
+      { id: 'u-2', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '给研学课件补一页过渡页' }] },
+    ],
+  }, async () => ({ messages: [] }))
+  const rows2 = readUsage(dir).filter((row) => row.sessionId === 'sess-batch2')
+  // 宿主注入的上下文不能顶掉真人意图。
+  assert.equal(rows2[0].query, '给研学课件补一页过渡页')
+})
+
 await check('钩子 on：同内容换轮次也按指纹去重', async () => {
   resetPassiveStateForTests()
   const handle = makeSession('sess-fingerprint')
