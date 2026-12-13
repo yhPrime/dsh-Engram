@@ -35,6 +35,10 @@
 
 ## 当前发布
 
+- **v0.59.1（记忆卡取当前轮）**
+  - 修「记忆卡晚一轮」：`agent/pre-step` 的 `payload.messages` 是本步从 inbox 领走的批次，回合首个 pre-step 时这些消息还没写进会话事件（要等 step/start 后才落 `user/message`）；旧实现只扫 `session.surface`，于是拿上一轮意图检索，注入的摘要永远是上一轮相关的
+  - 现在优先用本批次的真人文本做检索意图，扫面结果只用于兜底与「上一条消息」查询变体；宿主注入（`runtime-context` 等）与自注入仍被过滤，指纹去重口径不变
+  - 测试：`passive-recall` 14/14，新增「用本步领取的 `payload.messages` 检索，不晚一轮」（含宿主注入不顶掉真人意图）
 - **v0.59.0（开箱即用：GAM 采集 / 巩固 / 记忆注入默认开）**
   - 出厂默认：`gamStore` / `graphRetrieval` / `consolidation` 由关改开（`autoRecord` 0.51 起已默认开）；装完无需配置就会写事件 / 原文页 / 图、每回合巩固封口页、有图时召回走图路径。键仍在，显式存过的值优先。
   - 新增 GAM 记忆卡注入：`pre-step` 从图里按词面相似度取 1–2 条主题 / 原子摘要（默认 ≤400 字符、门槛 0.4、最多 2 条），与经验提醒拼成同一条 `engram-passive-recall` 消息；关键 `passiveRecallMemory`，`off` 即完全不查图。只读图、不调模型、不改 system prompt。
