@@ -4246,6 +4246,17 @@ window.__ModuleLoader__.load({
       const [simple, setSimple] = useState(false)
       const [query, setQuery] = useState('')
       const [kindFilter, setKindFilter] = useState('all')
+      // 节点名默认不显示：大图里文字层既糊又贵；开关在「关系图设置」里，按本机记忆。
+      const [showLabels, setShowLabels] = useState(() => {
+        try { return localStorage.getItem('eng:graphLabels') === '1' } catch { return false }
+      })
+      const showLabelsRef = useRef(showLabels)
+      showLabelsRef.current = showLabels
+      const toggleLabels = () => {
+        const next = !showLabels
+        setShowLabels(next)
+        try { localStorage.setItem('eng:graphLabels', next ? '1' : '0') } catch {}
+      }
 
       // 「加载全部」：临时跳过 1,200 上限；「图例点击」：只看某一类（不覆盖 kindFilter）。
       const [allowAll, setAllowAll] = useState(false)
@@ -5319,6 +5330,8 @@ window.__ModuleLoader__.load({
             }
           }
           const tNodes = performance.now()
+          // 节点名默认关闭；开关打开才走标签布局与 measureText。
+          if (showLabelsRef.current) {
           ctx.font = '11px ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif'
           const candidates = []
           const seenLabels = new Set()
@@ -5379,6 +5392,7 @@ window.__ModuleLoader__.load({
             ctx.fillStyle = palette.dark ? '#f1f5f9' : '#0f172a'
             ctx.fillText(label, x + 7, y + 14)
             ctx.restore()
+          }
           }
           ctx.globalAlpha = 1
           ctx.shadowBlur = 0
@@ -5579,6 +5593,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', onClick: () => { if (fitRef.current) fitRef.current() } }, '适配视图'),
             h('button', { type: 'button', 'data-active': paused ? 'true' : 'false', onClick: () => setPaused((value) => !value) }, paused ? '继续旋转' : '暂停旋转'),
             h('button', { type: 'button', 'data-active': simple ? 'true' : 'false', 'aria-pressed': simple ? 'true' : 'false', onClick: () => setSimple((value) => !value) }, '精简视图'),
+            h('button', { type: 'button', title: '显示节点名（默认关闭，按本机记忆）', 'data-active': showLabels ? 'true' : 'false', 'aria-pressed': showLabels ? 'true' : 'false', onClick: toggleLabels }, '显示节点名'),
             selection === null ? null : h('button', { type: 'button', 'data-active': isolate ? 'true' : 'false', 'aria-pressed': isolate ? 'true' : 'false', onClick: () => setIsolate((value) => !value) }, isolate ? '显示全部' : '只看邻居')),
           h('div', { className: 'eng-graph-drawer-label' }, '图例'),
           graphSummary ? h('div', { className: 'eng-muted' },

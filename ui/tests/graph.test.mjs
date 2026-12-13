@@ -56,6 +56,12 @@ check('选中/悬停标签与开发统计存在', () => {
   assert.ok(client.includes('window.__engGraph'), '没有 __engGraph 统计')
 })
 
+check('节点名默认关闭，开关在关系图设置里', () => {
+  assert.ok(client.includes("localStorage.getItem('eng:graphLabels') === '1'"), '节点名没有默认关闭')
+  assert.ok(client.includes('if (showLabelsRef.current)'), '标签绘制没有受开关控制')
+  assert.ok(client.includes('显示节点名'), '关系图设置里没有节点名开关')
+})
+
 check('节点形状函数只保留默认外观', () => {
   assert.ok(client.includes('function drawGraphShape(ctx, radius, kind'), '形状函数没按类型分轮廓')
   assert.equal(client.includes("theme === 'knowledge'"), false, '还留着 knowledge 形状分支')
