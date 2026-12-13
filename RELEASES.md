@@ -35,6 +35,12 @@
 
 ## 当前发布
 
+- **v0.59.0（开箱即用：GAM 采集 / 巩固 / 记忆注入默认开）**
+  - 出厂默认：`gamStore` / `graphRetrieval` / `consolidation` 由关改开（`autoRecord` 0.51 起已默认开）；装完无需配置就会写事件 / 原文页 / 图、每回合巩固封口页、有图时召回走图路径。键仍在，显式存过的值优先。
+  - 新增 GAM 记忆卡注入：`pre-step` 从图里按词面相似度取 1–2 条主题 / 原子摘要（默认 ≤400 字符、门槛 0.4、最多 2 条），与经验提醒拼成同一条 `engram-passive-recall` 消息；关键 `passiveRecallMemory`，`off` 即完全不查图。只读图、不调模型、不改 system prompt。
+  - 巩固吞吐：每回合最多巩固 `consolidationJobsPerTurn` 页（1–4，默认 2），开机补历史封口页不用另跑脚本；待巩固队列按会话公平轮转，积压的长会话不再把新会话饿在队尾。
+  - 设置页未加新开关：新键走内核缺省，要关可在插件行或设置文件里显式存值。
+  - 测试新增：`passive-memory` 套件 4 例（命中 / 跳过 / 截断 / 记忆与经验同轮）、巩固吞吐与公平轮转 2 例、开箱即用缺省 1 例；全量测试通过。
 - **v0.58.1（GAM 摄入修复：接入进度按会话隔离）**
   - 修「新会话原话不进 L0」：`gam/ingest/state.json` 原先只有一个全局 `lastSourceSeq`（被 2026-12-13 18:40 的长会话写到 30449），而每条会话事件 seq 从 1 重排；`runtime` 的 `seq > lastSeq` 过滤与 `ingest.push` 的 replay 判断都读全局值，之后所有新会话都被当成已摄入
   - 改为 `lastSourceSeqBySession`：快照与 replay 判断都按当前会话取值；旧全局字段只维护、不回读
