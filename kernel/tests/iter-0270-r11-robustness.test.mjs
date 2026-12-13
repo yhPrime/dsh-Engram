@@ -217,8 +217,8 @@ function toolsOf(dir) {
 }
 
 function recordOf(dir) {
-  const tool = toolsOf(dir).find((item) => item.name === 'exp_record')
-  if (tool === undefined) throw new Error('前置失败：找不到 exp_record')
+  const tool = toolsOf(dir).find((item) => item.name === 'engram_record')
+  if (tool === undefined) throw new Error('前置失败：找不到 engram_record')
   return (args, sessionId = 'r11-robustness') => tool.execute(args, { agent: { id: sessionId } })
 }
 

@@ -2,7 +2,7 @@
  * 迭代 R7 · 黑盒（只走工具入口）：单会话技能目录 V2 的 P0 对外行为。
  *
  * 纪律：
- * - 行为断言只走 `exp_recall` / `exp_record` / `exp_consolidate` / `exp_feedback` / `exp_skill_attach`
+ * - 行为断言只走 `engram_recall` / `engram_record` / `engram_consolidate` / `engram_feedback` / `engram_skill_attach`
  *   这些工具入口（`tool.execute(args, exec)`），不 import `kernel/skills.js` 的内部函数。
  * - 只额外 import 宿主设置页用的 `kernel/settings.js`（`readSavedEngineConfig` / `writeEngineConfig`）：
  *   用例 5 要把「运行中切总开关」走成**真实落盘链路**（设置页保存 → 下一次调用重读），
@@ -101,7 +101,7 @@ const readUsageText = (dataDir) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
 }
 
-const readUsageRows = (dataDir, tool = 'exp_recall') => readUsageText(dataDir)
+const readUsageRows = (dataDir, tool = 'engram_recall') => readUsageText(dataDir)
   .split('\n')
   .filter((line) => line.trim() !== '')
   .map((line) => JSON.parse(line))
@@ -116,7 +116,7 @@ function newWorld(config = {}) {
   return {
     dataDir,
     tools,
-    recall: toolOf(tools, 'exp_recall'),
+    recall: toolOf(tools, 'engram_recall'),
     session,
     sessionId,
     exec: { agent: { id: sessionId, session } },
@@ -130,7 +130,7 @@ function newHost() {
   return { session, sessionId, exec: { agent: { id: sessionId, session } } }
 }
 
-/** 用工具入口沉淀一个技能：3 条同族样本 → exp_consolidate → helped × N。 */
+/** 用工具入口沉淀一个技能：3 条同族样本 → engram_consolidate → helped × N。 */
 function seedSkill(tools, options = {}) {
   const {
     intent = INTENT,
@@ -141,9 +141,9 @@ function seedSkill(tools, options = {}) {
     helped = 3,
     tag = 'r7',
   } = options
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   samples.forEach((sample, index) => {
     const out = record.execute({ ...sample, intent, typeName, taskId: `${tag}-seed-${index}` })
     assert.equal(out.action, 'added', `样本 ${index + 1} 必须独立成条（不要互相取代）`)
@@ -216,7 +216,7 @@ await check('1 入口矩阵 × 未养熟技能：trial 首给 → 两条入口�
   assert.deepEqual(forced.skill.confidence, confFirst, '§3.6：复用命中不得改 uses/helped/hurt/lastUsedAt')
 
   const rows = readUsageRows(world.dataDir)
-  assert.equal(rows.length, 4, `本场景应恰有 4 条 exp_recall 命中行，实际 ${rows.length}`)
+  assert.equal(rows.length, 4, `本场景应恰有 4 条 engram_recall 命中行，实际 ${rows.length}`)
   assert.deepEqual(rows.map((row) => row.mode), ['skill-trial', 'skill-reuse', 'skill-reuse', 'skill'], '入口形态要如实记账')
   assert.deepEqual(rows.map((row) => row.reused), ['first', 'reuse', 'reuse', 'regive'])
   assert.deepEqual(rows.map((row) => row.reuseReason), ['first', 'visible', 'visible', 'load'])
@@ -235,7 +235,7 @@ await check('2 intent 处置：四种空白拒绝（失败行恰 4 键）；4019
   const world = newWorld()
   const slug = seedSkill(world.tools, { tag: 'r7-c2' })
   const host = newHost()
-  const MESSAGE = 'exp_recall 需要 intent（或用 skill 直接取某个技能）'
+  const MESSAGE = 'engram_recall 需要 intent（或用 skill 直接取某个技能）'
 
   // ① 空串 / 半角空格 / 制表换行 / 全角空格：一律按「没给 intent」处理，不静默召回。
   for (const intent of ['', '   ', '\t\n  ', '\u3000\u3000']) {
@@ -378,18 +378,18 @@ await check('4 usage 完整性：session 8 位 / bodyHash 16 位 / reused 三值
   const regive = world.recall.execute({ skill: slug, load: true }, host.exec)
   assert.deepEqual(regive.skill.confidence, confFirst, '§3.6：复用命中不得改 uses/helped/hurt/lastUsedAt')
 
-  // 真正记账走 exp_feedback：uses/helped 各 +1，hurt 不变。
-  const feedback = toolOf(world.tools, 'exp_feedback').execute({ id: `skill:${slug}`, result: 'helped' })
+  // 真正记账走 engram_feedback：uses/helped 各 +1，hurt 不变。
+  const feedback = toolOf(world.tools, 'engram_feedback').execute({ id: `skill:${slug}`, result: 'helped' })
   assert.equal(feedback.action, 'skill-feedback')
   appendResult(host)
   const afterFeedback = world.recall.execute({ skill: slug, load: true }, host.exec)
-  assert.equal(afterFeedback.skill.confidence.uses, confFirst.uses + 1, '只有 exp_feedback 能推进 uses')
+  assert.equal(afterFeedback.skill.confidence.uses, confFirst.uses + 1, '只有 engram_feedback 能推进 uses')
   assert.equal(afterFeedback.skill.confidence.helped, confFirst.helped + 1)
   assert.equal(afterFeedback.skill.confidence.hurt, confFirst.hurt)
-  assert.notEqual(afterFeedback.skill.confidence.lastUsedAt, confFirst.lastUsedAt, 'exp_feedback 才更新 lastUsedAt')
+  assert.notEqual(afterFeedback.skill.confidence.lastUsedAt, confFirst.lastUsedAt, 'engram_feedback 才更新 lastUsedAt')
 
   const rows = readUsageRows(world.dataDir)
-  assert.equal(rows.length, 4, `4 次 exp_recall 调用应恰留 4 行，实际 ${rows.length}`)
+  assert.equal(rows.length, 4, `4 次 engram_recall 调用应恰留 4 行，实际 ${rows.length}`)
   assert.deepEqual(rows.map((row) => row.reused), ['first', 'reuse', 'regive', 'regive'])
   assert.deepEqual(rows.map((row) => row.reuseReason), ['first', 'visible', 'load', 'load'])
   const sessionHashes = new Set()
@@ -434,7 +434,7 @@ await check('5 运行中切 skillCatalog（真实 settings.json 落盘）：下�
       },
     })
     const tools = createTools(config)
-    const recall = toolOf(tools, 'exp_recall')
+    const recall = toolOf(tools, 'engram_recall')
     const slug = seedSkill(tools, { tag: 'r7-c5' })
     const host = newHost()
 

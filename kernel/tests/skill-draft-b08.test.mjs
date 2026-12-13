@@ -1,7 +1,7 @@
 /**
  * 技能自动沉淀候选（0.51.0 B-08）：同族连续 3 条成功 → 待固化候选 → 确认 / 丢弃。
  *  - buildAutoSkillDraft 形状：3 条来源、pendingCommit、三节正文、lint 干净；
- *  - exp_record 造 3 条同族 success 自动生成 1 条候选（derivedFrom=3）；
+ *  - engram_record 造 3 条同族 success 自动生成 1 条候选（derivedFrom=3）；
  *  - confirm 后 pendingCommit=false；discard 后目录消失；
  *  - skillAutoDraft=false 不生成；已有技能 derivedFrom 有交集时不重复生成。
  * Run: node tests/skill-draft-b08.test.mjs
@@ -76,12 +76,12 @@ check('buildAutoSkillDraft：不足 3 条 / 有负回报 / 未分族 都返回 n
   ]), null)
 })
 
-check('exp_record 3 条同族 success → 自动生成 1 条待固化候选', () => {
+check('engram_record 3 条同族 success → 自动生成 1 条待固化候选', () => {
   const agent = newAgent()
   const common = { type: '环境 / 部署', family: '装插件环境', outcome: 'success' }
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
-  const third = agent.call('exp_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
+  const third = agent.call('engram_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
   assert.equal(third.autoSkill && third.autoSkill.action, 'created', '第 3 条应触发候选')
   const skills = listSkills(agent.dataDir)
   assert.equal(skills.length, 1)
@@ -92,14 +92,14 @@ check('exp_record 3 条同族 success → 自动生成 1 条待固化候选', ()
 check('候选被跳过时 usage 留痕（reason 可查）', () => {
   // 样本不足是常态：不留痕。
   const sparse = newAgent()
-  sparse.call('exp_record', { type: '环境 / 部署', family: '装插件环境', outcome: 'success', intent: '装插件：一条', action: '动作' })
+  sparse.call('engram_record', { type: '环境 / 部署', family: '装插件环境', outcome: 'success', intent: '装插件：一条', action: '动作' })
   assert.equal(readUsage(sparse.dataDir, 300).filter((row) => row && row.event === 'auto-skill-skipped').length, 0, '不足 3 条不该留痕')
   // 够 3 条但最近 3 条含负回报 → has-negative。
   const other = newAgent()
   const neg = { type: '环境 / 部署', family: '装插件环境' }
-  other.call('exp_record', { ...neg, outcome: 'success', intent: '装插件：甲', action: '甲' })
-  other.call('exp_record', { ...neg, outcome: 'success', intent: '装插件：乙', action: '乙' })
-  other.call('exp_record', { ...neg, outcome: 'failed', intent: '装插件：丙', action: '丙' })
+  other.call('engram_record', { ...neg, outcome: 'success', intent: '装插件：甲', action: '甲' })
+  other.call('engram_record', { ...neg, outcome: 'success', intent: '装插件：乙', action: '乙' })
+  other.call('engram_record', { ...neg, outcome: 'failed', intent: '装插件：丙', action: '丙' })
   const negSkips = readUsage(other.dataDir, 300).filter((row) => row && row.event === 'auto-skill-skipped')
   assert.ok(negSkips.some((row) => row.reason === 'has-negative'), '负回报族要留 has-negative')
 })
@@ -107,9 +107,9 @@ check('候选被跳过时 usage 留痕（reason 可查）', () => {
 check('confirmSkillDraft：确认后 pendingCommit=false，derivedFrom 保留', () => {
   const agent = newAgent()
   const common = { type: '环境 / 部署', family: '装插件环境', outcome: 'success' }
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
   const slug = listSkills(agent.dataDir)[0].id
   const made = confirmSkillDraft(agent.dataDir, slug)
   assert.equal(made.action, 'confirmed')
@@ -121,9 +121,9 @@ check('confirmSkillDraft：确认后 pendingCommit=false，derivedFrom 保留', 
 check('discardSkillDraft：丢弃后技能目录消失，来源经验不受影响', () => {
   const agent = newAgent()
   const common = { type: '环境 / 部署', family: '装插件环境', outcome: 'success' }
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
   const slug = listSkills(agent.dataDir)[0].id
   const made = discardSkillDraft(agent.dataDir, slug)
   assert.equal(made.action, 'discarded')
@@ -133,21 +133,21 @@ check('discardSkillDraft：丢弃后技能目录消失，来源经验不受影�
 check('skillAutoDraft=false 不生成候选', () => {
   const agent = newAgent({ skillAutoDraft: false })
   const common = { type: '环境 / 部署', family: '装插件环境', outcome: 'success' }
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
   assert.equal(listSkills(agent.dataDir).length, 0)
 })
 
 check('已有技能 derivedFrom 有交集时不重复生成', () => {
   const agent = newAgent()
   const common = { type: '环境 / 部署', family: '装插件环境', outcome: 'success' }
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
   const slug = listSkills(agent.dataDir)[0].id
   confirmSkillDraft(agent.dataDir, slug)
-  agent.call('exp_record', { ...common, intent: '装插件：先备份再记录日志', action: '先备份再记录日志' })
+  agent.call('engram_record', { ...common, intent: '装插件：先备份再记录日志', action: '先备份再记录日志' })
   assert.equal(listSkills(agent.dataDir).length, 1, '不应再生成第二条候选')
 })
 
@@ -157,9 +157,9 @@ check('skillAutoCandidate 默认关：不生成候选', () => {
   const tools = buildTools((definition) => definition, { dataDir })
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   const common = { type: '环境 / 部署', family: '装插件环境', outcome: 'success' }
-  call('exp_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
-  call('exp_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
-  call('exp_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
+  call('engram_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
+  call('engram_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
+  call('engram_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
   assert.equal(listSkills(dataDir).length, 0, '默认配置不应自动产候选')
 })
 

@@ -5,9 +5,9 @@
  *   1) 临时库造 60 个有经验的动作族 + 3 个「已登记但还没有记录」的空族，模拟族多到列不全；
  *      其中若干族登记了方向标签（含 改课件→插页排版，用来验证「族名 + 方向」双信号）。
  *   2) 模型模拟「不知道族名」：
- *      a. exp_family list query='给 PPT 插页' / '跑测试' / 'git push' 搜族，期望拿到最像的 top-5；
- *      b. 直接 exp_recall({intent:'给研学课 PPT 插页过渡页'})，期望回执 routes[] 给出命中族；
- *      c. 用 routes[0].family 再 exp_recall({family}) 取经验，期望能取到且候选带该族（和方向）。
+ *      a. engram_family list query='给 PPT 插页' / '跑测试' / 'git push' 搜族，期望拿到最像的 top-5；
+ *      b. 直接 engram_recall({intent:'给研学课 PPT 插页过渡页'})，期望回执 routes[] 给出命中族；
+ *      c. 用 routes[0].family 再 engram_recall({family}) 取经验，期望能取到且候选带该族（和方向）。
  *   3) 提示段本身不依赖「列全族」：不含「所有族 / 完整列表」这类要求，含「不知族名先 list query」。
  *   4) 搜不到：完全无关的 query 返回空或极少，不抛错、不硬凑假族。
  *
@@ -154,7 +154,7 @@ const recordProblems = []
 const idByFamily = new Map()
 const record = (family, intent, action) => {
   try {
-    const receipt = call('exp_record', { intent, action, outcome: 'success', family, typeName: '开发' })
+    const receipt = call('engram_record', { intent, action, outcome: 'success', family, typeName: '开发' })
     if (receipt.skipped === true) {
       recordProblems.push(`族「${family}」被拒记：${JSON.stringify(receipt)}`)
       return null
@@ -181,19 +181,19 @@ check('步骤1-a 60 个动作族各记一条经验（族多到列不全的库）
   assert.ok(String(pptAnchor && pptAnchor.id || '').startsWith('ex_'), '改课件锚点经验没有 id')
 })
 
-// 真实库里「已登记但还没记录」的空族是合法状态（exp_family create 路径），它们同样会被 list 看到。
+// 真实库里「已登记但还没记录」的空族是合法状态（engram_family create 路径），它们同样会被 list 看到。
 const EMPTY_FAMILIES = ['迁移旧库', '压缩日志', '扫描依赖']
 const emptyProblems = []
 for (const family of EMPTY_FAMILIES) {
   try {
-    const receipt = call('exp_family', { action: 'create', family })
+    const receipt = call('engram_family', { action: 'create', family })
     if (receipt.family !== family) emptyProblems.push(`空族「${family}」回执不对：${JSON.stringify(receipt)}`)
   } catch (error) {
     emptyProblems.push(`空族「${family}」创建抛错：${error && error.message ? error.message : error}`)
   }
 }
 
-check('步骤1-b 登记 3 个空族（exp_family create；真实库也可能有 0 条族）', () => {
+check('步骤1-b 登记 3 个空族（engram_family create；真实库也可能有 0 条族）', () => {
   assert.equal(emptyProblems.length, 0, emptyProblems.join('；'))
 })
 
@@ -215,7 +215,7 @@ for (const [family, direction] of DIRECTION_SEEDS) {
     continue
   }
   try {
-    const receipt = call('exp_type', {
+    const receipt = call('engram_type', {
       action: 'label',
       id: anchorId,
       labels: [direction],
@@ -237,7 +237,7 @@ check('步骤1-c 给 7 个族登记方向标签（含 改课件→插页排版�
 
 let fullList = null
 check('步骤1-d 全量 list 能看到 60+ 个族（含 3 个空族）', () => {
-  fullList = call('exp_family', { action: 'list' })
+  fullList = call('engram_family', { action: 'list' })
   assert.ok(Array.isArray(fullList.families), `list 没返回 families：${JSON.stringify(fullList)}`)
   const names = new Set(fullList.families.map((item) => item.family))
   for (const family of [PPT_FAMILY, '写断言', '跑校验', '改代码', '改文档', 'git 推送', '定位问题']) {
@@ -254,7 +254,7 @@ const knownFamilies = new Set((fullList && Array.isArray(fullList.families) ? fu
   .map((item) => item.family))
 
 /* -------------------------------------------------------------------------- */
-/* 步骤 2a：不知道族名 → exp_family list query=<任务描述> 搜族                   */
+/* 步骤 2a：不知道族名 → engram_family list query=<任务描述> 搜族                   */
 /* -------------------------------------------------------------------------- */
 
 const SEARCH_CASES = [
@@ -266,7 +266,7 @@ const searchResults = new Map()
 const searchProblems = []
 for (const item of SEARCH_CASES) {
   try {
-    const receipt = call('exp_family', { action: 'list', query: item.query })
+    const receipt = call('engram_family', { action: 'list', query: item.query })
     searchResults.set(item.query, receipt)
     if (!Array.isArray(receipt.families)) {
       searchProblems.push(`query=${item.query} 没返回 families：${JSON.stringify(receipt)}`)
@@ -322,9 +322,9 @@ check('步骤2a-3 搜族回执带 total（全库族数），用于说明「还�
 /* -------------------------------------------------------------------------- */
 
 const RECALL_INTENT = '给研学课 PPT 插页过渡页'
-const recall = call('exp_recall', { intent: RECALL_INTENT })
+const recall = call('engram_recall', { intent: RECALL_INTENT })
 
-check('步骤2b-1 exp_recall({intent}) 回执顶层 routes[] 给出命中族（≤3）', () => {
+check('步骤2b-1 engram_recall({intent}) 回执顶层 routes[] 给出命中族（≤3）', () => {
   assert.ok(Array.isArray(recall.routes), `回执没有 routes[]：${JSON.stringify(recall)}`)
   assert.ok(recall.routes.length > 0, `routes[] 是空的：${JSON.stringify(recall)}`)
   assert.ok(recall.routes.length <= 3, `routes[] 超过 3 条：${JSON.stringify(recall.routes)}`)
@@ -343,9 +343,9 @@ check('步骤2b-2 routes 里能看到和「PPT 插页」最相关的族（改课
 })
 
 check('步骤2b-3 工具描述怎么说就怎么给：承诺 evidence[].family 时默认回执要能读到', () => {
-  // 0.39 的 exp_recall 描述写了「candidates[].evidence[].family 是每条所属族」。
+  // 0.39 的 engram_recall 描述写了「candidates[].evidence[].family 是每条所属族」。
   // 模型是按描述读回执的：要么默认回执带这个字段，要么描述别承诺它（只承诺 routes）。
-  const description = String(toolByName.get('exp_recall').description || '')
+  const description = String(toolByName.get('engram_recall').description || '')
   if (!/candidates\[\]\.evidence\[\]\.family/u.test(description)) return
   assert.ok(Array.isArray(recall.candidates) && recall.candidates.length > 0, '回执没有候选，无法读证据族')
   const evidenceRows = recall.candidates.flatMap((candidate) => (Array.isArray(candidate.evidence) ? candidate.evidence : []))
@@ -358,11 +358,11 @@ check('步骤2b-3 工具描述怎么说就怎么给：承诺 evidence[].family �
 /* 步骤 2c：用 routes[0].family 回头取该族经验                                  */
 /* -------------------------------------------------------------------------- */
 
-check('步骤2c-1 用 routes[0].family 调 exp_recall({family}) 能取到经验', () => {
+check('步骤2c-1 用 routes[0].family 调 engram_recall({family}) 能取到经验', () => {
   const routeFamily = Array.isArray(recall.routes) && recall.routes[0] ? recall.routes[0].family : ''
   assert.ok(typeof routeFamily === 'string' && routeFamily !== '',
     'routes[0].family 缺失，无法按 routes 给的族名取经验')
-  const reply = call('exp_recall', { family: routeFamily })
+  const reply = call('engram_recall', { family: routeFamily })
   assert.equal(reply.mode, 'family', `mode 不对：${JSON.stringify(reply.mode)}`)
   assert.equal(reply.family, routeFamily, `family 回执不对：${JSON.stringify(reply.family)}`)
   assert.ok(Number(reply.count) > 0, `族「${routeFamily}」里没有可见经验：${JSON.stringify(reply)}`)
@@ -373,7 +373,7 @@ check('步骤2c-1 用 routes[0].family 调 exp_recall({family}) 能取到经验'
 })
 
 check('步骤2c-2 按已知族名兜底取经验：候选带该族与方向（对象=描述+族+方向）', () => {
-  const reply = call('exp_recall', { family: PPT_FAMILY })
+  const reply = call('engram_recall', { family: PPT_FAMILY })
   assert.equal(reply.mode, 'family', `mode 不对：${JSON.stringify(reply.mode)}`)
   assert.equal(reply.family, PPT_FAMILY, `family 回执不对：${JSON.stringify(reply.family)}`)
   assert.equal(reply.count, 2, `族内条数不对：${JSON.stringify(reply.count)}`)
@@ -395,7 +395,7 @@ check('步骤3-a 瘦身提示段含「不知族名先 list query」的搜族指�
   assert.ok(hint.length > 0, '提示段是空的')
   assert.match(hint, /不知族名先[^。\n]*list query/u, `提示段没教「不知族名先 list query」：${hint}`)
   assert.match(hint, /族=可复用动作/u, `提示段没写「族=可复用动作」：${hint}`)
-  assert.match(hint, /exp_recall\(intent=/u, `提示段没教 exp_recall(intent=...)：${hint}`)
+  assert.match(hint, /engram_recall\(intent=/u, `提示段没教 engram_recall(intent=...)：${hint}`)
 })
 
 check('步骤3-b 提示段不要求「列全族」（不含 所有族/完整列表/列出全部）', () => {
@@ -404,16 +404,16 @@ check('步骤3-b 提示段不要求「列全族」（不含 所有族/完整列�
   assert.ok(hint.length <= 360, `提示段超出 360 字软上限：${hint.length} 字`)
 })
 
-check('步骤3-c 工具描述同样「只搜不列全」：exp_family/exp_recall 都指向 query 搜族', () => {
-  const familyDesc = String(toolByName.get('exp_family').description || '')
-  const recallDesc = String(toolByName.get('exp_recall').description || '')
-  assert.match(familyDesc, /query/u, `exp_family 描述没提 query 搜族：${familyDesc}`)
-  assert.match(familyDesc, /top 5/u, `exp_family 描述没写返回 top 5：${familyDesc}`)
-  assert.doesNotMatch(familyDesc, /所有族|完整列表|列出全部|列全族/u, `exp_family 描述在要求列全族：${familyDesc}`)
-  assert.match(recallDesc, /不知[道]?族名先[^。]*exp_family list query/u,
-    `exp_recall 描述没教「不知族名先 exp_family list query」：${recallDesc}`)
-  assert.match(recallDesc, /routes\[\]\.family/u, `exp_recall 描述没写结果怎么读（routes[].family）：${recallDesc}`)
-  assert.doesNotMatch(recallDesc, /所有族|完整列表|列出全部|列全族/u, `exp_recall 描述在要求列全族：${recallDesc}`)
+check('步骤3-c 工具描述同样「只搜不列全」：engram_family/engram_recall 都指向 query 搜族', () => {
+  const familyDesc = String(toolByName.get('engram_family').description || '')
+  const recallDesc = String(toolByName.get('engram_recall').description || '')
+  assert.match(familyDesc, /query/u, `engram_family 描述没提 query 搜族：${familyDesc}`)
+  assert.match(familyDesc, /top 5/u, `engram_family 描述没写返回 top 5：${familyDesc}`)
+  assert.doesNotMatch(familyDesc, /所有族|完整列表|列出全部|列全族/u, `engram_family 描述在要求列全族：${familyDesc}`)
+  assert.match(recallDesc, /不知[道]?族名先[^。]*engram_family list query/u,
+    `engram_recall 描述没教「不知族名先 engram_family list query」：${recallDesc}`)
+  assert.match(recallDesc, /routes\[\]\.family/u, `engram_recall 描述没写结果怎么读（routes[].family）：${recallDesc}`)
+  assert.doesNotMatch(recallDesc, /所有族|完整列表|列出全部|列全族/u, `engram_recall 描述在要求列全族：${recallDesc}`)
 })
 
 /* -------------------------------------------------------------------------- */
@@ -421,7 +421,7 @@ check('步骤3-c 工具描述同样「只搜不列全」：exp_family/exp_recall
 /* -------------------------------------------------------------------------- */
 
 check('步骤4-a 完全无关的 query 返回空或极少，且不抛错', () => {
-  const receipt = call('exp_family', { action: 'list', query: '火星殖民咖啡机' })
+  const receipt = call('engram_family', { action: 'list', query: '火星殖民咖啡机' })
   assert.ok(Array.isArray(receipt.families), `回执没有 families：${JSON.stringify(receipt)}`)
   assert.ok(receipt.families.length <= 2,
     `无关 query 返回了 ${receipt.families.length} 条：${JSON.stringify(receipt.families.map((entry) => entry.family))}`)
@@ -432,9 +432,9 @@ check('步骤4-a 完全无关的 query 返回空或极少，且不抛错', () =>
 })
 
 check('步骤4-b 纯英文垃圾词 / 纯停用词 query 返回空，不硬凑', () => {
-  const garbage = call('exp_family', { action: 'list', query: 'zzzqqqxxx' })
+  const garbage = call('engram_family', { action: 'list', query: 'zzzqqqxxx' })
   assert.deepEqual(garbage.families, [], `垃圾词 query 硬凑了族：${JSON.stringify(garbage.families)}`)
-  const stopwords = call('exp_family', { action: 'list', query: '给 的 了' })
+  const stopwords = call('engram_family', { action: 'list', query: '给 的 了' })
   assert.deepEqual(stopwords.families, [], `纯停用词 query 硬凑了族：${JSON.stringify(stopwords.families)}`)
 })
 

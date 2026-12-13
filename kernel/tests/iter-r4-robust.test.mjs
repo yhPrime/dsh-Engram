@@ -261,9 +261,9 @@ await check('1 dataDir 只读：读/列/目录照常，写与带锁工具入口�
     assert.equal(listSkills(dataDir).length, 1, '写失败不得改动已有技能')
 
     // 带文件锁的工具入口：锁目录建不出来时同样是受控错误，且失败后不留锁目录。
-    const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+    const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
     const recallError = catchErrorOf(() => recall.execute({ skill: made.slug }, hostExec('r4-readonly-s', hostSession(10, [10]))))
-    assert.ok(recallError instanceof Error, '只读库下 exp_recall 必须抛受控错误，不能静默不记账')
+    assert.ok(recallError instanceof Error, '只读库下 engram_recall 必须抛受控错误，不能静默不记账')
     assert.ok(WRITE_DENIED_CODES.has(String(recallError.code)), `工具入口错误码应可识别，实际 ${recallError.code}`)
     assert.equal(fs.existsSync(path.join(dataDir, 'exp-lib.json.lock')), false, '失败不得残留 exp-lib.json.lock')
     const locksDir = path.join(dataDir, '.locks')
@@ -274,7 +274,7 @@ await check('1 dataDir 只读：读/列/目录照常，写与带锁工具入口�
         '失败不得残留技能锁文件',
       )
     }
-    console.log(`       实测：createSkill=${writeError.code} / exp_recall=${recallError.code}，只读下目录仍发 ${catalogs.length} 条`)
+    console.log(`       实测：createSkill=${writeError.code} / engram_recall=${recallError.code}，只读下目录仍发 ${catalogs.length} 条`)
   } finally {
     // 无论断言如何都要恢复权限，避免把自己锁在临时目录外面。
     setDirWritable(dataDir)
@@ -355,7 +355,7 @@ await check('3 SKILL.md 形态（纯空白 / CRLF frontmatter / UTF-16LE）：�
   assert.equal(onlyFront.body, '', '只有 frontmatter 时正文是空串')
   assert.equal(onlyFront.name, '只有头')
   assert.equal(onlyFront.description, '只有描述')
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const sessionB = hostSession(20, [20])
   const firstB = noThrow('只有 frontmatter 首给', () => recall.execute({ skill: made.slug }, hostExec('r4-shape-b', sessionB)))
   assert.equal(firstB.mode, 'skill')
@@ -415,7 +415,7 @@ await check('4 命中之间 SKILL.md 被删：工具 no-such-skill、条目保�
   fs.unlinkSync(skillFile)
 
   // 4a 工具入口：明确报 no-such-skill，不静默退回普通召回（免得模型拿到不相干的经验却以为技能还在）。
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const missing = noThrow('SKILL.md 被删后按技能取', () => recall.execute({ skill: made.slug }, hostExec('r4-deleted-s', hostSession(20, [10]))))
   assert.deepEqual(missing, { error: 'no-such-skill', tried: made.slug })
 
@@ -481,7 +481,7 @@ await check('5 1MB 病态正文与 0 字节：锚点只取前 3、耗时/条目/
   assert.ok(JSON.stringify(longPathReceipt).length <= 400, `超长 skillFile 下回执仍 ≤400，实际 ${JSON.stringify(longPathReceipt).length}`)
   assert.ok(longPathReceipt.reused.skillFile.length <= 80, '超长 skillFile 只留尾部 80 字')
   assert.ok(longPathReceipt.reused.skillFile.endsWith('SKILL.md'), '保留的尾部要能看出是 SKILL.md')
-  const megaRecall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const megaRecall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const megaStarted = Date.now()
   const megaOut = noThrow('1MB 单行正文工具入口', () => megaRecall.execute({ skill: 'r4-mega-line' }, hostExec('r4-mega-line-tool', hostSession(10, [10]))))
   const megaMs = Date.now() - megaStarted
@@ -570,7 +570,7 @@ await check('6 分片损坏（部分桶不可读）：全量/坏簇报可读错�
   assert.match(String(readError.message), /第 1 行/u, '错误消息要带行号')
 
   const exec = hostExec('r4-shard-s', hostSession(5, [5]))
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
 
   // 6b 部分坏：健康簇按 manifest 下推只读自己的分片 → 仍能召回（一桶坏不能把整库召回打死）。
   const healthy = noThrow('健康簇召回', () => recall.execute({ intent: '给研学课做 PPT 的一页', cluster: 'PPT / 课件' }, exec))

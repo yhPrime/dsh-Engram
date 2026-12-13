@@ -1,25 +1,25 @@
 /**
- * 迭代 0.21.3 · 第 8 轮 · 黑盒（只走 exp_record / exp_recall / exp_type 工具入口）
+ * 迭代 0.21.3 · 第 8 轮 · 黑盒（只走 engram_record / engram_recall / engram_type 工具入口）
  *
  * 验的是 0.21.3「主分类口径 + R1~R5 修复」在**用户可见语义**上的自洽：
  * 计划书-标签分类与召回治理 v1.2 §0.1（D1~D4 定稿）、§14（九项定案）、§21、§22、§23、§24。
  *
  * 本轮角度（任务书要求 ①~⑦ 覆盖，可增不可减；⑧ 是 ⑦ 在 usage 日志层的新角度）：
  * ① 自动记录不该改手动条：先手动记（未分类）→ 自动记录同 intent+action →
- *    added、行数 +1、手动条原样；并换到**统计/召回层**复核（exp_type list 计数、
- *    exp_recall 的 recent 里两条都在），证明归族没有把这行吞掉。
+ *    added、行数 +1、手动条原样；并换到**统计/召回层**复核（engram_type list 计数、
+ *    engram_recall 的 recent 里两条都在），证明归族没有把这行吞掉。
  * ② 纠正闭环再验：未分类 → 补 typeName → updated、id 不变、hits=2、库里 1 条；
  *    追加「错类型改对」分支（办公 → 测试迭代）并核对类型统计：旧类型计数归零、新类型计数 1。
  * ③ 回执自洽：旧条已归属、这次不给类型 → typeName 与库里一致、**无**「本条未分类」提示；
  *    快路径与删 manifest 后的慢路径各验一次（同一口径）。
- * ④ typeCreated：`exp_type create` 预建的类型（再用它记录）必须报 undefined（且回执无该键）；
+ * ④ typeCreated：`engram_type create` 预建的类型（再用它记录）必须报 undefined（且回执无该键）；
  *    同库新类型快路径 true、删 manifest 后新类型慢路径 true；已存在类型复用 undefined。
  * ⑤ 控制字符-only intent：0.23.1 起写侧判可见性直接拒收（不带类型/带类型都不落库）；
- *    按原意图 `exp_recall` 召回不到，`exp_type list` 的计数不受它影响（§24 的「落 1 行」局限已修）。
+ *    按原意图 `engram_recall` 召回不到，`engram_type list` 的计数不受它影响（§24 的「落 1 行」局限已修）。
  * ⑥ 500 码点 emoji intent 记两次（同做法）→ 合并 1 条、hits=2、库里 intent 原样不丢；
  *    并把同一口径扩到 action 的 2000 码点边界：恰好 2000 原样、2001 截到 2000 且不劈代理项，
  *    截断前后同做法键同源（再记一次仍合并）。
- * ⑦ usage 行：record/recall/exp_type 逐行 JSON.parse、字段类型正确、ids 与回执一致、
+ * ⑦ usage 行：record/recall/engram_type 逐行 JSON.parse、字段类型正确、ids 与回执一致、
  *    无坏行被静默跳过，且日志文本按约定有界（≤120）。
  * ⑧（新角度）超长 emoji intent 的 usage 行：截断后不得留下孤立代理码元（半个 emoji）。
  *
@@ -99,7 +99,7 @@ console.log('')
 await check('① 自动记录不改手动条：手动未分类 + 自动同 intent+action → added、行数 +1、手动条原样（统计/召回层复核）', () => {
   const dir = newDir('auto-never-touch-manual')
   const tools = toolsIn(dir)
-  const record = toolIn(tools, 'exp_record')
+  const record = toolIn(tools, 'engram_record')
   const seedIntent = 'R8 路由核对：把归档的经验柜对齐'
   for (const index of [1, 2, 3]) {
     const seed = record.execute({ intent: seedIntent, action: '只走工具入口核对归档', outcome: 'success', typeName: '内容', taskId: `r8-seed-${index}` })
@@ -156,15 +156,15 @@ await check('① 自动记录不改手动条：手动未分类 + 自动同 inten
   assert.equal(autoAfter.origin, 'auto', `自动条来源应是 auto，实际 ${autoAfter.origin}`)
 
   // 统计层复核：归族没有把手动条从计数里吞掉（内容 3 种子 + 1 自动 = 4，未分类 1）。
-  const listed = toolIn(tools, 'exp_type').execute({ action: 'list' })
+  const listed = toolIn(tools, 'engram_type').execute({ action: 'list' })
   assert.equal(listed.typeCount, 1, `除未分类外应只有 1 个业务类型，实际 ${listed.typeCount}`)
   for (const [name, expected] of [['内容', 4], ['未分类', 1]]) {
     const entry = typeEntryOf(listed, name)
-    assert.ok(entry !== undefined, `exp_type list 应含「${name}」：${JSON.stringify(listed.types)}`)
+    assert.ok(entry !== undefined, `engram_type list 应含「${name}」：${JSON.stringify(listed.types)}`)
     assert.equal(entry.count, expected, `「${name}」计数应为 ${expected}，实际 ${entry.count}`)
   }
   // 召回层复核：两条都还看得见（手动条只在 recent 里，自动条可进候选）。
-  const recalled = toolIn(tools, 'exp_recall').execute({ intent: seedIntent, all: true })
+  const recalled = toolIn(tools, 'engram_recall').execute({ intent: seedIntent, all: true })
   const recentIds = (Array.isArray(recalled.recent) ? recalled.recent : []).map((item) => item && item.id)
   assert.ok(recentIds.includes(manual.id), `手动条应仍在 recent 里可见：recent=${JSON.stringify(recentIds)}`)
   assert.ok(recentIds.includes(auto.id), `自动条应仍在 recent 里可见：recent=${JSON.stringify(recentIds)}`)
@@ -176,7 +176,7 @@ await check('① 自动记录不改手动条：手动未分类 + 自动同 inten
 await check('② 纠正闭环再验：未分类 → 补 typeName（updated/id 不变/hits=2/1 条）+ 错类型改对后统计跟搬', () => {
   const dir = newDir('correction-loop')
   const tools = toolsIn(dir)
-  const record = toolIn(tools, 'exp_record')
+  const record = toolIn(tools, 'engram_record')
   const intent = 'R8 闭环再验：把一条未分类的归档经验补到验收·判据'
   const action = '先不给类型记录，再照回执补「验收·判据」重记同一做法'
 
@@ -220,7 +220,7 @@ await check('② 纠正闭环再验：未分类 → 补 typeName（updated/id �
   assert.equal(rowsAfter.find((row) => row.id === wrong.id).hits, 2, `改类型那条落盘 hits 应为 2：${rowsAfter.find((row) => row.id === wrong.id).hits}`)
   assert.equal(typeNamesOf(dir).filter((name) => name === '验收·判据').length, 1, `「验收·判据」类型只该建一个：${typeNamesOf(dir).join('、')}`)
 
-  const listed = toolIn(tools, 'exp_type').execute({ action: 'list' })
+  const listed = toolIn(tools, 'engram_type').execute({ action: 'list' })
   // 3 = 验收·判据 + 测试迭代 + 改挂后空置的「办公」（类型本身还在，只是计数归零）。
   assert.equal(listed.typeCount, 3, `非系统类型应有 3 个（验收·判据 / 测试迭代 / 空置的办公），实际 ${listed.typeCount}`)
   assert.equal(typeEntryOf(listed, '验收·判据').count, 1, `「验收·判据」计数应为 1，实际 ${typeEntryOf(listed, '验收·判据').count}`)
@@ -229,7 +229,7 @@ await check('② 纠正闭环再验：未分类 → 补 typeName（updated/id �
   assert.equal(typeEntryOf(listed, '未分类').count, 0, `「未分类」计数应为 0，实际 ${typeEntryOf(listed, '未分类').count}`)
 
   // usage 层证据：两次纠正都按 updated 记账，类型跟着实际落库走。
-  const recordRows = rawUsageLines(dir).map((line) => JSON.parse(line)).filter((row) => row.tool === 'exp_record')
+  const recordRows = rawUsageLines(dir).map((line) => JSON.parse(line)).filter((row) => row.tool === 'engram_record')
   assert.deepEqual(recordRows.map((row) => row.op), ['added', 'updated', 'added', 'updated'], `四次记录应是 added/updated/added/updated，实际 ${JSON.stringify(recordRows.map((row) => row.op))}`)
   assert.deepEqual(recordRows.map((row) => row.typeName), ['未分类', '验收·判据', '办公', '测试迭代'], `usage 类型应跟实际落库走：${JSON.stringify(recordRows.map((row) => row.typeName))}`)
 })
@@ -240,7 +240,7 @@ await check('② 纠正闭环再验：未分类 → 补 typeName（updated/id �
 await check('③ 回执自洽：旧条已归属、这次不给类型 → typeName 与库里一致 + 无「本条未分类」（快/慢路径各一次）', () => {
   const dir = newDir('inherited-receipt')
   const tools = toolsIn(dir)
-  const record = toolIn(tools, 'exp_record')
+  const record = toolIn(tools, 'engram_record')
 
   const checkInherited = (label, intent, action, typeName, first) => {
     const second = record.execute({ intent, action, outcome: 'success' })
@@ -283,22 +283,22 @@ await check('③ 回执自洽：旧条已归属、这次不给类型 → typeNam
   assert.equal(rows.filter((row) => row.typeName === '未分类').length, 0, `不该有未分类行：${rowDetail(rows)}`)
 })
 
-// ④ 类型新建回执：`exp_type create` 预建的类型（记录用它）必须报 undefined；同一库的快路径新类型、
+// ④ 类型新建回执：`engram_type create` 预建的类型（记录用它）必须报 undefined；同一库的快路径新类型、
 // 删 manifest 后的慢路径新类型都必须报 true；已存在类型复用 undefined。快/慢两条入口口径一致。
 await check('④ typeCreated：预建类型 undefined、快路径新类型 true、慢路径新类型 true、已存在类型 undefined', () => {
   const dir = newDir('type-created')
   const tools = toolsIn(dir)
-  const record = toolIn(tools, 'exp_record')
-  const typeTool = toolIn(tools, 'exp_type')
+  const record = toolIn(tools, 'engram_record')
+  const typeTool = toolIn(tools, 'engram_type')
 
-  // 前置：用 exp_type 显式建一个空类型，再拿它记录——这次不该报「新建」。
+  // 前置：用 engram_type 显式建一个空类型，再拿它记录——这次不该报「新建」。
   const created = typeTool.execute({ action: 'create', name: '证据归档' })
-  assert.equal(created.action, 'create', `exp_type create 应成功，实际 ${created.action}`)
-  assert.equal(created.created, '证据归档', `exp_type create 应报出类型名，实际 ${created.created}`)
-  const pre = record.execute({ intent: 'R8 类型新建：用预建类型记录', action: '复用 exp_type 建好的类型', outcome: 'success', typeName: '证据归档' })
+  assert.equal(created.action, 'create', `engram_type create 应成功，实际 ${created.action}`)
+  assert.equal(created.created, '证据归档', `engram_type create 应报出类型名，实际 ${created.created}`)
+  const pre = record.execute({ intent: 'R8 类型新建：用预建类型记录', action: '复用 engram_type 建好的类型', outcome: 'success', typeName: '证据归档' })
   assert.equal(pre.action, 'added', `用预建类型记录应新增，实际 ${pre.action}`)
   assert.equal(pre.typeName, '证据归档', `应落「证据归档」，实际 ${pre.typeName}`)
-  assert.equal(pre.typeCreated, undefined, `类型已由 exp_type 建好，不该报 typeCreated，实际 ${pre.typeCreated}`)
+  assert.equal(pre.typeCreated, undefined, `类型已由 engram_type 建好，不该报 typeCreated，实际 ${pre.typeCreated}`)
   assert.ok(!('typeCreated' in JSON.parse(JSON.stringify(pre))), `预建类型回执里不该有 typeCreated 键：${JSON.stringify(pre)}`)
 
   // 快路径：manifest 已在，新建另一个类型必须报 true（R3 缺陷 2 回归点）。
@@ -324,24 +324,24 @@ await check('④ typeCreated：预建类型 undefined、快路径新类型 true�
 
   const rows = rowsOf(dir)
   assert.equal(rows.length, 4, `应共 4 条经验，实际 ${rows.length} 条：${rowDetail(rows)}`)
-  const listed = toolIn(tools, 'exp_type').execute({ action: 'list' })
+  const listed = toolIn(tools, 'engram_type').execute({ action: 'list' })
   assert.equal(listed.typeCount, 3, `业务类型应有 3 个（证据归档 / 检索调优 / 语料治理），实际 ${listed.typeCount}`)
   for (const [name, expected] of [['证据归档', 1], ['检索调优', 2], ['语料治理', 1]]) {
     const entry = typeEntryOf(listed, name)
-    assert.ok(entry !== undefined, `exp_type list 应含「${name}」：${JSON.stringify(listed.types)}`)
+    assert.ok(entry !== undefined, `engram_type list 应含「${name}」：${JSON.stringify(listed.types)}`)
     assert.equal(entry.count, expected, `「${name}」计数应为 ${expected}，实际 ${entry.count}`)
   }
   assert.equal(typeNamesOf(dir).filter((name) => name === '检索调优').length, 1, `「检索调优」类型只该建一个：${typeNamesOf(dir).join('、')}`)
 })
 
 // ⑤ 控制字符-only intent：0.23.1 起写侧判可见性直接拒收（§24 的「落 1 行」已知局限已修，见计划书 §26）。
-// 本用例验用户可见语义：不带类型/带类型都被拒收、库内 0 行；按原意图召回不到；exp_type 统计不受影响。
-await check('⑤ 控制字符-only intent：不带类型/带类型都被写侧拒收、按原意图召回不到、exp_type 统计不受影响', () => {
+// 本用例验用户可见语义：不带类型/带类型都被拒收、库内 0 行；按原意图召回不到；engram_type 统计不受影响。
+await check('⑤ 控制字符-only intent：不带类型/带类型都被写侧拒收、按原意图召回不到、engram_type 统计不受影响', () => {
   const dir = newDir('control-only-intent')
   const tools = toolsIn(dir)
-  const record = toolIn(tools, 'exp_record')
-  const recall = toolIn(tools, 'exp_recall')
-  const typeTool = toolIn(tools, 'exp_type')
+  const record = toolIn(tools, 'engram_record')
+  const recall = toolIn(tools, 'engram_recall')
+  const typeTool = toolIn(tools, 'engram_type')
   const ctrlIntent = '\u0001\u0002\u0007'
 
   assert.throws(
@@ -365,11 +365,11 @@ await check('⑤ 控制字符-only intent：不带类型/带类型都被写侧�
   const defaultRecall = recall.execute({ intent: ctrlIntent })
   assert.equal((defaultRecall.candidates || []).length, 0, `默认召回同样不该给候选，实际 ${JSON.stringify(defaultRecall.candidates)}`)
 
-  // exp_type list 的统计口径：拒收的行不计入任何类型（也没有业务类型）。
+  // engram_type list 的统计口径：拒收的行不计入任何类型（也没有业务类型）。
   const listed = typeTool.execute({ action: 'list' })
   assert.equal(listed.typeCount, 0, `不应有业务类型，实际 ${listed.typeCount}`)
   const other = typeEntryOf(listed, '未分类')
-  assert.ok(other !== undefined, `exp_type list 应含「未分类」：${JSON.stringify(listed.types)}`)
+  assert.ok(other !== undefined, `engram_type list 应含「未分类」：${JSON.stringify(listed.types)}`)
   assert.equal(typeof other.count, 'number', `「未分类」count 应是数字，实际 ${typeof other.count}`)
   assert.equal(other.count, 0, `拒收的行不该计入未分类统计：期望 0，实际 ${other.count}`)
 })
@@ -379,7 +379,7 @@ await check('⑤ 控制字符-only intent：不带类型/带类型都被写侧�
 // 2001 截到 2000 且收在字符边界（不劈代理项），截断前后同做法键同源（再记一次仍合并）。
 await check('⑥ 500 码点 emoji intent 两次合并 1 条 hits=2 + 原样；action 2000/2001 码点边界不劈代理项', () => {
   const dir = newDir('emoji-boundaries')
-  const record = toolIn(toolsIn(dir), 'exp_record')
+  const record = toolIn(toolsIn(dir), 'engram_record')
   const mixedAt = (points) => {
     let out = ''
     for (let index = 0; index < points; index += 1) out += index % 2 === 0 ? '😀' : '核'
@@ -438,14 +438,14 @@ await check('⑥ 500 码点 emoji intent 两次合并 1 条 hits=2 + 原样；ac
   assert.equal(rowsOf(dir).length, 3, `应共 3 行（500 intent 1 + 2000 action 1 + 2001 action 1），实际 ${rowsOf(dir).length}：${rowDetail(rowsOf(dir))}`)
 })
 
-// ⑦ usage 行：exp_record / exp_recall / exp_type 的每一行都必须能 JSON.parse，字段类型正确，
+// ⑦ usage 行：engram_record / engram_recall / engram_type 的每一行都必须能 JSON.parse，字段类型正确，
 // 且 readUsage（会静默跳过坏行）读到的行数与原始行数一致——证明没有坏行被吞掉。
-await check('⑦ usage 行：record/recall/exp_type 逐行 JSON.parse + 字段类型正确 + ids 与回执一致 + 日志文本有界', () => {
+await check('⑦ usage 行：record/recall/engram_type 逐行 JSON.parse + 字段类型正确 + ids 与回执一致 + 日志文本有界', () => {
   const dir = newDir('usage-rows')
   const tools = toolsIn(dir)
-  const record = toolIn(tools, 'exp_record')
-  const recall = toolIn(tools, 'exp_recall')
-  const typeTool = toolIn(tools, 'exp_type')
+  const record = toolIn(tools, 'engram_record')
+  const recall = toolIn(tools, 'engram_recall')
+  const typeTool = toolIn(tools, 'engram_type')
   const firstIntent = 'R8 usage 行探针：核对记录与召回的字段类型'
   const secondIntent = 'R8 usage 行探针：再记一条不同做法'
 
@@ -456,10 +456,10 @@ await check('⑦ usage 行：record/recall/exp_type 逐行 JSON.parse + 字段�
   const recalled = recall.execute({ intent: firstIntent, limit: 3 })
   assert.ok(Array.isArray(recalled.candidates) && recalled.candidates.length >= 1, `前置：召回应至少有 1 条候选，实际 ${JSON.stringify(recalled.candidates)}`)
   const listed = typeTool.execute({ action: 'list' })
-  assert.ok(Array.isArray(listed.types), `前置：exp_type list 应返回类型列表，实际 ${JSON.stringify(listed)}`)
+  assert.ok(Array.isArray(listed.types), `前置：engram_type list 应返回类型列表，实际 ${JSON.stringify(listed)}`)
 
   const lines = rawUsageLines(dir)
-  assert.equal(lines.length, 4, `应有 4 行 usage（2 条 record + 1 条 recall + 1 条 exp_type），实际 ${lines.length}`)
+  assert.equal(lines.length, 4, `应有 4 行 usage（2 条 record + 1 条 recall + 1 条 engram_type），实际 ${lines.length}`)
   // 逐行 JSON.parse：任一行坏掉这里就会抛错，测试直接 FAIL。
   const rows = lines.map((line, index) => {
     let parsed = null
@@ -476,7 +476,7 @@ await check('⑦ usage 行：record/recall/exp_type 逐行 JSON.parse + 字段�
     const label = `usage 第 ${index + 1} 行`
     assert.ok(isString(row.at) && !Number.isNaN(Date.parse(row.at)), `${label}.at 应是可解析的 ISO 时间串，实际 ${JSON.stringify(row.at)}`)
     assert.ok(isString(row.tool), `${label}.tool 应是字符串，实际 ${JSON.stringify(row.tool)}`)
-    // exp_type 行不带 intent（只有 record/recall 带）；带了的必须是有界字符串。
+    // engram_type 行不带 intent（只有 record/recall 带）；带了的必须是有界字符串。
     if (row.intent !== undefined) {
       assert.ok(isString(row.intent), `${label}.intent 应是字符串，实际 ${JSON.stringify(row.intent)}`)
       assert.ok(Array.from(row.intent).length <= 120, `${label}.intent 是有界日志文本（≤120 码点），实际 ${Array.from(row.intent).length}`)
@@ -485,11 +485,11 @@ await check('⑦ usage 行：record/recall/exp_type 逐行 JSON.parse + 字段�
   const times = rows.map((row) => Date.parse(row.at))
   assert.deepEqual(times, [...times].sort((left, right) => left - right), `usage 行应按写入顺序排列（时间非递减），实际 ${JSON.stringify(times)}`)
 
-  const recordRows = rows.filter((row) => row.tool === 'exp_record')
-  assert.equal(recordRows.length, 2, `exp_record 应有 2 行 usage，实际 ${recordRows.length}`)
+  const recordRows = rows.filter((row) => row.tool === 'engram_record')
+  assert.equal(recordRows.length, 2, `engram_record 应有 2 行 usage，实际 ${recordRows.length}`)
   assert.deepEqual(recordRows.map((row) => row.op), ['added', 'added'], `两次记录都应是 added，实际 ${JSON.stringify(recordRows.map((row) => row.op))}`)
   for (const [index, row] of recordRows.entries()) {
-    const label = `exp_record usage 第 ${index + 1} 行`
+    const label = `engram_record usage 第 ${index + 1} 行`
     assert.ok(isString(row.id) && row.id !== '', `${label}.id 应是非空字符串，实际 ${JSON.stringify(row.id)}`)
     assert.ok(isString(row.intent) && row.intent !== '', `${label}.intent 应是非空字符串，实际 ${JSON.stringify(row.intent)}`)
     assert.ok(isString(row.action), `${label}.action 应是字符串，实际 ${JSON.stringify(row.action)}`)
@@ -503,41 +503,41 @@ await check('⑦ usage 行：record/recall/exp_type 逐行 JSON.parse + 字段�
   assert.deepEqual(recordRows.map((row) => row.id), [first.id, second.id], 'usage 行应逐条对应回执 id')
   assert.deepEqual(recordRows.map((row) => row.hits), [first.hits, second.hits], 'usage 行 hits 应与回执一致')
 
-  const recallRows = rows.filter((row) => row.tool === 'exp_recall')
-  assert.equal(recallRows.length, 1, `exp_recall 应有 1 行 usage，实际 ${recallRows.length}`)
+  const recallRows = rows.filter((row) => row.tool === 'engram_recall')
+  assert.equal(recallRows.length, 1, `engram_recall 应有 1 行 usage，实际 ${recallRows.length}`)
   const recallRow = recallRows[0]
-  assert.ok(isString(recallRow.intent) && recallRow.intent !== '', `exp_recall usage.intent 应是非空字符串，实际 ${JSON.stringify(recallRow.intent)}`)
-  assert.ok(isNumber(recallRow.candidates), `exp_recall usage.candidates 应是数字，实际 ${JSON.stringify(recallRow.candidates)}`)
+  assert.ok(isString(recallRow.intent) && recallRow.intent !== '', `engram_recall usage.intent 应是非空字符串，实际 ${JSON.stringify(recallRow.intent)}`)
+  assert.ok(isNumber(recallRow.candidates), `engram_recall usage.candidates 应是数字，实际 ${JSON.stringify(recallRow.candidates)}`)
   assert.equal(recallRow.candidates, recalled.candidates.length, `usage.candidates 应与回执候选数一致：usage=${recallRow.candidates}、回执=${recalled.candidates.length}`)
-  assert.ok(isNumber(recallRow.neighbors), `exp_recall usage.neighbors 应是数字，实际 ${JSON.stringify(recallRow.neighbors)}`)
-  assert.ok(isBoolean(recallRow.hit), `exp_recall usage.hit 应是布尔，实际 ${JSON.stringify(recallRow.hit)}`)
+  assert.ok(isNumber(recallRow.neighbors), `engram_recall usage.neighbors 应是数字，实际 ${JSON.stringify(recallRow.neighbors)}`)
+  assert.ok(isBoolean(recallRow.hit), `engram_recall usage.hit 应是布尔，实际 ${JSON.stringify(recallRow.hit)}`)
   assert.equal(recallRow.hit, recalled.candidates.length > 0, `usage.hit 应与是否真有候选一致：usage=${recallRow.hit}、回执=${recalled.candidates.length}`)
-  assert.ok(isString(recallRow.mode), `exp_recall usage.mode 应是字符串，实际 ${JSON.stringify(recallRow.mode)}`)
-  assert.ok(isBoolean(recallRow.cold), `exp_recall usage.cold 应是布尔，实际 ${JSON.stringify(recallRow.cold)}`)
-  assert.ok(isString(recallRow.route) && recallRow.route !== '', `exp_recall usage.route 应是非空字符串，实际 ${JSON.stringify(recallRow.route)}`)
-  assert.ok(recallRow.route_score === null || isNumber(recallRow.route_score), `exp_recall usage.route_score 应是数字或 null，实际 ${JSON.stringify(recallRow.route_score)}`)
-  assert.ok(isNumber(recallRow.limit), `exp_recall usage.limit 应是数字，实际 ${JSON.stringify(recallRow.limit)}`)
+  assert.ok(isString(recallRow.mode), `engram_recall usage.mode 应是字符串，实际 ${JSON.stringify(recallRow.mode)}`)
+  assert.ok(isBoolean(recallRow.cold), `engram_recall usage.cold 应是布尔，实际 ${JSON.stringify(recallRow.cold)}`)
+  assert.ok(isString(recallRow.route) && recallRow.route !== '', `engram_recall usage.route 应是非空字符串，实际 ${JSON.stringify(recallRow.route)}`)
+  assert.ok(recallRow.route_score === null || isNumber(recallRow.route_score), `engram_recall usage.route_score 应是数字或 null，实际 ${JSON.stringify(recallRow.route_score)}`)
+  assert.ok(isNumber(recallRow.limit), `engram_recall usage.limit 应是数字，实际 ${JSON.stringify(recallRow.limit)}`)
   assert.equal(recallRow.limit, 3, `usage.limit 应记本次实际 limit=3，实际 ${recallRow.limit}`)
-  assert.ok(Array.isArray(recallRow.ids), `exp_recall usage.ids 应是数组，实际 ${JSON.stringify(recallRow.ids)}`)
-  assert.ok(recallRow.ids.every((id) => typeof id === 'string' && id !== ''), `exp_recall usage.ids 应全是非空字符串，实际 ${JSON.stringify(recallRow.ids)}`)
+  assert.ok(Array.isArray(recallRow.ids), `engram_recall usage.ids 应是数组，实际 ${JSON.stringify(recallRow.ids)}`)
+  assert.ok(recallRow.ids.every((id) => typeof id === 'string' && id !== ''), `engram_recall usage.ids 应全是非空字符串，实际 ${JSON.stringify(recallRow.ids)}`)
   const expectedIds = recalled.candidates.slice(0, 3).map((candidate) => ((candidate.evidence || [])[0] || {}).id).filter(Boolean)
   assert.deepEqual(recallRow.ids, expectedIds, `usage.ids 应与回执候选的证据 id 一致：usage=${JSON.stringify(recallRow.ids)}、回执=${JSON.stringify(expectedIds)}`)
-  assert.ok(isBoolean(recallRow.induction), `exp_recall usage.induction 应是布尔，实际 ${JSON.stringify(recallRow.induction)}`)
-  assert.ok(isBoolean(recallRow.marked), `exp_recall usage.marked 应是布尔，实际 ${JSON.stringify(recallRow.marked)}`)
-  assert.ok(isNumber(recallRow.markedCount), `exp_recall usage.markedCount 应是数字，实际 ${JSON.stringify(recallRow.markedCount)}`)
-  assert.ok(isNumber(recallRow.chars) && recallRow.chars > 0, `exp_recall usage.chars 应是正数，实际 ${JSON.stringify(recallRow.chars)}`)
+  assert.ok(isBoolean(recallRow.induction), `engram_recall usage.induction 应是布尔，实际 ${JSON.stringify(recallRow.induction)}`)
+  assert.ok(isBoolean(recallRow.marked), `engram_recall usage.marked 应是布尔，实际 ${JSON.stringify(recallRow.marked)}`)
+  assert.ok(isNumber(recallRow.markedCount), `engram_recall usage.markedCount 应是数字，实际 ${JSON.stringify(recallRow.markedCount)}`)
+  assert.ok(isNumber(recallRow.chars) && recallRow.chars > 0, `engram_recall usage.chars 应是正数，实际 ${JSON.stringify(recallRow.chars)}`)
 
-  const typeRows = rows.filter((row) => row.tool === 'exp_type')
-  assert.equal(typeRows.length, 1, `exp_type 应有 1 行 usage，实际 ${typeRows.length}`)
-  assert.equal(typeRows[0].op, 'list', `exp_type usage.op 应是 list，实际 ${JSON.stringify(typeRows[0].op)}`)
-  assert.ok(isString(typeRows[0].target), `exp_type usage.target 应是字符串，实际 ${JSON.stringify(typeRows[0].target)}`)
+  const typeRows = rows.filter((row) => row.tool === 'engram_type')
+  assert.equal(typeRows.length, 1, `engram_type 应有 1 行 usage，实际 ${typeRows.length}`)
+  assert.equal(typeRows[0].op, 'list', `engram_type usage.op 应是 list，实际 ${JSON.stringify(typeRows[0].op)}`)
+  assert.ok(isString(typeRows[0].target), `engram_type usage.target 应是字符串，实际 ${JSON.stringify(typeRows[0].target)}`)
 })
 
 // ⑧（新角度）usage 日志的 intent 也属于「落盘文本」：按约定有界（≤120）时，截断点必须收在字符边界，
 // 不得留下孤立代理码元（半个 emoji）——库内字段、brief、note、技能元数据都已按码点收口，日志层同一口径。
 await check('⑧ usage 超长 emoji intent 截断：≤120 且有界，不得劈出孤立代理码元', () => {
   const dir = newDir('usage-emoji-cut')
-  const record = toolIn(toolsIn(dir), 'exp_record')
+  const record = toolIn(toolsIn(dir), 'engram_record')
   const intent = `a${'😀'.repeat(300)}`
   assert.equal(Array.from(intent).length, 301, '前置：构造的意图应是 301 码点（1 ASCII + 300 emoji）')
   assert.equal(intent.length, 601, '前置：UTF-16 码元数应是 601（emoji 占 2 单元）')

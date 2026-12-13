@@ -42,9 +42,9 @@ class Agent {
     return this.tools.find((item) => item.name === name).execute(args)
   }
 
-  record(input) { return this.call('exp_record', input) }
-  recall(intent, extra = {}) { return this.call('exp_recall', { intent, ...extra }) }
-  feedback(id, result) { return this.call('exp_feedback', { id, result }) }
+  record(input) { return this.call('engram_record', input) }
+  recall(intent, extra = {}) { return this.call('engram_recall', { intent, ...extra }) }
+  feedback(id, result) { return this.call('engram_feedback', { id, result }) }
 
   visible() {
     return readStore(this.dataDir).experiences.filter((item) => !item.deleted_at && !item.superseded_by)

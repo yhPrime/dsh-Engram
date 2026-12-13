@@ -89,7 +89,7 @@ Get-ChildItem $exp -Name   # 应只有 exp-lib.json / skills / usage.jsonl / .lo
 安装/启用 0.13.x 的 `dsh-Engram`，重启 DSH。确认：
 
 1. 控制台经验页能打开、条数与步骤 6 一致；
-2. `exp_recall` 能召回；
+2. `engram_recall` 能召回；
 3. `.exp` 里没有再生成 `manifest.json` / `buckets/`。
 
 ## 8 确认稳定后再清理

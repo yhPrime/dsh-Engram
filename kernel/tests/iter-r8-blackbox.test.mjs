@@ -2,7 +2,7 @@
  * 迭代 R8 · 黑盒（只走工具入口）：单会话技能目录 V2 的 P0/P1 对外行为。
  *
  * 纪律：
- * - 行为断言只走 `exp_record` / `exp_consolidate` / `exp_feedback` / `exp_recall` 的
+ * - 行为断言只走 `engram_record` / `engram_consolidate` / `engram_feedback` / `engram_recall` 的
  *   `execute(args, exec)`（工具入口）与工具自己声明的 `output.render`（宿主实际拿到的内容形态），
  *   不 import `kernel/skills.js` 的任何内部函数，也不读注册表/回执的内部实现。
  * - 会话是手搓假会话（`seq` + `surface.nodes` + `eventAt`），模拟宿主可见面；真实宿主接受度属人工未验。
@@ -12,14 +12,14 @@
  * 「入口矩阵基础形态 / intent 极端值 / 三连击预算 / 热切换 / 错误分支不占槽位」不再重复：
  * 1. 库里两个**描述相同**（同 intent 沉淀）的技能：同一 intent 反复命中必须稳定同一技能，
  *    且每次命中的 usage 行 `skill/mode/reused` 与回执逐项一致（三种入口互操作也一致）。
- * 2. `exp_feedback` 前/后再次 `exp_recall`：复用回执不暴露 uses 且 turn/chars 不漂移；
+ * 2. `engram_feedback` 前/后再次 `engram_recall`：复用回执不暴露 uses 且 turn/chars 不漂移；
  *    只有 feedback 推进 uses，load 全文才看得到新账本。
  * 3. `{skill, load:true}` × `skillCatalog=false`：三入参组合全部退回 0.20.9 全文，不出现三态与 0.21 键。
  * 4. 连续两次 `no-such-skill` 后正常调用仍首给全文；错误不写 usage、不占目录槽位。
  * 5. `usage.jsonl` 逐行 `JSON.parse` 成功 + 命中行键集/字段类型/值域（session 8 位、bodyHash 16 位、
  *    reused 三值、catalog/catalogSize/chars）。
  * 6. 同一批 usage 的语义独立重算：session/bodyHash 与 sha256 独立结果一致、reused 三态全覆盖。
- * 7. `exp_recall` 返回在 **info（无小节标题的短平文本）与 block（Markdown 小节块）** 两种内容形态下
+ * 7. `engram_recall` 返回在 **info（无小节标题的短平文本）与 block（Markdown 小节块）** 两种内容形态下
  *    都不丢 `reused` 字段：回执本体与 `output.render` 出来的宿主内容块都要有且逐字段一致。
  *
  * Run: node kernel/tests/iter-r8-blackbox.test.mjs
@@ -125,7 +125,7 @@ const readUsageText = (dataDir) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
 }
 
-const readUsageRows = (dataDir, tool = 'exp_recall') => readUsageText(dataDir)
+const readUsageRows = (dataDir, tool = 'engram_recall') => readUsageText(dataDir)
   .split('\n')
   .filter((line) => line.trim() !== '')
   .map((line) => JSON.parse(line))
@@ -141,8 +141,8 @@ function newWorld(config = {}) {
   return {
     dataDir,
     tools,
-    recall: toolOf(tools, 'exp_recall'),
-    feedback: toolOf(tools, 'exp_feedback'),
+    recall: toolOf(tools, 'engram_recall'),
+    feedback: toolOf(tools, 'engram_feedback'),
     host,
   }
 }
@@ -154,7 +154,7 @@ function newHost() {
   return { session, sessionId, exec: { agent: { id: sessionId, session } } }
 }
 
-/** 用工具入口沉淀一个技能：3 条同族样本 → exp_consolidate → helped × N。 */
+/** 用工具入口沉淀一个技能：3 条同族样本 → engram_consolidate → helped × N。 */
 function seedSkill(tools, options = {}) {
   const {
     intent = INTENT_A,
@@ -165,9 +165,9 @@ function seedSkill(tools, options = {}) {
     helped = 3,
     tag = 'r8',
   } = options
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   samples.forEach((sample, index) => {
     const out = record.execute({ ...sample, intent, typeName, taskId: `${tag}-seed-${index}` })
     assert.equal(out.action, 'added', `样本 ${index + 1} 必须独立成条（不要互相取代）`)
@@ -200,7 +200,7 @@ function callAndRow(world, args) {
   const before = readUsageRows(world.dataDir).length
   const out = world.recall.execute(args, world.host.exec)
   const rows = readUsageRows(world.dataDir)
-  assert.equal(rows.length, before + 1, '每次 exp_recall 命中/失败都只应写 1 条 usage 行')
+  assert.equal(rows.length, before + 1, '每次 engram_recall 命中/失败都只应写 1 条 usage 行')
   return { out, row: rows[rows.length - 1] }
 }
 
@@ -267,10 +267,10 @@ await check('1 描述相同的两个技能：同一 intent 反复命中稳定同
 })
 
 /* -------------------------------------------------------------------------- */
-/* 2. exp_feedback 前/后再次 exp_recall：uses 推进、复用回执不漂移              */
+/* 2. engram_feedback 前/后再次 engram_recall：uses 推进、复用回执不漂移              */
 /* -------------------------------------------------------------------------- */
 
-await check('2 exp_feedback 前后：复用回执不暴露 uses 且 turn/chars 不变，只有 feedback 推进 uses、load 全文才看得到', () => {
+await check('2 engram_feedback 前后：复用回执不暴露 uses 且 turn/chars 不变，只有 feedback 推进 uses、load 全文才看得到', () => {
   const world = newWorld()
   const slug = seedSkill(world.tools, { tag: 'r8-c2' })
 
@@ -304,10 +304,10 @@ await check('2 exp_feedback 前后：复用回执不暴露 uses 且 turn/chars �
   const regive = callAndRow(world, { skill: slug, load: true })
   assert.equal(regive.out.mode, 'skill', 'load:true 必须给全文')
   assert.deepEqual(regive.out.give, { state: 'regive', reason: 'load' })
-  assert.equal(regive.out.skill.confidence.uses, confFirst.uses + 1, '只有 exp_feedback 能推进 uses')
+  assert.equal(regive.out.skill.confidence.uses, confFirst.uses + 1, '只有 engram_feedback 能推进 uses')
   assert.equal(regive.out.skill.confidence.helped, confFirst.helped + 1)
   assert.equal(regive.out.skill.confidence.hurt, confFirst.hurt)
-  assert.notEqual(regive.out.skill.confidence.lastUsedAt, confFirst.lastUsedAt, 'exp_feedback 才更新 lastUsedAt')
+  assert.notEqual(regive.out.skill.confidence.lastUsedAt, confFirst.lastUsedAt, 'engram_feedback 才更新 lastUsedAt')
   assert.equal(regive.out.skill.body.trim(), BODY_A.trim(), 'load 全文必须完整')
 
   const rows = readUsageRows(world.dataDir)

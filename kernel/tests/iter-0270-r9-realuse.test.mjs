@@ -20,7 +20,7 @@
  *      manifest↔磁盘一致性作为硬断言——这是 R8 改族用例没有覆盖的「清空族」路径。
  *   ④ 真实使用里的类型整理：rename / create 空分类 / merge / delete 后删 manifest 重建，
  *      行 id 集合不丢、空分类仍保留、被并/被删目录消失。
- *   ⑤ 真实使用里的外来目录：`library/` 下用户自己的目录（如「我的笔记」）在 exp_type rename 后
+ *   ⑤ 真实使用里的外来目录：`library/` 下用户自己的目录（如「我的笔记」）在 engram_type rename 后
  *      必须还在（R7-D1 口径：非分类目录不读也不删；这里从**写路径**复核）。
  *   ⑥ 全程真实库只读：23 个数据文件 sha256 前后一致，真实库仍是无 library/ 的 schema 2。
  *
@@ -29,7 +29,7 @@
  *   - 真实库只读，所有写入都发生在 os.tmpdir() 复本；
  *   - 只用公开入口（readStore / readManifest / readManifestFile / readUsage /
  *     readShardRecordsOfTypes / shardsMismatch / storage* / familyOf / familyRelPath /
- *     familyDirOf / createTools / 迁移 CLI / exp_record / exp_recall / exp_type）。
+ *     familyDirOf / createTools / 迁移 CLI / engram_record / engram_recall / engram_type）。
  *
  * Run: node --test kernel/tests/iter-0270-r9-realuse.test.mjs
  */
@@ -495,7 +495,7 @@ test('① 迁移后 12 个分类逐一快照：每个分类各记 1 条新族经
   let baseline = snapshotTypeDirs(dir, manifest)
   assert.equal(baseline.size, MIGRATED_TYPES, '快照的分类数不对')
   const touchedDirChanged = []
-  const record = toolOf(makeToolsFor(dir), 'exp_record')
+  const record = toolOf(makeToolsFor(dir), 'engram_record')
   const usageBefore = readUsage(dir, 20000).length
   const newIds = []
   const summary = []
@@ -517,9 +517,9 @@ test('① 迁移后 12 个分类逐一快照：每个分类各记 1 条新族经
         family,
       }, EXEC)
     } catch (error) {
-      assert.fail(`exp_record 崩溃（第 ${round} 个分类「${typeName}」）：${error && error.stack}`)
+      assert.fail(`engram_record 崩溃（第 ${round} 个分类「${typeName}」）：${error && error.stack}`)
     }
-    assert.ok(out !== null && typeof out === 'object', `exp_record 没返回回执（${typeName}）`)
+    assert.ok(out !== null && typeof out === 'object', `engram_record 没返回回执（${typeName}）`)
     assert.equal(out.action, 'added', `全新意图应新增（${typeName}）：${out.action}`)
     assert.equal(String(out.typeName), typeName, `记录落到别的分类（${typeName} → ${out.typeName}）`)
     assert.ok(typeof out.id === 'string' && out.id !== '', `回执缺 id（${typeName}）`)
@@ -595,8 +595,8 @@ test(`② ${RECALL_COUNT} 条真实意图默认召回（不传 all，两个窗�
 
   const windowA = makeToolsFor(dir)
   const windowB = makeToolsFor(dir)
-  const recallA = toolOf(windowA, 'exp_recall')
-  const recallB = toolOf(windowB, 'exp_recall')
+  const recallA = toolOf(windowA, 'engram_recall')
+  const recallB = toolOf(windowB, 'engram_recall')
   const manifestBefore = fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')
   const treeBefore = snapshotTree(path.join(dir, 'library'))
   const usageBefore = readUsage(dir, 20000).length
@@ -614,7 +614,7 @@ test(`② ${RECALL_COUNT} 条真实意图默认召回（不传 all，两个窗�
     try {
       out = tool.execute({ intent, limit }, exec)
     } catch (error) {
-      assert.fail(`exp_recall 崩溃（第 ${i + 1} 条「${intent.slice(0, 50)}」）：${error && error.stack}`)
+      assert.fail(`engram_recall 崩溃（第 ${i + 1} 条「${intent.slice(0, 50)}」）：${error && error.stack}`)
     }
     assert.ok(out !== null && typeof out === 'object', `召回没有返回对象（第 ${i + 1} 条）`)
     assert.ok(Array.isArray(out.candidates), `召回 candidates 不是数组（第 ${i + 1} 条）`)
@@ -648,7 +648,7 @@ test(`② ${RECALL_COUNT} 条真实意图默认召回（不传 all，两个窗�
   const usageAfter = readUsage(dir, 20000)
   assert.equal(usageAfter.length - usageBefore, RECALL_COUNT, `${RECALL_COUNT} 次默认召回应追加 ${RECALL_COUNT} 行 usage，实际 ${usageAfter.length - usageBefore}`)
   for (const row of usageAfter.slice(usageBefore)) {
-    assert.equal(row.tool, 'exp_recall', `usage 行不是 exp_recall：${JSON.stringify(row).slice(0, 200)}`)
+    assert.equal(row.tool, 'engram_recall', `usage 行不是 engram_recall：${JSON.stringify(row).slice(0, 200)}`)
   }
   assert.equal(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'), manifestBefore, '召回改写了 manifest.json')
   assert.deepEqual(snapshotTree(path.join(dir, 'library')), treeBefore, '召回重写了 library/')
@@ -669,7 +669,7 @@ test(`③ 连续 ${RECORD_COUNT} 条记录 + 3 次改族（含 2 次清空族）
   const expectedTotal = MIGRATED_TOTAL + 12 + RECORD_COUNT
   assert.equal(before.experiences.length, expectedTotal - RECORD_COUNT, `③ 前置条数不对：${before.experiences.length}`)
   const typeIdByName = new Map(beforeManifest.types.map((type) => [String(type.name), String(type.id)]))
-  const record = toolOf(makeToolsFor(dir), 'exp_record')
+  const record = toolOf(makeToolsFor(dir), 'engram_record')
   const usageBefore = readUsage(dir, 20000).length
 
   // 15 条连续记录：真实 12 分类 + 新族，显式 typeName，走分族局部写。
@@ -687,9 +687,9 @@ test(`③ 连续 ${RECORD_COUNT} 条记录 + 3 次改族（含 2 次清空族）
         family: item.family,
       }, EXEC)
     } catch (error) {
-      assert.fail(`exp_record 崩溃（第 ${i + 1} 条「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
+      assert.fail(`engram_record 崩溃（第 ${i + 1} 条「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
     }
-    assert.ok(out !== null && typeof out === 'object', `exp_record 没返回回执（第 ${i + 1} 条）`)
+    assert.ok(out !== null && typeof out === 'object', `engram_record 没返回回执（第 ${i + 1} 条）`)
     assert.equal(out.action, 'added', `全新意图应新增（第 ${i + 1} 条）：${out.action}`)
     assert.equal(String(out.typeName), String(item.typeName), `记录落到别的分类（第 ${i + 1} 条）：${out.typeName}`)
     receipts.push(String(out.id))
@@ -731,7 +731,7 @@ test(`③ 连续 ${RECORD_COUNT} 条记录 + 3 次改族（含 2 次清空族）
         family: change.targetFamily,
       }, EXEC)
     } catch (error) {
-      assert.fail(`③ ${change.label}：exp_record 改族崩溃：${error && error.stack}`)
+      assert.fail(`③ ${change.label}：engram_record 改族崩溃：${error && error.stack}`)
     }
     assert.equal(out.action, 'updated', `③ ${change.label}：同做法重记应就地更新，实际 ${out.action}`)
     assert.equal(String(out.id), String(row.id), `③ ${change.label}：改族后 id 变了`)
@@ -825,7 +825,7 @@ test(`③ 连续 ${RECORD_COUNT} 条记录 + 3 次改族（含 2 次清空族）
 test('④ 真实使用里的类型整理：rename / create 空分类 / merge / delete 后删 manifest 重建，行 id 不丢、空分类保留', { timeout: 900000 }, () => {
   assert.ok(session.dir !== null, '前置：① 没有完成迁移')
   const dir = session.dir
-  const typeTool = toolOf(makeToolsFor(dir), 'exp_type')
+  const typeTool = toolOf(makeToolsFor(dir), 'engram_type')
   const before = readStore(dir)
   const beforeManifest = readManifest(dir)
   const beforeIds = new Set(before.experiences.map((row) => String(row.id)))
@@ -928,7 +928,7 @@ test('④ 真实使用里的类型整理：rename / create 空分类 / merge / d
 
 /* ---------------------------------------------------------------- ⑤ */
 
-test('⑤ 真实使用里的外来目录：exp_type rename 后 library/ 下用户自己的目录不得被删（R7-D1 写路径复核）', { timeout: 600000 }, () => {
+test('⑤ 真实使用里的外来目录：engram_type rename 后 library/ 下用户自己的目录不得被删（R7-D1 写路径复核）', { timeout: 600000 }, () => {
   const dir = migrateFresh('foreign')
   const library = path.join(dir, 'library')
   const foreignDir = path.join(library, '我的笔记')
@@ -946,7 +946,7 @@ test('⑤ 真实使用里的外来目录：exp_type rename 后 library/ 下用�
   assert.ok(fs.existsSync(path.join(foreignDir, 'note.txt')), '⑤ 读路径删了外来目录')
   assert.ok(fs.existsSync(path.join(hiddenDir, 'private.txt')), '⑤ 读路径删了隐藏目录')
 
-  const typeTool = toolOf(makeToolsFor(dir), 'exp_type')
+  const typeTool = toolOf(makeToolsFor(dir), 'engram_type')
   const renamed = typeTool.execute({ action: 'rename', name: '测试与验收', newName: 'R9测试复盘' }, EXEC)
   assert.equal(renamed.to, 'R9测试复盘', '⑤ 前置 rename 未生效')
 
@@ -959,8 +959,8 @@ test('⑤ 真实使用里的外来目录：exp_type rename 后 library/ 下用�
   const storeAfter = readStore(dir)
   if (storeAfter.experiences.length !== MIGRATED_TOTAL) problems.push(`rename 后读库条数变了：${storeAfter.experiences.length}`)
   if (shardsMismatch(dir, readManifest(dir)) !== false) problems.push('rename 后 manifest 与磁盘不一致')
-  assert.deepEqual(problems, [], `⑤ exp_type rename（reconcileFamilyTypeDirs）删了 library/ 下的外来目录/文件：\n- ${problems.join('\n- ')}`)
-  console.log('[r9-realuse] ⑤ exp_type rename 后 library/我的笔记、.cache、notes.txt 均保留')
+  assert.deepEqual(problems, [], `⑤ engram_type rename（reconcileFamilyTypeDirs）删了 library/ 下的外来目录/文件：\n- ${problems.join('\n- ')}`)
+  console.log('[r9-realuse] ⑤ engram_type rename 后 library/我的笔记、.cache、notes.txt 均保留')
 })
 
 /* ---------------------------------------------------------------- ⑥ */

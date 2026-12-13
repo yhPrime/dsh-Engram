@@ -6,7 +6,7 @@
  *  - 无成败对照时排序必须标 degenerate + mode=evidence，别假装 Â 有区分度；
  *  - 有对照（success vs failed）时 auto 走 blend 排序（Â 参与 40%），好做法排前；
  *  - 写入侧清洗工具调用残渣、从残渣里捞回丢失的类型；
- *  - exp_type assign 能定点改挂类型且不动 hits；
+ *  - engram_type assign 能定点改挂类型且不动 hits；
  *  - 回报口径只有 kernel 的 OUTCOME_SCORES 一份。
  * Run: node tests/recall.test.mjs
  */
@@ -141,7 +141,7 @@ check('空库：不抛错，mode=evidence 且 note 提示先照常做再记录',
 check('写入清洗：note 里的 </note> 与 <parameter> 残渣被剥掉', () => {
   const { dir, store } = tempStore('exp-sanitize-')
   const tools = buildTools((definition) => definition, { dataDir: dir })
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  const record = tools.find((tool) => tool.name === 'engram_record')
   const out = record.execute({
     intent: 'PPT 中插一页过渡页',
     action: '克隆相邻页再重画',
@@ -156,12 +156,12 @@ check('写入清洗：note 里的 </note> 与 <parameter> 残渣被剥掉', () =
   assert.ok(stored.note.includes('页码'), '正常文字要保留')
 })
 
-check('exp_type assign：定点改挂类型，不动 hits、不新增条', () => {
+check('engram_type assign：定点改挂类型，不动 hits、不新增条', () => {
   const { dir, store } = tempStore('exp-assign-')
   const misplaced = upsertExperience(store, { intent: 'PPT 页码乱了', action: '重排页码', outcome: 'success' })
   upsertExperience(store, { intent: '做研学课课件', action: '套母版', outcome: 'success', type: 'PPT / 课件' })
   const tools = buildTools((definition) => definition, { dataDir: dir })
-  const typeTool = tools.find((tool) => tool.name === 'exp_type')
+  const typeTool = tools.find((tool) => tool.name === 'engram_type')
   // 先落盘，工具会重新读文件
   writeStore(dir, store)
   const before = readStore(dir)

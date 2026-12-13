@@ -12,7 +12,7 @@
  * - ④ .exp 损坏：R2 追加坏行 / R4 同字节数内容坏 / R5 分片被删 / R6 0 字节·目录占位·BOM —— 本轮换到
  *   「**合法 JSON 但不是对象**」「**末行截断**」「**manifest 分片路径越界**」三种新坏法，且越界文件不得被读；
  * - ⑤ 时间戳：R3/R4/R6 打的是「options.givenAt 脏值 / 伪造条目」—— 本轮换到「**工具入口 + usage 记账**」：
- *   注册表里已是 NaN/缺失 givenAt 的历史条目，下一次 exp_recall 必须判 regive（不是 reuse）、把条目修回
+ *   注册表里已是 NaN/缺失 givenAt 的历史条目，下一次 engram_recall 必须判 regive（不是 reuse）、把条目修回
  *   安全整数，并把 reused=regive 如实记账；
  * - ⑥ payload：R3 打 surface getter 抛错、R4/R5 打缺 next/agent/session —— 本轮换到「**agent/session/id
  *   三个 getter 本身抛错**」：hook 必须内部吞掉、原样放行、只记一次审计；
@@ -196,7 +196,7 @@ await check('1 skills 根只读：写技能受控失败、无半成品/锁残留
   assert.ok(before !== null && before.body.includes('r7-RO'), '前置：可读技能要建出来')
   const skillsRoot = skillsRootOf(dataDir)
   const skillDir = path.join(skillsRoot, made.slug)
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
 
   // 命中一次（只写内存注册表 + dataDir 上的锁/usage），供目录投影与 usage 断言。
   const session = hostSession(10, [10])
@@ -330,7 +330,7 @@ await check('3 1MB 中文正文（clip 模式）：3MB 级落盘、字符数口�
   assert.ok(fileBytes > 3 * 1000 * 1000, `中文正文按 UTF-8 落盘应超过 3MB，实际 ${fileBytes}`)
   assert.ok(fileBytes >= stored.body.length * 3, '中文 3 字节/字符的落盘字节数口径必须成立')
 
-  const recall = toolByName(buildTools((definition) => definition, { dataDir, skillBodyMode: 'clip' }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir, skillBodyMode: 'clip' }), 'engram_recall')
   const session = hostSession(20, [20])
   const exec = hostExec('r7-cjk-s', session)
   const first = noThrow('1MB 中文 clip 首给', () => recall.execute({ skill: made.slug }, exec))
@@ -361,7 +361,7 @@ await check('3 1MB 中文正文（clip 模式）：3MB 级落盘、字符数口�
   const zeroDir = newDataDir()
   const zeroMade = createSkill(zeroDir, draftSkill({ slug: 'r7-cjk-zero' }))
   fs.writeFileSync(path.join(skillsRootOf(zeroDir), zeroMade.slug, SKILL_FILENAME), '', 'utf8')
-  const zeroRecall = toolByName(buildTools((definition) => definition, { dataDir: zeroDir, skillBodyMode: 'clip' }), 'exp_recall')
+  const zeroRecall = toolByName(buildTools((definition) => definition, { dataDir: zeroDir, skillBodyMode: 'clip' }), 'engram_recall')
   const zeroSession = hostSession(30, [30])
   const zeroExec = hostExec('r7-cjk-zero-s', zeroSession)
   const zeroFirst = noThrow('0 字节 clip 首给', () => zeroRecall.execute({ skill: zeroMade.slug }, zeroExec))
@@ -433,7 +433,7 @@ await check('4 分片「JSON 非对象」/「末行截断」/「manifest 路径�
   const made = createSkill(dataDir, draftSkill({ slug: 'r7-shard', body: bodyWithAnchors('坏分片下的技能正文') }))
   const manifest = readManifest(dataDir)
   assert.ok(manifest !== null, '种子库应有 manifest')
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const victim = bucketFileOf(dataDir, 'ty_0.')
   const original = fs.readFileSync(victim)
   const originalText = original.toString('utf8')
@@ -505,7 +505,7 @@ await check('5 历史条目 givenAt=NaN/缺失：工具入口判 regive（非 re
   const made = createSkill(dataDir, draftSkill({ slug: 'r7-ts', body: bodyWithAnchors('时间戳修复正文') }))
   const body = readSkillBySlug(dataDir, made.slug).body
   const hash = bodyHashOf(body)
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
 
   // (a) 注册表里是 NaN 的 givenAt；可见面里也放 NaN（Set.has(NaN) 为 true）——绝不能因此判复用。
   const stateA = skillSessionOf('r7-ts-a')
@@ -622,7 +622,7 @@ await check('7 同 sessionId 并行工具调用（A/B/A+load）：注册表无�
   const skillB = createSkill(dataDir, draftSkill({ slug: 'r7-par-b', body: bodyWithAnchors('并行 B 正文') }))
   const bodyA = readSkillBySlug(dataDir, skillA.slug).body
   const bodyB = readSkillBySlug(dataDir, skillB.slug).body
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = hostSession(30, [30])
   const exec = hostExec('r7-par-s', session)
 

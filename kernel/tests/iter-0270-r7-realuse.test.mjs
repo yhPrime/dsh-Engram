@@ -28,7 +28,7 @@
  *   - 真实库只读，所有写入都发生在 os.tmpdir() 复本；
  *   - 只用公开入口（readStore / readManifest / readUsage / readShardRecordsOfTypes /
  *     shardsMismatch / storage* / familyOf / familyRelPath / createTools / createEngine /
- *     迁移 CLI / exp_record / exp_recall）。
+ *     迁移 CLI / engram_record / engram_recall）。
  *
  * Run: node --test kernel/tests/iter-0270-r7-realuse.test.mjs
  */
@@ -741,8 +741,8 @@ test(`② ${RECALL_COUNT} 条真实意图召回（all:true，两个窗口实例�
 
   const windowA = makeToolsFor(dir)
   const windowB = makeToolsFor(dir)
-  const recallA = toolOf(windowA, 'exp_recall')
-  const recallB = toolOf(windowB, 'exp_recall')
+  const recallA = toolOf(windowA, 'engram_recall')
+  const recallB = toolOf(windowB, 'engram_recall')
 
   const manifestFile = path.join(dir, 'manifest.json')
   const manifestBefore = fs.readFileSync(manifestFile, 'utf8')
@@ -763,7 +763,7 @@ test(`② ${RECALL_COUNT} 条真实意图召回（all:true，两个窗口实例�
     try {
       out = tool.execute({ intent, limit, all: true }, exec)
     } catch (error) {
-      assert.fail(`exp_recall 崩溃（第 ${i + 1} 条「${intent.slice(0, 50)}」）：${error && error.stack}`)
+      assert.fail(`engram_recall 崩溃（第 ${i + 1} 条「${intent.slice(0, 50)}」）：${error && error.stack}`)
     }
     assert.ok(out !== null && typeof out === 'object', `召回没有返回对象（第 ${i + 1} 条）`)
     assert.ok(Array.isArray(out.candidates), `召回 candidates 不是数组（第 ${i + 1} 条）`)
@@ -794,7 +794,7 @@ test(`② ${RECALL_COUNT} 条真实意图召回（all:true，两个窗口实例�
   const usageAfter = readUsage(dir, 20000)
   assert.equal(usageAfter.length - usageBefore, RECALL_COUNT, `${RECALL_COUNT} 次召回应追加 ${RECALL_COUNT} 行 usage，实际 ${usageAfter.length - usageBefore}`)
   for (const row of usageAfter.slice(usageBefore)) {
-    assert.equal(row.tool, 'exp_recall', `usage 行不是 exp_recall：${JSON.stringify(row).slice(0, 200)}`)
+    assert.equal(row.tool, 'engram_recall', `usage 行不是 engram_recall：${JSON.stringify(row).slice(0, 200)}`)
   }
   assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '召回改写了 manifest.json')
   assert.deepEqual(snapshotTree(path.join(dir, 'library')), treeBefore, '召回重写了 library/')
@@ -827,7 +827,7 @@ test(`③ 连续 ${RECORD_COUNT} 条记录（显式/推导/无族）：局部写
   assert.equal(touchedTypeIdsPhaseA.size, 7, `阶段 A 应触及 7 个既有分类，实际 ${touchedTypeIdsPhaseA.size}`)
 
   const usageBefore = readUsage(dir, 20000).length
-  const record = toolOf(makeToolsFor(dir), 'exp_record')
+  const record = toolOf(makeToolsFor(dir), 'engram_record')
   const receipts = []
 
   const runRecord = (item, index) => {
@@ -843,10 +843,10 @@ test(`③ 连续 ${RECORD_COUNT} 条记录（显式/推导/无族）：局部写
     try {
       out = record.execute(args, EXEC)
     } catch (error) {
-      assert.fail(`exp_record 崩溃（第 ${index + 1} 条「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
+      assert.fail(`engram_record 崩溃（第 ${index + 1} 条「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
     }
-    assert.ok(out !== null && typeof out === 'object', `exp_record 没返回回执（第 ${index + 1} 条）`)
-    assert.ok(typeof out.id === 'string' && out.id !== '', `exp_record 回执缺 id（第 ${index + 1} 条）：${JSON.stringify(out).slice(0, 200)}`)
+    assert.ok(out !== null && typeof out === 'object', `engram_record 没返回回执（第 ${index + 1} 条）`)
+    assert.ok(typeof out.id === 'string' && out.id !== '', `engram_record 回执缺 id（第 ${index + 1} 条）：${JSON.stringify(out).slice(0, 200)}`)
     assert.equal(out.action, 'added', `全新意图应新增而不是合并/取代（第 ${index + 1} 条）：${out.action}`)
     const expectedTypeName = item.expectTypeName || item.typeName
     assert.equal(String(out.typeName), String(expectedTypeName), `记录落到别的分类（第 ${index + 1} 条）：${out.typeName}，期望 ${expectedTypeName}`)

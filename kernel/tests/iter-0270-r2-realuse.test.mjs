@@ -8,9 +8,9 @@
  * 本文件只从「真实使用」角度验收，不写合成经验库当被测对象：
  *   ① 真实库复制到 os.tmpdir() 后迁移：374 条 / 41 桶 / 12 族（未分族 144），
  *      族文件 ↔ `_index.json` ↔ manifest ↔ 行内族键 四方对账；
- *   ② 迁移后跑 20 条真实意图的 exp_recall({all:true})：不崩、候选证据都在库内，
+ *   ② 迁移后跑 20 条真实意图的 engram_recall({all:true})：不崩、候选证据都在库内，
  *      召回只追加 usage，不改经验条数、不改 manifest、不重写任何族文件；
- *   ③ 迁移后继续用 exp_record 记 3 条不同族的经验（既有族 + 新族）：族键按首个动作标签落盘、
+ *   ③ 迁移后继续用 engram_record 记 3 条不同族的经验（既有族 + 新族）：族键按首个动作标签落盘、
  *      族文件落对、377 条不丢，未触碰的族文件一个字节都没变；manifest 丢失后从 library/ 重建仍 377 条；
  *   ④ 全程真实库只读：C:/Users/yh/WorkDeepSeek/.exp 的 manifest/buckets/usage sha256 前后一致，
  *      真实库里没有出现迁移产物 library/。
@@ -347,7 +347,7 @@ test('① 迁移真实库复本：374 条 / 41 桶 / 12 族 / 未分族 144，�
   console.log(`[r2-realuse] ① 迁移后 ${MIGRATED.total} 条 / ${manifest.buckets.length} 桶 / ${MIGRATED.families} 族（未分族 ${MIGRATED.unfiled}），族分布：${JSON.stringify([...distribution])}`)
 })
 
-test('② 迁移后 20 条真实意图 exp_recall({all:true})：不崩、候选全在库内、召回不写经验库', { timeout: 180000 }, () => {
+test('② 迁移后 20 条真实意图 engram_recall({all:true})：不崩、候选全在库内、召回不写经验库', { timeout: 180000 }, () => {
   const dir = copyRealLibrary('recall')
   const migrated = runMigrate(dir)
   assertMigrateOk(migrated, '迁移')
@@ -364,8 +364,8 @@ test('② 迁移后 20 条真实意图 exp_recall({all:true})：不崩、候选�
       .filter((row) => row.verdict !== 'skipped')
       .map((row) => String(row.id)),
   )
-  const recall = makeToolsFor(dir).find((tool) => tool.name === 'exp_recall')
-  assert.ok(recall, '工具面里没有 exp_recall')
+  const recall = makeToolsFor(dir).find((tool) => tool.name === 'engram_recall')
+  assert.ok(recall, '工具面里没有 engram_recall')
 
   const manifestFile = path.join(dir, 'manifest.json')
   const manifestBefore = fs.readFileSync(manifestFile, 'utf8')
@@ -379,7 +379,7 @@ test('② 迁移后 20 条真实意图 exp_recall({all:true})：不崩、候选�
     try {
       out = recall.execute({ intent: item.intent, limit: LIMIT, all: true }, EXEC)
     } catch (error) {
-      assert.fail(`exp_recall 崩溃（意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
+      assert.fail(`engram_recall 崩溃（意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
     }
     assert.ok(out !== null && typeof out === 'object', `召回没有返回对象：${item.id}`)
     assert.ok(Array.isArray(out.candidates), `召回 candidates 不是数组：${item.id}`)
@@ -404,7 +404,7 @@ test('② 迁移后 20 条真实意图 exp_recall({all:true})：不崩、候选�
   const usageAfter = readUsage(dir, 20000)
   assert.equal(usageAfter.length - usageBefore, 20, `20 次召回应追加 20 行 usage，实际 ${usageAfter.length - usageBefore}`)
   for (const row of usageAfter.slice(usageBefore)) {
-    assert.equal(row.tool, 'exp_recall', `usage 行不是 exp_recall：${JSON.stringify(row).slice(0, 200)}`)
+    assert.equal(row.tool, 'engram_recall', `usage 行不是 engram_recall：${JSON.stringify(row).slice(0, 200)}`)
   }
   assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '召回改写了 manifest.json')
   assert.deepEqual(snapshotTree(path.join(dir, 'library')), libraryBefore, '召回重写了 library/ 下的文件')
@@ -458,8 +458,8 @@ test('③ 迁移后继续记 3 条不同族：按动作标签落对族文件、3
       family: '沉淀', // 该分类下的新族
     },
   ]
-  const record = makeToolsFor(dir).find((tool) => tool.name === 'exp_record')
-  assert.ok(record, '工具面里没有 exp_record')
+  const record = makeToolsFor(dir).find((tool) => tool.name === 'engram_record')
+  assert.ok(record, '工具面里没有 engram_record')
   const treeBefore = snapshotTree(path.join(dir, 'library'))
 
   const receipts = []
@@ -471,8 +471,8 @@ test('③ 迁移后继续记 3 条不同族：按动作标签落对族文件、3
       context: item.context,
       typeName: '开发',
     }, EXEC)
-    assert.ok(out !== null && typeof out === 'object', `exp_record 没返回回执：${item.intent}`)
-    assert.ok(typeof out.id === 'string' && out.id !== '', `exp_record 回执缺 id：${JSON.stringify(out).slice(0, 200)}`)
+    assert.ok(out !== null && typeof out === 'object', `engram_record 没返回回执：${item.intent}`)
+    assert.ok(typeof out.id === 'string' && out.id !== '', `engram_record 回执缺 id：${JSON.stringify(out).slice(0, 200)}`)
     assert.equal(out.action, 'added', `新意图应新增而不是合并/取代：${item.intent} → ${out.action}`)
     assert.equal(String(out.typeName), '开发', `记录落到别的分类：${out.typeName}`)
     assert.ok(Array.isArray(out.tags) && out.tags.includes(item.family), `回执标签里没有动作标签「${item.family}」：${JSON.stringify(out.tags)}`)
@@ -535,7 +535,7 @@ test('③ 迁移后继续记 3 条不同族：按动作标签落对族文件、3
   assert.equal(shardsMismatch(reloadDir, rebuiltManifest), false, '重建后 manifest 与 library/ 不一致')
 
   // 刚记的经验能被真实召回取到（不是只写盘、检索看不见）。
-  const recall = makeToolsFor(dir).find((tool) => tool.name === 'exp_recall')
+  const recall = makeToolsFor(dir).find((tool) => tool.name === 'engram_recall')
   for (const receipt of receipts) {
     const out = recall.execute({ intent: receipt.case.intent, limit: 5, all: true }, EXEC)
     assert.ok(Array.isArray(out.candidates) && out.candidates.length > 0, `新记录召回 0 条：${receipt.case.intent}`)

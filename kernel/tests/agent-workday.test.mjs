@@ -44,9 +44,9 @@ class WorkAgent {
   }
 
   call(name, args) { return this.tools.find((item) => item.name === name).execute(args) }
-  record(input) { return this.call('exp_record', input) }
-  recall(intent, extra = {}) { return this.call('exp_recall', { intent, ...extra }) }
-  feedback(id, result) { return this.call('exp_feedback', { id, result }) }
+  record(input) { return this.call('engram_record', input) }
+  recall(intent, extra = {}) { return this.call('engram_recall', { intent, ...extra }) }
+  feedback(id, result) { return this.call('engram_feedback', { id, result }) }
   rows() { return readStore(this.dir).experiences }
   visible() { return visibleExperiences(readStore(this.dir)) }
 }
@@ -163,7 +163,7 @@ check('⑫ 技能：沉淀 → 采用（显式取正文）→ 连续障碍覆盖
   ]) {
     agent.record({ intent, action, outcome, type: TYPE, taskId: 'task-skill-day', kind: 'step', stepIndex: i, stepTotal: 3 })
   }
-  const made = agent.call('exp_consolidate', { intent })
+  const made = agent.call('engram_consolidate', { intent })
   assert.equal(made.action, 'created')
   // 0.38：intent 召回不再接管技能；「采用」= 3 次 helped 累积成高确定 + 显式 {skill} 取正文。
   let helped = null

@@ -111,7 +111,7 @@ const makeSkill = (world, spec) => createSkill(world.dataDir, {
 })
 
 /**
- * 一个数据目录 + 真实 pre-step 钩子 + 真实 `exp_recall`，可挂多个伪造会话。
+ * 一个数据目录 + 真实 pre-step 钩子 + 真实 `engram_recall`，可挂多个伪造会话。
  * 注册表按 sessionId 分桶，只共享 dataDir（技能库）。
  */
 function newWorld(options = {}) {
@@ -119,8 +119,8 @@ function newWorld(options = {}) {
   resetSkillSessions()
   const config = { catalogMaxSkills: 5, catalogDescriptionChars: 300, ...(options.config || {}) }
   const hook = createSkillCatalogHook({ config: { skillCatalog: true, ...config }, dataDirOf: () => dataDir, audit: () => {} })
-  const recall = buildTools((definition) => definition, { dataDir, ...config }).find((item) => item.name === 'exp_recall')
-  assert.ok(recall, 'exp_recall 工具必须存在')
+  const recall = buildTools((definition) => definition, { dataDir, ...config }).find((item) => item.name === 'engram_recall')
+  assert.ok(recall, 'engram_recall 工具必须存在')
   const stages = new Map()
   return {
     dataDir,
@@ -187,12 +187,12 @@ function newWorld(options = {}) {
               && message.source.kind === SESSION_CATALOG_KIND),
           }
         },
-        /** 调真实 `exp_recall`；工具结果落在 `session.seq`（= givenAt）。 */
+        /** 调真实 `engram_recall`；工具结果落在 `session.seq`（= givenAt）。 */
         call(args) {
           const out = recall.execute(args, { agent: { id: sessionId, session } })
           stage.lastResultSeq = session.seq
           resultSeqs.push(session.seq)
-          append({ type: 'tool/result', data: { tool: 'exp_recall', value: out } })
+          append({ type: 'tool/result', data: { tool: 'engram_recall', value: out } })
           return out
         },
         hide(seqs) {

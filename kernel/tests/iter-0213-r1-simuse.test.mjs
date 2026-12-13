@@ -2,7 +2,7 @@
  * 迭代 0.21.3 · 第 1 轮 · 模拟真实使用（多轮剧本）
  *
  * 本轮验的是「主分类口径」在真实回合里的表现（计划书 v1.2 §0.1 D1~D4 / §14 九项 / §21.1 / §22）：
- *   ① 一个完整回合：自动记录（origin=auto）写一条 → 下一轮 exp_recall 能查到它、类型不是未分类；
+ *   ① 一个完整回合：自动记录（origin=auto）写一条 → 下一轮 engram_recall 能查到它、类型不是未分类；
  *   ② 用户说「这条分类错了」→ 模型带正确 typeName 覆盖同一条 → updated、类型改对、hits 累加；
  *   ③ 连续 10 轮自动/手动混合写入 → 统计未分类占比与回执提示覆盖率；
  *   ④ autoAssign=false → 自动记录全落未分类；手动行为不变；改回 true 恢复；
@@ -12,7 +12,7 @@
  *   ⑧ 自动记录未分类回执不冒充「补一次 typeName」，手动未分类仍给该提示。
  *
  * 剧本写法：自动记录走 `buildAutoRecord`（auto-record.js 生成 origin='auto' 的入参）→
- * `exp_record.execute`，与宿主 turn-stopping 钩子同一条路径，不是手工拼 args。
+ * `engram_record.execute`，与宿主 turn-stopping 钩子同一条路径，不是手工拼 args。
  *
  * Run: node kernel/tests/iter-0213-r1-simuse.test.mjs
  */
@@ -53,7 +53,7 @@ function agentOf(config = {}) {
     if (tool === undefined) throw new Error(`没有这个工具：${name}`)
     return tool.execute(args)
   }
-  return { dir, tools, call, record: (args) => call('exp_record', args), recall: (args) => call('exp_recall', args) }
+  return { dir, tools, call, record: (args) => call('engram_record', args), recall: (args) => call('engram_recall', args) }
 }
 
 /** 与 auto-record.js 的 turn-stopping 同路径：buildAutoRecord 造 origin='auto' 入参。 */
@@ -242,8 +242,8 @@ await check('⑥ 影子开跑 5 次召回：usage 5 行 shadow，overlapAt5 与�
   for (let index = 0; index < 5; index += 1) {
     agent.recall({ intent: '提交并校验 PPT 课件', tagShadow: true })
   }
-  const rows = readUsage(agent.dir, 100).filter((row) => row.tool === 'exp_recall')
-  assert.equal(rows.length, 5, `应有 5 行 exp_recall usage，实际 ${rows.length}`)
+  const rows = readUsage(agent.dir, 100).filter((row) => row.tool === 'engram_recall')
+  assert.equal(rows.length, 5, `应有 5 行 engram_recall usage，实际 ${rows.length}`)
   rows.forEach((row, index) => {
     assert.ok(row.shadow !== undefined, `第 ${index + 1} 行 usage 缺 shadow：${JSON.stringify(row).slice(0, 160)}`)
     assert.equal('tagShadow' in row, false, '落盘字段叫 shadow，不叫 tagShadow')

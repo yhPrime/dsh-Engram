@@ -54,9 +54,9 @@ function agentAt(dir, config = {}) {
   return {
     dir,
     call,
-    record: (args) => call('exp_record', args),
-    recall: (args) => call('exp_recall', args),
-    type: (args) => call('exp_type', args),
+    record: (args) => call('engram_record', args),
+    recall: (args) => call('engram_recall', args),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -434,7 +434,7 @@ await check('⑤ 并发 5 次同一条记录（Promise.all，含 2 次不同主�
     assert.deepEqual(danglingTypeIds(agent.dir), [], `${label}：无悬挂 typeId`)
     assert.deepEqual(danglingIndexRefs(agent.dir), [], `${label}：无幽灵索引`)
 
-    const usageRows = readUsage(agent.dir, 200).filter((row) => row.tool === 'exp_record')
+    const usageRows = readUsage(agent.dir, 200).filter((row) => row.tool === 'engram_record')
     assert.equal(usageRows.length, 5, `${label}：usage 应正好 5 行`)
     assert.deepEqual(usageRows.map((row) => row.hits), [1, 2, 3, 4, 5])
     assert.deepEqual(usageRows.map((row) => row.typeName), types, `${label}：usage 类型顺序不能串台`)

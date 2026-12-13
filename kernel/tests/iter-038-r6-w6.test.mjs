@@ -6,21 +6,21 @@
  *      flat 布局全量写把根 `_index.json` 清空 → 根索引按全量 entries 只写一次，不按 typeId 覆盖；
  *      族名不可见字符扩到 `\p{Cf}` + `\p{Default_Ignorable_Code_Point}` + U+2800，
  *      先归一判组合符、再查原始串；buildSteps 复用 `validateFamilyName` 同口径；
- *      exp_record 显式族名校验原始串（BOM 不被 NFKC 吃掉）；
+ *      engram_record 显式族名校验原始串（BOM 不被 NFKC 吃掉）；
  *      词表缓存键 = 内容指纹（长度 + sha1），同 mtime 也能发现；坏 JSON 判不可读；
- *      exp_recall({family}) rank 分支 lastSeenAt 从原始行兜底；无效族名报错截断且不漏 undefined。
+ *      engram_recall({family}) rank 分支 lastSeenAt 从原始行兜底；无效族名报错截断且不漏 undefined。
  *  - 第 5 轮修复 commit 31b2de6（修 r5 9 处缺陷）。
  *
  * 本文件全部换第 5 轮没打过的角度：
  *  A) 不可见字符矩阵扩到 31 个码点（Cf / Default_Ignorable 非 Cf / U+2800 / U+0301 / U+FE0F），
- *     每个码点构造「前缀 / 中缀 / 后缀 / 纯码点」四种形态，在 validateFamilyName / exp_record.family /
- *     exp_object 步 / exp_family create / exp_family assign / exp_type label 六入口逐条对拍裁定与文案。
- *     新角度 1：U+FEFF 在 JS 里是 WhiteSpace，exp_type label 先 `String(args.family).trim()` 再校验，
+ *     每个码点构造「前缀 / 中缀 / 后缀 / 纯码点」四种形态，在 validateFamilyName / engram_record.family /
+ *     engram_object 步 / engram_family create / engram_family assign / engram_type label 六入口逐条对拍裁定与文案。
+ *     新角度 1：U+FEFF 在 JS 里是 WhiteSpace，engram_type label 先 `String(args.family).trim()` 再校验，
  *     前/后置 BOM 会被 trim 吃掉——同一条串其它入口都拒，label 却接受并落词表。
- *     新角度 2：纯 U+FEFF 的归一结果为空，exp_record / buildSteps 在 validateFamilyName 之前
+ *     新角度 2：纯 U+FEFF 的归一结果为空，engram_record / buildSteps 在 validateFamilyName 之前
  *     先走「归一后空」分支，文案与校验器不一致（「不能只给空白字符」/「每一步都要有族名」）。
  *  B) 合法拉丁组合（cafe + U+0301）正例：六入口必须接受并归一为 café（不能把 NFKC 能合成的重音误拒）。
- *  C) buildSteps 与 exp_record 对同一原始族名逐条对拍（直接调 buildSteps，不经过工具门面），
+ *  C) buildSteps 与 engram_record 对同一原始族名逐条对拍（直接调 buildSteps，不经过工具门面），
  *     专门盯「两边是否真的复用同一校验、文案是否一致」。
  *  D) 词表缓存指纹（长度 + sha1）：同内容换 mtime 不重载、同 mtime 换内容必重载（同长度也发现）、
  *     空文件、坏 JSON、saveTagOverride 写后指纹自洽、删文件六条边界；全部用行为（ensureTagOverrides
@@ -29,7 +29,7 @@
  *     manifest.buckets、分片正文逐字段一致；0 行 typeId 不覆盖根索引；根索引一次事务只写一次。
  *     新角度：全量写正确之后，紧随一次「同族跨 typeId」的增量记录（flat 下族文件不分目录），
  *     看增量路径是否仍按 (typeId, family) 拆桶——第 5 轮只修了全量写，这条要抓回归。
- *  F) exp_recall({family}) 回执体量：rank / recent 两分支候选字段集合必须完全相同（含空 context 场景）。
+ *  F) engram_recall({family}) 回执体量：rank / recent 两分支候选字段集合必须完全相同（含空 context 场景）。
  *
  * 约定：
  *  - 只读 kernel 源码；所有夹具在临时目录（fs.mkdtempSync），不碰真实经验库 C:\Users\yh\WorkDeepSeek\.exp；
@@ -137,7 +137,7 @@ function attempt(fn) {
 
 /** 一个「写断言」铺底行，给 create/assign/label 当落点。 */
 function seedWriteAssertRow(call) {
-  const seed = call('exp_record', {
+  const seed = call('engram_record', {
     intent: '写契约断言的做法',
     action: '按契约逐字段写断言',
     outcome: 'success',
@@ -173,11 +173,11 @@ function mixedForms(ch) {
 /**
  * 六入口跑同一条原始族名：
  *  - validateFamilyName 直接抛文案；
- *  - exp_record 返回 { skipped, reason }，reason 前缀「族名不合法：」剥掉后对拍；
- *  - exp_object / exp_family create / exp_family assign / exp_type label 直接抛文案。
+ *  - engram_record 返回 { skipped, reason }，reason 前缀「族名不合法：」剥掉后对拍；
+ *  - engram_object / engram_family create / engram_family assign / engram_type label 直接抛文案。
  */
 function entryOutcomes(call, seedId, raw, seq) {
-  const recordOut = call('exp_record', {
+  const recordOut = call('engram_record', {
     intent: `不可见族名矩阵 ${seq}`,
     action: `按契约逐字段写断言（矩阵 ${seq}）`,
     outcome: 'success',
@@ -190,10 +190,10 @@ function entryOutcomes(call, seedId, raw, seq) {
   return {
     validate: attempt(() => validateFamilyName(raw)),
     record,
-    object: attempt(() => call('exp_object', { action: 'create', object: `矩阵对象 ${seq}`, chain: [{ family: raw }] })),
-    create: attempt(() => call('exp_family', { action: 'create', family: raw })),
-    assign: attempt(() => call('exp_family', { action: 'assign', ids: [seedId], family: raw })),
-    label: attempt(() => call('exp_type', {
+    object: attempt(() => call('engram_object', { action: 'create', object: `矩阵对象 ${seq}`, chain: [{ family: raw }] })),
+    create: attempt(() => call('engram_family', { action: 'create', family: raw })),
+    assign: attempt(() => call('engram_family', { action: 'assign', ids: [seedId], family: raw })),
+    label: attempt(() => call('engram_type', {
       action: 'label', id: seedId, labels: [`矩阵方向 ${seq}`], facet: 'direction', family: raw,
     })),
   }
@@ -252,7 +252,7 @@ check('A1 混合可见形式（30 个非 BOM 码点 × 前/中/后缀）：六�
   assert.deepEqual(snapshotDir(dir), before, '被拒的不可见族名不得写行/词表/对象')
 })
 
-check('[缺陷] U+FEFF 前置/后置：exp_type label 先 trim 后校验，接受并与其它五入口不一致', () => {
+check('[缺陷] U+FEFF 前置/后置：engram_type label 先 trim 后校验，接受并与其它五入口不一致', () => {
   const dir = newDir('matrix-feff-mixed')
   const call = makeTools(dir)
   const seed = seedWriteAssertRow(call)
@@ -303,32 +303,32 @@ check('A5 合法拉丁组合 cafe+U+0301：六入口接受并归一为 café（�
   assert.equal(resolved[0], 'café', 'buildSteps 应把合法拉丁组合归一后交给 resolveFamily')
   assert.equal(steps[0].familyId, 'fm_café')
 
-  const record = call('exp_record', {
+  const record = call('engram_record', {
     intent: '合法拉丁组合族名正例', action: '按契约逐字段写断言（拉丁组合）', outcome: 'success', family: raw,
   })
   assert.ok(record.id, `合法拉丁组合应可记录：${JSON.stringify(record)}`)
   const row = rowOf(dir, record.id)
   assert.equal(row.family, 'café', '落库族名应为归一后的 café')
 
-  assert.equal(attempt(() => call('exp_family', { action: 'create', family: raw })).ok, true, 'create 应接受合法拉丁组合')
-  assert.equal(attempt(() => call('exp_family', { action: 'assign', ids: [record.id], family: raw })).ok, true, 'assign 应接受合法拉丁组合')
-  const label = attempt(() => call('exp_type', {
+  assert.equal(attempt(() => call('engram_family', { action: 'create', family: raw })).ok, true, 'create 应接受合法拉丁组合')
+  assert.equal(attempt(() => call('engram_family', { action: 'assign', ids: [record.id], family: raw })).ok, true, 'assign 应接受合法拉丁组合')
+  const label = attempt(() => call('engram_type', {
     action: 'label', id: record.id, labels: ['契约断言'], facet: 'direction', family: raw,
   }))
   assert.equal(label.ok, true, `label 应接受合法拉丁组合：${label.message || ''}`)
   assert.equal(directionFamilyOf('契约断言'), 'café', '登记的方向应归属归一后的 café')
-  const object = attempt(() => call('exp_object', {
+  const object = attempt(() => call('engram_object', {
     action: 'create', object: '拉丁组合对象', chain: [{ family: raw, direction: '契约断言' }],
   }))
-  assert.equal(object.ok, true, `exp_object 步应接受合法拉丁组合：${object.message || ''}`)
+  assert.equal(object.ok, true, `engram_object 步应接受合法拉丁组合：${object.message || ''}`)
 })
 
 /* ================================================================== */
-/* B. buildSteps 与 exp_record 对同一原始族名的裁定                     */
+/* B. buildSteps 与 engram_record 对同一原始族名的裁定                     */
 /* ================================================================== */
 
 function recordFamilyMessage(call, raw, seq) {
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: `buildSteps 对拍 ${seq}`,
     action: `按契约逐字段写断言（对拍 ${seq}）`,
     outcome: 'success',
@@ -353,7 +353,7 @@ function compareBuildStepsAndRecord(call, raws) {
     const expected = attempt(() => validateFamilyName(raw))
     const record = recordFamilyMessage(call, raw, seq)
     const steps = buildStepsFamilyMessage(raw)
-    for (const [entry, got] of [['exp_record', record], ['buildSteps', steps]]) {
+    for (const [entry, got] of [['engram_record', record], ['buildSteps', steps]]) {
       if (expected.ok === true) {
         if (got.ok !== true) problems.push(`${JSON.stringify(raw)} ${entry} 拒收=${JSON.stringify(got.message)}，预期接受`)
         continue
@@ -365,7 +365,7 @@ function compareBuildStepsAndRecord(call, raws) {
   return problems
 }
 
-check('B1 buildSteps 与 exp_record 对同一原始族名逐条一致（30 码点 × 前/中/后缀）', () => {
+check('B1 buildSteps 与 engram_record 对同一原始族名逐条一致（30 码点 × 前/中/后缀）', () => {
   const dir = newDir('buildsteps-mixed')
   const call = makeTools(dir)
   const raws = []
@@ -377,7 +377,7 @@ check('B1 buildSteps 与 exp_record 对同一原始族名逐条一致（30 码�
   assert.equal(problems.length, 0, `${problems.slice(0, 8).join('；')}${problems.length > 8 ? `；…共 ${problems.length} 处` : ''}`)
 })
 
-check('B2 buildSteps 与 exp_record 对同一原始族名逐条一致（30 个纯非 BOM 码点）', () => {
+check('B2 buildSteps 与 engram_record 对同一原始族名逐条一致（30 个纯非 BOM 码点）', () => {
   const dir = newDir('buildsteps-pure')
   const call = makeTools(dir)
   const raws = INVISIBLE_CODE_POINTS.filter((cp) => cp !== FEFF).map((cp) => String.fromCodePoint(cp))
@@ -394,14 +394,14 @@ check('[缺陷] buildSteps 对纯 U+FEFF 先走归一空判，未复用 validate
   const steps = buildStepsFamilyMessage(raw)
   const problems = []
   if (expected.ok !== false || expected.message !== '族名不能为空') problems.push(`validateFamilyName=${JSON.stringify(expected.ok ? '接受' : expected.message)}，预期「族名不能为空」`)
-  if (record.ok === true) problems.push('exp_record 接受纯 U+FEFF')
-  else if (record.message !== expected.message) problems.push(`exp_record=${JSON.stringify(record.message)}，预期 ${JSON.stringify(expected.message)}`)
+  if (record.ok === true) problems.push('engram_record 接受纯 U+FEFF')
+  else if (record.message !== expected.message) problems.push(`engram_record=${JSON.stringify(record.message)}，预期 ${JSON.stringify(expected.message)}`)
   if (steps.ok === true) problems.push('buildSteps 接受纯 U+FEFF')
   else if (steps.message !== expected.message) problems.push(`buildSteps=${JSON.stringify(steps.message)}，预期 ${JSON.stringify(expected.message)}`)
   assert.equal(
     problems.length,
     0,
-    `${problems.join('；')}；预期：buildSteps 与 exp_record 应对原始族名复用同一个 validateFamilyName 校验，`
+    `${problems.join('；')}；预期：buildSteps 与 engram_record 应对原始族名复用同一个 validateFamilyName 校验，`
     + '不能先按 normalizeFamilyName 的空结果走各自的「缺族名」文案',
   )
 })
@@ -563,7 +563,7 @@ function prepareFlatStore(tag) {
     ['项目', '统计结果', '统计核对结果己', '统计结果做法己'],
   ]
   for (const [typeName, family, action, intent] of specs) {
-    const out = call('exp_record', { intent, action, outcome: 'success', family, typeName, force: true })
+    const out = call('engram_record', { intent, action, outcome: 'success', family, typeName, force: true })
     assert.ok(out.id, `夹具记录应成功：${JSON.stringify(out)}`)
   }
   clearStoreReadCache(dir)
@@ -699,7 +699,7 @@ check('[缺陷] flat 增量写：同族跨 typeId 记录未合并未触及分片
   const fx = prepareFlatStore('flat-e4')
   fullWrite(fx)
   const beforeIds = fx.rows.map((row) => row.id)
-  const record = attempt(() => fx.call('exp_record', {
+  const record = attempt(() => fx.call('engram_record', {
     intent: '跑测试新做法庚',
     action: '跑测试并核对断言庚',
     outcome: 'success',
@@ -768,7 +768,7 @@ check('[缺陷] flat 增量写：同族跨 typeId 记录未合并未触及分片
 })
 
 /* ================================================================== */
-/* F. exp_recall({family}) rank / recent 两分支候选字段集合             */
+/* F. engram_recall({family}) rank / recent 两分支候选字段集合             */
 /* ================================================================== */
 
 function recallFamilyFixture(tag, withContext) {
@@ -778,7 +778,7 @@ function recallFamilyFixture(tag, withContext) {
   ensureDefaultTypes(dir)
   const call = makeTools(dir)
   for (let index = 0; index < 11; index += 1) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `跑测试的第 ${index} 种做法`,
       action: `跑测试并核对断言（第 ${index} 种做法）`,
       outcome: 'success',
@@ -791,10 +791,10 @@ function recallFamilyFixture(tag, withContext) {
   return { dir, call, rows: rowsOf(dir) }
 }
 
-check('F1 exp_recall({family}) rank/recent 两分支候选字段集合完全相同（带 context/tags）', () => {
+check('F1 engram_recall({family}) rank/recent 两分支候选字段集合完全相同（带 context/tags）', () => {
   const { call, rows } = recallFamilyFixture('recall-context', true)
-  const recent = call('exp_recall', { family: '跑测试' })
-  const rank = call('exp_recall', { family: '跑测试', intent: '跑测试的相似做法', limit: 3 })
+  const recent = call('engram_recall', { family: '跑测试' })
+  const rank = call('engram_recall', { family: '跑测试', intent: '跑测试的相似做法', limit: 3 })
   assert.equal(recent.mode, 'family')
   assert.equal(rank.mode, 'family')
   assert.equal(recent.count, rows.length)
@@ -823,10 +823,10 @@ check('F1 exp_recall({family}) rank/recent 两分支候选字段集合完全相�
   }
 })
 
-check('F2 exp_recall({family}) rank/recent 两分支在无 context 时字段集合仍完全相同', () => {
+check('F2 engram_recall({family}) rank/recent 两分支在无 context 时字段集合仍完全相同', () => {
   const { call, rows } = recallFamilyFixture('recall-no-context', false)
-  const recent = call('exp_recall', { family: '跑测试' })
-  const rank = call('exp_recall', { family: '跑测试', intent: '跑测试的相似做法', limit: 3 })
+  const recent = call('engram_recall', { family: '跑测试' })
+  const rank = call('engram_recall', { family: '跑测试', intent: '跑测试的相似做法', limit: 3 })
   assert.equal(recent.count, rows.length)
   assert.equal(rank.count, rows.length)
   const expectedKeys = ['G', 'action', 'family', 'id', 'intent', 'lastSeenAt', 'outcome'].join('|')

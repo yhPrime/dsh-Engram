@@ -1,6 +1,6 @@
 /**
  * P3 巩固与读取并发（计划书 §5）：
- * 假 LLM 等待窗口内连续 exp_recall，读不抛错；巩固完成后图召回命中。
+ * 假 LLM 等待窗口内连续 engram_recall，读不抛错；巩固完成后图召回命中。
  * Run: node kernel/tests/consolidate-read-concurrency.test.mjs
  */
 import test from 'node:test'
@@ -34,10 +34,10 @@ function recallFor(dataDir) {
     gamRerank: 'off',
     slimRecall: false,
   })
-  return built.find((tool) => tool.name === 'exp_recall')
+  return built.find((tool) => tool.name === 'engram_recall')
 }
 
-test('巩固进行中 exp_recall 读取不阻塞，完成后命中图记忆', async () => {
+test('巩固进行中 engram_recall 读取不阻塞，完成后命中图记忆', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-consolidate-read-'))
   const root = path.join(dataDir, 'gam')
   let ingest = null

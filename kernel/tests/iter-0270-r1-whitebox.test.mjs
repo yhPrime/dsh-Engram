@@ -106,7 +106,7 @@ test('R1-01 familyOf：family 字段优先、值去首尾空白，不走动作�
   assert.equal(familyOf({ family: '推送' }), '推送')
   assert.equal(familyOf({ family: '  推送  ' }), '推送', 'family 必须 trim')
   assert.equal(familyOf({ family: '\t校验\n' }), '校验', '换行/制表也属首尾空白')
-  // family 优先：动作标签只用于 exp_record 写入时推导，grouping 阶段不参与
+  // family 优先：动作标签只用于 engram_record 写入时推导，grouping 阶段不参与
   assert.equal(familyOf({ family: '推送', context: ['DSH插件', '校验'] }), '推送')
   assert.equal(familyOf({ family: '未分族' }), '未分族')
 })
@@ -651,14 +651,14 @@ test('R1-20 分族布局的 typeId 目录名也走清洗（分片路径不越界
   }
 })
 
-/* ── 端到端：exp_record 自动推导族键 ────────────────────────────────── */
+/* ── 端到端：engram_record 自动推导族键 ────────────────────────────────── */
 
-test('R1-21 exp_record 写入时把第一个动作标签推导为族键，落对应族文件', () => {
+test('R1-21 engram_record 写入时把第一个动作标签推导为族键，落对应族文件', () => {
   const dir = tempDir('engram-r1-record-')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: FAMILY_LAYOUT })
     const tools = createTools({ dataDir: dir, sessionsRoot: path.join(dir, 'sessions') }, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const out = record.execute({ intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发' }, { agent: { id: 's1' } })
     const store = readStore(dir)
     const row = store.experiences.find((item) => item.id === out.id)

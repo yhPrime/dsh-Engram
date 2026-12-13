@@ -195,7 +195,7 @@ export function refreshClusters(store) {
 export const ROUTE_MIN_SCORE = 0.17
 
 /**
- * 自动记录的归族门槛（0.21.3 计划书 §0.1 D3）：只给 `exp_record` 的自动记录路径用。
+ * 自动记录的归族门槛（0.21.3 计划书 §0.1 D3）：只给 `engram_record` 的自动记录路径用。
  *
  * 为什么比 0.17 松：自动记录没有模型参与，词面路由是唯一零成本手段；0.17 是按「查询式意图」
  * 标定的，自动记录的意图常是短追问（「记得组件团队去干哦」这类），词面信号天然弱。
@@ -223,7 +223,7 @@ function round4(value) {
  *
  * `manifest.clusters` 是派生缓存，正常原子写不会产生坏元素，但手改 / 合并冲突 / 半写可能留下
  * `null` 元素或缺字段的对象。以前 `active` 过滤直接读 `cluster.stats`（tools.js 两处传的是**未清洗**
- * 的 manifest.clusters），一个 null 就让 `exp_record(origin='auto')` 与 `exp_recall` 一起抛
+ * 的 manifest.clusters），一个 null 就让 `engram_record(origin='auto')` 与 `engram_recall` 一起抛
  * TypeError。缓存不可信时按「没有这个簇」处理：非对象丢弃，缺 signature/stats 补空壳，
  * 分数自然低、路由回退全库——派生缓存坏了只该降级，不该打断记录与召回。
  * @param {unknown[]} clusters

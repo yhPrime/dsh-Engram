@@ -2,7 +2,7 @@
  * 0.25.0（commit d83a1cb）第 1 轮 · 健壮性测试（仅测试，不改 kernel/ui 源码）
  *
  * 被测：
- *  - kernel/tools.js：exp_recall 前 tagRank 三档（shadow 默认 / on / off；coldMode 恒 off）；
+ *  - kernel/tools.js：engram_recall 前 tagRank 三档（shadow 默认 / on / off；coldMode 恒 off）；
  *  - kernel/tag-rank.js：shadowReport(dataDir) 只读报表；
  *  - kernel/settings.js：ENGINE_CONFIG_DEFAULTS.tagRank = 'shadow'。
  *
@@ -10,10 +10,10 @@
  *  1) intent 坏类型：数字/对象/数组/null/布尔/Symbol → 不崩、不写坏 tagRankApplied；
  *  2) context 坏类型：字符串/对象/超长数组/含非字符串 → 不崩、usage 可读；附 5000 项耗时对照；
  *  3) dataDir 不存在 → 工具不崩（现状：按空库处理，但 withStoreLock 会建目录）；
- *  4) usage.jsonl 坏行/空行/非 JSON → shadowReport 与 exp_recall 都不崩；
+ *  4) usage.jsonl 坏行/空行/非 JSON → shadowReport 与 engram_recall 都不崩；
  *  5) shadow 为 null / 字符串 / 函数 / overlapAt5 为字符串/NaN/Infinity/对象 → 报表计数口径正确；
- *  6) tag-registry.json 坏 JSON → exp_recall 不崩（退回内建词表）；
- *  7) 库文件缺失（store.json/manifest 全无）→ shadowReport 结构完整、exp_recall 不崩；
+ *  6) tag-registry.json 坏 JSON → engram_recall 不崩（退回内建词表）；
+ *  7) 库文件缺失（store.json/manifest 全无）→ shadowReport 结构完整、engram_recall 不崩；
  *  8) 同一数据目录并发：Promise.all + 同步 execute 交替 → 不崩、usage 行数自洽；
  *  9) shadow 模式 2MB intent：耗时 >1s 记缺陷；
  * 10) shadowReport 对空目录返回结构完整；
@@ -92,7 +92,7 @@ function freshLibrary(prefix = 'engram-iter0250-r1-lib-') {
 }
 
 function seed(dataDir, extra = {}) {
-  const record = toolNamed(makeTools(dataDir, extra), 'exp_record')
+  const record = toolNamed(makeTools(dataDir, extra), 'engram_record')
   record.execute(
     { intent: '给 DSH 插件补一版标签排序', action: '改 kernel/tools.js', context: ['DSH插件', '提交'], typeName: '开发' },
     { agent: { id: 's1' } },
@@ -141,14 +141,14 @@ after(() => {
 
 /* ───────────────────── 1) intent 坏类型 ───────────────────── */
 
-test('1) intent 坏类型（数字/对象/数组/null/布尔/Symbol）：exp_recall 不崩、tagRankApplied 仍是有限结构', () => {
+test('1) intent 坏类型（数字/对象/数组/null/布尔/Symbol）：engram_recall 不崩、tagRankApplied 仍是有限结构', () => {
   const dataDir = freshLibrary()
   seed(dataDir)
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
   const observed = []
 
   for (const intent of [42, 0, { a: 1 }, ['推送发布'], null, undefined, true, Symbol('x'), () => 'x']) {
-    // 与 exp_recall 的校验口径一致：String(args.intent || '')，0/false/null/undefined 都算空。
+    // 与 engram_recall 的校验口径一致：String(args.intent || '')，0/false/null/undefined 都算空。
     const emptyAfterString = String(intent || '').trim() === ''
     let out = null
     if (emptyAfterString) {
@@ -161,7 +161,7 @@ test('1) intent 坏类型（数字/对象/数组/null/布尔/Symbol）：exp_rec
     } else {
       assert.doesNotThrow(() => {
         out = recall.execute({ intent, limit: 3 }, { agent: { id: 's1' } })
-      }, `intent=${String(intent)} 拖垮了 exp_recall`)
+      }, `intent=${String(intent)} 拖垮了 engram_recall`)
       // Symbol/函数/对象都经 String() 压成文本，不应崩；候选必须是数组。
       assert.ok(Array.isArray(out.candidates), `intent=${String(intent)} 候选不是数组`)
     }
@@ -188,7 +188,7 @@ test('1) intent 坏类型（数字/对象/数组/null/布尔/Symbol）：exp_rec
 test('2) context 坏类型（字符串/对象/超长数组/含非字符串）：不崩、usage 可读（附超长数组耗时对照）', () => {
   const dataDir = freshLibrary()
   seed(dataDir)
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
   const longArray = Array.from({ length: 5000 }, (_, i) => `标签${i}`)
   const warmArray = longArray.slice(0, 1000)
   const cases = [
@@ -204,7 +204,7 @@ test('2) context 坏类型（字符串/对象/超长数组/含非字符串）：
     const started = performance.now()
     assert.doesNotThrow(() => {
       out = recall.execute({ intent: 'DSH 插件 提交 排序', context: item.context, limit: 3 }, { agent: { id: 's1' } })
-    }, `context=${item.label} 拖垮了 exp_recall`)
+    }, `context=${item.label} 拖垮了 engram_recall`)
     const elapsedMs = Math.round((performance.now() - started) * 100) / 100
     const candidates = out && Array.isArray(out.candidates) ? out.candidates.length : -1
     observed.push({ label: item.label, candidates, elapsedMs })
@@ -217,12 +217,12 @@ test('2) context 坏类型（字符串/对象/超长数组/含非字符串）：
     let out
     assert.doesNotThrow(() => {
       out = tool.execute({ intent: 'DSH 插件 提交 排序', context: longArray, limit: 3 }, { agent: { id: 's1' } })
-    }, '5000 项 context 拖垮了 exp_recall')
+    }, '5000 项 context 拖垮了 engram_recall')
     return { out, elapsedMs: Math.round((performance.now() - started) * 100) / 100 }
   }
   const shadowLong = measure(recall)
   assert.ok(Array.isArray(shadowLong.out.candidates), '5000 项 context 候选不是数组')
-  const offRecall = toolNamed(makeTools(dataDir, { tagRank: 'off' }), 'exp_recall')
+  const offRecall = toolNamed(makeTools(dataDir, { tagRank: 'off' }), 'engram_recall')
   const offLong = measure(offRecall)
   observed.push({ label: '超长数组(5000, shadow)', candidates: shadowLong.out.candidates.length, elapsedMs: shadowLong.elapsedMs })
   observed.push({ label: '超长数组(5000, off)', candidates: offLong.out.candidates.length, elapsedMs: offLong.elapsedMs })
@@ -234,9 +234,9 @@ test('2) context 坏类型（字符串/对象/超长数组/含非字符串）：
 
 /* ───────────────────── 3) dataDir 不存在/不可读 ───────────────────── */
 
-test('3) dataDir 不存在：exp_recall 按空库处理/或明确报错，均不崩；shadowReport 不崩', () => {
+test('3) dataDir 不存在：engram_recall 按空库处理/或明确报错，均不崩；shadowReport 不崩', () => {
   const missing = path.join(tempDir('engram-iter0250-r1-missing-'), 'does-not-exist', 'nested')
-  const recall = toolNamed(makeTools(missing, { tagRank: 'shadow' }), 'exp_recall')
+  const recall = toolNamed(makeTools(missing, { tagRank: 'shadow' }), 'engram_recall')
 
   let threw = false
   try {
@@ -265,7 +265,7 @@ test('3) dataDir 不存在：exp_recall 按空库处理/或明确报错，均不
 
 /* ───────────────────── 4) usage.jsonl 坏行 ───────────────────── */
 
-test('4) usage.jsonl 坏行/空行/非 JSON/顶层非对象：shadowReport 与 exp_recall 都不崩', () => {
+test('4) usage.jsonl 坏行/空行/非 JSON/顶层非对象：shadowReport 与 engram_recall 都不崩', () => {
   const dataDir = freshLibrary()
   seed(dataDir)
   const usageFile = path.join(dataDir, 'usage.jsonl')
@@ -280,14 +280,14 @@ test('4) usage.jsonl 坏行/空行/非 JSON/顶层非对象：shadowReport 与 e
     '"just a string"',
     '[1,2,3]',
     '\u0000\u0001binary',
-    '{"tool":"exp_recall","shadow":null}',
-    '{"tool":"exp_recall","shadow":"oops"}',
-    '{"tool":"exp_recall","shadow":[]}',
-    '{"tool":"exp_recall","shadow":{"overlapAt5":"3"}}',
-    '{"tool":"exp_recall","shadow":{"overlapAt5":NaN}}',
-    '{"tool":"exp_recall","shadow":{"overlapAt5":null}}',
-    '{"tool":"exp_recall","shadow":{"overlapAt5":{}}}',
-    '{"tool":"exp_recall","shadow":{"tagRankApplied":null}}',
+    '{"tool":"engram_recall","shadow":null}',
+    '{"tool":"engram_recall","shadow":"oops"}',
+    '{"tool":"engram_recall","shadow":[]}',
+    '{"tool":"engram_recall","shadow":{"overlapAt5":"3"}}',
+    '{"tool":"engram_recall","shadow":{"overlapAt5":NaN}}',
+    '{"tool":"engram_recall","shadow":{"overlapAt5":null}}',
+    '{"tool":"engram_recall","shadow":{"overlapAt5":{}}}',
+    '{"tool":"engram_recall","shadow":{"tagRankApplied":null}}',
   ]
   fs.writeFileSync(usageFile, lines.join('\n') + '\n', 'utf8')
 
@@ -313,18 +313,18 @@ test('4) usage.jsonl 坏行/空行/非 JSON/顶层非对象：shadowReport 与 e
   assert.equal(report.overlapMedian, null, `没有合法数值样本时中位数应为 null：${report.overlapMedian}`)
   assert.equal(report.overlapRatio, null, `没有合法数值样本时比例应为 null：${report.overlapRatio}`)
 
-  // 再跑一次 exp_recall：要能读取坏 usage 并在尾部追加好行，不影响召回。
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  // 再跑一次 engram_recall：要能读取坏 usage 并在尾部追加好行，不影响召回。
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
   let out
   assert.doesNotThrow(() => {
     out = recall.execute({ intent: 'DSH 插件 提交', limit: 3 }, { agent: { id: 's1' } })
-  }, '坏 usage 拖垮了 exp_recall')
+  }, '坏 usage 拖垮了 engram_recall')
   assert.ok(Array.isArray(out.candidates), '召回候选不是数组')
   // 注意：注入的 null/数字/字符串/数组行是「合法 JSON」，readUsage 会原样返回；
   // 这里只验新召回行确实追加成功、且坏行没有把读路径拖崩（坏行已被跳过）。
   const afterRows = readUsage(dataDir, 5000)
   assert.ok(Array.isArray(afterRows), 'readUsage 没有返回数组')
-  const appended = afterRows.filter((row) => row && typeof row === 'object' && !Array.isArray(row) && row.tool === 'exp_recall')
+  const appended = afterRows.filter((row) => row && typeof row === 'object' && !Array.isArray(row) && row.tool === 'engram_recall')
   assert.ok(appended.length >= 1, '新召回没有落盘')
   const last = appended[appended.length - 1]
   assert.equal(last.shadow.tagRankApplied.mode, 'shadow', `新行 tagRankApplied 结构不对：${JSON.stringify(last.shadow)}`)
@@ -382,7 +382,7 @@ test('5) shadow 为 null/字符串/数组、overlapAt5 为字符串/null/布尔/
 
 /* ───────────────────── 6) tag-registry.json 坏 JSON ───────────────────── */
 
-test('6) tag-registry.json 坏 JSON / 顶层数组 / 空文件：exp_recall 不崩、照常抽词', () => {
+test('6) tag-registry.json 坏 JSON / 顶层数组 / 空文件：engram_recall 不崩、照常抽词', () => {
   const cases = [
     { label: '坏 JSON', raw: '{ this is not json' },
     { label: '顶层数组', raw: JSON.stringify([{ name: 'PPT', facet: 'object' }]) },
@@ -395,11 +395,11 @@ test('6) tag-registry.json 坏 JSON / 顶层数组 / 空文件：exp_recall 不�
       resetTagOverridesForTests()
       const dataDir = freshLibrary('engram-iter0250-r1-reg-')
       fs.writeFileSync(path.join(dataDir, 'tag-registry.json'), item.raw, 'utf8')
-      const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+      const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
       let out
       assert.doesNotThrow(() => {
         out = recall.execute({ intent: 'DSH 插件 提交 排序', limit: 3 }, { agent: { id: 's1' } })
-      }, `${item.label}：exp_recall 崩了`)
+      }, `${item.label}：engram_recall 崩了`)
       assert.ok(Array.isArray(out.candidates), `${item.label}：候选不是数组`)
       const last = readUsage(dataDir, 50).pop()
       assert.ok(last && last.shadow && last.shadow.tagRankApplied, `${item.label}：没写 tagRankApplied`)
@@ -415,7 +415,7 @@ test('6) tag-registry.json 坏 JSON / 顶层数组 / 空文件：exp_recall 不�
 
 /* ───────────────────── 7) 库文件缺失 ───────────────────── */
 
-test('7) 库文件缺失（store.json/manifest 全无）：shadowReport 结构完整、exp_recall 不崩', () => {
+test('7) 库文件缺失（store.json/manifest 全无）：shadowReport 结构完整、engram_recall 不崩', () => {
   const dataDir = tempDir('engram-iter0250-r1-empty-')
   // 空目录：既无 store.json 也无 manifest。
   let report
@@ -426,11 +426,11 @@ test('7) 库文件缺失（store.json/manifest 全无）：shadowReport 结构�
   assert.equal(report.coverage.visible, 0)
   assert.equal(report.coverage.ratio, null)
 
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
   let out
   assert.doesNotThrow(() => {
     out = recall.execute({ intent: 'DSH 插件 提交', limit: 3 }, { agent: { id: 's1' } })
-  }, '空库让 exp_recall 崩了')
+  }, '空库让 engram_recall 崩了')
   assert.ok(out && Array.isArray(out.candidates), '空库召回没有返回候选数组')
   assertUsageRowsClean(dataDir, '空库召回')
   console.log('R1_EMPTY_LIB ' + JSON.stringify({ candidates: out.candidates.length, report }))
@@ -442,7 +442,7 @@ test('8) 同一数据目录并发：Promise.all + 同步 execute 交替，不崩
   const dataDir = freshLibrary()
   seed(dataDir)
   const tools = makeTools(dataDir, { tagRank: 'shadow' })
-  const recall = toolNamed(tools, 'exp_recall')
+  const recall = toolNamed(tools, 'engram_recall')
   const before = readUsage(dataDir, 5000).length
 
   const syncRuns = 5
@@ -472,7 +472,7 @@ test('8) 同一数据目录并发：Promise.all + 同步 execute 交替，不崩
 test('9) shadow 模式 2MB intent：不崩、耗时 <1s（>1s 记缺陷）', () => {
   const dataDir = freshLibrary()
   seed(dataDir)
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
   const intent = `${'('.repeat(2 * 1024 * 1024 - 'DSH 插件 提交'.length)}DSH 插件 提交`
   assert.equal(intent.length, 2 * 1024 * 1024, '前提：intent 正好 2MB')
 
@@ -480,7 +480,7 @@ test('9) shadow 模式 2MB intent：不崩、耗时 <1s（>1s 记缺陷）', () 
   let out
   assert.doesNotThrow(() => {
     out = recall.execute({ intent, limit: 3 }, { agent: { id: 's1' } })
-  }, '2MB intent 拖垮了 exp_recall')
+  }, '2MB intent 拖垮了 engram_recall')
   const elapsed = performance.now() - started
 
   assert.ok(Array.isArray(out.candidates), '2MB intent 下候选不是数组')
@@ -524,11 +524,11 @@ test('11) tagRank 配置坏值（数字/对象/null/布尔/未知字符串）：
   for (const value of [42, { mode: 'on' }, null, true, 'ON', 'shadowish', '']) {
     const dataDir = freshLibrary('engram-iter0250-r1-cfg-')
     seed(dataDir)
-    const recall = toolNamed(makeTools(dataDir, { tagRank: value }), 'exp_recall')
+    const recall = toolNamed(makeTools(dataDir, { tagRank: value }), 'engram_recall')
     let out
     assert.doesNotThrow(() => {
       out = recall.execute({ intent: 'DSH 插件 提交 排序', limit: 3 }, { agent: { id: 's1' } })
-    }, `tagRank=${JSON.stringify(value)} 拖垮了 exp_recall`)
+    }, `tagRank=${JSON.stringify(value)} 拖垮了 engram_recall`)
     assert.ok(Array.isArray(out.candidates), `tagRank=${JSON.stringify(value)} 候选不是数组`)
     const last = readUsage(dataDir, 50).pop()
     // 只有显式 'on'/'off' 才切换；其余（含 'ON'/'shadowish'/对象/数字/null/布尔）都退回 shadow。
@@ -545,7 +545,7 @@ test('11) tagRank 配置坏值（数字/对象/null/布尔/未知字符串）：
 test('12) coldMode 恒 off：tagRank=on + coldMode=true 时不写 tagRankApplied', () => {
   const dataDir = freshLibrary()
   seed(dataDir)
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'engram_recall')
   const before = readUsage(dataDir, 500).length
   let out
   assert.doesNotThrow(() => {
@@ -566,7 +566,7 @@ test('12) coldMode 恒 off：tagRank=on + coldMode=true 时不写 tagRankApplied
 test('13) tagRank=on：坏 context + 长 intent 合并后仍 ≤8 个、不崩', () => {
   const dataDir = freshLibrary()
   seed(dataDir)
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'engram_recall')
   const cases = [
     { label: '超长 context', context: Array.from({ length: 4000 }, (_, i) => `词${i}`) },
     { label: '非字符串 context', context: [null, 42, {}, ['提交'], '提交'] },
@@ -665,7 +665,7 @@ test('15) usage 行是 null/数组/字符串/数字、shadow 是函数/数组：
 test('16) shadowReport 自己加载 tag-registry：未预先 ensureTagOverrides 也能认出用户对象词，不随进程词表状态漂移', () => {
   resetTagOverridesForTests()
   const dataDir = freshLibrary('engram-iter0250-r1-order-')
-  const record = toolNamed(makeTools(dataDir), 'exp_record')
+  const record = toolNamed(makeTools(dataDir), 'engram_record')
   record.execute(
     { intent: '做一次复盘', action: '写复盘.md', context: ['复盘', '编写'], typeName: '开发' },
     { agent: { id: 's1' } },

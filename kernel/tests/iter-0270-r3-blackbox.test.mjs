@@ -6,14 +6,14 @@
  * 本轮只走**公开入口**：
  *  - store.js 的 `writeStore(dataDir, store, { layout: 'family' })`（旧布局对照/造夹具用默认参数）与
  *    `readStore(dataDir)`（宿主看到的 store 形状，深比较对象）；
- *  - engine.js 的 `createTools(...)` → `exp_record` / `exp_recall` / `exp_feedback` / `exp_type`
+ *  - engine.js 的 `createTools(...)` → `engram_record` / `engram_recall` / `engram_feedback` / `engram_type`
  *    （delete / merge / rename）；
  *  - `tools/migrate-family-layout.mjs` 的 CLI，只在 os.tmpdir() 的**临时副本**上跑。
  * 不 import `familyOf` / `writeFamilyShards` / `familyRelPath` 等内部实现；族文件路径一律从
  * `manifest.buckets` 或 `library/` 目录扫描得到，避免用实现细节「自证」。
  *
  * 覆盖（任务书 R3 四个角度）：
- *  A) 迁移 → exp_record / exp_recall / exp_feedback / exp_type(delete/merge/rename) → readStore 深比较；
+ *  A) 迁移 → engram_record / engram_recall / engram_feedback / engram_type(delete/merge/rename) → readStore 深比较；
  *  B) manifest 丢失 / 损坏、_index 删除、_type 删除后的恢复行为（含声明核对、拒绝半快照、索引重建）；
  *  C) 同 id 副本跨族清理后 manifest 收敛（登记 duplicates → 写盘清标记 → 磁盘与 manifest 一致）；
  *  D) 迁移工具在临时副本上的二次迁移、空库迁移、缺 manifest 退出码（含 dry-run 与字节快照）。
@@ -40,7 +40,7 @@ const AGENT = { agent: { id: 'blackbox-0270-r3' } }
 const TS = '2026-11-18T00:00:00.000Z'
 
 /**
- * 三个族 + 一条未分族 + 两个分类的基础夹具。字段按 exp_record 落库形状给足
+ * 三个族 + 一条未分族 + 两个分类的基础夹具。字段按 engram_record 落库形状给足
  * （typeName / hits / ts / lastSeenAt / outcome / G），迁移与恢复都按真实行验。
  */
 function seedStore() {
@@ -323,14 +323,14 @@ test('1) 迁移（临时副本）：layout family / schema 3、族文件落位�
   }
 })
 
-test('2) 迁移后 exp_record 新增：深比较旧行不变、新行落族、manifest/索引一致、旧 buckets 不复活', () => {
+test('2) 迁移后 engram_record 新增：深比较旧行不变、新行落族、manifest/索引一致、旧 buckets 不复活', () => {
   const { base, copy } = legacyCopy('record-after-migrate')
   try {
     runMigrate(copy)
     const before = readStore(copy)
     const bucketsBefore = snapshotTree(path.join(copy, 'buckets'))
     const tools = makeTools(copy)
-    const out = toolOf(tools, 'exp_record').execute({
+    const out = toolOf(tools, 'engram_record').execute({
       intent: '迁移后新记一条推送', action: 'git push --tags', context: ['DSH插件', '推送'], typeName: '开发',
     }, AGENT)
     assert.equal(out.action, 'added', '迁移后新做法应记为 added')
@@ -355,21 +355,21 @@ test('2) 迁移后 exp_record 新增：深比较旧行不变、新行落族、ma
   }
 })
 
-test('3) 迁移后 exp_record 同做法：同 id / hits+1 / 族名与类型名保留、不新增行', () => {
+test('3) 迁移后 engram_record 同做法：同 id / hits+1 / 族名与类型名保留、不新增行', () => {
   const base = tempDir('update-after-migrate')
   try {
     const seedDir = path.join(base, 'seed')
     const legacy = path.join(base, 'legacy')
     fs.mkdirSync(seedDir)
     writeStore(seedDir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
-    const first = toolOf(makeTools(seedDir), 'exp_record').execute({
+    const first = toolOf(makeTools(seedDir), 'engram_record').execute({
       intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发',
     }, AGENT)
     fs.mkdirSync(legacy)
     writeStore(legacy, readStore(seedDir)) // 真实升级路径：先有旧布局库，再迁移
     assert.equal(runMigrate(legacy).status, 0)
     const before = readStore(legacy)
-    const out = toolOf(makeTools(legacy), 'exp_record').execute({
+    const out = toolOf(makeTools(legacy), 'engram_record').execute({
       intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发',
     }, AGENT)
     assert.equal(out.action, 'updated', '同 intent+action 应就地更新')
@@ -390,14 +390,14 @@ test('3) 迁移后 exp_record 同做法：同 id / hits+1 / 族名与类型名�
   }
 })
 
-test('4) 迁移后 exp_feedback：只改回报相关字段、其余行逐字段不变、写回族文件', () => {
+test('4) 迁移后 engram_feedback：只改回报相关字段、其余行逐字段不变、写回族文件', () => {
   const { base, copy } = legacyCopy('feedback-after-migrate')
   try {
     runMigrate(copy)
     const before = readStore(copy)
     const bucketsBefore = snapshotTree(path.join(copy, 'buckets'))
     const target = 'ex_a' // migrateSeed 的推送族经验
-    const out = toolOf(makeTools(copy), 'exp_feedback').execute({ id: target, result: 'helped', note: 'R3 黑盒' }, AGENT)
+    const out = toolOf(makeTools(copy), 'engram_feedback').execute({ id: target, result: 'helped', note: 'R3 黑盒' }, AGENT)
     assert.equal(out.action, 'feedback')
     assert.equal(out.id, target)
     const after = readStore(copy)
@@ -422,12 +422,12 @@ test('4) 迁移后 exp_feedback：只改回报相关字段、其余行逐字段�
   }
 })
 
-test('5) 迁移后 exp_recall：命中对应族的经验、只读不写盘', () => {
+test('5) 迁移后 engram_recall：命中对应族的经验、只读不写盘', () => {
   const { base, copy } = legacyCopy('recall-after-migrate')
   try {
     runMigrate(copy)
     const snapshotBefore = readSideSnapshot(copy)
-    const recall = toolOf(makeTools(copy), 'exp_recall')
+    const recall = toolOf(makeTools(copy), 'engram_recall')
     const out = recall.execute({ intent: '推送发布', limit: 5, all: true }, AGENT)
     assert.equal(out.error, undefined, `召回报错：${JSON.stringify(out.error)}`)
     const evidenceIds = new Set((out.candidates || []).flatMap((candidate) => (candidate.evidence || []).map((item) => String(item.id))))
@@ -438,13 +438,13 @@ test('5) 迁移后 exp_recall：命中对应族的经验、只读不写盘', () 
   }
 })
 
-test('6) 迁移后 exp_type rename：类型名与行 typeName 同步、族不变、_type.json 更新；manifest 丢失后仍生效', () => {
+test('6) 迁移后 engram_type rename：类型名与行 typeName 同步、族不变、_type.json 更新；manifest 丢失后仍生效', () => {
   const { base, copy } = legacyCopy('rename-after-migrate')
   try {
     runMigrate(copy)
     const before = readStore(copy)
     const devDirBefore = typeDirNames(copy)
-    const out = toolOf(makeTools(copy), 'exp_type').execute({ action: 'rename', name: '开发', newName: '研发部' }, AGENT)
+    const out = toolOf(makeTools(copy), 'engram_type').execute({ action: 'rename', name: '开发', newName: '研发部' }, AGENT)
     assert.equal(out.action, 'rename')
     assert.equal(out.to, '研发部')
     const after = readStore(copy)
@@ -473,12 +473,12 @@ test('6) 迁移后 exp_type rename：类型名与行 typeName 同步、族不变
   }
 })
 
-test('7) 迁移后 exp_type merge：全部改挂目标、族保留、旧目录清理；manifest 丢失后不复活', () => {
+test('7) 迁移后 engram_type merge：全部改挂目标、族保留、旧目录清理；manifest 丢失后不复活', () => {
   const { base, copy } = legacyCopy('merge-after-migrate')
   try {
     runMigrate(copy)
     const before = readStore(copy)
-    const out = toolOf(makeTools(copy), 'exp_type').execute({ action: 'merge', names: ['开发'], newName: '工程' }, AGENT)
+    const out = toolOf(makeTools(copy), 'engram_type').execute({ action: 'merge', names: ['开发'], newName: '工程' }, AGENT)
     assert.equal(out.action, 'merge')
     assert.equal(out.moved, 4)
     const after = readStore(copy)
@@ -507,12 +507,12 @@ test('7) 迁移后 exp_type merge：全部改挂目标、族保留、旧目录�
   }
 })
 
-test('8) 迁移后 exp_type delete：经验改挂未分类、旧目录清理；manifest 丢失后不复活', () => {
+test('8) 迁移后 engram_type delete：经验改挂未分类、旧目录清理；manifest 丢失后不复活', () => {
   const { base, copy } = legacyCopy('delete-after-migrate')
   try {
     runMigrate(copy)
     const before = readStore(copy)
-    const out = toolOf(makeTools(copy), 'exp_type').execute({ action: 'delete', name: '办公' }, AGENT)
+    const out = toolOf(makeTools(copy), 'engram_type').execute({ action: 'delete', name: '办公' }, AGENT)
     assert.equal(out.action, 'delete')
     assert.equal(out.moved, 1)
     const after = readStore(copy)
@@ -671,7 +671,7 @@ test('14) _index 声明的族文件缺失：拒绝重建（报错点名文件）
   }
 })
 
-test('15) 恢复后继续 exp_record：旧数据不丢、新行落族、不退回 buckets、第二次读收敛', async () => {
+test('15) 恢复后继续 engram_record：旧数据不丢、新行落族、不退回 buckets、第二次读收敛', async () => {
   const dir = tempDir('recover-then-record')
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
@@ -679,7 +679,7 @@ test('15) 恢复后继续 exp_record：旧数据不丢、新行落族、不退�
     fs.rmSync(manifestPathOf(dir))
     const recovered = readStore(dir)
     assert.equal(recovered.experiences.length, before.experiences.length)
-    const out = toolOf(makeTools(dir), 'exp_record').execute({
+    const out = toolOf(makeTools(dir), 'engram_record').execute({
       intent: '恢复后新增推送', action: 'git push --no-verify', context: ['DSH插件', '推送'], typeName: '开发',
     }, AGENT)
     const after = readStore(dir)
@@ -702,11 +702,11 @@ test('16) 空分类（0 条经验）在 manifest 丢失后应可恢复（磁盘�
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const created = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    const created = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
     assert.equal(readStore(dir).types.some((type) => String(type.id) === String(created.typeId)), true, '空分类创建后未出现在类型表')
     const metaFile = path.join(libraryRoot(dir), String(created.typeId), '_type.json')
     assert.equal(JSON.parse(fs.readFileSync(metaFile, 'utf8')).name, '空分类甲', '空分类目录缺 _type.json（恢复源）')
-    toolOf(tools, 'exp_type').execute({ action: 'rename', name: '空分类甲', newName: '空分类乙' }, AGENT)
+    toolOf(tools, 'engram_type').execute({ action: 'rename', name: '空分类甲', newName: '空分类乙' }, AGENT)
     const metaAfterRename = JSON.parse(fs.readFileSync(metaFile, 'utf8')).name
     // 故障注入：manifest 丢失（只丢缓存，事实源是 library/）。
     fs.rmSync(manifestPathOf(dir))
@@ -714,7 +714,7 @@ test('16) 空分类（0 条经验）在 manifest 丢失后应可恢复（磁盘�
     const namesAfterLoss = afterLoss.types.map((type) => `${type.id}/${type.name}`)
     const dirsAfterLoss = typeDirNames(dir)
     // 同名重记一次，看是否会为同一个分类再建一个目录/新 typeId。
-    const reRecord = toolOf(makeTools(dir), 'exp_record').execute({
+    const reRecord = toolOf(makeTools(dir), 'engram_record').execute({
       intent: '空分类恢复验证', action: 'echo recover', context: ['DSH插件', '推送'], typeName: '空分类乙',
     }, AGENT)
     const afterRecord = readStore(dir)
@@ -759,8 +759,8 @@ test('17) 同 id 副本跨族（同分类另一族文件 + 同文件重复行）
     await sleep(60)
     readStore(dir)
     assert.equal(manifestMtime(dir), mtimeBefore, '副本清理后第二次读又重写了 manifest')
-    // 写盘（exp_record 走全量读—改—写）应清掉 duplicates 标记，且不复活副本。
-    const out = toolOf(makeTools(dir), 'exp_record').execute({
+    // 写盘（engram_record 走全量读—改—写）应清掉 duplicates 标记，且不复活副本。
+    const out = toolOf(makeTools(dir), 'engram_record').execute({
       intent: '副本清理后新记', action: 'git push --follow-tags', context: ['DSH插件', '推送'], typeName: '开发',
     }, AGENT)
     const after = readStore(dir)
@@ -971,7 +971,7 @@ test('24) 迁移后删 manifest：只认 library/、不读回旧 buckets、不�
     runMigrate(copy)
     const before = readStore(copy)
     const bucketsBefore = snapshotTree(path.join(copy, 'buckets'))
-    toolOf(makeTools(copy), 'exp_record').execute({
+    toolOf(makeTools(copy), 'engram_record').execute({
       intent: '迁后记一条', action: 'git push --dry-run', context: ['DSH插件', '推送'], typeName: '开发',
     }, AGENT)
     const libraryRows = readStore(copy)

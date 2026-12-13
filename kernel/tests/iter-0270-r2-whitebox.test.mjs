@@ -796,7 +796,7 @@ test('[契约 R2-D1] 分族重建遇到重复 id：必须登记 duplicates，且
     }
     const manifestAfterFirst = readManifestFile(dir)
     if (Number(manifestAfterFirst.duplicates) !== 1) {
-      problems.push(`重建时应登记 duplicates=1，供下一次 exp_record 退全量清副本（实测 ${manifestAfterFirst.duplicates}）`)
+      problems.push(`重建时应登记 duplicates=1，供下一次 engram_record 退全量清副本（实测 ${manifestAfterFirst.duplicates}）`)
     }
     const manifestFile = path.join(dir, 'manifest.json')
     const beforeSecond = fs.statSync(manifestFile).mtimeMs

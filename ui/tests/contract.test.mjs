@@ -457,7 +457,7 @@ await check('B-04 effectSummary：注入/skip/条数/分数聚合口径', () => 
     { tool: 'passive-recall', event: 'inject', ids: ['a', 'b'], chars: 100, at: '2026-01-01T00:00:00Z', scores: [0.4, 0.3], query: 'q1' },
     { tool: 'passive-recall', event: 'inject', ids: ['a'], chars: 50, at: '2026-01-02T00:00:00Z', scores: [0.2], query: 'q2' },
     { tool: 'passive-recall', event: 'shadow', skipped: 'low-score' },
-    { tool: 'exp_recall', event: 'inject', ids: ['zzz'], chars: 999, scores: [0.9] },
+    { tool: 'engram_recall', event: 'inject', ids: ['zzz'], chars: 999, scores: [0.9] },
   ])
   assert.equal(data.total, 3, '只统计 passive-recall 行')
   assert.equal(data.injected, 2)

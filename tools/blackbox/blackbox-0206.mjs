@@ -126,11 +126,11 @@ const main = async () => {
     config: {},
   }
 
-  await suite.checkAsync('A3', 'apply 注册 7 个工具（含 exp_review），无重复', async () => {
+  await suite.checkAsync('A3', 'apply 注册 7 个工具（含 engram_review），无重复', async () => {
     const returned = pluginEntry.apply(fakeCtx, {})
     if (returned !== null && typeof returned === 'object' && typeof returned.then === 'function') await returned
     const names = toolDefs.map((def) => def && def.name).filter(Boolean)
-    const expected = ['exp_record', 'exp_recall', 'exp_feedback', 'exp_consolidate', 'exp_skill_attach', 'exp_type', 'exp_review']
+    const expected = ['engram_record', 'engram_recall', 'engram_feedback', 'engram_consolidate', 'engram_skill_attach', 'engram_type', 'engram_review']
     for (const name of expected) {
       if (!names.includes(name)) throw new Error(`缺少工具 ${name}（实际：${names.join(',')}）`)
     }
@@ -167,7 +167,7 @@ const main = async () => {
     }
   })
 
-  await suite.checkAsync('A6', '7 个工具的最小调用都能跑通（含 exp_review），不抛异常', async () => {
+  await suite.checkAsync('A6', '7 个工具的最小调用都能跑通（含 engram_review），不抛异常', async () => {
     const toolDataDir = path.join(home, '工具面', '.exp')
     settings.setCurrentRoot(toolDataDir)
     if (typeof shell.resetSourceCache === 'function') shell.resetSourceCache()
@@ -177,23 +177,23 @@ const main = async () => {
       if (def === undefined) throw new Error(`没有工具 ${name}`)
       return def.execute(args)
     }
-    const made = call('exp_record', { intent: '黑盒冒烟：记一条', action: '调 exp_record', outcome: 'success', context: ['代码', '校验'] })
-    if (!made || typeof made.id !== 'string') throw new Error(`exp_record 回执异常：${JSON.stringify(made).slice(0, 160)}`)
-    const recalled = call('exp_recall', { intent: '黑盒冒烟' })
-    if (!Array.isArray(recalled.candidates) || recalled.candidates.length === 0) throw new Error('exp_recall 没有候选')
-    const types = call('exp_type', { action: 'list' })
-    if (!Array.isArray(types.types) || types.types.length === 0) throw new Error('exp_type list 没有分类')
-    const labels = call('exp_type', { action: 'labels' })
-    if (!Array.isArray(labels.labels) || labels.labels.length === 0) throw new Error('exp_type labels 没有标签')
-    const due = call('exp_review', { action: 'due' })
-    if (due === null || typeof due !== 'object') throw new Error(`exp_review due 回执异常：${JSON.stringify(due).slice(0, 160)}`)
-    const feedback = call('exp_feedback', { id: made.id, result: 'helped' })
-    if (feedback === null || typeof feedback !== 'object') throw new Error('exp_feedback 回执异常')
-    const consolidate = call('exp_consolidate', { intent: '黑盒冒烟' })
-    if (consolidate === null || typeof consolidate !== 'object') throw new Error('exp_consolidate 回执异常')
+    const made = call('engram_record', { intent: '黑盒冒烟：记一条', action: '调 engram_record', outcome: 'success', context: ['代码', '校验'] })
+    if (!made || typeof made.id !== 'string') throw new Error(`engram_record 回执异常：${JSON.stringify(made).slice(0, 160)}`)
+    const recalled = call('engram_recall', { intent: '黑盒冒烟' })
+    if (!Array.isArray(recalled.candidates) || recalled.candidates.length === 0) throw new Error('engram_recall 没有候选')
+    const types = call('engram_type', { action: 'list' })
+    if (!Array.isArray(types.types) || types.types.length === 0) throw new Error('engram_type list 没有分类')
+    const labels = call('engram_type', { action: 'labels' })
+    if (!Array.isArray(labels.labels) || labels.labels.length === 0) throw new Error('engram_type labels 没有标签')
+    const due = call('engram_review', { action: 'due' })
+    if (due === null || typeof due !== 'object') throw new Error(`engram_review due 回执异常：${JSON.stringify(due).slice(0, 160)}`)
+    const feedback = call('engram_feedback', { id: made.id, result: 'helped' })
+    if (feedback === null || typeof feedback !== 'object') throw new Error('engram_feedback 回执异常')
+    const consolidate = call('engram_consolidate', { intent: '黑盒冒烟' })
+    if (consolidate === null || typeof consolidate !== 'object') throw new Error('engram_consolidate 回执异常')
     let attachError = ''
-    try { call('exp_skill_attach', { slug: 'no-such-skill-blackbox' }) } catch (error) { attachError = String(error && error.message ? error.message : error) }
-    if (attachError === '') throw new Error('exp_skill_attach 对不存在的技能应当报错')
+    try { call('engram_skill_attach', { slug: 'no-such-skill-blackbox' }) } catch (error) { attachError = String(error && error.message ? error.message : error) }
+    if (attachError === '') throw new Error('engram_skill_attach 对不存在的技能应当报错')
   })
 
   // ================= B. 新用户 =================
@@ -341,7 +341,7 @@ const main = async () => {
   await suite.checkAsync('C6', '升级后继续记录：旧数据不丢（2 → 3 条）', async () => {
     const made = await caller(legacySource, '/record', 'POST', {
       intent: '升级后再记一条',
-      action: '调用 exp_record',
+      action: '调用 engram_record',
       outcome: 'success',
       context: ['代码', '校验'],
     })

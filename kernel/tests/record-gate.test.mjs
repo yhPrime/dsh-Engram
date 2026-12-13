@@ -13,8 +13,8 @@ function setup() {
   ensureDefaultTypes(dir)
   // autoBind=false：门槛用例不该依赖本机会话目录，避免测试结果随宿主会话漂移。
   const tools = buildTools((definition) => definition, { dataDir: dir, autoBind: false })
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  assert.ok(record, 'exp_record 未注册')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  assert.ok(record, 'engram_record 未注册')
   return {
     dir,
     record,

@@ -119,8 +119,8 @@ function makeToolsFor(dataDir, tagRank) {
 }
 
 function recallOf(tools) {
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
-  assert.ok(recall, '工具面里没有 exp_recall')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
+  assert.ok(recall, '工具面里没有 engram_recall')
   return recall
 }
 
@@ -346,10 +346,10 @@ test('① 20 条真实意图：shadow/off 候选 id 序列逐条完全一致，o
     assert.equal(shadow.count, off.count, `shadow/off 候选数不同：${intent}`)
     assert.equal(on.count, on.ids.length, `on 候选 id 数与候选数不一致：${intent}`)
 
-    // 一轮召回只追加一行 usage，且三档都确实走的是 exp_recall。
+    // 一轮召回只追加一行 usage，且三档都确实走的是 engram_recall。
     for (const run of [off, shadow, on]) {
       assert.equal(run.appended.length, 1, `一次召回应只追加 1 行 usage：mode=${run.mode} ${intent}`)
-      assert.equal(run.appended[0].tool, 'exp_recall')
+      assert.equal(run.appended[0].tool, 'engram_recall')
     }
 
     // 档位确实生效：shadow 落 tagRankApplied；off 不抽；on 不写影子标签。
@@ -410,7 +410,7 @@ test('② 真实 usage 独立解析 shadowReport：样本/中位数/比例/覆�
     const newOverlaps = []
     let newTagRank = 0
     for (const [index, row] of batch.appended.entries()) {
-      assert.equal(row.tool, 'exp_recall', `第 ${index + 1} 行不是 exp_recall`)
+      assert.equal(row.tool, 'engram_recall', `第 ${index + 1} 行不是 engram_recall`)
       const shadow = row.shadow
       assert.ok(shadow && typeof shadow === 'object', `第 ${index + 1} 行没有 shadow：${JSON.stringify(shadow)}`)
       assert.equal(typeof shadow.overlapAt5, 'number', `第 ${index + 1} 行 overlapAt5 不是 number：${JSON.stringify(shadow.overlapAt5)}`)

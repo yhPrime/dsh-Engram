@@ -75,8 +75,8 @@ export function runDualRun(options = {}) {
     throw error
   }
   const common = { dataDir, slimRecall: false, usageLog: false, autoRecord: false, readOnly: true }
-  const legacyTool = toolsFor({ ...common, legacyRanking: true, graphRetrieval: false })('exp_recall')
-  const graphTool = toolsFor({ ...common, legacyRanking: false, graphRetrieval: true })('exp_recall')
+  const legacyTool = toolsFor({ ...common, legacyRanking: true, graphRetrieval: false })('engram_recall')
+  const graphTool = toolsFor({ ...common, legacyRanking: false, graphRetrieval: true })('engram_recall')
   const runOne = (tool, item) => {
     const started = performance.now()
     const payload = tool.execute({ intent: item.query, limit, detail: true })

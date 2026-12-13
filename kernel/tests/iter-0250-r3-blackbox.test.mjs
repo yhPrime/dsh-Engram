@@ -1,7 +1,7 @@
 /**
  * 0.25.0 第 3 轮 · 黑盒测试（公开入口回归）
  *
- * 本轮只从公开入口看行为：createTools 暴露的 exp_record / exp_recall 执行函数、
+ * 本轮只从公开入口看行为：createTools 暴露的 engram_record / engram_recall 执行函数、
  * store.js 的 readUsage / readStore、tag-rank.js 的 shadowReport。不读内部函数、不看源码分支。
  *
  * 覆盖（对应 R3 分工）：
@@ -58,16 +58,16 @@ function toolOf(tools, name) {
 }
 
 function recordAll(dataDir, rows) {
-  const record = toolOf(makeTools(dataDir), 'exp_record')
+  const record = toolOf(makeTools(dataDir), 'engram_record')
   return rows.map((row) => record.execute({ ...row, outcome: row.outcome || 'success' }, AGENT))
 }
 
 function recallTool(dataDir, tagRank, extra = {}) {
-  return toolOf(makeTools(dataDir, tagRank === undefined ? { ...extra } : { tagRank, ...extra }), 'exp_recall')
+  return toolOf(makeTools(dataDir, tagRank === undefined ? { ...extra } : { tagRank, ...extra }), 'engram_recall')
 }
 
 function recallUsage(dataDir) {
-  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'exp_recall')
+  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'engram_recall')
 }
 
 function lastRecallUsage(dataDir) {
@@ -492,23 +492,23 @@ test('8) shadowReport 与 readUsage 独立对账：0–5 闭区间、越界/非�
     // 独立对账夹具：合法样本只有 0 和 5（中位数 2.5）；
     // 越界的 6 / 5.0001 / -1 / -0.0001 若被计入，中位数会变成 5 / 5 / 0，能直接暴露边界漏判。
     writeUsageRows(dataDir, [
-      { tool: 'exp_recall', shadow: { overlapAt5: 0 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 5 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 6 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 5.0001 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: -1 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: -0.0001 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: null } },
-      { tool: 'exp_recall', shadow: { overlapAt5: '4' } },
-      { tool: 'exp_recall', shadow: { overlapAt5: false } },
-      { tool: 'exp_recall', shadow: { overlapAt5: true } },
-      { tool: 'exp_recall', shadow: { overlapAt5: {} } },
-      { tool: 'exp_recall', shadow: {} },
-      { tool: 'exp_recall', shadow: 'not-an-object' },
-      { tool: 'exp_recall', shadow: null },
-      { tool: 'exp_recall', shadow: { tagRankApplied: null } },
-      { tool: 'exp_recall', shadow: { tagRankApplied: { mode: 'shadow' } } },
-      { tool: 'exp_recall' },
+      { tool: 'engram_recall', shadow: { overlapAt5: 0 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 5 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 6 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 5.0001 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: -1 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: -0.0001 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: null } },
+      { tool: 'engram_recall', shadow: { overlapAt5: '4' } },
+      { tool: 'engram_recall', shadow: { overlapAt5: false } },
+      { tool: 'engram_recall', shadow: { overlapAt5: true } },
+      { tool: 'engram_recall', shadow: { overlapAt5: {} } },
+      { tool: 'engram_recall', shadow: {} },
+      { tool: 'engram_recall', shadow: 'not-an-object' },
+      { tool: 'engram_recall', shadow: null },
+      { tool: 'engram_recall', shadow: { tagRankApplied: null } },
+      { tool: 'engram_recall', shadow: { tagRankApplied: { mode: 'shadow' } } },
+      { tool: 'engram_recall' },
     ])
 
     const usageFile = path.join(dataDir, 'usage.jsonl')

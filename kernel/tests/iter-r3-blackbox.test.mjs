@@ -4,7 +4,7 @@
  *
  * 纪律：
  * - 只 import `kernel/engine.js` 的 `createTools`，不 import `kernel/skills.js` 内部函数；
- *   工具用 `tool.execute(args, exec)` 调用，造数据全走 exp_record / exp_consolidate / exp_feedback。
+ *   工具用 `tool.execute(args, exec)` 调用，造数据全走 engram_record / engram_consolidate / engram_feedback。
  * - 会话是手搓的假会话（seq + surface.nodes + eventAt），模拟宿主可见面；真实宿主接受度属人工未验。
  *
  * 本轮新角度（相对既有 `iter-blackbox.test.mjs` 8 条与 `iter-r2-blackbox.test.mjs` 6 条）：
@@ -101,22 +101,22 @@ const readUsageRows = (dataDir) => readUsageText(dataDir)
 
 /** 本轮的命中行（失败行由工具守卫另写，命中行才带 hit/reused）。 */
 const hitRows = (dataDir) => readUsageRows(dataDir)
-  .filter((row) => row.tool === 'exp_recall' && row.hit === true)
+  .filter((row) => row.tool === 'engram_recall' && row.hit === true)
 
 const failedRows = (dataDir) => readUsageRows(dataDir)
-  .filter((row) => row.tool === 'exp_recall' && row.ok === false)
+  .filter((row) => row.tool === 'engram_recall' && row.ok === false)
 
 const sha16 = (text) => createHash('sha256').update(String(text), 'utf8').digest('hex').slice(0, 16)
 
 /**
  * 用工具入口造一个高确定技能：3 条同族样本（2 正 1 负，显式 taskId 让三条并存）→
- * exp_consolidate 沉淀 → exp_feedback(helped) ×3 养熟。
+ * engram_consolidate 沉淀 → engram_feedback(helped) ×3 养熟。
  */
 function seedSkill(tools, options = {}) {
   const tag = randomUUID().slice(0, 8)
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   const samples = [
     { action: '保存为 UTF-8 BOM 并用 CRLF 换行', outcome: 'success' },
     { action: '用 BOM 编码保存 ps1，换行统一 CRLF', outcome: 'success' },
@@ -155,7 +155,7 @@ function makeWorld(config = {}) {
     skillName: 'PowerShell 脚本编码 R3',
     body: FULL_BODY,
   })
-  return { dataDir, tools, recall: toolOf(tools, 'exp_recall'), skill }
+  return { dataDir, tools, recall: toolOf(tools, 'engram_recall'), skill }
 }
 
 /** 假宿主会话：seq + surface.nodes（可见面）+ eventAt。 */
@@ -278,7 +278,7 @@ await check('2 intent 空串/纯空白报错、4000 字有界且显式截断、�
   assert.ok(long.intent.endsWith('…'), 'payload.intent 截断必须带省略号')
   assert.ok(long.intent.startsWith('意图'), '截断必须保留前缀')
 
-  const longRow = readUsageRows(world.dataDir).filter((row) => row.tool === 'exp_recall').at(-1)
+  const longRow = readUsageRows(world.dataDir).filter((row) => row.tool === 'engram_recall').at(-1)
   assert.equal(longRow.hit, false, '超长 intent 未命中，usage 不得写 hit:true')
   assert.ok(longRow.intent.length <= 120, `usage.intent 应截断到 ≤120 字，实际 ${longRow.intent.length}`)
   assert.equal(longRow.reused, undefined, '未命中行不得出现 reused')
@@ -372,7 +372,7 @@ await check('4 usage 字段语义：session 稳定/跨会话不同、bodyHash �
   const rows = hitRows(world.dataDir)
   assert.equal(rows.length, 4, `应有 4 条命中行，实际 ${rows.length}`)
   for (const [index, row] of rows.entries()) {
-    assert.equal(row.tool, 'exp_recall')
+    assert.equal(row.tool, 'engram_recall')
     assert.equal(row.hit, true, `第 ${index + 1} 行必须是命中行`)
     assert.match(row.session, /^[0-9a-f]{8}$/, `session 应是 8 位短哈希：${row.session}`)
     assert.match(row.bodyHash, /^[0-9a-f]{16}$/, `bodyHash 应是 16 位：${row.bodyHash}`)
@@ -426,7 +426,7 @@ await check('5 运行中热切换：skillCatalog=false 下一次立即回退，�
     skillName: 'PowerShell 热切换 R3',
     body: FULL_BODY,
   })
-  const recall = toolOf(tools, 'exp_recall')
+  const recall = toolOf(tools, 'engram_recall')
   const host = newHost('switch')
 
   const s1 = recall.execute({ intent: INTENT }, host.exec)

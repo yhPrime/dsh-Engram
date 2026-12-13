@@ -54,8 +54,8 @@ function writeSession(root, sessionId, events) {
 
 function recordOf(dataDir, config = {}) {
   const tools = createTools({ dataDir, ...config }, (definition) => definition)
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  assert.ok(record, 'exp_record 未注册')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  assert.ok(record, 'engram_record 未注册')
   return record
 }
 
@@ -100,11 +100,11 @@ test('autoTagsOf：词面命中优先于规则兜底；对象兜底只取最具�
 })
 
 test('autoTagsOf：动作最多 2 个——词面优先，规则补齐，第三个规则命中被截掉', () => {
-  // 三条动作规则都命中（npm test / plugin_manager / exp_type），只留前两个（分类被截）。
+  // 三条动作规则都命中（npm test / plugin_manager / engram_type），只留前两个（分类被截）。
   const rulesOnly = autoTagsOf({
     intent: '收尾整理一下',
     cwd: String.raw`C:\ws`,
-    tools: [{ name: 'pwsh', args: { command: 'npm test; plugin_manager install; exp_type action=list' } }],
+    tools: [{ name: 'pwsh', args: { command: 'npm test; plugin_manager install; engram_type action=list' } }],
   })
   assert.deepEqual(rulesOnly, ['校验', '注册'], '动作兜底最多两个，且按 ACTION_RULES 顺序')
 

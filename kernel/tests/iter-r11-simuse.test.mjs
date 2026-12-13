@@ -126,7 +126,7 @@ const makeSkill = (dataDir, spec, overrides = {}) => createSkill(dataDir, {
 })
 
 /**
- * 一个数据目录 + 真实的 `agent/pre-step` 钩子 + 真实的 `exp_recall`，可挂多个伪造会话。
+ * 一个数据目录 + 真实的 `agent/pre-step` 钩子 + 真实的 `engram_recall`，可挂多个伪造会话。
  * 注册表按 sessionId 分桶，只共享技能库（dataDir）。
  *
  * `agentId`：
@@ -141,8 +141,8 @@ function newWorld(options = {}) {
   const config = { catalogMaxSkills: 5, catalogDescriptionChars: 300, ...(options.config || {}) }
   const hook = createSkillCatalogHook({ config: { skillCatalog: true, ...config }, dataDirOf: () => dataDir, audit: () => {} })
   const recall = buildTools((definition) => definition, { dataDir, skillCatalog: true, ...config })
-    .find((item) => item.name === 'exp_recall')
-  assert.ok(recall, 'exp_recall 工具必须存在')
+    .find((item) => item.name === 'engram_recall')
+  assert.ok(recall, 'engram_recall 工具必须存在')
   const stages = new Map()
   return {
     dataDir,
@@ -213,11 +213,11 @@ function newWorld(options = {}) {
           }
           return { decision, out, added: published.length - before }
         },
-        /** 调真实 `exp_recall`；工具结果落在 `session.seq`（= 注册表 givenAt）。 */
+        /** 调真实 `engram_recall`；工具结果落在 `session.seq`（= 注册表 givenAt）。 */
         call(args) {
           const out = recall.execute(args, { agent: agentOf() })
           stage.lastResultSeq = session.seq
-          append({ type: 'tool/result', data: { tool: 'exp_recall', value: out } })
+          append({ type: 'tool/result', data: { tool: 'engram_recall', value: out } })
           return out
         },
         hide(seqs) {
@@ -302,7 +302,7 @@ function assertCatalogShape(message, expectedNames, options = {}) {
   assertCleanUnicode(JSON.stringify(message), '目录消息整体')
   const text = message.content[0].text
   assert.ok(text.includes('<system-reminder>') && text.includes('</system-reminder>'), '目录要有 system-reminder 包裹')
-  assert.ok(text.includes('exp_recall'), '目录文案必须带取正文指引')
+  assert.ok(text.includes('engram_recall'), '目录文案必须带取正文指引')
   for (const marker of options.markers || []) {
     assert.ok(!JSON.stringify(message).includes(marker), `目录不得含正文细节 ${marker}`)
   }
@@ -891,7 +891,7 @@ await check('R11-6 复用中load:true→regive/load全文且目录不重发、�
   assertCatalogShape(stage.published[0].message, [`engram:${SPECS.A.slug}`], { update: false, dataDir: world.dataDir })
   assert.equal(stage.call({ skill: SPECS.A.slug }).mode, 'skill-reuse')
 
-  /* 模型按回执重取：`exp_recall({skill, load:true})`。 */
+  /* 模型按回执重取：`engram_recall({skill, load:true})`。 */
   const loaded = stage.call({ skill: SPECS.A.slug, load: true })
   assert.equal(loaded.mode, 'skill', 'load:true 必须给全文而不是复用回执')
   assert.equal(loaded.give.state, 'regive')

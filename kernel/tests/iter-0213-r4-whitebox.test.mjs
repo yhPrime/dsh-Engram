@@ -88,7 +88,7 @@ async function runCase(name, body) {
 const newDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'exp-0213-r4-wb-'))
 /** autoBind:false：不读真实会话目录，sessionId 留空，结果可重复。 */
 const toolsOf = (dir, config = {}) => buildTools(defineTool, { dataDir: dir, autoBind: false, ...config })
-const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'exp_record')
+const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'engram_record')
 const rowsOf = (dir) => readStore(dir).experiences
 const typesOf = (dir) => readStore(dir).types
 const typeIdOf = (dir, name) => {
@@ -532,7 +532,7 @@ await runCase('⑦ 跨类型合并后 verdict/pending/verdicts 与 usage 行字�
     t.eq(row.G, 0.8, '⑦-1：落库 G 应为成功回报')
     t.ok(typeof row.taskId === 'string' && row.taskId !== '', '⑦-1：taskId 不得丢')
     t.ok(typeof row.registeredAt === 'string' && row.registeredAt !== '', '⑦-1：registeredAt 不得丢')
-    const usageRows = readUsage(dir, 50).filter((item) => item.tool === 'exp_record')
+    const usageRows = readUsage(dir, 50).filter((item) => item.tool === 'engram_record')
     const last = usageRows[usageRows.length - 1]
     t.ok(last !== undefined, '⑦-1：应有 usage 行')
     t.eq(last.op, 'updated', '⑦-1 usage：op 应为 updated')
@@ -571,7 +571,7 @@ await runCase('⑦ 跨类型合并后 verdict/pending/verdicts 与 usage 行字�
     t.eq(row.typeName, '乙类', '⑦-2：落库类型应为乙类')
     t.ok(Array.isArray(row.history) && row.history.some((event) => event && event.type === 'verdict'), '⑦-2：回填产生的 history 事件不得丢')
     t.eq(rowsOf(dir).length, 1, '⑦-2：应只有一条（就地合并）')
-    const usageRows = readUsage(dir, 50).filter((item) => item.tool === 'exp_record')
+    const usageRows = readUsage(dir, 50).filter((item) => item.tool === 'engram_record')
     const last = usageRows[usageRows.length - 1]
     t.ok(last !== undefined, '⑦-2：应有 usage 行')
     t.eq(last.op, 'updated', '⑦-2 usage：op 应为 updated')

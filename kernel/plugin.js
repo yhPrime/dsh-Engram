@@ -1,5 +1,5 @@
 /**
- * DSH 插件入口（可安装/开启/禁用）：注册工具面（exp_record / exp_recall / exp_feedback / exp_type）。
+ * DSH 插件入口（可安装/开启/禁用）：注册工具面（engram_record / engram_recall / engram_feedback / engram_type）。
  *
  * Provider 本身由 memory-spaces 作为子 Fiber 挂载（在「记忆引擎 → Provider」里开关）；
  * 这个入口让本包同时是一个普通的 DSH 插件，出现在插件管理里，可整体启停工具面。
@@ -90,9 +90,9 @@ export async function apply(ctx, rawConfig = {}) {
 
   const tools = createTools(config, defineTool)
   // 自动记录钩子（0.24.1 引入 / 0.51 B-06 默认开）：回合收尾时把交付过程落成一条经验；关掉用 `autoRecord: false`。
-  const recordTool = tools.find((tool) => tool.name === 'exp_record') || null
-  const objectTool = tools.find((tool) => tool.name === 'exp_object') || null
-  // 自动记录是可选项：auto-record.js 缺件只关自动记录，exp_* 工具面不受影响。
+  const recordTool = tools.find((tool) => tool.name === 'engram_record') || null
+  const objectTool = tools.find((tool) => tool.name === 'engram_object') || null
+  // 自动记录是可选项：auto-record.js 缺件只关自动记录，engram_* 工具面不受影响。
   const autoRecordModule = recordTool === null ? null : await optionalModule('./auto-record.js', config, 'auto record')
   const recorder = recordTool === null || autoRecordModule === null || typeof autoRecordModule.createAutoRecorder !== 'function'
     ? null
@@ -185,10 +185,10 @@ export async function apply(ctx, rawConfig = {}) {
 
   const register = (target) => {
     // 一次性把「宿主转换后的 JSON Schema」记进审计日志：provider 严格校验报错时（如
-    // exp_consolidate 的 anyOf 报错）只能从真实 schema 定位，不能靠猜。
+    // engram_consolidate 的 anyOf 报错）只能从真实 schema 定位，不能靠猜。
     try {
-      const probe = tools.find((tool) => tool.name === 'exp_consolidate')
-      if (probe) audit(config, `apply: exp_consolidate schema ${JSON.stringify(probe.parameters).slice(0, 1500)}`)
+      const probe = tools.find((tool) => tool.name === 'engram_consolidate')
+      if (probe) audit(config, `apply: engram_consolidate schema ${JSON.stringify(probe.parameters).slice(0, 1500)}`)
     } catch {
       // 探测失败不影响注册。
     }

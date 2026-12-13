@@ -66,7 +66,7 @@ export const LEGACY_OBJECT_TAGS = new Set([
 
 /**
  * 0.38：族名唯一校验入口（族 = 可复用动作模式；一条对象 = 描述 + 族 + 方向）。
- * `exp_family` / `exp_object` / `exp_record` 三条建族路径共用，堵住「绕过校验自动建族」的口子。
+ * `engram_family` / `engram_object` / `engram_record` 三条建族路径共用，堵住「绕过校验自动建族」的口子。
  * 合法返回规范化族名；非法抛错。纯函数，不写盘。
  */
 export function validateFamilyName(raw) {
@@ -236,7 +236,7 @@ export function representativesOf(store) {
 
 /**
  * 0.33 族管理（纯逻辑，不写盘）：list/create/rename/merge/assign/delete。
- * 词表/对象面规则复用 tag-registry；写盘由调用方（exp_family / UI API）负责。
+ * 词表/对象面规则复用 tag-registry；写盘由调用方（engram_family / UI API）负责。
  * @returns {{result: object, changed: boolean}}
  */
 export function manageFamilies(store, action, args = {}) {
@@ -276,7 +276,7 @@ export function manageFamilies(store, action, args = {}) {
   if (action === 'create') {
     const family = checkName(args.family)
     const exists = rows.some((row) => familyOfRow(row) === family)
-    return { changed: false, result: { family, created: !exists, materialized: false, note: exists ? '族已存在' : '已登记；首次 exp_record.family 写入时落盘' } }
+    return { changed: false, result: { family, created: !exists, materialized: false, note: exists ? '族已存在' : '已登记；首次 engram_record.family 写入时落盘' } }
   }
   if (action === 'rename' || action === 'merge') {
     // 0.38：来源族名非字符串明确拒，别 String()/normalize 强转成族名。
@@ -340,7 +340,7 @@ export function manageFamilies(store, action, args = {}) {
     const family = normalizeFamilyName(args.family)
     if (family === '') throw new Error('族名不能为空')
     if (family === '未分族') throw new Error('「未分族」是保留族名，不能删除')
-    if (rowsOf(family).length > 0) throw new Error('族里还有经验，先 exp_family assign 再删除')
+    if (rowsOf(family).length > 0) throw new Error('族里还有经验，先 engram_family assign 再删除')
     return { changed: false, result: { family, deleted: true, note: '空族无需落盘；未分族不可删除' } }
   }
   throw new Error('未知 action：' + action)

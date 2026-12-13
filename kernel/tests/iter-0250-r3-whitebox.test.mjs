@@ -49,13 +49,13 @@ function toolsOf(dataDir, extra = {}) {
 }
 
 function recallOf(dataDir, extra = {}) {
-  const tool = toolsOf(dataDir, extra).find((item) => item.name === 'exp_recall')
-  assert.ok(tool, 'exp_recall 未注册')
+  const tool = toolsOf(dataDir, extra).find((item) => item.name === 'engram_recall')
+  assert.ok(tool, 'engram_recall 未注册')
   return tool
 }
 
 function recallRows(dataDir) {
-  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'exp_recall')
+  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'engram_recall')
 }
 
 function lastRecallRow(dataDir) {
@@ -66,7 +66,7 @@ function appliedOf(row) {
   return row && row.shadow && typeof row.shadow === 'object' ? row.shadow.tagRankApplied : undefined
 }
 
-/** 最后一条 exp_recall 的 tagRankApplied；on/off 不写，返回 undefined。 */
+/** 最后一条 engram_recall 的 tagRankApplied；on/off 不写，返回 undefined。 */
 function lastApplied(dataDir) {
   return appliedOf(lastRecallRow(dataDir))
 }
@@ -346,9 +346,9 @@ test('7) 三档对照：shadow / off 在 weak<0.2 时都应清空候选（回归
 test('8) shadowReport：2.5 / 5 / 0 都是合法 overlapAt5，样本 3、中位数 2.5、比例 0.5', () => {
   const dataDir = tempDir()
   writeUsage(dataDir, [
-    { tool: 'exp_recall', shadow: { overlapAt5: 2.5 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 5 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 0 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 2.5 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 5 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 0 } },
   ])
   assert.deepEqual(shadowReport(dataDir), {
     samples: 3,
@@ -368,8 +368,8 @@ test('8) shadowReport：2.5 / 5 / 0 都是合法 overlapAt5，样本 3、中位�
 test('9) shadowReport：-0.1 / 5.1 越界剔除；混入合法值时 samples 只数合法值', () => {
   const outOfRange = tempDir()
   writeUsage(outOfRange, [
-    { tool: 'exp_recall', shadow: { overlapAt5: -0.1 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 5.1 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: -0.1 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 5.1 } },
   ])
   assert.deepEqual(shadowReport(outOfRange), {
     samples: 0,
@@ -385,11 +385,11 @@ test('9) shadowReport：-0.1 / 5.1 越界剔除；混入合法值时 samples 只
 
   const mixed = tempDir()
   writeUsage(mixed, [
-    { tool: 'exp_recall', shadow: { overlapAt5: -0.1 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 2.5 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 5.1 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 5 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 0 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: -0.1 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 2.5 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 5.1 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 5 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 0 } },
   ])
   assert.deepEqual(shadowReport(mixed), {
     samples: 3,
@@ -409,13 +409,13 @@ test('9) shadowReport：-0.1 / 5.1 越界剔除；混入合法值时 samples 只
 test('10) shadowReport：null/false/空串/字符串真值/true/数组/对象都不算数字；[2.5,5] 中位数 3.75、比例 0.75', () => {
   const nonNumbers = tempDir()
   writeUsage(nonNumbers, [
-    { tool: 'exp_recall', shadow: { overlapAt5: null } },
-    { tool: 'exp_recall', shadow: { overlapAt5: false } },
-    { tool: 'exp_recall', shadow: { overlapAt5: '' } },
-    { tool: 'exp_recall', shadow: { overlapAt5: '3' } },
-    { tool: 'exp_recall', shadow: { overlapAt5: true } },
-    { tool: 'exp_recall', shadow: { overlapAt5: [] } },
-    { tool: 'exp_recall', shadow: { overlapAt5: {} } },
+    { tool: 'engram_recall', shadow: { overlapAt5: null } },
+    { tool: 'engram_recall', shadow: { overlapAt5: false } },
+    { tool: 'engram_recall', shadow: { overlapAt5: '' } },
+    { tool: 'engram_recall', shadow: { overlapAt5: '3' } },
+    { tool: 'engram_recall', shadow: { overlapAt5: true } },
+    { tool: 'engram_recall', shadow: { overlapAt5: [] } },
+    { tool: 'engram_recall', shadow: { overlapAt5: {} } },
   ])
   assert.equal(shadowReport(nonNumbers).samples, 0, '以前 Number() 会把 null/空串/false 当 0，现在必须剔除')
   assert.equal(shadowReport(nonNumbers).overlapMedian, null)
@@ -423,8 +423,8 @@ test('10) shadowReport：null/false/空串/字符串真值/true/数组/对象都
 
   const even = tempDir()
   writeUsage(even, [
-    { tool: 'exp_recall', shadow: { overlapAt5: 2.5 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 5 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 2.5 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 5 } },
   ])
   assert.deepEqual(shadowReport(even), {
     samples: 2,
@@ -444,9 +444,9 @@ test('10) shadowReport：null/false/空串/字符串真值/true/数组/对象都
 test('11) shadowReport：越界 overlap 不计入 samples，但同一行的 tagRankApplied 仍计入 tagRankSamples', () => {
   const dataDir = tempDir()
   writeUsage(dataDir, [
-    { tool: 'exp_recall', shadow: { overlapAt5: 5.1, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 0, merged: 0 } } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 2.5, tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 2.5 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 5.1, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 0, merged: 0 } } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 2.5, tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 2.5 } },
   ])
   assert.deepEqual(shadowReport(dataDir), {
     samples: 2,
@@ -512,7 +512,7 @@ test('13) 同源核对：SETTINGS_SPEC 里带 default 且 ENGINE 也有的键，
 
 /* ═════════ 14. 默认档位传播：不传 tagRank 时 tools 实际走 shadow ═════════ */
 
-test('14) 默认档位传播：不传 tagRank 时 exp_recall 实际按 shadow 落 tagRankApplied', () => {
+test('14) 默认档位传播：不传 tagRank 时 engram_recall 实际按 shadow 落 tagRankApplied', () => {
   const dataDir = tempDir()
   writeLegacyStore(dataDir, [storeRow('r_default', '甲做法', ['PPT'], '默认档位观测')])
   const out = recallOf(dataDir, {}).execute({ intent: '默认档位观测', limit: 1 }, AGENT)

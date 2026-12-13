@@ -1,8 +1,8 @@
 /**
  * 技能工具接入测试（0.30.0）
- *  - exp_recall：高确定技能只返回技能本身（candidates 为空）；
- *  - exp_record：带 skillId 回填 confidence；带 blockedBy 更新签名计数；
- *  - exp_feedback：skill:<slug> 改技能账本，hurt 降级；
+ *  - engram_recall：高确定技能只返回技能本身（candidates 为空）；
+ *  - engram_record：带 skillId 回填 confidence；带 blockedBy 更新签名计数；
+ *  - engram_feedback：skill:<slug> 改技能账本，hurt 降级；
  *  - 经验条与技能互不取代。
  * Run: node tests/skill-tools.test.mjs
  */
@@ -51,7 +51,7 @@ const setup = () => {
 check('0.37：{intent} 不再返回技能（技能彻底退出召回）', () => {
   const { call, made, dataDir } = setup()
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const recalled = call('exp_recall', { intent: INTENT })
+  const recalled = call('engram_recall', { intent: INTENT })
   assert.notEqual(recalled.mode, 'skill')
   assert.notEqual(recalled.mode, 'skill-trial')
 })
@@ -59,7 +59,7 @@ check('0.37：{intent} 不再返回技能（技能彻底退出召回）', () => 
 check('0.37：按 {skill} 明确取，仍给正文', () => {
   const { call, made, dataDir } = setup()
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const got = call('exp_recall', { skill: made.slug })
+  const got = call('engram_recall', { skill: made.slug })
   assert.equal(got.mode, 'skill')
   assert.equal(got.skill.id, made.slug)
   assert.ok(got.skill.body.includes('## 做法'))
@@ -67,13 +67,13 @@ check('0.37：按 {skill} 明确取，仍给正文', () => {
 
 check('非高确定技能：召回仍走普通经验路径', () => {
   const { call } = setup()
-  const recalled = call('exp_recall', { intent: INTENT })
+  const recalled = call('engram_recall', { intent: INTENT })
   assert.notEqual(recalled.mode, 'skill')
 })
 
 check('record 带 skillId + blockedBy：写经验、更新技能签名计数', () => {
   const { call, made, skill, dataDir } = setup()
-  const recorded = call('exp_record', {
+  const recorded = call('engram_record', {
     intent: INTENT, action: '用 BOM 保存', outcome: 'failed', type: '环境 / 部署',
     skillId: `skill:${made.slug}`, blockedBy: 'PS 5.1 中文乱码 第 12 行', note: '中文乱码',
   })
@@ -88,7 +88,7 @@ check('record 带 skillId + blockedBy：写经验、更新技能签名计数', (
 
 check('record 带 skillId 成功：技能 confidence helped +1', () => {
   const { call, made, skill } = setup()
-  call('exp_record', {
+  call('engram_record', {
     intent: INTENT, action: '用 BOM 保存并 CRLF', outcome: 'success', type: '环境 / 部署',
     skillId: made.slug,
   })
@@ -99,10 +99,10 @@ check('record 带 skillId 成功：技能 confidence helped +1', () => {
 check('feedback skill:hurt：{intent} 不再返回技能（技能已退出召回）', () => {
   const { call, made, dataDir } = setup()
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const before = call('exp_recall', { skill: made.slug })
+  const before = call('engram_recall', { skill: made.slug })
   assert.equal(before.mode, 'skill')
-  for (let i = 0; i < 2; i += 1) call('exp_feedback', { id: `skill:${made.slug}`, result: 'hurt' })
-  const after = call('exp_recall', { intent: INTENT })
+  for (let i = 0; i < 2; i += 1) call('engram_feedback', { id: `skill:${made.slug}`, result: 'hurt' })
+  const after = call('engram_recall', { intent: INTENT })
   assert.notEqual(after.mode, 'skill')
 })
 
@@ -110,14 +110,14 @@ check('feedback skill:neutral：不改 confidence，返回 skill-neutral', () =>
   const { call, made, skill, dataDir } = setup()
   applySkillOutcome(dataDir, made.slug, 'helped')
   const before = skill().meta.confidence
-  const out = call('exp_feedback', { id: `skill:${made.slug}`, result: 'neutral' })
+  const out = call('engram_feedback', { id: `skill:${made.slug}`, result: 'neutral' })
   assert.equal(out.action, 'skill-neutral')
   assert.deepEqual(skill().meta.confidence, before)
 })
 
 check('一次撞多个签名：blockedBy 数组各记各的', () => {
   const { call, made, skill } = setup()
-  const recorded = call('exp_record', {
+  const recorded = call('engram_record', {
     intent: INTENT, action: '按技能做', outcome: 'failed', type: '环境 / 部署',
     skillId: `skill:${made.slug}`, blockedBy: ['utf8-bom：BOM 错误', 'crlf：LF 错误'],
   })
@@ -128,7 +128,7 @@ check('一次撞多个签名：blockedBy 数组各记各的', () => {
 
 check('技能缺失：record 不报错，经验照记，skill.action=missing', () => {
   const { call, dataDir } = setup()
-  const recorded = call('exp_record', {
+  const recorded = call('engram_record', {
     intent: INTENT, action: '按不存在的技能做', outcome: 'failed', type: '环境 / 部署',
     skillId: 'skill:no-such-skill', blockedBy: 'err-A：问题 A',
   })
@@ -136,16 +136,16 @@ check('技能缺失：record 不报错，经验照记，skill.action=missing', (
   assert.ok(readStore(dataDir).experiences.some((item) => item.id === recorded.id && !item.superseded_by))
 })
 
-check('usage 日志：exp_record 带技能操作（action/slug/commit/warned）', () => {
+check('usage 日志：engram_record 带技能操作（action/slug/commit/warned）', () => {
   const { call, made, dataDir } = setup()
-  call('exp_record', {
+  call('engram_record', {
     intent: INTENT, action: '按技能做', outcome: 'failed', type: '环境 / 部署',
     skillId: made.slug, blockedBy: 'utf8-bom：BOM 错误',
   })
   const usageFile = path.join(dataDir, 'usage.jsonl')
   const lines = fs.readFileSync(usageFile, 'utf8').split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line))
-  const entry = lines.find((item) => item.tool === 'exp_record' && item.skill)
-  assert.ok(entry, '应有一条带 skill 的 exp_record usage')
+  const entry = lines.find((item) => item.tool === 'engram_record' && item.skill)
+  assert.ok(entry, '应有一条带 skill 的 engram_record usage')
   assert.equal(entry.skill.action, 'appended')
   assert.equal(entry.skill.slug, made.slug)
   assert.equal(entry.skill.commit, true)
@@ -157,15 +157,15 @@ check('pendingSkills 可见：recall 报待补提交数，成功提交后归零'
   const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
   meta.pendingCommit = true
   fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2), 'utf8')
-  assert.equal(call('exp_recall', { intent: INTENT }).pendingSkills, 1)
-  call('exp_feedback', { id: `skill:${made.slug}`, result: 'helped' })
-  assert.equal(call('exp_recall', { intent: INTENT }).pendingSkills, 0)
+  assert.equal(call('engram_recall', { intent: INTENT }).pendingSkills, 1)
+  call('engram_feedback', { id: `skill:${made.slug}`, result: 'helped' })
+  assert.equal(call('engram_recall', { intent: INTENT }).pendingSkills, 0)
 })
 
 check('错误但存在的 skillId：照记经验并给 skillWarning', () => {
   const { call, made } = setup()
   // 把技能改成环境/部署，然后用一个完全不相干的意图去戳它。
-  const recorded = call('exp_record', {
+  const recorded = call('engram_record', {
     intent: '给研学课 PPT 插一页过渡页', action: '按技能做', outcome: 'failed', type: 'PPT / 课件',
     skillId: made.slug, blockedBy: '页脚错位 第 3 行',
   })
@@ -175,11 +175,11 @@ check('错误但存在的 skillId：照记经验并给 skillWarning', () => {
 
 check('技能修订不影响经验条：经验仍可见、不被技能取代', () => {
   const { call, made, skill, dataDir } = setup()
-  const rec = call('exp_record', {
+  const rec = call('engram_record', {
     intent: INTENT, action: '按技能做', outcome: 'failed', type: '环境 / 部署',
     skillId: made.slug, blockedBy: 'utf8-bom：BOM 错误',
   })
-  for (let i = 0; i < 2; i += 1) call('exp_record', {
+  for (let i = 0; i < 2; i += 1) call('engram_record', {
     intent: INTENT, action: '按技能做', outcome: 'failed', type: '环境 / 部署',
     skillId: made.slug, blockedBy: 'utf8-bom：BOM 错误',
   })
@@ -197,7 +197,7 @@ check('召回带 runtime：脚本绝对路径 + 可直接执行的命令 + 自�
   fs.mkdirSync(path.join(dir, 'references'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'references', 'anchors.md'), '# anchors\n', 'utf8')
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const recalled = call('exp_recall', { skill: made.slug })
+  const recalled = call('engram_recall', { skill: made.slug })
   assert.equal(recalled.mode, 'skill')
   const runtime = recalled.skill.runtime
   assert.ok(runtime && runtime.dir.endsWith(made.slug), JSON.stringify(recalled.skill.runtime))
@@ -223,7 +223,7 @@ check('长正文默认全文：命中即通读 SKILL.md，不截断', () => {
     body: `## 步骤\n${filler}\n## Resources\n\n- \`scripts/fix_pagenum.py\` — 页码脚本\n`,
   })
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const recalled = call('exp_recall', { skill: made.slug })
+  const recalled = call('engram_recall', { skill: made.slug })
   assert.equal(recalled.mode, 'skill')
   assert.equal(recalled.skill.bodyTruncated, undefined)
   assert.ok(recalled.skill.body.includes('## Resources'))
@@ -245,7 +245,7 @@ check('长正文裁剪：显式 clip 档才裁，且保留末尾 Resources 节',
     body: `## 步骤\n${filler}\n## Resources\n\n- \`scripts/fix_pagenum.py\` — 页码脚本\n`,
   })
   for (let i = 0; i < 3; i += 1) applySkillOutcome(dataDir, made.slug, 'helped')
-  const recalled = call('exp_recall', { skill: made.slug })
+  const recalled = call('engram_recall', { skill: made.slug })
   assert.equal(recalled.mode, 'skill')
   assert.equal(recalled.skill.bodyTruncated, true)
   assert.ok(recalled.skill.body.includes('## Resources'), '裁剪把末尾 Resources 切掉了')

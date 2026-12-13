@@ -372,7 +372,7 @@
                 isGroup
                   ? null
                   : h('div', { className: 'eng-muted', style: { marginBottom: 10, fontSize: 12 } },
-                    '注册到全局与记忆图谱召回二选一：注册到全局＝交给 DSH 当普通技能加载，记忆图谱就不再排序 / 召回 / 发复用回执；留在记忆图谱＝由 exp_recall 按需把正文交给模型（首给全文、再命中给短回执、压缩后重取）。两边同时要，只会得到两份正文、两套口径。'),
+                    '注册到全局与记忆图谱召回二选一：注册到全局＝交给 DSH 当普通技能加载，记忆图谱就不再排序 / 召回 / 发复用回执；留在记忆图谱＝由 engram_recall 按需把正文交给模型（首给全文、再命中给短回执、压缩后重取）。两边同时要，只会得到两份正文、两套口径。'),
                 current !== null && Array.isArray(current.files) && current.files.length > 0
                   ? h('div', { style: { marginBottom: 10 } }, h('div', { className: 'eng-label', style: { marginBottom: 4 } }, '脚本附件'), current.files.map((file) => h('div', { key: file, className: 'eng-mono eng-muted' }, file)))
                   : null,

@@ -5,21 +5,21 @@
  * 周一建族登记方向、每天记 2–4 条、周三改名、周四合并、周五整理对象与被指派的经验；
  * 每天收尾都按族取回当天那族，并让自动记录（config 打开时）走「多步→对象、单步→经验」。
  *
- *  周一：exp_family create 写断言/跑校验；各记一条锚点后 exp_type label 登记方向
+ *  周一：engram_family create 写断言/跑校验；各记一条锚点后 engram_type label 登记方向
  *        （写断言→契约断言/回归断言/探针先行；跑校验→分母口径/回执对账），
- *        再各记一条带方向的经验（共 4 条）。收尾：exp_recall({family}) 候选带 family+方向；
+ *        再各记一条带方向的经验（共 4 条）。收尾：engram_recall({family}) 候选带 family+方向；
  *        buildAutoObject / buildAutoRecord 先空跑（多步→对象、单步→经验）。
  *  周二：补记 写断言/回归断言、跑校验/回执对账；新建 改代码（登记方向）与 跑探针（给自动记录备的族）；
  *        造 3 步对象（每步=方向+族）→ append 一步 → 给 failed 步挂分支；
  *        createAutoRecorder（config 打开）真跑一遍：3 次交付→自动对象、1 次交付→自动经验。
- *  周三：把 tag-registry.json 写坏 → exp_family rename 被明确拒、库不动；
+ *  周三：把 tag-registry.json 写坏 → engram_family rename 被明确拒、库不动；
  *        修复词表后 rename 写断言→断言编排：行/方向/族 id/分片一起走；
  *        旧族名 + 旧方向记不进去、旧族名也登不了方向；新族名下记 2 条。收尾按新族取回。
- *  周四：exp_family merge 跑校验→断言编排：方向跟过去、旧族按族取明确报错；
+ *  周四：engram_family merge 跑校验→断言编排：方向跟过去、旧族按族取明确报错；
  *        外部进程改词表但**保持 mtime 不变**（内容指纹变了）→ 长驻进程按内容重载，
  *        新登记的方向当场可用于对象补步。
- *  周五：exp_family assign 把 断言编排 的经验指派到 改代码：跨族方向被摘（并应有提示）；
- *        改名后的对象 exp_object show 解析出新族名；自动记录再跑一遍多步→对象、单步→经验；
+ *  周五：engram_family assign 把 断言编排 的经验指派到 改代码：跨族方向被摘（并应有提示）；
+ *        改名后的对象 engram_object show 解析出新族名；自动记录再跑一遍多步→对象、单步→经验；
  *        autoRecord 关闭时零副作用；收尾对账：无跨族方向、无幽灵族、无未分族、对象链可展示。
  *  收尾探测：①「同族既有手动(type=开发)又有自动(type=未分类)记录」这一真实组合会不会把分片写坏；
  *        ②旧族名 + 旧方向记不进去；③旧族名（不带方向）不该把旧族复活成新族。
@@ -129,7 +129,7 @@ const createdFamilies = () => {
 }
 const familyCounts = () => {
   const map = new Map()
-  for (const item of call('exp_family', { action: 'list' }).families || []) map.set(norm(item.family), item.count)
+  for (const item of call('engram_family', { action: 'list' }).families || []) map.set(norm(item.family), item.count)
   return map
 }
 
@@ -161,7 +161,7 @@ function expectThrows(label, fn, pattern) {
   return thrown
 }
 
-const recallFamily = (family, options = {}) => call('exp_recall', { family, limit: 8, ...options })
+const recallFamily = (family, options = {}) => call('engram_recall', { family, limit: 8, ...options })
 
 /** 按族取回的候选必须带 family；候选上的方向必须属于该族。 */
 function assertFamilyCandidates(reply, family, label) {
@@ -201,8 +201,8 @@ async function runAutoTurn(fixture, { sessionId, intent, tools, autoRecord = tru
   const audit = []
   const recorder = createAutoRecorder({
     config: { autoRecord, autoRecordObjectMinSteps: objectMinSteps, sessionsRoot: fixture.sessionsRoot },
-    record: fixture.toolOf('exp_record'),
-    object: fixture.toolOf('exp_object'),
+    record: fixture.toolOf('engram_record'),
+    object: fixture.toolOf('engram_object'),
     audit: (_config, line) => { audit.push(String(line)) },
   })
   for (const item of tools) {
@@ -237,7 +237,7 @@ const AUTO_RECORD_INTENT = '给辅助文件补一版实现'
 const FRIDAY_OBJECT_INTENT = '给改代码补三个收尾脚本'
 const FRIDAY_RECORD_INTENT = '给收尾探针文件补一版实现'
 
-const record = (args) => call('exp_record', args)
+const record = (args) => call('engram_record', args)
 
 let familyAId = ''
 let familyRunId = ''
@@ -258,7 +258,7 @@ await check('周一-0a 夹具隔离：临时数据目录，不指向真实库 .e
 })
 
 await check('周一-0b 全新临时库：没有动作族、没有方向、没有对象、没有经验行', async () => {
-  assert.deepEqual(call('exp_family', { action: 'list' }).families, [], '新库不该有族')
+  assert.deepEqual(call('engram_family', { action: 'list' }).families, [], '新库不该有族')
   assert.deepEqual(directionEntries(), [], '新库不该有方向')
   assert.deepEqual(familyNames(), [], '新库不该有族注册表')
   assert.deepEqual(objectsOnDisk(), [], '新库不该有对象')
@@ -269,11 +269,11 @@ await check('周一-0b 全新临时库：没有动作族、没有方向、没有
 /* 周一：建族、登记方向、记 4 条、收尾按族取回                                  */
 /* ========================================================================== */
 
-await check('周一-1a exp_family create 写断言/跑校验：登记成功且拿到稳定族 id', async () => {
-  const a = call('exp_family', { action: 'create', family: FAMILY_A })
+await check('周一-1a engram_family create 写断言/跑校验：登记成功且拿到稳定族 id', async () => {
+  const a = call('engram_family', { action: 'create', family: FAMILY_A })
   assert.equal(a.created, true, `写断言 应报 created:true：${JSON.stringify(a)}`)
   assert.equal(norm(a.family), FAMILY_A)
-  const b = call('exp_family', { action: 'create', family: FAMILY_RUN })
+  const b = call('engram_family', { action: 'create', family: FAMILY_RUN })
   assert.equal(b.created, true, `跑校验 应报 created:true：${JSON.stringify(b)}`)
   const registry = familyRegistry()
   const entryA = registry.find((item) => norm(item.name) === FAMILY_A)
@@ -301,8 +301,8 @@ await check('周一-1b 写断言锚点经验：added、落 写断言、不报 ta
   assert.equal(receipt.tagWarning, undefined, `有族却报了 tagWarning：${receipt.tagWarning}`)
 })
 
-await check('周一-1c exp_type label 登记写断言 3 个方向（facet=direction + family）', async () => {
-  const receipt = call('exp_type', {
+await check('周一-1c engram_type label 登记写断言 3 个方向（facet=direction + family）', async () => {
+  const receipt = call('engram_type', {
     action: 'label',
     id: anchorAId,
     labels: [DIR_CONTRACT, DIR_REGRESSION, DIR_PROBE],
@@ -321,7 +321,7 @@ await check('周一-1c exp_type label 登记写断言 3 个方向（facet=direct
 await check('周一-1d 写断言 记带方向经验：回执带方向、无 tagWarning、行族正确', async () => {
   const receipt = expectAdded(record({
     intent: '给记录链路补契约断言',
-    action: '按 exp_record 契约逐字段写契约断言，覆盖 id/skipped/tags',
+    action: '按 engram_record 契约逐字段写契约断言，覆盖 id/skipped/tags',
     outcome: 'success',
     family: FAMILY_A,
     context: [DIR_CONTRACT],
@@ -344,7 +344,7 @@ await check('周一-1e 跑校验 锚点 + 登记 2 方向 + 记 1 条分母口�
     typeName: '开发',
   }), '跑校验锚点')
   anchorRunId = anchor.id
-  const labeled = call('exp_type', {
+  const labeled = call('engram_type', {
     action: 'label',
     id: anchorRunId,
     labels: [DIR_DENOM, DIR_RECEIPT],
@@ -367,7 +367,7 @@ await check('周一-1e 跑校验 锚点 + 登记 2 方向 + 记 1 条分母口�
   assert.equal(visibleRows().length, 4, `周一应记 4 条：${visibleRows().length}`)
 })
 
-await check('周一-2 收尾：exp_recall 按族取回当天族的经验，候选带 family+方向', async () => {
+await check('周一-2 收尾：engram_recall 按族取回当天族的经验，候选带 family+方向', async () => {
   const a = recallFamily(FAMILY_A)
   assert.equal(a.count, 2, `写断言 当天应有 2 条：${JSON.stringify(a.count)}`)
   assertFamilyCandidates(a, FAMILY_A, '周一 写断言')
@@ -428,7 +428,7 @@ await check('周二-1 补记 写断言/回归断言 + 跑校验/回执对账', a
 })
 
 await check('周二-2 新建 改代码 并登记方向，记 2 条', async () => {
-  const created = call('exp_family', { action: 'create', family: FAMILY_CODE })
+  const created = call('engram_family', { action: 'create', family: FAMILY_CODE })
   assert.equal(created.created, true, `改代码 应新建：${JSON.stringify(created)}`)
   anchorCodeId = expectAdded(record({
     intent: '登记改代码方向前先落锚点',
@@ -437,7 +437,7 @@ await check('周二-2 新建 改代码 并登记方向，记 2 条', async () =>
     family: FAMILY_CODE,
     typeName: '开发',
   }), '改代码锚点').id
-  const labeled = call('exp_type', {
+  const labeled = call('engram_type', {
     action: 'label',
     id: anchorCodeId,
     labels: [DIR_CODE_SPLIT, DIR_CODE_EXTRACT],
@@ -459,14 +459,14 @@ await check('周二-2 新建 改代码 并登记方向，记 2 条', async () =>
 })
 
 await check('周二-3 给自动记录建 跑探针 族：空族可先登记，自动记录的族能直接落', async () => {
-  const created = call('exp_family', { action: 'create', family: FAMILY_AUTO })
+  const created = call('engram_family', { action: 'create', family: FAMILY_AUTO })
   assert.equal(created.created, true, `跑探针 应新建：${JSON.stringify(created)}`)
   assert.ok(familyNames().includes(FAMILY_AUTO), `跑探针 没进 families.json：${JSON.stringify(familyNames())}`)
   assert.equal(familyCounts().get(FAMILY_AUTO), 0, `跑探针 现在是空族：${JSON.stringify([...familyCounts()])}`)
 })
 
-await check('周二-4 exp_object create：3 步对象，每步=族+方向；第 2 步标 failed', async () => {
-  const created = call('exp_object', {
+await check('周二-4 engram_object create：3 步对象，每步=族+方向；第 2 步标 failed', async () => {
+  const created = call('engram_object', {
     action: 'create',
     object: OBJECT_MAIN,
     note: '这一件事：按方向把断言链走完',
@@ -487,8 +487,8 @@ await check('周二-4 exp_object create：3 步对象，每步=族+方向；第 
   assert.equal(directionEntry(DIR_DENOM).family, FAMILY_RUN, '对象步方向登记归属不对')
 })
 
-await check('周二-5 exp_object append：往链 1 补第 4 步（写断言/探针先行）', async () => {
-  const appended = call('exp_object', {
+await check('周二-5 engram_object append：往链 1 补第 4 步（写断言/探针先行）', async () => {
+  const appended = call('engram_object', {
     action: 'append',
     object: OBJECT_MAIN,
     chainIndex: 1,
@@ -496,15 +496,15 @@ await check('周二-5 exp_object append：往链 1 补第 4 步（写断言/探�
   })
   assert.equal(appended.action, 'append', `append 回执不对：${JSON.stringify(appended)}`)
   assert.equal(appended.at && appended.at.stepIndex, 4, `应补到第 4 步：${JSON.stringify(appended.at)}`)
-  const shown = call('exp_object', { action: 'show', object: OBJECT_MAIN })
+  const shown = call('engram_object', { action: 'show', object: OBJECT_MAIN })
   const steps = shown.chains[0].steps
   assert.equal(steps.length, 4, `补步后应 4 步：${JSON.stringify(steps)}`)
   assert.equal(norm(steps[3].family), FAMILY_A, `第 4 步族不对：${JSON.stringify(steps[3])}`)
   assert.equal(steps[3].direction, DIR_PROBE, `第 4 步方向不对：${JSON.stringify(steps[3])}`)
 })
 
-await check('周二-6 exp_object branch：给 failed 步挂分支（when 写具体意外）', async () => {
-  const branched = call('exp_object', {
+await check('周二-6 engram_object branch：给 failed 步挂分支（when 写具体意外）', async () => {
+  const branched = call('engram_object', {
     action: 'branch',
     object: OBJECT_MAIN,
     chainIndex: 1,
@@ -515,7 +515,7 @@ await check('周二-6 exp_object branch：给 failed 步挂分支（when 写具�
   })
   assert.equal(branched.action, 'branch', `branch 回执不对：${JSON.stringify(branched)}`)
   assert.equal(branched.depth, 1, `分支深度不对：${JSON.stringify(branched)}`)
-  const shown = call('exp_object', { action: 'show', object: OBJECT_MAIN })
+  const shown = call('engram_object', { action: 'show', object: OBJECT_MAIN })
   const failedStep = shown.chains[0].steps[1]
   assert.ok(Array.isArray(failedStep.branches) && failedStep.branches.length === 1, `failed 步没挂上分支：${JSON.stringify(failedStep)}`)
   assert.equal(failedStep.branches[0].when, '分母口径下断言数不符：期望 3 实际 2', '分支 when 不对')
@@ -535,7 +535,7 @@ await check('周二-7 createAutoRecorder（config 打开）：3 次交付 → �
   const created = objectByName(AUTO_OBJECT_INTENT)
   assert.ok(created !== undefined, `自动对象名字不对：${JSON.stringify(objectsOnDisk().map((item) => item.object))}`)
   assert.equal(created.chains[0].steps.length, 3, `自动对象应有 3 步：${JSON.stringify(created.chains[0].steps)}`)
-  const shown = call('exp_object', { action: 'show', object: AUTO_OBJECT_INTENT })
+  const shown = call('engram_object', { action: 'show', object: AUTO_OBJECT_INTENT })
   for (const step of shown.chains[0].steps) assert.equal(norm(step.family), FAMILY_CODE, `自动对象步族不对：${JSON.stringify(step)}`)
 })
 
@@ -556,7 +556,7 @@ await check('周二-8 createAutoRecorder（config 打开）：1 次交付 → �
   assert.equal(rowsOfFamily(FAMILY_AUTO).length, 1, `跑探针 应 1 条：${rowsOfFamily(FAMILY_AUTO).length}`)
 })
 
-await check('周二-9 收尾：exp_recall 取回 改代码 / 跑探针，候选带 family+方向', async () => {
+await check('周二-9 收尾：engram_recall 取回 改代码 / 跑探针，候选带 family+方向', async () => {
   const code = recallFamily(FAMILY_CODE)
   assert.equal(code.count, 2, `改代码 当天应 2 条：${JSON.stringify(code.count)}`)
   assertFamilyCandidates(code, FAMILY_CODE, '周二 改代码')
@@ -583,11 +583,11 @@ await check('周三-1 基线：9 条经验、四族各自计数对得上', async
   assert.equal(directionEntries().length, 7, `方向词表应 7 条：${JSON.stringify(directionEntries().map((item) => item.name))}`)
 })
 
-await check('周三-2 词表坏成坏 JSON：exp_family rename 明确被拒，且库一点没动', async () => {
+await check('周三-2 词表坏成坏 JSON：engram_family rename 明确被拒，且库一点没动', async () => {
   const goodText = fs.readFileSync(tagRegistryFile(), 'utf8')
   fs.writeFileSync(tagRegistryFile(), '{ "tags": [ 坏掉的 JSON', 'utf8')
   try {
-    const thrown = expectThrows('坏词表下 rename', () => call('exp_family', { action: 'rename', family: FAMILY_A, newName: FAMILY_NEW }), /词表不可读/u)
+    const thrown = expectThrows('坏词表下 rename', () => call('engram_family', { action: 'rename', family: FAMILY_A, newName: FAMILY_NEW }), /词表不可读/u)
     assert.match(String(thrown.message), /先修复词表/u, `拒收文案应指路：${thrown.message}`)
   } finally {
     fs.writeFileSync(tagRegistryFile(), goodText, 'utf8') // 修好词表
@@ -600,7 +600,7 @@ await check('周三-2 词表坏成坏 JSON：exp_family rename 明确被拒，�
 })
 
 await check('周三-3 词表修复后 rename 写断言→断言编排：行/方向/分片/创建记录一起迁', async () => {
-  const receipt = call('exp_family', { action: 'rename', family: FAMILY_A, newName: FAMILY_NEW })
+  const receipt = call('engram_family', { action: 'rename', family: FAMILY_A, newName: FAMILY_NEW })
   assert.equal(receipt.action, 'rename', `回执不对：${JSON.stringify(receipt)}`)
   assert.equal(norm(receipt.target), FAMILY_NEW, `rename 目标不对：${JSON.stringify(receipt)}`)
   assert.deepEqual((receipt.sources || []).map(norm), [FAMILY_A], `rename 来源不对：${JSON.stringify(receipt)}`)
@@ -630,9 +630,9 @@ await check('周三-4 收尾：旧族名按族取明确报「没有这个族」�
   assertFamilyCandidates(reply, FAMILY_NEW, '周三 断言编排')
 })
 
-await check('周三-5 旧族名不能再登方向：exp_type label 以旧族为归属被拒，词表不变', async () => {
+await check('周三-5 旧族名不能再登方向：engram_type label 以旧族为归属被拒，词表不变', async () => {
   const before = directionEntries().length
-  const thrown = expectThrows('旧族登记方向', () => call('exp_type', {
+  const thrown = expectThrows('旧族登记方向', () => call('engram_type', {
     action: 'label',
     id: contractRowId,
     labels: ['旧族新方向R6'],
@@ -683,7 +683,7 @@ await check('周三-7 新族名下记 2 条（契约断言 / 探针先行），�
   assert.equal(rowsOfFamily(FAMILY_NEW).length, 5, `断言编排 应 5 条（3 迁入 + 2 新记）：${rowsOfFamily(FAMILY_NEW).length}`)
 })
 
-await check('周三-8 收尾：exp_recall 断言编排 count=5，候选全部带 family', async () => {
+await check('周三-8 收尾：engram_recall 断言编排 count=5，候选全部带 family', async () => {
   const reply = recallFamily(FAMILY_NEW)
   assert.equal(reply.count, 5, `断言编排 应 5 条：${JSON.stringify(reply.count)}`)
   assertFamilyCandidates(reply, FAMILY_NEW, '周三 断言编排')
@@ -693,8 +693,8 @@ await check('周三-8 收尾：exp_recall 断言编排 count=5，候选全部带
 /* 周四：merge 跑校验→断言编排；外部同 mtime 改词表能重载                        */
 /* ========================================================================== */
 
-await check('周四-1 exp_family merge 跑校验→断言编排：行/方向一起并、旧族 id 变别名', async () => {
-  const receipt = call('exp_family', { action: 'merge', names: [FAMILY_RUN], newName: FAMILY_NEW })
+await check('周四-1 engram_family merge 跑校验→断言编排：行/方向一起并、旧族 id 变别名', async () => {
+  const receipt = call('engram_family', { action: 'merge', names: [FAMILY_RUN], newName: FAMILY_NEW })
   assert.equal(receipt.action, 'merge', `回执不对：${JSON.stringify(receipt)}`)
   assert.equal(norm(receipt.target), FAMILY_NEW, `merge 目标不对：${JSON.stringify(receipt)}`)
   assert.deepEqual((receipt.sources || []).map(norm), [FAMILY_RUN], `merge 来源不对：${JSON.stringify(receipt)}`)
@@ -763,8 +763,8 @@ await check('周四-4 外部进程改词表但保持 mtime 不变：缓存按内
   assert.equal(mtimeAfter, mtimeBefore, `测试前提不成立：mtime 变了（${mtimeBefore} → ${mtimeAfter}）`)
   // 长驻进程此刻还拿着旧词表：外部方向“看不见”（证明下面的成功来自重载，而不是本来就有）
   assert.equal(directionFamilyOf(DIR_EXTERNAL), null, '缓存已提前看到外部方向，同 mtime 重载没被测到')
-  // 真用一次写路径：exp_object 补步用这个外部方向——只有重载后才可能通过
-  const appended = call('exp_object', {
+  // 真用一次写路径：engram_object 补步用这个外部方向——只有重载后才可能通过
+  const appended = call('engram_object', {
     action: 'append',
     object: OBJECT_MAIN,
     chainIndex: 1,
@@ -778,7 +778,7 @@ await check('周四-4 外部进程改词表但保持 mtime 不变：缓存按内
 })
 
 await check('周四-5 合并 + 改名后对象可读：show 解析出新族名，合并层标 aliasOf', async () => {
-  const shown = call('exp_object', { action: 'show', object: OBJECT_MAIN })
+  const shown = call('engram_object', { action: 'show', object: OBJECT_MAIN })
   const steps = shown.chains[0].steps
   assert.equal(steps.length, 5, `对象应 5 步（3 主 + 1 补 + 1 外部方向补）：${JSON.stringify(steps)}`)
   for (const step of steps) {
@@ -789,7 +789,7 @@ await check('周四-5 合并 + 改名后对象可读：show 解析出新族名�
   assert.equal(steps[4].note, '外部登记方向后补一步', `第 5 步说明不对：${JSON.stringify(steps[4])}`)
 })
 
-await check('周四-6 收尾：exp_recall 断言编排 count=10，候选带 family+方向', async () => {
+await check('周四-6 收尾：engram_recall 断言编排 count=10，候选带 family+方向', async () => {
   const reply = recallFamily(FAMILY_NEW)
   assert.equal(reply.count, 10, `断言编排 应 10 条：${JSON.stringify(reply.count)}`)
   assertFamilyCandidates(reply, FAMILY_NEW, '周四 断言编排')
@@ -800,9 +800,9 @@ await check('周四-6 收尾：exp_recall 断言编排 count=10，候选带 fami
 /* 周五：assign 跨族摘方向、自动记录再跑、收尾对账                              */
 /* ========================================================================== */
 
-await check('周五-1 exp_family assign 断言编排→改代码：行族改了，跨族方向被摘掉', async () => {
+await check('周五-1 engram_family assign 断言编排→改代码：行族改了，跨族方向被摘掉', async () => {
   assert.ok((rowById(contractRowId).context || []).includes(DIR_CONTRACT), '前置：这条行应带 契约断言')
-  const receipt = call('exp_family', { action: 'assign', family: FAMILY_CODE, ids: [contractRowId] })
+  const receipt = call('engram_family', { action: 'assign', family: FAMILY_CODE, ids: [contractRowId] })
   assert.equal(receipt.action, 'assign', `回执不对：${JSON.stringify(receipt)}`)
   assert.equal(norm(receipt.target), FAMILY_CODE, `assign 目标不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.changed, 1, `应指派 1 条：${JSON.stringify(receipt)}`)
@@ -817,7 +817,7 @@ await check('周五-2 assign 摘掉跨族方向时有提示（回执说明摘了
   const movable = visibleRows().find((row) => norm(row.family) === FAMILY_CODE
     && Array.isArray(row.context) && row.context.length === 1 && row.context[0] === DIR_CODE_SPLIT)
   assert.ok(movable !== undefined, '前置：应有一条只带 重构拆分 的 改代码 经验')
-  const receipt = call('exp_family', { action: 'assign', family: FAMILY_NEW, ids: [movable.id] })
+  const receipt = call('engram_family', { action: 'assign', family: FAMILY_NEW, ids: [movable.id] })
   try {
     assert.equal(receipt.action, 'assign', `回执不对：${JSON.stringify(receipt)}`)
     const row = rowById(movable.id)
@@ -827,10 +827,10 @@ await check('周五-2 assign 摘掉跨族方向时有提示（回执说明摘了
       .some((key) => receipt[key] !== undefined && String(receipt[key]).includes(DIR_CODE_SPLIT))
       || text.includes(DIR_CODE_SPLIT)
     assert.ok(hinted, `assign 摘掉跨族方向「${DIR_CODE_SPLIT}」却没有任何提示（回执：${text}）。`
-      + '预期：指派到另一族时若摘掉方向，回执要说明摘了哪条（与 exp_record 重记的 tagWarning 同口径），不能静默串族')
+      + '预期：指派到另一族时若摘掉方向，回执要说明摘了哪条（与 engram_record 重记的 tagWarning 同口径），不能静默串族')
   } finally {
     // 还回 改代码，保证后面的族计数口径不被这次探测改动
-    call('exp_family', { action: 'assign', family: FAMILY_CODE, ids: [movable.id] })
+    call('engram_family', { action: 'assign', family: FAMILY_CODE, ids: [movable.id] })
   }
 })
 
@@ -866,7 +866,7 @@ await check('周五-4 自动记录再跑一遍：多步→对象（改名后仍�
   assert.equal(objectsOnDisk().length, before + 1, '多步没落对象')
   const created = objectByName(FRIDAY_OBJECT_INTENT)
   assert.ok(created !== undefined, `周五自动对象没落：${JSON.stringify(objectsOnDisk().map((item) => item.object))}`)
-  const shown = call('exp_object', { action: 'show', object: FRIDAY_OBJECT_INTENT })
+  const shown = call('engram_object', { action: 'show', object: FRIDAY_OBJECT_INTENT })
   for (const step of shown.chains[0].steps) assert.equal(norm(step.family), FAMILY_CODE, `自动对象步族不对：${JSON.stringify(step)}`)
 })
 
@@ -948,10 +948,10 @@ await check('周五-8 收尾对账：无幽灵族（旧族名在族表/注册表
 })
 
 await check('周五-9 收尾对账：对象链可展示（3 个对象，步族全部可解析）', async () => {
-  const listed = call('exp_object', { action: 'list' })
+  const listed = call('engram_object', { action: 'list' })
   assert.equal(listed.count, 3, `收尾应有 3 个对象：${JSON.stringify(listed)}`)
   for (const item of listed.objects) {
-    const shown = call('exp_object', { action: 'show', object: item.id })
+    const shown = call('engram_object', { action: 'show', object: item.id })
     let stepCount = 0
     const walk = (steps) => {
       for (const step of Array.isArray(steps) ? steps : []) {
@@ -964,7 +964,7 @@ await check('周五-9 收尾对账：对象链可展示（3 个对象，步族�
     for (const chain of shown.chains) walk(chain.steps)
     assert.ok(stepCount >= 3, `对象「${item.object}」步数不合理：${stepCount}`)
   }
-  const mainObject = call('exp_object', { action: 'show', object: OBJECT_MAIN })
+  const mainObject = call('engram_object', { action: 'show', object: OBJECT_MAIN })
   const flat = mainObject.chains[0].steps
   assert.equal(flat.length, 5, `主对象应 5 步：${JSON.stringify(flat)}`)
   assert.ok(Array.isArray(flat[1].branches) && flat[1].branches.length === 1, '主对象 failed 步的分支应仍在')
@@ -991,8 +991,8 @@ await check('周五-11 真实组合：同族既有手动(type=开发)又有自�
   const probe = makeFixture('iter-038-r6-s6-mix-')
   const probeRows = () => (readStore(probe.dataDir).experiences || [])
     .filter((row) => row !== null && typeof row === 'object' && !row.deleted_at && !row.superseded_by && !row.retired_at)
-  probe.call('exp_family', { action: 'create', family: FAMILY_CODE })
-  expectAdded(probe.call('exp_record', {
+  probe.call('engram_family', { action: 'create', family: FAMILY_CODE })
+  expectAdded(probe.call('engram_record', {
     intent: '先把长函数重构拆分',
     action: '按职责把长函数重构拆分成小函数',
     outcome: 'success',
@@ -1008,7 +1008,7 @@ await check('周五-11 真实组合：同族既有手动(type=开发)又有自�
   assert.ok(audit.some((line) => line.includes('auto-record')), `混合库自动记录没落：${JSON.stringify(audit)}`)
   assert.equal(probeRows().length, 2, `混合库此刻应 2 条：${JSON.stringify(probeRows().map((row) => `${row.id}/${row.typeId}`))}`)
   // 再记一条手动（同族、type=开发）：这一条会按快路径写回 touched 类型
-  const third = probe.call('exp_record', {
+  const third = probe.call('engram_record', {
     intent: '再把重复的断言辅助逻辑抽公共函数',
     action: '把重复的断言辅助逻辑抽成公共函数',
     outcome: 'success',

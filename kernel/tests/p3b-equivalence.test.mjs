@@ -70,7 +70,7 @@ function normalRows() {
     { intent: '给研学课 PPT 加过渡页', action: '新建一页居中大标题（pptx）', outcome: 'success', type: PPT },
     { intent: '把研学课 PPT 导出成 PDF', action: 'LibreOffice 无头转换 pptx', outcome: 'success', type: PPT },
     { intent: '改研学课 PPT 的页码样式', action: '母版里统一改页码域', outcome: 'partial', type: PPT },
-    { intent: '给插件补一个工具', action: '写 tools.js 的 exp_type', outcome: 'success', type: CODE },
+    { intent: '给插件补一个工具', action: '写 tools.js 的 engram_type', outcome: 'success', type: CODE },
     { intent: '整理经验库文档', action: '重写 README 的存储章节', outcome: 'success', type: '文档 / 教案' },
   ]
   const extraTypes = ['环境 / 部署', '网络 / 心跳', '调研 / 资料', '标识 / 状态归属', '上下文 / 运行时', '图片 / 设计']
@@ -88,7 +88,7 @@ function smallRows() {
   ]
 }
 
-/** 与 exp_recall 内部完全相同的全量 reference（rankExperiences 在 readStore 全量结果上跑）。 */
+/** 与 engram_recall 内部完全相同的全量 reference（rankExperiences 在 readStore 全量结果上跑）。 */
 function referenceRecall(dataDir, intent, limit, options = {}) {
   const store = readStore(dataDir)
   const sessionId = options.sessionId === undefined ? '' : String(options.sessionId)
@@ -199,7 +199,7 @@ async function callRoute(source, route) {
 
 await check('T1a 召回等价（正常命中：候选 id 序列 + 4 位分数与全量一致）', () => {
   const missing = missingApis(['readShardRecordsOfTypes'])
-  if (missing.length > 0) return { skip: `G1 ${missing.join(', ')}（等 P2/task-3 导出；P3-B 的 exp_recall 按类型下推要用）` }
+  if (missing.length > 0) return { skip: `G1 ${missing.join(', ')}（等 P2/task-3 导出；P3-B 的 engram_recall 按类型下推要用）` }
   const dataDir = newDir()
   const engine = makeEngine(dataDir)
   seed(engine, normalRows())
@@ -216,7 +216,7 @@ await check('T1a 召回等价（正常命中：候选 id 序列 + 4 位分数与
 
 await check('T1b 召回等价（merged<3 回退全量：候选 id 序列 + 4 位分数一致）', () => {
   const missing = missingApis(['readShardRecordsOfTypes'])
-  if (missing.length > 0) return { skip: `G1 ${missing.join(', ')}（等 P2/task-3 导出；P3-B 的 exp_recall 按类型下推要用）` }
+  if (missing.length > 0) return { skip: `G1 ${missing.join(', ')}（等 P2/task-3 导出；P3-B 的 engram_recall 按类型下推要用）` }
   const dataDir = newDir()
   const engine = makeEngine(dataDir)
   seed(engine, smallRows())
@@ -234,7 +234,7 @@ await check('T1b 召回等价（merged<3 回退全量：候选 id 序列 + 4 位
 
 await check('T1c 召回等价（recent 段存在时的默认路径）', () => {
   const missing = missingApis(['readShardRecordsOfTypes'])
-  if (missing.length > 0) return { skip: `G1 ${missing.join(', ')}（等 P2/task-3 导出；P3-B 的 exp_recall 按类型下推要用）` }
+  if (missing.length > 0) return { skip: `G1 ${missing.join(', ')}（等 P2/task-3 导出；P3-B 的 engram_recall 按类型下推要用）` }
   const dataDir = newDir()
   const engine = makeEngine(dataDir)
   seed(engine, normalRows())
@@ -253,8 +253,8 @@ await check('T1c 召回等价（recent 段存在时的默认路径）', () => {
   assert.ok(Array.isArray(reference.recent) && reference.recent.length > 0, '测试数据应产生 recent 段')
   // 走真实工具入口，exec.agent.id 提供会话（engine.recall 不能传 exec，所以这里用 createTools）。
   const tools = createTools({ dataDir, routing: 'on', slimRecall: false })
-  const recallTool = tools.find((tool) => tool.name === 'exp_recall')
-  assert.ok(recallTool !== undefined, '应有 exp_recall 工具')
+  const recallTool = tools.find((tool) => tool.name === 'engram_recall')
+  assert.ok(recallTool !== undefined, '应有 engram_recall 工具')
   const tool = recallTool.execute({ intent, limit: 5 }, { agent: { id: sessionId } })
   assert.deepEqual(candidateShape(tool), candidateShape(reference), 'recent 存在时候选仍必须与全量一致')
   assert.deepEqual((tool.recent || []).map((row) => row.id), reference.recent.map((row) => row.id), 'recent 段 id 序列必须与全量一致')
@@ -292,9 +292,9 @@ await check('T1d mark 写回局部性：只重写候选所在类型的分片', (
 /* T2 定向写局部性（G4 writeTypeShards）                                        */
 /* -------------------------------------------------------------------------- */
 
-await check('T2 定向写局部性：exp_record 后其它类型的桶 mtime/字节不变', () => {
+await check('T2 定向写局部性：engram_record 后其它类型的桶 mtime/字节不变', () => {
   const missing = missingApis(['writeTypeShards'])
-  if (missing.length > 0) return { skip: `G4 ${missing.join(', ')}（等 P2/task-3；P3-B 的 exp_record 定向写要用；P1 的 writeStore 是分片全量重写）` }
+  if (missing.length > 0) return { skip: `G4 ${missing.join(', ')}（等 P2/task-3；P3-B 的 engram_record 定向写要用；P1 的 writeStore 是分片全量重写）` }
   const dataDir = newDir()
   const engine = makeEngine(dataDir)
   seed(engine, [
@@ -303,7 +303,7 @@ await check('T2 定向写局部性：exp_record 后其它类型的桶 mtime/字�
     { intent: '给插件补一个工具', action: '写 tools.js', outcome: 'success', type: CODE },
   ])
   const before = bucketSignature(dataDir)
-  engine.record({ intent: '给插件修一个工具', action: '改 exp_type 的分支', outcome: 'success', type: CODE })
+  engine.record({ intent: '给插件修一个工具', action: '改 engram_type 的分支', outcome: 'success', type: CODE })
   const manifest = readManifest(dataDir)
   assert.ok(manifest !== null && Array.isArray(manifest.types), '写完应有 manifest')
   const codeType = manifest.types.find((type) => type.name === CODE)
@@ -317,10 +317,10 @@ await check('T2 定向写局部性：exp_record 后其它类型的桶 mtime/字�
 })
 
 /* -------------------------------------------------------------------------- */
-/* T4 类型操作等价（exp_type list/create 只读 manifest == 全量读）              */
+/* T4 类型操作等价（engram_type list/create 只读 manifest == 全量读）              */
 /* -------------------------------------------------------------------------- */
 
-await check('T4 exp_type list/create：manifest 结果与全量读逐字段一致', () => {
+await check('T4 engram_type list/create：manifest 结果与全量读逐字段一致', () => {
   const missing = missingApis(['readShardRecordsOfTypes'])
   if (missing.length > 0) return { skip: `${missing.join(', ')}（等 P2/task-3 导出；T4 随 P3-B 落地，用 G1 的可用性作为批次信号）` }
   const dataDir = newDir()
@@ -329,7 +329,7 @@ await check('T4 exp_type list/create：manifest 结果与全量读逐字段一�
   const full = readStore(dataDir)
   const expectedTypes = listTypes(full)
   const listed = engine.types({ action: 'list' })
-  assert.deepEqual(listed.types, expectedTypes, 'exp_type list 的类型/条数必须与全量读一致')
+  assert.deepEqual(listed.types, expectedTypes, 'engram_type list 的类型/条数必须与全量读一致')
   const created = engine.types({ action: 'create', name: 'P3B 临时类型', typeDescription: '等价性测试用' })
   assert.ok(typeof created.created === 'string' && created.created !== '', 'create 应有回执')
   const manifest = readManifest(dataDir)

@@ -2,7 +2,7 @@
     /**
      * 本文件只保留标签面板（Tags），供设置页「分类与标签」复用。
      * 原管理台面已随 GAM 口径收编退场：记忆按 主题 → 原子 组织，
-     * 管理动作不再走界面（exp_* 工具仍可用）。
+     * 管理动作不再走界面（engram_* 工具仍可用）。
      */
     function Tags() {
       const data = useLoad(useCallback(() => request('/tag-tree'), []))

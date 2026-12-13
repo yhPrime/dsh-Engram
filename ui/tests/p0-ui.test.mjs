@@ -179,7 +179,7 @@ check('listOf：source=auto/manual 筛选生效，total 跟着筛选', () => {
 
 check('B1 透传：tools.js 的 upsertInput 带 origin，auto-record 传 origin=auto', () => {
   const tools = fs.readFileSync(path.join(root, '..', 'kernel', 'tools.js'), 'utf8')
-  assert.ok(tools.includes('origin: args.origin'), 'exp_record 没把 origin 透传给 store（B1 会静默失效）')
+  assert.ok(tools.includes('origin: args.origin'), 'engram_record 没把 origin 透传给 store（B1 会静默失效）')
   const auto = fs.readFileSync(path.join(root, '..', 'kernel', 'auto-record.js'), 'utf8')
   assert.ok(auto.includes("origin: 'auto'"), 'auto-record 没标来源')
 })

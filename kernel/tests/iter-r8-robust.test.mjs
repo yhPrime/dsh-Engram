@@ -2,7 +2,7 @@
  * 迭代 R8 · 健壮性（第八轮，异常与边界）测试（单会话技能目录 V2：P0 记账/复用回执 + P1 目录/补发）。
  *
  * 与既有七轮健壮性测试的换位说明（避免「改名重跑」；R1=iter-robust，R2..R7=iter-r2..r7-robust）：
- * - ① `.exp` 只读：R4 打整个 dataDir 只读（createSkill + exp_recall），R7 打 skills 根只读；
+ * - ① `.exp` 只读：R4 打整个 dataDir 只读（createSkill + engram_recall），R7 打 skills 根只读；
  *   本轮把「写入口覆盖面」补全：createSkill 新建/更新、attachSkillFiles、applySkillOutcome 四类写入口
  *   在 `.exp` 只读下都要受控失败，且按**字节**核对既有 SKILL.md/skill.json 没被改、无 .tmp/锁残留，
  *   恢复权限后四类写入口立即恢复；
@@ -10,14 +10,14 @@
  *   技能正文消失后注册表里仍记着它，下一步必须发「整份替换」目录（条目收缩），重新 createSkill
  *   恢复后必须再发回两条例目，且 confidence 不被冲掉；
  * - ③ skill.json 内容损坏 JSON：R2/R3/R6 打的是经验分片/整库 JSON 损坏；本轮打**技能账本**：
- *   读路径降级、validateAllSkills 能诊断、exp_recall/目录投影照常；再验「引擎写回修复后诊断标记必须消失」；
+ *   读路径降级、validateAllSkills 能诊断、engram_recall/目录投影照常；再验「引擎写回修复后诊断标记必须消失」；
  * - ④ 技能名 >200 字：新角度。slug 派生、落盘/读回、目录条目、复用回执都要有界；
  * - ⑤ 并发 createSkill 同名竞态：R2/R3/R4/R6/R7 的并发都在同进程工具入口/pre-step；本轮用**两个独立
  *   node 子进程**同时 createSkill 同一 slug，验锁的跨进程互斥与最终单目录/单账本完整性；
  * - ⑥ pre-step 的 decision.messages 为 undefined：R3 打过非数组值（null/'x'/{}）；本轮补**缺键**、
  *   **undefined**、**冻结对象**三种，且验原 decision 不被改写、其它字段保真、目录落盘后不重复发；
  * - ⑦ surface.nodes 是 Set 而非数组：R3 已确认 hook 降级；本轮补**工具入口**的方向安全：
- *   形状不对时 exp_recall 只能给全文（regive/surface-unavailable），绝不允许判复用；
+ *   形状不对时 engram_recall 只能给全文（regive/surface-unavailable），绝不允许判复用；
  * - ⑧ givenAt 大于当前 seq（时间戳倒流）：新角度。伪造注册表条目 givenAt=50、当前 seq=12 且可见面
  *   也谎报含 50 时，三态判定不得假复用；重给后注册表里的 givenAt 必须落回当前 seq 内。
  *
@@ -242,7 +242,7 @@ await check('1 .exp 只读：createSkill 新建/更新、attach、outcome 四类
   // 注册表先有命中，供只读下的目录投影断言。
   const harness = makeFakeSession(10)
   skillGiveDecision({ sessionId: 'r8-ro-s', session: harness.session, slug: made.slug, body, visible: new Set(harness.session.surface.nodes) })
-  harness.append({ type: 'tool/result', data: { tool: 'exp_recall' } })
+  harness.append({ type: 'tool/result', data: { tool: 'engram_recall' } })
 
   // 附件源文件放在 dataDir 外，排除「源文件读不到」的干扰。
   const sourceFile = path.join(path.dirname(dataDir), 'r8-attach.py')
@@ -325,7 +325,7 @@ await check('2 只有 skill.json 没有 SKILL.md：列表/取正文按不存在�
   for (const slug of [slugA, slugB]) {
     const body = readSkillBySlug(dataDir, slug).body
     skillGiveDecision({ sessionId, session: harness.session, slug, body, visible: new Set(harness.session.surface.nodes) })
-    harness.append({ type: 'tool/result', data: { tool: 'exp_recall' } })
+    harness.append({ type: 'tool/result', data: { tool: 'engram_recall' } })
   }
   const hook = createSkillCatalogHook({ config: { skillCatalog: true }, dataDirOf: () => dataDir })
 
@@ -339,9 +339,9 @@ await check('2 只有 skill.json 没有 SKILL.md：列表/取正文按不存在�
   fs.rmSync(path.join(skillsRootOf(dataDir), slugA, SKILL_FILENAME))
   assert.equal(noThrow('缺 SKILL.md 时 readSkillBySlug', () => readSkillBySlug(dataDir, slugA)), null)
   assert.deepEqual(noThrow('缺 SKILL.md 时 listSkills', () => listSkills(dataDir)).map((item) => item.slug), [slugB], '缺 SKILL.md 的技能不出现在列表里，但不能抛')
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   assert.deepEqual(
-    noThrow('缺 SKILL.md 时 exp_recall', () => recall.execute({ skill: slugA }, hostExec('r8-orphan-tool', makeFakeSession(1).session))),
+    noThrow('缺 SKILL.md 时 engram_recall', () => recall.execute({ skill: slugA }, hostExec('r8-orphan-tool', makeFakeSession(1).session))),
     { error: 'no-such-skill', tried: slugA },
     '缺 SKILL.md 时按不存在处理，不静默退回普通召回',
   )
@@ -402,8 +402,8 @@ await check('3 skill.json 损坏 JSON：读路径降级不崩、能诊断、正�
   assert.ok(diagnosis[0].problems.some((problem) => problem.includes('账本损坏')), '诊断文本要说明账本损坏')
 
   // 工具入口与目录投影：正文/缓存不依赖 skill.json，照常工作。
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
-  const payload = noThrow('损坏账本下 exp_recall', () => recall.execute({ skill: slug }, hostExec('r8-corrupt-tool', makeFakeSession(1).session)))
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
+  const payload = noThrow('损坏账本下 engram_recall', () => recall.execute({ skill: slug }, hostExec('r8-corrupt-tool', makeFakeSession(1).session)))
   assert.equal(payload.mode, 'skill', '坏账本不得阻断技能正文')
   assert.ok(payload.skill.body.includes('R8-CORRUPT-BODY'))
   skillGiveDecision({ sessionId: 'r8-corrupt-s', session: { seq: 5 }, slug, body: corruptRead.body, visible: new Set([]) })
@@ -452,7 +452,7 @@ await check('4 技能名 300 字：slug 仍合法有界、名字落盘读回一�
   assert.ok(stored.body.includes('R8-LONG'))
   assert.deepEqual(noThrow('长名字下列库', () => listSkills(dataDir)).map((item) => item.slug), [made.slug])
 
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = { seq: 10, surface: { nodes: [] }, eventAt: () => undefined }
   const exec = hostExec('r8-long-s', session)
   const first = noThrow('长名字首给', () => recall.execute({ skill: made.slug }, exec))
@@ -561,7 +561,7 @@ await check('6 decision.messages 为 undefined（缺键/显式 undefined/冻结�
     const harness = makeFakeSession(8)
     const hook = createSkillCatalogHook({ config: { skillCatalog: true }, dataDirOf: () => dataDir })
     skillGiveDecision({ sessionId, session: harness.session, slug: made.slug, body, visible: new Set(harness.session.surface.nodes) })
-    harness.append({ type: 'tool/result', data: { tool: 'exp_recall' } })
+    harness.append({ type: 'tool/result', data: { tool: 'engram_recall' } })
 
     const decision = variant.make()
     const out = await mustNotThrow(`${variant.label} 的 pre-step`, () => hook.listener({ agent: { id: sessionId, session: harness.session } }, () => decision))
@@ -593,7 +593,7 @@ await check('7 surface.nodes 是 Set：反扫降级、hook 原样放行，工具
   const history = noThrow('Set 反扫', () => catalogHistoryOf({ seq: 5, surface: { nodes: nodesSet }, eventAt: () => undefined }))
   assert.equal(history.available, false, 'nodes 非数组时可见面不可用，必须显式降级')
 
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = { seq: 5, surface: { nodes: new Set([3, 4]) }, eventAt: () => undefined }
   const first = noThrow('Set 首命中', () => recall.execute({ skill: made.slug }, hostExec('r8-set-s', session)))
   assert.equal(first.mode, 'skill', 'nodes 是 Set 时不得给复用回执（方向安全：宁可多给全文）')
@@ -660,10 +660,10 @@ await check('8 givenAt=50 > 当前 seq=12：三态不得判复用（直接调用
     visible: new Set([50, 11]),
   }))
 
-  // 工具入口：同一份伪造状态走 exp_recall，回执不得是 skill-reuse。
+  // 工具入口：同一份伪造状态走 engram_recall，回执不得是 skill-reuse。
   const toolSession = { seq: 12, surface: { nodes: [50, 11] }, eventAt: () => undefined }
   skillSessionOf('r8-future-tool').skills.set(made.slug, futureEntry())
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const toolOut = noThrow('givenAt 倒流的工具入口', () => recall.execute({ skill: made.slug }, hostExec('r8-future-tool', toolSession)))
 
   console.log(`       实测：givenAt=50 > seq=12 → 直接判定 ${direct.state}/${direct.reason}；工具入口 ${toolOut.mode}${toolOut.give ? `/${toolOut.give.state}` : ''}`)

@@ -1,7 +1,7 @@
 /**
  * 技能使用回执 + 弱信号（0.51.0 B-12）。
  *  - ① 技能正文进上下文 / 目录发布 → usage event:'skill-shown'；
- *  - ② exp_feedback(skill) 记 uses/helped，usage 显式 inferred:false；
+ *  - ② engram_feedback(skill) 记 uses/helped，usage 显式 inferred:false；
  *  - ③ 成功回合 + 本会话已进上下文的技能 → confidence.inferredUses+1、usage inferred:true，uses 不变；
  *    失败/部分成败不推断，skillUsageInference=false 整体回滚。
  * Run: node tests/skill-usage-b12.test.mjs
@@ -53,11 +53,11 @@ const makeSkill = (dataDir, slug = 'b12-skill') => {
 
 const usageOf = (dataDir, tool) => readUsage(dataDir, 300).filter((row) => row && row.tool === tool)
 
-await check('① exp_recall 给技能正文时记 skill-shown', () => {
+await check('① engram_recall 给技能正文时记 skill-shown', () => {
   const agent = newAgent({ skillCatalog: false })
   const slug = makeSkill(agent.dataDir)
-  agent.call('exp_recall', { skill: slug })
-  const rows = usageOf(agent.dataDir, 'exp_recall').filter((row) => row.event === 'skill-shown')
+  agent.call('engram_recall', { skill: slug })
+  const rows = usageOf(agent.dataDir, 'engram_recall').filter((row) => row.event === 'skill-shown')
   assert.equal(rows.length, 1, '全文进上下文必须记一条 skill-shown')
   assert.equal(rows[0].skill, slug)
 })
@@ -86,16 +86,16 @@ await check('① 目录发布时 onShown 收到本次条目 slug', async () => {
   assert.equal(shown[0].sessionId, sessionId)
 })
 
-await check('② exp_feedback(skill,helped) 记 uses/helped 且 usage inferred=false', () => {
+await check('② engram_feedback(skill,helped) 记 uses/helped 且 usage inferred=false', () => {
   const agent = newAgent()
   const slug = makeSkill(agent.dataDir)
-  const out = agent.call('exp_feedback', { id: 'skill:' + slug, result: 'helped' })
+  const out = agent.call('engram_feedback', { id: 'skill:' + slug, result: 'helped' })
   assert.equal(out.inferred, false, '真实回执必须显式 inferred:false')
   const after = readSkillBySlug(agent.dataDir, slug)
   assert.equal(after.meta.confidence.uses, 1)
   assert.equal(after.meta.confidence.helped, 1)
   assert.equal(after.meta.confidence.inferredUses, 0, '真实回执不得记到推断计数')
-  const rows = usageOf(agent.dataDir, 'exp_feedback')
+  const rows = usageOf(agent.dataDir, 'engram_feedback')
   assert.equal(rows.length, 1)
   assert.equal(rows[0].inferred, false)
 })

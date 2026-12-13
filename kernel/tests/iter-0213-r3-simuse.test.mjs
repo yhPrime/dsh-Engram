@@ -11,7 +11,7 @@
  *   ⑥ 召回被纠正过的条：回执类型与正文都对，usage 行无异常、召回不改 hits/retrievals；
  *   ⑦ （R1 黑盒遗留观察的补测）快路径新建类型时回执是否报 typeCreated。
  *
- * 纪律：行为只经 exp_record / exp_recall / exp_type 的 execute() 观察；除核对外落盘的
+ * 纪律：行为只经 engram_record / engram_recall / engram_type 的 execute() 观察；除核对外落盘的
  * store（经验行 / 类型表）、manifest 的同做法键索引与 usage.jsonl 外，不 import 内核业务函数。
  * 每个用例独立临时库，互不污染；不 commit/push/install/重启，不改已有测试断言、不删用例。
  *
@@ -60,9 +60,9 @@ function agentOf(config = {}) {
     dir,
     tools,
     call,
-    record: (args, exec) => call('exp_record', args, exec),
-    recall: (args, exec) => call('exp_recall', args, exec),
-    type: (args) => call('exp_type', args),
+    record: (args, exec) => call('engram_record', args, exec),
+    recall: (args, exec) => call('engram_recall', args, exec),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -345,8 +345,8 @@ await check('⑥ 召回被纠正过的条：回执类型/正文都对，usage �
 
   // usage 行：字段完整可解析，无损坏行，shadow 关闭时不出现，且召回不记主动提取。
   const usageRows = readUsage(agent.dir, 1000)
-  const recallRow = usageRows.filter((row) => row.tool === 'exp_recall').at(-1)
-  assert.ok(recallRow !== undefined, '应有一条 exp_recall usage 行')
+  const recallRow = usageRows.filter((row) => row.tool === 'engram_recall').at(-1)
+  assert.ok(recallRow !== undefined, '应有一条 engram_recall usage 行')
   assert.equal(recallRow.hit, true)
   assert.ok(Array.isArray(recallRow.ids) && recallRow.ids.includes(fixed.id), `usage.ids 应含被召回的 id：${JSON.stringify(recallRow.ids)}`)
   assert.equal(typeof recallRow.chars, 'number')

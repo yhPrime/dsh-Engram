@@ -164,7 +164,7 @@ await check('1 dataDir 被普通文件占用 / 技能锁被占用：写路径报
   )
   assert.ok(typeof fileThrown.message === 'string' && fileThrown.message.length > 0)
   assert.equal(fs.readFileSync(fileDir, 'utf8'), 'occupied', '失败不得改坏这个被占用的文件')
-  const fileRecall = toolByName(buildTools((definition) => definition, { dataDir: fileDir }), 'exp_recall')
+  const fileRecall = toolByName(buildTools((definition) => definition, { dataDir: fileDir }), 'engram_recall')
   let fileRecallOut = null
   let fileRecallThrown = null
   try {
@@ -240,7 +240,7 @@ await check('2 SKILL.md 0 字节 / 只有 frontmatter / 二进制垃圾：读路
   const dataDir = newDataDir()
   const made = createSkill(dataDir, draftSkill({ slug: 'r2-empty', body: bodyWithAnchors('原始正文') }))
   const skillFile = path.join(dataDir, 'skills', made.slug, 'SKILL.md')
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
 
   // 2a 0 字节 SKILL.md
   fs.writeFileSync(skillFile, '', 'utf8')
@@ -313,7 +313,7 @@ await check('3 正文 1MB 级与 0 字节：截断、复用回执、目录指纹
   const made = createSkill(dataDir, draftSkill({ slug: 'r2-mega', body: bigBody }))
   const skill = noThrow('读 1MB 技能', () => readSkillBySlug(dataDir, made.slug))
   assert.equal(skill.body.length, bigBody.length, '1MB 正文写入/读回必须逐字一致')
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = hostSession(20, [20])
   const exec = hostExec('r2-mega-s', session)
   const firstStarted = Date.now()
@@ -353,7 +353,7 @@ await check('3 正文 1MB 级与 0 字节：截断、复用回执、目录指纹
   const zeroSkill = noThrow('读 0 字节技能', () => readSkillBySlug(zeroDir, zeroMade.slug))
   assert.equal(zeroSkill.body, '')
   assert.equal(bodyHashOf(''), createHash('sha256').update('', 'utf8').digest('hex').slice(0, 16))
-  const zeroRecall = toolByName(buildTools((definition) => definition, { dataDir: zeroDir }), 'exp_recall')
+  const zeroRecall = toolByName(buildTools((definition) => definition, { dataDir: zeroDir }), 'engram_recall')
   const zeroSession = hostSession(50, [50])
   const zeroExec = hostExec('r2-zero-s', zeroSession)
   const zeroFirst = noThrow('0 字节正文首给', () => zeroRecall.execute({ skill: zeroMade.slug }, zeroExec))
@@ -425,7 +425,7 @@ await check('4 .exp 分片 JSON 损坏：整库读明确报错、健康类型定
   const healthy = noThrow('健康类型定向读', () => readShardRecordsOfTypes(dataDir, manifestBefore, ['ty_1']))
   assert.ok(healthy.records.length > 0, '未损坏类型必须仍可定向读（降级展示）')
 
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const exec = hostExec('r2-corrupt-s', hostSession(20, [20]))
   const skillOut = noThrow('坏库下的技能路径', () => recall.execute({ skill: made.slug }, exec))
   assert.equal(skillOut.mode, 'skill')
@@ -449,7 +449,7 @@ await check('4 .exp 分片 JSON 损坏：整库读明确报错、健康类型定
   assert.equal(successRow.mode, 'skill')
   assert.equal(successRow.skill, made.slug)
   assert.ok(failureRow !== undefined, '失败召回必须留痕，否则使用率会被高估')
-  assert.equal(failureRow.tool, 'exp_recall')
+  assert.equal(failureRow.tool, 'engram_recall')
   assert.match(failureRow.error, /分片损坏/)
   assert.equal(noThrow('坏库后再读技能', () => readSkillBySlug(dataDir, made.slug)).body, body, '失败后读路径仍正常')
 })
@@ -554,7 +554,7 @@ await check('7 同一 sessionId 两次并行 pre-step：注册表无脏条目、
   const dataDir = newDataDir()
   const made = createSkill(dataDir, draftSkill({ slug: 'r2-par', body: bodyWithAnchors('并发用例正文') }))
   const session = fakeSession(20)
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const first = noThrow('并行前首给', () => recall.execute({ skill: made.slug }, hostExec('r2-par-s', session)))
   assert.equal(first.mode, 'skill')
   const hook = createSkillCatalogHook({ config: { skillCatalog: true }, dataDirOf: () => dataDir })
@@ -614,7 +614,7 @@ await check('8 每轮结束后注册表条目数/内存不随轮次线性增长'
   resetSkillSessions()
   const dataDir = newDataDir()
   const made = createSkill(dataDir, draftSkill({ slug: 'r2-round' }))
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = hostSession(20, [20])
   const exec = hostExec('r2-round-s', session)
   const entryLengths = new Map()

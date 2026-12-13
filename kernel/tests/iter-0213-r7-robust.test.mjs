@@ -14,7 +14,7 @@
  *  ⑤ intent 含 `\u2028`+NUL / 零宽字符-only / RTL 阿拉伯标记 / ZWJ emoji → 键与落库/索引同源、不崩；
  *  ⑥ 10 万码点 action（1999 ASCII+emoji 边界 / 1998 ASCII+emoji / ZWJ 家庭 emoji）→ 截断到 2000
  *     码点、键与落库同源、不劈代理对、截断点后的变化仍命中同一条；
- *  ⑦ 类型被删后旧条仍在 → 重记不悬挂、`exp_type list` 与可见行一致、索引不引用已删类型；
+ *  ⑦ 类型被删后旧条仍在 → 重记不悬挂、`engram_type list` 与可见行一致、索引不引用已删类型；
  *  ⑧ `usage.jsonl` 轮转（`usageLogMaxBytes=1024`，45 次召回多次轮转）→ shadow 行仍可读；把 `.1`
  *     末行人为截断后 `readUsage` 仍不崩、只返回合法行。
  *
@@ -52,9 +52,9 @@ function agentAt(dir, config = {}) {
   return {
     dir,
     call,
-    record: (args) => call('exp_record', args),
-    recall: (args) => call('exp_recall', args),
-    type: (args) => call('exp_type', args),
+    record: (args) => call('engram_record', args),
+    recall: (args) => call('engram_recall', args),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -507,7 +507,7 @@ await check('④ 并发 6 次同一 intent+action（2 次不同类型、1 次 or
     assert.equal(String(indexOf(agent.dir, taskKeyOf(intent, action))), String(finalType.id), `${label}：索引必须指向最终类型`)
     assert.equal(copiesOfRow(agent.dir, rows[0].id).length, 1, `${label}：盘上不能留副本`)
     assert.deepEqual(danglingTypeIds(agent.dir), [], `${label}：无悬挂 typeId`)
-    const usage = readUsage(agent.dir, 500).filter((row) => row.tool === 'exp_record')
+    const usage = readUsage(agent.dir, 500).filter((row) => row.tool === 'engram_record')
     assert.equal(usage.length, 6, `${label}：usage 应正好 6 行`)
     assert.deepEqual(usage.map((row) => row.hits), [1, 2, 3, 4, 5, 6], `${label}：usage hits 顺序不能串`)
     assert.deepEqual(usage.map((row) => row.typeName), outs.map((out) => out.typeName), `${label}：usage 类型顺序不能串`)
@@ -714,7 +714,7 @@ await check('⑧ usage.jsonl 轮转（maxBytes=1024，多次轮转）：shadow �
   const usage = readUsage(agent.dir, 500)
   assert.ok(usage.length > 0, 'readUsage 应能读回轮转后的行')
   assert.ok(usage.every((row) => row && typeof row.tool === 'string'), 'readUsage 的每一行都必须是合法 JSON 对象')
-  assert.equal(usage[usage.length - 1].tool, 'exp_recall', 'readUsage 最后一行应是最后一次召回')
+  assert.equal(usage[usage.length - 1].tool, 'engram_recall', 'readUsage 最后一行应是最后一次召回')
   assert.ok(shadowOf(usage).length >= 1, 'readUsage 必须能读到 shadow 行')
   for (const file of [usageFile, rotatedFile]) {
     const size = fs.statSync(file).size
@@ -736,7 +736,7 @@ await check('⑧ usage.jsonl 轮转（maxBytes=1024，多次轮转）：shadow �
   assert.equal(corruptReadError, null, `.1 末行截断后 readUsage 不能抛错：${corruptReadError && corruptReadError.message}`)
   assert.ok(corruptUsage.length >= 1, '截断后仍应读回合法行')
   assert.ok(corruptUsage.every((row) => row && typeof row.tool === 'string'), '截断后 readUsage 不能返回坏行')
-  assert.equal(corruptUsage[corruptUsage.length - 1].tool, 'exp_recall', '截断后最后一行仍应是召回')
+  assert.equal(corruptUsage[corruptUsage.length - 1].tool, 'engram_recall', '截断后最后一行仍应是召回')
   assert.ok(shadowOf(corruptUsage).length >= 1, '截断后 shadow 行仍可读')
 
   // 继续召回，直到再次跨过 maxBytes 触发下一次轮转：.1 必须被覆盖成合法文件（不残留半行）。
@@ -746,7 +746,7 @@ await check('⑧ usage.jsonl 轮转（maxBytes=1024，多次轮转）：shadow �
   assert.ok(afterRotated.lines > 0, '再次轮转后 .1 不能是空壳')
   assert.ok(afterRotated.parsed.every((row) => row && typeof row.tool === 'string'), '再次轮转后 .1 必须全是合法行')
   const afterUsage = readUsage(agent.dir, 500)
-  assert.equal(afterUsage[afterUsage.length - 1].tool, 'exp_recall', '再次轮转后最后一行仍是召回')
+  assert.equal(afterUsage[afterUsage.length - 1].tool, 'engram_recall', '再次轮转后最后一行仍是召回')
   const afterSizes = [fs.statSync(usageFile).size, fs.statSync(rotatedFile).size]
   assert.ok(afterSizes.every((size) => size < 1024 + 2048), `连续轮转后两个文件都不应无限增长（实测 ${afterSizes.join(' / ')} 字节）`)
   console.log(`       ⑧ 实测：usage.jsonl=${current.lines} 行（shadow ${currentShadow.length}）、usage.jsonl.1=${rotated.lines} 行（shadow ${rotatedShadow.length}）；全部行 JSON 可解析、shadow 三键齐全；.1 末行截断后 readUsage 读回 ${corruptUsage.length} 行（跳过坏行、最后一行 ${corruptUsage[corruptUsage.length - 1].tool}）；再过 20 次召回后 .1=${afterRotated.lines} 行、当前 ${afterCurrent.lines} 行均合法、体积 ${afterSizes.join('/')} 字节`)

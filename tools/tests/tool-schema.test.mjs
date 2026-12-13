@@ -29,7 +29,7 @@ assert.deepEqual(bad, [], `以下 object schema 缺 additionalProperties：${bad
 
 // 重点回归：0.20.0 在真实宿主上就卡在这两个参数
 const names = new Set(tools.map((tool) => tool.name))
-assert.ok(names.has('exp_record'))
-assert.ok(names.has('exp_recall'))
-assert.ok(names.has('exp_review'))
+assert.ok(names.has('engram_record'))
+assert.ok(names.has('engram_recall'))
+assert.ok(names.has('engram_review'))
 console.log('  ok   tool object schemas declare additionalProperties')

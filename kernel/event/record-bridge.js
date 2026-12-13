@@ -1,5 +1,5 @@
 /**
- * 记录桥（P1，计划书 §5）：把一条 exp_record 同步落成「事件 + 原文页 + 原子节点 + 指针」。
+ * 记录桥（P1，计划书 §5）：把一条 engram_record 同步落成「事件 + 原文页 + 原子节点 + 指针」。
  *
  * 设计约束：
  *  - 只 append，不改已有经验库（老数据一条不动，回滚 = 关开关 / 删 <dataDir>/gam）；
@@ -27,7 +27,7 @@ function nowIso(now) {
 function summaryStatement(experience) {
   const intent = clip(experience && experience.intent, 1200)
   const action = clip(experience && experience.action, 2000)
-  if (intent === '' && action === '') return 'exp_record: ' + clip(experience && experience.id, 120)
+  if (intent === '' && action === '') return 'engram_record: ' + clip(experience && experience.id, 120)
   if (intent === '') return action
   if (action === '') return intent
   return clip(intent + ' — ' + action, STATEMENT_LIMIT)
@@ -91,7 +91,7 @@ export function openGamStore(options = {}) {
   }
 
   /**
-   * 追加一条 exp_record：原文页 → 事件 → 原子节点 → source 指针。
+   * 追加一条 engram_record：原文页 → 事件 → 原子节点 → source 指针。
    * 返回 {pageId,eventId,eventSeq,nodeId,warnings}；图部分失败只进 warnings。
    */
   function appendRecord(input = {}) {
@@ -135,7 +135,7 @@ export function openGamStore(options = {}) {
           statement: summaryStatement(experience),
           attributes: nodeAttributes(experience, page.pageId),
           sourceEventIds: [event.id],
-          idempotencyKey: 'exp_record:' + String(experience.id || event.id),
+          idempotencyKey: 'engram_record:' + String(experience.id || event.id),
           actor: 'agent',
         })
         nodeId = node.nodeId

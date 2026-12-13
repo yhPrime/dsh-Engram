@@ -63,7 +63,7 @@
 - **修了什么**：无。
 
 ### F5 超大记录 — PASS
-- **造法**：`exp_record` 语义会把 note/action 截到 2000 字（产品约束，不算故障），因此直接在存储层构造 note/action 各 100KB 的行写盘；再以 1KB 桶上限触发 `compactStore`。
+- **造法**：`engram_record` 语义会把 note/action 截到 2000 字（产品约束，不算故障），因此直接在存储层构造 note/action 各 100KB 的行写盘；再以 1KB 桶上限触发 `compactStore`。
 - **实际**：行 >100KB 实际落盘并可读回；强制压缩后 readStore 仍有 4 条，单条在热档或冷档，无死循环。
 - **可接受吗**：可接受——`compactBucket` 的「至少留一条」生效。
 - **修了什么**：无。

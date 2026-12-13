@@ -1,5 +1,5 @@
 /**
- * 迭代 0.21.3 · 第 4 轮 · 黑盒（只走 exp_record / exp_recall 工具入口）
+ * 迭代 0.21.3 · 第 4 轮 · 黑盒（只走 engram_record / engram_recall 工具入口）
  *
  * 验的是 0.21.3「主分类口径 + R1/R2 缺陷修复」的**纠正闭环**：
  * 计划书-标签分类与召回治理 v1.2 §0.1 D1~D4、§14、§21、§22、§23。
@@ -48,7 +48,7 @@ async function check(name, fn) {
 
 const newDir = (tag) => fs.mkdtempSync(path.join(os.tmpdir(), `exp-0213-r4-${tag}-`))
 const toolsIn = (dir, config = {}) => buildTools(defineTool, { dataDir: dir, ...config })
-const recordIn = (tools) => tools.find((tool) => tool.name === 'exp_record')
+const recordIn = (tools) => tools.find((tool) => tool.name === 'engram_record')
 const rowsOf = (dir) => visibleExperiences(readStore(dir))
 const typesOf = (dir) => readStore(dir).types
 const typeNamesOf = (dir) => typesOf(dir).map((type) => type.name)

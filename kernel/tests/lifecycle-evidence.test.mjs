@@ -32,8 +32,8 @@ const newAgent = () => {
   const tools = buildTools((definition) => definition, { dataDir: dir })
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return {
-    record: (input) => call('exp_record', input),
-    recall: (intent, extra = {}) => call('exp_recall', { intent, ...extra }),
+    record: (input) => call('engram_record', input),
+    recall: (intent, extra = {}) => call('engram_recall', { intent, ...extra }),
   }
 }
 

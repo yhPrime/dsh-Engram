@@ -204,7 +204,7 @@ await check('1 记账文件不可写（usage.jsonl 只读/被目录占用）：�
   const made = createSkill(dataDir, draftSkill({ slug: 'r5-usage' }))
   const body = '# 何时用\n记账用例\n\n## 做法\n- 先记账再动手\n'
   fs.writeFileSync(skillFileOf(dataDir, made.slug), skillMdWith('记账技能', '记账旁路用例', body), 'utf8')
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = hostSession(10, [10])
   const exec = hostExec('r5-usage-s', session)
   const first = noThrow('首次命中', () => recall.execute({ skill: made.slug }, exec))
@@ -257,7 +257,7 @@ await check('1 记账文件不可写（usage.jsonl 只读/被目录占用）：�
   assert.equal(rows.length, 2, '恢复后可写 → 记账继续（1 条旧的 + 1 条新的）')
   assert.equal(rows[rows.length - 1].mode, 'skill-reuse')
   assert.equal(rows[rows.length - 1].session, sessionHashOf('r5-usage-s'))
-  assert.ok(rows.every((row) => typeof row.at === 'string' && row.tool === 'exp_recall'), '每行必须是完整记账行')
+  assert.ok(rows.every((row) => typeof row.at === 'string' && row.tool === 'engram_recall'), '每行必须是完整记账行')
   // 注册表正常推进，且不因为记账失败留下脏字段
   const entry = skillSessionOf('r5-usage-s').skills.get(made.slug)
   assert.equal(entry.giveCount, 1, '复用轮不叠 giveCount')
@@ -287,7 +287,7 @@ await check('2 SKILL.md 带 UTF-8 BOM：不崩、正文逐字保留、回退口�
   assert.equal(skill.description, '', 'description 回退空串（当前口径）')
   assert.deepEqual(skillAnchorsOf(skill.body), ['## 做法'], 'BOM 不影响正文标题抽锚点')
 
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = hostSession(10, [10])
   const exec = hostExec('r5-bom-s', session)
   const first = noThrow('BOM 技能首给', () => recall.execute({ skill: 'r5-bom' }, exec))
@@ -399,7 +399,7 @@ await check('4 1MB 级 emoji 正文与 0 字节正文：有界且截断点收在
   assert.equal(clipped.text.length, 30000, '截断到 30000 码元')
   assert.deepEqual(loneSurrogates(clipped.text), [], '偶数边界截断不应切出孤立代理')
 
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = hostSession(10, [10])
   const exec = hostExec('r5-emoji-s', session)
   const first = noThrow('1MB emoji 首给', () => recall.execute({ skill: 'r5-emoji' }, exec))
@@ -485,7 +485,7 @@ await check('5 分片文件被删（manifest 健康）：拒绝不完整快照�
   assert.ok(String(storeError.message).includes('拒绝用不完整快照重建'), '不得把缺失分片当成空库重建 manifest')
 
   // 5b 工具入口：普通召回同样受控报错并带文件名；技能路径完全不依赖分片。
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const exec = hostExec('r5-shard-s', hostSession(5, [5]))
   const recallError = catchErrorOf(() => recall.execute({ intent: '排查网络心跳' }, exec))
   assert.ok(recallError instanceof Error, '缺分片时普通召回应抛受控 Error，不能静默给空候选')
@@ -617,7 +617,7 @@ await check('8 并发命中与多次补发：usage 每行完整 JSON、会话短
   const dataDir = newDataDir('conc')
   const made = createSkill(dataDir, draftSkill({ slug: 'r5-conc' }))
   const bodyOfSkill = readSkillBySlug(dataDir, made.slug).body
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
 
   // 8a 两个会话共 6 次并发命中：记账文件每行必须是完整 JSON、以换行收尾，会话短哈希正确。
   const pending = []
@@ -641,7 +641,7 @@ await check('8 并发命中与多次补发：usage 每行完整 JSON、会话短
     let row = null
     assert.doesNotThrow(() => { row = JSON.parse(line) }, `usage 行必须是完整 JSON，实际片段：${line.slice(0, 40)}`)
     parsed.push(row)
-    assert.equal(row.tool, 'exp_recall')
+    assert.equal(row.tool, 'engram_recall')
     assert.ok(['skill', 'skill-reuse'].includes(row.mode), `记账 mode 只能是两种命中态，实际 ${row.mode}`)
     assert.match(String(row.session), /^[0-9a-f]{8}$/u, '会话标识必须是 8 位短哈希')
     assert.ok(!JSON.stringify(row).includes(dataDir), '记账行不得带绝对路径')
@@ -702,7 +702,7 @@ await check('9 500 轮复用：目录 digest 恒定（LRU 移位不改）、不�
     const made = createSkill(dataDir, draftSkill({ slug: `r5-round-${index}`, body: `# 何时用\n第 ${index} 个\n\n## 做法\n- 做事 ${index}\n` }))
     slugs.push(made.slug)
   }
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = hostSession(10, [10])
   const exec = hostExec('r5-sweep-s', session)
   for (const slug of slugs) {

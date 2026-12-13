@@ -1,5 +1,5 @@
 /**
- * P1 记录桥验收：exp_record 开启 gamStore 后同步落「事件 + 原文页 + 原子节点 + 指针」，
+ * P1 记录桥验收：engram_record 开启 gamStore 后同步落「事件 + 原文页 + 原子节点 + 指针」，
  * 关掉开关不建 gam 目录；新增 p95 开销 < 10ms（计划书 §5）。
  * Run: node kernel/tests/p1-record-bridge.test.mjs
  */
@@ -33,7 +33,7 @@ function recordToolFor(dataDir, extra = {}) {
     ...extra,
   }
   const tools = buildTools((definition) => definition, config)
-  return tools.find((tool) => tool.name === 'exp_record')
+  return tools.find((tool) => tool.name === 'engram_record')
 }
 
 function recordOnce(tool, turn) {

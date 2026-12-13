@@ -260,7 +260,7 @@ check('复现：技能 review stale 的 reason 必须与经验侧同口径校验
 /* 【复现】due 的 limit 不是全局上限（经验 + 技能各切一次）                     */
 /* -------------------------------------------------------------------------- */
 
-check('复现：exp_review due 的 limit 应是总数上限（当前经验/技能各返回 limit 条）', () => {
+check('复现：engram_review due 的 limit 应是总数上限（当前经验/技能各返回 limit 条）', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
   for (let i = 0; i < 2; i += 1) {

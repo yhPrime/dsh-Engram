@@ -4,14 +4,14 @@
  * 定位：R1~R6 已覆盖布局/读写/自愈/锁/迁移主链与大量组合；R7 只做**公开入口的新组合**，
  * 每条用例先把库推到某个「迁移中 / 刚改建」的中间态，再只断言最终落盘事实：
  *
- *  A) 跨分类移动同 id 行（exp_type assign）：源分类同名族被抽空、目标分类同名族已有行时，
+ *  A) 跨分类移动同 id 行（engram_type assign）：源分类同名族被抽空、目标分类同名族已有行时，
  *     manifest / `_index.json` / 族文件三方逐项对账（文件集合、行数、字节、hash、family），
  *     且「移走」必须在盘上真的只留一份——源分类不得残留同名的空族文件；
  *     随后连读两次：行归属不得漂移回旧分类，且第二次读不得再写盘（收敛）。
- *  B) exp_record 一次重记里同时改族 + 改分类（新分类由重记就地创建）+ 改标签：
+ *  B) engram_record 一次重记里同时改族 + 改分类（新分类由重记就地创建）+ 改标签：
  *     同一 id 只更新 hits/字段、旧类型只摘行、目标新类型建目录/族文件/索引，
- *     taskIndex / stats / exp_type list 三方同步，读后不漂移。
- *  C) exp_type merge：源/目标存在同名族，且两类族的同名族文件里被外部追加了「同 id 行副本」时，
+ *     taskIndex / stats / engram_type list 三方同步，读后不漂移。
+ *  C) engram_type merge：源/目标存在同名族，且两类族的同名族文件里被外部追加了「同 id 行副本」时，
  *     读路径先去重、merge 再把行合并；合并后 count / bytes / hash 与 _index、manifest 三方一致，
  *     非类型字段一条不改，源目录不残留、无重复行。
  *  D) 迁移工具在「已分族库 + 外部追加行」上的 dry-run 必须 0 写盘：两处已登记族文件各追加一行，
@@ -286,8 +286,8 @@ test('R7-01 [缺陷] 跨分类 assign 抽空源分类同名族：源分类不得
   const dir = canonicalFamilyStore('assign-same-family')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
 
     // 目标分类「运维」也有一条同族名（推送）的行，制造「源/目标同名族」。
     const targetRow = record.execute({ intent: '运维自己的推送发布', action: 'ops push', context: ['运维', '推送'], family: '推送', typeName: '运维', outcome: 'success' }, AGENT)
@@ -347,12 +347,12 @@ test('R7-01 [缺陷] 跨分类 assign 抽空源分类同名族：源分类不得
 
 /* ================================================================ B) 重记组合 */
 
-test('R7-02) exp_record 一次重记同时改族+改分类（新分类就地创建）+改标签：同 id 单行、三方同步、读后不漂移', () => {
+test('R7-02) engram_record 一次重记同时改族+改分类（新分类就地创建）+改标签：同 id 单行、三方同步、读后不漂移', () => {
   const dir = canonicalFamilyStore('record-combo')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
     const INTENT = '组合重记改族改类'
     const ACTION = 'r7 combo action'
 
@@ -409,8 +409,8 @@ test('R7-02) exp_record 一次重记同时改族+改分类（新分类就地创�
     assert.equal(Number(manifest.stats.byType[newTypeId].count), 1, '新分类 stats.count 未加一')
     const list = typeTool.execute({ action: 'list' }, AGENT)
     const listed = new Map(list.types.map((type) => [type.name, type.count]))
-    assert.equal(listed.get('开发'), 3, 'exp_type list 的开发条数不对')
-    assert.equal(listed.get('资料整理'), 1, 'exp_type list 的新分类条数不对')
+    assert.equal(listed.get('开发'), 3, 'engram_type list 的开发条数不对')
+    assert.equal(listed.get('资料整理'), 1, 'engram_type list 的新分类条数不对')
 
     assert.deepEqual(auditTriple(dir), [], '重记组合后的三方对账')
     assert.equal(diskCopiesOf(dir, id), 1, '被移走的行在盘上不得有第二份')
@@ -424,12 +424,12 @@ test('R7-02) exp_record 一次重记同时改族+改分类（新分类就地创�
 
 /* ================================================================ C) merge 同名族 + 同 id 副本 */
 
-test('R7-03) exp_type merge 同名族：同名族文件里的同 id 行副本先去重，合并后 count/bytes/hash 三方一致、字段保真', () => {
+test('R7-03) engram_type merge 同名族：同名族文件里的同 id 行副本先去重，合并后 count/bytes/hash 三方一致、字段保真', () => {
   const dir = canonicalFamilyStore('merge-same-family-dups')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
 
     // 目标分类（开发）与源分类（运维）各造同名族「校验」「未分族」「编写」的行。
     const opsVerify = record.execute({ intent: '运维巡检校验', action: 'run check', context: ['运维', '校验'], family: '校验', typeName: '运维', outcome: 'success' }, AGENT)
@@ -582,8 +582,8 @@ test('R7-06 [缺陷] created 只属于「没有族文件的显式空分类」：
   const dir = canonicalFamilyStore('created-flag')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
     const indexFile = path.join(libraryRoot(dir), OPS_TYPE_ID, '_index.json')
     assert.equal(JSON.parse(fs.readFileSync(indexFile, 'utf8')).created, true, '前置：运维是显式空分类，带 created:true')
 

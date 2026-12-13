@@ -110,7 +110,7 @@ check('findActiveSession：裸 UUID 子会话目录也能识别', () => {
   assert.equal(findActiveSession({ sessionsRoot: root, cwd: path.join(root, 'work-a') }).sessionId, '55764309-e6eb-4934-87f3-cf515d1f1cdb')
 })
 
-check('findActiveSession：优先含本次 exp_recall intent 的会话', () => {
+check('findActiveSession：优先含本次 engram_recall intent 的会话', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-intent-'))
   const mk = (id, lines, mtime) => {
     const dir = path.join(root, 'ws', id)
@@ -120,8 +120,8 @@ check('findActiveSession：优先含本次 exp_recall intent 的会话', () => {
     fs.utimesSync(file, mtime, mtime)
   }
   mk('session-other', [], new Date())
-  mk('session-mine', [{ type: 'tool/call', data: { name: 'exp_recall', arguments: JSON.stringify({ intent: '给研学课 PPT 插页' }), turn: 3 } }], new Date(Date.now() - 60000))
-  const active = findActiveSession({ sessionsRoot: root, cwd: path.join(root, 'work-a'), tool: 'exp_recall', intent: '给研学课 PPT 插页' })
+  mk('session-mine', [{ type: 'tool/call', data: { name: 'engram_recall', arguments: JSON.stringify({ intent: '给研学课 PPT 插页' }), turn: 3 } }], new Date(Date.now() - 60000))
+  const active = findActiveSession({ sessionsRoot: root, cwd: path.join(root, 'work-a'), tool: 'engram_recall', intent: '给研学课 PPT 插页' })
   assert.equal(active.sessionId, 'session-mine')
 })
 
@@ -147,11 +147,11 @@ check('回归 B3：tool/call 未落盘时写行仍归属最近会话，不是孤
   const work = path.join(root, 'work')
   const dir = path.join(root, 'ws', 'session-b3')
   fs.mkdirSync(dir, { recursive: true })
-  // 真实 v4 形状：首事件顶层 cwd；刻意没有任何 exp_record tool/call（模拟刷盘滞后）。
+  // 真实 v4 形状：首事件顶层 cwd；刻意没有任何 engram_record tool/call（模拟刷盘滞后）。
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), `${JSON.stringify({ type: 'session', version: 4, cwd: work, origin: 'local' })}\n`)
   const defineTool = (definition) => definition
   const tools = buildTools(defineTool, { dataDir, sessionsRoot: root, cwd: work })
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  const record = tools.find((tool) => tool.name === 'engram_record')
   const out = record.execute({ intent: '给研学课 PPT 插一页过渡页', action: '套模板' })
   const row = readStore(dataDir).experiences.find((item) => item.id === out.id)
   assert.equal(row.sessionId, 'session-b3', 'binding 为 null 时也要写 fallback sessionId')
@@ -176,7 +176,7 @@ check('回归 H4：三工作区并行，工具面各自按 config.cwd 归属（A
   const defineTool = (definition) => definition
   works.forEach((work, index) => {
     const tools = buildTools(defineTool, { dataDir, sessionsRoot: root, cwd: work })
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const out = record.execute({ intent: `H4 意图 ${index}`, action: `H4 做法 ${index}`, outcome: 'success' })
     const row = readStore(dataDir).experiences.find((item) => item.id === out.id)
     assert.equal(row.sessionId, sessionIds[index], `${work} 应归属 ${sessionIds[index]}`)
@@ -224,7 +224,7 @@ check('回归 B7：宿主 exec.agent 提供 cwd/sessionId，不靠 config.cwd �
   const defineTool = (definition) => definition
   // 刻意不传 config.cwd / sessionsRoot：只能靠宿主执行上下文。
   const tools = buildTools(defineTool, { dataDir })
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  const record = tools.find((tool) => tool.name === 'engram_record')
   const execA = { agent: { id: 'session-A', session: { id: 'session-A', header: { cwd: workA } } } }
   const out = record.execute({ intent: '给研学课 PPT 插一页过渡页', action: '套模板', outcome: 'success' }, execA)
   const row = readStore(dataDir).experiences.find((item) => item.id === out.id)
@@ -234,11 +234,11 @@ check('回归 B7：宿主 exec.agent 提供 cwd/sessionId，不靠 config.cwd �
   fs.rmSync(root, { recursive: true, force: true })
 })
 
-check('回归 B5：flush 窗口内子会话不顶替父会话（优先 exp_* intent 匹配，tie 优先非 subagent）', () => {
+check('回归 B5：flush 窗口内子会话不顶替父会话（优先 engram_* intent 匹配，tie 优先非 subagent）', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-b5-sess-'))
   const work = path.join(root, 'work')
   const intent = '给研学课 PPT 插一页过渡页'
-  const call = { type: 'tool/call', data: { turn: 2, name: 'exp_recall', arguments: JSON.stringify({ intent }) } }
+  const call = { type: 'tool/call', data: { turn: 2, name: 'engram_recall', arguments: JSON.stringify({ intent }) } }
   const mk = (id, origin, mtime) => {
     const sessionDir = path.join(root, 'ws', id)
     fs.mkdirSync(sessionDir, { recursive: true })
@@ -251,7 +251,7 @@ check('回归 B5：flush 窗口内子会话不顶替父会话（优先 exp_* int
   }
   mk('session-parent', 'local', new Date(Date.now() - 60000))
   mk('11111111-2222-4333-8444-555555555555', 'subagent', new Date())
-  const active = findActiveSession({ sessionsRoot: root, cwd: work, tool: 'exp_record', intent })
+  const active = findActiveSession({ sessionsRoot: root, cwd: work, tool: 'engram_record', intent })
   assert.equal(active.sessionId, 'session-parent', '父会话应保持身份，不能被后写的子会话顶替')
   fs.rmSync(root, { recursive: true, force: true })
 })

@@ -11,8 +11,8 @@
  *   ③ 连续 20 条记录（新分类 / 动作标签推导族 / 未分族 / 无 typeName / 长族 / 斜杠族 /
  *      清洗后同名族 / labels-only / 分步任务 / 预测误差 / artifacts+dimensions）+ 即时自召回；
  *      5 次改族（含真实未分族行、单行长族、斜杠族、共享族留行）；随后**重跑迁移 + dry-run**。
- *   ④ 真实行反馈（helped/hurt/neutral）→ 删 manifest 重建；exp_review stale/verify/retire/revive；
- *      exp_type create/rename/assign/merge（多源合并到新目标）/delete（非空分类）。
+ *   ④ 真实行反馈（helped/hurt/neutral）→ 删 manifest 重建；engram_review stale/verify/retire/revive；
+ *      engram_type create/rename/assign/merge（多源合并到新目标）/delete（非空分类）。
  *   ⑤ 另一个进程写一条（跨进程缓存可见）后删 manifest 最终重建：逐行 JSON 全等；族文件字节不变；
  *      被搬空族/合并/删除分类不复活；子进程重读全等。
  *   ⑥ 全程真实库只读：23 个数据文件 sha256 前后一致。
@@ -444,13 +444,13 @@ function assertStatsMatchRows(manifest, store, label) {
   }
 }
 
-/** `exp_type list` 走只读 manifest 的目录路径，count 必须等于 stats.tasksByType。 */
+/** `engram_type list` 走只读 manifest 的目录路径，count 必须等于 stats.tasksByType。 */
 function assertTypeListCounts(dir, manifest, label) {
-  const list = toolOf(makeToolsFor(dir), 'exp_type').execute({ action: 'list' }, EXEC)
-  assert.ok(Array.isArray(list.types), `${label}：exp_type list 没有 types`)
+  const list = toolOf(makeToolsFor(dir), 'engram_type').execute({ action: 'list' }, EXEC)
+  assert.ok(Array.isArray(list.types), `${label}：engram_type list 没有 types`)
   const expected = new Map(manifest.types.map((type) => [String(type.id), Number((manifest.stats && manifest.stats.tasksByType && manifest.stats.tasksByType[type.id]) || 0)]))
   for (const item of list.types) {
-    assert.equal(Number(item.count), expected.get(String(item.id)) ?? 0, `${label}：exp_type list 的 ${item.name} count 与 stats.tasksByType 不一致`)
+    assert.equal(Number(item.count), expected.get(String(item.id)) ?? 0, `${label}：engram_type list 的 ${item.name} count 与 stats.tasksByType 不一致`)
   }
 }
 
@@ -535,14 +535,14 @@ if (${JSON.stringify(mode)} === 'read') {
   }))
 } else if (${JSON.stringify(mode)} === 'record') {
   const tools = createTools({ ...ENGINE_CONFIG_DEFAULTS, dataDir: dir, sessionsRoot: dir + '/sessions', cwd: 'C:/work/r14realuse', autoBind: false }, (definition) => definition)
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  const record = tools.find((tool) => tool.name === 'engram_record')
   const out = record.execute(${JSON.stringify(payload.args)}, { agent: { id: 'sess-0270-r14-child-record' } })
   process.stdout.write(JSON.stringify({ id: out.id, action: out.action }))
 } else {
   const intents = ${JSON.stringify(payload.intents || [])}
   const limits = ${JSON.stringify(payload.limits || [])}
   const tools = createTools({ ...ENGINE_CONFIG_DEFAULTS, dataDir: dir, sessionsRoot: dir + '/sessions', cwd: 'C:/work/r14realuse', autoBind: false }, (definition) => definition)
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
   const results = []
   for (let i = 0; i < intents.length; i += 1) {
     const out = recall.execute({ intent: intents[i], limit: limits[i] }, { agent: { id: 'sess-0270-r14-child' } })
@@ -683,7 +683,7 @@ test(`② ${REAL_RECALL_TARGET} 条真实召回不 mark：只追加 usage、不�
   const dataBefore = snapshotFamilyData(dir, manifest)
   const metaBefore = snapshotTypeMeta(dir, manifest)
   const retrievalsBefore = new Map(store.experiences.map((row) => [String(row.id), Number(row.retrievals) || 0]))
-  const recall = toolOf(makeToolsFor(dir), 'exp_recall')
+  const recall = toolOf(makeToolsFor(dir), 'engram_recall')
   const localResults = []
   const emptyCalls = []
   for (let i = 0; i < REAL_RECALL_TARGET; i += 1) {
@@ -807,7 +807,7 @@ test(`③ 连记 ${RECORD_COUNT} 条 + ${FAMILY_CHANGE_COUNT} 次改族（真实
   const existingTypes = beforeManifest.types.filter((type) => String(type.id) !== 'ty_other' && type.system !== true)
   const otherType = beforeManifest.types.find((type) => String(type.id) === 'ty_other')
   assert.ok(otherType !== undefined, '③ 真实库缺 ty_other')
-  const record = toolOf(makeToolsFor(dir), 'exp_record')
+  const record = toolOf(makeToolsFor(dir), 'engram_record')
   const usageBefore = readUsage(dir, 50000).length
   const ownIds = new Set()
   let dataBaseline = snapshotFamilyData(dir, beforeManifest)
@@ -877,7 +877,7 @@ test(`③ 连记 ${RECORD_COUNT} 条 + ${FAMILY_CHANGE_COUNT} 次改族（真实
     try {
       out = record.execute(args, EXEC)
     } catch (error) {
-      assert.fail(`exp_record 崩溃（第 ${i + 1} 条）：${error && error.stack}`)
+      assert.fail(`engram_record 崩溃（第 ${i + 1} 条）：${error && error.stack}`)
     }
     assert.ok(out !== null && typeof out === 'object', `第 ${i + 1} 条没有回执`)
     assert.equal(out.action, 'added', `第 ${i + 1} 条应新增，实际 ${out.action}`)
@@ -906,7 +906,7 @@ test(`③ 连记 ${RECORD_COUNT} 条 + ${FAMILY_CHANGE_COUNT} 次改族（真实
       assert.deepEqual(row.dimensions, ['布局'], '第 15 条 dimensions 没落盘')
     }
     // 每条记录后立即 all:true 自召回，必须翻到自己。
-    const hit = toolOf(makeToolsFor(dir), 'exp_recall').execute({ intent: String(row.intent), all: true, limit: 8 }, EXEC)
+    const hit = toolOf(makeToolsFor(dir), 'engram_recall').execute({ intent: String(row.intent), all: true, limit: 8 }, EXEC)
     assert.ok((hit.candidates || []).some((candidate) => (candidate.evidence || [])[0] && String(candidate.evidence[0].id) === String(row.id)), `第 ${i + 1} 条记录后 all:true 召回翻不到自己`)
     const usageNow = readUsage(dir, 50000).length - usageBefore
     assert.ok(usageNow >= (i + 1) * 2, `第 ${i + 1} 条记录 + 自召回至少追加 ${(i + 1) * 2} 行 usage，实际 ${usageNow}`)
@@ -941,7 +941,7 @@ test(`③ 连记 ${RECORD_COUNT} 条 + ${FAMILY_CHANGE_COUNT} 次改族（真实
     const dataBefore = snapshotFamilyData(dir, preManifest)
     const usageCount = readUsage(dir, 50000).length
     const beforeIndex = readJson(path.join(familyDirOf(dir, typeId), '_index.json'))
-    const out = toolOf(makeToolsFor(dir), 'exp_record').execute({
+    const out = toolOf(makeToolsFor(dir), 'engram_record').execute({
       intent: beforeRow.intent,
       action: beforeRow.action,
       outcome: beforeRow.outcome || 'success',
@@ -1046,9 +1046,9 @@ test('④ 真实行反馈 + 复核 + 类型维护（create/rename/assign/merge �
   const dir = session.dir
   const beforeStore = readStore(dir)
   const beforeManifest = readManifest(dir)
-  const feedbackTool = toolOf(makeToolsFor(dir), 'exp_feedback')
-  const reviewTool = toolOf(makeToolsFor(dir), 'exp_review')
-  const typeTool = toolOf(makeToolsFor(dir), 'exp_type')
+  const feedbackTool = toolOf(makeToolsFor(dir), 'engram_feedback')
+  const reviewTool = toolOf(makeToolsFor(dir), 'engram_review')
+  const typeTool = toolOf(makeToolsFor(dir), 'engram_type')
 
   /* ---- 真实行反馈：每个分类取一条可见行，helped/hurt/neutral 轮换 ---- */
   const feedbackTargets = []
@@ -1114,7 +1114,7 @@ test('④ 真实行反馈 + 复核 + 类型维护（create/rename/assign/merge �
   assert.equal(retired.lifecycle, 'retired', `④ retire 后 lifecycle=${retired.lifecycle}`)
   assert.ok(String(readStore(dir).experiences.find((row) => String(row.id) === String(reviewTarget.id)).retired_at || '') !== '', '④ retired_at 未落盘')
   // 退休后召回不再返回该 id。
-  const hitRetired = toolOf(makeToolsFor(dir), 'exp_recall').execute({ intent: String(reviewTarget.intent), all: true, limit: 8 }, EXEC)
+  const hitRetired = toolOf(makeToolsFor(dir), 'engram_recall').execute({ intent: String(reviewTarget.intent), all: true, limit: 8 }, EXEC)
   assert.equal((hitRetired.candidates || []).some((candidate) => (candidate.evidence || []).some((item) => String(item && item.id) === String(reviewTarget.id))), false, '④ 退休行仍出现在召回里')
   const revived = reviewTool.execute({ action: 'revive', id: String(reviewTarget.id), note: 'R14 恢复使用', volatility: 'semi' }, EXEC)
   assert.equal(revived.lifecycle, 'active', `④ revive 后 lifecycle=${revived.lifecycle}`)
@@ -1250,7 +1250,7 @@ test('⑤ 跨进程写后缓存可见；删 manifest 最终重建逐行全等、
   const childRecord = runChild(dir, 'record', {
     args: {
       intent: 'R14 跨进程记录：另一个会话写的一条真实经验',
-      action: '子进程 exp_record',
+      action: '子进程 engram_record',
       outcome: 'success',
       typeName: '开发',
       family: 'R14跨进程族',

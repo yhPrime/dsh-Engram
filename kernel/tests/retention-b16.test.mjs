@@ -60,12 +60,12 @@ function makeFixture() {
   writeStore(dir, store)
   // 用法日志：旧行 3 条（含轮转文件 1 条）+ 新行 1 条。
   fs.writeFileSync(path.join(dir, 'usage.jsonl'), [
-    JSON.stringify({ at: iso(40), tool: 'exp_recall' }),
-    JSON.stringify({ at: iso(35), tool: 'exp_recall' }),
-    JSON.stringify({ at: iso(1), tool: 'exp_record' }),
+    JSON.stringify({ at: iso(40), tool: 'engram_recall' }),
+    JSON.stringify({ at: iso(35), tool: 'engram_recall' }),
+    JSON.stringify({ at: iso(1), tool: 'engram_record' }),
     '',
   ].join('\n'), 'utf8')
-  fs.writeFileSync(path.join(dir, 'usage.jsonl.1'), JSON.stringify({ at: iso(80), tool: 'exp_record' }) + '\n', 'utf8')
+  fs.writeFileSync(path.join(dir, 'usage.jsonl.1'), JSON.stringify({ at: iso(80), tool: 'engram_record' }) + '\n', 'utf8')
   // 技能历史版本：5 份旧快照。
   const history = path.join(dir, 'skills', 'demo', '.history')
   fs.mkdirSync(history, { recursive: true })
@@ -111,7 +111,7 @@ await check('执行：折叠旧用法、归档旧隐藏行、技能只留 3 份�
   assert.ok(fs.statSync(path.join(dir, 'usage.jsonl')).size < usageBefore)
   const usage = fs.readFileSync(path.join(dir, 'usage.jsonl'), 'utf8').split('\n').filter((line) => line.trim() !== '')
   assert.equal(usage.length, 1)
-  assert.ok(usage[0].includes('exp_record'))
+  assert.ok(usage[0].includes('engram_record'))
   assert.equal(fs.existsSync(path.join(dir, 'usage.jsonl.1')), false)
   const summary = fs.readFileSync(path.join(dir, 'usage-summary.jsonl'), 'utf8').split('\n').filter((line) => line.trim() !== '')
   assert.ok(summary.length >= 2)
@@ -147,7 +147,7 @@ await check('没有旧数据时是空操作；没有 git 仓库时跳过提交',
   const store = freshStore()
   addRow(store, '只有活跃')
   writeStore(dir, store)
-  fs.writeFileSync(path.join(dir, 'usage.jsonl'), JSON.stringify({ at: iso(0), tool: 'exp_recall' }) + '\n', 'utf8')
+  fs.writeFileSync(path.join(dir, 'usage.jsonl'), JSON.stringify({ at: iso(0), tool: 'engram_recall' }) + '\n', 'utf8')
   const plan = planRetention(dir, { now: NOW })
   assert.equal(plan.usage.fold, 0)
   assert.equal(plan.archive.count, 0)

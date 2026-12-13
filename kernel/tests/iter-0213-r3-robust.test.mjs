@@ -46,8 +46,8 @@ function agentAt(dir, config = {}) {
   return {
     dir,
     call,
-    record: (args) => call('exp_record', args),
-    type: (args) => call('exp_type', args),
+    record: (args) => call('engram_record', args),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -363,7 +363,7 @@ await check('⑤ 并发 5 次同一条记录（含 3 种类型）：同 id、hit
     assert.equal(String(copies[0].row.typeId), finalType.id)
     assert.equal(copies[0].bucketTypeId, finalType.id, `${label}：行必须落在它声明的类型分片`)
 
-    const usageRows = readUsage(agent.dir, 200).filter((row) => row.tool === 'exp_record')
+    const usageRows = readUsage(agent.dir, 200).filter((row) => row.tool === 'engram_record')
     assert.equal(usageRows.length, 5, `${label}：usage 应正好 5 行`)
     assert.deepEqual(usageRows.map((row) => row.hits), [1, 2, 3, 4, 5])
     assert.deepEqual(usageRows.map((row) => row.typeName), types, `${label}：usage 类型顺序不能串台`)
@@ -422,7 +422,7 @@ await check('⑦ 类型删除后用旧 typeId 的引用重记：不悬挂、同�
   assert.ok(storeA.types.some((type) => type.name === out.typeName), '回执类型必须真实存在')
   assert.deepEqual(danglingTypeIds(a.dir), [], '分片行不能引用已删 typeId')
   assert.deepEqual(danglingIndexRefs(a.dir), [], 'taskIndex 不能引用已删 typeId')
-  assert.doesNotThrow(() => a.call('exp_recall', { intent: '删类型意图甲', limit: 5 }), '存在历史旧 typeId 时召回不应抛错')
+  assert.doesNotThrow(() => a.call('engram_recall', { intent: '删类型意图甲', limit: 5 }), '存在历史旧 typeId 时召回不应抛错')
 
   // b) 旧类型名重记：typeId 由名字哈希决定，同名重建应得到旧 id，行不悬挂
   const b = newAgent('deleted-name')

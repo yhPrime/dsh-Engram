@@ -1,6 +1,6 @@
 /**
  * 预测误差测试（0.24.0）
- *  - exp_record 可选 expectedG / expectedOutcome，记 predictionError = 实际回报 − 预期；
+ *  - engram_record 可选 expectedG / expectedOutcome，记 predictionError = 实际回报 − 预期；
  *  - 没有预期就不算；重记没带预期时沿用上次预期并重算；
  *  - 证据里只在有预期时带 expectedG / predictionError。
  * Run: node tests/prediction-error.test.mjs
@@ -34,8 +34,8 @@ const newAgent = () => {
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return {
     dir,
-    record: (input) => call('exp_record', input),
-    recall: (intent) => call('exp_recall', { intent }),
+    record: (input) => call('engram_record', input),
+    recall: (intent) => call('engram_recall', { intent }),
     all: () => readStore(dir).experiences,
   }
 }

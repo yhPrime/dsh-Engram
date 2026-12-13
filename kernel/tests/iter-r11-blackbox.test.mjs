@@ -2,7 +2,7 @@
  * 迭代 R11 · 黑盒（只走工具入口）：单会话技能目录 V2 的命中一致性、反馈记账与回执形态。
  *
  * 纪律：
- * - 行为断言只走 `exp_record` / `exp_consolidate` / `exp_feedback` / `exp_recall` 的
+ * - 行为断言只走 `engram_record` / `engram_consolidate` / `engram_feedback` / `engram_recall` 的
  *   `execute(args, exec)` 与工具自己声明的 `output.render`（宿主实际拿到的内容形态）；
  *   不 import `kernel/skills.js` 的任何内部函数，不读注册表/回执内部实现。
  * - 会话是手搓假会话（`seq` + `surface.nodes` + `eventAt`），真实宿主接受度属人工未验。
@@ -211,7 +211,7 @@ const readUsageText = (dataDir) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
 }
 
-const readUsageRows = (dataDir, tool = 'exp_recall') => readUsageText(dataDir)
+const readUsageRows = (dataDir, tool = 'engram_recall') => readUsageText(dataDir)
   .split('\n')
   .filter((line) => line.trim() !== '')
   .map((line) => JSON.parse(line))
@@ -235,13 +235,13 @@ function newWorld(overrides = {}) {
     dataDir,
     config,
     tools,
-    recall: toolOf(tools, 'exp_recall'),
-    feedback: toolOf(tools, 'exp_feedback'),
+    recall: toolOf(tools, 'engram_recall'),
+    feedback: toolOf(tools, 'engram_feedback'),
     host,
   }
 }
 
-/** 用工具入口沉淀一个技能：3 条同族样本 → exp_consolidate → helped × N。 */
+/** 用工具入口沉淀一个技能：3 条同族样本 → engram_consolidate → helped × N。 */
 function seedSkill(tools, options = {}) {
   const {
     intent,
@@ -253,9 +253,9 @@ function seedSkill(tools, options = {}) {
     tag = 'r11',
   } = options
   assert.ok(intent && typeName && skillName && samples && body, 'seedSkill 参数不全')
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   samples.forEach((sample, index) => {
     const out = record.execute({ ...sample, intent, typeName, taskId: `${tag}-seed-${index}` })
     assert.equal(out.action, 'added', `样本 ${index + 1} 必须独立成条（不要互相取代）`)
@@ -285,7 +285,7 @@ function callAndRow(world, args, exec = world.host.exec) {
   const before = readUsageRows(world.dataDir).length
   const out = world.recall.execute(args, exec)
   const rows = readUsageRows(world.dataDir)
-  assert.equal(rows.length, before + 1, '每次 exp_recall 命中都只应写 1 条 usage 行')
+  assert.equal(rows.length, before + 1, '每次 engram_recall 命中都只应写 1 条 usage 行')
   return { out, row: rows[rows.length - 1] }
 }
 
@@ -389,7 +389,7 @@ await check('1 相近描述双技能 A/B 交错调用 5 次：每次命中对应
 })
 
 /* -------------------------------------------------------------------------- */
-/* 2. exp_feedback 前后交替 recall：uses 逐步推进、回执三态与阈值侧门          */
+/* 2. engram_feedback 前后交替 recall：uses 逐步推进、回执三态与阈值侧门          */
 /* -------------------------------------------------------------------------- */
 
 await check('2 feedback 与 recall 交替四轮：uses 只在 feedback 后 +1（3→4→5→6）、复用回执不暴露 uses、跌出高确定后 intent+load 变 skill-trial', () => {
@@ -503,7 +503,7 @@ await check('2 feedback 与 recall 交替四轮：uses 只在 feedback 后 +1（
   assert.deepEqual(recallRows.map((row) => row.skill), Array(7).fill(slug))
   assert.deepEqual(recallRows.map((row) => row.chars), [jsonLength(first.out), jsonLength(load1.out), jsonLength(load2.out), jsonLength(reuse.out), jsonLength(load3.out), jsonLength(trial.out), jsonLength(reuseAfterHurt.out)])
 
-  const feedbackRows = readUsageRows(world.dataDir, 'exp_feedback')
+  const feedbackRows = readUsageRows(world.dataDir, 'engram_feedback')
   assert.equal(feedbackRows.length, 6, '3 条种子 helped + 1 次 helped + 2 次 hurt = 6 条')
   assert.deepEqual(feedbackRows.map((row) => row.result), ['helped', 'helped', 'helped', 'helped', 'hurt', 'hurt'])
   assert.deepEqual(feedbackRows.map((row) => row.confident), [false, false, true, true, true, false], 'confident 必须随 helped 比例与阈值同步')
@@ -686,10 +686,10 @@ await check('5 usage.jsonl 12 行逐行 JSON.parse、tool 键集封闭、at 合�
   assert.equal(rows.length, 12)
 
   const allowedKeys = {
-    exp_record: ['at', 'tool', 'op', 'id', 'intent', 'action', 'outcome', 'verdict', 'typeName', 'hits', 'chars', 'skill'],
-    exp_consolidate: ['at', 'tool', 'slug', 'derivedFrom', 'commit', 'files'],
-    exp_feedback: ['at', 'tool', 'id', 'result', 'skill', 'confident', 'commit', 'G_before', 'G_after', 'outcome'],
-    exp_recall: ['at', 'tool', 'intent', 'mode', 'skill', 'candidates', 'hit', 'marked', 'reused', 'reuseReason', 'bodyHash', 'session', 'catalog', 'catalogSize', 'chars', 'neighbors', 'cold', 'route', 'route_score', 'limit', 'ids', 'induction', 'markedCount'],
+    engram_record: ['at', 'tool', 'op', 'id', 'intent', 'action', 'outcome', 'verdict', 'typeName', 'hits', 'chars', 'skill'],
+    engram_consolidate: ['at', 'tool', 'slug', 'derivedFrom', 'commit', 'files'],
+    engram_feedback: ['at', 'tool', 'id', 'result', 'skill', 'confident', 'commit', 'G_before', 'G_after', 'outcome'],
+    engram_recall: ['at', 'tool', 'intent', 'mode', 'skill', 'candidates', 'hit', 'marked', 'reused', 'reuseReason', 'bodyHash', 'session', 'catalog', 'catalogSize', 'chars', 'neighbors', 'cold', 'route', 'route_score', 'limit', 'ids', 'induction', 'markedCount'],
   }
   const allowedTools = Object.keys(allowedKeys)
   for (const [index, row] of rows.entries()) {
@@ -708,7 +708,7 @@ await check('5 usage.jsonl 12 行逐行 JSON.parse、tool 键集封闭、at 合�
     assert.ok(ats[index - 1] <= ats[index], `第 ${index + 1} 行 at 不得早于上一行（${ats[index - 1]} → ${ats[index]}）`)
   }
 
-  const recordRows = rows.filter((row) => row.tool === 'exp_record')
+  const recordRows = rows.filter((row) => row.tool === 'engram_record')
   assert.equal(recordRows.length, 3)
   for (const row of recordRows) {
     assert.equal(typeof row.op, 'string')
@@ -722,14 +722,14 @@ await check('5 usage.jsonl 12 行逐行 JSON.parse、tool 键集封闭、at 合�
     assert.ok(Number.isSafeInteger(row.chars) && row.chars > 0)
   }
 
-  const consolidateRows = rows.filter((row) => row.tool === 'exp_consolidate')
+  const consolidateRows = rows.filter((row) => row.tool === 'engram_consolidate')
   assert.equal(consolidateRows.length, 1)
   assert.equal(consolidateRows[0].slug, slug)
   assert.ok(Number.isSafeInteger(consolidateRows[0].derivedFrom) && consolidateRows[0].derivedFrom >= 3)
   assert.equal(typeof consolidateRows[0].commit, 'boolean')
   assert.ok(Number.isSafeInteger(consolidateRows[0].files) && consolidateRows[0].files >= 0)
 
-  const feedbackRows = rows.filter((row) => row.tool === 'exp_feedback')
+  const feedbackRows = rows.filter((row) => row.tool === 'engram_feedback')
   assert.equal(feedbackRows.length, 4)
   assert.deepEqual(feedbackRows.map((row) => row.result), ['helped', 'helped', 'helped', 'hurt'])
   assert.deepEqual(feedbackRows.map((row) => row.confident), [false, false, true, false])
@@ -740,7 +740,7 @@ await check('5 usage.jsonl 12 行逐行 JSON.parse、tool 键集封闭、at 合�
     assert.equal(typeof row.commit, 'boolean')
   }
 
-  const recallRows = rows.filter((row) => row.tool === 'exp_recall')
+  const recallRows = rows.filter((row) => row.tool === 'engram_recall')
   assert.equal(recallRows.length, 4, '首给/复用/重给/普通召回各 1 行')
   assert.deepEqual(recallRows.map((row) => row.chars), returns.map((item) => jsonLength(item)), 'recall 行 chars 必须逐次等于该次回执序列化长度')
 
@@ -848,7 +848,7 @@ await check('6 info 与 block 两种返回形态：复用回执的 reused 逐字
   assert.equal(blockParsed.reused.chars, bodyLength)
   assert.ok(blockParsed.reused.skillFile.endsWith('SKILL.md'))
   assert.equal(blockParsed.anchors.length, 3)
-  assert.ok(blockParsed.note.includes("exp_recall({skill:'" + slug + "', load:true})"), '复用回执必须保留重取指引')
+  assert.ok(blockParsed.note.includes("engram_recall({skill:'" + slug + "', load:true})"), '复用回执必须保留重取指引')
   assert.equal(JSON.stringify(blockParsed).includes(RENDER_MARKER), false, 'block 形态的复用回执不得含正文')
 
   // 渲染是宿主侧格式转换：不得写 usage、不得改会话注册表/回合号。

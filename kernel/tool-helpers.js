@@ -46,7 +46,7 @@ function autoTypeFromTags(tags, types) {
  * 否则「对象面词多」的意图会把动作信号整体挤掉。
  */
 /**
- * 分类目录对账（0.27.0 分族布局）：exp_type 的 create/rename/delete/merge 之后调用。
+ * 分类目录对账（0.27.0 分族布局）：engram_type 的 create/rename/delete/merge 之后调用。
  * - 不在 store.types 里的目录删掉；在 types 里的同步 _type.json 名字；
  * - 没有行的业务分类标 created:true（重建时保留），系统类型不建目录。
  */

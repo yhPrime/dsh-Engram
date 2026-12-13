@@ -23,7 +23,7 @@ test('isDeliverTool: 写/跑/导出算，只读与记忆自身不算', () => {
   assert.equal(isDeliverTool('univer_export'), true)
   assert.equal(isDeliverTool('read'), false)
   assert.equal(isDeliverTool('grep'), false)
-  assert.equal(isDeliverTool('exp_record'), false)
+  assert.equal(isDeliverTool('engram_record'), false)
   assert.equal(isDeliverTool('todo_write'), false)
   assert.equal(isDeliverTool(''), false)
 })
@@ -61,14 +61,14 @@ test('buildAutoRecord: 没有交付动作 → null', () => {
   assert.equal(result, null)
 })
 
-test('buildAutoRecord: 模型本回合已 exp_record → null（不重复记）', () => {
+test('buildAutoRecord: 模型本回合已 engram_record → null（不重复记）', () => {
   const result = buildAutoRecord({
     sessionId: 's',
     turn: 1,
     intent: '给插件加自动记录',
     tools: [
       { name: 'edit', args: { path: 'a.js' } },
-      { name: 'exp_record', args: { intent: 'x', action: 'y' } },
+      { name: 'engram_record', args: { intent: 'x', action: 'y' } },
     ],
   })
   assert.equal(result, null)
@@ -119,7 +119,7 @@ function writeSession(root, sessionId, events) {
   fs.writeFileSync(path.join(dir, 'session.v4.jsonl'), events.map((event) => JSON.stringify(event)).join('\n'), 'utf8')
 }
 
-test('createAutoRecorder: 回合收尾时调用 exp_record 落一条经验', async () => {
+test('createAutoRecorder: 回合收尾时调用 engram_record 落一条经验', async () => {
   const root = tempRoot()
   try {
     writeSession(root, 'sess-auto', [

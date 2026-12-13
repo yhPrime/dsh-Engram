@@ -38,7 +38,7 @@ await check('插件入口：name / inject / apply 存在', () => {
 await check('apply：ctx.tools 直接注册七个工具', async () => {
   const registered = []
   await mod.apply(ctxWithTools(registered), { dataDir: dir })
-  assert.deepEqual(registered.map((tool) => tool.name).sort(), ['exp_consolidate', 'exp_family', 'exp_feedback', 'exp_object', 'exp_recall', 'exp_record', 'exp_review', 'exp_skill_attach', 'exp_type'])
+  assert.deepEqual(registered.map((tool) => tool.name).sort(), ['engram_consolidate', 'engram_family', 'engram_feedback', 'engram_object', 'engram_recall', 'engram_record', 'engram_review', 'engram_skill_attach', 'engram_type'])
   assert.ok(registered.every((tool) => typeof tool.execute === 'function'))
 })
 
@@ -52,7 +52,7 @@ await check('apply：没有 ctx.tools 时经 inject 回退注册', async () => {
     },
   }
   await mod.apply(ctx, { dataDir: dir })
-  assert.deepEqual(registered.map((tool) => tool.name).sort(), ['exp_consolidate', 'exp_family', 'exp_feedback', 'exp_object', 'exp_recall', 'exp_record', 'exp_review', 'exp_skill_attach', 'exp_type'])
+  assert.deepEqual(registered.map((tool) => tool.name).sort(), ['engram_consolidate', 'engram_family', 'engram_feedback', 'engram_object', 'engram_recall', 'engram_record', 'engram_review', 'engram_skill_attach', 'engram_type'])
   assert.equal(sections.length, 1)
   assert.equal(sections[0].name, 'exp-lib')
 })
@@ -61,8 +61,8 @@ await check('每轮提示：renderHint 含类型目录/上限且有长度上限'
   const { renderHint, renderHintFull } = await import('../store.js')
   const hint = renderHint({ dataDir: dir, providerStateFile: path.join(dir, 'none.json'), mnemonDataDir: path.join(dir, 'none') })
   // 0.13.0：默认瘦身档只留用法与条数，不再列类型目录。
-  assert.ok(hint.includes('exp_recall'))
-  assert.ok(hint.includes('exp_record'))
+  assert.ok(hint.includes('engram_recall'))
+  assert.ok(hint.includes('engram_record'))
   assert.ok(hint.length <= 900)
   // full 档保留类型目录（回滚用）。
   const full = renderHintFull({ dataDir: dir, providerStateFile: path.join(dir, 'none.json'), mnemonDataDir: path.join(dir, 'none') })
@@ -92,8 +92,8 @@ await check('apply：带事件上下文时注册自动记录钩子', async () =>
 await check('apply：工具写读同一 dataDir', async () => {
   const registered = []
   await mod.apply(ctxWithTools(registered), { dataDir: dir })
-  const record = registered.find((tool) => tool.name === 'exp_record')
-  const recall = registered.find((tool) => tool.name === 'exp_recall')
+  const record = registered.find((tool) => tool.name === 'engram_record')
+  const recall = registered.find((tool) => tool.name === 'engram_recall')
   record.execute({ intent: '做一份任务卡', action: '生成任务卡 docx 并排版', outcome: 'success', type: '文档 / 教案' })
   const out = recall.execute({ intent: '做一份任务卡', limit: 3 })
   assert.ok(out.candidates.length >= 1)

@@ -1,5 +1,5 @@
 /**
- * 技能沉淀带脚本（工具层）：exp_consolidate 的 body/files/install，exp_skill_attach。
+ * 技能沉淀带脚本（工具层）：engram_consolidate 的 body/files/install，engram_skill_attach。
  * Run: node kernel/tests/skill-attach-tools.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -37,9 +37,9 @@ async function check(name, fn) {
   }
 }
 
-await check('新工具已注册：exp_skill_attach', () => {
-  assert.equal(typeof byName.exp_skill_attach, 'object')
-  assert.equal(typeof byName.exp_skill_attach.execute, 'function')
+await check('新工具已注册：engram_skill_attach', () => {
+  assert.equal(typeof byName.engram_skill_attach, 'object')
+  assert.equal(typeof byName.engram_skill_attach.execute, 'function')
 })
 
 // 播种同族经验：2 正 1 负，同一做法
@@ -48,11 +48,11 @@ const seed = [
   { intent: '向 awesome-dsh-plugin 提交收录 PR（第二次）', action: '走 GitHub API 开 PR', outcome: 'success' },
   { intent: '向 awesome-dsh-plugin 提交收录 PR 失败', action: '走 GitHub API 开 PR', outcome: 'failed' },
 ]
-for (const item of seed) call('exp_record', { ...item, type: '代码 / 插件' })
+for (const item of seed) call('engram_record', { ...item, type: '代码 / 插件' })
 
-await check('exp_consolidate：body 覆盖正文 + files 挂脚本，且不再往 DSH skills 装', () => {
+await check('engram_consolidate：body 覆盖正文 + files 挂脚本，且不再往 DSH skills 装', () => {
   const customBody = '# 何时用\n用户要求把插件提交到插件市场时。\n\n## 做法\n1. 读 README\n2. 走 API 开 PR\n\n## 脚本\n见下方清单。'
-  const result = call('exp_consolidate', {
+  const result = call('engram_consolidate', {
     intent: '向 awesome-dsh-plugin 提交收录 PR',
     type: '插件市场收录申请测试',
     body: customBody,
@@ -73,9 +73,9 @@ await check('exp_consolidate：body 覆盖正文 + files 挂脚本，且不再�
   assert.equal(fs.existsSync(path.join(process.env.DSH_HOME, 'skills', slug)), false, '技能被复制进了 DSH skills 目录')
 })
 
-await check('exp_skill_attach：给已有技能追加脚本与正文', () => {
-  const slug = call('exp_type', { action: 'list' }) && '插件市场收录申请测试'
-  const result = call('exp_skill_attach', {
+await check('engram_skill_attach：给已有技能追加脚本与正文', () => {
+  const slug = call('engram_type', { action: 'list' }) && '插件市场收录申请测试'
+  const result = call('engram_skill_attach', {
     slug,
     files: [scriptB],
     body: '# 何时用\n用户要求把插件提交到插件市场时。\n\n## 做法\n1. 读 README\n2. 走 API 开 PR\n\n## 补记\n先确认仓库满 1 天。',
@@ -88,8 +88,8 @@ await check('exp_skill_attach：给已有技能追加脚本与正文', () => {
   assert.match(md, /scripts\/check\.sh/)
 })
 
-await check('exp_skill_attach：不存在的技能报错', () => {
-  assert.throws(() => call('exp_skill_attach', { slug: 'no-such', files: [scriptA] }), /没有这个技能/)
+await check('engram_skill_attach：不存在的技能报错', () => {
+  assert.throws(() => call('engram_skill_attach', { slug: 'no-such', files: [scriptA] }), /没有这个技能/)
 })
 
 fs.rmSync(root, { recursive: true, force: true })

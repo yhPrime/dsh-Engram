@@ -2,10 +2,10 @@
  * 0.39 第二轮模拟真实使用（S39-2）：一条经验从「记录 → 隔天找族 → 归并错族 → 换词重试」的完整流程。
  *
  * 与第一轮（iter-039-s1：族多到列不全时只搜不列全）不同，这一轮走真实使用里的族生命周期：
- *   1) 模型先记一条新经验：动作写具体（「先跑探针统计族搜索命中率…」），exp_record **不显式给 family**，
+ *   1) 模型先记一条新经验：动作写具体（「先跑探针统计族搜索命中率…」），engram_record **不显式给 family**，
  *      族按动作推导；再给该族登记方向标签，第二条经验用 context 带上这个方向。
  *   2) 「隔天」换一个工具实例（同一个临时库）模拟模型不记得族名：只用任务描述
- *      `exp_family list query=<描述>` 搜回族，再用搜到的族名 `exp_recall({family})` 取到刚记的经验。
+ *      `engram_family list query=<描述>` 搜回族，再用搜到的族名 `engram_recall({family})` 取到刚记的经验。
  *   3) 模型记错族（多建了 3 个近义族）后用 merge / rename 并掉，再搜：命中里只剩一个族，
  *      被并族的经验全部还能按族取到，复记旧族名也不会复活出幽灵族。
  *   4) 提示段 + 工具描述要把「怎么搜 / 怎么读」教全：含「不知族名先 list query」「对象=描述+族+方向」
@@ -112,7 +112,7 @@ const DECOYS = [
 ]
 const DECOY_FAMILIES = DECOYS.map((item) => item[0])
 for (const [family, intent, action] of DECOYS) {
-  attempt(`预置族「${family}」`, () => call('exp_record', {
+  attempt(`预置族「${family}」`, () => call('engram_record', {
     intent,
     action,
     outcome: 'success',
@@ -124,16 +124,16 @@ for (const [family, intent, action] of DECOYS) {
 // 第一条：不显式给 family，族由「具体动作」推导（动作里有「探针」）。
 const FIRST_INTENT = '评估族搜索命中率（真实使用样本 20 条）'
 const FIRST_ACTION = '先跑探针统计族搜索命中率，再按缺口补 query 词'
-const r1 = attempt('第一条新经验', () => call('exp_record', {
+const r1 = attempt('第一条新经验', () => call('engram_record', {
   intent: FIRST_INTENT,
   action: FIRST_ACTION,
   outcome: 'success',
   typeName: '开发',
 }))
-const listAfterFirst = attempt('第一次记录后的族列表', () => call('exp_family', { action: 'list' }))
+const listAfterFirst = attempt('第一次记录后的族列表', () => call('engram_family', { action: 'list' }))
 
 // 方向标签先登记到该族（新方向必须带已登记的族），再在第二条经验里使用。
-const dirReceipt = attempt('登记族内方向', () => call('exp_type', {
+const dirReceipt = attempt('登记族内方向', () => call('engram_type', {
   action: 'label',
   id: r1 && r1.id,
   labels: [DIRECTION],
@@ -145,14 +145,14 @@ const dirReceipt = attempt('登记族内方向', () => call('exp_type', {
 // 第二条：具体动作 + 方向标签，仍不给 family（继续按动作推导）。
 const SECOND_INTENT = '给族搜索补一次命中率基线探针'
 const SECOND_ACTION = '先用 20 条真实意图跑探针取命中率基线，再决定改 query 还是改评分'
-const r2 = attempt('第二条新经验', () => call('exp_record', {
+const r2 = attempt('第二条新经验', () => call('engram_record', {
   intent: SECOND_INTENT,
   action: SECOND_ACTION,
   outcome: 'success',
   typeName: '开发',
   context: [DIRECTION],
 }))
-const listAfterSecond = attempt('第二次记录后的族列表', () => call('exp_family', { action: 'list' }))
+const listAfterSecond = attempt('第二次记录后的族列表', () => call('engram_family', { action: 'list' }))
 
 check('步骤0 夹具隔离：数据目录在系统临时区，不指向真实库 .exp', () => {
   assert.ok(fs.existsSync(dataDir), '临时数据目录没创建')
@@ -162,7 +162,7 @@ check('步骤0 夹具隔离：数据目录在系统临时区，不指向真实�
   assert.ok(!path.resolve(dataDir).startsWith(path.resolve(REAL_STORE) + path.sep), '数据目录落在真实库子路径下')
 })
 
-check('步骤1-a 新经验用具体动作记录，族按动作推导（exp_record 未显式给 family）', () => {
+check('步骤1-a 新经验用具体动作记录，族按动作推导（engram_record 未显式给 family）', () => {
   assert.equal(seedProblems.length, 0, seedProblems.join('；'))
   assert.ok(r1 !== null, '第一条经验没有回执')
   assert.equal(r1.action, 'added', `第一条经验应新增：${JSON.stringify(r1)}`)
@@ -176,7 +176,7 @@ check('步骤1-a 新经验用具体动作记录，族按动作推导（exp_recor
     `族按动作推导失败，落到了未分族：${JSON.stringify(familyNames(listAfterFirst))}`)
 })
 
-check('步骤1-b 方向标签登记成功（exp_type label facet=direction + family）', () => {
+check('步骤1-b 方向标签登记成功（engram_type label facet=direction + family）', () => {
   assert.ok(dirReceipt !== null, '方向登记没有回执')
   assert.equal(dirReceipt.action, 'label', `方向登记回执不对：${JSON.stringify(dirReceipt)}`)
   assert.ok((Array.isArray(dirReceipt.labels) ? dirReceipt.labels : []).includes(DIRECTION),
@@ -208,12 +208,12 @@ rebuildTools() // 换一个工具实例模拟「隔天」；数据仍来自同�
 
 // 模型只记得任务描述，不知道族名；描述里刻意不含「跑探针」「探针」。
 const SEARCH_QUERY = '评估族搜索命中率并改进 query'
-const searchOut = attempt('按任务描述搜族', () => call('exp_family', { action: 'list', query: SEARCH_QUERY }))
+const searchOut = attempt('按任务描述搜族', () => call('engram_family', { action: 'list', query: SEARCH_QUERY }))
 const searchedFamily = searchOut !== null && familiesOf(searchOut)[0] !== undefined
   ? familiesOf(searchOut)[0].family
   : ''
-const familyRecall = attempt('按搜到的族名取经验', () => call('exp_recall', { family: searchedFamily, limit: 8 }))
-const intentRecall = attempt('按任务意图取（读 routes）', () => call('exp_recall', { intent: SEARCH_QUERY, limit: 5 }))
+const familyRecall = attempt('按搜到的族名取经验', () => call('engram_recall', { family: searchedFamily, limit: 8 }))
+const intentRecall = attempt('按任务意图取（读 routes）', () => call('engram_recall', { intent: SEARCH_QUERY, limit: 5 }))
 
 check('步骤2-a 用任务描述 list query 能搜回该族，且它排在最前（top-5 内、带 score）', () => {
   assert.equal(seedProblems.length, 0, seedProblems.join('；'))
@@ -240,7 +240,7 @@ check('步骤2-c 只搜不列全：搜到的族少于全库族数，不是把族
     `搜族返回了全量 ${familiesOf(searchOut).length}/${Number(searchOut.total)}：${JSON.stringify(familyNames(searchOut))}`)
 })
 
-check('步骤2-d 用搜到的族名 exp_recall({family}) 能取到刚记的两条经验（带方向）', () => {
+check('步骤2-d 用搜到的族名 engram_recall({family}) 能取到刚记的两条经验（带方向）', () => {
   assert.ok(familyRecall !== null, '按族取经验没有回执')
   assert.equal(familyRecall.mode, 'family', `按族取应走 family 模式：${JSON.stringify(familyRecall.mode)}`)
   assert.equal(familyRecall.family, searchedFamily, `回执族名应与问的一致：${JSON.stringify(familyRecall.family)}`)
@@ -270,43 +270,43 @@ check('步骤2-e routes[].family 就是族名：直接给 intent 也能从回执
 /* 步骤 3：记错族 → merge / rename 并掉近义族 → 再搜只剩一个族、经验都在       */
 /* -------------------------------------------------------------------------- */
 
-const wrongA = attempt('记错族 A', () => call('exp_record', {
+const wrongA = attempt('记错族 A', () => call('engram_record', {
   intent: '把命中率探针的样本再扩到 50 条',
   action: '先用 50 条意图跑命中率探针，记录分族命中率',
   outcome: 'success',
   typeName: '开发',
   family: OLD_A,
 }))
-const wrongB = attempt('记错族 B', () => call('exp_record', {
+const wrongB = attempt('记错族 B', () => call('engram_record', {
   intent: '统计命中率的族分布',
   action: '先按族统计命中率，再挑低命中族补 query',
   outcome: 'success',
   typeName: '开发',
   family: OLD_B,
 }))
-const wrongC = attempt('记错族 C', () => call('exp_record', {
+const wrongC = attempt('记错族 C', () => call('engram_record', {
   intent: '跑命中率基线对照',
   action: '先跑命中率基线对照两版评分',
   outcome: 'success',
   typeName: '开发',
   family: OLD_C,
 }))
-const listBeforeMerge = attempt('并族前的族列表', () => call('exp_family', { action: 'list' }))
-const mergeReceipt = attempt('并掉近义族', () => call('exp_family', { action: 'merge', names: [OLD_A, OLD_B], newName: FAMILY }))
-const renameReceipt = attempt('把近义族改名并过来', () => call('exp_family', { action: 'rename', family: OLD_C, newName: FAMILY }))
-const listAfterMerge = attempt('并族后的族列表', () => call('exp_family', { action: 'list' }))
-const searchAfterMerge = attempt('并族后按「命中率」搜', () => call('exp_family', { action: 'list', query: '命中率' }))
-const oldNameSearch = attempt('并族后按旧族名搜', () => call('exp_family', { action: 'list', query: OLD_A }))
-const familyRecallAfterMerge = attempt('并族后按族取经验', () => call('exp_recall', { family: FAMILY, limit: 8 }))
-const reRecord = attempt('并族后用旧族名复记', () => call('exp_record', {
+const listBeforeMerge = attempt('并族前的族列表', () => call('engram_family', { action: 'list' }))
+const mergeReceipt = attempt('并掉近义族', () => call('engram_family', { action: 'merge', names: [OLD_A, OLD_B], newName: FAMILY }))
+const renameReceipt = attempt('把近义族改名并过来', () => call('engram_family', { action: 'rename', family: OLD_C, newName: FAMILY }))
+const listAfterMerge = attempt('并族后的族列表', () => call('engram_family', { action: 'list' }))
+const searchAfterMerge = attempt('并族后按「命中率」搜', () => call('engram_family', { action: 'list', query: '命中率' }))
+const oldNameSearch = attempt('并族后按旧族名搜', () => call('engram_family', { action: 'list', query: OLD_A }))
+const familyRecallAfterMerge = attempt('并族后按族取经验', () => call('engram_recall', { family: FAMILY, limit: 8 }))
+const reRecord = attempt('并族后用旧族名复记', () => call('engram_record', {
   intent: '命中率探针的样本复核（并族后复记）',
   action: '先复核命中率探针的分族样本，再登记缺口',
   outcome: 'success',
   typeName: '开发',
   family: OLD_A,
 }))
-const listAfterReRecord = attempt('复记后的族列表', () => call('exp_family', { action: 'list' }))
-const familyRecallFinal = attempt('复记后按族取经验', () => call('exp_recall', { family: FAMILY, limit: 8 }))
+const listAfterReRecord = attempt('复记后的族列表', () => call('engram_family', { action: 'list' }))
+const familyRecallFinal = attempt('复记后按族取经验', () => call('engram_recall', { family: FAMILY, limit: 8 }))
 
 check('步骤3-a 记错族是真实存在的：库里先多出 3 个近义族（各 1 条）', () => {
   assert.equal(seedProblems.length, 0, seedProblems.join('；'))
@@ -320,7 +320,7 @@ check('步骤3-a 记错族是真实存在的：库里先多出 3 个近义族（
   }
 })
 
-check('步骤3-b exp_family merge：两个近义族并进目标族，回执给出 changed/merged', () => {
+check('步骤3-b engram_family merge：两个近义族并进目标族，回执给出 changed/merged', () => {
   assert.ok(mergeReceipt !== null, 'merge 没有回执')
   assert.equal(mergeReceipt.action, 'merge', `merge 回执 action 不对：${JSON.stringify(mergeReceipt)}`)
   assert.equal(mergeReceipt.target, FAMILY, `merge 目标族应为「${FAMILY}」：${JSON.stringify(mergeReceipt.target)}`)
@@ -330,7 +330,7 @@ check('步骤3-b exp_family merge：两个近义族并进目标族，回执给�
   for (const name of [OLD_A, OLD_B]) assert.ok(sources.includes(name), `merge 回执缺来源族「${name}」：${JSON.stringify(sources)}`)
 })
 
-check('步骤3-c exp_family rename：第三个近义族也在撞名时并入目标族', () => {
+check('步骤3-c engram_family rename：第三个近义族也在撞名时并入目标族', () => {
   assert.ok(renameReceipt !== null, 'rename 没有回执')
   assert.equal(renameReceipt.action, 'rename', `rename 回执 action 不对：${JSON.stringify(renameReceipt)}`)
   assert.equal(renameReceipt.target, FAMILY, `rename 目标族应为「${FAMILY}」：${JSON.stringify(renameReceipt.target)}`)
@@ -411,36 +411,36 @@ check('步骤3-h 用旧族名复记不会造新族：落到目标族，计数 5 
 
 const hint = renderHint({ dataDir })
 const toolByName = (name) => tools.find((item) => item.name === name) || {}
-const recallDescription = String(toolByName('exp_recall').description || '')
-const familyDescription = String(toolByName('exp_family').description || '')
+const recallDescription = String(toolByName('engram_recall').description || '')
+const familyDescription = String(toolByName('engram_family').description || '')
 
 check('步骤4-a 提示段含「不知族名先 list query」「族=可复用动作」「对象=描述+族+方向」，不含「动词+对象」', () => {
   assert.ok(hint.length > 0, '提示段是空的')
-  assert.match(hint, /不知族名先[^。\n]*exp_family list query/u,
+  assert.match(hint, /不知族名先[^。\n]*engram_family list query/u,
     `提示段没教「不知族名先 list query」：${hint}`)
   assert.match(hint, /族=可复用动作/u, `提示段没写「族=可复用动作」：${hint}`)
   assert.ok(hint.includes('对象=描述+族+方向'), `提示段没写「对象=描述+族+方向」：${hint}`)
   assert.equal(hint.includes('动词+对象'), false, `提示段还在用旧口径「动词+对象」：${hint}`)
 })
 
-check('步骤4-b exp_recall 描述含「不知族名先 list query」「routes[].family 是族名」「搜不到换关键词再搜」', () => {
-  assert.match(recallDescription, /不知道族名先[^。\n]*exp_family list query/u,
-    `exp_recall 描述没教「不知道族名先 exp_family list query」：${recallDescription}`)
+check('步骤4-b engram_recall 描述含「不知族名先 list query」「routes[].family 是族名」「搜不到换关键词再搜」', () => {
+  assert.match(recallDescription, /不知道族名先[^。\n]*engram_family list query/u,
+    `engram_recall 描述没教「不知道族名先 engram_family list query」：${recallDescription}`)
   assert.match(recallDescription, /routes\[\]\.family[^。\n]*族名/u,
-    `exp_recall 描述没写「routes[].family 是本次命中的族名」：${recallDescription}`)
+    `engram_recall 描述没写「routes[].family 是本次命中的族名」：${recallDescription}`)
   assert.match(recallDescription, /搜不到[^。\n]*换关键词再搜/u,
-    `exp_recall 描述没教「搜不到换关键词再搜」：${recallDescription}`)
+    `engram_recall 描述没教「搜不到换关键词再搜」：${recallDescription}`)
   assert.match(recallDescription, /不要凭空造族名/u,
-    `exp_recall 描述没教「不要凭空造族名」：${recallDescription}`)
-  assert.equal(recallDescription.includes('动词+对象'), false, `exp_recall 描述还有「动词+对象」：${recallDescription}`)
+    `engram_recall 描述没教「不要凭空造族名」：${recallDescription}`)
+  assert.equal(recallDescription.includes('动词+对象'), false, `engram_recall 描述还有「动词+对象」：${recallDescription}`)
 })
 
-check('步骤4-c exp_family 描述点明 list query 模糊搜族 top 5、建族前先搜', () => {
+check('步骤4-c engram_family 描述点明 list query 模糊搜族 top 5、建族前先搜', () => {
   for (const word of ['query', '模糊搜族', 'top 5', '族=可复用动作']) {
-    assert.ok(familyDescription.includes(word), `exp_family 描述缺「${word}」：${familyDescription}`)
+    assert.ok(familyDescription.includes(word), `engram_family 描述缺「${word}」：${familyDescription}`)
   }
-  assert.match(familyDescription, /建族前先[^。]*list/u, `exp_family 描述没教「建族前先 list」：${familyDescription}`)
-  assert.equal(familyDescription.includes('动词+对象'), false, `exp_family 描述还有「动词+对象」：${familyDescription}`)
+  assert.match(familyDescription, /建族前先[^。]*list/u, `engram_family 描述没教「建族前先 list」：${familyDescription}`)
+  assert.equal(familyDescription.includes('动词+对象'), false, `engram_family 描述还有「动词+对象」：${familyDescription}`)
 })
 
 check('步骤4-d 所有工具描述都不含旧口径「动词+对象」', () => {
@@ -461,10 +461,10 @@ check('步骤4-e 提示段仍在 360 字软上限内，并给出族目录（能�
 
 const UNRELATED_QUERY = '给咖啡机写采购单'
 const RETRY_QUERY = '族搜索命中率探针'
-const listBeforeRetry = attempt('重试前的族列表', () => call('exp_family', { action: 'list' }))
-const emptySearch = attempt('无关词搜族', () => call('exp_family', { action: 'list', query: UNRELATED_QUERY }))
-const retrySearch = attempt('换词重搜', () => call('exp_family', { action: 'list', query: RETRY_QUERY }))
-const listAfterRetry = attempt('重试后的族列表', () => call('exp_family', { action: 'list' }))
+const listBeforeRetry = attempt('重试前的族列表', () => call('engram_family', { action: 'list' }))
+const emptySearch = attempt('无关词搜族', () => call('engram_family', { action: 'list', query: UNRELATED_QUERY }))
+const retrySearch = attempt('换词重搜', () => call('engram_family', { action: 'list', query: RETRY_QUERY }))
+const listAfterRetry = attempt('重试后的族列表', () => call('engram_family', { action: 'list' }))
 
 check('步骤5-a 第一次无关词返回空结果：不抛错、不硬凑、仍报总族数', () => {
   assert.equal(seedProblems.length, 0, seedProblems.join('；'))
@@ -490,7 +490,7 @@ check('步骤5-c 文档明确教「换关键词再搜 / 不要凭空造族名」
     `文档没教搜不到可以换词重试：${recallDescription}`)
   assert.match(recallDescription, /不要凭空造族名/u,
     `文档没教搜不到不要造族名：${recallDescription}`)
-  assert.match(hint, /不知族名先[^。\n]*exp_family list query/u,
+  assert.match(hint, /不知族名先[^。\n]*engram_family list query/u,
     `提示段没教先搜再判断：${hint}`)
 })
 

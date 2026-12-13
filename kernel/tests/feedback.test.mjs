@@ -184,11 +184,11 @@ check('簇统计跟随反馈：G 转负后 success→fail', () => {
 
 /* ----------------------------------------------------------------- 工具面 --- */
 
-check('exp_feedback 注册，参数 schema 完整（id/result 必填，result 三选一）', () => {
+check('engram_feedback 注册，参数 schema 完整（id/result 必填，result 三选一）', () => {
   const tools = buildTools((definition) => definition, { dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'exp-feedback-schema-')) })
   const names = tools.map((tool) => tool.name)
-  assert.deepEqual(names, ['exp_record', 'exp_recall', 'exp_feedback', 'exp_consolidate', 'exp_skill_attach', 'exp_type', 'exp_family', 'exp_object', 'exp_review'])
-  const tool = tools.find((item) => item.name === 'exp_feedback')
+  assert.deepEqual(names, ['engram_record', 'engram_recall', 'engram_feedback', 'engram_consolidate', 'engram_skill_attach', 'engram_type', 'engram_family', 'engram_object', 'engram_review'])
+  const tool = tools.find((item) => item.name === 'engram_feedback')
   assert.equal(tool.parameters.id.required, true)
   assert.equal(tool.parameters.result.required, true)
   assert.deepEqual(tool.parameters.result.enum, ['helped', 'hurt', 'neutral'])
@@ -198,9 +198,9 @@ check('exp_feedback 注册，参数 schema 完整（id/result 必填，result �
 check('工具：落盘 + 召回证据带 feedback 计数（无反馈时不占字段）', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-feedback-tool-'))
   const tools = buildTools((definition) => definition, { dataDir: dir })
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
-  const feedbackTool = tools.find((tool) => tool.name === 'exp_feedback')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
+  const feedbackTool = tools.find((tool) => tool.name === 'engram_feedback')
   record.execute({ intent: '把 PPTX 导出成 PDF', action: 'LibreOffice 无头转换', outcome: 'success', type: 'PPT / 课件' })
   const first = recall.execute({ intent: '把 PPTX 导出成 PDF', limit: 3 })
   const evidence = first.candidates[0].evidence[0]
@@ -229,8 +229,8 @@ try {
 check('提示里的 η 跟随配置：feedbackEta=0.5 时 hint 不能还写 0.35', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-feedback-eta-'))
   const tools = buildTools((definition) => definition, { dataDir: dir, feedbackEta: 0.5 })
-  const made = tools.find((item) => item.name === 'exp_record').execute({ intent: '写发布说明', action: '先列改动再写', outcome: 'success' })
-  const out = tools.find((item) => item.name === 'exp_feedback').execute({ id: made.id, result: 'hurt' })
+  const made = tools.find((item) => item.name === 'engram_record').execute({ intent: '写发布说明', action: '先列改动再写', outcome: 'success' })
+  const out = tools.find((item) => item.name === 'engram_feedback').execute({ id: made.id, result: 'hurt' })
   assert.ok(out.hint.includes('η=0.5'), out.hint)
 })
 

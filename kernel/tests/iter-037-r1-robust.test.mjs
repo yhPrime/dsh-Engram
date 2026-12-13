@@ -121,7 +121,7 @@ check('组名含空格：L1 按原名取到套件入口 + 子技能，L0 组名�
   makeSkill(dir, 'my suite/child-a', '子技能甲')
   const call = makeTools(dir)
 
-  const out = call('exp_recall', { group: 'my suite' })
+  const out = call('engram_recall', { group: 'my suite' })
   assert.equal(out.mode, 'skill-group')
   assert.equal(out.group, 'my suite')
   assert.equal(out.count, 2, `组内应 2 个技能，实际 ${out.count}`)
@@ -141,7 +141,7 @@ check('组名含 emoji：按原名命中，L0 计数正确', () => {
   makeSkill(dir, '动画🎬/choreograph', '编排')
   const call = makeTools(dir)
 
-  const out = call('exp_recall', { group: '动画🎬' })
+  const out = call('engram_recall', { group: '动画🎬' })
   assert.equal(out.group, '动画🎬')
   assert.equal(out.count, 2)
   assert.deepEqual(out.skills.map((item) => item.name).sort(), ['动画🎬', '动画🎬/choreograph'])
@@ -157,7 +157,7 @@ check('组名大小写：UPPER / upper / Upper 都命中同一组，返回目录
   makeSkill(dir, 'UPPER/kid', '子技能')
   const call = makeTools(dir)
   for (const query of ['UPPER', 'upper', 'Upper']) {
-    const out = call('exp_recall', { group: query })
+    const out = call('engram_recall', { group: query })
     assert.equal(out.group, 'UPPER', `查询 ${query} 应返回目录原名 UPPER，实际 ${out.group}`)
     assert.equal(out.count, 2, `查询 ${query} 应取到 2 个`)
   }
@@ -174,7 +174,7 @@ check('组名边界：恰好 100 字符的目录可用；>100 字符的目录不
   makeSkill(dir, 'survivor', '幸存技能')
   const call = makeTools(dir)
 
-  const out = call('exp_recall', { group: name100 })
+  const out = call('engram_recall', { group: name100 })
   assert.equal(out.count, 1, `100 字符组名应能命中，实际 ${out.count}`)
   assert.equal(out.skills[0].name, `${name100}/kid`)
 
@@ -195,7 +195,7 @@ check('超长组名查询（5000 字符）：明确报「没有这个技能组�
   const call = makeTools(dir)
   const huge = `组${'长'.repeat(4998)}`
   assert.throws(
-    () => call('exp_recall', { group: huge }),
+    () => call('engram_recall', { group: huge }),
     (error) => {
       assert.ok(error instanceof Error)
       assert.match(String(error.message), /没有这个技能组/u)
@@ -215,7 +215,7 @@ check('组名路径穿越（../ 等）：只做名字比对，不读出 skills �
 
   for (const bad of ['../evil', '..', '.', '../../..', 'safe/../evil', '..\\evil', 'skills/../evil']) {
     assert.throws(
-      () => call('exp_recall', { group: bad }),
+      () => call('engram_recall', { group: bad }),
       (error) => {
         assert.ok(error instanceof Error)
         assert.match(String(error.message), /没有这个技能组/u, `入参 ${JSON.stringify(bad)} 应明确报组不存在`)
@@ -233,7 +233,7 @@ check('group 传纯空白：视为未传，退回「需要 intent」而不是误
   const dir = newDir('group-blank')
   makeSkill(dir, 'g/kid', '技能')
   const call = makeTools(dir)
-  assert.throws(() => call('exp_recall', { group: '   ' }), /需要 intent/u)
+  assert.throws(() => call('engram_recall', { group: '   ' }), /需要 intent/u)
 })
 
 /* ------------------------------------------------------------------ */
@@ -247,11 +247,11 @@ check('空 skills 目录：列表为空、组为空、L0 不出行、未分组�
   assert.deepEqual(skillGroupsOf([]), { groups: [], ungrouped: [] })
 
   const call = makeTools(dir)
-  const out = call('exp_recall', { group: '未分组' })
+  const out = call('engram_recall', { group: '未分组' })
   assert.equal(out.group, '未分组')
   assert.equal(out.count, 0)
   assert.deepEqual(out.skills, [])
-  assert.throws(() => call('exp_recall', { group: '不存在' }), /没有这个技能组/u)
+  assert.throws(() => call('engram_recall', { group: '不存在' }), /没有这个技能组/u)
 
   const hint = renderHintSlim({ dataDir: dir, hintMode: 'slim', hintSkills: true }, 1400)
   assert.equal(skillLineOf(hint), '', `空技能树不该有 L0 行：${hint}`)
@@ -267,7 +267,7 @@ check('skills 根是文件而非目录：所有入口都不抛错，文件原样
   assert.equal(skillLineOf(renderHintSlim({ dataDir: dir, hintMode: 'slim', hintSkills: true }, 1400)), '')
 
   const call = makeTools(dir)
-  assert.throws(() => call('exp_recall', { group: '任意组' }), /没有这个技能组/u)
+  assert.throws(() => call('engram_recall', { group: '任意组' }), /没有这个技能组/u)
   assert.equal(fs.readFileSync(path.join(dir, 'skills'), 'utf8'), marker, 'skills 文件不应被当成目录改写')
 })
 
@@ -286,11 +286,11 @@ check('3 层嵌套套件：只有叶子有 SKILL.md 时也归到顶层组，L1/L
   assert.deepEqual(grouped.groups.map((item) => [item.name, item.skills.length]), [['deep', 1]])
   assert.equal(grouped.ungrouped.length, 0)
 
-  const l1 = call('exp_recall', { group: 'deep' })
+  const l1 = call('engram_recall', { group: 'deep' })
   assert.equal(l1.count, 1)
   assert.equal(l1.skills[0].name, 'deep/level2/level3')
 
-  const l2 = call('exp_recall', { skill: 'deep/level2/level3' })
+  const l2 = call('engram_recall', { skill: 'deep/level2/level3' })
   assert.equal(l2.mode, 'skill')
   assert.equal(l2.skill.id, 'deep/level2/level3')
   assert.ok(l2.skill.body.includes('三层叶子 正文'), 'L2 应取到叶子正文')
@@ -303,7 +303,7 @@ check('3 层嵌套且每层都有 SKILL.md：入口与两层子技能同组，�
   makeSkill(dir, 'suite/mid/leaf', '叶子')
   const call = makeTools(dir)
 
-  const out = call('exp_recall', { group: 'suite' })
+  const out = call('engram_recall', { group: 'suite' })
   assert.equal(out.count, 3)
   assert.deepEqual(out.skills.map((item) => item.name).sort(), ['suite', 'suite/mid', 'suite/mid/leaf'])
 
@@ -444,7 +444,7 @@ check('族名含 ~ 与中文：按原名精确取到，L0/E0 不误伤', () => {
   assert.deepEqual(idsOf(readFamilyByName(dir, '~推送~')), ['ex_01', 'ex_02'].sort())
 
   const call = makeTools(dir)
-  const out = call('exp_recall', { family: '~推送~' })
+  const out = call('engram_recall', { family: '~推送~' })
   assert.equal(out.mode, 'family')
   assert.equal(out.family, '~推送~')
   assert.equal(out.count, 2, `按族召回条数应 2，实际 ${out.count}`)
@@ -535,7 +535,7 @@ check('目录名恰好是「未分组」：L0 能看到它，group 参数也应�
   const line = skillLineOf(renderHintSlim({ dataDir: dir, hintMode: 'slim', hintSkills: true }, 1400))
   assert.ok(line.includes('未分组 1'), `L0 会把这个组报成「未分组 1」：${line}`)
 
-  const out = call('exp_recall', { group: '未分组' })
+  const out = call('engram_recall', { group: '未分组' })
   assert.equal(out.count, 1, `L0 报了「未分组 1」，按名取也应取到 1 个；实际 ${out.count}（被伪组遮住）`)
 })
 

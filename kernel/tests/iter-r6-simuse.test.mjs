@@ -136,7 +136,7 @@ const makeSkill = (dataDir, spec, over = {}) => createSkill(dataDir, {
 })
 
 /**
- * 一个数据目录 + 真实的 `agent/pre-step` 钩子 + 真实的 `exp_recall`，可挂多个伪造会话。
+ * 一个数据目录 + 真实的 `agent/pre-step` 钩子 + 真实的 `engram_recall`，可挂多个伪造会话。
  * 注册表按 sessionId 分桶，只共享技能库（dataDir）。
  */
 function newWorld() {
@@ -144,8 +144,8 @@ function newWorld() {
   resetSkillSessions()
   const config = { catalogMaxSkills: 5, catalogDescriptionChars: 300 }
   const hook = createSkillCatalogHook({ config: { skillCatalog: true, ...config }, dataDirOf: () => dataDir, audit: () => {} })
-  const recall = buildTools((definition) => definition, { dataDir, ...config }).find((item) => item.name === 'exp_recall')
-  assert.ok(recall, 'exp_recall 工具必须存在')
+  const recall = buildTools((definition) => definition, { dataDir, ...config }).find((item) => item.name === 'engram_recall')
+  assert.ok(recall, 'engram_recall 工具必须存在')
   const stages = new Map()
   return {
     dataDir,
@@ -204,11 +204,11 @@ function newWorld() {
           }
           return { decision, out, added: published.length - before }
         },
-        /** 调真实 `exp_recall`；工具结果落在 `session.seq`（= 注册表 givenAt）。 */
+        /** 调真实 `engram_recall`；工具结果落在 `session.seq`（= 注册表 givenAt）。 */
         call(args) {
           const out = recall.execute(args, { agent: { id: sessionId, session } })
           resultSeqs.push(session.seq)
-          append({ type: 'tool/result', data: { tool: 'exp_recall', value: out } })
+          append({ type: 'tool/result', data: { tool: 'engram_recall', value: out } })
           return out
         },
         /**
@@ -290,7 +290,7 @@ function assertCatalogShape(message, expectedNames, options = {}) {
   const text = message.content[0].text
   assert.ok(text.includes('<system-reminder>') && text.includes('</system-reminder>'), '目录要有 system-reminder 包裹')
   // 空清单（§3.2 删除场景）只负责让旧名单作废，不带取正文指引；非空清单必须带。
-  if (expectedNames.length > 0) assert.ok(text.includes('exp_recall'), '目录文案必须带取正文指引')
+  if (expectedNames.length > 0) assert.ok(text.includes('engram_recall'), '目录文案必须带取正文指引')
   if (options.dataDir !== undefined) {
     assert.ok(!JSON.stringify(message).includes(options.dataDir), '目录不得含绝对路径')
   }

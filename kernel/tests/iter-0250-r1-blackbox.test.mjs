@@ -3,8 +3,8 @@
  * （独立测试，不改 kernel / ui 源码；不碰真实经验库，全部临时目录在 os.tmpdir()）
  *
  * 纪律：只走公开入口——
- *  - 写入：createTools(config, defineTool) 拿到的 exp_record.execute；
- *  - 召回：同一入口拿到的 exp_recall.execute（返回值即宿主看到的回执）；
+ *  - 写入：createTools(config, defineTool) 拿到的 engram_record.execute；
+ *  - 召回：同一入口拿到的 engram_recall.execute（返回值即宿主看到的回执）；
  *  - 落盘观察：store.js 的 readUsage；
  *  - 报表：tag-rank.js 的 shadowReport；
  *  - 设置契约：ui/shell.js 的 SETTINGS_SPEC 常量 + settings.js 的 ENGINE_CONFIG_DEFAULTS。
@@ -62,20 +62,20 @@ function makeTools(dataDir, config = {}) {
 }
 
 function recordTool(tools) {
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  assert.ok(record, 'exp_record 未注册')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  assert.ok(record, 'engram_record 未注册')
   return record
 }
 
 function recallTool(tools) {
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
-  assert.ok(recall, 'exp_recall 未注册')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
+  assert.ok(recall, 'engram_recall 未注册')
   return recall
 }
 
-/** 只取 exp_recall 的 usage 行，避免 exp_record 的行混进来干扰「最后一行」判断。 */
+/** 只取 engram_recall 的 usage 行，避免 engram_record 的行混进来干扰「最后一行」判断。 */
 function recallUsage(dataDir) {
-  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'exp_recall')
+  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'engram_recall')
 }
 
 /** 写夹具；返回回执数组（顺序与 SEED_ROWS 一致，用来拿 id）。 */
@@ -106,7 +106,7 @@ test('1) shadow 模式落 tagRankApplied，且候选与 off 模式逐字段一�
     assert.deepEqual(shadow.candidates, off.candidates, 'shadow 模式不该改变候选（顺序/字段）')
 
     const rows = recallUsage(dataDir)
-    assert.ok(rows.length >= 2, `exp_recall 的 usage 行不足：${rows.length}`)
+    assert.ok(rows.length >= 2, `engram_recall 的 usage 行不足：${rows.length}`)
     const offRow = rows[rows.length - 2]
     const shadowRow = rows[rows.length - 1]
     assert.equal(tagRankAppliedOf(offRow), undefined, `off 模式不应写 tagRankApplied：${JSON.stringify(offRow.shadow)}`)
@@ -206,7 +206,7 @@ test('4) 手动传 context 仍生效：shadow 与 off 同序；显式存在时 m
   }
 })
 
-test('5) 回执 JSON 可往返：exp_record / exp_recall 的返回都是可序列化的纯结构', () => {
+test('5) 回执 JSON 可往返：engram_record / engram_recall 的返回都是可序列化的纯结构', () => {
   const dataDir = tempDir('json')
   try {
     const record = recordTool(makeTools(dataDir))
@@ -215,13 +215,13 @@ test('5) 回执 JSON 可往返：exp_record / exp_recall 的返回都是可序�
       AGENT,
     )
     const receiptBack = JSON.parse(JSON.stringify(receipt))
-    assert.deepEqual(receiptBack, receipt, 'exp_record 回执 JSON 往返后应完全一致')
+    assert.deepEqual(receiptBack, receipt, 'engram_record 回执 JSON 往返后应完全一致')
     assert.equal(typeof receiptBack.id, 'string')
     assert.equal(receiptBack.action, 'added')
     assert.deepEqual(receiptBack.tags, ['代码', '提交'])
 
     const out = recallTool(makeTools(dataDir, { tagRank: 'shadow' })).execute({ intent: '记一条回执示例', limit: 3 }, AGENT)
-    assert.deepEqual(JSON.parse(JSON.stringify(out)), out, 'exp_recall 回执 JSON 往返后应完全一致')
+    assert.deepEqual(JSON.parse(JSON.stringify(out)), out, 'engram_recall 回执 JSON 往返后应完全一致')
     assert.ok(Array.isArray(out.candidates))
 
     const applied = tagRankAppliedOf(recallUsage(dataDir).pop())

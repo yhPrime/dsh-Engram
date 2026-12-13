@@ -2,11 +2,11 @@
  * 0.25.0（commit d83a1cb）第 1 轮 · 白盒测试（只测不改；临时目录全部落在 os.tmpdir()）
  *
  * 被测变更：
- *  - kernel/tools.js：`exp_recall` 前的 tagRank 三档（shadow 默认 / on / off；coldMode 恒 off），
+ *  - kernel/tools.js：`engram_recall` 前的 tagRank 三档（shadow 默认 / on / off；coldMode 恒 off），
  *    以及 `flattenQueryTags` / `normalizeContext` 合并路径；
  *  - kernel/settings.js：ENGINE_CONFIG_DEFAULTS.tagRank = 'shadow'；
  *  - kernel/tag-rank.js：shadowReport(dataDir) 的样本、中位数、tagRank 计数、覆盖率；
- *  - kernel/tag-registry.js：ensureTagOverrides 的坏文件/缓存/覆盖语义（exp_recall 调用的依赖）。
+ *  - kernel/tag-registry.js：ensureTagOverrides 的坏文件/缓存/覆盖语义（engram_recall 调用的依赖）。
  *
  * 与已有测试的分工：
  *  - tag-rank-0250.test.mjs 是功能单测（三档不抛错、shadow 有落盘）；
@@ -52,14 +52,14 @@ function toolsOf(dataDir, extra = {}) {
 }
 
 function recallOf(dataDir, extra = {}) {
-  const tool = toolsOf(dataDir, extra).find((item) => item.name === 'exp_recall')
-  assert.ok(tool, 'exp_recall 未注册')
+  const tool = toolsOf(dataDir, extra).find((item) => item.name === 'engram_recall')
+  assert.ok(tool, 'engram_recall 未注册')
   return tool
 }
 
-/** 只看 exp_recall 的 usage 行，避免 exp_record 的行干扰「最后一行」。 */
+/** 只看 engram_recall 的 usage 行，避免 engram_record 的行干扰「最后一行」。 */
 function recallUsage(dataDir) {
-  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'exp_recall')
+  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'engram_recall')
 }
 
 function lastRecallUsage(dataDir) {
@@ -360,7 +360,7 @@ test('7) coldMode 恒 off：tagRank=on/shadow/off/缺省 都不抽自动标签�
 
 /* ─────────────── 8. intent 空/纯空白 ─────────────── */
 
-test('8) intent 为空串/纯空白：exp_recall 明确报错、只落一条 ok:false 的 usage；extractQueryTags 返回三个空面', () => {
+test('8) intent 为空串/纯空白：engram_recall 明确报错、只落一条 ok:false 的 usage；extractQueryTags 返回三个空面', () => {
   for (const intent of ['', '   ', '\n\t  ', '\u3000']) {
     const dataDir = tempDir('engram-iter0250-wb-blank-')
     assert.throws(
@@ -432,7 +432,7 @@ test('11) ensureTagOverrides 读坏不崩：坏 JSON/空文件/tags 非数组/�
     assert.equal(facetOf('提交'), 'action', `${item.label}：内建面不该被用户覆盖`)
     assert.deepEqual(extractQueryTags('复盘 DSH插件 提交').action, ['提交'], `${item.label}：应退回内建词表`)
 
-    // 集成：exp_recall 内部会调 ensureTagOverrides，坏文件不能拖垮 shadow 落盘。
+    // 集成：engram_recall 内部会调 ensureTagOverrides，坏文件不能拖垮 shadow 落盘。
     recallOf(dataDir, { tagRank: 'shadow' }).execute({ intent: 'DSH插件 提交', limit: 2 }, AGENT)
     const applied = tagRankAppliedOf(lastRecallUsage(dataDir))
     assert.ok(applied, `${item.label}：recall 没写 tagRankApplied`)
@@ -474,7 +474,7 @@ test('12) ensureTagOverrides 读好：用户标签参与抽词与分面，内建
 
 test('13) shadowReport：有 tagRankApplied 但没有 overlapAt5 时 samples=0/median=null/ratio=null', () => {
   const dataDir = tempDir('engram-iter0250-wb-report0-')
-  writeUsage(dataDir, [{ tool: 'exp_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } }])
+  writeUsage(dataDir, [{ tool: 'engram_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } }])
   assert.deepEqual(shadowReport(dataDir), {
     samples: 0,
     overlapMedian: null,
@@ -501,7 +501,7 @@ test('14) shadowReport：中位数的奇数/偶数/单样本分支精确', () =>
   ]
   for (const item of cases) {
     const dataDir = tempDir('engram-iter0250-wb-median-')
-    writeUsage(dataDir, item.overlaps.map((value) => ({ tool: 'exp_recall', shadow: { overlapAt5: value } })))
+    writeUsage(dataDir, item.overlaps.map((value) => ({ tool: 'engram_recall', shadow: { overlapAt5: value } })))
     const report = shadowReport(dataDir)
     assert.equal(report.samples, item.overlaps.length, `${item.label}：样本数不对`)
     assert.equal(report.overlapMedian, item.median, `${item.label}：中位数不对`)
@@ -572,8 +572,8 @@ test('17) shadowReport 库读坏：usage 部分照常算，coverage 归零、sto
     const dataDir = tempDir('engram-iter0250-wb-corrupt-')
     fs.writeFileSync(path.join(dataDir, 'exp-lib.json'), item.body, 'utf8')
     writeUsage(dataDir, [
-      { tool: 'exp_recall', shadow: { overlapAt5: 1 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 3 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 1 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 3 } },
     ])
     let report
     assert.doesNotThrow(() => {
@@ -641,7 +641,7 @@ test('18b) tagShadow 与 tagRank 同时开启：usage.shadow 同时带 overlapAt
 
 test('19) 阈值口径对照：overlapMedian 是 0–5 条数，报表另给 overlapRatio（中位数/5）供 0.6 阈值比较', () => {
   const dataDir = tempDir('engram-iter0250-wb-threshold-')
-  writeUsage(dataDir, [1, 1, 1].map((value) => ({ tool: 'exp_recall', shadow: { overlapAt5: value } })))
+  writeUsage(dataDir, [1, 1, 1].map((value) => ({ tool: 'engram_recall', shadow: { overlapAt5: value } })))
   const report = shadowReport(dataDir)
   assert.equal(report.overlapMedian, 1)
   // R1 缺陷修复后同步（0.25.0）：阈值 0.6 比的是比例，1/5=0.2 不达标；旧实现拿条数直接比会误判达标。
@@ -655,7 +655,7 @@ test('19) 阈值口径对照：overlapMedian 是 0–5 条数，报表另给 ove
 
 test('20) shadowReport 空/缺省 dataDir：返回 noDataDir 占位且不读当前工作目录', () => {
   const probeDir = tempDir('engram-iter0250-wb-cwd-')
-  writeUsage(probeDir, [{ tool: 'exp_recall', shadow: { overlapAt5: 4, tagRankApplied: { mode: 'shadow' } } }])
+  writeUsage(probeDir, [{ tool: 'engram_recall', shadow: { overlapAt5: 4, tagRankApplied: { mode: 'shadow' } } }])
   writeLegacyStore(probeDir, [storeRow('r_cwd', 'a', ['PPT', '提交'])])
   const previous = process.cwd()
   try {

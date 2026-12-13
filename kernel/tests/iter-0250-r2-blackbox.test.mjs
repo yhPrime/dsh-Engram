@@ -10,7 +10,7 @@
  *  5) 回执与 usage 的 JSON 往返一致（技能回执的残留 undefined 键按 characterization 记录，见交付报告「附带观察」）。
  *
  * 纪律：
- *  - 写入/召回只走 createTools 暴露的 exp_record / exp_recall 执行函数；
+ *  - 写入/召回只走 createTools 暴露的 engram_record / engram_recall 执行函数；
  *  - 落盘观察只用 store.js 的 readUsage / readStore / writeStore（造冷档夹具）；
  *  - 报表只用 tag-rank.js 的 shadowReport；
  *  - 临时目录全部落在 os.tmpdir()，不碰真实经验库 C:\Users\yh\WorkDeepSeek\.exp。
@@ -57,16 +57,16 @@ function toolOf(tools, name) {
 }
 
 function recordAll(dataDir, rows) {
-  const record = toolOf(makeTools(dataDir), 'exp_record')
+  const record = toolOf(makeTools(dataDir), 'engram_record')
   return rows.map((row) => record.execute({ ...row, outcome: row.outcome || 'success' }, AGENT))
 }
 
 function recallTool(dataDir, tagRank) {
-  return toolOf(makeTools(dataDir, tagRank === undefined ? {} : { tagRank }), 'exp_recall')
+  return toolOf(makeTools(dataDir, tagRank === undefined ? {} : { tagRank }), 'engram_recall')
 }
 
 function recallUsage(dataDir) {
-  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'exp_recall')
+  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'engram_recall')
 }
 
 function lastRecallUsage(dataDir) {
@@ -162,7 +162,7 @@ test('1) 普通命中：shadow 与 off 候选逐字段一致；usage 只多写 m
     assert.deepEqual(applied, { mode: 'shadow', queryTags: ['提交', '校验'], action: 2, explicit: 0, merged: 2 })
     assert.deepEqual(keysOf(shadowRow.shadow), ['tagRankApplied'], '未开 tagShadow 时 usage.shadow 只应有 tagRankApplied')
 
-    assertJsonStable(shadow, 'exp_recall 回执 JSON 往返后应语义一致')
+    assertJsonStable(shadow, 'engram_recall 回执 JSON 往返后应语义一致')
     assert.deepEqual(jsonRoundTrip(applied), applied, 'tagRankApplied JSON 往返后应完全一致')
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true })
@@ -304,7 +304,7 @@ test('4) 技能不再从 intent 召回早退（0.37 P3）：shadow 与 off 候�
     }
 
     // 技能早退 + tagShadow 同时开启：usage.shadow 要把旧影子字段与 tagRankApplied 合在一起，候选仍不变。
-    const both = toolOf(makeTools(dataDir, { tagRank: 'shadow', tagShadow: true }), 'exp_recall')
+    const both = toolOf(makeTools(dataDir, { tagRank: 'shadow', tagShadow: true }), 'engram_recall')
       .execute({ intent, context, limit: 5 }, AGENT)
     assert.deepEqual(both.candidates, shadow.candidates, '技能路径开 tagShadow 也不该改变候选')
     const bothShadow = lastRecallUsage(dataDir).shadow
@@ -327,7 +327,7 @@ test('4) 技能不再从 intent 召回早退（0.37 P3）：shadow 与 off 候�
 test('5) 真冷档：shadow/off/on cold 候选逐字段一致且不为 0；cold 不写 tagRankApplied', () => {
   const dataDir = tempDir('cold')
   try {
-    const record = toolOf(makeTools(dataDir), 'exp_record')
+    const record = toolOf(makeTools(dataDir), 'engram_record')
     for (let index = 0; index < 40; index += 1) {
       record.execute({
         intent: `冷链仓储盘点批次 ${index} 核对差异`,
@@ -375,11 +375,11 @@ test('6) shadowReport 独立对账：样本/中位数/比例/标签计数/覆盖
     ])
     // 独立对账夹具：5 个 number 样本 + 4 个非 number 干扰 + 2 条 tagRankApplied（一条对象、一条 null）。
     writeUsageRows(dataDir, [
-      { tool: 'exp_recall', shadow: { overlapAt5: 1 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 4 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 2 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 5 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 3 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 1 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 4 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 2 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 5 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 3 } },
       { tool: 'x', shadow: { overlapAt5: null } },
       { tool: 'x', shadow: { overlapAt5: '4' } },
       { tool: 'x', shadow: { overlapAt5: false } },
@@ -421,9 +421,9 @@ test('6) shadowReport 独立对账：样本/中位数/比例/标签计数/覆盖
 
     // 目录隔离：别的目录的样本不能混进来。
     writeUsageRows(otherDir, [
-      { tool: 'exp_recall', shadow: { overlapAt5: 5 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 5 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 5 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 5 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 5 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 5 } },
     ])
     const other = shadowReport(otherDir)
     assert.equal(other.samples, 3)
@@ -457,7 +457,7 @@ test('6) shadowReport 独立对账：样本/中位数/比例/标签计数/覆盖
     const cwdProbe = tempDir('report-cwd')
     const previousCwd = process.cwd()
     try {
-      writeUsageRows(cwdProbe, [{ tool: 'exp_recall', shadow: { overlapAt5: 5 } }])
+      writeUsageRows(cwdProbe, [{ tool: 'engram_recall', shadow: { overlapAt5: 5 } }])
       process.chdir(cwdProbe)
       const blank = shadowReport('')
       assert.equal(blank.noDataDir, true, '空 dataDir 应返回 noDataDir')

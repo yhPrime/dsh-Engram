@@ -6,13 +6,13 @@
  * 按题面流程走一遍（每个进程都只通过工具接口操作同一个临时库）：
  *
  *   A（长驻，真新进程）：冷启动登记 写断言 族 + 契约断言/回归断言 两个方向，记经验；
- *   B（长驻，真新进程）：冷启动 exp_record family=写断言 + 契约断言 → 必须成功
+ *   B（长驻，真新进程）：冷启动 engram_record family=写断言 + 契约断言 → 必须成功
  *                       （ensureTagOverrides 冷启动要认到磁盘上 A 登记的方向）；
- *   A（同一进程，不重启）：exp_family rename 写断言→写断言新（方向归属一起迁移）；
- *   B（同一进程，不重启）：exp_record family=写断言新 + 契约断言 → 必须成功
+ *   A（同一进程，不重启）：engram_family rename 写断言→写断言新（方向归属一起迁移）；
+ *   B（同一进程，不重启）：engram_record family=写断言新 + 契约断言 → 必须成功
  *                       （词表 mtime 变了，长驻进程必须重载，不能拿旧缓存判定）；
- *   B（同一进程）：exp_record family=写断言 + 契约断言 → 必须被拒（旧族不能再落）；
- *   C（冷启动，真新进程）：exp_object 用 写断言新 + 契约断言 → 成功；用旧 写断言 → 拒；
+ *   B（同一进程）：engram_record family=写断言 + 契约断言 → 必须被拒（旧族不能再落）；
+ *   C（冷启动，真新进程）：engram_object 用 写断言新 + 契约断言 → 成功；用旧 写断言 → 拒；
  *   D（冷启动，真新进程）：做全库收尾对账——旧族按族取经验明确报「没有这个族」。
  *
  * 最后直接读盘断言：全库无跨族方向、无幽灵旧族、无未分族，且 `library/_index.json`
@@ -338,7 +338,7 @@ try {
   })
 
   await check('S5-0b 全新临时库：没有动作族、没有方向、没有对象', async () => {
-    assert.deepEqual(await callTool(A, 'exp_family', { action: 'list' }).then((reply) => reply.families), [], '新库不该有族')
+    assert.deepEqual(await callTool(A, 'engram_family', { action: 'list' }).then((reply) => reply.families), [], '新库不该有族')
     assert.deepEqual(directionEntries(), [], `新库不该有用户方向：${JSON.stringify(directionEntries())}`)
     assert.deepEqual(objectsOnDisk(), [], '新库不该有对象')
     assert.deepEqual(visibleRows(), [], '新库不该有经验行')
@@ -359,8 +359,8 @@ try {
 
   let anchor = null
 
-  await check('S5-A1 A 冷启动 exp_family create 写断言：族登记成功、拿到稳定族 id', async () => {
-    const created = await callTool(A, 'exp_family', { action: 'create', family: WA })
+  await check('S5-A1 A 冷启动 engram_family create 写断言：族登记成功、拿到稳定族 id', async () => {
+    const created = await callTool(A, 'engram_family', { action: 'create', family: WA })
     assert.equal(created.family, WA, `族名回执不对：${JSON.stringify(created)}`)
     assert.equal(created.created, true, `新族应报 created:true：${JSON.stringify(created)}`)
     const entry = readFamilyRegistry(dataDir).find((item) => item.name === WA)
@@ -369,7 +369,7 @@ try {
   })
 
   await check('S5-A2 A 记一条锚点经验：族落 写断言，不报 tagWarning', async () => {
-    anchor = expectAdded(await callTool(A, 'exp_record', {
+    anchor = expectAdded(await callTool(A, 'engram_record', {
       intent: '按方向补写断言前先落一条锚点',
       action: '先记一条写断言锚点经验',
       outcome: 'success',
@@ -382,8 +382,8 @@ try {
     assert.equal(anchor.tagWarning, undefined, `有族却报了 tagWarning：${anchor.tagWarning}`)
   })
 
-  await check('S5-A3 A exp_type label 一次登记 契约断言/回归断言 两个方向（facet=direction + family=写断言）', async () => {
-    const receipt = await callTool(A, 'exp_type', {
+  await check('S5-A3 A engram_type label 一次登记 契约断言/回归断言 两个方向（facet=direction + family=写断言）', async () => {
+    const receipt = await callTool(A, 'engram_type', {
       action: 'label',
       id: anchor.id,
       labels: [D_CONTRACT, D_REGRESSION],
@@ -399,9 +399,9 @@ try {
   })
 
   await check('S5-A4 A 记契约断言经验：added、回执带方向、无 tagWarning', async () => {
-    const receipt = expectAdded(await callTool(A, 'exp_record', {
+    const receipt = expectAdded(await callTool(A, 'engram_record', {
       intent: '给记录链路写契约断言',
-      action: '按 exp_record 契约逐字段写契约断言',
+      action: '按 engram_record 契约逐字段写契约断言',
       outcome: 'success',
       family: WA,
       context: [D_CONTRACT],
@@ -425,13 +425,13 @@ try {
   })
 
   /* ------------------------------------------------------------------------ */
-  /* B：冷启动，认到 A 登记的方向，exp_record 成功                              */
+  /* B：冷启动，认到 A 登记的方向，engram_record 成功                              */
   /* ------------------------------------------------------------------------ */
 
-  await check('S5-B1 B 冷启动 exp_record family=写断言 + 契约断言：added（ensureTagOverrides 冷启动可认方向）', async () => {
-    const receipt = expectAdded(await callTool(B, 'exp_record', {
+  await check('S5-B1 B 冷启动 engram_record family=写断言 + 契约断言：added（ensureTagOverrides 冷启动可认方向）', async () => {
+    const receipt = expectAdded(await callTool(B, 'engram_record', {
       intent: '冷启动进程按写断言族补契约断言',
-      action: '冷启动按 exp_record 契约补写契约断言经验',
+      action: '冷启动按 engram_record 契约补写契约断言经验',
       outcome: 'success',
       family: WA,
       context: [D_CONTRACT],
@@ -463,9 +463,9 @@ try {
   /* A：同一长驻进程里 rename 写断言→写断言新                                    */
   /* ------------------------------------------------------------------------ */
 
-  await check('S5-A6 A 原地 exp_family rename 写断言→写断言新：行与族一起改', async () => {
+  await check('S5-A6 A 原地 engram_family rename 写断言→写断言新：行与族一起改', async () => {
     mtimeBeforeRename = fs.statSync(path.join(dataDir, 'tag-registry.json')).mtimeMs
-    const receipt = await callTool(A, 'exp_family', { action: 'rename', family: WA, newName: WA_NEW })
+    const receipt = await callTool(A, 'engram_family', { action: 'rename', family: WA, newName: WA_NEW })
     assert.equal(receipt.target, WA_NEW, `rename 目标不对：${JSON.stringify(receipt)}`)
     assert.deepEqual(receipt.sources, [WA], `rename 来源不对：${JSON.stringify(receipt)}`)
     const mtimeAfter = fs.statSync(path.join(dataDir, 'tag-registry.json')).mtimeMs
@@ -510,8 +510,8 @@ try {
   /* B：不重启，mtime 重载后新族可用、旧族不可用                                 */
   /* ------------------------------------------------------------------------ */
 
-  await check('S5-B4 B 不重启 exp_record family=写断言新 + 契约断言：added（mtime 重载）', async () => {
-    const receipt = expectAdded(await callTool(B, 'exp_record', {
+  await check('S5-B4 B 不重启 engram_record family=写断言新 + 契约断言：added（mtime 重载）', async () => {
+    const receipt = expectAdded(await callTool(B, 'engram_record', {
       intent: '改名后继续按新族写契约断言',
       action: '改名后在新族名下补契约断言记录',
       outcome: 'success',
@@ -526,8 +526,8 @@ try {
     assert.equal(visibleRows().length, 4, `B 新族落库后行数不对：${visibleRows().length}`)
   })
 
-  await check('S5-B5 B 不重启 exp_record family=写断言 + 契约断言：被拒，不能往旧族落', async () => {
-    const payload = await B.send('exp_record', {
+  await check('S5-B5 B 不重启 engram_record family=写断言 + 契约断言：被拒，不能往旧族落', async () => {
+    const payload = await B.send('engram_record', {
       intent: '改名后仍用旧族写契约断言',
       action: '改名后误用旧族名字写契约断言',
       outcome: 'success',
@@ -543,8 +543,8 @@ try {
     assert.ok(!visibleRows().some((row) => normalizeFamilyName(row.family) === WA), '旧族被拒后仍有行落在旧族')
   })
 
-  await check('S5-B6 B 不重启 exp_record family=写断言 + 回归断言：同样被拒', async () => {
-    const payload = await B.send('exp_record', {
+  await check('S5-B6 B 不重启 engram_record family=写断言 + 回归断言：同样被拒', async () => {
+    const payload = await B.send('engram_record', {
       intent: '改名后旧族名配回归断言再试一次',
       action: '改名后误用旧族名字写回归断言',
       outcome: 'success',
@@ -558,7 +558,7 @@ try {
   })
 
   await check('S5-B7 两次旧族拒收后：族清单只有 写断言新、注册表无旧族、方向全归新族', async () => {
-    const list = await callTool(B, 'exp_family', { action: 'list' })
+    const list = await callTool(B, 'engram_family', { action: 'list' })
     assert.deepEqual(list.families.map((item) => normalizeFamilyName(item.family)), [WA_NEW],
       `B 视角族清单不对：${JSON.stringify(list.families)}`)
     assert.ok(!familyNames().includes(WA), `families.json 出现幽灵旧族：${JSON.stringify(familyNames())}`)
@@ -573,8 +573,8 @@ try {
 
   C = launch('C')
 
-  await check('S5-C1 C 冷启动 exp_object 用 写断言新 + 契约断言：create 成功', async () => {
-    const receipt = await callTool(C, 'exp_object', {
+  await check('S5-C1 C 冷启动 engram_object 用 写断言新 + 契约断言：create 成功', async () => {
+    const receipt = await callTool(C, 'engram_object', {
       action: 'create',
       object: OBJECT_NEW,
       chain: [{ family: WA_NEW, direction: D_CONTRACT, note: '冷启动对象链' }],
@@ -584,16 +584,16 @@ try {
     assert.match(String(receipt.id || ''), /^ob_/u, `对象 id 形态不对：${JSON.stringify(receipt)}`)
   })
 
-  await check('S5-C2 C exp_object show：族解析成 写断言新，方向仍是 契约断言', async () => {
-    const view = await callTool(C, 'exp_object', { action: 'show', object: OBJECT_NEW })
+  await check('S5-C2 C engram_object show：族解析成 写断言新，方向仍是 契约断言', async () => {
+    const view = await callTool(C, 'engram_object', { action: 'show', object: OBJECT_NEW })
     const steps = (((view.chains || [])[0] || {}).steps) || []
     assert.equal(steps.length, 1, `对象步数不对：${JSON.stringify(view)}`)
     assert.equal(normalizeFamilyName(steps[0].family), WA_NEW, `对象步族名不对：${JSON.stringify(steps[0])}`)
     assert.equal(steps[0].direction, D_CONTRACT, `对象步方向不对：${JSON.stringify(steps[0])}`)
   })
 
-  await check('S5-C3 C 冷启动 exp_object 用旧 写断言 + 契约断言：明确拒（跨族方向）', async () => {
-    const error = await expectToolError(C, 'exp_object', {
+  await check('S5-C3 C 冷启动 engram_object 用旧 写断言 + 契约断言：明确拒（跨族方向）', async () => {
+    const error = await expectToolError(C, 'engram_object', {
       action: 'create',
       object: OBJECT_OLD,
       chain: [{ family: WA, direction: D_CONTRACT, note: '旧族硬挂新方向' }],
@@ -617,19 +617,19 @@ try {
 
   D = launch('D')
 
-  await check('S5-D1 D 冷启动 exp_family list：只剩 写断言新，计数=4', async () => {
-    const list = await callTool(D, 'exp_family', { action: 'list' })
+  await check('S5-D1 D 冷启动 engram_family list：只剩 写断言新，计数=4', async () => {
+    const list = await callTool(D, 'engram_family', { action: 'list' })
     assert.deepEqual(list.families.map((item) => [normalizeFamilyName(item.family), item.count]),
       [[WA_NEW, 4]], `收尾族清单不对：${JSON.stringify(list.families)}`)
   })
 
-  await check('S5-D2 D 冷启动按旧族 exp_recall：明确报「没有这个族」', async () => {
-    const error = await expectToolError(D, 'exp_recall', { family: WA, limit: 8 }, 'D 旧族召回')
+  await check('S5-D2 D 冷启动按旧族 engram_recall：明确报「没有这个族」', async () => {
+    const error = await expectToolError(D, 'engram_recall', { family: WA, limit: 8 }, 'D 旧族召回')
     assert.match(String(error.message), /没有这个族/u, `旧族召回没明确报错：${error.message}`)
   })
 
-  await check('S5-D3 D 冷启动按新族 exp_recall：取到 4 条，且都带 写断言新', async () => {
-    const reply = await callTool(D, 'exp_recall', { family: WA_NEW, limit: 8 })
+  await check('S5-D3 D 冷启动按新族 engram_recall：取到 4 条，且都带 写断言新', async () => {
+    const reply = await callTool(D, 'engram_recall', { family: WA_NEW, limit: 8 })
     assert.equal(reply.mode, 'family', `召回 mode 不对：${JSON.stringify(reply.mode)}`)
     assert.equal(reply.count, 4, `新族召回条数不对：${reply.count}`)
     for (const item of reply.candidates || []) {

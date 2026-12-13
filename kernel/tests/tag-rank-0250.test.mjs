@@ -17,11 +17,11 @@ function toolsOf(dataDir, extra = {}) {
 }
 
 function recordOf(tools) {
-  return tools.find((tool) => tool.name === 'exp_record')
+  return tools.find((tool) => tool.name === 'engram_record')
 }
 
 function recallOf(tools) {
-  return tools.find((tool) => tool.name === 'exp_recall')
+  return tools.find((tool) => tool.name === 'engram_recall')
 }
 
 function seed(dataDir) {

@@ -194,7 +194,7 @@ const report = {
   metrics,
   thresholds: checks.map(([name, value, threshold, fn]) => ({ name, value, threshold, pass: fn() })),
   cases: caseRows,
-  limits: '种子经验为合成等价样本；query 按真实 exp_recall intent 口径编写并与经验共享领域词，结果不外推到口语化改写。',
+  limits: '种子经验为合成等价样本；query 按真实 engram_recall intent 口径编写并与经验共享领域词，结果不外推到口语化改写。',
 }
 
 console.log('')

@@ -8,7 +8,7 @@
  * - §3.4 三态（首给全文 / 复用 ≤400 字短回执 / 重给全文）；
  * - §3.3 补发判定（判「在不在」用 `surface.nodes`，不是日志存在性；替换目录带 update:true）；
  * - §3.2 目录条目（`engram:` 前缀、只有 name + 截断描述、不带正文/绝对路径）；
- * - §3.5 `exp_recall({skill, load:true})` 重取；
+ * - §3.5 `engram_recall({skill, load:true})` 重取；
  * - §3.6 计量（复用只记 usage，不动 uses / lastUsedAt）；
  * - §5 `catalogMaxSkills` 上限。
  *
@@ -102,10 +102,10 @@ const makeSkill = (dataDir, spec, options = {}) => {
 }
 
 /**
- * 伪造一段会话 + 真实的 pre-step 钩子 + 真实的 exp_recall 工具。
+ * 伪造一段会话 + 真实的 pre-step 钩子 + 真实的 engram_recall 工具。
  * - `turn(n)`：进第 n 回合（落 `turn/start` 与一条用户消息）；
  * - `preStep()`：跑 `agent/pre-step` 监听，宿主把新增的目录消息追加进日志；
- * - `call(args)`：调 `exp_recall`，随后宿主把工具结果追加到 `session.seq`（即 givenAt）；
+ * - `call(args)`：调 `engram_recall`，随后宿主把工具结果追加到 `session.seq`（即 givenAt）；
  * - `hide(seqs)`：模拟压缩——被替换的 seq 从可见面移除，日志里仍在。
  */
 function makeStage(options = {}) {
@@ -130,7 +130,7 @@ function makeStage(options = {}) {
     return events[seq]
   }
   const hook = createSkillCatalogHook({ config: { skillCatalog: true, ...config }, dataDirOf: () => dataDir, audit: () => {} })
-  const recall = buildTools((definition) => definition, { dataDir, ...config }).find((item) => item.name === 'exp_recall')
+  const recall = buildTools((definition) => definition, { dataDir, ...config }).find((item) => item.name === 'engram_recall')
   const published = []
   const committed = new Set()
   const stage = {
@@ -163,7 +163,7 @@ function makeStage(options = {}) {
       const out = recall.execute(args, { agent: { id: sessionId, session } })
       // 工具结果的落点是 givenAt：三态判定按「这条结果还在不在可见面」复用。
       stage.lastResultSeq = session.seq
-      append({ type: 'tool/result', data: { tool: 'exp_recall', value: out } })
+      append({ type: 'tool/result', data: { tool: 'engram_recall', value: out } })
       return out
     },
     hide(seqs) {
@@ -224,7 +224,7 @@ await check('剧本1：命中A → 首发目录（engram:）→ 再命中A → �
   assert.deepEqual(Object.keys(catalog.message.source.entries[0]).sort(), CATALOG_KEYS, '条目只有 name + description')
   const firstText = catalog.message.content[0].text
   assert.ok(firstText.includes('这是本会话已命中的经验库技能清单'))
-  assert.ok(firstText.includes('exp_recall({skill, load:true})'), '首发文案要写明用 exp_recall 重取')
+  assert.ok(firstText.includes('engram_recall({skill, load:true})'), '首发文案要写明用 engram_recall 重取')
   assert.ok(firstText.includes(`engram:${skill.slug}`))
   assertNoBodyLeak(JSON.stringify(catalog.message), marker, '首发目录')
   assertNoAbsolutePath(JSON.stringify(catalog.message), stage.dataDir, '首发目录')
@@ -277,7 +277,7 @@ await check('剧本2：再命中技能B → 目录变两条 → 重发 update:tr
   assert.equal(stage.published[0].message.source.update, undefined)
   assert.equal(stage.published[0].message.source.entries.length, 1)
 
-  // 第 2 回合再命中技能 B（模型按目录里的名字用 exp_recall({skill}) 取）
+  // 第 2 回合再命中技能 B（模型按目录里的名字用 engram_recall({skill}) 取）
   const bFirst = stage.call({ skill: b.slug })
   assert.equal(bFirst.mode, 'skill')
   assert.equal(bFirst.give.state, 'first')
@@ -362,8 +362,8 @@ await check('剧本3：模拟压缩把目录 seq 移出可见面 → 下一步�
   assert.equal(stage.published.length, 3)
 })
 
-/* 剧本 4：压缩后按 exp_recall({skill, load:true}) 重取 → 全文回来，usage 记 regive */
-await check('剧本4：压缩后 exp_recall({skill, load:true}) 重取 → 全文回来，usage 记 regive', async () => {
+/* 剧本 4：压缩后按 engram_recall({skill, load:true}) 重取 → 全文回来，usage 记 regive */
+await check('剧本4：压缩后 engram_recall({skill, load:true}) 重取 → 全文回来，usage 记 regive', async () => {
   const stage = makeStage({ sessionId: 'sim-sess-4' })
   const skill = makeSkill(stage.dataDir, SPECS.A)
   const marker = SPECS.A.marker

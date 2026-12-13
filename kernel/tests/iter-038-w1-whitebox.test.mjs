@@ -178,7 +178,7 @@ check('4) 未登记方向：自由文本拒收，并指向登记入口', () => {
   const out = validateDirectionForFamily('这是自由文本方向', '写断言')
   assert.equal(out.ok, false)
   assert.match(out.reason, /已登记的方向标签/u)
-  assert.match(out.reason, /exp_type label/u)
+  assert.match(out.reason, /engram_type label/u)
 })
 
 check('4) 非 direction 面（如动作标签）不能当方向', () => {
@@ -436,7 +436,7 @@ check('8) 只读工具/记忆自身工具不算交付步', () => {
   const tools = [
     { name: 'read', args: {} }, { name: 'grep', args: {} }, { name: 'glob', args: {} },
     { name: 'todo_write', args: {} }, { name: 'list_agents', args: {} },
-    { name: 'exp_record', args: {} }, { name: 'exp_object', args: {} },
+    { name: 'engram_record', args: {} }, { name: 'engram_object', args: {} },
     pwsh('npm test'),
   ]
   assert.equal(classifyAutoTurn(tools), 'experience')
@@ -462,7 +462,7 @@ check('8) 非法门槛 0 / 负数 / NaN → 回退默认门槛', () => {
   assert.equal(classifyAutoTurn(deliverTools(DEFAULT_OBJECT_MIN_STEPS), { objectMinSteps: 0 }), 'object')
 })
 
-check('8) buildAutoObject：多步回合生成 exp_object create 入参，每步带推导族', () => {
+check('8) buildAutoObject：多步回合生成 engram_object create 入参，每步带推导族', () => {
   const intent = '发布插件到 GitHub 并验证'
   const tools = [pwsh('git add -A'), pwsh('git commit -m "x"'), pwsh('git push origin main')]
   const out = buildAutoObject({ sessionId: 's1', turn: 7, cwd: 'C:\\ws', intent, tools })
@@ -510,10 +510,10 @@ check('8) buildAutoObject：推不出族的步骤跳过；全推不出返回 nul
   }), null)
 })
 
-check('8) buildAutoObject：模型已手记 exp_record/exp_object → 不再自动造对象', () => {
-  const tools = [pwsh('git add -A'), pwsh('git commit -m x'), pwsh('git push origin main'), { name: 'exp_record', args: {} }]
+check('8) buildAutoObject：模型已手记 engram_record/engram_object → 不再自动造对象', () => {
+  const tools = [pwsh('git add -A'), pwsh('git commit -m x'), pwsh('git push origin main'), { name: 'engram_record', args: {} }]
   assert.equal(buildAutoObject({ sessionId: 's', turn: 1, cwd: '', intent: '发布插件并验证', tools }), null)
-  assert.equal(buildAutoObject({ sessionId: 's', turn: 1, cwd: '', intent: '发布插件并验证', tools: [...tools.slice(0, 3), { name: 'exp_object', args: {} }] }), null)
+  assert.equal(buildAutoObject({ sessionId: 's', turn: 1, cwd: '', intent: '发布插件并验证', tools: [...tools.slice(0, 3), { name: 'engram_object', args: {} }] }), null)
 })
 
 check('8) buildAutoObject：意图不可记（短/寒暄/宿主注入/空）→ null', () => {

@@ -207,7 +207,7 @@ await check('1 目录项类型错乱：skills/ 被文件占用、SKILL.md 是目
 
   // 1b `skills/<slug>` 是普通文件（不是目录）：不算技能
   const dataDir = newDataDir()
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const fileDir = path.join(dataDir, 'skills', 'r3-as-file')
   fs.mkdirSync(path.join(dataDir, 'skills'), { recursive: true })
   fs.writeFileSync(fileDir, 'i-am-a-file', 'utf8')
@@ -247,7 +247,7 @@ await check('1 目录项类型错乱：skills/ 被文件占用、SKILL.md 是目
     listError,
     null,
     `单个坏技能项不得让整库读取抛错：listSkills ${listError === null ? '正常' : `抛了 ${listError.code} ${listError.message}`}；`
-      + `同条件下 exp_recall({intent}) ${intentError === null ? '正常' : `抛了 ${intentError.code} ${intentError.message}`}`,
+      + `同条件下 engram_recall({intent}) ${intentError === null ? '正常' : `抛了 ${intentError.code} ${intentError.message}`}`,
   )
   // 修好类型后写路径必须恢复
   fs.rmSync(skillFileOf(dataDir, broken.slug), { recursive: true, force: true })
@@ -362,7 +362,7 @@ await check('3 正文截断阈值边界（30000/30001、6000/6001）与改正文
   writeSkillFile(dataDir, 'r3-exact', exactBody(30000))
   const exact = noThrow('读 30000 字正文', () => readSkillBySlug(dataDir, 'r3-exact'))
   assert.equal(exact.body.length, 30000, '样本正文长度必须精确 30000')
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const exactOut = noThrow('30000 字首给', () => recall.execute({ skill: 'r3-exact' }, hostExec('r3-exact-s', hostSession(10, [10]))))
   assert.equal(exactOut.mode, 'skill')
   assert.equal(exactOut.skill.bodyTruncated, undefined, '恰好等于上限不得标截断')
@@ -380,7 +380,7 @@ await check('3 正文截断阈值边界（30000/30001、6000/6001）与改正文
   assert.ok(overOut.skill.body.includes('SKILL.md'), '截断提示要给出读全文的路径')
 
   // 3b clip 模式边界：恰好 6000 不截断；6001 截断
-  const clipRecall = toolByName(buildTools((definition) => definition, { dataDir, skillBodyMode: 'clip' }), 'exp_recall')
+  const clipRecall = toolByName(buildTools((definition) => definition, { dataDir, skillBodyMode: 'clip' }), 'engram_recall')
   writeSkillFile(dataDir, 'r3-clip-exact', exactBody(6000))
   const clipExactSkill = noThrow('读 6000 字正文', () => readSkillBySlug(dataDir, 'r3-clip-exact'))
   assert.equal(clipExactSkill.body.length, 6000)
@@ -397,7 +397,7 @@ await check('3 正文截断阈值边界（30000/30001、6000/6001）与改正文
   const bodyV1 = bodyWithAnchors('第一版正文')
   const bodyV2 = bodyWithAnchors('第二版正文（改过）')
   writeSkillFile(digestDir, 'r3-digest', bodyV1)
-  const digestRecall = toolByName(buildTools((definition) => definition, { dataDir: digestDir }), 'exp_recall')
+  const digestRecall = toolByName(buildTools((definition) => definition, { dataDir: digestDir }), 'engram_recall')
   const session = fakeSession(10)
   const exec = hostExec('r3-digest-s', session)
   const giveV1 = noThrow('第一版首给', () => digestRecall.execute({ skill: 'r3-digest' }, exec))
@@ -466,7 +466,7 @@ await check('4 .exp 库 JSON 损坏：manifest 坏必须自愈重建、usage 坏
   assert.ok(rebuilt !== null, '分片健康时坏 manifest 必须自愈重建，不能当空库')
   const store = noThrow('坏 manifest 后整库读', () => readStore(dataDir))
   assert.equal(store.experiences.length, 5, '自愈后记录数必须完整')
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const exec = hostExec('r3-corrupt-s', hostSession(10, [10]))
   const hit = noThrow('坏 manifest 下普通召回', () => recall.execute({ intent: 'R3 损坏注入种子 0' }, exec))
   assert.equal(hit.error, undefined, '坏 manifest 自愈后普通召回不得报错')
@@ -478,13 +478,13 @@ await check('4 .exp 库 JSON 损坏：manifest 坏必须自愈重建、usage 坏
   // 4b usage.jsonl 半行/垃圾行 + 轮转文件：读回跳过坏行、后续记账照常
   const usageDir = newDataDir()
   const madeUsage = createSkill(usageDir, draftSkill({ slug: 'r3-usage' }))
-  const usageRecall = toolByName(buildTools((definition) => definition, { dataDir: usageDir }), 'exp_recall')
+  const usageRecall = toolByName(buildTools((definition) => definition, { dataDir: usageDir }), 'engram_recall')
   usageRecall.execute({ skill: madeUsage.slug }, hostExec('r3-usage-s', hostSession(10, [10])))
   const usageFile = path.join(usageDir, 'usage.jsonl')
   assert.equal(readUsage(usageDir, 20).length, 1, '正常记账 1 行')
   // 模拟写到一半被杀：半行 + 纯垃圾行
-  fs.appendFileSync(usageFile, '{"at":"2026-11-16T00:00:00.000Z","tool":"exp_recall","mo\n\u0000\u0001 完全不是 JSON\n{ broken\n', 'utf8')
-  fs.writeFileSync(`${usageFile}.1`, `${JSON.stringify({ at: new Date(Date.now() - 60000).toISOString(), tool: 'exp_recall', mode: 'skill', rotated: true })}\n`, 'utf8')
+  fs.appendFileSync(usageFile, '{"at":"2026-11-16T00:00:00.000Z","tool":"engram_recall","mo\n\u0000\u0001 完全不是 JSON\n{ broken\n', 'utf8')
+  fs.writeFileSync(`${usageFile}.1`, `${JSON.stringify({ at: new Date(Date.now() - 60000).toISOString(), tool: 'engram_recall', mode: 'skill', rotated: true })}\n`, 'utf8')
   const usageRows = noThrow('读含坏行的 usage', () => readUsage(usageDir, 50))
   assert.equal(usageRows.length, 2, `坏行必须跳过、轮转行必须保留（实际 ${usageRows.length} 行）`)
   assert.ok(usageRows.every((row) => row !== null && typeof row === 'object'), '读回的行必须是对象')
@@ -694,7 +694,7 @@ await check('7 同一 sessionId 并发写：A 停在 next() 时命中第二技�
   const dataDir = newDataDir()
   const skillOne = createSkill(dataDir, draftSkill({ slug: 'r3-par-one', body: bodyWithAnchors('并发正文一') }))
   const skillTwo = createSkill(dataDir, draftSkill({ slug: 'r3-par-two', body: bodyWithAnchors('并发正文二') }))
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = fakeSession(20)
   const exec = hostExec('r3-par-s', session)
   const hook = createSkillCatalogHook({ config: { skillCatalog: true }, dataDirOf: () => dataDir })
@@ -761,7 +761,7 @@ await check('7 同一 sessionId 并发写：A 停在 next() 时命中第二技�
   resetSkillSessions()
   const pairDir = newDataDir()
   const pairSkill = createSkill(pairDir, draftSkill({ slug: 'r3-par-pair', body: bodyWithAnchors('并发同一技能') }))
-  const pairRecall = toolByName(buildTools((definition) => definition, { dataDir: pairDir }), 'exp_recall')
+  const pairRecall = toolByName(buildTools((definition) => definition, { dataDir: pairDir }), 'engram_recall')
   const pairSession = hostSession(20, [20])
   const pairExec = hostExec('r3-par-pair-s', pairSession)
   const [pairA, pairB] = noThrow('并发两次命中同一技能', () => [

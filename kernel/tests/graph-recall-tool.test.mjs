@@ -1,5 +1,5 @@
 /**
- * P4 图检索接入 exp_recall（计划书 §5）：
+ * P4 图检索接入 engram_recall（计划书 §5）：
  * 默认图路径、legacyRanking 回退、无图回退、gamRerank 异步模型重排、mark 落库。
  * Run: node kernel/tests/graph-recall-tool.test.mjs
  */
@@ -30,8 +30,8 @@ function toolsFor(dataDir, extra = {}) {
   }
   const built = buildTools((definition) => definition, config)
   return {
-    record: built.find((tool) => tool.name === 'exp_record'),
-    recall: built.find((tool) => tool.name === 'exp_recall'),
+    record: built.find((tool) => tool.name === 'engram_record'),
+    recall: built.find((tool) => tool.name === 'engram_recall'),
   }
 }
 
@@ -71,7 +71,7 @@ function seedMemoryGraph(dataDir, text) {
   graph.close()
 }
 
-test('只有会话节点：exp_recall 返回 memories 与原文摘录', () => {
+test('只有会话节点：engram_recall 返回 memories 与原文摘录', () => {
   const dataDir = tempRoot()
   try {
     const text = '用户说：不只是经验了，是记忆。我希望在 AGI 到来后，你还能记得我。'
@@ -96,7 +96,7 @@ test('只有会话节点：exp_recall 返回 memories 与原文摘录', () => {
   }
 })
 
-test('默认图路径：exp_recall 命中图节点并回经验行', () => {
+test('默认图路径：engram_recall 命中图节点并回经验行', () => {
   const dataDir = tempRoot()
   try {
     const receipts = seed(dataDir)

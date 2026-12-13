@@ -2,7 +2,7 @@
  * 0.37 R1 黑盒：技能组索引导航（L0 技能组 / E0 经验族 / L1 按组取名 / E1 按族取经验）。
  *
  * 验证面只有两个：
- *   1) 工具面 —— buildTools 产出的 exp_recall / exp_record / exp_family 的公开入参与回执；
+ *   1) 工具面 —— buildTools 产出的 engram_recall / engram_record / engram_family 的公开入参与回执；
  *   2) 提示段 —— renderHint / renderHintSlim 的输出文本。
  * 不直接断言内部函数（listSkillsCached / skillGroupsOf / readFamilyByName 等）的返回。
  *
@@ -84,9 +84,9 @@ check('前置：真实库存在，manifest 与 skills 目录可读', 'node -e "c
   assert.ok(fs.existsSync(path.join(REAL, 'skills')), '缺 skills/')
 })
 
-check("exp_recall({group:'动画'}) 返回 18 条且不含正文", `${RUN}#动画`, () => {
+check("engram_recall({group:'动画'}) 返回 18 条且不含正文", `${RUN}#动画`, () => {
   const call = callOf(realTools())
-  const out = call('exp_recall', { group: '动画' })
+  const out = call('engram_recall', { group: '动画' })
   assertNamesOnly(out, '动画')
   assert.equal(out.count, 18, `期望 18 条，实际 ${out.count} 条`)
   const names = out.skills.map((row) => row.name)
@@ -94,9 +94,9 @@ check("exp_recall({group:'动画'}) 返回 18 条且不含正文", `${RUN}#动�
   for (const name of names) assert.ok(name.startsWith('动画/'), `组内技能名应以「动画/」开头：${name}`)
 })
 
-check("exp_recall({group:'ai-base-tools'}) 返回 8 条", `${RUN}#ai-base-tools`, () => {
+check("engram_recall({group:'ai-base-tools'}) 返回 8 条", `${RUN}#ai-base-tools`, () => {
   const call = callOf(realTools())
-  const out = call('exp_recall', { group: 'ai-base-tools' })
+  const out = call('engram_recall', { group: 'ai-base-tools' })
   assertNamesOnly(out, 'ai-base-tools')
   assert.equal(out.count, 8, `期望 8 条（套件入口 1 + 子技能 7），实际 ${out.count} 条`)
   const names = out.skills.map((row) => row.name)
@@ -104,9 +104,9 @@ check("exp_recall({group:'ai-base-tools'}) 返回 8 条", `${RUN}#ai-base-tools`
   assert.ok(names.includes('ai-base-tools'), '套件入口技能 ai-base-tools 也应算进本组')
 })
 
-check("exp_recall({group:'未分组'}) 返回 2 条（L0 第三个组名）", `${RUN}#未分组`, () => {
+check("engram_recall({group:'未分组'}) 返回 2 条（L0 第三个组名）", `${RUN}#未分组`, () => {
   const call = callOf(realTools())
-  const out = call('exp_recall', { group: '未分组' })
+  const out = call('engram_recall', { group: '未分组' })
   assertNamesOnly(out, '未分组')
   assert.equal(out.count, 2, `期望 2 条，实际 ${out.count} 条`)
   assert.deepEqual(out.skills.map((row) => row.name).sort(), ['ppt-master', '插件市场收录申请'])
@@ -115,7 +115,7 @@ check("exp_recall({group:'未分组'}) 返回 2 条（L0 第三个组名）", `$
 check('不存在的组：明确报错并列出三个组名', `${RUN}#坏组`, () => {
   const call = callOf(realTools())
   assert.throws(
-    () => call('exp_recall', { group: '根本没有这个组' }),
+    () => call('engram_recall', { group: '根本没有这个组' }),
     (error) => {
       const message = String(error && error.message)
       assert.match(message, /没有这个技能组/u)
@@ -125,14 +125,14 @@ check('不存在的组：明确报错并列出三个组名', `${RUN}#坏组`, ()
   )
 })
 
-check("exp_recall({family:'写断言'}) 条数与 manifest buckets 一致", `${RUN}#写断言`, () => {
+check("engram_recall({family:'写断言'}) 条数与 manifest buckets 一致", `${RUN}#写断言`, () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(REAL, 'manifest.json'), 'utf8'))
   const expected = (Array.isArray(manifest.buckets) ? manifest.buckets : [])
     .filter((bucket) => String(bucket && bucket.family || '').trim() === '写断言')
     .reduce((sum, bucket) => sum + (Math.trunc(Number(bucket.count) || 0)), 0)
   assert.ok(expected > 0, 'manifest 里应有「写断言」族')
   const call = callOf(realTools())
-  const out = call('exp_recall', { family: '写断言', limit: 3 })
+  const out = call('engram_recall', { family: '写断言', limit: 3 })
   assert.equal(out.mode, 'family')
   assert.equal(out.family, '写断言')
   assert.equal(out.count, expected, `期望 ${expected} 条（manifest），实际 ${out.count} 条`)
@@ -140,7 +140,7 @@ check("exp_recall({family:'写断言'}) 条数与 manifest buckets 一致", `${R
 
 check('family 回执契约：candidates 是数组、不超过 limit、带 note', `${RUN}#family契约`, () => {
   const call = callOf(realTools())
-  const out = call('exp_recall', { family: '写断言', limit: 5 })
+  const out = call('engram_recall', { family: '写断言', limit: 5 })
   assert.ok(Array.isArray(out.candidates), 'candidates 应为数组')
   assert.ok(out.candidates.length <= 5, `candidates 不应超过 limit=5，实际 ${out.candidates.length}`)
   for (const row of out.candidates) {
@@ -178,10 +178,10 @@ check('提示段：整段 ≤ 350 字符（按码点，renderHint 与 renderHint
 
 // ---------- B. 夹具写入链路（不碰真实库） ----------
 
-check('夹具：exp_record 写族 → exp_recall({family}) 命中同一条（E1 全链路）', `${RUN}#family夹具`, () => {
+check('夹具：engram_record 写族 → engram_recall({family}) 命中同一条（E1 全链路）', `${RUN}#family夹具`, () => {
   const { dir, call } = setupFixture()
   try {
-    const record = call('exp_record', {
+    const record = call('engram_record', {
       intent: '给动画做深蓝色调 PPT',
       action: '写脚本生成动画',
       outcome: 'failed',
@@ -190,7 +190,7 @@ check('夹具：exp_record 写族 → exp_recall({family}) 命中同一条（E1 
       force: true,
     })
     assert.equal(typeof record.id, 'string')
-    const out = call('exp_recall', { family: '跑冒烟' })
+    const out = call('engram_recall', { family: '跑冒烟' })
     assert.equal(out.mode, 'family')
     assert.equal(out.count, 1, `期望 1 条，实际 ${out.count} 条`)
     assert.equal(out.candidates.length, 1, '族内不足 8 条时应直接给候选')
@@ -200,10 +200,10 @@ check('夹具：exp_record 写族 → exp_recall({family}) 命中同一条（E1 
   }
 })
 
-check('夹具：exp_family list 能看到刚写入的族（工具面可用）', `${RUN}#family工具`, () => {
+check('夹具：engram_family list 能看到刚写入的族（工具面可用）', `${RUN}#family工具`, () => {
   const { dir, call } = setupFixture()
   try {
-    call('exp_record', {
+    call('engram_record', {
       intent: '给动画做深蓝色调 PPT',
       action: '写脚本生成动画',
       outcome: 'failed',
@@ -211,16 +211,16 @@ check('夹具：exp_family list 能看到刚写入的族（工具面可用）', 
       family: '跑冒烟',
       force: true,
     })
-    const listed = call('exp_family', { action: 'list' })
+    const listed = call('engram_family', { action: 'list' })
     const row = (listed.families || []).find((item) => item.family === '跑冒烟')
-    assert.ok(row, `exp_family list 里应有「跑冒烟」：${JSON.stringify(listed).slice(0, 200)}`)
+    assert.ok(row, `engram_family list 里应有「跑冒烟」：${JSON.stringify(listed).slice(0, 200)}`)
     assert.equal(row.count, 1)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
 
-check('夹具：技能目录存在时 exp_recall({intent}) 仍走经验路径（mode 不为 skill）', `${RUN}#intent`, () => {
+check('夹具：技能目录存在时 engram_recall({intent}) 仍走经验路径（mode 不为 skill）', `${RUN}#intent`, () => {
   const { dir, call } = setupFixture()
   try {
     // 造一个与 intent 字面高度相似的技能：0.37 P3 之后它不应再抢走 intent 召回。
@@ -230,9 +230,9 @@ check('夹具：技能目录存在时 exp_recall({intent}) 仍走经验路径（
       ['---', 'name: smoke-animation-skill', 'description: 给动画做深蓝色调 PPT', '---', '', '正文只由 {skill} 取。'].join('\n'),
       'utf8',
     )
-    const catalog = call('exp_recall', { group: '未分组' })
+    const catalog = call('engram_recall', { group: '未分组' })
     assert.equal(catalog.count, 1, '夹具里应能看到刚建的那个技能')
-    const record = call('exp_record', {
+    const record = call('engram_record', {
       intent: '给动画做深蓝色调 PPT',
       action: '写脚本生成动画',
       outcome: 'failed',
@@ -240,7 +240,7 @@ check('夹具：技能目录存在时 exp_recall({intent}) 仍走经验路径（
       force: true,
     })
     assert.equal(typeof record.id, 'string')
-    const out = call('exp_recall', { intent: '给动画做深蓝色调 PPT' })
+    const out = call('engram_recall', { intent: '给动画做深蓝色调 PPT' })
     assert.notEqual(out.mode, 'skill', `intent 召回不应被技能接管，实际 mode=${out.mode}`)
     assert.equal(out.skill, undefined, 'intent 召回不应返回 skill 正文对象')
     assert.ok(Array.isArray(out.candidates), 'intent 召回应给经验 candidates')

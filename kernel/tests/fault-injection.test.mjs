@@ -327,7 +327,7 @@ function scenarioOversized() {
   const store = readStore(dir)
   const hugeNote = '超大备注'.repeat(25 * 1024) // 100KB
   const hugeAction = '超大做法'.repeat(25 * 1024) // 100KB
-  // exp_record 语义会截断 note/action 到 2000 字（另一条产品约束）；这里直接构造超大行，测存储层。
+  // engram_record 语义会截断 note/action 到 2000 字（另一条产品约束）；这里直接构造超大行，测存储层。
   store.experiences.push({
     id: 'ex_huge_1',
     taskId: 'ex_huge_1',

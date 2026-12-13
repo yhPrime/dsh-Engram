@@ -270,7 +270,7 @@ test('R9-A3 [缺陷] 局部写「先删旧族文件、后写数据」：数据�
     const oldFile = path.join(dir, familyRelPath('ty_dev', 'old'))
     const newFile = path.join(dir, familyRelPath('ty_dev', 'new'))
     // 故障注入：本次要新建的族文件路径被目录占住（rename 阶段 copyFileSync/rename 必失败）。
-    // 这条路径就是 exp_record「显式 family 重归档」走的局部写：旧族文件会先被当成 stale 删掉。
+    // 这条路径就是 engram_record「显式 family 重归档」走的局部写：旧族文件会先被当成 stale 删掉。
     fs.mkdirSync(newFile, { recursive: true })
     let writeError = null
     try {

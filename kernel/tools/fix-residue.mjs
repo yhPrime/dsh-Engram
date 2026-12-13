@@ -8,11 +8,11 @@
  *  - 单文件布局：`<dataDir>/exp-lib.json.bak-<时间戳>`（旧行为）；
  *  - 分片布局（0.14.0+）：`<dataDir>/.locks/fix-residue-<时间戳>.bak/`（manifest + buckets，不复制冷档）。
  * 写盘统一走 `writeStore`（分片布局由存储层决定落哪些文件），**不自己拼 exp-lib.json 路径**。
- * 注意：未迁移的老库在 `--write` 时会顺带迁移到分片布局（与 exp_record 同一条写路径）；
+ * 注意：未迁移的老库在 `--write` 时会顺带迁移到分片布局（与 engram_record 同一条写路径）；
  * 备份仍是迁移前的 exp-lib.json.bak，回滚用得上。
  *
  * 只做两件事：剥 `</note>` 这类标签、在 `<parameter …>` 处截断；**不改** outcome / G / 类型 /
- * hits，也不删条目。清洗规则与 exp_record 写入时用的是同一个 `sanitizeField`，不会引入第二套口径。
+ * hits，也不删条目。清洗规则与 engram_record 写入时用的是同一个 `sanitizeField`，不会引入第二套口径。
  */
 import fs from 'node:fs'
 import path from 'node:path'

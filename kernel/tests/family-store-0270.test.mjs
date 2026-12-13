@@ -58,12 +58,12 @@ test('分族布局：分类=文件夹、族=文件、经验=行，读写形状�
   }
 })
 
-test('分族布局：exp_record 局部写只重写被触及类型的族文件', () => {
+test('分族布局：engram_record 局部写只重写被触及类型的族文件', () => {
   const dir = tempDir('engram-0270-family-inc-')
   try {
     writeStore(dir, seedStore(), { layout: FAMILY_LAYOUT })
     const tools = createTools({ dataDir: dir, sessionsRoot: path.join(dir, 'sessions') }, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const pushFile = path.join(dir, familyRelPath('ty_dev', '推送'))
     const beforePush = fs.statSync(pushFile).mtimeMs
     record.execute({ intent: '写一条新的校验经验', action: 'npm run test', context: ['DSH插件', '校验'], typeName: '开发' }, { agent: { id: 's1' } })
@@ -74,13 +74,13 @@ test('分族布局：exp_record 局部写只重写被触及类型的族文件', 
   }
 })
 
-test('分族布局：exp_record 写入自动落族，并能召回', () => {
+test('分族布局：engram_record 写入自动落族，并能召回', () => {
   const dir = tempDir('engram-0270-family-record-')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: FAMILY_LAYOUT })
     const tools = createTools({ dataDir: dir, sessionsRoot: path.join(dir, 'sessions') }, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
-    const recall = tools.find((tool) => tool.name === 'exp_recall')
+    const record = tools.find((tool) => tool.name === 'engram_record')
+    const recall = tools.find((tool) => tool.name === 'engram_recall')
     const out = record.execute({ intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发' }, { agent: { id: 's1' } })
     const store = readStore(dir)
     const row = store.experiences.find((item) => item.id === out.id)

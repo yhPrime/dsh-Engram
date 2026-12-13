@@ -10,7 +10,7 @@
  *      `_type.json`/`_index.json` 与 manifest 对账；再跑一次迁移不重写族文件（幂等）；
  *   ③ 迁移前/后 readStore 按 id 深比较：除新增 family 外 0 差异；族键 = family 优先、
  *      否则第一个动作标签，仍为空的行不写 family 字段、落「未分族」；
- *   ④ 迁移后库上跑 20 条真实意图的 exp_recall({all:true})：不崩、候选证据 id 都在库里、
+ *   ④ 迁移后库上跑 20 条真实意图的 engram_recall({all:true})：不崩、候选证据 id 都在库里、
  *      召回后仍 374 条且 manifest 与磁盘一致；
  *   ⑤ 迁移后 manifest 丢失：从 library/ 重建，374 条 0 丢行、布局仍 family；
  *   ⑥ 全程真实库只读：manifest/桶/tag-registry/usage 的 sha256 前后一致，真实库里不出现 library/。
@@ -369,7 +369,7 @@ test('③ 迁移前/后 readStore 按 id 深比较：除 family 外 0 差异，�
   console.log(`[realuse] ③ 374 条逐字段深比较通过；带族键 ${withFamily} 条、未分族 ${374 - withFamily} 条`)
 })
 
-test('④ 迁移后 20 条真实意图 exp_recall({all:true}) 不崩，候选自洽、库不丢行、manifest 与磁盘一致', () => {
+test('④ 迁移后 20 条真实意图 engram_recall({all:true}) 不崩，候选自洽、库不丢行、manifest 与磁盘一致', () => {
   const dir = copyRealLibrary('recall')
   const migrated = runMigrate(dir)
   assertMigrateOk(migrated, '迁移')
@@ -384,8 +384,8 @@ test('④ 迁移后 20 条真实意图 exp_recall({all:true}) 不崩，候选自
       .filter((row) => row.verdict !== 'skipped')
       .map((row) => String(row.id)),
   )
-  const recall = makeToolsFor(dir).find((tool) => tool.name === 'exp_recall')
-  assert.ok(recall, '工具面里没有 exp_recall')
+  const recall = makeToolsFor(dir).find((tool) => tool.name === 'engram_recall')
+  assert.ok(recall, '工具面里没有 engram_recall')
 
   const usageBefore = readUsage(dir, 5000).length
   const runs = []
@@ -395,7 +395,7 @@ test('④ 迁移后 20 条真实意图 exp_recall({all:true}) 不崩，候选自
     try {
       out = recall.execute({ intent: item.intent, limit: LIMIT, all: true }, EXEC)
     } catch (error) {
-      assert.fail(`exp_recall 崩溃（意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
+      assert.fail(`engram_recall 崩溃（意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
     }
     assert.ok(out !== null && typeof out === 'object', `召回没有返回对象：${item.id}`)
     assert.ok(Array.isArray(out.candidates), `召回 candidates 不是数组：${item.id}`)
@@ -420,7 +420,7 @@ test('④ 迁移后 20 条真实意图 exp_recall({all:true}) 不崩，候选自
   const usageAfter = readUsage(dir, 5000)
   assert.equal(usageAfter.length - usageBefore, 20, `20 次召回应追加 20 行 usage，实际 ${usageAfter.length - usageBefore}`)
   for (const row of usageAfter.slice(usageBefore)) {
-    assert.equal(row.tool, 'exp_recall', `usage 行不是 exp_recall：${JSON.stringify(row).slice(0, 200)}`)
+    assert.equal(row.tool, 'engram_recall', `usage 行不是 engram_recall：${JSON.stringify(row).slice(0, 200)}`)
   }
 
   const storeAfter = readStore(dir)

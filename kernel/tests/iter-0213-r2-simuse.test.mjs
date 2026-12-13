@@ -2,7 +2,7 @@
  * 迭代 0.21.3 · 第 2 轮 · 模拟真实使用（多轮剧本）
  *
  * 本轮验的是「主分类口径」在**连续多个真实回合**里的表现（计划书 v1.2 §0.1 D1~D4 / §14 九项 / §21.1 / §22）：
- *   ① 一个完整回合：自动记录（origin=auto）写一条 → 下一轮换个说法 exp_recall 仍能查到它、类型不是未分类；
+ *   ① 一个完整回合：自动记录（origin=auto）写一条 → 下一轮换个说法 engram_recall 仍能查到它、类型不是未分类；
  *   ② 用户说「这条分类错了」→ 模型带正确 typeName 覆盖同一条 → updated、类型改对、hits 累加、不留旧条；
  *   ③ 连续 10 轮自动/手动混合写入 → 统计未分类占比与「回执提示覆盖率」（数字见输出）；
  *   ④ 设置页把 autoAssign 关掉（同一工具实例，不重启）→ 自动记录全落未分类；手动行为不变；改回 true 恢复；
@@ -66,7 +66,7 @@ function agentOf(config = {}) {
     if (tool === undefined) throw new Error(`没有这个工具：${name}`)
     return tool.execute(args)
   }
-  return { dir, tools, call, record: (args) => call('exp_record', args), recall: (args) => call('exp_recall', args) }
+  return { dir, tools, call, record: (args) => call('engram_record', args), recall: (args) => call('engram_recall', args) }
 }
 
 /**
@@ -88,7 +88,7 @@ function settingsAgent({ dataDir, env, rawConfig = {} }) {
     if (tool === undefined) throw new Error(`没有这个工具：${name}`)
     return tool.execute(args)
   }
-  return { dir: dataDir, config, tools, call, record: (args) => call('exp_record', args), recall: (args) => call('exp_recall', args) }
+  return { dir: dataDir, config, tools, call, record: (args) => call('engram_record', args), recall: (args) => call('engram_recall', args) }
 }
 
 /** 与 auto-record.js 的 turn-stopping 同路径：buildAutoRecord 造 origin='auto' 入参。 */
@@ -320,9 +320,9 @@ await check('⑥ 影子开跑 5 次召回：usage 5 行 shadow，overlapAt5 与�
   for (let index = 0; index < 5; index += 1) {
     agent.recall({ intent: `提交并校验 PPT 课件的第 ${index + 1} 页`, tagShadow: true })
   }
-  const recallRows = () => readUsage(agent.dir, 100).filter((row) => row.tool === 'exp_recall')
+  const recallRows = () => readUsage(agent.dir, 100).filter((row) => row.tool === 'engram_recall')
   const rows = recallRows()
-  assert.equal(rows.length, 5, `应有 5 行 exp_recall usage，实际 ${rows.length}`)
+  assert.equal(rows.length, 5, `应有 5 行 engram_recall usage，实际 ${rows.length}`)
   rows.forEach((row, index) => {
     assert.ok(row.shadow !== undefined, `第 ${index + 1} 行 usage 缺 shadow：${JSON.stringify(row).slice(0, 160)}`)
     assert.equal('tagShadow' in row, false, '落盘字段叫 shadow，不叫 tagShadow')
@@ -353,7 +353,7 @@ await check('⑦ 提示段带主分类引导（下一轮模型真正看到的那
   const hint = renderHint({ dataDir: agent.dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(hint.includes('主分类'), `提示段缺主分类引导：${hint}`)
   assert.ok(hint.includes('分不出才留空'), `提示段缺 D1 定稿措辞：${hint}`)
-  assert.ok(hint.includes('exp_record'), '提示段应说明 exp_record 顺手给主分类')
+  assert.ok(hint.includes('engram_record'), '提示段应说明 engram_record 顺手给主分类')
   assert.ok(hint.length <= 160, `瘦身档（无 pending）实际 ${hint.length} 字符：${hint}`)
 
   // 自动记录会留下 pending（默认 pending 路径），下一轮提示段多一行但引导句不能被挤掉。

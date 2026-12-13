@@ -2,7 +2,7 @@
  * 0.24.0「自动记录自带分类与标签」第 2 轮 · 黑盒测试
  *
  * 纪律：只看公开契约，不碰内部纯函数。
- *  - 写入只经 createTools(config, defineTool) 拿到的 exp_record.execute；
+ *  - 写入只经 createTools(config, defineTool) 拿到的 engram_record.execute；
  *  - 回合钩子只经 0.24.0 变更本身暴露的钩子面 createAutoRecorder({config, record}) 驱动；
  *  - 落库只经 store.js 的 readStore / visibleExperiences 观察；
  *  - 断言口径是「用户/模型能看到什么」：控制台可见行（readStore → visibleExperiences）
@@ -44,7 +44,7 @@ import { ensureDefaultTypes, readStore, visibleExperiences } from '../store.js'
 const OBJECT_TAGS = ['代码', 'PPT', 'Word', 'Excel', 'WPS', '课件', '任务卡', '版式', '插页', 'DSH插件', '网页应用', 'Agent', '脚本', '智能体平台', 'DSH']
 const ACTION_TAGS = ['提交', '推送', '校验', '验收', '恢复', '分类', '沉淀', '注册', '技能沉淀']
 
-/** exp_record 回执公开字段（0.21.3 起冻结的契约；出现白名单外的键说明契约漂移）。 */
+/** engram_record 回执公开字段（0.21.3 起冻结的契约；出现白名单外的键说明契约漂移）。 */
 const RECEIPT_FIELDS = new Set([
   'action', 'id', 'verdict', 'hits', 'outcome', 'G', 'typeName', 'dimensions', 'typeCreated',
   'typeMergedInto', 'typeWarning', 'typeRecoveredFromNote', 'noteSanitized', 'routedCluster',
@@ -69,7 +69,7 @@ function assistantTurn(turn) {
 
 /**
  * 一个隔离的经验库：临时数据目录 + 临时会话目录 + 临时工作区。
- * defineTool 包装只做一件事——把 exp_record 的回执抄一份出来（模拟宿主看到的那份），
+ * defineTool 包装只做一件事——把 engram_record 的回执抄一份出来（模拟宿主看到的那份），
  * 不改变任何入参/行为。
  */
 function makeHarness(options = {}) {
@@ -89,7 +89,7 @@ function makeHarness(options = {}) {
       execute: (args, exec) => {
         const output = original(args, exec)
         const keep = (value) => {
-          if (definition.name === 'exp_record') receipts.push({ args, receipt: value })
+          if (definition.name === 'engram_record') receipts.push({ args, receipt: value })
           return value
         }
         return output !== null && typeof output === 'object' && typeof output.then === 'function'
@@ -98,10 +98,10 @@ function makeHarness(options = {}) {
       },
     }
   })
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  const typeTool = tools.find((tool) => tool.name === 'exp_type')
-  assert.ok(record, 'exp_record 未注册')
-  assert.ok(typeTool, 'exp_type 未注册')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  const typeTool = tools.find((tool) => tool.name === 'engram_type')
+  assert.ok(record, 'engram_record 未注册')
+  assert.ok(typeTool, 'engram_type 未注册')
 
   const writeSession = (sessionId, events) => {
     const dir = path.join(sessionsRoot, `session-${sessionId}`)
@@ -182,7 +182,7 @@ test('a) 开发回合端到端：改文件 + git commit + git push 落「开发�
 
     assert.equal(row.origin, 'auto', '自动记录要能和模型手记区分（origin=auto）')
     assert.equal(row.sessionId, 'sess-dev', '记录要挂在发起回合的会话上，控制台才看得到')
-    // 注：turn 只由宿主 ``exp_record tool/call`` 绑定；钩子自己发起的写入没有这条事件，
+    // 注：turn 只由宿主 ``engram_record tool/call`` 绑定；钩子自己发起的写入没有这条事件，
     // 所以自动记录行的 turn 是否落盘不在本轮契约内，这里不对它断言。
     assert.notEqual(row.typeName, '未分类', `开发回合不该落「未分类」，实际 ${row.typeName}`)
     assert.equal(row.typeName, '开发', '对象面是 DSH插件/代码，应落「开发」')
@@ -191,9 +191,9 @@ test('a) 开发回合端到端：改文件 + git commit + git push 落「开发�
     assert.ok(tagsOf(row).includes('提交') || tagsOf(row).includes('推送'), 'git commit/push 至少要转成一个动作标签')
 
     // 回执：自动记录不该出现「补一次 typeName」这种给模型看的提示（模型看不到这条回执）。
-    assert.equal(h.receipts.length, 1, '钩子应只发起一次 exp_record')
+    assert.equal(h.receipts.length, 1, '钩子应只发起一次 engram_record')
     const { args, receipt } = h.receipts[0]
-    assert.equal(args.origin, 'auto', '钩子传给 exp_record 的 origin 必须是 auto')
+    assert.equal(args.origin, 'auto', '钩子传给 engram_record 的 origin 必须是 auto')
     assert.equal(args.intent, '把自动记录的分类和标签补上', '自动记录的 intent 应是本回合真实用户消息')
     assert.equal(receipt.typeWarning, undefined, `自动记录的回执不该有误导性 typeWarning，实际「${receipt.typeWarning}」`)
     assert.equal(receipt.tagWarning, undefined, '对象面+动作面都齐了，不该再提示补标签')
@@ -488,7 +488,7 @@ test('f) 回执契约：render 出来是合法 JSON、字段不越界，自动�
       assert.deepEqual(JSON.parse(JSON.stringify(receipt)), receipt, `${label}回执必须可 JSON 往返`)
 
       // 2) 走工具声明的渲染器，模型收到的就是这段 JSON 文本。
-      assert.ok(h.record.output && typeof h.record.output.render === 'function', 'exp_record 应声明 output.render')
+      assert.ok(h.record.output && typeof h.record.output.render === 'function', 'engram_record 应声明 output.render')
       const rendered = h.record.output.render({}, receipt)
       assert.equal(rendered.length, 1, `${label}回执只渲染成一段文本`)
       const parsed = JSON.parse(rendered[0].text)

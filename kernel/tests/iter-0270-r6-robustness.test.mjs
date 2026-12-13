@@ -75,7 +75,7 @@ function attempt(fn) {
 
 function recordWith(dir, extra = {}) {
   const tools = createTools({ dataDir: dir, sessionsRoot: path.join(dir, 'sessions') }, (definition) => definition)
-  const tool = tools.find((item) => item.name === 'exp_record')
+  const tool = tools.find((item) => item.name === 'engram_record')
   return tool.execute({ intent: 'R6 新写的推送经验', action: 'git push origin', context: ['DSH插件', '推送'], typeName: '开发', ...extra }, { agent: { id: 'r6' } })
 }
 
@@ -185,7 +185,7 @@ test('A1 族文件被替换成目录：读/写必须拒绝并保持现场，恢�
     assert.ok(fs.statSync(file).isDirectory(), '拒绝后不得把用户现场（目录）删掉/覆盖')
 
     const write = attempt(() => recordWith(dir, { intent: '故意写坏族目录' }))
-    assert.ok(write.error !== null, '族文件是目录时 exp_record 必须拒绝，不能把目录当空族覆盖')
+    assert.ok(write.error !== null, '族文件是目录时 engram_record 必须拒绝，不能把目录当空族覆盖')
     assert.ok(fs.statSync(file).isDirectory(), '写失败后目录现场必须保留')
     assert.equal(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'), manifestBefore, '写失败后 manifest 不得被改写')
 
@@ -221,7 +221,7 @@ test('A2 族文件被替换成指向库外目录的链接：不得读入库外�
     assert.ok(read.error !== null, '族文件是「指向目录的链接」时读必须拒绝，不能把路径当普通文件读')
     assert.match(String(read.error.message), /EISDIR|目录|读取失败/u, `报错应能看出不是普通文件：${read.error.message}`)
     const write = attempt(() => recordWith(dir, { intent: '链接族文件后写经验' }))
-    assert.ok(write.error !== null, '族文件是目录链接时 exp_record 必须拒绝')
+    assert.ok(write.error !== null, '族文件是目录链接时 engram_record 必须拒绝')
     assert.equal(fs.readFileSync(decoy, 'utf8'), decoyText, '不得读取/改写链接目标（库外文件）')
     assert.equal(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'), manifestBefore, '拒绝时 manifest 必须保持原样')
 
@@ -484,7 +484,7 @@ test('F1 library 根被替换成文件（manifest 在）：读/写必须拒绝�
     assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '拒绝读取时不得改写 manifest')
 
     const write = attempt(() => recordWith(dir, { intent: 'library 是文件时写经验' }))
-    assert.ok(write.error !== null, 'library/ 是普通文件时 exp_record 必须拒绝，不得当成空库重建')
+    assert.ok(write.error !== null, 'library/ 是普通文件时 engram_record 必须拒绝，不得当成空库重建')
     assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '写失败后 manifest 必须保持原样')
     assert.equal(fs.statSync(lib).isFile(), true, '写失败后不得把用户放的文件删掉/替换成目录')
 
@@ -611,11 +611,11 @@ test('H1 锁路径被替换成普通文件：新鲜时快速锁忙（不执行�
     assert.equal(ran, true, '回收锁文件后临界区必须执行')
     assert.equal(fs.existsSync(lock), false, '回收后锁路径（普通文件）必须被清掉')
 
-    // 走真实写路径（exp_record）：陈旧锁文件不得阻塞写入，也不得留下 .lock/.tmp。
+    // 走真实写路径（engram_record）：陈旧锁文件不得阻塞写入，也不得留下 .lock/.tmp。
     fs.writeFileSync(lock, 'x', 'utf8')
     fs.utimesSync(lock, ancient, ancient)
     recordWith(dir, { intent: '陈旧锁文件后照常写经验' })
-    assert.equal(fs.existsSync(lock), false, 'exp_record 完成后不得残留锁路径')
+    assert.equal(fs.existsSync(lock), false, 'engram_record 完成后不得残留锁路径')
     assert.equal(readStore(dir).experiences.length, 5, '锁文件回收后写入必须落盘')
     const leftovers = []
     const walk = (rel) => {

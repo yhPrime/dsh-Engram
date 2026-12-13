@@ -1,7 +1,7 @@
 /**
  * 0.25.0 · 第 3 轮 · 模拟真实使用（R3）：15 条真实意图 × 三种 context 形态 × tagRank 三档
  *
- * 本文件只做一件事：站在「真实宿主会怎么调 exp_recall」的角度，把同一批真实意图分别按
+ * 本文件只做一件事：站在「真实宿主会怎么调 engram_recall」的角度，把同一批真实意图分别按
  *   ① 不传 context（自动抽标签）
  *   ② context = []（调用方明确说「没有上下文」）
  *   ③ context = [真实标签]（从该条真实经验自己的 context 里取，最多 3 个）
@@ -115,8 +115,8 @@ function makeToolsFor(dataDir, tagRank) {
 }
 
 function recallOf(tools) {
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
-  assert.ok(recall, '工具面里没有 exp_recall')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
+  assert.ok(recall, '工具面里没有 engram_recall')
   return recall
 }
 
@@ -370,7 +370,7 @@ test('① shadow 在任何 context 形态下都不改召回：15 条意图 × 3 
       assert.equal(shadow.count, off.count, `${VARIANT_LABEL[variant]} 下 shadow/off 候选数不同：${item.intent}`)
       for (const run of [off, shadow]) {
         assert.equal(run.appended.length, 1, `一次召回应只追加 1 行 usage：mode=${run.mode} ${VARIANT_LABEL[variant]} ${item.intent}`)
-        assert.equal(run.appended[0].tool, 'exp_recall')
+        assert.equal(run.appended[0].tool, 'engram_recall')
         assert.equal(run.ids.length, run.count)
       }
       if (off.count > 0) nonEmpty += 1
@@ -385,7 +385,7 @@ test('① shadow 在任何 context 形态下都不改召回：15 条意图 × 3 
   console.log(`[realuse-r3] ① 成功比对 ${pairs}/${expectedPairs} 对 shadow/off 候选 id 序列一致；非空 ${nonEmpty}/${pairs}；技能命中 ${skillHits} 次`)
   if (emptyPairs.length > 0) console.log(`[realuse-r3] ① 空候选（按 contract 清空/本就没有）：${JSON.stringify(emptyPairs)}`)
   if (report.errors.length > 0) console.log(`[realuse-r3] ① 召回崩溃 ${report.errors.length} 次，按意图去重 ${new Set(report.errors.map((item) => item.id)).size} 条：${JSON.stringify(report.errors.map((item) => ({ mode: item.mode, variant: item.variant, id: item.id, message: item.message })))}`)
-  // 真实使用红线：真实意图的 exp_recall 不允许抛异常（崩溃会直接打断宿主会话）。
+  // 真实使用红线：真实意图的 engram_recall 不允许抛异常（崩溃会直接打断宿主会话）。
   assert.deepEqual(report.errors, [], `真实召回崩溃：${JSON.stringify(report.errors)}`)
   assert.equal(crashedPairs.length, 0, `shadow/off 比对中有召回崩溃：${JSON.stringify(crashedPairs)}`)
 })
@@ -624,7 +624,7 @@ test('⑤ shadowReport 在真实 usage 复本上只统计 0–5 的真数字（�
     }
     const fresh = []
     for (const [index, row] of successRows.entries()) {
-      assert.equal(row.tool, 'exp_recall', `第 ${index + 1} 行不是 exp_recall`)
+      assert.equal(row.tool, 'engram_recall', `第 ${index + 1} 行不是 engram_recall`)
       assert.ok(row.shadow && typeof row.shadow === 'object', `第 ${index + 1} 行没有 shadow：${JSON.stringify(row.shadow)}`)
       assert.equal(typeof row.shadow.overlapAt5, 'number', `第 ${index + 1} 行 overlapAt5 不是 number：${JSON.stringify(row.shadow.overlapAt5)}`)
       assert.ok(Number.isFinite(row.shadow.overlapAt5), `第 ${index + 1} 行 overlapAt5 不是有限数`)
@@ -648,12 +648,12 @@ test('⑤ shadowReport 在真实 usage 复本上只统计 0–5 的真数字（�
 
     // 边界注入（只在临时复本里）：6 / -1 / '3' / null 必须被剔除；5 与 0 是合法边界，要计入。
     const injected = [
-      { tool: 'exp_recall', intent: 'inject-overlap-6', shadow: { overlapAt5: 6 } },
-      { tool: 'exp_recall', intent: 'inject-overlap-negative', shadow: { overlapAt5: -1 } },
-      { tool: 'exp_recall', intent: 'inject-overlap-string', shadow: { overlapAt5: '3' } },
-      { tool: 'exp_recall', intent: 'inject-overlap-null', shadow: { overlapAt5: null } },
-      { tool: 'exp_recall', intent: 'inject-overlap-5', shadow: { overlapAt5: 5 } },
-      { tool: 'exp_recall', intent: 'inject-overlap-0', shadow: { overlapAt5: 0 } },
+      { tool: 'engram_recall', intent: 'inject-overlap-6', shadow: { overlapAt5: 6 } },
+      { tool: 'engram_recall', intent: 'inject-overlap-negative', shadow: { overlapAt5: -1 } },
+      { tool: 'engram_recall', intent: 'inject-overlap-string', shadow: { overlapAt5: '3' } },
+      { tool: 'engram_recall', intent: 'inject-overlap-null', shadow: { overlapAt5: null } },
+      { tool: 'engram_recall', intent: 'inject-overlap-5', shadow: { overlapAt5: 5 } },
+      { tool: 'engram_recall', intent: 'inject-overlap-0', shadow: { overlapAt5: 0 } },
     ]
     fs.appendFileSync(
       path.join(dir, 'usage.jsonl'),

@@ -1,5 +1,5 @@
 /**
- * P3.5（task-9）验收：exp_record 定向写 + 压缩触发。
+ * P3.5（task-9）验收：engram_record 定向写 + 压缩触发。
  *
  * 覆盖：
  *  1. 性能：10x（1280 条）单条记录耗时 ≤ 30ms（P50），与 writeTypeShards 同量级；
@@ -233,7 +233,7 @@ check('次判据：fast P50 ≤ writeTypeShards P50 × 3.5，且 ≤150ms 兜底
     writeShardSamples.push(timeIt(() => writeTypeShards(shardCopy, readManifest(shardCopy), { touchedTypeIds: ['ty_0'], rowsByType: { ty_0: shardRows } }))[0])
   }
   const writeShardStats = statsOf(writeShardSamples)
-  // 被测：exp_record 快路径（3 批 × 20 次；每批报 min + P50）。
+  // 被测：engram_record 快路径（3 批 × 20 次；每批报 min + P50）。
   const engine = createEngine({ dataDir: dir, config: { autoBind: false, usageLog: false } })
   engine.record({ intent: '预热任务 给课件插页', action: '预热做法', outcome: 'success', type: '代码 / 插件' })
   const batchMin = []
@@ -256,7 +256,7 @@ check('次判据：fast P50 ≤ writeTypeShards P50 × 3.5，且 ≤150ms 兜底
   const fmt = (value) => `${value.toFixed(1)}ms`
   console.log(`       ${'路径'.padEnd(18)}min       P50`)
   console.log(`       writeTypeShards   ${fmt(writeShardStats.min).padEnd(9)} ${fmt(writeShardStats.p50)}（定向写基线）`)
-  console.log(`       exp_record(fast)  ${fmt(fastStats.min).padEnd(9)} ${fmt(fastStats.p50)}（3 批 P50：[${batchP50.map((value) => value.toFixed(1)).join(', ')}]）`)
+  console.log(`       engram_record(fast)  ${fmt(fastStats.min).padEnd(9)} ${fmt(fastStats.p50)}（3 批 P50：[${batchP50.map((value) => value.toFixed(1)).join(', ')}]）`)
   console.log(`       比值 P50 fast/writeTypeShards = ${(fastStats.p50 / writeShardStats.p50).toFixed(2)}×｜摘要缓存 ${JSON.stringify(abstractStateCacheStats())}`)
   console.log('       测量条件：autoBind:false（不含 session binding）、DSH_HOME 隔离；并发负载下绝对值会漂 2–3×。')
   assert.ok(fastStats.p50 <= writeShardStats.p50 * 3.5, `fast P50 ${fmt(fastStats.p50)} 应 ≤ writeTypeShards P50 ${fmt(writeShardStats.p50)} × 3.5`)
@@ -461,7 +461,7 @@ check('fast/slow 等价 #2：近似替换 → superseded 链逐字段一致', ()
   assert.deepEqual(oldFast.feedback_log, oldSlow.feedback_log)
 })
 
-check('触顶触发压缩：exp_record 写回时压缩只压 touched 类型，守恒且冷档正确', () => {
+check('触顶触发压缩：engram_record 写回时压缩只压 touched 类型，守恒且冷档正确', () => {
   const dir = newDir()
   // 造一个单类型大桶：类型 ty_code 下 40 行 × ~300B，用 1KiB 单桶闸触发
   const types = [{ id: 'ty_code', name: '代码 / 插件', description: '写代码', system: false }, { id: 'ty_ppt', name: 'PPT / 课件', description: '做课件', system: false }]
@@ -521,7 +521,7 @@ check('触顶触发压缩：exp_record 写回时压缩只压 touched 类型，�
   assert.ok(manifest.clusters.length === manifest.types.length)
 })
 
-check('不触顶：exp_record 不产生冷档文件', () => {
+check('不触顶：engram_record 不产生冷档文件', () => {
   const dir = newDir()
   seedSmall(dir)
   const engine = createEngine({ dataDir: dir, config: { autoBind: false, usageLog: false } })

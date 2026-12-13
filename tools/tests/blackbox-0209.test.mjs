@@ -106,11 +106,11 @@ await check('安装包：tgz 解包后入口可加载，注册工具与自动记
   // 0.24.1 起自动记录默认关：这个场景显式打开。
   await entry.apply(ctx, { dataDir, sessionsRoot, autoRecord: true })
   const names = registered.map((tool) => tool.name)
-  assert.ok(names.includes('exp_record'), JSON.stringify(names))
+  assert.ok(names.includes('engram_record'), JSON.stringify(names))
   for (const event of ['agent/turn-stopping', 'tools/result']) {
     assert.ok(Object.prototype.hasOwnProperty.call(handlers, event), `缺钩子 ${event}：${Object.keys(handlers).join(',')}`)
   }
-  const record = registered.find((tool) => tool.name === 'exp_record')
+  const record = registered.find((tool) => tool.name === 'engram_record')
   const out = record.execute({ intent: '黑盒安装包写入', action: '解包后直接调工具', outcome: 'success' })
   assert.equal(out.action, 'added')
 

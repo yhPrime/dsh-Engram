@@ -474,7 +474,7 @@ check('P0 三态：首次全文 → 第二次复用回执（≤400 字、3 锚�
   const before = JSON.parse(fs.readFileSync(metaFile, 'utf8'))
   const session = hostSession(20, [20])
   const exec = hostExec('sess-p0-reuse', session)
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const first = recall.execute({ skill: made.slug }, exec)
   assert.equal(first.mode, 'skill')
   assert.deepEqual(first.give, { state: 'first', reason: 'first' })
@@ -520,7 +520,7 @@ check('P0 三态：bodyHash 变化重给全文；load:true 强制全文', () => 
   const made = createSkill(dataDir, draft({ slug: 'p0-regive', body: p0Body('旧正文细节') }))
   const session = hostSession(20, [20])
   const exec = hostExec('sess-p0-regive', session)
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   recall.execute({ skill: made.slug }, exec)
   session.seq = 22
   session.surface.nodes = [20, 21]
@@ -556,7 +556,7 @@ check('P0 三态：bodyHash 变化重给全文；load:true 强制全文', () => 
 check('P0：skill 不存在返回 no-such-skill，不退回普通召回', () => {
   resetSkillSessions()
   const dataDir = newDataDir()
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const exec = hostExec('sess-p0-missing', hostSession(10, [10]))
   const out = recall.execute({ skill: 'no-such-skill-xyz' }, exec)
   assert.deepEqual(out, { error: 'no-such-skill', tried: 'no-such-skill-xyz' })
@@ -570,7 +570,7 @@ check('P0：skillCatalog=false 两次都全文，usage 无 session/bodyHash/reus
   const dataDir = newDataDir()
   const marker = '总开关关闭仍给全文'
   const made = createSkill(dataDir, draft({ slug: 'p0-off', body: p0Body(marker) }))
-  const recall = toolByName(buildTools((definition) => definition, { dataDir, skillCatalog: false }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir, skillCatalog: false }), 'engram_recall')
   const session = hostSession(20, [20])
   const exec = hostExec('sess-p0-off', session)
   const first = recall.execute({ skill: made.slug }, exec)

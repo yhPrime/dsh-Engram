@@ -2,17 +2,17 @@
  * 0.40 R2 健壮性对抗（标签分级收敛：复验 + 新洞）
  *
  * 覆盖任务书《0.40 第二轮健壮性对抗》五项：
- *  1. facet 非字符串全入口：saveTagOverride / updateTagFacet / exp_type label 传
+ *  1. facet 非字符串全入口：saveTagOverride / updateTagFacet / engram_type label 传
  *     ['topic'] / {a:1} / 1 / true（外加 new String('topic')）→ 明确拒、不写盘、不污染内存词表；
  *  2. 遗留 action override：手写 tag-registry.json 造 facet:'action'（带别名）+ 一条 topic →
  *     加载不炸、facetOf 仍 action、parentOfTag 仍 action、tagTree / GET /tag-tree 不展示；
  *  3. tagTree 对抗：空库 / 无 context / context 非数组 / 只有 action 词 / 只有未登记词 / 1000 行 →
  *     不崩、只出三面、total 对、未登记不冒充；
  *  4. parentOfTag：null/undefined/空串/不可见字符/超长/各面/别名/遗留 action → 不崩、父级正确；
- *  5. 并发：两子进程同时 exp_record + exp_type label(topic) + GET /tag-tree（共享标签 + 各自标签），
+ *  5. 并发：两子进程同时 engram_record + engram_type label(topic) + GET /tag-tree（共享标签 + 各自标签），
  *     不丢行、词表不重复/不半写、/tag-tree 形状不被破坏。
  *
- * 新洞（R2 新增）：冷进程（未跑过任何 exp_* 工具的进程）直接 GET /tag-tree 时，
+ * 新洞（R2 新增）：冷进程（未跑过任何 engram_* 工具的进程）直接 GET /tag-tree 时，
  * 词表覆盖文件还没有被进程级索引加载——视图是否还能看到磁盘上已登记的标签。
  *
  * 约定：
@@ -289,7 +289,7 @@ check('正控：三入口合法面都能登记/改面（topic → quality，dire
   assert.equal(facetOf('正控方向R2'), 'direction', 'saveTagOverride direction 应立刻生效')
   seedRow(dir)
   const call = makeTools(dir)
-  const out = call('exp_type', { action: 'label', id: SEED_ROW_ID, labels: ['正控工具R2'], facet: 'topic' })
+  const out = call('engram_type', { action: 'label', id: SEED_ROW_ID, labels: ['正控工具R2'], facet: 'topic' })
   assert.ok(Array.isArray(out.labels) && out.labels.includes('正控工具R2'), `工具入口 topic 登记失败：${JSON.stringify(out)}`)
   assert.equal(facetOf('正控工具R2'), 'topic', '工具登记的新主题词应立刻生效')
   assert.deepEqual(listTempFiles(dir), [], '成功路径不应残留 .tmp')
@@ -334,14 +334,14 @@ for (const [label, facet] of BAD_FACETS) {
 }
 
 for (const [label, facet] of BAD_FACETS) {
-  check(`exp_type label：facet=${label} → 明确拒、不写盘、不改行标签`, () => {
+  check(`engram_type label：facet=${label} → 明确拒、不写盘、不改行标签`, () => {
     const dir = newDir(`facet-label-${label}`)
     seedRow(dir)
     const call = makeTools(dir)
     const before = snapshotFiles(dir)
     const error = expectThrow(
       `label facet=${label}`,
-      () => call('exp_type', { action: 'label', id: SEED_ROW_ID, labels: ['坏面工具R2'], facet }),
+      () => call('engram_type', { action: 'label', id: SEED_ROW_ID, labels: ['坏面工具R2'], facet }),
       /facet|标签面/i,
       () => {
         clearStoreReadCache(dir)
@@ -359,7 +359,7 @@ for (const [label, facet] of BAD_FACETS) {
   })
 }
 
-check('exp_type label：facet=数组但标签全都已登记 → 仍明确拒（不能因无新词就静默放行）', () => {
+check('engram_type label：facet=数组但标签全都已登记 → 仍明确拒（不能因无新词就静默放行）', () => {
   const dir = newDir('facet-label-known')
   seedRow(dir, SEED_ROW_ID, ['研学课'])
   const call = makeTools(dir)
@@ -367,7 +367,7 @@ check('exp_type label：facet=数组但标签全都已登记 → 仍明确拒（
   // '研学课' 是内建词：unknown 为空，只有 facet 类型检查能挡住坏面。
   expectThrow(
     'label facet=数组 + 已登记标签',
-    () => call('exp_type', { action: 'label', id: SEED_ROW_ID, labels: ['研学课'], facet: ['topic'] }),
+    () => call('engram_type', { action: 'label', id: SEED_ROW_ID, labels: ['研学课'], facet: ['topic'] }),
     /facet|标签面/i,
   )
   assertNoWrite('label 坏面 + 已登记标签', dir, before)
@@ -379,8 +379,8 @@ check('拒收后可恢复：同目录再传合法 facet 仍能正常登记/打�
   const dir = newDir('facet-recovery')
   seedRow(dir)
   const call = makeTools(dir)
-  expectThrow('先拒一次', () => call('exp_type', { action: 'label', id: SEED_ROW_ID, labels: ['恢复主题R2'], facet: 1 }), /facet|标签面/i)
-  const out = call('exp_type', { action: 'label', id: SEED_ROW_ID, labels: ['恢复主题R2'], facet: 'topic' })
+  expectThrow('先拒一次', () => call('engram_type', { action: 'label', id: SEED_ROW_ID, labels: ['恢复主题R2'], facet: 1 }), /facet|标签面/i)
+  const out = call('engram_type', { action: 'label', id: SEED_ROW_ID, labels: ['恢复主题R2'], facet: 'topic' })
   assert.ok(Array.isArray(out.labels) && out.labels.includes('恢复主题R2'), `恢复后应能登记：${JSON.stringify(out)}`)
   assert.equal(facetOf('恢复主题R2'), 'topic', '恢复后的词面应为 topic')
   assert.equal(readTagRegistryRaw(dir).tags.length, 1, '词表应只有 1 条（前一次拒收不留半写）')
@@ -714,7 +714,7 @@ check('parentOfTag：不再返回旧父组（其它动作/交付/沉淀/维护/�
 })
 
 /* ------------------------------------------------------------------ */
-/* 5. 并发：两子进程 label(topic) + exp_record + GET /tag-tree          */
+/* 5. 并发：两子进程 label(topic) + engram_record + GET /tag-tree          */
 /* ------------------------------------------------------------------ */
 
 let CONC_DIR = null
@@ -756,7 +756,7 @@ async function tree() {
 const out = []
 for (let round = 1; round <= rounds; round += 1) {
   const tag = round === 1 ? shared : ('并发' + role + 'R2-' + round)
-  const rec = call('exp_record', {
+  const rec = call('engram_record', {
     intent: '健壮性并发复验：' + role + '角色第' + round + '轮记录经验',
     action: '并发复验 ' + role + ' 角色第 ' + round + ' 轮跑测试',
     outcome: 'success',
@@ -767,7 +767,7 @@ for (let round = 1; round <= rounds; round += 1) {
   if (rec === null || typeof rec !== 'object' || rec.skipped || typeof rec.id !== 'string' || rec.id === '') {
     throw new Error('record failed: ' + JSON.stringify(rec))
   }
-  const labeled = call('exp_type', { action: 'label', id: rec.id, labels: [tag], facet: 'topic' })
+  const labeled = call('engram_type', { action: 'label', id: rec.id, labels: [tag], facet: 'topic' })
   if (labeled === null || typeof labeled !== 'object' || !Array.isArray(labeled.labels) || !labeled.labels.includes(tag)) {
     throw new Error('label failed: ' + JSON.stringify(labeled))
   }
@@ -779,7 +779,7 @@ for (let round = 1; round <= rounds; round += 1) {
 console.log(JSON.stringify({ role, out }))
 `
 
-await checkAsync('并发：两子进程同时 exp_record + exp_type label(topic) + GET /tag-tree，不丢行/不重复登记', async () => {
+await checkAsync('并发：两子进程同时 engram_record + engram_type label(topic) + GET /tag-tree，不丢行/不重复登记', async () => {
   const dir = newDir('concurrent')
   CONC_DIR = dir
   ensureDefaultTypes(dir)
@@ -890,7 +890,7 @@ const call = (name, args = {}) => {
   if (tool === undefined) throw new Error('missing ' + name)
   return tool.execute(args)
 }
-const rec = call('exp_record', {
+const rec = call('engram_record', {
   intent: '冷启动复验：先登记一个主题标签，再看新进程的视图',
   action: '跑测试验证冷启动 /tag-tree 视图',
   outcome: 'success',
@@ -898,7 +898,7 @@ const rec = call('exp_record', {
   force: true,
   taskId: '冷启动复验R2',
 })
-const labeled = call('exp_type', { action: 'label', id: rec.id, labels: ['冷启动主题R2'], facet: 'topic' })
+const labeled = call('engram_type', { action: 'label', id: rec.id, labels: ['冷启动主题R2'], facet: 'topic' })
 const registry = JSON.parse(fs.readFileSync(dir + '/tag-registry.json', 'utf8'))
 console.log(JSON.stringify({ id: rec.id, labels: labeled.labels, registry: registry.tags.map((item) => item.name) }))
 `
@@ -918,13 +918,13 @@ async function getJson(route) {
 }
 const namesOf = (payload) => Object.values(payload.data.facets).flatMap((groups) => groups.flatMap((group) => group.children.map((child) => child.name)))
 const tag = '冷启动主题R2'
-// 先看：新进程里还没跑过任何 exp_* 工具。
+// 先看：新进程里还没跑过任何 engram_* 工具。
 const tree0 = await getJson('/tag-tree')
 const registry = await getJson('/tag-registry')
 const registryNames = Object.values((registry.data && registry.data.groups) || {}).flatMap((list) => list.map((item) => item.name))
 // 再跑一次工具（会触发 ensureTagOverrides），看同一进程的视图是否变化。
 const tools = buildTools((definition) => definition, { dataDir: dir, usageLog: false, autoBind: false })
-const labels = tools.find((item) => item.name === 'exp_type').execute({ action: 'labels' })
+const labels = tools.find((item) => item.name === 'engram_type').execute({ action: 'labels' })
 const labelNames = (Array.isArray(labels.labels) ? labels.labels : []).map((item) => (item && item.name) || item)
 const tree1 = await getJson('/tag-tree')
 console.log(JSON.stringify({
@@ -964,7 +964,7 @@ await checkAsync('[缺陷·新洞] 冷进程 GET /tag-tree 应加载磁盘词表
   assert.deepEqual(observed.tree0Facets, ['direction', 'quality', 'topic'], `冷进程首次 /tag-tree 应只出三面：${evidence}`)
   assert.equal(observed.tree0Total, 1, `冷进程首次 /tag-tree total 应为 1（经验行可见）：${evidence}`)
   assert.ok(observed.registryHas, `同一冷进程 /tag-registry 应能看到已登记标签（写入确实落盘）：${evidence}`)
-  assert.ok(observed.labelsHas, `同一冷进程 exp_type labels 应能看到已登记标签：${evidence}`)
+  assert.ok(observed.labelsHas, `同一冷进程 engram_type labels 应能看到已登记标签：${evidence}`)
   assert.ok(observed.tree1Has, `调用过工具（词表已加载）后 /tag-tree 应看到已登记标签：${evidence}`)
   assert.ok(
     observed.tree0Has,

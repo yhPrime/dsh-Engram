@@ -128,7 +128,7 @@ const SEED = [
 
 check('守卫：apply 前备份字节级等于迁移前；只改 context；manifest/分片自洽', () => {
   const dir = fixture(SEED)
-  fs.writeFileSync(path.join(dir, 'usage.jsonl'), '{"at":"2026-11-01T00:00:00.000Z","tool":"exp_recall"}\n', 'utf8')
+  fs.writeFileSync(path.join(dir, 'usage.jsonl'), '{"at":"2026-11-01T00:00:00.000Z","tool":"engram_recall"}\n', 'utf8')
   fs.writeFileSync(path.join(dir, 'exp-lib.legacy.json'), '{"version":1,"experiences":[]}\n', 'utf8')
   const beforeFiles = snapshot(dir)
   const beforeRows = rowsOf(dir)

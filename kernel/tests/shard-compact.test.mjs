@@ -6,7 +6,7 @@
  *     守恒（热+冷可见条数不变）、单桶 ≤ 上限、热档总字节 ≤ 闸、文件数 ≤ 54、有备份；
  *  4. 冷档：`cold/<year>-<a|b|…>.jsonl` 按字母新开片、单片 ≤ COLD_MAX_BYTES；
  *  5. G1/G2/G3 定向读；G5 recent / G6 stats 落 manifest；
- *  6. exp_recall cold:true 能取回且字段完整，默认召回与提示段条数都不含冷档。
+ *  6. engram_recall cold:true 能取回且字段完整，默认召回与提示段条数都不含冷档。
  *
  * 说明：主压缩用例把三闸按 1/128 缩小（8 KiB / 24 KiB / 60 条）来造「3×上限」数据，
  * 断言口径与真实参数完全一致；默认参数另有常量断言与「小库不误触发」用例。
@@ -305,7 +305,7 @@ check('压缩下沉顺序：被压的那个桶里，走的一定是最差的那�
   assert.equal(hot.length, readManifest(dir).buckets.reduce((sum, bucket) => sum + bucket.count, 0))
 })
 
-check('exp_recall cold:true：能取回下沉记录且字段完整；默认召回与提示段不含冷档', () => {
+check('engram_recall cold:true：能取回下沉记录且字段完整；默认召回与提示段不含冷档', () => {
   const dir = newDir()
   const { experiences } = seedStore(dir, { count: 150, bodySize: 140 })
   const gates = { maxBucketBytes: 6 * 1024, hotMaxBytes: 18 * 1024, nMax: 40, maxRounds: 64 }
@@ -434,7 +434,7 @@ check('G5/G6：manifest.recent 每会话 ≤5、总 ≤100；stats 字段齐全�
   const byTypeVisible = Object.values(stats.byType).reduce((sum, entry) => sum + (Number(entry.visible) || 0), 0)
   assert.equal(byTypeVisible, stats.visible, 'byType.visible 合计必须等于 visible')
   // tasksByType：按 taskId 去重（12 条各自成任务 + 多步任务 1 个 = 13）
-  assert.equal(typeof stats.tasksByType, 'object', 'stats.tasksByType 必须存在（exp_type list 的 count 用）')
+  assert.equal(typeof stats.tasksByType, 'object', 'stats.tasksByType 必须存在（engram_type list 的 count 用）')
   assert.equal(stats.tasksByType.ty_alpha, 13, `tasksByType 必须按 taskId 去重，实际 ${stats.tasksByType.ty_alpha}`)
   // 每类型统计必须带分项（增量重算 stats 靠它拼全局计数，task-6）
   assert.deepEqual(Object.keys(stats.byType.ty_alpha).sort(), ['count', 'deleted', 'retired', 'superseded', 'topTokens', 'visible'])

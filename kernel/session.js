@@ -20,7 +20,7 @@ const SESSION_FILE_NAMES = ['session.v4.jsonl.zstd', 'session.v4.jsonl', 'sessio
 /**
  * 扫描缓存（task-8，2026-11-12）
  *
- * 为什么：`findRecordBinding` / `findActiveSession` 每次 exp_record / exp_recall 都会扫
+ * 为什么：`findRecordBinding` / `findActiveSession` 每次 engram_record / engram_recall 都会扫
  * `~/.dsh/sessions`。本机实测 356 个文件 / 216.7 MB：
  *   findActiveSession(tool+intent)：首次 54.3 s、P50 20.9 s；findRecordBinding：2.3 s/次。
  * 三件事（都只在开关打开时生效）：
@@ -544,7 +544,7 @@ function parseArguments(raw) {
 }
 
 /**
- * 在候选会话里找「最近一次 exp_* tool/call 与 intent 一致」的那个（按事件时间取最新）。
+ * 在候选会话里找「最近一次 engram_* tool/call 与 intent 一致」的那个（按事件时间取最新）。
  * 用会话索引，不重读事件流。
  * @returns {{item: object, time: number, isSubagent: boolean, index: object}|null}
  */
@@ -556,8 +556,8 @@ function bestSessionCall(candidates, tool, intent) {
     const isSubagent = index.origin === 'subagent'
     for (let pointer = index.calls.length - 1; pointer >= 0; pointer -= 1) {
       const call = index.calls[pointer]
-      // 任意 exp_* 且 intent 匹配都算：同一会话上一轮做过 exp_recall，也是它属于本任务的强证据。
-      if (call.name !== tool && !call.name.startsWith('exp_')) continue
+      // 任意 engram_* 且 intent 匹配都算：同一会话上一轮做过 engram_recall，也是它属于本任务的强证据。
+      if (call.name !== tool && !call.name.startsWith('engram_')) continue
       if (call.intent !== intent) continue
       if (best === null || call.time > best.time || (call.time === best.time && best.isSubagent && !isSubagent)) {
         best = { item, time: call.time, isSubagent, index }
@@ -569,8 +569,8 @@ function bestSessionCall(candidates, tool, intent) {
 }
 
 /**
- * 把一次 `exp_record` 调用绑到它所在的 turn：
- * 在最近几个会话里找 `tool/call`（name=exp_record，intent/action 与本次入参一致），
+ * 把一次 `engram_record` 调用绑到它所在的 turn：
+ * 在最近几个会话里找 `tool/call`（name=engram_record，intent/action 与本次入参一致），
  * 找到就返回 `{sessionId, turn, cwd, userText}`；找不到返回 null（调用方降级为只记时间）。
  *
  * 给了 `options.dataDir` 时走磁盘索引（`.cache/sessions.idx.json`）：进程重启后首次调用
@@ -595,7 +595,7 @@ function findActiveSessionCore(options = {}) {
   let candidates = listSessionFiles(options)
   if (target !== '') candidates = candidates.filter((item) => cachedCwd(item.file) === target)
   if (candidates.length === 0) return null
-  // 并行窗口/父子会话同时写时，优先「最近一次 exp_* tool/call 与本次 intent 一致」的会话。
+  // 并行窗口/父子会话同时写时，优先「最近一次 engram_* tool/call 与本次 intent 一致」的会话。
   // 不能只看文件 mtime：父会话的 tool/call 还没刷盘（宿主约 5s）时，后写的子会话会顶替父身份；
   // fork 会把父历史复制进子会话（同一 event.time），此时优先非 subagent 的父会话。
   const tool = String(options.tool || '').trim()
@@ -655,7 +655,7 @@ function findRecordBindingCore(input = {}, options = {}) {
     if (index === null) continue
     let matched = null
     for (const call of index.calls) {
-      if (call.name !== 'exp_record') continue
+      if (call.name !== 'engram_record') continue
       if (call.intent !== intent) continue
       if (call.action !== action) continue
       matched = call

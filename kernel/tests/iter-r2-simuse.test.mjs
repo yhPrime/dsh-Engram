@@ -4,7 +4,7 @@
  * 第 2 轮「模拟真实使用」按计划书 §3/§4/§5 的新角度演五段真实剧本（避开 iter-simuse.test.mjs 的 5 条）：
  * 1) 20 轮长会话：3 个技能交替命中 → 目录条目 ≤ 5、回执锚点仍等于正文二级标题、压缩后能再重取；
  * 2) 连续两次压缩：第一次遮罩首条目录、第二次遮罩补发出来的新目录 → 两次都要整份补发；
- * 3) 技能从库里删掉 → 目录剔除该条并整份重发，exp_recall({skill}) 明确 no-such-skill；
+ * 3) 技能从库里删掉 → 目录剔除该条并整份重发，engram_recall({skill}) 明确 no-such-skill；
  * 4) 目录消息仍在可见面但 entries 被改坏（null）→ 下一步自愈重发、之后不再反复；
  * 5) 两会话交替命中不同技能 → 各自计数、目录、注册表互不影响；
  * 6) 复用命中只做 LRU 移位 → 下一步不得重发整份目录（§3.4 节流口径）。
@@ -12,7 +12,7 @@
  * 判据全部照计划书：
  * - §3.3 补发判定：判「在不在」用 `surface.nodes`（不是日志存在性），补发是整份替换（update:true）；
  * - §3.4 三态：首给全文 / 复用 ≤400 字短回执（3 条锚点）/ 重给全文；
- * - §3.5 `exp_recall({skill, load:true})` 重取、找不到就 `no-such-skill`；
+ * - §3.5 `engram_recall({skill, load:true})` 重取、找不到就 `no-such-skill`；
  * - §3.2 目录条目只有 `name` + 截断描述、`engram:` 前缀、不带正文/绝对路径；
  * - §5 `catalogMaxSkills` 默认 5。
  *
@@ -131,16 +131,16 @@ function assertCatalogMessage(message, dataDir, options = {}) {
   return text
 }
 
-/** 真实 exp_recall 工具（同一临时库），供各段剧本调用。 */
+/** 真实 engram_recall 工具（同一临时库），供各段剧本调用。 */
 const makeRecall = (dataDir, config = {}) => {
   const tools = buildTools((definition) => definition, { dataDir, ...config })
-  const tool = tools.find((item) => item.name === 'exp_recall')
-  assert.ok(tool, 'exp_recall 工具必须存在')
+  const tool = tools.find((item) => item.name === 'engram_recall')
+  assert.ok(tool, 'engram_recall 工具必须存在')
   return tool
 }
 
 /**
- * 一段伪造会话 + 真实的 pre-step 钩子 + 真实的 exp_recall 调用。
+ * 一段伪造会话 + 真实的 pre-step 钩子 + 真实的 engram_recall 调用。
  * 不在这里 reset 注册表：第 5 段要两条会话共用同一个进程注册表。
  */
 function makeStage({ sessionId, dataDir, recall, config = {} }) {
@@ -197,11 +197,11 @@ function makeStage({ sessionId, dataDir, recall, config = {} }) {
       }
       return { decision, out, added: published.length - before }
     },
-    /** 调 exp_recall；工具结果落进日志（即三态判定里的 givenAt 位置）。 */
+    /** 调 engram_recall；工具结果落进日志（即三态判定里的 givenAt 位置）。 */
     call(args) {
       const out = recall.execute(args, { agent: { id: sessionId, session } })
       resultSeqs.push(session.seq)
-      append({ type: 'tool/result', data: { tool: 'exp_recall', value: out } })
+      append({ type: 'tool/result', data: { tool: 'engram_recall', value: out } })
       return out
     },
     /** 模拟压缩：把 seq 从可见面移走，日志里仍留着（宿主 shadowedSeqs 语义）。 */
@@ -362,7 +362,7 @@ await check('活2：连续两次压缩（首条目录→补发的新目录）→
 })
 
 /* 剧本 3：技能从库里删掉 */
-await check('活3：技能从库里删掉 → 目录剔除该条并整份重发，exp_recall 明确 no-such-skill', async () => {
+await check('活3：技能从库里删掉 → 目录剔除该条并整份重发，engram_recall 明确 no-such-skill', async () => {
   resetSkillSessions()
   const dataDir = newDataDir()
   const kept = SPECS.A

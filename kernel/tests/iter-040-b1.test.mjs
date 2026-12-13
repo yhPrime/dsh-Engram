@@ -1,17 +1,17 @@
 /**
  * 0.40 B1 黑盒：标签分级收敛——删 action 面（视图/可登记）+ 父组，留 direction/topic/quality 三面。
  *
- * 黑盒口径：只经 buildTools 产出的工具接口（exp_record / exp_type / exp_family / exp_recall）
+ * 黑盒口径：只经 buildTools 产出的工具接口（engram_record / engram_type / engram_family / engram_recall）
  * 与 HTTP 视图 GET /tag-tree（handleRequest + 指向临时库的 live source）观察行为；
  * 不 import family-tools / tag-registry / tools 的内部函数或常量，也不直接读库文件做断言。
  *
  * 覆盖（计划书-0.40 §3/§5）：
  *   A. 视图：/tag-tree 只出 direction/topic/quality 三面，无 action 面；父级=面名，
  *      不再有「交付/沉淀/校验/其它动作」父组；方向/主题/质量标签的 count/coverage/core 正确。
- *   B. 可登记面：exp_type label 的 facet 只有三面；facet:'action' 被明确拒并给迁移提示；
+ *   B. 可登记面：engram_type label 的 facet 只有三面；facet:'action' 被明确拒并给迁移提示；
  *      direction（族内场景）/ topic / quality 正常登记。
- *   C. 0.38 防线不破：exp_record 仍剥 action 标签，落库 context 不含 action 词。
- *   D. 收敛不动检索：exp_family list query 仍能按方向标签搜到族；exp_recall({family}) 仍带方向标签。
+ *   C. 0.38 防线不破：engram_record 仍剥 action 标签，落库 context 不含 action 词。
+ *   D. 收敛不动检索：engram_family list query 仍能按方向标签搜到族；engram_recall({family}) 仍带方向标签。
  *
  * 写入链路一律用 mkdtemp 临时库，绝不碰真实库 C:\Users\yh\WorkDeepSeek\.exp。
  * 运行：node kernel/tests/iter-040-b1.test.mjs
@@ -83,8 +83,8 @@ function needFixture() {
 }
 
 // ---------- 前置：4 条带面标签的经验 + 1 条带 action 词的经验 ----------
-check('前置：exp_record 写入 5 条经验（方向/主题/质量夹具 + action 剥离样本）', () => {
-  const row0 = call('exp_record', {
+check('前置：engram_record 写入 5 条经验（方向/主题/质量夹具 + action 剥离样本）', () => {
+  const row0 = call('engram_record', {
     intent: '跑测试先跑旧用例再核对结果',
     action: '跑全量测试套件并核对结果',
     outcome: 'success',
@@ -92,7 +92,7 @@ check('前置：exp_record 写入 5 条经验（方向/主题/质量夹具 + act
     family: '跑测试',
     context: ['回归断言', '校验', '假绿'],
   })
-  const row1 = call('exp_record', {
+  const row1 = call('engram_record', {
     intent: '补测试前先看现有盲区',
     action: '梳理测试盲区并记下来',
     outcome: 'success',
@@ -100,7 +100,7 @@ check('前置：exp_record 写入 5 条经验（方向/主题/质量夹具 + act
     family: '跑测试',
     context: ['测试盲区'],
   })
-  const row2 = call('exp_record', {
+  const row2 = call('engram_record', {
     intent: '给插件补契约断言时先读宿主契约',
     action: '读宿主契约后补三条断言',
     outcome: 'success',
@@ -108,7 +108,7 @@ check('前置：exp_record 写入 5 条经验（方向/主题/质量夹具 + act
     family: '写断言',
     context: ['契约断言'],
   })
-  const row3 = call('exp_record', {
+  const row3 = call('engram_record', {
     intent: '更新计划书结论并把口径写进正文',
     action: '把计划书结论写进正文并复读',
     outcome: 'success',
@@ -116,7 +116,7 @@ check('前置：exp_record 写入 5 条经验（方向/主题/质量夹具 + act
     family: '改文档',
     context: ['口径同步'],
   })
-  const strip = call('exp_record', {
+  const strip = call('engram_record', {
     intent: '写脚本核对落库后的标签清单',
     action: '写一段脚本核对落库结果',
     outcome: 'success',
@@ -132,25 +132,25 @@ check('前置：exp_record 写入 5 条经验（方向/主题/质量夹具 + act
 })
 
 // ---------- A. 可登记面：direction / topic / quality 正常登记 ----------
-check('A1 exp_type label facet:direction 正常登记（族内场景，带 family）', () => {
+check('A1 engram_type label facet:direction 正常登记（族内场景，带 family）', () => {
   const { row0, row2 } = needFixture()
   for (const [id, tag, family] of [[row0, '回归断言', '跑测试'], [row2, '契约断言', '写断言']]) {
-    const out = call('exp_type', { action: 'label', id, labels: [tag], facet: 'direction', family })
+    const out = call('engram_type', { action: 'label', id, labels: [tag], facet: 'direction', family })
     assert.ok(Array.isArray(out.labels), `方向登记回执应有 labels：${JSON.stringify(out)}`)
     assert.ok(out.labels.includes(tag), `方向「${tag}」没挂到经验上：${JSON.stringify(out.labels)}`)
   }
 })
 
-check('A2 exp_type label facet:topic 正常登记新主题标签', () => {
+check('A2 engram_type label facet:topic 正常登记新主题标签', () => {
   const { row3 } = needFixture()
-  const out = call('exp_type', { action: 'label', id: row3, labels: ['文档口径'], facet: 'topic' })
+  const out = call('engram_type', { action: 'label', id: row3, labels: ['文档口径'], facet: 'topic' })
   assert.ok(Array.isArray(out.labels), `主题登记回执应有 labels：${JSON.stringify(out)}`)
   assert.ok(out.labels.includes('文档口径'), `主题「文档口径」没挂到经验上：${JSON.stringify(out.labels)}`)
 })
 
-check('A3 exp_type label facet:quality 正常登记新质量标签', () => {
+check('A3 engram_type label facet:quality 正常登记新质量标签', () => {
   const { row0 } = needFixture()
-  const out = call('exp_type', { action: 'label', id: row0, labels: ['口径漂移'], facet: 'quality' })
+  const out = call('engram_type', { action: 'label', id: row0, labels: ['口径漂移'], facet: 'quality' })
   assert.ok(Array.isArray(out.labels), `质量登记回执应有 labels：${JSON.stringify(out)}`)
   assert.ok(out.labels.includes('口径漂移'), `质量「口径漂移」没挂到经验上：${JSON.stringify(out.labels)}`)
 })
@@ -279,7 +279,7 @@ check('C4 total=5（分母=可见行数），单条标签 coverage 统一 0.2', 
   }
 })
 
-check('C5 方向词没有留在 topic 面（exp_type facet:direction 的纠正生效）', () => {
+check('C5 方向词没有留在 topic 面（engram_type facet:direction 的纠正生效）', () => {
   const payload = needTree()
   for (const tag of ['回归断言', '契约断言']) {
     assert.ok(childNamed(payload, 'direction', tag), `「${tag}」应在 direction 面`)
@@ -288,16 +288,16 @@ check('C5 方向词没有留在 topic 面（exp_type facet:direction 的纠正�
 })
 
 // ---------- D. 可登记面：facet 枚举三面 + action 被拒 ----------
-check('D1 exp_type 声明的 facet 只有三面（enum 不含 action）', () => {
-  const tool = TOOLS.find((item) => item.name === 'exp_type')
-  assert.ok(tool && tool.parameters && tool.parameters.facet, 'exp_type 缺 facet 参数声明')
+check('D1 engram_type 声明的 facet 只有三面（enum 不含 action）', () => {
+  const tool = TOOLS.find((item) => item.name === 'engram_type')
+  assert.ok(tool && tool.parameters && tool.parameters.facet, 'engram_type 缺 facet 参数声明')
   assert.deepEqual(tool.parameters.facet.enum, ['direction', 'topic', 'quality'], `facet enum 应只有三面，实际 ${JSON.stringify(tool.parameters.facet.enum)}`)
   assert.equal(tool.parameters.facet.description.includes('action 面已收敛'), true, `facet 参数说明应写明 action 面已收敛：${tool.parameters.facet.description}`)
 })
 
-check('D2 exp_type label 传 facet:action 登记新词被拒（不落库）', () => {
+check('D2 engram_type label 传 facet:action 登记新词被拒（不落库）', () => {
   const { row0 } = needFixture()
-  const result = tryCall('exp_type', { action: 'label', id: row0, labels: ['搬运'], facet: 'action' })
+  const result = tryCall('engram_type', { action: 'label', id: row0, labels: ['搬运'], facet: 'action' })
   assert.equal(result.ok, false, 'facet:action 登记新词应被拒，实际被接受')
   assert.ok(result.error && String(result.error.message).trim() !== '', '拒绝应带可读原因')
   assert.equal(result.error.code, 'invalid', `拒绝应标 invalid：${JSON.stringify(result.error && result.error.code)}`)
@@ -305,7 +305,7 @@ check('D2 exp_type label 传 facet:action 登记新词被拒（不落库）', ()
 
 check('D3 facet:action 的拒绝文案应给迁移提示（族即动作 / action 面已收敛 / 不再登记）', () => {
   const { row0 } = needFixture()
-  const result = tryCall('exp_type', { action: 'label', id: row0, labels: ['搬运'], facet: 'action' })
+  const result = tryCall('engram_type', { action: 'label', id: row0, labels: ['搬运'], facet: 'action' })
   assert.equal(result.ok, false, '前提：facet:action 应被拒')
   const message = String(result.error && result.error.message)
   assert.ok(
@@ -319,8 +319,8 @@ check('D3 facet:action 的拒绝文案应给迁移提示（族即动作 / action
   )
 })
 
-// ---------- E. 0.38 防线不破：exp_record 仍剥 action 标签 ----------
-check('E1 exp_record 回执剥掉 action 词（校验/提交），保留主题标签', () => {
+// ---------- E. 0.38 防线不破：engram_record 仍剥 action 标签 ----------
+check('E1 engram_record 回执剥掉 action 词（校验/提交），保留主题标签', () => {
   const { stripReceipt } = needFixture()
   assert.ok(Array.isArray(stripReceipt.tags), `回执应有实际落盘标签：${JSON.stringify(stripReceipt)}`)
   assert.equal(stripReceipt.tags.includes('校验'), false, `回执不该报落盘「校验」：${JSON.stringify(stripReceipt.tags)}`)
@@ -331,7 +331,7 @@ check('E1 exp_record 回执剥掉 action 词（校验/提交），保留主题�
 check('E2 落库 context 不含 action 词（族召回读到的就是落库值）', () => {
   const { strip } = needFixture()
   assert.equal(typeof strip, 'string', '前置：剥离样本 id')
-  const out = call('exp_recall', { family: '写脚本', detail: true })
+  const out = call('engram_recall', { family: '写脚本', detail: true })
   assert.equal(out.mode, 'family', `族召回应走 family 模式：${JSON.stringify(out).slice(0, 200)}`)
   assert.ok(Array.isArray(out.candidates) && out.candidates.length > 0, '族「写脚本」应取到候选')
   const hit = out.candidates.find((candidate) => Array.isArray(candidate.context) && candidate.context.includes('失败重试'))
@@ -342,8 +342,8 @@ check('E2 落库 context 不含 action 词（族召回读到的就是落库值�
 })
 
 // ---------- F. 收敛不动检索：方向标签仍参与族搜索 / 族召回 ----------
-check('F1 exp_family list query 用方向标签「回归断言」仍能搜到族 跑测试', () => {
-  const out = call('exp_family', { action: 'list', query: '回归断言' })
+check('F1 engram_family list query 用方向标签「回归断言」仍能搜到族 跑测试', () => {
+  const out = call('engram_family', { action: 'list', query: '回归断言' })
   assert.equal(out.query, '回归断言', '回执应回显 query')
   assert.equal(out.total, 4, `全量族数应为 4，实际 ${out.total}`)
   const hit = (out.families || []).find((item) => item.family === '跑测试')
@@ -352,16 +352,16 @@ check('F1 exp_family list query 用方向标签「回归断言」仍能搜到族
   assert.equal(hit.count, 2, `「跑测试」count 应为 2：${JSON.stringify(hit)}`)
 })
 
-check('F2 exp_family list query 用方向标签「契约断言」仍能搜到族 写断言', () => {
-  const out = call('exp_family', { action: 'list', query: '契约断言' })
+check('F2 engram_family list query 用方向标签「契约断言」仍能搜到族 写断言', () => {
+  const out = call('engram_family', { action: 'list', query: '契约断言' })
   const hit = (out.families || []).find((item) => item.family === '写断言')
   assert.ok(hit, `方向标签「契约断言」应搜到族「写断言」：${JSON.stringify(out.families)}`)
   assert.ok(Number(hit.score) > 0, `命中族 score 应 >0：${JSON.stringify(hit)}`)
   assert.equal(hit.count, 1, `「写断言」count 应为 1：${JSON.stringify(hit)}`)
 })
 
-check('F3 exp_recall({family}) 仍带出方向标签（收敛不动检索）', () => {
-  const out = call('exp_recall', { family: '跑测试', detail: true })
+check('F3 engram_recall({family}) 仍带出方向标签（收敛不动检索）', () => {
+  const out = call('engram_recall', { family: '跑测试', detail: true })
   assert.equal(out.mode, 'family', `族召回应走 family 模式：${JSON.stringify(out).slice(0, 200)}`)
   assert.equal(out.family, '跑测试', `回执族名应与请求一致：${JSON.stringify(out.family)}`)
   assert.ok(Number(out.count) >= 2, `族「跑测试」应有 ≥2 条经验，实际 ${out.count}`)
@@ -372,7 +372,7 @@ check('F3 exp_recall({family}) 仍带出方向标签（收敛不动检索）', (
 // ---------- G. facet:action 对已登记动作标签也必须拒（否则 action 标签会从 label 口回流 context） ----------
 check('G1 facet:action 即使标签已登记（提交）也应被拒，不得把 action 标签写回 context', () => {
   const { row0 } = needFixture()
-  const result = tryCall('exp_type', { action: 'label', id: row0, labels: ['提交'], facet: 'action' })
+  const result = tryCall('engram_type', { action: 'label', id: row0, labels: ['提交'], facet: 'action' })
   assert.equal(
     result.ok,
     false,

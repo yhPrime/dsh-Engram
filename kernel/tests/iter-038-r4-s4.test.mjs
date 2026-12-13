@@ -1,28 +1,28 @@
 /**
  * 0.38 记录链路与对象记录 · 第 4 轮「模拟真实使用」测试（S4）
  *
- * 命题：**跨操作一致性**。模型按一周真实维护节奏，只用工具接口（exp_family / exp_record /
- * exp_type / exp_object / exp_recall）维护同一个库，每一步都用回执与落盘数据对账：
+ * 命题：**跨操作一致性**。模型按一周真实维护节奏，只用工具接口（engram_family / engram_record /
+ * engram_type / engram_object / engram_recall）维护同一个库，每一步都用回执与落盘数据对账：
  *
  *   周一：给 写断言 登记 3 个方向（契约断言/回归断言/探针先行），记 3 条经验；
  *         同时给 跑校验 登记 2 个方向（分母口径/回执对账），记 2 条经验。
- *   周二：exp_family rename 写断言→断言编排；旧方向在新族名下继续可用，
- *         exp_recall({family:'断言编排'}) 取得到，旧族名明确报「没有这个族」。
- *   周三：exp_family merge 跑校验→断言编排；跑校验 的方向跟到 断言编排，
+ *   周二：engram_family rename 写断言→断言编排；旧方向在新族名下继续可用，
+ *         engram_recall({family:'断言编排'}) 取得到，旧族名明确报「没有这个族」。
+ *   周三：engram_family merge 跑校验→断言编排；跑校验 的方向跟到 断言编排，
  *         原 跑校验 行族改编排，旧族名按族取经验明确报错。
  *   周四：同一 intent+action 改族重记（断言编排→跑校验2）；就地合并成一行、
  *         旧方向被摘掉，回执用 tagWarning 说明摘了哪条（不静默串族）。
- *   周五：造多步对象（每步=方向+族）；改名后 exp_object show 解析出新族名；
+ *   周五：造多步对象（每步=方向+族）；改名后 engram_object show 解析出新族名；
  *         再把经验 assign 到另一族，对象步方向按「步自己的族」重新校验：
  *         已存在的步仍合法，想拿新族硬挂旧方向会被拒。
  *   全程：裸命令/裸工具名、跨族方向、泛词族名、非字符串族名一律拒；
  *         所有拒收都不改动族/行/对象/方向词表，收尾时数据自洽。
  *
  * 两处对题面的口径说明（工具接口本身的约束，不是测试取巧）：
- *   - 方向必须挂在一条经验行上登记（exp_type label 需要 id），所以每族的第一条记录
+ *   - 方向必须挂在一条经验行上登记（engram_type label 需要 id），所以每族的第一条记录
  *     兼任「方向登记锚点」：写断言 3 条里的第 1 条、跑校验 2 条里的第 1 条。
  *     它本身就是题面要求的那条经验，不是额外补的数据。
- *   - 「assign 到另一族，对象步方向按新族重校验」：exp_family assign 只动经验行、不动对象链，
+ *   - 「assign 到另一族，对象步方向按新族重校验」：engram_family assign 只动经验行、不动对象链，
  *     所以这里把对象族的一条经验 assign 到 跑校验2，再验证对象步仍按自己的族（断言编排2）
  *     解析方向；同时验证用 跑校验2 硬挂 断言编排2 的方向会被拒。
  *
@@ -102,7 +102,7 @@ const visibleRows = () => (readStore(dataDir).experiences || [])
 const rowById = (id) => (readStore(dataDir).experiences || []).find((row) => row.id === id)
 const familyCounts = () => {
   const map = new Map()
-  for (const item of call('exp_family', { action: 'list' }).families || []) map.set(item.family, item.count)
+  for (const item of call('engram_family', { action: 'list' }).families || []) map.set(item.family, item.count)
   return map
 }
 const directionEntries = () => readTagOverrides(dataDir).filter((item) => item.facet === 'direction')
@@ -178,7 +178,7 @@ check('周日-0a 夹具隔离：数据目录在系统临时区，不指向真实
 })
 
 check('周日-0b 全新临时库：没有动作族、没有方向、没有对象', () => {
-  assert.deepEqual(call('exp_family', { action: 'list' }).families, [], '新库不该有族')
+  assert.deepEqual(call('engram_family', { action: 'list' }).families, [], '新库不该有族')
   assert.deepEqual(directionEntries(), [], `新库不该有用户方向：${JSON.stringify(directionEntries())}`)
   assert.equal(objectCount(), 0, '新库不该有对象')
 })
@@ -187,18 +187,18 @@ check('周日-0b 全新临时库：没有动作族、没有方向、没有对象
 /* 周一：两族登记方向，写断言记 3 条、跑校验记 2 条                              */
 /* -------------------------------------------------------------------------- */
 
-check('周一-1a exp_family create 写断言：族登记成功，拿到稳定族 id', () => {
-  const created = call('exp_family', { action: 'create', family: WA })
+check('周一-1a engram_family create 写断言：族登记成功，拿到稳定族 id', () => {
+  const created = call('engram_family', { action: 'create', family: WA })
   assert.equal(created.family, WA, `族名回执不对：${JSON.stringify(created)}`)
   assert.equal(created.created, true, `新族应报 created:true：${JSON.stringify(created)}`)
   writeFamilyId = familyIdByName(familyRegistry(), WA)
   assert.match(String(writeFamilyId), /^fm_/u, `写断言 没拿到稳定族 id：${JSON.stringify(familyRegistry())}`)
-  // 空族会进 created-families：list 里以 0 条出现（这是 exp_family create 的既有语义）。
+  // 空族会进 created-families：list 里以 0 条出现（这是 engram_family create 的既有语义）。
   expectFamilyCounts(new Map([[WA, 0]]), '写断言 create 但还没有行时')
 })
 
 check('周一-1b 记写断言第 1 条（方向登记锚点）：族落 写断言、不报 tagWarning', () => {
-  waAnchor = expectAdded(call('exp_record', {
+  waAnchor = expectAdded(call('engram_record', {
     intent: '按方向补写断言前先落一条锚点',
     action: '先记一条写断言锚点经验',
     outcome: 'success',
@@ -209,8 +209,8 @@ check('周一-1b 记写断言第 1 条（方向登记锚点）：族落 写断�
   assert.equal(waAnchor.tagWarning, undefined, `有族却报了 tagWarning：${waAnchor.tagWarning}`)
 })
 
-check('周一-1c exp_type label 一次登记 3 个方向（facet=direction + family=写断言）', () => {
-  const receipt = call('exp_type', {
+check('周一-1c engram_type label 一次登记 3 个方向（facet=direction + family=写断言）', () => {
+  const receipt = call('engram_type', {
     action: 'label',
     id: waAnchor.id,
     labels: WA_DIRECTIONS,
@@ -237,9 +237,9 @@ check('周一-1d 3 个方向落盘：facet=direction、归属族=写断言、解
 })
 
 check('周一-1e 记写断言第 2 条：带 契约断言，落库并回执方向', () => {
-  waContract = expectAdded(call('exp_record', {
+  waContract = expectAdded(call('engram_record', {
     intent: '给记录链路写契约断言',
-    action: '按 exp_record 契约逐字段写契约断言',
+    action: '按 engram_record 契约逐字段写契约断言',
     outcome: 'success',
     family: WA,
     context: ['契约断言'],
@@ -250,7 +250,7 @@ check('周一-1e 记写断言第 2 条：带 契约断言，落库并回执方�
 })
 
 check('周一-1f 记写断言第 3 条：带 回归断言，落库并回执方向', () => {
-  waRegression = expectAdded(call('exp_record', {
+  waRegression = expectAdded(call('engram_record', {
     intent: '给 0.38 已修缺陷补回归断言',
     action: '补 0.37 缺陷的回归断言用例',
     outcome: 'success',
@@ -264,7 +264,7 @@ check('周一-1f 记写断言第 3 条：带 回归断言，落库并回执方�
 
 check('周一-1g 写断言 3 条；按族取经验恰好取到这 3 条', () => {
   expectFamilyCounts(new Map([[WA, 3]]), '周一写断言')
-  const reply = call('exp_recall', { family: WA, limit: 8 })
+  const reply = call('engram_recall', { family: WA, limit: 8 })
   assert.equal(reply.mode, 'family', `mode 不对：${reply.mode}`)
   assert.equal(reply.count, 3, `写断言 族内条数不对：${reply.count}`)
   assert.deepEqual(reply.candidates.map((item) => item.id).sort(),
@@ -272,8 +272,8 @@ check('周一-1g 写断言 3 条；按族取经验恰好取到这 3 条', () => 
     `写断言 取到的行不对：${JSON.stringify(reply.candidates.map((item) => item.id))}`)
 })
 
-check('周一-2a exp_family create 跑校验：族登记成功', () => {
-  const created = call('exp_family', { action: 'create', family: RUN })
+check('周一-2a engram_family create 跑校验：族登记成功', () => {
+  const created = call('engram_family', { action: 'create', family: RUN })
   assert.equal(created.family, RUN, `族名回执不对：${JSON.stringify(created)}`)
   assert.equal(created.created, true, `新族应报 created:true：${JSON.stringify(created)}`)
   runFamilyId = familyIdByName(familyRegistry(), RUN)
@@ -281,7 +281,7 @@ check('周一-2a exp_family create 跑校验：族登记成功', () => {
 })
 
 check('周一-2b 记跑校验第 1 条（方向登记锚点）：族落 跑校验', () => {
-  runAnchor = expectAdded(call('exp_record', {
+  runAnchor = expectAdded(call('engram_record', {
     intent: '跑校验前先固定分母口径',
     action: '把分母口径写进校验脚本',
     outcome: 'success',
@@ -291,8 +291,8 @@ check('周一-2b 记跑校验第 1 条（方向登记锚点）：族落 跑校�
   assert.equal(rowById(runAnchor.id).family, RUN, `锚点行族不对：${JSON.stringify(rowById(runAnchor.id))}`)
 })
 
-check('周一-2c exp_type label 登记 跑校验 的 2 个方向（分母口径/回执对账）', () => {
-  const receipt = call('exp_type', {
+check('周一-2c engram_type label 登记 跑校验 的 2 个方向（分母口径/回执对账）', () => {
+  const receipt = call('engram_type', {
     action: 'label',
     id: runAnchor.id,
     labels: RUN_DIRECTIONS,
@@ -309,7 +309,7 @@ check('周一-2c exp_type label 登记 跑校验 的 2 个方向（分母口径/
 })
 
 check('周一-2d 记跑校验第 2 条：带 回执对账，落库并回执方向', () => {
-  runReceipt = expectAdded(call('exp_record', {
+  runReceipt = expectAdded(call('engram_record', {
     intent: '把校验回执和落盘数据逐项对账',
     action: '按回执对账逐项核对落盘数据',
     outcome: 'success',
@@ -323,7 +323,7 @@ check('周一-2d 记跑校验第 2 条：带 回执对账，落库并回执方�
 
 check('周一-2e 两族各 3+2 条；跑校验 按族取到 2 条', () => {
   expectFamilyCounts(new Map([[WA, 3], [RUN, 2]]), '周一收尾')
-  const reply = call('exp_recall', { family: RUN, limit: 8 })
+  const reply = call('engram_recall', { family: RUN, limit: 8 })
   assert.equal(reply.mode, 'family', `mode 不对：${reply.mode}`)
   assert.equal(reply.count, 2, `跑校验 族内条数不对：${reply.count}`)
   assert.deepEqual(reply.candidates.map((item) => item.id).sort(),
@@ -335,8 +335,8 @@ check('周一-2e 两族各 3+2 条；跑校验 按族取到 2 条', () => {
 /* 周二：rename 写断言→断言编排，旧方向跟着走                                   */
 /* -------------------------------------------------------------------------- */
 
-check('周二-1 exp_family rename 写断言→断言编排：行一起改，旧名消失', () => {
-  const receipt = call('exp_family', { action: 'rename', family: WA, newName: WA_RENAMED })
+check('周二-1 engram_family rename 写断言→断言编排：行一起改，旧名消失', () => {
+  const receipt = call('engram_family', { action: 'rename', family: WA, newName: WA_RENAMED })
   assert.equal(receipt.action, 'rename', `回执 action 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.target, WA_RENAMED, `回执 target 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.changed, 3, `改名行数不对：${JSON.stringify(receipt)}`)
@@ -364,18 +364,18 @@ check('周二-2 方向的归属族跟着 rename 迁到 断言编排', () => {
 })
 
 check('周二-2b 改名后立即按族取：断言编排 3 条；旧名 写断言 明确报错', () => {
-  const reply = call('exp_recall', { family: WA_RENAMED, limit: 8 })
+  const reply = call('engram_recall', { family: WA_RENAMED, limit: 8 })
   assert.equal(reply.mode, 'family', `mode 不对：${reply.mode}`)
   assert.equal(reply.family, WA_RENAMED, `family 回执不对：${reply.family}`)
   assert.equal(reply.count, 3, `改名后立即按族取的条数不对：${reply.count}`)
   assert.deepEqual(reply.candidates.map((item) => item.id).sort(),
     [waAnchor.id, waContract.id, waRegression.id].sort(),
     `改名后立即按族取到的行不对：${JSON.stringify(reply.candidates.map((item) => item.id))}`)
-  expectThrows('改名后立即按旧族名召回', () => call('exp_recall', { family: WA }), /没有这个族/u)
+  expectThrows('改名后立即按旧族名召回', () => call('engram_recall', { family: WA }), /没有这个族/u)
 })
 
 check('周二-3 旧方向在新族名下可用：family=断言编排 + 契约断言 落库', () => {
-  waAfterRename = expectAdded(call('exp_record', {
+  waAfterRename = expectAdded(call('engram_record', {
     intent: '族改名后用旧方向继续记经验',
     action: '改名后用契约断言补一条',
     outcome: 'success',
@@ -389,20 +389,20 @@ check('周二-3 旧方向在新族名下可用：family=断言编排 + 契约断
 })
 
 check('周二-4 按新族名取经验：断言编排 4 条；旧名 写断言 明确报「没有这个族」', () => {
-  const reply = call('exp_recall', { family: WA_RENAMED, limit: 8 })
+  const reply = call('engram_recall', { family: WA_RENAMED, limit: 8 })
   assert.equal(reply.mode, 'family', `mode 不对：${reply.mode}`)
   assert.equal(reply.family, WA_RENAMED, `family 回执不对：${reply.family}`)
   assert.equal(reply.count, 4, `断言编排 族内条数不对：${reply.count}`)
   assert.ok(reply.candidates.some((item) => item.id === waAfterRename.id), '改名后补的经验没出现在族召回里')
-  expectThrows('按旧族名召回', () => call('exp_recall', { family: WA }), /没有这个族/u)
+  expectThrows('按旧族名召回', () => call('engram_recall', { family: WA }), /没有这个族/u)
 })
 
 /* -------------------------------------------------------------------------- */
 /* 周三：merge 跑校验→断言编排，方向和行都跟过去                                */
 /* -------------------------------------------------------------------------- */
 
-check('周三-1 exp_family merge 跑校验→断言编排：跑校验 行族改编排，目标族存在报 merged', () => {
-  const receipt = call('exp_family', {
+check('周三-1 engram_family merge 跑校验→断言编排：跑校验 行族改编排，目标族存在报 merged', () => {
+  const receipt = call('engram_family', {
     action: 'merge',
     names: [RUN],
     newName: WA_RENAMED,
@@ -446,7 +446,7 @@ check('周三-3 跑校验 的族 id 变成 断言编排 的别名（对象旧引
 })
 
 check('周三-4 合并后的旧方向可用：family=断言编排 + 回执对账 落库', () => {
-  waAfterMerge = expectAdded(call('exp_record', {
+  waAfterMerge = expectAdded(call('engram_record', {
     intent: '合并族之后继续用跑校验的方向',
     action: '合并后用回执对账补一条',
     outcome: 'success',
@@ -460,15 +460,15 @@ check('周三-4 合并后的旧方向可用：family=断言编排 + 回执对账
 })
 
 check('周三-5 断言编排 取到 7 条；已合并的 跑校验 明确报「没有这个族」', () => {
-  const reply = call('exp_recall', { family: WA_RENAMED, limit: 8 })
+  const reply = call('engram_recall', { family: WA_RENAMED, limit: 8 })
   assert.equal(reply.count, 7, `断言编排 族内条数不对：${reply.count}`)
   assert.ok(reply.candidates.some((item) => item.id === runAnchor.id), '原 跑校验 行没出现在 断言编排 的召回里')
   assert.ok(reply.candidates.some((item) => item.id === waAfterMerge.id), '合并后补的经验没出现在 断言编排 的召回里')
-  expectThrows('按已合并的旧族名召回', () => call('exp_recall', { family: RUN }), /没有这个族/u)
+  expectThrows('按已合并的旧族名召回', () => call('engram_recall', { family: RUN }), /没有这个族/u)
 })
 
 check('周三-6 跨族方向（跑校验2 + 回执对账）被拒：方向已经属于 断言编排', () => {
-  const receipt = expectSkipped(call('exp_record', {
+  const receipt = expectSkipped(call('engram_record', {
     intent: '在另一个族里硬挂断言编排的方向',
     action: '在跑校验2里引用回执对账方向',
     outcome: 'success',
@@ -487,10 +487,10 @@ check('周三-6 跨族方向（跑校验2 + 回执对账）被拒：方向已经
 /* -------------------------------------------------------------------------- */
 
 const RERECORD_INTENT = '给记录链路写契约断言'
-const RERECORD_ACTION = '按 exp_record 契约逐字段写契约断言'
+const RERECORD_ACTION = '按 engram_record 契约逐字段写契约断言'
 
 check('周四-1 同一 intent+action 从 断言编排 改记到 跑校验2：就地合并成一行', () => {
-  rerecordReceipt = call('exp_record', {
+  rerecordReceipt = call('engram_record', {
     intent: RERECORD_INTENT,
     action: RERECORD_ACTION,
     outcome: 'success',
@@ -521,10 +521,10 @@ check('周四-3 落盘：行族=跑校验2、旧方向不残留、没有多出�
 })
 
 check('周四-4 行已不在 断言编排；跑校验2 能取到它；旧方向词表仍归 断言编排', () => {
-  const oldReply = call('exp_recall', { family: WA_RENAMED, limit: 8 })
+  const oldReply = call('engram_recall', { family: WA_RENAMED, limit: 8 })
   assert.equal(oldReply.count, 6, `断言编排 族内条数不对：${oldReply.count}`)
   assert.equal(oldReply.candidates.some((item) => item.id === waContract.id), false, '改族后的行还能按 断言编排 取到')
-  const newReply = call('exp_recall', { family: RUN2, limit: 8 })
+  const newReply = call('engram_recall', { family: RUN2, limit: 8 })
   assert.equal(newReply.mode, 'family', `跑校验2 召回 mode 不对：${newReply.mode}`)
   assert.equal(newReply.count, 1, `跑校验2 族内条数不对：${newReply.count}`)
   assert.equal(newReply.candidates[0].id, waContract.id, `跑校验2 取到的行不对：${JSON.stringify(newReply.candidates)}`)
@@ -538,8 +538,8 @@ check('周四-4 行已不在 断言编排；跑校验2 能取到它；旧方向�
 /* 周五：多步对象 + 改名解析 + assign 后方向按步自己的族重新校验                 */
 /* -------------------------------------------------------------------------- */
 
-check('周五-1 exp_object create：3 步都带方向，族=断言编排，落盘 familyId 一致', () => {
-  objectCreated = call('exp_object', {
+check('周五-1 engram_object create：3 步都带方向，族=断言编排，落盘 familyId 一致', () => {
+  objectCreated = call('engram_object', {
     action: 'create',
     object: '记录链路按方向补断言与回归覆盖',
     note: '一周维护里的多步任务',
@@ -565,8 +565,8 @@ check('周五-1 exp_object create：3 步都带方向，族=断言编排，落�
     `对象步的方向不对：${JSON.stringify(stored.chains[0].steps)}`)
 })
 
-check('周五-2 exp_family rename 断言编排→断言编排2：方向跟着走，对象引用不重建', () => {
-  const receipt = call('exp_family', { action: 'rename', family: WA_RENAMED, newName: WA_RENAMED2 })
+check('周五-2 engram_family rename 断言编排→断言编排2：方向跟着走，对象引用不重建', () => {
+  const receipt = call('engram_family', { action: 'rename', family: WA_RENAMED, newName: WA_RENAMED2 })
   assert.equal(receipt.action, 'rename', `回执 action 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.target, WA_RENAMED2, `回执 target 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.changed, 6, `改名行数不对：${JSON.stringify(receipt)}`)
@@ -583,15 +583,15 @@ check('周五-2 exp_family rename 断言编排→断言编排2：方向跟着走
     '改名动了对象步里存的族 id')
 })
 
-check('周五-3 exp_object show：3 步的族名解析成 断言编排2，方向保持', () => {
-  const view = call('exp_object', { action: 'show', object: objectCreated.id })
+check('周五-3 engram_object show：3 步的族名解析成 断言编排2，方向保持', () => {
+  const view = call('engram_object', { action: 'show', object: objectCreated.id })
   assert.equal(view.object, '记录链路按方向补断言与回归覆盖', `读回的对象名不对：${view.object}`)
   assert.deepEqual(
     view.chains[0].steps.map((step) => [step.family, step.direction]),
     [[WA_RENAMED2, '契约断言'], [WA_RENAMED2, '回归断言'], [WA_RENAMED2, '探针先行']],
     `改名后读回的步（族, 方向）不对：${JSON.stringify(view.chains[0].steps)}`,
   )
-  const list = call('exp_object', { action: 'list' })
+  const list = call('engram_object', { action: 'list' })
   assert.equal(list.count, 1, `对象条数不对：${JSON.stringify(list.objects)}`)
   assert.deepEqual(list.objects[0].families, [WA_RENAMED2], `对象清单里的族不对：${JSON.stringify(list.objects[0])}`)
   for (const step of view.chains[0].steps) {
@@ -600,8 +600,8 @@ check('周五-3 exp_object show：3 步的族名解析成 断言编排2，方向
   }
 })
 
-check('周五-4 exp_family assign 到另一族 跑校验2：行族改了，旧方向被摘', () => {
-  const receipt = call('exp_family', { action: 'assign', family: RUN2, ids: [waRegression.id] })
+check('周五-4 engram_family assign 到另一族 跑校验2：行族改了，旧方向被摘', () => {
+  const receipt = call('engram_family', { action: 'assign', family: RUN2, ids: [waRegression.id] })
   assert.equal(receipt.action, 'assign', `回执 action 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.target, RUN2, `回执 target 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.changed, 1, `指派行数不对：${JSON.stringify(receipt)}`)
@@ -613,7 +613,7 @@ check('周五-4 exp_family assign 到另一族 跑校验2：行族改了，旧�
 })
 
 check('周五-5 assign 同族（断言编排2）是正控：方向保留、条数不变', () => {
-  const receipt = call('exp_family', { action: 'assign', family: WA_RENAMED2, ids: [waAfterRename.id] })
+  const receipt = call('engram_family', { action: 'assign', family: WA_RENAMED2, ids: [waAfterRename.id] })
   assert.equal(receipt.changed, 1, `同族指派行数不对：${JSON.stringify(receipt)}`)
   const row = rowById(waAfterRename.id)
   assert.equal(row.family, WA_RENAMED2, `同族指派把行族改坏了：${row.family}`)
@@ -622,20 +622,20 @@ check('周五-5 assign 同族（断言编排2）是正控：方向保留、条�
 })
 
 check('周五-6 对象步方向按「步自己的族」重新校验：跑校验2 硬挂旧方向被拒', () => {
-  const before = call('exp_object', { action: 'show', object: objectCreated.id })
-  expectThrows('对象 append 跑校验2 + 回归断言', () => call('exp_object', {
+  const before = call('engram_object', { action: 'show', object: objectCreated.id })
+  expectThrows('对象 append 跑校验2 + 回归断言', () => call('engram_object', {
     action: 'append',
     object: objectCreated.id,
     chainIndex: 1,
     chain: [{ family: RUN2, direction: '回归断言', note: '硬挂旧方向' }],
   }), /不属于/u)
-  expectThrows('对象 create 跑校验2 + 契约断言', () => call('exp_object', {
+  expectThrows('对象 create 跑校验2 + 契约断言', () => call('engram_object', {
     action: 'create',
     object: '跨族方向对象（周五）',
     chain: [{ family: RUN2, direction: '契约断言' }],
   }), /不属于/u)
   assert.equal(objectCount(), 1, '被拒的跨族对象还是落了库')
-  const after = call('exp_object', { action: 'show', object: objectCreated.id })
+  const after = call('engram_object', { action: 'show', object: objectCreated.id })
   assert.deepEqual(after.chains, before.chains, '被拒的 append 改动了对象链')
   assert.equal(after.chains[0].steps.length, 3, `对象链步数被改了：${after.chains[0].steps.length}`)
   for (const step of after.chains[0].steps) {
@@ -655,38 +655,38 @@ const objectsBeforeBad = objectCount()
 const directionsBeforeBad = directionEntries()
 const registryBeforeBad = JSON.stringify(familyRegistry())
 
-check('全程-1 裸命令当经验记：skipped，提示指路 exp_object，不落行', () => {
-  const receipt = expectSkipped(call('exp_record', {
+check('全程-1 裸命令当经验记：skipped，提示指路 engram_object，不落行', () => {
+  const receipt = expectSkipped(call('engram_record', {
     intent: '顺手看下工作目录',
     action: '跑 cd C:\\ws',
     outcome: 'success',
   }), '裸命令记录')
   assert.match(String(receipt.reason), /通用单步/u, `拒绝原因不对：${receipt.reason}`)
-  assert.ok(String(receipt.suggestion || '').includes('exp_object'), `被拒提示没指路 exp_object：${receipt.suggestion}`)
+  assert.ok(String(receipt.suggestion || '').includes('engram_object'), `被拒提示没指路 engram_object：${receipt.suggestion}`)
 })
 
-check('全程-2 裸工具名当经验记：skipped，提示指路 exp_object，不落行', () => {
-  const receipt = expectSkipped(call('exp_record', {
+check('全程-2 裸工具名当经验记：skipped，提示指路 engram_object，不落行', () => {
+  const receipt = expectSkipped(call('engram_record', {
     intent: '记一下本次会话用了什么',
     action: 'workflow',
     outcome: 'success',
   }), '裸工具名记录')
   assert.match(String(receipt.reason), /裸工具名|命令/u, `拒绝原因不对：${receipt.reason}`)
-  assert.ok(String(receipt.suggestion || '').includes('exp_object'), `被拒提示没指路 exp_object：${receipt.suggestion}`)
+  assert.ok(String(receipt.suggestion || '').includes('engram_object'), `被拒提示没指路 engram_object：${receipt.suggestion}`)
 })
 
-check('全程-3 泛词族名：create/rename/exp_record(force) 全拒，不落新族', () => {
-  expectThrows('create 校验', () => call('exp_family', { action: 'create', family: '校验' }), /太泛/u)
-  expectThrows('create 代码', () => call('exp_family', { action: 'create', family: '代码' }), /对象词/u)
-  expectThrows('rename 到 执行', () => call('exp_family', { action: 'rename', family: WA_RENAMED2, newName: '执行' }), /太泛/u)
-  const forced = expectSkipped(call('exp_record', {
+check('全程-3 泛词族名：create/rename/engram_record(force) 全拒，不落新族', () => {
+  expectThrows('create 校验', () => call('engram_family', { action: 'create', family: '校验' }), /太泛/u)
+  expectThrows('create 代码', () => call('engram_family', { action: 'create', family: '代码' }), /对象词/u)
+  expectThrows('rename 到 执行', () => call('engram_family', { action: 'rename', family: WA_RENAMED2, newName: '执行' }), /太泛/u)
+  const forced = expectSkipped(call('engram_record', {
     intent: '强行记一条泛词族的经验',
     action: '按泛词族记录一条',
     outcome: 'success',
     family: '执行',
     force: true,
     typeName: '开发',
-  }), '泛词族 exp_record + force')
+  }), '泛词族 engram_record + force')
   assert.match(String(forced.reason), /族名/u, `泛词族拒绝原因没提族名：${forced.reason}`)
   const names = [...familyCounts().keys()]
   assert.equal(names.includes('校验'), false, `落了一个泛词族 校验：${JSON.stringify(names)}`)
@@ -694,26 +694,26 @@ check('全程-3 泛词族名：create/rename/exp_record(force) 全拒，不落�
   assert.equal(names.includes('代码'), false, `落了一个对象词族 代码：${JSON.stringify(names)}`)
 })
 
-check('全程-4 非字符串族名：exp_record / exp_family / exp_object 全拒', () => {
+check('全程-4 非字符串族名：engram_record / engram_family / engram_object 全拒', () => {
   for (const bad of [123, 0, true, ['写断言'], { name: '写断言' }]) {
-    const receipt = expectSkipped(call('exp_record', {
+    const receipt = expectSkipped(call('engram_record', {
       intent: `非字符串族名 ${JSON.stringify(bad)}`,
       action: '用非字符串族名记一条',
       outcome: 'success',
       family: bad,
       typeName: '开发',
-    }), `exp_record family=${JSON.stringify(bad)}`)
+    }), `engram_record family=${JSON.stringify(bad)}`)
     assert.match(String(receipt.reason), /族名必须是字符串/u, `非字符串族名拒绝原因不对：${receipt.reason}`)
   }
-  expectThrows('exp_family create family=123', () => call('exp_family', { action: 'create', family: 123 }), /族名/u)
-  expectThrows('exp_family rename newName=123', () => call('exp_family', { action: 'rename', family: WA_RENAMED2, newName: 123 }), /族名/u)
-  expectThrows('exp_family assign family=123', () => call('exp_family', { action: 'assign', family: 123, ids: [waAfterRename.id] }), /族名/u)
-  expectThrows('exp_object create 步 family=123', () => call('exp_object', {
+  expectThrows('engram_family create family=123', () => call('engram_family', { action: 'create', family: 123 }), /族名/u)
+  expectThrows('engram_family rename newName=123', () => call('engram_family', { action: 'rename', family: WA_RENAMED2, newName: 123 }), /族名/u)
+  expectThrows('engram_family assign family=123', () => call('engram_family', { action: 'assign', family: 123, ids: [waAfterRename.id] }), /族名/u)
+  expectThrows('engram_object create 步 family=123', () => call('engram_object', {
     action: 'create',
     object: '非字符串族名对象（全程）',
     chain: [{ family: 123 }],
   }), /每一步的族名必须是字符串/u)
-  expectThrows('exp_object append 步 family=[]', () => call('exp_object', {
+  expectThrows('engram_object append 步 family=[]', () => call('engram_object', {
     action: 'append',
     object: objectCreated.id,
     chainIndex: 1,
@@ -723,25 +723,25 @@ check('全程-4 非字符串族名：exp_record / exp_family / exp_object 全拒
 })
 
 check('全程-5 方向登记受控：缺 family / 归属族未登记 / 新旧族不符 全拒', () => {
-  expectThrows('新方向缺 facet', () => call('exp_type', {
+  expectThrows('新方向缺 facet', () => call('engram_type', {
     action: 'label',
     id: waAnchor.id,
     labels: ['无主方向'],
   }), /必须指定面|facet/u)
-  expectThrows('新方向 facet=direction 但缺 family', () => call('exp_type', {
+  expectThrows('新方向 facet=direction 但缺 family', () => call('engram_type', {
     action: 'label',
     id: waAnchor.id,
     labels: ['无主方向'],
     facet: 'direction',
   }), /必须给 family/u)
-  expectThrows('新方向归属族未登记', () => call('exp_type', {
+  expectThrows('新方向归属族未登记', () => call('engram_type', {
     action: 'label',
     id: waAnchor.id,
     labels: ['无主方向2'],
     facet: 'direction',
     family: '从未登记族X',
   }), /未登记/u)
-  expectThrows('已登记方向挂到改族后的行', () => call('exp_type', {
+  expectThrows('已登记方向挂到改族后的行', () => call('engram_type', {
     action: 'label',
     id: waContract.id,
     labels: ['契约断言'],
@@ -834,7 +834,7 @@ check('收尾-4 族注册表：断言编排2 保留最初族 id，跑校验 的 
 check('收尾-5 对象：1 个对象、3 步族名=断言编排2、方向与步族一致', () => {
   const objects = readObjects(dataDir)
   assert.equal(objects.length, 1, `对象条数不对：${objects.length}`)
-  const view = call('exp_object', { action: 'show', object: objectCreated.id })
+  const view = call('engram_object', { action: 'show', object: objectCreated.id })
   assert.equal(view.chains.length, 1, `对象链数不对：${view.chains.length}`)
   assert.equal(view.chains[0].steps.length, 3, `对象步数不对：${view.chains[0].steps.length}`)
   assert.deepEqual(
@@ -842,13 +842,13 @@ check('收尾-5 对象：1 个对象、3 步族名=断言编排2、方向与步�
     [[WA_RENAMED2, '契约断言'], [WA_RENAMED2, '回归断言'], [WA_RENAMED2, '探针先行']],
     `收尾对象步不对：${JSON.stringify(view.chains[0].steps)}`,
   )
-  const list = call('exp_object', { action: 'list' })
+  const list = call('engram_object', { action: 'list' })
   assert.equal(list.count, 1, `对象清单条数不对：${list.count}`)
   assert.deepEqual(list.objects[0].families, [WA_RENAMED2], `对象清单族不对：${JSON.stringify(list.objects[0].families)}`)
 })
 
 check('收尾-6 召回：断言编排2 取 5 条、跑校验2 取 2 条，旧族名全报「没有这个族」', () => {
-  const writeReply = call('exp_recall', { family: WA_RENAMED2, limit: 8 })
+  const writeReply = call('engram_recall', { family: WA_RENAMED2, limit: 8 })
   assert.equal(writeReply.mode, 'family', `断言编排2 召回 mode 不对：${writeReply.mode}`)
   assert.equal(writeReply.family, WA_RENAMED2, `断言编排2 召回 family 不对：${writeReply.family}`)
   assert.equal(writeReply.count, 5, `断言编排2 族内条数不对：${writeReply.count}`)
@@ -857,13 +857,13 @@ check('收尾-6 召回：断言编排2 取 5 条、跑校验2 取 2 条，旧族
   for (const id of [waContract.id, waRegression.id]) {
     assert.equal(writeIds.has(id), false, `改族到 跑校验2 的行还留在 断言编排2 的召回里：${id}`)
   }
-  const runReply = call('exp_recall', { family: RUN2, limit: 8 })
+  const runReply = call('engram_recall', { family: RUN2, limit: 8 })
   assert.equal(runReply.mode, 'family', `跑校验2 召回 mode 不对：${runReply.mode}`)
   assert.equal(runReply.count, 2, `跑校验2 族内条数不对：${runReply.count}`)
   assert.deepEqual(runReply.candidates.map((item) => item.id).sort(), [waContract.id, waRegression.id].sort(),
     `跑校验2 取到的行不对：${JSON.stringify(runReply.candidates.map((item) => item.id))}`)
   for (const old of [WA, WA_RENAMED, RUN]) {
-    expectThrows(`按旧族名 ${old} 召回`, () => call('exp_recall', { family: old }), /没有这个族/u)
+    expectThrows(`按旧族名 ${old} 召回`, () => call('engram_recall', { family: old }), /没有这个族/u)
   }
 })
 
@@ -881,8 +881,8 @@ function withFixture(prefix, fn) {
 }
 
 function seedFamilyRow(fixture, family = '甲族') {
-  fixture.call('exp_family', { action: 'create', family })
-  return fixture.call('exp_record', {
+  fixture.call('engram_family', { action: 'create', family })
+  return fixture.call('engram_record', {
     intent: `${family} 的种子经验`,
     action: `按${family}记一条种子`,
     outcome: 'success',
@@ -892,47 +892,47 @@ function seedFamilyRow(fixture, family = '甲族') {
 }
 
 function familyNamesOf(fixture) {
-  return (fixture.call('exp_family', { action: 'list' }).families || []).map((item) => item.family).sort()
+  return (fixture.call('engram_family', { action: 'list' }).families || []).map((item) => item.family).sort()
 }
 
-check('补充-1 非字符串族名 exp_family create：必须明确拒，不能建族', () => withFixture('iter-038-r4-s4-ns-create-', (fixture) => {
+check('补充-1 非字符串族名 engram_family create：必须明确拒，不能建族', () => withFixture('iter-038-r4-s4-ns-create-', (fixture) => {
   const before = familyNamesOf(fixture)
-  expectThrows('create family=["写断言X"]', () => fixture.call('exp_family', { action: 'create', family: ['写断言X'] }))
+  expectThrows('create family=["写断言X"]', () => fixture.call('engram_family', { action: 'create', family: ['写断言X'] }))
   assert.deepEqual(familyNamesOf(fixture), before, `非字符串族名被建成了族：${JSON.stringify(familyNamesOf(fixture))}`)
 }))
 
-check('补充-2 非字符串来源族名 exp_family rename：必须拒，不能真改名', () => withFixture('iter-038-r4-s4-ns-rename-', (fixture) => {
+check('补充-2 非字符串来源族名 engram_family rename：必须拒，不能真改名', () => withFixture('iter-038-r4-s4-ns-rename-', (fixture) => {
   seedFamilyRow(fixture)
   const before = familyNamesOf(fixture)
-  expectThrows('rename family=["甲族"]', () => fixture.call('exp_family', { action: 'rename', family: ['甲族'], newName: '乙族' }))
+  expectThrows('rename family=["甲族"]', () => fixture.call('engram_family', { action: 'rename', family: ['甲族'], newName: '乙族' }))
   assert.deepEqual(familyNamesOf(fixture), before, `非字符串来源族名被当成字符串执行了：${JSON.stringify(familyNamesOf(fixture))}`)
 }))
 
-check('补充-3 非字符串来源族名 exp_family merge：必须拒，不能真合并', () => withFixture('iter-038-r4-s4-ns-merge-', (fixture) => {
+check('补充-3 非字符串来源族名 engram_family merge：必须拒，不能真合并', () => withFixture('iter-038-r4-s4-ns-merge-', (fixture) => {
   seedFamilyRow(fixture)
   const before = familyNamesOf(fixture)
-  expectThrows('merge names=[["甲族"]]', () => fixture.call('exp_family', { action: 'merge', names: [['甲族']], newName: '乙族' }))
+  expectThrows('merge names=[["甲族"]]', () => fixture.call('engram_family', { action: 'merge', names: [['甲族']], newName: '乙族' }))
   assert.deepEqual(familyNamesOf(fixture), before, `非字符串来源族名被当成字符串执行了：${JSON.stringify(familyNamesOf(fixture))}`)
 }))
 
-check('补充-4 非字符串来源族名 exp_family delete：必须拒，不能真删空族', () => withFixture('iter-038-r4-s4-ns-delete-', (fixture) => {
-  fixture.call('exp_family', { action: 'create', family: '空族' })
+check('补充-4 非字符串来源族名 engram_family delete：必须拒，不能真删空族', () => withFixture('iter-038-r4-s4-ns-delete-', (fixture) => {
+  fixture.call('engram_family', { action: 'create', family: '空族' })
   const before = familyNamesOf(fixture)
-  expectThrows('delete family=["空族"]', () => fixture.call('exp_family', { action: 'delete', family: ['空族'] }))
+  expectThrows('delete family=["空族"]', () => fixture.call('engram_family', { action: 'delete', family: ['空族'] }))
   assert.deepEqual(familyNamesOf(fixture), before, `非字符串来源族名被当成字符串执行了：${JSON.stringify(familyNamesOf(fixture))}`)
 }))
 
-check('补充-5 非字符串目标族名 exp_family assign：必须拒，不能让行改族', () => withFixture('iter-038-r4-s4-ns-assign-', (fixture) => {
+check('补充-5 非字符串目标族名 engram_family assign：必须拒，不能让行改族', () => withFixture('iter-038-r4-s4-ns-assign-', (fixture) => {
   const seed = seedFamilyRow(fixture)
-  expectThrows('assign family=["乙族"]', () => fixture.call('exp_family', { action: 'assign', family: ['乙族'], ids: [seed.id] }))
+  expectThrows('assign family=["乙族"]', () => fixture.call('engram_family', { action: 'assign', family: ['乙族'], ids: [seed.id] }))
   const row = readStore(fixture.dataDir).experiences.find((item) => item.id === seed.id)
   assert.equal(row.family, '甲族', `非字符串目标族名把行改族了：${row.family}`)
   assert.equal(familyNamesOf(fixture).includes('乙族'), false, `非字符串目标族名建出了 乙族：${JSON.stringify(familyNamesOf(fixture))}`)
 }))
 
-check('补充-6 非字符串归属族 exp_type label：必须拒，不能登记方向', () => withFixture('iter-038-r4-s4-ns-label-', (fixture) => {
+check('补充-6 非字符串归属族 engram_type label：必须拒，不能登记方向', () => withFixture('iter-038-r4-s4-ns-label-', (fixture) => {
   const seed = seedFamilyRow(fixture)
-  expectThrows('label family=["甲族"]', () => fixture.call('exp_type', {
+  expectThrows('label family=["甲族"]', () => fixture.call('engram_type', {
     action: 'label',
     id: seed.id,
     labels: ['非字符串族名方向'],
@@ -947,9 +947,9 @@ check('补充-6 非字符串归属族 exp_type label：必须拒，不能登记�
     `非字符串归属族把方向挂到了行上：${JSON.stringify(row.context)}`)
 }))
 
-check('补充-7 非字符串族名 exp_recall({family})：必须明确拒，不能按字符串强转召回', () => withFixture('iter-038-r4-s4-ns-recall-', (fixture) => {
+check('补充-7 非字符串族名 engram_recall({family})：必须明确拒，不能按字符串强转召回', () => withFixture('iter-038-r4-s4-ns-recall-', (fixture) => {
   seedFamilyRow(fixture)
-  expectThrows('recall family=["甲族"]', () => fixture.call('exp_recall', { family: ['甲族'], limit: 8 }))
+  expectThrows('recall family=["甲族"]', () => fixture.call('engram_recall', { family: ['甲族'], limit: 8 }))
 }))
 
 /* -------------------------------------------------------------------------- */

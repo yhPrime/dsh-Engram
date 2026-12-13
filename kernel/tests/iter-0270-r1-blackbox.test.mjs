@@ -6,15 +6,15 @@
  * 纪律：只走公开入口——
  *  - 写：store.js 的 writeStore(dataDir, store, { layout: 'family' })；
  *  - 读：store.js 的 readStore(dataDir)（返回值即宿主看到的 store 形状）；
- *  - 工具：engine.js 的 createTools(...).find(name) → exp_record / exp_recall / exp_type 的 execute；
+ *  - 工具：engine.js 的 createTools(...).find(name) → engram_record / engram_recall / engram_type 的 execute；
  *  - 迁移：tools/migrate-family-layout.mjs 的 CLI（--data-dir / --dry-run），只在临时副本上跑。
  * 不 import familyOf / writeFamilyShards / familyShardsMismatch 等内部实现来「自证」；
  * 唯一例外是纯路径函数 familyRelPath——R1 新命名（清洗名~哈希[.N]）只靠它复现，
  * 族名/条数等语义断言仍从 _index.json / manifest / readStore 这些公开产物取。
  *
  * 覆盖：写盘布局（分类=文件夹、族=文件、行=经验）→ manifest schema3/layout →
- * readStore 深比较（id/字段/family）→ manifest 丢失/损坏/陈旧自愈 → exp_record 落族 →
- * exp_recall 召回 → 迁移 dry-run 不写盘 → 真实迁移 0 差异 → 二次迁移幂等。
+ * readStore 深比较（id/字段/family）→ manifest 丢失/损坏/陈旧自愈 → engram_record 落族 →
+ * engram_recall 召回 → 迁移 dry-run 不写盘 → 真实迁移 0 差异 → 二次迁移幂等。
  *
  * 回归点：D1 族名文件名碰撞覆盖丢行、D2 整分类消失后旧族文件未清理（readStore 复活旧行）、
  * D3 manifest 丢失自愈丢类型名——R1 修复后这些用例应转绿；再红即回归，不是测试自身问题。
@@ -414,12 +414,12 @@ test('11) manifest 陈旧（族文件多了一行）：读路径发现字节不�
   }
 })
 
-test('12) manifest 丢失后 exp_record 仍写回族文件，不退回 buckets 布局', () => {
+test('12) manifest 丢失后 engram_record 仍写回族文件，不退回 buckets 布局', () => {
   const dir = tempDir('rebuild-record')
   try {
     writeFamily(dir)
     fs.rmSync(path.join(dir, 'manifest.json'))
-    const record = toolOf(makeTools(dir), 'exp_record')
+    const record = toolOf(makeTools(dir), 'engram_record')
     const out = record.execute({ intent: '重建后新记一条推送', action: 'git push', context: ['DSH插件', '推送'] }, AGENT)
     assert.equal(out.action, 'added')
     assert.equal(manifestOf(dir).layout, LAYOUT)
@@ -468,12 +468,12 @@ test('14) writeStore 删除整类型最后一条：readStore 不得复活旧行'
   }
 })
 
-// ⚠️ D2：exp_type delete 把行改挂 ty_other 后，旧 ty_office 的族文件若仍在原处，重读时分类会复活。
-test('15) exp_type delete 分类：被删分类不得复活、行不得多份', () => {
+// ⚠️ D2：engram_type delete 把行改挂 ty_other 后，旧 ty_office 的族文件若仍在原处，重读时分类会复活。
+test('15) engram_type delete 分类：被删分类不得复活、行不得多份', () => {
   const dir = tempDir('exp-type-delete')
   try {
     writeFamily(dir)
-    const out = toolOf(makeTools(dir), 'exp_type').execute({ action: 'delete', name: '办公' }, AGENT)
+    const out = toolOf(makeTools(dir), 'engram_type').execute({ action: 'delete', name: '办公' }, AGENT)
     assert.equal(out.moved, 1)
     const store = readStore(dir)
     const office = store.types.find((type) => type.id === 'ty_office' || type.name === '办公')
@@ -484,13 +484,13 @@ test('15) exp_type delete 分类：被删分类不得复活、行不得多份', 
   }
 })
 
-// ⚠️ D2：exp_type merge 后旧分类目录的空壳（_type/_index）可能留下，但不得残留族文件、
+// ⚠️ D2：engram_type merge 后旧分类目录的空壳（_type/_index）可能留下，但不得残留族文件、
 // 也不得在 manifest/读回里复活旧分类；核心语义是「不多出旧桶、不多份行」。
-test('16) exp_type merge 分类：被合并分类不得复活、旧族文件/旧桶不得残留', () => {
+test('16) engram_type merge 分类：被合并分类不得复活、旧族文件/旧桶不得残留', () => {
   const dir = tempDir('exp-type-merge')
   try {
     writeFamily(dir)
-    const out = toolOf(makeTools(dir), 'exp_type').execute({ action: 'merge', names: ['开发', '办公'], newName: '统一' }, AGENT)
+    const out = toolOf(makeTools(dir), 'engram_type').execute({ action: 'merge', names: ['开发', '办公'], newName: '统一' }, AGENT)
     const dirs = fs.readdirSync(libraryRoot(dir)).sort()
     const manifest = manifestOf(dir)
     const staleFamilyFiles = []
@@ -552,13 +552,13 @@ test('18) Windows 上仅大小写不同的族名不得互相覆盖（Push 与 pu
   }
 })
 
-/* ---------------------------------------------------------------- 用例：exp_record → 落族 → exp_recall */
+/* ---------------------------------------------------------------- 用例：engram_record → 落族 → engram_recall */
 
-test('19) exp_record 自动按动作标签推导族键：落 library/<typeId>/推送族文件并可读回', () => {
+test('19) engram_record 自动按动作标签推导族键：落 library/<typeId>/推送族文件并可读回', () => {
   const dir = tempDir('record-family')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
-    const out = toolOf(makeTools(dir), 'exp_record').execute({ intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
+    const out = toolOf(makeTools(dir), 'engram_record').execute({ intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     assert.equal(out.action, 'added')
     const row = byId(readRows(dir)).get(out.id)
     assert.ok(row !== undefined)
@@ -578,7 +578,7 @@ test('20) 同族追加到同一文件、跨类型分目录，且全程不生成 
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const first = record.execute({ intent: '推送第一版', action: 'git push', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     const second = record.execute({ intent: '推送第二版', action: 'git push', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     const other = record.execute({ intent: '改课件', action: '改 a.pptx', context: ['课件', '编写'], typeName: '办公' }, AGENT)
@@ -600,7 +600,7 @@ test('21) 族键优先级：显式 family 压过动作标签；未显式时取�
   const dir = tempDir('record-priority')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
-    const record = toolOf(makeTools(dir), 'exp_record')
+    const record = toolOf(makeTools(dir), 'engram_record')
     const explicit = record.execute({ intent: '显式族', action: 'git push', context: ['DSH插件', '校验'], family: '发布', typeName: '开发' }, AGENT)
     const derived = record.execute({ intent: '两个动作标签', action: 'git push', context: ['DSH插件', '推送', '校验'], typeName: '开发' }, AGENT)
     const rows = byId(readRows(dir))
@@ -614,7 +614,7 @@ test('21) 族键优先级：显式 family 压过动作标签；未显式时取�
   }
 })
 
-test('22) exp_record 局部写只动被触及族文件；分族布局跳过压缩（无 cold/、无 buckets/）', () => {
+test('22) engram_record 局部写只动被触及族文件；分族布局跳过压缩（无 cold/、无 buckets/）', () => {
   const dir = tempDir('record-partial')
   try {
     const seed = seedStore()
@@ -623,7 +623,7 @@ test('22) exp_record 局部写只动被触及族文件；分族布局跳过压�
     const pushMtime = fs.statSync(pushFile).mtimeMs
     const pushBytes = fs.readFileSync(pushFile)
     // 极小压缩阈值：若走旧压缩逻辑，会立刻产生 cold/ 或拆桶；分族布局应直接跳过。
-    const record = toolOf(makeTools(dir, { compactShard: { maxBucketBytes: 1, hotMaxBytes: 1, nMax: 1, maxRounds: 8 } }), 'exp_record')
+    const record = toolOf(makeTools(dir, { compactShard: { maxBucketBytes: 1, hotMaxBytes: 1, nMax: 1, maxRounds: 8 } }), 'engram_record')
     const out = record.execute({ intent: '再跑一次测试', action: 'npm test', context: ['DSH插件', '校验'], typeName: '开发' }, AGENT)
     assert.equal(out.action, 'added')
     assert.equal(byId(readRows(dir)).get(out.id).typeId, 'ty_dev', '应复用已存在分类')
@@ -640,13 +640,13 @@ test('22) exp_record 局部写只动被触及族文件；分族布局跳过压�
   }
 })
 
-test('23) exp_recall：分别按两个族的意图召回，都能命中对应族文件里的经验', () => {
+test('23) engram_recall：分别按两个族的意图召回，都能命中对应族文件里的经验', () => {
   const dir = tempDir('recall')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const recall = toolOf(tools, 'engram_recall')
     const push = record.execute({ intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     const verify = record.execute({ intent: '跑测试校验契约', action: 'npm test', context: ['DSH插件', '校验'], typeName: '开发' }, AGENT)
     const recallIds = (intent) => {
@@ -660,14 +660,14 @@ test('23) exp_recall：分别按两个族的意图召回，都能命中对应族
   }
 })
 
-test('24) manifest 丢失后 exp_recall 仍能召回（读路径自愈 + 族文件遍历）', () => {
+test('24) manifest 丢失后 engram_recall 仍能召回（读路径自愈 + 族文件遍历）', () => {
   const dir = tempDir('recall-rebuild')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
     const tools = makeTools(dir)
-    const out = toolOf(tools, 'exp_record').execute({ intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
+    const out = toolOf(tools, 'engram_record').execute({ intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     fs.rmSync(path.join(dir, 'manifest.json'))
-    const hit = toolOf(tools, 'exp_recall').execute({ intent: '推送发布安装', limit: 5, all: true }, AGENT)
+    const hit = toolOf(tools, 'engram_recall').execute({ intent: '推送发布安装', limit: 5, all: true }, AGENT)
     const found = (hit.candidates || []).flatMap((candidate) => (candidate.evidence || []).map((item) => item.id))
     assert.ok(found.includes(out.id), 'manifest 丢失后召回不应丢经验')
     assert.equal(manifestOf(dir).layout, LAYOUT)

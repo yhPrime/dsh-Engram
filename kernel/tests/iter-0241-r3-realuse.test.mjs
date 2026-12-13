@@ -9,13 +9,13 @@
  *    data.turn/name/arguments；turn/end；宿主同款 session.v4.jsonl.zstd（无 zstd 时退回 .jsonl）；
  *  - 一个 recorder 贯穿 6 个会话、24 个回合：
  *      开发交付 5 / 文档交付 4 / 数据整理 4（污染型）/ 发布 4 / 只读排查 3 / 宿主注入开头 4；
- *  - 写入只经 createTools 的 exp_record；观察只经 readStore / visibleExperiences / exp_recall
+ *  - 写入只经 createTools 的 engram_record；观察只经 readStore / visibleExperiences / engram_recall
  *    与 manifest.json + buckets/*.jsonl 的公开文件格式。
  *
  * 断言口径（派单 §4）：
  *  a) 污染型回合（数据整理）新增行的对象标签只能是「代码」，不得出现 课件/PPT/Word/教案 等；
  *  b) 新增可见行：未分类 = 0、无标签 = 0；每条至少一个对象面 + 一个动作面；
- *  c) 抽查 3 条新增行，用它的标签词做 exp_recall 的 intent 能召回自己；
+ *  c) 抽查 3 条新增行，用它的标签词做 engram_recall 的 intent 能召回自己；
  *     召回不到按「已知缺口」跳过该断言（0.24.0 的 pending 新行 top-8 问题未修）；
  *  d) 库规模自洽：manifest 声明条数 = 分片解析条数 = readStore 条数；基线 + 新增 = 写入后；
  *     真实库 manifest.json 的 sha256 前后一致；
@@ -492,7 +492,7 @@ async function setupAndDrive() {
   let currentKey = ''
   const config = { dataDir, sessionsRoot }
   const tools = createTools(config, (definition) => {
-    if (definition.name !== 'exp_record') return definition
+    if (definition.name !== 'engram_record') return definition
     const original = definition.execute
     return {
       ...definition,
@@ -509,10 +509,10 @@ async function setupAndDrive() {
       },
     }
   })
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
-  assert.ok(record, 'exp_record 未注册')
-  assert.ok(recall, 'exp_recall 未注册')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
+  assert.ok(record, 'engram_record 未注册')
+  assert.ok(recall, 'engram_recall 未注册')
   const recorder = createAutoRecorder({ config, record, audit: (_config, line) => auditLines.push(String(line)) })
   const host = createSessionHost(sessionsRoot)
 
@@ -835,7 +835,7 @@ test('2) 真实会话形状：24 回合 / 6 类场景都被真实钩子消费，
   assert.equal(ctx.turnReports.length, 24, '应模拟 24 个回合（5+4+4+4+3+4）')
   assert.equal(writeTurns.length, 21, '交付类回合应为 21 个')
   assert.equal(ctx.recordCalls.length, writeTurns.length,
-    `每个交付回合应发起一次 exp_record，实际 ${ctx.recordCalls.length} 次 / 交付回合 ${writeTurns.length} 个`)
+    `每个交付回合应发起一次 engram_record，实际 ${ctx.recordCalls.length} 次 / 交付回合 ${writeTurns.length} 个`)
   assert.equal(ctx.newRecords.length, writeTurns.length,
     `21 个交付回合应各新增一条记录，实际新增 ${ctx.newRecords.length} 条`)
   assert.equal(addedCalls.length, ctx.newRecords.length,
@@ -849,7 +849,7 @@ test('2) 真实会话形状：24 回合 / 6 类场景都被真实钩子消费，
   for (const call of ctx.recordCalls) {
     const turn = turnByKey.get(call.key)
     assert.ok(turn, `回执找不到对应回合：${call.key}`)
-    assert.equal(call.args.origin, 'auto', '钩子传给 exp_record 的 origin 必须是 auto')
+    assert.equal(call.args.origin, 'auto', '钩子传给 engram_record 的 origin 必须是 auto')
     assert.equal(call.args.intent, turn.user, `回合 ${call.key} 的 intent 不是真实用户消息`)
     assert.ok(Array.isArray(call.args.context) && call.args.context.length > 0,
       `回合 ${call.key} 的自动记录没有自带标签`)
@@ -952,7 +952,7 @@ test('8) 只读排查回合不落库（read/grep/glob 不是交付动作）', ()
   assert.equal(readOnlyRows.length, 0,
     `只读回合落了 ${readOnlyRows.length} 条：${readOnlyRows.map((row) => row.intent).join(' | ')}`)
   assert.equal(readOnlyCalls.length, 0,
-    `只读回合发起了 ${readOnlyCalls.length} 次 exp_record`)
+    `只读回合发起了 ${readOnlyCalls.length} 次 engram_record`)
   const readTurns = ctx.turnReports.filter((turn) => turn.scenario === 'read')
   assert.equal(readTurns.length, 3, '只读场景应跑 3 个回合')
 })
@@ -983,7 +983,7 @@ test('9) 宿主注入文本不当 intent：落库的是真实消息，脏行 = 0
 // 标签只落库，召回排序仍主要走 intent/action 词面；新写入的 pending 行还会被成熟条挤出簇内 top-8。
 // 派单要求「召回不到就如实写成已知缺口并跳过该断言」，所以这里只校验探针本身可执行，
 // 命中不足时用 skip 留证据（不判失败、也不做绿）。
-test('10) 抽查 3 条新增行：用它的标签词做 intent，exp_recall 能召回自己（召回不到按已知缺口跳过）', (t) => {
+test('10) 抽查 3 条新增行：用它的标签词做 intent，engram_recall 能召回自己（召回不到按已知缺口跳过）', (t) => {
   assert.equal(sampleRows.length, 3, '应抽查 3 条新增行')
   for (const [key, turn, row] of sampleRows) {
     assert.ok(row, `没有找到 ${key} 场景第 ${turn} 回合的新增行，无法抽查`)

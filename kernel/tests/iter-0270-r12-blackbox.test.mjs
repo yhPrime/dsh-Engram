@@ -13,20 +13,20 @@ import { lifecycleMetaOf } from '../retrieval.js'
 /**
  * 0.27.0 P0 分族存储 · R12 黑盒（公开入口新组合）
  *
- * 只走公开入口：exp_record / exp_feedback / exp_review / exp_type / exp_recall
+ * 只走公开入口：engram_record / engram_feedback / engram_review / engram_type / engram_recall
  * + 迁移工具 CLI。断言落在磁盘事实（族文件集合、`_index.json`、manifest、
  * 字节/mtime、回执）上。
  *
  * 五组组合：
- *  1) exp_record 复活后接着 exp_feedback 再 retire：G/反馈账本/hits/族文件在
+ *  1) engram_record 复活后接着 engram_feedback 再 retire：G/反馈账本/hits/族文件在
  *     「退休→重记复活→反馈→再退休→再复活」链路里始终同源；
- *  2) exp_type merge 后目标分类 created 与族文件：新建目标有行时无 created、
+ *  2) engram_type merge 后目标分类 created 与族文件：新建目标有行时无 created、
  *     全空来源合并出 0 行目标时 created:true、目标拿到行后 created 撤销；
- *  3) exp_review stale 后再 exp_record：重记不新开行、hits/outcome/GOutcome 更新、
+ *  3) engram_review stale 后再 engram_record：重记不新开行、hits/outcome/GOutcome 更新、
  *     族文件不换，stale 状态与召回证据一致；复核后重记继续复用同一行；
  *  4) 迁移工具在「迁移后记录过新经验」再 dry-run：统计含新行、字节/mtime 零写盘、
  *     私有临时目录清空、两次输出一致；
- *  5) 删 manifest 后 exp_feedback 首次落盘：回执 G_before/G_after 与落盘/召回同源，
+ *  5) 删 manifest 后 engram_feedback 首次落盘：回执 G_before/G_after 与落盘/召回同源，
  *     空分类 created、未分族计数、未涉及族文件都不被重建写坏；旧库行（GOutcome 与
  *     outcome 基准不一致）删 manifest 后首次反馈同样一致。
  */
@@ -349,13 +349,13 @@ function evidenceOf(recallTool, dir, intent, id) {
 
 /* ================================================================ 1) 复活 → 反馈 → 退休 */
 
-test('R12-01) exp_record 复活后接着 exp_feedback 再 retire：G/反馈账本/hits/族文件在「退休↔复活」链路里始终同源', () => {
+test('R12-01) engram_record 复活后接着 engram_feedback 再 retire：G/反馈账本/hits/族文件在「退休↔复活」链路里始终同源', () => {
   const dir = familyFixture(seedStore(), 'revive-feedback-retire')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const review = toolOf(tools, 'exp_review')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const review = toolOf(tools, 'engram_review')
     const base = { intent: 'R12 复活后反馈', action: 'r12 revive feedback', context: ['DSH插件', '校验'], typeName: '开发', family: '推送', outcome: 'success' }
     const made = record.execute(base, AGENT)
     assert.equal(made.action, 'added')
@@ -384,7 +384,7 @@ test('R12-01) exp_record 复活后接着 exp_feedback 再 retire：G/反馈账�
     assert.equal(Number(manifestOf(dir).stats.visible), 4, '退休后 manifest.stats.visible 未减 1')
     assert.deepEqual(auditTriple(dir), [], 'retire 后的四方对账')
 
-    // exp_record 复活：同做法重记，显式换族；G 必须由「新基准 + 旧反馈日志」重放得出。
+    // engram_record 复活：同做法重记，显式换族；G 必须由「新基准 + 旧反馈日志」重放得出。
     const revived = record.execute({ ...base, family: '归档' }, AGENT)
     assert.equal(revived.action, 'revived', '同做法重记应走复活路径')
     assert.equal(String(revived.id), id, '复活应复用原 id')
@@ -453,12 +453,12 @@ test('R12-01) exp_record 复活后接着 exp_feedback 再 retire：G/反馈账�
 
 /* ================================================================ 2) merge 后目标分类 created 与族文件 */
 
-test('R12-02) exp_type merge 后目标分类 created 与族文件：有行目标无 created、空来源合并出 created:true 的目标、拿到行后撤销 created', () => {
+test('R12-02) engram_type merge 后目标分类 created 与族文件：有行目标无 created、空来源合并出 created:true 的目标、拿到行后撤销 created', () => {
   const dir = familyFixture(seedStore(), 'merge-created-family')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
     const beforeRows = new Map(readRows(dir).map((row) => [String(row.id), {
       hits: row.hits, G: row.G, GOutcome: row.GOutcome, outcome: row.outcome, family: row.family, context: row.context,
     }]))
@@ -560,13 +560,13 @@ test('R12-02) exp_type merge 后目标分类 created 与族文件：有行目标
 
 /* ================================================================ 3) stale 后重记 */
 
-test('R12-03) exp_review stale 后再 exp_record：重记不新开行、hits/outcome/基准更新、族文件不换、状态与召回证据一致', () => {
+test('R12-03) engram_review stale 后再 engram_record：重记不新开行、hits/outcome/基准更新、族文件不换、状态与召回证据一致', () => {
   const dir = familyFixture(seedStore(), 'stale-then-record')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const review = toolOf(tools, 'exp_review')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const review = toolOf(tools, 'engram_review')
+    const recall = toolOf(tools, 'engram_recall')
     const base = { intent: 'R12 stale 后重记', action: 'r12 stale record', context: ['DSH插件', '校验'], typeName: '开发', family: '校验', outcome: 'success' }
     const made = record.execute(base, AGENT)
     const id = String(made.id)
@@ -641,16 +641,16 @@ test('R12-04) 迁移工具在「迁移后记录过新经验」再 dry-run：统�
   let tmpSandbox = ''
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const review = toolOf(tools, 'exp_review')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const review = toolOf(tools, 'engram_review')
     const made = record.execute({ intent: 'R12 迁移后新记', action: 'r12 post migrate record', context: ['DSH插件', '验收'], typeName: '开发', family: '验收', outcome: 'success' }, AGENT)
     assert.equal(made.action, 'added')
     assert.equal(familyBucket(dir, 'ty_dev', '验收').count, 1, '迁移后新记录未落到新族')
     feedback.execute({ id: made.id, result: 'helped' }, AGENT)
     review.execute({ action: 'retire', id: made.id, note: 'R12 迁移后退休' }, AGENT)
     // 再写一个空分类与一次合并，确保 dry-run 面对的不只是「刚迁移完」的形态。
-    const typeTool = toolOf(tools, 'exp_type')
+    const typeTool = toolOf(tools, 'engram_type')
     typeTool.execute({ action: 'create', name: '迁移后空柜' }, AGENT)
     typeTool.execute({ action: 'merge', names: ['办公'], newName: '研发' }, AGENT)
     const rows = readRows(dir)
@@ -685,14 +685,14 @@ test('R12-04) 迁移工具在「迁移后记录过新经验」再 dry-run：统�
 
 /* ================================================================ 5) 删 manifest 后首次反馈 */
 
-test('R12-05) 删 manifest 后 exp_feedback 首次落盘：回执 G_before/G_after 与落盘/召回同源，created/未分族/未涉及族文件不被重建写坏', () => {
+test('R12-05) 删 manifest 后 engram_feedback 首次落盘：回执 G_before/G_after 与落盘/召回同源，created/未分族/未涉及族文件不被重建写坏', () => {
   const dir = familyFixture(seedStore(), 'feedback-after-manifest-loss')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const recall = toolOf(tools, 'exp_recall')
-    const typeTool = toolOf(tools, 'exp_type')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const recall = toolOf(tools, 'engram_recall')
+    const typeTool = toolOf(tools, 'engram_type')
 
     // 造一条未分族行（没有动作标签）用于验证重建时 `未分族` 计数不丢。
     const unfiled = record.execute({ intent: 'R12 无动作标签的旧经验', action: 'r12 unfiled', context: ['DSH插件'], typeName: '开发', outcome: 'success' }, AGENT)
@@ -704,7 +704,7 @@ test('R12-05) 删 manifest 后 exp_feedback 首次落盘：回执 G_before/G_aft
     const unfiledRel = Object.keys(hashesBeforeDelete).find((rel) => rel.startsWith('ty_dev/未分族~'))
     assert.ok(unfiledRel !== undefined, '前置：未分族族文件应在')
 
-    // 删 manifest：读路径自愈重建 manifest，然后 exp_feedback 写回。
+    // 删 manifest：读路径自愈重建 manifest，然后 engram_feedback 写回。
     fs.rmSync(path.join(dir, 'manifest.json'))
     assert.equal(fs.existsSync(path.join(dir, 'manifest.json')), false)
     const unfiledBefore = rowOf(dir, unfiled.id)
@@ -758,8 +758,8 @@ test('R12-05) 删 manifest 后 exp_feedback 首次落盘：回执 G_before/G_aft
   const legacyDir = unnormalizedFamilyFixture(legacySeedStore(), 'legacy-feedback-after-manifest-loss')
   try {
     const tools = makeTools(legacyDir)
-    const feedback = toolOf(tools, 'exp_feedback')
-    const recall = toolOf(tools, 'exp_recall')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const recall = toolOf(tools, 'engram_recall')
     const before = rowOf(legacyDir, 'ex_legacy')
     assert.equal(Number(before.G), 1, '前置：旧库行迁移后应保持原 G')
     assert.equal(Number(before.GOutcome), 1, '前置：旧库行的基准应是原 G')
@@ -784,8 +784,8 @@ test('R12-05) 删 manifest 后 exp_feedback 首次落盘：回执 G_before/G_aft
   const agedDir = unnormalizedFamilyFixture(agedLegacySeedStore(), 'aged-feedback-after-manifest-loss')
   try {
     const tools = makeTools(agedDir)
-    const feedback = toolOf(tools, 'exp_feedback')
-    const recall = toolOf(tools, 'exp_recall')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const recall = toolOf(tools, 'engram_recall')
     const before = rowOf(agedDir, 'ex_aged_legacy')
     assert.ok(Math.abs(Number(before.G) - replayFeedback(0.8, [{ result: 'hurt', eta: 0.35 }, { result: 'helped', eta: 0.35 }])) < 1e-9, '前置：读时不应折叠超窗事件')
     fs.rmSync(path.join(agedDir, 'manifest.json'))

@@ -5,15 +5,15 @@
  *  - docs/计划书/计划书-0.38-记录链路与对象记录-2026-11-20.md §3.6/§3.7，缺陷表第 5、6 条
  *    （回执上限：tagsRejected 截前 4 条/200 码元、tagWarning 截 900、对象名截 40，整包 <2KB；
  *      长驻进程词表缓存按 mtime 重载）；
- *  - 第 4 轮修复 commit 5cdd7e6（修 r4 12 处缺陷）与 a98011e（exp_recall({family}) 候选带 family + context/tags）。
+ *  - 第 4 轮修复 commit 5cdd7e6（修 r4 12 处缺陷）与 a98011e（engram_recall({family}) 候选带 family + context/tags）。
  *
  * 本文件全部换第 4 轮没打过的角度：
  *  A) \p{Cf}/\p{M} 不只在 validateFamilyName 里打，而是逐字符在六个入口
- *     （validateFamilyName / exp_record.family / exp_object 步 / exp_family create / exp_family assign / label）
+ *     （validateFamilyName / engram_record.family / engram_object 步 / engram_family create / engram_family assign / label）
  *     跑成一致性矩阵：纯不可见 vs 混可见 的文案是否稳定、各入口是否同一裁定。
  *     新角度：U+FEFF 在 JS 里是 WhiteSpace，会被 normalizeFamilyName 的 `\s+`→空格 + 汉字间空格折叠吃掉，
- *     于是「先归一后校验」的入口（exp_record / exp_object）与「先校验」的入口（validateFamilyName /
- *     exp_family / label）对同一串给出不同裁定——这条正是本轮要抓的入口不一致。
+ *     于是「先归一后校验」的入口（engram_record / engram_object）与「先校验」的入口（validateFamilyName /
+ *     engram_family / label）对同一串给出不同裁定——这条正是本轮要抓的入口不一致。
  *     另一个新角度：r4 只挡 \p{Cf}/\p{M}，Unicode 里还有别的「肉眼不可见但非 Cf/M」的填充符
  *     （HANGUL FILLER U+3164 / U+115F / U+FFA0、BRANLE BLANK U+2800），它们仍能造出隐形同名族。
  *  B) mtime 重载：首次 true / 同 mtime false / 改文件 true 且方向立刻改边（不复用旧缓存）；
@@ -22,7 +22,7 @@
  *     前 4 条截断、900 汇总独立模型对拍、整包 <2KB、对象名 40、merge sources ≤20×40。
  *  D) saveTagOverride / remapDirectionFamily 写后「模块索引 == 磁盘」逐条对拍，且 ensureTagOverrides 返回 false。
  *  E) 非字符串 family 在 record/object/label/recall/family 五处都拒，且词表/库零变化（目录内容快照对拍）。
- *  F) 第 4 轮点⑤（exp_recall({family}) 候选带 family + context/tags）两条分支复验 + 新角度缺陷。
+ *  F) 第 4 轮点⑤（engram_recall({family}) 候选带 family + context/tags）两条分支复验 + 新角度缺陷。
  *
  * 约定：
  *  - 只读 kernel 源码；所有夹具在临时目录（fs.mkdtempSync），不碰真实经验库 C:\Users\yh\WorkDeepSeek\.exp；
@@ -176,7 +176,7 @@ function rejectedPartsModel(values) {
 
 /** 铺一条「写断言」经验，给 label / assign 当落点。 */
 function seedWriteAssertRow(call) {
-  const seed = call('exp_record', {
+  const seed = call('engram_record', {
     intent: '写契约断言的做法',
     action: '按契约逐字段写断言',
     outcome: 'success',
@@ -244,14 +244,14 @@ check('A5 文案优先级稳定：不可见字符先于「版本号/对象词/�
   }
 })
 
-check('A6 exp_record.family：\\p{Cf}/\\p{M}（除 U+FEFF）全部 skipped，reason =「族名不合法：<原文案>」，零行落库', () => {
+check('A6 engram_record.family：\\p{Cf}/\\p{M}（除 U+FEFF）全部 skipped，reason =「族名不合法：<原文案>」，零行落库', () => {
   const dir = newDir('entry-record')
   const call = makeTools(dir)
   const variants = [...MIXED_CF, ...PURE_CF.filter((ch) => ch !== '\ufeff'), ...MIXED_M, ...PURE_M]
   for (let index = 0; index < variants.length; index += 1) {
     const raw = variants[index]
     const expected = `族名不合法：${captureThrow(() => validateFamilyName(normalizeFamilyName(raw)))}`
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `不可见族名入口探针 ${index}`,
       action: `按契约逐字段写断言（不可见族名 ${index}）`,
       outcome: 'success',
@@ -264,21 +264,21 @@ check('A6 exp_record.family：\\p{Cf}/\\p{M}（除 U+FEFF）全部 skipped，rea
   assert.equal(rowsOf(dir).length, 0, '被拒的不可见族名不得落库')
 })
 
-check('A7 exp_object 步：\\p{Cf}/\\p{M}（除 U+FEFF）抛原文案，objects.jsonl / families.json 都不写', () => {
+check('A7 engram_object 步：\\p{Cf}/\\p{M}（除 U+FEFF）抛原文案，objects.jsonl / families.json 都不写', () => {
   const dir = newDir('entry-object')
   const call = makeTools(dir)
   const variants = [...MIXED_CF, ...PURE_CF.filter((ch) => ch !== '\ufeff'), ...MIXED_M, ...PURE_M]
   for (let index = 0; index < variants.length; index += 1) {
     const raw = variants[index]
     const expected = captureThrow(() => validateFamilyName(raw))
-    const message = captureThrow(() => call('exp_object', { action: 'create', object: `不可见族对象 ${index}`, chain: [{ family: raw }] }))
+    const message = captureThrow(() => call('engram_object', { action: 'create', object: `不可见族对象 ${index}`, chain: [{ family: raw }] }))
     assert.equal(message, expected, `family=${JSON.stringify(raw)} 应抛原文案，实际 ${JSON.stringify(message)}`)
   }
   assert.equal(fs.existsSync(objectsFile(dir)), false, '被拒的对象不得写出 objects.jsonl')
   assert.equal(fs.existsSync(familiesFile(dir)), false, '被拒的族不得写进 families.json')
 })
 
-check('A8 exp_family create / assign：\\p{Cf}/\\p{M}（除 U+FEFF）抛原文案，族不登记、行不改', () => {
+check('A8 engram_family create / assign：\\p{Cf}/\\p{M}（除 U+FEFF）抛原文案，族不登记、行不改', () => {
   const dir = newDir('entry-family')
   const call = makeTools(dir)
   const seed = seedWriteAssertRow(call)
@@ -286,16 +286,16 @@ check('A8 exp_family create / assign：\\p{Cf}/\\p{M}（除 U+FEFF）抛原文�
   for (let index = 0; index < variants.length; index += 1) {
     const raw = variants[index]
     const expected = captureThrow(() => validateFamilyName(raw))
-    const createMessage = captureThrow(() => call('exp_family', { action: 'create', family: raw }))
+    const createMessage = captureThrow(() => call('engram_family', { action: 'create', family: raw }))
     assert.equal(createMessage, expected, `create family=${JSON.stringify(raw)} 应抛原文案，实际 ${JSON.stringify(createMessage)}`)
-    const assignMessage = captureThrow(() => call('exp_family', { action: 'assign', ids: [seed.id], family: raw }))
+    const assignMessage = captureThrow(() => call('engram_family', { action: 'assign', ids: [seed.id], family: raw }))
     assert.equal(assignMessage, expected, `assign family=${JSON.stringify(raw)} 应抛原文案，实际 ${JSON.stringify(assignMessage)}`)
   }
   assert.equal(rowOf(dir, seed.id).family, '写断言', '被拒的 assign 不得改行族')
   assert.equal(fs.existsSync(familiesFile(dir)), false, '被拒的 create 不得写 families.json')
 })
 
-check('A9 label（exp_type label，facet=direction）：\\p{Cf}/\\p{M}（除 U+FEFF）抛原文案，行/词表零变化', () => {
+check('A9 label（engram_type label，facet=direction）：\\p{Cf}/\\p{M}（除 U+FEFF）抛原文案，行/词表零变化', () => {
   const dir = newDir('entry-label')
   const call = makeTools(dir)
   const seed = seedWriteAssertRow(call)
@@ -304,7 +304,7 @@ check('A9 label（exp_type label，facet=direction）：\\p{Cf}/\\p{M}（除 U+F
   for (let index = 0; index < variants.length; index += 1) {
     const raw = variants[index]
     const expected = captureThrow(() => validateFamilyName(raw))
-    const message = captureThrow(() => call('exp_type', {
+    const message = captureThrow(() => call('engram_type', {
       action: 'label', id: seed.id, labels: [`方向探针${index}甲`], facet: 'direction', family: raw,
     }))
     assert.equal(message, expected, `label family=${JSON.stringify(raw)} 应抛原文案，实际 ${JSON.stringify(message)}`)
@@ -326,7 +326,7 @@ check('A10 六入口一致性矩阵：同一不可见族名在 validateFamilyNam
   for (let index = 0; index < variants.length; index += 1) {
     const raw = variants[index]
     const expected = captureThrow(() => validateFamilyName(raw))
-    const recordOut = call('exp_record', {
+    const recordOut = call('engram_record', {
       intent: `矩阵探针 ${index}`,
       action: `按契约逐字段写断言（矩阵探针 ${index}）`,
       outcome: 'success',
@@ -338,11 +338,11 @@ check('A10 六入口一致性矩阵：同一不可见族名在 validateFamilyNam
       : 'accept'
     const verdicts = [
       ['validateFamilyName', expected],
-      ['exp_record', recordVerdict],
-      ['exp_object', captureThrow(() => call('exp_object', { action: 'create', object: `矩阵对象 ${index}`, chain: [{ family: raw }] }))],
-      ['exp_family.create', captureThrow(() => call('exp_family', { action: 'create', family: raw }))],
-      ['exp_family.assign', captureThrow(() => call('exp_family', { action: 'assign', ids: [seed.id], family: raw }))],
-      ['label', captureThrow(() => call('exp_type', { action: 'label', id: seed.id, labels: [`矩阵方向${index}`], facet: 'direction', family: raw }))],
+      ['engram_record', recordVerdict],
+      ['engram_object', captureThrow(() => call('engram_object', { action: 'create', object: `矩阵对象 ${index}`, chain: [{ family: raw }] }))],
+      ['engram_family.create', captureThrow(() => call('engram_family', { action: 'create', family: raw }))],
+      ['engram_family.assign', captureThrow(() => call('engram_family', { action: 'assign', ids: [seed.id], family: raw }))],
+      ['label', captureThrow(() => call('engram_type', { action: 'label', id: seed.id, labels: [`矩阵方向${index}`], facet: 'direction', family: raw }))],
     ]
     for (const [entry, verdict] of verdicts) {
       if (verdict !== expected) problems.push(`family=${JSON.stringify(raw)} ${entry}=${JSON.stringify(verdict)} ≠ ${JSON.stringify(expected)}`)
@@ -360,20 +360,20 @@ check('U+FEFF 混可见：六入口一致拒收（validateFamilyName / create / 
 
   const dirA = newDir('feff-create')
   const callA = makeTools(dirA)
-  const createMessage = captureThrow(() => callA('exp_family', { action: 'create', family: raw }))
-  if (createMessage !== '族名不能含零宽/不可见字符') problems.push(`exp_family.create=${JSON.stringify(createMessage)}`)
+  const createMessage = captureThrow(() => callA('engram_family', { action: 'create', family: raw }))
+  if (createMessage !== '族名不能含零宽/不可见字符') problems.push(`engram_family.create=${JSON.stringify(createMessage)}`)
 
   const dirB = newDir('feff-label')
   const callB = makeTools(dirB)
   const seed = seedWriteAssertRow(callB)
-  const labelMessage = captureThrow(() => callB('exp_type', {
+  const labelMessage = captureThrow(() => callB('engram_type', {
     action: 'label', id: seed.id, labels: ['BOM 方向探针'], facet: 'direction', family: raw,
   }))
   if (labelMessage !== '族名不能含零宽/不可见字符') problems.push(`label=${JSON.stringify(labelMessage)}`)
 
   const dirC = newDir('feff-record')
   const callC = makeTools(dirC)
-  const recordOut = callC('exp_record', {
+  const recordOut = callC('engram_record', {
     intent: 'BOM 混写族名探针',
     action: '按契约逐字段写断言（BOM 混写族名）',
     outcome: 'success',
@@ -382,18 +382,18 @@ check('U+FEFF 混可见：六入口一致拒收（validateFamilyName / create / 
   })
   if (recordOut.skipped !== true) {
     const landed = rowOf(dirC, recordOut.id)
-    problems.push(`exp_record 接受了「写\\uFEFF断言」并落库为 ${JSON.stringify(landed && landed.family)}（应与其它入口一致拒收）`)
+    problems.push(`engram_record 接受了「写\\uFEFF断言」并落库为 ${JSON.stringify(landed && landed.family)}（应与其它入口一致拒收）`)
   } else if (!/零宽|不可见/u.test(String(recordOut.reason || ''))) {
-    problems.push(`exp_record 拒收文案不是不可见字符：${JSON.stringify(recordOut.reason)}`)
+    problems.push(`engram_record 拒收文案不是不可见字符：${JSON.stringify(recordOut.reason)}`)
   }
   const dirD = newDir('feff-object')
   const callD = makeTools(dirD)
-  const objectMessage = captureThrow(() => callD('exp_object', { action: 'create', object: 'BOM 对象', chain: [{ family: raw }] }))
+  const objectMessage = captureThrow(() => callD('engram_object', { action: 'create', object: 'BOM 对象', chain: [{ family: raw }] }))
   if (objectMessage === null) {
     const registry = readFamilyRegistry(dirD)
-    problems.push(`exp_object 接受并登记族 ${JSON.stringify(registry.map((entry) => entry.name))}（没有抛任何错）`)
+    problems.push(`engram_object 接受并登记族 ${JSON.stringify(registry.map((entry) => entry.name))}（没有抛任何错）`)
   } else if (!/零宽|不可见/u.test(objectMessage)) {
-    problems.push(`exp_object 报错文案不是不可见字符：${JSON.stringify(objectMessage)}`)
+    problems.push(`engram_object 报错文案不是不可见字符：${JSON.stringify(objectMessage)}`)
   }
 
   assert.equal(
@@ -411,7 +411,7 @@ check('[缺陷] 非 \\p{Cf}/\\p{M} 的不可见填充符（U+3164/U+115F/U+FFA0/
   }
   const dir = newDir('invisible-filler')
   const call = makeTools(dir)
-  const seed = call('exp_record', {
+  const seed = call('engram_record', {
     intent: '可见族铺底',
     action: '按契约逐字段写断言',
     outcome: 'success',
@@ -419,7 +419,7 @@ check('[缺陷] 非 \\p{Cf}/\\p{M} 的不可见填充符（U+3164/U+115F/U+FFA0/
   })
   assert.ok(seed.id, JSON.stringify(seed))
   for (const ch of ['\u3164', '\u115f', '\uffa0', '\u2800']) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `不可见填充符探针 U+${ch.codePointAt(0).toString(16).toUpperCase()}`,
       action: `按契约逐字段写断言（填充符 U+${ch.codePointAt(0).toString(16).toUpperCase()}）`,
       outcome: 'success',
@@ -428,13 +428,13 @@ check('[缺陷] 非 \\p{Cf}/\\p{M} 的不可见填充符（U+3164/U+115F/U+FFA0/
     })
     if (out.skipped !== true) {
       const landed = rowOf(dir, out.id)
-      problems.push(`U+${ch.codePointAt(0).toString(16).toUpperCase()} 被 exp_record 接受并落库为 ${JSON.stringify(landed && landed.family)}（应拒收）`)
+      problems.push(`U+${ch.codePointAt(0).toString(16).toUpperCase()} 被 engram_record 接受并落库为 ${JSON.stringify(landed && landed.family)}（应拒收）`)
       continue
     }
   }
-  const families = (call('exp_family', { action: 'list' }).families || []).map((item) => item.family)
+  const families = (call('engram_family', { action: 'list' }).families || []).map((item) => item.family)
   const lookAlike = families.filter((name) => name.replace(/[\u3164\u115f\uffa0\u2800]/gu, '') === '写断言' && name !== '写断言')
-  if (lookAlike.length > 0) problems.push(`exp_family list 里与「写断言」肉眼同名的隐形族并存：${JSON.stringify(lookAlike)}`)
+  if (lookAlike.length > 0) problems.push(`engram_family list 里与「写断言」肉眼同名的隐形族并存：${JSON.stringify(lookAlike)}`)
   assert.equal(
     problems.length,
     0,
@@ -451,16 +451,16 @@ check('A12 口径边界（非隐身场景）：U+00A0 空格与拉丁基字组�
   const nbsp = '写\u00a0断言'
   assert.equal(captureThrow(() => validateFamilyName(nbsp)), null, 'NBSP 不是隐形字符，validateFamilyName 应接受')
   assert.equal(normalizeFamilyName(nbsp), '写断言')
-  const created = call('exp_family', { action: 'create', family: nbsp })
+  const created = call('engram_family', { action: 'create', family: nbsp })
   assert.equal(created.family, '写断言', JSON.stringify(created))
-  const rec = call('exp_record', {
+  const rec = call('engram_record', {
     intent: 'NBSP 族名折算',
     action: '按契约逐字段写断言（NBSP 族名）',
     outcome: 'success',
     family: nbsp,
   })
-  assert.equal(rowOf(dir, rec.id).family, '写断言', 'exp_record 应与 exp_family 折到同一族')
-  const obj = call('exp_object', { action: 'create', object: 'NBSP 对象', chain: [{ family: nbsp }] })
+  assert.equal(rowOf(dir, rec.id).family, '写断言', 'engram_record 应与 engram_family 折到同一族')
+  const obj = call('engram_object', { action: 'create', object: 'NBSP 对象', chain: [{ family: nbsp }] })
   assert.ok(obj.id, JSON.stringify(obj))
   assert.deepEqual(readFamilyRegistry(dir).map((entry) => entry.name), ['写断言'], '对象步应折到同一族键')
 
@@ -578,7 +578,7 @@ check('B6 词表被目录占用：ensure 不抛、返回 true、索引回内建�
 let clipSeq = 0
 function recordWithOnlyTag(call, tag) {
   clipSeq += 1
-  return call('exp_record', {
+  return call('engram_record', {
     intent: `clip 探针 ${clipSeq}`,
     action: `按契约逐字段写断言（clip 探针 ${clipSeq}）`,
     outcome: 'success',
@@ -655,16 +655,16 @@ check('C4 60 通道 emoji 错位：高代理在第 60 位→59+省略号；低�
   assert.equal(isWellFormedText(lowQuoted), true)
 })
 
-check('C5 40 通道（exp_family sources）：39/40 码元原样，41 码元截成 40+省略号', () => {
+check('C5 40 通道（engram_family sources）：39/40 码元原样，41 码元截成 40+省略号', () => {
   const dir = newDir('clip-40-bmp')
   const call = makeTools(dir)
   for (const n of [39, 40]) {
     const source = '中'.repeat(n)
-    const out = call('exp_family', { action: 'rename', family: source, newName: '跑测试断言' })
+    const out = call('engram_family', { action: 'rename', family: source, newName: '跑测试断言' })
     assert.deepEqual(out.sources, [source], `${n} 码元不应截断`)
   }
   const source = '中'.repeat(41)
-  const out = call('exp_family', { action: 'rename', family: source, newName: '跑测试断言' })
+  const out = call('engram_family', { action: 'rename', family: source, newName: '跑测试断言' })
   assert.deepEqual(out.sources, [`${source.slice(0, 40)}…`])
   assert.equal(out.sources[0].length, 41)
 })
@@ -675,14 +675,14 @@ check('C6 40 通道 emoji 错位：高代理在第 40 位→39+省略号；低�
 
   const highAt40 = `${'中'.repeat(39)}${'😀'.repeat(5)}`
   assert.equal(highAt40.charCodeAt(39), 0xd83d)
-  const highOut = call('exp_family', { action: 'rename', family: highAt40, newName: '跑测试断言' })
+  const highOut = call('engram_family', { action: 'rename', family: highAt40, newName: '跑测试断言' })
   assert.deepEqual(highOut.sources, [`${highAt40.slice(0, 39)}…`], '高代理错位应退到 39')
   assert.equal(highOut.sources[0].length, 40)
   assert.equal(isWellFormedText(highOut.sources[0]), true)
 
   const lowAt40 = `${'中'.repeat(38)}${'😀'.repeat(5)}`
   assert.equal(lowAt40.charCodeAt(39), 0xde00)
-  const lowOut = call('exp_family', { action: 'rename', family: lowAt40, newName: '跑测试断言' })
+  const lowOut = call('engram_family', { action: 'rename', family: lowAt40, newName: '跑测试断言' })
   assert.deepEqual(lowOut.sources, [`${lowAt40.slice(0, 40)}…`], '低代理错位不需要退格')
   assert.equal(lowOut.sources[0].length, 41)
   assert.equal(isWellFormedText(lowOut.sources[0]), true)
@@ -694,12 +694,12 @@ check('C7 40 通道（label 报错）：39/40 原样回显、41 退格截断，�
   const seed = seedWriteAssertRow(call)
   for (const n of [39, 40]) {
     const tag = '中'.repeat(n)
-    const message = captureThrow(() => call('exp_type', { action: 'label', id: seed.id, labels: [tag], facet: 'topic' }))
+    const message = captureThrow(() => call('engram_type', { action: 'label', id: seed.id, labels: [tag], facet: 'topic' }))
     assert.notEqual(message, null, '超长标签应报错')
     assert.equal(quotedTag(message), tag, `${n} 码元不应截断`)
   }
   const highAt40 = `${'中'.repeat(39)}${'😀'.repeat(3)}`
-  const message = captureThrow(() => call('exp_type', { action: 'label', id: seed.id, labels: [highAt40], facet: 'topic' }))
+  const message = captureThrow(() => call('engram_type', { action: 'label', id: seed.id, labels: [highAt40], facet: 'topic' }))
   assert.equal(quotedTag(message), `${highAt40.slice(0, 39)}…`)
   assert.equal(isWellFormedText(message), true, '整条报错不得含孤立代理项')
 })
@@ -708,7 +708,7 @@ check('C8 前 4 条截断：tagsRejected 只有 4 条、tagWarning 只含前 4 �
   const dir = newDir('clip-first4')
   const call = makeTools(dir)
   const values = ['甲'.repeat(205), '乙'.repeat(205), '丙'.repeat(205), '丁'.repeat(205), '戊'.repeat(205)]
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '前 4 条截断探针',
     action: '按契约逐字段写断言（前 4 条截断）',
     outcome: 'success',
@@ -725,7 +725,7 @@ check('C9 900 汇总独立模型对拍：4 段拼装（60 通道 value + 120 通
   const dir = newDir('clip-900-model')
   const call = makeTools(dir)
   const four = ['甲'.repeat(205), '乙'.repeat(205), '丙'.repeat(205), '丁'.repeat(205)]
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '900 汇总模型探针',
     action: '按契约逐字段写断言（900 汇总模型）',
     outcome: 'success',
@@ -739,7 +739,7 @@ check('C9 900 汇总独立模型对拍：4 段拼装（60 通道 value + 120 通
 
   // 20 条超长标签：仍只取前 4 条，汇总长度不随输入条数线性膨胀。
   const twenty = Array.from({ length: 20 }, (_, index) => `${'中'.repeat(398)}超${index}`)
-  const big = call('exp_record', {
+  const big = call('engram_record', {
     intent: '20 条超长标签探针',
     action: '按契约逐字段写断言（20 条超长标签）',
     outcome: 'success',
@@ -754,7 +754,7 @@ check('C10 整包 <2KB：20 条超长标签 + 4 条超长拒绝时，回执 JSON
   const dir = newDir('clip-2kb')
   const call = makeTools(dir)
   const huge = Array.from({ length: 20 }, (_, index) => `${'中'.repeat(5000)}${index}`)
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '回执 2KB 预算探针',
     action: '按契约逐字段写断言（回执 2KB 预算）',
     outcome: 'success',
@@ -775,22 +775,22 @@ check('C11 对象名 40 截断：缺失对象报错不原样回显 10 万字符�
   const call = makeTools(dir)
   const hugeName = `${'中'.repeat(21)}${'😀'.repeat(15)}尾`
   const expected = `没有这个对象：${clipExpected(hugeName, 40)}；先 create`
-  const message = captureThrow(() => call('exp_object', { action: 'show', object: hugeName }))
+  const message = captureThrow(() => call('engram_object', { action: 'show', object: hugeName }))
   assert.equal(message, expected, `对象名应按 40 码元退格截断：${message}`)
   assert.ok(message.length <= 60, `报错长度应有界，实际 ${message.length}`)
   assert.equal(isWellFormedText(message), true)
 
   const tenWidth = '中'.repeat(100000)
-  const bigMessage = captureThrow(() => call('exp_object', { action: 'delete', object: tenWidth }))
+  const bigMessage = captureThrow(() => call('engram_object', { action: 'delete', object: tenWidth }))
   assert.ok(bigMessage.length < 80, `10 万字符对象名不得原样回显，实际 ${bigMessage.length}`)
   assert.equal(isWellFormedText(bigMessage), true)
 })
 
-check('C12 exp_family merge：sources 只留 20 条、每条 ≤41 码元，不劈 emoji', () => {
+check('C12 engram_family merge：sources 只留 20 条、每条 ≤41 码元，不劈 emoji', () => {
   const dir = newDir('clip-sources')
   const call = makeTools(dir)
   const names = Array.from({ length: 25 }, (_, index) => `${'中'.repeat(41)}${'😀'.repeat(2)}${index}`)
-  const out = call('exp_family', { action: 'merge', names, newName: '四轮回归' })
+  const out = call('engram_family', { action: 'merge', names, newName: '四轮回归' })
   assert.equal(out.sources.length, 20, `sources 只应留 20 条，实际 ${out.sources.length}`)
   for (let index = 0; index < out.sources.length; index += 1) {
     assert.equal(out.sources[index], clipExpected(normalizeFamilyName(names[index]), 40), `第 ${index + 1} 条来源族名截断不符`)
@@ -917,13 +917,13 @@ const NON_STRING_FAMILIES = [
   ['BigInt', 10n],
 ]
 
-check('E1 exp_record：六种非字符串 family 全部 skipped「族名必须是字符串」，零行落库、目录零变化', () => {
+check('E1 engram_record：六种非字符串 family 全部 skipped「族名必须是字符串」，零行落库、目录零变化', () => {
   const dir = newDir('nonstring-record')
   const call = makeTools(dir)
-  call('exp_recall', { intent: '铺底读一次' })
+  call('engram_recall', { intent: '铺底读一次' })
   const before = snapshotDir(dir)
   for (const [label, family] of NON_STRING_FAMILIES) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `非字符串族名探针 ${label}`,
       action: `按契约逐字段写断言（非字符串族名 ${label}）`,
       outcome: 'success',
@@ -937,11 +937,11 @@ check('E1 exp_record：六种非字符串 family 全部 skipped「族名必须�
   assert.deepEqual(snapshotDir(dir), before, '被拒的记录不得改动词表/库')
 })
 
-check('E2 exp_object：六种非字符串族名抛「每一步的族名必须是字符串」，objects/families 都不写', () => {
+check('E2 engram_object：六种非字符串族名抛「每一步的族名必须是字符串」，objects/families 都不写', () => {
   const dir = newDir('nonstring-object')
   const call = makeTools(dir)
   for (const [label, family] of NON_STRING_FAMILIES) {
-    const message = captureThrow(() => call('exp_object', { action: 'create', object: `非字符串对象 ${label}`, chain: [{ family }] }))
+    const message = captureThrow(() => call('engram_object', { action: 'create', object: `非字符串对象 ${label}`, chain: [{ family }] }))
     assert.match(String(message), /每一步的族名必须是字符串/u, `family=${label} 应报步内类型错误：${message}`)
   }
   assert.equal(fs.existsSync(objectsFile(dir)), false, '被拒的对象不得写 objects.jsonl')
@@ -954,7 +954,7 @@ check('E3 label：六种非字符串 family 抛「方向归属族必须是非空
   const seed = seedWriteAssertRow(call)
   const before = snapshotDir(dir)
   for (const [label, family] of NON_STRING_FAMILIES) {
-    const message = captureThrow(() => call('exp_type', {
+    const message = captureThrow(() => call('engram_type', {
       action: 'label', id: seed.id, labels: ['非字符串方向探针'], facet: 'direction', family,
     }))
     assert.match(String(message), /方向归属族必须是非空字符串/u, `family=${label}：${message}`)
@@ -963,31 +963,31 @@ check('E3 label：六种非字符串 family 抛「方向归属族必须是非空
   assert.deepEqual(snapshotDir(dir), before, '被拒的 label 不得写词表')
 })
 
-check('E4 exp_recall({family})：六种非字符串族名抛「族名必须是字符串（family）」，库零变化', () => {
+check('E4 engram_recall({family})：六种非字符串族名抛「族名必须是字符串（family）」，库零变化', () => {
   const dir = newDir('nonstring-recall')
   const call = makeTools(dir)
-  call('exp_record', { intent: 'recall 铺底', action: '按契约逐字段写断言（recall 铺底）', outcome: 'success', family: '写断言' })
+  call('engram_record', { intent: 'recall 铺底', action: '按契约逐字段写断言（recall 铺底）', outcome: 'success', family: '写断言' })
   const before = snapshotDir(dir)
   for (const [label, family] of NON_STRING_FAMILIES) {
-    const message = captureThrow(() => call('exp_recall', { family }))
+    const message = captureThrow(() => call('engram_recall', { family }))
     assert.match(String(message), /族名必须是字符串/u, `family=${label}：${message}`)
   }
   assert.deepEqual(snapshotDir(dir), before, '只读路径被拒时不得改库')
 })
 
-check('E5 exp_family：create/assign/rename/merge/delete 对非字符串族名都拒，且各给类型文案', () => {
+check('E5 engram_family：create/assign/rename/merge/delete 对非字符串族名都拒，且各给类型文案', () => {
   const dir = newDir('nonstring-family')
   const call = makeTools(dir)
   const seed = seedWriteAssertRow(call)
   const before = snapshotDir(dir)
   for (const [label, family] of NON_STRING_FAMILIES) {
     const cases = [
-      ['create', () => call('exp_family', { action: 'create', family }), /族名必须是字符串/u],
-      ['assign', () => call('exp_family', { action: 'assign', ids: [seed.id], family }), /族名必须是字符串/u],
-      ['rename-source', () => call('exp_family', { action: 'rename', family, newName: '跑测试断言' }), /来源族名必须是字符串/u],
-      ['rename-target', () => call('exp_family', { action: 'rename', family: '写断言', newName: family }), /族名必须是字符串/u],
-      ['merge-sources', () => call('exp_family', { action: 'merge', names: [family], newName: '四轮回归' }), /来源族名必须是字符串/u],
-      ['delete', () => call('exp_family', { action: 'delete', family }), /族名必须是字符串/u],
+      ['create', () => call('engram_family', { action: 'create', family }), /族名必须是字符串/u],
+      ['assign', () => call('engram_family', { action: 'assign', ids: [seed.id], family }), /族名必须是字符串/u],
+      ['rename-source', () => call('engram_family', { action: 'rename', family, newName: '跑测试断言' }), /来源族名必须是字符串/u],
+      ['rename-target', () => call('engram_family', { action: 'rename', family: '写断言', newName: family }), /族名必须是字符串/u],
+      ['merge-sources', () => call('engram_family', { action: 'merge', names: [family], newName: '四轮回归' }), /来源族名必须是字符串/u],
+      ['delete', () => call('engram_family', { action: 'delete', family }), /族名必须是字符串/u],
     ]
     for (const [action, run, pattern] of cases) {
       const message = captureThrow(run)
@@ -1005,19 +1005,19 @@ check('E6 交叉：record/object/label/recall/family 五处连打非字符串族
   saveTagOverride(dir, { name: '契约断言', facet: 'direction', family: '写断言' })
   const before = snapshotDir(dir)
   for (const [, family] of NON_STRING_FAMILIES) {
-    captureThrow(() => call('exp_record', { intent: '交叉探针', action: '按契约逐字段写断言（交叉探针）', outcome: 'success', family, force: true }))
-    captureThrow(() => call('exp_object', { action: 'create', object: '交叉对象', chain: [{ family }] }))
-    captureThrow(() => call('exp_type', { action: 'label', id: seed.id, labels: ['交叉方向探针'], facet: 'direction', family }))
-    captureThrow(() => call('exp_recall', { family }))
-    captureThrow(() => call('exp_family', { action: 'create', family }))
-    captureThrow(() => call('exp_family', { action: 'assign', ids: [seed.id], family }))
+    captureThrow(() => call('engram_record', { intent: '交叉探针', action: '按契约逐字段写断言（交叉探针）', outcome: 'success', family, force: true }))
+    captureThrow(() => call('engram_object', { action: 'create', object: '交叉对象', chain: [{ family }] }))
+    captureThrow(() => call('engram_type', { action: 'label', id: seed.id, labels: ['交叉方向探针'], facet: 'direction', family }))
+    captureThrow(() => call('engram_recall', { family }))
+    captureThrow(() => call('engram_family', { action: 'create', family }))
+    captureThrow(() => call('engram_family', { action: 'assign', ids: [seed.id], family }))
   }
   assert.deepEqual(snapshotDir(dir), before, '五入口连打后词表/库必须逐字节不变')
   assert.equal(fs.existsSync(objectsFile(dir)), false, '被拒的对象不得留下 objects.jsonl')
 })
 
 /* ================================================================== */
-/* F. 第 4 轮点⑤复验：exp_recall({family}) 候选字段（两条分支）         */
+/* F. 第 4 轮点⑤复验：engram_recall({family}) 候选字段（两条分支）         */
 /* ================================================================== */
 
 function familyFlatFixture(tag) {
@@ -1032,7 +1032,7 @@ check('F1 family 模式（≤8 条，recent 分支）：候选带 family + conte
   const { dir, call } = familyFlatFixture('recall-recent')
   const ids = []
   for (let index = 0; index < 3; index += 1) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `跑测试做法 ${index}`,
       action: `跑测试并核对断言 ${index}`,
       outcome: 'success',
@@ -1041,7 +1041,7 @@ check('F1 family 模式（≤8 条，recent 分支）：候选带 family + conte
     })
     ids.push(out.id)
   }
-  const payload = call('exp_recall', { family: '跑测试' })
+  const payload = call('engram_recall', { family: '跑测试' })
   assert.equal(payload.mode, 'family')
   assert.equal(payload.count, 3)
   assert.equal(payload.candidates.length, 3)
@@ -1059,7 +1059,7 @@ check('F1 family 模式（≤8 条，recent 分支）：候选带 family + conte
 check('F2 family 模式（>8 条 + intent，rank 分支）：候选同样带 family + context/tags（点⑤复验）', () => {
   const { call } = familyFlatFixture('recall-rank')
   for (let index = 0; index < 11; index += 1) {
-    call('exp_record', {
+    call('engram_record', {
       intent: `跑测试的第 ${index} 种做法`,
       action: `跑测试并核对断言（第 ${index} 种做法）`,
       outcome: 'success',
@@ -1067,7 +1067,7 @@ check('F2 family 模式（>8 条 + intent，rank 分支）：候选同样带 fam
       context: ['回归断言'],
     })
   }
-  const payload = call('exp_recall', { family: '跑测试', intent: '跑测试的相似做法', limit: 3 })
+  const payload = call('engram_recall', { family: '跑测试', intent: '跑测试的相似做法', limit: 3 })
   assert.equal(payload.mode, 'family')
   assert.equal(payload.count, 11)
   assert.ok(payload.candidates.length <= 3, `candidates 不应超过 limit=3，实际 ${payload.candidates.length}`)
@@ -1079,18 +1079,18 @@ check('F2 family 模式（>8 条 + intent，rank 分支）：候选同样带 fam
   }
 })
 
-check('[缺陷] exp_recall({family}) rank 分支候选丢 lastSeenAt：recent 分支有值、rank 分支恒为空串（回执形状不一致）', () => {
+check('[缺陷] engram_recall({family}) rank 分支候选丢 lastSeenAt：recent 分支有值、rank 分支恒为空串（回执形状不一致）', () => {
   const { call } = familyFlatFixture('recall-lastseen')
   for (let index = 0; index < 11; index += 1) {
-    call('exp_record', {
+    call('engram_record', {
       intent: `跑测试的写法 ${index}`,
       action: `跑测试并核对断言（写法 ${index}）`,
       outcome: 'success',
       family: '跑测试',
     })
   }
-  const recent = call('exp_recall', { family: '跑测试' })
-  const rank = call('exp_recall', { family: '跑测试', intent: '跑测试的相似做法', limit: 3 })
+  const recent = call('engram_recall', { family: '跑测试' })
+  const rank = call('engram_recall', { family: '跑测试', intent: '跑测试的相似做法', limit: 3 })
   const recentMissing = recent.candidates.filter((item) => String(item.lastSeenAt || '') === '')
   const rankMissing = rank.candidates.filter((item) => String(item.lastSeenAt || '') === '')
   assert.equal(recentMissing.length, 0, 'recent 分支应带 lastSeenAt')
@@ -1103,13 +1103,13 @@ check('[缺陷] exp_recall({family}) rank 分支候选丢 lastSeenAt：recent �
   )
 })
 
-check('[缺陷] exp_recall({family}) 在非按族分片的库上报「现有如：undefined」：报错泄露 undefined 且不可行动', () => {
+check('[缺陷] engram_recall({family}) 在非按族分片的库上报「现有如：undefined」：报错泄露 undefined 且不可行动', () => {
   resetTagOverridesForTests()
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-038-w5-recall-legacy-'))
   tempDirs.push(dir)
   const call = makeTools(dir)
-  call('exp_record', { intent: '旧布局族探针', action: '按契约逐字段写断言（旧布局族探针）', outcome: 'success', family: '写断言' })
-  const message = captureThrow(() => call('exp_recall', { family: '写断言' }))
+  call('engram_record', { intent: '旧布局族探针', action: '按契约逐字段写断言（旧布局族探针）', outcome: 'success', family: '写断言' })
+  const message = captureThrow(() => call('engram_recall', { family: '写断言' }))
   assert.notEqual(message, null, '读不到族应报错，不能静默回退全库')
   assert.match(String(message), /没有这个族/u)
   assert.equal(

@@ -1,5 +1,5 @@
 /**
- * 巩固测试（0.21.0）：同族 ≥3 且有正负对照时，exp_recall 返回一条「候选规则」。
+ * 巩固测试（0.21.0）：同族 ≥3 且有正负对照时，engram_recall 返回一条「候选规则」。
  *  - 抽共同词（中文二元组）+ 负例独有词，不写库、零 LLM；
  *  - 全成功 / 样本不足 / 关闭开关时都不给。
  * Run: node tests/consolidation.test.mjs
@@ -31,8 +31,8 @@ const newAgent = (extra = {}) => {
   const tools = buildTools((definition) => definition, { dataDir: dir, ...extra })
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return {
-    record: (input) => call('exp_record', input),
-    recall: (intent, opts = {}) => call('exp_recall', { intent, ...opts }),
+    record: (input) => call('engram_record', input),
+    recall: (intent, opts = {}) => call('engram_recall', { intent, ...opts }),
   }
 }
 

@@ -90,7 +90,7 @@ async function runCase(name, body) {
 const newDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'exp-0213-r5-wb-'))
 /** autoBind:false：不读真实会话目录，sessionId 留空，结果可重复。 */
 const toolsOf = (dir, config = {}) => buildTools(defineTool, { dataDir: dir, autoBind: false, ...config })
-const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'exp_record')
+const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'engram_record')
 const rowsOf = (dir) => readStore(dir).experiences
 const typesOf = (dir) => readStore(dir).types
 const typeIdOf = (dir, name) => {
@@ -661,7 +661,7 @@ await runCase('⑦ 跨类型重记后 verdict/expectedG/predictionError/history/
     t.eq(row.typeName, '乙类', '⑦-1：落库类型应为乙类')
     t.eq(rowsOf(dir).length, 2, '⑦-1：应只有 2 条（原条 + 另一待判定条）')
 
-    const usageRows = readUsage(dir, 50).filter((item) => item.tool === 'exp_record')
+    const usageRows = readUsage(dir, 50).filter((item) => item.tool === 'engram_record')
     const last = usageRows[usageRows.length - 1]
     t.ok(last !== undefined, '⑦-1：应有 usage 行')
     t.eq(last.op, 'updated', '⑦-1 usage：op 应为 updated')

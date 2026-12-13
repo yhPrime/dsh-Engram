@@ -498,8 +498,8 @@ function checkFlatLayout(label, dir, store, expectedFamilies, expectedUnfiled) {
 await check('2 flat 全量写 fuzz：10 族/不同 typeId/0 行族/未分族，_index 与 manifest+分片逐字段一致、无残留', () => {
   const dir = newDir('flat-write')
   const call = makeTools(dir)
-  const madeA = call('exp_family', { action: 'create', family: '空族甲' })
-  const madeB = call('exp_family', { action: 'create', family: '空族乙' })
+  const madeA = call('engram_family', { action: 'create', family: '空族甲' })
+  const madeB = call('engram_family', { action: 'create', family: '空族乙' })
   assert.equal(madeA.ok, true, `空族甲 create 抛错：${madeA.error}`)
   assert.equal(madeB.ok, true, `空族乙 create 抛错：${madeB.error}`)
 
@@ -592,8 +592,8 @@ await check('2 flat 全量写 fuzz：10 族/不同 typeId/0 行族/未分族，_
   const store2 = phase2Store
   writeFamilyShards(dir, store2, previous)
   // 0 行的族显式登记为空族（可见但 0 条），不应污染 _index 的 families/total/unfiled。
-  const madeC = call('exp_family', { action: 'create', family: families[6] })
-  const madeD = call('exp_family', { action: 'create', family: families[7] })
+  const madeC = call('engram_family', { action: 'create', family: families[6] })
+  const madeD = call('engram_family', { action: 'create', family: families[7] })
   assert.equal(madeC.ok, true, `阶段2 空族 ${families[6]} create 抛错：${madeC.error}`)
   assert.equal(madeD.ok, true, `阶段2 空族 ${families[7]} create 抛错：${madeD.error}`)
 
@@ -607,8 +607,8 @@ await check('2 flat 全量写 fuzz：10 族/不同 typeId/0 行族/未分族，_
   for (const name of ['空族甲', '空族乙', families[6], families[7]]) {
     if (!created.includes(name)) phase2.push(`空族登记表缺 ${name}：${JSON.stringify(created)}`)
   }
-  const listed = call('exp_family', { action: 'list' })
-  if (!listed.ok) phase2.push(`exp_family list 抛错：${listed.error}`)
+  const listed = call('engram_family', { action: 'list' })
+  if (!listed.ok) phase2.push(`engram_family list 抛错：${listed.error}`)
   else {
     const names = (listed.value.families || []).map((item) => item.family)
     for (const name of [families[6], families[7], '空族甲', '空族乙']) {
@@ -656,12 +656,12 @@ function isRejected(out) {
 /** 六入口：family create/rename/assign、object create、record、type label。 */
 function callSixEntryPoints(call, id, candidate, tagIndex) {
   return [
-    ['exp_family create', () => call('exp_family', { action: 'create', family: candidate })],
-    ['exp_family rename', () => call('exp_family', { action: 'rename', family: '写断言', newName: candidate })],
-    ['exp_family assign', () => call('exp_family', { action: 'assign', ids: [id], family: candidate })],
-    ['exp_object create', () => call('exp_object', { action: 'create', object: `隐形对象${tagIndex}`, chain: [{ family: candidate }] })],
-    ['exp_record', () => call('exp_record', { intent: `隐形记录${tagIndex}`, action: `按宿主契约写断言并跑绿 隐形${tagIndex}`, outcome: 'success', family: candidate })],
-    ['exp_type label', () => call('exp_type', { action: 'label', id, labels: `隐形方向${tagIndex}`, facet: 'direction', family: candidate })],
+    ['engram_family create', () => call('engram_family', { action: 'create', family: candidate })],
+    ['engram_family rename', () => call('engram_family', { action: 'rename', family: '写断言', newName: candidate })],
+    ['engram_family assign', () => call('engram_family', { action: 'assign', ids: [id], family: candidate })],
+    ['engram_object create', () => call('engram_object', { action: 'create', object: `隐形对象${tagIndex}`, chain: [{ family: candidate }] })],
+    ['engram_record', () => call('engram_record', { intent: `隐形记录${tagIndex}`, action: `按宿主契约写断言并跑绿 隐形${tagIndex}`, outcome: 'success', family: candidate })],
+    ['engram_type label', () => call('engram_type', { action: 'label', id, labels: `隐形方向${tagIndex}`, facet: 'direction', family: candidate })],
   ]
 }
 
@@ -695,7 +695,7 @@ await check('3a 不可见码点抽样：Cf/Default_Ignorable/M 各 10 个 + U+28
 await check('3b 31 个不可见码点（Cf/DI/M 各 10 + U+2800）x 六入口：全拒且文案归一到「空 / 含不可见」两类', () => {
   const dir = newDir('invisible-e2e')
   const call = makeTools(dir)
-  const seed = call('exp_record', { intent: '隐形族端到端铺底', action: '按宿主契约写断言并跑绿 隐形铺底', outcome: 'success', family: '写断言' })
+  const seed = call('engram_record', { intent: '隐形族端到端铺底', action: '按宿主契约写断言并跑绿 隐形铺底', outcome: 'success', family: '写断言' })
   assert.equal(seed.ok, true, `铺底记录抛错：${seed.error}`)
   assert.notEqual(seed.value.skipped, true, `铺底记录被拒：${JSON.stringify(seed.value)}`)
 
@@ -768,30 +768,30 @@ await check('3c 合法拉丁组合 e+U+0301（NFKC=café）：六入口放行、
     const dir = newDir('legal-create')
     legalDirs.push(dir)
     const call = makeTools(dir)
-    const out = call('exp_family', { action: 'create', family: candidate })
-    if (!out.ok) problems.push(`exp_family create 拒绝了合法组合：${out.error}`)
-    else if (out.value.family !== normalized) problems.push(`exp_family create 返回族名 ${JSON.stringify(out.value.family)}，期望 ${normalized}`)
+    const out = call('engram_family', { action: 'create', family: candidate })
+    if (!out.ok) problems.push(`engram_family create 拒绝了合法组合：${out.error}`)
+    else if (out.value.family !== normalized) problems.push(`engram_family create 返回族名 ${JSON.stringify(out.value.family)}，期望 ${normalized}`)
   }
   // rename
   {
     const dir = newDir('legal-rename')
     legalDirs.push(dir)
     const call = makeTools(dir)
-    const seed = call('exp_record', { intent: '合法组合改名铺底', action: '按宿主契约写断言并跑绿 合法改名', outcome: 'success', family: '写断言' })
+    const seed = call('engram_record', { intent: '合法组合改名铺底', action: '按宿主契约写断言并跑绿 合法改名', outcome: 'success', family: '写断言' })
     if (!seed.ok || seed.value.skipped === true) problems.push(`合法组合 rename 铺底失败：${seed.error || JSON.stringify(seed.value)}`)
-    const out = call('exp_family', { action: 'rename', family: '写断言', newName: candidate })
-    if (!out.ok) problems.push(`exp_family rename 拒绝了合法组合：${out.error}`)
-    else if (out.value.target !== normalized) problems.push(`exp_family rename target=${JSON.stringify(out.value.target)}，期望 ${normalized}`)
+    const out = call('engram_family', { action: 'rename', family: '写断言', newName: candidate })
+    if (!out.ok) problems.push(`engram_family rename 拒绝了合法组合：${out.error}`)
+    else if (out.value.target !== normalized) problems.push(`engram_family rename target=${JSON.stringify(out.value.target)}，期望 ${normalized}`)
   }
   // assign
   {
     const dir = newDir('legal-assign')
     legalDirs.push(dir)
     const call = makeTools(dir)
-    const seed = call('exp_record', { intent: '合法组合指派铺底', action: '按宿主契约写断言并跑绿 合法指派', outcome: 'success', family: '写断言' })
+    const seed = call('engram_record', { intent: '合法组合指派铺底', action: '按宿主契约写断言并跑绿 合法指派', outcome: 'success', family: '写断言' })
     if (!seed.ok || seed.value.skipped === true) problems.push(`合法组合 assign 铺底失败：${seed.error || JSON.stringify(seed.value)}`)
-    const out = call('exp_family', { action: 'assign', ids: [seed.value.id], family: candidate })
-    if (!out.ok) problems.push(`exp_family assign 拒绝了合法组合：${out.error}`)
+    const out = call('engram_family', { action: 'assign', ids: [seed.value.id], family: candidate })
+    if (!out.ok) problems.push(`engram_family assign 拒绝了合法组合：${out.error}`)
     else {
       const row = rowsOf(dir).find((item) => item.id === seed.value.id)
       if (!row) problems.push('合法组合 assign 后行丢了')
@@ -804,12 +804,12 @@ await check('3c 合法拉丁组合 e+U+0301（NFKC=café）：六入口放行、
     const dir = newDir('legal-object')
     legalDirs.push(dir)
     const call = makeTools(dir)
-    const seed = call('exp_record', { intent: '合法组合对象铺底', action: '按宿主契约写断言并跑绿 合法对象', outcome: 'success', family: '写断言' })
+    const seed = call('engram_record', { intent: '合法组合对象铺底', action: '按宿主契约写断言并跑绿 合法对象', outcome: 'success', family: '写断言' })
     if (!seed.ok || seed.value.skipped === true) problems.push(`合法组合 object 铺底失败：${seed.error || JSON.stringify(seed.value)}`)
-    const out = call('exp_object', { action: 'create', object: '合法组合对象', chain: [{ family: candidate }] })
-    if (!out.ok) problems.push(`exp_object create 拒绝了合法组合：${out.error}`)
+    const out = call('engram_object', { action: 'create', object: '合法组合对象', chain: [{ family: candidate }] })
+    if (!out.ok) problems.push(`engram_object create 拒绝了合法组合：${out.error}`)
     else {
-      const shown = call('exp_object', { action: 'show', object: '合法组合对象' })
+      const shown = call('engram_object', { action: 'show', object: '合法组合对象' })
       const stepFamily = shown.ok ? shown.value.chains?.[0]?.steps?.[0]?.family : undefined
       if (stepFamily !== normalized) problems.push(`object 步族名 ${JSON.stringify(stepFamily)}，期望 ${normalized}`)
       else if (!noMarks(stepFamily)) problems.push(`object 落盘族名仍带组合标记：${JSON.stringify(stepFamily)}`)
@@ -820,9 +820,9 @@ await check('3c 合法拉丁组合 e+U+0301（NFKC=café）：六入口放行、
     const dir = newDir('legal-record')
     legalDirs.push(dir)
     const call = makeTools(dir)
-    const out = call('exp_record', { intent: '合法组合记录', action: '按宿主契约写断言并跑绿 合法记录', outcome: 'success', family: candidate })
-    if (!out.ok) problems.push(`exp_record 抛错拒绝了合法组合：${out.error}`)
-    else if (out.value.skipped === true) problems.push(`exp_record 把合法组合当非法族拒了：${JSON.stringify(out.value)}`)
+    const out = call('engram_record', { intent: '合法组合记录', action: '按宿主契约写断言并跑绿 合法记录', outcome: 'success', family: candidate })
+    if (!out.ok) problems.push(`engram_record 抛错拒绝了合法组合：${out.error}`)
+    else if (out.value.skipped === true) problems.push(`engram_record 把合法组合当非法族拒了：${JSON.stringify(out.value)}`)
     else {
       const row = rowsOf(dir).find((item) => item.id === out.value.id)
       if (!row) problems.push('合法组合 record 后行丢了')
@@ -835,10 +835,10 @@ await check('3c 合法拉丁组合 e+U+0301（NFKC=café）：六入口放行、
     const dir = newDir('legal-label')
     legalDirs.push(dir)
     const call = makeTools(dir)
-    const seed = call('exp_record', { intent: '合法组合方向铺底', action: '按宿主契约写断言并跑绿 合法方向', outcome: 'success', family: candidate })
+    const seed = call('engram_record', { intent: '合法组合方向铺底', action: '按宿主契约写断言并跑绿 合法方向', outcome: 'success', family: candidate })
     if (!seed.ok || seed.value.skipped === true) problems.push(`合法组合 label 铺底失败：${seed.error || JSON.stringify(seed.value)}`)
-    const out = call('exp_type', { action: 'label', id: seed.value.id, labels: '合法方向', facet: 'direction', family: candidate })
-    if (!out.ok) problems.push(`exp_type label 拒绝了合法组合：${out.error}`)
+    const out = call('engram_type', { action: 'label', id: seed.value.id, labels: '合法方向', facet: 'direction', family: candidate })
+    if (!out.ok) problems.push(`engram_type label 拒绝了合法组合：${out.error}`)
     else {
       reloadWordlist(dir)
       const family = directionFamilyOf('合法方向')
@@ -940,14 +940,14 @@ const LOCK_ERROR_RE = /正被另一个进程写入|另一个进程|锁|超时|bu
 await check('4a 两子进程同时 rename 同族：最终词表合法 JSON、无交叉半写、方向只归新族', async () => {
   const dir = newDir('conc-rename')
   const call = makeTools(dir)
-  const seedA = call('exp_record', { intent: '并发改名铺底 A', action: '按宿主契约写断言并跑绿 并发改名A', outcome: 'success', family: '写断言' })
-  const seedB = call('exp_record', { intent: '并发改名铺底 B', action: '按宿主契约写断言并跑绿 并发改名B', outcome: 'success', family: '写断言' })
+  const seedA = call('engram_record', { intent: '并发改名铺底 A', action: '按宿主契约写断言并跑绿 并发改名A', outcome: 'success', family: '写断言' })
+  const seedB = call('engram_record', { intent: '并发改名铺底 B', action: '按宿主契约写断言并跑绿 并发改名B', outcome: 'success', family: '写断言' })
   assert.equal(seedA.ok && seedB.ok, true, `并发改名铺底失败：${seedA.error || seedB.error}`)
-  const labeled = call('exp_type', { action: 'label', id: seedA.value.id, labels: '契约断言', facet: 'direction', family: '写断言' })
+  const labeled = call('engram_type', { action: 'label', id: seedA.value.id, labels: '契约断言', facet: 'direction', family: '写断言' })
   assert.equal(labeled.ok, true, `并发改名方向登记失败：${labeled.error}`)
 
   const barrier = path.join(probeRoot, 'conc-rename.go')
-  const ops = [{ kind: 'barrier', path: barrier }, { kind: 'tool', name: 'exp_family', args: { action: 'rename', family: '写断言', newName: '写断言新' } }]
+  const ops = [{ kind: 'barrier', path: barrier }, { kind: 'tool', name: 'engram_family', args: { action: 'rename', family: '写断言', newName: '写断言新' } }]
   const runA = spawnPlan(dir, ops, 'rename-a')
   const runB = spawnPlan(dir, ops, 'rename-b')
   await delay(150)
@@ -1009,7 +1009,7 @@ await check('4a 两子进程同时 rename 同族：最终词表合法 JSON、无
 await check('4b 两子进程同时 saveTagOverride 不同方向：最终词表合法 JSON、无交叉半写、归属自洽', async () => {
   const dir = newDir('conc-save')
   const call = makeTools(dir)
-  const seed = call('exp_record', { intent: '并发写词表铺底', action: '按宿主契约写断言并跑绿 并发铺底', outcome: 'success', family: '写断言' })
+  const seed = call('engram_record', { intent: '并发写词表铺底', action: '按宿主契约写断言并跑绿 并发铺底', outcome: 'success', family: '写断言' })
   assert.equal(seed.ok, true, `并发写词表铺底抛错：${seed.error}`)
   assert.notEqual(seed.value.skipped, true, `并发写词表铺底被拒：${JSON.stringify(seed.value)}`)
 
@@ -1098,45 +1098,45 @@ function inspectReceipt(label, out, problems) {
 await check('5a 10 万字符 family/object/intent/note/labels/steps/artifacts 打到 record/object/label/recall/rename：回执 <2KB、不劈 emoji', () => {
   const dir = newDir('receipt-fuzz')
   const call = makeTools(dir)
-  const seed = call('exp_record', { intent: '回执 fuzz 铺底', action: '按宿主契约写断言并跑绿 回执铺底', outcome: 'success', family: '写断言' })
+  const seed = call('engram_record', { intent: '回执 fuzz 铺底', action: '按宿主契约写断言并跑绿 回执铺底', outcome: 'success', family: '写断言' })
   assert.equal(seed.ok, true, `铺底记录抛错：${seed.error}`)
   assert.notEqual(seed.value.skipped, true, `铺底记录被拒：${JSON.stringify(seed.value)}`)
-  const labeled = call('exp_type', { action: 'label', id: seed.value.id, labels: '契约断言', facet: 'direction', family: '写断言' })
+  const labeled = call('engram_type', { action: 'label', id: seed.value.id, labels: '契约断言', facet: 'direction', family: '写断言' })
   assert.equal(labeled.ok, true, `回执 fuzz 方向登记失败：${labeled.error}`)
-  const baseObj = call('exp_object', { action: 'create', object: '大字段基座', chain: [{ family: '写断言' }] })
+  const baseObj = call('engram_object', { action: 'create', object: '大字段基座', chain: [{ family: '写断言' }] })
   assert.equal(baseObj.ok, true, `回执 fuzz 基座对象创建失败：${baseObj.error}`)
 
   const cases = []
   const push = (label, fn) => cases.push([label, fn])
   // record：family / intent / note / labels / artifacts
-  push('record family=100k HAN', () => call('exp_record', { intent: '大族名', action: '按宿主契约写断言并跑绿 大族名', outcome: 'success', family: HAN_BIG }))
-  push('record family=100k EMOJI', () => call('exp_record', { intent: '大族名2', action: '按宿主契约写断言并跑绿 大族名2', outcome: 'success', family: EMOJI_BIG }))
-  push('record intent=100k HAN', () => call('exp_record', { intent: HAN_BIG, action: '按宿主契约写断言并跑绿 大意图', outcome: 'success', family: '写断言' }))
-  push('record intent=100k EMOJI', () => call('exp_record', { intent: EMOJI_BIG, action: '按宿主契约写断言并跑绿 大意图2', outcome: 'success', family: '写断言' }))
-  push('record note=100k HAN', () => call('exp_record', { intent: '大备注', action: '按宿主契约写断言并跑绿 大备注', outcome: 'success', family: '写断言', note: HAN_BIG }))
-  push('record note=100k EMOJI', () => call('exp_record', { intent: '大备注2', action: '按宿主契约写断言并跑绿 大备注2', outcome: 'success', family: '写断言', note: EMOJI_BIG }))
-  push('record labels=8x100k HAN', () => call('exp_record', { intent: '大标签', action: '按宿主契约写断言并跑绿 大标签', outcome: 'success', family: '写断言', labels: Array.from({ length: 8 }, (_, index) => `${HAN_LABEL}${index}`) }))
-  push('record labels=8x100k EMOJI', () => call('exp_record', { intent: '大标签2', action: '按宿主契约写断言并跑绿 大标签2', outcome: 'success', family: '写断言', labels: Array.from({ length: 8 }, (_, index) => `${EMOJI_LABEL}${index}`) }))
-  push('record artifacts=8x100k HAN', () => call('exp_record', { intent: '大路径', action: '按宿主契约写断言并跑绿 大路径', outcome: 'success', family: '写断言', artifacts: Array.from({ length: 8 }, (_, index) => `${HAN_BIG}${index}`) }))
-  push('record artifacts=8x100k EMOJI', () => call('exp_record', { intent: '大路径2', action: '按宿主契约写断言并跑绿 大路径2', outcome: 'success', family: '写断言', artifacts: Array.from({ length: 8 }, (_, index) => `${EMOJI_BIG}${index}`) }))
+  push('record family=100k HAN', () => call('engram_record', { intent: '大族名', action: '按宿主契约写断言并跑绿 大族名', outcome: 'success', family: HAN_BIG }))
+  push('record family=100k EMOJI', () => call('engram_record', { intent: '大族名2', action: '按宿主契约写断言并跑绿 大族名2', outcome: 'success', family: EMOJI_BIG }))
+  push('record intent=100k HAN', () => call('engram_record', { intent: HAN_BIG, action: '按宿主契约写断言并跑绿 大意图', outcome: 'success', family: '写断言' }))
+  push('record intent=100k EMOJI', () => call('engram_record', { intent: EMOJI_BIG, action: '按宿主契约写断言并跑绿 大意图2', outcome: 'success', family: '写断言' }))
+  push('record note=100k HAN', () => call('engram_record', { intent: '大备注', action: '按宿主契约写断言并跑绿 大备注', outcome: 'success', family: '写断言', note: HAN_BIG }))
+  push('record note=100k EMOJI', () => call('engram_record', { intent: '大备注2', action: '按宿主契约写断言并跑绿 大备注2', outcome: 'success', family: '写断言', note: EMOJI_BIG }))
+  push('record labels=8x100k HAN', () => call('engram_record', { intent: '大标签', action: '按宿主契约写断言并跑绿 大标签', outcome: 'success', family: '写断言', labels: Array.from({ length: 8 }, (_, index) => `${HAN_LABEL}${index}`) }))
+  push('record labels=8x100k EMOJI', () => call('engram_record', { intent: '大标签2', action: '按宿主契约写断言并跑绿 大标签2', outcome: 'success', family: '写断言', labels: Array.from({ length: 8 }, (_, index) => `${EMOJI_LABEL}${index}`) }))
+  push('record artifacts=8x100k HAN', () => call('engram_record', { intent: '大路径', action: '按宿主契约写断言并跑绿 大路径', outcome: 'success', family: '写断言', artifacts: Array.from({ length: 8 }, (_, index) => `${HAN_BIG}${index}`) }))
+  push('record artifacts=8x100k EMOJI', () => call('engram_record', { intent: '大路径2', action: '按宿主契约写断言并跑绿 大路径2', outcome: 'success', family: '写断言', artifacts: Array.from({ length: 8 }, (_, index) => `${EMOJI_BIG}${index}`) }))
   // object：object / note / steps
-  push('object object=100k HAN', () => call('exp_object', { action: 'create', object: HAN_BIG, chain: [{ family: '写断言' }] }))
-  push('object object=100k EMOJI', () => call('exp_object', { action: 'create', object: EMOJI_BIG, chain: [{ family: '写断言' }] }))
-  push('object note=100k HAN', () => call('exp_object', { action: 'create', object: '大note对象', note: HAN_BIG, chain: [{ family: '写断言', note: HAN_BIG }] }))
-  push('object note=100k EMOJI', () => call('exp_object', { action: 'create', object: '大note对象2', note: EMOJI_BIG, chain: [{ family: '写断言', note: EMOJI_BIG }] }))
-  push('object steps=8x100k note HAN', () => call('exp_object', { action: 'create', object: '大steps对象', chain: Array.from({ length: 8 }, (_, index) => ({ family: '写断言', note: `${HAN_BIG}${index}` })) }))
-  push('object steps=8x100k note EMOJI', () => call('exp_object', { action: 'create', object: '大steps对象2', chain: Array.from({ length: 8 }, (_, index) => ({ family: '写断言', note: `${EMOJI_BIG}${index}` })) }))
-  push('object append steps=8x100k note HAN', () => call('exp_object', { action: 'append', object: '大字段基座', chain: Array.from({ length: 8 }, (_, index) => ({ family: '写断言', note: `${HAN_BIG}${index}` })) }))
+  push('object object=100k HAN', () => call('engram_object', { action: 'create', object: HAN_BIG, chain: [{ family: '写断言' }] }))
+  push('object object=100k EMOJI', () => call('engram_object', { action: 'create', object: EMOJI_BIG, chain: [{ family: '写断言' }] }))
+  push('object note=100k HAN', () => call('engram_object', { action: 'create', object: '大note对象', note: HAN_BIG, chain: [{ family: '写断言', note: HAN_BIG }] }))
+  push('object note=100k EMOJI', () => call('engram_object', { action: 'create', object: '大note对象2', note: EMOJI_BIG, chain: [{ family: '写断言', note: EMOJI_BIG }] }))
+  push('object steps=8x100k note HAN', () => call('engram_object', { action: 'create', object: '大steps对象', chain: Array.from({ length: 8 }, (_, index) => ({ family: '写断言', note: `${HAN_BIG}${index}` })) }))
+  push('object steps=8x100k note EMOJI', () => call('engram_object', { action: 'create', object: '大steps对象2', chain: Array.from({ length: 8 }, (_, index) => ({ family: '写断言', note: `${EMOJI_BIG}${index}` })) }))
+  push('object append steps=8x100k note HAN', () => call('engram_object', { action: 'append', object: '大字段基座', chain: Array.from({ length: 8 }, (_, index) => ({ family: '写断言', note: `${HAN_BIG}${index}` })) }))
   // label
-  push('label labels=8x100k HAN', () => call('exp_type', { action: 'label', id: seed.value.id, labels: Array.from({ length: 8 }, (_, index) => `${HAN_LABEL}${index}`), facet: 'action' }))
-  push('label labels=8x100k EMOJI', () => call('exp_type', { action: 'label', id: seed.value.id, labels: Array.from({ length: 8 }, (_, index) => `${EMOJI_LABEL}${index}`), facet: 'action' }))
+  push('label labels=8x100k HAN', () => call('engram_type', { action: 'label', id: seed.value.id, labels: Array.from({ length: 8 }, (_, index) => `${HAN_LABEL}${index}`), facet: 'action' }))
+  push('label labels=8x100k EMOJI', () => call('engram_type', { action: 'label', id: seed.value.id, labels: Array.from({ length: 8 }, (_, index) => `${EMOJI_LABEL}${index}`), facet: 'action' }))
   // recall
-  push('recall intent=100k HAN', () => call('exp_recall', { intent: HAN_BIG, limit: 2 }))
-  push('recall intent=100k EMOJI', () => call('exp_recall', { intent: EMOJI_BIG, limit: 2 }))
-  push('recall family=100k HAN', () => call('exp_recall', { family: HAN_BIG }))
+  push('recall intent=100k HAN', () => call('engram_recall', { intent: HAN_BIG, limit: 2 }))
+  push('recall intent=100k EMOJI', () => call('engram_recall', { intent: EMOJI_BIG, limit: 2 }))
+  push('recall family=100k HAN', () => call('engram_recall', { family: HAN_BIG }))
   // rename
-  push('family rename newName=100k HAN', () => call('exp_family', { action: 'rename', family: '写断言', newName: HAN_BIG }))
-  push('family rename newName=100k EMOJI', () => call('exp_family', { action: 'rename', family: '写断言', newName: EMOJI_BIG }))
+  push('family rename newName=100k HAN', () => call('engram_family', { action: 'rename', family: '写断言', newName: HAN_BIG }))
+  push('family rename newName=100k EMOJI', () => call('engram_family', { action: 'rename', family: '写断言', newName: EMOJI_BIG }))
 
   const problems = []
   // 这些是「应当明确拒收/降级」的输入；其余应当正常完成（不能因为超长字段整条崩掉）。
@@ -1176,29 +1176,29 @@ await check('5a 10 万字符 family/object/intent/note/labels/steps/artifacts �
 await check('6 rename A→B 两次、merge B→C 再 rename C→D：方向不重复/不漂移、旧族不复活', () => {
   const dir = newDir('idem-chain')
   const call = makeTools(dir)
-  const rowA = call('exp_record', { intent: '迁移链铺底 A', action: '按宿主契约写断言并跑绿 迁移链A', outcome: 'success', family: '写断言' })
-  const rowB = call('exp_record', { intent: '迁移链铺底 B', action: '按宿主契约写断言并跑绿 迁移链B', outcome: 'success', family: '写断言' })
+  const rowA = call('engram_record', { intent: '迁移链铺底 A', action: '按宿主契约写断言并跑绿 迁移链A', outcome: 'success', family: '写断言' })
+  const rowB = call('engram_record', { intent: '迁移链铺底 B', action: '按宿主契约写断言并跑绿 迁移链B', outcome: 'success', family: '写断言' })
   assert.equal(rowA.ok && rowB.ok, true, `迁移链铺底失败：${rowA.error || rowB.error}`)
-  const labA = call('exp_type', { action: 'label', id: rowA.value.id, labels: '契约断言', facet: 'direction', family: '写断言' })
-  const labB = call('exp_type', { action: 'label', id: rowB.value.id, labels: '回归断言', facet: 'direction', family: '写断言' })
+  const labA = call('engram_type', { action: 'label', id: rowA.value.id, labels: '契约断言', facet: 'direction', family: '写断言' })
+  const labB = call('engram_type', { action: 'label', id: rowB.value.id, labels: '回归断言', facet: 'direction', family: '写断言' })
   assert.equal(labA.ok && labB.ok, true, `迁移链方向登记失败：${labA.error || labB.error}`)
-  const obj = call('exp_object', { action: 'create', object: '迁移链对象', chain: [{ family: '写断言', direction: '契约断言' }] })
+  const obj = call('engram_object', { action: 'create', object: '迁移链对象', chain: [{ family: '写断言', direction: '契约断言' }] })
   assert.equal(obj.ok, true, `迁移链对象创建失败：${obj.error}`)
 
-  const rename1 = call('exp_family', { action: 'rename', family: '写断言', newName: '写断言新' })
+  const rename1 = call('engram_family', { action: 'rename', family: '写断言', newName: '写断言新' })
   assert.equal(rename1.ok, true, `第一次 rename 抛错：${rename1.error}`)
   assert.equal(rename1.value.target, '写断言新', `第一次 rename 目标不对：${JSON.stringify(rename1.value)}`)
   reloadWordlist(dir)
   const idsAfterFirst = readFamilyRegistry(dir).filter((entry) => entry.name === '写断言新').map((entry) => entry.id)
 
-  const rename2 = call('exp_family', { action: 'rename', family: '写断言', newName: '写断言新' })
+  const rename2 = call('engram_family', { action: 'rename', family: '写断言', newName: '写断言新' })
   assert.equal(rename2.ok, true, `第二次 rename（幂等调用）抛错：${rename2.error}`)
   const problems = []
   if (rename2.value.changed !== 0) problems.push(`第二次 rename 应为空操作（changed=0），实际 ${JSON.stringify(rename2.value)}`)
 
-  const merge = call('exp_family', { action: 'merge', names: ['写断言新'], newName: '合并族' })
+  const merge = call('engram_family', { action: 'merge', names: ['写断言新'], newName: '合并族' })
   assert.equal(merge.ok, true, `merge B→C 抛错：${merge.error}`)
-  const rename3 = call('exp_family', { action: 'rename', family: '合并族', newName: '最终族' })
+  const rename3 = call('engram_family', { action: 'rename', family: '合并族', newName: '最终族' })
   assert.equal(rename3.ok, true, `rename C→D 抛错：${rename3.error}`)
 
   reloadWordlist(dir)
@@ -1252,8 +1252,8 @@ await check('6 rename A→B 两次、merge B→C 再 rename C→D：方向不重
   if (!created.includes('最终族')) problems.push(`空族登记表缺最终族：${JSON.stringify(created)}`)
   if (created.filter((name) => name === '最终族').length !== 1) problems.push(`空族登记表最终族重复：${JSON.stringify(created)}`)
 
-  const listed = call('exp_family', { action: 'list' })
-  if (!listed.ok) problems.push(`迁移链后 exp_family list 抛错：${listed.error}`)
+  const listed = call('engram_family', { action: 'list' })
+  if (!listed.ok) problems.push(`迁移链后 engram_family list 抛错：${listed.error}`)
   else {
     const listedNames = (listed.value.families || []).map((item) => item.family)
     for (const oldName of ['写断言', '写断言新', '合并族']) {
@@ -1262,7 +1262,7 @@ await check('6 rename A→B 两次、merge B→C 再 rename C→D：方向不重
     if (!listedNames.includes('最终族')) problems.push(`list 缺最终族：${JSON.stringify(listedNames)}`)
   }
 
-  const shown = call('exp_object', { action: 'show', object: '迁移链对象' })
+  const shown = call('engram_object', { action: 'show', object: '迁移链对象' })
   if (!shown.ok) problems.push(`迁移链对象读回失败：${shown.error}`)
   else {
     const step = shown.value.chains[0].steps[0]

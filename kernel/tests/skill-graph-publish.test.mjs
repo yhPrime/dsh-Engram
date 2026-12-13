@@ -47,7 +47,7 @@ assert.equal(view2.getNode(theme.nodeId).attributes.procedural.length, 1, '同 s
 view2.close()
 
 const tools = buildTools((definition) => definition, { dataDir })
-const recall = tools.find((item) => item.name === 'exp_recall')
+const recall = tools.find((item) => item.name === 'engram_recall')
 const result = recall.execute({ intent: '课件插页怎么改版式' })
 const card = result.skillCard
 assert.ok(card, '意图召回应给技能卡')

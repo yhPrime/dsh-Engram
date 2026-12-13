@@ -3,7 +3,7 @@
  *  - 样本不足不输出；同族够了才给；
  *  - 只输出一句（不含换行），带同族计数；全成功时明说归纳不出哪种更好；
  *  - 跨类型取样本最多的族；同一 evidence 去重；确定性；字数上限；
- *  - 工具层：exp_recall 带 induction，config.induction=false 时没有。
+ *  - 工具层：engram_recall 带 induction，config.induction=false 时没有。
  * Run: node tests/induction.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -89,7 +89,7 @@ check('确定性：同输入两次一致；maxChars 生效', () => {
   assert.ok(short.length <= 60, `len=${short.length}`)
 })
 
-check('工具层：exp_recall 返回 induction；config.induction=false 时不返回', () => {
+check('工具层：engram_recall 返回 induction；config.induction=false 时不返回', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-induction-'))
   const store = readStore(dir)
   upsertExperience(store, { intent: '给研学课课件插一页过渡页', action: '克隆相邻页再改字', outcome: 'success', type: 'PPT / 课件' })
@@ -100,8 +100,8 @@ check('工具层：exp_recall 返回 induction；config.induction=false 时不�
   const on = buildTools((definition) => definition, { dataDir: dir })
   const off = buildTools((definition) => definition, { dataDir: dir, induction: false })
   const query = { intent: '研学课课件过渡页', limit: 5 }
-  const outOn = on.find((tool) => tool.name === 'exp_recall').execute(query)
-  const outOff = off.find((tool) => tool.name === 'exp_recall').execute(query)
+  const outOn = on.find((tool) => tool.name === 'engram_recall').execute(query)
+  const outOff = off.find((tool) => tool.name === 'engram_recall').execute(query)
   assert.ok(typeof outOn.induction === 'string', `induction=${JSON.stringify(outOn.induction)}`)
   assert.equal(outOn.induction.includes('\n'), false)
   assert.equal(outOff.induction, undefined)

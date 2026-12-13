@@ -8,7 +8,7 @@
  * 本文件只从「真实使用」角度验收，全部数据来自真实库 `C:/Users/yh/WorkDeepSeek/.exp` 的只读复本：
  *   ① 迁移：374 条 / 41 桶 / 12 族 / 未分族 144；迁移幂等（重跑 0 差异、族文件字节不变）；
  *      族文件 ↔ `_index.json` ↔ manifest ↔ 行内族键四方对账；存储用量把 library/ 算进去；
- *   ② 迁移后同一个工具实例连续 50 条真实意图 exp_recall({all:true})：不崩、候选证据都在库内、
+ *   ② 迁移后同一个工具实例连续 50 条真实意图 engram_recall({all:true})：不崩、候选证据都在库内、
  *      召回只追加 usage，不写 manifest / 族文件；
  *   ③ 同一个复本连记 5 条（显式 family；含显式族与动作标签冲突、带斜杠/空格的族名、
  *      超长族名、无族）：显式族优先、文件落对、只重写目标族文件；删 manifest 后逐条相等重建，
@@ -588,7 +588,7 @@ test('① 真实库只读复本迁移：374 条 / 41 桶 / 12 族 / 未分族 14
   console.log(`[r4-realuse] ① 迁移重跑 0 差异、族文件 ${Object.keys(treeBefore).length} 个字节不变；library ${libraryFiles} 个文件 / ${libraryBytes} 字节已计入存储用量`)
 })
 
-test(`② 迁移后同一工具实例连续 ${RECALL_COUNT} 条真实意图 exp_recall({all:true})：不崩、候选全在库内、不写库`, { timeout: 240000 }, () => {
+test(`② 迁移后同一工具实例连续 ${RECALL_COUNT} 条真实意图 engram_recall({all:true})：不崩、候选全在库内、不写库`, { timeout: 240000 }, () => {
   assert.ok(session.dir !== null, '前置：① 没有完成迁移')
   const dir = session.dir
   const store = readStore(dir)
@@ -604,8 +604,8 @@ test(`② 迁移后同一工具实例连续 ${RECALL_COUNT} 条真实意图 exp_
       .filter((row) => row.verdict !== 'skipped')
       .map((row) => String(row.id)),
   )
-  const recall = session.tools.find((tool) => tool.name === 'exp_recall')
-  assert.ok(recall, '工具面里没有 exp_recall')
+  const recall = session.tools.find((tool) => tool.name === 'engram_recall')
+  assert.ok(recall, '工具面里没有 engram_recall')
 
   const manifestFile = path.join(dir, 'manifest.json')
   const manifestBefore = fs.readFileSync(manifestFile, 'utf8')
@@ -620,7 +620,7 @@ test(`② 迁移后同一工具实例连续 ${RECALL_COUNT} 条真实意图 exp_
     try {
       out = recall.execute({ intent: item.intent, limit: LIMIT, all: true }, EXEC)
     } catch (error) {
-      assert.fail(`exp_recall 崩溃（第 ${runs.length + 1} 条，意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
+      assert.fail(`engram_recall 崩溃（第 ${runs.length + 1} 条，意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
     }
     assert.ok(out !== null && typeof out === 'object', `召回没有返回对象：${item.id}`)
     assert.ok(Array.isArray(out.candidates), `召回 candidates 不是数组：${item.id}`)
@@ -646,7 +646,7 @@ test(`② 迁移后同一工具实例连续 ${RECALL_COUNT} 条真实意图 exp_
   const usageAfter = readUsage(dir, 20000)
   assert.equal(usageAfter.length - usageBefore, RECALL_COUNT, `${RECALL_COUNT} 次召回应追加 ${RECALL_COUNT} 行 usage，实际 ${usageAfter.length - usageBefore}`)
   for (const row of usageAfter.slice(usageBefore)) {
-    assert.equal(row.tool, 'exp_recall', `usage 行不是 exp_recall：${JSON.stringify(row).slice(0, 200)}`)
+    assert.equal(row.tool, 'engram_recall', `usage 行不是 engram_recall：${JSON.stringify(row).slice(0, 200)}`)
   }
   assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '召回改写了 manifest.json')
   assert.deepEqual(snapshotTree(path.join(dir, 'library')), treeBefore, '召回重写了 library/ 下的文件')
@@ -691,8 +691,8 @@ test(`③ 连记 ${RECORD_COUNT} 条（含显式 family）：显式族优先、�
     expectedDistribution.set(item.expectFamily, (expectedDistribution.get(item.expectFamily) || 0) + 1)
   }
 
-  const record = session.tools.find((tool) => tool.name === 'exp_record')
-  assert.ok(record, '工具面里没有 exp_record')
+  const record = session.tools.find((tool) => tool.name === 'engram_record')
+  assert.ok(record, '工具面里没有 engram_record')
   const treeBefore = snapshotTree(path.join(dir, 'library'))
 
   const receipts = []
@@ -706,8 +706,8 @@ test(`③ 连记 ${RECORD_COUNT} 条（含显式 family）：显式族优先、�
       ...(item.family === undefined ? {} : { family: item.family }),
     }
     const out = record.execute(args, EXEC)
-    assert.ok(out !== null && typeof out === 'object', `exp_record 没返回回执：${item.intent}`)
-    assert.ok(typeof out.id === 'string' && out.id !== '', `exp_record 回执缺 id：${JSON.stringify(out).slice(0, 200)}`)
+    assert.ok(out !== null && typeof out === 'object', `engram_record 没返回回执：${item.intent}`)
+    assert.ok(typeof out.id === 'string' && out.id !== '', `engram_record 回执缺 id：${JSON.stringify(out).slice(0, 200)}`)
     assert.equal(out.action, 'added', `新意图应新增而不是合并/取代：${item.intent} → ${out.action}`)
     assert.equal(String(out.typeName), '开发', `记录落到别的分类：${out.typeName}`)
     receipts.push({ ...out, case: item })
@@ -823,7 +823,7 @@ test(`③ 连记 ${RECORD_COUNT} 条（含显式 family）：显式族优先、�
   assert.equal(shardsMismatch(reloadB, rebuiltB), false, '删 buckets 重建后 manifest 与 library/ 不一致')
 
   // 刚记的经验能被真实召回取到（不是只写盘、检索看不见）。
-  const recall = session.tools.find((tool) => tool.name === 'exp_recall')
+  const recall = session.tools.find((tool) => tool.name === 'engram_recall')
   for (const receipt of receipts) {
     const out = recall.execute({ intent: receipt.case.intent, limit: 8, all: true }, EXEC)
     assert.ok(Array.isArray(out.candidates) && out.candidates.length > 0, `新记录召回 0 条：${receipt.case.intent}`)
@@ -851,7 +851,7 @@ test('④ 真实使用的「重新归档」：同一意图重记时显式给新�
   const oldFamilyCountBefore = countOf(target.case.expectFamily)
   assert.ok(!manifestBefore.buckets.some((bucket) => String(bucket.typeId) === devTypeId && String(bucket.family) === nextFamily), '前置：新族名「归档」在开发分类下已存在，换一个')
 
-  const record = session.tools.find((tool) => tool.name === 'exp_record')
+  const record = session.tools.find((tool) => tool.name === 'engram_record')
   const out = record.execute({
     intent: target.case.intent,
     action: target.case.action,
@@ -908,7 +908,7 @@ test('⑤ 真实使用的超长族名：两个只在第 61 字不同的显式族
   assert.notEqual(familyA, familyB)
   assert.equal(familyA.slice(0, 60), familyB.slice(0, 60), '前置：两个族名应只在第 61 字不同')
 
-  const record = session.tools.find((tool) => tool.name === 'exp_record')
+  const record = session.tools.find((tool) => tool.name === 'engram_record')
   let receiptA = null
   let receiptB = null
   let errorA = null

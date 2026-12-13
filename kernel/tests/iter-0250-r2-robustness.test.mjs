@@ -2,7 +2,7 @@
  * 0.25.0（HEAD cdaa460）第 2 轮 · 健壮性测试（仅测试；不改 kernel/ui 源码）
  *
  * 被测：
- *  - kernel/tools.js：exp_recall 的 tagRank 三档（shadow 默认 / on / off）与 queryTags 摊平；
+ *  - kernel/tools.js：engram_recall 的 tagRank 三档（shadow 默认 / on / off）与 queryTags 摊平；
  *  - kernel/tag-rank.js：shadowReport(dataDir) 只读报表（overlapMedian / overlapRatio / coverage）；
  *  - kernel/tag-registry.js：用户词表覆盖（新对象词）与 extractQueryTags；
  *  - kernel/store.js：normalizeContext 边界、usage.jsonl 轮转（.1）与 readUsage。
@@ -90,10 +90,10 @@ function freshLibrary(prefix = 'engram-iter0250-r2-lib-') {
 }
 
 function recallRows(dataDir) {
-  return readUsage(dataDir, 5000).filter((row) => row && typeof row === 'object' && row.tool === 'exp_recall')
+  return readUsage(dataDir, 5000).filter((row) => row && typeof row === 'object' && row.tool === 'engram_recall')
 }
 
-/** 最近一次 exp_recall 落盘的 tagRankApplied；没有就返回 null。 */
+/** 最近一次 engram_recall 落盘的 tagRankApplied；没有就返回 null。 */
 function lastApplied(dataDir) {
   const rows = recallRows(dataDir)
   const last = rows[rows.length - 1]
@@ -210,7 +210,7 @@ test('1) 词表登记新对象词后：flatten 抽词、shadow 记录、on 档 c
   const extracted = extractQueryTags('画泳道图并提交校验')
   assert.deepEqual(extracted, { object: ['泳道图'], action: ['提交', '校验'], topic: [], quality: [] })
 
-  const record = toolNamed(makeTools(dataDir), 'exp_record')
+  const record = toolNamed(makeTools(dataDir), 'engram_record')
   record.execute(
     { intent: '给流程图画泳道图并提交校验', action: '改 draw.js', context: ['泳道图', '提交'], typeName: '开发', outcome: 'success' },
     { agent: { id: 's1' } },
@@ -222,7 +222,7 @@ test('1) 词表登记新对象词后：flatten 抽词、shadow 记录、on 档 c
 
   // shadow：记录「会加什么标签」，不改候选。
   const intent = '画泳道图并提交校验'
-  const shadowOut = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  const shadowOut = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
     .execute({ intent, limit: 10 }, { agent: { id: 's1' } })
   assert.ok(Array.isArray(shadowOut.candidates), 'shadow 候选不是数组')
   const applied = lastApplied(dataDir)
@@ -233,7 +233,7 @@ test('1) 词表登记新对象词后：flatten 抽词、shadow 记录、on 档 c
   assertQueryTagsBounded(applied, '新对象词-shadow')
 
   // on：自动标签并进 context，新对象词必须真的产生 contextMatch。
-  const onOut = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'exp_recall')
+  const onOut = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'engram_recall')
     .execute({ intent, limit: 10 }, { agent: { id: 's1' } })
   const onByAction = new Map(onOut.candidates.map((candidate) => [candidate.action, candidate]))
   const draw = onByAction.get('改 draw.js')
@@ -248,7 +248,7 @@ test('1) 词表登记新对象词后：flatten 抽词、shadow 记录、on 档 c
   )
 
   // 契约：shadow 的候选与 off 完全一致（含顺序），off 不产生 contextMatch。
-  const offOut = toolNamed(makeTools(dataDir, { tagRank: 'off' }), 'exp_recall')
+  const offOut = toolNamed(makeTools(dataDir, { tagRank: 'off' }), 'engram_recall')
     .execute({ intent, limit: 10 }, { agent: { id: 's1' } })
   assert.deepEqual(shadowOut.candidates, offOut.candidates, 'shadow 档候选与 off 档不一致')
   for (const candidate of offOut.candidates) {
@@ -277,14 +277,14 @@ test('2) 新登记对象词是内建词的子串（「插件」⊂「DSH插件�
   assert.deepEqual(extracted.object, ['DSH插件', '泳道图'], `子串对象词没有被吸收：${JSON.stringify(extracted)}`)
   assert.ok(!extracted.object.includes('插件'), '子串词「插件」不应单独进入 queryTags')
 
-  const record = toolNamed(makeTools(dataDir), 'exp_record')
+  const record = toolNamed(makeTools(dataDir), 'engram_record')
   record.execute(
     { intent: 'DSH插件 提交 泳道图 校验', action: '改 x.js', context: ['DSH插件', '提交'], typeName: '开发', outcome: 'success' },
     { agent: { id: 's1' } },
   )
 
   const intent = 'DSH插件 提交 泳道图 校验'
-  const shadowOut = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  const shadowOut = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
     .execute({ intent, limit: 5 }, { agent: { id: 's1' } })
   const applied = lastApplied(dataDir)
   assert.deepEqual(applied.queryTags, ['提交', '校验', 'DSH插件', '泳道图'])
@@ -292,7 +292,7 @@ test('2) 新登记对象词是内建词的子串（「插件」⊂「DSH插件�
   assertQueryTagsBounded(applied, '子串词-shadow')
 
   // on：merged=4；经验命中 DSH插件 + 提交 = 2/4。若「插件」被重复抽进来，会被稀释成 2/5。
-  const onOut = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'exp_recall')
+  const onOut = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'engram_recall')
     .execute({ intent, limit: 5 }, { agent: { id: 's1' } })
   assert.equal(onOut.candidates.length, 1, 'on 档候选数不对')
   assert.equal(onOut.candidates[0].contextMatch, 0.5, `on 档被重复词稀释：${onOut.candidates[0].contextMatch}`)
@@ -305,7 +305,7 @@ test('2) 新登记对象词是内建词的子串（「插件」⊂「DSH插件�
 // 因此稀疏数组「第 9 槽」的合法标签在滤后落到前 8 个有效项内，应保留；只有 9 个都合法时才截第 9 个。
 test('3) context 稀疏数组、8 项、9 项：显式先滤空值再截 8，稀疏第 9 槽的合法标签保留', () => {
   const dataDir = freshLibrary('engram-iter0250-r2-ctx-')
-  const record = toolNamed(makeTools(dataDir), 'exp_record')
+  const record = toolNamed(makeTools(dataDir), 'engram_record')
   record.execute(
     { intent: '季度复盘补页 链路甲', action: '改 a.js 链路甲', context: ['代码'], typeName: '开发', outcome: 'success' },
     { agent: { id: 's1' } },
@@ -331,7 +331,7 @@ test('3) context 稀疏数组、8 项、9 项：显式先滤空值再截 8，稀
   sparseMixed.length = 9
 
   const query = '季度复盘补页 链路甲 样式乙' // 不含词表词：shadow.queryTags 应为空
-  const shadowRecall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  const shadowRecall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
   const cases = [
     { label: '全稀疏 9 槽', context: new Array(9), explicit: 0, merged: 0 },
     { label: '8 项有效', context: eight, explicit: 8, merged: 8 },
@@ -351,7 +351,7 @@ test('3) context 稀疏数组、8 项、9 项：显式先滤空值再截 8，稀
   }
 
   // 9 个都合法时必须截掉第 9 个：8 项与 9 项的 on 档结果逐项一致；第 9 项标签不产生 contextMatch。
-  const onRecall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'exp_recall')
+  const onRecall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'engram_recall')
   const onEight = onRecall.execute({ intent: query, limit: 10, context: eight, detail: true }, { agent: { id: 's1' } })
   const onNine = onRecall.execute({ intent: query, limit: 10, context: [...eight, '插页'], detail: true }, { agent: { id: 's1' } })
   const shape = (out) => out.candidates.map((candidate) => [candidate.action, candidate.contextMatch])
@@ -367,7 +367,7 @@ test('3) context 稀疏数组、8 项、9 项：显式先滤空值再截 8，稀
 
 test('4) intent 命中大量面：shadow.queryTags 恒 ≤8，顺序 动作→主题→对象→质量，截断优先保动作', () => {
   const dataDir = freshLibrary('engram-iter0250-r2-manyfacets-')
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
   const cases = [
     {
       label: '四面混命中（8 动作 + 7 主题 + 3 对象 + 3 质量）',
@@ -428,9 +428,9 @@ test('5) usage.jsonl 轮转（.1）：真实轮转、readUsage 合并两文件�
   assert.deepEqual(merged.slice(0, 3).map((row) => row.tool), ['older', 'older', 'older'], '.1 的旧行应在前')
   assert.deepEqual(merged.slice(3).map((row) => row.tool), ['newer', 'newer', 'newer'], '当前文件的新行应在后')
 
-  // 5B：真实轮转——文件超过 usageLogMaxBytes 后，exp_recall 的 usage 行触发 rename 到 .1。
+  // 5B：真实轮转——文件超过 usageLogMaxBytes 后，engram_recall 的 usage 行触发 rename 到 .1。
   const rotated = freshLibrary('engram-iter0250-r2-rot-real-')
-  const record = toolNamed(makeTools(rotated), 'exp_record')
+  const record = toolNamed(makeTools(rotated), 'engram_record')
   record.execute(
     { intent: '给 DSH 插件提交校验', action: '改 kernel/tools.js', context: ['DSH插件', '提交'], typeName: '开发', outcome: 'success' },
     { agent: { id: 's1' } },
@@ -447,7 +447,7 @@ test('5) usage.jsonl 轮转（.1）：真实轮转、readUsage 合并两文件�
   const beforeSize = fs.statSync(path.join(rotated, USAGE_FILE_NAME)).size
   assert.ok(beforeSize >= 1024, `前提：预填文件应大于轮转阈值，实际 ${beforeSize}`)
 
-  const recall = toolNamed(makeTools(rotated, { tagRank: 'on', usageLogMaxBytes: 1024 }), 'exp_recall')
+  const recall = toolNamed(makeTools(rotated, { tagRank: 'on', usageLogMaxBytes: 1024 }), 'engram_recall')
   assert.doesNotThrow(() => {
     recall.execute({ intent: 'DSH插件 提交 校验', limit: 3 }, { agent: { id: 's1' } })
   }, '触发轮转的召回崩了')
@@ -459,7 +459,7 @@ test('5) usage.jsonl 轮转（.1）：真实轮转、readUsage 合并两文件�
 
   const rotatedRows = readUsage(rotated, 5000)
   assert.equal(rotatedRows.length, 9, `轮转后两文件合计应为 9 行，实际 ${rotatedRows.length}`)
-  assert.equal(rotatedRows[rotatedRows.length - 1].tool, 'exp_recall', '新召回没有写进轮转后的当前文件')
+  assert.equal(rotatedRows[rotatedRows.length - 1].tool, 'engram_recall', '新召回没有写进轮转后的当前文件')
 
   // R3 修复后同步（0.25.0）：报表只收 0–5 的真数字，预填里 overlapAt5=6/7 的 2 行会被剔除，
   // 故 samples=6、中位数 2.5、比例 0.5；轮转本身仍保留 8 行历史（下面 lineCount 断言照旧）。
@@ -563,7 +563,7 @@ test('7) 空库三元组结构完整；空 dataDir 返回 noDataDir 且不读 cw
 
   // 7C：有可见行但没有标签时，ratio 的分母有意义 → 0（不是 null）。
   const covered = freshLibrary('engram-iter0250-r2-coverage-')
-  const record = toolNamed(makeTools(covered), 'exp_record')
+  const record = toolNamed(makeTools(covered), 'engram_record')
   record.execute({ intent: '没有标签的甲', action: '甲操作', typeName: '开发', outcome: 'success' }, { agent: { id: 's1' } })
   record.execute({ intent: '没有标签的乙', action: '乙操作', typeName: '开发', outcome: 'success' }, { agent: { id: 's1' } })
   record.execute({ intent: '有对象面没有动作面', action: '丙操作', context: ['代码'], typeName: '办公', outcome: 'success' }, { agent: { id: 's1' } })
@@ -584,7 +584,7 @@ test('7) 空库三元组结构完整；空 dataDir 返回 noDataDir 且不读 cw
 
 test('8) 同一 dataDir 并发 20 次 on 档召回：无异常、usage 行数自洽、无锁残留、不误写 tagRankApplied', async () => {
   const dataDir = freshLibrary('engram-iter0250-r2-concurrent-')
-  const record = toolNamed(makeTools(dataDir), 'exp_record')
+  const record = toolNamed(makeTools(dataDir), 'engram_record')
   record.execute(
     { intent: '给 DSH 插件做并发召回校验提交', action: '改 kernel/x.js', context: ['DSH插件', '提交', '校验'], typeName: '开发', outcome: 'success' },
     { agent: { id: 's1' } },
@@ -593,7 +593,7 @@ test('8) 同一 dataDir 并发 20 次 on 档召回：无异常、usage 行数自
   const before = readUsage(dataDir, 5000).length
   const beforeLines = lineCount(usageFile)
 
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'engram_recall')
   const outputs = await Promise.all(Array.from({ length: 20 }, (_, index) => Promise.resolve().then(() =>
     recall.execute({ intent: `并发召回 ${index} DSH 插件 提交 校验`, limit: 3 }, { agent: { id: 's1' } }),
   )))
@@ -609,7 +609,7 @@ test('8) 同一 dataDir 并发 20 次 on 档召回：无异常、usage 行数自
   const added = afterRows.slice(before)
   assert.equal(added.length, 20)
   for (const row of added) {
-    assert.equal(row.tool, 'exp_recall', `并发写入了非召回行：${JSON.stringify(row)}`)
+    assert.equal(row.tool, 'engram_recall', `并发写入了非召回行：${JSON.stringify(row)}`)
     assert.ok(typeof row.at === 'string' && row.at !== '', 'usage 行缺时间戳')
     // on 档不写 tagRankApplied（只有 shadow 写），并发下也不许串档。
     assert.equal(row.shadow === undefined || row.shadow.tagRankApplied === undefined, true,
@@ -637,7 +637,7 @@ test('9) 真实经验库全程只读：关键文件 sha256 + buckets/skills 清�
   assert.ok(Object.keys(before).length > 0, '真实库快照为空，测试前提不成立')
   assert.ok(Object.keys(before).includes('file:manifest.json'), '真实库快照缺 manifest.json')
 
-  // 本用例刻意不对真实 dataDir 调用 exp_recall / exp_record / shadowReport：
+  // 本用例刻意不对真实 dataDir 调用 engram_recall / engram_record / shadowReport：
   // 读路径虽然设计为只读，但 readStore 在 manifest 损坏时会自愈写盘，不能用来证明「只读」。
   const after = realLibrarySnapshot()
   assert.deepEqual(after, before, '测试期间真实经验库的关键文件被改写了')

@@ -2,7 +2,7 @@
  * 0.27.0 P0 分族存储 —— R2 健壮性（边界与破坏）。
  *
  * 覆盖任务书的破坏面：族文件截断/损坏/删除（重建不得静默丢行）、library 半删除、
- * manifest 损坏 JSON、10 并发 exp_record、迁移中断后重跑、大族 >2MiB 拆片与重建、
+ * manifest 损坏 JSON、10 并发 engram_record、迁移中断后重跑、大族 >2MiB 拆片与重建、
  * 空库/只有未分族、schema 2 旧库只读、族名含 emoji/超长/斜杠的全量写。
  *
  * 约定：
@@ -11,7 +11,7 @@
  *  - 期望口径按《计划书-标签接管检索与类型退出路由-2026-11-18》§14.5/§14.6/§14.7/§14.8：
  *      · 读路径不得静默少读（D3 口径）；`_index.json` 计数/哈希与文件不符应拒绝；
  *      · 迁移中断 → 旧桶完整可读、重跑迁移可补齐；
- *      · 并发 10 次 exp_record 不丢、不重、锁正常；
+ *      · 并发 10 次 engram_record 不丢、不重、锁正常；
  *      · 布局切换标记 schema 3 + layout family 必须持久。
  */
 import assert from 'node:assert/strict'
@@ -87,7 +87,7 @@ function makeTools(dir) {
 }
 
 function recordTool(dir) {
-  return makeTools(dir).find((tool) => tool.name === 'exp_record')
+  return makeTools(dir).find((tool) => tool.name === 'engram_record')
 }
 
 function tryRead(dir, options) {
@@ -153,9 +153,9 @@ test('族文件被截断（manifest 仍在）→ 读与记录都必须报错，�
     assert.equal(linesOf(file).length, 1, '拒绝时不得“修复”族文件（现场必须保留）')
 
     const rec = tryRecord(dir, { intent: '截断后补记', action: 'git push c', context: ['推送'], typeName: '开发' })
-    assert.ok(rec.error !== null, '族文件截断后 exp_record 不得继续写入（否则丢行会被新快照覆盖）')
-    assert.equal(manifestText(dir), manifestBefore, 'exp_record 失败后 manifest 不得被改写')
-    assert.equal(linesOf(file).length, 1, 'exp_record 失败后族文件不得被改写')
+    assert.ok(rec.error !== null, '族文件截断后 engram_record 不得继续写入（否则丢行会被新快照覆盖）')
+    assert.equal(manifestText(dir), manifestBefore, 'engram_record 失败后 manifest 不得被改写')
+    assert.equal(linesOf(file).length, 1, 'engram_record 失败后族文件不得被改写')
     assert.equal(fs.existsSync(path.join(dir, 'exp-lib.json.lock')), false, '失败后锁目录必须清理')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
@@ -212,8 +212,8 @@ test('library 半删除：删族文件 / 删整个分类目录 → 读必须拒�
     assert.equal(manifestText(dirA), beforeA, '拒绝时不得改写 manifest')
 
     const recA = tryRecord(dirA, { intent: '半删后补记 A', action: 'git push x', context: ['推送'], typeName: '开发' })
-    assert.ok(recA.error !== null, '族文件缺失时 exp_record 必须失败，不得用不完整快照覆盖')
-    assert.equal(manifestText(dirA), beforeA, 'exp_record 失败后 manifest 不得被改写')
+    assert.ok(recA.error !== null, '族文件缺失时 engram_record 必须失败，不得用不完整快照覆盖')
+    assert.equal(manifestText(dirA), beforeA, 'engram_record 失败后 manifest 不得被改写')
     assert.equal(fs.existsSync(path.join(dirA, 'exp-lib.json.lock')), false, '失败后锁目录必须清理')
 
     // 整个分类目录被删（连同 _index/_type）同样必须拒绝
@@ -516,7 +516,7 @@ test('同 id 副本（跨族文件）→ 读只算一条，但不得每次读都
  * 五、并发 / 迁移中断
  * ════════════════════════════════════════════════════════════════════════ */
 
-test('并发 10 进程 exp_record（跨 2 类型 × 3 族）→ 不丢、不重、锁清理、索引与 manifest 一致', { timeout: 180000 }, async () => {
+test('并发 10 进程 engram_record（跨 2 类型 × 3 族）→ 不丢、不重、锁清理、索引与 manifest 一致', { timeout: 180000 }, async () => {
   const dir = tempDir('engram-0270-r2-concurrent-')
   const childDir = tempDir('engram-0270-r2-concurrent-child-')
   try {
@@ -527,7 +527,7 @@ test('并发 10 进程 exp_record（跨 2 类型 × 3 族）→ 不丢、不重�
 import { createTools } from ${JSON.stringify(engineUrl)}
 const [dataDir, index] = process.argv.slice(2)
 const tools = createTools({ dataDir, sessionsRoot: dataDir + '/sessions' }, (definition) => definition)
-const record = tools.find((tool) => tool.name === 'exp_record')
+const record = tools.find((tool) => tool.name === 'engram_record')
 const typeName = Number(index) % 2 === 0 ? '开发' : '办公'
 const action = ['git push', '提交代码', '校验构建'][Number(index) % 3]
 try {
@@ -553,7 +553,7 @@ try {
     const badExit = results.filter((item) => item.code !== 0)
     assert.deepEqual(badExit, [], `并发进程异常退出：${JSON.stringify(badExit)}`)
     const receipts = results.map((item) => JSON.parse(item.out))
-    assert.ok(receipts.every((item) => item.ok === true), `并发 exp_record 有失败：${JSON.stringify(receipts.filter((item) => item.ok !== true))}`)
+    assert.ok(receipts.every((item) => item.ok === true), `并发 engram_record 有失败：${JSON.stringify(receipts.filter((item) => item.ok !== true))}`)
     const receiptIds = receipts.map((item) => String(item.id))
     assert.equal(new Set(receiptIds).size, 10, '每条记录应拿到不同 id')
 

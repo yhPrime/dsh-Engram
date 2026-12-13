@@ -45,8 +45,8 @@ function newAgent(label, config = {}) {
   const call = (name, args) => tools.find((tool) => tool.name === name).execute(args)
   return {
     dir,
-    record: (args) => call('exp_record', args),
-    recall: (args) => call('exp_recall', args),
+    record: (args) => call('engram_record', args),
+    recall: (args) => call('engram_recall', args),
   }
 }
 
@@ -139,9 +139,9 @@ await check('② intent 10 万字符：路由与落库不抛错、耗时可控',
   assert.ok(recallMs < 5000, `召回耗时 ${Math.round(recallMs)}ms，超过 5s 上限`)
   assert.ok(Array.isArray(payload.candidates), '召回应照常返回 candidates')
 
-  const recordRows = readUsage(agent.dir, 200).filter((item) => item.tool === 'exp_record')
+  const recordRows = readUsage(agent.dir, 200).filter((item) => item.tool === 'engram_record')
   const lastRecordRow = recordRows[recordRows.length - 1]
-  assert.ok(lastRecordRow, '应写出 exp_record 的 usage 行')
+  assert.ok(lastRecordRow, '应写出 engram_record 的 usage 行')
   assert.ok(lastRecordRow.intent.length <= 120, `usage 行 intent 应截断到 ≤120，实际 ${lastRecordRow.intent.length}`)
   console.log(`       ② 实测：自动记录 ${Math.round(recordMs)}ms、召回 ${Math.round(recallMs)}ms；落库 intent ${row.intent.length} 字、usage intent ${lastRecordRow.intent.length} 字`)
 })
@@ -228,7 +228,7 @@ await check('⑤ shadow.tagTop 含空串/无 id/null id：落盘过滤后仍是�
   assert.ok(Array.isArray(inMemory) && inMemory.length >= 2, '前置：影子内存里应确实出现脏 id 项')
   assert.ok(inMemory.some((item) => item && item.id === ''), '前置：影子内存 tagTop 应含空 id 项（否则没测到过滤路径）')
 
-  const recallRows = readUsage(agent.dir, 50).filter((item) => item.tool === 'exp_recall')
+  const recallRows = readUsage(agent.dir, 50).filter((item) => item.tool === 'engram_recall')
   const last = recallRows[recallRows.length - 1]
   assert.ok(last && last.shadow !== undefined, 'usage 行应带 shadow')
   const tagTop = last.shadow.tagTop
@@ -266,8 +266,8 @@ await check('⑥ 并发 5 次 record（自动+手动混）：类型不串、usag
 
   const after = readUsage(agent.dir, 500)
   assert.equal(after.length - before, jobs.length, `usage 行数应等于调用次数（${jobs.length}），实际新增 ${after.length - before}`)
-  const addedRecordRows = after.slice(before).filter((item) => item.tool === 'exp_record')
-  assert.equal(addedRecordRows.length, jobs.length, '5 次调用应写 5 行 exp_record')
+  const addedRecordRows = after.slice(before).filter((item) => item.tool === 'engram_record')
+  assert.equal(addedRecordRows.length, jobs.length, '5 次调用应写 5 行 engram_record')
   assert.deepEqual(addedRecordRows.map((item) => item.typeName), jobs.map((job) => job.typeName), 'usage 行的 typeName 顺序/内容应与回执一致（未串台）')
 })
 
@@ -288,7 +288,7 @@ await check('⑦ usage.jsonl 超上限轮转后 shadow 行仍可读', () => {
   assert.ok(archivedShadow.length >= 1, '轮转文件 .1 里应保留可解析的 shadow 行')
 
   const rows = readUsage(agent.dir, 500)
-  const shadowRows = rows.filter((row) => row.tool === 'exp_recall' && row.shadow !== undefined)
+  const shadowRows = rows.filter((row) => row.tool === 'engram_recall' && row.shadow !== undefined)
   assert.ok(shadowRows.length >= 1, 'readUsage 跨轮转文件仍应读到 shadow 行')
   for (const row of shadowRows) {
     assert.ok(Number.isInteger(row.shadow.overlapAt5) && row.shadow.overlapAt5 >= 0 && row.shadow.overlapAt5 <= 5, `shadow.overlapAt5 非法：${row.shadow.overlapAt5}`)
@@ -307,7 +307,7 @@ await check('⑧ 瘦身档提示段含主分类引导且 ≤160 字符', () => {
   const hint = renderHint({ dataDir: agent.dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(hint.includes('主分类'), `瘦身档提示段应引导主分类：${hint}`)
   assert.ok(hint.includes('分不出才留空'), `提示段应说明「分不出才留空」：${hint}`)
-  assert.ok(hint.includes('exp_record'), '提示段仍需提到 exp_record')
+  assert.ok(hint.includes('engram_record'), '提示段仍需提到 engram_record')
   assert.ok(hint.length <= 160, `瘦身档仍须 ≤160 字符，实际 ${hint.length}：${hint}`)
 })
 

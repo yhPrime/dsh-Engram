@@ -5,18 +5,18 @@
  *          第 2 轮修复 commit a525d19（W2/R2/B2/S2 之后）。
  *
  * 本文件覆盖（全部换第 2 轮没打过的角度）：
- *  A) 重记 / 复活改族的方向清理边界（经 exp_record；第 2 轮实现已迁到写入口径）：
+ *  A) 重记 / 复活改族的方向清理边界（经 engram_record；第 2 轮实现已迁到写入口径）：
  *     行无族、族名大小写、非方向标签保留、多方向混排、同族重记。
  *  B) tag-registry.remapDirectionFamily 的 mapping 边界：
  *     空/非法 mapping 不建文件、同名（含大小写）不动、大小写不敏感来源、多项迁移、异常 pair 形状。
  *  C) tag-registry.saveTagOverride 写失败：
  *     路径被目录占用 / dataDir 是文件 → 业务错误（不含裸 EPERM 文本）、临时文件清空、索引不脏；
  *     修复现场后能正常登记。
- *  D) tools：exp_type label 全空白 family、exp_record 显式族全部空白、assign 同族边界、
- *     exp_family rename 后方向归属迁移（大小写 / 含内部多空格的规范同族）。
+ *  D) tools：engram_type label 全空白 family、engram_record 显式族全部空白、assign 同族边界、
+ *     engram_family rename 后方向归属迁移（大小写 / 含内部多空格的规范同族）。
  *  E) objects.buildSteps 非法类型组合：
  *     family:0/false/{}/[]/new String、family:null/undefined、outcome:0/false/{}/['ok']、
- *     outcome:[]/new String('')、direction 非字符串（buildSteps 层 + exp_object 层）。
+ *     outcome:[]/new String('')、direction 非字符串（buildSteps 层 + engram_object 层）。
  *  F) tools.clipText / tag-registry.clipTag 截断边界：
  *     恰好 60 / 61 字、恰好 200 / 201 字、纯 emoji、奇偶错位的 emoji（代理对）。
  *
@@ -120,7 +120,7 @@ function isWellFormedText(text) {
 resetTagOverridesForTests()
 
 /* ================================================================== */
-/* A. 重记 / 复活改族时的方向清理边界（经 exp_record）                 */
+/* A. 重记 / 复活改族时的方向清理边界（经 engram_record）                 */
 /* ================================================================== */
 
 check('A1 改族清理：行无族 → 重记给新族时摘掉旧族方向，非方向标签保留', () => {
@@ -128,14 +128,14 @@ check('A1 改族清理：行无族 → 重记给新族时摘掉旧族方向，�
   saveTagOverride(dir, { name: '契约断言', facet: 'direction', family: '写断言' })
   saveTagOverride(dir, { name: 'Word', facet: 'topic' })
   const call = makeTools(dir)
-  const first = call('exp_record', {
+  const first = call('engram_record', {
     intent: '无族行的做法', action: '这是背景说明', outcome: 'success', context: ['契约断言', 'Word'],
   })
   assert.ok(first.id, `铺底记录应成功：${JSON.stringify(first)}`)
   assert.deepEqual(first.tags, ['契约断言', 'Word'])
   assert.equal(rowOf(dir, first.id).family, undefined, `铺底行不应有族：${JSON.stringify(rowOf(dir, first.id))}`)
 
-  const second = call('exp_record', {
+  const second = call('engram_record', {
     intent: '无族行的做法', action: '这是背景说明', outcome: 'success', family: '跑测试',
   })
   assert.equal(second.action, 'updated', `同任务应就地更新：${JSON.stringify(second)}`)
@@ -154,11 +154,11 @@ check('A2 改族清理：行无族 → 改到的族正好是方向归属族时�
   saveTagOverride(dir, { name: '契约断言', facet: 'direction', family: '写断言' })
   saveTagOverride(dir, { name: 'Word', facet: 'topic' })
   const call = makeTools(dir)
-  const first = call('exp_record', {
+  const first = call('engram_record', {
     intent: '无族行的做法乙', action: '这是背景说明乙', outcome: 'success', context: ['契约断言', 'Word'],
   })
   assert.ok(first.id, JSON.stringify(first))
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '无族行的做法乙', action: '这是背景说明乙', outcome: 'success', family: '写断言',
   })
   assert.equal(out.action, 'updated')
@@ -175,13 +175,13 @@ check('A3 改族清理：族名只差大小写 → 不误判为跨族、方向�
   saveTagOverride(dir, { name: 'PR 回写', facet: 'direction', family: 'GIT 推送' })
   saveTagOverride(dir, { name: 'Word', facet: 'topic' })
   const call = makeTools(dir)
-  const first = call('exp_record', {
+  const first = call('engram_record', {
     intent: '推送前核对远端', action: '推送并核对远端', outcome: 'success',
     family: 'GIT 推送', context: ['PR 回写', 'Word'],
   })
   assert.ok(first.id, JSON.stringify(first))
   assert.equal(rowOf(dir, first.id).family, 'git 推送', '族键应按规范名落库')
-  const second = call('exp_record', {
+  const second = call('engram_record', {
     intent: '推送前核对远端', action: '推送并核对远端', outcome: 'success', family: 'git 推送',
   })
   assert.equal(second.action, 'updated', `族名只改大小写仍应合并：${JSON.stringify(second)}`)
@@ -198,12 +198,12 @@ check('A4 改族清理：重记改族只摘跨族方向，非方向标签保留'
   saveTagOverride(dir, { name: '契约断言', facet: 'direction', family: '写断言' })
   saveTagOverride(dir, { name: 'Word', facet: 'topic' })
   const call = makeTools(dir)
-  const first = call('exp_record', {
+  const first = call('engram_record', {
     intent: '混合标签的做法', action: '混合标签的动作', outcome: 'success',
     family: '写断言', context: ['契约断言', 'Word'],
   })
   assert.ok(first.id, JSON.stringify(first))
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '混合标签的做法', action: '混合标签的动作', outcome: 'success', family: '跑测试',
   })
   assert.deepEqual(out.tags, ['Word'], `应只摘「契约断言」；实际 ${JSON.stringify(out.tags)}`)
@@ -219,13 +219,13 @@ check('A5 改族清理：多方向混排（本族/异族/异族/非方向）→ 
   saveTagOverride(dir, { name: 'Word', facet: 'topic' })
   const call = makeTools(dir)
   // 行无族时先落三条方向，再一并改到「跑测试」：只应留「回归断言」+「Word」。
-  const first = call('exp_record', {
+  const first = call('engram_record', {
     intent: '多方向混排的做法', action: '这是背景说明丁', outcome: 'success',
     context: ['契约断言', '回归断言', 'PR 回写', 'Word'],
   })
   assert.ok(first.id, JSON.stringify(first))
   assert.deepEqual(first.tags, ['契约断言', '回归断言', 'PR 回写', 'Word'])
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '多方向混排的做法', action: '这是背景说明丁', outcome: 'success', family: '跑测试',
   })
   assert.deepEqual(
@@ -243,12 +243,12 @@ check('A6 改族清理：复活路径（retired → 再失败）同样重校验�
   saveTagOverride(dir, { name: '契约断言', facet: 'direction', family: '写断言' })
   saveTagOverride(dir, { name: 'Word', facet: 'topic' })
   const call = makeTools(dir)
-  const first = call('exp_record', {
+  const first = call('engram_record', {
     intent: '复活路径的做法', action: '复活路径的动作', outcome: 'failed',
     family: '写断言', context: ['契约断言', 'Word'],
   })
   assert.ok(first.id, JSON.stringify(first))
-  const second = call('exp_record', {
+  const second = call('engram_record', {
     intent: '复活路径的做法', action: '复活路径的动作', outcome: 'success', family: '跑测试',
   })
   assert.equal(second.action, 'added', `成功后应新开一条并把失败条退休：${JSON.stringify(second)}`)
@@ -256,7 +256,7 @@ check('A6 改族清理：复活路径（retired → 再失败）同样重校验�
     Array.isArray(second.retired) && second.retired.includes(first.id),
     `失败条应被退休：${JSON.stringify(second.retired)}`,
   )
-  const third = call('exp_record', {
+  const third = call('engram_record', {
     intent: '复活路径的做法', action: '复活路径的动作', outcome: 'failed', family: '跑测试',
   })
   assert.equal(third.action, 'revived', `同任务再失败应复活旧条：${JSON.stringify(third)}`)
@@ -277,12 +277,12 @@ check('A7 改族清理：同族重记（family 不变）不动方向、不告警
   saveTagOverride(dir, { name: '契约断言', facet: 'direction', family: '写断言' })
   saveTagOverride(dir, { name: 'Word', facet: 'topic' })
   const call = makeTools(dir)
-  const first = call('exp_record', {
+  const first = call('engram_record', {
     intent: '同族重记的做法', action: '同族重记的动作', outcome: 'success',
     family: '写断言', context: ['契约断言', 'Word'],
   })
   assert.ok(first.id, JSON.stringify(first))
-  const same = call('exp_record', {
+  const same = call('engram_record', {
     intent: '同族重记的做法', action: '同族重记的动作', outcome: 'success', family: '写断言',
   })
   assert.equal(same.action, 'updated')
@@ -451,14 +451,14 @@ check('C3 saveTagOverride：修复现场后能正常登记（失败不粘住）'
 
 const BLANK_FAMILIES = ['   ', '\t\n ', '\u3000', '\u00a0', '\ufeff']
 
-check('D1 exp_type label：全空白 family（半角/制表/全角/NBSP/BOM）→ 明确拒，不写词表', () => {
+check('D1 engram_type label：全空白 family（半角/制表/全角/NBSP/BOM）→ 明确拒，不写词表', () => {
   const dir = newDir('tools-label-blank')
   const call = makeTools(dir)
-  const seed = call('exp_record', { intent: '写断言铺底', action: '按宿主契约写断言并跑绿', outcome: 'success', family: '写断言' })
+  const seed = call('engram_record', { intent: '写断言铺底', action: '按宿主契约写断言并跑绿', outcome: 'success', family: '写断言' })
   assert.ok(seed.id, JSON.stringify(seed))
   for (const family of BLANK_FAMILIES) {
     assert.throws(
-      () => call('exp_type', {
+      () => call('engram_type', {
         action: 'label', id: seed.id, labels: ['空白族方向'], facet: 'direction', family,
       }),
       /必须给 family|族名不能为空/u,
@@ -468,12 +468,12 @@ check('D1 exp_type label：全空白 family（半角/制表/全角/NBSP/BOM）�
   assert.equal(fs.existsSync(wordlistFile(dir)), false, '被拒的登记不得在词表里留半条')
 })
 
-check('D2 exp_record：显式族全部空白 → skipped；空串 family 视为未提供（对照）', () => {
+check('D2 engram_record：显式族全部空白 → skipped；空串 family 视为未提供（对照）', () => {
   const dir = newDir('tools-record-blank')
   const call = makeTools(dir)
   const before = rowsOf(dir).length
   for (const family of BLANK_FAMILIES) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `显式空白族名探针 ${JSON.stringify(family)}`, action: '按宿主契约写断言并跑绿', outcome: 'success', family,
     })
     assert.equal(out.skipped, true, `family=${JSON.stringify(family)} 应明确拒记：${JSON.stringify(out)}`)
@@ -481,19 +481,19 @@ check('D2 exp_record：显式族全部空白 → skipped；空串 family 视为�
   }
   assert.equal(rowsOf(dir).length, before, '空白族名的记录不得落库')
 
-  const emptyString = call('exp_record', {
+  const emptyString = call('engram_record', {
     intent: '空串族名按未提供处理', action: '按宿主契约写断言并跑绿（空串族名对照）', outcome: 'success', family: '',
   })
   assert.notEqual(emptyString.skipped, true, `空串 family 应走「未提供」而不是拒收：${JSON.stringify(emptyString)}`)
   assert.equal(rowOf(dir, emptyString.id).family, '写断言', '空串 family 时应按动作推导族')
 })
 
-check('[缺陷] exp_record：只含零宽/不可见字符的族名绕过「全空白」校验、落成不可见族名', () => {
+check('[缺陷] engram_record：只含零宽/不可见字符的族名绕过「全空白」校验、落成不可见族名', () => {
   const dir = newDir('tools-record-zero-width')
   const call = makeTools(dir)
   const problems = []
   for (const family of ['\u200b', '\u200c\u200d']) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `零宽族名探针 ${JSON.stringify(family)}`, action: '按宿主契约写断言并跑绿（零宽族）', outcome: 'success', family,
     })
     if (out.skipped !== true) {
@@ -507,18 +507,18 @@ check('[缺陷] exp_record：只含零宽/不可见字符的族名绕过「全�
   assert.equal(problems.length, 0, problems.join('；'))
 })
 
-check('D4 exp_family assign → 换族时摘掉旧族方向、保留非方向标签', () => {
+check('D4 engram_family assign → 换族时摘掉旧族方向、保留非方向标签', () => {
   const dir = newDir('tools-assign')
   saveTagOverride(dir, { name: '契约断言', facet: 'direction', family: '写断言' })
   saveTagOverride(dir, { name: 'Word', facet: 'topic' })
   const call = makeTools(dir)
-  const row = call('exp_record', {
+  const row = call('engram_record', {
     intent: '写契约断言的做法', action: '按契约逐字段写断言', outcome: 'success',
     family: '写断言', context: ['契约断言', 'Word'],
   })
   assert.ok(row.id, JSON.stringify(row))
   assert.deepEqual(rowOf(dir, row.id).context, ['契约断言', 'Word'])
-  const moved = call('exp_family', { action: 'assign', ids: [row.id], family: '跑测试' })
+  const moved = call('engram_family', { action: 'assign', ids: [row.id], family: '跑测试' })
   assert.equal(moved.changed, 1, JSON.stringify(moved))
   const after = rowOf(dir, row.id)
   assert.equal(after.family, '跑测试')
@@ -529,15 +529,15 @@ check('D4 exp_family assign → 换族时摘掉旧族方向、保留非方向标
   )
 })
 
-check('[缺陷] exp_family assign：指派到同一族（词表族名含内部多空格）时误摘本族方向', () => {
+check('[缺陷] engram_family assign：指派到同一族（词表族名含内部多空格）时误摘本族方向', () => {
   const dir = newDir('tools-assign-same')
   const call = makeTools(dir)
-  const row = call('exp_record', {
+  const row = call('engram_record', {
     intent: '推送前核对远端', action: '推送并核对远端', outcome: 'success', family: 'git 推送',
   })
   assert.ok(row.id, JSON.stringify(row))
-  // exp_type label 接受并登记了带内部多空格的族名（规范同族），词表落的是原样字符串。
-  const labeled = call('exp_type', {
+  // engram_type label 接受并登记了带内部多空格的族名（规范同族），词表落的是原样字符串。
+  const labeled = call('engram_type', {
     action: 'label', id: row.id, labels: ['PR 回写'], facet: 'direction', family: '  GIT   推送  ',
   })
   assert.ok((labeled.labels || []).includes('PR 回写'), JSON.stringify(labeled))
@@ -545,7 +545,7 @@ check('[缺陷] exp_family assign：指派到同一族（词表族名含内部�
   const before = rowOf(dir, row.id)
   assert.deepEqual(before.context, ['PR 回写'], '铺底：方向应在经验上')
 
-  const out = call('exp_family', { action: 'assign', ids: [row.id], family: 'git 推送' })
+  const out = call('engram_family', { action: 'assign', ids: [row.id], family: 'git 推送' })
   assert.equal(out.changed, 1, JSON.stringify(out))
   const after = rowOf(dir, row.id)
   assert.deepEqual(
@@ -556,14 +556,14 @@ check('[缺陷] exp_family assign：指派到同一族（词表族名含内部�
   )
 })
 
-check('D6 exp_family rename（规范同族、只差大小写）→ 方向归属跟着迁移、方向仍可用', () => {
+check('D6 engram_family rename（规范同族、只差大小写）→ 方向归属跟着迁移、方向仍可用', () => {
   const dir = newDir('tools-rename-case')
   const call = makeTools(dir)
-  const row = call('exp_record', {
+  const row = call('engram_record', {
     intent: '推送前核对远端（改名）', action: '推送并核对远端（改名）', outcome: 'success', family: 'git 推送',
   })
-  call('exp_type', { action: 'label', id: row.id, labels: ['PR 回写'], facet: 'direction', family: ' GIT 推送 ' })
-  const renamed = call('exp_family', { action: 'rename', family: 'git 推送', newName: '交付推送' })
+  call('engram_type', { action: 'label', id: row.id, labels: ['PR 回写'], facet: 'direction', family: ' GIT 推送 ' })
+  const renamed = call('engram_family', { action: 'rename', family: 'git 推送', newName: '交付推送' })
   assert.equal(renamed.target, '交付推送', JSON.stringify(renamed))
   resetTagOverridesForTests()
   ensureTagOverrides(dir)
@@ -571,21 +571,21 @@ check('D6 exp_family rename（规范同族、只差大小写）→ 方向归属�
   const after = rowOf(dir, row.id)
   assert.equal(after.family, '交付推送')
   assert.deepEqual(after.context, ['PR 回写'], 'rename 不应丢掉行上的方向')
-  const reused = call('exp_record', {
+  const reused = call('engram_record', {
     intent: '改名后继续用方向', action: '推送并核对远端（改名后）', outcome: 'success', family: '交付推送', context: ['PR 回写'],
   })
   assert.notEqual(reused.skipped, true, `迁移后方向应仍可用于新族：${JSON.stringify(reused)}`)
 })
 
-check('D7 exp_family rename：词表族名含内部多空格（规范同族）→ 方向归属仍按规范族键迁移', () => {
+check('D7 engram_family rename：词表族名含内部多空格（规范同族）→ 方向归属仍按规范族键迁移', () => {
   const dir = newDir('tools-rename-space')
   const call = makeTools(dir)
-  const row = call('exp_record', {
+  const row = call('engram_record', {
     intent: '推送前核对远端（空白族）', action: '推送并核对远端（空白族）', outcome: 'success', family: 'git 推送',
   })
-  call('exp_type', { action: 'label', id: row.id, labels: ['PR 回写'], facet: 'direction', family: '  GIT   推送  ' })
+  call('engram_type', { action: 'label', id: row.id, labels: ['PR 回写'], facet: 'direction', family: '  GIT   推送  ' })
   const registryFamily = readTagOverrides(dir).find((item) => item.name === 'PR 回写').family
-  call('exp_family', { action: 'rename', family: 'git 推送', newName: '交付推送' })
+  call('engram_family', { action: 'rename', family: 'git 推送', newName: '交付推送' })
   resetTagOverridesForTests()
   ensureTagOverrides(dir)
   const problems = []
@@ -598,7 +598,7 @@ check('D7 exp_family rename：词表族名含内部多空格（规范同族）�
   }
   let reused = null
   try {
-    reused = call('exp_record', {
+    reused = call('engram_record', {
       intent: '改名后继续用方向（空白族）', action: '推送并核对远端（改名后空白族）', outcome: 'success',
       family: '交付推送', context: ['PR 回写'],
     })
@@ -696,7 +696,7 @@ check('E5 buildSteps：outcome 合法值/缺省值边界（ok 不落、failed �
   assert.throws(() => buildSteps([{ family: '跑测试', outcome: 'OK' }], resolveFamily), /outcome 只能是/u, 'outcome 大小写敏感')
 })
 
-check('E7 direction 非字符串：buildSteps 只把字符串交给解析器；exp_object 拒未登记值且不写对象', () => {
+check('E7 direction 非字符串：buildSteps 只把字符串交给解析器；engram_object 拒未登记值且不写对象', () => {
   const seen = []
   const resolver = (family, direction) => {
     seen.push({ direction, type: typeof direction })
@@ -716,9 +716,9 @@ check('E7 direction 非字符串：buildSteps 只把字符串交给解析器；e
   const call = makeTools(dir)
   for (const direction of [0, false, {}]) {
     assert.throws(
-      () => call('exp_object', { action: 'create', object: `方向类型探针 ${String(direction)}`, chain: [{ family: '跑测试', direction }] }),
+      () => call('engram_object', { action: 'create', object: `方向类型探针 ${String(direction)}`, chain: [{ family: '跑测试', direction }] }),
       /方向/u,
-      `exp_object direction=${String(direction)} 应因「方向受控」被拒`,
+      `engram_object direction=${String(direction)} 应因「方向受控」被拒`,
     )
   }
   assert.equal(fs.existsSync(objectsFile(dir)), false, '被拒的对象步不应写出 objects.jsonl')
@@ -729,7 +729,7 @@ check('E7 direction 非字符串：buildSteps 只把字符串交给解析器；e
 /* ================================================================== */
 
 function recordWithTag(call, label, tag) {
-  return call('exp_record', {
+  return call('engram_record', {
     intent: `超长标签回执截断 ${label}`,
     action: `按宿主契约写断言并跑绿（截断 ${label}）`,
     outcome: 'success',
@@ -782,10 +782,10 @@ check('F3 clipText：纯 emoji 的 60 码元边界不截、62 码元截断且仍
   assert.equal(clipped.length, 61, '应截成 60 码元 + 省略号')
 })
 
-check('[缺陷] clipText：奇偶错位的 emoji 截断劈开代理对（tagWarning/tagsRejected/exp_type 报错）', () => {
+check('[缺陷] clipText：奇偶错位的 emoji 截断劈开代理对（tagWarning/tagsRejected/engram_type 报错）', () => {
   const dir = newDir('clip-surrogate')
   const call = makeTools(dir)
-  const seed = call('exp_record', { intent: '写断言铺底', action: '按宿主契约写断言并跑绿', outcome: 'success', family: '写断言' })
+  const seed = call('engram_record', { intent: '写断言铺底', action: '按宿主契约写断言并跑绿', outcome: 'success', family: '写断言' })
   assert.ok(seed.id, JSON.stringify(seed))
 
   const problems = []
@@ -803,16 +803,16 @@ check('[缺陷] clipText：奇偶错位的 emoji 截断劈开代理对（tagWarn
   if (!isWellFormedText(rejected)) {
     problems.push(`tagsRejected 回显含孤立代理项（输入 ${odd201.length} 码元，回显末码元=${rejected.charCodeAt(rejected.length - 2).toString(16)}）`)
   }
-  // exp_type 报错按 40 截：41 码元输入同样落在代理对中间。
+  // engram_type 报错按 40 截：41 码元输入同样落在代理对中间。
   const odd40 = `a${'😀'.repeat(20)}`
   let message = ''
   try {
-    call('exp_type', { action: 'label', id: seed.id, labels: [odd40], facet: 'direction', family: '写断言' })
+    call('engram_type', { action: 'label', id: seed.id, labels: [odd40], facet: 'direction', family: '写断言' })
   } catch (error) {
     message = String(error && error.message || '')
   }
   if (!isWellFormedText(message)) {
-    problems.push('exp_type 报错消息含孤立代理项（按 40 码元截断时劈开 emoji）')
+    problems.push('engram_type 报错消息含孤立代理项（按 40 码元截断时劈开 emoji）')
   }
   assert.equal(
     problems.length,

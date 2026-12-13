@@ -47,9 +47,9 @@ class DeskAgent {
   }
 
   call(name, args) { return this.tools.find((item) => item.name === name).execute(args) }
-  record(input) { return this.call('exp_record', input) }
-  recall(intent, extra = {}) { return this.call('exp_recall', { intent, ...extra }) }
-  feedback(id, result) { return this.call('exp_feedback', { id, result }) }
+  record(input) { return this.call('engram_record', input) }
+  recall(intent, extra = {}) { return this.call('engram_recall', { intent, ...extra }) }
+  feedback(id, result) { return this.call('engram_feedback', { id, result }) }
   visible() { return visibleExperiences(readStore(this.dir)) }
 
   /** 接一个任务：召回 → 采用 top1（或默认做法）→ 执行 → 记录。 */

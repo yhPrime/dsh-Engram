@@ -10,15 +10,15 @@
  *     行里，树里仍不能出现）。
  *  3) parentOfTag 只按面名（action 词 → 'action'），旧父组（交付/沉淀/校验/其它动作…）
  *     一个都不返回；TAG_PARENT_MAP 已删除——命名 import 会 SyntaxError（子进程实测）。
- *  4) exp_type label：facet:'action' 一律拒（新词、已登记 topic 词、已登记 action 词、已登记
+ *  4) engram_type label：facet:'action' 一律拒（新词、已登记 topic 词、已登记 action 词、已登记
  *     direction 词都试）；facet 非字符串（数组/对象/数字/布尔/String 对象）一律拒且**不写盘**；
  *     合法三面（direction 带队归属 / topic / quality）正常登记、落行、写词表。
- *  5) facetOf('提交')==='action'；exp_record 仍剥 action 标签（含别名、含磁盘遗留 action 覆盖），
+ *  5) facetOf('提交')==='action'；engram_record 仍剥 action 标签（含别名、含磁盘遗留 action 覆盖），
  *     落库 context 不含 action 面词，显式族不被误伤。
  *
  * 新洞（本轮实测发现，见文件末尾）：
- *  - exp_type label 只要不是显式 facet:'action'，已登记 action 词仍会被写回 context
- *    （不带 facet、带 topic/quality 都放行），与「facet:'action' 被拒」「exp_record 剥 action」
+ *  - engram_type label 只要不是显式 facet:'action'，已登记 action 词仍会被写回 context
+ *    （不带 facet、带 topic/quality 都放行），与「facet:'action' 被拒」「engram_record 剥 action」
  *    两条口径不一致。见 §6。
  *
  * 只读代码 + 只写临时目录（fs.mkdtempSync），不触碰真实经验库。
@@ -436,14 +436,14 @@ check('4) 空/脏行边界：空树仍出三面 total=0 coverage=0；非对象�
 })
 
 // —————————————————————————————————————————————————————————————
-// 5) exp_type label：facet 校验（action 一律拒 / 非字符串不写盘 / 合法三面正常）
+// 5) engram_type label：facet 校验（action 一律拒 / 非字符串不写盘 / 合法三面正常）
 // —————————————————————————————————————————————————————————————
 const labelDir = makeTemp('exp-040-w2-label-')
 const labelId = seedRow(labelDir)
 const labelCall = toolboxFor(labelDir)
-const typeDef = buildTools((definition) => definition, { dataDir: labelDir }).find((tool) => tool.name === 'exp_type')
+const typeDef = buildTools((definition) => definition, { dataDir: labelDir }).find((tool) => tool.name === 'engram_type')
 
-check('5) exp_type 的 facet 参数 enum 只剩三面（action 不在可选值里），描述说明 action 面已收敛', () => {
+check('5) engram_type 的 facet 参数 enum 只剩三面（action 不在可选值里），描述说明 action 面已收敛', () => {
   assert.deepEqual(typeDef.parameters.facet.enum, TAG_VISIBLE_FACETS)
   assert.ok(!typeDef.parameters.facet.enum.includes('action'))
   assert.match(typeDef.parameters.facet.description, /action 面已收敛/u)
@@ -451,7 +451,7 @@ check('5) exp_type 的 facet 参数 enum 只剩三面（action 不在可选值�
 
 let actionNewError = null
 try {
-  labelCall('exp_type', { action: 'label', id: labelId, labels: ['W2动作新词'], facet: 'action' })
+  labelCall('engram_type', { action: 'label', id: labelId, labels: ['W2动作新词'], facet: 'action' })
 } catch (error) { actionNewError = error }
 
 check('5) facet=action + 新词：error.code=invalid，报三面+迁移提示，不把 action 列成可选面', () => {
@@ -469,7 +469,7 @@ check('5) facet=action 拒收不写盘：词表文件不存在、经验行 conte
 })
 
 check('5) facet=action + 已登记 topic 词「问答」：仍明确拒（含已登记情况），行 context 不变', () => {
-  const error = errorOf(() => labelCall('exp_type', { action: 'label', id: labelId, labels: ['问答'], facet: 'action' }))
+  const error = errorOf(() => labelCall('engram_type', { action: 'label', id: labelId, labels: ['问答'], facet: 'action' }))
   assert.ok(error !== null, '已登记词传 action 也要拒')
   assert.equal(error.code, 'invalid')
   assert.match(error.message, /action 面已收敛/u)
@@ -477,7 +477,7 @@ check('5) facet=action + 已登记 topic 词「问答」：仍明确拒（含已
 })
 
 check('5) facet=action + 已登记 action 词「提交」：仍明确拒，绝不写回 context', () => {
-  const error = errorOf(() => labelCall('exp_type', { action: 'label', id: labelId, labels: ['提交'], facet: 'action' }))
+  const error = errorOf(() => labelCall('engram_type', { action: 'label', id: labelId, labels: ['提交'], facet: 'action' }))
   assert.ok(error !== null, '已登记 action 词传 action 也要拒')
   assert.equal(error.code, 'invalid')
   assert.match(error.message, /action 面已收敛/u)
@@ -498,7 +498,7 @@ check('5) 【重点】facet 非字符串（数组/对象/数字/布尔/String �
   ]
   for (const [index, facet] of badFacets.entries()) {
     const name = `W2面拒_${index}`
-    const error = errorOf(() => labelCall('exp_type', { action: 'label', id: labelId, labels: [name], facet }))
+    const error = errorOf(() => labelCall('engram_type', { action: 'label', id: labelId, labels: [name], facet }))
     assert.ok(error !== null, `facet=${String(facet)} 应抛错`)
     assert.equal(error.code, 'invalid', `facet=${String(facet)} 应报 invalid`)
     assert.match(error.message, /必须是字符串/u, `facet=${String(facet)} 应报「facet 必须是字符串」：${error.message}`)
@@ -509,7 +509,7 @@ check('5) 【重点】facet 非字符串（数组/对象/数字/布尔/String �
 })
 
 check('5) facet 非字符串 + 已登记词混批：整批拒收（已登记词也不写行、新词不登记）', () => {
-  const error = errorOf(() => labelCall('exp_type', { action: 'label', id: labelId, labels: ['问答', 'W2混批新词'], facet: ['topic'] }))
+  const error = errorOf(() => labelCall('engram_type', { action: 'label', id: labelId, labels: ['问答', 'W2混批新词'], facet: ['topic'] }))
   assert.ok(error !== null, '非字符串 facet 应抛错')
   assert.equal(error.code, 'invalid')
   assert.equal(facetOf('W2混批新词'), null, '混批新词不该被登记')
@@ -518,7 +518,7 @@ check('5) facet 非字符串 + 已登记词混批：整批拒收（已登记词�
 })
 
 check('5) facet 非字符串 + labels 为空：仍是显式传错，明确拒（不因没标签而静默放过）', () => {
-  const error = errorOf(() => labelCall('exp_type', { action: 'label', id: labelId, labels: [], facet: ['topic'] }))
+  const error = errorOf(() => labelCall('engram_type', { action: 'label', id: labelId, labels: [], facet: ['topic'] }))
   assert.ok(error !== null, 'labels 为空时非字符串 facet 也要拒')
   assert.equal(error.code, 'invalid')
   assert.match(error.message, /必须是字符串/u)
@@ -526,14 +526,14 @@ check('5) facet 非字符串 + labels 为空：仍是显式传错，明确拒（
 })
 
 check('5) facet 非字符串 + 已登记词「问答」：仍然拒，不把问答写进行', () => {
-  const error = errorOf(() => labelCall('exp_type', { action: 'label', id: labelId, labels: ['问答'], facet: ['topic'] }))
+  const error = errorOf(() => labelCall('engram_type', { action: 'label', id: labelId, labels: ['问答'], facet: ['topic'] }))
   assert.ok(error !== null, '已登记词 + 非字符串 facet 也要拒')
   assert.equal(error.code, 'invalid')
   assert.deepEqual(contextOf(labelDir, labelId), [], '被拒后不该写行')
 })
 
 check('5) facet=null 视为「未提供」：新词仍要求指定面（报必须指定面、不写盘）', () => {
-  const error = errorOf(() => labelCall('exp_type', { action: 'label', id: labelId, labels: ['W2空面新词'], facet: null }))
+  const error = errorOf(() => labelCall('engram_type', { action: 'label', id: labelId, labels: ['W2空面新词'], facet: null }))
   assert.ok(error !== null, '新词无面应抛错')
   assert.equal(error.code, 'invalid')
   assert.match(error.message, /必须指定面/u, `应报「必须指定面」：${error.message}`)
@@ -542,11 +542,11 @@ check('5) facet=null 视为「未提供」：新词仍要求指定面（报必�
 })
 
 check('5) 合法三面正常：direction（带族归属）/ topic / quality 都登记、写词表、落到行', () => {
-  const directionOut = labelCall('exp_type', { action: 'label', id: labelId, labels: ['W2新方向词'], facet: 'direction', family: '跑测试' })
+  const directionOut = labelCall('engram_type', { action: 'label', id: labelId, labels: ['W2新方向词'], facet: 'direction', family: '跑测试' })
   assert.deepEqual(directionOut.tags, ['W2新方向词'])
-  const topicOut = labelCall('exp_type', { action: 'label', id: labelId, labels: ['W2新主题词'], facet: 'topic' })
+  const topicOut = labelCall('engram_type', { action: 'label', id: labelId, labels: ['W2新主题词'], facet: 'topic' })
   assert.deepEqual(topicOut.tags, ['W2新方向词', 'W2新主题词'])
-  const qualityOut = labelCall('exp_type', { action: 'label', id: labelId, labels: ['W2新质量词'], facet: 'quality' })
+  const qualityOut = labelCall('engram_type', { action: 'label', id: labelId, labels: ['W2新质量词'], facet: 'quality' })
   assert.deepEqual(qualityOut.tags, ['W2新方向词', 'W2新主题词', 'W2新质量词'])
 
   assert.equal(facetOf('W2新方向词'), 'direction')
@@ -569,12 +569,12 @@ check('5) 合法登记后的词表文件只含三条合法词（前面所有被�
 const dirFacetDir = makeTemp('exp-040-w2-dirfacet-')
 const dirFacetId = seedRow(dirFacetDir)
 const dirFacetCall = toolboxFor(dirFacetDir)
-dirFacetCall('exp_type', { action: 'label', id: dirFacetId, labels: ['W2已登记方向词'], facet: 'direction', family: '跑测试' })
+dirFacetCall('engram_type', { action: 'label', id: dirFacetId, labels: ['W2已登记方向词'], facet: 'direction', family: '跑测试' })
 
 check('5) facet=action + 已登记 direction 词：仍明确拒，词表与行都不变', () => {
   const before = rawOverride(dirFacetDir)
   const contextBefore = contextOf(dirFacetDir, dirFacetId)
-  const error = errorOf(() => dirFacetCall('exp_type', { action: 'label', id: dirFacetId, labels: ['W2已登记方向词'], facet: 'action' }))
+  const error = errorOf(() => dirFacetCall('engram_type', { action: 'label', id: dirFacetId, labels: ['W2已登记方向词'], facet: 'action' }))
   assert.ok(error !== null, '已登记 direction 词传 action 也要拒')
   assert.equal(error.code, 'invalid')
   assert.match(error.message, /action 面已收敛/u)
@@ -585,12 +585,12 @@ check('5) facet=action + 已登记 direction 词：仍明确拒，词表与行�
 })
 
 // —————————————————————————————————————————————————————————————
-// 6) exp_record：仍剥 action 标签（0.38 防线）
+// 6) engram_record：仍剥 action 标签（0.38 防线）
 // —————————————————————————————————————————————————————————————
 const recordDir = makeTemp('exp-040-w2-record-')
 ensureDefaultTypes(recordDir)
 const recordCall = toolboxFor(recordDir)
-const recordOut = recordCall('exp_record', {
+const recordOut = recordCall('engram_record', {
   intent: '给经验库补白盒回归并写断言',
   action: 'npm test 全量回归 → 写断言覆盖',
   outcome: 'success',
@@ -601,7 +601,7 @@ const recordOut = recordCall('exp_record', {
   force: true,
 })
 
-check('6) exp_record 回执 tags 不含任何 action 面词（context 与 labels 里的都剥）', () => {
+check('6) engram_record 回执 tags 不含任何 action 面词（context 与 labels 里的都剥）', () => {
   assert.deepEqual(recordOut.tags, ['问答', '假绿'], `实际回执 tags=${JSON.stringify(recordOut.tags)}`)
   for (const tag of recordOut.tags) assert.notEqual(facetOf(tag), 'action', `回执仍含 action 词「${tag}」`)
 })
@@ -619,7 +619,7 @@ check('6) action 别名进 context 也会被归一后剥掉（commit/push → �
   const aliasDir = makeTemp('exp-040-w2-record-alias-')
   ensureDefaultTypes(aliasDir)
   const aliasCall = toolboxFor(aliasDir)
-  const out = aliasCall('exp_record', {
+  const out = aliasCall('engram_record', {
     intent: '给经验库补白盒回归并写断言',
     action: 'npm test 全量回归 → 写断言覆盖',
     outcome: 'success',
@@ -639,7 +639,7 @@ check('6) context 全是 action 词：落库 context 为空数组（回执按契
   const onlyDir = makeTemp('exp-040-w2-record-only-')
   ensureDefaultTypes(onlyDir)
   const onlyCall = toolboxFor(onlyDir)
-  const out = onlyCall('exp_record', {
+  const out = onlyCall('engram_record', {
     intent: '给经验库补白盒回归并写断言',
     action: 'npm test 全量回归 → 写断言覆盖',
     outcome: 'success',
@@ -648,19 +648,19 @@ check('6) context 全是 action 词：落库 context 为空数组（回执按契
     context: ['提交', '技能沉淀'],
     force: true,
   })
-  // exp_record 的回执契约：没有标签时省略 tags 字段（不是 []）。
+  // engram_record 的回执契约：没有标签时省略 tags 字段（不是 []）。
   assert.ok(out.tags === undefined || (Array.isArray(out.tags) && out.tags.length === 0), `回执不该带 action 标签，实际 ${JSON.stringify(out.tags)}`)
   clearStoreReadCache(onlyDir)
   const row = readStore(onlyDir).experiences.find((item) => item.id === out.id)
   assert.deepEqual(row.context, [])
 })
 
-check('6) 磁盘遗留 facet:"action" 覆盖词：exp_record 仍认 action 并剥掉（含它的别名）', () => {
+check('6) 磁盘遗留 facet:"action" 覆盖词：engram_record 仍认 action 并剥掉（含它的别名）', () => {
   const legacyDir = makeTemp('exp-040-w2-record-legacy-')
   writeRegistryRaw(legacyDir, [{ name: '遗留动作W2', facet: 'action', aliases: ['legacyw2'] }])
   ensureDefaultTypes(legacyDir)
   const legacyCall = toolboxFor(legacyDir)
-  const out = legacyCall('exp_record', {
+  const out = legacyCall('engram_record', {
     intent: '给经验库补白盒回归并写断言',
     action: 'npm test 全量回归 → 写断言覆盖',
     outcome: 'success',
@@ -689,9 +689,9 @@ check('6) 全库复核：所有成功落库行的 context 都没有 action 面�
 })
 
 // —————————————————————————————————————————————————————————————
-// 7) 【新洞】exp_type label 的非 action 入口：已登记 action 词仍被写回 context
+// 7) 【新洞】engram_type label 的非 action 入口：已登记 action 词仍被写回 context
 //    （0.40 只在 facet==='action' 时挡；不带 facet / 带 topic、quality 都放行。
-//      与「facet:'action' 被拒」「exp_record 剥 action」口径不一致。）
+//      与「facet:'action' 被拒」「engram_record 剥 action」口径不一致。）
 // —————————————————————————————————————————————————————————————
 function actionTagsIn(context) {
   return (Array.isArray(context) ? context : []).filter((tag) => facetOf(tag) === 'action')
@@ -704,7 +704,7 @@ check('7) 【新洞】不带 facet 的 label 追加已登记 action 词（提交
     const id = seedRow(dir)
     const call = toolboxFor(dir)
     try {
-      call('exp_type', { action: 'label', id, labels })
+      call('engram_type', { action: 'label', id, labels })
     } catch (error) {
       // 拒收也符合预期，但理由必须和 action/动作面有关，别让无关报错把用例蒙成「绿」。
       assert.match(String(error && error.message), /action|动作/u, `拒收理由与 action 无关，不能算守住口径：${error && error.message}`)
@@ -717,7 +717,7 @@ check('7) 【新洞】不带 facet 的 label 追加已登记 action 词（提交
   assert.deepEqual(
     violations,
     [],
-    `不带 facet 的 label 把 action 面词写回了 context。0.40 口径是「族即动作，action 词不进 context」：同一输入带 facet:'action' 会被拒、exp_record 也会剥掉，这里应同样拒收或剥除。泄漏：${violations.join('；')}`,
+    `不带 facet 的 label 把 action 面词写回了 context。0.40 口径是「族即动作，action 词不进 context」：同一输入带 facet:'action' 会被拒、engram_record 也会剥掉，这里应同样拒收或剥除。泄漏：${violations.join('；')}`,
   )
 })
 
@@ -733,7 +733,7 @@ check('7) 【新洞】带可见面（topic/quality）的 label 也不能借道�
     const id = seedRow(dir)
     const call = toolboxFor(dir)
     try {
-      call('exp_type', { action: 'label', id, labels: testCase.labels, facet: testCase.facet })
+      call('engram_type', { action: 'label', id, labels: testCase.labels, facet: testCase.facet })
     } catch (error) {
       // 同上一项：拒收可接受，但必须是「挡 action 词」的拒收。
       assert.match(String(error && error.message), /action|动作/u, `拒收理由与 action 无关，不能算守住口径：${error && error.message}`)

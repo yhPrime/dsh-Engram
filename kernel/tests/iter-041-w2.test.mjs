@@ -3,15 +3,15 @@
  *                       / 常用分支提示 / 提示段预算 / 对象不进召回
  *
  * 覆盖任务书 1–4（复验 0.41 已落地口径）：
- *  1) `exp_object list query`：query 截 200 码点（按码点、不劈代理对）、签名只算一次
+ *  1) `engram_object list query`：query 截 200 码点（按码点、不劈代理对）、签名只算一次
  *     （200 对象 × 10 万 query < 1s）、空串=全量、score>0 过滤、top-5、score 降序；
  *  2) 损坏对象容忍：`branches` 含 null、步为 null、分支嵌套 4000 层 → list（带/不带 query）
  *     不抛裸 TypeError / RangeError（容忍，或报明确坏库 Error），且 list 只读；
  *  3) walkBranches / promotionHints 对损坏分支跳过：null/标量分支不计数、不产生幻影提示，
  *     4000 层嵌套不爆栈；list 的 hints 不崩；
- *  4) 提示段仍 ≤160 含 exp_object/verdicts/不必每轮/流水账；对象不进 exp_recall。
+ *  4) 提示段仍 ≤160 含 engram_object/verdicts/不必每轮/流水账；对象不进 engram_recall。
  *
- * 另外「挖新洞」：同一份损坏对象库在 show / exp_family delete / chainReferences 路径上
+ * 另外「挖新洞」：同一份损坏对象库在 show / engram_family delete / chainReferences 路径上
  * 是否同样设防（标 [新洞] 的用例断言的是应有行为，失败即代表实现仍抛裸 TypeError/RangeError）。
  *
  * 纪律：只读源码；只写本文件；所有夹具在 os.tmpdir()（fs.mkdtempSync），绝不碰真实库
@@ -202,10 +202,10 @@ ensureDefaultTypes(mainDir)
 const mainTool = makeTools(mainDir)
 
 for (const family of ['写断言', '跑测试', '改代码']) {
-  mainTool('exp_family', { action: 'create', family })
+  mainTool('engram_family', { action: 'create', family })
 }
-// 方向标签只能挂到已有经验上（exp_type label 的工具形态），先记锚点经验再登记。
-const anchor = mainTool('exp_record', {
+// 方向标签只能挂到已有经验上（engram_type label 的工具形态），先记锚点经验再登记。
+const anchor = mainTool('engram_record', {
   intent: '给插件按宿主契约写断言',
   action: '按宿主契约写断言并跑绿',
   outcome: 'success',
@@ -214,7 +214,7 @@ const anchor = mainTool('exp_record', {
 })
 assert.match(String(anchor.id || ''), /^ex_/u, `锚点经验没落库：${JSON.stringify(anchor)}`)
 for (const direction of ['契约断言', '回归断言']) {
-  mainTool('exp_type', { action: 'label', id: anchor.id, labels: [direction], facet: 'direction', family: '写断言' })
+  mainTool('engram_type', { action: 'label', id: anchor.id, labels: [direction], facet: 'direction', family: '写断言' })
 }
 
 const OBJ_NAME = '对象搜索命中主对象'   // 名字 + 方向 + note 都高相关
@@ -223,7 +223,7 @@ const OBJ_NOTE = '补回归测试'           // note 是唯一强信号
 const OBJ_DIR = '调整提示段'            // 方向「回归断言」参与匹配
 const OBJ_FAM = '同步版本号'            // 族「跑测试」是唯一强信号
 
-const createObject = (object, chain, extra = {}) => mainTool('exp_object', { action: 'create', object, chain, ...extra })
+const createObject = (object, chain, extra = {}) => mainTool('engram_object', { action: 'create', object, chain, ...extra })
 createObject(OBJ_NAME, [{ family: '写断言', direction: '契约断言', note: '给 list query 写命中排序断言' }])
 createObject(OBJ_WEAK, [{ family: '改代码', note: '只改版式' }])
 createObject(OBJ_NOTE, [{ family: '跑测试', note: '全量跑一遍再补断言' }])
@@ -265,10 +265,10 @@ check('0) 夹具隔离：数据目录在系统临时区，不指向真实库 .ex
 })
 
 /* ------------------------------------------------------------------ */
-/* 1. `exp_object list query`：全量 / 命中 / top-5 / 截断 / 签名一次    */
+/* 1. `engram_object list query`：全量 / 命中 / top-5 / 截断 / 签名一次    */
 /* ------------------------------------------------------------------ */
 check('1-a 不传 query 仍全量列：count=objects.length=5，不返回 query/score', () => {
-  const out = mainTool('exp_object', { action: 'list' })
+  const out = mainTool('engram_object', { action: 'list' })
   assert.equal(out.action, 'list')
   assert.equal(out.count, BASE_TOTAL)
   assert.equal(out.objects.length, BASE_TOTAL)
@@ -279,14 +279,14 @@ check('1-a 不传 query 仍全量列：count=objects.length=5，不返回 query/
 
 check('1-b query 空串 / 纯空白 = 全量（不算模糊搜）', () => {
   for (const query of ['', '   ', '\n\t ']) {
-    const out = mainTool('exp_object', { action: 'list', query })
+    const out = mainTool('engram_object', { action: 'list', query })
     assert.equal(out.count, BASE_TOTAL, `query=${JSON.stringify(query)} 应全量，实际 count=${out.count}`)
     assert.equal('query' in out, false, `query=${JSON.stringify(query)} 不该走模糊搜分支`)
   }
 })
 
 check('1-c query 命中对象名：主对象第一，共享前缀的弱对象也在，score 降序', () => {
-  const out = mainTool('exp_object', { action: 'list', query: '对象搜索命中主对象' })
+  const out = mainTool('engram_object', { action: 'list', query: '对象搜索命中主对象' })
   assertQueryShape(out, { total: BASE_TOTAL, query: '对象搜索命中主对象' })
   const names = namesOf(out)
   assert.equal(names[0], OBJ_NAME, `名字最相关的应排第一，实际：${names.join('、')}`)
@@ -296,26 +296,26 @@ check('1-c query 命中对象名：主对象第一，共享前缀的弱对象也
 })
 
 check('1-d query 命中某一步的 note：全量跑一遍 → OBJ_NOTE 第一', () => {
-  const out = mainTool('exp_object', { action: 'list', query: '全量跑一遍' })
+  const out = mainTool('engram_object', { action: 'list', query: '全量跑一遍' })
   assertQueryShape(out, { total: BASE_TOTAL, query: '全量跑一遍' })
   assert.equal(namesOf(out)[0], OBJ_NOTE, `note 完全命中的应排第一，实际：${namesOf(out).join('、')}`)
 })
 
 check('1-e query 命中族名：跑测试 → 名字/note 都不含该词的 OBJ_FAM 也命中', () => {
-  const out = mainTool('exp_object', { action: 'list', query: '跑测试' })
+  const out = mainTool('engram_object', { action: 'list', query: '跑测试' })
   assertQueryShape(out, { total: BASE_TOTAL, query: '跑测试' })
   assert.equal(OBJ_FAM.includes('跑测试'), false, 'OBJ_FAM 的对象名本身不含「跑测试」')
   assert.ok(namesOf(out).includes(OBJ_FAM), `族名「跑测试」没让 OBJ_FAM 命中：${namesOf(out).join('、')}`)
 })
 
 check('1-f query 命中某一步的方向：回归断言 → OBJ_DIR 第一', () => {
-  const out = mainTool('exp_object', { action: 'list', query: '回归断言' })
+  const out = mainTool('engram_object', { action: 'list', query: '回归断言' })
   assertQueryShape(out, { total: BASE_TOTAL, query: '回归断言' })
   assert.equal(namesOf(out)[0], OBJ_DIR, `方向完全匹配的应排第一，实际：${namesOf(out).join('、')}`)
 })
 
 check('1-g 完全无关的 query 返回空数组但 total 仍是库内对象数（score>0 过滤生效）', () => {
-  const out = mainTool('exp_object', { action: 'list', query: '龘靐齉爩' })
+  const out = mainTool('engram_object', { action: 'list', query: '龘靐齉爩' })
   assertQueryShape(out, { total: BASE_TOTAL, query: '龘靐齉爩' })
   assert.equal(out.count, 0)
   assert.deepEqual(out.objects, [])
@@ -328,7 +328,7 @@ for (let index = 1; index <= 7; index += 1) {
 const BATCH_TOTAL = BASE_TOTAL + 7
 
 check('1-h top-5 上限：7 个对象都命中时 count=5、score 降序、全是同前缀对象', () => {
-  const out = mainTool('exp_object', { action: 'list', query: '批量搜索对象' })
+  const out = mainTool('engram_object', { action: 'list', query: '批量搜索对象' })
   assertQueryShape(out, { total: BATCH_TOTAL, query: '批量搜索对象' })
   assert.equal(out.count, 5, `top-5 上限应只回 5 条，实际 ${out.count}`)
   for (const name of namesOf(out)) {
@@ -340,7 +340,7 @@ check('1-h top-5 上限：7 个对象都命中时 count=5、score 降序、全�
 check('1-i 10 万 query 截到 200 码点：命中前缀、回执不撑爆、总数不改', () => {
   // 「长度不能超」只出现在 OBJ_DIR 的 note 里：前缀留在 200 码点内就应命中它。
   const longQuery = `长度不能超${'龘'.repeat(99995)}`
-  const out = mainTool('exp_object', { action: 'list', query: longQuery })
+  const out = mainTool('engram_object', { action: 'list', query: longQuery })
   assertQueryShape(out, { total: BATCH_TOTAL, query: longQuery })
   assert.equal([...out.query].length, 200, `回执 query 应是 200 码点，实际 ${[...out.query].length}`)
   assert.equal(out.query, `长度不能超${'龘'.repeat(195)}`, '回执 query 应是 trim 后的前 200 码点')
@@ -351,7 +351,7 @@ check('1-i 10 万 query 截到 200 码点：命中前缀、回执不撑爆、总
 
 check('1-j 200 码点之后的内容不参与匹配（截断发生在算签名之前）', () => {
   const tailQuery = `${'龘'.repeat(99990)}对象搜索`
-  const out = mainTool('exp_object', { action: 'list', query: tailQuery })
+  const out = mainTool('engram_object', { action: 'list', query: tailQuery })
   assertQueryShape(out, { total: BATCH_TOTAL, query: tailQuery })
   assert.equal(out.query, '龘'.repeat(200), '回执 query 应是前 200 码点')
   assert.equal(out.count, 0, `有意义的内容在 200 码点之后，应被截掉后 0 命中：${namesOf(out).join('、')}`)
@@ -359,7 +359,7 @@ check('1-j 200 码点之后的内容不参与匹配（截断发生在算签名�
 
 check('1-k 按码点截断不劈代理对：300 个 emoji 的 query → 200 个完整 emoji、无孤立代理项', () => {
   const emojiQuery = '😀'.repeat(300)
-  const out = mainTool('exp_object', { action: 'list', query: emojiQuery })
+  const out = mainTool('engram_object', { action: 'list', query: emojiQuery })
   assert.equal([...out.query].length, 200, `回执 query 应是 200 码点，实际 ${[...out.query].length}`)
   assert.equal(out.query, '😀'.repeat(200))
   assert.deepEqual(loneSurrogateOffsets(out.query), [], '截断点不该劈开代理对')
@@ -391,8 +391,8 @@ check('1-l query 签名只算一次（源码白盒）：截断在前，wantSig �
 check('1-m list query 只读：objects.jsonl 字节不变', () => {
   const file = path.join(mainDir, OBJECTS_FILE)
   const before = fs.readFileSync(file, 'utf8')
-  mainTool('exp_object', { action: 'list', query: '契约断言' })
-  mainTool('exp_object', { action: 'list', query: '龘'.repeat(1000) })
+  mainTool('engram_object', { action: 'list', query: '契约断言' })
+  mainTool('engram_object', { action: 'list', query: '龘'.repeat(1000) })
   assert.equal(fs.readFileSync(file, 'utf8'), before, 'list query 不该改写对象库')
 })
 
@@ -416,7 +416,7 @@ check('1-n 200 对象 × 10 万 query < 1s（3 次取最快），回执 query �
   const samples = []
   let last = null
   for (let index = 0; index < 3; index += 1) {
-    const measured = timeOf(() => perfTool('exp_object', { action: 'list', query: bigQuery }))
+    const measured = timeOf(() => perfTool('engram_object', { action: 'list', query: bigQuery }))
     samples.push(measured.ms)
     last = measured.value
   }
@@ -442,7 +442,7 @@ check('2-a 前置：损坏对象库 5 行（含 4000 层嵌套），readObjects 
 
 check('2-b branches 含 null / 步为 null / 4000 层嵌套 → list（不带 query）不抛裸 TypeError/RangeError，全量仍列出', () => {
   const before = fs.readFileSync(path.join(corruptDir, OBJECTS_FILE), 'utf8')
-  const outcome = assertNoBareError('list（不带 query，损坏库）', () => corruptTool('exp_object', { action: 'list' }))
+  const outcome = assertNoBareError('list（不带 query，损坏库）', () => corruptTool('engram_object', { action: 'list' }))
   assert.ok(outcome.result !== undefined, 'list 既没返回也没报明确坏库 Error')
   const out = outcome.result
   assert.equal(out.count, CORRUPT_TOTAL, `损坏库全量应列出 ${CORRUPT_TOTAL} 条，实际 ${out.count}`)
@@ -459,7 +459,7 @@ check('2-b branches 含 null / 步为 null / 4000 层嵌套 → list（不带 qu
 })
 
 check('2-c branches 含 null / 步为 null / 4000 层嵌套 → list（带 query）不抛裸 TypeError/RangeError，total 反映全库', () => {
-  const outcome = assertNoBareError('list（带 query，损坏库）', () => corruptTool('exp_object', { action: 'list', query: '空分支对象' }))
+  const outcome = assertNoBareError('list（带 query，损坏库）', () => corruptTool('engram_object', { action: 'list', query: '空分支对象' }))
   assert.ok(outcome.result !== undefined, 'list query 既没返回也没报明确坏库 Error')
   const out = outcome.result
   assert.equal(out.total, CORRUPT_TOTAL, `损坏库 query 模式的 total 应反映全库 ${CORRUPT_TOTAL}，实际 ${out.total}`)
@@ -472,7 +472,7 @@ check('2-c branches 含 null / 步为 null / 4000 层嵌套 → list（带 query
 check('2-d 4000 层嵌套：list（带/不带 query）都不栈溢出，深分支对象仍在清单里', () => {
   for (const query of [undefined, '深分支对象']) {
     const label = `嵌套 4000 层 / query=${query === undefined ? '(none)' : query}`
-    const outcome = assertNoBareError(label, () => corruptTool('exp_object', {
+    const outcome = assertNoBareError(label, () => corruptTool('engram_object', {
       action: 'list',
       ...(query === undefined ? {} : { query }),
     }))
@@ -511,7 +511,7 @@ check('3-a promotionHints 跳过 null/标量分支：全垃圾分支不产生幻
 })
 
 check('3-b list 的 hints 只来自合法分支：常用分支对象 count=3，全垃圾分支对象无 hints', () => {
-  const out = corruptTool('exp_object', { action: 'list' })
+  const out = corruptTool('engram_object', { action: 'list' })
   const mixed = out.objects.find((item) => item.id === 'ob_n0000003')
   const garbage = out.objects.find((item) => item.id === 'ob_n0000004')
   assert.ok(mixed !== undefined && garbage !== undefined, '损坏库清单缺对象')
@@ -536,29 +536,29 @@ check('3-c promotionHints 对 4000 层嵌套：不爆栈、hints 计数有界且
 })
 
 /* ------------------------------------------------------------------ */
-/* 4. 提示段 ≤160 + 对象不进 exp_recall                                */
+/* 4. 提示段 ≤160 + 对象不进 engram_recall                                */
 /* ------------------------------------------------------------------ */
 const hintDir = newDir('hint')
 const hint = renderHintSlim({ dataDir: hintDir, hintSkills: false }, 160)
-const guide = hint.split('\n').find((line) => line.includes('exp_recall'))
+const guide = hint.split('\n').find((line) => line.includes('engram_recall'))
 
-check('4-a 提示段指引行 ≤160 字，含 exp_object/verdicts/不必每轮/流水账', () => {
-  assert.ok(guide !== undefined, `提示段应含 exp_recall，实际 ${JSON.stringify(hint)}`)
+check('4-a 提示段指引行 ≤160 字，含 engram_object/verdicts/不必每轮/流水账', () => {
+  assert.ok(guide !== undefined, `提示段应含 engram_recall，实际 ${JSON.stringify(hint)}`)
   assert.ok([...guide].length <= 160, `指引行应 ≤160 字，实际 ${[...guide].length}：${guide}`)
-  for (const word of ['exp_object', 'verdicts', '不必每轮', '流水账']) {
+  for (const word of ['engram_object', 'verdicts', '不必每轮', '流水账']) {
     assert.ok(guide.includes(word), `提示段应含「${word}」，实际 ${JSON.stringify(guide)}`)
   }
   assert.ok([...hint].length <= 160, `空库提示段应 ≤160 字，实际 ${[...hint].length}`)
 })
 
-check('4-b renderHint 默认走瘦身档：同样 ≤160 字且含 exp_object/verdicts', () => {
+check('4-b renderHint 默认走瘦身档：同样 ≤160 字且含 engram_object/verdicts', () => {
   const out = renderHint({ dataDir: hintDir })
   assert.ok([...out].length <= 160, `默认提示段应 ≤160 字，实际 ${[...out].length}`)
-  assert.ok(out.includes('exp_object'), `默认提示段缺 exp_object：${JSON.stringify(out)}`)
+  assert.ok(out.includes('engram_object'), `默认提示段缺 engram_object：${JSON.stringify(out)}`)
   assert.ok(out.includes('verdicts'), `默认提示段缺 verdicts：${JSON.stringify(out)}`)
 })
 
-const recallExperience = mainTool('exp_record', {
+const recallExperience = mainTool('engram_record', {
   intent: '给插件补回归断言并跑绿',
   action: '补回归断言后跑绿',
   outcome: 'success',
@@ -578,14 +578,14 @@ check('4-c 前置：对象库 12 行、经验库独立有行，两者物理分�
   }
 })
 
-check('4-d exp_recall 不返回对象：无 objects/chains 字段、候选 id 全是 ex_、回执漏不出对象名/note/id', () => {
+check('4-d engram_recall 不返回对象：无 objects/chains 字段、候选 id 全是 ex_、回执漏不出对象名/note/id', () => {
   for (const args of [
     { intent: '对象链的模糊搜索入口', limit: 8 },
     { intent: '对象链搜索入口', all: true, limit: 8 },
   ]) {
-    const out = mainTool('exp_recall', args)
-    assert.equal('objects' in out, false, `exp_recall 不该返回对象字段：${JSON.stringify(Object.keys(out))}`)
-    assert.equal('chains' in out, false, 'exp_recall 回执不该有 chains')
+    const out = mainTool('engram_recall', args)
+    assert.equal('objects' in out, false, `engram_recall 不该返回对象字段：${JSON.stringify(Object.keys(out))}`)
+    assert.equal('chains' in out, false, 'engram_recall 回执不该有 chains')
     assert.ok(Array.isArray(out.candidates), 'candidates 应是数组')
     for (const candidate of out.candidates) {
       assert.match(String(candidate.id || ''), /^ex_/u, `候选应是经验行，实际 ${candidate.id}`)
@@ -593,43 +593,43 @@ check('4-d exp_recall 不返回对象：无 objects/chains 字段、候选 id �
     }
     const text = JSON.stringify(out)
     for (const name of [OBJ_NAME, OBJ_WEAK, OBJ_NOTE, OBJ_DIR, OBJ_FAM, '批量搜索对象1']) {
-      assert.equal(text.includes(name), false, `exp_recall 回执漏出了对象名「${name}」`)
+      assert.equal(text.includes(name), false, `engram_recall 回执漏出了对象名「${name}」`)
     }
     for (const note of ['给 list query 写命中排序断言', '全量跑一遍再补断言', '批量造的对象']) {
-      assert.equal(text.includes(note), false, `exp_recall 回执漏出了对象步 note「${note}」`)
+      assert.equal(text.includes(note), false, `engram_recall 回执漏出了对象步 note「${note}」`)
     }
-    assert.equal(/ob_[0-9a-f]{8}/u.test(text), false, 'exp_recall 回执漏出了对象 id')
+    assert.equal(/ob_[0-9a-f]{8}/u.test(text), false, 'engram_recall 回执漏出了对象 id')
   }
 })
 
 /* ------------------------------------------------------------------ */
-/* 5. [新洞] 同一份损坏库在 show / exp_family delete / chainReferences  */
+/* 5. [新洞] 同一份损坏库在 show / engram_family delete / chainReferences  */
 /* ------------------------------------------------------------------ */
-check('5-a [新洞] exp_object show 遇 branches:[null] → 不抛裸 TypeError（应跳过非法分支或报明确坏库 Error）', () => {
-  const outcome = assertNoBareError('show（branches:[null]）', () => corruptTool('exp_object', { action: 'show', object: '空分支对象' }))
+check('5-a [新洞] engram_object show 遇 branches:[null] → 不抛裸 TypeError（应跳过非法分支或报明确坏库 Error）', () => {
+  const outcome = assertNoBareError('show（branches:[null]）', () => corruptTool('engram_object', { action: 'show', object: '空分支对象' }))
   if (outcome.result !== undefined) assert.equal(outcome.result.object, '空分支对象')
 })
 
-check('5-b [新洞] exp_object show 遇主干 steps:[null] → 不抛裸 TypeError', () => {
-  const outcome = assertNoBareError('show（steps:[null]）', () => corruptTool('exp_object', { action: 'show', object: '空步对象' }))
+check('5-b [新洞] engram_object show 遇主干 steps:[null] → 不抛裸 TypeError', () => {
+  const outcome = assertNoBareError('show（steps:[null]）', () => corruptTool('engram_object', { action: 'show', object: '空步对象' }))
   if (outcome.result !== undefined) assert.equal(outcome.result.object, '空步对象')
 })
 
-check('5-c [新洞] exp_object show 遇 4000 层嵌套 → 不抛 RangeError', () => {
-  const outcome = assertNoBareError('show（4000 层）', () => corruptTool('exp_object', { action: 'show', object: '深分支对象' }))
+check('5-c [新洞] engram_object show 遇 4000 层嵌套 → 不抛 RangeError', () => {
+  const outcome = assertNoBareError('show（4000 层）', () => corruptTool('engram_object', { action: 'show', object: '深分支对象' }))
   if (outcome.result !== undefined) assert.equal(outcome.result.object, '深分支对象')
 })
 
-check('5-d [新洞] exp_family delete 遇 null 分支对象 → 不抛裸 TypeError（应先跳过损坏分支再判引用）', () => {
-  assertNoBareError('exp_family delete（库里有 branches:[null] / steps:[null]）', () => corruptTool('exp_family', { action: 'delete', family: '跑测试' }))
+check('5-d [新洞] engram_family delete 遇 null 分支对象 → 不抛裸 TypeError（应先跳过损坏分支再判引用）', () => {
+  assertNoBareError('engram_family delete（库里有 branches:[null] / steps:[null]）', () => corruptTool('engram_family', { action: 'delete', family: '跑测试' }))
 })
 
 const deepOnlyDir = newDir('deep-only')
 writeRawStore(deepOnlyDir, { rawLines: [deepObjectRow(4000, { id: 'ob_deep0002', object: '仅深分支对象' })] })
 const deepOnlyTool = makeTools(deepOnlyDir)
 
-check('5-e [新洞] exp_family delete 遇 4000 层嵌套对象链 → 不抛 RangeError（链引用扫描需深度上限）', () => {
-  assertNoBareError('exp_family delete（库里只有 4000 层嵌套链）', () => deepOnlyTool('exp_family', { action: 'delete', family: '改代码' }))
+check('5-e [新洞] engram_family delete 遇 4000 层嵌套对象链 → 不抛 RangeError（链引用扫描需深度上限）', () => {
+  assertNoBareError('engram_family delete（库里只有 4000 层嵌套链）', () => deepOnlyTool('engram_family', { action: 'delete', family: '改代码' }))
 })
 
 check('5-f [新洞] chainReferences 直接调用遇 null 分支 / 4000 层嵌套 → 不抛裸 TypeError/RangeError', () => {

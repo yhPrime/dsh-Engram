@@ -29,7 +29,7 @@ function check(name, fn) {
 function freshStore() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-residue-'))
   const store = readStore(dir)
-  // 直接造脏数据：exp_record 写入时会清洗，真实残渣来自更早的版本或工具调用串味。
+  // 直接造脏数据：engram_record 写入时会清洗，真实残渣来自更早的版本或工具调用串味。
   store.experiences.push({
     id: 'ex_dirty000001',
     ts: new Date().toISOString(),

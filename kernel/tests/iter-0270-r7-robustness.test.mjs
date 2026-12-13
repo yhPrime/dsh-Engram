@@ -462,7 +462,7 @@ test('C1 manifest 桶指向另一分类的合法文件（重复登记）：读 0
   }
 })
 
-test('C2 [缺陷] 跨分类错挂（桶的 typeId 指向另一分类）后一次普通 exp_record：不得删掉未触及桶登记的文件，读库不得整库失败', () => {
+test('C2 [缺陷] 跨分类错挂（桶的 typeId 指向另一分类）后一次普通 engram_record：不得删掉未触及桶登记的文件，读库不得整库失败', () => {
   const dir = makeFamilyStore()
   try {
     const problems = []
@@ -486,21 +486,21 @@ test('C2 [缺陷] 跨分类错挂（桶的 typeId 指向另一分类）后一次
       .map((bucket) => String(bucket.file))
     if (untouchedFiles.length === 0) problems.push('前置失效：未触及分类没有登记任何文件')
 
-    // 一次普通 exp_record（开发分类）：走 fast path 局部写，只重写 ty_dev 的族文件。
+    // 一次普通 engram_record（开发分类）：走 fast path 局部写，只重写 ty_dev 的族文件。
     const tools = createTools({ dataDir: dir, sessionsRoot: path.join(dir, 'sessions') }, (definition) => definition)
-    const record = tools.find((item) => item.name === 'exp_record')
+    const record = tools.find((item) => item.name === 'engram_record')
     const receipt = attempt(() => record.execute({
       intent: 'C2 错挂之后写一条新的开发经验',
       action: 'npm test after mislink',
       context: ['DSH插件', '校验'],
       typeName: '开发',
     }, { agent: { id: 'r7-c2' } }))
-    if (receipt.error !== null) problems.push(`错挂后普通 exp_record 抛错：${receipt.error.message}`)
+    if (receipt.error !== null) problems.push(`错挂后普通 engram_record 抛错：${receipt.error.message}`)
 
     for (const rel of untouchedFiles) {
       if (!fs.existsSync(path.join(dir, rel))) {
         problems.push(
-          `exp_record 的局部写（touched=[ty_dev]）删掉了未触及桶（typeId=ty_office）登记的合法族文件 ${rel}；`
+          `engram_record 的局部写（touched=[ty_dev]）删掉了未触及桶（typeId=ty_office）登记的合法族文件 ${rel}；`
           + '这违反「局部写只动 touched」，且该行内容随文件一起从盘上消失。',
         )
       }
@@ -516,7 +516,7 @@ test('C2 [缺陷] 跨分类错挂（桶的 typeId 指向另一分类）后一次
     }
     const afterRead = attempt(() => readStore(dir))
     if (afterRead.error !== null) {
-      problems.push(`错挂 + 一次普通 exp_record 之后 readStore 抛错，经验库整体不可用：${afterRead.error.message}`)
+      problems.push(`错挂 + 一次普通 engram_record 之后 readStore 抛错，经验库整体不可用：${afterRead.error.message}`)
     } else {
       const afterIds = idsOf(afterRead.value)
       for (const id of REQUIRED_IDS) if (!afterIds.includes(id)) problems.push(`错挂 + 普通写之后丢了 ${id}（读回 ${JSON.stringify(afterIds)}）`)

@@ -54,7 +54,7 @@ const events = [
   { type: 'session', version: 4, id: sessionId, createdAt: Date.now(), cwd, isSeeded: false, origin: 'local' },
   { type: 'turn/start', seq: 1, time: Date.now(), data: { turn: 1 } },
   { type: 'user/message', seq: 2, time: Date.now(), data: { content: [{ type: 'text', text: '给阅卷系统加导出' }], source: { kind: 'user' }, role: 'user', id: 'msg-1' } },
-  { type: 'tool/call', seq: 3, time: Date.now(), data: { turn: 1, step: 1, callId: 'call-1', name: 'exp_record', arguments: JSON.stringify({ intent: '给阅卷系统加导出', action: '先做 CSV' }) } },
+  { type: 'tool/call', seq: 3, time: Date.now(), data: { turn: 1, step: 1, callId: 'call-1', name: 'engram_record', arguments: JSON.stringify({ intent: '给阅卷系统加导出', action: '先做 CSV' }) } },
   { type: 'assistant/message', seq: 4, time: Date.now(), data: { turn: 1, message: { content: [{ type: 'text', text: '做好了，文件在 out.csv' }] } } },
   { type: 'turn/end', seq: 5, time: Date.now(), data: { turn: 1, reason: { kind: 'completed' } } },
   { type: 'user/message', seq: 6, time: Date.now(), data: { content: [{ type: 'text', text: '导出没有页码，改一下' }], source: { kind: 'user' }, role: 'user', id: 'msg-2' } },
@@ -93,7 +93,7 @@ check('toolCallsOfTurn：只取该 turn 的工具调用', () => {
   const list = readSessionEvents(path.join(dir, 'session.v4.jsonl'))
   const calls = toolCallsOfTurn(list, 1)
   assert.equal(calls.length, 1)
-  assert.equal(calls[0].name, 'exp_record')
+  assert.equal(calls[0].name, 'engram_record')
 })
 
 check('findRecordBinding：按 intent/action 反查 sessionId + turn + 用户原话', () => {
@@ -154,7 +154,7 @@ check('回归 B2：findRecordBinding 按 cwd 过滤，别的工作区后写不�
     const sessionEvents = [
       { type: 'session', version: 4, id, cwd: workCwd, origin: 'local' },
       { type: 'user/message', data: { content: [{ type: 'text', text: '插一页过渡页' }], role: 'user' } },
-      { type: 'tool/call', data: { turn: 2, name: 'exp_record', arguments: JSON.stringify({ intent: '插一页过渡页', action: '套模板' }) } },
+      { type: 'tool/call', data: { turn: 2, name: 'engram_record', arguments: JSON.stringify({ intent: '插一页过渡页', action: '套模板' }) } },
     ]
     fs.writeFileSync(file, `${sessionEvents.map((event) => JSON.stringify(event)).join('\n')}\n`)
     fs.utimesSync(file, mtime, mtime)
@@ -176,7 +176,7 @@ check('回归 OBS-1：findRecordBinding 默认扫描窗口 ≥8，5 个会话外
     fs.mkdirSync(sessionDir, { recursive: true })
     const file = path.join(sessionDir, 'session.v4.jsonl')
     const lines = [JSON.stringify({ type: 'session', version: 4, cwd: work, origin: 'local' })]
-    if (withCall) lines.push(JSON.stringify({ type: 'tool/call', data: { turn: 1, name: 'exp_record', arguments: JSON.stringify({ intent: '深扫描意图', action: '深扫描做法' }) } }))
+    if (withCall) lines.push(JSON.stringify({ type: 'tool/call', data: { turn: 1, name: 'engram_record', arguments: JSON.stringify({ intent: '深扫描意图', action: '深扫描做法' }) } }))
     fs.writeFileSync(file, lines.join('\n') + '\n')
     fs.utimesSync(file, mtime, mtime)
   }
@@ -226,7 +226,7 @@ function baseEvents(id, cwdValue, toolCall) {
     { type: 'assistant/message', data: { turn: 1, message: { content: [{ type: 'text', text: 'ok' }] } } },
   ]
   if (toolCall !== undefined) {
-    events.push({ type: 'tool/call', data: { turn: 1, name: 'exp_record', arguments: JSON.stringify(toolCall) } })
+    events.push({ type: 'tool/call', data: { turn: 1, name: 'engram_record', arguments: JSON.stringify(toolCall) } })
   }
   return events
 }
@@ -252,12 +252,12 @@ check('task-8 缓存开/关：binding / activeSession / userMessage / list 结�
   writeZstdSession(root, 'ws', 'session-x', work, [
     { type: 'session', version: 4, id: 'session-x', cwd: work, origin: 'local' },
     { type: 'user/message', data: { content: [{ type: 'text', text: '把导出加个页码' }], role: 'user' } },
-    { type: 'tool/call', data: { turn: 2, name: 'exp_record', arguments: JSON.stringify({ intent: '给导出加页码', action: '先量页边距' }) } },
+    { type: 'tool/call', data: { turn: 2, name: 'engram_record', arguments: JSON.stringify({ intent: '给导出加页码', action: '先量页边距' }) } },
   ])
   writeZstdSession(root, 'ws', 'session-y', path.join(root, 'other-work'), baseEvents('session-y', path.join(root, 'other-work')))
   const collect = () => ({
     binding: findRecordBinding({ intent: '给导出加页码', action: '先量页边距' }, { sessionsRoot: root, cwd: work }),
-    active: findActiveSession({ sessionsRoot: root, cwd: work, tool: 'exp_record', intent: '给导出加页码' }),
+    active: findActiveSession({ sessionsRoot: root, cwd: work, tool: 'engram_record', intent: '给导出加页码' }),
     user: userMessageForRecord({ sessionId: 'session-x', turn: 2 }, { sessionsRoot: root }),
     list: listSessionFiles({ sessionsRoot: root }).map((item) => ({ sessionId: item.sessionId, workspace: item.workspace, file: item.file })),
   })
@@ -272,12 +272,12 @@ check('task-8 正确性红线：缓存热了以后，新建会话文件仍能被
   writeZstdSession(root, 'ws', 'session-old', work, baseEvents('session-old', work))
   // 先扫一遍把目录树/事件缓存热起来
   clearSessionCache()
-  assert.equal(findActiveSession({ sessionsRoot: root, cwd: work, tool: 'exp_record', intent: '新会话意图' }) !== null, true)
+  assert.equal(findActiveSession({ sessionsRoot: root, cwd: work, tool: 'engram_record', intent: '新会话意图' }) !== null, true)
   // 再新建一个会话目录 + 文件（workspace mtime 变 → 目录树缓存必须失效）
   const newFile = writeZstdSession(root, 'ws', 'session-new', work, baseEvents('session-new', work, { intent: '新会话意图', action: '新做法' }))
   const future = new Date(Date.now() + 2000)
   fs.utimesSync(newFile, future, future)
-  const active = findActiveSession({ sessionsRoot: root, cwd: work, tool: 'exp_record', intent: '新会话意图' })
+  const active = findActiveSession({ sessionsRoot: root, cwd: work, tool: 'engram_record', intent: '新会话意图' })
   assert.equal(active && active.sessionId, 'session-new', '新会话文件必须能被发现（正确性红线）')
   const binding = findRecordBinding({ intent: '新会话意图', action: '新做法' }, { sessionsRoot: root, cwd: work })
   assert.equal(binding && binding.sessionId, 'session-new')
@@ -291,7 +291,7 @@ check('task-8 正确性红线：已有会话追加写入（mtime/size 变）后�
   const file = writeZstdSession(root, 'ws', 'session-append', work, baseEvents('session-append', work))
   clearSessionCache()
   assert.equal(findRecordBinding({ intent: '追加意图', action: '追加做法' }, { sessionsRoot: root, cwd: work }), null)
-  fs.appendFileSync(file, zstdFrame({ type: 'tool/call', data: { turn: 3, name: 'exp_record', arguments: JSON.stringify({ intent: '追加意图', action: '追加做法' }) } }))
+  fs.appendFileSync(file, zstdFrame({ type: 'tool/call', data: { turn: 3, name: 'engram_record', arguments: JSON.stringify({ intent: '追加意图', action: '追加做法' }) } }))
   const future = new Date(Date.now() + 2000)
   fs.utimesSync(file, future, future)
   const binding = findRecordBinding({ intent: '追加意图', action: '追加做法' }, { sessionsRoot: root, cwd: work })
@@ -311,7 +311,7 @@ check('task-8 扫描预算：只扫最近 N 个；预算内没命中就回退全
   }
   const oldFile = writeZstdSession(root, 'ws', 'session-old', work, baseEvents('session-old', work, { intent: '深意图', action: '深做法' }))
   fs.utimesSync(oldFile, new Date(Date.now() - 60000), new Date(Date.now() - 60000))
-  const run = () => findActiveSession({ sessionsRoot: root, cwd: work, tool: 'exp_record', intent: '深意图', scanBudget: 2 })
+  const run = () => findActiveSession({ sessionsRoot: root, cwd: work, tool: 'engram_record', intent: '深意图', scanBudget: 2 })
   const previous = process.env.ENGRAM_SESSION_SCAN_CACHE
   try {
     delete process.env.ENGRAM_SESSION_SCAN_CACHE
@@ -497,7 +497,7 @@ check('task-10 不一致条目只重建那一个会话（其它条目走磁盘�
     // 先建索引（此时还没有匹配项）
     assert.equal(findRecordBinding({ intent: '追加索引意图', action: '追加索引做法' }, { sessionsRoot: root, cwd: work, dataDir }), null)
     const file = path.join(root, 'ws', 'session-000', 'session.v4.jsonl.zstd')
-    fs.appendFileSync(file, zstdFrame({ type: 'tool/call', data: { turn: 2, name: 'exp_record', arguments: JSON.stringify({ intent: '追加索引意图', action: '追加索引做法' }) } }))
+    fs.appendFileSync(file, zstdFrame({ type: 'tool/call', data: { turn: 2, name: 'engram_record', arguments: JSON.stringify({ intent: '追加索引意图', action: '追加索引做法' }) } }))
     const future = new Date(Date.now() + 2000)
     fs.utimesSync(file, future, future)
     clearSessionCache(); resetSessionScanStats()
@@ -566,7 +566,7 @@ check('task-10 activeSession 同样走磁盘索引：重启后首调 ≤200ms', 
   const previous = process.env.ENGRAM_SESSION_SCAN_CACHE
   try {
     delete process.env.ENGRAM_SESSION_SCAN_CACHE
-    const options = { sessionsRoot: root, cwd: work, tool: 'exp_record', intent: '索引意图', dataDir }
+    const options = { sessionsRoot: root, cwd: work, tool: 'engram_record', intent: '索引意图', dataDir }
     clearSessionCache(); resetSessionScanStats()
     const first = findActiveSession(options)
     assert.ok(first !== null)

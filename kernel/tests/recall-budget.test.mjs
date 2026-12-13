@@ -47,7 +47,7 @@ const topics = [
   ['推送连接被重置', '换 IP 写 hosts', '代码 / 插件', 'failed'],
 ]
 for (const [intent, action, typeName, outcome] of topics) {
-  call('exp_record', {
+  call('engram_record', {
     intent,
     action,
     outcome,
@@ -57,7 +57,7 @@ for (const [intent, action, typeName, outcome] of topics) {
 }
 
 const intents = ['给研学课 PPT 插页', '导出 PDF', '改 PPT 页码', '给插件写测试', '装插件到 profile', '排查沙箱写入被拒']
-const payloads = intents.map((intent) => ({ intent, payload: call('exp_recall', { intent }) }))
+const payloads = intents.map((intent) => ({ intent, payload: call('engram_recall', { intent }) }))
 
 check('默认返回 ≤4 条候选', () => {
   for (const item of payloads) {
@@ -95,14 +95,14 @@ check('候选与 evidence 不重复同一段 action', () => {
 })
 
 check('detail:true 返回完整回执（更长、含 route/邻居数）', () => {
-  const slim = measure(call('exp_recall', { intent: '装插件到 profile' }))
-  const full = call('exp_recall', { intent: '装插件到 profile', detail: true })
+  const slim = measure(call('engram_recall', { intent: '装插件到 profile' }))
+  const full = call('engram_recall', { intent: '装插件到 profile', detail: true })
   assert.ok(full.route !== undefined || full.neighbor_count !== undefined, '完整回执应有 route/neighbor_count')
   assert.ok(measure(full) > slim, '完整回执应更长')
 })
 
 check('显式 limit 会放宽条数', () => {
-  const payload = call('exp_recall', { intent: '给研学课 PPT 插页', limit: 4 })
+  const payload = call('engram_recall', { intent: '给研学课 PPT 插页', limit: 4 })
   assert.ok((payload.candidates || []).length >= 2)
 })
 
@@ -111,9 +111,9 @@ check('显式 limit 在簇内也不再被截到 4（行为模拟发现的 limit 
   const tools2 = buildTools((definition) => definition, { dataDir: dir2, autoBind: false, induction: false })
   const call2 = (name, args) => tools2.find((item) => item.name === name).execute(args)
   for (let index = 0; index < 6; index += 1) {
-    call2('exp_record', { intent: `给研学课 PPT 插页的第 ${index} 种做法`, action: `做法 ${index}（克隆、重画、挪块、重算页码）`, outcome: 'success', typeName: 'PPT / 课件' })
+    call2('engram_record', { intent: `给研学课 PPT 插页的第 ${index} 种做法`, action: `做法 ${index}（克隆、重画、挪块、重算页码）`, outcome: 'success', typeName: 'PPT / 课件' })
   }
-  const payload = call2('exp_recall', { intent: '给研学课 PPT 插页', limit: 6 })
+  const payload = call2('engram_recall', { intent: '给研学课 PPT 插页', limit: 6 })
   assert.equal((payload.candidates || []).length, 6, `显式 limit=6 只回了 ${(payload.candidates || []).length} 条`)
 })
 
@@ -121,8 +121,8 @@ check('dimensions 写进去要能看到（召回 evidence 带 dimensions）', ()
   const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-dims-'))
   const tools3 = buildTools((definition) => definition, { dataDir: dir3, autoBind: false, induction: false })
   const call3 = (name, args) => tools3.find((item) => item.name === name).execute(args)
-  const made = call3('exp_record', { intent: '给 PPT 加装饰元素', action: '先画一个圆放在标题旁', typeName: 'PPT / 课件', outcome: 'corrected', dimensions: ['布局'] })
-  const payload = call3('exp_recall', { intent: '给 PPT 加装饰元素' })
+  const made = call3('engram_record', { intent: '给 PPT 加装饰元素', action: '先画一个圆放在标题旁', typeName: 'PPT / 课件', outcome: 'corrected', dimensions: ['布局'] })
+  const payload = call3('engram_recall', { intent: '给 PPT 加装饰元素' })
   const evidence = (payload.candidates || []).flatMap((candidate) => candidate.evidence || [])
   const row = evidence.find((item) => item.id === made.id)
   assert.ok(row, '应召回刚记的那条')

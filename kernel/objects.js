@@ -135,7 +135,7 @@ export function assertNoDuplicate(list, name) {
  * @param {(familyName:string)=>string} resolveFamily 族名 → 族 id
  * @param {{resolveDirection?: (familyName:string, direction:string)=>string, requireDirection?: boolean}} [options]
  *   resolveDirection：返回规范化方向名，非法则 throws（0.38 由调用方接 validateDirectionForFamily）。
- *   requireDirection：true 时每一步必须带 direction（exp_object 工具走 true）。
+ *   requireDirection：true 时每一步必须带 direction（engram_object 工具走 true）。
  */
 export function buildSteps(rawList, resolveFamily, options = {}) {
   const list = Array.isArray(rawList) ? rawList : []
@@ -156,7 +156,7 @@ export function buildSteps(rawList, resolveFamily, options = {}) {
     const rawDirection = String(source.direction === undefined || source.direction === null ? '' : source.direction).trim()
     let directionValue
     if (rawDirection === '') {
-      if (requireDirection) throw new Error('每一步都要有方向标签：steps: [{ family, direction, note }]；方向用 exp_type label 登记（facet=direction + family）')
+      if (requireDirection) throw new Error('每一步都要有方向标签：steps: [{ family, direction, note }]；方向用 engram_type label 登记（facet=direction + family）')
     } else {
       if (typeof resolveDirection !== 'function') throw new Error('这一步带了 direction，但没有提供方向解析器')
       directionValue = resolveDirection(familyName, rawDirection)

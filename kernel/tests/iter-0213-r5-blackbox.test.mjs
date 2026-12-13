@@ -1,5 +1,5 @@
 /**
- * 迭代 0.21.3 · 第 5 轮 · 黑盒（只走 exp_record / exp_recall 工具入口）
+ * 迭代 0.21.3 · 第 5 轮 · 黑盒（只走 engram_record / engram_recall 工具入口）
  *
  * 验的是 0.21.3「主分类口径 + R1/R2 缺陷修复」的**纠正闭环**：
  * 计划书-标签分类与召回治理 v1.2 §0.1（D1~D4 定稿）、§14（九项定案）、§21、§22、§23。
@@ -51,7 +51,7 @@ async function check(name, fn) {
 
 const newDir = (tag) => fs.mkdtempSync(path.join(os.tmpdir(), `exp-0213-r5-${tag}-`))
 const toolsIn = (dir, config = {}) => buildTools(defineTool, { dataDir: dir, ...config })
-const recordIn = (tools) => tools.find((tool) => tool.name === 'exp_record')
+const recordIn = (tools) => tools.find((tool) => tool.name === 'engram_record')
 const rowsOf = (dir) => visibleExperiences(readStore(dir))
 const typeNamesOf = (dir) => readStore(dir).types.map((type) => type.name)
 const typeIdOf = (dir, name) => {
@@ -337,10 +337,10 @@ await check('⑧ 增测：纠正后的类型被后续不带类型重记继承（
   assert.equal(rows[0].typeName, '内容', `落盘类型应是「内容」，实际 ${rows[0].typeName}`)
   assert.equal(rows[0].hits, 3, `落盘 hits 应是 3，实际 ${rows[0].hits}`)
 
-  // usage.jsonl 与落盘同口径：最后一行 exp_record 报的就是纠正后的类型/命中数。
-  const recordRows = readUsage(dir, 1000).filter((row) => row.tool === 'exp_record')
+  // usage.jsonl 与落盘同口径：最后一行 engram_record 报的就是纠正后的类型/命中数。
+  const recordRows = readUsage(dir, 1000).filter((row) => row.tool === 'engram_record')
   const lastUsage = recordRows[recordRows.length - 1]
-  assert.ok(lastUsage !== undefined, 'usage.jsonl 应至少有一条 exp_record 行')
+  assert.ok(lastUsage !== undefined, 'usage.jsonl 应至少有一条 engram_record 行')
   assert.equal(lastUsage.op, 'updated', `最后一条 usage 应是 updated，实际 ${lastUsage.op}`)
   assert.equal(lastUsage.typeName, '内容', `最后一条 usage 的类型应是「内容」，实际 ${lastUsage.typeName}`)
   assert.equal(lastUsage.hits, 3, `最后一条 usage 的 hits 应是 3，实际 ${lastUsage.hits}`)

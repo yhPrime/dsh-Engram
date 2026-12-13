@@ -1,15 +1,15 @@
 /**
  * 0.39 B2 黑盒（第二轮）：工具接口规模 / 近名区分 / 从结果学族名 / 搜不到 / 只读不写。
  *
- * 黑盒口径：只经 buildTools 暴露的 exp_record / exp_family / exp_recall 三个工具接口
+ * 黑盒口径：只经 buildTools 暴露的 engram_record / engram_family / engram_recall 三个工具接口
  * 观察回执，不 import family-tools / tools 的内部函数或常量。
  *
  * 覆盖（任务书本轮重点 1–5）：
- *   1. 规模模拟：造 200 个动作族，exp_family list query 仍只回 top-5、按 score 降序、
+ *   1. 规模模拟：造 200 个动作族，engram_family list query 仍只回 top-5、按 score 降序、
  *      不全量、耗时可控（<1s）、回执带 total。
  *   2. 近名区分：跑测试 / 跑校验、改代码 / 改文档 / 改路径，query 各能把对应族排到第一。
- *   3. 「从结果学族名」闭环：exp_recall({intent}) 的 routes[0].family 回搜
- *      exp_family list query 与 exp_recall({family}) 都能回到该族。
+ *   3. 「从结果学族名」闭环：engram_recall({intent}) 的 routes[0].family 回搜
+ *      engram_family list query 与 engram_recall({family}) 都能回到该族。
  *   4. 搜不到：无关 query 返回空或极少、不抛错、不硬凑；回执里有 total。
  *   5. 只读不写：list query 前后 library/_created-families.json 不变；create 才变。
  *
@@ -116,7 +116,7 @@ function assertTop5Shape(result, label) {
 
 /** 近名区分：query 应把 expected 排第一；若近名族也命中，其分数必须更低。 */
 function assertQueryLeads(query, expected, peers, label) {
-  const out = call('exp_family', { action: 'list', query })
+  const out = call('engram_family', { action: 'list', query })
   assertTop5Shape(out, label)
   assert.ok(out.families.length >= 1, `${label}：query「${query}」应命中至少一个族`)
   assert.equal(out.families[0].family, expected, `${label}：query「${query}」应把「${expected}」排第一，实际 ${JSON.stringify(out.families)}`)
@@ -154,14 +154,14 @@ function needFixture() {
 }
 
 // ---------- 前置：造 200 族（189 合成 + 11 具名） ----------
-check(`前置：exp_record 写入 ${RECORD_COUNT} 条记录、覆盖 ${FAMILY_COUNT} 个动作族`, () => {
+check(`前置：engram_record 写入 ${RECORD_COUNT} 条记录、覆盖 ${FAMILY_COUNT} 个动作族`, () => {
   const familiesSeen = new Set()
   for (let index = 0; index < SYNTHETIC_FAMILY_COUNT; index += 1) {
     const serial = String(index + 1).padStart(3, '0')
     const charA = SYNTHETIC_CHARS[index % SYNTHETIC_CHARS.length]
     const charB = SYNTHETIC_CHARS[(index * 7 + 3) % SYNTHETIC_CHARS.length]
     const family = `批量任务${serial}`
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `合成批次${serial}号处理${charA}${charB}`,
       action: `${charA}${charB}批次按序归档`,
       outcome: 'success',
@@ -174,7 +174,7 @@ check(`前置：exp_record 写入 ${RECORD_COUNT} 条记录、覆盖 ${FAMILY_CO
     familiesSeen.add(family)
   }
   for (const [family, action, intent] of CURATED) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent,
       action,
       outcome: 'success',
@@ -189,7 +189,7 @@ check(`前置：exp_record 写入 ${RECORD_COUNT} 条记录、覆盖 ${FAMILY_CO
   assert.equal(familiesSeen.size, FAMILY_COUNT, `夹具应覆盖 ${FAMILY_COUNT} 个族，实际 ${familiesSeen.size}`)
 
   // 全量列（不传 query）是控制台/调试口径：用它确认夹具规模，后续 query 断言都以 200 为基线。
-  const all = call('exp_family', { action: 'list' })
+  const all = call('engram_family', { action: 'list' })
   assert.equal(all.families.length, FAMILY_COUNT, `全量列应有 ${FAMILY_COUNT} 个族，实际 ${all.families.length}`)
   assert.equal(all.families.reduce((sum, item) => sum + Number(item.count || 0), 0), RECORD_COUNT, `各族 count 之和应等于记录数 ${RECORD_COUNT}`)
   assert.equal(all.families.find((item) => item.family === '改文档').count, 3, '改文档 应有 3 条记录（闭环夹具）')
@@ -200,7 +200,7 @@ check(`前置：exp_record 写入 ${RECORD_COUNT} 条记录、覆盖 ${FAMILY_CO
 // ---------- 1. 规模模拟：200 族下 query 仍只回 top-5、不全量、<1s ----------
 check('1-1 200 族下 query「批量任务」命中 189 族：只回 top-5、不全量、total=200、score 降序', () => {
   needFixture()
-  const { value, ms } = timed(() => call('exp_family', { action: 'list', query: '批量任务' }))
+  const { value, ms } = timed(() => call('engram_family', { action: 'list', query: '批量任务' }))
   assertTop5Shape(value, 'query 批量任务')
   assert.equal(value.families.length, 5, `189 个命中族应截到 top-5，实际 ${value.families.length}`)
   assert.ok(value.families.every((item) => item.family.startsWith('批量任务')), `命中族都应属于批量任务族：${JSON.stringify(familyNames(value))}`)
@@ -211,7 +211,7 @@ check('1-1 200 族下 query「批量任务」命中 189 族：只回 top-5、不
 
 check('1-2 200 族下 query「跑」命中 6 族：只回 top-5、每条 score>0 且 score 降序', () => {
   needFixture()
-  const out = call('exp_family', { action: 'list', query: '跑' })
+  const out = call('engram_family', { action: 'list', query: '跑' })
   assertTop5Shape(out, 'query 跑')
   assert.equal(out.families.length, 5, `6 个命中族应截到 top-5，实际 ${JSON.stringify(familyNames(out))}`)
   assert.ok(out.families.every((item) => item.family.startsWith('跑')), `命中族都应属于跑*族：${JSON.stringify(familyNames(out))}`)
@@ -224,7 +224,7 @@ check('1-3 重复 3 次同样的 query：结果稳定，且每次耗时都 <1s',
   const runs = []
   const timings = []
   for (let index = 0; index < 3; index += 1) {
-    const { value, ms } = timed(() => call('exp_family', { action: 'list', query: '批量任务' }))
+    const { value, ms } = timed(() => call('engram_family', { action: 'list', query: '批量任务' }))
     runs.push(familyNames(value))
     timings.push(ms)
   }
@@ -265,12 +265,12 @@ let routesFixture = null
 function needRoutes() {
   needFixture()
   if (routesFixture === null) {
-    routesFixture = call('exp_recall', { intent: '更新计划书同步口径', limit: 8 })
+    routesFixture = call('engram_recall', { intent: '更新计划书同步口径', limit: 8 })
   }
   return routesFixture
 }
 
-check('3-1 exp_recall({intent}) 回执带 routes（1..3 条），最相关族是 改文档 且 count=3', () => {
+check('3-1 engram_recall({intent}) 回执带 routes（1..3 条），最相关族是 改文档 且 count=3', () => {
   needFixture()
   const out = needRoutes()
   assert.ok(Array.isArray(out.candidates) && out.candidates.length > 0, `该 intent 应召回候选：${JSON.stringify(out).slice(0, 300)}`)
@@ -288,24 +288,24 @@ check('3-1 exp_recall({intent}) 回执带 routes（1..3 条），最相关族是
   assert.ok(candidateFamilies.includes('改文档'), `候选 evidence 应能读到族名 改文档：${JSON.stringify(candidateFamilies)}`)
 })
 
-check('3-2 按 routes[0].family 回搜 exp_family list query：第一仍是该族且 total=200', () => {
+check('3-2 按 routes[0].family 回搜 engram_family list query：第一仍是该族且 total=200', () => {
   needFixture()
   const routes = needRoutes().routes
   assert.ok(routes.length > 0, '前置：需要 routes')
   const family = routes[0].family
-  const out = call('exp_family', { action: 'list', query: family })
+  const out = call('engram_family', { action: 'list', query: family })
   assertTop5Shape(out, `回搜 ${family}`)
   assert.equal(out.families[0] && out.families[0].family, family, `按 routes 族名「${family}」回搜应排第一：${JSON.stringify(out.families)}`)
   assert.ok(Number(out.families[0].score) > 0, `回搜「${family}」score 应 >0：${JSON.stringify(out.families[0])}`)
   assert.equal(out.total, FAMILY_COUNT, `total 应报 ${FAMILY_COUNT}，实际 ${out.total}`)
 })
 
-check('3-3 按 routes[0].family 取 exp_recall({family})：回到该族，候选都带该族名', () => {
+check('3-3 按 routes[0].family 取 engram_recall({family})：回到该族，候选都带该族名', () => {
   needFixture()
   const routes = needRoutes().routes
   assert.ok(routes.length > 0, '前置：需要 routes')
   const family = routes[0].family
-  const out = call('exp_recall', { family })
+  const out = call('engram_recall', { family })
   assert.equal(out.mode, 'family', `按族取应走 family 模式：${JSON.stringify(out).slice(0, 200)}`)
   assert.equal(out.family, family, `回执族名应与 routes 一致：${JSON.stringify(out.family)}`)
   assert.ok(Number(out.count) >= 1, `族「${family}」应有经验：${out.count}`)
@@ -318,7 +318,7 @@ check('3-3 按 routes[0].family 取 exp_recall({family})：回到该族，候选
 // ---------- 4. 搜不到：空/极少、不抛错、有 total ----------
 check('4-1 无关 query「烘焙蛋糕菜谱」：families 为空、不抛错、total 仍是 200', () => {
   needFixture()
-  const out = call('exp_family', { action: 'list', query: '烘焙蛋糕菜谱' })
+  const out = call('engram_family', { action: 'list', query: '烘焙蛋糕菜谱' })
   assert.deepEqual(out.families, [], `无关 query 不该硬凑命中：${JSON.stringify(out.families)}`)
   assert.equal(out.total, FAMILY_COUNT, `无关 query 仍应报 total=${FAMILY_COUNT}，实际 ${out.total}`)
   assert.equal(out.query, '烘焙蛋糕菜谱', '回执应回显 query')
@@ -326,7 +326,7 @@ check('4-1 无关 query「烘焙蛋糕菜谱」：families 为空、不抛错、
 
 check('4-2 另一个无关 query「摄影构图布光技巧」：至多 2 个族、命中族 score>0、有 total', () => {
   needFixture()
-  const out = call('exp_family', { action: 'list', query: '摄影构图布光技巧' })
+  const out = call('engram_family', { action: 'list', query: '摄影构图布光技巧' })
   assert.ok(out.families.length <= 2, `无关 query 至多极少数命中，实际 ${JSON.stringify(out.families)}`)
   assert.ok(out.families.every((item) => Number(item.score) > 0), `命中族 score 都应 >0：${JSON.stringify(out.families)}`)
   assert.equal(out.total, FAMILY_COUNT, `无关 query 仍应报 total=${FAMILY_COUNT}，实际 ${out.total}`)
@@ -336,17 +336,17 @@ check('4-2 另一个无关 query「摄影构图布光技巧」：至多 2 个族
 check('5-1 记录链路 + list query 不写「空族登记表」：查询前后文件都不存在', () => {
   needFixture()
   const before = createdFamiliesSnapshot()
-  assert.equal(before.exists, false, `exp_record / list query 不该写 library/_created-families.json：${JSON.stringify(before)}`)
+  assert.equal(before.exists, false, `engram_record / list query 不该写 library/_created-families.json：${JSON.stringify(before)}`)
   for (const query of ['跑测试', '批量任务', '改文档', '烘焙蛋糕菜谱']) {
-    call('exp_family', { action: 'list', query })
+    call('engram_family', { action: 'list', query })
   }
   const after = createdFamiliesSnapshot()
   assert.deepEqual(after, before, `list query 前后 library/_created-families.json 应不变，实际 before=${JSON.stringify(before)} after=${JSON.stringify(after)}`)
 })
 
-check('5-2 exp_family create 才写「空族登记表」：文件出现且登记了该族', () => {
+check('5-2 engram_family create 才写「空族登记表」：文件出现且登记了该族', () => {
   needFixture()
-  const created = call('exp_family', { action: 'create', family: '整理笔记' })
+  const created = call('engram_family', { action: 'create', family: '整理笔记' })
   assert.equal(created.created, true, `空族应登记成功：${JSON.stringify(created)}`)
   const snapshot = createdFamiliesSnapshot()
   assert.equal(snapshot.exists, true, 'create 后应写出 library/_created-families.json')
@@ -361,11 +361,11 @@ check('5-3 create 之后再 list query：登记表字节不变，query 仍只回
   const before = createdFamiliesSnapshot()
   assert.equal(before.exists, true, '前置：5-2 已写出登记表')
   for (const query of ['跑测试', '整理笔记', '批量任务']) {
-    call('exp_family', { action: 'list', query })
+    call('engram_family', { action: 'list', query })
   }
   const after = createdFamiliesSnapshot()
   assert.deepEqual(after, before, `create 后的 list query 不该改写登记表，实际 before=${JSON.stringify(before)} after=${JSON.stringify(after)}`)
-  const out = call('exp_family', { action: 'list', query: '批量任务' })
+  const out = call('engram_family', { action: 'list', query: '批量任务' })
   assertTop5Shape(out, 'create 后 query 批量任务')
   assert.equal(out.families.length, 5, `create 后 query 仍应只回 top-5，实际 ${out.families.length}`)
 })

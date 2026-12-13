@@ -55,8 +55,8 @@ await check('engine 暴露稳定方法，不依赖 DSH', () => {
   for (const name of ['record', 'recall', 'feedback', 'consolidate', 'types', 'listSkills', 'readSkill', 'validate', 'hint', 'tools']) {
     assert.equal(typeof engine[name], 'function', `缺少方法：${name}`)
   }
-  assert.deepEqual(engine.tools().sort(), ['exp_consolidate', 'exp_family', 'exp_feedback', 'exp_object', 'exp_recall', 'exp_record', 'exp_review', 'exp_skill_attach', 'exp_type'])
-  assert.ok(engine.hint().includes('exp_recall'))
+  assert.deepEqual(engine.tools().sort(), ['engram_consolidate', 'engram_family', 'engram_feedback', 'engram_object', 'engram_recall', 'engram_record', 'engram_review', 'engram_skill_attach', 'engram_type'])
+  assert.ok(engine.hint().includes('engram_recall'))
 })
 
 await check('headless 全链路：记录 → 沉淀 → 采用 → 遇阻覆盖 → hurt 降级', () => {

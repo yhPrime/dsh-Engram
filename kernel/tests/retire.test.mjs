@@ -34,9 +34,9 @@ const newAgent = () => {
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return {
     dir,
-    record: (input) => call('exp_record', input),
-    recall: (intent, extra = {}) => call('exp_recall', { intent, ...extra }),
-    feedback: (id, result) => call('exp_feedback', { id, result }),
+    record: (input) => call('engram_record', input),
+    recall: (intent, extra = {}) => call('engram_recall', { intent, ...extra }),
+    feedback: (id, result) => call('engram_feedback', { id, result }),
     all: () => readStore(dir).experiences,
     visible: () => visibleExperiences(readStore(dir)),
   }

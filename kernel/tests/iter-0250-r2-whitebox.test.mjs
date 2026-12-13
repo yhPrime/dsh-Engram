@@ -51,13 +51,13 @@ function toolsOf(dataDir, extra = {}) {
 }
 
 function recallOf(dataDir, extra = {}) {
-  const tool = toolsOf(dataDir, extra).find((item) => item.name === 'exp_recall')
-  assert.ok(tool, 'exp_recall 未注册')
+  const tool = toolsOf(dataDir, extra).find((item) => item.name === 'engram_recall')
+  assert.ok(tool, 'engram_recall 未注册')
   return tool
 }
 
 function recallRows(dataDir) {
-  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'exp_recall')
+  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'engram_recall')
 }
 
 function lastRecallRow(dataDir) {
@@ -499,8 +499,8 @@ test('13) shadowReport 字段组合：仅 overlap / 仅 tagRankApplied / 两者�
   // A. 有 overlap，无 tagRankApplied
   const a = tempDir()
   writeUsage(a, [
-    { tool: 'exp_recall', shadow: { overlapAt5: 1 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 3 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 1 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 3 } },
   ])
   assert.deepEqual(shadowReport(a), {
     samples: 2,
@@ -516,7 +516,7 @@ test('13) shadowReport 字段组合：仅 overlap / 仅 tagRankApplied / 两者�
 
   // B. 有 tagRankApplied，无 overlap
   const b = tempDir()
-  writeUsage(b, [{ tool: 'exp_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } }])
+  writeUsage(b, [{ tool: 'engram_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } }])
   assert.deepEqual(shadowReport(b), {
     samples: 0,
     overlapMedian: null,
@@ -532,8 +532,8 @@ test('13) shadowReport 字段组合：仅 overlap / 仅 tagRankApplied / 两者�
   // C. 两者都有：各自独立计数，median/ratio 只由 overlapAt5 决定
   const c = tempDir()
   writeUsage(c, [
-    { tool: 'exp_recall', shadow: { overlapAt5: 0, tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 2, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 1, merged: 1 } } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 0, tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 2, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 1, merged: 1 } } },
   ])
   assert.deepEqual(shadowReport(c), {
     samples: 2,
@@ -550,8 +550,8 @@ test('13) shadowReport 字段组合：仅 overlap / 仅 tagRankApplied / 两者�
   // D. 两者都无：shadow 是对象但没有这两个字段
   const d = tempDir()
   writeUsage(d, [
-    { tool: 'exp_recall', shadow: {} },
-    { tool: 'exp_recall', shadow: { tagTop: ['ex_a'], typeTop: [] } },
+    { tool: 'engram_recall', shadow: {} },
+    { tool: 'engram_recall', shadow: { tagTop: ['ex_a'], typeTop: [] } },
   ])
   assert.deepEqual(shadowReport(d), {
     samples: 0,
@@ -567,7 +567,7 @@ test('13) shadowReport 字段组合：仅 overlap / 仅 tagRankApplied / 两者�
 
   // E. 中位数是 0 时，overlapRatio 必须是 0（不是 null）；0 与「无样本」要能区分。
   const e = tempDir()
-  writeUsage(e, [{ tool: 'exp_recall', shadow: { overlapAt5: 0 } }])
+  writeUsage(e, [{ tool: 'engram_recall', shadow: { overlapAt5: 0 } }])
   const zero = shadowReport(e)
   assert.equal(zero.samples, 1)
   assert.equal(zero.overlapMedian, 0)
@@ -589,8 +589,8 @@ test('14) shadowReport 组合与 coverage 正交：两者都有的 usage + 库�
     storeRow('r_empty', '乙做法', []),
   ])
   writeUsage(dataDir, [
-    { tool: 'exp_recall', shadow: { overlapAt5: 1, tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 3, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 1, merged: 1 } } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 1, tagRankApplied: { mode: 'shadow', queryTags: ['PPT'], explicit: 0, merged: 1 } } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 3, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 1, merged: 1 } } },
   ])
   assert.deepEqual(shadowReport(dataDir), {
     samples: 2,

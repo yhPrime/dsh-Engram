@@ -3,7 +3,7 @@
  *  - 旧库兼容：缺新字段的旧记录读得出来、读路径不改写文件；
  *  - 字段归一化：volatility 默认 semi、reviewAfter 推算、appliesTo 归一；
  *  - 召回门控：deleted/superseded/retired 默认排除；stale 降权且排 active 之后；
- *  - exp_review：due / verify / stale / retire / revive 状态转换（经验 + 技能）；
+ *  - engram_review：due / verify / stale / retire / revive 状态转换（经验 + 技能）；
  *  - 排序不看类型：同样的时效数据，换类型不改变 active/stale 顺序。
  * Run: node kernel/tests/lifecycle-governance.test.mjs
  */
@@ -123,7 +123,7 @@ check('applicability：unscoped / match / partial / mismatch', () => {
   ), 'partial')
 })
 
-check('exp_record：volatility / appliesTo / reviewAfter / reviewNote 落库', () => {
+check('engram_record：volatility / appliesTo / reviewAfter / reviewNote 落库', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
   const made = engine.record({
@@ -170,7 +170,7 @@ check('召回门控：stale 降权排在 active 之后；retired/superseded/dele
   assert.ok(result.lifecycleNote.includes('stale'))
 })
 
-check('exp_review 状态转换：verify → stale → retire → revive（经验）', () => {
+check('engram_review 状态转换：verify → stale → retire → revive（经验）', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
   const made = engine.record({ intent: '给研学课 PPT 插一页过渡页', action: '克隆相邻页再改字', outcome: 'success', type: 'PPT / 课件' })
@@ -202,7 +202,7 @@ check('exp_review 状态转换：verify → stale → retire → revive（经验
   assert.ok(Number.isFinite(Date.parse(row.lastVerifiedAt)))
 })
 
-check('exp_review：due 列出到期经验；verify 技能更新 meta', () => {
+check('engram_review：due 列出到期经验；verify 技能更新 meta', () => {
   const dir = newDir()
   const engine = createEngine({ dataDir: dir })
   const old = engine.record({ intent: '旧任务', action: '旧做法', outcome: 'success', type: '未分类', volatility: 'semi' })

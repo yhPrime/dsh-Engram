@@ -4,7 +4,7 @@
  *
  * 纪律：
  * - 不 import kernel/skills.js 的内部函数；只用 engine.createTools 建工具，再以
- *   `tool.execute(args, exec)` 调用（造数据也走 exp_record / exp_consolidate / exp_feedback / exp_skill_attach）。
+ *   `tool.execute(args, exec)` 调用（造数据也走 engram_record / engram_consolidate / engram_feedback / engram_skill_attach）。
  * - 会话是手搓的假会话（seq + surface.nodes + eventAt），模拟宿主可见面；真实宿主接受度属人工未验。
  * - 判据写死自计划书 §3.4（三态与 ≤400 字）/ §3.5（skill+load 重取入口与 no-such-skill 不静默退回）/
  *   §3.6（只记 usage 行、bodyHash=sha256 前 16 位、不落原始 sessionId）/ §5（skillCatalog 总开关）/
@@ -89,7 +89,7 @@ const readUsageText = (dataDir) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
 }
 
-const readUsageRows = (dataDir, toolName = 'exp_recall') => readUsageText(dataDir)
+const readUsageRows = (dataDir, toolName = 'engram_recall') => readUsageText(dataDir)
   .split('\n')
   .filter((line) => line.trim() !== '')
   .map((line) => JSON.parse(line))
@@ -106,14 +106,14 @@ const isBodyHash = (value) => typeof value === 'string' && /^[0-9a-f]{16}$/u.tes
 
 /**
  * 用工具入口造一个高确定技能：3 条同族样本（2 正 1 负，显式 taskId 让三条并存）→
- * exp_consolidate 沉淀 → exp_feedback(helped) ×3 养熟。然后返回假宿主会话与 exec。
+ * engram_consolidate 沉淀 → engram_feedback(helped) ×3 养熟。然后返回假宿主会话与 exec。
  */
 function seedWorld(config = {}) {
   const dataDir = newDataDir()
   const tools = createTools({ dataDir, autoBind: false, ...config })
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   const samples = [
     { action: '保存为 UTF-8 BOM 并用 CRLF 换行', outcome: 'success' },
     { action: '用 BOM 编码保存 ps1，换行统一 CRLF', outcome: 'success' },
@@ -131,13 +131,13 @@ function seedWorld(config = {}) {
   }
   const sessionId = `iter-r6-bb-${randomUUID()}`
   // 假宿主：seq 是「下一条事件」，surface.nodes 是当前仍可见的事件 seq。
-  // exp_recall 工具结果要落后一条提交，所以首给的 givenAt 就是调用当时的 session.seq。
+  // engram_recall 工具结果要落后一条提交，所以首给的 givenAt 就是调用当时的 session.seq。
   const session = { seq: 20, surface: { nodes: [20] }, eventAt: () => undefined }
   return {
     dataDir,
     tools,
-    recall: toolOf(tools, 'exp_recall'),
-    attach: toolOf(tools, 'exp_skill_attach'),
+    recall: toolOf(tools, 'engram_recall'),
+    attach: toolOf(tools, 'engram_skill_attach'),
     slug: made.slug,
     sessionId,
     session,
@@ -395,7 +395,7 @@ await check('5 usage 字段完整性：三态行与未命中行各自的键集�
   assert.equal(Object.prototype.hasOwnProperty.call(miss, 'give'), false, '未命中技能不应有三态字段')
 
   const rows = readUsageRows(world.dataDir)
-  assert.equal(rows.length, 4, `本场景应只有 4 条 exp_recall 行（first/reuse/regive/miss），实际 ${rows.length}`)
+  assert.equal(rows.length, 4, `本场景应只有 4 条 engram_recall 行（first/reuse/regive/miss），实际 ${rows.length}`)
   const [rowFirst, rowReuse, rowRegive, rowMiss] = rows
 
   // 三态行：共有字段必须齐全且形态正确。
@@ -466,9 +466,9 @@ await check('6 skillCatalog 运行中切换：立即回退 0.20.9，重开后仍
   // 宿主给的是同一个 config 对象：运行中改键必须对下一次调用立即生效（不重建工具实例）。
   const liveConfig = { dataDir, autoBind: false, skillCatalog: true }
   const tools = createTools(liveConfig)
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   const samples = [
     { action: '保存为 UTF-8 BOM 并用 CRLF 换行', outcome: 'success' },
     { action: '用 BOM 编码保存 ps1，换行统一 CRLF', outcome: 'success' },
@@ -483,7 +483,7 @@ await check('6 skillCatalog 运行中切换：立即回退 0.20.9，重开后仍
   const sessionId = `iter-r6-bb-toggle-${randomUUID()}`
   const session = { seq: 20, surface: { nodes: [20] }, eventAt: () => undefined }
   const exec = { agent: { id: sessionId, session } }
-  const recall = toolOf(tools, 'exp_recall')
+  const recall = toolOf(tools, 'engram_recall')
 
   const onFirst = recall.execute({ intent: INTENT }, exec)
   assert.equal(onFirst.mode, 'skill', '开着：首次命中给全文')
@@ -515,7 +515,7 @@ await check('6 skillCatalog 运行中切换：立即回退 0.20.9，重开后仍
   assert.ok(onAgain.reused.turn >= 1, '复用回执要带回合号')
 
   const rows = readUsageRows(dataDir)
-  assert.equal(rows.length, 4, `本场景应只有 4 条 exp_recall 行，实际 ${rows.length}`)
+  assert.equal(rows.length, 4, `本场景应只有 4 条 engram_recall 行，实际 ${rows.length}`)
   assert.deepEqual(reusedSequence(rows), ['first', undefined, undefined, 'reuse'], '关闭期两行不得出现三态字段，重开后恢复 reuse')
   for (const [index, row] of rows.entries()) {
     if (index === 1 || index === 2) {
@@ -537,7 +537,7 @@ await check('6 skillCatalog 运行中切换：立即回退 0.20.9，重开后仍
 
 await check('7 错误分支：no-such-skill（含前缀式坏 slug）不记账、不占槽位，之后仍首次全文', () => {
   const world = seedWorld()
-  assert.equal(readUsageRows(world.dataDir).length, 0, '前置：本次会话还没有任何 exp_recall 行')
+  assert.equal(readUsageRows(world.dataDir).length, 0, '前置：本次会话还没有任何 engram_recall 行')
 
   const notFound = world.recall.execute({ skill: 'iter-r6-bb-no-such-skill' }, world.exec)
   assert.deepEqual(notFound, { error: 'no-such-skill', tried: 'iter-r6-bb-no-such-skill' }, '找不到技能要明确报错，不能静默退回普通召回')

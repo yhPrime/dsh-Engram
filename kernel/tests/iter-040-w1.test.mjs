@@ -10,9 +10,9 @@
  *     未登记/空/null 归「其它」，别名先归一到规范名。
  *  4) tagTree：只出三面、无 action 分区/旧父组；覆盖率按传入行数算、同标签同行只计一次、别名归并、
  *     未登记自由词不冒充；空行/脏行边界。
- *  5) exp_type label：facet enum 只剩三面；传 facet=action 登记新词被明确拒且给迁移提示；
+ *  5) engram_type label：facet enum 只剩三面；传 facet=action 登记新词被明确拒且给迁移提示；
  *     拒收后词表/经验行都不留半写；合法 topic 面可登记。
- *  6) exp_record：传 action 标签（泛词 提交/推送/校验 与非泛词 技能沉淀）仍被剥，落库 context 不含任何 action 面词，
+ *  6) engram_record：传 action 标签（泛词 提交/推送/校验 与非泛词 技能沉淀）仍被剥，落库 context 不含任何 action 面词，
  *     显式族不被误伤——0.38 防线在 0.40 仍成立。
  *
  * 只读代码 + 只写临时目录（fs.mkdtempSync），不触碰真实经验库。
@@ -339,7 +339,7 @@ check('4) 非数组/脏行边界：null 与非对象被过滤，只按对象行�
 })
 
 // —————————————————————————————————————————————————————————————
-// 5) exp_type label：facet 只剩三面，action 明确拒 + 迁移提示
+// 5) engram_type label：facet 只剩三面，action 明确拒 + 迁移提示
 // —————————————————————————————————————————————————————————————
 function toolboxFor(dir) {
   const tools = buildTools((definition) => definition, { dataDir: dir })
@@ -364,9 +364,9 @@ const labelDir = makeTemp('exp-040-w1-label-')
 const labelId = seedRow(labelDir)
 const labelCall = toolboxFor(labelDir)
 const labelTools = buildTools((definition) => definition, { dataDir: labelDir })
-const typeToolDef = labelTools.find((tool) => tool.name === 'exp_type')
+const typeToolDef = labelTools.find((tool) => tool.name === 'engram_type')
 
-check('5) exp_type 的 facet 参数 enum 只剩三面（action 不在可选值里）', () => {
+check('5) engram_type 的 facet 参数 enum 只剩三面（action 不在可选值里）', () => {
   assert.deepEqual(typeToolDef.parameters.facet.enum, TAG_VISIBLE_FACETS)
   assert.ok(!typeToolDef.parameters.facet.enum.includes('action'))
   assert.match(typeToolDef.parameters.facet.description, /action 面已收敛/u, '工具描述应说明 action 面已收敛')
@@ -374,17 +374,17 @@ check('5) exp_type 的 facet 参数 enum 只剩三面（action 不在可选值�
 
 let labelActionError = null
 try {
-  labelCall('exp_type', { action: 'label', id: labelId, labels: ['登记动作新词'], facet: 'action' })
+  labelCall('engram_type', { action: 'label', id: labelId, labels: ['登记动作新词'], facet: 'action' })
 } catch (error) {
   labelActionError = error
 }
 
-check('5) exp_type label 新标签 + facet=action 被拒（error.code=invalid）', () => {
+check('5) engram_type label 新标签 + facet=action 被拒（error.code=invalid）', () => {
   assert.ok(labelActionError !== null, 'facet=action 应抛错')
   assert.equal(labelActionError.code, 'invalid')
 })
 
-check('5) exp_type label 拒 action 的文案给迁移提示（族即动作 / action 面不再登记新词 / 用 direction）', () => {
+check('5) engram_type label 拒 action 的文案给迁移提示（族即动作 / action 面不再登记新词 / 用 direction）', () => {
   assert.ok(labelActionError !== null, '前提：上一项已捕获报错')
   assert.match(
     labelActionError.message,
@@ -393,7 +393,7 @@ check('5) exp_type label 拒 action 的文案给迁移提示（族即动作 / ac
   )
 })
 
-check('5) exp_type label 拒 action 的文案不能把 action 列为可选面', () => {
+check('5) engram_type label 拒 action 的文案不能把 action 列为可选面', () => {
   assert.ok(labelActionError !== null, '前提：上一项已捕获报错')
   assert.ok(
     !labelActionError.message.includes('action(动作/任务)'),
@@ -406,15 +406,15 @@ check('5) 拒收不留半写：词表没有 action 条目，经验行标签没�
   assert.deepEqual(readStore(labelDir).experiences[0].context, [], '被拒的标签不该落到经验行')
 })
 
-check('5) exp_type label 合法三面照常：facet=topic 登记「新主题词」并落到行', () => {
-  const out = labelCall('exp_type', { action: 'label', id: labelId, labels: ['新主题词'], facet: 'topic' })
+check('5) engram_type label 合法三面照常：facet=topic 登记「新主题词」并落到行', () => {
+  const out = labelCall('engram_type', { action: 'label', id: labelId, labels: ['新主题词'], facet: 'topic' })
   assert.deepEqual(out.tags, ['新主题词'])
   assert.equal(facetOf('新主题词'), 'topic')
   assert.deepEqual(readTagOverrides(labelDir).map((item) => [item.name, item.facet]), [['新主题词', 'topic']])
 })
 
 // —————————————————————————————————————————————————————————————
-// 6) exp_record：action 标签仍被剥（0.38 防线不破）
+// 6) engram_record：action 标签仍被剥（0.38 防线不破）
 // —————————————————————————————————————————————————————————————
 const recordDir = makeTemp('exp-040-w1-record-')
 ensureDefaultTypes(recordDir)
@@ -426,7 +426,7 @@ check('6) 前置：提交/推送/校验/技能沉淀 在词表里仍认 action�
   }
 })
 
-const recordOut = recordCall('exp_record', {
+const recordOut = recordCall('engram_record', {
   intent: '给插件补回归测试并写断言',
   action: 'npm test 全量回归 → 写断言覆盖',
   outcome: 'success',
@@ -437,12 +437,12 @@ const recordOut = recordCall('exp_record', {
   force: true,
 })
 
-check('6) exp_record 回执 tags 不含任何 action 面词（泛词与非泛词都剥）', () => {
+check('6) engram_record 回执 tags 不含任何 action 面词（泛词与非泛词都剥）', () => {
   assert.deepEqual(recordOut.tags, ['问答', '假绿'], `实际回执 tags=${JSON.stringify(recordOut.tags)}`)
   for (const tag of recordOut.tags) assert.notEqual(facetOf(tag), 'action', `回执仍含 action 词「${tag}」`)
 })
 
-check('6) exp_record 落库 context 不含 action 面词，只留方向/主题/质量', () => {
+check('6) engram_record 落库 context 不含 action 面词，只留方向/主题/质量', () => {
   const row = readStore(recordDir).experiences.find((item) => item.id === recordOut.id)
   assert.ok(row !== undefined, '记录应落库')
   assert.deepEqual(row.context, ['问答', '假绿'], `实际落库 context=${JSON.stringify(row.context)}`)

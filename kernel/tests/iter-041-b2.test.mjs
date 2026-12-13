@@ -1,10 +1,10 @@
 /**
  * 0.41 · B41-2 黑盒（换角度，不复用 B1）：
- *   1) `/objects` 形状 + `exp_object list/show/query` 跨工具/HTTP 的一致性（同一对象两侧都能找到）；
+ *   1) `/objects` 形状 + `engram_object list/show/query` 跨工具/HTTP 的一致性（同一对象两侧都能找到）；
  *   2) 对象页 UI 真渲染：input 受控绑定 query/setQuery、按对象名/分支 hints 过滤、空态写入引导，
  *      构建产物 client.js 与源码同步（函数体逐字一致 + 行为一致）；
- *   3) 写规则：exp_object 描述含「什么时候写 + 粒度三件套」，提示段「写」句含 exp_object；
- *   4) 对象不进 exp_recall：建对象前后同一 intent 的候选集合不变，回执不出现对象名/note/id；
+ *   3) 写规则：engram_object 描述含「什么时候写 + 粒度三件套」，提示段「写」句含 engram_object；
+ *   4) 对象不进 engram_recall：建对象前后同一 intent 的候选集合不变，回执不出现对象名/note/id；
  *   5) `list query` 边界：空串/纯空白=全量，无关词返回空且不抛错、不硬凑（score<=0 不出）。
  *
  * 约束：只读被测代码；只写 kernel/tests/iter-041-b2.test.mjs；夹具全部 mkdtemp，
@@ -82,18 +82,18 @@ check('S0 夹具隔离：数据目录在系统临时区，不是真实库 .exp',
 })
 
 check('S1 前置：登记方向，建主对象（步里带族/方向/note）', () => {
-  const anchor = call('exp_record', {
+  const anchor = call('engram_record', {
     intent: '给对象链步骤登记方向',
-    action: '先记录方向锚点，再用 exp_type label 登记方向',
+    action: '先记录方向锚点，再用 engram_type label 登记方向',
     outcome: 'success',
     typeName: '验收',
     family: FAMILY,
     context: ['对象方向'],
   })
   assert.equal(anchor.skipped, undefined, `方向锚点经验被拒记：${JSON.stringify(anchor)}`)
-  const labelled = call('exp_type', { action: 'label', id: anchor.id, labels: [MAIN_DIRECTION], facet: 'direction', family: FAMILY })
+  const labelled = call('engram_type', { action: 'label', id: anchor.id, labels: [MAIN_DIRECTION], facet: 'direction', family: FAMILY })
   assert.ok(Array.isArray(labelled.labels) && labelled.labels.includes(MAIN_DIRECTION), `方向登记失败：${JSON.stringify(labelled)}`)
-  const main = call('exp_object', {
+  const main = call('engram_object', {
     action: 'create',
     object: OBJ_MAIN,
     chain: [{ family: FAMILY, direction: MAIN_DIRECTION, note: MAIN_NOTE }],
@@ -106,7 +106,7 @@ check('S1 前置：登记方向，建主对象（步里带族/方向/note）', (
 })
 
 check('S2 前置：建分支对象，3 条链各挂同一 when 的分支 → 产生常用分支 hints', () => {
-  const created = call('exp_object', {
+  const created = call('engram_object', {
     action: 'create',
     object: OBJ_BRANCH,
     chain: [{ family: FAMILY, outcome: 'failed' }],
@@ -115,10 +115,10 @@ check('S2 前置：建分支对象，3 条链各挂同一 when 的分支 → 产
   BRANCH_ID = created.id
   for (let index = 1; index <= 3; index += 1) {
     if (index > 1) {
-      const appended = call('exp_object', { action: 'append', object: OBJ_BRANCH, chain: [{ family: FAMILY, outcome: 'failed' }] })
+      const appended = call('engram_object', { action: 'append', object: OBJ_BRANCH, chain: [{ family: FAMILY, outcome: 'failed' }] })
       assert.equal(appended.chains, index, `追加第 ${index} 条链失败：${JSON.stringify(appended)}`)
     }
-    const branched = call('exp_object', {
+    const branched = call('engram_object', {
       action: 'branch',
       object: OBJ_BRANCH,
       chainIndex: index,
@@ -128,7 +128,7 @@ check('S2 前置：建分支对象，3 条链各挂同一 when 的分支 → 产
     })
     assert.equal(branched.branches, 1, `第 ${index} 条链挂分支失败：${JSON.stringify(branched)}`)
   }
-  const list = call('exp_object', { action: 'list' })
+  const list = call('engram_object', { action: 'list' })
   const item = list.objects.find((entry) => entry.object === OBJ_BRANCH)
   assert.ok(item, `对象清单里没有「${OBJ_BRANCH}」`)
   assert.ok(Array.isArray(item.hints) && item.hints.length >= 1, `应产生 hints：${JSON.stringify(item)}`)
@@ -138,7 +138,7 @@ check('S2 前置：建分支对象，3 条链各挂同一 when 的分支 → 产
 })
 
 check('S3 前置：建第三个无关对象（用于前端过滤/全量对照）', () => {
-  const out = call('exp_object', {
+  const out = call('engram_object', {
     action: 'create',
     object: OBJ_OTHER,
     chain: [{ family: '改文档', note: '对照对象，仅用于过滤和全量计数' }],
@@ -178,7 +178,7 @@ check('A1 GET /objects 200：available/total/objects 且与工具全量清单同
   assert.equal(data.available, true, `live 临时库 available 应为 true：${JSON.stringify(data.available)}`)
   assert.equal(typeof data.total, 'number', `total 应是数字：${JSON.stringify(data.total)}`)
   assert.ok(Array.isArray(data.objects), `objects 应是数组`)
-  const toolList = call('exp_object', { action: 'list' })
+  const toolList = call('engram_object', { action: 'list' })
   assert.equal(data.total, toolList.count, `HTTP total 应等于工具全量数：${data.total} vs ${toolList.count}`)
   assert.equal(data.objects.length, data.total, `objects 数量应与 total 一致`)
   const httpIds = new Set(data.objects.map((item) => item.id))
@@ -206,7 +206,7 @@ check('A2 /objects 每条形状可读：id/object/at/chains，步的族/方向/n
 
 check('A3 同一对象两侧一致：show 的链与 /objects 的链逐字相同（含方向/note）', () => {
   assert.equal(HTTP.error, null, '前置：HTTP 失败')
-  const shown = call('exp_object', { action: 'show', object: OBJ_MAIN })
+  const shown = call('engram_object', { action: 'show', object: OBJ_MAIN })
   const viaHttp = HTTP.payload.data.objects.find((item) => item.id === MAIN_ID)
   assert.ok(viaHttp, `HTTP 里找不到 id=${MAIN_ID} 的主对象`)
   assert.equal(viaHttp.object, shown.object, `对象名不一致：${viaHttp.object} vs ${shown.object}`)
@@ -219,7 +219,7 @@ check('A3 同一对象两侧一致：show 的链与 /objects 的链逐字相同�
 
 check('A4 同一对象两侧都能“搜到”：工具 list query 命中 id 与 /objects 同一条', () => {
   assert.equal(HTTP.error, null, '前置：HTTP 失败')
-  const out = call('exp_object', { action: 'list', query: '绛霄' })
+  const out = call('engram_object', { action: 'list', query: '绛霄' })
   assert.equal(out.count, 1, `「绛霄」应只命中主对象：${JSON.stringify(out.objects.map((item) => item.object))}`)
   assert.equal(out.objects[0].object, OBJ_MAIN, `命中对象不符：${JSON.stringify(out.objects[0])}`)
   assert.equal(out.objects[0].id, MAIN_ID, `工具侧 id 与创建回执不一致`)
@@ -240,14 +240,14 @@ check('A6 /objects 的 hints.steps 按文档给族 id，与工具面解析出的
   assert.ok(Array.isArray(viaHttp.hints) && viaHttp.hints.length >= 1, `/objects 应带 hints：${JSON.stringify(viaHttp)}`)
   // ui/API.md：hints[].steps 是族 id 列表（供前端按注册表解析）；工具面直接给当前族名。
   assert.ok(viaHttp.hints[0].steps.every((id) => typeof id === 'string' && id !== ''), `hints.steps 应是族 id 字符串：${JSON.stringify(viaHttp.hints[0].steps)}`)
-  const shown = call('exp_object', { action: 'show', object: OBJ_BRANCH })
+  const shown = call('engram_object', { action: 'show', object: OBJ_BRANCH })
   assert.equal(viaHttp.hints[0].steps.length, shown.hints[0].steps.length, `两侧 hint 步数应一致：${JSON.stringify(viaHttp.hints[0].steps)} vs ${JSON.stringify(shown.hints[0].steps)}`)
   assert.deepEqual(shown.hints[0].steps, ['改代码'], `工具面应把族 id 解析成当前族名：${JSON.stringify(shown.hints[0].steps)}`)
 })
 
 check('A7 /objects 与工具 show 的 hints 形状一致（hint 的 reason/count/window 可读）', () => {
   assert.equal(HTTP.error, null, '前置：HTTP 失败')
-  const shown = call('exp_object', { action: 'show', object: OBJ_BRANCH })
+  const shown = call('engram_object', { action: 'show', object: OBJ_BRANCH })
   const viaHttp = HTTP.payload.data.objects.find((item) => item.id === BRANCH_ID)
   assert.ok(shown.hints.length >= 1, `show 应带 hints：${JSON.stringify(shown.hints)}`)
   assert.equal(viaHttp.hints[0].reason, shown.hints[0].reason, `hints.reason 不一致：${JSON.stringify(viaHttp.hints[0])}`)
@@ -421,9 +421,9 @@ check('B3 前端按分支 hints 过滤：query=霰雪 命中 when，而对象名
   assert.ok(view.text.includes('1 个'), `列表计数应显示「1 个」`)
 })
 
-check('B4 无对象空态：写入引导写清 exp_object 与粒度三句', () => {
+check('B4 无对象空态：写入引导写清 engram_object 与粒度三句', () => {
   const view = renderObjects(SOURCE_FN, { available: true, total: 0, objects: [] }, '')
-  for (const word of ['还没有对象链', 'exp_object', '对象名=任务', '一条链=一次做法', '一步=族+方向']) {
+  for (const word of ['还没有对象链', 'engram_object', '对象名=任务', '一条链=一次做法', '一步=族+方向']) {
     assert.ok(view.text.includes(word), `空态引导应含「${word}」：${view.text}`)
   }
 })
@@ -441,48 +441,48 @@ check('B6 构建产物行为同步：产物里的 Objects 也能渲染输入、�
   assert.ok(filtered.text.includes(OBJ_BRANCH), `构建产物分支过滤失效：${filtered.text.slice(0, 400)}`)
   assert.ok(filtered.text.includes('1 个'), '构建产物过滤计数不正确')
   const empty = renderObjects(BUILD_FN, { available: true, total: 0, objects: [] }, '')
-  for (const word of ['还没有对象链', 'exp_object', '对象名=任务', '一条链=一次做法', '一步=族+方向']) {
+  for (const word of ['还没有对象链', 'engram_object', '对象名=任务', '一条链=一次做法', '一步=族+方向']) {
     assert.ok(empty.text.includes(word), `构建产物空态引导缺「${word}」：${empty.text}`)
   }
 })
 
 // ---------- C. 写规则：工具描述 + 提示段 ----------
-check('C1 exp_object 描述写清「什么时候写」与粒度：对象名=任务/链=一次做法/步=族+方向', () => {
-  const tool = TOOLS.find((item) => item.name === 'exp_object')
-  assert.ok(tool, '缺 exp_object 工具')
+check('C1 engram_object 描述写清「什么时候写」与粒度：对象名=任务/链=一次做法/步=族+方向', () => {
+  const tool = TOOLS.find((item) => item.name === 'engram_object')
+  assert.ok(tool, '缺 engram_object 工具')
   const description = String(tool.description || '')
   for (const word of ['什么时候写', '对象名=任务', '一条链=一次做法', '一步=族+方向']) {
-    assert.ok(description.includes(word), `exp_object 描述缺「${word}」：${description}`)
+    assert.ok(description.includes(word), `engram_object 描述缺「${word}」：${description}`)
   }
-  assert.match(description, /只记任务流水[^。]*exp_record/u, `描述应说明任务流水与可复用经验的分工：${description}`)
+  assert.match(description, /只记任务流水[^。]*engram_record/u, `描述应说明任务流水与可复用经验的分工：${description}`)
 })
 
-check('C2 提示段「写」句含 exp_object，并保留「多步任务」引导', () => {
+check('C2 提示段「写」句含 engram_object，并保留「多步任务」引导', () => {
   const hintDir = path.join(BASE, 'hint')
   const hint = renderHint({ dataDir: hintDir, hintSkills: false, hintMode: 'slim' })
-  assert.ok(hint.includes('exp_object'), `提示段应含 exp_object：${JSON.stringify(hint)}`)
+  assert.ok(hint.includes('engram_object'), `提示段应含 engram_object：${JSON.stringify(hint)}`)
   const writeLine = hint.split('\n').find((line) => line.includes('写：'))
   assert.ok(writeLine !== undefined, `提示段应有「写：」句：${JSON.stringify(hint)}`)
-  assert.ok(writeLine.includes('exp_object'), `「写」句缺 exp_object：${writeLine}`)
-  assert.match(writeLine, /多步任务|任务流水/u, `「写」句没说清什么时候用 exp_object：${writeLine}`)
+  assert.ok(writeLine.includes('engram_object'), `「写」句缺 engram_object：${writeLine}`)
+  assert.match(writeLine, /多步任务|任务流水/u, `「写」句没说清什么时候用 engram_object：${writeLine}`)
 })
 
-check('C3 提示段瘦身档仍受长度预算约束（≤160 字），不会因 exp_object 超长', () => {
+check('C3 提示段瘦身档仍受长度预算约束（≤160 字），不会因 engram_object 超长', () => {
   const hintDir = path.join(BASE, 'hint')
   const hint = renderHint({ dataDir: hintDir, hintSkills: false }, 160)
   assert.ok([...hint].length <= 160, `提示段应 ≤160 字，实际 ${[...hint].length}：${JSON.stringify(hint)}`)
-  assert.ok(hint.includes('exp_object'), `提示段缺 exp_object：${JSON.stringify(hint)}`)
+  assert.ok(hint.includes('engram_object'), `提示段缺 engram_object：${JSON.stringify(hint)}`)
 })
 
-check('C4 exp_record 描述与 exp_object 分工一致：可复用经验 vs 具体任务流水', () => {
-  const tool = TOOLS.find((item) => item.name === 'exp_record')
-  assert.ok(tool, '缺 exp_record 工具')
+check('C4 engram_record 描述与 engram_object 分工一致：可复用经验 vs 具体任务流水', () => {
+  const tool = TOOLS.find((item) => item.name === 'engram_record')
+  assert.ok(tool, '缺 engram_record 工具')
   const description = String(tool.description || '')
-  assert.ok(description.includes('可复用的工作经验'), `exp_record 描述应说「可复用的工作经验」：${description}`)
-  assert.match(description, /任务流水[^。]*exp_object/u, `exp_record 描述应把任务流水指向 exp_object：${description}`)
+  assert.ok(description.includes('可复用的工作经验'), `engram_record 描述应说「可复用的工作经验」：${description}`)
+  assert.match(description, /任务流水[^。]*engram_object/u, `engram_record 描述应把任务流水指向 engram_object：${description}`)
 })
 
-// ---------- D. 对象不进 exp_recall（差分：建对象前后候选集合不变） ----------
+// ---------- D. 对象不进 engram_recall（差分：建对象前后候选集合不变） ----------
 const CONTROL_INTENT = '写断言时先看宿主契约'
 const RECALL_QUERY = `${CONTROL_INTENT} ${OBJ_MARK}`
 let RECALL_BEFORE = null
@@ -497,7 +497,7 @@ function evidenceIds(payload) {
 }
 
 check('D1 前置：记对照经验，建对象前先跑一次召回（拿到非空候选基线）', () => {
-  const recorded = call('exp_record', {
+  const recorded = call('engram_record', {
     intent: CONTROL_INTENT,
     action: '读宿主契约再写断言并跑绿',
     outcome: 'success',
@@ -506,7 +506,7 @@ check('D1 前置：记对照经验，建对象前先跑一次召回（拿到非�
     note: '先跑探针',
   })
   assert.equal(recorded.skipped, undefined, `对照经验被拒记：${JSON.stringify(recorded)}`)
-  const before = call('exp_recall', { intent: RECALL_QUERY, detail: true, all: true, limit: 8 })
+  const before = call('engram_recall', { intent: RECALL_QUERY, detail: true, all: true, limit: 8 })
   assert.ok(Array.isArray(before.candidates), `candidates 应是数组：${JSON.stringify(before)}`)
   assert.ok(before.candidates.length >= 1, `基线召回不应为空（否则差分无意义）：${JSON.stringify(before.candidates)}`)
   RECALL_BEFORE = before
@@ -514,17 +514,17 @@ check('D1 前置：记对照经验，建对象前先跑一次召回（拿到非�
 
 check('D2 建同名对象后再召回：候选集合完全不变，候选里没有对象名/note/id', () => {
   assert.ok(RECALL_BEFORE, '前置：基线召回失败')
-  const created = call('exp_object', {
+  const created = call('engram_object', {
     action: 'create',
     object: OBJ_MARK,
     chain: [{ family: '写断言', note: '青蚨步骤不召回' }],
   })
   assert.equal(typeof created.id, 'string', `标记对象创建失败：${JSON.stringify(created)}`)
   RECALL_MARK_ID = created.id
-  const after = call('exp_recall', { intent: RECALL_QUERY, detail: true, all: true, limit: 8 })
+  const after = call('engram_recall', { intent: RECALL_QUERY, detail: true, all: true, limit: 8 })
   assert.deepEqual(evidenceIds(after), evidenceIds(RECALL_BEFORE), `建对象不应改变召回候选集合：${JSON.stringify(evidenceIds(after))} vs ${JSON.stringify(evidenceIds(RECALL_BEFORE))}`)
-  assert.equal('objects' in after, false, `exp_recall 回执不应带 objects：${JSON.stringify(Object.keys(after))}`)
-  assert.equal('chains' in after, false, `exp_recall 回执不应带 chains：${JSON.stringify(Object.keys(after))}`)
+  assert.equal('objects' in after, false, `engram_recall 回执不应带 objects：${JSON.stringify(Object.keys(after))}`)
+  assert.equal('chains' in after, false, `engram_recall 回执不应带 chains：${JSON.stringify(Object.keys(after))}`)
   const recallText = JSON.stringify({ candidates: after.candidates, routes: after.routes, recent: after.recent, note: after.note, warning: after.warning })
   for (const leaked of [OBJ_MARK, '青蚨步骤不召回', RECALL_MARK_ID]) {
     assert.equal(recallText.includes(leaked), false, `召回结果漏出对象内容「${leaked}」：${recallText}`)
@@ -538,7 +538,7 @@ check('D2 建同名对象后再召回：候选集合完全不变，候选里没�
 
 check('D3 用对象 id 当 intent 召回：不抛错、不把对象当经验返回', () => {
   assert.notEqual(RECALL_MARK_ID, '', '前置：标记对象没建')
-  const out = call('exp_recall', { intent: RECALL_MARK_ID, detail: true })
+  const out = call('engram_recall', { intent: RECALL_MARK_ID, detail: true })
   assert.ok(out !== null && typeof out === 'object', `召回应回对象：${JSON.stringify(out)}`)
   assert.equal('objects' in out, false, `回执不应带 objects：${JSON.stringify(Object.keys(out))}`)
   assert.equal(JSON.stringify(out.candidates || []).includes(RECALL_MARK_ID), false, '对象 id 不应出现在候选里')
@@ -546,7 +546,7 @@ check('D3 用对象 id 当 intent 召回：不抛错、不把对象当经验返�
 })
 
 check('D4 按对象步的族名召回：只回经验行，不回同族对象', () => {
-  const out = call('exp_recall', { family: '写断言', detail: true, limit: 8 })
+  const out = call('engram_recall', { family: '写断言', detail: true, limit: 8 })
   assert.ok(Array.isArray(out.candidates), `candidates 应是数组：${JSON.stringify(out)}`)
   assert.equal(JSON.stringify(out.candidates).includes(OBJ_MARK), false, `按族召回漏出了对象「${OBJ_MARK}」`)
   for (const candidate of out.candidates) {
@@ -557,10 +557,10 @@ check('D4 按对象步的族名召回：只回经验行，不回同族对象', (
 
 // ---------- E. list query 边界：空/空白、无关词、超长、trim、score 过滤 ----------
 check('E1 query 空串/纯空白（空格/制表/换行/NBSP）= 全量，不抛错', () => {
-  const all = call('exp_object', { action: 'list' })
+  const all = call('engram_object', { action: 'list' })
   const expectedIds = new Set(all.objects.map((item) => item.id))
   for (const query of ['', '   ', '\n\t ', ' \u00a0 ']) {
-    const out = call('exp_object', { action: 'list', query })
+    const out = call('engram_object', { action: 'list', query })
     assert.equal(out.count, all.count, `query=${JSON.stringify(query)} 应全量 ${all.count}，实际 ${out.count}`)
     assert.equal(out.objects.length, all.count, `query=${JSON.stringify(query)} 的 objects 应全量`)
     assert.deepEqual(new Set(out.objects.map((item) => item.id)), expectedIds, `query=${JSON.stringify(query)} 返回的 id 集合应与全量一致`)
@@ -568,8 +568,8 @@ check('E1 query 空串/纯空白（空格/制表/换行/NBSP）= 全量，不抛
 })
 
 check('E2 完全无关词：返回空、不抛错、total 仍是全量对象数', () => {
-  const all = call('exp_object', { action: 'list' })
-  const out = call('exp_object', { action: 'list', query: '龘靐齉爩' })
+  const all = call('engram_object', { action: 'list' })
+  const out = call('engram_object', { action: 'list', query: '龘靐齉爩' })
   assert.equal(out.count, 0, `无关词应 0 命中，实际：${JSON.stringify(out.objects.map((item) => item.object))}`)
   assert.deepEqual(out.objects, [], '无关词不应硬凑结果')
   assert.equal(out.total, all.count, `total 应是全量 ${all.count}，实际 ${out.total}`)
@@ -577,9 +577,9 @@ check('E2 完全无关词：返回空、不抛错、total 仍是全量对象数'
 })
 
 check('E3 超长无关 query（5000 字）不崩：回执截到 200 码点、0 命中', () => {
-  const all = call('exp_object', { action: 'list' })
+  const all = call('engram_object', { action: 'list' })
   const longQuery = '龘'.repeat(5000)
-  const out = call('exp_object', { action: 'list', query: longQuery })
+  const out = call('engram_object', { action: 'list', query: longQuery })
   assert.equal(out.count, 0, `超长无关 query 应 0 命中：${JSON.stringify(out.objects.map((item) => item.object))}`)
   assert.equal(out.total, all.count, `total 应是全量 ${all.count}，实际 ${out.total}`)
   assert.ok([...out.query].length <= 200, `回执 query 应截到 200 码点，实际 ${[...out.query].length}`)
@@ -587,14 +587,14 @@ check('E3 超长无关 query（5000 字）不崩：回执截到 200 码点、0 �
 })
 
 check('E4 query 首尾空白先 trim：回执 query 去空白且主对象排第一', () => {
-  const out = call('exp_object', { action: 'list', query: '  绛霄  ' })
+  const out = call('engram_object', { action: 'list', query: '  绛霄  ' })
   assert.equal(out.query, '绛霄', `回执 query 应去空白：${JSON.stringify(out.query)}`)
   assert.ok(out.objects.length >= 1, `裁剪后仍应命中：${JSON.stringify(out)}`)
   assert.equal(out.objects[0].object, OBJ_MAIN, `主对象应排第一：${JSON.stringify(out.objects.map((item) => item.object))}`)
 })
 
 check('E5 只回 score>0 的命中：不硬凑、不重复、按分数降序', () => {
-  const out = call('exp_object', { action: 'list', query: '跑测试' })
+  const out = call('engram_object', { action: 'list', query: '跑测试' })
   assert.ok(out.objects.length >= 1, `「跑测试」应至少命中 1 个：${JSON.stringify(out)}`)
   const ids = new Set()
   for (const item of out.objects) {

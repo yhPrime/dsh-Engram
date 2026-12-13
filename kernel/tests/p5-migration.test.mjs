@@ -31,7 +31,7 @@ function recordToolFor(dataDir) {
     usageLog: false,
     gamStore: false,
   })
-  return tools.find((tool) => tool.name === 'exp_record')
+  return tools.find((tool) => tool.name === 'engram_record')
 }
 
 const SEED_ROWS = [

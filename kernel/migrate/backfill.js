@@ -29,7 +29,7 @@ function iso(now) {
 function statementsOf(experience) {
   const intent = clip(experience && experience.intent, 1200)
   const action = clip(experience && experience.action, 2000)
-  if (intent === '' && action === '') return 'exp_record: ' + clip(experience && experience.id, 120)
+  if (intent === '' && action === '') return 'engram_record: ' + clip(experience && experience.id, 120)
   if (intent === '') return action
   if (action === '') return intent
   return clip(intent + ' — ' + action, STATEMENT_LIMIT)

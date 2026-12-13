@@ -1,4 +1,4 @@
-/** 0.26.0：写入即登记——exp_record 带进来的未知标签自动进词表（否则查询侧抽不到，标签等于白写）。 */
+/** 0.26.0：写入即登记——engram_record 带进来的未知标签自动进词表（否则查询侧抽不到，标签等于白写）。 */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -21,7 +21,7 @@ function toolsOf(dataDir) {
 }
 
 function recordOf(tools) {
-  return tools.find((tool) => tool.name === 'exp_record')
+  return tools.find((tool) => tool.name === 'engram_record')
 }
 
 function overridesOf(dataDir) {

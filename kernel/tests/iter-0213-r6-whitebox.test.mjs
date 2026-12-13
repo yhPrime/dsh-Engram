@@ -84,7 +84,7 @@ async function runCase(name, body) {
 const newDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'exp-0213-r6-wb-'))
 /** autoBind:false：不读真实会话目录，sessionId 留空，结果可重复。 */
 const toolsOf = (dir, config = {}) => buildTools(defineTool, { dataDir: dir, autoBind: false, ...config })
-const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'exp_record')
+const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'engram_record')
 const rowsOf = (dir) => readStore(dir).experiences
 const typesOf = (dir) => readStore(dir).types
 const copyDir = (source) => {
@@ -603,8 +603,8 @@ await runCase('⑦ 提示段与默认值：瘦身档 ≤160 且含主分类引�
   const hintEmpty = renderHintSlim({ dataDir: emptyDir, hintMode: 'slim', hintSkills: false }, 1400)
   t.ok(hintEmpty.length <= 160, `⑦ 空库瘦身档应 ≤160 字符（实际 ${hintEmpty.length}）：${hintEmpty}`)
   t.ok(hintEmpty.includes('主分类'), '⑦ 空库提示段应含「主分类」引导')
-  t.ok(hintEmpty.includes('exp_record'), '⑦ 主分类引导应挂在 exp_record 上')
-  t.ok(hintEmpty.includes('exp_recall'), '⑦ 提示段应仍含 exp_recall 用法')
+  t.ok(hintEmpty.includes('engram_record'), '⑦ 主分类引导应挂在 engram_record 上')
+  t.ok(hintEmpty.includes('engram_recall'), '⑦ 提示段应仍含 engram_recall 用法')
 
   const bigDir = newDir()
   const bigStore = readStore(bigDir)

@@ -61,8 +61,8 @@ await check('live 有对象：链/失败步/分支/族名逐字段可读，GET �
     ensureDefaultTypes(dir)
     const tools = buildTools((definition) => definition, { dataDir: dir })
     const call = (name, args) => tools.find((tool) => tool.name === name).execute(args)
-    call('exp_object', { action: 'create', object: '改标签系统', note: '第一段', chain: [{ family: '写内核模块' }, { family: '跑 npm 测试', outcome: 'failed' }] })
-    call('exp_object', { action: 'branch', object: '改标签系统', chainIndex: 1, stepPath: [2], when: 'Node 版本不对', steps: [{ family: '安装依赖' }, { family: '跑 npm 测试' }] })
+    call('engram_object', { action: 'create', object: '改标签系统', note: '第一段', chain: [{ family: '写内核模块' }, { family: '跑 npm 测试', outcome: 'failed' }] })
+    call('engram_object', { action: 'branch', object: '改标签系统', chainIndex: 1, stepPath: [2], when: 'Node 版本不对', steps: [{ family: '安装依赖' }, { family: '跑 npm 测试' }] })
     const file = path.join(dir, 'objects.jsonl')
     const before = fs.readFileSync(file, 'utf8')
     const { status, payload } = await get(createLiveSource({ dataDir: dir }), '/objects')
@@ -89,9 +89,9 @@ await check('live 常用分支：hints 给出概率与族 id（契约里已注�
     const tools = buildTools((definition) => definition, { dataDir: dir })
     const call = (name, args) => tools.find((tool) => tool.name === name).execute(args)
     for (let round = 0; round < 3; round += 1) {
-      if (round === 0) call('exp_object', { action: 'create', object: '每次都装依赖', chain: [{ family: '跑 npm 测试', outcome: 'failed' }] })
-      else call('exp_object', { action: 'append', object: '每次都装依赖', chain: [{ family: '跑 npm 测试', outcome: 'failed' }] })
-      call('exp_object', { action: 'branch', object: '每次都装依赖', chainIndex: round + 1, stepPath: [1], when: '依赖没装', steps: [{ family: '安装依赖' }] })
+      if (round === 0) call('engram_object', { action: 'create', object: '每次都装依赖', chain: [{ family: '跑 npm 测试', outcome: 'failed' }] })
+      else call('engram_object', { action: 'append', object: '每次都装依赖', chain: [{ family: '跑 npm 测试', outcome: 'failed' }] })
+      call('engram_object', { action: 'branch', object: '每次都装依赖', chainIndex: round + 1, stepPath: [1], when: '依赖没装', steps: [{ family: '安装依赖' }] })
     }
     const { payload } = await get(createLiveSource({ dataDir: dir }), '/objects')
     const hints = payload.data.objects[0].hints

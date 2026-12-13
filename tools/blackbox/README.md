@@ -43,10 +43,10 @@ node tools/blackbox/blackbox-0206.mjs --keep
 |---|---|---|
 | A 安装包/工具面 | A1 | tgz 版本 0.20.6，含 plugin/client/kernel/ui/migrate 工具 |
 | | A2 | 包入口 `{ name:'dsh-engram', inject:['tools','systemPrompt'], apply }` |
-| | A3 | `apply`（async）注册 7 个工具，含 `exp_review`，无重复 |
+| | A3 | `apply`（async）注册 7 个工具，含 `engram_review`，无重复 |
 | | A4 | 每个工具参数 schema 能过宿主严格校验：参数名不撞 JSON Schema 关键字（`type`/`description`/…）、`type` 合法、`description` 非空 |
 | | A5 | 没有遗留 0.19 工具名 |
-| | A6 | 7 个工具各做一次最小调用（含 `exp_review action=due`）不抛异常；`exp_skill_attach` 对不存在技能明确报错 |
+| | A6 | 7 个工具各做一次最小调用（含 `engram_review action=due`）不抛异常；`engram_skill_attach` 对不存在技能明确报错 |
 | B 新用户 | B1 | 设置父目录 → 数据根是 `<父目录>/.exp` |
 | | B2 | `/health` live、0.20.6 |
 | | B3 | 首次 `/types` 有 ≥4 个默认分类，且 `.exp` 真的被创建 |

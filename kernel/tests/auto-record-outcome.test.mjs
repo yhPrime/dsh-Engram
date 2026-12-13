@@ -81,8 +81,8 @@ test('store：自动记录的 outcomeSource/obstacles 真落库；手动记录�
   const dataDir = tempDir('engram-b07-')
   try {
     const tools = createTools({ dataDir }, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
-    assert.ok(record, 'exp_record 未注册')
+    const record = tools.find((tool) => tool.name === 'engram_record')
+    assert.ok(record, 'engram_record 未注册')
     await record.execute({
       intent: '给插件加自动判成败',
       action: '改 auto-record.js 写 outcome',

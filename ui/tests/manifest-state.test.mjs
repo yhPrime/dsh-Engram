@@ -247,7 +247,7 @@ await check('迁移不改诊断：单文件 vs 分片布局的 /state totals/sta
     experiences: [
       { id: 'ex_m1', ts: now, lastSeenAt: now, hits: 2, intent: '给研学课 PPT 插一页', action: '克隆相邻页再改字 pptx', outcome: 'success', G: 0.8, GOutcome: 0.8, GSource: 'outcome', typeId: 'ty_ppt', typeName: 'PPT / 课件' },
       { id: 'ex_m2', ts: now, lastSeenAt: now, hits: 1, intent: '给研学课 PPT 加过渡页', action: '新建一页大标题 pptx', outcome: 'failed', G: -0.8, GOutcome: -0.8, GSource: 'outcome', typeId: 'ty_ppt', typeName: 'PPT / 课件' },
-      { id: 'ex_m3', ts: now, lastSeenAt: now, hits: 1, intent: '给插件补一个工具', action: '写 tools.js 的 exp_type', outcome: 'success', G: 0.8, GOutcome: 0.8, GSource: 'outcome', typeId: 'ty_code', typeName: '代码 / 插件' },
+      { id: 'ex_m3', ts: now, lastSeenAt: now, hits: 1, intent: '给插件补一个工具', action: '写 tools.js 的 engram_type', outcome: 'success', G: 0.8, GOutcome: 0.8, GSource: 'outcome', typeId: 'ty_code', typeName: '代码 / 插件' },
       { id: 'ex_m4', ts: now, lastSeenAt: now, hits: 1, intent: '整理经验库文档', action: '重写 README 的存储章节', outcome: 'partial', G: 0.3, GOutcome: 0.3, GSource: 'outcome', typeId: 'ty_code', typeName: '代码 / 插件' },
       { id: 'ex_m5', ts: now, lastSeenAt: now, hits: 1, intent: '给研学课 PPT 插一页', action: '旧做法（已被取代）', outcome: 'failed', G: -0.8, GOutcome: -0.8, GSource: 'outcome', typeId: 'ty_ppt', typeName: 'PPT / 课件', superseded_by: 'ex_m1' },
       { id: 'ex_m6', ts: now, lastSeenAt: now, hits: 1, intent: '已删除的任务', action: '删除的做法', outcome: 'success', G: 0.8, GOutcome: 0.8, GSource: 'outcome', typeId: 'ty_code', typeName: '代码 / 插件', deleted_at: now },

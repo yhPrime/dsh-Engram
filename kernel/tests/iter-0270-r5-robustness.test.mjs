@@ -116,11 +116,11 @@ function makeTools(dir) {
 }
 
 function recordTool(dir) {
-  return makeTools(dir).find((tool) => tool.name === 'exp_record')
+  return makeTools(dir).find((tool) => tool.name === 'engram_record')
 }
 
 function typeTool(dir) {
-  return makeTools(dir).find((tool) => tool.name === 'exp_type')
+  return makeTools(dir).find((tool) => tool.name === 'engram_type')
 }
 
 function tryRead(dir) {
@@ -297,7 +297,7 @@ test.skip('8 进程并发读写（4 写含合法改族 + 4 读）→ 读不报�
   const childDir = tempDir('engram-0270-r5-concurrent-child-')
   try {
     // 两个接近 2 MiB 的族 + 一个小族 + 另一个类型：改族会让一个大族少一行、另一个大族多一行，
-    // 这是 exp_record「重记时显式 family 生效」的合法写，也是单族 2 MiB 上限内允许的最大写盘量。
+    // 这是 engram_record「重记时显式 family 生效」的合法写，也是单族 2 MiB 上限内允许的最大写盘量。
     const seed = {
       version: 1,
       types: [
@@ -350,7 +350,7 @@ const dataDir = process.argv[2]
 const w = Number(process.argv[3])
 const moveId = process.argv[4]
 const tools = createTools({ dataDir, sessionsRoot: dataDir + '/sessions' }, (definition) => definition)
-const record = tools.find((tool) => tool.name === 'exp_record')
+const record = tools.find((tool) => tool.name === 'engram_record')
 const added = []
 const errors = []
 for (let n = 0; n < 6; n += 1) {
@@ -1201,7 +1201,7 @@ function seedWithEmptyCategory(prefix) {
 test('空分类（档案柜）被外部清空/整目录删除后：后续普通局部写也必须修复，manifest 丢失不得状态翻转', () => {
   const problems = []
 
-  // A) 目录还在，但 _type.json/_index.json 被外部清空；随后只发生一次普通 exp_record（局部写）。
+  // A) 目录还在，但 _type.json/_index.json 被外部清空；随后只发生一次普通 engram_record（局部写）。
   {
     const { dir, typeId, typeName, typeDir } = seedWithEmptyCategory('engram-0270-r5-empty-clear-')
     try {
@@ -1219,9 +1219,9 @@ test('空分类（档案柜）被外部清空/整目录删除后：后续普通�
       const metaFile = path.join(typeDir, '_type.json')
       if (!fs.existsSync(indexFile) || !fs.existsSync(metaFile)) {
         problems.push(
-          'A：空分类目录被外部清空后，只发生一次普通 exp_record（局部写）时目录仍是空壳：'
+          'A：空分类目录被外部清空后，只发生一次普通 engram_record（局部写）时目录仍是空壳：'
           + `_index.json=${fs.existsSync(indexFile)} _type.json=${fs.existsSync(metaFile)}；`
-          + '“分类=档案柜：声明类型保目录”要求任意写盘后终态一致，不能只靠全量写或 exp_type 修复。',
+          + '“分类=档案柜：声明类型保目录”要求任意写盘后终态一致，不能只靠全量写或 engram_type 修复。',
         )
       } else {
         const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'))
@@ -1244,7 +1244,7 @@ test('空分类（档案柜）被外部清空/整目录删除后：后续普通�
     }
   }
 
-  // B) 整目录被外部删除；随后只发生一次普通 exp_record（局部写），目录必须被重建。
+  // B) 整目录被外部删除；随后只发生一次普通 engram_record（局部写），目录必须被重建。
   {
     const { dir, typeId, typeName, typeDir } = seedWithEmptyCategory('engram-0270-r5-empty-rmdir-')
     try {
@@ -1259,7 +1259,7 @@ test('空分类（档案柜）被外部清空/整目录删除后：后续普通�
       if (receipt.error !== null) problems.push(`B：删目录后普通写入失败：${receipt.error.message}`)
       if (!fs.existsSync(typeDir)) {
         problems.push(
-          'B：空分类目录被外部整目录删除后，只发生一次普通 exp_record（局部写）时目录没有重建：'
+          'B：空分类目录被外部整目录删除后，只发生一次普通 engram_record（局部写）时目录没有重建：'
           + `library/ 下只有 ${JSON.stringify(fs.readdirSync(path.join(dir, 'library')))}；`
           + 'manifest.types 已删掉/已声明不一致，且下一次 manifest 丢失会永久丢失该分类。',
         )

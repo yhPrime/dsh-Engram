@@ -68,7 +68,7 @@ check('buildAutoObject：意图不可记返回 null', () => {
 })
 
 // —— 路由集成（autoRecord 显式开启）——
-check('路由：多步回合走 exp_object，单步走 exp_record', async () => {
+check('路由：多步回合走 engram_object，单步走 engram_record', async () => {
   const root = tempDir('exp-auto-obj-')
   try {
     writeSession(root, 'sess-obj', [

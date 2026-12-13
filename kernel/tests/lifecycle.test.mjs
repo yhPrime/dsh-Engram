@@ -35,8 +35,8 @@ const newAgent = () => {
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return {
     dir,
-    record: (input) => call('exp_record', input),
-    recall: (intent) => call('exp_recall', { intent }),
+    record: (input) => call('engram_record', input),
+    recall: (intent) => call('engram_recall', { intent }),
     all: () => readStore(dir).experiences,
     visible: () => readStore(dir).experiences.filter((item) => !item.deleted_at && !item.superseded_by),
   }

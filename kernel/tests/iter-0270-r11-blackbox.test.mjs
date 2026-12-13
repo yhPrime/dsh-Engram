@@ -13,19 +13,19 @@ import { lifecycleMetaOf } from '../retrieval.js'
 /**
  * 0.27.0 P0 分族存储 · R11 黑盒（公开入口的新组合）
  *
- * 只走公开入口：exp_record / exp_feedback / exp_review / exp_type / exp_recall
+ * 只走公开入口：engram_record / engram_feedback / engram_review / engram_type / engram_recall
  * + 迁移工具 CLI；断言落在磁盘事实（族文件集合、`_index.json`、manifest、字节/mtime）
  * 与工具回执上。
  *
  * 七组组合：
- *  1) exp_record 连续 10 次同 intent 不同 outcome：hits / G / 族文件 / 三方对账；
- *  2) exp_feedback 与 exp_review retire/revive/stale/verify 交替：G 不被时效字段改动、族文件不换；
- *  3) 旧库行（G 与 outcome 基准不一致、尚无信号反馈）首次 exp_feedback：回执与落盘/召回同源；
+ *  1) engram_record 连续 10 次同 intent 不同 outcome：hits / G / 族文件 / 三方对账；
+ *  2) engram_feedback 与 engram_review retire/revive/stale/verify 交替：G 不被时效字段改动、族文件不换；
+ *  3) 旧库行（G 与 outcome 基准不一致、尚无信号反馈）首次 engram_feedback：回执与落盘/召回同源；
  *  4) 反馈衰减折叠后的基准：下一次读不得被 outcome 基准重置（回执与落盘同源）；
- *  5) exp_type assign 跨分类 + 同名族 + created 标记 + 命中/回报字段零改动；
+ *  5) engram_type assign 跨分类 + 同名族 + created 标记 + 命中/回报字段零改动；
  *  6) 迁移工具在「迁移后立即再 dry-run」的字节级零写盘与临时副本清理；
- *  7) 删 manifest 后 exp_type list 的类型名/计数恢复（rename + merge + 空分类）；
- *  8) exp_review retire 后再 exp_record 复活：显式 family / dimensions / artifacts 必须生效。
+ *  7) 删 manifest 后 engram_type list 的类型名/计数恢复（rename + merge + 空分类）；
+ *  8) engram_review retire 后再 engram_record 复活：显式 family / dimensions / artifacts 必须生效。
  *
  * 夹具说明：迁移后先 `writeStore(readStore())` 归一，把旧行缺的 GOutcome/GSource
  * 补齐。否则读路径归一会在后续写时给旧行加字段，让「只是重建 manifest」也改族文件内容——
@@ -345,11 +345,11 @@ function receiptMatchesDisk(dir, receipt, label) {
 
 /* ================================================================ 1) 连续 10 次同 intent 不同 outcome */
 
-test('R11-01) exp_record 连续 10 次同 intent 不同 outcome：hits 累加、正负分条、G 按基准收敛、族文件与四方对账稳定', () => {
+test('R11-01) engram_record 连续 10 次同 intent 不同 outcome：hits 累加、正负分条、G 按基准收敛、族文件与四方对账稳定', () => {
   const dir = familyFixture(seedStore(), 'ten-records')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const base = { intent: 'R11 十次重记验收', action: 'r11 ten records', context: ['DSH插件', '校验'], typeName: '开发', family: '推送' }
     const outcomes = ['success', 'failed', 'accepted', 'partial', 'success', 'corrected', 'failed', 'success', 'aborted', 'success']
     const expectActions = ['added', 'added', 'updated', 'updated', 'updated', 'revived', 'updated', 'updated', 'revived', 'updated']
@@ -412,13 +412,13 @@ test('R11-01) exp_record 连续 10 次同 intent 不同 outcome：hits 累加、
 
 /* ================================================================ 2) feedback 与 review 交替 */
 
-test('R11-02) exp_feedback 与 exp_review retire/revive/stale/verify 交替：时效字段独立、G 与反馈账本不动、族文件不换', () => {
+test('R11-02) engram_feedback 与 engram_review retire/revive/stale/verify 交替：时效字段独立、G 与反馈账本不动、族文件不换', () => {
   const dir = familyFixture(seedStore(), 'feedback-review-alternate')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const review = toolOf(tools, 'exp_review')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const review = toolOf(tools, 'engram_review')
     const made = record.execute({ intent: 'R11 反馈复核交替', action: 'r11 feedback review', context: ['DSH插件', '校验'], typeName: '开发', family: '推送', outcome: 'success' }, AGENT)
     const id = String(made.id)
     assert.equal(made.action, 'added')
@@ -520,14 +520,14 @@ test('R11-02) exp_feedback 与 exp_review retire/revive/stale/verify 交替：�
 
 /* ================================================================ 3) 旧库行首次反馈 */
 
-test('R11-03) 旧库行（G 与 outcome 基准不一致、无反馈日志）首次 exp_feedback：回执 G_after 必须等于落盘与召回证据的 G', () => {
+test('R11-03) 旧库行（G 与 outcome 基准不一致、无反馈日志）首次 engram_feedback：回执 G_after 必须等于落盘与召回证据的 G', () => {
   // 真实 .exp 里有 12 条 `outcome=success / GOutcome=1 / 无 feedback_log` 的行；
   // 迁移不会改 G，所以「首次反馈」是它们进入 0.27 后的必经路径。
   const dir = unnormalizedFamilyFixture(legacySeedStore(), 'legacy-first-feedback')
   try {
     const tools = makeTools(dir)
-    const feedback = toolOf(tools, 'exp_feedback')
-    const recall = toolOf(tools, 'exp_recall')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const recall = toolOf(tools, 'engram_recall')
     const before = rowOf(dir, 'ex_legacy')
     assert.equal(Number(before.G), 1, '前置：旧库行迁移后应保持原 G')
     assert.equal(Number(before.GOutcome), 1, '前置：旧库行的基准应是原 G（不是 outcome 分数）')
@@ -570,11 +570,11 @@ test('R11-03) 旧库行（G 与 outcome 基准不一致、无反馈日志）首�
 
 /* ================================================================ 4) 衰减折叠基准 */
 
-test('R11-04) 反馈衰减折叠出的基准必须活过下一次读：exp_feedback 回执 G_after = 落盘 G，GOutcome 保持折叠后的历史基准', () => {
+test('R11-04) 反馈衰减折叠出的基准必须活过下一次读：engram_feedback 回执 G_after = 落盘 G，GOutcome 保持折叠后的历史基准', () => {
   const dir = unnormalizedFamilyFixture(agedFeedbackSeedStore(), 'aged-feedback-fold')
   try {
     const tools = makeTools(dir)
-    const feedback = toolOf(tools, 'exp_feedback')
+    const feedback = toolOf(tools, 'engram_feedback')
     const before = rowOf(dir, 'ex_aged')
     // 读时 G = replay(0.8, [hurt, helped])，不折叠。
     assert.ok(Math.abs(Number(before.G) - replayFeedback(0.8, [{ result: 'hurt', eta: 0.35 }, { result: 'helped', eta: 0.35 }])) < 1e-9, '前置：读时不应折叠超窗事件')
@@ -597,11 +597,11 @@ test('R11-04) 反馈衰减折叠出的基准必须活过下一次读：exp_feedb
 
 /* ================================================================ 5) assign 跨分类 */
 
-test('R11-05) exp_type assign 跨分类：同名族合并、created 随 0 行、命中/回报字段与未涉及族文件零改动', () => {
+test('R11-05) engram_type assign 跨分类：同名族合并、created 随 0 行、命中/回报字段与未涉及族文件零改动', () => {
   const dir = familyFixture(seedStore(), 'assign-cross-type')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
+    const typeTool = toolOf(tools, 'engram_type')
     assert.deepEqual(typeDirNames(dir).sort(), ['ty_dev', OPS_TYPE_ID, 'ty_office'].sort(), '前置：三个分类目录')
     assert.deepEqual(familyMap(dir), { 'ty_dev/推送': 2, 'ty_dev/校验': 1, 'ty_office/编写': 1 }, '前置：族分布')
     assert.equal(indexOf(dir, OPS_TYPE_ID).created, true, '前置：显式空分类应带 created:true')
@@ -744,12 +744,12 @@ test('R11-06) 迁移工具在「迁移后立即再 dry-run」：字节/mtime 级
 
 /* ================================================================ 7) 删 manifest 后 list 类型名 */
 
-test('R11-07) 删 manifest 后 exp_type list：rename/merge/空分类的类型名与计数恢复、族文件零改写、二次删除幂等', () => {
+test('R11-07) 删 manifest 后 engram_type list：rename/merge/空分类的类型名与计数恢复、族文件零改写、二次删除幂等', () => {
   const dir = familyFixture(seedStore(), 'list-after-manifest')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
     const created = typeTool.execute({ action: 'create', name: '空柜' }, AGENT)
     const emptyTypeId = String(created.typeId)
     const renamed = typeTool.execute({ action: 'rename', name: '开发', newName: '研发' }, AGENT)
@@ -772,7 +772,7 @@ test('R11-07) 删 manifest 后 exp_type list：rename/merge/空分类的类型�
     fs.rmSync(path.join(dir, 'manifest.json'))
     const listAfter = typeTool.execute({ action: 'list' }, AGENT).types.map((type) => ({ id: String(type.id), name: type.name, count: Number(type.count), system: type.system === true }))
     assert.equal(fs.existsSync(path.join(dir, 'manifest.json')), true, '删 manifest 后 list 没有重建 manifest')
-    assert.deepEqual(listAfter, listBefore, '删 manifest 重建后 exp_type list 的 id/名称/计数/系统标记与删除前不一致')
+    assert.deepEqual(listAfter, listBefore, '删 manifest 重建后 engram_type list 的 id/名称/计数/系统标记与删除前不一致')
     const namesAfter = listAfter.map((type) => type.name).sort()
     assert.deepEqual(namesAfter, namesBefore, '类型名没有恢复')
     for (const [typeDir, name] of typeMetaBefore) {
@@ -800,12 +800,12 @@ test('R11-07) 删 manifest 后 exp_type list：rename/merge/空分类的类型�
 
 /* ================================================================ 8) 复活分支的字段应用 */
 
-test('R11-08) exp_review retire 后 exp_record 同做法复活：显式 family / dimensions / artifacts 必须生效（重记语义）', () => {
+test('R11-08) engram_review retire 后 engram_record 同做法复活：显式 family / dimensions / artifacts 必须生效（重记语义）', () => {
   const dir = familyFixture(seedStore(), 'revive-field-apply')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const review = toolOf(tools, 'exp_review')
+    const record = toolOf(tools, 'engram_record')
+    const review = toolOf(tools, 'engram_review')
     const base = { intent: 'R11 复活字段验收', action: 'r11 revive fields', context: ['DSH插件', '校验'], typeName: '开发', outcome: 'success' }
     const made = record.execute({ ...base, family: '推送', dimensions: ['旧维度'], artifacts: ['old.md'] }, AGENT)
     const id = String(made.id)
@@ -816,7 +816,7 @@ test('R11-08) exp_review retire 后 exp_record 同做法复活：显式 family /
     assert.deepEqual(created.artifacts, ['old.md'], '前置：首次记录应保存 artifacts')
     assert.equal(familyBucket(dir, 'ty_dev', '推送').count, 3, '前置：推送族应为 2 条种子 + 1 条')
 
-    // 人工退休，再用同做法重记（exp_record 的复活路径），显式给新的族/维度/产物。
+    // 人工退休，再用同做法重记（engram_record 的复活路径），显式给新的族/维度/产物。
     review.execute({ action: 'retire', id, note: 'R11 先停用' }, AGENT)
     const revived = record.execute({ ...base, family: '归档', dimensions: ['新维度'], artifacts: ['new.md'] }, AGENT)
     assert.equal(revived.action, 'revived', '同一做法同号重记应走复活路径')

@@ -2,7 +2,7 @@
  * 迭代 R3 · 模拟真实使用（2026-11-16）
  *
  * 第 3 轮：只补「既有 iter-simuse.test.mjs 5 条没覆盖」的真实使用角度，仍是手搓会话 +
- * 真实 `agent/pre-step` 钩子 + 真实 `exp_recall` 工具结果，判据照
+ * 真实 `agent/pre-step` 钩子 + 真实 `engram_recall` 工具结果，判据照
  * `docs/计划书/计划书-单会话技能目录-V2-官方恢复机制-2026-11-16.md` §3.2/§3.3/§3.4/§3.5/§5。
  *
  * 五条新角度：
@@ -102,7 +102,7 @@ function makeSkill(world, spec) {
 }
 
 /**
- * 一个数据目录 + 一个真实 pre-step 钩子 + 一个真实 `exp_recall`，可挂多个伪造会话。
+ * 一个数据目录 + 一个真实 pre-step 钩子 + 一个真实 `engram_recall`，可挂多个伪造会话。
  * 会话之间只共享 dataDir（技能库），不共享注册表（注册表按 sessionId 分桶）。
  */
 function newWorld(options = {}) {
@@ -110,7 +110,7 @@ function newWorld(options = {}) {
   resetSkillSessions()
   const config = { catalogMaxSkills: 5, catalogDescriptionChars: 300, ...(options.config || {}) }
   const hook = createSkillCatalogHook({ config: { skillCatalog: true, ...config }, dataDirOf: () => dataDir, audit: () => {} })
-  const recall = buildTools((definition) => definition, { dataDir, ...config }).find((item) => item.name === 'exp_recall')
+  const recall = buildTools((definition) => definition, { dataDir, ...config }).find((item) => item.name === 'engram_recall')
   const stages = new Map()
   return {
     dataDir,
@@ -167,11 +167,11 @@ function newWorld(options = {}) {
           }
           return { decision, out, added: published.length - before }
         },
-        /** 调真实 `exp_recall`；工具结果落在 `session.seq`（= givenAt），随后进可见面。 */
+        /** 调真实 `engram_recall`；工具结果落在 `session.seq`（= givenAt），随后进可见面。 */
         call(args) {
           const out = recall.execute(args, { agent: { id: sessionId, session } })
           stage.lastResultSeq = session.seq
-          append({ type: 'tool/result', data: { tool: 'exp_recall', value: out } })
+          append({ type: 'tool/result', data: { tool: 'engram_recall', value: out } })
           return out
         },
         /** 模拟压缩：被替换的 seq 从可见面移走，日志里仍在。 */
@@ -480,7 +480,7 @@ await check('#4 目录在可见面但 entries 被改坏为 null：下一步自�
   assert.deepEqual(repair.source.bodyHashes, [bodyHashOf(readSkillBySlug(world.dataDir, a.slug).body)], '自愈目录的正文指纹从技能库重算')
   assert.equal(repair.source.entries[0].description, SPECS.A.description, '重发目录的描述必须重新从技能库读')
   assert.ok(repair.content[0].text.includes(`engram:${a.slug}`))
-  assert.ok(repair.content[0].text.includes('exp_recall'), '重发文案要带取正文指引')
+  assert.ok(repair.content[0].text.includes('engram_recall'), '重发文案要带取正文指引')
   assertNoBodyLeak(JSON.stringify(repair), SPECS.A.marker, '自愈重发目录')
   assertNoAbsolutePath(JSON.stringify(repair), world.dataDir, '自愈重发目录')
   assert.ok(stage.session.surface.nodes.includes(stage.published[1].seq), '自愈目录要进可见面')

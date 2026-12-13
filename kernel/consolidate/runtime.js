@@ -4,7 +4,7 @@
  *  - 有封口页时异步巩固一个 job（LLM 可用走 LLM，不可用回规则）；
  *  - 关闭（consolidation !== 'on'）完全不读会话、不建目录，回到 0.55 行为。
  *
- * 只做「摄入 + 巩固」，不碰经验库；图检索仍由 exp_recall 的既有图路径读取。
+ * 只做「摄入 + 巩固」，不碰经验库；图检索仍由 engram_recall 的既有图路径读取。
  */
 import { closeGamStore, getGamStore } from '../event/record-bridge.js'
 import { findSessionFile } from '../chat-save.js'

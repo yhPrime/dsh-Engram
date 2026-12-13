@@ -23,7 +23,7 @@ const workerSource = `
 const [coreHref, dataDir, count] = process.argv.slice(2)
 const { buildTools } = await import(coreHref)
 const tools = buildTools((definition) => definition, { dataDir })
-const append = tools.find((tool) => tool.name === 'exp_object')
+const append = tools.find((tool) => tool.name === 'engram_object')
 for (let index = 0; index < Number(count); index += 1) {
   append.execute({ action: 'append', object: '并发写', chain: [{ family: '跑测试', note: 'worker' }] })
 }
@@ -41,7 +41,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-035-r5-'))
 try {
   ensureDefaultTypes(dir)
   const tools = buildTools((definition) => definition, { dataDir: dir })
-  tools.find((tool) => tool.name === 'exp_object').execute({ action: 'create', object: '并发写', chain: [{ family: '跑测试' }] })
+  tools.find((tool) => tool.name === 'engram_object').execute({ action: 'create', object: '并发写', chain: [{ family: '跑测试' }] })
   const workerPath = path.join(dir, 'worker.mjs')
   fs.writeFileSync(workerPath, workerSource, 'utf8')
   const coreHref = pathToFileURL(path.join(repoRoot, 'kernel', 'core.js')).href

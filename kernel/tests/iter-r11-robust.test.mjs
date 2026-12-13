@@ -8,7 +8,7 @@
  *   而 dataDir 与 `.locks`、`.git` 全部可写**：所有失败都必须是可识别受控错误，既有字节不变、
  *   无半个目录/`scripts`/`.tmp`/锁残留，同库其它技能照写，恢复后立即写成功。
  * - ② 只有 skill.json 没 SKILL.md：R8 顶层孤儿完整、R9 顶层孤儿损坏、R10 套件子路径孤儿。
- *   本轮换到**侧入口**（不经过 createSkill）：解析 id / exp_recall / 反馈 / 附件 / 改元数据 / 忘记技能
+ *   本轮换到**侧入口**（不经过 createSkill）：解析 id / engram_recall / 反馈 / 附件 / 改元数据 / 忘记技能
  *   六条路径都必须「按不存在处理」且受控，账本与附件字节不变；恢复后 createSkill 仍判 updated 并保留计数。
  * - ③ skill.json 坏 JSON：R8 语法非法、R9 合法非对象、R10 带 BOM/原型污染键。本轮打**两种「JSON.parse
  *   读不出」的异构形状（前半合法+尾随垃圾、纯空白）同时存在**、多坏账本健康检查各报一条，并补
@@ -355,7 +355,7 @@ await check('1 只读落在 skills/ 根与单个技能目录（.locks/.git 可�
 /* -------------------------------------------------------------------------- */
 /* 2 ② 只有 skill.json 没有 SKILL.md：六条侧入口都「按不存在处理」且受控            */
 /* -------------------------------------------------------------------------- */
-await check('2 顶层孤儿账本（有计数/附件/待提交、无 SKILL.md）：解析 id/exp_recall/反馈/附件/改元数据/忘记技能六条侧入口全受控且不改字节；恢复后 updated 保留计数与附件', () => {
+await check('2 顶层孤儿账本（有计数/附件/待提交、无 SKILL.md）：解析 id/engram_recall/反馈/附件/改元数据/忘记技能六条侧入口全受控且不改字节；恢复后 updated 保留计数与附件', () => {
   resetSkillSessions()
   const dataDir = newDataDir()
   const orphanDir = path.join(skillsRootOf(dataDir), 'r11-orphan')
@@ -386,10 +386,10 @@ await check('2 顶层孤儿账本（有计数/附件/待提交、无 SKILL.md）
   assert.ok(resolveError instanceof Error, '孤儿账本解析 id 必须抛受控 Error')
   assert.match(String(resolveError.message), /没有这个技能/, '解析 id 的错误必须说明技能不存在')
 
-  // 侧入口 2：工具入口 exp_recall({skill}) 必须明确报 no-such-skill，不静默退回普通召回。
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
-  const toolOut = noThrow('孤儿账本 exp_recall', () => recall.execute({ skill: 'r11-orphan' }, hostExec('r11-orphan-s', { seq: 1, surface: { nodes: [] }, eventAt: () => undefined })))
-  assert.deepEqual(toolOut, { error: 'no-such-skill', tried: 'r11-orphan' }, 'exp_recall 必须明确报 no-such-skill（不得退回普通召回）')
+  // 侧入口 2：工具入口 engram_recall({skill}) 必须明确报 no-such-skill，不静默退回普通召回。
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
+  const toolOut = noThrow('孤儿账本 engram_recall', () => recall.execute({ skill: 'r11-orphan' }, hostExec('r11-orphan-s', { seq: 1, surface: { nodes: [] }, eventAt: () => undefined })))
+  assert.deepEqual(toolOut, { error: 'no-such-skill', tried: 'r11-orphan' }, 'engram_recall 必须明确报 no-such-skill（不得退回普通召回）')
 
   // 侧入口 3：反馈写回 → action=missing，且账本字节不变（不能把默认账本盖上去）。
   const outcome = noThrow('孤儿账本反馈', () => applySkillOutcome(dataDir, 'r11-orphan', 'helped'))
@@ -683,7 +683,7 @@ await check('7 surface.nodes 是数组但夹字符串/NaN/洞/负数/浮点/对�
   const made = createSkill(dataDir, draftSkill({ slug: 'r11-nodes', body: bodyWithAnchors('NODES-BODY') }))
   const body = readSkillBySlug(dataDir, made.slug).body
   const sessionId = 'r11-nodes-s'
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const suspiciousNodes = ['5', Number.NaN, null, undefined, -1, 1.5, 2 ** 53, '7', { seq: 5 }, true, ['5']]
   const numericNodes = [0, 1, 2, 3, 4, 5, '5', Number.NaN, null]
   const session = { seq: 12, surface: { nodes: suspiciousNodes }, eventAt: () => undefined }
@@ -758,7 +758,7 @@ await check('8 givenAt 是 ±Infinity/NaN/字符串/浮点/负数/null/undefined
   const dataDir = newDataDir()
   const made = createSkill(dataDir, draftSkill({ slug: 'r11-given', body: bodyWithAnchors('GIVEN-BODY') }))
   const body = readSkillBySlug(dataDir, made.slug).body
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = { seq: 12, surface: { nodes: [0, 1, 2, 3, 11] }, eventAt: () => undefined }
   const badGivenAt = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NaN, '50', 50.5, -5, null, undefined]
   const observed = []
@@ -814,7 +814,7 @@ await check('8 givenAt 是 ±Infinity/NaN/字符串/浮点/负数/null/undefined
   assert.equal(healed.mode, 'skill-reuse', 'givenAt 落回可见面后必须恢复复用')
   assert.ok(JSON.stringify(healed).length <= 400, `复用回执硬上限 400，实际 ${JSON.stringify(healed).length}`)
   assert.equal(Array.isArray(healed.anchors) && healed.anchors.length, 3, '§10 定稿：复用回执必须带 3 条锚点')
-  assert.match(String(healed.note), /exp_recall\(\{skill:'r11-given', load:true\}\)/, '复用回执必须带 load:true 重取指引')
+  assert.match(String(healed.note), /engram_recall\(\{skill:'r11-given', load:true\}\)/, '复用回执必须带 load:true 重取指引')
   assert.equal(skillSessionOf(healId).skills.get(made.slug).reuses, 1, '恢复复用后 reuses 必须为 1')
 
   const rows = readUsage(dataDir, 50).filter((row) => row.session === sessionHashOf(healId))

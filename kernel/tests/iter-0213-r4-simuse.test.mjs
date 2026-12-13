@@ -10,13 +10,13 @@
  *   ③ 10 轮手动/自动交错（4 自动 + 6 手动，含 2 次纠正）→ 总条数 / 未分类占比 / 两次纠正是否都就地生效（给数字）；
  *   ④ 同一工作区两个窗口（不同 sessionId）先后记同一 intent+action：
  *      本轮换到**继承与改类型**（A 显式类型 → B 不给类型必须继承 A 的类型且不报「未分类」→ C 显式新类型就地改 → D 再不给类型继承新类型）；
- *   ⑤ 删掉某个类型（exp_type delete）后再记同一做法：**不带类型名 → 落未分类、不复活已删类型**；
+ *   ⑤ 删掉某个类型（engram_type delete）后再记同一做法：**不带类型名 → 落未分类、不复活已删类型**；
  *      带同名 → 新建同名类型、旧条不悬挂、就地 updated；
  *   ⑥ 召回被纠正过的条 + 显式 mark：回执类型/正文都对，usage 行 marked/markedCount 正常，retrievals 只加一次、召回本身不改 hits；
  *   ⑦ （新增角度）自动记录被真实簇路由命中 → 用户纠正到别的类型 → 就地改类型，
  *      同做法键索引与分片跟着走，再召回命中新类型（D3 路由与 R1 allowRetype 的交界）。
  *
- * 纪律：行为只经 exp_record / exp_recall / exp_type 的 execute() 观察；除核对落盘 store（经验行 / 类型表）、
+ * 纪律：行为只经 engram_record / engram_recall / engram_type 的 execute() 观察；除核对落盘 store（经验行 / 类型表）、
  * manifest 的同做法键索引、分片记录与 usage.jsonl 外，不 import 内核业务函数。
  * 每个用例独立临时库，互不污染；不 commit/push/install/重启，不改已有测试断言、不删用例。
  *
@@ -66,9 +66,9 @@ function agentOf(config = {}) {
     dir,
     tools,
     call,
-    record: (args, exec) => call('exp_record', args, exec),
-    recall: (args, exec) => call('exp_recall', args, exec),
-    type: (args) => call('exp_type', args),
+    record: (args, exec) => call('engram_record', args, exec),
+    recall: (args, exec) => call('engram_recall', args, exec),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -433,8 +433,8 @@ await check('⑥ 召回被纠正过的条（mark：true）：类型/正文都对
 
   // usage 行：召回回执可解析、hit/ids/chars 正常，marked/markedCount 与 mark 一致。
   const usageRows = readUsage(agent.dir, 1000)
-  const markedRow = usageRows.filter((row) => row.tool === 'exp_recall').at(-1)
-  assert.ok(markedRow !== undefined, '应有一条 exp_recall usage 行')
+  const markedRow = usageRows.filter((row) => row.tool === 'engram_recall').at(-1)
+  assert.ok(markedRow !== undefined, '应有一条 engram_recall usage 行')
   assert.equal(markedRow.hit, true)
   assert.ok(Array.isArray(markedRow.ids) && markedRow.ids.includes(fixed.id), `usage.ids 应含被召回的 id：${JSON.stringify(markedRow.ids)}`)
   assert.equal(typeof markedRow.chars, 'number')
@@ -463,7 +463,7 @@ await check('⑥ 召回被纠正过的条（mark：true）：类型/正文都对
   // 第二次召回不 mark：retrievals 不得再涨，usage 行 marked=false / markedCount=0。
   const recalledAgain = agent.recall({ intent, detail: true, limit: 8 })
   assert.equal(recalledAgain.marked, undefined, '不 mark 的召回回执不该带 marked')
-  const plainRow = readUsage(agent.dir, 1000).filter((row) => row.tool === 'exp_recall').at(-1)
+  const plainRow = readUsage(agent.dir, 1000).filter((row) => row.tool === 'engram_recall').at(-1)
   assert.equal(plainRow.marked, false, '不 mark 的 usage 行 marked 应为 false')
   assert.equal(plainRow.markedCount, 0, `不 mark 的 usage 行 markedCount 应为 0：${plainRow.markedCount}`)
   assert.equal(plainRow.hit, true)

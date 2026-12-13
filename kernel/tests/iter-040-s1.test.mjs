@@ -2,12 +2,12 @@
  * 0.40 标签分级收敛 · 模拟真实使用（S40）
  *
  * 场景：用户按日常「标签维护」流程走一遍，验证收敛（删 action 面 + 父组）不伤使用。
- *   1) 给族加族内场景：`exp_type label` 用 direction + family 登记成功；
+ *   1) 给族加族内场景：`engram_type label` 用 direction + family 登记成功；
  *      想给 action 面登记新词被拒，且提示要「改用 direction」（不能又把 action 列成可选项）。
  *   2) 打开「标签分级」页（/tag-tree）：只显示 方向/主题/质量 三面，
  *      不再看到「动作/任务」面或「交付/沉淀/校验」父组。
- *   3) `exp_record` 记一条带（误传的）action 标签的经验：落库 context 里没有 action 词（族承担动作）。
- *   4) 按方向标签 `exp_family list query` 搜族，仍能命中（收敛不动检索）。
+ *   3) `engram_record` 记一条带（误传的）action 标签的经验：落库 context 里没有 action 词（族承担动作）。
+ *   4) 按方向标签 `engram_family list query` 搜族，仍能命中（收敛不动检索）。
  *   5) 提示段 / 工具描述不再引导用户登记 action 面。
  *
  * 夹具只用 mkdtemp 造的临时目录（.exp），不读写真实库；被测代码只读，不改 kernel/ui/client。
@@ -211,7 +211,7 @@ await check('步骤0 夹具隔离：数据目录在系统临时区，不指向�
 /* -------------------------------------------------------------------------- */
 
 await check('步骤1-a 先在该族记一条经验（族存在，方向才能挂上去）', () => {
-  anchor = call('exp_record', {
+  anchor = call('engram_record', {
     intent: '给插件补宿主契约断言并跑绿',
     action: '先读宿主契约再写断言',
     outcome: 'success',
@@ -222,8 +222,8 @@ await check('步骤1-a 先在该族记一条经验（族存在，方向才能挂
   assert.ok(String(anchor.id || '').startsWith('ex_'), `族锚点没有 id：${JSON.stringify(anchor)}`)
 })
 
-await check('步骤1-b exp_type label：direction + family 登记族内场景成功', () => {
-  const receipt = call('exp_type', {
+await check('步骤1-b engram_type label：direction + family 登记族内场景成功', () => {
+  const receipt = call('engram_type', {
     action: 'label',
     id: anchor.id,
     labels: [DIRECTION],
@@ -246,7 +246,7 @@ await check('步骤1-c 方向落进词表且带族归属（写断言 → 探针�
 
 let actionReject = null
 await check('步骤1-d 给 action 面登记新词被拒（不放行、不留半写）', () => {
-  assert.throws(() => call('exp_type', {
+  assert.throws(() => call('engram_type', {
     action: 'label',
     id: anchor.id,
     labels: ['临时动作词'],
@@ -345,12 +345,12 @@ await check('步骤2-c 「标签分级」页只渲染 方向/主题/质量 三�
 })
 
 /* -------------------------------------------------------------------------- */
-/* 步骤 3：exp_record 带（误传的）action 标签                                   */
+/* 步骤 3：engram_record 带（误传的）action 标签                                   */
 /* -------------------------------------------------------------------------- */
 
 let actionTagged = null
 await check('步骤3-a 误传 action 标签：落库 context 里没有 action 词（族承担动作）', () => {
-  actionTagged = call('exp_record', {
+  actionTagged = call('engram_record', {
     intent: '修内核状态机的空值分支并补回归断言',
     action: '补空值兜底并加断言',
     outcome: 'success',
@@ -381,7 +381,7 @@ await check('步骤3-b 回执只报实际落库的标签，不把 action 词报�
 })
 
 await check('步骤3-c 记录不带动作标签时不再提示「补一个动作标签」', () => {
-  const receipt = call('exp_record', {
+  const receipt = call('engram_record', {
     intent: '整理研学课的课堂活动清单',
     action: '按环节列出活动再补互动任务',
     outcome: 'success',
@@ -399,8 +399,8 @@ await check('步骤3-c 记录不带动作标签时不再提示「补一个动作
 /* -------------------------------------------------------------------------- */
 
 let searchedByDirection = null
-await check('步骤4-a exp_family list query=方向词 仍能命中该族', () => {
-  searchedByDirection = call('exp_family', { action: 'list', query: DIRECTION })
+await check('步骤4-a engram_family list query=方向词 仍能命中该族', () => {
+  searchedByDirection = call('engram_family', { action: 'list', query: DIRECTION })
   assert.ok(Array.isArray(searchedByDirection.families),
     `回执没有 families：${JSON.stringify(searchedByDirection)}`)
   assert.ok(searchedByDirection.families.some((entry) => entry.family === FAMILY),
@@ -414,7 +414,7 @@ await check('步骤4-b 方向搜索回执形状正常：回显 query、带 total
     `total 不对：${JSON.stringify(searchedByDirection.total)}`)
   assert.ok(searchedByDirection.families.length <= 5,
     `搜族返回超过 5 条：${JSON.stringify(searchedByDirection.families)}`)
-  const known = new Set(call('exp_family', { action: 'list' }).families.map((entry) => entry.family))
+  const known = new Set(call('engram_family', { action: 'list' }).families.map((entry) => entry.family))
   for (const entry of searchedByDirection.families) {
     assert.ok(Number(entry.score) > 0, `命中项没有正分：${JSON.stringify(entry)}`)
     assert.ok(known.has(entry.family), `回执里出现库里没有的族「${entry.family}」`)
@@ -438,16 +438,16 @@ await check('步骤5-a 提示段（瘦身 / 完整）不引导登记 action 面'
   }
 })
 
-await check('步骤5-b 工具描述不引导 action 面；exp_type 的 facet 只列三面', () => {
-  const typeTool = toolByName.get('exp_type')
-  assert.ok(typeTool !== undefined, '没有 exp_type 工具')
+await check('步骤5-b 工具描述不引导 action 面；engram_type 的 facet 只列三面', () => {
+  const typeTool = toolByName.get('engram_type')
+  assert.ok(typeTool !== undefined, '没有 engram_type 工具')
   assert.deepEqual(typeTool.parameters.facet.enum, ['direction', 'topic', 'quality'],
-    `exp_type facet 枚举不是三面：${JSON.stringify(typeTool.parameters.facet.enum)}`)
+    `engram_type facet 枚举不是三面：${JSON.stringify(typeTool.parameters.facet.enum)}`)
   assert.deepEqual(TAG_VISIBLE_FACETS, ['direction', 'topic', 'quality'],
     `TAG_VISIBLE_FACETS 不对：${JSON.stringify(TAG_VISIBLE_FACETS)}`)
   assert.match(String(typeTool.parameters.facet.description || ''), /(action 面已收敛|族即动作)/u,
-    `exp_type facet 描述没说明 action 面已收敛：${typeTool.parameters.facet.description}`)
-  for (const name of ['exp_record', 'exp_type', 'exp_family']) {
+    `engram_type facet 描述没说明 action 面已收敛：${typeTool.parameters.facet.description}`)
+  for (const name of ['engram_record', 'engram_type', 'engram_family']) {
     const tool = toolByName.get(name)
     const texts = [tool.description, ...Object.values(tool.parameters || {}).map((param) => param.description || '')]
     const joined = texts.filter(Boolean).join('\n')

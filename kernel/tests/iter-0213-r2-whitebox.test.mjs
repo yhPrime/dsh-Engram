@@ -68,7 +68,7 @@ const PROBE_WEAK = '技能复用回执'
 function seedTemplate() {
   const dir = newDir()
   const tools = buildTools(defineTool, { dataDir: dir })
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  const record = tools.find((tool) => tool.name === 'engram_record')
   for (const index of [1, 2, 3]) {
     record.execute({ intent: SEED_INTENT(index), action: SEED_ACTION, outcome: 'success', typeName: '测试迭代', context: ['代码', '校验'] })
   }
@@ -82,7 +82,7 @@ const copyOfTemplate = () => {
   return dir
 }
 const toolsOf = (dir, config = {}) => buildTools(defineTool, { dataDir: dir, ...config })
-const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'exp_record')
+const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'engram_record')
 
 /* ------------------------------------------------------------------ */
 /* ① autoRouteMinScore 边界真值表                                       */
@@ -386,14 +386,14 @@ await check('⑤ shadow 落盘：先截 top5 再过滤脏 id、6th 合法 id 不
     ],
   }, null, 2))
 
-  const recall = toolsOf(dir).find((tool) => tool.name === 'exp_recall')
+  const recall = toolsOf(dir).find((tool) => tool.name === 'engram_recall')
   const payload = recall.execute({ intent: '提交 PPT 文件', tagShadow: true, limit: 8 })
   const inMemory = payload.tagShadow.tagTop
   assert.equal(inMemory.length, 5, `影子内存 tagTop 应截到 5 条，实际 ${inMemory.length}`)
   assert.ok(inMemory.some((item) => item && (item.id === '' || item.id === null || item.id === undefined)), '前置：前 5 条里确实混着空/缺 id（否则没测到过滤分支）')
   assert.ok(inMemory.some((item) => item && item.id === 'ex_f') === false, '前置：ex_f 应在第 6 位、不在内存 top5 里')
 
-  const rows = readUsage(dir, 20).filter((item) => item.tool === 'exp_recall')
+  const rows = readUsage(dir, 20).filter((item) => item.tool === 'engram_recall')
   const last = rows[rows.length - 1]
   assert.ok(last && last.shadow !== undefined, 'usage 行应带 shadow')
   const shadow = last.shadow
@@ -469,7 +469,7 @@ await check('⑦ 瘦身档提示段：active=0 / active=12345 都 ≤160、含�
   const emptyDir = newDir()
   const hintEmpty = hintOf(emptyDir)
   assert.ok(hintEmpty.length <= 160, `active=0 实长 ${hintEmpty.length}：${hintEmpty}`)
-  assert.ok(hintEmpty.includes('exp_record'), '主分类引导要挂在 exp_record 上')
+  assert.ok(hintEmpty.includes('engram_record'), '主分类引导要挂在 engram_record 上')
   assert.ok(hintEmpty.includes('主分类'), `active=0 提示段缺「主分类」：${hintEmpty}`)
   assert.ok(hintEmpty.includes('分不出才留空'), `主分类引导要用「分不出才留空」口径：${hintEmpty}`)
   const firstLineEmpty = hintEmpty.split('\n')[0]

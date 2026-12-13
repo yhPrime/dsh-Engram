@@ -2,7 +2,7 @@
  * 迭代 R10 · 黑盒（只走工具入口）：单会话技能目录 V2 的恢复链路与记账面。
  *
  * 纪律：
- * - 行为断言只走 `exp_record` / `exp_consolidate` / `exp_feedback` / `exp_recall` 的
+ * - 行为断言只走 `engram_record` / `engram_consolidate` / `engram_feedback` / `engram_recall` 的
  *   `execute(args, exec)` 与工具自己声明的 `output.render`（宿主实际拿到的内容形态）；
  *   不 import `kernel/skills.js` 的任何内部函数，不读注册表/回执内部实现。
  * - 会话是手搓假会话（`seq` + `surface.nodes` + `eventAt`），真实宿主接受度属人工未验。
@@ -12,11 +12,11 @@
  *   hurt 把技能跌出高确定后 **intent 命中形态转为 skill-trial** 的侧门。③ R8/R9 只验
  *   静态关闭总开关；本轮验 true→false→true 热切换后注册表仍在、复用回合不重算。
  *   ④ R8/R9 验错误夹在首给前后；本轮验错误不消耗「给全文回合号」（第二个技能仍拿 turn=2）
- *   与 `SKILL:` 大写前缀。⑤ R8/R9 只验 exp_recall 行；本轮把 record/consolidate/feedback
+ *   与 `SKILL:` 大写前缀。⑤ R8/R9 只验 engram_recall 行；本轮把 record/consolidate/feedback
  *   行一起逐行 parse + 类型/值域。⑥ R8/R9 的 info/block 回执都没超 400 字；本轮用
  *   3×150 字二级标题 + 超长 slug 路径把回执压到预算极限，验 `skillFile` 尾部截断与锚点
  *   降级后仍不丢 `reused`。
- * - 新增 ⑦：目录条目名（`engram:<slug>`）按 README「模型照清单里的名字重新 exp_recall」
+ * - 新增 ⑦：目录条目名（`engram:<slug>`）按 README「模型照清单里的名字重新 engram_recall」
  *   必须能作为 `skill` 入参重取正文——这是 P1 压缩恢复链路的入口契约。
  *
  * Run: node kernel/tests/iter-r10-blackbox.test.mjs
@@ -230,7 +230,7 @@ const readUsageText = (dataDir) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
 }
 
-const readUsageRows = (dataDir, tool = 'exp_recall') => readUsageText(dataDir)
+const readUsageRows = (dataDir, tool = 'engram_recall') => readUsageText(dataDir)
   .split('\n')
   .filter((line) => line.trim() !== '')
   .map((line) => JSON.parse(line))
@@ -265,8 +265,8 @@ function newWorld(overrides = {}) {
     dataDir,
     config,
     tools,
-    recall: toolOf(tools, 'exp_recall'),
-    feedback: toolOf(tools, 'exp_feedback'),
+    recall: toolOf(tools, 'engram_recall'),
+    feedback: toolOf(tools, 'engram_feedback'),
     host,
   }
 }
@@ -278,7 +278,7 @@ function newHost(prefix = 'r10-bb') {
   return { session, sessionId, exec: { agent: { id: sessionId, session } } }
 }
 
-/** 用工具入口沉淀一个技能：3 条同族样本 → exp_consolidate → helped × N。 */
+/** 用工具入口沉淀一个技能：3 条同族样本 → engram_consolidate → helped × N。 */
 function seedSkill(tools, options = {}) {
   const {
     intent,
@@ -290,9 +290,9 @@ function seedSkill(tools, options = {}) {
     tag = 'r10',
   } = options
   assert.ok(intent && typeName && skillName && samples && body, 'seedSkill 参数不全')
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   samples.forEach((sample, index) => {
     const out = record.execute({ ...sample, intent, typeName, taskId: `${tag}-seed-${index}` })
     assert.equal(out.action, 'added', `样本 ${index + 1} 必须独立成条（不要互相取代）`)
@@ -325,7 +325,7 @@ function callAndRow(world, args, exec = world.host.exec) {
   const before = readUsageRows(world.dataDir).length
   const out = world.recall.execute(args, exec)
   const rows = readUsageRows(world.dataDir)
-  assert.equal(rows.length, before + 1, '每次 exp_recall 命中都只应写 1 条 usage 行')
+  assert.equal(rows.length, before + 1, '每次 engram_recall 命中都只应写 1 条 usage 行')
   return { out, row: rows[rows.length - 1] }
 }
 
@@ -408,7 +408,7 @@ await check('1 同主题短描述专用技能与长描述合集技能：同 inte
 /* 2. neutral 不落账 + hurt 把技能跌出高确定：intent 仍复用、load 变试用全文    */
 /* -------------------------------------------------------------------------- */
 
-await check('2 exp_feedback：neutral 不改账不写行；hurt 后 confidence 跌破阈值仍按复用回执，intent+load 变为 skill-trial 全文且 uses===helped+hurt', () => {
+await check('2 engram_feedback：neutral 不改账不写行；hurt 后 confidence 跌破阈值仍按复用回执，intent+load 变为 skill-trial 全文且 uses===helped+hurt', () => {
   const world = newWorld()
   const slug = seedSkill(world.tools, {
     intent: PS_INTENT,
@@ -435,11 +435,11 @@ await check('2 exp_feedback：neutral 不改账不写行；hurt 后 confidence �
   assert.equal(Object.prototype.hasOwnProperty.call(reuse1.out, 'confidence'), false, '复用回执不暴露技能账本')
 
   // neutral：不改 confidence、不写 usage 行、不影响三态。
-  const feedbackBefore = readUsageRows(world.dataDir, 'exp_feedback').length
+  const feedbackBefore = readUsageRows(world.dataDir, 'engram_feedback').length
   const neutral = world.feedback.execute({ id: `skill:${slug}`, result: 'neutral' })
   assert.equal(neutral.action, 'skill-neutral')
   assert.equal(neutral.result, 'neutral')
-  assert.equal(readUsageRows(world.dataDir, 'exp_feedback').length, feedbackBefore, 'neutral 不写 usage 行（账本与计量都不动）')
+  assert.equal(readUsageRows(world.dataDir, 'engram_feedback').length, feedbackBefore, 'neutral 不写 usage 行（账本与计量都不动）')
 
   const hurt1 = world.feedback.execute({ id: `skill:${slug}`, result: 'hurt' })
   assert.equal(hurt1.action, 'skill-feedback')
@@ -478,7 +478,7 @@ await check('2 exp_feedback：neutral 不改账不写行；hurt 后 confidence �
   assert.deepEqual(rows.map((row) => row.reused), ['first', 'reuse', 'reuse', 'regive', 'reuse'])
   assert.deepEqual(rows.map((row) => row.mode), ['skill', 'skill-reuse', 'skill-reuse', 'skill-trial', 'skill-reuse'])
   assert.deepEqual(rows.map((row) => row.reuseReason), ['first', 'visible', 'visible', 'load', 'visible'])
-  const feedbackRows = readUsageRows(world.dataDir, 'exp_feedback')
+  const feedbackRows = readUsageRows(world.dataDir, 'engram_feedback')
   assert.equal(feedbackRows.length, 5, 'neutral 不写行；helped×3 + hurt×2 共 5 条')
   assert.deepEqual(feedbackRows.map((row) => row.result), ['helped', 'helped', 'helped', 'hurt', 'hurt'])
 })
@@ -662,7 +662,7 @@ await check('5 usage.jsonl 混合四种工具：每行 JSON.parse、at 合法且
     assert.equal(Array.isArray(row), false)
     assert.equal(typeof row.at, 'string', `第 ${index + 1} 行必须有 at`)
     assert.equal(new Date(row.at).toISOString(), row.at, `第 ${index + 1} 行 at 必须是合法 ISO`)
-    assert.equal(['exp_record', 'exp_consolidate', 'exp_feedback', 'exp_recall'].includes(row.tool), true, `第 ${index + 1} 行 tool 非法：${row.tool}`)
+    assert.equal(['engram_record', 'engram_consolidate', 'engram_feedback', 'engram_recall'].includes(row.tool), true, `第 ${index + 1} 行 tool 非法：${row.tool}`)
     rows.push(row)
   }
   const ats = rows.map((row) => row.at)
@@ -670,7 +670,7 @@ await check('5 usage.jsonl 混合四种工具：每行 JSON.parse、at 合法且
     assert.ok(ats[index - 1] <= ats[index], `第 ${index + 1} 行 at 不得早于上一行（${ats[index - 1]} → ${ats[index]}）`)
   }
 
-  const recordRows = rows.filter((row) => row.tool === 'exp_record')
+  const recordRows = rows.filter((row) => row.tool === 'engram_record')
   assert.equal(recordRows.length, 3)
   for (const row of recordRows) {
     assert.equal(typeof row.op, 'string')
@@ -684,14 +684,14 @@ await check('5 usage.jsonl 混合四种工具：每行 JSON.parse、at 合法且
     assert.ok(Number.isSafeInteger(row.chars) && row.chars > 0)
   }
 
-  const consolidateRows = rows.filter((row) => row.tool === 'exp_consolidate')
+  const consolidateRows = rows.filter((row) => row.tool === 'engram_consolidate')
   assert.equal(consolidateRows.length, 1)
   assert.equal(consolidateRows[0].slug, slug)
   assert.ok(Number.isSafeInteger(consolidateRows[0].derivedFrom) && consolidateRows[0].derivedFrom >= 3)
   assert.equal(typeof consolidateRows[0].commit, 'boolean')
   assert.ok(Number.isSafeInteger(consolidateRows[0].files) && consolidateRows[0].files >= 0)
 
-  const feedbackRows = rows.filter((row) => row.tool === 'exp_feedback')
+  const feedbackRows = rows.filter((row) => row.tool === 'engram_feedback')
   assert.equal(feedbackRows.length, 4)
   assert.deepEqual(feedbackRows.map((row) => row.result), ['helped', 'helped', 'helped', 'hurt'])
   assert.deepEqual(feedbackRows.map((row) => row.confident), [false, false, true, false], 'helped×3 时第三次才到高确定；hurt 后回落')
@@ -701,7 +701,7 @@ await check('5 usage.jsonl 混合四种工具：每行 JSON.parse、at 合法且
     assert.equal(typeof row.commit, 'boolean')
   }
 
-  const recallRows = rows.filter((row) => row.tool === 'exp_recall')
+  const recallRows = rows.filter((row) => row.tool === 'engram_recall')
   assert.equal(recallRows.length, 3)
   const skillRows = recallRows.filter((row) => row.mode === 'skill' || row.mode === 'skill-reuse')
   assert.equal(skillRows.length, 2)
@@ -829,7 +829,7 @@ await check('7 目录条目名（engram:<slug>）按 README 可直接作为 skil
   const bodyLength = first.out.skill.body.length
 
   // 会话技能目录里的条目名就是 `engram:<slug>`（计划书 §3.2/§3.7）；README 写明
-  // 「模型照清单里的名字重新 exp_recall 即可」，压缩后恢复链路就是按这个入参重取。
+  // 「模型照清单里的名字重新 engram_recall 即可」，压缩后恢复链路就是按这个入参重取。
   const catalogName = `engram:${slug}`
   appendResult(world.host)
   const before = readUsageRows(world.dataDir).length

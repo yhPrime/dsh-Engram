@@ -47,7 +47,7 @@ test('append/read 100 turns: seq, prev chain, verify and payload intact', () => 
         actor: 'agent',
         session: 'session-test',
         turn,
-        source: { kind: 'tool', ref: 'exp_record' },
+        source: { kind: 'tool', ref: 'engram_record' },
         payload: { text: `第 ${turn} 轮原话：记忆与经验`, note: '中文/emoji 🧠', n: turn },
       })
       assert.equal(result.seq, turn)
@@ -105,7 +105,7 @@ test('100-turn zero loss: original text and tool pointers read back byte-identic
     const log = openEventLog({ root })
     for (let turn = 1; turn <= 100; turn += 1) {
       const text = `原话#${turn}：${'记忆'.repeat(turn % 7)} 「不只是经验了，是记忆。」`
-      const payload = { text, tool: { name: 'exp_record', argsHash: sha256Hex('args-' + turn) }, turn }
+      const payload = { text, tool: { name: 'engram_record', argsHash: sha256Hex('args-' + turn) }, turn }
       expected.push(payload)
       log.append({ kind: 'record', actor: 'user', session: { id: 's-1' }, turn, payload })
     }

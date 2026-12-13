@@ -335,7 +335,7 @@
                 "action": "召回层 v2（查询覆盖 + artifact 语义组）+ degenerate 降级 + 写入清洗/assign + 体检脚本",
                 "outcome": "success",
                 "G": 1,
-                "note": "体检先量：真实库 17 条全是成功、0 负样本。①召回：对称 Jaccard 拿 5 token 短意图比 12+ token 长句，「做个研学课 PPT」过阈 0/17，artifact 只做字面包含（ppt≠pptx、任务单不在表里）。②排序：全成功 ⇒ V̂≈1、Q̂=G=1 ⇒ Â≈0，rank_score 全 0，排序实际只剩相似度。③污染：一条 PPT 经验因 note 粘 </note><parameter name=\"type\">… 掉进未分类，类型计数 0。修法：新增 retrieval.js 把「谁算邻居」从 kernel 剥离——相似度=0.4 查询覆盖+0.25 对称 Jaccard+0.2 artifact 语义组+0.15 二元组，sharesSignal 拦「只共享单字」的假召回；kernel 只加 options.neighbors 入参，保持与 jitrl_memory.py 对拍（19 项照过，免重生成 golden）。阈值 0.12：真实库 17/17 正例 top1、5 条噪声 0/5。排序：rankExperiences 算 advantage_spread，<0.05 或已验证候选<2 → mode=evidence、按 相似度×支持度×(G+1)/2 排，note 明说「Â 不具区分度」。supersede 改成只在两边都正时才取代，否则失败做法会被取代掉、库里永远没有负样本。scoreOf 统一到 kernel OUTCOME_SCORES（success 0.8、aborted −1），此前 store 自写一套。写入清洗残渣并从残渣捞回 type；exp_type 加 assign 定点改挂（不动 hits）。测试 62→73，加 tools/audit.mjs 只读体检（负样本/对照覆盖/残渣/12 条固定意图召回率，FAIL 退出 1）。坑：改 kernel 数学必须同步 Python 与 golden fixture；tarball 重装后要重启 DSH 才生效；npm pack 在沙箱内要 --cache 到工作区。",
+                "note": "体检先量：真实库 17 条全是成功、0 负样本。①召回：对称 Jaccard 拿 5 token 短意图比 12+ token 长句，「做个研学课 PPT」过阈 0/17，artifact 只做字面包含（ppt≠pptx、任务单不在表里）。②排序：全成功 ⇒ V̂≈1、Q̂=G=1 ⇒ Â≈0，rank_score 全 0，排序实际只剩相似度。③污染：一条 PPT 经验因 note 粘 </note><parameter name=\"type\">… 掉进未分类，类型计数 0。修法：新增 retrieval.js 把「谁算邻居」从 kernel 剥离——相似度=0.4 查询覆盖+0.25 对称 Jaccard+0.2 artifact 语义组+0.15 二元组，sharesSignal 拦「只共享单字」的假召回；kernel 只加 options.neighbors 入参，保持与 jitrl_memory.py 对拍（19 项照过，免重生成 golden）。阈值 0.12：真实库 17/17 正例 top1、5 条噪声 0/5。排序：rankExperiences 算 advantage_spread，<0.05 或已验证候选<2 → mode=evidence、按 相似度×支持度×(G+1)/2 排，note 明说「Â 不具区分度」。supersede 改成只在两边都正时才取代，否则失败做法会被取代掉、库里永远没有负样本。scoreOf 统一到 kernel OUTCOME_SCORES（success 0.8、aborted −1），此前 store 自写一套。写入清洗残渣并从残渣捞回 type；engram_type 加 assign 定点改挂（不动 hits）。测试 62→73，加 tools/audit.mjs 只读体检（负样本/对照覆盖/残渣/12 条固定意图召回率，FAIL 退出 1）。坑：改 kernel 数学必须同步 Python 与 golden fixture；tarball 重装后要重启 DSH 才生效；npm pack 在沙箱内要 --cache 到工作区。",
                 "similarity": 0.3848,
                 "typeName": "代码 / 插件"
               }
@@ -381,7 +381,7 @@
                 "action": "干净 node_modules 模拟加载 + 查 profile 挂载链/peer/写死路径",
                 "outcome": "success",
                 "G": 0.8,
-                "note": "检查项按顺序：①包内 cordis.patch.yml 有没有写死绝对路径（换机会写到错目录/写不进）；②package.json 是否 private（挡 npm publish，只发 tgz 则无所谓）；③peer 依赖（provider-sdk 包）目标 profile 是否已有——装了 dsh-mnemon 就有；④Provider 面板挂载写在 profile 的 cordis.patch.yml 里 mnemon-source-memory-spaces.providers 的 use/instanceId，源码不自动发现，必须手工加；⑤`dsh plugin add` 只是转发 pnpm，不会写 dsh.profile.bundles，装完要在插件管理里启用 bundle 才会加载。验证法：把包 + provider-sdk 拷进临时 node_modules，import plugin.js 看工具是否注册、真跑一次 exp_record/exp_recall，import index.js 看 provider id。",
+                "note": "检查项按顺序：①包内 cordis.patch.yml 有没有写死绝对路径（换机会写到错目录/写不进）；②package.json 是否 private（挡 npm publish，只发 tgz 则无所谓）；③peer 依赖（provider-sdk 包）目标 profile 是否已有——装了 dsh-mnemon 就有；④Provider 面板挂载写在 profile 的 cordis.patch.yml 里 mnemon-source-memory-spaces.providers 的 use/instanceId，源码不自动发现，必须手工加；⑤`dsh plugin add` 只是转发 pnpm，不会写 dsh.profile.bundles，装完要在插件管理里启用 bundle 才会加载。验证法：把包 + provider-sdk 拷进临时 node_modules，import plugin.js 看工具是否注册、真跑一次 engram_record/engram_recall，import index.js 看 provider id。",
                 "similarity": 0.3919,
                 "typeName": "环境 / 部署"
               }
@@ -427,7 +427,7 @@
                 "action": "配置层显式给工具条目 mnemonDataDir + 代码层兜底（环境缺省扫 $DSH_HOME/profiles/* 读 mnemon 的 dataDir、从 cwd 祖先链找 .mnemon），显式配置仍优先",
                 "outcome": "success",
                 "G": 0.8,
-                "note": "诊断顺序：先看提示层条数（0 条）→ exp_recall 返回「没有可见条目」→ 查 plugin-apply.log 落在 $DSH_HOME/exp-lib/provider-data（说明工具实例退回了默认空目录），而 Provider 卡片正常。根因：工具条目 config 只有 hint，Provider 条目才有 mnemonDataDir；读 profile patch 依赖 DSH_PROFILE_DIR/DSH_PROFILE，这两个只注入给模型 shell，插件进程里没有（所以 $env:DSH_* 能看到但插件看不到）。修法：①profile patch 末尾加 - id: <plugin-id> + config.mnemonDataDir，注意 loader 的 config 是整体替换（要连带 hint: true），改完宿主热重载、下一轮生效，无需重启；②代码兜底：环境缺省时扫 $DSH_HOME/profiles/*（跳过 backup-*）读 mnemon 块 dataDir，并从 cwd 逐级往上找 .mnemon/state/memory-providers.json，候选去重、显式配置优先。验证：清掉 DSH_HOME/DSH_PROFILE_DIR/DSH_PROFILE/DSH_MNEMON_DATA_DIR/MNEMON_DATA_DIR，从与存储根无关的 cwd 解析仍得到真实 .exp 与 21 条。坑：只做 A 的话换机/重建 profile 会复发；只做 B 的话当前进程仍要重启才生效。",
+                "note": "诊断顺序：先看提示层条数（0 条）→ engram_recall 返回「没有可见条目」→ 查 plugin-apply.log 落在 $DSH_HOME/exp-lib/provider-data（说明工具实例退回了默认空目录），而 Provider 卡片正常。根因：工具条目 config 只有 hint，Provider 条目才有 mnemonDataDir；读 profile patch 依赖 DSH_PROFILE_DIR/DSH_PROFILE，这两个只注入给模型 shell，插件进程里没有（所以 $env:DSH_* 能看到但插件看不到）。修法：①profile patch 末尾加 - id: <plugin-id> + config.mnemonDataDir，注意 loader 的 config 是整体替换（要连带 hint: true），改完宿主热重载、下一轮生效，无需重启；②代码兜底：环境缺省时扫 $DSH_HOME/profiles/*（跳过 backup-*）读 mnemon 块 dataDir，并从 cwd 逐级往上找 .mnemon/state/memory-providers.json，候选去重、显式配置优先。验证：清掉 DSH_HOME/DSH_PROFILE_DIR/DSH_PROFILE/DSH_MNEMON_DATA_DIR/MNEMON_DATA_DIR，从与存储根无关的 cwd 解析仍得到真实 .exp 与 21 条。坑：只做 A 的话换机/重建 profile 会复发；只做 B 的话当前进程仍要重启才生效。",
                 "similarity": 0.3805,
                 "typeName": "代码 / 插件"
               }
@@ -533,7 +533,7 @@
                 "action": "召回层 v2（查询覆盖 + artifact 语义组）+ degenerate 降级 + 写入清洗/assign + 体检脚本",
                 "outcome": "success",
                 "G": 1,
-                "note": "体检先量：真实库 17 条全是成功、0 负样本。①召回：对称 Jaccard 拿 5 token 短意图比 12+ token 长句，「做个研学课 PPT」过阈 0/17，artifact 只做字面包含（ppt≠pptx、任务单不在表里）。②排序：全成功 ⇒ V̂≈1、Q̂=G=1 ⇒ Â≈0，rank_score 全 0，排序实际只剩相似度。③污染：一条 PPT 经验因 note 粘 </note><parameter name=\"type\">… 掉进未分类，类型计数 0。修法：新增 retrieval.js 把「谁算邻居」从 kernel 剥离——相似度=0.4 查询覆盖+0.25 对称 Jaccard+0.2 artifact 语义组+0.15 二元组，sharesSignal 拦「只共享单字」的假召回；kernel 只加 options.neighbors 入参，保持与 jitrl_memory.py 对拍（19 项照过，免重生成 golden）。阈值 0.12：真实库 17/17 正例 top1、5 条噪声 0/5。排序：rankExperiences 算 advantage_spread，<0.05 或已验证候选<2 → mode=evidence、按 相似度×支持度×(G+1)/2 排，note 明说「Â 不具区分度」。supersede 改成只在两边都正时才取代，否则失败做法会被取代掉、库里永远没有负样本。scoreOf 统一到 kernel OUTCOME_SCORES（success 0.8、aborted −1），此前 store 自写一套。写入清洗残渣并从残渣捞回 type；exp_type 加 assign 定点改挂（不动 hits）。测试 62→73，加 tools/audit.mjs 只读体检（负样本/对照覆盖/残渣/12 条固定意图召回率，FAIL 退出 1）。坑：改 kernel 数学必须同步 Python 与 golden fixture；tarball 重装后要重启 DSH 才生效；npm pack 在沙箱内要 --cache 到工作区。",
+                "note": "体检先量：真实库 17 条全是成功、0 负样本。①召回：对称 Jaccard 拿 5 token 短意图比 12+ token 长句，「做个研学课 PPT」过阈 0/17，artifact 只做字面包含（ppt≠pptx、任务单不在表里）。②排序：全成功 ⇒ V̂≈1、Q̂=G=1 ⇒ Â≈0，rank_score 全 0，排序实际只剩相似度。③污染：一条 PPT 经验因 note 粘 </note><parameter name=\"type\">… 掉进未分类，类型计数 0。修法：新增 retrieval.js 把「谁算邻居」从 kernel 剥离——相似度=0.4 查询覆盖+0.25 对称 Jaccard+0.2 artifact 语义组+0.15 二元组，sharesSignal 拦「只共享单字」的假召回；kernel 只加 options.neighbors 入参，保持与 jitrl_memory.py 对拍（19 项照过，免重生成 golden）。阈值 0.12：真实库 17/17 正例 top1、5 条噪声 0/5。排序：rankExperiences 算 advantage_spread，<0.05 或已验证候选<2 → mode=evidence、按 相似度×支持度×(G+1)/2 排，note 明说「Â 不具区分度」。supersede 改成只在两边都正时才取代，否则失败做法会被取代掉、库里永远没有负样本。scoreOf 统一到 kernel OUTCOME_SCORES（success 0.8、aborted −1），此前 store 自写一套。写入清洗残渣并从残渣捞回 type；engram_type 加 assign 定点改挂（不动 hits）。测试 62→73，加 tools/audit.mjs 只读体检（负样本/对照覆盖/残渣/12 条固定意图召回率，FAIL 退出 1）。坑：改 kernel 数学必须同步 Python 与 golden fixture；tarball 重装后要重启 DSH 才生效；npm pack 在沙箱内要 --cache 到工作区。",
                 "similarity": 0.3028,
                 "typeName": "代码 / 插件"
               }
@@ -602,7 +602,7 @@
                 "action": "配置层显式给工具条目 mnemonDataDir + 代码层兜底（环境缺省扫 $DSH_HOME/profiles/* 读 mnemon 的 dataDir、从 cwd 祖先链找 .mnemon），显式配置仍优先",
                 "outcome": "success",
                 "G": 0.8,
-                "note": "诊断顺序：先看提示层条数（0 条）→ exp_recall 返回「没有可见条目」→ 查 plugin-apply.log 落在 $DSH_HOME/exp-lib/provider-data（说明工具实例退回了默认空目录），而 Provider 卡片正常。根因：工具条目 config 只有 hint，Provider 条目才有 mnemonDataDir；读 profile patch 依赖 DSH_PROFILE_DIR/DSH_PROFILE，这两个只注入给模型 shell，插件进程里没有（所以 $env:DSH_* 能看到但插件看不到）。修法：①profile patch 末尾加 - id: <plugin-id> + config.mnemonDataDir，注意 loader 的 config 是整体替换（要连带 hint: true），改完宿主热重载、下一轮生效，无需重启；②代码兜底：环境缺省时扫 $DSH_HOME/profiles/*（跳过 backup-*）读 mnemon 块 dataDir，并从 cwd 逐级往上找 .mnemon/state/memory-providers.json，候选去重、显式配置优先。验证：清掉 DSH_HOME/DSH_PROFILE_DIR/DSH_PROFILE/DSH_MNEMON_DATA_DIR/MNEMON_DATA_DIR，从与存储根无关的 cwd 解析仍得到真实 .exp 与 21 条。坑：只做 A 的话换机/重建 profile 会复发；只做 B 的话当前进程仍要重启才生效。",
+                "note": "诊断顺序：先看提示层条数（0 条）→ engram_recall 返回「没有可见条目」→ 查 plugin-apply.log 落在 $DSH_HOME/exp-lib/provider-data（说明工具实例退回了默认空目录），而 Provider 卡片正常。根因：工具条目 config 只有 hint，Provider 条目才有 mnemonDataDir；读 profile patch 依赖 DSH_PROFILE_DIR/DSH_PROFILE，这两个只注入给模型 shell，插件进程里没有（所以 $env:DSH_* 能看到但插件看不到）。修法：①profile patch 末尾加 - id: <plugin-id> + config.mnemonDataDir，注意 loader 的 config 是整体替换（要连带 hint: true），改完宿主热重载、下一轮生效，无需重启；②代码兜底：环境缺省时扫 $DSH_HOME/profiles/*（跳过 backup-*）读 mnemon 块 dataDir，并从 cwd 逐级往上找 .mnemon/state/memory-providers.json，候选去重、显式配置优先。验证：清掉 DSH_HOME/DSH_PROFILE_DIR/DSH_PROFILE/DSH_MNEMON_DATA_DIR/MNEMON_DATA_DIR，从与存储根无关的 cwd 解析仍得到真实 .exp 与 21 条。坑：只做 A 的话换机/重建 profile 会复发；只做 B 的话当前进程仍要重启才生效。",
                 "similarity": 0.4477,
                 "typeName": "代码 / 插件"
               }
@@ -625,7 +625,7 @@
                 "action": "干净 node_modules 模拟加载 + 查 profile 挂载链/peer/写死路径",
                 "outcome": "success",
                 "G": 0.8,
-                "note": "检查项按顺序：①包内 cordis.patch.yml 有没有写死绝对路径（换机会写到错目录/写不进）；②package.json 是否 private（挡 npm publish，只发 tgz 则无所谓）；③peer 依赖（provider-sdk 包）目标 profile 是否已有——装了 dsh-mnemon 就有；④Provider 面板挂载写在 profile 的 cordis.patch.yml 里 mnemon-source-memory-spaces.providers 的 use/instanceId，源码不自动发现，必须手工加；⑤`dsh plugin add` 只是转发 pnpm，不会写 dsh.profile.bundles，装完要在插件管理里启用 bundle 才会加载。验证法：把包 + provider-sdk 拷进临时 node_modules，import plugin.js 看工具是否注册、真跑一次 exp_record/exp_recall，import index.js 看 provider id。",
+                "note": "检查项按顺序：①包内 cordis.patch.yml 有没有写死绝对路径（换机会写到错目录/写不进）；②package.json 是否 private（挡 npm publish，只发 tgz 则无所谓）；③peer 依赖（provider-sdk 包）目标 profile 是否已有——装了 dsh-mnemon 就有；④Provider 面板挂载写在 profile 的 cordis.patch.yml 里 mnemon-source-memory-spaces.providers 的 use/instanceId，源码不自动发现，必须手工加；⑤`dsh plugin add` 只是转发 pnpm，不会写 dsh.profile.bundles，装完要在插件管理里启用 bundle 才会加载。验证法：把包 + provider-sdk 拷进临时 node_modules，import plugin.js 看工具是否注册、真跑一次 engram_record/engram_recall，import index.js 看 provider id。",
                 "similarity": 0.3621,
                 "typeName": "环境 / 部署"
               }
@@ -1035,7 +1035,7 @@
                 "action": "召回层 v2（查询覆盖 + artifact 语义组）+ degenerate 降级 + 写入清洗/assign + 体检脚本",
                 "outcome": "success",
                 "G": 1,
-                "note": "体检先量：真实库 17 条全是成功、0 负样本。①召回：对称 Jaccard 拿 5 token 短意图比 12+ token 长句，「做个研学课 PPT」过阈 0/17，artifact 只做字面包含（ppt≠pptx、任务单不在表里）。②排序：全成功 ⇒ V̂≈1、Q̂=G=1 ⇒ Â≈0，rank_score 全 0，排序实际只剩相似度。③污染：一条 PPT 经验因 note 粘 </note><parameter name=\"type\">… 掉进未分类，类型计数 0。修法：新增 retrieval.js 把「谁算邻居」从 kernel 剥离——相似度=0.4 查询覆盖+0.25 对称 Jaccard+0.2 artifact 语义组+0.15 二元组，sharesSignal 拦「只共享单字」的假召回；kernel 只加 options.neighbors 入参，保持与 jitrl_memory.py 对拍（19 项照过，免重生成 golden）。阈值 0.12：真实库 17/17 正例 top1、5 条噪声 0/5。排序：rankExperiences 算 advantage_spread，<0.05 或已验证候选<2 → mode=evidence、按 相似度×支持度×(G+1)/2 排，note 明说「Â 不具区分度」。supersede 改成只在两边都正时才取代，否则失败做法会被取代掉、库里永远没有负样本。scoreOf 统一到 kernel OUTCOME_SCORES（success 0.8、aborted −1），此前 store 自写一套。写入清洗残渣并从残渣捞回 type；exp_type 加 assign 定点改挂（不动 hits）。测试 62→73，加 tools/audit.mjs 只读体检（负样本/对照覆盖/残渣/12 条固定意图召回率，FAIL 退出 1）。坑：改 kernel 数学必须同步 Python 与 golden fixture；tarball 重装后要重启 DSH 才生效；npm pack 在沙箱内要 --cache 到工作区。",
+                "note": "体检先量：真实库 17 条全是成功、0 负样本。①召回：对称 Jaccard 拿 5 token 短意图比 12+ token 长句，「做个研学课 PPT」过阈 0/17，artifact 只做字面包含（ppt≠pptx、任务单不在表里）。②排序：全成功 ⇒ V̂≈1、Q̂=G=1 ⇒ Â≈0，rank_score 全 0，排序实际只剩相似度。③污染：一条 PPT 经验因 note 粘 </note><parameter name=\"type\">… 掉进未分类，类型计数 0。修法：新增 retrieval.js 把「谁算邻居」从 kernel 剥离——相似度=0.4 查询覆盖+0.25 对称 Jaccard+0.2 artifact 语义组+0.15 二元组，sharesSignal 拦「只共享单字」的假召回；kernel 只加 options.neighbors 入参，保持与 jitrl_memory.py 对拍（19 项照过，免重生成 golden）。阈值 0.12：真实库 17/17 正例 top1、5 条噪声 0/5。排序：rankExperiences 算 advantage_spread，<0.05 或已验证候选<2 → mode=evidence、按 相似度×支持度×(G+1)/2 排，note 明说「Â 不具区分度」。supersede 改成只在两边都正时才取代，否则失败做法会被取代掉、库里永远没有负样本。scoreOf 统一到 kernel OUTCOME_SCORES（success 0.8、aborted −1），此前 store 自写一套。写入清洗残渣并从残渣捞回 type；engram_type 加 assign 定点改挂（不动 hits）。测试 62→73，加 tools/audit.mjs 只读体检（负样本/对照覆盖/残渣/12 条固定意图召回率，FAIL 退出 1）。坑：改 kernel 数学必须同步 Python 与 golden fixture；tarball 重装后要重启 DSH 才生效；npm pack 在沙箱内要 --cache 到工作区。",
                 "similarity": 0.37,
                 "typeName": "代码 / 插件"
               }
@@ -1169,7 +1169,7 @@
         "mode": "evidence",
         "degenerate": true,
         "advantage_spread": 0,
-        "note": "没有相似度 ≥ 0.12 的历史经验；先按常规做法做，做完用 exp_record 记一条（失败/被纠正也要记，负样本才让排序有信息量）。",
+        "note": "没有相似度 ≥ 0.12 的历史经验；先按常规做法做，做完用 engram_record 记一条（失败/被纠正也要记，负样本才让排序有信息量）。",
         "candidates": []
       }
     },
@@ -1260,7 +1260,7 @@
                 "action": "召回层 v2（查询覆盖 + artifact 语义组）+ degenerate 降级 + 写入清洗/assign + 体检脚本",
                 "outcome": "success",
                 "G": 1,
-                "note": "体检先量：真实库 17 条全是成功、0 负样本。①召回：对称 Jaccard 拿 5 token 短意图比 12+ token 长句，「做个研学课 PPT」过阈 0/17，artifact 只做字面包含（ppt≠pptx、任务单不在表里）。②排序：全成功 ⇒ V̂≈1、Q̂=G=1 ⇒ Â≈0，rank_score 全 0，排序实际只剩相似度。③污染：一条 PPT 经验因 note 粘 </note><parameter name=\"type\">… 掉进未分类，类型计数 0。修法：新增 retrieval.js 把「谁算邻居」从 kernel 剥离——相似度=0.4 查询覆盖+0.25 对称 Jaccard+0.2 artifact 语义组+0.15 二元组，sharesSignal 拦「只共享单字」的假召回；kernel 只加 options.neighbors 入参，保持与 jitrl_memory.py 对拍（19 项照过，免重生成 golden）。阈值 0.12：真实库 17/17 正例 top1、5 条噪声 0/5。排序：rankExperiences 算 advantage_spread，<0.05 或已验证候选<2 → mode=evidence、按 相似度×支持度×(G+1)/2 排，note 明说「Â 不具区分度」。supersede 改成只在两边都正时才取代，否则失败做法会被取代掉、库里永远没有负样本。scoreOf 统一到 kernel OUTCOME_SCORES（success 0.8、aborted −1），此前 store 自写一套。写入清洗残渣并从残渣捞回 type；exp_type 加 assign 定点改挂（不动 hits）。测试 62→73，加 tools/audit.mjs 只读体检（负样本/对照覆盖/残渣/12 条固定意图召回率，FAIL 退出 1）。坑：改 kernel 数学必须同步 Python 与 golden fixture；tarball 重装后要重启 DSH 才生效；npm pack 在沙箱内要 --cache 到工作区。",
+                "note": "体检先量：真实库 17 条全是成功、0 负样本。①召回：对称 Jaccard 拿 5 token 短意图比 12+ token 长句，「做个研学课 PPT」过阈 0/17，artifact 只做字面包含（ppt≠pptx、任务单不在表里）。②排序：全成功 ⇒ V̂≈1、Q̂=G=1 ⇒ Â≈0，rank_score 全 0，排序实际只剩相似度。③污染：一条 PPT 经验因 note 粘 </note><parameter name=\"type\">… 掉进未分类，类型计数 0。修法：新增 retrieval.js 把「谁算邻居」从 kernel 剥离——相似度=0.4 查询覆盖+0.25 对称 Jaccard+0.2 artifact 语义组+0.15 二元组，sharesSignal 拦「只共享单字」的假召回；kernel 只加 options.neighbors 入参，保持与 jitrl_memory.py 对拍（19 项照过，免重生成 golden）。阈值 0.12：真实库 17/17 正例 top1、5 条噪声 0/5。排序：rankExperiences 算 advantage_spread，<0.05 或已验证候选<2 → mode=evidence、按 相似度×支持度×(G+1)/2 排，note 明说「Â 不具区分度」。supersede 改成只在两边都正时才取代，否则失败做法会被取代掉、库里永远没有负样本。scoreOf 统一到 kernel OUTCOME_SCORES（success 0.8、aborted −1），此前 store 自写一套。写入清洗残渣并从残渣捞回 type；engram_type 加 assign 定点改挂（不动 hits）。测试 62→73，加 tools/audit.mjs 只读体检（负样本/对照覆盖/残渣/12 条固定意图召回率，FAIL 退出 1）。坑：改 kernel 数学必须同步 Python 与 golden fixture；tarball 重装后要重启 DSH 才生效；npm pack 在沙箱内要 --cache 到工作区。",
                 "similarity": 0.3495,
                 "typeName": "代码 / 插件"
               }

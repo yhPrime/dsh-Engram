@@ -111,8 +111,8 @@ function makeToolsFor(dataDir, tagRank) {
 }
 
 function recallOf(tools) {
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
-  assert.ok(recall, '工具面里没有 exp_recall')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
+  assert.ok(recall, '工具面里没有 engram_recall')
   return recall
 }
 
@@ -450,7 +450,7 @@ test('② 20 条真实意图三档都不崩，shadow/off 候选 id 序列逐条�
     assert.equal(on.count, on.ids.length)
     for (const run of [off, shadow, on]) {
       assert.equal(run.appended.length, 1, `一次召回应只追加 1 行 usage：mode=${run.mode} ${item.intent}`)
-      assert.equal(run.appended[0].tool, 'exp_recall')
+      assert.equal(run.appended[0].tool, 'engram_recall')
     }
 
     // 档位落盘形态：shadow 记标签、off 完全不抽、on 不写影子标签。
@@ -493,7 +493,7 @@ test('③ 20 条真实意图批跑 shadow：tagReadyRate=queryTags 非空率、t
   const fresh = []
   for (let index = 0; index < batch.appended.length; index += 1) {
     const row = batch.appended[index]
-    assert.equal(row.tool, 'exp_recall', `第 ${index + 1} 行不是 exp_recall`)
+    assert.equal(row.tool, 'engram_recall', `第 ${index + 1} 行不是 engram_recall`)
     const shadow = row.shadow
     assert.ok(shadow && typeof shadow === 'object', `第 ${index + 1} 行没有 shadow：${JSON.stringify(shadow)}`)
     assert.equal(typeof shadow.overlapAt5, 'number', `第 ${index + 1} 行 overlapAt5 不是 number：${JSON.stringify(shadow.overlapAt5)}`)
@@ -571,7 +571,7 @@ test('④ shadowReport 只认 0–5 真数字 overlapAt5：越界/字符串/null
   ]
   fs.appendFileSync(
     path.join(dir, 'usage.jsonl'),
-    `${injected.map((item) => JSON.stringify({ at: new Date().toISOString(), tool: 'exp_recall', intent: item.name, shadow: { overlapAt5: item.overlapAt5 } })).join('\n')}\n`,
+    `${injected.map((item) => JSON.stringify({ at: new Date().toISOString(), tool: 'engram_recall', intent: item.name, shadow: { overlapAt5: item.overlapAt5 } })).join('\n')}\n`,
     'utf8',
   )
 

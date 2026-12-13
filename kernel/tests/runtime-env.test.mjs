@@ -1,7 +1,7 @@
 /**
  * 运行环境 + appliesTo 门控（P1）
  *  - 设置里的 currentModel / currentTool / currentEnvironment 作为默认运行环境；
- *  - exp_recall 的 currentEnv 可字段级覆盖；
+ *  - engram_recall 的 currentEnv 可字段级覆盖；
  *  - match 正常返回、partial 降权保留、mismatch 默认隐藏（includeMismatched 才返回）；
  *  - 未配置/旧配置 → unscoped，不硬拦。
  * Run: node kernel/tests/runtime-env.test.mjs
@@ -39,8 +39,8 @@ const newAgent = () => {
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return {
     dir,
-    record: (input) => call('exp_record', input),
-    recall: (args) => call('exp_recall', { detail: true, limit: 8, ...args }),
+    record: (input) => call('engram_record', input),
+    recall: (args) => call('engram_recall', { detail: true, limit: 8, ...args }),
   }
 }
 

@@ -2,8 +2,8 @@
  * 0.38 R1 健壮性对抗（记录链路与对象记录）
  *
  * 覆盖《计划书-0.38-记录链路与对象记录》§6「健壮性」判据与任务书的破坏清单：
- *  1. 族名非法（对象词/裸泛词/超长/斜杠冒号/纯数字版本）——exp_family / exp_record / exp_object 三条建族路径；
- *  2. 方向（族内场景标签）——未登记 / 跨族 / 空 / 超长 / 缺 family 的 exp_type label；
+ *  1. 族名非法（对象词/裸泛词/超长/斜杠冒号/纯数字版本）——engram_family / engram_record / engram_object 三条建族路径；
+ *  2. 方向（族内场景标签）——未登记 / 跨族 / 空 / 超长 / 缺 family 的 engram_type label；
  *  3. 对象链畸形——chain 空数组/非数组、outcome 乱值、重名对象、branch when 为空；
  *  4. 词表坏文件——tag-registry.json 非法 JSON / 错形状 / 是目录，ensureTagOverrides 与 registrySnapshot 不崩；
  *  5. 并发——同一 dataDir 连续两次写不同经验，不丢不重；
@@ -94,15 +94,15 @@ const BAD_PATH_FAMILIES = ['a/b', 'a:b', '1.2.3']
 const LONG_FAMILY = '一二三四五六七八九十十一十二三' // 13 字，上限 12
 
 /* ------------------------------------------------------------------ */
-/* 1. 族名非法：exp_family create                                      */
+/* 1. 族名非法：engram_family create                                      */
 /* ------------------------------------------------------------------ */
 
-check('exp_family create 拒绝对象词（代码/课件/脚本），且不登记任何族', () => {
+check('engram_family create 拒绝对象词（代码/课件/脚本），且不登记任何族', () => {
   const dir = newDir('family-object-word')
   const call = makeTools(dir)
   for (const family of BAD_OBJECT_FAMILIES) {
     assert.throws(
-      () => call('exp_family', { action: 'create', family }),
+      () => call('engram_family', { action: 'create', family }),
       /对象词/u,
       `族名「${family}」应被拒（对象词不能当族名）`,
     )
@@ -111,12 +111,12 @@ check('exp_family create 拒绝对象词（代码/课件/脚本），且不登�
   assert.deepEqual(readFamilyRegistry(dir).map((entry) => entry.name), [], '非法 create 不应写族 id 注册表')
 })
 
-check('exp_family create 拒绝裸泛词（执行/校验/操作/处理）', () => {
+check('engram_family create 拒绝裸泛词（执行/校验/操作/处理）', () => {
   const dir = newDir('family-generic-word')
   const call = makeTools(dir)
   for (const family of BAD_GENERIC_FAMILIES) {
     assert.throws(
-      () => call('exp_family', { action: 'create', family }),
+      () => call('engram_family', { action: 'create', family }),
       /太泛/u,
       `族名「${family}」应被拒（裸泛词不能当族名）`,
     )
@@ -124,19 +124,19 @@ check('exp_family create 拒绝裸泛词（执行/校验/操作/处理）', () =
   assert.deepEqual(readFamilyRegistry(dir).map((entry) => entry.name), [], '非法 create 不应写族 id 注册表')
 })
 
-check('exp_family create 拒绝超长族名（13 字 > 12 字上限）', () => {
+check('engram_family create 拒绝超长族名（13 字 > 12 字上限）', () => {
   const dir = newDir('family-too-long')
   const call = makeTools(dir)
-  assert.throws(() => call('exp_family', { action: 'create', family: LONG_FAMILY }), /最多 12 字/u)
+  assert.throws(() => call('engram_family', { action: 'create', family: LONG_FAMILY }), /最多 12 字/u)
   assert.deepEqual(readFamilyRegistry(dir).map((entry) => entry.name), [], '超长族名不应写族 id 注册表')
 })
 
-check('exp_family create 拒绝路径/冒号/纯数字版本（a/b、a:b、1.2.3）', () => {
+check('engram_family create 拒绝路径/冒号/纯数字版本（a/b、a:b、1.2.3）', () => {
   const dir = newDir('family-path-version')
   const call = makeTools(dir)
   for (const family of BAD_PATH_FAMILIES) {
     assert.throws(
-      () => call('exp_family', { action: 'create', family }),
+      () => call('engram_family', { action: 'create', family }),
       /路径\/版本号/u,
       `族名「${family}」应被拒（路径/版本号不能当族名）`,
     )
@@ -144,69 +144,69 @@ check('exp_family create 拒绝路径/冒号/纯数字版本（a/b、a:b、1.2.3
   assert.deepEqual(readFamilyRegistry(dir).map((entry) => entry.name), [], '非法 create 不应写族 id 注册表')
 })
 
-check('exp_family create 拒绝空 / 纯空白 / 保留名「未分族」', () => {
+check('engram_family create 拒绝空 / 纯空白 / 保留名「未分族」', () => {
   const dir = newDir('family-blank-reserved')
   const call = makeTools(dir)
   for (const family of ['', '   ']) {
-    assert.throws(() => call('exp_family', { action: 'create', family }), /族名不能为空/u, `入参 ${JSON.stringify(family)}`)
+    assert.throws(() => call('engram_family', { action: 'create', family }), /族名不能为空/u, `入参 ${JSON.stringify(family)}`)
   }
-  assert.throws(() => call('exp_family', { action: 'create', family: '未分族' }), /保留族名/u)
+  assert.throws(() => call('engram_family', { action: 'create', family: '未分族' }), /保留族名/u)
   assert.deepEqual(readFamilyRegistry(dir).map((entry) => entry.name), [], '非法 create 不应写族 id 注册表')
 })
 
-check('[缺陷] 族名版本号拒绝必须覆盖 v 前缀：exp_family create / exp_object 步都应拒 v1.2.3', () => {
+check('[缺陷] 族名版本号拒绝必须覆盖 v 前缀：engram_family create / engram_object 步都应拒 v1.2.3', () => {
   const dir = newDir('family-version-v')
   const call = makeTools(dir)
   assert.throws(
-    () => call('exp_family', { action: 'create', family: 'v1.2.3' }),
+    () => call('engram_family', { action: 'create', family: 'v1.2.3' }),
     /路径\/版本号|版本号/u,
     'v1.2.3 与 1.2.3 一样是版本号，不应能建族；当前 create 成功',
   )
   assert.throws(
-    () => call('exp_object', { action: 'create', object: '版本族对象', chain: [{ family: 'v1.2.3' }] }),
+    () => call('engram_object', { action: 'create', object: '版本族对象', chain: [{ family: 'v1.2.3' }] }),
     /路径\/版本号|版本号/u,
     'v1.2.3 作为对象步族名也应被拒；当前可能自动建出违规族',
   )
 })
 
-check('exp_family rename / merge / assign 的目标族名同样过校验，且不改动存量行', () => {
+check('engram_family rename / merge / assign 的目标族名同样过校验，且不改动存量行', () => {
   const dir = newDir('family-target-invalid')
   const call = makeTools(dir)
-  const receipt = call('exp_record', { intent: '构建产物的做法', action: '构建产物并核对哈希', outcome: 'success', family: '构建产物' })
+  const receipt = call('engram_record', { intent: '构建产物的做法', action: '构建产物并核对哈希', outcome: 'success', family: '构建产物' })
   assert.ok(receipt.id, `铺底记录应成功：${JSON.stringify(receipt)}`)
 
-  assert.throws(() => call('exp_family', { action: 'rename', family: '构建产物', newName: '代码' }), /对象词/u)
-  assert.throws(() => call('exp_family', { action: 'merge', names: ['构建产物'], newName: '执行' }), /太泛/u)
-  assert.throws(() => call('exp_family', { action: 'assign', ids: [receipt.id], family: '代码' }), /对象词/u)
+  assert.throws(() => call('engram_family', { action: 'rename', family: '构建产物', newName: '代码' }), /对象词/u)
+  assert.throws(() => call('engram_family', { action: 'merge', names: ['构建产物'], newName: '执行' }), /太泛/u)
+  assert.throws(() => call('engram_family', { action: 'assign', ids: [receipt.id], family: '代码' }), /对象词/u)
   assert.equal(rowOf(dir, receipt.id).family, '构建产物', '被拒的 assign/rename/merge 不应改动存量行的族')
 })
 
 /* ------------------------------------------------------------------ */
-/* 2. 族名非法：exp_record / exp_object                                */
+/* 2. 族名非法：engram_record / engram_object                                */
 /* ------------------------------------------------------------------ */
 
-check('exp_record 显式违规族名（未传 force）返回 skipped，且不落库', () => {
+check('engram_record 显式违规族名（未传 force）返回 skipped，且不落库', () => {
   const dir = newDir('record-family-invalid')
   const call = makeTools(dir)
   for (const family of ['代码', '执行', LONG_FAMILY, 'a/b', '1.2.3']) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `违规族拒记 ${family}`,
       action: `按流程做一些具体的事 ${family}`,
       outcome: 'success',
       family,
     })
     assert.equal(out.skipped, true, `显式族名「${family}」应被拒记，实际回执：${JSON.stringify(out)}`)
-    assertNoFamily(dir, family, 'exp_record 非 force')
+    assertNoFamily(dir, family, 'engram_record 非 force')
   }
   assert.equal(rowsOf(dir).length, 0, '全部被拒记时库应保持 0 条')
 })
 
-check('[缺陷] exp_record 的 force 不得让违规族名落库（门槛可绕、族名合法性不可绕）', () => {
+check('[缺陷] engram_record 的 force 不得让违规族名落库（门槛可绕、族名合法性不可绕）', () => {
   const dir = newDir('record-force-bad-family')
   const call = makeTools(dir)
   const accepted = []
   for (const family of ['代码', '执行', LONG_FAMILY, 'a/b', '1.2.3']) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `force 违规族 ${family}`,
       action: `按流程再做一些具体的事 ${family}`,
       outcome: 'success',
@@ -219,10 +219,10 @@ check('[缺陷] exp_record 的 force 不得让违规族名落库（门槛可绕�
   assert.deepEqual(accepted, [], `force 后违规族名仍落库：${JSON.stringify(accepted)}；预期这些族名全部返回 skipped`)
 })
 
-check('[缺陷] exp_record 由动作标签推导出的族名不得是泛词（泛词不许落库）', () => {
+check('[缺陷] engram_record 由动作标签推导出的族名不得是泛词（泛词不许落库）', () => {
   const dir = newDir('record-derived-generic')
   const call = makeTools(dir)
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '推导族测试：只给动作标签不给 family',
     action: '按流程把改动交给远端并确认结果',
     outcome: 'success',
@@ -237,7 +237,7 @@ check('[缺陷] exp_record 由动作标签推导出的族名不得是泛词（�
   )
 })
 
-check('exp_object 步族名非法时拒收，且不建对象 / 不登记族 id（不绕过 exp_family 校验）', () => {
+check('engram_object 步族名非法时拒收，且不建对象 / 不登记族 id（不绕过 engram_family 校验）', () => {
   const dir = newDir('object-family-invalid')
   const call = makeTools(dir)
   const cases = [
@@ -250,7 +250,7 @@ check('exp_object 步族名非法时拒收，且不建对象 / 不登记族 id�
   ]
   for (const [family, pattern] of cases) {
     assert.throws(
-      () => call('exp_object', { action: 'create', object: `非法族对象-${family}`, chain: [{ family }] }),
+      () => call('engram_object', { action: 'create', object: `非法族对象-${family}`, chain: [{ family }] }),
       pattern,
       `对象步族名「${family}」应被拒`,
     )
@@ -263,45 +263,45 @@ check('exp_object 步族名非法时拒收，且不建对象 / 不登记族 id�
 /* 3. 方向（族内场景标签）                                             */
 /* ------------------------------------------------------------------ */
 
-check('exp_type label 登记方向：缺 family / family 是违规族名 都报错', () => {
+check('engram_type label 登记方向：缺 family / family 是违规族名 都报错', () => {
   const dir = newDir('label-direction-invalid')
   const call = makeTools(dir)
-  const receipt = call('exp_record', { intent: '写契约断言的做法', action: '按宿主契约写断言并跑绿', outcome: 'success', family: '写断言' })
+  const receipt = call('engram_record', { intent: '写契约断言的做法', action: '按宿主契约写断言并跑绿', outcome: 'success', family: '写断言' })
   assert.ok(receipt.id)
 
   assert.throws(
-    () => call('exp_type', { action: 'label', id: receipt.id, labels: '新方向甲', facet: 'direction' }),
+    () => call('engram_type', { action: 'label', id: receipt.id, labels: '新方向甲', facet: 'direction' }),
     /family/u,
     '登记方向缺 family 应报错',
   )
   assert.throws(
-    () => call('exp_type', { action: 'label', id: receipt.id, labels: '新方向乙', facet: 'direction', family: '代码' }),
+    () => call('engram_type', { action: 'label', id: receipt.id, labels: '新方向乙', facet: 'direction', family: '代码' }),
     /对象词/u,
     'family 是对象词时应报错（家族名校验不能漏）',
   )
   assert.equal(directionsOfFamily('代码').length, 0, '被拒的方向登记不应落进词表')
 })
 
-check('exp_type label 把方向挂到别的族的经验上：归属族不符必须报错', () => {
+check('engram_type label 把方向挂到别的族的经验上：归属族不符必须报错', () => {
   const dir = newDir('label-direction-cross-family')
   const call = makeTools(dir)
-  const receipt = call('exp_record', { intent: '写契约断言的做法', action: '按宿主契约写断言并跑绿', outcome: 'success', family: '写断言' })
+  const receipt = call('engram_record', { intent: '写契约断言的做法', action: '按宿主契约写断言并跑绿', outcome: 'success', family: '写断言' })
   saveTagOverride(dir, { name: '测例先行', facet: 'direction', family: '跑校验' })
 
   assert.throws(
-    () => call('exp_type', { action: 'label', id: receipt.id, labels: '测例先行' }),
+    () => call('engram_type', { action: 'label', id: receipt.id, labels: '测例先行' }),
     /不符/u,
     '方向「测例先行」属于族「跑校验」，挂到「写断言」经验上应报错',
   )
   assert.ok(!(rowOf(dir, receipt.id).context || []).includes('测例先行'), '被拒的方向不应写进经验 context')
 })
 
-check('[缺陷] exp_record 引用其他族的方向标签必须拒收或提示（记录路径同样受控）', () => {
+check('[缺陷] engram_record 引用其他族的方向标签必须拒收或提示（记录路径同样受控）', () => {
   const dir = newDir('record-direction-cross-family')
   const call = makeTools(dir)
   saveTagOverride(dir, { name: '测例先行', facet: 'direction', family: '跑校验' })
 
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '写断言的做法：引用别的族的方向',
     action: '按宿主契约写断言并跑绿',
     outcome: 'success',
@@ -311,16 +311,16 @@ check('[缺陷] exp_record 引用其他族的方向标签必须拒收或提示�
   const row = out.id ? rowOf(dir, out.id) : undefined
   assert.ok(
     out.skipped === true || /不符|不属于|方向/u.test(String(out.tagWarning || '')),
-    `跨族方向「测例先行」（属 跑校验）挂到「写断言」的 exp_record 应拒记或至少给方向告警；实际回执 ${JSON.stringify(out)}，落库 context=${JSON.stringify(row && row.context)}`,
+    `跨族方向「测例先行」（属 跑校验）挂到「写断言」的 engram_record 应拒记或至少给方向告警；实际回执 ${JSON.stringify(out)}，落库 context=${JSON.stringify(row && row.context)}`,
   )
 })
 
-check('exp_record 引用本族已登记方向：正常接受（对照，证明校验可做）', () => {
+check('engram_record 引用本族已登记方向：正常接受（对照，证明校验可做）', () => {
   const dir = newDir('record-direction-same-family')
   const call = makeTools(dir)
   saveTagOverride(dir, { name: '契约断言', facet: 'direction', family: '写断言' })
 
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '写契约断言的做法（本族方向）',
     action: '按宿主契约写断言并跑绿',
     outcome: 'success',
@@ -334,18 +334,18 @@ check('exp_record 引用本族已登记方向：正常接受（对照，证明�
   assert.equal(directionFamilyOf('契约断言'), '写断言')
 })
 
-check('[缺陷] exp_type label 登记方向时，family 必须已登记（行没有族也不能挂到不存在的族）', () => {
+check('[缺陷] engram_type label 登记方向时，family 必须已登记（行没有族也不能挂到不存在的族）', () => {
   const dir = newDir('label-direction-unregistered-family')
   const call = makeTools(dir)
-  // 动作文本「斟酌措辞与节奏」推不出族 → 行没有 family，走 exp_type label 时 rowFamily='' 会跳过归属族比对。
-  const receipt = call('exp_record', { intent: '某个还没分族的具体任务', action: '斟酌措辞与节奏', outcome: 'success' })
+  // 动作文本「斟酌措辞与节奏」推不出族 → 行没有 family，走 engram_type label 时 rowFamily='' 会跳过归属族比对。
+  const receipt = call('engram_record', { intent: '某个还没分族的具体任务', action: '斟酌措辞与节奏', outcome: 'success' })
   assert.ok(receipt.id, `铺底记录应成功：${JSON.stringify(receipt)}`)
   const before = rowOf(dir, receipt.id)
   assert.equal(before.family, undefined, `铺底行必须无族才能打到该分支；实际 family=${before.family}`)
 
   let accepted = null
   try {
-    accepted = call('exp_type', { action: 'label', id: receipt.id, labels: '自由方向X', facet: 'direction', family: '从未登记的族' })
+    accepted = call('engram_type', { action: 'label', id: receipt.id, labels: '自由方向X', facet: 'direction', family: '从未登记的族' })
   } catch (error) {
     accepted = null
     assert.match(String(error && error.message), /已登记|未登记|不存在|不符|family/u, `方向归属族未登记时应有明确拒收理由，实际报错：${error && error.message}`)
@@ -358,7 +358,7 @@ check('[缺陷] exp_type label 登记方向时，family 必须已登记（行没
 })
 
 /* ------------------------------------------------------------------ */
-/* 4. exp_object 链畸形                                                */
+/* 4. engram_object 链畸形                                                */
 /* ------------------------------------------------------------------ */
 
 check('chain 空数组 / 非数组 / null / 步不是对象：明确报「至少要有 1 步」或「每一步都要有族名」', () => {
@@ -374,7 +374,7 @@ check('chain 空数组 / 非数组 / null / 步不是对象：明确报「至少
   ]
   for (const [label, chain, pattern] of cases) {
     assert.throws(
-      () => call('exp_object', { action: 'create', object: `畸形链-${label}`, chain }),
+      () => call('engram_object', { action: 'create', object: `畸形链-${label}`, chain }),
       pattern,
       `chain=${label} 应有明确报错`,
     )
@@ -387,17 +387,17 @@ check('outcome 乱值（great / 数字 / 布尔）在 create 与 append 都明�
   const call = makeTools(dir)
   for (const outcome of ['great', 1, true]) {
     assert.throws(
-      () => call('exp_object', { action: 'create', object: `坏结果-${String(outcome)}`, chain: [{ family: '跑测试', outcome }] }),
+      () => call('engram_object', { action: 'create', object: `坏结果-${String(outcome)}`, chain: [{ family: '跑测试', outcome }] }),
       /outcome 只能是/u,
       `outcome=${JSON.stringify(outcome)} 应被拒`,
     )
   }
   assert.equal(fs.existsSync(objectsFile(dir)), false, '坏 outcome 不应写出 objects.jsonl')
 
-  call('exp_object', { action: 'create', object: '好对象', chain: [{ family: '跑测试' }] })
+  call('engram_object', { action: 'create', object: '好对象', chain: [{ family: '跑测试' }] })
   for (const outcome of ['great', -1]) {
     assert.throws(
-      () => call('exp_object', { action: 'append', object: '好对象', chain: [{ family: '修复报错', outcome }] }),
+      () => call('engram_object', { action: 'append', object: '好对象', chain: [{ family: '修复报错', outcome }] }),
       /outcome 只能是/u,
     )
   }
@@ -407,10 +407,10 @@ check('outcome 乱值（great / 数字 / 布尔）在 create 与 append 都明�
 check('重名对象 create 拒绝（含空白归一后的重名），不覆盖已有对象', () => {
   const dir = newDir('object-duplicate')
   const call = makeTools(dir)
-  call('exp_object', { action: 'create', object: '重名对象', chain: [{ family: '跑测试' }] })
+  call('engram_object', { action: 'create', object: '重名对象', chain: [{ family: '跑测试' }] })
   const first = readObjects(dir)[0]
-  assert.throws(() => call('exp_object', { action: 'create', object: '重名对象', chain: [{ family: '安装依赖' }] }), /对象已存在/u)
-  assert.throws(() => call('exp_object', { action: 'create', object: '  重名对象  ', chain: [{ family: '安装依赖' }] }), /对象已存在/u)
+  assert.throws(() => call('engram_object', { action: 'create', object: '重名对象', chain: [{ family: '安装依赖' }] }), /对象已存在/u)
+  assert.throws(() => call('engram_object', { action: 'create', object: '  重名对象  ', chain: [{ family: '安装依赖' }] }), /对象已存在/u)
   const after = readObjects(dir)
   assert.equal(after.length, 1, '重名 create 不应新增对象')
   assert.equal(after[0].id, first.id, '重名 create 不应替换已有对象')
@@ -419,29 +419,29 @@ check('重名对象 create 拒绝（含空白归一后的重名），不覆盖�
 check('branch：when 空 / 泛话 / 非 failed 步 / 空 steps / 乱 result 都明确报错，且不挂分支', () => {
   const dir = newDir('object-branch-invalid')
   const call = makeTools(dir)
-  call('exp_object', {
+  call('engram_object', {
     action: 'create',
     object: '分支校验对象',
     chain: [{ family: '跑测试', outcome: 'failed' }, { family: '构建产物' }],
   })
   assert.throws(
-    () => call('exp_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [1], when: '', steps: [{ family: '修复报错' }] }),
+    () => call('engram_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [1], when: '', steps: [{ family: '修复报错' }] }),
     /when 必填/u,
   )
   assert.throws(
-    () => call('exp_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [1], when: '失败', steps: [{ family: '修复报错' }] }),
+    () => call('engram_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [1], when: '失败', steps: [{ family: '修复报错' }] }),
     /具体意外/u,
   )
   assert.throws(
-    () => call('exp_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [2], when: '报错信息 X', steps: [{ family: '修复报错' }] }),
+    () => call('engram_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [2], when: '报错信息 X', steps: [{ family: '修复报错' }] }),
     /failed/u,
   )
   assert.throws(
-    () => call('exp_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [1], when: '报错信息 X', steps: [] }),
+    () => call('engram_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [1], when: '报错信息 X', steps: [] }),
     /至少要有 1 步/u,
   )
   assert.throws(
-    () => call('exp_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [1], when: '报错信息 X', steps: [{ family: '修复报错' }], result: 'maybe' }),
+    () => call('engram_object', { action: 'branch', object: '分支校验对象', chainIndex: 1, stepPath: [1], when: '报错信息 X', steps: [{ family: '修复报错' }], result: 'maybe' }),
     /result 只能是/u,
   )
   const step = readObjects(dir)[0].chains[0].steps[0]
@@ -451,11 +451,11 @@ check('branch：when 空 / 泛话 / 非 failed 步 / 空 steps / 乱 result 都�
 check('append 非法链 / 非法族名：报错且原对象步数不变（不产生半条链）', () => {
   const dir = newDir('object-append-invalid')
   const call = makeTools(dir)
-  call('exp_object', { action: 'create', object: '追加校验对象', chain: [{ family: '跑测试' }] })
-  assert.throws(() => call('exp_object', { action: 'append', object: '追加校验对象', chain: [] }), /至少要有 1 步/u)
-  assert.throws(() => call('exp_object', { action: 'append', object: '追加校验对象', chain: [{ family: '代码' }] }), /对象词/u)
+  call('engram_object', { action: 'create', object: '追加校验对象', chain: [{ family: '跑测试' }] })
+  assert.throws(() => call('engram_object', { action: 'append', object: '追加校验对象', chain: [] }), /至少要有 1 步/u)
+  assert.throws(() => call('engram_object', { action: 'append', object: '追加校验对象', chain: [{ family: '代码' }] }), /对象词/u)
   assert.throws(
-    () => call('exp_object', { action: 'append', object: '追加校验对象', chainIndex: 1, chain: [{ family: '执行' }] }),
+    () => call('engram_object', { action: 'append', object: '追加校验对象', chainIndex: 1, chain: [{ family: '执行' }] }),
     /太泛/u,
   )
   const obj = readObjects(dir)[0]
@@ -471,28 +471,28 @@ check('对象步 direction：未登记 / 跨族 / 超长被拒；空/空白视�
   saveTagOverride(dir, { name: '测例先行', facet: 'direction', family: '跑校验' })
 
   assert.throws(
-    () => call('exp_object', { action: 'create', object: '方向未登记', chain: [{ family: '写断言', direction: '自由文本方向' }] }),
+    () => call('engram_object', { action: 'create', object: '方向未登记', chain: [{ family: '写断言', direction: '自由文本方向' }] }),
     /方向/u,
     '未登记方向应被拒',
   )
   assert.throws(
-    () => call('exp_object', { action: 'create', object: '方向跨族', chain: [{ family: '写断言', direction: '测例先行' }] }),
+    () => call('engram_object', { action: 'create', object: '方向跨族', chain: [{ family: '写断言', direction: '测例先行' }] }),
     /不属于/u,
     '跨族方向应被拒',
   )
   assert.throws(
-    () => call('exp_object', { action: 'create', object: '方向超长', chain: [{ family: '写断言', direction: '方'.repeat(50) }] }),
+    () => call('engram_object', { action: 'create', object: '方向超长', chain: [{ family: '写断言', direction: '方'.repeat(50) }] }),
     /方向/u,
     '超长方向应被拒',
   )
 
   for (const [label, direction] of [['空串', ''], ['纯空白', '   ']]) {
-    const out = call('exp_object', { action: 'create', object: `方向${label}`, chain: [{ family: '写断言', direction }] })
+    const out = call('engram_object', { action: 'create', object: `方向${label}`, chain: [{ family: '写断言', direction }] })
     const step = readObjects(dir).find((obj) => obj.id === out.id).chains[0].steps[0]
     assert.equal(step.direction, undefined, `direction=${JSON.stringify(direction)} 应视为未提供，不应落空方向`)
   }
 
-  const ok = call('exp_object', { action: 'create', object: '方向合法', chain: [{ family: '写断言', direction: '契约断言' }] })
+  const ok = call('engram_object', { action: 'create', object: '方向合法', chain: [{ family: '写断言', direction: '契约断言' }] })
   const okStep = readObjects(dir).find((obj) => obj.id === ok.id).chains[0].steps[0]
   assert.equal(okStep.direction, '契约断言', '本族已登记方向应落库')
 })
@@ -567,8 +567,8 @@ check('合法 JSON 但 direction 缺 family：加载不崩，且该方向不会�
 check('同一 dataDir 连续两次写不同经验：不丢、不重、id 不冲突', () => {
   const dir = newDir('concurrent-two-writes')
   const call = makeTools(dir)
-  const first = call('exp_record', { intent: '并发任务甲的做法', action: '先写断言再跑绿', outcome: 'success', family: '写断言' })
-  const second = call('exp_record', { intent: '并发任务乙的做法', action: '构建产物并核对哈希', outcome: 'success', family: '构建产物' })
+  const first = call('engram_record', { intent: '并发任务甲的做法', action: '先写断言再跑绿', outcome: 'success', family: '写断言' })
+  const second = call('engram_record', { intent: '并发任务乙的做法', action: '构建产物并核对哈希', outcome: 'success', family: '构建产物' })
   assert.ok(first.id && second.id, '两次写入都应成功')
   assert.notEqual(first.id, second.id, '两条经验 id 不应相同')
 
@@ -583,10 +583,10 @@ check('同一 dataDir 连续两次写不同经验：不丢、不重、id 不冲�
 check('force 仍能覆盖记录门槛（通用单步 git status：不加 force 拒记，加 force 记）', () => {
   const dir = newDir('force-gate')
   const call = makeTools(dir)
-  const plain = call('exp_record', { intent: '查看仓库状态', action: 'git status', outcome: 'success' })
+  const plain = call('engram_record', { intent: '查看仓库状态', action: 'git status', outcome: 'success' })
   assert.equal(plain.skipped, true, `通用单步应被记录门槛拒记：${JSON.stringify(plain)}`)
 
-  const forced = call('exp_record', { intent: '查看仓库状态（确认门槛）', action: 'git status', outcome: 'success', force: true })
+  const forced = call('engram_record', { intent: '查看仓库状态（确认门槛）', action: 'git status', outcome: 'success', force: true })
   assert.ok(forced.id, `force 应能覆盖记录门槛：${JSON.stringify(forced)}`)
   assert.ok(rowOf(dir, forced.id), 'force 记录应真的落库')
 })

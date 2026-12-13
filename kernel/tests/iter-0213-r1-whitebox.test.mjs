@@ -60,7 +60,7 @@ const PROBE_WEAK = '技能复用回执'
 function seedTemplate() {
   const dir = newDir()
   const tools = buildTools(defineTool, { dataDir: dir })
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  const record = tools.find((tool) => tool.name === 'engram_record')
   for (const index of [1, 2, 3]) {
     record.execute({ intent: SEED_INTENT(index), action: SEED_ACTION, outcome: 'success', typeName: '测试迭代', context: ['代码', '校验'] })
   }
@@ -74,7 +74,7 @@ const copyOfTemplate = () => {
   return dir
 }
 const toolsOf = (dir, config = {}) => buildTools(defineTool, { dataDir: dir, ...config })
-const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'exp_record')
+const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'engram_record')
 
 /* ------------------------------------------------------------------ */
 /* ① autoRouteMinScore 取值边界真值表                                    */
@@ -323,7 +323,7 @@ await check('⑦ 瘦身档提示段：active=0 与 active=12345 都 ≤160 字�
   const hintEmpty = renderHintSlim({ dataDir: emptyDir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(hintEmpty.length <= 160, `active=0 实长 ${hintEmpty.length}：${hintEmpty}`)
   assert.ok(hintEmpty.includes('主分类'), `active=0 提示段缺「主分类」：${hintEmpty}`)
-  assert.ok(hintEmpty.includes('exp_record'), '主分类引导要挂在 exp_record 上')
+  assert.ok(hintEmpty.includes('engram_record'), '主分类引导要挂在 engram_record 上')
 
   const bigDir = newDir()
   const store = readStore(bigDir)
@@ -353,8 +353,8 @@ await check('⑦ 瘦身档提示段：active=0 与 active=12345 都 ≤160 字�
 await check('⑤ shadow 落盘：top5 截断、tagTop 只留非空 id、overlapAt5 与 tagTop∩typeTop 一致', () => {
   const dir = newDir()
   const tools = toolsOf(dir)
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
   const intents = ['提交并校验 PPT 课件甲', '提交并校验 PPT 课件乙', '提交并校验 PPT 课件丙', '提交并校验 PPT 课件丁', '提交并校验 PPT 课件戊', '提交并校验 PPT 课件己', '提交并校验 PPT 课件庚', '提交并校验 PPT 课件辛']
   intents.forEach((intent, index) => {
     record.execute({ intent, action: `第 ${index} 种做法：提交并校验`, outcome: index % 2 === 0 ? 'success' : 'failed', typeName: 'PPT / 课件', context: ['提交', 'PPT'], kind: 'step', taskId: `tk-${index}`, stepIndex: 1, stepTotal: 1 })
@@ -375,7 +375,7 @@ await check('⑤ shadow 落盘：top5 截断、tagTop 只留非空 id、overlapA
 
   const rows = readUsage(dir, 20)
   const last = rows[rows.length - 1]
-  assert.equal(last.tool, 'exp_recall')
+  assert.equal(last.tool, 'engram_recall')
   assert.ok(last.shadow !== undefined && last.shadow !== null, 'tagShadow 开启时 usage 行必须有 shadow')
   const shadow = last.shadow
 

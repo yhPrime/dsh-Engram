@@ -2,9 +2,9 @@
  * 0.27.0 P0 分族存储 · 第 4 轮黑盒测试（R4）
  *
  * 目标：**只走公开入口**做全链路回归，覆盖任务书 R4 的四个角度：
- *  A) 迁移（CLI）→ exp_record（含显式 family）→ exp_recall → exp_feedback →
- *     exp_type rename/merge/delete/assign → 删 manifest 重建 → 再记录 → 迁移工具幂等；
- *  B) exp_type create 空分类 → 删 manifest → 仍可读（含「只剩空分类、没有任何经验行」的边界）；
+ *  A) 迁移（CLI）→ engram_record（含显式 family）→ engram_recall → engram_feedback →
+ *     engram_type rename/merge/delete/assign → 删 manifest 重建 → 再记录 → 迁移工具幂等；
+ *  B) engram_type create 空分类 → 删 manifest → 仍可读（含「只剩空分类、没有任何经验行」的边界）；
  *  C) manifest / _index / _type 三件套的丢失组合（单丢、双丢、全丢、损坏、声明截断/缺文件）；
  *  D) 迁移工具幂等、dry-run 不写盘、缺 manifest 退出码。
  *
@@ -337,7 +337,7 @@ test('01) 迁移 → 记录（显式 family / 动作标签 / 无族）→ 召回
   try {
     const bucketsBefore = snapshotTree(path.join(copy, 'buckets'))
     const tools = makeTools(copy)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const explicit = record.execute({ intent: '迁移后显式族发布', action: 'git push --tags', context: ['DSH插件', '推送'], family: '发布', typeName: '开发', outcome: 'success' }, AGENT)
     const byTag = record.execute({ intent: '迁移后按标签成族', action: 'npm run verify', context: ['DSH插件', '校验'], typeName: '开发', outcome: 'success' }, AGENT)
     const noTag = record.execute({ intent: '迁移后无动作标签', action: '写一段说明', context: ['DSH插件'], typeName: '开发', outcome: 'success' }, AGENT)
@@ -355,12 +355,12 @@ test('01) 迁移 → 记录（显式 family / 动作标签 / 无族）→ 召回
       assert.deepEqual(rows.get(row.id), row, `${row.id} 被新记录改动`)
     }
 
-    const recall = toolOf(tools, 'exp_recall').execute({ intent: '迁移后显式族发布', limit: 8, all: true }, AGENT)
+    const recall = toolOf(tools, 'engram_recall').execute({ intent: '迁移后显式族发布', limit: 8, all: true }, AGENT)
     const hitIds = recallEvidenceIds(recall)
     assert.ok(hitIds.has(explicit.id), `显式族新记录未被召回：${JSON.stringify([...hitIds])}`)
     assert.ok(hitIds.has('ex_e') || hitIds.has('ex_a'), '迁移而来的推送族经验未被召回')
 
-    const fb = toolOf(tools, 'exp_feedback').execute({ id: 'ex_a', result: 'helped', note: 'R4 黑盒' }, AGENT)
+    const fb = toolOf(tools, 'engram_feedback').execute({ id: 'ex_a', result: 'helped', note: 'R4 黑盒' }, AGENT)
     assert.equal(fb.action, 'feedback')
     assert.equal(fb.id, 'ex_a')
     const afterFeedback = readStore(copy)
@@ -384,16 +384,16 @@ test('02) 迁移后 create 空分类 → 记录进其中一个 → 删 manifest�
   const { base, copy } = migratedCopy('create-empty')
   try {
     const tools = makeTools(copy)
-    const typeTool = toolOf(tools, 'exp_type')
+    const typeTool = toolOf(tools, 'engram_type')
     const filled = typeTool.execute({ action: 'create', name: '空分类甲' }, AGENT)
     const keptEmpty = typeTool.execute({ action: 'create', name: '空分类乙' }, AGENT)
     assert.equal(filled.action, 'create')
     assert.equal(keptEmpty.action, 'create')
 
-    const rec = toolOf(tools, 'exp_record').execute({ intent: '空分类甲的第一条', action: '写进空分类', context: ['DSH插件', '校验'], family: '校验', typeName: '空分类甲', outcome: 'success' }, AGENT)
-    const recall = toolOf(tools, 'exp_recall').execute({ intent: '空分类甲的第一条', limit: 5, all: true }, AGENT)
+    const rec = toolOf(tools, 'engram_record').execute({ intent: '空分类甲的第一条', action: '写进空分类', context: ['DSH插件', '校验'], family: '校验', typeName: '空分类甲', outcome: 'success' }, AGENT)
+    const recall = toolOf(tools, 'engram_recall').execute({ intent: '空分类甲的第一条', limit: 5, all: true }, AGENT)
     assert.ok(recallEvidenceIds(recall).has(rec.id), '写进空分类的记录未被召回')
-    const fb = toolOf(tools, 'exp_feedback').execute({ id: rec.id, result: 'helped' }, AGENT)
+    const fb = toolOf(tools, 'engram_feedback').execute({ id: rec.id, result: 'helped' }, AGENT)
     assert.equal(fb.action, 'feedback')
 
     const before = readStore(copy)
@@ -416,12 +416,12 @@ test('03) 迁移后 rename → 记录新名 → 召回 → 反馈 → 删 manife
   const { base, copy, before } = migratedCopy('rename')
   try {
     const tools = makeTools(copy)
-    const renamed = toolOf(tools, 'exp_type').execute({ action: 'rename', name: '开发', newName: '研发部' }, AGENT)
+    const renamed = toolOf(tools, 'engram_type').execute({ action: 'rename', name: '开发', newName: '研发部' }, AGENT)
     assert.equal(renamed.action, 'rename')
     assert.equal(renamed.to, '研发部')
-    const rec = toolOf(tools, 'exp_record').execute({ intent: '研发部的新记录', action: '改名后记录', context: ['DSH插件', '推送'], family: '发布', typeName: '研发部', outcome: 'success' }, AGENT)
-    assert.ok(recallEvidenceIds(toolOf(tools, 'exp_recall').execute({ intent: '研发部的新记录', limit: 5, all: true }, AGENT)).has(rec.id), '改名后的新记录未被召回')
-    toolOf(tools, 'exp_feedback').execute({ id: rec.id, result: 'helped' }, AGENT)
+    const rec = toolOf(tools, 'engram_record').execute({ intent: '研发部的新记录', action: '改名后记录', context: ['DSH插件', '推送'], family: '发布', typeName: '研发部', outcome: 'success' }, AGENT)
+    assert.ok(recallEvidenceIds(toolOf(tools, 'engram_recall').execute({ intent: '研发部的新记录', limit: 5, all: true }, AGENT)).has(rec.id), '改名后的新记录未被召回')
+    toolOf(tools, 'engram_feedback').execute({ id: rec.id, result: 'helped' }, AGENT)
 
     const after = readStore(copy)
     const dev = after.types.find((type) => String(type.id) === 'ty_dev')
@@ -448,7 +448,7 @@ test('04) 迁移后 merge（非空分类）→ 记录 → 召回 → 删 manifes
   const { base, copy } = migratedCopy('merge')
   try {
     const tools = makeTools(copy)
-    const merged = toolOf(tools, 'exp_type').execute({ action: 'merge', names: ['办公'], newName: '开发' }, AGENT)
+    const merged = toolOf(tools, 'engram_type').execute({ action: 'merge', names: ['办公'], newName: '开发' }, AGENT)
     assert.equal(merged.action, 'merge')
     assert.equal(merged.moved, 1)
     assert.equal(merged.removed, 1)
@@ -460,9 +460,9 @@ test('04) 迁移后 merge（非空分类）→ 记录 → 召回 → 删 manifes
     assert.equal(mergedRow.family, '编写', '合并不应改族名')
     assert.equal(typeDirNames(copy).includes('ty_office'), false, '被合并分类的目录未清理')
 
-    const rec = toolOf(tools, 'exp_record').execute({ intent: '合并后新记录', action: '合并后做法', context: ['DSH插件', '编写'], family: '编写', typeName: '开发', outcome: 'success' }, AGENT)
+    const rec = toolOf(tools, 'engram_record').execute({ intent: '合并后新记录', action: '合并后做法', context: ['DSH插件', '编写'], family: '编写', typeName: '开发', outcome: 'success' }, AGENT)
     assert.equal(byId(readStore(copy).experiences).get(rec.id).family, '编写')
-    assert.ok(recallEvidenceIds(toolOf(tools, 'exp_recall').execute({ intent: '合并后新记录', limit: 5, all: true }, AGENT)).has(rec.id), '合并后新记录未被召回')
+    assert.ok(recallEvidenceIds(toolOf(tools, 'engram_recall').execute({ intent: '合并后新记录', limit: 5, all: true }, AGENT)).has(rec.id), '合并后新记录未被召回')
 
     deleteManifest(copy)
     const recovered = readStore(copy)
@@ -479,7 +479,7 @@ test('05) 迁移后 delete（非空分类）→ 行挂未分类、族保留 → 
   const { base, copy } = migratedCopy('delete')
   try {
     const tools = makeTools(copy)
-    const deleted = toolOf(tools, 'exp_type').execute({ action: 'delete', name: '办公' }, AGENT)
+    const deleted = toolOf(tools, 'engram_type').execute({ action: 'delete', name: '办公' }, AGENT)
     assert.equal(deleted.action, 'delete')
     assert.equal(deleted.moved, 1)
     const afterDelete = readStore(copy)
@@ -490,8 +490,8 @@ test('05) 迁移后 delete（非空分类）→ 行挂未分类、族保留 → 
     assert.equal(officeRow.family, '编写', '删除分类不应改族名')
     assert.equal(typeDirNames(copy).includes('ty_office'), false, '被删分类的目录未清理')
 
-    const rec = toolOf(tools, 'exp_record').execute({ intent: '删分类后新记录', action: '删后做法', context: ['DSH插件'], family: '校验', outcome: 'success' }, AGENT)
-    assert.ok(recallEvidenceIds(toolOf(tools, 'exp_recall').execute({ intent: '删分类后新记录', limit: 5, all: true }, AGENT)).has(rec.id), '删分类后新记录未被召回')
+    const rec = toolOf(tools, 'engram_record').execute({ intent: '删分类后新记录', action: '删后做法', context: ['DSH插件'], family: '校验', outcome: 'success' }, AGENT)
+    assert.ok(recallEvidenceIds(toolOf(tools, 'engram_recall').execute({ intent: '删分类后新记录', limit: 5, all: true }, AGENT)).has(rec.id), '删分类后新记录未被召回')
 
     deleteManifest(copy)
     const recovered = readStore(copy)
@@ -508,8 +508,8 @@ test('06) 迁移后 assign 跨分类 → 族保留、源分类变空分类 → �
   const { base, copy } = migratedCopy('assign')
   try {
     const tools = makeTools(copy)
-    const created = toolOf(tools, 'exp_type').execute({ action: 'create', name: '工程' }, AGENT)
-    const assigned = toolOf(tools, 'exp_type').execute({ action: 'assign', id: 'ex_d', name: '工程' }, AGENT)
+    const created = toolOf(tools, 'engram_type').execute({ action: 'create', name: '工程' }, AGENT)
+    const assigned = toolOf(tools, 'engram_type').execute({ action: 'assign', id: 'ex_d', name: '工程' }, AGENT)
     assert.equal(assigned.action, 'assign')
     assert.equal(assigned.changed, true)
     const after = readStore(copy)
@@ -538,16 +538,16 @@ test('07) 全链路：记录→反馈→改名→合并→删除→删 manifest 
   try {
     const bucketsBefore = snapshotTree(path.join(copy, 'buckets'))
     const tools = makeTools(copy)
-    const rec = toolOf(tools, 'exp_record').execute({ intent: '全链路显式族发布', action: 'git push --follow-tags', context: ['DSH插件', '推送'], family: '发布', typeName: '开发', outcome: 'success', note: 'r4' }, AGENT)
-    const recall = toolOf(tools, 'exp_recall').execute({ intent: '全链路显式族发布', limit: 8, all: true }, AGENT)
+    const rec = toolOf(tools, 'engram_record').execute({ intent: '全链路显式族发布', action: 'git push --follow-tags', context: ['DSH插件', '推送'], family: '发布', typeName: '开发', outcome: 'success', note: 'r4' }, AGENT)
+    const recall = toolOf(tools, 'engram_recall').execute({ intent: '全链路显式族发布', limit: 8, all: true }, AGENT)
     assert.ok(recallEvidenceIds(recall).has(rec.id))
-    const fb = toolOf(tools, 'exp_feedback').execute({ id: rec.id, result: 'helped' }, AGENT)
+    const fb = toolOf(tools, 'engram_feedback').execute({ id: rec.id, result: 'helped' }, AGENT)
     assert.equal(fb.action, 'feedback')
 
-    assert.equal(toolOf(tools, 'exp_type').execute({ action: 'rename', name: '开发', newName: '研发' }, AGENT).to, '研发')
-    const merged = toolOf(tools, 'exp_type').execute({ action: 'merge', names: ['办公'], newName: '研发' }, AGENT)
+    assert.equal(toolOf(tools, 'engram_type').execute({ action: 'rename', name: '开发', newName: '研发' }, AGENT).to, '研发')
+    const merged = toolOf(tools, 'engram_type').execute({ action: 'merge', names: ['办公'], newName: '研发' }, AGENT)
     assert.equal(merged.moved, 1)
-    const deleted = toolOf(tools, 'exp_type').execute({ action: 'delete', name: '研发' }, AGENT)
+    const deleted = toolOf(tools, 'engram_type').execute({ action: 'delete', name: '研发' }, AGENT)
     assert.equal(deleted.moved, 6)
 
     const beforeRebuild = readStore(copy)
@@ -561,7 +561,7 @@ test('07) 全链路：记录→反馈→改名→合并→删除→删 manifest 
     assertTypeNames(rebuilt, [{ id: 'ty_other', name: '未分类' }], '全链路重建后')
     assertFamilyLayoutConsistent(copy, '全链路重建后')
 
-    const rec2 = toolOf(tools, 'exp_record').execute({ intent: '重建后新记录', action: '重建后做法', context: ['DSH插件', '校验'], family: '校验', outcome: 'success' }, AGENT)
+    const rec2 = toolOf(tools, 'engram_record').execute({ intent: '重建后新记录', action: '重建后做法', context: ['DSH插件', '校验'], family: '校验', outcome: 'success' }, AGENT)
     assert.equal(rec2.action, 'added')
     const afterRec2 = readStore(copy)
     assert.equal(afterRec2.experiences.length, 7)
@@ -630,7 +630,7 @@ test('09) 仅 manifest 丢失（含显式空分类）：行/族/名字完整恢�
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const empty = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    const empty = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
     const before = readStore(dir)
     deleteManifest(dir)
     const after = readStore(dir)
@@ -674,7 +674,7 @@ test('11) manifest 丢失 + _type 丢失（_index 在）：行/族恢复、名�
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const empty = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    const empty = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
     const before = readStore(dir)
     removeMetaFiles(dir, { index: false, type: true })
     deleteManifest(dir)
@@ -825,7 +825,7 @@ test('17) manifest 丢失 + _index 声明的族文件缺失：拒绝重建（点
   }
 })
 
-test('18) manifest 在 + _index 丢失：读正常；exp_record 后该类型 _index/_type 恢复；删 manifest 仍可重建', async () => {
+test('18) manifest 在 + _index 丢失：读正常；engram_record 后该类型 _index/_type 恢复；删 manifest 仍可重建', async () => {
   const dir = tempDir('index-lost-manifest-present')
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
@@ -836,7 +836,7 @@ test('18) manifest 在 + _index 丢失：读正常；exp_record 后该类型 _in
     assertTypeNames(readBack, [{ id: 'ty_dev', name: '开发' }, { id: 'ty_office', name: '办公' }], '_index 丢失后读')
 
     const tools = makeTools(dir)
-    const rec = toolOf(tools, 'exp_record').execute({ intent: '_index 丢失后新增', action: '写一条', context: ['DSH插件', '校验'], family: '新族', typeName: '开发', outcome: 'success' }, AGENT)
+    const rec = toolOf(tools, 'engram_record').execute({ intent: '_index 丢失后新增', action: '写一条', context: ['DSH插件', '校验'], family: '新族', typeName: '开发', outcome: 'success' }, AGENT)
     const touchedDir = String(readStore(dir).experiences.find((row) => row.id === rec.id).typeId)
     assert.ok(fs.existsSync(path.join(libraryRoot(dir), touchedDir, '_index.json')), '被触及类型的 _index.json 未恢复')
     assert.ok(fs.existsSync(path.join(libraryRoot(dir), touchedDir, '_type.json')), '被触及类型的 _type.json 未恢复')
@@ -853,7 +853,7 @@ test('18) manifest 在 + _index 丢失：读正常；exp_record 后该类型 _in
   }
 })
 
-test('19) manifest 在 + _type 丢失：读正常（名字来自 manifest）；exp_record 后 _type 恢复；删 manifest 名字不退化', () => {
+test('19) manifest 在 + _type 丢失：读正常（名字来自 manifest）；engram_record 后 _type 恢复；删 manifest 名字不退化', () => {
   const dir = tempDir('type-lost-manifest-present')
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
@@ -864,7 +864,7 @@ test('19) manifest 在 + _type 丢失：读正常（名字来自 manifest）；e
     assertTypeNames(readBack, [{ id: 'ty_dev', name: '开发' }, { id: 'ty_office', name: '办公' }], '_type 丢失后读')
 
     const tools = makeTools(dir)
-    const rec = toolOf(tools, 'exp_record').execute({ intent: '_type 丢失后新增', action: '再写一条', context: ['DSH插件', '推送'], family: '推送', typeName: '开发', outcome: 'success' }, AGENT)
+    const rec = toolOf(tools, 'engram_record').execute({ intent: '_type 丢失后新增', action: '再写一条', context: ['DSH插件', '推送'], family: '推送', typeName: '开发', outcome: 'success' }, AGENT)
     const touchedDir = String(readStore(dir).experiences.find((row) => row.id === rec.id).typeId)
     assert.equal(typeMetaOf(dir, touchedDir).name, '开发', '被触及类型的 _type.json 名字未恢复')
 
@@ -884,7 +884,7 @@ test('20) manifest 在 + _index/_type 全丢：读正常；空分类仍可见；
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const empty = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    const empty = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
     removeMetaFiles(dir)
     const readBack = readStore(dir)
     assert.ok(readBack.types.some((type) => String(type.id) === String(empty.typeId) && type.name === '空分类甲'), 'manifest 在时空分类应可读')
@@ -905,27 +905,27 @@ test('20) manifest 在 + _index/_type 全丢：读正常；空分类仍可见；
   }
 })
 
-test('21) 读只读入口（exp_recall / exp_type list）不写盘：分族库整树字节不变', () => {
+test('21) 读只读入口（engram_recall / engram_type list）不写盘：分族库整树字节不变', () => {
   const dir = tempDir('readonly')
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
     const before = snapshotTree(dir)
-    toolOf(tools, 'exp_recall').execute({ intent: '推送发布', limit: 5, all: true }, AGENT)
-    toolOf(tools, 'exp_type').execute({ action: 'list' }, AGENT)
-    toolOf(tools, 'exp_type').execute({ action: 'labels' }, AGENT)
+    toolOf(tools, 'engram_recall').execute({ intent: '推送发布', limit: 5, all: true }, AGENT)
+    toolOf(tools, 'engram_type').execute({ action: 'list' }, AGENT)
+    toolOf(tools, 'engram_type').execute({ action: 'labels' }, AGENT)
     assertSnapshotsEqual(snapshotTree(dir), before, '只读入口调用后')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
 
-test('22) exp_record 族名边界（a/b、a:b、空白）：族文件不撞、可召回；删 manifest 后 family 原值保留', () => {
+test('22) engram_record 族名边界（a/b、a:b、空白）：族文件不撞、可召回；删 manifest 后 family 原值保留', () => {
   const dir = tempDir('special-family')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const slash = record.execute({ intent: '斜杠族任务', action: '做斜杠', context: ['DSH插件', '推送'], family: 'a/b', typeName: '开发', outcome: 'success' }, AGENT)
     const colon = record.execute({ intent: '冒号族任务', action: '做冒号', context: ['DSH插件', '校验'], family: 'a:b', typeName: '开发', outcome: 'success' }, AGENT)
     const blank = record.execute({ intent: '空白族任务', action: '做空白', context: ['DSH插件'], family: '   ', typeName: '开发', outcome: 'success' }, AGENT)
@@ -936,7 +936,7 @@ test('22) exp_record 族名边界（a/b、a:b、空白）：族文件不撞、�
     const names = jsonlFiles(dir).map((rel) => rel.split('/')[1])
     assert.equal(new Set(names).size, names.length, '族文件名撞车')
     for (const [query, id] of [['斜杠族任务', slash.id], ['冒号族任务', colon.id], ['空白族任务', blank.id]]) {
-      assert.ok(recallEvidenceIds(toolOf(tools, 'exp_recall').execute({ intent: query, limit: 5, all: true }, AGENT)).has(id), `${query} 未被召回`)
+      assert.ok(recallEvidenceIds(toolOf(tools, 'engram_recall').execute({ intent: query, limit: 5, all: true }, AGENT)).has(id), `${query} 未被召回`)
     }
     const before = byId(readStore(dir).experiences)
     deleteManifest(dir)
@@ -967,9 +967,9 @@ test('23) 迁移工具：迁移后记录/改名/合并，再迁两次字节一�
     assert.equal(first.status, 0)
     assert.equal(migrateReport(first.stdout).problemsCount, 0)
     const tools = makeTools(dir)
-    toolOf(tools, 'exp_record').execute({ intent: '迁移后记录', action: '新做法', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
-    toolOf(tools, 'exp_type').execute({ action: 'rename', name: '办公', newName: '办公事务' }, AGENT)
-    toolOf(tools, 'exp_type').execute({ action: 'merge', names: ['办公事务'], newName: '研发' }, AGENT)
+    toolOf(tools, 'engram_record').execute({ intent: '迁移后记录', action: '新做法', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
+    toolOf(tools, 'engram_type').execute({ action: 'rename', name: '办公', newName: '办公事务' }, AGENT)
+    toolOf(tools, 'engram_type').execute({ action: 'merge', names: ['办公事务'], newName: '研发' }, AGENT)
 
     const migrateOnce = runMigrate(dir)
     assert.equal(migrateOnce.status, 0, `迁移退出码 ${migrateOnce.status}：${migrateOnce.stderr}`)
@@ -1048,8 +1048,8 @@ test('26) 空分类 delete 后目录必须清理（不得留幽灵目录）', ()
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const empty = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
-    const deleted = toolOf(tools, 'exp_type').execute({ action: 'delete', name: '空分类甲' }, AGENT)
+    const empty = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    const deleted = toolOf(tools, 'engram_type').execute({ action: 'delete', name: '空分类甲' }, AGENT)
     assert.equal(deleted.action, 'delete')
     assert.equal(fs.existsSync(path.join(libraryRoot(dir), empty.typeId)), false, `删除空分类后目录仍残留：library/${empty.typeId}`)
     assert.equal(readStore(dir).types.some((type) => String(type.id) === String(empty.typeId)), false)
@@ -1064,8 +1064,8 @@ test('27) 空分类 delete 后删 manifest：已删除的分类不得复活', ()
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const empty = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
-    toolOf(tools, 'exp_type').execute({ action: 'delete', name: '空分类甲' }, AGENT)
+    const empty = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    toolOf(tools, 'engram_type').execute({ action: 'delete', name: '空分类甲' }, AGENT)
     deleteManifest(dir)
     const recovered = readStore(dir)
     assert.equal(
@@ -1084,8 +1084,8 @@ test('28) 空分类 merge 后删 manifest：源分类不得复活、目标分类
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const source = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
-    const merged = toolOf(tools, 'exp_type').execute({ action: 'merge', names: ['空分类甲'], newName: '空分类丙' }, AGENT)
+    const source = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    const merged = toolOf(tools, 'engram_type').execute({ action: 'merge', names: ['空分类甲'], newName: '空分类丙' }, AGENT)
     assert.equal(merged.action, 'merge')
     assert.equal(merged.removed, 1)
     deleteManifest(dir)
@@ -1109,8 +1109,8 @@ test('29) 只有空分类（没有任何经验行）的库：删 manifest 后空
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
     const tools = makeTools(dir)
-    const a = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
-    const b = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类乙' }, AGENT)
+    const a = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    const b = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类乙' }, AGENT)
     deleteManifest(dir)
     const recovered = readStore(dir)
     const names = (recovered.types || []).map((type) => type.name)

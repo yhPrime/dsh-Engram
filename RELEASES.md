@@ -37,6 +37,11 @@
 
 ## 当前发布
 
+- **v0.57.0（工具名 exp_* → engram_*：破坏性接口改名）**
+  - 工具面 9 个工具统一改名：`engram_record` / `engram_recall` / `engram_feedback` / `engram_consolidate` / `engram_skill_attach` / `engram_type` / `engram_family` / `engram_object` / `engram_review`；**不保留 `exp_*` 兼容别名**，旧调用直接失败，调用方须同步改名
+  - 提示段、usage 回执、控制台 API 与文档文案同步新名；历史 `usage.jsonl` 里的旧工具名原样保留，新记录写 `engram_*`
+  - 标签表「沉淀」的别名改为 `engram_consolidate`；被动召回提示块头部由「一痕」更正为产品名「忆痕」
+  - `npm test` 与 `npm run test:ui` EXIT=0
 - **v0.24.3（提示段改取舍口径：不每轮记、不什么都记）**
   - 每轮提示段首句改成取舍口径：「记不记由你判断，不必每轮都记——只记以后能复用、能落成做法的；琐事与流水账不记」；完整档（`hintMode: full`）同步，移除旧口径「成功/失败/被纠正都记」
   - 记录机制不变：写入仍只由模型自己调 `exp_record`（回合收尾自动记录自 0.24.2 起默认关闭）；0.23.0 定稿的 D1 主分类句逐字保留

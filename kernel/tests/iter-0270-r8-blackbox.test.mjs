@@ -4,16 +4,16 @@
  * 定位：R1~R7 已覆盖布局/读写/自愈/锁/迁移主链与大量组合；R8 只做**公开入口的新组合**，
  * 每条用例先经真实迁移得到「已分族库」，再只断言最终落盘事实与公开回执：
  *
- *  A) exp_record 同一 intent 连续三次不同 outcome（success→failed→partial）：
+ *  A) engram_record 同一 intent 连续三次不同 outcome（success→failed→partial）：
  *     族文件不分裂（不出现 .1 分片/新族文件）、行集合收敛（正条就地合并、负条另开并被退休），
- *     manifest / `_index` / 族文件三方逐项一致，`exp_type list` 的可见条数与读路径一致，
+ *     manifest / `_index` / 族文件三方逐项一致，`engram_type list` 的可见条数与读路径一致，
  *     连读两次不写盘。
- *  B) exp_feedback 把 G 从正推到负（hurt 两次）：**不换族文件**——路径/行数/行 id 全不变，
+ *  B) engram_feedback 把 G 从正推到负（hurt 两次）：**不换族文件**——路径/行数/行 id 全不变，
  *     家族字段保真、manifest/_index 按新字节重算，召回味 G 为负且 outcome/hits 不动。
- *  C) exp_type assign 跨分类且源/目标已有同名族（同一族名、不同目录）：只搬指定一行，
+ *  C) engram_type assign 跨分类且源/目标已有同名族（同一族名、不同目录）：只搬指定一行，
  *     源族文件保留兄弟行、不残留副本，目标族合并，两个分类 `_index` 都按磁盘重建，
  *     读后归属不漂移、连读不写盘。
- *  D) exp_review stale 后退回召回：生命周期标 stale、族文件与行内 `family` 字段都不变，
+ *  D) engram_review stale 后退回召回：生命周期标 stale、族文件与行内 `family` 字段都不变，
  *     manifest/_index 一致，召回仍能返回该证据并带 stale 标记；连读不写盘。
  *  E) 迁移工具在「已分族库 + 外部追加一行」上的 dry-run 幂等：连跑两次都退出码 0、
  *     原库文件集合/内容/mtime 0 差异（含「不写盘」），统计必须真的读到追加行。
@@ -282,12 +282,12 @@ function assertReadsConverge(dir, label) {
 
 /* ================================================================ A) 同 intent 三连不同 outcome */
 
-test('R8-01) exp_record 同 intent 连续三次不同 outcome：族文件不分裂、正条就地合并+负条退休、三方一致、连读不写盘', () => {
+test('R8-01) engram_record 同 intent 连续三次不同 outcome：族文件不分裂、正条就地合并+负条退休、三方一致、连读不写盘', () => {
   const dir = canonicalFamilyStore('three-outcomes')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const typeTool = toolOf(tools, 'exp_type')
+    const record = toolOf(tools, 'engram_record')
+    const typeTool = toolOf(tools, 'engram_type')
     const INTENT = 'R8 三连不同结果'
     const ACTION = 'r8 three outcomes'
     const base = { intent: INTENT, action: ACTION, context: ['DSH插件', '推送'], typeName: '开发' }
@@ -344,7 +344,7 @@ test('R8-01) exp_record 同 intent 连续三次不同 outcome：族文件不分�
     assert.equal(Number(devIndex.unfiled), 0, '开发分类不应有未分族行')
     assert.equal(Number(devIndex.total), 5, '开发分类磁盘行数应为 5（3 种子 + 正条 + 负样本）')
     const listed = new Map(typeTool.execute({ action: 'list' }, AGENT).types.map((type) => [type.name, type.count]))
-    assert.equal(listed.get('开发'), 4, 'exp_type list 的可见条数应为 4（退休负样本不计入可见）')
+    assert.equal(listed.get('开发'), 4, 'engram_type list 的可见条数应为 4（退休负样本不计入可见）')
     const devStats = manifestOf(dir).stats.byType.ty_dev
     assert.equal(Number(devStats.count), 5, 'manifest.stats.byType.ty_dev.count 应为 5（含退休行）')
     assert.equal(Number(devStats.visible), 4, 'manifest.stats.byType.ty_dev.visible 应为 4')
@@ -366,13 +366,13 @@ test('R8-01) exp_record 同 intent 连续三次不同 outcome：族文件不分�
 
 /* ================================================================ B) feedback 后 G 变号不换族文件 */
 
-test('R8-02) exp_feedback 把 G 推到负号：不换族文件（路径/行数/家族字段不变），manifest/_index 重算，召回证据 G 为负', () => {
+test('R8-02) engram_feedback 把 G 推到负号：不换族文件（路径/行数/家族字段不变），manifest/_index 重算，召回证据 G 为负', () => {
   const dir = canonicalFamilyStore('feedback-sign-flip')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const recall = toolOf(tools, 'engram_recall')
     const INTENT = 'R8 反馈换号推送'
     const ACTION = 'r8 feedback push'
 
@@ -427,12 +427,12 @@ test('R8-02) exp_feedback 把 G 推到负号：不换族文件（路径/行数/�
 
 /* ================================================================ C) 跨分类 assign + 同名族 */
 
-test('R8-03) exp_type assign 跨分类且源/目标已有同名族：只搬一行、源族保留兄弟行、无双副本、双分类索引与读后归属正确', () => {
+test('R8-03) engram_type assign 跨分类且源/目标已有同名族：只搬一行、源族保留兄弟行、无双副本、双分类索引与读后归属正确', () => {
   const dir = canonicalFamilyStore('assign-same-name-partial')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const typeTool = toolOf(tools, 'exp_type')
+    const record = toolOf(tools, 'engram_record')
+    const typeTool = toolOf(tools, 'engram_type')
 
     // 运维分类也建「推送」族（与开发/推送 同名、不同目录），两条行用来验证「只搬一行」。
     const opsA = record.execute({ intent: '运维甲推送', action: 'ops push a', context: ['运维', '推送'], family: '推送', typeName: '运维', outcome: 'success' }, AGENT)
@@ -482,8 +482,8 @@ test('R8-03) exp_type assign 跨分类且源/目标已有同名族：只搬一�
 
     // 公开计数：开发 4 条可见、运维 1 条可见。
     const listed = new Map(typeTool.execute({ action: 'list' }, AGENT).types.map((type) => [type.name, type.count]))
-    assert.equal(listed.get('开发'), 4, 'exp_type list 开发条数不对')
-    assert.equal(listed.get('运维'), 1, 'exp_type list 运维条数不对')
+    assert.equal(listed.get('开发'), 4, 'engram_type list 开发条数不对')
+    assert.equal(listed.get('运维'), 1, 'engram_type list 运维条数不对')
 
     // 读后归属不漂移、不出现重复 id；连读两次不写盘。
     const owner = readRows(dir).find((row) => String(row.id) === String(opsA.id))
@@ -497,14 +497,14 @@ test('R8-03) exp_type assign 跨分类且源/目标已有同名族：只搬一�
   }
 })
 
-/* ================================================================ D) exp_review stale 后退回召回 */
+/* ================================================================ D) engram_review stale 后退回召回 */
 
-test('R8-04) exp_review stale 后召回：生命周期标 stale、族文件与行内 family 不变、三方一致、连读不写盘', () => {
+test('R8-04) engram_review stale 后召回：生命周期标 stale、族文件与行内 family 不变、三方一致、连读不写盘', () => {
   const dir = canonicalFamilyStore('review-stale-recall')
   try {
     const tools = makeTools(dir)
-    const review = toolOf(tools, 'exp_review')
-    const recall = toolOf(tools, 'exp_recall')
+    const review = toolOf(tools, 'engram_review')
+    const recall = toolOf(tools, 'engram_recall')
     const bucketBefore = familyBucket(dir, 'ty_dev', '推送')
     const fileBefore = String(bucketBefore.file)
     const idsBefore = rowsOfFile(path.join(dir, fileBefore)).map((row) => String(row.id)).sort()

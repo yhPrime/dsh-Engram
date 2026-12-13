@@ -5,7 +5,7 @@
  * 纪律：
  * - 只 import `createTools`（引擎入口），不 import kernel/skills.js 的任何内部函数；
  *   会话是手搓的假会话（seq + surface.nodes + eventAt），模拟宿主可见面；真实宿主接受度属人工未验。
- * - 造数据全走 exp_record / exp_consolidate / exp_feedback。
+ * - 造数据全走 engram_record / engram_consolidate / engram_feedback。
  *
  * 本轮新角度（相对既有 iter-blackbox 8 条，见 docs/计划书/迭代-R2-黑盒-2026-11-16.md）：
  * 1. 参数组合矩阵：{intent}、{skill}、{skill,load}、{intent,skill}、{intent,load} 五种入口的回执形态；
@@ -89,14 +89,14 @@ const readUsageRows = (dataDir) => readUsageText(dataDir)
   .filter((line) => line.trim() !== '')
   .map((line) => JSON.parse(line))
 
-const recallRowsOf = (dataDir) => readUsageRows(dataDir).filter((row) => row.tool === 'exp_recall')
+const recallRowsOf = (dataDir) => readUsageRows(dataDir).filter((row) => row.tool === 'engram_recall')
 
 /** 不依赖 kernel 内部函数，按计划书 §3.6 的定义独立复算：sha256 前 16 位。 */
 const sha256Prefix16 = (text) => createHash('sha256').update(String(text || ''), 'utf8').digest('hex').slice(0, 16)
 
 /**
  * 造一个高确定技能：3 条同族样本（2 正 1 负，显式 taskId 让三条并存）→
- * exp_consolidate 沉淀 → exp_feedback(helped) ×3 养熟。
+ * engram_consolidate 沉淀 → engram_feedback(helped) ×3 养熟。
  *
  * 返回的 `config` 就是传给 createTools 的那个对象本身——第 5 条用例要在运行中改它。
  */
@@ -104,9 +104,9 @@ function seedWorld(overrides = {}) {
   const dataDir = newDataDir()
   const config = { dataDir, autoBind: false, ...overrides }
   const tools = createTools(config)
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   const samples = [
     { action: '保存为 UTF-8 BOM 并用 CRLF 换行', outcome: 'success' },
     { action: '用 BOM 编码保存 ps1，换行统一 CRLF', outcome: 'success' },
@@ -128,7 +128,7 @@ function seedWorld(overrides = {}) {
     dataDir,
     tools,
     config,
-    recall: toolOf(tools, 'exp_recall'),
+    recall: toolOf(tools, 'engram_recall'),
     slug: made.slug,
     sessionId,
     session,
@@ -324,7 +324,7 @@ await check('4 usage 行：session 8 位短哈希、bodyHash=sha256 前 16 位�
   assert.deepEqual(otherFirst.give, { state: 'first', reason: 'first' }, '新会话不得沿用别会话的复用态')
 
   const rows = recallRowsOf(world.dataDir)
-  assert.equal(rows.length, 4, `本场景应有 4 条 exp_recall 行，实际 ${rows.length}`)
+  assert.equal(rows.length, 4, `本场景应有 4 条 engram_recall 行，实际 ${rows.length}`)
   const expectedBodyHash = sha256Prefix16(givenBody)
   for (const row of rows) {
     assert.equal(row.hit, true, '四条都是命中行')

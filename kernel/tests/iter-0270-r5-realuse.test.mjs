@@ -8,7 +8,7 @@
  * 本文件只做「真实使用」验收，数据全部来自真实库 `C:/Users/yh/WorkDeepSeek/.exp` 的只读复本：
  *   ① 迁移：374 条 / 41 桶 / 12 族 / 未分族 144；重跑 0 差异、族文件字节不变；
  *      四方对账（manifest ↔ library/ ↔ _index.json ↔ 行内族键）+ 存储用量含 library；
- *   ② 迁移后换一个工具实例（模拟重启/另一个窗口）连续 50 条真实意图 exp_recall({all:true})：
+ *   ② 迁移后换一个工具实例（模拟重启/另一个窗口）连续 50 条真实意图 engram_recall({all:true})：
  *      不崩、候选证据都在库内、只追加 usage、不写 manifest / 族文件；
  *   ③ 同一个复本连记 5 条真实记账（显式 family / 由动作标签推导 / 无族 / 超长族名 / 含斜杠族名）：
  *      族键精确、文件落对、只重写目标族文件、旧行一条不丢；另一个窗口实例能立刻召回这 5 条；
@@ -619,7 +619,7 @@ test('① 真实库只读复本迁移：374 条 / 41 桶 / 12 族 / 未分族 14
   console.log(`[r5-realuse] ① 迁移重跑 0 差异、族文件 ${Object.keys(treeBefore).length} 个字节不变；library ${libraryFiles} 个文件 / ${libraryBytes} 字节已计入存储用量`)
 })
 
-test(`② 迁移后换一个工具实例（模拟重启/另一窗口）连续 ${RECALL_COUNT} 条真实意图 exp_recall({all:true})：不崩、候选全在库内、不写库`, { timeout: 240000 }, () => {
+test(`② 迁移后换一个工具实例（模拟重启/另一窗口）连续 ${RECALL_COUNT} 条真实意图 engram_recall({all:true})：不崩、候选全在库内、不写库`, { timeout: 240000 }, () => {
   assert.ok(session.dir !== null, '前置：① 没有完成迁移')
   const dir = session.dir
   const store = readStore(dir)
@@ -637,7 +637,7 @@ test(`② 迁移后换一个工具实例（模拟重启/另一窗口）连续 ${
   )
   // 重新 createTools：模拟插件重启 / 另一个窗口，读路径从磁盘重建。
   const recallTools = makeToolsFor(dir)
-  const recall = toolOf(recallTools, 'exp_recall')
+  const recall = toolOf(recallTools, 'engram_recall')
 
   const manifestFile = path.join(dir, 'manifest.json')
   const manifestBefore = fs.readFileSync(manifestFile, 'utf8')
@@ -652,7 +652,7 @@ test(`② 迁移后换一个工具实例（模拟重启/另一窗口）连续 ${
     try {
       out = recall.execute({ intent: item.intent, limit: LIMIT, all: true }, EXEC)
     } catch (error) {
-      assert.fail(`exp_recall 崩溃（第 ${runs.length + 1} 条，意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
+      assert.fail(`engram_recall 崩溃（第 ${runs.length + 1} 条，意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
     }
     assert.ok(out !== null && typeof out === 'object', `召回没有返回对象：${item.id}`)
     assert.ok(Array.isArray(out.candidates), `召回 candidates 不是数组：${item.id}`)
@@ -678,7 +678,7 @@ test(`② 迁移后换一个工具实例（模拟重启/另一窗口）连续 ${
   const usageAfter = readUsage(dir, 20000)
   assert.equal(usageAfter.length - usageBefore, RECALL_COUNT, `${RECALL_COUNT} 次召回应追加 ${RECALL_COUNT} 行 usage，实际 ${usageAfter.length - usageBefore}`)
   for (const row of usageAfter.slice(usageBefore)) {
-    assert.equal(row.tool, 'exp_recall', `usage 行不是 exp_recall：${JSON.stringify(row).slice(0, 200)}`)
+    assert.equal(row.tool, 'engram_recall', `usage 行不是 engram_recall：${JSON.stringify(row).slice(0, 200)}`)
   }
   assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '召回改写了 manifest.json')
   assert.deepEqual(snapshotTree(path.join(dir, 'library')), treeBefore, '召回重写了 library/ 下的文件')
@@ -729,7 +729,7 @@ test(`③ 连记 ${RECORD_COUNT} 条真实记账（显式/推导/无族/超长/�
   const expectedUnfiled = MIGRATED.unfiled + 1
   const expectedAfter = { total: expectedTotal, buckets: expectedBuckets, families: expectedFamilies, unfiled: expectedUnfiled }
 
-  const record = toolOf(session.tools, 'exp_record')
+  const record = toolOf(session.tools, 'engram_record')
   const treeBefore = snapshotTree(path.join(dir, 'library'))
   const bucketTreeBefore = snapshotTree(path.join(dir, 'buckets'))
   const usageBefore = readUsage(dir, 20000).length
@@ -745,8 +745,8 @@ test(`③ 连记 ${RECORD_COUNT} 条真实记账（显式/推导/无族/超长/�
       ...(item.family === undefined ? {} : { family: item.family }),
     }
     const out = record.execute(args, EXEC)
-    assert.ok(out !== null && typeof out === 'object', `exp_record 没返回回执：${item.intent}`)
-    assert.ok(typeof out.id === 'string' && out.id !== '', `exp_record 回执缺 id：${JSON.stringify(out).slice(0, 200)}`)
+    assert.ok(out !== null && typeof out === 'object', `engram_record 没返回回执：${item.intent}`)
+    assert.ok(typeof out.id === 'string' && out.id !== '', `engram_record 回执缺 id：${JSON.stringify(out).slice(0, 200)}`)
     assert.equal(out.action, 'added', `新意图应新增而不是合并/取代：${item.intent} → ${out.action}`)
     assert.equal(String(out.typeName), '开发', `记录落到别的分类：${out.typeName}`)
     receipts.push({ ...out, case: item })
@@ -844,7 +844,7 @@ test(`③ 连记 ${RECORD_COUNT} 条真实记账（显式/推导/无族/超长/�
 
   // 另一个窗口实例（重新 createTools）立刻能召回这 5 条：不是只写盘、检索看不见。
   const window2 = makeToolsFor(dir)
-  const recall2 = toolOf(window2, 'exp_recall')
+  const recall2 = toolOf(window2, 'engram_recall')
   const manifestBeforeRecall = fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')
   const treeBeforeRecall = snapshotTree(path.join(dir, 'library'))
   for (const receipt of receipts) {
@@ -933,7 +933,7 @@ test('④ 删 manifest 重建（含再删旧 buckets）：逐条相等、类型�
 
   // 真实使用：重建之后继续工作——再记一条，不能坏布局、不能丢旧行。
   const recoveredTools = makeToolsFor(reloadA)
-  const record = toolOf(recoveredTools, 'exp_record')
+  const record = toolOf(recoveredTools, 'engram_record')
   const extra = record.execute({
     intent: '重建 manifest 后继续记录一条恢复检查',
     action: '重建后继续记录恢复检查',

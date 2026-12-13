@@ -7,7 +7,7 @@
  *      用户连改两次分类（两次都只给 typeName、不给 outcome，真实会话里「先改分类、成败后补」），
  *      类型每条都就地对上、hits 1→2→3、待判定仍 pending；最后由下一轮 verdicts 回填结掉，
  *      再查库：单条、类型是最后一次纠正的、分片与 manifest 同口径；全程未分类计数归零；
- *   ② 剧本「先记错类型 → 同一条改对」的新侧面：改类型的动作换成**类型页的改挂**（`exp_type assign`，
+ *   ② 剧本「先记错类型 → 同一条改对」的新侧面：改类型的动作换成**类型页的改挂**（`engram_type assign`，
  *      而不是重记一次记录），验证旧类型/新类型统计、manifest、分片物理位置、同做法键一起迁移；
  *      对照组（正确的那条）不受影响；改挂后不带 typeName 重记 → 回执跟旧条（inherited）；
  *      「未分类」不能被当改挂目标（口径：合法落点但不能被 assign 进来）；
@@ -27,7 +27,7 @@
  *   ⑧ （新增角度）带 `verdicts` 的纠正回合（按 tools.js 的门控必然走慢路径）与不带 `verdicts`（快路径）
  *      在共用回执字段、类型页、分片统计上一致；慢路径同轮把被回填的 pending 结掉，且当轮回执不再列它。
  *
- * 纪律：行为只经 exp_record / exp_recall / exp_type 的 execute() 观察；除核对落盘 store
+ * 纪律：行为只经 engram_record / engram_recall / engram_type 的 execute() 观察；除核对落盘 store
  * （经验行 / 类型表）、manifest（stats / 同做法键索引）、分片记录外，不 import 内核业务函数。
  * 每个用例独立临时库，互不污染；不 commit/push/install/重启，不改已有测试断言、不删用例。
  *
@@ -84,9 +84,9 @@ function agentOf(config = {}) {
     dir,
     tools,
     call,
-    record: (args, exec) => call('exp_record', args, exec),
-    recall: (args, exec) => call('exp_recall', args, exec),
-    type: (args) => call('exp_type', args),
+    record: (args, exec) => call('engram_record', args, exec),
+    recall: (args, exec) => call('engram_recall', args, exec),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -114,9 +114,9 @@ function settingsAgent({ dataDir, env, rawConfig = {} }) {
     config,
     tools,
     call,
-    record: (args, exec) => call('exp_record', args, exec),
-    recall: (args, exec) => call('exp_recall', args, exec),
-    type: (args) => call('exp_type', args),
+    record: (args, exec) => call('engram_record', args, exec),
+    recall: (args, exec) => call('engram_recall', args, exec),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -250,7 +250,7 @@ await check('② 先记错类型 → 用类型页「改挂」改对（不是重�
   const bareIntent = '把会议录音转成纪要'
   const bareAction = '按议题分段'
 
-  // 用户先在类型页新建两个业务类型（真实 UI 路径：exp_type create），再把三条记录记进来。
+  // 用户先在类型页新建两个业务类型（真实 UI 路径：engram_type create），再把三条记录记进来。
   const createdDev = agent.type({ action: 'create', name: '开发', typeDescription: '写代码与修缺陷' })
   assert.equal(createdDev.created, '开发')
   const createdOffice = agent.type({ action: 'create', name: '办公' })
@@ -276,7 +276,7 @@ await check('② 先记错类型 → 用类型页「改挂」改对（不是重�
   assert.equal(statsTaskCount(manifestBefore, projectId), 2)
   assert.equal(globalVisible(manifestBefore), 3)
 
-  // 用户说「那条登录页的记错类了，是开发」→ 走类型页改挂（exp_type assign），不重记。
+  // 用户说「那条登录页的记错类了，是开发」→ 走类型页改挂（engram_type assign），不重记。
   const assigned = agent.type({ action: 'assign', id: wrong.id, name: '开发' })
   assert.equal(assigned.action, 'assign')
   assert.equal(assigned.id, wrong.id)

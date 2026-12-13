@@ -92,8 +92,8 @@ function freshLibrary() {
 
 function recordOf(dataDir) {
   const tools = createTools({ dataDir, sessionsRoot: tempDir('engram-iter241-r4-sessions-') }, (definition) => definition)
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  assert.ok(record, 'exp_record 未注册')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  assert.ok(record, 'engram_record 未注册')
   return record
 }
 
@@ -631,7 +631,7 @@ test('12) buildAutoRecord 端到端：坏输入下 null 或干净标签；落库
   let receipt
   assert.doesNotThrow(() => {
     receipt = record.execute(args)
-  }, 'exp_record 写入崩了')
+  }, 'engram_record 写入崩了')
   assert.ok(receipt && typeof receipt.id === 'string', '记录没有落库')
 
   const store = readStore(dataDir)

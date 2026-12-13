@@ -372,7 +372,7 @@ await check('3 skill.json 带 UTF-8 BOM（合法 JSON 但 readFile+JSON.parse �
   const dataDir = newDataDir()
   const made = createSkill(dataDir, draftSkill({ slug: 'r10-bom', body: bodyWithAnchors('BOM-BODY') }))
   const metaFile = path.join(skillsRootOf(dataDir), made.slug, META_FILENAME)
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
 
   // BOM + 合法 JSON：JSON.parse 不认 BOM → 必须按「账本存在但读不出来」处理，不能静默当默认账本。
   fs.writeFileSync(metaFile, `\uFEFF${JSON.stringify({ confidence: { uses: 2, helped: 2, hurt: 0 } })}`, 'utf8')
@@ -386,7 +386,7 @@ await check('3 skill.json 带 UTF-8 BOM（合法 JSON 但 readFile+JSON.parse �
   assert.equal(bomHealth.length, 1, 'BOM 坏账本必须进健康检查')
   assert.deepEqual(bomHealth[0].slug, 'r10-bom')
   assert.equal(noThrow('BOM 下列库', () => listSkills(dataDir)).length, 1, '坏账本不得把技能从列表里拖掉')
-  const bomPayload = noThrow('BOM 下 exp_recall', () => recall.execute({ skill: 'r10-bom' }, hostExec('r10-bom-s', { seq: 1, surface: { nodes: [] }, eventAt: () => undefined })))
+  const bomPayload = noThrow('BOM 下 engram_recall', () => recall.execute({ skill: 'r10-bom' }, hostExec('r10-bom-s', { seq: 1, surface: { nodes: [] }, eventAt: () => undefined })))
   assert.equal(bomPayload.mode, 'skill', '坏账本不得阻断技能正文')
   assert.ok(bomPayload.skill.body.includes('BOM-BODY'))
 
@@ -597,7 +597,7 @@ await check('7 surface.nodes 冻结数组含重复/乱序 seq：复用与目录�
   const frozenNodes = (values) => Object.freeze([...values])
   harness.session.surface.nodes = frozenNodes([...harness.session.surface.nodes, 5, 2])
   const nodesCopy = [...harness.session.surface.nodes]
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
 
   skillGiveDecision({ sessionId, session: harness.session, slug: made.slug, body, visible: new Set(harness.session.surface.nodes) })
   harness.session.seq = 11
@@ -658,7 +658,7 @@ await check('8 givenAt=50 > seq=12 且可见面含 50：必须 regive、givenAt 
   const made = createSkill(dataDir, draftSkill({ slug: 'r10-future', body: bodyWithAnchors('FUTURE-BODY') }))
   const body = readSkillBySlug(dataDir, made.slug).body
   const sessionId = 'r10-future-s'
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = { seq: 12, surface: { nodes: [0, 1, 2, 3, 11, 50] }, eventAt: () => undefined }
   skillSessionOf(sessionId).skills.set(made.slug, {
     name: made.slug,
@@ -691,7 +691,7 @@ await check('8 givenAt=50 > seq=12 且可见面含 50：必须 regive、givenAt 
   assert.equal(second.reused.chars, body.length, '复用回执 chars 必须来自注册表')
   assert.ok(String(second.reused.skillFile).endsWith('SKILL.md'), '复用回执必须仍指向 SKILL.md')
   assert.equal(Array.isArray(second.anchors) && second.anchors.length, 3, '§10 定稿：复用回执必须带 3 条锚点')
-  assert.match(String(second.note), /exp_recall\(\{skill:'r10-future', load:true\}\)/, '复用回执必须带 load:true 重取指引')
+  assert.match(String(second.note), /engram_recall\(\{skill:'r10-future', load:true\}\)/, '复用回执必须带 load:true 重取指引')
   assert.equal(skillSessionOf(sessionId).skills.get(made.slug).reuses, 1, '恢复复用后 reuses 必须为 1')
 
   const rows = readUsage(dataDir, 20).filter((row) => row.session === sessionHashOf(sessionId))

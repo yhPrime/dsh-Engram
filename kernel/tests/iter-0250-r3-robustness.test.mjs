@@ -2,7 +2,7 @@
  * 0.25.0（HEAD + 未提交修复）第 3 轮 · 健壮性测试（仅测试；不改 kernel/ui 源码）
  *
  * 被测：
- *  - kernel/tools.js：exp_recall 的 tagRank 三档（shadow 默认 / on / off）、显式 context 先滤后截、
+ *  - kernel/tools.js：engram_recall 的 tagRank 三档（shadow 默认 / on / off）、显式 context 先滤后截、
  *    on 档 merged 口径、weak 清空分支（tagRankAppliedNow）；
  *  - kernel/tag-rank.js：shadowReport(dataDir) 只读报表（overlapAt5 口径 0–5、空库/坏库/缺目录）。
  *
@@ -87,12 +87,12 @@ function freshLibrary(prefix = 'engram-iter0250-r3-lib-') {
 }
 
 function seedRecord(dataDir, { intent, action, context, typeName = '开发', outcome = 'success' } = {}) {
-  const record = toolNamed(makeTools(dataDir), 'exp_record')
+  const record = toolNamed(makeTools(dataDir), 'engram_record')
   return record.execute({ intent, action, context, typeName, outcome }, EXEC)
 }
 
 function recallRows(dataDir) {
-  return readUsage(dataDir, 5000).filter((row) => row && typeof row === 'object' && row.tool === 'exp_recall')
+  return readUsage(dataDir, 5000).filter((row) => row && typeof row === 'object' && row.tool === 'engram_recall')
 }
 
 function lastRecallRow(dataDir) {
@@ -225,9 +225,9 @@ test('1) context = 5000 项全空值：先滤后截、三档不崩、explicit/me
   })
   const warm = new Array(1000).fill('')
   const recalls = {
-    shadow: toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall'),
-    on: toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'exp_recall'),
-    off: toolNamed(makeTools(dataDir, { tagRank: 'off' }), 'exp_recall'),
+    shadow: toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall'),
+    on: toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'engram_recall'),
+    off: toolNamed(makeTools(dataDir, { tagRank: 'off' }), 'engram_recall'),
   }
 
   const timings = {}
@@ -241,7 +241,7 @@ test('1) context = 5000 项全空值：先滤后截、三档不崩、explicit/me
       let out
       assert.doesNotThrow(() => {
         out = recall.execute({ intent: '给 DSH 插件做题 提交 校验', context: empties, limit: 5 }, EXEC)
-      }, `${mode} 档：5000 项全空 context 拖垮了 exp_recall`)
+      }, `${mode} 档：5000 项全空 context 拖垮了 engram_recall`)
       samples.push(performance.now() - started)
       assert.ok(Array.isArray(out.candidates), `${mode} 档：5000 项全空 context 下候选不是数组`)
       for (const candidate of out.candidates) {
@@ -317,12 +317,12 @@ test('2) context 含 Symbol/函数/普通对象：不崩、按非字符串丢弃
     ['混合', [Symbol('x'), () => '提交', { tag: '提交' }, new Date(0)]],
   ]
   for (const mode of ['shadow', 'on', 'off']) {
-    const recall = toolNamed(makeTools(dataDir, { tagRank: mode }), 'exp_recall')
+    const recall = toolNamed(makeTools(dataDir, { tagRank: mode }), 'engram_recall')
     for (const [label, context] of payloads) {
       let out
       assert.doesNotThrow(() => {
         out = recall.execute({ intent: '给 DSH 插件做题 提交 校验', context, limit: 5 }, EXEC)
-      }, `${mode}/${label}：非字符串 context 拖垮了 exp_recall`)
+      }, `${mode}/${label}：非字符串 context 拖垮了 engram_recall`)
       assert.ok(Array.isArray(out.candidates), `${mode}/${label}：候选不是数组`)
       for (const candidate of out.candidates) {
         assert.equal(
@@ -354,7 +354,7 @@ test('2) context 含 Symbol/函数/普通对象：不崩、按非字符串丢弃
 
 /* ───────────────────── 3) 额外硬化：null 原型 / toString 抛错的对象 ───────────────────── */
 
-test('3) 额外硬化：context 里是 null 原型对象 / toString 抛错对象时，exp_recall 不该崩（既有 skills.js 路径）', () => {
+test('3) 额外硬化：context 里是 null 原型对象 / toString 抛错对象时，engram_recall 不该崩（既有 skills.js 路径）', () => {
   const dataDir = freshLibrary('engram-iter0250-r3-exotic-')
   seedRecord(dataDir, {
     intent: '给 DSH 插件做题 提交 校验',
@@ -367,7 +367,7 @@ test('3) 额外硬化：context 里是 null 原型对象 / toString 抛错对象
 
   const failures = []
   for (const mode of ['shadow', 'on', 'off']) {
-    const recall = toolNamed(makeTools(dataDir, { tagRank: mode }), 'exp_recall')
+    const recall = toolNamed(makeTools(dataDir, { tagRank: mode }), 'engram_recall')
     for (const [label, item] of [['null 原型对象', nullProto], ['toString 抛错对象', throwing]]) {
       try {
         recall.execute({ intent: '给 DSH 插件做题 提交 校验', context: [item], limit: 5 }, EXEC)
@@ -377,7 +377,7 @@ test('3) 额外硬化：context 里是 null 原型对象 / toString 抛错对象
     }
   }
   console.log('R3_EXOTIC_CTX ' + JSON.stringify({ failures }))
-  assert.deepEqual(failures, [], `非 JSON 的「对象型」context 让 exp_recall 抛错（应像普通对象一样丢弃）：\n${failures.join('\n')}`)
+  assert.deepEqual(failures, [], `非 JSON 的「对象型」context 让 engram_recall 抛错（应像普通对象一样丢弃）：\n${failures.join('\n')}`)
 })
 
 /* ───────────────────── 4) intent 极长且含大量面词 ───────────────────── */
@@ -395,9 +395,9 @@ test('4) intent 极长（172k 字符 / 4.8 万 token）且含大量面词：quer
   assert.equal(intent.split(' ').length, 48001, '前提：长 intent 应为 48001 个 token')
 
   const recalls = {
-    shadow: toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall'),
-    on: toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'exp_recall'),
-    off: toolNamed(makeTools(dataDir, { tagRank: 'off' }), 'exp_recall'),
+    shadow: toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall'),
+    on: toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'engram_recall'),
+    off: toolNamed(makeTools(dataDir, { tagRank: 'off' }), 'engram_recall'),
   }
   recalls.shadow.execute({ intent: '给 DSH 插件做题 提交 校验', limit: 3 }, EXEC) // 热身
 
@@ -583,7 +583,7 @@ test('7) 同一 dataDir 并发 30 次 on 档召回：无异常、usage 行数自
   const before = readUsage(dataDir, 5000).length
   const beforeLines = lineCount(usageFile)
 
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'on' }), 'engram_recall')
   const outputs = await Promise.all(Array.from({ length: 30 }, (_, index) => Promise.resolve().then(() =>
     recall.execute({ intent: `并发召回 ${index} 给 DSH 插件做题 提交 校验`, limit: 3 }, EXEC),
   )))
@@ -600,7 +600,7 @@ test('7) 同一 dataDir 并发 30 次 on 档召回：无异常、usage 行数自
   const added = afterRows.slice(before)
   assert.equal(added.length, 30)
   for (const row of added) {
-    assert.equal(row.tool, 'exp_recall', `并发写入了非召回行：${JSON.stringify(row)}`)
+    assert.equal(row.tool, 'engram_recall', `并发写入了非召回行：${JSON.stringify(row)}`)
     assert.ok(typeof row.at === 'string' && row.at !== '', 'usage 行缺时间戳')
     // on 档不写 shadow / tagRankApplied，并发下也不许串档。
     assert.equal(row.shadow, undefined, `on 档并发召回写了 shadow：${JSON.stringify(row.shadow)}`)
@@ -634,7 +634,7 @@ test('8) weak 清空分支：空库/无关意图不该抛 ReferenceError（tagRa
   // 8A 空库：weak=true、topSimilarity=0，三档都会走到 weak 清空分支。
   const emptyDir = freshLibrary('engram-iter0250-r3-weak-empty-')
   for (const mode of ['shadow', 'on', 'off']) {
-    const recall = toolNamed(makeTools(emptyDir, { tagRank: mode }), 'exp_recall')
+    const recall = toolNamed(makeTools(emptyDir, { tagRank: mode }), 'engram_recall')
     const out = attempt(`空库/${mode}`, () => recall.execute({ intent: 'zzz 园艺 种花 天气', limit: 3 }, EXEC))
     if (out !== null) {
       assert.deepEqual(out.candidates, [], `空库/${mode}：weak 时不该硬推候选`)
@@ -651,7 +651,7 @@ test('8) weak 清空分支：空库/无关意图不该抛 ReferenceError（tagRa
     context: ['DSH插件', '提交', '代码'],
   })
   for (const mode of ['shadow', 'on', 'off']) {
-    const recall = toolNamed(makeTools(seededDir, { tagRank: mode }), 'exp_recall')
+    const recall = toolNamed(makeTools(seededDir, { tagRank: mode }), 'engram_recall')
     const out = attempt(`无关意图/${mode}`, () => recall.execute({ intent: 'zzz 园艺 种花 天气', limit: 3 }, EXEC))
     if (out !== null) {
       assert.deepEqual(out.candidates, [], `无关意图/${mode}：相似度 <0.2 时不该硬推候选`)
@@ -665,7 +665,7 @@ test('8) weak 清空分支：空库/无关意图不该抛 ReferenceError（tagRa
     action: '改 garden.js 浇水 施肥',
     context: ['花草', '园艺'],
   })
-  const lowSimOn = toolNamed(makeTools(lowSimDir, { tagRank: 'on' }), 'exp_recall')
+  const lowSimOn = toolNamed(makeTools(lowSimDir, { tagRank: 'on' }), 'engram_recall')
   const lowSimOut = attempt('低相似度+自动标签/on', () => lowSimOn.execute({
     intent: '提交 校验 代码 PPT 推送 园艺种花',
     limit: 3,
@@ -693,7 +693,7 @@ test('9) 真实经验库全程只读：关键文件 sha256 + buckets/skills 清�
   assert.ok(Object.keys(before).length > 0, '真实库快照为空，测试前提不成立')
   assert.ok(Object.keys(before).includes('file:manifest.json'), '真实库快照缺 manifest.json')
 
-  // 本用例刻意不对真实 dataDir 调用 exp_recall / exp_record / shadowReport：
+  // 本用例刻意不对真实 dataDir 调用 engram_recall / engram_record / shadowReport：
   // readStore 在 manifest 损坏时会自愈写盘，不能用来证明「只读」。
   const after = realLibrarySnapshot()
   assert.deepEqual(after, before, '测试期间真实经验库的关键文件被改写了')

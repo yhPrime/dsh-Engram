@@ -13,7 +13,7 @@
  *     类型确定，两次独立运行逐字段一致，usage 顺序不串；
  *  ⑤ intent 含 `\u2028` / 零宽字符 / RTL 标记 → 键与落库值同源、不崩；
  *  ⑥ 10 万码点 action（emoji 与 ASCII 各一）→ 截断到 2000 码点、键与落库同源、不劈 emoji；
- *  ⑦ 类型被删后旧条仍在 → 重记不悬挂、`exp_type list` 无幽灵计数（含「只删类型声明、分片旧行仍在」）；
+ *  ⑦ 类型被删后旧条仍在 → 重记不悬挂、`engram_type list` 无幽灵计数（含「只删类型声明、分片旧行仍在」）；
  *  ⑧ `usage.jsonl` 轮转（`usageLogMaxBytes` 配小）→ shadow 行仍可读、JSON 不破。
  *
  * 只测不改：不改内核、不改既有测试断言、不删用例。
@@ -50,9 +50,9 @@ function agentAt(dir, config = {}) {
   return {
     dir,
     call,
-    record: (args) => call('exp_record', args),
-    recall: (args) => call('exp_recall', args),
-    type: (args) => call('exp_type', args),
+    record: (args) => call('engram_record', args),
+    recall: (args) => call('engram_recall', args),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -384,7 +384,7 @@ await check('④ 并发 6 次同一 intent+action（2 次不同类型、1 次 or
     assert.deepEqual(danglingTypeIds(agent.dir), [], `${label}：无悬挂 typeId`)
     assert.equal(Object.keys(manifest.taskIndex || {}).length, 1, `${label}：索引只能有 1 个键`)
 
-    const usage = readUsage(agent.dir, 500).filter((row) => row.tool === 'exp_record')
+    const usage = readUsage(agent.dir, 500).filter((row) => row.tool === 'engram_record')
     assert.equal(usage.length, 6, `${label}：usage 应正好 6 行`)
     assert.deepEqual(usage.map((row) => row.hits), [1, 2, 3, 4, 5, 6], `${label}：usage hits 顺序不能串`)
     assert.deepEqual(usage.map((row) => row.typeName), outs.map((out) => out.typeName), `${label}：usage 类型顺序不能串`)
@@ -477,10 +477,10 @@ await check('⑥ 10 万码点 action（emoji / ASCII）：截断到 2000 码点�
 })
 
 // ⑦ 类型被删后旧条仍在
-await check('⑦ 类型被删后旧条仍在：重记不悬挂、exp_type list 计数与可见行一致、无幽灵类型', () => {
+await check('⑦ 类型被删后旧条仍在：重记不悬挂、engram_type list 计数与可见行一致、无幽灵类型', () => {
   const problems = []
 
-  // 7a 正规删除：exp_type delete 把旧行改挂未分类
+  // 7a 正规删除：engram_type delete 把旧行改挂未分类
   const agent = newAgent('deleted-type')
   agent.type({ action: 'create', name: '临时R6甲' })
   const first = agent.record({ intent: 'R6 删类型意图甲', action: 'R6 删类型动作甲', outcome: 'success', typeName: '临时R6甲' })
@@ -597,7 +597,7 @@ await check('⑧ usage.jsonl 轮转（usageLogMaxBytes 配小）：shadow 行仍
   assert.ok(usageShadow.length >= 1, 'readUsage 必须能读到 shadow 行（.1 + 当前文件）')
   // 轮转不丢「最后一轮」：当前文件最后一行应是最后一次召回的 shadow。
   const last = usage[usage.length - 1]
-  assert.equal(last.tool, 'exp_recall', 'readUsage 最后一行应是最后一次召回')
+  assert.equal(last.tool, 'engram_recall', 'readUsage 最后一行应是最后一次召回')
   assert.equal(typeof last.shadow, 'object', '最后一行仍要带 shadow')
   for (const file of [usageFile, rotatedFile]) {
     const size = fs.statSync(file).size

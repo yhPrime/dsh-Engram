@@ -131,9 +131,9 @@ function coldLetterOf(index) {
 
 /**
  * 读冷档记录（G3）：`options.years` 给了就只读那几个年份；`manifest.cold` 是登记表。
- * 冷档默认不参与召回、不进关系图/簇统计——调用方（`exp_recall cold:true`）显式来取。
+ * 冷档默认不参与召回、不进关系图/簇统计——调用方（`engram_recall cold:true`）显式来取。
  *
- * 冷档记录**不可反馈**（`exp_feedback`）：它们不在热档 store 里，`applyFeedback` 按 id 找不到
+ * 冷档记录**不可反馈**（`engram_feedback`）：它们不在热档 store 里，`applyFeedback` 按 id 找不到
  * 会明确报「没有这条经验」。这是 §7.1 的预期行为，不是 bug——要反馈就先让它回到热档。
  */
 export function readColdRecords(dataDir, manifest, options = {}) {

@@ -30,7 +30,7 @@
  *   - 真实库只读，所有写入都发生在 os.tmpdir() 复本；
  *   - 只用公开入口（readStore / readManifest / readUsage / readShardRecordsOfTypes /
  *     shardsMismatch / storage* / familyOf / familyRelPath / familyDirOf / createTools /
- *     createEngine / 迁移 CLI / exp_record / exp_recall）。
+ *     createEngine / 迁移 CLI / engram_record / engram_recall）。
  *
  * Run: node --test kernel/tests/iter-0270-r8-realuse.test.mjs
  */
@@ -354,7 +354,7 @@ const RECORD_CASES = [
 ]
 
 /**
- * 5 个「改族」轮次：每轮挑一个族里的一行，用 exp_record 同做法重记并指定新族。
+ * 5 个「改族」轮次：每轮挑一个族里的一行，用 engram_record 同做法重记并指定新族。
  *   - 合并到既有族：目标族本来就有行，改完 +1；
  *   - 搬到全新族：目标族本来不存在，改完新建 1 行族文件；
  *   - 两行族搬走一行：旧族文件保留 1 行，不能整族删除；
@@ -921,8 +921,8 @@ test(`② ${RECALL_COUNT} 条真实意图召回（all:true，两个窗口实例�
 
   const windowA = makeToolsFor(dir)
   const windowB = makeToolsFor(dir)
-  const recallA = toolOf(windowA, 'exp_recall')
-  const recallB = toolOf(windowB, 'exp_recall')
+  const recallA = toolOf(windowA, 'engram_recall')
+  const recallB = toolOf(windowB, 'engram_recall')
 
   const manifestFile = path.join(dir, 'manifest.json')
   const manifestBefore = fs.readFileSync(manifestFile, 'utf8')
@@ -944,7 +944,7 @@ test(`② ${RECALL_COUNT} 条真实意图召回（all:true，两个窗口实例�
     try {
       out = tool.execute({ intent, limit, all: true }, exec)
     } catch (error) {
-      assert.fail(`exp_recall 崩溃（第 ${i + 1} 条「${intent.slice(0, 50)}」）：${error && error.stack}`)
+      assert.fail(`engram_recall 崩溃（第 ${i + 1} 条「${intent.slice(0, 50)}」）：${error && error.stack}`)
     }
     assert.ok(out !== null && typeof out === 'object', `召回没有返回对象（第 ${i + 1} 条）`)
     assert.ok(Array.isArray(out.candidates), `召回 candidates 不是数组（第 ${i + 1} 条）`)
@@ -979,7 +979,7 @@ test(`② ${RECALL_COUNT} 条真实意图召回（all:true，两个窗口实例�
   const usageAfter = readUsage(dir, 20000)
   assert.equal(usageAfter.length - usageBefore, RECALL_COUNT, `${RECALL_COUNT} 次召回应追加 ${RECALL_COUNT} 行 usage，实际 ${usageAfter.length - usageBefore}`)
   for (const row of usageAfter.slice(usageBefore)) {
-    assert.equal(row.tool, 'exp_recall', `usage 行不是 exp_recall：${JSON.stringify(row).slice(0, 200)}`)
+    assert.equal(row.tool, 'engram_recall', `usage 行不是 engram_recall：${JSON.stringify(row).slice(0, 200)}`)
   }
   assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '召回改写了 manifest.json')
   assert.deepEqual(snapshotTree(path.join(dir, 'library')), treeBefore, '召回重写了 library/')
@@ -1014,7 +1014,7 @@ test(`③ 连续 ${RECORD_COUNT} 条记录后删 manifest 原地重建：${MIGRA
   assert.equal(phaseATypeIds.size, 7, `前 29 条应触及 7 个既有分类（另 2 条落在新建分类），实际 ${phaseATypeIds.size}`)
 
   const usageBefore = readUsage(dir, 20000).length
-  const record = toolOf(makeToolsFor(dir), 'exp_record')
+  const record = toolOf(makeToolsFor(dir), 'engram_record')
   const receipts = []
 
   const runRecord = (item, index) => {
@@ -1030,10 +1030,10 @@ test(`③ 连续 ${RECORD_COUNT} 条记录后删 manifest 原地重建：${MIGRA
     try {
       out = record.execute(args, EXEC)
     } catch (error) {
-      assert.fail(`exp_record 崩溃（第 ${index + 1} 条「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
+      assert.fail(`engram_record 崩溃（第 ${index + 1} 条「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
     }
-    assert.ok(out !== null && typeof out === 'object', `exp_record 没返回回执（第 ${index + 1} 条）`)
-    assert.ok(typeof out.id === 'string' && out.id !== '', `exp_record 回执缺 id（第 ${index + 1} 条）：${JSON.stringify(out).slice(0, 200)}`)
+    assert.ok(out !== null && typeof out === 'object', `engram_record 没返回回执（第 ${index + 1} 条）`)
+    assert.ok(typeof out.id === 'string' && out.id !== '', `engram_record 回执缺 id（第 ${index + 1} 条）：${JSON.stringify(out).slice(0, 200)}`)
     assert.equal(out.action, 'added', `全新意图应新增而不是合并/取代（第 ${index + 1} 条）：${out.action}`)
     const expectedTypeName = item.expectTypeName || item.typeName
     assert.equal(String(out.typeName), String(expectedTypeName), `记录落到别的分类（第 ${index + 1} 条）：${out.typeName}，期望 ${expectedTypeName}`)
@@ -1204,7 +1204,7 @@ test('④ 5 个族各改一次族再重建：旧族文件/桶按行数收敛，�
   assert.ok(session.dir !== null, '前置：① 没有完成迁移')
   assert.equal(session.receipts.length, RECORD_COUNT, `前置：③ 没有完成 ${RECORD_COUNT} 条记录`)
   const dir = session.dir
-  const record = toolOf(makeToolsFor(dir), 'exp_record')
+  const record = toolOf(makeToolsFor(dir), 'engram_record')
   const results = []
 
   for (let roundIndex = 0; roundIndex < FAMILY_ROUNDS.length; roundIndex += 1) {
@@ -1249,7 +1249,7 @@ test('④ 5 个族各改一次族再重建：旧族文件/桶按行数收敛，�
         family: round.targetFamily,
       }, EXEC)
     } catch (error) {
-      assert.fail(`${label}：exp_record 改族崩溃：${error && error.stack}`)
+      assert.fail(`${label}：engram_record 改族崩溃：${error && error.stack}`)
     }
     assert.equal(receipt.action, 'updated', `${label}：同做法重记应就地更新（改族），实际 ${receipt.action}`)
     assert.equal(String(receipt.id), String(row.id), `${label}：改族后 id 变了`)

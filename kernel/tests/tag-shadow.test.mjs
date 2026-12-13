@@ -2,7 +2,7 @@
  * 类型路由影子对比（P1 · 只计算、不改默认召回）
  *  - extractQueryTags：规范名/别名命中 intent，按面分组；无命中=三个空面（0.37：object 面已删）；
  *  - rankByTags：动作 0.55 / 主题 0.30 加权覆盖 + G 质量分；类型完全不参与；
- *  - exp_recall：默认不输出 tagShadow；显式 tagShadow / config.tagShadow 才追加元数据，
+ *  - engram_recall：默认不输出 tagShadow；显式 tagShadow / config.tagShadow 才追加元数据，
  *    且 candidates 顺序/数量不变；overlapAt5 是标签 top5 与当前候选 top5 的交集数。
  * Run: node kernel/tests/tag-shadow.test.mjs
  */
@@ -153,8 +153,8 @@ function newAgent(config = {}) {
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return {
     dir,
-    record: (input) => call('exp_record', input),
-    recall: (args) => call('exp_recall', { detail: true, limit: 8, ...args }),
+    record: (input) => call('engram_record', input),
+    recall: (args) => call('engram_recall', { detail: true, limit: 8, ...args }),
   }
 }
 
@@ -168,14 +168,14 @@ function seed(agent) {
 
 const candidateIds = (payload) => (payload.candidates || []).map((candidate) => ((candidate.evidence || [])[0] || {}).id)
 
-check('exp_recall：默认关闭，没有 tagShadow 字段', () => {
+check('engram_recall：默认关闭，没有 tagShadow 字段', () => {
   const agent = newAgent()
   seed(agent)
   const payload = agent.recall({ intent: '提交并校验 PPT 课件' })
   assert.equal('tagShadow' in payload, false)
 })
 
-check('exp_recall：tagShadow=true 才输出；candidates 顺序与数量不变', () => {
+check('engram_recall：tagShadow=true 才输出；candidates 顺序与数量不变', () => {
   const agent = newAgent()
   seed(agent)
   const before = agent.recall({ intent: '提交并校验 PPT 课件' })
@@ -195,7 +195,7 @@ check('exp_recall：tagShadow=true 才输出；candidates 顺序与数量不变'
   assert.equal(shadow.tagTop.every((item) => item.typeId === undefined && item.typeName === undefined), true, 'tagTop 不带类型字段')
 })
 
-check('exp_recall：config.tagShadow 也能打开；无标签意图给空影子说明', () => {
+check('engram_recall：config.tagShadow 也能打开；无标签意图给空影子说明', () => {
   const agent = newAgent({ tagShadow: true })
   seed(agent)
   const payload = agent.recall({ intent: '提交并校验 PPT 课件' })
@@ -206,12 +206,12 @@ check('exp_recall：config.tagShadow 也能打开；无标签意图给空影子�
   assert.match(empty.tagShadow.note, /没有命中/)
 })
 
-check('exp_recall：tagShadow 不影响候选内容（candidate 字段逐个相等）', () => {
+check('engram_recall：tagShadow 不影响候选内容（candidate 字段逐个相等）', () => {
   const agent = newAgent()
   seed(agent)
   const before = agent.recall({ intent: '提交并校验 PPT 课件' })
   const after = agent.recall({ intent: '提交并校验 PPT 课件', tagShadow: true })
-  // B-03 起 exp_recall 会给命中行累加 retrievals，比对内容前剥掉这两个计数。
+  // B-03 起 engram_recall 会给命中行累加 retrievals，比对内容前剥掉这两个计数。
   const stripCounters = (list) => JSON.parse(JSON.stringify(list, (key, value) => (key === 'retrievals' || key === 'adoptions' ? undefined : value)))
   assert.deepEqual(stripCounters(after.candidates), stripCounters(before.candidates))
 })

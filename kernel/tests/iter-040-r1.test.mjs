@@ -9,7 +9,7 @@
  *  3. 词表兼容：磁盘上遗留 `facet:'action'` 的 override —— 加载不炸、`facetOf` 仍返回 action、
  *     `parentOfTag` 仍归 action、`tagTree` 不展示 action；
  *  4. `parentOfTag` 对抗：null/空串/不可见字符/未登记/各面 —— 不崩；
- *  5. 并发：两子进程同时 `exp_type label(topic)` + `exp_record` —— 不互相破坏（不丢行、不重复登记词表）。
+ *  5. 并发：两子进程同时 `engram_type label(topic)` + `engram_record` —— 不互相破坏（不丢行、不重复登记词表）。
  *
  * 约定：
  *  - 只读源码；所有夹具建在 os.tmpdir()（fs.mkdtempSync），绝不碰真实库 C:\Users\yh\WorkDeepSeek\.exp；
@@ -396,13 +396,13 @@ check('updateTagFacet：未登记/空名/方向缺族 → 明确拒、不写盘'
   assert.equal(facetOf('已有主题词'), 'topic', '拒绝路径不应改面')
 })
 
-check('exp_type label：facet=action 明确拒、不写词表、不改行标签', () => {
+check('engram_type label：facet=action 明确拒、不写词表、不改行标签', () => {
   const dir = newDir('label-action')
   seedRow(dir)
   const call = makeTools(dir)
   expectThrow(
     'label facet=action',
-    () => call('exp_type', { action: 'label', id: SEED_ROW_ID, labels: ['新动作词'], facet: 'action' }),
+    () => call('engram_type', { action: 'label', id: SEED_ROW_ID, labels: ['新动作词'], facet: 'action' }),
     /facet|标签面|action/i,
   )
   assert.equal(facetOf('新动作词'), null, '被拒的 action 新词不应进内存词表')
@@ -411,13 +411,13 @@ check('exp_type label：facet=action 明确拒、不写词表、不改行标签'
   assert.deepEqual(readStore(dir).experiences[0].context, [], '被拒后行标签不应被改动')
 })
 
-check('exp_type label：facet=数组 → 应明确拒、不写词表（facet 被 String 强转）', () => {
+check('engram_type label：facet=数组 → 应明确拒、不写词表（facet 被 String 强转）', () => {
   const dir = newDir('label-array')
   seedRow(dir)
   const call = makeTools(dir)
   expectThrow(
     'label facet=数组',
-    () => call('exp_type', { action: 'label', id: SEED_ROW_ID, labels: ['工具数组词'], facet: ['topic'] }),
+    () => call('engram_type', { action: 'label', id: SEED_ROW_ID, labels: ['工具数组词'], facet: ['topic'] }),
     /facet|标签面/i,
     () => {
       clearStoreReadCache(dir)
@@ -578,7 +578,7 @@ check('parentOfTag：direction 面（族内场景）→ direction，不冒充其
 })
 
 /* ------------------------------------------------------------------ */
-/* 5. 并发：两子进程同时 exp_type label(topic) + exp_record            */
+/* 5. 并发：两子进程同时 engram_type label(topic) + engram_record            */
 /* ------------------------------------------------------------------ */
 
 const WORKER_SOURCE = `
@@ -607,11 +607,11 @@ for (let round = 0; round < rounds; round += 1) {
   // 每行给独立 taskId：否则近似意图会被 upsert 判成「重复/近似替换」，行被合并或标 superseded_by，
   // 那测的就不是并发写破坏了。
   const taskId = '并发夹具-' + role + '-第' + (round + 1) + '轮'
-  const receipt = call('exp_record', { intent, action, outcome: 'success', family: '跑测试', force: true, taskId })
+  const receipt = call('engram_record', { intent, action, outcome: 'success', family: '跑测试', force: true, taskId })
   if (receipt === null || typeof receipt !== 'object' || receipt.skipped || typeof receipt.id !== 'string' || receipt.id === '') {
     throw new Error('record failed: ' + JSON.stringify(receipt))
   }
-  const labeled = call('exp_type', { action: 'label', id: receipt.id, labels: [tag], facet: 'topic' })
+  const labeled = call('engram_type', { action: 'label', id: receipt.id, labels: [tag], facet: 'topic' })
   if (labeled === null || typeof labeled !== 'object' || !Array.isArray(labeled.labels) || !labeled.labels.includes(tag)) {
     throw new Error('label failed: ' + JSON.stringify(labeled))
   }
@@ -637,7 +637,7 @@ function spawnWorker(worker, env) {
   })
 }
 
-await checkAsync('并发：两子进程同时 exp_type label(topic) + exp_record，不丢行/不重复登记', async () => {
+await checkAsync('并发：两子进程同时 engram_type label(topic) + engram_record，不丢行/不重复登记', async () => {
   const dir = newDir('concurrent')
   ensureDefaultTypes(dir)
   const worker = path.join(dir, '_iter-040-r1-worker.mjs')

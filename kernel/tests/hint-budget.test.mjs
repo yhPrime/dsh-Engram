@@ -54,7 +54,7 @@ check('瘦身档（不列技能）：单行 ≤160，含三个工具名与库条
   const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: false }, 1400)
   assert.ok(hint.length <= 160, `实际 ${hint.length} 字符：${hint}`)
   assert.equal(hint.includes('\n'), false, `瘦身档应只有一行：${JSON.stringify(hint)}`)
-  for (const word of ['exp_recall', 'exp_record', 'exp_object', '共 2 条']) {
+  for (const word of ['engram_recall', 'engram_record', 'engram_object', '共 2 条']) {
     assert.ok(hint.includes(word), `提示段缺「${word}」：${hint}`)
   }
   assert.ok(!hint.includes('类型/簇'))

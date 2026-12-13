@@ -2,7 +2,7 @@
  * 迭代 R9 · 黑盒（只走工具入口）：单会话技能目录 V2 的 P0/P1 对外行为。
  *
  * 纪律：
- * - 行为断言只走 `exp_record` / `exp_consolidate` / `exp_feedback` / `exp_recall` 的
+ * - 行为断言只走 `engram_record` / `engram_consolidate` / `engram_feedback` / `engram_recall` 的
  *   `execute(args, exec)`（工具入口）与工具自己声明的 `output.render`（宿主实际拿到的内容形态），
  *   不 import `kernel/skills.js` 的任何内部函数，也不读注册表/回执的内部实现。
  * - 会话是手搓假会话（`seq` + `surface.nodes` + `eventAt`），模拟宿主可见面；真实宿主接受度属人工未验。
@@ -169,7 +169,7 @@ const readUsageText = (dataDir) => {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
 }
 
-const readUsageRows = (dataDir, tool = 'exp_recall') => readUsageText(dataDir)
+const readUsageRows = (dataDir, tool = 'engram_recall') => readUsageText(dataDir)
   .split('\n')
   .filter((line) => line.trim() !== '')
   .map((line) => JSON.parse(line))
@@ -186,8 +186,8 @@ function newWorld(config = {}) {
   return {
     dataDir,
     tools,
-    recall: toolOf(tools, 'exp_recall'),
-    feedback: toolOf(tools, 'exp_feedback'),
+    recall: toolOf(tools, 'engram_recall'),
+    feedback: toolOf(tools, 'engram_feedback'),
     host,
   }
 }
@@ -199,7 +199,7 @@ function newHost(prefix = 'r9-bb') {
   return { session, sessionId, exec: { agent: { id: sessionId, session } } }
 }
 
-/** 用工具入口沉淀一个技能：3 条同族样本 → exp_consolidate → helped × N。 */
+/** 用工具入口沉淀一个技能：3 条同族样本 → engram_consolidate → helped × N。 */
 function seedSkill(tools, options = {}) {
   const {
     intent = INTENT_A,
@@ -210,9 +210,9 @@ function seedSkill(tools, options = {}) {
     helped = 3,
     tag = 'r9',
   } = options
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   samples.forEach((sample, index) => {
     const out = record.execute({ ...sample, intent, typeName, taskId: `${tag}-seed-${index}` })
     assert.equal(out.action, 'added', `样本 ${index + 1} 必须独立成条（不要互相取代）`)
@@ -245,7 +245,7 @@ function callAndRow(world, args, exec = world.host.exec) {
   const before = readUsageRows(world.dataDir).length
   const out = world.recall.execute(args, exec)
   const rows = readUsageRows(world.dataDir)
-  assert.equal(rows.length, before + 1, '每次 exp_recall 命中/失败都只应写 1 条 usage 行')
+  assert.equal(rows.length, before + 1, '每次 engram_recall 命中/失败都只应写 1 条 usage 行')
   return { out, row: rows[rows.length - 1] }
 }
 
@@ -325,10 +325,10 @@ await check('1 描述相近的两个技能：同一 intent 反复命中稳定同
 })
 
 /* -------------------------------------------------------------------------- */
-/* 2. exp_feedback 前后：helped + hurt 推进 uses，回执不漂移；load 后回合推进   */
+/* 2. engram_feedback 前后：helped + hurt 推进 uses，回执不漂移；load 后回合推进   */
 /* -------------------------------------------------------------------------- */
 
-await check('2 exp_feedback（helped + hurt）前后：uses===helped+hurt 只在 load 全文可见，复用回执 turn/chars 不变；load 后回合号推进', () => {
+await check('2 engram_feedback（helped + hurt）前后：uses===helped+hurt 只在 load 全文可见，复用回执 turn/chars 不变；load 后回合号推进', () => {
   const world = newWorld()
   const slug = seedSkill(world.tools, { tag: 'r9-c2' })
 
@@ -371,7 +371,7 @@ await check('2 exp_feedback（helped + hurt）前后：uses===helped+hurt 只在
   assert.equal(conf.helped, 4)
   assert.equal(conf.hurt, 1)
   assert.equal(conf.uses, conf.helped + conf.hurt, 'hurt 也推进 uses，不变量不得破')
-  assert.notEqual(conf.lastUsedAt, confFirst.lastUsedAt, 'exp_feedback 才更新 lastUsedAt')
+  assert.notEqual(conf.lastUsedAt, confFirst.lastUsedAt, 'engram_feedback 才更新 lastUsedAt')
   assert.equal(regive.skill.body.trim(), BODY_A.trim(), 'load 全文必须完整')
 
   appendResult(world.host)

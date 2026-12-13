@@ -4,11 +4,11 @@
  * 覆盖（计划书-0.39 §3 P1–P4）：
  *  1) familyMatchScore 行为（经 manageFamilies list query 观测）：
  *     完全同名高分、近义族有分、无关为 0、英文 query 命中、空 query 不走模糊分支。
- *  2) exp_family list query：≤5、score>0、按 score 降序；不传 query 全量且按 count 降序。
+ *  2) engram_family list query：≤5、score>0、按 score 降序；不传 query 全量且按 count 降序。
  *     同时走工具层验证（族 id 补全 / 空族登记表 / 重建后排序都在工具层）。
- *  3) exp_recall 回执顶层 routes：候选族集合、≤3、按条数降序、无候选无 routes。
+ *  3) engram_recall 回执顶层 routes：候选族集合、≤3、按条数降序、无候选无 routes。
  *  4) renderHintSlim：≤160 字、四关键词、「对象=描述+族+方向」、不再出现「动词+对象」。
- *  5) exp_recall / exp_family 工具描述：怎么搜关键词、无「动词+对象」。
+ *  5) engram_recall / engram_family 工具描述：怎么搜关键词、无「动词+对象」。
  *
  * 只读代码 + 只写临时目录（fs.mkdtempSync），不触碰真实经验库。
  * Run: node kernel/tests/iter-039-w1.test.mjs
@@ -192,7 +192,7 @@ check('2) 排序主键是 score 不是 count：count 10 的低分族不能压过
 })
 
 // —————————————————————————————————————————————————————————————
-// 2b) 工具层：exp_family list 的 query 排序 / 空族污染 / 全量 count 降序
+// 2b) 工具层：engram_family list 的 query 排序 / 空族污染 / 全量 count 降序
 // —————————————————————————————————————————————————————————————
 function seedStore(dir, rows) {
   ensureDefaultTypes(dir)
@@ -211,14 +211,14 @@ function toolboxFor(dir) {
   return (name, args) => tools.find((tool) => tool.name === name).execute(args)
 }
 
-check('2b) 工具层 exp_family list query 按 score 降序（不能被工具层 count 排序覆盖）', () => {
+check('2b) 工具层 engram_family list query 按 score 降序（不能被工具层 count 排序覆盖）', () => {
   const dir = makeTemp('exp-039-w1-family-order-')
   seedStore(dir, [
     ...Array.from({ length: 10 }, (_, index) => [`推送发布第 ${index} 次`, `git push 发布分支 ${index}`, 'git 推送']),
     ...Array.from({ length: 2 }, (_, index) => [`仓库查看第 ${index} 次`, `git 查看状态 ${index}`, 'git']),
   ])
   const call = toolboxFor(dir)
-  const out = call('exp_family', { action: 'list', query: 'git' })
+  const out = call('engram_family', { action: 'list', query: 'git' })
   assert.equal(out.families.length, 2, `两个族都应命中，实际 ${JSON.stringify(out.families)}`)
   assert.deepEqual(
     out.families.map((item) => item.family),
@@ -228,16 +228,16 @@ check('2b) 工具层 exp_family list query 按 score 降序（不能被工具层
   assert.ok(out.families[0].score >= out.families[1].score, '工具层回执也必须 score 降序')
 })
 
-check('2b) 工具层 exp_family list query 每条都应 score>0（空族登记不能混进结果）', () => {
+check('2b) 工具层 engram_family list query 每条都应 score>0（空族登记不能混进结果）', () => {
   const dir = makeTemp('exp-039-w1-family-created-')
   seedStore(dir, [
     ['跑测试第 1 次', 'npm test 断言覆盖', '跑测试'],
     ['跑测试第 2 次', 'npm test 全量回归', '跑测试'],
   ])
   const call = toolboxFor(dir)
-  const created = call('exp_family', { action: 'create', family: '空族甲' })
+  const created = call('engram_family', { action: 'create', family: '空族甲' })
   assert.equal(created.created, true, `前提：空族甲已登记，实际 ${JSON.stringify(created)}`)
-  const out = call('exp_family', { action: 'list', query: '跑测试' })
+  const out = call('engram_family', { action: 'list', query: '跑测试' })
   assert.ok(
     out.families.every((item) => typeof item.score === 'number' && item.score > 0),
     `query 结果每条都应 score>0，实际 ${JSON.stringify(out.families)}`,
@@ -245,20 +245,20 @@ check('2b) 工具层 exp_family list query 每条都应 score>0（空族登记�
   assert.ok(out.families.length <= 5, `query 结果应 ≤5，实际 ${out.families.length}`)
 })
 
-check('2b) 工具层 exp_family list 不传 query：全量且按 count 降序', () => {
+check('2b) 工具层 engram_family list 不传 query：全量且按 count 降序', () => {
   const dir = makeTemp('exp-039-w1-family-all-')
   seedStore(dir, [
     ...Array.from({ length: 10 }, (_, index) => [`推送发布第 ${index} 次`, `git push 发布分支 ${index}`, 'git 推送']),
     ...Array.from({ length: 2 }, (_, index) => [`仓库查看第 ${index} 次`, `git 查看状态 ${index}`, 'git']),
   ])
   const call = toolboxFor(dir)
-  const out = call('exp_family', { action: 'list' })
+  const out = call('engram_family', { action: 'list' })
   assert.deepEqual(out.families.map((item) => item.family), ['git 推送', 'git'], `实际 ${JSON.stringify(out.families)}`)
   assert.ok(out.families.every((item) => !('score' in item)), '全量列不该带 score')
 })
 
 // —————————————————————————————————————————————————————————————
-// 3) exp_recall routes：候选族集合 / ≤3 / count 降序 / 无候选无 routes
+// 3) engram_recall routes：候选族集合 / ≤3 / count 降序 / 无候选无 routes
 // —————————————————————————————————————————————————————————————
 function recallToolbox() {
   const dir = makeTemp('exp-039-w1-recall-')
@@ -269,7 +269,7 @@ function recallToolbox() {
 
 function recordRows(call, rows) {
   for (const [intent, action, family] of rows) {
-    const out = call('exp_record', { intent, action, outcome: 'success', family, type: '开发', force: true })
+    const out = call('engram_record', { intent, action, outcome: 'success', family, type: '开发', force: true })
     assert.ok(typeof out.id === 'string' && out.id !== '', `记录失败：${JSON.stringify(out)}`)
   }
 }
@@ -293,7 +293,7 @@ check('3) routes 列出候选命中的全部族（两个族时精确等于候选
     ['给插件跑回归测试 场景乙', 'npm test 乙 全量回归', '跑测试'],
     ['给插件跑回归测试 场景丙', 'git push 发布分支', 'git 推送'],
   ])
-  const out = call('exp_recall', { intent: '给插件跑回归测试', limit: 5, detail: true })
+  const out = call('engram_recall', { intent: '给插件跑回归测试', limit: 5, detail: true })
   assert.equal(out.candidates.length, 3, `应召回 3 个候选，实际 ${out.candidates.length}`)
   assert.deepEqual(out.routes, [{ family: '跑测试', count: 2 }, { family: 'git 推送', count: 1 }])
   assert.deepEqual(out.routes, routesFromCandidates(out.candidates))
@@ -308,7 +308,7 @@ check('3) routes ≤3：四个族五个候选时只取条数最多的 3 个族�
     ['给插件跑回归测试 场景丁', '写契约断言校验宿主', '写断言'],
     ['给插件跑回归测试 场景戊', '改测试设计去重', '改设计'],
   ])
-  const out = call('exp_recall', { intent: '给插件跑回归测试', limit: 5, detail: true })
+  const out = call('engram_recall', { intent: '给插件跑回归测试', limit: 5, detail: true })
   assert.equal(out.candidates.length, 5, `应召回 5 个候选，实际 ${out.candidates.length}`)
   assert.ok(Array.isArray(out.routes), `应有 routes，实际 ${JSON.stringify(out.routes)}`)
   assert.equal(out.routes.length, 3, `routes 上限 3，实际 ${JSON.stringify(out.routes)}`)
@@ -330,14 +330,14 @@ check('3) 无候选时回执不带 routes（有关联库但 query 不沾边）',
   recordRows(call, [
     ['给插件跑回归测试 场景甲', 'npm test 甲 断言覆盖', '跑测试'],
   ])
-  const out = call('exp_recall', { intent: '帮我订一张机票', limit: 5 })
+  const out = call('engram_recall', { intent: '帮我订一张机票', limit: 5 })
   assert.equal((out.candidates || []).length, 0, `无关 intent 不应召回，实际 ${(out.candidates || []).length}`)
   assert.equal('routes' in out, false, `无候选不该有 routes，实际 ${JSON.stringify(out.routes)}`)
 })
 
 check('3) 空库无候选时回执不带 routes', () => {
   const { call } = recallToolbox()
-  const out = call('exp_recall', { intent: '随便什么任务', limit: 5 })
+  const out = call('engram_recall', { intent: '随便什么任务', limit: 5 })
   assert.equal((out.candidates || []).length, 0, '空库不应有候选')
   assert.equal('routes' in out, false, `空库不该有 routes，实际 ${JSON.stringify(out.routes)}`)
 })
@@ -348,11 +348,11 @@ check('3) 空库无候选时回执不带 routes', () => {
 const hintDir = makeTemp('exp-039-w1-hint-')
 const hint = renderHintSlim({ dataDir: hintDir }, 160)
 
-check('4) renderHintSlim 指引行 ≤160 字，且含 exp_recall/verdicts/不必每轮/流水账', () => {
-  const guide = hint.split('\n').find((line) => line.includes('exp_recall'))
-  assert.ok(guide !== undefined, `提示段应含 exp_recall，实际 ${JSON.stringify(hint)}`)
+check('4) renderHintSlim 指引行 ≤160 字，且含 engram_recall/verdicts/不必每轮/流水账', () => {
+  const guide = hint.split('\n').find((line) => line.includes('engram_recall'))
+  assert.ok(guide !== undefined, `提示段应含 engram_recall，实际 ${JSON.stringify(hint)}`)
   assert.ok([...guide].length <= 160, `指引行应 ≤160 字，实际 ${[...guide].length}`)
-  for (const word of ['exp_recall', 'verdicts', '不必每轮', '流水账']) {
+  for (const word of ['engram_recall', 'verdicts', '不必每轮', '流水账']) {
     assert.ok(guide.includes(word), `提示段应含「${word}」，实际 ${JSON.stringify(guide)}`)
   }
   assert.ok([...hint].length <= 160, `空库提示段应 ≤160 字，实际 ${[...hint].length}`)
@@ -367,31 +367,31 @@ check('4) 提示段含「族=可复用动作」「对象=描述+族+方向」，
 check('4) renderHint 默认走瘦身档，同样不超标', () => {
   const out = renderHint({ dataDir: hintDir })
   assert.ok([...out].length <= 160, `默认提示段应 ≤160 字，实际 ${[...out].length}`)
-  assert.ok(out.includes('exp_recall') && out.includes('verdicts'), `默认提示段缺关键词：${JSON.stringify(out)}`)
+  assert.ok(out.includes('engram_recall') && out.includes('verdicts'), `默认提示段缺关键词：${JSON.stringify(out)}`)
 })
 
 // —————————————————————————————————————————————————————————————
-// 5) 工具描述：exp_recall / exp_family 教怎么搜，且无「动词+对象」
+// 5) 工具描述：engram_recall / engram_family 教怎么搜，且无「动词+对象」
 // —————————————————————————————————————————————————————————————
 const descDir = makeTemp('exp-039-w1-desc-')
 const descTools = buildTools((definition) => definition, { dataDir: descDir })
-const recallDesc = descTools.find((tool) => tool.name === 'exp_recall').description
-const familyDesc = descTools.find((tool) => tool.name === 'exp_family').description
+const recallDesc = descTools.find((tool) => tool.name === 'engram_recall').description
+const familyDesc = descTools.find((tool) => tool.name === 'engram_family').description
 
-check('5) exp_recall 描述含「怎么搜」「怎么读结果」「搜不到怎么办」', () => {
+check('5) engram_recall 描述含「怎么搜」「怎么读结果」「搜不到怎么办」', () => {
   assert.ok(recallDesc.includes('【怎么搜】'), `缺【怎么搜】：${recallDesc}`)
   assert.ok(recallDesc.includes('【怎么读结果】'), `缺【怎么读结果】：${recallDesc}`)
   assert.ok(recallDesc.includes('搜不到'), `缺「搜不到怎么办」：${recallDesc}`)
-  assert.ok(recallDesc.includes('exp_family list query'), `缺「先搜族」引导：${recallDesc}`)
+  assert.ok(recallDesc.includes('engram_family list query'), `缺「先搜族」引导：${recallDesc}`)
 })
 
-check('5) exp_family 描述含 query/关键词模糊搜族，且两个工具都不再出现「动词+对象」', () => {
+check('5) engram_family 描述含 query/关键词模糊搜族，且两个工具都不再出现「动词+对象」', () => {
   assert.ok(familyDesc.includes('query'), `缺 query 说明：${familyDesc}`)
   assert.ok(familyDesc.includes('关键词'), `缺关键词说明：${familyDesc}`)
   assert.ok(/query[^。]*关键词|关键词[^。]*query/u.test(familyDesc), `query 与关键词应在同一句：${familyDesc}`)
-  assert.ok(!recallDesc.includes('动词+对象'), `exp_recall 仍有「动词+对象」：${recallDesc}`)
-  assert.ok(!familyDesc.includes('动词+对象'), `exp_family 仍有「动词+对象」：${familyDesc}`)
-  assert.ok(recallDesc.includes('routes[].family'), `exp_recall 应讲怎么读 routes：${recallDesc}`)
+  assert.ok(!recallDesc.includes('动词+对象'), `engram_recall 仍有「动词+对象」：${recallDesc}`)
+  assert.ok(!familyDesc.includes('动词+对象'), `engram_family 仍有「动词+对象」：${familyDesc}`)
+  assert.ok(recallDesc.includes('routes[].family'), `engram_recall 应讲怎么读 routes：${recallDesc}`)
 })
 
 // —————————————————————————————————————————————————————————————

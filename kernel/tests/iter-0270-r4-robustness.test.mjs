@@ -116,11 +116,11 @@ function makeTools(dir) {
 }
 
 function recordTool(dir) {
-  return makeTools(dir).find((tool) => tool.name === 'exp_record')
+  return makeTools(dir).find((tool) => tool.name === 'engram_record')
 }
 
 function typeTool(dir) {
-  return makeTools(dir).find((tool) => tool.name === 'exp_type')
+  return makeTools(dir).find((tool) => tool.name === 'engram_type')
 }
 
 function tryRead(dir) {
@@ -286,7 +286,7 @@ const i = Number(process.argv[3])
 const types = ['开发', '办公', '文档']
 const families = ['推送', '提交', '校验', '验收']
 const tools = createTools({ dataDir, sessionsRoot: dataDir + '/sessions' }, (definition) => definition)
-const record = tools.find((tool) => tool.name === 'exp_record')
+const record = tools.find((tool) => tool.name === 'engram_record')
 const receipts = []
 for (let n = 0; n < 2; n += 1) {
   const typeName = types[(i + n) % 3]
@@ -392,7 +392,7 @@ console.log(JSON.stringify({ ok: errors.length === 0, receipts, reads, counts: [
 // 该竞态由 §并发用例（8 进程读写）覆盖。保留 skip 记录，防止有人把扫描再挪回锁外。
 test.skip('读路径自愈与并发写交错（确定性）：自愈扫描后、拿锁前提交的写入不得被旧快照覆盖（窗口已消除，见并发用例）', { timeout: 120000 }, async () => {
   // 用文件信号把「读自愈扫描完快照」与「拿写锁」之间的人为窗口固定下来：
-  // 读子进程在 readFamilyRecords 复核读之后暂停，父进程在此期间 exp_record 提交，
+  // 读子进程在 readFamilyRecords 复核读之后暂停，父进程在此期间 engram_record 提交，
   // 子进程恢复后若仍用暂停前的快照写盘，就会覆盖这次已提交的写入（并发丢记录）。
   const dir = tempDir('engram-0270-r4-heal-race-')
   const childDir = tempDir('engram-0270-r4-heal-race-child-')

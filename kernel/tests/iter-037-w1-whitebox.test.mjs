@@ -5,8 +5,8 @@
  *  - skillGroupsOf：套件入口同组 / 纯根下 / 空数组 / 单组；
  *  - listSkillsCached：skills 树 mtime 签名失效（增删当次可见）、签名不变命中缓存、签名拿不到时的 TTL 兜底；
  *  - readFamilyByName：精确 / 大小写不敏感 / 族不存在 / 空串；
- *  - exp_recall({group})：空组（未分组为空）与不存在的组；
- *  - exp_recall({family})：族内 ≤8 条直接给、>8 条走排序；
+ *  - engram_recall({group})：空组（未分组为空）与不存在的组；
+ *  - engram_recall({family})：族内 ≤8 条直接给、>8 条走排序；
  *  - extractQueryTags：固定三面 action/topic/quality，不含 object 键。
  *
  * 只读源码、只建 mkdtemp 夹具，不写真实库。
@@ -209,11 +209,11 @@ function getFamilyFixture() {
   const dataDir = mkdtemp('engram-037w1-family-')
   ensureDefaultTypes(dataDir)
   const call = makeCall(dataDir)
-  call('exp_record', { intent: '推送发布', action: 'git push', outcome: 'success', family: 'git 推送', type: '开发' })
-  call('exp_record', { intent: '再推一次', action: 'git push --tags', outcome: 'success', family: 'git 推送', type: '开发' })
-  call('exp_record', { intent: '跑校验', action: 'npm test', outcome: 'success', family: '跑测试', type: '开发' })
+  call('engram_record', { intent: '推送发布', action: 'git push', outcome: 'success', family: 'git 推送', type: '开发' })
+  call('engram_record', { intent: '再推一次', action: 'git push --tags', outcome: 'success', family: 'git 推送', type: '开发' })
+  call('engram_record', { intent: '跑校验', action: 'npm test', outcome: 'success', family: '跑测试', type: '开发' })
   for (let index = 0; index < 9; index += 1) {
-    call('exp_record', {
+    call('engram_record', {
       intent: `写断言第 ${index} 次`,
       action: `assert 第 ${index} 次`,
       outcome: 'success',
@@ -269,7 +269,7 @@ check('readFamilyByName：空串 / 空白 / null / undefined → 报「族名不
 })
 
 /* -------------------------------------------------------------------------- */
-/* 4. exp_recall({group})：空组与不存在的组                                     */
+/* 4. engram_recall({group})：空组与不存在的组                                     */
 /* -------------------------------------------------------------------------- */
 
 let groupFixture = null
@@ -283,32 +283,32 @@ function getGroupFixture() {
   return groupFixture
 }
 
-check('exp_recall({group})：空组（未分组无技能）→ count 0、skills 为空数组', () => {
+check('engram_recall({group})：空组（未分组无技能）→ count 0、skills 为空数组', () => {
   const { call } = getGroupFixture()
   // 前置：组目录本身是有的（否则「空组」没有意义）
-  const suite = call('exp_recall', { group: 'suite' })
+  const suite = call('engram_recall', { group: 'suite' })
   assert.equal(suite.count, 2, `前置：suite 组应有 2 个技能，实际 ${suite.count}`)
 
-  const out = call('exp_recall', { group: '未分组' })
+  const out = call('engram_recall', { group: '未分组' })
   assert.equal(out.mode, 'skill-group')
   assert.equal(out.group, '未分组')
   assert.equal(out.count, 0, `空组 count 应为 0，实际 ${out.count}`)
   assert.deepEqual(out.skills, [], `空组 skills 应为空数组，实际 ${JSON.stringify(out.skills)}`)
-  assert.match(out.note, /exp_recall\(\{skill/u, '组视图应提示用 {skill} 取正文')
+  assert.match(out.note, /engram_recall\(\{skill/u, '组视图应提示用 {skill} 取正文')
 })
 
-check('exp_recall({group})：UNGROUPED 别名落到未分组（空组）', () => {
+check('engram_recall({group})：UNGROUPED 别名落到未分组（空组）', () => {
   const { call } = getGroupFixture()
-  const out = call('exp_recall', { group: 'UNGROUPED' })
+  const out = call('engram_recall', { group: 'UNGROUPED' })
   assert.equal(out.group, '未分组')
   assert.equal(out.count, 0)
 })
 
-check('exp_recall({group})：组不存在 → 明确报错，不静默回退', () => {
+check('engram_recall({group})：组不存在 → 明确报错，不静默回退', () => {
   const { call } = getGroupFixture()
   let message = ''
   try {
-    call('exp_recall', { group: '不存在的组' })
+    call('engram_recall', { group: '不存在的组' })
   } catch (error) {
     message = String(error && error.message || '')
   }
@@ -317,12 +317,12 @@ check('exp_recall({group})：组不存在 → 明确报错，不静默回退', (
 })
 
 /* -------------------------------------------------------------------------- */
-/* 5. exp_recall({family})：≤8 与 >8 两个分支                                   */
+/* 5. engram_recall({family})：≤8 与 >8 两个分支                                   */
 /* -------------------------------------------------------------------------- */
 
-check('exp_recall({family})：族内 ≤8 条 → 按最近使用倒序直接给，不算相似度', () => {
+check('engram_recall({family})：族内 ≤8 条 → 按最近使用倒序直接给，不算相似度', () => {
   const { call } = getFamilyFixture()
-  const out = call('exp_recall', { family: 'git 推送' })
+  const out = call('engram_recall', { family: 'git 推送' })
   assert.equal(out.mode, 'family')
   assert.equal(out.family, 'git 推送')
   assert.equal(out.count, 2, `count 应报全族条数 2，实际 ${out.count}`)
@@ -335,16 +335,16 @@ check('exp_recall({family})：族内 ≤8 条 → 按最近使用倒序直接给
   assert.ok(out.candidates.every((candidate) => String(candidate.id || '') !== '' && String(candidate.intent || '') !== ''), '候选应带 id 与 intent')
 })
 
-check('exp_recall({family})：≤8 分支也尊重 limit（count 报全族条数）', () => {
+check('engram_recall({family})：≤8 分支也尊重 limit（count 报全族条数）', () => {
   const { call } = getFamilyFixture()
-  const out = call('exp_recall', { family: 'git 推送', limit: 1 })
+  const out = call('engram_recall', { family: 'git 推送', limit: 1 })
   assert.equal(out.candidates.length, 1, `limit=1 应只给 1 条，实际 ${out.candidates.length}`)
   assert.equal(out.count, 2, `count 应报全族条数 2，实际 ${out.count}`)
 })
 
-check('exp_recall({family})：族内 >8 条 → 走相似度排序，最多 8 条', () => {
+check('engram_recall({family})：族内 >8 条 → 走相似度排序，最多 8 条', () => {
   const { call } = getFamilyFixture()
-  const out = call('exp_recall', { family: '写断言', intent: '写 assert 断言' })
+  const out = call('engram_recall', { family: '写断言', intent: '写 assert 断言' })
   assert.equal(out.mode, 'family')
   assert.equal(out.family, '写断言')
   assert.equal(out.count, 9, `count 应报全族条数 9，实际 ${out.count}`)
@@ -353,10 +353,10 @@ check('exp_recall({family})：族内 >8 条 → 走相似度排序，最多 8 �
   assert.ok(out.candidates.length <= 8, `>8 分支最多给 8 条，实际 ${out.candidates.length}`)
 })
 
-check('exp_recall({family})：≤8 与 >8 两分支的候选形状应一致（顶层带 id/intent）', () => {
+check('engram_recall({family})：≤8 与 >8 两分支的候选形状应一致（顶层带 id/intent）', () => {
   const { call } = getFamilyFixture()
-  const small = call('exp_recall', { family: 'git 推送' })
-  const big = call('exp_recall', { family: '写断言', intent: '写 assert 断言' })
+  const small = call('engram_recall', { family: 'git 推送' })
+  const big = call('engram_recall', { family: '写断言', intent: '写 assert 断言' })
   const smallKeys = JSON.stringify(Object.keys(small.candidates[0] || {}).sort())
   const bigKeys = JSON.stringify(Object.keys(big.candidates[0] || {}).sort())
   const missing = big.candidates.filter((candidate) => (

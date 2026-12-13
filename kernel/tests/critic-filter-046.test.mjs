@@ -2,7 +2,7 @@
  * 0.46.0 A2/D3：unknown 结果不进 critic。
  * 覆盖：isUnknownVerdict / normalizeUnknownMode；estimateStateValue 与 estimateActionValue 过滤 unknown；
  *       仅 unknown 的动作按「从未验证」乐观排序（attempted=true）；成功+unknown 的动作只按成功算；
- *       legacy 档保留 0.45.0 行为；rankExperiences 透传 criticUnknownMode；exp_recall 回执带 attempted。
+ *       legacy 档保留 0.45.0 行为；rankExperiences 透传 criticUnknownMode；engram_recall 回执带 attempted。
  * Run: node kernel/tests/critic-filter-046.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -212,13 +212,13 @@ check('rankExperiences：criticUnknownMode=legacy 恢复 0.45.0 口径（V̂=0.4
   assert.equal(unknown.support, 1)
 })
 
-check('exp_recall 瘦身回执：unknown 候选带 attempted=true；legacy 配置下不带', () => {
+check('engram_recall 瘦身回执：unknown 候选带 attempted=true；legacy 配置下不带', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-critic-tools-'))
   const tools = buildTools((definition) => definition, { dataDir: dir })
   const find = (name) => tools.find((item) => item.name === name)
-  find('exp_record').execute({ intent: INTENT, action: SUCCESS_ACTION, outcome: 'success', type: 'PPT / 课件' })
-  find('exp_record').execute({ intent: SIBLING_INTENT, action: UNKNOWN_ACTION, outcome: 'unknown', type: 'PPT / 课件' })
-  const out = find('exp_recall').execute({ intent: INTENT, limit: 5 })
+  find('engram_record').execute({ intent: INTENT, action: SUCCESS_ACTION, outcome: 'success', type: 'PPT / 课件' })
+  find('engram_record').execute({ intent: SIBLING_INTENT, action: UNKNOWN_ACTION, outcome: 'unknown', type: 'PPT / 课件' })
+  const out = find('engram_recall').execute({ intent: INTENT, limit: 5 })
   const unknown = (out.candidates || []).find((item) => item.action === UNKNOWN_ACTION)
   assert.ok(unknown, '回执应有 unknown 动作候选')
   assert.equal(unknown.attempted, true)
@@ -227,9 +227,9 @@ check('exp_recall 瘦身回执：unknown 候选带 attempted=true；legacy 配�
   const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-critic-tools-legacy-'))
   const legacyTools = buildTools((definition) => definition, { dataDir: legacyDir, criticUnknownMode: 'legacy' })
   const legacyFind = (name) => legacyTools.find((item) => item.name === name)
-  legacyFind('exp_record').execute({ intent: INTENT, action: SUCCESS_ACTION, outcome: 'success', type: 'PPT / 课件' })
-  legacyFind('exp_record').execute({ intent: SIBLING_INTENT, action: UNKNOWN_ACTION, outcome: 'unknown', type: 'PPT / 课件' })
-  const legacyOut = legacyFind('exp_recall').execute({ intent: INTENT, limit: 5 })
+  legacyFind('engram_record').execute({ intent: INTENT, action: SUCCESS_ACTION, outcome: 'success', type: 'PPT / 课件' })
+  legacyFind('engram_record').execute({ intent: SIBLING_INTENT, action: UNKNOWN_ACTION, outcome: 'unknown', type: 'PPT / 课件' })
+  const legacyOut = legacyFind('engram_recall').execute({ intent: INTENT, limit: 5 })
   const legacyUnknown = (legacyOut.candidates || []).find((item) => item.action === UNKNOWN_ACTION)
   assert.ok(legacyUnknown, 'legacy 回执应有 unknown 动作候选')
   assert.equal(legacyUnknown.attempted, undefined)

@@ -235,8 +235,8 @@ function toolsOf(dir) {
 }
 
 function recordOf(dir) {
-  const tool = toolsOf(dir).find((item) => item.name === 'exp_record')
-  if (tool === undefined) throw new Error('前置失败：找不到 exp_record')
+  const tool = toolsOf(dir).find((item) => item.name === 'engram_record')
+  if (tool === undefined) throw new Error('前置失败：找不到 engram_record')
   return (args, sessionId = 'r13-robustness') => tool.execute(args, { agent: { id: sessionId } })
 }
 
@@ -635,12 +635,12 @@ test('D1 library 下的 .tmp 目录：不读其行、不算分类、重建忽略
       if (typeIdsOf(rebuilt.value).includes('ty_old')) problems.push(`重建把 .tmp 目录恢复成幽灵分类 ty_old`)
     }
 
-    // 全量写 + 局部写（exp_record）都不得动 .tmp 目录。
+    // 全量写 + 局部写（engram_record）都不得动 .tmp 目录。
     const fullWrite = attempt(() => writeStore(dir, { version: 1, types: DEV, experiences: [devRow('ex_a', 'A族')] }))
     if (fullWrite.error !== null) problems.push(`全量写失败：${errorText(fullWrite.error)}`)
     const record = recordOf(dir)
     const recorded = attempt(() => record({ intent: '新意图', action: '新做法', typeName: '开发' }))
-    if (recorded.error !== null) problems.push(`exp_record 失败：${errorText(recorded.error)}`)
+    if (recorded.error !== null) problems.push(`engram_record 失败：${errorText(recorded.error)}`)
     const after = attempt(() => readStore(dir))
     if (after.error !== null) problems.push(`写后读失败：${errorText(after.error)}`)
     else {

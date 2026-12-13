@@ -221,10 +221,10 @@ check('usage.byDay：按本地日期聚合 7 天、chars 求和', () => {
   const keyOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   const past = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 3, 10, 0, 0)
   const rows = [
-    { at: now.toISOString(), tool: 'exp_recall', ok: true, chars: 120 },
-    { at: now.toISOString(), tool: 'exp_record', ok: true, chars: 80 },
-    { at: past.toISOString(), tool: 'exp_feedback', ok: true, chars: 30 },
-    { at: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30).toISOString(), tool: 'exp_recall', chars: 999 },
+    { at: now.toISOString(), tool: 'engram_recall', ok: true, chars: 120 },
+    { at: now.toISOString(), tool: 'engram_record', ok: true, chars: 80 },
+    { at: past.toISOString(), tool: 'engram_feedback', ok: true, chars: 30 },
+    { at: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30).toISOString(), tool: 'engram_recall', chars: 999 },
   ]
   fs.writeFileSync(path.join(dataDir, 'usage.jsonl'), rows.map((row) => JSON.stringify(row)).join('\n') + '\n', 'utf8')
   const usage = buildState(source).usage

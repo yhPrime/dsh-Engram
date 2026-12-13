@@ -69,11 +69,11 @@ await check('versionReport：真实包 running 与 installed 一致且是版本�
 
 await check('noteBoot / noteMissing：启动信息可读、缺件去重、reset 可清', async () => {
   resetBootForTests()
-  noteBoot({ tools: ['exp_record', 'exp_recall'], toolCount: 2, passiveMode: 'on', ms: 123 })
+  noteBoot({ tools: ['engram_record', 'engram_recall'], toolCount: 2, passiveMode: 'on', ms: 123 })
   noteMissing('./passive-recall.js', 'ERR_MODULE_NOT_FOUND')
   noteMissing('./passive-recall.js', '重复一次不应再加')
   const boot = bootInfoOf()
-  assert.deepEqual(boot.tools, ['exp_record', 'exp_recall'])
+  assert.deepEqual(boot.tools, ['engram_record', 'engram_recall'])
   assert.equal(boot.toolCount, 2)
   assert.equal(boot.passiveMode, 'on')
   assert.equal(boot.ms, 123)
@@ -89,7 +89,7 @@ await check('noteBoot / noteMissing：启动信息可读、缺件去重、reset 
 
 await check('GET /health：版本三项 + 工具 + 被动召回档位齐全', async () => {
   resetBootForTests()
-  noteBoot({ tools: ['exp_record', 'exp_recall', 'exp_feedback'], toolCount: 3, passiveMode: 'on', ms: 42 })
+  noteBoot({ tools: ['engram_record', 'engram_recall', 'engram_feedback'], toolCount: 3, passiveMode: 'on', ms: 42 })
   const { status, payload } = healthOf()
   assert.equal(status, 200)
   assert.equal(payload.ok, true)
@@ -97,7 +97,7 @@ await check('GET /health：版本三项 + 工具 + 被动召回档位齐全', as
   assert.equal(payload.data.versions.running, pluginVersion())
   assert.equal(payload.data.versions.installed, pluginVersion())
   assert.equal(payload.data.versions.consistent, true)
-  assert.deepEqual(payload.data.tools, ['exp_record', 'exp_recall', 'exp_feedback'])
+  assert.deepEqual(payload.data.tools, ['engram_record', 'engram_recall', 'engram_feedback'])
   assert.equal(payload.data.toolCount, 3)
   assert.equal(payload.data.passiveMode, 'on')
   assert.equal(payload.data.bootMs, 42)
@@ -107,14 +107,14 @@ await check('GET /health：版本三项 + 工具 + 被动召回档位齐全', as
 await check('GET /settings：runtime 带运行中/已装/工具/缺件', async () => {
   resetBootForTests()
   noteMissing('./ui/platform.mjs', 'ERR_MODULE_NOT_FOUND')
-  noteBoot({ tools: ['exp_record'], toolCount: 1, passiveMode: 'shadow', ms: 7 })
+  noteBoot({ tools: ['engram_record'], toolCount: 1, passiveMode: 'shadow', ms: 7 })
   const data = buildSettings(createMockSource())
   assert.equal(typeof data.version, 'string')
   assert.equal(data.runtime.versions.installed, data.version)
   assert.equal(data.runtime.versions.consistent, true)
   // buildSettings 里工具清单字段叫 toolNames：readRuntimeEnv() 自带 tools（环境声明的工具），
   // HTTP 层合并时两者不能同名，界面按 toolNames 渲染（client/75-settings.js）。
-  assert.deepEqual(data.runtime.toolNames, ['exp_record'])
+  assert.deepEqual(data.runtime.toolNames, ['engram_record'])
   assert.equal(data.runtime.toolCount, 1)
   assert.equal(data.runtime.passiveMode, 'shadow')
   assert.equal(data.runtime.bootMs, 7)

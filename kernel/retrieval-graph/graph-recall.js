@@ -2,7 +2,7 @@
  * 图召回适配层（P4，计划书 §5）。
  *
  * 职责：只在 <dataDir>/gam/graph 有数据时用无锁只读句柄跑图检索，
- * 把原子节点映射回 exp_recall 的历史回执形状；图空、坏、无经验节点时返回 null，
+ * 把原子节点映射回 engram_recall 的历史回执形状；图空、坏、无经验节点时返回 null，
  * 由 kernel/tools.js 落回既有排序路径。
  *
  * 读路径不写图、不写经验库；mark 与 usage 由 tools.js 在经验锁内完成。
@@ -174,7 +174,7 @@ export function buildSkillCard(result, options = {}) {
   const head = '技能卡｜' + entry.slug + '：'
   const triggerOpen = '（触发：'
   const triggerClose = '）'
-  const anchor = '[锚点 ' + entry.themeTitle + '｜展开：exp_recall({skill:"' + entry.slug + '",load:true})]'
+  const anchor = '[锚点 ' + entry.themeTitle + '｜展开：engram_recall({skill:"' + entry.slug + '",load:true})]'
   let oneLiner = String(entry.entry.oneLiner || '').trim()
   let trigger = String(entry.entry.trigger || '').trim()
   const overhead = (head + triggerOpen + triggerClose + anchor + suffix).length
@@ -202,7 +202,7 @@ export function buildSkillCard(result, options = {}) {
 }
 
 /**
- * 把 retrieveGraph 的节点结果转成 exp_recall 回执。
+ * 把 retrieveGraph 的节点结果转成 engram_recall 回执。
  * 经验节点 → candidates（保持原契约）；会话节点（无 experienceId）→ memories，
  * 只带摘要与原文摘录，不参与 mark/feedback。两类都为空时返回 null（交给 legacy）。
  */
@@ -313,7 +313,7 @@ export function buildGraphPayload(result, options = {}) {
     ...(hasMemories ? { memories } : {}),
     ...(skillCard === null ? {} : {
       skillCard,
-      skillNote: 'skillCard 来自主题节点的 procedural 载荷（每轮最多一张）；正文用 exp_recall({skill,load:true}) 取。',
+      skillNote: 'skillCard 来自主题节点的 procedural 载荷（每轮最多一张）；正文用 engram_recall({skill,load:true}) 取。',
     }),
     recent: [],
     consolidated: false,

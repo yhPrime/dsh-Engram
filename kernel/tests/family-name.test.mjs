@@ -308,13 +308,13 @@ test('族名边界：空族 create 不改 changed；行族 delete 拒绝；空�
   assert.throws(() => manageFamilies(storeOf(), 'unknown', {}), /未知 action/u)
 })
 
-test('exp_family 端到端：空族重复 create 返回 created:false，空族在 list 可见，泛词 create 报错', () => {
+test('engram_family 端到端：空族重复 create 返回 created:false，空族在 list 可见，泛词 create 报错', () => {
   const dir = tempDir('engram-034-e2e-')
   try {
     ensureDefaultTypes(dir)
     const tools = buildTools((definition) => definition, { dataDir: dir })
-    const familyTool = tools.find((tool) => tool.name === 'exp_family')
-    assert.ok(familyTool, 'exp_family 未注册')
+    const familyTool = tools.find((tool) => tool.name === 'engram_family')
+    assert.ok(familyTool, 'engram_family 未注册')
 
     const first = familyTool.execute({ action: 'create', family: 'GIT  COMMIT' })
     assert.equal(first.family, 'git 提交')

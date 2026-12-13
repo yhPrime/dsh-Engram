@@ -17,7 +17,7 @@ function toolsOf(dataDir) {
 }
 
 function recordOf(tools) {
-  return tools.find((tool) => tool.name === 'exp_record')
+  return tools.find((tool) => tool.name === 'engram_record')
 }
 
 function seed(dataDir) {
@@ -95,8 +95,8 @@ test('tagRank=shadow：只记分数、不改候选（与 off 一致）', () => {
   const dataDir = tempDir('engram-0260-shadow-')
   try {
     seed(dataDir)
-    const recallOff = toolsOf(dataDir).find((tool) => tool.name === 'exp_recall')
-    const recallShadow = toolsOf(dataDir, { tagRank: 'shadow' }).find((tool) => tool.name === 'exp_recall')
+    const recallOff = toolsOf(dataDir).find((tool) => tool.name === 'engram_recall')
+    const recallShadow = toolsOf(dataDir, { tagRank: 'shadow' }).find((tool) => tool.name === 'engram_recall')
     const intent = '推送 发布 安装'
     const off = recallOff.execute({ intent, limit: 3 }, { agent: { id: 's1' } })
     const shadow = recallShadow.execute({ intent, limit: 3 }, { agent: { id: 's1' } })

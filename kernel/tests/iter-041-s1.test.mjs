@@ -2,12 +2,12 @@
  * 0.41 对象写入与搜索 · 模拟真实使用（S41）
  *
  * 场景：模拟模型按「提示段 / 工具描述」的引导，把一件多步任务真的记成对象链，
- * 隔天再靠 `exp_object list query` 搜回来，失败步骤挂分支——验证对象这层的闭环建起来了。
- *   1) 按引导用 `exp_object create` 记分步链（对象名=任务、步=族+方向）；
+ * 隔天再靠 `engram_object list query` 搜回来，失败步骤挂分支——验证对象这层的闭环建起来了。
+ *   1) 按引导用 `engram_object create` 记分步链（对象名=任务、步=族+方向）；
  *   2) 隔天接类似任务：`list query=<任务描述>` 搜回上一件、`show` 看步骤顺序；
  *   3) 某步失败 → `branch` 挂分支；`list` 能看到那一步的 hints；
- *   4) 对象不进 `exp_recall`：经验召回里找不到对象，对象自己 `list query` 找得到；
- *   5) 提示段 / 工具描述确实引导模型写对象（含 exp_object，且守 160 字预算）。
+ *   4) 对象不进 `engram_recall`：经验召回里找不到对象，对象自己 `list query` 找得到；
+ *   5) 提示段 / 工具描述确实引导模型写对象（含 engram_object，且守 160 字预算）。
  *
  * 约束：只读被测代码；夹具全部用 mkdtemp 造的临时目录（.exp），绝不读写真实库
  * C:\Users\yh\WorkDeepSeek\.exp。被测文件不改。
@@ -109,7 +109,7 @@ await check('步骤0-a 夹具隔离：数据目录在系统临时区，不指向
 
 await check('步骤0-b 前置：模型先按 0.38 口径给族登记方向（写对象的前置）', () => {
   for (const anchor of ANCHORS) {
-    const receipt = call('exp_record', {
+    const receipt = call('engram_record', {
       intent: anchor.intent,
       action: anchor.action,
       outcome: 'success',
@@ -117,7 +117,7 @@ await check('步骤0-b 前置：模型先按 0.38 口径给族登记方向（写
       typeName: '开发',
     })
     assert.equal(receipt.action, 'added', `族锚点没落库：${JSON.stringify(receipt)}`)
-    const labeled = call('exp_type', {
+    const labeled = call('engram_type', {
       action: 'label',
       id: receipt.id,
       labels: DIRECTION_SETS[anchor.family],
@@ -144,14 +144,14 @@ await check('步骤0-b 前置：模型先按 0.38 口径给族登记方向（写
 /* 步骤 1：按引导把多步任务记成对象链（对象名=任务、一步=族+方向）              */
 /* -------------------------------------------------------------------------- */
 
-await check('步骤1-a exp_object create：按「对象名=任务、一步=族+方向」写首条链', () => {
+await check('步骤1-a engram_object create：按「对象名=任务、一步=族+方向」写首条链', () => {
   const steps = [
     { family: '写断言', direction: '契约断言', note: '先读宿主契约再补断言' },
     { family: '跑测试', direction: '回归绿', outcome: 'failed', note: '整套跑下来 3 条红' },
     { family: '改代码', direction: '补空值兜底' },
     { family: 'git 推送', direction: '只推两文件' },
   ]
-  created = call('exp_object', { action: 'create', object: OBJECT_NAME, chain: steps, note: '第一次做这件任务' })
+  created = call('engram_object', { action: 'create', object: OBJECT_NAME, chain: steps, note: '第一次做这件任务' })
   assert.equal(created.action, 'create', `create 回执不对：${JSON.stringify(created)}`)
   assert.match(String(created.id), /^ob_[0-9a-f]{8}$/u, `对象 id 不对：${JSON.stringify(created.id)}`)
   assert.equal(created.object, OBJECT_NAME, `对象名没落库：${JSON.stringify(created.object)}`)
@@ -175,7 +175,7 @@ await check('步骤1-a exp_object create：按「对象名=任务、一步=族+�
 
 await check('步骤1-b show 读回：步骤顺序、方向、备注、failed 标记都在，族名解析成当前名', () => {
   assert.ok(created !== null, '上一步没有建对象')
-  const view = call('exp_object', { action: 'show', object: OBJECT_NAME })
+  const view = call('engram_object', { action: 'show', object: OBJECT_NAME })
   assert.equal(view.id, created.id, 'show 读到的不是刚建的对象')
   assert.equal(view.object, OBJECT_NAME)
   assert.deepEqual(view.chains[0].steps.map((step) => step.family), ['写断言', '跑测试', '改代码', 'git 推送'],
@@ -187,7 +187,7 @@ await check('步骤1-b show 读回：步骤顺序、方向、备注、failed 标
 })
 
 await check('步骤1-c 对象名就是任务身份：同名再 create 被拒，并指向 append/换名', () => {
-  assert.throws(() => call('exp_object', { action: 'create', object: OBJECT_NAME, chain: [{ family: '写断言' }] }), (error) => {
+  assert.throws(() => call('engram_object', { action: 'create', object: OBJECT_NAME, chain: [{ family: '写断言' }] }), (error) => {
     assert.match(String(error.message), /对象已存在/u, `拒收文案没说明重名：${error.message}`)
     assert.match(String(error.message), /append|换对象名/u, `拒收文案没给下一步：${error.message}`)
     return true
@@ -196,7 +196,7 @@ await check('步骤1-c 对象名就是任务身份：同名再 create 被拒，�
 })
 
 await check('步骤1-d 步里的方向必须是该族已登记方向：跨族方向被拒且不写半条对象', () => {
-  assert.throws(() => call('exp_object', {
+  assert.throws(() => call('engram_object', {
     action: 'create',
     object: '跨族方向对象',
     chain: [{ family: '写断言', direction: '回归绿' }], // 回归绿属于「跑测试」
@@ -213,7 +213,7 @@ await check('步骤1-d 步里的方向必须是该族已登记方向：跨族方
 const OTHER_OBJECT = '给研学课排一节互动推演课'
 
 await check('步骤2-a 库里另有一件事（搜索干扰项）：换对象名写第二件，search 要能区分', () => {
-  const other = call('exp_object', {
+  const other = call('engram_object', {
     action: 'create',
     object: OTHER_OBJECT,
     chain: [{ family: '补充内容', note: '把研学课的互动环节补进清单' }],
@@ -225,7 +225,7 @@ await check('步骤2-a 库里另有一件事（搜索干扰项）：换对象名
 })
 
 await check('步骤2-b 隔天用 list query=<任务描述> 搜回上一件（上一件排第一，top-5、带 score）', () => {
-  searched = call('exp_object', { action: 'list', query: OBJECT_NAME })
+  searched = call('engram_object', { action: 'list', query: OBJECT_NAME })
   assert.equal(searched.action, 'list', `回执动作不对：${JSON.stringify(searched)}`)
   assert.equal(searched.query, OBJECT_NAME, `query 没回显：${JSON.stringify(searched.query)}`)
   assert.ok(Array.isArray(searched.objects), `objects 不是数组：${JSON.stringify(searched)}`)
@@ -240,30 +240,30 @@ await check('步骤2-b 隔天用 list query=<任务描述> 搜回上一件（上
   const otherHit = searched.objects.find((item) => item.object === OTHER_OBJECT)
   if (otherHit !== undefined) assert.ok(otherHit.score < hit.score, `干扰项得分不低于上一件：${JSON.stringify(searched.objects)}`)
   // 换搜另一件事时，第一件要换成它。
-  const otherQuery = call('exp_object', { action: 'list', query: OTHER_OBJECT })
+  const otherQuery = call('engram_object', { action: 'list', query: OTHER_OBJECT })
   assert.equal(otherQuery.objects[0] && otherQuery.objects[0].object, OTHER_OBJECT,
     `搜另一件事时没有排第一：${JSON.stringify(otherQuery.objects)}`)
 })
 
 await check('步骤2-c 搜索不只比对象名：链里的方向、备注也命中', () => {
-  const byDirection = call('exp_object', { action: 'list', query: '契约断言' })
+  const byDirection = call('engram_object', { action: 'list', query: '契约断言' })
   assert.ok(byDirection.objects.some((item) => item.object === OBJECT_NAME),
     `按方向词搜不到对象：${JSON.stringify(byDirection)}`)
-  const byNote = call('exp_object', { action: 'list', query: '先读宿主契约' })
+  const byNote = call('engram_object', { action: 'list', query: '先读宿主契约' })
   assert.ok(byNote.objects.some((item) => item.object === OBJECT_NAME),
     `按链备注搜不到对象：${JSON.stringify(byNote)}`)
 })
 
 await check('步骤2-d 按搜回的 id 再 show：看的还是上一件，步骤顺序完整', () => {
   assert.ok(searched !== null, '上一步没有搜到对象')
-  const view = call('exp_object', { action: 'show', object: searched.objects[0].id })
+  const view = call('engram_object', { action: 'show', object: searched.objects[0].id })
   assert.equal(view.object, OBJECT_NAME, `按 id show 读错了对象：${JSON.stringify(view.object)}`)
   assert.deepEqual(view.chains[0].steps.map((step) => step.family), ['写断言', '跑测试', '改代码', 'git 推送'],
     `show 的步骤顺序不对：${JSON.stringify(view.chains[0].steps)}`)
 })
 
 await check('步骤2-e 类似任务再走一次：append 追新链，list query 仍搜得回并显示链数', () => {
-  const receipt = call('exp_object', {
+  const receipt = call('engram_object', {
     action: 'append',
     object: OBJECT_NAME,
     chain: [
@@ -277,7 +277,7 @@ await check('步骤2-e 类似任务再走一次：append 追新链，list query 
   assert.equal(receipt.chains, 2, `没追成第二条链：${JSON.stringify(receipt)}`)
   assert.equal(receipt.at.chainIndex, 2, `新链序号不对：${JSON.stringify(receipt.at)}`)
   assert.equal(readObjects(dataDir)[0].chains[1].note, '隔天又做了一件同类任务', '链备注没落库')
-  const again = call('exp_object', { action: 'list', query: OBJECT_NAME })
+  const again = call('engram_object', { action: 'list', query: OBJECT_NAME })
   const hit = again.objects.find((item) => item.object === OBJECT_NAME)
   assert.ok(hit !== undefined, `追加后搜不回对象：${JSON.stringify(again)}`)
   assert.equal(hit.chains, 2, `搜索结果里的链数不是 2：${JSON.stringify(hit)}`)
@@ -288,7 +288,7 @@ await check('步骤2-e 类似任务再走一次：append 追新链，list query 
 /* -------------------------------------------------------------------------- */
 
 await check('步骤3-a 失败步骤挂分支：branch 落在 failed 那步，show 能看到分支', () => {
-  const appended = call('exp_object', {
+  const appended = call('engram_object', {
     action: 'append',
     object: OBJECT_NAME,
     chain: [
@@ -298,7 +298,7 @@ await check('步骤3-a 失败步骤挂分支：branch 落在 failed 那步，sho
     note: '第三次：改完还是红',
   })
   assert.equal(appended.chains, 3, `失败链没追加：${JSON.stringify(appended)}`)
-  const branch = call('exp_object', {
+  const branch = call('engram_object', {
     action: 'branch',
     object: OBJECT_NAME,
     chainIndex: 3,
@@ -309,7 +309,7 @@ await check('步骤3-a 失败步骤挂分支：branch 落在 failed 那步，sho
   assert.equal(branch.action, 'branch', `branch 回执不对：${JSON.stringify(branch)}`)
   assert.equal(branch.depth, 1, `分支深度不对：${JSON.stringify(branch)}`)
   assert.equal(branch.branches, 1, `分支数不对：${JSON.stringify(branch)}`)
-  const view = call('exp_object', { action: 'show', object: OBJECT_NAME })
+  const view = call('engram_object', { action: 'show', object: OBJECT_NAME })
   const failedStep = view.chains[2].steps[1]
   assert.equal(failedStep.outcome, 'failed', '失败步骤标记丢了')
   assert.ok(Array.isArray(failedStep.branches) && failedStep.branches.length === 1,
@@ -319,7 +319,7 @@ await check('步骤3-a 失败步骤挂分支：branch 落在 failed 那步，sho
 })
 
 await check('步骤3-b branch 护栏：非 failed 步骤、空话 when 都被拒', () => {
-  assert.throws(() => call('exp_object', {
+  assert.throws(() => call('engram_object', {
     action: 'branch',
     object: OBJECT_NAME,
     chainIndex: 1,
@@ -327,7 +327,7 @@ await check('步骤3-b branch 护栏：非 failed 步骤、空话 when 都被拒
     when: '依赖没装，Cannot find module',
     steps: [{ family: '跑测试', direction: '回归绿' }],
   }), /failed/u, '给非 failed 步骤挂分支没有被拒')
-  assert.throws(() => call('exp_object', {
+  assert.throws(() => call('engram_object', {
     action: 'branch',
     object: OBJECT_NAME,
     chainIndex: 3,
@@ -339,7 +339,7 @@ await check('步骤3-b branch 护栏：非 failed 步骤、空话 when 都被拒
 
 await check('步骤3-c 三次同类分支后 list 能看到那一步的 hints（promotion 提示）', () => {
   for (const when of BRANCH_WHEN.slice(1)) {
-    const branch = call('exp_object', {
+    const branch = call('engram_object', {
       action: 'branch',
       object: OBJECT_NAME,
       chainIndex: 3,
@@ -349,7 +349,7 @@ await check('步骤3-c 三次同类分支后 list 能看到那一步的 hints（
     })
     assert.ok(branch.branches >= 2, `分支没累加：${JSON.stringify(branch)}`)
   }
-  const list = call('exp_object', { action: 'list' })
+  const list = call('engram_object', { action: 'list' })
   assert.equal(list.count, 2, `list 条数不对：${JSON.stringify(list)}`)
   const item = list.objects.find((row) => row.object === OBJECT_NAME)
   assert.ok(item !== undefined, `list 里找不到上一件：${JSON.stringify(list.objects.map((row) => row.object))}`)
@@ -372,7 +372,7 @@ await check('步骤3-c 三次同类分支后 list 能看到那一步的 hints（
 })
 
 await check('步骤3-d list query 搜回同一对象时也带 hints（搜索不吞提示）', () => {
-  const result = call('exp_object', { action: 'list', query: OBJECT_NAME })
+  const result = call('engram_object', { action: 'list', query: OBJECT_NAME })
   const hit = result.objects.find((item) => item.object === OBJECT_NAME)
   assert.ok(hit !== undefined, `搜索没命中：${JSON.stringify(result)}`)
   assert.ok(Array.isArray(hit.hints) && hit.hints.length >= 1,
@@ -382,13 +382,13 @@ await check('步骤3-d list query 搜回同一对象时也带 hints（搜索不�
 })
 
 /* -------------------------------------------------------------------------- */
-/* 步骤 4：对象不进 exp_recall；对象自己 list query 找得到                       */
+/* 步骤 4：对象不进 engram_recall；对象自己 list query 找得到                       */
 /* -------------------------------------------------------------------------- */
 
 let recall = null
 
-await check('步骤4-a exp_recall 正常召回经验：候选都是经验行，没有对象 id', () => {
-  recall = call('exp_recall', { intent: '补契约断言' })
+await check('步骤4-a engram_recall 正常召回经验：候选都是经验行，没有对象 id', () => {
+  recall = call('engram_recall', { intent: '补契约断言' })
   assert.ok(Array.isArray(recall.candidates), `recall 没有 candidates：${JSON.stringify(recall)}`)
   assert.ok(recall.candidates.length >= 1, `召回不到前置经验（断言会空转）：${JSON.stringify(recall)}`)
   const evidenceIds = recall.candidates.flatMap((candidate) => (candidate.evidence || []).map((item) => String(item.id || '')))
@@ -398,7 +398,7 @@ await check('步骤4-a exp_recall 正常召回经验：候选都是经验行，�
   }
   assert.doesNotMatch(JSON.stringify(recall.candidates), /ob_[0-9a-f]{8}/u,
     '经验召回里出现了对象 id')
-  assert.equal(Object.prototype.hasOwnProperty.call(recall, 'objects'), false, 'exp_recall 里出现了 objects 字段')
+  assert.equal(Object.prototype.hasOwnProperty.call(recall, 'objects'), false, 'engram_recall 里出现了 objects 字段')
 })
 
 await check('步骤4-b 对象内容不进召回：对象名/链备注/分支都不出现在召回结果里', () => {
@@ -416,9 +416,9 @@ await check('步骤4-b 对象内容不进召回：对象名/链备注/分支都�
 })
 
 await check('步骤4-c 对象自己 list query 找得到（召回不涉及对象库，闭环靠对象搜索）', () => {
-  const result = call('exp_object', { action: 'list', query: OBJECT_NAME })
+  const result = call('engram_object', { action: 'list', query: OBJECT_NAME })
   assert.ok(result.objects.some((item) => item.object === OBJECT_NAME),
-    `exp_recall 之后对象自己搜不到了：${JSON.stringify(result)}`)
+    `engram_recall 之后对象自己搜不到了：${JSON.stringify(result)}`)
   assert.equal(readObjects(dataDir).length, 2, '对象库条数变了')
 })
 
@@ -426,14 +426,14 @@ await check('步骤4-c 对象自己 list query 找得到（召回不涉及对象
 /* 步骤 5：提示段 / 工具描述确实引导模型写对象                                  */
 /* -------------------------------------------------------------------------- */
 
-await check('步骤5-a 提示段含 exp_object，并写清「可复用做法 vs 多步任务」分工', () => {
+await check('步骤5-a 提示段含 engram_object，并写清「可复用做法 vs 多步任务」分工', () => {
   const hint = renderHint({ dataDir }, 1400)
   assert.ok(hint.length > 0, '提示段是空的')
   const firstLine = hint.split('\n')[0]
-  assert.ok(firstLine.includes('exp_object'), `提示段没有 exp_object：${firstLine}`)
-  assert.ok(firstLine.includes('exp_record'), `提示段没提 exp_record：${firstLine}`)
-  assert.match(firstLine, /(多步|任务流水)[^。\n]*exp_object|exp_object[^。\n]*(多步|任务流水)/u,
-    `提示段没写清多步任务用 exp_object：${firstLine}`)
+  assert.ok(firstLine.includes('engram_object'), `提示段没有 engram_object：${firstLine}`)
+  assert.ok(firstLine.includes('engram_record'), `提示段没提 engram_record：${firstLine}`)
+  assert.match(firstLine, /(多步|任务流水)[^。\n]*engram_object|engram_object[^。\n]*(多步|任务流水)/u,
+    `提示段没写清多步任务用 engram_object：${firstLine}`)
   assert.match(firstLine, /(可复用做法|流水账)/u,
     `提示段没写清「只记可复用做法」的分工：${firstLine}`)
 })
@@ -446,27 +446,27 @@ await check('步骤5-b 提示段「写」句守 160 字预算（0.41 计划书 �
   assert.ok(chars <= 160, `提示段首行 ${chars} 字，超过 160 字预算：${firstLine}`)
 })
 
-await check('步骤5-c exp_object 描述写清「什么时候写」与粒度（对象名=任务、一步=族+方向）', () => {
-  const tool = toolByName.get('exp_object')
-  assert.ok(tool !== undefined, '没有 exp_object 工具')
+await check('步骤5-c engram_object 描述写清「什么时候写」与粒度（对象名=任务、一步=族+方向）', () => {
+  const tool = toolByName.get('engram_object')
+  assert.ok(tool !== undefined, '没有 engram_object 工具')
   const description = String(tool.description || '')
-  assert.match(description, /(什么时候写|【什么时候写】)/u, `exp_object 描述没写什么时候写：${description}`)
-  assert.match(description, /对象名/u, 'exp_object 描述没写「对象名」')
-  assert.match(description, /(一条链|1\.\.n 条链)/u, 'exp_object 描述没写「一条链=一次做法」')
-  assert.match(description, /(每步|一步)/u, 'exp_object 描述没写「一步」')
-  assert.match(description, /(family|族)/u, 'exp_object 描述没写步的族')
-  assert.match(description, /方向/u, 'exp_object 描述没写步的方向')
-  assert.match(description, /不参与召回/u, 'exp_object 描述没写「不参与召回」（0.41 口径）')
+  assert.match(description, /(什么时候写|【什么时候写】)/u, `engram_object 描述没写什么时候写：${description}`)
+  assert.match(description, /对象名/u, 'engram_object 描述没写「对象名」')
+  assert.match(description, /(一条链|1\.\.n 条链)/u, 'engram_object 描述没写「一条链=一次做法」')
+  assert.match(description, /(每步|一步)/u, 'engram_object 描述没写「一步」')
+  assert.match(description, /(family|族)/u, 'engram_object 描述没写步的族')
+  assert.match(description, /方向/u, 'engram_object 描述没写步的方向')
+  assert.match(description, /不参与召回/u, 'engram_object 描述没写「不参与召回」（0.41 口径）')
   assert.match(String(tool.parameters.chain.description || ''), /已登记方向/u,
     `chain 参数没说明方向须是该族已登记方向：${tool.parameters.chain.description}`)
 })
 
-await check('步骤5-d exp_record 描述点明分工：整件任务流水改用 exp_object 记', () => {
-  const tool = toolByName.get('exp_record')
-  assert.ok(tool !== undefined, '没有 exp_record 工具')
+await check('步骤5-d engram_record 描述点明分工：整件任务流水改用 engram_object 记', () => {
+  const tool = toolByName.get('engram_record')
+  assert.ok(tool !== undefined, '没有 engram_record 工具')
   const description = String(tool.description || '')
-  assert.ok(description.includes('exp_object'), `exp_record 描述没提 exp_object：${description}`)
-  assert.match(description, /任务流水/u, 'exp_record 描述没点明「任务流水」该用 exp_object')
+  assert.ok(description.includes('engram_object'), `engram_record 描述没提 engram_object：${description}`)
+  assert.match(description, /任务流水/u, 'engram_record 描述没点明「任务流水」该用 engram_object')
 })
 
 /* -------------------------------------------------------------------------- */

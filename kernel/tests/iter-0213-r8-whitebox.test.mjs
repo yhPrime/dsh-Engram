@@ -90,7 +90,7 @@ async function runCase(name, body) {
 const newDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'exp-0213-r8-wb-'))
 /** autoBind:false：不读真实会话目录，sessionId 留空，结果可重复。 */
 const toolsOf = (dir, config = {}) => buildTools(defineTool, { dataDir: dir, autoBind: false, ...config })
-const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'exp_record')
+const recordOf = (dir, config = {}) => toolsOf(dir, config).find((tool) => tool.name === 'engram_record')
 const rowsOf = (dir) => readStore(dir).experiences
 const typesOf = (dir) => readStore(dir).types
 const copyDir = (source) => {
@@ -754,14 +754,14 @@ await runCase('⑥ fastKeyUsable 三分支：空键+显式类型/空键+未给�
 /* ⑦ 提示段与默认值                                                     */
 /* ------------------------------------------------------------------ */
 await runCase('⑦ 提示段与默认值：瘦身档 ≤160、D1 提示句逐字进提示段且只出现一次、有 pending ≤320、ENGINE_CONFIG_DEFAULTS 三键在且冻结', async (t) => {
-  const HINT_D1_SENTENCE = 'exp_record 顺手给主分类（分不出才留空）'
+  const HINT_D1_SENTENCE = 'engram_record 顺手给主分类（分不出才留空）'
   const emptyDir = newDir()
   const hintEmpty = renderHintSlim({ dataDir: emptyDir, hintMode: 'slim', hintSkills: false }, 1400)
   t.ok(hintEmpty.length <= 160, `⑦ 空库瘦身档应 ≤160 字符（实际 ${hintEmpty.length}）：${hintEmpty}`)
-  t.ok(hintEmpty.includes(HINT_D1_SENTENCE), '⑦ 提示段应逐字包含 D1 定稿句「exp_record 顺手给主分类（分不出才留空）」')
+  t.ok(hintEmpty.includes(HINT_D1_SENTENCE), '⑦ 提示段应逐字包含 D1 定稿句「engram_record 顺手给主分类（分不出才留空）」')
   t.eq(hintEmpty.split(HINT_D1_SENTENCE).length - 1, 1, '⑦ D1 定稿句在提示段里只能出现一次')
   t.eq(hintEmpty.split('主分类').length - 1, 1, '⑦ 「主分类」全提示段只出现一次（不重复堆提示）')
-  t.ok(hintEmpty.includes('exp_recall'), '⑦ 提示段应仍含 exp_recall 用法')
+  t.ok(hintEmpty.includes('engram_recall'), '⑦ 提示段应仍含 engram_recall 用法')
   t.ok(hintEmpty.includes('共 0 条'), '⑦ 空库应如实写 0 条')
   t.eq(hintEmpty.split('\n').length, 1, '⑦ 空库瘦身档应只有一行')
 

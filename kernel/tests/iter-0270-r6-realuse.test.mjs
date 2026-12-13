@@ -510,8 +510,8 @@ test(`② ${RECALL_UNIQUE} 条不同真实意图 + ${RECALL_REPEAT} 条重复召
 
   const windowA = makeToolsFor(dir)
   const windowB = makeToolsFor(dir)
-  const recallA = toolOf(windowA, 'exp_recall')
-  const recallB = toolOf(windowB, 'exp_recall')
+  const recallA = toolOf(windowA, 'engram_recall')
+  const recallB = toolOf(windowB, 'engram_recall')
 
   const manifestFile = path.join(dir, 'manifest.json')
   const manifestBefore = fs.readFileSync(manifestFile, 'utf8')
@@ -529,7 +529,7 @@ test(`② ${RECALL_UNIQUE} 条不同真实意图 + ${RECALL_REPEAT} 条重复召
     try {
       out = tool.execute({ intent: item.intent, limit, all: true }, exec)
     } catch (error) {
-      assert.fail(`exp_recall 崩溃（${label}，意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
+      assert.fail(`engram_recall 崩溃（${label}，意图 ${item.id}「${item.intent.slice(0, 40)}」）：${error && error.stack}`)
     }
     assert.ok(out !== null && typeof out === 'object', `召回没有返回对象：${label}`)
     assert.ok(Array.isArray(out.candidates), `召回 candidates 不是数组：${label}`)
@@ -597,7 +597,7 @@ test(`② ${RECALL_UNIQUE} 条不同真实意图 + ${RECALL_REPEAT} 条重复召
   const usageAfter = readUsage(dir, 20000)
   assert.equal(usageAfter.length - usageBefore, RECALL_TOTAL, `${RECALL_TOTAL} 次召回应追加 ${RECALL_TOTAL} 行 usage，实际 ${usageAfter.length - usageBefore}`)
   for (const row of usageAfter.slice(usageBefore)) {
-    assert.equal(row.tool, 'exp_recall', `usage 行不是 exp_recall：${JSON.stringify(row).slice(0, 200)}`)
+    assert.equal(row.tool, 'engram_recall', `usage 行不是 engram_recall：${JSON.stringify(row).slice(0, 200)}`)
   }
   assert.equal(fs.readFileSync(manifestFile, 'utf8'), manifestBefore, '召回改写了 manifest.json')
   assert.deepEqual(snapshotTree(path.join(dir, 'library')), treeBefore, '召回重写了 library/ 下的文件')
@@ -615,7 +615,7 @@ test(`③ 连记 ${RECORD_COUNT} 条（含新建分类/新建族）后立即删 
   assert.equal(before.experiences.length, MIGRATED_TOTAL)
   const expectedTotal = MIGRATED_TOTAL + RECORD_COUNT
   const usageBefore = readUsage(dir, 20000).length
-  const record = toolOf(makeToolsFor(dir), 'exp_record')
+  const record = toolOf(makeToolsFor(dir), 'engram_record')
   const receipts = []
   for (const item of RECORD_CASES) {
     const args = {
@@ -627,8 +627,8 @@ test(`③ 连记 ${RECORD_COUNT} 条（含新建分类/新建族）后立即删 
       ...(item.family === undefined ? {} : { family: item.family }),
     }
     const out = record.execute(args, EXEC)
-    assert.ok(out !== null && typeof out === 'object', `exp_record 没返回回执：${item.intent}`)
-    assert.ok(typeof out.id === 'string' && out.id !== '', `exp_record 回执缺 id：${JSON.stringify(out).slice(0, 200)}`)
+    assert.ok(out !== null && typeof out === 'object', `engram_record 没返回回执：${item.intent}`)
+    assert.ok(typeof out.id === 'string' && out.id !== '', `engram_record 回执缺 id：${JSON.stringify(out).slice(0, 200)}`)
     assert.equal(out.action, 'added', `新意图应新增而不是合并/取代：${item.intent} → ${out.action}`)
     assert.equal(String(out.typeName), item.typeName, `记录落到别的分类：${out.typeName}，期望 ${item.typeName}`)
     receipts.push({ ...out, case: item })
@@ -732,7 +732,7 @@ test('④ 含 1 行的真实族「改族→删 manifest→重建」：旧族文�
   const targetIdsBefore = idsInFile(targetFile)
   assert.equal(targetIdsBefore.length, target.count, `目标族文件行数 ${targetIdsBefore.length} 与统计 ${target.count} 不一致`)
 
-  const record = toolOf(makeToolsFor(dir), 'exp_record')
+  const record = toolOf(makeToolsFor(dir), 'engram_record')
   const receipt = record.execute({
     intent: row.intent,
     action: row.action,

@@ -3,15 +3,15 @@
  *
  * 纪律：
  * - 不 import kernel/skills.js 的任何内部函数；只用 engine.createTools 建工具，再以
- *   `tool.execute(args, exec)` 调用（造数据也走 exp_record / exp_consolidate / exp_feedback / exp_skill_attach）。
+ *   `tool.execute(args, exec)` 调用（造数据也走 engram_record / engram_consolidate / engram_feedback / engram_skill_attach）。
  * - 会话是手搓的假会话（seq + surface.nodes + eventAt），模拟宿主可见面；真实宿主接受度属人工未验。
  *
  * 覆盖（计划书 §3.4 三态 / §3.5 重取入口 / §3.6 计量 / §7.1 黑盒 8 条）：
- * 1. 首次 exp_recall({intent}) 命中技能 → 全文 + runtime；
+ * 1. 首次 engram_recall({intent}) 命中技能 → 全文 + runtime；
  * 2. 同会话第二次同 intent → 复用短回执（≤400 字、含 reused、无正文）；
- * 3. exp_recall({skill, load:true}) → 强制全文（忽略复用态）；
- * 4. exp_recall({skill:'不存在'}) → {error:'no-such-skill', tried}；
- * 5. exp_recall({}) 无 intent 无 skill → 明确报错；
+ * 3. engram_recall({skill, load:true}) → 强制全文（忽略复用态）；
+ * 4. engram_recall({skill:'不存在'}) → {error:'no-such-skill', tried}；
+ * 5. engram_recall({}) 无 intent 无 skill → 明确报错；
  * 6. usage.jsonl 命中行含 session(8)/bodyHash(16)/reused 三态，且不含原始 sessionId；
  * 7. skillCatalog=false → 两次都全文、usage 无新键（0.20.9 回退）；
  * 8. 技能正文变化后再命中 → regive 全文。
@@ -93,14 +93,14 @@ const readUsageRows = (dataDir) => readUsageText(dataDir)
 
 /**
  * 用工具入口造一个高确定技能：3 条同族样本（2 正 1 负，显式 taskId 让三条并存）→
- * exp_consolidate 沉淀 → exp_feedback(helped) ×3 养熟。然后返回假宿主会话与 exec。
+ * engram_consolidate 沉淀 → engram_feedback(helped) ×3 养熟。然后返回假宿主会话与 exec。
  */
 function seedWorld(config = {}) {
   const dataDir = newDataDir()
   const tools = createTools({ dataDir, autoBind: false, ...config })
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   const samples = [
     { action: '保存为 UTF-8 BOM 并用 CRLF 换行', outcome: 'success' },
     { action: '用 BOM 编码保存 ps1，换行统一 CRLF', outcome: 'success' },
@@ -122,7 +122,7 @@ function seedWorld(config = {}) {
   return {
     dataDir,
     tools,
-    recall: toolOf(tools, 'exp_recall'),
+    recall: toolOf(tools, 'engram_recall'),
     slug: made.slug,
     sessionId,
     session,
@@ -137,10 +137,10 @@ const simulateHostAppend = (session, nodes = [20, 21]) => {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 1. 首次 exp_recall({intent}) 命中技能 → 全文 + runtime                      */
+/* 1. 首次 engram_recall({intent}) 命中技能 → 全文 + runtime                      */
 /* -------------------------------------------------------------------------- */
 
-await check('1 首次 exp_recall({intent}) 命中技能：给全文（未截断）+ runtime', () => {
+await check('1 首次 engram_recall({intent}) 命中技能：给全文（未截断）+ runtime', () => {
   const world = seedWorld()
   const out = world.recall.execute({ intent: INTENT }, world.exec)
   assert.equal(out.mode, 'skill', '高确定技能按 intent 命中应是 skill 模式')
@@ -183,10 +183,10 @@ await check('2 同会话第二次同 intent：复用短回执（≤400 字、含
 })
 
 /* -------------------------------------------------------------------------- */
-/* 3. exp_recall({skill, load:true}) → 强制全文                               */
+/* 3. engram_recall({skill, load:true}) → 强制全文                               */
 /* -------------------------------------------------------------------------- */
 
-await check('3 exp_recall({skill, load:true})：即便该复用也给全文', () => {
+await check('3 engram_recall({skill, load:true})：即便该复用也给全文', () => {
   const world = seedWorld()
   const first = world.recall.execute({ intent: INTENT }, world.exec)
   assert.deepEqual(first.give, { state: 'first', reason: 'first' })
@@ -202,10 +202,10 @@ await check('3 exp_recall({skill, load:true})：即便该复用也给全文', ()
 })
 
 /* -------------------------------------------------------------------------- */
-/* 4. exp_recall({skill:'不存在'}) → no-such-skill                            */
+/* 4. engram_recall({skill:'不存在'}) → no-such-skill                            */
 /* -------------------------------------------------------------------------- */
 
-await check("4 exp_recall({skill:'不存在'})：{error:'no-such-skill', tried}", () => {
+await check("4 engram_recall({skill:'不存在'})：{error:'no-such-skill', tried}", () => {
   const world = seedWorld()
   const out = world.recall.execute({ skill: 'iter-bb-no-such-skill' }, world.exec)
   assert.deepEqual(out, { error: 'no-such-skill', tried: 'iter-bb-no-such-skill' }, '找不到技能要明确报错，不能静默退回普通召回')
@@ -216,10 +216,10 @@ await check("4 exp_recall({skill:'不存在'})：{error:'no-such-skill', tried}"
 })
 
 /* -------------------------------------------------------------------------- */
-/* 5. exp_recall({}) → 明确报错                                               */
+/* 5. engram_recall({}) → 明确报错                                               */
 /* -------------------------------------------------------------------------- */
 
-await check('5 exp_recall({})：无 intent 也无 skill → 明确报错', () => {
+await check('5 engram_recall({})：无 intent 也无 skill → 明确报错', () => {
   const world = seedWorld()
   assert.throws(
     () => world.recall.execute({}, world.exec),
@@ -241,8 +241,8 @@ await check('6 usage.jsonl：命中行含 session(8)/bodyHash(16)/reused 三态�
   world.recall.execute({ intent: INTENT }, world.exec)
   simulateHostAppend(world.session, [20, 21, 22, 23])
   world.recall.execute({ skill: world.slug, load: true }, world.exec)
-  const rows = readUsageRows(world.dataDir).filter((row) => row.tool === 'exp_recall')
-  assert.equal(rows.length, 3, `本场景应只有 3 条 exp_recall 命中行，实际 ${rows.length}`)
+  const rows = readUsageRows(world.dataDir).filter((row) => row.tool === 'engram_recall')
+  assert.equal(rows.length, 3, `本场景应只有 3 条 engram_recall 命中行，实际 ${rows.length}`)
   for (const row of rows) {
     assert.equal(row.hit, true, '场景内每行都是命中行')
     assert.match(row.session, /^[0-9a-f]{8}$/, `session 应是 8 位短哈希：${row.session}`)
@@ -269,7 +269,7 @@ await check('7 skillCatalog=false：两次都全文，usage 无 session/bodyHash
     assert.equal(out.give, undefined, `第 ${index + 1} 次不应出现三态判定结果`)
     assert.equal(out.skill.body.trim(), FULL_BODY.trim(), `第 ${index + 1} 次都必须给完整正文（0.20.9 行为）`)
   }
-  const rows = readUsageRows(world.dataDir).filter((row) => row.tool === 'exp_recall')
+  const rows = readUsageRows(world.dataDir).filter((row) => row.tool === 'engram_recall')
   assert.equal(rows.length, 2)
   for (const row of rows) {
     assert.equal(row.hit, true)
@@ -287,12 +287,12 @@ await check('8 技能正文变化后再命中：regive 全文（reason=body-chan
   const world = seedWorld()
   const first = world.recall.execute({ intent: INTENT }, world.exec)
   assert.equal(first.give.state, 'first')
-  const firstHash = readUsageRows(world.dataDir).filter((row) => row.tool === 'exp_recall').at(-1).bodyHash
+  const firstHash = readUsageRows(world.dataDir).filter((row) => row.tool === 'engram_recall').at(-1).bodyHash
   simulateHostAppend(world.session, [20, 21])
   const reuse = world.recall.execute({ intent: INTENT }, world.exec)
   assert.equal(reuse.mode, 'skill-reuse', '前置：正文未变时应走复用态')
-  // 经工具入口改正文：exp_skill_attach 的 body 会并进 SKILL.md。
-  const attach = toolOf(world.tools, 'exp_skill_attach')
+  // 经工具入口改正文：engram_skill_attach 的 body 会并进 SKILL.md。
+  const attach = toolOf(world.tools, 'engram_skill_attach')
   const changed = attach.execute({ slug: world.slug, body: bodyWith(NEW_MARKER) })
   assert.equal(changed.action, 'attached')
   assert.equal(changed.bodyUpdated, true, '正文应已更新')
@@ -302,7 +302,7 @@ await check('8 技能正文变化后再命中：regive 全文（reason=body-chan
   assert.deepEqual(regiven.give, { state: 'regive', reason: 'body-changed' })
   assert.ok(regiven.skill.body.includes(NEW_MARKER), '重给必须是新正文')
   assert.ok(!regiven.skill.body.includes(MARKER), '重给不应再是旧正文')
-  const rows = readUsageRows(world.dataDir).filter((row) => row.tool === 'exp_recall')
+  const rows = readUsageRows(world.dataDir).filter((row) => row.tool === 'engram_recall')
   const last = rows.at(-1)
   assert.equal(last.reused, 'regive')
   assert.match(last.bodyHash, /^[0-9a-f]{16}$/)

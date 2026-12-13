@@ -1,5 +1,5 @@
 /**
- * 0.46.0 A6：exp_record 只暴露一套「环境特有」记录判据（D8），不按模型大小分档（D8a）。
+ * 0.46.0 A6：engram_record 只暴露一套「环境特有」记录判据（D8），不按模型大小分档（D8a）。
  * Run: node kernel/tests/record-prompt-046.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -41,11 +41,11 @@ check('不按模型大小分档，也不暴露 recordPolicy/两套规则', () =>
 check('原有的族/方向/拒记契约仍在', () => {
   assert.match(description, /族=可复用动作/)
   assert.match(description, /方向标签=族内场景/)
-  assert.match(description, /exp_object/)
+  assert.match(description, /engram_object/)
   assert.match(description, /tagsRejected/)
 })
 
-check('exp_recall 的档位语义仍写着 advantage/evidence', () => {
+check('engram_recall 的档位语义仍写着 advantage/evidence', () => {
   const recall = String(RECALL_TOOL.description || '')
   assert.match(recall, /mode=advantage/)
   assert.match(recall, /mode=evidence/)

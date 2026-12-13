@@ -8,7 +8,7 @@
  * 新的业务文本独立重跑**，并把第 1 轮两个已修缺陷（② 补类型不能就地纠正、⑤「通用」
  * 被建成新类型）当作回归点重新验证——黑盒不看实现，只看工具入口的可观察行为。
  *
- * 纪律：全部行为只经 exp_record / exp_recall 的 execute() 观察；除核对外落盘的
+ * 纪律：全部行为只经 engram_record / engram_recall 的 execute() 观察；除核对外落盘的
  * store（类型表 / 经验行）与 usage.jsonl 外，不 import 任何内核内部函数。
  * 文案判据直接取自计划书正文（§0.1 D1 定稿），不在这里复制粘贴一份「我以为的」。
  *
@@ -41,8 +41,8 @@ async function check(name, fn) {
 
 const newDir = (tag) => fs.mkdtempSync(path.join(os.tmpdir(), `exp-0213-r2-${tag}-`))
 const toolsIn = (dir, config = {}) => buildTools(defineTool, { dataDir: dir, ...config })
-const recordIn = (tools) => tools.find((tool) => tool.name === 'exp_record')
-const recallIn = (tools) => tools.find((tool) => tool.name === 'exp_recall')
+const recordIn = (tools) => tools.find((tool) => tool.name === 'engram_record')
+const recallIn = (tools) => tools.find((tool) => tool.name === 'engram_recall')
 const rowsOf = (dir) => visibleExperiences(readStore(dir))
 const typeListOf = (dir) => readStore(dir).types.map((type) => `${type.id}:${type.name}`).join(' | ')
 
@@ -216,8 +216,8 @@ await check('⑦-a usage.jsonl 每行 JSON.parse 通过；每行有 tool/at（IS
   })
   assert.ok(parsed.every((row) => typeof row.tool === 'string' && row.tool !== ''), '每行都应有 tool')
   assert.ok(parsed.every((row) => typeof row.at === 'string' && new Date(row.at).toISOString() === row.at), '每行 at 都应是合法 ISO')
-  assert.ok(parsed.some((row) => row.tool === 'exp_record'), '应至少有一条 exp_record 行')
-  assert.ok(parsed.some((row) => row.tool === 'exp_recall'), '应至少有一条 exp_recall 行')
+  assert.ok(parsed.some((row) => row.tool === 'engram_record'), '应至少有一条 engram_record 行')
+  assert.ok(parsed.some((row) => row.tool === 'engram_recall'), '应至少有一条 engram_recall 行')
   assert.equal(readUsage(dir, 1000).length, parsed.length, 'readUsage 读回的行数应与原始行数一致（无损坏行）')
 })
 
@@ -241,13 +241,13 @@ await check('⑦-b usage.shadow 仅 tagShadow 开时出现：overlapAt5 数字�
   assert.equal(offPayload.tagShadow, undefined, '未开 tagShadow 时返回体不该有 tagShadow')
 
   const usageRows = readUsage(dir, 1000)
-  const onRow = usageRows.find((row) => row.tool === 'exp_recall' && row.intent === onIntent)
-  const explicitOffRow = usageRows.find((row) => row.tool === 'exp_recall' && row.intent === explicitOffIntent)
-  const offRow = usageRows.find((row) => row.tool === 'exp_recall' && row.intent === offIntent)
+  const onRow = usageRows.find((row) => row.tool === 'engram_recall' && row.intent === onIntent)
+  const explicitOffRow = usageRows.find((row) => row.tool === 'engram_recall' && row.intent === explicitOffIntent)
+  const offRow = usageRows.find((row) => row.tool === 'engram_recall' && row.intent === offIntent)
   assert.ok(onRow !== undefined && explicitOffRow !== undefined && offRow !== undefined, '三条 recall 的 usage 行都应存在')
   assert.equal(explicitOffRow.shadow, undefined, `tagShadow=false 时 usage 行不该有 shadow：${JSON.stringify(explicitOffRow)}`)
   assert.equal(offRow.shadow, undefined, `未开影子时 usage 行不该有 shadow：${JSON.stringify(offRow)}`)
-  assert.ok(usageRows.filter((row) => row.tool === 'exp_record').every((row) => row.shadow === undefined), 'exp_record 行不该有 shadow')
+  assert.ok(usageRows.filter((row) => row.tool === 'engram_record').every((row) => row.shadow === undefined), 'engram_record 行不该有 shadow')
   assert.ok(onRow.shadow !== undefined, `开影子时 usage 行缺 shadow：${JSON.stringify(onRow)}`)
   assert.ok(!('tagShadow' in onRow), 'usage 落盘字段叫 shadow，不该叫 tagShadow')
 

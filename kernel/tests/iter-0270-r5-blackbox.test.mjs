@@ -2,13 +2,13 @@
  * 0.27.0 P0 分族存储 · 第 5 轮黑盒验收（R5）
  *
  * 定位：R1~R4 已把公开入口逐段回归过；R5 只做**终态验收**——每条用例都从真实公开入口
- * （迁移 CLI / exp_* 工具 / createEngine 门面 / 只读 store 入口）把库推到某个终态，然后只断言
+ * （迁移 CLI / engram_* 工具 / createEngine 门面 / 只读 store 入口）把库推到某个终态，然后只断言
  * 「最终落盘的事实」：行、族、分类目录、manifest/_index/_type 三件套、旧 buckets 与冷档、收敛性。
  *
  * 覆盖任务书 R5 的六块：
  *  A) 迁移 → 记录（显式 family / 动作标签推导 / 无族）→ 召回 → 反馈；
- *  B) exp_type 全生命周期（create / rename / merge / assign / delete / 空分类）；
- *  C) exp_review 生命周期在分族布局下的终态（retire / stale / revive）+ manifest 丢失；
+ *  B) engram_type 全生命周期（create / rename / merge / assign / delete / 空分类）；
+ *  C) engram_review 生命周期在分族布局下的终态（retire / stale / revive）+ manifest 丢失；
  *  D) manifest 各种丢失（单丢 / 双丢 / 全丢 / 损坏 / 声明少行 / 截断 / 文件缺失）→ 重建 → 收敛；
  *  E) 迁移工具终态幂等、dry-run 不写盘、缺 manifest 退出码、删 manifest 后的恢复链；
  *  F) 只读 API 不写盘（含 `readStore({cache:true})` / engine.snapshot / coldList）。
@@ -399,7 +399,7 @@ test('02) 迁移后记录三态终态：显式族 / 动作标签推导族 / 无�
   const { base, copy, before } = migratedCopy('record-three-ways')
   try {
     const tools = makeTools(copy)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const explicit = record.execute({ intent: '终态显式族发布', action: 'git push --tags', context: ['DSH插件', '推送'], family: '发布', typeName: '开发', outcome: 'success' }, AGENT)
     const derived = record.execute({ intent: '终态按标签成族', action: 'npm run verify', context: ['DSH插件', '校验'], typeName: '开发', outcome: 'success' }, AGENT)
     const unfiled = record.execute({ intent: '终态无动作标签', action: '写一段说明', context: ['DSH插件'], typeName: '开发', outcome: 'success' }, AGENT)
@@ -428,7 +428,7 @@ test('03) 同做法重记改族终态：无族→显式族→另一族，行只�
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const first = record.execute({ intent: '重记改族任务', action: '重记改族做法', context: ['DSH插件'], typeName: '开发', outcome: 'success' }, AGENT)
     assert.equal(first.action, 'added')
     const afterFirst = readStore(dir)
@@ -465,13 +465,13 @@ test('04) 召回终态：三族各自命中、迁移旧族命中，召回后整�
   const { base, copy } = migratedCopy('recall-terminal')
   try {
     const tools = makeTools(copy)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const explicit = record.execute({ intent: '终态召回显式族发布', action: 'git push --follow-tags', context: ['DSH插件', '推送'], family: '发布', typeName: '开发', outcome: 'success' }, AGENT)
     const derived = record.execute({ intent: '终态召回标签成族', action: 'npm run verify:all', context: ['DSH插件', '校验'], typeName: '开发', outcome: 'success' }, AGENT)
     const unfiled = record.execute({ intent: '终态召回无族兜底', action: '随便写点', context: ['DSH插件'], typeName: '开发', outcome: 'success' }, AGENT)
     const before = snapshotTree(copy)
 
-    const recall = toolOf(tools, 'exp_recall')
+    const recall = toolOf(tools, 'engram_recall')
     const cases = [
       ['终态召回显式族发布', explicit.id],
       ['终态召回标签成族', derived.id],
@@ -498,7 +498,7 @@ test('05) 反馈终态：只改目标行 G/账本，其他行逐字段不变，�
     const verifyBytesBefore = fs.readFileSync(verifyFile)
     const before = readStore(copy)
 
-    const fb = toolOf(tools, 'exp_feedback').execute({ id: 'ex_a', result: 'helped', note: 'R5 黑盒终态' }, AGENT)
+    const fb = toolOf(tools, 'engram_feedback').execute({ id: 'ex_a', result: 'helped', note: 'R5 黑盒终态' }, AGENT)
     assert.equal(fb.action, 'feedback')
     assert.equal(fb.id, 'ex_a')
     const after = readStore(copy)
@@ -516,15 +516,15 @@ test('05) 反馈终态：只改目标行 G/账本，其他行逐字段不变，�
   }
 })
 
-/* ================================================================ B) exp_type 全生命周期 */
+/* ================================================================ B) engram_type 全生命周期 */
 
 test('06) 类型全生命周期终态：create/rename/记录/assign/merge/delete 后磁盘与 manifest 完全一致', () => {
   const dir = tempDir('type-lifecycle')
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
 
     const a = typeTool.execute({ action: 'create', name: '空甲' }, AGENT)
     const b = typeTool.execute({ action: 'create', name: '空乙' }, AGENT)
@@ -581,19 +581,19 @@ test('06) 类型全生命周期终态：create/rename/记录/assign/merge/delete
   }
 })
 
-test('07) exp_review 生命周期终态：retire/stale 在 manifest 丢失后保留，召回隐藏、due 只列 stale，revive 可复活', () => {
+test('07) engram_review 生命周期终态：retire/stale 在 manifest 丢失后保留，召回隐藏、due 只列 stale，revive 可复活', () => {
   const dir = tempDir('review-lifecycle')
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const review = toolOf(tools, 'exp_review')
+    const review = toolOf(tools, 'engram_review')
     const retired = review.execute({ action: 'retire', id: 'ex_push', note: '终态退休' }, AGENT)
     assert.equal(retired.lifecycle, 'retired')
     const staled = review.execute({ action: 'stale', id: 'ex_verify', note: '终态过时' }, AGENT)
     assert.equal(staled.lifecycle, 'stale')
 
     // 退休行不再出现在召回里。
-    const recallIds = recallEvidenceIds(toolOf(tools, 'exp_recall').execute({ intent: '推送发布安装一条龙', limit: 8, all: true }, AGENT))
+    const recallIds = recallEvidenceIds(toolOf(tools, 'engram_recall').execute({ intent: '推送发布安装一条龙', limit: 8, all: true }, AGENT))
     assert.equal(recallIds.has('ex_push'), false, '退休经验仍被召回')
 
     deleteManifest(dir)
@@ -666,8 +666,8 @@ test('09) 终态后删 manifest：行/族/名字/空分类完整恢复，三件�
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const empty = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
-    toolOf(tools, 'exp_record').execute({ intent: '删 manifest 前最后一条', action: '写最后一条', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
+    const empty = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    toolOf(tools, 'engram_record').execute({ intent: '删 manifest 前最后一条', action: '写最后一条', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
     const before = readStore(dir)
     deleteManifest(dir)
     const after = readStore(dir)
@@ -723,7 +723,7 @@ test('11) 删 manifest + _type：分类名从 _index 声明的目录恢复，显
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    const empty = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    const empty = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
     const before = readStore(dir)
     removeMetaFiles(dir, { index: false, type: true })
     deleteManifest(dir)
@@ -826,8 +826,8 @@ test('16) 只有空分类的库删 manifest：空分类保留、manifest 重建�
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
     const tools = makeTools(dir)
-    const a = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
-    const b = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类乙' }, AGENT)
+    const a = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    const b = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类乙' }, AGENT)
     deleteManifest(dir)
     const recovered = readStore(dir)
     assertTypeNames(recovered, [{ id: a.typeId, name: '空分类甲' }, { id: b.typeId, name: '空分类乙' }], '只有空分类')
@@ -847,7 +847,7 @@ test('17) 同一库连续丢三次 manifest：每次终态字节稳定、行/族
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
     const tools = makeTools(dir)
-    toolOf(tools, 'exp_record').execute({ intent: '连续丢失前记录', action: '写记录', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
+    toolOf(tools, 'engram_record').execute({ intent: '连续丢失前记录', action: '写记录', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
     const expected = readStore(dir)
     const expectedDirs = typeDirNames(dir)
     deleteManifest(dir)
@@ -876,8 +876,8 @@ test('18) 迁移工具终态幂等：迁移后记录/改名/合并/建空分类�
   try {
     const bucketsBefore = snapshotTree(path.join(copy, 'buckets'))
     const tools = makeTools(copy)
-    const record = toolOf(tools, 'exp_record')
-    const typeTool = toolOf(tools, 'exp_type')
+    const record = toolOf(tools, 'engram_record')
+    const typeTool = toolOf(tools, 'engram_type')
     const rec = record.execute({ intent: '迁移后终态记录', action: '终态做法', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
     assert.equal(rec.action, 'added')
     assert.equal(typeTool.execute({ action: 'rename', name: '办公', newName: '办公事务' }, AGENT).to, '办公事务')
@@ -1013,7 +1013,7 @@ test('22) 冷档终态保留：迁移 / 记录 / 删 manifest 重建后冷档登
     assert.equal(manifestOf(copy).cold.years[0].files[0].file, 'cold/2025-a.jsonl', '迁移后冷档登记丢失')
 
     const tools = makeTools(copy)
-    toolOf(tools, 'exp_record').execute({ intent: '冷档存在时记录', action: '写热档', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
+    toolOf(tools, 'engram_record').execute({ intent: '冷档存在时记录', action: '写热档', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
     assert.equal(readColdStore(copy).experiences.length, 1, '记录后冷档行丢失')
 
     deleteManifest(copy)
@@ -1028,7 +1028,7 @@ test('22) 冷档终态保留：迁移 / 记录 / 删 manifest 重建后冷档登
   }
 })
 
-test('23) 陈旧锁回收：手工留下 2 分钟前的锁目录，exp_record 应回收并成功落族', () => {
+test('23) 陈旧锁回收：手工留下 2 分钟前的锁目录，engram_record 应回收并成功落族', () => {
   const dir = tempDir('stale-lock')
   try {
     writeStore(dir, seedStore(), { layout: LAYOUT })
@@ -1039,7 +1039,7 @@ test('23) 陈旧锁回收：手工留下 2 分钟前的锁目录，exp_record �
 
     const tools = makeTools(dir)
     const before = readStore(dir).experiences.length
-    const rec = toolOf(tools, 'exp_record').execute({ intent: '陈旧锁后记录', action: '写一条', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
+    const rec = toolOf(tools, 'engram_record').execute({ intent: '陈旧锁后记录', action: '写一条', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
     assert.equal(rec.action, 'added', '陈旧锁未回收，记录失败')
     assert.equal(fs.existsSync(lockDir), false, '写完后锁目录未清理')
     const after = readStore(dir)
@@ -1057,18 +1057,18 @@ test('24) 只读 API 终态不写盘：readStore/readManifest/recall/type list+l
   const { base, copy } = migratedCopy('readonly-api')
   try {
     const tools = makeTools(copy)
-    toolOf(tools, 'exp_record').execute({ intent: '只读前记录', action: '写一条', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
-    toolOf(tools, 'exp_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
+    toolOf(tools, 'engram_record').execute({ intent: '只读前记录', action: '写一条', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
+    toolOf(tools, 'engram_type').execute({ action: 'create', name: '空分类甲' }, AGENT)
     const engine = makeEngine(copy)
     const before = snapshotTree(copy)
     const mtime = manifestMtime(copy)
 
     readStore(copy)
     readManifest(copy)
-    toolOf(tools, 'exp_recall').execute({ intent: '推送发布', limit: 8, all: true }, AGENT)
-    toolOf(tools, 'exp_type').execute({ action: 'list' }, AGENT)
-    toolOf(tools, 'exp_type').execute({ action: 'labels' }, AGENT)
-    toolOf(tools, 'exp_review').execute({ action: 'due', limit: 20 }, AGENT)
+    toolOf(tools, 'engram_recall').execute({ intent: '推送发布', limit: 8, all: true }, AGENT)
+    toolOf(tools, 'engram_type').execute({ action: 'list' }, AGENT)
+    toolOf(tools, 'engram_type').execute({ action: 'labels' }, AGENT)
+    toolOf(tools, 'engram_review').execute({ action: 'due', limit: 20 }, AGENT)
     engine.snapshot()
     engine.readHot()
     engine.coldList()
@@ -1105,7 +1105,7 @@ test('26) 档案柜终态：assign 抽空的已声明分类保留目录；未分
     writeStore(dir, seedStore(), { layout: LAYOUT })
     assert.equal(typeDirNames(dir).includes('ty_other'), false, '没有未分类行时不应预建「未分类」目录')
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
+    const typeTool = toolOf(tools, 'engram_type')
     const created = typeTool.execute({ action: 'create', name: '工程' }, AGENT)
     assert.equal(created.action, 'create')
     const assigned = typeTool.execute({ action: 'assign', id: 'ex_office', name: '工程' }, AGENT)
@@ -1160,7 +1160,7 @@ test('27) 同 id 去重终态：族文件里多一份副本，读一次即去重
     readStore(dir)
     assert.equal(manifestText(dir), once, '去重后第二次读又重写 manifest（未收敛）')
 
-    const rec = toolOf(makeTools(dir), 'exp_record').execute({ intent: '去重后新记录', action: '写一条', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
+    const rec = toolOf(makeTools(dir), 'engram_record').execute({ intent: '去重后新记录', action: '写一条', context: ['DSH插件', '校验'], family: '校验', typeName: '开发', outcome: 'success' }, AGENT)
     assert.equal(rec.action, 'added')
     const terminal = readStore(dir)
     assert.equal(terminal.experiences.length, before.experiences.length + 1)

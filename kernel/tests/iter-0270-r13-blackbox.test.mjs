@@ -12,19 +12,19 @@ import { readStore, writeStore, replayFeedback } from '../store.js'
 /**
  * 0.27.0 P0 分族存储 · R13 黑盒（公开入口新组合）
  *
- * 只走公开入口：exp_record / exp_feedback / exp_review / exp_type / exp_recall
+ * 只走公开入口：engram_record / engram_feedback / engram_review / engram_type / engram_recall
  * + 迁移工具 CLI。断言落在磁盘事实（族文件集合、`_index.json`、`_type.json`、
  * manifest、字节/mtime、回执）上。所有数据目录都在 os.tmpdir()，用例结束即删。
  *
  * 本轮五组组合（与 R1~R12 已打过的组合不重复）：
- *  1) exp_record 改族 → feedback → retire → revive（再改族）→ feedback → retire
+ *  1) engram_record 改族 → feedback → retire → revive（再改族）→ feedback → retire
  *     → revive（再改族）长链路：族文件随改族迁移、空族文件消失、G/账本/hits
  *     始终同源；
- *  2) exp_type rename 与族 `_type.json` 名字同步：已改名分类再记录、已显式创建
+ *  2) engram_type rename 与族 `_type.json` 名字同步：已改名分类再记录、已显式创建
  *     的空分类改名、改回原名、删 manifest 后重建仍从 `_type.json` 取回名字；
  *  3) 迁移后（再做过记录/反馈/退休/复活/建空分类/改名/合并）连续 3 次 dry-run：
  *     统计含新族、字节与 mtime 零写盘、私有临时目录清空、三次输出完全一致；
- *  4) 删 manifest 后 exp_type list + exp_recall 的 family 归属：分类目录按 `_index`
+ *  4) 删 manifest 后 engram_type list + engram_recall 的 family 归属：分类目录按 `_index`
  *     重建、同名族仍分别归各分类、未分族计数与空分类 created 不丢、召回证据与
  *     磁盘族文件一一对应；
  *  5) 跨分类同名族在 merge 后的 created 与计数：新建目标 / 并入已有来源目标 /
@@ -32,7 +32,7 @@ import { readStore, writeStore, replayFeedback } from '../store.js'
  *     created；合并后新增行、再删 manifest 重建仍保持。
  *
  * 另有一条 `[缺陷]` 用例（R13-06）：带「超窗未折叠反馈日志」的旧行，在 retire 后
- * 用 exp_record 复活（或直接改族重记）时，实现先把基准换成新 outcome 再折叠，
+ * 用 engram_record 复活（或直接改族重记）时，实现先把基准换成新 outcome 再折叠，
  * 导致超窗事件被叠加到新基准上：GOutcome 不再等于 outcome 分数、G 与后续反馈
  * 基准偏低。feedback-decay.test.mjs 的既定口径是「重记时先折叠旧事件再换新基准
  * （旧教训不无限期压着）」，故按应有行为断言；在 HEAD 上失败即为缺陷证据。
@@ -334,13 +334,13 @@ function familyAttribution(dir) {
 
 /* ================================================================ 1) 改族 → 反馈 → 退休 → 复活 长链路 */
 
-test('R13-01) exp_record 改族→feedback→retire→revive（再改族）长链路：族文件随改族迁移、空族消失、G/账本/hits 始终同源', () => {
+test('R13-01) engram_record 改族→feedback→retire→revive（再改族）长链路：族文件随改族迁移、空族消失、G/账本/hits 始终同源', () => {
   const dir = familyFixture(seedStore(), 'family-long-chain')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const review = toolOf(tools, 'exp_review')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const review = toolOf(tools, 'engram_review')
     const base = { intent: 'R13 长链改族', action: 'r13 long chain', context: ['DSH插件', '校验'], typeName: '开发', family: '推送', outcome: 'success' }
 
     const made = record.execute(base, AGENT)
@@ -448,12 +448,12 @@ test('R13-01) exp_record 改族→feedback→retire→revive（再改族）长�
 
 /* ================================================================ 2) rename 与族 _type 名字同步 */
 
-test('R13-02) exp_type rename 与族 _type 名字同步：已改名分类再记录、空分类改名、改回原名、删 manifest 后仍从 _type 取回名字', () => {
+test('R13-02) engram_type rename 与族 _type 名字同步：已改名分类再记录、空分类改名、改回原名、删 manifest 后仍从 _type 取回名字', () => {
   const dir = familyFixture(seedStore(), 'rename-sync')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
     const baseFiles = jsonlFiles(dir)
     const pushBasename = path.basename(baseFiles.find((rel) => rel.startsWith('ty_dev/推送~')))
     const empty = typeTool.execute({ action: 'create', name: '空柜' }, AGENT)
@@ -518,10 +518,10 @@ test('R13-03) 迁移后再做过记录/反馈/退休/复活/建空分类/改名/
   let tmpSandbox = ''
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const review = toolOf(tools, 'exp_review')
-    const typeTool = toolOf(tools, 'exp_type')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const review = toolOf(tools, 'engram_review')
+    const typeTool = toolOf(tools, 'engram_type')
 
     const made = record.execute({ intent: 'R13 迁移后新记', action: 'r13 post migrate', context: ['DSH插件', '验收'], typeName: '开发', family: '验收', outcome: 'success' }, AGENT)
     assert.equal(made.action, 'added')
@@ -568,13 +568,13 @@ test('R13-03) 迁移后再做过记录/反馈/退休/复活/建空分类/改名/
 
 /* ================================================================ 4) 删 manifest 后 list + recall 的 family 归属 */
 
-test('R13-04) 删 manifest 后 exp_type list + exp_recall 的 family 归属：同名族仍分归各分类、未分族与 created 不丢、召回证据与磁盘族文件一一对应', () => {
+test('R13-04) 删 manifest 后 engram_type list + engram_recall 的 family 归属：同名族仍分归各分类、未分族与 created 不丢、召回证据与磁盘族文件一一对应', () => {
   const dir = familyFixture(sameFamilySeed(), 'manifest-loss-list-recall')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
-    const recall = toolOf(tools, 'exp_recall')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
+    const recall = toolOf(tools, 'engram_recall')
 
     // 造一条未分族行（没有动作标签），再建一个 0 行空分类。
     const unfiled = record.execute({ intent: 'R13 无动作标签的旧经验', action: 'r13 unfiled action', context: ['DSH插件'], typeName: '开发', outcome: 'success' }, AGENT)
@@ -589,7 +589,7 @@ test('R13-04) 删 manifest 后 exp_type list + exp_recall 的 family 归属：�
     assert.deepEqual(filesBefore.filter((rel) => rel.endsWith('推送~a71772f6.jsonl')), ['ty_a/推送~a71772f6.jsonl', 'ty_b/推送~a71772f6.jsonl'], '前置：两个分类应各有一个同名族文件')
     assert.deepEqual(auditTriple(dir), [], '删 manifest 之前的四方对账')
 
-    // 删 manifest → exp_type list 触发自愈重建。
+    // 删 manifest → engram_type list 触发自愈重建。
     fs.rmSync(path.join(dir, 'manifest.json'))
     const list = typeTool.execute({ action: 'list' }, AGENT)
     const byName = new Map(list.types.map((type) => [type.name, type]))
@@ -613,7 +613,7 @@ test('R13-04) 删 manifest 后 exp_type list + exp_recall 的 family 归属：�
     // list 之后再 list：manifest 已一致，不应再写盘。
     const settled = snapshotTree(dir)
     typeTool.execute({ action: 'list' }, AGENT)
-    assert.deepEqual(snapshotDiff(snapshotTree(dir), settled), [], 'manifest 已一致时 exp_type list 仍写盘')
+    assert.deepEqual(snapshotDiff(snapshotTree(dir), settled), [], 'manifest 已一致时 engram_type list 仍写盘')
 
     // recall：每个证据 id 的 typeName 与磁盘族归属一致，召回后不写盘。
     const settledAfterList = snapshotTree(dir)
@@ -630,7 +630,7 @@ test('R13-04) 删 manifest 后 exp_type list + exp_recall 的 family 归属：�
       assert.ok(evidence.some((item) => String(item.id) === String(unfiled.id)) || query !== 'R13 无动作标签的旧经验', '未分族行删 manifest 后召回不到')
     }
     assert.equal(familyAttribution(dir).get(String(unfiled.id)), 'ty_a/未分族~644130c9.jsonl', '未分族行的族归属被重建改坏')
-    assert.deepEqual(snapshotDiff(snapshotTree(dir), settledAfterList), [], '删 manifest 后的 exp_recall 写盘了（应只读）')
+    assert.deepEqual(snapshotDiff(snapshotTree(dir), settledAfterList), [], '删 manifest 后的 engram_recall 写盘了（应只读）')
     assert.deepEqual(auditTriple(dir), [], '删 manifest 后 recall 的四方对账')
     assertReadsConverge(dir, '删 manifest 后 list + recall')
   } finally {
@@ -645,8 +645,8 @@ test('R13-05) 跨分类同名族在 merge 后：新建目标/并入来源目标/
   const dirA = familyFixture(sameFamilySeed(), 'merge-same-family-new-target')
   try {
     const tools = makeTools(dirA)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
     const pushBasenames = new Set(jsonlFiles(dirA).filter((rel) => rel.includes('/推送~')).map((rel) => path.basename(rel)))
     assert.equal(pushBasenames.size, 1, '前置：两个分类的同名族应使用同一个族键文件名')
     const merged = typeTool.execute({ action: 'merge', names: ['开发', '办公'], newName: '研发' }, AGENT)
@@ -663,7 +663,7 @@ test('R13-05) 跨分类同名族在 merge 后：新建目标/并入来源目标/
     assert.equal(targetIndex.families[0].file.endsWith([...pushBasenames][0]), true, '同名族合并后文件名（族键哈希）变了')
     assert.deepEqual(familyMap(dirA), { [`${targetId}/推送`]: 4 }, 'manifest 同名族计数不对')
     assert.equal(Number(manifestOf(dirA).stats.byType[targetId].count), 4, 'manifest.stats.byType 合计不对')
-    assert.equal(typeTool.execute({ action: 'list' }, AGENT).types.find((type) => type.id === targetId).count, 4, 'exp_type list 计数不对')
+    assert.equal(typeTool.execute({ action: 'list' }, AGENT).types.find((type) => type.id === targetId).count, 4, 'engram_type list 计数不对')
     for (const id of ['ex_a1', 'ex_a2', 'ex_b1', 'ex_b2']) {
       const row = rowOf(dirA, id)
       assert.equal(String(row.typeId), targetId, `${id} 未改挂到目标分类`)
@@ -695,7 +695,7 @@ test('R13-05) 跨分类同名族在 merge 后：新建目标/并入来源目标/
   const dirB = familyFixture(sameFamilySeed(), 'merge-same-family-source-target')
   try {
     const tools = makeTools(dirB)
-    const typeTool = toolOf(tools, 'exp_type')
+    const typeTool = toolOf(tools, 'engram_type')
     const merged = typeTool.execute({ action: 'merge', names: ['开发', '办公'], newName: '开发' }, AGENT)
     assert.equal(String(merged.targetId), 'ty_a', '并入已有来源目标时不应另建类型')
     assert.equal(merged.moved, 2, '只有另一个来源的 2 条需要改挂')
@@ -717,7 +717,7 @@ test('R13-05) 跨分类同名族在 merge 后：新建目标/并入来源目标/
   const dirC = familyFixture(sameFamilySeed(), 'merge-same-family-empty-target')
   try {
     const tools = makeTools(dirC)
-    const typeTool = toolOf(tools, 'exp_type')
+    const typeTool = toolOf(tools, 'engram_type')
     const target = typeTool.execute({ action: 'create', name: '空柜' }, AGENT)
     const targetId = String(target.typeId)
     assert.equal(indexOf(dirC, targetId).created, true, '前置：已存在空目标应带 created:true')
@@ -746,12 +746,12 @@ test('R13-06 [缺陷] 超窗未折叠反馈 × 显式 outcome 重记/复活：�
   // 也就是说：折叠移除超窗事件后，基准必须重置为本次显式 outcome 的分数；次次都应如此。
   const problems = []
 
-  /** 建一个已迁移的分族库，用公开 exp_record 造一条有 state 的行，再把磁盘行改写成「老库」形态：
+  /** 建一个已迁移的分族库，用公开 engram_record 造一条有 state 的行，再把磁盘行改写成「老库」形态：
    *  40 天前的 hurt 与 1 天前的 helped 仍在 feedback_log 里（读路径不折叠，只有写时才折叠）。 */
   function agedFixture(label) {
     const dir = familyFixture(seedStore(), label)
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const made = record.execute({ intent: 'R13 老日志重记', action: 'r13 aged record', context: ['DSH插件', '推送'], typeName: '开发', family: '推送', outcome: 'success' }, AGENT)
     const now = Date.now()
     const store = readStore(dir)
@@ -768,7 +768,7 @@ test('R13-06 [缺陷] 超窗未折叠反馈 × 显式 outcome 重记/复活：�
     assert.equal(Number(before.GOutcome), 0.8, '前置：老库行的基准应为 0.8')
     assert.equal(before.feedback_log.length, 2, '前置：老库行应有 2 条未折叠事件')
     assert.ok(Math.abs(Number(before.G) - replayFeedback(0.8, [{ result: 'hurt', eta: 0.35 }, { result: 'helped', eta: 0.35 }])) < 1e-9, '前置：读时不应折叠超窗事件')
-    return { dir, tools, id: String(made.id), record: toolOf(tools, 'exp_record'), feedback: toolOf(tools, 'exp_feedback'), review: toolOf(tools, 'exp_review') }
+    return { dir, tools, id: String(made.id), record: toolOf(tools, 'engram_record'), feedback: toolOf(tools, 'engram_feedback'), review: toolOf(tools, 'engram_review') }
   }
 
   const expectedAfterRecord = replayFeedback(0.8, [{ result: 'helped', eta: 0.35 }])

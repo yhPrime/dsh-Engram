@@ -1,5 +1,5 @@
 /**
- * 沉淀入口测试（0.31.0）：exp_consolidate
+ * 沉淀入口测试（0.31.0）：engram_consolidate
  *  - 同族 ≥3 且 ≥2 正 1 负 → 生成 .exp/skills/<slug>/（SKILL.md + skill.json + derivedFrom）；
  *  - 全成功 / 样本不足 → skipped；
  *  - 同 slug 再次沉淀 → updated（derivedFrom 合并，不重复建目录）；
@@ -39,9 +39,9 @@ const newAgent = (extra = {}) => {
 
 function seed(agent, { omitNegative = false } = {}) {
   const taskId = 'task-consol'
-  agent.call('exp_record', { intent: '给 PPT 插页：先克隆相邻页', action: '先克隆相邻页再改字', outcome: 'success', type: 'PPT / 课件', taskId, kind: 'step', stepIndex: 1, stepTotal: 3 })
-  agent.call('exp_record', { intent: '给 PPT 插页：先克隆相邻页再重画', action: '先克隆相邻页再重画主体', outcome: 'success', type: 'PPT / 课件', taskId, kind: 'step', stepIndex: 2, stepTotal: 3 })
-  agent.call('exp_record', {
+  agent.call('engram_record', { intent: '给 PPT 插页：先克隆相邻页', action: '先克隆相邻页再改字', outcome: 'success', type: 'PPT / 课件', taskId, kind: 'step', stepIndex: 1, stepTotal: 3 })
+  agent.call('engram_record', { intent: '给 PPT 插页：先克隆相邻页再重画', action: '先克隆相邻页再重画主体', outcome: 'success', type: 'PPT / 课件', taskId, kind: 'step', stepIndex: 2, stepTotal: 3 })
+  agent.call('engram_record', {
     intent: '给 PPT 插页：直接套模板',
     action: omitNegative ? '先克隆相邻页再检查' : '直接套模板不做克隆',
     outcome: omitNegative ? 'success' : 'failed',
@@ -52,7 +52,7 @@ function seed(agent, { omitNegative = false } = {}) {
 check('同族 2 正 1 负 → 生成技能目录，含 derivedFrom/typeName/context', () => {
   const agent = newAgent()
   seed(agent)
-  const made = agent.call('exp_consolidate', { intent: '给 PPT 插页', context: ['课件'] })
+  const made = agent.call('engram_consolidate', { intent: '给 PPT 插页', context: ['课件'] })
   assert.equal(made.action, 'created')
   assert.equal(made.derivedFromCount, 3)
   assert.equal(made.commit, true)
@@ -74,7 +74,7 @@ check('同族 2 正 1 负 → 生成技能目录，含 derivedFrom/typeName/cont
 check('自动沉淀的技能天生高排序（order 90）', () => {
   const agent = newAgent()
   seed(agent)
-  const made = agent.call('exp_consolidate', { intent: '给 PPT 插页' })
+  const made = agent.call('engram_consolidate', { intent: '给 PPT 插页' })
   const skill = readSkill(path.join(skillsRootOf(agent.dataDir), made.slug))
   assert.equal(skill.meta.order, 90, '沉淀出来的技能默认 order 应为 90')
 })
@@ -82,7 +82,7 @@ check('自动沉淀的技能天生高排序（order 90）', () => {
 check('技能正文含动作词，不被意图词（ppt/插页）占满', () => {
   const agent = newAgent()
   seed(agent)
-  const made = agent.call('exp_consolidate', { intent: '给 PPT 插页' })
+  const made = agent.call('engram_consolidate', { intent: '给 PPT 插页' })
   const skill = readSkill(path.join(skillsRootOf(agent.dataDir), made.slug))
   const lines = skill.body.split(/\r?\n/)
   const start = lines.findIndex((line) => line.trim() === '## 步骤')
@@ -98,25 +98,25 @@ check('技能正文含动作词，不被意图词（ppt/插页）占满', () => 
 check('全是成功样本 → skipped（没有反例不沉淀）', () => {
   const agent = newAgent()
   seed(agent, { omitNegative: true })
-  const made = agent.call('exp_consolidate', { intent: '给 PPT 插页' })
+  const made = agent.call('engram_consolidate', { intent: '给 PPT 插页' })
   assert.equal(made.action, 'skipped')
   assert.equal(listSkills(agent.dataDir).length, 0)
 })
 
 check('样本不足 → skipped', () => {
   const agent = newAgent()
-  agent.call('exp_record', { intent: '装插件', action: '先打包', outcome: 'success', type: '环境 / 部署' })
-  agent.call('exp_record', { intent: '装插件', action: '先打包再装', outcome: 'failed', type: '环境 / 部署' })
-  const made = agent.call('exp_consolidate', { intent: '装插件', minSamples: 3 })
+  agent.call('engram_record', { intent: '装插件', action: '先打包', outcome: 'success', type: '环境 / 部署' })
+  agent.call('engram_record', { intent: '装插件', action: '先打包再装', outcome: 'failed', type: '环境 / 部署' })
+  const made = agent.call('engram_consolidate', { intent: '装插件', minSamples: 3 })
   assert.equal(made.action, 'skipped')
 })
 
 check('同 slug 再次沉淀 → updated，derivedFrom 合并且不重复建目录', () => {
   const agent = newAgent()
   seed(agent)
-  const first = agent.call('exp_consolidate', { intent: '给 PPT 插页' })
+  const first = agent.call('engram_consolidate', { intent: '给 PPT 插页' })
   assert.equal(first.action, 'created')
-  const second = agent.call('exp_consolidate', { intent: '给 PPT 插页' })
+  const second = agent.call('engram_consolidate', { intent: '给 PPT 插页' })
   assert.equal(second.action, 'updated')
   assert.equal(second.slug, first.slug)
   assert.equal(listSkills(agent.dataDir).length, 1)
@@ -125,17 +125,17 @@ check('同 slug 再次沉淀 → updated，derivedFrom 合并且不重复建目�
 check('沉淀 → 3 次 helped → 显式 {skill} 取正文；经验召回仍给候选', () => {
   const agent = newAgent()
   seed(agent)
-  const made = agent.call('exp_consolidate', { intent: '给 PPT 插页' })
+  const made = agent.call('engram_consolidate', { intent: '给 PPT 插页' })
   let helped = null
   for (let i = 0; i < 3; i += 1) helped = applySkillOutcome(agent.dataDir, made.slug, 'helped')
   assert.equal(helped.confident, true, '3 次 helped 后技能应进入高确定')
   // 0.38：技能与经验分成两个入口——技能用显式 {skill} 取正文，intent 召回给经验候选。
-  const recalled = agent.call('exp_recall', { skill: `skill:${made.slug}` })
+  const recalled = agent.call('engram_recall', { skill: `skill:${made.slug}` })
   assert.equal(recalled.mode, 'skill')
   assert.equal(recalled.skill.id, made.slug)
   assert.ok(recalled.skill.body.includes('## 步骤'), recalled.skill.body)
   assert.ok(Array.isArray(recalled.candidates), 'candidates 不是数组')
-  const plain = agent.call('exp_recall', { intent: '给 PPT 插页' })
+  const plain = agent.call('engram_recall', { intent: '给 PPT 插页' })
   assert.ok(['advantage', 'evidence', 'blend'].includes(plain.mode), `经验召回 mode 异常：${plain.mode}`)
   assert.ok(Array.isArray(plain.candidates), '经验召回应带 candidates 数组')
 })
@@ -143,8 +143,8 @@ check('沉淀 → 3 次 helped → 显式 {skill} 取正文；经验召回仍给
 check('技能召回后遇阻：record 带 skillId+blockedBy 进入签名计数', () => {
   const agent = newAgent()
   seed(agent)
-  const made = agent.call('exp_consolidate', { intent: '给 PPT 插页' })
-  const recorded = agent.call('exp_record', {
+  const made = agent.call('engram_consolidate', { intent: '给 PPT 插页' })
+  const recorded = agent.call('engram_record', {
     intent: '给 PPT 插页', action: '按技能做', outcome: 'failed', type: 'PPT / 课件',
     skillId: `skill:${made.slug}`, blockedBy: '页脚错位 第 3 行',
   })

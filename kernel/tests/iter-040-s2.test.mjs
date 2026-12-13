@@ -2,14 +2,14 @@
  * 0.40 标签分级收敛 · 第二轮「模拟真实使用」测试（S40-2）
  *
  * 场景（换角度：用户按真实「维护标签」流程走，重点在手动 label 入口）：
- *   1) 给「写断言」族加方向「回归断言」：exp_type label(direction + family) 成功；
+ *   1) 给「写断言」族加方向「回归断言」：engram_type label(direction + family) 成功；
  *      再想给 action 面登记新词被拒，且拒收文案给迁移提示（族即动作、方向用 direction）。
  *   2) 打开「标签分级」页（/tag-tree）：三面（方向/主题/质量）都渲染，没有「动作」面、
  *      没有「交付/沉淀/校验」旧父组；方向面能看到刚加的词与覆盖率。
  *   3) 把已登记的 action 词（提交）当 label 追加到某条经验：
- *      a. exp_type label(labels:['提交'], facet:'action') 必须被拒，且不写回 context；
+ *      a. engram_type label(labels:['提交'], facet:'action') 必须被拒，且不写回 context；
  *      b. 不传 facet 追加 action 词，也不该把 action 词写进 context（族承担动作）。
- *      ——b 是手动 label 入口与 exp_record 剥标签口径的一致性检查。
+ *      ——b 是手动 label 入口与 engram_record 剥标签口径的一致性检查。
  *   4) 警告/回执：action 被拒时给迁移提示（族即动作、方向用 direction），不能把 action 列成可选面。
  *
  * 硬约束：只读 kernel/ui/client 代码；夹具只用 mkdtemp 造的临时目录（.exp），绝不碰真实库
@@ -267,7 +267,7 @@ await check('步骤0-a 夹具隔离：数据目录在系统临时区，不指向
 })
 
 await check('步骤0-b 全新临时库：没有族、没有用户词表覆盖', () => {
-  const families = call('exp_family', { action: 'list' }).families
+  const families = call('engram_family', { action: 'list' }).families
   assert.equal(families.length, 0, `新库不该有族：${JSON.stringify(families)}`)
   assert.equal(readTagOverrides(dataDir).length, 0, `新库不该有用户登记词：${JSON.stringify(readTagOverrides(dataDir))}`)
   assert.equal(facetOf(ACTION_WORD), 'action', `内建 action 词「${ACTION_WORD}」应仍可识别（对内保留）：${facetOf(ACTION_WORD)}`)
@@ -278,7 +278,7 @@ await check('步骤0-b 全新临时库：没有族、没有用户词表覆盖', 
 /* -------------------------------------------------------------------------- */
 
 await check('步骤1-a 先记一条族内经验（族存在，方向才能挂上去）', () => {
-  anchor = call('exp_record', {
+  anchor = call('engram_record', {
     intent: '给插件补宿主契约断言并跑绿',
     action: '先读宿主契约再写断言',
     outcome: 'success',
@@ -291,8 +291,8 @@ await check('步骤1-a 先记一条族内经验（族存在，方向才能挂上
   assert.deepEqual(anchor.tags, [TOPIC], `锚点标签不对：${JSON.stringify(anchor.tags)}`)
 })
 
-await check('步骤1-b exp_type label：direction + family 登记「回归断言」成功', () => {
-  directionReceipt = call('exp_type', {
+await check('步骤1-b engram_type label：direction + family 登记「回归断言」成功', () => {
+  directionReceipt = call('engram_type', {
     action: 'label',
     id: anchor.id,
     labels: [DIRECTION],
@@ -321,7 +321,7 @@ await check('步骤1-c 方向进词表且带族归属（写断言 → 回归断�
 })
 
 await check('步骤1-d 给 action 面登记新词（临时动作词）被拒，且词表不留半写', () => {
-  assert.throws(() => call('exp_type', {
+  assert.throws(() => call('engram_type', {
     action: 'label',
     id: anchor.id,
     labels: [ACTION_NEW_WORD],
@@ -343,8 +343,8 @@ await check('步骤1-e 拒收文案给迁移提示：族即动作、方向用 di
   assert.match(message, /action 面已收敛|action 面不再登记/u, `拒收文案没说明 action 面已收敛：${message}`)
   assert.doesNotMatch(message, /action\s*[（(]/u, `拒收文案又把 action 列成了可选面：${message}`)
   assert.doesNotMatch(message, /动作\/任务/u, `拒收文案还把 action 当可登记面展示：${message}`)
-  const enumList = toolByName.get('exp_type').parameters.facet.enum
-  assert.deepEqual(enumList, ['direction', 'topic', 'quality'], `exp_type facet 枚举不是三面：${JSON.stringify(enumList)}`)
+  const enumList = toolByName.get('engram_type').parameters.facet.enum
+  assert.deepEqual(enumList, ['direction', 'topic', 'quality'], `engram_type facet 枚举不是三面：${JSON.stringify(enumList)}`)
 })
 
 /* -------------------------------------------------------------------------- */
@@ -417,8 +417,8 @@ await check('步骤2-d 方向词的覆盖率渲染成进度条（100%，可见�
 /* 步骤 3：已登记 action 词（提交）当 label 追加                                */
 /* -------------------------------------------------------------------------- */
 
-await check('步骤3-a 对照：exp_record 传 action 词「提交」→ 落库 context 里没有它（0.38 防线）', () => {
-  actionWordRecord = call('exp_record', {
+await check('步骤3-a 对照：engram_record 传 action 词「提交」→ 落库 context 里没有它（0.38 防线）', () => {
+  actionWordRecord = call('engram_record', {
     intent: '修内核状态机的空值分支并补断言',
     action: '补空值兜底并加断言',
     outcome: 'success',
@@ -434,8 +434,8 @@ await check('步骤3-a 对照：exp_record 传 action 词「提交」→ 落库 
     `记录回执把 action 词报成已保存：${JSON.stringify(actionWordRecord.tags)}`)
 })
 
-await check('步骤3-b exp_type label(labels:["提交"], facet:"action") 被拒，不写回 context', () => {
-  assert.throws(() => call('exp_type', {
+await check('步骤3-b engram_type label(labels:["提交"], facet:"action") 被拒，不写回 context', () => {
+  assert.throws(() => call('engram_type', {
     action: 'label',
     id: anchor.id,
     labels: [ACTION_WORD],
@@ -452,8 +452,8 @@ await check('步骤3-b exp_type label(labels:["提交"], facet:"action") 被拒�
   assert.ok(!storedTagNames().includes(ACTION_WORD), `内建 action 词被写进用户词表：${JSON.stringify(readTagOverrides(dataDir))}`)
 })
 
-await check('步骤3-c exp_type label 不带 facet 追加 action 词「提交」：不该写进 context（族承担动作）', () => {
-  const receipt = call('exp_type', {
+await check('步骤3-c engram_type label 不带 facet 追加 action 词「提交」：不该写进 context（族承担动作）', () => {
+  const receipt = call('engram_type', {
     action: 'label',
     id: anchor.id,
     labels: [ACTION_WORD],
@@ -481,7 +481,7 @@ await check('步骤4-a 词表只多了「回归断言」一条方向：没有 ac
 })
 
 await check('步骤4-b 族清单仍按真实用法计数（写断言 1 / 改代码 1），没有被标签操作造出新族', () => {
-  const list = call('exp_family', { action: 'list' })
+  const list = call('engram_family', { action: 'list' })
   const counts = new Map((list.families || []).map((item) => [item.family, item.count]))
   assert.equal(counts.get(FAMILY), 1, `写断言族条数不对：${JSON.stringify([...counts])}`)
   assert.equal(counts.get('改代码'), 1, `改代码族条数不对：${JSON.stringify([...counts])}`)

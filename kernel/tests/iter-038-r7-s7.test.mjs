@@ -5,7 +5,7 @@
  * 旧族名不能复活成幽灵族，方向不能串族，对象链也要能按新名解析。
  *
  * 进程时间线（每个子进程都是 spawn 出来的独立 node 进程，模块缓存为空 = 冷启动）：
- *   A  铺底：exp_family create 旧族「写断言」、记锚点、exp_type label 登记
+ *   A  铺底：engram_family create 旧族「写断言」、记锚点、engram_type label 登记
  *      「契约断言 / 回归断言」两个方向、再记 1 条带方向的经验（共 2 条）。
  *      A 不退出，停在 barrier 前等放行（模拟长驻宿主）。
  *   B  冷启动（A 还活着）：改名之前，用旧名记 1 条、用新名记 1 条。
@@ -13,8 +13,8 @@
  *   A  放行后 rename 旧名→新名：行 3 条迁过去、与 B 先写下的新族行合并。
  *   C  冷启动（改名之后）：用旧名记 1 条、用新名记 1 条（带方向）、用旧名+旧方向记 1 条。
  *      旧名只能「拒记」或「并入新族」；旧名+旧方向必须拒。
- *   D  冷启动：exp_object 用旧名/新名各写一步，show 要解析出新族名；旧名+旧方向不许串族。
- *   E  收尾（本测试进程，另一个宿主）：exp_recall 按新族取；旧族名按族取明确报错；
+ *   D  冷启动：engram_object 用旧名/新名各写一步，show 要解析出新族名；旧名+旧方向不许串族。
+ *   E  收尾（本测试进程，另一个宿主）：engram_recall 按新族取；旧族名按族取明确报错；
  *      对账无幽灵旧族、无跨族方向、旧名记录不复活旧族。
  *
  * 夹具：mkdtemp 造临时目录，ensureDefaultTypes + writeStore(layout=family-flat) 初始化，
@@ -111,7 +111,7 @@ const createdFamilies = () => readCreatedFamilies(dataDir).map(norm)
 const objectsOnDisk = () => readObjects(dataDir)
 const familyCounts = () => {
   const map = new Map()
-  for (const item of callInProcess('exp_family', { action: 'list' }).families || []) map.set(norm(item.family), item.count)
+  for (const item of callInProcess('engram_family', { action: 'list' }).families || []) map.set(norm(item.family), item.count)
   return map
 }
 
@@ -340,10 +340,10 @@ await check('S7-0b 临时库按 writeStore(layout=family-flat) 初始化：manif
 
 await check('S7-1 进程 A 冷启动铺底完成（子进程仍在等 rename 放行）', async () => {
   aRun = runChild([
-    { label: 'a-create-old', tool: 'exp_family', args: { action: 'create', family: FAMILY_OLD } },
+    { label: 'a-create-old', tool: 'engram_family', args: { action: 'create', family: FAMILY_OLD } },
     {
       label: 'a-anchor',
-      tool: 'exp_record',
+      tool: 'engram_record',
       args: {
         intent: '改名流程铺底：先记一条写断言锚点',
         action: '按旧族写断言并记下这条锚点经验',
@@ -354,7 +354,7 @@ await check('S7-1 进程 A 冷启动铺底完成（子进程仍在等 rename 放
     },
     {
       label: 'a-directions',
-      tool: 'exp_type',
+      tool: 'engram_type',
       args: {
         action: 'label',
         id: { ref: 'a-anchor', path: ['id'] },
@@ -366,7 +366,7 @@ await check('S7-1 进程 A 冷启动铺底完成（子进程仍在等 rename 放
     },
     {
       label: 'a-dir-row',
-      tool: 'exp_record',
+      tool: 'engram_record',
       args: {
         intent: '改名流程铺底：记一条带契约断言的写断言经验',
         action: '按契约断言逐字段写断言并核对回执',
@@ -378,7 +378,7 @@ await check('S7-1 进程 A 冷启动铺底完成（子进程仍在等 rename 放
     },
     { label: 'a-ready', signalReady: true },
     { label: 'a-wait', waitForFile: BARRIER, timeoutMs: 90000 },
-    { label: 'a-rename', tool: 'exp_family', args: { action: 'rename', family: FAMILY_OLD, newName: FAMILY_NEW } },
+    { label: 'a-rename', tool: 'engram_family', args: { action: 'rename', family: FAMILY_OLD, newName: FAMILY_NEW } },
   ], '进程A')
 
   await awaitReady(aRun)
@@ -407,7 +407,7 @@ await check('S7-2 进程 B 冷启动：改名之前用旧名、新名各记一�
   const run = runChild([
     {
       label: 'b-old',
-      tool: 'exp_record',
+      tool: 'engram_record',
       args: {
         intent: '改名之前先用旧族名记一条',
         action: '改名之前用旧族名写一条不带方向的普通经验',
@@ -418,7 +418,7 @@ await check('S7-2 进程 B 冷启动：改名之前用旧名、新名各记一�
     },
     {
       label: 'b-new',
-      tool: 'exp_record',
+      tool: 'engram_record',
       args: {
         intent: '改名之前先用新族名记一条',
         action: '改名之前用新族名记一条不带方向的普通经验',
@@ -512,7 +512,7 @@ await check('S7-4 进程 C 冷启动：旧名一条（拒或并入新族）、�
   const run = runChild([
     {
       label: 'c-old',
-      tool: 'exp_record',
+      tool: 'engram_record',
       args: {
         intent: '改名之后仍用旧族名记一条',
         action: '改名之后用旧族名落一条不带方向的普通经验',
@@ -523,7 +523,7 @@ await check('S7-4 进程 C 冷启动：旧名一条（拒或并入新族）、�
     },
     {
       label: 'c-new',
-      tool: 'exp_record',
+      tool: 'engram_record',
       args: {
         intent: '改名之后用新族名记一条带回归断言的',
         action: '改名之后在新族名下按回归断言补一条经验',
@@ -535,7 +535,7 @@ await check('S7-4 进程 C 冷启动：旧名一条（拒或并入新族）、�
     },
     {
       label: 'c-old-dir',
-      tool: 'exp_record',
+      tool: 'engram_record',
       args: {
         intent: '改名之后误用旧族名配旧方向',
         action: '改名之后按契约断言写断言（旧族名）',
@@ -597,14 +597,14 @@ await check('S7-5 C 之后：族清单只有新族、方向全部归新族、行
 })
 
 /* ========================================================================== */
-/* 进程 D：exp_object 用旧名/新名、show 解析新族                                */
+/* 进程 D：engram_object 用旧名/新名、show 解析新族                                */
 /* ========================================================================== */
 
 await check('S7-6 进程 D 冷启动：对象链旧名/新名各一步，show 解析成新族名', async () => {
   const run = runChild([
     {
       label: 'd-create',
-      tool: 'exp_object',
+      tool: 'engram_object',
       args: {
         action: 'create',
         object: OBJECT_MAIN,
@@ -615,10 +615,10 @@ await check('S7-6 进程 D 冷启动：对象链旧名/新名各一步，show �
         ],
       },
     },
-    { label: 'd-show', tool: 'exp_object', args: { action: 'show', object: OBJECT_MAIN } },
+    { label: 'd-show', tool: 'engram_object', args: { action: 'show', object: OBJECT_MAIN } },
     {
       label: 'd-cross',
-      tool: 'exp_object',
+      tool: 'engram_object',
       args: { action: 'create', object: OBJECT_CROSS, chain: [{ family: FAMILY_OLD, direction: DIR_CONTRACT }] },
     },
   ], '进程D')
@@ -650,7 +650,7 @@ await check('S7-6 进程 D 冷启动：对象链旧名/新名各一步，show �
   if (cross.ok === false) {
     assert.match(String(cross.error), /不属于|不能用于|不符/u, `旧名+旧方向被拒但文案没说族不符：${cross.error}`)
   } else {
-    const view = callInProcess('exp_object', { action: 'show', object: OBJECT_CROSS })
+    const view = callInProcess('engram_object', { action: 'show', object: OBJECT_CROSS })
     assert.equal(norm(view.chains[0].steps[0].family), FAMILY_NEW, `旧名+旧方向被接受后没解析成新族：${JSON.stringify(view)}`)
   }
 
@@ -666,7 +666,7 @@ await check('S7-6 进程 D 冷启动：对象链旧名/新名各一步，show �
     }
   }
 
-  const listed = callInProcess('exp_object', { action: 'list' })
+  const listed = callInProcess('engram_object', { action: 'list' })
   const mainItem = listed.objects.find((item) => norm(item.object) === norm(OBJECT_MAIN))
   assert.ok(mainItem !== undefined, `对象清单里没有主对象：${JSON.stringify(listed.objects)}`)
   assert.deepEqual((mainItem.families || []).map(norm), [FAMILY_NEW], `对象清单里的族没解析成新族：${JSON.stringify(mainItem.families)}`)
@@ -676,8 +676,8 @@ await check('S7-6 进程 D 冷启动：对象链旧名/新名各一步，show �
 /* 进程 E（本测试进程）：按新族召回 + 旧族名报错 + 全面对账                     */
 /* ========================================================================== */
 
-await check('S7-7 收尾 exp_recall 按新族取：条数/候选族/方向全部对得上', async () => {
-  const reply = callInProcess('exp_recall', { family: FAMILY_NEW, limit: 8 })
+await check('S7-7 收尾 engram_recall 按新族取：条数/候选族/方向全部对得上', async () => {
+  const reply = callInProcess('engram_recall', { family: FAMILY_NEW, limit: 8 })
   assert.equal(reply.mode, 'family', `召回 mode 不对：${JSON.stringify(reply.mode)}`)
   assert.equal(norm(reply.family), FAMILY_NEW, `召回族名不对：${JSON.stringify(reply.family)}`)
   assert.equal(reply.count, rowsAfterC, `新族召回条数不对：期望 ${rowsAfterC}，实际 ${reply.count}`)
@@ -695,7 +695,7 @@ await check('S7-7 收尾 exp_recall 按新族取：条数/候选族/方向全部
 })
 
 await check('S7-8 旧族名按族取明确报「没有这个族」（旧分片不复活）', async () => {
-  const thrown = expectThrows('按旧族名召回', () => callInProcess('exp_recall', { family: FAMILY_OLD, limit: 8 }), /没有这个族/u)
+  const thrown = expectThrows('按旧族名召回', () => callInProcess('engram_recall', { family: FAMILY_OLD, limit: 8 }), /没有这个族/u)
   assert.ok(String(thrown.message).includes(FAMILY_OLD), `报错应点出旧族名：${thrown.message}`)
 })
 
@@ -746,7 +746,7 @@ await check('S7-10 收尾对账：无跨族方向（行 + 对象步）', async (
   }
 
   for (const object of objectsOnDisk()) {
-    const shown = callInProcess('exp_object', { action: 'show', object: object.id })
+    const shown = callInProcess('engram_object', { action: 'show', object: object.id })
     const walk = (steps) => {
       for (const step of Array.isArray(steps) ? steps : []) {
         assert.ok(step.family !== '(族已删除)', `对象「${object.object}」有步解析不到族：${JSON.stringify(step)}`)
@@ -764,7 +764,7 @@ await check('S7-10 收尾对账：无跨族方向（行 + 对象步）', async (
 await check('S7-11 收尾复核：本进程用旧族名再记一条，不复活旧族（拒或并入新族）', async () => {
   const before = visibleRows().length
   const beforeFamilies = [...familyCounts().keys()].sort()
-  const receipt = callInProcess('exp_record', {
+  const receipt = callInProcess('engram_record', {
     intent: '收尾时用旧族名再记一条不带方向的',
     action: '收尾时用旧族名落一条没有方向的普通经验',
     outcome: 'success',
@@ -790,7 +790,7 @@ await check('S7-11 收尾复核：本进程用旧族名再记一条，不复活�
   assert.equal(rowsOfFamily(FAMILY_OLD).length, 0, '收尾复核后仍有行挂旧族')
 
   // 召回条数与最终可见行数一致（旧名无论拒/并，都不能让新族分片与行数脱节）。
-  const reply = callInProcess('exp_recall', { family: FAMILY_NEW, limit: 8 })
+  const reply = callInProcess('engram_recall', { family: FAMILY_NEW, limit: 8 })
   assert.equal(reply.count, after, `按新族召回 ${reply.count} 条 ≠ 可见行 ${after} 条`)
   for (const candidate of reply.candidates || []) assert.equal(norm(candidate.family), FAMILY_NEW, `最终候选丢了 family：${JSON.stringify(candidate)}`)
 })

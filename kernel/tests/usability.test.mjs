@@ -40,8 +40,8 @@ const newAgent = (config = {}) => {
   return {
     dir,
     call,
-    record: (input) => call('exp_record', input),
-    recall: (intent, extra = {}) => call('exp_recall', { intent, ...extra }),
+    record: (input) => call('engram_record', input),
+    recall: (intent, extra = {}) => call('engram_recall', { intent, ...extra }),
     store: () => readStore(dir),
     visible: () => visibleExperiences(readStore(dir)),
   }
@@ -63,7 +63,7 @@ check('② 否定打到当轮那条：hurt 后 G 下降', () => {
   const target = evidence.find((item) => item.id === made.id)
   assert.ok(target, '当轮那条要能被召回，否则只能拍脑袋打老条')
   const before = Number(target.G)
-  agent.call('exp_feedback', { id: made.id, result: 'hurt' })
+  agent.call('engram_feedback', { id: made.id, result: 'hurt' })
   const after = Number(agent.store().experiences.find((item) => item.id === made.id).G)
   assert.ok(after < before, `hurt 后 G 应变小：${before} → ${after}`)
 })

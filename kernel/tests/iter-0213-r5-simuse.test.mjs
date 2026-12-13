@@ -4,7 +4,7 @@
  * 复验 0.21.3「主分类口径 + R1/R2 修复」在连续真实回合里的表现
  * （计划书-标签分类与召回治理 v1.2 §0.1 D1~D4 / §14 九项 / §21.1 / §22 / §23）：
  *   ① 剧本「用户说分类错了」：两个类型都是本轮新建的自定义类型，纠正后单条、类型正确、分片与同做法键跟着迁移，
- *      同 action 的邻条留在旧类型不被牵连，再 exp_recall 能命中且回执类型/正文（note）都对；
+ *      同 action 的邻条留在旧类型不被牵连，再 engram_recall 能命中且回执类型/正文（note）都对；
  *   ② 剧本「先记后补」：自动记录落未分类（pending）→ 下一轮带 typeName 重记 → updated、pending 结掉；
  *      本轮再加一步真实回合——**再下一轮自动记录又来了**：类型保持补好的那个、hits 累加、verdict 不被拉回 pending；
  *   ③ 10 轮手动/自动交错（前置造一个真实簇；4 自动 = 2 条被簇路由 + 2 条落未分类；6 手动 = 含 2 次就地纠正）
@@ -12,16 +12,16 @@
  *   ④ 同一工作区两个「窗口」（不同 sessionId）先后记同一 intent+action：
  *      A 带自定义类型 → B 显式换类型（就地改、hits 累加）→ C 不给类型（继承 B 的类型、不报未分类）→
  *      D 显式写「未分类」（记录实际行为：回执与落盘都变未分类——与「留空」语义不一致，见报告 §4 观察）；
- *   ⑤ 删掉某个类型（exp_type delete）后：先**召回**旧条（回执类型应为「未分类」、无悬挂 typeId），
+ *   ⑤ 删掉某个类型（engram_type delete）后：先**召回**旧条（回执类型应为「未分类」、无悬挂 typeId），
  *      再带同名 typeName 重记 → 重建同名类型、旧条就地 updated、计数与分片自洽；
- *   ⑥ exp_recall 命中被纠正过的条（**不 mark**）：回执类型/正文都对，usage 行无异常（hit/marked/markedCount/
+ *   ⑥ engram_recall 命中被纠正过的条（**不 mark**）：回执类型/正文都对，usage 行无异常（hit/marked/markedCount/
  *      route/chars/ids、无 error、无 shadow），retrievals 不涨、hits 不变；
  *   ⑦ （新增角度）自动记录的簇路由不得把手动未分类条改写走（R1 修复的 typeFromRoute 门）：
  *      手动落未分类 → 同做法的自动记录路由到「测试迭代」→ 手动条类型不变，两条并存，同做法键指向路由条；
  *   ⑧ （新增角度）纠正时 outcome 与首记反号（success → corrected）：钉住现状（既有负样本保护 → 新开一条、
  *      旧错分类条留着），供后续轮次复核；是否该对「只改分类」特判待拍板，见报告 §4。
  *
- * 纪律：行为只经 exp_record / exp_recall / exp_type 的 execute() 观察；除核对落盘 store（经验行 / 类型表）、
+ * 纪律：行为只经 engram_record / engram_recall / engram_type 的 execute() 观察；除核对落盘 store（经验行 / 类型表）、
  * manifest 的同做法键索引、分片记录与 usage.jsonl 外，不 import 内核业务函数。
  * 每个用例独立临时库，互不污染；不 commit/push/install/重启，不改已有测试断言、不删用例。
  *
@@ -72,9 +72,9 @@ function agentOf(config = {}) {
     dir,
     tools,
     call,
-    record: (args, exec) => call('exp_record', args, exec),
-    recall: (args, exec) => call('exp_recall', args, exec),
-    type: (args) => call('exp_type', args),
+    record: (args, exec) => call('engram_record', args, exec),
+    recall: (args, exec) => call('engram_recall', args, exec),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -486,8 +486,8 @@ await check('⑥ 召回被纠正过的条（不 mark）：类型/正文都对，
 
   // usage 行：可解析、hit/ids/chars/route 正常，marked=false、markedCount=0，无 error、无 shadow。
   const usageRows = readUsage(agent.dir, 1000)
-  const usageRow = usageRows.filter((row) => row.tool === 'exp_recall').at(-1)
-  assert.ok(usageRow !== undefined, '应有一条 exp_recall usage 行')
+  const usageRow = usageRows.filter((row) => row.tool === 'engram_recall').at(-1)
+  assert.ok(usageRow !== undefined, '应有一条 engram_recall usage 行')
   assert.equal(usageRow.hit, true)
   assert.ok(Array.isArray(usageRow.ids) && usageRow.ids.includes(fixed.id), `usage.ids 应含被召回的 id：${JSON.stringify(usageRow.ids)}`)
   assert.equal(typeof usageRow.chars, 'number')

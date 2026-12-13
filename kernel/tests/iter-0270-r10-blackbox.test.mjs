@@ -12,15 +12,15 @@ import { readStore, writeStore } from '../store.js'
 /**
  * 0.27.0 P0 分族存储 · R10 黑盒（公开入口的新组合）
  *
- * 只走公开入口：exp_record / exp_type / exp_feedback / exp_recall + 迁移工具 CLI；
+ * 只走公开入口：engram_record / engram_type / engram_feedback / engram_recall + 迁移工具 CLI；
  * 断言落在磁盘事实（族文件集合、`_index.json`、manifest）与工具回执上。
  *
  * 五个组合：
- *  1) exp_record 连续改族 5 次（含把唯一行搬空一族再重建）+ 三方对账；
- *  2) exp_type merge 两个分类下的同名族后的 created 状态（空分类标记 / createdAt）；
- *  3) exp_feedback helped/hurt 交替 5 次后的 G、反馈计数与召回证据；
+ *  1) engram_record 连续改族 5 次（含把唯一行搬空一族再重建）+ 三方对账；
+ *  2) engram_type merge 两个分类下的同名族后的 created 状态（空分类标记 / createdAt）；
+ *  3) engram_feedback helped/hurt 交替 5 次后的 G、反馈计数与召回证据；
  *  4) 迁移工具在「已分族且被工具改过」的库上 --dry-run 的字节级零写盘；
- *  5) 删 manifest 后 exp_recall 的族归属（文件集合、manifest.buckets、行内 family）。
+ *  5) 删 manifest 后 engram_recall 的族归属（文件集合、manifest.buckets、行内 family）。
  *
  * 夹具说明：迁移后先做一次 `writeStore(readStore())` 归一，把旧行的
  * GOutcome/GSource 补齐。否则读路径的归一会在后续全量写时给旧行加字段，
@@ -299,11 +299,11 @@ function rowOf(dir, id) {
 
 /* ================================================================ 1) 连续改族 */
 
-test('R10-01) exp_record 连续改族 5 次（含搬空一族再重建）：族文件集合、_index 与 manifest 逐次对账', () => {
+test('R10-01) engram_record 连续改族 5 次（含搬空一族再重建）：族文件集合、_index 与 manifest 逐次对账', () => {
   const dir = canonicalFamilyStore('family-cycle-5')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const base = { intent: 'R10 连续改族验收', action: 'r10 family cycle', context: ['DSH插件', '校验'], typeName: '开发', outcome: 'success' }
 
     // 预设：开发=推送2/校验1，办公=编写1，运维=0（created）。
@@ -359,14 +359,14 @@ test('R10-01) exp_record 连续改族 5 次（含搬空一族再重建）：族�
 
 /* ================================================================ 2) merge 同名族 + created */
 
-test('R10-02) exp_type merge 两个分类下的同名族：目标行合并、created 只随空分类、createdAt 保留', () => {
+test('R10-02) engram_type merge 两个分类下的同名族：目标行合并、created 只随空分类、createdAt 保留', () => {
   const seed = seedStore()
   // 办公分类也造一条「推送」族：与开发/推送同名，专测跨分类同名族合并。
   seed.experiences.push({ id: 'ex_office_push', typeId: 'ty_office', typeName: '办公', family: '推送', intent: '办公推送一条龙', action: 'office push', context: ['课件', '推送'], hits: 1, ts: TS, lastSeenAt: TS, outcome: 'success', G: 0.2 })
   const dir = familyFixture(seed, 'merge-same-family-created')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
+    const typeTool = toolOf(tools, 'engram_type')
     assert.equal(jsonlFiles(dir).length, 4, '前置：开发/推送、开发/校验、办公/推送、办公/编写 共 4 个族文件')
     assert.deepEqual(familyMap(dir), { 'ty_dev/推送': 2, 'ty_dev/校验': 1, 'ty_office/推送': 1, 'ty_office/编写': 1 })
 
@@ -410,10 +410,10 @@ test('R10-02) exp_type merge 两个分类下的同名族：目标行合并、cre
     assert.deepEqual(auditTriple(dir), [], '同名族合并后的四方对账')
 
     const listedAfterFirst = new Map(typeTool.execute({ action: 'list' }, AGENT).types.map((type) => [type.name, type.count]))
-    assert.equal(listedAfterFirst.get('研发'), 5, 'exp_type list 的目标计数不对')
-    assert.equal(listedAfterFirst.get('运维'), 0, 'exp_type list 的空分类计数不对')
-    assert.equal(listedAfterFirst.has('开发'), false, 'exp_type list 仍有被合并的源分类')
-    assert.equal(listedAfterFirst.has('办公'), false, 'exp_type list 仍有被合并的源分类')
+    assert.equal(listedAfterFirst.get('研发'), 5, 'engram_type list 的目标计数不对')
+    assert.equal(listedAfterFirst.get('运维'), 0, 'engram_type list 的空分类计数不对')
+    assert.equal(listedAfterFirst.has('开发'), false, 'engram_type list 仍有被合并的源分类')
+    assert.equal(listedAfterFirst.has('办公'), false, 'engram_type list 仍有被合并的源分类')
 
     // 合并进一个「显式创建的空分类」：created:true 必须撤掉，createdAt 不能丢。
     const emptyCreated = typeTool.execute({ action: 'create', name: '空柜' }, AGENT)
@@ -443,13 +443,13 @@ test('R10-02) exp_type merge 两个分类下的同名族：目标行合并、cre
 
 /* ================================================================ 3) feedback 交替 */
 
-test('R10-03) exp_feedback helped/hurt 交替 5 次：G 与反馈计数按重放收敛、召回证据同源、族文件不换', () => {
+test('R10-03) engram_feedback helped/hurt 交替 5 次：G 与反馈计数按重放收敛、召回证据同源、族文件不换', () => {
   const dir = canonicalFamilyStore('feedback-alternate')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const recall = toolOf(tools, 'engram_recall')
     const INTENT = 'R10 反馈交替验收'
     const ACTION = 'r10 feedback alternate'
     const made = record.execute({ intent: INTENT, action: ACTION, context: ['DSH插件', '校验'], typeName: '开发', family: '推送', outcome: 'success' }, AGENT)
@@ -521,9 +521,9 @@ test('R10-04) 迁移工具在「已被改族/合并/反馈改动过」的已分�
   const dir = canonicalFamilyStore('migrate-dry-after-mutations')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const typeTool = toolOf(tools, 'exp_type')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const typeTool = toolOf(tools, 'engram_type')
 
     // 让库处于「工具写过」的真实终态：改族、反馈（G/日志落盘）、merge（分类目录增删）。
     const made = record.execute({ intent: 'R10 dry-run 已分族库', action: 'r10 dry mutate', context: ['DSH插件', '推送'], typeName: '办公', family: '推送', outcome: 'success' }, AGENT)
@@ -566,13 +566,13 @@ test('R10-04) 迁移工具在「已被改族/合并/反馈改动过」的已分�
 
 /* ================================================================ 5) 删 manifest 后族归属 */
 
-test('R10-05) 删 manifest 后 exp_recall（路由 / 全库两条路）：族文件与行归属不丢、manifest.buckets 按已提交事实重建', () => {
+test('R10-05) 删 manifest 后 engram_recall（路由 / 全库两条路）：族文件与行归属不丢、manifest.buckets 按已提交事实重建', () => {
   const dir = canonicalFamilyStore('recall-after-manifest-delete')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const recall = toolOf(tools, 'engram_recall')
 
     // 让「归属」有意义：同一个做法先落到归档族，再清空/重建一次，最后加反馈（内容不是种子原样）。
     const base = { intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发', outcome: 'success' }

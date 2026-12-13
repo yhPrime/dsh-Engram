@@ -19,7 +19,7 @@
  *   3) 对象：改名前/合并前的对象步解析到当前族，append/branch 新步带 direction；
  *   4) 第二次改名（定位缺陷 → 定位故障）：行迁移、方向归属三处视图（registrySnapshot /
  *      tagRegistryView / tagCatalog）同步、对象步解析、再次召回、记旧名、记新名；
- *   5) 旧名写入口（exp_family create / assign）不得把旧族复活成幽灵族；
+ *   5) 旧名写入口（engram_family create / assign）不得把旧族复活成幽灵族；
  *   6) 并发近似：rename 后连续用旧名/新名交错 record/object，终态自洽（无跨族方向、无幽灵族、
  *      分片/manifest 与行一致）；
  *   7) 反例矩阵：未登记方向 / 跨族方向 / 泛词 / 裸命令 / 裸单文件 / 非字符串族名 / 不可见族名 /
@@ -224,20 +224,20 @@ function assertRetiredNameNotRevived(lib, attempt, oldName, newName, idsBefore, 
   const rowsAfter = rowsOf(lib)
   const ghostRows = rowsAfter.filter((row) => row.family === oldName)
   const addedRows = rowsAfter.filter((row) => !idsBefore.has(row.id))
-  const families = familyNamesOf(lib.call('exp_family', { action: 'list' }))
+  const families = familyNamesOf(lib.call('engram_family', { action: 'list' }))
   assert.deepEqual(
     ghostRows.map((row) => row.id),
     [],
     `${label}：旧族名「${oldName}」仍能落成旧族行（幽灵族复活）：${textOf(ghostRows.map((row) => ({ id: row.id, family: row.family, context: row.context })))}。预期：拒记，或并入新族「${newName}」`,
   )
-  assert.equal(families.includes(oldName), false, `${label}：exp_family list 里仍出现旧族「${oldName}」（幽灵旧族）：${textOf(families)}`)
+  assert.equal(families.includes(oldName), false, `${label}：engram_family list 里仍出现旧族「${oldName}」（幽灵旧族）：${textOf(families)}`)
   if (attempt.ok === true && addedRows.length > 0) {
     for (const row of addedRows) {
       assert.equal(row.family, newName, `${label}：旧族名「${oldName}」的记录没有并入新族「${newName}」，实际落在「${row.family}」`)
     }
   }
   if (attempt.ok === false) {
-    assert.match(attempt.message, new RegExp(`${newName}|改名|合并|exp_family|没有这个族|不存在|未登记`, 'u'), `${label}：拒绝文案没指向新族/入口/未登记事实：${attempt.message}`)
+    assert.match(attempt.message, new RegExp(`${newName}|改名|合并|engram_family|没有这个族|不存在|未登记`, 'u'), `${label}：拒绝文案没指向新族/入口/未登记事实：${attempt.message}`)
   }
 }
 
@@ -284,17 +284,17 @@ check('0.0 只在临时目录建库：目录都落在 os.tmpdir()，不含真实
 
 check('0.1 真实库形态-族：先登记 4 个动作族（created:true），list 4 条', () => {
   for (const family of [FAM_WRITE, FAM_SCAN, FAM_LOCATE, FAM_READ]) {
-    const out = MAIN.call('exp_family', { action: 'create', family })
+    const out = MAIN.call('engram_family', { action: 'create', family })
     assert.equal(out.family, family, `族「${family}」没登记成功：${textOf(out)}`)
     assert.equal(out.created, true, `首次 create 应 created:true：${textOf(out)}`)
   }
-  const names = familyNamesOf(MAIN.call('exp_family', { action: 'list' }))
+  const names = familyNamesOf(MAIN.call('engram_family', { action: 'list' }))
   for (const family of [FAM_WRITE, FAM_SCAN, FAM_LOCATE, FAM_READ]) {
     assert.ok(names.includes(family), `list 缺族「${family}」：${textOf(names)}`)
   }
 })
 
-check('0.2 真实库形态-方向：4 个锚点经验 + exp_type label 登记 6 个方向（带族归属）', () => {
+check('0.2 真实库形态-方向：4 个锚点经验 + engram_type label 登记 6 个方向（带族归属）', () => {
   const anchors = [
     { family: FAM_WRITE, directions: [DIR_CONTRACT, DIR_REGRESSION], intent: '按契约断言核对动画页差异', action: '按契约断言核对第一页并修正差异' },
     { family: FAM_SCAN, directions: [DIR_ISSUE], intent: '按独立签发核对发布包', action: '按独立签发核对第一版发布包' },
@@ -302,9 +302,9 @@ check('0.2 真实库形态-方向：4 个锚点经验 + exp_type label 登记 6 
     { family: FAM_READ, directions: [DIR_READLINE], intent: '按行读取核对文件清单', action: '按行读取核对第一批文件清单' },
   ]
   for (const spec of anchors) {
-    const seed = MAIN.call('exp_record', { intent: spec.intent, action: spec.action, outcome: 'success', family: spec.family })
+    const seed = MAIN.call('engram_record', { intent: spec.intent, action: spec.action, outcome: 'success', family: spec.family })
     assert.equal(typeof seed.id, 'string', `族「${spec.family}」的锚点经验没落库：${textOf(seed)}`)
-    const labeled = MAIN.call('exp_type', { action: 'label', id: seed.id, labels: spec.directions, facet: 'direction', family: spec.family })
+    const labeled = MAIN.call('engram_type', { action: 'label', id: seed.id, labels: spec.directions, facet: 'direction', family: spec.family })
     for (const direction of spec.directions) {
       assert.ok((labeled.labels || []).includes(direction), `方向「${direction}」没登记到行上：${textOf(labeled)}`)
     }
@@ -316,7 +316,7 @@ check('0.2 真实库形态-方向：4 个锚点经验 + exp_type label 登记 6 
 check('0.3 真实库形态-经验补样 11 条：写断言 9 条（>8 可走排序）、跑校验 3、定位问题 2、读取文件 1', () => {
   for (let index = 0; index < 8; index += 1) {
     const direction = index % 2 === 0 ? DIR_CONTRACT : DIR_REGRESSION
-    const out = MAIN.call('exp_record', {
+    const out = MAIN.call('engram_record', {
       intent: `第${index + 1}轮按${direction}核对动画页差异`,
       action: `按${direction}核对第${index + 1}个动画页并修正差异`,
       outcome: 'success',
@@ -327,7 +327,7 @@ check('0.3 真实库形态-经验补样 11 条：写断言 9 条（>8 可走排�
     assert.equal(typeof out.id, 'string', `写断言补样第 ${index + 1} 条没落库：${textOf(out)}`)
   }
   for (let index = 0; index < 2; index += 1) {
-    const out = MAIN.call('exp_record', {
+    const out = MAIN.call('engram_record', {
       intent: `第${index + 1}次按独立签发核对发布包`,
       action: `按独立签发核对第${index + 1}版发布包并签发`,
       outcome: 'success',
@@ -337,7 +337,7 @@ check('0.3 真实库形态-经验补样 11 条：写断言 9 条（>8 可走排�
     })
     assert.equal(typeof out.id, 'string', `跑校验补样第 ${index + 1} 条没落库：${textOf(out)}`)
   }
-  const located = MAIN.call('exp_record', {
+  const located = MAIN.call('engram_record', {
     intent: '再按日志回放定位一处差异',
     action: '按日志回放定位第二处动画页差异',
     outcome: 'success',
@@ -350,7 +350,7 @@ check('0.3 真实库形态-经验补样 11 条：写断言 9 条（>8 可走排�
 })
 
 check('0.4 真实库形态-对象：3 个对象（含 append 出来的第二条链），步都带方向', () => {
-  const renamed = MAIN.call('exp_object', {
+  const renamed = MAIN.call('engram_object', {
     action: 'create',
     object: '改名前就存在的动画页差异对象',
     chain: [
@@ -361,7 +361,7 @@ check('0.4 真实库形态-对象：3 个对象（含 append 出来的第二条�
   assert.match(String(renamed.id), /^ob_/u, `改名前对象没建出来：${textOf(renamed)}`)
   objRenamedBefore = renamed.id
 
-  const merged = MAIN.call('exp_object', {
+  const merged = MAIN.call('engram_object', {
     action: 'create',
     object: '合并前就存在的发布包对象',
     chain: [{ family: FAM_SCAN, direction: DIR_ISSUE, note: '独立签发' }],
@@ -369,26 +369,26 @@ check('0.4 真实库形态-对象：3 个对象（含 append 出来的第二条�
   assert.match(String(merged.id), /^ob_/u, `合并前对象没建出来：${textOf(merged)}`)
   objMergedBefore = merged.id
 
-  const multi = MAIN.call('exp_object', {
+  const multi = MAIN.call('engram_object', {
     action: 'create',
     object: '两条链的动画页对象',
     chain: [{ family: FAM_WRITE, direction: DIR_CONTRACT, note: '按契约断言核对' }],
   })
   objMultiChain = multi.id
-  const appended = MAIN.call('exp_object', {
+  const appended = MAIN.call('engram_object', {
     action: 'append',
     object: objMultiChain,
     chain: [{ family: FAM_WRITE, direction: DIR_REGRESSION, note: '再按回归断言核对' }],
   })
   assert.equal(appended.chains, 2, `append 后应有 2 条链：${textOf(appended)}`)
-  assert.equal(MAIN.call('exp_object', { action: 'list' }).count, 3, '夹具应有 3 个对象')
+  assert.equal(MAIN.call('engram_object', { action: 'list' }).count, 3, '夹具应有 3 个对象')
 })
 
 check('0.5 真实库形态-历史：一次改名 + 一次合并已落盘，families.json 里留 retired', () => {
-  const renamed = MAIN.call('exp_family', { action: 'rename', family: FAM_LOCATE, newName: LOCATE_AFTER_RENAME })
+  const renamed = MAIN.call('engram_family', { action: 'rename', family: FAM_LOCATE, newName: LOCATE_AFTER_RENAME })
   assert.equal(renamed.target, LOCATE_AFTER_RENAME, `改名失败：${textOf(renamed)}`)
   assert.equal(renamed.changed, 2, `定位问题应有 2 行改挂：${textOf(renamed)}`)
-  const merged = MAIN.call('exp_family', { action: 'merge', names: [FAM_SCAN], newName: FAM_WRITE })
+  const merged = MAIN.call('engram_family', { action: 'merge', names: [FAM_SCAN], newName: FAM_WRITE })
   assert.equal(merged.target, FAM_WRITE, `合并失败：${textOf(merged)}`)
   assert.equal(merged.changed, 3, `跑校验应有 3 行并进写断言：${textOf(merged)}`)
 
@@ -400,7 +400,7 @@ check('0.5 真实库形态-历史：一次改名 + 一次合并已落盘，famil
   assert.ok((locateEntry.retired || []).includes(FAM_LOCATE), `「${LOCATE_AFTER_RENAME}」的 retired 应含「${FAM_LOCATE}」：${textOf(locateEntry.retired)}`)
   assert.ok((writeEntry.retired || []).includes(FAM_SCAN), `「${FAM_WRITE}」的 retired 应含「${FAM_SCAN}」：${textOf(writeEntry.retired)}`)
 
-  const families = familyNamesOf(MAIN.call('exp_family', { action: 'list' }))
+  const families = familyNamesOf(MAIN.call('engram_family', { action: 'list' }))
   assert.deepEqual(families.sort(), [FAM_READ, FAM_WRITE, LOCATE_AFTER_RENAME].sort(), `改名/合并后族清单不符：${textOf(families)}`)
 })
 
@@ -410,10 +410,10 @@ check('0.5 真实库形态-历史：一次改名 + 一次合并已落盘，famil
 
 check('0.6 冷启动读回：族清单/经验/对象/方向归属都不依赖进程内状态', () => {
   MAIN.reopen()
-  const families = familyNamesOf(MAIN.call('exp_family', { action: 'list' }))
+  const families = familyNamesOf(MAIN.call('engram_family', { action: 'list' }))
   assert.deepEqual(families.sort(), [FAM_READ, FAM_WRITE, LOCATE_AFTER_RENAME].sort(), `冷启动后族清单漂移：${textOf(families)}`)
   assert.equal(rowsOf(MAIN).length, 15, `冷启动后经验条数漂移：${rowsOf(MAIN).length}`)
-  assert.equal(MAIN.call('exp_object', { action: 'list' }).count, 3, '冷启动后对象数漂移')
+  assert.equal(MAIN.call('engram_object', { action: 'list' }).count, 3, '冷启动后对象数漂移')
   const map = directionFamiliesOf(MAIN)
   assert.equal(map.get(DIR_MINIMAL), LOCATE_AFTER_RENAME, `冷启动后方向归属没读回来：${textOf([...map])}`)
   assert.equal(map.get(DIR_ISSUE), FAM_WRITE, `冷启动后合并来的方向归属没读回来：${textOf([...map])}`)
@@ -421,7 +421,7 @@ check('0.6 冷启动读回：族清单/经验/对象/方向归属都不依赖进
 })
 
 check('0.7 冷启动后：改名前/合并前的对象步已解析到当前族，且每一步带 direction', () => {
-  const renamedShow = MAIN.call('exp_object', { action: 'show', object: objRenamedBefore })
+  const renamedShow = MAIN.call('engram_object', { action: 'show', object: objRenamedBefore })
   const renamedSteps = flattenSteps(renamedShow.chains[0].steps)
   assert.equal(renamedSteps.length, 2, `改名前对象应有 2 步：${textOf(renamedSteps)}`)
   assert.equal(renamedSteps[0].family, LOCATE_AFTER_RENAME, `第 1 步没解析到改名后的族：${textOf(renamedSteps[0])}`)
@@ -429,7 +429,7 @@ check('0.7 冷启动后：改名前/合并前的对象步已解析到当前族�
   assert.equal(renamedSteps[1].family, LOCATE_AFTER_RENAME, `第 2 步没解析到改名后的族：${textOf(renamedSteps[1])}`)
   assert.equal(renamedSteps[1].direction, DIR_LOG)
 
-  const mergedShow = MAIN.call('exp_object', { action: 'show', object: objMergedBefore })
+  const mergedShow = MAIN.call('engram_object', { action: 'show', object: objMergedBefore })
   const mergedSteps = flattenSteps(mergedShow.chains[0].steps)
   assert.equal(mergedSteps[0].family, FAM_WRITE, `合并前对象步没解析到目标族：${textOf(mergedSteps[0])}`)
   assert.equal(mergedSteps[0].direction, DIR_ISSUE)
@@ -457,8 +457,8 @@ check('0.8 冷启动后全库行自洽：family 非空、context 是数组、无
 /* 1. 记录（冷启动后，用旧库里合并来的方向）                           */
 /* ================================================================== */
 
-check('1.1 exp_record：定位缺陷 + 最小复现（改名前登记的方向）仍可用', () => {
-  const out = MAIN.call('exp_record', {
+check('1.1 engram_record：定位缺陷 + 最小复现（改名前登记的方向）仍可用', () => {
+  const out = MAIN.call('engram_record', {
     intent: '冷启动后按最小复现定位第三处差异',
     action: '按最小复现定位第三处动画页差异',
     outcome: 'success',
@@ -472,8 +472,8 @@ check('1.1 exp_record：定位缺陷 + 最小复现（改名前登记的方向�
   assert.deepEqual(row.context, [DIR_MINIMAL])
 })
 
-check('1.2 exp_record：写断言 + 独立签发（合并进来的方向）仍可用', () => {
-  const out = MAIN.call('exp_record', {
+check('1.2 engram_record：写断言 + 独立签发（合并进来的方向）仍可用', () => {
+  const out = MAIN.call('engram_record', {
     intent: '冷启动后按独立签发核对第二版发布包',
     action: '按独立签发核对第二版发布包并留签发记录',
     outcome: 'success',
@@ -496,8 +496,8 @@ check('1.3 记录后仍无跨族方向；行数 = 15 + 2', () => {
 /* 2. 召回：两分支候选契约 + 旧名召回报错                               */
 /* ================================================================== */
 
-check('2.1 exp_recall({family:写断言})：>8 未给 intent → 最近倒序，候选带 family/context/tags/lastSeenAt', () => {
-  const out = MAIN.call('exp_recall', { family: FAM_WRITE, limit: 8 })
+check('2.1 engram_recall({family:写断言})：>8 未给 intent → 最近倒序，候选带 family/context/tags/lastSeenAt', () => {
+  const out = MAIN.call('engram_recall', { family: FAM_WRITE, limit: 8 })
   const rows = rowsOf(MAIN).filter((row) => row.family === FAM_WRITE)
   assert.equal(out.mode, 'family', `应走按族模式：${textOf(out).slice(0, 120)}`)
   assert.equal(out.count, rows.length, `写断言应有 ${rows.length} 条，实际 ${out.count}`)
@@ -508,8 +508,8 @@ check('2.1 exp_recall({family:写断言})：>8 未给 intent → 最近倒序，
   for (const candidate of out.candidates) assertCandidateSane(candidate, FAM_WRITE, map, rowsById, 'recent 分支')
 })
 
-check('2.2 exp_recall({family,intent})：>8 走相似度排序，候选同一套契约', () => {
-  const out = MAIN.call('exp_recall', { family: FAM_WRITE, intent: '按契约断言核对动画页差异', limit: 8 })
+check('2.2 engram_recall({family,intent})：>8 走相似度排序，候选同一套契约', () => {
+  const out = MAIN.call('engram_recall', { family: FAM_WRITE, intent: '按契约断言核对动画页差异', limit: 8 })
   assert.match(String(out.note || ''), /按相似度排/u, `>8 给 intent 时应说明按相似度排：${out.note}`)
   assert.equal(out.candidates.length, 8, `排序分支 limit:8 应给 8 条：${out.candidates.length}`)
   const map = directionFamiliesOf(MAIN)
@@ -517,8 +517,8 @@ check('2.2 exp_recall({family,intent})：>8 走相似度排序，候选同一套
   for (const candidate of out.candidates) assertCandidateSane(candidate, FAM_WRITE, map, rowsById, 'rank 分支')
 })
 
-check('2.3 exp_recall({family:定位缺陷})：count 与行一致，候选方向都属该族', () => {
-  const out = MAIN.call('exp_recall', { family: LOCATE_AFTER_RENAME, limit: 8 })
+check('2.3 engram_recall({family:定位缺陷})：count 与行一致，候选方向都属该族', () => {
+  const out = MAIN.call('engram_recall', { family: LOCATE_AFTER_RENAME, limit: 8 })
   const rows = rowsOf(MAIN).filter((row) => row.family === LOCATE_AFTER_RENAME)
   assert.equal(out.count, rows.length, `定位缺陷应有 ${rows.length} 条：${out.count}`)
   assert.ok(out.candidates.length > 0, '定位缺陷应有候选')
@@ -529,7 +529,7 @@ check('2.3 exp_recall({family:定位缺陷})：count 与行一致，候选方向
 
 check('2.4 旧名召回：定位问题 / 跑校验 都明确报「没有这个族」并指向当前族', () => {
   for (const [oldName, newName] of [[FAM_LOCATE, LOCATE_AFTER_RENAME], [FAM_SCAN, FAM_WRITE]]) {
-    const attempt = MAIN.invoke('exp_recall', { family: oldName })
+    const attempt = MAIN.invoke('engram_recall', { family: oldName })
     assert.equal(attempt.ok, false, `旧族「${oldName}」召回不该成功：${attempt.ok ? textOf(attempt.value) : attempt.message}`)
     assert.match(attempt.message, /没有这个族/u, `旧族「${oldName}」召回错误应明确：${attempt.message}`)
     assert.match(attempt.message, new RegExp(newName, 'u'), `旧族「${oldName}」召回错误应给新族线索：${attempt.message}`)
@@ -541,15 +541,15 @@ check('2.4 旧名召回：定位问题 / 跑校验 都明确报「没有这个�
 /* 3. 对象：append / branch 新步带 direction，旧对象解析到当前族        */
 /* ================================================================== */
 
-check('3.1 exp_object append：给当前族+方向追加一步，show 三步都带 direction', () => {
-  const appended = MAIN.call('exp_object', {
+check('3.1 engram_object append：给当前族+方向追加一步，show 三步都带 direction', () => {
+  const appended = MAIN.call('engram_object', {
     action: 'append',
     object: objRenamedBefore,
     chainIndex: 1,
     chain: [{ family: LOCATE_AFTER_RENAME, direction: DIR_LOG, note: '换个日志源再回放一次' }],
   })
   assert.equal(appended.chains, 1, `append 到第 1 条链：${textOf(appended)}`)
-  const shown = MAIN.call('exp_object', { action: 'show', object: objRenamedBefore })
+  const shown = MAIN.call('engram_object', { action: 'show', object: objRenamedBefore })
   const steps = flattenSteps(shown.chains[0].steps)
   assert.equal(steps.length, 3, `append 后应有 3 步：${textOf(steps)}`)
   for (const step of steps) {
@@ -558,8 +558,8 @@ check('3.1 exp_object append：给当前族+方向追加一步，show 三步都�
   }
 })
 
-check('3.2 exp_object branch：给失败步挂分支，分支步带 direction 且 objectView 同样带', () => {
-  const branched = MAIN.call('exp_object', {
+check('3.2 engram_object branch：给失败步挂分支，分支步带 direction 且 objectView 同样带', () => {
+  const branched = MAIN.call('engram_object', {
     action: 'branch',
     object: objRenamedBefore,
     chainIndex: 1,
@@ -568,7 +568,7 @@ check('3.2 exp_object branch：给失败步挂分支，分支步带 direction �
     steps: [{ family: LOCATE_AFTER_RENAME, direction: DIR_LOG, note: '改用带时间戳的日志源' }],
   })
   assert.deepEqual(branched.stepPath, [2], `分支应挂在第 2 步：${textOf(branched)}`)
-  const shown = MAIN.call('exp_object', { action: 'show', object: objRenamedBefore })
+  const shown = MAIN.call('engram_object', { action: 'show', object: objRenamedBefore })
   const failedStep = shown.chains[0].steps[1]
   assert.ok(Array.isArray(failedStep.branches) && failedStep.branches.length === 1, `第 2 步应挂 1 条分支：${textOf(failedStep)}`)
   assert.equal(failedStep.branches[0].steps[0].family, LOCATE_AFTER_RENAME)
@@ -582,8 +582,8 @@ check('3.2 exp_object branch：给失败步挂分支，分支步带 direction �
   }
 })
 
-check('3.3 exp_object list：对象族集合是当前族，不含旧名', () => {
-  const list = MAIN.call('exp_object', { action: 'list' })
+check('3.3 engram_object list：对象族集合是当前族，不含旧名', () => {
+  const list = MAIN.call('engram_object', { action: 'list' })
   const families = objectFamiliesOf(list)
   assert.deepEqual(families.sort(), [FAM_WRITE, LOCATE_AFTER_RENAME].sort(), `对象族集合不符：${textOf(families)}`)
   for (const oldName of OLD_NAMES) {
@@ -595,13 +595,13 @@ check('3.3 exp_object list：对象族集合是当前族，不含旧名', () => 
 /* 4. 第二次改名：定位缺陷 → 定位故障（磁盘上已有 retired 的前提下）     */
 /* ================================================================== */
 
-check('4.1 exp_family rename：行全部改挂新族，旧族从 list 消失', () => {
+check('4.1 engram_family rename：行全部改挂新族，旧族从 list 消失', () => {
   const before = rowsOf(MAIN).filter((row) => row.family === LOCATE_AFTER_RENAME).length
-  const renamed = MAIN.call('exp_family', { action: 'rename', family: LOCATE_AFTER_RENAME, newName: LOCATE_AFTER_SECOND })
+  const renamed = MAIN.call('engram_family', { action: 'rename', family: LOCATE_AFTER_RENAME, newName: LOCATE_AFTER_SECOND })
   assert.equal(renamed.action, 'rename')
   assert.equal(renamed.target, LOCATE_AFTER_SECOND, `改名目标不符：${textOf(renamed)}`)
   assert.equal(renamed.changed, before, `应有 ${before} 行改挂：${textOf(renamed)}`)
-  const families = familyNamesOf(MAIN.call('exp_family', { action: 'list' }))
+  const families = familyNamesOf(MAIN.call('engram_family', { action: 'list' }))
   assert.ok(families.includes(LOCATE_AFTER_SECOND), `list 缺新族「${LOCATE_AFTER_SECOND}」：${textOf(families)}`)
   assert.equal(families.includes(LOCATE_AFTER_RENAME), false, `list 仍出现旧族「${LOCATE_AFTER_RENAME}」：${textOf(families)}`)
   assert.equal(rowsOf(MAIN).some((row) => row.family === LOCATE_AFTER_RENAME), false, 'store 里仍有旧族行')
@@ -631,7 +631,7 @@ check('4.2 方向归属三处视图同步迁移：registrySnapshot / tagRegistry
 })
 
 check('4.3 第二次改名后对象步解析：改名前/append/branch 的步都指向 定位故障', () => {
-  const shown = MAIN.call('exp_object', { action: 'show', object: objRenamedBefore })
+  const shown = MAIN.call('engram_object', { action: 'show', object: objRenamedBefore })
   const steps = flattenSteps(shown.chains[0].steps)
   assert.equal(steps.length, 4, `应摊平出 4 步（3 主干 + 1 分支）：${textOf(steps)}`)
   for (const step of steps) {
@@ -648,13 +648,13 @@ check('4.3 第二次改名后对象步解析：改名前/append/branch 的步都
 })
 
 check('4.4 再次召回：定位故障 的 count/候选与新行一致', () => {
-  const out = MAIN.call('exp_recall', { family: LOCATE_AFTER_SECOND })
+  const out = MAIN.call('engram_recall', { family: LOCATE_AFTER_SECOND })
   const rows = rowsOf(MAIN).filter((row) => row.family === LOCATE_AFTER_SECOND)
   assert.equal(out.count, rows.length, `定位故障应有 ${rows.length} 条：${out.count}`)
   const map = directionFamiliesOf(MAIN)
   const rowsById = new Map(rowsOf(MAIN).map((row) => [row.id, row]))
   for (const candidate of out.candidates) assertCandidateSane(candidate, LOCATE_AFTER_SECOND, map, rowsById, '再次召回')
-  const oldRecall = MAIN.invoke('exp_recall', { family: LOCATE_AFTER_RENAME })
+  const oldRecall = MAIN.invoke('engram_recall', { family: LOCATE_AFTER_RENAME })
   assert.equal(oldRecall.ok, false, '旧族「定位缺陷」召回不该成功')
   assert.match(oldRecall.message, /没有这个族/u, `旧族召回错误应明确：${oldRecall.message}`)
   assert.match(oldRecall.message, new RegExp(LOCATE_AFTER_SECOND, 'u'), `旧族召回错误应给新族线索：${oldRecall.message}`)
@@ -662,23 +662,23 @@ check('4.4 再次召回：定位故障 的 count/候选与新行一致', () => {
 
 check('4.5 记旧名（无方向）：拒记或并入新族，不得复活旧族', () => {
   const idsBefore = new Set(rowsOf(MAIN).map((row) => row.id))
-  const attempt = MAIN.invoke('exp_record', {
+  const attempt = MAIN.invoke('engram_record', {
     intent: '第二次改名后用旧族名重记',
     action: '用旧族名整理第五处动画页差异清单',
     outcome: 'success',
     family: LOCATE_AFTER_RENAME,
   })
-  assertRetiredNameNotRevived(MAIN, attempt, LOCATE_AFTER_RENAME, LOCATE_AFTER_SECOND, idsBefore, '第二次改名后 exp_record 旧族名')
+  assertRetiredNameNotRevived(MAIN, attempt, LOCATE_AFTER_RENAME, LOCATE_AFTER_SECOND, idsBefore, '第二次改名后 engram_record 旧族名')
   if (attempt.ok === true && attempt.value.skipped === true) {
     const text = textOf(attempt.value)
     assert.match(String(attempt.value.reason || ''), new RegExp(LOCATE_AFTER_RENAME, 'u'), `拒记原因应点名旧族：${text}`)
-    assert.match(text, new RegExp(`${LOCATE_AFTER_SECOND}|改名|exp_family|没有这个族|不存在|未登记`, 'u'), `拒记原因应指向新族/入口：${text}`)
+    assert.match(text, new RegExp(`${LOCATE_AFTER_SECOND}|改名|engram_family|没有这个族|不存在|未登记`, 'u'), `拒记原因应指向新族/入口：${text}`)
   }
 })
 
 check('4.6 记旧名 + 旧方向：方向错配按旧名先拒，文案点出方向与归属族', () => {
   const idsBefore = new Set(rowsOf(MAIN).map((row) => row.id))
-  const attempt = MAIN.invoke('exp_record', {
+  const attempt = MAIN.invoke('engram_record', {
     intent: '第二次改名后用旧族名带方向重记',
     action: '按最小复现定位第六处动画页差异',
     outcome: 'success',
@@ -695,23 +695,23 @@ check('4.6 记旧名 + 旧方向：方向错配按旧名先拒，文案点出方
 })
 
 check('4.7 旧名建对象：解析到新族或拒绝，不重建旧族；对象步不得解析到旧族', () => {
-  const before = MAIN.call('exp_object', { action: 'list' }).count
-  const attempt = MAIN.invoke('exp_object', { action: 'create', object: '旧族名幽灵对象', chain: [{ family: LOCATE_AFTER_RENAME }] })
+  const before = MAIN.call('engram_object', { action: 'list' }).count
+  const attempt = MAIN.invoke('engram_object', { action: 'create', object: '旧族名幽灵对象', chain: [{ family: LOCATE_AFTER_RENAME }] })
   if (attempt.ok === true) {
-    const shown = MAIN.call('exp_object', { action: 'show', object: attempt.value.id })
+    const shown = MAIN.call('engram_object', { action: 'show', object: attempt.value.id })
     const steps = flattenSteps(shown.chains.flatMap((chain) => chain.steps))
     assert.deepEqual(steps.map((step) => step.family), [LOCATE_AFTER_SECOND], `旧名对象步应解析到新族：${textOf(steps)}`)
   } else {
-    assert.match(attempt.message, new RegExp(`${LOCATE_AFTER_SECOND}|没有这个族|改名|exp_family`, 'u'), `拒绝文案没指向新族/入口：${attempt.message}`)
+    assert.match(attempt.message, new RegExp(`${LOCATE_AFTER_SECOND}|没有这个族|改名|engram_family`, 'u'), `拒绝文案没指向新族/入口：${attempt.message}`)
   }
-  const objectFamilies = objectFamiliesOf(MAIN.call('exp_object', { action: 'list' }))
+  const objectFamilies = objectFamiliesOf(MAIN.call('engram_object', { action: 'list' }))
   assert.equal(objectFamilies.includes(LOCATE_AFTER_RENAME), false, `对象清单出现旧族：${textOf(objectFamilies)}`)
-  assert.equal(familyNamesOf(MAIN.call('exp_family', { action: 'list' })).includes(LOCATE_AFTER_RENAME), false, '旧名被对象入口重新登记成族')
-  assert.ok(MAIN.call('exp_object', { action: 'list' }).count >= before, '对象清单计数不该倒退')
+  assert.equal(familyNamesOf(MAIN.call('engram_family', { action: 'list' })).includes(LOCATE_AFTER_RENAME), false, '旧名被对象入口重新登记成族')
+  assert.ok(MAIN.call('engram_object', { action: 'list' }).count >= before, '对象清单计数不该倒退')
 })
 
 check('4.8 记新名：定位故障 + 最小复现 记录成功，行落在新族', () => {
-  const out = MAIN.call('exp_record', {
+  const out = MAIN.call('engram_record', {
     intent: '第二次改名后按新族名记',
     action: '按最小复现定位第七处动画页差异',
     outcome: 'success',
@@ -726,13 +726,13 @@ check('4.8 记新名：定位故障 + 最小复现 记录成功，行落在新�
 })
 
 check('4.9 改名后族清单：旧名全不出现、id 两两不同、无跨族方向', () => {
-  const list = MAIN.call('exp_family', { action: 'list' })
+  const list = MAIN.call('engram_family', { action: 'list' })
   const families = familyNamesOf(list)
   for (const oldName of [FAM_LOCATE, FAM_SCAN, LOCATE_AFTER_RENAME]) {
     assert.equal(families.includes(oldName), false, `list 仍出现旧族「${oldName}」：${textOf(families)}`)
   }
   const ids = (list.families || []).map((item) => item.id).filter((id) => typeof id === 'string' && id !== '')
-  assert.equal(new Set(ids).size, ids.length, `exp_family list 的 id 出现重复：${textOf((list.families || []).map((item) => [item.family, item.id]))}`)
+  assert.equal(new Set(ids).size, ids.length, `engram_family list 的 id 出现重复：${textOf((list.families || []).map((item) => [item.family, item.id]))}`)
   assert.deepEqual(crossFamilyProblems(MAIN), [], `改名后出现跨族方向：${textOf(crossFamilyProblems(MAIN))}`)
 })
 
@@ -743,37 +743,37 @@ check('4.9 改名后族清单：旧名全不出现、id 两两不同、无跨族
 /** 一个「已经改过名、磁盘上有 retired」的小库（与 main 隔离，便于独立判缺陷）。 */
 function seedRenamedLib(label, prefix) {
   const lib = makeLib(label, prefix)
-  lib.call('exp_family', { action: 'create', family: '定位问题' })
-  const seed = lib.call('exp_record', {
+  lib.call('engram_family', { action: 'create', family: '定位问题' })
+  const seed = lib.call('engram_record', {
     intent: '按最小复现定位差异',
     action: '按最小复现定位第一处动画页差异',
     outcome: 'success',
     family: '定位问题',
   })
-  lib.call('exp_type', { action: 'label', id: seed.id, labels: ['最小复现'], facet: 'direction', family: '定位问题' })
-  const renamed = lib.call('exp_family', { action: 'rename', family: '定位问题', newName: '定位缺陷' })
+  lib.call('engram_type', { action: 'label', id: seed.id, labels: ['最小复现'], facet: 'direction', family: '定位问题' })
+  const renamed = lib.call('engram_family', { action: 'rename', family: '定位问题', newName: '定位缺陷' })
   assert.equal(renamed.target, '定位缺陷', `${label}：夹具改名失败：${textOf(renamed)}`)
   return { lib, oldName: '定位问题', newName: '定位缺陷', rowId: seed.id }
 }
 
-check('5.1 exp_family create 旧名：不得重新登记成幽灵族（list 不得出现旧名）', () => {
+check('5.1 engram_family create 旧名：不得重新登记成幽灵族（list 不得出现旧名）', () => {
   const fixture = seedRenamedLib('oldname-create', 'engram-038-r7-b7-oldname-create-')
-  const attempt = fixture.lib.invoke('exp_family', { action: 'create', family: fixture.oldName })
-  const listAfter = fixture.lib.call('exp_family', { action: 'list' })
+  const attempt = fixture.lib.invoke('engram_family', { action: 'create', family: fixture.oldName })
+  const listAfter = fixture.lib.call('engram_family', { action: 'list' })
   const namesAfter = familyNamesOf(listAfter)
   assert.equal(
     namesAfter.includes(fixture.oldName),
     false,
-    `改名后旧族名「${fixture.oldName}」被 exp_family create 重新登记成幽灵族：list=${textOf(listAfter.families)}；回执=${attempt.ok ? textOf(attempt.value) : attempt.message}。预期：拒收，或明确「已并入 ${fixture.newName}」（created:false），旧名不得进族清单`,
+    `改名后旧族名「${fixture.oldName}」被 engram_family create 重新登记成幽灵族：list=${textOf(listAfter.families)}；回执=${attempt.ok ? textOf(attempt.value) : attempt.message}。预期：拒收，或明确「已并入 ${fixture.newName}」（created:false），旧名不得进族清单`,
   )
   if (attempt.ok === true) {
     assert.equal(attempt.value.created, false, `旧族名「${fixture.oldName}」create 不该报 created:true：${textOf(attempt.value)}`)
   }
 })
 
-check('5.2 exp_family assign 到旧名：不得把行搬回旧族（旧名应解析到新族）', () => {
+check('5.2 engram_family assign 到旧名：不得把行搬回旧族（旧名应解析到新族）', () => {
   const fixture = seedRenamedLib('oldname-assign', 'engram-038-r7-b7-oldname-assign-')
-  const attempt = fixture.lib.invoke('exp_family', { action: 'assign', family: fixture.oldName, ids: [fixture.rowId] })
+  const attempt = fixture.lib.invoke('engram_family', { action: 'assign', family: fixture.oldName, ids: [fixture.rowId] })
   const rows = rowsOf(fixture.lib)
   const ghosts = rows.filter((row) => row.family === fixture.oldName)
   assert.deepEqual(
@@ -781,7 +781,7 @@ check('5.2 exp_family assign 到旧名：不得把行搬回旧族（旧名应解
     [],
     `用旧族名「${fixture.oldName}」assign 后经验被搬进幽灵旧族：${textOf(ghosts.map((row) => ({ id: row.id, family: row.family, context: row.context })))}；回执=${attempt.ok ? textOf(attempt.value) : attempt.message}。预期：按新族「${fixture.newName}」处理，或明确拒绝`,
   )
-  const listNames = familyNamesOf(fixture.lib.call('exp_family', { action: 'list' }))
+  const listNames = familyNamesOf(fixture.lib.call('engram_family', { action: 'list' }))
   assert.equal(listNames.includes(fixture.oldName), false, `assign 后旧族名「${fixture.oldName}」出现在族清单：${textOf(listNames)}`)
 })
 
@@ -796,7 +796,7 @@ check('6.1 交错 record（旧名/新名交替，共 8 次）：没有一条落�
   const attempts = []
   for (let index = 0; index < 8; index += 1) {
     const useOldName = index % 2 === 0
-    attempts.push(MAIN.invoke('exp_record', {
+    attempts.push(MAIN.invoke('engram_record', {
       intent: `并发近似第${index + 1}次按${useOldName ? '旧名' : '新名'}记录`,
       action: `按最小复现核对第${index + 1}批动画页差异并留证`,
       outcome: 'success',
@@ -821,17 +821,17 @@ check('6.1 交错 record（旧名/新名交替，共 8 次）：没有一条落�
 check('6.2 交错 object create（旧名/新名交替，共 4 次）：步都解析到新族', () => {
   for (let index = 0; index < 4; index += 1) {
     const useOldName = index % 2 === 0
-    const attempt = MAIN.invoke('exp_object', {
+    const attempt = MAIN.invoke('engram_object', {
       action: 'create',
       object: `并发近似对象-${index + 1}`,
       chain: [{ family: useOldName ? LOCATE_AFTER_RENAME : LOCATE_AFTER_SECOND, direction: DIR_MINIMAL, note: `第${index + 1}次` }],
     })
     if (attempt.ok === false) {
-      assert.match(attempt.message, new RegExp(`${LOCATE_AFTER_SECOND}|没有这个族|改名|exp_family`, 'u'), `拒绝文案没指向新族：${attempt.message}`)
+      assert.match(attempt.message, new RegExp(`${LOCATE_AFTER_SECOND}|没有这个族|改名|engram_family`, 'u'), `拒绝文案没指向新族：${attempt.message}`)
       continue
     }
     CONCURRENT_OBJECTS.push(attempt.value.id)
-    const shown = MAIN.call('exp_object', { action: 'show', object: attempt.value.id })
+    const shown = MAIN.call('engram_object', { action: 'show', object: attempt.value.id })
     const steps = flattenSteps(shown.chains[0].steps)
     assert.deepEqual(steps.map((step) => step.family), [LOCATE_AFTER_SECOND], `交错建对象的步没解析到新族：${textOf(steps)}`)
     assert.equal(steps[0].direction, DIR_MINIMAL, `交错建对象的步缺 direction：${textOf(steps[0])}`)
@@ -840,7 +840,7 @@ check('6.2 交错 object create（旧名/新名交替，共 4 次）：步都解
 
 check('6.3 并发终态自洽：无幽灵族行、无幽灵族清单、注册表无旧名 entry、无跨族方向', () => {
   assert.equal(rowsOf(MAIN).some((row) => row.family === LOCATE_AFTER_RENAME), false, 'store 里有幽灵旧族行')
-  const familyList = MAIN.call('exp_family', { action: 'list' })
+  const familyList = MAIN.call('engram_family', { action: 'list' })
   const familyNames = familyNamesOf(familyList)
   for (const oldName of [FAM_LOCATE, FAM_SCAN, LOCATE_AFTER_RENAME]) {
     assert.equal(familyNames.includes(oldName), false, `族清单出现旧名「${oldName}」：${textOf(familyNames)}`)
@@ -863,7 +863,7 @@ check('6.4 分片/manifest 与行一致：每族桶计数 = 行数，桶名都�
     if (name === '') continue
     bucketCount.set(name, (bucketCount.get(name) || 0) + Number(bucket.count || 0))
   }
-  const families = new Set(familyNamesOf(MAIN.call('exp_family', { action: 'list' })))
+  const families = new Set(familyNamesOf(MAIN.call('engram_family', { action: 'list' })))
   for (const [family, count] of rowCount) {
     assert.equal(bucketCount.get(family), count, `族「${family}」的 manifest 桶计数 ${bucketCount.get(family)} ≠ 行数 ${count}`)
   }
@@ -886,26 +886,26 @@ check('6.4 分片/manifest 与行一致：每族桶计数 = 行数，桶名都�
 
 const NONSTRING_FAMILIES = [42, [FAM_WRITE], { name: FAM_WRITE }]
 
-check('7.1 未登记方向：exp_object 拒绝并指路 exp_type label，不建对象', () => {
-  const countBefore = MAIN.call('exp_object', { action: 'list' }).count
+check('7.1 未登记方向：engram_object 拒绝并指路 engram_type label，不建对象', () => {
+  const countBefore = MAIN.call('engram_object', { action: 'list' }).count
   for (const direction of ['现场断言', '临时方向']) {
-    const attempt = MAIN.invoke('exp_object', { action: 'create', object: `未登记方向对象-${direction}`, chain: [{ family: FAM_WRITE, direction }] })
+    const attempt = MAIN.invoke('engram_object', { action: 'create', object: `未登记方向对象-${direction}`, chain: [{ family: FAM_WRITE, direction }] })
     assert.equal(attempt.ok, false, `未登记方向「${direction}」不该通过：${textOf(attempt.value)}`)
     assert.match(attempt.message, /已登记的方向标签/u, `错误应说明方向须已登记：${attempt.message}`)
-    assert.match(attempt.message, /exp_type label/u, `错误应指路登记入口：${attempt.message}`)
+    assert.match(attempt.message, /engram_type label/u, `错误应指路登记入口：${attempt.message}`)
     assert.doesNotMatch(attempt.message, BARE_ERROR_RE, `不该是裸错误：${attempt.message}`)
   }
-  assert.equal(MAIN.call('exp_object', { action: 'list' }).count, countBefore, '被拒对象不该落库')
+  assert.equal(MAIN.call('engram_object', { action: 'list' }).count, countBefore, '被拒对象不该落库')
 })
 
 check('7.2 跨族方向：object 抛错、record 拒记、label 拒收，文案点出方向与两族', () => {
-  const objectAttempt = MAIN.invoke('exp_object', { action: 'create', object: '跨族方向对象', chain: [{ family: FAM_WRITE, direction: DIR_MINIMAL }] })
+  const objectAttempt = MAIN.invoke('engram_object', { action: 'create', object: '跨族方向对象', chain: [{ family: FAM_WRITE, direction: DIR_MINIMAL }] })
   assert.equal(objectAttempt.ok, false, `跨族方向不该通过：${textOf(objectAttempt.value)}`)
   assert.match(objectAttempt.message, new RegExp(DIR_MINIMAL, 'u'), `对象错误应点名方向：${objectAttempt.message}`)
   assert.match(objectAttempt.message, new RegExp(LOCATE_AFTER_SECOND, 'u'), `对象错误应点名归属族：${objectAttempt.message}`)
   assert.match(objectAttempt.message, new RegExp(FAM_WRITE, 'u'), `对象错误应点名目标族：${objectAttempt.message}`)
 
-  const recordAttempt = MAIN.invoke('exp_record', {
+  const recordAttempt = MAIN.invoke('engram_record', {
     intent: '跨族方向重记',
     action: '按最小复现核对第八处动画页差异',
     outcome: 'success',
@@ -921,7 +921,7 @@ check('7.2 跨族方向：object 抛错、record 拒记、label 拒收，文案�
   assert.ok(String(recordAttempt.value.suggestion || '').length > 0, '拒记回执应有 suggestion')
 
   const labelRow = rowsOf(MAIN).find((row) => row.family === FAM_WRITE)
-  const labelAttempt = MAIN.invoke('exp_type', { action: 'label', id: labelRow.id, labels: [DIR_MINIMAL] })
+  const labelAttempt = MAIN.invoke('engram_type', { action: 'label', id: labelRow.id, labels: [DIR_MINIMAL] })
   assert.equal(labelAttempt.ok, false, `跨族方向标签不该被写到行上：${textOf(labelAttempt.value)}`)
   assert.match(labelAttempt.message, new RegExp(DIR_MINIMAL, 'u'), `标签错误应点名方向：${labelAttempt.message}`)
   assert.match(labelAttempt.message, new RegExp(LOCATE_AFTER_SECOND, 'u'), `标签错误应点名归属族：${labelAttempt.message}`)
@@ -929,92 +929,92 @@ check('7.2 跨族方向：object 抛错、record 拒记、label 拒收，文案�
 })
 
 check('7.3 泛词族名：create 与 record 都拒，并给「具体动作」例子', () => {
-  const created = MAIN.invoke('exp_family', { action: 'create', family: '执行' })
+  const created = MAIN.invoke('engram_family', { action: 'create', family: '执行' })
   assert.equal(created.ok, false, `泛词族名「执行」不该建出来：${textOf(created.value)}`)
   assert.match(created.message, /太泛/u, `错误应说明族名太泛：${created.message}`)
   assert.match(created.message, /具体动作|动词\+名词/u, `错误应给「具体动作」口径：${created.message}`)
   assert.match(created.message, /git 推送|跑 npm 测试/u, `错误应给例子：${created.message}`)
 
-  const recorded = MAIN.invoke('exp_record', { intent: '泛词族重记', action: '按执行做法处理一批文件', outcome: 'success', family: '校验' })
+  const recorded = MAIN.invoke('engram_record', { intent: '泛词族重记', action: '按执行做法处理一批文件', outcome: 'success', family: '校验' })
   assert.equal(recorded.ok, true, `泛词族记录应走拒记回执：${recorded.ok ? textOf(recorded.value) : recorded.message}`)
   assert.equal(recorded.value.skipped, true, `泛词族不该落库：${textOf(recorded.value)}`)
   assert.match(String(recorded.value.reason || ''), /太泛/u, `拒记原因应说明族名太泛：${textOf(recorded.value)}`)
   assert.match(String(recorded.value.suggestion || ''), /具体动作|动词\+名词/u, `拒记建议应给「具体动作」：${textOf(recorded.value)}`)
 })
 
-check('7.4 裸命令：exp_record 拒记并指路 exp_object', () => {
-  const attempt = MAIN.invoke('exp_record', { intent: '看看仓库状态', action: 'git status', outcome: 'success' })
+check('7.4 裸命令：engram_record 拒记并指路 engram_object', () => {
+  const attempt = MAIN.invoke('engram_record', { intent: '看看仓库状态', action: 'git status', outcome: 'success' })
   assert.equal(attempt.ok, true, `裸命令应走拒记回执：${attempt.ok ? textOf(attempt.value) : attempt.message}`)
   assert.equal(attempt.value.skipped, true, `裸命令不该被记成经验：${textOf(attempt.value)}`)
   assert.match(String(attempt.value.reason || ''), /通用单步/u, `拒记原因应说明通用单步：${textOf(attempt.value)}`)
-  assert.match(String(attempt.value.suggestion || ''), /exp_object/u, `拒记建议应指路 exp_object：${textOf(attempt.value)}`)
+  assert.match(String(attempt.value.suggestion || ''), /engram_object/u, `拒记建议应指路 engram_object：${textOf(attempt.value)}`)
 })
 
-check('7.5 裸单文件：exp_record 拒记并指路 exp_object', () => {
-  const attempt = MAIN.invoke('exp_record', { intent: '改一个文件', action: '修改 kernel/store.js', outcome: 'success' })
+check('7.5 裸单文件：engram_record 拒记并指路 engram_object', () => {
+  const attempt = MAIN.invoke('engram_record', { intent: '改一个文件', action: '修改 kernel/store.js', outcome: 'success' })
   assert.equal(attempt.ok, true, `裸单文件应走拒记回执：${attempt.ok ? textOf(attempt.value) : attempt.message}`)
   assert.equal(attempt.value.skipped, true, `裸单文件不该被记成经验：${textOf(attempt.value)}`)
   assert.match(String(attempt.value.reason || ''), /单文件/u, `拒记原因应说明单文件无技法：${textOf(attempt.value)}`)
-  assert.match(String(attempt.value.suggestion || ''), /exp_object/u, `拒记建议应指路 exp_object：${textOf(attempt.value)}`)
+  assert.match(String(attempt.value.suggestion || ''), /engram_object/u, `拒记建议应指路 engram_object：${textOf(attempt.value)}`)
 })
 
 check('7.6 非字符串族名：create/record/object/recall 都可读拒绝，不改族不改行', () => {
   const rowsBefore = rowsOf(MAIN).length
-  const familiesBefore = familyNamesOf(MAIN.call('exp_family', { action: 'list' }))
+  const familiesBefore = familyNamesOf(MAIN.call('engram_family', { action: 'list' }))
   for (const bad of NONSTRING_FAMILIES) {
-    const created = MAIN.invoke('exp_family', { action: 'create', family: bad })
+    const created = MAIN.invoke('engram_family', { action: 'create', family: bad })
     assert.equal(created.ok, false, `非字符串族名 ${textOf(bad)} 不该建族：${textOf(created.value)}`)
     assert.match(created.message, /族名/u, `create 错误应含「族名」：${created.message}`)
     assert.match(created.message, /字符串/u, `create 错误应含「字符串」：${created.message}`)
     assert.doesNotMatch(created.message, BARE_ERROR_RE, `create 不该是裸错误：${created.message}`)
 
-    const recorded = MAIN.invoke('exp_record', { intent: `非字符串族名 ${textOf(bad)}`, action: '按契约断言核对第九处动画页差异', outcome: 'success', family: bad })
+    const recorded = MAIN.invoke('engram_record', { intent: `非字符串族名 ${textOf(bad)}`, action: '按契约断言核对第九处动画页差异', outcome: 'success', family: bad })
     assert.equal(recorded.ok, true, `非字符串族名应走拒记回执：${recorded.ok ? textOf(recorded.value) : recorded.message}`)
     assert.equal(recorded.value.skipped, true, `非字符串族名不该落库：${textOf(recorded.value)}`)
     assert.match(String(recorded.value.reason || ''), /族名/u, `record 拒记原因应含「族名」：${textOf(recorded.value)}`)
     assert.match(String(recorded.value.reason || ''), /字符串/u, `record 拒记原因应含「字符串」：${textOf(recorded.value)}`)
 
-    const objectAttempt = MAIN.invoke('exp_object', { action: 'create', object: '非字符串族名对象', chain: [{ family: bad }] })
+    const objectAttempt = MAIN.invoke('engram_object', { action: 'create', object: '非字符串族名对象', chain: [{ family: bad }] })
     assert.equal(objectAttempt.ok, false, `非字符串族名 ${textOf(bad)} 不该建对象：${textOf(objectAttempt.value)}`)
     assert.match(objectAttempt.message, /族名/u, `object 错误应含「族名」：${objectAttempt.message}`)
     assert.match(objectAttempt.message, /字符串/u, `object 错误应含「字符串」：${objectAttempt.message}`)
 
-    const recallAttempt = MAIN.invoke('exp_recall', { family: bad })
+    const recallAttempt = MAIN.invoke('engram_recall', { family: bad })
     assert.equal(recallAttempt.ok, false, `非字符串族名召回不该成功：${textOf(recallAttempt.value)}`)
     assert.match(recallAttempt.message, /族名/u, `recall 错误应含「族名」：${recallAttempt.message}`)
     assert.match(recallAttempt.message, /字符串/u, `recall 错误应含「字符串」：${recallAttempt.message}`)
   }
   assert.equal(rowsOf(MAIN).length, rowsBefore, '非字符串族名不该新增经验行')
-  assert.deepEqual(familyNamesOf(MAIN.call('exp_family', { action: 'list' })), familiesBefore, '非字符串族名不该改动族清单')
+  assert.deepEqual(familyNamesOf(MAIN.call('engram_family', { action: 'list' })), familiesBefore, '非字符串族名不该改动族清单')
 })
 
 check('7.7 不可见族名：BOM / 零宽空格在 create/record/object 都被拒，不登记新族', () => {
-  const familiesBefore = familyNamesOf(MAIN.call('exp_family', { action: 'list' }))
+  const familiesBefore = familyNamesOf(MAIN.call('engram_family', { action: 'list' }))
   const rowsBefore = rowsOf(MAIN).length
   for (const bad of ['写\ufeff断言', '写\u200b断言']) {
-    const created = MAIN.invoke('exp_family', { action: 'create', family: bad })
+    const created = MAIN.invoke('engram_family', { action: 'create', family: bad })
     assert.equal(created.ok, false, `不可见族名 ${textOf(bad)} 不该建族：${textOf(created.value)}`)
     assert.match(created.message, /不可见|零宽/u, `错误应说明不可见字符：${created.message}`)
 
-    const recorded = MAIN.invoke('exp_record', { intent: '不可见族名重记', action: '按契约断言核对第十处动画页差异', outcome: 'success', family: bad })
+    const recorded = MAIN.invoke('engram_record', { intent: '不可见族名重记', action: '按契约断言核对第十处动画页差异', outcome: 'success', family: bad })
     assert.equal(recorded.ok, true, `不可见族名记录应走拒记回执：${recorded.ok ? textOf(recorded.value) : recorded.message}`)
     assert.equal(recorded.value.skipped, true, `不可见族名不该落库：${textOf(recorded.value)}`)
     assert.match(String(recorded.value.reason || ''), /不可见|零宽/u, `拒记原因应说明不可见字符：${textOf(recorded.value)}`)
 
-    const objectAttempt = MAIN.invoke('exp_object', { action: 'create', object: '不可见族名对象', chain: [{ family: bad }] })
+    const objectAttempt = MAIN.invoke('engram_object', { action: 'create', object: '不可见族名对象', chain: [{ family: bad }] })
     assert.equal(objectAttempt.ok, false, `不可见族名不该建对象：${textOf(objectAttempt.value)}`)
     assert.match(objectAttempt.message, /不可见|零宽/u, `对象错误应说明不可见字符：${objectAttempt.message}`)
   }
-  assert.deepEqual(familyNamesOf(MAIN.call('exp_family', { action: 'list' })), familiesBefore, '不可见族名不该新增族')
+  assert.deepEqual(familyNamesOf(MAIN.call('engram_family', { action: 'list' })), familiesBefore, '不可见族名不该新增族')
   assert.equal(rowsOf(MAIN).length, rowsBefore, '不可见族名不该新增经验行')
 })
 
 check('7.8 坏词表改族：rename/merge 明确拒收，族与方向不漂移', () => {
   const lib = makeLib('bad-wordlist', 'engram-038-r7-b7-badword-')
-  lib.call('exp_family', { action: 'create', family: '写断言' })
-  const seed = lib.call('exp_record', { intent: '坏词表夹具铺底', action: '按契约断言核对动画页差异', outcome: 'success', family: '写断言' })
-  lib.call('exp_type', { action: 'label', id: seed.id, labels: ['契约断言'], facet: 'direction', family: '写断言' })
-  const familiesBefore = familyNamesOf(lib.call('exp_family', { action: 'list' }))
+  lib.call('engram_family', { action: 'create', family: '写断言' })
+  const seed = lib.call('engram_record', { intent: '坏词表夹具铺底', action: '按契约断言核对动画页差异', outcome: 'success', family: '写断言' })
+  lib.call('engram_type', { action: 'label', id: seed.id, labels: ['契约断言'], facet: 'direction', family: '写断言' })
+  const familiesBefore = familyNamesOf(lib.call('engram_family', { action: 'list' }))
   const rowsBefore = rowsOf(lib).map((row) => ({ id: row.id, family: row.family, context: row.context }))
   const directionsBefore = directionFamiliesOf(lib)
   assert.deepEqual([...directionsBefore], [[DIR_CONTRACT, '写断言']], `夹具方向归属不对：${textOf([...directionsBefore])}`)
@@ -1028,7 +1028,7 @@ check('7.8 坏词表改族：rename/merge 明确拒收，族与方向不漂移',
     const args = action === 'rename'
       ? { action, family: '写断言', newName: '写契约' }
       : { action, names: ['写断言'], newName: '写契约' }
-    const attempt = lib.invoke('exp_family', args)
+    const attempt = lib.invoke('engram_family', args)
     assert.equal(attempt.ok, false, `${action} 在坏词表上不该成功：${textOf(attempt.value)}`)
     assert.match(attempt.message, /词表不可读/u, `${action} 错误应说明词表不可读：${attempt.message}`)
     assert.match(attempt.message, /先修复词表/u, `${action} 错误应给出可操作指引：${attempt.message}`)
@@ -1036,8 +1036,8 @@ check('7.8 坏词表改族：rename/merge 明确拒收，族与方向不漂移',
     assert.doesNotMatch(attempt.message, BARE_ERROR_RE, `${action} 不该是裸错误：${attempt.message}`)
     assert.ok(attempt.message.length < RECEIPT_LIMIT, `${action} 错误 ${attempt.message.length} 字符，要求 <${RECEIPT_LIMIT}`)
   }
-  assert.deepEqual(familyNamesOf(lib.call('exp_family', { action: 'list' })), familiesBefore, '坏词表改族失败后族清单不该漂移')
-  assert.equal(familyNamesOf(lib.call('exp_family', { action: 'list' })).includes('写契约'), false, '被拒的目标族不该出现')
+  assert.deepEqual(familyNamesOf(lib.call('engram_family', { action: 'list' })), familiesBefore, '坏词表改族失败后族清单不该漂移')
+  assert.equal(familyNamesOf(lib.call('engram_family', { action: 'list' })).includes('写契约'), false, '被拒的目标族不该出现')
   assert.deepEqual(rowsOf(lib).map((row) => ({ id: row.id, family: row.family, context: row.context })), rowsBefore, '坏词表改族失败后经验行不该被改写')
   // 词表不可读期间方向读不到是预期降级（回执已告警）；恢复词表后归属必须原样回来，证明拒收没有写坏任何东西。
   fs.rmdirSync(wordlist)
@@ -1053,7 +1053,7 @@ check('7.8 坏词表改族：rename/merge 明确拒收，族与方向不漂移',
 function captureState() {
   return {
     rows: rowsOf(MAIN).map((row) => ({ id: row.id, family: row.family, context: row.context, hits: row.hits, lastSeenAt: row.lastSeenAt, outcome: row.outcome })),
-    families: JSON.parse(textOf(MAIN.call('exp_family', { action: 'list' }).families)),
+    families: JSON.parse(textOf(MAIN.call('engram_family', { action: 'list' }).families)),
     directions: JSON.parse(textOf([...directionFamiliesOf(MAIN)])),
     objects: JSON.parse(textOf(readObjects(MAIN.dir).map((obj) => ({
       id: obj.id,
@@ -1065,13 +1065,13 @@ function captureState() {
         branches: (step.branches || []).map((branch) => branch.steps.map((item) => ({ familyId: item.familyId, direction: item.direction }))),
       }))),
     })))),
-    show: JSON.parse(textOf(MAIN.call('exp_object', { action: 'show', object: objRenamedBefore }).chains)),
+    show: JSON.parse(textOf(MAIN.call('engram_object', { action: 'show', object: objRenamedBefore }).chains)),
   }
 }
 
 check('8.1 同 rename 两次：第二次 changed=0，行/族/方向/对象全部不漂移', () => {
   const before = captureState()
-  const again = MAIN.call('exp_family', { action: 'rename', family: LOCATE_AFTER_RENAME, newName: LOCATE_AFTER_SECOND })
+  const again = MAIN.call('engram_family', { action: 'rename', family: LOCATE_AFTER_RENAME, newName: LOCATE_AFTER_SECOND })
   assert.equal(again.action, 'rename')
   assert.equal(again.target, LOCATE_AFTER_SECOND, `重复改名目标漂移：${textOf(again)}`)
   assert.equal(again.changed, 0, `第二次同 rename 不应再改行：${textOf(again)}`)
@@ -1079,35 +1079,35 @@ check('8.1 同 rename 两次：第二次 changed=0，行/族/方向/对象全部
 })
 
 check('8.2 同 merge 两次：第一次 changed>0，第二次 changed=0，方向随合并迁移', () => {
-  const first = MAIN.call('exp_family', { action: 'merge', names: [FAM_READ], newName: FAM_WRITE })
+  const first = MAIN.call('engram_family', { action: 'merge', names: [FAM_READ], newName: FAM_WRITE })
   assert.equal(first.target, FAM_WRITE, `合并目标不符：${textOf(first)}`)
   assert.equal(first.changed, 1, `读取文件应有 1 行被合并：${textOf(first)}`)
   const map = directionFamiliesOf(MAIN)
   assert.equal(map.get(DIR_READLINE), FAM_WRITE, `合并后方向归属没迁移：${textOf([...map])}`)
-  const names = familyNamesOf(MAIN.call('exp_family', { action: 'list' }))
+  const names = familyNamesOf(MAIN.call('engram_family', { action: 'list' }))
   assert.equal(names.includes(FAM_READ), false, `合并后仍出现来源族：${textOf(names)}`)
 
   const before = captureState()
-  const again = MAIN.call('exp_family', { action: 'merge', names: [FAM_READ], newName: FAM_WRITE })
+  const again = MAIN.call('engram_family', { action: 'merge', names: [FAM_READ], newName: FAM_WRITE })
   assert.equal(again.changed, 0, `第二次同 merge 不应再改行：${textOf(again)}`)
   assert.deepEqual(captureState(), before, '第二次同 merge 后状态漂移（行/族/方向/对象）')
 })
 
 check('8.3 同 create 两次：第二次 created:false，规范名变体也不重复，清单不漂移', () => {
-  const first = MAIN.call('exp_family', { action: 'create', family: '压测接口' })
+  const first = MAIN.call('engram_family', { action: 'create', family: '压测接口' })
   assert.equal(first.created, true, `首次 create 空族应 created:true：${textOf(first)}`)
-  const snapshot = familyNamesOf(MAIN.call('exp_family', { action: 'list' }))
+  const snapshot = familyNamesOf(MAIN.call('engram_family', { action: 'list' }))
   assert.equal(snapshot.filter((name) => name === '压测接口').length, 1, `首次 create 后应只有 1 条：${textOf(snapshot)}`)
 
-  const second = MAIN.call('exp_family', { action: 'create', family: '压测接口' })
+  const second = MAIN.call('engram_family', { action: 'create', family: '压测接口' })
   assert.equal(second.created, false, `第二次同 create 应 created:false：${textOf(second)}`)
-  const spaced = MAIN.call('exp_family', { action: 'create', family: '压 测 接口' })
+  const spaced = MAIN.call('engram_family', { action: 'create', family: '压 测 接口' })
   assert.equal(spaced.family, '压测接口', `中文空格应归一：${textOf(spaced)}`)
   assert.equal(spaced.created, false, `归一后同名 create 应 created:false：${textOf(spaced)}`)
-  const existing = MAIN.call('exp_family', { action: 'create', family: FAM_WRITE })
+  const existing = MAIN.call('engram_family', { action: 'create', family: FAM_WRITE })
   assert.equal(existing.created, false, `已有行的族重复 create 应 created:false：${textOf(existing)}`)
 
-  const after = familyNamesOf(MAIN.call('exp_family', { action: 'list' }))
+  const after = familyNamesOf(MAIN.call('engram_family', { action: 'list' }))
   assert.deepEqual(after, snapshot, `重复 create 让族清单漂移：${textOf(after)} vs ${textOf(snapshot)}`)
 })
 
@@ -1145,7 +1145,7 @@ check('9.3 所有回执文本都不出现 undefined', () => {
 })
 
 check('9.4 tagCatalog/tagRegistryView 的 direction 条目都带 family，且 family 是现存族', () => {
-  const families = new Set(familyNamesOf(MAIN.call('exp_family', { action: 'list' })))
+  const families = new Set(familyNamesOf(MAIN.call('engram_family', { action: 'list' })))
   const catalog = tagCatalog(readStore(MAIN.dir), { dataDir: MAIN.dir, limit: 200 })
   const dirEntries = catalog.filter((item) => item.facet === 'direction')
   assert.ok(dirEntries.length > 0, 'tagCatalog 应有 direction 条目')

@@ -8,13 +8,13 @@
  *    会话文件用宿主同款 session.v4.jsonl.zstd（Node 没有 zstd 时退回 .jsonl）；
  *  - 一个 recorder 贯穿全部会话，23 个回合混合 5 类真实场景：
  *    开发交付（5）/ 文档交付（5）/ 插件安装发布（5）/ 只读排查（3）/ 宿主注入开头（5）；
- *  - 写入只经 createTools 的 exp_record；观察只经 readStore / visibleExperiences / exp_recall
+ *  - 写入只经 createTools 的 engram_record；观察只经 readStore / visibleExperiences / engram_recall
  *    与 manifest.json + buckets/*.jsonl 的公开文件格式（不 import 内部纯函数打标签）。
  *
  * 断言口径（派单 §4）：
  *  a) 新增可见行里未分类 = 0、无标签 = 0；
  *  b) 每条新增行至少一个对象面标签 + 一个动作面标签（facetOf 判定）；
- *  c) 抽查 2 条新增行，用它的标签词做 exp_recall 的 intent，能看到自己；
+ *  c) 抽查 2 条新增行，用它的标签词做 engram_recall 的 intent，能看到自己；
  *  d) manifest 声明条数 = 分片解析条数 = readStore 条数，写入前后都无丢条；
  *  e) 每回合平均写入耗时只报数，不设阈值。
  *
@@ -250,7 +250,7 @@ function scenarioSpecs() {
         { user: '把自动记录的标签推导补上，跑测试后提交推送', calls: DEV_TOOLS(path.join(DEV_CWD, 'kernel', 'auto-record.js')) },
         { user: '把类型兜底的快慢两条路径对齐，跑测试后提交推送', calls: DEV_TOOLS(path.join(DEV_CWD, 'kernel', 'tools.js')) },
         {
-          user: '修一下 exp_record 回执里的 tags 字段，回归后提交',
+          user: '修一下 engram_record 回执里的 tags 字段，回归后提交',
           calls: [
             TOOL.edit(path.join(DEV_CWD, 'kernel', 'tools.js')),
             TOOL.pwsh('node --test kernel/tests/auto-record.test.mjs'),
@@ -456,7 +456,7 @@ async function setupAndDrive() {
   let currentKey = ''
   const config = { dataDir, sessionsRoot }
   const tools = createTools(config, (definition) => {
-    if (definition.name !== 'exp_record') return definition
+    if (definition.name !== 'engram_record') return definition
     const original = definition.execute
     return {
       ...definition,
@@ -474,10 +474,10 @@ async function setupAndDrive() {
       },
     }
   })
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
-  assert.ok(record, 'exp_record 未注册')
-  assert.ok(recall, 'exp_recall 未注册')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
+  assert.ok(record, 'engram_record 未注册')
+  assert.ok(recall, 'engram_recall 未注册')
   const recorder = createAutoRecorder({ config, record, audit: (_config, line) => auditLines.push(String(line)) })
   const host = createSessionHost(sessionsRoot)
 
@@ -733,7 +733,7 @@ test('2) 真实会话形状：23 回合 / 5 类场景都被真实钩子消费，
   assert.equal(ctx.turnReports.length, 23, '应模拟 23 个回合（5+5+5+3+5）')
   assert.equal(writeTurns.length, 20, '交付类回合应为 20 个')
   assert.equal(ctx.recordCalls.length, writeTurns.length,
-    `每个交付回合应发起一次 exp_record，实际 ${ctx.recordCalls.length} 次 / 交付回合 ${writeTurns.length} 个`)
+    `每个交付回合应发起一次 engram_record，实际 ${ctx.recordCalls.length} 次 / 交付回合 ${writeTurns.length} 个`)
   assert.equal(ctx.newRecords.length, writeTurns.length,
     `5 类场景 20 个交付回合应各新增一条记录，实际新增 ${ctx.newRecords.length} 条`)
   assert.equal(addedCalls.length, ctx.newRecords.length,
@@ -747,7 +747,7 @@ test('2) 真实会话形状：23 回合 / 5 类场景都被真实钩子消费，
   for (const call of ctx.recordCalls) {
     const turn = turnByKey.get(call.key)
     assert.ok(turn, `回执找不到对应回合：${call.key}`)
-    assert.equal(call.args.origin, 'auto', '钩子传给 exp_record 的 origin 必须是 auto')
+    assert.equal(call.args.origin, 'auto', '钩子传给 engram_record 的 origin 必须是 auto')
     assert.equal(call.args.intent, turn.user, `回合 ${call.key} 的 intent 不是真实用户消息`)
     assert.ok(Array.isArray(call.args.context) && call.args.context.length > 0,
       `回合 ${call.key} 的自动记录没有自带标签`)
@@ -808,7 +808,7 @@ test('5) 每条新增行至少一个动作面标签（文档交付回合必须�
 // 所以「用标签词召回自己」这一条现在必然失败；新写入的 pending 行还会被成熟条挤出簇内 top-8。
 // 这两件事分别属于「标签参与检索排序」（计划书 §2 目标，tagShadow 正在攒数据）与「新行可见性」两个独立课题，
 // 不在 0.24.0 的范围内，先挂 skip 留证据，不做绿。
-test('6) 抽查 2 条新增行：用它的标签词做 intent，exp_recall 能召回自己（已知局限，待单开任务）', { skip: '标签未参与检索排序 + 新 pending 行 top-8 被挤出：见计划书 §27.4 已知缺口' }, () => {
+test('6) 抽查 2 条新增行：用它的标签词做 intent，engram_recall 能召回自己（已知局限，待单开任务）', { skip: '标签未参与检索排序 + 新 pending 行 top-8 被挤出：见计划书 §27.4 已知缺口' }, () => {
   assert.ok(devSample, '没有找到开发交付的新增行，无法抽查')
   assert.ok(docSample, '没有找到文档交付的新增行，无法抽查')
   const tagHits = recallResults.filter((item) => item.tagHit)
@@ -823,7 +823,7 @@ test('7) 只读排查回合不落库（read/grep/glob 不是交付动作）', ()
   assert.equal(readOnlyRows.length, 0,
     `只读回合落了 ${readOnlyRows.length} 条：${readOnlyRows.map((row) => row.intent).join(' | ')}`)
   assert.equal(readOnlyCalls.length, 0,
-    `只读回合发起了 ${readOnlyCalls.length} 次 exp_record`)
+    `只读回合发起了 ${readOnlyCalls.length} 次 engram_record`)
   const readTurns = ctx.turnReports.filter((turn) => turn.scenario === 'read')
   assert.equal(readTurns.length, 3, '只读场景应跑 3 个回合')
 })

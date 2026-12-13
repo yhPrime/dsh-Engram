@@ -42,7 +42,7 @@
  *   - 真实库只读，所有写入都发生在 os.tmpdir() 复本；
  *   - 只用公开入口（readStore / readManifest / readManifestFile / readUsage / visibleExperiences /
  *     familyOf / familyRelPath / familyDirOf / bucketTextOf / contentHash / shardsMismatch /
- *     createTools / 迁移 CLI / exp_record / exp_recall）。
+ *     createTools / 迁移 CLI / engram_record / engram_recall）。
  *
  * Run: node --test kernel/tests/iter-0270-r12-realuse.test.mjs
  */
@@ -742,8 +742,8 @@ test(`② ${REAL_VISIBLE} 条真实意图召回：两个独立窗口顺序全等
 
   const windowA = makeToolsFor(dir)
   const windowB = makeToolsFor(dir)
-  const recallA = toolOf(windowA, 'exp_recall')
-  const recallB = toolOf(windowB, 'exp_recall')
+  const recallA = toolOf(windowA, 'engram_recall')
+  const recallB = toolOf(windowB, 'engram_recall')
   const manifestBefore = fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')
   const dataBefore = snapshotFamilyData(dir, readManifest(dir))
   const metaBefore = snapshotTypeMeta(dir, readManifest(dir))
@@ -786,7 +786,7 @@ test(`② ${REAL_VISIBLE} 条真实意图召回：两个独立窗口顺序全等
       first = recallA.execute({ intent, limit }, EXEC)
       second = recallB.execute({ intent, limit }, EXEC)
     } catch (error) {
-      assert.fail(`exp_recall 崩溃（第 ${i + 1} 条「${intent.slice(0, 50)}」）：${error && error.stack}`)
+      assert.fail(`engram_recall 崩溃（第 ${i + 1} 条「${intent.slice(0, 50)}」）：${error && error.stack}`)
     }
     const firstIds = assertCandidates(first, intent, limit, `第 ${i + 1} 条 窗口 A`)
     const secondIds = assertCandidates(second, intent, limit, `第 ${i + 1} 条 窗口 B`)
@@ -828,7 +828,7 @@ test(`② ${REAL_VISIBLE} 条真实意图召回：两个独立窗口顺序全等
   const usageAfter = readUsage(dir, 50000)
   // 每条意图 3 次调用：默认窗口 A、默认窗口 B、all:true 窗口 A。
   assert.equal(usageAfter.length - usageBefore, REAL_VISIBLE * 3, `${REAL_VISIBLE} 条意图各 3 次调用应追加 ${REAL_VISIBLE * 3} 行 usage，实际 ${usageAfter.length - usageBefore}`)
-  for (const row of usageAfter.slice(usageBefore)) assert.equal(row.tool, 'exp_recall', `usage 行不是 exp_recall：${JSON.stringify(row).slice(0, 160)}`)
+  for (const row of usageAfter.slice(usageBefore)) assert.equal(row.tool, 'engram_recall', `usage 行不是 engram_recall：${JSON.stringify(row).slice(0, 160)}`)
   assert.equal(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'), manifestBefore, '召回改写了 manifest.json')
   assert.deepEqual(snapshotFamilyData(dir, readManifest(dir)), dataBefore, '召回改写了族数据文件')
   assert.deepEqual(snapshotTypeMeta(dir, readManifest(dir)), metaBefore, '召回改写了 _type/_index')
@@ -847,7 +847,7 @@ test(`③ 连记 ${RECORD_COUNT} 条（显式/推导/长族/非法字符/pending
   const before = readStore(dir)
   const beforeManifest = readManifest(dir)
   assert.equal(before.experiences.length, MIGRATED_TOTAL, `③ 前置条数不对：${before.experiences.length}`)
-  const record = toolOf(makeToolsFor(dir), 'exp_record')
+  const record = toolOf(makeToolsFor(dir), 'engram_record')
   const usageBefore = readUsage(dir, 50000).length
   let dataBaseline = snapshotFamilyData(dir, readManifest(dir))
   let metaBaseline = snapshotTypeMeta(dir, readManifest(dir))
@@ -880,9 +880,9 @@ test(`③ 连记 ${RECORD_COUNT} 条（显式/推导/长族/非法字符/pending
       out = record.execute(args, EXEC)
       calls += 1
     } catch (error) {
-      assert.fail(`exp_record 崩溃（第 ${i + 1} 条「${args.intent.slice(0, 40)}」）：${error && error.stack}`)
+      assert.fail(`engram_record 崩溃（第 ${i + 1} 条「${args.intent.slice(0, 40)}」）：${error && error.stack}`)
     }
-    assert.ok(out !== null && typeof out === 'object', `exp_record 没返回回执（第 ${i + 1} 条）`)
+    assert.ok(out !== null && typeof out === 'object', `engram_record 没返回回执（第 ${i + 1} 条）`)
     assert.equal(out.action, 'added', `全新意图应新增（第 ${i + 1} 条）：${out.action}`)
     assert.equal(String(out.typeName), typeName, `记录落到别的分类（第 ${i + 1} 条）：${out.typeName}`)
     assert.ok(typeof out.id === 'string' && out.id !== '', `回执缺 id（第 ${i + 1} 条）`)

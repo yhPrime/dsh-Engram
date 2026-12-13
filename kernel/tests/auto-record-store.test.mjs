@@ -1,4 +1,4 @@
-/** 自动记录端到端（0.24.1）：钩子 → exp_record 真落库（outcome 缺省落 unknown）。 */
+/** 自动记录端到端（0.24.1）：钩子 → engram_record 真落库（outcome 缺省落 unknown）。 */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -30,8 +30,8 @@ test('钩子落库：0.51 B-07 起按工具成败落 outcome（单次成功 → 
     ])
     const config = { dataDir, sessionsRoot }
     const tools = createTools(config, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
-    assert.ok(record, 'exp_record 未注册')
+    const record = tools.find((tool) => tool.name === 'engram_record')
+    assert.ok(record, 'engram_record 未注册')
     const recorder = createAutoRecorder({ config, record, audit: () => {} })
     recorder.onToolResult(
       { agent: { id: 'sess-e2e' }, name: 'edit', arguments: { path: 'C:\\ws\\client.js' } },
@@ -47,7 +47,7 @@ test('钩子落库：0.51 B-07 起按工具成败落 outcome（单次成功 → 
     assert.equal(row.outcomeSource, 'auto')
     assert.match(row.action, /改 client\.js/)
     assert.match(row.note, /\[auto\]/)
-    // 0.21.1 P0：来源必须真落库（buildAutoRecord → exp_record → store 的 origin 透传链）。
+    // 0.21.1 P0：来源必须真落库（buildAutoRecord → engram_record → store 的 origin 透传链）。
     assert.equal(row.origin, 'auto')
 
   } finally {
@@ -67,7 +67,7 @@ test('钩子落库：同一回合重复触发 turn-stopping 只落一条', async
     ])
     const config = { dataDir, sessionsRoot }
     const tools = createTools(config, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const recorder = createAutoRecorder({ config, record, audit: () => {} })
     recorder.onToolResult({ agent: { id: 'sess-once' }, name: 'edit', arguments: { path: 'a.js' } }, { isError: false })
     await recorder.onTurnStopping({ agent: { id: 'sess-once' }, turn: 2 })
@@ -93,7 +93,7 @@ test('自动记录自带分类与标签：标签落库，对象面兜底选档�
     ensureDefaultTypes(dataDir)
     const config = { dataDir, sessionsRoot }
     const tools = createTools(config, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const recorder = createAutoRecorder({ config, record, audit: () => {} })
     recorder.onToolResult(
       { agent: { id: 'sess-tags' }, name: 'pwsh', arguments: { command: 'npm test; git commit -m x' } },

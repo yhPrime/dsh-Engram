@@ -1,7 +1,7 @@
 /**
  * 行为模拟测试（不拟真，只模拟智能体的四段回路）：
  *
- *   记忆（exp_record）→ 回想（exp_recall）→ 使用（照召回做，或不用）→ 更新（exp_record 同做法 / exp_feedback）
+ *   记忆（engram_record）→ 回想（engram_recall）→ 使用（照召回做，或不用）→ 更新（engram_record 同做法 / engram_feedback）
  *
  * 数据是假的，数值是可控的：G=0.99 就该排第一，G=-0.99 就该沉底。
  * 这里断言的是「回路行为」，不是「数据像不像真的」。
@@ -45,15 +45,15 @@ class SimAgent {
   }
 
   record(input) {
-    return this.call('exp_record', input)
+    return this.call('engram_record', input)
   }
 
   recall(intent, extra = {}) {
-    return this.call('exp_recall', { intent, ...extra })
+    return this.call('engram_recall', { intent, ...extra })
   }
 
   feedback(id, result) {
-    return this.call('exp_feedback', { id, result })
+    return this.call('engram_feedback', { id, result })
   }
 
   /** 使用：照召回结果采用 top1 的做法（模拟「照着经验做」）。 */
@@ -181,7 +181,7 @@ check('调用日志与行为一一对应：四段回路都留痕', () => {
   agent.recall('查论文结论')
   agent.feedback(made.id, 'helped')
   const usage = readUsage(agent.dataDir)
-  assert.deepEqual(usage.map((row) => row.tool), ['exp_record', 'exp_recall', 'exp_feedback'])
+  assert.deepEqual(usage.map((row) => row.tool), ['engram_record', 'engram_recall', 'engram_feedback'])
   assert.equal(usage[1].hit, true)
   assert.equal(usage[2].result, 'helped')
 })
@@ -267,7 +267,7 @@ check('类型计数只算可见条（取代后 3 条应显示 1）', () => {
   agent.record({ intent: '发布插件到 GitHub', action: '做法甲', outcome: 'success', type: '代码' })
   agent.record({ intent: '发布插件到 GitHub', action: '做法乙', outcome: 'success', type: '代码' })
   agent.record({ intent: '发布插件到 GitHub', action: '做法丙', outcome: 'success', type: '代码' })
-  const listed = agent.call('exp_type', { action: 'list' })
+  const listed = agent.call('engram_type', { action: 'list' })
   const type = (listed.types || []).find((item) => item.name === '代码')
   assert.ok(type, '应列出该类型')
   assert.equal(type.count, 1, 'count 应为可见条数')

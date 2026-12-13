@@ -13,7 +13,7 @@
  *  9) createAutoRecorder：findSessionFile 找不到会话（不记、缓冲清空）；
  * 10) 同一会话 250 个工具（>200 截断，保留最后 200）；
  * 11) 多会话交错 onToolResult/onTurnStopping（不串、同 key 幂等）；
- * 12) <dataDir>/tag-registry.json 损坏（坏 JSON / 数组 / 空文件）时 autoTagsOf 与 exp_record 都不崩；
+ * 12) <dataDir>/tag-registry.json 损坏（坏 JSON / 数组 / 空文件）时 autoTagsOf 与 engram_record 都不崩；
  * 13) tools.js 类型兜底：manifest.types 含 null / 非字符串名 / 字符串元素时不崩、不误判；
  * 14) 标签全被拒（只有实例名）时不硬套对象面；
  * 15) routing='shadow' 时自动记录的分类行为（与默认一致，off 例外）；
@@ -95,8 +95,8 @@ function userEvent(text) {
 
 function recordOf(dataDir, config = {}) {
   const tools = createTools({ dataDir, ...config }, (definition) => definition)
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  assert.ok(record, 'exp_record 未注册')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  assert.ok(record, 'engram_record 未注册')
   return record
 }
 
@@ -193,11 +193,11 @@ test('1) buildAutoRecord 坏 tools 输入：不抛错；该记的照记、不该
     }
   }
 
-  // 手动已 exp_record 的回合不重复记。
+  // 手动已 engram_record 的回合不重复记。
   assert.equal(buildAutoRecord({
     ...base,
-    tools: [{ name: 'write', args: { path: 'C:\\ws\\a.js' } }, { name: 'exp_record' }],
-  }), null, '本回合手动 exp_record 过，不该再自动记')
+    tools: [{ name: 'write', args: { path: 'C:\\ws\\a.js' } }, { name: 'engram_record' }],
+  }), null, '本回合手动 engram_record 过，不该再自动记')
 
   // 寒暄不构成任务意图（即使有交付动作）。
   assert.equal(buildAutoRecord({
@@ -697,7 +697,7 @@ test('11) 多会话交错 onToolResult / onTurnStopping：缓冲不串、同一�
 
 /* ---------------------------------------------------------------- 12) 词表覆盖文件损坏 */
 
-test('12) <dataDir>/tag-registry.json 损坏（坏 JSON / 数组 / 空文件）：autoTagsOf 与 exp_record 都不崩', () => {
+test('12) <dataDir>/tag-registry.json 损坏（坏 JSON / 数组 / 空文件）：autoTagsOf 与 engram_record 都不崩', () => {
   const cases = [
     { label: '坏 JSON', content: '{ this is not json' },
     { label: '顶层是数组', content: JSON.stringify([{ name: 'PPT', facet: 'object' }]) },
@@ -727,7 +727,7 @@ test('12) <dataDir>/tag-registry.json 损坏（坏 JSON / 数组 / 空文件）�
           context: ['PPT', '编写'],
           origin: 'auto',
         })
-      }, `${item.label}：exp_record 崩了`)
+      }, `${item.label}：engram_record 崩了`)
       assert.ok(receipt && typeof receipt.id === 'string', `${item.label}：记录没落库`)
       const row = readStore(dataDir).experiences.find((entry) => entry.id === receipt.id)
       assert.ok(row, `${item.label}：写入后读不回来`)
@@ -782,7 +782,7 @@ test('13) tools.js 类型兜底：manifest.types 含 null / 字符串元素 / �
         context: ['Word', '编写'],
         origin: 'auto',
       })
-    }, `${variant.label}：exp_record 崩了`)
+    }, `${variant.label}：engram_record 崩了`)
     assert.ok(receipt && typeof receipt.id === 'string', `${variant.label}：没有落库`)
     assert.equal(receipt.typeName, '办公', `${variant.label}：对象标签「Word」应按兜底落到「办公」，实际「${receipt.typeName}」`)
 

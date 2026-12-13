@@ -40,7 +40,7 @@ export const TAG_FACETS = ['action', 'direction', 'topic', 'quality']
 
 /**
  * 0.40：对外可见/可登记的面 = 三面。action 面只保留在词表内部（供 facetOf 识别，
- * 让 exp_record 剥 action 标签的兜底照常工作），不再展示、不再登记新词。
+ * 让 engram_record 剥 action 标签的兜底照常工作），不再展示、不再登记新词。
  */
 export const TAG_VISIBLE_FACETS = ['direction', 'topic', 'quality']
 /** 参与意图抽取/召回打分的面（direction 是族内场景，不参与意图抽取）。 */
@@ -82,7 +82,7 @@ const SEED = [
   { name: '验收', facet: 'action', core: true, description: '按判据验收交付物、写验收结论。', aliases: [] },
   { name: '恢复', facet: 'action', core: true, description: '回滚、还原、从坏状态救回来。', aliases: [] },
   { name: '分类', facet: 'action', core: true, description: '归类、打标签、整理类型。', aliases: [] },
-  { name: '沉淀', facet: 'action', core: true, description: '把做法固化成技能/文档。', aliases: ['exp_consolidate'] },
+  { name: '沉淀', facet: 'action', core: true, description: '把做法固化成技能/文档。', aliases: ['engram_consolidate'] },
   { name: '注册', facet: 'action', core: true, description: '把产物登记到某个系统（技能注册、插件注册）。', aliases: [] },
   { name: '技能沉淀', facet: 'action', core: false, description: '把多条经验固化成一条技能。', aliases: [] },
   // 0.24.0：自动记录没有命令可抽时（只写了 .pptx/.docx、没有 git/测试），需要至少一个动作面词。
@@ -663,7 +663,7 @@ export function validateDirectionForFamily(value, family) {
   const fam = String(family || '').trim()
   if (raw === '') return { ok: false, name: '', reason: '方向不能为空' }
   const target = aliasTarget(raw)
-  if (target === null) return { ok: false, name: raw, reason: '方向必须是已登记的方向标签（先用 exp_type label 登记，facet=direction + family）' }
+  if (target === null) return { ok: false, name: raw, reason: '方向必须是已登记的方向标签（先用 engram_type label 登记，facet=direction + family）' }
   const entry = BY_NAME.get(target)
   if (entry === undefined || entry === null || entry.facet !== 'direction') {
     return { ok: false, name: target, reason: `「${target}」不是方向标签` }

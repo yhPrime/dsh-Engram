@@ -3,7 +3,7 @@
  *
  * 与 tag-rank-0250.test.mjs（功能单测，合成 2 条经验）互补：这里不造经验，全部用
  * C:/Users/yh/WorkDeepSeek/.exp 的真实库（manifest + buckets + tag-registry + usage）与
- * 真实经验 intent，按真实宿主会话调用 exp_recall。
+ * 真实经验 intent，按真实宿主会话调用 engram_recall。
  *
  * 覆盖本角度要看的四件事：
  *   ① 10 条真实意图：tagRank=shadow 与 off 的候选 id 序列逐条完全一致（shadow 不改召回）；
@@ -124,8 +124,8 @@ function makeToolsFor(dataDir, tagRank) {
 }
 
 function recallOf(tools) {
-  const recall = tools.find((tool) => tool.name === 'exp_recall')
-  assert.ok(recall, '工具面里没有 exp_recall')
+  const recall = tools.find((tool) => tool.name === 'engram_recall')
+  assert.ok(recall, '工具面里没有 engram_recall')
   return recall
 }
 
@@ -391,7 +391,7 @@ test('② shadow 落盘 tagRankApplied：10 条真实意图的 queryTags 有词�
   const samples = []
   for (const run of results.shadow) {
     assert.equal(run.appended.length, 1, `一次召回应只追加 1 行 usage：${run.intent}`)
-    assert.equal(run.appended[0].tool, 'exp_recall')
+    assert.equal(run.appended[0].tool, 'engram_recall')
     if (run.skill !== null) {
       // 技能命中早退分支在 ⑥ 单独校验（R1 修复后也应落 tagRankApplied）；这里只统计非技能路径。
       console.log(`[realuse] ② 跳过技能命中路径：skill=${run.skill} ｜ ${run.intent.slice(0, 30)}`)
@@ -412,7 +412,7 @@ test('② shadow 落盘 tagRankApplied：10 条真实意图的 queryTags 有词�
   // off 完全不抽：新追加的 usage 行不能带 shadow.tagRankApplied。
   for (const run of results.off) {
     assert.equal(run.appended.length, 1)
-    assert.equal(run.appended[0].tool, 'exp_recall')
+    assert.equal(run.appended[0].tool, 'engram_recall')
     assert.equal(run.appended[0].shadow, undefined, `tagRank=off 仍写了 shadow：${JSON.stringify(run.appended[0].shadow)}`)
   }
 })
@@ -442,7 +442,7 @@ test('③ shadowReport：真实 usage 不抛错，样本/中位数/覆盖率与�
     const newOverlaps = []
     let newTagRank = 0
     for (const row of batch.appended) {
-      assert.equal(row.tool, 'exp_recall')
+      assert.equal(row.tool, 'engram_recall')
       const shadow = row.shadow
       if (shadow && typeof shadow === 'object') {
         // R1 缺陷修复后同步（0.25.0）：只认真正的 number。
@@ -497,7 +497,7 @@ test('⑤ 真实库 sha256 前后一致（全程只读复本）', () => {
   console.log(`[realuse] ⑤ 真实库 ${Object.keys(hashAfter).length} 个文件 sha256 前后一致`)
 })
 
-test('⑥ 回归（R1 修复后）：技能命中路径的 exp_recall 也落 shadow.tagRankApplied', () => {
+test('⑥ 回归（R1 修复后）：技能命中路径的 engram_recall 也落 shadow.tagRankApplied', () => {
   const skillIntent = '用 ppt-master 技能快速生成 PPT（Quick Generate 路由）'
   const exists = visibleExperiences(readStore(REAL_DIR)).some((row) => String(row.intent || '').trim() === skillIntent)
   if (!exists) {
@@ -508,7 +508,7 @@ test('⑥ 回归（R1 修复后）：技能命中路径的 exp_recall 也落 sha
   assert.equal(run.skill, 'ppt-master', `应该命中 ppt-master 技能，实际 skill=${run.skill}`)
   assert.equal(run.appended.length, 1)
   const row = run.appended[0]
-  assert.equal(row.tool, 'exp_recall')
+  assert.equal(row.tool, 'engram_recall')
   assert.ok(
     row.shadow && row.shadow.tagRankApplied,
     `技能命中路径没有写 usage.shadow.tagRankApplied：intent=${skillIntent} skill=${run.skill} row.shadow=${JSON.stringify(row.shadow)}（kernel/tools.js 技能早退分支的 logUsage 应与普通路径同形带上 tagRankShadow）`,

@@ -1,7 +1,7 @@
 /**
  * 编码特异性测试（0.25.0）
- *  - exp_record 可选 context（≤5 个标签、≤24 字符、去重小写）；
- *  - exp_recall 带 context 时，情境匹配的候选优先；
+ *  - engram_record 可选 context（≤5 个标签、≤24 字符、去重小写）；
+ *  - engram_recall 带 context 时，情境匹配的候选优先；
  *  - 证据带 context / contextMatch；不带查询 context 时不影响排序；
  *  - Agent 工作流：同一意图、不同情境应该想起不同做法。
  * Run: node tests/context.test.mjs
@@ -35,8 +35,8 @@ const newAgent = () => {
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return {
     dir,
-    record: (input) => call('exp_record', input),
-    recall: (intent, extra = {}) => call('exp_recall', { intent, ...extra }),
+    record: (input) => call('engram_record', input),
+    recall: (intent, extra = {}) => call('engram_recall', { intent, ...extra }),
     all: () => readStore(dir).experiences,
   }
 }

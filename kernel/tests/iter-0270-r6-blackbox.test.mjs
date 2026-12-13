@@ -7,8 +7,8 @@
  *  A) 同一分类内族名迁移：记录时按动作标签推导 → 显式 family 改写 → 显式改回推导值；
  *     以及「更新时省略 family」的边界（R4 口径：更新不覆盖显式族）。
  *  B) 跨分类 assign：源分类同名族仍有兄弟行、目标分类已有同名族时，族文件归属与清理。
- *  C) exp_review retire / revive：退休与复活必须写回原族文件（路径/计数不变、兄弟族不动）。
- *  D) exp_type merge：源分类与目标分类存在同名族（校验 / 未分族）时，目标族名保留、行合并去重、
+ *  C) engram_review retire / revive：退休与复活必须写回原族文件（路径/计数不变、兄弟族不动）。
+ *  D) engram_type merge：源分类与目标分类存在同名族（校验 / 未分族）时，目标族名保留、行合并去重、
  *     源目录清理。
  *  E) 迁移工具：已分族库 --dry-run 必须 0 写盘（含「提交态陈旧」与「遗留 .tmp」两种真实中间态）；
  *     缺 manifest / manifest 损坏时退出码 2 且不写盘。
@@ -265,7 +265,7 @@ test('R6-01) 同分类族名往返：动作标签推导 → 显式族 → 显式
   const dir = canonicalFamilyStore('family-roundtrip')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
 
     // 第一跳：不给 family，族由 context 里的动作标签「推送」推导。
     const first = record.execute({ intent: '族名往返任务', action: '往返做法', context: ['DSH插件', '推送'], typeName: '开发', outcome: 'success' }, AGENT)
@@ -317,8 +317,8 @@ test('R6-02) 跨分类 assign：源分类同名族保留兄弟行、目标分类
   const dir = canonicalFamilyStore('assign-ownership')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
 
     const opsType = typeTool.execute({ action: 'create', name: '运维' }, AGENT)
     assert.equal(opsType.action, 'create')
@@ -380,12 +380,12 @@ test('R6-02) 跨分类 assign：源分类同名族保留兄弟行、目标分类
 
 /* ================================================================ C) 复核与族文件 */
 
-test('R6-03) exp_review retire/revive：写回原族文件、族路径与计数不变、兄弟族字节不动、退休行不出现在召回/due', () => {
+test('R6-03) engram_review retire/revive：写回原族文件、族路径与计数不变、兄弟族字节不动、退休行不出现在召回/due', () => {
   const dir = canonicalFamilyStore('review-family')
   try {
     const tools = makeTools(dir)
-    const review = toolOf(tools, 'exp_review')
-    const recall = toolOf(tools, 'exp_recall')
+    const review = toolOf(tools, 'engram_review')
+    const recall = toolOf(tools, 'engram_recall')
 
     const pushPath = familyFile(dir, 'ty_dev', '推送')
     const verifyPath = familyFile(dir, 'ty_dev', '校验')
@@ -428,12 +428,12 @@ test('R6-03) exp_review retire/revive：写回原族文件、族路径与计数�
 
 /* ================================================================ D) 合并与族名 */
 
-test('R6-04) exp_type merge：源/目标存在同名族（校验、未分族）时目标族名保留、行合并去重、源目录清理', () => {
+test('R6-04) engram_type merge：源/目标存在同名族（校验、未分族）时目标族名保留、行合并去重、源目录清理', () => {
   const dir = canonicalFamilyStore('merge-same-family')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
 
     const opsType = typeTool.execute({ action: 'create', name: '运维' }, AGENT)
     assert.equal(opsType.action, 'create')

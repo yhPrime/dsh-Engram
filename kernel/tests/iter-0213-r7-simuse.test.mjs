@@ -5,7 +5,7 @@
  * （计划书-标签分类与召回治理 §0.1 D1~D4 / §14 九项 / §21.1 / §22 / §23 / §24）：
  *   ① 剧本「自动记录落未分类 → 用户说这条分类错了 → 模型补 typeName」：
  *      单条、类型对、hits 累加、pending 结掉；分片与 manifest 统计跟着搬家；下一轮不再提醒；
- *   ② 剧本「先记错类型 → 同一条改对」：旧类型计数归零、新类型 1，`exp_type list`、manifest
+ *   ② 剧本「先记错类型 → 同一条改对」：旧类型计数归零、新类型 1，`engram_type list`、manifest
  *      统计（byType.visible / tasksByType / 全局 visible）与分片物理位置同口径迁移、合计不变；
  *      改对之后不带 typeName 再记一次 → 回执类型跟着旧条（inherited），不自称未分类；
  *      顺带钉住快路径新建类型时回执报 typeCreated；
@@ -22,7 +22,7 @@
  *   ⑧ （新增角度）真实粘贴的脏输入：500 码点含 emoji 的 intent / 2000 码点含 emoji 的 note
  *      按码点截断不劈 emoji；控制字符-only intent 在 0.23.1 起被写侧拒收（不落库，见计划书 §26）。
  *
- * 纪律：行为只经 exp_record / exp_recall / exp_type 的 execute() 观察；除核对落盘 store
+ * 纪律：行为只经 engram_record / engram_recall / engram_type 的 execute() 观察；除核对落盘 store
  * （经验行 / 类型表）、manifest（stats / 同做法键索引）、分片记录外，不 import 内核业务函数。
  * 每个用例独立临时库，互不污染；0.23.1 契约变更处只同步断言与说明、不删用例；不 commit/push/install/重启。
  *
@@ -78,9 +78,9 @@ function agentOf(config = {}) {
     dir,
     tools,
     call,
-    record: (args, exec) => call('exp_record', args, exec),
-    recall: (args, exec) => call('exp_recall', args, exec),
-    type: (args) => call('exp_type', args),
+    record: (args, exec) => call('engram_record', args, exec),
+    recall: (args, exec) => call('engram_recall', args, exec),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -108,9 +108,9 @@ function settingsAgent({ dataDir, env, rawConfig = {} }) {
     config,
     tools,
     call,
-    record: (args, exec) => call('exp_record', args, exec),
-    recall: (args, exec) => call('exp_recall', args, exec),
-    type: (args) => call('exp_type', args),
+    record: (args, exec) => call('engram_record', args, exec),
+    recall: (args, exec) => call('engram_recall', args, exec),
+    type: (args) => call('engram_type', args),
   }
 }
 

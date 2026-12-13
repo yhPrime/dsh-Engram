@@ -49,7 +49,7 @@ function makeTools(dir) {
 }
 
 function recordTool(dir) {
-  return makeTools(dir).find((tool) => tool.name === 'exp_record')
+  return makeTools(dir).find((tool) => tool.name === 'engram_record')
 }
 
 function seedStore() {
@@ -65,7 +65,7 @@ function seedStore() {
 }
 
 function emptyStore() {
-  // 保留 ty_dev：空库迁移后 exp_record 用 typeName='开发' 时能解析到同一个分类，
+  // 保留 ty_dev：空库迁移后 engram_record 用 typeName='开发' 时能解析到同一个分类，
   // 测试才能断言确定的 library/ty_dev/<族~hash>.jsonl 路径。
   return { version: 1, types: [{ id: 'ty_dev', name: '开发' }], experiences: [] }
 }
@@ -98,7 +98,7 @@ test('空库迁移：0 条也能切到 family/schema 3，且迁移后可正常�
     assert.equal(manifestOf(dir).schema, 3)
     assert.equal(readStore(dir).experiences.length, 0)
 
-    // 空库切布局后，exp_record 必须能正常落族（library 目录按需创建）
+    // 空库切布局后，engram_record 必须能正常落族（library 目录按需创建）
     const out = recordTool(dir).execute(
       { intent: '空库后的第一条推送', action: 'git push empty', context: ['推送'], typeName: '开发' },
       { agent: { id: 's1' } },
@@ -216,7 +216,7 @@ test('library 目录缺失但 manifest 存在 → 明确报错，不按空库继
   }
 })
 
-test('并发 10 次 exp_record（10 个进程）→ 不丢、不重、锁正常', { timeout: 120000 }, async () => {
+test('并发 10 次 engram_record（10 个进程）→ 不丢、不重、锁正常', { timeout: 120000 }, async () => {
   const dir = tempDir('engram-0270-r1-concurrent-')
   const childDir = tempDir('engram-0270-r1-child-')
   try {
@@ -227,7 +227,7 @@ test('并发 10 次 exp_record（10 个进程）→ 不丢、不重、锁正常'
 import { createTools } from ${JSON.stringify(engineUrl)}
 const [dataDir, index] = process.argv.slice(2)
 const tools = createTools({ dataDir, sessionsRoot: dataDir + '/sessions' }, (definition) => definition)
-const record = tools.find((tool) => tool.name === 'exp_record')
+const record = tools.find((tool) => tool.name === 'engram_record')
 try {
   const out = record.execute({ intent: '并发压测第' + index + '条推送', action: 'git push ' + index, context: ['推送'], typeName: '开发' }, { agent: { id: 's' + index } })
   console.log(JSON.stringify({ ok: true, id: out.id }))
@@ -251,7 +251,7 @@ try {
     const failed = results.filter((item) => item.code !== 0)
     assert.deepEqual(failed, [], `并发进程异常退出：${JSON.stringify(failed)}`)
     const receipts = results.map((item) => JSON.parse(item.out))
-    assert.ok(receipts.every((item) => item.ok === true), `并发 exp_record 有失败：${JSON.stringify(receipts)}`)
+    assert.ok(receipts.every((item) => item.ok === true), `并发 engram_record 有失败：${JSON.stringify(receipts)}`)
     const receiptIds = receipts.map((item) => String(item.id))
     assert.equal(new Set(receiptIds).size, 10, '每条记录应拿到不同 id')
 

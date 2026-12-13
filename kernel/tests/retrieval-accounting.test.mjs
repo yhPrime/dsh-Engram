@@ -1,9 +1,9 @@
 /**
  * B-03 提取计数回归（0.50.0）：召回即计数、影子不计数。
  *
- * 修之前：只有 exp_recall({mark:true}) 才累加 retrievals，全库 429 条恒为 0，
+ * 修之前：只有 engram_recall({mark:true}) 才累加 retrievals，全库 429 条恒为 0，
  * 「经验到底被用过没有」不可证。修之后：
- *   1) exp_recall 正常返回候选就累加；
+ *   1) engram_recall 正常返回候选就累加；
  *   2) shadow 被动召回只写 usage，不动 retrievals；
  *   3) bumpRetrievals 对不存在的 id 不做任何写入；
  *   4) mark:true 另外累加 adoptions（采纳），未 mark 不加。
@@ -39,8 +39,8 @@ function agentOf(dir) {
   const tools = buildTools((definition) => definition, { dataDir: dir })
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return {
-    record: (input) => call('exp_record', input),
-    recall: (intent, extra = {}) => call('exp_recall', { intent, ...extra }),
+    record: (input) => call('engram_record', input),
+    recall: (intent, extra = {}) => call('engram_recall', { intent, ...extra }),
     rowOf: (id) => readStore(dir).experiences.find((row) => row.id === id),
   }
 }

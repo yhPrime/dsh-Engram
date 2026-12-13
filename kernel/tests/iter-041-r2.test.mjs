@@ -8,9 +8,9 @@
  *  2. query 对抗：null/number/数组/对象/空白/超长 10 万/emoji/代理对切开/纯标点
  *     → 不崩、不写盘、回执 query ≤200 码点。
  *  3. 性能：200 对象 × 10 万字符 CJK query <1s（query 签名只算一次）；200 对象正常 query <200ms。
- *  4. 并发：两子进程同时 exp_object create + list query + exp_record，objects.jsonl 不坏；
+ *  4. 并发：两子进程同时 engram_object create + list query + engram_record，objects.jsonl 不坏；
  *     另补同名 create 竞争（明确重复错误，不坏库）。
- *  5. 提示段：硬 cap 80/160/360/1400 + 含 exp_object → 不超 cap、不折行、不劈代理对；
+ *  5. 提示段：硬 cap 80/160/360/1400 + 含 engram_object → 不超 cap、不折行、不劈代理对；
  *     软预算矩阵；U+0085（NEL）折行洞。
  *
  * 约定：
@@ -294,7 +294,7 @@ check('1-a 损坏结构混合库（branches 含 null/非对象、步为 null/标
   const before = snapshotFiles(dir)
 
   for (const label of ['不带 query', 'query=对象', 'query=null']) {
-    const outcome = expectNoCrash(`list ${label}`, () => call('exp_object', {
+    const outcome = expectNoCrash(`list ${label}`, () => call('engram_object', {
       action: 'list',
       ...(label === 'query=对象' ? { query: '对象' } : {}),
       ...(label === 'query=null' ? { query: null } : {}),
@@ -309,7 +309,7 @@ check('1-a 损坏结构混合库（branches 含 null/非对象、步为 null/标
     }
   }
   // 合法链保留（null/数字/字符串被过滤；{}/ {steps:[]} 是合法空链），但对象本身不丢。
-  const plain = call('exp_object', { action: 'list' })
+  const plain = call('engram_object', { action: 'list' })
   const byId = new Map(plain.objects.map((item) => [item.id, item]))
   assert.equal(byId.get('ob_c0000003').chains, 2, 'chains 混入垃圾时应保留 2 条合法空链（{} 与 {steps:[]}）')
   assert.equal(byId.get('ob_c0000004').chains, 0, 'chains=null 应归一为 0 条链')
@@ -326,7 +326,7 @@ check('1-b 分支嵌套 4000 层（损坏库）→ list 带/不带 query 不抛 
     ['query=深分支', { action: 'list', query: '深分支' }],
     ['query=null', { action: 'list', query: null }],
   ]) {
-    const result = expectNoCrash(`嵌套 4000 层 / ${label}`, () => call('exp_object', args))
+    const result = expectNoCrash(`嵌套 4000 层 / ${label}`, () => call('engram_object', args))
     assert.ok(Array.isArray(result.objects), `${label}：objects 不是数组`)
     if (label === 'query=深分支') {
       assert.equal(result.total, 1, `${label}：total 应为 1，实际 ${result.total}`)
@@ -379,7 +379,7 @@ check('[补充] 1-f show：步为 null → 不抛裸 TypeError（list 已容忍�
   const dir = newDir('corrupt-show-step')
   writeObjectStore(dir, [{ id: 'ob_s0000001', object: '步为 null', at: AT, chains: [chainOf([null, stepOf({ note: '合法步' })])] }])
   const call = makeTools(dir)
-  const result = expectNoCrash('show / 步为 null', () => call('exp_object', { action: 'show', object: '步为 null' }))
+  const result = expectNoCrash('show / 步为 null', () => call('engram_object', { action: 'show', object: '步为 null' }))
   assert.ok(Array.isArray(result.chains), 'show 应返回 chains 数组')
 })
 
@@ -392,7 +392,7 @@ check('[补充] 1-g show：branches 含 null → 不抛裸 TypeError', () => {
     chains: [chainOf([stepOf({ branches: [null, { when: '节点报错', steps: [] }] })])],
   }])
   const call = makeTools(dir)
-  const result = expectNoCrash('show / branches 含 null', () => call('exp_object', { action: 'show', object: '分支为 null' }))
+  const result = expectNoCrash('show / branches 含 null', () => call('engram_object', { action: 'show', object: '分支为 null' }))
   assert.ok(Array.isArray(result.chains), 'show 应返回 chains 数组')
 })
 
@@ -400,7 +400,7 @@ check('[补充] 1-h show：分支嵌套 4000 层 → 不抛 RangeError（深递�
   const dir = newDir('corrupt-show-deep')
   fs.writeFileSync(objectsFile(dir), `${deepBranchRowText(4000)}\n`, 'utf8')
   const call = makeTools(dir)
-  const result = expectNoCrash('show / 4000 层', () => call('exp_object', { action: 'show', object: '深分支对象' }))
+  const result = expectNoCrash('show / 4000 层', () => call('engram_object', { action: 'show', object: '深分支对象' }))
   assert.ok(Array.isArray(result.chains), 'show 应返回 chains 数组')
 })
 
@@ -472,7 +472,7 @@ check('2-a 非字符串 query（null/undefined/数字/布尔/数组/对象/包�
   ]
   for (const query of queries) {
     const label = Object.prototype.toString.call(query)
-    const result = expectNoCrash(`list query=${label}`, () => call('exp_object', {
+    const result = expectNoCrash(`list query=${label}`, () => call('engram_object', {
       action: 'list',
       ...(query === undefined ? {} : { query }),
     }))
@@ -490,7 +490,7 @@ check('2-b 空白 / emoji / 纯标点 / 代理对切开 / 零宽 / NUL / 控制�
   const before = snapshotFiles(dir)
   const blanks = ['', '   ', '\t\n\r ', '\u3000\u3000', '\u00a0\u00a0', '\ufeff']
   for (const query of blanks) {
-    const result = call('exp_object', { action: 'list', query })
+    const result = call('engram_object', { action: 'list', query })
     assert.equal(result.count, rows.length, `空白 query ${JSON.stringify(query)} 应等同不传（全量 ${rows.length}），实际 ${result.count}`)
     assertReceipt(result, `空白 ${JSON.stringify(query)}`, query, { expectFull: true })
   }
@@ -513,7 +513,7 @@ check('2-b 空白 / emoji / 纯标点 / 代理对切开 / 零宽 / NUL / 控制�
     '零宽\u200b字符',
   ]
   for (const query of weird) {
-    const result = expectNoCrash(`list query=${JSON.stringify(query)}`, () => call('exp_object', { action: 'list', query }))
+    const result = expectNoCrash(`list query=${JSON.stringify(query)}`, () => call('engram_object', { action: 'list', query }))
     assert.equal(result.total, rows.length, `query=${JSON.stringify(query)}：total 应为对象总数 ${rows.length}，实际 ${result.total}`)
     assertReceipt(result, `query=${JSON.stringify(query)}`, query)
     assertScoredShape(result, `query=${JSON.stringify(query)}`)
@@ -533,7 +533,7 @@ check('2-c 200 码点边界：不劈代理对、不把第 201 码点带进回执
     ['200 a + emoji（201，截到 200 a）', `${'a'.repeat(200)}😀`, 'a'.repeat(200)],
   ]
   for (const [label, input, expected] of cases) {
-    const result = call('exp_object', { action: 'list', query: input })
+    const result = call('engram_object', { action: 'list', query: input })
     assert.equal(result.query, expected, `${label}：回执截断不符：${JSON.stringify(result.query.slice(-8))}`)
     assert.equal(Array.from(result.query).length, 200, `${label}：回执应为 200 码点，实际 ${Array.from(result.query).length}`)
     assert.equal(loneSurrogateOffsets(result.query).length, 0, `${label}：回执出现孤立代理项：${JSON.stringify(result.query.slice(-8))}`)
@@ -552,7 +552,7 @@ check('2-d 10 万字符 query（CJK / emoji / 孤立代理）回执 ≤200 码�
     ['孤立高代理', '\ud800'.repeat(100000)],
   ]
   for (const [label, query] of cases) {
-    const result = expectNoCrash(`10 万字符 ${label} query`, () => call('exp_object', { action: 'list', query }))
+    const result = expectNoCrash(`10 万字符 ${label} query`, () => call('engram_object', { action: 'list', query }))
     assert.equal(result.total, rows.length, `${label}：total 应为 ${rows.length}，实际 ${result.total}`)
     assert.equal(Array.from(result.query).length, 200, `${label}：回执应截到 200 码点，实际 ${Array.from(result.query).length}`)
     assert.deepEqual(
@@ -590,11 +590,11 @@ check('3-a 200 对象正常 query < 200ms（5 次取中位数）', () => {
   const dir = newDir('perf-normal')
   const rows = writePerfStore(dir)
   const call = makeTools(dir)
-  call('exp_object', { action: 'list', query: '跑测试' }) // 预热
+  call('engram_object', { action: 'list', query: '跑测试' }) // 预热
   const samples = []
   let last = null
   for (let index = 0; index < 5; index += 1) {
-    const measured = timeOf(() => call('exp_object', { action: 'list', query: '跑测试 改代码 回归断言 定位问题' }))
+    const measured = timeOf(() => call('engram_object', { action: 'list', query: '跑测试 改代码 回归断言 定位问题' }))
     samples.push(measured.ms)
     last = measured.value
   }
@@ -612,11 +612,11 @@ check('3-b 200 对象 × 10 万字符 CJK query < 1s（3 次取中位数）', ()
   const rows = writePerfStore(dir)
   const call = makeTools(dir)
   const big = makeBigCjkQuery()
-  call('exp_object', { action: 'list', query: big }) // 预热
+  call('engram_object', { action: 'list', query: big }) // 预热
   const samples = []
   let last = null
   for (let index = 0; index < 3; index += 1) {
-    const measured = timeOf(() => call('exp_object', { action: 'list', query: big }))
+    const measured = timeOf(() => call('engram_object', { action: 'list', query: big }))
     samples.push(measured.ms)
     last = measured.value
   }
@@ -635,9 +635,9 @@ check('3-c 签名只算一次的旁证：200 对象 / 2 对象同一 10 万字�
     const dir = newDir(`perf-ratio-${count}`)
     writePerfStore(dir, count)
     const call = makeTools(dir)
-    call('exp_object', { action: 'list', query: big }) // 预热（含首次读盘 / 锁）
+    call('engram_object', { action: 'list', query: big }) // 预热（含首次读盘 / 锁）
     const samples = []
-    for (let index = 0; index < 5; index += 1) samples.push(timeOf(() => call('exp_object', { action: 'list', query: big })).ms)
+    for (let index = 0; index < 5; index += 1) samples.push(timeOf(() => call('engram_object', { action: 'list', query: big })).ms)
     return medianOf(samples)
   }
   const small = build(2)
@@ -667,7 +667,7 @@ const call = (name, args = {}) => {
 }
 const out = { role, created: [], appended: [], records: [], listed: [] }
 for (let index = 0; index < 5; index += 1) {
-  const created = call('exp_object', {
+  const created = call('engram_object', {
     action: 'create',
     object: '并发对象-' + role + '-' + index,
     chain: [
@@ -679,7 +679,7 @@ for (let index = 0; index < 5; index += 1) {
     throw new Error('create failed: ' + JSON.stringify(created))
   }
   out.created.push(created.id)
-  const appended = call('exp_object', {
+  const appended = call('engram_object', {
     action: 'append',
     object: shared,
     chain: [{ family: '写断言', note: 'append ' + role + ' ' + index }],
@@ -688,9 +688,9 @@ for (let index = 0; index < 5; index += 1) {
     throw new Error('append failed: ' + JSON.stringify(appended))
   }
   out.appended.push(role + ' ' + index)
-  const listed = call('exp_object', { action: 'list', query: '并发对象' })
+  const listed = call('engram_object', { action: 'list', query: '并发对象' })
   out.listed.push(Array.isArray(listed.objects) ? listed.total : -1)
-  const record = call('exp_record', {
+  const record = call('engram_record', {
     intent: '并发记录 R2 ' + role + ' 第' + index + '条',
     action: '跑测试 → 改代码 ' + role + ' ' + index,
     outcome: 'success',
@@ -710,7 +710,7 @@ const { buildTools } = await import(process.env.ENGRAM_TOOLS_URL)
 const tools = buildTools((definition) => definition, { dataDir: process.env.ENGRAM_DATA, usageLog: false, autoBind: false })
 const call = (name, args = {}) => tools.find((item) => item.name === name).execute(args)
 try {
-  const created = call('exp_object', { action: 'create', object: process.env.ENGRAM_RACE_NAME, chain: [{ family: '跑测试' }] })
+  const created = call('engram_object', { action: 'create', object: process.env.ENGRAM_RACE_NAME, chain: [{ family: '跑测试' }] })
   console.log(JSON.stringify({ status: 'ok', id: created && created.id }))
 } catch (error) {
   console.log(JSON.stringify({
@@ -748,12 +748,12 @@ function residueOf(dir) {
   return fs.readdirSync(dir).filter((name) => name.includes('.lock') || name.endsWith('.tmp')).sort()
 }
 
-await checkAsync('4-a 两子进程同时 create + list query + append 共享对象 + exp_record（各 5 轮）→ 不丢不重、objects.jsonl 不坏、无锁残留', async () => {
+await checkAsync('4-a 两子进程同时 create + list query + append 共享对象 + engram_record（各 5 轮）→ 不丢不重、objects.jsonl 不坏、无锁残留', async () => {
   const dir = newDir('concurrent-load')
   ensureDefaultTypes(dir)
   const call = makeTools(dir)
   const shared = '并发共享对象'
-  call('exp_object', { action: 'create', object: shared, chain: [{ family: '跑测试', note: 'shared initial' }] })
+  call('engram_object', { action: 'create', object: shared, chain: [{ family: '跑测试', note: 'shared initial' }] })
   const worker = writeWorker(dir, '_iter-041-r2-worker.mjs', WORKER_SOURCE)
   const toolsUrl = pathToFileURL(path.join(projectRoot, 'kernel', 'tools.js')).href
   const baseEnv = { ENGRAM_TOOLS_URL: toolsUrl, ENGRAM_DATA: dir, ENGRAM_SHARED: shared }
@@ -835,7 +835,7 @@ await checkAsync('4-a 两子进程同时 create + list query + append 共享对�
     }
   }
 
-  const listed = call('exp_object', { action: 'list', query: '并发对象' })
+  const listed = call('engram_object', { action: 'list', query: '并发对象' })
   assert.equal(listed.total, expectedRows, `并发后 list query total 应为 ${expectedRows}，实际 ${listed.total}`)
   assert.ok(listed.count > 0 && listed.count <= 5, `并发后 list query count 应在 1..5，实际 ${listed.count}`)
   assertScoredShape(listed, '并发后 list query')
@@ -933,11 +933,11 @@ function hintFixture() {
   return dir
 }
 
-check('5-a 硬 cap 80/160/360/1400：len ≤ cap、不折行、不劈代理对；cap 足够时仍含 exp_object', () => {
+check('5-a 硬 cap 80/160/360/1400：len ≤ cap、不折行、不劈代理对；cap 足够时仍含 engram_object', () => {
   const dir = hintFixture()
   const full = renderHintSlim({ dataDir: dir, hintSlimChars: 1400, hintSkills: true }, 4000)
   const firstLineLength = full.split('\n')[0].length
-  assert.ok(full.includes('exp_object'), `完整提示段应含 exp_object：${JSON.stringify(full)}`)
+  assert.ok(full.includes('engram_object'), `完整提示段应含 engram_object：${JSON.stringify(full)}`)
   for (const cap of [80, 160, 360, 1400]) {
     const text = renderHintSlim({ dataDir: dir, hintSlimChars: 1400, hintSkills: true }, cap)
     const label = `maxCharacters=${cap}`
@@ -950,15 +950,15 @@ check('5-a 硬 cap 80/160/360/1400：len ≤ cap、不折行、不劈代理对�
     // 固定指引行不可重排：cap 够长时输出以固定行开头；cap 更短时输出是固定行的前缀。
     if (cap >= firstLineLength) {
       assert.ok(text.startsWith(full.split('\n')[0]), `${label}：截断结果应以固定指引行开头（不应重排）`)
-      assert.ok(text.includes('exp_object'), `${label}：0.41 提示段丢了 exp_object 指引：${JSON.stringify(text)}`)
-      assert.ok(text.split('\n')[0].includes('多步任务用 exp_object'), `${label}：固定行缺「多步任务用 exp_object」`)
+      assert.ok(text.includes('engram_object'), `${label}：0.41 提示段丢了 engram_object 指引：${JSON.stringify(text)}`)
+      assert.ok(text.split('\n')[0].includes('多步任务用 engram_object'), `${label}：固定行缺「多步任务用 engram_object」`)
     } else {
       assert.ok(full.split('\n')[0].startsWith(text), `${label}：短 cap 输出应是固定指引行的前缀（不应重排）`)
     }
   }
 })
 
-check('5-b 软预算矩阵 hintSlimChars 80/160/360/1400 × hintSkills 开/关：不超「固定行 + 软预算」、不折行、不劈代理对、含 exp_object', () => {
+check('5-b 软预算矩阵 hintSlimChars 80/160/360/1400 × hintSkills 开/关：不超「固定行 + 软预算」、不折行、不劈代理对、含 engram_object', () => {
   const dir = hintFixture()
   for (const hintSlimChars of [80, 160, 360, 1400]) {
     for (const hintSkills of [false, true]) {
@@ -967,7 +967,7 @@ check('5-b 软预算矩阵 hintSlimChars 80/160/360/1400 × hintSkills 开/关�
       assert.equal(loneSurrogateOffsets(text).length, 0, `${label}：出现孤立代理项：${JSON.stringify(text.slice(-12))}`)
       assert.equal(LINE_BREAK_RE.test(text), false, `${label}：提示段混入折行符：${JSON.stringify(text)}`)
       assert.equal(text.includes('\r'), false, `${label}：提示段混入 CR`)
-      assert.ok(text.includes('exp_object'), `${label}：0.41 提示段丢了 exp_object 指引：${JSON.stringify(text)}`)
+      assert.ok(text.includes('engram_object'), `${label}：0.41 提示段丢了 engram_object 指引：${JSON.stringify(text)}`)
       const lines = text.split('\n')
       assert.ok(lines.length <= 4, `${label}：提示段行数应 ≤4，实际 ${lines.length}：${JSON.stringify(lines.map((line) => line.slice(0, 20)))}`)
       assert.equal(text.endsWith('\n'), false, `${label}：提示段不应以换行结尾`)

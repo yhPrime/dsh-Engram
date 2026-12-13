@@ -228,12 +228,12 @@ function assertNoShardSplit(dir, label) {
 
 /* ================================================================ A) rename 语义 */
 
-test('R9-01) exp_type rename：族文件归属不变、`_type` 与 manifest.types 名字同步、读回 typeName 更新、三方一致且读不写盘', () => {
+test('R9-01) engram_type rename：族文件归属不变、`_type` 与 manifest.types 名字同步、读回 typeName 更新、三方一致且读不写盘', () => {
   const dir = canonicalFamilyStore('rename-semantics')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const recall = toolOf(tools, 'exp_recall')
+    const typeTool = toolOf(tools, 'engram_type')
+    const recall = toolOf(tools, 'engram_recall')
     const filesBefore = jsonlFiles(dir)
     const bucketsBefore = manifestOf(dir).buckets.map((bucket) => `${String(bucket.typeId)}/${String(bucket.family)}/${String(bucket.file)}`).sort()
     const pushBucketBefore = familyBucket(dir, 'ty_dev', '推送')
@@ -274,11 +274,11 @@ test('R9-01) exp_type rename：族文件归属不变、`_type` 与 manifest.type
   }
 })
 
-test('R9-02) exp_type rename 不应删除 library/ 下用户自建目录（foreign/hidden 不读不删）', () => {
+test('R9-02) engram_type rename 不应删除 library/ 下用户自建目录（foreign/hidden 不读不删）', () => {
   const dir = canonicalFamilyStore('rename-foreign-dir')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
+    const typeTool = toolOf(tools, 'engram_type')
     const foreignDir = path.join(libraryRoot(dir), 'notes')
     const foreignFile = path.join(foreignDir, 'keep.txt')
     const hiddenDir = path.join(libraryRoot(dir), '.cache')
@@ -293,10 +293,10 @@ test('R9-02) exp_type rename 不应删除 library/ 下用户自建目录（forei
     assert.equal(renamed.to, '研发')
 
     // 契约：rename 只动 store.types 声明的分类目录；非分类目录不读也不删。
-    assert.equal(fs.existsSync(foreignDir), true, 'exp_type rename 删除了 library/ 下的非分类目录 notes（foreign 目录不删）')
-    assert.equal(fs.readFileSync(foreignFile, 'utf8'), '用户自己的笔记，不是经验', 'exp_type rename 改写了 foreign 目录里的用户文件')
-    assert.equal(fs.existsSync(hiddenDir), true, 'exp_type rename 删除了 library/ 下的隐藏目录 .cache（hidden 目录不删）')
-    assert.equal(fs.readFileSync(hiddenFile, 'utf8'), '隐藏目录里的用户文件', 'exp_type rename 改写了 hidden 目录里的用户文件')
+    assert.equal(fs.existsSync(foreignDir), true, 'engram_type rename 删除了 library/ 下的非分类目录 notes（foreign 目录不删）')
+    assert.equal(fs.readFileSync(foreignFile, 'utf8'), '用户自己的笔记，不是经验', 'engram_type rename 改写了 foreign 目录里的用户文件')
+    assert.equal(fs.existsSync(hiddenDir), true, 'engram_type rename 删除了 library/ 下的隐藏目录 .cache（hidden 目录不删）')
+    assert.equal(fs.readFileSync(hiddenFile, 'utf8'), '隐藏目录里的用户文件', 'engram_type rename 改写了 hidden 目录里的用户文件')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
@@ -304,12 +304,12 @@ test('R9-02) exp_type rename 不应删除 library/ 下用户自建目录（forei
 
 /* ================================================================ B) 慢/快路径交替 */
 
-test('R9-03) exp_record 慢路径（不填 typeName）与快路径交替：同一 id 收敛、族文件/索引/manifest/统计一致、连读不写盘', () => {
+test('R9-03) engram_record 慢路径（不填 typeName）与快路径交替：同一 id 收敛、族文件/索引/manifest/统计一致、连读不写盘', () => {
   const dir = canonicalFamilyStore('slow-fast-alternate')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const typeTool = toolOf(tools, 'exp_type')
+    const record = toolOf(tools, 'engram_record')
+    const typeTool = toolOf(tools, 'engram_type')
     const INTENT = 'R9 快慢路径交替'
     const ACTION = 'r9 alternate slow fast'
     const base = { intent: INTENT, action: ACTION, context: ['DSH插件', '校验'] }
@@ -344,8 +344,8 @@ test('R9-03) exp_record 慢路径（不填 typeName）与快路径交替：同�
     assertNoShardSplit(dir, '交替记录')
 
     const listed = new Map(typeTool.execute({ action: 'list' }, AGENT).types.map((type) => [type.name, type.count]))
-    assert.equal(listed.get('开发'), 4, '交替记录后 exp_type list 的开发条数不对')
-    assert.equal(listed.get('办公'), 1, '交替记录后 exp_type list 的办公条数不对')
+    assert.equal(listed.get('开发'), 4, '交替记录后 engram_type list 的开发条数不对')
+    assert.equal(listed.get('办公'), 1, '交替记录后 engram_type list 的办公条数不对')
     assert.equal(readRows(dir).length, 5, '交替记录后全库行数不对（4 条种子 + 1 条记录）')
     assert.deepEqual(auditTriple(dir), [], '交替记录后的三方对账')
     assertReadsConverge(dir, '交替记录')
@@ -360,8 +360,8 @@ test('R9-04) 族变更后召回证据：没有预期就不应凭空出现 expect
   const dir = canonicalFamilyStore('family-change-expected')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const recall = toolOf(tools, 'engram_recall')
     const INTENT = 'R9 族变更证据字段'
     const ACTION = 'r9 family change evidence'
     const base = { intent: INTENT, action: ACTION, context: ['DSH插件', '校验'], typeName: '开发' }
@@ -393,8 +393,8 @@ test('R9-05) 族变更后召回证据：从未反馈过就不应出现 feedback 
   const dir = canonicalFamilyStore('family-change-feedback')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const recall = toolOf(tools, 'engram_recall')
     const INTENT = 'R9 族变更反馈字段'
     const ACTION = 'r9 family change feedback'
     const base = { intent: INTENT, action: ACTION, context: ['DSH插件', '校验'], typeName: '开发' }
@@ -416,12 +416,12 @@ test('R9-05) 族变更后召回证据：从未反馈过就不应出现 feedback 
 
 /* ================================================================ D) review revive */
 
-test('R9-06) exp_review revive 后：族文件归属/路径不变、created 历史与类型 createdAt 保留、空分类 created 标记不被破坏、三方一致', () => {
+test('R9-06) engram_review revive 后：族文件归属/路径不变、created 历史与类型 createdAt 保留、空分类 created 标记不被破坏、三方一致', () => {
   const dir = canonicalFamilyStore('review-revive')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const review = toolOf(tools, 'exp_review')
+    const record = toolOf(tools, 'engram_record')
+    const review = toolOf(tools, 'engram_review')
     const made = record.execute({ intent: '补发标签推送', action: 'git push --tags origin main', context: ['DSH插件', '推送'], typeName: '开发', family: '推送', outcome: 'success' }, AGENT)
     assert.equal(made.action, 'superseded', '前置：新做法应取代旧的近似做法')
     const before = readRows(dir).find((row) => String(row.id) === String(made.id))

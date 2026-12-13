@@ -39,9 +39,9 @@ const newAgent = () => {
   return {
     dir,
     tools,
-    record: (input) => call('exp_record', input),
-    recall: (intent, extra = {}) => call('exp_recall', { intent, ...extra }),
-    feedback: (id, result) => call('exp_feedback', { id, result }),
+    record: (input) => call('engram_record', input),
+    recall: (intent, extra = {}) => call('engram_recall', { intent, ...extra }),
+    feedback: (id, result) => call('engram_feedback', { id, result }),
     visible: () => readStore(dir).experiences.filter((item) => !item.deleted_at && !item.superseded_by),
     all: () => readStore(dir).experiences,
   }

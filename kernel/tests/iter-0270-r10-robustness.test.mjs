@@ -94,7 +94,7 @@ function relOf(dir, file) {
 
 /**
  * 库数据快照：`rel/` → 'DIR'，文件 → base64。
- * 排除 exp_record 的副作用日志 usage.jsonl 与 sessions/（不是库数据，R9 同口径）。
+ * 排除 engram_record 的副作用日志 usage.jsonl 与 sessions/（不是库数据，R9 同口径）。
  */
 function dataSnapshot(dir) {
   const out = new Map()
@@ -184,8 +184,8 @@ function toolsOf(dir) {
 }
 
 function recordOf(dir) {
-  const tool = toolsOf(dir).find((item) => item.name === 'exp_record')
-  if (tool === undefined) throw new Error('前置失败：找不到 exp_record')
+  const tool = toolsOf(dir).find((item) => item.name === 'engram_record')
+  if (tool === undefined) throw new Error('前置失败：找不到 engram_record')
   return (args, sessionId = 'r10-robustness') => tool.execute(args, { agent: { id: sessionId } })
 }
 

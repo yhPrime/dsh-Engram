@@ -3,8 +3,8 @@
  *
  * 模拟一个模型在一个会话里的实际动作序列，每一步都断言回执对得上：
  *   1) 会话开始看提示段：能读到「技能：…组计数」与「经验族 …」两行；
- *   2) 做动效任务：exp_recall({group:'动画'}) 拿名字 → exp_recall({skill}) 拿正文；
- *   3) 做经验复用：exp_recall({family:'写断言'})，条数与 note 语义（<=8 直接给）一致；
+ *   2) 做动效任务：engram_recall({group:'动画'}) 拿名字 → engram_recall({skill}) 拿正文；
+ *   3) 做经验复用：engram_recall({family:'写断言'})，条数与 note 语义（<=8 直接给）一致；
  *   4) 错配自查：组名拼错报错并列可用组；族名拼错报错且带「没有这个族」。
  *
  * 夹具全部用 mkdtemp 造（套件技能树 + 多个经验族），不读写真实库。
@@ -84,7 +84,7 @@ function setup() {
 
   // 记录必须真的落库：被记录门槛跳过时要立刻暴露，不能让后面的条数断言变成假通过。
   const record = (args) => {
-    const receipt = call('exp_record', { outcome: 'success', type: '开发', ...args })
+    const receipt = call('engram_record', { outcome: 'success', type: '开发', ...args })
     assert.equal(receipt.action, 'added', `夹具记录没落库：${JSON.stringify(args)} → ${JSON.stringify(receipt)}`)
     return receipt
   }
@@ -144,7 +144,7 @@ check('步骤1-c 两行都在、技能行在前，且提示段没有多余行', 
 
 let groupReply = null
 check('步骤2-a 按组名「动画」取名字列表（给名字+一句话，不含正文）', () => {
-  groupReply = call('exp_recall', { group: '动画' })
+  groupReply = call('engram_recall', { group: '动画' })
   assert.equal(groupReply.mode, 'skill-group', `mode 不对；实际：${groupReply.mode}`)
   assert.equal(groupReply.group, '动画', `group 回执不对；实际：${groupReply.group}`)
   assert.equal(groupReply.count, 2, `组内技能数不对；实际：${groupReply.count}`)
@@ -157,14 +157,14 @@ check('步骤2-a 按组名「动画」取名字列表（给名字+一句话，�
   for (const item of groupReply.skills) {
     assert.equal(item.body, undefined, `组回执不应带正文：${item.name}`)
   }
-  assert.ok(groupReply.note.includes('exp_recall({skill'), `组回执 note 没指向 {skill}；实际：${groupReply.note}`)
+  assert.ok(groupReply.note.includes('engram_recall({skill'), `组回执 note 没指向 {skill}；实际：${groupReply.note}`)
 })
 
 check('步骤2-b 按组里拿到的名字取正文（mode=skill，正文对得上）', () => {
   assert.ok(groupReply !== null, '前置步骤失败：组回执缺失，无法按名字取正文')
   const picked = groupReply.skills.find((item) => item.name.endsWith('入场动画'))
   assert.ok(picked !== undefined, `组回执里没有入场动画；实际：${JSON.stringify(groupReply.skills)}`)
-  const reply = call('exp_recall', { skill: picked.name })
+  const reply = call('engram_recall', { skill: picked.name })
   assert.equal(reply.mode, 'skill', `mode 不对；实际：${reply.mode}`)
   assert.equal(reply.skill.id, picked.name, `技能 id 回执不对；实际：${reply.skill && reply.skill.id}`)
   assert.equal(reply.skill.description, '给页面加入场动画', `描述回执不对；实际：${reply.skill && reply.skill.description}`)
@@ -178,7 +178,7 @@ check('步骤2-b 按组里拿到的名字取正文（mode=skill，正文对得�
 
 let familyReply = null
 check('步骤3-a 按族名「写断言」取经验：条数与族内一致，<=8 直接给', () => {
-  familyReply = call('exp_recall', { family: '写断言' })
+  familyReply = call('engram_recall', { family: '写断言' })
   assert.equal(familyReply.mode, 'family', `mode 不对；实际：${familyReply.mode}`)
   assert.equal(familyReply.family, '写断言', `family 回执不对；实际：${familyReply.family}`)
   assert.equal(familyReply.count, ASSERT_RECORDS.length, `族内总条数不对；期望 ${ASSERT_RECORDS.length}，实际 ${familyReply.count}`)
@@ -208,7 +208,7 @@ check('步骤3-b 族内 <=8 时按最近使用倒序给', () => {
 })
 
 check('步骤3-c 族内 >8 时 note 语义反过来（按相似度排，条数受 limit 约束）', () => {
-  const reply = call('exp_recall', { family: '改页面', intent: '改页面入场动画' })
+  const reply = call('engram_recall', { family: '改页面', intent: '改页面入场动画' })
   assert.equal(reply.mode, 'family', `mode 不对；实际：${reply.mode}`)
   assert.equal(reply.count, PAGE_RECORDS.length, `族内总条数不对；期望 ${PAGE_RECORDS.length}，实际 ${reply.count}`)
   assert.ok(reply.note.includes('族内超过 8 条'), `>8 条的 note 不对；实际：${reply.note}`)
@@ -223,7 +223,7 @@ check('步骤3-c 族内 >8 时 note 语义反过来（按相似度排，条数�
 check('步骤4-a 组名拼错：报错并列出现有组（动画、测试、未分组）', () => {
   let caught = null
   try {
-    call('exp_recall', { group: '动化组' })
+    call('engram_recall', { group: '动化组' })
   } catch (error) {
     caught = error
   }
@@ -239,7 +239,7 @@ check('步骤4-a 组名拼错：报错并列出现有组（动画、测试、未
 check('步骤4-b 族名拼错：报错且带「没有这个族」', () => {
   let caught = null
   try {
-    call('exp_recall', { family: '写断验' })
+    call('engram_recall', { family: '写断验' })
   } catch (error) {
     caught = error
   }

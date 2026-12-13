@@ -6,7 +6,7 @@
  *   ① 剧本「自动记录落未分类 → 用户说这条分类错了 → 模型补 typeName」：
  *      查库确认仍是单条、类型对、hits 累加、pending 结掉，下一轮回执不再提醒它；
  *   ② 剧本「先记错类型 → 同一条改对」：旧类型计数归零、新类型计数 1，manifest 统计
- *      （byType.visible / tasksByType / 全局 visible）与 `exp_type list` 同口径迁移，合计不变；
+ *      （byType.visible / tasksByType / 全局 visible）与 `engram_type list` 同口径迁移，合计不变；
  *   ③ 两个窗口（不同 sessionId）先后记同一 intent+action：合并为 1 条、hits=2、类型取后者
  *      （显式给的那个），落盘 sessionId 仍属首记窗口；
  *   ④ 10 轮混合（手动 / 自动 / 两次纠正 / 两次 verdict 回填）：统计可见条数、未分类占比、
@@ -18,7 +18,7 @@
  *   ⑦ （新增角度）跨会话 pending 隔离：A 会话的自动 pending 不出现在 B 会话回执里，
  *      B 会话回填 A 的条被拒（不属于当前会话），A 会话自己回填成功。
  *
- * 纪律：行为只经 exp_record / exp_recall / exp_type 的 execute() 观察；除核对落盘 store
+ * 纪律：行为只经 engram_record / engram_recall / engram_type 的 execute() 观察；除核对落盘 store
  * （经验行 / 类型表）、manifest（stats / 同做法键索引）、分片记录外，不 import 内核业务函数。
  * 每个用例独立临时库，互不污染；不 commit/push/install/重启，不改已有测试断言、不删用例。
  *
@@ -73,9 +73,9 @@ function agentOf(config = {}) {
     dir,
     tools,
     call,
-    record: (args, exec) => call('exp_record', args, exec),
-    recall: (args, exec) => call('exp_recall', args, exec),
-    type: (args) => call('exp_type', args),
+    record: (args, exec) => call('engram_record', args, exec),
+    recall: (args, exec) => call('engram_recall', args, exec),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -103,9 +103,9 @@ function settingsAgent({ dataDir, env, rawConfig = {} }) {
     config,
     tools,
     call,
-    record: (args, exec) => call('exp_record', args, exec),
-    recall: (args, exec) => call('exp_recall', args, exec),
-    type: (args) => call('exp_type', args),
+    record: (args, exec) => call('engram_record', args, exec),
+    recall: (args, exec) => call('engram_recall', args, exec),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -207,7 +207,7 @@ await check('① 自动落未分类 → 用户说「这条分类错了」→ 模
   console.log(`   · 回合 N：自动 ${auto.id} 落未分类（pending）；N+1：用户说分类错了 → 模型补 办公 → ${fixed.action}、同 id、hits=${fixed.hits}、decided；可见 1 条；类型页 办公=1 / 未分类=0；N+2 回执无 pending 提醒、落库 pending 行=${pendingRowsOf(agent.dir).length}`)
 })
 
-await check('② 先记错类型 → 同一条改对：旧类型计数归零、新类型 1，manifest 统计与 exp_type list 同步迁移、合计不变', () => {
+await check('② 先记错类型 → 同一条改对：旧类型计数归零、新类型 1，manifest 统计与 engram_type list 同步迁移、合计不变', () => {
   const agent = agentOf()
   const intent = '核对两份报价单的金额差异'
   const action = '逐条比对明细'
@@ -245,7 +245,7 @@ await check('② 先记错类型 → 同一条改对：旧类型计数归零、�
   assert.equal(rowOf(agent.dir, first.id).typeName, '运维')
   assert.equal(rowOf(agent.dir, first.id).typeId, opsType.id)
 
-  // 统计迁移：exp_type list 旧类型 0 / 新类型 1，旧类型目录不删、新类型只按需新增，合计不变。
+  // 统计迁移：engram_type list 旧类型 0 / 新类型 1，旧类型目录不删、新类型只按需新增，合计不变。
   const listAfter = agent.type({ action: 'list' })
   assert.equal(countOf(listAfter, '开发'), 0, `旧类型「开发」应归 0：${JSON.stringify(listAfter.types.filter((type) => type.count > 0))}`)
   assert.equal(countOf(listAfter, '运维'), 1, `新类型「运维」应为 1：${countOf(listAfter, '运维')}`)
@@ -264,7 +264,7 @@ await check('② 先记错类型 → 同一条改对：旧类型计数归零、�
   // 分片物理迁移：旧分片不再收这条，新分片收下。
   assert.equal(shardHas(agent.dir, manifestAfter, opsType.id, first.id), true, '「运维」分片应能读到被纠正的条')
   assert.equal(shardHas(agent.dir, manifestAfter, devType.id, first.id), false, '「开发」分片不该还留着这条')
-  console.log(`   · ${first.id}：开发 → 运维（${fixed.action}、同 id、hits=${fixed.hits}）；exp_type list 开发 ${countOf(listBefore, '开发')}→${countOf(listAfter, '开发')}、运维 ${countOf(listBefore, '运维')}→${countOf(listAfter, '运维')}，类型目录只多出纠正用的「运维」、合计 ${listAfter.types.reduce((sum, type) => sum + Number(type.count || 0), 0)}；manifest 开发 ${statsTaskCount(manifestBefore, devType.id)}→${statsTaskCount(manifestAfter, devType.id)}、运维 ${statsTaskCount(manifestBefore, opsType.id)}→${statsTaskCount(manifestAfter, opsType.id)}、全局 visible=${Number(((manifestAfter.stats || {}).visible) || 0)}；分片已迁移`)
+  console.log(`   · ${first.id}：开发 → 运维（${fixed.action}、同 id、hits=${fixed.hits}）；engram_type list 开发 ${countOf(listBefore, '开发')}→${countOf(listAfter, '开发')}、运维 ${countOf(listBefore, '运维')}→${countOf(listAfter, '运维')}，类型目录只多出纠正用的「运维」、合计 ${listAfter.types.reduce((sum, type) => sum + Number(type.count || 0), 0)}；manifest 开发 ${statsTaskCount(manifestBefore, devType.id)}→${statsTaskCount(manifestAfter, devType.id)}、运维 ${statsTaskCount(manifestBefore, opsType.id)}→${statsTaskCount(manifestAfter, opsType.id)}、全局 visible=${Number(((manifestAfter.stats || {}).visible) || 0)}；分片已迁移`)
 })
 
 await check('③ 两个窗口（不同 sessionId）先后记同一条：合并 1 条、hits=2、类型取后者（显式给的）', () => {

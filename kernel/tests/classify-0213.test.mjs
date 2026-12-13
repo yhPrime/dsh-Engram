@@ -3,7 +3,7 @@
  *
  * 锁死四件事：
  * 1. `typeName` 描述是「先自己判断；实在判断不出来才留空」（D1 定稿措辞）；
- * 2. 手动 exp_record 不给类型 → 落「未分类」+ 回执 typeWarning（不静默、不自动归族）；
+ * 2. 手动 engram_record 不给类型 → 落「未分类」+ 回执 typeWarning（不静默、不自动归族）；
  * 3. 自动记录（origin='auto'）才归族，门槛走 `autoRouteMinScore`，且该门槛可配；
  * 4. 影子 top5 落盘进 usage.jsonl 的 `shadow` 字段（§21.1），关掉时不出现。
  *
@@ -37,8 +37,8 @@ async function check(name, fn) {
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-classify-'))
 const tools = buildTools(defineTool, { dataDir: dir })
-const record = tools.find((tool) => tool.name === 'exp_record')
-const recall = tools.find((tool) => tool.name === 'exp_recall')
+const record = tools.find((tool) => tool.name === 'engram_record')
+const recall = tools.find((tool) => tool.name === 'engram_recall')
 
 await check('参数描述：D1 定稿措辞（先自己判断 / 实在判断不出来才留空）', () => {
   const text = String(record.parameters.typeName.description || '')
@@ -83,7 +83,7 @@ await check('自动记录按 autoRouteMinScore 归族；同一意图手动记录
   // 门槛压到分数以下：自动路径必须命中。
   const lowDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-classify-auto-'))
   const lowTools = buildTools(defineTool, { dataDir: lowDir, autoRouteMinScore: Math.max(0.0001, score - 0.02) })
-  const lowRecord = lowTools.find((tool) => tool.name === 'exp_record')
+  const lowRecord = lowTools.find((tool) => tool.name === 'engram_record')
   for (const index of [1, 2, 3]) {
     lowRecord.execute({ intent: `黑盒测试第 ${index} 轮：技能复用回执`, action: '只走工具入口调用，断言回执三态与 usage 契约', outcome: 'success', typeName: '测试迭代', context: ['代码', '校验'] })
   }
@@ -105,7 +105,7 @@ await check('自动记录按 autoRouteMinScore 归族；同一意图手动记录
 await check('autoRouteMinScore 调高到分数之上：自动记录也不归族', () => {
   const highDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-classify-high-'))
   const highTools = buildTools(defineTool, { dataDir: highDir, autoRouteMinScore: Math.min(1, score + 0.02) })
-  const highRecord = highTools.find((tool) => tool.name === 'exp_record')
+  const highRecord = highTools.find((tool) => tool.name === 'engram_record')
   for (const index of [1, 2, 3]) {
     highRecord.execute({ intent: `黑盒测试第 ${index} 轮：技能复用回执`, action: '只走工具入口调用，断言回执三态与 usage 契约', outcome: 'success', typeName: '测试迭代', context: ['代码', '校验'] })
   }
@@ -117,7 +117,7 @@ await check('影子 top5 落盘：usage.jsonl 有 shadow{overlapAt5,tagTop,typeT
   recall.execute({ intent: '黑盒测试 技能复用 回执', tagShadow: true })
   const rows = readUsage(dir, 20)
   const last = rows[rows.length - 1]
-  assert.equal(last.tool, 'exp_recall')
+  assert.equal(last.tool, 'engram_recall')
   assert.ok(last.shadow !== undefined, `usage 行缺 shadow：${JSON.stringify(last).slice(0, 200)}`)
   assert.equal(typeof last.shadow.overlapAt5, 'number')
   assert.ok(Array.isArray(last.shadow.tagTop))

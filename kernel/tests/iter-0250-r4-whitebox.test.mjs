@@ -82,7 +82,7 @@ function storeRow(id, action, context, intent = 'DSH插件 提交 排序') {
 
 /** 影子 usage 行：只给 shadow 内容，便于把「样本」与「非样本」写清楚。 */
 function usageRow(shadow) {
-  return { tool: 'exp_recall', shadow }
+  return { tool: 'engram_recall', shadow }
 }
 
 function applied(queryTags) {
@@ -197,8 +197,8 @@ test('1) tagHitRate：0 个有效 overlap 样本时是 null（不是 0），缺�
     usageRow({ overlapAt5: '5' }),
     usageRow({ overlapAt5: 5.1 }),
     usageRow({ overlapAt5: -0.1 }),
-    { tool: 'exp_recall' },
-    { tool: 'exp_recall', shadow: null },
+    { tool: 'engram_recall' },
+    { tool: 'engram_recall', shadow: null },
   ])
   assert.deepEqual(shadowReport(dataDir), reportExpected(), '没有有效样本时命中率没有分母，必须是 null')
 })

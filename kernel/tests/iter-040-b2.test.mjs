@@ -1,7 +1,7 @@
 /**
  * 0.40 B2 黑盒：标签分级收敛的第二轮独立视角。
  *
- * 黑盒口径：只经 buildTools 产出的工具接口（exp_record / exp_type / exp_family）
+ * 黑盒口径：只经 buildTools 产出的工具接口（engram_record / engram_type / engram_family）
  * 与 HTTP 视图（GET /tag-tree、/tag-registry、/experience，handleRequest + 指向临时库的 live source）
  * 观察行为；不 import family-tools / tag-registry / tools 的内部函数或常量，
  * 也不直接读库文件做断言。唯一的外部读取是打包产物 client.js 与源片 client/55-families.js
@@ -10,12 +10,12 @@
  * 覆盖：
  *   A. /tag-tree：三面齐全、无 action 面、父级=面名；方向/主题/质量的 count/coverage/core 正确，
  *      覆盖率分母=可见行数（含 0 次使用的 core 词 coverage=0），且同一词不串面。
- *   B. exp_type label 四组：action 新词/已登记词都拒；direction 带 family 正常、缺 family 拒、
+ *   B. engram_type label 四组：action 新词/已登记词都拒；direction 带 family 正常、缺 family 拒、
  *      族未登记拒；topic / quality 正常；facet 非字符串（数组/数字/对象/布尔）明确拒。
  *   C. 构建产物：client.js 里标签分级页的 facet 列表也只剩 direction/topic/quality，
  *      且与源片 client/55-families.js 的 Tags() 区块一致（不能只改源码没重建）。
- *   D. exp_record：context 带 action 词时落库 context 不含 action 词（经 /experience 视图读回）。
- *   E. exp_family list query：方向标签（含与主题词混合）仍能命中族。
+ *   D. engram_record：context 带 action 词时落库 context 不含 action 词（经 /experience 视图读回）。
+ *   E. engram_family list query：方向标签（含与主题词混合）仍能命中族。
  *
  * 写入链路一律用 mkdtemp 临时库，绝不碰真实库 C:\Users\yh\WorkDeepSeek\.exp。
  * 运行：node kernel/tests/iter-040-b2.test.mjs
@@ -124,7 +124,7 @@ check('前置 A：临时库写入 4 条经验（跑测试×2 / 写断言 / 改�
   ]
   const rows = {}
   for (const [key, args] of specs) {
-    const out = call('exp_record', args)
+    const out = call('engram_record', args)
     assert.equal(out.skipped, undefined, `记录被拒记（${key}）：${JSON.stringify(out)}`)
     assert.equal(typeof out.id, 'string', `记录没拿到 id（${key}）：${JSON.stringify(out)}`)
     rows[key] = out.id
@@ -133,7 +133,7 @@ check('前置 A：临时库写入 4 条经验（跑测试×2 / 写断言 / 改�
 })
 
 // ---------- 前置 B：登记 + 拒收样本（拒收必须在快照前发生，才能断言未落库） ----------
-check('前置 B：exp_type label 登记方向/主题/质量，并采集 action/非字符串拒收样本', () => {
+check('前置 B：engram_type label 登记方向/主题/质量，并采集 action/非字符串拒收样本', () => {
   const f = needFixture()
   const { rows } = f
   const directionCalls = [
@@ -144,28 +144,28 @@ check('前置 B：exp_type label 登记方向/主题/质量，并采集 action/�
   ]
   f.labels.direction = []
   for (const [tag, id, family] of directionCalls) {
-    const out = call('exp_type', { action: 'label', id, labels: [tag], facet: 'direction', family })
+    const out = call('engram_type', { action: 'label', id, labels: [tag], facet: 'direction', family })
     assert.ok(Array.isArray(out.labels) && out.labels.includes(tag), `方向「${tag}」没挂到经验上：${JSON.stringify(out)}`)
     f.labels.direction.push({ tag, id, family, out })
   }
-  const topic = call('exp_type', { action: 'label', id: rows.r4, labels: ['口径同步'], facet: 'topic' })
+  const topic = call('engram_type', { action: 'label', id: rows.r4, labels: ['口径同步'], facet: 'topic' })
   assert.ok(Array.isArray(topic.labels) && topic.labels.includes('口径同步'), `主题「口径同步」没挂上：${JSON.stringify(topic)}`)
   f.labels.topic = topic
-  const quality = call('exp_type', { action: 'label', id: rows.r2, labels: ['权限边界'], facet: 'quality' })
+  const quality = call('engram_type', { action: 'label', id: rows.r2, labels: ['权限边界'], facet: 'quality' })
   assert.ok(Array.isArray(quality.labels) && quality.labels.includes('权限边界'), `质量「权限边界」没挂上：${JSON.stringify(quality)}`)
   f.labels.quality = quality
   // 拒收样本：action 新词 / action 已登记词 / direction 缺 family / direction 族未登记。
-  f.rejects.actionNew = tryCall('exp_type', { action: 'label', id: rows.r1, labels: ['搬运'], facet: 'action' })
-  f.rejects.actionKnown = tryCall('exp_type', { action: 'label', id: rows.r1, labels: ['验收'], facet: 'action' })
-  f.rejects.dirNoFamily = tryCall('exp_type', { action: 'label', id: rows.r1, labels: ['空方向'], facet: 'direction' })
-  f.rejects.dirUnknownFamily = tryCall('exp_type', { action: 'label', id: rows.r1, labels: ['幽灵方向'], facet: 'direction', family: '不存在的族' })
+  f.rejects.actionNew = tryCall('engram_type', { action: 'label', id: rows.r1, labels: ['搬运'], facet: 'action' })
+  f.rejects.actionKnown = tryCall('engram_type', { action: 'label', id: rows.r1, labels: ['验收'], facet: 'action' })
+  f.rejects.dirNoFamily = tryCall('engram_type', { action: 'label', id: rows.r1, labels: ['空方向'], facet: 'direction' })
+  f.rejects.dirUnknownFamily = tryCall('engram_type', { action: 'label', id: rows.r1, labels: ['幽灵方向'], facet: 'direction', family: '不存在的族' })
   // 非字符串 facet：数组 / 数字 / 对象 / 布尔 各一（标签用单独的拒收词，便于查是否泄露落库）。
   f.rejects.nonString = [['topic'], 3, { facet: 'topic' }, true].map((facet) => ({
     facet,
-    result: tryCall('exp_type', { action: 'label', id: rows.r1, labels: ['拒收标签'], facet }),
+    result: tryCall('engram_type', { action: 'label', id: rows.r1, labels: ['拒收标签'], facet }),
   }))
   // 拒收之后，同一条经验用合法 facet 登记另一个词仍应成功（拒收不能留半写/脏状态）。
-  const legal = call('exp_type', { action: 'label', id: rows.r1, labels: ['数组标签'], facet: 'topic' })
+  const legal = call('engram_type', { action: 'label', id: rows.r1, labels: ['数组标签'], facet: 'topic' })
   assert.ok(Array.isArray(legal.labels) && legal.labels.includes('数组标签'), `拒收后合法登记失败：${JSON.stringify(legal)}`)
   f.labels.legal = legal
 })
@@ -210,9 +210,9 @@ function childNamed(payload, facet, name) {
 }
 
 // ---------- 前置 C：剥离样本（放在树快照之后，保证 total=4） ----------
-check('前置 C：exp_record 记一条 context 带 action 词的经验（供落库剥离断言）', () => {
+check('前置 C：engram_record 记一条 context 带 action 词的经验（供落库剥离断言）', () => {
   const f = needFixture()
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '复核落库后标签是否已剥掉动作词',
     action: '写脚本比对落库后的标签清单',
     outcome: 'failed',
@@ -354,7 +354,7 @@ check('T9 同一标签不串面：方向只在 direction、主题只在 topic、
 })
 
 // =====================================================================
-// 场景 2：exp_type label 四组 + 非字符串 facet
+// 场景 2：engram_type label 四组 + 非字符串 facet
 // =====================================================================
 function rejectOf(key) {
   const f = needFixture()
@@ -510,9 +510,9 @@ check('C4 client.js 全文没有旧的四面标签分级列表残留', () => {
 })
 
 // =====================================================================
-// 场景 4：exp_record 落库 context 剥 action 词（经 /experience 视图读回）
+// 场景 4：engram_record 落库 context 剥 action 词（经 /experience 视图读回）
 // =====================================================================
-check('R1 exp_record 回执剥掉 action 词（校验/提交/验收/沉淀），保留主题词 失败重试', () => {
+check('R1 engram_record 回执剥掉 action 词（校验/提交/验收/沉淀），保留主题词 失败重试', () => {
   const f = needFixture()
   const tags = f.strip.tags
   assert.ok(Array.isArray(tags), `回执应有实际落盘标签：${JSON.stringify(f.strip)}`)
@@ -539,10 +539,10 @@ check('R3 回执标签与视图读回的落库 context 一致', () => {
 })
 
 // =====================================================================
-// 场景 5：exp_family list query 用方向标签仍能命中族
+// 场景 5：engram_family list query 用方向标签仍能命中族
 // =====================================================================
 check('F1 query 方向标签「回归断言」命中族 跑测试（count=2，score>0）', () => {
-  const out = call('exp_family', { action: 'list', query: '回归断言' })
+  const out = call('engram_family', { action: 'list', query: '回归断言' })
   assert.equal(out.query, '回归断言', '回执应回显 query')
   assert.equal(out.total, 4, `全量族数应为 4（跑测试/写断言/改代码/写脚本），实际 ${out.total}`)
   const hit = (out.families || []).find((item) => item.family === '跑测试')
@@ -552,7 +552,7 @@ check('F1 query 方向标签「回归断言」命中族 跑测试（count=2，sc
 })
 
 check('F2 query 方向标签「契约断言」命中族 写断言（count=1）', () => {
-  const out = call('exp_family', { action: 'list', query: '契约断言' })
+  const out = call('engram_family', { action: 'list', query: '契约断言' })
   const hit = (out.families || []).find((item) => item.family === '写断言')
   assert.ok(hit, `方向标签「契约断言」应搜到族「写断言」：${JSON.stringify(out.families)}`)
   assert.ok(Number(hit.score) > 0, `命中族 score 应 >0：${JSON.stringify(hit)}`)
@@ -560,7 +560,7 @@ check('F2 query 方向标签「契约断言」命中族 写断言（count=1）',
 })
 
 check('F3 query 方向标签「边界探针」命中族 改代码（count=1）', () => {
-  const out = call('exp_family', { action: 'list', query: '边界探针' })
+  const out = call('engram_family', { action: 'list', query: '边界探针' })
   const hit = (out.families || []).find((item) => item.family === '改代码')
   assert.ok(hit, `方向标签「边界探针」应搜到族「改代码」：${JSON.stringify(out.families)}`)
   assert.ok(Number(hit.score) > 0, `命中族 score 应 >0：${JSON.stringify(hit)}`)
@@ -568,7 +568,7 @@ check('F3 query 方向标签「边界探针」命中族 改代码（count=1）',
 })
 
 check('F4 方向标签与主题/质量词混合 query 仍命中族（方向仍参与族匹配）', () => {
-  const out = call('exp_family', { action: 'list', query: '回归断言 假绿' })
+  const out = call('engram_family', { action: 'list', query: '回归断言 假绿' })
   assert.equal(out.query, '回归断言 假绿', '回执应回显 query')
   const hit = (out.families || []).find((item) => item.family === '跑测试')
   assert.ok(hit, `混合 query 应仍命中族「跑测试」：${JSON.stringify(out.families)}`)

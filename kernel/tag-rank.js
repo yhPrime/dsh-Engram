@@ -3,7 +3,7 @@
  *
  * 做什么：给定意图，从词表抽 queryTags，再按经验的标签覆盖度给候选排序。
  * 不做什么：
- *  - 不参与默认召回排序/过滤（只有 exp_recall 的 tagShadow=true 才计算）；
+ *  - 不参与默认召回排序/过滤（只有 engram_recall 的 tagShadow=true 才计算）；
  *  - 不看经验的 typeId / typeName（类型完全不参与），用于和簇路由做对照；
  *  - 不改 G / Â / outcome / lifecycle，只读。
  *
@@ -178,7 +178,7 @@ export function shadowReport(dataDir) {
       noDataDir: true,
     }
   }
-  // 报表要按自己的目录加载词表：否则覆盖率随「上一次 exp_recall 加载过哪个目录」漂移。
+  // 报表要按自己的目录加载词表：否则覆盖率随「上一次 engram_recall 加载过哪个目录」漂移。
   try {
     ensureTagOverrides(dir)
   } catch {

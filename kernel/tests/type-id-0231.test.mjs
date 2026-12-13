@@ -39,7 +39,7 @@ function tempDir(tag) {
 await check('① 改名后重新创建旧名：两个类型 id 不同，经验各归各的', () => {
   const dir = tempDir('rename')
   const tools = buildTools(defineTool, { dataDir: dir })
-  const typeTool = tools.find((tool) => tool.name === 'exp_type')
+  const typeTool = tools.find((tool) => tool.name === 'engram_type')
   const store = readStore(dir)
   const first = createType(store, '甲类', '')
   writeStore(dir, store)
@@ -53,8 +53,8 @@ await check('① 改名后重新创建旧名：两个类型 id 不同，经验�
   assert.equal(new Set(ids).size, ids.length, `类型 id 必须唯一：${ids.join(',')}`)
   const names = now.types.map((type) => type.name).sort()
   assert.ok(names.includes('甲类') && names.includes('乙类'), `两个类型都要在：${names.join(',')}`)
-  // 工具入口同样不撞 id（走的是 exp_record 的按需建类型路径）
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  // 工具入口同样不撞 id（走的是 engram_record 的按需建类型路径）
+  const record = tools.find((tool) => tool.name === 'engram_record')
   const a = record.execute({ intent: '0231 探针：甲类建类型', action: '记录到甲类', outcome: 'success', typeName: '甲类' })
   assert.equal(a.typeName, '甲类')
   const listed = typeTool.execute({ action: 'list' })
@@ -125,7 +125,7 @@ await check('⑥ 新类型的 id 是随机分配、不由名字推导，连续�
 await check('④ 只有控制字符的 intent 被拒收，不落库', () => {
   const dir = tempDir('ctrl')
   const tools = buildTools(defineTool, { dataDir: dir })
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  const record = tools.find((tool) => tool.name === 'engram_record')
   for (const intent of ['\u0000\u0001', '\u0007\u001f\u007f\u0085', '\u0001\u0002 \t\n', '\u0001\u3000\u0002']) {
     assert.throws(() => record.execute({ intent, action: '控制字符探针' }), /intent 不能只有空白或控制字符/, `应拒收 ${JSON.stringify(intent)}`)
   }
@@ -136,7 +136,7 @@ await check('④ 只有控制字符的 intent 被拒收，不落库', () => {
 await check('⑤ 只有控制字符的 action 被拒收；控制字符 + 文字正常落库', () => {
   const dir = tempDir('mixed')
   const tools = buildTools(defineTool, { dataDir: dir })
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  const record = tools.find((tool) => tool.name === 'engram_record')
   assert.throws(() => record.execute({ intent: '0231 探针：action 是控制字符', action: '\u0000\u0001' }), /action 不能只有空白或控制字符/)
   const ok = record.execute({ intent: '\u0001 正常任务', action: '正常做法\u0002', outcome: 'success' })
   assert.equal(ok.action, 'added')

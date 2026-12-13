@@ -12,22 +12,22 @@ import { readStore, writeStore, replayFeedback } from '../store.js'
 /**
  * 0.27.0 P0 分族存储 · R14 黑盒（公开入口新组合）
  *
- * 只走公开入口：exp_record / exp_feedback / exp_type / exp_recall
+ * 只走公开入口：engram_record / engram_feedback / engram_type / engram_recall
  * + 迁移工具 CLI。断言落在磁盘事实（族文件集合、`_index.json`、`_type.json`、
  * manifest、字节/mtime、回执）上。所有数据目录都在 os.tmpdir()，用例结束即删。
  *
  * 本轮五组组合（与 R1~R13 已打过的组合不重复）：
- *  1) exp_record 对同一条经验连续改族 8 次，中途把族搬空再重新落回同一族：
+ *  1) engram_record 对同一条经验连续改族 8 次，中途把族搬空再重新落回同一族：
  *     族文件「删掉→同名重建」、hits 逐次 +1、G/GOutcome 纹丝不动、每次只有一份副本；
- *  2) exp_feedback 与 exp_record（改族、不改 outcome）交替：G 始终等于
+ *  2) engram_feedback 与 engram_record（改族、不改 outcome）交替：G 始终等于
  *     「GOutcome + feedback_log 重放」，账本计数与事件数一致，族归属随 record 迁移而
  *     feedback 不搬族；
- *  3) exp_type assign 后 source/target 的 created 标记：搬空源分类必须带 created:true，
+ *  3) engram_type assign 后 source/target 的 created 标记：搬空源分类必须带 created:true，
  *     拿到行的目标必须撤掉 created；同一行再搬回、再搬走仍按此规则，删 manifest 后保持；
  *  4) 迁移前在旧布局（buckets）上连续 3 次 dry-run（原库零写盘、不建 library/、
  *     不落临时副本、三次输出一致），再真正迁移；迁移后连续 3 次 dry-run 同样零写盘、
  *     三次输出一致；
- *  5) 删 manifest 后**直接** exp_recall（不先跑 exp_type list）：命中证据逐条对应磁盘
+ *  5) 删 manifest 后**直接** engram_recall（不先跑 engram_type list）：命中证据逐条对应磁盘
  *     族文件与 typeName、同名族仍分归各分类、重族行与未分族行的归属不变、空分类
  *     created 不丢；第二次删 manifest 再召回仍一致，且 manifest 已就绪时召回是只读。
  */
@@ -329,11 +329,11 @@ function ledgerOf(row) {
 
 /* ================================================================ 1) 连续改族 8 次（含搬空重族） */
 
-test('R14-01) exp_record 连续改族 8 次含搬空重族：族文件删掉后同名重建、hits 逐次 +1、G/GOutcome 不变、每步只有一份副本', () => {
+test('R14-01) engram_record 连续改族 8 次含搬空重族：族文件删掉后同名重建、hits 逐次 +1、G/GOutcome 不变、每步只有一份副本', () => {
   const dir = familyFixture(seedStore(), 'family-cycle8')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const base = { intent: 'R14 连续改族', action: 'r14 family cycle', context: ['DSH插件', '校验'], typeName: '开发', outcome: 'success' }
     const made = record.execute({ ...base, family: '推送' }, AGENT)
     assert.equal(made.action, 'added')
@@ -415,13 +415,13 @@ test('R14-01) exp_record 连续改族 8 次含搬空重族：族文件删掉后�
 
 /* ================================================================ 2) feedback 与 record 交替 */
 
-test('R14-02) exp_feedback 与 exp_record（只改族不换 outcome）交替：G 恒等于 GOutcome+日志重放，账本与事件数一致，族随 record 迁移而 feedback 不搬族', () => {
+test('R14-02) engram_feedback 与 engram_record（只改族不换 outcome）交替：G 恒等于 GOutcome+日志重放，账本与事件数一致，族随 record 迁移而 feedback 不搬族', () => {
   const dir = familyFixture(seedStore(), 'feedback-record-alternate')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const recall = toolOf(tools, 'engram_recall')
     const base = { intent: 'R14 反馈改族交替', action: 'r14 feedback record alternate', context: ['DSH插件', '校验'], typeName: '开发' }
     const made = record.execute({ ...base, family: '校验', outcome: 'success' }, AGENT)
     assert.equal(made.action, 'added')
@@ -521,12 +521,12 @@ test('R14-02) exp_feedback 与 exp_record（只改族不换 outcome）交替：G
 
 /* ================================================================ 3) assign 后 source/target created */
 
-test('R14-03) exp_type assign 后 source created 与 target created：搬空源分类带 created:true、拿到行的目标撤掉 created，来回搬仍按此规则且删 manifest 后保持', () => {
+test('R14-03) engram_type assign 后 source created 与 target created：搬空源分类带 created:true、拿到行的目标撤掉 created，来回搬仍按此规则且删 manifest 后保持', () => {
   const dir = familyFixture(seedStore(), 'assign-created')
   try {
     const tools = makeTools(dir)
-    const typeTool = toolOf(tools, 'exp_type')
-    const record = toolOf(tools, 'exp_record')
+    const typeTool = toolOf(tools, 'engram_type')
+    const record = toolOf(tools, 'engram_record')
 
     // 前置：单行分类（有 1 行）与空柜（0 行、显式创建）。
     const single = typeTool.execute({ action: 'create', name: '单行' }, AGENT)
@@ -685,7 +685,7 @@ test('R14-04) 迁移前旧布局 3 次 dry-run（原库零写盘、不建 librar
 
     // C1) 迁移后再建一个 0 行空分类，之后 3 次 dry-run：零写盘、空档案柜不被删/改。
     const tools = makeTools(dir)
-    const empty = toolOf(tools, 'exp_type').execute({ action: 'create', name: '空柜' }, AGENT)
+    const empty = toolOf(tools, 'engram_type').execute({ action: 'create', name: '空柜' }, AGENT)
     const emptyId = String(empty.typeId)
     assert.equal(indexOf(dir, emptyId).created, true, '迁移后创建的空分类应带 created:true')
     assert.deepEqual(auditTriple(dir), [], '迁移后新建空分类的四方对账')
@@ -721,14 +721,14 @@ test('R14-04) 迁移前旧布局 3 次 dry-run（原库零写盘、不建 librar
 
 /* ================================================================ 5) 删 manifest 后直接 recall */
 
-test('R14-05) 删 manifest 后直接 exp_recall：命中证据逐条对应磁盘族文件与 typeName，同名族分归各分类、重族行与未分族行归属不变、空分类 created 不丢，二次删除重建一致', () => {
+test('R14-05) 删 manifest 后直接 engram_recall：命中证据逐条对应磁盘族文件与 typeName，同名族分归各分类、重族行与未分族行归属不变、空分类 created 不丢，二次删除重建一致', () => {
   const dir = familyFixture(sameFamilySeed(), 'manifest-loss-recall-direct')
   try {
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const feedback = toolOf(tools, 'exp_feedback')
-    const typeTool = toolOf(tools, 'exp_type')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const feedback = toolOf(tools, 'engram_feedback')
+    const typeTool = toolOf(tools, 'engram_type')
+    const recall = toolOf(tools, 'engram_recall')
     const base = { intent: 'R14 重族召回行', action: 'r14 re-form family', context: ['DSH插件', '推送'], typeName: '开发' }
 
     // 造一条「归档」行 → 反馈 → 搬到推送（归档搬空）→ 再搬回归档（同名重建）。
@@ -786,7 +786,7 @@ test('R14-05) 删 manifest 后直接 exp_recall：命中证据逐条对应磁盘
       assert.deepEqual(familyFileHashes(dir), hashesBefore, `${label}：重建改写了族数据文件`)
     }
 
-    // 删 manifest → 不跑 exp_type list，直接召回，由召回触发重建。
+    // 删 manifest → 不跑 engram_type list，直接召回，由召回触发重建。
     fs.rmSync(path.join(dir, 'manifest.json'))
     assert.equal(fs.existsSync(path.join(dir, 'manifest.json')), false, '前置：manifest 应已删除')
     checkRecall('第一次删 manifest 后直接召回')
@@ -829,7 +829,7 @@ test('R14-05) 删 manifest 后直接 exp_recall：命中证据逐条对应磁盘
     const settled = snapshotTree(dir)
     const again = recall.execute({ intent: '开发推送一', limit: 8, detail: true, all: true }, AGENT)
     assert.ok((again.candidates || []).flatMap((candidate) => candidate.evidence || []).length > 0, 'manifest 就绪后召回没有证据')
-    assert.deepEqual(snapshotDiff(snapshotTree(dir), settled), [], 'manifest 已就绪时 exp_recall 仍写盘')
+    assert.deepEqual(snapshotDiff(snapshotTree(dir), settled), [], 'manifest 已就绪时 engram_recall 仍写盘')
 
     // 第二次删 manifest（此时族已重族、含反馈字节）→ 直接召回：命中与归属仍一致。
     fs.rmSync(path.join(dir, 'manifest.json'))

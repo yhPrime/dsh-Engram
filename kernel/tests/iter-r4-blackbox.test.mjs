@@ -4,7 +4,7 @@
  *
  * 纪律：
  * - 只 import `kernel/engine.js` 的 `createTools`，不 import `kernel/skills.js` 内部函数；
- *   造数据全走 exp_record / exp_consolidate / exp_feedback，取正文只走 exp_recall。
+ *   造数据全走 engram_record / engram_consolidate / engram_feedback，取正文只走 engram_recall。
  * - 会话是手搓的假会话（seq + surface.nodes + eventAt），模拟宿主可见面；真实宿主接受度属人工未验。
  *
  * 本轮新角度（相对 iter-blackbox 8 条、iter-r2-blackbox 6 条、iter-r3-blackbox 6 条）：
@@ -120,7 +120,7 @@ const readUsageRows = (dataDir) => readUsageText(dataDir)
   .filter((line) => line.trim() !== '')
   .map((line) => JSON.parse(line))
 
-const recallRows = (dataDir) => readUsageRows(dataDir).filter((row) => row.tool === 'exp_recall')
+const recallRows = (dataDir) => readUsageRows(dataDir).filter((row) => row.tool === 'engram_recall')
 const hitRows = (dataDir) => recallRows(dataDir).filter((row) => row.hit === true)
 const failedRows = (dataDir) => recallRows(dataDir).filter((row) => row.ok === false)
 const jsonLength = (value) => JSON.stringify(value).length
@@ -129,9 +129,9 @@ const sha16 = (text) => createHash('sha256').update(String(text || ''), 'utf8').
 /** 用工具入口沉淀一个高确定技能：3 条同族样本（2 正 1 负，显式 taskId）→ 沉淀 → helped ×3。 */
 function seedSkill(tools, options) {
   const tag = randomUUID().slice(0, 8)
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   const samples = [
     { action: `保存为 UTF-8 BOM 并用 CRLF 换行（${tag}）`, outcome: 'success' },
     { action: `用 BOM 编码保存 ps1，换行统一 CRLF（${tag}）`, outcome: 'success' },
@@ -170,7 +170,7 @@ function makeWorld(config = {}) {
     skillName: 'PowerShell 脚本编码 R4',
     body: FULL_BODY,
   })
-  return { dataDir, tools, recall: toolOf(tools, 'exp_recall'), skill }
+  return { dataDir, tools, recall: toolOf(tools, 'engram_recall'), skill }
 }
 
 /** 假宿主会话：seq + surface.nodes（可见面）+ eventAt。 */
@@ -317,7 +317,7 @@ await check('2 intent 边界：空串/纯空白/0/null/false 报错；4000 字�
 await check('3 三连击（3 条 150 字超长标题）：第 2/3 次 ≤400 且字数不涨、锚点 ≤60；压缩后重给全文、再命中回复用', () => {
   const dataDir = newDataDir()
   const tools = createTools({ dataDir, autoBind: false })
-  const recall = toolOf(tools, 'exp_recall')
+  const recall = toolOf(tools, 'engram_recall')
   const seeded = seedSkill(tools, {
     intent: INTENT_A,
     typeName: TYPE_A,
@@ -419,7 +419,7 @@ await check('4 usage：chars 精确等于回执长度、reuseReason 覆盖四态
   assert.throws(() => world.recall.execute({ intent: '' }, hostU.exec), /需要 intent/)
 
   const allRows = recallRows(world.dataDir)
-  assert.equal(allRows.length, 8, `本场景应有 8 条 exp_recall 行（6 命中 + 1 非命中 + 1 失败），实际 ${allRows.length}`)
+  assert.equal(allRows.length, 8, `本场景应有 8 条 engram_recall 行（6 命中 + 1 非命中 + 1 失败），实际 ${allRows.length}`)
   const six = allRows.slice(0, 6)
   const expectedBodies = timeline.map((item) => item.out.skill && typeof item.out.skill === 'object' ? item.out.skill.body : '')
   const expectedHash = sha16(expectedBodies[0])
@@ -493,7 +493,7 @@ await check('5 热切换：关闭期两次全文且不记账（注册表空）�
   const dataDir = newDataDir()
   const config = { dataDir, autoBind: false, skillCatalog: false }
   const tools = createTools(config)
-  const recall = toolOf(tools, 'exp_recall')
+  const recall = toolOf(tools, 'engram_recall')
   const world = { dataDir }
   const skillA = seedSkill(tools, {
     intent: INTENT_A,
@@ -603,7 +603,7 @@ await check('6 错误分支不污染注册表：{intent,no-such} 不退回检索
   assert.ok(jsonLength(afterErrors) <= 400)
   const afterRow = hitRows(world.dataDir).at(-1)
   assert.equal(afterRow.catalogSize, 1, '错误分支不得让 catalogSize 虚增')
-  assert.equal(recallRows(world.dataDir).filter((row) => row.tool === 'exp_recall').length, 3)
+  assert.equal(recallRows(world.dataDir).filter((row) => row.tool === 'engram_recall').length, 3)
 
   // E. 全新会话：错误分支没有在全局留下「已给过」的假状态。
   const fresh = newHost('error-fresh')
@@ -614,7 +614,7 @@ await check('6 错误分支不污染注册表：{intent,no-such} 不退回检索
 
   // F. 错误分支全在查找阶段返回：usage 里不得出现被查找的坏 slug，行数只含成功调用。
   const rows = recallRows(world.dataDir)
-  assert.equal(rows.length, 4, `本场景应有 4 条 exp_recall 行（3 成功 + 1 非命中），实际 ${rows.length}`)
+  assert.equal(rows.length, 4, `本场景应有 4 条 engram_recall 行（3 成功 + 1 非命中），实际 ${rows.length}`)
   assert.ok(rows.every((row) => row.skill !== 'r4-bb-no-such'), 'usage 不得记录 no-such 的 skill')
   assert.ok(rows.every((row) => row.ok !== false), '本场景没有抛错调用，不应有 ok:false 行')
 })

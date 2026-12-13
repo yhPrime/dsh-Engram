@@ -12,7 +12,7 @@
  *  4) GET /exp-ui/api/shadow-report 路由契约：live 200 + 字段齐全且与 shadowReport 逐字一致、只读；
  *     空库 200 全 null；POST 405；mock 400 unsupported。
  *
- * 纪律：写入/召回只走 createTools 暴露的 exp_record / exp_recall；路由只经 shell.js 的 handleRequest；
+ * 纪律：写入/召回只走 createTools 暴露的 engram_record / engram_recall；路由只经 shell.js 的 handleRequest；
  * 所有数据目录都在 os.tmpdir() 下，不碰真实经验库 C:\Users\yh\WorkDeepSeek\.exp。
  *
  * Run: node --test kernel/tests/iter-0250-r4-blackbox.test.mjs
@@ -68,18 +68,18 @@ function toolOf(tools, name) {
 }
 
 function recordRows(dataDir, rows) {
-  const record = toolOf(makeTools(dataDir), 'exp_record')
+  const record = toolOf(makeTools(dataDir), 'engram_record')
   return rows.map((row) => record.execute({ ...row, outcome: row.outcome || 'success' }, AGENT))
 }
 
 /** tagRank 传 undefined = 不配置，走内核默认档。 */
 function recallTool(dataDir, tagRank, extra = {}) {
   const config = tagRank === undefined ? { ...extra } : { tagRank, ...extra }
-  return toolOf(makeTools(dataDir, config), 'exp_recall')
+  return toolOf(makeTools(dataDir, config), 'engram_recall')
 }
 
 function recallUsageRows(dataDir) {
-  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'exp_recall')
+  return readUsage(dataDir, 5000).filter((row) => row && row.tool === 'engram_recall')
 }
 
 function lastRecallUsage(dataDir) {
@@ -218,17 +218,17 @@ test('1) shadowReport 对手工 usage 精确给出 samples/median/ratio/hitRate/
       { intent: '修复登录失败错误', action: '看日志', context: ['提交'] },
       { intent: '写周报总结', action: '列要点', context: [] },
     ])
-    // 覆盖掉 exp_record 自己的 usage 行，只留下 9 行人工构造的召回样本。
+    // 覆盖掉 engram_record 自己的 usage 行，只留下 9 行人工构造的召回样本。
     writeUsageRows(dataDir, [
-      { tool: 'exp_recall', shadow: { overlapAt5: 5, tagRankApplied: { mode: 'shadow', queryTags: ['DSH插件', '提交'], explicit: 0, merged: 2 } } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 3, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 0, merged: 0 } } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 0, tagRankApplied: { mode: 'shadow', queryTags: ['课件'], explicit: 1, merged: 1 } } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 2.5 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 5.1, tagRankApplied: { mode: 'shadow', queryTags: ['版式'] } } },
-      { tool: 'exp_recall', shadow: { overlapAt5: -0.1 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: null } },
-      { tool: 'exp_recall', shadow: null },
-      { tool: 'exp_recall' },
+      { tool: 'engram_recall', shadow: { overlapAt5: 5, tagRankApplied: { mode: 'shadow', queryTags: ['DSH插件', '提交'], explicit: 0, merged: 2 } } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 3, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 0, merged: 0 } } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 0, tagRankApplied: { mode: 'shadow', queryTags: ['课件'], explicit: 1, merged: 1 } } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 2.5 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 5.1, tagRankApplied: { mode: 'shadow', queryTags: ['版式'] } } },
+      { tool: 'engram_recall', shadow: { overlapAt5: -0.1 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: null } },
+      { tool: 'engram_recall', shadow: null },
+      { tool: 'engram_recall' },
     ])
     const usageFile = path.join(dataDir, 'usage.jsonl')
     const before = fs.readFileSync(usageFile, 'utf8')
@@ -275,24 +275,24 @@ test('2) shadowReport 与原始 usage 独立复算一致：越界/非数字剔�
     ;[5, 0, 1, 2.5, 3, 4, 0, 5].forEach((overlap, index) => {
       const ready = index % 3 !== 0
       rows.push({
-        tool: 'exp_recall',
+        tool: 'engram_recall',
         shadow: { overlapAt5: overlap, tagRankApplied: { mode: 'shadow', queryTags: ready ? [`标签${index}`] : [], explicit: 0, merged: ready ? 1 : 0 } },
       })
     })
     // 只有 tagRankApplied、没有 overlap 的行：计入 tagRankSamples，不计入 samples。
-    rows.push({ tool: 'exp_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: ['甲'] } } })
-    rows.push({ tool: 'exp_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: [] } } })
-    rows.push({ tool: 'exp_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: '不是数组' } } })
+    rows.push({ tool: 'engram_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: ['甲'] } } })
+    rows.push({ tool: 'engram_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: [] } } })
+    rows.push({ tool: 'engram_recall', shadow: { tagRankApplied: { mode: 'shadow', queryTags: '不是数组' } } })
     // 越界/非数字 overlap：一律不进 samples；但同一行有 tagRankApplied 时仍算 tagRank 样本。
-    rows.push({ tool: 'exp_recall', shadow: { overlapAt5: '3' } })
-    rows.push({ tool: 'exp_recall', shadow: { overlapAt5: true } })
-    rows.push({ tool: 'exp_recall', shadow: { overlapAt5: null } })
-    rows.push({ tool: 'exp_recall', shadow: { overlapAt5: -1 } })
-    rows.push({ tool: 'exp_recall', shadow: { overlapAt5: 6 } })
-    rows.push({ tool: 'exp_recall', shadow: null })
-    rows.push({ tool: 'exp_recall' })
+    rows.push({ tool: 'engram_recall', shadow: { overlapAt5: '3' } })
+    rows.push({ tool: 'engram_recall', shadow: { overlapAt5: true } })
+    rows.push({ tool: 'engram_recall', shadow: { overlapAt5: null } })
+    rows.push({ tool: 'engram_recall', shadow: { overlapAt5: -1 } })
+    rows.push({ tool: 'engram_recall', shadow: { overlapAt5: 6 } })
+    rows.push({ tool: 'engram_recall', shadow: null })
+    rows.push({ tool: 'engram_recall' })
     // 合法 overlap + 非空 queryTags：两边都要计入。
-    rows.push({ tool: 'exp_recall', shadow: { overlapAt5: 2, tagRankApplied: { mode: 'shadow', queryTags: ['乙', '丙'] } } })
+    rows.push({ tool: 'engram_recall', shadow: { overlapAt5: 2, tagRankApplied: { mode: 'shadow', queryTags: ['乙', '丙'] } } })
     // 坏 JSON 行：readUsage 与独立解析都应跳过。
     rows.push('{ 这不是合法 JSON')
 
@@ -319,8 +319,8 @@ test('2) shadowReport 与原始 usage 独立复算一致：越界/非数字剔�
 
     // 0 样本 → hitRate/median/ratio 全 null；有样本且全 0 → 必须是 0，不能变成 null。
     writeUsageRows(zeroDir, [
-      { tool: 'exp_recall', shadow: { overlapAt5: 0 } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 0 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 0 } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 0 } },
     ])
     const zero = shadowReport(zeroDir)
     assert.equal(zero.samples, 2)
@@ -331,7 +331,7 @@ test('2) shadowReport 与原始 usage 独立复算一致：越界/非数字剔�
     assert.equal(zero.tagReadyRate, null, '没有 tagRank 样本时可用率应为 null')
 
     // 有 tagRankApplied 但 queryTags 为空：可用率是 0（不是 null）。
-    writeUsageRows(notReadyDir, [{ tool: 'exp_recall', shadow: { overlapAt5: null, tagRankApplied: { mode: 'shadow', queryTags: [] } } }])
+    writeUsageRows(notReadyDir, [{ tool: 'engram_recall', shadow: { overlapAt5: null, tagRankApplied: { mode: 'shadow', queryTags: [] } } }])
     const notReady = shadowReport(notReadyDir)
     assert.equal(notReady.samples, 0)
     assert.equal(notReady.overlapMedian, null)
@@ -565,8 +565,8 @@ test('6) GET /shadow-report：live 200 字段齐全且与 shadowReport 一致、
       { intent: '写周报总结', action: '列要点', context: [] },
     ])
     writeUsageRows(dataDir, [
-      { tool: 'exp_recall', shadow: { overlapAt5: 4, tagRankApplied: { mode: 'shadow', queryTags: ['DSH插件'], explicit: 0, merged: 1 } } },
-      { tool: 'exp_recall', shadow: { overlapAt5: 0, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 0, merged: 0 } } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 4, tagRankApplied: { mode: 'shadow', queryTags: ['DSH插件'], explicit: 0, merged: 1 } } },
+      { tool: 'engram_recall', shadow: { overlapAt5: 0, tagRankApplied: { mode: 'shadow', queryTags: [], explicit: 0, merged: 0 } } },
     ])
     const usageFile = path.join(dataDir, 'usage.jsonl')
     const usageBefore = fs.readFileSync(usageFile, 'utf8')

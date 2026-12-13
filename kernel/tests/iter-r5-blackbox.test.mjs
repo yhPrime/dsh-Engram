@@ -3,7 +3,7 @@
  *
  * 纪律：
  * - 只 import `kernel/engine.js` 的 `createTools`，不 import `kernel/skills.js` 内部函数；
- *   造数据全走 exp_record / exp_consolidate / exp_feedback，取正文只走 exp_recall。
+ *   造数据全走 engram_record / engram_consolidate / engram_feedback，取正文只走 engram_recall。
  * - 会话是手搓的假会话（seq + surface.nodes + eventAt），模拟宿主可见面；真实宿主接受度属人工未验。
  *
  * 本轮新角度（相对 iter-blackbox 8 条、iter-r2/r3/r4-blackbox 各 6 条；不重跑既有断言）：
@@ -102,7 +102,7 @@ const readUsageRows = (dataDir) => readUsageText(dataDir)
   .filter((line) => line.trim() !== '')
   .map((line) => JSON.parse(line))
 
-const recallRows = (dataDir) => readUsageRows(dataDir).filter((row) => row.tool === 'exp_recall')
+const recallRows = (dataDir) => readUsageRows(dataDir).filter((row) => row.tool === 'engram_recall')
 const hitRows = (dataDir) => recallRows(dataDir).filter((row) => row.hit === true)
 const jsonLength = (value) => JSON.stringify(value).length
 const sha16 = (text) => createHash('sha256').update(String(text || ''), 'utf8').digest('hex').slice(0, 16)
@@ -110,9 +110,9 @@ const sha16 = (text) => createHash('sha256').update(String(text || ''), 'utf8').
 /** 用工具入口沉淀一个技能：3 条同族样本（2 正 1 负）→ 沉淀 → helped ×N（N=0 时就是未养熟的 trial 技能）。 */
 function seedSkill(tools, options) {
   const tag = randomUUID().slice(0, 8)
-  const record = toolOf(tools, 'exp_record')
-  const consolidate = toolOf(tools, 'exp_consolidate')
-  const feedback = toolOf(tools, 'exp_feedback')
+  const record = toolOf(tools, 'engram_record')
+  const consolidate = toolOf(tools, 'engram_consolidate')
+  const feedback = toolOf(tools, 'engram_feedback')
   const samples = [
     { action: `保存为 UTF-8 BOM 并用 CRLF 换行（${tag}）`, outcome: 'success' },
     { action: `用 BOM 编码保存 ps1，换行统一 CRLF（${tag}）`, outcome: 'success' },
@@ -152,7 +152,7 @@ function makeWorld(config = {}) {
     skillName: 'PowerShell 脚本编码 R5',
     body: bodyWith(MARK_A),
   })
-  return { dataDir, tools, recall: toolOf(tools, 'exp_recall'), slug }
+  return { dataDir, tools, recall: toolOf(tools, 'engram_recall'), slug }
 }
 
 /** 假宿主会话：seq + surface.nodes（可见面）+ eventAt。 */
@@ -175,7 +175,7 @@ const simulateHostAppend = (host, nodes) => {
 await check('1 参数组合：显式 skill 压过命中另一技能的 intent；context/cluster 只作用于检索；load 首访仍 first；trial 形态', () => {
   const dataDir = newDataDir()
   const tools = createTools({ dataDir, autoBind: false })
-  const recall = toolOf(tools, 'exp_recall')
+  const recall = toolOf(tools, 'engram_recall')
   const slugA = seedSkill(tools, {
     intent: INTENT_A,
     typeName: '环境 / 部署',
@@ -342,7 +342,7 @@ await check('3 三连击：无可用锚点时 anchors=[] 且仍 ≤400 带重取
   // A. 无可用锚点：正文只有一个被跳过的 `## Resources` + 一个 h3，复用回执必须仍是合法短回执。
   const dataDirA = newDataDir()
   const toolsA = createTools({ dataDir: dataDirA, autoBind: false })
-  const recallA = toolOf(toolsA, 'exp_recall')
+  const recallA = toolOf(toolsA, 'engram_recall')
   const noAnchorBody = [
     '# 何时用',
     '处理 CSV 导出编码。',
@@ -384,7 +384,7 @@ await check('3 三连击：无可用锚点时 anchors=[] 且仍 ≤400 带重取
   // B. 4 万字正文：首给按 30000 上限裁剪并标 bodyTruncated；复用回执的 reused.chars 记原始长度。
   const dataDirB = newDataDir()
   const toolsB = createTools({ dataDir: dataDirB, autoBind: false })
-  const recallB = toolOf(toolsB, 'exp_recall')
+  const recallB = toolOf(toolsB, 'engram_recall')
   const hugeBody = [
     '# 何时用',
     '写超长脚本时。',
@@ -468,7 +468,7 @@ await check('4 usage：无宿主会话不写 session 但仍带 bodyHash/reused/c
   // C. catalogSize 上限：catalogMaxSkills=1 时同时命中的两个技能只能留一个，被挤掉的再命中回到 first。
   const dataDirC = newDataDir()
   const toolsC = createTools({ dataDir: dataDirC, autoBind: false, catalogMaxSkills: 1 })
-  const recallC = toolOf(toolsC, 'exp_recall')
+  const recallC = toolOf(toolsC, 'engram_recall')
   const slugC1 = seedSkill(toolsC, { intent: INTENT_A, typeName: '环境 / 部署', skillName: '上限 A R5', body: bodyWith(MARK_A) })
   const slugC2 = seedSkill(toolsC, { intent: INTENT_B, typeName: '课件 / PPT', skillName: '上限 B R5', body: bodyWith(MARK_B) })
   const hostC = newHost('usage-cap')
@@ -500,7 +500,7 @@ await check('5 热切换：关闭期不刷新 givenAt（关闭期被压缩 → �
   const dataDir = newDataDir()
   const config = { dataDir, autoBind: false }
   const tools = createTools(config)
-  const recall = toolOf(tools, 'exp_recall')
+  const recall = toolOf(tools, 'engram_recall')
   seedSkill(tools, { intent: INTENT_A, typeName: '环境 / 部署', skillName: '热切换 R5', body: bodyWith(MARK_A) })
   const host = newHost('toggle')
   const first = recall.execute({ intent: INTENT_A }, host.exec)
@@ -547,7 +547,7 @@ await check('5 热切换：关闭期不刷新 givenAt（关闭期被压缩 → �
 await check('6 错误分支：路径式/嵌套/空前缀坏 slug 只报 no-such；双技能不被挤掉；错误不刷新 givenAt', () => {
   const dataDir = newDataDir()
   const tools = createTools({ dataDir, autoBind: false })
-  const recall = toolOf(tools, 'exp_recall')
+  const recall = toolOf(tools, 'engram_recall')
   const slugA = seedSkill(tools, { intent: INTENT_A, typeName: '环境 / 部署', skillName: '错误 A R5', body: bodyWith(MARK_A) })
   const slugB = seedSkill(tools, { intent: INTENT_B, typeName: '课件 / PPT', skillName: '错误 B R5', body: bodyWith(MARK_B) })
   const host = newHost('error')

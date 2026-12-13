@@ -5,11 +5,11 @@
  * 第 1 轮修复（计划书 §10「四轮迭代」第 1 轮 8 处缺陷，本文件覆盖 7 条）：
  *  1) classifyAutoTurn：objectMinSteps=1 合法（≥1 不再静默回退 3）
  *  2) validateFamilyName：v 前缀版本号、空/未分族/对象词/泛词/超长/路径都拒
- *  3) exp_record.force：只覆盖记录门槛，不覆盖族名合法性
+ *  3) engram_record.force：只覆盖记录门槛，不覆盖族名合法性
  *  4) store 族推导：泛词动作标签（推送/校验/提交…）不当族，跳过落 specificFamilyOf
- *  5) exp_record 引用方向：跨族拒收；同族已登记方向接受
- *  6) exp_type 有 labels 参数；direction 登记要求归属族已登记（经验行或 families.json）
- *  7) 裸命令/裸单步 suggestion 指路 exp_object
+ *  5) engram_record 引用方向：跨族拒收；同族已登记方向接受
+ *  6) engram_type 有 labels 参数；direction 登记要求归属族已登记（经验行或 families.json）
+ *  7) 裸命令/裸单步 suggestion 指路 engram_object
  *
  * 边界探针：objectMinSteps=0/1/2/999；族名 12 字 vs 13 字；direction 带空格/超长；
  *          specificFamilyOf 多处命中优先级；validateFamilyName 的 v 前缀多种写法（v1/V2.0/v1.2.3.4）。
@@ -136,7 +136,7 @@ check('2) [缺陷] 裸版本号 v1 / V1 未按版本号拒绝（只拦带点的�
     assert.throws(
       () => validateFamilyName(value),
       /路径\/版本号/u,
-      `${value} 是裸版本号，应被拒（会传导到 exp_family create / exp_record.family）`,
+      `${value} 是裸版本号，应被拒（会传导到 engram_family create / engram_record.family）`,
     )
   }
 })
@@ -197,8 +197,8 @@ check('1) objectMinSteps=1：0 次交付仍 experience；非交付工具不计',
   assert.equal(classifyAutoTurn([
     { name: 'read', args: {} },
     { name: 'grep', args: {} },
-    { name: 'exp_record', args: {} },
-    { name: 'exp_object', args: {} },
+    { name: 'engram_record', args: {} },
+    { name: 'engram_object', args: {} },
   ], { objectMinSteps: 1 }), 'experience')
 })
 
@@ -373,10 +373,10 @@ saveTagOverride(toolDir, { name: '契约断言', facet: 'direction', family: '�
 saveTagOverride(toolDir, { name: 'PR 回写', facet: 'direction', family: 'git 推送' })
 
 // —————————————————————————————————————————————————————————————
-// 3) exp_record.force：只覆盖记录门槛，不覆盖族名合法性
+// 3) engram_record.force：只覆盖记录门槛，不覆盖族名合法性
 // —————————————————————————————————————————————————————————————
 check('3) force 覆盖通用单步门槛：force + npm test 可记，族按动作推导', () => {
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '记一条环境怪癖', action: 'npm test', outcome: 'success', force: true,
   })
   assert.notEqual(out.skipped, true, JSON.stringify(out))
@@ -387,7 +387,7 @@ check('3) force 覆盖通用单步门槛：force + npm test 可记，族按动�
 })
 
 check('3) 对照：同一通用单步不加 force 仍拒记（门槛本身没被放宽）', () => {
-  const out = call('exp_record', { intent: '日常巡检', action: 'npm test', outcome: 'success' })
+  const out = call('engram_record', { intent: '日常巡检', action: 'npm test', outcome: 'success' })
   assertSkipped(out, /通用单步/u)
 })
 
@@ -402,7 +402,7 @@ check('3) force 不覆盖族名合法性：对象词/泛词/路径/版本/超长
     ['超长', '改'.repeat(13), /最多 12 字/u],
   ]
   for (const [label, family, pattern] of cases) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `force ${label} 探针`, action: '改 a.js 补注释', outcome: 'success', family, force: true,
     })
     assert.equal(out.skipped, true, `${label}（${family}）force 不应放行：${JSON.stringify(out)}`)
@@ -414,7 +414,7 @@ check('3) force 不覆盖族名合法性：对象词/泛词/路径/版本/超长
 })
 
 check('3) 负面结果放行记录门槛，但不放行违规族名（无 force 同样拒）', () => {
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '记一条失败经验', action: '改 a.js 补注释', outcome: 'failed', family: '代码',
   })
   assert.equal(out.skipped, true)
@@ -423,28 +423,28 @@ check('3) 负面结果放行记录门槛，但不放行违规族名（无 force 
 
 check('3) force 不覆盖空动作：空/空白 action + force 仍拒', () => {
   for (const action of ['', '   ']) {
-    const out = call('exp_record', { intent: '只有意图', action, outcome: 'success', force: true })
+    const out = call('engram_record', { intent: '只有意图', action, outcome: 'success', force: true })
     assertSkipped(out, /没有可执行动作/u)
   }
 })
 
 check('3) 族名长度边界在记录路径同样生效：12 字可记、13 字拒', () => {
-  const ok = call('exp_record', {
+  const ok = call('engram_record', {
     intent: '记一条十二字族名的做法', action: '改 a.js 补注释', outcome: 'success', family: '改'.repeat(12),
   })
   assert.notEqual(ok.skipped, true, JSON.stringify(ok))
   assert.equal([...rowById(ok.id).family].length, 12)
-  const bad = call('exp_record', {
+  const bad = call('engram_record', {
     intent: '记一条十三字族名的做法', action: '改 a.js 补注释', outcome: 'success', family: '改'.repeat(13),
   })
   assertSkipped(bad, /族名不合法|最多 12 字/u)
 })
 
 // —————————————————————————————————————————————————————————————
-// 5) exp_record 引用方向：同族接受、跨族拒收（显式/推导族都要查）
+// 5) engram_record 引用方向：同族接受、跨族拒收（显式/推导族都要查）
 // —————————————————————————————————————————————————————————————
 check('5) 同族已登记方向：接受并落库', () => {
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '给插件写契约断言的做法', action: '按宿主契约写断言并跑绿', outcome: 'success',
     family: '写断言', labels: ['契约断言'],
   })
@@ -458,7 +458,7 @@ check('5) 同族已登记方向：接受并落库', () => {
 
 check('5) 跨族已登记方向：拒收并报出归属族', () => {
   const before = rowsNow().length
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '给插件写契约断言的做法（跨族方向）', action: '按宿主契约写断言并跑绿', outcome: 'success',
     family: '写断言', labels: ['PR 回写'],
   })
@@ -468,7 +468,7 @@ check('5) 跨族已登记方向：拒收并报出归属族', () => {
 })
 
 check('5) 未显式给 family 时，推导族也参与方向归属校验', () => {
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '把提交推到远端', action: 'git push origin main', outcome: 'success', labels: ['契约断言'],
   })
   assertSkipped(out, /不符/u)
@@ -476,8 +476,8 @@ check('5) 未显式给 family 时，推导族也参与方向归属校验', () =>
   assert.match(out.reason, /git 推送/u)
 })
 
-check('5) 归属族按族键归一（大小写/多余空格）：exp_record 路径仍接受同族方向', () => {
-  const out = call('exp_record', {
+check('5) 归属族按族键归一（大小写/多余空格）：engram_record 路径仍接受同族方向', () => {
+  const out = call('engram_record', {
     intent: '用 git 推送交付并补 PR 回写', action: 'git push origin main 并补 PR 回写', outcome: 'success',
     family: '  GIT   PUSH  ', labels: ['PR 回写'],
   })
@@ -488,7 +488,7 @@ check('5) 归属族按族键归一（大小写/多余空格）：exp_record 路�
 })
 
 check('5) 未登记的「方向样自由文本」不算 direction：不冒充方向、不触发跨族拒收', () => {
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '给插件写契约断言（带自由标签）', action: '按宿主契约写断言并跑绿', outcome: 'success',
     family: '写断言', labels: ['未登记方向'],
   })
@@ -499,8 +499,8 @@ check('5) 未登记的「方向样自由文本」不算 direction：不冒充方
 // —————————————————————————————————————————————————————————————
 // 5b) objects：对象步 direction 同族落库 / 跨族与未登记拒收
 // —————————————————————————————————————————————————————————————
-check('5b) exp_object：同族已登记方向落到 step.direction', () => {
-  const out = call('exp_object', {
+check('5b) engram_object：同族已登记方向落到 step.direction', () => {
+  const out = call('engram_object', {
     action: 'create', object: '写契约断言这件任务',
     chain: [{ family: '写断言', direction: '契约断言', note: '先读宿主契约' }],
   })
@@ -510,42 +510,42 @@ check('5b) exp_object：同族已登记方向落到 step.direction', () => {
   assert.equal(obj.chains[0].steps[0].direction, '契约断言')
 })
 
-check('5b) exp_object：跨族方向拒收', () => {
-  assert.throws(() => call('exp_object', {
+check('5b) engram_object：跨族方向拒收', () => {
+  assert.throws(() => call('engram_object', {
     action: 'create', object: '方向跨族任务',
     chain: [{ family: '写断言', direction: 'PR 回写' }],
   }), /不属于/u)
 })
 
-check('5b) exp_object：未登记方向拒收（自由文本不进 direction）', () => {
-  assert.throws(() => call('exp_object', {
+check('5b) engram_object：未登记方向拒收（自由文本不进 direction）', () => {
+  assert.throws(() => call('engram_object', {
     action: 'create', object: '方向未登记任务',
     chain: [{ family: '写断言', direction: '未登记自由文本方向' }],
   }), /方向/u)
 })
 
 // —————————————————————————————————————————————————————————————
-// 6) exp_type labels 参数 + direction 登记要求归属族已登记
+// 6) engram_type labels 参数 + direction 登记要求归属族已登记
 // —————————————————————————————————————————————————————————————
 let rowForLabelId = ''
 check('6-setup) 铺一条 写断言 族经验，供方向登记使用', () => {
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '给方向登记铺一条写断言经验', action: '按宿主契约写断言并补一格类型', outcome: 'success', family: '写断言',
   })
   assert.ok(out.id, JSON.stringify(out))
   rowForLabelId = out.id
 })
 
-check('6) exp_type 暴露 labels 参数（数组）', () => {
-  const typeTool = toolDefs.find((tool) => tool.name === 'exp_type')
+check('6) engram_type 暴露 labels 参数（数组）', () => {
+  const typeTool = toolDefs.find((tool) => tool.name === 'engram_type')
   assert.ok(typeTool)
-  assert.ok(typeTool.parameters && typeTool.parameters.labels, 'exp_type 缺 labels 参数')
+  assert.ok(typeTool.parameters && typeTool.parameters.labels, 'engram_type 缺 labels 参数')
   assert.equal(typeTool.parameters.labels.type, 'array')
   assert.match(String(typeTool.parameters.labels.description), /标签名/u)
 })
 
-check('6) 归属族有经验行：exp_type label 登记 direction 成功并挂到经验', () => {
-  const out = call('exp_type', {
+check('6) 归属族有经验行：engram_type label 登记 direction 成功并挂到经验', () => {
+  const out = call('engram_type', {
     action: 'label', id: rowForLabelId, labels: ['回归断言'], facet: 'direction', family: '写断言',
   })
   assert.ok(out.labels.includes('回归断言'), JSON.stringify(out.labels))
@@ -553,27 +553,27 @@ check('6) 归属族有经验行：exp_type label 登记 direction 成功并挂�
 })
 
 check('6) 归属族未登记（无行、无 families.json）：拒收并指路', () => {
-  assert.throws(() => call('exp_type', {
+  assert.throws(() => call('engram_type', {
     action: 'label', id: rowForLabelId, labels: ['无主方向'], facet: 'direction', family: '从未登记的族',
   }), /未登记/u)
   assert.equal(directionsOfFamily('从未登记的族').length, 0)
 })
 
 check('6) 归属族是对象词/泛词：族名校验先拒', () => {
-  assert.throws(() => call('exp_type', {
+  assert.throws(() => call('engram_type', {
     action: 'label', id: rowForLabelId, labels: ['对象族方向'], facet: 'direction', family: '代码',
   }), /对象词/u)
-  assert.throws(() => call('exp_type', {
+  assert.throws(() => call('engram_type', {
     action: 'label', id: rowForLabelId, labels: ['泛词族方向'], facet: 'direction', family: '执行',
   }), /太泛/u)
 })
 
 check('6) 归属族只登记在 families.json（无经验行）：known-family 校验放行（随后只因行族不符报错）', () => {
-  const created = call('exp_family', { action: 'create', family: '改缓存' })
+  const created = call('engram_family', { action: 'create', family: '改缓存' })
   assert.equal(created.created, true, JSON.stringify(created))
   let error = null
   try {
-    call('exp_type', {
+    call('engram_type', {
       action: 'label', id: rowForLabelId, labels: ['缓存方向'], facet: 'direction', family: '改缓存',
     })
   } catch (caught) {
@@ -585,7 +585,7 @@ check('6) 归属族只登记在 families.json（无经验行）：known-family �
 })
 
 check('6) direction 名带前后/多余空格：按单空格归一后登记并可用于该族', () => {
-  const out = call('exp_type', {
+  const out = call('engram_type', {
     action: 'label', id: rowForLabelId, labels: ['  空白   方向  '], facet: 'direction', family: '写断言',
   })
   assert.ok(out.labels.includes('空白 方向'), JSON.stringify(out.labels))
@@ -595,56 +595,56 @@ check('6) direction 名带前后/多余空格：按单空格归一后登记并�
 check('6) direction 超长：12 字可登记，13 字拒（超长不落词表）', () => {
   const twelve = '方向'.repeat(6)
   assert.equal([...twelve].length, 12)
-  const out = call('exp_type', {
+  const out = call('engram_type', {
     action: 'label', id: rowForLabelId, labels: [twelve], facet: 'direction', family: '写断言',
   })
   assert.ok(out.labels.includes(twelve))
   assert.equal(validateDirectionForFamily(twelve, '写断言').ok, true)
   const thirteen = `${twelve}测`
-  assert.throws(() => call('exp_type', {
+  assert.throws(() => call('engram_type', {
     action: 'label', id: rowForLabelId, labels: [thirteen], facet: 'direction', family: '写断言',
   }), /不能超过 12 字/u)
   assert.equal(facetOf(thirteen), null)
 })
 
 check('6) 已登记方向跨族挂到经验：拒收', () => {
-  assert.throws(() => call('exp_type', {
+  assert.throws(() => call('engram_type', {
     action: 'label', id: rowForLabelId, labels: ['PR 回写'],
   }), /不符/u)
 })
 
 check('6) 缺 facet / direction 缺 family：分别报「必须指定面」「必须给 family」', () => {
-  assert.throws(() => call('exp_type', {
+  assert.throws(() => call('engram_type', {
     action: 'label', id: rowForLabelId, labels: ['无面方向'],
   }), /必须指定面/u)
-  assert.throws(() => call('exp_type', {
+  assert.throws(() => call('engram_type', {
     action: 'label', id: rowForLabelId, labels: ['缺族方向'], facet: 'direction',
   }), /family/u)
 })
 
 // —————————————————————————————————————————————————————————————
-// 7) 裸命令/裸单步 suggestion 指路 exp_object
+// 7) 裸命令/裸单步 suggestion 指路 engram_object
 // —————————————————————————————————————————————————————————————
-check('7) 通用单步：skipped 且 suggestion 指路 exp_object', () => {
-  const out = call('exp_record', { intent: '日常巡检', action: 'git status', outcome: 'success' })
+check('7) 通用单步：skipped 且 suggestion 指路 engram_object', () => {
+  const out = call('engram_record', { intent: '日常巡检', action: 'git status', outcome: 'success' })
   assertSkipped(out, /通用单步/u)
-  assert.match(out.suggestion, /exp_object/u)
+  assert.match(out.suggestion, /engram_object/u)
 })
 
-check('7) 裸单文件编辑：skipped 且 suggestion 指路 exp_object', () => {
-  const out = call('exp_record', { intent: '把插件修好', action: '改 kernel/tools.js', outcome: 'success' })
+check('7) 裸单文件编辑：skipped 且 suggestion 指路 engram_object', () => {
+  const out = call('engram_record', { intent: '把插件修好', action: '改 kernel/tools.js', outcome: 'success' })
   assertSkipped(out, /单文件/u)
-  assert.match(out.suggestion, /exp_object/u)
+  assert.match(out.suggestion, /engram_object/u)
 })
 
-check('7) 裸工具名/命令：skipped 且 suggestion 指路 exp_object', () => {
-  const out = call('exp_record', { intent: '把插件修好', action: 'getData', outcome: 'success' })
+check('7) 裸工具名/命令：skipped 且 suggestion 指路 engram_object', () => {
+  const out = call('engram_record', { intent: '把插件修好', action: 'getData', outcome: 'success' })
   assertSkipped(out, /裸工具名|裸命令/u)
-  assert.match(out.suggestion, /exp_object/u)
+  assert.match(out.suggestion, /engram_object/u)
 })
 
-check('7) 对照：写清技法的记录不拒、不带 suggestion（不误导去 exp_object）', () => {
-  const out = call('exp_record', {
+check('7) 对照：写清技法的记录不拒、不带 suggestion（不误导去 engram_object）', () => {
+  const out = call('engram_record', {
     intent: '给记录入口补门槛', action: '改 kernel/tools.js 的记录门槛让 force 只覆盖门槛', outcome: 'success',
   })
   assert.notEqual(out.skipped, true, JSON.stringify(out))
@@ -653,12 +653,12 @@ check('7) 对照：写清技法的记录不拒、不带 suggestion（不误导�
 })
 
 check('7) 对照：族名太泛的 suggestion 仍指路「具体动作」，不是任务流水', () => {
-  const out = call('exp_record', {
+  const out = call('engram_record', {
     intent: '整理记录', action: '改 a.js 补注释', outcome: 'success', family: '校验',
   })
   assertSkipped(out, /族名太泛/u)
   assert.match(out.suggestion, /具体动作|动词\+名词/u)
-  assert.doesNotMatch(out.suggestion, /exp_object/u)
+  assert.doesNotMatch(out.suggestion, /engram_object/u)
 })
 
 // —————————————————————————————————————————————————————————————

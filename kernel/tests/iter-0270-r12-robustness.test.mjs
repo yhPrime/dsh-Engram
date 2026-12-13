@@ -13,7 +13,7 @@
  *    抛原生 TypeError（非法值等价「无指纹」，R7-B01 已记录为 fail-open 限制，不重复报缺陷）。
  *  - R6/R7 打过 manifest.buckets 里 file 越界/重复、桶 typeId 指向别的分类；本轮 D 换
  *    **桶 typeId 与文件目录仅大小写不同**：读路径按大小写不敏感认作同一分类（R7-C2 口径），
- *    写路径（exp_record 快路径）也必须同样认作同一分类，不得静默丢该类型已有行。
+ *    写路径（engram_record 快路径）也必须同样认作同一分类，不得静默丢该类型已有行。
  *  - R11 B1 打过「同名目录被 stale 清理改名隔离」；本轮 E 换 **library 下存在 .bak 同名备份
  *    目录（`ty_dev.bak` 是 `ty_dev` 的整目录副本）**：.bak 是内部备份标记，备份目录不得被当成
  *    分类目录读取（其行不得复活已删经验、不得并入正式分类），也不得被写路径改名成幽灵分类。
@@ -198,8 +198,8 @@ function toolsOf(dir) {
 }
 
 function recordOf(dir) {
-  const tool = toolsOf(dir).find((item) => item.name === 'exp_record')
-  if (tool === undefined) throw new Error('前置失败：找不到 exp_record')
+  const tool = toolsOf(dir).find((item) => item.name === 'engram_record')
+  if (tool === undefined) throw new Error('前置失败：找不到 engram_record')
   return (args, sessionId = 'r12-robustness') => tool.execute(args, { agent: { id: sessionId } })
 }
 
@@ -543,7 +543,7 @@ test('C1 _index.families[].bytes 为字符串时照常核验；负数/非数值�
 // D. manifest.buckets[].typeId 与文件目录仅大小写不同
 // ─────────────────────────────────────────────────────────────────────────────
 
-test('D1 [缺陷] 桶 typeId 与文件目录仅大小写不同：exp_record 不得静默丢掉该类型已有行（认作同一分类或明确拒绝）', { timeout: 120000 }, () => {
+test('D1 [缺陷] 桶 typeId 与文件目录仅大小写不同：engram_record 不得静默丢掉该类型已有行（认作同一分类或明确拒绝）', { timeout: 120000 }, () => {
   const dir = seedFamilyStore(DEV, [
     devRow('ex_a', 'A族', { note: 'old-a' }),
     devRow('ex_b', 'A族', { note: 'old-b' }),
@@ -599,17 +599,17 @@ test('D1 [缺陷] 桶 typeId 与文件目录仅大小写不同：exp_record 不�
     // 不论写回执成功还是明确拒绝，盘上原有两条经验都不许被半写覆盖掉。
     const diskIdsAfter = familyFileIds()
     for (const id of ['ex_a', 'ex_b']) {
-      if (!diskIdsAfter.includes(id)) problems.push(`exp_record 后盘上族文件丢掉了 ${id}（ids=${JSON.stringify(diskIdsAfter)}）`)
+      if (!diskIdsAfter.includes(id)) problems.push(`engram_record 后盘上族文件丢掉了 ${id}（ids=${JSON.stringify(diskIdsAfter)}）`)
     }
     if (recorded.error !== null) {
       // 明确拒绝（例如把这份 manifest 判为损坏）是可接受的安全处置；盘上旧行已在上面核对。
-      if (diskIdsAfter.length > diskIdsBefore.length) problems.push(`exp_record 报错却已半写新行：ids=${JSON.stringify(diskIdsAfter)}`)
+      if (diskIdsAfter.length > diskIdsBefore.length) problems.push(`engram_record 报错却已半写新行：ids=${JSON.stringify(diskIdsAfter)}`)
     } else {
       const firstRead = attempt(() => readStore(dir))
-      if (firstRead.error !== null) problems.push(`exp_record 报成功但 readStore 抛错：${errorText(firstRead.error)}`)
+      if (firstRead.error !== null) problems.push(`engram_record 报成功但 readStore 抛错：${errorText(firstRead.error)}`)
       else {
         const ids = idsOf(firstRead.value)
-        for (const id of ['ex_a', 'ex_b']) if (!ids.includes(id)) problems.push(`exp_record 成功后 ${id} 从读视图消失（ids=${JSON.stringify(ids)}）`)
+        for (const id of ['ex_a', 'ex_b']) if (!ids.includes(id)) problems.push(`engram_record 成功后 ${id} 从读视图消失（ids=${JSON.stringify(ids)}）`)
         if (recorded.value && recorded.value.id && !ids.includes(String(recorded.value.id))) {
           problems.push(`新记录 ${String(recorded.value.id)} 不在读视图里（ids=${JSON.stringify(ids)}）`)
         }

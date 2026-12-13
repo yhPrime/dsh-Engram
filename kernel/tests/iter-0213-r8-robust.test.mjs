@@ -18,7 +18,7 @@
  *     「不能只有空白或控制字符」，不留残行、不改库）。
  *  ⑥ 10 万码点 action（国旗对 / 肤色修饰 / 组合符）与 10 万码点 intent → 分别截到 2000/500
  *     码点、键与落库同源、不劈代理对；恰好 2000 码点不截、2001 码点才截（不多截一码点）。
- *  ⑦ 类型被删后旧条仍在：按 id 删、重复删、未分类重记、显式给已删名重建 → 不悬挂、`exp_type
+ *  ⑦ 类型被删后旧条仍在：按 id 删、重复删、未分类重记、显式给已删名重建 → 不悬挂、`engram_type
  *     list` 与可见行一致、索引不引用已删类型、无幽灵计数。
  *  ⑧ usage.jsonl 轮转（usageLogMaxBytes=1024，45 次召回多次轮转）→ 正常态每行都是合法 JSON、
  *     以换行结尾、shadow 行可读；往**当前**文件尾部注入半行后 `readUsage` 不崩、只返回合法行，
@@ -58,9 +58,9 @@ function agentAt(dir, config = {}) {
   return {
     dir,
     call,
-    record: (args) => call('exp_record', args),
-    recall: (args) => call('exp_recall', args),
-    type: (args) => call('exp_type', args),
+    record: (args) => call('engram_record', args),
+    recall: (args) => call('engram_recall', args),
+    type: (args) => call('engram_type', args),
   }
 }
 
@@ -538,9 +538,9 @@ await check('④ 两个 tools 实例并发 6 次同一 intent+action（2 类型 
     assert.equal(bucketSums.reduce((sum, item) => sum + item.declared, 0), 1, `${label}：桶声明合计必须是 1`)
     assert.equal(bucketSums.reduce((sum, item) => sum + item.actual, 0), 1, `${label}：桶实际合计必须是 1`)
     const list = agent.type({ action: 'list' })
-    assert.equal(list.types.reduce((sum, type) => sum + Number(type.count || 0), 0), 1, `${label}：exp_type list 合计必须是 1`)
+    assert.equal(list.types.reduce((sum, type) => sum + Number(type.count || 0), 0), 1, `${label}：engram_type list 合计必须是 1`)
 
-    const usage = readUsage(agent.dir, 500).filter((row) => row.tool === 'exp_record')
+    const usage = readUsage(agent.dir, 500).filter((row) => row.tool === 'engram_record')
     assert.equal(usage.length, 6, `${label}：usage 应正好 6 行`)
     assert.deepEqual(usage.map((row) => row.hits), [1, 2, 3, 4, 5, 6], `${label}：usage hits 顺序不能串`)
     assert.deepEqual(usage.map((row) => row.typeName), outs.map((out) => out.typeName), `${label}：usage 类型顺序不能串`)
@@ -818,7 +818,7 @@ await check('⑧ usage.jsonl 轮转（maxBytes=1024）：shadow 可读、正常�
   const usage = readUsage(agent.dir, 500)
   assert.ok(usage.length > 0, 'readUsage 应能读回轮转后的行')
   assert.ok(usage.every((row) => row && typeof row.tool === 'string'), 'readUsage 的每一行都必须是合法 JSON 对象')
-  assert.equal(usage[usage.length - 1].tool, 'exp_recall', 'readUsage 最后一行应是最后一次召回')
+  assert.equal(usage[usage.length - 1].tool, 'engram_recall', 'readUsage 最后一行应是最后一次召回')
   assert.ok(shadowOf(usage).length >= 1, 'readUsage 必须能读到 shadow 行')
   for (const file of [usageFile, rotatedFile]) {
     const size = fs.statSync(file).size
@@ -827,7 +827,7 @@ await check('⑧ usage.jsonl 轮转（maxBytes=1024）：shadow 可读、正常�
 
   // 当前文件尾部残留一段坏行（模拟崩溃/断电留下的半行，长度足以让下一次召回跨过 maxBytes 触发轮转）
   // → 轮转把坏尾搬进 .1；readUsage 只跳过坏行、不抛错；新召回落到重塑后的当前文件里，必须可读。
-  fs.appendFileSync(usageFile, `{"at":"2026-11-17T00:00:00.000Z","tool":"exp_recall","broken":${'x'.repeat(2048)}`)
+  fs.appendFileSync(usageFile, `{"at":"2026-11-17T00:00:00.000Z","tool":"engram_recall","broken":${'x'.repeat(2048)}`)
   let partialError = null
   try {
     agent.recall({ intent: 'R8 半行后召回', limit: 3 })
@@ -845,7 +845,7 @@ await check('⑧ usage.jsonl 轮转（maxBytes=1024）：shadow 可读、正常�
   assert.equal(partialReadError, null, `半行后 readUsage 不能抛错：${partialReadError && partialReadError.message}`)
   assert.ok(afterPartial.length >= 1, '半行后仍应读回合法行')
   assert.ok(afterPartial.every((row) => row && typeof row.tool === 'string'), '半行后 readUsage 不能返回坏行')
-  assert.equal(afterPartial[afterPartial.length - 1].tool, 'exp_recall', '半行后最后一行仍应是召回')
+  assert.equal(afterPartial[afterPartial.length - 1].tool, 'engram_recall', '半行后最后一行仍应是召回')
   assert.match(String(afterPartial[afterPartial.length - 1].intent || ''), /半行后召回/, '半行后新写入的召回必须可读（不能被坏行吞掉）')
   assert.ok(shadowOf(afterPartial).length >= 1, '半行后 shadow 行仍可读')
 
@@ -856,7 +856,7 @@ await check('⑧ usage.jsonl 轮转（maxBytes=1024）：shadow 可读、正常�
   assert.ok(afterRotated.lines > 0, '再次轮转后 .1 不能是空壳')
   assert.ok(afterRotated.parsed.every((row) => row && typeof row.tool === 'string'), '再次轮转后 .1 必须全是合法行')
   const afterUsage = readUsage(agent.dir, 500)
-  assert.equal(afterUsage[afterUsage.length - 1].tool, 'exp_recall', '再次轮转后最后一行仍是召回')
+  assert.equal(afterUsage[afterUsage.length - 1].tool, 'engram_recall', '再次轮转后最后一行仍是召回')
   assert.ok(afterUsage.every((row) => row && typeof row.tool === 'string'), '再次轮转后 readUsage 不能返回坏行')
   assert.ok(shadowOf(afterUsage).length >= 1, '再次轮转后 shadow 行仍可读')
   const afterSizes = [fs.statSync(usageFile).size, fs.statSync(rotatedFile).size]

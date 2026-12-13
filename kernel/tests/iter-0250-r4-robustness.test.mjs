@@ -82,7 +82,7 @@ function initLibrary(prefix = 'engram-0250-r4-lib-') {
 }
 
 function seedRecord(dataDir, { intent, action, context, typeName = '开发', outcome = 'success' } = {}) {
-  const record = toolNamed(makeTools(dataDir), 'exp_record')
+  const record = toolNamed(makeTools(dataDir), 'engram_record')
   return record.execute({ intent, action, context, typeName, outcome }, EXEC)
 }
 
@@ -209,13 +209,13 @@ after(() => {
 test('1) tagRankApplied.queryTags 为空数组/null/非数组：计入样本但不计可用，报表不抛错', () => {
   const dataDir = tempDir('engram-0250-r4-querytags-')
   writeUsage(dataDir, [
-    { tool: 'exp_recall', shadow: { tagRankApplied: { queryTags: [] } } },
-    { tool: 'exp_recall', shadow: { tagRankApplied: { queryTags: null } } },
-    { tool: 'exp_recall', shadow: { tagRankApplied: { queryTags: '提交' } } },
-    { tool: 'exp_recall', shadow: { tagRankApplied: { queryTags: { 0: '提交' } } } },
-    { tool: 'exp_recall', shadow: { tagRankApplied: { queryTags: ['提交'] } } },
-    { tool: 'exp_recall', shadow: { tagRankApplied: {} } },
-    { tool: 'exp_recall', shadow: {} },
+    { tool: 'engram_recall', shadow: { tagRankApplied: { queryTags: [] } } },
+    { tool: 'engram_recall', shadow: { tagRankApplied: { queryTags: null } } },
+    { tool: 'engram_recall', shadow: { tagRankApplied: { queryTags: '提交' } } },
+    { tool: 'engram_recall', shadow: { tagRankApplied: { queryTags: { 0: '提交' } } } },
+    { tool: 'engram_recall', shadow: { tagRankApplied: { queryTags: ['提交'] } } },
+    { tool: 'engram_recall', shadow: { tagRankApplied: {} } },
+    { tool: 'engram_recall', shadow: {} },
   ])
   const outcome = capture(() => shadowReport(dataDir))
   console.log('R4_QUERYTAGS_SHAPES ' + JSON.stringify({ error: describeError(outcome.error), report: outcome.value }))
@@ -241,9 +241,9 @@ test('1) tagRankApplied.queryTags 为空数组/null/非数组：计入样本但�
 test('2) 坏行 tagRankApplied=null：应跳过该行、不让整张报表抛 TypeError', () => {
   const dataDir = tempDir('engram-0250-r4-tagrank-null-')
   writeUsage(dataDir, [
-    { tool: 'exp_recall', shadow: { overlapAt5: 2, tagRankApplied: null } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 4, tagRankApplied: { queryTags: ['提交'] } } },
-    { tool: 'exp_recall', shadow: { tagRankApplied: { queryTags: ['校验'] } } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 2, tagRankApplied: null } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 4, tagRankApplied: { queryTags: ['提交'] } } },
+    { tool: 'engram_recall', shadow: { tagRankApplied: { queryTags: ['校验'] } } },
   ])
   const outcome = capture(() => shadowReport(dataDir))
   console.log('R4_TAGRANK_NULL ' + JSON.stringify({
@@ -271,7 +271,7 @@ test('2) 坏行 tagRankApplied=null：应跳过该行、不让整张报表抛 Ty
 
 test('3) overlapAt5 全为 0：样本/中位数/比例/命中率都是 0，不能退化成 null', () => {
   const dataDir = tempDir('engram-0250-r4-overlap-zero-')
-  writeUsage(dataDir, [0, 0, 0, 0, 0].map((value) => ({ tool: 'exp_recall', shadow: { overlapAt5: value } })))
+  writeUsage(dataDir, [0, 0, 0, 0, 0].map((value) => ({ tool: 'engram_recall', shadow: { overlapAt5: value } })))
   const report = shadowReport(dataDir)
   assertReportShape(report)
   assert.equal(report.samples, 5, `全 0 样本数不对：${report.samples}`)
@@ -291,9 +291,9 @@ test('4) usage 只有 .1 轮转文件：仍能统计，且报表不新建 usage.
   const dataDir = tempDir('engram-0250-r4-rotation-')
   const rotated = `${usageFile(dataDir)}.1`
   const rows = [
-    { tool: 'exp_recall', shadow: { overlapAt5: 0 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 2, tagRankApplied: { queryTags: ['提交'] } } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 5 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 0 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 2, tagRankApplied: { queryTags: ['提交'] } } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 5 } },
     '{"broken":',
   ]
   writeUsage(dataDir, rows, rotated)
@@ -325,13 +325,13 @@ test('5) 坏 usage 行：非法 JSON/空白/JSON 原始值/坏 shadow 全跳过�
     '5',
     '"str"',
     '[]',
-    { tool: 'exp_recall', shadow: 'not-object' },
-    { tool: 'exp_recall', shadow: null },
-    { tool: 'exp_recall', shadow: [1, 2] },
-    { tool: 'exp_recall', shadow: { overlapAt5: '3' } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 3 } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 5, tagRankApplied: { queryTags: ['提交', '校验'] } } },
-    { tool: 'exp_recall', shadow: { overlapAt5: 4, tagRankApplied: { queryTags: [] } } },
+    { tool: 'engram_recall', shadow: 'not-object' },
+    { tool: 'engram_recall', shadow: null },
+    { tool: 'engram_recall', shadow: [1, 2] },
+    { tool: 'engram_recall', shadow: { overlapAt5: '3' } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 3 } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 5, tagRankApplied: { queryTags: ['提交', '校验'] } } },
+    { tool: 'engram_recall', shadow: { overlapAt5: 4, tagRankApplied: { queryTags: [] } } },
   ])
   const outcome = capture(() => shadowReport(dataDir))
   assert.equal(outcome.error, null, `坏 usage 行让 shadowReport 抛错：${describeError(outcome.error)} @ ${errorFrame(outcome.error).trim()}`)
@@ -386,7 +386,7 @@ test('7) 坏库：manifest 坏 / 旧单文件坏 → storeError 明说读不出�
   const badManifest = tempDir('engram-0250-r4-badmanifest-')
   const manifestFile = path.join(badManifest, 'manifest.json')
   fs.writeFileSync(manifestFile, '{not json', 'utf8')
-  writeUsage(badManifest, [4, 5].map((value) => ({ tool: 'exp_recall', shadow: { overlapAt5: value } })))
+  writeUsage(badManifest, [4, 5].map((value) => ({ tool: 'engram_recall', shadow: { overlapAt5: value } })))
   const manifestBefore = fs.readFileSync(manifestFile, 'utf8')
   const manifestReport = shadowReport(badManifest)
   assertReportShape(manifestReport)
@@ -403,7 +403,7 @@ test('7) 坏库：manifest 坏 / 旧单文件坏 → storeError 明说读不出�
   const badLegacy = tempDir('engram-0250-r4-badlegacy-')
   const legacyFile = path.join(badLegacy, 'exp-lib.json')
   fs.writeFileSync(legacyFile, '{broken', 'utf8')
-  writeUsage(badLegacy, [{ tool: 'exp_recall', shadow: { overlapAt5: 3 } }])
+  writeUsage(badLegacy, [{ tool: 'engram_recall', shadow: { overlapAt5: 3 } }])
   const legacyBefore = fs.readFileSync(legacyFile, 'utf8')
   const started = Date.now()
   const legacyReport = shadowReport(badLegacy)
@@ -473,12 +473,12 @@ test('9) 同一 dataDir 并发 20 次 shadow 召回：overlap 指标不变、tag
     typeName: '办公',
   })
   // 预置 2 条 overlap 样本：并发召回只写 tagRankApplied，不该改动这些指标。
-  fs.appendFileSync(usageFile(dataDir), [1, 4].map((value) => JSON.stringify({ tool: 'exp_recall', shadow: { overlapAt5: value } })).join('\n') + '\n', 'utf8')
+  fs.appendFileSync(usageFile(dataDir), [1, 4].map((value) => JSON.stringify({ tool: 'engram_recall', shadow: { overlapAt5: value } })).join('\n') + '\n', 'utf8')
   const before = shadowReport(dataDir)
   const beforeRows = readUsage(dataDir, 5000)
   const beforeLines = lineCount(usageFile(dataDir))
 
-  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'exp_recall')
+  const recall = toolNamed(makeTools(dataDir, { tagRank: 'shadow' }), 'engram_recall')
   const started = Date.now()
   const outputs = await Promise.all(Array.from({ length: 20 }, (_, index) => Promise.resolve().then(() =>
     recall.execute({ intent: `并发召回 ${index} 给 DSH 插件 提交 校验`, limit: 3 }, EXEC),
@@ -511,7 +511,7 @@ test('9) 同一 dataDir 并发 20 次 shadow 召回：overlap 指标不变、tag
   const added = rows.slice(beforeRows.length)
   assert.equal(added.length, 20)
   for (const row of added) {
-    assert.equal(row.tool, 'exp_recall', `并发写入了非召回行：${JSON.stringify(row)}`)
+    assert.equal(row.tool, 'engram_recall', `并发写入了非召回行：${JSON.stringify(row)}`)
     assert.ok(row.shadow && typeof row.shadow === 'object', 'shadow 档没有落 shadow 字段')
     assert.equal(row.shadow.tagRankApplied.mode, 'shadow', `mode 不对：${JSON.stringify(row.shadow)}`)
     assert.ok(Array.isArray(row.shadow.tagRankApplied.queryTags) && row.shadow.tagRankApplied.queryTags.length > 0, `queryTags 为空：${JSON.stringify(row.shadow.tagRankApplied)}`)

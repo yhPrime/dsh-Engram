@@ -8,7 +8,7 @@
  *     query 摘要只算一次（2000 族 10 万 query 与短 query 同量级）；
  *     [缺陷] 每族各带 1 个方向标签时，耗时仍应随族数线性（directionsOfFamily 当前每族全表扫词表）。
  *  3) renderHintSlim 硬 cap：按码元截断、不劈代理对、.length ≤ cap（含 emoji 待判定行全 cap 扫描）。
- *  4) exp_family list（只读）不写盘：_created-families.json mtime/内容/文件快照都不变；create 才写。
+ *  4) engram_family list（只读）不写盘：_created-families.json mtime/内容/文件快照都不变；create 才写。
  *     [缺陷] 未初始化 dataDir（无 library/）时 create 返回「已登记」却不落盘，第二次 create 仍返回 created:true。
  *  5) slimEvidence 保留 family：默认回执每条 evidence（含同候选第 2 条）都带所属族，与描述承诺一致。
  *  6) 方向标签参与匹配：族名无关、方向命中也能进候选；族名/方向都不沾的族不进；方向命中不冒充 score=1。
@@ -497,7 +497,7 @@ check('3) 空库提示段在 cap=80/100/160/1400 下都不超硬 cap、无孤立
 })
 
 // —————————————————————————————————————————————————————————————
-// 4) exp_family list（只读）不写盘；create 才写
+// 4) engram_family list（只读）不写盘；create 才写
 // —————————————————————————————————————————————————————————————
 const roDir = makeTemp('exp-039-w2-ro-')
 seedStore(roDir, [
@@ -505,7 +505,7 @@ seedStore(roDir, [
   { intent: '发布分支 乙', action: 'git push 发布分支', family: 'git 推送' },
 ])
 const roCall = toolbox(roDir)
-const createdForRo = roCall('exp_family', { action: 'create', family: '空族甲' })
+const createdForRo = roCall('engram_family', { action: 'create', family: '空族甲' })
 const recFile = path.join(roDir, 'library', '_created-families.json')
 const PAST_MTIME_MS = 1600000000000
 const PAST_MTIME = new Date(PAST_MTIME_MS)
@@ -531,7 +531,7 @@ check('4) 只读 list（全量/query/空串/长 query/无关 query）不改 _cre
     { action: 'list', query: 'x'.repeat(100000) },
   ]
   for (const args of calls) {
-    const out = roCall('exp_family', args)
+    const out = roCall('engram_family', args)
     assert.ok(Array.isArray(out.families), `list 应返回 families：${JSON.stringify(out).slice(0, 200)}`)
   }
   assert.equal(fs.statSync(recFile).mtimeMs, PAST_MTIME_MS, `只读 list 改写了 _created-families.json 的 mtime：${fs.statSync(recFile).mtimeMs}`)
@@ -541,12 +541,12 @@ check('4) 只读 list（全量/query/空串/长 query/无关 query）不改 _cre
 })
 
 check('4) create 写登记表：新增空族落盘、重复 create 返回 created:false 且不重复登记', () => {
-  const first = roCall('exp_family', { action: 'create', family: '空族乙' })
+  const first = roCall('engram_family', { action: 'create', family: '空族乙' })
   assert.equal(first.created, true, `新建空族应 created:true：${JSON.stringify(first)}`)
   assert.notEqual(fs.statSync(recFile).mtimeMs, PAST_MTIME_MS, 'create 应改写登记表（mtime 变化）')
   const parsed = JSON.parse(fs.readFileSync(recFile, 'utf8'))
   assert.deepEqual([...parsed.created].sort(), ['空族甲', '空族乙'].sort(), `登记表应含两个空族：${JSON.stringify(parsed)}`)
-  const again = roCall('exp_family', { action: 'create', family: '空族乙' })
+  const again = roCall('engram_family', { action: 'create', family: '空族乙' })
   assert.equal(again.created, false, `第二次 create 同一空族应 created:false：${JSON.stringify(again)}`)
   const parsedAgain = JSON.parse(fs.readFileSync(recFile, 'utf8'))
   assert.equal(parsedAgain.created.filter((name) => name === '空族乙').length, 1, '重复 create 不应重复登记')
@@ -555,8 +555,8 @@ check('4) create 写登记表：新增空族落盘、重复 create 返回 create
 check('4) 未初始化 dateDir 上 list 不写盘：不创建 library/ 或 _created-families.json', () => {
   const freshDir = makeTemp('exp-039-w2-fresh-list-')
   const call = toolbox(freshDir)
-  const plain = call('exp_family', { action: 'list' })
-  const fuzzy = call('exp_family', { action: 'list', query: '跑测试' })
+  const plain = call('engram_family', { action: 'list' })
+  const fuzzy = call('engram_family', { action: 'list', query: '跑测试' })
   assert.deepEqual(plain.families, [], `空目录全量列应为空：${JSON.stringify(plain)}`)
   assert.deepEqual(fuzzy.families, [], `空目录 query 应为空：${JSON.stringify(fuzzy)}`)
   assert.equal(fs.existsSync(path.join(freshDir, 'library', '_created-families.json')), false, 'list 不应创建 _created-families.json')
@@ -566,7 +566,7 @@ check('4) 未初始化 dateDir 上 list 不写盘：不创建 library/ 或 _crea
 knownDefect('[缺陷] 未初始化 dataDir（无 library/）时 create 必须把空族登记落盘，第二次 create 应 created:false', () => {
   const freshDir = makeTemp('exp-039-w2-fresh-create-')
   const call = toolbox(freshDir)
-  const first = call('exp_family', { action: 'create', family: '空族甲' })
+  const first = call('engram_family', { action: 'create', family: '空族甲' })
   assert.equal(first.created, true, `首次 create 应返回 created:true：${JSON.stringify(first)}`)
   const file = path.join(freshDir, 'library', '_created-families.json')
   const files = fs.readdirSync(freshDir, { recursive: true })
@@ -576,7 +576,7 @@ knownDefect('[缺陷] 未初始化 dataDir（无 library/）时 create 必须把
       + `dataDir 无 library/ 时 writeCreatedFamilies 静默 return。目录文件：${JSON.stringify(files)}`,
   )
   assert.ok(JSON.parse(fs.readFileSync(file, 'utf8')).created.includes('空族甲'), '登记表应含「空族甲」')
-  const second = call('exp_family', { action: 'create', family: '空族甲' })
+  const second = call('engram_family', { action: 'create', family: '空族甲' })
   assert.equal(second.created, false, `第二次 create 同一空族应 created:false（契约见 family-tools syncCreatedFamilies），实际 ${JSON.stringify(second)}`)
 })
 
@@ -589,7 +589,7 @@ seedStore(evDir, [
   { intent: '给插件跑回归测试 乙组', action: 'npm test 全量回归 断言覆盖', family: '改设计' },
 ])
 const evCall = toolbox(evDir)
-const defaultRecall = evCall('exp_recall', { intent: '给插件跑回归测试', limit: 5 })
+const defaultRecall = evCall('engram_recall', { intent: '给插件跑回归测试', limit: 5 })
 
 check('5) 默认回执每条 evidence（含同候选第 2 条）都带 family，且等于该行所属族', () => {
   const candidates = Array.isArray(defaultRecall.candidates) ? defaultRecall.candidates : []
@@ -609,7 +609,7 @@ check('5) 默认回执每条 evidence（含同候选第 2 条）都带 family，
 })
 
 check('5) 默认回执与 detail:true 的 evidence.id/family 一致；routes 与 evidence[0].family 计数一致', () => {
-  const detail = evCall('exp_recall', { intent: '给插件跑回归测试', limit: 5, detail: true })
+  const detail = evCall('engram_recall', { intent: '给插件跑回归测试', limit: 5, detail: true })
   const slimCandidate = (defaultRecall.candidates || [])[0]
   const detailCandidate = (detail.candidates || []).find((item) => item.action === slimCandidate.action)
   assert.ok(detailCandidate !== undefined, `detail 回执应有同 action 的候选：${slimCandidate.action}`)
@@ -623,8 +623,8 @@ check('5) 默认回执与 detail:true 的 evidence.id/family 一致；routes 与
     assert.equal(route.count, counts.get(route.family), `route ${route.family} 的 count 应按 evidence[0]/候选族计`)
   }
   const recallDescription = buildTools((definition) => definition, { dataDir: evDir, usageLog: false, autoBind: false })
-    .find((tool) => tool.name === 'exp_recall').description
-  assert.ok(recallDescription.includes('candidates[].evidence[].family'), `exp_recall 描述应承诺 evidence[].family：${recallDescription}`)
+    .find((tool) => tool.name === 'engram_recall').description
+  assert.ok(recallDescription.includes('candidates[].evidence[].family'), `engram_recall 描述应承诺 evidence[].family：${recallDescription}`)
 })
 
 // —————————————————————————————————————————————————————————————
@@ -666,7 +666,7 @@ check('6) 工具层同样吃方向标签（ensureTagOverrides 生效，不只纯
   })))
   writeDirectionTags(dir, [{ name: '工具契约断言Y', family: '族甲' }])
   const call = toolbox(dir)
-  const out = call('exp_family', { action: 'list', query: '工具契约断言Y' })
+  const out = call('engram_family', { action: 'list', query: '工具契约断言Y' })
   const hit = out.families.find((item) => item.family === '族甲')
   assert.ok(hit !== undefined, `工具层 query 应靠方向标签命中族甲，实际 ${JSON.stringify(out.families)}`)
   assert.ok(hit.score > 0 && hit.score < 1, `工具层方向命中应 0<score<1，实际 ${hit.score}`)
@@ -698,7 +698,7 @@ check('7) list query 返回 ≤5、每条 score>0、total=总族数、score 降�
 })
 
 check('7) 工具层全量 list：已登记空族以 count=0 出现，并按 count 降序', () => {
-  const out = roCall('exp_family', { action: 'list' })
+  const out = roCall('engram_family', { action: 'list' })
   const names = familyNames(out)
   for (const created of ['空族甲', '空族乙']) {
     const item = out.families.find((row) => row.family === created)
@@ -712,7 +712,7 @@ check('7) 工具层全量 list：已登记空族以 count=0 出现，并按 coun
 })
 
 check('7) 工具层 query 模式不混入 0 条空族：结果每条 score>0', () => {
-  const out = roCall('exp_family', { action: 'list', query: '空族' })
+  const out = roCall('engram_family', { action: 'list', query: '空族' })
   assert.ok(out.families.every((item) => typeof item.score === 'number' && item.score > 0), `query 结果每条都应 score>0，实际 ${JSON.stringify(out.families)}`)
   assert.ok(!familyNames(out).includes('空族甲'), `0 条空族不应混进 query 结果：${JSON.stringify(out.families)}`)
   assert.ok(out.families.length <= 5, `query 结果应 ≤5，实际 ${out.families.length}`)
@@ -727,7 +727,7 @@ check('7) 工具层同名短接优先于 count：count=1 的「跑测试」压�
     })),
   ])
   const call = toolbox(dir)
-  const out = call('exp_family', { action: 'list', query: '跑测试' })
+  const out = call('engram_family', { action: 'list', query: '跑测试' })
   assert.equal(out.families[0].family, '跑测试', `同名族应排第一，实际 ${JSON.stringify(out.families)}`)
   assert.equal(out.families[0].score, 1, `同名应恰为 1，实际 ${out.families[0].score}`)
   const near = out.families.find((item) => item.family === '跑测试甲')

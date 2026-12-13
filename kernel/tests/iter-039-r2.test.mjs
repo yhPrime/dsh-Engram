@@ -210,7 +210,7 @@ function assertQueryFamiliesShape(families, seededFamilies, label) {
 /** 执行一次调用，任何抛错都算失败（并区分裸 TypeError）。 */
 function callNoCrash(call, args, label) {
   try {
-    return call('exp_family', args)
+    return call('engram_family', args)
   } catch (error) {
     const name = error && error.name ? error.name : typeof error
     throw new Error(`${label}：抛错（${name}）：${error && error.message ? error.message : error}`)
@@ -235,7 +235,7 @@ function boundaryFixture() {
     action: `${family} 的做法步骤`,
     family,
   })))
-  const created = call('exp_family', { action: 'create', family: EMPTY_CREATED_FAMILY })
+  const created = call('engram_family', { action: 'create', family: EMPTY_CREATED_FAMILY })
   assert.equal(created.created, true, `夹具创建空族失败：${JSON.stringify(created)}`)
   boundaryFixtureCache = {
     dataDir,
@@ -480,7 +480,7 @@ function perfScaleFixture() {
 check('200 族 × 10 万字符 CJK query < 1s，结果仍是合法 top-5', () => {
   const { call, seeded } = perfFixture()
   const query = makeBigCjkQuery(100000)
-  const timed = timeOf(() => call('exp_family', { action: 'list', query }))
+  const timed = timeOf(() => call('engram_family', { action: 'list', query }))
   assertQueryFamiliesShape(timed.value.families, seeded, '200 族 + 100k CJK')
   assert.ok(timed.ms < 1000, `200 族 × 10 万字符 CJK query 应 <1s，实际 ${timed.ms.toFixed(1)}ms`)
 })
@@ -488,7 +488,7 @@ check('200 族 × 10 万字符 CJK query < 1s，结果仍是合法 top-5', () =>
 check('200 族 × 10 万字符 emoji query < 1s，不崩、不劈代理对', () => {
   const { call, seeded } = perfFixture()
   const query = '😀'.repeat(50000)
-  const timed = timeOf(() => call('exp_family', { action: 'list', query }))
+  const timed = timeOf(() => call('engram_family', { action: 'list', query }))
   assertQueryFamiliesShape(timed.value.families, seeded, '200 族 + 100k emoji')
   assert.equal(loneSurrogateOffsets(String(timed.value.query)).length, 0, '10 万 emoji query 回显出现孤立代理项')
   assert.ok(timed.ms < 1000, `200 族 × 10 万字符 emoji query 应 <1s，实际 ${timed.ms.toFixed(1)}ms`)
@@ -520,11 +520,11 @@ check('200 族 × 正常 query < 200ms（族模糊搜纯计算，200 族各带�
 check('[缺陷] 200 族 × 正常 query（工具端到端，200 族 × 50 行）< 200ms', () => {
   const { call, seeded } = perfScaleFixture()
   const query = '族042项 的做法'
-  call('exp_family', { action: 'list', query }) // 预热（模块/文件系统），不计时
+  call('engram_family', { action: 'list', query }) // 预热（模块/文件系统），不计时
   const runs = []
   let last = null
   for (let index = 0; index < 3; index += 1) {
-    const timed = timeOf(() => call('exp_family', { action: 'list', query }))
+    const timed = timeOf(() => call('engram_family', { action: 'list', query }))
     runs.push(timed.ms)
     last = timed.value
   }
@@ -616,8 +616,8 @@ check('提示段矩阵（cap 80/187/200/1400 × hintSlimChars × hintSkills，�
         assert.equal(text.endsWith('\n'), false, `${label}：提示段不应以换行结尾`)
         // cap=80 会把固定指引行本身截断，内容断言只在固定行放得下时做。
         if (cap >= 160) {
-          assert.ok(lines[0].includes('exp_recall'), `${label}：首行丢了 exp_recall 指引：${JSON.stringify(lines[0])}`)
-          assert.ok(lines[0].includes('exp_record'), `${label}：首行丢了 exp_record 指引：${JSON.stringify(lines[0])}`)
+          assert.ok(lines[0].includes('engram_recall'), `${label}：首行丢了 engram_recall 指引：${JSON.stringify(lines[0])}`)
+          assert.ok(lines[0].includes('engram_record'), `${label}：首行丢了 engram_record 指引：${JSON.stringify(lines[0])}`)
           assert.ok(lines[0].includes(`共 ${total} 条`), `${label}：首行条数应为 ${total}，实际 ${JSON.stringify(lines[0])}`)
           assert.equal(text.includes('待判定'), true, `${label}：有 pending 时应出现待判定行`)
         }
@@ -654,7 +654,7 @@ check('族名校验拒绝 C0/C1 控制符：含 NEL(U+0085) 的族名直接拒�
   ensureDefaultTypes(dataDir)
   const call = makeTools(dataDir)
   const family = '跑\u0085测试'
-  const receipt = call('exp_record', {
+  const receipt = call('engram_record', {
     intent: 'NEL 族任务',
     action: 'NEL 族 → 跑测试 → 收尾',
     outcome: 'success',
@@ -706,23 +706,23 @@ const out = []
 if (role === 'creates') {
   for (let index = 0; index < 6; index += 1) {
     const family = '并存族A' + round + index
-    const receipt = call('exp_family', { action: 'create', family })
+    const receipt = call('engram_family', { action: 'create', family })
     if (receipt === null || typeof receipt !== 'object' || typeof receipt.family !== 'string') {
       throw new Error('create failed: ' + JSON.stringify(receipt))
     }
     out.push(receipt.family)
     const query = ['跑测试', '并存族', '完全无关', null][index % 4]
-    const listed = call('exp_family', { action: 'list', query })
+    const listed = call('engram_family', { action: 'list', query })
     if (!Array.isArray(listed.families)) throw new Error('list failed: ' + JSON.stringify(listed))
   }
 } else {
   for (let index = 0; index < 6; index += 1) {
     const family = '并存族B' + round + index
-    const created = call('exp_family', { action: 'create', family })
+    const created = call('engram_family', { action: 'create', family })
     if (created === null || typeof created !== 'object' || typeof created.family !== 'string') {
       throw new Error('create failed: ' + JSON.stringify(created))
     }
-    const receipt = call('exp_record', {
+    const receipt = call('engram_record', {
       intent: '并发记录 r' + round + '-' + index + ' 跑测试',
       action: '并发记录 → 跑测试 → 收尾 r' + round + '-' + index,
       outcome: 'success',
@@ -810,7 +810,7 @@ await checkAsync('并发：list query / create / record 两子进程同时跑两
     }
     assert.equal(new Set(createdNames).size, createdNames.length, `_created-families.json 出现重复族名：${JSON.stringify(createdNames)}`)
     // 全量列：空族以 count=0 出现，且不重复；有行的族条数正确。
-    const listed = call('exp_family', { action: 'list' })
+    const listed = call('engram_family', { action: 'list' })
     const familyNames = listed.families.map((item) => item.family)
     assert.equal(new Set(familyNames).size, familyNames.length, `全量列出现重复族：${JSON.stringify(familyNames)}`)
     const rowFamily = listed.families.find((item) => item.family === '并发记录族')
@@ -865,7 +865,7 @@ check('slimRecall：evidence.family 为合法非空字符串时原样带出', ()
   assert.equal(out.family, '跑测试', `合法 family 应原样带出，实际 ${JSON.stringify(out)}`)
 })
 
-check('exp_recall 工具：非字符串/缺失 family 不进 evidence，合法族值带出', () => {
+check('engram_recall 工具：非字符串/缺失 family 不进 evidence，合法族值带出', () => {
   const dataDir = newDir('recall-family')
   const call = makeTools(dataDir)
   seedExperiences(dataDir, [
@@ -876,8 +876,8 @@ check('exp_recall 工具：非字符串/缺失 family 不进 evidence，合法�
     { id: 'ex_rn5', intent: '证据缺族 任务五', action: '证据缺族 做法五', family: '跑测试' },
   ])
   for (const args of [{ intent: '证据缺族 任务', limit: 8 }, { intent: '证据缺族 任务', limit: 8, detail: true }]) {
-    const result = call('exp_recall', args)
-    assert.ok(Array.isArray(result.candidates), `exp_recall 未返回 candidates：${JSON.stringify(result)}`)
+    const result = call('engram_recall', args)
+    assert.ok(Array.isArray(result.candidates), `engram_recall 未返回 candidates：${JSON.stringify(result)}`)
     let sawLegit = false
     for (const candidate of result.candidates) {
       for (const evidence of Array.isArray(candidate.evidence) ? candidate.evidence : []) {

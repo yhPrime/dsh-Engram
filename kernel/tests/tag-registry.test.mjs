@@ -53,7 +53,7 @@ const tmpDir = (tag) => fs.mkdtempSync(path.join(os.tmpdir(), `exp-${tag}-`))
 const agentOf = (dir) => {
   const tools = buildTools((definition) => definition, { dataDir: dir })
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
-  return { dir, record: (input) => call('exp_record', input), label: (input) => call('exp_type', { action: 'label', ...input }), all: () => readStore(dir).experiences }
+  return { dir, record: (input) => call('engram_record', input), label: (input) => call('engram_type', { action: 'label', ...input }), all: () => readStore(dir).experiences }
 }
 
 check('词表：动作/主题/质量有 core 种子词；direction 由数据按族登记，且没有重复名', () => {
@@ -155,7 +155,7 @@ check('core：0 次使用也在词表里；普通新标签 <2 次不进', () => 
   assert.equal(names.includes('第三态'), false, '非 core 且 0 次不应出现')
   // 用 1 次
   const tools = buildTools((definition) => definition, { dataDir: dir })
-  tools.find((item) => item.name === 'exp_record').execute({ intent: '记一条', action: '做法 A', outcome: 'success', context: ['第三态'], type: '开发' })
+  tools.find((item) => item.name === 'engram_record').execute({ intent: '记一条', action: '做法 A', outcome: 'success', context: ['第三态'], type: '开发' })
   const used = tagCatalog(readStore(dir), { minCount: 2 }).map((item) => item.name)
   assert.equal(used.includes('第三态'), false, '只用了 1 次，仍不进选择器')
   const all = tagCatalog(readStore(dir), { minCount: 1 }).map((item) => item.name)
@@ -169,7 +169,7 @@ check('词表视图：按面分组、other 兜底、必填面提示', () => {
   const view = tagRegistryView(readStore(dir), { minCount: 1 })
   // 0.32：对象面退出标签体系，API/视图不再有 object 组。
   assert.equal(view.groups.object, undefined)
-  // 0.26.0 写入即登记后同步：经 exp_record 写入的未知词会按粗判登记（偶发词判不出来 → topic），不再落 other。
+  // 0.26.0 写入即登记后同步：经 engram_record 写入的未知词会按粗判登记（偶发词判不出来 → topic），不再落 other。
   assert.ok(view.groups.topic.some((item) => item.name === '偶发词'), '写入即登记的未知词落 topic')
   assert.ok(!view.groups.other.some((item) => item.name === '偶发词'), '登记过的词不再落 other')
   // 旧数据兼容：不经过写入登记、直接构造的旧库标签仍走 other 兜底。
@@ -192,7 +192,7 @@ check('命名：旧数据里的一次性标签读取不被误杀（宽松校验�
   assert.deepEqual(made.experience.context, ['第三态', 'a线红金', 'TLS握手超时', '数值边界', 'DSH-Engram'])
 })
 
-check('exp_record：实例名写入即丢弃并回执 tagsRejected（object 面已无别名可归）', () => {
+check('engram_record：实例名写入即丢弃并回执 tagsRejected（object 面已无别名可归）', () => {
   const dir = tmpDir('write')
   const agent = agentOf(dir)
   const out = agent.record({ intent: '做插件', action: '改内核', outcome: 'success', context: ['DSH-Engram', 'yxjd-explib'], type: '开发' })
@@ -205,7 +205,7 @@ check('exp_record：实例名写入即丢弃并回执 tagsRejected（object 面�
   assert.deepEqual(row.context || [], [], '实例名不落盘')
 })
 
-check('exp_record：有动作标签则落库时剥掉（族即动作，不回 tagWarning）', () => {
+check('engram_record：有动作标签则落库时剥掉（族即动作，不回 tagWarning）', () => {
   const dir = tmpDir('ok')
   const agent = agentOf(dir)
   const out = agent.record({ intent: '交付插件', action: '提交并推送', outcome: 'success', context: ['研学课', '提交'], type: '开发' })
@@ -214,7 +214,7 @@ check('exp_record：有动作标签则落库时剥掉（族即动作，不回 ta
   assert.deepEqual(out.tags, ['研学课'])
 })
 
-check('exp_record：不传标签不回 tagWarning（旧调用方不被新增提示打扰）', () => {
+check('engram_record：不传标签不回 tagWarning（旧调用方不被新增提示打扰）', () => {
   const dir = tmpDir('none')
   const agent = agentOf(dir)
   const out = agent.record({ intent: '随手记', action: '老做法', outcome: 'success', type: '开发' })
@@ -222,7 +222,7 @@ check('exp_record：不传标签不回 tagWarning（旧调用方不被新增提�
   assert.equal(out.tagWarning, undefined)
 })
 
-check('exp_type label：新标签必须带面，带面后落 .exp/tag-registry.json 并立即生效', () => {
+check('engram_type label：新标签必须带面，带面后落 .exp/tag-registry.json 并立即生效', () => {
   const dir = tmpDir('override')
   const agent = agentOf(dir)
   const out = agent.record({ intent: '归类测试', action: '打标签', outcome: 'success', context: ['代码'], type: '开发' })

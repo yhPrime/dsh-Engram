@@ -77,7 +77,7 @@ function fakeSession(numberOfEvents = 0) {
   return session
 }
 
-/** 模拟 exp_recall 命中：把技能记进本会话注册表（真实流程由 tools.js 调这个函数）。 */
+/** 模拟 engram_recall 命中：把技能记进本会话注册表（真实流程由 tools.js 调这个函数）。 */
 function hitSkill(dataDir, sessionId, session, skill) {
   const nodes = session.surface !== undefined && Array.isArray(session.surface.nodes) ? session.surface.nodes : []
   return skillGiveDecision({
@@ -129,7 +129,7 @@ await check('首次命中后：首发目录（engram: 前缀、描述截断 300�
   assert.ok(entry.description.endsWith('…'))
   const text = message.content[0].text
   assert.ok(text.includes('这是本会话已命中的 Engram 技能清单'))
-  assert.ok(text.includes('exp_recall({skill, load:true})'))
+  assert.ok(text.includes('engram_recall({skill, load:true})'))
   assert.ok(text.includes(`engram:${skill.slug}`))
   assert.ok(!text.includes('## 做法'), '清单不带正文')
   assert.ok(!text.includes(dataDir), '清单不带绝对路径')

@@ -194,7 +194,7 @@ await check('2 正文超长（>30000）/二级标题超长：全文上限不崩�
   const bigBody = `# 何时用\n超长正文\n\n## 做法\n${'A'.repeat(20000)}\n\n## 避免\n${'B'.repeat(15000)}\n\n## Resources\n- scripts/big.py\n`
   assert.ok(bigBody.length > 30000, '样本正文必须 >30000')
   const made = createSkill(dataDir, draftSkill({ slug: 'r-big', body: bigBody }))
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const session = hostSession(20, [20])
   const exec = hostExec('r-big-s', session)
   const out = noThrow('超长正文首给', () => recall.execute({ skill: made.slug }, exec))
@@ -214,7 +214,7 @@ await check('2 正文超长（>30000）/二级标题超长：全文上限不崩�
   assert.ok(JSON.stringify(receipt).length <= 400, `复用回执硬上限 400，实际 ${JSON.stringify(receipt).length}`)
   assert.ok(!JSON.stringify(receipt).includes('AAAA'), '复用回执不得重发正文')
   // clip 模式按 6000 上限
-  const clipRecall = toolByName(buildTools((definition) => definition, { dataDir, skillBodyMode: 'clip' }), 'exp_recall')
+  const clipRecall = toolByName(buildTools((definition) => definition, { dataDir, skillBodyMode: 'clip' }), 'engram_recall')
   const clipped = noThrow('clip 模式', () => clipRecall.execute({ skill: made.slug }, hostExec('r-big-clip', hostSession(10, []))))
   assert.equal(clipped.skill.bodyTruncated, true)
   assert.ok(clipped.skill.body.length <= 6000 + 200, `clip 模式截断到 6000，实际 ${clipped.skill.body.length}`)
@@ -224,7 +224,7 @@ await check('2 正文超长（>30000）/二级标题超长：全文上限不崩�
   const longTitle = '标'.repeat(150)
   const titleBody = `# 何时用\nx\n\n## ${longTitle}A\n- x\n\n## ${longTitle}B\n- x\n\n## ${longTitle}C\n- x\n`
   const madeTitle = createSkill(dataDir2, draftSkill({ slug: 'r-longtitle', body: titleBody }))
-  const recall2 = toolByName(buildTools((definition) => definition, { dataDir: dataDir2 }), 'exp_recall')
+  const recall2 = toolByName(buildTools((definition) => definition, { dataDir: dataDir2 }), 'engram_recall')
   const session2 = hostSession(20, [20])
   const exec2 = hostExec('r-lt-s', session2)
   recall2.execute({ skill: madeTitle.slug }, exec2)
@@ -243,7 +243,7 @@ await check('2 正文超长（>30000）/二级标题超长：全文上限不崩�
 await check('3 SKILL.md 缺失/坏 frontmatter：不抛错、回执可用', () => {
   resetSkillSessions()
   const dataDir = newDataDir()
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   // 3a SKILL.md 缺失 → 读路径返回 null，工具明确报 no-such-skill，不抛
   createSkill(dataDir, draftSkill({ slug: 'r-missing' }))
   fs.rmSync(path.join(dataDir, 'skills', 'r-missing', 'SKILL.md'))
@@ -300,9 +300,9 @@ await check('4 dataDir 不可写/不存在：报错可控、不静默成功', as
   assert.deepEqual(noThrow('listSkills(不存在)', () => listSkills(ghostDir)), [])
   assert.equal(noThrow('readSkillBySlug(不存在)', () => readSkillBySlug(ghostDir, 'x')), null)
   assert.deepEqual(noThrow('catalogSnapshotOf(不存在)', () => catalogSnapshotOf(null, ghostDir, {})), { entries: [], bodyHashes: [] })
-  const ghostRecall = toolByName(buildTools((definition) => definition, { dataDir: ghostDir }), 'exp_recall')
+  const ghostRecall = toolByName(buildTools((definition) => definition, { dataDir: ghostDir }), 'engram_recall')
   assert.deepEqual(
-    noThrow('exp_recall(不存在的数据目录)', () => ghostRecall.execute({ skill: 'x' }, hostExec('r-ghost-s', hostSession(5, [5])))),
+    noThrow('engram_recall(不存在的数据目录)', () => ghostRecall.execute({ skill: 'x' }, hostExec('r-ghost-s', hostSession(5, [5])))),
     { error: 'no-such-skill', tried: 'x' },
   )
   // 4b 可创建但尚不存在的 dataDir：createSkill 能建（这不是错误路径）
@@ -342,7 +342,7 @@ await check('5 surface 缺失：降级不抛错、只记一次审计、每次命
   const made = createSkill(dataDir, draftSkill({ slug: 'r-nosurf' }))
   const skillBody = readSkillBySlug(dataDir, made.slug).body
   const bareSession = { seq: 5, eventAt: () => undefined } // 没有 surface
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const exec = hostExec('r-nosurf-s', bareSession)
   // 工具入口：首给全文 → 再命中仍是全文（reason: surface-unavailable）+ 说明
   const first = noThrow('surface 缺失首给', () => recall.execute({ skill: made.slug }, exec))
@@ -438,7 +438,7 @@ await check('7 并发：两个 sessionId 交替命中同一技能，各自独立
   const marker = `并发正文标记${'细'.repeat(500)}`
   const made = createSkill(dataDir, draftSkill({ slug: 'r-conc', body: bodyWithAnchors(marker) }))
   const skill = readSkillBySlug(dataDir, made.slug)
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const sessionA = hostSession(20, [20])
   const sessionB = hostSession(20, [20])
   const execA = hostExec('r-conc-A', sessionA)
@@ -530,7 +530,7 @@ await check('9 skill 传非字符串/空串：明确报错、绝不静默变成�
   resetSkillSessions()
   const dataDir = newDataDir()
   const made = createSkill(dataDir, draftSkill({ slug: 'r-str' }))
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const exec = hostExec('r-str-s', hostSession(10, [10]))
   // 非字符串的有效值：一律明确 error（no-such-skill），不得静默走普通召回或返回技能正文
   for (const [value, tried] of [
@@ -553,7 +553,7 @@ await check('9 skill 传非字符串/空串：明确报错、绝不静默变成�
   }
   // 空串 + intent：按「未提供 skill」处理（String 强转口径），走普通召回；空库时不得凭空给技能
   const emptyDir = newDataDir()
-  const emptyRecall = toolByName(buildTools((definition) => definition, { dataDir: emptyDir }), 'exp_recall')
+  const emptyRecall = toolByName(buildTools((definition) => definition, { dataDir: emptyDir }), 'engram_recall')
   const evidence = noThrow('skill=空串 + intent', () => emptyRecall.execute({ skill: '', intent: 'zzz 完全没有关联的意图 qqq' }, hostExec('r-str-empty', hostSession(10, [10]))))
   assert.equal(evidence.mode, 'evidence', '空库的普通召回应回到 evidence')
   assert.equal(evidence.give, undefined, '空串不能进三态分支')
@@ -582,7 +582,7 @@ await check('9 skill 传非字符串/空串：明确报错、绝不静默变成�
 await check('10 load:true 且 skill 不存在：no-such-skill，不退回普通召回', () => {
   resetSkillSessions()
   const dataDir = newDataDir()
-  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'exp_recall')
+  const recall = toolByName(buildTools((definition) => definition, { dataDir }), 'engram_recall')
   const exec = hostExec('r-ghost-skill-s', hostSession(10, [10]))
   const out = noThrow('load:true + 不存在', () => recall.execute({ skill: 'r-ghost-skill', load: true }, exec))
   assert.deepEqual(out, { error: 'no-such-skill', tried: 'r-ghost-skill' })

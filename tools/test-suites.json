@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "测试分层清单：current（当前契约）/ legacy（历史回归）/ excluded（不能自动运行，必写原因）。只登记，不删除；--check 以磁盘实际 *.test.mjs 为准。",
-  "updatedAt": "2026-12-12",
+  "updatedAt": "2026-12-13",
   "source": "current 初始 = 根 package.json 的 test / test:kernel / test:ui / test:tools 并集（151 个）+ 本计划/本轮新增回归；其余全部登记为 legacy。",
   "current": {
     "kernel": [
@@ -21,6 +21,7 @@
       "kernel/tests/retire.test.mjs",
       "kernel/tests/feedback-ledger.test.mjs",
       "kernel/tests/audit-migration.test.mjs",
+      "kernel/tests/tool-names-engram.test.mjs",
       "kernel/tests/tools.test.mjs",
       "kernel/tests/plugin.test.mjs",
       "kernel/tests/auto-record.test.mjs",

@@ -13,7 +13,7 @@
  *   2) GET /objects 数据源：objectView / readObjects——step 带 direction；
  *      改名后 show 解析到新族名；hints 的 steps 仍是族 id 列表。
  *   3) /experiences、/experience 行字段在 0.38 后仍完整（family/context 不丢）。
- *   4) exp_recall 两种模式：{family} 候选带 family+tags；{intent} 候选不变形。
+ *   4) engram_recall 两种模式：{family} 候选带 family+tags；{intent} 候选不变形。
  *   5) 错误契约：非字符串 family 在 record/object/label/recall/family 五处都可读。
  *   6) 回执体量：单条超长输入各接口回执 <2KB。
  *
@@ -112,9 +112,9 @@ const sampleRowIds = []
 
 check('0.1 夹具：3 族 / 5 方向登记成功，写断言 11 条（>8，能走到排序分支）', () => {
   for (const spec of FAMILY_SPEC) {
-    const created = call('exp_family', { action: 'create', family: spec.family })
+    const created = call('engram_family', { action: 'create', family: spec.family })
     assert.equal(created.family, spec.family, `族「${spec.family}」没登记成功：${JSON.stringify(created)}`)
-    const seed = call('exp_record', {
+    const seed = call('engram_record', {
       intent: `给${spec.family}铺一条种子经验`,
       action: `按${spec.family}做法先做一轮并留证据`,
       outcome: 'success',
@@ -123,7 +123,7 @@ check('0.1 夹具：3 族 / 5 方向登记成功，写断言 11 条（>8，能�
     })
     assert.equal(typeof seed.id, 'string', `族「${spec.family}」的种子经验没落库：${JSON.stringify(seed)}`)
     seedIds.set(spec.family, seed.id)
-    const labeled = call('exp_type', { action: 'label', id: seed.id, labels: spec.directions, facet: 'direction', family: spec.family })
+    const labeled = call('engram_type', { action: 'label', id: seed.id, labels: spec.directions, facet: 'direction', family: spec.family })
     for (const direction of spec.directions) {
       assert.ok((labeled.labels || []).includes(direction), `方向「${direction}」没登记：${JSON.stringify(labeled)}`)
     }
@@ -135,7 +135,7 @@ check('0.1 夹具：3 族 / 5 方向登记成功，写断言 11 条（>8，能�
     for (let index = 0; index < copies; index += 1) {
       const direction = spec.directions[index % spec.directions.length]
       serial += 1
-      const out = call('exp_record', {
+      const out = call('engram_record', {
         intent: `第${index + 1}轮给动画页补${direction}并核对差异`,
         action: `按${direction}核对第${index + 1}个动画页并修正一处差异`,
         outcome: 'success',
@@ -239,7 +239,7 @@ const MAIN_STEPS = [
 let mainObjectId = ''
 
 check('2.1 readObjects：落库 step 带 familyId + direction', () => {
-  const made = call('exp_object', { action: 'create', object: OBJECT_MAIN, chain: MAIN_STEPS, note: '契约层样本' })
+  const made = call('engram_object', { action: 'create', object: OBJECT_MAIN, chain: MAIN_STEPS, note: '契约层样本' })
   assert.match(String(made.id), /^ob_/u, `对象没建出来：${JSON.stringify(made)}`)
   mainObjectId = made.id
   const raw = readObjects(DIR).find((row) => row.id === mainObjectId)
@@ -253,7 +253,7 @@ check('2.1 readObjects：落库 step 带 familyId + direction', () => {
 })
 
 check('2.2 objectView：主干与分支的每个 step 都带 direction', () => {
-  const made = call('exp_object', {
+  const made = call('engram_object', {
     action: 'create',
     object: OBJECT_HINT,
     chain: [
@@ -263,7 +263,7 @@ check('2.2 objectView：主干与分支的每个 step 都带 direction', () => {
   })
   assert.match(String(made.id), /^ob_/u, `分支样本对象没建出来：${JSON.stringify(made)}`)
   for (let index = 0; index < 3; index += 1) {
-    const branched = call('exp_object', {
+    const branched = call('engram_object', {
       action: 'branch',
       object: made.id,
       chainIndex: 1,
@@ -322,7 +322,7 @@ check('2.4 GET /objects 组合视图：objectView + hints，方向与族 id 都�
 })
 
 check('2.5 族 rename 后：objectView / show 的 step 解析到新族名', () => {
-  const renamed = call('exp_family', { action: 'rename', family: '定位问题', newName: '定位缺陷' })
+  const renamed = call('engram_family', { action: 'rename', family: '定位问题', newName: '定位缺陷' })
   assert.equal(renamed.target, '定位缺陷', `rename 目标不符：${JSON.stringify(renamed)}`)
   const registry = readFamilyRegistry(DIR)
   const raw = readObjects(DIR).find((row) => row.id === mainObjectId)
@@ -330,7 +330,7 @@ check('2.5 族 rename 后：objectView / show 的 step 解析到新族名', () =
   assert.equal(view.chains[0].steps[0].family, '定位缺陷', `objectView 应解析到新族名：${JSON.stringify(view.chains[0].steps[0])}`)
   assert.equal(view.chains[0].steps[0].family === '定位问题', false, 'objectView 不该残留旧族名')
 
-  const shown = call('exp_object', { action: 'show', object: mainObjectId })
+  const shown = call('engram_object', { action: 'show', object: mainObjectId })
   assert.equal(shown.chains[0].steps[0].family, '定位缺陷', `show 应解析到新族名：${JSON.stringify(shown.chains[0].steps[0])}`)
   assert.equal(shown.chains[0].steps[1].family, '写断言', '未改名的族不该受影响')
   assert.equal(shown.chains[0].steps[0].direction, '最小复现', '改名不该丢方向')
@@ -399,11 +399,11 @@ check('3.4 列表每一行都有 family；方向标签的归属族与行族一�
 })
 
 /* ================================================================== */
-/* 4. exp_recall 两种模式（family 候选带 family+tags；intent 不变形）  */
+/* 4. engram_recall 两种模式（family 候选带 family+tags；intent 不变形）  */
 /* ================================================================== */
 
-check('4.1 exp_recall({family})：族内 >8 未给 intent，候选仍带 family + tags', () => {
-  const out = call('exp_recall', { family: '写断言', limit: 8 })
+check('4.1 engram_recall({family})：族内 >8 未给 intent，候选仍带 family + tags', () => {
+  const out = call('engram_recall', { family: '写断言', limit: 8 })
   assert.equal(out.mode, 'family', `应走按族模式：${JSON.stringify(out).slice(0, 160)}`)
   assert.equal(out.family, '写断言')
   assert.equal(out.count, 11, `写断言族应有 11 条：${out.count}`)
@@ -416,8 +416,8 @@ check('4.1 exp_recall({family})：族内 >8 未给 intent，候选仍带 family 
   }
 })
 
-check('4.2 exp_recall({family,intent})：族内排序分支候选同样带 family + tags', () => {
-  const out = call('exp_recall', { family: '写断言', intent: '按契约断言核对动画页差异', limit: 8 })
+check('4.2 engram_recall({family,intent})：族内排序分支候选同样带 family + tags', () => {
+  const out = call('engram_recall', { family: '写断言', intent: '按契约断言核对动画页差异', limit: 8 })
   assert.equal(out.mode, 'family')
   assert.match(String(out.note || ''), /按相似度排/u, `族内 >8 且给 intent 时应走排序：${out.note}`)
   assert.equal(out.count, 11)
@@ -428,8 +428,8 @@ check('4.2 exp_recall({family,intent})：族内排序分支候选同样带 famil
   }
 })
 
-check('4.3 exp_recall({intent})：回执顶层关键字段齐（不因 0.38 变形）', () => {
-  const out = call('exp_recall', { intent: '按契约断言核对动画页差异', limit: 3 })
+check('4.3 engram_recall({intent})：回执顶层关键字段齐（不因 0.38 变形）', () => {
+  const out = call('engram_recall', { intent: '按契约断言核对动画页差异', limit: 3 })
   assert.ok(['evidence', 'advantage', 'blend'].includes(out.mode), `意图召回模式异常：${out.mode}`)
   for (const key of ['intent', 'mode', 'brief', 'note', 'route', 'candidates', 'recent', 'pendingSkills']) {
     assert.ok(Object.prototype.hasOwnProperty.call(out, key), `意图召回缺顶层字段 ${key}：${JSON.stringify(Object.keys(out))}`)
@@ -438,8 +438,8 @@ check('4.3 exp_recall({intent})：回执顶层关键字段齐（不因 0.38 变�
   assert.equal(out.intent, '按契约断言核对动画页差异')
 })
 
-check('4.4 exp_recall({intent})：候选关键字段齐，evidence 可回读且 context 不丢', () => {
-  const out = call('exp_recall', { intent: '按契约断言核对动画页差异', limit: 3 })
+check('4.4 engram_recall({intent})：候选关键字段齐，evidence 可回读且 context 不丢', () => {
+  const out = call('engram_recall', { intent: '按契约断言核对动画页差异', limit: 3 })
   const rows = new Map(readStore(DIR).experiences.map((row) => [row.id, row]))
   const problems = []
   for (const candidate of out.candidates) {
@@ -481,10 +481,10 @@ check('4.4 exp_recall({intent})：候选关键字段齐，evidence 可回读且 
 const BAD_FAMILIES = [42, ['写断言'], { name: '写断言' }]
 const BARE_ERROR = /TypeError|Cannot read properties|is not a function|\[object Object\]/u
 
-check('5.1 exp_record：非字符串族名 → skipped + 可读原因（含族名/字符串）', () => {
+check('5.1 engram_record：非字符串族名 → skipped + 可读原因（含族名/字符串）', () => {
   const rowsBefore = readStore(DIR).experiences.length
   for (const bad of BAD_FAMILIES) {
-    const out = call('exp_record', {
+    const out = call('engram_record', {
       intent: `非字符串族名反例 ${JSON.stringify(bad)}`,
       action: '按契约断言核对动画页差异',
       outcome: 'success',
@@ -499,22 +499,22 @@ check('5.1 exp_record：非字符串族名 → skipped + 可读原因（含族�
   assert.equal(readStore(DIR).experiences.length, rowsBefore, '被拒的非字符串族名记录不该落库')
 })
 
-check('5.2 exp_object：步族名非字符串 → 可读错误（含族名/字符串），不落对象', () => {
-  const countBefore = call('exp_object', { action: 'list' }).count
+check('5.2 engram_object：步族名非字符串 → 可读错误（含族名/字符串），不落对象', () => {
+  const countBefore = call('engram_object', { action: 'list' }).count
   for (const bad of BAD_FAMILIES) {
-    const hit = errOf(() => call('exp_object', { action: 'create', object: '非字符串族名反例', chain: [{ family: bad }] }))
+    const hit = errOf(() => call('engram_object', { action: 'create', object: '非字符串族名反例', chain: [{ family: bad }] }))
     assert.equal(hit.ok, false, `family=${JSON.stringify(bad)} 不该通过：${JSON.stringify(hit.value)}`)
     assert.match(hit.message, /族名/u, `错误应含「族名」：${hit.message}`)
     assert.match(hit.message, /字符串/u, `错误应含「字符串」：${hit.message}`)
     assert.doesNotMatch(hit.message, BARE_ERROR, `不该是裸 TypeError：${hit.message}`)
   }
-  assert.equal(call('exp_object', { action: 'list' }).count, countBefore, '被拒的对象不该落库')
+  assert.equal(call('engram_object', { action: 'list' }).count, countBefore, '被拒的对象不该落库')
 })
 
-check('5.3 exp_type label：归属族非字符串 → 可读错误，且词表不留半写', () => {
+check('5.3 engram_type label：归属族非字符串 → 可读错误，且词表不留半写', () => {
   const seed = seedIds.get('写断言')
   for (const bad of BAD_FAMILIES) {
-    const hit = errOf(() => call('exp_type', { action: 'label', id: seed, labels: ['探针先行'], facet: 'direction', family: bad }))
+    const hit = errOf(() => call('engram_type', { action: 'label', id: seed, labels: ['探针先行'], facet: 'direction', family: bad }))
     assert.equal(hit.ok, false, `family=${JSON.stringify(bad)} 不该通过：${JSON.stringify(hit.value)}`)
     assert.match(hit.message, /族/u, `错误应说明族的问题：${hit.message}`)
     assert.match(hit.message, /字符串/u, `错误应含「字符串」：${hit.message}`)
@@ -524,9 +524,9 @@ check('5.3 exp_type label：归属族非字符串 → 可读错误，且词表�
   assert.equal(leaked, false, '失败的登记不该在词表留半写')
 })
 
-check('5.4 exp_recall：非字符串族名 → 可读错误（含族名/字符串）', () => {
+check('5.4 engram_recall：非字符串族名 → 可读错误（含族名/字符串）', () => {
   for (const bad of BAD_FAMILIES) {
-    const hit = errOf(() => call('exp_recall', { family: bad }))
+    const hit = errOf(() => call('engram_recall', { family: bad }))
     assert.equal(hit.ok, false, `family=${JSON.stringify(bad)} 不该通过：${JSON.stringify(hit.value)}`)
     assert.match(hit.message, /族名/u, `错误应含「族名」：${hit.message}`)
     assert.match(hit.message, /字符串/u, `错误应含「字符串」：${hit.message}`)
@@ -534,21 +534,21 @@ check('5.4 exp_recall：非字符串族名 → 可读错误（含族名/字符�
   }
 })
 
-check('5.5 exp_family：create / rename 非字符串族名 → 可读错误，不登记新族', () => {
-  const namesBefore = new Set((call('exp_family', { action: 'list' }).families || []).map((item) => item.family))
+check('5.5 engram_family：create / rename 非字符串族名 → 可读错误，不登记新族', () => {
+  const namesBefore = new Set((call('engram_family', { action: 'list' }).families || []).map((item) => item.family))
   for (const bad of BAD_FAMILIES) {
-    const created = errOf(() => call('exp_family', { action: 'create', family: bad }))
+    const created = errOf(() => call('engram_family', { action: 'create', family: bad }))
     assert.equal(created.ok, false, `create family=${JSON.stringify(bad)} 不该通过：${JSON.stringify(created.value)}`)
     assert.match(created.message, /族名/u, `create 错误应含「族名」：${created.message}`)
     assert.match(created.message, /字符串/u, `create 错误应含「字符串」：${created.message}`)
     assert.doesNotMatch(created.message, BARE_ERROR, `create 不该是裸 TypeError：${created.message}`)
 
-    const renamed = errOf(() => call('exp_family', { action: 'rename', family: bad, newName: '新族名' }))
+    const renamed = errOf(() => call('engram_family', { action: 'rename', family: bad, newName: '新族名' }))
     assert.equal(renamed.ok, false, `rename family=${JSON.stringify(bad)} 不该通过：${JSON.stringify(renamed.value)}`)
     assert.match(renamed.message, /族名/u, `rename 错误应含「族名」：${renamed.message}`)
     assert.match(renamed.message, /字符串/u, `rename 错误应含「字符串」：${renamed.message}`)
   }
-  const namesAfter = new Set((call('exp_family', { action: 'list' }).families || []).map((item) => item.family))
+  const namesAfter = new Set((call('engram_family', { action: 'list' }).families || []).map((item) => item.family))
   assert.deepEqual([...namesAfter].sort(), [...namesBefore].sort(), '非字符串族名不该登记任何新族')
 })
 
@@ -564,14 +564,14 @@ function sizeCall(name, args = {}) {
   return tool.execute(args)
 }
 const BIG = 'x'.repeat(100000)
-sizeCall('exp_family', { action: 'create', family: '写断言' })
-const sizeSeed = sizeCall('exp_record', { intent: '截断铺底', action: '按契约断言核对动画页差异', outcome: 'success', family: '写断言' })
-sizeCall('exp_type', { action: 'label', id: sizeSeed.id, labels: ['契约断言'], facet: 'direction', family: '写断言' })
+sizeCall('engram_family', { action: 'create', family: '写断言' })
+const sizeSeed = sizeCall('engram_record', { intent: '截断铺底', action: '按契约断言核对动画页差异', outcome: 'success', family: '写断言' })
+sizeCall('engram_type', { action: 'label', id: sizeSeed.id, labels: ['契约断言'], facet: 'direction', family: '写断言' })
 
-check('6.1 exp_record：单条超长输入回执 <2KB', () => {
-  assertBounded('record family=10万', () => sizeCall('exp_record', { intent: '截断1', action: '按契约断言核对动画页差异1', outcome: 'success', family: BIG }))
-  assertBounded('record action=10万', () => sizeCall('exp_record', { intent: '截断2', action: BIG, outcome: 'success', family: '写断言' }))
-  assertBounded('record context=8×10万', () => sizeCall('exp_record', {
+check('6.1 engram_record：单条超长输入回执 <2KB', () => {
+  assertBounded('record family=10万', () => sizeCall('engram_record', { intent: '截断1', action: '按契约断言核对动画页差异1', outcome: 'success', family: BIG }))
+  assertBounded('record action=10万', () => sizeCall('engram_record', { intent: '截断2', action: BIG, outcome: 'success', family: '写断言' }))
+  assertBounded('record context=8×10万', () => sizeCall('engram_record', {
     intent: '截断3',
     action: '按契约断言核对动画页差异3',
     outcome: 'success',
@@ -580,18 +580,18 @@ check('6.1 exp_record：单条超长输入回执 <2KB', () => {
   }))
 })
 
-check('6.2 exp_object：单条超长输入回执 <2KB', () => {
-  assertBounded('object 名=10万', () => sizeCall('exp_object', { action: 'create', object: BIG, chain: [{ family: '写断言', direction: '契约断言' }] }))
-  assertBounded('object 步族名=10万', () => sizeCall('exp_object', { action: 'create', object: '超长族名对象', chain: [{ family: BIG }] }))
-  assertBounded('object 步方向=10万', () => sizeCall('exp_object', { action: 'create', object: '超长方向对象', chain: [{ family: '写断言', direction: BIG }] }))
-  const made = sizeCall('exp_object', { action: 'create', object: '截断对象', chain: [{ family: '写断言', direction: '契约断言' }] })
-  assertBounded('object note=10万', () => sizeCall('exp_object', { action: 'append', object: made.id, chain: [{ family: '写断言', direction: '契约断言', note: BIG }] }))
+check('6.2 engram_object：单条超长输入回执 <2KB', () => {
+  assertBounded('object 名=10万', () => sizeCall('engram_object', { action: 'create', object: BIG, chain: [{ family: '写断言', direction: '契约断言' }] }))
+  assertBounded('object 步族名=10万', () => sizeCall('engram_object', { action: 'create', object: '超长族名对象', chain: [{ family: BIG }] }))
+  assertBounded('object 步方向=10万', () => sizeCall('engram_object', { action: 'create', object: '超长方向对象', chain: [{ family: '写断言', direction: BIG }] }))
+  const made = sizeCall('engram_object', { action: 'create', object: '截断对象', chain: [{ family: '写断言', direction: '契约断言' }] })
+  assertBounded('object note=10万', () => sizeCall('engram_object', { action: 'append', object: made.id, chain: [{ family: '写断言', direction: '契约断言', note: BIG }] }))
 })
 
-check('6.3 exp_type label：单条超长输入回执 <2KB', () => {
-  assertBounded('label=10万', () => sizeCall('exp_type', { action: 'label', id: sizeSeed.id, labels: [BIG], facet: 'direction', family: '写断言' }))
-  assertBounded('label 归属族=10万', () => sizeCall('exp_type', { action: 'label', id: sizeSeed.id, labels: ['回归断言'], facet: 'direction', family: BIG }))
-  assertBounded('label 9×10万', () => sizeCall('exp_type', {
+check('6.3 engram_type label：单条超长输入回执 <2KB', () => {
+  assertBounded('label=10万', () => sizeCall('engram_type', { action: 'label', id: sizeSeed.id, labels: [BIG], facet: 'direction', family: '写断言' }))
+  assertBounded('label 归属族=10万', () => sizeCall('engram_type', { action: 'label', id: sizeSeed.id, labels: ['回归断言'], facet: 'direction', family: BIG }))
+  assertBounded('label 9×10万', () => sizeCall('engram_type', {
     action: 'label',
     id: sizeSeed.id,
     labels: Array.from({ length: 9 }, (_, index) => `${index}${BIG}`),
@@ -600,17 +600,17 @@ check('6.3 exp_type label：单条超长输入回执 <2KB', () => {
   }))
 })
 
-check('6.4 exp_recall：单条超长输入回执 <2KB', () => {
-  assertBounded('recall intent=10万', () => sizeCall('exp_recall', { intent: BIG }))
-  assertBounded('recall family=10万（不存在的族）', () => sizeCall('exp_recall', { family: BIG }))
+check('6.4 engram_recall：单条超长输入回执 <2KB', () => {
+  assertBounded('recall intent=10万', () => sizeCall('engram_recall', { intent: BIG }))
+  assertBounded('recall family=10万（不存在的族）', () => sizeCall('engram_recall', { family: BIG }))
 })
 
-check('6.5 exp_family：单条超长输入回执 <2KB', () => {
-  assertBounded('family create=10万', () => sizeCall('exp_family', { action: 'create', family: BIG }))
-  assertBounded('family rename 来源=10万', () => sizeCall('exp_family', { action: 'rename', family: BIG, newName: '新族名' }))
-  assertBounded('family assign=10万', () => sizeCall('exp_family', { action: 'assign', family: BIG, ids: [sizeSeed.id] }))
-  assertBounded('family delete=10万', () => sizeCall('exp_family', { action: 'delete', family: BIG }))
-  assertBounded('family merge 50×10万', () => sizeCall('exp_family', {
+check('6.5 engram_family：单条超长输入回执 <2KB', () => {
+  assertBounded('family create=10万', () => sizeCall('engram_family', { action: 'create', family: BIG }))
+  assertBounded('family rename 来源=10万', () => sizeCall('engram_family', { action: 'rename', family: BIG, newName: '新族名' }))
+  assertBounded('family assign=10万', () => sizeCall('engram_family', { action: 'assign', family: BIG, ids: [sizeSeed.id] }))
+  assertBounded('family delete=10万', () => sizeCall('engram_family', { action: 'delete', family: BIG }))
+  assertBounded('family merge 50×10万', () => sizeCall('engram_family', {
     action: 'merge',
     names: Array.from({ length: 50 }, (_, index) => `${index}${BIG}`),
     newName: '合并族',

@@ -5,8 +5,8 @@
  * 按工具接口走一遍「登记方向 → 改名族 → 指派行 → 改族重记 → 改对象引用族 → 拒坏输入」，
  * 每一步都用回执和落盘数据对账：
  *   1) 给 写断言 族登记 3 个方向（契约断言/回归断言/探针先行），按方向各记一条经验；
- *   2) exp_family rename 写断言→写断言2：旧方向跟着走（exp_record family=写断言2 + 旧方向不再跨族）；
- *   3) 跑测试 族记一条带自己方向的经验 → exp_family assign 到 写断言2：该行不留 跑测试 的方向；
+ *   2) engram_family rename 写断言→写断言2：旧方向跟着走（engram_record family=写断言2 + 旧方向不再跨族）；
+ *   3) 跑测试 族记一条带自己方向的经验 → engram_family assign 到 写断言2：该行不留 跑测试 的方向；
  *   4) 同一 intent+action 先在 写断言（第 2 步后现名 写断言2）记、再改族到 跑测试 重记：
  *      合并成一行、行族=跑测试、旧方向不残留；
  *   5) 多步对象（方向+族）建好后 rename：对象步的族名解析仍正确、族 id 不变，追加新步也认新族名；
@@ -96,7 +96,7 @@ const visibleRows = () => (readStore(dataDir).experiences || [])
 const rowById = (id) => (readStore(dataDir).experiences || []).find((row) => row.id === id)
 const familyCountsOf = (callFn) => {
   const map = new Map()
-  for (const item of callFn('exp_family', { action: 'list' }).families || []) map.set(item.family, item.count)
+  for (const item of callFn('engram_family', { action: 'list' }).families || []) map.set(item.family, item.count)
   return map
 }
 const familyCounts = () => familyCountsOf(call)
@@ -127,7 +127,7 @@ check('步骤0-a 夹具隔离：数据目录在系统临时区，不指向真实
 })
 
 check('步骤0-b 全新临时库没有任何动作族', () => {
-  const list = call('exp_family', { action: 'list' })
+  const list = call('engram_family', { action: 'list' })
   assert.deepEqual(list.families, [], `新库不该有族：${JSON.stringify(list.families)}`)
 })
 
@@ -139,15 +139,15 @@ const DIRECTIONS = ['契约断言', '回归断言', '探针先行']
 let anchor = null
 let regReceipt = null
 
-check('步骤1-a exp_family create 登记动作族「写断言」', () => {
-  const created = call('exp_family', { action: 'create', family: '写断言' })
+check('步骤1-a engram_family create 登记动作族「写断言」', () => {
+  const created = call('engram_family', { action: 'create', family: '写断言' })
   assert.equal(created.family, '写断言', `族名回执不对：${JSON.stringify(created)}`)
   assert.equal(created.created, true, `新族应报 created:true：${JSON.stringify(created)}`)
   assert.equal(familyCounts().has('写断言'), true, `族清单里没有「写断言」：${JSON.stringify([...familyCounts()])}`)
 })
 
 check('步骤1-b 先记一条锚点经验（方向标签要挂在经验上才能登记）', () => {
-  anchor = call('exp_record', {
+  anchor = call('engram_record', {
     intent: '给 0.38 记录链路按方向补断言',
     action: '按宿主契约写断言并跑绿',
     outcome: 'success',
@@ -158,8 +158,8 @@ check('步骤1-b 先记一条锚点经验（方向标签要挂在经验上才能
   assert.equal(anchor.tagWarning, undefined, `有族却报了标签告警：${anchor.tagWarning}`)
 })
 
-check('步骤1-c exp_type label 一次登记 3 个方向（facet=direction + family=写断言）', () => {
-  regReceipt = call('exp_type', {
+check('步骤1-c engram_type label 一次登记 3 个方向（facet=direction + family=写断言）', () => {
+  regReceipt = call('engram_type', {
     action: 'label',
     id: anchor.id,
     labels: DIRECTIONS,
@@ -187,9 +187,9 @@ check('步骤1-d 方向的受控词表落盘：3 个、facet=direction、归属�
 })
 
 check('步骤1-e 记「契约断言」经验：族=写断言、context 带方向、不报缺动作', () => {
-  const receipt = call('exp_record', {
+  const receipt = call('engram_record', {
     intent: '给记录链路写契约断言',
-    action: '按 exp_record 契约逐字段写契约断言',
+    action: '按 engram_record 契约逐字段写契约断言',
     outcome: 'success',
     family: '写断言',
     context: ['契约断言'],
@@ -201,7 +201,7 @@ check('步骤1-e 记「契约断言」经验：族=写断言、context 带方向
 })
 
 check('步骤1-f 记「回归断言」经验：族=写断言、context 带方向', () => {
-  const receipt = call('exp_record', {
+  const receipt = call('engram_record', {
     intent: '给 0.38 已修缺陷补回归断言',
     action: '补 0.37 缺陷的回归断言用例',
     outcome: 'success',
@@ -215,7 +215,7 @@ check('步骤1-f 记「回归断言」经验：族=写断言、context 带方向
 })
 
 check('步骤1-g 记「探针先行」经验：先写失败探针再补断言', () => {
-  const receipt = call('exp_record', {
+  const receipt = call('engram_record', {
     intent: '写断言之前先跑一个会红的探针',
     action: '先写会红的探针再补断言',
     outcome: 'success',
@@ -236,8 +236,8 @@ check('步骤1-h 写断言族内共 4 条（锚点 1 + 按方向 3）', () => {
 /* 步骤 2：rename 写断言→写断言2，旧方向必须跟着走                              */
 /* -------------------------------------------------------------------------- */
 
-check('步骤2-a exp_family rename：族名与行一起改，旧名消失', () => {
-  const receipt = call('exp_family', { action: 'rename', family: '写断言', newName: '写断言2' })
+check('步骤2-a engram_family rename：族名与行一起改，旧名消失', () => {
+  const receipt = call('engram_family', { action: 'rename', family: '写断言', newName: '写断言2' })
   assert.equal(receipt.action, 'rename', `回执 action 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.target, '写断言2', `回执 target 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.changed, 4, `改名的行数不对：${JSON.stringify(receipt)}`)
@@ -261,8 +261,8 @@ check('步骤2-b 方向的归属族跟着改名迁移（3 个方向都归 写断
   assert.deepEqual(directionsOfFamily('写断言'), [], `旧族名下还能查到方向：${JSON.stringify(directionsOfFamily('写断言'))}`)
 })
 
-check('步骤2-c 旧方向在改名后继续可用：exp_record family=写断言2 + 契约断言 落库', () => {
-  const receipt = call('exp_record', {
+check('步骤2-c 旧方向在改名后继续可用：engram_record family=写断言2 + 契约断言 落库', () => {
+  const receipt = call('engram_record', {
     intent: '族改名后用旧方向继续记经验',
     action: '改名后用旧方向补一条断言',
     outcome: 'success',
@@ -277,11 +277,11 @@ check('步骤2-c 旧方向在改名后继续可用：exp_record family=写断言
 })
 
 check('步骤2-d 按族取经验只认新名：写断言2 取得到、写断言 明确报「没有这个族」', () => {
-  const reply = call('exp_recall', { family: '写断言2', limit: 8 })
+  const reply = call('engram_recall', { family: '写断言2', limit: 8 })
   assert.equal(reply.mode, 'family', `mode 不对：${reply.mode}`)
   assert.equal(reply.family, '写断言2', `family 回执不对：${reply.family}`)
   assert.equal(reply.count, 5, `写断言2 族内条数不对：${reply.count}`)
-  assert.throws(() => call('exp_recall', { family: '写断言' }), /没有这个族/u,
+  assert.throws(() => call('engram_recall', { family: '写断言' }), /没有这个族/u,
     '旧族名还能按族取经验（应明确报没有这个族，而不是静默返回旧数据）')
 })
 
@@ -292,7 +292,7 @@ check('步骤2-d 按族取经验只认新名：写断言2 取得到、写断言 
 let runRow = null
 
 check('步骤3-a 回归断言已随改名归 写断言2：跑测试 族引用它必须跨族拒收', () => {
-  const receipt = expectSkipped(call('exp_record', {
+  const receipt = expectSkipped(call('engram_record', {
     intent: '跨族引用回归断言的测试流水',
     action: '在跑测试族里引用写断言的方向',
     outcome: 'success',
@@ -305,8 +305,8 @@ check('步骤3-a 回归断言已随改名归 写断言2：跑测试 族引用它
 })
 
 check('步骤3-b 跑测试 族登记自己的方向「回归复跑」，并按它记一条经验', () => {
-  call('exp_family', { action: 'create', family: '跑测试' })
-  const runAnchor = call('exp_record', {
+  call('engram_family', { action: 'create', family: '跑测试' })
+  const runAnchor = call('engram_record', {
     intent: '按四轮流程跑测试并记录结论',
     action: '把四轮测试结论记进迭代日志',
     outcome: 'success',
@@ -314,7 +314,7 @@ check('步骤3-b 跑测试 族登记自己的方向「回归复跑」，并按�
     typeName: '开发',
   })
   expectAdded(runAnchor, '跑测试锚点')
-  const labelled = call('exp_type', {
+  const labelled = call('engram_type', {
     action: 'label',
     id: runAnchor.id,
     labels: ['回归复跑'],
@@ -323,7 +323,7 @@ check('步骤3-b 跑测试 族登记自己的方向「回归复跑」，并按�
   })
   assert.ok(labelled.labels.includes('回归复跑'), `跑测试方向没登记：${JSON.stringify(labelled.labels)}`)
   assert.equal(validateDirectionForFamily('回归复跑', '跑测试').ok, true, '「回归复跑」解析不到 跑测试 族')
-  runRow = call('exp_record', {
+  runRow = call('engram_record', {
     intent: '跑测试里遇到回归场景',
     action: '在跑测试族里做回归复跑并留档',
     outcome: 'success',
@@ -335,8 +335,8 @@ check('步骤3-b 跑测试 族登记自己的方向「回归复跑」，并按�
   assert.deepEqual(runRow.tags, ['回归复跑'], `回执方向标签不对：${JSON.stringify(runRow.tags)}`)
 })
 
-check('步骤3-c exp_family assign 到 写断言2：行族改了、跑测试 的方向被摘掉', () => {
-  const receipt = call('exp_family', { action: 'assign', family: '写断言2', ids: [runRow.id] })
+check('步骤3-c engram_family assign 到 写断言2：行族改了、跑测试 的方向被摘掉', () => {
+  const receipt = call('engram_family', { action: 'assign', family: '写断言2', ids: [runRow.id] })
   assert.equal(receipt.action, 'assign', `回执 action 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.target, '写断言2', `回执 target 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.changed, 1, `指派行数不对：${JSON.stringify(receipt)}`)
@@ -350,7 +350,7 @@ check('步骤3-c exp_family assign 到 写断言2：行族改了、跑测试 的
 })
 
 check('步骤3-d 被指派行不再出现在 跑测试 族，也不带任何 跑测试 方向', () => {
-  const runReply = call('exp_recall', { family: '跑测试', limit: 8 })
+  const runReply = call('engram_recall', { family: '跑测试', limit: 8 })
   assert.equal(runReply.count, 1, `跑测试 族里还多着行：${runReply.count}`)
   assert.equal(runReply.candidates.some((item) => item.id === runRow.id), false, '被指派行还能按 跑测试 取到')
   const row = rowById(runRow.id)
@@ -371,7 +371,7 @@ const RERECORD_ACTION = '同一条经验先记在写断言族'
 let firstRecord = null
 
 check('步骤4-a 先在 写断言2（原 写断言）记一条带 回归断言 的经验', () => {
-  firstRecord = call('exp_record', {
+  firstRecord = call('engram_record', {
     intent: RERECORD_INTENT,
     action: RERECORD_ACTION,
     outcome: 'success',
@@ -384,7 +384,7 @@ check('步骤4-a 先在 写断言2（原 写断言）记一条带 回归断言 �
 })
 
 check('步骤4-b 同一 intent+action 改记到 跑测试：就地合并（updated、hits+1）', () => {
-  const receipt = call('exp_record', {
+  const receipt = call('engram_record', {
     intent: RERECORD_INTENT,
     action: RERECORD_ACTION,
     outcome: 'success',
@@ -422,8 +422,8 @@ let objectCreated = null
 let objectFamilyId = ''
 let objectStepIds = []
 
-check('步骤5-a exp_object create：两步都带方向，族=写断言2', () => {
-  objectCreated = call('exp_object', {
+check('步骤5-a engram_object create：两步都带方向，族=写断言2', () => {
+  objectCreated = call('engram_object', {
     action: 'create',
     object: OBJECT_NAME,
     note: '一次真实的多步任务',
@@ -447,7 +447,7 @@ check('步骤5-a exp_object create：两步都带方向，族=写断言2', () =>
 })
 
 check('步骤5-b rename 写断言2→写断言3：对象引用不重建、族 id 不变', () => {
-  const receipt = call('exp_family', { action: 'rename', family: '写断言2', newName: '写断言3' })
+  const receipt = call('engram_family', { action: 'rename', family: '写断言2', newName: '写断言3' })
   assert.equal(receipt.target, '写断言3', `回执 target 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.changed, 6, `改名的行数不对：${JSON.stringify(receipt)}`)
   const entry = readFamilyRegistry(dataDir).find((item) => item.name === '写断言3')
@@ -460,21 +460,21 @@ check('步骤5-b rename 写断言2→写断言3：对象引用不重建、族 id
     `第二次改名后方向没跟着走：${JSON.stringify(directionsOfFamily('写断言3'))}`)
 })
 
-check('步骤5-c exp_object show：每步的族名解析成 写断言3，方向保持', () => {
-  const view = call('exp_object', { action: 'show', object: objectCreated.id })
+check('步骤5-c engram_object show：每步的族名解析成 写断言3，方向保持', () => {
+  const view = call('engram_object', { action: 'show', object: objectCreated.id })
   assert.equal(view.object, OBJECT_NAME, `读回的对象名不对：${view.object}`)
   assert.deepEqual(
     view.chains[0].steps.map((step) => [step.family, step.direction]),
     [['写断言3', '回归断言'], ['写断言3', '探针先行']],
     `改名后读回的步（族, 方向）不对：${JSON.stringify(view.chains[0].steps)}`,
   )
-  const list = call('exp_object', { action: 'list' })
+  const list = call('engram_object', { action: 'list' })
   assert.equal(list.count, 1, `对象条数不对：${JSON.stringify(list.objects)}`)
   assert.deepEqual(list.objects[0].families, ['写断言3'], `对象清单里的族不对：${JSON.stringify(list.objects[0].families)}`)
 })
 
 check('步骤5-d 改名后追加一步：用新族名 + 旧方向可以挂进原链', () => {
-  const receipt = call('exp_object', {
+  const receipt = call('engram_object', {
     action: 'append',
     object: objectCreated.id,
     chainIndex: 1,
@@ -483,15 +483,15 @@ check('步骤5-d 改名后追加一步：用新族名 + 旧方向可以挂进原
   assert.equal(receipt.action, 'append', `回执 action 不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.at && receipt.at.chainIndex, 1, `追加链号不对：${JSON.stringify(receipt)}`)
   assert.equal(receipt.at && receipt.at.stepIndex, 3, `追加班号不对：${JSON.stringify(receipt)}`)
-  const view = call('exp_object', { action: 'show', object: objectCreated.id })
+  const view = call('engram_object', { action: 'show', object: objectCreated.id })
   const steps = view.chains[0].steps
   assert.equal(steps.length, 3, `链上步数不对：${JSON.stringify(steps)}`)
   assert.deepEqual([steps[2].family, steps[2].direction], ['写断言3', '契约断言'],
     `追加步的（族, 方向）不对：${JSON.stringify(steps[2])}`)
 })
 
-check('步骤5-e 第二次改名后旧方向继续可用：exp_record family=写断言3 + 回归断言 落库', () => {
-  const receipt = call('exp_record', {
+check('步骤5-e 第二次改名后旧方向继续可用：engram_record family=写断言3 + 回归断言 落库', () => {
+  const receipt = call('engram_record', {
     intent: '族第二次改名后继续用旧方向',
     action: '第二次改名后用回归断言记一条',
     outcome: 'success',
@@ -514,8 +514,8 @@ const rowsBeforeBad = visibleRows().length
 const objectsBeforeBad = readObjects(dataDir).length
 const directionsBeforeBad = directionEntries().length
 
-check('步骤6-a 全空白族名 exp_record：skipped，不落行', () => {
-  const receipt = expectSkipped(call('exp_record', {
+check('步骤6-a 全空白族名 engram_record：skipped，不落行', () => {
+  const receipt = expectSkipped(call('engram_record', {
     intent: '空白族名的经验',
     action: '写一条空白族名的经验',
     outcome: 'success',
@@ -526,17 +526,17 @@ check('步骤6-a 全空白族名 exp_record：skipped，不落行', () => {
   assert.ok(String(receipt.suggestion || '').trim() !== '', `被拒但没给下一步提示：${JSON.stringify(receipt)}`)
 })
 
-check('步骤6-b 全空白族名 exp_family create / rename / assign：分别报错，不落空族', () => {
-  assert.throws(() => call('exp_family', { action: 'create', family: '   ' }), /族名不能为空/u, '空白族名被 create 接受了')
-  assert.throws(() => call('exp_family', { action: 'rename', family: '   ', newName: '写断言9' }), /来源族名|族名/u, '空白旧族名被 rename 接受了')
-  assert.throws(() => call('exp_family', { action: 'assign', family: '   ', ids: [objectCreated.id] }), /族名不能为空/u, '空白目标族名被 assign 接受了')
+check('步骤6-b 全空白族名 engram_family create / rename / assign：分别报错，不落空族', () => {
+  assert.throws(() => call('engram_family', { action: 'create', family: '   ' }), /族名不能为空/u, '空白族名被 create 接受了')
+  assert.throws(() => call('engram_family', { action: 'rename', family: '   ', newName: '写断言9' }), /来源族名|族名/u, '空白旧族名被 rename 接受了')
+  assert.throws(() => call('engram_family', { action: 'assign', family: '   ', ids: [objectCreated.id] }), /族名不能为空/u, '空白目标族名被 assign 接受了')
   const counts = familyCounts()
   assert.equal(counts.has(''), false, `落了一个空白族：${JSON.stringify([...counts])}`)
   assert.equal(counts.has('写断言9'), false, `失败的 rename 落了 写断言9：${JSON.stringify([...counts])}`)
 })
 
-check('步骤6-c 跨族方向 exp_record：skipped（回归断言 属于 写断言3，不属于 跑测试）', () => {
-  const receipt = expectSkipped(call('exp_record', {
+check('步骤6-c 跨族方向 engram_record：skipped（回归断言 属于 写断言3，不属于 跑测试）', () => {
+  const receipt = expectSkipped(call('engram_record', {
     intent: '跨族方向的经验',
     action: '在跑测试族里引用写断言3的方向',
     outcome: 'success',
@@ -549,8 +549,8 @@ check('步骤6-c 跨族方向 exp_record：skipped（回归断言 属于 写断�
   assert.match(String(receipt.reason), /不符/u, `拒绝原因不是「与族不符」：${receipt.reason}`)
 })
 
-check('步骤6-d 跨族方向 exp_object：报错且不落对象', () => {
-  assert.throws(() => call('exp_object', {
+check('步骤6-d 跨族方向 engram_object：报错且不落对象', () => {
+  assert.throws(() => call('engram_object', {
     action: 'create',
     object: '跨族方向对象',
     chain: [{ family: '跑测试', direction: '契约断言' }],
@@ -558,14 +558,14 @@ check('步骤6-d 跨族方向 exp_object：报错且不落对象', () => {
   assert.equal(readObjects(dataDir).length, objectsBeforeBad, '被拒的跨族对象还是落了库')
 })
 
-check('步骤6-e 裸命令当经验记：skipped，提示指路 exp_object', () => {
-  const receipt = expectSkipped(call('exp_record', {
+check('步骤6-e 裸命令当经验记：skipped，提示指路 engram_object', () => {
+  const receipt = expectSkipped(call('engram_record', {
     intent: '顺手看下工作目录',
     action: '跑 cd C:\\ws',
     outcome: 'success',
   }), '裸命令记录')
-  assert.ok(String(receipt.suggestion || '').includes('exp_object'),
-    `被拒提示没指路 exp_object：${receipt.suggestion}`)
+  assert.ok(String(receipt.suggestion || '').includes('engram_object'),
+    `被拒提示没指路 engram_object：${receipt.suggestion}`)
 })
 
 check('步骤6-f 坏输入之后库不脏：族/行/对象/词表与拒收前一致', () => {
@@ -601,8 +601,8 @@ check('步骤6-g 收尾不变量：族/方向/对象/方向不串族全部自洽
     }
   }
   assert.equal(readObjects(dataDir).length, 1, '对象数量变了')
-  assert.equal(call('exp_object', { action: 'list' }).count, 1, '对象清单数量变了')
-  assert.equal(call('exp_family', { action: 'list' }).families.some((item) => item.family === '写断言2'), false,
+  assert.equal(call('engram_object', { action: 'list' }).count, 1, '对象清单数量变了')
+  assert.equal(call('engram_family', { action: 'list' }).families.some((item) => item.family === '写断言2'), false,
     '写断言2 改两次名后还留在族清单里')
 })
 
@@ -616,8 +616,8 @@ function runEquivalentNameChecks() {
   try {
     /* 补充 1：用等价写法（写 断言）发起 rename，方向也要迁移到新族名 */
     fxRename = makeFixture('iter-038-r3-s3-eq-rename-')
-    fxRename.call('exp_family', { action: 'create', family: '写断言' })
-    const anchor1 = fxRename.call('exp_record', {
+    fxRename.call('engram_family', { action: 'create', family: '写断言' })
+    const anchor1 = fxRename.call('engram_record', {
       intent: '等价族名改名的锚点',
       action: '按宿主契约写断言并跑绿',
       outcome: 'success',
@@ -625,14 +625,14 @@ function runEquivalentNameChecks() {
       typeName: '开发',
     })
     expectAdded(anchor1, '等价族名锚点')
-    fxRename.call('exp_type', {
+    fxRename.call('engram_type', {
       action: 'label',
       id: anchor1.id,
       labels: ['契约断言'],
       facet: 'direction',
       family: '写断言',
     })
-    const seedRow = fxRename.call('exp_record', {
+    const seedRow = fxRename.call('engram_record', {
       intent: '等价族名改名前先用一次方向',
       action: '改名前用契约断言记一条',
       outcome: 'success',
@@ -646,7 +646,7 @@ function runEquivalentNameChecks() {
       let renamed = null
       let renameError = null
       try {
-        renamed = fxRename.call('exp_family', { action: 'rename', family: '写 断言', newName: '写断言2' })
+        renamed = fxRename.call('engram_family', { action: 'rename', family: '写 断言', newName: '写断言2' })
       } catch (error) {
         renameError = error
       }
@@ -665,7 +665,7 @@ function runEquivalentNameChecks() {
       if (!directionsOfFamily('写断言2').includes('契约断言')) {
         problems.push(`方向仍归属「${directionFamilyOf('契约断言')}」（写断言2 下查不到）`)
       }
-      const after = fxRename.call('exp_record', {
+      const after = fxRename.call('engram_record', {
         intent: '等价族名改名后用旧方向',
         action: '改名后用契约断言再记一条',
         outcome: 'success',
@@ -679,8 +679,8 @@ function runEquivalentNameChecks() {
 
     /* 补充 2：用等价写法登记方向，登记成功就必须能在规范族名下使用 */
     fxLabel = makeFixture('iter-038-r3-s3-eq-label-')
-    fxLabel.call('exp_family', { action: 'create', family: '写断言' })
-    const anchor2 = fxLabel.call('exp_record', {
+    fxLabel.call('engram_family', { action: 'create', family: '写断言' })
+    const anchor2 = fxLabel.call('engram_record', {
       intent: '等价族名登记方向的锚点',
       action: '按宿主契约写断言并跑绿',
       outcome: 'success',
@@ -693,7 +693,7 @@ function runEquivalentNameChecks() {
       let labelled = null
       let labelError = null
       try {
-        labelled = fxLabel.call('exp_type', {
+        labelled = fxLabel.call('engram_type', {
           action: 'label',
           id: anchor2.id,
           labels: ['契约断言'],
@@ -722,7 +722,7 @@ function runEquivalentNameChecks() {
       }
       let objectError = null
       try {
-        fxLabel.call('exp_object', {
+        fxLabel.call('engram_object', {
           action: 'create',
           object: '等价族名登记方向的任务',
           chain: [{ family: '写断言', direction: '契约断言' }],

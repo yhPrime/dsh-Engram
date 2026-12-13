@@ -2,7 +2,7 @@
  * 0.24.1「标签来源分面」第 2 轮 · 黑盒测试（独立测试，不改 kernel 源码）
  *
  * 纪律：只看公开契约，不 import autoTagsOf / objectTextOf / actionTextOf 之类内部函数。
- *  - 写入只经 createTools(config, defineTool) 拿到的 exp_record.execute；
+ *  - 写入只经 createTools(config, defineTool) 拿到的 engram_record.execute；
  *  - 回合钩子只经 createAutoRecorder({config, record, audit}) 驱动；
  *  - 落库只经 store.js 的 readStore / visibleExperiences 观察；
  *  - 断言口径是「用户/模型能看到什么」：控制台可见行（visibleExperiences）与工具回执
@@ -16,7 +16,7 @@
  *  4) 命令里有 计划书/思政/研学课、意图没有 → 不产生主题标签；意图里有才产生；
  *  5) 命令含 git commit/npm test、意图是纯问答式交付 → 动作标签仍按命令给出；
  *  6) 手动记录（origin=manual）不受分面规则影响：给 context 就存给的，不给就不写；
- *  7) 回执：exp_record 回执是合法 JSON，自动记录行的 type/tags 与落库一致；
+ *  7) 回执：engram_record 回执是合法 JSON，自动记录行的 type/tags 与落库一致；
  *  8) 幂等：同回合重复 turn-stopping（含钩子重放）仍只一条。
  *
  * 另加 2 组补充：对象面来自产物路径（中性工作区 .mjs → 代码）、编写兜底只在该有动作时缺席；
@@ -44,7 +44,7 @@ const OBJECT_TAGS = ['代码', 'PPT', 'Word', 'Excel', 'WPS', '课件', '任务�
 const ACTION_TAGS = ['提交', '推送', '校验', '验收', '恢复', '分类', '沉淀', '注册', '技能沉淀', '编写']
 const TOPIC_TAGS = ['研学课', '思政', '计划书']
 
-/** exp_record 回执公开字段（0.21.3 起冻结的契约）。 */
+/** engram_record 回执公开字段（0.21.3 起冻结的契约）。 */
 const RECEIPT_FIELDS = new Set([
   'action', 'id', 'verdict', 'hits', 'outcome', 'G', 'typeName', 'dimensions', 'typeCreated',
   'typeMergedInto', 'typeWarning', 'typeRecoveredFromNote', 'noteSanitized', 'routedCluster',
@@ -66,7 +66,7 @@ function assistantTurn(turn) {
 
 /**
  * 一个隔离的经验库：临时数据目录 + 临时会话目录 + 临时工作区。
- * defineTool 包装只做一件事——把 exp_record 的回执抄一份出来（模拟宿主看到的那份），
+ * defineTool 包装只做一件事——把 engram_record 的回执抄一份出来（模拟宿主看到的那份），
  * 不改变任何入参/行为。
  */
 function makeHarness(options = {}) {
@@ -86,7 +86,7 @@ function makeHarness(options = {}) {
       execute: (args, exec) => {
         const output = original(args, exec)
         const keep = (value) => {
-          if (definition.name === 'exp_record') receipts.push({ args, receipt: value })
+          if (definition.name === 'engram_record') receipts.push({ args, receipt: value })
           return value
         }
         return output !== null && typeof output === 'object' && typeof output.then === 'function'
@@ -95,8 +95,8 @@ function makeHarness(options = {}) {
       },
     }
   })
-  const record = tools.find((tool) => tool.name === 'exp_record')
-  assert.ok(record, 'exp_record 未注册')
+  const record = tools.find((tool) => tool.name === 'engram_record')
+  assert.ok(record, 'engram_record 未注册')
 
   const writeSession = (sessionId, events) => {
     const dir = path.join(sessionsRoot, `session-${sessionId}`)
@@ -190,7 +190,7 @@ test('1) 事故复现：命令正文带「课件/编写」字面量、意图是�
     assertHasObject(tags, '事故回合')
 
     // 回执与落库一致：事故行的标签不能被回执「洗白」。
-    assert.equal(h.receipts.length, 1, '钩子应只发起一次 exp_record')
+    assert.equal(h.receipts.length, 1, '钩子应只发起一次 engram_record')
     const receipt = h.receipts[0].receipt
     assert.deepEqual(receipt.tags, tags, '回执 tags 必须就是实际落盘的标签')
     assert.deepEqual(receipt.tagsRejected, undefined, '内建词没有被拒收')
@@ -382,7 +382,7 @@ test('6) 手动记录（origin=manual）：给 context 就存给的，不给就�
 
 /* ---------------------------------------------------------------- 7) 回执契约 */
 
-test('7) 回执：exp_record 回执可解析，自动记录行的 type/tags 与落库一致', async () => {
+test('7) 回执：engram_record 回执可解析，自动记录行的 type/tags 与落库一致', async () => {
   const h = makeHarness()
   try {
     const intent = '这一版改动可以收尾了'
@@ -398,16 +398,16 @@ test('7) 回执：exp_record 回执可解析，自动记录行的 type/tags 与�
       { name: 'pwsh', args: { command: 'git commit -m "chore: 收尾"' } },
     ])
 
-    assert.equal(h.receipts.length, 1, '钩子应只发起一次 exp_record')
+    assert.equal(h.receipts.length, 1, '钩子应只发起一次 engram_record')
     const { args, receipt } = h.receipts[0]
-    assert.equal(args.origin, 'auto', '钩子传给 exp_record 的 origin 必须是 auto')
+    assert.equal(args.origin, 'auto', '钩子传给 engram_record 的 origin 必须是 auto')
     assert.equal(args.intent, intent, '自动记录的 intent 应是本回合真实用户消息')
 
     // 1) 回执本身可 JSON 往返。
     assert.deepEqual(JSON.parse(JSON.stringify(receipt)), receipt, '回执必须可 JSON 往返')
 
     // 2) 工具声明的渲染器输出的就是宿主/模型看到的那段 JSON 文本。
-    assert.ok(h.record.output && typeof h.record.output.render === 'function', 'exp_record 应声明 output.render')
+    assert.ok(h.record.output && typeof h.record.output.render === 'function', 'engram_record 应声明 output.render')
     const rendered = h.record.output.render({}, receipt)
     assert.equal(rendered.length, 1, '回执只渲染成一段文本')
     assert.deepEqual(JSON.parse(rendered[0].text), receipt, '渲染出来的 JSON 必须能解析回同一个对象')

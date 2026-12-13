@@ -17,7 +17,7 @@
  *  - 期望口径按《计划书-标签接管检索与类型退出路由-2026-11-18》§14.5/§14.6/§14.7/§14.8：
  *      · 读路径不得静默少读；声明（manifest/_index）与磁盘不符应拒绝或修复，不许抹平；
  *      · 迁移中断 → 旧桶完整可读、重跑可补齐；temp+rename、先数据后索引；
- *      · 并发 10 次 exp_record 不丢、不重、锁正常；读路径不得破坏写路径；
+ *      · 并发 10 次 engram_record 不丢、不重、锁正常；读路径不得破坏写路径；
  *      · 布局切换标记 schema 3 + layout family 必须持久；冷档结构不变。
  */
 import assert from 'node:assert/strict'
@@ -123,7 +123,7 @@ function makeTools(dir) {
 }
 
 function recordTool(dir) {
-  return makeTools(dir).find((tool) => tool.name === 'exp_record')
+  return makeTools(dir).find((tool) => tool.name === 'engram_record')
 }
 
 function tryRead(dir, options) {
@@ -297,9 +297,9 @@ test('外部追加非法 JSON 行 → 读/记录必须报错并带文件与行�
     assert.equal(fs.readFileSync(file, 'utf8'), fileBefore, '拒绝时不得改写/修复族文件')
 
     const rec = tryRecord(dir, { intent: '坏行后补记', action: 'git push c', context: ['推送'], typeName: '开发' })
-    assert.ok(rec.error !== null, '族文件损坏时 exp_record 不得继续写入')
-    assert.equal(manifestText(dir), manifestBefore, 'exp_record 失败后 manifest 不得被改写')
-    assert.equal(fs.readFileSync(file, 'utf8'), fileBefore, 'exp_record 失败后族文件不得被改写')
+    assert.ok(rec.error !== null, '族文件损坏时 engram_record 不得继续写入')
+    assert.equal(manifestText(dir), manifestBefore, 'engram_record 失败后 manifest 不得被改写')
+    assert.equal(fs.readFileSync(file, 'utf8'), fileBefore, 'engram_record 失败后族文件不得被改写')
     assert.equal(fs.existsSync(path.join(dir, 'exp-lib.json.lock')), false, '失败后锁目录必须清理')
   } finally {
     cleanup(dir)
@@ -330,8 +330,8 @@ test('外部删除：删族文件 / 删分片 / 删掉一半 library → 读与�
     assert.equal(manifestText(dir), manifestBefore, '拒绝时不得改写 manifest')
 
     const rec = tryRecord(dir, { intent: '半删后补记', action: 'git push x', context: ['推送'], typeName: '开发' })
-    assert.ok(rec.error !== null, 'library 不完整时 exp_record 必须失败，不得用不完整快照覆盖')
-    assert.equal(manifestText(dir), manifestBefore, 'exp_record 失败后 manifest 不得被改写')
+    assert.ok(rec.error !== null, 'library 不完整时 engram_record 必须失败，不得用不完整快照覆盖')
+    assert.equal(manifestText(dir), manifestBefore, 'engram_record 失败后 manifest 不得被改写')
     assert.equal(fs.existsSync(path.join(dir, 'exp-lib.json.lock')), false, '失败后锁目录必须清理')
 
     // 从备份恢复（模拟回滚）→ 必须完整读回
@@ -500,7 +500,7 @@ const [dataDir, mode, index] = process.argv.slice(2)
 const i = Number(index)
 if (mode === 'w') {
   const tools = createTools({ dataDir, sessionsRoot: dataDir + '/sessions' }, (definition) => definition)
-  const record = tools.find((tool) => tool.name === 'exp_record')
+  const record = tools.find((tool) => tool.name === 'engram_record')
   const receipts = []
   for (let n = 0; n < 3; n += 1) {
     const typeName = (i + n) % 2 === 0 ? '开发' : '办公'
@@ -646,7 +646,7 @@ try {
       problems.push(
         `manifest 在父进程持锁期间被只读子进程重写（${Buffer.byteLength(manifestBefore)}B → ${Buffer.byteLength(manifestAfter)}B）；`
         + '读路径自愈（readManifest/rebuildManifest → writeFamilyShards）没有拿 withStoreLock，'
-        + '会与持锁写入者的族文件/manifest 写盘互相覆盖（并发读+写测试里已观测到 exp_record 因“声明条数与实际行数不符”失败并丢记录）。',
+        + '会与持锁写入者的族文件/manifest 写盘互相覆盖（并发读+写测试里已观测到 engram_record 因“声明条数与实际行数不符”失败并丢记录）。',
       )
     }
     assert.deepEqual(problems, [], `只读调用在别的进程持锁期间改写了事实源：\n- ${problems.join('\n- ')}`)
@@ -976,8 +976,8 @@ test('冷档 + usage 与 library 共存：迁移与记录都不丢冷档登记�
   const dir = tempDir('engram-0270-r3-cold-')
   try {
     const coldText = seedLegacyWithCold(dir)
-    logUsage(dir, { tool: 'exp_recall', intent: '冷档共存用法一' }, { now: new Date('2026-01-01T00:00:00Z') })
-    logUsage(dir, { tool: 'exp_recall', intent: '冷档共存用法二' }, { now: new Date('2026-01-02T00:00:00Z') })
+    logUsage(dir, { tool: 'engram_recall', intent: '冷档共存用法一' }, { now: new Date('2026-01-01T00:00:00Z') })
+    logUsage(dir, { tool: 'engram_recall', intent: '冷档共存用法二' }, { now: new Date('2026-01-02T00:00:00Z') })
 
     const hotBefore = idsOf(readStore(dir))
     const coldBefore = idsOf(readColdStore(dir))
@@ -1000,14 +1000,14 @@ test('冷档 + usage 与 library 共存：迁移与记录都不丢冷档登记�
     const rec = tryRecord(dir, { intent: '冷档共存新增', action: 'act-new', context: ['推送'], typeName: '开发' })
     assert.equal(rec.error, null, `冷档共存库记录失败：${rec.error && rec.error.message}`)
     const manifestAfter = manifestOf(dir)
-    assert.equal(manifestAfter.cold.years.length, 1, 'exp_record 后 manifest.cold 必须保留')
-    assert.equal(manifestAfter.cold.years[0].count, 2, 'exp_record 后冷档登记条数必须保留')
-    assert.equal(fs.readFileSync(path.join(dir, 'cold', '2020-a.jsonl'), 'utf8'), coldText, 'exp_record 不得改写冷档文件')
+    assert.equal(manifestAfter.cold.years.length, 1, 'engram_record 后 manifest.cold 必须保留')
+    assert.equal(manifestAfter.cold.years[0].count, 2, 'engram_record 后冷档登记条数必须保留')
+    assert.equal(fs.readFileSync(path.join(dir, 'cold', '2020-a.jsonl'), 'utf8'), coldText, 'engram_record 不得改写冷档文件')
     assert.equal(readStore(dir).experiences.length, hotBefore.length + 1, '热档应新增 1 行')
-    assert.deepEqual(idsOf(readColdStore(dir)), coldBefore, 'exp_record 后冷档仍可读 2 条')
+    assert.deepEqual(idsOf(readColdStore(dir)), coldBefore, 'engram_record 后冷档仍可读 2 条')
     const usageAfter = readUsage(dir, 100)
     assert.ok(usageAfter.length >= usageBefore, `记录后 usage 不应变少：迁移前 ${usageBefore} 行，现 ${usageAfter.length} 行`)
-    assert.ok(usageAfter.some((row) => row && row.tool === 'exp_recall'), 'usage 里原有召回日志应保留')
+    assert.ok(usageAfter.some((row) => row && row.tool === 'engram_recall'), 'usage 里原有召回日志应保留')
   } finally {
     cleanup(dir)
   }
@@ -1093,10 +1093,10 @@ test('存储用量必须覆盖 library/（storageUsage/storageFileCount/storageB
 })
 
 /* ════════════════════════════════════════════════════════════════════════
- * 九、附带契约：exp_record 的显式 family 参数
+ * 九、附带契约：engram_record 的显式 family 参数
  * ════════════════════════════════════════════════════════════════════════ */
 
-test('exp_record 应对外声明 family 参数（代码已读 args.family，但工具参数表没有它）', () => {
+test('engram_record 应对外声明 family 参数（代码已读 args.family，但工具参数表没有它）', () => {
   const dir = tempDir('engram-0270-r3-familyparam-')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_dev', name: '开发' }], experiences: [] }, { layout: FAMILY_LAYOUT })
@@ -1107,7 +1107,7 @@ test('exp_record 应对外声明 family 参数（代码已读 args.family，但�
     const problems = []
     if (!parameterNames.includes('family')) {
       problems.push(
-        `exp_record 参数表缺 family（实际参数：${parameterNames.join(', ')}）；`
+        `engram_record 参数表缺 family（实际参数：${parameterNames.join(', ')}）；`
         + '代码在 kernel/tools.js 读取 args.family，但 JSON Schema 不声明它，'
         + '模型/严格 provider 无法传值，族键只能靠动作标签推断（计划书 §14.4.2 要求 family 可选字段）。',
       )
@@ -1117,7 +1117,7 @@ test('exp_record 应对外声明 family 参数（代码已读 args.family，但�
     } else if (!fs.existsSync(familyFile(dir, 'ty_dev', '自定义族'))) {
       problems.push('传 family 后没有落到对应族文件')
     }
-    assert.deepEqual(problems, [], `exp_record 的显式族参数契约不完整：\n- ${problems.join('\n- ')}`)
+    assert.deepEqual(problems, [], `engram_record 的显式族参数契约不完整：\n- ${problems.join('\n- ')}`)
   } finally {
     cleanup(dir)
   }

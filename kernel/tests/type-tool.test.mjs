@@ -1,5 +1,5 @@
 /**
- * exp_type 管理工具测试：list / create / rename / merge / delete。
+ * engram_type 管理工具测试：list / create / rename / merge / delete。
  * Run: node tests/type-tool.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -12,7 +12,7 @@ import { readStore, upsertExperience, writeStore } from '../store.js'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-type-tool-'))
 const defineTool = (definition) => definition
-const typeTool = buildTools(defineTool, { dataDir: dir }).find((tool) => tool.name === 'exp_type')
+const typeTool = buildTools(defineTool, { dataDir: dir }).find((tool) => tool.name === 'engram_type')
 let passed = 0
 let failed = 0
 

@@ -395,7 +395,7 @@ test('R4-C06 [缺陷] 局部写不得抹掉 created 标记：否则下一次全�
     markFamilyTypeCreated(dir, 'ty_a', '甲')
     const before = readManifestFile(dir)
 
-    // exp_type 的空分类写盘就是「touched 该类型 + rowsByType 为空」这条路径。
+    // engram_type 的空分类写盘就是「touched 该类型 + rowsByType 为空」这条路径。
     writeTypeShards(dir, before, { touchedTypeIds: ['ty_a'], rowsByType: { ty_a: [] } })
     const index = readJson(path.join(typeDirOf(dir, 'ty_a'), '_index.json'))
     const problems = []

@@ -119,7 +119,7 @@ await check('buildPassiveCandidates：条数上限生效且正文条目不超 ma
 await check('renderPassiveMessage：带标题、按 maxChars 截断', () => {
   const built = buildPassiveCandidates({ dataDir: dir, intent: '给研学课件补一页过渡页', config: baseConfig })
   const text = renderPassiveMessage({ ...built, maxChars: 120 }, baseConfig)
-  assert.ok(text.startsWith('【一痕·经验提醒】'))
+  assert.ok(text.startsWith('【忆痕·经验提醒】'))
   assert.ok(Array.from(text).length <= 120)
   assert.ok(text.includes('→'))
 })

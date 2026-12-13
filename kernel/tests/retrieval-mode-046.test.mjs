@@ -140,17 +140,17 @@ check('显式 blend：mode=blend 且 rankMode 记录请求值', () => {
 
 /* ------------------------------------- 回执 / usage 记账 ------ */
 
-check('exp_recall：瘦身回执带 mode+rankMode，usage 行同时记两者', () => {
+check('engram_recall：瘦身回执带 mode+rankMode，usage 行同时记两者', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-mode-tools-'))
   const tools = buildTools((definition) => definition, { dataDir: dir, retrievalMode: 'evidence' })
   const find = (name) => tools.find((item) => item.name === name)
-  find('exp_record').execute({ intent: INTENT, action: SUCCESS_ACTION, outcome: 'success', type: 'PPT / 课件' })
-  find('exp_record').execute({ intent: INTENT, action: FAILED_ACTION, outcome: 'failed', type: 'PPT / 课件', note: '页脚错位' })
-  const out = find('exp_recall').execute({ intent: INTENT, limit: 5 })
+  find('engram_record').execute({ intent: INTENT, action: SUCCESS_ACTION, outcome: 'success', type: 'PPT / 课件' })
+  find('engram_record').execute({ intent: INTENT, action: FAILED_ACTION, outcome: 'failed', type: 'PPT / 课件', note: '页脚错位' })
+  const out = find('engram_recall').execute({ intent: INTENT, limit: 5 })
   assert.equal(out.mode, 'evidence', `回执 mode=${out.mode}`)
   assert.equal(out.rankMode, 'evidence', `回执 rankMode=${out.rankMode}`)
-  const row = readUsage(dir).find((item) => item.tool === 'exp_recall')
-  assert.ok(row, '应有 exp_recall usage 行')
+  const row = readUsage(dir).find((item) => item.tool === 'engram_recall')
+  assert.ok(row, '应有 engram_recall usage 行')
   assert.equal(row.mode, 'evidence')
   assert.equal(row.rankMode, 'evidence')
 })

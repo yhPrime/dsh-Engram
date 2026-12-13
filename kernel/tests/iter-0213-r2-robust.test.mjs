@@ -44,8 +44,8 @@ function agentAt(dir, config = {}) {
   const call = (name, args) => tools.find((tool) => tool.name === name).execute(args)
   return {
     dir,
-    record: (args) => call('exp_record', args),
-    recall: (args) => call('exp_recall', args),
+    record: (args) => call('engram_record', args),
+    recall: (args) => call('engram_recall', args),
   }
 }
 
@@ -210,9 +210,9 @@ await check('② intent 10 万字符（emoji 代理对 + 零共享信号）：�
 
   const usage = readUsage(agent.dir, 100)
   usage.forEach((row) => JSON.parse(JSON.stringify(row)))
-  const recordRows = usage.filter((row) => row.tool === 'exp_record')
+  const recordRows = usage.filter((row) => row.tool === 'engram_record')
   const lastRecord = recordRows[recordRows.length - 1]
-  assert.ok(lastRecord, '应写出 exp_record 的 usage 行')
+  assert.ok(lastRecord, '应写出 engram_record 的 usage 行')
   assert.ok(String(lastRecord.intent).length <= 120, `usage intent 应截断到 ≤120，实际 ${String(lastRecord.intent).length}`)
 
   const recallStart = performance.now()
@@ -333,7 +333,7 @@ await check('⑤ shadow.tagTop 元素为空串/无 id/null：落盘过滤后仍�
   assert.ok(Array.isArray(inMemory) && inMemory.length >= 2, '前置：影子内存里应确实出现脏 id 项')
   assert.ok(inMemory.some((item) => item && item.id === ''), '前置：影子内存 tagTop 应含空 id 项（否则没测到过滤路径）')
 
-  const recallRows = readUsage(agent.dir, 50).filter((row) => row.tool === 'exp_recall')
+  const recallRows = readUsage(agent.dir, 50).filter((row) => row.tool === 'engram_recall')
   const last = recallRows[recallRows.length - 1]
   assert.ok(last && last.shadow !== undefined, 'usage 行应带 shadow')
   const tagTop = last.shadow.tagTop
@@ -381,8 +381,8 @@ await check('⑥ 并发 5 次 record（3 自动真归族 + 2 手动显式）：�
 
   const after = readUsage(agent.dir, 500)
   assert.equal(after.length - before, jobs.length, `usage 行数应等于调用次数（${jobs.length}），实际新增 ${after.length - before}`)
-  const addedRecordRows = after.slice(before).filter((row) => row.tool === 'exp_record')
-  assert.equal(addedRecordRows.length, jobs.length, '5 次调用应写 5 行 exp_record')
+  const addedRecordRows = after.slice(before).filter((row) => row.tool === 'engram_record')
+  assert.equal(addedRecordRows.length, jobs.length, '5 次调用应写 5 行 engram_record')
   assert.deepEqual(addedRecordRows.map((row) => row.typeName), jobs.map((job) => job.typeName), 'usage 行的 typeName 顺序/内容应与回执一致（未串台）')
 })
 
@@ -411,7 +411,7 @@ await check('⑦ usage.jsonl 超上限轮转后 shadow 行仍可读', () => {
   assert.ok(currentRows.some((row) => row.shadow !== undefined), '当前文件里应保留最新 shadow 行')
 
   const rows = readUsage(agent.dir, 500)
-  const shadowRows = rows.filter((row) => row.tool === 'exp_recall' && row.shadow !== undefined)
+  const shadowRows = rows.filter((row) => row.tool === 'engram_recall' && row.shadow !== undefined)
   assert.equal(shadowRows.length, 2, `两次 tagShadow 召回应读回 2 条 shadow 行，实际 ${shadowRows.length}`)
   for (const row of shadowRows) {
     assert.ok(Number.isInteger(row.shadow.overlapAt5) && row.shadow.overlapAt5 >= 0 && row.shadow.overlapAt5 <= 5, `shadow.overlapAt5 非法：${row.shadow.overlapAt5}`)

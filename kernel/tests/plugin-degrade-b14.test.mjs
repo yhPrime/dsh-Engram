@@ -2,7 +2,7 @@
  * B-14 加载降级：缺一个可选文件不再让整插件「未运行」。
  *
  * 两个现场：
- *  ① kernel/passive-recall.js 改名 → kernel.apply 不抛，exp_* 工具照常注册，
+ *  ① kernel/passive-recall.js 改名 → kernel.apply 不抛，engram_* 工具照常注册，
  *    passive 关掉并写审计（plan 验收原话）。
  *  ② ui/platform.mjs 删除 → 包入口 index.js 仍可 import、根 apply 不抛，
  *    控制台不挂载并写「UI 缺件」审计（0.49.0 F11 现场）。
@@ -86,7 +86,7 @@ async function withHome(base, fn) {
 }
 
 // ① 缺 passive-recall.js：工具面照常，被动召回关掉并写审计。
-await check('缺 passive-recall.js：kernel.apply 不抛，exp_record/exp_recall 仍注册，审计点名模块与受影响功能', async () => {
+await check('缺 passive-recall.js：kernel.apply 不抛，engram_record/engram_recall 仍注册，审计点名模块与受影响功能', async () => {
   const base = makeFixture()
   try {
     fs.renameSync(path.join(base, 'kernel', 'passive-recall.js'), path.join(base, 'kernel', 'passive-recall.js.bak'))
@@ -95,8 +95,8 @@ await check('缺 passive-recall.js：kernel.apply 不抛，exp_record/exp_recall
     const dataDir = path.join(base, 'data')
     await withHome(base, () => entry.apply(ctx, { dataDir, hint: true, passiveRecall: 'on' }))
     const names = registered.map((tool) => tool.name)
-    assert.ok(names.includes('exp_record'), `exp_record 没注册：${names.join(',')}`)
-    assert.ok(names.includes('exp_recall'), `exp_recall 没注册：${names.join(',')}`)
+    assert.ok(names.includes('engram_record'), `engram_record 没注册：${names.join(',')}`)
+    assert.ok(names.includes('engram_recall'), `engram_recall 没注册：${names.join(',')}`)
     assert.equal(sections.length, 1, '提示段应照常注册')
     const log = auditLines(dataDir)
     assert.match(log, /module \.\/passive-recall\.js unavailable \(passive recall disabled\)/)
@@ -128,7 +128,7 @@ await check('缺 ui/platform.mjs：index.js 可 import、apply 不抛、工具�
     const dataDir = path.join(base, 'data')
     await withHome(base, () => entry.apply(ctx, { dataDir, hint: true }))
     const names = registered.map((tool) => tool.name)
-    assert.ok(names.includes('exp_record'), `exp_record 没注册：${names.join(',')}`)
+    assert.ok(names.includes('engram_record'), `engram_record 没注册：${names.join(',')}`)
     assert.equal(mounts.includes('/exp-ui/api'), false, 'UI 缺件时不应挂控制台路由')
     assert.match(auditLines(dataDir), /console api unavailable \(UI 缺件/)
   } finally {
@@ -147,7 +147,7 @@ await check('启动迁移存量凭据：解不开的密文保留，审计写 noo
     const { ctx, registered } = makeCtx()
     const dataDir = path.join(base, 'data')
     await withHome(base, () => entry.apply(ctx, { dataDir, hint: false }))
-    assert.ok(registered.some((tool) => tool.name === 'exp_record'))
+    assert.ok(registered.some((tool) => tool.name === 'engram_record'))
     const saved = JSON.parse(fs.readFileSync(path.join(home, 'engram', 'settings.json'), 'utf8'))
     assert.equal(saved.git.tokenEnc, 'NOT-A-REAL-CIPHER', '解不开的密文不能丢')
     assert.match(auditLines(dataDir), /credential migration (noop|encrypted|failed)/)

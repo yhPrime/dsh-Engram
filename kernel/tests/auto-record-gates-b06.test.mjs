@@ -46,10 +46,10 @@ test('bumpNearDuplicate：hits+1 且 ts/lastSeenAt 推到当前', () => {
   const dataDir = tempDir('engram-b06-bump-')
   try {
     const tools = createTools({ dataDir }, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const out = record.execute({ intent: '给自动记录加近重复合并', action: '改近重复合并逻辑：归一键 + 二元组相似度', outcome: 'success' })
     const before = readStore(dataDir).experiences.find((row) => row.id === out.id)
-    assert.ok(before, 'exp_record 没落库')
+    assert.ok(before, 'engram_record 没落库')
     assert.equal(before.hits, 1)
     assert.equal(bumpNearDuplicate(dataDir, out.id), true)
     const after = readStore(dataDir).experiences.find((row) => row.id === out.id)
@@ -76,7 +76,7 @@ test('闸②集成：同会话两回合同 intent 改不同文件 → 只 1 条�
     const audits = []
     const config = { dataDir, sessionsRoot }
     const tools = createTools(config, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const recorder = createAutoRecorder({ config, record, audit: (cfg, line) => audits.push(line) })
     recorder.onToolResult({ agent: { id: 'sess-dedupe' }, name: 'edit', arguments: { path: 'C:\\ws\\a.js' } }, { isError: false })
     await recorder.onTurnStopping({ agent: { id: 'sess-dedupe' }, turn: 1 })
@@ -107,7 +107,7 @@ test('闸③集成：每会话上限 1 时第二个不同 intent 不落', async 
     const audits = []
     const config = { dataDir, sessionsRoot, autoRecordSessionCap: 1 }
     const tools = createTools(config, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const recorder = createAutoRecorder({ config, record, audit: (cfg, line) => audits.push(line) })
     recorder.onToolResult({ agent: { id: 'sess-cap' }, name: 'edit', arguments: { path: 'C:\\ws\\a.js' } }, { isError: false })
     await recorder.onTurnStopping({ agent: { id: 'sess-cap' }, turn: 1 })
@@ -141,7 +141,7 @@ test('autoRecord=false 彻底静默：不落库、不写 audit', async () => {
     const audits = []
     const config = { dataDir, sessionsRoot, autoRecord: false }
     const tools = createTools(config, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const recorder = createAutoRecorder({ config, record, audit: (line) => audits.push(line) })
     recorder.onToolResult({ agent: { id: 'sess-off' }, name: 'edit', arguments: { path: 'C:\\ws\\a.js' } }, { isError: false })
     await recorder.onTurnStopping({ agent: { id: 'sess-off' }, turn: 1 })
@@ -167,7 +167,7 @@ test('纯聊天：0 次工具调用不落', async () => {
     ])
     const config = { dataDir, sessionsRoot }
     const tools = createTools(config, (definition) => definition)
-    const record = tools.find((tool) => tool.name === 'exp_record')
+    const record = tools.find((tool) => tool.name === 'engram_record')
     const recorder = createAutoRecorder({ config, record, audit: () => {} })
     await recorder.onTurnStopping({ agent: { id: 'sess-chat' }, turn: 1 })
     const storePath = path.join(dataDir, 'manifest.json')

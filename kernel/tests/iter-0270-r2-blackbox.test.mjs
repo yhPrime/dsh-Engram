@@ -6,7 +6,7 @@
  * 本轮只看**公开入口**：
  *  - 写：store.js 的 writeStore(dataDir, store, { layout: 'family' })（旧布局对照用默认 writeStore）；
  *  - 读：store.js 的 readStore(dataDir)（返回值即宿主看到的 store 形状）；
- *  - 工具：engine.js 的 createTools(...) → exp_record / exp_recall / exp_feedback / exp_type；
+ *  - 工具：engine.js 的 createTools(...) → engram_record / engram_recall / engram_feedback / engram_type；
  *  - 迁移：tools/migrate-family-layout.mjs 的 CLI（--data-dir / --dry-run），只在 os.tmpdir() 副本上跑。
  * 不 import familyOf / writeFamilyShards / familyRelPath 等内部实现；族文件路径一律从
  * manifest.buckets 或 library/ 目录扫描得到，避免用实现细节「自证」。
@@ -14,14 +14,14 @@
  * 覆盖：
  *  1) writeStore(family) → readStore 深比较（与旧分片布局逐字段一致）；
  *  2) 追加 / 更新 / 删除一行 / 删除整类型后的读回（不丢、不复活）；
- *  3) exp_record 落族 → exp_recall 命中；
- *  4) exp_feedback 写回（行数/id 不变、目标行 G 与账本更新、已删经验反馈不得复活）；
- *  5) exp_type delete / merge（行改挂、旧分类不复活、无重复行）；
+ *  3) engram_record 落族 → engram_recall 命中；
+ *  4) engram_feedback 写回（行数/id 不变、目标行 G 与账本更新、已删经验反馈不得复活）；
+ *  5) engram_type delete / merge（行改挂、旧分类不复活、无重复行）；
  *  6) manifest 丢失 / 损坏 / 缺失 _index 后的重建（条数/类型名/族名/schema3）；
- *  7) 重建后继续 exp_record（旧行不丢、新行落族、不退回 buckets 布局）；
+ *  7) 重建后继续 engram_record（旧行不丢、新行落族、不退回 buckets 布局）；
  *  8) 迁移工具 dry-run 不写盘、真迁移 0 差异（临时副本）、二次迁移幂等、
  *     已分族库 dry-run 安全、缺 manifest 退出码 2、空库迁移；
- *  9) 迁移后继续 exp_record（旧 buckets 不复活）。
+ *  9) 迁移后继续 engram_record（旧 buckets 不复活）。
  *
  * Run: node --test kernel/tests/iter-0270-r2-blackbox.test.mjs
  */
@@ -382,14 +382,14 @@ test('6) 族名边界：首尾空白 / 路径字符 / Unicode / 无族键都不�
   }
 })
 
-/* ---------------------------------------------------------------- 用例：exp_record / exp_recall */
+/* ---------------------------------------------------------------- 用例：engram_record / engram_recall */
 
-test('7) exp_record 全流程：落 library/<typeId>/<族文件>、manifest 登记、读回深比较', () => {
+test('7) engram_record 全流程：落 library/<typeId>/<族文件>、manifest 登记、读回深比较', () => {
   const dir = tempDir('record')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
+    const record = toolOf(tools, 'engram_record')
     const push1 = record.execute({ intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     const push2 = record.execute({ intent: '推送回滚', action: 'git push --force', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     const office = record.execute({ intent: '改课件', action: '改 a.pptx', context: ['课件', '编写'], typeName: '办公' }, AGENT)
@@ -423,13 +423,13 @@ test('7) exp_record 全流程：落 library/<typeId>/<族文件>、manifest 登�
   }
 })
 
-test('8) exp_recall：分族布局下按意图分别命中对应族文件里的经验', () => {
+test('8) engram_recall：分族布局下按意图分别命中对应族文件里的经验', () => {
   const dir = tempDir('recall')
   try {
     writeStore(dir, { version: 1, types: [{ id: 'ty_other', name: '未分类' }], experiences: [] }, { layout: LAYOUT })
     const tools = makeTools(dir)
-    const record = toolOf(tools, 'exp_record')
-    const recall = toolOf(tools, 'exp_recall')
+    const record = toolOf(tools, 'engram_record')
+    const recall = toolOf(tools, 'engram_recall')
     const push = record.execute({ intent: '推送发布安装一条龙', action: 'git push origin main', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     const verify = record.execute({ intent: '跑测试校验契约', action: 'npm test', context: ['DSH插件', '校验'], typeName: '开发' }, AGENT)
     const recallIds = (intent) => {
@@ -446,15 +446,15 @@ test('8) exp_recall：分族布局下按意图分别命中对应族文件里的�
   }
 })
 
-/* ---------------------------------------------------------------- 用例：exp_feedback */
+/* ---------------------------------------------------------------- 用例：engram_feedback */
 
-test('9) exp_feedback 写回：行数/id 不变、目标行 G 与账本更新、其他行与 family 不动', () => {
+test('9) engram_feedback 写回：行数/id 不变、目标行 G 与账本更新、其他行与 family 不动', () => {
   const dir = tempDir('feedback')
   try {
     writeFamily(dir)
     const before = readRows(dir)
     const tools = makeTools(dir)
-    const out = toolOf(tools, 'exp_feedback').execute({ id: 'ex_push', result: 'helped', note: 'R2 黑盒' }, AGENT)
+    const out = toolOf(tools, 'engram_feedback').execute({ id: 'ex_push', result: 'helped', note: 'R2 黑盒' }, AGENT)
     assert.equal(out.action, 'feedback')
     assert.equal(out.id, 'ex_push')
     assert.notEqual(out.G_before, out.G_after, 'helped 应改变 G')
@@ -480,7 +480,7 @@ test('9) exp_feedback 写回：行数/id 不变、目标行 G 与账本更新、
   }
 })
 
-test('10) exp_feedback 对已删除经验：报错且不复活、不新增行', () => {
+test('10) engram_feedback 对已删除经验：报错且不复活、不新增行', () => {
   const dir = tempDir('feedback-deleted')
   try {
     const seed = writeFamily(dir)
@@ -489,7 +489,7 @@ test('10) exp_feedback 对已删除经验：报错且不复活、不新增行', 
       types: seed.types,
       experiences: seed.experiences.filter((row) => row.id !== 'ex_verify'),
     }, { layout: LAYOUT })
-    const feedback = toolOf(makeTools(dir), 'exp_feedback')
+    const feedback = toolOf(makeTools(dir), 'engram_feedback')
     assert.throws(
       () => feedback.execute({ id: 'ex_verify', result: 'hurt' }, AGENT),
       /没有这条经验/,
@@ -503,13 +503,13 @@ test('10) exp_feedback 对已删除经验：报错且不复活、不新增行', 
   }
 })
 
-/* ---------------------------------------------------------------- 用例：exp_type delete / merge */
+/* ---------------------------------------------------------------- 用例：engram_type delete / merge */
 
-test('11) exp_type delete：经验改挂未分类、旧分类不复活、总条数不变', () => {
+test('11) engram_type delete：经验改挂未分类、旧分类不复活、总条数不变', () => {
   const dir = tempDir('type-delete')
   try {
     writeFamily(dir)
-    const out = toolOf(makeTools(dir), 'exp_type').execute({ action: 'delete', name: '办公' }, AGENT)
+    const out = toolOf(makeTools(dir), 'engram_type').execute({ action: 'delete', name: '办公' }, AGENT)
     assert.equal(out.action, 'delete')
     assert.equal(out.moved, 1)
     const store = readStore(dir)
@@ -533,11 +533,11 @@ test('11) exp_type delete：经验改挂未分类、旧分类不复活、总条�
   }
 })
 
-test('12) exp_type merge：全部改挂目标分类、族名保留、旧目录不残留、无重复行', () => {
+test('12) engram_type merge：全部改挂目标分类、族名保留、旧目录不残留、无重复行', () => {
   const dir = tempDir('type-merge')
   try {
     writeFamily(dir)
-    const out = toolOf(makeTools(dir), 'exp_type').execute({ action: 'merge', names: ['开发', '办公'], newName: '统一' }, AGENT)
+    const out = toolOf(makeTools(dir), 'engram_type').execute({ action: 'merge', names: ['开发', '办公'], newName: '统一' }, AGENT)
     assert.equal(out.action, 'merge')
     assert.equal(out.moved, 4)
     assert.equal(out.removed, 2)
@@ -666,13 +666,13 @@ test('15) manifest 损坏（非法 JSON）重建：数据完整、schema3、类�
   }
 })
 
-test('16) manifest 丢失重建后 exp_record：旧数据不丢、新行落族、不退回 buckets 布局', () => {
+test('16) manifest 丢失重建后 engram_record：旧数据不丢、新行落族、不退回 buckets 布局', () => {
   const dir = tempDir('rebuild-record')
   try {
     writeFamily(dir)
     const before = readRows(dir)
     fs.rmSync(path.join(dir, 'manifest.json'))
-    const record = toolOf(makeTools(dir), 'exp_record')
+    const record = toolOf(makeTools(dir), 'engram_record')
     const out = record.execute({ intent: '重建后新记一条推送', action: 'git push', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     assert.equal(out.action, 'added')
     const after = readRows(dir)
@@ -836,7 +836,7 @@ test('21) 空库迁移：退出 0、0 条、schema3/layout family、分类名保
   }
 })
 
-test('22) 迁移后 exp_record 追加：旧行不丢、新行落对应族、旧 buckets 不复活', () => {
+test('22) 迁移后 engram_record 追加：旧行不丢、新行落对应族、旧 buckets 不复活', () => {
   const base = tempDir('migrate-record')
   const dir = path.join(base, 'exp')
   try {
@@ -844,7 +844,7 @@ test('22) 迁移后 exp_record 追加：旧行不丢、新行落对应族、旧 
     writeStore(dir, migrateSeed())
     assert.equal(runMigrate(dir).status, 0)
     const before = readRows(dir)
-    const record = toolOf(makeTools(dir), 'exp_record')
+    const record = toolOf(makeTools(dir), 'engram_record')
     const out = record.execute({ intent: '迁移后补一条推送', action: 'git push', context: ['DSH插件', '推送'], typeName: '开发' }, AGENT)
     assert.equal(out.action, 'added')
     const after = readRows(dir)
