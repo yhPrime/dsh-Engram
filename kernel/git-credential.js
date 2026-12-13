@@ -195,7 +195,11 @@ export function bundledHelperSpec(nodeCommand = process.execPath, helperFile = B
 
 function helperArgs(options = {}) {
   const spec = String(options.helperSpec || '').trim()
-  return spec === '' ? [] : ['-c', `credential.helper=${spec}`]
+  if (spec === '') return []
+  // 先置空再登记指定 helper：用户/系统可能全局配了别的 helper（如 GCM manager）。
+  // 不重置的话 git 会把同一条凭据同时交给它们，approve 可能写进 A、fill 从 B 读回，
+  // B-18 的「写完读回校验」就被绕过，测出来的成败也不是这个 helper 的。
+  return ['-c', 'credential.helper=', '-c', `credential.helper=${spec}`]
 }
 
 /** wincred 是否真的能跑：没这个子命令时 git 会报 is not a git command。 */

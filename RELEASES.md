@@ -35,6 +35,13 @@
 
 ## 当前发布
 
+- **v0.58.0（适配 DSH 0.3.0-rc.1）** — 跟上宿主 0.3 的会话面与会话槽位变化
+  - 会话面探针修正：0.3 起 `@deepseek-ai/dsh-session` 只剩类型/常量/校验器，`SurfaceManager` / `foldSurface` 迁到 `@deepseek-ai/dsh-session-store`；探针改为先探 store、探不到再退回旧包。之前每次 apply 都记 `session surface probe partial` 并降级为「每次命中给全文」，现在恢复 ok 与 token 预算保护
+  - 会话保存按钮改吃 0.3 标准 props：`conversation.chat.assistant-actions` 的 `sessionId` 由宿主按标准 prop 注入，不再用 `inject` 工厂另塞一份；`messageId` 仍走 owner prop
+  - peer 放宽：`@deepseek-ai/dsh-client-ui-primitives` 增加 `^0.3.0-rc.1`（原范围按 semver 预发布规则匹配不到 0.3.0-rc.1）
+  - 核对结论（未改代码）：0.3 的四个客户端槽位名全在；React 19、`useTheme` 标准 prop 对本插件无影响（无 ReactDOM/legacy API，无手工 Slot props）；`dsh.client` 的 `immediately` 用法与 0.3 一致
+  - 凭据 helper 隔离：git 子调用先 `-c credential.helper=` 清空 helper 列表再登记指定 helper。系统配了 GCM（`credential.helper=manager`）时，approve 会写进 manager、fill 又从它读回，绕过 B-18 的写成读回校验；本次全量测试暴露，该套件已恢复绿
+  - `npm test` EXIT=0
 - **v0.57.0（工具名重构：9 个工具面 exp_* → engram_*，破坏性变更，不留别名）** — 工具名统一换成 engram_ 前缀
   - 新名：`engram_record` / `engram_recall` / `engram_feedback` / `engram_consolidate` / `engram_skill_attach` / `engram_type` / `engram_family` / `engram_object` / `engram_review`
   - 不留兼容别名：旧 `exp_*` 调用视为未知工具；`usage.jsonl` 里历史旧名原样保留（审计记录不改写）
