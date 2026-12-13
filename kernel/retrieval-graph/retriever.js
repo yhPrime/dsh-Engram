@@ -213,7 +213,7 @@ export function retrieveGraph(options = {}) {
     now,
   }
   const queryTokens = tokenizeGraphText(query)
-  if (queryTokens.size === 0) return { candidates: [], stats: { themes: 0, atomics: 0, edges: 0, anchors: 0 } }
+  if (queryTokens.size === 0) return { candidates: [], themes: [], stats: { themes: 0, atomics: 0, edges: 0, anchors: 0 } }
 
   const index = buildGraphIndex(graph, { limit: options.nodeLimit })
   const embeddingScores = options.embeddingScores instanceof Map ? options.embeddingScores : null
@@ -290,6 +290,7 @@ export function retrieveGraph(options = {}) {
 
   return {
     candidates: ranked,
+    themes: topThemes.map((item) => ({ nodeId: item.node.nodeId, title: item.node.title, kind: item.node.kind, score: round4(Number(item.base) || 0), node: item.node })),
     stats: {
       themes: index.themes.length,
       atomics: index.atomics.length,

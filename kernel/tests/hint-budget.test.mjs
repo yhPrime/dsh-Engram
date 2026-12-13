@@ -1,5 +1,5 @@
 /**
- * 提示段预算（0.50 B-05 / R5）：瘦身档只留一行 ≤160 字符；技能只报「沉淀 / 导入」计数；full 档回滚旧样式。
+ * 提示段预算（0.50 B-05 / R5）：瘦身档只留一行 ≤160 字符；0.56.0 起提示段不得出现任何技能名/计数（技能走图召回卡片）；full 档回滚旧样式。
  *
  * Run: node tests/hint-budget.test.mjs
  */
@@ -60,15 +60,13 @@ check('瘦身档（不列技能）：单行 ≤160，含三个工具名与库条
   assert.ok(!hint.includes('类型/簇'))
 })
 
-check('瘦身档：技能只报「沉淀 / 导入」计数，导入包不点名', () => {
+check('瘦身档（I2）：技能库再大，提示段也不出现技能名 / 计数', () => {
   const hint = renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: true }, 1400)
   assert.ok(hint.length <= 160, `实际 ${hint.length} 字符：${hint}`)
-  assert.ok(hint.includes('技能：沉淀 1'), `沉淀计数不对：${hint}`)
-  assert.ok(hint.includes('导入 2'), `导入计数不对：${hint}`)
-  assert.ok(hint.includes('（共 3）'), `技能总数不对：${hint}`)
-  assert.ok(hint.includes('沉淀丙'), `沉淀技能应被点名：${hint}`)
-  assert.equal(hint.includes('导入甲'), false, `导入包不该进提示段：${hint}`)
-  assert.equal(hint.includes('导入乙'), false, `导入包不该进提示段：${hint}`)
+  for (const word of ['技能：', '沉淀丙', '导入甲', '导入乙', '沉淀 1', '导入 2']) {
+    assert.equal(hint.includes(word), false, `提示段不应出现「${word}」：${hint}`)
+  }
+  assert.ok(hint.includes('共 2 条'), `经验库计数应保留：${hint}`)
 })
 
 check('瘦身档：不列技能时也不出现技能目录', () => {

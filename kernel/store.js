@@ -36,7 +36,6 @@ import {
   stateOf,
   volatilityOf,
 } from './retrieval.js'
-import { countSkillSources, listSkillsCached, skillGroupsOf, skillSourceOf } from './skills.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
 import { resolveEngramDataDir } from './settings.js'
 import { FILE_NAME, isStoreLockHeld, lockBusyError, sleepSync, storeFile, withStoreLock } from './store-lock.js'
@@ -3197,27 +3196,6 @@ function oneLine(text) {
 }
 
 /**
- * L0（0.50 B-05）：只报来源计数，如 `技能：沉淀 3（动作经验-断言、…） / 导入 26（共 29）`。
- * 「沉淀」= skill.meta.derivedFrom 非空；导入包（只有 SKILL.md、无 derivedFrom）只报个数不点名。
- * 以前把 26 个导入包一起算成「技能」，提示段成了广告牌。
- */
-function slimSkillLine(skills, limit = HINT_INDEX_LINE_CHARS) {
-  const list = Array.isArray(skills) ? skills : []
-  if (list.length === 0) return ''
-  // 0.51 B-11：与技能页共用同一份计数（derived/imported/drafts），导入包不再算沉淀。
-  const counts = countSkillSources(list)
-  const derived = list.filter((skill) => skillSourceOf(skill) === 'derived')
-  const names = derived
-    .slice(0, 3)
-    .map((skill) => clipHintText(oneLine(skill.name || skill.slug || ''), 12))
-    .filter((name) => name !== '')
-  const namePart = names.length > 0 ? `（${names.join('、')}${derived.length > names.length ? '…' : ''}）` : ''
-  const draftPart = counts.drafts > 0 ? ` / 待固化 ${counts.drafts}` : ''
-  const text = `技能：沉淀 ${counts.derived}${namePart} / 导入 ${counts.imported}${draftPart}（共 ${counts.total}）`
-  return clipHintText(text, limit)
-}
-
-/**
  * E0（0.50 B-05）：只报族数（`经验族 41`），不再列 top10 族名——一行放不下目录，
  * 族名交给 exp_family list query 搜。数据仍来自 `manifest.buckets`（`{family, count}`）。
  */
@@ -3259,14 +3237,8 @@ export function renderHintSlim(config = {}, maxCharacters = 1400, options = {}) 
   ))
   // 优先保「库条数 + 三个工具名」；技能来源与族数只在整段放得下时追加。
   // 预算很小时（<120）宁可不列，也不留半个「技能：」——旧断言与可读性都要求这点。
+  // 0.56.0：提示段零技能信息（I2）——技能名/组名/计数一律不进，技能只走 exp_recall 的卡片。
   const extras = []
-  if (softCap >= 120 && !(config && config.hintSkills === false)) {
-    try {
-      extras.push(slimSkillLine(listSkillsCached(dataDir, { onlyLocal: true }), HINT_INDEX_LINE_CHARS))
-    } catch {
-      /* 技能目录读不出来就不列 */
-    }
-  }
   if (softCap >= 120) {
     try {
       extras.push(slimFamilyCount(dataDir))
@@ -3298,7 +3270,7 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
   const clusters = Array.isArray(store.clusters) ? store.clusters : []
   const nonEmptyClusters = clusters.filter((cluster) => (Number(cluster.stats && cluster.stats.count) || 0) > 0).length
   const lines = [
-    "【Engram 记忆图谱】记不记由你判断，不必每轮都记：只记以后能复用、能落成做法的（踩坑、纠正、验证过的流程），琐事与流水账不记。接同类任务先用 exp_recall(intent)：默认相似度主序、Â 次序；mode=evidence 表示没有成败对照，排的是证据强度。记时用 exp_record（同一意图换做法复用同一 intent）；用过某条用 exp_feedback 报 helped/hurt。类型用 exp_type 管。沉淀技能能带脚本：exp_consolidate(…, files:[…], install:true) 或对已有技能用 exp_skill_attach。",
+    "【Engram 记忆图谱】记不记由你判断，不必每轮都记：只记以后能复用、能落成做法的（踩坑、纠正、验证过的流程），琐事与流水账不记。接同类任务先用 exp_recall(intent)：默认相似度主序、Â 次序；mode=evidence 表示没有成败对照，排的是证据强度。记时用 exp_record（同一意图换做法复用同一 intent）；用过某条用 exp_feedback 报 helped/hurt。类型用 exp_type 管。沉淀技能能带脚本：exp_consolidate(…, files:[…]) 产技能包，补附件用 exp_skill_attach。",
     `共 ${active} 条（类型 ${userTypes.length}/${maxTypes}，簇 ${nonEmptyClusters}/${clusters.length}）；召回先按簇路由，无同族回退全库。`,
     "类型/簇（描述越具体，写入与召回越准）：",
   ]
@@ -3306,32 +3278,7 @@ export function renderHintFull(config = {}, maxCharacters = 900) {
     const description = String(type.description || "").replace(/\s+/g, " ").trim()
     lines.push(`- ${type.name}${description === "" ? "" : `：${description.length > 40 ? `${description.slice(0, 39)}…` : description}`}`)
   }
-  // 技能目录也放进提示层：模型看不到「库里有哪些技能」，就只会在被点名时才想起来用；
-  // 列出来之后它可以按当前任务自己判断要不要 exp_recall（技能按意图匹配，不依赖 DSH 的 available_skills）。
-  let skills = []
-  try {
-    skills = listSkillsCached(resolveEngramDataDir(config), { onlyLocal: true })
-    // 高排序（新导入 90）优先列出：刚加进来的技能先被看见。
-    skills = [...skills].sort((left, right) => (Number((right.meta || {}).order) || 0) - (Number((left.meta || {}).order) || 0))
-  } catch {
-    skills = []
-  }
-  if (skills.length > 0) {
-    const budget = Math.max(0, Number(maxCharacters) - lines.join("\n").length - 60)
-    const skillLines = ["技能（按任务匹配，exp_recall 命中会直接返回正文；不用等用户点名）："]
-    let used = skillLines[0].length
-    for (const skill of skills) {
-      if (skillLines.length > 1 && used > budget) break
-      const description = String(skill.description || "").replace(/\s+/g, " ").trim()
-      const short = description.length > 46 ? `${description.slice(0, 45)}…` : description
-      const line = `- ${skill.slug}${short === "" ? "" : `：${short}`}`
-      skillLines.push(line)
-      used += line.length
-    }
-    if (skillLines.length === 1) skillLines.push(`- 共 ${skills.length} 个，用 exp_recall 取`)
-    else if (skills.length > skillLines.length - 1) skillLines.push(`- …还有 ${skills.length - (skillLines.length - 1)} 个`)
-    lines.push(...skillLines)
-  }
+  // 0.56.0（I2）：传统 full 档也不再列技能目录——技能只从 exp_recall 的技能卡出现。
   let text = lines.join("\n")
   if (text.length > maxCharacters) text = `${text.slice(0, Math.max(0, maxCharacters - 1))}…`
   return text

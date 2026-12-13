@@ -33,7 +33,8 @@ function check(name, fn) {
 const newAgent = (config = {}) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-draft-b08-'))
   const dataDir = path.join(base, '.exp')
-  const tools = buildTools((definition) => definition, { dataDir, ...config })
+  // 写侧自动候选默认关（0.56.0）：本测试验证的是「显式打开后」的行为。
+  const tools = buildTools((definition) => definition, { dataDir, skillAutoCandidate: true, ...config })
   const call = (name, args) => tools.find((item) => item.name === name).execute(args)
   return { dataDir, call }
 }
@@ -148,6 +149,18 @@ check('已有技能 derivedFrom 有交集时不重复生成', () => {
   confirmSkillDraft(agent.dataDir, slug)
   agent.call('exp_record', { ...common, intent: '装插件：先备份再记录日志', action: '先备份再记录日志' })
   assert.equal(listSkills(agent.dataDir).length, 1, '不应再生成第二条候选')
+})
+
+check('skillAutoCandidate 默认关：不生成候选', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-draft-b08-default-'))
+  const dataDir = path.join(base, '.exp')
+  const tools = buildTools((definition) => definition, { dataDir })
+  const call = (name, args) => tools.find((item) => item.name === name).execute(args)
+  const common = { type: '环境 / 部署', family: '装插件环境', outcome: 'success' }
+  call('exp_record', { ...common, intent: '装插件：先备份再装', action: '先备份再装' })
+  call('exp_record', { ...common, intent: '装插件：先备份再跑安装脚本', action: '先备份再跑脚本' })
+  call('exp_record', { ...common, intent: '装插件：先备份再复核版本', action: '先备份再复核版本' })
+  assert.equal(listSkills(dataDir).length, 0, '默认配置不应自动产候选')
 })
 
 console.log('')

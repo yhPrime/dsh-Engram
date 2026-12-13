@@ -52,7 +52,7 @@ import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './setting
 import { getGamStore } from './event/record-bridge.js'
 import { graphRecallSync, graphRecallWithModels } from './retrieval-graph/graph-recall.js'
 import { createLocalModels } from './models/index.js'
-import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildAutoSkillDraft, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, familyKeyOf, lintSkillBody, listSkills, listSkillsCached, matchSkill, readSkillBySlug, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
+import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildAutoSkillDraft, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, familyKeyOf, lintSkillBody, listSkills, listSkillsCached, matchSkill, readSkillBySlug, renderSkillSections, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
 import { TAG_FACETS, TAG_VISIBLE_FACETS, TAG_FACET_HINTS, TAG_FACET_LABELS, TAG_MAX_COUNT, TAG_REQUIRED_FACETS, facetOf, groupByFacet, inferTagFacet, saveTagOverride, updateTagFacet, validateNewTagName, validateTagSet, validateDirectionForFamily, directionFamilyOf, remapDirectionFamily, wordlistUnreadable } from './tag-registry.js'
 import { familyOf, hasFamilyLayout, markFamilyTypeCreated } from './shard-store.js'
@@ -622,7 +622,8 @@ export function buildTools(defineTool, config = {}) {
       // 0.51 B-08：同族连续 3 条成功 → 生成「待固化」候选（只写新目录，不改已有技能）。
       let autoSkill = null
       // 负回报也要进来：整族前三条里出现负回报时要在 usage 留 'has-negative'，不能静默跳过。
-      if (config.skillAutoDraft !== false) {
+      // 0.56.0：写侧自动候选默认关（skillAutoCandidate=false）；显式打开后仍受 skillAutoDraft 总闸约束。
+      if (config.skillAutoCandidate === true && config.skillAutoDraft !== false) {
         try {
           autoSkill = maybeDraftAutoSkill(dataDir, result.experience, (reason) => {
             logUsage(dataDir, { tool: 'exp_record', event: 'auto-skill-skipped', reason }, usageOptions)
@@ -784,9 +785,16 @@ export function buildTools(defineTool, config = {}) {
             }, usageOptions)
             return receipt
           }
-          const bodyMode = String(config.skillBodyMode || '').toLowerCase() === 'clip' ? 'clip' : 'full'
-          const bodyCap = bodyMode === 'clip' ? 6000 : Math.max(6000, Number(config.skillBodyMaxChars) || 30000)
-          const clipped = clipSkillBody(rawBody, bodyCap)
+          // 0.56.0 渐进式披露 T2：默认 sections 档（必需段 + 与 intent 最相关的 2 段）；
+          // load:true 或 skillBodyMode:'full' 才整篇。正文永不自动注入（I3），只有点名才来。
+          const bodyModeRaw = String(config.skillBodyMode || 'sections').toLowerCase()
+          // 0.56.0 起新增 sections 档；显式 clip 档保留旧行为（6000 字符头+末节裁剪），兼容既有用法。
+          const bodyMode = bodyModeRaw === 'full' ? 'full' : (bodyModeRaw === 'clip' ? 'clip' : 'sections')
+          const bodyCap = Math.max(6000, Number(config.skillBodyMaxChars) || 30000)
+          const wantFullBody = args.load === true || bodyMode === 'full'
+          const wantClipBody = !wantFullBody && bodyMode === 'clip'
+          const clipped = wantFullBody || wantClipBody ? clipSkillBody(rawBody, wantClipBody ? 6000 : bodyCap) : null
+          const rendered = wantFullBody || wantClipBody ? null : renderSkillSections(rawBody, { intent, maxOptional: 2 })
           const payload = {
             mode: 'skill',
             intent,
@@ -794,10 +802,22 @@ export function buildTools(defineTool, config = {}) {
               id: skill.slug,
               name: skill.name,
               description: skill.description,
-              body: clipped.truncated
-                ? `${clipped.text}\n…（正文过长已截断，共 ${rawBody.length} 字符；完整内容用 read 读 ${runtime !== null ? runtime.skillFile : '技能目录下的 SKILL.md'}）`
-                : clipped.text,
-              ...(clipped.truncated ? { bodyTruncated: true, bodyChars: rawBody.length } : {}),
+              body: wantFullBody
+                ? (clipped.truncated
+                  ? clipped.text + '\n…（正文过长已截断，共 ' + rawBody.length + ' 字符；完整内容用 read 读 ' + (runtime !== null ? runtime.skillFile : '技能目录下的 SKILL.md') + '）'
+                  : clipped.text)
+                : wantClipBody ? clipped.text
+                  : rendered.body + (rendered.omitted.length === 0 ? '' : '\n\n（其余章节已省略：' + rendered.omitted.join('、') + '；用 load:true 取全文）'),
+              ...((wantFullBody || wantClipBody) && clipped.truncated ? { bodyTruncated: true, bodyChars: rawBody.length } : {}),
+              ...(rendered === null ? {} : {
+                sections: {
+                  given: rendered.sections,
+                  omitted: rendered.omitted,
+                  sectionHashes: rendered.sectionHashes,
+                  bodyHash: rendered.bodyHash,
+                  loadHint: '要全文：exp_recall({skill:"' + skill.slug + '",load:true})。',
+                },
+              }),
               runtime,
               context: skill.meta.context,
               files: (skill.meta.files || []).map((item) => item.path),
@@ -1249,7 +1269,24 @@ export function buildTools(defineTool, config = {}) {
         && !coldMode
       if (!graphEnabled) return runLegacyRecall()
       const graphLimit = Math.max(1, Math.min(8, Math.trunc(Number(args.limit) || Number(config.recallLimitDefault) || 3)))
-      const graphArgs = { dataDir, intent: String(args.intent || ''), limit: graphLimit, now: Date.now() }
+      // 0.56.0：技能卡只读主题节点的 procedural；env 用运行时环境过滤（I4），
+      // 卡片成品 ≤skillCardChars，不进提示段、不自动注入正文（I1/I2/I3）。
+      // 图检索路径独立作用域：运行时环境 + 调用方覆盖（与 legacy 同口径，I4 变体过滤用）。
+      const graphCurrentEnv = mergeRuntimeEnv(readRuntimeEnv(config), args.currentEnv)
+      const skillCardOptions = {
+        enabled: config.skillGraph !== false,
+        chars: Number(config.skillCardChars) || 240,
+        max: Number(config.skillCardMax) || 1,
+        themeScore: Number.isFinite(Number(config.skillCardThemeScore)) ? Number(config.skillCardThemeScore) : 0.28,
+        currentEnv: graphCurrentEnv,
+      }
+      const graphArgs = {
+        dataDir,
+        intent: String(args.intent || ''),
+        limit: graphLimit,
+        now: Date.now(),
+        skillCard: skillCardOptions,
+      }
 
       const finalizeGraphRecall = (graphPayload) => {
         if (graphPayload === null) return runLegacyRecall()
@@ -1295,11 +1332,14 @@ export function buildTools(defineTool, config = {}) {
           intent: String(args.intent || ''),
           candidates: graphPayload.candidates.length,
           neighbors: graphPayload.neighbor_count,
-          hit: graphPayload.candidates.length > 0 || (Array.isArray(graphPayload.memories) && graphPayload.memories.length > 0),
+          hit: graphPayload.candidates.length > 0
+            || (Array.isArray(graphPayload.memories) && graphPayload.memories.length > 0)
+            || (graphPayload.skillCard !== undefined && graphPayload.skillCard !== null),
           mode: 'graph',
           rankMode: 'graph',
           ...(Array.isArray(graphPayload.memories) && graphPayload.memories.length > 0 ? { memories: graphPayload.memories.length } : {}),
           graphRerank: graphPayload.graph && graphPayload.graph.rerank ? graphPayload.graph.rerank : 'none',
+          ...(graphPayload.skillCard === undefined || graphPayload.skillCard === null ? {} : { skillCard: graphPayload.skillCard.slug }),
           ids: graphPayload.candidates.slice(0, 3).map((candidate) => ((candidate.evidence || [])[0] || {}).id).filter(Boolean),
           marked: args.mark === true,
           markedCount: marked,

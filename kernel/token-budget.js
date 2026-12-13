@@ -210,6 +210,10 @@ export function slimRecall(payload, options = {}) {
     if (route.fallback !== undefined) mini.fallback = route.fallback === true
     if (Object.keys(mini).length > 0) out.route = mini
   }
+  // 技能卡已是成品（≤skillCardChars），整块透传；它不占 candidates 名额。
+  if (payload.skillCard !== undefined && payload.skillCard !== null) out.skillCard = payload.skillCard
+  const skillNote = cut(payload.skillNote, CUT_NOTE)
+  if (skillNote !== '') out.skillNote = skillNote
   const candidates = Array.isArray(payload.candidates) ? payload.candidates.slice(0, limit) : []
   out.candidates = candidates.map(slimCandidate).filter((item) => item !== null)
   const memories = Array.isArray(payload.memories) ? payload.memories.slice(0, limit) : []

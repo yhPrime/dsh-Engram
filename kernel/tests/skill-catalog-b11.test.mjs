@@ -2,8 +2,8 @@
  * 技能来源口径（0.51.0 B-11）：沉淀 / 导入 / 待固化 三项可加总，提示段与技能页同源
  *  - skillSourceOf：draft（pendingCommit）/ derived（derivedFrom 非空）/ import；
  *  - countSkillSources 加总 === total，skillCatalogOf 带 groups；
- *  - 提示段「沉淀 X / 导入 Y（/ 待固化 Z）」与 catalog 数字一致；
- *  - 导入包不再被算成沉淀。
+ *  - 提示段不再出现任何技能信息（I2：技能卡走召回，本节零成本）；
+ *  - 导入包仍按导入计数，不被算成沉淀。
  * Run: node kernel/tests/skill-catalog-b11.test.mjs
  */
 import assert from 'node:assert/strict'
@@ -80,25 +80,22 @@ makeSkill('import-b', {})
 makeSkill('draft-one', { pendingCommit: true, derivedFrom: ['ex_4', 'ex_5', 'ex_6'] })
 
 const rows = listSkills(dir, { onlyLocal: true })
-const skillLineOf = (text) => String(text).split('\n').find((line) => line.includes('技能：')) || ''
 
-check('提示段数字与控制台 catalog 一致，且可加总', () => {
+check('提示段不含技能信息（I2），catalog 口径仍可加总', () => {
   const catalog = skillCatalogOf(rows)
   assert.equal(rows.length, 4)
-  const line = skillLineOf(renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: true }, 1400))
-  const match = line.match(/沉淀 (\d+).*?导入 (\d+)(?: \/ 待固化 (\d+))?（共 (\d+)）/)
-  assert.ok(match, '提示段没有技能行：' + line)
-  assert.equal(Number(match[1]), catalog.derived)
-  assert.equal(Number(match[2]), catalog.imported)
-  assert.equal(Number(match[3] || 0), catalog.drafts)
-  assert.equal(Number(match[4]), rows.length)
+  const hint = String(renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: true }, 1400))
+  assert.ok(!/技能：|沉淀 |导入 |待固化/.test(hint), '提示段出现技能信息：' + hint)
+  assert.equal(catalog.derived, 1)
+  assert.equal(catalog.imported, 2)
+  assert.equal(catalog.drafts, 1)
   assert.equal(catalog.derived + catalog.imported + catalog.drafts, rows.length)
 })
 
-check('导入包不再显示为沉淀', () => {
-  const line = skillLineOf(renderHint({ dataDir: dir, hintMode: 'slim', hintSkills: true }, 1400))
-  assert.ok(line.includes('导入 2'), line)
-  assert.ok(!line.includes('沉淀 3'), '导入包被算进沉淀：' + line)
+check('导入包仍按导入计数，不算沉淀', () => {
+  const catalog = skillCatalogOf(rows)
+  assert.equal(catalog.imported, 2)
+  assert.equal(catalog.derived, 1)
 })
 
 console.log('\n结果：通过 ' + passed + ' 项，失败 ' + failed + ' 项')

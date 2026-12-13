@@ -174,6 +174,14 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   gamStore: false,
   graphRetrieval: true,
   legacyRanking: false,
+  // 0.56.0 技能 GAM 适配（计划书 2026-12-13 §8）：技能挂到主题节点上参与自动召回，
+  // 但提示段零技能信息，每轮最多一张 ≤240 字的技能卡；正文只在 {skill,load:true} 时给。
+  skillGraph: true,
+  skillAutoCandidate: false,
+  skillBodyMode: 'sections',
+  skillCardChars: 240,
+  skillCardMax: 1,
+  skillCardThemeScore: 0.28,
   gamRerank: 'off',
   consolidation: 'off',
   forgetting: 'off',
