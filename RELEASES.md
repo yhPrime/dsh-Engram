@@ -35,6 +35,11 @@
 
 ## 当前发布
 
+- **v0.58.1（GAM 摄入修复：接入进度按会话隔离）**
+  - 修「新会话原话不进 L0」：`gam/ingest/state.json` 原先只有一个全局 `lastSourceSeq`（被 2026-12-13 18:40 的长会话写到 30449），而每条会话事件 seq 从 1 重排；`runtime` 的 `seq > lastSeq` 过滤与 `ingest.push` 的 replay 判断都读全局值，之后所有新会话都被当成已摄入
+  - 改为 `lastSourceSeqBySession`：快照与 replay 判断都按当前会话取值；旧全局字段只维护、不回读
+  - 摄入缓冲按会话分文件（`buffer.<session>.jsonl`，`default` 仍是 `buffer.jsonl`），多会话原话不再混封进同一页；旧全局 `buffer.jsonl` 原样保留，不再参与新摄入
+  - 测试新增三条（两会话各自 seq 从 1 都能摄入、各自重放仍跳过、旧全局值不再压制新会话）；`npm test` EXIT=0
 - **v0.58.0（适配 DSH 0.3.0-rc.1）** — 跟上宿主 0.3 的会话面与会话槽位变化
   - 会话面探针修正：0.3 起 `@deepseek-ai/dsh-session` 只剩类型/常量/校验器，`SurfaceManager` / `foldSurface` 迁到 `@deepseek-ai/dsh-session-store`；探针改为先探 store、探不到再退回旧包。之前每次 apply 都记 `session surface probe partial` 并降级为「每次命中给全文」，现在恢复 ok 与 token 预算保护
   - 会话保存按钮改吃 0.3 标准 props：`conversation.chat.assistant-actions` 的 `sessionId` 由宿主按标准 prop 注入，不再用 `inject` 工厂另塞一份；`messageId` 仍走 owner prop

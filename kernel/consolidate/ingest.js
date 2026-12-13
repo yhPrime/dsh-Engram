@@ -22,6 +22,15 @@ function sha256Hex(value) {
   return crypto.createHash('sha256').update(value).digest('hex')
 }
 
+// 会话 id 要进文件名：只留安全字符；改写过就拼短哈希，避免两条不同 id 撞到同一个文件名。
+function sanitizeSessionKey(sessionId) {
+  const raw = String(sessionId === undefined || sessionId === null ? '' : sessionId).trim()
+  if (raw === '' || raw === 'default') return 'default'
+  const safe = raw.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80)
+  if (safe === raw) return safe
+  return safe + '-' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 8)
+}
+
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true })
 }
@@ -77,11 +86,15 @@ function atomicWriteJson(file, value) {
 
 function loadState(file) {
   if (!fs.existsSync(file)) {
-    return { v: INGEST_VERSION, phase: 'episodic', lastConsolidatedKey: null, updatedAt: 0 }
+    return { v: INGEST_VERSION, phase: 'episodic', lastConsolidatedKey: null, lastSourceSeqBySession: {}, updatedAt: 0 }
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
-    return { v: INGEST_VERSION, phase: 'episodic', lastConsolidatedKey: null, updatedAt: 0, ...parsed }
+    const state = { v: INGEST_VERSION, phase: 'episodic', lastConsolidatedKey: null, lastSourceSeqBySession: {}, updatedAt: 0, ...parsed }
+    // 0.58.1 起摄入进度按会话存；旧版只有一个全局 lastSourceSeq（各会话 seq 从 1 重排，全局值会把新会话全判成 replay），不再读它。
+    const map = state.lastSourceSeqBySession
+    if (map === null || typeof map !== 'object' || Array.isArray(map)) state.lastSourceSeqBySession = {}
+    return state
   } catch (error) {
     throw new Error('ingest state corrupt at ' + file + ': ' + error.message)
   }
@@ -118,7 +131,10 @@ export function openIngest({
   const dir = path.join(root, 'ingest')
   ensureDir(dir)
   const stateFile = path.join(dir, 'state.json')
-  const bufferFile = path.join(dir, 'buffer.jsonl')
+  // 缓冲按会话分文件：多个会话的原话混在一份 buffer 里会封进同一页，页的 sessionId 又只能记一个。
+  // default 沿用旧文件名 'buffer.jsonl'，其余会话用 'buffer.<session>.jsonl'。
+  const sessionKey = sanitizeSessionKey(sessionId)
+  const bufferFile = path.join(dir, sessionKey === 'default' ? 'buffer.jsonl' : 'buffer.' + sessionKey + '.jsonl')
   const queueFile = path.join(dir, 'queue.jsonl')
   const pages = openPageStore({ root })
   repairJsonlTail(bufferFile)
@@ -135,6 +151,12 @@ export function openIngest({
   function persistState(patch = {}) {
     Object.assign(state, patch, { updatedAt: now() })
     atomicWriteJson(stateFile, state)
+  }
+
+  // 当前会话已消化到的源 seq；没有记录按 0。不能回退成全局值。
+  function sessionLastSeq() {
+    const value = Number(state.lastSourceSeqBySession && state.lastSourceSeqBySession[sessionId])
+    return Number.isFinite(value) && value > 0 ? value : 0
   }
 
   function enqueue(job) {
@@ -186,7 +208,7 @@ export function openIngest({
     const value = String(text || '')
     if (!value.trim()) throw new Error('ingest push requires non-empty text')
     const seqValue = Number(sourceSeq)
-    if (Number.isFinite(seqValue) && seqValue > 0 && seqValue <= Number(state.lastSourceSeq || 0)) {
+    if (Number.isFinite(seqValue) && seqValue > 0 && seqValue <= sessionLastSeq()) {
       return { skipped: true, reason: 'replay', sourceSeq: seqValue }
     }
     const previousText = entries.length ? entries[entries.length - 1].text : ''
@@ -211,7 +233,14 @@ export function openIngest({
     appendJsonl(bufferFile, record)
     entries.push(record)
     totalTokens += record.tokens
-    persistState({ phase: 'episodic', ...(Number.isFinite(seqValue) && seqValue > 0 ? { lastSourceSeq: seqValue } : {}) })
+    persistState({
+      phase: 'episodic',
+      ...(Number.isFinite(seqValue) && seqValue > 0 ? {
+        lastSourceSeqBySession: { ...state.lastSourceSeqBySession, [sessionId]: Math.max(sessionLastSeq(), seqValue) },
+        // 旧全局字段只维护不回读：留着给 0.58.0 及更早版本与审计看，过滤一律用上面的地图。
+        lastSourceSeq: Math.max(Number(state.lastSourceSeq || 0), seqValue),
+      } : {}),
+    })
 
     let reason = null
     if (totalTokens >= maxTokens) reason = 'capacity'
@@ -249,7 +278,8 @@ export function openIngest({
       entries: entries.map((entry) => ({ ...entry })),
       jobs: [...jobs.values()].map((job) => ({ ...job })),
       lastConsolidatedKey: state.lastConsolidatedKey || null,
-      lastSourceSeq: Number(state.lastSourceSeq || 0),
+      lastSourceSeq: sessionLastSeq(),
+      lastSourceSeqBySession: { ...state.lastSourceSeqBySession },
     }
   }
 
