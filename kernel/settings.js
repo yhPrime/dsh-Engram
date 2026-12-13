@@ -164,14 +164,22 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 0.50.0 B-02：多查询变体（原句 + 上一条用户消息 + 短查询）。长消息单查询会被稀释，
   // 置 false 可整体回滚到 0.49.0 的单查询行为。
   passiveRecallQueryExpand: true,
-  // P0–P5 GAM 分阶段开关（计划书 §10）。默认保守，关掉即回 0.55 行为：
-  // - gamStore：写路径镜像事件/原文页/图；默认关，先观察写入成本。
+  // 0.59.0 GAM 记忆卡（开箱即用）：pre-step 时从图里取 1–2 条主题/原子记忆摘要，
+  // 与经验提醒同一条消息注入。只读图、只给摘要；关掉即完全不查图。
+  passiveRecallMemory: 'on',
+  passiveRecallMemoryLimit: 2,
+  passiveRecallMemoryMaxChars: 400,
+  // 图召回的词面相似度门槛：实测相关意图 0.45–0.70、无关 0.33，取 0.4 挡掉噪音。
+  passiveRecallMemoryMinScore: 0.4,
+  // P0–P5 GAM 分阶段开关（计划书 §10）。0.59.0 起默认开：出厂就采原文、封口巩固、图检索，
+  // 否则「装完就能用」不成立；关掉任一键即回到对应旧行为（数据只增不改，可随时再开）。
+  // - gamStore：写路径镜像事件/原文页/图；默认开（关掉只停新写入，已有图仍可读）。
   // - graphRetrieval：有图数据时 engram_recall 走三步检索；无图/失败自动回 legacy。
   // - legacyRanking：强制旧排序；true 时 graphRetrieval 不生效。
   // - gamRerank：'off' 同步；'on' 才用 cross-encoder 异步重排。
-  // - consolidation：摄入/边界/巩固流水线；默认 off，尚未接 engine。
+  // - consolidation：摄入/边界/巩固流水线；默认 on（0.59.0），每回合最多 consolidationJobsPerTurn 页。
   // - forgetting：遗忘策略；'off' 默认，soft/hard 见计划书 §10.1。
-  gamStore: false,
+  gamStore: true,
   graphRetrieval: true,
   legacyRanking: false,
   // 0.56.0 技能 GAM 适配（计划书 2026-12-13 §8）：技能挂到主题节点上参与自动召回，
@@ -183,7 +191,9 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   skillCardMax: 1,
   skillCardThemeScore: 0.28,
   gamRerank: 'off',
-  consolidation: 'off',
+  consolidation: 'on',
+  // 每回合最多巩固几个封口页（1–4，默认 2）：开机补历史封口页时不用另跑脚本。
+  consolidationJobsPerTurn: 2,
   forgetting: 'off',
 })
 

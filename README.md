@@ -5,7 +5,7 @@
 <h3 align="center">Engram（记忆痕迹）· GAM 记忆图谱 + 经验与技能引擎，一个标准 DSH 插件</h3>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.58.1-6f5bd6">
+  <img alt="version" src="https://img.shields.io/badge/version-0.59.0-6f5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fa46a">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22-339933">
   <img alt="platform" src="https://img.shields.io/badge/DSH-plugin-4f7fc4">
@@ -19,7 +19,7 @@
 - **解决什么**：同类任务每次从零开始；经验记下来就烂在库里，换个会话说没就没；会话记忆只写不读、主题与原子散在磁盘上没人看得见。
 - **怎么用**：`engram_record` 写一条经验（GAM 开启时同时落图：事件 → 来源页 → 原子 → 主题，回执带 `gamReceipt`）→ 下次同类任务 `engram_recall` 先翻旧账（图路径返回会话记忆与经验候选，`mode` 为 `graph-memory` 或 `graph`）→ 用完 `engram_feedback` 回一句实话；同族攒够了 `engram_consolidate` 沉淀成带脚本的技能包。
 - **怎么看**：控制台「记忆图谱」页直接进入 GAM 三维关系图——根 → 主题 → 原子，原子之间的边不画；KPI、主题卡片、原子清单、关系边筛选与来源页/事件计数放在同页的「清单视图」。
-- **不做什么**：不把对话原文塞进上下文、不额外调模型做检索、不替 agent 自动注册全局技能；被动召回默认注入 1–2 条相关经验（`passiveRecall: on`，可切 `shadow` 只记账 / `off` 关闭；见[被动召回](#passive)）。
+- **不做什么**：不把对话原文塞进上下文、不额外调模型做检索、不替 agent 自动注册全局技能；被动召回默认注入 1–2 条相关经验 + 1–2 条 GAM 图记忆摘要（`passiveRecall: on`、`passiveRecallMemory: on`，可各自切 `shadow` / `off`；见[被动召回](#passive)）。
 
 > **定位**：本插件为基于 JitRL 论文《Just-In-Time Reinforcement Learning: Continual Learning in LLM Agents Without Gradient Updates》（[arXiv:2601.18510](https://arxiv.org/abs/2601.18510)）设想的「无梯度更新的持续学习」在 DSH 上的工程实现——召回以「像不像当前任务」为主序、以用后回报（Â = Q̂ − V̂）为次序；有成败对照时 Â 参与排序，没有对照时退回相似度 × 证据强度。0.55 起写入侧换成 **GAM（Graph-Augmented Memory）图存储**：经验与事件先落图，再按主题 / 原子分层读出。**目前仍在探索阶段**，机制、接口与磁盘格式都可能调整。
 
@@ -51,7 +51,7 @@
 
 ```bash
 npm pack
-dsh plugin --profile <profile> add ./dsh-engram-0.58.1.tgz
+dsh plugin --profile <profile> add ./dsh-engram-0.59.0.tgz
 ```
 
 重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「Engram 记忆图谱」，工具面 `engram_*` 与控制台 API `/exp-ui/api` 同包同入口。
@@ -270,12 +270,14 @@ dsh plugin --profile <profile> add ./dsh-engram-0.58.1.tgz
 <a id="passive"></a>
 ## 被动召回：不必先想起「该翻旧账」（0.49.0）
 
-`engram_recall` 要模型主动想起来才有用；被动召回把这件事挪到每轮回答之前：在 `agent/pre-step` 阶段按当前请求挑 1–2 条最相关的经验，作为一条普通 user 消息挂到会话里。
+`engram_recall` 要模型主动想起来才有用；被动召回把这件事挪到每轮回答之前：在 `agent/pre-step` 阶段按当前请求挑 1–2 条最相关的经验，作为一条普通 user 消息挂到会话里。0.59.0 起还从 GAM 图里挑 1–2 条主题 / 原子记忆摘要，一起拼进这条消息。
 
 - **不碰系统提示**：只在消息列表追加一条 `source.kind = "engram-passive-recall"`、`form = "inject"` 的普通消息，不改 system prompt，避免打断宿主缓存。
 - **消息长什么样**：首行「【一痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：」，随后每条「【族】场景 → 做法（成功/失败）」。
 - **三档开关** `passiveRecall`：`off` 不读库、不记账；`on`（0.50.0 起默认）真正注入；`shadow` 照算、记账、不注入，想先用真实流量验证精度就切它，同时把每轮提示段压到 ≤200 字符，避免索引与注入双份开销。
-- **体积与条数**：最多 2 条（`passiveRecallMaxItems`）、整条 ≤600 字符（`passiveRecallMaxChars`）、相似度低于 0.20 不注入（`passiveRecallMinScore`）。
+- **体积与条数**：经验最多 2 条（`passiveRecallMaxItems`）、经验块 ≤600 字符（`passiveRecallMaxChars`）、相似度低于 0.20 不注入（`passiveRecallMinScore`）。
+- **图记忆卡（0.59.0，GAM）**：同一轮从图里按词面相似度取 1–2 条主题 / 原子摘要（`passiveRecallMemory: on`，条数 `passiveRecallMemoryLimit`、整卡 ≤400 字符 `passiveRecallMemoryMaxChars`、门槛 0.4 `passiveRecallMemoryMinScore`），首行「【忆痕·记忆提醒】与当前请求相关的历史记忆（自动检索，仅供参考）：」。只读图、只给摘要、不调模型；`off` 即完全不查图。
+- **开箱即用的前提（0.59.0）**：`gamStore` / `graphRetrieval` / `consolidation` 默认开，装完就会自动写事件与原文页、每回合巩固封口页、有图时召回走图路径；记忆卡要图里有数据，通常从下一轮开始出现。
 - **只给能用的**：`superseded` / `retired` / 已过期 / 适用范围 `mismatch` 一律不进；同一会话按「意图 + 命中 id 集」去重，最小间隔 1 轮（`passiveRecallCooldownTurns`）。
 - **账本**：`usage.jsonl` 写 `event: "inject"`，记 `mode` / `sessionId` / `ids` / `scores` / `chars` / `latencyMs` / `skipped`（`repeat | low-score | weak | empty | error`），不写经验正文。
 - **出问题不拖垮会话**：读库、排序、追加消息任一步失败，只写审计，本轮回答照常进行。

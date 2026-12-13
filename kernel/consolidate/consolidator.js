@@ -52,6 +52,36 @@ function overlapCoefficient(left, right) {
   return hit / Math.min(a.size, b.size)
 }
 
+/**
+ * 按会话轮转排队：先按会话分组（组内保持入队顺序），再轮流各取一条。
+ * 不轮转的话，一个积压很多页的长会话会把 limit 全吃掉，新会话永远等不到。
+ */
+function fairPendingJobs(jobs) {
+  const groups = new Map()
+  for (const job of Array.isArray(jobs) ? jobs : []) {
+    const key = job && typeof job.sessionId === 'string' && job.sessionId !== '' ? job.sessionId : ''
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(job)
+  }
+  const queues = [...groups.values()]
+  const ordered = []
+  let index = 0
+  while (queues.some((queue) => index < queue.length)) {
+    for (const queue of queues) {
+      if (index < queue.length) ordered.push(queue[index])
+    }
+    index += 1
+  }
+  return ordered
+}
+
+/**
+ * 给测试与排障用：把队列按会话轮转后的顺序暴露出来（不改队列本身）。
+ */
+export function orderPendingJobs(jobs) {
+  return fairPendingJobs(jobs)
+}
+
 function textOf(value) {
   if (typeof value === 'string') return value
   if (value && typeof value.text === 'string') return value.text
@@ -287,7 +317,7 @@ export function openConsolidator(options = {}) {
 
   async function consolidatePending(options2 = {}) {
     const limit = Math.max(1, Math.min(Number(options2.limit) || 1, 1000))
-    const jobs = ingest.pending().slice(0, limit)
+    const jobs = fairPendingJobs(ingest.pending()).slice(0, limit)
     const results = []
     for (const job of jobs) {
       try {
