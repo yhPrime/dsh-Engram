@@ -65,7 +65,8 @@ check('P3：主星/技能轮廓、边虚线、暗角、按权重分层', () => {
   assert.ok(client.includes("kind === 'family'") && client.includes('Math.PI / 3'), '族不是六边形')
   assert.ok(client.includes("kind === 'skill'") && client.includes('radius * 1.02'), '技能缩小时不是三角形收尾')
   assert.equal(client.includes('ctx.lineTo(radius * 0.82, 0)'), false, '技能缩小又退回旧菱形')
-  assert.ok(client.includes("edgeState.edge.kind === 'suite' ? [5, 3]"), '套件边没有虚线')
+  assert.ok(client.includes("isSuiteEdge ? 'suite'"), '套件边没有虚线分支')
+  assert.ok(client.includes("dash === 'suite' ? [5, 3]"), '套件边没有虚线')
   assert.ok(client.includes('const vignette = ctx.createRadialGradient'), '没有暗角')
   assert.ok(client.includes('radius: 28 + 10.5 * Math.sqrt(Math.max(1, list.length))'), '原子盘没有随数量扩壳')
   assert.ok(client.includes('(Number(right.weight) || 0) - (Number(left.weight) || 0)'), '原子没有按权重排序')
@@ -79,7 +80,8 @@ check('P3 正多面体：kind 映射、线框绘制、自旋与子节点随父�
   assert.ok(client.includes('function drawPolyhedron('), '没有线框多面体绘制')
   assert.ok(client.includes('entry.spinAngle = store.t'), '多面体没有自旋角')
   assert.ok(client.includes('const parentMap = new Map()'), '没有父子关系')
-  assert.ok(client.includes('entry.x = pivotX + dx * Math.cos(angle)'), '子节点没有随父旋转')
+  assert.ok(client.includes('entry.x = pivotX + dx * cosA - dz * sinA'), '子节点没有随父旋转')
+  assert.ok(client.includes('entry.z = pivotZ + dx * sinA + dz * cosA'), '子节点旋转丢了 z 分量')
   assert.ok(client.includes('baseWidth * 3.4'), '线框没有两遍发光')
   assert.equal(client.includes('shadowBlur = options.glow'), false, '还在逐边开 shadowBlur')
   assert.ok(client.includes('const GRAPH_POLY_BUDGET = 80'), '没有多面体帧预算')
@@ -154,8 +156,9 @@ check('整体横向旋转（yaw 递增，星球从左往右）', () => {
 
 check('小经验绕分类节点公转', () => {
   assert.ok(client.includes("entry.node.kind === 'experience'"), '经验没有单独公转')
-  assert.ok(client.includes('store.t * (entry.orbitSpeed || 0.24)'), '经验没有按自身重力速度公转')
-  assert.ok(client.includes('entry.x = pivotX + dx * Math.cos(angle)'), '经验没有绕父节点')
+  assert.ok(client.includes('const orbitIndex = entry.orbitIndex || 0'), '经验没有按自身重力速度公转')
+  assert.ok(client.includes("const cosA = entry.node.kind === 'experience' ? orbitCos[orbitIndex]"), '经验没有用轨道查表')
+  assert.ok(client.includes('entry.x = pivotX + dx * cosA - dz * sinA'), '经验没有绕父节点')
   assert.ok(client.includes('0.16 + 0.30 * Math.pow'), '轨速没有按权重变化')
 })
 
@@ -230,7 +233,7 @@ check('关系图滚轮以鼠标位置为缩放锚点（不是默认缩向中心�
 
 check('同标签经验边可见（不是几乎透明的 0.08 alpha）', () => {
   assert.ok(client.includes('(0.16 + strength * 0.9) * near'), 'label 边没有可见基线')
-  assert.ok(client.includes("isLabelEdge ? [3, 5]"), 'label 边没有可读虚线')
+  assert.ok(client.includes("dash === 'label' ? [3, 5]"), 'label 边没有可读虚线')
 })
 
 check('拖拽惯性 + 空闲呼吸（不是匀速转盘）', () => {
@@ -242,7 +245,7 @@ check('拖拽惯性 + 空闲呼吸（不是匀速转盘）', () => {
 check('差速旋转 + 深度视差（类型主星、经验云不同步）', () => {
   assert.ok(client.includes('store.t * 0.018'), '类型主星没有慢速漂移')
   assert.ok(client.includes("const pivotX = parent.node.kind === 'family' ? parent.x : parent.baseX"), '经验云没跟主星当前位置')
-  assert.ok(client.includes('const parallax = Math.sin(time * 0.55 + entry.phase)'), '没有深度视差')
+  assert.ok(client.includes('const parallax = (trig.sin55 * entry.phaseCos + trig.cos55 * entry.phaseSin)'), '没有深度视差')
 })
 
 check('关系图设置已移除旧经验视图的同标签连线开关', () => {

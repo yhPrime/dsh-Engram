@@ -28,6 +28,11 @@ const FRAMES = (() => {
   return Number.isFinite(n) && n >= 30 ? Math.trunc(n) : 90
 })()
 const JSON_ONLY = process.argv.includes('--json')
+const ATOMICS = (() => {
+  const i = process.argv.indexOf('--atomics')
+  const n = i >= 0 ? Math.round(Number(process.argv[i + 1])) : null
+  return Number.isFinite(n) && n > 0 ? n : null
+})()
 const WARMP = (() => {
   const i = process.argv.indexOf('--warmup')
   const n = i >= 0 ? Number(process.argv[i + 1]) : 200
@@ -38,9 +43,25 @@ const BT = String.fromCharCode(96)
 const now = () => nodePerf.now()
 
 /* ---------------- 夹具：与 GET /gam 同形（14 主题 / 216 原子 / 794 边） ---------------- */
-function buildGamFixture() {
+function buildGamFixture(atomicTarget = null) {
   const themeNames = ['课程与课件', '研学活动', '图形与界面', '检索与记忆', '构建与发布', '测试与验证', '数据处理', '工具与环境', '协作与流程', '内容与文案', '性能与观测', '配置与设置', '问题排查', '其他经验']
-  const themeCounts = [20, 19, 18, 17, 17, 16, 16, 15, 15, 14, 14, 13, 12, 10]
+  const baseCounts = [20, 19, 18, 17, 17, 16, 16, 15, 15, 14, 14, 13, 12, 10]
+  const baseTotal = baseCounts.reduce((sum, n) => sum + n, 0)
+  // --atomics 让基准能覆盖真实数据量：按原主题权重等比放大，再把尾差补到最后一个主题，
+  // 保证原子总数严格等于目标值。默认仍用 216 的原始夹具，历史基准可比。
+  const themeCounts = (() => {
+    if (atomicTarget === null || atomicTarget === baseTotal) return baseCounts
+    const target = Math.max(themeNames.length, Math.round(atomicTarget))
+    const scaled = baseCounts.map((n) => Math.max(1, Math.round((n / baseTotal) * target)))
+    let sum = scaled.reduce((acc, n) => acc + n, 0)
+    while (sum < target) { scaled[scaled.length - 1] += 1; sum += 1 }
+    while (sum > target) {
+      const index = scaled.findIndex((n, i) => n > 1 && i !== scaled.length - 1)
+      scaled[index] -= 1
+      sum -= 1
+    }
+    return scaled
+  })()
   const labels = [
     '给研学课 PPT 插一页深蓝渐变封面',
     '把检索器改成两阶段召回并补回归断言',
@@ -98,7 +119,8 @@ function buildGamFixture() {
   })
 
   // 原子间线索边保留在原始边里，但 gamGraphData 只取 role=theme 的顶层关系。
-  for (let i = 0; i < 564; i += 1) {
+  const labelEdgeCount = atomicTarget === null ? 564 : Math.max(1, Math.round(atomics.length * 2.6))
+  for (let i = 0; i < labelEdgeCount; i += 1) {
     const source = atomics[i % atomics.length].nodeId
     const target = atomics[(i * 7 + 3) % atomics.length].nodeId
     edges.push({ from: source, to: { kind: 'node', id: target }, role: 'label', resolved: true })
@@ -575,6 +597,7 @@ export async function runFrameBench({
   settings = {},
   instrument = true,
   record = false,
+  atomicTarget = null,
   // 真 Skia 画布（注入 @napi-rs/canvas 模块）：像素级 diff / 截图用，见 pixel-diff.mjs
   realCanvas = null,
   // 像素 diff 必须逐像素可复现：把 performance.now 钉在假时钟上，否则动画相位漂移
@@ -591,7 +614,7 @@ export async function runFrameBench({
     counters.__rec = []
     counters.__marks = []
   }
-  const data = buildGamFixture()
+  const data = buildGamFixture(atomicTarget)
   const react = makeReact()
   const sandbox = createSandbox({ data, settings, counters, react })
   const rafQueue = new Map()
@@ -745,7 +768,7 @@ export async function runFrameBench({
 
 const isMain = (() => { try { return path.resolve(process.argv[1] || '') === fileURLToPath(new URL(import.meta.url)) } catch { return false } })()
 if (isMain) {
-  const result = await runFrameBench({ clientPath: CLIENT, frames: FRAMES, warmup: WARMP, instrument: !process.argv.includes('--fast') })
+  const result = await runFrameBench({ clientPath: CLIENT, frames: FRAMES, warmup: WARMP, atomicTarget: ATOMICS, instrument: !process.argv.includes('--fast') })
   if (JSON_ONLY) {
     console.log(JSON.stringify(result, null, 2))
   } else {
