@@ -50,6 +50,22 @@ check('引擎缺省：自动记录默认开（0.51 B-06），可显式关', () =
   assert.equal(readEngineConfig(env).autoRecord, false, '显式关闭后要能读到 false')
 })
 
+check('0.59.0 开箱即用缺省：GAM 采集/巩固/图检索/记忆卡默认开，没存过就生效', () => {
+  const env = newEnv()
+  assert.equal(ENGINE_CONFIG_DEFAULTS.gamStore, true)
+  assert.equal(ENGINE_CONFIG_DEFAULTS.graphRetrieval, true)
+  assert.equal(ENGINE_CONFIG_DEFAULTS.legacyRanking, false)
+  assert.equal(ENGINE_CONFIG_DEFAULTS.consolidation, 'on')
+  assert.equal(ENGINE_CONFIG_DEFAULTS.consolidationJobsPerTurn, 2)
+  assert.equal(ENGINE_CONFIG_DEFAULTS.passiveRecallMemory, 'on')
+  assert.equal(ENGINE_CONFIG_DEFAULTS.passiveRecallMemoryLimit, 2)
+  assert.equal(ENGINE_CONFIG_DEFAULTS.passiveRecallMemoryMaxChars, 400)
+  assert.equal(ENGINE_CONFIG_DEFAULTS.passiveRecallMemoryMinScore, 0.4)
+  const config = readEngineConfig(env)
+  assert.equal(config.consolidation, 'on', '没存过时应读到新缺省')
+  assert.equal(config.passiveRecallMemory, 'on')
+})
+
 check('settings.currentRoot 生效；config.dataDir 优先', () => {
   const env = newEnv()
   const root = path.join(env.DSH_HOME, 'my-root')

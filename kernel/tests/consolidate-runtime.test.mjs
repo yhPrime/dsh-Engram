@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { createGamPipeline } from '../consolidate/runtime.js'
+import { orderPendingJobs } from '../consolidate/consolidator.js'
 import { openGraphStore } from '../graph/graph-store.js'
 
 function tempRoot(t) {
@@ -138,7 +139,8 @@ test('宿主 llm 服务在首个 job 后被释放时仍复用缓存', async (t) 
     },
   }
   const pipeline = createGamPipeline({
-    config: { consolidation: 'on', consolidationMaxTokens: 20, consolidationThreshold: 0.5 },
+    // 这个用例只验证「宿主 llm 释放后仍复用缓存」，固定每回合 1 页，别让吞吐默认值改变调用次数。
+    config: { consolidation: 'on', consolidationMaxTokens: 20, consolidationThreshold: 0.5, consolidationJobsPerTurn: 1 },
     dataDirOf: () => root,
     ctx,
   })
@@ -168,4 +170,40 @@ test('两个会话各自的 seq 从 1 开始都进管线，互不压制', async 
   assert.equal(second.fresh, 2, '另一会话的 seq 1..2 不能被上一会话的进度挡掉')
   const replay = await pipeline.ingestSession('session-one', { utterances: utterances(1, 2) })
   assert.equal(replay.fresh, 0, '同一会话重放仍要跳过')
+})
+
+test('巩固吞吐可配：每回合最多巩固 consolidationJobsPerTurn 页（默认 2，夹在 1–4）', async (t) => {
+  for (const [jobs, expected] of [[1, 1], [2, 2], [4, 4]]) {
+    const root = tempRoot(t)
+    const pipeline = createGamPipeline({
+      config: { consolidation: 'on', consolidationMaxTokens: 20, consolidationThreshold: 0.5, consolidationJobsPerTurn: jobs },
+      dataDirOf: () => root,
+      llm: null,
+    })
+    const result = await pipeline.ingestSession('s-throughput', { utterances: utterances(1, 12) })
+    assert.equal(result.consolidated.processed, expected, 'jobs=' + jobs)
+    pipeline.close()
+  }
+  // 不传键时走默认 2：12 条原话按 20 token 封 12 页，一回合巩固 2 页。
+  const root = tempRoot(t)
+  const pipeline = createGamPipeline({
+    config: { consolidation: 'on', consolidationMaxTokens: 20, consolidationThreshold: 0.5 },
+    dataDirOf: () => root,
+    llm: null,
+  })
+  const result = await pipeline.ingestSession('s-throughput-default', { utterances: utterances(1, 12) })
+  assert.equal(result.consolidated.processed, 2, '默认每回合 2 页')
+  pipeline.close()
+})
+
+test('巩固队列按会话轮转：积压的长会话不会把新会话挤到队尾', () => {
+  const jobs = [
+    { key: 'a1', sessionId: 'A' },
+    { key: 'a2', sessionId: 'A' },
+    { key: 'a3', sessionId: 'A' },
+    { key: 'b1', sessionId: 'B' },
+    { key: 'c1', sessionId: 'C' },
+  ]
+  assert.deepEqual(orderPendingJobs(jobs).map((job) => job.key), ['a1', 'b1', 'c1', 'a2', 'a3'])
+  assert.deepEqual(jobs.map((job) => job.key), ['a1', 'a2', 'a3', 'b1', 'c1'], '排序不能改原队列')
 })

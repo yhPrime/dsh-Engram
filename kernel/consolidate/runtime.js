@@ -19,6 +19,13 @@ function isOn(value) {
   return value === true || String(value === undefined || value === null ? '' : value).trim().toLowerCase() === 'on'
 }
 
+/** 每回合最多巩固几页：默认 2，夹在 1–4，非法值回落默认。 */
+function jobsPerTurnOf(config) {
+  const number = Number(config && config.consolidationJobsPerTurn)
+  if (!Number.isFinite(number)) return 2
+  return Math.max(1, Math.min(4, Math.trunc(number)))
+}
+
 function auditLine(audit, line) {
   try {
     if (typeof audit === 'function') audit(line)
@@ -140,7 +147,7 @@ export function createGamPipeline(options = {}) {
     if (pending.length > 0) {
       const llm = await resolveLlm()
       const consolidator = openConsolidator({ root: store.root, ingest, graph: store.graph, llm })
-      consolidated = await consolidator.consolidatePending({ limit: 1 })
+      consolidated = await consolidator.consolidatePending({ limit: jobsPerTurnOf(config) })
     }
     const result = {
       sessionId,

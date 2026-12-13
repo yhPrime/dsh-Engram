@@ -14,6 +14,7 @@ import { bumpRetrievals, logUsage, rankExperiences, readStore } from './store.js
 import { readRuntimeEnv } from './settings.js'
 import { lifecycleOf } from './retrieval.js'
 import { SESSION_CATALOG_KIND } from './skills.js'
+import { buildPassiveMemory, renderPassiveMemory } from './passive-memory.js'
 
 /** 注入消息的 source.kind：会话事件扫描时据此跳过自己（与技能目录同一套约定）。 */
 export const PASSIVE_KIND = 'engram-passive-recall'
@@ -132,7 +133,11 @@ export function buildPassiveCandidates(options = {}) {
   const maxItems = clampInt(config.passiveRecallMaxItems, DEFAULT_MAX_ITEMS, 1, 5)
   const maxChars = clampInt(config.passiveRecallMaxChars, DEFAULT_MAX_CHARS, 120, 2000)
   const minScore = clampNumber(config.passiveRecallMinScore, DEFAULT_MIN_SCORE, 0, 1)
-  const empty = (skipped) => ({ items: [], skipped, topSimilarity: 0, maxChars })
+  const empty = (skipped) => ({ items: [], memory, skipped, topSimilarity: 0, maxChars })
+  // 记忆卡与经验提醒同轮计算：图缺数据/低分时它自己静默为空，不拖累经验召回。
+  const memory = rawIntent === '' || dataDir === ''
+    ? { items: [], skipped: rawIntent === '' ? 'empty' : 'error', maxChars: 0, topSimilarity: 0 }
+    : buildPassiveMemory({ dataDir, intent: rawIntent, config, now })
   if (rawIntent === '') return empty('empty')
   if (dataDir === '') return empty('error')
 
@@ -234,6 +239,7 @@ export function buildPassiveCandidates(options = {}) {
   const limited = items.slice(0, maxItems)
   return {
     items: limited,
+    memory,
     skipped: skippedReasonOf(limited, candidates, topSimilarity, minScore),
     topSimilarity,
     maxChars,
@@ -489,25 +495,34 @@ export function createPassiveRecallHook(options = {}) {
 
       const dataDir = String(dataDirOf() || '')
       const built = buildPassiveCandidates({ dataDir, intent, extraTexts: intents.slice(1), config })
-      const chars = built.items.length === 0 ? 0 : Array.from(renderPassiveMessage(built, config)).length
+      const memoryItems = Array.isArray(built.memory && built.memory.items) ? built.memory.items : []
+      const memoryText = renderPassiveMemory(built.memory, config)
+      const experienceText = built.items.length === 0 ? '' : renderPassiveMessage(built, config)
+      const text = [memoryText, experienceText].filter((part) => part !== '').join('\n\n')
+      const chars = Array.from(text).length
+      const memoryIds = memoryItems.map((item) => item.nodeId).filter((id) => id !== '')
       const baseEntry = {
         mode,
         sessionId,
         turn,
         ids: built.items.map((item) => item.id),
         scores: built.items.map((item) => item.score),
+        memoryIds,
         chars,
         latencyMs: Date.now() - startedAt,
         // B-02 取证：记下判定用的查询与变体数，下轮才能回放「为什么没注入」。
         query: clipText(intent, 120),
         variants: Number(built.variantCount) || 1,
       }
-      if (built.items.length === 0) {
-        log(dataDir, { ...baseEntry, skipped: built.skipped || 'empty', fingerprint: '' })
+      if (built.items.length === 0 && memoryItems.length === 0) {
+        log(dataDir, { ...baseEntry, skipped: built.skipped || (built.memory && built.memory.skipped) || 'empty', fingerprint: '' })
         return decision
       }
 
-      const fingerprint = fingerprintOf(intent, built.items.map((item) => item.id))
+      const fingerprint = fingerprintOf(intent, [
+        ...built.items.map((item) => item.id),
+        ...memoryIds.map((id) => 'mem:' + id),
+      ])
       if (entryState.fingerprints.has(fingerprint)) {
         log(dataDir, { ...baseEntry, skipped: 'repeat', fingerprint })
         return decision
@@ -517,7 +532,6 @@ export function createPassiveRecallHook(options = {}) {
         return decision
       }
 
-      const text = renderPassiveMessage(built, config)
       if (text === '') {
         log(dataDir, { ...baseEntry, skipped: 'empty', fingerprint })
         return decision
@@ -531,6 +545,7 @@ export function createPassiveRecallHook(options = {}) {
           form: PASSIVE_FORM,
           mode,
           ids: built.items.map((item) => item.id),
+          memoryIds,
           chars: Array.from(text).length,
           fingerprint,
         },
