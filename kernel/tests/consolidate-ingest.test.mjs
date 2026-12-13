@@ -144,3 +144,49 @@ test('多段连续摄入跨多次封页，原文按序完整保留', async () =>
   assert.equal(ingest.snapshot().entries.length, 0)
   assert.ok(ingest.pending().length === jobs.length)
 })
+
+test('摄入进度按会话隔离：各会话 seq 从 1 开始都能摄入，各自重放不重复', async () => {
+  const root = tempRoot('session-isolation')
+  const sessionA = openIngest({ root, sessionId: 'session-a', maxTokens: 10000, threshold: 2 })
+  const aFirst = await ingestUtterances(sessionA, [
+    { seq: 1, turn: 1, role: 'user', text: 'A 会话第一条：函数。' },
+    { seq: 2, turn: 1, role: 'assistant', text: 'A 会话第二条：方程。' },
+  ])
+  assert.ok(aFirst.every((result) => !result.skipped))
+  assert.equal(sessionA.snapshot().lastSourceSeq, 2)
+  sessionA.flush('manual')
+  sessionA.close()
+
+  const sessionB = openIngest({ root, sessionId: 'session-b', maxTokens: 10000, threshold: 2 })
+  const bFirst = await ingestUtterances(sessionB, [
+    { seq: 1, turn: 1, role: 'user', text: 'B 会话第一条：导数。' },
+    { seq: 2, turn: 1, role: 'assistant', text: 'B 会话第二条：积分。' },
+  ])
+  assert.ok(bFirst.every((result) => !result.skipped), '另一会话的 seq 1 不能被当成 replay')
+  assert.deepEqual(sessionB.snapshot().entries.map((entry) => entry.text), ['B 会话第一条：导数。', 'B 会话第二条：积分。'])
+  sessionB.close()
+
+  const sessionA2 = openIngest({ root, sessionId: 'session-a', maxTokens: 10000, threshold: 2 })
+  const replay = await ingestUtterances(sessionA2, [
+    { seq: 1, turn: 1, role: 'user', text: 'A 会话第一条：函数。' },
+    { seq: 2, turn: 1, role: 'assistant', text: 'A 会话第二条：方程。' },
+  ])
+  assert.ok(replay.every((result) => result.skipped === true), '同一会话重放仍要跳过')
+  sessionA2.close()
+})
+
+test('旧版全局 lastSourceSeq 不再把新会话判成 replay', async () => {
+  const root = tempRoot('legacy-global')
+  fs.mkdirSync(path.join(root, 'ingest'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'ingest', 'state.json'), JSON.stringify({
+    v: 1, phase: 'episodic', lastConsolidatedKey: null, lastSourceSeq: 30449,
+  }))
+  const ingest = openIngest({ root, sessionId: 'fresh-session', maxTokens: 10000, threshold: 2 })
+  const result = await ingestUtterances(ingest, [
+    { seq: 8, turn: 1, role: 'user', text: '新会话第一条：从头开始。' },
+  ])
+  assert.equal(result[0].skipped, undefined)
+  assert.equal(ingest.snapshot().entries.length, 1)
+  assert.equal(ingest.snapshot().lastSourceSeq, 8)
+  assert.equal(ingest.snapshot().lastSourceSeqBySession['fresh-session'], 8)
+})

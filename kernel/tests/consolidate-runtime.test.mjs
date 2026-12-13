@@ -153,3 +153,19 @@ test('宿主 llm 服务在首个 job 后被释放时仍复用缓存', async (t) 
   assert.equal(second.consolidated.results[0].source, 'llm')
   assert.equal(streams, 2)
 })
+
+test('两个会话各自的 seq 从 1 开始都进管线，互不压制', async (t) => {
+  const root = tempRoot(t)
+  const pipeline = createGamPipeline({
+    config: { consolidation: 'on', consolidationMaxTokens: 1000, consolidationThreshold: 0.5 },
+    dataDirOf: () => root,
+    llm: null,
+  })
+  t.after(() => pipeline.close())
+  const first = await pipeline.ingestSession('session-one', { utterances: utterances(1, 2) })
+  assert.equal(first.fresh, 2)
+  const second = await pipeline.ingestSession('session-two', { utterances: utterances(1, 2) })
+  assert.equal(second.fresh, 2, '另一会话的 seq 1..2 不能被上一会话的进度挡掉')
+  const replay = await pipeline.ingestSession('session-one', { utterances: utterances(1, 2) })
+  assert.equal(replay.fresh, 0, '同一会话重放仍要跳过')
+})
