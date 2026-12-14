@@ -3,7 +3,7 @@
   "version": "0.59.1",
   "files": {
     "LICENSE": "9c9f9a88566cc6f292ecae6ca60bd195ea57ebdc378b69ea1cfef4df224998ca",
-    "README.md": "3aa944812506e5b77577d2baf19a0ea4278e35704571b7aef1934ec9cfc1c2ac",
+    "README.md": "288f356ca83a28e85ff45b299244360267b76b4618cb139781eaa3dc6453c355",
     "THIRD-PARTY-NOTICES.md": "1c5d4219fa6219713845e4a2123ae7d636fa26036dd259c07c2cf7e9bde10517",
     "channel/direct.mjs": "1a099b61e6e18dd100f63b861fb91f7c854d84accf321dcf944d1422e3f19a07",
     "channel/host.mjs": "4d73f995b29b06c1cec52705c9d590b2c028841938fbbfccbfba3ddbd0e69ff4",
