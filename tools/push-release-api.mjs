@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 用 GitHub Git Data API 推送发布仓提交与 tag——`git push` 连不上 github.com:443 时的兜底。
-// 用法：GH_TOKEN=... node tools/push-release-api.mjs --version 0.59.0 [--repo yhPrime/dsh-Engram] [--dir ../dsh-Engram]
+// 用法（在开发仓根运行）：GH_TOKEN=... node tools/push-release-api.mjs --version 0.59.0 [--repo yhPrime/dsh-Engram] [--dir .release]
 // 前提：远端 main 是本地 HEAD 的祖先（发布仓每次 build-release 后提交都在远端之上）。
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
@@ -13,7 +13,7 @@ const version = arg('version', '')
 if (!version) { console.error('缺少 --version X.Y.Z'); process.exit(1) }
 const REPO = arg('repo', 'yhPrime/dsh-Engram')
 const TAG = 'v' + version
-const LOCAL = path.resolve(arg('dir', path.join('..', 'dsh-Engram')))
+const LOCAL = path.resolve(arg('dir', '.release'))
 const TOKEN = process.env.GH_TOKEN
 if (!TOKEN) { console.error('缺少环境变量 GH_TOKEN'); process.exit(1) }
 const H = { Authorization: 'Bearer ' + TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'dsh-engram-release' }

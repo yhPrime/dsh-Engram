@@ -7,7 +7,7 @@
 //
 // 用法：
 //   GH_TOKEN=<token> node tools/publish-release.mjs [--version 0.48.1] [--repo yhPrime/dsh-Engram]
-//        [--tgz ../dsh-Engram/dsh-engram-0.48.1.tgz] [--notes <文件>] [--dry-run]
+//        [--tgz .release/dsh-engram-0.48.1.tgz] [--notes <文件>] [--dry-run]
 //
 // token 取法（Windows）：Windows 凭据管理器里 target=git:https://github.com 的密码（gho_ 开头）。
 // 脚本不打印 token，也不读凭据管理器（避免平台耦合），只认环境变量 GH_TOKEN。
@@ -17,7 +17,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const releaseDir = path.resolve(here, '../../dsh-Engram')
+const releaseDir = path.resolve(here, '..', '.release')
 
 const args = process.argv.slice(2)
 const opt = { version: '', repo: 'yhPrime/dsh-Engram', tgz: '', notes: '', dryRun: false }

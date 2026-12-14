@@ -1,11 +1,11 @@
 # 发布记录 / Release policy
 
-> **本文件是历史快照，停在 0.24.3。** 当前发布记录的唯一位置是发布仓 `../dsh-Engram/RELEASES.md`。本文件只作历史对照保留，不再更新，也不删除旧内容。
+> **本文件是历史快照，停在 0.24.3。** 当前发布记录的唯一位置是 `main` 发布线工作树 `.release/RELEASES.md`（与开发线 `dev` 在同一个 `dsh-engram` 仓库里）。本文件只作历史对照保留，不再更新，也不删除旧内容。
 
 这是 **标准 DSH 插件发布仓**：仓库根目录就是可安装的插件包。
 
 - 安装：`npm pack` 后 `dsh plugin --profile <profile> add ./dsh-engram-<版本>.tgz`
-- 开发在本地开发仓（`dsh-Engram-dev`）进行，发布时用 `tools/build-release.mjs` 生成到这里；
+- 开发在同一仓库的 `dev` 分支进行；发布线 `main` 检出到 `.release/`，用 `tools/build-release.mjs` 生成到 `.release/`，提交/tag 后推到 `origin/main`；
 - `main` 只放稳定发布，实验改动不进来；
 - 每次发布打 `vX.Y.Z` tag。
 

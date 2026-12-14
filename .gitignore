@@ -8,3 +8,4 @@ _tmp/
 usage.jsonl
 .pnpm-store/
 备份/
+/.release/

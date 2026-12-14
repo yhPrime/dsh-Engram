@@ -4,7 +4,7 @@
  * 开发仓是「一个包 + 两个内部分层目录」（kernel/ 引擎、ui/ 控制台），
  * 发布仓保持同样的目录结构，只替换版本号与元数据：
  *
- *   dsh-Engram/
+ *   dsh-engram/.release/   （同仓 main 发布线的嵌套工作树）
  *     package.json        ← 唯一插件清单（dsh.bundle + dsh.client）
  *     plugin.js           ← 唯一入口：工具面 + 控制台 API
  *     cordis.patch.yml
@@ -19,6 +19,7 @@
  * - 默认 dry-run，只有 --apply 才写目标仓；未知参数直接非零退出。
  * - 任何删除/写入之前先跑 assertReleaseRoot：目标必须存在且是真实目录，
  *   拒绝文件系统根、用户主目录、开发仓、开发仓父目录、开发仓内部路径；
+ *   唯一例外是默认目标 <开发仓>/.release，它必须是该仓自己的 git 工作树根；
  *   自定义目标必须 package.json#name === 'dsh-engram'；有 .git 时必须是该仓工作树根。
  * - 不再清空目标目录：按 .release-manifest.json 管理构建产物，只覆盖本次清单内文件，
  *   只删除上一份清单登记、本次不再生成的旧产物；.git、RELEASES.md、*.tgz、未知用户文件默认保留。
@@ -41,7 +42,7 @@ import { checkClosure, formatReport } from './check-closure.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const DEFAULT_DEV_ROOT = path.dirname(here)
-const DEFAULT_RELEASE_DIR_NAME = 'dsh-Engram'
+const DEFAULT_RELEASE_DIR_NAME = '.release'
 export const MANIFEST_NAME = '.release-manifest.json'
 const MANIFEST_GENERATOR = 'dsh-engram/tools/build-release.mjs'
 const GITIGNORE_CONTENT = 'node_modules/\ndist/\n_tmp/\n*.tgz\n*.log\n.exp/\n'
@@ -154,12 +155,12 @@ export function parseArgs(argv) {
 
 export function resolveReleaseTarget(devRoot, targetArg) {
   if (targetArg) return path.resolve(String(targetArg))
-  return path.resolve(devRoot, '..', DEFAULT_RELEASE_DIR_NAME)
+  return path.resolve(devRoot, DEFAULT_RELEASE_DIR_NAME)
 }
 
 export function assertDefaultTargetShape(devRoot, releaseRoot) {
-  const expected = path.resolve(devRoot, '..', DEFAULT_RELEASE_DIR_NAME)
-  if (!samePath(releaseRoot, expected)) throw new BuildError('默认发布仓必须是开发仓同级的 ' + DEFAULT_RELEASE_DIR_NAME + '（实际：' + releaseRoot + '）', 'default-target')
+  const expected = path.resolve(devRoot, DEFAULT_RELEASE_DIR_NAME)
+  if (!samePath(releaseRoot, expected)) throw new BuildError('默认发布仓必须是开发仓内的 ' + DEFAULT_RELEASE_DIR_NAME + ' 工作树（实际：' + releaseRoot + '）', 'default-target')
 }
 
 function findSymlinkInPath(root, abs) {
@@ -205,13 +206,13 @@ export function assertReleaseRoot(releaseRoot, devRoot) {
   if (samePath(realTarget, realDev)) throw new BuildError('拒绝把开发仓本身作为发布仓：' + realTarget, 'dev-root')
   const devParent = path.dirname(realDev)
   if (samePath(realTarget, devParent)) throw new BuildError('拒绝把开发仓的直接父目录作为发布仓：' + realTarget, 'dev-parent')
-  if (isInside(realTarget, realDev)) throw new BuildError('拒绝把发布仓放在开发仓内部：' + realTarget, 'inside-dev-root')
   if (isInside(realDev, realTarget)) throw new BuildError('拒绝把开发仓的上级目录作为发布仓：' + realTarget, 'ancestor-of-dev-root')
 
-  const defaultTarget = path.resolve(dev, '..', DEFAULT_RELEASE_DIR_NAME)
-  if (samePath(target, defaultTarget)) {
-    const sibling = path.join(path.dirname(target), DEFAULT_RELEASE_DIR_NAME)
-    if (!samePath(target, sibling)) throw new BuildError('默认发布仓必须是开发仓同级的 ' + DEFAULT_RELEASE_DIR_NAME, 'default-target')
+  const defaultTarget = path.resolve(dev, DEFAULT_RELEASE_DIR_NAME)
+  // 单仓双线：只放行 <开发仓>/.release 这一个嵌套位置，其它开发仓内部路径照旧拒绝。
+  const isDefaultWorktree = samePath(target, defaultTarget) && samePath(realTarget, path.join(realDev, DEFAULT_RELEASE_DIR_NAME))
+  if (isInside(realTarget, realDev) && !isDefaultWorktree) throw new BuildError('拒绝把发布仓放在开发仓内部：' + realTarget, 'inside-dev-root')
+  if (isDefaultWorktree) {
     const pkgPath = path.join(target, 'package.json')
     if (fs.existsSync(pkgPath)) {
       let pkg = null
@@ -806,6 +807,7 @@ function printUsage() {
   console.log('  --apply     执行写入（只覆盖构建清单内的文件，只删除上一份清单登记且本次不再生成的旧产物）')
   console.log('  --dry-run   显式预演（与默认相同）')
   console.log('  -h, --help  显示本帮助')
+  console.log('  省略发布仓路径时默认使用开发仓内的 .release 工作树（同仓 main 发布线，需先 git worktree add .release main）。')
   console.log('  未知参数直接非零退出。发布仓按 .release-manifest.json 管理，未知用户文件、.git、RELEASES.md、*.tgz 默认保留。')
 }
 

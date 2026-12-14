@@ -1,7 +1,7 @@
 /**
  * 发布构建安全测试（0.44.1 P0-B / 计划书 §5.5）。
  *
- * 全部在 os.tmpdir() 里造假发布仓；绝不读写真实发布仓 ../dsh-Engram。
+ * 全部在 os.tmpdir() 里造假发布仓；绝不读写真实发布仓 .release。
  * 每个拒绝用例都带 sentinel，断言守卫失败时目标目录字节级不变。
  * Run: node tools/tests/build-release-safety.test.mjs
  */
@@ -154,12 +154,13 @@ try {
     reject(() => parseArgs(['--apply', '--dry-run']), /不能同时/)
   })
 
-  check('默认目标固定为开发仓同级的 dsh-Engram', () => {
+  check('默认目标固定为开发仓内的 .release 工作树', () => {
     const fakeDev = path.join(workRoot, 'fake-parent', 'dev-repo')
-    assert.equal(resolveReleaseTarget(fakeDev, undefined), path.join(fakeDev, '..', 'dsh-Engram'))
+    assert.equal(resolveReleaseTarget(fakeDev, undefined), path.join(fakeDev, '.release'))
     assert.equal(resolveReleaseTarget(fakeDev, path.join(workRoot, 'custom')), path.join(workRoot, 'custom'))
-    assert.doesNotThrow(() => assertDefaultTargetShape(fakeDev, path.join(fakeDev, '..', 'dsh-Engram')))
-    reject(() => assertDefaultTargetShape(fakeDev, path.join(workRoot, 'elsewhere')), /同级的 dsh-Engram/)
+    assert.doesNotThrow(() => assertDefaultTargetShape(fakeDev, path.join(fakeDev, '.release')))
+    reject(() => assertDefaultTargetShape(fakeDev, path.join(fakeDev, '..', 'dsh-Engram')), /开发仓内的 \.release/)
+    reject(() => assertDefaultTargetShape(fakeDev, path.join(workRoot, 'elsewhere')), /开发仓内的 \.release/)
   })
 
   check('身份守卫：错误 name / 缺 package.json / 不存在 / 文件 / 根 / home / devRoot / 父目录 全拒绝且零改动', () => {
@@ -218,6 +219,36 @@ try {
     const broken = makeRelease('dsh-engram')
     fs.writeFileSync(path.join(broken, '.git'), 'gitdir: nowhere')
     reject(() => assertReleaseRoot(broken, devRoot), /工作树根/)
+  })
+
+  check('单仓双线：仅放行 devRoot/.release 这一个嵌套工作树，其它内部路径仍拒绝', () => {
+    if (gitProbe.status !== 0) {
+      skip('单仓双线：仅放行 devRoot/.release 这一个嵌套工作树', '当前环境没有可用的 git')
+      return
+    }
+    const tempDev = path.join(workRoot, 'single-repo-dev')
+    fs.mkdirSync(tempDev, { recursive: true })
+    const identity = ['-c', 'user.email=test@example.com', '-c', 'user.name=test']
+    const init = runCaptured('git', ['-C', tempDev, 'init', '-q'])
+    if (init.status !== 0) {
+      skip('单仓双线：仅放行 devRoot/.release 这一个嵌套工作树', 'git init 失败：' + (init.stderr || '').trim())
+      return
+    }
+    const commit = runCaptured('git', ['-C', tempDev, ...identity, 'commit', '--allow-empty', '-q', '-m', 'init'])
+    assert.equal(commit.status, 0, '临时开发仓提交失败：' + (commit.stderr || '').trim())
+    const add = runCaptured('git', ['-C', tempDev, 'worktree', 'add', '.release', '-b', 'release-line'])
+    assert.equal(add.status, 0, '临时嵌套 worktree 创建失败：' + (add.stderr || '').trim())
+    const nestedRelease = path.join(tempDev, '.release')
+    writeJson(path.join(nestedRelease, 'package.json'), { name: 'dsh-engram', version: '0.0.0' })
+    assert.doesNotThrow(() => assertReleaseRoot(nestedRelease, tempDev))
+    const otherInside = path.join(tempDev, '_tmp', 'not-release')
+    fs.mkdirSync(otherInside, { recursive: true })
+    writeJson(path.join(otherInside, 'package.json'), { name: 'dsh-engram', version: '0.0.0' })
+    reject(() => assertReleaseRoot(otherInside, tempDev), /开发仓内部/)
+    const plain = path.join(tempDev, 'plain-root')
+    fs.mkdirSync(plain, { recursive: true })
+    writeJson(path.join(plain, 'package.json'), { name: 'dsh-engram', version: '0.0.0' })
+    reject(() => assertReleaseRoot(plain, tempDev), /开发仓内部/)
   })
 
   check('身份守卫：链接/junction 根被拒绝', () => {

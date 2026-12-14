@@ -322,7 +322,7 @@ dsh plugin --profile <profile> add ./dsh-engram-0.59.1.tgz
 <a id="changelog"></a>
 ## 版本记录
 
-README 只讲当前能力，不再逐版罗列。当前版本以包根 `package.json` 为准；每个版本具体改了什么，唯一发布记录在发布仓的 `RELEASES.md`（开发仓同级路径 `../dsh-Engram/RELEASES.md`）。开发仓内的 `RELEASES.md` 只是历史快照，不再追加版本记录。
+README 只讲当前能力，不再逐版罗列。当前版本以包根 `package.json` 为准；每个版本具体改了什么，唯一发布记录在同仓 `main` 发布线工作树的 `.release/RELEASES.md`。开发线 `dev` 上的 `RELEASES.md` 只是历史快照，不再追加版本记录。
 
 ---
 

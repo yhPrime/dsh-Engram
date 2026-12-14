@@ -95,10 +95,10 @@ check('ui/API.md 不再把 live 写成只读真实库文件', () => {
 
 // ---- 5. 发布记录与计划书状态口径 ----
 
-check('开发仓 RELEASES.md 顶部标注历史快照并指向发布仓', () => {
+check('开发仓 RELEASES.md 顶部标注历史快照并指向 .release 发布线', () => {
   const head = releases.split(/\r?\n/u).slice(0, 12).join('\n')
   assert.ok(head.includes('历史快照'), 'RELEASES.md 顶部缺「历史快照」标注')
-  assert.ok(head.includes('../dsh-Engram/RELEASES.md'), 'RELEASES.md 顶部没有指向发布仓 RELEASES.md')
+  assert.ok(head.includes('.release/RELEASES.md'), 'RELEASES.md 顶部没有指向 .release/RELEASES.md')
 })
 
 check('0.42–0.44 计划书状态为「代码完成、真机未验」且无「待定版本号」', () => {
