@@ -54,7 +54,9 @@ check('源码与活文档不残留旧工具名 exp_*（tools/ 的旧名守卫断
 })
 
 check('被动召回提示块头部用产品名「忆痕」', () => {
-  const text = fs.readFileSync(path.join(ROOT, 'kernel', 'passive-recall.js'), 'utf8')
+  const text = ['passive-recall.js', 'passive-render.js']
+    .map((name) => fs.readFileSync(path.join(ROOT, 'kernel', name), 'utf8'))
+    .join('\n')
   assert.ok(text.includes('【忆痕·经验提醒】'), '缺少【忆痕·经验提醒】')
   assert.ok(!text.includes('【一痕·经验提醒】'), '仍残留【一痕·经验提醒】')
 })

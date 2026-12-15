@@ -8,6 +8,8 @@
  * - 只给摘要（主题 cSum 或原子 statement），原文仍留在 L0，需要时由 engram_recall 取。
  */
 import { graphRecallSync, hasGraphData } from './retrieval-graph/graph-recall.js'
+import { qualityReasonOf } from './passive-quality.js'
+import { selectMemoryPassive } from './passive-render.js'
 
 const DEFAULT_MAX_CHARS = 400
 const DEFAULT_LIMIT = 2
@@ -29,14 +31,6 @@ function round4(value) {
   return Math.round((Number(value) || 0) * 10000) / 10000
 }
 
-function clipText(text, limit) {
-  const chars = Array.from(String(text === undefined || text === null ? '' : text).replace(/[\r\n\u2028\u2029\u0085]/gu, ' '))
-  const max = Math.max(0, Math.trunc(Number(limit) || 0))
-  if (chars.length <= max) return chars.join('')
-  if (max <= 1) return chars.slice(0, max).join('')
-  return chars.slice(0, max - 1).join('') + '…'
-}
-
 /** 记忆注入开关：默认 on；只认显式 off/false/0。 */
 export function isPassiveMemoryOff(value) {
   if (value === false) return true
@@ -46,7 +40,7 @@ export function isPassiveMemoryOff(value) {
 
 /**
  * 取图里的记忆摘要（主题与原子都算），按分数过阀后最多 limit 条。纯读，不写盘。
- * @returns {{items: Array, skipped: string|null, maxChars: number, topSimilarity: number}}
+ * @returns {{items: Array, skipped: string|null, maxChars: number, topSimilarity: number, rejected: Array, rejectedTotal: number}}
  */
 export function buildPassiveMemory(options = {}) {
   const dataDir = String(options.dataDir || '')
@@ -55,7 +49,11 @@ export function buildPassiveMemory(options = {}) {
   const maxChars = clampInt(config.passiveRecallMemoryMaxChars, options.maxChars !== undefined ? options.maxChars : DEFAULT_MAX_CHARS, 120, 1200)
   const limit = clampInt(options.limit !== undefined ? options.limit : config.passiveRecallMemoryLimit, DEFAULT_LIMIT, 1, 4)
   const minScore = clampNumber(config.passiveRecallMemoryMinScore, DEFAULT_MIN_SCORE, 0, 1)
-  const empty = (skipped) => ({ items: [], skipped, maxChars, topSimilarity: 0 })
+  const rawExcluded = options.excludeNodeIds !== undefined ? options.excludeNodeIds : options.excludeMemoryNodeIds
+  const excludedNodeIds = rawExcluded instanceof Set
+    ? rawExcluded
+    : new Set(Array.isArray(rawExcluded) ? rawExcluded.map(String) : [])
+  const empty = (skipped) => ({ items: [], skipped, maxChars, topSimilarity: 0, rejected: [], rejectedTotal: 0 })
   if (isPassiveMemoryOff(config.passiveRecallMemory)) return empty('off')
   if (intent === '') return empty('empty')
   if (dataDir === '') return empty('error')
@@ -68,26 +66,51 @@ export function buildPassiveMemory(options = {}) {
       intent,
       now: options.now,
       limit: 1,
-      memoryLimit: limit + 2,
+      memoryLimit: limit + 8,
+      summaryMaxChars: null,
     })
   } catch {
     return empty('error')
   }
   const rows = Array.isArray(payload && payload.memories) ? payload.memories : []
-  const topSimilarity = rows.length > 0 ? round4(rows[0].score) : 0
+  let topSimilarity = 0
+  for (const row of rows) {
+    topSimilarity = Math.max(topSimilarity, round4(row && row.score))
+  }
   const items = []
+  const rejected = []
   const seen = new Set()
   for (const row of rows) {
     if (items.length >= limit) break
+    const nodeId = String(row && row.nodeId ? row.nodeId : '')
+    if (nodeId !== '' && excludedNodeIds.has(nodeId)) {
+      rejected.push({ kind: 'memory', id: nodeId, reason: 'seen' })
+      continue
+    }
     const score = Number(row && row.score) || 0
-    if (score < minScore) continue
-    const summary = String(row.summary === undefined || row.summary === null ? '' : row.summary).replace(/\s+/gu, ' ').trim()
-    if (summary === '') continue
+    if (score < minScore) {
+      rejected.push({ kind: 'memory', id: nodeId, reason: 'low-score' })
+      continue
+    }
+    const summary = String(row && row.summary !== undefined && row.summary !== null ? row.summary : '')
+      .replace(/\r\n?/gu, '\n')
+      .replace(/[^\S\n]+/gu, ' ')
+      .replace(/\n+/gu, '\n')
+      .trim()
+    if (nodeId === '') {
+      rejected.push({ kind: 'memory', id: nodeId, reason: 'invalid' })
+      continue
+    }
+    const quality = qualityReasonOf(summary)
+    if (quality !== null) {
+      rejected.push({ kind: 'memory', id: nodeId, reason: quality })
+      continue
+    }
     const dedupeKey = summary.slice(0, 40)
     if (seen.has(dedupeKey)) continue
     seen.add(dedupeKey)
     items.push({
-      nodeId: String(row.nodeId || ''),
+      nodeId,
       summary,
       score: round4(score),
       kind: typeof row.kind === 'string' ? row.kind : '',
@@ -98,27 +121,21 @@ export function buildPassiveMemory(options = {}) {
   }
   return {
     items,
-    skipped: items.length > 0 ? null : (rows.length > 0 ? 'low-score' : 'empty'),
+    skipped: items.length > 0 ? null : (rows.length > 0 && topSimilarity < minScore ? 'low-score' : 'empty'),
     maxChars,
     topSimilarity,
+    rejected,
+    rejectedTotal: rejected.length,
   }
 }
 
-/** 渲染记忆卡：一句头 + 每条一行摘要，按 maxChars 硬截。 */
+export function selectPassiveMemory(result, config = {}) {
+  return selectMemoryPassive(result, config)
+}
+
+/** 渲染记忆卡：整条取舍；超预算只保留完整句前缀并标摘要+来源 nodeId。 */
 export function renderPassiveMemory(result, config = {}) {
-  const items = Array.isArray(result && result.items) ? result.items : []
-  if (items.length === 0) return ''
-  const maxChars = clampInt(
-    result && result.maxChars !== undefined ? result.maxChars : config.passiveRecallMemoryMaxChars,
-    DEFAULT_MAX_CHARS,
-    120,
-    1200,
-  )
-  const lines = ['【忆痕·记忆提醒】与当前请求相关的历史记忆（自动检索，仅供参考）：']
-  items.forEach((item, index) => {
-    lines.push((index + 1) + '. ' + clipText(item.summary, 150))
-  })
-  return clipText(lines.join('\n'), maxChars)
+  return selectPassiveMemory(result, config).text
 }
 
 export default buildPassiveMemory

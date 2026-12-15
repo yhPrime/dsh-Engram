@@ -16,6 +16,7 @@ import path from 'node:path'
 import { openEventLog } from '../event/event-log.js'
 import { openPageStore } from '../event/page-store.js'
 import { openGraphStore } from '../graph/graph-store.js'
+import { qualityReasonOf } from '../passive-quality.js'
 
 export const PRIME_IMPORT_VERSION = 1
 const STATEMENT_LIMIT = 4000
@@ -372,6 +373,11 @@ function statementOf(item) {
   return clip(item.name !== '' ? item.name : item.id, STATEMENT_LIMIT)
 }
 
+function qualityRejectOf(item) {
+  const title = clip(item.name, TITLE_LIMIT)
+  return qualityReasonOf(statementOf(item)) || (title === '' ? null : qualityReasonOf(title))
+}
+
 function themeLabelOf(themeKey) {
   const type = themeKey.startsWith('prime-type:') ? themeKey.slice('prime-type:'.length) : themeKey
   return TYPE_LABELS[type] || type
@@ -391,6 +397,11 @@ export function importPrimeMemories(options = {}) {
   const items = scan.memories
   const gamRoot = resolveGamRoot(dataDir, options.gamRoot)
   if (options.apply !== true) {
+    const rejected = []
+    for (const item of items) {
+      const reason = qualityRejectOf(item)
+      if (reason !== null) rejected.push({ kind: 'prime-memory', id: item.id, reason })
+    }
     return {
       applied: false,
       dataDir,
@@ -399,6 +410,8 @@ export function importPrimeMemories(options = {}) {
       memories: items.length,
       counts: scan.counts,
       gamExists: fs.existsSync(gamRoot),
+      rejected,
+      rejectedCount: rejected.length,
       warnings: scan.warnings,
     }
   }
@@ -416,6 +429,8 @@ export function importPrimeMemories(options = {}) {
     atomicNodesCreated: 0,
     themeNodesCreated: 0,
     edgesCreated: 0,
+    rejected: [],
+    rejectedCount: 0,
     warnings: scan.warnings.slice(),
   }
   const byTheme = new Map()
@@ -423,6 +438,12 @@ export function importPrimeMemories(options = {}) {
     const existingEvents = primeEventIndex(stores.events)
     const existingNodes = primeNodeIndex(stores.graph)
     for (const item of items) {
+      const qualityReason = qualityRejectOf(item)
+      if (qualityReason !== null) {
+        summary.rejected.push({ kind: 'prime-memory', id: item.id, reason: qualityReason })
+        summary.rejectedCount += 1
+        continue
+      }
       const key = item.id + '@' + item.contentHash
       const text = item.raw
       const page = stores.pages.put({
@@ -544,17 +565,25 @@ export function verifyPrimeImport(options = {}) {
   const items = scan.memories
   const gamRoot = resolveGamRoot(dataDir, options.gamRoot)
   const missing = { event: [], page: [], node: [], pointer: [] }
-  if (items.length === 0) {
-    return { ok: true, coverage: 1, memories: 0, events: 0, pages: 0, nodes: 0, missing }
+  const rejected = []
+  const eligible = []
+  for (const item of items) {
+    const reason = qualityRejectOf(item)
+    if (reason !== null) rejected.push({ kind: 'prime-memory', id: item.id, reason })
+    else eligible.push(item)
+  }
+  const qualityFields = { rejected, rejectedCount: rejected.length }
+  if (eligible.length === 0) {
+    return { ok: true, coverage: 1, memories: 0, events: 0, pages: 0, nodes: 0, missing, ...qualityFields }
   }
   if (!fs.existsSync(gamRoot)) {
-    for (const item of items) {
+    for (const item of eligible) {
       missing.event.push(item.id)
       missing.page.push(item.id)
       missing.node.push(item.id)
       missing.pointer.push(item.id)
     }
-    return { ok: false, coverage: 0, memories: items.length, events: 0, pages: 0, nodes: 0, missing }
+    return { ok: false, coverage: 0, memories: eligible.length, events: 0, pages: 0, nodes: 0, missing, ...qualityFields }
   }
   const stores = openStores({ dataDir, gamRoot, now: options.now, lock: false })
   let eventsCount = 0
@@ -563,7 +592,7 @@ export function verifyPrimeImport(options = {}) {
   try {
     const events = primeEventIndex(stores.events)
     const nodes = primeNodeIndex(stores.graph)
-    for (const item of items) {
+    for (const item of eligible) {
       const key = item.id + '@' + item.contentHash
       const event = events.get(key) || null
       const node = nodes.get(key) || null
@@ -588,14 +617,15 @@ export function verifyPrimeImport(options = {}) {
   for (const ids of Object.values(missing)) {
     for (const id of ids) incomplete.add(id)
   }
-  const complete = items.length - incomplete.size
+  const complete = eligible.length - incomplete.size
   return {
     ok: missing.event.length === 0 && missing.page.length === 0 && missing.node.length === 0 && missing.pointer.length === 0,
-    coverage: Math.max(0, complete) / items.length,
-    memories: items.length,
+    coverage: Math.max(0, complete) / eligible.length,
+    memories: eligible.length,
     events: eventsCount,
     pages: pagesCount,
     nodes: nodesCount,
     missing,
+    ...qualityFields,
   }
 }

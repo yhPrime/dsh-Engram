@@ -14,7 +14,9 @@ import { bumpRetrievals, logUsage, rankExperiences, readStore } from './store.js
 import { readRuntimeEnv } from './settings.js'
 import { lifecycleOf } from './retrieval.js'
 import { SESSION_CATALOG_KIND } from './skills.js'
-import { buildPassiveMemory, renderPassiveMemory } from './passive-memory.js'
+import { buildPassiveMemory, selectPassiveMemory } from './passive-memory.js'
+import { selectExperiencePassive } from './passive-render.js'
+import { qualityReasonOf } from './passive-quality.js'
 
 /** 注入消息的 source.kind：会话事件扫描时据此跳过自己（与技能目录同一套约定）。 */
 export const PASSIVE_KIND = 'engram-passive-recall'
@@ -24,6 +26,7 @@ const USER_KIND = 'user'
 
 const VALID_MODES = new Set(['off', 'shadow', 'on'])
 const MAX_FINGERPRINTS_PER_SESSION = 80
+const MAX_SEEN_IDS_PER_SESSION = 100
 const DEFAULT_MAX_ITEMS = 2
 const DEFAULT_MAX_CHARS = 600
 const DEFAULT_MIN_SCORE = 0.2
@@ -133,11 +136,26 @@ export function buildPassiveCandidates(options = {}) {
   const maxItems = clampInt(config.passiveRecallMaxItems, DEFAULT_MAX_ITEMS, 1, 5)
   const maxChars = clampInt(config.passiveRecallMaxChars, DEFAULT_MAX_CHARS, 120, 2000)
   const minScore = clampNumber(config.passiveRecallMinScore, DEFAULT_MIN_SCORE, 0, 1)
-  const empty = (skipped) => ({ items: [], memory, skipped, topSimilarity: 0, maxChars })
+  const excludedExperienceIds = options.excludeExperienceIds instanceof Set
+    ? options.excludeExperienceIds
+    : new Set(Array.isArray(options.excludeExperienceIds) ? options.excludeExperienceIds.map(String) : [])
+  const rawExcludedMemory = options.excludeMemoryNodeIds !== undefined ? options.excludeMemoryNodeIds : options.excludeNodeIds
+  const excludedMemoryNodeIds = rawExcludedMemory instanceof Set
+    ? rawExcludedMemory
+    : new Set(Array.isArray(rawExcludedMemory) ? rawExcludedMemory.map(String) : [])
+  const empty = (skipped) => ({
+    items: [],
+    memory,
+    skipped,
+    topSimilarity: 0,
+    maxChars,
+    rejected: Array.isArray(memory && memory.rejected) ? memory.rejected : [],
+    rejectedTotal: Array.isArray(memory && memory.rejected) ? memory.rejected.length : 0,
+  })
   // 记忆卡与经验提醒同轮计算：图缺数据/低分时它自己静默为空，不拖累经验召回。
   const memory = rawIntent === '' || dataDir === ''
-    ? { items: [], skipped: rawIntent === '' ? 'empty' : 'error', maxChars: 0, topSimilarity: 0 }
-    : buildPassiveMemory({ dataDir, intent: rawIntent, config, now })
+    ? { items: [], skipped: rawIntent === '' ? 'empty' : 'error', maxChars: 0, topSimilarity: 0, rejected: [], rejectedTotal: 0 }
+    : buildPassiveMemory({ dataDir, intent: rawIntent, config, now, excludeNodeIds: excludedMemoryNodeIds })
   if (rawIntent === '') return empty('empty')
   if (dataDir === '') return empty('error')
 
@@ -170,11 +188,10 @@ export function buildPassiveCandidates(options = {}) {
   for (const variant of variants) {
     let ranked
     try {
-      ranked = rankExperiences(store, variant, Math.max(8, maxItems * 2), rankOptions)
+      ranked = rankExperiences(store, variant, Math.max(8, maxItems + 8), rankOptions)
     } catch {
       continue
     }
-    topSimilarity = Math.max(topSimilarity, round4(ranked && ranked.topSimilarity))
     const rankedCandidates = Array.isArray(ranked && ranked.candidates) ? ranked.candidates : []
     rankedCandidates.forEach((candidate, rank) => {
       if (candidate === null || typeof candidate !== 'object') return
@@ -183,6 +200,7 @@ export function buildPassiveCandidates(options = {}) {
       if (primary === undefined || primary === null) return
       const key = String(primary.id)
       const similarity = Number(candidate.mean_similarity) || 0
+      topSimilarity = Math.max(topSimilarity, round4(similarity))
       const rrf = 1 / (RRF_K + rank + 1)
       const seen = merged.get(key)
       if (seen === undefined) {
@@ -206,28 +224,56 @@ export function buildPassiveCandidates(options = {}) {
 
   const nowMs = now.getTime()
   const items = []
+  const rejected = []
   for (const candidate of candidates) {
     if (candidate === null || typeof candidate !== 'object') continue
-    if (isDeadLifecycle(candidate.lifecycle)) continue
-    if (candidate.applicability === 'mismatch') continue
-    if (Number(candidate.mean_similarity) < minScore) continue
     const evidence = Array.isArray(candidate.evidence) ? candidate.evidence : []
     const primary = evidence[0] || null
-    if (primary === null) continue
-    const row = rowsById.get(String(primary.id)) || null
-    if (row === null) continue
+    const primaryId = primary === null ? '' : String(primary.id)
+    if (primaryId !== '' && excludedExperienceIds.has(primaryId)) {
+      rejected.push({ kind: 'experience', id: primaryId, reason: 'seen' })
+      continue
+    }
+    if (primary === null || primaryId === '') {
+      rejected.push({ kind: 'experience', id: primaryId, reason: 'invalid' })
+      continue
+    }
+    if (isDeadLifecycle(candidate.lifecycle)) {
+      rejected.push({ kind: 'experience', id: primaryId, reason: 'invalid' })
+      continue
+    }
+    if (candidate.applicability === 'mismatch') {
+      rejected.push({ kind: 'experience', id: primaryId, reason: 'invalid' })
+      continue
+    }
+    if (Number(candidate.mean_similarity) < minScore) {
+      rejected.push({ kind: 'experience', id: primaryId, reason: 'low-score' })
+      continue
+    }
+    const row = rowsById.get(primaryId) || null
+    if (row === null) {
+      rejected.push({ kind: 'experience', id: primaryId, reason: 'invalid' })
+      continue
+    }
     const lifecycle = lifecycleOf(row, { now, current: readRuntimeEnv(config) })
-    if (isDeadLifecycle(lifecycle)) continue
-    if (isExpired(row, nowMs)) continue
+    if (isDeadLifecycle(lifecycle) || isExpired(row, nowMs)) {
+      rejected.push({ kind: 'experience', id: primaryId, reason: 'invalid' })
+      continue
+    }
     const intent = String(primary.intent === undefined ? '' : primary.intent).trim()
     const action = String(candidate.action === undefined || candidate.action === null ? primary.action : candidate.action).trim()
-    if (intent === '' || action === '') continue
+    const family = String(candidate.family || row.family || '').trim()
+    const quality = qualityReasonOf(intent) || qualityReasonOf(action) || (family === '' ? null : qualityReasonOf(family))
+    if (quality !== null) {
+      rejected.push({ kind: 'experience', id: primaryId, reason: quality })
+      continue
+    }
     items.push({
       id: String(primary.id),
       ids: evidence.map((entry) => String(entry.id)).filter((id) => id !== ''),
       action,
       intent,
-      family: String(candidate.family || row.family || '').trim(),
+      family,
       outcome: primary.outcome,
       similarity: round4(candidate.mean_similarity),
       score: round4(candidate.rank_score),
@@ -237,6 +283,7 @@ export function buildPassiveCandidates(options = {}) {
   }
 
   const limited = items.slice(0, maxItems)
+  const allRejected = [...rejected, ...(Array.isArray(memory && memory.rejected) ? memory.rejected : [])]
   return {
     items: limited,
     memory,
@@ -244,42 +291,21 @@ export function buildPassiveCandidates(options = {}) {
     topSimilarity,
     maxChars,
     variantCount: variants.length,
+    rejected: allRejected,
+    rejectedTotal: allRejected.length,
   }
-}
-
-function outcomeLabel(outcome) {
-  if (outcome === 'success' || outcome === 'accepted') return '成功'
-  if (outcome === 'failed') return '失败'
-  if (outcome === 'corrected') return '被纠正'
-  if (outcome === 'partial') return '部分成功'
-  if (outcome === 'aborted') return '中止'
-  return ''
 }
 
 /**
  * T1.1 渲染：头部一句话 + 每条形如
- * `1. 【族】场景 → 做法（成功）〔环境部分匹配〕`，按码点硬截到 maxChars。
+ * `1. 【族】场景 → 做法（成功）〔环境部分匹配〕`；整条取舍，超预算只压缩完整句并标摘要+来源 id。
  */
+export function selectPassiveItems(result, config = {}) {
+  return selectExperiencePassive(result, config)
+}
+
 export function renderPassiveMessage(result, config = {}) {
-  const items = Array.isArray(result && result.items) ? result.items : []
-  if (items.length === 0) return ''
-  const maxChars = clampInt(
-    result && result.maxChars !== undefined ? result.maxChars : config.passiveRecallMaxChars,
-    DEFAULT_MAX_CHARS,
-    120,
-    2000,
-  )
-  const lines = ['【忆痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：']
-  items.forEach((item, index) => {
-    const family = item.family === '' ? '' : '【' + clipText(item.family, 16) + '】'
-    const scene = clipText(item.intent, 44)
-    const action = clipText(item.action, 80)
-    const label = outcomeLabel(item.outcome)
-    const partial = item.applicability === 'partial' ? '〔环境部分匹配〕' : ''
-    lines.push((index + 1) + '. ' + family + scene + ' → ' + action + (label === '' ? '' : '（' + label + '）') + partial)
-  })
-  const text = lines.join('\n')
-  return clipText(text, maxChars)
+  return selectPassiveItems(result, config).text
 }
 
 function messageTextOf(event) {
@@ -425,7 +451,13 @@ function fingerprintOf(intent, ids) {
 function sessionStateOf(state, sessionId) {
   let entry = state.get(sessionId)
   if (entry === undefined) {
-    entry = { fingerprints: new Set(), lastInjectTurn: null, lastAttemptTurn: null }
+    entry = {
+      fingerprints: new Set(),
+      lastInjectTurn: null,
+      lastAttemptTurn: null,
+      seenExperienceIds: new Set(),
+      seenMemoryNodeIds: new Set(),
+    }
     state.set(sessionId, entry)
   }
   return entry
@@ -437,6 +469,36 @@ function rememberFingerprint(entry, fingerprint) {
     const oldest = entry.fingerprints.values().next().value
     entry.fingerprints.delete(oldest)
   }
+}
+
+function rememberSeenId(set, id) {
+  const value = String(id === undefined || id === null ? '' : id)
+  if (value === '') return
+  if (set.has(value)) set.delete(value)
+  set.add(value)
+  while (set.size > MAX_SEEN_IDS_PER_SESSION) {
+    set.delete(set.values().next().value)
+  }
+}
+
+function mergeRejected(lists) {
+  const seen = new Set()
+  const out = []
+  for (const list of lists) {
+    for (const row of Array.isArray(list) ? list : []) {
+      if (!row || typeof row !== 'object') continue
+      const item = {
+        kind: row.kind === 'memory' ? 'memory' : 'experience',
+        id: String(row.id === undefined || row.id === null ? '' : row.id),
+        reason: String(row.reason || 'invalid'),
+      }
+      const key = item.kind + '\u0000' + item.id + '\u0000' + item.reason
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push(item)
+    }
+  }
+  return out
 }
 
 function applyPassiveMessage(decision, message) {
@@ -521,33 +583,59 @@ export function createPassiveRecallHook(options = {}) {
       entryState.lastAttemptTurn = turn
 
       const dataDir = String(dataDirOf() || '')
-      const built = buildPassiveCandidates({ dataDir, intent, extraTexts: intents.slice(1), config })
-      const memoryItems = Array.isArray(built.memory && built.memory.items) ? built.memory.items : []
-      const memoryText = renderPassiveMemory(built.memory, config)
-      const experienceText = built.items.length === 0 ? '' : renderPassiveMessage(built, config)
-      const text = [memoryText, experienceText].filter((part) => part !== '').join('\n\n')
+      const built = buildPassiveCandidates({
+        dataDir,
+        intent,
+        extraTexts: intents.slice(1),
+        config,
+        excludeExperienceIds: entryState.seenExperienceIds,
+        excludeMemoryNodeIds: entryState.seenMemoryNodeIds,
+      })
+      const memorySelected = Array.isArray(built.memory && built.memory.items) && built.memory.items.length > 0
+        ? selectPassiveMemory(built.memory, config)
+        : { text: '', items: [], rejected: [] }
+      const experienceSelected = built.items.length === 0
+        ? { text: '', items: [], rejected: [] }
+        : selectPassiveItems(built, config)
+      const text = [memorySelected.text, experienceSelected.text].filter((part) => part !== '').join('\n\n')
       const chars = Array.from(text).length
-      const memoryIds = memoryItems.map((item) => item.nodeId).filter((id) => id !== '')
+      const ids = experienceSelected.items.map((item) => item.id).filter((id) => id !== '')
+      const memoryIds = memorySelected.items.map((item) => item.nodeId).filter((id) => id !== '')
+      const allRejected = mergeRejected([built.rejected, memorySelected.rejected, experienceSelected.rejected])
+      const REJECTED_LOG_LIMIT = 20
       const baseEntry = {
         mode,
         sessionId,
         turn,
-        ids: built.items.map((item) => item.id),
-        scores: built.items.map((item) => item.score),
+        ids,
+        scores: experienceSelected.items.map((item) => item.score),
+        similarities: experienceSelected.items.map((item) => round4(item.similarity)),
+        outcomes: experienceSelected.items.map((item) => item.outcome === undefined ? null : item.outcome),
         memoryIds,
+        memorySimilarities: memorySelected.items.map((item) => round4(item.score)),
+        topSimilarity: round4(built.topSimilarity),
+        topMemorySimilarity: round4(built.memory && built.memory.topSimilarity),
         chars,
         latencyMs: Date.now() - startedAt,
         // B-02 取证：记下判定用的查询与变体数，下轮才能回放「为什么没注入」。
         query: clipText(intent, 120),
         variants: Number(built.variantCount) || 1,
+        rejected: allRejected.slice(0, REJECTED_LOG_LIMIT),
+        rejectedTotal: allRejected.length,
       }
-      if (built.items.length === 0 && memoryItems.length === 0) {
-        log(dataDir, { ...baseEntry, skipped: built.skipped || (built.memory && built.memory.skipped) || 'empty', fingerprint: '' })
+      if (ids.length === 0 && memoryIds.length === 0) {
+        const hasSeen = allRejected.some((row) => row.reason === 'seen')
+        const skipped = hasSeen
+          ? 'repeat'
+          : (allRejected.some((row) => row.reason === 'over-budget')
+            ? 'over-budget'
+            : (built.skipped || (built.memory && built.memory.skipped) || 'empty'))
+        log(dataDir, { ...baseEntry, skipped, fingerprint: '' })
         return decision
       }
 
       const fingerprint = fingerprintOf(intent, [
-        ...built.items.map((item) => item.id),
+        ...ids,
         ...memoryIds.map((id) => 'mem:' + id),
       ])
       if (entryState.fingerprints.has(fingerprint)) {
@@ -571,7 +659,7 @@ export function createPassiveRecallHook(options = {}) {
           kind: PASSIVE_KIND,
           form: PASSIVE_FORM,
           mode,
-          ids: built.items.map((item) => item.id),
+          ids,
           memoryIds,
           chars: Array.from(text).length,
           fingerprint,
@@ -582,10 +670,12 @@ export function createPassiveRecallHook(options = {}) {
         return decision
       }
       rememberFingerprint(entryState, fingerprint)
+      for (const id of ids) rememberSeenId(entryState.seenExperienceIds, id)
+      for (const id of memoryIds) rememberSeenId(entryState.seenMemoryNodeIds, id)
       entryState.lastInjectTurn = turn
       // B-03：真正进了上下文的经验才算「被提取」；只发一条 id 给账本，其余照旧。
       try {
-        bumpRetrievals(dataDir, built.items.flatMap((item) => [item.id, ...(Array.isArray(item.ids) ? item.ids : [])]))
+        bumpRetrievals(dataDir, experienceSelected.items.flatMap((item) => [item.id, ...(Array.isArray(item.ids) ? item.ids : [])]))
       } catch {
         // 计数失败不影响注入。
       }
