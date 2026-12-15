@@ -302,6 +302,16 @@ dsh plugin --profile <profile> add ./dsh-engram-0.59.1.tgz
 - **数据保留**：设置 → 维护「数据体积与整理」先出只读清单，再一键整理——30 天前的用法日志折叠进 `usage-summary.jsonl`、90 天前的已取代/已删除行移进 `archive/`（可逐条还原）、每个技能历史只留最近 3 份。活跃经验一条不删；有 git 仓库时整理前先自动提交一次，失败就不动手。
 - **会话里随手存**：助手消息下方的「存经验」按钮，直接从会话记录里挑内容写成经验，不用手工复制。
 
+### 记录链路可靠性（P0-A，dev 线）
+
+> 这部分是 2026-12-15 记录链路抢修的开发线能力，需重新构建并安装后才会在运行中的 DSH 生效；真实库的修复/重放另需授权，见[记录链路健康与恢复](docs/运维/记录链路健康与恢复.md)。
+
+- **收尾补采不靠下一轮碰巧**：回合收尾先走单写者串行队列；宿主会话文件对 live 事件有约 200ms 批刷，因此先读一遍，再按 200/500/1000/2000ms 有界复核，读到本回合 `turn/end`（代表最终 assistant 已落盘）即停。幂等重读不会重复写入同一 sourceSeq；始终未落盘时审计 `capture unpersisted`，提供 `catchUpSession()` 立即补读入口。
+- **作业状态说真话**：巩固 job 有 `status`（pending/retry/complete/quarantined）、`attempts`、`lastError`、`nextRetryAt` 与 `deadLetter` 回执；默认瞬时失败最多尝试 3 次，退避 60s→300s→1800s，`CONSOLIDATION_JOB_INVALID/PAGE_MISSING/GRAPH_INVALID` 与 `NODE_IDEMPOTENCY_CONFLICT` 直接隔离。毒丸 job 不阻塞其它会话/后续 job。
+- **失败不留半张图**：巩固前先 `verify()` 既有图，写入前取图存储检查点；任一写入/校验/写入磁盘失败会回滚 nodes/pointers 的文件字节与内存索引，再按错误码记账。回滚自身失败显式报 `CONSOLIDATION_ROLLBACK_FAILED`。图与事件目录锁改为：本机存活 pid 持有的锁无论多旧都不回收，只有死进程或残锁才回收，避免多写者并发断链。
+- **审计计数**：`gam pipeline:` 行输出 `previousPending / attempted / completed / failed / retried / quarantined / pendingAfter` 与 `errors=<失败错误码>`；LLM 失败后规则兜底仍算 completed，但会追加 `fallbacks=<n> fallbackErrors=<底层错误码>`，不让欠费/超时被静默吞掉。错误只输出稳定错误码，不输出 message、原话或页面正文。
+- **只读健康与重放预演**：`node tools/gam-health.mjs --data-dir <库>` 只读汇总原文页/缓冲/游标/队列/图更新时间和图链校验；`node tools/gam-replay.mjs --data-dir <副本> --apply --confirm-copy <副本>` 只允许在显式确认的副本上演练，自动备份并逐 job 输出成功/重试/隔离回执；`rollback --apply` 可还原。真实数据根还需同时提供 `--authorize-real-replay --confirm-real-replay <路径>`，未经明确授权禁止执行。**先健康检查：图链校验失败或存在幂等冲突时不得直接重放。**
+
 ---
 
 <a id="layout"></a>
