@@ -209,7 +209,13 @@ export function buildSkillCard(result, options = {}) {
 export function buildGraphPayload(result, options = {}) {
   const intent = String(options.intent || '')
   const limit = Math.max(1, Math.min(8, Math.trunc(Number(options.limit) || 3)))
-  const memoryLimit = Math.max(1, Math.min(5, Math.trunc(Number(options.memoryLimit) || 3)))
+  const memoryLimit = Math.max(1, Math.min(50, Math.trunc(Number(options.memoryLimit) || 3)))
+  // 主动召回维持 500 字摘要上限；被动注入可传 null 取完整摘要，先过质量闸门再由渲染层按句取舍。
+  const summaryMaxChars = options.summaryMaxChars === null || options.summaryMaxChars === Infinity
+    ? null
+    : (Number.isFinite(Number(options.summaryMaxChars))
+      ? Math.max(0, Math.trunc(Number(options.summaryMaxChars)))
+      : 500)
   const query = String(options.query || intent)
   const pages = options.pages || null
   const candidates = []
@@ -275,7 +281,7 @@ export function buildGraphPayload(result, options = {}) {
       nodeId: hit.nodeId,
       granularity: node.granularity,
       kind: node.kind,
-      summary: summary.slice(0, 500),
+      summary: summaryMaxChars === null ? summary : summary.slice(0, summaryMaxChars),
       score: round4(hit.score),
       ...(finalSession === '' ? {} : { sessionId: finalSession }),
       ...(pageId === '' ? {} : { pageId }),
@@ -348,6 +354,7 @@ export function graphRecallSync(options = {}) {
       query: intent,
       limit: options.limit,
       memoryLimit: options.memoryLimit,
+      summaryMaxChars: options.summaryMaxChars,
       pages,
       skillCard: options.skillCard,
       currentEnv: options.currentEnv,
@@ -369,6 +376,7 @@ export async function graphRecallWithModels(options = {}) {
       query: intent,
       limit: options.limit,
       memoryLimit: options.memoryLimit,
+      summaryMaxChars: options.summaryMaxChars,
       pages,
       skillCard: options.skillCard,
       currentEnv: options.currentEnv,

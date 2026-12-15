@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { buildPassiveMemory, isPassiveMemoryOff, renderPassiveMemory } from '../passive-memory.js'
+import { buildPassiveMemory, isPassiveMemoryOff, renderPassiveMemory, selectPassiveMemory } from '../passive-memory.js'
 import { openGraphStore } from '../graph/graph-store.js'
 import { buildPassiveCandidates } from '../passive-recall.js'
 import { readStore, upsertExperience, writeStore } from '../store.js'
@@ -98,16 +98,40 @@ test('记忆卡：分数低于门槛/无图/空意图/关闭都静默跳过', ()
   }
 })
 
-test('记忆卡：摘要去重、单条截断、整体按 maxChars 截', () => {
+test('记忆卡：摘要去重；无句界超长摘要整条跳过而不是切半句', () => {
   const dataDir = tempRoot()
   try {
-    // 只留主题节点：主题摘要直接进记忆卡，才好验证长摘要按 maxChars 截断。
+    // 只留主题节点：主题摘要直接进记忆卡。无标点长串无法在完整句边界压缩，只能整条放弃。
     seedGraph(dataDir, { cSum: '甲'.repeat(300), atomic: false })
     const built = buildPassiveMemory({ dataDir, intent: '甲'.repeat(300), config: { passiveRecallMemoryMaxChars: 120 }, now: Date.parse('2026-12-13T15:00:00Z') })
     assert.equal(built.skipped, null)
     const text = renderPassiveMemory(built, { passiveRecallMemoryMaxChars: 120 })
-    assert.ok(Array.from(text).length <= 120, String(Array.from(text).length))
-    assert.ok(text.endsWith('…'))
+    assert.equal(text, '')
+    const picked = selectPassiveMemory(built, { passiveRecallMemoryMaxChars: 120 })
+    assert.equal(picked.items.length, 0)
+    assert.ok(picked.rejected.some((row) => row.reason === 'over-budget'))
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('记忆卡：超预算按完整句压缩，带摘要标记与来源 nodeId', () => {
+  const dataDir = tempRoot()
+  try {
+    seedGraph(dataDir, { cSum: '系统保留原话与时间线。' + '第二句补充身份与背景资料。'.repeat(8), atomic: false })
+    const built = buildPassiveMemory({ dataDir, intent: '系统保留原话与时间线', config: { passiveRecallMemoryMaxChars: 120 }, now: Date.parse('2026-12-13T15:00:00Z') })
+    assert.equal(built.skipped, null)
+    const picked = selectPassiveMemory(built, { passiveRecallMemoryMaxChars: 120 })
+    assert.equal(picked.items.length, 1)
+    assert.equal(picked.items[0].nodeId, built.items[0].nodeId)
+    assert.ok(Array.from(picked.text).length <= 120, String(Array.from(picked.text).length))
+    assert.ok(picked.text.includes('1. 系统保留原话与时间线。'), picked.text)
+    assert.ok(picked.text.includes('（摘要，来源 ' + built.items[0].nodeId + '）'), picked.text)
+    const line = picked.text.split('\n')[1]
+    const core = line.replace(/^1\. /u, '').replace(/（摘要，来源 .*$/u, '')
+    assert.ok(core.endsWith('。'), '压缩后的正文必须在句末结束：' + core)
+    assert.match(core, /^(?:系统保留原话与时间线。|第二句补充身份与背景资料。)+$/u, '只能出现完整句')
+    assert.equal(picked.text.includes('…'), false)
   } finally {
     fs.rmSync(dataDir, { recursive: true, force: true })
   }

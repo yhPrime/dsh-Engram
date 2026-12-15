@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { sha256Hex } from '../event/event-log.js'
+import { qualityReasonOf } from '../passive-quality.js'
 import {
   entitiesOf,
   fallbackConsolidation,
@@ -202,23 +203,32 @@ export function openConsolidator(options = {}) {
     const themeId = 'theme_' + sha256Hex(jobKey).slice(0, 32)
     const theme = built.data.theme
     const atomicIds = []
-    const putTheme = graph.putNode({
-      nodeId: themeId,
-      idempotencyKey: 'theme:' + jobKey,
-      granularity: 'theme',
-      kind: 'theme',
-      title: theme.title,
-      cSum: theme.summary,
-      attributes: {
-        jobKey,
-        pageId: String(job.pageId || ''),
-        sessionId: job.sessionId === undefined || job.sessionId === null ? null : String(job.sessionId),
-        startSeq: Number.isFinite(Number(job.startSeq)) ? Number(job.startSeq) : null,
-        endSeq: Number.isFinite(Number(job.endSeq)) ? Number(job.endSeq) : null,
-        entities: theme.entities,
-        consolidation: built.source,
-      },
-    })
+    const rejected = []
+    const themeReason = qualityReasonOf(theme.title) || qualityReasonOf(theme.summary)
+    let putTheme = null
+    let themeCreated = false
+    if (themeReason !== null) {
+      rejected.push({ kind: 'theme', id: themeId, reason: themeReason })
+    } else {
+      putTheme = graph.putNode({
+        nodeId: themeId,
+        idempotencyKey: 'theme:' + jobKey,
+        granularity: 'theme',
+        kind: 'theme',
+        title: theme.title,
+        cSum: theme.summary,
+        attributes: {
+          jobKey,
+          pageId: String(job.pageId || ''),
+          sessionId: job.sessionId === undefined || job.sessionId === null ? null : String(job.sessionId),
+          startSeq: Number.isFinite(Number(job.startSeq)) ? Number(job.startSeq) : null,
+          endSeq: Number.isFinite(Number(job.endSeq)) ? Number(job.endSeq) : null,
+          entities: theme.entities,
+          consolidation: built.source,
+        },
+      })
+      themeCreated = true
+    }
 
     for (let index = 0; index < built.data.atomics.length; index += 1) {
       if (index > 0 && index % CONSOLIDATION_INFERRED.yieldEveryAtomics === 0) {
@@ -226,6 +236,12 @@ export function openConsolidator(options = {}) {
       }
       const raw = built.data.atomics[index]
       const atomicId = 'atomic_' + sha256Hex(jobKey + '\u0000' + index).slice(0, 32)
+      const atomicReason = qualityReasonOf(raw.statement)
+      if (atomicReason !== null) {
+        rejected.push({ kind: 'atomic', id: atomicId, reason: atomicReason })
+        atomicIds.push(null)
+        continue
+      }
       graph.putNode({
         nodeId: atomicId,
         idempotencyKey: 'atomic:' + jobKey + ':' + index,
@@ -244,16 +260,26 @@ export function openConsolidator(options = {}) {
       atomicIds.push(atomicId)
     }
 
-    graph.linkPointer({ from: themeId, to: { kind: 'page', id: String(job.pageId) }, role: 'source', confidence: 1, evidence: [jobKey] })
-    const baseEdges = 1
+    if (themeCreated) {
+      graph.linkPointer({ from: themeId, to: { kind: 'page', id: String(job.pageId) }, role: 'source', confidence: 1, evidence: [jobKey] })
+    }
+    const baseEdges = themeCreated ? 1 : 0
     for (let index = 0; index < atomicIds.length; index += 1) {
       const atomicId = atomicIds[index]
+      if (!atomicId) continue
       graph.linkPointer({ from: atomicId, to: { kind: 'page', id: String(job.pageId) }, role: 'source', confidence: 1, evidence: [jobKey] })
-      graph.linkPointer({ from: themeId, to: { kind: 'node', id: atomicId }, role: 'theme', confidence: 1, evidence: [jobKey] })
-      if (index + 1 < atomicIds.length) {
+      if (themeCreated) graph.linkPointer({ from: themeId, to: { kind: 'node', id: atomicId }, role: 'theme', confidence: 1, evidence: [jobKey] })
+      let nextAtomicId = null
+      for (let next = index + 1; next < atomicIds.length; next += 1) {
+        if (atomicIds[next]) {
+          nextAtomicId = atomicIds[next]
+          break
+        }
+      }
+      if (nextAtomicId !== null) {
         graph.linkPointer({
           from: atomicId,
-          to: { kind: 'node', id: atomicIds[index + 1] },
+          to: { kind: 'node', id: nextAtomicId },
           role: 'causal',
           confidence: CONSOLIDATION_INFERRED.defaultEdgeConfidence,
           evidence: [jobKey],
@@ -274,7 +300,7 @@ export function openConsolidator(options = {}) {
       })
     }
 
-    const existingThemes = graph.listNodes({ granularity: 'theme', limit: 10000 }).items
+    const existingThemes = (themeCreated ? graph.listNodes({ granularity: 'theme', limit: 10000 }).items : [])
       .filter((node) => node.nodeId !== themeId)
       .map((node) => ({
         nodeId: node.nodeId,
@@ -298,18 +324,33 @@ export function openConsolidator(options = {}) {
       throw consolidationError('CONSOLIDATION_GRAPH_INVALID', 'graph verify failed after consolidation')
     }
     const completed = ingest.complete(jobKey)
+    let qualityQuarantine = null
+    if (rejected.length > 0) {
+      const qualityError = consolidationError(
+        'CONSOLIDATION_QUALITY_REJECTED',
+        'passive quality gate rejected: ' + rejected.map((item) => item.kind + ':' + item.reason).join(', '),
+      )
+      qualityQuarantine = quarantine(
+        job,
+        JSON.stringify({ themeTitle: theme.title, rejected }),
+        qualityError,
+      )
+    }
     return {
       ok: true,
       jobKey,
       themeId,
-      themeVersion: putTheme.version,
-      atomics: atomicIds.length,
+      themeVersion: putTheme ? putTheme.version : null,
+      atomics: atomicIds.filter(Boolean).length,
       baseEdges,
       crossEdges: existingThemes.length,
       source: built.source,
       degraded: built.degraded,
       error: built.error || null,
       quarantine: built.quarantine || null,
+      rejected,
+      rejectedCount: rejected.length,
+      qualityQuarantine,
       completed,
       graph: graph.stats(),
     }
