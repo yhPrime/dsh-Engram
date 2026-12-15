@@ -322,6 +322,24 @@ dsh plugin --profile <profile> add ./dsh-engram-0.59.1.tgz
 - **经验可信需证据**：显式记录且具备适用范围、复核说明和有效未来复核期，或人工复核、或达标反馈（helped≥3 且比例≥0.8）才可信；自动记录默认候选。用户明确第一人称声明（偏好/承诺/纠正/fact）经确定性规则核对词面后可升为 `trusted`；转述、否定、引用不升级；LLM 只当线索，失败走规则降级。
 - **读侧开关**：`off` 旧回执；`shadow` 只写 `usage.jsonl` 的治理分布与「若强制会滤多少」；`on` 时被动注入只接受可信/上下文/旧数据，候选继续跳过并在注入条目附来源、范围、观察时间与标签；主动召回仍可查候选并标 `candidate`/`legacy`。`engram_feedback` / `engram_review` 更新治理后如有 GAM 节点，追加同 nodeId 新版本事件同步，不改历史。
 
+### 生命周期治理与成本账本（P2，dev 线）
+
+> 新增开关默认都不改变现有注入行为：`trustGovernance: "shadow"`（P1）、`scopeIsolation: "shadow"`、`coldStart: "shadow"`（只观察、只记判定，`coldStartTurns: 10`）。切 `on` 需先看 P3 评测并由用户确认。设计见[P2 生命周期治理设计](docs/设计/P2-生命周期治理设计.md)。
+
+- **作用域隔离**：`scopeIsolation: "on"` 时被动经验/记忆卡/图召回只接受当前工作区（按会话 cwd 归一成 `ws_` 短键）与 `global`，旧库/无 key 的 legacy 节点兼容保留；`unknown` 或跨工作区被动不注入，记 `rejected` 原因（`workspace-mismatch` / `workspace-unknown` / `session-mismatch` / `scope-unknown`）。主动召回默认同样过滤，`engram_recall` 可显式传 `includeCrossScope: true` 查看跨区条目（回执标 `governance.crossScope`）。`off` 旧行为；`shadow` 账本记 `scope` 分布与「若强制会滤多少」。信任准入关掉不能绕过作用域过滤。
+- **注入负反馈分账**：`engram_feedback` 新增可选 `signal: "irrelevant" | "outdated"`（`result` 可省），只记 `injectionFeedback`，不改 G/outcome/hits/helped/hurt。一次 `irrelevant` 被动排序乘 0.5；同一经验累计两次 `irrelevant` 或一次 `outdated` 后不再被动注入（`injection-negative` / `injection-outdated`）。`engram_feedback` 带 `result` 仍是旧用后回报；两者同时给则两账都记。
+- **会话生命周期**：被动去重状态在 `compaction/end`（无 error）后重置，让被压缩挤出的已读经验可重新召回；`session/disposed` 清理该会话状态；状态表有上限。`shadow` 仍不记已读。
+- **纠正、撤回与时效**：Store API `correctExperience(store, { fromId, toId, reason })` 把旧项标为被取代并保留正文，新项优先召回；`withdrawExperience(store, id, { reason })` 撤回后不召回但保留历史行；既有 `engram_review` 过期/待复核与反馈治理继续生效。未新增 `engram_correct/withdraw` 工具。
+- **冷启动**：`coldStart: "shadow"`（默认）只把判定写入 `usage.jsonl` 的 `coldStart` 字段，照常注入；`on` 时经验库为空的新库前 `coldStartTurns` 轮强制按 `shadow` 记账（`skipped: "cold-start"`）不注入，窗口过后恢复；`off` 明确停用。
+- **成本可见**：`usage.jsonl` 被动注入/影子行保留 `chars`，另记 `estimatedTokens`（CJK 约 1 字 1 token、其他约 4 字符 1 token 的本地启发式 `tokenEstimateOf`，非 provider 实测）、`tokenEstimateMethod`、有配置时的 `provider`/`model` 与按 `llmPricing` 估的 `costEstimate`（无费率不伪造金额）。`summarizeUsage` 给出注入/影子 token 与按 provider/model 的分组。
+- **LLM 调用账本**：GAM 异步巩固调用宿主 LLM 时另写 `<dataDir>/llm-usage.jsonl`（与注入账本分账、1MiB 轮转）：`usage`、`source`、`jobKey`、`provider`、`model`、`inputTokens`/`outputTokens`/`totalTokens`、`durationMs`、`degraded`、`fallbackReason`、`budgetHit`（finish 为 length/max_tokens）。失败/规则降级记 `degraded:true` 与错误码，不记 prompt、正文、密钥或错误 message；账本写失败不影响巩固。无 LLM 的纯规则路径不写账。`summarizeLlmCosts` 汇总 token、耗时、降级率与估算费用（无费率为 null）。
+
+### 评测与默认切换评审（P3，dev 线）
+
+- **只读评测**：`node tools/governance-eval.mjs --data-dir <库> [--feedback-labels labels.json] [--out report.json] [--json]` 汇总 A 记录完整性（复用 `gam-health`）、B 注入精度（需带标签评测集；无标签记 n/a，不用自评分冒充）/重复率/作废泄漏率/空注入率、C 可信供给与提升率、D 注入 token 估算与 LLM 账本。
+- **切换门只建议不执行**：`evaluateSwitchGate` 永远 `advisoryOnly:true`、`mutatesConfig:false`、`autoSwitch:false`；记录完整性不通过、无有效注入、存在作废泄漏/重复超标、标注不足 30 条等硬条件只给 `keep`/`shadow`，不会自动把默认改成 `on`。
+- **合成基准**：`node eval/p3/governance-benchmark.mjs --out-dir eval/p3` 生成固定种子合成库与报告（[基线](eval/p3/governance-baseline.md)、[方法与局限](docs/过程/P3-评测方法与基线-2026-12-15.md)）。合成数字仅验证指标与门控能区分，不代表真实库效果；真实效果需带标注的流量与用户确认。验收见[P2 验收记录](docs/过程/P2-验收记录-2026-12-15.md)与[P3 验收记录](docs/过程/P3-验收记录-2026-12-15.md)。
+
 ---
 
 <a id="layout"></a>
