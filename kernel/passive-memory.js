@@ -8,7 +8,7 @@
  * - 只给摘要（主题 cSum 或原子 statement），原文仍留在 L0，需要时由 engram_recall 取。
  */
 import { graphRecallSync, hasGraphData } from './retrieval-graph/graph-recall.js'
-import { governanceViewOf, normalizeGovernanceMode, passiveEligibilityOf } from './memory-governance.js'
+import { governanceViewOf, normalizeGovernanceMode, passiveEligibilityOf, scopeEligibilityOf, workspaceKeyOf } from './memory-governance.js'
 import { qualityReasonOf } from './passive-quality.js'
 import { selectMemoryPassive } from './passive-render.js'
 
@@ -51,6 +51,13 @@ export function buildPassiveMemory(options = {}) {
   const limit = clampInt(options.limit !== undefined ? options.limit : config.passiveRecallMemoryLimit, DEFAULT_LIMIT, 1, 4)
   const minScore = clampNumber(config.passiveRecallMemoryMinScore, DEFAULT_MIN_SCORE, 0, 1)
   const trustMode = normalizeGovernanceMode(config.trustGovernance)
+  // P2 作用域隔离：独立于 trustGovernance，默认 shadow 只统计；on 时硬过滤，off 不计算。
+  const scopeMode = normalizeGovernanceMode(config.scopeIsolation)
+  const enforceScope = scopeMode === 'on'
+  const scopeContext = {
+    workspaceKey: typeof options.workspaceKey === 'string' && options.workspaceKey !== '' ? options.workspaceKey : workspaceKeyOf(options.cwd),
+    sessionId: typeof options.sessionId === 'string' ? options.sessionId : '',
+  }
   const rawExcluded = options.excludeNodeIds !== undefined ? options.excludeNodeIds : options.excludeMemoryNodeIds
   const excludedNodeIds = rawExcluded instanceof Set
     ? rawExcluded
@@ -69,8 +76,10 @@ export function buildPassiveMemory(options = {}) {
         eligible: 0,
         wouldFilter: 0,
         emptyIfEnforced: false,
+        scope: { mode: scopeMode, eligible: 0, wouldFilter: 0 },
       },
     }),
+    ...(trustMode === 'off' && enforceScope ? { scope: { mode: 'on', eligible: 0, wouldFilter: 0 } } : {}),
   })
   if (isPassiveMemoryOff(config.passiveRecallMemory)) return empty('off')
   if (intent === '') return empty('empty')
@@ -87,7 +96,9 @@ export function buildPassiveMemory(options = {}) {
       memoryLimit: limit + 8,
       summaryMaxChars: null,
       // shadow（以及 on）需要图节点原始治理视图来统计/过滤；是否真正生效由 trustMode 决定。
-      governanceMode: trustMode === 'off' ? 'off' : 'on',
+      governanceMode: trustMode === 'off' && scopeMode === 'off' ? 'off' : 'on',
+      // 作用域过滤在记忆卡这一层自己算（要统计/给出拒绝原因），图层不再二次过滤。
+      scopeIsolation: 'off',
     })
   } catch {
     return empty('error')
@@ -103,6 +114,8 @@ export function buildPassiveMemory(options = {}) {
   const distribution = { trusted: 0, candidate: 0, context: 0, legacy: 0 }
   let eligibleCount = 0
   let wouldFilter = 0
+  let scopeEligible = 0
+  let scopeWouldFilter = 0
   for (const row of rows) {
     if (items.length >= limit) break
     const nodeId = String(row && row.nodeId ? row.nodeId : '')
@@ -130,10 +143,12 @@ export function buildPassiveMemory(options = {}) {
       continue
     }
     let governance = null
-    if (trustMode !== 'off') {
+    if (trustMode !== 'off' || scopeMode !== 'off') {
       governance = row && row.governance && typeof row.governance === 'object'
         ? row.governance
         : governanceViewOf(row || { nodeId })
+    }
+    if (trustMode !== 'off') {
       const levelKey = governance.legacy === true || governance.level === 'legacy'
         ? 'legacy'
         : (['trusted', 'candidate', 'context'].includes(governance.level) ? governance.level : 'candidate')
@@ -147,6 +162,15 @@ export function buildPassiveMemory(options = {}) {
         }
       }
       eligibleCount += 1
+    }
+    if (scopeMode !== 'off') {
+      const scopeVerdict = scopeEligibilityOf(row || { nodeId }, { mode: 'on', ...scopeContext })
+      if (scopeVerdict.eligible) scopeEligible += 1
+      else scopeWouldFilter += 1
+      if (enforceScope && !scopeVerdict.eligible) {
+        rejected.push({ kind: 'memory', id: nodeId, reason: scopeVerdict.reason })
+        continue
+      }
     }
     const dedupeKey = summary.slice(0, 40)
     if (seen.has(dedupeKey)) continue
@@ -176,8 +200,10 @@ export function buildPassiveMemory(options = {}) {
         eligible: eligibleCount,
         wouldFilter,
         emptyIfEnforced: rows.length > 0 && eligibleCount === 0,
+        scope: { mode: scopeMode, eligible: scopeEligible, wouldFilter: scopeWouldFilter },
       },
     }),
+    ...(trustMode === 'off' && enforceScope ? { scope: { mode: 'on', eligible: scopeEligible, wouldFilter: scopeWouldFilter } } : {}),
   }
 }
 

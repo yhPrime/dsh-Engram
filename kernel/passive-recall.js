@@ -11,13 +11,15 @@
 import { createHash, randomUUID } from 'node:crypto'
 
 import { bumpRetrievals, logUsage, rankExperiences, readStore } from './store.js'
+import { coldStartDecision, tokenEstimateOf } from './usage.js'
 import { readRuntimeEnv } from './settings.js'
 import { lifecycleOf } from './retrieval.js'
 import { SESSION_CATALOG_KIND } from './skills.js'
 import { buildPassiveMemory, selectPassiveMemory } from './passive-memory.js'
 import { selectExperiencePassive } from './passive-render.js'
 import { qualityReasonOf } from './passive-quality.js'
-import { governanceViewOf, normalizeGovernanceMode } from './memory-governance.js'
+import { governanceViewOf, normalizeGovernanceMode, scopeEligibilityOf, workspaceKeyOf } from './memory-governance.js'
+import { onSessionLifecycle, rankPenaltyOf } from './injection-feedback.js'
 
 /** 注入消息的 source.kind：会话事件扫描时据此跳过自己（与技能目录同一套约定）。 */
 export const PASSIVE_KIND = 'engram-passive-recall'
@@ -42,6 +44,49 @@ const RRF_WEIGHT = 0.3
 export function normalizePassiveMode(value) {
   const mode = String(value === undefined || value === null ? '' : value).trim().toLowerCase()
   return VALID_MODES.has(mode) ? mode : 'shadow'
+}
+
+/**
+ * P2：从宿主 pre-step 的 session / payload 多形状兼容提取当前工作区 cwd，返回稳定短键（取不到→''）。
+ * 真实 v4 会话：agent.session.header.cwd；兼容 session.cwd/header/meta/config/workspace 与 payload 上的 cwd 兜底。
+ */
+export function workspaceKeyFromContextOf(session, payload = {}) {
+  try {
+    const agent = payload && typeof payload === 'object' && payload.agent && typeof payload.agent === 'object' ? payload.agent : null
+    const agentSession = agent && agent.session && typeof agent.session === 'object' ? agent.session : null
+    const payloadSession = payload && typeof payload === 'object' && payload.session && typeof payload.session === 'object' ? payload.session : null
+    const sessionOf = (value) => value && typeof value === 'object' ? value : {}
+    const s = sessionOf(session)
+    const sources = [
+      s.cwd,
+      sessionOf(s.header).cwd,
+      sessionOf(s.meta).cwd,
+      sessionOf(s.config).cwd,
+      sessionOf(s.workspace).cwd,
+      s.workspaceCwd,
+      payload && typeof payload === 'object' ? payload.cwd : '',
+      payload && typeof payload === 'object' ? payload.workspaceCwd : '',
+      payload && typeof payload === 'object' ? (typeof payload.workspace === 'string' ? payload.workspace : sessionOf(payload.workspace).cwd) : '',
+      payload && typeof payload === 'object' ? sessionOf(payload.header).cwd : '',
+      sessionOf(payloadSession).cwd,
+      sessionOf(sessionOf(payloadSession).header).cwd,
+      agent ? agent.cwd : '',
+      agent ? sessionOf(agent.header).cwd : '',
+      agent ? sessionOf(agent.workspace).cwd : '',
+      agent ? sessionOf(agent.config).cwd : '',
+      sessionOf(agentSession).cwd,
+      sessionOf(sessionOf(agentSession).header).cwd,
+      sessionOf(sessionOf(agentSession).meta).cwd,
+    ]
+    for (const candidate of sources) {
+      if (typeof candidate !== 'string' || candidate.trim() === '') continue
+      const key = workspaceKeyOf(candidate)
+      if (key !== '') return key
+    }
+  } catch {
+    // 上下文形状异常时按未知工作区处理。
+  }
+  return ''
 }
 
 function clampInt(value, fallback, min, max) {
@@ -138,6 +183,17 @@ export function buildPassiveCandidates(options = {}) {
   const maxChars = clampInt(config.passiveRecallMaxChars, DEFAULT_MAX_CHARS, 120, 2000)
   const minScore = clampNumber(config.passiveRecallMinScore, DEFAULT_MIN_SCORE, 0, 1)
   const trustMode = normalizeGovernanceMode(config.trustGovernance)
+  // P2 作用域隔离：独立于 trustGovernance；shadow 只统计，on 才硬过滤。
+  const scopeMode = normalizeGovernanceMode(config.scopeIsolation)
+  const enforceScope = scopeMode === 'on'
+  const scopeContext = {
+    workspaceKey: typeof options.workspaceKey === 'string' && options.workspaceKey !== '' ? options.workspaceKey : workspaceKeyOf(options.cwd),
+    sessionId: typeof options.sessionId === 'string' ? options.sessionId : '',
+  }
+  const scopeOfMemory = (mem) => {
+    const sc = mem && mem.governance && mem.governance.scope ? mem.governance.scope : (mem && mem.scope ? mem.scope : null)
+    return { eligible: Number(sc && sc.eligible) || 0, wouldFilter: Number(sc && sc.wouldFilter) || 0 }
+  }
   const excludedExperienceIds = options.excludeExperienceIds instanceof Set
     ? options.excludeExperienceIds
     : new Set(Array.isArray(options.excludeExperienceIds) ? options.excludeExperienceIds.map(String) : [])
@@ -161,13 +217,15 @@ export function buildPassiveCandidates(options = {}) {
         eligible: Number((memory && memory.governance && memory.governance.eligible) || 0),
         wouldFilter: Number((memory && memory.governance && memory.governance.wouldFilter) || 0),
         emptyIfEnforced: Boolean(memory && memory.governance && memory.governance.emptyIfEnforced),
+        scope: { mode: scopeMode, ...scopeOfMemory(memory) },
       },
     }),
+    ...(trustMode === 'off' && enforceScope ? { scope: { mode: 'on', ...scopeOfMemory(memory) } } : {}),
   })
   // 记忆卡与经验提醒同轮计算：图缺数据/低分时它自己静默为空，不拖累经验召回。
   const memory = rawIntent === '' || dataDir === ''
     ? { items: [], skipped: rawIntent === '' ? 'empty' : 'error', maxChars: 0, topSimilarity: 0, rejected: [], rejectedTotal: 0 }
-    : buildPassiveMemory({ dataDir, intent: rawIntent, config, now, excludeNodeIds: excludedMemoryNodeIds })
+    : buildPassiveMemory({ dataDir, intent: rawIntent, config, now, excludeNodeIds: excludedMemoryNodeIds, workspaceKey: scopeContext.workspaceKey, sessionId: scopeContext.sessionId })
   if (rawIntent === '') return empty('empty')
   if (dataDir === '') return empty('error')
 
@@ -195,6 +253,11 @@ export function buildPassiveCandidates(options = {}) {
 
   // B-02：多查询 + RRF 合并。每个变体各召回一次，同一条经验按
   // 「相似度 + 0.3×1/(60+排名)」合流；相似度取各变体最高值，避免长消息把关键句埋掉。
+  // P2 注入负反馈：排序前先按经验行算隔离/乘子（不改 G；excluded 仍进候选循环以记录 rejected 原因）。
+  const rowsById = new Map()
+  for (const row of Array.isArray(store.experiences) ? store.experiences : []) {
+    rowsById.set(String(row.id), row)
+  }
   const merged = new Map()
   let topSimilarity = 0
   const poolSize = trustMode === 'off' ? Math.max(8, maxItems + 8) : Math.max(16, maxItems + 12)
@@ -227,13 +290,21 @@ export function buildPassiveCandidates(options = {}) {
       }
     })
   }
-  const candidates = Array.from(merged.values())
-    .sort((left, right) => (right.similarity + RRF_WEIGHT * right.rrf) - (left.similarity + RRF_WEIGHT * left.rrf))
-    .map((entry) => entry.candidate)
-  const rowsById = new Map()
-  for (const row of Array.isArray(store.experiences) ? store.experiences : []) {
-    rowsById.set(String(row.id), row)
+  // 排序分 = 原合流分 × 注入反馈乘子（irrelevant 一次 ×0.5；excluded 沉底且循环中拒绝）。
+  const penaltyOfCandidate = (candidate) => {
+    const ev = Array.isArray(candidate && candidate.evidence) ? candidate.evidence : []
+    const row = ev[0] ? rowsById.get(String(ev[0].id)) : null
+    const penalty = row ? rankPenaltyOf(row) : { excluded: false, multiplier: 1 }
+    const factor = penalty.excluded ? 0 : (Number(penalty.multiplier) > 0 ? Number(penalty.multiplier) : 1)
+    return { penalty, factor }
   }
+  const orderedEntries = Array.from(merged.values()).map((entry) => {
+    const { penalty, factor } = penaltyOfCandidate(entry.candidate)
+    const baseOrder = entry.similarity + RRF_WEIGHT * entry.rrf
+    return { entry, penalty, factor, baseOrder, order: baseOrder * factor }
+  }).sort((left, right) => right.order - left.order)
+  const candidates = orderedEntries.map((item) => item.entry.candidate)
+  const penaltyByCandidate = new Map(orderedEntries.map((item) => [item.entry.candidate, item.penalty]))
 
   const nowMs = now.getTime()
   const items = []
@@ -242,6 +313,8 @@ export function buildPassiveCandidates(options = {}) {
   let experienceEligible = 0
   let experienceWouldFilter = 0
   let experienceEvaluated = 0
+  let expScopeEligible = 0
+  let expScopeWouldFilter = 0
   for (const candidate of candidates) {
     if (candidate === null || typeof candidate !== 'object') continue
     const evidence = Array.isArray(candidate.evidence) ? candidate.evidence : []
@@ -285,9 +358,21 @@ export function buildPassiveCandidates(options = {}) {
       rejected.push({ kind: 'experience', id: primaryId, reason: quality })
       continue
     }
+    const penalty = penaltyByCandidate.get(candidate) || rankPenaltyOf(row)
+    if (penalty.excluded) {
+      rejected.push({ kind: 'experience', id: primaryId, reason: penalty.reason })
+      continue
+    }
+    const injectionMultiplier = Number(penalty.multiplier) > 0 ? Number(penalty.multiplier) : 1
     let governance = null
+    if (trustMode !== 'off' || scopeMode !== 'off') governance = governanceViewOf(row)
+    let scopeVerdict = null
+    if (scopeMode !== 'off') {
+      scopeVerdict = scopeEligibilityOf(row, { mode: 'on', ...scopeContext })
+      if (scopeVerdict.eligible) expScopeEligible += 1
+      else expScopeWouldFilter += 1
+    }
     if (trustMode !== 'off') {
-      governance = governanceViewOf(row)
       const levelKey = governance.legacy === true || governance.level === 'legacy'
         ? 'legacy'
         : (['trusted', 'candidate', 'context'].includes(governance.level) ? governance.level : 'candidate')
@@ -304,6 +389,11 @@ export function buildPassiveCandidates(options = {}) {
       }
       experienceEligible += 1
     }
+    if (enforceScope && scopeVerdict !== null && !scopeVerdict.eligible) {
+      rejected.push({ kind: 'experience', id: primaryId, reason: scopeVerdict.reason })
+      continue
+    }
+    const originalScore = round4(candidate.rank_score)
     items.push({
       id: String(primary.id),
       ids: evidence.map((entry) => String(entry.id)).filter((id) => id !== ''),
@@ -312,7 +402,8 @@ export function buildPassiveCandidates(options = {}) {
       family,
       outcome: primary.outcome,
       similarity: round4(candidate.mean_similarity),
-      score: round4(candidate.rank_score),
+      score: round4(originalScore * injectionMultiplier),
+      ...(injectionMultiplier !== 1 ? { originalScore, injectionMultiplier } : {}),
       applicability: candidate.applicability || 'unscoped',
       lifecycle,
       ...(trustMode === 'on' && governance !== null ? { governance } : {}),
@@ -327,6 +418,8 @@ export function buildPassiveCandidates(options = {}) {
   const memoryEvaluated = memoryGovernance && memoryGovernance.memory
     ? Object.values(memoryGovernance.memory).reduce((sum, value) => sum + (Number(value) || 0), 0)
     : 0
+  const totalScopeEligible = expScopeEligible + scopeOfMemory(memory).eligible
+  const totalScopeWouldFilter = expScopeWouldFilter + scopeOfMemory(memory).wouldFilter
   const governanceStats = trustMode === 'off' ? null : {
     mode: trustMode,
     experience: experienceDistribution,
@@ -334,12 +427,17 @@ export function buildPassiveCandidates(options = {}) {
     eligible: experienceEligible + memoryEligible,
     wouldFilter: experienceWouldFilter + memoryWouldFilter,
     emptyIfEnforced: (experienceEvaluated + memoryEvaluated) > 0 && (experienceEligible + memoryEligible) === 0,
+    scope: { mode: scopeMode, eligible: totalScopeEligible, wouldFilter: totalScopeWouldFilter },
   }
   const skipped = skippedReasonOf(limited, candidates, topSimilarity, minScore)
-  const skippedAdjusted = skipped === 'weak' && trustMode === 'on'
+  const trustAllFiltered = skipped === 'weak' && trustMode === 'on'
     && limited.length === 0 && experienceWouldFilter > 0 && experienceEligible === 0 && memoryEligible === 0
-    ? 'empty'
-    : skipped
+  const scopeAllFiltered = skipped === 'weak' && enforceScope
+    && limited.length === 0 && totalScopeWouldFilter > 0 && totalScopeEligible === 0
+  const skippedAdjusted = trustAllFiltered || scopeAllFiltered ? 'empty' : skipped
+  const scopeOut = trustMode === 'off' && enforceScope
+    ? { scope: { mode: 'on', eligible: totalScopeEligible, wouldFilter: totalScopeWouldFilter } }
+    : {}
   return {
     items: limited,
     memory,
@@ -350,6 +448,7 @@ export function buildPassiveCandidates(options = {}) {
     rejected: allRejected,
     rejectedTotal: allRejected.length,
     ...(governanceStats === null ? {} : { governance: governanceStats }),
+    ...scopeOut,
   }
 }
 
@@ -590,6 +689,7 @@ export function createPassiveRecallHook(options = {}) {
       logUsage(dataDir, { tool: 'passive-recall', event: entry.mode === 'on' ? 'inject' : 'shadow', ...entry }, {
         enabled: config.usageLog !== false,
         maxBytes: config.usageLogMaxBytes,
+        config,
       })
     } catch {
       // 记账失败不影响注入。
@@ -612,6 +712,7 @@ export function createPassiveRecallHook(options = {}) {
       const sessionId = agent !== null && typeof agent.id === 'string' && agent.id !== ''
         ? agent.id
         : (session !== null && typeof session.id === 'string' ? session.id : '')
+      const workspaceKey = workspaceKeyFromContextOf(session, payload) || workspaceKeyFromContextOf(null, { agent, messages: payload.messages, turn: payload.turn })
       const scanned = latestUserIntentsOf(session, { limit: 2 })
       const batch = userTextsOfBatch(payload.messages)
       const seen = new Set(batch.map(normalizeIntentKey))
@@ -645,6 +746,8 @@ export function createPassiveRecallHook(options = {}) {
         intent,
         extraTexts: intents.slice(1),
         config,
+        workspaceKey,
+        sessionId,
         excludeExperienceIds: entryState.seenExperienceIds,
         excludeMemoryNodeIds: entryState.seenMemoryNodeIds,
       })
@@ -660,8 +763,25 @@ export function createPassiveRecallHook(options = {}) {
       const memoryIds = memorySelected.items.map((item) => item.nodeId).filter((id) => id !== '')
       const allRejected = mergeRejected([built.rejected, memorySelected.rejected, experienceSelected.rejected])
       const REJECTED_LOG_LIMIT = 20
+      // P2-5 冷启动：默认 shadow 只观察（记录 coldStart 判定，不改输出）；显式 on 时新库窗口内强制只记账不注入。
+      let librarySize = null
+      try {
+        const lib = readStore(dataDir)
+        librarySize = Array.isArray(lib && lib.experiences) ? lib.experiences.length : 0
+      } catch {
+        librarySize = null
+      }
+      const cold = config.coldStart === undefined
+        ? null
+        : coldStartDecision({ config, librarySize, turn: Number.isInteger(turn) ? turn : null, confidence: null })
+      const forcedColdShadow = Boolean(cold && cold.mode === 'on' && cold.active)
+      const effectiveMode = forcedColdShadow ? 'shadow' : mode
+      const estimateProvider = typeof config.provider === 'string' && config.provider !== '' ? config.provider
+        : (typeof config.llmProvider === 'string' && config.llmProvider !== '' ? config.llmProvider : '')
+      const estimateModel = typeof config.model === 'string' && config.model !== '' ? config.model
+        : (typeof config.llmModel === 'string' && config.llmModel !== '' ? config.llmModel : '')
       const baseEntry = {
-        mode,
+        mode: effectiveMode,
         sessionId,
         turn,
         ids,
@@ -679,8 +799,13 @@ export function createPassiveRecallHook(options = {}) {
         variants: Number(built.variantCount) || 1,
         rejected: allRejected.slice(0, REJECTED_LOG_LIMIT),
         rejectedTotal: allRejected.length,
+        estimatedTokens: tokenEstimateOf(text),
+        ...(estimateProvider !== '' ? { provider: estimateProvider } : {}),
+        ...(estimateModel !== '' ? { model: estimateModel } : {}),
+        ...(cold ? { coldStart: { mode: cold.mode, active: cold.active, reason: cold.reason, turns: config.coldStartTurns === undefined ? null : config.coldStartTurns } } : {}),
         // P1 治理账本：off 不记；shadow 记分布与「若强制会滤掉多少」，不改变注入。
         ...(built.governance && typeof built.governance === 'object' ? { governance: built.governance } : {}),
+        ...(built.scope && typeof built.scope === 'object' ? { scope: built.scope } : {}),
       }
       if (ids.length === 0 && memoryIds.length === 0) {
         const hasSeen = allRejected.some((row) => row.reason === 'seen')
@@ -701,8 +826,8 @@ export function createPassiveRecallHook(options = {}) {
         log(dataDir, { ...baseEntry, skipped: 'repeat', fingerprint })
         return decision
       }
-      if (mode === 'shadow') {
-        log(dataDir, { ...baseEntry, skipped: null, fingerprint })
+      if (effectiveMode === 'shadow') {
+        log(dataDir, { ...baseEntry, skipped: forcedColdShadow ? 'cold-start' : null, fingerprint })
         return decision
       }
 
@@ -717,7 +842,7 @@ export function createPassiveRecallHook(options = {}) {
         source: {
           kind: PASSIVE_KIND,
           form: PASSIVE_FORM,
-          mode,
+          mode: effectiveMode,
           ids,
           memoryIds,
           chars: Array.from(text).length,
@@ -750,11 +875,41 @@ export function createPassiveRecallHook(options = {}) {
     }
   }
 
+  // P2-3：host 会话生命周期。仅 on 真正注入后才记 seen/fingerprints，所以 shadow 下重置不影响输出；
+  // 成功的压缩（compaction/end 无 error）清空本会话去重状态，session/disposed 删除本会话条目。
+  const lifecycleListener = (...args) => {
+    try {
+      const first = args[0]
+      const second = args[1]
+      if (second === undefined && first !== null && typeof first === 'object') {
+        // 兼容单参事件 { type, ... } 与宿主包装 { session, event }。
+        if (typeof first.type === 'string' || (first.event !== null && typeof first.event === 'object')) {
+          return onSessionLifecycle(state, first)
+        }
+        return false
+      }
+      return onSessionLifecycle(state, second, first)
+    } catch {
+      return false
+    }
+  }
   return {
     listener,
+    lifecycleListener,
     register(target) {
       if (target === null || target === undefined || typeof target.on !== 'function') return () => {}
-      return target.on('agent/pre-step', listener)
+      const offStep = target.on('agent/pre-step', listener)
+      let offLifecycle = null
+      try {
+        offLifecycle = target.on('session/event', lifecycleListener)
+      } catch {
+        // 旧宿主不认识该事件名时至少保留 pre-step 钩子。
+        offLifecycle = null
+      }
+      return () => {
+        try { if (typeof offStep === 'function') offStep() } catch { /* ignore */ }
+        try { if (typeof offLifecycle === 'function') offLifecycle() } catch { /* ignore */ }
+      }
     },
   }
 }

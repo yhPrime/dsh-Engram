@@ -184,15 +184,23 @@ check('簇统计跟随反馈：G 转负后 success→fail', () => {
 
 /* ----------------------------------------------------------------- 工具面 --- */
 
-check('engram_feedback 注册，参数 schema 完整（id/result 必填，result 三选一）', () => {
-  const tools = buildTools((definition) => definition, { dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'exp-feedback-schema-')) })
-  const names = tools.map((tool) => tool.name)
-  assert.deepEqual(names, ['engram_record', 'engram_recall', 'engram_feedback', 'engram_consolidate', 'engram_skill_attach', 'engram_type', 'engram_family', 'engram_object', 'engram_review'])
-  const tool = tools.find((item) => item.name === 'engram_feedback')
-  assert.equal(tool.parameters.id.required, true)
-  assert.equal(tool.parameters.result.required, true)
-  assert.deepEqual(tool.parameters.result.enum, ['helped', 'hurt', 'neutral'])
-  assert.equal(typeof tool.execute, 'function')
+check('engram_feedback 注册，参数 schema 完整（id 必填，result 可省略三选一，signal 二选一）', () => {
+  const schemaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-feedback-schema-'))
+  try {
+    const tools = buildTools((definition) => definition, { dataDir: schemaDir })
+    const names = tools.map((tool) => tool.name)
+    assert.deepEqual(names, ['engram_record', 'engram_recall', 'engram_feedback', 'engram_consolidate', 'engram_skill_attach', 'engram_type', 'engram_family', 'engram_object', 'engram_review'])
+    const tool = tools.find((item) => item.name === 'engram_feedback')
+    assert.equal(tool.parameters.id.required, true)
+    assert.notEqual(tool.parameters.result.required, true)
+    assert.deepEqual(tool.parameters.result.enum, ['helped', 'hurt', 'neutral'])
+    assert.notEqual(tool.parameters.signal.required, true)
+    assert.deepEqual(tool.parameters.signal.enum, ['irrelevant', 'outdated'])
+    assert.match(tool.description, /result 与 signal 至少给一个/)
+    assert.equal(typeof tool.execute, 'function')
+  } finally {
+    fs.rmSync(schemaDir, { recursive: true, force: true })
+  }
 })
 
 check('工具：落盘 + 召回证据带 feedback 计数（无反馈时不占字段）', () => {
@@ -228,10 +236,105 @@ try {
 
 check('提示里的 η 跟随配置：feedbackEta=0.5 时 hint 不能还写 0.35', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-feedback-eta-'))
-  const tools = buildTools((definition) => definition, { dataDir: dir, feedbackEta: 0.5 })
-  const made = tools.find((item) => item.name === 'engram_record').execute({ intent: '写发布说明', action: '先列改动再写', outcome: 'success' })
-  const out = tools.find((item) => item.name === 'engram_feedback').execute({ id: made.id, result: 'hurt' })
-  assert.ok(out.hint.includes('η=0.5'), out.hint)
+  try {
+    const tools = buildTools((definition) => definition, { dataDir: dir, feedbackEta: 0.5 })
+    const made = tools.find((item) => item.name === 'engram_record').execute({ intent: '写发布说明', action: '先列改动再写', outcome: 'success' })
+    const out = tools.find((item) => item.name === 'engram_feedback').execute({ id: made.id, result: 'hurt' })
+    assert.ok(out.hint.includes('η=0.5'), out.hint)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+check('P2-2 工具：仅 signal 调用通过（result 省略），分账不改 G/outcome/helped-hurt 且落盘', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-feedback-signal-'))
+  try {
+    const tools = buildTools((definition) => definition, { dataDir: dir })
+    const record = tools.find((item) => item.name === 'engram_record')
+    const feedbackTool = tools.find((item) => item.name === 'engram_feedback')
+    const made = record.execute({ intent: '汇总周报', action: '按项目分组列风险', outcome: 'success' })
+    const before = readStore(dir).experiences.find((item) => item.id === made.id)
+
+    const out = feedbackTool.execute({ id: made.id, signal: 'irrelevant', intent: '整理周报', note: '这条注入与当前任务无关' })
+    assert.equal(out.action, 'feedback')
+    assert.equal(out.id, made.id)
+    assert.equal(out.signal, 'irrelevant')
+    assert.equal(out.result, undefined)
+    assert.equal(out.injectionFeedback.irrelevant, 1)
+    assert.equal(out.injectionFeedback.outdated, 0)
+    assert.equal(out.injectionFeedback.lastSignal, 'irrelevant')
+    assert.equal(out.injectionFeedback.lastNote, '这条注入与当前任务无关')
+    assert.equal(out.injectionPenalty.excluded, false)
+    assert.equal(out.injectionPenalty.multiplier, 0.5)
+    assert.equal(out.G_before, out.G_after)
+
+    const after = readStore(dir).experiences.find((item) => item.id === made.id)
+    assert.equal(after.G, before.G)
+    assert.equal(after.GOutcome, before.GOutcome)
+    assert.equal(after.outcome, before.outcome)
+    assert.equal(after.GSource, before.GSource)
+    assert.equal(after.hits, before.hits)
+    assert.equal(after.feedback, before.feedback)
+    assert.equal(after.feedback_log, before.feedback_log)
+    assert.equal(after.injectionFeedback.irrelevant, 1)
+    assert.equal(after.injection_feedback_log.length, 1)
+
+    feedbackTool.execute({ id: made.id, signal: 'irrelevant' })
+    feedbackTool.execute({ id: made.id, signal: 'outdated', note: '接口已改名' })
+    const final = readStore(dir).experiences.find((item) => item.id === made.id)
+    assert.equal(final.G, before.G)
+    assert.equal(final.feedback, before.feedback)
+    assert.equal(final.injectionFeedback.irrelevant, 2)
+    assert.equal(final.injectionFeedback.outdated, 1)
+    assert.equal(final.injectionFeedback.lastSignal, 'outdated')
+    assert.equal(final.injectionFeedback.lastNote, '接口已改名')
+    assert.equal(final.injection_feedback_log.length, 3)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+check('P2-2 工具：result+signal 同时给则两账都记、单次落盘且互不覆盖', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-feedback-both-'))
+  try {
+    const tools = buildTools((definition) => definition, { dataDir: dir })
+    const record = tools.find((item) => item.name === 'engram_record')
+    const feedbackTool = tools.find((item) => item.name === 'engram_feedback')
+    const made = record.execute({ intent: '导出 PDF', action: 'LibreOffice 无头转换', outcome: 'success' })
+    const before = readStore(dir).experiences.find((item) => item.id === made.id)
+    const out = feedbackTool.execute({ id: made.id, result: 'hurt', signal: 'outdated', note: '过时且用了返工' })
+    assert.equal(out.result, 'hurt')
+    assert.equal(out.signal, 'outdated')
+    assert.equal(out.feedback.hurt, 1)
+    assert.equal(out.injectionFeedback.outdated, 1)
+    assert.ok(out.G_after < before.G)
+    const after = readStore(dir).experiences.find((item) => item.id === made.id)
+    assert.equal(after.feedback.hurt, 1)
+    assert.equal(after.feedback_log.length, 1)
+    assert.equal(after.injectionFeedback.outdated, 1)
+    assert.equal(after.feedback_log[0].signal, undefined)
+    assert.equal(after.injection_feedback_log.length, 1)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+check('P2-2 工具：result 与 signal 皆无报旧错；非法 signal / 技能 signal 被拒', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-feedback-guard-'))
+  try {
+    const tools = buildTools((definition) => definition, { dataDir: dir })
+    const record = tools.find((item) => item.name === 'engram_record')
+    const feedbackTool = tools.find((item) => item.name === 'engram_feedback')
+    const made = record.execute({ intent: '回滚版本', action: '列出发布清单', outcome: 'success' })
+    assert.throws(() => feedbackTool.execute({ id: made.id }), /result 只能是 helped \/ hurt \/ neutral/)
+    assert.throws(() => feedbackTool.execute({ id: made.id, signal: 'bogus' }), /signal 只能是 irrelevant \/ outdated/)
+    assert.throws(() => feedbackTool.execute({ id: 'skill:whatever', signal: 'irrelevant' }), /signal 只适用于经验条目/)
+    const row = readStore(dir).experiences.find((item) => item.id === made.id)
+    assert.equal(row.feedback_log, undefined)
+    assert.equal(row.injectionFeedback, undefined)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 console.log('')

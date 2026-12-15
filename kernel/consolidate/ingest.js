@@ -111,6 +111,8 @@ function loadQueue(file) {
       // job 行是创建回执；后续 retry/quarantine/complete 事件只追加，重建时从头回放。
       jobs.set(record.key, {
         ...record,
+        // 旧 job 行没有 cwd 字段：保持 null（治理侧派生 workspaceKey=''、scope='unknown'）。
+        cwd: typeof record.cwd === 'string' && record.cwd !== '' ? record.cwd : null,
         status: 'pending',
         attempts: 0,
         lastError: null,
@@ -171,6 +173,7 @@ function nowOf(record) {
 export function openIngest({
   root,
   sessionId = 'default',
+  cwd = '',
   maxTokens = DEFAULT_MAX_TOKENS,
   threshold = DEFAULT_BOUNDARY_THRESHOLD,
   now = Date.now,
@@ -253,9 +256,13 @@ export function openIngest({
       createdAt: now(),
     })
     const key = sha256Hex([sessionId, String(first.seq), String(last.seq), page.pageId].join('\u0000'))
+    // cwd 只进 job（随后进治理 workspaceKey），不进页文本/内容寻址。优先批次/封口条目的 cwd，其次 openIngest 传入的会话 cwd。
+    const batchCwd = entries.map((entry) => entry && typeof entry.cwd === 'string' ? entry.cwd.trim() : '').find((value) => value !== '') || ''
+    const sealedCwd = batchCwd || (typeof cwd === 'string' ? cwd.trim() : '')
     const job = {
       key,
       sessionId,
+      cwd: sealedCwd !== '' ? sealedCwd : null,
       reason,
       pageId: page.pageId,
       startSeq: first.seq,
@@ -275,8 +282,9 @@ export function openIngest({
     return { ...queued.job, created: queued.created }
   }
 
-  async function push({ text, role = 'user', turn = 0, ts = now(), sourceSeq, messageId, llmScore } = {}) {
+  async function push({ text, role = 'user', turn = 0, ts = now(), sourceSeq, messageId, llmScore, cwd: entryCwd } = {}) {
     const value = String(text || '')
+    const itemCwd = typeof entryCwd === 'string' && entryCwd.trim() !== '' ? entryCwd.trim() : ''
     if (!value.trim()) throw new Error('ingest push requires non-empty text')
     const seqValue = Number(sourceSeq)
     if (Number.isFinite(seqValue) && seqValue > 0 && seqValue <= sessionLastSeq()) {
@@ -299,6 +307,7 @@ export function openIngest({
       tokens: estimateTokens(value),
       ...(Number.isFinite(seqValue) && seqValue > 0 ? { sourceSeq: seqValue } : {}),
       ...(messageId ? { messageId: String(messageId) } : {}),
+      ...(itemCwd !== '' ? { cwd: itemCwd } : {}),
     }
     nextSeq += 1
     appendJsonl(bufferFile, record)
@@ -450,6 +459,7 @@ export async function ingestUtterances(ingest, utterances, options = {}) {
       sourceSeq: Number.isFinite(Number(utterance.seq)) ? Number(utterance.seq) : undefined,
       messageId: utterance.messageId,
       llmScore: options.llmScore,
+      cwd: typeof utterance.cwd === 'string' && utterance.cwd.trim() !== '' ? utterance.cwd.trim() : options.cwd,
     }))
   }
   return out

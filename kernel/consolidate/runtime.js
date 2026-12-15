@@ -60,6 +60,36 @@ function sessionOf(payload) {
   return ''
 }
 
+/** 从会话事件里取 cwd：兼容真实 DSH v4 首事件顶层 cwd、旧夹具 data.cwd、session/header、session/created 等形状；取不到返回 null。 */
+export function sessionCwdOfEvents(events) {
+  const list = Array.isArray(events) ? events : []
+  const readOf = (event) => {
+    if (!event || typeof event !== 'object') return ''
+    const holders = [event, event.data, event.metadata, event.header, event.payload]
+    for (const holder of holders) {
+      if (!holder || typeof holder !== 'object') continue
+      if (typeof holder.cwd === 'string' && holder.cwd.trim() !== '') return holder.cwd.trim()
+    }
+    // 少数形状把会话头包在 data.session / data.payload 下。
+    const nested = event.data && typeof event.data === 'object' ? [event.data.session, event.data.payload, event.data.header] : []
+    for (const holder of nested) {
+      if (holder && typeof holder === 'object' && typeof holder.cwd === 'string' && holder.cwd.trim() !== '') return holder.cwd.trim()
+    }
+    return ''
+  }
+  const isHeaderType = (type) => typeof type === 'string' && (type === 'session' || type === 'session/header' || type === 'session/created' || type === 'session/started')
+  for (const event of list) {
+    if (!event || typeof event !== 'object' || !isHeaderType(event.type)) continue
+    const cwd = readOf(event)
+    if (cwd !== '') return cwd
+  }
+  for (const event of list) {
+    const cwd = readOf(event)
+    if (cwd !== '') return cwd
+  }
+  return null
+}
+
 function turnOf(value) {
   if (value === undefined || value === null || value === '') return undefined
   const number = Number(value)
@@ -160,12 +190,12 @@ export function createGamPipeline(options = {}) {
   async function loadSnapshot(sessionId) {
     if (typeof options.loadUtterances === 'function') {
       const utterances = await options.loadUtterances(sessionId)
-      return { utterances: Array.isArray(utterances) ? utterances : [], events: null }
+      return { utterances: Array.isArray(utterances) ? utterances : [], events: null, cwd: null }
     }
     const file = findSessionFile(sessionId, { sessionsRoot: config.sessionsRoot })
-    if (file === '') return { utterances: [], events: null, file: '' }
+    if (file === '') return { utterances: [], events: null, file: '', cwd: null }
     const events = readSessionEvents(file)
-    return { utterances: toUtterances(events), events, file }
+    return { utterances: toUtterances(events), events, file, cwd: sessionCwdOfEvents(events) }
   }
 
   async function resolveLlm() {
@@ -200,7 +230,13 @@ export function createGamPipeline(options = {}) {
         timeoutMs: 120000,
         temperature: 0,
       })
-      return { text: String((result && result.text) || '') }
+      return {
+        text: String((result && result.text) || ''),
+        provider: (result && result.provider) || (hostRoute ? hostRoute.provider : null),
+        model: (result && result.model) || (hostRoute ? hostRoute.model : null),
+        usage: result && result.usage ? result.usage : null,
+        finish: result && result.finish ? result.finish : null,
+      }
     }
   }
 
@@ -210,15 +246,18 @@ export function createGamPipeline(options = {}) {
     const root = String(dataDirOf() || '')
     if (root === '') return { result: { skipped: true, reason: 'no-data-dir' }, landed: false, snapshot: null }
     const store = getGamStore(root)
+    const snapshot = Array.isArray(input.utterances)
+      ? { utterances: input.utterances, events: null, cwd: typeof input.cwd === 'string' && input.cwd.trim() !== '' ? input.cwd.trim() : null }
+      : await loadSnapshot(sessionId)
+    const inputCwd = typeof input.cwd === 'string' && input.cwd.trim() !== '' ? input.cwd.trim() : null
+    const batchCwd = inputCwd || (typeof snapshot.cwd === 'string' && snapshot.cwd.trim() !== '' ? snapshot.cwd.trim() : null)
     const ingest = openIngest({
       root: store.root,
       sessionId,
+      ...(batchCwd ? { cwd: batchCwd } : {}),
       maxTokens: Number(config.consolidationMaxTokens) || 2048,
       threshold: Number(config.consolidationThreshold) || 0.5,
     })
-    const snapshot = Array.isArray(input.utterances)
-      ? { utterances: input.utterances, events: null }
-      : await loadSnapshot(sessionId)
     const landed = assistantLanded(snapshot, input.turn)
     const utterances = Array.isArray(snapshot.utterances) ? snapshot.utterances : []
     const lastSeq = Number((ingest.snapshot() || {}).lastSourceSeq || 0)
@@ -241,13 +280,13 @@ export function createGamPipeline(options = {}) {
       auditLine(audit, formatPipelineAudit({ sessionId, fresh: 0, summary: idleSummary(pendingBefore) }))
       return { result: empty, landed, snapshot }
     }
-    await ingestUtterances(ingest, fresh)
+    await ingestUtterances(ingest, fresh, batchCwd ? { cwd: batchCwd } : {})
     const pending = ingest.pending()
     const previousPending = pending.length
     let consolidated = null
     if (pending.length > 0) {
       const llm = await resolveLlm()
-      const consolidator = openConsolidator({ root: store.root, ingest, graph: store.graph, llm })
+      const consolidator = openConsolidator({ root: store.root, ingest, graph: store.graph, llm, dataDir: root })
       consolidated = await consolidator.consolidatePending({ limit: jobsPerTurnOf(config) })
     }
     const pendingAfterFallback = ingest.pending().length

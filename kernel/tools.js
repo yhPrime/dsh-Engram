@@ -4,6 +4,8 @@
  * 同一份数据、同一套语义；写入只走 engram_record（Provider 的通用 remember 被禁用）。
  * SDK 由 index.js 注入，测试用桩。
  */
+import fs from 'node:fs'
+import path from 'node:path'
 import { cjkBigrams, jaccard, stateSignature, stateSimilarity, tokenize } from './kernel.js'
 import {
   FEEDBACK_ETA,
@@ -28,6 +30,7 @@ import {
   tagCatalog,
   readColdStore,
   readManifest,
+  recordInjectionFeedback,
   readStore,
   resolveTypeForRecord,
   visibleExperiences,
@@ -51,7 +54,7 @@ import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
 import { getGamStore, syncExperienceGovernance } from './event/record-bridge.js'
 import { graphRecallSync, graphRecallWithModels } from './retrieval-graph/graph-recall.js'
-import { governanceViewOf, normalizeGovernanceMode } from './memory-governance.js'
+import { governanceViewOf, normalizeGovernanceMode, scopeEligibilityOf, workspaceKeyOf } from './memory-governance.js'
 import { createLocalModels } from './models/index.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildAutoSkillDraft, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, familyKeyOf, lintSkillBody, listSkills, listSkillsCached, matchSkill, readSkillBySlug, renderSkillSections, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
@@ -782,6 +785,13 @@ export function buildTools(defineTool, config = {}) {
     execute(args = {}, exec) {
       const dataDir = dataDirOf()
       const trustMode = normalizeGovernanceMode(config.trustGovernance)
+      // P2 作用域隔离（与 trustGovernance 独立）：off/shadow 不改旧回执；on 时默认按当前工作区/会话过滤。
+      const scopeMode = normalizeGovernanceMode(config.scopeIsolation)
+      const scopeOn = scopeMode === 'on'
+      const includeCrossScope = args.includeCrossScope === true
+      const hostScope = hostSessionOf(exec)
+      const scopeWorkspaceKey = workspaceKeyOf(hostScope.cwd !== '' ? hostScope.cwd : (config.cwd || process.cwd()))
+      const scopeSessionId = hostScope.sessionId || ''
       // cold:true 只查冷档（P2）：冷档默认不参与召回，这是显式入口；cold 模式只读、不写盘。
       const coldMode = args.cold === true
       // 显式按技能取（0.21.0 P0）：`engram_recall({skill:'<slug>', load:true})`。
@@ -1197,20 +1207,76 @@ export function buildTools(defineTool, config = {}) {
       // tagRank=on 时标签重排会压低「展示条最高词面相似度」，此时清空会把正常召回打成 0 条；
       // 自动标签是加分信号，不该拥有「清空候选」的权力，所以 on 档跳过这道清空。
       if (result.weak === true && Number(result.topSimilarity || 0) < 0.2 && !tagRankAppliedNow) result.candidates = []
-      // P1：主动召回不过滤候选；仅 on 时给每条 candidate/evidence[0] 附治理视图。
-      if (trustMode === 'on') {
-        const governanceRows = new Map()
+      // P2 作用域（与可信治理独立）：on 默认过滤；includeCrossScope:true 保留并在 governance.crossScope 标注；
+      // off/shadow 不改旧回执（shadow 的 wouldFilter 统计在 passive 路径的 governance.scope）。
+      const legacyScopeAnnotate = scopeOn || trustMode === 'on'
+      const legacyScopeSession = scopeSessionId !== '' ? scopeSessionId : (activeSession && activeSession.sessionId ? String(activeSession.sessionId) : '')
+      const legacyScopeStats = { filtered: 0, byReason: {}, eligible: 0 }
+      const candidateCrossScope = new Map()
+      let governanceRows = null
+      if (legacyScopeAnnotate) {
+        governanceRows = new Map()
         for (const row of Array.isArray(store.experiences) ? store.experiences : []) {
           if (row !== null && typeof row === 'object' && row.id !== undefined) governanceRows.set(String(row.id), row)
         }
+      }
+      if (scopeOn) {
+        const scopeContext = { mode: 'on', workspaceKey: scopeWorkspaceKey, sessionId: legacyScopeSession }
+        const kept = []
+        for (const candidate of result.candidates) {
+          if (candidate === null || typeof candidate !== 'object') {
+            kept.push(candidate)
+            continue
+          }
+          const evidence = Array.isArray(candidate.evidence) ? candidate.evidence : []
+          const first = evidence[0]
+          const primaryRow = first !== null && typeof first === 'object' ? (governanceRows.get(String(first.id)) || first) : candidate
+          const primaryVerdict = scopeEligibilityOf(primaryRow, scopeContext)
+          const isCross = primaryVerdict.eligible !== true
+          if (!isCross) legacyScopeStats.eligible += 1
+          if (isCross && !includeCrossScope) {
+            legacyScopeStats.filtered += 1
+            legacyScopeStats.byReason[primaryVerdict.reason] = (legacyScopeStats.byReason[primaryVerdict.reason] || 0) + 1
+            continue
+          }
+          if (!includeCrossScope && evidence.length > 1) {
+            const keptEvidence = evidence.filter((item) => {
+              if (item === null || typeof item !== 'object') return true
+              const row = governanceRows.get(String(item.id)) || item
+              return scopeEligibilityOf(row, scopeContext).eligible === true
+            })
+            if (keptEvidence.length === 0) {
+              legacyScopeStats.filtered += 1
+              legacyScopeStats.byReason[primaryVerdict.reason] = (legacyScopeStats.byReason[primaryVerdict.reason] || 0) + 1
+              continue
+            }
+            candidate.evidence = keptEvidence
+          }
+          candidateCrossScope.set(candidate, isCross)
+          kept.push(candidate)
+        }
+        result.candidates = kept
+      }
+      if (legacyScopeAnnotate) {
+        const scopeContext = { mode: 'on', workspaceKey: scopeWorkspaceKey, sessionId: legacyScopeSession }
         for (const candidate of result.candidates) {
           if (candidate === null || typeof candidate !== 'object') continue
           const first = Array.isArray(candidate.evidence) ? candidate.evidence[0] : null
           const row = first !== null && typeof first === 'object' ? governanceRows.get(String(first.id)) : null
           const view = governanceViewOf(row || first || candidate)
+          if (scopeOn) {
+            const isCross = candidateCrossScope.has(candidate)
+              ? candidateCrossScope.get(candidate)
+              : scopeEligibilityOf(row || first || candidate, scopeContext).eligible !== true
+            candidateCrossScope.set(candidate, isCross)
+            view.crossScope = isCross
+          }
           candidate.governance = view
           if (first !== null && typeof first === 'object') first.governance = view
         }
+      }
+      if (scopeOn) {
+        result.scope = { mode: 'on', enforced: true, includeCrossScope, filtered: legacyScopeStats.filtered, eligible: legacyScopeStats.eligible, byReason: legacyScopeStats.byReason }
       }
       result.pendingSkills = pendingSkills
       // 归纳提示（实验，2026-11-07）：同族样本够多时给一段原料让模型自己归纳；config.induction=false 可关。
@@ -1297,7 +1363,8 @@ export function buildTools(defineTool, config = {}) {
         }
         // 类型路由影子（P1）：只追加元数据，candidates 保持原顺序/数量（上面所有步骤已完成）。
         if (tagShadowEnabled) payload.tagShadow = buildTagShadow()
-        if (trustMode === 'on') attachRecallGovernance(payload, result)
+        if (scopeOn && result.scope !== undefined) payload.scope = result.scope
+        if (trustMode === 'on' || scopeOn) attachRecallGovernance(payload, result)
       }
       logUsage(dataDir, {
         tool: 'engram_recall',
@@ -1333,6 +1400,18 @@ export function buildTools(defineTool, config = {}) {
           }
           : {}),
         chars: measure(payload),
+        ...(scopeOn
+          ? {
+            scope: {
+              mode: 'on',
+              enforced: true,
+              includeCrossScope,
+              filtered: legacyScopeStats.filtered,
+              eligible: legacyScopeStats.eligible,
+              byReason: legacyScopeStats.byReason,
+            },
+          }
+          : {}),
       }, usageOptions)
       return payload
       })
@@ -1356,6 +1435,7 @@ export function buildTools(defineTool, config = {}) {
         themeScore: Number.isFinite(Number(config.skillCardThemeScore)) ? Number(config.skillCardThemeScore) : 0.28,
         currentEnv: graphCurrentEnv,
       }
+      const graphScopeStats = {}
       const graphArgs = {
         dataDir,
         intent: String(args.intent || ''),
@@ -1363,6 +1443,11 @@ export function buildTools(defineTool, config = {}) {
         now: Date.now(),
         skillCard: skillCardOptions,
         governanceMode: trustMode,
+        scopeIsolation: scopeMode,
+        workspaceKey: scopeWorkspaceKey,
+        sessionId: scopeSessionId,
+        includeCrossScope,
+        ...(scopeOn ? { scopeStats: graphScopeStats } : {}),
       }
 
       const finalizeGraphRecall = (graphPayload) => {
@@ -1403,7 +1488,8 @@ export function buildTools(defineTool, config = {}) {
           payload.pendingSkills = pendingSkills
           if (marked > 0) payload.marked = marked
           if (adopted > 0) payload.adopted = adopted
-          if (trustMode === 'on') attachRecallGovernance(payload, graphPayload)
+          if (scopeOn && graphPayload.scope !== undefined) payload.scope = graphPayload.scope
+          if (trustMode === 'on' || scopeOn) attachRecallGovernance(payload, graphPayload)
         }
         logUsage(dataDir, {
           tool: 'engram_recall',
@@ -1422,6 +1508,17 @@ export function buildTools(defineTool, config = {}) {
           marked: args.mark === true,
           markedCount: marked,
           chars: measure(payload),
+          ...(scopeOn
+            ? {
+              scope: {
+                mode: 'on',
+                enforced: true,
+                includeCrossScope,
+                ...graphScopeStats,
+                filtered: graphPayload.scope && typeof graphPayload.scope.filtered === 'number' ? graphPayload.scope.filtered : 0,
+              },
+            }
+            : {}),
         }, usageOptions)
         return payload
       }
@@ -1443,8 +1540,10 @@ export function buildTools(defineTool, config = {}) {
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     execute(args = {}) {
       const dataDir = dataDirOf()
+      const hasSignal = args.signal !== undefined && args.signal !== null && String(args.signal).trim() !== ''
       // 技能反馈：id 形如 skill:<slug> 时改技能账本，而不是经验条。
       if (String(args.id || '').startsWith('skill:')) {
+        if (hasSignal) throw new Error('signal 只适用于经验条目，不能标记技能；技能请用 result（helped / hurt / neutral）')
         // 裸 slug 可能省略套件前缀：解析成真实 id；找不到/有歧义要明确报错（以前静默成功但账本不写）。
         const slug = resolveSkillId(dataDir, String(args.id).slice('skill:'.length))
         if (args.result === 'neutral') {
@@ -1468,36 +1567,106 @@ export function buildTools(defineTool, config = {}) {
       }
       return withStoreLock(dataDir, () => {
       const store = readStore(dataDir)
-      const result = applyFeedback(store, args.id, { result: args.result, intent: args.intent, note: args.note }, { eta: config.feedbackEta, decayDays: config.feedbackDecayDays })
-      writeStore(dataDir, store)
-      logUsage(dataDir, {
-        tool: 'engram_feedback',
-        id: result.id,
-        result: result.result,
-        G_before: result.G_before,
-        G_after: result.G_after,
-      }, usageOptions)
+      const hasResult = args.result !== undefined && args.result !== null && String(args.result).trim() !== ''
+      // 两者都没给时仍交给 applyFeedback，保留旧的 result 必填报错；仅 signal 时跳过用后反馈账。
+      const result = hasResult || !hasSignal
+        ? applyFeedback(store, args.id, { result: args.result, intent: args.intent, note: args.note }, { eta: config.feedbackEta, decayDays: config.feedbackDecayDays })
+        : null
+      // P2-2：注入负反馈与用后反馈分账；同时给时先记 G 反馈再记注入账，单次写盘。
+      const injection = hasSignal
+        ? recordInjectionFeedback(store, args.id, { signal: args.signal, note: args.note, intent: args.intent })
+        : null
+      if (result !== null || injection !== null) writeStore(dataDir, store)
       const active = visibleExperiences(store)
+      const activeRow = (Array.isArray(store.experiences) ? store.experiences : [])
+        .find((item) => item !== null && typeof item === 'object' && String(item.id) === String((result || injection).id))
+      if (result !== null) {
+        logUsage(dataDir, {
+          tool: 'engram_feedback',
+          id: result.id,
+          result: result.result,
+          ...(injection === null ? {} : { signal: injection.signal }),
+          G_before: result.G_before,
+          G_after: result.G_after,
+        }, usageOptions)
+      } else {
+        logUsage(dataDir, {
+          tool: 'engram_feedback',
+          id: injection.id,
+          result: `signal:${injection.signal}`,
+          signal: injection.signal,
+          G_before: activeRow ? Number(activeRow.G) || 0 : 0,
+          G_after: activeRow ? Number(activeRow.G) || 0 : 0,
+        }, usageOptions)
+      }
       // P1：反馈写库成功后同步图节点治理投影；图里没有该经验节点时 sync 返回 skipped，不建孤儿。
       let gamSync = null
-      if (config.gamStore === true) {
-        const feedbackRow = (Array.isArray(store.experiences) ? store.experiences : [])
-          .find((item) => item !== null && typeof item === 'object' && String(item.id) === String(result.id))
-        gamSync = syncGovernanceForGam(dataDir, feedbackRow || result, 'feedback')
+      if (config.gamStore === true && result !== null) {
+        gamSync = syncGovernanceForGam(dataDir, activeRow || result, 'feedback')
+      }
+      // P2-2 审计：只在 GAM 已存在时追加一条 feedback 事件（只追加，不建节点、不重写历史）；失败不回滚主写。
+      let gamAudit = null
+      if (injection !== null && config.gamStore === true) {
+        try {
+          if (fs.existsSync(path.join(dataDir, 'gam'))) {
+            const auditPayload = {
+              injectionFeedback: true,
+              experienceId: injection.id,
+              signal: injection.signal,
+              injectionFeedbackState: injection.injectionFeedback,
+            }
+            if (typeof args.note === 'string' && args.note.trim() !== '') auditPayload.note = args.note.trim().slice(0, 200)
+            if (typeof args.intent === 'string' && args.intent.trim() !== '') auditPayload.intent = args.intent.trim().slice(0, 200)
+            const event = getGamStore(dataDir).events.append({ kind: 'feedback', actor: { kind: 'user' }, source: { kind: 'tool' }, payload: auditPayload })
+            gamAudit = { ok: true, ...(event && event.id !== undefined ? { eventId: event.id } : {}), ...(event && event.seq !== undefined ? { eventSeq: event.seq } : {}) }
+          }
+        } catch (error) {
+          gamAudit = {
+            ok: false,
+            error: {
+              code: error && error.code ? String(error.code) : 'GAM_AUDIT_FAILED',
+              message: clipText(String(error && error.message ? error.message : error), 300),
+            },
+          }
+        }
       }
       // 提示里写实际用的 η：配置改过 feedbackEta 时不能还硬编码 0.35（2026-11-07 验收）。
       const effectiveEta = Number.isFinite(Number(config.feedbackEta)) ? Number(config.feedbackEta) : FEEDBACK_ETA
       const covered = active.filter((item) => item.feedback !== null && typeof item.feedback === 'object'
         && (Number(item.feedback.helped) || 0) + (Number(item.feedback.hurt) || 0) + (Number(item.feedback.neutral) || 0) > 0).length
+      if (result === null) {
+        return {
+          action: 'feedback',
+          id: injection.id,
+          signal: injection.signal,
+          injectionFeedback: injection.injectionFeedback,
+          injectionPenalty: injection.penalty,
+          injectionGovernanceReason: injection.governanceReason,
+          G_before: activeRow ? Number(activeRow.G) || 0 : 0,
+          G_after: activeRow ? Number(activeRow.G) || 0 : 0,
+          changed: false,
+          hint: `已记录注入负反馈（signal=${injection.signal}）：只记注入分账，不改 G、outcome 或 helped/hurt；读侧按 rankPenaltyOf 决定降权/隔离。`,
+          feedbackCovered: covered,
+          count: active.length,
+          ...(gamAudit === null ? {} : { gamAudit }),
+        }
+      }
       return {
         action: 'feedback',
         ...result,
+        ...(injection === null ? {} : {
+          signal: injection.signal,
+          injectionFeedback: injection.injectionFeedback,
+          injectionPenalty: injection.penalty,
+          injectionGovernanceReason: injection.governanceReason,
+        }),
         hint: result.result === 'neutral'
           ? 'neutral 只计数，G 不变（没有证据说明这条更有效或更差）。'
           : `G ${result.G_before} → ${result.G_after}（EMA η=${effectiveEta}）：下次召回按新回报排序；outcome 仍记的是首次结果。`,
         feedbackCovered: covered,
         count: active.length,
         ...(gamSync === null ? {} : { gamSync }),
+        ...(gamAudit === null ? {} : { gamAudit }),
       }
       })
     },

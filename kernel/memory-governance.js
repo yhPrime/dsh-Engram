@@ -126,6 +126,36 @@ export function scopeFromCwd(cwd) {
   return text === '' ? 'unknown' : 'workspace'
 }
 
+/** P2：规范化 cwd 后生成稳定短键（Windows 反斜杠/大小写/尾斜杠/首尾空白归一；空或非字符串→''）。纯确定性。 */
+export function workspaceKeyOf(cwd) {
+  if (typeof cwd !== 'string') return ''
+  let text = cwd.trim().replace(/\\/gu, '/').toLowerCase()
+  if (text === '') return ''
+  while (text.length > 1 && text.endsWith('/')) text = text.slice(0, -1)
+  if (text === '') return ''
+  let h1 = 0x811c9dc5
+  let h2 = 0x9e3779b9
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ code, 0x01000193) >>> 0
+    h2 = Math.imul(h2 ^ code, 0x01000193) >>> 0
+  }
+  const hex = (n) => (n >>> 0).toString(16).padStart(8, '0')
+  return 'ws_' + hex(h1) + hex(h2)
+}
+
+/** 条目自身记录的 workspaceKey；老治理结构没有该字段时由 source.cwd/cwd 现算；都没有→''。 */
+function workspaceKeyOfEntry(input, raw) {
+  // 显式记录的 workspaceKey（含 ''）优先；只有老治理结构完全没有该字段时才回退由 cwd 现算。
+  if (raw && typeof raw === 'object' && typeof raw.workspaceKey === 'string') {
+    return raw.workspaceKey.trim()
+  }
+  const attrs = input && typeof input === 'object' && input.attributes && typeof input.attributes === 'object' ? input.attributes : {}
+  const source = raw && raw.source && typeof raw.source === 'object' ? raw.source : {}
+  const cwd = source.cwd || (input && typeof input === 'object' ? (input.cwd || attrs.cwd) : '') || ''
+  return workspaceKeyOf(cwd)
+}
+
 function deriveScope(entity, explicitScope) {
   const raw = explicitScope !== undefined ? explicitScope : (entity && entity.scope)
   const normalized = normalizeScope(raw)
@@ -540,7 +570,13 @@ export function evaluateExperienceGovernance(row, options = {}) {
     || experienceSourceOf(input, { now })
   const observedAt = isoOf(options.observedAt) || isoOf(existing && existing.observedAt)
     || isoOf(input.observedAt) || isoOf(input.registeredAt) || isoOf(input.ts) || isoOf(input.createdAt) || now
-  const scope = deriveScope(input, options.scope !== undefined ? options.scope : (existing && existing.scope && existing.scope !== 'unknown' ? existing.scope : undefined))
+  // 治理来源（options.source）显式给出了 cwd/sessionId 时也参与范围推导（如 memory-governance 构建器仅传来源的场景）。
+  const scopeEntity = {
+    ...input,
+    ...(input.cwd ? {} : (source && source.cwd ? { cwd: source.cwd } : {})),
+    ...(input.sessionId ? {} : (source && source.sessionId ? { sessionId: source.sessionId } : {})),
+  }
+  const scope = deriveScope(scopeEntity, options.scope !== undefined ? options.scope : (existing && existing.scope && existing.scope !== 'unknown' ? existing.scope : undefined))
   const origin = originOfRow(input)
 
   const appliesTo = normalizeAppliesToObject(input.appliesTo)
@@ -624,6 +660,7 @@ export function evaluateExperienceGovernance(row, options = {}) {
     reason = 'unconfirmed'
   }
 
+  const workspaceKey = workspaceKeyOf((source && source.cwd) || input.cwd || (existing && existing.source && existing.source.cwd) || '')
   return {
     version: GOVERNANCE_VERSION,
     kind: 'experience',
@@ -631,6 +668,7 @@ export function evaluateExperienceGovernance(row, options = {}) {
     reason,
     source,
     scope,
+    workspaceKey,
     observedAt,
     evaluatedAt: now,
     confirmedBy,
@@ -700,6 +738,7 @@ export function buildAtomGovernance(atomic, options = {}) {
   const now = isoOf(options.now) || isoOf(page.createdAt) || isoOf(job.createdAt) || resolveNow(null)
   const source = sourceFromContext({ ...options, now }, { atomic: atom })
   const scope = deriveScope({ scope: options.scope ?? atom.scope, cwd: source.cwd || options.cwd, sessionId: source.sessionId })
+  const workspaceKey = workspaceKeyOf(source.cwd || options.cwd || job.cwd || '')
   const observedAt = isoOf(options.observedAt) || isoOf(atom.observedAt) || isoOf(page.createdAt) || isoOf(job.createdAt) || now
   const declaration = resolveDeclaration(atom, options, page)
 
@@ -730,6 +769,7 @@ export function buildAtomGovernance(atomic, options = {}) {
     reason,
     source,
     scope,
+    workspaceKey,
     observedAt,
     evaluatedAt: now,
     confirmedBy,
@@ -746,6 +786,7 @@ export function buildThemeGovernance(theme, options = {}) {
   const now = isoOf(options.now) || isoOf(page.createdAt) || isoOf(job.createdAt) || resolveNow(null)
   const source = sourceFromContext({ ...options, now }, { atomic: node })
   const scope = deriveScope({ scope: options.scope ?? node.scope ?? (node.attributes && node.attributes.scope), cwd: source.cwd || options.cwd, sessionId: source.sessionId })
+  const workspaceKey = workspaceKeyOf(source.cwd || options.cwd || job.cwd || '')
   const observedAt = isoOf(options.observedAt) || isoOf(node.observedAt) || isoOf(page.createdAt) || isoOf(job.createdAt) || now
   return {
     version: GOVERNANCE_VERSION,
@@ -754,6 +795,7 @@ export function buildThemeGovernance(theme, options = {}) {
     reason: 'theme-context',
     source,
     scope,
+    workspaceKey,
     observedAt,
     evaluatedAt: now,
     confirmedBy: null,
@@ -846,6 +888,7 @@ export function legacyGovernanceView(input, options = {}) {
     sourceKind: null,
     sourceDetail: null,
     scope: 'unknown',
+    workspaceKey: '',
     observedAt: inferObservedAtOf(input),
     evaluatedAt: null,
     confirmedBy: null,
@@ -875,6 +918,7 @@ export function governanceViewOf(input, options = {}) {
     sourceKind: hasSourceKind ? source.kind : null,
     sourceDetail: hasSourceKind ? source : null,
     scope: normalizeScope(raw.scope),
+    workspaceKey: workspaceKeyOfEntry(input, raw),
     observedAt: isoOf(raw.observedAt) || null,
     evaluatedAt: isoOf(raw.evaluatedAt) || null,
     confirmedBy: raw.confirmedBy === 'user' ? 'user' : null,
@@ -909,6 +953,58 @@ export function passiveEligibilityOf(entry, options = {}) {
 
 export function isPassivelyEligible(entry, options = {}) {
   return passiveEligibilityOf(entry, options).eligible === true
+}
+
+/**
+ * P2 作用域准入（与可信治理独立）。mode!=='on' 恒允许且 enforced=false；
+ * on：legacy（旧无 governance）兼容允许；global 允许；workspace 需 context.workspaceKey 非空且等于条目 workspaceKey；
+ * session 需 context.sessionId 非空且等于条目来源/自身 sessionId；unknown 一律拒绝。
+ * @returns {{eligible:boolean, enforced:boolean, reason:string}}
+ */
+export function scopeEligibilityOf(input, context = {}) {
+  const ctx = context && typeof context === 'object' ? context : {}
+  const mode = normalizeGovernanceMode(ctx.mode !== undefined ? ctx.mode : ctx.governanceMode)
+  if (mode !== 'on') return { eligible: true, enforced: false, reason: 'not-enforced' }
+  const raw = rawGovernanceOf(input)
+  if (raw === null) return { eligible: true, enforced: true, reason: 'legacy' }
+  const scope = normalizeScope(raw.scope)
+  if (scope === 'global') return { eligible: true, enforced: true, reason: 'global' }
+  if (scope === 'workspace') {
+    const ctxKey = typeof ctx.workspaceKey === 'string' ? ctx.workspaceKey.trim() : ''
+    if (ctxKey === '') return { eligible: false, enforced: true, reason: 'workspace-unknown' }
+    const entryKey = workspaceKeyOfEntry(input, raw)
+    if (entryKey === '' || entryKey !== ctxKey) return { eligible: false, enforced: true, reason: 'workspace-mismatch' }
+    return { eligible: true, enforced: true, reason: 'workspace' }
+  }
+  if (scope === 'session') {
+    const ctxSid = typeof ctx.sessionId === 'string' ? ctx.sessionId.trim() : ''
+    if (ctxSid === '') return { eligible: false, enforced: true, reason: 'session-mismatch' }
+    const attrs = input && typeof input === 'object' && input.attributes && typeof input.attributes === 'object' ? input.attributes : {}
+    const source = raw.source && typeof raw.source === 'object' ? raw.source : (raw.sourceDetail && typeof raw.sourceDetail === 'object' ? raw.sourceDetail : {})
+    const candidates = [source.sessionId, input && input.sessionId, input && input.source && input.source.sessionId, attrs.sessionId]
+    const matched = candidates.some((sid) => typeof sid === 'string' && sid.trim() !== '' && sid.trim() === ctxSid)
+    return matched ? { eligible: true, enforced: true, reason: 'session' } : { eligible: false, enforced: true, reason: 'session-mismatch' }
+  }
+  return { eligible: false, enforced: true, reason: 'scope-unknown' }
+}
+
+/** P2 统计 helper：按“假设切到 on”统计一组条目的作用域分布与会被过滤的条数（shadow 记账用，不改输出）。 */
+export function scopeDistributionOf(inputs, context = {}) {
+  const entries = Array.isArray(inputs) ? inputs : []
+  const ctx = context && typeof context === 'object' ? context : {}
+  const stats = { mode: 'on', total: entries.length, eligible: 0, wouldFilter: 0, byScope: { workspace: 0, global: 0, session: 0, unknown: 0, legacy: 0 }, byReason: {} }
+  for (const entry of entries) {
+    const raw = rawGovernanceOf(entry)
+    const scopeLabel = raw === null ? 'legacy' : normalizeScope(raw.scope)
+    stats.byScope[scopeLabel] = (stats.byScope[scopeLabel] || 0) + 1
+    const verdict = scopeEligibilityOf(entry, { mode: 'on', workspaceKey: ctx.workspaceKey, sessionId: ctx.sessionId })
+    if (verdict.eligible) stats.eligible += 1
+    else {
+      stats.wouldFilter += 1
+      stats.byReason[verdict.reason] = (stats.byReason[verdict.reason] || 0) + 1
+    }
+  }
+  return stats
 }
 
 /* -------------------------------------------------------------------------- */

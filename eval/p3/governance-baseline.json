@@ -1,0 +1,813 @@
+{
+  "tool": "governance-eval",
+  "version": "1.0.0",
+  "readOnly": true,
+  "generatedAt": "2026-12-15T06:00:00.000Z",
+  "generatedAtMs": 1797314400000,
+  "dataDir": "<temp-data-dir>",
+  "evidenceLevel": "sufficient",
+  "inputs": {
+    "usageFile": "<temp-data-dir>/usage.jsonl",
+    "usageRows": 18,
+    "usageBadLines": 0,
+    "usageFiles": [
+      {
+        "path": "<temp-data-dir>/usage.jsonl",
+        "rows": 18,
+        "badLines": 0
+      }
+    ],
+    "llmFile": "<temp-data-dir>/llm-usage.jsonl",
+    "llmExists": true,
+    "llmBadLines": 0,
+    "experienceSource": "manifest",
+    "experienceRows": 11,
+    "experienceBadLines": 0,
+    "experienceErrors": [],
+    "graphExists": true,
+    "graphNodes": 14,
+    "graphBadLines": 0,
+    "labelsProvided": true,
+    "labelsSource": "<temp-data-dir>/labels.gold.json",
+    "k": 3,
+    "includeMemoryIds": true
+  },
+  "A": {
+    "status": "ok",
+    "integrity": "ok",
+    "reason": null,
+    "failReasons": [],
+    "warnReasons": [],
+    "gamRoot": "<temp-data-dir>/gam",
+    "pages": {
+      "totalPages": 11,
+      "corruptPages": 0,
+      "latestCreatedAt": 1797314400000,
+      "latestCreatedAtIso": "2026-12-15T06:00:00.000Z"
+    },
+    "buffers": {
+      "totalEntries": 0,
+      "totalBytes": 0,
+      "totalTokens": 0,
+      "corruptFiles": 0
+    },
+    "queue": {
+      "counts": {
+        "complete": 0,
+        "pending": 0,
+        "retry": 0,
+        "quarantine": 0
+      },
+      "pending": 0,
+      "retry": 0,
+      "quarantine": 0,
+      "complete": 0,
+      "activeBacklog": 0,
+      "totalJobs": 0,
+      "oldestActiveAgeMs": null,
+      "oldestActiveAgeHours": null,
+      "queueFile": {
+        "badLines": 0,
+        "tailCorrupt": false
+      }
+    },
+    "graph": {
+      "nodes": 14,
+      "uniqueNodes": 14,
+      "latestWriteAt": 1797314400000,
+      "latestWriteAtIso": "2026-12-15T06:00:00.000Z",
+      "chainOk": true,
+      "chainErrors": 0,
+      "nodesBadLines": 0,
+      "pointersBadLines": 0,
+      "lagSecondsBehindLatestPage": 0,
+      "lagHoursBehindLatestPage": 0,
+      "lagMaxHours": 24
+    },
+    "checks": {
+      "gamExists": true,
+      "pagesClean": true,
+      "buffersClean": true,
+      "queueClean": true,
+      "chainOk": true,
+      "noBacklog": true,
+      "noQuarantine": true,
+      "graphLagWithinThreshold": true
+    },
+    "captureCompleteness": {
+      "status": "n/a",
+      "reason": "requires-session-source-probe-not-part-of-offline-eval"
+    },
+    "alerts": []
+  },
+  "B": {
+    "status": "ok",
+    "reason": null,
+    "k": 3,
+    "labelsProvided": true,
+    "labelCount": 12,
+    "metrics": {
+      "precisionAtK": 0.916667,
+      "precisionAtKMacro": 0.916667,
+      "precision": 0.916667,
+      "misInjectionRate": 0.083333,
+      "labeledInjections": 12,
+      "unlabeledInjections": 1,
+      "matchedLabels": 12,
+      "unmatchedLabels": 0,
+      "labeledItems": 36,
+      "labeledTopKItems": 36,
+      "relevantItems": 33,
+      "relevantTopK": 33,
+      "obsoleteLeakCount": 0,
+      "obsoleteLeakRate": 0,
+      "crossScopeLeakCount": 0,
+      "crossScopeLeakIds": [],
+      "labeledWorkspaces": 12,
+      "duplicateOccurrences": 1,
+      "duplicateRate": 0.027778,
+      "emptyRate": 0.076923
+    },
+    "operational": {
+      "counts": {
+        "inject": 13,
+        "injectSkipped": 1,
+        "shadow": 4,
+        "shadowSkipped": 0,
+        "other": 0
+      },
+      "skipped": {
+        "total": 2,
+        "reasons": {
+          "low-score": 1
+        }
+      },
+      "effectiveInjections": 13,
+      "injectedItems": 36,
+      "emptyInjections": 1,
+      "emptyRate": 0.076923,
+      "duplicateOccurrences": 1,
+      "duplicateRate": 0.027778,
+      "rowsWithDuplicates": 1,
+      "duplicateRowsRate": 0.076923,
+      "duplicateExamples": [
+        {
+          "sessionId": "sess-bench-1",
+          "id": "exp_alpha_feedback",
+          "at": "2026-12-15T01:02:00.000Z"
+        }
+      ],
+      "obsoleteLeakCount": 0,
+      "obsoleteLeakRate": 0,
+      "obsoleteLeakIds": [],
+      "shadow": {
+        "rows": 4,
+        "items": 8,
+        "duplicateOccurrences": 0,
+        "obsoleteLeakCount": 3,
+        "obsoleteLeakIds": [
+          "exp_old_pref_A",
+          "exp_deleted_beta",
+          "exp_expired_alpha"
+        ],
+        "warnings": [
+          "shadow-would-leak:exp_old_pref_A,exp_deleted_beta,exp_expired_alpha"
+        ],
+        "skipped": 1
+      },
+      "governance": {
+        "rowsWithGovernance": 12,
+        "rowsWithoutGovernance": 1,
+        "experienceEvaluated": 29,
+        "memoryEvaluated": 7,
+        "experience": {
+          "trusted": 11,
+          "candidate": 16,
+          "context": 0,
+          "legacy": 2,
+          "shares": {
+            "trusted": 0.37931,
+            "candidate": 0.551724,
+            "context": 0,
+            "legacy": 0.068966
+          }
+        },
+        "memory": {
+          "trusted": 2,
+          "candidate": 3,
+          "context": 2,
+          "legacy": 0,
+          "shares": {
+            "trusted": 0.285714,
+            "candidate": 0.428571,
+            "context": 0.285714,
+            "legacy": 0
+          }
+        },
+        "candidateCount": 19,
+        "eligibleReported": 36,
+        "wouldFilterReported": 19,
+        "wouldFilterEstimated": 19,
+        "wouldFilterSource": "usage-governance.wouldFilter",
+        "emptyIfEnforcedRows": 3
+      }
+    },
+    "labeledInjections": 12,
+    "unlabeledInjections": 1,
+    "unmatchedLabels": 0
+  },
+  "C": {
+    "status": "ok",
+    "overall": {
+      "total": 14,
+      "levels": {
+        "trusted": 3,
+        "candidate": 9,
+        "context": 1,
+        "legacy": 1
+      },
+      "trustedShare": 0.214286,
+      "candidateShare": 0.642857,
+      "contextShare": 0.071429,
+      "legacyShare": 0.071429,
+      "note": "经验行 + 非经验图节点（原子/主题）；图里的经验节点是经验行的治理投影，单列在 experienceNodeProjections，不重复计入。"
+    },
+    "experiences": {
+      "total": 11,
+      "withGovernance": 10,
+      "missingGovernance": 1,
+      "explicitLegacyLevel": 0,
+      "levels": {
+        "trusted": 2,
+        "candidate": 8,
+        "context": 0,
+        "legacy": 1
+      },
+      "trustedShare": 0.181818,
+      "candidateShare": 0.727273,
+      "contextShare": 0,
+      "legacyShare": 0.090909,
+      "byReason": {
+        "feedback-qualified": 1,
+        "auto-recorded": 3,
+        "negative-feedback": 1,
+        "legacy-unverified": 1,
+        "review-expired": 1,
+        "lifecycle-deleted": 1,
+        "manual-reviewed": 1,
+        "lifecycle-superseded": 1,
+        "evidence-incomplete": 1
+      },
+      "byScope": {
+        "workspace": 9,
+        "global": 1,
+        "session": 0,
+        "unknown": 1
+      },
+      "candidate": {
+        "total": 8,
+        "promotable": {
+          "total": 1,
+          "feedbackQualified": 0,
+          "evidenceIncomplete": 1,
+          "blockedByLifecycle": 4,
+          "missingFields": {
+            "appliesTo": 8,
+            "notApplicable": 8,
+            "reviewNote": 7,
+            "reviewAfter": 7
+          },
+          "candidatesByReason": {
+            "auto-recorded": 3,
+            "negative-feedback": 1,
+            "review-expired": 1,
+            "lifecycle-deleted": 1,
+            "lifecycle-superseded": 1,
+            "evidence-incomplete": 1
+          }
+        }
+      }
+    },
+    "memoryNodes": {
+      "total": 3,
+      "withGovernance": 3,
+      "missingGovernance": 0,
+      "explicitLegacyLevel": 0,
+      "levels": {
+        "trusted": 1,
+        "candidate": 1,
+        "context": 1,
+        "legacy": 0
+      },
+      "trustedShare": 0.333333,
+      "candidateShare": 0.333333,
+      "contextShare": 0.333333,
+      "legacyShare": 0,
+      "byReason": {
+        "user-explicit-preference": 1,
+        "unverified-fact": 1,
+        "auto-extracted": 1
+      },
+      "byScope": {
+        "workspace": 2,
+        "global": 1,
+        "session": 0,
+        "unknown": 0
+      },
+      "candidate": {
+        "total": 1,
+        "promotable": {
+          "total": 0,
+          "feedbackQualified": 0,
+          "evidenceIncomplete": 0,
+          "blockedByLifecycle": 0,
+          "missingFields": {},
+          "candidatesByReason": {
+            "auto-extracted": 1
+          }
+        }
+      }
+    },
+    "experienceNodeProjections": {
+      "total": 11,
+      "withGovernance": 10,
+      "missingGovernance": 1,
+      "explicitLegacyLevel": 0,
+      "levels": {
+        "trusted": 2,
+        "candidate": 8,
+        "context": 0,
+        "legacy": 1
+      },
+      "trustedShare": 0.181818,
+      "candidateShare": 0.727273,
+      "contextShare": 0,
+      "legacyShare": 0.090909,
+      "byReason": {
+        "feedback-qualified": 1,
+        "manual-reviewed": 1,
+        "auto-recorded": 3,
+        "negative-feedback": 1,
+        "legacy-unverified": 1,
+        "lifecycle-superseded": 1,
+        "review-expired": 1,
+        "lifecycle-deleted": 1,
+        "evidence-incomplete": 1
+      },
+      "byScope": {
+        "workspace": 9,
+        "global": 1,
+        "session": 0,
+        "unknown": 1
+      },
+      "candidate": {
+        "total": 8,
+        "promotable": {
+          "total": 1,
+          "feedbackQualified": 0,
+          "evidenceIncomplete": 1,
+          "blockedByLifecycle": 4,
+          "missingFields": {
+            "appliesTo": 8,
+            "notApplicable": 8,
+            "reviewNote": 7,
+            "reviewAfter": 7
+          },
+          "candidatesByReason": {
+            "auto-recorded": 3,
+            "negative-feedback": 1,
+            "lifecycle-superseded": 1,
+            "review-expired": 1,
+            "lifecycle-deleted": 1,
+            "evidence-incomplete": 1
+          }
+        }
+      }
+    },
+    "promotion": {
+      "observedPromotionRate": null,
+      "observedPromotionReason": "no-history-in-snapshot",
+      "potentialCandidates": 1,
+      "potentialShareOfCandidates": 0.111111,
+      "note": "按纯规则估计的潜在可提升候选（feedback-qualified: helped>=3 且 helped/(helped+hurt)>=0.8；evidence-incomplete: 缺证据可补）；真实候选→可信提升率需要时间序列/历史版本，快照无法观测，返回 n/a。"
+    }
+  },
+  "D": {
+    "status": "ok",
+    "usage": {
+      "totalRows": 18,
+      "inject": {
+        "rows": 13,
+        "charsRows": 13,
+        "charsTotal": 1027,
+        "charsAvg": 79,
+        "estimatedTokensStatus": "ok",
+        "estimatedTokensReason": null,
+        "estimatedTokensTotal": 365,
+        "estimatedTokensAvg": 30.4167,
+        "estimatedTokensRows": 12,
+        "missingEstimatedTokensRows": 1,
+        "tokenEstimateMethods": {
+          "text-heuristic": 12
+        },
+        "costStatus": "ok",
+        "costReason": null,
+        "costEstimateTotalUSD": 0.000145,
+        "costEstimateRows": 11,
+        "costEstimatedRows": 11,
+        "missingRateRows": 2,
+        "currencies": [
+          "USD"
+        ]
+      },
+      "shadow": {
+        "rows": 4,
+        "charsRows": 4,
+        "charsTotal": 298,
+        "charsAvg": 74.5,
+        "estimatedTokensStatus": "ok",
+        "estimatedTokensReason": null,
+        "estimatedTokensTotal": 108,
+        "estimatedTokensAvg": 27,
+        "estimatedTokensRows": 4,
+        "missingEstimatedTokensRows": 0,
+        "tokenEstimateMethods": {
+          "text-heuristic": 4
+        },
+        "costStatus": "ok",
+        "costReason": null,
+        "costEstimateTotalUSD": 0.000031,
+        "costEstimateRows": 4,
+        "costEstimatedRows": 4,
+        "missingRateRows": 0,
+        "currencies": [
+          "USD"
+        ]
+      },
+      "all": {
+        "rows": 18,
+        "charsRows": 18,
+        "charsTotal": 1378,
+        "charsAvg": 76.5556,
+        "estimatedTokensStatus": "ok",
+        "estimatedTokensReason": null,
+        "estimatedTokensTotal": 490,
+        "estimatedTokensAvg": 28.8235,
+        "estimatedTokensRows": 17,
+        "missingEstimatedTokensRows": 1,
+        "tokenEstimateMethods": {
+          "text-heuristic": 17
+        },
+        "costStatus": "ok",
+        "costReason": null,
+        "costEstimateTotalUSD": 0.000181,
+        "costEstimateRows": 16,
+        "costEstimatedRows": 16,
+        "missingRateRows": 2,
+        "currencies": [
+          "USD"
+        ]
+      },
+      "skipped": {
+        "total": 1,
+        "reasons": {
+          "low-score": 1
+        }
+      }
+    },
+    "tokenNote": "characters 与 estimatedTokens 分账：estimatedTokens 只取 usage 行里已有的估算字段，不由 chars 换算，也不宣称精确 token；旧行缺失 estimatedTokens 计为 missingEstimatedTokensRows。",
+    "llm": {
+      "status": "ok",
+      "reason": null,
+      "calls": 5,
+      "inputTokens": 3830,
+      "outputTokens": 832,
+      "totalTokens": 4662,
+      "unknownTokenCalls": 0,
+      "durationMsTotal": 3380,
+      "durationMsAvg": 676,
+      "durationRows": 5,
+      "degradedCalls": 1,
+      "degradedRate": 0.2,
+      "budgetHitCalls": 1,
+      "budgetHitRate": 0.2,
+      "byUsage": {
+        "classify": {
+          "calls": 2,
+          "inputTokens": 230,
+          "outputTokens": 32,
+          "totalTokens": 262,
+          "unknownTokenCalls": 0,
+          "durationMsTotal": 340,
+          "durationMsAvg": 170,
+          "durationRows": 2,
+          "degradedCalls": 0,
+          "degradedRate": 0,
+          "budgetHitCalls": 1,
+          "budgetHitRate": 0.5
+        },
+        "consolidate": {
+          "calls": 2,
+          "inputTokens": 2700,
+          "outputTokens": 400,
+          "totalTokens": 3100,
+          "unknownTokenCalls": 0,
+          "durationMsTotal": 1840,
+          "durationMsAvg": 920,
+          "durationRows": 2,
+          "degradedCalls": 1,
+          "degradedRate": 0.5,
+          "budgetHitCalls": 0,
+          "budgetHitRate": 0
+        },
+        "summarize": {
+          "calls": 1,
+          "inputTokens": 900,
+          "outputTokens": 400,
+          "totalTokens": 1300,
+          "unknownTokenCalls": 0,
+          "durationMsTotal": 1200,
+          "durationMsAvg": 1200,
+          "durationRows": 1,
+          "degradedCalls": 0,
+          "degradedRate": 0,
+          "budgetHitCalls": 0,
+          "budgetHitRate": 0
+        }
+      },
+      "byProvider": {
+        "bench-llm": {
+          "calls": 5,
+          "inputTokens": 3830,
+          "outputTokens": 832,
+          "totalTokens": 4662,
+          "unknownTokenCalls": 0,
+          "durationMsTotal": 3380,
+          "durationMsAvg": 676,
+          "durationRows": 5,
+          "degradedCalls": 1,
+          "degradedRate": 0.2,
+          "budgetHitCalls": 1,
+          "budgetHitRate": 0.2
+        }
+      },
+      "byModel": {
+        "flash": {
+          "calls": 3,
+          "inputTokens": 2790,
+          "outputTokens": 412,
+          "totalTokens": 3202,
+          "unknownTokenCalls": 0,
+          "durationMsTotal": 1950,
+          "durationMsAvg": 650,
+          "durationRows": 3,
+          "degradedCalls": 1,
+          "degradedRate": 0.333333,
+          "budgetHitCalls": 0,
+          "budgetHitRate": 0
+        },
+        "pro": {
+          "calls": 2,
+          "inputTokens": 1040,
+          "outputTokens": 420,
+          "totalTokens": 1460,
+          "unknownTokenCalls": 0,
+          "durationMsTotal": 1430,
+          "durationMsAvg": 715,
+          "durationRows": 2,
+          "degradedCalls": 0,
+          "degradedRate": 0,
+          "budgetHitCalls": 1,
+          "budgetHitRate": 0.5
+        }
+      },
+      "byProviderModel": {
+        "bench-llm/flash": {
+          "calls": 3,
+          "inputTokens": 2790,
+          "outputTokens": 412,
+          "totalTokens": 3202,
+          "unknownTokenCalls": 0,
+          "durationMsTotal": 1950,
+          "durationMsAvg": 650,
+          "durationRows": 3,
+          "degradedCalls": 1,
+          "degradedRate": 0.333333,
+          "budgetHitCalls": 0,
+          "budgetHitRate": 0
+        },
+        "bench-llm/pro": {
+          "calls": 2,
+          "inputTokens": 1040,
+          "outputTokens": 420,
+          "totalTokens": 1460,
+          "unknownTokenCalls": 0,
+          "durationMsTotal": 1430,
+          "durationMsAvg": 715,
+          "durationRows": 2,
+          "degradedCalls": 0,
+          "degradedRate": 0,
+          "budgetHitCalls": 1,
+          "budgetHitRate": 0.5
+        }
+      }
+    }
+  },
+  "gate": {
+    "advisoryOnly": true,
+    "mutatesConfig": false,
+    "autoSwitch": false,
+    "evidenceLevel": "sufficient",
+    "rules": {
+      "minLabeledItems": 30,
+      "maxDuplicateRate": 0.1,
+      "maxLeakCount": 0,
+      "maxGraphLagHours": 24,
+      "integrityRequiredForOn": "ok",
+      "note": "只有建议；不修改 settings、不切换默认、不写盘。"
+    },
+    "flags": {
+      "trustGovernance": {
+        "suggested": "on",
+        "advisoryOnly": true,
+        "blockers": [],
+        "warnings": [
+          "shadow-obsolete-leak:3（仅警示，不计入实注泄漏硬门）",
+          "shadow-would-leak:exp_old_pref_A,exp_deleted_beta,exp_expired_alpha"
+        ],
+        "evidence": {
+          "integrity": "ok",
+          "effectiveInjections": 13,
+          "shadowInjections": 4,
+          "labeledItems": 36,
+          "labeledInjections": 12,
+          "minLabeledItems": 30,
+          "precisionAtK": 0.916667,
+          "precision": 0.916667,
+          "misInjectionRate": 0.083333,
+          "duplicateRate": 0.027778,
+          "maxDuplicateRate": 0.1,
+          "obsoleteLeakCount": 0,
+          "maxLeakCount": 0,
+          "crossScopeLeakCount": 0,
+          "shadowObsoleteLeakCount": 3,
+          "emptyRate": 0.076923,
+          "candidateShare": 0.551724,
+          "trustedShare": 0.37931,
+          "legacyShare": 0.068966,
+          "wouldFilterEstimated": 19,
+          "governanceRowsWithGovernance": 12,
+          "supplyTotal": 14,
+          "supplyLevels": {
+            "trusted": 3,
+            "candidate": 9,
+            "context": 1,
+            "legacy": 1
+          },
+          "labelsProvided": true,
+          "supplyOverall": {
+            "total": 14,
+            "levels": {
+              "trusted": 3,
+              "candidate": 9,
+              "context": 1,
+              "legacy": 1
+            },
+            "trustedShare": 0.214286,
+            "candidateShare": 0.642857,
+            "contextShare": 0.071429,
+            "legacyShare": 0.071429,
+            "note": "经验行 + 非经验图节点（原子/主题）；图里的经验节点是经验行的治理投影，单列在 experienceNodeProjections，不重复计入。"
+          }
+        }
+      },
+      "scopeIsolation": {
+        "suggested": "on",
+        "advisoryOnly": true,
+        "blockers": [],
+        "warnings": [
+          "shadow-obsolete-leak:3（仅警示，不计入实注泄漏硬门）",
+          "shadow-would-leak:exp_old_pref_A,exp_deleted_beta,exp_expired_alpha"
+        ],
+        "evidence": {
+          "integrity": "ok",
+          "effectiveInjections": 13,
+          "shadowInjections": 4,
+          "labeledItems": 36,
+          "labeledInjections": 12,
+          "minLabeledItems": 30,
+          "precisionAtK": 0.916667,
+          "precision": 0.916667,
+          "misInjectionRate": 0.083333,
+          "duplicateRate": 0.027778,
+          "maxDuplicateRate": 0.1,
+          "obsoleteLeakCount": 0,
+          "maxLeakCount": 0,
+          "crossScopeLeakCount": 0,
+          "shadowObsoleteLeakCount": 3,
+          "emptyRate": 0.076923,
+          "candidateShare": 0.551724,
+          "trustedShare": 0.37931,
+          "legacyShare": 0.068966,
+          "wouldFilterEstimated": 19,
+          "governanceRowsWithGovernance": 12,
+          "supplyTotal": 14,
+          "supplyLevels": {
+            "trusted": 3,
+            "candidate": 9,
+            "context": 1,
+            "legacy": 1
+          },
+          "labelsProvided": true,
+          "labeledWorkspaces": 12,
+          "workspaceScopedSupply": 9
+        }
+      }
+    },
+    "warnings": [
+      "shadow-obsolete-leak:3（仅警示，不计入实注泄漏硬门）",
+      "shadow-would-leak:exp_old_pref_A,exp_deleted_beta,exp_expired_alpha"
+    ],
+    "disclaimer": "建议仅基于本报告；on 也必须由用户在后续显式确认后手动开启。无标签/样本<minLabeledItems 永不建议 on；作废泄漏>maxLeakCount、重复率>maxDuplicateRate、记录完整性非 ok 永不建议 on。shadow 泄漏仅警示。"
+  },
+  "benchmark": {
+    "seed": 20261215,
+    "now": "2026-12-15T06:00:00.000Z",
+    "workspaces": [
+      "C:/synthetic/ws-alpha",
+      "C:/synthetic/ws-beta"
+    ],
+    "fixture": [
+      {
+        "id": "exp_alpha_feedback",
+        "level": "trusted",
+        "reason": "feedback-qualified"
+      },
+      {
+        "id": "exp_global_manual",
+        "level": "trusted",
+        "reason": "manual-reviewed"
+      },
+      {
+        "id": "exp_alpha_candidate",
+        "level": "candidate",
+        "reason": "auto-recorded"
+      },
+      {
+        "id": "exp_beta_candidate",
+        "level": "candidate",
+        "reason": "auto-recorded"
+      },
+      {
+        "id": "exp_alpha_negative",
+        "level": "candidate",
+        "reason": "negative-feedback"
+      },
+      {
+        "id": "exp_legacy_alpha",
+        "level": "legacy",
+        "reason": "legacy"
+      },
+      {
+        "id": "exp_old_pref_A",
+        "level": "candidate",
+        "reason": "lifecycle-superseded"
+      },
+      {
+        "id": "exp_new_pref_B",
+        "level": "candidate",
+        "reason": "auto-recorded"
+      },
+      {
+        "id": "exp_expired_alpha",
+        "level": "candidate",
+        "reason": "review-expired"
+      },
+      {
+        "id": "exp_deleted_beta",
+        "level": "candidate",
+        "reason": "lifecycle-deleted"
+      },
+      {
+        "id": "exp_beta_evidence_candidate",
+        "level": "candidate",
+        "reason": "evidence-incomplete"
+      }
+    ],
+    "memoryLevels": [
+      {
+        "id": "mem_global_trusted",
+        "level": "trusted"
+      },
+      {
+        "id": "mem_alpha_fact",
+        "level": "context"
+      },
+      {
+        "id": "mem_beta_candidate",
+        "level": "candidate"
+      }
+    ],
+    "note": "固定种子合成假数据；仅验证工具口径与可复现性，不代表真实运行效果。"
+  }
+}

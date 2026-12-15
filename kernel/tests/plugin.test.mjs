@@ -84,8 +84,10 @@ await check('apply：带事件上下文时注册自动记录钩子', async () =>
   }
   await mod.apply(ctx, { dataDir: dir })
   // 0.49.0：技能目录与被动召回都挂 agent/pre-step，事件名唯一集合不变、pre-step 计两次。
-  assert.deepEqual([...new Set(listeners.map((item) => item.event))].sort(), ['agent/pre-step', 'agent/turn-stopping', 'tools/result'])
+  // P2：被动召回额外订阅 session/event（compaction 后重置去重状态、disposed 清理）。
+  assert.deepEqual([...new Set(listeners.map((item) => item.event))].sort(), ['agent/pre-step', 'agent/turn-stopping', 'session/event', 'tools/result'])
   assert.equal(listeners.filter((item) => item.event === 'agent/pre-step').length, 2)
+  assert.equal(listeners.filter((item) => item.event === 'session/event').length, 1)
   assert.ok(listeners.every((item) => typeof item.handler === 'function'))
 })
 

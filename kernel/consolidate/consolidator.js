@@ -17,6 +17,7 @@ import path from 'node:path'
 import { sha256Hex } from '../event/event-log.js'
 import { buildAtomGovernance, buildThemeGovernance } from '../memory-governance.js'
 import { qualityReasonOf } from '../passive-quality.js'
+import { recordLlmCall } from '../llm-ledger.js'
 import {
   entitiesOf,
   fallbackConsolidation,
@@ -185,6 +186,11 @@ export function openConsolidator(options = {}) {
     throw consolidationError('CONSOLIDATOR_NO_GRAPH', 'consolidator requires graph')
   }
   const llm = options.llm || null
+  // P2-5 LLM 调用账本：与 usage.jsonl 分账，写到数据根（root 通常是 <dataDir>/gam）。
+  const explicitDataDir = typeof options.dataDir === 'string' && options.dataDir.trim() !== '' ? path.resolve(options.dataDir) : ''
+  const ledgerDir = explicitDataDir !== ''
+    ? explicitDataDir
+    : (path.basename(root).toLowerCase() === 'gam' ? path.dirname(root) : root)
   const now = typeof options.now === 'function' ? options.now : () => Date.now()
   const minOverlap = Number.isFinite(Number(options.themeLinkMinOverlap))
     ? Math.max(0, Math.min(1, Number(options.themeLinkMinOverlap)))
@@ -259,12 +265,53 @@ export function openConsolidator(options = {}) {
     if (!page) throw consolidationError('CONSOLIDATION_PAGE_MISSING', 'page not found: ' + job.pageId)
     if (!llm) return { data: fallbackConsolidation({ job, page }), source: 'rule', degraded: false, page }
     let raw = ''
+    const startedAt = now()
+    let response = null
+    const recordCall = (failed, failure) => {
+      try {
+        const src = response !== null && typeof response === 'object' ? response : {}
+        const usage = src.usage !== null && typeof src.usage === 'object' ? src.usage : {}
+        const intOf = (...values) => {
+          for (const value of values) {
+            const n = Number(value)
+            if (value !== null && value !== undefined && value !== '' && Number.isFinite(n) && n >= 0) return Math.round(n)
+          }
+          return null
+        }
+        const inputTokens = intOf(usage.inputTokens, usage.promptTokens, usage.prompt_tokens, usage.input_tokens)
+        const outputTokens = intOf(usage.outputTokens, usage.completionTokens, usage.completion_tokens, usage.output_tokens)
+        const totalTokens = intOf(usage.totalTokens, usage.total_tokens)
+        const finish = src.finish !== null && typeof src.finish === 'object' ? src.finish.kind : src.finish
+        const finishKind = String(finish !== undefined && finish !== null ? finish : (src.finishReason || src.stopReason || src.finish_reason || '')).toLowerCase()
+        const budgetHit = ['length', 'max_tokens', 'max-tokens', 'max_output_tokens'].includes(finishKind)
+        const provider = src.provider || src.providerId || llm.provider || options.provider || null
+        const model = src.model || src.modelId || llm.model || options.model || null
+        recordLlmCall(ledgerDir, {
+          usage: 'consolidation',
+          source: 'gam-consolidate',
+          jobKey: job && job.key ? String(job.key) : null,
+          provider: provider ? String(provider) : null,
+          model: model ? String(model) : null,
+          inputTokens,
+          outputTokens,
+          totalTokens,
+          durationMs: Math.max(0, now() - startedAt),
+          degraded: failed,
+          fallbackReason: failed ? (failure && failure.code ? String(failure.code) : 'LLM_ERROR') : null,
+          budgetHit,
+        })
+      } catch {
+        // 账本失败不影响巩固主流程。
+      }
+    }
     try {
-      const response = await invokeModel(llm, buildPrompt(page, job), job)
+      response = await invokeModel(llm, buildPrompt(page, job), job)
       raw = textOf(response)
       const data = validateConsolidation(parseModelJson(raw))
+      recordCall(false, null)
       return { data, source: 'llm', degraded: false, page }
     } catch (error) {
+      recordCall(true, error)
       const bad = error && (error.code === 'CONSOLIDATION_BAD_JSON' || error.code === 'CONSOLIDATION_SCHEMA_INVALID')
       const record = bad ? quarantine(job, raw, error) : null
       return {
@@ -311,7 +358,11 @@ export function openConsolidator(options = {}) {
       page: rawPage,
       // 对象形式用于覆盖 source 字段（kind 仍由 core 设为 session-consolidation）；
       // recordedAt 明确为页观察时间的 ISO，避免 core 直接 String() 数字时间戳。
-      source: { recordedAt: observedIso },
+      source: {
+        recordedAt: observedIso,
+        // P2：job.cwd（由 runtime 会话快照→ingest 封口带入）进治理 source，用于派生 workspaceKey；不改页面内容/哈希。
+        ...(typeof job.cwd === 'string' && job.cwd.trim() !== '' ? { cwd: job.cwd.trim() } : {}),
+      },
       now: stableNowIso,
       observedAt: observedIso,
     }
