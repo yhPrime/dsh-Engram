@@ -11,6 +11,8 @@ import { DEFAULT_BOUNDARY_THRESHOLD, detectBoundary, heuristicBoundary } from '.
 
 export const INGEST_VERSION = 1
 export const DEFAULT_MAX_TOKENS = 2048
+export const DEFAULT_MAX_ATTEMPTS = 3
+export const DEFAULT_RETRY_BACKOFF_MS = Object.freeze([60000, 300000, 1800000])
 
 export function estimateTokens(text) {
   const value = String(text || '')
@@ -104,12 +106,58 @@ function loadQueue(file) {
   const jobs = new Map()
   for (const record of readJsonl(file, { tolerateTail: true })) {
     if (record.type === 'job' && record.key) {
-      jobs.set(record.key, { ...record, status: 'pending' })
-    } else if (record.type === 'complete' && record.key && jobs.has(record.key)) {
-      jobs.get(record.key).status = 'complete'
+      // 重复的 job 行（至少一次投递/手工重放）不重置已回放出的状态。
+      if (jobs.has(record.key)) continue
+      // job 行是创建回执；后续 retry/quarantine/complete 事件只追加，重建时从头回放。
+      jobs.set(record.key, {
+        ...record,
+        // 旧 job 行没有 cwd 字段：保持 null（治理侧派生 workspaceKey=''、scope='unknown'）。
+        cwd: typeof record.cwd === 'string' && record.cwd !== '' ? record.cwd : null,
+        status: 'pending',
+        attempts: 0,
+        lastError: null,
+        nextRetryAt: null,
+        quarantinedAt: null,
+        deadLetter: null,
+      })
+      continue
+    }
+    if (!record.key || !jobs.has(record.key)) continue
+    const job = jobs.get(record.key)
+    if (job.status === 'complete' || job.status === 'quarantined') continue
+    if (record.type === 'complete') {
+      job.status = 'complete'
+      job.nextRetryAt = null
+    } else if (record.type === 'retry') {
+      const attempts = Number.isFinite(Number(record.attempts)) ? Number(record.attempts) : job.attempts + 1
+      job.status = 'retry'
+      job.attempts = attempts
+      job.lastError = { code: errorCodeOf(record), at: record.ts }
+      job.nextRetryAt = Number.isFinite(Number(record.nextRetryAt)) ? Number(record.nextRetryAt) : record.ts
+      job.quarantinedAt = null
+      job.deadLetter = null
+    } else if (record.type === 'quarantine') {
+      const attempts = Number.isFinite(Number(record.attempts)) ? Number(record.attempts) : job.attempts + 1
+      const code = errorCodeOf(record)
+      const at = Number.isFinite(Number(record.ts)) ? Number(record.ts) : nowOf(record)
+      job.status = 'quarantined'
+      job.attempts = attempts
+      job.lastError = { code, at }
+      job.nextRetryAt = null
+      job.quarantinedAt = at
+      job.deadLetter = { at, code, attempts }
     }
   }
   return jobs
+}
+
+function errorCodeOf(record) {
+  return record && record.error && record.error.code ? String(record.error.code) : 'CONSOLIDATION_FAILED'
+}
+
+function nowOf(record) {
+  const value = Number(record && record.ts)
+  return Number.isFinite(value) ? value : 0
 }
 
 /**
@@ -119,13 +167,18 @@ function loadQueue(file) {
  * @param {number} [options.maxTokens]
  * @param {number} [options.threshold]
  * @param {() => number} [options.now]
+ * @param {number} [options.maxAttempts] 连续可重试失败上限，达到即隔离，默认 3
+ * @param {number[]} [options.backoffMs] 退避毫秒表，默认 [60000, 300000, 1800000]
  */
 export function openIngest({
   root,
   sessionId = 'default',
+  cwd = '',
   maxTokens = DEFAULT_MAX_TOKENS,
   threshold = DEFAULT_BOUNDARY_THRESHOLD,
   now = Date.now,
+  maxAttempts = DEFAULT_MAX_ATTEMPTS,
+  backoffMs = DEFAULT_RETRY_BACKOFF_MS,
 } = {}) {
   if (!root) throw new Error('openIngest requires root')
   const dir = path.join(root, 'ingest')
@@ -147,6 +200,18 @@ export function openIngest({
   }))
   let totalTokens = entries.reduce((sum, entry) => sum + entry.tokens, 0)
   let nextSeq = entries.length ? entries[entries.length - 1].seq + 1 : 1
+  const defaultMaxAttempts = Number.isFinite(Number(maxAttempts)) && Number(maxAttempts) > 0
+    ? Math.floor(Number(maxAttempts))
+    : DEFAULT_MAX_ATTEMPTS
+  const defaultBackoff = Array.isArray(backoffMs) && backoffMs.length ? backoffMs : DEFAULT_RETRY_BACKOFF_MS
+
+  function cloneJob(job) {
+    return { ...job, lastError: job.lastError ? { ...job.lastError } : null, deadLetter: job.deadLetter ? { ...job.deadLetter } : null }
+  }
+
+  function isTerminal(job) {
+    return job.status === 'complete' || job.status === 'quarantined'
+  }
 
   function persistState(patch = {}) {
     Object.assign(state, patch, { updatedAt: now() })
@@ -161,7 +226,16 @@ export function openIngest({
 
   function enqueue(job) {
     if (jobs.has(job.key)) return { created: false, job: jobs.get(job.key) }
-    const record = { type: 'job', ...job, status: 'pending' }
+    const record = {
+      type: 'job',
+      ...job,
+      status: 'pending',
+      attempts: 0,
+      lastError: null,
+      nextRetryAt: null,
+      quarantinedAt: null,
+      deadLetter: null,
+    }
     appendJsonl(queueFile, record)
     jobs.set(job.key, record)
     return { created: true, job: record }
@@ -182,9 +256,13 @@ export function openIngest({
       createdAt: now(),
     })
     const key = sha256Hex([sessionId, String(first.seq), String(last.seq), page.pageId].join('\u0000'))
+    // cwd 只进 job（随后进治理 workspaceKey），不进页文本/内容寻址。优先批次/封口条目的 cwd，其次 openIngest 传入的会话 cwd。
+    const batchCwd = entries.map((entry) => entry && typeof entry.cwd === 'string' ? entry.cwd.trim() : '').find((value) => value !== '') || ''
+    const sealedCwd = batchCwd || (typeof cwd === 'string' ? cwd.trim() : '')
     const job = {
       key,
       sessionId,
+      cwd: sealedCwd !== '' ? sealedCwd : null,
       reason,
       pageId: page.pageId,
       startSeq: first.seq,
@@ -204,8 +282,9 @@ export function openIngest({
     return { ...queued.job, created: queued.created }
   }
 
-  async function push({ text, role = 'user', turn = 0, ts = now(), sourceSeq, messageId, llmScore } = {}) {
+  async function push({ text, role = 'user', turn = 0, ts = now(), sourceSeq, messageId, llmScore, cwd: entryCwd } = {}) {
     const value = String(text || '')
+    const itemCwd = typeof entryCwd === 'string' && entryCwd.trim() !== '' ? entryCwd.trim() : ''
     if (!value.trim()) throw new Error('ingest push requires non-empty text')
     const seqValue = Number(sourceSeq)
     if (Number.isFinite(seqValue) && seqValue > 0 && seqValue <= sessionLastSeq()) {
@@ -228,6 +307,7 @@ export function openIngest({
       tokens: estimateTokens(value),
       ...(Number.isFinite(seqValue) && seqValue > 0 ? { sourceSeq: seqValue } : {}),
       ...(messageId ? { messageId: String(messageId) } : {}),
+      ...(itemCwd !== '' ? { cwd: itemCwd } : {}),
     }
     nextSeq += 1
     appendJsonl(bufferFile, record)
@@ -257,14 +337,79 @@ export function openIngest({
     const job = jobs.get(key)
     if (!job) return false
     if (job.status === 'complete') return true
+    if (job.status === 'quarantined') return false
     appendJsonl(queueFile, { type: 'complete', key, ts: now() })
     job.status = 'complete'
+    job.nextRetryAt = null
     persistState({ phase: 'semantic', lastConsolidatedKey: key })
     return true
   }
 
+  /** 记一次失败：可重试且未达上限写 retry 事件并进入冷却；永久或达上限写 quarantine 死信回执。 */
+  function recordFailure(key, options = {}) {
+    const job = jobs.get(key)
+    if (!job) return null
+    if (isTerminal(job)) return cloneJob(job)
+    const code = options.code === undefined || options.code === null || options.code === ''
+      ? 'CONSOLIDATION_FAILED'
+      : String(options.code)
+    const retryable = options.retryable !== false
+    const limit = Number.isFinite(Number(options.maxAttempts)) && Number(options.maxAttempts) > 0
+      ? Math.floor(Number(options.maxAttempts))
+      : defaultMaxAttempts
+    const backoff = Array.isArray(options.backoffMs) && options.backoffMs.length ? options.backoffMs : defaultBackoff
+    const ts = now()
+    const previousAttempts = Number.isFinite(Number(job.attempts)) ? Number(job.attempts) : 0
+    const attempts = previousAttempts + 1
+    if (!retryable || attempts >= limit) {
+      appendJsonl(queueFile, { type: 'quarantine', key: job.key, ts, error: { code }, attempts, retryable })
+      job.status = 'quarantined'
+      job.attempts = attempts
+      job.lastError = { code, at: ts }
+      job.nextRetryAt = null
+      job.quarantinedAt = ts
+      job.deadLetter = { at: ts, code, attempts }
+    } else {
+      const rawDelay = Number(backoff[Math.min(attempts - 1, backoff.length - 1)])
+      const delay = Number.isFinite(rawDelay) && rawDelay >= 0 ? rawDelay : 0
+      const nextRetryAt = ts + delay
+      appendJsonl(queueFile, { type: 'retry', key: job.key, ts, error: { code }, attempts, nextRetryAt })
+      job.status = 'retry'
+      job.attempts = attempts
+      job.lastError = { code, at: ts }
+      job.nextRetryAt = nextRetryAt
+      job.quarantinedAt = null
+      job.deadLetter = null
+    }
+    return cloneJob(job)
+  }
+
+  /** 到点可处理的作业：status=pending，或 status=retry 且 nextRetryAt<=now()。 */
+  function eligible() {
+    const at = now()
+    return [...jobs.values()]
+      .filter((job) => job.status === 'pending' || (job.status === 'retry' && Number.isFinite(Number(job.nextRetryAt)) && Number(job.nextRetryAt) <= at))
+      .map(cloneJob)
+  }
+
+  function quarantined() {
+    return [...jobs.values()].filter((job) => job.status === 'quarantined').map(cloneJob)
+  }
+
   function pending() {
-    return [...jobs.values()].filter((job) => job.status !== 'complete')
+    // 活跃积压 = pending + retry（含冷却中）；quarantined/complete 不算积压。
+    return [...jobs.values()].filter((job) => job.status === 'pending' || job.status === 'retry').map(cloneJob)
+  }
+
+  function queueCounts() {
+    const counts = { complete: 0, pending: 0, retry: 0, quarantined: 0 }
+    for (const job of jobs.values()) {
+      if (job.status === 'complete') counts.complete += 1
+      else if (job.status === 'retry') counts.retry += 1
+      else if (job.status === 'quarantined') counts.quarantined += 1
+      else counts.pending += 1
+    }
+    return counts
   }
 
   function snapshot() {
@@ -276,7 +421,8 @@ export function openIngest({
       threshold,
       tokens: totalTokens,
       entries: entries.map((entry) => ({ ...entry })),
-      jobs: [...jobs.values()].map((job) => ({ ...job })),
+      jobs: [...jobs.values()].map(cloneJob),
+      queueCounts: queueCounts(),
       lastConsolidatedKey: state.lastConsolidatedKey || null,
       lastSourceSeq: sessionLastSeq(),
       lastSourceSeqBySession: { ...state.lastSourceSeqBySession },
@@ -288,9 +434,12 @@ export function openIngest({
     flush,
     seal,
     complete,
+    recordFailure,
     pending,
+    eligible,
+    quarantined,
     snapshot,
-    jobs: () => [...jobs.values()].map((job) => ({ ...job })),
+    jobs: () => [...jobs.values()].map(cloneJob),
     pageStore: pages,
     close: () => {},
   }
@@ -310,6 +459,7 @@ export async function ingestUtterances(ingest, utterances, options = {}) {
       sourceSeq: Number.isFinite(Number(utterance.seq)) ? Number(utterance.seq) : undefined,
       messageId: utterance.messageId,
       llmScore: options.llmScore,
+      cwd: typeof utterance.cwd === 'string' && utterance.cwd.trim() !== '' ? utterance.cwd.trim() : options.cwd,
     }))
   }
   return out

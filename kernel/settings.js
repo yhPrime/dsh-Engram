@@ -195,6 +195,20 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 每回合最多巩固几个封口页（1–4，默认 2）：开机补历史封口页时不用另跑脚本。
   consolidationJobsPerTurn: 2,
   forgetting: 'off',
+  // P1 可信记忆治理（设计 docs/设计/P1-可信准入设计.md §1）：
+  // - off：读侧与旧版一致，不输出治理注解/统计（写侧仍落 governance 内部字段）；
+  // - shadow：写侧照常生成 governance，读侧仍返回旧内容/顺序/条数，只记治理分布；
+  // - on：主动召回加标注不过滤，被动注入只接受 trusted/context/legacy，并附来源/范围/观察时间/可信标签。
+  // 默认 shadow；切 on 须 P3 报告 + 用户确认；flag 可随时回滚，无数据迁移。
+  trustGovernance: 'shadow',
+  // P2 作用域隔离：off|shadow|on，默认 shadow（读侧行为保持现状，只记作用域分布）；
+  // 与 trustGovernance 独立——trust 关掉不影响 on 的作用域硬过滤。
+  scopeIsolation: 'shadow',
+  // P2 冷启动（只影响被动注入）：off 不观察；shadow（默认）只在 usage 记 coldStart 判定、不改注入；
+  // on 时新库前 coldStartTurns 轮强制只 shadow 记账不注入（仍可按 P3 数据关回 off）。
+  coldStart: 'shadow',
+  coldStartTurns: 10,
+  coldStartMinConfidence: null,
 })
 
 /** 磁盘上真实保存的内核参数（不含默认值）。插件行配置的覆盖判断走这里，避免默认值压掉插件行。 */
@@ -320,4 +334,3 @@ export function writeGitConfig(patch, env = process.env) {
   writeSettings({ git: next }, env)
   return next
 }
-

@@ -7,9 +7,10 @@
  *  - 进程内按 dataDir 复用句柄，避免每次写都扫一遍 nodes.jsonl（禁 O(N) 重算）；
  *  - 任何一笔图写入失败都不回滚经验写入，只记 warning——经验库仍是权威。
  */
+import fs from 'node:fs'
 import path from 'node:path'
 
-import { canonicalJson, openEventLog } from './event-log.js'
+import { canonicalJson, openEventLog, sha256Hex } from './event-log.js'
 import { openPageStore } from './page-store.js'
 import { openGraphStore } from '../graph/graph-store.js'
 
@@ -46,6 +47,10 @@ function nodeAttributes(experience, pageId) {
   if (Number.isFinite(Number(experience && experience.G))) attributes.G = Number(experience.G)
   if (experience && Array.isArray(experience.context) && experience.context.length > 0) {
     attributes.tags = experience.context.map((item) => String(item))
+  }
+  // 经验库是治理权威：图节点只是治理视图的投影；未带治理时保持旧形状。
+  if (experience && experience.governance && typeof experience.governance === 'object' && !Array.isArray(experience.governance)) {
+    attributes.governance = experience.governance
   }
   return attributes
 }
@@ -122,6 +127,9 @@ export function openGamStore(options = {}) {
           family: experience.family ? String(experience.family) : null,
           outcome: experience.outcome ? String(experience.outcome) : null,
           pageId: page.pageId,
+          ...(experience.governance && typeof experience.governance === 'object' && !Array.isArray(experience.governance)
+            ? { governance: experience.governance }
+            : {}),
         },
       })
     } catch (error) {
@@ -206,6 +214,103 @@ export function getGamStore(dataDir) {
     shared.set(key, store)
   }
   return store
+}
+
+/**
+ * P1：经验库反馈/复核后，把新的 governance 投影同步到已有的图经验节点。
+ *  - 无节点/无图时不写任何字节（不创建孤儿节点或空库）；
+ *  - governance 未变化时不追加事件或节点版本（天然幂等）；
+ *  - 变化时追加一条 record 事件（payload.governanceSync=true）并以 event.id 派生新幂等键写新版本，
+ *    只动 attributes.governance 与 sourceEventIds，其余节点内容原样保留。
+ */
+export function syncExperienceGovernance(dataDir, input = {}) {
+  const key = path.resolve(String(dataDir || ''))
+  if (key === path.resolve('')) {
+    const error = new Error('gam store dataDir is required')
+    error.code = 'GAM_NO_DATA_DIR'
+    throw error
+  }
+  const options = input && typeof input === 'object' && !Array.isArray(input) ? input : {}
+  const experience = options.experience
+  if (!experience || typeof experience !== 'object' || Array.isArray(experience)) {
+    const error = new Error('syncExperienceGovernance requires experience object')
+    error.code = 'GAM_SYNC_INPUT_INVALID'
+    throw error
+  }
+  const experienceId = experience.id === undefined || experience.id === null ? '' : String(experience.id)
+  if (experienceId === '') {
+    const error = new Error('syncExperienceGovernance requires experience.id')
+    error.code = 'GAM_SYNC_INPUT_INVALID'
+    throw error
+  }
+  const governance = options.governance !== undefined ? options.governance : experience.governance
+  if (!governance || typeof governance !== 'object' || Array.isArray(governance)) {
+    const error = new Error('syncExperienceGovernance requires governance object')
+    error.code = 'GAM_SYNC_INPUT_INVALID'
+    throw error
+  }
+  const cause = options.cause === 'feedback' ? 'feedback' : 'review'
+  const nodeId = 'node_' + sha256Hex(canonicalJson({
+    granularity: 'atomic',
+    kind: 'experience',
+    identity: 'engram_record:' + experienceId,
+  })).slice(0, 32)
+  const gamRoot = /(?:^|[\\/])gam$/u.test(key) ? key : path.join(key, 'gam')
+  const nodesFile = path.join(gamRoot, 'graph', 'nodes.jsonl')
+  if (!fs.existsSync(nodesFile)) {
+    return { ok: true, skipped: true, reason: 'no-node', eventId: null, nodeId, version: null }
+  }
+  const store = getGamStore(key)
+  const existing = store.graph.getNode(nodeId)
+  if (!existing) {
+    return { ok: true, skipped: true, reason: 'no-node', eventId: null, nodeId, version: null }
+  }
+  const previousAttributes = existing.attributes && typeof existing.attributes === 'object' && !Array.isArray(existing.attributes)
+    ? existing.attributes
+    : {}
+  if (canonicalJson(previousAttributes.governance) === canonicalJson(governance)) {
+    return { ok: true, skipped: true, reason: 'unchanged', eventId: null, nodeId, version: existing.version }
+  }
+  const actor = options.actor !== undefined && options.actor !== null ? options.actor : { kind: 'system' }
+  const pageId = previousAttributes.pageId === undefined || previousAttributes.pageId === null ? '' : String(previousAttributes.pageId)
+  const event = store.events.append({
+    kind: 'record',
+    actor,
+    session: options.session === undefined ? null : options.session,
+    turn: options.turn === undefined ? null : options.turn,
+    source: { kind: 'tool', ...(pageId === '' ? {} : { pageId }) },
+    payload: {
+      governanceSync: true,
+      cause,
+      experienceId,
+      nodeId,
+      governance,
+    },
+  })
+  const put = store.graph.putNode({
+    nodeId,
+    idempotencyKey: 'engram_governance:' + String(event.id),
+    granularity: existing.granularity,
+    kind: existing.kind,
+    title: existing.title,
+    statement: existing.statement,
+    cSum: existing.cSum,
+    attributes: { ...previousAttributes, governance },
+    pinned: existing.pinned === true,
+    validFrom: existing.validFrom,
+    validTo: existing.validTo,
+    sourceEventIds: [...(Array.isArray(existing.sourceEventIds) ? existing.sourceEventIds : []), event.id],
+    actor: typeof actor === 'string' ? actor : (actor && actor.id ? String(actor.id) : 'system'),
+  })
+  return {
+    ok: true,
+    skipped: false,
+    reason: null,
+    eventId: event.id,
+    eventSeq: event.seq,
+    nodeId: put.nodeId,
+    version: put.version,
+  }
 }
 
 export function closeGamStore(dataDir) {

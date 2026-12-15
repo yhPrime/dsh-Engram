@@ -61,15 +61,17 @@ export const RECALL_TOOL = {
     includeMismatched: { type: 'boolean', description: '可选：appliesTo 明确不匹配当前环境的经验默认不返回；传 true 时返回并标注 applicability=mismatch。' },
     currentEnv: { type: 'object', description: '可选：本次调用覆盖设置里的运行环境 { models?: string[], tools?: string[], environment?: string }；未给的字段沿用设置。', properties: { models: { type: 'array', items: { type: 'string' } }, tools: { type: 'array', items: { type: 'string' } }, environment: { type: 'string' }, model: { type: 'string' }, tool: { type: 'string' } }, additionalProperties: false },
     tagShadow: { type: 'boolean', description: '可选：只计算标签排序的影子对照（tagShadow 元数据：queryTags / tagTop 前 5 / 当前候选前 5 / overlapAt5），不改变 candidates 的顺序与数量；默认关闭，也可由 config.tagShadow 打开。' },
+    includeCrossScope: { type: 'boolean', description: '可选：仅 scopeIsolation=on 时有意义；默认按当前会话工作区/会话作用域过滤召回结果，显式传 true 则返回跨作用域条目并在 governance.crossScope 标注。' },
   },
 }
 
 export const FEEDBACK_TOOL = {
   name: 'engram_feedback',
-  description: '用过一条召回的经验之后回报结果：helped（靠它做成了）/ hurt（用了反而返工、被纠正或没帮上）/ neutral（用了但没影响）。反馈按 EMA 修正该条的回报 G（排序依据），不动 hits、不新建条目、不改 outcome；下次召回按新回报排序。',
+  description: '用过一条召回的经验之后回报结果：helped（靠它做成了）/ hurt（用了反而返工、被纠正或没帮上）/ neutral（用了但没影响）。用后反馈按 EMA 修正该条的回报 G（排序依据），不动 hits、不新建条目、不改 outcome；下次召回按新回报排序。若用户明确标记某条注入无关/过时，改用 signal：irrelevant（注入无关）/ outdated（注入过时）——只记注入负反馈分账，不改 G、outcome、hits 或 helped/hurt，多次 irrelevant 或一次 outdated 后读侧可隔离该条。result 与 signal 至少给一个：只给 signal 时 result 可省略；两者同时给则两个账都记（先记用后反馈，再记注入反馈）。',
   parameters: {
     id: { type: 'string', required: true, description: '经验 id（取本轮 engram_recall 返回的 evidence[].id，别拍脑袋给旧条）' },
-    result: { type: 'string', enum: ['helped', 'hurt', 'neutral'], required: true, description: '用后结果：helped / hurt / neutral。' },
+    result: { type: 'string', enum: ['helped', 'hurt', 'neutral'], description: '用后结果：helped / hurt / neutral。与 signal 至少给一个（只给 signal 时可省略）。' },
+    signal: { type: 'string', enum: ['irrelevant', 'outdated'], description: '可选：用户明确标记这条注入无关（irrelevant）或过时（outdated）。只记注入负反馈分账，不改 G/outcome/helped/hurt；与 result 至少给一个，同时给则两个账都记。' },
     intent: { type: 'string', description: '可选：当时任务的意图（只进审计日志，不动经验内容）。' },
     note: { type: 'string', description: '可选：怎么用的、结果如何（≤200 字，只进审计日志）。' },
   },

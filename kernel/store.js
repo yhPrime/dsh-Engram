@@ -37,6 +37,9 @@ import {
   volatilityOf,
 } from './retrieval.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
+import { buildExperienceGovernance, evaluateExperienceGovernance } from './memory-governance.js'
+import { INJECTION_FEEDBACK_LOG_LIMIT, INJECTION_SIGNALS, injectionGovernanceReasonOf, rankPenaltyOf } from './injection-feedback.js'
+export { INJECTION_SIGNALS, INJECTION_IRRELEVANT_ONCE_MULTIPLIER, INJECTION_FEEDBACK_LOG_LIMIT, injectionGovernanceReasonOf, rankPenaltyOf, resetSessionState, onSessionLifecycle } from './injection-feedback.js'
 import { resolveEngramDataDir } from './settings.js'
 import { FILE_NAME, isStoreLockHeld, lockBusyError, sleepSync, storeFile, withStoreLock } from './store-lock.js'
 // 标签词表（0.20.0 P0）：面/别名/core/命名校验。store 只做归一与词表统计，规则在 registry 里。
@@ -1161,88 +1164,16 @@ export function writeStore(dataDir, store, options = {}) {
   return payload
 }
 
-/** 用法日志（2026-11-07）：零 token 的调用计数，用来回答「召回到底有没有被用起来」。 */
-export const USAGE_FILE_NAME = 'usage.jsonl'
-/** 单文件上限：超过就轮转到 usage.jsonl.1，避免无限长。 */
-export const USAGE_MAX_BYTES = 1024 * 1024
-/** 日志里 intent / action 的截断长度（action 也要截：实测有 604 字的做法说明）。 */
-export const USAGE_TEXT_LIMIT = 120
-
-const USAGE_REDACTIONS = [
-  [/\bsk-[A-Za-z0-9_-]{8,}/g, 'sk-***'],
-  [/\bgh[pousr]_[A-Za-z0-9]{8,}/g, 'gh***'],
-  [/\bBearer\s+[A-Za-z0-9._-]{8,}/gi, 'Bearer ***'],
-  [/(password|passwd|token|secret|api[_-]?key)\s*[=:]\s*[^\s,;]+/gi, '$1=***'],
-]
-
-/** 日志文本脱敏 + 截断：家目录折叠成 ~，常见凭据样式打码，再截长度。 */
-export function sanitizeUsageText(raw, limit = USAGE_TEXT_LIMIT) {
-  let text = String(raw === undefined || raw === null ? '' : raw).replace(/\s+/g, ' ').trim()
-  try {
-    const home = os.homedir()
-    if (home && text.includes(home)) text = text.split(home).join('~')
-  } catch {
-    // 拿不到家目录就不折叠。
-  }
-  for (const [pattern, replacement] of USAGE_REDACTIONS) text = text.replace(pattern, replacement)
-  const max = Math.max(0, Math.trunc(Number(limit) || USAGE_TEXT_LIMIT))
-  // 0.21.3 R8-D1：上限是「码点」不是 UTF-16 码元。slice 按码元切，emoji 会被劈出孤立代理码元
-  // （半个 emoji），和 cutField/truncateNote 的「按码点截断、不劈代理项」口径不一致。
-  // UTF-16 长度 ≤ max 时码点数必然 ≤ max，直接返回，不必为长文本先展开成数组。
-  if (text.length <= max) return text
-  const points = Array.from(text)
-  return points.length > max ? points.slice(0, max).join('') : text
-}
-
-/**
- * 追加一行用法日志（同步、失败静默——统计不能影响工具本身）。
- * 只记结论性字段，不记 note / 文件内容；intent 与 action 都脱敏并截断。
- * @param {string} dataDir
- * @param {{tool: string} & Record<string, unknown>} entry
- * @param {{enabled?: boolean, maxBytes?: number, now?: Date}} [options]
- * @returns {boolean} 是否真的写入
- */
-export function logUsage(dataDir, entry, options = {}) {
-  if (options.enabled === false) return false
-  try {
-    const file = path.join(dataDir, USAGE_FILE_NAME)
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    const maxBytes = Number.isFinite(Number(options.maxBytes)) ? Math.max(1024, Number(options.maxBytes)) : USAGE_MAX_BYTES
-    try {
-      if (fs.statSync(file).size >= maxBytes) fs.renameSync(file, `${file}.1`)
-    } catch {
-      // 文件还不存在 / 轮转失败都不影响写入。
-    }
-    const line = { at: (options.now instanceof Date ? options.now : new Date()).toISOString(), ...entry }
-    if (typeof line.intent === 'string') line.intent = sanitizeUsageText(line.intent)
-    if (typeof line.action === 'string') line.action = sanitizeUsageText(line.action)
-    fs.appendFileSync(file, `${JSON.stringify(line)}\n`, 'utf8')
-    return true
-  } catch {
-    return false
-  }
-}
-
-/** 读回用法日志（供体检/测试）：当前文件 + 轮转文件 .1 一起读，按时间顺序返回最后 limit 行。 */
-export function readUsage(dataDir, limit = 200) {
-  const max = Math.max(1, Math.trunc(Number(limit) || 200))
-  const rows = []
-  for (const file of [`${path.join(dataDir, USAGE_FILE_NAME)}.1`, path.join(dataDir, USAGE_FILE_NAME)]) {
-    try {
-      const lines = fs.readFileSync(file, 'utf8').split('\n').filter((line) => line.trim() !== '')
-      for (const line of lines) {
-        try {
-          rows.push(JSON.parse(line))
-        } catch {
-          // 跳过损坏行，不因一行坏掉整个统计。
-        }
-      }
-    } catch {
-      // 文件不存在就跳过。
-    }
-  }
-  return rows.slice(-max)
-}
+/* 用法日志（2026-11-07）兼容层：唯一实现在 kernel/usage.js（P2-5 扩展 estimatedTokens/costEstimate 等）。
+ * 这里只重导出既有 API，保留旧导出名、常量、轮转/脱敏/损坏行容错行为；不再保留第二份实现。 */
+export {
+  USAGE_FILE_NAME,
+  USAGE_MAX_BYTES,
+  USAGE_TEXT_LIMIT,
+  sanitizeUsageText,
+  logUsage,
+  readUsage,
+} from './usage.js'
 
 
 export function findType(types, value) {
@@ -1825,6 +1756,8 @@ export function upsertExperience(store, input, options = {}) {
       if (stateSimilarity(state, item.state || {}) < mergeThreshold) continue
       item.retired_at = now
       item.retired_reason = 'superseded-by-success'
+      // P1：生命周期变化后重算治理视图（保留原 source）。
+      item.governance = evaluateExperienceGovernance(item, { now })
       pushHistory(item, { type: 'retired', reason: 'superseded-by-success', by: keepId })
       ids.push(item.id)
     }
@@ -1859,6 +1792,8 @@ export function upsertExperience(store, input, options = {}) {
       duplicate.typeId = type.id
       duplicate.typeName = type.name
     }
+    // P1：合并/更新后重算 governance（保留原 source；origin 不因本次重记改变）。
+    duplicate.governance = evaluateExperienceGovernance(duplicate, { now })
     const retiredIds = retireNegatives(duplicate.id)
     if (options.skipClusters !== true) refreshClusters(store)
     return { experience: duplicate, action: 'updated', retired: retiredIds, signMismatch, type: effectiveType, sanitized, typeRecoveredFromNote: recoveredType !== '' }
@@ -1913,11 +1848,13 @@ export function upsertExperience(store, input, options = {}) {
     revivable.supersedes = head === undefined ? null : head.id
     if (head !== undefined) {
       head.superseded_by = revivable.id
+      head.governance = evaluateExperienceGovernance(head, { now })
       pushHistory(head, { type: 'superseded', by: revivable.id, reason: 'revived' })
     }
     pushHistory(revivable, wasSuperseded
       ? { type: 'revived', displaced: head === undefined ? null : head.id }
       : { type: 'revived', reason: 'retired' })
+    revivable.governance = evaluateExperienceGovernance(revivable, { now })
     if (options.skipClusters !== true) refreshClusters(store)
     return { experience: revivable, action: 'revived', signMismatch, type: effectiveType, sanitized, typeRecoveredFromNote: recoveredType !== '' }
   }
@@ -1987,9 +1924,12 @@ export function upsertExperience(store, input, options = {}) {
     deleted_at: null,
     superseded_by: null,
   }
+  // P1：新行初始治理（来源由 origin/sessionId/turn/cwd/registeredAt 追溯）。
+  experience.governance = buildExperienceGovernance(experience, { now })
   if (replaceTarget !== undefined) {
     experience.supersedes = replaceTarget.id
     replaceTarget.superseded_by = experience.id
+    replaceTarget.governance = evaluateExperienceGovernance(replaceTarget, { now })
     pushHistory(replaceTarget, { type: 'superseded', by: experience.id })
     pushHistory(experience, { type: 'created', supersedes: replaceTarget.id })
   }
@@ -2272,6 +2212,8 @@ export function applyFeedback(store, id, input = {}, options = {}) {
     for (const event of keptLog) if (counts[event.result] !== undefined) counts[event.result] += 1
   }
   experience.feedback = { ...counts, lastAt: now, lastResult: result }
+  // P1：反馈落账后重算治理（纯确定；不改 G / 计数语义）。
+  experience.governance = evaluateExperienceGovernance(experience, { now })
   refreshClusters(store)
   return {
     id: experience.id,
@@ -2283,6 +2225,160 @@ export function applyFeedback(store, id, input = {}, options = {}) {
     typeName: experience.typeName || SYSTEM_TYPE.name,
     feedback: { ...experience.feedback },
   }
+}
+
+function p2NowDateOf(value) {
+  if (value instanceof Date) return new Date(value.getTime())
+  if (typeof value === 'number' && Number.isFinite(value)) return new Date(value)
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Date.parse(value)
+    if (Number.isFinite(parsed)) return new Date(parsed)
+  }
+  return new Date()
+}
+
+function p2ActorOf(raw) {
+  if (raw && typeof raw === 'object') {
+    const picked = raw.id || raw.name || raw.kind || 'user'
+    return String(picked).slice(0, 60)
+  }
+  const actor = String(raw ?? 'user').trim()
+  return (actor === '' ? 'user' : actor).slice(0, 60)
+}
+
+/**
+ * P2-2 注入负反馈（与用后反馈 helped/hurt 分账）：
+ * 只记录用户明确说「这条注入无关（irrelevant）/过时（outdated）」的账，更新
+ * row.injectionFeedback、row.injection_feedback_log 与 row.history；
+ * 绝不改 G / GOutcome / GSource / outcome / hits / feedback / feedback_log / generation / governance。
+ * 调用方负责 writeStore（在 withStoreLock 内）；也支持直接传经验行。
+ * @param {object} storeOrRow
+ * @param {string|{signal:string,note?:string,intent?:string,now?:any,actor?:string}} idOrInput
+ * @param {{signal?:string,note?:string,intent?:string,now?:any,actor?:string}} [input]
+ * @param {{now?:any,actor?:string}} [options]
+ * @returns {{id:string,signal:string,injectionFeedback:object,penalty:object,governanceReason:string|null,row:object}}
+ */
+export function recordInjectionFeedback(storeOrRow, idOrInput, input = {}, options = {}) {
+  const rowMode = !(storeOrRow && Array.isArray(storeOrRow.experiences))
+  let experience
+  let target = ''
+  let rawInput = {}
+  if (rowMode) {
+    experience = storeOrRow
+    if (!experience || typeof experience !== 'object') throw new Error('recordInjectionFeedback：需要经验行或 store')
+    rawInput = idOrInput && typeof idOrInput === 'object' ? { ...idOrInput } : {}
+  } else {
+    const store = storeOrRow
+    target = String(idOrInput ?? '').trim()
+    if (target === '') throw new Error('id 必填（取自 engram_recall 的 evidence[].id）')
+    experience = store.experiences.find((item) => String(item.id) === target)
+    if (experience === undefined) throw new Error(`没有这条经验：${target}（id 取自 engram_recall 的 evidence[].id）`)
+    rawInput = input && typeof input === 'object' ? { ...input } : {}
+    if (rawInput.now === undefined && options && typeof options === 'object' && options.now !== undefined) rawInput.now = options.now
+    if (rawInput.actor === undefined && options && typeof options === 'object' && options.actor !== undefined) rawInput.actor = options.actor
+  }
+  target = String(experience.id || target)
+  if (experience.deleted_at) {
+    if (experience.withdrawn_at) throw new Error(`这条经验已撤回，不能再标记注入反馈：${target}`)
+    throw new Error(`这条经验已删除，不能再标记注入反馈：${target}`)
+  }
+  if (experience.superseded_by) throw new Error(`这条经验已被 ${experience.superseded_by} 取代，请给新条标记注入反馈：${target}`)
+  if (experience.retired_at) throw new Error(`这条经验已退休（${experience.retired_reason || 'retired'}），不再参与召回，不能标记注入反馈：${target}`)
+  const signal = String(rawInput.signal ?? '').trim().toLowerCase()
+  if (!INJECTION_SIGNALS.includes(signal)) {
+    throw new Error(`signal 只能是 irrelevant / outdated，收到：${String(rawInput.signal)}`)
+  }
+  const nowIso = p2NowDateOf(rawInput.now).toISOString()
+  const actor = p2ActorOf(rawInput.actor)
+  const note = sanitizeField(rawInput.note).text.slice(0, 200)
+  const intent = sanitizeField(rawInput.intent).text.slice(0, 200)
+  const previous = experience.injectionFeedback && typeof experience.injectionFeedback === 'object' ? experience.injectionFeedback : {}
+  const irrelevant = Math.max(0, Math.trunc(Number(previous.irrelevant) || 0)) + (signal === 'irrelevant' ? 1 : 0)
+  const outdated = Math.max(0, Math.trunc(Number(previous.outdated) || 0)) + (signal === 'outdated' ? 1 : 0)
+  experience.injectionFeedback = {
+    irrelevant,
+    outdated,
+    lastSignal: signal,
+    lastAt: nowIso,
+    ...(note !== '' ? { lastNote: note } : {}),
+    ...(intent !== '' ? { lastIntent: intent } : {}),
+  }
+  const auditEntry = { at: nowIso, signal, actor, ...(note !== '' ? { note } : {}), ...(intent !== '' ? { intent } : {}) }
+  const log = Array.isArray(experience.injection_feedback_log) ? experience.injection_feedback_log : []
+  experience.injection_feedback_log = [...log, auditEntry].slice(-INJECTION_FEEDBACK_LOG_LIMIT)
+  pushHistory(experience, { type: 'injection-feedback', at: nowIso, signal, actor, ...(note !== '' ? { note } : {}) })
+  return {
+    id: experience.id,
+    signal,
+    injectionFeedback: { ...experience.injectionFeedback },
+    penalty: rankPenaltyOf(experience),
+    governanceReason: injectionGovernanceReasonOf(experience),
+    row: experience,
+  }
+}
+
+/**
+ * P2-4 纠正：让新经验 toId 取代旧经验 fromId（旧项保留正文，不删除，只变 superseded）。
+ * 已被同一新项取代时幂等返回 changed:false；原文字段/G 不动，写入关系审计并重算治理。
+ */
+export function correctExperience(store, input = {}) {
+  const fromId = String(input.fromId ?? '').trim()
+  const toId = String(input.toId ?? '').trim()
+  if (fromId === '') throw new Error('correctExperience：fromId（被纠正的旧经验）必填')
+  if (toId === '') throw new Error('correctExperience：toId（纠正后的新经验）必填')
+  if (fromId === toId) throw new Error(`纠正的新旧经验不能是同一条：${fromId}`)
+  const rows = Array.isArray(store?.experiences) ? store.experiences : []
+  const from = rows.find((item) => String(item.id) === fromId)
+  if (from === undefined) throw new Error(`没有这条经验：${fromId}（id 取自 engram_recall 的 evidence[].id）`)
+  const to = rows.find((item) => String(item.id) === toId)
+  if (to === undefined) throw new Error(`没有这条经验：${toId}（id 取自 engram_recall 的 evidence[].id）`)
+  if (from.deleted_at) throw new Error(`旧经验已删除/撤回，不能纠正：${fromId}`)
+  if (to.deleted_at) throw new Error(`新经验已删除/撤回，不能作为纠正目标：${toId}`)
+  if (to.superseded_by) throw new Error(`新经验已被 ${to.superseded_by} 取代，不能作为纠正目标：${toId}`)
+  if (to.retired_at) throw new Error(`新经验已退休，不能作为纠正目标：${toId}`)
+  if (String(from.superseded_by || '') === toId) {
+    return { ok: true, changed: false, idempotent: true, fromId, toId, row: from, replacement: to }
+  }
+  if (from.superseded_by) throw new Error(`旧经验已被 ${from.superseded_by} 取代，不能重复纠正：${fromId}`)
+  const nowDate = p2NowDateOf(input.now)
+  const now = nowDate.toISOString()
+  const reason = sanitizeField(input.reason).text.slice(0, 200)
+  const actor = p2ActorOf(input.actor)
+  from.superseded_by = to.id
+  from.superseded_at = now
+  from.superseded_reason = reason
+  if (to.supersedes === undefined || to.supersedes === null || to.supersedes === '') to.supersedes = from.id
+  pushHistory(from, { type: 'superseded', by: to.id, at: now, ...(reason !== '' ? { reason } : {}), actor, corrected: true })
+  from.governance = evaluateExperienceGovernance(from, { now })
+  to.governance = evaluateExperienceGovernance(to, { now })
+  refreshClusters(store)
+  return { ok: true, changed: true, idempotent: false, fromId, toId, ...(reason !== '' ? { reason } : {}), actor, row: from, replacement: to }
+}
+
+/**
+ * P2-4 撤回：保留原文与历史，标记 withdrawn_at + deleted_at，使所有现有召回路径排除；
+ * 重复撤回幂等返回 changed:false。
+ */
+export function withdrawExperience(store, id, input = {}) {
+  const target = String(id ?? '').trim()
+  if (target === '') throw new Error('id 必填（取自 engram_recall 的 evidence[].id）')
+  const rows = Array.isArray(store?.experiences) ? store.experiences : []
+  const row = rows.find((item) => String(item.id) === target)
+  if (row === undefined) throw new Error(`没有这条经验：${target}（id 取自 engram_recall 的 evidence[].id）`)
+  if (row.withdrawn_at) return { ok: true, changed: false, idempotent: true, id: row.id, row }
+  if (row.deleted_at) throw new Error(`这条经验已删除（非撤回状态），不能撤回：${target}`)
+  const nowDate = p2NowDateOf(input.now)
+  const now = nowDate.toISOString()
+  const reason = sanitizeField(input.reason).text.slice(0, 200)
+  const actor = p2ActorOf(input.actor)
+  row.withdrawn_at = now
+  row.withdrawn_reason = reason
+  row.withdrawn_by = actor
+  row.deleted_at = now
+  pushHistory(row, { type: 'withdrawn', at: now, ...(reason !== '' ? { reason } : {}), actor })
+  row.governance = evaluateExperienceGovernance(row, { now })
+  refreshClusters(store)
+  return { ok: true, changed: true, idempotent: false, id: row.id, ...(reason !== '' ? { reason } : {}), actor, row }
 }
 
 /** engram_review 的合法动作。 */
@@ -2377,6 +2473,9 @@ export function reviewExperience(store, id, input = {}, options = {}) {
     experience.reviewAfter = reviewAfterInput || nextReviewAfter(nowDate, volatilityOf(experience))
     pushHistory(experience, { type: 'revived', at: now, reason: 'review', note })
   }
+  // P1：复核完成后重算治理（把 applyLifecycle 的复核证据落进 trusted/candidate）。
+  // 注意 review_note / appliesTo 必须已在上面写入行（行属性可能先于 governance 落库）。
+  experience.governance = evaluateExperienceGovernance(experience, { now })
   refreshClusters(store)
   return { ok: true, action, id: target, row: experience, meta: lifecycleMetaOf(experience, { now: nowDate, current: options.current }) }
 }
@@ -2429,6 +2528,7 @@ export function purgeTombstones(store, tombstoneDays = DEFAULT_TOMBSTONE_DAYS, n
   const before = store.experiences.length
   store.experiences = store.experiences.filter((item) => {
     if (!item.deleted_at) return true
+    if (item.withdrawn_at) return true
     const deletedAt = Date.parse(item.deleted_at)
     return Number.isFinite(deletedAt) ? now - deletedAt < ttl : true
   })
