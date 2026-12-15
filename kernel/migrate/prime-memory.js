@@ -13,9 +13,11 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { openEventLog } from '../event/event-log.js'
+import { canonicalJson, openEventLog, sha256Hex } from '../event/event-log.js'
 import { openPageStore } from '../event/page-store.js'
 import { openGraphStore } from '../graph/graph-store.js'
+import { buildAtomGovernance, buildThemeGovernance } from '../memory-governance.js'
+import { qualityReasonOf } from '../passive-quality.js'
 
 export const PRIME_IMPORT_VERSION = 1
 const STATEMENT_LIMIT = 4000
@@ -347,7 +349,66 @@ function eventSource(item, pageId) {
   return { kind: 'import', ref: item.id, pageId }
 }
 
-function attributesOf(item, pageId) {
+// 元忆源类型 → 治理 kind（fact 保持事实，情景保持情景，其余经验/规则/画像都是待复核候选或上下文；导入永不自动 trusted）。
+const GOVERNANCE_KIND_BY_KIND = Object.freeze({
+  fact: 'fact',
+  episode: 'episodic',
+  persona: 'preference',
+})
+
+function governanceKindOf(item) {
+  const kind = String((item && item.kind) || '')
+  return GOVERNANCE_KIND_BY_KIND[kind] || (item && item.type === 'episodic' ? 'episodic' : 'experience')
+}
+
+function sourceTimeOf(item, fallbackIso) {
+  for (const value of [item && item.updatedAt, item && item.createdAt]) {
+    if (value === undefined || value === null || String(value).trim() === '') continue
+    const parsed = Date.parse(String(value))
+    if (Number.isFinite(parsed)) return new Date(parsed).toISOString()
+  }
+  return fallbackIso
+}
+
+/** 元忆导入条目的治理：外部来源只作线索/候选，确定性规则下最高 candidate，绝不因正文像声明就 trusted。 */
+function primeAtomGovernance(item, options = {}) {
+  const importIso = options.importIso
+  const kind = governanceKindOf(item)
+  const observedAt = sourceTimeOf(item, importIso)
+  const source = {
+    kind: 'prime-import',
+    pageId: options.pageId,
+    recordedAt: observedAt,
+  }
+  if (options.eventId) source.eventId = String(options.eventId)
+  if (Number.isFinite(Number(options.eventSeq))) source.eventSeq = Number(options.eventSeq)
+  const governance = buildAtomGovernance({ statement: statementOf(item), kind }, {
+    source,
+    now: importIso,
+    observedAt,
+    scope: 'unknown',
+  })
+  governance.kind = kind
+  governance.level = kind === 'episodic' ? 'context' : 'candidate'
+  governance.reason = 'prime-import'
+  governance.confirmedBy = null
+  governance.scope = 'unknown'
+  governance.missing = []
+  return governance
+}
+
+function primeThemeGovernance(importIso) {
+  const governance = buildThemeGovernance({}, {
+    source: { kind: 'prime-import', recordedAt: importIso },
+    now: importIso,
+    observedAt: importIso,
+  })
+  governance.reason = 'prime-import'
+  governance.scope = 'unknown'
+  return governance
+}
+
+function attributesOf(item, pageId, governance) {
   const attributes = {
     primeMemoryId: item.id,
     primeType: item.type,
@@ -363,6 +424,7 @@ function attributesOf(item, pageId) {
   if (item.updatedAt !== null) attributes.updatedAt = item.updatedAt
   if (item.usageScenario.length > 0) attributes.usageScenario = item.usageScenario.slice()
   if (item.disabled === true) attributes.disabled = true
+  if (governance && typeof governance === 'object') attributes.governance = governance
   return attributes
 }
 
@@ -370,6 +432,11 @@ function statementOf(item) {
   const body = clip(item.body, STATEMENT_LIMIT)
   if (body !== '') return body
   return clip(item.name !== '' ? item.name : item.id, STATEMENT_LIMIT)
+}
+
+function qualityRejectOf(item) {
+  const title = clip(item.name, TITLE_LIMIT)
+  return qualityReasonOf(statementOf(item)) || (title === '' ? null : qualityReasonOf(title))
 }
 
 function themeLabelOf(themeKey) {
@@ -391,6 +458,11 @@ export function importPrimeMemories(options = {}) {
   const items = scan.memories
   const gamRoot = resolveGamRoot(dataDir, options.gamRoot)
   if (options.apply !== true) {
+    const rejected = []
+    for (const item of items) {
+      const reason = qualityRejectOf(item)
+      if (reason !== null) rejected.push({ kind: 'prime-memory', id: item.id, reason })
+    }
     return {
       applied: false,
       dataDir,
@@ -399,6 +471,8 @@ export function importPrimeMemories(options = {}) {
       memories: items.length,
       counts: scan.counts,
       gamExists: fs.existsSync(gamRoot),
+      rejected,
+      rejectedCount: rejected.length,
       warnings: scan.warnings,
     }
   }
@@ -416,6 +490,8 @@ export function importPrimeMemories(options = {}) {
     atomicNodesCreated: 0,
     themeNodesCreated: 0,
     edgesCreated: 0,
+    rejected: [],
+    rejectedCount: 0,
     warnings: scan.warnings.slice(),
   }
   const byTheme = new Map()
@@ -423,6 +499,12 @@ export function importPrimeMemories(options = {}) {
     const existingEvents = primeEventIndex(stores.events)
     const existingNodes = primeNodeIndex(stores.graph)
     for (const item of items) {
+      const qualityReason = qualityRejectOf(item)
+      if (qualityReason !== null) {
+        summary.rejected.push({ kind: 'prime-memory', id: item.id, reason: qualityReason })
+        summary.rejectedCount += 1
+        continue
+      }
       const key = item.id + '@' + item.contentHash
       const text = item.raw
       const page = stores.pages.put({
@@ -441,7 +523,10 @@ export function importPrimeMemories(options = {}) {
       }
       if (event === null) {
         try {
+          const importIso = iso(options.now)
+          const eventGovernance = primeAtomGovernance(item, { pageId: page.pageId, importIso })
           event = stores.events.append({
+            ts: importIso,
             kind: 'record',
             actor: { kind: 'system', id: 'prime-import' },
             session: null,
@@ -457,6 +542,7 @@ export function importPrimeMemories(options = {}) {
               sourcePath: item.sourcePath,
               disabled: item.disabled === true,
               primeImport: true,
+              governance: eventGovernance,
             },
           })
           summary.eventsAppended += 1
@@ -471,12 +557,21 @@ export function importPrimeMemories(options = {}) {
       let node = existingNode
       if (node === null) {
         try {
+          const eventTs = event.ts !== undefined && event.ts !== null && Number.isFinite(Date.parse(String(event.ts)))
+            ? new Date(Date.parse(String(event.ts))).toISOString()
+            : iso(options.now)
+          const nodeGovernance = primeAtomGovernance(item, {
+            pageId,
+            importIso: eventTs,
+            eventId: event.id,
+            eventSeq: event.seq,
+          })
           node = stores.graph.putNode({
             granularity: 'atomic',
             kind: item.kind,
             title: clip(item.name, TITLE_LIMIT),
             statement: statementOf(item),
-            attributes: attributesOf(item, pageId),
+            attributes: attributesOf(item, pageId, nodeGovernance),
             sourceEventIds: [event.id],
             idempotencyKey: 'prime-memory:' + key,
             actor: 'system',
@@ -506,15 +601,23 @@ export function importPrimeMemories(options = {}) {
       const label = themeLabelOf(themeKey)
       let theme = null
       try {
-        theme = stores.graph.putNode({
-          granularity: 'theme',
-          kind: 'type',
-          title: clip(label, TITLE_LIMIT),
-          cSum: '元忆类型：' + label,
-          attributes: { primeImport: true, themeKey },
-          idempotencyKey: themeKey,
-          actor: 'system',
-        })
+        // 主题节点沿用旧幂等键与形状；已存在的（含旧版导入的）节点原样复用，
+        // 避免同幂等键下因新增 governance 字段而内容冲突；只有首次建主题才带治理。
+        const themeNodeId = 'node_' + sha256Hex(canonicalJson({ granularity: 'theme', kind: 'type', identity: themeKey })).slice(0, 32)
+        const existingTheme = typeof stores.graph.getNode === 'function' ? stores.graph.getNode(themeNodeId) : null
+        if (existingTheme !== null) {
+          theme = existingTheme
+        } else {
+          theme = stores.graph.putNode({
+            granularity: 'theme',
+            kind: 'type',
+            title: clip(label, TITLE_LIMIT),
+            cSum: '元忆类型：' + label,
+            attributes: { primeImport: true, themeKey, governance: primeThemeGovernance(iso(options.now)) },
+            idempotencyKey: themeKey,
+            actor: 'system',
+          })
+        }
         if (theme.created === true) summary.themeNodesCreated += 1
       } catch (error) {
         summary.warnings.push({ step: 'theme', themeKey, message: String((error && error.message) || error) })
@@ -544,17 +647,25 @@ export function verifyPrimeImport(options = {}) {
   const items = scan.memories
   const gamRoot = resolveGamRoot(dataDir, options.gamRoot)
   const missing = { event: [], page: [], node: [], pointer: [] }
-  if (items.length === 0) {
-    return { ok: true, coverage: 1, memories: 0, events: 0, pages: 0, nodes: 0, missing }
+  const rejected = []
+  const eligible = []
+  for (const item of items) {
+    const reason = qualityRejectOf(item)
+    if (reason !== null) rejected.push({ kind: 'prime-memory', id: item.id, reason })
+    else eligible.push(item)
+  }
+  const qualityFields = { rejected, rejectedCount: rejected.length }
+  if (eligible.length === 0) {
+    return { ok: true, coverage: 1, memories: 0, events: 0, pages: 0, nodes: 0, missing, ...qualityFields }
   }
   if (!fs.existsSync(gamRoot)) {
-    for (const item of items) {
+    for (const item of eligible) {
       missing.event.push(item.id)
       missing.page.push(item.id)
       missing.node.push(item.id)
       missing.pointer.push(item.id)
     }
-    return { ok: false, coverage: 0, memories: items.length, events: 0, pages: 0, nodes: 0, missing }
+    return { ok: false, coverage: 0, memories: eligible.length, events: 0, pages: 0, nodes: 0, missing, ...qualityFields }
   }
   const stores = openStores({ dataDir, gamRoot, now: options.now, lock: false })
   let eventsCount = 0
@@ -563,7 +674,7 @@ export function verifyPrimeImport(options = {}) {
   try {
     const events = primeEventIndex(stores.events)
     const nodes = primeNodeIndex(stores.graph)
-    for (const item of items) {
+    for (const item of eligible) {
       const key = item.id + '@' + item.contentHash
       const event = events.get(key) || null
       const node = nodes.get(key) || null
@@ -588,14 +699,15 @@ export function verifyPrimeImport(options = {}) {
   for (const ids of Object.values(missing)) {
     for (const id of ids) incomplete.add(id)
   }
-  const complete = items.length - incomplete.size
+  const complete = eligible.length - incomplete.size
   return {
     ok: missing.event.length === 0 && missing.page.length === 0 && missing.node.length === 0 && missing.pointer.length === 0,
-    coverage: Math.max(0, complete) / items.length,
-    memories: items.length,
+    coverage: Math.max(0, complete) / eligible.length,
+    memories: eligible.length,
     events: eventsCount,
     pages: pagesCount,
     nodes: nodesCount,
     missing,
+    ...qualityFields,
   }
 }

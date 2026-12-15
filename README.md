@@ -5,7 +5,7 @@
 <h3 align="center">Engram（记忆痕迹）· GAM 记忆图谱 + 经验与技能引擎，一个标准 DSH 插件</h3>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.59.1-6f5bd6">
+  <img alt="version" src="https://img.shields.io/badge/version-0.60.0-6f5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fa46a">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22-339933">
   <img alt="platform" src="https://img.shields.io/badge/DSH-plugin-4f7fc4">
@@ -51,7 +51,7 @@
 
 ```bash
 npm pack
-dsh plugin --profile <profile> add ./dsh-engram-0.59.1.tgz
+dsh plugin --profile <profile> add ./dsh-engram-0.60.0.tgz
 ```
 
 重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「Engram 记忆图谱」，工具面 `engram_*` 与控制台 API `/exp-ui/api` 同包同入口。
@@ -273,14 +273,16 @@ dsh plugin --profile <profile> add ./dsh-engram-0.59.1.tgz
 `engram_recall` 要模型主动想起来才有用；被动召回把这件事挪到每轮回答之前：在 `agent/pre-step` 阶段按当前请求挑 1–2 条最相关的经验，作为一条普通 user 消息挂到会话里。0.59.0 起还从 GAM 图里挑 1–2 条主题 / 原子记忆摘要，一起拼进这条消息。
 
 - **不碰系统提示**：只在消息列表追加一条 `source.kind = "engram-passive-recall"`、`form = "inject"` 的普通消息，不改 system prompt，避免打断宿主缓存。
-- **消息长什么样**：首行「【一痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：」，随后每条「【族】场景 → 做法（成功/失败）」。
+- **消息长什么样**：首行「【忆痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：」，随后每条「【族】场景 → 做法（成功/失败）」；图记忆卡首行「【忆痕·记忆提醒】与当前请求相关的历史记忆（自动检索，仅供参考）：」，随后每条是主题 / 原子摘要。
 - **三档开关** `passiveRecall`：`off` 不读库、不记账；`on`（0.50.0 起默认）真正注入；`shadow` 照算、记账、不注入，想先用真实流量验证精度就切它，同时把每轮提示段压到 ≤200 字符，避免索引与注入双份开销。
-- **体积与条数**：经验最多 2 条（`passiveRecallMaxItems`）、经验块 ≤600 字符（`passiveRecallMaxChars`）、相似度低于 0.20 不注入（`passiveRecallMinScore`）。
-- **图记忆卡（0.59.0，GAM）**：同一轮从图里按词面相似度取 1–2 条主题 / 原子摘要（`passiveRecallMemory: on`，条数 `passiveRecallMemoryLimit`、整卡 ≤400 字符 `passiveRecallMemoryMaxChars`、门槛 0.4 `passiveRecallMemoryMinScore`），首行「【忆痕·记忆提醒】与当前请求相关的历史记忆（自动检索，仅供参考）：」。只读图、只给摘要、不调模型；`off` 即完全不查图。
+- **体积与条数**：经验最多 2 条（`passiveRecallMaxItems`）、经验块 ≤600 字符（`passiveRecallMaxChars`）、相似度低于 0.20 不注入（`passiveRecallMinScore`）；默认阈值不变。**整条取舍**：先去掉字段级与整卡硬截断——完整条放得下就整条输出；超预算时只在完整句边界（。！？；.!?; 与换行）取前缀，保留「族 / 做法 / 成败」并附「（摘要，来源 id）」，正文没有任何句界可压就跳过，不切半句、不制造悬空引号；放不下就跳下一条，一条都放不下时返回空串、不输出空头。
+- **图记忆卡（0.59.0，GAM）**：同一轮从图里按词面相似度取 1–2 条主题 / 原子摘要（`passiveRecallMemory: on`，条数 `passiveRecallMemoryLimit`、整卡 ≤400 字符 `passiveRecallMemoryMaxChars`、门槛 0.4 `passiveRecallMemoryMinScore`）。只读图、只给摘要、不调模型；`off` 即完全不查图。超预算同样只按完整句压缩并附「（摘要，来源 nodeId）」，无句界的长串整条跳过。
 - **开箱即用的前提（0.59.0）**：`gamStore` / `graphRetrieval` / `consolidation` 默认开，装完就会自动写事件与原文页、每回合巩固封口页、有图时召回走图路径；记忆卡要图里有数据，通常从下一轮开始出现。
 - **记忆卡取当前轮（0.59.1）**：检索意图优先取本步从 inbox 领取的批次（`agent/pre-step` 的 `payload.messages`），不再只扫会话事件——回合首个 pre-step 时当前消息还没落成 `user/message`，旧实现会拿上一轮意图检索，记忆卡晚一轮。
-- **只给能用的**：`superseded` / `retired` / 已过期 / 适用范围 `mismatch` 一律不进；同一会话按「意图 + 命中 id 集」去重，最小间隔 1 轮（`passiveRecallCooldownTurns`）。
-- **账本**：`usage.jsonl` 写 `event: "inject"`，记 `mode` / `sessionId` / `ids` / `scores` / `chars` / `latencyMs` / `skipped`（`repeat | low-score | weak | empty | error`），不写经验正文。
+- **内容完整性闸门（dev，未发版）**：读侧在进 `items` 之前检查经验意图 / 做法 / 族与图摘要；命中明确空洞（如「（版本号当时未留存）」「（名称未记录）」）、碎片（未闭合代码围栏 / 反引号 / 成对引号括号，或悬空结尾连接符）与非法空值就不注入，继续往后取候选补位，并为候选池留至少 8 条余量。`<path>` / `<version>` 等有意泛化占位、「结果未留存」这类正常叙述、省略号、长文本与正常短句放行；不按字数判质量，也不因负分（失败经验）直接丢弃。
+- **只给能用的**：`superseded` / `retired` / 已过期 / 适用范围 `mismatch` 一律不进。**会话去重**：同一会话按已注入经验主 id 与图 nodeId 分别记入有界 FIFO（各 100 个），在 `maxItems` 截取前过滤；只有 `on` 真正追加成功才记已读并累加 `retrievals`，`shadow`、被拒、超预算、追加失败都不记；保留「意图 + 命中 id 集」指纹兜底，最小间隔 1 轮（`passiveRecallCooldownTurns`），不同会话互不影响。
+- **账本**：`usage.jsonl` 写 `event: "inject"`（shadow 为 `shadow`），保留 `mode` / `sessionId` / `ids` / `scores`（仍是 `rank_score`）/ `chars` / `latencyMs` / `skipped`（`repeat | low-score | weak | empty | over-budget | error`），新增 `similarities`（真实 `mean_similarity`，与 ids 对齐）、`outcomes`、`memoryIds` / `memorySimilarities`、`topSimilarity` / `topMemorySimilarity`（由候选实算的最大相似度）、`rejected`（最多 20 条，每条只有 `kind` / `id` / `reason`：`hole | fragment | invalid | low-score | seen | over-budget`）与 `rejectedTotal`；只计实际入选条目的 ids / chars，不写经验正文。轮转规则不变。
+- **写侧同闸门（dev，未发版）**：GAM 回合巩固落图前检查主题标题 / 摘要与每个原子陈述，prime-import 建页 / 事件 / 节点前检查导入标题与正文；命中空洞、碎片或非法值就不入图，仍在返回结果里给出 `rejected` / `rejectedCount`（巩固另有 `qualityQuarantine` 隔离记录），健康条目照常落图、`graph.verify` 与 job 完成；存量图节点不回改。
 - **出问题不拖垮会话**：读库、排序、追加消息任一步失败，只写审计，本轮回答照常进行。
 
 > 版本说明：被动召回 0.49.0 才进主线（默认 `shadow`），0.48.1 及更早没有这个开关。0.50.0 起默认 `on`；若想先只观察精度与体积，可在设置 → 内核参数里切回 `shadow`（只记账、不注入），看完账本再切回 `on`。
@@ -301,6 +303,42 @@ dsh plugin --profile <profile> add ./dsh-engram-0.59.1.tgz
 - **版本自检**：启动时对齐「运行中 / 已装 / 宿主依赖」三处版本，`/health` 与设置 → 维护「运行信息」给出运行中版本、被动召回档位、已注册工具名单、缺件与启动耗时；不一致在设置页红字提示，不用猜升级有没有生效。
 - **数据保留**：设置 → 维护「数据体积与整理」先出只读清单，再一键整理——30 天前的用法日志折叠进 `usage-summary.jsonl`、90 天前的已取代/已删除行移进 `archive/`（可逐条还原）、每个技能历史只留最近 3 份。活跃经验一条不删；有 git 仓库时整理前先自动提交一次，失败就不动手。
 - **会话里随手存**：助手消息下方的「存经验」按钮，直接从会话记录里挑内容写成经验，不用手工复制。
+
+### 记录链路可靠性（P0-A，dev 线）
+
+> 这部分是 2026-12-15 记录链路抢修的开发线能力，需重新构建并安装后才会在运行中的 DSH 生效；真实库的修复/重放另需授权，见[记录链路健康与恢复](docs/运维/记录链路健康与恢复.md)。
+
+- **收尾补采不靠下一轮碰巧**：回合收尾先走单写者串行队列；宿主会话文件对 live 事件有约 200ms 批刷，因此先读一遍，再按 200/500/1000/2000ms 有界复核，读到本回合 `turn/end`（代表最终 assistant 已落盘）即停。幂等重读不会重复写入同一 sourceSeq；始终未落盘时审计 `capture unpersisted`，提供 `catchUpSession()` 立即补读入口。
+- **作业状态说真话**：巩固 job 有 `status`（pending/retry/complete/quarantined）、`attempts`、`lastError`、`nextRetryAt` 与 `deadLetter` 回执；默认瞬时失败最多尝试 3 次，退避 60s→300s→1800s，`CONSOLIDATION_JOB_INVALID/PAGE_MISSING/GRAPH_INVALID` 与 `NODE_IDEMPOTENCY_CONFLICT` 直接隔离。毒丸 job 不阻塞其它会话/后续 job。
+- **失败不留半张图**：巩固前先 `verify()` 既有图，写入前取图存储检查点；任一写入/校验/写入磁盘失败会回滚 nodes/pointers 的文件字节与内存索引，再按错误码记账。回滚自身失败显式报 `CONSOLIDATION_ROLLBACK_FAILED`。图与事件目录锁改为：本机存活 pid 持有的锁无论多旧都不回收，只有死进程或残锁才回收，避免多写者并发断链。
+- **审计计数**：`gam pipeline:` 行输出 `previousPending / attempted / completed / failed / retried / quarantined / pendingAfter` 与 `errors=<失败错误码>`；LLM 失败后规则兜底仍算 completed，但会追加 `fallbacks=<n> fallbackErrors=<底层错误码>`，不让欠费/超时被静默吞掉。错误只输出稳定错误码，不输出 message、原话或页面正文。
+- **只读健康与重放预演**：`node tools/gam-health.mjs --data-dir <库>` 只读汇总原文页/缓冲/游标/队列/图更新时间和图链校验；`node tools/gam-replay.mjs --data-dir <副本> --apply --confirm-copy <副本>` 只允许在显式确认的副本上演练，自动备份并逐 job 输出成功/重试/隔离回执；`rollback --apply` 可还原。真实数据根还需同时提供 `--authorize-real-replay --confirm-real-replay <路径>`，未经明确授权禁止执行。**先健康检查：图链校验失败或存在幂等冲突时不得直接重放。**
+
+### 记忆可信准入（P1，dev 线）
+
+> 默认 `trustGovernance: "shadow"`：保持现有注入/召回行为不变，只落治理字段和统计；切到 `on` 请在 P3 评测数据出来后由用户确认。设计细节见[P1 可信准入设计](docs/设计/P1-可信准入设计.md)，入口清点见[P1 记忆入口清点](docs/过程/P1-记忆入口清点.md)。
+
+- **每条记忆说清来历**：新经验、GAM 巩固原子/主题与 prime-import 节点只增 `governance`（种类、`trusted/candidate/context`、稳定原因码、来源坐标、`scope`、观察/评估时间、缺失证据项与确认人），不改写 L0 原话页与旧事件；旧节点无字段按 `legacy`「旧数据/未验证」兼容读，不伪造来源。
+- **经验可信需证据**：显式记录且具备适用范围、复核说明和有效未来复核期，或人工复核、或达标反馈（helped≥3 且比例≥0.8）才可信；自动记录默认候选。用户明确第一人称声明（偏好/承诺/纠正/fact）经确定性规则核对词面后可升为 `trusted`；转述、否定、引用不升级；LLM 只当线索，失败走规则降级。
+- **读侧开关**：`off` 旧回执；`shadow` 只写 `usage.jsonl` 的治理分布与「若强制会滤多少」；`on` 时被动注入只接受可信/上下文/旧数据，候选继续跳过并在注入条目附来源、范围、观察时间与标签；主动召回仍可查候选并标 `candidate`/`legacy`。`engram_feedback` / `engram_review` 更新治理后如有 GAM 节点，追加同 nodeId 新版本事件同步，不改历史。
+
+### 生命周期治理与成本账本（P2，dev 线）
+
+> 新增开关默认都不改变现有注入行为：`trustGovernance: "shadow"`（P1）、`scopeIsolation: "shadow"`、`coldStart: "shadow"`（只观察、只记判定，`coldStartTurns: 10`）。切 `on` 需先看 P3 评测并由用户确认。设计见[P2 生命周期治理设计](docs/设计/P2-生命周期治理设计.md)。
+
+- **作用域隔离**：`scopeIsolation: "on"` 时被动经验/记忆卡/图召回只接受当前工作区（按会话 cwd 归一成 `ws_` 短键）与 `global`，旧库/无 key 的 legacy 节点兼容保留；`unknown` 或跨工作区被动不注入，记 `rejected` 原因（`workspace-mismatch` / `workspace-unknown` / `session-mismatch` / `scope-unknown`）。主动召回默认同样过滤，`engram_recall` 可显式传 `includeCrossScope: true` 查看跨区条目（回执标 `governance.crossScope`）。`off` 旧行为；`shadow` 账本记 `scope` 分布与「若强制会滤多少」。信任准入关掉不能绕过作用域过滤。
+- **注入负反馈分账**：`engram_feedback` 新增可选 `signal: "irrelevant" | "outdated"`（`result` 可省），只记 `injectionFeedback`，不改 G/outcome/hits/helped/hurt。一次 `irrelevant` 被动排序乘 0.5；同一经验累计两次 `irrelevant` 或一次 `outdated` 后不再被动注入（`injection-negative` / `injection-outdated`）。`engram_feedback` 带 `result` 仍是旧用后回报；两者同时给则两账都记。
+- **会话生命周期**：被动去重状态在 `compaction/end`（无 error）后重置，让被压缩挤出的已读经验可重新召回；`session/disposed` 清理该会话状态；状态表有上限。`shadow` 仍不记已读。
+- **纠正、撤回与时效**：Store API `correctExperience(store, { fromId, toId, reason })` 把旧项标为被取代并保留正文，新项优先召回；`withdrawExperience(store, id, { reason })` 撤回后不召回但保留历史行；既有 `engram_review` 过期/待复核与反馈治理继续生效。未新增 `engram_correct/withdraw` 工具。
+- **冷启动**：`coldStart: "shadow"`（默认）只把判定写入 `usage.jsonl` 的 `coldStart` 字段，照常注入；`on` 时经验库为空的新库前 `coldStartTurns` 轮强制按 `shadow` 记账（`skipped: "cold-start"`）不注入，窗口过后恢复；`off` 明确停用。
+- **成本可见**：`usage.jsonl` 被动注入/影子行保留 `chars`，另记 `estimatedTokens`（CJK 约 1 字 1 token、其他约 4 字符 1 token 的本地启发式 `tokenEstimateOf`，非 provider 实测）、`tokenEstimateMethod`、有配置时的 `provider`/`model` 与按 `llmPricing` 估的 `costEstimate`（无费率不伪造金额）。`summarizeUsage` 给出注入/影子 token 与按 provider/model 的分组。
+- **LLM 调用账本**：GAM 异步巩固调用宿主 LLM 时另写 `<dataDir>/llm-usage.jsonl`（与注入账本分账、1MiB 轮转）：`usage`、`source`、`jobKey`、`provider`、`model`、`inputTokens`/`outputTokens`/`totalTokens`、`durationMs`、`degraded`、`fallbackReason`、`budgetHit`（finish 为 length/max_tokens）。失败/规则降级记 `degraded:true` 与错误码，不记 prompt、正文、密钥或错误 message；账本写失败不影响巩固。无 LLM 的纯规则路径不写账。`summarizeLlmCosts` 汇总 token、耗时、降级率与估算费用（无费率为 null）。
+
+### 评测与默认切换评审（P3，dev 线）
+
+- **只读评测**：`node tools/governance-eval.mjs --data-dir <库> [--feedback-labels labels.json] [--out report.json] [--json]` 汇总 A 记录完整性（复用 `gam-health`）、B 注入精度（需带标签评测集；无标签记 n/a，不用自评分冒充）/重复率/作废泄漏率/空注入率、C 可信供给与提升率、D 注入 token 估算与 LLM 账本。
+- **切换门只建议不执行**：`evaluateSwitchGate` 永远 `advisoryOnly:true`、`mutatesConfig:false`、`autoSwitch:false`；记录完整性不通过、无有效注入、存在作废泄漏/重复超标、标注不足 30 条等硬条件只给 `keep`/`shadow`，不会自动把默认改成 `on`。
+- **合成基准**：`node eval/p3/governance-benchmark.mjs --out-dir eval/p3` 生成固定种子合成库与报告（[基线](eval/p3/governance-baseline.md)、[方法与局限](docs/过程/P3-评测方法与基线-2026-12-15.md)）。合成数字仅验证指标与门控能区分，不代表真实库效果；真实效果需带标注的流量与用户确认。验收见[P2 验收记录](docs/过程/P2-验收记录-2026-12-15.md)与[P3 验收记录](docs/过程/P3-验收记录-2026-12-15.md)。
 
 ---
 

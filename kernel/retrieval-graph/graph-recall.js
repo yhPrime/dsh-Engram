@@ -12,6 +12,7 @@ import path from 'node:path'
 
 import { openGraphStore } from '../graph/graph-store.js'
 import { openPageStore } from '../event/page-store.js'
+import { governanceViewOf, normalizeGovernanceMode, scopeEligibilityOf } from '../memory-governance.js'
 import { lexicalScore, retrieveGraph, retrieveGraphWithModels, tokenizeGraphText } from './retriever.js'
 
 function round4(value) {
@@ -75,6 +76,9 @@ function experienceOfNode(node) {
     typeName: typeof attributes.typeName === 'string' ? attributes.typeName : undefined,
     family: typeof attributes.family === 'string' ? attributes.family : undefined,
     tags: Array.isArray(attributes.tags) ? attributes.tags : undefined,
+    ...(attributes.governance !== null && typeof attributes.governance === 'object' && !Array.isArray(attributes.governance)
+      ? { governance: attributes.governance }
+      : {}),
   }
 }
 
@@ -209,7 +213,37 @@ export function buildSkillCard(result, options = {}) {
 export function buildGraphPayload(result, options = {}) {
   const intent = String(options.intent || '')
   const limit = Math.max(1, Math.min(8, Math.trunc(Number(options.limit) || 3)))
-  const memoryLimit = Math.max(1, Math.min(5, Math.trunc(Number(options.memoryLimit) || 3)))
+  const memoryLimit = Math.max(1, Math.min(50, Math.trunc(Number(options.memoryLimit) || 3)))
+  // P1 读侧：只有显式 on 才附治理视图；shadow/off 的回执结构与旧版逐字段一致。
+  const governanceOn = normalizeGovernanceMode(options.governanceMode) === 'on'
+  // P2 作用域隔离：独立于 trustGovernance；只有 on 才过滤，shadow/off 不改回执。
+  const scopeMode = normalizeGovernanceMode(options.scopeIsolation)
+  const scopeOn = scopeMode === 'on'
+  const includeCrossScope = options.includeCrossScope === true
+  const needGovernance = governanceOn || scopeOn
+  const scopeContext = {
+    workspaceKey: typeof options.workspaceKey === 'string' ? options.workspaceKey : '',
+    sessionId: typeof options.sessionId === 'string' ? options.sessionId : '',
+  }
+  const scopeTally = { mode: scopeMode, total: 0, eligible: 0, wouldFilter: 0, byReason: {} }
+  const scopeVerdictOf = (input) => {
+    if (scopeMode === 'off') return null
+    const verdict = scopeEligibilityOf(input, { mode: 'on', ...scopeContext })
+    scopeTally.total += 1
+    if (verdict.eligible) scopeTally.eligible += 1
+    else {
+      scopeTally.wouldFilter += 1
+      scopeTally.byReason[verdict.reason] = (scopeTally.byReason[verdict.reason] || 0) + 1
+    }
+    return verdict
+  }
+  let scopeFilteredOut = 0
+  // 主动召回维持 500 字摘要上限；被动注入可传 null 取完整摘要，先过质量闸门再由渲染层按句取舍。
+  const summaryMaxChars = options.summaryMaxChars === null || options.summaryMaxChars === Infinity
+    ? null
+    : (Number.isFinite(Number(options.summaryMaxChars))
+      ? Math.max(0, Math.trunc(Number(options.summaryMaxChars)))
+      : 500)
   const query = String(options.query || intent)
   const pages = options.pages || null
   const candidates = []
@@ -221,20 +255,31 @@ export function buildGraphPayload(result, options = {}) {
     const node = hit.node || {}
     const row = experienceOfNode(node)
     if (row !== null) {
+      const scopeVerdict = scopeVerdictOf(node)
+      if (scopeOn && !includeCrossScope && scopeVerdict !== null && !scopeVerdict.eligible) {
+        scopeFilteredOut += 1
+        continue
+      }
       if (seen.has(row.id)) continue
       seen.add(row.id)
       if (candidates.length >= limit) continue
       const statement = typeof node.statement === 'string' ? node.statement : ''
       const action = row.action !== '' ? row.action : (typeof node.title === 'string' ? node.title : statement)
+      const governance = needGovernance ? governanceViewOf(node) : null
+      if (governance !== null && scopeOn && scopeVerdict !== null) governance.crossScope = scopeVerdict.eligible !== true
+      const evidenceRow = { ...row }
+      if (governance === null) delete evidenceRow.governance
+      else evidenceRow.governance = governance
       candidates.push({
         action,
         advantage: row.G,
         support: 1,
         mean_similarity: round4(hit.score),
         ...(row.typeName === undefined ? {} : { typeName: row.typeName }),
+        ...(governance === null ? {} : { governance }),
         freshness: round4(hit.recency),
         evidence: [{
-          ...row,
+          ...evidenceRow,
           similarity: round4(hit.score),
         }],
         graph: {
@@ -256,6 +301,11 @@ export function buildGraphPayload(result, options = {}) {
     if (sessionId === '' && pageId === '') continue
     if (seenMemories.has(hit.nodeId)) continue
     seenMemories.add(hit.nodeId)
+    const scopeVerdict = scopeVerdictOf(node)
+    if (scopeOn && !includeCrossScope && scopeVerdict !== null && !scopeVerdict.eligible) {
+      scopeFilteredOut += 1
+      continue
+    }
     let page = null
     if (pageId !== '' && pages !== null && typeof pages.get === 'function') {
       try { page = pages.get(pageId) } catch { page = null }
@@ -271,11 +321,14 @@ export function buildGraphPayload(result, options = {}) {
     const summary = String(node.statement || node.cSum || node.title || '').trim()
     const excerptNeedle = String(node.statement || node.cSum || node.title || query)
     const excerpt = page && typeof page.text === 'string' ? pageExcerpt(page.text, excerptNeedle) : ''
+    const memoryGovernance = needGovernance ? governanceViewOf(node) : null
+    if (memoryGovernance !== null && scopeOn && scopeVerdict !== null) memoryGovernance.crossScope = scopeVerdict.eligible !== true
     memories.push({
       nodeId: hit.nodeId,
       granularity: node.granularity,
       kind: node.kind,
-      summary: summary.slice(0, 500),
+      ...(memoryGovernance === null ? {} : { governance: memoryGovernance }),
+      summary: summaryMaxChars === null ? summary : summary.slice(0, summaryMaxChars),
       score: round4(hit.score),
       ...(finalSession === '' ? {} : { sessionId: finalSession }),
       ...(pageId === '' ? {} : { pageId }),
@@ -294,12 +347,16 @@ export function buildGraphPayload(result, options = {}) {
     currentEnv: options.currentEnv,
   })
   // 经验/记忆都空但主题上有技能卡时，仍然算命中（否则「巩固出的技能」永远出不来）。
-  if (candidates.length === 0 && memories.length === 0 && skillCard === null) return null
+  // 作用域 on 过滤掉全部命中时返回空回执（而不是 null 落回旧排序绕过过滤）。
+  if (candidates.length === 0 && memories.length === 0 && skillCard === null && scopeFilteredOut === 0) return null
+  if (options.scopeStats && typeof options.scopeStats === 'object' && scopeMode !== 'off') {
+    try { Object.assign(options.scopeStats, scopeTally, { byReason: { ...scopeTally.byReason } }) } catch { /* 记账失败不影响召回 */ }
+  }
   const topSimilarity = candidates.length > 0 ? candidates[0].mean_similarity : (memories.length > 0 ? memories[0].score : 0)
   const hasMemories = memories.length > 0
   return {
     intent,
-    mode: candidates.length === 0 ? 'graph-memory' : 'graph',
+    mode: candidates.length === 0 ? (hasMemories || scopeFilteredOut === 0 ? 'graph-memory' : 'graph') : 'graph',
     rankMode: 'graph',
     degenerate: false,
     weak: false,
@@ -323,6 +380,7 @@ export function buildGraphPayload(result, options = {}) {
       stats: result.stats || null,
       rerank: options.rerank || 'none',
     },
+    ...(scopeOn ? { scope: { mode: 'on', enforced: true, includeCrossScope, filtered: scopeFilteredOut } } : {}),
   }
 }
 
@@ -348,9 +406,16 @@ export function graphRecallSync(options = {}) {
       query: intent,
       limit: options.limit,
       memoryLimit: options.memoryLimit,
+      summaryMaxChars: options.summaryMaxChars,
       pages,
       skillCard: options.skillCard,
       currentEnv: options.currentEnv,
+      governanceMode: options.governanceMode,
+      scopeIsolation: options.scopeIsolation,
+      workspaceKey: options.workspaceKey,
+      sessionId: options.sessionId,
+      includeCrossScope: options.includeCrossScope,
+      scopeStats: options.scopeStats,
     })
   })
 }
@@ -369,9 +434,16 @@ export async function graphRecallWithModels(options = {}) {
       query: intent,
       limit: options.limit,
       memoryLimit: options.memoryLimit,
+      summaryMaxChars: options.summaryMaxChars,
       pages,
       skillCard: options.skillCard,
       currentEnv: options.currentEnv,
+      governanceMode: options.governanceMode,
+      scopeIsolation: options.scopeIsolation,
+      workspaceKey: options.workspaceKey,
+      sessionId: options.sessionId,
+      includeCrossScope: options.includeCrossScope,
+      scopeStats: options.scopeStats,
       rerank: result.rerank === 'cross-encoder' ? 'cross-encoder' : (result.modelFallback === true ? 'fallback' : 'none'),
     })
   } catch {

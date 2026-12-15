@@ -174,8 +174,12 @@ export function openGraphStore(options = {}) {
       if (record.op !== 'link') continue
       edges.set(record.edgeId, record)
     }
-    let nodesFd = fs.openSync(nodesFile, 'a')
-    let pointersFd = fs.openSync(pointersFile, 'a')
+    // Windows 上以追加模式（'a'/'a+'）打开的句柄不支持 ftruncateSync（EPERM），
+    // 回滚需要截断文件，因此用读写句柄并在每次追加时显式写到文件末尾。
+    const appendFlag = fs.constants.O_RDWR | fs.constants.O_CREAT
+    const nodesFd = fs.openSync(nodesFile, appendFlag, 0o666)
+    const pointersFd = fs.openSync(pointersFile, appendFlag, 0o666)
+    const checkpointToken = Symbol('graph-store-checkpoint')
     const now = typeof options.now === 'function' ? options.now : () => Date.now()
     const resolveRef = typeof options.resolveRef === 'function' ? options.resolveRef : null
     let closed = false
@@ -187,7 +191,13 @@ export function openGraphStore(options = {}) {
     function appendLine(fd, record, state) {
       const hash = sha256Hex(canonicalJson({ ...record, prev: state.hash }))
       const stored = { ...record, prev: state.hash, hash }
-      fs.writeSync(fd, JSON.stringify(stored) + '\n', null, 'utf8')
+      const buffer = Buffer.from(JSON.stringify(stored) + '\n', 'utf8')
+      // 显式写到当前文件末尾：读写句柄没有 O_APPEND 语义，单写者下 fstat 即真实末尾。
+      const position = fs.fstatSync(fd).size
+      const written = fs.writeSync(fd, buffer, 0, buffer.length, position)
+      if (written !== buffer.length) {
+        throw graphError('GRAPH_WRITE_INCOMPLETE', 'graph append wrote ' + written + ' of ' + buffer.length + ' bytes', { written, expected: buffer.length })
+      }
       state.seq = record.seq
       state.hash = hash
       return stored
@@ -361,6 +371,70 @@ export function openGraphStore(options = {}) {
       }
     }
 
+    function cloneMap(map) {
+      const copy = new Map()
+      for (const [key, value] of map) copy.set(key, value && typeof value === 'object' ? structuredClone(value) : value)
+      return copy
+    }
+
+    /**
+     * 同步事务检查点：记录两份日志的文件字节长度、已解析记录数、seq/hash 链尾，
+     * 以及内存索引（nodes/edges Map）快照。单写者、同步写入区间内使用；
+     * rollback(checkpoint) 把两份日志截回原字节长度并恢复内存状态，失败作业净零写入。
+     */
+    function checkpoint() {
+      ensureOpen()
+      return {
+        [checkpointToken]: true,
+        nodes: {
+          size: fs.fstatSync(nodesFd).size,
+          recordCount: nodeRecords.length,
+          seq: nodeSeq,
+          hash: nodeHash,
+          map: cloneMap(nodes),
+        },
+        pointers: {
+          size: fs.fstatSync(pointersFd).size,
+          recordCount: pointerRecords.length,
+          seq: pointerSeq,
+          hash: pointerHash,
+          map: cloneMap(edges),
+        },
+      }
+    }
+
+    function rollback(point) {
+      ensureOpen()
+      if (!point || point[checkpointToken] !== true) {
+        throw graphError('GRAPH_CHECKPOINT_INVALID', 'rollback requires a checkpoint created by this graph store')
+      }
+      const failures = []
+      try {
+        fs.ftruncateSync(nodesFd, point.nodes.size)
+      } catch (error) {
+        failures.push({ log: 'nodes', code: error && error.code ? String(error.code) : 'UNKNOWN', message: error && error.message ? String(error.message) : String(error) })
+      }
+      try {
+        fs.ftruncateSync(pointersFd, point.pointers.size)
+      } catch (error) {
+        failures.push({ log: 'pointers', code: error && error.code ? String(error.code) : 'UNKNOWN', message: error && error.message ? String(error.message) : String(error) })
+      }
+      if (failures.length > 0) {
+        throw graphError('GRAPH_ROLLBACK_FAILED', 'graph rollback failed: ' + failures.map((item) => item.log + ':' + item.code).join(','), { errors: failures })
+      }
+      nodeRecords.length = point.nodes.recordCount
+      pointerRecords.length = point.pointers.recordCount
+      nodes.clear()
+      for (const [key, value] of point.nodes.map) nodes.set(key, value)
+      edges.clear()
+      for (const [key, value] of point.pointers.map) edges.set(key, value)
+      nodeSeq = point.nodes.seq
+      nodeHash = point.nodes.hash
+      pointerSeq = point.pointers.seq
+      pointerHash = point.pointers.hash
+      return true
+    }
+
     function close() {
       if (closed) return
       closed = true
@@ -369,7 +443,7 @@ export function openGraphStore(options = {}) {
       releaseLock()
     }
 
-    return { putNode, getNode, hasNode, listNodes, nodeHistory, linkPointer, outgoing, incoming, getEdge, listEdges, unresolved, verify, stats, close, root, dir }
+    return { putNode, getNode, hasNode, listNodes, nodeHistory, linkPointer, outgoing, incoming, getEdge, listEdges, unresolved, verify, stats, checkpoint, rollback, close, root, dir }
   } catch (error) {
     releaseLock()
     throw error
