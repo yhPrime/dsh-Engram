@@ -30,6 +30,24 @@ export const CONSOLIDATION_INFERRED = Object.freeze({
   yieldEveryAtomics: 8,
 })
 
+// 永久不可重试的失败码：重试也不会变好，立即隔离为死信。
+// NODE_IDEMPOTENCY_CONFLICT（同 key 不同内容）在单写者+锁修复后是持久性冲突，
+// 重试只会重复 LLM 花费或换输出继续冲突，需要恢复预案人工处理，故立即隔离。
+export const PERMANENT_FAILURE_CODES = Object.freeze([
+  'CONSOLIDATION_JOB_INVALID',
+  'CONSOLIDATION_PAGE_MISSING',
+  'CONSOLIDATION_GRAPH_INVALID',
+  'NODE_IDEMPOTENCY_CONFLICT',
+])
+const PERMANENT_FAILURE_SET = new Set(PERMANENT_FAILURE_CODES)
+
+function classifyFailure(error) {
+  const code = error && error.code ? String(error.code) : 'CONSOLIDATION_FAILED'
+  const message = error && error.message ? String(error.message) : String(error)
+  const retryable = !(error && error.retryable === false) && !PERMANENT_FAILURE_SET.has(code)
+  return { code, message, retryable }
+}
+
 function consolidationError(code, message) {
   const error = new Error(message)
   error.code = code
@@ -172,6 +190,36 @@ export function openConsolidator(options = {}) {
     return items.sort((left, right) => String(left.createdAt).localeCompare(String(right.createdAt)))
   }
 
+  function assertGraphHealthy(stage) {
+    let report
+    try {
+      report = graph.verify()
+    } catch (error) {
+      const wrapped = consolidationError('CONSOLIDATION_GRAPH_INVALID', 'graph verify threw ' + stage + ': ' + (error && error.message ? error.message : String(error)))
+      wrapped.cause = error
+      throw wrapped
+    }
+    if (!report || report.ok !== true) {
+      throw consolidationError('CONSOLIDATION_GRAPH_INVALID', 'graph verify failed ' + stage)
+    }
+  }
+
+  function rollbackFailedError(rollbackError, originalError) {
+    const originalCode = originalError && originalError.code ? String(originalError.code) : 'CONSOLIDATION_FAILED'
+    const originalMessage = originalError && originalError.message ? String(originalError.message) : String(originalError)
+    const rollbackCode = rollbackError && rollbackError.code ? String(rollbackError.code) : 'GRAPH_ROLLBACK_FAILED'
+    const rollbackMessage = rollbackError && rollbackError.message ? String(rollbackError.message) : String(rollbackError)
+    const severe = consolidationError(
+      'CONSOLIDATION_ROLLBACK_FAILED',
+      'graph rollback failed (' + rollbackCode + ': ' + rollbackMessage + ') after ' + originalCode + ': ' + originalMessage,
+    )
+    severe.retryable = false
+    severe.originalError = { code: originalCode, message: originalMessage }
+    severe.rollbackError = { code: rollbackCode, message: rollbackMessage }
+    severe.cause = rollbackError
+    return severe
+  }
+
   async function buildData(job) {
     const page = ingest.pageStore.get(job.pageId)
     if (!page) throw consolidationError('CONSOLIDATION_PAGE_MISSING', 'page not found: ' + job.pageId)
@@ -198,104 +246,122 @@ export function openConsolidator(options = {}) {
   async function consolidateJob(job) {
     if (!job || typeof job !== 'object' || !job.key) throw consolidationError('CONSOLIDATION_JOB_INVALID', 'job with key is required')
     const jobKey = String(job.key)
+    // fail-fast：既有图链无效时在任何写入（乃至 LLM 调用）之前停止。
+    assertGraphHealthy('before consolidation')
     const built = await buildData(job)
     const themeId = 'theme_' + sha256Hex(jobKey).slice(0, 32)
     const theme = built.data.theme
     const atomicIds = []
-    const putTheme = graph.putNode({
-      nodeId: themeId,
-      idempotencyKey: 'theme:' + jobKey,
-      granularity: 'theme',
-      kind: 'theme',
-      title: theme.title,
-      cSum: theme.summary,
-      attributes: {
-        jobKey,
-        pageId: String(job.pageId || ''),
-        sessionId: job.sessionId === undefined || job.sessionId === null ? null : String(job.sessionId),
-        startSeq: Number.isFinite(Number(job.startSeq)) ? Number(job.startSeq) : null,
-        endSeq: Number.isFinite(Number(job.endSeq)) ? Number(job.endSeq) : null,
-        entities: theme.entities,
-        consolidation: built.source,
-      },
-    })
-
-    for (let index = 0; index < built.data.atomics.length; index += 1) {
-      if (index > 0 && index % CONSOLIDATION_INFERRED.yieldEveryAtomics === 0) {
-        await new Promise((resolve) => setImmediate(resolve))
-      }
-      const raw = built.data.atomics[index]
-      const atomicId = 'atomic_' + sha256Hex(jobKey + '\u0000' + index).slice(0, 32)
-      graph.putNode({
-        nodeId: atomicId,
-        idempotencyKey: 'atomic:' + jobKey + ':' + index,
-        granularity: 'atomic',
-        kind: raw.kind,
-        statement: raw.statement,
+    // buildData（可能含 LLM 等待与坏输出 quarantine 文件）完成后再开检查点；
+    // 以下为单写者同步图写入区间，任何一步失败都回滚到净零写入。
+    const checkpoint = typeof graph.checkpoint === 'function' && typeof graph.rollback === 'function'
+      ? graph.checkpoint()
+      : null
+    let putTheme = null
+    let existingThemes = []
+    try {
+      putTheme = graph.putNode({
+        nodeId: themeId,
+        idempotencyKey: 'theme:' + jobKey,
+        granularity: 'theme',
+        kind: 'theme',
+        title: theme.title,
+        cSum: theme.summary,
         attributes: {
           jobKey,
           pageId: String(job.pageId || ''),
           sessionId: job.sessionId === undefined || job.sessionId === null ? null : String(job.sessionId),
-          order: index,
-          conf: raw.confidence,
+          startSeq: Number.isFinite(Number(job.startSeq)) ? Number(job.startSeq) : null,
+          endSeq: Number.isFinite(Number(job.endSeq)) ? Number(job.endSeq) : null,
+          entities: theme.entities,
           consolidation: built.source,
         },
       })
-      atomicIds.push(atomicId)
-    }
 
-    graph.linkPointer({ from: themeId, to: { kind: 'page', id: String(job.pageId) }, role: 'source', confidence: 1, evidence: [jobKey] })
-    const baseEdges = 1
-    for (let index = 0; index < atomicIds.length; index += 1) {
-      const atomicId = atomicIds[index]
-      graph.linkPointer({ from: atomicId, to: { kind: 'page', id: String(job.pageId) }, role: 'source', confidence: 1, evidence: [jobKey] })
-      graph.linkPointer({ from: themeId, to: { kind: 'node', id: atomicId }, role: 'theme', confidence: 1, evidence: [jobKey] })
-      if (index + 1 < atomicIds.length) {
+      for (let index = 0; index < built.data.atomics.length; index += 1) {
+        if (index > 0 && index % CONSOLIDATION_INFERRED.yieldEveryAtomics === 0) {
+          await new Promise((resolve) => setImmediate(resolve))
+        }
+        const raw = built.data.atomics[index]
+        const atomicId = 'atomic_' + sha256Hex(jobKey + '\u0000' + index).slice(0, 32)
+        graph.putNode({
+          nodeId: atomicId,
+          idempotencyKey: 'atomic:' + jobKey + ':' + index,
+          granularity: 'atomic',
+          kind: raw.kind,
+          statement: raw.statement,
+          attributes: {
+            jobKey,
+            pageId: String(job.pageId || ''),
+            sessionId: job.sessionId === undefined || job.sessionId === null ? null : String(job.sessionId),
+            order: index,
+            conf: raw.confidence,
+            consolidation: built.source,
+          },
+        })
+        atomicIds.push(atomicId)
+      }
+
+      graph.linkPointer({ from: themeId, to: { kind: 'page', id: String(job.pageId) }, role: 'source', confidence: 1, evidence: [jobKey] })
+      const baseEdges = 1
+      for (let index = 0; index < atomicIds.length; index += 1) {
+        const atomicId = atomicIds[index]
+        graph.linkPointer({ from: atomicId, to: { kind: 'page', id: String(job.pageId) }, role: 'source', confidence: 1, evidence: [jobKey] })
+        graph.linkPointer({ from: themeId, to: { kind: 'node', id: atomicId }, role: 'theme', confidence: 1, evidence: [jobKey] })
+        if (index + 1 < atomicIds.length) {
+          graph.linkPointer({
+            from: atomicId,
+            to: { kind: 'node', id: atomicIds[index + 1] },
+            role: 'causal',
+            confidence: CONSOLIDATION_INFERRED.defaultEdgeConfidence,
+            evidence: [jobKey],
+          })
+        }
+      }
+
+      for (const relation of built.data.relations) {
+        const from = atomicIds[relation.from]
+        const to = atomicIds[relation.to]
+        if (!from || !to || from === to) continue
         graph.linkPointer({
-          from: atomicId,
-          to: { kind: 'node', id: atomicIds[index + 1] },
-          role: 'causal',
-          confidence: CONSOLIDATION_INFERRED.defaultEdgeConfidence,
+          from,
+          to: { kind: 'node', id: to },
+          role: relation.role,
+          confidence: relation.confidence,
           evidence: [jobKey],
         })
       }
-    }
 
-    for (const relation of built.data.relations) {
-      const from = atomicIds[relation.from]
-      const to = atomicIds[relation.to]
-      if (!from || !to || from === to) continue
-      graph.linkPointer({
-        from,
-        to: { kind: 'node', id: to },
-        role: relation.role,
-        confidence: relation.confidence,
-        evidence: [jobKey],
-      })
-    }
+      existingThemes = graph.listNodes({ granularity: 'theme', limit: 10000 }).items
+        .filter((node) => node.nodeId !== themeId)
+        .map((node) => ({
+          nodeId: node.nodeId,
+          overlap: overlapCoefficient(theme.entities, node.attributes && node.attributes.entities),
+        }))
+        .filter((item) => item.overlap >= minOverlap)
+        .sort((left, right) => right.overlap - left.overlap)
+        .slice(0, CONSOLIDATION_INFERRED.themeLinkMaxEdges)
+      for (const item of existingThemes) {
+        graph.linkPointer({
+          from: themeId,
+          to: { kind: 'theme', id: item.nodeId },
+          role: 'cross',
+          confidence: Number(item.overlap.toFixed(4)),
+          evidence: [jobKey],
+        })
+      }
 
-    const existingThemes = graph.listNodes({ granularity: 'theme', limit: 10000 }).items
-      .filter((node) => node.nodeId !== themeId)
-      .map((node) => ({
-        nodeId: node.nodeId,
-        overlap: overlapCoefficient(theme.entities, node.attributes && node.attributes.entities),
-      }))
-      .filter((item) => item.overlap >= minOverlap)
-      .sort((left, right) => right.overlap - left.overlap)
-      .slice(0, CONSOLIDATION_INFERRED.themeLinkMaxEdges)
-    for (const item of existingThemes) {
-      graph.linkPointer({
-        from: themeId,
-        to: { kind: 'theme', id: item.nodeId },
-        role: 'cross',
-        confidence: Number(item.overlap.toFixed(4)),
-        evidence: [jobKey],
-      })
-    }
-
-    const verified = graph.verify()
-    if (!verified || verified.ok !== true) {
-      throw consolidationError('CONSOLIDATION_GRAPH_INVALID', 'graph verify failed after consolidation')
+      assertGraphHealthy('after consolidation')
+    } catch (error) {
+      if (checkpoint !== null) {
+        try {
+          graph.rollback(checkpoint)
+        } catch (rollbackError) {
+          // 回滚本身失败：显式严重错误码 + 保留原错误码/信息，不吞错；标记不可重试避免继续写坏图。
+          throw rollbackFailedError(rollbackError, error)
+        }
+      }
+      throw error
     }
     const completed = ingest.complete(jobKey)
     return {
@@ -304,7 +370,7 @@ export function openConsolidator(options = {}) {
       themeId,
       themeVersion: putTheme.version,
       atomics: atomicIds.length,
-      baseEdges,
+      baseEdges: 1,
       crossEdges: existingThemes.length,
       source: built.source,
       degraded: built.degraded,
@@ -317,24 +383,66 @@ export function openConsolidator(options = {}) {
 
   async function consolidatePending(options2 = {}) {
     const limit = Math.max(1, Math.min(Number(options2.limit) || 1, 1000))
-    const jobs = fairPendingJobs(ingest.pending()).slice(0, limit)
+    const previousPending = ingest.pending().length
+    const source = typeof ingest.eligible === 'function' ? ingest.eligible() : ingest.pending()
+    // 同一 key 同批只处理一次（防御性去重，eligible 本身已按 key 唯一）。
+    const seenKeys = new Set()
+    const unique = []
+    for (const job of Array.isArray(source) ? source : []) {
+      const key = job && job.key !== undefined && job.key !== null ? String(job.key) : null
+      if (key !== null) {
+        if (seenKeys.has(key)) continue
+        seenKeys.add(key)
+      }
+      unique.push(job)
+    }
+    const jobs = fairPendingJobs(unique).slice(0, limit)
     const results = []
     for (const job of jobs) {
       try {
         results.push(await consolidateJob(job))
       } catch (error) {
+        const info = classifyFailure(error)
+        const jobKey = job && job.key ? String(job.key) : null
+        let updated = null
+        if (jobKey !== null && typeof ingest.recordFailure === 'function') {
+          try {
+            updated = ingest.recordFailure(jobKey, { code: info.code, retryable: info.retryable })
+          } catch {
+            updated = null
+          }
+        }
+        const status = updated && updated.status === 'quarantined'
+          ? 'quarantined'
+          : (info.retryable ? 'retry' : 'quarantined')
+        const priorAttempts = job && Number.isFinite(Number(job.attempts)) ? Number(job.attempts) : 0
+        const attempts = updated && Number.isFinite(Number(updated.attempts)) ? Number(updated.attempts) : priorAttempts + 1
+        const nextRetryAt = status === 'retry' && updated && Number.isFinite(Number(updated.nextRetryAt))
+          ? Number(updated.nextRetryAt)
+          : null
         results.push({
           ok: false,
-          jobKey: job && job.key ? String(job.key) : null,
-          error: { code: error && error.code ? String(error.code) : 'CONSOLIDATION_FAILED', message: error && error.message ? String(error.message) : String(error) },
+          jobKey,
+          error: { code: info.code, message: info.message },
+          retryable: info.retryable,
+          status,
+          attempts,
+          nextRetryAt,
+          quarantined: status === 'quarantined',
         })
       }
       await new Promise((resolve) => setImmediate(resolve))
     }
+    const attempted = results.length
     return {
-      processed: results.length,
+      processed: attempted,
+      attempted,
+      previousPending,
       completed: results.filter((item) => item.ok && item.completed).length,
       failed: results.filter((item) => item.ok !== true).length,
+      retried: results.filter((item) => item.ok !== true && item.status === 'retry').length,
+      quarantined: results.filter((item) => item.ok !== true && item.status === 'quarantined').length,
+      pendingAfter: ingest.pending().length,
       results,
     }
   }

@@ -99,7 +99,8 @@ test('turn-stopping 钩子只跑一次并在空闲后可等待', async (t) => {
     loadUtterances: async () => utterances(1, 2),
   })
   t.after(() => pipeline.close())
-  const pending = pipeline.onTurnStopping({ agent: { id: 's-hook' }, turn: 9 })
+  // 夹具里 assistant 的 turn 是 2（utterances turn=seq）；payload turn 与真实宿主一致取 2。
+  const pending = pipeline.onTurnStopping({ agent: { id: 's-hook' }, turn: 2 })
   const result = await pending
   assert.ok(result && result.fresh === 2)
   await pipeline.whenIdle()

@@ -138,21 +138,35 @@ function pidIsAlive(pid) {
 }
 
 function lockIsStale(lockDir, staleMs) {
+  // 锁被长期持有是合法的（宿主 getGamStore 会缓存句柄超过 staleMs）。
+  // 本机可用 pid 探测时，活 pid 的锁无论目录 mtime 或 writer.json.at 多老都绝不回收；
+  // 只有本机 pid 已死才回收。旧实现先看 age/at 再看 pid，会让第二个进程回收活锁，
+  // 两个写者同时追加 nodes/pointers 造成 seq 回插/交错断链（diag 2026-12-15 根因）。
   let age = Number.POSITIVE_INFINITY
   try {
     age = Date.now() - fs.statSync(lockDir).mtimeMs
   } catch {
     return true
   }
-  if (age > staleMs) return true
+  let meta = null
   try {
-    const meta = JSON.parse(fs.readFileSync(path.join(lockDir, 'writer.json'), 'utf8'))
-    if (Number.isFinite(Number(meta.pid)) && !pidIsAlive(Number(meta.pid))) return true
-    if (Number.isFinite(Number(meta.at)) && Date.now() - Number(meta.at) > 10000) return true
-    if (meta.hostname && meta.hostname !== os.hostname()) return false
+    meta = JSON.parse(fs.readFileSync(path.join(lockDir, 'writer.json'), 'utf8'))
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return age > 2000
   } catch {
+    // 锁目录刚 mkdir 但 writer.json 还没写完，或 meta 损坏：按短窗等它落盘。
     return age > 2000
   }
+  const hostname = meta.hostname === undefined || meta.hostname === null ? '' : String(meta.hostname)
+  const localHost = hostname === '' || hostname === os.hostname()
+  const rawPid = meta.pid === undefined || meta.pid === null || meta.pid === '' ? NaN : Number(meta.pid)
+  const validPid = Number.isInteger(rawPid) && rawPid > 0
+  if (localHost && validPid) {
+    // 不探测跨主机 pid（命名空间不同，可能误伤本机无关进程）。
+    return !pidIsAlive(rawPid)
+  }
+  // 跨主机或本机 meta 缺有效 pid：保留原有保守的年龄/时间戳判定。
+  if (age > staleMs) return true
+  if (Number.isFinite(Number(meta.at)) && Date.now() - Number(meta.at) > 10000) return true
   return false
 }
 

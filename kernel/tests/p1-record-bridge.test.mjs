@@ -140,6 +140,8 @@ test('同步双写新增 p95 开销 < 10ms（40 条对照）', () => {
     const delta = onP95 - offP95
     console.log('  p95 off=' + offP95.toFixed(2) + 'ms on=' + onP95.toFixed(2) + 'ms delta=' + delta.toFixed(2) + 'ms')
     assert.ok(delta < 10, 'p95 开销 ' + delta.toFixed(2) + 'ms（off ' + offP95.toFixed(2) + ' / on ' + onP95.toFixed(2) + '）')
+    // 活 pid 的写锁不再按年龄回收（P0-A）；同进程重开前须先释放缓存句柄，否则应被锁拒绝。
+    closeAllGamStores()
     assert.equal(openGamStore({ root: onDir }).readAll().length, 41)
   } finally {
     closeAllGamStores()
