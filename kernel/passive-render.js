@@ -3,6 +3,7 @@
  * 不按字段/整卡硬截；只允许整条或完整句前缀 + 摘要标记 + 来源 id。
  */
 import { qualityReasonOf } from './passive-quality.js'
+import { governanceMetaOf } from './memory-governance.js'
 
 export const EXPERIENCE_HEADER = '【忆痕·经验提醒】以下是与当前请求可能相关的历史做法，仅供参考，不必照搬：'
 export const MEMORY_HEADER = '【忆痕·记忆提醒】与当前请求相关的历史记忆（自动检索，仅供参考）：'
@@ -94,6 +95,23 @@ function outcomeLabel(outcome) {
 }
 
 /**
+ * P1：on 模式下条目带治理视图时，生成一行紧凑元信息（来源/范围/观察时间/可信标签）。
+ * 没有治理视图（shadow/off 或非治理条目）返回空串，渲染与旧版逐字一致。
+ */
+function governanceMetaLineOf(raw) {
+  const governance = raw && typeof raw === 'object' ? raw.governance : null
+  if (governance === null || typeof governance !== 'object') return ''
+  if (typeof governance.level !== 'string' && typeof governance.label !== 'string') return ''
+  try {
+    const meta = governanceMetaOf(governance)
+    if (meta === null || typeof meta !== 'object' || typeof meta.line !== 'string' || meta.line.trim() === '') return ''
+    return '   〔' + meta.line + '〕'
+  } catch {
+    return ''
+  }
+}
+
+/**
  * 经验卡整条选择：完整条放得下放整条；超预算只按完整句边界压缩并带摘要+来源 id；仍放不下跳过。
  * @returns {{text: string, items: Array, rejected: Array<{kind:string,id:string,reason:string}>}}
  */
@@ -136,19 +154,22 @@ export function selectExperiencePassive(result, config = {}) {
     const family = familyRaw === '' ? '' : '【' + familyRaw + '】'
     const label = outcomeLabel(raw.outcome)
     const partial = raw.applicability === 'partial' ? '〔环境部分匹配〕' : ''
+    const metaLine = governanceMetaLineOf(raw)
+    const metaExtra = metaLine === '' ? 0 : 1 + cpLen(metaLine)
     const n = selected.length + 1
     const prefix = n + '. ' + family
     const sep = ' → '
     const suffix = (label === '' ? '' : '（' + label + '）') + partial
     const fullLine = prefix + intentScan.replace(/\n/gu, ' ').trim() + sep + actionScan.replace(/\n/gu, ' ').trim() + suffix
-    if (cpLen(fullLine) <= budget) {
+    if (cpLen(fullLine) + metaExtra <= budget) {
       lines.push(fullLine)
-      used += 1 + cpLen(fullLine)
+      if (metaLine !== '') lines.push(metaLine)
+      used += 1 + cpLen(fullLine) + metaExtra
       selected.push(raw)
       continue
     }
     const marker = '（摘要，来源 ' + String(raw.id === undefined || raw.id === null ? '' : raw.id) + '）'
-    const overhead = cpLen(prefix + sep + suffix + marker)
+    const overhead = cpLen(prefix + sep + suffix + marker) + metaExtra
     const avail = budget - overhead
     let line = null
     if (avail > 0) {
@@ -166,12 +187,13 @@ export function selectExperiencePassive(result, config = {}) {
       }
       if (best !== null) {
         const merged = prefix + sliceByScan(intentScan, best.pI) + sep + sliceByScan(actionScan, best.pA) + suffix + marker
-        if (cpLen(merged) <= budget && !merged.includes('\n')) line = merged
+        if (cpLen(merged) + metaExtra <= budget && !merged.includes('\n')) line = merged
       }
     }
     if (line !== null) {
       lines.push(line)
-      used += 1 + cpLen(line)
+      if (metaLine !== '') lines.push(metaLine)
+      used += 1 + cpLen(line) + metaExtra
       selected.push(raw)
     } else {
       rejected.push({ kind: 'experience', id: String(raw.id ?? ''), reason: 'over-budget' })
@@ -216,17 +238,20 @@ export function selectMemoryPassive(result, config = {}) {
       continue
     }
     const scan = fieldForScan(raw.summary)
+    const metaLine = governanceMetaLineOf(raw)
+    const metaExtra = metaLine === '' ? 0 : 1 + cpLen(metaLine)
     const n = selected.length + 1
     const prefix = n + '. '
     const fullLine = prefix + scan.replace(/\n/gu, ' ').trim()
-    if (cpLen(fullLine) <= budget) {
+    if (cpLen(fullLine) + metaExtra <= budget) {
       lines.push(fullLine)
-      used += 1 + cpLen(fullLine)
+      if (metaLine !== '') lines.push(metaLine)
+      used += 1 + cpLen(fullLine) + metaExtra
       selected.push(raw)
       continue
     }
     const marker = '（摘要，来源 ' + nodeId + '）'
-    const avail = budget - cpLen(prefix + marker)
+    const avail = budget - cpLen(prefix + marker) - metaExtra
     let line = null
     if (avail > 0) {
       const cuts = fieldCuts(scan)
@@ -238,12 +263,13 @@ export function selectMemoryPassive(result, config = {}) {
       }
       if (best !== null) {
         const merged = prefix + sliceByScan(scan, best) + marker
-        if (cpLen(merged) <= budget && !merged.includes('\n')) line = merged
+        if (cpLen(merged) + metaExtra <= budget && !merged.includes('\n')) line = merged
       }
     }
     if (line !== null) {
       lines.push(line)
-      used += 1 + cpLen(line)
+      if (metaLine !== '') lines.push(metaLine)
+      used += 1 + cpLen(line) + metaExtra
       selected.push(raw)
     } else {
       rejected.push({ kind: 'memory', id: nodeId, reason: 'over-budget' })

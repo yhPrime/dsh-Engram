@@ -37,6 +37,7 @@ import {
   volatilityOf,
 } from './retrieval.js'
 import { ensureClusters, refreshClusters, routeCluster, buildBrief } from './cluster.js'
+import { buildExperienceGovernance, evaluateExperienceGovernance } from './memory-governance.js'
 import { resolveEngramDataDir } from './settings.js'
 import { FILE_NAME, isStoreLockHeld, lockBusyError, sleepSync, storeFile, withStoreLock } from './store-lock.js'
 // 标签词表（0.20.0 P0）：面/别名/core/命名校验。store 只做归一与词表统计，规则在 registry 里。
@@ -1825,6 +1826,8 @@ export function upsertExperience(store, input, options = {}) {
       if (stateSimilarity(state, item.state || {}) < mergeThreshold) continue
       item.retired_at = now
       item.retired_reason = 'superseded-by-success'
+      // P1：生命周期变化后重算治理视图（保留原 source）。
+      item.governance = evaluateExperienceGovernance(item, { now })
       pushHistory(item, { type: 'retired', reason: 'superseded-by-success', by: keepId })
       ids.push(item.id)
     }
@@ -1859,6 +1862,8 @@ export function upsertExperience(store, input, options = {}) {
       duplicate.typeId = type.id
       duplicate.typeName = type.name
     }
+    // P1：合并/更新后重算 governance（保留原 source；origin 不因本次重记改变）。
+    duplicate.governance = evaluateExperienceGovernance(duplicate, { now })
     const retiredIds = retireNegatives(duplicate.id)
     if (options.skipClusters !== true) refreshClusters(store)
     return { experience: duplicate, action: 'updated', retired: retiredIds, signMismatch, type: effectiveType, sanitized, typeRecoveredFromNote: recoveredType !== '' }
@@ -1913,11 +1918,13 @@ export function upsertExperience(store, input, options = {}) {
     revivable.supersedes = head === undefined ? null : head.id
     if (head !== undefined) {
       head.superseded_by = revivable.id
+      head.governance = evaluateExperienceGovernance(head, { now })
       pushHistory(head, { type: 'superseded', by: revivable.id, reason: 'revived' })
     }
     pushHistory(revivable, wasSuperseded
       ? { type: 'revived', displaced: head === undefined ? null : head.id }
       : { type: 'revived', reason: 'retired' })
+    revivable.governance = evaluateExperienceGovernance(revivable, { now })
     if (options.skipClusters !== true) refreshClusters(store)
     return { experience: revivable, action: 'revived', signMismatch, type: effectiveType, sanitized, typeRecoveredFromNote: recoveredType !== '' }
   }
@@ -1987,9 +1994,12 @@ export function upsertExperience(store, input, options = {}) {
     deleted_at: null,
     superseded_by: null,
   }
+  // P1：新行初始治理（来源由 origin/sessionId/turn/cwd/registeredAt 追溯）。
+  experience.governance = buildExperienceGovernance(experience, { now })
   if (replaceTarget !== undefined) {
     experience.supersedes = replaceTarget.id
     replaceTarget.superseded_by = experience.id
+    replaceTarget.governance = evaluateExperienceGovernance(replaceTarget, { now })
     pushHistory(replaceTarget, { type: 'superseded', by: experience.id })
     pushHistory(experience, { type: 'created', supersedes: replaceTarget.id })
   }
@@ -2272,6 +2282,8 @@ export function applyFeedback(store, id, input = {}, options = {}) {
     for (const event of keptLog) if (counts[event.result] !== undefined) counts[event.result] += 1
   }
   experience.feedback = { ...counts, lastAt: now, lastResult: result }
+  // P1：反馈落账后重算治理（纯确定；不改 G / 计数语义）。
+  experience.governance = evaluateExperienceGovernance(experience, { now })
   refreshClusters(store)
   return {
     id: experience.id,
@@ -2377,6 +2389,9 @@ export function reviewExperience(store, id, input = {}, options = {}) {
     experience.reviewAfter = reviewAfterInput || nextReviewAfter(nowDate, volatilityOf(experience))
     pushHistory(experience, { type: 'revived', at: now, reason: 'review', note })
   }
+  // P1：复核完成后重算治理（把 applyLifecycle 的复核证据落进 trusted/candidate）。
+  // 注意 review_note / appliesTo 必须已在上面写入行（行属性可能先于 governance 落库）。
+  experience.governance = evaluateExperienceGovernance(experience, { now })
   refreshClusters(store)
   return { ok: true, action, id: target, row: experience, meta: lifecycleMetaOf(experience, { now: nowDate, current: options.current }) }
 }

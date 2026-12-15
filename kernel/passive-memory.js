@@ -8,6 +8,7 @@
  * - 只给摘要（主题 cSum 或原子 statement），原文仍留在 L0，需要时由 engram_recall 取。
  */
 import { graphRecallSync, hasGraphData } from './retrieval-graph/graph-recall.js'
+import { governanceViewOf, normalizeGovernanceMode, passiveEligibilityOf } from './memory-governance.js'
 import { qualityReasonOf } from './passive-quality.js'
 import { selectMemoryPassive } from './passive-render.js'
 
@@ -49,11 +50,28 @@ export function buildPassiveMemory(options = {}) {
   const maxChars = clampInt(config.passiveRecallMemoryMaxChars, options.maxChars !== undefined ? options.maxChars : DEFAULT_MAX_CHARS, 120, 1200)
   const limit = clampInt(options.limit !== undefined ? options.limit : config.passiveRecallMemoryLimit, DEFAULT_LIMIT, 1, 4)
   const minScore = clampNumber(config.passiveRecallMemoryMinScore, DEFAULT_MIN_SCORE, 0, 1)
+  const trustMode = normalizeGovernanceMode(config.trustGovernance)
   const rawExcluded = options.excludeNodeIds !== undefined ? options.excludeNodeIds : options.excludeMemoryNodeIds
   const excludedNodeIds = rawExcluded instanceof Set
     ? rawExcluded
     : new Set(Array.isArray(rawExcluded) ? rawExcluded.map(String) : [])
-  const empty = (skipped) => ({ items: [], skipped, maxChars, topSimilarity: 0, rejected: [], rejectedTotal: 0 })
+  const empty = (skipped) => ({
+    items: [],
+    skipped,
+    maxChars,
+    topSimilarity: 0,
+    rejected: [],
+    rejectedTotal: 0,
+    ...(trustMode === 'off' ? {} : {
+      governance: {
+        mode: trustMode,
+        memory: { trusted: 0, candidate: 0, context: 0, legacy: 0 },
+        eligible: 0,
+        wouldFilter: 0,
+        emptyIfEnforced: false,
+      },
+    }),
+  })
   if (isPassiveMemoryOff(config.passiveRecallMemory)) return empty('off')
   if (intent === '') return empty('empty')
   if (dataDir === '') return empty('error')
@@ -68,6 +86,8 @@ export function buildPassiveMemory(options = {}) {
       limit: 1,
       memoryLimit: limit + 8,
       summaryMaxChars: null,
+      // shadow（以及 on）需要图节点原始治理视图来统计/过滤；是否真正生效由 trustMode 决定。
+      governanceMode: trustMode === 'off' ? 'off' : 'on',
     })
   } catch {
     return empty('error')
@@ -80,6 +100,9 @@ export function buildPassiveMemory(options = {}) {
   const items = []
   const rejected = []
   const seen = new Set()
+  const distribution = { trusted: 0, candidate: 0, context: 0, legacy: 0 }
+  let eligibleCount = 0
+  let wouldFilter = 0
   for (const row of rows) {
     if (items.length >= limit) break
     const nodeId = String(row && row.nodeId ? row.nodeId : '')
@@ -106,6 +129,25 @@ export function buildPassiveMemory(options = {}) {
       rejected.push({ kind: 'memory', id: nodeId, reason: quality })
       continue
     }
+    let governance = null
+    if (trustMode !== 'off') {
+      governance = row && row.governance && typeof row.governance === 'object'
+        ? row.governance
+        : governanceViewOf(row || { nodeId })
+      const levelKey = governance.legacy === true || governance.level === 'legacy'
+        ? 'legacy'
+        : (['trusted', 'candidate', 'context'].includes(governance.level) ? governance.level : 'candidate')
+      distribution[levelKey] += 1
+      if (trustMode === 'on') {
+        const eligibility = passiveEligibilityOf(row && row.governance ? row : governance, 'on')
+        if (!eligibility.eligible) {
+          wouldFilter += 1
+          rejected.push({ kind: 'memory', id: nodeId, reason: 'candidate' })
+          continue
+        }
+      }
+      eligibleCount += 1
+    }
     const dedupeKey = summary.slice(0, 40)
     if (seen.has(dedupeKey)) continue
     seen.add(dedupeKey)
@@ -117,6 +159,7 @@ export function buildPassiveMemory(options = {}) {
       granularity: typeof row.granularity === 'string' ? row.granularity : '',
       ...(Number.isFinite(Number(row.seqFrom)) ? { seqFrom: Number(row.seqFrom) } : {}),
       ...(Number.isFinite(Number(row.seqTo)) ? { seqTo: Number(row.seqTo) } : {}),
+      ...(trustMode === 'on' && governance !== null ? { governance } : {}),
     })
   }
   return {
@@ -126,6 +169,15 @@ export function buildPassiveMemory(options = {}) {
     topSimilarity,
     rejected,
     rejectedTotal: rejected.length,
+    ...(trustMode === 'off' ? {} : {
+      governance: {
+        mode: trustMode,
+        memory: distribution,
+        eligible: eligibleCount,
+        wouldFilter,
+        emptyIfEnforced: rows.length > 0 && eligibleCount === 0,
+      },
+    }),
   }
 }
 

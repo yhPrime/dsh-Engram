@@ -314,6 +314,14 @@ dsh plugin --profile <profile> add ./dsh-engram-0.59.1.tgz
 - **审计计数**：`gam pipeline:` 行输出 `previousPending / attempted / completed / failed / retried / quarantined / pendingAfter` 与 `errors=<失败错误码>`；LLM 失败后规则兜底仍算 completed，但会追加 `fallbacks=<n> fallbackErrors=<底层错误码>`，不让欠费/超时被静默吞掉。错误只输出稳定错误码，不输出 message、原话或页面正文。
 - **只读健康与重放预演**：`node tools/gam-health.mjs --data-dir <库>` 只读汇总原文页/缓冲/游标/队列/图更新时间和图链校验；`node tools/gam-replay.mjs --data-dir <副本> --apply --confirm-copy <副本>` 只允许在显式确认的副本上演练，自动备份并逐 job 输出成功/重试/隔离回执；`rollback --apply` 可还原。真实数据根还需同时提供 `--authorize-real-replay --confirm-real-replay <路径>`，未经明确授权禁止执行。**先健康检查：图链校验失败或存在幂等冲突时不得直接重放。**
 
+### 记忆可信准入（P1，dev 线）
+
+> 默认 `trustGovernance: "shadow"`：保持现有注入/召回行为不变，只落治理字段和统计；切到 `on` 请在 P3 评测数据出来后由用户确认。设计细节见[P1 可信准入设计](docs/设计/P1-可信准入设计.md)，入口清点见[P1 记忆入口清点](docs/过程/P1-记忆入口清点.md)。
+
+- **每条记忆说清来历**：新经验、GAM 巩固原子/主题与 prime-import 节点只增 `governance`（种类、`trusted/candidate/context`、稳定原因码、来源坐标、`scope`、观察/评估时间、缺失证据项与确认人），不改写 L0 原话页与旧事件；旧节点无字段按 `legacy`「旧数据/未验证」兼容读，不伪造来源。
+- **经验可信需证据**：显式记录且具备适用范围、复核说明和有效未来复核期，或人工复核、或达标反馈（helped≥3 且比例≥0.8）才可信；自动记录默认候选。用户明确第一人称声明（偏好/承诺/纠正/fact）经确定性规则核对词面后可升为 `trusted`；转述、否定、引用不升级；LLM 只当线索，失败走规则降级。
+- **读侧开关**：`off` 旧回执；`shadow` 只写 `usage.jsonl` 的治理分布与「若强制会滤多少」；`on` 时被动注入只接受可信/上下文/旧数据，候选继续跳过并在注入条目附来源、范围、观察时间与标签；主动召回仍可查候选并标 `candidate`/`legacy`。`engram_feedback` / `engram_review` 更新治理后如有 GAM 节点，追加同 nodeId 新版本事件同步，不改历史。
+
 ---
 
 <a id="layout"></a>

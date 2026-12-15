@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { sha256Hex } from '../event/event-log.js'
+import { buildAtomGovernance, buildThemeGovernance } from '../memory-governance.js'
 import { qualityReasonOf } from '../passive-quality.js'
 import {
   entitiesOf,
@@ -99,6 +100,38 @@ function fairPendingJobs(jobs) {
  */
 export function orderPendingJobs(jobs) {
   return fairPendingJobs(jobs)
+}
+
+/**
+ * 把页/job 的 createdAt（Date、毫秒数或数字字符串、可解析日期串）归一成 ISO；
+ * openIngest 默认 now=Date.now() 时 page.createdAt 是毫秒数字，治理契约要求 ISO。
+ */
+function timeIsoOf(value) {
+  if (value === undefined || value === null || value === '') return ''
+  if (value instanceof Date) {
+    const time = value.getTime()
+    return Number.isFinite(time) ? value.toISOString() : ''
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? new Date(value).toISOString() : ''
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (trimmed === '') return ''
+    if (/^\d+$/u.test(trimmed)) {
+      const numeric = Number(trimmed)
+      return Number.isFinite(numeric) ? new Date(numeric).toISOString() : ''
+    }
+    const parsed = Date.parse(trimmed)
+    return Number.isFinite(parsed) ? new Date(parsed).toISOString() : ''
+  }
+  return ''
+}
+
+/**
+ * 治理时间取 job/page 的稳定创建时间（转 ISO）：同一 job 重跑必须字节一致，
+ * 不能让 evaluatedAt/observedAt 随运行时钟漂移而触发幂等键冲突。
+ */
+function governanceTimeOf(job, page) {
+  return timeIsoOf(job && job.createdAt) || timeIsoOf(page && page.createdAt) || new Date(0).toISOString()
 }
 
 function textOf(value) {
@@ -224,13 +257,13 @@ export function openConsolidator(options = {}) {
   async function buildData(job) {
     const page = ingest.pageStore.get(job.pageId)
     if (!page) throw consolidationError('CONSOLIDATION_PAGE_MISSING', 'page not found: ' + job.pageId)
-    if (!llm) return { data: fallbackConsolidation({ job, page }), source: 'rule', degraded: false }
+    if (!llm) return { data: fallbackConsolidation({ job, page }), source: 'rule', degraded: false, page }
     let raw = ''
     try {
       const response = await invokeModel(llm, buildPrompt(page, job), job)
       raw = textOf(response)
       const data = validateConsolidation(parseModelJson(raw))
-      return { data, source: 'llm', degraded: false }
+      return { data, source: 'llm', degraded: false, page }
     } catch (error) {
       const bad = error && (error.code === 'CONSOLIDATION_BAD_JSON' || error.code === 'CONSOLIDATION_SCHEMA_INVALID')
       const record = bad ? quarantine(job, raw, error) : null
@@ -238,6 +271,7 @@ export function openConsolidator(options = {}) {
         data: fallbackConsolidation({ job, page }),
         source: 'fallback',
         degraded: true,
+        page,
         quarantine: record,
         error: { code: error && error.code ? String(error.code) : 'LLM_ERROR', message: error && error.message ? String(error.message) : String(error) },
       }
@@ -263,6 +297,24 @@ export function openConsolidator(options = {}) {
     let existingThemes = []
     let baseEdges = 0
     const rejected = []
+    // 治理元数据只由确定性规则生成：LLM 输出的 kind/statement 仅是线索，
+    // 是否 trusted 由 memory-governance 对照用户声明与词面证据判定；时间取稳定 createdAt。
+    // 显式把 page/job 的数字毫秒 createdAt 转成 ISO 传入：core 的 isoOf/normalizeSource
+    // 目前不解析数字时间戳，若只传 page 会把 recordedAt 原样写成毫秒串、observedAt 丢页时间。
+    const rawPage = built.page || null
+    const pageObservedIso = timeIsoOf(rawPage && rawPage.createdAt)
+    const jobCreatedIso = timeIsoOf(job && job.createdAt)
+    const stableNowIso = governanceTimeOf(job, rawPage)
+    const observedIso = pageObservedIso || jobCreatedIso || stableNowIso
+    const governanceOptions = {
+      job,
+      page: rawPage,
+      // 对象形式用于覆盖 source 字段（kind 仍由 core 设为 session-consolidation）；
+      // recordedAt 明确为页观察时间的 ISO，避免 core 直接 String() 数字时间戳。
+      source: { recordedAt: observedIso },
+      now: stableNowIso,
+      observedAt: observedIso,
+    }
     try {
       const themeReason = qualityReasonOf(theme.title) || qualityReasonOf(theme.summary)
       if (themeReason !== null) {
@@ -283,6 +335,7 @@ export function openConsolidator(options = {}) {
             endSeq: Number.isFinite(Number(job.endSeq)) ? Number(job.endSeq) : null,
             entities: theme.entities,
             consolidation: built.source,
+            governance: buildThemeGovernance(theme, governanceOptions),
           },
         })
         themeCreated = true
@@ -313,6 +366,7 @@ export function openConsolidator(options = {}) {
             order: index,
             conf: raw.confidence,
             consolidation: built.source,
+            governance: buildAtomGovernance(raw, governanceOptions),
           },
         })
         atomicIds.push(atomicId)

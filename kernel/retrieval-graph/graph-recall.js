@@ -12,6 +12,7 @@ import path from 'node:path'
 
 import { openGraphStore } from '../graph/graph-store.js'
 import { openPageStore } from '../event/page-store.js'
+import { governanceViewOf, normalizeGovernanceMode } from '../memory-governance.js'
 import { lexicalScore, retrieveGraph, retrieveGraphWithModels, tokenizeGraphText } from './retriever.js'
 
 function round4(value) {
@@ -75,6 +76,9 @@ function experienceOfNode(node) {
     typeName: typeof attributes.typeName === 'string' ? attributes.typeName : undefined,
     family: typeof attributes.family === 'string' ? attributes.family : undefined,
     tags: Array.isArray(attributes.tags) ? attributes.tags : undefined,
+    ...(attributes.governance !== null && typeof attributes.governance === 'object' && !Array.isArray(attributes.governance)
+      ? { governance: attributes.governance }
+      : {}),
   }
 }
 
@@ -210,6 +214,8 @@ export function buildGraphPayload(result, options = {}) {
   const intent = String(options.intent || '')
   const limit = Math.max(1, Math.min(8, Math.trunc(Number(options.limit) || 3)))
   const memoryLimit = Math.max(1, Math.min(50, Math.trunc(Number(options.memoryLimit) || 3)))
+  // P1 读侧：只有显式 on 才附治理视图；shadow/off 的回执结构与旧版逐字段一致。
+  const governanceOn = normalizeGovernanceMode(options.governanceMode) === 'on'
   // 主动召回维持 500 字摘要上限；被动注入可传 null 取完整摘要，先过质量闸门再由渲染层按句取舍。
   const summaryMaxChars = options.summaryMaxChars === null || options.summaryMaxChars === Infinity
     ? null
@@ -232,15 +238,20 @@ export function buildGraphPayload(result, options = {}) {
       if (candidates.length >= limit) continue
       const statement = typeof node.statement === 'string' ? node.statement : ''
       const action = row.action !== '' ? row.action : (typeof node.title === 'string' ? node.title : statement)
+      const governance = governanceOn ? governanceViewOf(node) : null
+      const evidenceRow = { ...row }
+      if (!governanceOn) delete evidenceRow.governance
+      else evidenceRow.governance = governance
       candidates.push({
         action,
         advantage: row.G,
         support: 1,
         mean_similarity: round4(hit.score),
         ...(row.typeName === undefined ? {} : { typeName: row.typeName }),
+        ...(governance === null ? {} : { governance }),
         freshness: round4(hit.recency),
         evidence: [{
-          ...row,
+          ...evidenceRow,
           similarity: round4(hit.score),
         }],
         graph: {
@@ -281,6 +292,7 @@ export function buildGraphPayload(result, options = {}) {
       nodeId: hit.nodeId,
       granularity: node.granularity,
       kind: node.kind,
+      ...(governanceOn ? { governance: governanceViewOf(node) } : {}),
       summary: summaryMaxChars === null ? summary : summary.slice(0, summaryMaxChars),
       score: round4(hit.score),
       ...(finalSession === '' ? {} : { sessionId: finalSession }),
@@ -358,6 +370,7 @@ export function graphRecallSync(options = {}) {
       pages,
       skillCard: options.skillCard,
       currentEnv: options.currentEnv,
+      governanceMode: options.governanceMode,
     })
   })
 }
@@ -380,6 +393,7 @@ export async function graphRecallWithModels(options = {}) {
       pages,
       skillCard: options.skillCard,
       currentEnv: options.currentEnv,
+      governanceMode: options.governanceMode,
       rerank: result.rerank === 'cross-encoder' ? 'cross-encoder' : (result.modelFallback === true ? 'fallback' : 'none'),
     })
   } catch {

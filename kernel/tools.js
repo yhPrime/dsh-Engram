@@ -49,8 +49,9 @@ import { rankByTags } from './tag-rank.js'
 import { extractQueryTags, ensureTagOverrides } from './tag-registry.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
-import { getGamStore } from './event/record-bridge.js'
+import { getGamStore, syncExperienceGovernance } from './event/record-bridge.js'
 import { graphRecallSync, graphRecallWithModels } from './retrieval-graph/graph-recall.js'
+import { governanceViewOf, normalizeGovernanceMode } from './memory-governance.js'
 import { createLocalModels } from './models/index.js'
 import { applySkillObstacle, applySkillOutcome, attachSkillFiles, buildAutoSkillDraft, buildReuseReceipt, catalogConfigOf, clipSkillBody, confidenceReason, createSkill, deriveSkillDraft, familyKeyOf, lintSkillBody, listSkills, listSkillsCached, matchSkill, readSkillBySlug, renderSkillSections, resolveSkillId, sessionHashOf, skillCatalogUsageOf, skillGiveDecision, skillGroupsOf, skillRuntimeOf, updateSkillMeta } from './skills.js'
 // 标签词表（0.20.0 P0）：写入侧的面校验与命名规则都在 registry，工具层只负责「什么时候用哪条规则」。
@@ -150,6 +151,58 @@ function maybeDraftAutoSkill(dataDir, experience, onSkip = () => {}) {
  * @param {Function} defineTool - `@deepseek-ai/dsh-tools` 的 defineTool
  * @param {{dataDir?: string, mergeThreshold?: number, replaceThreshold?: number}} config
  */
+function gamSyncErrorOf(error) {
+  const code = error && typeof error.code === 'string' && error.code !== '' ? error.code : 'GAM_SYNC_FAILED'
+  return { ok: false, error: { code, message: clipText(String((error && error.message) || error), 300) } }
+}
+
+/** P1：反馈/复核写库成功后同步图节点治理投影；失败不回滚主写，只回报 gamSync:{ok:false,error}。 */
+function syncGovernanceForGam(dataDir, experience, cause) {
+  try {
+    const out = syncExperienceGovernance(dataDir, { experience, cause, actor: 'user' })
+    if (out !== null && typeof out === 'object') return { ok: out.ok !== false, ...out }
+    return { ok: true }
+  } catch (error) {
+    return gamSyncErrorOf(error)
+  }
+}
+
+/** P1：给召回回执里已瘦身/未瘦身的 candidates/memories 补回治理视图（仅 on 调用）。 */
+function attachRecallGovernance(payload, annotated) {
+  if (payload === null || typeof payload !== 'object' || annotated === null || typeof annotated !== 'object') return payload
+  const candidateViews = new Map()
+  for (const candidate of Array.isArray(annotated.candidates) ? annotated.candidates : []) {
+    if (candidate === null || typeof candidate !== 'object') continue
+    const view = candidate.governance
+    const first = Array.isArray(candidate.evidence) ? candidate.evidence[0] : null
+    const id = first !== null && typeof first === 'object' && first.id !== undefined ? String(first.id) : ''
+    if (view !== undefined && id !== '') candidateViews.set(id, view)
+  }
+  for (const candidate of Array.isArray(payload.candidates) ? payload.candidates : []) {
+    if (candidate === null || typeof candidate !== 'object') continue
+    const first = Array.isArray(candidate.evidence) && candidate.evidence[0] !== null && typeof candidate.evidence[0] === 'object'
+      ? candidate.evidence[0]
+      : null
+    const id = first !== null && first.id !== undefined ? String(first.id) : ''
+    const view = candidate.governance !== undefined ? candidate.governance : candidateViews.get(id)
+    if (view === undefined) continue
+    candidate.governance = view
+    if (first !== null) first.governance = view
+  }
+  const memoryViews = new Map()
+  for (const memory of Array.isArray(annotated.memories) ? annotated.memories : []) {
+    if (memory !== null && typeof memory === 'object' && memory.governance !== undefined && memory.nodeId !== undefined) {
+      memoryViews.set(String(memory.nodeId), memory.governance)
+    }
+  }
+  for (const memory of Array.isArray(payload.memories) ? payload.memories : []) {
+    if (memory === null || typeof memory !== 'object') continue
+    const view = memory.governance !== undefined ? memory.governance : memoryViews.get(String(memory.nodeId || ''))
+    if (view !== undefined) memory.governance = view
+  }
+  return payload
+}
+
 export function buildTools(defineTool, config = {}) {
   // 0.11.0：工具面统一走 settings 的 resolveEngramDataDir（dataDir → currentRoot → 默认）。
   const dataDirOf = () => resolveEngramDataDir(config)
@@ -691,6 +744,12 @@ export function buildTools(defineTool, config = {}) {
         ...(autoSkill === null ? {} : { autoSkill }),
         ...(gamReceipt === null ? {} : { gam: gamReceipt }),
       })
+      // P1：记录回执附治理视图（shadow/on；off 不输出治理注解）。
+      if (normalizeGovernanceMode(config.trustGovernance) !== 'off' && receipt !== null && typeof receipt === 'object') {
+        try {
+          receipt.governance = governanceViewOf(result.experience)
+        } catch { /* 治理视图失败不拖垮记录回执 */ }
+      }
       logUsage(dataDir, {
         tool: 'engram_record',
         op: result.action,
@@ -722,6 +781,7 @@ export function buildTools(defineTool, config = {}) {
     output: { schema: OUTPUT_SCHEMA, render: renderJson },
     execute(args = {}, exec) {
       const dataDir = dataDirOf()
+      const trustMode = normalizeGovernanceMode(config.trustGovernance)
       // cold:true 只查冷档（P2）：冷档默认不参与召回，这是显式入口；cold 模式只读、不写盘。
       const coldMode = args.cold === true
       // 显式按技能取（0.21.0 P0）：`engram_recall({skill:'<slug>', load:true})`。
@@ -1137,6 +1197,21 @@ export function buildTools(defineTool, config = {}) {
       // tagRank=on 时标签重排会压低「展示条最高词面相似度」，此时清空会把正常召回打成 0 条；
       // 自动标签是加分信号，不该拥有「清空候选」的权力，所以 on 档跳过这道清空。
       if (result.weak === true && Number(result.topSimilarity || 0) < 0.2 && !tagRankAppliedNow) result.candidates = []
+      // P1：主动召回不过滤候选；仅 on 时给每条 candidate/evidence[0] 附治理视图。
+      if (trustMode === 'on') {
+        const governanceRows = new Map()
+        for (const row of Array.isArray(store.experiences) ? store.experiences : []) {
+          if (row !== null && typeof row === 'object' && row.id !== undefined) governanceRows.set(String(row.id), row)
+        }
+        for (const candidate of result.candidates) {
+          if (candidate === null || typeof candidate !== 'object') continue
+          const first = Array.isArray(candidate.evidence) ? candidate.evidence[0] : null
+          const row = first !== null && typeof first === 'object' ? governanceRows.get(String(first.id)) : null
+          const view = governanceViewOf(row || first || candidate)
+          candidate.governance = view
+          if (first !== null && typeof first === 'object') first.governance = view
+        }
+      }
       result.pendingSkills = pendingSkills
       // 归纳提示（实验，2026-11-07）：同族样本够多时给一段原料让模型自己归纳；config.induction=false 可关。
       if (config.induction !== false) {
@@ -1222,6 +1297,7 @@ export function buildTools(defineTool, config = {}) {
         }
         // 类型路由影子（P1）：只追加元数据，candidates 保持原顺序/数量（上面所有步骤已完成）。
         if (tagShadowEnabled) payload.tagShadow = buildTagShadow()
+        if (trustMode === 'on') attachRecallGovernance(payload, result)
       }
       logUsage(dataDir, {
         tool: 'engram_recall',
@@ -1286,6 +1362,7 @@ export function buildTools(defineTool, config = {}) {
         limit: graphLimit,
         now: Date.now(),
         skillCard: skillCardOptions,
+        governanceMode: trustMode,
       }
 
       const finalizeGraphRecall = (graphPayload) => {
@@ -1326,6 +1403,7 @@ export function buildTools(defineTool, config = {}) {
           payload.pendingSkills = pendingSkills
           if (marked > 0) payload.marked = marked
           if (adopted > 0) payload.adopted = adopted
+          if (trustMode === 'on') attachRecallGovernance(payload, graphPayload)
         }
         logUsage(dataDir, {
           tool: 'engram_recall',
@@ -1400,6 +1478,13 @@ export function buildTools(defineTool, config = {}) {
         G_after: result.G_after,
       }, usageOptions)
       const active = visibleExperiences(store)
+      // P1：反馈写库成功后同步图节点治理投影；图里没有该经验节点时 sync 返回 skipped，不建孤儿。
+      let gamSync = null
+      if (config.gamStore === true) {
+        const feedbackRow = (Array.isArray(store.experiences) ? store.experiences : [])
+          .find((item) => item !== null && typeof item === 'object' && String(item.id) === String(result.id))
+        gamSync = syncGovernanceForGam(dataDir, feedbackRow || result, 'feedback')
+      }
       // 提示里写实际用的 η：配置改过 feedbackEta 时不能还硬编码 0.35（2026-11-07 验收）。
       const effectiveEta = Number.isFinite(Number(config.feedbackEta)) ? Number(config.feedbackEta) : FEEDBACK_ETA
       const covered = active.filter((item) => item.feedback !== null && typeof item.feedback === 'object'
@@ -1412,6 +1497,7 @@ export function buildTools(defineTool, config = {}) {
           : `G ${result.G_before} → ${result.G_after}（EMA η=${effectiveEta}）：下次召回按新回报排序；outcome 仍记的是首次结果。`,
         feedbackCovered: covered,
         count: active.length,
+        ...(gamSync === null ? {} : { gamSync }),
       }
       })
     },
@@ -2081,6 +2167,13 @@ export function buildTools(defineTool, config = {}) {
         const out = reviewExperience(store, id, { ...args, action }, { now: new Date() })
         if (out.ok !== true) throw new Error(out.error || '复核失败')
         writeStore(dataDir, store)
+        // P1：复核写库成功后同步图节点治理投影；失败只记 gamSync，不回滚复核。
+        let gamSync = null
+        if (config.gamStore === true) {
+          const reviewRow = (Array.isArray(store.experiences) ? store.experiences : [])
+            .find((item) => item !== null && typeof item === 'object' && String(item.id) === String(id))
+          gamSync = syncGovernanceForGam(dataDir, reviewRow || out.row || out.experience || { id }, 'review')
+        }
         logUsage(dataDir, {
           tool: 'engram_review',
           op: action,
@@ -2099,6 +2192,7 @@ export function buildTools(defineTool, config = {}) {
           reviewDue: out.meta.reviewDue,
           staleAt: out.meta.staleAt,
           retiredAt: out.meta.retiredAt,
+          ...(gamSync === null ? {} : { gamSync }),
         }
       })
     },

@@ -5,6 +5,8 @@
  * 并把模型输出严格校验成固定形状。任何不合格输出都抛带 code 的错误，
  * 由 consolidator 负责 quarantine 与回退。
  */
+import { declarationKindOf } from '../memory-governance.js'
+
 export const SUMMARY_VERSION = 1
 
 const SENTENCE_SPLIT = /[。！？!?；;\n]+/u
@@ -97,7 +99,13 @@ export function fallbackConsolidation({ job, page } = {}) {
   const text = page && typeof page.text === 'string' ? page.text : ''
   const segments = splitSegments(text)
   const statements = segments.length > 0 ? segments : [trim(text, 4000)]
-  const atomics = statements.map((statement) => ({ statement, kind: 'event', confidence: 0.6 }))
+  // 规则回退也用确定性声明检测给原子定 kind（无命中保持 event）；
+  // LLM 路径仍走 validateConsolidation，其 kind 只是线索，可信与否由 consolidator 的治理规则判定。
+  const atomics = statements.map((statement) => {
+    const declaration = declarationKindOf(statement)
+    const kind = declaration && declaration.kind ? declaration.kind : 'event'
+    return { statement, kind, confidence: 0.6 }
+  })
   const relations = []
   for (let index = 0; index + 1 < atomics.length; index += 1) {
     relations.push({ from: index, to: index + 1, role: 'causal', confidence: 0.9 })

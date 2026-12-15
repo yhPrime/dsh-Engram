@@ -17,6 +17,7 @@ import { SESSION_CATALOG_KIND } from './skills.js'
 import { buildPassiveMemory, selectPassiveMemory } from './passive-memory.js'
 import { selectExperiencePassive } from './passive-render.js'
 import { qualityReasonOf } from './passive-quality.js'
+import { governanceViewOf, normalizeGovernanceMode } from './memory-governance.js'
 
 /** 注入消息的 source.kind：会话事件扫描时据此跳过自己（与技能目录同一套约定）。 */
 export const PASSIVE_KIND = 'engram-passive-recall'
@@ -136,6 +137,7 @@ export function buildPassiveCandidates(options = {}) {
   const maxItems = clampInt(config.passiveRecallMaxItems, DEFAULT_MAX_ITEMS, 1, 5)
   const maxChars = clampInt(config.passiveRecallMaxChars, DEFAULT_MAX_CHARS, 120, 2000)
   const minScore = clampNumber(config.passiveRecallMinScore, DEFAULT_MIN_SCORE, 0, 1)
+  const trustMode = normalizeGovernanceMode(config.trustGovernance)
   const excludedExperienceIds = options.excludeExperienceIds instanceof Set
     ? options.excludeExperienceIds
     : new Set(Array.isArray(options.excludeExperienceIds) ? options.excludeExperienceIds.map(String) : [])
@@ -151,6 +153,16 @@ export function buildPassiveCandidates(options = {}) {
     maxChars,
     rejected: Array.isArray(memory && memory.rejected) ? memory.rejected : [],
     rejectedTotal: Array.isArray(memory && memory.rejected) ? memory.rejected.length : 0,
+    ...(trustMode === 'off' ? {} : {
+      governance: {
+        mode: trustMode,
+        experience: { trusted: 0, candidate: 0, context: 0, legacy: 0 },
+        memory: (memory && memory.governance && memory.governance.memory) || { trusted: 0, candidate: 0, context: 0, legacy: 0 },
+        eligible: Number((memory && memory.governance && memory.governance.eligible) || 0),
+        wouldFilter: Number((memory && memory.governance && memory.governance.wouldFilter) || 0),
+        emptyIfEnforced: Boolean(memory && memory.governance && memory.governance.emptyIfEnforced),
+      },
+    }),
   })
   // 记忆卡与经验提醒同轮计算：图缺数据/低分时它自己静默为空，不拖累经验召回。
   const memory = rawIntent === '' || dataDir === ''
@@ -185,10 +197,11 @@ export function buildPassiveCandidates(options = {}) {
   // 「相似度 + 0.3×1/(60+排名)」合流；相似度取各变体最高值，避免长消息把关键句埋掉。
   const merged = new Map()
   let topSimilarity = 0
+  const poolSize = trustMode === 'off' ? Math.max(8, maxItems + 8) : Math.max(16, maxItems + 12)
   for (const variant of variants) {
     let ranked
     try {
-      ranked = rankExperiences(store, variant, Math.max(8, maxItems + 8), rankOptions)
+      ranked = rankExperiences(store, variant, poolSize, rankOptions)
     } catch {
       continue
     }
@@ -225,6 +238,10 @@ export function buildPassiveCandidates(options = {}) {
   const nowMs = now.getTime()
   const items = []
   const rejected = []
+  const experienceDistribution = { trusted: 0, candidate: 0, context: 0, legacy: 0 }
+  let experienceEligible = 0
+  let experienceWouldFilter = 0
+  let experienceEvaluated = 0
   for (const candidate of candidates) {
     if (candidate === null || typeof candidate !== 'object') continue
     const evidence = Array.isArray(candidate.evidence) ? candidate.evidence : []
@@ -268,6 +285,25 @@ export function buildPassiveCandidates(options = {}) {
       rejected.push({ kind: 'experience', id: primaryId, reason: quality })
       continue
     }
+    let governance = null
+    if (trustMode !== 'off') {
+      governance = governanceViewOf(row)
+      const levelKey = governance.legacy === true || governance.level === 'legacy'
+        ? 'legacy'
+        : (['trusted', 'candidate', 'context'].includes(governance.level) ? governance.level : 'candidate')
+      experienceDistribution[levelKey] += 1
+      experienceEvaluated += 1
+      if (trustMode === 'on') {
+        // 被动经验提醒：on 只接受可信或旧数据（标未验证）；候选一律跳过并继续看后续。
+        const allowed = governance.legacy === true || governance.level === 'trusted'
+        if (!allowed) {
+          experienceWouldFilter += 1
+          rejected.push({ kind: 'experience', id: primaryId, reason: 'candidate' })
+          continue
+        }
+      }
+      experienceEligible += 1
+    }
     items.push({
       id: String(primary.id),
       ids: evidence.map((entry) => String(entry.id)).filter((id) => id !== ''),
@@ -279,20 +315,41 @@ export function buildPassiveCandidates(options = {}) {
       score: round4(candidate.rank_score),
       applicability: candidate.applicability || 'unscoped',
       lifecycle,
+      ...(trustMode === 'on' && governance !== null ? { governance } : {}),
     })
   }
 
   const limited = items.slice(0, maxItems)
   const allRejected = [...rejected, ...(Array.isArray(memory && memory.rejected) ? memory.rejected : [])]
+  const memoryGovernance = memory && memory.governance ? memory.governance : null
+  const memoryEligible = Number((memoryGovernance && memoryGovernance.eligible) || 0)
+  const memoryWouldFilter = Number((memoryGovernance && memoryGovernance.wouldFilter) || 0)
+  const memoryEvaluated = memoryGovernance && memoryGovernance.memory
+    ? Object.values(memoryGovernance.memory).reduce((sum, value) => sum + (Number(value) || 0), 0)
+    : 0
+  const governanceStats = trustMode === 'off' ? null : {
+    mode: trustMode,
+    experience: experienceDistribution,
+    memory: (memoryGovernance && memoryGovernance.memory) || { trusted: 0, candidate: 0, context: 0, legacy: 0 },
+    eligible: experienceEligible + memoryEligible,
+    wouldFilter: experienceWouldFilter + memoryWouldFilter,
+    emptyIfEnforced: (experienceEvaluated + memoryEvaluated) > 0 && (experienceEligible + memoryEligible) === 0,
+  }
+  const skipped = skippedReasonOf(limited, candidates, topSimilarity, minScore)
+  const skippedAdjusted = skipped === 'weak' && trustMode === 'on'
+    && limited.length === 0 && experienceWouldFilter > 0 && experienceEligible === 0 && memoryEligible === 0
+    ? 'empty'
+    : skipped
   return {
     items: limited,
     memory,
-    skipped: skippedReasonOf(limited, candidates, topSimilarity, minScore),
+    skipped: skippedAdjusted,
     topSimilarity,
     maxChars,
     variantCount: variants.length,
     rejected: allRejected,
     rejectedTotal: allRejected.length,
+    ...(governanceStats === null ? {} : { governance: governanceStats }),
   }
 }
 
@@ -622,6 +679,8 @@ export function createPassiveRecallHook(options = {}) {
         variants: Number(built.variantCount) || 1,
         rejected: allRejected.slice(0, REJECTED_LOG_LIMIT),
         rejectedTotal: allRejected.length,
+        // P1 治理账本：off 不记；shadow 记分布与「若强制会滤掉多少」，不改变注入。
+        ...(built.governance && typeof built.governance === 'object' ? { governance: built.governance } : {}),
       }
       if (ids.length === 0 && memoryIds.length === 0) {
         const hasSeen = allRejected.some((row) => row.reason === 'seen')
