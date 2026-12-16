@@ -28,11 +28,12 @@ import {
   samePath,
 } from './gam-health.mjs'
 
-export const REPLAY_TOOL_VERSION = 1
+export const REPLAY_TOOL_VERSION = 2
 export const REPLAY_USAGE = [
   '用法:',
   '  node tools/gam-replay.mjs --data-dir <copy> [--now <epochMs>] [--json]                  # dry-run/plan，纯只读',
   '  node tools/gam-replay.mjs --data-dir <copy> --apply --confirm-copy <copy> [--now <ms>] [--json]',
+  '  可选（仅 --apply）: --adopt-materialized   # 对账已完整写图的旧 job，只补队列 complete，不改节点/指针；其余交规则回退',
   '  node tools/gam-replay.mjs rollback --data-dir <copy> --backup <backupDir> [--json]       # 回滚演练计划',
   '  node tools/gam-replay.mjs rollback --data-dir <copy> --backup <backupDir> --apply --confirm-copy <copy> [--json]',
   '  node tools/gam-replay.mjs hash --data-dir <path> [--json]',
@@ -301,6 +302,178 @@ export function summarizeReceipt(item) {
  * 用虚拟时钟驱动 consolidatePending，直到无活跃 job 或触发护栏。
  * clock 是可变的 { t: number }，调用方把 now=()=>clock.t 注入引擎；假引擎测试可直接读 clock.t。
  */
+function replayScalar(value) {
+  return value === undefined || value === null ? null : String(value)
+}
+
+function replayNonEmptyText(value) {
+  return typeof value === 'string' && value.trim() !== ''
+}
+
+function listAllReplayNodes(graph) {
+  const nodes = []
+  for (let offset = 0; ; offset += 10000) {
+    const page = graph.listNodes({ limit: 10000, offset })
+    const items = Array.isArray(page && page.items) ? page.items : []
+    nodes.push(...items)
+    if (items.length === 0 || nodes.length >= Number(page.total)) break
+  }
+  return nodes
+}
+
+/**
+ * 只读对账：一个仍在 pending 的旧 job 是否已经有完整、自洽、可追溯的物化产物。
+ * 旧版 LLM 写图与今天规则回退生成的正文不同；不能拿规则结果重写旧节点。
+ * 这里不要求今天的 governance 字段（旧产物没有），但要求节点身份、归属、正文与核心指针完整。
+ */
+export function validateMaterializedJob({ job, ingest, graph, allNodes = null } = {}) {
+  const key = job && job.key ? String(job.key) : ''
+  const issues = []
+  const themeId = 'theme_' + crypto.createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 32)
+  if (!key) issues.push('job key missing')
+  const nodes = Array.isArray(allNodes) ? allNodes : listAllReplayNodes(graph)
+  const theme = key ? graph.getNode(themeId) : null
+  const owned = key ? nodes.filter((node) => node && node.attributes && replayScalar(node.attributes.jobKey) === key) : []
+  const present = Boolean(theme || owned.length > 0)
+  const themeAttributes = theme && theme.attributes && typeof theme.attributes === 'object' ? theme.attributes : {}
+  const jobPage = replayScalar(job && job.pageId)
+  const themePage = replayScalar(themeAttributes.pageId)
+  const pageId = jobPage || themePage || ''
+  const pageExists = (id) => {
+    try { return Boolean(id) && ingest.pageStore.has(String(id)) } catch { return false }
+  }
+  if (jobPage && themePage && jobPage !== themePage) issues.push('source pageId differs between job and theme')
+  if (!pageId) issues.push('missing source pageId')
+  else if (!pageExists(pageId)) issues.push('source page missing: ' + pageId)
+  if (!theme) {
+    issues.push('missing theme node: ' + themeId)
+  } else {
+    if (theme.nodeId !== themeId) issues.push('theme id mismatch')
+    if (theme.granularity !== 'theme') issues.push('theme granularity mismatch')
+    if (theme.kind !== 'theme') issues.push('theme kind mismatch')
+    if (theme.idempotencyKey !== 'theme:' + key) issues.push('theme idempotencyKey mismatch')
+    if (replayScalar(themeAttributes.jobKey) !== key) issues.push('theme jobKey mismatch')
+    if (pageId && themePage !== pageId) issues.push('theme source pageId mismatch')
+    if (replayScalar(themeAttributes.sessionId) !== replayScalar(job && job.sessionId)) issues.push('theme sessionId mismatch')
+    if (replayScalar(themeAttributes.startSeq) !== replayScalar(job && job.startSeq)) issues.push('theme startSeq mismatch')
+    if (replayScalar(themeAttributes.endSeq) !== replayScalar(job && job.endSeq)) issues.push('theme endSeq mismatch')
+    if (!replayNonEmptyText(theme.title)) issues.push('theme title empty')
+    if (!replayNonEmptyText(theme.cSum)) issues.push('theme cSum empty')
+    if (!Number.isInteger(theme.version) || theme.version < 1) issues.push('theme version invalid')
+  }
+  const atomics = owned
+    .filter((node) => node.granularity === 'atomic')
+    .slice()
+    .sort((left, right) => Number(left.attributes && left.attributes.order) - Number(right.attributes && right.attributes.order))
+  if (atomics.length === 0) issues.push('no atomic nodes')
+  for (let index = 0; index < atomics.length; index += 1) {
+    const node = atomics[index]
+    const attributes = node.attributes && typeof node.attributes === 'object' ? node.attributes : {}
+    const expectedId = 'atomic_' + crypto.createHash('sha256').update(key + String.fromCharCode(0) + index, 'utf8').digest('hex').slice(0, 32)
+    if (attributes.order !== index) issues.push('atomic order gap at ' + index + ' got ' + replayScalar(attributes.order))
+    if (node.nodeId !== expectedId) issues.push('atomic id mismatch at ' + index)
+    if (node.idempotencyKey !== 'atomic:' + key + ':' + index) issues.push('atomic idempotencyKey mismatch at ' + index)
+    if (node.granularity !== 'atomic') issues.push('atomic granularity mismatch at ' + index)
+    if (!replayNonEmptyText(node.kind)) issues.push('atomic kind empty at ' + index)
+    if (!replayNonEmptyText(node.statement)) issues.push('atomic statement empty at ' + index)
+    if (replayScalar(attributes.jobKey) !== key) issues.push('atomic jobKey mismatch at ' + index)
+    if (pageId && replayScalar(attributes.pageId) !== pageId) issues.push('atomic source pageId mismatch at ' + index)
+    if (replayScalar(attributes.sessionId) !== replayScalar(job && job.sessionId)) issues.push('atomic sessionId mismatch at ' + index)
+    if (!Number.isInteger(node.version) || node.version < 1) issues.push('atomic version invalid at ' + index)
+  }
+  const allowedOwned = new Set([themeId, ...atomics.map((node) => node.nodeId)])
+  const unexpected = owned.filter((node) => !allowedOwned.has(node.nodeId) || (node.nodeId !== themeId && node.granularity !== 'atomic'))
+  if (unexpected.length > 0) issues.push('unexpected owned nodes: ' + unexpected.map((node) => node.nodeId).join(','))
+  if (owned.length !== atomics.length + (owned.some((node) => node.nodeId === themeId) ? 1 : 0)) issues.push('owned node count mismatch')
+  const ownEdges = new Map()
+  const ownedIds = [...new Set([...(theme ? [themeId] : []), ...owned.map((node) => node.nodeId)])]
+  if (typeof graph.outgoing === 'function') {
+    for (const from of ownedIds) {
+      for (const edge of graph.outgoing(from) || []) {
+        if (!edge || !Array.isArray(edge.evidence) || !edge.evidence.includes(key)) continue
+        ownEdges.set(edge.edgeId || (String(edge.seq) + ':' + from), edge)
+      }
+    }
+  }
+  for (const edge of ownEdges.values()) {
+    if (edge.resolved === false) issues.push('unresolved owned pointer: ' + edge.role)
+    if (!edge.to || typeof edge.to !== 'object') { issues.push('malformed owned pointer: ' + edge.role); continue }
+    if (edge.to.kind === 'node' || edge.to.kind === 'theme') {
+      if (!graph.getNode(edge.to.id)) issues.push('dangling owned pointer target: ' + edge.role)
+    } else if (edge.to.kind === 'page') {
+      if (!pageExists(edge.to.id)) issues.push('dangling owned pointer page: ' + edge.role)
+    }
+  }
+  const hasEdge = (from, to, role) => {
+    if (typeof graph.outgoing !== 'function') return false
+    return (graph.outgoing(from) || []).some((edge) => edge && edge.from === from && edge.role === role && edge.to && edge.to.kind === to.kind && edge.to.id === to.id && Array.isArray(edge.evidence) && edge.evidence.includes(key) && edge.resolved !== false)
+  }
+  const requireEdge = (from, to, role, label) => { if (!hasEdge(from, to, role)) issues.push('missing pointer: ' + label) }
+  if (theme && pageId) requireEdge(themeId, { kind: 'page', id: pageId }, 'source', 'theme->page source')
+  for (let index = 0; index < atomics.length; index += 1) {
+    const node = atomics[index]
+    if (pageId) requireEdge(node.nodeId, { kind: 'page', id: pageId }, 'source', 'atomic[' + index + ']->page source')
+    if (theme && node.nodeId !== themeId) requireEdge(themeId, { kind: 'node', id: node.nodeId }, 'theme', 'theme->atomic[' + index + '] theme')
+    if (index + 1 < atomics.length) requireEdge(node.nodeId, { kind: 'node', id: atomics[index + 1].nodeId }, 'causal', 'atomic[' + index + ']->atomic[' + (index + 1) + '] causal')
+  }
+  const edgeRoles = {}
+  for (const edge of ownEdges.values()) edgeRoles[String(edge.role)] = (edgeRoles[String(edge.role)] || 0) + 1
+  return {
+    jobKey: key, jobKeyShort: shortKey(key), ok: issues.length === 0, present, issues, themeId,
+    pageId: pageId || null, atomics: atomics.length,
+    themeVersion: theme && Number.isInteger(theme.version) ? theme.version : null,
+    title: theme && typeof theme.title === 'string' ? theme.title : null,
+    updatedAt: theme && theme.updatedAt ? String(theme.updatedAt) : null,
+    consolidation: themeAttributes.consolidation || null,
+    governancePresent: Boolean(themeAttributes.governance),
+    edgeCount: ownEdges.size, edgeRoles,
+  }
+}
+
+/**
+ * opt-in 收编：先全量只读校验，再仅对通过者补队列 complete；不写节点、边或页面。
+ * 返回的 receipts 可直接并入重放回执。未通过者保持 pending，由规则回退路径正常处理。
+ */
+export function adoptMaterializedPending({ ingest, graph, clock } = {}) {
+  if (!ingest || !graph || !clock || !Number.isFinite(Number(clock.t))) throw new Error('adoptMaterializedPending requires ingest, graph and clock { t: epochMs }')
+  const report = { requested: true, enabled: false, graphVerifiedBefore: false, adoptedCount: 0, adopted: [], receipts: [], rejected: [], notMaterialized: [], candidates: [] }
+  let verified
+  try { verified = graph.verify() } catch (error) { report.reason = 'GRAPH_VERIFY_FAILED'; report.graphError = error && error.message ? error.message : String(error); return report }
+  if (!verified || verified.ok !== true) { report.reason = 'GRAPH_INVALID'; report.graphErrors = verified && Array.isArray(verified.errors) ? verified.errors : []; return report }
+  report.enabled = true
+  report.graphVerifiedBefore = true
+  const pending = ingest.pending()
+  if (pending.length === 0) return report
+  let allNodes
+  try { allNodes = listAllReplayNodes(graph) } catch (error) { report.enabled = false; report.reason = 'GRAPH_SCAN_FAILED'; report.graphError = error && error.message ? error.message : String(error); report.notMaterialized = pending.map((job) => job.key); return report }
+  const validated = []
+  for (const job of pending) {
+    if (!job || !job.key) { report.rejected.push({ jobKey: job && job.key ? String(job.key) : null, issues: ['job key missing'] }); continue }
+    let result
+    try { result = validateMaterializedJob({ job, ingest, graph, allNodes }) }
+    catch (error) { report.rejected.push({ jobKey: job.key, issues: ['validation error: ' + (error && error.message ? error.message : String(error))] }); continue }
+    report.candidates.push(result)
+    if (result.ok) validated.push({ job, result })
+    else if (result.present) report.rejected.push({ jobKey: result.jobKey, issues: result.issues })
+    else report.notMaterialized.push(result.jobKey)
+  }
+  const at = Number(clock.t)
+  for (const { job, result } of validated) {
+    try {
+      const completed = ingest.complete(job.key)
+      if (completed !== true) { report.rejected.push({ jobKey: job.key, issues: ['queue complete was refused'] }); continue }
+    } catch (error) { report.rejected.push({ jobKey: job.key, issues: ['queue complete failed: ' + (error && error.message ? error.message : String(error))] }); continue }
+    const summary = { jobKey: job.key, jobKeyShort: shortKey(job.key), source: 'existing-graph', pageId: result.pageId, atomics: result.atomics, themeVersion: result.themeVersion, title: result.title, updatedAt: result.updatedAt, consolidation: result.consolidation, governancePresent: result.governancePresent, edgeCount: result.edgeCount, edgeRoles: result.edgeRoles }
+    report.adopted.push(summary)
+    report.receipts.push({
+      ...summarizeReceipt({ ok: true, jobKey: job.key, completed: true, source: 'existing-graph', degraded: false, atomics: result.atomics, crossEdges: Number(result.edgeRoles.cross) || 0, themeVersion: result.themeVersion }),
+      adoptedExisting: true, at, atIso: new Date(at).toISOString(), pageId: result.pageId, title: result.title, edgeCount: result.edgeCount, edgeRoles: result.edgeRoles,
+    })
+  }
+  report.adoptedCount = report.receipts.length
+  return report
+}
+
 export async function runReplayLoop({ ingest, consolidator, clock, maxIterations = 500, maxClockAdvances = 200, maxBatch = 1000 } = {}) {
   if (!clock || !Number.isFinite(Number(clock.t))) throw new Error('runReplayLoop requires clock { t: epochMs }')
   const receipts = []
@@ -399,6 +572,7 @@ export async function applyReplay(options = {}) {
   let graph = null
   let engineError = null
   let loopResult = null
+  let adoption = null
   let finalJobs = []
   let graphVerify = null
   let graphStats = null
@@ -413,6 +587,7 @@ export async function applyReplay(options = {}) {
       resolveRef: (ref) => (ref && ref.kind === 'page' ? ingest.pageStore.has(ref.id) : true),
     })
     const consolidator = openConsolidator({ root: target.gamRoot, ingest, graph, llm: null, now: nowFn })
+    if (options.adoptMaterialized === true) adoption = adoptMaterializedPending({ ingest, graph, clock })
     loopResult = await runReplayLoop({ ingest, consolidator, clock })
     finalJobs = ingest.jobs().map((job) => ({
       key: job.key,
@@ -435,7 +610,9 @@ export async function applyReplay(options = {}) {
 
   const afterHealth = await buildHealthReport({ dataDir: target.libraryRoot, now: clock.t, probeSessions: false, env: options.env, home: options.home })
   const afterHash = hashTree(target.libraryRoot)
-  const receipts = loopResult ? loopResult.receipts : []
+  const adoptedCount = adoption ? adoption.receipts.length : 0
+  const ruleReceiptCount = loopResult && Array.isArray(loopResult.receipts) ? loopResult.receipts.length : 0
+  const receipts = [...(adoption ? adoption.receipts : []), ...(loopResult ? loopResult.receipts : [])]
   const receiptKeys = new Set(receipts.map((item) => item.jobKey).filter(Boolean))
   const finalByKey = new Map(finalJobs.map((job) => [job.key, job]))
   const unsettled = []
@@ -468,7 +645,8 @@ export async function applyReplay(options = {}) {
     generatedAt: baseNow,
     generatedAtIso: new Date(baseNow).toISOString(),
     llm: null,
-    path: 'rule-fallback',
+    path: adoptedCount === 0 ? 'rule-fallback' : (ruleReceiptCount > 0 ? 'adopted-existing+rule-fallback' : 'adopted-existing'),
+    adoption,
     backup: {
       backupRoot: backup.backupRoot,
       metaFile: backup.metaFile,
@@ -535,7 +713,7 @@ export function formatApplyReport(report) {
     lines.push('未备份、未打开引擎写入口、未修改任何文件。')
     return lines.join('\n') + '\n'
   }
-  lines.push('GAM 副本重放演练结果（规则回退路径，llm=null）')
+  lines.push('GAM 副本重放演练结果（' + (report.adoption ? '旧 LLM 产物对账收编' + (report.path === 'adopted-existing' ? '，无规则回退' : ' + 规则回退') : '规则回退路径') + '，llm=null）')
   lines.push('数据根: ' + report.dataDir + (report.realTarget ? '  [真实根，已授权]' : '  [副本]'))
   lines.push('结果: ' + (report.ok ? '全部积压已收敛（成功或隔离）' : '未完全收敛/出现错误') + (report.engineError ? ' engineError=' + report.engineError.code + ': ' + report.engineError.message : ''))
   lines.push('备份: ' + report.backup.backupRoot)
@@ -548,6 +726,12 @@ export function formatApplyReport(report) {
   for (const r of report.receipts) {
     if (r.ok) lines.push('  - ' + r.jobKeyShort + '… → ' + r.outcome + ' source=' + (r.source || '—') + ' atomics=' + (r.atomics ?? '—') + ' degraded=' + r.degraded + ' at=' + fmtTime(r.at))
     else lines.push('  - ' + r.jobKeyShort + '… → ' + r.outcome + ' error=' + (r.errorCode || '—') + ' attempts=' + (r.attempts ?? '—') + ' retryable=' + r.retryable + ' nextRetryAt=' + (r.nextRetryAtIso || '—') + ' at=' + fmtTime(r.at))
+  }
+  if (report.adoption) {
+    const adoption = report.adoption
+    lines.push('旧产物收编: adopted=' + adoption.adoptedCount + ', rejected=' + adoption.rejected.length + ', notMaterialized=' + adoption.notMaterialized.length + ', graphVerifiedBefore=' + adoption.graphVerifiedBefore)
+    for (const item of adoption.adopted) lines.push('  - ' + item.jobKeyShort + '… → existing-graph theme=' + (item.themeVersion ?? '—') + ' atomics=' + item.atomics + ' edges=' + item.edgeCount + ' governancePresent=' + item.governancePresent)
+    for (const item of adoption.rejected) lines.push('  - ' + String(item.jobKey).slice(0, 12) + '… 拒绝收编: ' + item.issues.join('; '))
   }
   if (report.unsettled && report.unsettled.length) lines.push('未终态 job: ' + report.unsettled.map((u) => u.keyShort + ':' + u.status).join(', '))
   if (report.missingReceipt && report.missingReceipt.length) lines.push('缺回执 job: ' + report.missingReceipt.map((u) => u.keyShort).join(', '))
@@ -582,7 +766,7 @@ export function formatRollbackReport(result) {
 /* ------------------------------------------------------------------ */
 
 export function parseReplayArgs(argv) {
-  const out = { command: 'plan', dataDir: null, json: false, apply: false, confirmCopy: null, authorizeRealReplay: false, confirmRealReplay: null, now: null, backup: null, help: false }
+  const out = { command: 'plan', dataDir: null, json: false, apply: false, confirmCopy: null, authorizeRealReplay: false, confirmRealReplay: null, adoptMaterialized: false, now: null, backup: null, help: false }
   const args = Array.isArray(argv) ? argv.slice() : []
   const takeValue = (index, flag) => {
     if (index >= args.length) throw new Error(flag + ' requires a value')
@@ -593,6 +777,7 @@ export function parseReplayArgs(argv) {
     if (arg === 'plan' || arg === 'rollback' || arg === 'hash') { out.command = arg; continue }
     if (arg === '--json') { out.json = true; continue }
     if (arg === '--apply') { out.apply = true; continue }
+    if (arg === '--adopt-materialized') { out.adoptMaterialized = true; continue }
     if (arg === '--authorize-real-replay') { out.authorizeRealReplay = true; continue }
     if (arg === '--help' || arg === '-h') { out.help = true; continue }
     if (arg === '--data-dir') { out.dataDir = takeValue(++i, arg); continue }
@@ -614,6 +799,7 @@ export async function main(argv = process.argv.slice(2), io = { stdout: process.
   let cli
   try { cli = parseReplayArgs(argv) } catch (error) { io.stderr.write(String(error.message || error) + '\n' + REPLAY_USAGE + '\n'); return 2 }
   if (cli.help) { io.stdout.write(REPLAY_USAGE + '\n'); return 0 }
+  if (cli.adoptMaterialized && !(cli.apply && cli.command === 'plan')) { io.stderr.write('--adopt-materialized requires --apply (plan apply only)\n'); return 2 }
   if (!cli.dataDir) {
     if (cli.command === 'hash') { const resolved = resolveDataDir(); cli.dataDir = resolved.dataDir } else { io.stderr.write('--data-dir <path> is required\n' + REPLAY_USAGE + '\n'); return 2 }
   }
@@ -633,7 +819,7 @@ export async function main(argv = process.argv.slice(2), io = { stdout: process.
       return 0
     }
     if (cli.apply) {
-      const report = await applyReplay({ dataDir: cli.dataDir, apply: true, now: cli.now === null ? undefined : cli.now, confirmCopy: cli.confirmCopy, authorizeRealReplay: cli.authorizeRealReplay, confirmRealReplay: cli.confirmRealReplay })
+      const report = await applyReplay({ dataDir: cli.dataDir, apply: true, adoptMaterialized: cli.adoptMaterialized, now: cli.now === null ? undefined : cli.now, confirmCopy: cli.confirmCopy, authorizeRealReplay: cli.authorizeRealReplay, confirmRealReplay: cli.confirmRealReplay })
       emit(report, formatApplyReport(report))
       if (report.noop) return 0
       return report.ok ? 0 : 1
