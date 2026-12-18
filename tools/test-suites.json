@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "测试分层清单：current（当前契约）/ legacy（历史回归）/ excluded（不能自动运行，必写原因）。只登记，不删除；--check 以磁盘实际 *.test.mjs 为准。",
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-18",
   "source": "current 初始 = 根 package.json 的 test / test:kernel / test:ui / test:tools 并集（151 个）+ 本计划/本轮新增回归；其余全部登记为 legacy。",
   "current": {
     "kernel": [
@@ -176,7 +176,21 @@
       "kernel/tests/p2-cost.test.mjs",
       "kernel/tests/p3-governance-eval.test.mjs",
       "kernel/tests/p2-integration.test.mjs",
-      "kernel/tests/continuity-replay-baseline.test.mjs"
+      "kernel/tests/continuity-replay-baseline.test.mjs",
+      "kernel/tests/m1-contract-schema.test.mjs",
+      "kernel/tests/m1-contract-actor.test.mjs",
+      "kernel/tests/m1-contract-read.test.mjs",
+      "kernel/tests/m1-contract-parity.test.mjs",
+      "kernel/tests/m1-store-core.test.mjs",
+      "kernel/tests/m1-store-hotpaths.test.mjs",
+      "kernel/tests/m1-ops-l0.test.mjs",
+      "kernel/tests/m1-ops-backup.test.mjs",
+      "kernel/tests/m1-ops-maintenance.test.mjs",
+      "kernel/tests/m1-ops-recovery-matrix.test.mjs",
+      "kernel/tests/m1-ops-e2e.test.mjs",
+      "kernel/tests/m1-ops-wal.test.mjs",
+      "kernel/tests/m1-migrate.test.mjs",
+      "kernel/tests/m1-rollback-atomic.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",

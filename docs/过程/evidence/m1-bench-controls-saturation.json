@@ -1,0 +1,473 @@
+{
+  "tool": "m1-benchmark-controls",
+  "toolVersion": 1,
+  "kind": "queue-saturation",
+  "label": "saturation-1x",
+  "options": {
+    "warmupReads": 60,
+    "readSamples": 240,
+    "writeRounds": 100,
+    "burstWrites": 80,
+    "warmupWrites": 5,
+    "queueLimit": 256,
+    "seedBatch": 1000,
+    "keepTemp": false,
+    "fullVerify": null,
+    "seedMode": "fast",
+    "seedCheckpointBatches": 4,
+    "skipAux": false,
+    "probe": "saturation"
+  },
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "osRelease": "10.0.26300",
+    "osVersion": "Windows 11 Home",
+    "node": "v24.22.0",
+    "processVersions": {
+      "node": "24.22.0",
+      "v8": "13.6.233.17-node.57",
+      "sqlite": "3.53.4"
+    },
+    "sqliteVersion": "3.53.4",
+    "sqliteFromNode": true,
+    "probe": {
+      "ok": true,
+      "node": "v24.22.0",
+      "nodeSqlite": true,
+      "sqliteVersion": "3.53.4",
+      "hasBackup": true
+    },
+    "cpuModel": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "cpuCount": 12,
+    "totalMemoryBytes": 16857817088,
+    "freeMemoryBytes": 5143781376,
+    "loadavg": [
+      0,
+      0,
+      0
+    ],
+    "tmpdir": "C:\\Users\\yh\\AppData\\Local\\Temp",
+    "cwd": "C:\\Users\\yh\\Documents\\workSpace\\Public AI Agent workspace\\WorkDeepSeek\\插件\\dsh-engram",
+    "pid": 19652,
+    "startedAt": "2026-12-18T15:47:05.458Z"
+  },
+  "valid": true,
+  "tempDir": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m1bench-saturation-93Oww5",
+  "cleanup": {
+    "removed": true,
+    "tempDir": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m1bench-saturation-93Oww5"
+  },
+  "phasesMs": {
+    "seed": 2867.6823,
+    "actorOpen": 117.1546,
+    "readIndexOpen": 4.3193,
+    "submitAndSettle": 71.127,
+    "verifyAccepted": 2.6276,
+    "postDrain": 6.0281
+  },
+  "seed": {
+    "seedMode": "fast",
+    "counts": {
+      "scale": 1,
+      "versions": 3176,
+      "currentNodes": 3171,
+      "edges": 9578,
+      "experiences": 466,
+      "skills": 32,
+      "pages": 2480
+    },
+    "seedGraphMs": 2568.1054,
+    "themeNodes": 254,
+    "atomicNodes": 2917,
+    "checkpointTruncate": [
+      {
+        "busy": 0,
+        "log": 0,
+        "checkpointed": 0
+      }
+    ],
+    "pagesMaterialized": false
+  },
+  "actorOpenFailures": [],
+  "dbPragmasReadOrdered": {
+    "page_size": 4096,
+    "journal_mode": "wal",
+    "synchronous": 2,
+    "wal_autocheckpoint": 1000,
+    "foreign_keys": 1,
+    "user_version": 0
+  },
+  "seedCounts": {
+    "currentNodes": 3171,
+    "versions": 3176,
+    "edges": 9578,
+    "experiences": 466,
+    "skills": 32,
+    "pages": 2480,
+    "themes": 254,
+    "atomics": 2917,
+    "unresolved": 1411,
+    "unknownResolved": 573,
+    "resolvedEdges": 7594,
+    "pinned": 86,
+    "topics": 254,
+    "protections": 86,
+    "nodeLogSeq": 3176,
+    "pointerLogSeq": 9578,
+    "changeFeedSeq": 12754,
+    "auditRows": 12754
+  },
+  "pageSize": 4096,
+  "expected": {
+    "accepted": 9,
+    "rejected": 11,
+    "note": "the queue limit counts waiting requests; one additional request may be in flight"
+  },
+  "results": {
+    "attempted": 20,
+    "acceptedCount": 9,
+    "rejectedCount": 11,
+    "verifiedAccepted": 9,
+    "invalidDetails": [],
+    "details": [
+      {
+        "k": 0,
+        "status": "fulfilled",
+        "enqueueAtMs": 0.111,
+        "settleAtMs": 12.218,
+        "code": null,
+        "message": null,
+        "verified": true,
+        "nodeId": "node_ab5bea98cbe61da1449b44dd698d7909",
+        "version": 1,
+        "hash": "3eb2ab2204ea3b560d84b32722e8c5f44fafad62cac37c350fcfab89803f4382"
+      },
+      {
+        "k": 1,
+        "status": "fulfilled",
+        "enqueueAtMs": 0.5346,
+        "settleAtMs": 17.8003,
+        "code": null,
+        "message": null,
+        "verified": true,
+        "nodeId": "node_627044f71edf357728618cfbb49ce495",
+        "version": 1,
+        "hash": "c82f0c7568377d3ab1bc0b5fa3198652b1fa9bea7c467d564b59a86e75df484f"
+      },
+      {
+        "k": 2,
+        "status": "fulfilled",
+        "enqueueAtMs": 0.5571,
+        "settleAtMs": 23.3908,
+        "code": null,
+        "message": null,
+        "verified": true,
+        "nodeId": "node_48c515f38bbc9416358bbafc5490d314",
+        "version": 1,
+        "hash": "8ff25bd5f29e79f83aa961ca0100553d5b651d625967508b2dd66b8ee5280eed"
+      },
+      {
+        "k": 3,
+        "status": "fulfilled",
+        "enqueueAtMs": 0.5669,
+        "settleAtMs": 29.2507,
+        "code": null,
+        "message": null,
+        "verified": true,
+        "nodeId": "node_82a838c348cb1f4e48e9cb4e9d49f571",
+        "version": 1,
+        "hash": "0f403f6a947e0b9cc46cdd58cac86cb22a1a5da12efd30a75202700a4f520797"
+      },
+      {
+        "k": 4,
+        "status": "fulfilled",
+        "enqueueAtMs": 0.5744,
+        "settleAtMs": 36.4181,
+        "code": null,
+        "message": null,
+        "verified": true,
+        "nodeId": "node_a8757341dd771b03662cbf9bdacf3e0f",
+        "version": 1,
+        "hash": "0cff13361e3baeb744546034b577c6a899bca58bf889d1513c00699b31485617"
+      },
+      {
+        "k": 5,
+        "status": "fulfilled",
+        "enqueueAtMs": 0.5851,
+        "settleAtMs": 43.6001,
+        "code": null,
+        "message": null,
+        "verified": true,
+        "nodeId": "node_25b0c01444a5891d91803f2ed877e9e9",
+        "version": 1,
+        "hash": "fefc6a3061e7c54764f5c06ac2ee1ec4a6f094f03d6ba9900ce95f317b478cf1"
+      },
+      {
+        "k": 6,
+        "status": "fulfilled",
+        "enqueueAtMs": 0.5973,
+        "settleAtMs": 52.7763,
+        "code": null,
+        "message": null,
+        "verified": true,
+        "nodeId": "node_f4f35fb63deb01a8fb2d4c6324f43ce1",
+        "version": 1,
+        "hash": "e7fc5b9acbac06c8648bb1aefe80adaef37ce741fab11fc4735c69d2bb8f4855"
+      },
+      {
+        "k": 7,
+        "status": "fulfilled",
+        "enqueueAtMs": 0.6046,
+        "settleAtMs": 56.9512,
+        "code": null,
+        "message": null,
+        "verified": true,
+        "nodeId": "node_255cc0131af289977ad3cee7b282048b",
+        "version": 1,
+        "hash": "f4027e49a8e996dbeb8e033a14ba8399f5f1fe150f0f65b0fe7a5fd55fdffc8d"
+      },
+      {
+        "k": 8,
+        "status": "fulfilled",
+        "enqueueAtMs": 0.6109,
+        "settleAtMs": 62.5863,
+        "code": null,
+        "message": null,
+        "verified": true,
+        "nodeId": "node_d747cadd34cd8446e372601fb8232bb7",
+        "version": 1,
+        "hash": "101361d7e35a724c071c4b69f2b3fa9af8f3487b6d6d4b7cea59bd63dd89519e"
+      },
+      {
+        "k": 9,
+        "status": "rejected",
+        "enqueueAtMs": 0.6424,
+        "settleAtMs": 1.2111,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 10,
+        "status": "rejected",
+        "enqueueAtMs": 0.8587,
+        "settleAtMs": 1.2201,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 11,
+        "status": "rejected",
+        "enqueueAtMs": 0.8881,
+        "settleAtMs": 1.222,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 12,
+        "status": "rejected",
+        "enqueueAtMs": 0.9046,
+        "settleAtMs": 1.2236,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 13,
+        "status": "rejected",
+        "enqueueAtMs": 0.9183,
+        "settleAtMs": 1.2249,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 14,
+        "status": "rejected",
+        "enqueueAtMs": 0.9334,
+        "settleAtMs": 1.2259,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 15,
+        "status": "rejected",
+        "enqueueAtMs": 0.9492,
+        "settleAtMs": 1.227,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 16,
+        "status": "rejected",
+        "enqueueAtMs": 0.9642,
+        "settleAtMs": 1.2281,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 17,
+        "status": "rejected",
+        "enqueueAtMs": 1.0824,
+        "settleAtMs": 1.2291,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 18,
+        "status": "rejected",
+        "enqueueAtMs": 1.1101,
+        "settleAtMs": 1.2349,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      },
+      {
+        "k": 19,
+        "status": "rejected",
+        "enqueueAtMs": 1.1418,
+        "settleAtMs": 1.2395,
+        "code": "STORE_BUSY_QUEUE_FULL",
+        "message": "write actor interactive queue is full"
+      }
+    ],
+    "manifest": [
+      {
+        "nodeId": "node_ab5bea98cbe61da1449b44dd698d7909",
+        "version": 1,
+        "expectedHash": "3eb2ab2204ea3b560d84b32722e8c5f44fafad62cac37c350fcfab89803f4382"
+      },
+      {
+        "nodeId": "node_627044f71edf357728618cfbb49ce495",
+        "version": 1,
+        "expectedHash": "c82f0c7568377d3ab1bc0b5fa3198652b1fa9bea7c467d564b59a86e75df484f"
+      },
+      {
+        "nodeId": "node_48c515f38bbc9416358bbafc5490d314",
+        "version": 1,
+        "expectedHash": "8ff25bd5f29e79f83aa961ca0100553d5b651d625967508b2dd66b8ee5280eed"
+      },
+      {
+        "nodeId": "node_82a838c348cb1f4e48e9cb4e9d49f571",
+        "version": 1,
+        "expectedHash": "0f403f6a947e0b9cc46cdd58cac86cb22a1a5da12efd30a75202700a4f520797"
+      },
+      {
+        "nodeId": "node_a8757341dd771b03662cbf9bdacf3e0f",
+        "version": 1,
+        "expectedHash": "0cff13361e3baeb744546034b577c6a899bca58bf889d1513c00699b31485617"
+      },
+      {
+        "nodeId": "node_25b0c01444a5891d91803f2ed877e9e9",
+        "version": 1,
+        "expectedHash": "fefc6a3061e7c54764f5c06ac2ee1ec4a6f094f03d6ba9900ce95f317b478cf1"
+      },
+      {
+        "nodeId": "node_f4f35fb63deb01a8fb2d4c6324f43ce1",
+        "version": 1,
+        "expectedHash": "e7fc5b9acbac06c8648bb1aefe80adaef37ce741fab11fc4735c69d2bb8f4855"
+      },
+      {
+        "nodeId": "node_255cc0131af289977ad3cee7b282048b",
+        "version": 1,
+        "expectedHash": "f4027e49a8e996dbeb8e033a14ba8399f5f1fe150f0f65b0fe7a5fd55fdffc8d"
+      },
+      {
+        "nodeId": "node_d747cadd34cd8446e372601fb8232bb7",
+        "version": 1,
+        "expectedHash": "101361d7e35a724c071c4b69f2b3fa9af8f3487b6d6d4b7cea59bd63dd89519e"
+      }
+    ]
+  },
+  "statsAfterDrain": {
+    "actor": "system",
+    "pid": 19652,
+    "threadId": 1,
+    "schemaVersion": 1,
+    "open": true,
+    "ops": [
+      "l0.putPage",
+      "l0.putBlob",
+      "l0.archiveToCold",
+      "l0.restoreFromCold",
+      "l0.gcOrphans",
+      "l0.verify",
+      "backup.create",
+      "maintenance.checkpoint",
+      "search.refresh",
+      "search.rebuildBegin",
+      "search.rebuildBatch",
+      "search.rebuildFinish",
+      "search.rebuildAbort",
+      "search.status",
+      "search.enqueue"
+    ],
+    "autoCheckpoint": {
+      "enabled": true,
+      "thresholdBytes": 8388608,
+      "thresholdFrames": 1000,
+      "lastAuto": null,
+      "lastObservationError": null
+    },
+    "actorId": "m1-benchmark-controls",
+    "state": "ready",
+    "queueDepth": 0,
+    "queueLimit": 8,
+    "maintenanceLimit": 256,
+    "inflight": null,
+    "autoCheckpointPending": false
+  },
+  "postDrain": {
+    "extraWrite": {
+      "ok": true,
+      "error": null,
+      "nodeId": "node_8cd8816592673c97c96d9256153d0a7a",
+      "hash": "44334b892c42c9798a892ff0fc1b05bcf7672d517ea6fd57fb8abd203e09fcb7"
+    },
+    "statsAfterExtraWrite": {
+      "actor": "system",
+      "pid": 19652,
+      "threadId": 1,
+      "schemaVersion": 1,
+      "open": true,
+      "ops": [
+        "l0.putPage",
+        "l0.putBlob",
+        "l0.archiveToCold",
+        "l0.restoreFromCold",
+        "l0.gcOrphans",
+        "l0.verify",
+        "backup.create",
+        "maintenance.checkpoint",
+        "search.refresh",
+        "search.rebuildBegin",
+        "search.rebuildBatch",
+        "search.rebuildFinish",
+        "search.rebuildAbort",
+        "search.status",
+        "search.enqueue"
+      ],
+      "autoCheckpoint": {
+        "enabled": true,
+        "thresholdBytes": 8388608,
+        "thresholdFrames": 1000,
+        "lastAuto": null,
+        "lastObservationError": null
+      },
+      "actorId": "m1-benchmark-controls",
+      "state": "ready",
+      "queueDepth": 0,
+      "queueLimit": 8,
+      "maintenanceLimit": 256,
+      "inflight": null,
+      "autoCheckpointPending": false
+    }
+  },
+  "checks": {
+    "countsMatch": true,
+    "allRejectedBusyQueueFull": true,
+    "acceptedAllVerified": true,
+    "queueDrained": true,
+    "extraWriteAfterDrainOk": true,
+    "finalQueueEmpty": true
+  },
+  "durationMs": 3069,
+  "finishedAt": "2026-12-18T15:47:08.527Z"
+}

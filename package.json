@@ -40,6 +40,8 @@
     "kernel/models/*.js",
     "kernel/source/*.js",
     "kernel/migrate/*.js",
+    "kernel/persistence/*.js",
+    "kernel/persistence/ops/*.js",
     "kernel/LICENSE",
     "kernel/THIRD-PARTY-NOTICES.md",
     "client.js",
@@ -98,7 +100,7 @@
     "bench:graph:pixels": "node tools/framebench/pixel-diff.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24.22.0 <25"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.0-rc.2 || >=0.2.1-rc.2 || ^0.3.0-rc.1",
