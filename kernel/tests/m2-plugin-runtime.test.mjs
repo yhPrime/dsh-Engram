@@ -194,3 +194,12 @@ test('M2-PLUGIN-CLOSE-DRAIN: direct close unsubscribes all listeners and drains 
   const reopened = await openM2Runtime({ dataDir: dir, actor: 'm2-plugin-close-test', actorId: 'after-direct-close' });
   await reopened.close();
 });
+
+test('M2-PLUGIN-LLM-PEER: linked DSH profile declares the host LLM peer so isAgentLoopRequest resolves', () => {
+  // DSH 0.3.0-rc.4 routeLinked only exposes a host package to linked plugins
+  // when its name is declared as a peer. Without this the dynamic import is
+  // caught and adopted evidence can never be produced in a real host.
+  const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.ok(Object.prototype.hasOwnProperty.call(pkg.peerDependencies, '@deepseek-ai/dsh-llm'));
+  assert.equal(pkg.peerDependenciesMeta['@deepseek-ai/dsh-llm'].optional, true);
+});
