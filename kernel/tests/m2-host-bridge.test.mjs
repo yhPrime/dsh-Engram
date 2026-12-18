@@ -11,7 +11,7 @@ import { primaryDbPath, writeStoreStateAtomic, PRIMARY_DB_FILENAME } from '../pe
 import { openM2Runtime } from '../persistence/m2-runtime.js';
 import { openM2ReadIndex } from '../persistence/m2-read-index.js';
 import { CONTINUATION_SOURCE_KIND } from '../continuity/card.js';
-import { createHostBridge, HostBridgeError, HOST_BRIDGE_INITIAL_EPOCH, HOST_BRIDGE_COMPACTION_EPOCH_PREFIX } from '../continuity/host-bridge.js';
+import { createHostBridge, HostBridgeError, HOST_BRIDGE_INITIAL_EPOCH, HOST_BRIDGE_COMPACTION_EPOCH_PREFIX, HOST_BRIDGE_ACK_EVIDENCE_STRENGTH } from '../continuity/host-bridge.js';
 
 const sha = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 const T0 = '2026-12-19T02:00:00.000Z';
@@ -96,7 +96,7 @@ test('M2-HOST-01 doubled session/event + official flush/read-back is the only pe
   assert.equal(ack.authority, 'official-host'); assert.equal(ack.fromState, 'prepared'); assert.equal(ack.toState, 'delivered');
   assert.equal(ack.hostRef.channel, 'session-event'); assert.equal(ack.hostRef.eventSeq, 10); assert.equal(ack.hostRef.messageId, 'msg-card-1');
   assert.equal(ack.evidence.type, 'host.ack'); assert.equal(ack.evidence.verified, true);
-  assert.deepEqual(traces.map((r) => r.outcome), ['ignored', 'delivered']); assert.equal(traces[0].reason, 'NO_MATCHING_DELIVERY'); assert.equal(traces[1].deliveryId, row.deliveryId); assert.equal(traces[1].at, TBRIDGE);
+  assert.deepEqual(traces.map((r) => r.outcome), ['ignored', 'delivered']); assert.equal(traces[0].reason, 'NO_MATCHING_DELIVERY'); assert.equal(traces[1].deliveryId, row.deliveryId); assert.equal(traces[1].at, TBRIDGE); assert.equal(traces[1].evidenceStrength, HOST_BRIDGE_ACK_EVIDENCE_STRENGTH); assert.equal(HOST_BRIDGE_ACK_EVIDENCE_STRENGTH, 'host-flush-and-live-readback');
   // Replay/duplicate after delivery is observationally a no-op, not a second ack attempt.
   emitSession(host, event); emitSession(host, event); await bridge.whenIdle();
   assert.deepEqual(host.calls, { flush: 1, readSession: 1, get: 0 });
@@ -204,7 +204,10 @@ test('M2-HOST-05 prepared + marked request first supplements official ack; witho
     assert.deepEqual(attemptTypes(row), ['operator.reserve', 'host.ack', 'host.request.observed']);
     assert.equal(row.attempts[1].hostRef.eventSeq, 17); assert.equal(row.attempts[1].hostRef.channel, 'llm-stream');
     assert.deepEqual(bridge.getTrace().map((r) => r.event), ['host.ack', 'host.request.observed']);
-    assert.deepEqual(bridge.getTrace().map((r) => r.outcome), ['delivered', 'adopted']); off();
+    assert.deepEqual(bridge.getTrace().map((r) => r.outcome), ['delivered', 'adopted']);
+    assert.equal(bridge.getTrace()[0].evidenceStrength, HOST_BRIDGE_ACK_EVIDENCE_STRENGTH);
+    // No durable/fsync claim is attached to a live-preferred read-back.
+    assert.equal(bridge.getTrace()[0].durable, undefined); off();
   }
   // Missing official confirmation: request is visible but persistence is not proven -> only unknown.
   {

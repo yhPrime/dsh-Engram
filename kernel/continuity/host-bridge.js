@@ -5,8 +5,11 @@
  * stream.  It records delivery/adoption only from facts that the installed host
  * actually exposes: committed session events confirmed by an official flush and
  * raw-log read-back, and marked agent-loop requests seen at the llm/stream
- * boundary.  A missing service, a failed read-back or an unmarked/sidecar
- * request never produces positive evidence.
+ * boundary. The acknowledgement evidence strength is exactly
+ * HOST_BRIDGE_ACK_EVIDENCE_STRENGTH: host commit plus flush-callback
+ * settlement plus live-preferred read-back. It is NOT proof of fsync, a cold
+ * disk read, or survival of a process restart. A missing service, failed
+ * read-back or unmarked/sidecar request never produces positive evidence.
  */
 import { createHash } from 'node:crypto'
 import { CONTINUATION_SOURCE_KIND } from './card.js'
@@ -20,6 +23,8 @@ export const HOST_BRIDGE_INITIAL_EPOCH_REASON = 'initial-no-checkpoint'
 export const HOST_BRIDGE_COMPACTION_EPOCH_PREFIX = 'cmp:'
 export const HOST_BRIDGE_COMPACTION_EPOCH_REASON = 'compaction-checkpoint'
 export const HOST_BRIDGE_CHECKPOINT_KIND = 'compact-checkpoint'
+/** What a host.ack receipt proves through the installed public APIs. */
+export const HOST_BRIDGE_ACK_EVIDENCE_STRENGTH = 'host-flush-and-live-readback'
 
 const EPOCH_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
 const SHA256_RE = /^[0-9a-f]{64}$/
@@ -187,8 +192,10 @@ export function createHostBridge(options = {}) {
     }, () => ({ ok: false, reason: 'READBACK_FAILED' }))
   }
   /**
-   * Confirm one observed host message is durable using official services only:
-   * sessions.flush(session) === true followed by sessionQuery.readSession raw read-back.
+   * Confirm one observed host message through official services only:
+   * sessions.flush(session) === true followed by sessionQuery.readSession
+   * raw read-back. For a live session that read-back may be the in-memory
+   * snapshot; this proves flush-callback settlement, not disk durability.
    */
   async function confirmPersisted(session, sessionId, candidate, requiredSeq) {
     const store = ctx.sessions
@@ -235,7 +242,7 @@ export function createHostBridge(options = {}) {
       const hostRef = { channel: 'session-event', sessionId: row.sessionId, eventSeq: confirmed.eventSeq, messageId: observed.candidate.id }
       const ack = { type: 'host.ack', authority: HOST_BRIDGE_AUTHORITY, persisted: true, materialId: row.materialId, textSha256: row.textSha256, reasonCode: ACK_REASON, hostRef }
       const done = await transition(row, ack, at)
-      if (done.ok) return emitTrace({ ...meta, event: 'host.ack', outcome: 'delivered', state: done.state || 'delivered' })
+      if (done.ok) return emitTrace({ ...meta, event: 'host.ack', outcome: 'delivered', state: done.state || 'delivered', evidenceStrength: HOST_BRIDGE_ACK_EVIDENCE_STRENGTH })
       if (done.state === 'delivered' || done.state === 'adopted') return emitTrace({ ...meta, event: 'host.ack', outcome: 'duplicate', state: done.state, reason: 'ALREADY_CONFIRMED' })
       return emitTrace({ ...meta, event: 'host.ack', outcome: 'error', ...(done.state ? { state: done.state } : {}), reason: errorCode(done.error) })
     }
@@ -272,7 +279,7 @@ export function createHostBridge(options = {}) {
         const hostRef = { channel: 'llm-stream', sessionId: row.sessionId, eventSeq: confirmed.eventSeq, messageId: obs.candidate.id }
         const ack = { type: 'host.ack', authority: HOST_BRIDGE_AUTHORITY, persisted: true, materialId: row.materialId, textSha256: row.textSha256, reasonCode: ACK_REASON, hostRef }
         const delivered = await transition(row, ack, at)
-        if (delivered.ok) emitTrace({ ...meta, event: 'host.ack', outcome: 'delivered', state: delivered.state || 'delivered' })
+        if (delivered.ok) emitTrace({ ...meta, event: 'host.ack', outcome: 'delivered', state: delivered.state || 'delivered', evidenceStrength: HOST_BRIDGE_ACK_EVIDENCE_STRENGTH })
         else if (delivered.state === 'delivered' || delivered.state === 'adopted') emitTrace({ ...meta, event: 'host.ack', outcome: 'duplicate', state: delivered.state, reason: 'ALREADY_CONFIRMED' })
         else return emitTrace({ ...meta, event: 'host.ack', outcome: 'error', ...(delivered.state ? { state: delivered.state } : {}), reason: errorCode(delivered.error) })
         row = getRow(row.deliveryId)
