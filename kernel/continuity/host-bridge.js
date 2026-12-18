@@ -42,6 +42,14 @@ export class HostBridgeError extends Error {
 }
 function bridgeError(code, message, extra = {}) { return new HostBridgeError(code, message, extra) }
 function isObject(value) { return value !== null && typeof value === 'object' && !Array.isArray(value) }
+// Cordis guards undeclared ctx.service properties. Official services are resolved
+// at call time through ctx.get(name); plain test doubles may expose them directly.
+function hostService(ctx, name) {
+  if (isObject(ctx) && typeof ctx.get === 'function') {
+    try { return ctx.get(name) } catch { return undefined }
+  }
+  try { return isObject(ctx) ? ctx[name] : undefined } catch { return undefined }
+}
 function sha256Hex(text) { return createHash('sha256').update(text, 'utf8').digest('hex') }
 function isNonEmptyId(value) { return typeof value === 'string' && value.trim() !== '' }
 function errorCode(error) { return (error && (error.code || error.name)) ? String(error.code || error.name) : 'ERROR' }
@@ -184,7 +192,7 @@ export function createHostBridge(options = {}) {
     }
   }
   function readSessionRaw(sessionId) {
-    const query = ctx.sessionQuery
+    const query = hostService(ctx, 'sessionQuery')
     if (!isObject(query) || typeof query.readSession !== 'function') return Promise.resolve({ ok: false, reason: 'READBACK_SERVICE_UNAVAILABLE' })
     return Promise.resolve().then(() => query.readSession(sessionId)).then((result) => {
       if (!isObject(result) || !Array.isArray(result.events)) return { ok: false, reason: 'READBACK_INVALID' }
@@ -198,7 +206,7 @@ export function createHostBridge(options = {}) {
    * snapshot; this proves flush-callback settlement, not disk durability.
    */
   async function confirmPersisted(session, sessionId, candidate, requiredSeq) {
-    const store = ctx.sessions
+    const store = hostService(ctx, 'sessions')
     if (!isObject(store) || typeof store.flush !== 'function') return { ok: false, reason: 'FLUSH_SERVICE_UNAVAILABLE' }
     let live = session
     if (!isObject(live) && typeof store.get === 'function') { try { live = store.get(sessionId) } catch { live = undefined } }

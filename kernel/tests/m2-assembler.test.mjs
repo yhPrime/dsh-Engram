@@ -901,3 +901,88 @@ test('M2-ASM-14 constant injected ids never collide: host, protected rules and c
   assert.equal(listed.total, 1); assert.equal(listed.items[0].attempts.length, 1);
 });
 
+test('M2-ASM-15 class-instance host payload resolves agent.id and agent.session.header.cwd for binding, rules and card', async (t) => {
+  const fx = await seed(t);
+  class HostHeader { constructor(cwd) { this.cwd = cwd; } }
+  class HostSession {
+    constructor(id, header) { this.id = id; this.header = header; this.log = []; }
+    appendLog(entry) { this.log.push(entry); }
+  }
+  class ReactLoopAgent {
+    constructor(id, session) { this.loopCtx = {}; this.id = id; this.options = { model: 'host-managed-model', cwd: 'C:\\Wrong\\Options' }; this.session = session; }
+    getLabel() { return this.id; }
+  }
+  class HostPreStepPayload {
+    constructor(agent, messages, turn) { this.agent = agent; this.messages = messages; this.turn = turn; }
+  }
+  const decision = hostDecision();
+  const payload = new HostPreStepPayload(new ReactLoopAgent(SESSION, new HostSession(SESSION, new HostHeader(WS))), decision.messages, 7);
+  // These are real class instances, not plain records or arrays.
+  for (const value of [payload, payload.agent, payload.agent.session, payload.agent.session.header]) {
+    assert.equal(value !== null && typeof value === 'object' && !Array.isArray(value), true);
+    assert.notEqual(Object.getPrototypeOf(value), Object.prototype);
+  }
+  assert.equal('cwd' in payload.agent.session, false);
+  assert.equal(payload.agent.session.header.cwd, WS);
+  assert.equal(payload.messages, decision.messages); assert.equal(payload.turn, 7);
+  const hookCalls = [];
+  const ruleContexts = [];
+  let idCounter = 0;
+  const asm = await createContinuityAssembler({
+    dataDir: fx.dir, runtime: fx.actor, clock: fixedClock(), ids: () => 'class-msg-' + (++idCounter),
+    beforeAssemble: (observedPayload, context) => {
+      hookCalls.push({ payload: observedPayload, context });
+    },
+    rulesProvider: async (context) => {
+      ruleContexts.push(context);
+      return [{ id: 'rule-class-host', versionHash: 'v1', text: '受保护规则：class 宿主也按原顺序注入。' }];
+    },
+  });
+  t.after(async () => { try { await asm.close(); } catch {} });
+  const before = structuredClone(decision);
+  let nextCalls = 0;
+  const result = await asm.listener(payload, async () => { nextCalls += 1; return decision; });
+  assert.equal(result, decision); assert.equal(nextCalls, 1);
+  assert.equal(hookCalls.length, 1);
+  assert.equal(hookCalls[0].payload, payload);
+  assert.equal(hookCalls[0].payload.agent.session.header.cwd, WS);
+  assert.equal(hookCalls[0].context.actor, fx.actor);
+  assert.equal(ruleContexts.length, 1);
+  assert.equal(ruleContexts[0].payload, payload);
+  assert.equal(ruleContexts[0].sessionId, SESSION);
+  assert.equal(ruleContexts[0].workspaceKey, 'c:/Work/Assembler');
+  assert.equal(ruleContexts[0].contextEpoch, 0);
+  // Rules run before the read snapshot and are binding-independent.
+  assert.equal(ruleContexts[0].threadId, null);
+  assert.equal(ruleContexts[0].revisionId, null);
+  assert.equal(ruleContexts[0].kind, null);
+  assert.equal(decision.messages.length, before.messages.length + 2);
+  assert.deepEqual(decision.messages.slice(0, before.messages.length), before.messages);
+  assert.equal(decision.systemPrompt, before.systemPrompt); assert.deepEqual(decision.history, before.history); assert.deepEqual(decision.metadata, before.metadata);
+  const ruleMessage = decision.messages.at(-2); const cardMessage = decision.messages.at(-1);
+  assert.equal(ruleMessage.source.kind, PROTECTED_RULES_SOURCE_KIND);
+  assert.equal(cardMessage.source.kind, CONTINUATION_SOURCE_KIND);
+  assert.ok(ruleMessage.content[0].text.includes('受保护规则：class 宿主也按原顺序注入。'));
+  assert.equal(ruleMessage.id, 'class-msg-1'); assert.equal(cardMessage.id, 'class-msg-2');
+  const trace = getContinuityAssemblyTrace(result);
+  assert.equal(trace.outcome, 'appended'); assert.equal(trace.appended, true); assert.equal(trace.hostAcknowledged, false);
+  assert.equal(trace.error, null);
+  assert.equal(trace.sessionId, SESSION); assert.equal(trace.workspaceKey, 'c:/Work/Assembler'); assert.equal(trace.contextEpoch, 0);
+  assert.equal(trace.threadId, fx.threadId); assert.equal(trace.revisionId, fx.started.revision.revisionId); assert.equal(trace.revisionNo, 1);
+  assert.equal(trace.binding.threadId, fx.threadId); assert.equal(trace.binding.evaluatedAction, 'existing');
+  assert.equal(trace.protectedRules.appended, true); assert.equal(trace.protectedRules.messageIndex, before.messages.length);
+  assert.equal(trace.protectedRules.textSha256, ruleMessage.source.textSha256);
+  assert.equal(trace.delivery.state, 'prepared'); assert.equal(trace.delivery.kind, 'full');
+  assert.equal(trace.card.tokenizerId, 'preflight'); assert.equal(trace.card.textSha256, cardMessage.source.textSha256);
+  const listed = snapshotDeliveries(fx.dir, { sessionId: SESSION, contextEpoch: 0 });
+  assert.equal(listed.total, 1); assert.equal(listed.items[0].state, 'prepared');
+  assert.equal(listed.items[0].threadId, fx.threadId); assert.equal(listed.items[0].revisionId, fx.started.revision.revisionId);
+  assert.equal(listed.items[0].attempts.length, 1);
+  // A class-instance managed decision remains invalid: only trusted host scope inputs are record-like.
+  class ManagedDecision { constructor() { this.kind = 'accept'; this.messages = []; } }
+  const managed = new ManagedDecision();
+  const rejected = await asm.listener(payload, async () => managed);
+  assert.equal(rejected, managed); assert.equal(managed.messages.length, 0);
+  assert.equal(getContinuityAssemblyTrace(rejected).outcome, 'invalid-decision');
+  assert.equal(snapshotDeliveries(fx.dir, { sessionId: SESSION }).total, 1);
+});

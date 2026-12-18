@@ -60,7 +60,15 @@ export async function createContinuityPluginRuntime(options = {}) {
     journal = createContinuityJournal({ actor: runtime, dataDir, ...(provider ? { candidateProvider: provider } : {}), ownsActor: false, ...(options.journalOptions || {}) })
     const observe = createContinuityObserveHook(journal)
     const observeWithScope = async (payload, context) => {
-      const result = await observe(payload, context)
+      let result
+      try { result = await observe(payload, context) } catch (error) {
+        try {
+          const a = payload && typeof payload === 'object' ? payload.agent : null
+          const s = a && typeof a === 'object' ? a.session : null
+          auditSafe(audit, `continuity: pre-step observe diagnostic ${short({payloadKeys:payload&&typeof payload==='object'?Object.keys(payload):[],agentType:typeof a,agentKeys:a&&typeof a==='object'?Object.keys(a):[],agentProto:a&&typeof a==='object'?Object.getPrototypeOf(a)?.constructor?.name:null,agentId:a&&typeof a==='object'?typeof a.id:null,sessionKeys:s&&typeof s==='object'?Object.keys(s):[],sessionId:s&&typeof s==='object'?typeof s.id:null,headerCwd:s&&s.header?typeof s.header.cwd:null},1200)}`)
+        } catch { /* diagnostic only */ }
+        throw error
+      }
       try {
         const scope = extractPreStepObservation(payload, context)
         if (scope.sessionId && scope.workspaceKey) {
@@ -71,7 +79,10 @@ export async function createContinuityPluginRuntime(options = {}) {
       scheduleFlush(); return result
     }
     bridge = createHostBridge({ ctx, runtime, dataDir, ...(typeof options.isAgentLoopRequest === 'function' ? { isAgentLoopRequest: options.isAgentLoopRequest } : {}), ...(options.now ? { now: options.now } : {}), audit: (record) => auditSafe(audit, `continuity: host ${short(record, 800)}`) })
-    assembler = await createContinuityAssembler({ ...(options.assemblerOptions || {}), dataDir, actor: runtime, epochProvider: bridge.epochProvider, observe: observeWithScope })
+    assembler = await createContinuityAssembler({
+      ...(options.assemblerOptions || {}), dataDir, actor: runtime, epochProvider: bridge.epochProvider, observe: observeWithScope,
+      audit: (line) => auditSafe(audit, `continuity: assembler ${short(line, 4000)}`),
+    })
     if (!assembler || assembler.enabled !== true) throw new Error('continuity assembler did not become enabled')
   } catch (error) {
     const failure = error && (error.message || String(error)) || String(error)

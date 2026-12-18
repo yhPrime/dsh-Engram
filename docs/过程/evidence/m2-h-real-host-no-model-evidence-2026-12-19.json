@@ -1,0 +1,94 @@
+{
+  "schema": "m2-h-real-host-evidence-v1",
+  "recordedAt": "2026-12-18T23:33:21.952Z",
+  "environment": "isolated temporary DSH_HOME and profile linked to dev checkout; installed Electron Node 24.22.3; no credential supplied",
+  "hostSession": {
+    "sessionId": "session-a224020a-9844-408b-8867-953c092072d4",
+    "eventSeq": 13,
+    "eventType": "user/message",
+    "role": "user",
+    "sourceKind": "engram-continuation-card",
+    "sourceForm": "continuation-card",
+    "messageId": "m2-continuation-3b7fa17b-d7c5-4975-887f-58cf3001bc49",
+    "materialId": "0daf8ca8813b277c13041c9fb0c2fd1f0baa98a7304b8db4f43131053d394b4f",
+    "deliveryId": "dk1_3d7e8c56e881aa5894e6e94b7af11793b0c9852e11b93e12d1398bc943f34a3a",
+    "textSha256": "5fb14776d7c1670a044e433176b7920b3019088c8ec35e0ac47858fc02472cd3",
+    "contentHash": "e54557da5ff7ae8f679841389785048ca0796437a02a2afbb08f04174c6313ee",
+    "threadId": "th_ing_ff1b3232786208e07746621c1ac7",
+    "revisionId": "rev_5d4397eb-e7f3-4b0e-a148-ce1b3d12f949",
+    "revisionNo": 1,
+    "contextEpoch": "ctx-initial",
+    "tokenizerId": "preflight",
+    "preflightTokens": 158,
+    "cardTextLength": 193
+  },
+  "ledgerDelivery": {
+    "deliveryId": "dk1_3d7e8c56e881aa5894e6e94b7af11793b0c9852e11b93e12d1398bc943f34a3a",
+    "state": "adopted",
+    "kind": "full",
+    "sessionId": "session-a224020a-9844-408b-8867-953c092072d4",
+    "contextEpoch": "ctx-initial",
+    "revisionId": "rev_5d4397eb-e7f3-4b0e-a148-ce1b3d12f949",
+    "materialId": "0daf8ca8813b277c13041c9fb0c2fd1f0baa98a7304b8db4f43131053d394b4f",
+    "deliveredAt": "2026-12-18T23:30:30.866Z",
+    "adoptedAt": "2026-12-18T23:30:30.900Z"
+  },
+  "appendOnlyAttempts": [
+    {
+      "attempt_no": 1,
+      "at": "2026-12-18T23:30:30.771Z",
+      "event_type": "operator.reserve",
+      "authority": "operator-control",
+      "from_state": null,
+      "to_state": "prepared",
+      "reason": "reserve",
+      "host_ref_json": null,
+      "evidence_hash": "a4af7da019635a2adc6c4aa2e994d3ce6319294ad217eddf99cf7b3fab5aff31",
+      "hostRef": null
+    },
+    {
+      "attempt_no": 2,
+      "at": "2026-12-18T23:30:30.866Z",
+      "event_type": "host.ack",
+      "authority": "official-host",
+      "from_state": "prepared",
+      "to_state": "delivered",
+      "reason": "HOST_PERSISTENCE_CONFIRMED",
+      "host_ref_json": "{\"channel\":\"session-event\",\"eventSeq\":13,\"messageId\":\"m2-continuation-3b7fa17b-d7c5-4975-887f-58cf3001bc49\",\"sessionId\":\"session-a224020a-9844-408b-8867-953c092072d4\"}",
+      "evidence_hash": "d17fd442db6b719faf24e01aab5b932b3accb421a3708ed043f29152bf2d919d",
+      "hostRef": {
+        "channel": "session-event",
+        "eventSeq": 13,
+        "messageId": "m2-continuation-3b7fa17b-d7c5-4975-887f-58cf3001bc49",
+        "sessionId": "session-a224020a-9844-408b-8867-953c092072d4"
+      }
+    },
+    {
+      "attempt_no": 3,
+      "at": "2026-12-18T23:30:30.900Z",
+      "event_type": "host.request.observed",
+      "authority": "official-host",
+      "from_state": "delivered",
+      "to_state": "adopted",
+      "reason": "REQUEST_OBSERVED_IN_LLM_STREAM",
+      "host_ref_json": "{\"channel\":\"llm-stream\",\"messageId\":\"m2-continuation-3b7fa17b-d7c5-4975-887f-58cf3001bc49\",\"sessionId\":\"session-a224020a-9844-408b-8867-953c092072d4\"}",
+      "evidence_hash": "e99ead749f3d6c0bf1862aefae235da3123c1776ee6b978ee087b2fa0d3d2dd2",
+      "hostRef": {
+        "channel": "llm-stream",
+        "messageId": "m2-continuation-3b7fa17b-d7c5-4975-887f-58cf3001bc49",
+        "sessionId": "session-a224020a-9844-408b-8867-953c092072d4"
+      }
+    }
+  ],
+  "trace": [
+    "pre-step: assembler card.reserved-appended outcome=appended; full, preflight tokens 158",
+    "session/event: host.ack outcome=delivered state=delivered evidenceStrength=host-flush-and-live-readback",
+    "llm/stream: host.request.observed outcome=adopted state=adopted"
+  ],
+  "limits": [
+    "No API credential was present: the llm stream ended with MISSING_CREDENTIAL.",
+    "adopted proves the marked request was observed at the host llm/stream boundary, not that the model answered successfully or followed the card.",
+    "No real tool call, semantic candidate success, real tokenizer/usage/cache accounting, compaction checkpoint, unloading live GUI plugin, or fsync was exercised in this run.",
+    "No production data directory or real profile was modified."
+  ]
+}

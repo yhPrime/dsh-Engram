@@ -296,3 +296,18 @@ test('M2-HOST-07 attach/register disposers and close drain accepted work while o
   // The actor and caller-owned ctx survive bridge teardown.
   const stats = await fx.actor.stats(); assert.equal(stats.schemaVersion, 2); assert.equal(typeof host.emit, 'function'); assert.doesNotThrow(() => off2());
 });
+
+test('M2-HOST-08 real Cordis guards require ctx.get; ack and epoch never touch undeclared service properties', async (t) => {
+  const fx = await seed(t); const backing = makeHost();
+  const guarded = new EventEmitter(); guarded.calls = backing.calls;
+  guarded.get = (name) => name === 'sessionQuery' ? backing.sessionQuery : name === 'sessions' ? backing.sessions : undefined;
+  for (const name of ['sessions', 'sessionQuery']) Object.defineProperty(guarded, name, { get() { throw new Error('cannot get property "' + name + '" without inject'); } });
+  const message = cardMessage(fx); backing.events = [eventFor(message, 9)];
+  const bridge = bridgeFor(t, fx, guarded); const off = bridge.attach(guarded);
+  t.after(() => off());
+  guarded.emit('session/event', { id: SESSION }, backing.events[0]);
+  await bridge.whenIdle();
+  assert.equal(backing.calls.flush, 1); assert.equal(backing.calls.readSession, 1);
+  assert.equal(rowOf(fx).state, 'delivered');
+  assert.equal((await bridge.epochProvider({ sessionId: SESSION })).contextEpoch, HOST_BRIDGE_INITIAL_EPOCH);
+});

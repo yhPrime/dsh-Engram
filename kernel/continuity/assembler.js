@@ -38,7 +38,16 @@ export const CONTINUITY_TRACE_SYMBOL = Symbol.for('dsh.engram.m2-continuity-trac
 const traces = new WeakMap()
 
 function isPlain(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+// Host-owned payload/agent/session/header values may be class instances.
+// This broader predicate is only for those trusted host objects; model/provider
+// options, materials, injected runtimes and managed hook returns stay strict.
+function isRecordLike(value) {
+  return value !== null && (typeof value === 'object' || typeof value === 'function') && !Array.isArray(value)
 }
 
 function asmError(code, message, details) {
@@ -166,10 +175,10 @@ export function getContinuityAssemblyTrace(decision) {
 }
 
 function extractSessionInfo(payload) {
-  const p = isPlain(payload) ? payload : {}
-  const agent = isPlain(p.agent) ? p.agent : null
-  const agentSession = agent && isPlain(agent.session) ? agent.session : null
-  const payloadSession = isPlain(p.session) ? p.session : null
+  const p = isRecordLike(payload) ? payload : {}
+  const agent = isRecordLike(p.agent) ? p.agent : null
+  const agentSession = agent && isRecordLike(agent.session) ? agent.session : null
+  const payloadSession = isRecordLike(p.session) ? p.session : null
   let sessionId = ''
   if (agent && typeof agent.id === 'string' && agent.id.trim() !== '') sessionId = agent.id
   else if (agentSession && typeof agentSession.id === 'string' && agentSession.id.trim() !== '') sessionId = agentSession.id
@@ -179,9 +188,9 @@ function extractSessionInfo(payload) {
 }
 
 function rawWorkspaceOf(payload, info = extractSessionInfo(payload)) {
-  const p = isPlain(payload) ? payload : {}
+  const p = isRecordLike(payload) ? payload : {}
   const s = info.agentSession || info.payloadSession || {}
-  const obj = (value) => isPlain(value) ? value : {}
+  const obj = (value) => isRecordLike(value) ? value : {}
   const candidates = [
     s.cwd,
     obj(s.header).cwd,
@@ -404,7 +413,7 @@ export async function createContinuityAssembler(options = {}) {
           if (!isPlain(scoped)) throw asmError('M2_ASM_SCOPE_INVALID', 'scopeProvider must return {sessionId, workspaceKey?, contextEpoch?, epochReason?}')
           scopeInfo = { ...scoped }
         }
-      } else if (isPlain(payload) && isPlain(payload.scope)) {
+      } else if (isRecordLike(payload) && isRecordLike(payload.scope)) {
         scopeInfo = { ...payload.scope }
       }
       const hostInfo = extractSessionInfo(payload)
@@ -721,7 +730,7 @@ export async function createContinuityAssembler(options = {}) {
   const listener = async (...args) => {
     const next = typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null
     if (next === null) return undefined
-    const payload = isPlain(args[0]) ? args[0] : {}
+    const payload = isRecordLike(args[0]) ? args[0] : {}
     if (closing || closed) return await next()
     let task
     task = (async () => {

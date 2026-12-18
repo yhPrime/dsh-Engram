@@ -56,6 +56,74 @@ test('M2-INGEST-01 new task auto creates first user thread/revision/binding; sam
   const replay2 = await journal.observeUserTurn({ sessionId: SID, workspaceKey: WS, text: 'A brand new unrelated objective', turnId: 'turn-2', at: '2026-12-19T02:00:09.000Z' }); assert.equal(replay2.action, 'replay'); assert.equal(replay2.idempotent, true); assert.equal(snap((s) => s.ledger.listEvents(first.threadId)).length, 2)
 })
 
+class TextPartShape { constructor(text) { this.type = 'text'; this.text = text } }
+class SessionEventDataShape { constructor({ content, source, turn }) { this.content = content; this.source = source; this.turn = turn } }
+class SessionEventShape { constructor({ type, data }) { this.type = type; this.data = data } }
+class SessionSurfaceShape { constructor(nodes) { this.nodes = Object.freeze([...nodes]); this.surfaceManager = {} } }
+class SessionShape {
+  constructor({ id, cwd, events }) { this._id = id; this.log = []; this.data = {}; this.surfaceManager = {}; this.header = Object.freeze({ cwd }); this.surface = new SessionSurfaceShape(events.keys()); this._events = events }
+  get id() { return this._id }
+  eventAt(seq) { return this._events.get(seq) ?? null }
+}
+class ReactLoopAgentBase { get id() { return this._id } }
+class ReactLoopAgentShape extends ReactLoopAgentBase {
+  constructor(id, session, modelSelection) { super(); this._id = id; this.session = session; this.modelSelection = modelSelection }
+}
+
+test('M2-INGEST-17 real class-instance ReactLoopAgent/Session and frozen host payload/messages extract unchanged and persist through the same SQLite actor; external class objects remain strict', async (t) => {
+  const env = await openEnv(t); const { journal, snap } = env
+  const sid = 'sess-reactloop-real-H'; const cwd = 'C:\\Work\\H Real Host\\Session\\'; const expected = 'c:/Work/H Real Host/Session'
+  const raw = '  Real host frozen payload objective: keep raw spaces, punctuation and punctuation? 继续写另一份新计划  '
+  const previousText = 'earlier user message from SessionShape.eventAt'
+  const priorEvent = new SessionEventShape({ type: 'user/message', data: new SessionEventDataShape({ content: Object.freeze([Object.freeze(new TextPartShape(previousText))]), source: Object.freeze({ kind: 'user' }), turn: 7 }) })
+  const session = new SessionShape({ id: 'session-instance-id', cwd, events: new Map([[7, priorEvent]]) })
+  const modelSelection = Object.freeze({ provider: 'fixture', model: 'fixture-model' })
+  const agent = new ReactLoopAgentShape(sid, session, modelSelection)
+  const assistantMessage = Object.freeze({ id: 'msg-host-0', role: 'assistant', content: Object.freeze([Object.freeze({ type: 'text', text: 'previous assistant output' })]) })
+  const userMessage = Object.freeze({ id: 'msg-host-1', role: 'user', source: Object.freeze({ kind: 'user' }), content: Object.freeze([Object.freeze({ type: 'text', text: raw })]) })
+  const messages = Object.freeze([assistantMessage, userMessage])
+  const payload = Object.freeze({ messages, turn: 12, step: 1, signal: new AbortController().signal, modelSelection, agent })
+  assert.deepEqual(Object.keys(payload), ['messages', 'turn', 'step', 'signal', 'modelSelection', 'agent'])
+  assert.equal(payload.agent.constructor.name, 'ReactLoopAgentShape'); assert.equal(payload.agent.session.constructor.name, 'SessionShape')
+  assert.notEqual(Object.getPrototypeOf(agent), Object.prototype); assert.notEqual(Object.getPrototypeOf(session), Object.prototype); assert.equal(agent.id, sid); assert.equal(session.id, 'session-instance-id')
+  const extracted = extractPreStepObservation(payload, {})
+  assert.equal(extracted.sessionId, sid); assert.equal(extracted.workspaceKey, expected); assert.equal(extracted.text, raw); assert.equal(extracted.turnKey, 'pre-step:12'); assert.equal(extracted.sourceLogSeq, 7); assert.deepEqual(extracted.sourcePointer, { surface: 'agent/pre-step', turn: 12, sessionEventSeq: 7 })
+  const hook = createContinuityObserveHook(journal)
+  const first = await hook(payload, { actor: env.actor, payload })
+  assert.equal(first.action, 'bind'); assert.equal(first.createdThread, true); assert.equal(first.idempotent, false); assert.match(first.threadId, /^th_ing_[a-f0-9]{28}$/)
+  assert.equal(first.ruleId, 'R10-BIND-EXPLICIT-THREAD-ID'); assert.equal(first.binding.threadId, first.threadId); assert.equal(first.binding.workspaceKey, expected)
+  assert.equal(first.event.kind, 'user_message'); assert.equal(first.event.source, 'user'); assert.equal(first.event.authority, 'user'); assert.equal(first.event.payload.text, raw); assert.equal(first.event.sourceLogSeq, 7)
+  assert.equal(first.revision.revisionNo, 1); assert.equal(first.revision.view.goal, raw)
+  const persisted = snap((s) => ({ view: s.ledger.getWorkView(first.threadId), events: s.ledger.listEvents(first.threadId), revisions: s.ledger.listRevisions(first.threadId), binding: s.ledger.getActiveBinding({ sessionId: sid, workspaceKey: expected }), decisions: s.ledger.listBindingDecisions({ sessionId: sid, workspaceKey: expected }) }))
+  assert.equal(persisted.view.workspace_key, expected); assert.equal(persisted.view.goal, raw); assert.equal(persisted.view.revision_no, 1)
+  assert.equal(persisted.events.length, 1); assert.equal(persisted.events[0].eventId, first.event.eventId); assert.equal(persisted.events[0].payload.text, raw); assert.equal(persisted.events[0].sourceLogSeq, 7)
+  assert.equal(persisted.revisions.length, 1); assert.equal(persisted.revisions[0].view.goal, raw); assert.equal(persisted.revisions[0].origin, 'user'); assert.equal(persisted.revisions[0].authority, 'user')
+  assert.equal(persisted.binding.threadId, first.threadId)
+  // observeUserTurn records the initial unbound new-task evaluation as well as the explicit bind of the new thread.
+  const bindDecisions = persisted.decisions.filter((d) => d.action === 'bind' && d.threadId === first.threadId)
+  assert.equal(bindDecisions.length, 1); assert.equal(bindDecisions[0].ruleId, 'R10-BIND-EXPLICIT-THREAD-ID'); assert.ok(persisted.decisions.some((d) => d.action === 'none' && d.ruleId === 'R10-NONE-USER-CONFLICT'))
+  const replay = await hook(payload, { actor: env.actor, payload })
+  assert.equal(replay.action, 'replay'); assert.equal(replay.idempotent, true); assert.equal(replay.threadId, first.threadId); assert.equal(replay.event.eventId, first.event.eventId)
+  assert.equal(snap((s) => s.ledger.listEvents(first.threadId)).length, 1); assert.equal(snap((s) => s.ledger.listRevisions(first.threadId)).length, 1)
+  // Class-instance message/text-part and ctx-only agent/session shapes stay in-memory objects, read directly (no JSON normalization).
+  class MessageShape { constructor(role, content, source) { this.id = 'class-msg-' + role; this.role = role; this.content = content; if (source) this.source = source } }
+  const nextRaw = '  next turn from a class-instance message and text part  '
+  const classBatch = Object.freeze({ messages: Object.freeze([new MessageShape('assistant', Object.freeze([Object.freeze(new TextPartShape('ignored'))])), new MessageShape('user', Object.freeze([Object.freeze(new TextPartShape(nextRaw))]), Object.freeze({ kind: 'user' }))]), turn: 13, agent })
+  const fromClassBatch = extractPreStepObservation(classBatch, {}); assert.equal(fromClassBatch.text, nextRaw); assert.equal(fromClassBatch.turnKey, 'pre-step:13'); assert.equal(fromClassBatch.sessionId, sid); assert.equal(fromClassBatch.workspaceKey, expected)
+  const ctxAgent = new ReactLoopAgentShape('sess-ctx-class', new SessionShape({ id: 'ctx-session-instance', cwd: 'D:\\Ctx\\Class Instance\\', events: new Map([[7, priorEvent]]) }), modelSelection)
+  const fromCtx = extractPreStepObservation(Object.freeze({}), Object.freeze({ agent: ctxAgent }))
+  assert.equal(fromCtx.sessionId, 'sess-ctx-class'); assert.equal(fromCtx.workspaceKey, 'd:/Ctx/Class Instance'); assert.equal(fromCtx.text, previousText); assert.equal(fromCtx.turnKey, 'session-user-event:7'); assert.equal(fromCtx.sourceLogSeq, 7); assert.equal(fromCtx.sourcePointer.turn, 7)
+  // Trusted host record-likeness must not make public writes or model proposals accept arbitrary class instances.
+  class ForeignTurnShape { constructor() { this.sessionId = 'sess-foreign-class'; this.workspaceKey = expected; this.text = 'foreign class turn must stay external'; this.turnId = 'foreign-class-turn' } }
+  await rejectsCode(journal.observeUserTurn(new ForeignTurnShape()), INGEST_CODES.BAD_REQUEST)
+  assert.equal(snap((s) => s.ledger.listBindings({ sessionId: 'sess-foreign-class' })).length, 0); assert.equal(snap((s) => s.ledger.listBindingDecisions({ sessionId: 'sess-foreign-class' })).length, 0)
+  class ForeignProposalShape { constructor() { this.constraints = ['class-instance proposal must be rejected'] } }
+  journal.setCandidateProvider(async () => new ForeignProposalShape())
+  const rejected = await journal.flush({ threadId: first.threadId, maxAttempts: 1 })
+  assert.equal(rejected.ok, false); assert.equal(rejected.committed.length, 0); assert.equal(rejected.results.length, 1); assert.equal(rejected.results[0].status, 'rejected'); assert.equal(rejected.results[0].error.code, INGEST_CODES.PROPOSAL_INVALID); assert.equal(rejected.results[0].candidateRejected, false)
+  assert.equal(snap((s) => s.ledger.listRevisions(first.threadId)).length, 1); assert.equal(snap((s) => s.ledger.getWorkView(first.threadId)).revision_no, 1); assert.equal(snap((s) => s.ledger.getWorkView(first.threadId)).goal, raw)
+})
+
 test('M2-INGEST-02 explicit openNewThread switches binding atomically; existing thread is preserved; replay has no side effect', async (t) => {
   const env = await openEnv(t); const { journal, snap } = env
   const one = await journal.observeUserTurn({ sessionId: SID, workspaceKey: WS, text: 'First objective', turnId: 'open-1' })

@@ -35,6 +35,8 @@ const TRUSTED_FACT_SOURCES = new Set(['tool','tool-result','adapter-verifier','v
 function error(code, message, details) { const e = new Error(message); e.name = 'ContinuityIngestError'; e.code = code; if (details !== undefined) e.details = details; return e }
 function sha(value) { return crypto.createHash('sha256').update(value).digest('hex') }
 function plain(v) { return v !== null && typeof v === 'object' && !Array.isArray(v) && (Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null) }
+/** Trusted host records (ReactLoopAgent/Session/message/event instances) are record-like, not plain objects. Only host observation extraction may use this permissive shape check; public inputs, facts and model proposals stay strict via plain(). */
+function recordLike(v) { return v !== null && typeof v === 'object' && !Array.isArray(v) }
 function nonempty(v, name) { if (typeof v !== 'string' || v.trim() === '') throw error(INGEST_CODES.BAD_REQUEST, name + ' must be a non-empty string'); return v.trim() }
 function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)) }
 function stable(v) { if (v === null || typeof v !== 'object') return JSON.stringify(v); if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']'; return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' }
@@ -97,12 +99,12 @@ export function resolveContinuityActor(handle) {
 function batchUserText(messages) {
   if (!Array.isArray(messages)) return ''
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const item = messages[index]; if (!plain(item) || item.role !== 'user') continue
-    const source = plain(item.source) ? item.source : {}; if (typeof source.kind === 'string' && source.kind !== '' && source.kind !== 'user') continue
+    const item = messages[index]; if (!recordLike(item) || item.role !== 'user') continue
+    const source = recordLike(item.source) ? item.source : {}; if (typeof source.kind === 'string' && source.kind !== '' && source.kind !== 'user') continue
     let text = ''
-    if (Array.isArray(item.content)) text = item.content.map((p) => typeof p === 'string' ? p : plain(p) && p.type === 'text' && typeof p.text === 'string' ? p.text : '').filter((p) => p !== '').join('\n')
+    if (Array.isArray(item.content)) text = item.content.map((p) => typeof p === 'string' ? p : recordLike(p) && p.type === 'text' && typeof p.text === 'string' ? p.text : '').filter((p) => p !== '').join('\n')
     else if (typeof item.content === 'string') text = item.content
-    else if (plain(item.message) && Array.isArray(item.message.content)) text = item.message.content.map((p) => plain(p) && p.type === 'text' && typeof p.text === 'string' ? p.text : '').filter((p) => p !== '').join('\n')
+    else if (recordLike(item.message) && Array.isArray(item.message.content)) text = item.message.content.map((p) => recordLike(p) && p.type === 'text' && typeof p.text === 'string' ? p.text : '').filter((p) => p !== '').join('\n')
     // Preserve the exact user characters (leading/trailing whitespace is source evidence, not decoration). Only an empty reminder ignores surrounding whitespace.
     if (text.trim() !== '') return text
   }
@@ -114,7 +116,7 @@ function lastUserEventSeq(session) {
   for (let i = nodes.length - 1; i >= Math.max(0, nodes.length - 400); i -= 1) {
     let ev = null; try { ev = session.eventAt(nodes[i]) } catch { ev = null }
     if (!ev || typeof ev !== 'object') continue
-    if (ev.type === 'user/message') { const data = plain(ev.data) ? ev.data : {}; const source = plain(data.source) ? data.source : {}; if (typeof source.kind === 'string' && source.kind !== '' && source.kind !== 'user') continue; return nodes[i] }
+    if (ev.type === 'user/message') { const data = recordLike(ev.data) ? ev.data : {}; const source = recordLike(data.source) ? data.source : {}; if (typeof source.kind === 'string' && source.kind !== '' && source.kind !== 'user') continue; return nodes[i] }
     if (ev.type === 'agent/inbox/spliced') return nodes[i]
   }
   return null
@@ -123,16 +125,16 @@ function lastUserEventSeq(session) {
 function rawWorkspaceCandidates(payload, ctx) {
   const out = []
   const push = (value) => { if (typeof value === 'string' && value.trim() !== '') out.push(value) }
-  const obj = (value) => plain(value) ? value : {}
-  const p = plain(payload) ? payload : {}
-  const c = plain(ctx) ? ctx : {}
+  const obj = (value) => recordLike(value) ? value : {}
+  const p = recordLike(payload) ? payload : {}
+  const c = recordLike(ctx) ? ctx : {}
   // Explicit M2 workspaceKey inputs are already semantic keys or raw paths; canonicalize, never hash.
   push(p.workspaceKey); push(p.workspace_key); push(c.workspaceKey); push(c.workspace_key)
   const collect = (root) => {
-    if (!plain(root)) return
-    const agent = plain(root.agent) ? root.agent : null
-    const agentSession = agent && plain(agent.session) ? agent.session : null
-    const payloadSession = plain(root.session) ? root.session : null
+    if (!recordLike(root)) return
+    const agent = recordLike(root.agent) ? root.agent : null
+    const agentSession = agent && recordLike(agent.session) ? agent.session : null
+    const payloadSession = recordLike(root.session) ? root.session : null
     const s = agentSession || payloadSession || {}
     push(s.cwd); push(obj(s.header).cwd); push(obj(s.meta).cwd); push(obj(s.config).cwd); push(obj(s.workspace).cwd); push(s.workspaceCwd)
     push(root.cwd); push(root.workspaceCwd); push(typeof root.workspace === 'string' ? root.workspace : obj(root.workspace).cwd); push(obj(root.header).cwd)
@@ -143,15 +145,15 @@ function rawWorkspaceCandidates(payload, ctx) {
   }
   collect(p)
   collect(c)
-  if (plain(ctx) && plain(ctx.payload)) collect(ctx.payload)
+  if (recordLike(ctx) && recordLike(ctx.payload)) collect(ctx.payload)
   return out
 }
 /** Pure extraction from a real agent/pre-step payload or a flat {sessionId,workspaceKey,text,...} observation. */
 export function extractPreStepObservation(payload = {}, context = {}) {
-  if (!plain(payload)) throw error(INGEST_CODES.BAD_REQUEST, 'pre-step payload must be a plain object')
-  const ctx = plain(context) ? context : {}
-  const agent = plain(payload.agent) ? payload.agent : plain(ctx.agent) ? ctx.agent : null
-  const session = (agent && plain(agent.session) ? agent.session : null) ?? (plain(payload.session) ? payload.session : null) ?? (plain(ctx.session) ? ctx.session : null)
+  if (!recordLike(payload)) throw error(INGEST_CODES.BAD_REQUEST, 'pre-step payload must be a record-like object')
+  const ctx = recordLike(context) ? context : {}
+  const agent = recordLike(payload.agent) ? payload.agent : recordLike(ctx.agent) ? ctx.agent : null
+  const session = (agent && recordLike(agent.session) ? agent.session : null) ?? (recordLike(payload.session) ? payload.session : null) ?? (recordLike(ctx.session) ? ctx.session : null)
   const sessionId = payload.sessionId ?? ctx.sessionId ?? (agent && typeof agent.id === 'string' ? agent.id : null) ?? (session && typeof session.id === 'string' ? session.id : null)
   if (typeof sessionId !== 'string' || sessionId.trim() === '') throw error(INGEST_CODES.BAD_REQUEST, 'pre-step payload has no agent.id/session.id')
   // M2 stores the semantic canonical workspace path (bind.normalizeWorkspaceKey), not the legacy passive ws_ hash.
