@@ -1,0 +1,941 @@
+{
+  "schema": "dsh-engram.m0.sqlite-probe.v1",
+  "tag": "dsh-bundled-node-v24.22.3",
+  "generatedAt": "2026-12-18T13:32:15.775Z",
+  "runtime": {
+    "executable": "C:\\Users\\yh\\AppData\\Local\\Programs\\DeepSeek Harness\\resources\\runtime\\primary-runtime\\dependencies\\node\\bin\\node.exe",
+    "nodeVersion": "v24.22.3",
+    "nodeVersions": {
+      "node": "24.22.3",
+      "acorn": "8.18.0",
+      "ada": "4.0.0",
+      "amaro": "1.1.11",
+      "ares": "1.34.9",
+      "brotli": "1.2.1",
+      "cldr": "48.0",
+      "icu": "78.3",
+      "llhttp": "9.4.4",
+      "merve": "1.2.2",
+      "modules": "137",
+      "napi": "10",
+      "nbytes": "0.1.4",
+      "ncrypto": "0.0.1",
+      "nghttp2": "1.70.0",
+      "nghttp3": "",
+      "ngtcp2": "",
+      "openssl": "3.5.9",
+      "simdjson": "4.6.11",
+      "simdutf": "6.4.0",
+      "sqlite": "3.54.1",
+      "tz": "2026e",
+      "undici": "7.30.2",
+      "unicode": "17.0",
+      "uv": "1.52.1",
+      "uvwasi": "0.0.23",
+      "v8": "13.6.233.17-node.63",
+      "zlib": "1.3.2.1-motley-285e94b",
+      "zstd": "1.5.7"
+    },
+    "platform": "win32",
+    "arch": "x64",
+    "osRelease": "10.0.26300",
+    "cpuCount": 12,
+    "cpuModel": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "totalMemoryMB": 16077
+  },
+  "isolation": {
+    "tempRootKind": "fs.mkdtemp(path.join(os.tmpdir(), \"dsh-engram-m0-storage-\"))",
+    "realStoreAccessed": false,
+    "cleanupByDefault": true
+  },
+  "checks": {
+    "core": {
+      "runtime": {
+        "node": "v24.22.3",
+        "sqlite": "3.54.1",
+        "v8": "13.6.233.17-node.63",
+        "modules": "137"
+      },
+      "databaseSync": {
+        "importWithoutFlag": true,
+        "locationSupported": true
+      },
+      "pragmas": {
+        "journalMode": "wal",
+        "busyTimeoutMs": 5000,
+        "synchronous": 1,
+        "foreignKeys": 1,
+        "pageSize": 4096,
+        "walAutoCheckpointDefault": 1000
+      },
+      "wal": {
+        "bytesAfterCommit": 16512,
+        "checkpointBeforeClose": {
+          "busy": 0,
+          "log": 0,
+          "checkpointed": 0
+        }
+      },
+      "compileOptions": {
+        "count": 51,
+        "fts5": true,
+        "selected": [
+          "DEFAULT_SYNCHRONOUS=2",
+          "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+          "DEFAULT_WAL_SYNCHRONOUS=2",
+          "ENABLE_DBSTAT_VTAB",
+          "ENABLE_FTS3",
+          "ENABLE_FTS3_PARENTHESIS",
+          "ENABLE_FTS5",
+          "ENABLE_MATH_FUNCTIONS",
+          "ENABLE_RTREE",
+          "ENABLE_SESSION",
+          "THREADSAFE=1"
+        ]
+      },
+      "transaction": {
+        "insideTx": [
+          {
+            "id": 1,
+            "value": "changed-in-tx"
+          },
+          {
+            "id": 2,
+            "value": "rolled-back"
+          }
+        ],
+        "afterRollback": [
+          {
+            "id": 1,
+            "value": "base"
+          }
+        ],
+        "constraintError": {
+          "name": "Error",
+          "message": "UNIQUE constraint failed: tx_items.id",
+          "code": "ERR_SQLITE_ERROR",
+          "errcode": 1555,
+          "errstr": "constraint failed"
+        },
+        "rolledBackTransactionAfterError": true,
+        "afterErrorRollback": 1
+      },
+      "reopen": {
+        "rows": [
+          {
+            "id": 1,
+            "value": "base"
+          },
+          {
+            "id": 3,
+            "value": "persisted"
+          }
+        ],
+        "integrityCheck": [
+          "ok"
+        ]
+      },
+      "fts5": {
+        "enabled": true,
+        "matchWalRows": 1,
+        "bm25FirstRowId": 1,
+        "bm25Rank": -1.1226499952853084,
+        "spacedChineseRows": 1,
+        "diacriticRows": 1,
+        "snippet": "...writer multiple readers with WAL mode and [checkpointing]",
+        "tokenizerProbe": {
+          "prose": "忆痕记忆自主迁移需要中文分词",
+          "query": "自主迁移",
+          "unicode61Matches": 0,
+          "trigramMatches": 1
+        }
+      }
+    },
+    "backupRestore": {
+      "sourceRows": 200,
+      "walBytesBeforeBackup": 37112,
+      "vacuumInto": {
+        "bytes": 28672,
+        "integrity": [
+          "ok"
+        ],
+        "rows": 200,
+        "journalMode": "delete",
+        "sample": {
+          "id": 200,
+          "tag": "even"
+        }
+      },
+      "backupApi": {
+        "copiedPages": 7,
+        "bytes": 28672,
+        "integrity": [
+          "ok"
+        ],
+        "rows": 200,
+        "sample": {
+          "id": 200,
+          "tag": "even"
+        }
+      },
+      "restoreFromVacuumSnapshot": {
+        "fileBytesAfterRestore": 28672,
+        "rows": 200,
+        "integrity": [
+          "ok"
+        ],
+        "journalMode": "delete",
+        "sumId": 20100
+      }
+    },
+    "crash": {
+      "child": {
+        "status": 1,
+        "signal": null,
+        "stdout": [
+          "COMMITTED 40",
+          "UNCOMMITTED_WRITTEN 25"
+        ],
+        "stderr": "",
+        "killedBySelf": true
+      },
+      "crashMode": "process.kill(self, SIGKILL) with open uncommitted transaction; no close, no rollback, no checkpoint (not a power-loss/fsync fault injection)",
+      "committedExpected": 40,
+      "uncommittedAttempted": 25,
+      "walBytesAfterCrash": 4152,
+      "walBytesAfterReopen": 4152,
+      "reopened": {
+        "integrityCheck": [
+          "ok"
+        ],
+        "quickCheck": [
+          "ok"
+        ],
+        "foreignKeyCheckRows": 0,
+        "rowsByKind": {
+          "committed": 40
+        },
+        "totalRows": 40,
+        "checkpointAfterRecovery": {
+          "busy": 0,
+          "log": 0,
+          "checkpointed": 0
+        }
+      }
+    },
+    "busyTimeout": {
+      "configuredBusyTimeoutMs": 250,
+      "blockedError": {
+        "name": "Error",
+        "message": "database is locked",
+        "code": "ERR_SQLITE_ERROR",
+        "errcode": 5,
+        "errstr": "database is locked"
+      },
+      "blockedElapsedMs": 367.1047,
+      "retryAfterRelease": {
+        "succeeded": true,
+        "rows": [
+          {
+            "id": 2,
+            "note": "b-after-release"
+          }
+        ]
+      }
+    },
+    "writeQueue": {
+      "enqueued": 8,
+      "pendingAfterBurst": 8,
+      "maxPending": 8,
+      "pendingAfterDrain": 0,
+      "startOrder": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "settled": [
+        {
+          "status": "fulfilled"
+        },
+        {
+          "status": "fulfilled"
+        },
+        {
+          "status": "fulfilled"
+        },
+        {
+          "status": "rejected",
+          "error": {
+            "name": "Error",
+            "message": "planned queue task failure",
+            "code": null,
+            "errcode": null,
+            "errstr": null
+          }
+        },
+        {
+          "status": "fulfilled"
+        },
+        {
+          "status": "fulfilled"
+        },
+        {
+          "status": "fulfilled"
+        },
+        {
+          "status": "fulfilled"
+        }
+      ],
+      "rows": [
+        {
+          "seq": 1,
+          "value": "value-1"
+        },
+        {
+          "seq": 2,
+          "value": "value-2"
+        },
+        {
+          "seq": 3,
+          "value": "value-3"
+        },
+        {
+          "seq": 5,
+          "value": "value-5"
+        },
+        {
+          "seq": 6,
+          "value": "value-6"
+        },
+        {
+          "seq": 7,
+          "value": "value-7"
+        },
+        {
+          "seq": 8,
+          "value": "value-8"
+        }
+      ],
+      "lateEnqueueError": {
+        "name": "WriteQueueClosedError",
+        "isClosedError": true,
+        "message": "write queue is closed"
+      },
+      "closingRejectedNewWork": true
+    },
+    "concurrentReaders": {
+      "readerThreads": 4,
+      "writerThreads": 1,
+      "transactions": 120,
+      "rowsPerTx": 8,
+      "finalCommits": 120,
+      "finalRows": 960,
+      "writerQueueMaxPending": 120,
+      "writerElapsedMs": 1052.9686,
+      "totalReads": 114180,
+      "aggregateCommitsObserved": {
+        "min": 0,
+        "max": 120,
+        "sawIntermediate": true
+      },
+      "walBytesAtEnd": 1054752,
+      "readers": [
+        {
+          "reads": 28824,
+          "errors": 0,
+          "mismatches": 0,
+          "busyErrors": 0,
+          "firstError": null,
+          "elapsedMs": 1050.03,
+          "commitsObserved": {
+            "min": 0,
+            "max": 120,
+            "distinct": 112
+          }
+        },
+        {
+          "reads": 27278,
+          "errors": 0,
+          "mismatches": 0,
+          "busyErrors": 0,
+          "firstError": null,
+          "elapsedMs": 1050,
+          "commitsObserved": {
+            "min": 0,
+            "max": 120,
+            "distinct": 112
+          }
+        },
+        {
+          "reads": 30135,
+          "errors": 0,
+          "mismatches": 0,
+          "busyErrors": 0,
+          "firstError": null,
+          "elapsedMs": 1049.61,
+          "commitsObserved": {
+            "min": 0,
+            "max": 120,
+            "distinct": 105
+          }
+        },
+        {
+          "reads": 27943,
+          "errors": 0,
+          "mismatches": 0,
+          "busyErrors": 0,
+          "firstError": null,
+          "elapsedMs": 1046.25,
+          "commitsObserved": {
+            "min": 0,
+            "max": 120,
+            "distinct": 102
+          }
+        }
+      ]
+    },
+    "benchmark": {
+      "config": {
+        "synthetic": true,
+        "baseUnit": {
+          "nodes": 1000,
+          "edges": 3000,
+          "source": "synthetic benchmark unit only; real 2026-12-18 GAM snapshot is 3,176 node records / 9,578 pointer records"
+        },
+        "scales": [
+          1,
+          10,
+          100
+        ],
+        "queryRounds": 30,
+        "writeRoundsPerKind": 20,
+        "seed": 2654435769,
+        "batchNodes": 2000,
+        "tokenizer": "unicode61 remove_diacritics 2",
+        "pragmas": {
+          "journal_mode": "WAL",
+          "synchronous": "NORMAL",
+          "busy_timeout": 5000,
+          "foreign_keys": "ON",
+          "wal_autocheckpoint_during_load": "default (1000)",
+          "wal_autocheckpoint_during_writes": 0
+        }
+      },
+      "results": [
+        {
+          "stageMs": {
+            "schema": 38.9511,
+            "bulkLoad": 172.8705,
+            "checkpointAndAnalyze": 36.8329,
+            "queries": 50.6968,
+            "writes": 51.0526,
+            "integrityAndCounts": 48.755,
+            "total": 399.1795
+          },
+          "scale": 1,
+          "input": {
+            "nodes": 1000,
+            "edges": 3000,
+            "synthetic": true
+          },
+          "bulkLoad": {
+            "ms": 172.8705,
+            "nodesPerSec": 5785,
+            "edgesPerSec": 17354,
+            "batchesApprox": 1
+          },
+          "afterLoad": {
+            "checkpoint": {
+              "busy": 0,
+              "log": 0,
+              "checkpointed": 0
+            },
+            "walBytesBeforeLoadCheckpoint": 1062992,
+            "ftsRows": 1000,
+            "pageSize": 4096,
+            "pageCount": 239,
+            "freelistCount": 0,
+            "filesBytes": {
+              "db": 978944,
+              "wal": 0,
+              "shm": 32768
+            },
+            "bytesPerNode": 978.94,
+            "bytesPerEdge": 326.31
+          },
+          "queryPlans": {
+            "node_point": [
+              "SEARCH gam_nodes USING INDEX sqlite_autoindex_gam_nodes_1 (node_id=?)"
+            ],
+            "edges_out": [
+              "SEARCH gam_edges USING INDEX idx_gam_edges_from_role (from_id=? AND role=?)"
+            ],
+            "pinned_recent": [
+              "SEARCH gam_nodes USING INDEX idx_gam_nodes_pinned_updated (pinned=?)"
+            ],
+            "fts_top10": [
+              "SCAN gam_nodes_fts VIRTUAL TABLE INDEX 0:M3",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          },
+          "queries": {
+            "node_point": {
+              "count": 30,
+              "minMs": 0.0238,
+              "p50Ms": 0.0261,
+              "p95Ms": 0.0308,
+              "p99Ms": 0.0369,
+              "maxMs": 0.039,
+              "meanMs": 0.0266,
+              "nonEmptyResponses": 30,
+              "rowsReturned": 30
+            },
+            "edges_out": {
+              "count": 30,
+              "minMs": 0.0171,
+              "p50Ms": 0.0249,
+              "p95Ms": 0.0504,
+              "p99Ms": 0.0704,
+              "maxMs": 0.0773,
+              "meanMs": 0.0286,
+              "nonEmptyResponses": 15,
+              "rowsReturned": 31
+            },
+            "pinned_recent": {
+              "count": 30,
+              "minMs": 0.045,
+              "p50Ms": 0.0832,
+              "p95Ms": 0.1503,
+              "p99Ms": 0.5582,
+              "maxMs": 0.7208,
+              "meanMs": 0.0998,
+              "nonEmptyResponses": 30,
+              "rowsReturned": 600
+            },
+            "fts_top10": {
+              "count": 30,
+              "minMs": 0.7505,
+              "p50Ms": 1.3392,
+              "p95Ms": 1.6629,
+              "p99Ms": 1.771,
+              "maxMs": 1.8105,
+              "meanMs": 1.3399,
+              "nonEmptyResponses": 30,
+              "rowsReturned": 300
+            }
+          },
+          "singleRowWrites": {
+            "config": "WAL + synchronous=NORMAL + wal_autocheckpoint=0; latency includes BEGIN IMMEDIATE + statement/FTS trigger + COMMIT; WAL delta from file size before/after commit",
+            "roundsPerKind": 20,
+            "byKind": {
+              "update_node_with_fts": {
+                "count": 20,
+                "minMs": 0.3109,
+                "p50Ms": 0.6926,
+                "p95Ms": 1.4214,
+                "p99Ms": 4.0831,
+                "maxMs": 4.7485,
+                "meanMs": 0.9354,
+                "totalMs": 18.709,
+                "walBytesDeltaSum": 869352,
+                "meanWalBytesPerWrite": 43467.6
+              },
+              "insert_node_with_fts": {
+                "count": 20,
+                "minMs": 0.2675,
+                "p50Ms": 0.5623,
+                "p95Ms": 1.4329,
+                "p99Ms": 1.4639,
+                "maxMs": 1.4716,
+                "meanMs": 0.6309,
+                "totalMs": 12.6171,
+                "walBytesDeltaSum": 795160,
+                "meanWalBytesPerWrite": 39758
+              },
+              "insert_edge": {
+                "count": 20,
+                "minMs": 0.1577,
+                "p50Ms": 0.2254,
+                "p95Ms": 0.4412,
+                "p99Ms": 0.502,
+                "maxMs": 0.5172,
+                "meanMs": 0.2837,
+                "totalMs": 5.6738,
+                "walBytesDeltaSum": 366680,
+                "meanWalBytesPerWrite": 18334
+              }
+            },
+            "totalWrites": 60,
+            "totalMs": 36.9999,
+            "totalWalBytesDelta": 2031192,
+            "walBytesBeforeCheckpoint": 2031192,
+            "ftsUpdatedMarkersMatched": 20,
+            "checkpointAfterWrites": {
+              "busy": 0,
+              "log": 0,
+              "checkpointed": 0
+            }
+          },
+          "final": {
+            "integrityCheckSkippedAtHundredX": false,
+            "filesBytes": {
+              "db": 995328,
+              "wal": 0,
+              "shm": 32768
+            },
+            "nodeRows": 1020,
+            "edgeRows": 3020,
+            "integrityCheck": [
+              "ok"
+            ],
+            "ftsRows": 1020
+          }
+        },
+        {
+          "stageMs": {
+            "schema": 48.7181,
+            "bulkLoad": 1695.785,
+            "checkpointAndAnalyze": 109.9813,
+            "queries": 191.4225,
+            "writes": 57.4317,
+            "integrityAndCounts": 464.8014,
+            "total": 2568.1728
+          },
+          "scale": 10,
+          "input": {
+            "nodes": 10000,
+            "edges": 30000,
+            "synthetic": true
+          },
+          "bulkLoad": {
+            "ms": 1695.785,
+            "nodesPerSec": 5897,
+            "edgesPerSec": 17691,
+            "batchesApprox": 5
+          },
+          "afterLoad": {
+            "checkpoint": {
+              "busy": 0,
+              "log": 0,
+              "checkpointed": 0
+            },
+            "walBytesBeforeLoadCheckpoint": 5842192,
+            "ftsRows": 10000,
+            "pageSize": 4096,
+            "pageCount": 2253,
+            "freelistCount": 0,
+            "filesBytes": {
+              "db": 9228288,
+              "wal": 0,
+              "shm": 32768
+            },
+            "bytesPerNode": 922.83,
+            "bytesPerEdge": 307.61
+          },
+          "queryPlans": {
+            "node_point": [
+              "SEARCH gam_nodes USING INDEX sqlite_autoindex_gam_nodes_1 (node_id=?)"
+            ],
+            "edges_out": [
+              "SEARCH gam_edges USING INDEX idx_gam_edges_from_role (from_id=? AND role=?)"
+            ],
+            "pinned_recent": [
+              "SEARCH gam_nodes USING INDEX idx_gam_nodes_pinned_updated (pinned=?)"
+            ],
+            "fts_top10": [
+              "SCAN gam_nodes_fts VIRTUAL TABLE INDEX 0:M3",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          },
+          "queries": {
+            "node_point": {
+              "count": 30,
+              "minMs": 0.0221,
+              "p50Ms": 0.0511,
+              "p95Ms": 0.089,
+              "p99Ms": 0.1184,
+              "maxMs": 0.1285,
+              "meanMs": 0.0553,
+              "nonEmptyResponses": 30,
+              "rowsReturned": 30
+            },
+            "edges_out": {
+              "count": 30,
+              "minMs": 0.0149,
+              "p50Ms": 0.0471,
+              "p95Ms": 0.0939,
+              "p99Ms": 0.1036,
+              "maxMs": 0.1051,
+              "meanMs": 0.0528,
+              "nonEmptyResponses": 22,
+              "rowsReturned": 39
+            },
+            "pinned_recent": {
+              "count": 30,
+              "minMs": 0.0477,
+              "p50Ms": 0.0577,
+              "p95Ms": 0.0833,
+              "p99Ms": 0.447,
+              "maxMs": 0.5952,
+              "meanMs": 0.0816,
+              "nonEmptyResponses": 30,
+              "rowsReturned": 600
+            },
+            "fts_top10": {
+              "count": 30,
+              "minMs": 4.0334,
+              "p50Ms": 5.2493,
+              "p95Ms": 7.5938,
+              "p99Ms": 7.8052,
+              "maxMs": 7.8613,
+              "meanMs": 5.5569,
+              "nonEmptyResponses": 30,
+              "rowsReturned": 300
+            }
+          },
+          "singleRowWrites": {
+            "config": "WAL + synchronous=NORMAL + wal_autocheckpoint=0; latency includes BEGIN IMMEDIATE + statement/FTS trigger + COMMIT; WAL delta from file size before/after commit",
+            "roundsPerKind": 20,
+            "byKind": {
+              "update_node_with_fts": {
+                "count": 20,
+                "minMs": 0.3628,
+                "p50Ms": 0.7393,
+                "p95Ms": 2.0831,
+                "p99Ms": 5.2273,
+                "maxMs": 6.0133,
+                "meanMs": 1.0162,
+                "totalMs": 20.3237,
+                "walBytesDeltaSum": 856992,
+                "meanWalBytesPerWrite": 42849.6
+              },
+              "insert_node_with_fts": {
+                "count": 20,
+                "minMs": 0.3333,
+                "p50Ms": 0.5625,
+                "p95Ms": 1.0512,
+                "p99Ms": 1.076,
+                "maxMs": 1.0822,
+                "meanMs": 0.6458,
+                "totalMs": 12.9164,
+                "walBytesDeltaSum": 811640,
+                "meanWalBytesPerWrite": 40582
+              },
+              "insert_edge": {
+                "count": 20,
+                "minMs": 0.1751,
+                "p50Ms": 0.4069,
+                "p95Ms": 0.6713,
+                "p99Ms": 0.9398,
+                "maxMs": 1.0069,
+                "meanMs": 0.4296,
+                "totalMs": 8.5911,
+                "walBytesDeltaSum": 395520,
+                "meanWalBytesPerWrite": 19776
+              }
+            },
+            "totalWrites": 60,
+            "totalMs": 41.8312,
+            "totalWalBytesDelta": 2064152,
+            "walBytesBeforeCheckpoint": 2064152,
+            "ftsUpdatedMarkersMatched": 20,
+            "checkpointAfterWrites": {
+              "busy": 0,
+              "log": 0,
+              "checkpointed": 0
+            }
+          },
+          "final": {
+            "integrityCheckSkippedAtHundredX": false,
+            "filesBytes": {
+              "db": 9244672,
+              "wal": 0,
+              "shm": 32768
+            },
+            "nodeRows": 10020,
+            "edgeRows": 30020,
+            "integrityCheck": [
+              "ok"
+            ],
+            "ftsRows": 10020
+          }
+        },
+        {
+          "stageMs": {
+            "schema": 39.8218,
+            "bulkLoad": 44213.0506,
+            "checkpointAndAnalyze": 309.6633,
+            "queries": 1890.0185,
+            "writes": 80.0115,
+            "integrityAndCounts": 46.9077,
+            "total": 46579.4799
+          },
+          "scale": 100,
+          "input": {
+            "nodes": 100000,
+            "edges": 300000,
+            "synthetic": true
+          },
+          "bulkLoad": {
+            "ms": 44213.0506,
+            "nodesPerSec": 2262,
+            "edgesPerSec": 6785,
+            "batchesApprox": 50
+          },
+          "afterLoad": {
+            "checkpoint": {
+              "busy": 0,
+              "log": 0,
+              "checkpointed": 0
+            },
+            "walBytesBeforeLoadCheckpoint": 20435232,
+            "ftsRows": 100000,
+            "pageSize": 4096,
+            "pageCount": 22892,
+            "freelistCount": 31,
+            "filesBytes": {
+              "db": 93765632,
+              "wal": 0,
+              "shm": 65536
+            },
+            "bytesPerNode": 937.66,
+            "bytesPerEdge": 312.55
+          },
+          "queryPlans": {
+            "node_point": [
+              "SEARCH gam_nodes USING INDEX sqlite_autoindex_gam_nodes_1 (node_id=?)"
+            ],
+            "edges_out": [
+              "SEARCH gam_edges USING INDEX idx_gam_edges_from_role (from_id=? AND role=?)"
+            ],
+            "pinned_recent": [
+              "SEARCH gam_nodes USING INDEX idx_gam_nodes_pinned_updated (pinned=?)"
+            ],
+            "fts_top10": [
+              "SCAN gam_nodes_fts VIRTUAL TABLE INDEX 0:M3",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          },
+          "queries": {
+            "node_point": {
+              "count": 30,
+              "minMs": 0.0114,
+              "p50Ms": 0.0271,
+              "p95Ms": 0.051,
+              "p99Ms": 0.0584,
+              "maxMs": 0.0612,
+              "meanMs": 0.0314,
+              "nonEmptyResponses": 30,
+              "rowsReturned": 30
+            },
+            "edges_out": {
+              "count": 30,
+              "minMs": 0.0072,
+              "p50Ms": 0.0401,
+              "p95Ms": 0.1024,
+              "p99Ms": 0.123,
+              "maxMs": 0.1234,
+              "meanMs": 0.0432,
+              "nonEmptyResponses": 19,
+              "rowsReturned": 33
+            },
+            "pinned_recent": {
+              "count": 30,
+              "minMs": 0.0349,
+              "p50Ms": 0.036,
+              "p95Ms": 0.0562,
+              "p99Ms": 0.0592,
+              "maxMs": 0.0593,
+              "meanMs": 0.0384,
+              "nonEmptyResponses": 30,
+              "rowsReturned": 600
+            },
+            "fts_top10": {
+              "count": 30,
+              "minMs": 43.0971,
+              "p50Ms": 54.2198,
+              "p95Ms": 75.6638,
+              "p99Ms": 78.3577,
+              "maxMs": 79.4439,
+              "meanMs": 57.7145,
+              "nonEmptyResponses": 30,
+              "rowsReturned": 300
+            }
+          },
+          "singleRowWrites": {
+            "config": "WAL + synchronous=NORMAL + wal_autocheckpoint=0; latency includes BEGIN IMMEDIATE + statement/FTS trigger + COMMIT; WAL delta from file size before/after commit",
+            "roundsPerKind": 20,
+            "byKind": {
+              "update_node_with_fts": {
+                "count": 20,
+                "minMs": 0.2846,
+                "p50Ms": 0.4723,
+                "p95Ms": 1.246,
+                "p99Ms": 2.5188,
+                "maxMs": 2.837,
+                "meanMs": 0.6621,
+                "totalMs": 13.2414,
+                "walBytesDeltaSum": 898192,
+                "meanWalBytesPerWrite": 44909.6
+              },
+              "insert_node_with_fts": {
+                "count": 20,
+                "minMs": 0.244,
+                "p50Ms": 0.4417,
+                "p95Ms": 1.1906,
+                "p99Ms": 2.2005,
+                "maxMs": 2.453,
+                "meanMs": 0.583,
+                "totalMs": 11.6604,
+                "walBytesDeltaSum": 894040,
+                "meanWalBytesPerWrite": 44702
+              },
+              "insert_edge": {
+                "count": 20,
+                "minMs": 0.1744,
+                "p50Ms": 0.2166,
+                "p95Ms": 0.4186,
+                "p99Ms": 0.4481,
+                "maxMs": 0.4555,
+                "meanMs": 0.2573,
+                "totalMs": 5.146,
+                "walBytesDeltaSum": 354320,
+                "meanWalBytesPerWrite": 17716
+              }
+            },
+            "totalWrites": 60,
+            "totalMs": 30.0478,
+            "totalWalBytesDelta": 2146552,
+            "walBytesBeforeCheckpoint": 2146552,
+            "ftsUpdatedMarkersMatched": 20,
+            "checkpointAfterWrites": {
+              "busy": 0,
+              "log": 0,
+              "checkpointed": 0
+            }
+          },
+          "final": {
+            "integrityCheckSkippedAtHundredX": true,
+            "filesBytes": {
+              "db": 93765632,
+              "wal": 0,
+              "shm": 65536
+            },
+            "nodeRows": 100020,
+            "edgeRows": 300020,
+            "integrityCheck": [
+              "skipped at 100x in this draft; integrity is checked at 1x/10x and by the dedicated core/backup/crash probes"
+            ],
+            "ftsRows": 100020
+          }
+        }
+      ]
+    }
+  },
+  "failedChecks": []
+}
