@@ -4,8 +4,10 @@
  * frozen here. M2/M3/M4 ledgers/delivery/rules/deliverables are deliberately
  * absent and must arrive through reviewed migrations. Checksums are enforced.
  */
-import { sha256Hex } from '../event/event-log.js'
+import crypto from 'node:crypto'
+import { sha256Hex, canonicalJson } from '../event/event-log.js'
 import { withImmediateTransaction } from './driver.js'
+import { M2_MIGRATION } from './m2-schema.js'
 import { persistenceError, ERROR_CODES } from './errors.js'
 
 export const SCHEMA_V1_SQL = `CREATE TABLE schema_migrations (
@@ -373,6 +375,9 @@ END;`
 export const MIGRATIONS = Object.freeze([
   Object.freeze({ version: 1, name: 'm1-core', sql: SCHEMA_V1_SQL, checksum: sha256Hex(SCHEMA_V1_SQL) }),
 ])
+// All schemas this program can read. MIGRATIONS stays the M1-only default set:
+// existing callers keep applying exactly v1 unless they explicitly target v2.
+export const KNOWN_MIGRATIONS = Object.freeze([...MIGRATIONS, M2_MIGRATION])
 
 function isoNow(now) {
   const value = typeof now === 'function' ? now() : now === undefined ? Date.now() : now
@@ -394,9 +399,10 @@ function readApplied(db) {
   }))
 }
 
-function validateApplied(rows, { allowNewer = false, allowIncomplete = false } = {}) {
-  const byVersion = new Map(MIGRATIONS.map((m) => [m.version, m]))
-  const maxSupported = MIGRATIONS[MIGRATIONS.length - 1].version
+function validateApplied(rows, { allowNewer = false, allowIncomplete = false, requiredVersion = 1, strictKnown = false } = {}) {
+  const knownByVersion = new Map(KNOWN_MIGRATIONS.map((m) => [m.version, m]))
+  const m1Max = MIGRATIONS[MIGRATIONS.length - 1].version
+  const maxKnown = KNOWN_MIGRATIONS[KNOWN_MIGRATIONS.length - 1].version
   let expectedVersion = 1
   for (const row of rows) {
     if (!Number.isInteger(row.version) || row.version < 1) {
@@ -405,24 +411,43 @@ function validateApplied(rows, { allowNewer = false, allowIncomplete = false } =
     if (row.version !== expectedVersion) {
       throw persistenceError(ERROR_CODES.SCHEMA_CORRUPT, 'schema_migrations is not a contiguous prefix: expected ' + expectedVersion + ' got ' + row.version, { details: { expectedVersion, actual: row.version } })
     }
-    const known = byVersion.get(row.version)
+    // An M1-only reader does not understand M2 tables. Even a correctly
+    // checksummed v2 row is "too new" unless the explicit M2 path asks for
+    // strict validation of all known migrations.
+    if (!strictKnown && row.version > m1Max) {
+      if (!allowNewer) {
+        throw persistenceError(ERROR_CODES.SCHEMA_TOO_NEW, 'database schema version ' + row.version + ' is not a known compatible migration (expected ' + m1Max + ')', { details: { databaseVersion: row.version, supportedVersion: m1Max } })
+      }
+      expectedVersion += 1
+      continue
+    }
+    const known = knownByVersion.get(row.version)
     if (known) {
-      if (row.name !== known.name || row.checksum !== known.checksum) {
-        throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'schema migration ' + row.version + ' does not match this program (name/checksum mismatch)', { details: { version: row.version, expectedName: known.name, actualName: row.name, expectedChecksum: known.checksum, actualChecksum: row.checksum } })
+      const matches = row.name === known.name && row.checksum === known.checksum
+      if (!matches) {
+        // An M1-only reader keeps treating a would-be v2 row as a newer schema
+        // unless the explicit M2 path (strictKnown) validates its exact checksum.
+        if (row.version > m1Max && !strictKnown) {
+          if (!allowNewer) {
+            throw persistenceError(ERROR_CODES.SCHEMA_TOO_NEW, 'database schema version ' + row.version + ' is not a known compatible migration (expected ' + m1Max + ')', { details: { databaseVersion: row.version, supportedVersion: m1Max } })
+          }
+        } else {
+          throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'schema migration ' + row.version + ' does not match this program (name/checksum mismatch)', { details: { version: row.version, expectedName: known.name, actualName: row.name, expectedChecksum: known.checksum, actualChecksum: row.checksum } })
+        }
       }
     } else if (!allowNewer) {
-      throw persistenceError(ERROR_CODES.SCHEMA_TOO_NEW, 'database schema version ' + row.version + ' is newer than supported version ' + maxSupported, { details: { databaseVersion: row.version, supportedVersion: maxSupported } })
+      throw persistenceError(ERROR_CODES.SCHEMA_TOO_NEW, 'database schema version ' + row.version + ' is newer than supported version ' + maxKnown, { details: { databaseVersion: row.version, supportedVersion: maxKnown } })
     }
     expectedVersion += 1
   }
   const maxApplied = rows.length ? rows[rows.length - 1].version : 0
-  if (!allowNewer && !allowIncomplete && maxApplied < maxSupported) {
-    throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'database schema is not fully migrated: database=' + maxApplied + ' expected=' + maxSupported, { details: { databaseVersion: maxApplied, supportedVersion: maxSupported } })
+  if (!allowNewer && !allowIncomplete && maxApplied < requiredVersion) {
+    throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'database schema is not fully migrated: database=' + maxApplied + ' expected=' + requiredVersion, { details: { databaseVersion: maxApplied, supportedVersion: requiredVersion } })
   }
-  return { maxApplied, maxSupported }
+  return { maxApplied, maxSupported: maxKnown }
 }
 
-export function assertDatabaseSchema(db, { allowNewer = false } = {}) {
+export function assertDatabaseSchema(db, { allowNewer = false, strictKnown = false, requiredVersion = 1 } = {}) {
   let rows
   try { rows = readApplied(db) } catch (error) {
     // Native sqlite errors are not TypeErrors (ERR_SQLITE_ERROR, errcode 11/26);
@@ -433,46 +458,67 @@ export function assertDatabaseSchema(db, { allowNewer = false } = {}) {
     throw error
   }
   if (rows.length === 0) {
-    throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'database has no applied schema migrations', { details: { databaseVersion: 0, supportedVersion: MIGRATIONS[MIGRATIONS.length - 1].version } })
+    throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'database has no applied schema migrations', { details: { databaseVersion: 0, supportedVersion: requiredVersion } })
   }
-  return validateApplied(rows, { allowNewer })
+  return validateApplied(rows, { allowNewer, strictKnown, requiredVersion })
 }
 
 export function schemaSummary(db) {
   const applied = readApplied(db)
-  const latestVersion = MIGRATIONS[MIGRATIONS.length - 1].version
   let schemaVersion = 0
   if (applied.length) schemaVersion = Number(applied[applied.length - 1].version)
+  // For a v1-only store this remains 1 (M1 callers unchanged); after the
+  // explicit v2 migration it is 2 so marker/database checks line up.
+  const latestVersion = Math.max(MIGRATIONS[MIGRATIONS.length - 1].version, schemaVersion)
   return { schemaVersion, latestVersion, applied }
 }
 
 /**
  * Apply pending migrations in order, each in its own BEGIN IMMEDIATE transaction.
- * Existing names/checksums are verified; too-new schemas are never touched.
+ * targetVersion defaults to 1 so existing M1 callers never silently install M2.
+ * The explicit M2 caller passes targetVersion: 2 and an audit descriptor; the
+ * final migration row and its audit_log row are inserted in the same transaction.
  */
-export function migrateDatabase(db, { appliedBy = 'migration-runner', now } = {}) {
+export function migrateDatabase(db, { appliedBy = 'migration-runner', now, targetVersion = 1, audit = null } = {}) {
   if (!db || typeof db.exec !== 'function') throw persistenceError(ERROR_CODES.BAD_REQUEST, 'database connection required')
   if (db.isTransaction) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'migrateDatabase must not be called inside an open transaction')
+  if (!Number.isInteger(targetVersion) || targetVersion < 1 || targetVersion > KNOWN_MIGRATIONS.length) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'unsupported targetVersion: ' + String(targetVersion))
+  if (audit !== null && (typeof audit !== 'object' || Array.isArray(audit) || !Number.isInteger(audit.version))) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'migration audit descriptor requires an integer version')
   let rows = readApplied(db)
-  validateApplied(rows, { allowNewer: false, allowIncomplete: true })
+  validateApplied(rows, { allowIncomplete: true, strictKnown: targetVersion > 1 })
   let appliedCount = 0
-  for (const migration of MIGRATIONS) {
+  for (const migration of KNOWN_MIGRATIONS.slice(0, targetVersion)) {
     if (rows.some((row) => row.version === migration.version)) continue
     const by = appliedBy === 'migration-runner' ? 'migration-runner:' + migration.version : String(appliedBy)
     const appliedAt = isoNow(now)
     withImmediateTransaction(db, (tx) => {
       // Another writer could have migrated while this connection waited for the lock.
-      const current = tableExists(tx, 'schema_migrations') ? tx.prepare('SELECT checksum FROM schema_migrations WHERE version=?').get(migration.version) : null
+      const current = tableExists(tx, 'schema_migrations') ? tx.prepare('SELECT name, checksum FROM schema_migrations WHERE version=?').get(migration.version) : null
       if (current) {
-        if (current.checksum !== migration.checksum) throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'schema migration ' + migration.version + ' checksum mismatch')
+        if (current.name !== migration.name || current.checksum !== migration.checksum) throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'schema migration ' + migration.version + ' checksum mismatch')
         return
       }
+      const previousMax = tableExists(tx, 'schema_migrations') ? Number((tx.prepare('SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations').get() || {}).v || 0) : 0
+      if (previousMax !== migration.version - 1) throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'migration ' + migration.version + ' requires schema version ' + (migration.version - 1))
       tx.exec(migration.sql)
       tx.prepare('INSERT INTO schema_migrations(version, name, checksum, applied_at, applied_by) VALUES (?, ?, ?, ?, ?)').run(migration.version, migration.name, migration.checksum, appliedAt, by)
+      if (audit && audit.version === migration.version) {
+        const actorKind = audit.actorKind == null ? 'migration' : String(audit.actorKind)
+        if (!actorKind) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'migration audit actorKind must be non-empty')
+        const txId = audit.txId == null ? 'tx_m2mig_' + crypto.randomUUID() : String(audit.txId)
+        const detail = { migration: migration.name, version: migration.version, checksum: migration.checksum, fromVersion: previousMax, toVersion: migration.version, ...(audit.detail && typeof audit.detail === 'object' && !Array.isArray(audit.detail) ? audit.detail : {}) }
+        tx.prepare('INSERT INTO audit_log(id, ts, change_seq, actor_kind, actor_id, action, target_kind, target_id, reason, request_id, tx_id, before_hash, after_hash, detail_json) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)').run(
+          audit.id == null ? 'aud_' + crypto.randomUUID() : String(audit.id), appliedAt, actorKind, audit.actorId == null ? (audit.actor == null ? by : String(audit.actor)) : String(audit.actorId),
+          audit.action == null ? 'm' + migration.version + '.migrate' : String(audit.action), 'store', 'engram', audit.reason == null ? null : String(audit.reason), audit.requestId == null ? null : String(audit.requestId), txId, migration.checksum, canonicalJson(detail))
+      }
       appliedCount += 1
     })
     rows = readApplied(db)
   }
-  assertDatabaseSchema(db)
-  return { migrated: appliedCount, schemaVersion: rows.length ? rows[rows.length - 1].version : 0 }
+  assertDatabaseSchema(db, { strictKnown: targetVersion > 1, requiredVersion: targetVersion })
+  const migratedSchemaVersion = rows.length ? rows[rows.length - 1].version : 0
+  // Keep the legacy M1 return shape byte-for-byte for existing callers. The
+  // explicit multi-version migration path alone exposes progress metadata.
+  if (targetVersion > 1 || audit !== null) return { migrated: appliedCount, schemaVersion: migratedSchemaVersion, targetVersion, alreadyAtTarget: appliedCount === 0 }
+  return { migrated: appliedCount, schemaVersion: migratedSchemaVersion }
 }

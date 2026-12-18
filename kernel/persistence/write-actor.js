@@ -67,7 +67,7 @@ export async function openWriteActor(options = {}) {
   const lockToken = crypto.randomUUID()
   const lockPath = path.join(dataDir, '.locks', 'engram.sqlite3.writer.lock')
   const worker = new Worker(new URL('./actor-worker.js', import.meta.url), {
-    workerData: { dshEngramWriter: true, dataDir, actor, actorId, queueLimit, maintenanceLimit, lockWaitMs, allowTestHooks, lockToken, autoCheckpoint: { enabled: autoCheckpointEnabled, bytes: autoCheckpointBytes, frames: autoCheckpointFrames } },
+    workerData: { dshEngramWriter: true, dataDir, actor, actorId, queueLimit, maintenanceLimit, lockWaitMs, allowTestHooks, lockToken, m2: options.m2 === true, autoCheckpoint: { enabled: autoCheckpointEnabled, bytes: autoCheckpointBytes, frames: autoCheckpointFrames } },
   })
 
   let ready = false

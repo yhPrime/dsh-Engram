@@ -42,6 +42,7 @@
     "kernel/migrate/*.js",
     "kernel/persistence/*.js",
     "kernel/persistence/ops/*.js",
+    "kernel/continuity/*.js",
     "kernel/LICENSE",
     "kernel/THIRD-PARTY-NOTICES.md",
     "client.js",

@@ -51,6 +51,12 @@ function fallbackPassiveMode(value) {
   return mode === 'on' || mode === 'off' || mode === 'shadow' ? mode : 'shadow'
 }
 
+/** M2 连续装配是显式启用；未知值按 off，启用后即使初始化失败也不悄悄回退旧被动链路。 */
+function normalizeContinuityMode(value) {
+  if (value === true) return 'on'
+  return String(value === undefined || value === null ? '' : value).trim().toLowerCase() === 'on' ? 'on' : 'off'
+}
+
 /**
  * 配置视图：设置页保存的值 > 插件行配置 > 内核缺省值，每次读取都取最新值。
  * 0.24.1 起缺省值也参与——否则 `autoRecord` 这类「没存过就该关」的开关在插件行没写时会退化成
@@ -148,10 +154,38 @@ export async function apply(ctx, rawConfig = {}) {
     })
     : { disabled: true, register: () => null }
   audit(config, `apply: passive recall mode ${passiveMode}${passiveModule === null ? ' (module unavailable)' : ''}`)
+  const continuityMode = normalizeContinuityMode(config.continuityAssembly)
+  let continuityRuntime = null
+  let continuityModule = null
+  if (continuityMode === 'on') {
+    continuityModule = await optionalModule('./continuity/plugin-runtime.js', config, 'continuity assembly')
+    if (continuityModule && typeof continuityModule.createContinuityPluginRuntime === 'function') {
+      let isAgentLoopRequest
+      try {
+        const hostLlm = await import('@deepseek-ai/dsh-llm')
+        if (hostLlm && typeof hostLlm.isAgentLoopRequest === 'function') isAgentLoopRequest = hostLlm.isAgentLoopRequest
+        else audit(config, 'continuity: host isAgentLoopRequest unavailable; adopted evidence remains fail-closed')
+      } catch (error) {
+        audit(config, `continuity: host isAgentLoopRequest unavailable (${error && error.message ? error.message : String(error)}); adopted evidence remains fail-closed`)
+      }
+      try {
+        continuityRuntime = await continuityModule.createContinuityPluginRuntime({
+          dataDir: resolveEngramDataDir(config),
+          ctx,
+          audit: (line) => audit(config, line),
+          ...(isAgentLoopRequest ? { isAgentLoopRequest } : {}),
+        })
+      } catch (error) {
+        audit(config, `continuity: init failed closed: ${error && error.message ? error.message : String(error)}`)
+      }
+    }
+    if (continuityRuntime === null) continuityRuntime = Object.freeze({ enabled: false, initError: { code: 'CONTINUITY_INIT_ERROR', message: 'module or runtime unavailable' }, register: () => () => {}, close: async () => {}, whenIdle: async () => {} })
+    audit(config, `apply: continuity assembly ${continuityRuntime.enabled ? `enabled (semantic=${continuityRuntime.semanticProviderAvailable ? 'on' : 'unavailable'})` : `failed closed (${continuityRuntime.initError && continuityRuntime.initError.code})`}; legacy passive not registered`)
+  }
   // 0.52 B-17 ①②：启动自检只记账、不阻断。三处版本不一致时明确告警（升级半装/手改最常见）。
   const versions = versionReport()
   const bootMs = Date.now() - startedAt
-  noteBoot({ tools: tools.map((tool) => tool.name), toolCount: tools.length, passiveMode, ms: bootMs })
+  noteBoot({ tools: tools.map((tool) => tool.name), toolCount: tools.length, passiveMode: continuityMode === 'on' ? 'off' : passiveMode, ms: bootMs })
   audit(config, `apply: version ${versions.running} running / ${versions.installed} installed / ${versions.host === '' ? 'no host dep' : versions.host} · tools=${tools.length} · boot=${bootMs}ms`)
   if (versions.consistent !== true) {
     audit(config, `apply: version mismatch running=${versions.running} installed=${versions.installed} host=${versions.host} (升级可能没生效，重启前先核对已装副本)`)
@@ -217,16 +251,24 @@ export async function apply(ctx, rawConfig = {}) {
       }
       const offCatalog = catalogHook.register(target)
       if (typeof offCatalog === 'function') offs.push(offCatalog)
-      const offPassive = passiveHook.register(target)
-      if (typeof offPassive === 'function') offs.push(offPassive)
+      if (continuityMode === 'on') {
+        const offContinuity = continuityRuntime && typeof continuityRuntime.register === 'function' ? continuityRuntime.register(target) : null
+        if (typeof offContinuity === 'function') offs.push(offContinuity)
+      } else {
+        const offPassive = passiveHook.register(target)
+        if (typeof offPassive === 'function') offs.push(offPassive)
+      }
       if (gamPipeline !== null && gamPipeline.disabled !== true) {
         offs.push(target.on('agent/turn-stopping', (payload) => gamPipeline.onTurnStopping(payload)))
       }
-      return () => {
+      return async () => {
         for (const off of offs) {
           if (typeof off === 'function') off()
         }
         if (gamPipeline !== null && gamPipeline.disabled !== true) gamPipeline.close()
+        if (continuityMode === 'on' && continuityRuntime && typeof continuityRuntime.close === 'function') {
+          try { await continuityRuntime.close() } catch { /* 卸载清理失败不影响宿主；无成功证据不冒充已投递 */ }
+        }
       }
     }
     // 事件注册归插件上下文所有：卸载/禁用时一起摘掉，不留悬挂监听。
@@ -250,7 +292,7 @@ export async function apply(ctx, rawConfig = {}) {
         // 被动召回 on 时注入会额外占预算：提示段压到 200，避免一段经验提醒把固定开销翻倍。
         // 计划书 §5.4 原意是「本轮有注入才压」，但系统提示段渲染早于 pre-step 注入判定，
         // 这里按开关档位恒压；shadow/off 维持原 360。
-        budget: passiveMode === 'on' ? 200 : undefined,
+        budget: (passiveMode === 'on' || continuityMode === 'on') ? 200 : undefined,
       }),
     })
     audit(config, 'apply: prompt section registered')

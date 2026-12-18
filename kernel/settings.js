@@ -157,6 +157,10 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 0.50.0 B-01：默认由 shadow 改 on——出厂就生效，否则用户永远看不到经验被用上。
   // 想只看判据不注入的，显式存 shadow（设置页或插件行），readEngineConfig 会尊重已存值。
   passiveRecall: 'on',
+  // M2 连续装配（计划书 v1.3）：'on' 用 SQLite 工作账本 + 续接卡作为唯一 pre-step 注入者；
+  // 'off' 保留旧 passiveRecall。M2 尚未出门前默认关闭，只在隔离验证与显式配置中启用。
+  // 'on' 不自动迁移旧文本库：必须先经受检 M1/M2 迁移，失败时明确关闭连续装配且不回退。
+  continuityAssembly: 'off',
   passiveRecallMaxItems: 2,
   passiveRecallMaxChars: 600,
   passiveRecallMinScore: 0.2,

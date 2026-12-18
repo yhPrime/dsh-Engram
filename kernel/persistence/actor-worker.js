@@ -234,8 +234,22 @@ async function runWorker() {
     // path is opened or created before recovery and this gate pass.
     assertSqliteWriteBackend(dataDir)
     db = openWriterConnection(dbPath)
-    migrateDatabase(db, { appliedBy: actorId == null ? String(actor) : String(actorId) })
-    extensionOps = await loadExtensionOps(db, { actor: String(actor), actorId, dataDir })
+    const appliedBy = actorId == null ? String(actor) : String(actorId)
+    if (workerData.m2 === true) {
+      // Explicit opt-in only: installs version 2 (+ its audit row) atomically.
+      const { migrateM2Database } = await import('./m2-migrations.js')
+      const { M2_PERSISTENCE_OPS } = await import('./m2-ops.js')
+      migrateM2Database(db, { appliedBy, actor: String(actor), actorId, reason: 'm2-runtime-open' })
+      extensionOps = await loadExtensionOps(db, { actor: String(actor), actorId, dataDir })
+      for (const [name, entry] of Object.entries(M2_PERSISTENCE_OPS)) {
+        if (extensionOps.has(name) || name === 'stats' || name === 'gam.putNode' || name === 'gam.linkPointer' || name === '__auto.walCheckpoint') throw persistenceError(ERROR_CODES.BAD_REQUEST, 'M2 op name collides with an existing op: ' + name)
+        extensionOps.set(name, { run: entry.run, transaction: entry.transaction })
+      }
+    } else {
+      if (readSchemaVersion(db) > 1) throw persistenceError(ERROR_CODES.SCHEMA_TOO_NEW, 'database schema is M2; open the writer with { m2: true }', { details: { databaseVersion: readSchemaVersion(db), supportedVersion: 1 } })
+      migrateDatabase(db, { appliedBy })
+      extensionOps = await loadExtensionOps(db, { actor: String(actor), actorId, dataDir })
+    }
     if (closed) { cleanup(); return }
     parentPort.postMessage({ type: 'ready', pid: process.pid, threadId, schemaVersion: readSchemaVersion(db), ops: [...extensionOps.keys()] })
   } catch (error) {

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "测试分层清单：current（当前契约）/ legacy（历史回归）/ excluded（不能自动运行，必写原因）。只登记，不删除；--check 以磁盘实际 *.test.mjs 为准。",
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-19",
   "source": "current 初始 = 根 package.json 的 test / test:kernel / test:ui / test:tools 并集（151 个）+ 本计划/本轮新增回归；其余全部登记为 legacy。",
   "current": {
     "kernel": [
@@ -190,7 +190,24 @@
       "kernel/tests/m1-ops-e2e.test.mjs",
       "kernel/tests/m1-ops-wal.test.mjs",
       "kernel/tests/m1-migrate.test.mjs",
-      "kernel/tests/m1-rollback-atomic.test.mjs"
+      "kernel/tests/m1-rollback-atomic.test.mjs",
+      "kernel/tests/m2-budget.test.mjs",
+      "kernel/tests/m2-card.test.mjs",
+      "kernel/tests/m2-delivery-policy.test.mjs",
+      "kernel/tests/m2-bind.test.mjs",
+      "kernel/tests/m2-store-core.test.mjs",
+      "kernel/tests/m2-store-flows.test.mjs",
+      "kernel/tests/m2-store-evidence.test.mjs",
+      "kernel/tests/m2-store-effective-view.test.mjs",
+      "kernel/tests/m2-ingest.test.mjs",
+      "kernel/tests/m2-ingest-fact-adapter.test.mjs",
+      "kernel/tests/m2-assembler.test.mjs",
+      "kernel/tests/m2-host-bridge.test.mjs",
+      "kernel/tests/m2-semantic-provider.test.mjs",
+      "kernel/tests/m2-plugin-runtime.test.mjs",
+      "kernel/tests/m2-accept-pure.test.mjs",
+      "kernel/tests/m2-accept-ledger.test.mjs",
+      "kernel/tests/m2-accept-e2e.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
