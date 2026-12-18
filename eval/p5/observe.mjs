@@ -193,7 +193,7 @@ const config = {
 }
 
 const toolList = buildTools((definition) => definition, config)
-const recall = toolList.find((tool) => tool.name === 'exp_recall')
+const recall = toolList.find((tool) => tool.name === 'engram_recall' || tool.name === 'exp_recall')
 if (!recall) {
   console.error('exp_recall not found')
   process.exit(2)
