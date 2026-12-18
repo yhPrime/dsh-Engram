@@ -1,0 +1,2455 @@
+{
+ "now": "2026-12-18T11:19:28.293Z",
+ "logLines": 1396,
+ "pipelineLines": 238,
+ "versionSegments": [
+  {
+   "running": "0.55.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.55.0-r1.tgz",
+   "start": "2026-12-07T06:35:41.952Z",
+   "startMs": 1796625341952,
+   "end": "2026-12-12T01:00:01.344Z",
+   "reapplyCount": 27,
+   "lastReapply": "2026-12-12T00:39:31.398Z",
+   "endMs": 1797037201344,
+   "hours": 114.41
+  },
+  {
+   "running": "0.55.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.55.0-r2.tgz",
+   "start": "2026-12-12T01:00:01.344Z",
+   "startMs": 1797037201344,
+   "end": "2026-12-12T08:20:23.076Z",
+   "reapplyCount": 3,
+   "lastReapply": "2026-12-12T05:32:01.354Z",
+   "endMs": 1797063623076,
+   "hours": 7.34
+  },
+  {
+   "running": "0.55.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.55.0-r3.tgz",
+   "start": "2026-12-12T08:20:23.076Z",
+   "startMs": 1797063623076,
+   "end": "2026-12-12T08:46:32.538Z",
+   "reapplyCount": 1,
+   "lastReapply": "2026-12-12T08:20:23.076Z",
+   "endMs": 1797065192538,
+   "hours": 0.44
+  },
+  {
+   "running": "0.55.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.55.0-r4.tgz",
+   "start": "2026-12-12T08:46:32.538Z",
+   "startMs": 1797065192538,
+   "end": "2026-12-12T11:49:52.040Z",
+   "reapplyCount": 1,
+   "lastReapply": "2026-12-12T08:46:32.538Z",
+   "endMs": 1797076192040,
+   "hours": 3.06
+  },
+  {
+   "running": "0.55.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.55.0-r5.tgz",
+   "start": "2026-12-12T11:49:52.040Z",
+   "startMs": 1797076192040,
+   "end": "2026-12-12T15:17:15.192Z",
+   "reapplyCount": 2,
+   "lastReapply": "2026-12-12T14:59:17.151Z",
+   "endMs": 1797088635192,
+   "hours": 3.46
+  },
+  {
+   "running": "0.55.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.55.0-r6.tgz",
+   "start": "2026-12-12T15:17:15.192Z",
+   "startMs": 1797088635192,
+   "end": "2026-12-12T15:29:47.505Z",
+   "reapplyCount": 1,
+   "lastReapply": "2026-12-12T15:17:15.192Z",
+   "endMs": 1797089387505,
+   "hours": 0.21
+  },
+  {
+   "running": "0.55.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.55.0-r7.tgz",
+   "start": "2026-12-12T15:29:47.505Z",
+   "startMs": 1797089387505,
+   "end": "2026-12-13T02:24:54.569Z",
+   "reapplyCount": 1,
+   "lastReapply": "2026-12-12T15:29:47.505Z",
+   "endMs": 1797128694569,
+   "hours": 10.92
+  },
+  {
+   "running": "0.55.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.55.0-r8.tgz",
+   "start": "2026-12-13T02:24:54.569Z",
+   "startMs": 1797128694569,
+   "end": "2026-12-13T04:47:16.822Z",
+   "reapplyCount": 1,
+   "lastReapply": "2026-12-13T02:24:54.569Z",
+   "endMs": 1797137236822,
+   "hours": 2.37
+  },
+  {
+   "running": "0.56.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.56.0.tgz",
+   "start": "2026-12-13T04:47:16.822Z",
+   "startMs": 1797137236822,
+   "end": "2026-12-13T12:13:57.148Z",
+   "reapplyCount": 2,
+   "lastReapply": "2026-12-13T06:54:51.799Z",
+   "endMs": 1797164037148,
+   "hours": 7.44
+  },
+  {
+   "running": "0.57.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.57.0.tgz",
+   "start": "2026-12-13T12:13:57.148Z",
+   "startMs": 1797164037148,
+   "end": "2026-12-13T14:08:22.377Z",
+   "reapplyCount": 7,
+   "lastReapply": "2026-12-13T13:40:59.109Z",
+   "endMs": 1797170902377,
+   "hours": 1.91
+  },
+  {
+   "running": "0.58.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.58.0.tgz",
+   "start": "2026-12-13T14:08:22.377Z",
+   "startMs": 1797170902377,
+   "end": "2026-12-13T14:45:47.595Z",
+   "reapplyCount": 2,
+   "lastReapply": "2026-12-13T14:10:22.895Z",
+   "endMs": 1797173147595,
+   "hours": 0.62
+  },
+  {
+   "running": "0.58.1",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.58.1.tgz",
+   "start": "2026-12-13T14:45:47.595Z",
+   "startMs": 1797173147595,
+   "end": "2026-12-13T15:41:39.014Z",
+   "reapplyCount": 2,
+   "lastReapply": "2026-12-13T14:47:26.917Z",
+   "endMs": 1797176499014,
+   "hours": 0.93
+  },
+  {
+   "running": "0.59.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.59.0.tgz",
+   "start": "2026-12-13T15:41:39.014Z",
+   "startMs": 1797176499014,
+   "end": "2026-12-13T17:02:57.201Z",
+   "reapplyCount": 3,
+   "lastReapply": "2026-12-13T16:21:18.316Z",
+   "endMs": 1797181377201,
+   "hours": 1.36
+  },
+  {
+   "running": "0.59.1",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.59.1.tgz",
+   "start": "2026-12-13T17:02:57.201Z",
+   "startMs": 1797181377201,
+   "end": "2026-12-15T07:44:18.377Z",
+   "reapplyCount": 7,
+   "lastReapply": "2026-12-15T07:24:07.252Z",
+   "endMs": 1797320658377,
+   "hours": 38.69
+  },
+  {
+   "running": "0.59.1",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.60.0.tgz",
+   "start": "2026-12-15T07:44:18.377Z",
+   "startMs": 1797320658377,
+   "end": "2026-12-15T07:56:21.716Z",
+   "reapplyCount": 1,
+   "lastReapply": "2026-12-15T07:44:18.377Z",
+   "mismatchAt": "2026-12-15T07:44:18.378Z",
+   "endMs": 1797321381716,
+   "hours": 0.2
+  },
+  {
+   "running": "0.60.0",
+   "file": "C:/Users/yh/.dsh/dsh-engram-0.60.0.tgz",
+   "start": "2026-12-15T07:56:21.716Z",
+   "startMs": 1797321381716,
+   "end": "2026-12-18T11:19:28.293Z",
+   "reapplyCount": 21,
+   "lastReapply": "2026-12-18T11:11:42.346Z",
+   "endMs": 1797592768293,
+   "hours": 75.39
+  }
+ ],
+ "quarantinesCount": 29,
+ "quarantines": [
+  {
+   "file": "quarantine_02ecb250c05359957fa41d58c062576d.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:31.083Z",
+   "mtimeMs": 1797399871083.195,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+   "pageId": "page_74ebb043f18442052792aa0c9db33129269765c81fe16b11cfcc14cf172c9a3e",
+   "jobKey": "95a778f64d3a56918a60a9f2343c42956aa0fb9f7c3ec493346d5a548506e599"
+  },
+  {
+   "file": "quarantine_188e161a0dce4ef30c08d89fd131fc1b.json",
+   "createdAt": "2026-12-15T04:58:04.885Z",
+   "createdAtMs": 1797310684885,
+   "mtime": "2026-12-15T04:58:04.887Z",
+   "mtimeMs": 1797310684887.1565,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+   "pageId": "page_4cf46be12b00fe3ac5bdd05b6186e4650948b136ce30c30462c1cbce91c620ea",
+   "jobKey": "9b26bd7f892f07b62e2d620e329723ed5a38618fe30a1e6cfc0a6e19078d054c"
+  },
+  {
+   "file": "quarantine_45f9ee59c4296fd56d2667f33ab6b076.json",
+   "createdAt": "2026-12-15T05:41:34.789Z",
+   "createdAtMs": 1797313294789,
+   "mtime": "2026-12-15T05:41:34.807Z",
+   "mtimeMs": 1797313294806.5144,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[9].from: from is out of range",
+   "pageId": "page_163f07428a3fe9fcb812d790aff2741b5e3677f104fc3b4f7c489e3d3ee8a91e",
+   "jobKey": "380a837144dca4adc20732393ab6658f5bf5f687f5111f136af44aa4200429a5"
+  },
+  {
+   "file": "quarantine_4cc908b9755d3d90f509c9dc14747cd9.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:28.005Z",
+   "mtimeMs": 1797399868004.8906,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+   "pageId": "page_7f87cf5faf3199e2a2c5888d3d164dd7b3407ebfc9d3d6f6ed9089c900a908df",
+   "jobKey": "41449faf19724848c8b922734b3a2c306f62b94df3acccf8b0f91efd7ac1e978"
+  },
+  {
+   "file": "quarantine_571443ad1ea6802aed667ff65722d87b.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:25.751Z",
+   "mtimeMs": 1797399865750.6528,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+   "pageId": "page_6bbf612887d08c5e8284921a44a9908ada0f76c637feaab259a57a02b89b63f8",
+   "jobKey": "0bcb7cf189062600817c1cafd1dabf9f348a0f8fd657218c9eb4f56f55e0dfc3"
+  },
+  {
+   "file": "quarantine_608c1652e9633eb9b9b8ea4aeee9e32b.json",
+   "createdAt": "2026-12-15T07:34:24.853Z",
+   "createdAtMs": 1797320064853,
+   "mtime": "2026-12-15T07:34:24.855Z",
+   "mtimeMs": 1797320064855.0457,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[12].to: to is out of range",
+   "pageId": "page_163f07428a3fe9fcb812d790aff2741b5e3677f104fc3b4f7c489e3d3ee8a91e",
+   "jobKey": "380a837144dca4adc20732393ab6658f5bf5f687f5111f136af44aa4200429a5"
+  },
+  {
+   "file": "quarantine_6a4d4937d68d7469cbc366c5757618d6.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:28.871Z",
+   "mtimeMs": 1797399868870.8806,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment",
+   "pageId": "page_a5ed7614e92e5fbc67a3f821e7464ce7c7069fbb7f3faab2b0af8cb306a169df",
+   "jobKey": "0959eb2159b8417d239d2281d2afb3825d7b3eac12ad72232e9e4fc557d96a19"
+  },
+  {
+   "file": "quarantine_6afbc2bd93667b41285032ffd93a4bee.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:30.634Z",
+   "mtimeMs": 1797399870633.9602,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment",
+   "pageId": "page_894c31741aee82435038076b8f1101010cc148cd840cf7c57b471726afe70b17",
+   "jobKey": "5072886c531083db31f12570ab5c1db7520dd2d701248cd7a6f1e42fd25c1bb7"
+  },
+  {
+   "file": "quarantine_6be476498d7cf5b58074c833d2c4c408.json",
+   "createdAt": "2026-12-12T14:37:56.701Z",
+   "createdAtMs": 1797086276701,
+   "mtime": "2026-12-12T14:37:56.704Z",
+   "mtimeMs": 1797086276703.89,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[13].from: from is out of range",
+   "pageId": "page_945082e762cff08472604c74469ca89ae1e04f8950abbdb51b44e9f2fe8e1eda",
+   "jobKey": "db7202aac73b9dbe94d5e009c77a74c3a0f36d120c9bb9c51b735b05c7afcc3d"
+  },
+  {
+   "file": "quarantine_6c92a93a05f49f976d71ca782b8220fe.json",
+   "createdAt": "2026-12-15T05:41:03.984Z",
+   "createdAtMs": 1797313263984,
+   "mtime": "2026-12-15T05:41:03.984Z",
+   "mtimeMs": 1797313263984.3845,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[11]: self relation is not allowed",
+   "pageId": "page_4cf46be12b00fe3ac5bdd05b6186e4650948b136ce30c30462c1cbce91c620ea",
+   "jobKey": "9b26bd7f892f07b62e2d620e329723ed5a38618fe30a1e6cfc0a6e19078d054c"
+  },
+  {
+   "file": "quarantine_838a7d785e569ccc7d50a3ac9444fe6b.json",
+   "createdAt": "2026-12-15T01:31:20.901Z",
+   "createdAtMs": 1797298280901,
+   "mtime": "2026-12-15T01:31:20.902Z",
+   "mtimeMs": 1797298280902.4636,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+   "pageId": "page_4cf46be12b00fe3ac5bdd05b6186e4650948b136ce30c30462c1cbce91c620ea",
+   "jobKey": "9b26bd7f892f07b62e2d620e329723ed5a38618fe30a1e6cfc0a6e19078d054c"
+  },
+  {
+   "file": "quarantine_8639b0b932d8953b6d3bc2edd91b4719.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:29.769Z",
+   "mtimeMs": 1797399869768.617,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment",
+   "pageId": "page_9ea0ff2809cdcc883ed95cb6a307458384b0b16e0847e315475e180ad3c08047",
+   "jobKey": "60e452283a04ca88c61d9c01a4f5bc4b7048effd3e9931572c8b4c2897374de7"
+  },
+  {
+   "file": "quarantine_8e86c3edeff5214a31ef4890ee70bdb2.json",
+   "createdAt": "2026-12-12T12:43:52.900Z",
+   "createdAtMs": 1797079432900,
+   "mtime": "2026-12-13T10:40:40.365Z",
+   "mtimeMs": 1797158440364.7178,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[14].to: to is out of range",
+   "pageId": "page_1635fdae0c4aedadd8f62dec2d8c994e7c3219b1ee3e420f5700537ef8ccf572",
+   "jobKey": "1fd3ca06a369c97e670e31972eb450259be9bca8b35cb7c8c854e37a000684ab"
+  },
+  {
+   "file": "quarantine_903bf4fd23c17d37b69750d6ede44917.json",
+   "createdAt": "2026-12-14T04:31:16.200Z",
+   "createdAtMs": 1797222676200,
+   "mtime": "2026-12-14T04:31:16.201Z",
+   "mtimeMs": 1797222676201.396,
+   "code": "CONSOLIDATION_BAD_JSON",
+   "error": "model output JSON parse failed: Expected ',' or '}' after property value in JSON at position 117 (line 1 column 118)",
+   "pageId": "page_163f07428a3fe9fcb812d790aff2741b5e3677f104fc3b4f7c489e3d3ee8a91e",
+   "jobKey": "380a837144dca4adc20732393ab6658f5bf5f687f5111f136af44aa4200429a5"
+  },
+  {
+   "file": "quarantine_942e9ff220026bb169e14629e853f993.json",
+   "createdAt": "2026-12-15T05:40:55.869Z",
+   "createdAtMs": 1797313255869,
+   "mtime": "2026-12-15T05:40:55.871Z",
+   "mtimeMs": 1797313255870.5713,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[16].to: to is out of range",
+   "pageId": "page_163f07428a3fe9fcb812d790aff2741b5e3677f104fc3b4f7c489e3d3ee8a91e",
+   "jobKey": "380a837144dca4adc20732393ab6658f5bf5f687f5111f136af44aa4200429a5"
+  },
+  {
+   "file": "quarantine_9852c60d6c1f16ba253442661ae8b82f.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:27.110Z",
+   "mtimeMs": 1797399867110.3303,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+   "pageId": "page_50ebab0adadf709e63c71e4da8b7ec305b4a08f4b1ce0234af5b45d7b1ef3dae",
+   "jobKey": "ba54bfa9448b8ccf239758c8009dfe5bde7bebcdf224b49adbfef7d5ded0366a"
+  },
+  {
+   "file": "quarantine_9f1d4c1fe798bfef44c82696183d222f.json",
+   "createdAt": "2026-12-15T02:45:49.096Z",
+   "createdAtMs": 1797302749096,
+   "mtime": "2026-12-15T02:45:49.098Z",
+   "mtimeMs": 1797302749097.6094,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[9].role: role must be one of causal/supports/contradicts/mention/cross",
+   "pageId": "page_163f07428a3fe9fcb812d790aff2741b5e3677f104fc3b4f7c489e3d3ee8a91e",
+   "jobKey": "380a837144dca4adc20732393ab6658f5bf5f687f5111f136af44aa4200429a5"
+  },
+  {
+   "file": "quarantine_a06a2d9142416fb16998d682107bcea3.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:26.664Z",
+   "mtimeMs": 1797399866663.5237,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+   "pageId": "page_1e0b34a4b98cd595da17761bd2011afab904d10c6f550c3cf9b80f2254dc3b41",
+   "jobKey": "af618306792c5e8daeed93bd01e8f384067cd29565ad7a3426dbf57a54e8d24a"
+  },
+  {
+   "file": "quarantine_a188b8dd90b8c94b233db57f0092ab83.json",
+   "createdAt": "2026-12-14T16:26:21.378Z",
+   "createdAtMs": 1797265581378,
+   "mtime": "2026-12-14T16:26:21.379Z",
+   "mtimeMs": 1797265581379.2666,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[12].from: from is out of range",
+   "pageId": "page_4cf46be12b00fe3ac5bdd05b6186e4650948b136ce30c30462c1cbce91c620ea",
+   "jobKey": "9b26bd7f892f07b62e2d620e329723ed5a38618fe30a1e6cfc0a6e19078d054c"
+  },
+  {
+   "file": "quarantine_a6f6740046c0528f00744296bd0acc23.json",
+   "createdAt": "2026-12-15T02:41:28.477Z",
+   "createdAtMs": 1797302488477,
+   "mtime": "2026-12-15T02:41:28.479Z",
+   "mtimeMs": 1797302488478.6843,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[10]: self relation is not allowed",
+   "pageId": "page_4cf46be12b00fe3ac5bdd05b6186e4650948b136ce30c30462c1cbce91c620ea",
+   "jobKey": "9b26bd7f892f07b62e2d620e329723ed5a38618fe30a1e6cfc0a6e19078d054c"
+  },
+  {
+   "file": "quarantine_b7fdbd34bc86514a4976091e0d61b36f.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:26.179Z",
+   "mtimeMs": 1797399866178.9746,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+   "pageId": "page_1e0b34a4b98cd595da17761bd2011afab904d10c6f550c3cf9b80f2254dc3b41",
+   "jobKey": "eb2b9979692ebe58b6a8e9fbaf9d20be0e46cb23016a0a1bd93d52904bfee0b0"
+  },
+  {
+   "file": "quarantine_bfbd4d7ce846704d708885c1e1559017.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:27.553Z",
+   "mtimeMs": 1797399867552.998,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+   "pageId": "page_9b63d2bd19868c9bde05bb8b5fb19e82a5b4e78f65cc8dd6fd37aa2b959637fc",
+   "jobKey": "b21dacb732763b89b426711be90298e9af042ddd55cb0305be02db236904339c"
+  },
+  {
+   "file": "quarantine_c8f9e50b2b1a1e7c0b5144a952fd44cb.json",
+   "createdAt": "2026-12-14T23:39:22.771Z",
+   "createdAtMs": 1797291562771,
+   "mtime": "2026-12-14T23:39:22.773Z",
+   "mtimeMs": 1797291562772.5073,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[28].to: to is out of range",
+   "pageId": "page_4cf46be12b00fe3ac5bdd05b6186e4650948b136ce30c30462c1cbce91c620ea",
+   "jobKey": "9b26bd7f892f07b62e2d620e329723ed5a38618fe30a1e6cfc0a6e19078d054c"
+  },
+  {
+   "file": "quarantine_d035fa1df8c088a0ce7fee1506a8cfcb.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:30.220Z",
+   "mtimeMs": 1797399870219.699,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment",
+   "pageId": "page_9c4064d2959ba93f0386899c30f7e7c0d0f687efbff932a36919589b584b5c15",
+   "jobKey": "bcf60520034e1f90c31825eca8dcb8cff62b8003d27c6018dace4833721887bb"
+  },
+  {
+   "file": "quarantine_ded11c45d73145d70d298f55f8ad220a.json",
+   "createdAt": "2026-12-15T07:34:33.476Z",
+   "createdAtMs": 1797320073476,
+   "mtime": "2026-12-15T07:34:33.477Z",
+   "mtimeMs": 1797320073476.8992,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[18].to: to is out of range",
+   "pageId": "page_4cf46be12b00fe3ac5bdd05b6186e4650948b136ce30c30462c1cbce91c620ea",
+   "jobKey": "9b26bd7f892f07b62e2d620e329723ed5a38618fe30a1e6cfc0a6e19078d054c"
+  },
+  {
+   "file": "quarantine_e49b7a15d030ab0d68443d858f75c149.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:28.434Z",
+   "mtimeMs": 1797399868433.8462,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: atomic:fragment",
+   "pageId": "page_b476c1fc799a1beeb2b78ef70ea30423bc13c69df226e9c0bae81e52fb8a99d7",
+   "jobKey": "01648ca330de207ebc18614e32e1f4ebf3d7b711d70191908db42d9cad3c4757"
+  },
+  {
+   "file": "quarantine_e9de9819a9d76f1e77205641805ddaca.json",
+   "createdAt": "2026-12-16T05:44:10.696Z",
+   "createdAtMs": 1797399850696,
+   "mtime": "2026-12-16T05:44:31.526Z",
+   "mtimeMs": 1797399871525.996,
+   "code": "CONSOLIDATION_QUALITY_REJECTED",
+   "error": "passive quality gate rejected: theme:fragment",
+   "pageId": "page_8601720540281a54240ef1d0b8ab7fb07d3fd28b07b821840e4bf1d158016bdb",
+   "jobKey": "4c6da7e2c30b9efd29322070a533d8774aa3c101137323e9ba83c1aa38025ff0"
+  },
+  {
+   "file": "quarantine_ecbb7a3f0b4fd0333ae3c73dec641a61.json",
+   "createdAt": "2026-12-15T04:43:28.534Z",
+   "createdAtMs": 1797309808534,
+   "mtime": "2026-12-15T04:43:28.535Z",
+   "mtimeMs": 1797309808534.655,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[3]: self relation is not allowed",
+   "pageId": "page_4cf46be12b00fe3ac5bdd05b6186e4650948b136ce30c30462c1cbce91c620ea",
+   "jobKey": "9b26bd7f892f07b62e2d620e329723ed5a38618fe30a1e6cfc0a6e19078d054c"
+  },
+  {
+   "file": "quarantine_f07dc225b8d6d82d76c23e4a9eff7e66.json",
+   "createdAt": "2026-12-14T23:39:10.068Z",
+   "createdAtMs": 1797291550068,
+   "mtime": "2026-12-14T23:39:10.071Z",
+   "mtimeMs": 1797291550071.1912,
+   "code": "CONSOLIDATION_SCHEMA_INVALID",
+   "error": "consolidation schema invalid at $.relations[10].to: to is out of range",
+   "pageId": "page_163f07428a3fe9fcb812d790aff2741b5e3677f104fc3b4f7c489e3d3ee8a91e",
+   "jobKey": "380a837144dca4adc20732393ab6658f5bf5f687f5111f136af44aa4200429a5"
+  }
+ ],
+ "queue": {
+  "lines": 70,
+  "jobs": 35,
+  "completes": 35,
+  "completedKeys": 35,
+  "unmatchedJobs": [],
+  "statuses": {
+   "job:pending": 35,
+   "complete": 35
+  },
+  "jobsMinTs": "2026-12-12T01:06:11.138Z",
+  "jobsMaxTs": "2026-12-18T04:30:40.440Z",
+  "completesMaxTs": "2026-12-18T04:31:06.245Z",
+  "lastErrorNonNull": []
+ },
+ "nodesTotal": 3176,
+ "pointersTotal": 9578,
+ "nodesMinTs": "2026-12-12T00:28:50.727Z",
+ "nodesMaxTs": "2026-12-18T04:31:05.880Z",
+ "pointersMaxTs": "2026-12-18T04:31:05.945Z",
+ "r5": {
+  "name": "r5",
+  "start": "2026-12-12T11:49:52.040Z",
+  "windows": [
+   {
+    "label": "r5-24h",
+    "start": "2026-12-12T11:49:52.040Z",
+    "end": "2026-12-13T11:49:52.040Z",
+    "hours": 24,
+    "logLines": 186,
+    "pipelineLines": 92,
+    "pipelineFailedLines": 0,
+    "pipelineSessions": 15,
+    "sum": {
+     "fresh": 71,
+     "attempted": 0,
+     "completed": 0,
+     "failed": 0,
+     "retried": 0,
+     "quarantined": 0,
+     "processed": 6
+    },
+    "errCodes": {},
+    "errorLikeLines": 0,
+    "timeoutBlockedLines": 0,
+    "timeoutBlockedSamples": [],
+    "errorLikeSamples": [],
+    "quarantineCreated": 2,
+    "quarantineList": [
+     {
+      "createdAt": "2026-12-12T14:37:56.701Z",
+      "mtime": "2026-12-12T14:37:56.704Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[13].from: from is out of range",
+      "file": "quarantine_6be476498d7cf5b58074c833d2c4c408.json"
+     },
+     {
+      "createdAt": "2026-12-12T12:43:52.900Z",
+      "mtime": "2026-12-13T10:40:40.365Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[14].to: to is out of range",
+      "file": "quarantine_8e86c3edeff5214a31ef4890ee70bdb2.json"
+     }
+    ],
+    "nodesTotalAtEnd": 2888,
+    "pointersTotalAtEnd": 8700,
+    "nodesGrowthInWindow": 2595,
+    "pointersGrowthInWindow": 7675,
+    "queueJobsCreated": 6,
+    "queueCompletes": 6
+   },
+   {
+    "label": "r5-48h",
+    "start": "2026-12-13T11:49:52.040Z",
+    "end": "2026-12-14T11:49:52.040Z",
+    "hours": 24,
+    "logLines": 269,
+    "pipelineLines": 21,
+    "pipelineFailedLines": 0,
+    "pipelineSessions": 7,
+    "sum": {
+     "fresh": 33,
+     "attempted": 0,
+     "completed": 0,
+     "failed": 0,
+     "retried": 0,
+     "quarantined": 0,
+     "processed": 17
+    },
+    "errCodes": {},
+    "errorLikeLines": 0,
+    "timeoutBlockedLines": 0,
+    "timeoutBlockedSamples": [],
+    "errorLikeSamples": [],
+    "quarantineCreated": 1,
+    "quarantineList": [
+     {
+      "createdAt": "2026-12-14T04:31:16.200Z",
+      "mtime": "2026-12-14T04:31:16.201Z",
+      "code": "CONSOLIDATION_BAD_JSON",
+      "error": "model output JSON parse failed: Expected ',' or '}' after property value in JSON at position 117 (line 1 column 118)",
+      "file": "quarantine_903bf4fd23c17d37b69750d6ede44917.json"
+     }
+    ],
+    "nodesTotalAtEnd": 2947,
+    "pointersTotalAtEnd": 8908,
+    "nodesGrowthInWindow": 59,
+    "pointersGrowthInWindow": 208,
+    "queueJobsCreated": 5,
+    "queueCompletes": 0
+   },
+   {
+    "label": "r5-72h",
+    "start": "2026-12-14T11:49:52.040Z",
+    "end": "2026-12-15T11:49:52.040Z",
+    "hours": 24,
+    "logLines": 152,
+    "pipelineLines": 61,
+    "pipelineFailedLines": 8,
+    "pipelineSessions": 22,
+    "sum": {
+     "fresh": 88,
+     "attempted": 16,
+     "completed": 0,
+     "failed": 16,
+     "retried": 0,
+     "quarantined": 16,
+     "processed": 94
+    },
+    "errCodes": {
+     "CONSOLIDATION_GRAPH_INVALID": 8
+    },
+    "errorLikeLines": 8,
+    "timeoutBlockedLines": 0,
+    "timeoutBlockedSamples": [],
+    "errorLikeSamples": [
+     {
+      "ts": "2026-12-15T07:59:25.239Z",
+      "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=2 previousPending=16 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=14 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+     },
+     {
+      "ts": "2026-12-15T07:59:25.693Z",
+      "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=14 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=12 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+     },
+     {
+      "ts": "2026-12-15T08:00:32.056Z",
+      "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=12 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=10 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+     },
+     {
+      "ts": "2026-12-15T08:00:32.636Z",
+      "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=10 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=8 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pending"
+     }
+    ],
+    "quarantineCreated": 13,
+    "quarantineList": [
+     {
+      "createdAt": "2026-12-15T04:58:04.885Z",
+      "mtime": "2026-12-15T04:58:04.887Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+      "file": "quarantine_188e161a0dce4ef30c08d89fd131fc1b.json"
+     },
+     {
+      "createdAt": "2026-12-15T05:41:34.789Z",
+      "mtime": "2026-12-15T05:41:34.807Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[9].from: from is out of range",
+      "file": "quarantine_45f9ee59c4296fd56d2667f33ab6b076.json"
+     },
+     {
+      "createdAt": "2026-12-15T07:34:24.853Z",
+      "mtime": "2026-12-15T07:34:24.855Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[12].to: to is out of range",
+      "file": "quarantine_608c1652e9633eb9b9b8ea4aeee9e32b.json"
+     },
+     {
+      "createdAt": "2026-12-15T05:41:03.984Z",
+      "mtime": "2026-12-15T05:41:03.984Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[11]: self relation is not allowed",
+      "file": "quarantine_6c92a93a05f49f976d71ca782b8220fe.json"
+     },
+     {
+      "createdAt": "2026-12-15T01:31:20.901Z",
+      "mtime": "2026-12-15T01:31:20.902Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+      "file": "quarantine_838a7d785e569ccc7d50a3ac9444fe6b.json"
+     },
+     {
+      "createdAt": "2026-12-15T05:40:55.869Z",
+      "mtime": "2026-12-15T05:40:55.871Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[16].to: to is out of range",
+      "file": "quarantine_942e9ff220026bb169e14629e853f993.json"
+     },
+     {
+      "createdAt": "2026-12-15T02:45:49.096Z",
+      "mtime": "2026-12-15T02:45:49.098Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[9].role: role must be one of causal/supports/contradicts/mention/cross",
+      "file": "quarantine_9f1d4c1fe798bfef44c82696183d222f.json"
+     },
+     {
+      "createdAt": "2026-12-14T16:26:21.378Z",
+      "mtime": "2026-12-14T16:26:21.379Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[12].from: from is out of range",
+      "file": "quarantine_a188b8dd90b8c94b233db57f0092ab83.json"
+     },
+     {
+      "createdAt": "2026-12-15T02:41:28.477Z",
+      "mtime": "2026-12-15T02:41:28.479Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[10]: self relation is not allowed",
+      "file": "quarantine_a6f6740046c0528f00744296bd0acc23.json"
+     },
+     {
+      "createdAt": "2026-12-14T23:39:22.771Z",
+      "mtime": "2026-12-14T23:39:22.773Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[28].to: to is out of range",
+      "file": "quarantine_c8f9e50b2b1a1e7c0b5144a952fd44cb.json"
+     },
+     {
+      "createdAt": "2026-12-15T07:34:33.476Z",
+      "mtime": "2026-12-15T07:34:33.477Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[18].to: to is out of range",
+      "file": "quarantine_ded11c45d73145d70d298f55f8ad220a.json"
+     },
+     {
+      "createdAt": "2026-12-15T04:43:28.534Z",
+      "mtime": "2026-12-15T04:43:28.535Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[3]: self relation is not allowed",
+      "file": "quarantine_ecbb7a3f0b4fd0333ae3c73dec641a61.json"
+     },
+     {
+      "createdAt": "2026-12-14T23:39:10.068Z",
+      "mtime": "2026-12-14T23:39:10.071Z",
+      "code": "CONSOLIDATION_SCHEMA_INVALID",
+      "error": "consolidation schema invalid at $.relations[10].to: to is out of range",
+      "file": "quarantine_f07dc225b8d6d82d76c23e4a9eff7e66.json"
+     }
+    ],
+    "nodesTotalAtEnd": 2947,
+    "pointersTotalAtEnd": 8908,
+    "nodesGrowthInWindow": 0,
+    "pointersGrowthInWindow": 0,
+    "queueJobsCreated": 11,
+    "queueCompletes": 0
+   }
+  ],
+  "cumulativeTo72": {
+   "start": "2026-12-12T11:49:52.040Z",
+   "end": "2026-12-15T11:49:52.040Z",
+   "hours": 72,
+   "logLines": 607,
+   "pipelineLines": 174,
+   "pipelineFailedLines": 8,
+   "pipelineSessions": 41,
+   "sum": {
+    "fresh": 192,
+    "attempted": 16,
+    "completed": 0,
+    "failed": 16,
+    "retried": 0,
+    "quarantined": 16,
+    "processed": 117
+   },
+   "errCodes": {
+    "CONSOLIDATION_GRAPH_INVALID": 8
+   },
+   "errorLikeLines": 8,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [
+    {
+     "ts": "2026-12-15T07:59:25.239Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=2 previousPending=16 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=14 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T07:59:25.693Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=14 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=12 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.056Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=12 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=10 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.636Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=10 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=8 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pending"
+    }
+   ],
+   "quarantineCreated": 16,
+   "quarantineList": [
+    {
+     "createdAt": "2026-12-15T04:58:04.885Z",
+     "mtime": "2026-12-15T04:58:04.887Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+     "file": "quarantine_188e161a0dce4ef30c08d89fd131fc1b.json"
+    },
+    {
+     "createdAt": "2026-12-15T05:41:34.789Z",
+     "mtime": "2026-12-15T05:41:34.807Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[9].from: from is out of range",
+     "file": "quarantine_45f9ee59c4296fd56d2667f33ab6b076.json"
+    },
+    {
+     "createdAt": "2026-12-15T07:34:24.853Z",
+     "mtime": "2026-12-15T07:34:24.855Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[12].to: to is out of range",
+     "file": "quarantine_608c1652e9633eb9b9b8ea4aeee9e32b.json"
+    },
+    {
+     "createdAt": "2026-12-12T14:37:56.701Z",
+     "mtime": "2026-12-12T14:37:56.704Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[13].from: from is out of range",
+     "file": "quarantine_6be476498d7cf5b58074c833d2c4c408.json"
+    },
+    {
+     "createdAt": "2026-12-15T05:41:03.984Z",
+     "mtime": "2026-12-15T05:41:03.984Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[11]: self relation is not allowed",
+     "file": "quarantine_6c92a93a05f49f976d71ca782b8220fe.json"
+    },
+    {
+     "createdAt": "2026-12-15T01:31:20.901Z",
+     "mtime": "2026-12-15T01:31:20.902Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+     "file": "quarantine_838a7d785e569ccc7d50a3ac9444fe6b.json"
+    },
+    {
+     "createdAt": "2026-12-12T12:43:52.900Z",
+     "mtime": "2026-12-13T10:40:40.365Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[14].to: to is out of range",
+     "file": "quarantine_8e86c3edeff5214a31ef4890ee70bdb2.json"
+    },
+    {
+     "createdAt": "2026-12-14T04:31:16.200Z",
+     "mtime": "2026-12-14T04:31:16.201Z",
+     "code": "CONSOLIDATION_BAD_JSON",
+     "error": "model output JSON parse failed: Expected ',' or '}' after property value in JSON at position 117 (line 1 column 118)",
+     "file": "quarantine_903bf4fd23c17d37b69750d6ede44917.json"
+    },
+    {
+     "createdAt": "2026-12-15T05:40:55.869Z",
+     "mtime": "2026-12-15T05:40:55.871Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[16].to: to is out of range",
+     "file": "quarantine_942e9ff220026bb169e14629e853f993.json"
+    },
+    {
+     "createdAt": "2026-12-15T02:45:49.096Z",
+     "mtime": "2026-12-15T02:45:49.098Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[9].role: role must be one of causal/supports/contradicts/mention/cross",
+     "file": "quarantine_9f1d4c1fe798bfef44c82696183d222f.json"
+    },
+    {
+     "createdAt": "2026-12-14T16:26:21.378Z",
+     "mtime": "2026-12-14T16:26:21.379Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[12].from: from is out of range",
+     "file": "quarantine_a188b8dd90b8c94b233db57f0092ab83.json"
+    },
+    {
+     "createdAt": "2026-12-15T02:41:28.477Z",
+     "mtime": "2026-12-15T02:41:28.479Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[10]: self relation is not allowed",
+     "file": "quarantine_a6f6740046c0528f00744296bd0acc23.json"
+    },
+    {
+     "createdAt": "2026-12-14T23:39:22.771Z",
+     "mtime": "2026-12-14T23:39:22.773Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[28].to: to is out of range",
+     "file": "quarantine_c8f9e50b2b1a1e7c0b5144a952fd44cb.json"
+    },
+    {
+     "createdAt": "2026-12-15T07:34:33.476Z",
+     "mtime": "2026-12-15T07:34:33.477Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[18].to: to is out of range",
+     "file": "quarantine_ded11c45d73145d70d298f55f8ad220a.json"
+    },
+    {
+     "createdAt": "2026-12-15T04:43:28.534Z",
+     "mtime": "2026-12-15T04:43:28.535Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[3]: self relation is not allowed",
+     "file": "quarantine_ecbb7a3f0b4fd0333ae3c73dec641a61.json"
+    },
+    {
+     "createdAt": "2026-12-14T23:39:10.068Z",
+     "mtime": "2026-12-14T23:39:10.071Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[10].to: to is out of range",
+     "file": "quarantine_f07dc225b8d6d82d76c23e4a9eff7e66.json"
+    }
+   ],
+   "nodesTotalAtEnd": 2947,
+   "pointersTotalAtEnd": 8908,
+   "nodesGrowthInWindow": 2654,
+   "pointersGrowthInWindow": 7883,
+   "queueJobsCreated": 22,
+   "queueCompletes": 6
+  },
+  "toNow": {
+   "start": "2026-12-12T11:49:52.040Z",
+   "end": "2026-12-18T11:19:28.293Z",
+   "hours": 143.49,
+   "logLines": 948,
+   "pipelineLines": 215,
+   "pipelineFailedLines": 19,
+   "pipelineSessions": 48,
+   "sum": {
+    "fresh": 220,
+    "attempted": 19,
+    "completed": 2,
+    "failed": 17,
+    "retried": 0,
+    "quarantined": 17,
+    "processed": 120
+   },
+   "errCodes": {
+    "CONSOLIDATION_GRAPH_INVALID": 9,
+    "failedLine": 10
+   },
+   "errorLikeLines": 47,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [
+    {
+     "ts": "2026-12-15T07:59:25.239Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=2 previousPending=16 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=14 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T07:59:25.693Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=14 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=12 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.056Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=12 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=10 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.636Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=10 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=8 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pending"
+    }
+   ],
+   "quarantineCreated": 29,
+   "quarantineList": [
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:31.083Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_02ecb250c05359957fa41d58c062576d.json"
+    },
+    {
+     "createdAt": "2026-12-15T04:58:04.885Z",
+     "mtime": "2026-12-15T04:58:04.887Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+     "file": "quarantine_188e161a0dce4ef30c08d89fd131fc1b.json"
+    },
+    {
+     "createdAt": "2026-12-15T05:41:34.789Z",
+     "mtime": "2026-12-15T05:41:34.807Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[9].from: from is out of range",
+     "file": "quarantine_45f9ee59c4296fd56d2667f33ab6b076.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.005Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_4cc908b9755d3d90f509c9dc14747cd9.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:25.751Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_571443ad1ea6802aed667ff65722d87b.json"
+    },
+    {
+     "createdAt": "2026-12-15T07:34:24.853Z",
+     "mtime": "2026-12-15T07:34:24.855Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[12].to: to is out of range",
+     "file": "quarantine_608c1652e9633eb9b9b8ea4aeee9e32b.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.871Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_6a4d4937d68d7469cbc366c5757618d6.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:30.634Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_6afbc2bd93667b41285032ffd93a4bee.json"
+    },
+    {
+     "createdAt": "2026-12-12T14:37:56.701Z",
+     "mtime": "2026-12-12T14:37:56.704Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[13].from: from is out of range",
+     "file": "quarantine_6be476498d7cf5b58074c833d2c4c408.json"
+    },
+    {
+     "createdAt": "2026-12-15T05:41:03.984Z",
+     "mtime": "2026-12-15T05:41:03.984Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[11]: self relation is not allowed",
+     "file": "quarantine_6c92a93a05f49f976d71ca782b8220fe.json"
+    },
+    {
+     "createdAt": "2026-12-15T01:31:20.901Z",
+     "mtime": "2026-12-15T01:31:20.902Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+     "file": "quarantine_838a7d785e569ccc7d50a3ac9444fe6b.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:29.769Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_8639b0b932d8953b6d3bc2edd91b4719.json"
+    },
+    {
+     "createdAt": "2026-12-12T12:43:52.900Z",
+     "mtime": "2026-12-13T10:40:40.365Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[14].to: to is out of range",
+     "file": "quarantine_8e86c3edeff5214a31ef4890ee70bdb2.json"
+    },
+    {
+     "createdAt": "2026-12-14T04:31:16.200Z",
+     "mtime": "2026-12-14T04:31:16.201Z",
+     "code": "CONSOLIDATION_BAD_JSON",
+     "error": "model output JSON parse failed: Expected ',' or '}' after property value in JSON at position 117 (line 1 column 118)",
+     "file": "quarantine_903bf4fd23c17d37b69750d6ede44917.json"
+    },
+    {
+     "createdAt": "2026-12-15T05:40:55.869Z",
+     "mtime": "2026-12-15T05:40:55.871Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[16].to: to is out of range",
+     "file": "quarantine_942e9ff220026bb169e14629e853f993.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:27.110Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_9852c60d6c1f16ba253442661ae8b82f.json"
+    },
+    {
+     "createdAt": "2026-12-15T02:45:49.096Z",
+     "mtime": "2026-12-15T02:45:49.098Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[9].role: role must be one of causal/supports/contradicts/mention/cross",
+     "file": "quarantine_9f1d4c1fe798bfef44c82696183d222f.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:26.664Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+     "file": "quarantine_a06a2d9142416fb16998d682107bcea3.json"
+    },
+    {
+     "createdAt": "2026-12-14T16:26:21.378Z",
+     "mtime": "2026-12-14T16:26:21.379Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[12].from: from is out of range",
+     "file": "quarantine_a188b8dd90b8c94b233db57f0092ab83.json"
+    },
+    {
+     "createdAt": "2026-12-15T02:41:28.477Z",
+     "mtime": "2026-12-15T02:41:28.479Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[10]: self relation is not allowed",
+     "file": "quarantine_a6f6740046c0528f00744296bd0acc23.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:26.179Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+     "file": "quarantine_b7fdbd34bc86514a4976091e0d61b36f.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:27.553Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_bfbd4d7ce846704d708885c1e1559017.json"
+    },
+    {
+     "createdAt": "2026-12-14T23:39:22.771Z",
+     "mtime": "2026-12-14T23:39:22.773Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[28].to: to is out of range",
+     "file": "quarantine_c8f9e50b2b1a1e7c0b5144a952fd44cb.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:30.220Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_d035fa1df8c088a0ce7fee1506a8cfcb.json"
+    },
+    {
+     "createdAt": "2026-12-15T07:34:33.476Z",
+     "mtime": "2026-12-15T07:34:33.477Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[18].to: to is out of range",
+     "file": "quarantine_ded11c45d73145d70d298f55f8ad220a.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.434Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_e49b7a15d030ab0d68443d858f75c149.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:31.526Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment",
+     "file": "quarantine_e9de9819a9d76f1e77205641805ddaca.json"
+    },
+    {
+     "createdAt": "2026-12-15T04:43:28.534Z",
+     "mtime": "2026-12-15T04:43:28.535Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[3]: self relation is not allowed",
+     "file": "quarantine_ecbb7a3f0b4fd0333ae3c73dec641a61.json"
+    },
+    {
+     "createdAt": "2026-12-14T23:39:10.068Z",
+     "mtime": "2026-12-14T23:39:10.071Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[10].to: to is out of range",
+     "file": "quarantine_f07dc225b8d6d82d76c23e4a9eff7e66.json"
+    }
+   ],
+   "nodesTotalAtEnd": 3176,
+   "pointersTotalAtEnd": 9578,
+   "nodesGrowthInWindow": 2883,
+   "pointersGrowthInWindow": 8553,
+   "queueJobsCreated": 25,
+   "queueCompletes": 25
+  }
+ },
+ "v60": {
+  "name": "v0.60.0",
+  "start": "2026-12-15T07:56:21.716Z",
+  "windows": [
+   {
+    "label": "v0.60.0-24h",
+    "start": "2026-12-15T07:56:21.716Z",
+    "end": "2026-12-16T07:56:21.716Z",
+    "hours": 24,
+    "logLines": 154,
+    "pipelineLines": 23,
+    "pipelineFailedLines": 9,
+    "pipelineSessions": 6,
+    "sum": {
+     "fresh": 22,
+     "attempted": 17,
+     "completed": 0,
+     "failed": 17,
+     "retried": 0,
+     "quarantined": 17,
+     "processed": 17
+    },
+    "errCodes": {
+     "CONSOLIDATION_GRAPH_INVALID": 9
+    },
+    "errorLikeLines": 23,
+    "timeoutBlockedLines": 0,
+    "timeoutBlockedSamples": [],
+    "errorLikeSamples": [
+     {
+      "ts": "2026-12-15T07:59:25.239Z",
+      "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=2 previousPending=16 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=14 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+     },
+     {
+      "ts": "2026-12-15T07:59:25.693Z",
+      "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=14 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=12 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+     },
+     {
+      "ts": "2026-12-15T08:00:32.056Z",
+      "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=12 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=10 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+     },
+     {
+      "ts": "2026-12-15T08:00:32.636Z",
+      "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=10 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=8 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pending"
+     }
+    ],
+    "quarantineCreated": 13,
+    "quarantineList": [
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:31.083Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+      "file": "quarantine_02ecb250c05359957fa41d58c062576d.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:28.005Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+      "file": "quarantine_4cc908b9755d3d90f509c9dc14747cd9.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:25.751Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+      "file": "quarantine_571443ad1ea6802aed667ff65722d87b.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:28.871Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment",
+      "file": "quarantine_6a4d4937d68d7469cbc366c5757618d6.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:30.634Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment",
+      "file": "quarantine_6afbc2bd93667b41285032ffd93a4bee.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:29.769Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment",
+      "file": "quarantine_8639b0b932d8953b6d3bc2edd91b4719.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:27.110Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+      "file": "quarantine_9852c60d6c1f16ba253442661ae8b82f.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:26.664Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+      "file": "quarantine_a06a2d9142416fb16998d682107bcea3.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:26.179Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+      "file": "quarantine_b7fdbd34bc86514a4976091e0d61b36f.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:27.553Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+      "file": "quarantine_bfbd4d7ce846704d708885c1e1559017.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:30.220Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment",
+      "file": "quarantine_d035fa1df8c088a0ce7fee1506a8cfcb.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:28.434Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: atomic:fragment",
+      "file": "quarantine_e49b7a15d030ab0d68443d858f75c149.json"
+     },
+     {
+      "createdAt": "2026-12-16T05:44:10.696Z",
+      "mtime": "2026-12-16T05:44:31.526Z",
+      "code": "CONSOLIDATION_QUALITY_REJECTED",
+      "error": "passive quality gate rejected: theme:fragment",
+      "file": "quarantine_e9de9819a9d76f1e77205641805ddaca.json"
+     }
+    ],
+    "nodesTotalAtEnd": 3099,
+    "pointersTotalAtEnd": 9314,
+    "nodesGrowthInWindow": 152,
+    "pointersGrowthInWindow": 406,
+    "queueJobsCreated": 1,
+    "queueCompletes": 17
+   },
+   {
+    "label": "v0.60.0-48h",
+    "start": "2026-12-16T07:56:21.716Z",
+    "end": "2026-12-17T07:56:21.716Z",
+    "hours": 24,
+    "logLines": 91,
+    "pipelineLines": 16,
+    "pipelineFailedLines": 10,
+    "pipelineSessions": 3,
+    "sum": {
+     "fresh": 5,
+     "attempted": 1,
+     "completed": 1,
+     "failed": 0,
+     "retried": 0,
+     "quarantined": 0,
+     "processed": 1
+    },
+    "errCodes": {
+     "failedLine": 10
+    },
+    "errorLikeLines": 14,
+    "timeoutBlockedLines": 0,
+    "timeoutBlockedSamples": [],
+    "errorLikeSamples": [
+     {
+      "ts": "2026-12-16T08:24:20.373Z",
+      "msg": "gam pipeline: session=session-47508649-c6bd-4428-b8a0-2806b6620921 fresh=1 previousPending=0 attempted=0 completed=0 failed=0 retried=0 quarantined=0 pendingAfter=0 processed=0 pending=0"
+     },
+     {
+      "ts": "2026-12-16T08:24:20.618Z",
+      "msg": "gam pipeline: session=session-47508649-c6bd-4428-b8a0-2806b6620921 fresh=1 previousPending=0 attempted=0 completed=0 failed=0 retried=0 quarantined=0 pendingAfter=0 processed=0 pending=0"
+     },
+     {
+      "ts": "2026-12-17T03:12:57.755Z",
+      "msg": "gam pipeline: session=session-409c3df4-ea5b-4954-989a-957b9c11d8b5 failed: code=EVENT_LOG_LOCKED"
+     },
+     {
+      "ts": "2026-12-17T03:13:07.980Z",
+      "msg": "gam pipeline: session=session-409c3df4-ea5b-4954-989a-957b9c11d8b5 catch-up failed: code=EVENT_LOG_LOCKED"
+     }
+    ],
+    "quarantineCreated": 0,
+    "quarantineList": [],
+    "nodesTotalAtEnd": 3142,
+    "pointersTotalAtEnd": 9457,
+    "nodesGrowthInWindow": 43,
+    "pointersGrowthInWindow": 143,
+    "queueJobsCreated": 1,
+    "queueCompletes": 1
+   },
+   {
+    "label": "v0.60.0-72h",
+    "start": "2026-12-17T07:56:21.716Z",
+    "end": "2026-12-18T07:56:21.716Z",
+    "hours": 24,
+    "logLines": 68,
+    "pipelineLines": 8,
+    "pipelineFailedLines": 0,
+    "pipelineSessions": 2,
+    "sum": {
+     "fresh": 7,
+     "attempted": 1,
+     "completed": 1,
+     "failed": 0,
+     "retried": 0,
+     "quarantined": 0,
+     "processed": 1
+    },
+    "errCodes": {},
+    "errorLikeLines": 8,
+    "timeoutBlockedLines": 0,
+    "timeoutBlockedSamples": [],
+    "errorLikeSamples": [
+     {
+      "ts": "2026-12-18T02:03:16.571Z",
+      "msg": "gam pipeline: session=session-91efb521-9444-4e73-aa70-268481cb3cb3 fresh=1 previousPending=0 attempted=0 completed=0 failed=0 retried=0 quarantined=0 pendingAfter=0 processed=0 pending=0"
+     },
+     {
+      "ts": "2026-12-18T02:03:16.834Z",
+      "msg": "gam pipeline: session=session-91efb521-9444-4e73-aa70-268481cb3cb3 fresh=1 previousPending=0 attempted=0 completed=0 failed=0 retried=0 quarantined=0 pendingAfter=0 processed=0 pending=0"
+     },
+     {
+      "ts": "2026-12-18T02:45:03.516Z",
+      "msg": "gam pipeline: session=session-91efb521-9444-4e73-aa70-268481cb3cb3 fresh=1 previousPending=0 attempted=0 completed=0 failed=0 retried=0 quarantined=0 pendingAfter=0 processed=0 pending=0"
+     },
+     {
+      "ts": "2026-12-18T02:45:03.896Z",
+      "msg": "gam pipeline: session=session-91efb521-9444-4e73-aa70-268481cb3cb3 fresh=1 previousPending=0 attempted=0 completed=0 failed=0 retried=0 quarantined=0 pendingAfter=0 processed=0 pending=0"
+     }
+    ],
+    "quarantineCreated": 0,
+    "quarantineList": [],
+    "nodesTotalAtEnd": 3176,
+    "pointersTotalAtEnd": 9578,
+    "nodesGrowthInWindow": 34,
+    "pointersGrowthInWindow": 121,
+    "queueJobsCreated": 1,
+    "queueCompletes": 1
+   }
+  ],
+  "cumulativeTo72": {
+   "start": "2026-12-15T07:56:21.716Z",
+   "end": "2026-12-18T07:56:21.716Z",
+   "hours": 72,
+   "logLines": 313,
+   "pipelineLines": 47,
+   "pipelineFailedLines": 19,
+   "pipelineSessions": 9,
+   "sum": {
+    "fresh": 34,
+    "attempted": 19,
+    "completed": 2,
+    "failed": 17,
+    "retried": 0,
+    "quarantined": 17,
+    "processed": 19
+   },
+   "errCodes": {
+    "CONSOLIDATION_GRAPH_INVALID": 9,
+    "failedLine": 10
+   },
+   "errorLikeLines": 45,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [
+    {
+     "ts": "2026-12-15T07:59:25.239Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=2 previousPending=16 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=14 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T07:59:25.693Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=14 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=12 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.056Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=12 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=10 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.636Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=10 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=8 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pending"
+    }
+   ],
+   "quarantineCreated": 13,
+   "quarantineList": [
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:31.083Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_02ecb250c05359957fa41d58c062576d.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.005Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_4cc908b9755d3d90f509c9dc14747cd9.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:25.751Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_571443ad1ea6802aed667ff65722d87b.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.871Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_6a4d4937d68d7469cbc366c5757618d6.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:30.634Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_6afbc2bd93667b41285032ffd93a4bee.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:29.769Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_8639b0b932d8953b6d3bc2edd91b4719.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:27.110Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_9852c60d6c1f16ba253442661ae8b82f.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:26.664Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+     "file": "quarantine_a06a2d9142416fb16998d682107bcea3.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:26.179Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+     "file": "quarantine_b7fdbd34bc86514a4976091e0d61b36f.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:27.553Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_bfbd4d7ce846704d708885c1e1559017.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:30.220Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_d035fa1df8c088a0ce7fee1506a8cfcb.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.434Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_e49b7a15d030ab0d68443d858f75c149.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:31.526Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment",
+     "file": "quarantine_e9de9819a9d76f1e77205641805ddaca.json"
+    }
+   ],
+   "nodesTotalAtEnd": 3176,
+   "pointersTotalAtEnd": 9578,
+   "nodesGrowthInWindow": 229,
+   "pointersGrowthInWindow": 670,
+   "queueJobsCreated": 3,
+   "queueCompletes": 19
+  },
+  "toNow": {
+   "start": "2026-12-15T07:56:21.716Z",
+   "end": "2026-12-18T11:19:28.293Z",
+   "hours": 75.39,
+   "logLines": 360,
+   "pipelineLines": 49,
+   "pipelineFailedLines": 19,
+   "pipelineSessions": 10,
+   "sum": {
+    "fresh": 37,
+    "attempted": 19,
+    "completed": 2,
+    "failed": 17,
+    "retried": 0,
+    "quarantined": 17,
+    "processed": 19
+   },
+   "errCodes": {
+    "CONSOLIDATION_GRAPH_INVALID": 9,
+    "failedLine": 10
+   },
+   "errorLikeLines": 47,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [
+    {
+     "ts": "2026-12-15T07:59:25.239Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=2 previousPending=16 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=14 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T07:59:25.693Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=14 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=12 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.056Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=12 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=10 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.636Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=10 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=8 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pending"
+    }
+   ],
+   "quarantineCreated": 13,
+   "quarantineList": [
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:31.083Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_02ecb250c05359957fa41d58c062576d.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.005Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_4cc908b9755d3d90f509c9dc14747cd9.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:25.751Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_571443ad1ea6802aed667ff65722d87b.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.871Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_6a4d4937d68d7469cbc366c5757618d6.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:30.634Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_6afbc2bd93667b41285032ffd93a4bee.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:29.769Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_8639b0b932d8953b6d3bc2edd91b4719.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:27.110Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_9852c60d6c1f16ba253442661ae8b82f.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:26.664Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+     "file": "quarantine_a06a2d9142416fb16998d682107bcea3.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:26.179Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+     "file": "quarantine_b7fdbd34bc86514a4976091e0d61b36f.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:27.553Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_bfbd4d7ce846704d708885c1e1559017.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:30.220Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_d035fa1df8c088a0ce7fee1506a8cfcb.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.434Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_e49b7a15d030ab0d68443d858f75c149.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:31.526Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment",
+     "file": "quarantine_e9de9819a9d76f1e77205641805ddaca.json"
+    }
+   ],
+   "nodesTotalAtEnd": 3176,
+   "pointersTotalAtEnd": 9578,
+   "nodesGrowthInWindow": 229,
+   "pointersGrowthInWindow": 670,
+   "queueJobsCreated": 3,
+   "queueCompletes": 19
+  }
+ },
+ "segmentsStats": [
+  {
+   "label": "0.55.0 dsh-engram-0.55.0-r1.tgz",
+   "start": "2026-12-07T06:35:41.952Z",
+   "end": "2026-12-12T01:00:01.344Z",
+   "hours": 114.41,
+   "logLines": 352,
+   "pipelineLines": 0,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 0,
+   "sum": {
+    "fresh": 0,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 0
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 17,
+   "pointersTotalAtEnd": 33,
+   "nodesGrowthInWindow": 17,
+   "pointersGrowthInWindow": 33,
+   "queueJobsCreated": 0,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.55.0 dsh-engram-0.55.0-r2.tgz",
+   "start": "2026-12-12T01:00:01.344Z",
+   "end": "2026-12-12T08:20:23.076Z",
+   "hours": 7.34,
+   "logLines": 60,
+   "pipelineLines": 18,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 3,
+   "sum": {
+    "fresh": 52,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 8
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 230,
+   "pointersTotalAtEnd": 794,
+   "nodesGrowthInWindow": 213,
+   "pointersGrowthInWindow": 761,
+   "queueJobsCreated": 8,
+   "queueCompletes": 8
+  },
+  {
+   "label": "0.55.0 dsh-engram-0.55.0-r3.tgz",
+   "start": "2026-12-12T08:20:23.076Z",
+   "end": "2026-12-12T08:46:32.538Z",
+   "hours": 0.44,
+   "logLines": 15,
+   "pipelineLines": 1,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 1,
+   "sum": {
+    "fresh": 2,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 1
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 256,
+   "pointersTotalAtEnd": 890,
+   "nodesGrowthInWindow": 26,
+   "pointersGrowthInWindow": 96,
+   "queueJobsCreated": 1,
+   "queueCompletes": 1
+  },
+  {
+   "label": "0.55.0 dsh-engram-0.55.0-r4.tgz",
+   "start": "2026-12-12T08:46:32.538Z",
+   "end": "2026-12-12T11:49:52.040Z",
+   "hours": 3.06,
+   "logLines": 18,
+   "pipelineLines": 4,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 2,
+   "sum": {
+    "fresh": 6,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 1
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 293,
+   "pointersTotalAtEnd": 1025,
+   "nodesGrowthInWindow": 37,
+   "pointersGrowthInWindow": 135,
+   "queueJobsCreated": 1,
+   "queueCompletes": 1
+  },
+  {
+   "label": "0.55.0 dsh-engram-0.55.0-r5.tgz",
+   "start": "2026-12-12T11:49:52.040Z",
+   "end": "2026-12-12T15:17:15.192Z",
+   "hours": 3.46,
+   "logLines": 80,
+   "pipelineLines": 52,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 9,
+   "sum": {
+    "fresh": 60,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 5
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 2,
+   "quarantineList": [
+    {
+     "createdAt": "2026-12-12T14:37:56.701Z",
+     "mtime": "2026-12-12T14:37:56.704Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[13].from: from is out of range",
+     "file": "quarantine_6be476498d7cf5b58074c833d2c4c408.json"
+    },
+    {
+     "createdAt": "2026-12-12T12:43:52.900Z",
+     "mtime": "2026-12-13T10:40:40.365Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[14].to: to is out of range",
+     "file": "quarantine_8e86c3edeff5214a31ef4890ee70bdb2.json"
+    }
+   ],
+   "nodesTotalAtEnd": 389,
+   "pointersTotalAtEnd": 1349,
+   "nodesGrowthInWindow": 96,
+   "pointersGrowthInWindow": 324,
+   "queueJobsCreated": 5,
+   "queueCompletes": 5
+  },
+  {
+   "label": "0.55.0 dsh-engram-0.55.0-r6.tgz",
+   "start": "2026-12-12T15:17:15.192Z",
+   "end": "2026-12-12T15:29:47.505Z",
+   "hours": 0.21,
+   "logLines": 15,
+   "pipelineLines": 1,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 1,
+   "sum": {
+    "fresh": 1,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 0
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 389,
+   "pointersTotalAtEnd": 1349,
+   "nodesGrowthInWindow": 0,
+   "pointersGrowthInWindow": 0,
+   "queueJobsCreated": 0,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.55.0 dsh-engram-0.55.0-r7.tgz",
+   "start": "2026-12-12T15:29:47.505Z",
+   "end": "2026-12-13T02:24:54.569Z",
+   "hours": 10.92,
+   "logLines": 19,
+   "pipelineLines": 5,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 2,
+   "sum": {
+    "fresh": 4,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 1
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 412,
+   "pointersTotalAtEnd": 1423,
+   "nodesGrowthInWindow": 23,
+   "pointersGrowthInWindow": 74,
+   "queueJobsCreated": 1,
+   "queueCompletes": 1
+  },
+  {
+   "label": "0.55.0 dsh-engram-0.55.0-r8.tgz",
+   "start": "2026-12-13T02:24:54.569Z",
+   "end": "2026-12-13T04:47:16.822Z",
+   "hours": 2.37,
+   "logLines": 34,
+   "pipelineLines": 20,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 6,
+   "sum": {
+    "fresh": 2,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 0
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 886,
+   "pointersTotalAtEnd": 2772,
+   "nodesGrowthInWindow": 474,
+   "pointersGrowthInWindow": 1349,
+   "queueJobsCreated": 0,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.56.0 dsh-engram-0.56.0.tgz",
+   "start": "2026-12-13T04:47:16.822Z",
+   "end": "2026-12-13T12:13:57.148Z",
+   "hours": 7.44,
+   "logLines": 43,
+   "pipelineLines": 15,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 5,
+   "sum": {
+    "fresh": 4,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 0
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 2888,
+   "pointersTotalAtEnd": 8700,
+   "nodesGrowthInWindow": 2002,
+   "pointersGrowthInWindow": 5928,
+   "queueJobsCreated": 0,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.57.0 dsh-engram-0.57.0.tgz",
+   "start": "2026-12-13T12:13:57.148Z",
+   "end": "2026-12-13T14:08:22.377Z",
+   "hours": 1.91,
+   "logLines": 100,
+   "pipelineLines": 2,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 2,
+   "sum": {
+    "fresh": 0,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 0
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 2888,
+   "pointersTotalAtEnd": 8700,
+   "nodesGrowthInWindow": 0,
+   "pointersGrowthInWindow": 0,
+   "queueJobsCreated": 0,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.58.0 dsh-engram-0.58.0.tgz",
+   "start": "2026-12-13T14:08:22.377Z",
+   "end": "2026-12-13T14:45:47.595Z",
+   "hours": 0.62,
+   "logLines": 38,
+   "pipelineLines": 8,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 3,
+   "sum": {
+    "fresh": 0,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 0
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 2889,
+   "pointersTotalAtEnd": 8702,
+   "nodesGrowthInWindow": 1,
+   "pointersGrowthInWindow": 2,
+   "queueJobsCreated": 0,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.58.1 dsh-engram-0.58.1.tgz",
+   "start": "2026-12-13T14:45:47.595Z",
+   "end": "2026-12-13T15:41:39.014Z",
+   "hours": 0.93,
+   "logLines": 33,
+   "pipelineLines": 3,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 1,
+   "sum": {
+    "fresh": 19,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 3
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 2913,
+   "pointersTotalAtEnd": 8791,
+   "nodesGrowthInWindow": 24,
+   "pointersGrowthInWindow": 89,
+   "queueJobsCreated": 3,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.59.0 dsh-engram-0.59.0.tgz",
+   "start": "2026-12-13T15:41:39.014Z",
+   "end": "2026-12-13T17:02:57.201Z",
+   "hours": 1.36,
+   "logLines": 48,
+   "pipelineLines": 3,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 1,
+   "sum": {
+    "fresh": 6,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 6
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 2925,
+   "pointersTotalAtEnd": 8834,
+   "nodesGrowthInWindow": 12,
+   "pointersGrowthInWindow": 43,
+   "queueJobsCreated": 1,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.59.1 dsh-engram-0.59.1.tgz",
+   "start": "2026-12-13T17:02:57.201Z",
+   "end": "2026-12-15T07:44:18.377Z",
+   "hours": 38.69,
+   "logLines": 162,
+   "pipelineLines": 57,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 22,
+   "sum": {
+    "fresh": 87,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 86
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 14,
+   "quarantineList": [
+    {
+     "createdAt": "2026-12-15T04:58:04.885Z",
+     "mtime": "2026-12-15T04:58:04.887Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+     "file": "quarantine_188e161a0dce4ef30c08d89fd131fc1b.json"
+    },
+    {
+     "createdAt": "2026-12-15T05:41:34.789Z",
+     "mtime": "2026-12-15T05:41:34.807Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[9].from: from is out of range",
+     "file": "quarantine_45f9ee59c4296fd56d2667f33ab6b076.json"
+    },
+    {
+     "createdAt": "2026-12-15T07:34:24.853Z",
+     "mtime": "2026-12-15T07:34:24.855Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[12].to: to is out of range",
+     "file": "quarantine_608c1652e9633eb9b9b8ea4aeee9e32b.json"
+    },
+    {
+     "createdAt": "2026-12-15T05:41:03.984Z",
+     "mtime": "2026-12-15T05:41:03.984Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[11]: self relation is not allowed",
+     "file": "quarantine_6c92a93a05f49f976d71ca782b8220fe.json"
+    },
+    {
+     "createdAt": "2026-12-15T01:31:20.901Z",
+     "mtime": "2026-12-15T01:31:20.902Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[8].to: to is out of range",
+     "file": "quarantine_838a7d785e569ccc7d50a3ac9444fe6b.json"
+    },
+    {
+     "createdAt": "2026-12-14T04:31:16.200Z",
+     "mtime": "2026-12-14T04:31:16.201Z",
+     "code": "CONSOLIDATION_BAD_JSON",
+     "error": "model output JSON parse failed: Expected ',' or '}' after property value in JSON at position 117 (line 1 column 118)",
+     "file": "quarantine_903bf4fd23c17d37b69750d6ede44917.json"
+    },
+    {
+     "createdAt": "2026-12-15T05:40:55.869Z",
+     "mtime": "2026-12-15T05:40:55.871Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[16].to: to is out of range",
+     "file": "quarantine_942e9ff220026bb169e14629e853f993.json"
+    },
+    {
+     "createdAt": "2026-12-15T02:45:49.096Z",
+     "mtime": "2026-12-15T02:45:49.098Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[9].role: role must be one of causal/supports/contradicts/mention/cross",
+     "file": "quarantine_9f1d4c1fe798bfef44c82696183d222f.json"
+    },
+    {
+     "createdAt": "2026-12-14T16:26:21.378Z",
+     "mtime": "2026-12-14T16:26:21.379Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[12].from: from is out of range",
+     "file": "quarantine_a188b8dd90b8c94b233db57f0092ab83.json"
+    },
+    {
+     "createdAt": "2026-12-15T02:41:28.477Z",
+     "mtime": "2026-12-15T02:41:28.479Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[10]: self relation is not allowed",
+     "file": "quarantine_a6f6740046c0528f00744296bd0acc23.json"
+    },
+    {
+     "createdAt": "2026-12-14T23:39:22.771Z",
+     "mtime": "2026-12-14T23:39:22.773Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[28].to: to is out of range",
+     "file": "quarantine_c8f9e50b2b1a1e7c0b5144a952fd44cb.json"
+    },
+    {
+     "createdAt": "2026-12-15T07:34:33.476Z",
+     "mtime": "2026-12-15T07:34:33.477Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[18].to: to is out of range",
+     "file": "quarantine_ded11c45d73145d70d298f55f8ad220a.json"
+    },
+    {
+     "createdAt": "2026-12-15T04:43:28.534Z",
+     "mtime": "2026-12-15T04:43:28.535Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[3]: self relation is not allowed",
+     "file": "quarantine_ecbb7a3f0b4fd0333ae3c73dec641a61.json"
+    },
+    {
+     "createdAt": "2026-12-14T23:39:10.068Z",
+     "mtime": "2026-12-14T23:39:10.071Z",
+     "code": "CONSOLIDATION_SCHEMA_INVALID",
+     "error": "consolidation schema invalid at $.relations[10].to: to is out of range",
+     "file": "quarantine_f07dc225b8d6d82d76c23e4a9eff7e66.json"
+    }
+   ],
+   "nodesTotalAtEnd": 2947,
+   "pointersTotalAtEnd": 8908,
+   "nodesGrowthInWindow": 22,
+   "pointersGrowthInWindow": 74,
+   "queueJobsCreated": 12,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.59.1 dsh-engram-0.60.0.tgz",
+   "start": "2026-12-15T07:44:18.377Z",
+   "end": "2026-12-15T07:56:21.716Z",
+   "hours": 0.2,
+   "logLines": 16,
+   "pipelineLines": 0,
+   "pipelineFailedLines": 0,
+   "pipelineSessions": 0,
+   "sum": {
+    "fresh": 0,
+    "attempted": 0,
+    "completed": 0,
+    "failed": 0,
+    "retried": 0,
+    "quarantined": 0,
+    "processed": 0
+   },
+   "errCodes": {},
+   "errorLikeLines": 0,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [],
+   "quarantineCreated": 0,
+   "quarantineList": [],
+   "nodesTotalAtEnd": 2947,
+   "pointersTotalAtEnd": 8908,
+   "nodesGrowthInWindow": 0,
+   "pointersGrowthInWindow": 0,
+   "queueJobsCreated": 0,
+   "queueCompletes": 0
+  },
+  {
+   "label": "0.60.0 dsh-engram-0.60.0.tgz",
+   "start": "2026-12-15T07:56:21.716Z",
+   "end": "2026-12-18T11:19:28.293Z",
+   "hours": 75.39,
+   "logLines": 360,
+   "pipelineLines": 49,
+   "pipelineFailedLines": 19,
+   "pipelineSessions": 10,
+   "sum": {
+    "fresh": 37,
+    "attempted": 19,
+    "completed": 2,
+    "failed": 17,
+    "retried": 0,
+    "quarantined": 17,
+    "processed": 19
+   },
+   "errCodes": {
+    "CONSOLIDATION_GRAPH_INVALID": 9,
+    "failedLine": 10
+   },
+   "errorLikeLines": 47,
+   "timeoutBlockedLines": 0,
+   "timeoutBlockedSamples": [],
+   "errorLikeSamples": [
+    {
+     "ts": "2026-12-15T07:59:25.239Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=2 previousPending=16 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=14 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T07:59:25.693Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=14 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=12 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.056Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=12 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=10 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pendin"
+    },
+    {
+     "ts": "2026-12-15T08:00:32.636Z",
+     "msg": "gam pipeline: session=session-b7c09552-b53a-4d97-bd1a-d187770c6562 fresh=1 previousPending=10 attempted=2 completed=0 failed=2 retried=0 quarantined=2 pendingAfter=8 processed=2 errors=CONSOLIDATION_GRAPH_INVALID pending"
+    }
+   ],
+   "quarantineCreated": 13,
+   "quarantineList": [
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:31.083Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_02ecb250c05359957fa41d58c062576d.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.005Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_4cc908b9755d3d90f509c9dc14747cd9.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:25.751Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_571443ad1ea6802aed667ff65722d87b.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.871Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_6a4d4937d68d7469cbc366c5757618d6.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:30.634Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_6afbc2bd93667b41285032ffd93a4bee.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:29.769Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_8639b0b932d8953b6d3bc2edd91b4719.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:27.110Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment, atomic:fragment, atomic:fragment, atomic:fragment",
+     "file": "quarantine_9852c60d6c1f16ba253442661ae8b82f.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:26.664Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+     "file": "quarantine_a06a2d9142416fb16998d682107bcea3.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:26.179Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment, atomic:fragment, atomic:hole",
+     "file": "quarantine_b7fdbd34bc86514a4976091e0d61b36f.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:27.553Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment, atomic:fragment",
+     "file": "quarantine_bfbd4d7ce846704d708885c1e1559017.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:30.220Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_d035fa1df8c088a0ce7fee1506a8cfcb.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:28.434Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: atomic:fragment",
+     "file": "quarantine_e49b7a15d030ab0d68443d858f75c149.json"
+    },
+    {
+     "createdAt": "2026-12-16T05:44:10.696Z",
+     "mtime": "2026-12-16T05:44:31.526Z",
+     "code": "CONSOLIDATION_QUALITY_REJECTED",
+     "error": "passive quality gate rejected: theme:fragment",
+     "file": "quarantine_e9de9819a9d76f1e77205641805ddaca.json"
+    }
+   ],
+   "nodesTotalAtEnd": 3176,
+   "pointersTotalAtEnd": 9578,
+   "nodesGrowthInWindow": 229,
+   "pointersGrowthInWindow": 670,
+   "queueJobsCreated": 3,
+   "queueCompletes": 19
+  }
+ ]
+}
