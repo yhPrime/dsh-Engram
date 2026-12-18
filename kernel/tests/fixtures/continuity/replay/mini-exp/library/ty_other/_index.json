@@ -1,0 +1,39 @@
+{
+  "typeId": "ty_other",
+  "families": [
+    {
+      "file": "library/ty_other/git 操作~6cd28786.jsonl",
+      "family": "git 操作",
+      "count": 1,
+      "bytes": 1748,
+      "latestTs": "2026-12-11T16:13:21.150Z",
+      "hash": "18c95a658e443020848a7a06b2befac920190e06"
+    },
+    {
+      "file": "library/ty_other/改代码~eb01509c.jsonl",
+      "family": "改代码",
+      "count": 3,
+      "bytes": 6191,
+      "latestTs": "2026-12-13T09:13:58.203Z",
+      "hash": "21ea46256d3609bd91be3c3908965ab5620fd7e5"
+    },
+    {
+      "file": "library/ty_other/定位问题~2d2050f5.jsonl",
+      "family": "定位问题",
+      "count": 1,
+      "bytes": 1990,
+      "latestTs": "2026-12-02T15:46:35.310Z",
+      "hash": "2df795477823383d7af1214bfd849b25ee101abb"
+    },
+    {
+      "file": "library/ty_other/未分族~644130c9.jsonl",
+      "family": "未分族",
+      "count": 1,
+      "bytes": 2373,
+      "latestTs": "2026-11-23T16:55:04.606Z",
+      "hash": "b6f2c0b06d6fd5073006cb959b16c4d7092f5872"
+    }
+  ],
+  "unfiled": 1,
+  "total": 6
+}

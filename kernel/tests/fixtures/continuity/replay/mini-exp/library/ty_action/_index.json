@@ -1,0 +1,143 @@
+{
+  "typeId": "ty_action",
+  "families": [
+    {
+      "file": "library/ty_action/git 推送~9a1c7fec.jsonl",
+      "family": "git 推送",
+      "count": 1,
+      "bytes": 1260,
+      "latestTs": "2026-11-09T07:37:05.810Z",
+      "hash": "ff43d8826aae78a66d326fcfd52bc90d5f075df0"
+    },
+    {
+      "file": "library/ty_action/写脚本~2f70e3fc.jsonl",
+      "family": "写脚本",
+      "count": 3,
+      "bytes": 3824,
+      "latestTs": "2026-11-11T09:26:01.133Z",
+      "hash": "4a42af09f56268794ca67975055ac10697419abe"
+    },
+    {
+      "file": "library/ty_action/出题~bfbe7d81.jsonl",
+      "family": "出题",
+      "count": 1,
+      "bytes": 2494,
+      "latestTs": "2026-11-28T05:57:17.225Z",
+      "hash": "ecf49829e0170a10c8c1f82d3ead578e045224b7"
+    },
+    {
+      "file": "library/ty_action/发布构建~3f748869.jsonl",
+      "family": "发布构建",
+      "count": 1,
+      "bytes": 631,
+      "latestTs": "2026-11-12T01:04:43.322Z",
+      "hash": "2033521c4ec519f72c250b68a88b72c7b4cfdecd"
+    },
+    {
+      "file": "library/ty_action/回滚恢复~d4e740d0.jsonl",
+      "family": "回滚恢复",
+      "count": 1,
+      "bytes": 1389,
+      "latestTs": "2026-11-10T02:27:17.125Z",
+      "hash": "6617624553953c6f1debc06265607c0b95d0cb6a"
+    },
+    {
+      "file": "library/ty_action/提交改动~5753e7a3.jsonl",
+      "family": "提交改动",
+      "count": 2,
+      "bytes": 3111,
+      "latestTs": "2026-11-21T00:29:41.832Z",
+      "hash": "9248601ace641c2f7ca6cf6e72f546eb29928df5"
+    },
+    {
+      "file": "library/ty_action/改文档~dbfc5a8f.jsonl",
+      "family": "改文档",
+      "count": 3,
+      "bytes": 3079,
+      "latestTs": "2026-11-16T13:40:05.963Z",
+      "hash": "25933c19d259d6a055c9fc331d07ac679a650ee9"
+    },
+    {
+      "file": "library/ty_action/改缓存~f967c70d.jsonl",
+      "family": "改缓存",
+      "count": 1,
+      "bytes": 1226,
+      "latestTs": "2026-11-13T16:09:08.922Z",
+      "hash": "f63ee23223510b77d9c4b640abc0072a760b7ecb"
+    },
+    {
+      "file": "library/ty_action/改设计~ecdde072.jsonl",
+      "family": "改设计",
+      "count": 1,
+      "bytes": 1623,
+      "latestTs": "2026-11-14T01:06:28.184Z",
+      "hash": "5a197a2cf6f63ca08bb040b034020aae8168f2ec"
+    },
+    {
+      "file": "library/ty_action/解析 asar~ad0f6a8d.jsonl",
+      "family": "解析 asar",
+      "count": 1,
+      "bytes": 1642,
+      "latestTs": "2026-11-07T04:02:55.609Z",
+      "hash": "78dfe442c0a51caa4212af8a214069debfa639cc"
+    },
+    {
+      "file": "library/ty_action/验收产物~3b93cd22.jsonl",
+      "family": "验收产物",
+      "count": 5,
+      "bytes": 14832,
+      "latestTs": "2026-11-29T03:08:02.030Z",
+      "hash": "79eb97795c6a0a66a7d40c23dded5717aa2b2a87"
+    },
+    {
+      "file": "library/ty_action/改代码~eb01509c.jsonl",
+      "family": "改代码",
+      "count": 1,
+      "bytes": 706,
+      "latestTs": "2026-11-11T09:32:51.456Z",
+      "hash": "5914a5ec2cfd91545eceae854959de6c96cc9839"
+    },
+    {
+      "file": "library/ty_action/写断言~5bdcb0c6.jsonl",
+      "family": "写断言",
+      "count": 10,
+      "bytes": 24468,
+      "latestTs": "2026-12-01T04:11:19.891Z",
+      "hash": "041f0abe7998ff87d753e4ab40af87895a09eb0f"
+    },
+    {
+      "file": "library/ty_action/核对结果~bdd52b88.jsonl",
+      "family": "核对结果",
+      "count": 1,
+      "bytes": 1454,
+      "latestTs": "2026-10-29T05:47:13.414Z",
+      "hash": "b0098c93b69b8fbdca5e12ec4661d4a9bbad2b8a"
+    },
+    {
+      "file": "library/ty_action/定位问题~2d2050f5.jsonl",
+      "family": "定位问题",
+      "count": 1,
+      "bytes": 2097,
+      "latestTs": "2026-11-20T01:57:36.801Z",
+      "hash": "27b41c62b81daae19a894af3e368735e3ed98f62"
+    },
+    {
+      "file": "library/ty_action/跑探针~f15191a0.jsonl",
+      "family": "跑探针",
+      "count": 1,
+      "bytes": 742,
+      "latestTs": "2026-11-19T04:12:50.304Z",
+      "hash": "54043edc035664b1b826aac772fcbda85db78366"
+    },
+    {
+      "file": "library/ty_action/跑校验~276f16a5.jsonl",
+      "family": "跑校验",
+      "count": 7,
+      "bytes": 18330,
+      "latestTs": "2026-12-01T04:11:09.976Z",
+      "hash": "9573b19e0a61d6fb56dd212798e90fcc50a643c9"
+    }
+  ],
+  "unfiled": 0,
+  "total": 41
+}

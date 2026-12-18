@@ -1,0 +1,1304 @@
+{
+  "schema": 3,
+  "version": 1,
+  "types": [
+    {
+      "id": "ty_d8972160",
+      "name": "发布流程"
+    },
+    {
+      "id": "ty_action",
+      "name": "动作经验"
+    },
+    {
+      "id": "ty_other",
+      "name": "未分类",
+      "system": true
+    },
+    {
+      "id": "ty_78a579cd",
+      "name": "测试"
+    },
+    {
+      "id": "ty_d143fcd1",
+      "name": "课件改版"
+    },
+    {
+      "id": "ty_ebc499ac",
+      "name": "改设计"
+    },
+    {
+      "id": "ty_8c79b570",
+      "name": "工具经验"
+    },
+    {
+      "id": "ty_ce7311ff",
+      "name": "技能库维护"
+    },
+    {
+      "id": "ty_0e46a596",
+      "name": "定位问题"
+    },
+    {
+      "id": "ty_aeff75a5",
+      "name": "外部工具"
+    },
+    {
+      "id": "ty_044ab7ec",
+      "name": "工程"
+    },
+    {
+      "id": "ty_6b94866a",
+      "name": "环境坑"
+    },
+    {
+      "id": "ty_065e86f5",
+      "name": "插件集成"
+    },
+    {
+      "id": "ty_07c0ffc7",
+      "name": "Windows权限与沙箱"
+    },
+    {
+      "id": "ty_f48acceb",
+      "name": "环境排障"
+    },
+    {
+      "id": "ty_c37aec23",
+      "name": "前端性能验证"
+    },
+    {
+      "id": "ty_b75e7b97",
+      "name": "验证环境"
+    },
+    {
+      "id": "ty_9e70eb78",
+      "name": "跨平台适配"
+    },
+    {
+      "id": "ty_00be0be1",
+      "name": "环境部署"
+    },
+    {
+      "id": "ty_d26b3f24",
+      "name": "宿主能力边界"
+    },
+    {
+      "id": "ty_1dad8338",
+      "name": "迁移数据",
+      "description": "",
+      "createdAt": "2026-12-13T08:32:18.748Z",
+      "source": "model-created"
+    },
+    {
+      "id": "ty_3a991a17",
+      "name": "纠正与验证",
+      "description": "",
+      "createdAt": "2026-12-13T09:42:38.214Z",
+      "source": "model-created"
+    }
+  ],
+  "clusters": [
+    {
+      "id": "ty_d8972160",
+      "typeId": "ty_d8972160",
+      "name": "发布流程",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_action",
+      "typeId": "ty_action",
+      "name": "动作经验",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [
+          "git",
+          "doc",
+          "code",
+          "env",
+          "sheet",
+          "robot"
+        ],
+        "tokens": [
+          "dsh",
+          "git",
+          "docx",
+          "json",
+          "seed",
+          "11",
+          "18",
+          "a4",
+          "ai",
+          "attention",
+          "com",
+          "error",
+          "github",
+          "node",
+          "pending",
+          "push"
+        ],
+        "cgrams": [
+          "失败",
+          "一次",
+          "必须",
+          "判据",
+          "不是",
+          "产物",
+          "怎么",
+          "提交",
+          "断言",
+          "验收",
+          "交付",
+          "口径",
+          "成功",
+          "版本",
+          "而不",
+          "脚本",
+          "人值",
+          "值守",
+          "关键",
+          "内容",
+          "实际",
+          "文件",
+          "文档",
+          "无人"
+        ]
+      },
+      "stats": {
+        "count": 41,
+        "success": 10,
+        "fail": 13,
+        "uses": 41,
+        "lastUsedAt": "2026-12-01T04:11:19.891Z",
+        "steps": 41
+      }
+    },
+    {
+      "id": "ty_other",
+      "typeId": "ty_other",
+      "name": "未分类",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [
+          "git",
+          "doc",
+          "code"
+        ],
+        "tokens": [
+          "diff",
+          "dsh",
+          "engram",
+          "engram_",
+          "git",
+          "windows",
+          "add",
+          "ai",
+          "apply",
+          "assert",
+          "cached",
+          "check",
+          "commit",
+          "crlf",
+          "defined",
+          "dev"
+        ],
+        "cgrams": [
+          "仓库",
+          "文档",
+          "库里",
+          "提交",
+          "改动",
+          "文件",
+          "测试",
+          "重建",
+          "一个",
+          "一前",
+          "一化",
+          "一正",
+          "一致",
+          "上改",
+          "不一",
+          "不影",
+          "不重",
+          "与行",
+          "与语",
+          "两处",
+          "个工",
+          "个文",
+          "义去",
+          "书分"
+        ]
+      },
+      "stats": {
+        "count": 6,
+        "success": 6,
+        "fail": 0,
+        "uses": 6,
+        "lastUsedAt": "2026-12-13T09:13:58.203Z",
+        "steps": 6
+      }
+    },
+    {
+      "id": "ty_78a579cd",
+      "typeId": "ty_78a579cd",
+      "name": "测试",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [
+          "git"
+        ],
+        "tokens": [
+          "eigenflux",
+          "feed",
+          "feedback",
+          "status",
+          "backlog",
+          "pending",
+          "processed_count"
+        ],
+        "cgrams": [
+          "心跳",
+          "提交",
+          "一批",
+          "一轮",
+          "不能",
+          "不要",
+          "交最",
+          "何确",
+          "入库",
+          "关闭",
+          "写进",
+          "分后",
+          "分批",
+          "判定",
+          "判断",
+          "刻用",
+          "前关",
+          "发生",
+          "同周",
+          "后一",
+          "后如",
+          "后必",
+          "后立",
+          "否已"
+        ]
+      },
+      "stats": {
+        "count": 2,
+        "success": 1,
+        "fail": 1,
+        "uses": 2,
+        "lastUsedAt": "2026-12-06T13:06:30.474Z",
+        "steps": 2
+      }
+    },
+    {
+      "id": "ty_d143fcd1",
+      "typeId": "ty_d143fcd1",
+      "name": "课件改版",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_ebc499ac",
+      "typeId": "ty_ebc499ac",
+      "name": "改设计",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [
+          "code",
+          "doc"
+        ],
+        "tokens": [
+          "ctx",
+          "dom",
+          "dsh",
+          "get",
+          "host",
+          "projection",
+          "session"
+        ],
+        "cgrams": [
+          "上下",
+          "下发",
+          "下文",
+          "主公",
+          "主题",
+          "人渲",
+          "从别",
+          "件拿",
+          "件要",
+          "先确",
+          "公开",
+          "出的",
+          "分档",
+          "别人",
+          "别的",
+          "半下",
+          "取数",
+          "只读",
+          "可用",
+          "可靠",
+          "宿主",
+          "展点",
+          "开扩",
+          "性分"
+        ]
+      },
+      "stats": {
+        "count": 1,
+        "success": 1,
+        "fail": 0,
+        "uses": 1,
+        "lastUsedAt": "2026-11-29T16:53:12.389Z",
+        "steps": 1
+      }
+    },
+    {
+      "id": "ty_8c79b570",
+      "typeId": "ty_8c79b570",
+      "name": "工具经验",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_ce7311ff",
+      "typeId": "ty_ce7311ff",
+      "name": "技能库维护",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_0e46a596",
+      "typeId": "ty_0e46a596",
+      "name": "定位问题",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_aeff75a5",
+      "typeId": "ty_aeff75a5",
+      "name": "外部工具",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_044ab7ec",
+      "typeId": "ty_044ab7ec",
+      "name": "工程",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_6b94866a",
+      "typeId": "ty_6b94866a",
+      "name": "环境坑",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_065e86f5",
+      "typeId": "ty_065e86f5",
+      "name": "插件集成",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_07c0ffc7",
+      "typeId": "ty_07c0ffc7",
+      "name": "Windows权限与沙箱",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_f48acceb",
+      "typeId": "ty_f48acceb",
+      "name": "环境排障",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_c37aec23",
+      "typeId": "ty_c37aec23",
+      "name": "前端性能验证",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [
+          "git"
+        ],
+        "tokens": [
+          "add",
+          "agent",
+          "git",
+          "head",
+          "log",
+          "reflog"
+        ],
+        "cgrams": [
+          "交前",
+          "交安",
+          "交的",
+          "产物",
+          "人提",
+          "仓库",
+          "他人",
+          "会话",
+          "入提",
+          "别的",
+          "前用",
+          "同一",
+          "否已",
+          "复核",
+          "安全",
+          "对构",
+          "己改",
+          "已被",
+          "并核",
+          "并行",
+          "库有",
+          "建产",
+          "归属",
+          "扫入"
+        ]
+      },
+      "stats": {
+        "count": 1,
+        "success": 1,
+        "fail": 0,
+        "uses": 1,
+        "lastUsedAt": "2026-11-28T11:40:50.620Z",
+        "steps": 1
+      }
+    },
+    {
+      "id": "ty_b75e7b97",
+      "typeId": "ty_b75e7b97",
+      "name": "验证环境",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_9e70eb78",
+      "typeId": "ty_9e70eb78",
+      "name": "跨平台适配",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_00be0be1",
+      "typeId": "ty_00be0be1",
+      "name": "环境部署",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_d26b3f24",
+      "typeId": "ty_d26b3f24",
+      "name": "宿主能力边界",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_1dad8338",
+      "typeId": "ty_1dad8338",
+      "name": "迁移数据",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [],
+        "tokens": [],
+        "cgrams": []
+      },
+      "stats": {
+        "count": 0,
+        "success": 0,
+        "fail": 0,
+        "uses": 0,
+        "lastUsedAt": "",
+        "steps": 0
+      }
+    },
+    {
+      "id": "ty_3a991a17",
+      "typeId": "ty_3a991a17",
+      "name": "纠正与验证",
+      "description": "",
+      "system": "experience",
+      "version": 1,
+      "signature": {
+        "artifacts": [
+          "doc",
+          "env"
+        ],
+        "tokens": [
+          "engram_",
+          "197",
+          "dev",
+          "dpapi",
+          "dsh",
+          "engram"
+        ],
+        "cgrams": [
+          "个套",
+          "仓验",
+          "件跑",
+          "作树",
+          "侧间",
+          "全跑",
+          "全量",
+          "具名",
+          "前工",
+          "单独",
+          "名重",
+          "后当",
+          "否完",
+          "境用",
+          "复扫",
+          "套件",
+          "完全",
+          "工作",
+          "工具",
+          "引用",
+          "当前",
+          "得通",
+          "据侧",
+          "接引"
+        ]
+      },
+      "stats": {
+        "count": 1,
+        "success": 1,
+        "fail": 0,
+        "uses": 1,
+        "lastUsedAt": "2026-12-13T09:42:38.215Z",
+        "steps": 1
+      }
+    }
+  ],
+  "buckets": [
+    {
+      "file": "library/ty_action/git 推送~9a1c7fec.jsonl",
+      "typeId": "ty_action",
+      "family": "git 推送",
+      "count": 1,
+      "bytes": 1260,
+      "latestTs": "2026-11-09T07:37:05.810Z",
+      "hash": "ff43d8826aae78a66d326fcfd52bc90d5f075df0"
+    },
+    {
+      "file": "library/ty_action/写脚本~2f70e3fc.jsonl",
+      "typeId": "ty_action",
+      "family": "写脚本",
+      "count": 3,
+      "bytes": 3824,
+      "latestTs": "2026-11-11T09:26:01.133Z",
+      "hash": "4a42af09f56268794ca67975055ac10697419abe"
+    },
+    {
+      "file": "library/ty_action/出题~bfbe7d81.jsonl",
+      "typeId": "ty_action",
+      "family": "出题",
+      "count": 1,
+      "bytes": 2494,
+      "latestTs": "2026-11-28T05:57:17.225Z",
+      "hash": "ecf49829e0170a10c8c1f82d3ead578e045224b7"
+    },
+    {
+      "file": "library/ty_action/发布构建~3f748869.jsonl",
+      "typeId": "ty_action",
+      "family": "发布构建",
+      "count": 1,
+      "bytes": 631,
+      "latestTs": "2026-11-12T01:04:43.322Z",
+      "hash": "2033521c4ec519f72c250b68a88b72c7b4cfdecd"
+    },
+    {
+      "file": "library/ty_action/回滚恢复~d4e740d0.jsonl",
+      "typeId": "ty_action",
+      "family": "回滚恢复",
+      "count": 1,
+      "bytes": 1389,
+      "latestTs": "2026-11-10T02:27:17.125Z",
+      "hash": "6617624553953c6f1debc06265607c0b95d0cb6a"
+    },
+    {
+      "file": "library/ty_action/提交改动~5753e7a3.jsonl",
+      "typeId": "ty_action",
+      "family": "提交改动",
+      "count": 2,
+      "bytes": 3111,
+      "latestTs": "2026-11-21T00:29:41.832Z",
+      "hash": "9248601ace641c2f7ca6cf6e72f546eb29928df5"
+    },
+    {
+      "file": "library/ty_action/改文档~dbfc5a8f.jsonl",
+      "typeId": "ty_action",
+      "family": "改文档",
+      "count": 3,
+      "bytes": 3079,
+      "latestTs": "2026-11-16T13:40:05.963Z",
+      "hash": "25933c19d259d6a055c9fc331d07ac679a650ee9"
+    },
+    {
+      "file": "library/ty_action/改缓存~f967c70d.jsonl",
+      "typeId": "ty_action",
+      "family": "改缓存",
+      "count": 1,
+      "bytes": 1226,
+      "latestTs": "2026-11-13T16:09:08.922Z",
+      "hash": "f63ee23223510b77d9c4b640abc0072a760b7ecb"
+    },
+    {
+      "file": "library/ty_action/改设计~ecdde072.jsonl",
+      "typeId": "ty_action",
+      "family": "改设计",
+      "count": 1,
+      "bytes": 1623,
+      "latestTs": "2026-11-14T01:06:28.184Z",
+      "hash": "5a197a2cf6f63ca08bb040b034020aae8168f2ec"
+    },
+    {
+      "file": "library/ty_action/解析 asar~ad0f6a8d.jsonl",
+      "typeId": "ty_action",
+      "family": "解析 asar",
+      "count": 1,
+      "bytes": 1642,
+      "latestTs": "2026-11-07T04:02:55.609Z",
+      "hash": "78dfe442c0a51caa4212af8a214069debfa639cc"
+    },
+    {
+      "file": "library/ty_action/验收产物~3b93cd22.jsonl",
+      "typeId": "ty_action",
+      "family": "验收产物",
+      "count": 5,
+      "bytes": 14832,
+      "latestTs": "2026-11-29T03:08:02.030Z",
+      "hash": "79eb97795c6a0a66a7d40c23dded5717aa2b2a87"
+    },
+    {
+      "file": "library/ty_other/git 操作~6cd28786.jsonl",
+      "typeId": "ty_other",
+      "family": "git 操作",
+      "count": 1,
+      "bytes": 1748,
+      "latestTs": "2026-12-11T16:13:21.150Z",
+      "hash": "18c95a658e443020848a7a06b2befac920190e06"
+    },
+    {
+      "file": "library/ty_other/改代码~eb01509c.jsonl",
+      "typeId": "ty_other",
+      "family": "改代码",
+      "count": 3,
+      "bytes": 6191,
+      "latestTs": "2026-12-13T09:13:58.203Z",
+      "hash": "21ea46256d3609bd91be3c3908965ab5620fd7e5"
+    },
+    {
+      "file": "library/ty_action/改代码~eb01509c.jsonl",
+      "typeId": "ty_action",
+      "family": "改代码",
+      "count": 1,
+      "bytes": 706,
+      "latestTs": "2026-11-11T09:32:51.456Z",
+      "hash": "5914a5ec2cfd91545eceae854959de6c96cc9839"
+    },
+    {
+      "file": "library/ty_action/写断言~5bdcb0c6.jsonl",
+      "typeId": "ty_action",
+      "family": "写断言",
+      "count": 10,
+      "bytes": 24468,
+      "latestTs": "2026-12-01T04:11:19.891Z",
+      "hash": "041f0abe7998ff87d753e4ab40af87895a09eb0f"
+    },
+    {
+      "file": "library/ty_ebc499ac/核对结果~bdd52b88.jsonl",
+      "typeId": "ty_ebc499ac",
+      "family": "核对结果",
+      "count": 1,
+      "bytes": 2497,
+      "latestTs": "2026-11-29T16:53:12.389Z",
+      "hash": "8e6b54bc094d30c094261ce35731f2609b73bc40"
+    },
+    {
+      "file": "library/ty_action/核对结果~bdd52b88.jsonl",
+      "typeId": "ty_action",
+      "family": "核对结果",
+      "count": 1,
+      "bytes": 1454,
+      "latestTs": "2026-10-29T05:47:13.414Z",
+      "hash": "b0098c93b69b8fbdca5e12ec4661d4a9bbad2b8a"
+    },
+    {
+      "file": "library/ty_action/定位问题~2d2050f5.jsonl",
+      "typeId": "ty_action",
+      "family": "定位问题",
+      "count": 1,
+      "bytes": 2097,
+      "latestTs": "2026-11-20T01:57:36.801Z",
+      "hash": "27b41c62b81daae19a894af3e368735e3ed98f62"
+    },
+    {
+      "file": "library/ty_other/定位问题~2d2050f5.jsonl",
+      "typeId": "ty_other",
+      "family": "定位问题",
+      "count": 1,
+      "bytes": 1990,
+      "latestTs": "2026-12-02T15:46:35.310Z",
+      "hash": "2df795477823383d7af1214bfd849b25ee101abb"
+    },
+    {
+      "file": "library/ty_78a579cd/定位问题~2d2050f5.jsonl",
+      "typeId": "ty_78a579cd",
+      "family": "定位问题",
+      "count": 1,
+      "bytes": 1979,
+      "latestTs": "2026-12-06T13:06:30.474Z",
+      "hash": "fb2c7a25620c19b1193d9cfc537c90a67b51bd50"
+    },
+    {
+      "file": "library/ty_action/跑探针~f15191a0.jsonl",
+      "typeId": "ty_action",
+      "family": "跑探针",
+      "count": 1,
+      "bytes": 742,
+      "latestTs": "2026-11-19T04:12:50.304Z",
+      "hash": "54043edc035664b1b826aac772fcbda85db78366"
+    },
+    {
+      "file": "library/ty_action/跑校验~276f16a5.jsonl",
+      "typeId": "ty_action",
+      "family": "跑校验",
+      "count": 7,
+      "bytes": 18330,
+      "latestTs": "2026-12-01T04:11:09.976Z",
+      "hash": "9573b19e0a61d6fb56dd212798e90fcc50a643c9"
+    },
+    {
+      "file": "library/ty_78a579cd/跑校验~276f16a5.jsonl",
+      "typeId": "ty_78a579cd",
+      "family": "跑校验",
+      "count": 1,
+      "bytes": 1933,
+      "latestTs": "2026-12-06T02:22:32.693Z",
+      "hash": "74b22a3a8c373d3d8bc1167befe302da8aae998f"
+    },
+    {
+      "file": "library/ty_c37aec23/跑校验~276f16a5.jsonl",
+      "typeId": "ty_c37aec23",
+      "family": "跑校验",
+      "count": 1,
+      "bytes": 2415,
+      "latestTs": "2026-11-28T11:40:50.620Z",
+      "hash": "a8912c1877fd0fefaf0076be3a8baeeb580b776a"
+    },
+    {
+      "file": "library/ty_other/未分族~644130c9.jsonl",
+      "typeId": "ty_other",
+      "family": "未分族",
+      "count": 1,
+      "bytes": 2373,
+      "latestTs": "2026-11-23T16:55:04.606Z",
+      "hash": "b6f2c0b06d6fd5073006cb959b16c4d7092f5872"
+    },
+    {
+      "file": "library/ty_3a991a17/跑测试~a51e65f3.jsonl",
+      "typeId": "ty_3a991a17",
+      "family": "跑测试",
+      "count": 1,
+      "bytes": 2705,
+      "latestTs": "2026-12-13T09:42:38.215Z",
+      "hash": "4b7f2d19db17e9dd42fb2dfa223266faf58a6d84"
+    }
+  ],
+  "recent": [],
+  "stats": {
+    "all": 52,
+    "visible": 52,
+    "deleted": 0,
+    "superseded": 0,
+    "retired": 0,
+    "byType": {
+      "ty_action": {
+        "count": 41,
+        "visible": 41,
+        "deleted": 0,
+        "superseded": 0,
+        "retired": 0,
+        "topTokens": [
+          {
+            "entity": "docx",
+            "count": 4
+          },
+          {
+            "entity": "dsh",
+            "count": 3
+          },
+          {
+            "entity": "git",
+            "count": 3
+          },
+          {
+            "entity": "attention",
+            "count": 2
+          },
+          {
+            "entity": "com",
+            "count": 2
+          },
+          {
+            "entity": "error",
+            "count": 2
+          },
+          {
+            "entity": "github",
+            "count": 2
+          },
+          {
+            "entity": "wps",
+            "count": 2
+          }
+        ]
+      },
+      "ty_other": {
+        "count": 6,
+        "visible": 6,
+        "deleted": 0,
+        "superseded": 0,
+        "retired": 0,
+        "topTokens": [
+          {
+            "entity": "dsh",
+            "count": 2
+          },
+          {
+            "entity": "engram",
+            "count": 2
+          },
+          {
+            "entity": "windows",
+            "count": 2
+          },
+          {
+            "entity": "ai",
+            "count": 1
+          },
+          {
+            "entity": "defined",
+            "count": 1
+          },
+          {
+            "entity": "dev",
+            "count": 1
+          },
+          {
+            "entity": "engram_",
+            "count": 1
+          },
+          {
+            "entity": "git",
+            "count": 1
+          }
+        ]
+      },
+      "ty_ebc499ac": {
+        "count": 1,
+        "visible": 1,
+        "deleted": 0,
+        "superseded": 0,
+        "retired": 0,
+        "topTokens": [
+          {
+            "entity": "dsh",
+            "count": 1
+          }
+        ]
+      },
+      "ty_78a579cd": {
+        "count": 2,
+        "visible": 2,
+        "deleted": 0,
+        "superseded": 0,
+        "retired": 0,
+        "topTokens": [
+          {
+            "entity": "eigenflux",
+            "count": 2
+          },
+          {
+            "entity": "feed",
+            "count": 2
+          },
+          {
+            "entity": "backlog",
+            "count": 1
+          }
+        ]
+      },
+      "ty_c37aec23": {
+        "count": 1,
+        "visible": 1,
+        "deleted": 0,
+        "superseded": 0,
+        "retired": 0,
+        "topTokens": [
+          {
+            "entity": "agent",
+            "count": 1
+          },
+          {
+            "entity": "git",
+            "count": 1
+          }
+        ]
+      },
+      "ty_3a991a17": {
+        "count": 1,
+        "visible": 1,
+        "deleted": 0,
+        "superseded": 0,
+        "retired": 0,
+        "topTokens": [
+          {
+            "entity": "dev",
+            "count": 1
+          },
+          {
+            "entity": "dsh",
+            "count": 1
+          },
+          {
+            "entity": "engram",
+            "count": 1
+          },
+          {
+            "entity": "engram_",
+            "count": 1
+          }
+        ]
+      }
+    },
+    "tasksByType": {
+      "ty_action": 41,
+      "ty_other": 6,
+      "ty_ebc499ac": 1,
+      "ty_78a579cd": 2,
+      "ty_c37aec23": 1,
+      "ty_3a991a17": 1
+    },
+    "topEntities": [
+      {
+        "entity": "dsh",
+        "count": 7
+      },
+      {
+        "entity": "git",
+        "count": 5
+      },
+      {
+        "entity": "docx",
+        "count": 4
+      },
+      {
+        "entity": "engram",
+        "count": 3
+      },
+      {
+        "entity": "attention",
+        "count": 2
+      },
+      {
+        "entity": "com",
+        "count": 2
+      },
+      {
+        "entity": "dev",
+        "count": 2
+      },
+      {
+        "entity": "eigenflux",
+        "count": 2
+      }
+    ]
+  },
+  "taskIndex": {
+    "ce30f64d90d7b3cb": "ty_action",
+    "260a43026adec0c7": "ty_action",
+    "0206e56eed62542a": "ty_action",
+    "0883cea4e7bcc758": "ty_action",
+    "e3a1e1b8d70cde4e": "ty_action",
+    "2bac8727bb916b6f": "ty_action",
+    "00d6628424b3a696": "ty_action",
+    "07de2d8e60ff6ed1": "ty_action",
+    "7276858bf6d3469c": "ty_action",
+    "23e5277ae12860e7": "ty_action",
+    "82d1a1d5acad722c": "ty_action",
+    "3e24817ffa0a96fd": "ty_action",
+    "6a3ff795ce0ba6ca": "ty_action",
+    "c5e794ac6c6e44bb": "ty_action",
+    "d09eab2db147e8f4": "ty_action",
+    "b92d26e0c4970b96": "ty_action",
+    "c7051dea665221ff": "ty_action",
+    "804d5c094e21efc2": "ty_action",
+    "fff488d200ef42ab": "ty_action",
+    "e67f7e368ccaf548": "ty_action",
+    "692d54c9e7ab2f24": "ty_other",
+    "b730f92ddb5c9a6a": "ty_other",
+    "ff725f14f9882177": "ty_other",
+    "9fae1ad3000b76e7": "ty_other",
+    "c58815d4165637fb": "ty_action",
+    "f5e5ad328e8f1c4e": "ty_action",
+    "543b8ee0614bf845": "ty_action",
+    "ebf19ab021c0513d": "ty_action",
+    "598979d3c62455ad": "ty_action",
+    "2a8a1fb44749c9b1": "ty_action",
+    "789dfd31a7ca6bd9": "ty_action",
+    "0f7e1d9d31bb1b78": "ty_action",
+    "1ded02245afbdfb3": "ty_action",
+    "6520583d853eec12": "ty_action",
+    "22f54ff69b8d2888": "ty_action",
+    "ef2a0cf8d8b3e76d": "ty_ebc499ac",
+    "f4adfb58a31de58a": "ty_action",
+    "6ac1eac7edfcb4f3": "ty_action",
+    "99fe09b1b66f35f2": "ty_other",
+    "1f944e0d236254a9": "ty_78a579cd",
+    "ca32cd6c0e8f7bd8": "ty_action",
+    "f2d96be8f572715f": "ty_action",
+    "81a2a513c0a7252a": "ty_action",
+    "8477740e8a137e2f": "ty_action",
+    "9337b58f18d7fb51": "ty_action",
+    "a3a05596e99bb3fd": "ty_action",
+    "2a5e6a28af142008": "ty_action",
+    "4793b1f9ea2ab1a7": "ty_action",
+    "9386aa0a6f4b9f76": "ty_78a579cd",
+    "2a2953851430b029": "ty_c37aec23",
+    "6284d086d9cb1662": "ty_other",
+    "7e8faa9629b89d54": "ty_3a991a17"
+  },
+  "cold": {
+    "years": []
+  },
+  "layout": "family"
+}

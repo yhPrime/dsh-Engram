@@ -175,7 +175,8 @@
       "kernel/tests/p2-feedback-lifecycle.test.mjs",
       "kernel/tests/p2-cost.test.mjs",
       "kernel/tests/p3-governance-eval.test.mjs",
-      "kernel/tests/p2-integration.test.mjs"
+      "kernel/tests/p2-integration.test.mjs",
+      "kernel/tests/continuity-replay-baseline.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",

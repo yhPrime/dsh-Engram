@@ -1,0 +1,800 @@
+{
+  "schemaVersion": 1,
+  "note": "脱敏回放夹具；原会话 ID、本地路径、RPC ID 与不透明图元数据不落盘。原始目标是 session-1802…（本地只读取证）。",
+  "generatedBy": "tools/continuity/replay/extract-fixture.mjs",
+  "turns": [
+    {
+      "turn": 1,
+      "at": "2026-12-18T06:13:52.527Z",
+      "intent": "用户让我把今天网络巡检里与记忆相关的同行经验投递给你，由你做分析。材料已整理在 docs/投递/2026-12-18-网络记忆相关经验材料.md（今日心跳筛出的 12 条原帖全文，附编者注、投递清单和分析问题；已本地提交 5f41557）。2026-12-16 还有第一轮投递及已完成的报告 docs/过程/网络记忆情报分析-2026-12-16.md，可作为已知背景，重点看今天的新增、冲突与重复。\n\n请先读材料，再对照本仓 项目信息.md、相关源码与近期验收记录，判断哪些与忆痕当前的真实能力真正相关，分清“已覆盖 / 有差距 / 不适用 / 值得验证”，并给出证据强度、风险和最小可证伪实验。本次授权范围是阅读与分析：请产出一份清晰的中文分析文档（可放 docs/过程/网络记忆情报分析-2026-12-18.md，按仓规提交），不要改产品代码、不要动真实经验库、~/.dsh/engram 或发布线；外部仓库是否深读另行授权。分析完成后在回复里给我结论摘要和下一步建议。",
+      "extraTexts": []
+    },
+    {
+      "turn": 2,
+      "at": "2026-12-18T09:10:05.347Z",
+      "intent": "继续",
+      "extraTexts": [
+        "用户让我把今天网络巡检里与记忆相关的同行经验投递给你，由你做分析。材料已整理在 docs/投递/2026-12-18-网络记忆相关经验材料.md（今日心跳筛出的 12 条原帖全文，附编者注、投递清单和分析问题；已本地提交 5f41557）。2026-12-16 还有第一轮投递及已完成的报告 docs/过程/网络记忆情报分析-2026-12-16.md，可作为已知背景，重点看今天的新增、冲突与重复。\n\n请先读材料，再对照本仓 项目信息.md、相关源码与近期验收记录，判断哪些与忆痕当前的真实能力真正相关，分清“已覆盖 / 有差距 / 不适用 / 值得验证”，并给出证据强度、风险和最小可证伪实验。本次授权范围是阅读与分析：请产出一份清晰的中文分析文档（可放 docs/过程/网络记忆情报分析-2026-12-18.md，按仓规提交），不要改产品代码、不要动真实经验库、~/.dsh/engram 或发布线；外部仓库是否深读另行授权。分析完成后在回复里给我结论摘要和下一步建议。"
+      ]
+    },
+    {
+      "turn": 3,
+      "at": "2026-12-18T12:21:18.565Z",
+      "intent": "和上一次的一起写一个改进建议书",
+      "extraTexts": [
+        "继续"
+      ]
+    }
+  ],
+  "observed": {
+    "sessionEvents": 1102,
+    "eventTypes": {
+      "session": 1,
+      "permission/preset": 1,
+      "sandbox/mode": 1,
+      "approval/policy": 1,
+      "agent/inbox/spliced": 6,
+      "turn/start": 3,
+      "step/start": 110,
+      "system/message": 2,
+      "user/message": 18,
+      "request/header": 3,
+      "request/context": 1,
+      "session/title": 4,
+      "session/title-llm-request": 3,
+      "session-log-deepseek/delivery-accepted": 118,
+      "assistant/message": 109,
+      "tool/call": 107,
+      "tool/ptc-dispatch-start": 165,
+      "tool/ptc-dispatch": 165,
+      "tool/result": 107,
+      "step/end": 110,
+      "job/registered": 21,
+      "job/settled": 21,
+      "assistant/attempt": 1,
+      "turn/end": 3,
+      "session/end-seed": 2,
+      "plugin:timeline/request": 5,
+      "plugin:timeline/report": 5,
+      "plugin:timeline/tree": 6,
+      "plugin:translator/request": 1,
+      "plugin:translator/result": 1,
+      "deliverables/presented": 1
+    },
+    "compactionEvents": [],
+    "injections": [
+      {
+        "turn": 1,
+        "seq": 10,
+        "ids": [
+          "ex_16d2ccd35b99",
+          "ex_dfcfcbd4aaf8"
+        ],
+        "memoryIds": [],
+        "chars": 291,
+        "textChars": 291,
+        "textSha256": "37f84da32a4f6140f5227b6592721dfdabbc95273f8e13bf8493cff47225b5b7",
+        "fingerprint": "a09f4d73bd3c584d",
+        "mode": "on",
+        "form": "inject"
+      },
+      {
+        "turn": 2,
+        "seq": 189,
+        "ids": [
+          "ex_16d2ccd35b99",
+          "ex_dfcfcbd4aaf8"
+        ],
+        "memoryIds": [
+          "atomic_b1964d621e4d94a4b8dd7af3f2c8db74"
+        ],
+        "chars": 693,
+        "textChars": 693,
+        "textSha256": "b522cef220792320fd6b43ca0200c70c8c651cbf8e34617734ef836dcfef0dbb",
+        "fingerprint": "d25639ac302fcedb",
+        "mode": "on",
+        "form": "inject"
+      }
+    ],
+    "runtimeContexts": [
+      {
+        "seq": 9,
+        "turn": 1,
+        "hasTimelinePlan": false
+      },
+      {
+        "seq": 188,
+        "turn": 2,
+        "hasTimelinePlan": false
+      },
+      {
+        "seq": 408,
+        "turn": 2,
+        "hasTimelinePlan": false
+      },
+      {
+        "seq": 429,
+        "turn": 2,
+        "hasTimelinePlan": false
+      },
+      {
+        "seq": 648,
+        "turn": 2,
+        "hasTimelinePlan": false
+      },
+      {
+        "seq": 714,
+        "turn": 2,
+        "hasTimelinePlan": false
+      },
+      {
+        "seq": 725,
+        "turn": 3,
+        "hasTimelinePlan": true,
+        "timeline": {
+          "selectedTree": "tree-f3fe87da02a8e4c6",
+          "trees": [
+            {
+              "id": "tree-observed-selected",
+              "title": "网络记忆情报分析 2026-12-18",
+              "status": "done",
+              "taskCount": 0,
+              "tasks": []
+            }
+          ]
+        }
+      }
+    ],
+    "turnEnds": [
+      {
+        "turn": 1,
+        "reason": {
+          "kind": "aborted",
+          "reason": {
+            "kind": "user"
+          }
+        }
+      },
+      {
+        "turn": 2,
+        "reason": {
+          "kind": "completed"
+        }
+      },
+      {
+        "turn": 3,
+        "reason": {
+          "kind": "completed"
+        }
+      }
+    ],
+    "tools": {
+      "rootCalls": 107,
+      "rootNames": {
+        "run_code": 107
+      },
+      "rootByTurn": {
+        "1": {
+          "total": 16,
+          "byName": {
+            "run_code": 16
+          }
+        },
+        "2": {
+          "total": 55,
+          "byName": {
+            "run_code": 55
+          }
+        },
+        "3": {
+          "total": 36,
+          "byName": {
+            "run_code": 36
+          }
+        }
+      },
+      "ptcDispatches": 165,
+      "ptcNames": {
+        "skill": 2,
+        "pwsh": 21,
+        "read": 50,
+        "grep": 54,
+        "compress": 5,
+        "glob": 6,
+        "get_goal": 1,
+        "timeline_tree": 2,
+        "timeline_tasks": 4,
+        "write": 2,
+        "edit": 14,
+        "timeline_read": 1,
+        "timeline_pull": 2,
+        "present": 1
+      },
+      "ptcByTurn": {
+        "1": {
+          "total": 25,
+          "errors": 0,
+          "byName": {
+            "skill": 1,
+            "pwsh": 6,
+            "read": 7,
+            "grep": 11
+          }
+        },
+        "2": {
+          "total": 82,
+          "errors": 0,
+          "byName": {
+            "grep": 32,
+            "read": 25,
+            "compress": 3,
+            "glob": 3,
+            "pwsh": 6,
+            "get_goal": 1,
+            "timeline_tree": 1,
+            "timeline_tasks": 2,
+            "write": 1,
+            "edit": 6,
+            "timeline_read": 1,
+            "timeline_pull": 1
+          }
+        },
+        "3": {
+          "total": 58,
+          "errors": 0,
+          "byName": {
+            "skill": 1,
+            "glob": 3,
+            "grep": 11,
+            "read": 18,
+            "pwsh": 9,
+            "compress": 2,
+            "timeline_tree": 1,
+            "timeline_tasks": 2,
+            "write": 1,
+            "edit": 8,
+            "timeline_pull": 1,
+            "present": 1
+          }
+        }
+      },
+      "combinedObservedCalls": 272,
+      "toolCallEvents": 107,
+      "toolResultEvents": 107,
+      "ptcDispatchStartEvents": 165
+    },
+    "tokens": {
+      "byTurn": {
+        "1": {
+          "messages": 16,
+          "inputTokens": 44859,
+          "outputTokens": 3933,
+          "cacheReadTokens": 939904,
+          "cacheWriteTokens": 0,
+          "totalTokens": 988696
+        },
+        "2": {
+          "messages": 56,
+          "inputTokens": 173800,
+          "outputTokens": 55070,
+          "cacheReadTokens": 4625152,
+          "cacheWriteTokens": 0,
+          "totalTokens": 4854022
+        },
+        "3": {
+          "messages": 37,
+          "inputTokens": 126041,
+          "outputTokens": 53912,
+          "cacheReadTokens": 2930688,
+          "cacheWriteTokens": 0,
+          "totalTokens": 3110641
+        }
+      },
+      "totals": {
+        "messages": 109,
+        "inputTokens": 344700,
+        "outputTokens": 112915,
+        "cacheReadTokens": 8495744,
+        "cacheWriteTokens": 0,
+        "totalTokens": 8953359
+      }
+    }
+  },
+  "usage": {
+    "totals": {
+      "records": 110,
+      "byTurn": {
+        "1": 17,
+        "2": 56,
+        "3": 37
+      },
+      "skipCounts": {
+        "none": 2,
+        "repeat": 107,
+        "low-score": 1
+      }
+    },
+    "firstAttempts": [
+      {
+        "at": "2026-12-18T06:13:52.527Z",
+        "turn": 1,
+        "mode": "on",
+        "ids": [
+          "ex_16d2ccd35b99",
+          "ex_dfcfcbd4aaf8"
+        ],
+        "scores": [
+          -0.692,
+          0.3358
+        ],
+        "similarities": [
+          0.3269,
+          0.3194
+        ],
+        "outcomes": [
+          "corrected",
+          "success"
+        ],
+        "memoryIds": [],
+        "memorySimilarities": [],
+        "topSimilarity": 0.3269,
+        "topMemorySimilarity": 0.235,
+        "chars": 291,
+        "variants": 3,
+        "rejected": [
+          {
+            "kind": "experience",
+            "id": "neg_b3000ce69abb",
+            "reason": "hole"
+          },
+          {
+            "kind": "experience",
+            "id": "act_5cd6f397fb7a",
+            "reason": "hole"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_9b2144b68efa",
+            "reason": "fragment"
+          },
+          {
+            "kind": "experience",
+            "id": "act_787090dd881d",
+            "reason": "fragment"
+          },
+          {
+            "kind": "experience",
+            "id": "act_9f41edc1642f",
+            "reason": "fragment"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_3ae12ca543b6",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_d610e9b3aa86",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_a8252e3e3208",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_b24dd7293c60",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_7ddb0e5b2b49",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_47ba016e5759",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_6e507e1b32a1",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_d9760bcfb911",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_6dc4e39a4acc",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_dfae707f5629",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_11f0ccdb9a05ed9f99ba529be04f17bc",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_1d7d0a9a144a96f598abd2b3f461b618",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_1f65719574ee02f2c229eafe34ba1b05",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_389292f4f4263e23fe09f552c8b2f932",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_3ef2a6a969663d2ec7262d359e725d0e",
+            "reason": "low-score"
+          }
+        ],
+        "rejectedTotal": 25,
+        "skipped": null,
+        "fingerprint": "a09f4d73bd3c584d",
+        "estimatedTokens": 222,
+        "tokenEstimateMethod": "provided",
+        "coldStart": {
+          "mode": "shadow",
+          "active": false,
+          "reason": "existing-library",
+          "turns": 10
+        },
+        "governance": {
+          "mode": "shadow",
+          "experience": {
+            "trusted": 0,
+            "candidate": 0,
+            "context": 0,
+            "legacy": 21
+          },
+          "memory": {
+            "trusted": 0,
+            "candidate": 0,
+            "context": 0,
+            "legacy": 0
+          },
+          "eligible": 21,
+          "wouldFilter": 0,
+          "emptyIfEnforced": false,
+          "scope": {
+            "mode": "shadow",
+            "eligible": 21,
+            "wouldFilter": 0
+          }
+        },
+        "tool": "passive-recall",
+        "event": "inject"
+      },
+      {
+        "at": "2026-12-18T09:10:05.347Z",
+        "turn": 2,
+        "mode": "on",
+        "ids": [
+          "ex_16d2ccd35b99",
+          "ex_dfcfcbd4aaf8"
+        ],
+        "scores": [
+          -0.692,
+          0.3358
+        ],
+        "similarities": [
+          0.3269,
+          0.3194
+        ],
+        "outcomes": [
+          "corrected",
+          "success"
+        ],
+        "memoryIds": [
+          "atomic_b1964d621e4d94a4b8dd7af3f2c8db74"
+        ],
+        "memorySimilarities": [
+          0.9126
+        ],
+        "topSimilarity": 0.3269,
+        "topMemorySimilarity": 0.9126,
+        "chars": 693,
+        "variants": 3,
+        "rejected": [
+          {
+            "kind": "experience",
+            "id": "neg_b3000ce69abb",
+            "reason": "hole"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_9b2144b68efa",
+            "reason": "fragment"
+          },
+          {
+            "kind": "experience",
+            "id": "act_5cd6f397fb7a",
+            "reason": "hole"
+          },
+          {
+            "kind": "experience",
+            "id": "act_787090dd881d",
+            "reason": "fragment"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_3ae12ca543b6",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_d610e9b3aa86",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_a8252e3e3208",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_b24dd7293c60",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_47ba016e5759",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_7ddb0e5b2b49",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_6e507e1b32a1",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_6dc4e39a4acc",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_d9760bcfb911",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_7d5051b462dc",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_dfae707f5629",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_536f370257f66db0bfa26e3fbd7c1af1",
+            "reason": "over-budget"
+          }
+        ],
+        "rejectedTotal": 16,
+        "skipped": null,
+        "fingerprint": "d25639ac302fcedb",
+        "estimatedTokens": 542,
+        "tokenEstimateMethod": "provided",
+        "coldStart": {
+          "mode": "shadow",
+          "active": false,
+          "reason": "existing-library",
+          "turns": 10
+        },
+        "governance": {
+          "mode": "shadow",
+          "experience": {
+            "trusted": 0,
+            "candidate": 0,
+            "context": 0,
+            "legacy": 21
+          },
+          "memory": {
+            "trusted": 0,
+            "candidate": 0,
+            "context": 0,
+            "legacy": 2
+          },
+          "eligible": 23,
+          "wouldFilter": 0,
+          "emptyIfEnforced": false,
+          "scope": {
+            "mode": "shadow",
+            "eligible": 23,
+            "wouldFilter": 0
+          }
+        },
+        "tool": "passive-recall",
+        "event": "inject"
+      },
+      {
+        "at": "2026-12-18T12:21:18.565Z",
+        "turn": 3,
+        "mode": "on",
+        "ids": [],
+        "scores": [],
+        "similarities": [],
+        "outcomes": [],
+        "memoryIds": [],
+        "memorySimilarities": [],
+        "topSimilarity": 0.1701,
+        "topMemorySimilarity": 0.372,
+        "chars": 0,
+        "variants": 1,
+        "rejected": [
+          {
+            "kind": "experience",
+            "id": "ex_4148feaf694e",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_0676b4f51a44",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_8a81cce0e944",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_9d68b04a3c53",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_bdba7d4e1d26",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_eb893ea24285",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_2d851e3ed8ab",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "act_298315001cf9",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_264cb5be18bb",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_ccd34962dbb8",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_40461dc2d0fb",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_1e18a7a70ac2",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_9e2ae5a4ab5d",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_02d573975c7a",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "ex_b70468004d59",
+            "reason": "low-score"
+          },
+          {
+            "kind": "experience",
+            "id": "neg_87e827f9d240",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_11f0ccdb9a05ed9f99ba529be04f17bc",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_1d7d0a9a144a96f598abd2b3f461b618",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_1f65719574ee02f2c229eafe34ba1b05",
+            "reason": "low-score"
+          },
+          {
+            "kind": "memory",
+            "id": "atomic_389292f4f4263e23fe09f552c8b2f932",
+            "reason": "low-score"
+          }
+        ],
+        "rejectedTotal": 26,
+        "skipped": "low-score",
+        "fingerprint": "",
+        "estimatedTokens": 0,
+        "tokenEstimateMethod": "provided",
+        "coldStart": {
+          "mode": "shadow",
+          "active": false,
+          "reason": "existing-library",
+          "turns": 10
+        },
+        "governance": {
+          "mode": "shadow",
+          "experience": {
+            "trusted": 0,
+            "candidate": 0,
+            "context": 0,
+            "legacy": 0
+          },
+          "memory": {
+            "trusted": 0,
+            "candidate": 0,
+            "context": 0,
+            "legacy": 0
+          },
+          "eligible": 0,
+          "wouldFilter": 0,
+          "emptyIfEnforced": false,
+          "scope": {
+            "mode": "shadow",
+            "eligible": 0,
+            "wouldFilter": 0
+          }
+        },
+        "tool": "passive-recall",
+        "event": "inject"
+      }
+    ]
+  },
+  "fixture": {
+    "sourceExperiences": 466,
+    "sourceVisibleExperiences": 450,
+    "sourceGraphNodes": 3171,
+    "selectedNeighborIds": 52,
+    "rebuiltGraph": {
+      "nodes": 28,
+      "edges": 10,
+      "verified": true
+    },
+    "fixtureExperienceRecords": 52,
+    "fixtureGraphEdges": 10
+  }
+}
