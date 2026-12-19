@@ -210,7 +210,8 @@
       "kernel/tests/m2-accept-e2e.test.mjs",
       "kernel/tests/m2-tokenizer.test.mjs",
       "kernel/tests/m2-meter-observer.test.mjs",
-      "kernel/tests/m2-meter-store.test.mjs"
+      "kernel/tests/m2-meter-store.test.mjs",
+      "kernel/tests/m2-meter-accept.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",

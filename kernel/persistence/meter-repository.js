@@ -226,7 +226,10 @@ function normalizeObservationMaterials(input) {
     const messageIndex = requireNonNegInt(raw.messageIndex, 'materials[' + n + '].messageIndex')
     const suppliedHash = raw.textSha256 === undefined || raw.textSha256 === null ? null : requireHash(raw.textSha256, 'materials[' + n + '].textSha256')
     const suppliedBytes = raw.textBytes === undefined || raw.textBytes === null ? null : requireNonNegInt(raw.textBytes, 'materials[' + n + '].textBytes')
-    const messageId = optionalString(raw.messageId, 'materials[' + n + '].messageId') ?? optionalString(raw.hostMessageId, 'materials[' + n + '].hostMessageId')
+    const messageIdAlias = optionalString(raw.messageId, 'materials[' + n + '].messageId')
+    const hostMessageIdAlias = optionalString(raw.hostMessageId, 'materials[' + n + '].hostMessageId')
+    if (messageIdAlias !== null && hostMessageIdAlias !== null && messageIdAlias !== hostMessageIdAlias) throw persistenceError(METER_RECEIPT_INVALID, 'conflicting messageId and hostMessageId for the same observed material')
+    const messageId = messageIdAlias ?? hostMessageIdAlias
     let group = groups.get(receiptId)
     if (!group) { group = { receiptId, indexes: new Set(), suppliedHash: null, suppliedBytes: null, messageId: null }; groups.set(receiptId, group) }
     if (suppliedHash !== null) { if (group.suppliedHash !== null && group.suppliedHash !== suppliedHash) throw persistenceError(METER_RECEIPT_INVALID, 'conflicting textSha256 for the same receipt in one observation'); group.suppliedHash = suppliedHash }
@@ -261,7 +264,9 @@ export function applyMeterObserveDispatch(db, input, ctx = {}) {
   requirePlain(input, 'observeDispatch input')
   const d = dispatchDescriptor(input)
   const requestId = requiredString(input.requestId, 'requestId')
-  const groups = normalizeObservationMaterials(input.materials ?? [])
+  // Physical observation must state its final material list explicitly. Omitting it
+  // (or passing null) is not the same statement as an observed request with [].
+  const groups = normalizeObservationMaterials(input.materials)
   const resolved = []
   for (const g of groups) {
     const receipt = db.prepare(RECEIPT_SELECT + ' WHERE i.receipt_id=?').get(g.receiptId)
@@ -442,14 +447,32 @@ function semanticFields(input) {
     sessionId: optionalString(input.sessionId, 'sessionId'), requestRef: optionalString(input.requestRef, 'requestRef'), provider: optionalString(input.provider, 'provider'), model: optionalString(input.model, 'model'), outcome, errorCode: optionalRawString(input.errorCode, 'errorCode'), latencyMs,
   }
   if (!fields.semanticId) fields.semanticId = 'msm_' + hashRecord({ evidenceKey }).slice(0, 32)
-  fields.recordHash = hashRecord({ semanticId: fields.semanticId, evidenceKey, purpose: fields.purpose, status, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, reasoningTokens, totalTokens, rawUsageHash, evidence, sessionId: fields.sessionId, requestRef: fields.requestRef, provider: fields.provider, model: fields.model, outcome: fields.outcome, errorCode: fields.errorCode })
+  // latencyMs is normalized above (undefined/null => null; valid non-negative finite
+  // numbers stay numbers). New rows bind it into record_hash. Rows written before
+  // this fix used the same fields without latencyMs; see the explicit legacy
+  // verification in applyMeterRecordSemanticInvocation. Do not rewrite those rows.
+  fields.recordHash = hashRecord({ semanticId: fields.semanticId, evidenceKey, purpose: fields.purpose, status, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, reasoningTokens, totalTokens, rawUsageHash, evidence, sessionId: fields.sessionId, requestRef: fields.requestRef, provider: fields.provider, model: fields.model, outcome: fields.outcome, errorCode: fields.errorCode, latencyMs })
   return fields
+}
+// The pre-fix hash material, reconstructed from the immutable STORED row (not from
+// the incoming request). Such a row does not cryptographically bind latency_ms by
+// itself, so legacy replay must also compare that stored column by exact value.
+function legacySemanticStoredHash(row) {
+  return hashRecord({ semanticId: row.semantic_id, evidenceKey: row.evidence_key, purpose: row.purpose, status: row.status, inputTokens: row.input_tokens, outputTokens: row.output_tokens, cacheReadTokens: row.cache_read_tokens, cacheWriteTokens: row.cache_write_tokens, reasoningTokens: row.reasoning_tokens, totalTokens: row.total_tokens, rawUsageHash: row.raw_usage_hash, evidence: JSON.parse(row.evidence_json), sessionId: row.session_id, requestRef: row.request_ref, provider: row.provider, model: row.model, outcome: row.outcome, errorCode: row.error_code })
 }
 function decodeSemantic(row) { if (!row) return null; return { semanticId: row.semantic_id, evidenceKey: row.evidence_key, purpose: row.purpose, status: row.status, inputTokens: row.input_tokens, outputTokens: row.output_tokens, cacheReadTokens: row.cache_read_tokens, cacheWriteTokens: row.cache_write_tokens, reasoningTokens: row.reasoning_tokens, totalTokens: row.total_tokens, rawUsageHash: row.raw_usage_hash, evidence: jsonParse(row.evidence_json, {}), sessionId: row.session_id, requestRef: row.request_ref, provider: row.provider, model: row.model, outcome: row.outcome, errorCode: row.error_code, latencyMs: row.latency_ms, observerEpoch: row.observer_epoch, observedAt: row.observed_at, recordHash: row.record_hash } }
 export function applyMeterRecordSemanticInvocation(db, input, ctx = {}) {
   const f = semanticFields(input)
   const existing = db.prepare('SELECT * FROM meter_semantic_invocations WHERE semantic_id=?').get(f.semanticId) || db.prepare('SELECT * FROM meter_semantic_invocations WHERE evidence_key=?').get(f.evidenceKey)
-  if (existing) { if (existing.record_hash !== f.recordHash) throw conflict('semantic invocation already recorded with different content', { semanticId: existing.semantic_id, evidenceKey: f.evidenceKey }); return { ...decodeSemantic(existing), idempotent: true } }
+  if (existing) {
+    const currentHashMatches = existing.record_hash === f.recordHash
+    // Explicit backward-compatible replay for ce8d5dc rows: the old stored hash must
+    // match every stored field, and stored latency must equal the incoming normalized
+    // latency exactly. A changed latency can therefore never fall back to an old hash.
+    const legacyHashMatches = !currentHashMatches && existing.record_hash === legacySemanticStoredHash(existing) && existing.latency_ms === f.latencyMs
+    if (!currentHashMatches && !legacyHashMatches) throw conflict('semantic invocation already recorded with different content', { semanticId: existing.semantic_id, evidenceKey: f.evidenceKey })
+    return { ...decodeSemantic(existing), idempotent: true }
+  }
   epochOpen(db, requiredString(input.observerEpoch, 'observerEpoch'))
   const observedAt = isoAt(input.observedAt, clock(ctx), 'observedAt')
   db.prepare('INSERT INTO meter_semantic_invocations(semantic_id, evidence_key, purpose, status, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, total_tokens, raw_usage_hash, evidence_json, session_id, request_ref, provider, model, outcome, error_code, latency_ms, observer_epoch, observed_at, record_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(f.semanticId, f.evidenceKey, f.purpose, f.status, f.inputTokens, f.outputTokens, f.cacheReadTokens, f.cacheWriteTokens, f.reasoningTokens, f.totalTokens, f.rawUsageHash, f.evidenceJson, f.sessionId, f.requestRef, f.provider, f.model, f.outcome, f.errorCode, f.latencyMs, input.observerEpoch, observedAt, f.recordHash)

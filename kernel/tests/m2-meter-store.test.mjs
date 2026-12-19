@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { canonicalJson, sha256Hex } from '../event/event-log.js'
 import { openWriterConnection, openReadOnly, readSchemaVersion } from '../persistence/driver.js'
 import { migrateDatabase, MIGRATIONS } from '../persistence/migrations.js'
 import { M2_CHECKSUM } from '../persistence/m2-migrations.js'
@@ -264,4 +265,119 @@ test('METER-07 meter runtime shares the real M2 facade; continuity readers open 
   const originalMarker = readStoreState(dir)
   writeStoreStateAtomic(dir, { ...originalMarker, schemaVersion: 4 }); assert.throws(() => openM2ReadIndex(dir), e => e.code === ERROR_CODES.NOT_SQLITE, 'unknown v4 marker must not open the M2 reader')
   writeStoreStateAtomic(dir, { ...originalMarker, schemaVersion: 2 }); assert.throws(() => openM2ReadIndex(dir), e => e.code === ERROR_CODES.NOT_SQLITE, 'v2 marker over a v3 database must not open the M2 reader')
+})
+
+test('METER-08 semantic record hashes bind latency for new rows; pre-fix ce8d5dc rows replay only by stored fields and exact latency equality', async t => {
+  const { dir, actor, close } = await freshMeter(t, 'pe_semantic_latency_hash')
+  const purpose = 'continuation-card-semantic-optimization'
+  const evidence = { kind: 'semantic.audit', auditId: 'accept-latency-regression' }
+  const rawUsage = { input_tokens: 12, output_tokens: 3, cache_read_input_tokens: 4 }
+  const usage = { inputTokens: 12, outputTokens: 3, cacheReadTokens: 4, cacheWriteTokens: 0, totalTokens: 19 }
+  const base = { observerEpoch: actor.meter.processEpoch, purpose, sessionId: SESSION, provider: 'deepseek-official', model: 'deepseek-flash', requestRef: 'semantic-latency-regression', outcome: 'success', status: 'reported', usage, rawUsage, evidence }
+  const input = { ...base, semanticId: 'msm_accept_latency', evidenceKey: 'msi_accept_latency', latencyMs: 12.5 }
+  const first = await actor.meter.recordSemanticInvocation(input)
+  assert.equal(first.idempotent, false); assert.equal(first.latencyMs, 12.5)
+  const expectedMaterial = { semanticId: first.semanticId, evidenceKey: first.evidenceKey, purpose, status: 'reported', inputTokens: 12, outputTokens: 3, cacheReadTokens: 4, cacheWriteTokens: 0, reasoningTokens: null, totalTokens: 19, rawUsageHash: first.rawUsageHash, evidence, sessionId: SESSION, requestRef: base.requestRef, provider: base.provider, model: base.model, outcome: 'success', errorCode: null, latencyMs: 12.5 }
+  assert.equal(first.recordHash, sha256Hex(canonicalJson(expectedMaterial)))
+  const { latencyMs: ignoredLatency, ...withoutLatency } = expectedMaterial
+  assert.notEqual(first.recordHash, sha256Hex(canonicalJson(withoutLatency)), 'the new stored hash must include latencyMs')
+  const replay = await actor.meter.recordSemanticInvocation({ ...input })
+  assert.equal(replay.idempotent, true); assert.equal(replay.latencyMs, 12.5); assert.equal(replay.recordHash, first.recordHash)
+  await rejectsCode(actor.meter.recordSemanticInvocation({ ...input, latencyMs: 9999 }), ERROR_CODES.METER_IDEMPOTENCY_CONFLICT)
+  await rejectsCode(actor.meter.recordSemanticInvocation({ ...input, latencyMs: null }), ERROR_CODES.METER_IDEMPOTENCY_CONFLICT)
+  await rejectsCode(actor.meter.recordSemanticInvocation({ ...input, latencyMs: 0 }), ERROR_CODES.METER_IDEMPOTENCY_CONFLICT)
+  await rejectsCode(actor.meter.recordSemanticInvocation({ ...input, semanticId: 'msm_accept_latency_other_id', latencyMs: 9999 }), ERROR_CODES.METER_IDEMPOTENCY_CONFLICT)
+  assert.equal((await actor.meter.getSemantic('msm_accept_latency')).latencyMs, 12.5)
+  const nullInput = { ...base, semanticId: 'msm_accept_null_latency', evidenceKey: 'msi_accept_null_latency', latencyMs: null }
+  const nullStored = await actor.meter.recordSemanticInvocation(nullInput); assert.equal(nullStored.idempotent, false); assert.equal(nullStored.latencyMs, null)
+  const { latencyMs: omittedLatency, ...absentInput } = nullInput
+  const absentReplay = await actor.meter.recordSemanticInvocation(absentInput); assert.equal(absentReplay.idempotent, true); assert.equal(absentReplay.recordHash, nullStored.recordHash)
+  await rejectsCode(actor.meter.recordSemanticInvocation({ ...absentInput, latencyMs: 0 }), ERROR_CODES.METER_IDEMPOTENCY_CONFLICT)
+  await close()
+  // Simulate an actual ce8d5dc row: old record_hash was computed from all fields EXCEPT latencyMs while latency_ms=23 was stored beside it.
+  const legacyRawUsage = { input_tokens: 7, output_tokens: 2, cache_read_input_tokens: 0 }
+  const legacyEvidence = { kind: 'semantic.audit', auditId: 'legacy-ce8d5dc-row' }
+  const legacyRawUsageHash = sha256Hex(canonicalJson(legacyRawUsage))
+  const legacyEvidenceJson = canonicalJson(legacyEvidence)
+  const legacyStoredFieldsWithoutLatency = { semanticId: 'msm_legacy_latency', evidenceKey: 'msi_legacy_latency', purpose, status: 'reported', inputTokens: 7, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: null, totalTokens: 9, rawUsageHash: legacyRawUsageHash, evidence: legacyEvidence, sessionId: SESSION, requestRef: 'semantic-legacy-ce8d5dc', provider: 'deepseek-official', model: 'deepseek-flash', outcome: 'success', errorCode: null }
+  const legacyHash = sha256Hex(canonicalJson(legacyStoredFieldsWithoutLatency))
+  const legacyDb = openWriterConnection(primaryDbPath(dir))
+  try {
+    legacyDb.prepare('INSERT INTO meter_semantic_invocations(semantic_id, evidence_key, purpose, status, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, total_tokens, raw_usage_hash, evidence_json, session_id, request_ref, provider, model, outcome, error_code, latency_ms, observer_epoch, observed_at, record_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run('msm_legacy_latency', 'msi_legacy_latency', purpose, 'reported', 7, 2, 0, 0, null, 9, legacyRawUsageHash, legacyEvidenceJson, SESSION, legacyStoredFieldsWithoutLatency.requestRef, 'deepseek-official', 'deepseek-flash', 'success', null, 23, 'pe_semantic_latency_hash', T0, legacyHash)
+  } finally { legacyDb.close() }
+  const second = await openMeterRuntime(opts(dir, { processEpoch: 'pe_semantic_latency_hash' })); let secondClosed = false; t.after(async () => { if (!secondClosed) { try { await second.close() } catch { /* ignore */ } } })
+  const legacyIn = { observerEpoch: 'pe_semantic_latency_hash', semanticId: 'msm_legacy_latency', evidenceKey: 'msi_legacy_latency', purpose, status: 'reported', usage: { inputTokens: 7, outputTokens: 2, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 9 }, rawUsage: legacyRawUsage, evidence: legacyEvidence, sessionId: SESSION, requestRef: 'semantic-legacy-ce8d5dc', provider: 'deepseek-official', model: 'deepseek-flash', outcome: 'success', latencyMs: 23 }
+  const legacyReplay = await second.meter.recordSemanticInvocation(legacyIn)
+  assert.equal(legacyReplay.idempotent, true); assert.equal(legacyReplay.latencyMs, 23); assert.equal(legacyReplay.recordHash, legacyHash); assert.equal(legacyReplay.recordHash, sha256Hex(canonicalJson(legacyStoredFieldsWithoutLatency)))
+  assert.notEqual(legacyReplay.recordHash, sha256Hex(canonicalJson({ ...legacyStoredFieldsWithoutLatency, latencyMs: 23 })))
+  await rejectsCode(second.meter.recordSemanticInvocation({ ...legacyIn, latencyMs: 7 }), ERROR_CODES.METER_IDEMPOTENCY_CONFLICT)
+  await rejectsCode(second.meter.recordSemanticInvocation({ ...legacyIn, latencyMs: 9999 }), ERROR_CODES.METER_IDEMPOTENCY_CONFLICT)
+  await rejectsCode(second.meter.recordSemanticInvocation({ ...legacyIn, latencyMs: null }), ERROR_CODES.METER_IDEMPOTENCY_CONFLICT)
+  const { latencyMs: droppedLegacyLatency, ...legacyWithoutLatency } = legacyIn
+  await rejectsCode(second.meter.recordSemanticInvocation(legacyWithoutLatency), ERROR_CODES.METER_IDEMPOTENCY_CONFLICT)
+  const inspect = openReadOnly(primaryDbPath(dir))
+  try {
+    const stored = inspect.prepare('SELECT latency_ms, record_hash FROM meter_semantic_invocations WHERE semantic_id=?').get('msm_legacy_latency')
+    assert.equal(stored.latency_ms, 23); assert.equal(stored.record_hash, legacyHash)
+    assert.equal(Number(inspect.prepare('SELECT COUNT(*) AS n FROM meter_semantic_invocations').get().n), 3, 'failed legacy replays must not append or rewrite rows')
+  } finally { inspect.close() }
+  await second.close(); secondClosed = true
+})
+
+test('METER-09 observeDispatch requires an explicit materials array; omitted, null and non-arrays are BAD_REQUEST with zero writes', async t => {
+  const { actor } = await freshMeter(t, 'pe_explicit_materials')
+  const d = descriptor(actor, { turn: 3, step: 1, attempt: 1 })
+  const empty = await actor.meter.observeDispatch({ ...d, requestId: 'req_explicit_empty', materials: [] })
+  assert.equal(empty.idempotent, false); assert.deepEqual(empty.materials, [])
+  const summaryBefore = await actor.meter.summarizeInjection({ sessionId: SESSION })
+  assert.equal(summaryBefore.observedDispatchCount, 1); assert.equal(summaryBefore.observedMaterialRows, 0); assert.equal(summaryBefore.newMeasuredTokens, 0); assert.equal(summaryBefore.newMeasuredTokensPerRequestP95, null)
+  const countsBefore = (await actor.meter.summary()).counts
+  const invalid = [
+    ['req_materials_omitted', (() => { const copy = { ...d, requestId: 'req_materials_omitted' }; delete copy.materials; return copy })()],
+    ['req_materials_undefined', { ...d, requestId: 'req_materials_undefined', materials: undefined }],
+    ['req_materials_null', { ...d, requestId: 'req_materials_null', materials: null }],
+    ['req_materials_string', { ...d, requestId: 'req_materials_string', materials: '[]' }],
+    ['req_materials_object', { ...d, requestId: 'req_materials_object', materials: {} }],
+    ['req_materials_array_like', { ...d, requestId: 'req_materials_array_like', materials: { 0: [], length: 0 } }],
+  ]
+  for (const [requestId, input] of invalid) {
+    assert.equal(Object.prototype.hasOwnProperty.call(input, 'materials'), requestId !== 'req_materials_omitted')
+    await rejectsCode(actor.meter.observeDispatch(input), ERROR_CODES.BAD_REQUEST)
+    assert.equal(await actor.meter.getDispatch(requestId), null, requestId + ' must not create a physical dispatch')
+  }
+  const replay = await actor.meter.observeDispatch({ ...d, requestId: 'req_explicit_empty', materials: [] })
+  assert.equal(replay.idempotent, true); assert.deepEqual(replay.materials, [])
+  assert.deepEqual(await actor.meter.summarizeInjection({ sessionId: SESSION }), summaryBefore)
+  const countsAfter = (await actor.meter.summary()).counts
+  assert.equal(countsAfter.dispatchReservations, countsBefore.dispatchReservations); assert.equal(countsAfter.dispatches, 1); assert.equal(countsAfter.dispatchMaterials, 0); assert.equal(countsAfter.usageFacts, 0); assert.equal(countsAfter.semanticInvocations, 0)
+})
+
+test('METER-10 both messageId and hostMessageId must agree; single-alias behavior is unchanged and contradictory identities write nothing', async t => {
+  const { actor } = await freshMeter(t, 'pe_material_message_id_alias')
+  const r = await actor.meter.issueReceipt(receiptInput(actor, 'r_alias', { tokenCount: 40 }))
+  const host = r.hostMessageId; assert.equal(host, 'host_r_alias')
+  const d = descriptor(actor, { turn: 4, step: 1, attempt: 1 })
+  const bothEqual = await actor.meter.observeDispatch({ ...d, requestId: 'req_alias_both_equal', materials: [{ receiptId: r.receiptId, messageIndex: 0, messageId: host, hostMessageId: host }] })
+  assert.equal(bothEqual.idempotent, false); assert.equal(bothEqual.materials.length, 1); assert.equal(bothEqual.materials[0].receiptId, r.receiptId); assert.equal(bothEqual.materials[0].isNew, true)
+  const summaryBefore = await actor.meter.summarizeInjection({ sessionId: SESSION }); const countsBefore = (await actor.meter.summary()).counts
+  const contradictions = [
+    { requestId: 'req_alias_id_wins_conflict', materials: [{ receiptId: r.receiptId, messageIndex: 0, messageId: 'host_wrong_first', hostMessageId: host }] },
+    { requestId: 'req_alias_host_wins_conflict', materials: [{ receiptId: r.receiptId, messageIndex: 0, messageId: host, hostMessageId: 'host_wrong_second' }] },
+    { requestId: 'req_alias_both_differ', materials: [{ receiptId: r.receiptId, messageIndex: 0, messageId: 'host_other_1', hostMessageId: 'host_other_2' }] },
+    { requestId: 'req_alias_second_item_conflict', materials: [{ receiptId: r.receiptId, messageIndex: 0 }, { receiptId: r.receiptId, messageIndex: 1, messageId: host, hostMessageId: 'host_wrong_later' }] },
+  ]
+  for (const bad of contradictions) {
+    await rejectsCode(actor.meter.observeDispatch({ ...d, ...bad }), ERROR_CODES.METER_RECEIPT_INVALID)
+    assert.equal(await actor.meter.getDispatch(bad.requestId), null, bad.requestId + ' must not partially observe a request')
+  }
+  assert.deepEqual(await actor.meter.summarizeInjection({ sessionId: SESSION }), summaryBefore)
+  assert.deepEqual((await actor.meter.summary()).counts, countsBefore)
+  const messageOnly = await actor.meter.observeDispatch({ ...d, requestId: 'req_alias_message_only', materials: [{ receiptId: r.receiptId, messageIndex: 0, messageId: host }] })
+  assert.equal(messageOnly.idempotent, false); assert.equal(messageOnly.materials[0].isNew, false)
+  const hostOnly = await actor.meter.observeDispatch({ ...d, requestId: 'req_alias_host_only', materials: [{ receiptId: r.receiptId, messageIndex: 0, hostMessageId: host }] })
+  assert.equal(hostOnly.idempotent, false); assert.equal(hostOnly.materials[0].isNew, false)
+  const neither = await actor.meter.observeDispatch({ ...d, requestId: 'req_alias_neither', materials: [{ receiptId: r.receiptId, messageIndex: 0 }] })
+  assert.equal(neither.idempotent, false); assert.equal(neither.materials[0].isNew, false)
+  const summaryAfter = await actor.meter.summarizeInjection({ sessionId: SESSION })
+  assert.equal(summaryAfter.observedDispatchCount, 4); assert.equal(summaryAfter.observedMaterialRows, 4); assert.equal(summaryAfter.unmeasuredNewReceiptCount, 0)
 })
