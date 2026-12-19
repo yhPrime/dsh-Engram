@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { normalizeWorkspaceKey } from './bind.js'
 import { openM2ReadIndex } from '../persistence/m2-read-index.js'
 import { M2_CODES } from '../persistence/m2-common.js'
-import { latestUserIntentOf, latestTurnOf } from '../passive-recall.js'
+import { latestUserIntentOf } from '../passive-recall.js'
 
 export const INGEST_VERSION = 'm2-ingest-v1'
 export const DETERMINISTIC_FACT_KINDS = Object.freeze(['file_write','file_created','file_written','artifact_verified','file_hash','test_result','command_result','commit','lifecycle','verification','execution_result'])
@@ -110,17 +110,6 @@ function batchUserText(messages) {
   }
   return ''
 }
-function lastUserEventSeq(session) {
-  const nodes = session && session.surface && Array.isArray(session.surface.nodes) ? session.surface.nodes : null
-  if (!nodes || typeof session.eventAt !== 'function') return null
-  for (let i = nodes.length - 1; i >= Math.max(0, nodes.length - 400); i -= 1) {
-    let ev = null; try { ev = session.eventAt(nodes[i]) } catch { ev = null }
-    if (!ev || typeof ev !== 'object') continue
-    if (ev.type === 'user/message') { const data = recordLike(ev.data) ? ev.data : {}; const source = recordLike(data.source) ? data.source : {}; if (typeof source.kind === 'string' && source.kind !== '' && source.kind !== 'user') continue; return nodes[i] }
-    if (ev.type === 'agent/inbox/spliced') return nodes[i]
-  }
-  return null
-}
 /** Collect raw cwd/key candidates in the same host shapes as assembler.rawWorkspaceOf, without legacy passive hashing. */
 function rawWorkspaceCandidates(payload, ctx) {
   const out = []
@@ -164,17 +153,21 @@ export function extractPreStepObservation(payload = {}, context = {}) {
   if (typeof text !== 'string' || text.trim() === '') throw error(INGEST_CODES.BAD_REQUEST, 'pre-step payload has no real user message text')
   let explicitKey = payload.turnId ?? payload.turnKey ?? ctx.turnId ?? ctx.turnKey ?? payload.idempotencyKey ?? ctx.idempotencyKey ?? null
   const turn = payload.turn ?? ctx.turn ?? null
-  const seq = lastUserEventSeq(session)
+  // agent/pre-step runs BEFORE the host appends this turn's user/message. Every user/inbox
+  // event that can be read from the live Session is therefore history from an earlier turn,
+  // even on a resumed/windowed session and even when its text is also "继续". There is no
+  // authoritative durable seq for the current observation yet: keep both provenance fields
+  // unknown (null) and never consult session.surface/eventAt to guess one. Explicit seqs on
+  // direct, already-persisted observations remain supported by observeUserTurn itself.
+  const turnForPointer = (typeof turn === 'number' && Number.isFinite(turn)) || (typeof turn === 'string' && turn.trim() !== '') ? turn : null
   let turnKey
   if (explicitKey !== null && explicitKey !== undefined && String(explicitKey).trim() !== '') turnKey = String(explicitKey)
-  else if ((typeof turn === 'number' && Number.isFinite(turn)) || (typeof turn === 'string' && turn.trim() !== '')) turnKey = 'pre-step:' + String(turn)
-  else if (seq !== null) turnKey = 'session-user-event:' + String(seq)
+  else if (turnForPointer !== null) turnKey = 'pre-step:' + String(turn)
   else turnKey = 'raw-text:' + sha(text)
   let sourcePointer = payload.sourcePointer ?? ctx.sourcePointer ?? null
-  if (sourcePointer === null) sourcePointer = { surface: 'agent/pre-step', turn: (typeof turn === 'number' || typeof turn === 'string') ? turn : latestTurnOf(session), sessionEventSeq: seq }
-  const out = { sessionId: sessionId.trim(), workspaceKey, text, sourcePointer }
+  if (sourcePointer === null) sourcePointer = { surface: 'agent/pre-step', turn: turnForPointer, sessionEventSeq: null }
+  const out = { sessionId: sessionId.trim(), workspaceKey, text, sourcePointer, sourceLogSeq: null }
   if (payload.at !== undefined) out.at = payload.at; else if (ctx.at !== undefined) out.at = ctx.at
-  if (seq !== null) out.sourceLogSeq = seq
   out.turnKey = turnKey
   for (const k of ['intent','classification','userIntent','currentUserFact','facts','userFact','resumeFact','title']) { if (payload[k] !== undefined) out[k] = payload[k]; else if (ctx[k] !== undefined) out[k] = ctx[k] }
   return out

@@ -4,13 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { openWriterConnection } from '../persistence/driver.js';
+import { openWriterConnection, openReadOnly } from '../persistence/driver.js';
 import { migrateDatabase } from '../persistence/migrations.js';
 import { primaryDbPath, writeStoreStateAtomic, PRIMARY_DB_FILENAME } from '../persistence/paths.js';
 import { openMeterRuntime } from '../persistence/meter-runtime.js';
 import { createRealTokenizer, TOKENIZER_ID } from '../continuity/tokenizer.js';
 import { createMeterObserver, normalizeReportedUsage, classifyReportedUsage, classifyDurableAssistantUsage, REAL_TOKENIZER_REGISTRATION } from '../continuity/meter-observer.js';
 import { CONTINUATION_SOURCE_KIND } from '../continuity/card.js';
+import { normalizeUsage } from '../../channel/host.mjs';
 const sha = (text) => createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
 const SESSION = 'sess-meter-observer';
 function makeDir(t) {
@@ -27,7 +28,7 @@ test('METER-OBSERVER-01 usage classification is strict; missing is unknown, neve
   const full = { inputTokens: 822, outputTokens: 315, cacheReadTokens: 12032, cacheWriteTokens: 0, totalTokens: 13169 };
   assert.deepEqual(normalizeReportedUsage(full), { ok: true, usage: full });
   assert.deepEqual(normalizeReportedUsage({ inputTokens: 0, outputTokens: 0 }), { ok: true, usage: { inputTokens: 0, outputTokens: 0 } });
-  for (const raw of [null, [], {}, { inputTokens: 1 }, { inputTokens: 1, outputTokens: 0, cacheReadTokens: null }, { inputTokens: 1, outputTokens: 0, cacheWriteTokens: -1 }, { inputTokens: 1.5, outputTokens: 0 }, { inputTokens: Number.MAX_SAFE_INTEGER, outputTokens: 0, cacheReadTokens: 1 }, { inputTokens: 1, outputTokens: 1, reasoningTokens: 2 }, { inputTokens: 10, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4, totalTokens: 15 }]) {
+  for (const raw of [null, [], {}, { inputTokens: 1 }, { inputTokens: 1, outputTokens: 0, cacheReadTokens: '1' }, { inputTokens: 1, outputTokens: 0, cacheWriteTokens: -1 }, { inputTokens: 1.5, outputTokens: 0 }, { inputTokens: Number.MAX_SAFE_INTEGER, outputTokens: 0, cacheReadTokens: 1 }, { inputTokens: 1, outputTokens: 1, reasoningTokens: 2 }, { inputTokens: 10, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4, totalTokens: 15 }]) {
     assert.equal(normalizeReportedUsage(raw).ok, false, JSON.stringify(raw));
   }
   assert.equal(classifyReportedUsage(undefined).status, 'missing');
@@ -39,6 +40,81 @@ test('METER-OBSERVER-01 usage classification is strict; missing is unknown, neve
   assert.equal(classifyDurableAssistantUsage({}).status, 'missing');
   assert.equal(classifyDurableAssistantUsage(null).status, 'missing');
   assert.equal(classifyDurableAssistantUsage({ usage: null }).status, 'malformed');
+});
+test('METER-OBSERVER-01b optional usage buckets: absent, undefined and null mean unreported; present non-null values stay strict', () => {
+  // Captured host/semantic-provider shape: normalizeUsage always emits
+  // reasoningTokens: null when the provider did not report a reasoning split.
+  const hostShape = { inputTokens: 575, outputTokens: 288, reasoningTokens: null, totalTokens: 1119 };
+  assert.deepEqual(normalizeUsage({ inputTokens: 575, outputTokens: 288, totalTokens: 1119 }), hostShape);
+  assert.deepEqual(normalizeReportedUsage(hostShape), { ok: true, usage: { inputTokens: 575, outputTokens: 288, totalTokens: 1119 } });
+  assert.deepEqual(classifyReportedUsage(hostShape), { status: 'reported', usage: { inputTokens: 575, outputTokens: 288, totalTokens: 1119 }, rawUsage: hostShape });
+  assert.deepEqual(classifyDurableAssistantUsage({ usage: { ...hostShape }, stream: [{ type: 'chunk', chunk: { type: 'usage', usage: normalizeUsage({ inputTokens: 575, outputTokens: 288, totalTokens: 1119 }) } }] }).status, 'reported');
+
+  const allOptionalNull = { inputTokens: 7, outputTokens: 3, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null, totalTokens: null };
+  assert.deepEqual(normalizeReportedUsage(allOptionalNull), { ok: true, usage: { inputTokens: 7, outputTokens: 3 } });
+  assert.equal(classifyReportedUsage(allOptionalNull).status, 'reported');
+  assert.deepEqual(normalizeReportedUsage({ inputTokens: 7, outputTokens: 3, cacheReadTokens: undefined, cacheWriteTokens: undefined, reasoningTokens: undefined, totalTokens: undefined }), { ok: true, usage: { inputTokens: 7, outputTokens: 3 } });
+  assert.deepEqual(normalizeReportedUsage({ inputTokens: 0, outputTokens: 0, reasoningTokens: null, totalTokens: null }), { ok: true, usage: { inputTokens: 0, outputTokens: 0 } });
+
+  // A null bucket is absent; valid sibling buckets, including zero, survive unchanged.
+  const mixed = { inputTokens: 100, outputTokens: 40, cacheReadTokens: 20, cacheWriteTokens: 0, reasoningTokens: null, totalTokens: 160 };
+  assert.deepEqual(normalizeReportedUsage(mixed), { ok: true, usage: { inputTokens: 100, outputTokens: 40, cacheReadTokens: 20, cacheWriteTokens: 0, totalTokens: 160 } });
+  const mixedClassified = classifyReportedUsage(mixed);
+  assert.equal(mixedClassified.status, 'reported');
+  assert.deepEqual(mixedClassified.usage, { inputTokens: 100, outputTokens: 40, cacheReadTokens: 20, cacheWriteTokens: 0, totalTokens: 160 });
+  assert.deepEqual(mixedClassified.rawUsage, mixed);
+
+  for (const name of ['cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens', 'totalTokens']) {
+    for (const value of ['12', -1, 1.5, Number.MAX_SAFE_INTEGER + 1, true, {}]) {
+      const raw = { inputTokens: 10, outputTokens: 2, [name]: value };
+      assert.equal(normalizeReportedUsage(raw).ok, false, name + '=' + String(value));
+      assert.equal(classifyReportedUsage(raw).status, 'malformed', name + '=' + String(value));
+    }
+  }
+  for (const name of ['inputTokens', 'outputTokens']) {
+    const other = name === 'inputTokens' ? 'outputTokens' : 'inputTokens';
+    for (const raw of [{ [other]: 1 }, { [other]: 1, [name]: null }, { [other]: 1, [name]: undefined }]) {
+      assert.equal(normalizeReportedUsage(raw).ok, false, JSON.stringify(raw));
+      assert.equal(classifyReportedUsage(raw).status, 'malformed', JSON.stringify(raw));
+    }
+  }
+
+  // Optional nulls do not disable cross-counter contradiction checks.
+  assert.equal(normalizeReportedUsage({ inputTokens: 10, outputTokens: 2, reasoningTokens: 3, totalTokens: null }).ok, false);
+  assert.equal(normalizeReportedUsage({ inputTokens: 10, outputTokens: 2, cacheReadTokens: 3, cacheWriteTokens: 4, reasoningTokens: null, totalTokens: 13 }).ok, false);
+  assert.equal(normalizeReportedUsage({ inputTokens: Number.MAX_SAFE_INTEGER, outputTokens: 0, cacheReadTokens: 1, cacheWriteTokens: null, reasoningTokens: null, totalTokens: null }).ok, false);
+});
+test('METER-OBSERVER-01c successful semantic invocation with host-normalized null optionals durably records reported usage', async (t) => {
+  const dataDir = makeDir(t);
+  const actor = await openMeterRuntime({ dataDir, actor: 'meter-observer-usage-shape-test', actorId: 'meter-observer-usage-shape-test' });
+  t.after(async () => { try { await actor.close(); } catch {} });
+  const audits = [];
+  const observer = createMeterObserver({ actor, tokenizer: { tokenizerId: 'meter-observer-shape-fixture', countTokens: () => 1 }, audit: (line) => audits.push(String(line)) });
+  const invocationId = 'msi_observer_host_null_optionals_1';
+  observer.recordSemanticMetadata({
+    invocationId, provider: 'deepseek-official', model: 'deepseek-flash', status: 'ok', latencyMs: 12.5,
+    startedAt: '2026-12-19T02:00:00.000Z', finishedAt: '2026-12-19T02:00:00.012Z',
+    usage: normalizeUsage({ inputTokens: 575, outputTokens: 288, totalTokens: 1119 }),
+  });
+  await observer.whenIdle();
+  await observer.close();
+  const reader = openReadOnly(primaryDbPath(dataDir));
+  let row;
+  try {
+    row = reader.prepare('SELECT status, outcome, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, total_tokens, raw_usage_hash FROM meter_semantic_invocations WHERE evidence_key=?').get(invocationId);
+  } finally { reader.close(); }
+  assert.ok(row, 'semantic invocation must be persisted');
+  assert.equal(row.status, 'reported');
+  assert.equal(row.outcome, 'success');
+  assert.equal(row.input_tokens, 575);
+  assert.equal(row.output_tokens, 288);
+  assert.equal(row.cache_read_tokens, null);
+  assert.equal(row.cache_write_tokens, null);
+  assert.equal(row.reasoning_tokens, null);
+  assert.equal(row.total_tokens, 1119);
+  assert.match(row.raw_usage_hash, /^[0-9a-f]{64}$/);
+  assert.ok(audits.some((line) => line.includes('usageStatus=reported') && line.includes('outcome=success')), audits.join('\n'));
+  assert.equal(audits.some((line) => line.includes('usageStatus=malformed')), false, audits.join('\n'));
 });
 test('METER-OBSERVER-02 measured receipts and real dispatches count new material once; durable usage stays explicitly unbound; semantic is separate', async (t) => {
   const dataDir = makeDir(t);

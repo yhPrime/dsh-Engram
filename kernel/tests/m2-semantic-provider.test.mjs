@@ -517,7 +517,9 @@ test('M2-SEMANTIC-06 input validation and hard bounds: invalid snapshot/options 
     [{ baseURL: 'https://evil.invalid' }, 'unknown-option'],
     [{ credentials: { apiKey: 'secret' } }, 'unknown-option'],
     [{ timeoutMs: 0 }, 'invalid-option'],
+    [{ maxTokens: 15 }, 'invalid-option'],
     [{ maxTokens: 999999 }, 'invalid-option'],
+    [{ maxTokens: 8193 }, 'invalid-option'],
     [{ maxEvents: -1 }, 'invalid-option'],
     [{ maxInputChars: 1 }, 'invalid-option'],
     [{ maxOutputChars: 10 }, 'invalid-option'],
@@ -535,7 +537,7 @@ test('M2-SEMANTIC-06 input validation and hard bounds: invalid snapshot/options 
   }
   assert.throws(() => createSemanticProvider(null), (e) => e.code === CODES.INVALID_INPUT);
   assert.throws(() => createSemanticProvider({}), (e) => e.code === CODES.INVALID_INPUT);
-  assert.equal(SEMANTIC_PROVIDER_OPTION_DEFAULTS.maxTokens, 768);
+  assert.equal(SEMANTIC_PROVIDER_OPTION_DEFAULTS.maxTokens, 4096);
   assert.equal(SEMANTIC_PROVIDER_OPTION_DEFAULTS.timeoutMs, 30000);
 
   const enormous = 'Z'.repeat(4000);
@@ -583,6 +585,109 @@ test('M2-SEMANTIC-06 input validation and hard bounds: invalid snapshot/options 
   assert.equal(tooTinyHost.calls(), 0);
   assert.equal(tooTiny.getLastRunMetadata().errorCode, CODES.INVALID_INPUT);
   assert.equal(tooTiny.getLastRunMetadata().errorReason, 'input-too-large');
+});
+
+test('M2-SEMANTIC-07 default output budget has bounded headroom beyond the observed 768-token truncation; explicit 16..8192 limits still forward', async () => {
+  const observedTruncatedOutputTokens = 768;
+  assert.equal(SEMANTIC_PROVIDER_OPTION_DEFAULTS.maxTokens, 4096);
+  assert.equal(SEMANTIC_PROVIDER_OPTION_DEFAULTS.maxTokens - observedTruncatedOutputTokens, 3328);
+  assert.ok(SEMANTIC_PROVIDER_OPTION_DEFAULTS.maxTokens > observedTruncatedOutputTokens * 5, 'default must leave multiple times the old ceiling for real reasoning replies');
+
+  const payload = JSON.stringify({
+    version: 1, decision: 'propose', reason: 'Default budget tolerates a long reasoning-heavy reply',
+    updates: { next_steps: ['review the completed semantic reply'] },
+  });
+  const defaultHost = makeHost(payload, {
+    result: {
+      finish: { kind: 'stop' },
+      usage: { prompt_tokens: 575, completion_tokens: 768, total_tokens: 1343 },
+    },
+  });
+  const defaultProvider = createSemanticProvider({ ctx: {}, hostChat: defaultHost, timeoutMs: 2500 });
+  const proposal = await defaultProvider(baseInput());
+  assert.equal(defaultHost.calls(), 1);
+  assert.equal(defaultHost.last().options.maxTokens, 4096, 'omitting maxTokens must forward the raised bounded default');
+  assert.deepEqual(proposal.view.next_steps, ['review the completed semantic reply']);
+  const defaultMeta = defaultProvider.getLastRunMetadata();
+  assert.equal(defaultMeta.status, 'ok');
+  assert.deepEqual(defaultMeta.usage, { inputTokens: 575, outputTokens: 768, reasoningTokens: null, totalTokens: 1343 });
+
+  const noChangePayload = JSON.stringify({ version: 1, decision: 'no_change', reason: 'The bounded budget is sufficient' });
+  for (const [requestedMaxTokens, host] of [[16, makeHost(noChangePayload)], [8192, makeHost(noChangePayload)]]) {
+    const provider = createSemanticProvider({ ctx: {}, hostChat: host, maxTokens: requestedMaxTokens, timeoutMs: 2000 });
+    assert.equal(await provider(baseInput()), null);
+    assert.equal(host.calls(), 1);
+    assert.equal(host.last().options.maxTokens, requestedMaxTokens);
+    assert.equal(provider.getLastRunMetadata().status, 'no-change');
+    assert.equal(provider.getLastRunMetadata().errorCode, null);
+  }
+  // The upper bound is a real request bound, not just a stored default.
+  assert.ok(SEMANTIC_PROVIDER_OPTION_DEFAULTS.maxTokens < 8192);
+  assert.equal(SEMANTIC_PROVIDER_OPTION_DEFAULTS.maxOutputChars, 16000);
+});
+
+test('M2-SEMANTIC-08 finish-declared token-limit truncation is typed TRUNCATED before parsing; partial and complete-looking JSON never become candidates, ordinary malformed output stays BAD_JSON', async () => {
+  const unterminated = '{"version":1,"decision":"propose","reason":"' + '仍在生成中的长理由 '.repeat(40);
+  assert.throws(() => JSON.parse(unterminated), SyntaxError, 'fixture must reproduce unterminated JSON after a reasoning-heavy partial reply');
+  const validNoChange = JSON.stringify({ version: 1, decision: 'no_change', reason: 'This text happens to be valid JSON' });
+  const validProposal = JSON.stringify({ version: 1, decision: 'propose', reason: 'This must not be accepted without a complete finish', updates: { next_steps: ['unreviewed partial candidate'] } });
+  const usage = { prompt_tokens: 575, completion_tokens: 768, total_tokens: 1343 };
+  const variants = [
+    { name: 'old-ceiling response at new default', finish: { kind: 'max-tokens' }, text: unterminated, expectedKind: 'maxtokens', expectedMax: 4096 },
+    { name: 'legacy ceiling explicitly configured', finish: { kind: 'length' }, text: unterminated, expectedKind: 'length', expectedMax: 768, maxTokens: 768 },
+    { name: 'plain string finish', finish: 'max_tokens', text: unterminated, expectedKind: 'maxtokens', expectedMax: 768, maxTokens: 768 },
+    { name: 'snake case finish_reason', finish: { finish_reason: 'length' }, text: unterminated, expectedKind: 'length', expectedMax: 768, maxTokens: 768 },
+    { name: 'max output tokens alias', finish: { kind: 'max_output_tokens' }, text: unterminated, expectedKind: 'maxoutputtokens', expectedMax: 768, maxTokens: 768 },
+    { name: 'case and separator normalization', finish: { finishReason: 'MAX-TOKENS' }, text: unterminated, expectedKind: 'maxtokens', expectedMax: 768, maxTokens: 768 },
+    { name: 'generic finish kind with specific reason', finish: { kind: 'finish', reason: 'length' }, text: unterminated, expectedKind: 'length', expectedMax: 768, maxTokens: 768 },
+    { name: 'complete-looking JSON still truncated', finish: { kind: 'max-tokens' }, text: validNoChange, expectedKind: 'maxtokens', expectedMax: 768, maxTokens: 768 },
+    { name: 'valid proposal text never accepted as partial candidate', finish: { kind: 'length' }, text: validProposal, expectedKind: 'length', expectedMax: 768, maxTokens: 768 },
+  ];
+  for (const variant of variants) {
+    const host = makeHost(variant.text, { result: { finish: variant.finish, usage } });
+    const seenMeta = [];
+    const options = { ctx: {}, hostChat: host, timeoutMs: 2000, onMetadata: (meta) => { seenMeta.push(meta); } };
+    if (variant.maxTokens !== undefined) options.maxTokens = variant.maxTokens;
+    const provider = createSemanticProvider(options);
+    await assert.rejects(provider(baseInput()), (error) => {
+      assert.ok(error instanceof SemanticProviderError, variant.name + ': expected typed provider error');
+      assert.equal(error.code, CODES.TRUNCATED, variant.name);
+      assert.equal(error.code, 'SEMANTIC_PROVIDER_TRUNCATED');
+      assert.notEqual(error.code, CODES.BAD_JSON);
+      assert.equal(error.details.reason, 'output-truncated', variant.name);
+      assert.equal(error.details.finishKind, variant.expectedKind, variant.name);
+      assert.equal(error.details.maxTokens, variant.expectedMax, variant.name);
+      assert.equal(error.details.outputChars, variant.text.length, variant.name);
+      assert.match(error.message, /truncated by the token limit/);
+      assert.match(error.message, new RegExp('maxTokens=' + variant.expectedMax));
+      assert.equal('candidate' in error.details, false);
+      assert.equal('proposal' in error.details, false);
+      return true;
+    });
+    assert.equal(host.calls(), 1, variant.name + ': truncation must not trigger hidden model retries');
+    const meta = provider.getLastRunMetadata();
+    assert.equal(meta.status, 'error', variant.name);
+    assert.equal(meta.errorCode, CODES.TRUNCATED, variant.name);
+    assert.equal(meta.errorReason, 'output-truncated', variant.name);
+    assert.equal(meta.decisionReason, undefined, variant.name + ': truncated text is never parsed into a decision');
+    assert.deepEqual(meta.finish, variant.finish, variant.name);
+    assert.deepEqual(meta.usage, { inputTokens: 575, outputTokens: 768, reasoningTokens: null, totalTokens: 1343 }, variant.name);
+    assert.equal(meta.provider, 'fake-provider');
+    assert.equal(meta.model, 'fake-model');
+    assert.equal(seenMeta.length, 1);
+    assert.deepEqual(seenMeta[0], meta);
+  }
+
+  // Without a finish-declared limit, genuinely malformed output retains its existing diagnosis.
+  const badHost = makeHost(unterminated, { result: { finish: { kind: 'stop' }, usage } });
+  const badProvider = createSemanticProvider({ ctx: {}, hostChat: badHost, timeoutMs: 2000 });
+  await assert.rejects(badProvider(baseInput()), isCode(CODES.BAD_JSON, 'invalid-json'));
+  const badMeta = badProvider.getLastRunMetadata();
+  assert.equal(badMeta.status, 'error');
+  assert.equal(badMeta.errorCode, CODES.BAD_JSON);
+  assert.equal(badMeta.errorReason, 'invalid-json');
+  assert.deepEqual(badMeta.finish, { kind: 'stop' });
+  assert.equal(badHost.calls(), 1);
 });
 
 test('M2-SEMANTIC-E2E real isolated M2 runtime + journal: forged verified claim rejected/audited, backend-verified item preserved, model claims stay pending/unknown and persist across restart', async (t) => {
@@ -738,6 +843,63 @@ test('M2-SEMANTIC-E2E real isolated M2 runtime + journal: forged verified claim 
   assert.ok(Number.isFinite(goodMeta.latencyMs) && goodMeta.latencyMs >= 0);
   assert.equal(goodHost.calls(), 1);
 
+  // Reproduce the observed real-host failure shape at the old ceiling: the
+  // reasoning output used all 768 tokens and stopped inside a JSON string.
+  // The journal must record a typed truncation failure and leave the last good
+  // revision untouched; incomplete output is never handed to the proposal path.
+  const doneBeforeTruncation = structuredClone(view.done);
+  const truncatedRaw = '{"version":1,"decision":"propose","reason":"' + '仍在生成中的长理由 '.repeat(60);
+  assert.throws(() => JSON.parse(truncatedRaw), SyntaxError);
+  const truncatedHost = makeHost(truncatedRaw, {
+    result: {
+      finish: { kind: 'max-tokens' },
+      usage: { prompt_tokens: 575, completion_tokens: 768, total_tokens: 1343 },
+    },
+  });
+  const truncatedMetaEvents = [];
+  const truncatedProvider = createSemanticProvider({
+    ctx: {}, hostChat: truncatedHost, sessionId: SID, maxTokens: 768, timeoutMs: 2000,
+    onMetadata: (meta) => { truncatedMetaEvents.push(meta); },
+  });
+  journal.setCandidateProvider(truncatedProvider);
+  const truncatedResult = await journal.flush({ threadId: th, maxAttempts: 1 });
+  assert.equal(truncatedResult.ok, false);
+  assert.equal(truncatedResult.results[0].status, 'provider-error');
+  assert.equal(truncatedResult.results[0].attempts.length, 1);
+  const truncatedAttempt = truncatedResult.results[0].attempts[0];
+  assert.equal(truncatedAttempt.stage, 'provider');
+  assert.equal(truncatedAttempt.error.code, CODES.TRUNCATED);
+  assert.equal(truncatedAttempt.error.reason, 'output-truncated');
+  assert.equal(truncatedAttempt.error.providerError, true);
+  assert.match(truncatedAttempt.error.message, /maxTokens=768/);
+  assert.ok(truncatedAttempt.auditEventId);
+  assert.equal(typeof truncatedAttempt.auditEventId, 'string');
+  view = snap((s) => s.ledger.getWorkView(th));
+  assert.equal(view.revision_no, 3, 'a token-limit failure must not commit a partial revision');
+  assert.deepEqual(view.done, doneBeforeTruncation, 'truncated claims must not alter verified or provisional done items');
+  assert.deepEqual(view.plan, goodPayload.updates.plan);
+  assert.deepEqual(view.next_steps, goodPayload.updates.next_steps);
+  const auditedTruncation = snap((s) => s.ledger.listEvents(th)).filter((e) => e.kind === INGEST_FAILURE_EVENT_KIND);
+  assert.equal(auditedTruncation.length, 2);
+  const truncatedEvent = auditedTruncation.find((e) => e.payload.code === CODES.TRUNCATED);
+  assert.ok(truncatedEvent, 'typed truncation failure must be persisted in the audit feed');
+  assert.equal(truncatedEvent.eventId, truncatedAttempt.auditEventId);
+  assert.equal(truncatedEvent.payload.reason, 'output-truncated');
+  assert.equal(truncatedEvent.payload.providerError, true);
+  assert.equal(truncatedEvent.payload.stage, 'provider');
+  assert.match(truncatedEvent.payload.message, /maxTokens=768/);
+  const truncatedMeta = truncatedProvider.getLastRunMetadata();
+  assert.equal(truncatedMeta.status, 'error');
+  assert.equal(truncatedMeta.errorCode, CODES.TRUNCATED);
+  assert.equal(truncatedMeta.errorReason, 'output-truncated');
+  assert.equal(truncatedMeta.decisionReason, undefined);
+  assert.deepEqual(truncatedMeta.finish, { kind: 'max-tokens' });
+  assert.deepEqual(truncatedMeta.usage, { inputTokens: 575, outputTokens: 768, reasoningTokens: null, totalTokens: 1343 });
+  assert.equal(truncatedMeta.provider, 'fake-provider');
+  assert.equal(truncatedMeta.model, 'fake-model');
+  assert.equal(truncatedMetaEvents.length, 1);
+  assert.equal(truncatedHost.calls(), 1);
+
   // Restart proof: close journal + runtime, then a fresh public read index sees only the durable verified/provisional states and the audit.
   journalClosed = true;
   await journal.close();
@@ -750,8 +912,16 @@ test('M2-SEMANTIC-E2E real isolated M2 runtime + journal: forged verified claim 
     assert.equal(persisted.view.done.length, 3);
     assert.deepEqual(persisted.view.done[0], existingVerifiedDone);
     assert.deepEqual(persisted.view.done.slice(1).map((item) => [item.status, item.verification]), [['pending_review', 'unknown'], ['pending_review', 'unknown']]);
-    assert.equal(persisted.events.filter((e) => e.kind === INGEST_FAILURE_EVENT_KIND).length, 1);
-    assert.equal(persisted.events.find((e) => e.kind === INGEST_FAILURE_EVENT_KIND).payload.code, CODES.SCHEMA);
+    const persistedFailures = persisted.events.filter((e) => e.kind === INGEST_FAILURE_EVENT_KIND);
+    assert.equal(persistedFailures.length, 2);
+    assert.equal(persistedFailures.find((e) => e.payload.code === CODES.SCHEMA).payload.reason, 'forbidden-claim-field');
+    const persistedTruncation = persistedFailures.find((e) => e.payload.code === CODES.TRUNCATED);
+    assert.ok(persistedTruncation, 'typed truncation audit survives restart');
+    assert.equal(persistedTruncation.eventId, truncatedAttempt.auditEventId);
+    assert.equal(persistedTruncation.payload.reason, 'output-truncated');
+    assert.equal(persistedTruncation.payload.providerError, true);
+    assert.equal(persistedTruncation.payload.stage, 'provider');
+    assert.match(persistedTruncation.payload.message, /maxTokens=768/);
     assert.ok(persisted.evidence.some((e) => e.evidenceId === evId && e.verification === 'verified'));
   } finally {
     reader.close();

@@ -16,18 +16,19 @@ const T0 = '2026-12-19T02:00:00.000Z'
 const WS = 'C:/Work/Ingest'
 const SID = 'sess-host-tools'
 const clone = (v) => structuredClone(v)
-function tempDir(t) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-engram-m2-tool-facts-')); t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} }); return dir }
+function tempDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-engram-m2-tool-facts-')) }
 function makeM1Dir(dir) {
   const db = openWriterConnection(primaryDbPath(dir))
   migrateDatabase(db, { appliedBy: 'm2-tool-facts-test', now: () => Date.parse(T0) }); db.close()
   writeStoreStateAtomic(dir, { v: 1, backend: 'sqlite', db: PRIMARY_DB_FILENAME, generation: 'tool-facts-gen', schemaVersion: 1, previousBackend: 'legacy', activatedAt: T0 })
 }
 async function openEnv(t) {
-  const dir = tempDir(t); makeM1Dir(dir)
+  const dir = tempDir(); makeM1Dir(dir)
   let actor = await openM2Runtime({ dataDir: dir, actor: 'm2-tool-facts-test', actorId: 'm2-tool-facts:pid' })
   let journal = createContinuityJournal({ actor, dataDir: dir })
   let closed = false, actorClosed = false
-  t.after(async () => { if (!closed) await journal.close(); if (!actorClosed) await actor.close() })
+  // Close the injected journals/writers first, then remove the real SQLite fixture. Registering rm before close leaves locked DB files behind on Windows.
+  t.after(async () => { try { if (!closed) await journal.close(); if (!actorClosed) await actor.close() } finally { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} } })
   const snap = (fn) => { const r = openM2ReadIndex(dir); try { return r.withSnapshot(fn) } finally { r.close() } }
   return { dir, snap, get journal() { return journal }, async reopen() { closed = true; await journal.close(); actorClosed = true; await actor.close(); actor = await openM2Runtime({ dataDir: dir, actor: 'm2-tool-facts-test', actorId: 'm2-tool-facts:pid:reopen' }); actorClosed = false; journal = createContinuityJournal({ actor, dataDir: dir }); closed = false; return journal } }
 }

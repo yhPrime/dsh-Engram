@@ -46,7 +46,10 @@ function copyRawUsage(raw) {
 export function normalizeReportedUsage(raw) {
   if (!isRecordLike(raw)) return { ok: false, reason: 'usage-not-object' }
   const readOptional = (name) => {
-    if (!hasOwn(raw, name) || raw[name] === undefined) return undefined
+    // The host usage normalizer emits explicit nulls for optional buckets it
+    // cannot observe (notably reasoningTokens). Absence, undefined and null all
+    // mean "not reported"; a present non-null value is still validated strictly.
+    if (!hasOwn(raw, name) || raw[name] === undefined || raw[name] === null) return undefined
     if (!isNonNegativeInt(raw[name])) throw new Error(name + '-not-nonnegative-safe-integer')
     return raw[name]
   }

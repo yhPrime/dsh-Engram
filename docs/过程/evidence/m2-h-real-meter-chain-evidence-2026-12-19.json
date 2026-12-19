@@ -1,0 +1,1387 @@
+{
+  "schemaVersion": 1,
+  "kind": "m2-h-real-meter-chain-evidence",
+  "date": "2026-12-19",
+  "scope": "Authorized real isolated DSH host runs with a real model; production plugin and v3 metering; no credential included. Evidence for M2 metering chain only, not a claim that M2 gate is fully passed.",
+  "host": {
+    "isolatedHome": "%TEMP%/m2-h-8xfY1y/home",
+    "profile": "m2h-8xfY1y",
+    "continuityAssembly": "on",
+    "model": "deepseek-official/deepseek-flash",
+    "workspace": "%TEMP%/m2-h-8xfY1y/workspace"
+  },
+  "trials": [
+    {
+      "id": "H-real-13-metered-tool-flow",
+      "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+      "processEpoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+      "promptSummary": "Create meter-note.txt with exact UTF-8 content; read-only verify; reply only confirmation; no other file changes.",
+      "finalText": "已创建并核对。",
+      "thread": {
+        "threadId": "th_ing_bc8754b151b5a211d7fc9ca2a362",
+        "workspaceKey": "c:/Users/yh/AppData/Local/Temp/m2-h-8xfY1y/workspace"
+      },
+      "revisions": [
+        {
+          "revision_id": "rev_71b1e474-ff0d-47f2-b9a0-762f374183ef",
+          "revision_no": 1,
+          "origin": "user",
+          "authority": "user",
+          "revision_hash": "c85634a32d5727946ebe2a3de90a430e67e65fa54929d51a538e13ce9b703ebe",
+          "created_at": "2026-12-19T02:54:13.231Z"
+        },
+        {
+          "revision_id": "rev_bfc43987-4d3b-45d4-879a-8fe20d5551d1",
+          "revision_no": 2,
+          "origin": "agent",
+          "authority": "assistant",
+          "revision_hash": "9e4f5fc93dd1dd8b8372a79e4e0a3cac6b8b43b33f20b0c48f06d6d38cc3122c",
+          "created_at": "2026-12-19T02:54:15.102Z"
+        },
+        {
+          "revision_id": "rev_f8cd97b7-a830-49a1-a60b-6068106356e1",
+          "revision_no": 3,
+          "origin": "agent",
+          "authority": "assistant",
+          "revision_hash": "7b89eab6cd83214dce9e5dc855b432d11a2149af73cb01bf877b83ce29cd6ba3",
+          "created_at": "2026-12-19T02:54:22.748Z"
+        }
+      ],
+      "revisionContentProjection": [
+        {
+          "revisionNo": 1,
+          "goal": "请在当前工作目录创建 meter-note.txt，内容必须恰好是“忆痕计量实测 A1”。创建后用只读方式核对内容，然后只回复：已创建并核对。不要改动其他文件。",
+          "done": [],
+          "constraints": [],
+          "planCount": 0,
+          "nextStepsCount": 0
+        },
+        {
+          "revisionNo": 2,
+          "goal": "请在当前工作目录创建 meter-note.txt，内容必须恰好是“忆痕计量实测 A1”。创建后用只读方式核对内容，然后只回复：已创建并核对。不要改动其他文件。",
+          "done": [],
+          "constraints": [
+            "内容必须恰好是“忆痕计量实测 A1”",
+            "创建后以只读方式核对内容",
+            "不要改动其他文件",
+            "最终只回复：已创建并核对"
+          ],
+          "planCount": 4,
+          "nextStepsCount": 3
+        },
+        {
+          "revisionNo": 3,
+          "goal": "请在当前工作目录创建 meter-note.txt，内容必须恰好是“忆痕计量实测 A1”。创建后用只读方式核对内容，然后只回复：已创建并核对。不要改动其他文件。",
+          "done": [
+            {
+              "evidenceRefs": [
+                "ev_ing_fact_8938f36c73a3bf46c7b9c423f64b1c80"
+              ],
+              "status": "pending_review",
+              "text": "已在当前工作目录创建 meter-note.txt（写入操作已报告创建成功；内容尚未在此核对）",
+              "verification": "unknown"
+            }
+          ],
+          "constraints": [
+            "内容必须恰好是“忆痕计量实测 A1”",
+            "创建后以只读方式核对内容",
+            "不要改动其他文件",
+            "最终只回复：已创建并核对"
+          ],
+          "planCount": 4,
+          "nextStepsCount": 3
+        }
+      ],
+      "evidence": [
+        {
+          "evidence_id": "ev_ing_fact_8938f36c73a3bf46c7b9c423f64b1c80",
+          "thread_id": "th_ing_bc8754b151b5a211d7fc9ca2a362",
+          "kind": "file_created",
+          "source_event_id": "evt_ing_fact_8938f36c73a3bf46c7b9c423f64b1c80",
+          "locator": "host:tools/result:write:71aa9c94e71e97cd240431cd01d124959851340fdf558973cfcbf57fe787b29e",
+          "verification": "verified",
+          "created_at": "2026-12-19T02:54:18.458Z"
+        }
+      ],
+      "realFile": {
+        "relativePath": "workspace/meter-note.txt",
+        "bytes": 21,
+        "sha256": "7029652ec7cab88d789c2fd50d3bbada7f473006aa30b2f7c586e2116a0f4280",
+        "matchesExpectedContent": true
+      },
+      "receipts": [
+        {
+          "receipt_id": "mtr_d9072b5161e646becad1020bfd00a72ad2f437cd",
+          "issuer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "host_message_id": "m2-continuation-f27fb38b-e5f8-477f-81c7-38f61399ceaa",
+          "context_epoch": "ctx-initial",
+          "slot": "continuation_full",
+          "material_id": "529a4dfc48da25d943ccb44db9494a4d49d1e97711f9e4a509e6a50e8faa2cbe",
+          "form": "continuation-card",
+          "schema_version": 1,
+          "source_kind": "engram-continuation-card",
+          "content_hash": "2e89d137cc4b1f51587a14af2026e7f430562b8960c81e813a9b4c7f162f1a50",
+          "text_sha256": "3da608a079c1a79c165980df643071a7e196609c4e6ebbd5d924377f643037c3",
+          "text_bytes": 847,
+          "count_state": "measured",
+          "tokenizer_id": "deepseek-v4-tokenizer",
+          "token_count": 195,
+          "delivery_id": "dk1_23f0c282a3fd586ffbf84fef21dc60e26f00f566e65278f9438ed8eae1a1bf2b",
+          "revision_id": "rev_71b1e474-ff0d-47f2-b9a0-762f374183ef",
+          "thread_id": "th_ing_bc8754b151b5a211d7fc9ca2a362",
+          "created_at": "2026-12-19T02:54:13.293Z"
+        },
+        {
+          "receipt_id": "mtr_b87bc5e986410636e10daf001a9306cf628f201f",
+          "issuer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "host_message_id": "m2-continuation-0f224b0c-90d9-41ad-9f8c-1c6c6edf5a4e",
+          "context_epoch": "ctx-initial",
+          "slot": "continuation_incremental",
+          "material_id": "9f348e2305d1dbf80a7558aa6e6c43aa444aaac9b78f502dffa387296abfa2fe",
+          "form": "continuation-card",
+          "schema_version": 1,
+          "source_kind": "engram-continuation-card",
+          "content_hash": "5d99cb061fbf75860809434c1e46c1ac2421ee8f7a75223795da12eca43f3305",
+          "text_sha256": "a22345f921f7c5f91a7bc85f0e6cf6a1c1865b00d9309714d5de1c609deef7fe",
+          "text_bytes": 880,
+          "count_state": "measured",
+          "tokenizer_id": "deepseek-v4-tokenizer",
+          "token_count": 237,
+          "delivery_id": "dk1_e9d401b8233899f3e99487fd17300939d49a4cfdc6a1b096d877c0a0f43c9c22",
+          "revision_id": "rev_bfc43987-4d3b-45d4-879a-8fe20d5551d1",
+          "thread_id": "th_ing_bc8754b151b5a211d7fc9ca2a362",
+          "created_at": "2026-12-19T02:54:18.502Z"
+        }
+      ],
+      "deliveries": [
+        {
+          "delivery_id": "dk1_23f0c282a3fd586ffbf84fef21dc60e26f00f566e65278f9438ed8eae1a1bf2b",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "context_epoch": "ctx-initial",
+          "epoch_reason": "initial-no-checkpoint",
+          "thread_id": "th_ing_bc8754b151b5a211d7fc9ca2a362",
+          "revision_id": "rev_71b1e474-ff0d-47f2-b9a0-762f374183ef",
+          "kind": "full",
+          "material_id": "529a4dfc48da25d943ccb44db9494a4d49d1e97711f9e4a509e6a50e8faa2cbe",
+          "text_sha256": "3da608a079c1a79c165980df643071a7e196609c4e6ebbd5d924377f643037c3",
+          "state": "adopted",
+          "prepared_at": "2026-12-19T02:54:13.266Z",
+          "delivered_at": "2026-12-19T02:54:13.591Z",
+          "adopted_at": "2026-12-19T02:54:14.151Z",
+          "host_message_id": "m2-continuation-f27fb38b-e5f8-477f-81c7-38f61399ceaa",
+          "host_request_id": null,
+          "ack_ref": {
+            "channel": "session-event",
+            "eventSeq": 11,
+            "messageId": "m2-continuation-f27fb38b-e5f8-477f-81c7-38f61399ceaa",
+            "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+          },
+          "attempts": [
+            {
+              "attempt_no": 1,
+              "at": "2026-12-19T02:54:13.266Z",
+              "event_type": "operator.reserve",
+              "authority": "operator-control",
+              "from_state": null,
+              "to_state": "prepared",
+              "reason": "reserve"
+            },
+            {
+              "attempt_no": 2,
+              "at": "2026-12-19T02:54:13.591Z",
+              "event_type": "host.ack",
+              "authority": "official-host",
+              "from_state": "prepared",
+              "to_state": "delivered",
+              "reason": "HOST_PERSISTENCE_CONFIRMED"
+            },
+            {
+              "attempt_no": 3,
+              "at": "2026-12-19T02:54:14.151Z",
+              "event_type": "host.request.observed",
+              "authority": "official-host",
+              "from_state": "delivered",
+              "to_state": "adopted",
+              "reason": "REQUEST_OBSERVED_IN_LLM_STREAM"
+            }
+          ]
+        },
+        {
+          "delivery_id": "dk1_e9d401b8233899f3e99487fd17300939d49a4cfdc6a1b096d877c0a0f43c9c22",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "context_epoch": "ctx-initial",
+          "epoch_reason": "initial-no-checkpoint",
+          "thread_id": "th_ing_bc8754b151b5a211d7fc9ca2a362",
+          "revision_id": "rev_bfc43987-4d3b-45d4-879a-8fe20d5551d1",
+          "kind": "incremental",
+          "material_id": "9f348e2305d1dbf80a7558aa6e6c43aa444aaac9b78f502dffa387296abfa2fe",
+          "text_sha256": "a22345f921f7c5f91a7bc85f0e6cf6a1c1865b00d9309714d5de1c609deef7fe",
+          "state": "adopted",
+          "prepared_at": "2026-12-19T02:54:18.495Z",
+          "delivered_at": "2026-12-19T02:54:18.543Z",
+          "adopted_at": "2026-12-19T02:54:18.569Z",
+          "host_message_id": "m2-continuation-0f224b0c-90d9-41ad-9f8c-1c6c6edf5a4e",
+          "host_request_id": null,
+          "ack_ref": {
+            "channel": "session-event",
+            "eventSeq": 25,
+            "messageId": "m2-continuation-0f224b0c-90d9-41ad-9f8c-1c6c6edf5a4e",
+            "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+          },
+          "attempts": [
+            {
+              "attempt_no": 1,
+              "at": "2026-12-19T02:54:18.495Z",
+              "event_type": "operator.reserve",
+              "authority": "operator-control",
+              "from_state": null,
+              "to_state": "prepared",
+              "reason": "reserve"
+            },
+            {
+              "attempt_no": 2,
+              "at": "2026-12-19T02:54:18.543Z",
+              "event_type": "host.ack",
+              "authority": "official-host",
+              "from_state": "prepared",
+              "to_state": "delivered",
+              "reason": "HOST_PERSISTENCE_CONFIRMED"
+            },
+            {
+              "attempt_no": 3,
+              "at": "2026-12-19T02:54:18.569Z",
+              "event_type": "host.request.observed",
+              "authority": "official-host",
+              "from_state": "delivered",
+              "to_state": "adopted",
+              "reason": "REQUEST_OBSERVED_IN_LLM_STREAM"
+            }
+          ]
+        }
+      ],
+      "dispatches": [
+        {
+          "request_id": "mreq_664b811b-916b-4404-857c-c08cbf6e3678",
+          "observer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "context_epoch": null,
+          "provider": null,
+          "model": null,
+          "purpose": "agent-loop",
+          "transport_source": "host-llm-stream",
+          "observed_at": "2026-12-19T02:54:14.159Z",
+          "materials": [
+            {
+              "receipt_id": "mtr_d9072b5161e646becad1020bfd00a72ad2f437cd",
+              "message_index": 3,
+              "last_message_index": 3,
+              "copy_count": 1,
+              "is_new": 1,
+              "text_bytes": 847,
+              "count_state": "measured",
+              "tokenizer_id": "deepseek-v4-tokenizer",
+              "token_count": 195
+            }
+          ]
+        },
+        {
+          "request_id": "mreq_7011ea14-bc73-45a7-b10a-042ff20fd51e",
+          "observer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "context_epoch": null,
+          "provider": null,
+          "model": null,
+          "purpose": "agent-loop",
+          "transport_source": "host-llm-stream",
+          "observed_at": "2026-12-19T02:54:18.578Z",
+          "materials": [
+            {
+              "receipt_id": "mtr_d9072b5161e646becad1020bfd00a72ad2f437cd",
+              "message_index": 3,
+              "last_message_index": 3,
+              "copy_count": 1,
+              "is_new": 0,
+              "text_bytes": 847,
+              "count_state": "measured",
+              "tokenizer_id": "deepseek-v4-tokenizer",
+              "token_count": 195
+            },
+            {
+              "receipt_id": "mtr_b87bc5e986410636e10daf001a9306cf628f201f",
+              "message_index": 7,
+              "last_message_index": 7,
+              "copy_count": 1,
+              "is_new": 1,
+              "text_bytes": 880,
+              "count_state": "measured",
+              "tokenizer_id": "deepseek-v4-tokenizer",
+              "token_count": 237
+            }
+          ]
+        },
+        {
+          "request_id": "mreq_3f817fae-e897-4a46-b120-5950910eb283",
+          "observer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "context_epoch": null,
+          "provider": null,
+          "model": null,
+          "purpose": "agent-loop",
+          "transport_source": "host-llm-stream",
+          "observed_at": "2026-12-19T02:54:19.773Z",
+          "materials": [
+            {
+              "receipt_id": "mtr_d9072b5161e646becad1020bfd00a72ad2f437cd",
+              "message_index": 3,
+              "last_message_index": 3,
+              "copy_count": 1,
+              "is_new": 0,
+              "text_bytes": 847,
+              "count_state": "measured",
+              "tokenizer_id": "deepseek-v4-tokenizer",
+              "token_count": 195
+            },
+            {
+              "receipt_id": "mtr_b87bc5e986410636e10daf001a9306cf628f201f",
+              "message_index": 7,
+              "last_message_index": 7,
+              "copy_count": 1,
+              "is_new": 0,
+              "text_bytes": 880,
+              "count_state": "measured",
+              "tokenizer_id": "deepseek-v4-tokenizer",
+              "token_count": 237
+            }
+          ]
+        },
+        {
+          "request_id": "mreq_f17c9aa1-174e-46bd-bcd2-622cbc09c936",
+          "observer_epoch": "mep_1b3f8894-8737-4c79-9926-25a51734d122",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "context_epoch": null,
+          "provider": null,
+          "model": null,
+          "purpose": "agent-loop",
+          "transport_source": "host-llm-stream",
+          "observed_at": "2026-12-19T02:59:50.657Z",
+          "materials": [
+            {
+              "receipt_id": "mtr_d9072b5161e646becad1020bfd00a72ad2f437cd",
+              "message_index": 3,
+              "last_message_index": 3,
+              "copy_count": 1,
+              "is_new": 0,
+              "text_bytes": 847,
+              "count_state": "measured",
+              "tokenizer_id": "deepseek-v4-tokenizer",
+              "token_count": 195
+            },
+            {
+              "receipt_id": "mtr_b87bc5e986410636e10daf001a9306cf628f201f",
+              "message_index": 7,
+              "last_message_index": 7,
+              "copy_count": 1,
+              "is_new": 0,
+              "text_bytes": 880,
+              "count_state": "measured",
+              "tokenizer_id": "deepseek-v4-tokenizer",
+              "token_count": 237
+            }
+          ]
+        }
+      ],
+      "usageFacts": [
+        {
+          "usage_id": "mus_c14408f14c7160469a2d8432aad97f6c",
+          "observer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "evidence_kind": "meter.usage.terminal",
+          "evidence_key": "host-assistant-usage:session-9633d6a9-3b74-46b9-8274-cf67f54fcd79:20",
+          "evidence_session_id": null,
+          "evidence_event_seq": null,
+          "status": "reported",
+          "input_tokens": 12857,
+          "output_tokens": 150,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "total_tokens": 13007,
+          "reasoning_tokens": null,
+          "latency_ms": null,
+          "auto_binding_state": "unbound",
+          "auto_binding_reason": "no_request_claim",
+          "bound_request_id": null,
+          "observed_at": "2026-12-19T02:54:18.412Z"
+        },
+        {
+          "usage_id": "mus_06434a9931c10eb3de2227023614a550",
+          "observer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "evidence_kind": "meter.usage.terminal",
+          "evidence_key": "host-assistant-usage:session-9633d6a9-3b74-46b9-8274-cf67f54fcd79:27",
+          "evidence_session_id": null,
+          "evidence_event_seq": null,
+          "status": "reported",
+          "input_tokens": 377,
+          "output_tokens": 50,
+          "cache_read_tokens": 12928,
+          "cache_write_tokens": 0,
+          "total_tokens": 13355,
+          "reasoning_tokens": null,
+          "latency_ms": null,
+          "auto_binding_state": "unbound",
+          "auto_binding_reason": "no_request_claim",
+          "bound_request_id": null,
+          "observed_at": "2026-12-19T02:54:19.708Z"
+        },
+        {
+          "usage_id": "mus_ec4a2910ed286ca7147b9ee48f091bb5",
+          "observer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "evidence_kind": "meter.usage.terminal",
+          "evidence_key": "host-assistant-usage:session-9633d6a9-3b74-46b9-8274-cf67f54fcd79:33",
+          "evidence_session_id": null,
+          "evidence_event_seq": null,
+          "status": "reported",
+          "input_tokens": 249,
+          "output_tokens": 35,
+          "cache_read_tokens": 13184,
+          "cache_write_tokens": 0,
+          "total_tokens": 13468,
+          "reasoning_tokens": null,
+          "latency_ms": null,
+          "auto_binding_state": "unbound",
+          "auto_binding_reason": "no_request_claim",
+          "bound_request_id": null,
+          "observed_at": "2026-12-19T02:54:20.559Z"
+        }
+      ],
+      "semanticInvocations": [
+        {
+          "semantic_id": "msm_6cc9c98005d2d517fd95d46029f0049d",
+          "observer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "evidence_kind": "meter.semantic.invocation",
+          "evidence_key": "msi_00b11945-2e21-46dd-a680-c64c7e3b1d09",
+          "evidence_session_id": null,
+          "session_id": null,
+          "purpose": "semantic-continuity-candidate",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "status": "malformed",
+          "input_tokens": null,
+          "output_tokens": null,
+          "cache_read_tokens": null,
+          "cache_write_tokens": null,
+          "total_tokens": null,
+          "reasoning_tokens": null,
+          "latency_ms": 1807,
+          "outcome": "success",
+          "error_code": null,
+          "observed_at": "2026-12-19T02:54:15.078Z"
+        },
+        {
+          "semantic_id": "msm_785a10f5e89d7d4c7be0e4b020183d58",
+          "observer_epoch": "mep_5d87ca56-2451-4a91-9b4a-7af004e46dd6",
+          "evidence_kind": "meter.semantic.invocation",
+          "evidence_key": "msi_ab4c6c12-cde8-4a53-a8c5-cd7edf3488db",
+          "evidence_session_id": null,
+          "session_id": null,
+          "purpose": "semantic-continuity-candidate",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "status": "malformed",
+          "input_tokens": null,
+          "output_tokens": null,
+          "cache_read_tokens": null,
+          "cache_write_tokens": null,
+          "total_tokens": null,
+          "reasoning_tokens": null,
+          "latency_ms": 4274,
+          "outcome": "success",
+          "error_code": null,
+          "observed_at": "2026-12-19T02:54:22.743Z"
+        }
+      ],
+      "tokenizerRegistration": {
+        "tokenizer_id": "deepseek-v4-tokenizer",
+        "kind": "model_asset",
+        "model_family": "deepseek-v4",
+        "model_revision": "deepseek-v4-tokenizer-package-unverified-against-live-endpoint",
+        "asset_sha256": "89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614",
+        "encoding": "BPE",
+        "implementation": "dsh-engram/kernel/continuity/tokenizer.js",
+        "implementation_version": "1.0.0"
+      }
+    },
+    {
+      "id": "H-real-14-followup-after-observer-fix",
+      "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+      "processEpoch": "mep_1b3f8894-8737-4c79-9926-25a51734d122",
+      "input": {
+        "mode": "new process, same isolated session via --session-id",
+        "text": "继续"
+      },
+      "status": 0,
+      "finalText": "已创建并核对。",
+      "observedWorkEvents": [
+        {
+          "log_seq": 21,
+          "event_id": "evt_ing_user_72e946535f9f9064c831b0b427e64753",
+          "kind": "user_message",
+          "source": "user",
+          "authority": "user",
+          "source_log_seq": 9,
+          "payload": {
+            "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+            "sourcePointer": {
+              "sessionEventSeq": 9,
+              "surface": "agent/pre-step",
+              "turn": 2
+            },
+            "text": "继续",
+            "turnKey": "pre-step:2"
+          }
+        }
+      ],
+      "hostDurableLog": {
+        "eventSeqOfUserContinuation": 45
+      },
+      "sourcePointerFinding": "The new work event recorded source_log_seq=9 / sourceEventSeq=9 while the real host durable user/message seq is 45; surface node value was used as seq. Dispatched as a real provenance defect for repair.",
+      "receipts": [],
+      "deliveries": [],
+      "dispatches": [
+        {
+          "request_id": "mreq_f17c9aa1-174e-46bd-bcd2-622cbc09c936",
+          "observer_epoch": "mep_1b3f8894-8737-4c79-9926-25a51734d122",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "context_epoch": null,
+          "provider": null,
+          "model": null,
+          "purpose": "agent-loop",
+          "transport_source": "host-llm-stream",
+          "observed_at": "2026-12-19T02:59:50.657Z",
+          "materials": [
+            {
+              "receipt_id": "mtr_d9072b5161e646becad1020bfd00a72ad2f437cd",
+              "message_index": 3,
+              "last_message_index": 3,
+              "copy_count": 1,
+              "is_new": 0,
+              "text_bytes": 847,
+              "count_state": "measured",
+              "tokenizer_id": "deepseek-v4-tokenizer",
+              "token_count": 195
+            },
+            {
+              "receipt_id": "mtr_b87bc5e986410636e10daf001a9306cf628f201f",
+              "message_index": 7,
+              "last_message_index": 7,
+              "copy_count": 1,
+              "is_new": 0,
+              "text_bytes": 880,
+              "count_state": "measured",
+              "tokenizer_id": "deepseek-v4-tokenizer",
+              "token_count": 237
+            }
+          ]
+        }
+      ],
+      "usageFacts": [
+        {
+          "usage_id": "mus_8ea581d24d6d1acdb76af42454346c2d",
+          "observer_epoch": "mep_1b3f8894-8737-4c79-9926-25a51734d122",
+          "evidence_kind": "meter.usage.terminal",
+          "evidence_key": "host-assistant-usage:session-9633d6a9-3b74-46b9-8274-cf67f54fcd79:48",
+          "evidence_session_id": null,
+          "evidence_event_seq": null,
+          "status": "reported",
+          "input_tokens": 214,
+          "output_tokens": 251,
+          "cache_read_tokens": 13312,
+          "cache_write_tokens": 0,
+          "total_tokens": 13777,
+          "reasoning_tokens": null,
+          "latency_ms": null,
+          "auto_binding_state": "unbound",
+          "auto_binding_reason": "no_request_claim",
+          "bound_request_id": null,
+          "observed_at": "2026-12-19T02:59:56.334Z"
+        }
+      ],
+      "semanticInvocations": [
+        {
+          "semantic_id": "msm_d35478782a1bda0569c1e7662e80cf1e",
+          "observer_epoch": "mep_1b3f8894-8737-4c79-9926-25a51734d122",
+          "evidence_kind": "meter.semantic.invocation",
+          "evidence_key": "msi_727ebaad-6790-415c-8939-40b6422e119a",
+          "evidence_session_id": null,
+          "session_id": null,
+          "purpose": "semantic-continuity-candidate",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "status": "reported",
+          "input_tokens": 1033,
+          "output_tokens": 105,
+          "cache_read_tokens": null,
+          "cache_write_tokens": null,
+          "total_tokens": 1522,
+          "reasoning_tokens": null,
+          "latency_ms": 902,
+          "outcome": "success",
+          "error_code": null,
+          "observed_at": "2026-12-19T02:59:50.875Z"
+        }
+      ],
+      "interpretation": "Observer fix confirmed in production: semantic invocation status is reported/outcome success with actual input/output/total tokens. No new card material was counted as new; existing receipts were observed as copies only."
+    },
+    {
+      "id": "H-real-17-automatic-compaction-and-metering",
+      "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+      "processEpoch": "mep_44092c3e-5fb1-43af-945a-e5afad4b48ab",
+      "input": {
+        "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+        "permissionMode": "read-only",
+        "approvalPolicy": "never",
+        "prompt": "请只回复：压缩验收完成。",
+        "profileCompactionPatch": {
+          "compaction-basic": {
+            "auto": true,
+            "thresholdRatio": 0.01,
+            "retainRatio": 0.001
+          }
+        }
+      },
+      "status": 0,
+      "hostLog": {
+        "source": "isolated zstd transcript",
+        "compressedBytes": 111020,
+        "compressedSha256": "636acd3874cf78df0757b7ebc69bb486a084ef445f9f0bf4975abc293a0b117d",
+        "eventCount": 115,
+        "firstSeq": 0,
+        "lastSeq": 114
+      },
+      "compactions": [
+        {
+          "compactionId": "6c8c8704-d97d-4c8d-aab8-4870a5a938c5",
+          "turn": 5,
+          "startSeq": 93,
+          "summarySeq": 95,
+          "summary": {
+            "llmStreamCall": true,
+            "provider": "deepseek-official",
+            "model": "deepseek-flash",
+            "maxTokens": 65536,
+            "usage": {
+              "inputTokens": 276,
+              "outputTokens": 305,
+              "cacheReadTokens": 12928,
+              "cacheWriteTokens": 0,
+              "totalTokens": 13509
+            },
+            "shadowedRange": {
+              "start": 9,
+              "end": 22
+            },
+            "shadowedTokenCount": 747
+          },
+          "checkpointSeq": 96,
+          "checkpoint": {
+            "source": {
+              "kind": "compact-checkpoint",
+              "compactionId": "6c8c8704-d97d-4c8d-aab8-4870a5a938c5"
+            }
+          },
+          "endSeq": 97,
+          "endError": null
+        },
+        {
+          "compactionId": "badb84b8-304d-4734-ac6a-a6bc7cd6fce8",
+          "turn": 5,
+          "startSeq": 98,
+          "summarySeq": 100,
+          "summary": {
+            "llmStreamCall": true,
+            "provider": "deepseek-official",
+            "model": "deepseek-flash",
+            "maxTokens": 65536,
+            "usage": {
+              "inputTokens": 671,
+              "outputTokens": 652,
+              "cacheReadTokens": 12032,
+              "cacheWriteTokens": 0,
+              "totalTokens": 13355
+            },
+            "shadowedRange": {
+              "start": 96,
+              "end": 96
+            },
+            "shadowedTokenCount": 238
+          },
+          "checkpointSeq": 101,
+          "checkpoint": {
+            "source": {
+              "kind": "compact-checkpoint",
+              "compactionId": "badb84b8-304d-4734-ac6a-a6bc7cd6fce8"
+            }
+          },
+          "endSeq": 102,
+          "endError": null
+        }
+      ],
+      "mainRequestEvents": [
+        {
+          "seq": 103,
+          "type": "step/start"
+        },
+        {
+          "seq": 104,
+          "type": "system/message",
+          "surfaceOp": {
+            "op": "replace",
+            "startSeq": 44,
+            "endSeq": 44
+          }
+        },
+        {
+          "seq": 105,
+          "type": "system/message",
+          "surfaceOp": {
+            "op": "replace",
+            "startSeq": 8,
+            "endSeq": 8
+          }
+        },
+        {
+          "seq": 106,
+          "type": "user/message",
+          "role": "user",
+          "sourceKind": "user",
+          "surfaceOp": "append"
+        },
+        {
+          "seq": 107,
+          "type": "user/message",
+          "role": "user",
+          "sourceKind": "runtime-context",
+          "surfaceOp": "append"
+        },
+        {
+          "seq": 108,
+          "type": "user/message",
+          "role": "user",
+          "sourceKind": "engram-continuation-card",
+          "surfaceOp": "append"
+        },
+        {
+          "seq": 109,
+          "type": "user/message",
+          "role": "user",
+          "sourceKind": "skill-catalog",
+          "surfaceOp": "append"
+        },
+        {
+          "seq": 110,
+          "type": "request/header"
+        },
+        {
+          "seq": 111,
+          "type": "session-log-deepseek/delivery-accepted"
+        },
+        {
+          "seq": 112,
+          "type": "assistant/message",
+          "usage": {
+            "inputTokens": 14321,
+            "outputTokens": 5,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0,
+            "totalTokens": 14326
+          },
+          "surfaceOp": "append"
+        },
+        {
+          "seq": 113,
+          "type": "step/end"
+        },
+        {
+          "seq": 114,
+          "type": "turn/end"
+        }
+      ],
+      "card": {
+        "seq": 108,
+        "source": {
+          "kind": "engram-continuation-card",
+          "form": "continuation-card",
+          "schemaVersion": 1,
+          "materialId": "49424d836cb64f7b5aa119e26a40e7f21d7ddad5037b5d5135b9e8e180ab9249",
+          "contentHash": "07983006403f9611749ed3b5ecc1c516b1f4287b82eef39e8aaae18c59b0a551",
+          "textSha256": "2bf3c87aee785c0c4e43de6c01e3fcaa960d60f82f8c00ad4eae0989cc38eada",
+          "deliveryId": "dk1_00f0ba917db3d4a0660aa1a9d4bd3bf905b710ef9f6e042f1df4d5aa5107fb18",
+          "fingerprint": "efddc267182136081202b061ea05095f3cc081e4ea4b3d6ab1f764293f4cc389",
+          "threadId": "th_ing_bc8754b151b5a211d7fc9ca2a362",
+          "revisionId": "rev_f8cd97b7-a830-49a1-a60b-6068106356e1",
+          "revisionNo": 3,
+          "revisionHash": "7b89eab6cd83214dce9e5dc855b432d11a2149af73cb01bf877b83ce29cd6ba3",
+          "cardKind": "full",
+          "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "contextEpoch": "cmp:badb84b8-304d-4734-ac6a-a6bc7cd6fce8",
+          "tokens": 393,
+          "tokenizerId": "deepseek-v4-tokenizer",
+          "asOfSeq": 24
+        },
+        "contentTextLength": 704
+      },
+      "deliveries": [
+        {
+          "delivery_id": "dk1_23f0c282a3fd586ffbf84fef21dc60e26f00f566e65278f9438ed8eae1a1bf2b",
+          "context_epoch": "ctx-initial",
+          "kind": "full",
+          "state": "adopted",
+          "revision_id": "rev_71b1e474-ff0d-47f2-b9a0-762f374183ef",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+        },
+        {
+          "delivery_id": "dk1_e9d401b8233899f3e99487fd17300939d49a4cfdc6a1b096d877c0a0f43c9c22",
+          "context_epoch": "ctx-initial",
+          "kind": "incremental",
+          "state": "adopted",
+          "revision_id": "rev_bfc43987-4d3b-45d4-879a-8fe20d5551d1",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+        },
+        {
+          "delivery_id": "dk1_00f0ba917db3d4a0660aa1a9d4bd3bf905b710ef9f6e042f1df4d5aa5107fb18",
+          "context_epoch": "cmp:badb84b8-304d-4734-ac6a-a6bc7cd6fce8",
+          "kind": "full",
+          "state": "adopted",
+          "revision_id": "rev_f8cd97b7-a830-49a1-a60b-6068106356e1",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+        }
+      ],
+      "newDeliveryAttempts": [
+        {
+          "attempt_no": 1,
+          "at": "2026-12-19T03:18:24.375Z",
+          "event_type": "operator.reserve",
+          "authority": "operator-control",
+          "from_state": null,
+          "to_state": "prepared",
+          "reason": "reserve",
+          "dummy": "",
+          "hostRef": null
+        },
+        {
+          "attempt_no": 2,
+          "at": "2026-12-19T03:18:24.486Z",
+          "event_type": "host.ack",
+          "authority": "official-host",
+          "from_state": "prepared",
+          "to_state": "delivered",
+          "reason": "HOST_PERSISTENCE_CONFIRMED",
+          "dummy": "",
+          "hostRef": {
+            "channel": "session-event",
+            "eventSeq": 108,
+            "messageId": "m2-continuation-e59dbc2b-0a0b-4571-be47-9b1df8737352",
+            "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+          }
+        },
+        {
+          "attempt_no": 3,
+          "at": "2026-12-19T03:18:24.546Z",
+          "event_type": "host.request.observed",
+          "authority": "official-host",
+          "from_state": "delivered",
+          "to_state": "adopted",
+          "reason": "REQUEST_OBSERVED_IN_LLM_STREAM",
+          "dummy": "",
+          "hostRef": {
+            "channel": "llm-stream",
+            "messageId": "m2-continuation-e59dbc2b-0a0b-4571-be47-9b1df8737352",
+            "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+          }
+        }
+      ],
+      "receipts": [
+        {
+          "receipt_id": "mtr_e87c2482c64564e8c5f52230feaeb03efabc0449",
+          "issuer_epoch": "mep_44092c3e-5fb1-43af-945a-e5afad4b48ab",
+          "context_epoch": "cmp:badb84b8-304d-4734-ac6a-a6bc7cd6fce8",
+          "slot": "continuation_full",
+          "form": "continuation-card",
+          "delivery_id": "dk1_00f0ba917db3d4a0660aa1a9d4bd3bf905b710ef9f6e042f1df4d5aa5107fb18",
+          "tokenizer_id": "deepseek-v4-tokenizer",
+          "token_count": 393,
+          "reported_token_count": null,
+          "reported_tokenizer_id": null,
+          "count_state": "measured",
+          "text_bytes": 1561,
+          "text_sha256": "2bf3c87aee785c0c4e43de6c01e3fcaa960d60f82f8c00ad4eae0989cc38eada",
+          "created_at": "2026-12-19T03:18:24.392Z"
+        }
+      ],
+      "dispatch": {
+        "request_id": "mreq_ccf4cd3c-1e5c-426c-8702-0808b148769b",
+        "observed_at": "2026-12-19T03:18:24.559Z",
+        "observer_epoch": "mep_44092c3e-5fb1-43af-945a-e5afad4b48ab",
+        "purpose": "agent-loop",
+        "provider": null,
+        "model": null,
+        "transport_source": "host-llm-stream"
+      },
+      "dispatchMaterials": [
+        {
+          "receipt_id": "mtr_b87bc5e986410636e10daf001a9306cf628f201f",
+          "message_index": 2,
+          "is_new": 0,
+          "copy_count": 1,
+          "token_count": 237,
+          "text_sha256": "a22345f921f7c5f91a7bc85f0e6cf6a1c1865b00d9309714d5de1c609deef7fe",
+          "text_bytes": 880
+        },
+        {
+          "receipt_id": "mtr_e87c2482c64564e8c5f52230feaeb03efabc0449",
+          "message_index": 16,
+          "is_new": 1,
+          "copy_count": 1,
+          "token_count": 393,
+          "text_sha256": "2bf3c87aee785c0c4e43de6c01e3fcaa960d60f82f8c00ad4eae0989cc38eada",
+          "text_bytes": 1561
+        }
+      ],
+      "usageFacts": [
+        {
+          "usage_id": "mus_43752cc23b6f09fb005bfa391b9097d4",
+          "status": "reported",
+          "input_tokens": 14321,
+          "output_tokens": 5,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "total_tokens": 14326,
+          "evidence_key": "host-assistant-usage:session-9633d6a9-3b74-46b9-8274-cf67f54fcd79:112",
+          "evidence_event_seq": null,
+          "auto_binding_state": "unbound",
+          "auto_binding_reason": "no_request_claim",
+          "observed_at": "2026-12-19T03:18:25.364Z"
+        }
+      ],
+      "semanticInvocations": [
+        {
+          "semantic_id": "msm_38a6acf7d8b3470188b9801a84c66d39",
+          "status": "reported",
+          "purpose": "semantic-continuity-candidate",
+          "outcome": "failed",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "input_tokens": 1396,
+          "output_tokens": 768,
+          "total_tokens": 2548,
+          "latency_ms": 4258,
+          "error_code": "SEMANTIC_PROVIDER_BAD_JSON",
+          "evidence_key": "msi_62843af1-adb4-47d9-a1b7-22b9db41be48",
+          "observed_at": "2026-12-19T03:18:28.634Z"
+        },
+        {
+          "semantic_id": "msm_98b84b501cf6c76f20e42e09e1e8c49e",
+          "status": "missing",
+          "purpose": "semantic-continuity-candidate",
+          "outcome": "failed",
+          "provider": null,
+          "model": null,
+          "input_tokens": null,
+          "output_tokens": null,
+          "total_tokens": null,
+          "latency_ms": 0,
+          "error_code": "SEMANTIC_PROVIDER_ROUTE_UNAVAILABLE",
+          "evidence_key": "msi_19f5ff4d-ff7b-4f2c-ac20-e0ff0c7b0a52",
+          "observed_at": "2026-12-19T03:18:28.659Z"
+        },
+        {
+          "semantic_id": "msm_8c607eb50dc3a493bea13e5e579cfa6e",
+          "status": "missing",
+          "purpose": "semantic-continuity-candidate",
+          "outcome": "failed",
+          "provider": null,
+          "model": null,
+          "input_tokens": null,
+          "output_tokens": null,
+          "total_tokens": null,
+          "latency_ms": 0,
+          "error_code": "SEMANTIC_PROVIDER_ROUTE_UNAVAILABLE",
+          "evidence_key": "msi_7a3aae77-df5f-4088-bfc4-1b18aff0fd5d",
+          "observed_at": "2026-12-19T03:18:28.670Z"
+        }
+      ],
+      "ledgerEvents": [
+        {
+          "log_seq": 24,
+          "kind": "user_message",
+          "source": "user",
+          "authority": "user",
+          "source_log_seq": 79,
+          "recorded_at": "2026-12-19T03:18:24.307Z",
+          "payload": {
+            "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+            "sourcePointer": {
+              "sessionEventSeq": 79,
+              "surface": "agent/pre-step",
+              "turn": 5
+            },
+            "text": "请只回复：压缩验收完成。",
+            "turnKey": "pre-step:5"
+          }
+        },
+        {
+          "log_seq": 25,
+          "kind": "continuity_ingest_failure",
+          "source": "continuity-journal",
+          "authority": "system",
+          "source_log_seq": null,
+          "recorded_at": "2026-12-19T03:18:28.653Z",
+          "payload": {
+            "attempt": 1,
+            "code": "SEMANTIC_PROVIDER_BAD_JSON",
+            "message": "semantic model output is not one valid JSON object: Unterminated string in JSON at position 293 (line 1 column 294)",
+            "providerError": true,
+            "reason": "invalid-json",
+            "stage": "provider",
+            "via": "m2-ingest-v1"
+          }
+        },
+        {
+          "log_seq": 26,
+          "kind": "continuity_ingest_failure",
+          "source": "continuity-journal",
+          "authority": "system",
+          "source_log_seq": null,
+          "recorded_at": "2026-12-19T03:18:28.662Z",
+          "payload": {
+            "attempt": 2,
+            "code": "SEMANTIC_PROVIDER_ROUTE_UNAVAILABLE",
+            "message": "semantic provider route unavailable: no model route: configure llm.provider/llm.model or a host default model",
+            "providerError": true,
+            "reason": "host-route-unavailable",
+            "stage": "provider",
+            "via": "m2-ingest-v1"
+          }
+        },
+        {
+          "log_seq": 27,
+          "kind": "continuity_ingest_failure",
+          "source": "continuity-journal",
+          "authority": "system",
+          "source_log_seq": null,
+          "recorded_at": "2026-12-19T03:18:28.674Z",
+          "payload": {
+            "attempt": 3,
+            "code": "SEMANTIC_PROVIDER_ROUTE_UNAVAILABLE",
+            "message": "semantic provider route unavailable: no model route: configure llm.provider/llm.model or a host default model",
+            "providerError": true,
+            "reason": "host-route-unavailable",
+            "stage": "provider",
+            "via": "m2-ingest-v1"
+          }
+        }
+      ],
+      "interpretation": [
+        "Real host automatic pressure performed two completed compactions in one real turn; new epoch is the last compact-checkpoint compactionId.",
+        "Post-compaction full card was actually persisted at host seq 108, acknowledged and observed in the real LLM stream; a carried previous incremental card is present in the request but is_new=0.",
+        "Reported main request usage and measured preflight receipt were persisted through production metering. Receipt counts use the bundled DeepSeek tokenizer asset, not a provider per-material bill.",
+        "Real semantic attempt 1 reported outputTokens=768, exactly the old default maxTokens cap, and was truncated invalid JSON. Attempts 2-3 failed host route resolution after the one-shot host context was torn down; route/provider tokens remain unbacked/missing, not zero.",
+        "This run exposed real defects; it is not evidence that semantic retry or M2 gate passed."
+      ],
+      "finding": "real-semantic-default-max-tokens-truncation-and-post-turn-route-loss"
+    },
+    {
+      "id": "H-real-18-fixed-provenance-and-semantic-success",
+      "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+      "processEpoch": "mep_77329f40-a0d8-4ec6-b7a3-ce498f04b6ea",
+      "input": {
+        "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+        "permissionMode": "read-only",
+        "approvalPolicy": "never",
+        "prompt": "请只回复：修复后验收完成。"
+      },
+      "status": 0,
+      "hostLog": {
+        "compressedBytes": 134906,
+        "compressedSha256": "ece4f80b70fd4462b183eabd46dacf660ea7f24331b2be533bc08083f624b9b7",
+        "eventCount": 139,
+        "firstSeq": 0,
+        "lastSeq": 138
+      },
+      "fixesUnderTest": [
+        "pre-step provenance unknown must remain null, not prior-turn event seq",
+        "semantic provider bounded default maxTokens 4096 and typed truncation instead of former 768 cap"
+      ],
+      "provenanceCheck": {
+        "ledgerLogSeq": 28,
+        "sourceLogSeq": null,
+        "payload": {
+          "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "sourcePointer": {
+            "sessionEventSeq": null,
+            "surface": "agent/pre-step",
+            "turn": 6
+          },
+          "text": "请只回复：修复后验收完成。",
+          "turnKey": "pre-step:6"
+        },
+        "hostRealUserSeq": 132,
+        "expected": "unknown at pre-step: both sourceLogSeq and pointer.sessionEventSeq null; turnKey pre-step:6; no prior-turn 79/136 substitution"
+      },
+      "compactionEvents": [
+        {
+          "seq": 127,
+          "type": "compaction/start",
+          "compactionId": "e878d717-66e6-4a81-a3e2-79a3b6531905"
+        },
+        {
+          "seq": 129,
+          "type": "compaction/end",
+          "compactionId": "e878d717-66e6-4a81-a3e2-79a3b6531905"
+        }
+      ],
+      "card": {
+        "seq": 133,
+        "source": {
+          "kind": "engram-continuation-card",
+          "form": "continuation-card",
+          "schemaVersion": 1,
+          "materialId": "ad7f7675e50155398a8f716adfc191ca0c02c80c493ebc2270adc4ac04ab921a",
+          "contentHash": "acaad6c7f1eaafa0aa88a5aff5d507aa365a9d45b6e0046da501c77ccc9c296c",
+          "textSha256": "778482f6d42f400b6bac9bcc24fce94c124ba90b08da04ff7855a2473d32bb5a",
+          "deliveryId": "dk1_bb125a0639a1d29aa83224e3542fbdfff2478081bf343909cf61db90b7cdc57c",
+          "fingerprint": "4ce79d9fe08224f42bcc941f7bafb68e88e71c48c9bcc85fc982b8b3238d7286",
+          "threadId": "th_ing_bc8754b151b5a211d7fc9ca2a362",
+          "revisionId": "rev_f8cd97b7-a830-49a1-a60b-6068106356e1",
+          "revisionNo": 3,
+          "revisionHash": "7b89eab6cd83214dce9e5dc855b432d11a2149af73cb01bf877b83ce29cd6ba3",
+          "cardKind": "full",
+          "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79",
+          "contextEpoch": "cmp:7ec6a1a3-ac7c-4ee1-94f6-70b2c20a857c",
+          "tokens": 393,
+          "tokenizerId": "deepseek-v4-tokenizer",
+          "asOfSeq": 28
+        },
+        "contentTextLength": 704
+      },
+      "deliveries": [
+        {
+          "delivery_id": "dk1_23f0c282a3fd586ffbf84fef21dc60e26f00f566e65278f9438ed8eae1a1bf2b",
+          "context_epoch": "ctx-initial",
+          "kind": "full",
+          "state": "adopted",
+          "revision_id": "rev_71b1e474-ff0d-47f2-b9a0-762f374183ef",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+        },
+        {
+          "delivery_id": "dk1_e9d401b8233899f3e99487fd17300939d49a4cfdc6a1b096d877c0a0f43c9c22",
+          "context_epoch": "ctx-initial",
+          "kind": "incremental",
+          "state": "adopted",
+          "revision_id": "rev_bfc43987-4d3b-45d4-879a-8fe20d5551d1",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+        },
+        {
+          "delivery_id": "dk1_00f0ba917db3d4a0660aa1a9d4bd3bf905b710ef9f6e042f1df4d5aa5107fb18",
+          "context_epoch": "cmp:badb84b8-304d-4734-ac6a-a6bc7cd6fce8",
+          "kind": "full",
+          "state": "adopted",
+          "revision_id": "rev_f8cd97b7-a830-49a1-a60b-6068106356e1",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+        },
+        {
+          "delivery_id": "dk1_bb125a0639a1d29aa83224e3542fbdfff2478081bf343909cf61db90b7cdc57c",
+          "context_epoch": "cmp:7ec6a1a3-ac7c-4ee1-94f6-70b2c20a857c",
+          "kind": "full",
+          "state": "adopted",
+          "revision_id": "rev_f8cd97b7-a830-49a1-a60b-6068106356e1",
+          "session_id": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+        }
+      ],
+      "newDeliveryAttempts": [
+        {
+          "attempt_no": 1,
+          "at": "2026-12-19T03:26:46.832Z",
+          "event_type": "operator.reserve",
+          "authority": "operator-control",
+          "from_state": null,
+          "to_state": "prepared",
+          "reason": "reserve",
+          "hostRef": null
+        },
+        {
+          "attempt_no": 2,
+          "at": "2026-12-19T03:26:47.067Z",
+          "event_type": "host.ack",
+          "authority": "official-host",
+          "from_state": "prepared",
+          "to_state": "delivered",
+          "reason": "HOST_PERSISTENCE_CONFIRMED",
+          "hostRef": {
+            "channel": "session-event",
+            "eventSeq": 133,
+            "messageId": "m2-continuation-1d3bf68e-0e82-41e2-b506-26c118ea2012",
+            "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+          }
+        },
+        {
+          "attempt_no": 3,
+          "at": "2026-12-19T03:26:47.167Z",
+          "event_type": "host.request.observed",
+          "authority": "official-host",
+          "from_state": "delivered",
+          "to_state": "adopted",
+          "reason": "REQUEST_OBSERVED_IN_LLM_STREAM",
+          "hostRef": {
+            "channel": "llm-stream",
+            "messageId": "m2-continuation-1d3bf68e-0e82-41e2-b506-26c118ea2012",
+            "sessionId": "session-9633d6a9-3b74-46b9-8274-cf67f54fcd79"
+          }
+        }
+      ],
+      "receipts": [
+        {
+          "receipt_id": "mtr_b4675fcccc3cbedac4bb36d3bf5bf6bc53d9376e",
+          "issuer_epoch": "mep_77329f40-a0d8-4ec6-b7a3-ce498f04b6ea",
+          "context_epoch": "cmp:7ec6a1a3-ac7c-4ee1-94f6-70b2c20a857c",
+          "slot": "continuation_full",
+          "form": "continuation-card",
+          "delivery_id": "dk1_bb125a0639a1d29aa83224e3542fbdfff2478081bf343909cf61db90b7cdc57c",
+          "tokenizer_id": "deepseek-v4-tokenizer",
+          "token_count": 393,
+          "reported_token_count": null,
+          "count_state": "measured",
+          "text_bytes": 1561,
+          "text_sha256": "778482f6d42f400b6bac9bcc24fce94c124ba90b08da04ff7855a2473d32bb5a",
+          "created_at": "2026-12-19T03:26:46.897Z"
+        }
+      ],
+      "dispatches": [
+        {
+          "request_id": "mreq_aeb39ad0-cfc2-4d0a-bd61-18d7469e2760",
+          "observed_at": "2026-12-19T03:26:47.185Z",
+          "observer_epoch": "mep_77329f40-a0d8-4ec6-b7a3-ce498f04b6ea",
+          "purpose": "agent-loop",
+          "provider": null,
+          "model": null,
+          "transport_source": "host-llm-stream"
+        }
+      ],
+      "dispatchMaterials": [
+        {
+          "receipt_id": "mtr_e87c2482c64564e8c5f52230feaeb03efabc0449",
+          "message_index": 7,
+          "is_new": 0,
+          "copy_count": 1,
+          "token_count": 393,
+          "text_bytes": 1561,
+          "text_sha256": "2bf3c87aee785c0c4e43de6c01e3fcaa960d60f82f8c00ad4eae0989cc38eada",
+          "request_id": "mreq_aeb39ad0-cfc2-4d0a-bd61-18d7469e2760"
+        },
+        {
+          "receipt_id": "mtr_b4675fcccc3cbedac4bb36d3bf5bf6bc53d9376e",
+          "message_index": 11,
+          "is_new": 1,
+          "copy_count": 1,
+          "token_count": 393,
+          "text_bytes": 1561,
+          "text_sha256": "778482f6d42f400b6bac9bcc24fce94c124ba90b08da04ff7855a2473d32bb5a",
+          "request_id": "mreq_aeb39ad0-cfc2-4d0a-bd61-18d7469e2760"
+        }
+      ],
+      "usageFacts": [
+        {
+          "usage_id": "mus_4c844ffbe927df732b5cb73a5484fac0",
+          "status": "reported",
+          "input_tokens": 1445,
+          "output_tokens": 81,
+          "cache_read_tokens": 12416,
+          "cache_write_tokens": 0,
+          "total_tokens": 13942,
+          "evidence_key": "host-assistant-usage:session-9633d6a9-3b74-46b9-8274-cf67f54fcd79:136",
+          "evidence_event_seq": null,
+          "auto_binding_state": "unbound",
+          "auto_binding_reason": "no_request_claim",
+          "observed_at": "2026-12-19T03:26:48.032Z"
+        }
+      ],
+      "semanticInvocations": [
+        {
+          "semantic_id": "msm_d482a5dbcbaca84754460a6ee8510ba3",
+          "status": "reported",
+          "purpose": "semantic-continuity-candidate",
+          "outcome": "success",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "input_tokens": 1932,
+          "output_tokens": 392,
+          "total_tokens": 2708,
+          "latency_ms": 2534,
+          "error_code": null,
+          "evidence_key": "msi_924c84b1-f543-44a6-a878-e299b31ae739",
+          "observed_at": "2026-12-19T03:26:49.377Z"
+        }
+      ],
+      "ledgerFailureEvents": [
+        {
+          "log_seq": 25,
+          "recorded_at": "2026-12-19T03:18:28.653Z",
+          "payload_json": "{\"attempt\":1,\"code\":\"SEMANTIC_PROVIDER_BAD_JSON\",\"message\":\"semantic model output is not one valid JSON object: Unterminated string in JSON at position 293 (line 1 column 294)\",\"providerError\":true,\"reason\":\"invalid-json\",\"stage\":\"provider\",\"via\":\"m2-ingest-v1\"}"
+        },
+        {
+          "log_seq": 26,
+          "recorded_at": "2026-12-19T03:18:28.662Z",
+          "payload_json": "{\"attempt\":2,\"code\":\"SEMANTIC_PROVIDER_ROUTE_UNAVAILABLE\",\"message\":\"semantic provider route unavailable: no model route: configure llm.provider/llm.model or a host default model\",\"providerError\":true,\"reason\":\"host-route-unavailable\",\"stage\":\"provider\",\"via\":\"m2-ingest-v1\"}"
+        },
+        {
+          "log_seq": 27,
+          "recorded_at": "2026-12-19T03:18:28.674Z",
+          "payload_json": "{\"attempt\":3,\"code\":\"SEMANTIC_PROVIDER_ROUTE_UNAVAILABLE\",\"message\":\"semantic provider route unavailable: no model route: configure llm.provider/llm.model or a host default model\",\"providerError\":true,\"reason\":\"host-route-unavailable\",\"stage\":\"provider\",\"via\":\"m2-ingest-v1\"}"
+        }
+      ],
+      "interpretation": [
+        "With fixed provenance, the real pre-step new user ledger event has null source seq instead of a wrong prior-turn number; the later durable host user event is seq132 and can only be correlated later, not asserted at pre-step.",
+        "Real host auto-compaction ran again: one completed checkpoint (epoch cmp:7ec6a1a3-ac7c-4ee1-94f6-70b2c20a857c), followed by another start/end without summary or checkpoint; no extra epoch.",
+        "New-epoch full card measured 393 tokens with bundled tokenizer asset; receipt, dispatch material is_new=1, host ack seq133 and adopted in real llm/stream. Old receipt still embedded (is_new=0) so not counted as new.",
+        "After raising bounded semantic maxTokens default to4096, the real provider call succeeded as reported outcome=success, input1932/output392/total2708, latency2534ms; no BAD_JSON or ROUTE_UNAVAILABLE occurred in this run. No new revision committed on this turn; success is invocation metering/no-change or unchanged proposal, not a new candidate.",
+        "Usage facts remain explicitly unbound due to no request claim from host; no timing guess.",
+        "Does not prove only-card/history-free model behavior, token savings, provider per-material bill equivalence, or licensing clearance."
+      ],
+      "finding": "provenance-null-confirmed-real; semantic reported success after bounded maxTokens increase"
+    }
+  ],
+  "defectsFoundByRealH": [
+    {
+      "id": "semantic-optional-null",
+      "status": "fixed-and-real-rerun-confirmed(reported usage/semantic success tokens); superseded by truncation finding for maxTokens",
+      "finding": "Provider-normalized usage includes optional reasoningTokens:null. Observer treated present null as malformed; old durable malformed rows stay immutable. Optional null/undefined/absent now mean unreported; required input/output still strict.",
+      "fixCommit": null,
+      "regression": "kernel/tests/m2-meter-observer.test.mjs: 4/4, includes production normalizeUsage shape and temp SQLite readback."
+    },
+    {
+      "id": "resumed-source-seq",
+      "status": "fixed-unknown-null; real run18 confirmed source_log_seq null and pointer seq null",
+      "finding": "Pre-step happens before the host persists this turn user message; surface/eventAt yields history only. Final fix in ingest.js keeps sourceLogSeq and pointer.sessionEventSeq null for pre-step, no guessed prior seq. Runs14/15/17 wrong numbers retained as history.",
+      "regression": "m2-ingest.test.mjs etc; real run18 log_seq28."
+    },
+    {
+      "id": "semantic-max-tokens-truncation",
+      "status": "fixed-and-real-rerun-confirmed",
+      "finding": "Real run17 reported output_tokens=768 exactly old maxTokens default and BAD_JSON. Bounded default raised to4096; finish-declared length/max-token results become SEMANTIC_PROVIDER_TRUNCATED without a candidate. Real run18 succeeded reported output392 at default.",
+      "regression": "m2-semantic-provider.test.mjs 9/9; H-real-18 semantic reported success."
+    },
+    {
+      "id": "semantic-retries-after-host-route-disappears",
+      "status": "observed-recorded-not-hidden",
+      "finding": "Run17 attempt1 took4.258s and ended after the one-shot host default route was unavailable; immediate attempts2/3 each recorded ROUTE_UNAVAILABLE as missing and did not call a model or fabricate counts. No credential bypass or implicit route caching was added. It is a host lifecycle boundary; with cap fix run18 first invocation succeeds before teardown.",
+      "regression": "Audit rows log_seq26/27 preserved; retries remain bounded3; route resolution uses trusted ctx.get only."
+    }
+  ],
+  "limits": [
+    "Real H exercises measured preflight-tokenizer counts for actual injected materials, not a per-material bill from the provider.",
+    "Provider usage facts are reported but remain unbound; no automatic guess from timing. Explicit reconcile path exists separately.",
+    "No claim of real compaction, history-free card-only recovery, model-behavior gold label, or cloud tokenizer byte-for-byte equivalence.",
+    "Tokenizer asset upstream license/notice not resolved; dev verification only."
+  ],
+  "updatedFor": "H real runs17+18: auto-compaction, new-epoch delivery, real semantic truncation then reported success, pre-step provenance null confirmed"
+}

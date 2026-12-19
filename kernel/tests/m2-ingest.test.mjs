@@ -15,18 +15,19 @@ import { normalizeWorkspaceKey } from '../continuity/bind.js'
 const T0 = '2026-12-19T02:00:00.000Z'
 const WS = 'C:/Work/Ingest'
 const SID = 'sess-ingest'
-function tempDir(t) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-engram-m2-ingest-')); t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} }); return dir }
+function tempDir() { return fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-engram-m2-ingest-')) }
 function makeM1Dir(dir) {
   const db = openWriterConnection(primaryDbPath(dir))
   migrateDatabase(db, { appliedBy: 'm2-ingest-test', now: () => Date.parse(T0) }); db.close()
   writeStoreStateAtomic(dir, { v: 1, backend: 'sqlite', db: PRIMARY_DB_FILENAME, generation: 'ingest-gen', schemaVersion: 1, previousBackend: 'legacy', activatedAt: T0 })
 }
 async function openEnv(t, journalOptions = {}) {
-  const dir = tempDir(t); makeM1Dir(dir)
+  const dir = tempDir(); makeM1Dir(dir)
   let actor = await openM2Runtime({ dataDir: dir, actor: 'm2-ingest-test', actorId: 'm2-ingest:pid' })
   let journal = createContinuityJournal({ actor, dataDir: dir, ...journalOptions })
   let closed = false, actorClosed = false
-  t.after(async () => { if (!closed) await journal.close(); if (!actorClosed && !journalOptions.ownsActor) await actor.close() })
+  // Close the injected journals/writers first, then remove the real SQLite fixture. Registering rm before close leaves locked DB files behind on Windows.
+  t.after(async () => { try { if (!closed) await journal.close(); if (!actorClosed && !journalOptions.ownsActor) await actor.close() } finally { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} } })
   const read = () => { const r = openM2ReadIndex(dir); return r }
   const snap = (fn) => { const r = read(); try { return r.withSnapshot(fn) } finally { r.close() } }
   return { dir, actor, journal, snap, markClosed() { closed = true }, markActorClosed() { actorClosed = true }, async reopen(options = {}) { closed = true; await journal.close(); actorClosed = true; await actor.close(); actor = await openM2Runtime({ dataDir: dir, actor: 'm2-ingest-test', actorId: 'm2-ingest:pid:reopen' }); actorClosed = false; journal = createContinuityJournal({ actor, dataDir: dir, ...options }); closed = false; return { actor, journal } } }
@@ -58,7 +59,7 @@ test('M2-INGEST-01 new task auto creates first user thread/revision/binding; sam
 
 class TextPartShape { constructor(text) { this.type = 'text'; this.text = text } }
 class SessionEventDataShape { constructor({ content, source, turn }) { this.content = content; this.source = source; this.turn = turn } }
-class SessionEventShape { constructor({ type, data }) { this.type = type; this.data = data } }
+class SessionEventShape { constructor({ type, data, seq }) { this.type = type; this.data = data; this.seq = seq } }
 class SessionSurfaceShape { constructor(nodes) { this.nodes = Object.freeze([...nodes]); this.surfaceManager = {} } }
 class SessionShape {
   constructor({ id, cwd, events }) { this._id = id; this.log = []; this.data = {}; this.surfaceManager = {}; this.header = Object.freeze({ cwd }); this.surface = new SessionSurfaceShape(events.keys()); this._events = events }
@@ -75,7 +76,7 @@ test('M2-INGEST-17 real class-instance ReactLoopAgent/Session and frozen host pa
   const sid = 'sess-reactloop-real-H'; const cwd = 'C:\\Work\\H Real Host\\Session\\'; const expected = 'c:/Work/H Real Host/Session'
   const raw = '  Real host frozen payload objective: keep raw spaces, punctuation and punctuation? 继续写另一份新计划  '
   const previousText = 'earlier user message from SessionShape.eventAt'
-  const priorEvent = new SessionEventShape({ type: 'user/message', data: new SessionEventDataShape({ content: Object.freeze([Object.freeze(new TextPartShape(previousText))]), source: Object.freeze({ kind: 'user' }), turn: 7 }) })
+  const priorEvent = new SessionEventShape({ type: 'user/message', seq: 7, data: new SessionEventDataShape({ content: Object.freeze([Object.freeze(new TextPartShape(previousText))]), source: Object.freeze({ kind: 'user' }), turn: 7 }) })
   const session = new SessionShape({ id: 'session-instance-id', cwd, events: new Map([[7, priorEvent]]) })
   const modelSelection = Object.freeze({ provider: 'fixture', model: 'fixture-model' })
   const agent = new ReactLoopAgentShape(sid, session, modelSelection)
@@ -87,16 +88,17 @@ test('M2-INGEST-17 real class-instance ReactLoopAgent/Session and frozen host pa
   assert.equal(payload.agent.constructor.name, 'ReactLoopAgentShape'); assert.equal(payload.agent.session.constructor.name, 'SessionShape')
   assert.notEqual(Object.getPrototypeOf(agent), Object.prototype); assert.notEqual(Object.getPrototypeOf(session), Object.prototype); assert.equal(agent.id, sid); assert.equal(session.id, 'session-instance-id')
   const extracted = extractPreStepObservation(payload, {})
-  assert.equal(extracted.sessionId, sid); assert.equal(extracted.workspaceKey, expected); assert.equal(extracted.text, raw); assert.equal(extracted.turnKey, 'pre-step:12'); assert.equal(extracted.sourceLogSeq, 7); assert.deepEqual(extracted.sourcePointer, { surface: 'agent/pre-step', turn: 12, sessionEventSeq: 7 })
+  // This is a pre-step before turn 12's user/message is appended. The only session event visible is old turn 7; it must not become turn 12's provenance.
+  assert.equal(extracted.sessionId, sid); assert.equal(extracted.workspaceKey, expected); assert.equal(extracted.text, raw); assert.equal(extracted.turnKey, 'pre-step:12'); assert.equal(extracted.sourceLogSeq, null); assert.deepEqual(extracted.sourcePointer, { surface: 'agent/pre-step', turn: 12, sessionEventSeq: null })
   const hook = createContinuityObserveHook(journal)
   const first = await hook(payload, { actor: env.actor, payload })
   assert.equal(first.action, 'bind'); assert.equal(first.createdThread, true); assert.equal(first.idempotent, false); assert.match(first.threadId, /^th_ing_[a-f0-9]{28}$/)
   assert.equal(first.ruleId, 'R10-BIND-EXPLICIT-THREAD-ID'); assert.equal(first.binding.threadId, first.threadId); assert.equal(first.binding.workspaceKey, expected)
-  assert.equal(first.event.kind, 'user_message'); assert.equal(first.event.source, 'user'); assert.equal(first.event.authority, 'user'); assert.equal(first.event.payload.text, raw); assert.equal(first.event.sourceLogSeq, 7)
+  assert.equal(first.event.kind, 'user_message'); assert.equal(first.event.source, 'user'); assert.equal(first.event.authority, 'user'); assert.equal(first.event.payload.text, raw); assert.equal(first.event.sourceLogSeq, null); assert.equal(first.event.payload.sourcePointer.sessionEventSeq, null)
   assert.equal(first.revision.revisionNo, 1); assert.equal(first.revision.view.goal, raw)
   const persisted = snap((s) => ({ view: s.ledger.getWorkView(first.threadId), events: s.ledger.listEvents(first.threadId), revisions: s.ledger.listRevisions(first.threadId), binding: s.ledger.getActiveBinding({ sessionId: sid, workspaceKey: expected }), decisions: s.ledger.listBindingDecisions({ sessionId: sid, workspaceKey: expected }) }))
   assert.equal(persisted.view.workspace_key, expected); assert.equal(persisted.view.goal, raw); assert.equal(persisted.view.revision_no, 1)
-  assert.equal(persisted.events.length, 1); assert.equal(persisted.events[0].eventId, first.event.eventId); assert.equal(persisted.events[0].payload.text, raw); assert.equal(persisted.events[0].sourceLogSeq, 7)
+  assert.equal(persisted.events.length, 1); assert.equal(persisted.events[0].eventId, first.event.eventId); assert.equal(persisted.events[0].payload.text, raw); assert.equal(persisted.events[0].sourceLogSeq, null); assert.equal(persisted.events[0].payload.sourcePointer.sessionEventSeq, null)
   assert.equal(persisted.revisions.length, 1); assert.equal(persisted.revisions[0].view.goal, raw); assert.equal(persisted.revisions[0].origin, 'user'); assert.equal(persisted.revisions[0].authority, 'user')
   assert.equal(persisted.binding.threadId, first.threadId)
   // observeUserTurn records the initial unbound new-task evaluation as well as the explicit bind of the new thread.
@@ -112,7 +114,7 @@ test('M2-INGEST-17 real class-instance ReactLoopAgent/Session and frozen host pa
   const fromClassBatch = extractPreStepObservation(classBatch, {}); assert.equal(fromClassBatch.text, nextRaw); assert.equal(fromClassBatch.turnKey, 'pre-step:13'); assert.equal(fromClassBatch.sessionId, sid); assert.equal(fromClassBatch.workspaceKey, expected)
   const ctxAgent = new ReactLoopAgentShape('sess-ctx-class', new SessionShape({ id: 'ctx-session-instance', cwd: 'D:\\Ctx\\Class Instance\\', events: new Map([[7, priorEvent]]) }), modelSelection)
   const fromCtx = extractPreStepObservation(Object.freeze({}), Object.freeze({ agent: ctxAgent }))
-  assert.equal(fromCtx.sessionId, 'sess-ctx-class'); assert.equal(fromCtx.workspaceKey, 'd:/Ctx/Class Instance'); assert.equal(fromCtx.text, previousText); assert.equal(fromCtx.turnKey, 'session-user-event:7'); assert.equal(fromCtx.sourceLogSeq, 7); assert.equal(fromCtx.sourcePointer.turn, 7)
+  assert.equal(fromCtx.sessionId, 'sess-ctx-class'); assert.equal(fromCtx.workspaceKey, 'd:/Ctx/Class Instance'); assert.equal(fromCtx.text, previousText); assert.match(fromCtx.turnKey, /^raw-text:[a-f0-9]{64}$/); assert.equal(fromCtx.sourceLogSeq, null); assert.deepEqual(fromCtx.sourcePointer, { surface: 'agent/pre-step', turn: null, sessionEventSeq: null })
   // Trusted host record-likeness must not make public writes or model proposals accept arbitrary class instances.
   class ForeignTurnShape { constructor() { this.sessionId = 'sess-foreign-class'; this.workspaceKey = expected; this.text = 'foreign class turn must stay external'; this.turnId = 'foreign-class-turn' } }
   await rejectsCode(journal.observeUserTurn(new ForeignTurnShape()), INGEST_CODES.BAD_REQUEST)
@@ -391,20 +393,20 @@ test('M2-INGEST-18 same real turn later host step: sourcePointer/sessionEventSeq
   assert.equal(first.event.sourceLogSeq, null)
   const firstAudit = snap((s) => ({ event: s.ledger.getEvent(first.event.eventId), events: s.ledger.listEvents(first.threadId), revisions: s.ledger.listRevisions(first.threadId), binding: s.ledger.getActiveBinding({ sessionId: sid, workspaceKey: expected }) }))
   const before = snap((s) => s.ledger.listEvents(first.threadId))
-  // A write/read tool ran. The same session surface is now populated, so the host-backed pointer gains a real sessionEventSeq.
-  const surfacedUserEvent = new SessionEventShape({ type: 'user/message', data: new SessionEventDataShape({ content: Object.freeze([Object.freeze(new TextPartShape(raw))]), source: Object.freeze({ kind: 'user' }), turn: 1 }) })
+  // A write/read tool ran after this pre-step was written. The host surface now exposes a user event for historical inspection, but that event belongs to already-logged history and cannot backfill the current turn's provenance.
+  const surfacedUserEvent = new SessionEventShape({ type: 'user/message', seq: 3, data: new SessionEventDataShape({ content: Object.freeze([Object.freeze(new TextPartShape(raw))]), source: Object.freeze({ kind: 'user' }), turn: 1 }) })
   session._events.set(3, surfacedUserEvent); session.surface = new SessionSurfaceShape([3])
   const laterPayload = Object.freeze({ ...payload, step: 2 })
   const extractedLater = extractPreStepObservation(laterPayload, {})
   assert.equal(extractedLater.sessionId, sid); assert.equal(extractedLater.workspaceKey, expected); assert.equal(extractedLater.text, raw); assert.equal(extractedLater.turnKey, 'pre-step:1')
-  assert.equal(extractedLater.sourceLogSeq, 3); assert.deepEqual(extractedLater.sourcePointer, { surface: 'agent/pre-step', turn: 1, sessionEventSeq: 3 })
+  assert.equal(extractedLater.sourceLogSeq, null); assert.deepEqual(extractedLater.sourcePointer, { surface: 'agent/pre-step', turn: 1, sessionEventSeq: null })
   const later = await hook(laterPayload, { actor: env.actor, payload: laterPayload })
   assert.equal(later.action, 'replay'); assert.equal(later.idempotent, true); assert.equal(later.threadId, first.threadId); assert.equal(later.event.eventId, first.event.eventId)
   const after = snap((s) => ({ event: s.ledger.getEvent(first.event.eventId), events: s.ledger.listEvents(first.threadId), revisions: s.ledger.listRevisions(first.threadId), binding: s.ledger.getActiveBinding({ sessionId: sid, workspaceKey: expected }) }))
   assert.deepEqual(after.event, firstAudit.event); assert.deepEqual(after.event.payload.sourcePointer, { surface: 'agent/pre-step', turn: 1, sessionEventSeq: null }); assert.equal(after.event.sourceLogSeq, null)
   assert.deepEqual(after.events, before); assert.equal(after.events.length, 1); assert.equal(after.revisions.length, 1); assert.equal(after.binding.bindingId, firstAudit.binding.bindingId)
   // Another surface advance still replays the same trusted turn, not a second event.
-  const surfacedToolEvent = new SessionEventShape({ type: 'tool/result', data: new SessionEventDataShape({ content: 'opaque tool result', source: Object.freeze({ kind: 'tool-result' }), turn: 1 }) })
+  const surfacedToolEvent = new SessionEventShape({ type: 'tool/result', seq: 9, data: new SessionEventDataShape({ content: 'opaque tool result', source: Object.freeze({ kind: 'tool-result' }), turn: 1 }) })
   session._events.set(9, surfacedToolEvent); session.surface = new SessionSurfaceShape([3, 9])
   const laterAgain = await journal.observe(laterPayload, { actor: env.actor })
   assert.equal(laterAgain.action, 'replay'); assert.equal(laterAgain.event.eventId, first.event.eventId); assert.equal(snap((s) => s.ledger.listEvents(first.threadId)).length, 1)
@@ -470,4 +472,60 @@ test('M2-INGEST-20 sourcePointer alone is never turn identity: without an explic
   assert.equal(a.action, 'bind'); assert.equal(a.createdThread, true); assert.deepEqual(a.event.payload.sourcePointer, { surface: 'only', seq: 1 })
   const b = await journal.observeUserTurn({ sessionId: 'sess-pointer-only', workspaceKey: WS, text: raw, sourcePointer: { surface: 'only', seq: 2 } })
   assert.equal(b.action, 'existing'); assert.equal(b.threadId, a.threadId); assert.notEqual(b.event.eventId, a.event.eventId); assert.deepEqual(b.event.payload.sourcePointer, { surface: 'only', seq: 2 }); assert.equal(snap((s) => s.ledger.listEvents(a.threadId)).length, 2)
+})
+
+test('M2-INGEST-21 real agent/pre-step precedes the current user/message append: historical identical “继续” at seq 59 is never this turn', async (t) => {
+  const env = await openEnv(t); const { snap } = env
+  const sid = 'sess-h-real-prestep'; const cwd = 'C:\\Work\\H Real Host\\Resumed\\'; const expected = 'c:/Work/H Real Host/Resumed'
+  const modelSelection = Object.freeze({ provider: 'fixture', model: 'fixture-model' })
+  // Observed on the real resumed Session at agent/pre-step: 78 already-persisted events (0..77),
+  // with a windowed surface ending in old history; seq 59 is the PREVIOUS turn's user/message.
+  const events = new Map()
+  for (let seq = 0; seq < 78; seq += 1) {
+    const isUser = seq === 45 || seq === 59
+    const type = isUser ? 'user/message' : seq === 75 || seq === 77 ? 'agent/inbox/spliced' : seq === 76 ? 'turn/start' : 'assistant/message'
+    const content = isUser ? (seq === 59 ? '继续' : 'previous continue') : 'historical event ' + seq
+    events.set(seq, new SessionEventShape({ type, seq, data: new SessionEventDataShape({ content: Object.freeze([Object.freeze(new TextPartShape(content))]), source: Object.freeze({ kind: isUser ? 'user' : 'system' }), turn: seq === 59 ? 3 : 1 }) }))
+  }
+  const history = Array.from({ length: 78 }, (_, seq) => events.get(seq))
+  class LivePreStepSessionShape extends SessionShape {
+    constructor(args) { super(args); this.seq = 78; this.log = history; this.data = { events: history } }
+    snapshotEvents() { return history }
+  }
+  const session = new LivePreStepSessionShape({ id: 'live-session-id', cwd, events })
+  session.surface = new SessionSurfaceShape([44, 45, 48, 59, 62, 64, 68])
+  assert.equal(session.seq, 78); assert.equal(session.log.length, 78); assert.equal(session.data.events.length, 78); assert.equal(session.snapshotEvents().length, 78); assert.equal(session.log.at(-1).seq, 77)
+  assert.deepEqual([...session.surface.nodes], [44, 45, 48, 59, 62, 64, 68]); assert.equal(session.eventAt(59).type, 'user/message'); assert.equal(session.eventAt(59).seq, 59); assert.equal(session.eventAt(59).data.content[0].text, '继续'); assert.equal(history.some((ev) => ev.seq >= 78), false)
+  const agent = new ReactLoopAgentShape(sid, session, modelSelection)
+  // The new turn's text exists only in the live pre-step batch. It has no session-log seq yet.
+  const liveMessage = Object.freeze({ id: 'live-turn-4-not-logged', role: 'user', source: Object.freeze({ kind: 'user' }), content: Object.freeze([Object.freeze(new TextPartShape('继续'))]) })
+  const payload = Object.freeze({ messages: Object.freeze([liveMessage]), turn: 4, step: 1, signal: new AbortController().signal, modelSelection, agent })
+  assert.equal(Object.hasOwn(payload, 'text'), false); assert.equal(Object.hasOwn(payload, 'sourceLogSeq'), false)
+  const extracted = extractPreStepObservation(payload, {})
+  assert.equal(extracted.text, '继续'); assert.equal(extracted.turnKey, 'pre-step:4'); assert.equal(extracted.sourceLogSeq, null); assert.deepEqual(extracted.sourcePointer, { surface: 'agent/pre-step', turn: 4, sessionEventSeq: null })
+  const { turn: omittedTurn, ...withoutTurn } = payload; assert.equal(omittedTurn, 4)
+  const fallback = extractPreStepObservation(withoutTurn, {})
+  assert.match(fallback.turnKey, /^raw-text:[a-f0-9]{64}$/); assert.equal(fallback.sourceLogSeq, null); assert.deepEqual(fallback.sourcePointer, { surface: 'agent/pre-step', turn: null, sessionEventSeq: null })
+  // No fallback may promote an old identical user message, an inbox splice, a malformed node, or a throwing eventAt into this turn's provenance.
+  class ThrowingEventSession extends LivePreStepSessionShape { eventAt() { throw new Error('historical lookup unavailable') } }
+  const throwingSession = new ThrowingEventSession({ id: 'throwing-live', cwd, events }); throwingSession.surface = new SessionSurfaceShape([59, 'not-a-seq', -1])
+  const throwingPayload = Object.freeze({ ...payload, agent: new ReactLoopAgentShape(sid, throwingSession, modelSelection) })
+  const throwingObs = extractPreStepObservation(throwingPayload, {}); assert.equal(throwingObs.turnKey, 'pre-step:4'); assert.equal(throwingObs.sourceLogSeq, null); assert.deepEqual(throwingObs.sourcePointer, { surface: 'agent/pre-step', turn: 4, sessionEventSeq: null })
+  // An ordinary already-persisted observation may still carry its real authoritative seq (old event 45). Seed the earlier bound thread only through that direct API, never through pre-step inference.
+  const seeded = await env.journal.observeUserTurn({ sessionId: sid, workspaceKey: expected, text: 'previous continue', turnId: 'durable-old-45', sourcePointer: { surface: 'durable-user/message', sessionEventSeq: 45 }, sourceLogSeq: 45, at: T0 })
+  assert.equal(seeded.action, 'bind'); assert.equal(seeded.createdThread, true); assert.equal(seeded.event.sourceLogSeq, 45); assert.deepEqual(seeded.event.payload.sourcePointer, { surface: 'durable-user/message', sessionEventSeq: 45 })
+  const hook = createContinuityObserveHook(env.journal)
+  const first = await hook(payload, { actor: env.actor, payload })
+  assert.equal(first.action, 'existing'); assert.equal(first.threadId, seeded.threadId); assert.notEqual(first.event.eventId, seeded.event.eventId); assert.equal(first.event.sourceLogSeq, null); assert.deepEqual(first.event.payload.sourcePointer, { surface: 'agent/pre-step', turn: 4, sessionEventSeq: null }); assert.equal(first.revision, undefined)
+  // A fresh journal/actor reopen models the next process turn: the durable thread is already bound, and the batch again contains just '继续'.
+  const { journal: resumedJournal } = await env.reopen(); const resumedHook = createContinuityObserveHook(resumedJournal)
+  const payloadTurn5 = Object.freeze({ ...payload, turn: 5 })
+  const next = await resumedHook(payloadTurn5, { actor: env.actor, payload: payloadTurn5 })
+  assert.equal(next.action, 'existing'); assert.equal(next.threadId, seeded.threadId); assert.notEqual(next.event.eventId, first.event.eventId); assert.equal(next.event.sourceLogSeq, null); assert.deepEqual(next.event.payload.sourcePointer, { surface: 'agent/pre-step', turn: 5, sessionEventSeq: null }); assert.equal(next.revision, undefined)
+  let stored = snap((s) => s.ledger.listEvents(seeded.threadId))
+  assert.equal(stored.length, 3); assert.deepEqual(stored.map((e) => e.sourceLogSeq), [45, null, null]); assert.deepEqual(stored.map((e) => e.payload.sourcePointer.sessionEventSeq), [45, null, null]); assert.deepEqual(stored.map((e) => e.payload.text), ['previous continue', '继续', '继续'])
+  assert.deepEqual(stored.slice(1).map((e) => e.payload.sourcePointer.turn), [4, 5]); assert.equal(stored.slice(1).some((e) => e.sourceLogSeq === 59 || e.payload.sourcePointer.sessionEventSeq === 59), false)
+  assert.equal(snap((s) => s.ledger.getWorkView(seeded.threadId)).goal, 'previous continue'); assert.equal(snap((s) => s.ledger.getWorkView(seeded.threadId)).revision_no, 1); assert.equal(snap((s) => s.ledger.listRevisions(seeded.threadId)).length, 1)
+  const replay = await resumedHook(payloadTurn5, { actor: env.actor, payload: payloadTurn5 })
+  assert.equal(replay.action, 'replay'); assert.equal(replay.idempotent, true); assert.equal(replay.event.eventId, next.event.eventId); assert.equal(replay.event.sourceLogSeq, null); assert.deepEqual(snap((s) => s.ledger.listEvents(seeded.threadId)), stored)
 })
