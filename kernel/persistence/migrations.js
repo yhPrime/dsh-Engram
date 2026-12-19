@@ -9,8 +9,10 @@ import { sha256Hex, canonicalJson } from '../event/event-log.js'
 import { withImmediateTransaction } from './driver.js'
 import { M2_MIGRATION } from './m2-schema.js'
 import { METER_MIGRATION } from './meter-schema.js'
-import { M3_MIGRATION } from './m3-migrations.js'
-import { M4_MIGRATION } from './m4-migrations.js'
+// Import pure descriptors from schema modules, never from migration wrappers:
+// those wrappers import migrateDatabase from this file, which forms a TDZ cycle.
+import { M3_MIGRATION } from './m3-schema.js'
+import { M4_MIGRATION } from './m4-schema.js'
 import { persistenceError, ERROR_CODES } from './errors.js'
 
 export const SCHEMA_V1_SQL = `CREATE TABLE schema_migrations (

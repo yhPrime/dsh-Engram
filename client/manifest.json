@@ -152,15 +152,15 @@
       "file": "client/93-composer-assist.js",
       "lines": [
         6863,
-        8140
+        8616
       ]
     },
     {
       "name": "95-entry",
       "file": "client/95-entry.js",
       "lines": [
-        8141,
-        8323
+        8617,
+        8805
       ]
     }
   ]

@@ -228,7 +228,15 @@
       "kernel/tests/m3-accept-real-storage.test.mjs",
       "kernel/tests/m4-accept-state-and-http.test.mjs",
       "kernel/tests/m4-lifecycle-sqlite.test.mjs",
-      "kernel/tests/m3-embedding-local-provider.test.mjs"
+      "kernel/tests/m3-embedding-local-provider.test.mjs",
+      "kernel/tests/m3-embedding-coordinator.test.mjs",
+      "kernel/tests/m3-legacy-memory-reader.test.mjs",
+      "kernel/tests/m4-hard-erase-service.test.mjs",
+      "kernel/tests/m4-user-memory-store.test.mjs",
+      "kernel/tests/m4-memory-service.test.mjs",
+      "kernel/tests/m4-visible-recall.test.mjs",
+      "kernel/tests/m4-runtime-visible-recall.test.mjs",
+      "kernel/tests/m4-hard-erase-ui-adapter.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
@@ -263,7 +271,9 @@
       "ui/tests/platform.test.mjs",
       "ui/tests/m4-http.test.mjs",
       "ui/tests/m4-composer-assist.test.mjs",
-      "ui/tests/m4-root-wiring.test.mjs"
+      "ui/tests/m4-root-wiring.test.mjs",
+      "ui/tests/m4-memory-http.test.mjs",
+      "ui/tests/m4-memory-ui.test.mjs"
     ],
     "tools": [
       "tools/tests/migrate-tags-v2.test.mjs",

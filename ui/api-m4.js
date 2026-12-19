@@ -29,6 +29,20 @@
  *   POST /m4/rules/:id/arbitrate      {versionId, reviewId, findingId, choice, targetRuleId?, confirm:true}
  *   POST /m4/rules/:id/withdraw       {versionId?, confirm:true}
  *   GET  /m4/state                    -> 能力布尔量，不读取/泄露规则或记忆正文
+ *   GET  /m4/memories?limit=&cursor=  -> {items:[MemoryView],nextCursor}
+ *   POST /m4/memories                 {type,scope,text}                     -> MemoryView（来源固定 user_manual，服务端授权直接保护）
+ *   PATCH /m4/memories/:id            {baseVersion,text?,type?,scope?}      -> 新版本 MemoryView（不得静默改写旧版本）
+ *   POST /m4/memories/:id/release-pin {baseVersion,confirm:true}            -> 更新后的 MemoryView（pinned 必须为 false）
+ *   POST /m4/memories/:id/erase/preview {}                                   -> ErasePreview（含一次性 eraseToken 与 impact 可读行）
+ *   POST /m4/memories/:id/erase/confirm {eraseToken,confirm:true}            -> EraseReceipt（服务端复核并执行物理擦除）
+ *   memoryService:  { list({limit,cursor?}), create({type,scope,text,userId}), update({id,baseVersion,patch,userId}), releasePin({id,baseVersion,userId,confirm:true}) }
+ *     可直接兼容 kernel/m4/memory-service.js 的 createMemoryService()（固定 principal 的 userId 必须与 operatorId 匹配）；
+ *     本域会规范化其 derived.visibility/temperature 并脱敏其 M4_MEMORY_* 错误。
+ *   hardEraseService: { preview({id,userId}), confirm({id,eraseToken,userId,confirm:true}) }
+ *     这是本域获批的高层适配面，不是 kernel/m4/hard-erase-service.js 的低层多步 API；
+ *     低层 request/releasePin/confirm/execute 必须由根 adapter 封装成 preview/confirm，未适配时不可直接注入冒充可用。
+ *   两个服务可位于 getM4Dependencies() 返回对象或 deps.m4 中；未注入时对应能力返回 503 M4_UNAVAILABLE，绝不伪造成功。
+ *   作用域仅 user/workspace/project；规则型(type=rule)不经本入口，继续使用规则审查面板。
  * user 作用域规则在 HTTP 层固定为 {kind:'user',key:'user'}；M4 v1 不开放客户端改作用域、改模型或改提示词。
  */
 import { json, fail, readBody } from './api-core.js'
@@ -188,6 +202,14 @@ export async function handleM4(ctx) {
       return json(res, 200, { ok: true, data })
     }
 
+    if (route === '/m4/memories' || route.startsWith('/m4/memories/')) {
+      try {
+        return await handleMemoryRoutes({ req, res, url, method, m4 })
+      } catch (error) {
+        return memoryError(res, error)
+      }
+    }
+
     const ruleService = m4.ruleService
     if (route === '/m4/rules') {
       if (method !== 'POST') return bad(res, 405, 'method-not-allowed', '只用 POST')
@@ -286,6 +308,321 @@ export async function handleM4(ctx) {
     const mapped = mappedRuleError(error)
     return bad(res, mapped.status, mapped.code, mapped.message)
   }
+}
+
+// ---------------------------------------------------------------------------
+// M4 普通/保护记忆用户入口：只做 HTTP 校验、服务调用与回执规范化。
+// 权限、版本推进、pin 解除、预览令牌和物理擦除一律由注入服务复核/执行。
+// ---------------------------------------------------------------------------
+export const M4_MEMORY_TYPES = Object.freeze(['preference', 'commitment', 'fact', 'event', 'experience'])
+export const M4_MEMORY_SCOPES = Object.freeze(['user', 'workspace', 'project'])
+const MEMORY_ERRORS = Object.freeze({
+  M4_INVALID_INPUT: [400, '请求内容无效，请检查后重试。'],
+  M4_CONFIRMATION_REQUIRED: [400, '此操作需要你的明确确认。'],
+  M4_VERSION_CONFLICT: [409, '记忆版本已变化，请刷新后重试。'],
+  M4_HASH_MISMATCH: [409, '记忆内容已变化，请刷新后重试。'],
+  M4_NOT_FOUND: [404, '没有找到这条记忆，可能已被删除或不在当前可管理范围。'],
+  M4_ACTOR_FORBIDDEN: [403, '当前本地操作者无权执行此操作。'],
+  M4_DISABLED: [503, 'M4 尚未启用；当前不会改动任何记忆。'],
+  M4_NOT_MIGRATED: [409, 'M4 尚未迁移；当前不会改动任何记忆，请由维护者先完成显式迁移。'],
+  M4_UNAVAILABLE: [503, '保护记忆服务暂不可用；当前不会改动任何记忆。'],
+  M4_STORAGE_ERROR: [500, '记忆服务暂时不可用；当前不会改动任何记忆。'],
+  M4_BAD_RECEIPT: [502, '服务回执不完整，本次操作结果未确认；请刷新列表核对，不要重复提交。'],
+  M4_VERSION_NOT_ADVANCED: [502, '服务未返回新的记忆版本，本次编辑未被确认；请刷新核对原记录。'],
+  M4_RELEASE_NOT_EFFECTIVE: [409, '服务未确认解除保护，保护状态未改变；请刷新后重试。'],
+  M4_ERASE_NOT_CONFIRMED: [502, '擦除服务未确认已擦除；不要假定记忆已删除，请刷新核对后重试。'],
+  // The kernel MemoryService exposes its own M4_MEMORY_* codes. Accept them
+  // when a trusted adapter injects that service directly, and keep messages
+  // fixed here rather than forwarding its internal English diagnostics.
+  M4_MEMORY_INVALID_INPUT: [400, '记忆请求内容无效，请检查后重试。'],
+  M4_MEMORY_KIND_UNSUPPORTED: [400, '该记忆类型不支持在此管理；规则型记忆请使用规则审查面板。'],
+  M4_MEMORY_SCOPE_UNSUPPORTED: [400, '该记忆作用域不支持在此管理。'],
+  M4_MEMORY_SCOPE_FORBIDDEN: [403, '当前本地操作者无权使用这个作用域。'],
+  M4_MEMORY_FORBIDDEN: [403, '当前本地操作者无权执行此操作。'],
+  M4_MEMORY_NOT_FOUND: [404, '没有找到这条记忆，可能已被删除或不在当前可管理范围。'],
+  M4_MEMORY_CONFIRMATION_REQUIRED: [400, '此操作需要你的明确确认。'],
+  M4_MEMORY_VERSION_CONFLICT: [409, '记忆版本已变化，请刷新后重试。'],
+  M4_MEMORY_NOT_EDITABLE: [409, '这条记忆当前不可在此修改；规则型记忆请走规则审查面板，或刷新状态后重试。'],
+  M4_MEMORY_BACKEND_UNAVAILABLE: [503, '保护记忆服务暂不可用；当前不会改动任何记忆。'],
+  M4_MEMORY_BACKEND_ERROR: [503, '记忆服务暂时不可用，本次操作结果未确认；请刷新列表核对。'],
+  M4_MEMORY_UNTRUSTED_ADAPTER: [503, '保护记忆服务尚未正确配置；当前不会改动任何记忆。'],
+})
+
+function memoryError(res, error) {
+  if (error instanceof SyntaxError) return bad(res, 400, 'bad-request', '请求体不是合法 JSON')
+  if (error && error.code === 'body-too-large') return bad(res, 413, 'body-too-large', '请求体超过 1MB')
+  const code = error && typeof error.code === 'string' ? error.code : ''
+  const entry = hasOwn(MEMORY_ERRORS, code) ? MEMORY_ERRORS[code] : null
+  if (entry && error && error.exposeMemoryError === true && typeof error.message === 'string' && error.message) return bad(res, entry[0], code, error.message.slice(0, 500))
+  if (entry) return bad(res, entry[0], code, entry[1])
+  return bad(res, 503, 'M4_UNAVAILABLE', '保护记忆服务暂时不可用，本次操作结果未确认；请刷新列表核对，不要重复提交。')
+}
+function memoryInputError(code, message) {
+  const error = new Error(message)
+  error.code = code
+  error.exposeMemoryError = true
+  return error
+}
+function memoryReceiptError(message) {
+  const error = new Error(message || '服务回执不完整')
+  error.code = 'M4_BAD_RECEIPT'
+  return error
+}
+function memoryServiceOf(m4, method, what) {
+  const service = m4 && m4.memoryService
+  if (!service || typeof service[method] !== 'function') { const error = new Error(what + '未提供'); error.code = 'M4_UNAVAILABLE'; throw error }
+  return service
+}
+function eraseServiceOf(m4, method) {
+  const service = m4 && m4.hardEraseService
+  if (!service || typeof service[method] !== 'function') { const error = new Error('硬擦除服务未提供'); error.code = 'M4_UNAVAILABLE'; throw error }
+  return service
+}
+function versionText(value) {
+  if (typeof value === 'string' && value.trim() !== '') return value.trim()
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  return ''
+}
+function memoryTypeOf(value, allowRuleForDisplay) {
+  const type = typeof value === 'string' ? value.trim().toLowerCase() : ''
+  if (M4_MEMORY_TYPES.includes(type)) return type
+  if (allowRuleForDisplay && type === 'rule') return type
+  const error = memoryInputError('M4_INVALID_INPUT', '记忆类型不在允许范围内（仅支持偏好、承诺、事实、事件、经验；规则请使用规则审查面板）。')
+  throw error
+}
+function memoryScopeOf(value) {
+  let kind = ''
+  let key = ''
+  if (typeof value === 'string') { kind = value.trim().toLowerCase() } else if (isPlain(value)) {
+    kind = typeof value.kind === 'string' ? value.kind.trim().toLowerCase() : (typeof value.type === 'string' ? value.type.trim().toLowerCase() : '')
+    const rawKey = value.key !== undefined ? value.key : (value.scopeKey !== undefined ? value.scopeKey : (value.value !== undefined ? value.value : ''))
+    key = typeof rawKey === 'string' ? rawKey.trim() : ''
+  }
+  if (kind === 'thread' || kind === 'session') throw memoryInputError('M4_INVALID_INPUT', '当前版本不支持把手动保护记忆限定到线程；请使用用户、工作区或项目作用域。')
+  if (!M4_MEMORY_SCOPES.includes(kind)) throw memoryInputError('M4_INVALID_INPUT', '作用域仅支持 user、workspace 或 project。')
+  if (key === '' && kind === 'user') key = 'user'
+  if (key === '') throw memoryInputError('M4_INVALID_INPUT', '工作区或项目作用域需要非空的 key 标识。')
+  if (key.length > 512) throw memoryInputError('M4_INVALID_INPUT', '作用域标识过长。')
+  return { kind, key }
+}
+function memoryTextOf(value) {
+  if (typeof value !== 'string' || value.trim() === '') throw memoryInputError('M4_INVALID_INPUT', '记忆内容不能为空。')
+  if (value.trim().length > 8000) throw memoryInputError('M4_INVALID_INPUT', '记忆内容不能超过 8000 个字符。')
+  return value.trim()
+}
+function memoryViewFrom(raw) {
+  if (!isPlain(raw)) return null
+  let src = raw
+  for (const key of ['memory', 'item', 'record', 'data']) { if (isPlain(src[key])) { src = src[key]; break } }
+  const id = String(src.id !== undefined ? src.id : (src.memoryId !== undefined ? src.memoryId : (src.memory_id !== undefined ? src.memory_id : '')))
+  if (!id) return null
+  const rawType = src.type !== undefined ? src.type : (src.kind !== undefined ? src.kind : src.memoryType)
+  const type = typeof rawType === 'string' ? rawType.trim().toLowerCase() : ''
+  const rawActivation = src.activationState !== undefined ? src.activationState : (src.activation_state !== undefined ? src.activation_state : '')
+  const activationState = typeof rawActivation === 'string' ? rawActivation : ''
+  const ruleManaged = src.ruleManaged === true || type === 'rule' || activationState !== ''
+  let scope = null
+  try {
+    const rawScope = src.scope !== undefined ? src.scope : { kind: src.scopeKind !== undefined ? src.scopeKind : src.scope_kind, key: src.scopeKey !== undefined ? src.scopeKey : src.scope_key }
+    const kind = typeof rawScope === 'string' ? rawScope : (isPlain(rawScope) && typeof rawScope.kind === 'string' ? rawScope.kind : '')
+    const keyValue = isPlain(rawScope) ? (rawScope.key !== undefined ? rawScope.key : (rawScope.scopeKey !== undefined ? rawScope.scopeKey : '')) : (kind === 'user' ? 'user' : '')
+    scope = { kind: String(kind || ''), key: String(keyValue || '') }
+  } catch { scope = { kind: '', key: '' } }
+  const pins = Array.isArray(src.pins) ? src.pins.filter((pin) => isPlain(pin) && (pin.active === true || pin.active === 1)) : []
+  const pin = pins.length ? pins[0] : {}
+  const pinned = typeof src.pinned === 'boolean' ? src.pinned : (src.pinned === 1 || pins.length > 0)
+  const pinClass = String(src.pinClass || src.pin_class || pin.pinClass || pin.pin_class || '')
+  const pinSource = String(src.pinSource || src.pin_source || pin.pinSource || pin.pin_source || '')
+  const pinReason = String(src.pinReason || src.pin_reason || pin.pinReason || pin.pin_reason || '')
+  let source = String(src.source || pinSource || pinClass || src.origin || 'unknown')
+  if (source === 'model_inferred') source = 'model_auto'
+  const lc = isPlain(src.lifecycle) ? src.lifecycle : {}
+  const derived = isPlain(src.derived) ? src.derived : {}
+  const state = String(lc.state !== undefined ? lc.state : (src.lifecycleState !== undefined ? src.lifecycleState : (src.lifecycle_state !== undefined ? src.lifecycle_state : (src.state !== undefined ? src.state : ''))))
+  const visibility = String(lc.visibility !== undefined ? lc.visibility : (src.visibility !== undefined ? src.visibility : (src.lifecycleVisibility !== undefined ? src.lifecycleVisibility : (derived.visibility !== undefined ? derived.visibility : ''))))
+  const temperature = String(lc.temperature !== undefined ? lc.temperature : (src.temperature !== undefined ? src.temperature : (derived.temperature !== undefined ? derived.temperature : '')))
+  const restorable = typeof lc.restorable === 'boolean' ? lc.restorable : (typeof src.restorable === 'boolean' ? src.restorable : (typeof derived.restorable === 'boolean' ? derived.restorable : undefined))
+  const rawVersion = src.version !== undefined ? src.version : (src.currentVersionNo !== undefined ? src.currentVersionNo : (src.current_version_no !== undefined ? src.current_version_no : (src.versionId !== undefined ? src.versionId : (src.currentVersionId !== undefined ? src.currentVersionId : src.current_version_id))))
+  const rawText = src.text !== undefined ? src.text : (src.currentText !== undefined ? src.currentText : (src.confirmedText !== undefined ? src.confirmedText : (src.originalText !== undefined ? src.originalText : (src.title !== undefined ? src.title : ''))))
+  const view = {
+    id, type, scope, text: String(rawText === undefined || rawText === null ? '' : rawText),
+    source, pinned: pinned === true, pinReason, version: versionText(rawVersion),
+    origin: String(src.origin || ''), authority: String(src.authority || ''), activationState,
+    ruleActive: src.ruleActive === true || (ruleManaged && (activationState === 'active' || state === 'active')),
+    ruleManaged, lifecycle: { state, visibility, temperature },
+  }
+  if (pinClass) view.pinClass = pinClass
+  if (pinSource) view.pinSource = pinSource
+  if (restorable !== undefined) view.lifecycle.restorable = restorable
+  if (src.createdAt !== undefined || src.created_at !== undefined) view.createdAt = String(src.createdAt !== undefined ? src.createdAt : src.created_at)
+  if (src.updatedAt !== undefined || src.updated_at !== undefined) view.updatedAt = String(src.updatedAt !== undefined ? src.updatedAt : src.updated_at)
+  return view
+}
+function requireMemoryView(result, expectedId) {
+  const view = memoryViewFrom(result)
+  if (!view || (expectedId !== undefined && view.id !== expectedId)) throw memoryReceiptError()
+  return view
+}
+function memoryListFrom(result) {
+  let raw = result
+  if (isPlain(raw) && raw.data !== undefined) raw = raw.data
+  let items
+  let nextCursor = null
+  if (Array.isArray(raw)) items = raw
+  else if (isPlain(raw) && Array.isArray(raw.items)) {
+    items = raw.items
+    const cursor = raw.nextCursor !== undefined ? raw.nextCursor : raw.next_cursor
+    if (cursor !== undefined && cursor !== null) { if (typeof cursor !== 'string') throw memoryReceiptError(); nextCursor = cursor === '' ? null : cursor }
+  } else throw memoryReceiptError()
+  const views = items.map((item, index) => { const view = memoryViewFrom(item); if (!view) throw memoryReceiptError('第 ' + (index + 1) + ' 条记忆回执不完整'); return view })
+  return { items: views, nextCursor }
+}
+const IMPACT_LABELS = Object.freeze({ memory: '目标记忆', memories: '目标记忆', target: '目标', versions: '历史版本', version: '版本', pins: '保护记录', pin: '保护记录', lifecycle: '生命周期记录', lifecycleEvents: '生命周期记录', derived: '治理派生状态', audit: '审计引用', auditRefs: '审计引用', l0: '正文与索引', wal: 'WAL日志', shm: 'SHM索引', index: '检索索引', fts: '全文索引', vectors: '向量索引', backups: '备份', snapshots: '快照', blobs: '内容寻址块', records: '记录', total: '影响项合计', summary: '概述' })
+function memoryImpactLines(value) {
+  const lines = []
+  const primitive = (v) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+  const textOf = (v) => { const s = typeof v === 'boolean' ? (v ? '是' : '否') : String(v); return s.length > 240 ? s.slice(0, 240) + '…' : s }
+  const walk = (v, label, depth) => {
+    if (lines.length >= 16 || v === null || v === undefined) return
+    if (primitive(v)) { lines.push((label ? label + '：' : '') + textOf(v)); return }
+    if (depth >= 3) return
+    if (Array.isArray(v)) {
+      if (v.length === 0) { if (label) lines.push(label + '：无'); return }
+      if (v.every(primitive)) { lines.push((label ? label + '：' : '') + textOf(v.map(textOf).join('、'))); return }
+      for (const item of v.slice(0, 8)) { if (lines.length >= 16) break; walk(item, label, depth + 1) }
+      if (v.length > 8 && lines.length < 16) lines.push((label || '影响项') + '：另有 ' + (v.length - 8) + ' 项')
+      return
+    }
+    if (isPlain(v)) {
+      const entries = Object.entries(v)
+      if (entries.length === 0) { if (label) lines.push(label + '：无'); return }
+      for (const [key, item] of entries) { if (lines.length >= 16) break; const keyLabel = hasOwn(IMPACT_LABELS, key) ? IMPACT_LABELS[key] : String(key).slice(0, 40); walk(item, label ? label + ' / ' + keyLabel : keyLabel, depth + 1) }
+    }
+  }
+  walk(value, '', 0)
+  if (!lines.length) lines.push('服务端未提供详细影响清单；擦除不可恢复，请先核对上方目标。')
+  return lines
+}
+
+async function handleMemoryRoutes({ req, res, url, method, m4 }) {
+  const route = routeOf(url)
+  const match = route.match(/^\/m4\/memories(?:\/([^/]+)(?:\/(release-pin|erase\/preview|erase\/confirm))?)?$/)
+  if (!match) return bad(res, 404, 'M4_NOT_FOUND', '没有这个 M4 记忆路由。')
+  const rawId = match[1]
+  const action = match[2] || 'item'
+  let id = ''
+  if (rawId !== undefined) {
+    try { id = decodeURIComponent(rawId) } catch { throw memoryInputError('M4_INVALID_INPUT', '记忆标识编码无效。') }
+    if (!id.trim() || id.length > 512) throw memoryInputError('M4_INVALID_INPUT', '记忆标识无效。')
+  }
+
+  if (action === 'item' && rawId === undefined) {
+    if (method === 'GET') {
+      const service = memoryServiceOf(m4, 'list', '保护记忆列表')
+      const params = url.searchParams
+      let limit = 50
+      const rawLimit = params && typeof params.get === 'function' ? params.get('limit') : null
+      if (rawLimit !== null && rawLimit !== undefined && rawLimit !== '') {
+        if (!/^\d{1,3}$/.test(rawLimit) || Number(rawLimit) < 1 || Number(rawLimit) > 100) throw memoryInputError('M4_INVALID_INPUT', 'limit 必须是 1 到 100 的整数。')
+        limit = Number(rawLimit)
+      }
+      const rawCursor = params && typeof params.get === 'function' ? params.get('cursor') : null
+      const args = { limit }
+      if (rawCursor !== null && rawCursor !== undefined && rawCursor !== '') { if (rawCursor.length > 512) throw memoryInputError('M4_INVALID_INPUT', 'cursor 过长。'); args.cursor = rawCursor }
+      const data = memoryListFrom(await service.list(args))
+      return json(res, 200, { ok: true, data })
+    }
+    if (method === 'POST') {
+      const service = memoryServiceOf(m4, 'create', '保护记忆添加')
+      const body = await readJson(req)
+      rejectUnknownKeys(body, ['type', 'scope', 'text'])
+      const type = memoryTypeOf(body.type, false)
+      const scope = memoryScopeOf(body.scope)
+      const text = memoryTextOf(body.text)
+      const userId = await operatorOf(m4)
+      const view = requireMemoryView(await service.create({ type, scope, text, userId }))
+      return json(res, 200, { ok: true, data: view })
+    }
+    return bad(res, 405, 'method-not-allowed', '只用 GET 或 POST')
+  }
+
+  if (action === 'item') {
+    if (method !== 'PATCH') return bad(res, 405, 'method-not-allowed', '只用 PATCH')
+    const service = memoryServiceOf(m4, 'update', '保护记忆编辑')
+    const body = await readJson(req)
+    rejectUnknownKeys(body, ['baseVersion', 'text', 'type', 'scope'])
+    if (!isNonEmptyString(body.baseVersion)) throw memoryInputError('M4_INVALID_INPUT', '编辑记忆需要提供当前 baseVersion。')
+    const baseVersion = versionText(body.baseVersion)
+    if (!baseVersion) throw memoryInputError('M4_INVALID_INPUT', '编辑记忆需要提供当前 baseVersion。')
+    const patch = {}
+    if (hasOwn(body, 'text')) patch.text = memoryTextOf(body.text)
+    if (hasOwn(body, 'type')) patch.type = memoryTypeOf(body.type, false)
+    if (hasOwn(body, 'scope')) patch.scope = memoryScopeOf(body.scope)
+    if (!Object.keys(patch).length) throw memoryInputError('M4_INVALID_INPUT', '没有提供要修改的字段（text、type 或 scope）。')
+    const userId = await operatorOf(m4)
+    const view = requireMemoryView(await service.update({ id, baseVersion, patch, userId }), id)
+    if (!view.version || view.version === baseVersion) throw Object.assign(new Error('version not advanced'), { code: 'M4_VERSION_NOT_ADVANCED' })
+    return json(res, 200, { ok: true, data: view })
+  }
+
+  if (method !== 'POST') return bad(res, 405, 'method-not-allowed', '只用 POST')
+
+  if (action === 'release-pin') {
+    const service = memoryServiceOf(m4, 'releasePin', '解除保护')
+    const body = await readJson(req)
+    rejectUnknownKeys(body, ['baseVersion', 'confirm'])
+    if (!isNonEmptyString(body.baseVersion)) throw memoryInputError('M4_INVALID_INPUT', '解除保护需要提供当前 baseVersion。')
+    if (body.confirm !== true) throw memoryInputError('M4_CONFIRMATION_REQUIRED', '解除保护需要明确确认 confirm:true。')
+    const userId = await operatorOf(m4)
+    const view = requireMemoryView(await service.releasePin({ id, baseVersion: versionText(body.baseVersion), userId, confirm: true }), id)
+    if (view.pinned !== false) throw Object.assign(new Error('release not effective'), { code: 'M4_RELEASE_NOT_EFFECTIVE' })
+    return json(res, 200, { ok: true, data: view })
+  }
+
+  if (action === 'erase/preview') {
+    const service = eraseServiceOf(m4, 'preview')
+    const body = await readJson(req)
+    rejectUnknownKeys(body, [])
+    const userId = await operatorOf(m4)
+    const raw = await service.preview({ id, userId })
+    if (!isPlain(raw)) throw memoryReceiptError()
+    const targetId = String(raw.memoryId !== undefined ? raw.memoryId : (raw.memory_id !== undefined ? raw.memory_id : id))
+    if (targetId !== id) throw memoryReceiptError('擦除预览目标与请求不一致')
+    const rawToken = raw.eraseToken !== undefined ? raw.eraseToken : (raw.previewToken !== undefined ? raw.previewToken : raw.token)
+    const eraseToken = typeof rawToken === 'string' ? rawToken.trim() : ''
+    if (!eraseToken || eraseToken.length > 4096) throw memoryReceiptError('擦除预览回执缺少有效的一次性确认令牌')
+    const rawScope = raw.scope
+    let scope = null
+    if (rawScope !== undefined) { if (typeof rawScope === 'string') { scope = { kind: rawScope, key: rawScope === 'user' ? 'user' : '' } } else if (isPlain(rawScope)) { scope = { kind: String(rawScope.kind || rawScope.type || ''), key: String(rawScope.key || rawScope.scopeKey || '') } } }
+    const baseVersionRaw = raw.baseVersion !== undefined ? raw.baseVersion : raw.version
+    const data = {
+      memoryId: id, eraseToken, baseVersion: versionText(baseVersionRaw),
+      type: String(raw.type || raw.kind || ''), scope, text: String(raw.text !== undefined ? raw.text : ''),
+      pinned: raw.pinned === true, ruleActive: raw.ruleActive === true, irreversible: true,
+      impact: memoryImpactLines(raw.impact !== undefined ? raw.impact : (raw.affected !== undefined ? raw.affected : raw.summary)),
+    }
+    if (raw.expiresAt !== undefined && typeof raw.expiresAt === 'string') data.expiresAt = raw.expiresAt.slice(0, 80)
+    return json(res, 200, { ok: true, data })
+  }
+
+  if (action === 'erase/confirm') {
+    const service = eraseServiceOf(m4, 'confirm')
+    const body = await readJson(req)
+    rejectUnknownKeys(body, ['eraseToken', 'confirm'])
+    if (body.confirm !== true) throw memoryInputError('M4_CONFIRMATION_REQUIRED', '执行硬擦除需要明确确认 confirm:true。')
+    if (!isNonEmptyString(body.eraseToken) || body.eraseToken.trim().length > 4096) throw memoryInputError('M4_INVALID_INPUT', '缺少有效的擦除确认令牌，请重新预览。')
+    const userId = await operatorOf(m4)
+    const raw = await service.confirm({ id, eraseToken: body.eraseToken.trim(), userId, confirm: true })
+    if (!isPlain(raw) || raw.erased !== true) throw Object.assign(new Error('erase not confirmed'), { code: 'M4_ERASE_NOT_CONFIRMED' })
+    const receiptId = String(raw.memoryId !== undefined ? raw.memoryId : (raw.memory_id !== undefined ? raw.memory_id : id))
+    if (receiptId !== id) throw memoryReceiptError('擦除回执目标与请求不一致')
+    const data = { erased: true, alreadyErased: raw.alreadyErased === true || raw.already_erased === true, memoryId: id }
+    if (typeof raw.requestId === 'string' && raw.requestId) data.requestId = raw.requestId.slice(0, 200)
+    if (typeof raw.completedAt === 'string' && raw.completedAt) data.completedAt = raw.completedAt.slice(0, 80)
+    return json(res, 200, { ok: true, data })
+  }
+
+  return bad(res, 404, 'M4_NOT_FOUND', '没有这个 M4 记忆路由。')
 }
 
 export default { handleM4, createM4Domain, createM4PolishService }

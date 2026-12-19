@@ -57,6 +57,7 @@
 .eng-ca-btn:disabled { opacity: .58; cursor: not-allowed; }
 .eng-ca-btn[data-kind="primary"] { border-color: var(--dsw-alias-brand-primary, #2f6fed); font-weight: 600; }
 .eng-ca-btn[data-kind="quiet"] { background: transparent; border-color: transparent; color: var(--dsw-alias-label-secondary, #57606a); }
+.eng-ca-btn[data-kind="danger"] { border-color: var(--dsw-alias-state-error-primary, #b42318); color: var(--dsw-alias-state-error-primary, #b42318); font-weight: 600; }
 .eng-ca-panel { display: block; min-width: 0; width: 100%; max-width: 100%; margin: 0; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .38)); border-radius: 8px; background: var(--dsw-alias-bg-layer-1, transparent); color: var(--dsw-alias-label-primary, #1f2328); white-space: normal; overflow-wrap: anywhere; }
 .eng-ca-panel[data-tone="attention"] { border-color: var(--dsw-alias-state-warn-primary, #9a6700); }
 .eng-ca-title { display: block; margin: 0 0 3px; font-weight: 600; }
@@ -77,6 +78,18 @@
 .eng-ca-textarea { display: block; width: 100%; min-height: 72px; margin: 5px 0 0; padding: 6px 8px; resize: vertical; border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .38)); border-radius: 6px; background: var(--dsw-alias-bg-base, transparent); color: var(--dsw-alias-label-primary, inherit); font: inherit; font-size: inherit; line-height: 1.5; }
 .eng-ca-textarea:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #2f6fed); outline-offset: 1px; }
 .eng-ca-textarea:disabled { opacity: .58; }
+.eng-ca-input, .eng-ca-select { display: block; width: 100%; min-height: 28px; margin: 3px 0 0; padding: 4px 6px; border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .38)); border-radius: 6px; background: var(--dsw-alias-bg-base, transparent); color: var(--dsw-alias-label-primary, inherit); font: inherit; font-size: inherit; line-height: 1.45; }
+.eng-ca-input:focus-visible, .eng-ca-select:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #2f6fed); outline-offset: 1px; }
+.eng-ca-input:disabled, .eng-ca-select:disabled { opacity: .58; }
+.eng-ca-memory-panel { display: block; }
+.eng-ca-memory-card { margin: 6px 0 0; padding: 7px 9px; border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .38)); border-radius: 6px; background: var(--dsw-alias-bg-layer-2, transparent); overflow-wrap: anywhere; }
+.eng-ca-memory-card[data-hidden="true"] { border-color: var(--dsw-alias-state-warn-primary, #9a6700); }
+.eng-ca-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 2px 0; font-size: .92em; color: var(--dsw-alias-label-secondary, #57606a); }
+.eng-ca-badge { display: inline-block; padding: 0 5px; border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .38)); border-radius: 4px; font-size: .9em; }
+.eng-ca-warn { margin: 4px 0 0; padding: 5px 7px; border-left: 3px solid var(--dsw-alias-state-warn-primary, #9a6700); color: var(--dsw-alias-label-primary, inherit); overflow-wrap: anywhere; }
+.eng-ca-danger { margin: 4px 0 0; padding: 5px 7px; border-left: 3px solid var(--dsw-alias-state-error-primary, #b42318); overflow-wrap: anywhere; }
+.eng-ca-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 8px; min-width: 0; }
+.eng-ca-label { display: block; font-size: .92em; color: var(--dsw-alias-label-secondary, #57606a); }
 @media (prefers-reduced-motion: reduce) {
   .eng-composer-assist, .eng-composer-assist * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
@@ -339,6 +352,7 @@
       const [detailCollapsed, setDetailCollapsed] = useState(false)
       const [showOldFull, setShowOldFull] = useState(false)
       const [editingFinal, setEditingFinal] = useState(false)
+      const [showMemoryManager, setShowMemoryManager] = useState(false)
 
       // ---- 生命周期：卸载/切会话时中止请求与计时器；所有临时状态仅在本组件内 ----
       useEffect(() => {
@@ -374,6 +388,7 @@
         setPolish(null); setInlineConfirm(false); setShowStaleCompare(false); setCopyNotice(''); setRestore(null)
         setRule(null); setRuleBusy(''); setRuleActionError(''); setRuleCopyNotice('')
         setDecisionChoice(''); setDetailCollapsed(false); setShowOldFull(false); setEditingFinal(false)
+        setShowMemoryManager(false)
       }, [sessionId])
 
       function focusRuleConfirm() {
@@ -1253,12 +1268,473 @@
         h('div', { className: 'eng-ca-toolbar', role: 'toolbar', 'aria-label': '忆痕输入区助手' },
           h(ComposerAssistButton, { key: 'polish', kind: 'quiet', onClick: startPolish, disabled: polishDisabled, title: polishTitle }, polishing ? '正在优化…' : 'AI 优化提示词'),
           polish ? h(ComposerAssistButton, { key: 'polish-dismiss', kind: 'quiet', onClick: dismissPolish }, polishing ? '取消优化' : '关闭提示') : null,
-          h(ComposerAssistButton, { key: 'rule', kind: 'quiet', onClick: () => { startRule(undefined, false) }, disabled: ruleDisabled, title: ruleTitle }, ruleBusy === 'create' ? '提交中…' : '永久记住（规则）')),
+          h(ComposerAssistButton, { key: 'rule', kind: 'quiet', onClick: () => { startRule(undefined, false) }, disabled: ruleDisabled, title: ruleTitle }, ruleBusy === 'create' ? '提交中…' : '永久记住（规则）'),
+          h(ComposerAssistButton, { key: 'memories', kind: 'quiet', onClick: () => setShowMemoryManager((value) => !value), expanded: showMemoryManager, controls: 'eng-ca-memory-manager', title: '查看、添加、编辑、解除保护或彻底删除普通永久记忆；规则仍在上方规则审查面板管理' }, showMemoryManager ? '收起保护记忆' : '保护记忆（普通）')),
         renderPolish(),
-        renderRule())
+        renderRule(),
+        showMemoryManager ? h(MemoryManager, { key: 'memory-' + sessionId }) : null)
     }
     function plainNowInput(phase, draft) { return (typeof phase !== 'string' || phase === 'plain') && typeof draft === 'string' && draft.trim() !== '' }
     function busyForCreate(busy) { return typeof busy === 'string' && busy !== '' }
+
+    // ---- 普通永久记忆：真实服务回执、两次确认、无本地存储 ----
+    const COMPOSER_MEMORY_TYPES = ['preference', 'commitment', 'fact', 'event', 'experience']
+    const COMPOSER_MEMORY_TYPE_LABELS = { preference: '偏好', commitment: '承诺', fact: '事实', event: '事件', experience: '经验', rule: '规则' }
+    const COMPOSER_MEMORY_ERRORS = {
+      M4_DISABLED: '保护记忆功能当前未启用，记忆没有被改动。',
+      M4_NOT_MIGRATED: '记忆库尚未迁移到受保护记忆版本；请由维护者先完成显式迁移，当前不会改动任何记忆。',
+      M4_UNAVAILABLE: '保护记忆服务暂不可用，本次操作结果未确认；请刷新列表核对后再决定是否重试。',
+      M4_CONFIRMATION_REQUIRED: '此操作需要你的明确确认（confirm:true）。',
+      M4_VERSION_CONFLICT: '记忆版本已变化，请刷新列表后重新查看，再决定是否操作。',
+      M4_HASH_MISMATCH: '记忆内容已变化，请刷新列表后重新核对。',
+      M4_NOT_FOUND: '没有找到这条记忆，可能已被删除或不在当前可管理范围；请刷新列表。',
+      M4_ACTOR_FORBIDDEN: '当前本地操作者无权执行此操作。',
+      M4_INVALID_INPUT: '请求内容不符合要求，请检查类型、作用域、版本或文本后重试。',
+      M4_STORAGE_ERROR: '记忆服务暂时无法完成操作；本次结果未确认，请刷新列表核对。',
+      M4_BAD_RECEIPT: '服务回执不完整，本次操作结果未确认；请刷新列表核对，不要重复提交。',
+      M4_VERSION_NOT_ADVANCED: '服务未返回新的记忆版本，本次编辑未被确认；请刷新核对原记录。',
+      M4_RELEASE_NOT_EFFECTIVE: '服务未确认解除保护，保护状态没有改变；请刷新后重试。',
+      M4_ERASE_NOT_CONFIRMED: '擦除服务未确认已擦除；不要假定记忆已删除，请刷新核对后重试。',
+      M4_RULE_SCOPE_UNSUPPORTED_FOR_RULE: '规则请使用规则审查面板；普通记忆不支持规则类型。',
+      M4_MEMORY_INVALID_INPUT: '请求内容不符合要求，请检查类型、作用域、版本或文本后重试。',
+      M4_MEMORY_KIND_UNSUPPORTED: '该记忆类型不支持在此管理；规则型记忆请使用规则审查面板。',
+      M4_MEMORY_SCOPE_UNSUPPORTED: '该记忆作用域不支持在此管理。',
+      M4_MEMORY_SCOPE_FORBIDDEN: '当前本地操作者无权使用这个作用域；没有改动任何记忆。',
+      M4_MEMORY_FORBIDDEN: '当前本地操作者无权执行此操作；没有改动任何记忆。',
+      M4_MEMORY_NOT_FOUND: '没有找到这条记忆，可能已被删除或不在当前可管理范围；请刷新列表。',
+      M4_MEMORY_CONFIRMATION_REQUIRED: '此操作需要你的明确确认；没有改动任何记忆。',
+      M4_MEMORY_VERSION_CONFLICT: '记忆版本已变化，请刷新列表后重新查看，再决定是否操作。',
+      M4_MEMORY_NOT_EDITABLE: '这条记忆当前不可在此修改；规则型记忆请走规则审查面板，或刷新状态后重试。',
+      M4_MEMORY_BACKEND_UNAVAILABLE: '保护记忆服务暂不可用；当前不会改动任何记忆。',
+      M4_MEMORY_BACKEND_ERROR: '记忆服务暂时不可用，本次操作结果未确认；请刷新列表核对。',
+      M4_MEMORY_UNTRUSTED_ADAPTER: '保护记忆服务尚未正确配置；当前不会改动任何记忆。',
+    }
+    function composerMemoryErrorText(error, fallback) {
+      const code = error && typeof error.code === 'string' ? error.code : ''
+      if (code && Object.prototype.hasOwnProperty.call(COMPOSER_MEMORY_ERRORS, code)) return COMPOSER_MEMORY_ERRORS[code]
+      return fallback || '记忆操作未完成，请稍后重试或刷新列表核对。'
+    }
+    function composerIsUnknownOutcome(error) { const code = error && error.code; return code === 'timeout' || code === 'network' }
+    function composerMemoryScopeText(scope) {
+      if (typeof scope === 'string') return scope === 'user' ? '用户（所有会话与工作区）' : scope
+      const s = scope && typeof scope === 'object' ? scope : {}
+      const kind = String(s.kind || ''), key = String(s.key || '')
+      if (kind === 'user') return '用户（所有会话与工作区' + (key && key !== 'user' ? '；标识：' + key : '') + '）'
+      if (kind === 'workspace') return '工作区：' + (key || '服务未提供标识')
+      if (kind === 'project') return '项目：' + (key || '服务未提供标识')
+      if (kind === 'thread' || kind === 'session') return '线程（当前版本不支持直接管理）：' + key
+      return kind ? kind + '：' + key : '服务未提供'
+    }
+    function composerMemorySourceText(source) {
+      const s = String(source || '')
+      const labels = { user_manual: '用户手动添加', model_auto: '模型自动保护', legacy_projected: '旧数据投影', unknown: '服务未说明' }
+      if (Object.prototype.hasOwnProperty.call(labels, s)) return labels[s] + '（' + s + '）'
+      return s ? s : '服务未说明'
+    }
+    function composerMemoryHidden(view) {
+      if (!view || typeof view !== 'object') return false
+      const lc = view.lifecycle && typeof view.lifecycle === 'object' ? view.lifecycle : {}
+      const visibility = String(lc.visibility || ''), state = String(lc.state || '')
+      return visibility === 'hidden' || state === 'hidden' || state === 'withdrawn' || state === 'superseded' || state === 'archived'
+    }
+    function composerMemoryFormProblem(form) {
+      const f = form && typeof form === 'object' ? form : {}
+      if (!COMPOSER_MEMORY_TYPES.includes(f.type)) return '请选择允许的普通记忆类型（偏好、承诺、事实、事件、经验）；规则请使用规则审查面板。'
+      if (!['user', 'workspace', 'project'].includes(f.scopeKind)) return '作用域只支持用户、工作区或项目；当前版本不支持线程作用域。'
+      if (f.scopeKind !== 'user' && String(f.scopeKey || '').trim() === '') return (f.scopeKind === 'workspace' ? '工作区' : '项目') + '作用域需要填写标识。'
+      if (String(f.scopeKey || '').trim().length > 512) return '作用域标识过长。'
+      if (typeof f.text !== 'string' || f.text.trim() === '') return '请先填写要记住的文本。'
+      if (f.text.trim().length > 8000) return '记忆文本不能超过 8000 个字符。'
+      return ''
+    }
+    function composerMemoryFormPayload(form) {
+      const f = form && typeof form === 'object' ? form : {}
+      const kind = String(f.scopeKind || '')
+      const key = kind === 'user' ? 'user' : String(f.scopeKey || '').trim()
+      return { type: String(f.type || ''), scope: { kind, key }, text: String(f.text || '').trim() }
+    }
+    function composerMemoryEditProblem(edit, original) {
+      if (!edit || !original || typeof original !== 'object') return '没有可编辑的记忆。'
+      if (typeof edit.baseVersion !== 'string' || edit.baseVersion === '') return '服务未提供当前版本；为保护历史版本，当前不能编辑。'
+      if (original.version !== undefined && String(original.version) !== edit.baseVersion) return '记忆版本已变化，请取消编辑并刷新列表后重新修改，当前未提交。'
+      const problem = composerMemoryFormProblem(edit)
+      if (problem) return problem
+      const payload = composerMemoryFormPayload(edit)
+      const sameText = payload.text === String(original.text || '').trim()
+      const sameType = payload.type === String(original.type || '')
+      const originalKind = original.scope && typeof original.scope === 'object' ? original.scope.kind : ''
+      const originalKey = original.scope && typeof original.scope === 'object' ? original.scope.key : ''
+      const sameScope = payload.scope.kind === originalKind && payload.scope.key === originalKey
+      if (sameText && sameType && sameScope) return '没有修改任何内容；保存编辑会生成新版本，未修改时不会提交。'
+      return ''
+    }
+
+    function MemoryManager() {
+      const mountedRef = useRef(true)
+      const seqRef = useRef(0)
+      const abortRef = useRef(null)
+      const busyRef = useRef('')
+      const itemsRef = useRef([])
+      const nextCursorRef = useRef(null)
+      const eraseRef = useRef(null)
+      const [items, setItems] = useState([])
+      const [busy, setBusy] = useState('')
+      const [listState, setListState] = useState('loading')
+      const [listError, setListError] = useState('')
+      const [nextCursor, setNextCursor] = useState(null)
+      const [notice, setNotice] = useState('')
+      const [unknown, setUnknown] = useState('')
+      const [createOpen, setCreateOpen] = useState(false)
+      const [createForm, setCreateForm] = useState({ type: 'preference', scopeKind: 'user', scopeKey: '', text: '' })
+      const [createError, setCreateError] = useState('')
+      const [edit, setEdit] = useState(null)
+      const [editError, setEditError] = useState('')
+      const [releaseTarget, setReleaseTarget] = useState(null)
+      const [releaseError, setReleaseError] = useState('')
+      const [erase, setErase] = useState(null)
+      eraseRef.current = erase
+
+      useEffect(() => {
+        mountedRef.current = true
+        loadList('initial')
+        return () => {
+          mountedRef.current = false
+          seqRef.current += 1
+          if (abortRef.current) { try { abortRef.current.abort() } catch { /* noop */ } abortRef.current = null }
+          busyRef.current = ''
+        }
+      }, [])
+
+      async function requestMemory(path, options) {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        abortRef.current = controller
+        const opts = Object.assign({}, options || {}, { signal: controller ? controller.signal : undefined, timeoutMs: options && options.timeoutMs ? options.timeoutMs : 45000 })
+        try { return await composerRequest(path, opts) }
+        finally { if (abortRef.current === controller) abortRef.current = null }
+      }
+      function beginBusy(name) {
+        if (busyRef.current !== '') return false
+        busyRef.current = name
+        setBusy(name)
+        return true
+      }
+      function finishBusy(seq) {
+        if (seq !== seqRef.current) return
+        busyRef.current = ''
+        if (mountedRef.current) setBusy('')
+      }
+      function replaceItems(next) { itemsRef.current = next; setItems(next) }
+      function upsertMemory(view, prepend) {
+        const current = itemsRef.current
+        const exists = current.some((item) => item.id === view.id)
+        const next = prepend && !exists ? [view].concat(current) : current.map((item) => item.id === view.id ? view : item)
+        replaceItems(next)
+      }
+      async function loadList(mode) {
+        if (!beginBusy('list')) return
+        const seq = ++seqRef.current
+        setListError('')
+        if (mode === 'initial') setListState('loading')
+        try {
+          const cursor = mode === 'more' ? nextCursorRef.current : null
+          const path = mode === 'more' ? '/m4/memories?limit=50&cursor=' + encodeURIComponent(cursor) : '/m4/memories?limit=50'
+          const data = await requestMemory(path, { method: 'GET', timeoutMs: 45000 })
+          if (seq !== seqRef.current || !mountedRef.current) return
+          if (!data || !Array.isArray(data.items)) { const error = new Error('bad receipt'); error.code = 'M4_BAD_RECEIPT'; throw error }
+          const next = data.nextCursor === undefined || data.nextCursor === null || data.nextCursor === '' ? null : String(data.nextCursor)
+          nextCursorRef.current = next
+          setNextCursor(next)
+          const current = itemsRef.current
+          if (mode === 'more') {
+            const known = new Set(current.map((item) => item.id))
+            replaceItems(current.concat(data.items.filter((item) => item && typeof item === 'object' && item.id && !known.has(item.id))))
+          } else replaceItems(data.items.filter((item) => item && typeof item === 'object' && item.id))
+          setListState('ready')
+          if (mode === 'refresh') {
+            setUnknown('')
+            setCreateError(''); setEdit(null); setEditError(''); setReleaseTarget(null); setReleaseError('')
+            const currentErase = eraseRef.current
+            if (!currentErase || currentErase.phase !== 'unknown') setErase(null)
+            if (unknown) setNotice('列表已刷新。此前的写入结果提示已清除，请以当前服务端列表为准。')
+          }
+        } catch (caught) {
+          if (seq !== seqRef.current || !mountedRef.current) return
+          if (caught && caught.code === 'aborted') return
+          setListError(composerMemoryErrorText(caught, '无法读取保护记忆列表，请稍后重试。'))
+          if (mode === 'initial' || itemsRef.current.length === 0) setListState('error')
+        } finally { finishBusy(seq) }
+      }
+
+      async function createMemory() {
+        const problem = composerMemoryFormProblem(createForm)
+        if (problem) { setCreateError(problem); return }
+        if (!beginBusy('create')) return
+        const seq = ++seqRef.current
+        setCreateError(''); setNotice('')
+        const payload = composerMemoryFormPayload(createForm)
+        try {
+          const view = await requestMemory('/m4/memories', { method: 'POST', body: payload })
+          if (seq !== seqRef.current || !mountedRef.current) return
+          if (!view || !view.id) { const error = new Error('bad receipt'); error.code = 'M4_BAD_RECEIPT'; throw error }
+          upsertMemory(view, true)
+          setCreateForm({ type: 'preference', scopeKind: 'user', scopeKey: '', text: '' })
+          setCreateOpen(false)
+          setNotice(view.pinned === true
+            ? '已添加并置于永久保护（服务端回执：pinned=true；来源：' + view.source + '）。仅保存在本地记忆库，没有发送任何消息。'
+            : '服务端已返回新记录，但保护状态为未保护（pinned=false）；请以列表实际状态为准。没有发送任何消息。')
+        } catch (caught) {
+          if (seq !== seqRef.current || !mountedRef.current || (caught && caught.code === 'aborted')) return
+          if (composerIsUnknownOutcome(caught)) setUnknown('添加请求超时或连接中断：服务端可能已经创建了这条记忆。请先刷新列表核对，再决定是否重新添加；不要重复提交。')
+          else setCreateError(composerMemoryErrorText(caught, '添加记忆未完成，请稍后重试。'))
+        } finally { finishBusy(seq) }
+      }
+
+      function openEdit(item) {
+        if (!item || !item.version || !COMPOSER_MEMORY_TYPES.includes(item.type)) return
+        setReleaseTarget(null); setErase(null); setEditError(''); setUnknown('')
+        setCreateOpen(false)
+        setEdit({ id: item.id, baseVersion: item.version, type: item.type, scopeKind: item.scope && item.scope.kind || 'user', scopeKey: item.scope && item.scope.kind !== 'user' ? item.scope.key || '' : '', text: item.text || '' })
+      }
+      async function saveEdit() {
+        if (!edit) return
+        const current = itemsRef.current.find((item) => item.id === edit.id)
+        if (!current) { setEditError('目标记忆已不在列表中；请刷新核对，未提交编辑。'); return }
+        if (!current.version || current.version !== edit.baseVersion) { setEditError('记忆版本已变化；请取消编辑并刷新列表后重新修改，当前未提交。'); return }
+        const problem = composerMemoryEditProblem(edit, current)
+        if (problem) { setEditError(problem); return }
+        if (!beginBusy('edit')) return
+        const seq = ++seqRef.current
+        setEditError(''); setNotice('')
+        const payload = composerMemoryFormPayload(edit)
+        try {
+          const view = await requestMemory('/m4/memories/' + encodeURIComponent(edit.id), { method: 'PATCH', body: { baseVersion: edit.baseVersion, text: payload.text, type: payload.type, scope: payload.scope } })
+          if (seq !== seqRef.current || !mountedRef.current) return
+          if (!view || view.id !== edit.id) { const error = new Error('bad receipt'); error.code = 'M4_BAD_RECEIPT'; throw error }
+          if (!view.version || view.version === edit.baseVersion) { const error = new Error('version not advanced'); error.code = 'M4_VERSION_NOT_ADVANCED'; throw error }
+          upsertMemory(view, false)
+          setEdit(null)
+          setNotice('已保存为新版本 ' + view.version + '（旧版本 ' + edit.baseVersion + ' 保留在历史中）。保护状态以服务端回执为准：' + (view.pinned === true ? '仍受保护' : '当前未受保护') + '；没有发送任何消息。')
+        } catch (caught) {
+          if (seq !== seqRef.current || !mountedRef.current || (caught && caught.code === 'aborted')) return
+          if (composerIsUnknownOutcome(caught)) setUnknown('编辑请求超时或连接中断：服务端可能已生成新版本。请先刷新列表核对当前文本、版本和保护状态，不要直接重复提交。')
+          else setEditError(composerMemoryErrorText(caught, '保存新版本未完成，请稍后重试。'))
+        } finally { finishBusy(seq) }
+      }
+
+      function openRelease(item) {
+        if (!item || !item.version) return
+        setEdit(null); setErase(null); setReleaseError(''); setUnknown('')
+        setCreateOpen(false)
+        setReleaseTarget({ id: item.id, version: item.version, type: item.type, scope: item.scope, source: item.source, text: item.text, pinned: item.pinned, pinReason: item.pinReason })
+      }
+      async function confirmRelease() {
+        const target = releaseTarget
+        if (!target) return
+        const current = itemsRef.current.find((item) => item.id === target.id)
+        if (!current) { setReleaseError('目标记忆已不在列表中；请取消并刷新核对，未提交解除保护。'); return }
+        if (!current.version || current.version !== target.version) { setReleaseError('记忆版本已变化；请取消并刷新后重新确认，当前未提交解除保护。'); return }
+        if (current.pinned !== true) { setReleaseError('列表中这条记忆已不受保护，无需重复解除；请取消并刷新核对。'); return }
+        if (!beginBusy('release')) return
+        const seq = ++seqRef.current
+        setReleaseError(''); setNotice('')
+        try {
+          const view = await requestMemory('/m4/memories/' + encodeURIComponent(target.id) + '/release-pin', { method: 'POST', body: { baseVersion: target.version, confirm: true } })
+          if (seq !== seqRef.current || !mountedRef.current) return
+          if (!view || view.id !== target.id) { const error = new Error('bad receipt'); error.code = 'M4_BAD_RECEIPT'; throw error }
+          upsertMemory(view, false)
+          setReleaseTarget(null)
+          if (view.pinned !== false) { setNotice('服务回执未确认解除保护，请以列表显示为准。'); return }
+          if (composerMemoryHidden(view)) {
+            const lc = view.lifecycle || {}
+            setNotice('已解除保护。治理状态为已隐藏（visibility=' + (lc.visibility || '未提供') + (lc.state ? '；状态=' + lc.state : '') + '）：这条记忆不再作为常规可见记忆展示，并未因此硬擦除。')
+          } else if ((view.lifecycle && view.lifecycle.visibility) === 'visible') {
+            setNotice('已解除保护。服务回执显示当前可见（visibility=visible）；之后是否自动隐藏或遗忘由治理决定，不再享有 pinned 免疫。')
+          } else {
+            setNotice('已解除保护。服务未返回可见性，不能假定它仍然可见；请刷新列表并查看治理状态，它未被硬擦除。')
+          }
+        } catch (caught) {
+          if (seq !== seqRef.current || !mountedRef.current || (caught && caught.code === 'aborted')) return
+          if (composerIsUnknownOutcome(caught)) setUnknown('解除保护请求超时或连接中断：服务端可能已经解除保护。请先刷新列表核对保护状态和可见性，不要直接重复确认。')
+          else setReleaseError(composerMemoryErrorText(caught, '解除保护未完成，请稍后重试。'))
+        } finally { finishBusy(seq) }
+      }
+
+      async function startErasePreview(item) {
+        if (!item || !beginBusy('preview')) return
+        const seq = ++seqRef.current
+        setEdit(null); setReleaseTarget(null); setUnknown(''); setNotice('')
+        const snapshot = { id: item.id, version: item.version, type: item.type, scope: item.scope, source: item.source, text: item.text, pinned: item.pinned, pinReason: item.pinReason }
+        setErase({ phase: 'loading', targetId: item.id, snapshot, preview: null, error: '' })
+        try {
+          const preview = await requestMemory('/m4/memories/' + encodeURIComponent(item.id) + '/erase/preview', { method: 'POST', body: {} })
+          if (seq !== seqRef.current || !mountedRef.current) return
+          if (!preview || preview.memoryId !== item.id || typeof preview.eraseToken !== 'string' || preview.eraseToken === '') { const error = new Error('bad receipt'); error.code = 'M4_BAD_RECEIPT'; throw error }
+          if (item.version && preview.baseVersion && item.version !== preview.baseVersion) {
+            setErase({ phase: 'error', targetId: item.id, snapshot, preview: null, error: '服务端擦除预览针对的版本与当前列表不一致；尚未擦除，请刷新列表后重新预览。' })
+            return
+          }
+          const live = itemsRef.current.find((entry) => entry.id === item.id)
+          if (!live || (live.version && item.version && live.version !== item.version)) {
+            setErase({ phase: 'error', targetId: item.id, snapshot, preview: null, error: '预览期间目标版本已变化；尚未擦除，请刷新列表后重新预览。' })
+            return
+          }
+          setErase({ phase: 'ready', targetId: item.id, snapshot, preview, error: '' })
+        } catch (caught) {
+          if (seq !== seqRef.current || !mountedRef.current || (caught && caught.code === 'aborted')) return
+          const message = composerIsUnknownOutcome(caught) ? '读取擦除影响预览超时或连接中断；尚未执行任何擦除，可以关闭后重试。' : composerMemoryErrorText(caught, '无法读取擦除影响预览；尚未擦除，请稍后重试。')
+          setErase({ phase: 'error', targetId: item.id, snapshot, preview: null, error: message })
+        } finally { finishBusy(seq) }
+      }
+      async function confirmErase() {
+        const currentErase = eraseRef.current
+        if (!currentErase || currentErase.phase !== 'ready' || !currentErase.preview) return
+        const preview = currentErase.preview, snapshot = currentErase.snapshot
+        const current = itemsRef.current.find((item) => item.id === snapshot.id)
+        if (!current) { setErase(Object.assign({}, currentErase, { phase: 'error', preview: null, error: '目标记忆已不在列表中；未发送擦除确认，请刷新核对。' })); return }
+        if ((current.version && snapshot.version && current.version !== snapshot.version) || (current.version && preview.baseVersion && current.version !== preview.baseVersion)) {
+          setErase(Object.assign({}, currentErase, { phase: 'error', preview: null, error: '确认前发现记忆版本已变化；未发送擦除确认，请关闭并刷新后重新预览。' })); return
+        }
+        if (!beginBusy('erase')) return
+        const seq = ++seqRef.current
+        setErase(Object.assign({}, currentErase, { error: '' }))
+        setNotice('')
+        try {
+          const receipt = await requestMemory('/m4/memories/' + encodeURIComponent(snapshot.id) + '/erase/confirm', { method: 'POST', body: { eraseToken: preview.eraseToken, confirm: true }, timeoutMs: 60000 })
+          if (seq !== seqRef.current || !mountedRef.current) return
+          if (!receipt || receipt.erased !== true || receipt.memoryId !== snapshot.id) { const error = new Error('erase not confirmed'); error.code = 'M4_ERASE_NOT_CONFIRMED'; throw error }
+          replaceItems(itemsRef.current.filter((item) => item.id !== snapshot.id))
+          setErase(null)
+          setNotice(receipt.alreadyErased === true ? '服务确认：该记忆此前已完成擦除（幂等回执）。当前列表已移除目标；不可恢复。' : '服务已确认完成硬擦除（erased=true）。目标记忆已从当前列表移除；不可恢复。')
+        } catch (caught) {
+          if (seq !== seqRef.current || !mountedRef.current || (caught && caught.code === 'aborted')) return
+          if (composerIsUnknownOutcome(caught)) setErase(Object.assign({}, eraseRef.current || currentErase, { phase: 'unknown', error: '硬擦除确认请求超时或连接中断：擦除结果未知。服务端可能已经执行擦除，也可能尚未执行；不要假定结果。请先刷新列表核对，或关闭预览后向服务端确认，不要直接重复提交。' }))
+          else setErase(Object.assign({}, eraseRef.current || currentErase, { error: composerMemoryErrorText(caught, '擦除确认未完成；不要假定记忆已删除，请刷新核对。服务未确认成功。') }))
+        } finally { finishBusy(seq) }
+      }
+
+      const parts = []
+      parts.push(h('div', { key: 'mem-title', className: 'eng-ca-title' }, '普通永久记忆（保护记忆管理）'))
+      parts.push(h('div', { key: 'mem-intro', className: 'eng-ca-note' }, '只管理非规则型永久记忆：添加即由你手动直接保护（user_manual，仅用户来源）；编辑生成新版本；解除保护后不再享有 pinned 免疫，治理可能自动隐藏；硬擦除不可恢复。规则型记忆仍在上方规则审查面板管理。列表只来自服务端，不在浏览器本地存储。'))
+      if (notice) parts.push(h('div', { key: 'mem-notice', className: 'eng-ca-warn', role: 'status', 'aria-live': 'polite' }, notice))
+      if (unknown) parts.push(h('div', { key: 'mem-unknown', className: 'eng-ca-danger', role: 'alert' }, unknown))
+      parts.push(h('div', { key: 'mem-controls', className: 'eng-ca-actions' },
+        h(ComposerAssistButton, { key: 'refresh', kind: 'quiet', onClick: () => loadList('refresh'), disabled: busy !== '', title: '重新从服务端读取普通与规则型记忆的当前状态；不会改动任何数据' }, busy === 'list' ? '正在读取…' : '刷新列表'),
+        h(ComposerAssistButton, { key: 'add', kind: 'primary', onClick: () => { setCreateOpen((value) => !value); setCreateError(''); setEdit(null); setReleaseTarget(null); setErase(null) }, disabled: busy !== '', expanded: createOpen, controls: 'eng-ca-memory-new' }, createOpen ? '收起添加表单' : '添加永久保护记忆')))
+      if (listError) parts.push(h('div', { key: 'mem-list-error', className: 'eng-ca-error', role: 'alert' }, listError))
+
+      if (createOpen) {
+        const problem = composerMemoryFormProblem(createForm)
+        const formParts = [h('legend', { key: 'legend', className: 'eng-ca-legend' }, '添加永久保护记忆'), h('div', { key: 'identity', className: 'eng-ca-note' }, '来源固定为 user_manual，操作者由服务端授权注入。添加后它会进入永久保护；不涉及 AI 优化或对话发送。')]
+        formParts.push(h('div', { key: 'grid', className: 'eng-ca-form-grid' },
+          h('label', { key: 'type-label', className: 'eng-ca-label' }, '记忆类型（非规则）', h('select', { className: 'eng-ca-select', value: createForm.type, disabled: busy !== '', onChange: (event) => setCreateForm(Object.assign({}, createForm, { type: event && event.target ? String(event.target.value) : '' })) }, COMPOSER_MEMORY_TYPES.map((type) => h('option', { key: type, value: type }, COMPOSER_MEMORY_TYPE_LABELS[type] + '（' + type + '）')))),
+          h('label', { key: 'scope-label', className: 'eng-ca-label' }, '作用域（不支持线程）', h('select', { className: 'eng-ca-select', value: createForm.scopeKind, disabled: busy !== '', onChange: (event) => { const kind = event && event.target ? String(event.target.value) : 'user'; setCreateForm(Object.assign({}, createForm, { scopeKind: kind })) } }, h('option', { value: 'user' }, '用户（所有会话与工作区）'), h('option', { value: 'workspace' }, '当前工作区（填写标识）'), h('option', { value: 'project' }, '当前项目（填写标识）')))))
+        if (createForm.scopeKind !== 'user') formParts.push(h('label', { key: 'key-label', className: 'eng-ca-label' }, (createForm.scopeKind === 'workspace' ? '工作区标识（scope.key，必填）' : '项目标识（scope.key，必填）'), h('input', { type: 'text', className: 'eng-ca-input', value: createForm.scopeKey, maxLength: 512, disabled: busy !== '', onChange: (event) => setCreateForm(Object.assign({}, createForm, { scopeKey: event && event.target ? String(event.target.value) : '' })) })))
+        formParts.push(h('label', { key: 'text-label', className: 'eng-ca-label', htmlFor: 'eng-ca-memory-new-text' }, '当前记忆文本（将被直接保护，不再由模型改写）'))
+        formParts.push(h('textarea', { key: 'text', id: 'eng-ca-memory-new-text', className: 'eng-ca-textarea', value: createForm.text, maxLength: 8000, disabled: busy !== '', placeholder: '写下你希望永久记住的内容…', onChange: (event) => setCreateForm(Object.assign({}, createForm, { text: event && event.target ? String(event.target.value) : '' })) }))
+        if (problem) formParts.push(h('div', { key: 'problem', className: 'eng-ca-note' }, problem))
+        if (createError) formParts.push(h('div', { key: 'error', className: 'eng-ca-error', role: 'alert' }, createError))
+        formParts.push(h('div', { key: 'actions', className: 'eng-ca-actions' },
+          h(ComposerAssistButton, { key: 'submit', kind: 'primary', onClick: createMemory, disabled: busy !== '' || !!unknown || problem !== '' }, busy === 'create' ? '正在添加并保护…' : '添加并永久保护'),
+          h(ComposerAssistButton, { key: 'cancel', kind: 'quiet', onClick: () => { setCreateOpen(false); setCreateError('') }, disabled: busy === 'create' }, '取消')))
+        parts.push(h('fieldset', { key: 'mem-create', id: 'eng-ca-memory-new', className: 'eng-ca-fieldset' }, formParts))
+      }
+
+      if (edit) {
+        const original = itemsRef.current.find((item) => item.id === edit.id)
+        const problem = composerMemoryEditProblem(edit, original)
+        const editParts = [h('div', { key: 'title', className: 'eng-ca-title' }, '编辑记忆（保存为新版本）'), h('div', { key: 'meta', className: 'eng-ca-meta' }, '目标：' + edit.id + ' · 基于版本：' + edit.baseVersion), h('div', { key: 'identity', className: 'eng-ca-note' }, '不会静默覆盖旧版本：服务端必须基于当前版本生成新版本并保留历史；保护 pin 是否保留以服务端回执为准。')]
+        if (original) editParts.push(h('pre', { key: 'old', className: 'eng-ca-quote' }, original.text || '（服务未返回正文）'))
+        editParts.push(h('div', { key: 'grid', className: 'eng-ca-form-grid' },
+          h('label', { key: 'type-label', className: 'eng-ca-label' }, '记忆类型（非规则）', h('select', { className: 'eng-ca-select', value: edit.type, disabled: busy !== '', onChange: (event) => setEdit(Object.assign({}, edit, { type: event && event.target ? String(event.target.value) : '' })) }, COMPOSER_MEMORY_TYPES.map((type) => h('option', { key: type, value: type }, COMPOSER_MEMORY_TYPE_LABELS[type] + '（' + type + '）')))),
+          h('label', { key: 'scope-label', className: 'eng-ca-label' }, '作用域（不支持线程）', h('select', { className: 'eng-ca-select', value: edit.scopeKind, disabled: busy !== '', onChange: (event) => setEdit(Object.assign({}, edit, { scopeKind: event && event.target ? String(event.target.value) : 'user' })) }, h('option', { value: 'user' }, '用户（所有会话与工作区）'), h('option', { value: 'workspace' }, '工作区（填写标识）'), h('option', { value: 'project' }, '项目（填写标识）')))))
+        if (edit.scopeKind !== 'user') editParts.push(h('label', { key: 'key-label', className: 'eng-ca-label' }, '作用域标识（scope.key，必填）', h('input', { type: 'text', className: 'eng-ca-input', value: edit.scopeKey, maxLength: 512, disabled: busy !== '', onChange: (event) => setEdit(Object.assign({}, edit, { scopeKey: event && event.target ? String(event.target.value) : '' })) })))
+        editParts.push(h('label', { key: 'text-label', className: 'eng-ca-label', htmlFor: 'eng-ca-memory-edit-text' }, '新版本文本'))
+        editParts.push(h('textarea', { key: 'text', id: 'eng-ca-memory-edit-text', className: 'eng-ca-textarea', value: edit.text, maxLength: 8000, disabled: busy !== '', onChange: (event) => setEdit(Object.assign({}, edit, { text: event && event.target ? String(event.target.value) : '' })) }))
+        if (problem) editParts.push(h('div', { key: 'problem', className: 'eng-ca-note' }, problem))
+        if (editError) editParts.push(h('div', { key: 'error', className: 'eng-ca-error', role: 'alert' }, editError))
+        editParts.push(h('div', { key: 'actions', className: 'eng-ca-actions' },
+          h(ComposerAssistButton, { key: 'save', kind: 'primary', onClick: saveEdit, disabled: busy !== '' || !!unknown || problem !== '' }, busy === 'edit' ? '正在保存新版本…' : '保存为新版本'),
+          h(ComposerAssistButton, { key: 'cancel', kind: 'quiet', onClick: () => { setEdit(null); setEditError('') }, disabled: busy === 'edit' }, '取消编辑')))
+        parts.push(h('div', { key: 'mem-edit', className: 'eng-ca-panel', role: 'group', 'aria-label': '编辑保护记忆' }, editParts))
+      }
+
+      if (releaseTarget) {
+        const relParts = [h('div', { key: 'title', className: 'eng-ca-title' }, '确认解除这条记忆的永久保护？'), h('pre', { key: 'text', className: 'eng-ca-quote' }, releaseTarget.text || '（服务未返回正文）'), h('div', { key: 'meta', className: 'eng-ca-meta' }, '类型：' + (COMPOSER_MEMORY_TYPE_LABELS[releaseTarget.type] || releaseTarget.type) + '（' + releaseTarget.type + '） · 作用域：' + composerMemoryScopeText(releaseTarget.scope) + ' · 来源：' + composerMemorySourceText(releaseTarget.source) + ' · 当前保护：' + (releaseTarget.pinned ? '永久保护中（pinned）' : '未受保护') + ' · 当前版本：' + (releaseTarget.version || '服务未提供') + (releaseTarget.pinReason ? ' · 保护原因：' + releaseTarget.pinReason : ''))]
+        relParts.push(h('div', { key: 'warning', className: 'eng-ca-warn' }, '解除后它不再享有 pinned 免疫，治理可能按热度自动隐藏或遗忘；不会硬擦除历史版本。模型自动添加的保护也可在你明确确认后解除。此操作只在你点击下方确认按钮时提交，由服务端复核版本与权限。'))
+        if (releaseError) relParts.push(h('div', { key: 'error', className: 'eng-ca-error', role: 'alert' }, releaseError))
+        relParts.push(h('div', { key: 'actions', className: 'eng-ca-actions' },
+          h(ComposerAssistButton, { key: 'confirm', kind: 'danger', onClick: confirmRelease, disabled: busy !== '' || !!unknown }, busy === 'release' ? '正在解除保护…' : '确认解除保护'),
+          h(ComposerAssistButton, { key: 'cancel', kind: 'quiet', onClick: () => { setReleaseTarget(null); setReleaseError('') }, disabled: busy === 'release' }, '取消，保留保护')))
+        parts.push(h('div', { key: 'mem-release', className: 'eng-ca-panel', 'data-tone': 'attention', role: 'group', 'aria-label': '确认解除保护' }, relParts))
+      }
+
+      if (erase) {
+        const snap = erase.snapshot || {}
+        const pv = erase.preview || null
+        const erParts = [h('div', { key: 'title', className: 'eng-ca-title' }, erase.phase === 'unknown' ? '硬擦除结果未知，请先核对' : '彻底删除（硬擦除）确认')]
+        erParts.push(h('div', { key: 'target', className: 'eng-ca-danger' }, '不可恢复：硬擦除针对下方目标记忆，成功后无法从历史版本或界面恢复。目前' + (erase.phase === 'ready' ? '尚未擦除；下方只是服务端影响预览。' : erase.phase === 'loading' ? '仅请求了影响预览，尚未擦除。' : erase.phase === 'unknown' ? '结果未知，不代表已擦除或未擦除。' : '未执行擦除。')))
+        erParts.push(h('pre', { key: 'text', className: 'eng-ca-quote' }, snap.text || '（服务未返回正文）'))
+        erParts.push(h('div', { key: 'meta', className: 'eng-ca-meta' }, '目标标识：' + (erase.targetId || '') + ' · 类型：' + (COMPOSER_MEMORY_TYPE_LABELS[snap.type] || snap.type || '服务未提供') + '（' + (snap.type || '未知') + '） · 作用域：' + composerMemoryScopeText(snap.scope) + ' · 来源：' + composerMemorySourceText(snap.source) + ' · 当前保护：' + (snap.pinned ? '永久保护中（服务端可能拒绝，需先解除）' : '未受保护') + ' · 列表版本：' + (snap.version || '服务未提供')))
+        if (erase.phase === 'loading') erParts.push(h('div', { key: 'loading', className: 'eng-ca-text', role: 'status' }, '正在读取擦除影响预览，尚未执行擦除…'))
+        if (pv) {
+          if (pv.baseVersion) erParts.push(h('div', { key: 'pv-version', className: 'eng-ca-meta' }, '预览绑定版本：' + pv.baseVersion))
+          erParts.push(h('div', { key: 'impact-title', className: 'eng-ca-text' }, '服务端影响预览（尚未执行）：'))
+          erParts.push(h('ul', { key: 'impact', className: 'eng-ca-list' }, (Array.isArray(pv.impact) ? pv.impact : []).map((line, index) => h('li', { key: 'impact-' + index }, String(line)))))
+          if (pv.expiresAt) erParts.push(h('div', { key: 'expires', className: 'eng-ca-note' }, '预览令牌有效期至：' + pv.expiresAt))
+          erParts.push(h('div', { key: 'note', className: 'eng-ca-note' }, '影响清单由服务端提供，可能不包含全部内部细节；停止条件、pin 释放与物理擦除均由服务端复核并执行，前端不直接删库。'))
+        }
+        if (erase.error) erParts.push(h('div', { key: 'error', className: 'eng-ca-error', role: erase.phase === 'unknown' ? 'alert' : 'alert' }, erase.error))
+        const eraseDisabled = busy !== '' || erase.phase !== 'ready' || !pv || typeof pv.eraseToken !== 'string' || pv.eraseToken === '' || !!unknown
+        erParts.push(h('div', { key: 'actions', className: 'eng-ca-actions' },
+          h(ComposerAssistButton, { key: 'confirm', kind: 'danger', onClick: confirmErase, disabled: eraseDisabled }, busy === 'erase' ? '正在请求服务端擦除…' : erase.phase === 'unknown' ? '结果未知，请先核对' : '确认硬擦除（不可恢复）'),
+          h(ComposerAssistButton, { key: 'cancel', kind: 'quiet', onClick: () => setErase(null), disabled: busy === 'erase' || busy === 'preview' }, erase.phase === 'unknown' ? '关闭提示（不代表已擦除）' : '取消，尚未擦除')))
+        parts.push(h('div', { key: 'mem-erase', className: 'eng-ca-panel', 'data-tone': 'attention', role: 'group', 'aria-label': '确认硬擦除记忆' }, erParts))
+      }
+
+      const ordinary = items.filter((item) => item.ruleManaged !== true && item.ruleActive !== true)
+      const managedRules = items.filter((item) => item.ruleManaged === true || item.ruleActive === true)
+      if (listState === 'loading') parts.push(h('div', { key: 'mem-loading', className: 'eng-ca-text', role: 'status' }, '正在从服务端读取记忆列表…'))
+      else if (listState === 'ready') {
+        if (ordinary.length === 0) parts.push(h('div', { key: 'mem-empty', className: 'eng-ca-text' }, '服务端当前没有返回普通永久记忆。'))
+        ordinary.forEach((item) => {
+          const hidden = composerMemoryHidden(item)
+          const lc = item.lifecycle || {}
+          const ruleManaged = item.ruleManaged === true || item.ruleActive === true
+          const editable = !!item.version && COMPOSER_MEMORY_TYPES.includes(item.type)
+          const cardParts = []
+          cardParts.push(h('div', { key: 'title', className: 'eng-ca-title' }, (COMPOSER_MEMORY_TYPE_LABELS[item.type] || item.type || '未知类型') + ' · ' + composerMemoryScopeText(item.scope)))
+          cardParts.push(h('div', { key: 'meta', className: 'eng-ca-meta' }, h('span', { className: 'eng-ca-badge' }, item.pinned === true ? '永久保护中（pinned）' : '未受保护'), h('span', { className: 'eng-ca-badge' }, hidden ? '治理已隐藏' : (lc.visibility === 'visible' ? '可见（服务回执）' : '可见性以服务端为准')), item.ruleActive ? h('span', { className: 'eng-ca-badge' }, '规则已生效') : null, hidden ? null : null))
+          cardParts.push(h('pre', { key: 'text', className: 'eng-ca-pre' }, item.text || '（服务未返回正文）'))
+          cardParts.push(h('div', { key: 'facts', className: 'eng-ca-meta' }, '类型：' + (COMPOSER_MEMORY_TYPE_LABELS[item.type] || '未知') + '（' + (item.type || '未知') + '）', '来源：' + composerMemorySourceText(item.source), '版本：' + (item.version || '服务未提供'), '保护：' + (item.pinned ? '永久保护中（pinned=true）' : '未受保护（pinned=false）')))
+          if (item.pinReason) cardParts.push(h('div', { key: 'reason', className: 'eng-ca-note' }, '保护原因：' + item.pinReason + (item.pinClass ? ' · 保护类别：' + item.pinClass : '')))
+          cardParts.push(h('div', { key: 'lifecycle', className: 'eng-ca-meta' }, '治理可见性：' + (lc.visibility || '服务未提供') + ' · 治理状态：' + (lc.state || '服务未提供') + (lc.temperature ? ' · 温度：' + lc.temperature : '')))
+          if (hidden) cardParts.push(h('div', { key: 'hidden', className: 'eng-ca-warn' }, '治理已自动隐藏：这条记忆不再作为可见记忆展示（并非硬擦除）。是否可恢复以服务端治理状态为准' + (typeof lc.restorable === 'boolean' ? '；可恢复：' + (lc.restorable ? '是' : '否') : '') + '。'))
+          if (ruleManaged) {
+            cardParts.push(h('div', { key: 'rule-note', className: 'eng-ca-note' }, item.ruleActive ? '这是一条已生效的规则型记忆；规则仍走规则审查面板，不在这里直接编辑、解除 pin 或硬擦除。' : '这是一条规则型记忆（审查状态：' + (item.activationState || '服务未提供') + '）；请在规则审查面板管理，不混同普通保护的直接 pin。'))
+          } else {
+            const controls = []
+            controls.push(h(ComposerAssistButton, { key: 'edit', kind: 'quiet', onClick: () => openEdit(item), disabled: busy !== '' || !!unknown || !editable, title: !editable ? '服务需提供当前版本及受支持的普通记忆类型后才能编辑。' : '基于当前版本编辑，保存时生成新版本并保留旧版本' }, edit && edit.id === item.id ? '正在编辑…' : '编辑（生成新版本）'))
+            if (item.pinned === true) controls.push(h(ComposerAssistButton, { key: 'release', kind: 'quiet', onClick: () => openRelease(item), disabled: busy !== '' || !!unknown || !item.version, title: !item.version ? '服务未提供当前版本，暂不能解除保护。' : '先查看确认面板，再明确确认解除永久保护' }, releaseTarget && releaseTarget.id === item.id ? '确认解除保护…' : '解除保护…'))
+            controls.push(h(ComposerAssistButton, { key: 'erase', kind: 'danger', onClick: () => startErasePreview(item), disabled: busy !== '' || !!unknown, title: '先读取影响预览并确认目标，再点击第二次确认才会请求硬擦除；不可恢复' }, busy === 'preview' && erase && erase.targetId === item.id ? '正在读取擦除预览…' : '彻底删除…（不可恢复）'))
+            cardParts.push(h('div', { key: 'actions', className: 'eng-ca-actions' }, controls))
+          }
+          parts.push(h('div', { key: 'memory-' + item.id, className: 'eng-ca-memory-card', 'data-hidden': hidden ? 'true' : undefined, 'data-rule-managed': ruleManaged ? 'true' : undefined }, cardParts))
+        })
+        if (managedRules.length > 0) {
+          parts.push(h('div', { key: 'rules-heading', className: 'eng-ca-title', role: 'heading', 'aria-level': 4 }, '规则型记忆（仅供识别，仍由规则审查面板管理）'))
+          managedRules.forEach((item) => {
+            parts.push(h('div', { key: 'rule-memory-' + item.id, className: 'eng-ca-memory-card', 'data-rule-managed': 'true' },
+              h('div', { key: 'title', className: 'eng-ca-title' }, '规则记忆 · ' + composerMemoryScopeText(item.scope) + ' · ' + (item.ruleActive ? '已生效' : '审查状态：' + (item.activationState || '服务未提供'))),
+              h('pre', { key: 'text', className: 'eng-ca-pre' }, item.text || '（服务未返回正文）'),
+              h('div', { key: 'facts', className: 'eng-ca-meta' }, '类型：规则（rule）', '来源：' + composerMemorySourceText(item.source), '版本：' + (item.version || '服务未提供')),
+              h('div', { key: 'rule-note', className: 'eng-ca-note' }, '不在此处直接 pin、编辑、解除保护或硬擦除；请使用上方「永久记住（规则）」及规则审查流程。')))
+          })
+        }
+        if (nextCursor) parts.push(h('div', { key: 'more-actions', className: 'eng-ca-actions' }, h(ComposerAssistButton, { key: 'more', onClick: () => loadList('more'), disabled: busy !== '' }, busy === 'list' ? '正在加载…' : '加载更多记忆')))
+      }
+      return h('div', { id: 'eng-ca-memory-manager', className: 'eng-ca-panel eng-ca-memory-panel', role: 'region', 'aria-label': '普通永久保护记忆管理' }, parts)
+    }
+
 
     // 外部宿主始终提供 React.Component；保留轻量回退只为不修改旧 UI 测试的 React mock。
     const ComposerBoundaryBase = React.Component || class ComposerBoundaryPolyfill {

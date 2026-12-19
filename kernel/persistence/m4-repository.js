@@ -184,7 +184,7 @@ function listReadonly(db,table,order,filterSql,params){return db.prepare('SELECT
 export function createM4ReadRepository(db,ctx={}){
  if(!db||typeof db.prepare!=='function')bad('SQLite connection required')
  const read={
-  getMemory(memoryId){req(memoryId,'memoryId');const m=getMemoryRaw(db,memoryId);if(!m)return null;const v=db.prepare('SELECT version_id,text,content_hash,revision FROM m4_memory_versions WHERE memory_id=? AND revision=?').get(memoryId,m.currentVersionNo);m.currentVersionId=v?.version_id??null;m.text=v?.text??null;m.contentHash=v?.content_hash??null;const pins=db.prepare('SELECT * FROM m4_pins WHERE memory_id=? AND active=1 ORDER BY pinned_at ASC').all(memoryId);m.pins=pins;m.pinned=pins.length>0;return m},
+  getMemory(memoryId){req(memoryId,'memoryId');const m=getMemoryRaw(db,memoryId);if(!m)return null;const v=db.prepare('SELECT version_id,text,content_hash,normalized_text_hash,revision,created_by,created_via,metadata_json,source_refs_json,authority,origin,created_at FROM m4_memory_versions WHERE memory_id=? AND revision=?').get(memoryId,m.currentVersionNo);m.currentVersionId=v?.version_id??null;m.text=v?.text??null;m.contentHash=v?.content_hash??null;m.revision=v?.revision??null;m.normalizedTextHash=v?.normalized_text_hash??null;m.createdBy=v?.created_by??null;m.createdVia=v?.created_via??null;m.metadata=parseJson(v?.metadata_json,'{}');m.sourceRefs=parseJson(v?.source_refs_json,[]);m.versionAuthority=v?.authority??null;m.versionOrigin=v?.origin??null;m.versionCreatedAt=v?.created_at??null;const pins=db.prepare('SELECT * FROM m4_pins WHERE memory_id=? AND active=1 ORDER BY pinned_at ASC').all(memoryId);m.pins=pins;m.pinned=pins.length>0;return m},
   getRule(ruleId){req(ruleId,'ruleId');return ruleView(db,ruleId)},
   listRules(filter={}){if(!plain(filter))bad('listRules filter must be plain object');const where=[],p=[];if(filter.activationState){if(!RULE_STATES.has(filter.activationState))bad('invalid activationState');where.push('r.activation_state=?');p.push(filter.activationState)}if(filter.scopeKind){where.push('r.scope_kind=?');p.push(String(filter.scopeKind))}if(filter.scopeKey){where.push('r.scope_key=?');p.push(String(filter.scopeKey))}const ids=db.prepare('SELECT r.rule_id FROM m4_rules r '+(where.length?'WHERE '+where.join(' AND '):'')+' ORDER BY r.rule_id ASC').all(...p);return ids.map(r=>ruleView(db,r.rule_id))},
   listRuleVersions(filter){if(typeof filter==='string')filter={ruleId:filter};if(!plain(filter))bad('listRuleVersions requires ruleId');const ruleId=req(filter.ruleId??filter.ruleId,'ruleId');return db.prepare('SELECT * FROM m4_rule_versions WHERE rule_id=? ORDER BY revision ASC').all(ruleId).map(versionView)},
@@ -194,7 +194,7 @@ export function createM4ReadRepository(db,ctx={}){
   listDecisions(filter={}){return read.listRuleDecisions(filter)},
   listPins(filter={}){if(typeof filter==='string')filter={memoryId:filter};if(!plain(filter))bad('listPins filter must be plain object');const where=[],p=[];if(filter.memoryId){where.push('memory_id=?');p.push(String(filter.memoryId))}if(filter.active!==undefined&&filter.active!==null){where.push('active=?');p.push(filter.active?1:0)}if(filter.pinClass){where.push('pin_class=?');p.push(String(filter.pinClass))}if(filter.pinSource){where.push('pin_source=?');p.push(String(filter.pinSource))}return db.prepare('SELECT pin_id,memory_id,active,pin_class,pinned_by,pin_source,pin_reason,pinned_at,released_at,released_by,release_reason,release_via,created_at FROM m4_pins '+(where.length?'WHERE '+where.join(' AND '):'')+' ORDER BY pinned_at ASC,pin_id ASC').all(...p).map(r=>({pinId:r.pin_id,memoryId:r.memory_id,active:r.active===1,pinClass:r.pin_class,pinnedBy:r.pinned_by,pinSource:r.pin_source,pinReason:r.pin_reason,pinnedAt:r.pinned_at,releasedAt:r.released_at,releasedBy:r.released_by,releaseReason:r.release_reason,releaseVia:r.release_via,createdAt:r.created_at}))},
   listActiveRules(filter={}){if(!plain(filter))bad('listActiveRules filter must be plain object');const rows=db.prepare("SELECT r.rule_id,r.active_version_id,r.current_version_id FROM m4_rules r JOIN m4_memories m ON m.memory_id=r.rule_id WHERE r.activation_state='active' AND m.state='live' AND m.presence='always' ORDER BY r.rule_id ASC").all();const out=[];for(const r of rows){if(filter.excludeRuleId&&r.rule_id===filter.excludeRuleId)continue;const vid=r.active_version_id??r.current_version_id;const v=getVersionRaw(db,vid);if(!v||!v.confirmedText)continue;out.push({ruleId:r.rule_id,versionId:vid,revision:v.revision,confirmedText:v.confirmedText,confirmedTextHash:v.confirmedTextHash,versionHash:'v'+v.revision+'-'+v.confirmedTextHash,scope:v.scope,activationState:'active',state:'live',presence:'always'})}return out},
-  listMemories(filter={}){if(!plain(filter))bad('listMemories filter must be plain object');const where=[],p=[];if(filter.scopeKind){where.push('scope_kind=?');p.push(String(filter.scopeKind))}if(filter.scopeKey){where.push('scope_key=?');p.push(String(filter.scopeKey))}if(filter.kind){where.push('kind=?');p.push(String(filter.kind))}if(filter.state){where.push('state=?');p.push(String(filter.state))}if(filter.presence){where.push('presence=?');p.push(String(filter.presence))}const limit=filter.limit??100;if(!Number.isInteger(limit)||limit<1||limit>1000)bad('limit must be integer 1..1000');const rows=db.prepare(MEM_SELECT+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY updated_at DESC,memory_id ASC LIMIT ?').all(...p,limit);return rows.map(r=>read.getMemory(r.memory_id))},
+  listMemories(filter={}){if(!plain(filter))bad('listMemories filter must be plain object');const where=[],p=[];if(filter.scopeKind){where.push('scope_kind=?');p.push(String(filter.scopeKind))}if(filter.scopeKey){where.push('scope_key=?');p.push(String(filter.scopeKey))}if(filter.kind){where.push('kind=?');p.push(String(filter.kind))}if(filter.state){where.push('state=?');p.push(String(filter.state))}if(filter.presence){where.push('presence=?');p.push(String(filter.presence))}const limit=filter.limit??100;if(!Number.isInteger(limit)||limit<1||limit>1000)bad('limit must be integer 1..1000');const offset=filter.offset??0;if(!Number.isInteger(offset)||offset<0)bad('offset must be a non-negative integer');if(filter.createdBy!==undefined){req(filter.createdBy,'createdBy');where.push('current_version_no=(SELECT revision FROM m4_memory_versions v WHERE v.memory_id=m4_memories.memory_id AND v.revision=m4_memories.current_version_no AND v.created_by=?)');p.push(filter.createdBy)}const rows=db.prepare(MEM_SELECT+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY updated_at DESC,memory_id ASC LIMIT ? OFFSET ?').all(...p,limit,offset);return rows.map(r=>read.getMemory(r.memory_id))},
   listLifecycle(filter={}){if(!plain(filter))bad('listLifecycle filter must be plain object');if(filter.memoryId)return db.prepare('SELECT * FROM m4_lifecycle_events WHERE memory_id=? ORDER BY created_at ASC,event_id ASC').all(String(filter.memoryId));return db.prepare('SELECT * FROM m4_lifecycle_events ORDER BY created_at ASC,event_id ASC LIMIT ?').all(filter.limit??100)},
   getDerived(memoryId){return getM4Derived(db,memoryId)},
   listDerived(filter={}){return listM4Derived(db,filter)},
@@ -214,3 +214,155 @@ function deriveRow(r){if(!r)return null;return {memoryId:r.memory_id,temperature
 export function listM4Derived(db,filter={}){if(!plain(filter))bad('listDerived filter must be plain object');const where=[],p=[];if(filter.memoryId){where.push('memory_id=?');p.push(String(filter.memoryId))}if(filter.temperature){if(!['hot','warm','cold'].includes(filter.temperature))bad('invalid temperature');where.push('temperature=?');p.push(filter.temperature)}if(filter.visibility){if(!['visible','hidden'].includes(filter.visibility))bad('invalid visibility');where.push('visibility=?');p.push(filter.visibility)}return db.prepare('SELECT * FROM m4_derived_state '+(where.length?'WHERE '+where.join(' AND '):'')+' ORDER BY memory_id ASC').all(...p).map(deriveRow)}
 export function listM4FeedbackEvents(db,filter={}){if(!plain(filter))bad('feedbackEvents filter must be plain object');const where=["action='memory.feedback.recorded'","target_kind='m4_memory'"],p=[];if(filter.memoryId){where.push('target_id=?');p.push(String(filter.memoryId))}if(filter.limit!==undefined){if(!Number.isInteger(filter.limit)||filter.limit<1||filter.limit>10000)bad('limit must be 1..10000');p.push(filter.limit);return db.prepare('SELECT * FROM m4_audit_events WHERE '+where.join(' AND ')+' ORDER BY ts ASC,audit_id ASC LIMIT ?').all(...p).map(feedbackRow)}return db.prepare('SELECT * FROM m4_audit_events WHERE '+where.join(' AND ')+' ORDER BY ts ASC,audit_id ASC').all(...p).map(feedbackRow)}
 function feedbackRow(r){return {auditId:r.audit_id,ts:r.ts,actorKind:r.actor_kind,actorId:r.actor_id,action:r.action,targetKind:r.target_kind,targetId:r.target_id,versionId:r.version_id,requestId:r.request_id,detail:parseJson(r.detail_json,{})}}
+
+// ---------------------------------------------------------------------------
+// Trusted user-ordinary-memory primitives (actor.m4.memory). The service layer
+// authenticates the principal and passes a stable userId; this layer enforces
+// structure, CAS, pin lifecycle, immutable versions and request replay hashes.
+// No DDL change: idempotency indexes off the append-only m4_audit_events.
+// ---------------------------------------------------------------------------
+const USER_MEMORY_KINDS=new Set(['preference','commitment','fact','event','experience'])
+const USER_MEMORY_ACTIONS="('memory.user_create','memory.user_update','memory.user_release_pin')"
+function userOnlyKeys(input,allowed,name){for(const k of Object.keys(input)){if(!allowed.has(k))bad(name+' contains unsupported field: '+k)}}
+function userRefOf(raw){const s=req(raw,'userId');const principal=s.startsWith('user:')?s.slice(5):s;if(principal.trim()==='')bad('userId must identify a principal');return 'user:'+principal}
+function userKindOf(kind){if(typeof kind!=='string'||!USER_MEMORY_KINDS.has(kind))bad('kind must be preference|commitment|fact|event|experience');return kind}
+function userScopeOf(scope){
+ if(!plain(scope))bad('scope must be a plain object')
+ for(const k of Object.keys(scope)){if(k!=='kind'&&k!=='key')bad('scope contains unsupported field: '+k)}
+ if(scope.kind==='thread')throw persistenceError(ERROR_CODES.M4_SCOPE_UNSUPPORTED,'thread scope is not supported for user memory operations',{details:{scopeKind:'thread'}})
+ if(typeof scope.kind!=='string'||!SCOPES.has(scope.kind))bad('scope.kind must be user|workspace|project')
+ const raw=req(scope.key,'scope.key')
+ if(scope.kind==='user')return {kind:'user',key:'user'}
+ const key=raw.trim();if(key.length>512||/[\u0000-\u001f\u007f]/.test(key))bad('scope.key must be at most 512 chars without control characters')
+ return {kind:scope.kind,key}
+}
+function userTextOf(text,field='text'){if(typeof text!=='string'||text.trim()==='')bad(field+' must be a non-empty string');return text}
+function userRequestIdOf(v,required=false){
+ if(v===undefined||v===null){if(required)bad('requestId is required');return null}
+ if(typeof v!=='string'||v.trim()==='')bad('requestId must be a non-empty string')
+ return v
+}
+function userTimeOf(input,ctx){const raw=input.at!==undefined?input.at:(typeof ctx.now==='function'?ctx.now():ctx.now??new Date());return {raw,iso:stamp({now:raw})}}
+function userReplayOf(db,requestId,action,fingerprint){
+ if(requestId===null)return null
+ const rows=db.prepare('SELECT action,target_id,detail_json FROM m4_audit_events WHERE request_id=? AND action IN '+USER_MEMORY_ACTIONS+' ORDER BY ts ASC,audit_id ASC').all(requestId)
+ if(rows.length===0)return null
+ if(rows.length>1)throw persistenceError(ERROR_CODES.M4_IDEMPOTENCY_CONFLICT,'requestId has multiple user memory ledger entries',{details:{requestId}})
+ const row=rows[0];const detail=parseJson(row.detail_json,null)
+ if(row.action!==action||!plain(detail)||detail.requestHash!==fingerprint)throw persistenceError(ERROR_CODES.M4_IDEMPOTENCY_CONFLICT,'requestId was already used for a different user memory request',{details:{requestId,action}})
+ return {...detail,memoryId:detail.memoryId??row.target_id}
+}
+function userVersionById(db,versionId){
+ const v=db.prepare('SELECT * FROM m4_memory_versions WHERE version_id=?').get(versionId);if(!v)return null
+ return {versionId:v.version_id,memoryId:v.memory_id,revision:v.revision,text:v.text,contentHash:v.content_hash,normalizedTextHash:v.normalized_text_hash,authority:v.authority,origin:v.origin,createdBy:v.created_by,createdVia:v.created_via,sourceRefs:parseJson(v.source_refs_json,[]),metadata:parseJson(v.metadata_json,{}),createdAt:v.created_at}
+}
+function userPinById(db,memoryId,pinId){if(!pinId)return null;return createM4ReadRepository(db).listPins({memoryId}).find(p=>p.pinId===pinId)??null}
+
+/** actor.m4.memory.createUser: explicit manual user memory, revision 1 + active user pin + user audit in one transaction. */
+export function applyM4UserCreate(db,input,ctx={}){
+ if(!plain(input))bad('createUser input must be a plain object')
+ userOnlyKeys(input,new Set(['userId','kind','scope','text','source','requestId','at']),'createUser input')
+ const ref=userRefOf(input.userId)
+ if(input.source!=='user_manual')bad('createUser source must be user_manual')
+ const kind=userKindOf(input.kind)
+ const scope=userScopeOf(input.scope)
+ const text=userTextOf(input.text)
+ const requestId=userRequestIdOf(input.requestId,true)
+ const {raw:nowVal,iso:at}=userTimeOf(input,ctx)
+ const requestHash=sha256Hex(canonicalJson({operation:'createUser',userId:ref,kind,scope,text,source:'user_manual'}))
+ const prior=userReplayOf(db,requestId,'memory.user_create',requestHash)
+ if(prior){
+  const memory=createM4ReadRepository(db).getMemory(prior.memoryId);const version=userVersionById(db,prior.versionId)
+  if(!memory||!version)notFound('idempotent user create references missing rows',{memoryId:prior.memoryId,versionId:prior.versionId})
+  return {memoryId:prior.memoryId,versionId:prior.versionId,revision:version.revision,idempotent:true,memory,version,pin:userPinById(db,prior.memoryId,prior.pinId),pinId:prior.pinId??null}
+ }
+ const uCtx={...ctx,actorKind:'user',actorId:ref,requestId,now:nowVal}
+ const created=createMemoryTx(db,{kind,scope,state:'live',presence:'retrieve',activationState:null,authority:'user',origin:'user_manual',title:text.slice(0,120),summary:null,text,createdBy:ref,createdVia:'user_manual',sourceRefs:['user:manual-add'],metadata:{userId:ref,source:'user_manual'},ctx:uCtx})
+ const pinId='m4p_'+crypto.randomUUID()
+ db.prepare('INSERT INTO m4_pins(pin_id,memory_id,active,pin_class,pinned_by,pin_source,pin_reason,pinned_at,created_at) VALUES(?,?,?,?,?,?,?,?,?)').run(pinId,created.memoryId,1,'user',ref,'user_manual','user_manual_explicit_pin',at,at)
+ auditEvent(db,uCtx,'memory.user_create','m4_memory',created.memoryId,{memoryId:created.memoryId,versionId:created.versionId,revision:1,kind,scope,pinId,requestHash},created.versionId)
+ const read=createM4ReadRepository(db);const memory=read.getMemory(created.memoryId);const version=userVersionById(db,created.versionId)
+ return {memoryId:created.memoryId,versionId:created.versionId,revision:1,idempotent:false,memory,version,pin:userPinById(db,created.memoryId,pinId),pinId}
+}
+
+/** actor.m4.memory.updateUser: user correction of a live ordinary memory (user or model_recorded authority). */
+export function applyM4UserUpdate(db,input,ctx={}){
+ if(!plain(input))bad('updateUser input must be a plain object')
+ userOnlyKeys(input,new Set(['memoryId','baseVersion','baseContentHash','userId','patch','source','requestId','at']),'updateUser input')
+ const memoryId=req(input.memoryId,'memoryId');const ref=userRefOf(input.userId)
+ if(input.source!=='user_manual_edit')bad('updateUser source must be user_manual_edit')
+ if(!Number.isInteger(input.baseVersion)||input.baseVersion<1)bad('baseVersion must be a positive integer')
+ const baseVersion=input.baseVersion
+ let baseContentHash=null
+ if(input.baseContentHash!==undefined&&input.baseContentHash!==null){if(typeof input.baseContentHash!=='string'||!HEX64.test(input.baseContentHash))bad('baseContentHash must be 64 lowercase hex characters');baseContentHash=input.baseContentHash}
+ const requestId=userRequestIdOf(input.requestId,false)
+ if(!plain(input.patch))bad('patch must be a plain object')
+ const patchKeys=Object.keys(input.patch)
+ if(patchKeys.length===0)bad('patch must include at least one of text,type,scope')
+ for(const k of patchKeys){if(k!=='text'&&k!=='type'&&k!=='scope')bad('patch contains unsupported field: '+k)}
+ const patch={}
+ if(has(input.patch,'text'))patch.text=userTextOf(input.patch.text,'patch.text')
+ if(has(input.patch,'type'))patch.type=userKindOf(input.patch.type)
+ if(has(input.patch,'scope'))patch.scope=userScopeOf(input.patch.scope)
+ const {raw:nowVal,iso:at}=userTimeOf(input,ctx)
+ const requestHash=sha256Hex(canonicalJson({operation:'updateUser',userId:ref,memoryId,baseVersion,baseContentHash,patch,source:'user_manual_edit'}))
+ const prior=userReplayOf(db,requestId,'memory.user_update',requestHash)
+ if(prior){
+  const memory=createM4ReadRepository(db).getMemory(memoryId);const version=userVersionById(db,prior.versionId)
+  if(!memory||!version)notFound('idempotent user update references missing rows',{memoryId,versionId:prior.versionId})
+  return {memoryId,versionId:prior.versionId,revision:version.revision,idempotent:true,version,memory}
+ }
+ const read=createM4ReadRepository(db);const m=read.getMemory(memoryId)
+ if(!m)notFound('memory not found',{memoryId})
+ if(m.kind==='rule')invalid('rule memories are governed through ruleService, not updateUser',{memoryId})
+ if(m.state!=='live')invalid('only live ordinary memories can be edited by the user',{memoryId,state:m.state})
+ if(m.authority!=='user'&&m.authority!=='model_recorded')invalid('memory authority is not user-editable',{memoryId,authority:m.authority})
+ if(m.origin!=='user_manual'&&m.origin!=='user_dialogue'&&m.origin!=='model_inferred')invalid('memory origin is not user-editable',{memoryId,origin:m.origin})
+ if(m.currentVersionNo!==baseVersion)throw persistenceError(ERROR_CODES.M4_VERSION_CONFLICT,'memory version does not match baseVersion',{details:{memoryId,baseVersion,currentVersionNo:m.currentVersionNo}})
+ if(baseContentHash!==null&&m.contentHash!==baseContentHash)throw persistenceError(ERROR_CODES.M4_VERSION_CONFLICT,'baseContentHash does not match the current memory version',{details:{memoryId,baseVersion,baseContentHash,currentContentHash:m.contentHash}})
+ const prev=userVersionById(db,m.currentVersionId);if(!prev)throw persistenceError(ERROR_CODES.M4_NOT_FOUND,'current memory version row is missing',{details:{memoryId,versionId:m.currentVersionId}})
+ const nextKind=patch.type??m.kind
+ const nextScope=patch.scope??{kind:m.scope.kind,key:m.scope.key}
+ const nextText=patch.text??m.text
+ const nextRevision=m.currentVersionNo+1;const newVersionId='m4mv_'+crypto.randomUUID()
+ const prevMetadata=plain(prev.metadata)?prev.metadata:{};const prevSourceRefs=Array.isArray(prev.sourceRefs)?prev.sourceRefs:[]
+ const nextMetadata={...prevMetadata,userId:ref,source:'user_manual_edit',editedBy:ref,editedAt:at,editedFromRevision:m.currentVersionNo,editedFromVersionId:m.currentVersionId}
+ const uCtx={...ctx,actorKind:'user',actorId:ref,requestId,now:nowVal}
+ db.prepare('INSERT INTO m4_memory_versions(version_id,memory_id,revision,text,content_hash,normalized_text_hash,authority,origin,created_by,created_via,source_refs_json,metadata_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(newVersionId,memoryId,nextRevision,nextText,hashText(nextText),hashText(normDedupe(nextText)),'user','user_manual',ref,'user_manual_edit',canonicalJson(prevSourceRefs),canonicalJson(nextMetadata),at)
+ const updated=db.prepare("UPDATE m4_memories SET kind=?,scope_kind=?,scope_key=?,authority='user',origin='user_manual',title=?,summary=?,current_version_no=?,updated_at=? WHERE memory_id=? AND current_version_no=? AND state='live'").run(nextKind,nextScope.kind,nextScope.key,nextText.slice(0,120),m.summary??null,nextRevision,at,memoryId,m.currentVersionNo)
+ if(updated.changes!==1)throw persistenceError(ERROR_CODES.M4_VERSION_CONFLICT,'memory version changed while applying user edit',{details:{memoryId,baseVersion}})
+ const changes={};if(has(patch,'text'))changes.text=true;if(has(patch,'type'))changes.kind=nextKind;if(has(patch,'scope'))changes.scope=nextScope
+ auditEvent(db,uCtx,'memory.user_update','m4_memory',memoryId,{memoryId,versionId:newVersionId,revision:nextRevision,fromVersionId:m.currentVersionId,baseVersion:m.currentVersionNo,baseContentHash:m.contentHash,previousAuthority:m.authority,previousOrigin:m.origin,newAuthority:'user',newOrigin:'user_manual',correctedModelRecorded:m.authority==='model_recorded',changes,requestHash},newVersionId)
+ return {memoryId,versionId:newVersionId,revision:nextRevision,idempotent:false,version:userVersionById(db,newVersionId),memory:createM4ReadRepository(db).getMemory(memoryId)}
+}
+
+/** actor.m4.memory.releasePin: explicit user unpin of an ordinary memory's active user/model_auto pin; history kept. */
+export function applyM4UserReleasePin(db,input,ctx={}){
+ if(!plain(input))bad('releasePin input must be a plain object')
+ userOnlyKeys(input,new Set(['memoryId','baseVersion','userId','confirm','reason','requestId','at']),'releasePin input')
+ const memoryId=req(input.memoryId,'memoryId');const ref=userRefOf(input.userId)
+ if(input.confirm!==true)bad('releasePin requires confirm:true')
+ if(!Number.isInteger(input.baseVersion)||input.baseVersion<1)bad('baseVersion must be a positive integer')
+ const baseVersion=input.baseVersion
+ let reason='user explicit unpin'
+ if(input.reason!==undefined&&input.reason!==null){if(typeof input.reason!=='string')bad('reason must be a string');if(input.reason.length>500)bad('reason must be at most 500 characters');reason=input.reason.trim()===''?'user explicit unpin':input.reason}
+ const requestId=userRequestIdOf(input.requestId,false)
+ const {raw:nowVal,iso:at}=userTimeOf(input,ctx)
+ const requestHash=sha256Hex(canonicalJson({operation:'releasePin',userId:ref,memoryId,baseVersion,confirm:true,reason}))
+ const prior=userReplayOf(db,requestId,'memory.user_release_pin',requestHash)
+ if(prior){const memory=createM4ReadRepository(db).getMemory(memoryId);if(!memory)notFound('memory not found',{memoryId});return {memoryId,released:prior.released===true,pinId:prior.pinId??null,idempotent:true,alreadyReleased:prior.alreadyReleased===true,pin:userPinById(db,memoryId,prior.pinId)}}
+ const read=createM4ReadRepository(db);const m=read.getMemory(memoryId)
+ if(!m)notFound('memory not found',{memoryId})
+ if(m.kind==='rule')invalid('rule pins are released through ruleService.withdraw, not releasePin',{memoryId})
+ if(m.currentVersionNo!==baseVersion)throw persistenceError(ERROR_CODES.M4_VERSION_CONFLICT,'memory version does not match baseVersion',{details:{memoryId,baseVersion,currentVersionNo:m.currentVersionNo}})
+ const active=db.prepare('SELECT pin_id,memory_id,active,pin_class,pinned_by,pin_source,pin_reason,pinned_at,released_at,released_by,release_reason,release_via,created_at FROM m4_pins WHERE memory_id=? AND active=1').all(memoryId)
+ if(active.length===0)return {memoryId,released:false,pinId:null,idempotent:true,alreadyReleased:true,pin:null}
+ if(active.length!==1)throw persistenceError(ERROR_CODES.M4_INVALID_TRANSITION,'memory has multiple active pins',{details:{memoryId}})
+ const pin=active[0]
+ if(pin.pin_class!=='user'&&pin.pin_class!=='model_auto')invalid('only user or model_auto pins may be released by the user',{memoryId,pinId:pin.pin_id,pinClass:pin.pin_class})
+ const uCtx={...ctx,actorKind:'user',actorId:ref,requestId,now:nowVal}
+ const updated=db.prepare("UPDATE m4_pins SET active=0,released_at=?,released_by=?,release_reason=?,release_via='user_unpin_confirm' WHERE pin_id=? AND active=1").run(at,ref,reason,pin.pin_id)
+ if(updated.changes!==1)throw persistenceError(ERROR_CODES.M4_VERSION_CONFLICT,'active pin changed while releasing',{details:{memoryId,pinId:pin.pin_id}})
+ auditEvent(db,uCtx,'memory.user_release_pin','m4_memory',memoryId,{memoryId,released:true,alreadyReleased:false,pinId:pin.pin_id,previousPinClass:pin.pin_class,baseVersion,versionId:m.currentVersionId,reason,requestHash},m.currentVersionId)
+ return {memoryId,released:true,pinId:pin.pin_id,idempotent:false,alreadyReleased:false,pin:userPinById(db,memoryId,pin.pin_id)}
+}

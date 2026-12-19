@@ -1,4 +1,5 @@
 /** M4 trusted governed-memory schema. Additive only; no earlier table or frozen migration is rewritten. */
+import { sha256Hex } from '../event/event-log.js'
 export const M4_SCHEMA_VERSION = 5
 export const M4_MIGRATION_NAME = 'm5-governed-memory'
 export const M4_IMMUTABLE_TABLES = Object.freeze(['m4_memory_versions','m4_rule_reviews','m4_rule_findings','m4_rule_confirmations','m4_rule_decisions','m4_candidates','m4_lifecycle_events','m4_usage_events','m4_audit_events'])
@@ -80,3 +81,7 @@ INSERT INTO m4_derived_state(memory_id,temperature,visibility,computed_at) SELEC
 const im = (table) => `CREATE TRIGGER trg_${table}_no_update BEFORE UPDATE ON ${table} BEGIN SELECT RAISE(ABORT,'${table} is append-only'); END;\nCREATE TRIGGER trg_${table}_no_delete BEFORE DELETE ON ${table} BEGIN SELECT RAISE(ABORT,'${table} is append-only'); END;`
 export const SCHEMA_V5_TRIGGERS_SQL = M4_IMMUTABLE_TABLES.map(im).join('\n') + `\nCREATE TRIGGER trg_m4_rule_versions_no_delete2 BEFORE DELETE ON m4_rule_versions BEGIN SELECT RAISE(ABORT,'m4_rule_versions cannot be deleted'); END;\n`
 export const SCHEMA_V5_FULL_SQL = SCHEMA_V5_SQL + '\n' + SCHEMA_V5_TRIGGERS_SQL
+// Pure schema descriptor: migrations.js can import this without cycling through
+// m4-migrations.js (which imports the migration runner).
+export const M4_MIGRATION_CHECKSUM = sha256Hex(SCHEMA_V5_FULL_SQL)
+export const M4_MIGRATION = Object.freeze({ version: M4_SCHEMA_VERSION, name: M4_MIGRATION_NAME, sql: SCHEMA_V5_FULL_SQL, checksum: M4_MIGRATION_CHECKSUM })

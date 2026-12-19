@@ -204,6 +204,10 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 这是 opt-in 的新引擎，不改 GAM 原文；默认 shadow 作为安全初始发布态，可在设置中升档。
   m4ForgettingMode: 'shadow',
   m4ForgettingGrayScopes: [],
+  // M3 可选本地稠密向量生产（非默认、非官方嵌入 API）：只有显式对象且 enabled!==false
+  // 才加载，需由可信配置给出绝对 runtimeDir/modelDir（如 {runtimeDir, modelDir}）。
+  // 缺失/校验失败/不可用只关闭 dense，不影响既有 lexical 召回；不自动探测第三方路径。
+  m3LocalEmbedding: null,
   // P1 可信记忆治理（设计 docs/设计/P1-可信准入设计.md §1）：
   // - off：读侧与旧版一致，不输出治理注解/统计（写侧仍落 governance 内部字段）；
   // - shadow：写侧照常生成 governance，读侧仍返回旧内容/顺序/条数，只记治理分布；

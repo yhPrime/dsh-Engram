@@ -14,13 +14,17 @@ import { createRealTokenizer, TOKENIZER_ID } from './tokenizer.js'
 import { createMeterObserver, REAL_TOKENIZER_REGISTRATION } from './meter-observer.js'
 import { createProtectedRulesProvider } from './rules-provider.js'
 import { createM3AssociationProvider } from './association-provider.js'
+import { createVisibleMemoryAssociationProvider } from './memory-association.js'
 import { createStorageRetrievalReader } from './storage-retrieval-reader.js'
 import { createRuleReviewProvider } from '../rules/rule-review-provider.js'
 import { createRuleService } from '../rules/rule-service.js'
 import { createPolishProvider } from './polish-provider.js'
 import { createNominationService } from '../m4/nominate-service.js'
 import { createLifecycleGovernor } from '../m4/lifecycle-governor.js'
+import { createMemoryService } from '../m4/memory-service.js'
 import { createArtifactIndexer } from './artifact-indexer.js'
+import { createLocalEmbeddingProvider, LOCAL_EMBEDDING_MODEL } from './embedding-local-provider.js'
+import { createEmbeddingIndexCoordinator } from './embedding-index-coordinator.js'
 
 function auditSafe(audit, line) { try { if (typeof audit === 'function') audit(line) } catch { /* observer containment */ } }
 function short(value, limit = 600) { try { const text = typeof value === 'string' ? value : JSON.stringify(value); return text.length > limit ? text.slice(0, limit) + '…' : text } catch { return String(value).slice(0, limit) } }
@@ -35,9 +39,11 @@ export async function createContinuityPluginRuntime(options = {}) {
   if (typeof dataDir !== 'string' || dataDir.trim() === '') throw new Error('continuity runtime requires dataDir')
   if (!ctx || typeof ctx !== 'object') throw new Error('continuity runtime requires host ctx')
   let runtime = null; let journal = null; let assembler = null; let bridge = null; let provider = null; let meterObserver = null; let realTokenizer = null
-  let rulesProvider = null; let associationProvider = null; let associationHandle = null; let ruleReviewer = null; let ruleService = null; let polisher = null; let nominationService = null
-  let lifecycleGovernor = null
+  let rulesProvider = null; let associationProvider = null; let associationHandle = null; let visibleAssociation = null; let ruleReviewer = null; let ruleService = null; let polisher = null; let nominationService = null
+  let lifecycleGovernor = null; let memoryService = null
   let artifactIndexer = null
+  let localEmbeddingOption = null; let localEmbeddingProvider = null; let embeddingCoordinator = null; let embeddingModels = null
+  let embeddingStartup = null; let embeddingDrain = null; let embeddingNeed = false
   let pendingUsageAppends = new Set()
   let pendingLifecycleRuns = new Set()
   const artifactIndexQueue = new Set()
@@ -75,7 +81,7 @@ export async function createContinuityPluginRuntime(options = {}) {
           try { auditArtifactReport(await artifactIndexer.indexThread(threadId)) } catch (indexError) { auditSafe(audit, `continuity: artifact-index thread failed: ${short(indexError && (indexError.code || indexError.message) || indexError)}`) }
         }
       } catch (error) { auditSafe(audit, `continuity: artifact-index drain failed: ${short(error && (error.code || error.message) || error)}`) }
-      finally { artifactIndexDrain = null; wakeIdle() }
+      finally { artifactIndexDrain = null; wakeIdle(); if (!shut && !closed && embeddingCoordinator) scheduleEmbeddingIndex() }
     })()
   }
   function scheduleArtifactIndex(threadId) {
@@ -117,10 +123,31 @@ export async function createContinuityPluginRuntime(options = {}) {
     // M4: append-only rule review uses an independent read-only model call whose validated result is persisted by rule-service; only explicit user review/confirmation transitions can activate a rule.
     ruleReviewer = createRuleReviewProvider({ ...(options.ruleReviewOptions || {}), ctx, onMetadata: (meta) => { auditSafe(audit, `continuity: rule review ${short(meta && meta.status || 'unknown')} ${short(meta && meta.errorCode || '')} invocation=${short(meta && meta.invocationId || '')} latencyMs=${short(meta && meta.latencyMs || '')}`); try { if (ruleService && meta && meta.usage) { const task = runtime.m4.usage.append({ scope: 'rule_review', provider: String((meta && meta.provider) || ''), model: String((meta && meta.model) || ''), startedAt: String(meta.startedAt || new Date().toISOString()), finishedAt: String(meta.finishedAt || new Date().toISOString()), latencyMs: Number(meta.latencyMs) || 0, status: meta.status === 'ok' ? 'ok' : (meta.errorCode === 'RULE_REVIEW_TIMEOUT' ? 'timeout' : (meta.errorCode === 'RULE_REVIEW_ABORTED' ? 'cancelled' : 'error')), errorCode: meta.errorCode || undefined, inputTokens: meta.usage.inputTokens ?? undefined, outputTokens: meta.usage.outputTokens ?? undefined, totalTokens: meta.usage.totalTokens ?? undefined, ruleId: meta.ruleId || undefined, reviewId: meta.reviewId || undefined }).catch((error) => { auditSafe(audit, `continuity: rule review usage append failed: ${short(error && (error.code || error.message) || error)}`) }).finally(() => { pendingUsageAppends.delete(task) }); pendingUsageAppends.add(task) } } catch { /* usage telemetry never blocks review */ } } })
     ruleService = createRuleService({ runtime, reviewer: ruleReviewer, ...(options.ruleServiceOptions || {}) })
+    // Trusted local-console principal, identical to the UI's documented default.
+    // No context is inferred from HTTP scope keys: without a host-supplied
+    // trusted workspace/project identity only the fixed user scope is available.
+    const baseMemoryService = createMemoryService({ trustedUserAdapter: true, principal: { userId: 'local-desktop-user' }, getM4: () => runtime ? runtime.m4 : null })
+    // The console wire format stringifies versions. Convert only its canonical
+    // positive-integer form at this trust boundary; all authority remains in the
+    // fixed principal and backend CAS, never in a client-supplied version.
+    const baseVersionForKernel = (value) => { if (typeof value === 'string' && /^[1-9][0-9]*$/.test(value)) { const number = Number(value); if (Number.isSafeInteger(number)) return number } return value }
+    memoryService = Object.freeze({ ...baseMemoryService, update: (input = {}) => baseMemoryService.update({ ...input, baseVersion: baseVersionForKernel(input.baseVersion) }), releasePin: (input = {}) => baseMemoryService.releasePin({ ...input, baseVersion: baseVersionForKernel(input.baseVersion) }) })
     rulesProvider = createProtectedRulesProvider({ dataDir, onError: (error) => auditSafe(audit, `continuity: protected rules read failed: ${short(error && (error.code || error.message) || error)}`) })
     const m3Reader = createStorageRetrievalReader({ dataDir })
-    associationHandle = createM3AssociationProvider({ dataDir, reader: m3Reader, tokenize: tokenizerFunction, tokenizerId: TOKENIZER_ID, ...(options.associationOptions || {}) })
-    associationProvider = associationHandle.provider
+    localEmbeddingOption = options.localEmbedding && typeof options.localEmbedding === 'object' && !Array.isArray(options.localEmbedding) && options.localEmbedding.enabled !== false ? Object.freeze({ ...options.localEmbedding }) : null
+    if (localEmbeddingOption) {
+      // Dynamically advertises the opt-in dense index only while durable vectors are
+      // complete for this exact model. Warmup/indexing never runs in pre-step.
+      embeddingModels = Object.freeze({
+        get modelId() { return LOCAL_EMBEDDING_MODEL.modelId }, get modelVersion() { return LOCAL_EMBEDDING_MODEL.modelVersion }, get dim() { return LOCAL_EMBEDDING_MODEL.dim },
+        get available() { return !closed && !shut && !!embeddingCoordinator && embeddingCoordinator.status().available === true },
+        get reason() { if (closed || shut) return 'embedding-runtime-closed'; if (!embeddingCoordinator) return 'embedding-index-starting'; return embeddingCoordinator.status().available ? null : 'embedding-index-' + embeddingCoordinator.status().state },
+        embed(text, embedOptions) { if (!embeddingCoordinator || !embeddingCoordinator.models.available) return Promise.reject(Object.assign(new Error('embedding index is not ready'), { code: 'EMBEDDING_INDEX_CLOSED' })); return embeddingCoordinator.models.embed(text, embedOptions) },
+      })
+    }
+    associationHandle = createM3AssociationProvider({ dataDir, reader: m3Reader, tokenize: tokenizerFunction, tokenizerId: TOKENIZER_ID, ...(options.associationOptions || {}), ...(embeddingModels ? { models: embeddingModels } : {}) })
+    visibleAssociation = createVisibleMemoryAssociationProvider({ dataDir, baseProvider: associationHandle.provider, onError: (error, info) => auditSafe(audit, `continuity: visible memory association ${short(info && info.stage || 'unknown')} ${short(error && (error.code || error.message) || error)}`) })
+    associationProvider = visibleAssociation
     const defaultPolishRoute = async (sessionId) => { try { if (typeof options.getSessionRoute === 'function' && sessionId) { const selected = await options.getSessionRoute(sessionId); if (selected && selected.provider && selected.model) return { provider: selected.provider, model: selected.model } } } catch { /* fall through to host default route */ } return undefined }
     const polishFn = createPolishProvider({ ...(options.polishOptions || {}), ctx, getRoute: defaultPolishRoute })
     polisher = Object.freeze({ optimize: polishFn, getLastRunMetadata: () => typeof polishFn.getLastRunMetadata === 'function' ? polishFn.getLastRunMetadata() : null })
@@ -165,11 +192,13 @@ export async function createContinuityPluginRuntime(options = {}) {
     if (!assembler || assembler.enabled !== true) throw new Error('continuity assembler did not become enabled')
     // Follow-up projection of already-persisted verified facts; never runs in pre-step and never promotes claimed data.
     artifactIndexer = createArtifactIndexer({ runtime, dataDir, ...(options.artifactIndexerOptions || {}) })
+    if (localEmbeddingOption) scheduleLocalEmbeddingStartup()
   } catch (error) {
     const failure = error && (error.message || String(error)) || String(error)
     try { if (assembler && typeof assembler.close === 'function') await assembler.close() } catch {}
     try { if (bridge && typeof bridge.close === 'function') await bridge.close() } catch {}
     try { if (meterObserver && typeof meterObserver.close === 'function') await meterObserver.close() } catch {}
+    try { if (visibleAssociation && typeof visibleAssociation.close === 'function') visibleAssociation.close() } catch {}
     try { if (associationHandle && typeof associationHandle.close === 'function') await associationHandle.close() } catch {}
     try { if (rulesProvider && typeof rulesProvider.close === 'function') rulesProvider.close() } catch {}
     try { if (journal && typeof journal.close === 'function') await journal.close({ closeActor: false }) } catch {}
@@ -178,6 +207,46 @@ export async function createContinuityPluginRuntime(options = {}) {
     auditSafe(audit, `continuity: init failed closed: ${short(failure, 1200)}`)
     const initError = { code: error && error.code || error && error.name || 'CONTINUITY_INIT_ERROR', message: failure }
     return Object.freeze({ enabled: false, initError, getRuntime: () => null, getJournal: () => null, getAssembler: () => null, getBridge: () => null, getMeterObserver: () => null, getRealTokenizer: () => null, register: () => () => {}, close: async () => {}, whenIdle: async () => {}, getRuleService: () => null, getRuleReviewer: () => null, getRulesProvider: () => null, getAssociationProvider: () => null, getPolisher: () => null, getNominationService: () => null, getM4Dependencies: () => null })
+  }
+
+  // Opt-in real local embeddings: startup and all inference/index writes run off the
+  // pre-step path. Any unavailable/failed asset leaves the dense channel explicit
+  // unavailable; M3 lexical recall remains the existing independent channel.
+  function scheduleLocalEmbeddingStartup() {
+    if (embeddingStartup || shut || closed || !localEmbeddingOption) return
+    embeddingStartup = (async () => {
+      let candidateProvider = null
+      try {
+        const factory = typeof options.createLocalEmbeddingProvider === 'function' ? options.createLocalEmbeddingProvider : createLocalEmbeddingProvider
+        const cfg = {}
+        for (const key of ['runtimeDir', 'modelDir', 'nodePath', 'maxPending', 'maxInputChars', 'maxInputTokens', 'requestTimeoutMs', 'startupTimeoutMs']) if (localEmbeddingOption[key] !== undefined) cfg[key] = localEmbeddingOption[key]
+        cfg.onAudit = (entry) => { if (entry && entry.type !== 'embed.completed') auditSafe(audit, `continuity: local embedding ${short({ type: entry.type, code: entry.code || null, reason: entry.reason || null, loadMs: entry.loadMs ?? null })}`) }
+        candidateProvider = await factory(cfg)
+        if (closed || shut) { try { if (candidateProvider && typeof candidateProvider.close === 'function') await candidateProvider.close() } catch { /* ignore */ } return }
+        localEmbeddingProvider = candidateProvider
+        if (!candidateProvider || candidateProvider.available !== true) { auditSafe(audit, `continuity: embedding index unavailable reason=${short(candidateProvider && candidateProvider.reason || 'provider-unavailable')}; dense disabled`); return }
+        embeddingCoordinator = createEmbeddingIndexCoordinator({ runtime, dataDir, provider: candidateProvider, audit: (line) => auditSafe(audit, line), ...(options.embeddingIndexOptions || {}) })
+        scheduleEmbeddingIndex()
+      } catch (error) {
+        auditSafe(audit, `continuity: embedding startup failed closed: ${short(error && (error.code || error.message) || error)}`)
+        if (candidateProvider && candidateProvider !== localEmbeddingProvider) { try { if (typeof candidateProvider.close === 'function') await candidateProvider.close() } catch { /* ignore */ } }
+      } finally { embeddingStartup = null; wakeIdle() }
+    })()
+  }
+  function scheduleEmbeddingIndex() {
+    if (shut || closed || !embeddingCoordinator) return
+    embeddingCoordinator.notifyChanged(); embeddingNeed = true
+    if (embeddingDrain) return
+    embeddingDrain = (async () => {
+      try {
+        while (!shut && !closed && embeddingNeed) {
+          embeddingNeed = false
+          const status = await embeddingCoordinator.ensureIndexed()
+          auditSafe(audit, `continuity: embedding index state=${short(status.state)} available=${short(status.available)} indexedNew=${short(status.lastScan && status.lastScan.embedded)} reused=${short(status.lastScan && status.lastScan.fresh)} remaining=${short(status.lastScan && status.lastScan.remaining)} failed=${short(status.lastScan && status.lastScan.failed)}`)
+        }
+      } catch (error) { auditSafe(audit, `continuity: embedding index drain failed closed: ${short(error && (error.code || error.message) || error)}`) }
+      finally { embeddingDrain = null; wakeIdle() }
+    })()
   }
 
   function onToolResult(exec, result) {
@@ -275,7 +344,7 @@ export async function createContinuityPluginRuntime(options = {}) {
       if (bridge && typeof bridge.whenIdle === 'function') await bridge.whenIdle()
       if (meterObserver && typeof meterObserver.whenIdle === 'function') await meterObserver.whenIdle()
       if (closed) return
-      if (flushScheduled || flushing || pendingTools.size > 0 || artifactIndexDrain) {
+      if (flushScheduled || flushing || pendingTools.size > 0 || artifactIndexDrain || embeddingStartup || embeddingDrain || embeddingNeed) {
         await new Promise((resolve) => { idleWaiters.push(() => resolve()) })
         continue
       }
@@ -294,6 +363,10 @@ export async function createContinuityPluginRuntime(options = {}) {
       await Promise.allSettled([...pendingTools])
       await Promise.allSettled([...pendingLifecycleRuns])
       while (artifactIndexDrain && !shut) { await artifactIndexDrain; wakeIdle() }
+      if (embeddingStartup) { try { await embeddingStartup } catch { /* startup audits its own failure */ } }
+      if (embeddingCoordinator) { try { await embeddingCoordinator.close() } catch (error) { auditSafe(audit, `continuity: embedding index close: ${short(error && error.message || error)}`) } }
+      if (embeddingDrain) { try { await embeddingDrain } catch { /* drain audits its own failure */ } }
+      if (localEmbeddingProvider) { try { await localEmbeddingProvider.close() } catch (error) { auditSafe(audit, `continuity: local embedding provider close: ${short(error && error.message || error)}`) } }
       try { if (ruleService && typeof ruleService.whenIdle === 'function') await ruleService.whenIdle() } catch (error) { auditSafe(audit, `continuity: rule service drain failed: ${short(error && error.message || error)}`) }
       await Promise.allSettled([...pendingUsageAppends])
       if (meterObserver && typeof meterObserver.whenIdle === 'function') await meterObserver.whenIdle()
@@ -316,6 +389,7 @@ export async function createContinuityPluginRuntime(options = {}) {
       shut = true; wakeIdle()
       try { await bridge.close() } catch (error) { auditSafe(audit, `continuity: bridge close: ${short(error && error.message || error)}`) }
       try { await assembler.close() } catch (error) { auditSafe(audit, `continuity: assembler close: ${short(error && error.message || error)}`) }
+      try { if (visibleAssociation && typeof visibleAssociation.close === 'function') visibleAssociation.close() } catch (error) { auditSafe(audit, `continuity: visible association close: ${short(error && error.message || error)}`) }
       try { if (associationHandle && typeof associationHandle.close === 'function') associationHandle.close() } catch (error) { auditSafe(audit, `continuity: association provider close: ${short(error && error.message || error)}`) }
       try { if (rulesProvider && typeof rulesProvider.close === 'function') rulesProvider.close() } catch (error) { auditSafe(audit, `continuity: rules provider close: ${short(error && error.message || error)}`) }
       try { await journal.close({ closeActor: false }) } catch (error) { auditSafe(audit, `continuity: journal close: ${short(error && error.message || error)}`) }
@@ -324,7 +398,7 @@ export async function createContinuityPluginRuntime(options = {}) {
     return closingPromise
   }
 
-  return Object.freeze({ enabled: true, initError: null, semanticProviderAvailable: typeof provider === 'function', register, close, whenIdle, getRuntime: () => runtime, getJournal: () => journal, getAssembler: () => assembler, getBridge: () => bridge, getMeterObserver: () => meterObserver, getRealTokenizer: () => realTokenizer, getSemanticProvider: () => provider, getLastSemanticMetadata: () => lastSemanticMetadata, getRuleService: () => closed ? null : ruleService, getRuleReviewer: () => closed ? null : ruleReviewer, getRulesProvider: () => closed ? null : rulesProvider, getAssociationProvider: () => closed ? null : associationProvider, getPolisher: () => closed ? null : polisher, getNominationService: () => closed ? null : nominationService, getLifecycleGovernor: () => closed ? null : lifecycleGovernor, getM4Dependencies: () => closed ? null : ({ enabled: true, migrated: true, ruleService, polishService: polisher, readService: runtime ? runtime.m4.read : null, flags: { continuityAssembly: true } }), get closed() { return closed } })
+  return Object.freeze({ enabled: true, initError: null, semanticProviderAvailable: typeof provider === 'function', register, close, whenIdle, getRuntime: () => runtime, getJournal: () => journal, getAssembler: () => assembler, getBridge: () => bridge, getMeterObserver: () => meterObserver, getRealTokenizer: () => realTokenizer, getSemanticProvider: () => provider, getLastSemanticMetadata: () => lastSemanticMetadata, getRuleService: () => closed ? null : ruleService, getRuleReviewer: () => closed ? null : ruleReviewer, getRulesProvider: () => closed ? null : rulesProvider, getAssociationProvider: () => closed ? null : associationProvider, getPolisher: () => closed ? null : polisher, getNominationService: () => closed ? null : nominationService, getLifecycleGovernor: () => closed ? null : lifecycleGovernor, getEmbeddingProvider: () => closed ? null : localEmbeddingProvider, getEmbeddingIndex: () => embeddingCoordinator ? embeddingCoordinator.status() : null, getEmbeddingModels: () => embeddingModels, getMemoryService: () => closed ? null : memoryService, getM4Dependencies: () => closed ? null : ({ enabled: true, migrated: true, ruleService, polishService: polisher, memoryService, readService: runtime ? runtime.m4.read : null, flags: { continuityAssembly: true } }), get closed() { return closed } })
 }
 
 export default createContinuityPluginRuntime

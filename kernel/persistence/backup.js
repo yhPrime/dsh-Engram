@@ -154,7 +154,7 @@ function checkSqliteSanity(db) {
   if (integrity.length !== 1 || integrity[0] !== 'ok') throw backupError('SQLite integrity_check failed: ' + integrity.slice(0, 8).join('; '), { integrity })
   const fk = foreignKeyRows(db)
   if (fk.length !== 0) throw backupError('SQLite foreign_key_check reported ' + fk.length + ' violation(s)', { violations: fk.slice(0, 8) })
-  assertDatabaseSchema(db)
+  assertDatabaseSchema(db, { strictKnown: true })
   return schemaSummary(db)
 }
 
@@ -311,7 +311,7 @@ export async function createBackup(options = {}) {
   return await withOfflineLock(dataDir, async () => {
     const db = openWriterConnection(dbPath)
     try {
-      assertDatabaseSchema(db)
+      assertDatabaseSchema(db, { strictKnown: true })
       return await createBackupSnapshot({ dataDir, db, reason, now: options.now, runId: options.runId })
     } finally {
       try { db.close() } catch { /* ignore */ }

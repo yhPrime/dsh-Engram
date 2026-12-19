@@ -1,4 +1,5 @@
 /** M3 additive derived-memory schema: verified/claimed artifacts, links, cursor, exact vectors. Never rewrites M1/M2/meter tables. */
+import { sha256Hex } from '../event/event-log.js'
 export const M3_SCHEMA_VERSION = 4
 export const M3_MIGRATION_NAME = 'm4-artifacts-retrieval'
 
@@ -156,3 +157,7 @@ INSERT INTO m3_index_state(state_key,status,updated_at) VALUES('embeddings','pen
 export const M3_IMMUTABLE_TABLES = Object.freeze(['m3_memory_item_versions','m3_memory_links'])
 const trigger = (table) => `CREATE TRIGGER trg_${table}_no_update BEFORE UPDATE ON ${table} BEGIN SELECT RAISE(ABORT,'${table} is append-only'); END;\nCREATE TRIGGER trg_${table}_no_delete BEFORE DELETE ON ${table} BEGIN SELECT RAISE(ABORT,'${table} is append-only'); END;`
 export const SCHEMA_V4_FULL_SQL = SCHEMA_V4_SQL + '\n' + M3_IMMUTABLE_TABLES.map(trigger).join('\n') + '\n'
+// The pure schema module owns its immutable descriptor so migrations.js can
+// enumerate known versions without importing a migration runner back from m3-migrations.js.
+export const M3_MIGRATION_CHECKSUM = sha256Hex(SCHEMA_V4_FULL_SQL)
+export const M3_MIGRATION = Object.freeze({ version: M3_SCHEMA_VERSION, name: M3_MIGRATION_NAME, sql: SCHEMA_V4_FULL_SQL, checksum: M3_MIGRATION_CHECKSUM })

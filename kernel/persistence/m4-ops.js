@@ -16,6 +16,10 @@ export const M4_PERSISTENCE_OPS=Object.freeze({
  'm4.rule.activateBatch':tx((c)=>repo.applyM4ActivateBatch(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.rule.withdraw':tx((c)=>repo.applyM4Withdraw(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.candidates.nominate':tx((c)=>repo.applyM4Nominate(c.db,c.payload,ctxFor(c,c.payload))),
+ // Trusted user ordinary-memory primitives (authentication belongs to memory-service; never imported from model tools).
+ 'm4.memory.createUser':tx((c)=>repo.applyM4UserCreate(c.db,c.payload,ctxFor(c,c.payload))),
+ 'm4.memory.updateUser':tx((c)=>repo.applyM4UserUpdate(c.db,c.payload,ctxFor(c,c.payload))),
+ 'm4.memory.releasePin':tx((c)=>repo.applyM4UserReleasePin(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.audit.append':tx((c)=>repo.applyM4AuditAppend(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.usage.append':tx((c)=>repo.applyM4UsageAppend(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.read.memory':tx((c)=>reads(c).getMemory(c.payload.memoryId)),

@@ -1,12 +1,9 @@
 /** Explicit additive v4 migration for the derived artifact and vector domain. */
 import crypto from 'node:crypto'
-import { sha256Hex } from '../event/event-log.js'
 import { persistenceError, ERROR_CODES } from './errors.js'
 import { migrateDatabase, assertDatabaseSchema, schemaSummary } from './migrations.js'
-import { SCHEMA_V4_FULL_SQL, M3_SCHEMA_VERSION, M3_MIGRATION_NAME } from './m3-schema.js'
-export { M3_SCHEMA_VERSION, M3_MIGRATION_NAME } from './m3-schema.js'
-export const M3_MIGRATION_CHECKSUM = sha256Hex(SCHEMA_V4_FULL_SQL)
-export const M3_MIGRATION = Object.freeze({ version: M3_SCHEMA_VERSION, name: M3_MIGRATION_NAME, sql: SCHEMA_V4_FULL_SQL, checksum: M3_MIGRATION_CHECKSUM })
+import { M3_SCHEMA_VERSION, M3_MIGRATION_NAME, M3_MIGRATION_CHECKSUM, M3_MIGRATION } from './m3-schema.js'
+export { M3_SCHEMA_VERSION, M3_MIGRATION_NAME, M3_MIGRATION_CHECKSUM, M3_MIGRATION } from './m3-schema.js'
 const REQUIRED = Object.freeze(['m3_ingest_cursor','m3_memory_items','m3_memory_item_versions','m3_memory_links','m3_memory_items_fts','m3_memory_items_fts_ascii','m3_embeddings','m3_index_state'])
 export function meterSchemaSummary(db) { return meterSchemaSummaryShim(db) }
 function meterSchemaSummaryShim(db) { return { schemaVersion: schemaSummary(db).schemaVersion } }

@@ -111,6 +111,12 @@
         composerInputSnapshot, composerSnapshotMatches, composerHasInline, composerRulePhaseOf,
         composerRulePatch, composerErrorText, composerConflictAny, composerScopeText,
       },
+      // M4 普通保护记忆纯函数与子组件，同样仅供回归测试观察，不是宿主公共 API。
+      __m4MemoryTest: {
+        MemoryManager, composerMemoryErrorText, composerIsUnknownOutcome, composerMemoryScopeText,
+        composerMemorySourceText, composerMemoryHidden, composerMemoryFormProblem, composerMemoryFormPayload,
+        composerMemoryEditProblem,
+      },
       // 0.43 新增的两个外壳组件：统一切换控件与页面抬头，都要能被渲染回归单独盯住。
       Segmented,
       PageHeader,

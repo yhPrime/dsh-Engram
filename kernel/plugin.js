@@ -202,6 +202,7 @@ export async function apply(ctx, rawConfig = {}) {
           audit: (line) => audit(config, line),
           ...(isAgentLoopRequest ? { isAgentLoopRequest } : {}),
           getLifecycleConfig: () => ({ m4ForgettingMode: config.m4ForgettingMode, m4ForgettingGrayScopes: config.m4ForgettingGrayScopes }),
+          ...(config.m3LocalEmbedding && typeof config.m3LocalEmbedding === 'object' && !Array.isArray(config.m3LocalEmbedding) ? { localEmbedding: config.m3LocalEmbedding } : {}),
           getSessionRoute: async (sessionId) => {
             try {
               const agents = typeof ctx.get === 'function' ? ctx.get('agents') : undefined
