@@ -7,7 +7,7 @@
  * question or keep the turn on the current work without re-retrieval.
  */
 import { canonicalStringify, sha256Hex } from './query-bundle.js'
-import { normalizeText, stripPunctuation, extractInformativeTerms, isGenericWord } from './m3-text.js'
+import { GENERIC_WORDS, normalizeText, stripPunctuation, extractInformativeTerms, isGenericWord } from './m3-text.js'
 
 export const MEMORY_QUERY_SCHEMA_VERSION = 1
 export const MEMORY_QUERY_LIMITS = Object.freeze({ perChannelTopK: 20, rerankTopN: 16, maxSelected: 2, maxTokens: 400 })
@@ -19,6 +19,43 @@ export const STATUS_ONLY_PHRASES = Object.freeze([
   '继续', '接着', '继续吧', '接着吧', '继续做', '接着做', '继续干', '接着干', '接着写', '继续写', '继续写完', '接着写完', '续写', '然后呢', '还有呢', '下一步', '现在呢', '开始吧', '好的', '好', '嗯', '做到哪', '做到哪儿', '做到哪了', '做到哪一步了', '进展如何', '进度如何', '怎么样了', '现在怎么样', '把它做完', '把它改完', '做完它', '改完它', '继续完成', '接着完成', '往下做', '接下来做什么', '下一步做什么',
   '上次那份报告接着写', '上次那份报告继续写', '和上次那个一起写', '把它和上次那个一起写', '接着写上次那份报告', '继续写上次那份报告',
 ])
+
+/** Spoken acknowledgements are conversational glue, not a domain topic. */
+const SOCIAL_STATUS_TOKENS = Object.freeze([
+  '谢谢', '谢谢你', '谢了', '谢啦', '感谢', '多谢', '辛苦', '辛苦了', '辛苦啦', '啦', '呀', '啊', '哦', '嗯', '哈', '多谢了', '麻烦啦', '麻烦了', '麻烦', '拜托', '劳驾',
+  '收到', '明白', '明白了', '了解', '了解了', '知道了', '没问题', '不客气', '加油', '早安', '午安', '晚安', '你好', '您好', '大家好',
+  '怎么样', '怎么样呢', ' thanks', 'thank', 'thanks', 'thx', 'okay', 'ok', 'fine', 'great', 'cool', 'gotit', 'understood',
+])
+const STATUS_RAW_WORDS = new Set([...GENERIC_WORDS, ...SOCIAL_STATUS_TOKENS].map((token) => normalizeText(token).trim()).filter(Boolean))
+const STATUS_VOCABULARY = Object.freeze(Array.from(new Set([...GENERIC_WORDS, ...SOCIAL_STATUS_TOKENS].flatMap((token) => {
+  const compact = stripPunctuation(token)
+  return compact ? [compact] : []
+}))).sort((a, b) => b.length - a.length))
+
+/**
+ * Whole-utterance recognizer: every part is generic work/status/social glue.
+ * This is deliberately a full segmentation, not a prefix match: a real topic
+ * such as 发票报销 or SQLite must remain a long-term query even when wrapped in
+ * 请/帮我看看/谢谢. It subsumes exact admin phrases and their punctuation and
+ * word-order variants without turning into an unbounded phrase denylist.
+ */
+export function isStatusOnlyUtterance(value) {
+  const normalized = normalizeText(typeof value === 'string' ? value : '').trim()
+  const stripped = stripPunctuation(normalized)
+  if (!stripped) return false
+  if (STATUS_ONLY_PHRASES.includes(stripped)) return true
+  const rawWords = normalized.split(/[^\p{L}\p{N}_]+/u).filter(Boolean)
+  if (rawWords.length > 0 && rawWords.every((word) => STATUS_RAW_WORDS.has(word))) return true
+  const reachable = new Uint8Array(stripped.length + 1)
+  reachable[0] = 1
+  for (let at = 0; at < stripped.length; at += 1) {
+    if (!reachable[at]) continue
+    for (const token of STATUS_VOCABULARY) {
+      if (stripped.startsWith(token, at)) reachable[at + token.length] = 1
+    }
+  }
+  return reachable[stripped.length] === 1
+}
 
 const EXPERIENCE_CUE = /(以前|曾经|历史|过往|过去|怎么解决|怎么处理|如何解决|如何避免|怎么应对|怎么绕开|踩过|遇到过|先例|借鉴|参考|经验|教训|相关案例|有没有类似|有没有相关)/
 const CONTINUATION_CUE = /(接着写|继续写|接着做|继续做|接着干|继续干|续写|写完|改完|做完|做到|一起写|一起做|往下写|往下做|接着|继续)/
@@ -78,7 +115,7 @@ export function planMemoryQuery(bundle, resolution, options = {}) {
   const experienceCue = EXPERIENCE_CUE.test(normalized)
   const continuationCue = CONTINUATION_CUE.test(normalized)
 
-  if (STATUS_ONLY_PHRASES.includes(stripped)) return noRetrieval('current-work-not-search', { anchors: Object.freeze(anchors.map((a) => Object.freeze(a))) })
+  if (isStatusOnlyUtterance(text)) return noRetrieval('current-work-not-search', { anchors: Object.freeze(anchors.map((a) => Object.freeze(a))) })
   if (!anchored && utteranceTerms.length === 0) return noRetrieval('current-work-not-search')
   if (anchored && !experienceCue) {
     if (continuationCue) return noRetrieval('bound-artifact-continuation', { anchors: Object.freeze(anchors.map((a) => Object.freeze(a))) })

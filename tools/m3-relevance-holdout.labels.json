@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "description": "Held-out author labels, stored separately from searchable corpus. Labels never enter SQLite, embeddings, prompts or provider context. Each query has exactly one relevant answer or an explicit empty set.",
+  "labels": {
+    "P01": {
+      "relevant": [
+        "a01"
+      ]
+    },
+    "P02": {
+      "relevant": [
+        "a02"
+      ]
+    },
+    "P03": {
+      "relevant": [
+        "a03"
+      ]
+    },
+    "P04": {
+      "relevant": [
+        "a04"
+      ]
+    },
+    "P05": {
+      "relevant": [
+        "a05"
+      ]
+    },
+    "P06": {
+      "relevant": [
+        "a06"
+      ]
+    },
+    "P07": {
+      "relevant": [
+        "a07"
+      ]
+    },
+    "P08": {
+      "relevant": [
+        "a08"
+      ]
+    },
+    "P09": {
+      "relevant": [
+        "a09"
+      ]
+    },
+    "P10": {
+      "relevant": [
+        "a10"
+      ]
+    },
+    "P11": {
+      "relevant": [
+        "a11"
+      ]
+    },
+    "P12": {
+      "relevant": [
+        "a12"
+      ]
+    },
+    "L01": {
+      "relevant": [
+        "a01"
+      ]
+    },
+    "L02": {
+      "relevant": [
+        "a03"
+      ]
+    },
+    "L03": {
+      "relevant": [
+        "a04"
+      ]
+    },
+    "L04": {
+      "relevant": [
+        "a05"
+      ]
+    },
+    "L05": {
+      "relevant": [
+        "a06"
+      ]
+    },
+    "L06": {
+      "relevant": [
+        "a07"
+      ]
+    },
+    "L07": {
+      "relevant": [
+        "a08"
+      ]
+    },
+    "L08": {
+      "relevant": [
+        "a09"
+      ]
+    },
+    "L09": {
+      "relevant": [
+        "a10"
+      ]
+    },
+    "L10": {
+      "relevant": [
+        "a11"
+      ]
+    },
+    "L11": {
+      "relevant": [
+        "a12"
+      ]
+    },
+    "N01": {
+      "relevant": []
+    },
+    "N02": {
+      "relevant": []
+    },
+    "N03": {
+      "relevant": []
+    },
+    "N04": {
+      "relevant": []
+    },
+    "G01": {
+      "relevant": []
+    },
+    "G02": {
+      "relevant": []
+    },
+    "G03": {
+      "relevant": []
+    },
+    "G04": {
+      "relevant": []
+    },
+    "G05": {
+      "relevant": []
+    }
+  }
+}

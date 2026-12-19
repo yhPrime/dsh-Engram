@@ -10,6 +10,8 @@ import { primaryDbPath, writeStoreStateAtomic, PRIMARY_DB_FILENAME } from '../pe
 import { openM4Runtime } from '../persistence/m4-runtime.js';
 import { createMemoryService, MemoryServiceError, MEMORY_SERVICE_VERSION, MEMORY_SERVICE_CODES as C } from '../m4/memory-service.js';
 import { createNominationService } from '../m4/nominate-service.js';
+import { createVisibleMemoryAssociationProvider } from '../continuity/memory-association.js';
+import { canonicalJson, sha256Hex } from '../event/event-log.js';
 
 const T0 = '2026-12-19T04:00:00.000Z';
 const WS_A = 'c:/Work/Memory Service A';
@@ -303,4 +305,119 @@ test('M4-MEMSVC-09 unavailable or half-wired runtime fails closed with no writes
   assert.deepEqual(counts(env), countBefore);
   assert.throws(() => createMemoryService({ trustedUserAdapter: true, getM4: () => env.actor.m4 }), (e) => e.code === C.UNTRUSTED_ADAPTER);
   assert.throws(() => createMemoryService({ trustedUserAdapter: true, principal: { userId: 'alice' }, getM4: () => env.actor.m4, resolveContext: 'alice' }), (e) => e.code === C.UNTRUSTED_ADAPTER);
+});
+
+test('M4-MEMSVC-10 trusted owner sees, corrects and releases a model auto-pinned private memory; only explicit hide removes recall', async (t) => {
+  const env = await openEnv(t); const ownerId = 'local-desktop-user'; const alice = service(env.actor, ownerId);
+  const nomination = createNominationService({ getM4: () => env.actor.m4, autoPinOwnerUserId: '  user:' + ownerId + '  ' });
+  const text = '用户偏好：琥珀校准流程先检查备份。';
+  const n = await nomination.execute({ kind: 'preference', text, reason: '用户在当前对话明确表达长期协作流程偏好，供以后参考。', scope: { kind: 'user' }, sourceRefs: ['latest-user'] }, nominationExec('call-msvc-owner-rv', text));
+  assert.equal(n.status, 'auto_pinned', JSON.stringify(n)); const id = n.memory_id;
+  const ownerProjection = { version: 1, userId: ownerId, ref: 'user:' + ownerId, source: 'trusted_runtime_auto_pin_owner_v1' };
+  const raw = await env.actor.m4.read.getMemory(id);
+  assert.equal(raw.authority, 'model_recorded'); assert.equal(raw.origin, 'model_inferred'); assert.equal(raw.createdBy, 'model:call-msvc-owner-rv');
+  assert.deepEqual(raw.metadata.autoPinOwner, ownerProjection); assert.equal(raw.metadata.nomination.sourceToolCallId, 'call-msvc-owner-rv');
+  assert.equal(raw.verified, undefined); assert.equal(raw.userConfirmed, undefined); assert.equal(raw.pinned, true);
+  const pin = admin(env, 'm4_pins').filter((p) => p.memory_id === id); assert.equal(pin.length, 1);
+  assert.equal(pin[0].pin_class, 'model_auto'); assert.equal(pin[0].pin_source, 'model_nominate'); assert.equal(pin[0].pinned_by, 'model:call-msvc-owner-rv');
+  const autoAudit = await env.actor.m4.read.listAudit({ action: 'memory.auto_pin' }); assert.equal(autoAudit.length, 1);
+  assert.equal(autoAudit[0].actor_kind, 'model'); assert.equal(autoAudit[0].actor_id, 'model:call-msvc-owner-rv'); assert.deepEqual(autoAudit[0].detail.autoPinOwner, ownerProjection);
+  const visible = await alice.get({ id }); assert.equal(visible.id, id); assert.equal(visible.pinned, true); assert.equal(visible.visible, true); assert.equal(visible.authority, 'model_recorded');
+  assert.ok((await alice.list({})).items.some((x) => x.id === id));
+  // A different authenticated principal never inherits the trusted owner projection.
+  const bob = service(env.actor, 'bob'); assert.equal(await bob.get({ id }), null); assert.equal((await bob.list({})).items.some((x) => x.id === id), false);
+  const beforeBob = counts(env);
+  await rejects(bob.update({ id, baseVersion: 1, patch: { text: 'bob cannot edit' } }), C.NOT_FOUND);
+  await rejects(bob.releasePin({ id, baseVersion: 1, confirm: true }), C.NOT_FOUND);
+  assert.deepEqual(counts(env), beforeBob);
+  // A second auto-pinned private memory stays visible as a model record after an explicit release alone.
+  const secondText = '用户偏好：潮汐摘要先列结论。';
+  const n2 = await nomination.execute({ kind: 'preference', text: secondText, reason: '用户在当前对话明确表达长期摘要呈现偏好，供以后参考。', scope: { kind: 'user' }, sourceRefs: ['latest-user'] }, nominationExec('call-msvc-owner-rv-2', secondText));
+  assert.equal(n2.status, 'auto_pinned');
+  let provider = null;
+  try {
+    provider = createVisibleMemoryAssociationProvider({ dataDir: env.dir });
+    const ctx = { payload: { text: '琥珀校准流程' }, sessionId: 'sess-msvc-rv', contextEpoch: 0, workspaceKey: WS_A };
+    const baseline = await provider(ctx);
+    assert.equal(baseline.trace.status, 'retrieved', JSON.stringify(baseline.trace)); assert.ok(baseline.association.some((m) => m.itemRefs[0].memoryId === id));
+    // The user's correction is a new immutable user version; the model version and its model_auto pin stay as provenance.
+    const corrected = await alice.update({ id, baseVersion: 1, patch: { text: '用户亲自纠正：琥珀校准流程先检查备份与校验。' } });
+    assert.equal(corrected.revision, 2); assert.equal(corrected.authority, 'user'); assert.equal(corrected.origin, 'user_manual'); assert.equal(corrected.createdBy, 'user:' + ownerId);
+    assert.equal(corrected.pinned, true); assert.equal(corrected.pins.length, 1); assert.equal(corrected.pins[0].pinId, pin[0].pin_id); assert.equal(corrected.pins[0].pinClass, 'model_auto');
+    assert.deepEqual(corrected.metadata.autoPinOwner, ownerProjection);
+    const versions = admin(env, 'm4_memory_versions').filter((v) => v.memory_id === id).sort((a, b) => a.revision - b.revision);
+    assert.equal(versions.length, 2); assert.equal(versions[0].authority, 'model_recorded'); assert.equal(versions[0].created_by, 'model:call-msvc-owner-rv'); assert.equal(versions[0].text, text); assert.deepEqual(JSON.parse(versions[0].metadata_json).autoPinOwner, ownerProjection);
+    assert.equal(versions[1].authority, 'user'); assert.equal(versions[1].created_by, 'user:' + ownerId); assert.equal(JSON.parse(versions[1].metadata_json).source, 'user_manual_edit');
+    const released = await alice.releasePin({ id, baseVersion: 2, confirm: true, reason: '用户不再需要固定这条已纠正的偏好。' });
+    assert.equal(released.pinned, false); assert.equal(released.revision, 2); assert.equal(released.authority, 'user'); assert.equal(released.visible, true);
+    const pinAfter = admin(env, 'm4_pins').find((p) => p.pin_id === pin[0].pin_id); assert.equal(pinAfter.active, 0); assert.equal(pinAfter.release_via, 'user_unpin_confirm'); assert.equal(pinAfter.released_by, 'user:' + ownerId);
+    const released2 = await alice.releasePin({ id: n2.memory_id, baseVersion: 1, confirm: true });
+    assert.equal(released2.pinned, false); assert.equal(released2.authority, 'model_recorded'); assert.equal(released2.origin, 'model_inferred'); assert.equal(released2.createdBy, 'model:call-msvc-owner-rv-2'); assert.equal(released2.visible, true);
+    assert.equal(released2.metadata.autoPinOwner.userId, ownerId);
+    assert.equal((await alice.get({ id: n2.memory_id })).id, n2.memory_id, 'releasing the pin does not erase the trusted owner attribution');
+    // Unpinning is not deletion or automatic hiding: both remain recallable until governance records hidden visibility.
+    assert.ok((await provider(ctx)).association.some((m) => m.itemRefs[0].memoryId === id));
+    const negated = await env.actor.m4.lifecycle.userNegate({ memoryId: id, userId: ownerId, requestId: 'rv-memsvc-owner-negate', confirm: true, reason: '用户明确不再使用这条已释放的偏好。' });
+    assert.equal(negated.ok, true); assert.equal(negated.negated, true);
+    const derived = await env.actor.m4.read.getDerived(id); assert.equal(derived.visibility, 'hidden'); assert.equal(derived.reason, 'negated'); assert.equal(derived.details.negatedByUser, true);
+    assert.equal(admin(env, 'm4_memory_versions').filter((v) => v.memory_id === id).length, 2, 'negation changes derived visibility, not memory versions');
+    const hiddenView = await alice.get({ id }); assert.equal(hiddenView.pinned, false); assert.equal(hiddenView.visible, false); assert.equal(hiddenView.derived.visibility, 'hidden'); assert.equal(hiddenView.derived.hidden, true);
+    assert.equal((await alice.list({})).items.find((x) => x.id === id).visible, false);
+    const afterHide = await provider(ctx);
+    assert.equal(afterHide.trace.m4.status, 'ok'); assert.ok(afterHide.trace.m4.counts.hiddenExcluded >= 1); assert.equal(afterHide.trace.matched.some((m) => m.memoryId === id), false);
+    assert.equal(afterHide.association.some((m) => m.itemRefs[0].memoryId === id), false);
+    provider.close(); provider = null;
+    await env.close();
+    const reopened = await openM4Runtime({ dataDir: env.dir, actor: 'm4-memory-service-test', actorId: 'm4-memsvc:reopen' });
+    try {
+      const persisted = await reopened.m4.read.getMemory(id); assert.equal(persisted.pinned, false); assert.equal((await reopened.m4.read.getDerived(id)).visibility, 'hidden');
+      const afterRestart = service(reopened, ownerId).get({ id }); assert.equal((await afterRestart).visible, false); assert.equal((await afterRestart).metadata.autoPinOwner.userId, ownerId);
+    } finally { await reopened.close(); }
+  } finally { try { provider?.close(); } catch {} }
+});
+
+test('M4-MEMSVC-11 only the trusted runtime option assigns an owner to a real user-scope auto pin', async (t) => {
+  const env = await openEnv(t); const ownerId = 'local-desktop-user'; const owner = service(env.actor, ownerId);
+  for (const bad of ['', '   ', 'user:', 'user:   ', 17, {}, null, 'bad\nowner', 'a'.repeat(201)]) assert.throws(() => createNominationService({ getM4: () => env.actor.m4, autoPinOwnerUserId: bad }), TypeError);
+  const noOwner = await nominateModel(env.actor, 'call-msvc-rv-no-owner', '用户偏好：没有可信归属配置的私有偏好。', { scope: { kind: 'user' } });
+  assert.equal(noOwner.status, 'auto_pinned', JSON.stringify(noOwner));
+  const hidden = await env.actor.m4.read.getMemory(noOwner.memory_id); assert.equal(hidden.metadata.autoPinOwner, undefined); assert.equal(hidden.authority, 'model_recorded'); assert.equal(hidden.pinned, true);
+  assert.equal(await owner.get({ id: noOwner.memory_id }), null); assert.equal((await owner.list({})).items.some((x) => x.id === noOwner.memory_id), false);
+  const trusted = createNominationService({ getM4: () => env.actor.m4, autoPinOwnerUserId: ownerId });
+  const contentCounts = () => { const c = counts(env); delete c.m4_audit_events; return c; };
+  const beforeForged = contentCounts();
+  const forged = await trusted.execute({ kind: 'preference', text: '用户偏好：模型夹带的归属字段绝不能授权。', reason: '用户在当前对话明确表达长期协作流程偏好，供以后参考。', scope: { kind: 'user' }, sourceRefs: ['latest-user'], autoPinOwnerUserId: 'bob', ownerUserId: 'bob', authority: 'user', metadata: { autoPinOwner: { version: 1, userId: 'bob', ref: 'user:bob', source: 'trusted_runtime_auto_pin_owner_v1' } } }, nominationExec('call-msvc-rv-forged', '用户偏好：模型夹带的归属字段绝不能授权。'));
+  assert.equal(forged.status, 'rejected'); assert.equal(forged.memory_id, undefined); assert.deepEqual(contentCounts(), beforeForged);
+  assert.ok(forged.candidate_id); const rejectAudits = await env.actor.m4.read.listAudit({ action: 'memory.nominate_rejected' }); const forgedAudit = rejectAudits.find((a) => a.target_id === forged.candidate_id);
+  assert.ok(forgedAudit); assert.equal(forgedAudit.detail.autoPinOwner, undefined); assert.equal((await env.actor.m4.read.listCandidates({})).find((c) => c.candidateId === forged.candidate_id).outcome, 'rejected');
+  // Shadow records only a candidate, without memory, pin, or owner metadata.
+  const shadowService = createNominationService({ getM4: () => env.actor.m4, mode: 'shadow', autoPinOwnerUserId: ownerId });
+  const shadowBefore = contentCounts(); const shadowAuditCount = (await env.actor.m4.read.listAudit({ action: 'memory.nominate_recorded' })).length;
+  const shadow = await shadowService.execute({ kind: 'preference', text: '用户偏好：灰度候选不会写入或自动保护。', reason: '用户在当前对话明确表达长期协作流程偏好，供以后参考。', scope: { kind: 'user' }, sourceRefs: ['latest-user'] }, nominationExec('call-msvc-rv-shadow', '用户偏好：灰度候选不会写入或自动保护。'));
+  assert.equal(shadow.status, 'shadow_would_auto_pin'); assert.equal(shadow.memory_id, undefined); assert.deepEqual(contentCounts(), shadowBefore);
+  const shadowAudits = await env.actor.m4.read.listAudit({ action: 'memory.nominate_recorded' }); assert.equal(shadowAudits.length, shadowAuditCount + 1); assert.equal(shadowAudits.at(-1).detail.autoPinOwner, undefined); assert.equal(shadowAudits.at(-1).detail.outcome, 'shadow_would_auto_pin');
+  // Workspace and rule nominations never get the private-owner projection, even with the option configured.
+  const workspaceText = '用户偏好：工作区共享的复盘流程先列事实。';
+  const shared = await trusted.execute({ kind: 'preference', text: workspaceText, reason: '用户在当前对话明确表达长期复盘流程偏好，供以后参考。', scope: { kind: 'workspace', key: WS_A }, sourceRefs: ['latest-user'] }, nominationExec('call-msvc-rv-workspace', workspaceText));
+  assert.equal(shared.status, 'auto_pinned', JSON.stringify(shared)); const sharedRaw = await env.actor.m4.read.getMemory(shared.memory_id); assert.equal(sharedRaw.metadata.autoPinOwner, undefined); assert.equal(sharedRaw.authority, 'model_recorded');
+  const ruleText = '每当用户要求生成提交说明时，必须先列出本次实际修改的文件。';
+  const rule = await trusted.execute({ kind: 'rule', text: ruleText, reason: '用户在对话中提出希望形成长期应用的提交说明规则，需交由用户审查。', scope: { kind: 'user' }, sourceRefs: ['latest-user'] }, nominationExec('call-msvc-rv-rule', ruleText));
+  assert.equal(rule.status, 'registered_pending_rule', JSON.stringify(rule)); const ruleRaw = await env.actor.m4.read.getMemory(rule.memory_id); assert.equal(ruleRaw.metadata?.autoPinOwner, undefined);
+  // Defense in depth: the trusted backend accepts only its top-level bare option and ignores owner-shaped raw model arguments.
+  const directText = '用户偏好：直接后端参数夹带他人归属也不改变可信归属。'; const directReason = '用户在当前对话明确表达长期协作流程偏好，供以后参考。'; const callId = 'call-msvc-rv-direct';
+  const rawArgs = { kind: 'preference', text: directText, reason: directReason, scope: { kind: 'user', key: 'user' }, sourceRefs: ['latest-user'], autoPinOwnerUserId: 'bob', ownerUserId: 'bob', metadata: { autoPinOwner: { version: 1, userId: 'bob', ref: 'user:bob', source: 'trusted_runtime_auto_pin_owner_v1' } } };
+  const directInput = () => ({ version: 1, sourceToolCallId: callId, rawArgsHash: sha256Hex(canonicalJson(rawArgs)), rawArgs, sessionId: 'sess-memory-service', turnId: 'turn-1', workspaceKey: WS_A, threadId: null, projectKey: null, actorKind: 'model', actorId: 'model:' + callId, mode: 'on', policy: { version: 'm4-nomination-v1', autoPinKinds: ['preference', 'commitment'], maxAutoPinsPerSessionHour: 20, maxAutoPinsPerTurn: 5 }, validation: { decision: 'auto_pin', normalized: { kind: 'preference', text: directText, reason: directReason, scope: { kind: 'user', key: 'user' }, sourceRefs: ['latest-user'] } }, autoPinOwnerUserId: ownerId });
+  const direct = await env.actor.m4.candidates.nominate(directInput()); assert.equal(direct.outcome, 'auto_pinned', JSON.stringify(direct));
+  const directRaw = await env.actor.m4.read.getMemory(direct.memoryId); assert.deepEqual(directRaw.metadata.autoPinOwner, { version: 1, userId: ownerId, ref: 'user:' + ownerId, source: 'trusted_runtime_auto_pin_owner_v1' });
+  assert.equal(directRaw.metadata.ownerUserId, undefined); assert.equal(directRaw.metadata.metadata, undefined); assert.equal(directRaw.createdBy, 'model:' + callId);
+  assert.deepEqual((await env.actor.m4.read.listAudit({ targetId: direct.candidateId })).find((a) => a.action === 'memory.auto_pin').detail.autoPinOwner, directRaw.metadata.autoPinOwner);
+  const beforeInvalid = contentCounts();
+  let invalidIndex = 0;
+  for (const bad of ['user:bob', ' bob', '', 'a\nb', 123]) {
+    const auditBefore = admin(env, 'm4_audit_events').length; const invalidCall = 'call-msvc-rv-invalid-' + invalidIndex++;
+    const invalidInput = { ...directInput(), sourceToolCallId: invalidCall, actorId: 'model:' + invalidCall, autoPinOwnerUserId: bad };
+    await assert.rejects(() => env.actor.m4.candidates.nominate(invalidInput), (e) => e.code === 'M4_INVALID_INPUT');
+    assert.equal(admin(env, 'm4_audit_events').length, auditBefore, 'rejected trusted option must not leave an audit or candidate row');
+  }
+  assert.deepEqual(contentCounts(), beforeInvalid);
 });

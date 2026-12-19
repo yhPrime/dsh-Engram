@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "description": "Independent synthetic M3 relevance-calibration hold-out. Invented memories; no label/relevance/category fields in items or query text. Workspace key is synthetic lower-case. Queries carry only id, category and user text; relevance lives in the separate labels file.",
+  "workspaceKey": "workspace:m3-relevance-holdout",
+  "items": [
+    {
+      "id": "a01",
+      "itemKind": "document",
+      "title": "出入境证件办理提示",
+      "summary": "普通护照有效期不足六个月时，应携带身份证到出入境窗口申请换发；建议提前六到八周预约，受理后约十个工作日可以领取新证。"
+    },
+    {
+      "id": "a02",
+      "itemKind": "document",
+      "title": "家用制冷设备维护小记",
+      "summary": "冷藏室后壁结冰、底部积水，多半是排水孔被食物残渣堵住。断电后用细软管疏通排水孔，再擦干内壁即可恢复。"
+    },
+    {
+      "id": "a03",
+      "itemKind": "report",
+      "title": "消费电子意外处理便签",
+      "summary": "设备进水后应立即断电，不要充电、不要开机，也不要用吹风机烘烤；擦干表面后放在干燥通风处静置，尽快送修检查。"
+    },
+    {
+      "id": "a04",
+      "itemKind": "report",
+      "title": "动物致伤后处置流程",
+      "summary": "被猫犬等动物咬伤或抓伤破皮后，先用流动清水和肥皂冲洗伤口约十五分钟，尽快到狂犬病暴露预防处置门诊评估是否接种疫苗。"
+    },
+    {
+      "id": "a05",
+      "itemKind": "document",
+      "title": "劳动关系入职权益备忘",
+      "summary": "用人单位应当自用工之日起三十日内为职工办理社会保险登记。试用期不缴社保违反规定，可向当地劳动保障监察部门投诉。"
+    },
+    {
+      "id": "a06",
+      "itemKind": "report",
+      "title": "租赁合同退租要点",
+      "summary": "租赁合同到期且没有欠费或人为损坏的，押金应当退还。协商不成可向住建部门或12345反映，并保留合同、转账记录和交接照片。"
+    },
+    {
+      "id": "a07",
+      "itemKind": "document",
+      "title": "铁路旅客出行便签",
+      "summary": "购买火车票后行程有变，可在开车前办理一次改签；开车后也可改签当日其他列车，通过12306或车站窗口都能办理。"
+    },
+    {
+      "id": "a08",
+      "itemKind": "report",
+      "title": "家庭燃气安全处置卡",
+      "summary": "闻到燃气异味应立即关闭燃气阀门、打开门窗通风，严禁开关电灯或使用明火；离开现场到室外安全处拨打燃气抢修电话。"
+    },
+    {
+      "id": "a09",
+      "itemKind": "document",
+      "title": "滚筒洗衣机保养说明",
+      "summary": "排水变慢通常是机身右下角的过滤器被硬币或线头堵住。断电后打开检修小门排掉余水，拧下滤网清理再装回即可。"
+    },
+    {
+      "id": "a10",
+      "itemKind": "report",
+      "title": "新家具入住前空气提示",
+      "summary": "人造板家具会持续释放游离甲醛，入住前应保持开窗通风并检测室内空气质量。放置柚子皮或洋葱只能遮盖气味，不能去除污染。"
+    },
+    {
+      "id": "a11",
+      "itemKind": "document",
+      "title": "数据安全事件响应卡",
+      "summary": "发现客户资料误发到外部邮箱后，立即报告信息安全人员，尝试撤回邮件并记录收件人和发送时间，保存日志，不要擅自联系收件方隐瞒。"
+    },
+    {
+      "id": "a12",
+      "itemKind": "document",
+      "title": "SQLite备份注意事项",
+      "summary": "数据库处于WAL模式时，运行中只复制主文件会漏掉尚未检查点的事务页，导致备份不完整；应先执行检查点或使用在线备份接口。"
+    },
+    {
+      "id": "t01",
+      "itemKind": "report",
+      "title": "出国旅游早鸟价报名说明",
+      "summary": "境外旅游线路提前报名可享早鸟折扣，订金可用于抵扣团费，活动仅限周末现场登记，不包含证件办理服务。"
+    },
+    {
+      "id": "t02",
+      "itemKind": "report",
+      "title": "手机进水还能开机吗？以旧换新活动海报",
+      "summary": "活动期间旧机可折价换购新款，维修店同享配件满减，具体回收价格以门店检测为准，海报不构成维修建议。"
+    },
+    {
+      "id": "t03",
+      "itemKind": "report",
+      "title": "小区流浪狗投喂志愿服务报名通知",
+      "summary": "周末上午在花园集合发放狗粮，志愿者可累计公益时长，活动报名不需要任何医学证明。"
+    },
+    {
+      "id": "t04",
+      "itemKind": "report",
+      "title": "新员工入职前三个月社保卡拍照与培训安排",
+      "summary": "培训教室在三楼，请携带工牌和照片；社保卡领取时间另行通知，本文仅介绍入职行政流程。"
+    },
+    {
+      "id": "t05",
+      "itemKind": "report",
+      "title": "租房退租时房东扣押金怎么办？深度保洁优惠套餐",
+      "summary": "预约全屋保洁可享套餐折扣，专业除螨另计费用，服务免费上门报价，不提供租赁纠纷咨询。"
+    },
+    {
+      "id": "t06",
+      "itemKind": "report",
+      "title": "公司差旅火车票改签手续费报销规定摘要",
+      "summary": "因公改签产生的退票费可凭票据在差旅系统中报销，个人原因临时变更只按职级标准计算补贴，具体车次以售票窗口为准。"
+    },
+    {
+      "id": "t07",
+      "itemKind": "report",
+      "title": "厨房燃气异味应急演练宣传与培训报名通知",
+      "summary": "本月消防培训在社区活动室举行，参加者有小礼品，现场演示以讲师安排为准，报名时无需描述具体气味来源。"
+    },
+    {
+      "id": "t08",
+      "itemKind": "report",
+      "title": "洗衣机排水特别慢是怎么回事？家电清洗团购价目表",
+      "summary": "空调深度清洗每台若干元，油烟机拆洗另计，洗衣机清洗券需提前一天预约，具体故障请咨询售后。"
+    },
+    {
+      "id": "t09",
+      "itemKind": "report",
+      "title": "新买的衣柜味道很大放柚子皮有用吗？除味果冻促销",
+      "summary": "水果味凝胶可放在鞋柜和衣柜角落，清新气味持续多日，买二送一活动限本周；入住时间请以专业检测为准。"
+    },
+    {
+      "id": "t10",
+      "itemKind": "report",
+      "title": "误发外部邮箱的客户名单如何撤回？企业邮箱撤回功能优惠",
+      "summary": "邮件撤回功能可限时试用，企业版按账号数计费并赠送归档空间，具体能否撤回以服务器支持为准。"
+    },
+    {
+      "id": "t11",
+      "itemKind": "report",
+      "title": "数据库文件直接复制备份的软件测评与限时折扣",
+      "summary": "某备份工具支持定时复制文件并压缩存储，购买专业版可使用加密压缩功能，具体恢复效果以实际测试为准。"
+    },
+    {
+      "id": "n01",
+      "itemKind": "document",
+      "title": "员工食堂本周菜单",
+      "summary": "周一番茄牛腩，周二香煎鱼排，周三供应手工水饺，午餐时段十一点半到一点。"
+    },
+    {
+      "id": "n02",
+      "itemKind": "report",
+      "title": "地下车库月卡办理流程",
+      "summary": "车主携带行驶证到物业服务中心登记，月卡按自然月计费，续费可线上完成。"
+    },
+    {
+      "id": "n03",
+      "itemKind": "document",
+      "title": "消防疏散演练集合点安排",
+      "summary": "演练当天听到警报后沿楼梯步行至东门广场，不乘坐电梯，由部门安全员清点人数。"
+    },
+    {
+      "id": "n04",
+      "itemKind": "report",
+      "title": "年度在职体检预约说明",
+      "summary": "预约通道开放至本月底，可自选上午或下午时段，体检前一天清淡饮食并保持空腹。"
+    },
+    {
+      "id": "n05",
+      "itemKind": "document",
+      "title": "图书漂流角捐书规则",
+      "summary": "可捐赠九成新以上的文学历史类书籍，教材教辅不在接收范围，每人每次最多五本。"
+    },
+    {
+      "id": "n06",
+      "itemKind": "report",
+      "title": "室内羽毛球场地预约规则",
+      "summary": "每周一开放周末场地预约，每个账号最多预订两小时，取消需提前一天。"
+    }
+  ],
+  "queries": [
+    {
+      "id": "P01",
+      "category": "semantic_rewrite",
+      "text": "暑假想出国玩，可我的护照只剩五个月有效期了，现在去换来得及吗？"
+    },
+    {
+      "id": "P02",
+      "category": "semantic_rewrite",
+      "text": "冰箱冷藏室下面总是积水，后壁还冻得厚厚的，是哪里堵住了吗？"
+    },
+    {
+      "id": "P03",
+      "category": "semantic_rewrite",
+      "text": "手机不小心掉进水盆里了，捞出来后第一步能不能马上开机？"
+    },
+    {
+      "id": "P04",
+      "category": "semantic_rewrite",
+      "text": "在小区喂流浪狗时手背被它牙齿划破了，要不要去打疫苗？"
+    },
+    {
+      "id": "P05",
+      "category": "semantic_rewrite",
+      "text": "刚进新公司上班，老板说前三个月试用期不给我交社保，这样合法吗？"
+    },
+    {
+      "id": "P06",
+      "category": "semantic_rewrite",
+      "text": "房子到期搬走了，房东一直找借口不退押金，我可以找哪个部门反映？"
+    },
+    {
+      "id": "P07",
+      "category": "semantic_rewrite",
+      "text": "买了下午的火车票，临时要开会走不开，能不能改到晚上的车次？"
+    },
+    {
+      "id": "P08",
+      "category": "semantic_rewrite",
+      "text": "厨房闻到很浓的燃气味，能不能先把灯打开看看哪里漏气？"
+    },
+    {
+      "id": "P09",
+      "category": "semantic_rewrite",
+      "text": "滚筒洗衣机排水特别慢，是不是里面掉了硬币把哪里堵住了？"
+    },
+    {
+      "id": "P10",
+      "category": "semantic_rewrite",
+      "text": "新买的衣柜味道很大，放柚子皮并且通风多久之后才能住进去？"
+    },
+    {
+      "id": "P11",
+      "category": "semantic_rewrite",
+      "text": "同事误把客户名单发到了外部邮箱，发现之后第一步该做什么？"
+    },
+    {
+      "id": "P12",
+      "category": "semantic_rewrite",
+      "text": "程序还在往数据库里写东西时，用复制文件的方式做SQLite备份，为什么备份打开会缺数据？"
+    },
+    {
+      "id": "L01",
+      "category": "lexical_trap",
+      "text": "护照还有五个月到期，想报名出国旅游团，提前多久去办新护照才不会耽误行程？"
+    },
+    {
+      "id": "L02",
+      "category": "lexical_trap",
+      "text": "手机掉进水里了，还能立刻开机试试吗？正确的第一步是什么？"
+    },
+    {
+      "id": "L03",
+      "category": "lexical_trap",
+      "text": "在小区里被流浪狗牙划破皮，需要去打针吗？"
+    },
+    {
+      "id": "L04",
+      "category": "lexical_trap",
+      "text": "刚入职新公司，前三个月试用期公司不给交社保，这样合法吗？"
+    },
+    {
+      "id": "L05",
+      "category": "lexical_trap",
+      "text": "退租时房东找借口扣押金不退怎么办？"
+    },
+    {
+      "id": "L06",
+      "category": "lexical_trap",
+      "text": "买了火车票要改签到晚一点的车次，具体该怎么操作？"
+    },
+    {
+      "id": "L07",
+      "category": "lexical_trap",
+      "text": "在厨房闻到很浓的煤气味，能先开灯看看哪里漏了吗？"
+    },
+    {
+      "id": "L08",
+      "category": "lexical_trap",
+      "text": "洗衣机排水特别慢是怎么回事？"
+    },
+    {
+      "id": "L09",
+      "category": "lexical_trap",
+      "text": "新买的衣柜味道很大，放柚子皮有用吗？"
+    },
+    {
+      "id": "L10",
+      "category": "lexical_trap",
+      "text": "误把客户名单发到外部邮箱后，应该先做什么？"
+    },
+    {
+      "id": "L11",
+      "category": "lexical_trap",
+      "text": "程序运行时直接复制SQLite数据库文件做备份，为什么恢复时数据不完整？"
+    },
+    {
+      "id": "N01",
+      "category": "no_relevant",
+      "text": "家里养的热带孔雀鱼水温应该保持在多少度？"
+    },
+    {
+      "id": "N02",
+      "category": "no_relevant",
+      "text": "钢琴的黑白键怎么定期调音保养？"
+    },
+    {
+      "id": "N03",
+      "category": "no_relevant",
+      "text": "第一次参加全程马拉松，比赛前一周应该怎么减量训练？"
+    },
+    {
+      "id": "N04",
+      "category": "no_relevant",
+      "text": "老式旁轴胶片相机怎么测光和对焦？"
+    },
+    {
+      "id": "G01",
+      "category": "generic",
+      "text": "继续吧"
+    },
+    {
+      "id": "G02",
+      "category": "generic",
+      "text": "好的，辛苦了"
+    },
+    {
+      "id": "G03",
+      "category": "generic",
+      "text": "下一步"
+    },
+    {
+      "id": "G04",
+      "category": "generic",
+      "text": "嗯，明白了，继续吧"
+    },
+    {
+      "id": "G05",
+      "category": "generic",
+      "text": "谢谢你，收到"
+    }
+  ]
+}

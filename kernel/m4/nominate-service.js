@@ -7,7 +7,15 @@
  *     mode: 'on' | 'shadow', policy?: {...},
  *     resolveHostContext?: async (exec) => hostContext, // optional trusted override
  *     resolveEvidence?: async (refs, { hostContext, exec }) => Map|object|function,
+ *     autoPinOwnerUserId?: 'local-desktop-user', // trusted runtime-only owner projection
  *   })
+ *
+ * autoPinOwnerUserId is never read from untrusted args or hostContext. When
+ * supplied it is passed only as a top-level trusted input to the M4 backend;
+ * the backend stamps metadata.autoPinOwner solely on a real auto-pinned
+ * ordinary memory in the fixed private user scope. It does not turn a model
+ * record into a user confirmation, verified fact, or ordinary pinned memory
+ * for any other principal.
  * The model receives only service.execute(args, exec), wired on
  * engram_memory_nominate. The returned object has only status, memory_id or
  * candidate_id, and a short safe message; never validation internals.
@@ -39,6 +47,17 @@ function pickString(value, max = 512) {
 }
 
 function safeId(value) { return typeof value === 'string' && value.length <= 256 && /^[A-Za-z0-9_.:-]+$/u.test(value) ? value : null }
+
+function trustedAutoPinOwner(value) {
+  if (value === undefined) return null
+  if (typeof value !== 'string') throw new TypeError('autoPinOwnerUserId must be a fixed principal string supplied by the trusted runtime')
+  let principal = value.trim()
+  while (principal.startsWith('user:')) principal = principal.slice(5).trim()
+  if (principal.length === 0 || principal.length > 200 || /[\u0000-\u001F\u007F]/u.test(principal)) {
+    throw new TypeError('autoPinOwnerUserId must be a non-empty trusted principal without control characters')
+  }
+  return principal
+}
 
 function rawArgsClone(args) {
   const source = args === undefined ? {} : args
@@ -113,6 +132,8 @@ function responseFor(result) {
 export function createNominationService(options = {}) {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) throw new TypeError('createNominationService requires a trusted options object')
   const safeOptions = { ...options }
+  // Configuration only: untrusted args and the per-call host context cannot choose or overwrite the owner.
+  const autoPinOwnerUserId = trustedAutoPinOwner(safeOptions.autoPinOwnerUserId)
   async function execute(untrustedArgs, exec) {
     const cloned = rawArgsClone(untrustedArgs)
     const args = untrustedArgs === undefined ? {} : untrustedArgs
@@ -163,6 +184,7 @@ export function createNominationService(options = {}) {
       mode: storageMode,
       policy: safePolicy,
       validation: { decision: validation.decision, rejectCode: validation.rejectCode ?? null, normalized },
+      ...(autoPinOwnerUserId === null ? {} : { autoPinOwnerUserId }),
     }
     const m4 = await resolveM4(safeOptions)
     if (!m4) return { status: 'rejected', memory_id: null, candidate_id: null, message: '提名服务暂不可用，未写入任何记忆。' }

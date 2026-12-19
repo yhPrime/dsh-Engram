@@ -236,7 +236,17 @@
       "kernel/tests/m4-memory-service.test.mjs",
       "kernel/tests/m4-visible-recall.test.mjs",
       "kernel/tests/m4-runtime-visible-recall.test.mjs",
-      "kernel/tests/m4-hard-erase-ui-adapter.test.mjs"
+      "kernel/tests/m4-hard-erase-ui-adapter.test.mjs",
+      "kernel/tests/m1-l0-exfat-fallback.test.mjs",
+      "kernel/tests/m1-l0-exfat-gc.test.mjs",
+      "kernel/tests/m3-embedding-quality-baseline.test.mjs",
+      "kernel/tests/m3-legacy-runtime-wire.test.mjs",
+      "kernel/tests/m3-relevance-calibration.test.mjs",
+      "kernel/tests/m3-relevance-holdout.test.mjs",
+      "kernel/tests/m4-autopin-owner-runtime.test.mjs",
+      "kernel/tests/m4-hard-erase-lifecycle.test.mjs",
+      "kernel/tests/m4-hard-erase-production-wiring.test.mjs",
+      "kernel/tests/m5-real-replay.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",

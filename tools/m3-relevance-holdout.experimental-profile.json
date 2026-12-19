@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "profileVersion": "m3-holdout-balanced-dense-profile-v1",
+  "fittedAt": "2026-12-19T12:09:54.592Z",
+  "status": "experimental-only-not-wired",
+  "denseCalibration": {
+    "modelKey": "embeddinggemma-300m|q8-mean-5090578d9565|768",
+    "center": 0.6380780388434378,
+    "scale": 0.01640757286909282
+  },
+  "training": {
+    "source": "docs/过程/M3-embedding质量基线-2026-12-19.json",
+    "sourceSha256": "b364af9c9ca0c718a974de92e73aefe248762a844ea4393a2aa4af89db930ab2",
+    "usesLabels": true,
+    "labelsOrigin": "Relevance labels embedded in the earlier baseline result for the ORIGINAL m3-embedding-quality-corpus. The disjoint hold-out labels were NOT used to fit this profile.",
+    "rowSelection": "every entry in modes.hybrid.trace.gate for earlier-baseline queries with a non-empty gate (top rerank pool only; not all corpus items)",
+    "method": "Class-balanced univariate logistic calibration of binary relevance on raw dense cosine only: P = sigmoid((cosine - center) / scale). Equal total weight per class (balanced prior); weighted MLE, Newton with backtracking line search.",
+    "queriesWithGate": 20,
+    "rowCount": 320,
+    "positiveCount": 14,
+    "negativeCount": 306,
+    "weightPositive": 11.428571428571,
+    "weightNegative": 0.522875816993,
+    "iterations": 8,
+    "converged": true,
+    "parameters": {
+      "intercept": -38.88923998292243,
+      "slope": 60.9474666349777
+    },
+    "modelKey": "embeddinggemma-300m|q8-mean-5090578d9565|768"
+  },
+  "inSampleOldBaseline": {
+    "note": "In-sample descriptive fit statistics on the SAME earlier baseline rows. Not a held-out estimate.",
+    "positiveProbability": {
+      "count": 14,
+      "min": 0.636995,
+      "median": 0.965436,
+      "max": 0.999817,
+      "mean": 0.913937
+    },
+    "negativeProbability": {
+      "count": 306,
+      "min": 0.000033,
+      "median": 0.011795,
+      "max": 0.999973,
+      "mean": 0.086063
+    },
+    "bandsPositive": {
+      "belowReject": 0,
+      "uncertainBand": 1,
+      "acceptToStrong": 1,
+      "atOrAboveStrong": 12
+    },
+    "bandsNegative": {
+      "belowReject": 289,
+      "uncertainBand": 4,
+      "acceptToStrong": 3,
+      "atOrAboveStrong": 10
+    }
+  },
+  "thresholds": {
+    "rejectProbability": 0.5,
+    "acceptProbability": 0.6666666666666666,
+    "strongProbability": 0.8,
+    "minMargin": 0.1,
+    "maxSelected": 1,
+    "allowStructuralAnchors": true,
+    "note": "Thresholds remain the pre-registered conservative priors in relevance-calibration.js; they were not tuned on either labels for this experiment."
+  },
+  "disclaimer": "Small authored synthetic training set: only 14 positive candidate rows among 320, positives and negatives overlap strongly in cosine, and only top-pool candidates were observed. Expect overfitting/distribution shift. This profile is an experimental fallback without a reranker, not a validated fix."
+}

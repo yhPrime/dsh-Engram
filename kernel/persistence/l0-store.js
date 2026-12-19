@@ -30,6 +30,10 @@ export const L0_ENCODINGS = Object.freeze(['json_text', 'identity', 'gzip', 'zst
 export const L0_STATUSES = Object.freeze(['present', 'missing', 'quarantined', 'evicted'])
 export const L0_COLUMNS = 'id, kind, hash_algo, content_hash, storage_tier, rel_path, offset, length, encoding, object_hash, raw_bytes, stored_bytes, mime_type, source_ref_json, status, created_at, verified_at'
 
+// Windows exFAT rejects linkSync for two ordinary files with EISDIR (observed on D:).
+// Only treat it as "no hard links" inside a linkSync catch, never around other I/O.
+const HARDLINK_UNSUPPORTED_CODES = new Set(['EPERM', 'ENOTSUP', 'EXDEV', 'ENOSYS', 'EISDIR'])
+
 export function sha256Hex(data) {
   return crypto.createHash('sha256').update(data).digest('hex')
 }
@@ -98,7 +102,12 @@ function writeDurableTemp(dir, tmpName, bytes) {
  * Create an immutable content-addressed object. If target already exists its
  * bytes are verified against the expected hash; identical bytes are reused.
  * A temp file is fsynced then hard-linked into place (never overwrites), and
- * the directory entry is flushed. Crashes only leave an unreferenced temp/orphan.
+ * the directory entry is flushed. Filesystems without hard links fall back to
+ * a fresh existence/hash check followed by rename of that durable temp.
+ * Rename replaces an existing name, so no-clobber across unsupported-filesystem
+ * writers relies on the single-writer actor; this is not atomic no-replace.
+ * The fallback still rejects divergent existing bytes and never unlinks them.
+ * Crashes may leave an unreferenced temp/orphan, never a referenced partial.
  */
 export function putImmutableObject(dataDir, relPath, bytes, { expectedHash } = {}) {
   const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes)
@@ -125,14 +134,18 @@ export function putImmutableObject(dataDir, relPath, bytes, { expectedHash } = {
         const existing = fs.readFileSync(full)
         const actual = sha256Hex(existing)
         if (actual !== expected) throw l0Error(L0_CODES.HASH_MISMATCH, 'existing L0 object does not match expected hash: ' + rel, { relPath: rel, expectedHash: expected, actualHash: actual })
+        try { fs.unlinkSync(tmp) } catch { /* ignore */ }
         return { relPath: rel, fullPath: full, created: false, bytes: existing.length, sha256: actual }
       }
-      if (error && (error.code === 'EPERM' || error.code === 'ENOTSUP' || error.code === 'EXDEV' || error.code === 'ENOSYS')) {
-        // Filesystems without hard links: rename after a fresh existence check.
+      if (error && HARDLINK_UNSUPPORTED_CODES.has(error.code)) {
+        // Filesystems without hard links: verify any fresh winner, then rename.
+        // This fallback is safe for cooperative writes only under single-writer
+        // serialization; Node exposes no atomic no-replace rename here.
         if (fs.existsSync(full)) {
           const existing = fs.readFileSync(full)
           const actual = sha256Hex(existing)
           if (actual !== expected) throw l0Error(L0_CODES.HASH_MISMATCH, 'existing L0 object does not match expected hash: ' + rel, { relPath: rel, expectedHash: expected, actualHash: actual })
+          try { fs.unlinkSync(tmp) } catch { /* ignore */ }
           return { relPath: rel, fullPath: full, created: false, bytes: existing.length, sha256: actual }
         }
         fs.renameSync(tmp, full)
@@ -167,7 +180,9 @@ export function putNewSegment(dataDir, relPath, bytes) {
       fs.linkSync(tmp, full)
     } catch (error) {
       if (error && error.code === 'EEXIST') throw l0Error(L0_CODES.INVALID, 'cold segment already exists (append-only, no overwrite): ' + rel, { relPath: rel })
-      if (error && (error.code === 'EPERM' || error.code === 'ENOTSUP' || error.code === 'EXDEV' || error.code === 'ENOSYS')) {
+      if (error && HARDLINK_UNSUPPORTED_CODES.has(error.code)) {
+        // Same single-writer rename fallback as putImmutableObject. A fresh
+        // existing segment is always rejected, including on Windows exFAT.
         if (fs.existsSync(full)) throw l0Error(L0_CODES.INVALID, 'cold segment already exists (append-only, no overwrite): ' + rel, { relPath: rel })
         fs.renameSync(tmp, full)
         fsyncDirBestEffort(dir)
@@ -631,7 +646,10 @@ function gcOrphansOpRun(ctx, payload = {}) {
       if (!stat.isFile()) continue
       const ageMs = nowMs - stat.mtimeMs
       const item = { relPath: rel, bytes: stat.size, ageMs }
-      if (ageMs + 1 < graceMs) { skippedRecent.push(item); continue }
+      // Grace is opt-in. With its default of zero, a filesystem timestamp
+      // slightly ahead of the wall clock (exFAT rounds mtime up) must not hide
+      // an orphan; a positive grace still conservatively protects that file.
+      if (graceMs > 0 && ageMs + 1 < graceMs) { skippedRecent.push(item); continue }
       candidates.push(item)
     }
   }

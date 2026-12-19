@@ -22,7 +22,10 @@
  *   optional  status (defaults to 'active'; anything else is dropped), contentHash (or content_hash),
  *             path|locatorPath|locator_path, commitSha|commit_sha, originThreadId|origin_thread_id,
  *             originRevisionId|origin_revision_id, originEvidenceId|origin_evidence_id,
- *             observedAt|observed_at, reason/pinnedRank (structural signal).
+ *             observedAt|observed_at, authority / verificationBasis (legacy rows only:
+ *             authority 'legacy-gam-governance' is a historically governed record,
+ *             NOT a current deterministic verification and never eligible for dense),
+ *             reason/pinnedRank (structural signal).
  *   test-only vector (Float32Array, same dim as the model descriptor) is consumed by
  *   createInMemoryMemoryReader only; production readers must return vectors from searchDense.
  *
@@ -37,6 +40,7 @@
  */
 import { performance } from 'node:perf_hooks'
 import { extractInformativeTerms, termCoverage, normalizeText } from './m3-text.js'
+import { LEGACY_BRIDGE_AUTHORITY } from './legacy-association-bridge.js'
 
 export const MEMORY_RETRIEVAL_SCHEMA_VERSION = 1
 export const GATE_THRESHOLD_REF = 'm3-gate-v1'
@@ -91,6 +95,8 @@ export function normalizeMemoryItem(raw) {
     originRevisionId: raw.originRevisionId ?? raw.origin_revision_id ?? null,
     originEvidenceId: raw.originEvidenceId ?? raw.origin_evidence_id ?? raw.evidenceId ?? null,
     observedAt: raw.observedAt ?? raw.observed_at ?? null,
+    authority: typeof raw.authority === 'string' && raw.authority !== '' ? raw.authority : null,
+    verificationBasis: typeof raw.verificationBasis === 'string' && raw.verificationBasis !== '' ? raw.verificationBasis : null,
     vector: raw.vector instanceof Float32Array ? raw.vector : undefined,
     raw,
   }
@@ -219,6 +225,7 @@ function labelOf(kind) {
 }
 
 function pointerOf(item) {
+  if (item.authority === LEGACY_BRIDGE_AUTHORITY) return '旧记录:' + String(item.id).slice(0, 40)
   if (item.commitSha) return '提交:' + String(item.commitSha).slice(0, 12)
   if (item.originEvidenceId) return '证据:' + String(item.originEvidenceId).slice(0, 24)
   if (item.path) return '路径:' + String(item.path).slice(0, 60)
@@ -231,7 +238,15 @@ function publicItem(item) {
     scopeKey: item.scopeKey, verification: item.verification, status: item.status, contentHash: item.contentHash,
     path: item.path, commitSha: item.commitSha, originThreadId: item.originThreadId, originRevisionId: item.originRevisionId,
     originEvidenceId: item.originEvidenceId, observedAt: item.observedAt,
+    authority: item.authority, verificationBasis: item.verificationBasis,
   }
+}
+
+// Only the authority constant minted by the legacy GAM bridge gets this label.
+// An arbitrary caller-provided authority string is never rendered as historical trust.
+function legacyViewOf(item) {
+  if (!item || item.authority !== LEGACY_BRIDGE_AUTHORITY) return null
+  return { tag: '历史经验·旧治理', proof: '旧治理记录证明·非当前实证' }
 }
 
 function channelResult(status, extra = {}) { return { status, candidates: 0, ...extra } }
@@ -488,7 +503,12 @@ export async function retrieveForAssembly(input = {}) {
     const bodySource = item.summary || item.statement || item.text || item.title
     const ex = compactExcerpt(bodySource, EXCERPT_MAX_CHARS)
     if (!ex.text) continue
-    const line = '• [' + labelOf(item.kind) + '｜' + (item.verification === 'verified' ? '已核验' : '未核验') + '｜' + pointerOf(item) + '] ' + ex.text
+    // Legacy rows keep their historical governance label and never claim current
+    // deterministic verification. Storage rows render exactly as before.
+    const legacyView = legacyViewOf(item)
+    const line = legacyView
+      ? '• [' + legacyView.tag + '｜' + legacyView.proof + '｜' + pointerOf(item) + '] ' + ex.text
+      : '• [' + labelOf(item.kind) + '｜' + (item.verification === 'verified' ? '已核验' : '未核验') + '｜' + pointerOf(item) + '] ' + ex.text
     const lineTokens = countTokens(line) + 1 // newline
     if (usedTokens + lineTokens > maxTokens) { dropReason('association-token-budget'); continue }
     usedTokens += lineTokens
@@ -512,6 +532,8 @@ export async function retrieveForAssembly(input = {}) {
       scopeKey: item.scopeKey,
       originScope: item.scopeKey,
       contentHash: item.contentHash,
+      authority: item.authority || null,
+      ...(legacyViewOf(item) ? { verificationBasis: 'legacy-governance-record' } : {}),
       model: result.channels.dense.modelKey || null,
       version: null,
       scores: {

@@ -31,6 +31,11 @@ const WS = 'workspace:m3-reader'
 const OTHER = 'workspace:other'
 const M = Object.freeze({ modelId: 'm34-mini', modelVersion: 'v1', dim: 2 })
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex')
+const deferredCleanups = new WeakMap()
+function deferredCleanup(t, fn) {
+  if (!deferredCleanups.has(t)) deferredCleanups.set(t, [])
+  deferredCleanups.get(t).push(fn)
+}
 
 async function makeV4(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-engram-m3reader-'))
@@ -40,12 +45,18 @@ async function makeV4(t) {
   try { migrateDatabase(db, { appliedBy: 'm3-storage-reader-test', targetVersion: 2 }) } finally { db.close() }
   writeStoreStateAtomic(data, { v: 1, backend: 'sqlite', db: PRIMARY_DB_FILENAME, generation: 'g-m3-reader', schemaVersion: 2 })
   const actor = await openM3Runtime({ dataDir: data, actor: 'm3-storage-reader-test', actorId: 'm3:reader:test' })
-  t.after(async () => { try { await actor.close() } catch {} ; try { fs.rmSync(root, { recursive: true, force: true }) } catch {} })
+  // Single teardown hook: close later-created handles LIFO, then the actor, and only then remove the directory.
+  t.after(async () => {
+    const pending = deferredCleanups.get(t) || []
+    for (let i = pending.length - 1; i >= 0; i -= 1) { try { await pending[i]() } catch {} }
+    try { await actor.close() } catch {}
+    try { fs.rmSync(root, { recursive: true, force: true }) } catch {}
+  })
   return { root, data, actor }
 }
 function readerOf(t, data) {
   const reader = createStorageRetrievalReader({ dataDir: data })
-  t.after(() => { try { reader.close() } catch {} })
+  deferredCleanup(t, () => { try { reader.close() } catch {} })
   return reader
 }
 async function report(actor, input) {
@@ -225,7 +236,7 @@ test('STOR-04 every reader call opens and closes its own snapshot; closed reader
     }
   }
   const reader = createStorageRetrievalReader({ dataDir: data, openSnapshot })
-  t.after(() => reader.close())
+  deferredCleanup(t, () => reader.close())
   const calls = [
     () => reader.searchLexical({ scopeKeys: [WS], terms: ['sqlite'] }),
     () => reader.listItems({ scopeKeys: [WS] }),
@@ -410,7 +421,7 @@ test('STOR-07 association provider reads real M2 verified evidence and real v4 s
   await report(actor, { itemId: 'item-other-e2e', scopeKey: OTHER, title: 'SQLite 迁移锁超时回滚其他域报告', summary: 'SQLite 迁移锁超时回滚其他域' })
   const reader = readerOf(t, data)
   const handle = createM3AssociationProvider({ dataDir: data, reader, models: { available: false } })
-  t.after(() => { try { handle.close() } catch {} })
+  deferredCleanup(t, () => { try { handle.close() } catch {} })
   const historical = '以前 SQLite 迁移锁超时回滚的经验是怎么解决的？'
   const res = await handle.provider(providerContext(data, historical))
   assert.equal(res.trace.status, 'selected', JSON.stringify({ status: res.trace.status, reasons: res.trace.reasons, gate: res.trace.gate, reference: res.trace.reference }).slice(0, 1200))
@@ -433,7 +444,7 @@ test('STOR-07 association provider reads real M2 verified evidence and real v4 s
   assert.equal(res.trace.selected[0].itemId, ITEM_ID)
   assert.equal(res.trace.selected[0].rankReason, 'lexical-strong')
   assert.ok(res.trace.sources.some((s) => s.id === 'memory.deliverable' && s.status === 'available'))
-  assert.ok(res.trace.sources.some((s) => s.id === 'memory.experience' && s.status === 'unavailable' && s.reason === 'm1-experience-source-not-wired'))
+  assert.ok(res.trace.sources.some((s) => s.id === 'memory.experience' && s.status === 'unavailable' && s.reason === 'legacy-reader-not-configured'))
   assert.ok(res.trace.sources.some((s) => s.id === 'model.embed' && s.status === 'unavailable'))
   assert.equal(res.trace.reference.status, 'none')
   assert.equal(res.trace.crossScope, false)
@@ -481,7 +492,7 @@ test('STOR-08 dense channel reaches selected through storage vectors only with a
   const seen = []
   const models = { available: true, ...M, embed: async (text) => { seen.push(text); return [1, 0] } }
   const denseHandle = createM3AssociationProvider({ dataDir: data, reader, models })
-  t.after(() => { try { denseHandle.close() } catch {} })
+  deferredCleanup(t, () => { try { denseHandle.close() } catch {} })
   const res = await denseHandle.provider(providerContext(data, question))
   assert.equal(res.trace.status, 'selected', JSON.stringify({ status: res.trace.status, reasons: res.trace.reasons, gate: res.trace.gate }).slice(0, 1200))
   assert.equal(seen.length, 1)

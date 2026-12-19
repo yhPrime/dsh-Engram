@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "frozenAt": "2026-12-19T12:03:45.983Z",
+  "purpose": "Pre-registered labels frozen before any real-model or calibration evaluation on this hold-out.",
+  "corpusPath": "tools/m3-relevance-holdout.corpus.json",
+  "labelsPath": "tools/m3-relevance-holdout.labels.json",
+  "corpusSha256": "eeec5ded96959b595ef087abaf9d3408cd62827109dbc544ba413677c7c81572",
+  "labelsSha256": "b4290a8a854f896193c1ae4e652a7b016cd729fe484cc97d20f354e2c0969c47",
+  "itemCount": 29,
+  "queryCount": 32,
+  "labelCounts": {
+    "semantic_rewrite": 12,
+    "lexical_trap": 11,
+    "no_relevant": 4,
+    "generic": 5
+  },
+  "relevantPairCount": 23,
+  "note": "SHA-256 is over the exact UTF-8 file bytes. Harness refuses to score if either digest differs."
+}

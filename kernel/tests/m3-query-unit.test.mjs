@@ -205,6 +205,18 @@ test('M3-Q-06 short/generic/status-only utterances never become long-term querie
   assert.equal(planMemoryQuery(plain, { status: 'none', mentions: [] }).reason, 'current-work-not-search')
 })
 
+test('M3-Q-06b compositional status/social glue never hides a real domain topic', () => {
+  for (const text of ['帮我看看报告进度', '谢谢，辛苦了', '麻烦你帮我检查一下当前任务进展怎么样了', '谢谢，请继续刚才的工作', '接着写上次那份报告吧', '好的，收到，辛苦了', 'please continue', 'Thanks, okay.']) {
+    const plan = planMemoryQuery(bundleOf({ text }), { status: 'none', mentions: [] })
+    assert.equal(plan.needRetrieval, false, JSON.stringify(text) + ' must not retrieve; got ' + JSON.stringify(plan.reason))
+    assert.equal(plan.reason, 'current-work-not-search', JSON.stringify(text))
+  }
+  for (const text of ['帮我看看发票报销进度', '谢谢你，上次 SQLite 锁超时怎么解决的？', '请继续修复 SQLite 锁超时问题', '健康检查偶发失败怎么排查？']) {
+    const plan = planMemoryQuery(bundleOf({ text }), { status: 'none', mentions: [] })
+    assert.equal(plan.needRetrieval, true, JSON.stringify(text) + ' carries a real domain topic and must stay searchable')
+  }
+})
+
 test('M3-Q-07 explicit history question with an information-bearing topic builds a bounded MemoryQuery', () => {
   const b = bundleOf({
     text: '以前我们怎么解决 SQLite 迁移时锁超时的问题？',

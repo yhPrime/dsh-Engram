@@ -781,7 +781,7 @@ export async function createContinuityAssembler(options = {}) {
               threadId: trace.threadId,
               revisionId: revision.revisionId,
             }
-            for (const key of ['itemRefs', 'queryId', 'bundleHash', 'scopeKey', 'asOfSeq', 'modelKey', 'crossScope']) {
+            for (const key of ['itemRefs', 'queryId', 'bundleHash', 'scopeKey', 'asOfSeq', 'modelKey', 'crossScope', 'legacy']) {
               if (assoc[key] !== undefined && assoc[key] !== null) assocSource[key] = assoc[key]
             }
             const assocMessage = Object.freeze({

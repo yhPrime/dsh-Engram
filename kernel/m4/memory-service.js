@@ -20,6 +20,9 @@ export const MEMORY_SERVICE_MAX_LIMIT = 100;
 export const MEMORY_SERVICE_BATCH_SIZE = 100;
 export const MEMORY_SERVICE_MAX_ROWS_SCANNED = 10000;
 export const MEMORY_SERVICE_ORDINARY_KINDS = Object.freeze(['preference', 'commitment', 'fact', 'event', 'experience']);
+// Internal provenance stamp written by the trusted M4 repository only on a real
+// model_auto pin in the private user scope. It is never a user confirmation.
+const TRUSTED_AUTO_PIN_OWNER_SOURCE = 'trusted_runtime_auto_pin_owner_v1';
 export const MEMORY_SERVICE_CODES = Object.freeze({
   UNTRUSTED_ADAPTER: 'M4_MEMORY_UNTRUSTED_ADAPTER',
   INVALID_INPUT: 'M4_MEMORY_INVALID_INPUT',
@@ -142,13 +145,27 @@ function scopeOf(memory) {
   return { kind, key };
 }
 function createdByOf(memory) { return memory.createdBy ?? memory.created_by; }
+// A model-created private memory has no user author. Only the explicit
+// trusted-runtime owner projection, on an otherwise untouched model record,
+// makes it the named local user's memory. Raw model arguments cannot set it.
+function trustedAutoPinOwnerMatches(memory, principal, createdBy) {
+  if (memory.authority !== 'model_recorded' || memory.origin !== 'model_inferred') return false;
+  if (typeof createdBy !== 'string' || createdBy.length <= 'model:'.length || !createdBy.startsWith('model:')) return false;
+  const metadata = isRecord(memory.metadata) ? memory.metadata : null;
+  const projection = metadata && isRecord(metadata.autoPinOwner) ? metadata.autoPinOwner : null;
+  if (!projection) return false;
+  const keys = Object.keys(projection).sort();
+  if (keys.length !== 4 || keys[0] !== 'ref' || keys[1] !== 'source' || keys[2] !== 'userId' || keys[3] !== 'version') return false;
+  const tag = principalTag(principal);
+  return projection.version === 1 && projection.source === TRUSTED_AUTO_PIN_OWNER_SOURCE && projection.userId === principal && projection.ref === tag;
+}
 async function isOwnedByUser(memory, principal, read) {
   const scope = scopeOf(memory);
   if (scope.kind !== 'user') return false;
   const owner = memory.ownerUserId ?? memory.owner_user_id;
   if (owner !== undefined && owner !== null) return owner === principal;
   const createdBy = createdByOf(memory);
-  if (createdBy !== undefined && createdBy !== null) return createdBy === principalTag(principal);
+  if (createdBy !== undefined && createdBy !== null) return createdBy === principalTag(principal) || trustedAutoPinOwnerMatches(memory, principal, createdBy);
   // Older projections without createdBy: the append-only pin history still
   // proves who created the memory via their user_manual pin. A model auto pin
   // released by this user does NOT transfer ownership.

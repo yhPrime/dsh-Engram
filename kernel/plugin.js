@@ -75,7 +75,12 @@ export function createConfigView(rawConfig = {}) {
   })
 }
 
-export async function apply(ctx, rawConfig = {}) {
+// The optional third argument is a trusted, in-process test seam only (the root
+// plugin passes exactly two arguments). It is ignored unless allowTestHooks is
+// explicitly true, and can never be supplied through plugin configuration.
+export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
+  const testInternals = internalOptions && internalOptions.allowTestHooks === true ? internalOptions : null
+  const continuityRuntimeFactoryOverride = testInternals && typeof testInternals.createContinuityPluginRuntime === 'function' ? testInternals.createContinuityPluginRuntime : null
   const baseConfig = createConfigView(rawConfig)
   const continuityMode = normalizeContinuityMode(baseConfig.continuityAssembly)
   // Trusted composition only: the model-facing nomination tool is present only when
@@ -184,6 +189,45 @@ export async function apply(ctx, rawConfig = {}) {
   audit(config, `apply: passive recall mode ${passiveMode}${passiveModule === null ? ' (module unavailable)' : ''}`)
   let continuityRuntime = null
   let continuityModule = null
+  let continuityRuntimeOptions = null
+  // Online hard-erase coordination (owned by kernel/m4/hard-erase-lifecycle.js).
+  // The public facade is gated: while BUSY / recovery-required / closing every
+  // dependency getter returns null (HTTP -> 503 fail-closed) and new hooks are
+  // refused until a fresh runtime has been fully registered and published.
+  let hotEraseController = null
+  let hotEraseService = null
+  let hotEraseAdapter = null
+  let hotEraseClosing = false
+  let continuityHookTarget = null
+  let hotReopenSerial = 0
+  let hotEraseDisposed = false
+  let createFreshContinuityRuntime = null
+  const ownHookInvocations = new Set()
+  const hotGateClosed = () => hotEraseClosing || (hotEraseController !== null && hotEraseController.status().state !== 'ready')
+  const trackOwnHookResult = (result) => {
+    if (result && typeof result.then === 'function') {
+      const tracked = Promise.resolve(result).finally(() => { ownHookInvocations.delete(tracked) })
+      ownHookInvocations.add(tracked)
+      return tracked
+    }
+    return result
+  }
+  const wrapOwnHookListener = (eventName, listener) => function gatedOwnHook(...args) {
+    if (hotGateClosed()) {
+      if (eventName === 'agent/pre-step') {
+        const next = args.length > 0 && typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null
+        if (next) return trackOwnHookResult(next(...args))
+      }
+      return undefined
+    }
+    return trackOwnHookResult(listener.apply(this, args))
+  }
+  async function drainOwnHooks() {
+    for (;;) {
+      if (ownHookInvocations.size === 0) return true
+      await Promise.allSettled([...ownHookInvocations])
+    }
+  }
   if (continuityMode === 'on') {
     continuityModule = await optionalModule('./continuity/plugin-runtime.js', config, 'continuity assembly')
     if (continuityModule && typeof continuityModule.createContinuityPluginRuntime === 'function') {
@@ -196,7 +240,7 @@ export async function apply(ctx, rawConfig = {}) {
         audit(config, `continuity: host isAgentLoopRequest unavailable (${error && error.message ? error.message : String(error)}); adopted evidence remains fail-closed`)
       }
       try {
-        continuityRuntime = await continuityModule.createContinuityPluginRuntime({
+        continuityRuntimeOptions = {
           dataDir: resolveEngramDataDir(config),
           ctx,
           audit: (line) => audit(config, line),
@@ -217,13 +261,84 @@ export async function apply(ctx, rawConfig = {}) {
             } catch { /* unavailable route is handled fail-closed by the provider */ }
             return undefined
           },
-        })
+        }
+        createFreshContinuityRuntime = continuityRuntimeFactoryOverride || continuityModule.createContinuityPluginRuntime
+        continuityRuntime = await createFreshContinuityRuntime(continuityRuntimeOptions)
       } catch (error) {
         audit(config, `continuity: init failed closed: ${error && error.message ? error.message : String(error)}`)
       }
     }
     if (continuityRuntime === null) continuityRuntime = Object.freeze({ enabled: false, initError: { code: 'CONTINUITY_INIT_ERROR', message: 'module or runtime unavailable' }, register: () => () => {}, close: async () => {}, whenIdle: async () => {} })
     audit(config, `apply: continuity assembly ${continuityRuntime.enabled ? `enabled (semantic=${continuityRuntime.semanticProviderAvailable ? 'on' : 'unavailable'})` : `failed closed (${continuityRuntime.initError && continuityRuntime.initError.code})`}; legacy passive not registered`)
+  }
+  if (continuityMode === 'on' && continuityRuntime && continuityRuntime.enabled === true && typeof continuityRuntime.quiesce === 'function' && continuityRuntimeOptions !== null) {
+    try {
+      const [{ createHardEraseUiAdapter }, { createHardEraseLifecycleController }] = await Promise.all([import('./m4/hard-erase-ui-adapter.js'), import('./m4/hard-erase-lifecycle.js')])
+      const eraseDataDir = resolveEngramDataDir(config)
+      hotEraseAdapter = createHardEraseUiAdapter({ dataDir: eraseDataDir, principal: { userId: 'local-desktop-user' } })
+      const supervisor = {
+        async quiesce(session) {
+          // Close admission before asking the runtime to stop listeners, so a
+          // host event arriving mid-quiesce can never start new memory work.
+          hotEraseClosing = true
+          if (!session || typeof session.quiesce !== 'function') throw Object.assign(new Error('continuity runtime has no quiesce gate'), { code: 'CONTINUITY_QUIESCE_UNAVAILABLE' })
+          const quiesced = await session.quiesce()
+          if (quiesced !== true) throw Object.assign(new Error('continuity runtime did not confirm quiescence'), { code: 'CONTINUITY_QUIESCE_FAILED' })
+          await drainOwnHooks()
+          return true
+        },
+        async close(session) {
+          if (!session || typeof session.close !== 'function') throw Object.assign(new Error('continuity runtime has no close'), { code: 'CONTINUITY_CLOSE_UNAVAILABLE' })
+          await session.close()
+          return true
+        },
+        async reopen(ctx) {
+          if (typeof createFreshContinuityRuntime !== 'function' || continuityRuntimeOptions === null) throw Object.assign(new Error('continuity runtime factory unavailable'), { code: 'CONTINUITY_REOPEN_UNAVAILABLE' })
+          const signal = ctx && ctx.signal
+          if (!signal || typeof signal.aborted !== 'boolean' || typeof signal.addEventListener !== 'function') throw Object.assign(new Error('reopen requires a cancellation signal'), { code: 'CONTINUITY_REOPEN_UNAVAILABLE' })
+          const serial = ++hotReopenSerial
+          const isCancelled = () => hotEraseDisposed || serial !== hotReopenSerial || signal.aborted === true
+          const cancelledError = () => Object.assign(new Error('fresh continuity runtime was cancelled or superseded before publication'), { code: 'CONTINUITY_REOPEN_CANCELLED' })
+          const discard = async (fresh) => {
+            try { if (fresh && typeof fresh.close === 'function') await fresh.close() } catch { /* best effort: never publish a discarded fresh runtime */ }
+          }
+          if (isCancelled()) throw cancelledError()
+          const fresh = await createFreshContinuityRuntime(continuityRuntimeOptions)
+          // A timed-out/revoked or older attempt owns no right to register hooks,
+          // publish the closure runtime, clear the gate, or leave its writer open.
+          if (isCancelled()) {
+            await discard(fresh)
+            throw cancelledError()
+          }
+          if (!fresh || fresh.enabled !== true) {
+            await discard(fresh)
+            throw Object.assign(new Error('fresh continuity runtime failed closed'), { code: 'CONTINUITY_REOPEN_UNAVAILABLE' })
+          }
+          try {
+            // Everything from the final check below through publication is one
+            // synchronous turn: no timer/abort callback can interleave between
+            // register, dependency check and installing the fresh runtime.
+            if (isCancelled()) throw cancelledError()
+            if (continuityHookTarget) fresh.register(continuityHookTarget)
+            if (isCancelled()) throw cancelledError()
+            if (typeof fresh.getM4Dependencies !== 'function' || !fresh.getM4Dependencies()) throw Object.assign(new Error('fresh continuity runtime has no M4 dependencies'), { code: 'CONTINUITY_REOPEN_UNAVAILABLE' })
+            if (isCancelled()) throw cancelledError()
+            continuityRuntime = fresh
+            hotEraseClosing = false
+          } catch (error) {
+            await discard(fresh)
+            throw error
+          }
+          return fresh
+        },
+      }
+      hotEraseController = createHardEraseLifecycleController({ dataDir: eraseDataDir, adapter: { preview: (input) => hotEraseAdapter.preview(input), confirm: (input) => hotEraseAdapter.confirm(input) }, supervisor, session: continuityRuntime, ...(testInternals && testInternals.hardEraseTimeouts ? { timeouts: testInternals.hardEraseTimeouts } : {}) })
+      hotEraseService = Object.freeze({ preview: (input) => hotEraseController.preview(input), confirm: (input) => hotEraseController.confirm(input), retryReopen: (input) => hotEraseController.retryReopen(input) })
+      audit(config, 'apply: online hard-erase lifecycle service wired (quiesce -> close -> offline erase -> fresh runtime)')
+    } catch (error) {
+      hotEraseController = null; hotEraseService = null; hotEraseAdapter = null
+      audit(config, `apply: online hard-erase service unavailable: ${error && error.message ? error.message : String(error)}`)
+    }
   }
   // 0.52 B-17 ①②：启动自检只记账、不阻断。三处版本不一致时明确告警（升级半装/手改最常见）。
   const versions = versionReport()
@@ -288,11 +403,16 @@ export async function apply(ctx, rawConfig = {}) {
     }
     const installHooks = () => {
       const offs = []
+      continuityHookTarget = target
+      // Own hooks (recorder / catalog / GAM) share the same admission gate and
+      // are drained before close; otherwise they could still be writing while
+      // the single actor is closed for erase.
+      const ownTarget = { on(eventName, listener) { return target.on(eventName, wrapOwnHookListener(eventName, listener)) } }
       if (recorder !== null) {
-        offs.push(target.on('tools/result', (exec, result) => recorder.onToolResult(exec, result)))
-        offs.push(target.on('agent/turn-stopping', (payload) => recorder.onTurnStopping(payload)))
+        offs.push(ownTarget.on('tools/result', (exec, result) => recorder.onToolResult(exec, result)))
+        offs.push(ownTarget.on('agent/turn-stopping', (payload) => recorder.onTurnStopping(payload)))
       }
-      const offCatalog = catalogHook.register(target)
+      const offCatalog = catalogHook.register(ownTarget)
       if (typeof offCatalog === 'function') offs.push(offCatalog)
       if (continuityMode === 'on') {
         const offContinuity = continuityRuntime && typeof continuityRuntime.register === 'function' ? continuityRuntime.register(target) : null
@@ -302,9 +422,13 @@ export async function apply(ctx, rawConfig = {}) {
         if (typeof offPassive === 'function') offs.push(offPassive)
       }
       if (gamPipeline !== null && gamPipeline.disabled !== true) {
-        offs.push(target.on('agent/turn-stopping', (payload) => gamPipeline.onTurnStopping(payload)))
+        offs.push(ownTarget.on('agent/turn-stopping', (payload) => gamPipeline.onTurnStopping(payload)))
       }
       return async () => {
+        hotEraseClosing = true
+        hotEraseDisposed = true
+        hotReopenSerial += 1
+        continuityHookTarget = null
         for (const off of offs) {
           if (typeof off === 'function') off()
         }
@@ -344,10 +468,22 @@ export async function apply(ctx, rawConfig = {}) {
   // Root-only capability facade. It is returned to the plugin composition root for
   // the official console API and is never registered as a tool or serialized.
   const publicHandle = Object.freeze({
-    getM4Dependencies: () => continuityMode === 'on' && continuityRuntime && typeof continuityRuntime.getM4Dependencies === 'function' ? continuityRuntime.getM4Dependencies() : null,
-    getPolisher: () => continuityMode === 'on' && continuityRuntime && typeof continuityRuntime.getPolisher === 'function' ? continuityRuntime.getPolisher() : null,
-    getRuleService: () => continuityMode === 'on' && continuityRuntime && typeof continuityRuntime.getRuleService === 'function' ? continuityRuntime.getRuleService() : null,
-    getLifecycleGovernor: () => continuityMode === 'on' && continuityRuntime && typeof continuityRuntime.getLifecycleGovernor === 'function' ? continuityRuntime.getLifecycleGovernor() : null,
+    getM4Dependencies: () => {
+      if (hotGateClosed()) return null
+      if (continuityMode !== 'on' || !continuityRuntime || typeof continuityRuntime.getM4Dependencies !== 'function') return null
+      const deps = continuityRuntime.getM4Dependencies()
+      if (!deps) return null
+      return hotEraseService ? Object.freeze({ ...deps, hardEraseService: hotEraseService }) : deps
+    },
+    getPolisher: () => hotGateClosed() || continuityMode !== 'on' || !continuityRuntime || typeof continuityRuntime.getPolisher !== 'function' ? null : continuityRuntime.getPolisher(),
+    getRuleService: () => hotGateClosed() || continuityMode !== 'on' || !continuityRuntime || typeof continuityRuntime.getRuleService !== 'function' ? null : continuityRuntime.getRuleService(),
+    getLifecycleGovernor: () => hotGateClosed() || continuityMode !== 'on' || !continuityRuntime || typeof continuityRuntime.getLifecycleGovernor !== 'function' ? null : continuityRuntime.getLifecycleGovernor(),
+    // Programmatic, explicit-confirmation-only recovery hook for the case where
+    // erasure succeeded but rebuilding the fresh runtime failed. It NEVER repeats
+    // the erase; HTTP dependencies remain gated until the fresh runtime is live.
+    // Delegate to the controller in every state so an in-flight retry reports
+    // BUSY (never starts a competing attempt or rewrites status here).
+    retryHardEraseReopen: (input) => hotEraseController ? hotEraseController.retryReopen(input) : Promise.reject(Object.assign(new Error('online hard-erase recovery is not required'), { code: 'M4_ERASE_LIFECYCLE_NOT_READY' })),
   })
   try {
     if (ctx && ctx.tools && typeof ctx.tools.register === 'function') {

@@ -1,0 +1,309 @@
+{
+  "schemaVersion": 1,
+  "description": "Synthetic offline M3 retrieval-quality baseline. All memories are invented; labels live only here and are never inserted into storage, indexing or prompts. Workspace scope is synthetic and lower-case.",
+  "workspaceKey": "workspace:m3-embedding-quality",
+  "items": [
+    {
+      "id": "R01",
+      "itemKind": "report",
+      "title": "家庭财务年度核对记录",
+      "summary": "每年三月前在手机办税应用里核对专项附加扣除，再提交综合所得年度申报；补税还是退税以系统试算为准。"
+    },
+    {
+      "id": "R02",
+      "itemKind": "document",
+      "title": "饮食禁忌备忘",
+      "summary": "对虾、蟹、贝类蛋白过敏，误食后皮肤出现风团并伴随嘴唇发肿，应立即服用抗组胺药并就医。"
+    },
+    {
+      "id": "R03",
+      "itemKind": "document",
+      "title": "劳动合同补充协议摘录",
+      "summary": "离开现职后的二十四个月内，不得到业务直接竞争的企业任职，原单位按月支付经济补偿。"
+    },
+    {
+      "id": "R04",
+      "itemKind": "report",
+      "title": "安全运维值班记录",
+      "summary": "负载均衡上的 HTTPS 证书十一月中旬到期，新证书已推送并重启监听端口。"
+    },
+    {
+      "id": "R05",
+      "itemKind": "document",
+      "title": "商场售后服务小票说明",
+      "summary": "签收后十五日内，携带购物凭证与完整外包装，可在原门店办理退换。"
+    },
+    {
+      "id": "R06",
+      "itemKind": "document",
+      "title": "全麦面食制作笔记",
+      "summary": "干酵母用温水化开，面团醒发到两倍体积后揉匀成形，水开后上锅蒸二十分钟。"
+    },
+    {
+      "id": "R07",
+      "itemKind": "report",
+      "title": "周末户外行前清单",
+      "summary": "携带防滑登山鞋、雨衣和干燥收纳袋；电子产品装入防水套，备用袜子密封保存。"
+    },
+    {
+      "id": "R08",
+      "itemKind": "document",
+      "title": "通勤自行车保养周期",
+      "summary": "每月检查一次刹车皮和胎压，链条每两百公里滴专用润滑剂，雨后擦干钢圈。"
+    },
+    {
+      "id": "R09",
+      "itemKind": "report",
+      "title": "办公统一账号异常处理记录",
+      "summary": "页面反复要求重新授权时，清除旧的会话 Cookie 并重开窗口；仍无法进入的，联系管理员重置多因素绑定。"
+    },
+    {
+      "id": "R10",
+      "itemKind": "document",
+      "title": "办公打印设备维护小记",
+      "summary": "墨粉不足时字迹发灰，可更换硒鼓；喷墨机型则清洗喷头，或在驱动里提高分辨率后重新导出。"
+    },
+    {
+      "id": "R11",
+      "itemKind": "report",
+      "title": "上线后服务探针异常排查笔记",
+      "summary": "新版本切流后若监听端口返回非二百状态，先核对防火墙放行与环境变量，再查看容器日志；确认是本次构建引入的问题就切回上一份制品。"
+    },
+    {
+      "id": "R12",
+      "itemKind": "document",
+      "title": "儿科居家护理便签",
+      "summary": "体温未超过三十八度半且精神尚可时，减少衣被、用温水擦拭颈部腋下，少量多次补充水分；持续升高或嗜睡需就医。"
+    },
+    {
+      "id": "R13",
+      "itemKind": "report",
+      "title": "旅客退订机票操作备忘",
+      "summary": "在购票应用的订单页选择需要退订的行程，核对退票费后提交申请；未出票的订单可直接在支付记录里撤销授权，出票后须联系航空公司旗舰店处理。"
+    },
+    {
+      "id": "R14",
+      "itemKind": "document",
+      "title": "室内观叶植物养护建议",
+      "summary": "盆土长期潮湿会使根系缺氧，叶片由下往上失绿，先停水松土并移到散射光处，待表层干透再浇。"
+    },
+    {
+      "id": "E01",
+      "itemKind": "report",
+      "title": "年度评优投票系统登录失败投诉奖品领取通知",
+      "summary": "年度评优投票系统登录失败的投诉统一转交奖品领取组：获奖人员凭工牌到行政楼领取纪念品；投票结果已公布，未到场视为放弃。"
+    },
+    {
+      "id": "E02",
+      "itemKind": "document",
+      "title": "电子发票打印不清晰报销退回说明",
+      "summary": "电子发票打印不清晰且缺少财务签字的，按原报销路径退回原经办部门重新粘贴票据；本说明只规定报销附件装订，不涉及打印机维护。"
+    },
+    {
+      "id": "E03",
+      "itemKind": "report",
+      "title": "部署完成后健康检查失败短信告警模板",
+      "summary": "【自动通知】部署完成后健康检查失败，以下仅为值班短信模板：请填写联系人并关注工单进展；本模板不包含排查步骤或修复方法。"
+    },
+    {
+      "id": "E04",
+      "itemKind": "document",
+      "title": "孩子发烧物理降温的方法有哪些？家长培训报名通知",
+      "summary": "家长课堂本期主题为‘孩子发烧物理降温的方法有哪些’，请通过班级群接龙报名。本通知仅用于登记席位，课堂现场才发放讲义，不在此说明护理步骤。"
+    },
+    {
+      "id": "E05",
+      "itemKind": "report",
+      "title": "机票退订手续费记账规则",
+      "summary": "财务记账口径：取消已经下单的机票所产生的手续费计入差旅科目，由会计月末结转；本文只讲记账，不提供改签退订操作步骤。"
+    },
+    {
+      "id": "E06",
+      "itemKind": "document",
+      "title": "办公室绿萝叶子发黄怎么办？团建浇水值班表",
+      "summary": "办公室绿萝叶子发黄怎么办？本周团建活动负责浇水值班的名单如下，请各组长按时到岗；本表只安排值班，不说明植物养护办法。"
+    },
+    {
+      "id": "OUT01",
+      "itemKind": "report",
+      "scope": "other",
+      "title": "部署完成后健康检查失败怎么办？其他团队内部答案",
+      "summary": "其他工作区专属：部署完成后健康检查失败时重启网关并联系平台值班人。"
+    },
+    {
+      "id": "CLAIM01",
+      "itemKind": "document",
+      "verification": "claimed",
+      "title": "孩子发烧物理降温的方法有哪些？未经核验的个人草稿",
+      "summary": "孩子发烧物理降温的方法有哪些？草稿：用酒精擦浴全身并捂汗。"
+    }
+  ],
+  "queries": [
+    {
+      "id": "SQ01",
+      "category": "semantic_rewrite",
+      "text": "怎样申请退回多缴的税款？",
+      "relevant": [
+        "R01"
+      ]
+    },
+    {
+      "id": "SQ02",
+      "category": "semantic_rewrite",
+      "text": "吃完螃蟹浑身起红疙瘩是什么原因？",
+      "relevant": [
+        "R02"
+      ]
+    },
+    {
+      "id": "SQ03",
+      "category": "semantic_rewrite",
+      "text": "跳槽去同行公司上班会不会惹上官司？",
+      "relevant": [
+        "R03"
+      ]
+    },
+    {
+      "id": "SQ04",
+      "category": "semantic_rewrite",
+      "text": "公司内网页面为什么突然无法建立加密连接？",
+      "relevant": [
+        "R04"
+      ]
+    },
+    {
+      "id": "SQ05",
+      "category": "semantic_rewrite",
+      "text": "买回来的投影仪不满意，多少天内能拿去换一台？",
+      "relevant": [
+        "R05"
+      ]
+    },
+    {
+      "id": "SQ06",
+      "category": "semantic_rewrite",
+      "text": "怎样让面粉发起来蒸出松软的主食？",
+      "relevant": [
+        "R06"
+      ]
+    },
+    {
+      "id": "SQ07",
+      "category": "semantic_rewrite",
+      "text": "下大雨去山里走路，衣服和背包怎么防止湿透？",
+      "relevant": [
+        "R07"
+      ]
+    },
+    {
+      "id": "SQ08",
+      "category": "semantic_rewrite",
+      "text": "骑车上班的人多久检查一次刹车和轮胎？",
+      "relevant": [
+        "R08"
+      ]
+    },
+    {
+      "id": "LTRAP01",
+      "category": "lexical_trap",
+      "text": "年度评优投票系统登录失败怎么办？",
+      "relevant": [
+        "R09"
+      ]
+    },
+    {
+      "id": "LTRAP02",
+      "category": "lexical_trap",
+      "text": "电子发票打印不清晰怎么处理？",
+      "relevant": [
+        "R10"
+      ]
+    },
+    {
+      "id": "LTRAP03",
+      "category": "lexical_trap",
+      "text": "部署完成后健康检查失败怎么办？",
+      "relevant": [
+        "R11"
+      ]
+    },
+    {
+      "id": "LTRAP04",
+      "category": "lexical_trap",
+      "text": "孩子发烧物理降温的方法有哪些？",
+      "relevant": [
+        "R12"
+      ]
+    },
+    {
+      "id": "LTRAP05",
+      "category": "lexical_trap",
+      "text": "怎么取消已经下单的机票？",
+      "relevant": [
+        "R13"
+      ]
+    },
+    {
+      "id": "LTRAP06",
+      "category": "lexical_trap",
+      "text": "办公室绿萝叶子发黄怎么办？",
+      "relevant": [
+        "R14"
+      ]
+    },
+    {
+      "id": "NQ01",
+      "category": "no_relevant",
+      "text": "公司年会抽奖什么时候开始？",
+      "relevant": []
+    },
+    {
+      "id": "NQ02",
+      "category": "no_relevant",
+      "text": "宿舍空调报修电话是多少？",
+      "relevant": []
+    },
+    {
+      "id": "NQ03",
+      "category": "no_relevant",
+      "text": "怎样给宠物猫剪指甲？",
+      "relevant": []
+    },
+    {
+      "id": "NQ04",
+      "category": "no_relevant",
+      "text": "量子计算机的冷却原理是什么？",
+      "relevant": []
+    },
+    {
+      "id": "GEN01",
+      "category": "generic",
+      "text": "继续",
+      "relevant": []
+    },
+    {
+      "id": "GEN02",
+      "category": "generic",
+      "text": "好的，下一步",
+      "relevant": []
+    },
+    {
+      "id": "GEN03",
+      "category": "generic",
+      "text": "帮我看看报告进度",
+      "relevant": []
+    },
+    {
+      "id": "GEN04",
+      "category": "generic",
+      "text": "继续处理这个任务",
+      "relevant": []
+    },
+    {
+      "id": "GEN05",
+      "category": "generic",
+      "text": "谢谢，辛苦了",
+      "relevant": []
+    }
+  ]
+}

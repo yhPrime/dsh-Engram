@@ -52,6 +52,32 @@ export async function createContinuityPluginRuntime(options = {}) {
   // closed: no longer accepts new work after close() begins. shut: underlying resources are being/have been released.
   // Keeping them separate lets close() drain tool-fact and semantic queue work before journal/actor shutdown.
   let closed = false; let shut = false; let closingPromise = null; let flushing = false; let flushScheduled = false; let idleWaiters = []
+  // Hot-erase quiescence: stop admitting host events, then wait for every
+  // already-admitted listener invocation (and all local background work) to
+  // settle BEFORE close() releases the single SQLite writer. Never a timeout
+  // here: the supervisor bounds the wait and fails closed without stealing locks.
+  let quiescing = false; let quiescePromise = null
+  const activeInvocations = new Set()
+  function registerGatedListener(target, eventName, listener) {
+    return target.on(eventName, function gatedContinuityListener(...args) {
+      if (closed || quiescing) {
+        // A pre-step waterfall must still reach the rest of the pipeline. While
+        // quiescing this plugin contributes no memory work and no writes.
+        if (eventName === 'agent/pre-step') {
+          const next = args.length > 0 && typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null
+          if (next) return next(...args)
+        }
+        return undefined
+      }
+      const result = listener.apply(this, args)
+      if (result && typeof result.then === 'function') {
+        const tracked = Promise.resolve(result).finally(() => { activeInvocations.delete(tracked); wakeIdle() })
+        activeInvocations.add(tracked)
+        return tracked
+      }
+      return result
+    })
+  }
   const pendingTools = new Set()
   const activeUnsubscribers = new Set()
   let lastSemanticMetadata = null
@@ -145,13 +171,18 @@ export async function createContinuityPluginRuntime(options = {}) {
         embed(text, embedOptions) { if (!embeddingCoordinator || !embeddingCoordinator.models.available) return Promise.reject(Object.assign(new Error('embedding index is not ready'), { code: 'EMBEDDING_INDEX_CLOSED' })); return embeddingCoordinator.models.embed(text, embedOptions) },
       })
     }
-    associationHandle = createM3AssociationProvider({ dataDir, reader: m3Reader, tokenize: tokenizerFunction, tokenizerId: TOKENIZER_ID, ...(options.associationOptions || {}), ...(embeddingModels ? { models: embeddingModels } : {}) })
+    // Production recall includes the conservative read-only legacy GAM/experience
+    // source. Its rows are lexical historical associations only; they never act as
+    // current verified facts or dense vectors. Direct provider callers stay opt-in.
+    associationHandle = createM3AssociationProvider({ dataDir, reader: m3Reader, tokenize: tokenizerFunction, tokenizerId: TOKENIZER_ID, ...(options.associationOptions || {}), legacyMemory: { enabled: true }, ...(embeddingModels ? { models: embeddingModels } : {}) })
     visibleAssociation = createVisibleMemoryAssociationProvider({ dataDir, baseProvider: associationHandle.provider, onError: (error, info) => auditSafe(audit, `continuity: visible memory association ${short(info && info.stage || 'unknown')} ${short(error && (error.code || error.message) || error)}`) })
     associationProvider = visibleAssociation
     const defaultPolishRoute = async (sessionId) => { try { if (typeof options.getSessionRoute === 'function' && sessionId) { const selected = await options.getSessionRoute(sessionId); if (selected && selected.provider && selected.model) return { provider: selected.provider, model: selected.model } } } catch { /* fall through to host default route */ } return undefined }
     const polishFn = createPolishProvider({ ...(options.polishOptions || {}), ctx, getRoute: defaultPolishRoute })
     polisher = Object.freeze({ optimize: polishFn, getLastRunMetadata: () => typeof polishFn.getLastRunMetadata === 'function' ? polishFn.getLastRunMetadata() : null })
-    nominationService = createNominationService({ getM4: () => runtime ? runtime.m4 : null, ...(options.nominationOptions || {}) })
+    // Auto-pinned user memories inherit the same fixed local-console principal as memoryService.
+    // This is a trusted runtime projection, never model output or a client-supplied owner.
+    nominationService = createNominationService({ getM4: () => runtime ? runtime.m4 : null, ...(options.nominationOptions || {}), autoPinOwnerUserId: 'local-desktop-user' })
     lifecycleGovernor = createLifecycleGovernor({ ...(options.lifecycleOptions || {}), runtime, ...(typeof options.getLifecycleConfig === 'function' ? { getConfig: options.getLifecycleConfig } : {}) })
     if (typeof options.candidateProvider === 'function') provider = options.candidateProvider
     else {
@@ -250,7 +281,7 @@ export async function createContinuityPluginRuntime(options = {}) {
   }
 
   function onToolResult(exec, result) {
-    if (closed) return
+    if (closed || quiescing) return
     // The host emits this as an observation, not an awaited lifecycle step. Never throw into the tool pipeline.
     const task = (async () => {
       try {
@@ -284,7 +315,7 @@ export async function createContinuityPluginRuntime(options = {}) {
     const receiptTarget = {
       on(eventName, listener) {
         if (eventName !== 'agent/pre-step' || typeof listener !== 'function') return target.on(eventName, listener)
-        return target.on(eventName, function meterAwarePreStep(...args) {
+        return registerGatedListener(target, eventName, function meterAwarePreStep(...args) {
           const next = args.length > 0 && typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null
           let originalLength = null
           let wrappedNext = next
@@ -313,17 +344,20 @@ export async function createContinuityPluginRuntime(options = {}) {
     }
     const offA = assembler.register(receiptTarget)
     if (typeof offA === 'function') disposers.push(offA)
-    try { const offB = bridge.attach(target); if (typeof offB === 'function') disposers.push(offB) } catch (error) { auditSafe(audit, `continuity: host bridge attach failed: ${short(error && error.message || error)}`) }
-    try { const offMeter = meterObserver.attach(target); if (typeof offMeter === 'function') disposers.push(offMeter) } catch (error) { auditSafe(audit, `continuity: meter observer attach failed: ${short(error && error.message || error)}`) }
+    // Every runtime-owned listener goes through the admission gate, including
+    // bridge/meter listeners that write through the actor.
+    const gatedTarget = new Proxy(target, { get(t, prop) { if (prop === 'on') return (eventName, listener) => registerGatedListener(t, eventName, listener); const value = Reflect.get(t, prop, t); return typeof value === 'function' ? value.bind(t) : value } })
+    try { const offB = bridge.attach(gatedTarget); if (typeof offB === 'function') disposers.push(offB) } catch (error) { auditSafe(audit, `continuity: host bridge attach failed: ${short(error && error.message || error)}`) }
+    try { const offMeter = meterObserver.attach(gatedTarget); if (typeof offMeter === 'function') disposers.push(offMeter) } catch (error) { auditSafe(audit, `continuity: meter observer attach failed: ${short(error && error.message || error)}`) }
     try {
-      const offTools = target.on('tools/result', onToolResult)
+      const offTools = registerGatedListener(target, 'tools/result', onToolResult)
       if (typeof offTools === 'function') disposers.push(offTools)
     } catch (error) { auditSafe(audit, `continuity: tools/result attach failed: ${short(error && error.message || error)}`) }
     // Governance is a post-turn, single-flight maintenance task, never in pre-step.
     // runOnce reads live settings itself; off is a no-op, shadow only records a report.
     try {
-      const offGovernance = target.on('agent/turn-stopping', () => {
-        if (closed || !lifecycleGovernor) return
+      const offGovernance = registerGatedListener(target, 'agent/turn-stopping', () => {
+        if (closed || quiescing || !lifecycleGovernor) return
         const task = (async () => { await new Promise((resolve) => setImmediate(resolve)); if (shut) return; try { const report = await lifecycleGovernor.runOnce({}); if (report && report.skipped !== true) auditSafe(audit, `continuity: post-turn lifecycle mode=${short(report.effectiveMode)} scanned=${short(report.counts && report.counts.scanned)} applied=${short(report.counts && report.counts.applied)} warnings=${short(report.warnings || [])}`) } catch (error) { auditSafe(audit, `continuity: post-turn lifecycle failed: ${short(error && (error.code || error.message) || error)}`) } })()
         pendingLifecycleRuns.add(task)
         void task.finally(() => { pendingLifecycleRuns.delete(task); wakeIdle() })
@@ -352,9 +386,28 @@ export async function createContinuityPluginRuntime(options = {}) {
     }
   }
 
+  function quiesce() {
+    if (closed) return closingPromise || Promise.reject(Object.assign(new Error('continuity runtime is already closed'), { code: 'CONTINUITY_RUNTIME_CLOSED' }))
+    if (quiescePromise) return quiescePromise
+    quiescing = true
+    // Stop admitting host events immediately; disposers are idempotent.
+    for (const off of [...activeUnsubscribers]) { try { off() } catch { /* best effort */ } }
+    wakeIdle()
+    quiescePromise = (async () => {
+      for (;;) {
+        if (activeInvocations.size > 0) { await Promise.allSettled([...activeInvocations]); continue }
+        await whenIdle()
+        if (activeInvocations.size > 0) continue
+        if (pendingTools.size > 0 || flushing || flushScheduled || artifactIndexDrain || embeddingStartup || embeddingDrain || embeddingNeed) continue
+        return true
+      }
+    })().catch((error) => { quiescePromise = null; throw error })
+    return quiescePromise
+  }
+
   function close() {
     if (closingPromise) return closingPromise
-    closed = true
+    closed = true; quiescing = true
     // Direct API callers may not have retained/invoked the disposer returned by register().
     // Unsubscribe all still-active registrations before draining; off() remains idempotent.
     for (const off of [...activeUnsubscribers]) { try { off() } catch { /* best effort */ } }
@@ -398,7 +451,7 @@ export async function createContinuityPluginRuntime(options = {}) {
     return closingPromise
   }
 
-  return Object.freeze({ enabled: true, initError: null, semanticProviderAvailable: typeof provider === 'function', register, close, whenIdle, getRuntime: () => runtime, getJournal: () => journal, getAssembler: () => assembler, getBridge: () => bridge, getMeterObserver: () => meterObserver, getRealTokenizer: () => realTokenizer, getSemanticProvider: () => provider, getLastSemanticMetadata: () => lastSemanticMetadata, getRuleService: () => closed ? null : ruleService, getRuleReviewer: () => closed ? null : ruleReviewer, getRulesProvider: () => closed ? null : rulesProvider, getAssociationProvider: () => closed ? null : associationProvider, getPolisher: () => closed ? null : polisher, getNominationService: () => closed ? null : nominationService, getLifecycleGovernor: () => closed ? null : lifecycleGovernor, getEmbeddingProvider: () => closed ? null : localEmbeddingProvider, getEmbeddingIndex: () => embeddingCoordinator ? embeddingCoordinator.status() : null, getEmbeddingModels: () => embeddingModels, getMemoryService: () => closed ? null : memoryService, getM4Dependencies: () => closed ? null : ({ enabled: true, migrated: true, ruleService, polishService: polisher, memoryService, readService: runtime ? runtime.m4.read : null, flags: { continuityAssembly: true } }), get closed() { return closed } })
+  return Object.freeze({ enabled: true, initError: null, semanticProviderAvailable: typeof provider === 'function', register, quiesce, close, whenIdle, getRuntime: () => runtime, getJournal: () => journal, getAssembler: () => assembler, getBridge: () => bridge, getMeterObserver: () => meterObserver, getRealTokenizer: () => realTokenizer, getSemanticProvider: () => provider, getLastSemanticMetadata: () => lastSemanticMetadata, getRuleService: () => closed || quiescing ? null : ruleService, getRuleReviewer: () => closed || quiescing ? null : ruleReviewer, getRulesProvider: () => closed || quiescing ? null : rulesProvider, getAssociationProvider: () => closed || quiescing ? null : associationProvider, getPolisher: () => closed || quiescing ? null : polisher, getNominationService: () => closed || quiescing ? null : nominationService, getLifecycleGovernor: () => closed || quiescing ? null : lifecycleGovernor, getEmbeddingProvider: () => closed || quiescing ? null : localEmbeddingProvider, getEmbeddingIndex: () => embeddingCoordinator ? embeddingCoordinator.status() : null, getEmbeddingModels: () => embeddingModels, getMemoryService: () => closed || quiescing ? null : memoryService, getM4Dependencies: () => closed || quiescing ? null : ({ enabled: true, migrated: true, ruleService, polishService: polisher, memoryService, readService: runtime ? runtime.m4.read : null, flags: { continuityAssembly: true } }), get closed() { return closed }, get quiescing() { return quiescing } })
 }
 
 export default createContinuityPluginRuntime

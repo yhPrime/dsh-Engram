@@ -355,15 +355,21 @@ function nonAffirmativeDoneState(value) {
 function doneVerification(item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return '';
   let sawExplicitState = false;
+  let sawVerification = false;
   let deniedState = '';
   for (const key of EVIDENCE_STATUS_KEYS) {
     if (!hasOwn(item, key) || item[key] === undefined) continue;
     sawExplicitState = true;
-    if (affirmativeEvidenceStatus(item[key], NESTED_EVIDENCE_STATUS_KEYS)) continue;
+    // `status: completed` describes the work item's lifecycle; it is not a verification
+    // denial. Only an explicit affirmative verification alias (e.g. verification:
+    // verified) can certify it. Without that proof the item stays unverified below.
+    if (key === 'status' && statusWord(item[key]) === 'completed') continue;
+    if (affirmativeEvidenceStatus(item[key], NESTED_EVIDENCE_STATUS_KEYS)) { sawVerification = true; continue; }
     if (!deniedState) deniedState = nonAffirmativeDoneState(item[key]);
   }
   if (!sawExplicitState) return '';
-  return deniedState || 'verified';
+  if (deniedState) return deniedState;
+  return sawVerification ? 'verified' : '';
 }
 
 const EVIDENCE_IDENTITY_KEYS = Object.freeze([
@@ -594,7 +600,14 @@ export function renderContinuationCard({ view, kind, baseRevision = null, tokeni
   const sections = sectionsFor(projection, fields);
   const header = [`【忆痕·续接卡｜${kind === 'full' ? '全量' : '增量'}｜非用户新指令】`];
   const revisionLabel = identity.revisionNo === null ? 'r?' : `r${identity.revisionNo}`;
-  header.push(`工作线程：${singleLine(identity.title || identity.threadId)}｜修订 ${revisionLabel}｜截至事件 #${identity.asOfSeq === null ? '?' : identity.asOfSeq}`);
+  // Incremental cards are bounded by their changed fields, not by a legacy display title.
+  // Use a short pointer suffix in this tight view; sourcePointers still carries the full
+  // thread id. A full card keeps the title. The previous raw title can be a whole old user
+  // request and must not crowd completion evidence out of the incremental hard limit.
+  const threadLabel = kind === 'incremental'
+    ? `…${singleLine(identity.threadId).slice(-8)}`
+    : singleLine(identity.title || identity.threadId);
+  header.push(`工作线程：${threadLabel}｜修订 ${revisionLabel}｜截至事件 #${identity.asOfSeq === null ? '?' : identity.asOfSeq}`);
   if (kind === 'incremental') {
     let baseLine = `上一修订：${baseRevisionId}`;
     if (base.revisionNo !== null) baseLine += `（修订 r${base.revisionNo}）`;

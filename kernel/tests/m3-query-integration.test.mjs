@@ -61,8 +61,12 @@ const REPORT_ITEM = {
 
 function makeDir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-engram-m3-int-'))
-  t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }) } catch {} })
   return dir
+}
+const deferredCleanups = new WeakMap()
+function deferredCleanup(t, fn) {
+  if (!deferredCleanups.has(t)) deferredCleanups.set(t, [])
+  deferredCleanups.get(t).push(fn)
 }
 function makeM1Dir(dir) {
   fs.mkdirSync(dir, { recursive: true })
@@ -75,7 +79,13 @@ async function setup(t) {
   const dir = makeDir(t)
   makeM1Dir(dir)
   const actor = await openM2Runtime({ dataDir: dir, actor: 'm3-query-int-test', actorId: 'm3:int' })
-  t.after(async () => { try { await actor.close() } catch {} })
+  // Single teardown hook: close later-created handles LIFO, then the actor, and only then remove the directory.
+  t.after(async () => {
+    const pending = deferredCleanups.get(t) || []
+    for (let i = pending.length - 1; i >= 0; i -= 1) { try { await pending[i]() } catch {} }
+    try { await actor.close() } catch {}
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch {}
+  })
   await actor.m2.startThread({ threadId: THREAD, workspaceKey: WS, title: 'SQLite 迁移锁超时回滚修复', userText: '继续当前工作', view: structuredClone(VIEW), at: T0 })
   await actor.m2.applyBinding({ sessionId: SESSION, workspaceKey: WS, currentUserFact: { explicitThreadId: THREAD }, at: T1 })
   return { dir, actor }
@@ -119,7 +129,7 @@ async function makeAssembler(t, fx, associationProvider) {
     rulesProvider,
     associationProvider,
   })
-  t.after(async () => { try { await asm.close() } catch {} })
+  deferredCleanup(t, async () => { try { await asm.close() } catch {} })
   return asm
 }
 
@@ -147,7 +157,7 @@ test('M3-Q-INT-01 real ledger verified report anchors the query bundle; gated as
 
   const reader = createInMemoryMemoryReader({ items: [REPORT_ITEM] })
   const handle = createM3AssociationProvider({ dataDir: fx.dir, reader, models: { available: false } })
-  t.after(() => { try { handle.close() } catch {} })
+  deferredCleanup(t, () => { try { handle.close() } catch {} })
 
   const payload = hostPayload(HISTORICAL)
   const direct = await handle.provider(providerContext(fx.dir, payload))
@@ -164,7 +174,7 @@ test('M3-Q-INT-01 real ledger verified report anchors the query bundle; gated as
   const sources = new Map(trace0.sources.map((s) => [s.id, s]))
   assert.equal(sources.get('memory.deliverable').status, 'available')
   assert.equal(sources.get('memory.experience').status, 'unavailable')
-  assert.equal(sources.get('memory.experience').reason, 'm1-experience-source-not-wired')
+  assert.equal(sources.get('memory.experience').reason, 'legacy-reader-not-configured')
   assert.equal(sources.get('model.embed').status, 'unavailable')
   assert.equal(direct.association[0].text.startsWith(ASSOCIATION_HEADER + '\n'), true)
   assert.equal(direct.association[0].text.includes('SQLite 迁移锁超时回滚经验'), true)
@@ -219,7 +229,7 @@ test('M3-Q-INT-02 short generic turn "继续" does not trigger long-term search 
   const fx = await setup(t)
   const reader = createInMemoryMemoryReader({ items: [REPORT_ITEM] })
   const handle = createM3AssociationProvider({ dataDir: fx.dir, reader, models: { available: false } })
-  t.after(() => { try { handle.close() } catch {} })
+  deferredCleanup(t, () => { try { handle.close() } catch {} })
   const asm = await makeAssembler(t, fx, handle.provider)
   const decision = hostDecision('继续')
   const result = await asm.listener(hostPayload('继续'), async () => decision)
@@ -241,7 +251,7 @@ test('M3-Q-INT-02 short generic turn "继续" does not trigger long-term search 
 test('M3-Q-INT-03 without a configured M3 reader the provider reports unavailable and the assembler still appends rules and card', async (t) => {
   const fx = await setup(t)
   const handle = createM3AssociationProvider({ dataDir: fx.dir, models: { available: false } })
-  t.after(() => { try { handle.close() } catch {} })
+  deferredCleanup(t, () => { try { handle.close() } catch {} })
   const payload = hostPayload(HISTORICAL)
   const direct = await handle.provider(providerContext(fx.dir, payload))
   assert.equal(direct.trace.needRetrieval, true)
@@ -273,7 +283,7 @@ test('M3-Q-INT-04 ambiguous "上次那份报告" lists candidates only and injec
   ]
   const reader = createInMemoryMemoryReader({ items })
   const handle = createM3AssociationProvider({ dataDir: fx.dir, reader, models: { available: false } })
-  t.after(() => { try { handle.close() } catch {} })
+  deferredCleanup(t, () => { try { handle.close() } catch {} })
   const utterance = '上次那份报告里锁超时是怎么解决的？'
   const payload = hostPayload(utterance)
   const direct = await handle.provider(providerContext(fx.dir, payload))
@@ -326,7 +336,7 @@ test('M3-Q-INT-05 a failing retrieval reader is isolated: zero association, expl
     searchLexical() { throw new Error('synthetic offline index') },
   }
   const handle = createM3AssociationProvider({ dataDir: fx.dir, reader: brokenReader, models: { available: false } })
-  t.after(() => { try { handle.close() } catch {} })
+  deferredCleanup(t, () => { try { handle.close() } catch {} })
   const asm = await makeAssembler(t, fx, handle.provider)
   const payload = hostPayload(HISTORICAL)
   const decision = hostDecision(HISTORICAL)
