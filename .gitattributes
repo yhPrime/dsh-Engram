@@ -5,3 +5,5 @@
 *.tgz binary
 *.zip binary
 *.woff2 binary
+# 测试 TAP 是逐字节哈希的原始证据，禁止 Git 自动改写行尾。
+*.tap.txt -text -eol

@@ -29,6 +29,7 @@ import {
   writeStoreStateAtomic, primaryDbPath, openReadIndex, openWriteActor, probeRuntimeCapabilities, readSchemaVersion,
 } from '../../../kernel/persistence/index.js'
 import { normalizeNodeInput, normalizePointerInput } from '../../../kernel/persistence/gam-repository.js'
+import { verifyBackup } from '../../../kernel/persistence/backup.js'
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url)
 const TOOL_VERSION = 1
@@ -159,7 +160,7 @@ function parseArgs(argv) {
   return out;
 }
 
-function seedSimpleTables(db, counts) {
+function seedSimpleTables(db, counts, materializeL0Dir = null) {
   const baseIso = iso(BASE_EPOCH_MS);
   const expInsert = db.prepare('INSERT INTO experience_index(id, type_id, type_name, family, kind, task_id, step_index, step_total, failed_step, intent, action, outcome, quality_g, expected_g, prediction_error, hits, retrievals, state_json, labels_json, context_json, artifacts_json, deleted_at, superseded_by, volatility, last_seen_at, source_file, source_line, source_row_hash, indexed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
   const outcomes = ['accepted', 'success', 'partial', 'unknown', 'failed', 'corrected', 'aborted'];
@@ -188,9 +189,16 @@ function seedSimpleTables(db, counts) {
     withImmediateTransaction(db, () => { for (let i = start; i < end; i++) {
       const text = 'SYNTHETIC_PAGE ' + pad(i) + ' ' + makeText(rngFor('page:' + i), 1, 1).slice(0, 300);
       const bytes = Buffer.from(text, 'utf8'); const hash = sha256Hex(bytes);
-      pageInsert.run('page_' + hash, 'page', 'sha256', hash, 'hot', 'l0/pages/' + hash.slice(0, 2) + '/' + hash + '.txt', null, null, 'identity', hash, bytes.length, bytes.length, 'text/plain; charset=utf-8', canonicalJson({ benchmark: true, ordinal: i }), 'present', baseIso, baseIso);
+      const relPath = 'l0/pages/' + hash.slice(0, 2) + '/' + hash + '.txt';
+      pageInsert.run('page_' + hash, 'page', 'sha256', hash, 'hot', relPath, null, null, 'identity', hash, bytes.length, bytes.length, 'text/plain; charset=utf-8', canonicalJson({ benchmark: true, ordinal: i }), 'present', baseIso, baseIso);
+      if (materializeL0Dir) {
+        const payloadPath = path.join(materializeL0Dir, ...relPath.split('/'));
+        fs.mkdirSync(path.dirname(payloadPath), { recursive: true });
+        fs.writeFileSync(payloadPath, bytes);
+      }
     } });
   }
+  return { pages: counts.pages, materialized: materializeL0Dir !== null };
 }
 
 function seedGraph(db, counts, batchSize, progress) {
@@ -914,8 +922,12 @@ function seedProbeFixture(tempDir, opts, log) {
     db.exec('PRAGMA cache_size=-131072');
     const fixtureLoad = { strategy: 'benchmark-local synthetic fixture load only', journalModeBefore, journalModeDuring: String(db.prepare('PRAGMA journal_mode').get().journal_mode), synchronousDuring: Number(db.prepare('PRAGMA synchronous').get().synchronous), cacheSizeKiB: 131072 };
     log('seeding synthetic 1x simple tables (fixture-only journal_mode=' + fixtureLoad.journalModeDuring + ', synchronous=OFF)');
-    seedSimpleTables(db, counts);
-    log('seeding synthetic 1x graph with fast fixture seeder');
+    // Controls materialize the same synthetic text bytes that l0_objects registers, so
+    // backup.create can produce and verify a truly self-contained snapshot. This writes
+    // only under the freshly created probe tempDir; the row/file hashes stay identical.
+    const materializeL0 = opts.probeMaterializeL0 !== false;
+    const simpleTables = seedSimpleTables(db, counts, materializeL0 ? tempDir : null);
+    log('seeding synthetic 1x graph with fast fixture seeder (L0 payload materialized=' + simpleTables.materialized + ')');
     const seedStart = performance.now();
     const seed = seedGraphFast(db, counts, opts.seedBatch, (label, done, total) => log('seed ' + label + ' ' + done + '/' + total), opts.seedCheckpointBatches, false);
     const seedMs = round(performance.now() - seedStart);
@@ -923,7 +935,7 @@ function seedProbeFixture(tempDir, opts, log) {
     db.exec('PRAGMA journal_mode=WAL');
     fixtureLoad.restoredJournalMode = String(db.prepare('PRAGMA journal_mode').get().journal_mode); fixtureLoad.restoredSynchronous = Number(db.prepare('PRAGMA synchronous').get().synchronous);
     const checkpointTruncate = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all(); fixtureLoad.restoreCheckpoint = checkpointTruncate;
-    return { counts, seed, seedMs, checkpointTruncate, fixtureLoad };
+    return { counts, seed, seedMs, checkpointTruncate, fixtureLoad, simpleTables };
   } finally { try { db.close(); } catch (e) { /* ignore */ } }
 }
 function probeCleanup(evidence, tempDir, opts) {
@@ -946,7 +958,7 @@ async function runSaturationProbe(opts) {
   let actor = null; let readIndex = null;
   try {
     const seeded = seedProbeFixture(tempDir, opts, log); mark('seed');
-    evidence.seed = { seedMode: 'fast', counts: seeded.counts, seedGraphMs: seeded.seedMs, themeNodes: seeded.seed.themeCount, atomicNodes: seeded.seed.atomicCount, checkpointTruncate: seeded.checkpointTruncate, pagesMaterialized: false };
+    evidence.seed = { seedMode: 'fast', counts: seeded.counts, seedGraphMs: seeded.seedMs, themeNodes: seeded.seed.themeCount, atomicNodes: seeded.seed.atomicCount, checkpointTruncate: seeded.checkpointTruncate, pagesMaterialized: seeded.simpleTables.materialized, l0Payloads: seeded.simpleTables.pages, l0PayloadNote: 'controls materialize real synthetic L0 text files under tempDir for self-contained backup verification' };
     const failures = []; actor = await openProbeActor(tempDir, queueLimit, failures); evidence.actorOpenFailures = failures; mark('actorOpen');
     readIndex = openReadIndex(tempDir); mark('readIndexOpen');
     const dbRead = readIndex._connection; evidence.dbPragmasReadOrdered = collectDbPragmas(dbRead); evidence.seedCounts = readCounts(dbRead); evidence.pageSize = Number(dbRead.prepare('PRAGMA page_size').get().page_size);
@@ -996,7 +1008,7 @@ async function runSaturationProbe(opts) {
 function summarizeProbeJob(rec) {
   let resultKeys = null; let resultText = null; let truncated = false;
   if (rec.result !== undefined && rec.result !== null) { try { resultKeys = rec.result && typeof rec.result === 'object' ? Object.keys(rec.result) : null; const text = JSON.stringify(rec.result); if (text && text.length > 5000) { resultText = text.slice(0, 5000) + '...[truncated]'; truncated = true; } else resultText = text; } catch (e) { resultText = String(rec.result); } }
-  return { op: rec.op, payload: rec.payload, status: rec.status, code: rec.code || null, error: rec.error || null, resultKeys, resultText, resultTruncated: truncated };
+  return { op: rec.op, payload: rec.payload, status: rec.status, code: rec.code || null, error: rec.error || null, resultKeys, resultText, resultTruncated: truncated, offlineVerification: rec.verification || null };
 }
 async function runMaintenanceAb(opts) {
   const startedAt = Date.now(); const startedPerf = performance.now(); const phasesMs = {}; let markAt = performance.now();
@@ -1010,7 +1022,7 @@ async function runMaintenanceAb(opts) {
   let actor = null; let readIndex = null;
   try {
     const seeded = seedProbeFixture(tempDir, opts, log); mark('seed');
-    evidence.seed = { seedMode: 'fast', counts: seeded.counts, seedGraphMs: seeded.seedMs, themeNodes: seeded.seed.themeCount, atomicNodes: seeded.seed.atomicCount, checkpointTruncate: seeded.checkpointTruncate, pagesMaterialized: false };
+    evidence.seed = { seedMode: 'fast', counts: seeded.counts, seedGraphMs: seeded.seedMs, themeNodes: seeded.seed.themeCount, atomicNodes: seeded.seed.atomicCount, checkpointTruncate: seeded.checkpointTruncate, pagesMaterialized: seeded.simpleTables.materialized, l0Payloads: seeded.simpleTables.pages, l0PayloadNote: 'controls materialize real synthetic L0 text files under tempDir for self-contained backup verification' };
     const failures = []; actor = await openProbeActor(tempDir, opts.queueLimit, failures); evidence.actorOpenFailures = failures; mark('actorOpen');
     readIndex = openReadIndex(tempDir); mark('readIndexOpen'); const dbRead = readIndex._connection;
     evidence.dbPragmasReadOrdered = collectDbPragmas(dbRead); evidence.seedCounts = readCounts(dbRead); evidence.pageSize = Number(dbRead.prepare('PRAGMA page_size').get().page_size);
@@ -1041,7 +1053,19 @@ async function runMaintenanceAb(opts) {
     evidence.withMaintenance.readWallMs = round(performance.now() - tB); mark('B_withMaintenance');
     await new Promise((resolve) => { const done = () => { if (jobs.every((j) => j.status !== 'pending')) resolve(); else setTimeout(done, 25); }; done(); });
     mark('maintenanceSettled');
+    // Independently re-read every snapshot and verify DB hash/integrity/schema/counts and
+    // every listed L0 payload file before temp cleanup. A rejected backup cannot pass.
+    for (const rec of jobs) {
+      if (rec.op !== 'backup.create') continue;
+      if (rec.status !== 'fulfilled' || !rec.result || rec.result.ok !== true || typeof rec.result.backupDir !== 'string') { rec.verification = { ok: false, error: 'backup job not fulfilled; verifyBackup not run' }; continue; }
+      try {
+        const v = verifyBackup(rec.result.backupDir);
+        rec.verification = { ok: v.ok === true && v.kind === 'sqlite' && v.integrity === 'ok' && v.foreignKeys === 'ok', kind: v.kind, integrity: v.integrity, foreignKeys: v.foreignKeys, schemaVersion: v.schemaVersion, counts: v.counts, l0Verified: v.l0Verified, fileCount: v.fileCount, totalBytes: v.totalBytes, dbSha256: v.dbSha256 };
+      } catch (err) { rec.verification = { ok: false, error: String(err && err.message || err), code: err && err.code || null }; }
+    }
     evidence.withMaintenance.jobs = jobs.map(summarizeProbeJob);
+    const backupJobs = jobs.filter((j) => j.op === 'backup.create');
+    const backupsVerified = backupJobs.every((j) => j.status === 'fulfilled' && j.result && j.result.ok === true && j.verification && j.verification.ok === true);
     const statsAfter = await actor.stats(); const finalCounts = readCounts(dbRead);
     let entries = []; try { entries = fs.readdirSync(tempDir); } catch (e) { /* ignore */ }
     let backupsEntries = []; try { const bdir = path.join(tempDir, 'backups'); if (fs.existsSync(bdir)) backupsEntries = fs.readdirSync(bdir); } catch (e) { /* ignore */ }
@@ -1050,7 +1074,7 @@ async function runMaintenanceAb(opts) {
     for (const def of coreDefs) { const a = evidence.baseline.reads[def.name].statsMs; const b = evidence.withMaintenance.reads[def.name].statsMs; evidence.comparison[def.name] = { A: a, B: b, deltaP50Ms: round(b.p50 - a.p50), deltaP95Ms: round(b.p95 - a.p95), deltaP99Ms: round(b.p99 - a.p99), deltaP50Pct: a.p50 ? round((b.p50 - a.p50) / a.p50 * 100, 2) : null, deltaP95Pct: a.p95 ? round((b.p95 - a.p95) / a.p95 * 100, 2) : null, deltaP99Pct: a.p99 ? round((b.p99 - a.p99) / a.p99 * 100, 2) : null }; }
     const allReadsValid = [...Object.values(evidence.baseline.reads), ...Object.values(evidence.withMaintenance.reads)].every((r) => r.valid);
     const jobsFulfilled = jobs.length > 0 && jobs.every((j) => j.status === 'fulfilled');
-    evidence.checks = { allReadsValid, allMaintenanceJobsFulfilled: jobsFulfilled, actorReadyAfter: statsAfter.state === 'ready' && statsAfter.queueDepth === 0 && statsAfter.inflight === null };
+    evidence.checks = { allReadsValid, allMaintenanceJobsFulfilled: jobsFulfilled, backupsVerified, actorReadyAfter: statsAfter.state === 'ready' && statsAfter.queueDepth === 0 && statsAfter.inflight === null };
     evidence.valid = Object.values(evidence.checks).every(Boolean); evidence.durationMs = Date.now() - startedAt; evidence.finishedAt = new Date().toISOString();
     return evidence;
   } catch (err) { evidence.error = String(err && err.stack || err); throw Object.assign(err instanceof Error ? err : new Error(String(err)), { evidence }); }
@@ -1061,7 +1085,7 @@ function summarizeProbeForPrint(ev) {
   const brief = (r) => ({ p50: r.statsMs.p50, p95: r.statsMs.p95, p99: r.statsMs.p99, valid: r.valid });
   const baseline = {}; for (const [k, r] of Object.entries(ev.baseline?.reads || {})) baseline[k] = brief(r);
   const withMaint = {}; for (const [k, r] of Object.entries(ev.withMaintenance?.reads || {})) withMaint[k] = brief(r);
-  return { tool: ev.tool, kind: ev.kind, label: ev.label, valid: ev.valid, checks: ev.checks, comparison: Object.fromEntries(Object.entries(ev.comparison || {}).map(([k, v]) => [k, { A_p50: v.A.p50, A_p95: v.A.p95, A_p99: v.A.p99, B_p50: v.B.p50, B_p95: v.B.p95, B_p99: v.B.p99, deltaP95Pct: v.deltaP95Pct }])), jobs: (ev.withMaintenance?.jobs || []).map((j) => ({ op: j.op, payload: j.payload, status: j.status, code: j.code, error: j.error, resultKeys: j.resultKeys })), post: ev.post ? { actorStats: ev.post.actorStats, walAfterMaintenance: ev.post.walAfterMaintenance, finalCounts: ev.post.finalCounts, artifacts: ev.post.artifacts } : null, phasesMs: ev.phasesMs, durationMs: ev.durationMs, cleanup: ev.cleanup, error: ev.error };
+  return { tool: ev.tool, kind: ev.kind, label: ev.label, valid: ev.valid, checks: ev.checks, comparison: Object.fromEntries(Object.entries(ev.comparison || {}).map(([k, v]) => [k, { A_p50: v.A.p50, A_p95: v.A.p95, A_p99: v.A.p99, B_p50: v.B.p50, B_p95: v.B.p95, B_p99: v.B.p99, deltaP95Pct: v.deltaP95Pct }])), jobs: (ev.withMaintenance?.jobs || []).map((j) => ({ op: j.op, payload: j.payload, status: j.status, code: j.code, error: j.error, resultKeys: j.resultKeys, offlineVerification: j.offlineVerification ? { ok: j.offlineVerification.ok, l0Verified: j.offlineVerification.l0Verified, fileCount: j.offlineVerification.fileCount, integrity: j.offlineVerification.integrity, error: j.offlineVerification.error } : null })), post: ev.post ? { actorStats: ev.post.actorStats, walAfterMaintenance: ev.post.walAfterMaintenance, finalCounts: ev.post.finalCounts, artifacts: ev.post.artifacts } : null, phasesMs: ev.phasesMs, durationMs: ev.durationMs, cleanup: ev.cleanup, error: ev.error };
 }
 
 function runVerifyManifest(manifestPath) {

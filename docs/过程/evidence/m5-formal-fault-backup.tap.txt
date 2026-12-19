@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: SQLite backup: self-contained snapshot + manifest, independently openable read API, integrity/fk ok, listed
+ok 1 - SQLite backup: self-contained snapshot + manifest, independently openable read API, integrity/fk ok, listed
+  ---
+  duration_ms: 639.7882
+  type: 'test'
+  ...
+# Subtest: Backup rejects corrupt/missing source L0, never promotes a partial backup, ignores .building-* crash leftovers
+ok 2 - Backup rejects corrupt/missing source L0, never promotes a partial backup, ignores .building-* crash leftovers
+  ---
+  duration_ms: 761.3558
+  type: 'test'
+  ...
+# Subtest: verifyBackup detects tampered backup db / L0 payload / manifest and extra WAL sidecar (BACKUP_INVALID)
+ok 3 - verifyBackup detects tampered backup db / L0 payload / manifest and extra WAL sidecar (BACKUP_INVALID)
+  ---
+  duration_ms: 931.6741
+  type: 'test'
+  ...
+# Subtest: Restore offline: refuses active writer (db untouched), dryRun writes nothing, real restore quarantines current db/-wal, preserves snapshot, new actor reads restored point
+ok 4 - Restore offline: refuses active writer (db untouched), dryRun writes nothing, real restore quarantines current db/-wal, preserves snapshot, new actor reads restored point
+  ---
+  duration_ms: 965.3015
+  type: 'test'
+  ...
+# Subtest: Legacy pre-migration backup: copies tree read-only, excludes runtime dirs/db, verifies hashes, refuses as restore source
+ok 5 - Legacy pre-migration backup: copies tree read-only, excludes runtime dirs/db, verifies hashes, refuses as restore source
+  ---
+  duration_ms: 413.2801
+  type: 'test'
+  ...
+# Subtest: Offline actor-less createBackup takes the writer lock; refuses when a live writer exists
+ok 6 - Offline actor-less createBackup takes the writer lock; refuses when a live writer exists
+  ---
+  duration_ms: 379.2019
+  type: 'test'
+  ...
+# Subtest: Restore after real writer crash: WAL frames of post-backup state are quarantined with -wal, restored snapshot is standalone and verified
+ok 7 - Restore after real writer crash: WAL frames of post-backup state are quarantined with -wal, restored snapshot is standalone and verified
+  ---
+  duration_ms: 1582.996
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6795.5423

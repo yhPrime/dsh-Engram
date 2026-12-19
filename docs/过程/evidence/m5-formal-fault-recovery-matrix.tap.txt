@@ -1,0 +1,89 @@
+TAP version 13
+# Subtest: Gate blocker 1: restore materializes the backup point L0 payload closure after hot->cold->hot + GC; divergent bytes are preserved; verifyAll ok
+ok 1 - Gate blocker 1: restore materializes the backup point L0 payload closure after hot->cold->hot + GC; divergent bytes are preserved; verifyAll ok
+  ---
+  duration_ms: 861.3152
+  type: 'test'
+  ...
+# Subtest: Gate blocker 2: migrated legacy json_text page l0.putPage(same text) dedups idempotently, verifies legacy envelope, and leaves no l0/pages orphan; tamper rejects without orphan
+ok 2 - Gate blocker 2: migrated legacy json_text page l0.putPage(same text) dedups idempotently, verifies legacy envelope, and leaves no l0/pages orphan; tamper rejects without orphan
+  ---
+  duration_ms: 264.1603
+  type: 'test'
+  ...
+# Subtest: Backup hard-crash: real killed offline backup leaves only an unpromoted .building dir; old db intact, stale lock reclaimed, retry promotes verified backup
+ok 3 - Backup hard-crash: real killed offline backup leaves only an unpromoted .building dir; old db intact, stale lock reclaimed, retry promotes verified backup
+  ---
+  duration_ms: 1789.8257
+  type: 'test'
+  ...
+# Subtest: Restore hard-crash matrix: external taskkill at every journal phase converges to complete old or backup-point state; recovery/retry idempotent
+    # Subtest: restore.after-journal
+    ok 1 - restore.after-journal
+      ---
+      duration_ms: 1845.8911
+      type: 'test'
+      ...
+    # Subtest: restore.after-staging
+    ok 2 - restore.after-staging
+      ---
+      duration_ms: 1667.3234
+      type: 'test'
+      ...
+    # Subtest: restore.after-quarantine
+    ok 3 - restore.after-quarantine
+      ---
+      duration_ms: 1485.4778
+      type: 'test'
+      ...
+    # Subtest: restore.after-payload
+    ok 4 - restore.after-payload
+      ---
+      duration_ms: 1765.1012
+      type: 'test'
+      ...
+    # Subtest: restore.after-checkpoint
+    ok 5 - restore.after-checkpoint
+      ---
+      duration_ms: 1563.9445
+      type: 'test'
+      ...
+    # Subtest: restore.before-install
+    ok 6 - restore.before-install
+      ---
+      duration_ms: 1738.6022
+      type: 'test'
+      ...
+    # Subtest: restore.after-install
+    ok 7 - restore.after-install
+      ---
+      duration_ms: 1660.6084
+      type: 'test'
+      ...
+    # Subtest: restore.after-marker
+    ok 8 - restore.after-marker
+      ---
+      duration_ms: 1841.8454
+      type: 'test'
+      ...
+    # Subtest: restore.after-record
+    ok 9 - restore.after-record
+      ---
+      duration_ms: 1590.5666
+      type: 'test'
+      ...
+    1..9
+ok 4 - Restore hard-crash matrix: external taskkill at every journal phase converges to complete old or backup-point state; recovery/retry idempotent
+  ---
+  duration_ms: 15163.4401
+  type: 'test'
+  ...
+1..4
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 19333.7425
