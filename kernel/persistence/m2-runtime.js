@@ -9,6 +9,29 @@ function commandPayload(value, name) {
   return value
 }
 
+export function createM2Facade(actor) {
+  const send = (op, payload, name) => actor.request({ op, payload: commandPayload(payload, name) })
+  return Object.freeze({
+    appendEvent(input) { return send('m2.event.append', input, 'appendEvent') },
+    createThread(input) { return send('m2.thread.create', input, 'createThread') },
+    startThread(input) { return send('m2.thread.start', input, 'startThread') },
+    archiveThread(threadId, options = {}) { return send('m2.thread.archive', { threadId, options: commandPayload(options, 'archiveThread options') }, 'archiveThread') },
+    addEvidence(input) { return send('m2.evidence.add', input, 'addEvidence') },
+    supersedeEvidence(evidenceId, supersededBy, options = {}) { return send('m2.evidence.supersede', { evidenceId, supersededBy, at: options.at }, 'supersedeEvidence') },
+    recheckEvidence(evidenceId, options = {}) { return send('m2.evidence.recheck', { evidenceId, ...commandPayload(options, 'recheckEvidence options') }, 'recheckEvidence') },
+    proposeRevision(threadId, input = {}) { return send('m2.revision.propose', { threadId, input: commandPayload(input, 'proposeRevision input') }, 'proposeRevision') },
+    commitRevision(candidateId, options = {}) { return send('m2.revision.commit', { candidateId, options: commandPayload(options, 'commitRevision options') }, 'commitRevision') },
+    rejectCandidate(candidateId, options = {}) { return send('m2.revision.reject', { candidateId, ...commandPayload(options, 'rejectCandidate options') }, 'rejectCandidate') },
+    reserveDelivery(input) { return send('m2.delivery.reserve', input, 'reserveDelivery') },
+    transitionDelivery(deliveryId, event, options = {}) { return send('m2.delivery.transition', { deliveryId, event, options: commandPayload(options, 'transitionDelivery options') }, 'transitionDelivery') },
+    reconcileDelivery(deliveryId, event, options = {}) { return send('m2.delivery.reconcile', { deliveryId, event, options: commandPayload(options, 'reconcileDelivery options') }, 'reconcileDelivery') },
+    retryDelivery(deliveryId, options = {}) { return send('m2.delivery.retry', { deliveryId, ...commandPayload(options, 'retryDelivery options') }, 'retryDelivery') },
+    applyBinding(input) { return send('m2.binding.apply', input, 'applyBinding') },
+    selectBinding(input) { return send('m2.binding.select', input, 'selectBinding') },
+    releaseBinding(bindingId, options = {}) { return send('m2.binding.release', { bindingId, ...commandPayload(options, 'releaseBinding options') }, 'releaseBinding') },
+  })
+}
+
 export async function openM2Runtime(options = {}) {
   if (!options || typeof options !== 'object' || Array.isArray(options)) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'openM2Runtime requires an options object')
   // Read the published marker before spawning. openWriteActor gates missing or
@@ -33,27 +56,7 @@ export async function openM2Runtime(options = {}) {
     try { await actor.close() } catch { /* ignore */ }
     throw error
   }
-  const send = (op, payload, name) => actor.request({ op, payload: commandPayload(payload, name) })
-  const m2 = Object.freeze({
-    appendEvent(input) { return send('m2.event.append', input, 'appendEvent') },
-    createThread(input) { return send('m2.thread.create', input, 'createThread') },
-    startThread(input) { return send('m2.thread.start', input, 'startThread') },
-    archiveThread(threadId, options = {}) { return send('m2.thread.archive', { threadId, options: commandPayload(options, 'archiveThread options') }, 'archiveThread') },
-    addEvidence(input) { return send('m2.evidence.add', input, 'addEvidence') },
-    supersedeEvidence(evidenceId, supersededBy, options = {}) { return send('m2.evidence.supersede', { evidenceId, supersededBy, at: options.at }, 'supersedeEvidence') },
-    recheckEvidence(evidenceId, options = {}) { return send('m2.evidence.recheck', { evidenceId, ...commandPayload(options, 'recheckEvidence options') }, 'recheckEvidence') },
-    proposeRevision(threadId, input = {}) { return send('m2.revision.propose', { threadId, input: commandPayload(input, 'proposeRevision input') }, 'proposeRevision') },
-    commitRevision(candidateId, options = {}) { return send('m2.revision.commit', { candidateId, options: commandPayload(options, 'commitRevision options') }, 'commitRevision') },
-    rejectCandidate(candidateId, options = {}) { return send('m2.revision.reject', { candidateId, ...commandPayload(options, 'rejectCandidate options') }, 'rejectCandidate') },
-    reserveDelivery(input) { return send('m2.delivery.reserve', input, 'reserveDelivery') },
-    transitionDelivery(deliveryId, event, options = {}) { return send('m2.delivery.transition', { deliveryId, event, options: commandPayload(options, 'transitionDelivery options') }, 'transitionDelivery') },
-    reconcileDelivery(deliveryId, event, options = {}) { return send('m2.delivery.reconcile', { deliveryId, event, options: commandPayload(options, 'reconcileDelivery options') }, 'reconcileDelivery') },
-    retryDelivery(deliveryId, options = {}) { return send('m2.delivery.retry', { deliveryId, ...commandPayload(options, 'retryDelivery options') }, 'retryDelivery') },
-    applyBinding(input) { return send('m2.binding.apply', input, 'applyBinding') },
-    selectBinding(input) { return send('m2.binding.select', input, 'selectBinding') },
-    releaseBinding(bindingId, options = {}) { return send('m2.binding.release', { bindingId, ...commandPayload(options, 'releaseBinding options') }, 'releaseBinding') },
-  })
-  actor.m2 = m2
+  actor.m2 = createM2Facade(actor)
   if (upgraded) actor.markerUpgradedTo = 2
   return actor
 }

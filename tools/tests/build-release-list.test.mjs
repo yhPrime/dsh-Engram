@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import {
   ROOT_FILES,
   KERNEL_FILES,
+  KERNEL_ASSET_FILES,
   CHANNEL_FILES,
   UI_FILES,
   TOOL_FILES,
@@ -120,6 +121,14 @@ check('发布脚本改为「身份守卫 + 构建清单」且不再递归清空�
   assert.ok(builder.includes('.release-manifest.json'), '缺少构建清单文件')
   assert.ok(builder.includes("if (!fs.existsSync(gitignorePath))"), '.gitignore 应仅在缺失时创建')
   assert.ok(!builder.includes('Engram（记忆痕迹）：经验与技能引擎 + **经验库控制台**'), 'README 死写模板应已删除（README 只认开发仓一份）')
+})
+
+check('持续装配的计量模块与钉定的真实 tokenizer 资产纳入发布清单且被 package.files 覆盖', () => {
+  for (const name of ['continuity/meter-observer.js','continuity/tokenizer.js','persistence/meter-migrations.js','persistence/meter-schema.js','persistence/meter-repository.js','persistence/meter-runtime.js']) assert.ok(KERNEL_FILES.includes(name), '发布清单漏了 ' + name)
+  assert.ok(pkg.files.includes('kernel/continuity/tokenizer-assets/deepseek-v4/*.json'), 'package.files 漏了真实 tokenizer 资产')
+  const sources = collectSources(root)
+  for (const name of KERNEL_ASSET_FILES) { const entry = sources.entries.find((item) => item.rel === 'kernel/' + name); assert.ok(entry, '清单漏了资产 ' + name); assert.ok(entry.pack, '资产必须随包 ' + name) }
+  assert.ok(KERNEL_ASSET_FILES.some((name) => name.endsWith('/tokenizer.json')))
 })
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

@@ -1,6 +1,7 @@
 // M2 semantic candidate provider: a bounded, read-only assistant proposal adapter.
 // It only proposes semantic changes; durable authority, revision commits and
 // completion verification stay in the storage backend and continuity journal.
+import { randomUUID } from 'node:crypto'
 import { hostChat as defaultHostChat, normalizeUsage, resolveHostRoute } from '../../channel/host.mjs';
 import { canonicalJson } from './card.js';
 
@@ -470,6 +471,7 @@ export function createSemanticProvider(factoryOptions = {}) {
   async function candidateProvider(rawInput) {
     const startMs = Date.now();
     const startedAt = new Date(startMs).toISOString();
+    const invocationId = 'msi_' + randomUUID();
     let route = null;
     let provider = null;
     let model = null;
@@ -482,6 +484,7 @@ export function createSemanticProvider(factoryOptions = {}) {
     let inputEvidenceCount = null;
     let decisionReason = null;
     const baseMeta = (status) => ({
+      invocationId,
       version: SEMANTIC_PROVIDER_VERSION,
       kind: 'semantic-provider-call',
       status,

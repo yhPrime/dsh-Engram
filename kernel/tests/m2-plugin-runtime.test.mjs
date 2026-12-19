@@ -6,7 +6,7 @@ import path from 'node:path';
 import { openWriterConnection } from '../persistence/driver.js';
 import { migrateDatabase } from '../persistence/migrations.js';
 import { primaryDbPath, writeStoreStateAtomic, PRIMARY_DB_FILENAME } from '../persistence/paths.js';
-import { openM2Runtime } from '../persistence/m2-runtime.js';
+import { openMeterRuntime } from '../persistence/meter-runtime.js';
 import { openM2ReadIndex } from '../persistence/m2-read-index.js';
 import { createContinuityPluginRuntime } from '../continuity/plugin-runtime.js';
 import { getContinuityAssemblyTrace } from '../continuity/assembler.js';
@@ -71,7 +71,7 @@ test('M2-PLUGIN-RUNTIME: single pre-step owner, prepared only, no-op unchanged, 
   const items = Array.isArray(deliveries) ? deliveries : deliveries.items; assert.equal(items.length, 2); assert.deepEqual(items.map((d) => d.state), ['prepared', 'prepared']);
   off(); assert.equal((target.handlers.get('agent/pre-step') || []).length, 0); assert.equal((target.handlers.get('llm/stream') || []).length, 0); assert.equal((target.handlers.get('session/event') || []).length, 0);
   await handle.close(); assert.equal(handle.closed, true);
-  const reopened = await openM2Runtime({ dataDir: dir, actor: 'm2-plugin-test', actorId: 'reopen-after-close' }); await reopened.close();
+  const reopened = await openMeterRuntime({ dataDir: dir, actor: 'm2-plugin-test', actorId: 'reopen-after-close' }); await reopened.close();
 });
 
 test('M2-PLUGIN-RUNTIME: legacy/missing store fails closed without legacy passive fallback', async (t) => {
@@ -143,7 +143,7 @@ test('M2-PLUGIN-APPLY: continuityAssembly=on owns pre-step even when legacy pass
   assert.equal((handlers.get('agent/pre-step') || []).length, 0);
   assert.equal((handlers.get('llm/stream') || []).length, 0);
   assert.equal((handlers.get('session/event') || []).length, 0);
-  const reopened = await openM2Runtime({ dataDir: dir, actor: 'm2-plugin-apply-test', actorId: 'after-cleanup' });
+  const reopened = await openMeterRuntime({ dataDir: dir, actor: 'm2-plugin-apply-test', actorId: 'after-cleanup' });
   await reopened.close();
 });
 
@@ -191,8 +191,41 @@ test('M2-PLUGIN-CLOSE-DRAIN: direct close unsubscribes all listeners and drains 
   const reader = openM2ReadIndex(dir);
   const evidence = reader.withSnapshot((snap) => snap.ledger.listEvidence(getContinuityAssemblyTrace(first).threadId)); reader.close();
   assert.ok(evidence.some((e) => e.kind === 'command_result' && e.verification === 'verified'));
-  const reopened = await openM2Runtime({ dataDir: dir, actor: 'm2-plugin-close-test', actorId: 'after-direct-close' });
+  const reopened = await openMeterRuntime({ dataDir: dir, actor: 'm2-plugin-close-test', actorId: 'after-direct-close' });
   await reopened.close();
+});
+
+
+test('M2-PLUGIN-METER-E2E: configured runtime issues measured receipts, observes the real stream listener and records durable usage as unbound', async (t) => {
+  const dir = tempDir(t); makeM1Dir(dir);
+  const ctx = { sessionQuery: { readSession: async () => ({ events: [] }) }, sessions: { get() { return undefined } } };
+  const handle = await createContinuityPluginRuntime({ dataDir: dir, ctx, actorId: 'm2-plugin-meter-test', isAgentLoopRequest: (r) => r && r.measureMe === true, candidateProvider: async () => null, audit: () => {} });
+  t.after(async () => { try { await handle.close(); } catch {} });
+  assert.equal(handle.enabled, true); const target = targetStub(); handle.register(target);
+  const first = await invokePreStep(target, 1, '真实计量只对物理发送的卡计数，不把计划但未发送的材料算进去');
+  const card = first.messages[1]; const trace = getContinuityAssemblyTrace(first); assert.equal(trace.appended, true); assert.equal(card.source.tokenizerId, 'deepseek-v4-tokenizer');
+  const tokenizer = handle.getRealTokenizer(); assert.equal(card.source.tokens, tokenizer.countTokens(card.content[0].text));
+  const runtime = handle.getRuntime(); let receipts = await runtime.meter.listReceipts({ sessionId: SESSION }); assert.equal(receipts.total, 1);
+  assert.equal(receipts.items[0].hostMessageId, card.id); assert.equal(receipts.items[0].slot, 'continuation_full'); assert.equal(receipts.items[0].countState, 'measured'); assert.equal(receipts.items[0].tokenCount, card.source.tokens); assert.equal(receipts.items[0].deliveryId, trace.delivery.deliveryId);
+  const streamListeners = target.handlers.get('llm/stream') || []; assert.ok(streamListeners.length >= 1);
+  const request = { measureMe: true, sessionId: SESSION, messages: [{ role: 'system', content: 'host system' }, card] }; const frozen = JSON.stringify(request.messages);
+  const sentinel = { stream: 'returned-synchronously' }; for (const listener of [...streamListeners].reverse()) { let inner = (() => sentinel); const current = inner; inner = (() => listener(request, current)); assert.equal(inner(), sentinel); }
+  assert.equal(JSON.stringify(request.messages), frozen, 'observer must not rewrite the host request');
+  await handle.whenIdle(); let injected = await runtime.meter.summarizeInjection({ sessionId: SESSION });
+  assert.equal(injected.observedDispatchCount, 1); assert.equal(injected.newReceiptCount, 1); assert.equal(injected.newMeasuredTokens, card.source.tokens);
+  const second = await invokePreStep(target, 2, '继续'); assert.equal(getContinuityAssemblyTrace(second).outcome, 'duplicate-revision');
+  for (const listener of [...streamListeners].reverse()) listener({ measureMe: true, sessionId: SESSION, messages: [{ role: 'system', content: 'host system' }, card] }, () => ({ second: true }));
+  await handle.whenIdle(); injected = await runtime.meter.summarizeInjection({ sessionId: SESSION });
+  assert.equal(injected.observedDispatchCount, 2); assert.equal(injected.newReceiptCount, 1); assert.equal(injected.newMeasuredTokens, card.source.tokens); assert.equal(injected.newCopyCount, 1); assert.equal(injected.observedMaterialRows, 2);
+  // Unmarked host requests are not part of this billing/injection observer at all.
+  for (const listener of [...streamListeners].reverse()) listener({ sessionId: SESSION, messages: [card] }, () => ({ unmarked: true })); await handle.whenIdle();
+  assert.equal((await runtime.meter.summarizeInjection({ sessionId: SESSION })).observedDispatchCount, 2);
+  const usage = { inputTokens: 822, outputTokens: 315, cacheReadTokens: 12032, cacheWriteTokens: 0, totalTokens: 13169 };
+  const usageListeners = target.handlers.get('session/event') || []; const event = { type: 'assistant/message', seq: 20, data: { turn: 1, step: 1, usage, stream: [{ type: 'chunk', chunk: { type: 'usage', usage } }] } };
+  for (const listener of [...usageListeners]) listener({ id: SESSION }, event);
+  for (const listener of [...usageListeners]) listener({ id: SESSION }, { type: 'assistant/attempt', seq: 21, data: { turn: 1, step: 1 } });
+  await handle.whenIdle(); const summary = await runtime.meter.summary(); assert.equal(summary.counts.usageFacts, 2); assert.equal(summary.usageBindings.unbound, 2); assert.equal(summary.usageBindings.autoBound, 0);
+  await handle.close(); const auditCount = (target.handlers.get('llm/stream') || []).length; assert.equal(auditCount, 0);
 });
 
 test('M2-PLUGIN-LLM-PEER: linked DSH profile declares the host LLM peer so isAgentLoopRequest resolves', () => {

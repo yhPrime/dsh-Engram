@@ -240,12 +240,25 @@ async function runWorker() {
       const { migrateM2Database } = await import('./m2-migrations.js')
       const { M2_PERSISTENCE_OPS } = await import('./m2-ops.js')
       migrateM2Database(db, { appliedBy, actor: String(actor), actorId, reason: 'm2-runtime-open' })
+      if (workerData.meter === true) {
+        // Explicit additive opt-in: installs only the meter ledger v3 migration.
+        const { migrateMeterDatabase } = await import('./meter-migrations.js')
+        migrateMeterDatabase(db, { appliedBy, actor: String(actor), actorId, reason: 'meter-runtime-open' })
+      }
       extensionOps = await loadExtensionOps(db, { actor: String(actor), actorId, dataDir })
       for (const [name, entry] of Object.entries(M2_PERSISTENCE_OPS)) {
         if (extensionOps.has(name) || name === 'stats' || name === 'gam.putNode' || name === 'gam.linkPointer' || name === '__auto.walCheckpoint') throw persistenceError(ERROR_CODES.BAD_REQUEST, 'M2 op name collides with an existing op: ' + name)
         extensionOps.set(name, { run: entry.run, transaction: entry.transaction })
       }
+      if (workerData.meter === true) {
+        const { METER_PERSISTENCE_OPS } = await import('./meter-repository.js')
+        for (const [name, entry] of Object.entries(METER_PERSISTENCE_OPS)) {
+          if (extensionOps.has(name) || name === 'stats' || name === 'gam.putNode' || name === 'gam.linkPointer' || name === '__auto.walCheckpoint') throw persistenceError(ERROR_CODES.BAD_REQUEST, 'meter op name collides with an existing op: ' + name)
+          extensionOps.set(name, { run: entry.run, transaction: entry.transaction })
+        }
+      }
     } else {
+      if (workerData.meter === true) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'meter ledger requires the explicit M2 runtime')
       if (readSchemaVersion(db) > 1) throw persistenceError(ERROR_CODES.SCHEMA_TOO_NEW, 'database schema is M2; open the writer with { m2: true }', { details: { databaseVersion: readSchemaVersion(db), supportedVersion: 1 } })
       migrateDatabase(db, { appliedBy })
       extensionOps = await loadExtensionOps(db, { actor: String(actor), actorId, dataDir })

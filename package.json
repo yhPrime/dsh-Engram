@@ -43,6 +43,7 @@
     "kernel/persistence/*.js",
     "kernel/persistence/ops/*.js",
     "kernel/continuity/*.js",
+    "kernel/continuity/tokenizer-assets/deepseek-v4/*.json",
     "kernel/LICENSE",
     "kernel/THIRD-PARTY-NOTICES.md",
     "client.js",

@@ -207,7 +207,10 @@
       "kernel/tests/m2-plugin-runtime.test.mjs",
       "kernel/tests/m2-accept-pure.test.mjs",
       "kernel/tests/m2-accept-ledger.test.mjs",
-      "kernel/tests/m2-accept-e2e.test.mjs"
+      "kernel/tests/m2-accept-e2e.test.mjs",
+      "kernel/tests/m2-tokenizer.test.mjs",
+      "kernel/tests/m2-meter-observer.test.mjs",
+      "kernel/tests/m2-meter-store.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
