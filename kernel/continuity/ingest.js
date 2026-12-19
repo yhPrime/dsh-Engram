@@ -211,14 +211,21 @@ export function createContinuityJournal(options = {}) {
     const workspaceKey = normalizeWorkspaceKey(nonempty(input.workspaceKey ?? input.workspace_key, 'workspaceKey'))
     const text = input.text
     if (typeof text !== 'string' || text.trim() === '') throw error(INGEST_CODES.BAD_REQUEST, 'text must be a non-empty raw user string')
-    const idPart = input.turnId ?? input.turnKey ?? input.idempotencyKey ?? input.idempotency_key ?? input.sourcePointer ?? null
+    // sourcePointer is optional audit attachment only; it is never part of turn identity.
+    const idPart = input.turnId ?? input.turnKey ?? input.idempotencyKey ?? input.idempotency_key ?? null
     const turnKey = idPart === null ? 'generated:' + crypto.randomUUID() : typeof idPart === 'string' ? idPart : stable(idPart)
-    if (!turnKey || turnKey === 'generated:' + '') throw error(INGEST_CODES.BAD_REQUEST, 'turnId/sourcePointer must be non-empty')
+    if (!turnKey || turnKey === 'generated:' + '') throw error(INGEST_CODES.BAD_REQUEST, 'turnId/turnKey or an explicit idempotency key must be non-empty')
     const eventKey = 'ingest:user:' + sha(stable([sessionId, workspaceKey, turnKey]))
     const h = sha(eventKey)
     return { sessionId, workspaceKey, text, turnKey, eventKey, eventId: 'evt_ing_user_' + h.slice(0, 32), threadId: 'th_ing_' + h.slice(0, 28), idempotencyKey: eventKey, sourcePointer: input.sourcePointer, sourceLogSeq: input.sourceLogSeq ?? input.source_log_seq ?? (Number.isInteger(input.sourcePointer) && input.sourcePointer >= 0 ? input.sourcePointer : undefined), at: input.at, occurredAt: input.occurredAt, recordedAt: input.recordedAt, title: input.title }
   }
   function userPayload(env) { const p = { text: env.text, sessionId: env.sessionId, turnKey: env.turnKey }; if (env.sourcePointer !== undefined) p.sourcePointer = env.sourcePointer; return p }
+  // Replay identity is the trusted turn tuple plus the original raw text. sourcePointer is optional audit attachment that host observation may discover later in the same turn; it must never turn that replay into a conflict.
+  function sameUserTurnPayload(stored, env) {
+    if (!plain(stored)) return false
+    if (Object.keys(stored).some((k) => k !== 'text' && k !== 'sessionId' && k !== 'turnKey' && k !== 'sourcePointer')) return false
+    return stored.text === env.text && stored.sessionId === env.sessionId && stored.turnKey === env.turnKey
+  }
   function normalizeFacts(input, rawText) {
     let facts = input.currentUserFact ?? input.facts ?? input.userFact ?? {}
     if (!plain(facts)) throw error(INGEST_CODES.BAD_REQUEST, 'currentUserFact/facts must be a plain object')
@@ -250,7 +257,7 @@ export function createContinuityJournal(options = {}) {
     assertOpen(); const env = normalizeEnvelope(input); const normalized = normalizeFacts(input, env.text)
     const prior = snap((s) => s.ledger.getEvent(env.eventId))
     if (prior) {
-      if (prior.kind !== 'user_message' || prior.source !== 'user' || prior.authority !== 'user' || prior.workspaceKey !== env.workspaceKey || !same(prior.payload, userPayload(env))) throw error(INGEST_CODES.IDEMPOTENCY_CONFLICT, 'turn identity was already used for a different or non-ingest event', { eventId: env.eventId })
+      if (prior.kind !== 'user_message' || prior.source !== 'user' || prior.authority !== 'user' || prior.workspaceKey !== env.workspaceKey || !sameUserTurnPayload(prior.payload, env)) throw error(INGEST_CODES.IDEMPOTENCY_CONFLICT, 'turn identity was already used for a different or non-ingest event', { eventId: env.eventId })
       // A bound session's subsequent user turns live on its existing thread, not the deterministic new-thread id. Replay is keyed by the durable event identity; the stored event's actual thread is authoritative.
       // The durable event can exist before its initial revision was committed (separate actor transactions). Resume the idempotent creation sequence so a crash there cannot leave an empty, forever-unbound thread.
       const initialThread = prior.threadId === env.threadId ? snap((s) => s.ledger.getThread(prior.threadId)) : null
@@ -283,11 +290,15 @@ export function createContinuityJournal(options = {}) {
   }
 
   async function appendUserEvent(env, threadId, input, eventKind = 'user_message') {
-    const record = { eventId: env.eventId, threadId, kind: eventKind, source: 'user', authority: 'user', payload: userPayload(env), idempotencyKey: env.idempotencyKey }
-    if (env.sourceLogSeq !== undefined) record.sourceLogSeq = env.sourceLogSeq
-    for (const k of ['at','occurredAt','recordedAt']) if (env[k] !== undefined) record[k] = env[k]
+    // Crash recovery may replay after the host surface became available. Reuse the durable event's first payload (and its first audit pointer/log seq) so the idempotent backend request stays byte-for-byte the same and history is never rewritten.
+    const existing = snap((s) => s.ledger.getEvent(env.eventId))
+    if (existing && (existing.kind !== eventKind || existing.source !== 'user' || existing.authority !== 'user' || existing.threadId !== threadId || existing.workspaceKey !== env.workspaceKey || !sameUserTurnPayload(existing.payload, env))) throw error(INGEST_CODES.IDEMPOTENCY_CONFLICT, 'turn identity was already used for a different or non-ingest event', { eventId: env.eventId })
+    const record = { eventId: env.eventId, threadId, kind: eventKind, source: 'user', authority: 'user', payload: existing ? existing.payload : userPayload(env), idempotencyKey: env.idempotencyKey }
+    if (existing) { if (existing.sourceLogSeq !== undefined && existing.sourceLogSeq !== null) record.sourceLogSeq = existing.sourceLogSeq } else if (env.sourceLogSeq !== undefined) record.sourceLogSeq = env.sourceLogSeq
+    if (!existing) for (const k of ['at','occurredAt','recordedAt']) if (env[k] !== undefined) record[k] = env[k]
     const res = await actor.m2.appendEvent(record)
-    if (res.event.threadId !== threadId || res.event.workspaceKey !== env.workspaceKey || !same(res.event.payload, record.payload)) throw error(INGEST_CODES.IDEMPOTENCY_CONFLICT, 'existing event does not match this raw user turn')
+    if (res.event.kind !== eventKind || res.event.threadId !== threadId || res.event.workspaceKey !== env.workspaceKey || res.event.source !== 'user' || res.event.authority !== 'user' || !same(res.event.payload, record.payload)) throw error(INGEST_CODES.IDEMPOTENCY_CONFLICT, 'existing event does not match this raw user turn')
+    if (existing && (res.event.eventId !== existing.eventId || res.event.payloadHash !== existing.payloadHash || res.event.sourceLogSeq !== existing.sourceLogSeq || res.event.recordedAt !== existing.recordedAt)) throw error(INGEST_CODES.IDEMPOTENCY_CONFLICT, 'existing user turn audit history was changed during replay', { eventId: env.eventId })
     return res
   }
   async function createNewThread(env, input) {
@@ -313,7 +324,7 @@ export function createContinuityJournal(options = {}) {
     assertOpen(); const env = normalizeEnvelope(input)
     const prior = snap((s) => s.ledger.getEvent(env.eventId))
     if (prior) {
-      if (prior.kind !== 'user_message' || prior.source !== 'user' || prior.authority !== 'user' || prior.workspaceKey !== env.workspaceKey || prior.threadId !== env.threadId || !same(prior.payload, userPayload(env))) throw error(INGEST_CODES.IDEMPOTENCY_CONFLICT, 'turn identity was already used for a different or non-ingest event', { eventId: env.eventId })
+      if (prior.kind !== 'user_message' || prior.source !== 'user' || prior.authority !== 'user' || prior.workspaceKey !== env.workspaceKey || prior.threadId !== env.threadId || !sameUserTurnPayload(prior.payload, env)) throw error(INGEST_CODES.IDEMPOTENCY_CONFLICT, 'turn identity was already used for a different or non-ingest event', { eventId: env.eventId })
       // Same restartable creation boundary as observeUserTurn: an empty thread (crash after createThread or appendEvent) must be completed before explicit selection can make it resumable.
       const initialThread = snap((s) => s.ledger.getThread(prior.threadId))
       const completed = initialThread && initialThread.revisionNo > 0 && initialThread.currentRevisionId ? null : await createNewThreadWithoutBind(env, input)

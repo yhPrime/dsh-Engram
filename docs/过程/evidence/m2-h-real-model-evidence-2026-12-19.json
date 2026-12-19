@@ -1,0 +1,528 @@
+{
+  "schemaVersion": 1,
+  "kind": "m2-h-real-model-exploratory-evidence",
+  "date": "2026-12-19",
+  "scope": "Authorized isolated H exploratory execution; not the full M2 acceptance suite, not a T-B gold-label success claim. No credential is included.",
+  "host": {
+    "isolatedHome": "%TEMP%/m2-h-8xfY1y/home",
+    "profile": "m2h-8xfY1y",
+    "continuityAssembly": "on",
+    "model": "deepseek-official/deepseek-flash",
+    "workspace": "%TEMP%/m2-h-8xfY1y/workspace"
+  },
+  "trials": [
+    {
+      "id": "H-real-09-basic-model",
+      "sessionId": "session-51f9d0c6-163b-4c97-a5fb-4e310c61bb15",
+      "finalText": "收到。",
+      "deliveryState": "adopted",
+      "note": "Minimal model completion; earlier captured evidence."
+    },
+    {
+      "id": "H-real-10-write-then-followup",
+      "sessionId": "session-087ac605-7423-4165-be64-ad976348770d",
+      "turn1": {
+        "prompt": "Create note.txt with exact content; verify by reading; reply only confirmation; no other modifications.",
+        "modelFinalText": "已创建并核对",
+        "toolCalls": [
+          {
+            "tool": "write",
+            "callId": "call_00_MsNe9Htcu1wV88J9NFvV7982",
+            "status": "completed"
+          },
+          {
+            "tool": "read",
+            "callId": "call_00_ET_gNiziU1DR0RT8wSXZXwD2207",
+            "status": "completed"
+          }
+        ],
+        "realFile": {
+          "path": "%TEMP%/m2-h-8xfY1y/workspace/note.txt",
+          "bytes": 21,
+          "sha256": "1e142de8e7c539179a2d149fc8d0454779d3598f0792b0bed78411dcc494541c",
+          "expectedContentMatched": true
+        },
+        "requestUsage": [
+          {
+            "turn": 1,
+            "step": 1,
+            "inputTokens": 822,
+            "outputTokens": 315,
+            "cacheReadTokens": 12032,
+            "cacheWriteTokens": 0,
+            "totalTokens": 13169
+          },
+          {
+            "turn": 1,
+            "step": 2,
+            "inputTokens": 172,
+            "outputTokens": 65,
+            "cacheReadTokens": 13056,
+            "cacheWriteTokens": 0,
+            "totalTokens": 13293
+          },
+          {
+            "turn": 1,
+            "step": 3,
+            "inputTokens": 186,
+            "outputTokens": 15,
+            "cacheReadTokens": 13184,
+            "cacheWriteTokens": 0,
+            "totalTokens": 13385
+          }
+        ],
+        "delivery": {
+          "state": "adopted",
+          "reason": "REQUEST_OBSERVED_IN_LLM_STREAM",
+          "revisionNo": 1,
+          "kind": "full",
+          "materialId": "dc6fa8e1db9dab0d9c0e54743cf51ecbe16bee0105aafbca6777d31870eaf163",
+          "textSha256": "764146b7a35829e742a710d1cb53eb23a2b2df215b6b2b4f0cce437770c00af0",
+          "attempts": [
+            {
+              "attempt_no": 1,
+              "at": "2026-12-19T01:03:28.362Z",
+              "event_type": "operator.reserve",
+              "authority": "operator-control",
+              "from_state": null,
+              "to_state": "prepared",
+              "reason": "reserve"
+            },
+            {
+              "attempt_no": 2,
+              "at": "2026-12-19T01:03:28.621Z",
+              "event_type": "host.ack",
+              "authority": "official-host",
+              "from_state": "prepared",
+              "to_state": "delivered",
+              "reason": "HOST_PERSISTENCE_CONFIRMED"
+            },
+            {
+              "attempt_no": 3,
+              "at": "2026-12-19T01:03:29.293Z",
+              "event_type": "host.request.observed",
+              "authority": "official-host",
+              "from_state": "delivered",
+              "to_state": "adopted",
+              "reason": "REQUEST_OBSERVED_IN_LLM_STREAM"
+            }
+          ]
+        },
+        "verifiedDurableEvidence": [
+          {
+            "kind": "file_created",
+            "source": "tool-result",
+            "authority": "deterministic",
+            "verification": "verified",
+            "locator": "host:tools/result:write:8e57fd2cf68b4db541beed19803ed378bf7722c7b3f394eb4acdbe7c158b662f",
+            "payload": {
+              "operation": "create",
+              "path": "C:\\Users\\yh\\AppData\\Local\\Temp\\m2-h-8xfY1y\\workspace\\note.txt",
+              "tool": "write"
+            }
+          }
+        ],
+        "candidateRevisions": [
+          {
+            "revisionNo": 1,
+            "origin": "user",
+            "authority": "user",
+            "evidenceRefs": [],
+            "createdAt": "2026-12-19T01:03:28.340Z",
+            "content": {
+              "blockers": [],
+              "constraints": [],
+              "continuity": {},
+              "decisions": [],
+              "deliverables": [],
+              "done": [],
+              "goal": "请在当前工作目录创建一个文件 note.txt，内容恰好是：忆痕真实试跑 A1。创建后用只读方式核对文件内容，然后只回复“已创建并核对”。不要修改其他任何文件。",
+              "next_steps": [],
+              "plan": []
+            }
+          },
+          {
+            "revisionNo": 2,
+            "origin": "agent",
+            "authority": "assistant",
+            "evidenceRefs": [],
+            "createdAt": "2026-12-19T01:03:30.210Z",
+            "content": {
+              "blockers": [],
+              "constraints": [
+                "note.txt 内容必须恰好是：忆痕真实试跑 A1",
+                "创建后仅以只读方式核对文件内容",
+                "最终只回复“已创建并核对”",
+                "不得修改其他任何文件"
+              ],
+              "continuity": {},
+              "decisions": [],
+              "deliverables": [],
+              "done": [],
+              "goal": "请在当前工作目录创建一个文件 note.txt，内容恰好是：忆痕真实试跑 A1。创建后用只读方式核对文件内容，然后只回复“已创建并核对”。不要修改其他任何文件。",
+              "next_steps": [],
+              "plan": [
+                "在当前工作目录创建 note.txt 并写入“忆痕真实试跑 A1”",
+                "只读核对 note.txt 内容与写入时一致",
+                "只回复“已创建并核对”"
+              ]
+            }
+          },
+          {
+            "revisionNo": 3,
+            "origin": "agent",
+            "authority": "assistant",
+            "evidenceRefs": [],
+            "createdAt": "2026-12-19T01:03:36.529Z",
+            "content": {
+              "blockers": [],
+              "constraints": [
+                "note.txt 内容必须恰好是：忆痕真实试跑 A1",
+                "创建后仅以只读方式核对文件内容",
+                "最终只回复“已创建并核对”",
+                "不得修改其他任何文件"
+              ],
+              "continuity": {},
+              "decisions": [],
+              "deliverables": [],
+              "done": [],
+              "goal": "请在当前工作目录创建一个文件 note.txt，内容恰好是：忆痕真实试跑 A1。创建后用只读方式核对文件内容，然后只回复“已创建并核对”。不要修改其他任何文件。",
+              "next_steps": [
+                "只读读取 note.txt，核对内容恰好为“忆痕真实试跑 A1”",
+                "只读核对完成后，只回复“已创建并核对”"
+              ],
+              "plan": [
+                "在当前工作目录创建 note.txt 并写入“忆痕真实试跑 A1”",
+                "只读核对 note.txt 内容与写入时一致",
+                "只回复“已创建并核对”"
+              ]
+            }
+          }
+        ]
+      },
+      "turn2": {
+        "userText": "继续",
+        "processRelaunchedSameSessionId": true,
+        "modelFinalText": "任务已完成：note.txt 已创建，内容经核对为…请告知下一步需要做什么。",
+        "transmittedNewCard": false,
+        "toolCalls": [],
+        "requestUsage": [
+          {
+            "turn": 2,
+            "step": 1,
+            "inputTokens": 259,
+            "outputTokens": 376,
+            "cacheReadTokens": 13184,
+            "cacheWriteTokens": 0,
+            "totalTokens": 13819
+          }
+        ],
+        "observedTrace": {
+          "outcome": "card-excluded",
+          "kind": "incremental",
+          "tokens": 283,
+          "tokenizerId": "preflight",
+          "changedFields": [
+            "constraints",
+            "plan",
+            "next_steps"
+          ],
+          "warnings": [
+            "continuation-incremental-over-budget"
+          ],
+          "reason": "card-over-hard-limit"
+        }
+      }
+    },
+    {
+      "id": "H-real-11-write-with-full-and-incremental-cards",
+      "sessionId": "session-13e4541c-2bb7-4241-9ac4-7434988b0031",
+      "processLaunchedFresh": true,
+      "prompt": "在当前隔离工作区创建 step2.txt，内容恰好为“第二轮回执 A2”，只读工具读回核对；只允许改动该文件，最后只回复已创建并核对。",
+      "finalText": "已创建并核对。",
+      "toolCalls": [
+        {
+          "tool": "write",
+          "callId": "call_00_v0yIEvMpE4erlXHfv1Rx5060",
+          "status": "completed"
+        },
+        {
+          "tool": "read",
+          "callId": "call_00_NpIRu7EpSpz1KSYtjqO76687",
+          "status": "completed"
+        }
+      ],
+      "realFile": {
+        "path": "%TEMP%/m2-h-8xfY1y/workspace/step2.txt",
+        "bytes": 18,
+        "sha256": "fc106c0f2229ba4e182bff8b4e44b678e379c30e756b3af14239f59406ca5b62",
+        "expectedContentMatched": true
+      },
+      "requestUsage": [
+        {
+          "turn": 1,
+          "step": 1,
+          "inputTokens": 12878,
+          "outputTokens": 173,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "totalTokens": 13051
+        },
+        {
+          "turn": 1,
+          "step": 2,
+          "inputTokens": 348,
+          "outputTokens": 73,
+          "cacheReadTokens": 12928,
+          "cacheWriteTokens": 0,
+          "totalTokens": 13349
+        },
+        {
+          "turn": 1,
+          "step": 3,
+          "inputTokens": 241,
+          "outputTokens": 6,
+          "cacheReadTokens": 13184,
+          "cacheWriteTokens": 0,
+          "totalTokens": 13431
+        }
+      ],
+      "ledgerCountsForNewThread": {
+        "events": 2,
+        "revisions": 3,
+        "evidence": 1,
+        "bindings": 1,
+        "deliveries": 2,
+        "attempts": 6
+      },
+      "threadId": "th_ing_0a16b1a7478edf78be5100a78c0b",
+      "realDeliveries": [
+        {
+          "deliveryId": "dk1_e0009017746b7e30c3d144825d54be5244cac511e461c7c445c2f9f9db24be58",
+          "kind": "full",
+          "revisionNo": 1,
+          "state": "adopted",
+          "preflightTokens": 283,
+          "preflightTokenizerId": "preflight",
+          "preparedAt": "2026-12-19T01:15:33.602Z",
+          "deliveredAt": "2026-12-19T01:15:34.061Z",
+          "adoptedAt": "2026-12-19T01:15:35.003Z",
+          "materialId": "96394270b2b04a547101b427ed8b8422a19955ebb91ca4c6ecc4ac071f23d583",
+          "textSha256": "c0aafdadefc2f40f7a33f871497b07fcd02a0beeaf82667dc84ab7d3b2c7c898",
+          "fingerprint": "8037cde976618b4f575c45377cf59e0c07ea12a9ea8dffbccd902003d14980bb",
+          "hostMessageId": "m2-continuation-0b228b57-0ac6-4703-8f56-4dbee9b9efff",
+          "hostPersistenceEventSeq": 11,
+          "attempts": [
+            {
+              "attempt_no": 1,
+              "at": "2026-12-19T01:15:33.602Z",
+              "event_type": "operator.reserve",
+              "authority": "operator-control",
+              "from_state": null,
+              "to_state": "prepared",
+              "reason": "reserve"
+            },
+            {
+              "attempt_no": 2,
+              "at": "2026-12-19T01:15:34.061Z",
+              "event_type": "host.ack",
+              "authority": "official-host",
+              "from_state": "prepared",
+              "to_state": "delivered",
+              "reason": "HOST_PERSISTENCE_CONFIRMED"
+            },
+            {
+              "attempt_no": 3,
+              "at": "2026-12-19T01:15:35.003Z",
+              "event_type": "host.request.observed",
+              "authority": "official-host",
+              "from_state": "delivered",
+              "to_state": "adopted",
+              "reason": "REQUEST_OBSERVED_IN_LLM_STREAM"
+            }
+          ]
+        },
+        {
+          "deliveryId": "dk1_e045688f4039f5594b6bb8739a858932bebac32f5d28854f252022021cb36ea5",
+          "kind": "incremental",
+          "revisionNo": 2,
+          "changedFields": [
+            "constraints"
+          ],
+          "state": "adopted",
+          "preflightTokens": 188,
+          "preflightTokenizerId": "preflight",
+          "preparedAt": "2026-12-19T01:15:40.689Z",
+          "deliveredAt": "2026-12-19T01:15:40.797Z",
+          "adoptedAt": "2026-12-19T01:15:40.840Z",
+          "materialId": "a23ada25f0b34ba39f8b33ecbba010dd91665277f7039b53a49de6906f4d7cd0",
+          "textSha256": "83928c29bb56f2c6be7ff9deaf8e9f9af5747ec2d14d7ad617ae08540404e6ef",
+          "fingerprint": "47415b39bb1df376aefc3fcef204f161761d89b67bb4859f416d5e3dbad6e33a",
+          "hostMessageId": "m2-continuation-c0b17094-e17a-42a7-88f2-9b04cdbd9b0b",
+          "hostPersistenceEventSeq": 25,
+          "attempts": [
+            {
+              "attempt_no": 1,
+              "at": "2026-12-19T01:15:40.689Z",
+              "event_type": "operator.reserve",
+              "authority": "operator-control",
+              "from_state": null,
+              "to_state": "prepared",
+              "reason": "reserve"
+            },
+            {
+              "attempt_no": 2,
+              "at": "2026-12-19T01:15:40.797Z",
+              "event_type": "host.ack",
+              "authority": "official-host",
+              "from_state": "prepared",
+              "to_state": "delivered",
+              "reason": "HOST_PERSISTENCE_CONFIRMED"
+            },
+            {
+              "attempt_no": 3,
+              "at": "2026-12-19T01:15:40.840Z",
+              "event_type": "host.request.observed",
+              "authority": "official-host",
+              "from_state": "delivered",
+              "to_state": "adopted",
+              "reason": "REQUEST_OBSERVED_IN_LLM_STREAM"
+            }
+          ]
+        }
+      ],
+      "verifiedDurableEvidence": [
+        {
+          "evidenceId": "ev_ing_fact_95b167cfc5a3d4cdf355d26394be4bc8",
+          "sourceEventId": "evt_ing_fact_95b167cfc5a3d4cdf355d26394be4bc8",
+          "sourceLogSeq": 14,
+          "kind": "file_created",
+          "source": "tool-result",
+          "authority": "deterministic",
+          "verification": "verified",
+          "locator": "host:tools/result:write:e671a5d276a47690b752a2bc7d6d9e27f5f8fb9a8a1436965927af1ff9477642",
+          "payload": {
+            "operation": "create",
+            "path": "C:\\Users\\yh\\AppData\\Local\\Temp\\m2-h-8xfY1y\\workspace\\step2.txt",
+            "tool": "write"
+          }
+        }
+      ],
+      "realHostMessages": [
+        {
+          "eventSeq": 11,
+          "id": "m2-continuation-0b228b57-0ac6-4703-8f56-4dbee9b9efff",
+          "role": "user",
+          "sourceKind": "engram-continuation-card",
+          "form": "continuation-card",
+          "identityLine": "【忆痕·续接卡｜全量｜非用户新指令】",
+          "revisionNo": 1
+        },
+        {
+          "eventSeq": 25,
+          "id": "m2-continuation-c0b17094-e17a-42a7-88f2-9b04cdbd9b0b",
+          "role": "user",
+          "sourceKind": "engram-continuation-card",
+          "form": "continuation-card",
+          "identityLine": "【忆痕·续接卡｜增量｜非用户新指令】",
+          "revisionNo": 2,
+          "changedFields": [
+            "constraints"
+          ]
+        }
+      ],
+      "semanticProviderSuccesses": [
+        {
+          "at": "2026-12-19T01:15:35.396Z",
+          "ms": 1792,
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "usage": {
+            "inputTokens": 588,
+            "outputTokens": 224,
+            "reasoningTokens": null,
+            "totalTokens": 1068
+          },
+          "inputEvents": 1,
+          "inputEvidence": 0,
+          "reason": "目标已记录，但用户消息中的写入范围、内容精确性与回复格式约束尚未落入 constraints 字段。"
+        },
+        {
+          "at": "2026-12-19T01:15:42.546Z",
+          "ms": 1897,
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "usage": {
+            "inputTokens": 786,
+            "outputTokens": 437,
+            "reasoningTokens": null,
+            "totalTokens": 1607
+          },
+          "inputEvents": 2,
+          "inputEvidence": 1,
+          "reason": "快照已记录 step2.txt 创建，但 next_steps/plan 为空；读回核对与最终回复尚未发生。"
+        }
+      ],
+      "sameTurnReplayAfterFix": {
+        "modelSteps": 3,
+        "toolResults": 2,
+        "inputUserEventRowsForThread": 1,
+        "traceAssemblyFailedLinesForSession": 0,
+        "auditToolFactVerifiedLinesForSession": 1
+      },
+      "durableRevisionsAfterRun": [
+        {
+          "revisionNo": 1,
+          "origin": "user",
+          "createdAt": "2026-12-19T01:15:33.561Z"
+        },
+        {
+          "revisionNo": 2,
+          "origin": "agent",
+          "authority": "assistant",
+          "createdAt": "2026-12-19T01:15:35.411Z",
+          "changedFields": [
+            "constraints"
+          ]
+        },
+        {
+          "revisionNo": 3,
+          "origin": "agent",
+          "authority": "assistant",
+          "createdAt": "2026-12-19T01:15:42.552Z",
+          "changedFields": [
+            "next_steps"
+          ],
+          "note": "Committed after final model text; no subsequent model request in this isolated run; not claimed as delivered."
+        }
+      ],
+      "doneIsEmptyInAllRevisions": true,
+      "limitations": [
+        "Third run is exploratory evidence for the repaired real path, not a gold-label model-behavior success test.",
+        "Incremental card was 188 preflight-estimated tokens for a constraints-only update and travelled alongside existing conversation history. This does not prove token savings, independent reliance on the card after context loss, or the blocked 283-token rich update in H-real-10.",
+        "Preflight counts are not host real tokenizer counts; real provider usage is accounted per request above and is not persisted by an immutable request ledger yet.",
+        "Original H-real-10 trace lines with repeated pre-step conflict remain historical evidence of the defect that was reproduced and fixed; new run has zero such trace failures."
+      ]
+    }
+  ],
+  "semanticProviderAuditLines": [
+    "continuity: semantic error SEMANTIC_PROVIDER_PROVIDER_ERROR ms=10 scope=semantic-provider",
+    "continuity: semantic error SEMANTIC_PROVIDER_PROVIDER_ERROR ms=2 scope=semantic-provider",
+    "continuity: semantic error SEMANTIC_PROVIDER_PROVIDER_ERROR ms=2 scope=semantic-provider",
+    "continuity: semantic error SEMANTIC_PROVIDER_PROVIDER_ERROR ms=11 scope=semantic-provider",
+    "continuity: semantic error SEMANTIC_PROVIDER_PROVIDER_ERROR ms=1 scope=semantic-provider",
+    "continuity: semantic error SEMANTIC_PROVIDER_PROVIDER_ERROR ms=2 scope=semantic-provider",
+    "continuity: semantic no-change  ms=2143 scope=semantic-provider",
+    "continuity: semantic ok  ms=1826 scope=semantic-provider provider=deepseek-official model=deepseek-flash usage={\"inputTokens\":561,\"outputTokens\":348,\"reasoningTokens\":null,\"totalTokens\":1165} inputEvents=1 inputEvidence=0 reason=目标已存在，但用户消息中的约束与执行计划尚未记录，需补充。",
+    "continuity: semantic ok  ms=2387 scope=semantic-provider provider=deepseek-official model=deepseek-flash usage={\"inputTokens\":775,\"outputTokens\":498,\"reasoningTokens\":null,\"totalTokens\":1657} inputEvents=2 inputEvidence=1 reason=note.txt 已由写工具创建并有确定性证据，但只读核对与最终回复尚未完成，需明确剩余步骤。",
+    "continuity: semantic no-change  ms=2102 scope=semantic-provider provider=deepseek-official model=deepseek-flash usage={\"inputTokens\":922,\"outputTokens\":402,\"reasoningTokens\":null,\"totalTokens\":1708} inputEvents=3 inputEvidence=1 reason=快照内容已正确反映现状：note.txt 的创建已由已验证的 file_created 证据记录，done 为空是因该事实无需再作为待审完成声明提交；计划与 next_steps 已准确涵盖剩余的只读内容核对与只回复“已创建并核对”，无需改动目标、约束或计划。"
+  ],
+  "notes": [
+    "Real model produced final text and tool side effects; adopted proves marked material observed at real llm/stream, not that model obeyed card.",
+    "Turn2 was answered from existing session history; no new card was delivered because preflight incremental exceeded hard 250-token cap. Therefore no claim of continuation without history.",
+    "Usage totals include cacheReadTokens per actual provider usage; preflight counts are not the host real tokenizer.",
+    "No claim about exact billing, cross-process exactly-once or T-B1..B5 gold-label success.",
+    "Original H-real-10 repeated pre-step within the same turn produced two assembly.failed observe conflicts; fixed in ingest and independently re-run in H-real-11. New run had three model steps, one user event for the thread and zero assembly.failed lines for its session. The original observation remains recorded.",
+    "H-real-10 turn2 answered from existing session history; its rich incremental card was excluded because preflight estimate 283 > 250. H-real-11 separately shows a real incremental constraints-only card (188 preflight tokens) appended, persisted, delivered and adopted before step2. These are different states; the latter does not waive the former hard-cap observation or prove token savings."
+  ]
+}

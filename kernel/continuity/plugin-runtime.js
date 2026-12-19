@@ -55,7 +55,7 @@ export async function createContinuityPluginRuntime(options = {}) {
     runtime = await openM2Runtime(Object.freeze({ ...(options.runtimeOptions || {}), dataDir, actor: 'dsh-engram', actorId: options.actorId || 'dsh-engram:continuity' }))
     if (typeof options.candidateProvider === 'function') provider = options.candidateProvider
     else {
-      provider = createSemanticProvider({ ctx, ...(options.hostChat ? { hostChat: options.hostChat } : {}), ...(options.semanticOptions || {}), onMetadata: (meta) => { lastSemanticMetadata = meta; auditSafe(audit, `continuity: semantic ${short(meta && meta.status)} ${short(meta && meta.errorCode || '')} ms=${short(meta && meta.latencyMs)} scope=${short(meta && meta.usageScope)}`) } })
+      provider = createSemanticProvider({ ctx, ...(options.hostChat ? { hostChat: options.hostChat } : {}), ...(options.semanticOptions || {}), onMetadata: (meta) => { lastSemanticMetadata = meta; auditSafe(audit, `continuity: semantic ${short(meta && meta.status)} ${short(meta && meta.errorCode || '')} ms=${short(meta && meta.latencyMs)} scope=${short(meta && meta.usageScope)} provider=${short(meta && meta.provider || '')} model=${short(meta && meta.model || '')} usage=${short(JSON.stringify(meta && meta.usage || null), 300)} inputEvents=${short(meta && meta.inputEventCount)} inputEvidence=${short(meta && meta.inputEvidenceCount)} reason=${short(meta && meta.decisionReason || '')}`) } })
     }
     journal = createContinuityJournal({ actor: runtime, dataDir, ...(provider ? { candidateProvider: provider } : {}), ownsActor: false, ...(options.journalOptions || {}) })
     const observe = createContinuityObserveHook(journal)

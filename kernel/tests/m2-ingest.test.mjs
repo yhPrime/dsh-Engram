@@ -373,3 +373,101 @@ test('M2-INGEST-16 real agent/pre-step cwd is a semantic M2 workspace key, share
   assert.throws(() => extractPreStepObservation({ agent: { id: 'sess-empty-scope', session: { header: { cwd: '   ' } } }, messages: [{ role: 'user', content: 'must reject' }] }), (e) => e.code === INGEST_CODES.BAD_REQUEST)
   assert.equal(snap((s) => s.ledger.listBindings({ sessionId: 'sess-empty-scope' })).length, 0); assert.equal(snap((s) => s.ledger.listBindingDecisions({ sessionId: 'sess-empty-scope' })).length, 0); assert.equal(snap((s) => s.ledger.listThreads()).filter((x) => typeof x.title === 'string' && x.title.includes('must reject')).length, 0)
 })
+
+test('M2-INGEST-18 same real turn later host step: sourcePointer/sessionEventSeq are optional audit attachments, never identity; first history is preserved and changed turn content still conflicts', async (t) => {
+  const env = await openEnv(t); const { journal, snap } = env
+  const sid = 'session-087ac605-7423-4165-be64-fixture-drift'
+  const cwd = 'C:\\Work\\H Drift\\'; const expected = 'c:/Work/H Drift'
+  const raw = '  Same real user turn objective, preserved exactly even with tool steps  '
+  const session = new SessionShape({ id: 'session-instance-drift', cwd, events: new Map() })
+  assert.deepEqual(session.surface.nodes, [])
+  const agent = new ReactLoopAgentShape(sid, session, Object.freeze({ provider: 'fixture', model: 'fixture-model' }))
+  const userMessage = Object.freeze({ id: 'msg-drift-user', role: 'user', source: Object.freeze({ kind: 'user' }), content: Object.freeze([Object.freeze(new TextPartShape(raw))]) })
+  const payload = Object.freeze({ messages: Object.freeze([userMessage]), turn: 1, step: 1, signal: new AbortController().signal, agent })
+  const hook = createContinuityObserveHook(journal)
+  const first = await hook(payload, { actor: env.actor, payload })
+  assert.equal(first.action, 'bind'); assert.equal(first.createdThread, true)
+  assert.deepEqual(first.event.payload.sourcePointer, { surface: 'agent/pre-step', turn: 1, sessionEventSeq: null })
+  assert.equal(first.event.sourceLogSeq, null)
+  const firstAudit = snap((s) => ({ event: s.ledger.getEvent(first.event.eventId), events: s.ledger.listEvents(first.threadId), revisions: s.ledger.listRevisions(first.threadId), binding: s.ledger.getActiveBinding({ sessionId: sid, workspaceKey: expected }) }))
+  const before = snap((s) => s.ledger.listEvents(first.threadId))
+  // A write/read tool ran. The same session surface is now populated, so the host-backed pointer gains a real sessionEventSeq.
+  const surfacedUserEvent = new SessionEventShape({ type: 'user/message', data: new SessionEventDataShape({ content: Object.freeze([Object.freeze(new TextPartShape(raw))]), source: Object.freeze({ kind: 'user' }), turn: 1 }) })
+  session._events.set(3, surfacedUserEvent); session.surface = new SessionSurfaceShape([3])
+  const laterPayload = Object.freeze({ ...payload, step: 2 })
+  const extractedLater = extractPreStepObservation(laterPayload, {})
+  assert.equal(extractedLater.sessionId, sid); assert.equal(extractedLater.workspaceKey, expected); assert.equal(extractedLater.text, raw); assert.equal(extractedLater.turnKey, 'pre-step:1')
+  assert.equal(extractedLater.sourceLogSeq, 3); assert.deepEqual(extractedLater.sourcePointer, { surface: 'agent/pre-step', turn: 1, sessionEventSeq: 3 })
+  const later = await hook(laterPayload, { actor: env.actor, payload: laterPayload })
+  assert.equal(later.action, 'replay'); assert.equal(later.idempotent, true); assert.equal(later.threadId, first.threadId); assert.equal(later.event.eventId, first.event.eventId)
+  const after = snap((s) => ({ event: s.ledger.getEvent(first.event.eventId), events: s.ledger.listEvents(first.threadId), revisions: s.ledger.listRevisions(first.threadId), binding: s.ledger.getActiveBinding({ sessionId: sid, workspaceKey: expected }) }))
+  assert.deepEqual(after.event, firstAudit.event); assert.deepEqual(after.event.payload.sourcePointer, { surface: 'agent/pre-step', turn: 1, sessionEventSeq: null }); assert.equal(after.event.sourceLogSeq, null)
+  assert.deepEqual(after.events, before); assert.equal(after.events.length, 1); assert.equal(after.revisions.length, 1); assert.equal(after.binding.bindingId, firstAudit.binding.bindingId)
+  // Another surface advance still replays the same trusted turn, not a second event.
+  const surfacedToolEvent = new SessionEventShape({ type: 'tool/result', data: new SessionEventDataShape({ content: 'opaque tool result', source: Object.freeze({ kind: 'tool-result' }), turn: 1 }) })
+  session._events.set(9, surfacedToolEvent); session.surface = new SessionSurfaceShape([3, 9])
+  const laterAgain = await journal.observe(laterPayload, { actor: env.actor })
+  assert.equal(laterAgain.action, 'replay'); assert.equal(laterAgain.event.eventId, first.event.eventId); assert.equal(snap((s) => s.ledger.listEvents(first.threadId)).length, 1)
+  await rejectsCode(journal.observeUserTurn({ sessionId: sid, workspaceKey: expected, text: raw + ' altered', turnId: 'pre-step:1' }), INGEST_CODES.IDEMPOTENCY_CONFLICT)
+  // The identical canonical workspace spelling still targets the same turn; session is part of the key, so another session's same turn number is independent.
+  const canonicalReplay = await journal.observeUserTurn({ sessionId: sid, workspaceKey: 'C:/Work//H Drift/', text: raw, turnId: 'pre-step:1' })
+  assert.equal(canonicalReplay.action, 'replay'); assert.equal(canonicalReplay.event.eventId, first.event.eventId)
+  const otherSession = await journal.observeUserTurn({ sessionId: 'sess-drift-other-session', workspaceKey: expected, text: raw, turnId: 'pre-step:1' })
+  assert.equal(otherSession.action, 'bind'); assert.notEqual(otherSession.threadId, first.threadId); assert.notEqual(otherSession.event.eventId, first.event.eventId)
+  // A later audit pointer arriving for a turn first observed without one is ignored for identity and does not backfill history.
+  const noPointerRaw = '  Following turn first observed before any optional pointer  '
+  const noPointer = await journal.observeUserTurn({ sessionId: sid, workspaceKey: expected, text: noPointerRaw, turnId: 'turn-late-audit' })
+  assert.equal(noPointer.action, 'existing'); assert.equal(noPointer.event.payload.sourcePointer, undefined); assert.equal(Object.hasOwn(noPointer.event.payload, 'sourcePointer'), false); assert.equal(noPointer.event.sourceLogSeq, null)
+  const withLatePointer = await journal.observeUserTurn({ sessionId: sid, workspaceKey: 'C:\\Work\\H Drift\\', text: noPointerRaw, turnId: 'turn-late-audit', sourcePointer: { surface: 'late-audit', turn: 2, sessionEventSeq: 17 }, sourceLogSeq: 17, at: T0 })
+  assert.equal(withLatePointer.action, 'replay'); assert.equal(withLatePointer.idempotent, true); assert.equal(withLatePointer.event.eventId, noPointer.event.eventId)
+  assert.deepEqual(withLatePointer.event.payload, noPointer.event.payload); assert.equal(withLatePointer.event.sourceLogSeq, null); assert.equal(snap((s) => s.ledger.listEvents(first.threadId)).length, 2)
+  // Explicit openNewThread has the same drift boundary: first pointer/log seq stay immutable on replay.
+  const openTurn = { sessionId: 'sess-open-drift', workspaceKey: 'C:\\Work\\Open Drift\\', text: '  Explicit open keeps first audit pointer  ', turnId: 'open-drift-1', sourcePointer: { surface: 'explicit-first', seq: null }, sourceLogSeq: 4 }
+  const opened = await journal.openNewThread(openTurn)
+  assert.equal(opened.action, 'bind'); assert.equal(opened.explicitOpen, true); assert.equal(opened.createdThread, true); assert.deepEqual(opened.event.payload.sourcePointer, openTurn.sourcePointer); assert.equal(opened.event.sourceLogSeq, 4)
+  const openedBefore = snap((s) => s.ledger.listEvents(opened.threadId))
+  const reopenTurn = { ...openTurn, workspaceKey: 'c:/Work/Open Drift', sourcePointer: { surface: 'explicit-later', seq: 88 }, sourceLogSeq: 88, at: T0 }
+  const openReplay = await journal.openNewThread(reopenTurn)
+  assert.equal(openReplay.action, 'replay'); assert.equal(openReplay.idempotent, true); assert.equal(openReplay.threadId, opened.threadId); assert.equal(openReplay.event.eventId, opened.event.eventId); assert.deepEqual(openReplay.event.payload.sourcePointer, openTurn.sourcePointer); assert.equal(openReplay.event.sourceLogSeq, 4)
+  assert.deepEqual(snap((s) => s.ledger.listEvents(opened.threadId)), openedBefore); assert.equal(snap((s) => s.ledger.listEvents(opened.threadId)).length, 1); assert.equal(snap((s) => s.ledger.listRevisions(opened.threadId)).length, 1)
+  await rejectsCode(journal.openNewThread({ ...openTurn, text: openTurn.text + ' altered' }), INGEST_CODES.IDEMPOTENCY_CONFLICT)
+  assert.equal(snap((s) => s.ledger.listEvents(opened.threadId)).length, 1)
+})
+
+test('M2-INGEST-19 crash recovery after the user event was stored with the early pointer: the later pointer must not make the backend idempotent append conflict or rewrite the first payload', async (t) => {
+  const env = await openEnv(t); const { snap } = env
+  const wsCrash = 'C:/Work/Drift Crash'; const cwdCrash = 'C:\\Work\\Drift Crash\\'
+  // Auto-created initial thread: propose fails after appendUserEvent stored pointer without a surface seq.
+  const turn = { sessionId: 'sess-drift-crash-auto', workspaceKey: wsCrash, text: '  Drift recovery must reuse the first durable user payload  ', turnId: 'turn-drift-crash-auto', sourcePointer: { surface: 'agent/pre-step', turn: 1, sessionEventSeq: null } }
+  const cj = createContinuityJournal({ actor: wrappedM2Actor(env.actor, { proposeRevision: 1 }), dataDir: env.dir })
+  await assert.rejects(cj.observeUserTurn(turn), (e) => e.code === 'INJECTED_CRASH')
+  const partial = snap((s) => s.ledger.listThreads({ workspaceKey: wsCrash }).find((x) => x.title === turn.text.trim())); assert.ok(partial); assert.equal(partial.revisionNo, 0)
+  const stored = snap((s) => s.ledger.listEvents(partial.threadId)); assert.equal(stored.length, 1); assert.deepEqual(stored[0].payload.sourcePointer, turn.sourcePointer); assert.equal(stored[0].sourceLogSeq, null)
+  assert.equal(snap((s) => s.ledger.getActiveBinding({ sessionId: turn.sessionId, workspaceKey: wsCrash })), null); await cj.close()
+  const j = createContinuityJournal({ actor: env.actor, dataDir: env.dir })
+  const later = { ...turn, workspaceKey: cwdCrash, sourcePointer: { surface: 'agent/pre-step', turn: 1, sessionEventSeq: 23 }, sourceLogSeq: 23, at: T0 }
+  const healed = await j.observeUserTurn(later)
+  assert.equal(healed.action, 'replay'); assert.equal(healed.idempotent, true); assert.equal(healed.healedPartialInitialThread, true); assert.equal(healed.threadId, partial.threadId); assert.equal(healed.event.eventId, stored[0].eventId)
+  assert.deepEqual(healed.event.payload, stored[0].payload); assert.deepEqual(healed.event.payload.sourcePointer, turn.sourcePointer); assert.equal(healed.event.sourceLogSeq, null)
+  assert.equal(healed.revision.revisionNo, 1); assert.equal(healed.binding.threadId, partial.threadId); assert.equal(snap((s) => s.ledger.listEvents(partial.threadId)).length, 1); assert.equal(snap((s) => s.ledger.listRevisions(partial.threadId)).length, 1); assert.deepEqual(j.pendingThreadIds(), [partial.threadId]); await j.close()
+  // Explicit new thread: propose fails after its event was stored; replay after pointer drift finishes creation and selection without changing the first event.
+  const wsOpen = 'C:/Work/Open Drift Crash'; const openTurn = { sessionId: 'sess-drift-crash-explicit', workspaceKey: wsOpen, text: '  Explicit drift recovery preserves first payload  ', turnId: 'turn-drift-crash-explicit', sourcePointer: { surface: 'explicit-first', seq: null } }
+  const cj2 = createContinuityJournal({ actor: wrappedM2Actor(env.actor, { proposeRevision: 1 }), dataDir: env.dir })
+  await assert.rejects(cj2.openNewThread(openTurn), (e) => e.code === 'INJECTED_CRASH')
+  const partialOpen = snap((s) => s.ledger.listThreads({ workspaceKey: wsOpen }).find((x) => x.title === openTurn.text.trim())); assert.ok(partialOpen); assert.equal(partialOpen.revisionNo, 0)
+  const storedOpen = snap((s) => s.ledger.listEvents(partialOpen.threadId)); assert.equal(storedOpen.length, 1); assert.deepEqual(storedOpen[0].payload.sourcePointer, openTurn.sourcePointer); assert.equal(snap((s) => s.ledger.listBindings({ sessionId: openTurn.sessionId, workspaceKey: wsOpen, status: 'active' })).length, 0); await cj2.close()
+  const j2 = createContinuityJournal({ actor: env.actor, dataDir: env.dir })
+  const healedOpen = await j2.openNewThread({ ...openTurn, workspaceKey: 'C:/Work//Open Drift Crash/', sourcePointer: { surface: 'explicit-later', seq: 77 }, sourceLogSeq: 77, at: T0 })
+  assert.equal(healedOpen.action, 'replay'); assert.equal(healedOpen.explicitOpen, true); assert.equal(healedOpen.healedPartialInitialThread, true); assert.equal(healedOpen.idempotent, true); assert.equal(healedOpen.threadId, partialOpen.threadId); assert.equal(healedOpen.event.eventId, storedOpen[0].eventId)
+  assert.deepEqual(healedOpen.event.payload, storedOpen[0].payload); assert.deepEqual(healedOpen.event.payload.sourcePointer, openTurn.sourcePointer); assert.equal(healedOpen.event.sourceLogSeq, null)
+  assert.equal(healedOpen.revision.revisionNo, 1); assert.equal(healedOpen.binding.threadId, partialOpen.threadId); assert.equal(snap((s) => s.ledger.getActiveBinding({ sessionId: openTurn.sessionId, workspaceKey: wsOpen })).threadId, partialOpen.threadId); assert.equal(snap((s) => s.ledger.listEvents(partialOpen.threadId)).length, 1); assert.equal(snap((s) => s.ledger.listRevisions(partialOpen.threadId)).length, 1); assert.deepEqual(j2.pendingThreadIds(), [partialOpen.threadId]); await j2.close()
+})
+
+test('M2-INGEST-20 sourcePointer alone is never turn identity: without an explicit trusted turn key each direct observation is a new turn, not a pointer-keyed replay', async (t) => {
+  const env = await openEnv(t); const { journal, snap } = env
+  const raw = '  Pointer only is audit attachment, not a turn identifier  '
+  const a = await journal.observeUserTurn({ sessionId: 'sess-pointer-only', workspaceKey: WS, text: raw, sourcePointer: { surface: 'only', seq: 1 } })
+  assert.equal(a.action, 'bind'); assert.equal(a.createdThread, true); assert.deepEqual(a.event.payload.sourcePointer, { surface: 'only', seq: 1 })
+  const b = await journal.observeUserTurn({ sessionId: 'sess-pointer-only', workspaceKey: WS, text: raw, sourcePointer: { surface: 'only', seq: 2 } })
+  assert.equal(b.action, 'existing'); assert.equal(b.threadId, a.threadId); assert.notEqual(b.event.eventId, a.event.eventId); assert.deepEqual(b.event.payload.sourcePointer, { surface: 'only', seq: 2 }); assert.equal(snap((s) => s.ledger.listEvents(a.threadId)).length, 2)
+})
