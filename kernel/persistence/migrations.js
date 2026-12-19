@@ -9,6 +9,8 @@ import { sha256Hex, canonicalJson } from '../event/event-log.js'
 import { withImmediateTransaction } from './driver.js'
 import { M2_MIGRATION } from './m2-schema.js'
 import { METER_MIGRATION } from './meter-schema.js'
+import { M3_MIGRATION } from './m3-migrations.js'
+import { M4_MIGRATION } from './m4-migrations.js'
 import { persistenceError, ERROR_CODES } from './errors.js'
 
 export const SCHEMA_V1_SQL = `CREATE TABLE schema_migrations (
@@ -380,7 +382,7 @@ export const MIGRATIONS = Object.freeze([
 // existing callers keep applying exactly v1 unless they explicitly target v2.
 // v3 is an additive, explicitly requested meter ledger. Existing M1 callers
 // still default to targetVersion 1; M2 callers still target exactly 2.
-export const KNOWN_MIGRATIONS = Object.freeze([...MIGRATIONS, M2_MIGRATION, METER_MIGRATION])
+export const KNOWN_MIGRATIONS = Object.freeze([...MIGRATIONS, M2_MIGRATION, METER_MIGRATION, M3_MIGRATION, M4_MIGRATION])
 
 function isoNow(now) {
   const value = typeof now === 'function' ? now() : now === undefined ? Date.now() : now

@@ -199,6 +199,11 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 每回合最多巩固几个封口页（1–4，默认 2）：开机补历史封口页时不用另跑脚本。
   consolidationJobsPerTurn: 2,
   forgetting: 'off',
+  // M4 可逆的派生可见性治理（与旧死键 forgetting 分离）：shadow 只记录，不隐藏任何记忆；
+  // gray 仅列出的 workspaceKey，on 才对普通记忆应用四判据。pinned 在所有模式下免疫。
+  // 这是 opt-in 的新引擎，不改 GAM 原文；默认 shadow 作为安全初始发布态，可在设置中升档。
+  m4ForgettingMode: 'shadow',
+  m4ForgettingGrayScopes: [],
   // P1 可信记忆治理（设计 docs/设计/P1-可信准入设计.md §1）：
   // - off：读侧与旧版一致，不输出治理注解/统计（写侧仍落 governance 内部字段）；
   // - shadow：写侧照常生成 governance，读侧仍返回旧内容/顺序/条数，只记治理分布；

@@ -245,6 +245,14 @@ async function runWorker() {
         const { migrateMeterDatabase } = await import('./meter-migrations.js')
         migrateMeterDatabase(db, { appliedBy, actor: String(actor), actorId, reason: 'meter-runtime-open' })
       }
+      if (workerData.m3 === true) {
+        const { migrateM3Database } = await import('./m3-migrations.js')
+        migrateM3Database(db, { appliedBy, actor: String(actor), actorId, reason: 'm3-runtime-open' })
+      }
+      if (workerData.m4 === true) {
+        const { migrateM4Database } = await import('./m4-migrations.js')
+        migrateM4Database(db, { appliedBy, actor: String(actor), actorId, reason: 'm4-runtime-open' })
+      }
       extensionOps = await loadExtensionOps(db, { actor: String(actor), actorId, dataDir })
       for (const [name, entry] of Object.entries(M2_PERSISTENCE_OPS)) {
         if (extensionOps.has(name) || name === 'stats' || name === 'gam.putNode' || name === 'gam.linkPointer' || name === '__auto.walCheckpoint') throw persistenceError(ERROR_CODES.BAD_REQUEST, 'M2 op name collides with an existing op: ' + name)
@@ -257,8 +265,22 @@ async function runWorker() {
           extensionOps.set(name, { run: entry.run, transaction: entry.transaction })
         }
       }
+      if (workerData.m3 === true) {
+        const { M3_PERSISTENCE_OPS } = await import('./m3-ops.js')
+        for (const [name, entry] of Object.entries(M3_PERSISTENCE_OPS)) {
+          if (extensionOps.has(name) || name === 'stats' || name === 'gam.putNode' || name === 'gam.linkPointer' || name === '__auto.walCheckpoint') throw persistenceError(ERROR_CODES.BAD_REQUEST, 'M3 op name collides with an existing op: ' + name)
+          extensionOps.set(name, { run: entry.run, transaction: entry.transaction })
+        }
+      }
+      if (workerData.m4 === true) {
+        const { M4_PERSISTENCE_OPS } = await import('./m4-ops.js')
+        for (const [name, entry] of Object.entries(M4_PERSISTENCE_OPS)) {
+          if (extensionOps.has(name) || name === 'stats' || name === 'gam.putNode' || name === 'gam.linkPointer' || name === '__auto.walCheckpoint') throw persistenceError(ERROR_CODES.BAD_REQUEST, 'M4 op name collides with an existing op: ' + name)
+          extensionOps.set(name, { run: entry.run, transaction: entry.transaction })
+        }
+      }
     } else {
-      if (workerData.meter === true) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'meter ledger requires the explicit M2 runtime')
+      if (workerData.meter === true || workerData.m3 === true || workerData.m4 === true) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'derived ledgers require the explicit M2 runtime')
       if (readSchemaVersion(db) > 1) throw persistenceError(ERROR_CODES.SCHEMA_TOO_NEW, 'database schema is M2; open the writer with { m2: true }', { details: { databaseVersion: readSchemaVersion(db), supportedVersion: 1 } })
       migrateDatabase(db, { appliedBy })
       extensionOps = await loadExtensionOps(db, { actor: String(actor), actorId, dataDir })

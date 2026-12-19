@@ -8,9 +8,10 @@ import { schemaSummary } from './migrations.js'
 import { createM2ReadRepository } from './m2-repository.js'
 import { recoverInterruptedRestore } from './backup.js'
 
-// Exact allow-list: v3 is the checked additive meter schema. Newer layouts must be
-// reviewed and added here explicitly; a numeric >= comparison would open unknown layouts.
-const M2_READABLE_SCHEMA_VERSIONS = Object.freeze([M2_SCHEMA_VERSION, METER_SCHEMA_VERSION])
+// Exact allow-list of reviewed additive layouts. M2's read model stays usable after
+// the checked M3 artifacts (v4) / M4 governed-memory (v5) migrations; unknown newer
+// versions remain refused. This does not open the M2 writer gate.
+const M2_READABLE_SCHEMA_VERSIONS = Object.freeze([M2_SCHEMA_VERSION, METER_SCHEMA_VERSION, 4, 5])
 
 export function openM2ReadIndex(dataDir) {
   if (typeof dataDir !== 'string' || dataDir.trim() === '') throw persistenceError(ERROR_CODES.BAD_REQUEST, 'dataDir is required')
@@ -25,7 +26,7 @@ export function openM2ReadIndex(dataDir) {
     configureReadConnection(db)
     assertM2Schema(db)
     const summary = schemaSummary(db)
-    if (!M2_READABLE_SCHEMA_VERSIONS.includes(marker.schemaVersion) || summary.schemaVersion !== marker.schemaVersion) throw persistenceError(ERROR_CODES.NOT_SQLITE, 'M2 read index requires matching explicitly supported schema versions (2 or 3)', { details: { markerSchemaVersion: marker.schemaVersion, databaseVersion: summary.schemaVersion, supportedVersions: M2_READABLE_SCHEMA_VERSIONS } })
+    if (!M2_READABLE_SCHEMA_VERSIONS.includes(marker.schemaVersion) || summary.schemaVersion !== marker.schemaVersion) throw persistenceError(ERROR_CODES.NOT_SQLITE, 'M2 read index requires matching explicitly supported schema versions (2, 3, 4, 5)', { details: { markerSchemaVersion: marker.schemaVersion, databaseVersion: summary.schemaVersion, supportedVersions: M2_READABLE_SCHEMA_VERSIONS } })
     schemaVersion = summary.schemaVersion
   } catch (e) { try { db.close() } catch { /* ignore */ } throw e }
   let closed = false

@@ -6,11 +6,12 @@ import path from 'node:path';
 import { openWriterConnection } from '../persistence/driver.js';
 import { migrateDatabase } from '../persistence/migrations.js';
 import { primaryDbPath, writeStoreStateAtomic, PRIMARY_DB_FILENAME } from '../persistence/paths.js';
-import { openMeterRuntime } from '../persistence/meter-runtime.js';
+import { openEngramRuntime } from '../persistence/engram-runtime.js';
 import { openM2ReadIndex } from '../persistence/m2-read-index.js';
 import { createContinuityPluginRuntime } from '../continuity/plugin-runtime.js';
 import { getContinuityAssemblyTrace } from '../continuity/assembler.js';
 import { CONTINUATION_SOURCE_KIND } from '../continuity/card.js';
+import { normalizeWorkspaceKey } from '../continuity/bind.js';
 
 const WS = 'C:\\Work\\M2Plugin';
 const SESSION = 'sess-m2-plugin';
@@ -71,7 +72,7 @@ test('M2-PLUGIN-RUNTIME: single pre-step owner, prepared only, no-op unchanged, 
   const items = Array.isArray(deliveries) ? deliveries : deliveries.items; assert.equal(items.length, 2); assert.deepEqual(items.map((d) => d.state), ['prepared', 'prepared']);
   off(); assert.equal((target.handlers.get('agent/pre-step') || []).length, 0); assert.equal((target.handlers.get('llm/stream') || []).length, 0); assert.equal((target.handlers.get('session/event') || []).length, 0);
   await handle.close(); assert.equal(handle.closed, true);
-  const reopened = await openMeterRuntime({ dataDir: dir, actor: 'm2-plugin-test', actorId: 'reopen-after-close' }); await reopened.close();
+  const reopened = await openEngramRuntime({ dataDir: dir, actor: 'm2-plugin-test', actorId: 'reopen-after-close' }); await reopened.close();
 });
 
 test('M2-PLUGIN-RUNTIME: legacy/missing store fails closed without legacy passive fallback', async (t) => {
@@ -85,7 +86,8 @@ test('M2-PLUGIN-RUNTIME: legacy/missing store fails closed without legacy passiv
 test('M2-PLUGIN-TOOLS: official tools/result becomes verified evidence only; cache fallback; replay/negative safe; cleanup removes listener', async (t) => {
   const dir = tempDir(t); makeM1Dir(dir);
   const calls = [];
-  const handle = await createContinuityPluginRuntime({ dataDir: dir, ctx: { sessionQuery: { readSession: async () => ({ events: [] }) }, sessions: { get() { return undefined; } } }, actorId: 'm2-plugin-tools-test', candidateProvider: async (input) => { calls.push({ evidence: input.evidence.map((e) => ({ evidenceId: e.evidenceId, kind: e.kind, verification: e.verification })) }); return null }, audit: () => {} });
+  const audits = [];
+  const handle = await createContinuityPluginRuntime({ dataDir: dir, ctx: { sessionQuery: { readSession: async () => ({ events: [] }) }, sessions: { get() { return undefined; } } }, actorId: 'm2-plugin-tools-test', candidateProvider: async (input) => { calls.push({ evidence: input.evidence.map((e) => ({ evidenceId: e.evidenceId, kind: e.kind, verification: e.verification })) }); return null }, audit: (line) => audits.push(String(line)) });
   t.after(async () => { try { await handle.close(); } catch {} });
   const target = targetStub(); const off = handle.register(target);
   const listeners = target.handlers.get('tools/result') || []; assert.equal(listeners.length, 1);
@@ -108,8 +110,12 @@ test('M2-PLUGIN-TOOLS: official tools/result becomes verified evidence only; cac
   listeners[0]({ name: 'write', callId: 'call-lead-write', agent: { id: SESSION } }, { isError: false, value: { path: 'C:/Work/M2Plugin/created.txt', operation: 'create', before: null, after: 'SECRET_FILE_BODY' } }); await handle.whenIdle();
   reader = openM2ReadIndex(dir); observed = reader.withSnapshot((s) => ({ events: s.ledger.listEvents(threadId), evidence: s.ledger.listEvidence(threadId), view: s.ledger.getWorkView(threadId) })); reader.close();
   facts = observed.evidence.filter((e) => e.kind === 'command_result' && e.verification === 'verified'); assert.equal(facts.length, 1);
-  const created = observed.events.find((e) => e.kind === 'file_created'); assert.equal(created.source, 'tool-result'); assert.equal(created.authority, 'deterministic'); assert.deepEqual(created.payload, { tool: 'write', operation: 'create', path: 'C:/Work/M2Plugin/created.txt' });
+  const created = observed.events.find((e) => e.kind === 'file_created'); assert.equal(created.source, 'tool-result'); assert.equal(created.authority, 'deterministic'); assert.deepEqual(created.payload, { tool: 'write', operation: 'create', path: 'C:/Work/M2Plugin/created.txt', contentHash: '62adbcd717c31358f692ce05d867ef9714b52d8bed3307f0135c68b6d57d44b7', hashAlgo: 'sha256', bytes: 16 }); assert.equal(observed.evidence.find((e) => e.sourceEventId === created.eventId).locator, 'C:/Work/M2Plugin/created.txt');
   assert.ok(!JSON.stringify(observed).includes('SECRET_FILE_BODY')); assert.equal(observed.view.done.length, 0);
+  const indexed = await handle.getRuntime().m3.items.listByScope({ scopeKey: normalizeWorkspaceKey(WS), limit: 100 });
+  assert.equal(indexed.items.length, 1, 'verified write becomes a long-term artifact after the tool fact, without waiting for another turn: ' + audits.filter((line) => /artifact-index/.test(line)).join(' | '));
+  assert.equal(indexed.items[0].itemKind, 'document'); assert.match(String(indexed.items[0].locatorPath || indexed.items[0].locator || JSON.stringify(indexed.items[0])), /created\.txt/);
+  assert.ok(!JSON.stringify(indexed).includes('SECRET_FILE_BODY'));
   off(); assert.equal((target.handlers.get('tools/result') || []).length, 0); await handle.close();
 });
 test('M2-PLUGIN-APPLY: continuityAssembly=on owns pre-step even when legacy passiveRecall=on; one card; cleanup releases hooks/lock', async (t) => {
@@ -127,10 +133,14 @@ test('M2-PLUGIN-APPLY: continuityAssembly=on owns pre-step even when legacy pass
     sessionQuery: { readSession: async () => ({ events: [{ type: 'user/message', seq: 1, data: { id: 'seed', role: 'user', content: [{ type: 'text', text: 'seed' }], source: { kind: 'human-input' } } }] }) },
     sessions: { get() { return undefined; } },
   };
-  await kernelPlugin.apply(ctx, { dataDir: dir, continuityAssembly: 'on', passiveRecall: 'on', autoRecord: false, skillCatalog: false, consolidation: 'off', hint: false });
+  const kernelHandle = await kernelPlugin.apply(ctx, { dataDir: dir, continuityAssembly: 'on', passiveRecall: 'on', autoRecord: false, skillCatalog: false, consolidation: 'off', hint: false });
   try {
     assert.equal(typeof hostCleanup, 'function');
-    assert.ok(registeredTools.length >= 4);
+    assert.equal(registeredTools.length, 10, 'governed M4 adds only the opt-in nomination tool to the original nine');
+    assert.equal(registeredTools.filter((tool) => tool.name === 'engram_memory_nominate').length, 1);
+    const m4Deps = kernelHandle.getM4Dependencies(); assert.equal(m4Deps.enabled, true); assert.equal(m4Deps.migrated, true);
+    assert.equal(typeof m4Deps.ruleService.createUserRule, 'function'); assert.equal(typeof m4Deps.polishService.optimize, 'function');
+    assert.equal(typeof kernelHandle.getPolisher().optimize, 'function'); assert.equal(typeof kernelHandle.getPolisher().getLastRunMetadata(), 'object');
     assert.equal((handlers.get('agent/pre-step') || []).length, 1, 'only continuity assembler owns pre-step');
     const first = await invokePreStep(ctx, 1, '只通过插件开关验证自动续接，不调用任何记忆工具');
     assert.equal(first.messages.length, 2);
@@ -143,7 +153,7 @@ test('M2-PLUGIN-APPLY: continuityAssembly=on owns pre-step even when legacy pass
   assert.equal((handlers.get('agent/pre-step') || []).length, 0);
   assert.equal((handlers.get('llm/stream') || []).length, 0);
   assert.equal((handlers.get('session/event') || []).length, 0);
-  const reopened = await openMeterRuntime({ dataDir: dir, actor: 'm2-plugin-apply-test', actorId: 'after-cleanup' });
+  const reopened = await openEngramRuntime({ dataDir: dir, actor: 'm2-plugin-apply-test', actorId: 'after-cleanup' });
   await reopened.close();
 });
 
@@ -191,7 +201,7 @@ test('M2-PLUGIN-CLOSE-DRAIN: direct close unsubscribes all listeners and drains 
   const reader = openM2ReadIndex(dir);
   const evidence = reader.withSnapshot((snap) => snap.ledger.listEvidence(getContinuityAssemblyTrace(first).threadId)); reader.close();
   assert.ok(evidence.some((e) => e.kind === 'command_result' && e.verification === 'verified'));
-  const reopened = await openMeterRuntime({ dataDir: dir, actor: 'm2-plugin-close-test', actorId: 'after-direct-close' });
+  const reopened = await openEngramRuntime({ dataDir: dir, actor: 'm2-plugin-close-test', actorId: 'after-direct-close' });
   await reopened.close();
 });
 

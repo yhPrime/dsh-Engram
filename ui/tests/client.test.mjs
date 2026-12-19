@@ -143,13 +143,17 @@ check('模块加载时不发请求（首屏才请求）', () => {
 const { ctx, injected, registrations } = makeCtx()
 module.apply(ctx)
 
-check('注册四处：侧栏记忆图谱、主面板、插件页卡片、会话底部「存经验」', () => {
-  assert.deepEqual(injected, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions'])
+check('注册五处：侧栏记忆图谱、主面板、插件页卡片、会话底部「存经验」与官方输入区扩展槽', () => {
+  assert.deepEqual(injected, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions', 'conversation.composer.dock'])
   const names = registrations.map((entry) => entry.registration.name)
-  assert.deepEqual(names, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions'])
+  assert.deepEqual(names, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions', 'conversation.composer.dock'])
   for (const entry of registrations) {
     assert.equal(typeof entry.component, 'function', `${entry.registration.name} 没有组件`)
   }
+  const dock = registrations.find((entry) => entry.registration.name === 'conversation.composer.dock')
+  assert.equal(dock.registration.id, 'engram-composer-assist')
+  assert.equal(dock.registration.order, 80)
+  assert.equal(dock.component.name, 'ComposerAssistBoundary')
 })
 
 check('侧栏 id 与主面板 key 都是 exp-ui，label 是「Engram 记忆图谱」', () => {

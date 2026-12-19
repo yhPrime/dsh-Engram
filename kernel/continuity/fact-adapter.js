@@ -15,12 +15,14 @@
  *   not stopped, sandbox not denied/failed -> `command_result` (never `test_result`; exit 0 alone proves no test counts).
  * - `write`: structured outcome operation create/update with path and after text -> `file_created` / `file_written`.
  * - `edit`: structured outcome with path, before and after strings -> `file_written`.
+ * File facts retain the path, SHA-256 and UTF-8 byte length of the final `after` text. The body itself is never stored.
+ * Their evidence locator is the reported file path; the trusted host call identity remains in the idempotency key.
  * Everything else (`apply_patch`, document tools, arbitrary/MCP tools, background/promoted jobs, malformed or failed shapes)
  * is ignored fail-closed. The normalized payload retains only structured status/identity fields, never generic output text.
  */
 import crypto from 'node:crypto'
 
-export const FACT_ADAPTER_VERSION = 'm2-tool-facts-v1'
+export const FACT_ADAPTER_VERSION = 'm2-tool-facts-v2'
 export const FACT_ADAPTER_SUPPORTED_TOOLS = Object.freeze(['pwsh', 'bash', 'write', 'edit'])
 export const FACT_ADAPTER_CODES = Object.freeze({
   INVALID_OBSERVATION: 'FACT_ADAPTER_INVALID_OBSERVATION',
@@ -69,7 +71,7 @@ export function classifyToolResult(input = {}) {
   if (result.isError !== false) return rejected(C.NON_AFFIRMATIVE, host)
   if (!record(result.value)) return rejected(C.STRUCTURED_VALUE_REQUIRED, host)
   const value = result.value
-  let kind, payload
+  let kind, payload, fileLocator = null
 
   if (tool === 'pwsh' || tool === 'bash') {
     if (value.kind !== 'foreground') return rejected(C.SHELL_NOT_FOREGROUND, host)
@@ -90,15 +92,19 @@ export function classifyToolResult(input = {}) {
       if (value.operation !== 'create' && value.operation !== 'update') return rejected(C.FILE_RESULT_MALFORMED, host)
       if (!(value.before === null || typeof value.before === 'string') || typeof value.after !== 'string') return rejected(C.FILE_RESULT_MALFORMED, host)
       kind = value.operation === 'create' ? 'file_created' : 'file_written'
-      payload = { tool, operation: value.operation, path: value.path }
+      const content = Buffer.from(value.after, 'utf8')
+      payload = { tool, operation: value.operation, path: value.path, contentHash: crypto.createHash('sha256').update(content).digest('hex'), hashAlgo: 'sha256', bytes: content.length }
+      fileLocator = value.path
     } else {
       if (typeof value.before !== 'string' || typeof value.after !== 'string') return rejected(C.FILE_RESULT_MALFORMED, host)
       kind = 'file_written'
-      payload = { tool, path: value.path }
+      const content = Buffer.from(value.after, 'utf8')
+      payload = { tool, path: value.path, contentHash: crypto.createHash('sha256').update(content).digest('hex'), hashAlgo: 'sha256', bytes: content.length }
+      fileLocator = value.path
     }
   }
 
-  const id = digest(['m2-tool-fact-v1', sessionId, tool, callId])
+  const id = digest(['m2-tool-fact-v2', sessionId, tool, callId])
   return {
     ok: true,
     sessionId,
@@ -108,7 +114,7 @@ export function classifyToolResult(input = {}) {
       payload,
       // Re-emitting the same official call is a replay; a changed payload under that identity is an idempotency conflict.
       idempotencyKey: 'host:tools/result:' + id,
-      locator: 'host:tools/result:' + tool + ':' + id,
+      locator: fileLocator ?? ('host:tools/result:' + tool + ':' + id),
       source: 'tool-result',
       authority: 'deterministic'
     }

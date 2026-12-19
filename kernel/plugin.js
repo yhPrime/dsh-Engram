@@ -76,7 +76,35 @@ export function createConfigView(rawConfig = {}) {
 }
 
 export async function apply(ctx, rawConfig = {}) {
-  const config = createConfigView(rawConfig)
+  const baseConfig = createConfigView(rawConfig)
+  const continuityMode = normalizeContinuityMode(baseConfig.continuityAssembly)
+  // Trusted composition only: the model-facing nomination tool is present only when
+  // governed continuity is explicitly enabled. It delegates to the same M4 runtime
+  // and never exposes that runtime or its writer to tool arguments.
+  let m4NominationBridge = null
+  const config = new Proxy(baseConfig, {
+    get(target, key, receiver) {
+      if (key === 'm4Nomination' && continuityMode === 'on') {
+        const explicit = target.m4Nomination
+        if (explicit !== undefined) return explicit
+        if (m4NominationBridge === null) {
+          m4NominationBridge = Object.freeze({
+            async execute(args = {}, exec) {
+              try {
+                const service = continuityRuntime && typeof continuityRuntime.getNominationService === 'function' ? continuityRuntime.getNominationService() : null
+                if (!service || typeof service.execute !== 'function') return { status: 'rejected', memory_id: null, candidate_id: null, message: '提名未受理；未写入或保护任何记忆。' }
+                return await service.execute(args, exec)
+              } catch {
+                return { status: 'rejected', memory_id: null, candidate_id: null, message: '提名未受理；未写入或保护任何记忆。' }
+              }
+            },
+          })
+        }
+        return m4NominationBridge
+      }
+      return Reflect.get(target, key, receiver)
+    },
+  })
   const startedAt = Date.now()
   let defineTool = (definition) => definition
   // 首次安装 / 换到全新目录：开箱即用的默认主分类。
@@ -154,7 +182,6 @@ export async function apply(ctx, rawConfig = {}) {
     })
     : { disabled: true, register: () => null }
   audit(config, `apply: passive recall mode ${passiveMode}${passiveModule === null ? ' (module unavailable)' : ''}`)
-  const continuityMode = normalizeContinuityMode(config.continuityAssembly)
   let continuityRuntime = null
   let continuityModule = null
   if (continuityMode === 'on') {
@@ -174,6 +201,21 @@ export async function apply(ctx, rawConfig = {}) {
           ctx,
           audit: (line) => audit(config, line),
           ...(isAgentLoopRequest ? { isAgentLoopRequest } : {}),
+          getLifecycleConfig: () => ({ m4ForgettingMode: config.m4ForgettingMode, m4ForgettingGrayScopes: config.m4ForgettingGrayScopes }),
+          getSessionRoute: async (sessionId) => {
+            try {
+              const agents = typeof ctx.get === 'function' ? ctx.get('agents') : undefined
+              const agent = agents && typeof agents.get === 'function' && sessionId ? agents.get(sessionId) : null
+              const selected = agent && agent.model && typeof agent.model.current === 'function' ? agent.model.current() : null
+              if (selected && typeof selected.provider === 'string' && selected.provider && typeof selected.model === 'string' && selected.model) return { provider: selected.provider, model: selected.model }
+            } catch { /* fall back to configured default */ }
+            try {
+              const defaultModel = typeof ctx.get === 'function' ? ctx.get('agentDefaultModel') : undefined
+              const selected = defaultModel && typeof defaultModel.currentSelection === 'function' ? defaultModel.currentSelection() : null
+              if (selected && typeof selected.provider === 'string' && selected.provider && typeof selected.model === 'string' && selected.model) return { provider: selected.provider, model: selected.model }
+            } catch { /* unavailable route is handled fail-closed by the provider */ }
+            return undefined
+          },
         })
       } catch (error) {
         audit(config, `continuity: init failed closed: ${error && error.message ? error.message : String(error)}`)
@@ -298,12 +340,20 @@ export async function apply(ctx, rawConfig = {}) {
     audit(config, 'apply: prompt section registered')
   }
 
+  // Root-only capability facade. It is returned to the plugin composition root for
+  // the official console API and is never registered as a tool or serialized.
+  const publicHandle = Object.freeze({
+    getM4Dependencies: () => continuityMode === 'on' && continuityRuntime && typeof continuityRuntime.getM4Dependencies === 'function' ? continuityRuntime.getM4Dependencies() : null,
+    getPolisher: () => continuityMode === 'on' && continuityRuntime && typeof continuityRuntime.getPolisher === 'function' ? continuityRuntime.getPolisher() : null,
+    getRuleService: () => continuityMode === 'on' && continuityRuntime && typeof continuityRuntime.getRuleService === 'function' ? continuityRuntime.getRuleService() : null,
+    getLifecycleGovernor: () => continuityMode === 'on' && continuityRuntime && typeof continuityRuntime.getLifecycleGovernor === 'function' ? continuityRuntime.getLifecycleGovernor() : null,
+  })
   try {
     if (ctx && ctx.tools && typeof ctx.tools.register === 'function') {
       register(ctx)
       registerHint(ctx)
       audit(config, 'apply: registered via ctx.tools')
-      return
+      return publicHandle
     }
     if (ctx && typeof ctx.inject === 'function') {
       ctx.inject(['tools'], (toolCtx) => {
@@ -312,7 +362,7 @@ export async function apply(ctx, rawConfig = {}) {
       })
       ctx.inject(['systemPrompt'], (promptCtx) => registerHint(promptCtx))
       audit(config, 'apply: waiting for services')
-      return
+      return publicHandle
     }
     throw new Error('tools service unavailable')
   } catch (error) {

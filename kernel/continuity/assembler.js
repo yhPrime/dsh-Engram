@@ -20,7 +20,7 @@ import { openM2Runtime } from '../persistence/m2-runtime.js'
 import { openM2ReadIndex } from '../persistence/m2-read-index.js'
 import { canonicalDeliveryScope } from './delivery-policy.js'
 import { normalizeWorkspaceKey } from './bind.js'
-import { planAssemblyMaterials } from './budget.js'
+import { M2_BUDGETS, planAssemblyMaterials } from './budget.js'
 import {
   CARD_SCHEMA_VERSION,
   CONTINUATION_SOURCE_KIND,
@@ -34,6 +34,8 @@ export const M2_ASSEMBLER_VERSION = 1
 export const M2_ASSEMBLER_DEFAULT_CONTEXT_EPOCH = 0
 export const M2_ASSEMBLER_DEFAULT_OPTIONAL_TIMEOUT_MS = 250
 export const PROTECTED_RULES_SOURCE_KIND = 'engram-protected-rules'
+export const ASSOCIATION_SOURCE_KIND = 'engram-association'
+export const CLARIFY_SOURCE_KIND = 'engram-clarify'
 export const CONTINUITY_TRACE_SYMBOL = Symbol.for('dsh.engram.m2-continuity-trace')
 const traces = new WeakMap()
 
@@ -587,6 +589,8 @@ export async function createContinuityAssembler(options = {}) {
       // timeout or malformed payload is reported and treated as no materials;
       // it never displaces already-appended rules or the rendered card.
       const optionalLists = { evidence: { raw: [], available: true }, association: { raw: [], available: true } }
+      let associationTrace = null
+      let associationClarificationsRaw = []
       const markOptionalUnavailable = (label, error) => {
         const info = errorInfo(error)
         optionalLists[label].raw = []
@@ -600,7 +604,14 @@ export async function createContinuityAssembler(options = {}) {
         catch (error) { markOptionalUnavailable('evidence', error) }
       }
       if (associationProvider) {
-        try { optionalLists.association.raw = normalizeProviderList(await callProviderWithTimeout(associationProvider, providerContext, optionalProviderTimeoutMs, 'associationProvider'), 'association') }
+        try {
+          const assocReturned = await callProviderWithTimeout(associationProvider, providerContext, optionalProviderTimeoutMs, 'associationProvider')
+          optionalLists.association.raw = normalizeProviderList(assocReturned, 'association')
+          if (isPlain(assocReturned)) {
+            if (isPlain(assocReturned.trace)) associationTrace = assocReturned.trace
+            if (Array.isArray(assocReturned.clarification)) associationClarificationsRaw = assocReturned.clarification
+          }
+        }
         catch (error) { markOptionalUnavailable('association', error) }
       }
       if (closing || closed) { trace.outcome = 'closed'; return decision }
@@ -611,6 +622,7 @@ export async function createContinuityAssembler(options = {}) {
       const renderedRules = preparedRules
       let evidenceMaterials = []
       let associationMaterials = []
+      let clarificationMaterials = []
       if (optionalLists.evidence.available) {
         try {
           evidenceMaterials = prepareMaterials(optionalLists.evidence.raw, 'evidence', tokenizer, card.tokenizerId)
@@ -621,10 +633,17 @@ export async function createContinuityAssembler(options = {}) {
         try {
           associationMaterials = prepareMaterials(optionalLists.association.raw, 'association', tokenizer, card.tokenizerId)
           trace.providers.association = { count: associationMaterials.length, available: true }
+          if (associationClarificationsRaw.length > 0) {
+            try { clarificationMaterials = prepareMaterials(associationClarificationsRaw, 'association-clarification', tokenizer, card.tokenizerId) }
+            catch (clarifyError) {
+              addTraceWarnings(trace, 'association-clarification-invalid')
+              safeAudit(auditHook, 'association.clarification-invalid', { error: errorInfo(clarifyError) })
+            }
+          }
         } catch (error) { markOptionalUnavailable('association', error) }
       }
       addTraceWarnings(trace, card.warnings || [])
-      const plan = planAssemblyMaterials({
+      let plan = planAssemblyMaterials({
         ...(renderedRules ? { protectedRules: renderedRules } : {}),
         continuation: card,
         evidence: evidenceMaterials,
@@ -634,6 +653,36 @@ export async function createContinuityAssembler(options = {}) {
       })
       trace.budget = budgetSummary(plan, card.tokenizerId)
       addTraceWarnings(trace, plan.warnings || [])
+      // M3: optional association must also fit the residual of the new-added target
+      // after protected rules + continuation card + evidence. Rules/card are never displaced.
+      const effectiveBudgets = { ...M2_BUDGETS, ...(budgets || {}) }
+      const associationSelected = plan.selected.filter((item) => item.slot === 'association')
+      if (associationSelected.length > 0) {
+        const baseNewTokens = plan.newAddedTokens - plan.bySlot.association
+        const remainingTarget = Math.max(0, effectiveBudgets.newAddedTarget - baseNewTokens)
+        let kept = 0
+        let usedTarget = 0
+        for (const item of associationSelected) {
+          if (usedTarget + item.tokens > remainingTarget) break
+          usedTarget += item.tokens
+          kept += 1
+        }
+        if (kept < associationSelected.length) {
+          const residualExcluded = associationSelected.length - kept
+          associationMaterials = associationMaterials.slice(0, kept)
+          plan = planAssemblyMaterials({
+            ...(renderedRules ? { protectedRules: renderedRules } : {}),
+            continuation: card,
+            evidence: evidenceMaterials,
+            association: associationMaterials,
+            tokenizerId: card.tokenizerId,
+            ...(budgets ? { budgets } : {}),
+          })
+          trace.budget = budgetSummary(plan, card.tokenizerId)
+          trace.budget.association = { residualExcluded, remainingTarget }
+          addTraceWarnings(trace, 'association-new-added-target-exceeded')
+        }
+      }
       const selectedCard = plan.selected.find((item) => item.slot === 'continuation_full' || item.slot === 'continuation_incremental') || null
       if (!selectedCard) {
         const excludedCard = plan.excluded.find((item) => item.slot === 'continuation_full' || item.slot === 'continuation_incremental') || null
@@ -711,6 +760,91 @@ export async function createContinuityAssembler(options = {}) {
       trace.outcome = 'appended'
       // The successful hook return proves preparation/append-in-decision only, never host acknowledgement.
       trace.hostAcknowledged = false
+      // M3: gated optional association is appended after the card as ordinary user-role
+      // reference material. Failure here never removes or invalidates rules/card.
+      if (associationProvider || associationTrace !== null || clarificationMaterials.length > 0) {
+        try {
+          const appendedAssociations = []
+          for (const assoc of plan.selected.filter((item) => item.slot === 'association')) {
+            const assocId = uniqueMessageId(ids, decision.messages)
+            const assocSource = {
+              kind: ASSOCIATION_SOURCE_KIND,
+              form: 'association-memory',
+              schemaVersion: 1,
+              provider: typeof assoc.provider === 'string' ? assoc.provider : 'caller',
+              materialId: assoc.materialId,
+              textSha256: assoc.textSha256,
+              tokens: assoc.tokens,
+              tokenizerId: assoc.tokenizerId,
+              sessionId: canonical.sessionId,
+              contextEpoch: canonical.contextEpoch,
+              threadId: trace.threadId,
+              revisionId: revision.revisionId,
+            }
+            for (const key of ['itemRefs', 'queryId', 'bundleHash', 'scopeKey', 'asOfSeq', 'modelKey', 'crossScope']) {
+              if (assoc[key] !== undefined && assoc[key] !== null) assocSource[key] = assoc[key]
+            }
+            const assocMessage = Object.freeze({
+              id: assocId,
+              role: 'user',
+              content: Object.freeze([Object.freeze({ type: 'text', text: assoc.text })]),
+              source: Object.freeze(assocSource),
+            })
+            decision.messages.push(assocMessage)
+            appendedAssociations.push({ messageId: assocId, messageIndex: decision.messages.length - 1, materialId: assoc.materialId, tokens: assoc.tokens })
+          }
+          const appendedClarifications = []
+          let clarifyTokensUsed = 0
+          const clarifyResidual = Math.max(0, effectiveBudgets.newAddedTarget - plan.newAddedTokens)
+          for (const cl of clarificationMaterials) {
+            if (clarifyTokensUsed + cl.tokens > clarifyResidual) { addTraceWarnings(trace, 'association-clarification-deferred'); break }
+            const clId = uniqueMessageId(ids, decision.messages)
+            const clSource = {
+              kind: CLARIFY_SOURCE_KIND,
+              form: 'reference-clarification',
+              schemaVersion: 1,
+              provider: 'm3-reference-resolver',
+              materialId: cl.materialId,
+              textSha256: cl.textSha256,
+              tokens: cl.tokens,
+              tokenizerId: cl.tokenizerId,
+              sessionId: canonical.sessionId,
+              contextEpoch: canonical.contextEpoch,
+              threadId: trace.threadId,
+              revisionId: revision.revisionId,
+              candidates: Array.isArray(cl.candidates) ? cl.candidates : [],
+              scopeKey: cl.scopeKey ?? null,
+              bundleHash: cl.bundleHash ?? null,
+              asOfSeq: cl.asOfSeq ?? null,
+            }
+            decision.messages.push(Object.freeze({
+              id: clId,
+              role: 'user',
+              content: Object.freeze([Object.freeze({ type: 'text', text: cl.text })]),
+              source: Object.freeze(clSource),
+            }))
+            clarifyTokensUsed += cl.tokens
+            appendedClarifications.push({ messageId: clId, messageIndex: decision.messages.length - 1, materialId: cl.materialId, tokens: cl.tokens })
+          }
+          const assocTrace = {
+            ...(isPlain(trace.providers.association) ? trace.providers.association : { count: associationMaterials.length, available: true }),
+            appended: appendedAssociations.length > 0,
+            messages: appendedAssociations,
+            messageId: appendedAssociations.length > 0 ? appendedAssociations[0].messageId : null,
+            messageIndex: appendedAssociations.length > 0 ? appendedAssociations[0].messageIndex : -1,
+          }
+          if (appendedClarifications.length > 0) assocTrace.clarification = { appended: true, messages: appendedClarifications, messageId: appendedClarifications[0].messageId, messageIndex: appendedClarifications[0].messageIndex }
+          if (associationTrace !== null) assocTrace.providerTrace = associationTrace
+          trace.providers.association = assocTrace
+          if (appendedAssociations.length > 0) safeAudit(auditHook, 'association.appended', { threadId: trace.threadId, revisionId: revision.revisionId, messages: appendedAssociations })
+        } catch (assocError) {
+          const info = errorInfo(assocError)
+          trace.providers.association = { ...(isPlain(trace.providers.association) ? trace.providers.association : { count: 0, available: true }), appended: false, messages: [], messageId: null, messageIndex: -1, error: info }
+          if (associationTrace !== null) trace.providers.association.providerTrace = associationTrace
+          addTraceWarnings(trace, 'association-append-failed')
+          safeAudit(auditHook, 'association.append-failed', { error: info })
+        }
+      }
       safeAudit(auditHook, 'card.reserved-appended', { trace })
       return decision
     } catch (error) {

@@ -11,22 +11,12 @@ function plain(value, name) {
 }
 function newProcessEpoch() { return 'mep_' + crypto.randomUUID() }
 
-export async function openMeterRuntime(options = {}) {
-  plain(options, 'openMeterRuntime options')
-  const before = readStoreState(options.dataDir)
-  if (before.backend === 'sqlite' && before.schemaVersion > 3) throw persistenceError(ERROR_CODES.SCHEMA_TOO_NEW, 'store marker schemaVersion is newer than the meter ledger', { details: { markerSchemaVersion: before.schemaVersion, supportedVersion: 3 } })
+/** Attach the trusted meter facade and open this process epoch on an already-open writer actor. */
+export async function attachMeterFacade(actor, options = {}) {
+  plain(options, 'attachMeterFacade options')
   const processEpoch = options.processEpoch === undefined ? newProcessEpoch() : options.processEpoch
   if (typeof processEpoch !== 'string' || processEpoch.length === 0) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'processEpoch must be a non-empty string')
   const processContext = options.processContext === undefined ? {} : plain(options.processContext, 'processContext')
-  const actor = await openWriteActor({ ...options, m2: true, meter: true })
-  try {
-    const marker = readStoreState(options.dataDir)
-    if (marker.backend === 'sqlite' && marker.schemaVersion < 3) {
-      const stats = await actor.stats()
-      if (stats.schemaVersion !== 3) throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'meter runtime opened but database schema is not version 3', { details: { schemaVersion: stats.schemaVersion } })
-      writeStoreStateAtomic(options.dataDir, { ...marker, schemaVersion: 3 })
-      if (marker.schemaVersion < 3) actor.markerUpgradedTo = 3
-    }
     const send = (op, payload, name) => actor.request({ op, payload: payload === undefined ? {} : plain(payload, name) })
     const meter = {
       processEpoch, ready: true,
@@ -51,8 +41,28 @@ export async function openMeterRuntime(options = {}) {
       summary() { return send('meter.read.summary', {}, 'summary') },
     }
     await meter.openEpoch({ processEpoch, context: processContext })
+  actor.meter = Object.freeze(meter)
+  return actor.meter
+}
+
+export async function openMeterRuntime(options = {}) {
+  plain(options, 'openMeterRuntime options')
+  const before = readStoreState(options.dataDir)
+  if (before.backend === 'sqlite' && before.schemaVersion > 3) throw persistenceError(ERROR_CODES.SCHEMA_TOO_NEW, 'store marker schemaVersion is newer than the meter ledger', { details: { markerSchemaVersion: before.schemaVersion, supportedVersion: 3 } })
+  const processEpoch = options.processEpoch === undefined ? newProcessEpoch() : options.processEpoch
+  if (typeof processEpoch !== 'string' || processEpoch.length === 0) throw persistenceError(ERROR_CODES.BAD_REQUEST, 'processEpoch must be a non-empty string')
+  const processContext = options.processContext === undefined ? {} : plain(options.processContext, 'processContext')
+  const actor = await openWriteActor({ ...options, m2: true, meter: true })
+  try {
+    const marker = readStoreState(options.dataDir)
+    if (marker.backend === 'sqlite' && marker.schemaVersion < 3) {
+      const stats = await actor.stats()
+      if (stats.schemaVersion !== 3) throw persistenceError(ERROR_CODES.SCHEMA_MISMATCH, 'meter runtime opened but database schema is not version 3', { details: { schemaVersion: stats.schemaVersion } })
+      writeStoreStateAtomic(options.dataDir, { ...marker, schemaVersion: 3 })
+      if (marker.schemaVersion < 3) actor.markerUpgradedTo = 3
+    }
     actor.m2 = createM2Facade(actor)
-    actor.meter = Object.freeze(meter)
+    await attachMeterFacade(actor, { processEpoch, processContext })
     return actor
   } catch (error) {
     try { await actor.close() } catch { /* ignore */ }

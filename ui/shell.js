@@ -26,6 +26,7 @@ import { createRequestHandler, createSource } from './api-core.js'
 import * as familyDomain from './api-family.js'
 import * as gamDomain from './api-gam.js'
 import * as graphDomain from './api-graph.js'
+import * as m4Domain from './api-m4.js'
 import * as settingsDomain from './api-settings.js'
 import * as skillDomain from './api-skill.js'
 
@@ -39,6 +40,7 @@ export const handleRequest = createRequestHandler({
   settings: settingsDomain,
   graph: graphDomain,
   gam: gamDomain,
+  m4: m4Domain,
 })
 
 /**

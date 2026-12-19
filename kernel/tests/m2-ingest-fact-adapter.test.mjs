@@ -42,7 +42,7 @@ function shell(tool = 'pwsh', callId = 'call-shell-1') {
 function factCounts(env, threadId) { return env.snap((s) => ({ events: s.ledger.listEvents(threadId).length, evidence: s.ledger.listEvidence(threadId).length, revisions: s.ledger.listRevisions(threadId).length, view: s.ledger.getWorkView(threadId) })) }
 
 test('M2-INGEST-12 official pwsh tools/result records normalized deterministic evidence, replays idempotently across restart, and never auto-completes', async (t) => {
-  assert.equal(FACT_ADAPTER_VERSION, 'm2-tool-facts-v1'); assert.ok(Object.isFrozen(FACT_ADAPTER_SUPPORTED_TOOLS)); assert.deepEqual([...FACT_ADAPTER_SUPPORTED_TOOLS], ['pwsh', 'bash', 'write', 'edit'])
+  assert.equal(FACT_ADAPTER_VERSION, 'm2-tool-facts-v2'); assert.ok(Object.isFrozen(FACT_ADAPTER_SUPPORTED_TOOLS)); assert.deepEqual([...FACT_ADAPTER_SUPPORTED_TOOLS], ['pwsh', 'bash', 'write', 'edit'])
   let env = await openEnv(t); let journal = env.journal; const first = await start(journal); const th = first.threadId
   const { exec, result } = shell(); const classified = classifyToolResult({ exec, result })
   assert.equal(classified.ok, true); assert.equal(classified.sessionId, SID); assert.deepEqual(classified.host, { tool: 'pwsh', callId: 'call-shell-1', sessionId: SID })
@@ -109,15 +109,15 @@ test('M2-INGEST-14 official structured write/edit outcomes map to file facts whi
   const exec = (name, callId) => ({ name, callId, agent: { id: SID } }); const ok = (value) => ({ isError: false, value, content: [{ type: 'text', text: 'ignored model presentation mentioning success' }] })
   const c1s = { isError: false, value: { operation: 'create', before: null, after: 'hello world', path: 'C:/Work/Ingest/a.txt' } }
   const create = await observeToolResult(journal, exec('write', 'call-write-create'), c1s, { workspaceKey: WS, at: T0 })
-  assert.equal(create.ok, true); assert.equal(create.event.kind, 'file_created'); assert.equal(create.event.authority, 'deterministic'); assert.equal(create.event.payload.tool, 'write'); assert.equal(create.event.payload.operation, 'create'); assert.equal(create.event.payload.path, 'C:/Work/Ingest/a.txt'); assert.deepEqual(Object.keys(create.event.payload).sort(), ['operation', 'path', 'tool']); assert.equal(deterministicFactProblem(create.event), null)
+  assert.equal(create.ok, true); assert.equal(create.event.kind, 'file_created'); assert.equal(create.event.authority, 'deterministic'); assert.equal(create.evidence.locator, 'C:/Work/Ingest/a.txt'); assert.deepEqual(create.event.payload, { tool: 'write', operation: 'create', path: 'C:/Work/Ingest/a.txt', contentHash: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9', hashAlgo: 'sha256', bytes: 11 }); assert.equal(deterministicFactProblem(create.event), null)
   assert.ok(!JSON.stringify(create.event).includes('hello world')); assert.equal(create.evidence.verification, 'verified')
-  // File bodies never enter the deterministic fact: a re-emission with a different model rendering is still the same completed call identity.
+  // Only a hash and byte count are retained. A different after text under the same host call is contradictory, not another successful fact.
   const changedBody = clone(c1s); changedBody.value.after = 'UNTRUSTED later prose'
-  const createReplay = await observeToolResult(journal, exec('write', 'call-write-create'), changedBody, { workspaceKey: WS }); assert.equal(createReplay.ok, true); assert.equal(createReplay.idempotent, true); assert.equal(createReplay.event.eventId, create.event.eventId)
+  await assert.rejects(observeToolResult(journal, exec('write', 'call-write-create'), changedBody, { workspaceKey: WS }), (e) => e.code === 'M2_IDEMPOTENCY_CONFLICT')
   const update = await observeToolResult(journal, exec('write', 'call-write-update'), ok({ operation: 'update', before: 'old text', after: 'new text', path: 'C:/Work/Ingest/a.txt' }), { workspaceKey: WS, at: T0 })
-  assert.equal(update.ok, true); assert.equal(update.event.kind, 'file_written'); assert.deepEqual(update.event.payload, { tool: 'write', operation: 'update', path: 'C:/Work/Ingest/a.txt' }); assert.equal(deterministicFactProblem(update.event), null)
+  assert.equal(update.ok, true); assert.equal(update.event.kind, 'file_written'); assert.deepEqual(update.event.payload, { tool: 'write', operation: 'update', path: 'C:/Work/Ingest/a.txt', contentHash: 'cb0208b0b1fa06bc59f85c8b2be1e45ff2ef6ddbf0cef02e9f276b8208ea48ab', hashAlgo: 'sha256', bytes: 8 }); assert.equal(deterministicFactProblem(update.event), null)
   const edit = await observeToolResult(journal, exec('edit', 'call-edit-one'), ok({ before: 'new text', after: 'final text', path: 'C:/Work/Ingest/a.txt' }), { workspaceKey: WS, at: T0 })
-  assert.equal(edit.ok, true); assert.equal(edit.event.kind, 'file_written'); assert.deepEqual(edit.event.payload, { tool: 'edit', path: 'C:/Work/Ingest/a.txt' }); assert.equal(deterministicFactProblem(edit.event), null)
+  assert.equal(edit.ok, true); assert.equal(edit.event.kind, 'file_written'); assert.deepEqual(edit.event.payload, { tool: 'edit', path: 'C:/Work/Ingest/a.txt', contentHash: '697255cbd256b08d2235f20c8e003f88e84c626b386c2b2a42e31d0b9224e574', hashAlgo: 'sha256', bytes: 10 }); assert.equal(deterministicFactProblem(edit.event), null)
   const baseline = factCounts(env, th); assert.equal(baseline.evidence, 3); assert.equal(baseline.events, 4); assert.equal(baseline.revisions, 1); assert.deepEqual(baseline.view.done, []); assert.equal(new Set([create.evidence.evidenceId, update.evidence.evidenceId, edit.evidence.evidenceId]).size, 3)
   const bad = [
     ['write delete operation', 'write', { operation: 'delete', before: 'a', after: 'b', path: 'C:/Work/Ingest/a.txt' }],

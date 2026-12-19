@@ -36,7 +36,7 @@ function audit(config, line) {
 }
 
 /** 在已声明 webServer 的上下文里注册控制台 API。 */
-function mountConsole(webCtx, config, shell) {
+export function mountConsole(webCtx, config, shell, kernelHandle = null) {
   try {
     const { API_PREFIX, createApi } = shell
     // 「添加技能」的分类/标签/排序要开一个临时模型会话。
@@ -66,6 +66,9 @@ function mountConsole(webCtx, config, shell) {
       // 桌面版由 web-app bundle 提供 native 能力，CLI/TUI 宿主没有，界面会退回手填路径。
       // 服务可能比本插件晚挂上，所以先 try 一次 ctx.get，再等 inject 回调补上。
       getDirectoryPicker: () => safeGet('directoryPicker') || latePicker,
+      // Official console API reaches only the high-level M4 services. The runtime
+      // actor, storage handles and credentials are never passed to HTTP handlers.
+      getM4Dependencies: () => kernelHandle && typeof kernelHandle.getM4Dependencies === 'function' ? kernelHandle.getM4Dependencies() : null,
     })
     try {
       if (typeof webCtx.inject === 'function') {
@@ -86,7 +89,7 @@ function mountConsole(webCtx, config, shell) {
 }
 
 export async function apply(ctx, rawConfig = {}) {
-  await kernel.apply(ctx, rawConfig)
+  const kernelHandle = await kernel.apply(ctx, rawConfig)
   // 控制台半按需加载（0.52 B-14）：UI 缺一个文件不再拖垮插件激活。
   // 旧版顶层 `import { API_PREFIX, createApi } from './ui/shell.js'`，
   // 0.49.0 缺 ui/platform.mjs 时整包 import 直接失败，插件显示「未运行」。
@@ -99,7 +102,7 @@ export async function apply(ctx, rawConfig = {}) {
   // 只能用 ctx.inject 拿到带 webServer 声明的上下文；没有该服务的宿主永不触发。
   if (shell !== null && ctx && typeof ctx.inject === 'function') {
     try {
-      ctx.inject(['webServer'], (webCtx) => mountConsole(webCtx, rawConfig, shell))
+      ctx.inject(['webServer'], (webCtx) => mountConsole(webCtx, rawConfig, shell, kernelHandle))
     } catch (error) {
       audit(rawConfig, `apply: webServer inject failed: ${error && error.message ? error.message : String(error)}`)
     }

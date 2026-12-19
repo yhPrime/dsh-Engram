@@ -211,7 +211,23 @@
       "kernel/tests/m2-tokenizer.test.mjs",
       "kernel/tests/m2-meter-observer.test.mjs",
       "kernel/tests/m2-meter-store.test.mjs",
-      "kernel/tests/m2-meter-accept.test.mjs"
+      "kernel/tests/m2-meter-accept.test.mjs",
+      "kernel/tests/m3-query-unit.test.mjs",
+      "kernel/tests/m3-query-retrieval.test.mjs",
+      "kernel/tests/m3-query-integration.test.mjs",
+      "kernel/tests/m3-storage-retrieval-reader.test.mjs",
+      "kernel/tests/m3-m4-store.test.mjs",
+      "kernel/tests/m4-rule-review-schemas.test.mjs",
+      "kernel/tests/m4-rule-review-provider.test.mjs",
+      "kernel/tests/m4-polish-provider.test.mjs",
+      "kernel/tests/m4-rule-service.test.mjs",
+      "kernel/tests/m4-nomination.test.mjs",
+      "kernel/tests/m4-lifecycle-heat.test.mjs",
+      "kernel/tests/m4-lifecycle-governor.test.mjs",
+      "kernel/tests/m3-artifact-indexer.test.mjs",
+      "kernel/tests/m3-accept-real-storage.test.mjs",
+      "kernel/tests/m4-accept-state-and-http.test.mjs",
+      "kernel/tests/m4-lifecycle-sqlite.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
@@ -243,7 +259,10 @@
       "ui/tests/ia-nav.test.mjs",
       "ui/tests/ui-shell-043.test.mjs",
       "ui/tests/ui-shell-044.test.mjs",
-      "ui/tests/platform.test.mjs"
+      "ui/tests/platform.test.mjs",
+      "ui/tests/m4-http.test.mjs",
+      "ui/tests/m4-composer-assist.test.mjs",
+      "ui/tests/m4-root-wiring.test.mjs"
     ],
     "tools": [
       "tools/tests/migrate-tags-v2.test.mjs",
@@ -258,7 +277,8 @@
       "tools/tests/docs-contract.test.mjs",
       "tools/tests/closure-check.test.mjs",
       "tools/tests/gam-repair.test.mjs",
-      "tools/tests/gam-replay-adopt.test.mjs"
+      "tools/tests/gam-replay-adopt.test.mjs",
+      "tools/continuity/m5/m5-harness.test.mjs"
     ],
     "channel": [
       "channel/tests/host.test.mjs",
