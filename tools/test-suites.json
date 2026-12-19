@@ -227,7 +227,8 @@
       "kernel/tests/m3-artifact-indexer.test.mjs",
       "kernel/tests/m3-accept-real-storage.test.mjs",
       "kernel/tests/m4-accept-state-and-http.test.mjs",
-      "kernel/tests/m4-lifecycle-sqlite.test.mjs"
+      "kernel/tests/m4-lifecycle-sqlite.test.mjs",
+      "kernel/tests/m3-embedding-local-provider.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
