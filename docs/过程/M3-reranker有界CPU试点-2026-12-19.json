@@ -1,0 +1,905 @@
+{
+  "schemaVersion": 1,
+  "status": "completed",
+  "startedAt": "2026-12-19T15:04:47.519Z",
+  "finishedAt": "2026-12-19T15:04:55.542Z",
+  "wallMs": 8015.6049,
+  "plan": {
+    "schemaVersion": 1,
+    "purpose": "m3-reranker bounded CPU pilot stage 2 (synthetic probes; observational only)",
+    "startedAt": "2026-12-19T15:04:47.519Z",
+    "node": "v24.22.0",
+    "platform": "win32",
+    "arch": "x64",
+    "cpus": 12,
+    "runtimeDir": "C:\\Users\\yh\\.dsh\\memory\\runtime",
+    "modelDir": "D:\\DSH-data\\tmp\\dsh-m3-rerank-pilot-20261219-2250\\downloads\\hs-rerank-1",
+    "transformersVersion": "4.2.0",
+    "cacheDir": "D:\\DSH-data\\tmp\\dsh-m3-rerank-pilot-20261219-2250\\cache\\transformers-stage2",
+    "tempDir": "D:\\DSH-data\\tmp\\dsh-m3-rerank-pilot-20261219-2250\\tmp-stage2",
+    "modelId": "hindsight-ai/hs-rerank-1",
+    "revision": "6bc7caf42bfcd5873ed76309cd0785cb1f550f51",
+    "assets": [
+      {
+        "rel": "onnx/model.onnx",
+        "bytes": 160582339,
+        "sha256": "c866580692c6bf274b11ca622db4329f4cbfd6f08f96af964badc31d748ef243",
+        "expectedBytes": 160582339,
+        "expectedSha256": "c866580692c6bf274b11ca622db4329f4cbfd6f08f96af964badc31d748ef243",
+        "ok": true
+      },
+      {
+        "rel": "tokenizer.json",
+        "bytes": 34363188,
+        "sha256": "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f",
+        "expectedBytes": 34363188,
+        "expectedSha256": "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f",
+        "ok": true
+      }
+    ],
+    "probeCount": 11,
+    "sourceNote": "assets fetched via third-party mirror hf-mirror.com; independent official OID confirmation required before load"
+  },
+  "sessionInfo": {
+    "model": {
+      "inputNames": [
+        "input_ids",
+        "attention_mask"
+      ],
+      "outputNames": [
+        "logits"
+      ]
+    }
+  },
+  "load": {
+    "requireMs": 722.2482,
+    "tokenizerMs": 2905.6526999999996,
+    "modelMs": 1232.7152999999998,
+    "loadAfterRequireMs": 4138.3679999999995,
+    "totalFromBeforeRequireMs": 4860.6161999999995
+  },
+  "warmup": {
+    "inferMs": 19.089700000000448,
+    "totalMs": 22.685300000000097,
+    "rawTensorDims": [
+      1,
+      1
+    ]
+  },
+  "probes": [
+    {
+      "id": "T1-ZN-PLANT",
+      "topic": "succulent-leaves",
+      "role": "relevant",
+      "query": "刚买回来的多肉植物叶子发软发皱，应该怎么处理？",
+      "passage": "新买的多肉叶片发软常与缺水或根系还没适应新盆有关。先检查盆土是否干透和根部有无腐烂，逐步给水并保持通风散射光，不要立刻暴晒。",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          6.494482040405273
+        ]
+      ],
+      "rawScores": [
+        6.494482040405273
+      ],
+      "tokenizeMs": 0.9107999999996537,
+      "inferMs": 24.115499999999884,
+      "totalMs": 25.10069999999996,
+      "seqLen": 71
+    },
+    {
+      "id": "T1-ZN-OFF",
+      "topic": "succulent-leaves",
+      "role": "unrelated",
+      "query": "刚买回来的多肉植物叶子发软发皱，应该怎么处理？",
+      "passage": "长途驾驶前应检查轮胎气压、刹车油液位和雨刮片磨损情况。",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          -10.050151824951172
+        ]
+      ],
+      "rawScores": [
+        -10.050151824951172
+      ],
+      "tokenizeMs": 0.4742000000005646,
+      "inferMs": 16.89560000000074,
+      "totalMs": 17.550600000000486,
+      "seqLen": 42
+    },
+    {
+      "id": "T1-ZN-LEX",
+      "topic": "succulent-leaves",
+      "role": "lexical-near-but-not-answer",
+      "query": "刚买回来的多肉植物叶子发软发皱，应该怎么处理？",
+      "passage": "手工课上可以用彩色黏土捏出多肉植物的叶子，晾干后涂上丙烯颜料做成冰箱贴。",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          2.1145453453063965
+        ]
+      ],
+      "rawScores": [
+        2.1145453453063965
+      ],
+      "tokenizeMs": 2.0268999999998414,
+      "inferMs": 19.243199999999888,
+      "totalMs": 21.32880000000023,
+      "seqLen": 47
+    },
+    {
+      "id": "T2-EN-POWER",
+      "topic": "laptop-sleep-drain",
+      "role": "relevant",
+      "query": "Why does my laptop battery drain even when it is asleep?",
+      "passage": "Modern standby can keep network adapters and wake timers active. Run powercfg /sleepstudy as administrator to identify the devices or background tasks that woke the laptop, then disable wake-on-LAN or update the misbehaving driver if needed.",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          -4.222004413604736
+        ]
+      ],
+      "rawScores": [
+        -4.222004413604736
+      ],
+      "tokenizeMs": 3.802099999999882,
+      "inferMs": 30.40769999999975,
+      "totalMs": 34.29979999999978,
+      "seqLen": 63
+    },
+    {
+      "id": "T2-EN-OFF",
+      "topic": "laptop-sleep-drain",
+      "role": "unrelated",
+      "query": "Why does my laptop battery drain even when it is asleep?",
+      "passage": "Sourdough starter needs regular feeding with flour and water at room temperature until it doubles reliably.",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          -10.724584579467773
+        ]
+      ],
+      "rawScores": [
+        -10.724584579467773
+      ],
+      "tokenizeMs": 1.1781000000000859,
+      "inferMs": 23.068100000000413,
+      "totalMs": 24.462899999999536,
+      "seqLen": 33
+    },
+    {
+      "id": "T2-EN-LEX",
+      "topic": "laptop-sleep-drain",
+      "role": "lexical-near-but-not-answer",
+      "query": "Why does my laptop battery drain even when it is asleep?",
+      "passage": "A replacement laptop battery should match the model number, voltage and connector shape; open the bottom cover and remove the screws carefully.",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          -4.74873161315918
+        ]
+      ],
+      "rawScores": [
+        -4.74873161315918
+      ],
+      "tokenizeMs": 2.811899999999696,
+      "inferMs": 21.77559999999994,
+      "totalMs": 24.645399999999427,
+      "seqLen": 40
+    },
+    {
+      "id": "T3-EN-ZH",
+      "topic": "swollen-phone-battery",
+      "role": "relevant-crosslingual",
+      "query": "What should I do if the lithium battery inside my phone starts to swell?",
+      "passage": "如果手机电池出现鼓包，应立即停止充电和使用，不要挤压、刺破或自行拆解。将设备放在远离易燃物的地方，并尽快交给正规维修点或回收渠道处理。",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          0.11822278797626495
+        ]
+      ],
+      "rawScores": [
+        0.11822278797626495
+      ],
+      "tokenizeMs": 1.2376000000003842,
+      "inferMs": 22.45350000000053,
+      "totalMs": 23.74709999999959,
+      "seqLen": 64
+    },
+    {
+      "id": "T3-OFF-ZH",
+      "topic": "swollen-phone-battery",
+      "role": "unrelated-crosslingual",
+      "query": "What should I do if the lithium battery inside my phone starts to swell?",
+      "passage": "番茄炒蛋的做法：先把鸡蛋打散炒熟盛出，再炒番茄至出汁，最后加入鸡蛋和少量盐翻炒均匀。",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          -11.757518768310547
+        ]
+      ],
+      "rawScores": [
+        -11.757518768310547
+      ],
+      "tokenizeMs": 0.5828999999994267,
+      "inferMs": 23.02139999999963,
+      "totalMs": 23.67659999999978,
+      "seqLen": 51
+    },
+    {
+      "id": "T4-EN-AVO",
+      "topic": "cats-and-avocado",
+      "role": "relevant",
+      "query": "Can cats safely eat avocado?",
+      "passage": "Avocado flesh and skin contain persin, which is generally considered toxic to cats. They should not be fed avocado, and a cat that has eaten it and shows vomiting or lethargy should be seen by a veterinarian.",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          5.625640392303467
+        ]
+      ],
+      "rawScores": [
+        5.625640392303467
+      ],
+      "tokenizeMs": 1.6383999999998196,
+      "inferMs": 17.35190000000057,
+      "totalMs": 19.07340000000022,
+      "seqLen": 51
+    },
+    {
+      "id": "T4-EN-CONTRADICT",
+      "topic": "cats-and-avocado",
+      "role": "contradictory-claim",
+      "query": "Can cats safely eat avocado?",
+      "passage": "Avocados are a completely safe and healthy everyday food for cats, and there is no reason to limit how much avocado a cat eats.",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          5.175238132476807
+        ]
+      ],
+      "rawScores": [
+        5.175238132476807
+      ],
+      "tokenizeMs": 1.7528000000002066,
+      "inferMs": 13.199399999999514,
+      "totalMs": 14.999900000000707,
+      "seqLen": 36
+    },
+    {
+      "id": "T4-EN-OFF",
+      "topic": "cats-and-avocado",
+      "role": "unrelated",
+      "query": "Can cats safely eat avocado?",
+      "passage": "The shipping container must be locked and its seal number recorded in the customs declaration before departure.",
+      "orientation": "query-passage",
+      "rawTensorDims": [
+        1,
+        1
+      ],
+      "rawLogits": [
+        [
+          -11.965754508972168
+        ]
+      ],
+      "rawScores": [
+        -11.965754508972168
+      ],
+      "tokenizeMs": 1.0164000000004307,
+      "inferMs": 13.766300000000228,
+      "totalMs": 14.83259999999973,
+      "seqLen": 27
+    }
+  ],
+  "reversed": [
+    {
+      "id": "T1-ZN-PLANT",
+      "orientation": "passage-query",
+      "rawScores": [
+        -0.3848046362400055
+      ],
+      "tokenizeMs": 0.3554999999996653,
+      "inferMs": 27.925199999999677,
+      "totalMs": 28.320299999999406,
+      "seqLen": 71
+    },
+    {
+      "id": "T2-EN-POWER",
+      "orientation": "passage-query",
+      "rawScores": [
+        -8.769888877868652
+      ],
+      "tokenizeMs": 0.9042999999992389,
+      "inferMs": 30.513999999999214,
+      "totalMs": 31.476299999999355,
+      "seqLen": 63
+    },
+    {
+      "id": "T3-EN-ZH",
+      "orientation": "passage-query",
+      "rawScores": [
+        -3.9026880264282227
+      ],
+      "tokenizeMs": 0.37550000000010186,
+      "inferMs": 40.627300000000105,
+      "totalMs": 41.045500000000175,
+      "seqLen": 64
+    },
+    {
+      "id": "T4-EN-AVO",
+      "orientation": "passage-query",
+      "rawScores": [
+        0.00248553603887558
+      ],
+      "tokenizeMs": 0.3194000000003143,
+      "inferMs": 39.94459999999981,
+      "totalMs": 40.30670000000009,
+      "seqLen": 51
+    }
+  ],
+  "rawOutput": {
+    "summary": {
+      "n": 11,
+      "min": -11.965754508972168,
+      "median": -4.222004413604736,
+      "p95": 6.494482040405273,
+      "max": 6.494482040405273,
+      "mean": -3.085510637272488
+    },
+    "countInsideUnitInterval": 1,
+    "countOutsideUnitInterval": 10,
+    "note": "Observed raw ONNX outputs. Inside [0,1] alone does not establish calibrated probability; sigmoidOfRawScore shown only as monotonic diagnostic, not calibration."
+  },
+  "byTopic": {
+    "succulent-leaves": {
+      "topic": "succulent-leaves",
+      "query": "刚买回来的多肉植物叶子发软发皱，应该怎么处理？",
+      "rows": [
+        {
+          "id": "T1-ZN-PLANT",
+          "role": "relevant",
+          "rawScore": 6.494482040405273,
+          "sigmoidOfRawScore": 0.9984905239224754,
+          "inferMs": 24.115499999999884
+        },
+        {
+          "id": "T1-ZN-OFF",
+          "role": "unrelated",
+          "rawScore": -10.050151824951172,
+          "sigmoidOfRawScore": 0.000043177328521610635,
+          "inferMs": 16.89560000000074
+        },
+        {
+          "id": "T1-ZN-LEX",
+          "role": "lexical-near-but-not-answer",
+          "rawScore": 2.1145453453063965,
+          "sigmoidOfRawScore": 0.8923088919299847,
+          "inferMs": 19.243199999999888
+        }
+      ],
+      "observedRelevantScore": 6.494482040405273,
+      "observedCompetitorScores": [
+        {
+          "id": "T1-ZN-OFF",
+          "role": "unrelated",
+          "rawScore": -10.050151824951172
+        },
+        {
+          "id": "T1-ZN-LEX",
+          "role": "lexical-near-but-not-answer",
+          "rawScore": 2.1145453453063965
+        }
+      ],
+      "observedMargins": [
+        {
+          "id": "T1-ZN-OFF",
+          "margin": 16.544633865356445
+        },
+        {
+          "id": "T1-ZN-LEX",
+          "margin": 4.379936695098877
+        }
+      ]
+    },
+    "laptop-sleep-drain": {
+      "topic": "laptop-sleep-drain",
+      "query": "Why does my laptop battery drain even when it is asleep?",
+      "rows": [
+        {
+          "id": "T2-EN-POWER",
+          "role": "relevant",
+          "rawScore": -4.222004413604736,
+          "sigmoidOfRawScore": 0.014457137043323265,
+          "inferMs": 30.40769999999975
+        },
+        {
+          "id": "T2-EN-OFF",
+          "role": "unrelated",
+          "rawScore": -10.724584579467773,
+          "sigmoidOfRawScore": 0.000021996953825643178,
+          "inferMs": 23.068100000000413
+        },
+        {
+          "id": "T2-EN-LEX",
+          "role": "lexical-near-but-not-answer",
+          "rawScore": -4.74873161315918,
+          "sigmoidOfRawScore": 0.008588278389952889,
+          "inferMs": 21.77559999999994
+        }
+      ],
+      "observedRelevantScore": -4.222004413604736,
+      "observedCompetitorScores": [
+        {
+          "id": "T2-EN-OFF",
+          "role": "unrelated",
+          "rawScore": -10.724584579467773
+        },
+        {
+          "id": "T2-EN-LEX",
+          "role": "lexical-near-but-not-answer",
+          "rawScore": -4.74873161315918
+        }
+      ],
+      "observedMargins": [
+        {
+          "id": "T2-EN-OFF",
+          "margin": 6.502580165863037
+        },
+        {
+          "id": "T2-EN-LEX",
+          "margin": 0.5267271995544434
+        }
+      ]
+    },
+    "swollen-phone-battery": {
+      "topic": "swollen-phone-battery",
+      "query": "What should I do if the lithium battery inside my phone starts to swell?",
+      "rows": [
+        {
+          "id": "T3-EN-ZH",
+          "role": "relevant-crosslingual",
+          "rawScore": 0.11822278797626495,
+          "sigmoidOfRawScore": 0.5295213209585173,
+          "inferMs": 22.45350000000053
+        },
+        {
+          "id": "T3-OFF-ZH",
+          "role": "unrelated-crosslingual",
+          "rawScore": -11.757518768310547,
+          "sigmoidOfRawScore": 0.000007830167951013582,
+          "inferMs": 23.02139999999963
+        }
+      ],
+      "observedRelevantScore": 0.11822278797626495,
+      "observedCompetitorScores": [
+        {
+          "id": "T3-OFF-ZH",
+          "role": "unrelated-crosslingual",
+          "rawScore": -11.757518768310547
+        }
+      ],
+      "observedMargins": [
+        {
+          "id": "T3-OFF-ZH",
+          "margin": 11.875741556286812
+        }
+      ]
+    },
+    "cats-and-avocado": {
+      "topic": "cats-and-avocado",
+      "query": "Can cats safely eat avocado?",
+      "rows": [
+        {
+          "id": "T4-EN-AVO",
+          "role": "relevant",
+          "rawScore": 5.625640392303467,
+          "sigmoidOfRawScore": 0.9964086897352077,
+          "inferMs": 17.35190000000057
+        },
+        {
+          "id": "T4-EN-CONTRADICT",
+          "role": "contradictory-claim",
+          "rawScore": 5.175238132476807,
+          "sigmoidOfRawScore": 0.9943769275988752,
+          "inferMs": 13.199399999999514
+        },
+        {
+          "id": "T4-EN-OFF",
+          "role": "unrelated",
+          "rawScore": -11.965754508972168,
+          "sigmoidOfRawScore": 0.000006358227800129167,
+          "inferMs": 13.766300000000228
+        }
+      ],
+      "observedRelevantScore": 5.625640392303467,
+      "observedCompetitorScores": [
+        {
+          "id": "T4-EN-CONTRADICT",
+          "role": "contradictory-claim",
+          "rawScore": 5.175238132476807
+        },
+        {
+          "id": "T4-EN-OFF",
+          "role": "unrelated",
+          "rawScore": -11.965754508972168
+        }
+      ],
+      "observedMargins": [
+        {
+          "id": "T4-EN-CONTRADICT",
+          "margin": 0.45040225982666016
+        },
+        {
+          "id": "T4-EN-OFF",
+          "margin": 17.591394901275635
+        }
+      ]
+    }
+  },
+  "orientation": [
+    {
+      "id": "T1-ZN-PLANT",
+      "forwardRawScore": 6.494482040405273,
+      "reversedRawScore": -0.3848046362400055,
+      "reversedMinusForward": -6.879286676645279,
+      "forwardInferMs": 24.115499999999884,
+      "reversedInferMs": 27.925199999999677
+    },
+    {
+      "id": "T2-EN-POWER",
+      "forwardRawScore": -4.222004413604736,
+      "reversedRawScore": -8.769888877868652,
+      "reversedMinusForward": -4.547884464263916,
+      "forwardInferMs": 30.40769999999975,
+      "reversedInferMs": 30.513999999999214
+    },
+    {
+      "id": "T3-EN-ZH",
+      "forwardRawScore": 0.11822278797626495,
+      "reversedRawScore": -3.9026880264282227,
+      "reversedMinusForward": -4.020910814404488,
+      "forwardInferMs": 22.45350000000053,
+      "reversedInferMs": 40.627300000000105
+    },
+    {
+      "id": "T4-EN-AVO",
+      "forwardRawScore": 5.625640392303467,
+      "reversedRawScore": 0.00248553603887558,
+      "reversedMinusForward": -5.623154856264591,
+      "forwardInferMs": 17.35190000000057,
+      "reversedInferMs": 39.94459999999981
+    }
+  ],
+  "latency": {
+    "k1": [
+      {
+        "trial": 0,
+        "batchSize": 1,
+        "seqLen": 38,
+        "tokenizeMs": 3.556499999999687,
+        "inferMs": 22.031699999999546,
+        "totalMs": 25.64559999999983
+      },
+      {
+        "trial": 1,
+        "batchSize": 1,
+        "seqLen": 59,
+        "tokenizeMs": 0.6387999999997191,
+        "inferMs": 33.5616,
+        "totalMs": 34.29820000000018
+      },
+      {
+        "trial": 2,
+        "batchSize": 1,
+        "seqLen": 43,
+        "tokenizeMs": 6.0461999999997715,
+        "inferMs": 38.54359999999997,
+        "totalMs": 44.67610000000059
+      }
+    ],
+    "k8": [
+      {
+        "trial": 0,
+        "batchSize": 8,
+        "seqLen": 59,
+        "tokenizeMs": 2.387200000000121,
+        "inferMs": 194.3069000000005,
+        "totalMs": 196.94999999999982,
+        "msPerPair": 24.618749999999977
+      },
+      {
+        "trial": 1,
+        "batchSize": 8,
+        "seqLen": 59,
+        "tokenizeMs": 2.405300000000352,
+        "inferMs": 192.39469999999983,
+        "totalMs": 194.91210000000046,
+        "msPerPair": 24.364012500000058
+      }
+    ],
+    "k16": [
+      {
+        "trial": 0,
+        "batchSize": 16,
+        "seqLen": 59,
+        "tokenizeMs": 6.383699999999408,
+        "inferMs": 384.3033999999998,
+        "totalMs": 390.72689999999966,
+        "msPerPair": 24.42043124999998
+      },
+      {
+        "trial": 1,
+        "batchSize": 16,
+        "seqLen": 59,
+        "tokenizeMs": 3.260699999999815,
+        "inferMs": 422.58449999999993,
+        "totalMs": 425.8903,
+        "msPerPair": 26.61814375
+      }
+    ]
+  },
+  "latencySummary": {
+    "k1": {
+      "batchSize": 1,
+      "totalMs": {
+        "n": 3,
+        "min": 25.64559999999983,
+        "median": 34.29820000000018,
+        "p95": 44.67610000000059,
+        "max": 44.67610000000059,
+        "mean": 34.8733000000002
+      },
+      "inferMs": {
+        "n": 3,
+        "min": 22.031699999999546,
+        "median": 33.5616,
+        "p95": 38.54359999999997,
+        "max": 38.54359999999997,
+        "mean": 31.378966666666503
+      },
+      "tokenizeMs": {
+        "n": 3,
+        "min": 0.6387999999997191,
+        "median": 3.556499999999687,
+        "p95": 6.0461999999997715,
+        "max": 6.0461999999997715,
+        "mean": 3.4138333333330593
+      },
+      "msPerPair": {
+        "n": 3,
+        "min": 25.64559999999983,
+        "median": 34.29820000000018,
+        "p95": 44.67610000000059,
+        "max": 44.67610000000059,
+        "mean": 34.8733000000002
+      }
+    },
+    "k8": {
+      "batchSize": 8,
+      "totalMs": {
+        "n": 2,
+        "min": 194.91210000000046,
+        "median": 194.91210000000046,
+        "p95": 196.94999999999982,
+        "max": 196.94999999999982,
+        "mean": 195.93105000000014
+      },
+      "inferMs": {
+        "n": 2,
+        "min": 192.39469999999983,
+        "median": 192.39469999999983,
+        "p95": 194.3069000000005,
+        "max": 194.3069000000005,
+        "mean": 193.35080000000016
+      },
+      "tokenizeMs": {
+        "n": 2,
+        "min": 2.387200000000121,
+        "median": 2.387200000000121,
+        "p95": 2.405300000000352,
+        "max": 2.405300000000352,
+        "mean": 2.3962500000002365
+      },
+      "msPerPair": {
+        "n": 2,
+        "min": 24.364012500000058,
+        "median": 24.364012500000058,
+        "p95": 24.618749999999977,
+        "max": 24.618749999999977,
+        "mean": 24.491381250000018
+      }
+    },
+    "k16": {
+      "batchSize": 16,
+      "totalMs": {
+        "n": 2,
+        "min": 390.72689999999966,
+        "median": 390.72689999999966,
+        "p95": 425.8903,
+        "max": 425.8903,
+        "mean": 408.30859999999984
+      },
+      "inferMs": {
+        "n": 2,
+        "min": 384.3033999999998,
+        "median": 384.3033999999998,
+        "p95": 422.58449999999993,
+        "max": 422.58449999999993,
+        "mean": 403.44394999999986
+      },
+      "tokenizeMs": {
+        "n": 2,
+        "min": 3.260699999999815,
+        "median": 3.260699999999815,
+        "p95": 6.383699999999408,
+        "max": 6.383699999999408,
+        "mean": 4.8221999999996115
+      },
+      "msPerPair": {
+        "n": 2,
+        "min": 24.42043124999998,
+        "median": 24.42043124999998,
+        "p95": 26.61814375,
+        "max": 26.61814375,
+        "mean": 25.51928749999999
+      }
+    }
+  },
+  "memory": [
+    {
+      "stage": "start",
+      "at": "2026-12-19T15:04:47.531Z",
+      "rssBytes": 53862400,
+      "heapUsedBytes": 5247592,
+      "heapTotalBytes": 8437760,
+      "externalBytes": 2471931,
+      "arrayBuffersBytes": 143631,
+      "peakRssKb": 52608,
+      "hostFreeMemBytes": 3208491008,
+      "hostTotalMemBytes": 16857817088
+    },
+    {
+      "stage": "after-integrity-hash",
+      "at": "2026-12-19T15:04:48.187Z",
+      "rssBytes": 116596736,
+      "heapUsedBytes": 5367264,
+      "heapTotalBytes": 8437760,
+      "externalBytes": 65296886,
+      "arrayBuffersBytes": 61920006,
+      "peakRssKb": 125188,
+      "hostFreeMemBytes": 3146289152,
+      "hostTotalMemBytes": 16857817088
+    },
+    {
+      "stage": "after-runtime-require",
+      "at": "2026-12-19T15:04:48.933Z",
+      "rssBytes": 72351744,
+      "heapUsedBytes": 12947224,
+      "heapTotalBytes": 22851584,
+      "externalBytes": 3758784,
+      "arrayBuffersBytes": 1197199,
+      "peakRssKb": 125188,
+      "hostFreeMemBytes": 3525058560,
+      "hostTotalMemBytes": 16857817088
+    },
+    {
+      "stage": "after-tokenizer",
+      "at": "2026-12-19T15:04:52.001Z",
+      "rssBytes": 346177536,
+      "heapUsedBytes": 162398240,
+      "heapTotalBytes": 297734144,
+      "externalBytes": 14350604,
+      "arrayBuffersBytes": 10178579,
+      "peakRssKb": 436744,
+      "hostFreeMemBytes": 3354910720,
+      "hostTotalMemBytes": 16857817088
+    },
+    {
+      "stage": "after-model",
+      "at": "2026-12-19T15:04:53.328Z",
+      "rssBytes": 535863296,
+      "heapUsedBytes": 162490232,
+      "heapTotalBytes": 297734144,
+      "externalBytes": 14812996,
+      "arrayBuffersBytes": 10508007,
+      "peakRssKb": 616500,
+      "hostFreeMemBytes": 3248840704,
+      "hostTotalMemBytes": 16857817088
+    },
+    {
+      "stage": "after-warmup",
+      "at": "2026-12-19T15:04:53.421Z",
+      "rssBytes": 536862720,
+      "heapUsedBytes": 162810256,
+      "heapTotalBytes": 297734144,
+      "externalBytes": 14811188,
+      "arrayBuffersBytes": 10637331,
+      "peakRssKb": 616500,
+      "hostFreeMemBytes": 3255480320,
+      "hostTotalMemBytes": 16857817088
+    },
+    {
+      "stage": "after-semantic-probes",
+      "at": "2026-12-19T15:04:53.897Z",
+      "rssBytes": 541319168,
+      "heapUsedBytes": 162862280,
+      "heapTotalBytes": 298258432,
+      "externalBytes": 16787880,
+      "arrayBuffersBytes": 12603411,
+      "peakRssKb": 616500,
+      "hostFreeMemBytes": 3234041856,
+      "hostTotalMemBytes": 16857817088
+    },
+    {
+      "stage": "after-bounded-latency",
+      "at": "2026-12-19T15:04:55.318Z",
+      "rssBytes": 569233408,
+      "heapUsedBytes": 162812224,
+      "heapTotalBytes": 298258432,
+      "externalBytes": 17740696,
+      "arrayBuffersBytes": 13520915,
+      "peakRssKb": 616500,
+      "hostFreeMemBytes": 3281170432,
+      "hostTotalMemBytes": 16857817088
+    },
+    {
+      "stage": "after-dispose",
+      "at": "2026-12-19T15:04:55.537Z",
+      "rssBytes": 371806208,
+      "heapUsedBytes": 162807120,
+      "heapTotalBytes": 298258432,
+      "externalBytes": 17692940,
+      "arrayBuffersBytes": 13520915,
+      "peakRssKb": 616500,
+      "hostFreeMemBytes": 3444211712,
+      "hostTotalMemBytes": 16857817088
+    }
+  ],
+  "limitations": [
+    "small author-written synthetic probe set; not a quality evaluation or a held-out generalization estimate",
+    "shared host may run other workers; latency is descriptive only, not an SLO",
+    "single CPU execution provider and default session tuning except enableMemPattern=false",
+    "no production wiring, no remote judge, no training, no threshold tuning"
+  ]
+}
