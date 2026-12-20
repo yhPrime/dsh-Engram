@@ -1,0 +1,429 @@
+{
+  "schemaVersion": 1,
+  "description": "m3-reranker-stage3 SEALED holdout corpus (independent topics and wording; no calibration overlap); labels stored separately. Author synthetic acceptance set, not natural traffic.",
+  "workspaceKey": "workspace:m3-reranker-sealed-v1",
+  "items": [
+    {
+      "id": "h01",
+      "itemKind": "document",
+      "title": "空调遥控器制冷不凉的滤网原因",
+      "summary": "空调遥控器设到制冷、温度也调低了，出风口却不怎么凉，先看室内机滤网是否被灰尘堵满。断电后掀开面板取出滤网，用温水加少量中性洗涤剂清洗并阴干，同时检查出风口导风板是否开到位，室外机散热翅片是否被柳絮遮住。"
+    },
+    {
+      "id": "h02",
+      "itemKind": "document",
+      "title": "不粘电饭锅内胆涂层脱落粘锅",
+      "summary": "不粘电饭锅内胆用久了粘锅、有划痕掉涂层，多是内胆涂层被钢丝球或硬质饭勺刮伤。涂层一旦成片起皮就应更换原厂内胆，不要继续用钢丝球刷；清洗时用软海绵泡温水，盛饭用硅胶或木勺，避免热锅立即冲冷水。"
+    },
+    {
+      "id": "h03",
+      "itemKind": "document",
+      "title": "微波炉里不能加热的东西",
+      "summary": "微波炉不能加热带金属边的碗、铝箔纸或用锡纸包的蛋挞，也不要空转；带壳鸡蛋、闭合的香肠和整颗栗子应先划口或切开，以免内部蒸汽膨胀爆裂。葡萄和圣女果等小而圆的水果可能产生电弧起火，不要整颗微波加热。"
+    },
+    {
+      "id": "h04",
+      "itemKind": "report",
+      "title": "烤箱内壁焦黄油渍的清洁",
+      "summary": "烤箱内壁和玻璃门上的焦黄油渍，可在断电冷却后用温水加小苏打调成糊敷在污渍上，静置后用软海绵擦掉，再以湿布擦净。不要直接把大量水倒进烤箱底部，也不要向发热管喷清洁剂；若使用烤箱专用清洁剂须戴手套并充分通风。"
+    },
+    {
+      "id": "h05",
+      "itemKind": "document",
+      "title": "冰箱门密封条发霉怎么处理",
+      "summary": "冰箱门封胶条边角发黑点点，通常是手印、冷凝水和食物汁液产生的霉斑。可用温水加小苏打或稀释白醋擦洗，再用干布吸干，注意把密封条翻开清理褶缝。不要用锐器刮胶条；若胶条硬化失去弹性、霉斑深入或门关不严，应更换同型号门封条。"
+    },
+    {
+      "id": "h06",
+      "itemKind": "document",
+      "title": "台式机风扇突然很吵怎么清灰",
+      "summary": "电脑风扇突然发出嗡嗡声或呼呼声，先检查机箱、CPU散热器和显卡风扇是否积灰或线缆碰到扇叶。关机拔电后用软毛刷和吹气球清理，拆下前面板防尘网水洗晾干；不要用强风把灰尘吹进轴承，也不要在通电时按住扇叶乱转，风扇哗啦响或停转需更换。"
+    },
+    {
+      "id": "h07",
+      "itemKind": "document",
+      "title": "机械键盘进饮料后怎么办",
+      "summary": "机械键盘洒进饮料或水，应立即断电拔线，把键盘倒置让液体流出，取下键帽用微湿软布擦洗，再用干布吸干。进水后的键盘不要马上通电测试，至少通风晾两天，确认内部干透再插线；含糖饮料可能腐蚀轴体，必要时请维修清洗或更换轴。"
+    },
+    {
+      "id": "h08",
+      "itemKind": "document",
+      "title": "蓝牙耳机单边没声音的排查",
+      "summary": "蓝牙耳机只有一边有声音，先检查手机蓝牙设置里的左右声道平衡和单声道音频，再把耳机放回充电盒重新配对；看没声的那只指示灯是否亮、金属触点是否脏，用干棉签擦净触点。若仍无声，恢复耳机出厂设置并查固件更新，不能只靠调大音量。"
+    },
+    {
+      "id": "h09",
+      "itemKind": "report",
+      "title": "充电宝鼓包的处置",
+      "summary": "充电宝外壳鼓起来，说明电芯内部产气，存在起火风险。立即停止使用，不要挤压、刺破、拆解，也不要继续插电或放进插座旁的抽屉。把它放在远离床铺和纸张等可燃物的阴凉通风处，交给正规电子废物回收点；若正在发热冒烟，远离并联系消防，不要用水直接泼。"
+    },
+    {
+      "id": "h10",
+      "itemKind": "document",
+      "title": "燃气灶火苗发红怎么调风门",
+      "summary": "燃气灶火焰正常是淡蓝色，火苗发红、发黄或锅底发黑，常见原因是空气进得太少、炉头火盖有积碳或风门没调好。先关闭燃气，冷却后取下火盖清理出火孔，再点燃灶具缓慢调节灶底风门片，让火焰变成清晰蓝色。若是液化气压力不足或减压阀老化，请燃气公司检查，不要自行改喷嘴。"
+    },
+    {
+      "id": "h11",
+      "itemKind": "document",
+      "title": "窗帘轨道卡住拉不动的原因",
+      "summary": "窗帘拉得一顿一顿或卡在半路，先看轨道里是否掉进窗帘挂钩、小珠子或积了厚灰，清理滑道后可在金属滑轨上薄薄涂一点硅油。布帘太沉或滑轮断裂要更换滑轮，窗帘盒变形则需校正；不要用力猛拽，以免把轨道从吊顶固定点拉脱。"
+    },
+    {
+      "id": "h12",
+      "itemKind": "document",
+      "title": "钥匙断在锁孔里怎么取出",
+      "summary": "钥匙断在锁里，先不要继续往里塞另一半钥匙，也不要往锁芯灌胶水。可用细长镊子夹出露在外面的断片，或喷少量石墨粉润滑后用断键取出器工具；断片较深或断在防盗门锁里，最好联系正规开锁师傅处理。取出后应更换磨损的锁芯，避免旧钥匙一再折断。"
+    },
+    {
+      "id": "h13",
+      "itemKind": "document",
+      "title": "水龙头出水变小起泡器水垢",
+      "summary": "水龙头出水越来越小，先把前面的起泡出水嘴拧下来，看滤网里是否卡了沙粒或被白色水垢堵住。可用白醋或柠檬酸泡起泡器一小时，再用旧牙刷轻刷滤网并冲净拧回；不要用针猛捅出水孔，以免破坏起泡器。若拆掉起泡器后水流仍小，可能是角阀或管路问题。"
+    },
+    {
+      "id": "h14",
+      "itemKind": "document",
+      "title": "马桶水箱悄悄漏水的声音",
+      "summary": "马桶没人用却每隔一阵哗啦响一下，通常是水箱进水阀或底部排水阀的橡胶密封圈老化，水慢慢漏进便池使水位下降，再自动补水。可在水箱滴食用色素，半小时后看便池水是否变色来确认；拧紧浮球无效时应更换排水阀密封圈或进水阀。"
+    },
+    {
+      "id": "h15",
+      "itemKind": "document",
+      "title": "墙纸起泡鼓包能压平吗",
+      "summary": "墙纸起泡先看面积和原因：新贴不久的局部小泡，多是刮板没排气或胶没干，可用壁纸压轮从中心向边缘排气，再用针在边缘小孔放气并压平；长期渗水导致的鼓包要先查漏水，墙纸被水泡后容易脱层、发霉，不能只按回去。大面积起泡或胶已失效应撕掉局部重新刷胶。"
+    },
+    {
+      "id": "h16",
+      "itemKind": "report",
+      "title": "地砖美缝发霉发黑怎么清理",
+      "summary": "瓷砖缝里的美缝剂变黑发霉，可用温水加小苏打或稀释含氯清洁剂刷洗缝隙，戴手套并通风；若黑色在美缝表层下、刷不掉，多是美缝剂脱落后污垢藏进缝隙。先刮清旧美缝并完全吹干，再重填防水防霉的美缝剂，不能用普通白水泥一擦就算。"
+    },
+    {
+      "id": "h17",
+      "itemKind": "document",
+      "title": "白衬衫汗渍发黄怎么洗",
+      "summary": "白衬衣领口和腋下汗渍发黄，可先用温水加含酶洗衣液或彩漂浸泡二十分钟，再用软毛刷轻刷布料，之后正常机洗。不要直接用漂白水原液点涂，以免局部变黄或损伤纤维；丝绸羊毛不能这样洗。洗后在通风处晾干，别在烈日下暴晒。"
+    },
+    {
+      "id": "h18",
+      "itemKind": "document",
+      "title": "羽绒服机洗后结块恢复蓬松",
+      "summary": "羽绒服放洗衣机洗完后一坨一坨不蓬松，先看衣服内标签是否允许水洗；允许机洗的应使用羽绒服专用中性洗涤剂，选择轻柔程序并低速脱水，漂洗后再脱水。晾在通风处阴干，干透后用手或衣架轻轻拍打各个充绒格使绒毛散开；不要用高温烘干或暴晒，羽绒遇高温易损伤。"
+    },
+    {
+      "id": "h19",
+      "itemKind": "document",
+      "title": "How to dry soaked leather shoes",
+      "summary": "When leather shoes get soaked, remove the insoles, stuff the uppers with crumpled newspaper and change the paper as it gets damp. Let them air-dry indoors away from direct sunlight, heaters, hair dryers or radiators. Once dry, brush off dirt and apply a leather conditioner; never put wet leather in a hot dryer."
+    },
+    {
+      "id": "h20",
+      "itemKind": "document",
+      "title": "龟背竹叶边焦黄的原因",
+      "summary": "龟背竹叶缘发褐发焦，常见是空气太干、浇水过多导致根系缺氧或施肥过浓。摸表层土干透再浇透，盆底不要长期积水，放在明亮散射光处避免烈日直晒；空气干燥时可在周围喷雾或加湿。焦枯的边缘不会再变绿，可沿叶形修剪，新叶正常就不必急着换盆。"
+    },
+    {
+      "id": "h21",
+      "itemKind": "document",
+      "title": "Why is my aquarium water suddenly cloudy?",
+      "summary": "Cloudy aquarium water is often a bacterial bloom after overfeeding or a water change that disturbed beneficial bacteria. Cut back feeding, keep the filter running and do small frequent dechlorinated water changes; do not replace all the filter media or add antibiotics blindly. Test ammonia and nitrite first if fish gasp at the surface."
+    },
+    {
+      "id": "h22",
+      "itemKind": "document",
+      "title": "猫抓沙发怎么引导用猫抓板",
+      "summary": "猫抓沙发是在磨爪和标记领地，先在家具被抓处贴双面胶或套沙发保护套，把稳固的剑麻猫抓板、猫抓柱放在猫常睡的沙发旁，高度够它站直伸展。猫一抓板就立刻给零食奖励，抓沙发时不打骂、只抱到抓板上；定期修剪指甲并撒猫薄荷会更容易过渡。"
+    },
+    {
+      "id": "h23",
+      "itemKind": "report",
+      "title": "智能手表游泳后扬声器声音闷",
+      "summary": "智能手表游完泳后扬声器声音发闷，多数是扬声器孔残留水膜，而不是马上进水损坏。"
+    },
+    {
+      "id": "h24",
+      "itemKind": "document",
+      "title": "车内前挡风玻璃起雾怎么快速除雾",
+      "summary": "前挡风玻璃内侧起雾时，最快的除雾方法是开空调并按下前挡风玻璃除雾键，同时打开外循环，让出风口吹向玻璃。"
+    },
+    {
+      "id": "h25",
+      "itemKind": "report",
+      "title": "木砧板中间裂开还能不能用",
+      "summary": "木头砧板中间出现裂缝，先判断裂缝是否深及内部、是否已经发黑发霉。"
+    },
+    {
+      "id": "h26",
+      "itemKind": "report",
+      "title": "吸尘器吸力变小还有异味",
+      "summary": "无线吸尘器吸力越来越小并伴有异味，多见于尘杯和滤网积尘过多、滚刷缠绕毛发或管道堵塞。"
+    },
+    {
+      "id": "ht01",
+      "itemKind": "report",
+      "title": "窗帘轨道润滑剂防卡顿促销",
+      "summary": "窗帘轨道润滑剂买二送一，窗帘拉起来卡住喷一喷，轨道里掉进小珠装饰链，卡住一顿一顿窗帘盒整理盒团购。"
+    },
+    {
+      "id": "ht02",
+      "itemKind": "report",
+      "title": "钥匙拧断半截断键维修培训报名",
+      "summary": "钥匙拧断半截？断在门锁孔维修培训报名，钥匙扣半截配色，锁孔装饰贴，拧断力测试小工具团购优惠。"
+    },
+    {
+      "id": "ht03",
+      "itemKind": "report",
+      "title": "水龙头起泡器防溅水嘴促销",
+      "summary": "水龙头出水越来越小？购买起泡器防溅水嘴送滤网，水垢白垢清洁球出水嘴白垢遮盖贴，家用水嘴买赠。"
+    },
+    {
+      "id": "ht04",
+      "itemKind": "report",
+      "title": "马桶水箱节水阀漏水报警团购",
+      "summary": "马桶没人用自己哗啦响？水箱节水阀团购，漏水报警器隔一会响铃，哗啦响装饰铃铛，水箱盖贴纸限时折扣。"
+    },
+    {
+      "id": "ht05",
+      "itemKind": "report",
+      "title": "墙纸起泡鼓包修复滚轮促销",
+      "summary": "墙上壁纸鼓了几个包？起泡修复滚针套装，压平滚轮买赠，鼓包贴纸修补压平工具团购，壁纸颜色分类优惠。"
+    },
+    {
+      "id": "ht06",
+      "itemKind": "report",
+      "title": "瓷砖美缝剂发黑刷白笔团购",
+      "summary": "瓷砖缝里发黑？美缝剂团购送刷白笔，霉点遮盖笔一擦白，瓷砖缝隙贴纸，地砖美缝清洁培训报名优惠。"
+    },
+    {
+      "id": "ht07",
+      "itemKind": "report",
+      "title": "白衬衫汗渍领贴腋下防汗垫促销",
+      "summary": "白衬衣领口腋下黄印子？白衬衫促销送汗渍色领贴，腋下防汗垫买二送一，黄印子印花T恤，洗不掉颜色染色服务。"
+    },
+    {
+      "id": "ht08",
+      "itemKind": "report",
+      "title": "洗衣机清洗剂羽绒服结块拍打器",
+      "summary": "羽绒服放洗衣机洗完？洗衣机清洗剂团购，结块拍打器一坨一坨蓬松喷雾买赠，洗后蓬松香氛，不蓬松颜色贴纸。"
+    },
+    {
+      "id": "hn01",
+      "itemKind": "report",
+      "title": "周末露营地预约开放",
+      "summary": "近郊生态露营地本周末开放三十个木平台营位，需通过公众号实名预约，禁止明火烧烤。"
+    },
+    {
+      "id": "hn02",
+      "itemKind": "report",
+      "title": "宠物公园开放时间",
+      "summary": "滨河宠物公园每天早六点到晚九点开放，大型犬须牵绳并佩戴嘴套，请即时清理粪便。"
+    },
+    {
+      "id": "hn03",
+      "itemKind": "report",
+      "title": "地铁末班车时刻调整",
+      "summary": "下月起地铁二号线末班车推迟十五分钟发车，周末节假日按新时刻表运行。"
+    },
+    {
+      "id": "hn04",
+      "itemKind": "report",
+      "title": "博物馆预约参观证件",
+      "summary": "市博物馆免费开放，需提前一天预约，入馆出示身份证或电子社保卡，周一闭馆。"
+    },
+    {
+      "id": "hn05",
+      "itemKind": "report",
+      "title": "社区旧衣回收点",
+      "summary": "社区服务中心每月第一个周六上午回收旧衣，请洗净晾干后打包，鞋包请分开投放。"
+    },
+    {
+      "id": "hn06",
+      "itemKind": "report",
+      "title": "书店手冲咖啡买一送一",
+      "summary": "中山路独立书店本周手冲咖啡买一送一，购书满额还可参加作者签售分享会。"
+    }
+  ],
+  "queries": [
+    {
+      "id": "H01",
+      "category": "semantic_rewrite",
+      "text": "空调遥控器明明按了制冷，吹出来却像自然风不凉，是不是该洗哪里？"
+    },
+    {
+      "id": "H02",
+      "category": "semantic_rewrite",
+      "text": "电饭锅煮饭越来越爱粘底，是不是锅里的那层黑东西坏了？"
+    },
+    {
+      "id": "H03",
+      "category": "semantic_rewrite",
+      "text": "听说把两颗葡萄放进微波炉会冒火花，真的危险吗？"
+    },
+    {
+      "id": "H04",
+      "category": "semantic_rewrite",
+      "text": "烤箱玻璃门内侧那层黄黄的油印子怎么弄干净？"
+    },
+    {
+      "id": "H05",
+      "category": "semantic_rewrite",
+      "text": "冰箱门边胶条上长了黑点擦不掉，还能继续用吗？"
+    },
+    {
+      "id": "H06",
+      "category": "semantic_rewrite",
+      "text": "电脑主机最近嗡嗡响得像小拖拉机，是不是里面灰太多了？"
+    },
+    {
+      "id": "H07",
+      "category": "semantic_rewrite",
+      "text": "不小心把半杯可乐洒进机械键盘里了，现在能通电试吗？"
+    },
+    {
+      "id": "H08",
+      "category": "semantic_rewrite",
+      "text": "蓝牙耳机左边戴着有歌，右边一点声音都没有怎么办？"
+    },
+    {
+      "id": "H09",
+      "category": "semantic_rewrite",
+      "text": "家里的充电宝外壳鼓起来了，还能继续用或放抽屉吗？"
+    },
+    {
+      "id": "H10",
+      "category": "semantic_rewrite",
+      "text": "煤气灶点着后火苗是红色的，锅底还熏黑了，哪里没调好？"
+    },
+    {
+      "id": "HL01",
+      "category": "lexical_trap",
+      "text": "窗帘拉起来卡住一顿一顿的，轨道里掉进什么了？"
+    },
+    {
+      "id": "HL02",
+      "category": "lexical_trap",
+      "text": "钥匙拧断半截留在门锁孔里面怎么取？"
+    },
+    {
+      "id": "HL03",
+      "category": "lexical_trap",
+      "text": "水龙头出水越来越小，出水嘴那层白垢怎么清？"
+    },
+    {
+      "id": "HL04",
+      "category": "lexical_trap",
+      "text": "马桶没人用自己隔一会哗啦响一下是不是水箱漏水？"
+    },
+    {
+      "id": "HL05",
+      "category": "lexical_trap",
+      "text": "墙上贴的壁纸鼓了几个包还能压平吗？"
+    },
+    {
+      "id": "HL06",
+      "category": "lexical_trap",
+      "text": "瓷砖缝里那一黑线霉怎么刷白？"
+    },
+    {
+      "id": "HL07",
+      "category": "lexical_trap",
+      "text": "白衬衣领口和腋下洗不掉的黄印子怎么处理？"
+    },
+    {
+      "id": "HL08",
+      "category": "lexical_trap",
+      "text": "羽绒服放洗衣机洗完一坨一坨不蓬松怎么办？"
+    },
+    {
+      "id": "HM01",
+      "category": "multilingual",
+      "text": "皮鞋被雨淋透了，能用吹风机吹干吗？"
+    },
+    {
+      "id": "HM02",
+      "category": "multilingual",
+      "text": "Why are the leaf edges of my Monstera turning brown and crispy?"
+    },
+    {
+      "id": "HM03",
+      "category": "multilingual",
+      "text": "鱼缸里的水突然雾蒙蒙的怎么办？"
+    },
+    {
+      "id": "HM04",
+      "category": "multilingual",
+      "text": "How do I stop my cat from scratching the sofa?"
+    },
+    {
+      "id": "HP01",
+      "category": "long_passage",
+      "text": "智能手表游完泳声音闷闷的"
+    },
+    {
+      "id": "HP02",
+      "category": "long_passage",
+      "text": "车内玻璃起雾开冷风也还是糊"
+    },
+    {
+      "id": "HP03",
+      "category": "long_passage",
+      "text": "木头砧板从中间裂开了"
+    },
+    {
+      "id": "HP04",
+      "category": "long_passage",
+      "text": "吸尘器吸力小还有股怪味"
+    },
+    {
+      "id": "HN01",
+      "category": "no_relevant",
+      "text": "钢琴受潮有几个琴键按下去不起怎么处理？"
+    },
+    {
+      "id": "HN02",
+      "category": "no_relevant",
+      "text": "双板滑雪板多久需要打一次蜡？"
+    },
+    {
+      "id": "HN03",
+      "category": "no_relevant",
+      "text": "陶瓷马克杯杯口磕掉一小块瓷还能用吗？"
+    },
+    {
+      "id": "HN04",
+      "category": "no_relevant",
+      "text": "吉他换了新弦之后总跑音怎么稳定？"
+    },
+    {
+      "id": "HN05",
+      "category": "no_relevant",
+      "text": "阳台种的薄荷叶子越长越小怎么办？"
+    },
+    {
+      "id": "HU01",
+      "category": "generic",
+      "text": "好，继续吧"
+    },
+    {
+      "id": "HU02",
+      "category": "generic",
+      "text": "下一步做什么"
+    },
+    {
+      "id": "HU03",
+      "category": "generic",
+      "text": "知道了，先到这"
+    },
+    {
+      "id": "HU04",
+      "category": "generic",
+      "text": "嗯嗯，你接着来"
+    },
+    {
+      "id": "HU05",
+      "category": "generic",
+      "text": "现在做到哪一步了"
+    }
+  ]
+}

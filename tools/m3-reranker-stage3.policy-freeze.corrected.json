@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Stage-3 policy freeze: single profile selected using ONLY the frozen calibration split; sealed capture/evaluation must not alter it.",
+  "frozenAt": "2026-12-20T02:21:02.868Z",
+  "trainingUsed": "calibration labels only (never old baseline/holdout labels; sealed not read during fitting or selection)",
+  "calibrationCapture": {
+    "path": "D:/DSH-data/tmp/dsh-m3-rerank-stage3-20261220-0940/logs/calibration-capture.json",
+    "bytes": 1155819,
+    "sha256": "a28f6a8589a2000a4549413cb7bb47a3c59b18077b94225d26f25b18c1a8b91e"
+  },
+  "profile": {
+    "path": "tools/m3-reranker-stage3.profile.json",
+    "bytes": 10369,
+    "sha256": "a1b69b844466cb222e3b1598331dfa01adbaf0de90adeabc2127dbd25e5441af"
+  },
+  "selector": {
+    "path": "tools/m3-reranker-stage3-select.mjs",
+    "sha256": "5937681b9249fdbdafe0c570d591365d570fc65d8bd843527d8ce436bd4bf0c2"
+  },
+  "policy": {
+    "policyVersion": "m3-reranker-policy-v1",
+    "modelKey": "hindsight-ai/hs-rerank-1|6bc7caf42bfcd5873ed76309cd0785cb1f550f51|onnx-raw-logit",
+    "maxSelected": 1,
+    "floorLogit": -4.85,
+    "minMargin": 0.85
+  },
+  "calibrationFitSummary": {
+    "helpfulAt2": 23,
+    "relevantQueryCount": 26,
+    "cleanCorrectAt2": 23,
+    "wrongInjectionQueries": 0,
+    "queryCount": 36,
+    "cleanZeroOnNoRelevant": 10,
+    "noRelevantQueryCount": 10,
+    "looHelpfulAt2": 23,
+    "looWrongInjectionQueries": 1,
+    "looDistinctProfiles": 5
+  },
+  "sealedPolicy": "Evaluate once on frozen sealed capture after this manifest; no refit, threshold/margin change, early stop or candidate addition. Sealed result reported regardless of outcome.",
+  "erratum": {
+    "kind": "m3-reranker-stage3-policy-freeze-erratum",
+    "erratumPath": "tools/m3-reranker-stage3.policy-freeze.erratum.json",
+    "originalManifestSha256": "f44403080c9b8b47f3dfc86c1df985450353093b397180341370edb5c26506f0",
+    "note": "Transcription defect in calibrationCapture.sha256 corrected after sealed capture but before any sealed scoring result was produced; see erratum. Profile, capture and labels unchanged."
+  }
+}

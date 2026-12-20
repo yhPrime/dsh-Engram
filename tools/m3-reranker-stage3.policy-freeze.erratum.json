@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "kind": "m3-reranker-stage3-policy-freeze-erratum",
+  "recordedAt": "2026-12-20T02:26:04.084Z",
+  "path": "tools/m3-reranker-stage3.policy-freeze.json",
+  "sha256": "f44403080c9b8b47f3dfc86c1df985450353093b397180341370edb5c26506f0",
+  "bytes": 1651,
+  "defect": "The pre-sealed policy-freeze manifest recorded calibrationCapture.sha256 as a 65-character string with one extra hexadecimal character. It is not a valid SHA-256 hex digest. The corrected value below is the SHA-256 of the unmodified calibration capture actually used for fitting.",
+  "originalManifest": {
+    "path": "tools/m3-reranker-stage3.policy-freeze.json",
+    "bytes": 1651,
+    "sha256": "f44403080c9b8b47f3dfc86c1df985450353093b397180341370edb5c26506f0",
+    "mtimeUtc": "2026-12-20T02:21:02.888Z",
+    "calibrationCaptureSha256AsRecorded": "a28f6a8589a2000a45494163cb7bb47a3c59b18077b94225d26f25b18c1a8b91e",
+    "recordedLength": 65,
+    "profileSha256": "a1b69b844466cb222e3b1598331dfa01adbaf0de90adeabc2127dbd25e5441af",
+    "selectorSha256": "5937681b9249fdbdafe0c570d591365d570fc65d8bd843527d8ce436bd4bf0c2"
+  },
+  "correction": {
+    "manifestPath": "tools/m3-reranker-stage3.policy-freeze.corrected.json",
+    "manifestSha256": "4ca7392254c987eeac935fdbdb4e04afe669c4f6aad506233cbba688f5d030c1",
+    "field": "calibrationCapture.sha256",
+    "correctedValue": "a28f6a8589a2000a4549413cb7bb47a3c59b18077b94225d26f25b18c1a8b91e",
+    "correctedLength": 64
+  },
+  "evidence": {
+    "calibrationCapture": {
+      "path": "D:/DSH-data/tmp/dsh-m3-rerank-stage3-20261220-0940/logs/calibration-capture.json",
+      "bytes": 1155819,
+      "sha256": "a28f6a8589a2000a4549413cb7bb47a3c59b18077b94225d26f25b18c1a8b91e",
+      "createdAt": "2026-12-20T02:17:15.285Z",
+      "split": "calibration",
+      "status": "completed"
+    },
+    "profileSha256Unchanged": "a1b69b844466cb222e3b1598331dfa01adbaf0de90adeabc2127dbd25e5441af",
+    "selectorSha256Unchanged": "5937681b9249fdbdafe0c570d591365d570fc65d8bd843527d8ce436bd4bf0c2",
+    "sealedCapture": {
+      "path": "D:/DSH-data/tmp/dsh-m3-rerank-stage3-20261220-0940/logs/sealed-capture.json",
+      "bytes": 1203874,
+      "sha256": "c3aeb8c766ea01c3927e1ba9e15f144cefa6c355abd3ae7f3b8982634e818739",
+      "createdAt": "2026-12-20T02:21:11.742Z"
+    },
+    "originalFreezeMtimePrecedesSealedCapture": true,
+    "profileOrCaptureModified": false,
+    "sealedScoringResultsExistedBeforeCorrection": false
+  },
+  "statement": "Policy-freeze digest transcription corrected without changing profile, selector, calibration capture, sealed capture, corpora, labels or policy. The original manifest is preserved byte-for-byte. The first offline report check stopped at this digest validation before evaluating labels or writing results."
+}

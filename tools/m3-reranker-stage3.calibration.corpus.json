@@ -1,0 +1,429 @@
+{
+  "schemaVersion": 1,
+  "description": "m3-reranker-stage3 calibration corpus (independent of earlier baseline/holdout); labels stored separately and never sent to retrieval or reranker.",
+  "workspaceKey": "workspace:m3-reranker-calibration-v1",
+  "items": [
+    {
+      "id": "c01",
+      "itemKind": "document",
+      "title": "浴室玻璃胶黑霉怎么处理",
+      "summary": "淋浴房玻璃胶上的黑色霉点，可用含氯除霉剂处理：先开窗通风并戴橡胶手套和护目镜，把除霉剂涂在霉斑上静置一段时间，再彻底冲净并保持干燥。含氯除霉剂不要与酸性洁厕剂混用，以免产生刺激性气体。"
+    },
+    {
+      "id": "c02",
+      "itemKind": "report",
+      "title": "空气炸锅加热冒烟的处理",
+      "summary": "空气炸锅工作时冒白烟，多半是炸篮底部、炸网缝隙或发热管上残留的油脂被烤焦。先断电等它冷却，再拆下炸篮用温水和中性洗涤剂洗净擦干；以后烹调油脂多的食物时，可在炸篮底部加少量水并避免油积在锅底。"
+    },
+    {
+      "id": "c03",
+      "itemKind": "document",
+      "title": "防蓝光树脂镜片的日常清洁",
+      "summary": "清洁带防蓝光镀膜的树脂眼镜片，先用清水冲掉表面灰尘，再用少量中性洗洁精轻揉，清水冲净后用干净柔软的镜布吸干水珠。避免用衣角干擦、用热水冲洗或使用酒精等溶剂，以免损伤镀膜。"
+    },
+    {
+      "id": "c04",
+      "itemKind": "document",
+      "title": "仓鼠天热时的降温和中暑预防",
+      "summary": "仓鼠怕热，室温超过二十八摄氏度就容易中暑。应把它移到阴凉通风处，笼内放陶瓷窝或散热板，并用风扇间接改善空气流动，但不要让冷风直吹；保证饮水充足。若仓鼠已经瘫软、呼吸急促，要立即移到凉爽处并尽快联系异宠兽医，不要直接把它浸入冷水。"
+    },
+    {
+      "id": "c05",
+      "itemKind": "report",
+      "title": "雨刮器刮水异响的原因",
+      "summary": "汽车雨刮刮水时发出吱吱声，先看胶条是否老化、开裂或边缘缺损，再用湿布清洁胶条和玻璃上的油膜。胶条硬化或破损应该更换同尺寸雨刮，平时停车尽量别让雨刮暴晒，也不要用干布擦玻璃。"
+    },
+    {
+      "id": "c06",
+      "itemKind": "document",
+      "title": "银行卡被盗刷后的应急步骤",
+      "summary": "发现银行卡被盗刷，立即打银行卡背面的银行官方客服冻结卡片，不要拨打短信里的陌生号码。随后就近到ATM做一笔查询或小额取现，留下卡片在身边的位置证据，并尽快到派出所报案。保留银行流水、短信和报案回执，向银行提出争议交易申请。"
+    },
+    {
+      "id": "c07",
+      "itemKind": "document",
+      "title": "在国外遗失护照怎么办",
+      "summary": "在国外丢失护照，先到当地警察局报案并取得遗失证明，再联系中国驻当地使领馆申请补发旅行证或护照，按要求准备照片、身份材料和行程证明。出国前最好把护照资料页拍照备份，并和原件分开存放。"
+    },
+    {
+      "id": "c08",
+      "itemKind": "report",
+      "title": "偏头痛就诊前记录头痛日记",
+      "summary": "偏头痛反复发作时，建议记录头痛日记：每次发作的日期和时间、持续多久、疼痛在哪个位置、是否一跳一跳、有没有恶心或怕光怕吵，以及发作前一晚睡眠、吃了什么、月经周期和用了什么药。就诊时把日记带给神经内科医生，不要自行长期频繁服用止痛药。"
+    },
+    {
+      "id": "c09",
+      "itemKind": "document",
+      "title": "燃气热水器打不着火的排查",
+      "summary": "家用燃气热水器拧开水龙头不点火，先确认燃气总阀已开、燃气表有余额、遥控线控器电池有电，再检查水压是否太低。如果闻到燃气味，或清洗水流量传感器后仍不打火，应立即关闭燃气阀、开窗通风，联系燃气公司或持证维修人员，不要连续反复点火。"
+    },
+    {
+      "id": "c10",
+      "itemKind": "document",
+      "title": "卖掉旧手机前彻底清除个人数据",
+      "summary": "淘汰旧手机前，先在另一台设备上登录同一账号，开启查找设备并移除旧设备，退出手机上的云账号，关闭备份同步。确认重要照片聊天记录已转出后执行恢复出厂设置；有些手机还需关闭激活锁。恢复出厂后再写入大量无用文件并再次重置，可降低被恢复工具找回数据的风险。"
+    },
+    {
+      "id": "c11",
+      "itemKind": "report",
+      "title": "滚筒洗衣机排水时地面漏水",
+      "summary": "滚筒洗衣机一排水阳台就积水，常见原因是排水管从地漏脱出、排水管有裂纹，或机身后部排水泵软管的卡箍松了。先把机器断电，检查排水管是否插牢地漏、有无破损；打开底部过滤器盖时慢放少量水，并看密封圈是否老化。若内部漏水需请售后拆机。"
+    },
+    {
+      "id": "c12",
+      "itemKind": "document",
+      "title": "电热水壶水垢的去除",
+      "summary": "电热水壶烧水后壶底出现白渣，多是水中的钙镁离子形成的水垢。可放一小勺食品级柠檬酸或适量白醋，加水没过水垢，烧开后浸泡三十分钟，倒掉刷洗，再用清水煮沸两次并倒掉。不要用钢丝球猛刮，也不要让醋长时间留在金属壶里。"
+    },
+    {
+      "id": "c13",
+      "itemKind": "report",
+      "title": "电饭煲密封胶圈发黑要不要换",
+      "summary": "电饭煲锅盖边缘的密封胶圈发黑，通常是残留米汤和油脂长出的霉斑。可以取下胶圈用温水和中性洗涤剂彻底清洗，再用开水烫洗晾干。若胶圈已经发黏、发硬、开裂，或者霉点渗进橡胶内部洗不掉，就应更换同型号密封圈，以免影响密封。"
+    },
+    {
+      "id": "c14",
+      "itemKind": "document",
+      "title": "冰箱冷藏室后壁结冰但不凉",
+      "summary": "冰箱冷冻室正常，冷藏室却不凉，而且后壁结冰，可能是化霜排水孔堵塞或冷藏风门故障。先断电把冰化掉，疏通冷藏后壁的排水孔，并检查温控器是否设得过低。如果化冰后很快又结冰或风门不送冷风，应联系售后检查化霜加热器和风门电机。"
+    },
+    {
+      "id": "c15",
+      "itemKind": "document",
+      "title": "细框眼镜腿松了怎么办",
+      "summary": "金属细框眼镜腿戴着往下滑，多数是镜框与镜腿连接处的小螺丝松了。用眼镜店常见的微型螺丝刀顺时针轻轻拧紧，再滴一点眼镜专用螺丝胶；不要用普通胶水粘死铰链。螺丝滑丝、镜腿变形或鼻托断裂，应到眼镜店更换零件并调整。"
+    },
+    {
+      "id": "c16",
+      "itemKind": "report",
+      "title": "电动牙刷放上充电座充不进电",
+      "summary": "电动牙刷放在充电座上一直闪灯却充不进电，先擦干牙刷底部和充电座接触点的水渍，把充电器插到有电的插座，并检查接触点是否有牙膏残留。充电座不要放在潮湿的洗手台积水处。若电池老化或曾进水，应联系官方售后检修，不要自行拆开密封机身。"
+    },
+    {
+      "id": "c17",
+      "itemKind": "document",
+      "title": "微波炉热饭中间凉且转盘不转",
+      "summary": "微波炉加热后饭菜中间还是凉的，同时转盘不转，先检查转盘底座是否放正、转盘下面中心滚轮有没有被食物残渣卡住。断电后取出玻璃盘清理滚轮槽。若滚轮正常但转盘仍不转，可能是驱动电机损坏，需由专业维修人员更换，不要带电拆机。"
+    },
+    {
+      "id": "c18",
+      "itemKind": "report",
+      "title": "电动车碟刹刹车片异响",
+      "summary": "电动自行车捏刹车时有很尖的滋滋声，先看刹车片摩擦材料是否磨到极限刻线，再检查碟盘是否被油污污染或变形。刹车片磨薄后要左右成对更换，并重新磨合几十次；碟盘沾油可用专用清洁剂清洗，变形则需更换碟盘。"
+    },
+    {
+      "id": "c19",
+      "itemKind": "decision",
+      "title": "路由器2.4GHz和5GHz怎么选",
+      "summary": "Wi-Fi 6 路由器的2.4GHz频段穿墙能力较强但速度较慢，5GHz频段速度快、干扰少，但信号穿墙后衰减明显。坐在路由器所在房间或同一开放空间、需要高速传大文件时优先连5GHz；隔了两堵墙后手机信号变弱，可切到2.4GHz或改用Mesh节点，不必把双频合并功能当成万能。"
+    },
+    {
+      "id": "c20",
+      "itemKind": "document",
+      "title": "Freezing leftover cooked rice safely",
+      "summary": "Cool leftover cooked rice within one to two hours, divide it into shallow portions, and freeze it promptly rather than leaving it at room temperature. Frozen cooked rice is best used within one month for flavor and two to three months for safety. Reheat portions until steaming hot throughout, once only."
+    },
+    {
+      "id": "c21",
+      "itemKind": "document",
+      "title": "When to reapply sunscreen while swimming",
+      "summary": "When swimming or sweating heavily, reapply sunscreen every 40 to 80 minutes, even if it says water resistant. Apply two milligrams per square centimetre about 15 to 30 minutes before sun exposure; for the face that is roughly a teaspoon or two finger-lengths. Towel drying removes sunscreen, so reapply after wiping off."
+    },
+    {
+      "id": "c22",
+      "itemKind": "document",
+      "title": "咖啡因在体内停留多久",
+      "summary": "咖啡因的半衰期在健康成年人中通常是四到六小时，喝下一杯咖啡后即使提神感消失，体内仍可能有一半咖啡因。傍晚喝浓咖啡或奶茶更容易推迟入睡、减少深睡眠。对咖啡因敏感的人应把最后一份含咖啡因饮料安排在午后早些时候，并注意可乐、茶和巧克力也含咖啡因。"
+    },
+    {
+      "id": "c23",
+      "itemKind": "report",
+      "title": "笔记本玩游戏掉帧和散热",
+      "summary": "笔记本玩游戏过一会儿突然掉帧，往往和散热有关。"
+    },
+    {
+      "id": "c24",
+      "itemKind": "document",
+      "title": "手机充电线要歪着才充得上",
+      "summary": "手机充电线必须掰着某个角度才能识别，通常是充电口积尘或线缆内部断线。"
+    },
+    {
+      "id": "c25",
+      "itemKind": "report",
+      "title": "洗碗机洗完后底部积水",
+      "summary": "洗碗机洗完程序结束，机器底部还有一滩水，先检查排水滤网是否被饭粒堵住，以及排水管有没有扭曲或挂得太高。"
+    },
+    {
+      "id": "c26",
+      "itemKind": "document",
+      "title": "空调内机滴水进屋里",
+      "summary": "空调室内机出风口往下滴水，常见原因是冷凝水排水管堵塞或室内机安装倾斜，排水不畅后水从接水盘溢出。"
+    },
+    {
+      "id": "ct01",
+      "itemKind": "report",
+      "title": "滚筒洗衣机排水地漏防臭盖促销",
+      "summary": "滚筒洗衣机排水地漏防臭盖买一送一，阳台地面防滑垫团购，地面积水装饰贴限时优惠。买洗衣机排水管送地漏滤网，阳台改造套餐到店咨询。"
+    },
+    {
+      "id": "ct02",
+      "itemKind": "report",
+      "title": "白醋柠檬酸水壶水垢清洁剂团购",
+      "summary": "白醋柠檬酸水垢清洁剂买二送一，电水壶烧水杯茶渍白渣清洁球团购，家用水垢软化盐限时折扣，立即下单送量杯。"
+    },
+    {
+      "id": "ct03",
+      "itemKind": "report",
+      "title": "电饭煲锅盖边发黑贴纸和维修培训",
+      "summary": "电饭煲锅盖边发黑配色贴纸上新，密封胶圈同款装饰圈任选颜色，电饭锅维修培训报名，发黑锅盖贴买赠活动进行中。"
+    },
+    {
+      "id": "ct04",
+      "itemKind": "report",
+      "title": "冰箱下面菜结冰不凉保鲜盒团购",
+      "summary": "冰箱下面菜结冰不凉？看看新款保鲜盒测评，上面菜叶下面冷冻菜分区收纳，结冰不凉颜色分类盒下单立减。"
+    },
+    {
+      "id": "ct05",
+      "itemKind": "report",
+      "title": "眼镜腿防滑小螺丝套装促销",
+      "summary": "眼镜腿防滑套买三送一，细框眼镜小螺丝刀套装促销，戴眼镜腿松往下滑的装饰链，掉螺丝配色贴纸，滑落写真眼镜促销。"
+    },
+    {
+      "id": "ct06",
+      "itemKind": "report",
+      "title": "电动牙刷充电座闪灯装饰小夜灯",
+      "summary": "电动牙刷充电座防滑垫促销，放充电座指示灯一直闪，闪灯装饰小夜灯，充不进电配色贴纸，闪灯串灯团购，牙刷消毒器优惠。"
+    },
+    {
+      "id": "ct07",
+      "itemKind": "report",
+      "title": "微波炉热饭饭盒和转盘维修课",
+      "summary": "微波炉热饭饭盒促销，转转盘中盘不转维修培训报名，中间凉的坐垫，凉饭加热盒买赠，微波炉装饰贴限时优惠。"
+    },
+    {
+      "id": "ct08",
+      "itemKind": "report",
+      "title": "电动车刹车片滋滋响润滑剂团购",
+      "summary": "电动车刹车片滋滋响？购买刹车净化润滑剂送磨砂贴纸，滋滋响报警器团购，磨没了颜色贴，电动车雨衣刹车维修到店优惠。"
+    },
+    {
+      "id": "cn01",
+      "itemKind": "report",
+      "title": "社区羽毛球馆预约规则",
+      "summary": "社区羽毛球馆每周三上午开放下周场次预约，每位居民可约两小时，需自带球拍和室内运动鞋。"
+    },
+    {
+      "id": "cn02",
+      "itemKind": "report",
+      "title": "图书馆借书续借说明",
+      "summary": "市图书馆借阅的普通图书可在到期前续借一次，借期延长十四天，可通过官方小程序或到馆自助机办理。"
+    },
+    {
+      "id": "cn03",
+      "itemKind": "report",
+      "title": "公司年会节目报名通知",
+      "summary": "今年公司年会节目征集截止到十二月十日，声乐舞蹈小品均可报名，请把节目名称和时长发给工会。"
+    },
+    {
+      "id": "cn04",
+      "itemKind": "report",
+      "title": "咖啡店自带杯折扣",
+      "summary": "工作日自带杯到店买手冲咖啡可减五元，优惠不与其他券叠加，店内提供免费热水和无线网络。"
+    },
+    {
+      "id": "cn05",
+      "itemKind": "report",
+      "title": "城市马拉松交通管制公告",
+      "summary": "周日早晨六点到十一点马拉松沿线部分道路封闭，地铁首班车提前运营，请过往车辆按现场标志绕行。"
+    },
+    {
+      "id": "cn06",
+      "itemKind": "report",
+      "title": "红烧肉炒糖色的小窍门",
+      "summary": "做红烧肉炒糖色要用小火，冰糖融化后变成琥珀色细泡时立刻下肉，火大了容易发苦。"
+    }
+  ],
+  "queries": [
+    {
+      "id": "S01",
+      "category": "semantic_rewrite",
+      "text": "淋浴房角落长了一层黑斑，戴手套拿什么擦比较安全？"
+    },
+    {
+      "id": "S02",
+      "category": "semantic_rewrite",
+      "text": "炸薯条时那个小厨房电器怎么直冒白烟？"
+    },
+    {
+      "id": "S03",
+      "category": "semantic_rewrite",
+      "text": "戴的近视眼镜油腻了，能用洗洁精洗吗？"
+    },
+    {
+      "id": "S04",
+      "category": "semantic_rewrite",
+      "text": "养的仓鼠一直趴着不爱动，天气太热怎么帮它降温？"
+    },
+    {
+      "id": "S05",
+      "category": "semantic_rewrite",
+      "text": "下雨天开车，挡风玻璃上的刮片老是发抖还响怎么办？"
+    },
+    {
+      "id": "S06",
+      "category": "semantic_rewrite",
+      "text": "手机收到短信说我的银行账户在境外被刷了，第一时间该做什么？"
+    },
+    {
+      "id": "S07",
+      "category": "semantic_rewrite",
+      "text": "在国外旅游钱包被偷，回国要用的出入境证件没了怎么办？"
+    },
+    {
+      "id": "S08",
+      "category": "semantic_rewrite",
+      "text": "我老是太阳穴一跳一跳地疼，看医生前该记些什么？"
+    },
+    {
+      "id": "S09",
+      "category": "semantic_rewrite",
+      "text": "家里的燃气热水器拧开龙头却没有火苗，要检查哪些地方？"
+    },
+    {
+      "id": "S10",
+      "category": "semantic_rewrite",
+      "text": "准备把旧手机卖掉，怎么才能让相册和聊天记录不被别人翻出来？"
+    },
+    {
+      "id": "L01",
+      "category": "lexical_trap",
+      "text": "滚筒洗衣机一排水，阳台地面就积一层水是什么问题？"
+    },
+    {
+      "id": "L02",
+      "category": "lexical_trap",
+      "text": "电水壶烧水底部一层白渣怎么去掉？"
+    },
+    {
+      "id": "L03",
+      "category": "lexical_trap",
+      "text": "电饭煲锅盖边上的胶圈发黑是霉吗，要不要换？"
+    },
+    {
+      "id": "L04",
+      "category": "lexical_trap",
+      "text": "冰箱下面菜都结冰了，上面却还不凉是什么毛病？"
+    },
+    {
+      "id": "L05",
+      "category": "lexical_trap",
+      "text": "眼镜腿一戴就松往下滑，小螺丝掉哪修？"
+    },
+    {
+      "id": "L06",
+      "category": "lexical_trap",
+      "text": "电动牙刷放充电座一直闪灯却充不进电是咋回事？"
+    },
+    {
+      "id": "L07",
+      "category": "lexical_trap",
+      "text": "微波炉热饭中间凉，转盘好像不转了怎么修？"
+    },
+    {
+      "id": "L08",
+      "category": "lexical_trap",
+      "text": "电动车捏刹车时滋滋响是不是刹车片磨没了？"
+    },
+    {
+      "id": "M01",
+      "category": "multilingual",
+      "text": "Why does my laptop Wi-Fi get weak through two walls, and which frequency band should I pick?"
+    },
+    {
+      "id": "M02",
+      "category": "multilingual",
+      "text": "剩米饭放凉后怎么冷冻更安全，能放多久？"
+    },
+    {
+      "id": "M03",
+      "category": "multilingual",
+      "text": "户外游泳出汗后，防晒霜要隔多久补涂一次？"
+    },
+    {
+      "id": "M04",
+      "category": "multilingual",
+      "text": "I sleep badly after an afternoon latte; how long does caffeine stay in the body?"
+    },
+    {
+      "id": "P01",
+      "category": "long_passage",
+      "text": "笔记本玩游戏突然掉帧风扇狂转"
+    },
+    {
+      "id": "P02",
+      "category": "long_passage",
+      "text": "手机充电线要歪着才充得上"
+    },
+    {
+      "id": "P03",
+      "category": "long_passage",
+      "text": "洗碗机洗完槽底都是水"
+    },
+    {
+      "id": "P04",
+      "category": "long_passage",
+      "text": "空调开着水滴答滴答流进屋里"
+    },
+    {
+      "id": "N01",
+      "category": "no_relevant",
+      "text": "相机镜头进灰怎么自己清理？"
+    },
+    {
+      "id": "N02",
+      "category": "no_relevant",
+      "text": "养的多肉植物黑腐化水怎么救？"
+    },
+    {
+      "id": "N03",
+      "category": "no_relevant",
+      "text": "小提琴琴弦一般多久换一次？"
+    },
+    {
+      "id": "N04",
+      "category": "no_relevant",
+      "text": "新买的深色牛仔裤怎么防止掉色？"
+    },
+    {
+      "id": "N05",
+      "category": "no_relevant",
+      "text": "汽车轮胎磨损到什么程度需要换？"
+    },
+    {
+      "id": "U01",
+      "category": "generic",
+      "text": "继续吧，接着处理刚才的。"
+    },
+    {
+      "id": "U02",
+      "category": "generic",
+      "text": "好的，下一步是什么"
+    },
+    {
+      "id": "U03",
+      "category": "generic",
+      "text": "谢谢，辛苦了，先这样"
+    },
+    {
+      "id": "U04",
+      "category": "generic",
+      "text": "嗯，明白了，继续"
+    },
+    {
+      "id": "U05",
+      "category": "generic",
+      "text": "帮我看看现在进展到哪了"
+    }
+  ]
+}

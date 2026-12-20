@@ -1,0 +1,329 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "m3-reranker-policy-v1",
+  "profileId": "m3-reranker-stage3-v1-calibration-selected",
+  "modelKey": "hindsight-ai/hs-rerank-1|6bc7caf42bfcd5873ed76309cd0785cb1f550f51|onnx-raw-logit",
+  "scoreSpace": "raw-logit",
+  "maxSelected": 1,
+  "floorLogit": -4.85,
+  "minMargin": 0.85,
+  "description": "Stage-3 single-slot raw-logit policy selected ONLY from the fresh frozen calibration split. Second slot refused by design: calibration positive queries have one relevant artifact and raw second candidates were non-target/wrong in diagnostics. Not tuned on sealed.",
+  "fittedFromCalibration": {
+    "selectorVersion": "m3-reranker-stage3-calibration-selector-v1",
+    "calibrationFrozenAt": "2026-12-20T01:52:32.128Z",
+    "calibrationCorpusSha256": "ea4d6673a4d4cc9c6b0792c17fa3ec23ab2c198ae588aef2fc858e98eeb8f263",
+    "calibrationLabelsSha256": "1139731d6afab1c3b268c2f611ce40f8eef82b1f2cd58ad2e4703a70a815d21f",
+    "usedSealedData": false,
+    "selectedMetrics": {
+      "queryCount": 36,
+      "helpfulAt2": 23,
+      "cleanCorrectAt2": 23,
+      "cleanZeroOnNoRelevant": 10,
+      "wrongInjectionQueries": 0,
+      "safeCorrect": 33,
+      "totalSelectedSlots": 23,
+      "relevantSlots": 23
+    },
+    "robustness": {
+      "floorBoundaryDistance": 0.4574,
+      "marginBoundaryDistance": 0.384,
+      "min": 0.384,
+      "sum": 0.8415
+    },
+    "grid": {
+      "floorMin": -8,
+      "floorMax": 2,
+      "marginMin": 0,
+      "marginMax": 4,
+      "step": 0.05,
+      "floorCandidates": 201,
+      "marginCandidates": 81,
+      "evaluated": 16281
+    },
+    "objectiveOrder": [
+      "maximize safeCorrect=cleanCorrectAt2+cleanZeroOnNoRelevant",
+      "maximize cleanCorrectAt2",
+      "minimize wrongInjectionQueries",
+      "maximize helpfulAt2",
+      "maximize min(floorBoundaryDistance, marginBoundaryDistance)",
+      "maximize sum boundary distances",
+      "deterministic parameters"
+    ],
+    "leaveOneOut": {
+      "folds": 36,
+      "distinctProfiles": 5,
+      "foldProfileRange": {
+        "floorMin": -4.95,
+        "floorMax": -4.65,
+        "marginMin": 0,
+        "marginMax": 1.2
+      },
+      "metrics": {
+        "queryCount": 36,
+        "relevantQueryCount": 26,
+        "noRelevantQueryCount": 10,
+        "helpfulAt1": 23,
+        "helpfulAt2": 23,
+        "missedRelevant": 3,
+        "cleanCorrectAt2": 23,
+        "wrongInjectionQueries": 1,
+        "totalSelectedSlots": 24,
+        "relevantSlots": 23,
+        "wrongSlots": 1,
+        "hitRateAt1": 0.884615,
+        "helpfulAt2Rate": 0.884615,
+        "cleanCorrectRate": 0.884615,
+        "mrrAt2": 0.884615,
+        "slotPrecision": 0.958333,
+        "wrongInjectionRateAll": 0.027778,
+        "cleanZeroOnNoRelevant": 10,
+        "cleanZeroRateOnNoRelevant": 1,
+        "statusCounts": {
+          "selected": 24,
+          "abstained": 12
+        },
+        "outcomes": {
+          "helpfulClean": 23,
+          "helpfulWithWrong": 0,
+          "missedCleanZero": 2,
+          "missedWithWrong": 1,
+          "negativeCleanZero": 10,
+          "negativeWrongInjected": 0
+        },
+        "uncertainty": {
+          "helpfulAt2": {
+            "successes": 23,
+            "total": 26,
+            "rate": 0.884615,
+            "lower": 0.710237,
+            "upper": 0.959968
+          },
+          "cleanCorrectAt2": {
+            "successes": 23,
+            "total": 26,
+            "rate": 0.884615,
+            "lower": 0.710237,
+            "upper": 0.959968
+          },
+          "wrongInjectionAll": {
+            "successes": 1,
+            "total": 36,
+            "rate": 0.027778,
+            "lower": 0.00492,
+            "upper": 0.1417
+          },
+          "slotPrecision": {
+            "successes": 23,
+            "total": 24,
+            "rate": 0.958333,
+            "lower": 0.797578,
+            "upper": 0.992607
+          },
+          "cleanZeroNoRelevant": {
+            "successes": 10,
+            "total": 10,
+            "rate": 1,
+            "lower": 0.72246,
+            "upper": 1
+          }
+        },
+        "byCategory": {
+          "semantic_rewrite": {
+            "queryCount": 10,
+            "relevantQueryCount": 10,
+            "noRelevantQueryCount": 0,
+            "helpfulAt1": 9,
+            "helpfulAt2": 9,
+            "missedRelevant": 1,
+            "cleanCorrectAt2": 9,
+            "wrongInjectionQueries": 0,
+            "totalSelectedSlots": 9,
+            "relevantSlots": 9,
+            "wrongSlots": 0,
+            "hitRateAt1": 0.9,
+            "helpfulAt2Rate": 0.9,
+            "cleanCorrectRate": 0.9,
+            "mrrAt2": 0.9,
+            "slotPrecision": 1,
+            "wrongInjectionRateAll": 0,
+            "cleanZeroOnNoRelevant": 0,
+            "cleanZeroRateOnNoRelevant": 0,
+            "statusCounts": {
+              "selected": 9,
+              "abstained": 1
+            },
+            "outcomes": {
+              "helpfulClean": 9,
+              "helpfulWithWrong": 0,
+              "missedCleanZero": 1,
+              "missedWithWrong": 0,
+              "negativeCleanZero": 0,
+              "negativeWrongInjected": 0
+            }
+          },
+          "lexical_trap": {
+            "queryCount": 8,
+            "relevantQueryCount": 8,
+            "noRelevantQueryCount": 0,
+            "helpfulAt1": 7,
+            "helpfulAt2": 7,
+            "missedRelevant": 1,
+            "cleanCorrectAt2": 7,
+            "wrongInjectionQueries": 1,
+            "totalSelectedSlots": 8,
+            "relevantSlots": 7,
+            "wrongSlots": 1,
+            "hitRateAt1": 0.875,
+            "helpfulAt2Rate": 0.875,
+            "cleanCorrectRate": 0.875,
+            "mrrAt2": 0.875,
+            "slotPrecision": 0.875,
+            "wrongInjectionRateAll": 0.125,
+            "cleanZeroOnNoRelevant": 0,
+            "cleanZeroRateOnNoRelevant": 0,
+            "statusCounts": {
+              "selected": 8
+            },
+            "outcomes": {
+              "helpfulClean": 7,
+              "helpfulWithWrong": 0,
+              "missedCleanZero": 0,
+              "missedWithWrong": 1,
+              "negativeCleanZero": 0,
+              "negativeWrongInjected": 0
+            }
+          },
+          "multilingual": {
+            "queryCount": 4,
+            "relevantQueryCount": 4,
+            "noRelevantQueryCount": 0,
+            "helpfulAt1": 4,
+            "helpfulAt2": 4,
+            "missedRelevant": 0,
+            "cleanCorrectAt2": 4,
+            "wrongInjectionQueries": 0,
+            "totalSelectedSlots": 4,
+            "relevantSlots": 4,
+            "wrongSlots": 0,
+            "hitRateAt1": 1,
+            "helpfulAt2Rate": 1,
+            "cleanCorrectRate": 1,
+            "mrrAt2": 1,
+            "slotPrecision": 1,
+            "wrongInjectionRateAll": 0,
+            "cleanZeroOnNoRelevant": 0,
+            "cleanZeroRateOnNoRelevant": 0,
+            "statusCounts": {
+              "selected": 4
+            },
+            "outcomes": {
+              "helpfulClean": 4,
+              "helpfulWithWrong": 0,
+              "missedCleanZero": 0,
+              "missedWithWrong": 0,
+              "negativeCleanZero": 0,
+              "negativeWrongInjected": 0
+            }
+          },
+          "long_passage": {
+            "queryCount": 4,
+            "relevantQueryCount": 4,
+            "noRelevantQueryCount": 0,
+            "helpfulAt1": 3,
+            "helpfulAt2": 3,
+            "missedRelevant": 1,
+            "cleanCorrectAt2": 3,
+            "wrongInjectionQueries": 0,
+            "totalSelectedSlots": 3,
+            "relevantSlots": 3,
+            "wrongSlots": 0,
+            "hitRateAt1": 0.75,
+            "helpfulAt2Rate": 0.75,
+            "cleanCorrectRate": 0.75,
+            "mrrAt2": 0.75,
+            "slotPrecision": 1,
+            "wrongInjectionRateAll": 0,
+            "cleanZeroOnNoRelevant": 0,
+            "cleanZeroRateOnNoRelevant": 0,
+            "statusCounts": {
+              "selected": 3,
+              "abstained": 1
+            },
+            "outcomes": {
+              "helpfulClean": 3,
+              "helpfulWithWrong": 0,
+              "missedCleanZero": 1,
+              "missedWithWrong": 0,
+              "negativeCleanZero": 0,
+              "negativeWrongInjected": 0
+            }
+          },
+          "no_relevant": {
+            "queryCount": 5,
+            "relevantQueryCount": 0,
+            "noRelevantQueryCount": 5,
+            "helpfulAt1": 0,
+            "helpfulAt2": 0,
+            "missedRelevant": 0,
+            "cleanCorrectAt2": 0,
+            "wrongInjectionQueries": 0,
+            "totalSelectedSlots": 0,
+            "relevantSlots": 0,
+            "wrongSlots": 0,
+            "hitRateAt1": 0,
+            "helpfulAt2Rate": 0,
+            "cleanCorrectRate": 0,
+            "mrrAt2": 0,
+            "slotPrecision": null,
+            "wrongInjectionRateAll": 0,
+            "cleanZeroOnNoRelevant": 5,
+            "cleanZeroRateOnNoRelevant": 1,
+            "statusCounts": {
+              "abstained": 5
+            },
+            "outcomes": {
+              "helpfulClean": 0,
+              "helpfulWithWrong": 0,
+              "missedCleanZero": 0,
+              "missedWithWrong": 0,
+              "negativeCleanZero": 5,
+              "negativeWrongInjected": 0
+            }
+          },
+          "generic": {
+            "queryCount": 5,
+            "relevantQueryCount": 0,
+            "noRelevantQueryCount": 5,
+            "helpfulAt1": 0,
+            "helpfulAt2": 0,
+            "missedRelevant": 0,
+            "cleanCorrectAt2": 0,
+            "wrongInjectionQueries": 0,
+            "totalSelectedSlots": 0,
+            "relevantSlots": 0,
+            "wrongSlots": 0,
+            "hitRateAt1": 0,
+            "helpfulAt2Rate": 0,
+            "cleanCorrectRate": 0,
+            "mrrAt2": 0,
+            "slotPrecision": null,
+            "wrongInjectionRateAll": 0,
+            "cleanZeroOnNoRelevant": 5,
+            "cleanZeroRateOnNoRelevant": 1,
+            "statusCounts": {
+              "abstained": 5
+            },
+            "outcomes": {
+              "helpfulClean": 0,
+              "helpfulWithWrong": 0,
+              "missedCleanZero": 0,
+              "missedWithWrong": 0,
+              "negativeCleanZero": 5,
+              "negativeWrongInjected": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

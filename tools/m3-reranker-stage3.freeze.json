@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "purpose": "m3-reranker-stage3 pre-registration: fresh independent calibration and sealed acceptance sets frozen BEFORE any reranker scoring/selection. Old baseline/holdout are NOT used for fitting, prompts, or threshold selection.",
+  "frozenAt": "2026-12-20T01:52:32.128Z",
+  "status": "frozen-before-first-reranker-inference-on-these-sets",
+  "sets": {
+    "calibration": {
+      "corpusPath": "tools/m3-reranker-stage3.calibration.corpus.json",
+      "labelsPath": "tools/m3-reranker-stage3.calibration.labels.json",
+      "corpusSha256": "ea4d6673a4d4cc9c6b0792c17fa3ec23ab2c198ae588aef2fc858e98eeb8f263",
+      "labelsSha256": "1139731d6afab1c3b268c2f611ce40f8eef82b1f2cd58ad2e4703a70a815d21f",
+      "corpusBytes": 20161,
+      "labelsBytes": 2215,
+      "itemCount": 40,
+      "queryCount": 36,
+      "positiveQueryCount": 26,
+      "relevantPairCount": 26,
+      "categoryCounts": {
+        "semantic_rewrite": 10,
+        "lexical_trap": 8,
+        "multilingual": 4,
+        "long_passage": 4,
+        "no_relevant": 5,
+        "generic": 5
+      }
+    },
+    "sealed": {
+      "corpusPath": "tools/m3-reranker-stage3.sealed.corpus.json",
+      "labelsPath": "tools/m3-reranker-stage3.sealed.labels.json",
+      "corpusSha256": "720da3b9db3ca8c77ad6d1093f576d8b48d1c8dc95c09c45433a51b895faa38a",
+      "labelsSha256": "ba2e30b191b61287158ff2824f160e7611d7af04ef9eb70170d6c1dbc753b7b0",
+      "corpusBytes": 20119,
+      "labelsBytes": 2267,
+      "itemCount": 40,
+      "queryCount": 36,
+      "positiveQueryCount": 26,
+      "relevantPairCount": 26,
+      "categoryCounts": {
+        "semantic_rewrite": 10,
+        "lexical_trap": 8,
+        "multilingual": 4,
+        "long_passage": 4,
+        "no_relevant": 5,
+        "generic": 5
+      }
+    }
+  },
+  "labelPolicy": {
+    "corpusObjectsContainNoLabels": true,
+    "labelsNeverSentToEmbeddingOrReranker": true,
+    "calibrationLabelsMayFitFinalPolicy": true,
+    "sealedLabelsNeverUsedForFittingThresholdOrPolicySelection": true,
+    "sealedEvaluationRunsOnceAfterPolicyFreeze": true
+  },
+  "scoringNote": "Both corpora were authored from fresh topics and wording; synthetic author labels, not natural-traffic gold labels. Hashes are SHA-256 of exact UTF-8 file bytes. Harness must refuse to run if bytes differ."
+}

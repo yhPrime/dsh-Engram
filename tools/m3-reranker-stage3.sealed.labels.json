@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "description": "Author labels for m3-reranker-stage3 SEALED holdout only. Never used for fitting, threshold selection or prompt design; evaluated once after policy freeze.",
+  "labels": {
+    "H01": {
+      "relevant": [
+        "h01"
+      ]
+    },
+    "H02": {
+      "relevant": [
+        "h02"
+      ]
+    },
+    "H03": {
+      "relevant": [
+        "h03"
+      ]
+    },
+    "H04": {
+      "relevant": [
+        "h04"
+      ]
+    },
+    "H05": {
+      "relevant": [
+        "h05"
+      ]
+    },
+    "H06": {
+      "relevant": [
+        "h06"
+      ]
+    },
+    "H07": {
+      "relevant": [
+        "h07"
+      ]
+    },
+    "H08": {
+      "relevant": [
+        "h08"
+      ]
+    },
+    "H09": {
+      "relevant": [
+        "h09"
+      ]
+    },
+    "H10": {
+      "relevant": [
+        "h10"
+      ]
+    },
+    "HL01": {
+      "relevant": [
+        "h11"
+      ]
+    },
+    "HL02": {
+      "relevant": [
+        "h12"
+      ]
+    },
+    "HL03": {
+      "relevant": [
+        "h13"
+      ]
+    },
+    "HL04": {
+      "relevant": [
+        "h14"
+      ]
+    },
+    "HL05": {
+      "relevant": [
+        "h15"
+      ]
+    },
+    "HL06": {
+      "relevant": [
+        "h16"
+      ]
+    },
+    "HL07": {
+      "relevant": [
+        "h17"
+      ]
+    },
+    "HL08": {
+      "relevant": [
+        "h18"
+      ]
+    },
+    "HM01": {
+      "relevant": [
+        "h19"
+      ]
+    },
+    "HM02": {
+      "relevant": [
+        "h20"
+      ]
+    },
+    "HM03": {
+      "relevant": [
+        "h21"
+      ]
+    },
+    "HM04": {
+      "relevant": [
+        "h22"
+      ]
+    },
+    "HP01": {
+      "relevant": [
+        "h23"
+      ]
+    },
+    "HP02": {
+      "relevant": [
+        "h24"
+      ]
+    },
+    "HP03": {
+      "relevant": [
+        "h25"
+      ]
+    },
+    "HP04": {
+      "relevant": [
+        "h26"
+      ]
+    },
+    "HN01": {
+      "relevant": []
+    },
+    "HN02": {
+      "relevant": []
+    },
+    "HN03": {
+      "relevant": []
+    },
+    "HN04": {
+      "relevant": []
+    },
+    "HN05": {
+      "relevant": []
+    },
+    "HU01": {
+      "relevant": []
+    },
+    "HU02": {
+      "relevant": []
+    },
+    "HU03": {
+      "relevant": []
+    },
+    "HU04": {
+      "relevant": []
+    },
+    "HU05": {
+      "relevant": []
+    }
+  }
+}

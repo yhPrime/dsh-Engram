@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "description": "Author labels for m3-reranker-stage3 CALIBRATION only. Never available to retrieval/reranker; sealed holdout has separate labels.",
+  "labels": {
+    "S01": {
+      "relevant": [
+        "c01"
+      ]
+    },
+    "S02": {
+      "relevant": [
+        "c02"
+      ]
+    },
+    "S03": {
+      "relevant": [
+        "c03"
+      ]
+    },
+    "S04": {
+      "relevant": [
+        "c04"
+      ]
+    },
+    "S05": {
+      "relevant": [
+        "c05"
+      ]
+    },
+    "S06": {
+      "relevant": [
+        "c06"
+      ]
+    },
+    "S07": {
+      "relevant": [
+        "c07"
+      ]
+    },
+    "S08": {
+      "relevant": [
+        "c08"
+      ]
+    },
+    "S09": {
+      "relevant": [
+        "c09"
+      ]
+    },
+    "S10": {
+      "relevant": [
+        "c10"
+      ]
+    },
+    "L01": {
+      "relevant": [
+        "c11"
+      ]
+    },
+    "L02": {
+      "relevant": [
+        "c12"
+      ]
+    },
+    "L03": {
+      "relevant": [
+        "c13"
+      ]
+    },
+    "L04": {
+      "relevant": [
+        "c14"
+      ]
+    },
+    "L05": {
+      "relevant": [
+        "c15"
+      ]
+    },
+    "L06": {
+      "relevant": [
+        "c16"
+      ]
+    },
+    "L07": {
+      "relevant": [
+        "c17"
+      ]
+    },
+    "L08": {
+      "relevant": [
+        "c18"
+      ]
+    },
+    "M01": {
+      "relevant": [
+        "c19"
+      ]
+    },
+    "M02": {
+      "relevant": [
+        "c20"
+      ]
+    },
+    "M03": {
+      "relevant": [
+        "c21"
+      ]
+    },
+    "M04": {
+      "relevant": [
+        "c22"
+      ]
+    },
+    "P01": {
+      "relevant": [
+        "c23"
+      ]
+    },
+    "P02": {
+      "relevant": [
+        "c24"
+      ]
+    },
+    "P03": {
+      "relevant": [
+        "c25"
+      ]
+    },
+    "P04": {
+      "relevant": [
+        "c26"
+      ]
+    },
+    "N01": {
+      "relevant": []
+    },
+    "N02": {
+      "relevant": []
+    },
+    "N03": {
+      "relevant": []
+    },
+    "N04": {
+      "relevant": []
+    },
+    "N05": {
+      "relevant": []
+    },
+    "U01": {
+      "relevant": []
+    },
+    "U02": {
+      "relevant": []
+    },
+    "U03": {
+      "relevant": []
+    },
+    "U04": {
+      "relevant": []
+    },
+    "U05": {
+      "relevant": []
+    }
+  }
+}
