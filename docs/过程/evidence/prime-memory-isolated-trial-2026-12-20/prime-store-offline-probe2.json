@@ -1,0 +1,136 @@
+{
+  "node": "v24.22.0",
+  "steps": [
+    {
+      "name": "import-prime-store-sqlite",
+      "ok": true,
+      "result": {
+        "exports": [
+          "MemoryDb",
+          "isZeroVector",
+          "vecToBuffer"
+        ],
+        "classType": "function"
+      }
+    },
+    {
+      "name": "MemoryDb-init-FTS-only-dims0",
+      "ok": true,
+      "result": {
+        "init": {
+          "needsReindex": false
+        },
+        "caps": {
+          "ftsSearch": true,
+          "vectorSearch": false
+        },
+        "vecCap": {
+          "vecLoaded": false,
+          "vecTablesReady": false,
+          "degraded": false
+        },
+        "degraded": false
+      }
+    },
+    {
+      "name": "upsertL1-synthetic",
+      "ok": true,
+      "result": {
+        "ok": true,
+        "countL1": 1,
+        "countL1VecMissing": -1
+      }
+    },
+    {
+      "name": "searchL1Fts-synthetic-CJK",
+      "ok": true,
+      "result": {
+        "count": 1,
+        "hits": [
+          {
+            "id": "probe-l1-0001",
+            "score": 0.000002999991000027,
+            "content": "蓝鲸蒸馏隧道验收：Prime 只写隔离库，不触碰真实记忆。"
+          }
+        ]
+      }
+    },
+    {
+      "name": "close-fts",
+      "ok": true,
+      "result": true
+    },
+    {
+      "name": "MemoryDb-init-vec4d",
+      "ok": true,
+      "result": {
+        "init": {
+          "needsReindex": false
+        },
+        "caps": {
+          "ftsSearch": true,
+          "vectorSearch": true
+        },
+        "vecCap": {
+          "vecLoaded": true,
+          "vecTablesReady": true,
+          "degraded": false
+        },
+        "degraded": false
+      }
+    },
+    {
+      "name": "upsertL1-vec4d-synthetic",
+      "ok": true,
+      "result": {
+        "ok": true,
+        "countL1": 1,
+        "countL1Vec": 1
+      }
+    },
+    {
+      "name": "searchL1Vector-4d",
+      "ok": true,
+      "result": {
+        "count": 1,
+        "hits": [
+          {
+            "id": "probe-l1-0001",
+            "score": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "close-vec4d",
+      "ok": true,
+      "result": true
+    }
+  ],
+  "logs": [
+    "info [memory][sqlite] 分词器:jieba 词级分词(@node-rs/jieba)+ CJK 二元组并集",
+    "info [memory][sqlite] l1_records 补 repo 归属列(DEFAULT 即标注,存量零回填)",
+    "info [memory][sqlite] l1_records 补 ext_key 列(外部导入幂等键)",
+    "info [memory][sqlite] l1_records 补 name 列(文件身份键，存量全空)",
+    "info [memory][sqlite] l1_records 补 valid_from 列(时间增强)",
+    "info [memory][sqlite] l1_records 补 valid_to 列(时间增强)",
+    "info [memory][sqlite] l1_records 补 persistence 列(时间增强)",
+    "info [memory][sqlite] l0_conversations 补 turn 列(旧行留空=无锚点)",
+    "info [memory][sqlite] l0_conversations 补 step 列(旧行留空=无锚点)",
+    "info [memory][graph] 图谱表就绪(6 表,projectorVersion=2)",
+    "info [memory][sqlite] 门1 解耦回灌完成:误遮蔽的历史记忆已回到检索面;向量面由增量重嵌自动补齐,或在设置页手动「语义检索重建」加速(不跑也只是补齐慢,不丢)",
+    "info [memory][sqlite] 分词器:jieba 词级分词(@node-rs/jieba)+ CJK 二元组并集",
+    "info [memory][sqlite] l1_records 补 repo 归属列(DEFAULT 即标注,存量零回填)",
+    "info [memory][sqlite] l1_records 补 ext_key 列(外部导入幂等键)",
+    "info [memory][sqlite] l1_records 补 name 列(文件身份键，存量全空)",
+    "info [memory][sqlite] l1_records 补 valid_from 列(时间增强)",
+    "info [memory][sqlite] l1_records 补 valid_to 列(时间增强)",
+    "info [memory][sqlite] l1_records 补 persistence 列(时间增强)",
+    "info [memory][sqlite] l0_conversations 补 turn 列(旧行留空=无锚点)",
+    "info [memory][sqlite] l0_conversations 补 step 列(旧行留空=无锚点)",
+    "info [memory][graph] 图谱节点向量表就绪(dim=4)",
+    "info [memory][graph] 图谱概念向量表就绪(dim=4)",
+    "info [memory][graph] 图谱表就绪(6 表,projectorVersion=2)",
+    "info [memory][sqlite] 门1 解耦回灌完成:误遮蔽的历史记忆已回到检索面;向量面由增量重嵌自动补齐,或在设置页手动「语义检索重建」加速(不跑也只是补齐慢,不丢)"
+  ]
+}

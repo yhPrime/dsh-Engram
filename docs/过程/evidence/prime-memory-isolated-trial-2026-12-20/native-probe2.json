@@ -1,0 +1,50 @@
+{
+  "node": "v24.22.0",
+  "steps": [
+    [
+      "jieba-withDict-cut",
+      "OK",
+      {
+        "dictBytes": 5071843,
+        "wordCount": 8,
+        "words": [
+          "隔离",
+          "试用",
+          "记忆",
+          "蒸馏",
+          "，",
+          "验证",
+          "分词器",
+          "。"
+        ]
+      }
+    ],
+    [
+      "prime-tokenizer-module",
+      "OK",
+      {
+        "exports": [
+          "describeTokenizer",
+          "ensureTokenizer",
+          "jiebaCut",
+          "tokenizerStamp"
+        ],
+        "cut": [
+          "隔离",
+          "试用",
+          "记忆",
+          "蒸馏"
+        ]
+      }
+    ],
+    [
+      "sqlite-vec-node24-allowExtension",
+      "OK",
+      {
+        "vec_version": "v0.1.9",
+        "ddl": true,
+        "self_cosine_distance": 0
+      }
+    ]
+  ]
+}

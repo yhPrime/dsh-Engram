@@ -1,0 +1,63 @@
+{
+  "algorithm": "SHA-256",
+  "directory": "D:\\DSH-data\\tmp\\lead-prime-trial\\out",
+  "generated_at": "2026-12-20T17:37:13+08:00",
+  "total_bytes": 92445,
+  "files": [
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\dsh-boot-sanitized.txt",
+      "bytes": 45,
+      "sha256": "f3ef6abf5b23989fa3f413041839aee01e97a6f57fcf09b8f0153eb8c2f5edec"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\dsh-plugin-install.log",
+      "bytes": 983,
+      "sha256": "6adcf48c16c511fc8ef417db2b2f6f70824197e52f66ca594a0c47729975ba86"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\install.log",
+      "bytes": 10273,
+      "sha256": "fb53bdd38e8527eb39f7aedb47d806b8de1ac28e3421b34b7b8563230e193020"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\native-offline-probe.json",
+      "bytes": 2297,
+      "sha256": "38c1275e62a37100fc4ff53d8d3ef7b19fcf65b10072bc1f535f69889b367fc5"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\native-probe2.json",
+      "bytes": 840,
+      "sha256": "0a24610aa46c1a402101545cdbf5301de35cf36e20f59ee3f66d7e5801d46f4d"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\npm-view-0.36.6.json",
+      "bytes": 21829,
+      "sha256": "ff14cc63fcb159bb10342d8e37a2fd27c691b8d269a3905066ab6d5968d21016"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\prime-runtime-memory.log",
+      "bytes": 2735,
+      "sha256": "bbebcff6dda64d808b6c54d73bee1fca4ff773153b9858a928cedbe9256137e3"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\prime-store-offline-probe.json",
+      "bytes": 4645,
+      "sha256": "0bfc3b01f8d5015b065db9b30caba40988426a054169ba4df53b7a825823e23f"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\prime-store-offline-probe2.json",
+      "bytes": 4330,
+      "sha256": "d3c41f92c59bd31b9cd9e3459007a800e52aff493cf1776b7c518c2f300c066a"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\summary.json",
+      "bytes": 23325,
+      "sha256": "b85e293cec8acbc42f6af95667e5fda62ef4c2ac546fa561ceab3c60d11be74e"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\out\\summary.md",
+      "bytes": 21143,
+      "sha256": "925b8c25efdb4026faf01fc1d2a5554f0f607433e2c1c400e771f439988aa9e9"
+    }
+  ]
+}

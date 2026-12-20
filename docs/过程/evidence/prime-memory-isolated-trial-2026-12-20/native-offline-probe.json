@@ -1,0 +1,101 @@
+{
+  "node": "v24.22.0",
+  "steps": [
+    [
+      "prime-import",
+      "FAIL",
+      "Cannot find package '@deepseek-ai/dsh-home-paths' imported from D:\\DSH-data\\tmp\\lead-prime-trial\\install\\node_modules\\dsh-prime-memory\\dist\\config.js"
+    ],
+    [
+      "jieba-import",
+      "OK",
+      {
+        "exports": [
+          "Jieba",
+          "TfIdf",
+          "default",
+          "module.exports"
+        ]
+      }
+    ],
+    [
+      "jieba-cut",
+      "OK",
+      {
+        "type": "function"
+      }
+    ],
+    [
+      "sqlite-vec-import",
+      "OK",
+      {
+        "exports": [
+          "getLoadablePath",
+          "load"
+        ],
+        "path": "D:\\DSH-data\\tmp\\lead-prime-trial\\install\\node_modules\\sqlite-vec-windows-x64\\vec0.dll"
+      }
+    ],
+    [
+      "sqlite-vec-load",
+      "FAIL",
+      "extension loading is not allowed"
+    ],
+    [
+      "hf-tokenizers-import",
+      "OK",
+      {
+        "exports": [
+          "AddedToken",
+          "BPE",
+          "BPEDecoder",
+          "BertNormalizer",
+          "BertPreTokenizer",
+          "BertProcessingPostProcessor",
+          "ByteFallbackDecoder",
+          "ByteLevelDecoder",
+          "ByteLevelPostProcessor",
+          "ByteLevelPreTokenizer",
+          "CTCDecoder",
+          "Decoder",
+          "DigitsPreTokenizer",
+          "FixedLengthPreTokenizer",
+          "FuseDecoder",
+          "LowercaseNormalizer",
+          "MetaspaceDecoder",
+          "MetaspacePreTokenizer",
+          "Model",
+          "NFCNormalizer"
+        ]
+      }
+    ],
+    [
+      "reference-collector-import",
+      "OK",
+      {
+        "exports": [
+          "BOOT_SYNC_DELAY_MS",
+          "DEFAULT_SYNC_BUDGET_MS",
+          "DEFAULT_SYNC_INTERVAL_MS",
+          "DEFAULT_YIELD_EVERY_FRAMES",
+          "DEFAULT_YIELD_EVERY_LINES",
+          "DISCOVERY_LIMIT",
+          "DRS_API_PATH",
+          "INJECTED_BLOCK_TAGS",
+          "LEDGER_LRU_CAP",
+          "LedgerCache",
+          "PROJECTION_SCHEMA_VERSION",
+          "ProjectionSync",
+          "SYNC_BUDGET_ENV",
+          "SYNC_INTERVAL_ENV",
+          "apply",
+          "buildSearchSnippet",
+          "classifySessionHeader",
+          "createQueryContext",
+          "createStorePort",
+          "decodeSessionLogBytes"
+        ]
+      }
+    ]
+  ]
+}

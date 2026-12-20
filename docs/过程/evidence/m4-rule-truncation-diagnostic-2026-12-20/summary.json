@@ -1,0 +1,205 @@
+{
+  "schema": "lead-m4-truncation-probe-summary-v1",
+  "task": "m04378",
+  "generatedAt": "2026-12-20T09:31:46.444Z",
+  "status": "stopped-after-baseline-per-lead-instruction",
+  "network": {
+    "provider": "official DeepSeek direct-official Chat Completions",
+    "endpoint": "https://api.deepseek.com/chat/completions",
+    "isDshNativeRoute": false,
+    "isGoldEvidence": false,
+    "requestedModel": "deepseek-chat",
+    "reportedModel": "deepseek-flash",
+    "temperature": 0,
+    "stream": false,
+    "maxTokens": 4096,
+    "responseFormat": null,
+    "httpAttemptsUsed": 2,
+    "httpAttemptBudget": 6,
+    "comparisonAttempts": 0,
+    "httpRetries": 0,
+    "apiKeyPrinted": false,
+    "apiKeyPersisted": false,
+    "probeCompleted": true
+  },
+  "stopReason": "Per lead instruction: if the first two diagnostic calls do not reproduce truncation, stop. Both baseline calls returned HTTP 200 finish stop with schema-valid clarify and ample token headroom.",
+  "implementationSnapshot": {
+    "provider": {
+      "bytes": 19518,
+      "mtimeUtc": "2026-12-20T07:34:57.753Z",
+      "sha256": "b9aef11186a2df31924897ffd76e83a533b82f9e9aa7a582ca3ede7feccce926"
+    },
+    "schemas": {
+      "bytes": 36025,
+      "mtimeUtc": "2026-12-20T07:45:18.092Z",
+      "sha256": "7c8059c29795d80fc8b0304ae5b36d722c40f67301cddef3d5b72d5f78b73888"
+    },
+    "noRepositoryFilesModifiedByThisDiagnostic": true
+  },
+  "probeSetup": {
+    "systemPromptVersion": "rule-review-prompt-v1",
+    "systemPromptHash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+    "inputConstruction": "rule.originalText = rule.confirmedText = supplied final draft from lead; rule.kind=rule; scope={kind:user}; existingEffectiveRules=[]; locale=zh-CN",
+    "deviation": "The native clarify view files named by lead do not exist at D:/DSH-data/tmp/m4-gui-model-r10-20261220/out/, so originalText provenance of native revision could not be read; both text fields were set to the supplied final draft. Direct-official probe is not the DSH-native host route and uses temperature=0, stream=false."
+  },
+  "baseline": [
+    {
+      "caseId": "A",
+      "file": "D:\\DSH-data\\tmp\\lead-m4-truncation-probe\\baseline-A.json",
+      "fileSha256": "d85f789450b4b679fefbf4029ece0124bd1fa33fc4da4c887fd9fb38d6a6017c",
+      "startedAt": "2026-12-20T09:30:18.481Z",
+      "httpStatus": 200,
+      "elapsedMs": 2361,
+      "finishReason": "stop",
+      "requestedModel": "deepseek-chat",
+      "reportedModel": "deepseek-flash",
+      "usageRaw": {
+        "prompt_tokens": 1213,
+        "completion_tokens": 418,
+        "total_tokens": 1631,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 445
+      },
+      "providerUsage": {
+        "inputTokens": 1213,
+        "outputTokens": 418,
+        "reasoningTokens": null,
+        "totalTokens": 1631
+      },
+      "outputChars": 1014,
+      "canonicalJsonChars": 1014,
+      "verdict": "clarify",
+      "summaryChars": 51,
+      "ambiguityCount": 2,
+      "conflictCount": 0,
+      "ambiguities": [
+        {
+          "issue": "success_criteria",
+          "snippetChars": 19,
+          "questionChars": 24,
+          "interpretationCount": 2,
+          "optionCount": 2,
+          "jsonChars": 436
+        },
+        {
+          "issue": "scope",
+          "snippetChars": 29,
+          "questionChars": 33,
+          "interpretationCount": 2,
+          "optionCount": 2,
+          "jsonChars": 448
+        }
+      ],
+      "notesPresent": false
+    },
+    {
+      "caseId": "B",
+      "file": "D:\\DSH-data\\tmp\\lead-m4-truncation-probe\\baseline-B.json",
+      "fileSha256": "ac7b6b79c2124bf4dfec1600749844892f6050bd9fbcf8291e0c38a0728b9936",
+      "startedAt": "2026-12-20T09:30:27.835Z",
+      "httpStatus": 200,
+      "elapsedMs": 3067,
+      "finishReason": "stop",
+      "requestedModel": "deepseek-chat",
+      "reportedModel": "deepseek-flash",
+      "usageRaw": {
+        "prompt_tokens": 1153,
+        "completion_tokens": 608,
+        "total_tokens": 1761,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 385
+      },
+      "providerUsage": {
+        "inputTokens": 1153,
+        "outputTokens": 608,
+        "reasoningTokens": null,
+        "totalTokens": 1761
+      },
+      "outputChars": 1460,
+      "canonicalJsonChars": 1460,
+      "verdict": "clarify",
+      "summaryChars": 70,
+      "ambiguityCount": 3,
+      "conflictCount": 0,
+      "ambiguities": [
+        {
+          "issue": "scope",
+          "snippetChars": 15,
+          "questionChars": 25,
+          "interpretationCount": 2,
+          "optionCount": 3,
+          "jsonChars": 485
+        },
+        {
+          "issue": "scope",
+          "snippetChars": 5,
+          "questionChars": 24,
+          "interpretationCount": 2,
+          "optionCount": 2,
+          "jsonChars": 405
+        },
+        {
+          "issue": "success_criteria",
+          "snippetChars": 7,
+          "questionChars": 17,
+          "interpretationCount": 2,
+          "optionCount": 3,
+          "jsonChars": 420
+        }
+      ],
+      "notesPresent": false
+    }
+  ],
+  "confirmedFacts": [
+    "Both calls returned HTTP 200, finish_reason stop, JSON.parse success, provider accepted verdict clarify.",
+    "The strict provider correctly rejected nothing here; no RULE_REVIEW_TRUNCATED occurred.",
+    "Requested deepseek-chat was reported as deepseek-flash on both responses.",
+    "Outputs are relatively verbose JSON: every ambiguity carries two interpretations and several options; phrases overlap between understanding/consequence/question/options. Yet completions were only 418 and 608 tokens, far below the 4096 limit."
+  ],
+  "rootCauseAssessment": {
+    "nativeTruncationIndependentlyReproduced": false,
+    "providerTruncationHandlingDefectiveInThisPath": false,
+    "provenRootCause": null,
+    "structuralRiskObservation": "Current prompt asks to analyze all requiredFocus dimensions and sets only high ceilings (12 ambiguities, 12 conflicts, 6 interpretations, 5 options; item strings up to 1000 chars). It does not explicitly instruct minimum material findings, deduplication of overlapping issues, or compact non-repetition across fields. This permits verbose/exhaustive valid-shaped output under different sampling or host settings, but these runs do not establish that native runs acted this way. Raw native truncated text was unavailable, so cannot distinguish exhaustive-but-legitimate verbosity from repetition/degradation.",
+    "confounders": [
+      "This probe uses direct official endpoint, not the native DSH route; generation settings (temperature=0, stream=false) differ.",
+      "Native revision originalText provenance was unavailable; constructed snapshot uses final draft in both fields.",
+      "Both direct calls responded quickly (2.36s and 3.07s); no transient network/load symptom."
+    ]
+  },
+  "recommendation": {
+    "changedCode": false,
+    "raiseMaxTokensOnly": false,
+    "rationale": "Raising 4096 to8192 is not supported by this evidence: healthy calls need under 0.7K tokens, and a model repeating until a token cap can reach any finite cap. Keep strict finish-kind fail-closed and no truncated JSON repair regardless.",
+    "suggestedMinimalNextExperiment": "If lead authorizes further calls, first capture the sanitized native truncated raw response/finish plus exact snapshot to verify expansion pattern. Then compare only concise-output-contract prompt on the reproducing route; direct-official temperature0 baseline is not reproducing the problem.",
+    "suggestedPromptHardening": "Owned files may add explicit minimum-material-findings and brevity constraints: report only distinct high-impact ambiguities/conflicts; merge overlapping issues; for each ambiguity use the two strongest distinct interpretations and at most two short options (or zero options when not needed); omit optional notes unless essential; do not restate the same wording across summary/understanding/question/options; keep each string short. Preserve every required field, exact snippets/offsets, verdict semantics and strict server validation. No finite prompt bound guarantees model output; retain maxTokens4096, output-char and finish-kind checks and report TRUNCATED honestly. Changing RULE_REVIEW_SYSTEM_PROMPT changes RULE_REVIEW_PROMPT_HASH; update dedicated prompt/provider tests and evidence, do not claim unvalidated reliability."
+  },
+  "evidenceFiles": [
+    {
+      "name": "diagnose.mjs",
+      "sha256": "3f62bcbd9936144d7d00dd029ac39a3e3f5b757b7a7ceb889e508bd82bdebac9",
+      "bytes": 10214
+    },
+    {
+      "name": "baseline-A.json",
+      "sha256": "d85f789450b4b679fefbf4029ece0124bd1fa33fc4da4c887fd9fb38d6a6017c",
+      "bytes": 7411
+    },
+    {
+      "name": "baseline-B.json",
+      "sha256": "ac7b6b79c2124bf4dfec1600749844892f6050bd9fbcf8291e0c38a0728b9936",
+      "bytes": 7445
+    },
+    {
+      "name": "http-ledger.json",
+      "sha256": "d6ca5b81811d54786aad4c34b3e058fd2ab585962e8425c72ddb5afac5de5596",
+      "bytes": 1237
+    }
+  ]
+}

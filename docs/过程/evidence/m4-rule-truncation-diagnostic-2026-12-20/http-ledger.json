@@ -1,0 +1,70 @@
+{
+  "attempts": [
+    {
+      "at": "2026-12-20T09:30:20.843Z",
+      "mode": "baseline",
+      "caseId": "A",
+      "httpStatus": 200,
+      "finishReason": "stop",
+      "elapsedMs": 2361,
+      "http": 1,
+      "file": "D:\\DSH-data\\tmp\\lead-m4-truncation-probe\\baseline-A.json",
+      "providerCode": null,
+      "outputChars": 1014,
+      "usage": {
+        "prompt_tokens": 1213,
+        "completion_tokens": 418,
+        "total_tokens": 1631,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 445
+      }
+    },
+    {
+      "at": "2026-12-20T09:30:30.903Z",
+      "mode": "baseline",
+      "caseId": "B",
+      "httpStatus": 200,
+      "finishReason": "stop",
+      "elapsedMs": 3067,
+      "http": 1,
+      "file": "D:\\DSH-data\\tmp\\lead-m4-truncation-probe\\baseline-B.json",
+      "providerCode": null,
+      "outputChars": 1460,
+      "usage": {
+        "prompt_tokens": 1153,
+        "completion_tokens": 608,
+        "total_tokens": 1761,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 385
+      }
+    },
+    {
+      "at": "2026-12-20T09:33:51.596Z",
+      "mode": "native-shape",
+      "caseId": "A",
+      "httpStatus": 200,
+      "finishReason": "stop",
+      "elapsedMs": 996,
+      "http": 1,
+      "file": "D:\\DSH-data\\tmp\\lead-m4-truncation-probe\\native-shape-A.json",
+      "providerCode": null,
+      "outputChars": 181,
+      "usage": {
+        "prompt_tokens": 1163,
+        "completion_tokens": 86,
+        "total_tokens": 1249,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 395
+      }
+    }
+  ]
+}

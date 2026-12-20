@@ -1,0 +1,460 @@
+{
+  "schema": "prime-eval-summary/v1",
+  "generated_at": "2026-12-20T17:37:00+08:00",
+  "agent": "prime-eval",
+  "parent": "lead",
+  "tree": "tree-976c0cf381ebfa0c",
+  "assignment_ref": "m00002",
+  "repo": {
+    "name": "dsh-engram",
+    "branch": "dev",
+    "head": "b41d9a01683f71bb58f402ed6814859bde366953",
+    "modified_by_this_agent": false,
+    "committed": false,
+    "push": false,
+    "final_tracked_status_note": "Read-only git status at close showed modified client/93-composer-assist.js, kernel/rules/rule-service.js, ui/api-m4.js; concurrent workspace/Lead changes, not made by prime-eval."
+  },
+  "verdict": {
+    "decision": "conditional-go for an optional upstream-dependency pilot; no-go for wholesale migration/default switch now",
+    "confidence": "medium for install/native/real-host boot; low/unproven for end-to-end recall/capture value and co-install",
+    "reasons": [
+      "Actual npm tarball available and integrity verified; MIT.",
+      "Real installed DSH 0.3.0-rc.4 loaded and started Prime 0.36.6 in isolated DSH_HOME; init logs show jieba tokenizer, FTS fallback, tools and status API registered.",
+      "Actual Prime MemoryDb wrote/read synthetic Chinese L1 via FTS and via sqlite-vec synthetic 4-d vector.",
+      "No real conversation/turn, L0 capture, L1 extraction/distillation, L2/L3, pre-step runtime injection, real embedding, or real LLM call executed; both plugins were not co-installed.",
+      "Static evidence shows both sides default to injecting user-role memory messages from agent/pre-step, risking duplicate context and duplicated capture/LLM cost."
+    ]
+  },
+  "availability": {
+    "registry": "npm registry (resolved through Huawei mirror in this environment)",
+    "package": "dsh-prime-memory",
+    "version": "0.36.6",
+    "license": "MIT",
+    "tarball_bytes": 9497028,
+    "unpacked_bytes": 17313702,
+    "file_count": 715,
+    "shasum": "128e35ec933a20a9c7bdadb175a6e76446396935",
+    "integrity": "sha512-dhcYKANDSf1SzJFv6+kDN/kjMV/GHYqX9VIaNecNqNVQsE+tp8+bILBP86sFH/qAkWgsokEQ1qfYAkyARgXcfQ==",
+    "manifest": {
+      "type": "module",
+      "main": "dist/index.js",
+      "dsh_bundle_patch": "./cordis.patch.yml",
+      "engines": {
+        "node": ">=22.16.0",
+        "dsh": ">=0.1.0-rc.2 <0.4.0-0"
+      },
+      "install_postinstall_scripts": false
+    },
+    "dependencies": {
+      "@deepseek-ai/schemastery": "^3.18.4",
+      "@node-rs/jieba": "^2.0.2",
+      "dsh-reference-session-collector": ">=0.2.13 <0.3.0",
+      "sqlite-vec": "0.1.9",
+      "undici": "^7.29.0"
+    },
+    "hard_inject": [
+      "llm",
+      "tools",
+      "systemPrompt",
+      "connection",
+      "webServer"
+    ],
+    "default_data_dir": "$DSH_HOME/memory",
+    "npm_view_evidence": "npm-view-0.36.6.json"
+  },
+  "host": {
+    "installed_dsh_cli_version": "0.3.0-rc.4",
+    "dsh_runtime_node": "24.22.3",
+    "offline_probe_node": "24.22.0",
+    "npm": "11.19.1",
+    "pnpm_used_by_dsh_plugin": "11.28.5",
+    "isolated_dsh_home": "D:\\DSH-data\\tmp\\lead-prime-trial\\dsh-home",
+    "real_profile_modified_by_this_agent": false
+  },
+  "npm_sandbox_install": {
+    "directory": "D:\\DSH-data\\tmp\\lead-prime-trial\\install (removed)",
+    "command": "npm install --omit=dev --no-audit --no-fund --foreground-scripts --loglevel=http",
+    "cache": "D:\\DSH-data\\tmp\\lead-prime-trial\\.npm-cache (removed)",
+    "exit_code": 0,
+    "duration_s_approx": 20.3,
+    "added_packages": 12,
+    "install_tree_bytes": 39447828,
+    "materialized": {
+      "dsh-prime-memory": "0.36.6",
+      "@node-rs/jieba": "2.0.4",
+      "@node-rs/jieba-win32-x64-msvc": "2.0.4",
+      "sqlite-vec": "0.1.9",
+      "sqlite-vec-windows-x64": "0.1.9",
+      "@huggingface/tokenizers": "0.1.3",
+      "dsh-reference-session-collector": "0.2.28",
+      "undici": "7.30.5",
+      "@deepseek-ai/cordis": "4.2.1",
+      "schemastery": "3.20.1",
+      "cosmokit": "1.10.1",
+      "@standard-schema/spec": "1.1.0"
+    },
+    "native_files": [
+      {
+        "path": "@node-rs/jieba-win32-x64-msvc/jieba.win32-x64-msvc.node",
+        "bytes": 1172480,
+        "status": "loaded and actually segmented Chinese via Jieba.withDict(dict) on Node 24.22.0"
+      },
+      {
+        "path": "@node-rs/jieba dict",
+        "bytes": 5071843,
+        "status": "loaded; Prime jiebaCut works"
+      },
+      {
+        "path": "sqlite-vec-windows-x64/vec0.dll",
+        "bytes": 289280,
+        "status": "loaded in Node 24.22.0 with sqlite allowExtension; vec_version v0.1.9"
+      }
+    ]
+  },
+  "offline_probes": {
+    "native": {
+      "import_plugin_entry_standalone": {
+        "ok": false,
+        "error_first_line": "Cannot find package '@deepseek-ai/dsh-home-paths' imported from D:\\DSH-data\\tmp\\lead-prime-trial\\install\\node_modules\\dsh-prime-memory\\dist\\config.js",
+        "interpretation": "Expected missing host peer in a bare npm sandbox; not evidence of incompatibility with real host."
+      },
+      "sqlite_vec_naive_load": {
+        "ok": false,
+        "error_first_line": "extension loading is not allowed",
+        "interpretation": "Need the extension-enabled API used internally by Prime; corrected probe succeeded."
+      },
+      "jieba": {
+        "ok": true,
+        "cut_output": [
+          "隔离",
+          "试用",
+          "记忆",
+          "蒸馏",
+          "，",
+          "验证",
+          "分词器",
+          "。"
+        ],
+        "prime_tokenizer_exports": [
+          "describeTokenizer",
+          "ensureTokenizer",
+          "jiebaCut",
+          "tokenizerStamp"
+        ],
+        "prime_jiebaCut": [
+          "隔离",
+          "试用",
+          "记忆",
+          "蒸馏"
+        ]
+      },
+      "sqlite_vec": {
+        "ok": true,
+        "vec_version": "v0.1.9",
+        "ddl": true,
+        "self_cosine_distance": 0
+      },
+      "other_imports": {
+        "huggingface_tokenizers": "OK",
+        "reference_session_collector": "OK"
+      }
+    },
+    "actual_prime_memorydb": {
+      "import": {
+        "ok": true,
+        "module": "dsh-prime-memory/dist/store/sqlite.js",
+        "exports": [
+          "MemoryDb",
+          "isZeroVector",
+          "vecToBuffer"
+        ]
+      },
+      "storage": "Only trial out/probe-db synthetic SQLite DBs opened; removed during cleanup.",
+      "fts_only": {
+        "dims": 0,
+        "init_ok": true,
+        "degraded": false,
+        "caps": {
+          "ftsSearch": true,
+          "vectorSearch": false
+        },
+        "vecCap": {
+          "vecLoaded": false,
+          "vecTablesReady": false
+        },
+        "upsert_synthetic_L1_ok": true,
+        "countL1": 1,
+        "query_returned": {
+          "count": 1,
+          "id": "probe-l1-0001"
+        }
+      },
+      "vector_synthetic": {
+        "dims": 4,
+        "provider": "synthetic-probe",
+        "model": "constant-4d",
+        "init_ok": true,
+        "degraded": false,
+        "caps": {
+          "ftsSearch": true,
+          "vectorSearch": true
+        },
+        "vecCap": {
+          "vecLoaded": true,
+          "vecTablesReady": true
+        },
+        "input_type": "Float32Array([1,0,0,0])",
+        "upsert_ok": true,
+        "countL1": 1,
+        "countL1Vec": 1,
+        "query_returned": {
+          "count": 1,
+          "id": "probe-l1-0001",
+          "score": 1
+        }
+      },
+      "synthetic_content": "蓝鲸蒸馏隧道验收：Prime 只写隔离库，不触碰真实记忆。",
+      "probe_api_caveat": {
+        "plain_number_array_vector_upsert_ok": false,
+        "first_warning_line": "L1 upsert 失败(非致命)id=probe-l1-0001: The first argument must be of type string or an instance of Buffer, ArrayBuffer, or Array or an Array-like Object. Received undefined",
+        "cause": "Probe passed plain number[]; vecToBuffer expects a typed-array/Float32Array view. Corrected run passes; not evidence of a product bug."
+      },
+      "not_exercised": [
+        "capture",
+        "distill/extraction LLM",
+        "worker queue",
+        "L2/L3",
+        "real embedding provider",
+        "tools runtime handlers"
+      ]
+    }
+  },
+  "isolated_dsh_boot": {
+    "profile": "prime-trial (created from shipped web template)",
+    "commands": [
+      "DSH_HOME=<trial>\\dsh-home dsh prime-trial --from-default-profile web --dump-config",
+      "DSH_HOME=<trial>\\dsh-home dsh plugin --profile prime-trial add dsh-prime-memory@0.36.6",
+      "DSH_HOME=<trial>\\dsh-home dsh prime-trial --no-open --port 0 --host 127.0.0.1"
+    ],
+    "plugin_add": {
+      "exit_code": 0,
+      "log": "dsh-plugin-install.log",
+      "peer_warning": "[WARN] Issues with peer dependencies found. Run \"pnpm peers check\" to list them.",
+      "added_packages": 11
+    },
+    "dump_config_after_install": {
+      "exit_code": 0,
+      "contains_lines": [
+        "# == dsh-prime-memory",
+        "- id: dsh-memory",
+        "name: dsh-prime-memory"
+      ]
+    },
+    "server": {
+      "background_job": "pwsh-de8284b0b3fb4917",
+      "startup_approx_s": 9,
+      "url_sanitized": "http://127.0.0.1:56501/?[REDACTED]",
+      "job_final_status": "killed",
+      "port_after": "no listener",
+      "raw_token_log_deleted": true
+    },
+    "runtime_log_evidence": "prime-runtime-memory.log",
+    "observed_runtime_facts": [
+      "Plugin loaded v0.36.6 in real DSH 0.3.0-rc.4 with isolated DSH_HOME.",
+      "WARN settings service lacks register/installSection API; memory mode switches fall back to always-on.",
+      "Startup state: recall=true capture=true distill=true; default injection/extraction mode last.",
+      "Tokenizer: jieba word tokenizer (@node-rs/jieba) + CJK bigram union.",
+      "Graph tables ready (6 tables, projectorVersion=2); read-path cache preheated 0 nodes/0 edges.",
+      "Hybrid requires embedding unavailable; this run falls back to keyword/FTS5 BM25. Runtime FTS=true vector=false.",
+      "Data dir confirmed isolated <trial>\\dsh-home\\memory; created memory.db, WAL ~894 KB, memory.log.",
+      "Distill route logged as deepseek-official/deepseek-flash; background memory backend worker isolation enabled.",
+      "Registered tools include memory_search, conversation_search, memory_read_scene, memory_receipts, memory_search_graph, memory_expand_graph_node, memory_add, memory_import, memory_delete, memory_resolve_conflict, memory_ruminate, memory_ruminate_cancel, memory_ruminate_status.",
+      "Status API registered: POST /dsh-memory/rpc/<method>.",
+      "Log states L0-L3 layered distillation plugin ready, L1 memories 0; service initialization only."
+    ],
+    "runtime_db_state": "Empty synthetic memory.db, L1 count 0; deleted without retaining contents.",
+    "real_model_calls": 0,
+    "real_llm_used": false,
+    "real_embedding_used": false,
+    "conversations_executed": 0,
+    "runtime_pre_step_injection_verified": false,
+    "coinstall_with_dsh_engram_verified": false
+  },
+  "stronger_static_conflict_analysis": {
+    "basis": "Installed Prime dist JS and local repo source read statically; Prime runtime injection was not exercised.",
+    "dual_injection": {
+      "prime": {
+        "file": "dist/hooks/recall.js",
+        "registration_lines": "311-585",
+        "style": "agent/pre-step {prepend:true}; awaits next(); checks real user message in decision.messages; creates user-role injection with source kind plugin:memory, form recall; wraps relevant memories in <relevant-memories> and prepends before existing messages.",
+        "other_pre_step_files": [
+          "dist/hooks/slot-recall.js:69",
+          "dist/hooks/skill-recall.js:75",
+          "dist/hooks/obsolete-notice.js:41"
+        ],
+        "defaults": "fresh isolated host logs recall=true capture=true distill=true"
+      },
+      "engram": {
+        "file": "kernel/passive-recall.js",
+        "listener_line": 699,
+        "apply_lines": "660-666",
+        "style": "agent/pre-step; awaits next(); applyPassiveMessage pushes own source kind engram-passive-recall/form inject user-role message to end of decision.messages, or replaces existing own-kind message.",
+        "defaults": "settings passiveRecall:'on', passiveRecallMemory:'on', continuityAssembly:'off' unless exactly 'on'/true"
+      },
+      "expected_effect": "With both installed at defaults, same new user step may carry two model-visible synthetic user messages: Prime's relevant-memories prepended and engram's recall appended. Each dedupes only its own source kind/id; no shared retrieval dedupe or token budget. No immediate cascading observed statically because both read payload.messages rather than the other's appended message, but actual hook ordering/prepend+append interaction is untested."
+    },
+    "prompt_and_continuity_overlap": {
+      "engram_prompt_section": "kernel/plugin.js:455-464 prompt.section name exp-lib order 160 renderHint",
+      "prime_prompt_context": "dist/hooks/recall.js:728 systemPrompt.context name memory:profile order 510, gated stable profile/tool guide",
+      "engram_continuity_when_enabled": "kernel/continuity/assembler.js:493 rules, :758 memory, :793 associations, :820 clarifications appended as synthetic messages",
+      "engram_skill_catalog": "also uses agent/pre-step",
+      "assessment": "Distinct names/orders, likely coexist rather than override, but overlapping memory/context ownership and inflated prompt budget; truth requires co-install test."
+    },
+    "capture_and_cost": {
+      "prime": "Default auto capture/L0->L1 extraction and background worker; default distill route deepseek-official/deepseek-flash; capture/distill true on fresh host.",
+      "engram": "Auto-record on agent/turn-stopping and GAM consolidation (consolidation default on; gamStore/graphRetrieval on); optional continuityAssembly off by default.",
+      "risk": "Both can store/distill the same conversations and call LLM for consolidation, doubling latency/cost/storage; different retention/delete/redaction semantics. Not measured with real calls."
+    },
+    "tools": {
+      "prime": "~24 memory_* plus skills/slots tools, registered successfully in host log",
+      "engram": "engram_* tools",
+      "risk": "No name collisions proven, but duplicate retrieval/write surfaces can confuse model choice or duplicate writes."
+    },
+    "storage": {
+      "prime_default": "$DSH_HOME/memory (runtime-confirmed): memory.db, WAL, memory.log, records/, scenes/",
+      "engram_defaults": "$DSH_HOME/engram/settings.json; data root $DSH_HOME/.exp or config.dataDir / ENGRAM_DATA_DIR override",
+      "risk": "Separate DB/schema/namespace, so no direct table mixing; yet two memories/backups/purge scopes under same DSH_HOME and no cross-database consistency."
+    },
+    "host_dependencies": {
+      "prime": "Hard inject llm,tools,systemPrompt,connection,webServer; default worker/model route needed; settings API warning makes switches always-on in this host.",
+      "engram": "Core optional UI/webServer injection; offline/local fallback more flexible.",
+      "config": "Prime cordis patch auto-inserts id dsh-memory name dsh-prime-memory; overrides replace config keys wholesale not deep-merge; top-level override by id not nested duplicate insert. Keep separate unless validated.",
+      "runtime": "DSH 0.3.0-rc.4 within Prime range and Node 24.22.x satisfies both; native jieba loaded in real host. sqlite-vec loaded only in offline Node probe, not in real host (embedding disabled). Peer warning details not inspected. Runtime Node24.22.3 vs offline24.22.0; our engram engines allow only >=24.22.0 <25 so this host is compatible."
+    }
+  },
+  "recommendation": {
+    "next_step": "Bounded optional upstream-dependency pilot, kept off by default outside an isolated profile; pin 0.36.6/integrity; do not vendor or wholesale migrate yet.",
+    "if_prime_becomes_primary_memory": {
+      "disable_first": [
+        "our passiveRecall user-message injector kernel/passive-recall.js (and passive recall memory) to avoid double recall owner",
+        "our auto-record on turn-stopping and GAM consolidation/background extraction if Prime capture+distill takes ownership",
+        "avoid enabling both our continuity assembler synthetic rules/memory/associations/clarifications and Prime's multiple pre-step injections; keep continuityAssembly off during pilot"
+      ],
+      "evaluate_retiring": [
+        "exp-lib prompt.section hint if Prime stable profile/prompt supersedes it, based on budget/quality",
+        "duplicate general retrieval tools if model shows harmful tool-choice confusion, while keeping unique engram_* workflow features"
+      ],
+      "keep_until_parity": [
+        "dsh-engram explicit knowledge/lessons/feedback/audit/rules and unique tools; do not delete whole engine until redaction, recall precision, offline degradation, deletion/export/backup and cost parity proven"
+      ]
+    },
+    "required_validations": [
+      "Co-install both in isolated profile/DSH_HOME; seed synthetic non-sensitive memories in each; run several synthetic turns and inspect actual pre-step message order/count/token and duplicate recall behavior.",
+      "Verify whether Prime's settings toggle fallback-to-always-on can be overridden by profile/config and how to disable/rollback each owner cleanly.",
+      "Trigger real L0 capture -> L1 extraction (and L2/L3 if applicable) with a tiny explicit synthetic sample; if real model call needed get proper authorization, use official route only via child env, never print/persist key; measure latency/tokens/cost/failure degradation.",
+      "Configure a real embedding provider and verify sqlite-vec load/dimensions/reindex/hybrid retrieval inside actual DSH host; current vector proof is offline synthetic 4-d only.",
+      "Inspect pnpm peers check details, upgrade compatibility to DSH 0.4 boundary, privacy/redaction, export/delete/backup, context budgets and performance under load."
+    ]
+  },
+  "incidents_and_residuals": [
+    {
+      "type": "scope_deviation_external_cache_write",
+      "detail": "dsh plugin add used pnpm v11.28.5 default global content-addressable store C:\\Users\\yh\\AppData\\Local\\pnpm\\store\\v11 although DSH_HOME/profile/DB/TEMP were under trial.",
+      "measured_residual": "Read-only check: 383 files under that store modified since 2026-12-20 17:31:00, summed file sizes 30,958,664 bytes; includes pre-existing index.db (22,003,712 bytes) modified, so sum is not all new bytes. Store was not deleted or modified further due to shared/global risk.",
+      "hardening": "A future run must redirect pnpm's store (not just TEMP/DSH_HOME/npm cache) into trial. Isolated npm install already used trial .npm-cache only."
+    },
+    {
+      "type": "unintended_read_only_listing_of_user_home",
+      "detail": "One PowerShell probe assigned readonly automatic variable $home; case-insensitive assignment failed, so intended trial listing instead listed C:\\Users\\yh top-level and started a recursive read-only scan. Immediately killed background job pwsh-2f81d2b93ee44741. No file contents from real profile/credentials/memory were read or copied by this probe, no output saved in reports, no writes to real home; only names may have been observed transiently. Subsequent commands used $trialDir with -LiteralPath restricted to trial.",
+      "disclosure": "Reported here and to lead as an operational incident / scope overrun."
+    },
+    {
+      "type": "tooling_cleanup_error",
+      "detail": "PowerShell Remove-Item -Recurse on .npm-cache raised '目录不是空的' for a content directory; retried using .NET recursive Directory.Delete and removed it successfully. No product fault."
+    }
+  ],
+  "cleanup": {
+    "removed_paths_and_bytes_approx": {
+      "install": 39447828,
+      "pkg": 26810730,
+      ".npm-cache": 25603336,
+      "dsh-home": 40104783,
+      "out/probe-db": 966656
+    },
+    "before_total_bytes_approx": 131142333,
+    "removed_also": [
+      "raw out/dsh-boot.log containing ephemeral token",
+      "raw profile initial/after dumps and help text",
+      "out/pack.json and out/pack.err.txt",
+      "all empty probe stderr files"
+    ],
+    "remaining_trial_top_level": [
+      "out"
+    ],
+    "remaining_trial_bytes_at_cleanup_stage": 47977,
+    "remaining_contents": "only sanitized reports/evidence logs and sha256 manifest; no install tree, package tarballs, caches, node_modules, SQLite DBs, isolated DSH_HOME or owned processes.",
+    "processes": {
+      "dsh_job": "pwsh-de8284b0b3fb4917 killed",
+      "incident_scan_job": "pwsh-2f81d2b93ee44741 killed",
+      "port_56501": "no listener"
+    },
+    "external_residual": "Only the disclosed modified global pnpm store outside trial; left untouched."
+  },
+  "artifacts": [
+    {
+      "name": "dsh-boot-sanitized.txt",
+      "bytes": 45,
+      "sha256": "f3ef6abf5b23989fa3f413041839aee01e97a6f57fcf09b8f0153eb8c2f5edec",
+      "description": "Sanitized proof of real isolated DSH web server startup; token removed."
+    },
+    {
+      "name": "dsh-plugin-install.log",
+      "bytes": 983,
+      "sha256": "6adcf48c16c511fc8ef417db2b2f6f70824197e52f66ca594a0c47729975ba86",
+      "description": "DSH pnpm add stdout/stderr: dsh-prime-memory 0.36.6 added; peer warning; global pnpm store path."
+    },
+    {
+      "name": "install.log",
+      "bytes": 10273,
+      "sha256": "fb53bdd38e8527eb39f7aedb47d806b8de1ac28e3421b34b7b8563230e193020",
+      "description": "Isolated npm install log using trial npm-cache; exit 0 added 12 packages."
+    },
+    {
+      "name": "native-offline-probe.json",
+      "bytes": 2297,
+      "sha256": "38c1275e62a37100fc4ff53d8d3ef7b19fcf65b10072bc1f535f69889b367fc5",
+      "description": "First offline probe: bare import missing host peer, naive sqlite extension load failure, native imports OK."
+    },
+    {
+      "name": "native-probe2.json",
+      "bytes": 840,
+      "sha256": "0a24610aa46c1a402101545cdbf5301de35cf36e20f59ee3f66d7e5801d46f4d",
+      "description": "Corrected native probe: jieba withDict cut, Prime tokenizer jiebaCut, sqlite-vec v0.1.9 load and cosine check."
+    },
+    {
+      "name": "npm-view-0.36.6.json",
+      "bytes": 21829,
+      "sha256": "ff14cc63fcb159bb10342d8e37a2fd27c691b8d269a3905066ab6d5968d21016",
+      "description": "Public npm registry metadata for dsh-prime-memory@0.36.6."
+    },
+    {
+      "name": "prime-runtime-memory.log",
+      "bytes": 2735,
+      "sha256": "bbebcff6dda64d808b6c54d73bee1fca4ff773153b9858a928cedbe9256137e3",
+      "description": "22-line Prime runtime log from real isolated DSH boot; synthetic empty DB only."
+    },
+    {
+      "name": "prime-store-offline-probe.json",
+      "bytes": 4645,
+      "sha256": "0bfc3b01f8d5015b065db9b30caba40988426a054169ba4df53b7a825823e23f",
+      "description": "First MemoryDb probe; FTS passed; vector attempt with plain number[] failed (probe API misuse), original warning retained."
+    },
+    {
+      "name": "prime-store-offline-probe2.json",
+      "bytes": 4330,
+      "sha256": "d3c41f92c59bd31b9cd9e3459007a800e52aff493cf1776b7c518c2f300c066a",
+      "description": "Corrected actual Prime MemoryDb probe: synthetic L1 FTS and Float32Array vector upsert/search passed on trial SQLite."
+    }
+  ],
+  "note_on_artifact_hashes": "Artifacts hashes above are for retained sanitized evidence files. Final SHA-256 for summary.md/summary.json and every retained file is in sha256.json generated after reports were written."
+}

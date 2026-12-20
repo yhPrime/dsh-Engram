@@ -16,3 +16,10 @@ docs/过程/evidence/m3-rerank-adapter-real-smoke-2026-12-20.log -text -eol
 docs/过程/evidence/m4-gui-lead-2026-12-20/* -text -eol
 # R10 真实模型 GUI 归档原件与逐字节 SHA 清单禁止转码。
 docs/过程/evidence/m4-real-model-gui-2026-12-20/** -text -eol
+# Prime 隔离试用报告/原始证据按归档字节保留，sha256.json 可复核。
+docs/过程/evidence/prime-memory-isolated-trial-2026-12-20/* -text -eol
+# 截断诊断脱敏原始响应/调用账按归档字节保留。
+docs/过程/evidence/m4-rule-truncation-diagnostic-2026-12-20/* -text -eol
+
+# M4 二步启用／输出契约整改的独立回归原始日志逐字节留存。
+docs/过程/evidence/m4-remediation-2026-12-20/* -text -eol
