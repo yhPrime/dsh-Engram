@@ -1,0 +1,19 @@
+{
+  "source": "ROOTV\\engram\\plugin-apply.log",
+  "capturedAt": "2026-12-20T10:44:31.236Z",
+  "note": "Selected operational lines only; no loopback token or cookie from stdout log included.",
+  "lines": [
+    "2026-12-20T10:36:27.407Z apply: version 0.60.0 running / 0.60.0 installed / file:./node_modules/dsh-engram · tools=9 · boot=422ms",
+    "2026-12-20T10:36:27.474Z apply: console api mounted",
+    "2026-12-20T10:40:01.318Z apply: continuity assembly enabled (semantic=on); legacy passive not registered",
+    "2026-12-20T10:40:01.330Z apply: online hard-erase lifecycle service wired (quiesce -> close -> offline erase -> fresh runtime)",
+    "2026-12-20T10:40:01.334Z apply: version 0.60.0 running / 0.60.0 installed / file:./node_modules/dsh-engram · tools=10 · boot=1589ms",
+    "2026-12-20T10:40:01.399Z apply: console api mounted",
+    "2026-12-20T10:41:06.697Z continuity: rule review ok  invocation=mrr_b2c1712f-0f5b-4c23-b744-602a28ae5d31 latencyMs=1025",
+    "2026-12-20T10:42:48.682Z meter: receipt issued slot=protected_rules hostMessageId=m2-continuation-89d89dbc-9045-4166-8b84-7aed0c8a604e tokens=93 receiptId=mtr_73dfca1621b41cf0d148a1ce1bdc24f4753563d1",
+    "2026-12-20T10:42:48.688Z meter: receipt issued slot=continuation_full hostMessageId=m2-continuation-95e7cf5f-eb7e-48cf-b7cf-ecaf236760aa tokens=135 receiptId=mtr_5d9b990a46c109a187afd4345e4ec9e57076f15e",
+    "2026-12-20T10:42:49.264Z meter: dispatch observed session=session-306335b3-5ff2-4835-8ada-e68e940ddcb2 request=mreq_1fcf5e68-de87-49ff-ba7e-1817df39dca3 materials=2 copies=2",
+    "2026-12-20T10:42:50.202Z meter: semantic invocation recorded invocation=msi_b13d70a9-1c3b-4e81-b4d6-809618d3ad70 usageStatus=reported outcome=success",
+    "2026-12-20T10:42:52.607Z meter: usage recorded session=session-306335b3-5ff2-4835-8ada-e68e940ddcb2 event=assistant/message seq=32 status=reported"
+  ]
+}

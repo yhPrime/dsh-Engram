@@ -1,0 +1,178 @@
+{
+  "schemaVersion": "m4-v2-native-retest-evidence-manifest-v1",
+  "generatedAt": "2026-12-20T10:46:22.369Z",
+  "case": "v2 native two-step activation + single protected-rule next-turn delivery",
+  "root": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220",
+  "repoHead": "e01ad88af5cad47d79e04608ecd43c32bb7601a0",
+  "repoTrackedChangesByThisRun": 0,
+  "isolatedRuntime": {
+    "dshVersion": "0.3.0-rc.4",
+    "mainPid": 10284,
+    "windowId": "14681302",
+    "loopbackOrigin": "http://127.0.0.1:50415",
+    "note": "No loopback bootstrap token/cookie/key stored in this manifest or listed evidence."
+  },
+  "isolatedSnapshotSources": [
+    {
+      "path": "client.js",
+      "bytes": 608887,
+      "sha256": "533e221ddd00c936e709bbc0bc9694bde0e0bb2cdf1c924a5509cc41d0473ced"
+    },
+    {
+      "path": "kernel/rules/rule-service.js",
+      "bytes": 88018,
+      "sha256": "58eecd4631edcee534d4d0bd59dff2872c8abe953c3359e639269bd1beb4814a"
+    },
+    {
+      "path": "kernel/persistence/m4-repository.js",
+      "bytes": 84050,
+      "sha256": "8b12f9e7ee78d39c122dcd7997b7eae50925ef4dea068ac18d2fee82e928be08"
+    },
+    {
+      "path": "kernel/rules/rule-review-provider.js",
+      "bytes": 19645,
+      "sha256": "e832d7dca723bdf16373df921f1984831ca9c694501d58023e45f9968a441556"
+    },
+    {
+      "path": "kernel/rules/rule-review-schemas.js",
+      "bytes": 37376,
+      "sha256": "dc61c2ee176ec1b07745954e2aa65b49284b304fe4ada3ad906deb385dd8e542"
+    },
+    {
+      "path": "plugin.js",
+      "bytes": 6171,
+      "sha256": "7266a57f6b7567dbf357837ce07c407a82d2b38f7ac40e5aa295b630aeebac73"
+    },
+    {
+      "path": "kernel/continuity/polish-provider.js",
+      "bytes": 24999,
+      "sha256": "6f5405e38a46f2787ecf4660cb0efa0f04e9c7fe1a91715fd88caf4494213f10"
+    },
+    {
+      "path": "kernel/persistence/actor-worker.js",
+      "bytes": 20397,
+      "sha256": "5055e5ebe3cabda4862eb1ee1f751e9c348fdcca1acbf53b66653ae804b20903"
+    },
+    {
+      "path": "cordis.patch.yml",
+      "bytes": 785,
+      "sha256": "78620328cc3198a66349e10015d0ecedbed7547ce03183047b0135c791a95b7c"
+    }
+  ],
+  "helperTools": [
+    {
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-tools\\launch-owned.ps1",
+      "bytes": 2553,
+      "sha256": "e0ba811e1685bc105ddb8737c1f4acf7784ae9bc72b4d2dbd9c1681677bacb45"
+    },
+    {
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-tools\\host-rpc-v2.mjs",
+      "bytes": 3324,
+      "sha256": "53226945664292815848797c3019a0b7423f020b85e50d6860876d9df31da33d"
+    }
+  ],
+  "evidenceFiles": [
+    {
+      "name": "fixture-evidence.json",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\fixture-evidence.json",
+      "bytes": 5089,
+      "sha256": "1147c0602e496909b997284f49ad6b091458ce1f288298b5f667631ab5addb8e",
+      "mtime": "2026-12-20T10:36:16.000Z"
+    },
+    {
+      "name": "v2-gui-native-warmup.webp",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-gui-native-warmup.webp",
+      "bytes": 171340,
+      "sha256": "ef2697381ce0bc0ea552e9e11325e5a399ab8feba80c4c07697174f6ae808808",
+      "mtime": "2026-12-20T10:37:46.000Z"
+    },
+    {
+      "name": "v2-gui-m4-ready.webp",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-gui-m4-ready.webp",
+      "bytes": 171466,
+      "sha256": "fd052ac69ffe156f20d7e8426a875103cf1c5afbe694ca53bf7bf3c15692f378",
+      "mtime": "2026-12-20T10:40:30.000Z"
+    },
+    {
+      "name": "v2-stage1-passed-staged-snapshot.json",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-stage1-passed-staged-snapshot.json",
+      "bytes": 17873,
+      "sha256": "7cbd8111eb22bb302902f0dc42f36744486bbb6a90bf8c34e4640c501e16b3bd",
+      "mtime": "2026-12-20T10:41:28.000Z"
+    },
+    {
+      "name": "v2-stage1-passed-staged.webp",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-stage1-passed-staged.webp",
+      "bytes": 217078,
+      "sha256": "7642c27e89bb6c50dfc508b1d64169da573040f0cbdb7346773f4bd711a8b4ba",
+      "mtime": "2026-12-20T10:41:16.000Z"
+    },
+    {
+      "name": "v2-stage2-active-final-snapshot.json",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-stage2-active-final-snapshot.json",
+      "bytes": 30886,
+      "sha256": "8925342ad8950ab26271f8b33ea83fbd820fb7c1391da9f47d854fd2c44cc089",
+      "mtime": "2026-12-20T10:41:58.000Z"
+    },
+    {
+      "name": "v2-stage2-active-final.webp",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-stage2-active-final.webp",
+      "bytes": 207642,
+      "sha256": "e813af046d5708962bd3854b978bdda6ca6224b86238fe123a45fb7e81d16b69",
+      "mtime": "2026-12-20T10:41:46.000Z"
+    },
+    {
+      "name": "v2-provider-active-evidence.json",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-provider-active-evidence.json",
+      "bytes": 1074,
+      "sha256": "e7abf8fdac00eeedc04742a5206a71e35af619b3c435d78578dacd03f756561f",
+      "mtime": "2026-12-20T10:42:24.000Z"
+    },
+    {
+      "name": "v2-next-turn-result.webp",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-next-turn-result.webp",
+      "bytes": 204274,
+      "sha256": "e55e86bec5ed818658f0221b1f9090b3ae4ad70e1565ab0fb6a27e2e9fc0b61b",
+      "mtime": "2026-12-20T10:43:02.000Z"
+    },
+    {
+      "name": "v2-next-turn-native-evidence.json",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-next-turn-native-evidence.json",
+      "bytes": 3135,
+      "sha256": "55107d0ad3d52983a603b90c3d7090514e4c43f8896153f8bf1ac3a5ba71ecfd",
+      "mtime": "2026-12-20T10:45:58.000Z"
+    },
+    {
+      "name": "v2-activation-policy-evidence.json",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-activation-policy-evidence.json",
+      "bytes": 5038,
+      "sha256": "560a97c0576d91b19f25bbf1f2b686a3b2cb4d3b797cc61976ee9b7e1c138a2b",
+      "mtime": "2026-12-20T10:45:12.000Z"
+    },
+    {
+      "name": "v2-plugin-observations.json",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-plugin-observations.json",
+      "bytes": 1890,
+      "sha256": "aa88ed7b295ab3a5fefcbf6b46c8992a9fc7f6ad67f602cb30b5fd8ef2ee156b",
+      "mtime": "2026-12-20T10:44:32.000Z"
+    },
+    {
+      "name": "v2-native-retest-report-2026-12-20.md",
+      "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\out\\v2-native-retest-report-2026-12-20.md",
+      "bytes": 24724,
+      "sha256": "59782441a69d113a0b55e853c26a1cb74ae4ea9d09fe88f46a5f77e28e64a420",
+      "mtime": "2026-12-20T10:46:08.000Z"
+    }
+  ],
+  "excludedSensitiveOrTransientFiles": [
+    "out/v2-gui-stdout.log (may carry loopback bootstrap URL token; excluded)",
+    "out/v2-gui-stdout.pid",
+    "out/v2-gui-stdout.stderr.log",
+    "out/before-m4-enabled-v2-gui-stdout.log",
+    "out/before-m4-enabled-v2-gui-stdout.pid",
+    "out/before-m4-enabled-v2-gui-stdout.stderr.log",
+    "out/v2-stage2-current.webp (early duplicate frame, not needed)",
+    "ROOTV electron profile/credentials, raw SQLite internals, raw session log, stdout logs, key.txt"
+  ],
+  "keyScopeNote": "Evidence files contain only synthetic prompts/responses and backend IDs/metadata; internal assistant reasoning not persisted in report/native evidence. No token substring found in textual evidence JSON/Markdown at manifest creation."
+}

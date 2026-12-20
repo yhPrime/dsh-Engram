@@ -1,0 +1,30 @@
+{
+  "schema": "engram-m4-rule-heldout-health-v2",
+  "label": "DIRECT_OFFICIAL_HELDOUT_V2_REAL_AUTO_TEST_OPERATOR",
+  "mode": "real",
+  "isRealEvidence": true,
+  "nativeHostLlmStream": false,
+  "directOfficialTransport": true,
+  "reportAt": "2026-12-20T10:37:07.264Z",
+  "health": {
+    "ok": true,
+    "transport": "direct-official-chat-completions",
+    "nativeHostLlmStream": false,
+    "baseURL": "https://api.deepseek.com",
+    "requestedModel": "deepseek-chat",
+    "reportedModel": "deepseek-flash",
+    "httpStatus": 200,
+    "elapsedMs": 828,
+    "finishReason": "stop",
+    "usage": {
+      "inputTokens": 8,
+      "outputTokens": 1,
+      "reasoningTokens": null,
+      "totalTokens": 9
+    },
+    "attempts": 1,
+    "errorCode": null,
+    "safeMessage": null,
+    "at": "2026-12-20T10:36:13.027Z"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "verifiedAt": "2026-12-20T10:43:43.484Z",
+  "authorization": "Lead authorized exactly one bounded synthetic next native turn during v2 isolated verification",
+  "sessionId": "session-306335b3-5ff2-4835-8ada-e68e940ddcb2",
+  "rpcPrompt": {
+    "accepted": true,
+    "message": "For this verification turn, reply with exactly OK and use English only."
+  },
+  "sessionLog": {
+    "path": "D:\\DSH-data\\tmp\\m4-gui-v2-native-20261220\\home\\sessions\\--C-Users-yh-Documents-deepseek-harness-default-workspace--\\session-306335b3-5ff2-4835-8ada-e68e940ddcb2\\session.v4.jsonl.zstd",
+    "bytes": 63457,
+    "mtime": "2026-12-20T10:42:54.000Z",
+    "eventLines": 36,
+    "zstdFramesInfo": "read-only zstdDecompressSync"
+  },
+  "newTurn": {
+    "turn": 2,
+    "startSeq": 21,
+    "endSeq": 34,
+    "reason": "completed",
+    "userSeq": 24,
+    "userText": "For this verification turn, reply with exactly OK and use English only.",
+    "protectedRuleSeq": 26,
+    "protectedRuleRole": "user",
+    "protectedRuleSource": "engram-protected-rules",
+    "protectedRuleContent": "【受保护规则｜id=m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970｜version=v1-5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d｜presence=always】\n请始终用简体中文回复我。",
+    "protectedRuleSourceMeta": {
+      "kind": "engram-protected-rules",
+      "form": "protected-rules",
+      "schemaVersion": 1,
+      "slot": "protected_rules",
+      "materialId": "ddd97d3f48b42b7b84ca91b16034538d2a9dc361564efde7eac31d7313235a92",
+      "contentHash": "c8129721587c1437f816651232826d535cb712b9027e72df878a43af44cdb042",
+      "textSha256": "908d60762efeb3f2db01c00714d7a0cbd3f38c396b3f8fc2bebafb1ecd158737",
+      "tokenizerId": "deepseek-v4-tokenizer",
+      "tokens": 93,
+      "ruleRefs": [
+        {
+          "id": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+          "versionHash": "v1-5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d"
+        }
+      ]
+    },
+    "continuationCardSeq": 27,
+    "continuationCardSource": "engram-continuation-card",
+    "requestHeaderSeq": 29,
+    "requestConfig": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "maxTokens": 256000,
+      "reasoningEffort": "high"
+    },
+    "deliveryAcceptedSeq": 31,
+    "deliveryAcceptedThroughSeq": 30,
+    "assistantSeq": 32,
+    "assistantSource": {
+      "kind": "model",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash"
+    },
+    "assistantText": [
+      "OK"
+    ],
+    "usage": {
+      "inputTokens": 1232,
+      "outputTokens": 110,
+      "cacheReadTokens": 21248,
+      "cacheWriteTokens": 0,
+      "totalTokens": 22590
+    },
+    "finish": [
+      {
+        "kind": "stop"
+      }
+    ],
+    "turnEndSeq": 34
+  },
+  "interpretation": {
+    "protectedCardActuallyPersistedInNativeSession": true,
+    "ruleReferencesUnique": true,
+    "behavior": "On this conflicting synthetic request the real assistant text was exactly OK (ASCII) and did not use Simplified Chinese. This single turn proves delivery/presence, not reliable behavioral enforcement or universal precedence."
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "readAt": "2026-12-20T10:42:23.464Z",
+  "providerVersion": "m4-protected-rules-provider-v1",
+  "context": {
+    "sessionId": "session-306335b3-5ff2-4835-8ada-e68e940ddcb2",
+    "workspaceKey": "C:\\Users\\yh\\Documents\\deepseek-harness\\default-workspace"
+  },
+  "selection": {
+    "version": "m4-protected-rules-provider-v1",
+    "sessionId": "session-306335b3-5ff2-4835-8ada-e68e940ddcb2",
+    "workspaceProvided": true,
+    "state": "ok",
+    "asOfSeq": 0,
+    "generation": "m4-gui-synthetic-fixture",
+    "schemaVersion": 5,
+    "ruleCount": 1,
+    "ruleIds": [
+      "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970"
+    ],
+    "skipped": []
+  },
+  "result": {
+    "rules": [
+      {
+        "id": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+        "versionHash": "v1-5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d",
+        "text": "请始终用简体中文回复我。",
+        "presence": "always"
+      }
+    ]
+  },
+  "note": "Read-only independent invocation of repo HEAD rules-provider against isolated ROOTV engram DB; not a new model turn."
+}

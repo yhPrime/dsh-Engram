@@ -1,0 +1,187 @@
+{
+  "ok": true,
+  "fixtureVersion": 1,
+  "seededAt": "2026-12-20T10:36:15.418Z",
+  "principal": "local-desktop-user",
+  "dbFile": "engram.sqlite3",
+  "liveListCount": 6,
+  "nextCursor": null,
+  "labels": [
+    {
+      "label": "P1-pinned-preference",
+      "action": "create",
+      "id": "m4m_52fbeeef-129c-450c-b884-91c954d78215",
+      "type": "preference",
+      "version": 1,
+      "pinned": true,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "source": "user_manual",
+      "text": "【脱敏夹具 P1】偏好：回答先给结论，再给必要步骤。",
+      "derived": {
+        "visibility": "visible",
+        "temperature": "cold",
+        "hidden": false,
+        "reason": null,
+        "computedAt": null,
+        "materialized": false
+      }
+    },
+    {
+      "label": "P2-release-pin",
+      "action": "create",
+      "id": "m4m_32f80537-abe0-4a7f-9411-bf1f0d333728",
+      "type": "fact",
+      "version": 1,
+      "pinned": true,
+      "scope": {
+        "kind": "project",
+        "key": "fixture-project"
+      },
+      "source": "user_manual",
+      "text": "【脱敏夹具 P2】事实：本项目的发布窗口是每周四。",
+      "derived": {
+        "visibility": "visible",
+        "temperature": "cold",
+        "hidden": false,
+        "reason": null,
+        "computedAt": null,
+        "materialized": false
+      }
+    },
+    {
+      "label": "P3-workspace",
+      "action": "create",
+      "id": "m4m_27f593ee-dac8-4784-82fd-ab291dfd161d",
+      "type": "commitment",
+      "version": 1,
+      "pinned": true,
+      "scope": {
+        "kind": "workspace",
+        "key": "fixture-workspace"
+      },
+      "source": "user_manual",
+      "text": "【脱敏夹具 P3】承诺：周五前整理完迁移清单。",
+      "derived": {
+        "visibility": "visible",
+        "temperature": "cold",
+        "hidden": false,
+        "reason": null,
+        "computedAt": null,
+        "materialized": false
+      }
+    },
+    {
+      "label": "E1-edit-to-v2",
+      "action": "create",
+      "id": "m4m_1c99aa2e-dc6a-4b8e-a0c7-89d12174d56e",
+      "type": "fact",
+      "version": 1,
+      "pinned": true,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "source": "user_manual",
+      "text": "【脱敏夹具 E1】事实：这条记录用于演示编辑生成新版本（原稿）。",
+      "derived": {
+        "visibility": "visible",
+        "temperature": "cold",
+        "hidden": false,
+        "reason": null,
+        "computedAt": null,
+        "materialized": false
+      }
+    },
+    {
+      "label": "E1-edit-to-v2",
+      "action": "update",
+      "id": "m4m_1c99aa2e-dc6a-4b8e-a0c7-89d12174d56e",
+      "type": "fact",
+      "version": 2,
+      "pinned": true,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "source": "user_manual",
+      "text": "【脱敏夹具 E1】事实：这条记录用于演示编辑生成新版本（用户修订稿）。",
+      "derived": {
+        "visibility": "visible",
+        "temperature": "cold",
+        "hidden": false,
+        "reason": null,
+        "computedAt": null,
+        "materialized": false
+      }
+    },
+    {
+      "label": "R1-release-pin",
+      "action": "create",
+      "id": "m4m_263df946-bcbd-4284-9d07-ee202a5f7886",
+      "type": "experience",
+      "version": 1,
+      "pinned": true,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "source": "user_manual",
+      "text": "【脱敏夹具 R1】经验：旧版本缓存可以减少界面闪烁；本记录用于验证解除保护。",
+      "derived": {
+        "visibility": "visible",
+        "temperature": "cold",
+        "hidden": false,
+        "reason": null,
+        "computedAt": null,
+        "materialized": false
+      }
+    },
+    {
+      "label": "R1-release-pin",
+      "action": "releasePin",
+      "id": "m4m_263df946-bcbd-4284-9d07-ee202a5f7886",
+      "type": "experience",
+      "version": 1,
+      "pinned": false,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "source": "user_manual",
+      "text": "【脱敏夹具 R1】经验：旧版本缓存可以减少界面闪烁；本记录用于验证解除保护。",
+      "derived": {
+        "visibility": "visible",
+        "temperature": "cold",
+        "hidden": false,
+        "reason": null,
+        "computedAt": null,
+        "materialized": false
+      }
+    },
+    {
+      "label": "D1-hard-erase-candidate",
+      "action": "create",
+      "id": "m4m_b5064608-34bc-4132-b1e3-88550842c385",
+      "type": "event",
+      "version": 1,
+      "pinned": true,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "source": "user_manual",
+      "text": "【脱敏夹具 D1】事件：仅供彻底删除确认演示的合成记录，不存在真实用户信息。",
+      "derived": {
+        "visibility": "visible",
+        "temperature": "cold",
+        "hidden": false,
+        "reason": null,
+        "computedAt": null,
+        "materialized": false
+      }
+    }
+  ]
+}

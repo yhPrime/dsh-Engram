@@ -1,0 +1,143 @@
+{
+  "capturedAt": "2026-12-20T10:45:10.648Z",
+  "policyRun": {
+    "run_id": "m4act_f1db41c8e7950cebbbc086b321014899ed1a5d38bbce22b3",
+    "policy_version": "m4-activation-v1",
+    "actor_kind": "service",
+    "actor_id": "dsh-engram:continuity",
+    "subject_kind": "rule",
+    "subject_id": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+    "decision": "activate_batch",
+    "reason": "user_confirmed_activation",
+    "created_at": "2026-12-20T10:41:41.909Z"
+  },
+  "items": [
+    {
+      "activeVersionId": "m4mv_3a95d9ed-b117-43ee-ac94-e20b4167c47c",
+      "insertedPin": {
+        "active": 1,
+        "memoryId": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+        "pinClass": "user",
+        "pinId": "m4p_fbe2b5b1-e622-4fd3-b3a4-938f6666c2bd",
+        "pinReason": "rule.active:m4mv_3a95d9ed-b117-43ee-ac94-e20b4167c47c",
+        "pinSource": "rule_activation",
+        "pinnedAt": "2026-12-20T10:41:41.909Z",
+        "pinnedBy": "local-desktop-user"
+      },
+      "pin": {
+        "active": 1,
+        "memoryId": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+        "pinClass": "user",
+        "pinId": "m4p_fbe2b5b1-e622-4fd3-b3a4-938f6666c2bd",
+        "pinReason": "rule.active:m4mv_3a95d9ed-b117-43ee-ac94-e20b4167c47c",
+        "pinSource": "rule_activation",
+        "pinnedAt": "2026-12-20T10:41:41.909Z",
+        "pinnedBy": "local-desktop-user"
+      },
+      "transition": {
+        "changed": true,
+        "from": {
+          "activationState": "passed_staged",
+          "presence": "retrieve",
+          "versionId": null
+        },
+        "to": {
+          "activationState": "active",
+          "presence": "always",
+          "versionId": "m4mv_3a95d9ed-b117-43ee-ac94-e20b4167c47c"
+        }
+      },
+      "rule": {
+        "ruleId": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+        "status": "active",
+        "activationState": "active",
+        "activeVersionId": "m4mv_3a95d9ed-b117-43ee-ac94-e20b4167c47c",
+        "presence": "always",
+        "state": "live"
+      },
+      "memory": {
+        "activationState": "active",
+        "authority": "user",
+        "createdAt": "2026-12-20T10:41:05.637Z",
+        "currentVersionId": null,
+        "currentVersionNo": 1,
+        "kind": "rule",
+        "memoryId": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+        "origin": "user_manual",
+        "presence": "always",
+        "scope": {
+          "key": "user",
+          "kind": "user"
+        },
+        "scopeKey": "user",
+        "scopeKind": "user",
+        "state": "live",
+        "summary": null,
+        "title": "请始终用简体中文回复我。",
+        "updatedAt": "2026-12-20T10:41:41.909Z"
+      }
+    }
+  ],
+  "superseded": [],
+  "supersededRuleIds": [],
+  "lifecycleEvents": [
+    {
+      "event_id": "m4l_a7053af1-bd15-4eb2-a554-44ac3725a0bc",
+      "memory_id": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+      "event_type": "rule.created",
+      "from_state": "none",
+      "to_state": "pending_review",
+      "actor_kind": "service",
+      "actor_id": "dsh-engram:continuity",
+      "reason": "original pending rule",
+      "request_id": "req_b8febb03-fa48-43b6-8ecb-30951cdc2e2e_9",
+      "created_at": "2026-12-20T10:41:05.639Z",
+      "details_json": "{}"
+    },
+    {
+      "event_id": "m4l_8b925dc9-6eac-4062-acfe-6921f7295900",
+      "memory_id": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+      "event_type": "rule.review_pass",
+      "from_state": "pending_review",
+      "to_state": "passed_staged",
+      "actor_kind": "service",
+      "actor_id": "dsh-engram:continuity",
+      "reason": "review rv_3d323baf-d9b2-493c-9180-761071e3b4b2",
+      "request_id": "req_b8febb03-fa48-43b6-8ecb-30951cdc2e2e_39",
+      "created_at": "2026-12-20T10:41:06.709Z",
+      "details_json": "{\"reviewId\":\"rv_3d323baf-d9b2-493c-9180-761071e3b4b2\",\"reviewNo\":1,\"versionId\":\"m4mv_3a95d9ed-b117-43ee-ac94-e20b4167c47c\"}"
+    },
+    {
+      "event_id": "m4l_9a62f3e3-748f-4d82-9401-da36d8c2924a",
+      "memory_id": "m4m_3dcef1e2-eaea-4dae-b9ad-e05f9c3e7970",
+      "event_type": "rule.activated",
+      "from_state": "passed_staged",
+      "to_state": "active",
+      "actor_kind": "service",
+      "actor_id": "dsh-engram:continuity",
+      "reason": "G1-G7 passed",
+      "request_id": "m4-act-b609f1f2-f554-4603-9261-2549b19beba1",
+      "created_at": "2026-12-20T10:41:41.911Z",
+      "details_json": "{\"confirmationId\":\"m4conf_12ccc385-96d0-4d11-a0a1-e0d6ab30545a\",\"reviewId\":\"rv_3d323baf-d9b2-493c-9180-761071e3b4b2\",\"versionId\":\"m4mv_3a95d9ed-b117-43ee-ac94-e20b4167c47c\"}"
+    }
+  ],
+  "finalCounts": {
+    "m4_audit_events": 19,
+    "m4_candidates": 0,
+    "m4_derived_state": 0,
+    "m4_erase_requests": 0,
+    "m4_lifecycle_events": 3,
+    "m4_memories": 7,
+    "m4_memory_versions": 8,
+    "m4_pins": 7,
+    "m4_policy_decisions": 0,
+    "m4_policy_runs": 2,
+    "m4_rule_confirmations": 1,
+    "m4_rule_decisions": 0,
+    "m4_rule_findings": 0,
+    "m4_rule_reviews": 1,
+    "m4_rule_versions": 1,
+    "m4_rules": 1,
+    "m4_usage_events": 1
+  }
+}
