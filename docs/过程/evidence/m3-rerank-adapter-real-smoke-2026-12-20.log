@@ -1,0 +1,18 @@
+✔ RR-CFG-01 default off and invalid configuration are inert, typed and spawn nothing (231.2916ms)
+✔ RR-WARM-02 lazy explicit warmup loads once offline inside the isolated child (589.2272ms)
+✔ RR-SCORE-03 raw unbounded logits keep candidate order and the query is always first (549.0525ms)
+✔ RR-ERR-04 invalid input and pre-aborted signals are typed and never spawn a worker (158.1424ms)
+✔ RR-FAIL-05 request timeout, abort and close terminate the child without hanging or reusing it (1989.65ms)
+✔ RR-FAIL-05b startup timeout kills a slow-loading child and is reported as a bounded typed failure (466.9078ms)
+✔ RR-LOAD-06 integrity mismatch and runtime/spawn failures are explicit, leave no child, and never fabricate scores (2906.8983ms)
+✔ RR-ISOL-07 inference errors and malformed outputs reject without crashing the host; later valid calls still work (460.2823ms)
+✔ RR-BUSY-08 bounded queue rejects excess work and timeout rejects every pending caller once (2434.8554ms)
+✔ RR-REAL-09 opt-in real model smoke (skipped unless explicit env directories are provided) (4612.0943ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14827.3797

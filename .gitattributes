@@ -9,3 +9,5 @@
 *.tap.txt -text -eol
 # M5 回归原始日志与逐文件汇总以磁盘字节为证据，禁止自动改写行尾。
 docs/过程/evidence/m5-post-bench-* -text -eol
+# reranker 真实模型 smoke 的原始 Node 输出逐字节留证。
+docs/过程/evidence/m3-rerank-adapter-real-smoke-2026-12-20.log -text -eol
