@@ -10,6 +10,7 @@
  *     ruleService?: {                   // kernel/rules/rule-service.js 的 createRuleService(...) 返回值，可直接传
  *       createUserRule({text,scope,userId,origin}), submitInitial({ruleId,versionId,userId,confirm}),
  *       confirmFinal({ruleId,baseVersionId,confirmedText,userId,confirm}),
+ *       confirmActivation({ruleId,versionId,reviewId,textHash,userId,confirm,requestId?}),
  *       retryReview({ruleId,versionId,userId}), arbitrate({ruleId,versionId,reviewId,findingId,choice,targetRuleId?,userId,confirm}),
  *       withdraw({ruleId,versionId?,userId,confirm}), getRuleView({ruleId})
  *     },
@@ -25,6 +26,9 @@
  *   GET  /m4/rules/:id                -> rule view
  *   POST /m4/rules/:id/review/retry  {versionId}
  *   POST /m4/rules/:id/submit         {versionId, textHash, confirm:true}
+ *   POST /m4/rules/:id/activation/confirm {versionId, textHash, reviewId, confirm:true, requestId?}
+ *        The only route that may activate a passed_staged rule. It is a separate explicit
+ *        user action; it never invokes a model, edits text, submits the composer or writes a draft.
  *   POST /m4/rules/:id/confirm        {baseVersionId, confirmedText, confirm:true}
  *   POST /m4/rules/:id/arbitrate      {versionId, reviewId, findingId, choice, targetRuleId?, confirm:true}
  *   POST /m4/rules/:id/withdraw       {versionId?, confirm:true}
@@ -47,7 +51,7 @@
  */
 import { json, fail, readBody } from './api-core.js'
 import { API_PREFIX } from './constants.js'
-import { mapRuleErrorToHttp } from '../kernel/rules/rule-errors.js'
+import { mapRuleErrorToHttp, RuleServiceError } from '../kernel/rules/rule-errors.js'
 import { createPolishProvider, mapPolishErrorToHttp, POLISH_CODES } from '../kernel/continuity/polish-provider.js'
 
 export const M4_DEFAULT_OPERATOR_ID = 'local-desktop-user'
@@ -223,7 +227,7 @@ export async function handleM4(ctx) {
       return json(res, 200, { ok: true, data: result })
     }
 
-    const ruleMatch = route.match(/^\/m4\/rules\/([^/]+)(?:\/(review|review\/retry|submit|confirm|arbitrate|withdraw))?$/)
+    const ruleMatch = route.match(/^\/m4\/rules\/([^/]+)(?:\/(review|review\/retry|submit|activation\/confirm|confirm|arbitrate|withdraw))?$/)
     if (!ruleMatch) return bad(res, 404, 'M4_NOT_FOUND', '没有这个 M4 路由。')
     let ruleId
     try { ruleId = decodeURIComponent(ruleMatch[1]) } catch { return bad(res, 400, 'M4_INVALID_INPUT', '规则标识编码无效。') }
@@ -262,6 +266,44 @@ export async function handleM4(ctx) {
       if (!current || current.activationState !== 'passed_staged') return bad(res, 409, 'M4_REVIEW_NOT_PASS', '只有已通过审查且尚未生效的规则，才能按原文确认永久记住。')
       if (current.versionId !== body.versionId.trim() || current.textHash !== body.textHash.trim()) return bad(res, 409, 'M4_HASH_MISMATCH', '规则原文或版本已变化，请刷新审查状态后重试。')
       const result = await ruleService.submitInitial({ ruleId, versionId: body.versionId.trim(), userId, confirm: true })
+      return json(res, 200, { ok: true, data: result })
+    }
+
+    if (action === 'activation/confirm') {
+      if (!ruleService.confirmActivation) return unavailable(res, '规则生效确认')
+      rejectUnknownKeys(body, ['versionId', 'textHash', 'reviewId', 'confirm', 'requestId'])
+      if (body.confirm !== true) return bad(res, 400, 'M4_CONFIRMATION_REQUIRED', '启用规则需要你明确确认 confirm:true。')
+      for (const field of ['versionId', 'textHash', 'reviewId']) {
+        if (!isNonEmptyString(body[field])) return bad(res, 400, 'M4_INVALID_INPUT', field + ' 必须是非空字符串。')
+      }
+      if (body.requestId !== undefined && (!isNonEmptyString(body.requestId) || body.requestId.length > 200)) return bad(res, 400, 'M4_INVALID_INPUT', 'requestId 必须是 1-200 字符的非空字符串。')
+      const args = { ruleId, versionId: body.versionId.trim(), textHash: body.textHash.trim(), reviewId: body.reviewId.trim(), userId, confirm: true }
+      if (body.requestId !== undefined) args.requestId = body.requestId.trim()
+      // userId comes only from the trusted operator resolver; never from body.
+      let result
+      try {
+        result = await ruleService.confirmActivation(args)
+      } catch (error) {
+        // Activation rejection is a fixed user-facing verdict: never echo a service,
+        // provider or storage message (they may carry internal detail). Codes and
+        // structured, already-sanitized blockers are preserved for the UI.
+        if (error && typeof error.code === 'string' && error.code.startsWith('M4_')) {
+          const messages = {
+            M4_CONFIRMATION_REQUIRED: '启用规则需要你明确确认当前版本与审查结果。',
+            M4_ACTOR_FORBIDDEN: '只有提交该规则版本的用户本人可以确认启用。',
+            M4_HASH_MISMATCH: '规则文本已变化，请刷新状态后重新核对。',
+            M4_REVIEW_NOT_PASS: '独立审查尚未通过，当前不能启用。',
+            M4_REVIEW_STALE: '审查结果已过期或与当前版本不一致，请刷新状态并重新审查。',
+            M4_ACTIVATION_BLOCKED: '规则当前不满足生效条件，请查看阻止项。',
+            M4_VERSION_CONFLICT: '规则版本已变化，请刷新状态后重试。',
+            M4_RULE_NOT_PENDING: '规则当前状态不允许启用，请刷新状态。',
+            M4_NOT_FOUND: '找不到这条规则，请刷新状态。',
+            M4_INVALID_INPUT: '启用请求参数不完整或格式不正确。',
+          }
+          throw new RuleServiceError(error.code, messages[error.code] || '规则请求未能完成，请刷新状态后重试。', error.details || {})
+        }
+        throw error
+      }
       return json(res, 200, { ok: true, data: result })
     }
 

@@ -100,20 +100,25 @@ test('M4-GOLD-FAKE-DRIVER: production service/provider/parser/SQLite wiring pass
         assert.doesNotThrow(() => JSON.parse(m.text), r.id + ' raw output retained');
       }
       for (const meta of r.providerReceipts) {
-        assert.equal(meta.status, 'ok'); assert.equal(meta.provider, 'synthetic-fake-provider'); assert.equal(meta.promptVersion, 'rule-review-prompt-v1');
+        assert.equal(meta.status, 'ok'); assert.equal(meta.provider, 'synthetic-fake-provider'); assert.equal(meta.promptVersion, 'rule-review-prompt-v2');
         assert.match(meta.inputHash, /^[0-9a-f]{64}$/); assert.match(meta.reviewedTextHash, /^[0-9a-f]{64}$/);
         assert.equal(meta.usageScope, 'rule_review'); assert.equal(meta.channel, 'fake-synthetic-host');
       }
     }
     const g10 = report.results.find((r) => r.id === 'G10');
-    assert.deepEqual(g10.actions.map((a) => a.op), ['registerPending_model_inferred','retryReview_without_user_confirmation','submitInitial_explicit_confirm_true']);
+    assert.deepEqual(g10.actions.map((a) => a.op), ['registerPending_model_inferred','retryReview_without_user_confirmation','submitInitial_explicit_confirm_true','confirmActivation_explicit_second_gesture']);
     assert.equal(g10.actions[0].view.activationState, 'pending_review');
     assert.equal(g10.actions[1].view.activationState, 'passed_staged');
     assert.equal(g10.actions[1].view.presence, 'retrieve');
     assert.equal(g10.actions[1].view.activePin, null);
-    assert.equal(g10.actions[2].view.activationState, 'active');
-    assert.equal(g10.actions[2].view.presence, 'always');
+    assert.equal(g10.actions[2].view.activationState, 'passed_staged', 'user initial submission alone must not activate a model-nominated pass');
+    assert.equal(g10.actions[2].view.presence, 'retrieve');
+    assert.equal(g10.actions[2].view.activePin, null);
     assert.equal(g10.actions[2].newModelCalls, 0);
+    assert.equal(g10.actions[3].view.activationState, 'active', 'only the separate trusted activation confirmation activates');
+    assert.equal(g10.actions[3].view.presence, 'always');
+    assert.equal(g10.actions[3].view.activePin.pinSource, 'rule_activation');
+    assert.equal(g10.actions[3].newModelCalls, 0);
     const g08 = report.results.find((r) => r.id === 'G08');
     assert.equal(report.results.find((r) => r.id === 'G06').reviewedOutputs.at(-1).conflicts.length, 1);
     assert.equal(report.results.find((r) => r.id === 'G07').reviewedOutputs.at(-1).conflicts.length, 1);
@@ -121,7 +126,16 @@ test('M4-GOLD-FAKE-DRIVER: production service/provider/parser/SQLite wiring pass
     assert.equal(g08.actions.find((a) => a.op === 'retryReview_expected_reject').errorCode, 'M4_REVIEW_NOT_RETRYABLE');
     assert.equal(g08.actions.find((a) => a.op === 'confirmFinal_without_confirm_expected_reject').errorCode, 'M4_CONFIRMATION_REQUIRED');
     assert.equal(g08.actions.find((a) => a.op === 'confirmFinal_explicit_confirm_true_fresh_review').view.revision, 2);
-    assert.equal(g08.actions.find((a) => a.op === 'confirmFinal_explicit_confirm_true_fresh_review').view.activationState, 'active');
+    const g08Final = g08.actions.find((a) => a.op === 'confirmFinal_explicit_confirm_true_fresh_review');
+    assert.equal(g08Final.view.activationState, 'passed_staged', 'a revised-text pass is still only a candidate');
+    assert.equal(g08Final.view.presence, 'retrieve');
+    assert.equal(g08Final.view.activePin, null);
+    const g08Activations = g08.actions.filter((a) => a.op === 'confirmActivation_explicit_second_gesture');
+    assert.equal(g08Activations.length, 1);
+    assert.equal(g08Activations[0].view.activationState, 'active');
+    assert.equal(g08Activations[0].view.presence, 'always');
+    assert.equal(g08Activations[0].view.activePin.pinSource, 'rule_activation');
+    assert.equal(g08Activations[0].newModelCalls, 0);
     const g07 = report.results.find((r) => r.id === 'G07');
     assert.equal(g07.actions.find((a) => a.op === 'withdraw_explicit_confirm_true').view.activationState, 'withdrawn');
     assert.equal(g07.actions.find((a) => a.op === 'old_baseline_after_candidate_withdraw').view.activationState, 'active');

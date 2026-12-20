@@ -49,6 +49,12 @@ function driver() {
 }
 const scope = { kind: 'user', key: 'user' };
 const user = 'acceptance-user';
+// M4 two-step confirmation: an independent pass stages the rule; only this separate
+// trusted user gesture activates/pins it. This helper is the test operator's click.
+async function activate(svc, view, requestId) {
+  const reviewId = (view.effectiveReview && view.effectiveReview.reviewId) || (view.latestReview && view.latestReview.reviewId);
+  return svc.confirmActivation({ ruleId: view.ruleId, versionId: view.versionId, textHash: view.textHash, reviewId, userId: user, confirm: true, requestId });
+}
 
 test('M4-ACC-01 real SQLite clarify -> user confirm -> pass; conflict -> supersede releases old pin and new always rule is genuinely delivered next pre-step', async () => {
   const f = await fixture();
@@ -63,7 +69,12 @@ test('M4-ACC-01 real SQLite clarify -> user confirm -> pass; conflict -> superse
     await assert.rejects(() => svc.confirmFinal({ ruleId: draft.ruleId, baseVersionId: draft.versionId, confirmedText: '完成当前步骤后再汇报进度。', userId: user, requestId: 'acc-no-gesture' }), (e) => e.code === 'M4_CONFIRMATION_REQUIRED');
     reviewer.state.mode = 'pass';
     const confirmed = await svc.confirmFinal({ ruleId: draft.ruleId, baseVersionId: draft.versionId, confirmedText: '完成当前步骤后再汇报进度。', userId: user, requestId: 'acc-confirm', confirm: true });
-    assert.equal(confirmed.activationState, 'active'); assert.equal(confirmed.presence, 'always'); assert.equal(confirmed.activated, true);
+    assert.equal(confirmed.activationState, 'passed_staged'); assert.equal(confirmed.presence, 'retrieve'); assert.equal(confirmed.activated, false); assert.equal(confirmed.activePin, null);
+    let providerBeforeClick = provider({ workspaceKey: 'C:/Work/Accept' });
+    assert.deepEqual(providerBeforeClick.rules, [], 'an independent pass alone must not enter the protected prefix');
+    const confirmedActivation = await activate(svc, confirmed, 'acc-activate-original');
+    assert.equal(confirmedActivation.activationState, 'active'); assert.equal(confirmedActivation.presence, 'always'); assert.equal(confirmedActivation.activated, true); assert.equal(confirmedActivation.activationReceipt.alreadyActive, false);
+    assert.equal(confirmedActivation.summary, confirmed.summary);
     assert.equal(confirmed.versions.length, 2); assert.equal(confirmed.versions[0].originalText, '收到请求后立即汇报进度。');
     const firstText = confirmed.confirmedText;
     const next = provider({ workspaceKey: 'C:/Work/Accept' });
@@ -94,9 +105,14 @@ test('M4-ACC-01 real SQLite clarify -> user confirm -> pass; conflict -> superse
       await assert.rejects(() => svc.arbitrate({ ...base }), (e) => e.code === 'M4_CONFIRMATION_REQUIRED');
       await assert.rejects(() => svc.arbitrate({ ...base, confirm: true, actorKind: 'model' }), (e) => e.code === 'M4_ACTOR_FORBIDDEN');
       reviewer.state.mode = 'pass';
-      const won = await svc.arbitrate({ ...base, confirm: true });
+      const wonStaged = await svc.arbitrate({ ...base, confirm: true });
+      assert.equal(wonStaged.activationState, 'passed_staged'); assert.equal(wonStaged.activated, false); assert.equal(wonStaged.presence, 'retrieve'); assert.equal(wonStaged.activePin, null);
+      assert.ok(wonStaged.latestReview.reviewId !== challenger.latestReview.reviewId, 'arbitration requires a new independent review');
+      assert.deepEqual(provider({ workspaceKey: 'C:/Work/Accept' }).rules.map((r) => r.id), [confirmed.ruleId], 'arbitration pass alone must not swap effective rules');
+      assert.equal((await svc.getRuleView({ ruleId: confirmed.ruleId })).activationState, 'active', 'old rule stays active until the separate user activation');
+      const won = await activate(svc, wonStaged, 'acc-activate-winner');
       assert.equal(won.activationState, 'active'); assert.equal(won.activated, true); assert.equal(won.presence, 'always');
-      assert.ok(won.latestReview.reviewId !== challenger.latestReview.reviewId, 'arbitration requires a new independent review');
+      assert.equal(won.activationReceipt.pinSource, 'rule_activation');
       const old = await svc.getRuleView({ ruleId: confirmed.ruleId });
       assert.equal(old.activationState, 'superseded'); assert.equal(old.activePin, null); assert.equal(old.pins.some((p) => p.active === false && p.releaseVia === 'user_supersede_confirm'), true);
       const live = provider({ workspaceKey: 'C:/Work/Accept' }); assert.deepEqual(live.rules.map((r) => r.id), [challenger.ruleId]);
@@ -109,7 +125,8 @@ test('M4-ACC-02 passed model nomination goes stale after effective-rule change; 
   const f = await fixture();
   try {
     const reviewer = driver(); const svc = createRuleService({ runtime: f.runtime, reviewer, clock: () => Date.now() });
-    const base = await svc.createUserRule({ text: '所有回答用简体中文。', scope, userId: user, requestId: 'st-base' }); assert.equal(base.activationState, 'active');
+    const baseStaged = await svc.createUserRule({ text: '所有回答用简体中文。', scope, userId: user, requestId: 'st-base' }); assert.equal(baseStaged.activationState, 'passed_staged'); assert.equal(baseStaged.activated, false); assert.equal(baseStaged.activePin, null);
+    const base = await activate(svc, baseStaged, 'st-base-activate'); assert.equal(base.activationState, 'active');
     const text = '每次回答末尾附风险提示。';
     const nominee = await svc.registerPending({ text, scope, origin: 'model_inferred', createdBy: 'assistant:model', requestId: 'st-nom' });
     assert.equal(nominee.activationState, 'pending_review'); assert.equal(nominee.authority, 'model_recorded');
@@ -118,10 +135,12 @@ test('M4-ACC-02 passed model nomination goes stale after effective-rule change; 
     assert.equal(reviewer.state.calls.length, beforeReview + 1);
     assert.equal(staged.activationState, 'passed_staged'); assert.equal(staged.activePin, null); assert.equal(staged.confirmedText, null); assert.equal(staged.latestReview.status, 'pass');
     const oldReviewId = staged.latestReview.reviewId;
-    const added = await svc.createUserRule({ text: '所有表格必须有标题。', scope, userId: user, requestId: 'st-extra' }); assert.equal(added.activationState, 'active');
+    const addedStaged = await svc.createUserRule({ text: '所有表格必须有标题。', scope, userId: user, requestId: 'st-extra' }); assert.equal(addedStaged.activationState, 'passed_staged'); assert.equal(addedStaged.activated, false);
+    const added = await activate(svc, addedStaged, 'st-extra-activate'); assert.equal(added.activationState, 'active');
     const stale = await svc.getRuleView({ ruleId: nominee.ruleId }); assert.equal(stale.activationState, 'passed_staged');
     assert.ok(stale.activationBlockers.some((b) => b.code === 'M4_REVIEW_STALE'), 'changed effective rules invalidate the old pass');
-    await assert.rejects(() => svc.activateIfEligible({ ruleId: nominee.ruleId, userId: user, requestId: 'st-try', confirm: true }), (e) => e.code === 'M4_REVIEW_STALE' || (e.details && Array.isArray(e.details.blockers) && e.details.blockers.some((b) => b.code === 'M4_REVIEW_STALE')));
+    assert.equal(typeof svc.activateIfEligible, 'undefined', 'the old soft-activation entry must not remain exposed');
+    await assert.rejects(() => svc.confirmActivation({ ruleId: nominee.ruleId, versionId: stale.versionId, textHash: stale.textHash, reviewId: oldReviewId, userId: user, requestId: 'st-try', confirm: true }), (e) => e.code === 'M4_HASH_MISMATCH' || e.code === 'M4_CONFIRMATION_REQUIRED' || e.code === 'M4_REVIEW_STALE' || (e.details && Array.isArray(e.details.blockers) && e.details.blockers.some((b) => b.code === 'M4_REVIEW_STALE')));
     let provider = createProtectedRulesProvider({ dataDir: f.data });
     assert.deepEqual(provider({}).rules.map((r) => r.id).sort(), [base.ruleId, added.ruleId].sort(), 'stale nominee is not delivered');
     const refreshed = await svc.retryReview({ ruleId: nominee.ruleId, userId: user, requestId: 'st-review-2' });
@@ -129,7 +148,13 @@ test('M4-ACC-02 passed model nomination goes stale after effective-rule change; 
     assert.equal(refreshed.activePin, null); assert.equal(refreshed.confirmedText, null);
     assert.deepEqual(provider({}).rules.map((r) => r.id).sort(), [base.ruleId, added.ruleId].sort());
     const submitted = await svc.submitInitial({ ruleId: nominee.ruleId, userId: user, requestId: 'st-submit', confirm: true });
-    assert.equal(submitted.activationState, 'active'); assert.equal(submitted.confirmedText, text); assert.equal(submitted.activePin.pinSource, 'rule_activation');
+    assert.equal(submitted.activationState, 'passed_staged'); assert.equal(submitted.activated, false); assert.equal(submitted.confirmedText, text); assert.equal(submitted.activePin, null);
+    assert.equal(submitted.activationBlockers.length, 0);
+    assert.ok(submitted.latestReview.reviewId !== oldReviewId, 'the explicit submit against a stale pass triggers a fresh independent review');
+    assert.equal(submitted.latestReview.status, 'pass');
+    assert.deepEqual(provider({}).rules.map((r) => r.id).sort(), [base.ruleId, added.ruleId].sort(), 'explicit submit alone still does not activate a stale pass');
+    const nomineeActive = await activate(svc, submitted, 'st-activate');
+    assert.equal(nomineeActive.activationState, 'active'); assert.equal(nomineeActive.activated, true); assert.equal(nomineeActive.activePin.pinSource, 'rule_activation');
     assert.ok(provider({}).rules.some((r) => r.id === nominee.ruleId)); provider.close();
   } finally { await f.close(); }
 });
@@ -141,7 +166,9 @@ test('M4-ACC-03 >600-token rule yields warning without truncating stored/deliver
     const longText = '全局交付规则：先给可核验结论，再列证据与缺口。' + '每一项声明都必须附上可复现证据；不得用未经验证的推测代替实测。'.repeat(28);
     assert.ok(longText.length > 600);
     const created = await svc.createUserRule({ text: longText, scope, userId: user, requestId: 'long-rule' });
-    assert.equal(created.activationState, 'active');
+    assert.equal(created.activationState, 'passed_staged'); assert.equal(created.activated, false); assert.equal(created.activePin, null);
+    const createdActive = await activate(svc, created, 'long-rule-activate');
+    assert.equal(createdActive.activationState, 'active'); assert.equal(createdActive.activated, true);
     const provider = createProtectedRulesProvider({ dataDir: f.data });
     const selected = provider({ workspaceKey: 'C:/Anywhere' });
     assert.equal(selected.rules.length, 1); assert.equal(selected.rules[0].text, longText); assert.equal(selected.rules[0].text.length, longText.length);

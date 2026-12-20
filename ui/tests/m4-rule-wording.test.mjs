@@ -19,7 +19,7 @@ const root = path.join(here, '..', '..')
 const source93 = fs.readFileSync(path.join(root, 'client', '93-composer-assist.js'), 'utf8')
 const fetches = []
 let routes = []
-function queueRoute(status, body) { routes.push({ status, body }) }
+function queueRoute(status, body, gate) { routes.push({ status, body, gate }) }
 const React = {
   createElement(type, props, ...children) { return { type, props: { ...(props || {}), children: children.length <= 1 ? children[0] : children }, children } },
   Component: class { constructor(props) { this.props = props; this.state = {} } },
@@ -51,6 +51,7 @@ const sandbox = {
     fetches.push({ url, method: init && init.method ? init.method : 'GET', body: parsed, signal: init && init.signal })
     const route = routes.shift()
     if (!route) throw new Error('unexpected fetch: ' + url)
+    if (route.gate) await route.gate
     return { ok: route.status >= 200 && route.status < 300, status: route.status, json: async () => route.body }
   },
   navigator: {}, URL, URLSearchParams, AbortController, console, setTimeout, clearTimeout,
@@ -223,6 +224,92 @@ await check('源码回归：失败分支标题/状态不硬写进行中，alert 
   assert.ok(pendingBranch.includes('!r.latestError && !r.pollStopped'))
   assert.ok(pendingBranch.includes('r.latestError || r.pollStopped'))
   assert.equal(pendingBranch.includes('setTimeout('), false, '文案/按钮修复不添加自动重试计时器')
+})
+
+await check('二步生效 UI：通过审查只显示待确认；用户点击才 POST activation/confirm，单飞防重复；以服务回执显示已生效，不改草稿不发送', async () => {
+  fetches.length = 0; routes = []
+  const passReview = { reviewId: 'rv-wording', status: 'pass', verdict: 'pass', summary: '合规规则', ambiguities: [], conflicts: [] }
+  queueRoute(200, { ok: true, data: makeView({ activationState: 'passed_staged', presence: 'retrieve', nextAction: 'activate', latestReview: passReview, effectiveReview: { reviewId: 'rv-wording', status: 'pass' }, canRetryReview: false, activationBlockers: [] }) })
+  let release; const gate = new Promise((resolve) => { release = resolve })
+  queueRoute(200, { ok: true, data: { ruleId: 'r-wording', versionId: 'v-wording', reviewId: 'rv-wording', textHash: 'hash-wording', activationState: 'active', presence: 'always', activated: true, alreadyActive: false, idempotent: false, latestReview: passReview, activationReceipt: { alreadyActive: false, idempotent: false, pinId: 'pin-wording-1', pinSource: 'rule_activation', presence: 'always', activationState: 'active' } } }, gate)
+  const calls = { setDraft: [], submit: 0, persistDraft: 0 }
+  const h = mountFull({ draft, draftRev: 4, phase: 'plain', attachmentIds: [], occurrences: [] }, { setDraft(v) { calls.setDraft.push(v) }, submit() { calls.submit += 1 }, persistDraft() { calls.persistDraft += 1 } })
+  await h.act(button(h.tree(), '永久记住（规则）').props.onClick)
+  let tree = h.tree(); let text = textOf(tree)
+  assert.equal(fetches.length, 1, '审查通过回执本身不触发任何生效请求或模型请求')
+  assert.ok(text.includes('已通过独立审查，尚未生效。审查通过不等于已启用'))
+  assert.equal(text.includes('已生效：每轮自动出现在受保护规则中'), false)
+  assert.ok(text.includes(draft), '待确认原文可见')
+  const activate = button(tree, '确认启用此规则'); assert.ok(activate); assert.equal(activate.props.disabled, false); assert.equal(activate.props['data-kind'], 'primary')
+  assert.equal(button(tree, '按原文永久记住此规则'), undefined, '不再以原提交按钮冒充确认启用')
+  assert.deepEqual(calls, { setDraft: [], submit: 0, persistDraft: 0 })
+  const pending = activate.props.onClick()
+  await h.settle()
+  assert.equal(fetches.length, 2, '只由用户点击发出一次独立确认')
+  const f = fetches[1]
+  assert.equal(f.url, '/exp-ui/api/m4/rules/r-wording/activation/confirm'); assert.equal(f.method, 'POST')
+  assert.deepEqual(Object.keys(f.body).sort(), ['confirm', 'requestId', 'reviewId', 'textHash', 'versionId'])
+  assert.equal(f.body.versionId, 'v-wording'); assert.equal(f.body.textHash, 'hash-wording'); assert.equal(f.body.reviewId, 'rv-wording'); assert.equal(f.body.confirm, true); assert.match(f.body.requestId, /^m4-act-/)
+  const busy = button(h.tree(), '正在确认启用…'); assert.ok(busy); assert.equal(busy.props.disabled, true)
+  await busy.props.onClick()
+  assert.equal(fetches.length, 2, '请求未回执时再次点击也绝不能发出第二个激活请求')
+  release()
+  await pending; await h.settle()
+  tree = h.tree(); text = textOf(tree)
+  assert.equal(fetches.length, 2)
+  assert.ok(text.includes('已生效：每轮自动出现在受保护规则中（作用域：'))
+  assert.ok(text.includes('规则服务已确认生效；现在才会进入受保护规则。'))
+  assert.ok(text.includes('服务回执：本次已确认生效 · 保护状态：always'))
+  assert.equal(text.includes('已通过独立审查，尚未生效'), false); assert.equal(text.includes('正在确认启用'), false)
+  assert.equal(button(tree, '确认启用此规则'), undefined); assert.equal(alertsOf(tree).length, 0)
+  assert.ok(text.includes(draft), '确认只读当前规则文本，不改写草稿文本')
+  assert.deepEqual(calls, { setDraft: [], submit: 0, persistDraft: 0 }, '确认启用不写草稿、不发送消息')
+  h.unmount()
+})
+
+await check('二步生效 UI：passed_staged 携带阻止项时只展示固定脱敏说明，不提供任何生效按钮或可点击绕过', async () => {
+  fetches.length = 0; routes = []
+  const blockedView = makeView({ activationState: 'passed_staged', presence: 'retrieve', nextAction: 'revise_to_permanent_rule', effectiveReview: { reviewId: 'rv-wording', status: 'pass' }, canRetryReview: false, latestReview: { reviewId: 'rv-wording', status: 'pass', verdict: 'pass', summary: '合规规则', ambiguities: [], conflicts: [] }, activationBlockers: [{ code: 'M4_ACTIVATION_BLOCKED', message: 'INTERNAL_RAW_BLOCKER_MESSAGE', details: { reason: 'EPHEMERAL_TASK_REQUEST_NOT_PERMANENT', policyVersion: 'v2', markers: [{ category: 'temporary', cue: 'RAW_CUE_SHOULD_NOT_APPEAR' }] } }] })
+  queueRoute(200, { ok: true, data: blockedView })
+  const calls = { setDraft: [], submit: 0, persistDraft: 0 }
+  const h = mountFull({ draft, draftRev: 4, phase: 'plain', attachmentIds: [], occurrences: [] }, { setDraft(v) { calls.setDraft.push(v) }, submit() { calls.submit += 1 }, persistDraft() { calls.persistDraft += 1 } })
+  await h.act(button(h.tree(), '永久记住（规则）').props.onClick)
+  const tree = h.tree(); const text = textOf(tree)
+  assert.equal(fetches.length, 1, '不因审查通过或有阻止项而请求激活')
+  assert.ok(text.includes('已通过独立审查，但尚未生效：仍有阻止生效的问题，当前不能确认启用。'))
+  assert.ok(text.includes('阻止生效的问题（规则仍不会进入受保护规则）：'))
+  assert.ok(text.includes('这段文字只适用于本次或临时任务，不是可长期保留的规则。请改为长期规则表述，编辑当前草稿后重新提交审查；即使审查通过也不会自动生效。'))
+  assert.ok(text.includes('当前没有可用的启用按钮。请按上面的说明处理后再重新提交审查；旧规则不会被这条未生效规则取代。'))
+  assert.equal(button(tree, '确认启用此规则'), undefined); assert.equal(button(tree, '按原文永久记住此规则'), undefined)
+  assert.equal(text.includes('已生效：每轮'), false); assert.equal(text.includes('INTERNAL_RAW_BLOCKER_MESSAGE'), false); assert.equal(text.includes('RAW_CUE_SHOULD_NOT_APPEAR'), false)
+  assert.equal(alertsOf(tree).length, 1, '仅显示固定中文阻止说明，不回显模型的理由/标记原文')
+  assert.equal(textOf(alertsOf(tree)[0]), '阻止生效的问题（规则仍不会进入受保护规则）：')
+  assert.ok(button(tree, '刷新状态')); assert.ok(button(tree, '关闭提示'))
+  assert.equal(fetches.some((item) => item.url.includes('/activation/confirm')), false)
+  assert.deepEqual(calls, { setDraft: [], submit: 0, persistDraft: 0 })
+  h.unmount()
+})
+
+await check('二步生效 UI：activation/confirm 被服务端拒绝（如审查过期）时保持尚未生效，不乐观成功、不自动重试', async () => {
+  fetches.length = 0; routes = []
+  const passReview = { reviewId: 'rv-wording', status: 'pass', verdict: 'pass', summary: '合规规则', ambiguities: [], conflicts: [] }
+  queueRoute(200, { ok: true, data: makeView({ activationState: 'passed_staged', presence: 'retrieve', nextAction: 'activate', effectiveReview: { reviewId: 'rv-wording', status: 'pass' }, canRetryReview: false, latestReview: passReview, activationBlockers: [] }) })
+  queueRoute(409, { ok: false, error: { code: 'M4_REVIEW_STALE', message: 'internal raw stale detail token=secret' } })
+  const calls = { setDraft: [], submit: 0, persistDraft: 0 }
+  const h = mountFull({ draft, draftRev: 4, phase: 'plain', attachmentIds: [], occurrences: [] }, { setDraft(v) { calls.setDraft.push(v) }, submit() { calls.submit += 1 }, persistDraft() { calls.persistDraft += 1 } })
+  await h.act(button(h.tree(), '永久记住（规则）').props.onClick)
+  await h.act(button(h.tree(), '确认启用此规则').props.onClick)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  const tree = h.tree(); const text = textOf(tree)
+  assert.equal(fetches.length, 2, '拒绝后不自动重试、不触发其他请求')
+  assert.equal(fetches[1].url, '/exp-ui/api/m4/rules/r-wording/activation/confirm'); assert.equal(fetches[1].body.confirm, true)
+  assert.ok(text.includes('已通过独立审查，尚未生效。审查通过不等于已启用'))
+  assert.equal(text.includes('已生效：每轮自动出现在受保护规则中'), false); assert.equal(text.includes('规则服务已确认生效'), false)
+  assert.ok(text.includes('规则或当前生效规则已变化，这次审查结果已过期；请重试审查。'))
+  assert.equal(text.includes('token=secret'), false, '不回显服务内部消息')
+  assert.ok(alertsOf(tree).length >= 1); assert.ok(button(tree, '确认启用此规则')); assert.ok(button(tree, '刷新状态'))
+  assert.deepEqual(calls, { setDraft: [], submit: 0, persistDraft: 0 })
+  h.unmount()
 })
 
 console.log('\nM4 rule wording regression: ' + passed + ' passed, ' + failed + ' failed')

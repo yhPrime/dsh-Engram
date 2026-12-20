@@ -36,7 +36,8 @@ function enabledDeps(extra = {}) {
     async createUserRule(args) { calls.push(['createUserRule', args]); return { ruleId: 'r1', versionId: 'v1', activationState: 'pending_review', latestReview: { status: 'pending', ambiguities: [], conflicts: [] } } },
     async getRuleView(args) { calls.push(['getRuleView', args]); return stagedView },
     async retryReview(args) { calls.push(['retryReview', args]); return { ruleId: 'r1', versionId: 'v1', activationState: 'pending_review' } },
-    async submitInitial(args) { calls.push(['submitInitial', args]); return { ruleId: 'r1', versionId: 'v1', activationState: 'active' } },
+    async submitInitial(args) { calls.push(['submitInitial', args]); return { ruleId: 'r1', versionId: 'v1', activationState: 'passed_staged', activated: false } },
+    async confirmActivation(args) { calls.push(['confirmActivation', args]); return { ruleId: args.ruleId, versionId: args.versionId, textHash: args.textHash, reviewId: args.reviewId, activationState: 'active', presence: 'always', activated: true, alreadyActive: false, idempotent: false, activationReceipt: { alreadyActive: false, idempotent: false, pinId: 'pin-fake-1', pinSource: 'rule_activation', presence: 'always', activationState: 'active' } } },
     async confirmFinal(args) { calls.push(['confirmFinal', args]); return { ruleId: 'r1', versionId: 'v2', activationState: 'pending_review' } },
     async arbitrate(args) { calls.push(['arbitrate', args]); return { ruleId: 'r1', activationState: 'pending_review' } },
     async withdraw(args) { calls.push(['withdraw', args]); return { ruleId: 'r1', activationState: 'withdrawn' } },
@@ -138,7 +139,7 @@ await check('rules：view/review 只读当前投影；retry 仅接收 versionId�
   assert.equal(t.calls.some((c) => c[0] === 'submitInitial'), false)
   t.service.getRuleView = async () => staged
   const ok = await call('POST', '/rules/r1/submit', { versionId: 'v1', textHash: 'hash-1', confirm: true }, t.deps)
-  assert.equal(ok.status, 200); assert.equal(ok.json.data.activationState, 'active')
+  assert.equal(ok.status, 200); assert.equal(ok.json.data.activationState, 'passed_staged'); assert.equal(ok.json.data.activated, false)
   assert.deepEqual(t.calls.find((c) => c[0] === 'submitInitial')[1], { ruleId: 'r1', versionId: 'v1', userId: 'trusted-local', confirm: true })
 })
 
@@ -171,6 +172,46 @@ await check('rules：服务内部错误只回固定可读中文，不泄露内�
   const review = enabledDeps({ ruleService: { ...t.service, async createUserRule() { throw Object.assign(new Error('provider token leaked'), { name: 'RuleServiceError', code: 'M4_REVIEWER_UNAVAILABLE', status: 503 }) } } })
   const y = await call('POST', '/rules', { text: '规则', submit: true }, review.deps)
   assert.equal(y.status, 503); assert.equal(y.json.error.code, 'M4_REVIEWER_UNAVAILABLE'); assert.equal(y.res.body.includes('token'), false)
+})
+
+await check('rules: activation/confirm is the separate explicit route; fields and confirm:true are enforced; userId comes only from trusted operator and errors are sanitized', async () => {
+  const t = enabledDeps()
+  const body = { versionId: 'v1', textHash: 'hash-1', reviewId: 'rv-pass-1', confirm: true, requestId: 'm4-act-1' }
+  const ok = await call('POST', '/rules/r1/activation/confirm', body, t.deps)
+  assert.equal(ok.status, 200); assert.equal(ok.json.ok, true)
+  assert.equal(ok.json.data.activationState, 'active'); assert.equal(ok.json.data.activated, true); assert.equal(ok.json.data.presence, 'always')
+  assert.equal(ok.json.data.activationReceipt.pinSource, 'rule_activation')
+  assert.deepEqual(t.calls.find((c) => c[0] === 'confirmActivation')[1], { ruleId: 'r1', versionId: 'v1', textHash: 'hash-1', reviewId: 'rv-pass-1', userId: 'trusted-local', confirm: true, requestId: 'm4-act-1' })
+  const noRequestId = await call('POST', '/rules/r1/activation/confirm', { versionId: 'v1', textHash: 'hash-1', reviewId: 'rv-pass-1', confirm: true }, t.deps)
+  assert.equal(noRequestId.status, 200)
+  assert.deepEqual(t.calls.filter((c) => c[0] === 'confirmActivation')[1][1], { ruleId: 'r1', versionId: 'v1', textHash: 'hash-1', reviewId: 'rv-pass-1', userId: 'trusted-local', confirm: true })
+  const before = t.calls.length
+  const badBodies = [
+    { versionId: 'v1', textHash: 'hash-1', reviewId: 'rv-pass-1' },
+    { ...body, confirm: 'true' }, { ...body, confirm: false },
+    { ...body, versionId: undefined }, { ...body, versionId: '' }, { ...body, versionId: 7 },
+    { ...body, textHash: undefined }, { ...body, textHash: '' },
+    { ...body, reviewId: undefined }, { ...body, reviewId: '' },
+    { ...body, requestId: '' }, { ...body, requestId: 'x'.repeat(201) }, { ...body, requestId: 7 },
+    { ...body, userId: 'evil' }, { ...body, owner: 'evil' }, { ...body, actorKind: 'model' }, { ...body, ruleId: 'other' },
+  ]
+  for (const bad of badBodies) {
+    const x = await call('POST', '/rules/r1/activation/confirm', bad, t.deps)
+    assert.equal(x.status, 400, JSON.stringify(bad)); assert.equal(x.json.ok, false)
+  }
+  assert.equal(t.calls.length, before, 'rejected confirmation requests must never reach the rule service')
+  assert.equal((await call('GET', '/rules/r1/activation/confirm', undefined, t.deps)).status, 405)
+  assert.equal((await call('POST', '/rules/r1/activation/confirm', 'not-json', t.deps)).status, 400)
+  assert.equal((await call('POST', '/rules/r1/activation/unknown', body, t.deps)).status, 404)
+  const none = enabledDeps({ ruleService: { ...t.service, confirmActivation: undefined } })
+  const u = await call('POST', '/rules/r1/activation/confirm', body, none.deps)
+  assert.equal(u.status, 503); assert.equal(u.json.error.code, 'M4_UNAVAILABLE'); assert.equal(none.calls.some((c) => c[0] === 'confirmActivation'), false)
+  for (const [code, status] of [['M4_REVIEW_STALE', 409], ['M4_ACTIVATION_BLOCKED', 409], ['M4_CONFIRMATION_REQUIRED', 400], ['M4_ACTOR_FORBIDDEN', 403]]) {
+    const q = enabledDeps({ ruleService: { ...t.service, async confirmActivation() { throw Object.assign(new Error('internal stack token=secret at C:/private'), { name: 'RuleServiceError', code, status }) } } })
+    const y = await call('POST', '/rules/r1/activation/confirm', body, q.deps)
+    assert.equal(y.status, status); assert.equal(y.json.ok, false); assert.equal(y.json.error.code, code)
+    assert.equal(y.res.body.includes('secret'), false); assert.equal(y.res.body.includes('C:/private'), false)
+  }
 })
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

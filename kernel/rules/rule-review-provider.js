@@ -46,15 +46,17 @@ const RULE_REVIEW_LIMIT_RANGES = Object.freeze({
   maxOutputChars: [256, 200000],
   maxRuleChars: [64, 100000],
   maxExistingRules: [0, 500],
-  maxAmbiguities: [1, 50],
-  maxConflicts: [1, 50],
-  maxInterpretations: [2, 10],
-  maxOptions: [0, 10],
-  maxSummaryChars: [1, 4000],
-  maxItemChars: [16, 8000],
-  maxSnippetChars: [1, 8000],
-  maxOptionLabelChars: [1, 500],
-  maxNotesChars: [1, 4000],
+  // Mirror the compact contract: callers may tighten limits but cannot
+  // re-expand the response shape beyond the reviewed defaults.
+  maxAmbiguities: [1, 6],
+  maxConflicts: [1, 6],
+  maxInterpretations: [2, 4],
+  maxOptions: [0, 3],
+  maxSummaryChars: [1, 300],
+  maxItemChars: [16, 500],
+  maxSnippetChars: [1, 300],
+  maxOptionLabelChars: [1, 80],
+  maxNotesChars: [1, 300],
 });
 const FACTORY_OPTION_KEYS = Object.freeze(['ctx', 'llm', 'hostChat', 'clock', 'route', 'onMetadata', 'signal', ...Object.keys(RULE_REVIEW_LIMIT_RANGES)]);
 const TRUNCATED_FINISH_KINDS = Object.freeze(['length', 'maxtokens', 'maxoutputtokens', 'modellength']);

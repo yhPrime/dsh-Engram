@@ -45,6 +45,11 @@ const assertNoForbiddenHostKeys = (options) => { for (const key of forbiddenHost
 test('provider: fixed prompt, request-only single host call, and strict pass receipt + metadata', async () => {
   assert.equal(RULE_REVIEW_PROVIDER_VERSION, 'm4-rule-review-provider-v1');
   assert.equal(RULE_REVIEW_OPTION_DEFAULTS, RULE_REVIEW_DEFAULTS);
+  assert.equal(RULE_REVIEW_PROMPT_VERSION, 'rule-review-prompt-v2');
+  assert.equal(RULE_REVIEW_PROMPT_HASH, '83a2f1da0da96a4502e31de1a87656802eb6bfed4ea7da82e93445cf9a776d62');
+  for (const [key, value] of Object.entries({ maxAmbiguities: 6, maxConflicts: 6, maxInterpretations: 4, maxOptions: 3, maxSummaryChars: 300, maxItemChars: 500, maxSnippetChars: 300, maxOptionLabelChars: 80, maxNotesChars: 300 })) {
+    assert.equal(RULE_REVIEW_DEFAULTS[key], value, 'compact default ' + key);
+  }
   let callbackMeta = null;
   const { provider, calls, ctx } = setup(() => okResult(PASS), { onMetadata: async (meta) => { callbackMeta = meta; meta.tampered = true; } });
   assert.equal(provider.getLastRunMetadata(), null, 'constructing a provider does not call the host');
@@ -213,6 +218,9 @@ test('provider: rejects factory/call/input overrides and never contacts the host
     assert.throws(() => createRuleReviewProvider(bad), (e) => e.code === RULE_REVIEW_CODES.INVALID_INPUT);
   }
   for (const [name, value] of [['maxTokens', 1], ['maxTokens', 9000], ['timeoutMs', 0], ['maxInputChars', 100], ['maxExistingRules', 10000], ['maxTokens', 1.5], ['maxTokens', '1024']]) {
+    assert.throws(() => createRuleReviewProvider({ ctx: {}, hostChat: async () => okResult(), [name]: value }), (e) => e.code === RULE_REVIEW_CODES.INVALID_INPUT, name + '=' + value);
+  }
+  for (const [name, value] of [['maxAmbiguities', 7], ['maxConflicts', 7], ['maxInterpretations', 5], ['maxOptions', 4], ['maxSummaryChars', 301], ['maxItemChars', 501], ['maxSnippetChars', 301], ['maxOptionLabelChars', 81], ['maxNotesChars', 301]]) {
     assert.throws(() => createRuleReviewProvider({ ctx: {}, hostChat: async () => okResult(), [name]: value }), (e) => e.code === RULE_REVIEW_CODES.INVALID_INPUT, name + '=' + value);
   }
   const { provider, calls } = setup();

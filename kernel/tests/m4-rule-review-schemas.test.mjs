@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
   RULE_REVIEW_PROMPT_VERSION, RULE_REVIEW_PROMPT_HASH, RULE_REVIEW_SYSTEM_PROMPT, RULE_REVIEW_CODES,
-  RULE_REVIEW_DEFAULTS, RULE_REVIEW_REQUIRED_FOCUS, RuleReviewError,
+  RULE_REVIEW_DEFAULTS, RULE_REVIEW_REQUIRED_FOCUS, RULE_REVIEW_RESPONSE_SCHEMA, RuleReviewError,
   buildReviewSystemPrompt, buildReviewUserSnapshot, buildReviewUserPrompt,
   computeBaseRulesHash, computeRuleReviewInputHash, computeSnapshotHash, parseReviewOutput,
 } from '../rules/rule-review-schemas.js';
@@ -23,13 +23,27 @@ const ctxFor = (snapshot) => ({ snapshot, limits: RULE_REVIEW_DEFAULTS });
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
 test('schemas: fixed prompt version/hash and deterministic snapshot normalization', () => {
-  assert.equal(RULE_REVIEW_PROMPT_VERSION, 'rule-review-prompt-v1');
+  assert.equal(RULE_REVIEW_PROMPT_VERSION, 'rule-review-prompt-v2');
   assert.equal(buildReviewSystemPrompt(), RULE_REVIEW_SYSTEM_PROMPT);
   assert.equal(RULE_REVIEW_PROMPT_HASH, sha(RULE_REVIEW_SYSTEM_PROMPT));
+  // Exact pin for the compact contract. Historical evidence with
+  // 9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92
+  // belongs to the historical v1 prompt and must not be relabelled. The
+  // compact output contract is versioned v2, with this distinct hash.
+  assert.equal(RULE_REVIEW_PROMPT_HASH, '83a2f1da0da96a4502e31de1a87656802eb6bfed4ea7da82e93445cf9a776d62');
   assert.match(RULE_REVIEW_PROMPT_HASH, /^[0-9a-f]{64}$/);
   for (const needle of ['reviewedText', 'UTF-16', 'pass', 'clarify', 'conflict', 'confirmedText']) {
     assert.ok(RULE_REVIEW_SYSTEM_PROMPT.includes(needle), 'fixed system prompt must mention ' + needle);
   }
+  for (const needle of [
+    'Emit only the minimum real findings needed to justify the verdict',
+    'Do not emit a finding merely to cover each dimension',
+    'Merge overlapping wording into one finding',
+    'Normally provide exactly two distinct interpretations',
+    'never copy the same sentence into multiple fields',
+    'prefer [] unless short candidate wordings materially help',
+    'Omit notes unless essential',
+  ]) assert.ok(RULE_REVIEW_SYSTEM_PROMPT.includes(needle), 'compact output contract must state: ' + needle);
 
   const rawCopy = clone(rawInput);
   const a = buildReviewUserSnapshot(rawInput);
@@ -225,4 +239,68 @@ test('schemas: malformed, empty, fenced or oversized output is typed and never b
   assert.throws(() => parseReviewOutput(JSON.stringify(pass({ summary: '长'.repeat(17000) })), ctx), (e) => e.code === RULE_REVIEW_CODES.SCHEMA);
   assert.equal(RULE_REVIEW_DEFAULTS.maxInputChars, 24000);
   assert.equal(RULE_REVIEW_DEFAULTS.maxOutputChars, 16000);
+});
+
+test('schemas: compact contract limits are tight, synchronized, and reject sprawling extras without partial acceptance', () => {
+  const expected = {
+    maxTokens: 4096, maxAmbiguities: 6, maxConflicts: 6, maxInterpretations: 4, maxOptions: 3,
+    maxSummaryChars: 300, maxItemChars: 500, maxSnippetChars: 300, maxOptionLabelChars: 80, maxNotesChars: 300,
+  };
+  for (const [key, value] of Object.entries(expected)) assert.equal(RULE_REVIEW_DEFAULTS[key], value, key);
+  const props = RULE_REVIEW_RESPONSE_SCHEMA.properties;
+  const ambiguity = props.ambiguities.items.properties;
+  const interpretation = ambiguity.interpretations.items.properties;
+  const option = ambiguity.options.items.properties;
+  const conflict = props.conflicts.items.properties;
+  assert.equal(props.summary.maxLength, expected.maxSummaryChars);
+  assert.equal(props.ambiguities.maxItems, expected.maxAmbiguities);
+  assert.equal(props.conflicts.maxItems, expected.maxConflicts);
+  assert.equal(ambiguity.interpretations.maxItems, expected.maxInterpretations);
+  assert.equal(ambiguity.options.maxItems, expected.maxOptions);
+  assert.equal(ambiguity.snippet.maxLength, expected.maxSnippetChars);
+  assert.equal(ambiguity.question.maxLength, expected.maxItemChars);
+  assert.equal(interpretation.understanding.maxLength, expected.maxItemChars);
+  assert.equal(interpretation.consequence.maxLength, expected.maxItemChars);
+  assert.equal(option.label.maxLength, expected.maxOptionLabelChars);
+  assert.equal(option.text.maxLength, expected.maxItemChars);
+  assert.equal(conflict.explanation.maxLength, expected.maxItemChars);
+  assert.equal(conflict.snippet.maxLength, expected.maxSnippetChars);
+  assert.equal(props.notes.maxLength, expected.maxNotesChars);
+  // Limits are hard ceilings in the public schema/config surface too: callers
+  // can request tighter bounds, not re-open the old sprawling defaults.
+  for (const [key, value] of [['maxAmbiguities', 7], ['maxConflicts', 7], ['maxInterpretations', 5], ['maxOptions', 4], ['maxSummaryChars', 301], ['maxItemChars', 501], ['maxSnippetChars', 301], ['maxOptionLabelChars', 81], ['maxNotesChars', 301]]) {
+    assert.throws(() => buildReviewUserSnapshot(rawInput, { [key]: value }), (e) => e instanceof RuleReviewError && e.code === RULE_REVIEW_CODES.INVALID_INPUT, key + '=' + value);
+  }
+  const text = '所有报告必须尽快提交，紧急时可口头汇报。';
+  const snapshot = buildReviewUserSnapshot({ rule: { originalText: text, scope: { kind: 'user' }, kind: 'rule' }, existingEffectiveRules: [] });
+  const ctx = ctxFor(snapshot);
+  const at = text.indexOf('尽快');
+  const finding = {
+    snippet: '尽快', start: at, end: at + 2, issue: 'time',
+    interpretations: [{ understanding: '当天', consequence: '当天提交' }, { understanding: '本周内', consequence: '可周五提交' }],
+    question: '“尽快”指多久？', options: [],
+  };
+  const clarify = (overrides = {}) => ({ version: 1, verdict: 'clarify', summary: '时限不清', ambiguities: [finding], conflicts: [], ...overrides });
+  const conflictEntry = { withRuleId: 'mr_1', aspect: 'time', explanation: '时限相反', snippet: '尽快' };
+  const rejectSchema = (raw, label) => assert.throws(() => parseReviewOutput(raw, ctx), (e) => e instanceof RuleReviewError && e.code === RULE_REVIEW_CODES.SCHEMA, label);
+  rejectSchema(clarify({ ambiguities: Array.from({ length: 7 }, () => finding) }), '7 ambiguities');
+  rejectSchema({ ...clarify({ ambiguities: [] }), verdict: 'conflict', conflicts: Array.from({ length: 7 }, () => conflictEntry) }, '7 conflicts');
+  rejectSchema(clarify({ ambiguities: [{ ...finding, interpretations: [finding.interpretations[0], finding.interpretations[1], { understanding: '一个月内', consequence: '次月提交' }, { understanding: '本季度', consequence: '季度末提交' }, { understanding: '明年', consequence: '次年提交' }] }] }), '5 interpretations');
+  rejectSchema(clarify({ ambiguities: [{ ...finding, options: [{ label: '当天', text: '' }, { label: '本周', text: '' }, { label: '当月', text: '' }, { label: '随时', text: '' }] }] }), '4 options');
+  rejectSchema(clarify({ summary: '长'.repeat(301) }), '301-char summary');
+  rejectSchema(clarify({ ambiguities: [{ ...finding, question: '问'.repeat(501) }] }), '501-char question');
+  rejectSchema(clarify({ ambiguities: [{ ...finding, interpretations: [{ understanding: '长'.repeat(501), consequence: '当天提交' }, finding.interpretations[1]] }] }), '501-char understanding');
+  rejectSchema(clarify({ ambiguities: [{ ...finding, options: [{ label: '标'.repeat(81), text: '' }] }] }), '81-char option label');
+  rejectSchema(clarify({ ambiguities: [{ ...finding, options: [{ label: '当天', text: '文'.repeat(501) }] }] }), '501-char option text');
+  const longText = '字'.repeat(320);
+  const longCtx = ctxFor(buildReviewUserSnapshot({ rule: { originalText: longText, scope: { kind: 'user' }, kind: 'rule' }, existingEffectiveRules: [] }));
+  const longFinding = { ...finding, snippet: '字'.repeat(301), start: 0, end: 301, issue: 'scope' };
+  assert.throws(() => parseReviewOutput(clarify({ ambiguities: [longFinding] }), longCtx), (e) => e.code === RULE_REVIEW_CODES.SCHEMA);
+  const pass = { version: 1, verdict: 'pass', summary: '清楚', ambiguities: [], conflicts: [] };
+  assert.throws(() => parseReviewOutput({ ...pass, notes: '注'.repeat(301) }, ctx), (e) => e.code === RULE_REVIEW_CODES.SCHEMA);
+  const conflictCtx = ctxFor(buildReviewUserSnapshot({ rule: { originalText: text, scope: { kind: 'user' }, kind: 'rule' }, existingEffectiveRules: [{ ruleId: 'mr_1', versionHash: 'v1', confirmedText: '报告必须当周提交。', scope: { kind: 'user', key: 'user' } }] }));
+  assert.throws(() => parseReviewOutput({ ...clarify({ ambiguities: [] }), verdict: 'conflict', conflicts: [{ ...conflictEntry, explanation: '解'.repeat(501) }] }, conflictCtx), (e) => e.code === RULE_REVIEW_CODES.SCHEMA);
+  // Inclusive default limits still accept a legitimate compact finding.
+  assert.equal(parseReviewOutput(clarify(), ctx).verdict, 'clarify');
+  assert.equal(parseReviewOutput(clarify({ ambiguities: [{ ...finding, options: [{ label: '当天', text: '当前' }] }] }), ctx).ambiguities[0].options.length, 1);
 });

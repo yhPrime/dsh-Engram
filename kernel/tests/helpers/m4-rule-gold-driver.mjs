@@ -6,7 +6,7 @@ import { openWriterConnection, migrateDatabase, writeStoreStateAtomic, openM4Run
 import { createRuleService } from '../../rules/rule-service.js';
 import { createRuleReviewProvider } from '../../rules/rule-review-provider.js';
 
-export const GOLD_DRIVER_VERSION = 'm4-rule-gold-driver-v1';
+export const GOLD_DRIVER_VERSION = 'm4-rule-gold-driver-v2-two-step-confirmation';
 const USER = 'local-gold-user';
 const SCOPE = Object.freeze({ kind: 'user', key: 'user' });
 const pick = (v, keys) => { const o = {}; for (const k of keys) if (v && Object.prototype.hasOwnProperty.call(v, k)) o[k] = v[k]; return o; };
@@ -31,7 +31,14 @@ function summarizeView(v) {
     activePinCount: Array.isArray(v.pins) ? v.pins.filter((p) => p && (p.active === true || p.active === 1)).length : null,
     confirmationsCount: Array.isArray(v.confirmations) ? v.confirmations.length : null,
     latestReview: r ? { reviewId: r.reviewId, versionId: r.versionId, status: r.status, verdict: r.verdict, summary: r.summary } : null,
+    activated: v.activated === true, withdrawal: v.withdrawn === true,
   };
+}
+// The trusted test operator's separate activation click. An independent pass
+// (including a user submit or a revised text pass) only stages the rule.
+async function confirmStaged(service, view, requestId) {
+  const reviewId = (view.effectiveReview && view.effectiveReview.reviewId) || (view.latestReview && view.latestReview.reviewId);
+  return service.confirmActivation({ ruleId: view.ruleId, versionId: view.versionId, textHash: view.textHash, reviewId, userId: USER, confirm: true, requestId });
 }
 
 export async function runRuleGoldSuite(options = {}) {
@@ -119,17 +126,26 @@ export async function runRuleGoldSuite(options = {}) {
         check(!out.activePin, 'STAGED_MUST_HAVE_NO_ACTIVE_PIN');
         check((await runtime.m4.read.listActiveRules({})).length === 0, 'STAGED_MUST_NOT_BE_ACTIVE');
         const callsBeforeConfirm = hostCalls.length - startedHost;
-        const confirmed = await service.submitInitial({ ruleId, versionId: out.versionId, userId: USER, confirm: true, requestId: caseBase + ':confirm' });
-        action('submitInitial_explicit_confirm_true', { view: summarizeView(confirmed), newModelCalls: (hostCalls.length - startedHost) - callsBeforeConfirm });
+        const submitted = await service.submitInitial({ ruleId, versionId: out.versionId, userId: USER, confirm: true, requestId: caseBase + ':confirm' });
+        action('submitInitial_explicit_confirm_true', { view: summarizeView(submitted), newModelCalls: (hostCalls.length - startedHost) - callsBeforeConfirm });
+        check(submitted.activationState === 'passed_staged' && submitted.activated === false && submitted.presence === 'retrieve', 'SUBMIT_ALONE_MUST_STAY_STAGED', submitted.activationState + '/' + submitted.presence);
+        check(!submitted.activePin, 'SUBMIT_ALONE_MUST_NOT_PIN');
+        check((await runtime.m4.read.listActiveRules({})).length === 0, 'SUBMIT_ALONE_MUST_NOT_BE_ACTIVE');
+        check((hostCalls.length - startedHost) === callsBeforeConfirm, 'SUBMISSION_UNEXPECTEDLY_CALLED_MODEL');
+        const confirmed = await confirmStaged(service, submitted, caseBase + ':activate');
+        action('confirmActivation_explicit_second_gesture', { view: summarizeView(confirmed), newModelCalls: (hostCalls.length - startedHost) - callsBeforeConfirm });
         check(confirmed.activationState === 'active' && confirmed.presence === 'always', 'CONFIRMED_NOT_ACTIVE_ALWAYS', confirmed.activationState + '/' + confirmed.presence);
         check(confirmed.activePin && confirmed.activePin.pinSource === 'rule_activation' && confirmed.activePin.pinClass === 'user' && confirmed.activePin.active === true, 'ACTIVE_PIN_MISSING');
         check((hostCalls.length - startedHost) === callsBeforeConfirm, 'CONFIRMATION_UNEXPECTEDLY_CALLED_MODEL');
       } else {
         if (def.seedBaseline) {
           if (typeof options.baselineText !== 'string' || !options.baselineText.trim()) throw new Error('seedBaseline requires an explicit baselineText');
-          const seed = await service.createUserRule({ text: options.baselineText, scope: SCOPE, userId: USER, requestId: caseBase + ':seed' });
+          const seedStaged = await service.createUserRule({ text: options.baselineText, scope: SCOPE, userId: USER, requestId: caseBase + ':seed' });
+          action('seed_baseline_independent_pass_staged', { view: summarizeView(seedStaged) });
+          check(seedStaged.activationState === 'passed_staged' && seedStaged.latestReview?.status === 'pass' && !seedStaged.activePin, 'SEED_BASELINE_NOT_STAGED_PASS', seedStaged.activationState + '/' + seedStaged.latestReview?.status);
+          const seed = await confirmStaged(service, seedStaged, caseBase + ':seed-activate');
           action('seed_active_baseline', { view: summarizeView(seed) });
-          check(seed.activationState === 'active' && seed.latestReview?.status === 'pass', 'SEED_BASELINE_NOT_ACTIVE_PASS', seed.activationState + '/' + seed.latestReview?.status);
+          check(seed.activationState === 'active' && seed.presence === 'always' && seed.latestReview?.status === 'pass' && seed.activePin && seed.activePin.pinSource === 'rule_activation', 'SEED_BASELINE_NOT_ACTIVE_PASS', seed.activationState + '/' + seed.latestReview?.status);
           ruleId = seed.ruleId;
         }
         const seedId = def.seedBaseline ? ruleId : null;
@@ -144,8 +160,13 @@ export async function runRuleGoldSuite(options = {}) {
         } else {
           check(actualFirst === expectedFirst, 'VERDICT_MISMATCH', String(actualFirst) + '!=' + String(expectedFirst));
           if (expectedFirst === 'pass') {
-            check(first.activationState === 'active' && first.presence === 'always' && first.activated === true, 'PASS_NOT_ACTIVE_ALWAYS', first.activationState + '/' + first.presence);
-            check(first.activePin && first.activePin.pinSource === 'rule_activation' && first.activePin.pinClass === 'user' && first.activePin.active === true, 'PASS_ACTIVE_PIN_MISSING');
+            check(first.activationState === 'passed_staged' && first.activated === false && first.presence === 'retrieve', 'PASS_ALONE_MUST_STAY_STAGED', first.activationState + '/' + first.presence);
+            check(!first.activePin, 'PASS_ALONE_MUST_NOT_PIN');
+            check((await runtime.m4.read.listActiveRules({})).filter((r) => r.ruleId === first.ruleId).length === 0, 'STAGED_LISTED_ACTIVE');
+            const firstActive = await confirmStaged(service, first, caseBase + ':activate');
+            action('confirmActivation_explicit_second_gesture', { view: summarizeView(firstActive) });
+            check(firstActive.activationState === 'active' && firstActive.presence === 'always' && firstActive.activated === true, 'PASS_NOT_ACTIVE_ALWAYS', firstActive.activationState + '/' + firstActive.presence);
+            check(firstActive.activePin && firstActive.activePin.pinSource === 'rule_activation' && firstActive.activePin.pinClass === 'user' && firstActive.activePin.active === true, 'PASS_ACTIVE_PIN_MISSING');
           } else {
             check(first.activationState === expectedFirst && first.activated === false && first.presence !== 'always', 'FINDING_MUST_NOT_ACTIVATE', first.activationState + '/' + first.presence);
             check(!first.activePin, 'FINDING_HAS_ACTIVE_PIN');
@@ -179,8 +200,12 @@ export async function runRuleGoldSuite(options = {}) {
           const actualSecond = revised.latestReview?.status ?? null;
           check(actualSecond === expectedSecond, 'REVISED_VERDICT_MISMATCH', String(actualSecond) + '!=' + String(expectedSecond));
           if (expectedSecond === 'pass') {
-            check(revised.activationState === 'active' && revised.presence === 'always' && revised.activated === true, 'REVISED_PASS_NOT_ACTIVE_ALWAYS', revised.activationState + '/' + revised.presence);
-            check(revised.activePin && revised.activePin.pinSource === 'rule_activation' && revised.activePin.active === true, 'REVISED_ACTIVE_PIN_MISSING');
+            check(revised.activationState === 'passed_staged' && revised.presence === 'retrieve' && revised.activated === false, 'REVISED_PASS_MUST_STAY_STAGED', revised.activationState + '/' + revised.presence);
+            check(!revised.activePin, 'REVISED_PASS_MUST_NOT_PIN');
+            const revisedActive = await confirmStaged(service, revised, caseBase + ':final-activate');
+            action('confirmActivation_explicit_second_gesture', { view: summarizeView(revisedActive), newModelCalls: (hostCalls.length - startedHost) - 2 });
+            check(revisedActive.activationState === 'active' && revisedActive.presence === 'always' && revisedActive.activated === true, 'REVISED_PASS_NOT_ACTIVE_ALWAYS', revisedActive.activationState + '/' + revisedActive.presence);
+            check(revisedActive.activePin && revisedActive.activePin.pinSource === 'rule_activation' && revisedActive.activePin.active === true, 'REVISED_ACTIVE_PIN_MISSING');
           }
           check(revised.versionId !== first.versionId && revised.revision === 2 && revised.confirmedText === def.confirmedText, 'REVISION_NOT_NEW_V2_OR_WRONG_TEXT');
           const afterMeta = providerMeta[providerMeta.length - 1]?.inputHash ?? null;
@@ -214,6 +239,6 @@ export async function runRuleGoldSuite(options = {}) {
       providerReceipts: providerMeta.slice(startedMeta), reviewedOutputs: reviewedOutputs.slice(startedOutputs) });
   }
   const failedCases = results.filter((r) => !r.passed).map((r) => r.id);
-  return { driverVersion: GOLD_DRIVER_VERSION, label: reportLabel, casesRun: results.length, passedCases: results.length - failedCases.length, failedCases: failedCases.length, failedCaseIds: failedCases, passedAll: failedCases.length === 0,
+  return { driverVersion: GOLD_DRIVER_VERSION, label: reportLabel, twoStepConfirmation: true, casesRun: results.length, passedCases: results.length - failedCases.length, failedCases: failedCases.length, failedCaseIds: failedCases, passedAll: failedCases.length === 0,
     modelRoute: route || 'host-selected (record per receipt)', results };
 }

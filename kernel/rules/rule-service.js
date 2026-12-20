@@ -674,10 +674,11 @@ export function createRuleService(factoryOptions = {}) {
     const effective = latestNonError(ctx.reviews);
     const status = effective ? reviewStatusOf(effective) : null;
     if (status === 'pass') {
-      const soft = await tryActivate({ ruleId, versionId: ctx.versionId, userId, requestId, soft: true });
-      if (soft.activated) return { kind: 'activated', reviewId: reviewIdOf(effective), activation: soft };
-      const stale = soft.blockers && soft.blockers.some((b) => b.code === CODES.REVIEW_STALE);
-      if (!stale) return { kind: 'alreadyReviewed', reviewId: reviewIdOf(effective), blockers: soft.blockers || [], effectiveReview: effective };
+      // A clean model review only stages the rule. Activation is never a side
+      // effect of review, retry, submit, confirm, or arbitration; it requires
+      // the separate explicit user confirmation handled by confirmActivation.
+      const stale = ctx.gates.blockers.some((b) => b.code === CODES.REVIEW_STALE);
+      if (!stale) return { kind: 'alreadyReviewed', reviewId: reviewIdOf(effective), blockers: ctx.gates.blockers || [], effectiveReview: effective };
     }
     if (status === 'clarify' || status === 'conflict') {
       const unresolved = ctx.gates.unresolvedCount;
@@ -720,8 +721,7 @@ export function createRuleService(factoryOptions = {}) {
       return { kind: 'failed', reviewId, failure };
     }
     if (applied.verdict !== 'pass') return { kind: 'reviewed', reviewId: applied.reviewId, verdict: applied.verdict };
-    const soft = await tryActivate({ ruleId, versionId: ctx.versionId, userId, requestId, soft: true });
-    return { kind: soft.activated ? 'activated' : 'reviewed', reviewId: applied.reviewId, verdict: 'pass', activation: soft, blockers: soft.blockers || [] };
+    return { kind: 'reviewed', reviewId: applied.reviewId, verdict: 'pass', blockers: [] };
   }
 
   function requestReview(args = {}) {
@@ -744,55 +744,107 @@ export function createRuleService(factoryOptions = {}) {
     return p;
   }
 
-  async function tryActivate({ ruleId, versionId, userId, requestId, soft = true }) {
-    let ctx;
-    try { ctx = await evaluateForRule(ruleId, versionId, userId); } catch (error) {
-      if (soft) return { activated: false, blockers: [{ code: error.code || CODES.STORAGE_ERROR, message: error.message }] };
-      throw toRuleServiceError(error);
+  async function confirmActivation(args = {}) {
+    // The ONE explicit activation-confirmation path. It is a trusted host/user
+    // service operation, never exposed to model tools, and it never invokes a
+    // model or reviewer. Model passes only ever reach passed_staged.
+    const userId = requireUser(args, { confirm: true });
+    const ruleId = requireId(args.ruleId, 'ruleId');
+    const expectedVersionId = requireId(args.versionId, 'versionId');
+    const expectedTextHash = requireId(args.textHash, 'textHash');
+    const expectedReviewId = requireId(args.reviewId, 'reviewId');
+    const requestId = args.requestId ?? null;
+    const ctx = await evaluateForRule(ruleId, expectedVersionId, userId);
+    const state = activationStateOf(ctx.rule);
+    if (ctx.rule.currentVersionId !== expectedVersionId || ctx.versionId !== expectedVersionId) {
+      throw new RuleServiceError(CODES.VERSION_CONFLICT, 'activation confirmation must target the rule current version', { versionId: expectedVersionId, currentVersionId: ctx.rule.currentVersionId || null });
     }
-    const currentId = ctx.versionId;
-    if (ctx.rule.activationState === 'active' && ctx.rule.activeVersionId === currentId) {
-      return { activated: true, alreadyActive: true, activation: null, gates: ctx.gates };
+    const confirmedText = confirmedTextOf(ctx.version);
+    const confirmedHash = confirmedText === null ? null : sha256Hex(confirmedText);
+    if (!confirmedHash || expectedTextHash !== confirmedHash) {
+      throw new RuleServiceError(CODES.HASH_MISMATCH, 'textHash does not match the current confirmed text; refresh state before confirming', { versionId: expectedVersionId });
     }
-    if (ctx.rule.activationState === 'withdrawn' || ctx.rule.activationState === 'superseded') {
-      const blocker = { code: CODES.RULE_NOT_PENDING, message: 'rule is ' + ctx.rule.activationState };
-      if (soft) return { activated: false, blockers: [blocker] };
-      throw new RuleServiceError(blocker.code, blocker.message);
+    // Owner = the user whose explicit confirmation record covers this exact
+    // version and confirmed text. A model, another user, or a stale version
+    // cannot confirm activation.
+    const matchingConfirmations = ctx.confirmations.filter((c) => (c.versionId || c.version_id) === expectedVersionId
+      && USER_CONFIRMATION_ACTIONS.has(c.action)
+      && c.confirmedTextHash === confirmedHash);
+    if (matchingConfirmations.length === 0) {
+      throw new RuleServiceError(CODES.CONFIRMATION_REQUIRED, 'no explicit user confirmation matches this version and confirmed text hash');
+    }
+    const ownerIds = new Set(matchingConfirmations.map((c) => c.confirmedBy).filter(Boolean));
+    if (ownerIds.size === 0) throw new RuleServiceError(CODES.CONFIRMATION_REQUIRED, 'confirmation has no trusted user owner');
+    if (!ownerIds.has(userId) || !ctx.gates.confirmation || ctx.gates.confirmation.confirmedBy !== userId) {
+      throw forbidden('only the user who explicitly confirmed this rule version may confirm activation');
+    }
+    const effectiveReview = ctx.gates.effectiveReview;
+    if (!effectiveReview || ctx.gates.reviewPass !== true) {
+      throw new RuleServiceError(CODES.REVIEW_NOT_PASS, 'only a completed clean independent review pass can be confirmed for activation', { status: effectiveReview ? reviewStatusOf(effectiveReview) : null, activationState: state });
+    }
+    if (expectedReviewId !== ctx.gates.reviewId) {
+      throw new RuleServiceError(CODES.REVIEW_STALE, 'reviewId is not the latest completed pass for this version; refresh state before confirming', { reviewId: expectedReviewId, latestReviewId: ctx.gates.reviewId || null });
+    }
+    if (effectiveReview.reviewedTextHash && effectiveReview.reviewedTextHash !== confirmedHash) {
+      throw new RuleServiceError(CODES.HASH_MISMATCH, 'pass review does not cover the current confirmed text', { versionId: expectedVersionId });
+    }
+    if (state === 'active') {
+      if (ctx.rule.activeVersionId !== expectedVersionId) {
+        throw new RuleServiceError(CODES.VERSION_CONFLICT, 'active version differs from the confirmation target', { versionId: expectedVersionId, activeVersionId: ctx.rule.activeVersionId || null });
+      }
+      // Idempotent retry: identity, version, review and hash were all verified
+      // above against the authoritative read. No store write and no new pin.
+      const view = await getRuleView({ ruleId });
+      const pin = view.activePin || null;
+      return {
+        ...view, activated: true, alreadyActive: true, idempotent: true, activation: null, reviewId: expectedReviewId,
+        activationReceipt: { alreadyActive: true, idempotent: true, pinId: pin ? (pin.pinId || pin.pin_id || null) : null, pinSource: pin ? (pin.pinSource || pin.pin_source || null) : null, presence: view.presence || null, activationState: view.activationState },
+      };
+    }
+    if (state === 'withdrawn' || state === 'superseded') {
+      throw new RuleServiceError(CODES.RULE_NOT_PENDING, 'rule cannot be activated from state ' + state, { activationState: state });
+    }
+    if (state !== 'passed_staged') {
+      throw new RuleServiceError(CODES.ACTIVATION_BLOCKED, 'rule must be passed_staged before explicit activation confirmation', { reason: 'STATE_NOT_STAGED', activationState: state });
+    }
+    // G6: bind the confirmation to the exact review base rule set (gates
+    // recompute it from current active rules and planned supersedes).
+    if (effectiveReview.baseRulesHash !== ctx.baseHash) {
+      throw new RuleServiceError(CODES.REVIEW_STALE, 'the effective rule set changed since the pass review; a fresh independent review is required before activation', { reason: 'BASE_RULES_HASH_STALE', reviewBaseRulesHash: effectiveReview.baseRulesHash || null, effectiveBaseRulesHash: ctx.baseHash || null });
     }
     if (!ctx.gates.eligible) {
-      if (soft) return { activated: false, blockers: ctx.gates.blockers, gates: ctx.gates };
-      const first = ctx.gates.blockers[0];
-      throw new RuleServiceError(first.code, first.message, { ...first.details, blockers: ctx.gates.blockers });
+      const first = ctx.gates.blockers[0] || { code: CODES.ACTIVATION_BLOCKED, details: {} };
+      throw new RuleServiceError(first.code, first.message || 'rule is not eligible for activation', { ...(first.details || {}), blockers: ctx.gates.blockers });
     }
     const activationArgs = {
       ruleId,
-      versionId: currentId,
+      versionId: expectedVersionId,
       confirmationId: ctx.gates.confirmationId,
-      reviewId: ctx.gates.reviewId,
+      reviewId: expectedReviewId,
       userId,
       requestId: requestId ?? null,
       supersedes: ctx.supersedes,
     };
+    let activation;
     try {
-      let activation;
       if (ctx.supersedes.length > 0) {
-        if (typeof store.activateBatch === 'function') {
-          // The supersede decision is recorded on the NEW rule (the rule whose review produced the conflict finding) and points at the old rule via targetRuleId. Storage validates that persisted resolved supersede_old decision as evidence and writes its decisionId into the old rule's supersede lifecycle/audit in the same transaction; it never trusts a caller-supplied id without that lookup.
-          const storeSupersedes = ctx.supersedes.map((s) => ({ ruleId: s.ruleId, ...(s.decisionId ? { decisionId: s.decisionId } : {}), reason: 'user supersede_old confirm' + (s.decisionId ? ':' + s.decisionId : '') }));
-          activation = await store.activateBatch({ items: [{ ruleId, versionId: currentId, confirmationId: ctx.gates.confirmationId, reviewId: ctx.gates.reviewId }], supersedes: storeSupersedes, userId, requestId: requestId ?? null });
-        } else {
-          activation = await store.activate({ ...activationArgs });
-        }
+        if (typeof store.activateBatch !== 'function') throw new RuleServiceError(CODES.ATOMIC_BATCH_UNAVAILABLE, 'atomic batch activation is unavailable');
+        // Supersede is applied atomically with activation; storage validates the
+        // persisted user decision and never trusts caller-supplied evidence.
+        const storeSupersedes = ctx.supersedes.map((s) => ({ ruleId: s.ruleId, ...(s.decisionId ? { decisionId: s.decisionId } : {}), reason: 'user supersede_old confirm' + (s.decisionId ? ':' + s.decisionId : '') }));
+        activation = await store.activateBatch({ items: [{ ruleId, versionId: expectedVersionId, confirmationId: ctx.gates.confirmationId, reviewId: expectedReviewId }], supersedes: storeSupersedes, userId, requestId: requestId ?? null });
       } else {
         activation = await store.activate({ ...activationArgs });
       }
-      await audit('rule.activation.confirmed', { actorKind: 'user', actorId: userId, targetId: ruleId, versionId: currentId, requestId, detail: { reviewId: ctx.gates.reviewId, supersedes: ctx.supersedes } });
-      return { activated: true, activation, supersedes: ctx.supersedes, gates: ctx.gates };
-    } catch (error) {
-      const mapped = toRuleServiceError(error);
-      if (soft) return { activated: false, blockers: [{ code: mapped.code, message: mapped.message, details: mapped.details }], storageError: mapped };
-      throw mapped;
-    }
+    } catch (error) { throw toRuleServiceError(error); }
+    const activationRecord = activation && Array.isArray(activation.items) ? activation.items[0] : activation;
+    const pin = activationRecord && activationRecord.pin ? activationRecord.pin : null;
+    await audit('rule.activation.confirmed', { actorKind: 'user', actorId: userId, targetId: ruleId, versionId: expectedVersionId, requestId, detail: { reviewId: expectedReviewId, supersedes: ctx.supersedes } });
+    const out = await outcomeAfter(ruleId, { versionId: expectedVersionId, activated: true, alreadyActive: false, idempotent: Boolean(activation && activation.idempotent), activation, reviewId: expectedReviewId });
+    return {
+      ...out,
+      activationReceipt: { alreadyActive: false, idempotent: Boolean(activation && activation.idempotent), pinId: pin ? (pin.pinId || pin.pin_id || null) : null, pinSource: pin ? (pin.pinSource || pin.pin_source || null) : null, presence: out.presence || null, activationState: out.activationState },
+    };
   }
 
   async function getRuleView({ ruleId: rawRuleId } = {}) {
@@ -1061,18 +1113,19 @@ export function createRuleService(factoryOptions = {}) {
     if (effective) {
       const status = reviewStatusOf(effective);
       if (status === 'pass') {
-        const soft = await tryActivate({ ruleId, versionId, userId, requestId, soft: true });
-        if (soft.activated) return outcomeAfter(ruleId, { activated: true, reviewId: ctx.gates.reviewId });
-        if (soft.blockers && soft.blockers.some((b) => b.code === CODES.REVIEW_STALE)) {
+        // A pass is never auto-activated, including when a previously-staged
+        // rule is submitted again. Explicit confirmActivation is a separate action.
+        const blockers = ctx.gates.blockers || [];
+        if (blockers.some((b) => b.code === CODES.REVIEW_STALE)) {
           const rr = await requestReview({ ruleId, versionId, userId, requestId, reason: 'submit_initial_stale' });
-          return outcomeAfter(ruleId, { activated: rr.kind === 'activated', reviewId: rr.reviewId });
+          return outcomeAfter(ruleId, { activated: false, reviewId: rr.reviewId });
         }
-        return outcomeAfter(ruleId, { activated: false, reviewId: ctx.gates.reviewId, blockers: soft.blockers || [] });
+        return outcomeAfter(ruleId, { activated: false, reviewId: ctx.gates.reviewId, blockers });
       }
       return outcomeAfter(ruleId, { activated: false, reviewId: reviewIdOf(effective) });
     }
     const rr = await requestReview({ ruleId, versionId, userId, requestId, reason: 'submit_initial' });
-    return outcomeAfter(ruleId, { activated: rr.kind === 'activated', reviewId: rr.reviewId });
+    return outcomeAfter(ruleId, { activated: false, reviewId: rr.reviewId });
   }
 
   async function confirmFinal(args = {}) {
@@ -1093,7 +1146,7 @@ export function createRuleService(factoryOptions = {}) {
     const newVersionId = res.versionId || (res.version && versionIdOf(res.version));
     await audit('rule.final_text_confirmed', { actorKind: 'user', actorId: userId, targetId: ruleId, versionId: newVersionId || null, requestId, detail: { baseVersionId, confirmedTextHash: sha256Hex(args.confirmedText) } });
     const rr = await requestReview({ ruleId, versionId: newVersionId, userId, requestId, reason: 'confirm_final_fresh_review' });
-    return outcomeAfter(ruleId, { versionId: newVersionId, activated: rr.kind === 'activated', reviewId: rr.reviewId });
+    return outcomeAfter(ruleId, { versionId: newVersionId, activated: false, reviewId: rr.reviewId });
   }
 
   async function retryReview(args = {}) {
@@ -1110,16 +1163,17 @@ export function createRuleService(factoryOptions = {}) {
     const effective = latestNonError(ctx.reviews);
     const status = effective ? reviewStatusOf(effective) : null;
     if (status === 'pass') {
-      const soft = await tryActivate({ ruleId, versionId, userId, requestId, soft: true });
-      if (soft.activated) return outcomeAfter(ruleId, { activated: true, reviewId: ctx.gates.reviewId });
-      const stale = (soft.blockers || []).some((b) => b.code === CODES.REVIEW_STALE);
-      if (!stale) return outcomeAfter(ruleId, { activated: false, reviewId: ctx.gates.reviewId, blockers: soft.blockers || [] });
+      // Retrying review never activates a staged pass. Only an explicit
+      // user confirmActivation action may do so.
+      const blockers = ctx.gates.blockers || [];
+      const stale = blockers.some((b) => b.code === CODES.REVIEW_STALE);
+      if (!stale) return outcomeAfter(ruleId, { activated: false, reviewId: ctx.gates.reviewId, blockers });
     } else if (status === 'clarify' || status === 'conflict') {
       const decisionBlockers = ctx.gates.decisionBlockers || [];
       if (ctx.gates.unresolvedCount > 0 || decisionBlockers.length > 0) throw new RuleServiceError(CODES.REVIEW_NOT_RETRYABLE, 'clarify/conflict findings cannot be retried away; resolve them, confirm revised text, or use the supported supersede decision', { status, unresolvedFindings: ctx.gates.unresolvedCount, decisionBlockers });
     }
     const rr = await requestReview({ ruleId, versionId, userId, requestId, reason: 'retry_review', allowAfterFindings: true });
-    return outcomeAfter(ruleId, { activated: rr.kind === 'activated', reviewId: rr.reviewId });
+    return outcomeAfter(ruleId, { activated: false, reviewId: rr.reviewId });
   }
 
   async function arbitrate(args = {}) {
@@ -1211,23 +1265,15 @@ export function createRuleService(factoryOptions = {}) {
       return outcomeAfter(ruleId, { versionId, decisionId, activated: false, blockers: decisionBlockers });
     }
     const rr = await requestReview({ ruleId, versionId, userId, requestId, reason: 'after_supersede_decision', allowAfterFindings: true });
-    const activated = rr.kind === 'activated';
+    // Even a pass after arbitration is only staged; the user must still
+    // perform the separate explicit activation confirmation.
+    const activated = false;
     const out = await outcomeAfter(ruleId, { versionId, decisionId, activated, reviewId: rr.reviewId });
-    // A pass with a failed/stale activation attempt must not look like success: surface the same blockers the activation gate returned.
-    if (!activated && Array.isArray(rr.blockers) && rr.blockers.length > 0) return { ...out, blockers: rr.blockers };
+    if (Array.isArray(rr.blockers) && rr.blockers.length > 0) return { ...out, blockers: rr.blockers };
     return out;
   }
 
   function requiresCurrentWithdrawVersion(rule) { return rule.activeVersionId || rule.currentVersionId; }
-
-  async function activateIfEligible(args = {}) {
-    const userId = requireUser(args, { confirm: true });
-    const ruleId = requireId(args.ruleId, 'ruleId');
-    const { rule } = await loadRule(ruleId);
-    const versionId = args.versionId || rule.currentVersionId;
-    const res = await tryActivate({ ruleId, versionId, userId, requestId: args.requestId ?? null, soft: false });
-    return outcomeAfter(ruleId, { versionId, activated: res.activated, blockers: [] });
-  }
 
   async function withdraw(args = {}) {
     const userId = requireUser(args, { confirm: true });
@@ -1286,10 +1332,14 @@ export function createRuleService(factoryOptions = {}) {
     retryReview,
     requestReview: async (args = {}) => {
       const rr = await requestReview(args);
-      return outcomeAfter(requireId(args.ruleId, 'ruleId'), { activated: rr.kind === 'activated', reviewId: rr.reviewId });
+      // A review request only stages a pass; it never activates.
+      return outcomeAfter(requireId(args.ruleId, 'ruleId'), { activated: false, reviewId: rr.reviewId, blockers: rr.blockers || [] });
     },
     applyReviewResult,
-    activateIfEligible,
+    // Explicit, separate user activation step. The old activateIfEligible /
+    // _internal.tryActivate entry points are removed: they were the only other
+    // callers of store.activate and accepted less binding evidence.
+    confirmActivation,
     arbitrate,
     withdraw,
     getRuleView,
@@ -1298,7 +1348,7 @@ export function createRuleService(factoryOptions = {}) {
     setReviewer,
     whenIdle,
     getInFlightCount,
-    _internal: { tryActivate, evaluateForRule, runReview },
+    _internal: { evaluateForRule, runReview },
   };
 }
 

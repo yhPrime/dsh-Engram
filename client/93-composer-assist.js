@@ -190,8 +190,15 @@
       const versionId = String(src.versionId || version.versionId || version.id || prev.versionId || '')
       const reviewId = String(review.reviewId || src.reviewId || prev.reviewId || '')
       const activationState = String(src.activationState || src.activation_state || prev.activationState || '')
+      const activationBlockers = Array.isArray(src.activationBlockers) ? src.activationBlockers : (Array.isArray(src.blockers) ? src.blockers : [])
+      const receipt = src.activationReceipt && typeof src.activationReceipt === 'object' ? src.activationReceipt : null
       const patch = {
         ruleId, versionId, reviewId, activationState,
+        activationBlockers,
+        blockers: activationBlockers,
+        nextAction: typeof src.nextAction === 'string' ? src.nextAction : '',
+        permanence: src.permanence && typeof src.permanence === 'object' ? src.permanence : null,
+        activationReceipt: receipt,
         presence: src.presence !== undefined ? String(src.presence) : (prev.presence || ''),
         scope: src.scope !== undefined ? src.scope : (prev.scope !== undefined ? prev.scope : 'user'),
         text: typeof src.text === 'string' ? src.text : (typeof src.confirmedText === 'string' ? src.confirmedText : (typeof src.originalText === 'string' ? src.originalText : (prev.text || ''))),
@@ -672,7 +679,7 @@
           if (caught && (caught.code === 'timeout' || caught.code === 'network')) {
             // 请求超时或连接中断时没有拿到回执：服务端可能已经创建该规则，绝不能声称“暂未生效”。
             commitRule(Object.assign({}, prev, { phase: 'submit_unknown', pollStopped: true, latestError: false }))
-            setRuleActionError(caught.code === 'timeout' ? '提交请求超时，审查结果未知：规则可能已创建、仍在审查或已生效。请不要立即重复提交；请先确认服务端是否已有这条规则。' : '提交时与服务端的连接中断，审查结果未知：规则可能已创建、仍在审查或已生效。请不要立即重复提交；请先确认服务端是否已有这条规则。')
+            setRuleActionError(caught.code === 'timeout' ? '提交请求超时，审查结果未知：规则可能已创建或仍在审查；提交本身不会使其生效，仍需独立审查通过并由你在结果中另行确认。请不要立即重复提交；请先确认服务端是否已有这条规则。' : '提交时与服务端的连接中断，审查结果未知：规则可能已创建或仍在审查；提交本身不会使其生效，仍需独立审查通过并由你在结果中另行确认。请不要立即重复提交；请先确认服务端是否已有这条规则。')
           } else {
             commitRule(Object.assign({}, prev, { phase: 'submit_failed', pollStopped: true }))
             setRuleActionError(composerErrorText(caught, isRetryOfSnapshot ? '规则重新提交失败，请稍后重试。' : '规则提交失败，请稍后重试。'))
@@ -707,30 +714,59 @@
           if (seq === ruleSeqRef.current) endRuleAction('retry')
         }
       }
-      async function submitOriginalRule() {
+      function composerActivationRequestId(current) {
+        // One idempotency key per exact binding (rule/version/review/text hash).
+        // A timeout keeps the key so an explicit retry cannot activate twice or
+        // mint a second pin; a refreshed/new binding gets a new key.
+        const key = [current.ruleId, current.versionId, current.reviewId, current.textHash].join('\u0000')
+        if (current.activationIntent && current.activationIntent.key === key) return current.activationIntent.requestId
+        let random = ''
+        try { random = typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : String(Date.now()) + '-' + String(Math.random()).slice(2) } catch { random = String(Date.now()) + '-' + String(Math.random()).slice(2) }
+        return 'm4-act-' + random
+      }
+      async function confirmActivationRule() {
         const current = ruleRef.current
-        if (!current || !current.ruleId || !current.versionId || !beginRuleAction('submit')) return
-        if (!current.textHash) { setRuleActionError('缺少审查文本哈希，暂时无法确认原文；请刷新状态后重试。'); endRuleAction('submit'); return }
+        if (!current || !current.ruleId) return
+        // beginRuleAction is synchronous and single-flight: double clicks or other
+        // rule actions cannot start a second request. This handler never calls a
+        // model, never edits the draft, and never sends a chat message.
+        if (!beginRuleAction('activate')) return
+        const failBeforeRequest = (message) => { setRuleActionError(message); endRuleAction('activate') }
+        if (current.phase !== 'passed_staged' || current.activationState !== 'passed_staged') return failBeforeRequest('规则当前不在“已通过审查、尚未生效”的状态，请刷新状态后再确认。')
+        if (typeof current.snapshotText !== 'string' || draft !== current.snapshotText) return failBeforeRequest('当前草稿已变化；这次确认只适用于原规则文本，请重新提交审查。')
+        const blockers = composerAsArray(current.activationBlockers || current.blockers)
+        if (blockers.length > 0) return failBeforeRequest('当前仍有阻止规则生效的问题，请先按下方说明处理后再确认。')
+        if (!current.versionId || !current.reviewId || !current.textHash) return failBeforeRequest('缺少版本、独立审查或文本哈希回执，请刷新状态后重试。')
         stopRulePolling()
         const seq = ruleSeqRef.current
         const controller = typeof AbortController === 'function' ? new AbortController() : null
         ruleRequestRef.current = controller
+        const requestId = composerActivationRequestId(current)
+        commitRule(Object.assign({}, current, { activationIntent: { key: [current.ruleId, current.versionId, current.reviewId, current.textHash].join('\u0000'), requestId } }))
         setRuleActionError('')
         try {
-          const data = await composerRequest('/m4/rules/' + encodeURIComponent(current.ruleId) + '/submit', { method: 'POST', body: { versionId: current.versionId, textHash: current.textHash, confirm: true }, signal: controller ? controller.signal : undefined, timeoutMs: 60000 })
+          const data = await composerRequest('/m4/rules/' + encodeURIComponent(current.ruleId) + '/activation/confirm', { method: 'POST', body: { versionId: current.versionId, textHash: current.textHash, reviewId: current.reviewId, confirm: true, requestId }, signal: controller ? controller.signal : undefined, timeoutMs: 60000 })
           if (seq !== ruleSeqRef.current || !mountedRef.current) return
           const prev = ruleRef.current
           if (!prev || prev.ruleId !== current.ruleId) return
-          const next = Object.assign({}, prev, composerRulePatch(data, prev), { pollStopped: false, pollError: '' })
+          const receipt = data && typeof data === 'object' ? data.activationReceipt : null
+          const confirmed = Boolean(data && data.activated === true && data.activationState === 'active' && data.versionId === current.versionId && data.reviewId === current.reviewId && data.textHash === current.textHash && receipt && typeof receipt === 'object')
+          if (!confirmed) {
+            // Never show success optimistically from a partial/mismatched reply.
+            setRuleActionError('生效回执不完整或与当前规则版本不一致；规则未显示为已生效，请刷新状态核对。')
+            return
+          }
+          const next = Object.assign({}, prev, composerRulePatch(data, prev), { pollStopped: false, pollError: '', activationNotice: receipt.alreadyActive === true ? '规则服务已确认：这条规则此前已生效（同一版本与审查），本次未重复添加保护。' : '规则服务已确认生效；现在才会进入受保护规则。' })
           commitRule(next)
-          if (next.phase === 'pending_review' && !next.latestError) startRulePolling(next.ruleId, next.reviewId, 0)
         } catch (caught) {
           if (seq !== ruleSeqRef.current || !mountedRef.current) return
           if (caught && caught.code === 'aborted') return
-          setRuleActionError(composerErrorText(caught, '确认生效失败，请稍后重试。'))
+          const code = caught && caught.code
+          if (code === 'timeout' || code === 'network') setRuleActionError('确认请求结果未知：规则尚未在本页显示为已生效。请点“刷新状态”读取服务端权威状态；如仍待确认，可再次点击确认（会复用同一请求标识，不会重复添加保护）。')
+          else setRuleActionError(composerErrorText(caught, '确认生效失败，规则尚未在本页显示为已生效；请刷新状态后重试。'))
         } finally {
           if (ruleRequestRef.current === controller) ruleRequestRef.current = null
-          if (seq === ruleSeqRef.current) endRuleAction('submit')
+          if (seq === ruleSeqRef.current) endRuleAction('activate')
         }
       }
       function ruleConfirmBlockedReason(current) {
@@ -803,6 +839,8 @@
             // 服务端明确报告“未激活 + 阻止项”，即使投影里的激活状态看似已到 active，也绝不能显示成功。
             next.phase = 'activation_blocked'
             guidance = '你的选择已记录，但规则尚未生效：服务端报告生效条件未全部满足。请先处理下列阻止项；旧规则是否改变以服务端状态为准。'
+          } else if (data && data.activated === false && next.phase === 'passed_staged') {
+            guidance = '你的选择已记录；独立审查通过后规则也只是“已通过审查、尚未生效”，还需你在上方明确点击“确认启用此规则”。'
           } else if (data && data.activated === true && next.phase === 'active') {
             guidance = '已按你的明确选择完成确认，规则服务报告为已生效。'
           } else if (next.phase === 'pending_review') {
@@ -1005,7 +1043,7 @@
         } else if (rulePhase === 'submit_unknown') {
           parts.push(h('div', { key: 'unknown-submit-status', className: 'eng-ca-error', role: 'alert' }, ruleActionError || '提交结果未知：服务端可能已经创建这条规则。'))
           if (r.snapshotText || r.text) parts.push(h('div', { key: 'unknown-submit-src', className: 'eng-ca-card' }, h('strong', null, '本次提交的文本'), h('pre', { className: 'eng-ca-pre' }, r.snapshotText || r.text)))
-          parts.push(h('div', { key: 'unknown-submit-note', className: 'eng-ca-note' }, '当前页面没有收到提交回执，无法确认规则是否已创建、仍在审查或已生效；不会自动重试。请先关闭提示并核对服务端是否已有这条规则，再决定是否重新提交，以免创建重复规则。'))
+          parts.push(h('div', { key: 'unknown-submit-note', className: 'eng-ca-note' }, '当前页面没有收到提交回执，无法确认规则是否已创建或仍在审查；提交本身不会使规则生效，之后仍需独立审查通过并由你在结果中另行确认。页面不会自动重试。请先关闭提示并核对服务端是否已有这条规则，再决定是否重新提交，以免创建重复规则。'))
           parts.push(h('div', { key: 'unknown-submit-actions', className: 'eng-ca-actions' },
             h(ComposerAssistButton, { key: 'close', kind: 'quiet', onClick: dismissRule, disabled: busy !== '' }, '关闭提示')))
         } else if (rulePhase === 'pending_review') {
@@ -1039,16 +1077,34 @@
             h(ComposerAssistButton, { key: 'refresh', kind: 'quiet', onClick: refreshRuleReview, disabled: busy !== '' || !r.ruleId }, busy === 'refresh' ? '正在刷新…' : '刷新状态'),
             h(ComposerAssistButton, { key: 'close', kind: 'quiet', onClick: dismissRule, disabled: busy !== '' }, '关闭提示')))
         } else if (rulePhase === 'passed_staged') {
-          parts.push(h('div', { key: 'staged-status', className: 'eng-ca-text', role: 'status', 'aria-live': 'polite' }, '已通过审查，尚未生效。只有你明确选择永久记住此规则才会生效。'))
+          const stagedBlockers = composerAsArray(r.activationBlockers || r.blockers)
+          parts.push(h('div', { key: 'staged-status', className: 'eng-ca-text', role: 'status', 'aria-live': 'polite' }, stagedBlockers.length > 0 ? '已通过独立审查，但尚未生效：仍有阻止生效的问题，当前不能确认启用。' : '已通过独立审查，尚未生效。审查通过不等于已启用；只有你在下方明确点击“确认启用此规则”后，规则服务才会尝试生效。'))
           if (r.latestError) parts.push(h('div', { key: 'staged-latest-error', className: 'eng-ca-note', role: 'status' }, '最近一次独立审查没有完成；此前通过的审查结论仍然有效，规则仍需你明确确认后才生效。'))
           if (r.summary) parts.push(h('div', { key: 'staged-summary', className: 'eng-ca-note' }, '审查摘要：' + r.summary))
-          if (r.snapshotText || r.text) parts.push(h('div', { key: 'staged-text', className: 'eng-ca-card' }, h('strong', null, '待你确认的规则原文'), h('pre', { className: 'eng-ca-pre' }, r.text || r.snapshotText)))
-          parts.push(h('div', { key: 'staged-note', className: 'eng-ca-note' }, '通过审查不等于已生效。只有点击下方按钮，才会向规则服务确认「永久记住此规则」；若状态已变化，服务端会拒绝。'))
-          parts.push(h('div', { key: 'staged-actions', className: 'eng-ca-actions' },
-            h(ComposerAssistButton, { key: 'activate', kind: 'primary', onClick: submitOriginalRule, disabled: busy !== '' || !r.ruleId || !r.versionId || !r.textHash, title: !r.textHash ? '缺少审查文本哈希，请刷新状态后重试。' : '按原文提交你的永久记住确认；不会发送消息。' }, busy === 'submit' ? '正在确认…' : '按原文永久记住此规则'),
-            h(ComposerAssistButton, { key: 'close', kind: 'quiet', onClick: dismissRule, disabled: busy !== '' }, '关闭提示')))
+          if (stagedBlockers.length > 0) {
+            parts.push(h('div', { key: 'staged-blockers', className: 'eng-ca-error', role: 'alert' }, '阻止生效的问题（规则仍不会进入受保护规则）：'))
+            parts.push(h('ul', { key: 'staged-blocker-list', className: 'eng-ca-list' }, stagedBlockers.map((item, index) => {
+              const code = item && typeof item === 'object' ? String(item.code || '') : ''
+              const reason = item && item.details && typeof item.details === 'object' ? String(item.details.reason || '') : ''
+              const text = code === 'M4_ACTIVATION_BLOCKED' && reason === 'EPHEMERAL_TASK_REQUEST_NOT_PERMANENT'
+                ? '这段文字只适用于本次或临时任务，不是可长期保留的规则。请改为长期规则表述，编辑当前草稿后重新提交审查；即使审查通过也不会自动生效。'
+                : ((code && COMPOSER_RULE_ERRORS[code]) || (code ? '生效条件未满足（' + code.slice(0, 80) + '）。' : '生效条件未满足。'))
+              return h('li', { key: 'staged-blocker-' + String(index) }, text)
+            })))
+            parts.push(h('div', { key: 'staged-blocked-note', className: 'eng-ca-note' }, '当前没有可用的启用按钮。请按上面的说明处理后再重新提交审查；旧规则不会被这条未生效规则取代。'))
+          } else {
+            if (r.snapshotText || r.text) parts.push(h('div', { key: 'staged-text', className: 'eng-ca-card' }, h('strong', null, '待你确认的规则文本'), h('pre', { className: 'eng-ca-pre' }, r.text || r.snapshotText)))
+            parts.push(h('div', { key: 'staged-note', className: 'eng-ca-note' }, '“确认启用”是独立的一步：不会再次调用模型、不会修改规则文本，也不会发送消息或写回草稿。若版本、审查结论或生效规则集合已变化，服务端会拒绝；失败时这里仍不会显示为已生效。'))
+          }
+          const stagedButtons = []
+          if (stagedBlockers.length === 0) stagedButtons.push(h(ComposerAssistButton, { key: 'activate', kind: 'primary', onClick: confirmActivationRule, disabled: busy !== '' || !r.ruleId || !r.versionId || !r.reviewId || !r.textHash, title: !r.textHash || !r.reviewId ? '缺少审查或文本哈希回执，请刷新状态后重试。' : '仅确认当前规则生效；不会调用模型改写文本，不会发送消息或改动草稿。' }, busy === 'activate' ? '正在确认启用…' : '确认启用此规则'))
+          stagedButtons.push(h(ComposerAssistButton, { key: 'refresh', onClick: refreshRuleReview, disabled: busy !== '' || !r.ruleId }, busy === 'refresh' ? '正在刷新…' : '刷新状态'))
+          stagedButtons.push(h(ComposerAssistButton, { key: 'close', kind: 'quiet', onClick: dismissRule, disabled: busy !== '' }, '关闭提示'))
+          parts.push(h('div', { key: 'staged-actions', className: 'eng-ca-actions' }, stagedButtons))
         } else if (rulePhase === 'active') {
           parts.push(h('div', { key: 'active-status', className: 'eng-ca-text', role: 'status', 'aria-live': 'polite' }, '已生效：每轮自动出现在受保护规则中（作用域：' + composerScopeText(r.scope) + '）。'))
+          if (r.activationNotice) parts.push(h('div', { key: 'active-notice', className: 'eng-ca-note', role: 'status' }, r.activationNotice))
+          if (r.activationReceipt) parts.push(h('div', { key: 'active-receipt', className: 'eng-ca-note' }, '服务回执：' + (r.activationReceipt.alreadyActive === true ? '此前已生效（幂等返回，未新增保护）' : '本次已确认生效') + ' · 保护状态：' + String(r.activationReceipt.presence || r.presence || 'always') + (r.activationReceipt.pinId ? ' · 保护标识：' + composerShortHash(r.activationReceipt.pinId) : '')))
           if (r.summary) parts.push(h('div', { key: 'active-summary', className: 'eng-ca-note' }, '审查摘要：' + r.summary))
           if (r.text || r.snapshotText) parts.push(h('div', { key: 'active-text', className: 'eng-ca-card' }, h('strong', null, '生效中的规则'), h('pre', { className: 'eng-ca-pre' }, r.text || r.snapshotText)))
           parts.push(h('div', { key: 'active-actions', className: 'eng-ca-actions' },

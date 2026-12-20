@@ -252,6 +252,7 @@
       "kernel/tests/m5-real-replay.test.mjs",
       "kernel/tests/m3-rerank-local-provider.test.mjs",
       "kernel/tests/m4-real-rule-gold.test.mjs",
+      "kernel/tests/m4-safe-confirm.test.mjs",
       "kernel/tests/m3-reranker-policy.test.mjs",
       "kernel/tests/m3-reranker-stage3.test.mjs"
     ],

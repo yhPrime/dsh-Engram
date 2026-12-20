@@ -34,6 +34,12 @@ function passResult(input, info) {
     finish: 'stop', status: 'ok', errorCode: null, invocationId: 'inv-fake-' + Math.random(), startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(), latencyMs: 0,
   };
 }
+// A separate trusted user gesture after a pass. This test helper deliberately
+// uses the same public entry as HTTP/UI; it never writes storage directly.
+function confirmView(service, view, requestId, userId = 'user-1') {
+  const rv = view.effectiveReview || view.latestReview;
+  return service.confirmActivation({ ruleId: view.ruleId, versionId: view.versionId, textHash: view.textHash, reviewId: rv && rv.reviewId, userId, confirm: true, requestId });
+}
 
 test('remediation guard: explicit current-turn/one-off expressions block; universal rules and explicit negations are not false positives', () => {
   assert.equal(RULE_PERMANENCE_GUARD_VERSION, 'm4-rule-permanence-guard-v2');
@@ -259,7 +265,13 @@ test('remediation service: trusted provider audit records real repairs; a caller
     };
     const service2 = createRuleService({ runtime: f.runtime, reviewer: spoofingReviewer });
     const durable = await service2.createUserRule({ text: '每次回答都先给结论，再说明理由。', scope: { kind: 'user', key: 'user' }, userId: 'user-1', requestId: 'req-spoof' });
-    assert.equal(durable.activationState, 'active');
+    assert.equal(durable.activationState, 'passed_staged');
+    assert.equal(durable.activated, false);
+    assert.equal(durable.activePin, null);
+    const durableActive = await confirmView(service2, durable, 'req-spoof-activate');
+    assert.equal(durableActive.activationState, 'active');
+    assert.equal(durableActive.presence, 'always');
+    assert.equal(durableActive.activePin.pinSource, 'rule_activation');
     assert.equal(getTrustedReviewSchemaAudit(spoof), null, 'caller-supplied object is not trusted');
     const audits2 = await f.runtime.m4.read.listAudit({ targetId: durable.ruleId });
     const recorded2 = audits2.filter((row) => row.action === 'rule.review.recorded');
@@ -309,29 +321,37 @@ test('remediation gates: a model pass or explicit user confirmation can never ac
     assert.equal(again.presence, 'retrieve');
     assert.equal(again.activePin, null);
     assert.ok(again.activationBlockers.some((b) => b.code === 'M4_ACTIVATION_BLOCKED' && b.details.reason === RULE_PERMANENCE_REASON));
-    await assert.rejects(() => service.activateIfEligible({ ruleId: blocked.ruleId, userId: 'user-1', requestId: 'req-eph-act', confirm: true }), (err) => err.code === 'M4_ACTIVATION_BLOCKED' && err.details.reason === RULE_PERMANENCE_REASON && Array.isArray(err.details.blockers));
+    assert.equal(typeof service.activateIfEligible, 'undefined', 'no legacy automatic-activation bypass is exposed');
+    await assert.rejects(() => confirmView(service, again, 'req-eph-act'), (err) => err.code === 'M4_ACTIVATION_BLOCKED' && err.details.reason === RULE_PERMANENCE_REASON && Array.isArray(err.details.blockers));
     assert.equal((await f.runtime.m4.read.listActiveRules({})).length, 0);
     let audits = await f.runtime.m4.read.listAudit({ targetId: blocked.ruleId });
     assert.equal(audits.some((row) => row.action === 'rule.activation.confirmed'), false);
     // The user edits the request into a durable rule; only a fresh pass for the
     // new version may activate it. The old text remains immutable history.
     const permanentText = '每次回答需要列举方案时，都用表格列出三个方案。';
-    const revised = await service.confirmFinal({ ruleId: blocked.ruleId, baseVersionId: blocked.versionId, confirmedText: permanentText, userId: 'user-1', requestId: 'req-eph-revise', confirm: true });
+    const revisedStaged = await service.confirmFinal({ ruleId: blocked.ruleId, baseVersionId: blocked.versionId, confirmedText: permanentText, userId: 'user-1', requestId: 'req-eph-revise', confirm: true });
     assert.equal(calls.length, callsBefore + 1, 'revised wording is independently reviewed again');
     assert.equal(calls[calls.length - 1].rule.reviewedText, permanentText);
     assert.equal(calls[calls.length - 1].rule.originalText, permanentText);
-    assert.equal(revised.versionId !== blocked.versionId, true);
-    assert.equal(revised.revision, 2);
+    assert.equal(revisedStaged.versionId !== blocked.versionId, true);
+    assert.equal(revisedStaged.revision, 2);
+    assert.equal(revisedStaged.activationState, 'passed_staged');
+    assert.equal(revisedStaged.activated, false);
+    assert.equal(revisedStaged.presence, 'retrieve');
+    assert.equal(revisedStaged.activePin, null);
+    assert.equal(revisedStaged.versions.length, 2);
+    assert.equal(revisedStaged.versions[0].originalText, ephemeralText);
+    assert.equal(revisedStaged.versions[0].confirmedText, ephemeralText);
+    assert.equal(revisedStaged.latestReview.status, 'pass');
+    assert.equal((await f.runtime.m4.read.listActiveRules({})).length, 0, 'fresh pass on durable revised text is still not active before the separate user gesture');
+    const revised = await confirmView(service, revisedStaged, 'req-eph-activate');
+    assert.equal(calls.length, callsBefore + 1, 'activation confirmation reuses the fresh pass and never calls the reviewer');
     assert.equal(revised.activationState, 'active');
     assert.equal(revised.activated, true);
     assert.equal(revised.presence, 'always');
     assert.equal(revised.activePin.pinSource, 'rule_activation');
     assert.equal(revised.activePin.pinClass, 'user');
     assert.equal(revised.activePin.active, true);
-    assert.equal(revised.versions.length, 2);
-    assert.equal(revised.versions[0].originalText, ephemeralText);
-    assert.equal(revised.versions[0].confirmedText, ephemeralText);
-    assert.equal(revised.latestReview.status, 'pass');
     provider = createProtectedRulesProvider({ dataDir: f.data });
     const delivered = provider({ workspaceKey: 'C:/Work/Any' }).rules;
     assert.equal(delivered.length, 1);
@@ -363,7 +383,8 @@ test('remediation gates: a model pass or explicit user confirmation can never ac
     assert.equal(confirmedByUser.activePin, null);
     assert.equal(confirmedByUser.nextAction, 'revise_to_permanent_rule');
     assert.ok(confirmedByUser.activationBlockers.some((b) => b.code === 'M4_ACTIVATION_BLOCKED' && b.details.reason === RULE_PERMANENCE_REASON && Array.isArray(b.details.markers) && b.details.markers.some((m) => m.cue === '只回答一次')));
-    await assert.rejects(() => service.activateIfEligible({ ruleId: pending.ruleId, userId: 'user-1', requestId: 'req-nom-act', confirm: true }), (err) => err.code === 'M4_ACTIVATION_BLOCKED' && err.details.reason === RULE_PERMANENCE_REASON);
+    assert.equal(typeof service.activateIfEligible, 'undefined');
+    await assert.rejects(() => confirmView(service, confirmedByUser, 'req-nom-act'), (err) => err.code === 'M4_ACTIVATION_BLOCKED' && err.details.reason === RULE_PERMANENCE_REASON);
     provider = createProtectedRulesProvider({ dataDir: f.data });
     assert.deepEqual(provider({ workspaceKey: 'C:/Work/Any' }).rules.map((r) => r.id), [blocked.ruleId]);
     provider.close();

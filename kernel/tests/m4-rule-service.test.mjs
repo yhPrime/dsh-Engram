@@ -27,6 +27,12 @@ function pass(result, input, info) {
     reviewedTextHash: ruleTextHash(snapshot.rule.reviewedText), baseRulesHash: computeBaseRulesHash(snapshot.existingEffectiveRules), inputHash: computeRuleReviewInputHash(input),
     ruleId: info.ruleId, versionId: info.versionId, promptVersion: RULE_REVIEW_PROMPT_VERSION, provider: 'fake', model: 'fake-reviewer', usage: { inputTokens: 10, outputTokens: 5, reasoningTokens: 0, totalTokens: 15 }, finish: 'stop', status: 'ok', errorCode: null, invocationId: 'inv-' + Math.random() };
 }
+// A rule that passed independent review is only staged. A separate trusted
+// activation confirmation is required; it reuses the pass and never calls a model.
+function activateRule(service, view, requestId, userId = 'user-1') {
+  const rv = view.effectiveReview || view.latestReview;
+  return service.confirmActivation({ ruleId: view.ruleId, versionId: view.versionId, textHash: view.textHash, reviewId: rv && rv.reviewId, userId, confirm: true, requestId });
+}
 function scripted(script) {
   const calls = [];
   const fn = async (input, info) => {
@@ -51,27 +57,38 @@ test('M4SVC-A: user explicit submission -> independent pass -> active always + r
     assert.equal(firstSnapshot.rule.reviewedText, '  始终用中文回复；代码标识符保持原样。  ');
     assert.equal(firstSnapshot.rule.confirmedText, '  始终用中文回复；代码标识符保持原样。  ');
     assert.equal(reviewer.calls[0].input.rule.confirmedText, '  始终用中文回复；代码标识符保持原样。  ');
-    assert.equal(created.activationState, 'active');
-    assert.equal(created.presence, 'always');
-    assert.equal(created.activated, true);
-    assert.equal(created.activePin.pinSource, 'rule_activation');
-    assert.equal(created.activePin.pinClass, 'user');
-    assert.equal(created.activePin.active, true);
+    assert.equal(created.activationState, 'passed_staged');
+    assert.equal(created.presence, 'retrieve');
+    assert.equal(created.activated, false);
+    assert.equal(created.activePin, null);
     assert.equal(created.latestReview.status, 'pass');
     assert.equal(created.latestReview.verdict, 'pass');
     assert.equal(created.latestReview.summary, 'clear and unambiguous');
     assert.equal(created.confirmations.length, 1);
     assert.equal(created.confirmations[0].action, 'submit_initial');
-    const ruleId = created.ruleId, versionId = created.versionId;
-    const active = await f.runtime.m4.read.listActiveRules({});
-    assert.equal(active.length, 1);
-    assert.equal(active[0].ruleId, ruleId);
-    assert.equal(active[0].versionHash, ruleVersionHash(created.revision, ruleTextHash(created.confirmedText)));
+    assert.equal((await f.runtime.m4.read.listActiveRules({})).length, 0);
+    const active = await activateRule(service, created, 'req-a-activate');
+    assert.equal(active.activationState, 'active');
+    assert.equal(active.presence, 'always');
+    assert.equal(active.activated, true);
+    assert.equal(active.activePin.pinSource, 'rule_activation');
+    assert.equal(active.activePin.pinClass, 'user');
+    assert.equal(active.activePin.active, true);
+    assert.equal(active.latestReview.status, 'pass');
+    assert.equal(active.latestReview.summary, 'clear and unambiguous');
+    assert.equal(reviewer.calls.length, 1, 'explicit activation confirmation does not call the reviewer again');
+    const ruleId = active.ruleId, versionId = active.versionId;
+    const activeRules = await f.runtime.m4.read.listActiveRules({});
+    assert.equal(activeRules.length, 1);
+    assert.equal(activeRules[0].ruleId, ruleId);
+    assert.equal(activeRules[0].versionHash, ruleVersionHash(created.revision, ruleTextHash(created.confirmedText)));
     // No pin/review may be forged by a malformed reviewer claim.
     assert.equal(ruleTextHash(created.text), ruleTextHash('  始终用中文回复；代码标识符保持原样。  '));
 
     // Workspace-scoped rule for another workspace; provider must not deliver it here or when ctx has no workspace.
-    const second = await service.createUserRule({ text: '工作区 A：所有答复先给结论。', scope: { kind: 'workspace', key: 'C:/Work/Alpha' }, userId: 'user-1', requestId: 'req-a2' });
+    const secondStaged = await service.createUserRule({ text: '工作区 A：所有答复先给结论。', scope: { kind: 'workspace', key: 'C:/Work/Alpha' }, userId: 'user-1', requestId: 'req-a2' });
+    assert.equal(secondStaged.activationState, 'passed_staged');
+    const second = await activateRule(service, secondStaged, 'req-a2-activate');
     assert.equal(second.activationState, 'active');
     assert.equal(reviewer.calls[1].input.existingEffectiveRules.length, 1);
     assert.equal(reviewer.calls[1].input.existingEffectiveRules[0].ruleId, ruleId);
@@ -134,7 +151,8 @@ test('M4SVC-B: clarify never activates; user confirmFinal creates a new immutabl
     const staged = await service.getRuleView({ ruleId: manual.ruleId });
     assert.equal(staged.activationState, 'passed_staged');
     assert.equal(staged.presence, 'retrieve');
-    await assert.rejects(() => service.activateIfEligible({ ruleId: manual.ruleId, userId: 'user-1', requestId: 'act-manual', confirm: true }), (e) => e.code === 'M4_HASH_MISMATCH' || e.code === 'M4_CONFIRMATION_REQUIRED');
+    assert.equal(typeof service.activateIfEligible, 'undefined');
+    await assert.rejects(() => activateRule(service, staged, 'act-manual'), (e) => e.code === 'M4_HASH_MISMATCH' || e.code === 'M4_CONFIRMATION_REQUIRED');
     const after = await service.getRuleView({ ruleId: manual.ruleId });
     assert.equal(after.activationState, 'passed_staged');
     assert.equal(after.activePin, null);
@@ -142,11 +160,18 @@ test('M4SVC-B: clarify never activates; user confirmFinal creates a new immutabl
     // explicit submit; the fresh-model review alone never wrote a confirmation.
     const callsBeforeSubmit = reviewCalls;
     const manualActivated = await service.submitInitial({ ruleId: manual.ruleId, userId: 'user-1', requestId: 'sub-manual', confirm: true });
-    assert.equal(manualActivated.activationState, 'active');
-    assert.equal(manualActivated.presence, 'always');
+    assert.equal(manualActivated.activationState, 'passed_staged');
+    assert.equal(manualActivated.presence, 'retrieve');
+    assert.equal(manualActivated.activated, false);
+    assert.equal(manualActivated.activePin, null);
     assert.equal(manualActivated.confirmedText, '规则：任何回答都加一句免责声明。');
     assert.equal(manualActivated.latestReview.status, 'pass');
     assert.equal(reviewCalls, callsBeforeSubmit);
+    const manualActive = await activateRule(service, manualActivated, 'act-manual-confirm');
+    assert.equal(manualActive.activationState, 'active');
+    assert.equal(manualActive.presence, 'always');
+    assert.equal(manualActive.activePin.pinSource, 'rule_activation');
+    assert.equal(reviewCalls, callsBeforeSubmit, 'activation reuses the pass without another model call');
     // A second clarify-style activation gate check: user withdraw requires gesture.
     await assert.rejects(() => service.withdraw({ ruleId: manual.ruleId, userId: 'user-1', requestId: 'wd-manual-bad' }), (e) => e.code === 'M4_CONFIRMATION_REQUIRED');
     const withdrawn = await service.withdraw({ ruleId: manual.ruleId, userId: 'user-1', requestId: 'wd-manual', confirm: true });
@@ -158,18 +183,26 @@ test('M4SVC-B: clarify never activates; user confirmFinal creates a new immutabl
     assert.deepEqual(afterWithdrawProvider({ workspaceKey: 'C:/Work/Alpha' }).rules, []);
     afterWithdrawProvider.close();
     // Now user edits the wording of the first rule.
-    const revised = await service.confirmFinal({ ruleId: created.ruleId, baseVersionId: created.versionId, confirmedText: '收到新需求后先汇报，再继续当前步骤。', userId: 'user-1', requestId: 'req-b-cf1', confirm: true });
+    const revisedStaged = await service.confirmFinal({ ruleId: created.ruleId, baseVersionId: created.versionId, confirmedText: '收到新需求后先汇报，再继续当前步骤。', userId: 'user-1', requestId: 'req-b-cf1', confirm: true });
+    assert.equal(revisedStaged.activationState, 'passed_staged');
+    assert.equal(revisedStaged.presence, 'retrieve');
+    assert.equal(revisedStaged.activated, false);
+    assert.equal(revisedStaged.activePin, null);
+    assert.equal(revisedStaged.versionId !== created.versionId, true);
+    assert.equal(revisedStaged.revision, 2);
+    assert.equal(revisedStaged.originalText, '收到新需求后先汇报，再继续当前步骤。');
+    assert.equal(revisedStaged.confirmedText, '收到新需求后先汇报，再继续当前步骤。');
+    assert.equal(revisedStaged.versions.length, 2);
+    assert.equal(revisedStaged.versions[0].originalText, '收到新需求时立即汇报。');
+    assert.equal(revisedStaged.versions[0].confirmedText, '收到新需求时立即汇报。');
+    assert.equal(revisedStaged.versions[0].versionId, created.versionId);
+    assert.equal(revisedStaged.versions[1].originalText, '收到新需求后先汇报，再继续当前步骤。');
+    assert.equal(revisedStaged.text, '收到新需求后先汇报，再继续当前步骤。');
+    const revised = await activateRule(service, revisedStaged, 'req-b-cf1-activate');
     assert.equal(revised.activationState, 'active');
-    assert.equal(revised.versionId !== created.versionId, true);
-    assert.equal(revised.revision, 2);
-    assert.equal(revised.originalText, '收到新需求后先汇报，再继续当前步骤。');
-    assert.equal(revised.confirmedText, '收到新需求后先汇报，再继续当前步骤。');
-    assert.equal(revised.versions.length, 2);
-    assert.equal(revised.versions[0].originalText, '收到新需求时立即汇报。');
-    assert.equal(revised.versions[0].confirmedText, '收到新需求时立即汇报。');
-    assert.equal(revised.versions[0].versionId, created.versionId);
-    assert.equal(revised.versions[1].originalText, '收到新需求后先汇报，再继续当前步骤。');
-    assert.equal(revised.text, '收到新需求后先汇报，再继续当前步骤。');
+    assert.equal(revised.activated, true);
+    assert.equal(revised.presence, 'always');
+    assert.equal(revised.activePin.pinSource, 'rule_activation');
     const versions = await f.runtime.m4.read.listRuleVersions({ ruleId: created.ruleId });
     assert.equal(versions.length, 2);
     assert.equal(versions[0].originalText, '收到新需求时立即汇报。');
@@ -228,7 +261,9 @@ test('M4SVC-C: conflict -> user supersede_old -> fresh independent review -> ato
     const newText = '回答时先给结论，再补充理由。';
     const reviewer = reviewDriver();
     const service = createRuleService({ runtime: f.runtime, reviewer, clock: () => Date.now() });
-    const oldRule = await service.createUserRule({ text: oldText, scope: { kind: 'user', key: 'user' }, userId: 'user-1', requestId: 'c-old' });
+    const oldStaged = await service.createUserRule({ text: oldText, scope: { kind: 'user', key: 'user' }, userId: 'user-1', requestId: 'c-old' });
+    assert.equal(oldStaged.activationState, 'passed_staged');
+    const oldRule = await activateRule(service, oldStaged, 'c-old-activate');
     assert.equal(oldRule.activationState, 'active');
     reviewer.state.mode = 'conflict'; reviewer.state.targetRuleId = oldRule.ruleId;
     const n = await service.createUserRule({ text: newText, scope: { kind: 'user', key: 'user' }, userId: 'user-1', requestId: 'c-new' });
@@ -261,19 +296,29 @@ test('M4SVC-C: conflict -> user supersede_old -> fresh independent review -> ato
     assert.equal(before.decisions.length, 0);
     assert.equal(before.activationState, 'conflict');
     reviewer.state.mode = 'pass';
-    const arbitrated = await service.arbitrate({ ...base, requestId: 'c-arb', confirm: true, note: '用户确认新规则优先并取代旧规则' });
+    const arbitratedStaged = await service.arbitrate({ ...base, requestId: 'c-arb', confirm: true, note: '用户确认新规则优先并取代旧规则' });
     assert.equal(reviewer.calls.length, 3);
     // Fresh review saw the effective-rule delta: the to-be-superseded old rule is excluded, not silently ignored.
     assert.equal(reviewer.calls[2].input.existingEffectiveRules.length, 0);
-    assert.equal(arbitrated.activationState, 'active');
-    assert.equal(arbitrated.activated, true);
-    assert.equal(arbitrated.presence, 'always');
-    assert.equal(arbitrated.decisions.length, 1);
-    assert.equal(arbitrated.decisions[0].choice, 'supersede_old');
-    assert.equal(arbitrated.decisions[0].targetRuleId, oldRule.ruleId);
-    assert.equal(arbitrated.decisions[0].resolved, true);
-    assert.equal(arbitrated.latestReview.status, 'pass');
-    assert.equal(arbitrated.activePin.pinSource, 'rule_activation');
+    assert.equal(arbitratedStaged.activationState, 'passed_staged');
+    assert.equal(arbitratedStaged.activated, false);
+    assert.equal(arbitratedStaged.presence, 'retrieve');
+    assert.equal(arbitratedStaged.activePin, null);
+    assert.equal(arbitratedStaged.decisions.length, 1);
+    assert.equal(arbitratedStaged.decisions[0].choice, 'supersede_old');
+    assert.equal(arbitratedStaged.decisions[0].targetRuleId, oldRule.ruleId);
+    assert.equal(arbitratedStaged.decisions[0].resolved, true);
+    assert.equal(arbitratedStaged.latestReview.status, 'pass');
+    // The fresh pass alone must not displace the old rule; the explicit activation is the atomic switch.
+    assert.equal((await service.getRuleView({ ruleId: oldRule.ruleId })).activationState, 'active');
+    assert.deepEqual((await f.runtime.m4.read.listActiveRules({})).map((r) => r.ruleId), [oldRule.ruleId]);
+    const arbitrated = await activateRule(service, arbitratedStaged, 'c-arb-activate');
+    const arbitratedActive = arbitrated;
+    assert.equal(arbitratedActive.activationState, 'active');
+    assert.equal(arbitratedActive.activated, true);
+    assert.equal(arbitratedActive.presence, 'always');
+    assert.equal(arbitratedActive.activePin.pinSource, 'rule_activation');
+    assert.equal(reviewer.calls.length, 3, 'activation confirmation does not call the model again');
     const oldAfter = await service.getRuleView({ ruleId: oldRule.ruleId });
     assert.equal(oldAfter.activationState, 'superseded');
     assert.equal(oldAfter.presence, 'retrieve');
@@ -331,7 +376,8 @@ test('M4SVC-D: edit_text is a blocking decision that only a user-confirmed new v
     assert.equal(edited.decisions[0].resolved, false);
     assert.equal(edited.activePin, null);
     await assert.rejects(() => service.retryReview({ ruleId: e.ruleId, userId: 'user-1', requestId: 'd-retry-blocked' }), (err) => err.code === 'M4_REVIEW_NOT_RETRYABLE');
-    await assert.rejects(() => service.activateIfEligible({ ruleId: e.ruleId, userId: 'user-1', requestId: 'd-act-blocked', confirm: true }), (err) => err.code !== undefined);
+    assert.equal(typeof service.activateIfEligible, 'undefined', 'no legacy activation bypass remains exposed');
+    await assert.rejects(() => activateRule(service, edited, 'd-act-blocked'), (err) => ['M4_REVIEW_NOT_PASS', 'M4_ACTIVATION_BLOCKED', 'M4_CONFLICT_UNRESOLVED', 'M4_REVIEW_STALE'].includes(err.code));
     // Retrying with an unchanged/earlier version or active state is refused; edit_text never activates as-is.
     await assert.rejects(() => service.arbitrate({ ...base, choice: 'keep_old', requestId: 'd-flip', confirm: true }), (err) => err.code === 'M4_VERSION_CONFLICT');
     reviewer.state.mode = 'pass';
@@ -339,12 +385,20 @@ test('M4SVC-D: edit_text is a blocking decision that only a user-confirmed new v
     const callsBefore = reviewer.calls.length;
     const revised = await service.confirmFinal({ ruleId: e.ruleId, baseVersionId: e.versionId, confirmedText: finalText, userId: 'user-1', requestId: 'd-final', confirm: true });
     assert.equal(reviewer.calls.length, callsBefore + 1);
-    assert.equal(revised.activationState, 'active');
-    assert.equal(revised.presence, 'always');
+    assert.equal(revised.activationState, 'passed_staged');
+    assert.equal(revised.presence, 'retrieve');
+    assert.equal(revised.activated, false);
+    assert.equal(revised.activePin, null);
     assert.equal(revised.revision, 2);
     assert.equal(revised.text, finalText);
     assert.equal(revised.latestReview.status, 'pass');
-    assert.equal(revised.activePin.pinSource, 'rule_activation');
+    assert.equal(reviewer.calls.length, callsBefore + 1, 'one fresh independent review; no second model call at activation');
+    assert.deepEqual((await createProtectedRulesProvider({ dataDir: f.data }))({ workspaceKey: 'C:/Work/Beta' }).rules, [], 'a staged pass is not delivered to the assembler');
+    const revisedActive = await activateRule(service, revised, 'd-final-activate');
+    assert.equal(revisedActive.activationState, 'active');
+    assert.equal(revisedActive.presence, 'always');
+    assert.equal(revisedActive.activePin.pinSource, 'rule_activation');
+    assert.equal(reviewer.calls.length, callsBefore + 1);
     const rawReviews = await f.runtime.m4.read.listReviews({ ruleId: e.ruleId });
     assert.equal(rawReviews.length, 2);
     assert.ok(rawReviews.some((r) => r.status === 'clarify' && r.versionId === e.versionId));
@@ -399,19 +453,27 @@ test('M4SVC-E: failed or tampered reviews never activate; error attempt is prese
     assert.equal(p.reviews.length, 1);
     assert.equal(p.reviews[0].usage.inputTokens, 7);
     assert.equal(p.attempts, undefined);
-    await assert.rejects(() => service.activateIfEligible({ ruleId: p.ruleId, userId: 'user-1', requestId: 'e-act-error', confirm: true }), (err) => err.code === 'M4_ACTIVATION_BLOCKED' || err.code === 'M4_REVIEW_NOT_PASS');
+    assert.equal(typeof service.activateIfEligible, 'undefined');
+    await assert.rejects(() => activateRule(service, p, 'e-act-error'), (err) => err.code === 'M4_ACTIVATION_BLOCKED' || err.code === 'M4_REVIEW_NOT_PASS');
+    await assert.rejects(() => activateRule(service, p, 'e-act-error'), (err) => err.code === 'M4_ACTIVATION_BLOCKED' || err.code === 'M4_REVIEW_NOT_PASS');
     let provider = createProtectedRulesProvider({ dataDir: f.data });
     assert.deepEqual(provider({ workspaceKey: 'C:/Work/Beta' }).rules, []);
     mode = 'pass';
     const retried = await service.retryReview({ ruleId: p.ruleId, userId: 'user-1', requestId: 'e-retry' });
-    assert.equal(retried.activationState, 'active');
-    assert.equal(retried.activated, true);
+    assert.equal(retried.activationState, 'passed_staged');
+    assert.equal(retried.activated, false);
+    assert.equal(retried.presence, 'retrieve');
+    assert.equal(retried.activePin, null);
     assert.equal(retried.latestReview.status, 'pass');
     assert.equal(retried.effectiveReview.status, 'pass');
     assert.equal(retried.reviews.length, 2);
     assert.equal(retried.reviews[0].status, 'error');
     assert.equal(retried.reviews[1].status, 'pass');
-    assert.equal(retried.activePin.pinSource, 'rule_activation');
+    const pActive = await activateRule(service, retried, 'e-retry-activate');
+    assert.equal(pActive.activationState, 'active');
+    assert.equal(pActive.activated, true);
+    assert.equal(pActive.presence, 'always');
+    assert.equal(pActive.activePin.pinSource, 'rule_activation');
     // A reviewer claiming pass with a mismatched reviewed-text hash is recorded as a failed attempt, never as pass.
     mode = 'tamper';
     const t = await service.createUserRule({ text: '代码块必须标注语言。', scope: { kind: 'user', key: 'user' }, userId: 'user-1', requestId: 'e-t' });
@@ -426,10 +488,17 @@ test('M4SVC-E: failed or tampered reviews never activate; error attempt is prese
     assert.deepEqual(activeBefore.map((r) => r.ruleId), [p.ruleId]);
     mode = 'pass';
     const tRetried = await service.retryReview({ ruleId: t.ruleId, userId: 'user-1', requestId: 'e-t-retry' });
-    assert.equal(tRetried.activationState, 'active');
+    assert.equal(tRetried.activationState, 'passed_staged');
+    assert.equal(tRetried.activated, false);
+    assert.equal(tRetried.presence, 'retrieve');
+    assert.equal(tRetried.activePin, null);
     assert.equal(tRetried.reviews.length, 2);
     assert.equal(tRetried.reviews[0].status, 'error');
     assert.equal(tRetried.reviews[1].status, 'pass');
+    const tActive = await activateRule(service, tRetried, 'e-t-retry-activate');
+    assert.equal(tActive.activationState, 'active');
+    assert.equal(tActive.presence, 'always');
+    assert.equal(tActive.activePin.pinSource, 'rule_activation');
     provider.close(); provider = createProtectedRulesProvider({ dataDir: f.data });
     assert.deepEqual(provider({ workspaceKey: 'C:/Work/Beta' }).rules.map((r) => r.text).sort(), ['代码块必须标注语言。', '回答必须引用证据链接。'].sort());
     provider.close();
@@ -441,7 +510,9 @@ test('M4SVC-F: pass goes stale when effective rules change; stale pass cannot ac
   try {
     const reviewer = reviewDriver();
     const service = createRuleService({ runtime: f.runtime, reviewer, clock: () => Date.now() });
-    const baseRule = await service.createUserRule({ text: '基础规则：所有回答用简体中文。', scope: { kind: 'user', key: 'user' }, userId: 'user-1', requestId: 'f-base' });
+    const baseStaged = await service.createUserRule({ text: '基础规则：所有回答用简体中文。', scope: { kind: 'user', key: 'user' }, userId: 'user-1', requestId: 'f-base' });
+    assert.equal(baseStaged.activationState, 'passed_staged');
+    const baseRule = await activateRule(service, baseStaged, 'f-base-activate');
     assert.equal(baseRule.activationState, 'active');
     assert.equal(reviewer.calls.length, 1);
     const nomineeText = '补充规则：每次回答末尾附风险提示。';
@@ -460,15 +531,19 @@ test('M4SVC-F: pass goes stale when effective rules change; stale pass cannot ac
     assert.equal(staged.reviews.length, 1);
     assert.equal(reviewer.calls[1].input.existingEffectiveRules.length, 1);
     const firstReviewId = staged.latestReview.reviewId;
-    const extraRule = await service.createUserRule({ text: '新增规则：所有表格都要有标题。', scope: { kind: 'user', key: 'user' }, userId: 'user-1', requestId: 'f-extra' });
-    assert.equal(extraRule.activationState, 'active');
+    const extraStaged = await service.createUserRule({ text: '新增规则：所有表格都要有标题。', scope: { kind: 'user', key: 'user' }, userId: 'user-1', requestId: 'f-extra' });
+    assert.equal(extraStaged.activationState, 'passed_staged');
     assert.equal(reviewer.calls[2].input.existingEffectiveRules.length, 1);
+    const extraRule = await activateRule(service, extraStaged, 'f-extra-activate');
+    assert.equal(extraRule.activationState, 'active');
     const staleView = await service.getRuleView({ ruleId: nominee.ruleId });
     assert.equal(staleView.activationState, 'passed_staged');
     assert.equal(staleView.activationBlockers.some((b) => b.code === 'M4_REVIEW_STALE'), true);
     assert.equal(staleView.canRetryReview, true);
     assert.equal(staleView.canSubmitInitial, true);
-    await assert.rejects(() => service.activateIfEligible({ ruleId: nominee.ruleId, userId: 'user-1', requestId: 'f-act-stale', confirm: true }), (err) => err.code === 'M4_REVIEW_STALE' || (Array.isArray(err.details && err.details.blockers) && err.details.blockers.some((b) => b.code === 'M4_REVIEW_STALE')));
+    await assert.rejects(() => activateRule(service, staleView, 'f-act-stale'), (err) => ['M4_HASH_MISMATCH', 'M4_CONFIRMATION_REQUIRED', 'M4_REVIEW_STALE', 'M4_ACTIVATION_BLOCKED'].includes(err.code) || (Array.isArray(err.details && err.details.blockers) && err.details.blockers.some((b) => b.code === 'M4_REVIEW_STALE')));
+    assert.equal(typeof service.activateIfEligible, 'undefined');
+    await assert.rejects(() => activateRule(service, staleView, 'f-act-stale'), (err) => ['M4_HASH_MISMATCH', 'M4_CONFIRMATION_REQUIRED', 'M4_REVIEW_STALE', 'M4_ACTIVATION_BLOCKED'].includes(err.code) || (Array.isArray(err.details && err.details.blockers) && err.details.blockers.some((b) => b.code === 'M4_REVIEW_STALE')));
     const refreshed = await service.retryReview({ ruleId: nominee.ruleId, userId: 'user-1', requestId: 'f-review-2' });
     assert.equal(reviewer.calls.length, 4);
     assert.notEqual(refreshed.latestReview.reviewId, firstReviewId);
@@ -482,12 +557,22 @@ test('M4SVC-F: pass goes stale when effective rules change; stale pass cannot ac
     // Model nomination never becomes authoritative text without the user's explicit submit.
     const submitted = await service.submitInitial({ ruleId: nominee.ruleId, userId: 'user-1', requestId: 'f-submit', confirm: true });
     assert.equal(reviewer.calls.length, 4);
-    assert.equal(submitted.activationState, 'active');
-    assert.equal(submitted.activated, true);
-    assert.equal(submitted.presence, 'always');
+    assert.equal(submitted.activationState, 'passed_staged');
+    assert.equal(submitted.activated, false);
+    assert.equal(submitted.presence, 'retrieve');
+    assert.equal(submitted.activePin, null);
     assert.equal(submitted.confirmedText, nomineeText);
-    assert.equal(submitted.activePin.pinSource, 'rule_activation');
     assert.equal(submitted.latestReview.reviewId, refreshed.latestReview.reviewId);
+    assert.equal(reviewer.calls.length, 4, 'submitting the text reuses the non-stale pass');
+    assert.deepEqual((await service.getRuleView({ ruleId: nominee.ruleId })).activationBlockers, []);
+    const nominatedActive = await activateRule(service, submitted, 'f-activate');
+    assert.equal(nominatedActive.activationState, 'active');
+    assert.equal(nominatedActive.activated, true);
+    assert.equal(nominatedActive.presence, 'always');
+    assert.equal(nominatedActive.confirmedText, nomineeText);
+    assert.equal(nominatedActive.activePin.pinSource, 'rule_activation');
+    assert.equal(nominatedActive.latestReview.reviewId, refreshed.latestReview.reviewId);
+    assert.equal(reviewer.calls.length, 4, 'the separate activation confirmation never calls the model');
     const provider = createProtectedRulesProvider({ dataDir: f.data });
     assert.deepEqual(provider({ workspaceKey: 'C:/Work/Beta' }).rules.map((r) => r.id).sort(), [baseRule.ruleId, extraRule.ruleId, nominee.ruleId].sort());
     provider.close();
