@@ -1,0 +1,2623 @@
+运行 current 全部：295 个文件（顺序执行，遇失败停止）
+  ok   manifest 丢失 + flat 族文件都在：重建保留全部行，布局仍 family-flat
+  ok   manifest 丢失 + 族文件被截断（根索引仍声明 2 行）：报分片不一致，不静默丢行
+  ok   manifest 丢失 + 同 count 内容被改：抛 hash 不符（带声明/实际前 8 位）
+  ok   已提交缩族（文件 + 根索引同步、manifest 未写）：自愈为实际行数
+  ok   已提交整族移除（文件删、根索引去条目、manifest 未写）：自愈为剩余行
+  ok   外部追加行（未改索引）：自愈保留新增行
+  ok   外进程锁忙 + 需要重建：降级读旧 manifest，不抛、不读到半态
+  ok   外进程锁忙 + manifest 丢失：明确报锁忙，不能读成空库
+
+8 passed, 0 failed
+ok [1/295] kernel/tests/flat-rebuild-recovery.test.mjs（32704ms）
+  ok   manifest 声明 hash 与分片不符（_index 不认该文件）：抛 hash 不符，不是 ReferenceError
+  ok   _index 声明 hash 与分片不符：抛 hash 不符，且带声明/实际 hash 前 8 位
+  ok   分片行数少于 manifest 声明：抛 count 不符，不是 ReferenceError
+  ok   正常库：重建照旧成功（修复没把正常路径变成报错）
+
+4 passed, 0 failed
+ok [2/295] kernel/tests/manifest-rebuild-lockbusy.test.mjs（437ms）
+  ok   状态抽象与 Python 逐字段一致（tokens / cgrams / artifacts / actions）
+  ok   黄金样例来自本地 fixture，且规模符合预期
+  ok   优势估计对齐：做个研学课的 PPT（k=8）
+  ok   优势估计对齐：常规课课件要改一下（k=8）
+  ok   优势估计对齐：PPT 页码不对（k=8）
+  ok   优势估计对齐：给 PPT 加一页（k=8）
+  ok   优势估计对齐：做一节课的任务单（k=8）
+  ok   优势估计对齐：机器人动作要左右镜像（k=8）
+  ok   优势估计对齐：编程板程序报错，帮我修复（k=8）
+  ok   优势估计对齐：把数据做成 xlsx（k=8）
+  ok   优势估计对齐：整理经验库面板（k=8）
+  ok   优势估计对齐：抓个网页看看（k=8）
+  ok   优势估计对齐：做个研学课的 PPT（k=3）
+  ok   优势估计对齐：做个研学课的 PPT（k=8）
+  ok   优势估计对齐：从没做过的任务（k=5）
+  ok   未验证做法被标 unverified，且置信度折减
+  ok   乐观估计有封顶：未验证做法的优势不超过已验证最大优势 × 0.9（Q̂ 层面）
+  ok   空库不抛错：无邻居时 V̂ 为 0，候选按乐观值排
+  ok   同一输入两次调用结果一致（纯函数、无隐藏状态）
+
+结果：通过 19 项，失败 0 项
+ok [3/295] kernel/tests/kernel.test.mjs（152ms）
+  ok   自然短意图「做个研学课 PPT」必须召得回，且插页那条排第一
+  ok   artifact 别名归一：pptx / 幻灯片 / 课件 命中同一组
+  ok   artifact 组只收产物名词：动作别名「推送」不算 git（2026-11-07 修）
+  ok   无关意图不假召回（阈值以上也不行）
+  ok   阈值与常量对外可见，便于审计
+  ok   全成功库：mode=evidence + degenerate，rank_score 改按证据强度
+  ok   有对照：失败做法不被取代，两条都在（负样本必须留着）
+  ok   有对照：auto→mode=blend，成功做法 advantage 为正、失败为负，且排在前
+  ok   空库：不抛错，mode=evidence 且 note 提示先照常做再记录
+  ok   写入清洗：note 里的 </note> 与 <parameter> 残渣被剥掉
+  ok   engram_type assign：定点改挂类型，不动 hits、不新增条
+  ok   回报口径只有一份：与非参数 critic 的 OUTCOME_SCORES 对齐
+
+结果：通过 12 项，失败 0 项
+ok [4/295] kernel/tests/recall.test.mjs（27266ms）
+  ok   resolveRetrievalMode：四档原样、大小写与空白归一、非法值一律 auto
+  ok   auto：有对照库→mode=blend / rankMode=auto，好坏做法仍按 Â 分到两侧
+  ok   auto：单条库退化→mode=evidence / rankMode=auto
+  ok   auto + rankBlend=false：不退化时走 advantage
+  ok   显式 advantage：mode=advantage / rankMode=advantage，按 Â×置信度 排序
+  ok   显式 advantage：退化库不被改判成 evidence
+  ok   显式 evidence：mode=evidence，rank_score 改写成 evidence_strength
+  ok   显式 blend：mode=blend 且 rankMode 记录请求值
+  ok   engram_recall：瘦身回执带 mode+rankMode，usage 行同时记两者
+
+retrieval-mode-046: 9 passed, 0 failed
+ok [5/295] kernel/tests/retrieval-mode-046.test.mjs（24265ms）
+  ok   isUnknownVerdict：只认 outcome=unknown；normalizeUnknownMode 只认 legacy
+  ok   estimateStateValue：3 success + 5 unknown → 0.8（legacy 0.3）
+  ok   仅 unknown 的动作按未验证处理：q=0.8、support=0、attempted=true
+  ok   已验证动作不受过滤影响：support=3、q=0.8、attempted=false
+  ok   从未出现过的动作：filter 用 V̂=0.8，legacy 用 V̂=0.3（回退等价）
+  ok   全 unknown：V=0，动作 q=0.5、support=0、attempted=true
+  ok   同动作 1 成功 + 2 unknown：只按成功算（support=1、q=0.8）；legacy 仍算 3 条
+  ok   estimateAdvantages：V̂=0.8；unknown 动作 attempted=true 且 evidence 仍含 5 条
+  ok   estimateAdvantages legacy：V̂=0.3；unknown 邻居按已判定算（support=5）
+  ok   rankExperiences：默认 filter；unknown 候选 attempted=true、support=0
+  ok   rankExperiences：criticUnknownMode=legacy 恢复 0.45.0 口径（V̂=0.4）
+  ok   engram_recall 瘦身回执：unknown 候选带 attempted=true；legacy 配置下不带
+
+critic-filter-046: 12 passed, 0 failed
+ok [6/295] kernel/tests/critic-filter-046.test.mjs（30812ms）
+  ok   拒绝真实库/外部路径：缺 --data-dir、os.tmpdir、--out 越界都返回 code 2
+  ok   _tmp 小副本：四档都给出完整字段，且不往副本写 .cache
+  ok   同副本两次运行：三个比率完全一致，P50 波动 ≤20%（绝对值至少 5ms）
+
+eval-policy-046: 3 passed, 0 failed
+ok [7/295] kernel/tests/eval-policy-046.test.mjs（633ms）
+  ok   描述含环境特有判据三条与唯一判断标准
+  ok   不按模型大小分档，也不暴露 recordPolicy/两套规则
+  ok   原有的族/方向/拒记契约仍在
+  ok   engram_recall 的档位语义仍写着 advantage/evidence
+
+record-prompt-046: 4 passed, 0 failed
+ok [8/295] kernel/tests/record-prompt-046.test.mjs（191ms）
+  ok   新增：第一条写入是 added
+  ok   重复：同意图同做法 → 就地更新，hits+1，不新增行
+  ok   近似替换：同类型不同做法 → 新条 + 旧条 superseded_by
+  ok   过滤：可见经验排除已被取代的旧条
+  ok   排序：只对可见经验排序，返回优势/置信度/证据
+  ok   软删：forget 后不可见但仍在文件里
+  ok   墓碑 TTL：过期的软删行被物理清理
+  ok   观测：listInsights / graph / stats 形状正确
+  ok   持久化：writeStore 后 readStore 内容一致
+  ok   类型按需创建 + 近似合并 + 泛化名 + 上限 + 每日上限
+  ok   先有经验、没有业务类型也要补默认分类
+  ok   首次初始化才种默认分类；已有分类不覆盖
+  ok   跟随配置：从记忆插件状态里读 Provider 数据目录
+  ok   可换机器：无配置时数据目录从 DSH_HOME 派生，不落进程工作目录
+  ok   可换机器：记忆插件自定义存储根走 MNEMON_DATA_DIR
+  ok   不开配置也能定位：从 profile 的 cordis.patch.yml 读 mnemon 的 dataDir
+  ok   环境缺省也能定位：扫 $DSH_HOME/profiles/* 的 cordis.patch.yml，跳过 backup-*
+  ok   环境缺省也能定位：从 cwd 祖先链找 .mnemon
+  ok   显式配置优先：给了 mnemonDataDir 就不去扫 profile
+
+结果：通过 19 项，失败 0 项
+ok [9/295] kernel/tests/store.test.mjs（10296ms）
+  ok   空库：readStore 挂上 clusters，且至少含「未分类」
+  ok   写入后：经验归入 type 对应的簇，count 同步
+  ok   未分类经验：typeId 缺失时不崩，归「未分类」统计
+  ok   损坏数据：typeId 指向不存在的类型 → 归「未分类」，不新建簇
+  ok   签名：artifacts / tokens / cgrams 从 intent+action 聚合，note 不参与
+  ok   签名：频次排序，top 上限生效
+  ok   聚类状态：clusterStateOf 可被 similarityV2 比较，且相关意图得分高于无关意图
+  ok   统计：success / fail 按 G 符号、uses 按 hits 累加、lastUsedAt 取最大
+  ok   被取代 / 删除的经验不计入统计
+  ok   幂等：连续 ensureClusters 结果一致
+  ok   派生不夹带：分片记录里没有 clusters，manifest 只是缓存，readStore 重算
+  ok   类型管理：rename 后簇名同步，签名重算
+  ok   类型管理：merge 后经验归入目标簇
+  ok   类型管理：assign 后簇 count 迁移
+  ok   类型管理：delete 后经验归「未分类」簇
+  ok   clusterIdOf：空值兜底「未分类」，未知 typeId 原样返回（由 ensureClusters 决定归属）
+  ok   refreshClusters 返回与 ensureClusters 相同结果
+  ok   路由：有签名的簇能接住同类意图
+  ok   路由：无信号意图回退全库，不硬塞一个簇
+  ok   路由：空簇不参与（没有签名，不能靠手写描述硬接）
+  ok   路由：门槛可调，minScore=0 时总能选出一个簇
+
+结果：通过 21 项，失败 0 项
+ok [10/295] kernel/tests/cluster.test.mjs（312ms）
+  ok   常量对外可见，FEEDBACK_RESULTS 只有三种
+  ok   helped：G 按 EMA 上调，计数与日志落位，不动 hits / outcome
+  ok   hurt：两次把正回报拉到负数（一次不翻符号）
+  ok   neutral：只计数，G 不变
+  ok   clamp：G 不超过 1、不低于 -1
+  ok   日志上限：超过 20 条只留最近
+  ok   拒绝：未知 id / 非法 result / 已删除 / 已被取代
+  ok   hurt 到负回报后，这条经验不再排第一
+  ok   簇统计跟随反馈：G 转负后 success→fail
+  ok   engram_feedback 注册，参数 schema 完整（id 必填，result 可省略三选一，signal 二选一）
+  ok   工具：落盘 + 召回证据带 feedback 计数（无反馈时不占字段）
+  ok   提示里的 η 跟随配置：feedbackEta=0.5 时 hint 不能还写 0.35
+  ok   P2-2 工具：仅 signal 调用通过（result 省略），分账不改 G/outcome/helped-hurt 且落盘
+  ok   P2-2 工具：result+signal 同时给则两账都记、单次落盘且互不覆盖
+  ok   P2-2 工具：result 与 signal 皆无报旧错；非法 signal / 技能 signal 被拒
+
+结果：通过 15 项，失败 0 项
+ok [11/295] kernel/tests/feedback.test.mjs（63415ms）
+  ok   replayFeedback：按顺序重放 helped/hurt，逐步 EMA、封顶 ±1
+  ok   重记只改基准：同符号更新后，G = 新基准 + 旧反馈历史
+  ok   同符号失败重记：G = -0.6 + 旧 hurt 历史，不被重置
+  ok   neutral 不动 G、不标 feedback；events 仍进日志
+  ok   日志封顶：超过 20 条只保留最近 20 条，G 按保留的事件重放
+  ok   neutral 洪水不能把 hurt 挤出窗口、洗白 G
+  ok   分支判符号用基准回报：成功但被 hurt 两次，重记失败要新开负条
+  ok   旧数据迁移：无 GOutcome 读入时补基准，有日志则按日志重放
+  ok   迁移保真：没有反馈日志的旧行保持原 G，不被 outcome 基准覆盖
+  ok   迁移：GSource=feedback 但没有日志时，保持原 G（不能重置成 outcome 基准）
+
+结果：通过 10 项，失败 0 项
+ok [12/295] kernel/tests/feedback-replay.test.mjs（424ms）
+  ok   超窗事件在写入时折叠进 GOutcome，日志只留窗口内事件
+  ok   全部超窗：日志清空，G 等于折叠后的基准
+  ok   decayDays=0 关闭折叠
+  ok   读时绝不折叠：writeStore 后连读两次，日志与 G 不变
+  ok   终身计数不因折叠丢失；折叠时间可查
+  ok   重记：先折叠旧事件再换新基准，未过期事件继续生效
+
+结果：通过 6 项，失败 0 项
+ok [13/295] kernel/tests/feedback-decay.test.mjs（308ms）
+  ok   成功退休同做法的负样本：软隐 + history，不删数据
+  ok   退休条不参与召回
+  ok   再次失败 → 复活退休负样本，不新开重复条
+  ok   对退休条反馈会报错（提示会复活）
+  ok   取代目标忽略退休条
+  ok   类型统计不含退休条
+  ok   删除退休条照常（墓碑）
+
+结果：通过 7 项，失败 0 项
+ok [14/295] kernel/tests/retire.test.mjs（48932ms）
+  ok   反馈不写 history（feedback_log 已是同一事实）
+  ok   裁剪写 feedbackTrimmed：累计 dropped + byResult，能和终身计数对上
+  ok   终身计数与窗口分开：hurt=25、window=20，G 只按窗口重放
+  ok   neutral 洪水裁掉的是 neutral，不动 hurt 事件
+  ok   反馈不占 history：60 次反馈后历史仍为空
+  ok   brief 标清终身计数与重放窗口
+
+结果：通过 6 项，失败 0 项
+ok [15/295] kernel/tests/feedback-ledger.test.mjs（119694ms）
+  ok   有反馈日志的旧行：报出重算行数、最大 Δ 与样例
+  ok   文件与读后一致：migrated=0
+  ok   没有文件：available=false，不抛错
+
+结果：通过 3 项，失败 0 项
+ok [16/295] kernel/tests/audit-migration.test.mjs（251ms）
+  ok   buildTools 只注册 engram_* 九个工具
+  ok   源码与活文档不残留旧工具名 exp_*（tools/ 的旧名守卫断言除外）
+  ok   被动召回提示块头部用产品名「忆痕」
+
+3 passed, 0 failed
+ok [17/295] kernel/tests/tool-names-engram.test.mjs（831ms）
+  ok   两个工具都注册，参数 schema 完整
+  ok   engram_recall：intent 与 skill 都不给时明确报错
+  ok   engram_record：首次写入 added，落盘到分片 + manifest
+  ok   engram_record：重复写入就地更新 hits
+  ok   engram_record：不同做法 → 新条 + 旧条 superseded
+  ok   engram_recall：返回排序、过滤旧条、带证据
+
+结果：通过 6 项，失败 0 项
+ok [18/295] kernel/tests/tools.test.mjs（30868ms）
+  ok   插件入口：name / inject / apply 存在
+  ok   apply：ctx.tools 直接注册七个工具
+  ok   apply：没有 ctx.tools 时经 inject 回退注册
+  ok   每轮提示：renderHint 含类型目录/上限且有长度上限
+  ok   apply：带事件上下文时注册自动记录钩子
+  ok   apply：工具写读同一 dataDir
+
+结果：通过 6 项，失败 0 项
+ok [19/295] kernel/tests/plugin.test.mjs（30046ms）
+✔ isDeliverTool: 写/跑/导出算，只读与记忆自身不算 (1.8272ms)
+✔ isRecordableIntent: 寒暄/推进词/时间戳不记 (0.6766ms)
+✔ summarizeProcess: 只留交付动作，连续重复合并 (1.0127ms)
+✔ buildAutoRecord: 没有交付动作 → null (0.5226ms)
+✔ buildAutoRecord: 模型本回合已 engram_record → null（不重复记） (0.2238ms)
+✔ buildAutoRecord: 0.51 B-07 起按交付动作判 outcome（成功+失败 → partial），note 带过程与产物 (4.1708ms)
+✔ intentOfTurn: 取本回合用户输入（上一回合结束后的第一条） (0.5508ms)
+✔ createAutoRecorder: 回合收尾时调用 engram_record 落一条经验 (238.0162ms)
+✔ createAutoRecorder: 只读回合不落库 (51.2499ms)
+✔ createAutoRecorder: autoRecord=false 完全关闭 (45.9879ms)
+✔ isRecordableIntent: 宿主注入的提醒不当意图 (0.2663ms)
+✔ autoTagsOf: 动作能从真实命令里认出来（对象面已删，路径不再产对象标签） (0.5236ms)
+✔ autoTagsOf: 认不出对象就不硬凑标签 (0.3477ms)
+✔ buildAutoRecord: 自动记录自带 context 标签 (0.5187ms)
+✔ intentOfTurn: 本回合先说宿主提醒，仍取后面那条真实用户消息 (0.1704ms)
+✔ intentOfTurn: 只有宿主提醒时不硬凑上一条（返回空 → 不记） (0.1084ms)
+✔ autoTagsOf：命令正文里的标签字面量不当对象/动作标签（0.24.1 回归） (0.3513ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 358.0755
+ok [20/295] kernel/tests/auto-record.test.mjs（645ms）
+✔ autoOutcomeOf：判据固定（成功/失败/混合/判不出） (1.6944ms)
+✔ buildAutoRecord：交付动作全成功 → success + outcomeSource=auto (3.341ms)
+✔ buildAutoRecord：交付动作全失败 → failed，失败工具名落 obstacles (2.2156ms)
+✔ buildAutoRecord：成功与失败都有 → partial，obstacles 去重截断 (0.6235ms)
+✔ buildAutoRecord：config.autoRecordOutcome=false 时不写 outcome（回滚位） (0.4418ms)
+✔ store：自动记录的 outcomeSource/obstacles 真落库；手动记录不带 (15759.5401ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15778.4302
+ok [21/295] kernel/tests/auto-record-outcome.test.mjs（16090ms）
+  ok   credentialTarget：只有 http(s) 远端能交给 git credential
+  ok   credentialLines / parseCredential 往返一致（空行结尾、跳过空值）
+  ok   掩码只露头尾；isPlainToken 认得出 gho_ 明文
+  ok   resolveToken 顺序：显式 > 凭据管理器 > DPAPI 密文 > 空
+  ok   凭据档位：明文 / 加密 / 未登录；公开配置剔除 token 与密文
+  ok   迁移：明文 → DPAPI 密文、留 settings.json.bak、token 不再落盘
+  ok   迁移：已是 DPAPI 密文时不动（不重封、不丢密文）
+  ok   迁移：已有 .bak 不覆盖（更早的回滚点优先）
+  ok   迁移：明文直接用 DPAPI 封存（不再走 approve）
+  ok   迁移：DPAPI 不可用 → 仍删明文并说明要重新登录
+  ok   没有明文时迁移是空操作（不写盘、不建 .bak）
+  ok   真凭据管理器探测：只会回 helper 名字，不执行存储
+  ok   DPAPI 往返（仅 Windows）：密文不含原文、可解回原文
+  ok   resolveToken 默认不再碰系统凭据管理器（没显式 fill 就只认密文）
+  ok   ephemeralCredentialArgs：写一次性 store 文件、清空 helper 链、用完即删
+  ok   adoptSystemToken：旧版系统凭据一次性搬成 DPAPI 密文
+
+16 passed, 0 failed
+ok [22/295] kernel/tests/git-credential-b15.test.mjs（3034ms）
+  ok   清单：只算旧行与旧隐藏行，活跃条数不变
+  ok   执行：折叠旧用法、归档旧隐藏行、技能只留 3 份，active 前后一致
+  ok   归档可还原：还原后旧行回到库里，重复还原幂等
+  ok   没有旧数据时是空操作；没有 git 仓库时跳过提交
+
+4 passed, 0 failed
+ok [23/295] kernel/tests/retention-b16.test.mjs（927ms）
+  ok   bundledHelperSpec：走 git 的 ! 语法，node 与 helper 路径都带引号（空格/中文可用）
+  ok   availableCredentialHelper：wincred 可用走系统档；不可用回落到随包 helper；fresh 绕过缓存
+  ok   helper 协议（仅 Windows）：store → get 回原文 → erase → get 空，token 只在 stdin
+  ok   approve/fill/resolveToken 带 helperSpec（仅 Windows）：真凭据库往返，用完同 helper 擦除
+  ok   迁移：明文直接封成 DPAPI 密文（不再走 approve）
+
+5 passed, 0 failed
+ok [24/295] kernel/tests/credential-helper-b18.test.mjs（17058ms）
+✔ 钩子落库：0.51 B-07 起按工具成败落 outcome（单次成功 → success），intent/action/sessionId/turn 对得上 (3215.9378ms)
+✔ 钩子落库：同一回合重复触发 turn-stopping 只落一条 (3165.558ms)
+✔ 自动记录自带分类与标签：标签落库，对象面兜底选档案柜 (6257.9495ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12646.1491
+ok [25/295] kernel/tests/auto-record-store.test.mjs（12922ms）
+✔ record.execute 抛错：回合收尾不崩，审计留痕 (131.17ms)
+✔ 会话文件缺失：不记、不抛 (14.3224ms)
+✔ 没有工具调用：不触发记录 (36.9752ms)
+✔ 工具参数为 null / 对象异常：收集不崩 (0.3895ms)
+✔ runtime：没有脚本时提示按正文做；未知扩展名提示认不出解释器 (54.2654ms)
+✔ 全文安全上限：>30000 字符仍保留末尾 Resources 节 (0.7902ms)
+✔ buildAutoRecord：工具参数为 null 也不崩 (1.6751ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 247.9285
+ok [26/295] kernel/tests/auto-record-edge.test.mjs（412ms）
+✔ 闸②口径：intent 归一去空白/标点/全角，近重复高分、无关低分 (2.0213ms)
+✔ 闸②判定：只认同会话活记录，墓碑与别的会话不参与，阈值可调 (0.3749ms)
+✔ bumpNearDuplicate：hits+1 且 ts/lastSeenAt 推到当前 (20055.8993ms)
+✔ 闸②集成：同会话两回合同 intent 改不同文件 → 只 1 条且 hits=2 (3230.8827ms)
+✔ 闸③集成：每会话上限 1 时第二个不同 intent 不落 (3151.7495ms)
+✔ 默认值：autoRecord 默认开，两闸默认 0.9 / 30 (0.385ms)
+✔ autoRecord=false 彻底静默：不落库、不写 audit (48.9006ms)
+✔ 纯聊天：0 次工具调用不落 (44.7719ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 26553.3082
+ok [27/295] kernel/tests/auto-record-gates-b06.test.mjs（26815ms）
+✔ normalizeStepRewards: 越界夹到 -1..1，数字字符串也收 (2.2163ms)
+✔ normalizeStepRewards: 未给/空数组视为没给 (0.2547ms)
+✔ normalizeStepRewards: 非数组拒绝 (0.6505ms)
+✔ normalizeStepRewards: 非数字拒绝（null/boolean/对象/空串/NaN） (0.4429ms)
+✔ upsertExperience: 分步回报越界被夹紧，整条 G 取最弱步 (8.7923ms)
+✔ upsertExperience: 非法分步回报不落库 (0.4352ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 19.9243
+ok [28/295] kernel/tests/step-rewards.test.mjs（194ms）
+  ok   tool 存在且参数形状正确
+  ok   list：返回类型与使用条数，system 排最后
+  ok   labels：列出已有次级分类，供复用
+  ok   label：给单条经验补标签，超过 8 个明确报错
+  ok   create：新建类型，重复名报错
+  ok   rename：改名并同步经验引用
+  ok   merge：经验批量改挂到目标，源类型删除
+  ok   delete：经验归未分类，系统类型不可删
+  ok   异常：未知动作 / 未知类型
+
+结果：通过 9 项，失败 0 项
+ok [29/295] kernel/tests/type-tool.test.mjs（37108ms）
+  ok   RESIDUE_RE 与 audit 同口径：note 标签与 parameter 残渣都命中
+  ok   清洗 intent / note，不动 G / outcome / hits / 类型 / id
+  ok   幂等：再跑一次没有可改的
+  ok   清洗后 intent 会变空的条目跳过，不写坏
+  ok   已删/被取代的条目不在修正范围内（只治可见条目）
+
+结果：通过 5 项，失败 0 项
+ok [30/295] kernel/tests/fix-residue.test.mjs（204ms）
+  ok   engram_record 写一行：op / intent / action / outcome / typeName
+  ok   engram_recall 写一行：hit / candidates / mode / route / route_score / limit / ids / induction
+  ok   engram_feedback 写一行：result / G_before / G_after
+  ok   engram_type 写一行：op / target
+  ok   失败调用也留痕（ok:false + error），且原错误照常抛出
+  ok   usageLog:false 时完全不写（成功与失败都不写）
+  ok   intent 与 action 都截断到 120 字
+  ok   日志脱敏：家目录折叠、凭据样式打码
+  ok   轮转：产生 usage.jsonl.1；readUsage 跨文件读回，不会静默少计
+  ok   每行都是合法 JSON；行数随调用增长
+
+结果：通过 10 项，失败 0 项
+ok [31/295] kernel/tests/usage.test.mjs（172998ms）
+  ok   记忆 → 回想：正回报做法排在负回报前面，负样本仍被召回
+  ok   使用 → 更新：照 top1 再做一次，就地更新 hits 而不是新增
+  ok   用错 → 下沉：连败后原来排第一的会掉到负样本之后
+  ok   新成功做法 → 取代旧做法：旧条隐藏但保留
+  ok   失败样本不被成功清掉（负样本保留）
+  ok   同族 ≥3 条 → 归纳提示只给一句；不足 3 条 → 不给
+  ok   排序尊重可控假值：G=0.99 第一，G=-0.99 不进前三
+  ok   调用日志与行为一一对应：四段回路都留痕
+  ok   取代链 A→B→C：C 指向 B，不是回头改写 A
+  ok   再记一条已被取代的做法：复活它（而不是静默更新到隐藏条或新开重复条）
+  ok   反馈后重记成功：就地更新基准，但反馈历史保留、G 仍为负
+  ok   limit 只影响输出条数，不影响排名与 mode
+  ok   全负族：给出 warning，提醒别照做
+  ok   类型计数只算可见条（取代后 3 条应显示 1）
+
+结果：通过 14 项，失败 0 项
+ok [32/295] kernel/tests/sim-agent.test.mjs（132328ms）
+  ok   按步记（意图带步骤名）：4 条并存，失败只落第 4 步
+  ok   整条记：1 条，没有 steps，查不到哪一步失败
+  ok   行级统计：3 步成 + 整条败 = 60%（系统没有任务口径）
+  ok   召回配额：失败步骤在默认召回里必须留一席（回归）
+  ok   反馈粒度：hurt 只压那一条，整条经验不动
+  ok   同 action 先失败后成功：新开一条，负样本保留（回归）
+  ok   跨类型多步：一次召回能看到 3 个类型（簇内不足 3 条仍回退全库）
+  ok   归纳计数 = 候选条数（不是族规模），且现在含失败那一席
+  ok   已知缺陷：同一任务意图 + 不同步骤 action → 连锁取代，8 步只剩 1 条
+  ok   已知缺陷：整条做法与步骤同类型同意图，会跨粒度取代
+
+结果：通过 10 项，失败 0 项
+ok [33/295] kernel/tests/sim-multistep.test.mjs（60491ms）
+  ok   默认：没有任务字段时按独立整条任务记，taskId=自身 id、kind=task
+  ok   同任务 4 步：统计按任务算一次，失败取最弱一步
+  ok   同任务 8 步、全正、同意图：不再连锁取代
+  ok   跨任务同 action：不合并（两份经验各自保留）
+  ok   整条任务带 stepRewards：G=min(分步)，step_rewards 保留数组、failedStep 落库
+  ok   复活：A 被 B 取代后，A 又做成 → 解除隐藏、hits+1、B 的 supersedes 指针清空
+  ok   复活只认同任务：不同 taskId 的同名做法走新条
+  ok   删除的墓碑不自动复活：同做法再记 = 新条
+  ok   召回证据带 taskId / kind / stepIndex
+  ok   跨类型同名做法不复活（新条；旧条仍隐藏）
+  ok   正负翻转不复活：失败重记不能把成功条改成负的（新条保留成功条）
+  ok   无 taskId 的 step 不会复活别人任务里的 step1
+  ok   复活顶替现任：复活 A 后 B 被隐，C 取代的是当前的 A
+  ok   删除取代者：被它取代的那条自动回到可见
+  ok   outcome=failed + 全正 stepRewards：G 取 min(reward, 分步)，记成负
+  ok   整条 + 步骤混记：steps 只数步骤，不把整条算一步
+  ok   kind=step 但没给 stepIndex：不同步骤不互相取代
+  ok   召回证据带 stepTotal / failedStep
+
+结果：通过 18 项，失败 0 项
+ok [34/295] kernel/tests/task-steps.test.mjs（88445ms）
+  ok   取代：旧条写 superseded(by)，新条写 created(supersedes)
+  ok   复活：写 revived(displaced)，被顶替的现任写 superseded(reason=revived)
+  ok   复活链 A→B→C：复活 A 顶替当前的 C，B 保持隐藏
+  ok   删取代者：写 forgotten、清孤儿边、被取代条写 revived(superseder-deleted)
+  ok   step 没给 taskId：按意图自动归组，簇统计算 1 个任务
+  ok   history 封顶 50 条
+
+结果：通过 6 项，失败 0 项
+ok [35/295] kernel/tests/lifecycle.test.mjs（35825ms）
+  ok   复活过的条：证据带 lifecycle.revived + 时间
+  ok   普通条不带 lifecycle（不占字符）
+  ok   brief 提示复活过
+
+结果：通过 3 项，失败 0 项
+ok [36/295] kernel/tests/lifecycle-evidence.test.mjs（51068ms）
+  ok   同族 3 条（2 正 1 负）→ 候选规则含共同词与负例独有词
+  ok   全成功 → 不给候选规则（没有「哪种更好」）
+  ok   样本不足（2 条）→ 不给
+  ok   config.consolidation=false → 关闭
+  ok   候选规则有长度上限（≤200）
+
+结果：通过 5 项，失败 0 项
+ok [37/295] kernel/tests/consolidation.test.mjs（36820ms）
+  ok   首跑无经验：用默认做法失败 → 记成负样本；下次同任务能召回它
+  ok   学到好做法：成功后下次 top1 换成它
+  ok   重复同一做法：就地更新、hits 递增（间隔重复）
+  ok   用后反馈：hurt 让失败做法更沉，不抢成功做法
+  ok   失败教训退休与复活：同做法后来成功 → 退休旧失败；再失败 → 复活它
+  ok   跨任务迁移：换一个表面（常规课）仍能召回研学课学到的做法
+  ok   巩固：同族 3 条且有正负对照 → 候选规则；全成功 → 不给
+  ok   全负族：召回给 warning，提醒别照做
+  ok   预测校准：预期成功却失败 → 误差为负；预期成功且成功 → 误差 0
+  ok   情境线索：同一任务在「研学课」与「思政」情境下想起不同做法
+  ok   提取即强化：主动提取累加 retrievals，不改排序
+  ok   持久化：换一个 Agent 实例（同库）仍能召回上次学到的做法
+  ok   一次完整工作日：6 个任务后，库里既有正样本也有负样本，排序稳定
+
+结果：通过 13 项，失败 0 项
+ok [38/295] kernel/tests/agent-workflow.test.mjs（131968ms）
+  ok   预期成功、实际成功 → 误差 0；预期成功、实际失败 → -1.4
+  ok   expectedOutcome 结果词可用（success → 0.8）
+  ok   没有预期：不算误差，证据里不带字段
+  ok   重记没带预期：沿用上次预期并重算误差
+  ok   证据里带 expectedG / predictionError
+
+结果：通过 5 项，失败 0 项
+ok [39/295] kernel/tests/prediction-error.test.mjs（39016ms）
+  ok   context 规范化：按词表归一（去重/别名/大小写）、超长丢弃、最多 8 个
+  ok   labels 作为次级分类并入 context
+  ok   重复记录时 labels 是追加，不覆盖已有标签
+  ok   同一意图不同情境：召回应想起匹配的那条（研学课 vs 思政）
+  ok   证据带 context 与 contextMatch；不带查询情境时两字段不出现
+  ok   没有匹配情境时不影响候选集合
+  ok   重记时可更新情境线索（不传则保留）
+
+结果：通过 7 项，失败 0 项
+ok [40/295] kernel/tests/context.test.mjs（57348ms）
+  ok   临时会话只发最小上下文、低 token、不注入工具
+  ok   模型给的分类不在候选里：拒绝，退回 null
+  ok   没有模型：本地关键词兜底，标记 local
+
+结果：通过 3 项，失败 0 项
+ok [41/295] kernel/tests/experience-classify.test.mjs（167ms）
+  ok   词表：动作/主题/质量有 core 种子词；direction 由数据按族登记，且没有重复名
+  ok   命名：1–12 字短名词通过
+  ok   命名：超长 / 路径 / URL / 文件名 / 版本 / 日期 / 提交号 一律拒绝
+  ok   命名：项目实例名被拒（object 面别名随 0.37 退休，不再归一）
+  ok   命名：句子碎片被拒（不是标签）
+  ok   别名：action/topic 面的别名仍归一（EigenFlux 随 object 面退休，不再归一）
+  ok   面校验：0.38 起不再强制动作面（动作由族承担）
+  ok   面校验：未登记的一次性标签原样保留，不再提示补动作面
+  ok   别名归一：导入的旧词在 validateTagSet 里变成规范名
+  ok   core：0 次使用也在词表里；普通新标签 <2 次不进
+  ok   词表视图：按面分组、other 兜底、必填面提示
+  ok   命名：旧数据里的一次性标签读取不被误杀（宽松校验）
+  ok   engram_record：实例名写入即丢弃并回执 tagsRejected（object 面已无别名可归）
+  ok   engram_record：有动作标签则落库时剥掉（族即动作，不回 tagWarning）
+  ok   engram_record：不传标签不回 tagWarning（旧调用方不被新增提示打扰）
+  ok   engram_type label：新标签必须带面，带面后落 .exp/tag-registry.json 并立即生效
+  ok   用户覆盖：坏文件不炸，内建词优先（不可被覆盖改面）
+  ok   用户覆盖：同名重复登记会报错；内建词不允许再登记
+  ok   自动分类：只从词表里选，不造实例标签
+  ok   别名：core 标记可查，未登记的词不进 core
+
+结果：通过 20 项，失败 0 项
+ok [42/295] kernel/tests/tag-registry.test.mjs（49936ms）
+  ok   mark:true 才累加 retrievals；只标记返回的证据
+  ok   普通召回也累加：不进上下文的影子不计，进了的才计
+  ok   证据带 retrievals（有才带）
+  ok   多次 mark 累加，持久化仍在
+  ok   不改排序：mark 前后 top1 一致
+
+结果：通过 5 项，失败 0 项
+ok [43/295] kernel/tests/retrieval-practice.test.mjs（70617ms）
+  ok   ① 首跑失败：记成负样本，且预测误差为负
+  ok   ② 回想失败教训 → 换做法成功 → 用后反馈 helped
+  ok   ③ 同做法重复：hits 递增，反馈历史保留
+  ok   ④ 同做法偶尔失败：正负翻转新开条，成功条不丢
+  ok   ⑤ 同做法成功后失败教训退休；再失败复活同一条
+  ok   ⑥ 情境切换：研学课想起克隆页，思政想起改写原页
+  ok   ⑦ 巩固：工作日积累后给出候选规则（含优先/避免）
+  ok   ⑧ 提取强化：mark 累加 retrievals，top1 不变
+  ok   ⑨ 跨任务迁移：常规课仍能召回同族好做法（克隆页至少在候选里，top1 为正回报）
+  ok   ⑫ 技能：沉淀 → 采用（显式取正文）→ 连续障碍覆盖 → hurt 降级
+  ok   ⑩ 换实例持久化：新 Agent 同库仍能召回与看生命周期
+  ok   ⑪ 最终一致性：可见集不含退休/被取代/删除条，正负样本并存
+
+结果：通过 12 项，失败 0 项（工作目录 D:\DSH-data\tmp\exp-workday-1lId79）
+ok [44/295] kernel/tests/agent-workday.test.mjs（45428ms）
+  ok   创建：目录 + SKILL.md（仅标准 frontmatter）+ skill.json + 首次 commit
+  ok   扫描：listSkills 只收有 SKILL.md 的目录，损坏目录跳过
+  ok   高确定判定：helped 3 次为真；hurt 拉低比例后为假
+  ok   召回匹配：高确定技能命中；非高确定不返回
+  ok   情境不匹配：技能登记了 context 时，零交集不召回
+  ok   第一次障碍：追加例外，total=1 streak=1，commit 记录
+  ok   同一签名第二次：追加但只有一条例外（不重复）
+  ok   连续第 3 次：覆盖并归档，streak/total 清空、revisions=1
+  ok   A/B 交错：A 到 3 触发覆盖，B 的 streak 不被清零
+  ok   干净成功：每个活跃签名各记 clean 并归零，total 不变
+  ok   归档后复发：从 1 重新累计，已内化移回例外
+  ok   例外上限：6 个不同签名只保留 5 条，多出合并
+  ok   git 失败回退：文件仍写入，pendingCommit=true
+  ok   损坏的 skill.json：用默认值兜底，不崩
+  ok   pendingCommit：失败后修复 git，下一次写入成功提交并清零标记
+  ok   二次沉淀（updated）保留正文里的例外与已内化，不丢账本状态
+  ok   歧义守卫：两个技能分数相近时不返回技能
+  ok   validateSkill：total<streak / 归档与活跃重叠会被报出
+  ok   并发锁：锁被占用时返回 busy，释放后成功
+  ok   并发锁：陈旧锁自动清理（mtime 超过 staleMs）
+  ok   路径校验：穿越/绝对路径/保留名/超长/尾点被拒，套件子路径可用
+  ok   符号链接技能目录：读取跳过、写入拒绝
+  ok   原子写：成功不留 tmp；rename 失败保留旧文件并清理 tmp
+  ok   git 只提交 skills 路径：用户已 staged 的无关文件不进提交
+  ok   P0 三态：首次全文 → 第二次复用回执（≤400 字、3 锚点、不含正文大段）
+  ok   P0 三态：bodyHash 变化重给全文；load:true 强制全文
+  ok   P0：skill 不存在返回 no-such-skill，不退回普通召回
+  ok   P0：skillCatalog=false 两次都全文，usage 无 session/bodyHash/reused 新键
+
+结果：通过 28 项，失败 0 项
+ok [45/295] kernel/tests/skills.test.mjs（64642ms）
+  ok   0.37：{intent} 不再返回技能（技能彻底退出召回）
+  ok   0.37：按 {skill} 明确取，仍给正文
+  ok   非高确定技能：召回仍走普通经验路径
+  ok   record 带 skillId + blockedBy：写经验、更新技能签名计数
+  ok   record 带 skillId 成功：技能 confidence helped +1
+  ok   feedback skill:hurt：{intent} 不再返回技能（技能已退出召回）
+  ok   feedback skill:neutral：不改 confidence，返回 skill-neutral
+  ok   一次撞多个签名：blockedBy 数组各记各的
+  ok   技能缺失：record 不报错，经验照记，skill.action=missing
+  ok   usage 日志：engram_record 带技能操作（action/slug/commit/warned）
+  ok   pendingSkills 可见：recall 报待补提交数，成功提交后归零
+  ok   错误但存在的 skillId：照记经验并给 skillWarning
+  ok   技能修订不影响经验条：经验仍可见、不被技能取代
+  ok   召回带 runtime：脚本绝对路径 + 可直接执行的命令 + 自带脚本优先提示
+  ok   长正文默认全文：命中即通读 SKILL.md，不截断
+  ok   长正文裁剪：显式 clip 档才裁，且保留末尾 Resources 节
+  ok   用后 helped：写 lastVerifiedAt 并按易腐层重排 reviewAfter；hurt 不冒充验证
+
+结果：通过 17 项，失败 0 项
+ok [46/295] kernel/tests/skill-tools.test.mjs（108139ms）
+  ok   同族 2 正 1 负 → 生成技能目录，含 derivedFrom/typeName/context
+  ok   自动沉淀的技能天生高排序（order 90）
+  ok   技能正文含动作词，不被意图词（ppt/插页）占满
+  ok   全是成功样本 → skipped（没有反例不沉淀）
+  ok   样本不足 → skipped
+  ok   同 slug 再次沉淀 → updated，derivedFrom 合并且不重复建目录
+  ok   沉淀 → 3 次 helped → 显式 {skill} 取正文；经验召回仍给候选
+  ok   技能召回后遇阻：record 带 skillId+blockedBy 进入签名计数
+
+结果：通过 8 项，失败 0 项
+ok [47/295] kernel/tests/skill-consolidate.test.mjs（51847ms）
+✔ B-09：family 分组，跨 typeName 取到 4 条经验 (20.628ms)
+✔ B-09：typeName 只做过滤（过滤后不足 3 条返回 null） (0.3532ms)
+✔ B-09：组内按 intent 相似 ≥0.5 取最大簇，derivedFrom 只含簇内经验 (0.9241ms)
+✔ B-09：既有族又有空族旧行时，空族按 intent 并入最像的族 (0.7231ms)
+✔ B-09：空族回退标签（前 2 个），跨 typeName 也能成组 (0.9659ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 35.7326
+ok [48/295] kernel/tests/skill-derive-b09.test.mjs（273ms）
+  ok   skillPhrase：去括注、去省略号、去尾部标点
+  ok   skillPhrase：超 60 字按最近的词边界截断，不写半句
+  ok   生成正文三节齐全，正例按 hits 排序且 ≤5，反例 ≤3 且带障碍
+  ok   lintSkillBody：未留存 / emoji 命中；正文省略号不算占位（0.52 审计 22/28 真实技能被误杀）
+  ok   来源带占位词 → engram_consolidate 拒写并给出原因
+
+通过：5，失败：0
+ok [49/295] kernel/tests/skill-body-b10.test.mjs（24728ms）
+  ok   buildAutoSkillDraft：3 条同族成功 → 候选形状正确且正文过 lint
+  ok   buildAutoSkillDraft：不足 3 条 / 有负回报 / 未分族 都返回 null
+  ok   engram_record 3 条同族 success → 自动生成 1 条待固化候选
+  ok   候选被跳过时 usage 留痕（reason 可查）
+  ok   confirmSkillDraft：确认后 pendingCommit=false，derivedFrom 保留
+  ok   discardSkillDraft：丢弃后技能目录消失，来源经验不受影响
+  ok   skillAutoDraft=false 不生成候选
+  ok   已有技能 derivedFrom 有交集时不重复生成
+  ok   skillAutoCandidate 默认关：不生成候选
+
+通过：9，失败：0
+ok [50/295] kernel/tests/skill-draft-b08.test.mjs（102583ms）
+  ok   样本不足（2 条 < 3）：不输出
+  ok   3 条同族（2 正 1 负）：一句提示、带计数、要求自己归纳
+  ok   全正回报：计数照实给（0 负回报），不额外加免责话术
+  ok   跨类型：取样本最多的那一族
+  ok   同一 evidence 重复出现只算一次
+  ok   确定性：同输入两次一致；maxChars 生效
+  ok   工具层：engram_recall 返回 induction；config.induction=false 时不返回
+
+结果：通过 7 项，失败 0 项
+ok [51/295] kernel/tests/induction.test.mjs（22794ms）
+  ok   1200 条合成数据下，6 个查询都能召回且输出不膨胀
+  ok   归纳提示在多数查询上触发，且都只有一句
+  ok   大数据下同一 evidence 仍只算一次（去重不依赖数据量）
+  ok   buildInduction 在 1200 条证据上仍返回一句、字数有界
+
+数据量 1200 条｜查询 6 个｜总耗时 196ms｜最大输出 7295 字符｜触发归纳 6/6
+样例：【本次可见 8 条｜PPT / 课件｜正回报 5｜负回报 3】动手前先自己写一句共性（哪些是共性、哪些是条件差异），别把这里当成结论。
+结果：通过 4 项，失败 0 项
+ok [52/295] kernel/tests/induction-scale.test.mjs（655ms）
+✔ 补丁把页脚改成「有 stats 就显示统计」，并把经验库文案写成「条经验」 (1.6446ms)
+✔ 已打过补丁的文本再跑一次不变（幂等） (0.257ms)
+✔ 锚点缺失时抛错，不静默改错地方 (0.5368ms)
+✔ 页脚里没有「条记忆」文案时抛错（上游改了标签就停下） (0.2014ms)
+✔ 找不到页脚起点时抛错 (0.2628ms)
+﹣ 真文件副本：补丁后语法正确、断开硬链接、二次运行幂等 (4.2975ms) # 本机没有安装 dsh-mnemon-source-memory-spaces，跳过
+ℹ tests 6
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 18.0624
+ok [53/295] kernel/tests/patch-memory-spaces-footer.test.mjs（172ms）
+  ok   导入图：core 只依赖核心模块，不含 DSH/provider
+  ok   core 可在纯 Node 下加载，稳定导出齐全
+  ok   core 工具工厂：无 DSH 也能建出工具并记录/召回
+
+结果：通过 3 项，失败 0 项
+ok [54/295] kernel/tests/core-boundary.test.mjs（23245ms）
+  ok   createEngine：缺 dataDir 直接报错
+  ok   engine 暴露稳定方法，不依赖 DSH
+  ok   headless 全链路：记录 → 沉淀 → 采用 → 遇阻覆盖 → hurt 降级
+  ok   engine 导入图：不含 provider/plugin/index/@deepseek-ai
+
+结果：通过 4 项，失败 0 项
+ok [55/295] kernel/tests/engine-headless.test.mjs（29247ms）
+  ok   index 暴露 createEngine / createTools（静态检查，不加载 Provider SDK）
+  ok   plugin 只做注册：通过 createTools 建工具，不再直接 import buildTools
+  ok   engine 不反向依赖适配器
+  ok   发布面：exports 有 ./core ./engine，files 收录两者
+
+结果：通过 4 项，失败 0 项
+ok [56/295] kernel/tests/adapter-boundary.test.mjs（332ms）
+  ok   设置文件在 $DSH_HOME/engram/settings.json
+  ok   默认目录：$DSH_HOME/.exp
+  ok   引擎缺省：自动记录默认开（0.51 B-06），可显式关
+  ok   0.59.0 开箱即用缺省：GAM 采集/巩固/图检索/记忆卡默认开，没存过就生效
+  ok   settings.currentRoot 生效；config.dataDir 优先
+  ok   选择父目录时自动落到 .exp；.exp 本身和旧库保持原样
+  ok   换到不存在的根：初始化目录 + 默认主分类
+  ok   ENGRAM_DATA_DIR 压过 currentRoot
+  ok   不读 providerStateFile：独立解析与它无关
+  ok   切换存储位置：空目标整库搬过去，非空目标拒绝
+  ok   旧配置兼容：只有旧键时运行环境为空（unscoped）
+  ok   运行环境读写：config 覆盖设置，空串=未声明
+  ok   mergeRuntimeEnv：currentEnv 字段级覆盖，不丢设置里的其它维度
+
+结果：通过 13 项，失败 0 项
+ok [57/295] kernel/tests/settings.test.mjs（3634ms）
+  ok   入口形状：name=dsh-engram，inject 声明 tools/systemPrompt，有 apply
+  ok   包清单可从 exports 解析：./package.json / ./client 都要在（DSH 靠它加载客户端半）
+  ok   配置视图：autoRecord 没存过就是开（0.51 B-06），插件行显式 false 才关，缺省不压插件行
+  ok   apply 不直接读 ctx.webServer（Cordis 会报 without inject）
+  ok   一次 apply 同时挂上工具面与控制台 API
+  ok   webServer 注册抛错时不拖垮工具面
+  ok   cordis patch 用裸包名挂条目（客户端加载器按条目名认包，带子路径会认不出）
+
+7 passed, 0 failed
+ok [58/295] kernel/tests/plugin-entry.test.mjs（6550ms）
+  ok   参数校验：分支名与远端地址
+  ok   未初始化时状态：isRepo=false，但 configured=true
+  ok   初始化：建仓库 + 设 origin
+  ok   推送：提交并推到远端，克隆能看到文件
+  ok   无改动再推：committed=false，pushed=true，信息是「没有新的改动」
+  ok   状态：干净、远程一致、有最近提交
+  ok   检查远端：默认只看本地，fetch:true 才看到远端新提交
+  ok   fast-forward 拉取：远端新增文件能拉下来
+  ok   非快进拉取：本地有独立提交时拒绝自动合并
+  ok   未初始化就推送：给出可操作的原因
+  ok   本地分支 master、配置分支 main：推 HEAD，不报 src refspec does not match any
+  ok   推送策略：默认本地覆盖云端（强推 + 备份旧远端 HEAD）；可选只允许快进
+  ok   推送策略 ask：远端有新提交时不自作主张，交给界面决定；force/另建分支才继续
+
+13 passed, 0 failed
+ok [59/295] kernel/tests/git-sync.test.mjs（42763ms）
+  ok   仓库名校验
+  ok   没 token：直接给出可操作提示
+  ok   登录：返回 login/name/avatarUrl，请求头带 Bearer
+  ok   登录失败：401 消息原样带出，token 打码
+  ok   列仓库：只保留完整条目，按 pushed 排序，最多 100
+  ok   建仓库：POST /user/repos，private 默认 true，auto_init=false
+  ok   建仓库：422 已存在 → 原因可读
+
+7 passed, 0 failed
+ok [60/295] kernel/tests/github.test.mjs（193ms）
+  ok   开始设备流：POST /login/device/code，带 client_id 与 repo scope
+  ok   开始设备流：缺字段就报可读错误
+  ok   轮询：authorization_pending → pending
+  ok   轮询：slow_down → slow-down
+  ok   轮询：expired_token / access_denied
+  ok   轮询成功：返回 access_token
+  ok   轮询：没有 device_code / 未知错误 给可读原因
+  ok   HTTP 失败：带 error_description，标记 code=github
+
+8 passed, 0 failed
+ok [61/295] kernel/tests/github-device.test.mjs（169ms）
+  ok   注入 fetch：正常返回 status + payload，不改请求
+  ok   注入 fetch：JSON 解析失败时 payload=null，status 照旧
+  ok   注入 fetch：普通网络错误原样抛（不触发系统 CA 重试）
+  ok   系统根证书：Windows 上能导出 PEM（非 Windows 返回空）
+  skip 真实网络用例（设 ENGRAM_TEST_NETWORK=1 才跑）
+
+4 passed, 0 failed
+ok [62/295] kernel/tests/github-transport.test.mjs（154ms）
+  ok   建技能：只有 SKILL.md + skill.json，没有 scripts
+  ok   挂附件：复制到 scripts/，登记 files，SKILL.md 出现「## 脚本」
+  ok   重复挂同一个文件：就地更新，不重复登记
+  ok   附件缺失时 validate 会报出来
+  ok   安全：路径穿越的 basename 被收敛，不写到技能目录外
+  ok   超过 2MB 的附件被拒绝
+  ok   不存在的技能：明确报错
+  ok   技能不装进 DSH：skills 模块不再暴露 exportSkillToDsh
+
+8 passed, 0 failed
+ok [63/295] kernel/tests/skill-attach.test.mjs（3704ms）
+  ok   新工具已注册：engram_skill_attach
+  ok   engram_consolidate：body 覆盖正文 + files 挂脚本，且不再往 DSH skills 装
+  ok   engram_skill_attach：给已有技能追加脚本与正文
+  ok   engram_skill_attach：不存在的技能报错
+
+4 passed, 0 failed
+ok [64/295] kernel/tests/skill-attach-tools.test.mjs（6396ms）
+  ok   findSessionFile：按 sessionId 找到会话文件
+  ok   readTurnByMessage：取助手正文（跳过 reasoning）与最近的用户输入
+  ok   readTurnByMessageId：只给 messageId 反查最近会话
+  ok   saveTurnAsExperience：写进经验库（intent=用户输入，action=助手正文）
+  ok   saveTurnAsExperience：messageId 不存在时报错
+
+5 passed, 0 failed
+ok [65/295] kernel/tests/chat-save.test.mjs（5522ms）
+== frontmatter ==
+  ok   有 frontmatter：name/description/body 都要拆出来
+  ok   没有 frontmatter：整篇当正文，name 留空
+  ok   CRLF 也要能解析
+  ok   frontmatter 值带引号要去掉
+== 本地兜底 ==
+  ok   标签抽取去重并按出现次数排序
+  ok   停用词不进标签
+  ok   类型按出现次数猜
+  ok   类型一个都没出现 → 空串
+  ok   本地兜底如实标 local，且不给假排序
+== 模型回复解析 ==
+  ok   裸 JSON 能解析
+  ok   ```json 围栏能剥掉
+  ok   前后带解释也能挖出 JSON
+  ok   垃圾文本返回 null
+  ok   order 越界会被夹回 0–100
+  ok   tags 去重并限制条数
+  ok   分类不在类型列表里 → 留空，不伪造类型
+  ok   分类在列表里 → 保留
+== 流式拼装 ==
+  ok   字符串块直接拼
+  ok   {text} 与 {delta:{text}} 都认
+  ok   routeOf 规整 provider/model
+== 来源读取 ==
+  ok   粘贴正文可用
+  ok   两者都空要报错
+  ok   文件不存在要报错
+  ok   直接给技能文件夹：读里面的 SKILL.md
+  ok   文件夹里没有 SKILL.md：提示要放在根目录
+== 端到端 ==
+  ok   有模型会话：用模型给的分类，classifier=session
+  ok   模型给了中文摘要 → 写进标签（英文技能可被中文任务召回）
+  ok   没有模型：退回本地，classifier=local 且不报错
+  ok   模型调用炸了：也要退回本地，不能把导入整体废掉
+  ok   模型答非所问（不是 JSON）：退回本地
+  ok   同一技能再导一次走 updated，不新建目录
+  ok   classifyWithSession 缺 llm 或 route 时直接返回 null
+
+全部通过（32 项）
+ok [66/295] kernel/tests/import-skill.test.mjs（8125ms）
+  ok   套件文件夹：根上没有 SKILL.md 时按子目录各取一条
+  ok   根上有 SKILL.md 且子目录也各自有：按「总入口 + 子技能」一起导入
+  ok   套件文件夹：一个 SKILL.md 都没有时报清楚
+  ok   importSkills：套件逐个入库，分类与便签写到每个技能上
+  ok   套件导入保持目录树：子技能嵌在套件目录下，不再摊平
+  ok   根上有总入口 + 子技能：总入口与子技能同在一棵树下
+  ok   浏览器 contents 带 suiteRoot/relPath：按层级落盘
+  ok   单个技能文件夹仍按一条导入（不是套件）
+  ok   整包导入：scripts/references 等随 SKILL.md 一起复制，并记 package 摘要
+  ok   updateSkillMeta：改分类/便签并落盘
+
+10 passed, 0 failed
+ok [67/295] kernel/tests/import-suite.test.mjs（8931ms）
+  ok   扫描：子技能 id 是相对路径，树按目录聚合
+  ok   子树集合：父节点含全部后代，叶子只含自身
+  ok   路径校验：多段可用，穿越/绝对/反斜杠/保留名被拒
+  ok   注册整棵子树：父节点一次带全部后代
+  ok   取消注册整棵子树
+  ok   删除整棵子树：数量不符拒绝，匹配后连目录一起删
+  ok   移出套件：目录移到顶层，id 跟着变
+  ok   移出套件：顶层同名直接拒绝，不覆盖
+  ok   组节点没有技能时动作报错
+  ok   applySkillNodeAction 拒绝未知动作
+  ok   套件子技能反馈：id 不被打回叶子名，账本照常更新
+
+11 passed, 0 failed
+ok [68/295] kernel/tests/suite-tree.test.mjs（13367ms）
+  ok   listSessionFiles：按目录扫到会话文件
+  ok   sessionCwd：首事件带 cwd
+  ok   firstUserMessageAfterTurn：取 turn 之后第一条用户原话
+  ok   toolCallsOfTurn：只取该 turn 的工具调用
+  ok   findRecordBinding：按 intent/action 反查 sessionId + turn + 用户原话
+  ok   findRecordBinding：参数对不上返回 null
+  ok   userMessageForRecord：按 sessionId + turn 取原话
+  ok   跳过 DSH 注入的 Time sampled 噪声行
+  ok   回归 B1：sessionCwd 读首事件顶层 cwd（真实 v4 形状）
+  ok   回归 B6：用户原话读 data.content（真实形状），data.message.content 兼容
+  ok   回归 B2：findRecordBinding 按 cwd 过滤，别的工作区后写不夺绑定
+  ok   回归 OBS-1：findRecordBinding 默认扫描窗口 ≥8，5 个会话外的记录也能绑到
+  ok   task-8 开关：默认开，ENGRAM_SESSION_SCAN_CACHE=off 关
+  ok   task-8 缓存开/关：binding / activeSession / userMessage / list 结果逐字段一致
+  ok   task-8 正确性红线：缓存热了以后，新建会话文件仍能被发现
+  ok   task-8 正确性红线：已有会话追加写入（mtime/size 变）后能看到新 tool/call
+  ok   task-8 扫描预算：只扫最近 N 个；预算内没命中就回退全扫并标注 scanLimited
+  ok   task-8 首帧读：cwd 只解第一帧（不整包解压），首帧被截断时回退全读
+  ok   task-8 缓存命中计数：第二次检索不再解压（索引缓存）；关缓存时逐次都读
+       重启后首调 52.0ms，整读 0 文件，head 0KB
+  ok   task-10 持久化：写盘 → 清内存（模拟重启）→ 首调 ≤200ms 且不再整读会话
+  ok   task-10 索引损坏 / 版本不符：静默重建，结果正确且回写合法文件
+  ok   task-10 不一致条目只重建那一个会话（其它条目走磁盘索引）
+  ok   task-10 开关关闭：不读也不写磁盘索引
+  ok   task-10 索引 30 天过期 → 忽略并重建；.gitignore 写入 .cache/ 与 .locks/
+       activeSession 重启后首调 36.2ms，整读 0 文件
+  ok   task-10 activeSession 同样走磁盘索引：重启后首调 ≤200ms
+
+结果：通过 25 项，失败 0 项
+ok [69/295] kernel/tests/session-scan.test.mjs（5805ms）
+  ok   瘦身档（不列技能）：单行 ≤160，含三个工具名与库条数
+  ok   瘦身档（I2）：技能库再大，提示段也不出现技能名 / 计数
+  ok   瘦身档：不列技能时也不出现技能目录
+  ok   full 档：保留类型目录（回滚用）
+  ok   预算裁剪：cap 很小时不超长，且不挤技能行
+
+结果：通过 5 项，失败 0 项
+ok [70/295] kernel/tests/hint-budget.test.mjs（320ms）
+  ok   normalizePassiveMode：只认三档，未知回落 shadow
+  ok   buildPassiveCandidates：空意图 / 空目录给明确 skipped
+  ok   buildPassiveCandidates：作废 / 过期 / 适用性 mismatch 不出现
+  ok   buildPassiveCandidates：条数上限生效且正文条目不超 maxItems
+  ok   renderPassiveMessage：带标题、按 maxChars 截断
+  ok   latestUserIntentOf / latestTurnOf：跳过自注入与技能目录
+  ok   钩子 off：不读库、不写账、不追加消息
+  ok   钩子 shadow：只记账、不追加消息
+  ok   钩子 on：追加一条普通 UserMessage，并防同轮重复
+  ok   钩子 on：用本步领取的 payload.messages 检索，不晚一轮
+  ok   钩子 on：同内容换轮次也按指纹去重
+  ok   提示段：注入档预算 200，影子档维持 360
+  ok   passiveQueryVariants：原句 + 上一条消息 + 首尾短查询，去重且不超过 3 个
+  ok   buildPassiveCandidates：开关关闭退回单查询，开启时变体数 2–3
+
+结果：通过 14 项，失败 0 项
+ok [71/295] kernel/tests/passive-recall.test.mjs（693ms）
+✔ 记忆卡：命中相关主题时给摘要，默认最多 2 条 (111.7714ms)
+✔ 记忆卡：分数低于门槛/无图/空意图/关闭都静默跳过 (109.9859ms)
+✔ 记忆卡：摘要去重；无句界超长摘要整条跳过而不是切半句 (123.5335ms)
+✔ 记忆卡：超预算按完整句压缩，带摘要标记与来源 nodeId (85.8471ms)
+✔ 记忆卡与经验候选同轮：同一条注入消息里两块都能出 (158.9927ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 600.2671
+ok [72/295] kernel/tests/passive-memory.test.mjs（809ms）
+  ok   召回即计数：未传 mark 也累加 retrievals
+  ok   冷档查询不计数
+  ok   bumpRetrievals 只动命中的 id，未知 id 不写盘
+  ok   mark:true 另外累加 adoptions，未 mark 不加
+
+4 passed, 0 failed
+ok [73/295] kernel/tests/retrieval-accounting.test.mjs（46162ms）
+  ok   默认返回 ≤4 条候选
+  ok   单次回执 ≤3,000 字符（能用的前提下，只防失控）
+  ok   evidence 保留 id，note 截到 ≤201 字符
+  ok   候选与 evidence 不重复同一段 action
+  ok   detail:true 返回完整回执（更长、含 route/邻居数）
+  ok   显式 limit 会放宽条数
+  ok   显式 limit 在簇内也不再被截到 4（行为模拟发现的 limit 形同虚设）
+  ok   dimensions 写进去要能看到（召回 evidence 带 dimensions）
+
+结果：通过 8 项，失败 0 项
+ok [74/295] kernel/tests/recall-budget.test.mjs（44544ms）
+  ok   ① 刚记的条，下一次同类任务召回必须出现（intent 写「对象+任务」）
+  ok   ② 否定打到当轮那条：hurt 后 G 下降
+  ok   ③ 未分类的条在簇内召回里也要可见
+  ok   ④ 换做法成功：旧做法被取代（新旧交替可见）
+  ok   ⑤ 缺省 outcome 直接落 unknown，不产生待判定
+  ok   ⑥ 字符数只做记录：单任务（2 轮 + 1 召回 + 1 记录）不超过 20,000（防失控，不做 token 目标）
+  ok   ⑦ 新记的条不会被成熟条挤掉（相似度预留；行为模拟发现的新条饿死问题）
+  ok   ⑧ 没有相关经验时不许瞎推荐：明说「没有」
+  ok   ⑨ 完全无关且一条候选都没有：weak=true（终验发现）
+  ok   ⑩ 相邻轮低相似度也能在 recent 看到（真实使用模拟发现）
+  ok   ⑪ 无关任务：低相似度候选不展示（weak<0.2 清空候选）
+
+结果：通过 11 项，失败 0 项
+ok [75/295] kernel/tests/usability.test.mjs（68378ms）
+  ok   文件不存在：按空库处理
+  ok   库文件损坏：抛错，不返回空库
+  ok   写盘正常：round-trip + 无 .tmp/.lock 残留
+  ok   锁：异常时也会释放（不会永久锁死）
+  ok   锁：同进程重入不互锁（writeStore 在锁内被调用）
+  ok   锁：可验证死亡 owner 残留 → 自动回收并成功；旧格式无 owner 残留 → 人工清理 fail closed
+  ok   锁：活 pid + owner 很旧 → 不得回收，必须报占用
+  ok   锁：真占用（活进程 owner）→ 明确错误且不抢锁
+  ok   experiences 非数组：抛结构损坏，不返回空库
+  ok   types 非数组：抛结构损坏
+  ok   types 含 null：过滤掉，不崩
+  ok   typeId 悬空：读时归未分类
+  ok   崩溃残留 tmp：写入后清理掉旧的临时文件
+  ok   ensureDefaultTypes 并发：另一写者持锁落经验 → 经验不丢、默认分类不重复、无锁/tmp 残留
+
+结果：通过 14 项，失败 0 项
+ok [76/295] kernel/tests/store-safety.test.mjs（15816ms）
+✔ 活 pid 的长同步临界区超过 10.4s：waiter 只报占用，owner 原样保留，释放后可进入 (16201.6529ms)
+✔ 未知/旧格式/损坏的锁位置全部 fail closed：不删除、不进入，明确人工清理 (1395.5324ms)
+✔ 真实子进程持锁时 SIGKILL：死亡 owner 才可回收，随后正常释放 (369.3132ms)
+✔ 回收门阻断崩溃残留：门不存在才回收；遗留的回收门不自动删除 (266.1055ms)
+✔ ABA 回归：旧 owner 已判死且回收门已持有后，重新出现同名 pid 的活 owner 不会被晚到 rm 删除 (2140.2747ms)
+✔ 真实五进程竞争死亡遗留锁：每次只有一名进入，进入/退出严格串行，全部最终成功 (941.0432ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 21368.3144
+ok [77/295] kernel/tests/store-lock-live-owner.test.mjs（21492ms）
+  ok   残留 index.lock（>10 分钟）清在 dataDir/.git，提交成功
+  ok   活锁（刚刚创建）不删，提交失败但不破坏锁
+  ok   attach 成功后 pendingCommit=false 且写进 HEAD 快照
+  ok   updateSkillMeta 成功后 pendingCommit 复位
+  ok   同内容再次 attach：无变更短路，commit=true 且 pending=false
+  ok   附件列表不在读取时截断（第 41 条必须可见）
+  ok   skill.json 损坏：标记 corrupt 且 validateAllSkills 报出
+
+结果：通过 7 项，失败 0 项
+ok [78/295] kernel/tests/skill-git-lock.test.mjs（10914ms）
+  ok   zip 读取：stored 条目能读回
+  ok   坏文件：返回空 Map / null，不抛错
+  ok   pptx 形状抽取：名称/坐标/尺寸/文本/字号
+  ok   pptx 差异：字号/位置/文本能压成一句人话
+  ok   docx：段落抽取 + 差异
+  ok   extractDocParagraphs 直接抽文本
+  ok   extractSlideShapes 空输入不抛错
+
+结果：通过 7 项，失败 0 项
+ok [79/295] kernel/tests/ooxml.test.mjs（180ms）
+  ok   文本：行差异能识别改动行
+  ok   pptx：结构化差异（字号/文本）
+  ok   无基线（未提交的新文件）：返回 null
+  ok   多产物汇总：summary ≤80 字
+  ok   diffText：纯新增/删除能算出来
+  ok   回归 BUG-5：diffText 样例行按码点截断，不劈 emoji
+
+结果：通过 6 项，失败 0 项
+ok [80/295] kernel/tests/artifact-diff.test.mjs（1743ms）
+  ok   空经验库：显式 {skill} 直接取正文，经验候选为空
+  ok   engram_record 的裸 slug skillId 也解析并落账（真实使用模拟发现）
+  ok   显式 {skill} 不塞 recent；普通召回仍带 recent（0.38 口径）
+  ok   pending 技能不抬 uses/helped，账本自检通过（复验发现）
+
+结果：通过 4 项，失败 0 项
+ok [81/295] kernel/tests/skill-empty-weak.test.mjs（14811ms）
+  ok   写侧上限：10 万字符 note / 1 万字符 intent 被截断
+  ok   老化：180 天旧条不压当天新条
+  ok   findActiveSession：返回最近写入的会话
+  ok   recall note 按码点截断：emoji 不产生孤立代理项
+  ok   findActiveSession：按 cwd 过滤，别的窗口后写不夺身份
+  ok   findActiveSession：裸 UUID 子会话目录也能识别
+  ok   findActiveSession：优先含本次 engram_recall intent 的会话
+  ok   recent 按会话过滤：不把别的会话的最近记录带出来
+  ok   回归 B3：tool/call 未落盘时写行仍归属最近会话，不是孤儿 pending
+  ok   回归 H4：三工作区并行，工具面各自按 config.cwd 归属（API 路径不串会话）
+  ok   回归 BUG-5：recent 的 intent/action 按码点截断，不劈 emoji
+  ok   回归 B7：宿主 exec.agent 提供 cwd/sessionId，不靠 config.cwd 也能归属本会话
+  ok   回归 B5：flush 窗口内子会话不顶替父会话（优先 engram_* intent 匹配，tie 优先非 subagent）
+  ok   回归：工具路径认不出会话时 recent 为空（fail-closed），默认路径保留全量
+
+结果：通过 14 项，失败 0 项
+ok [82/295] kernel/tests/session-isolation.test.mjs（16494ms）
+  ok   T1a 召回等价（正常命中：候选 id 序列 + 4 位分数与全量一致）
+  ok   T1b 召回等价（merged<3 回退全量：候选 id 序列 + 4 位分数一致）
+  ok   T1c 召回等价（recent 段存在时的默认路径）
+  ok   T1d mark 写回局部性：只重写候选所在类型的分片
+  ok   T2 定向写局部性：engram_record 后其它类型的桶 mtime/字节不变
+  ok   T4 engram_type list/create：manifest 结果与全量读逐字段一致
+  ok   U3 /state 轻路径：hotCalls=0 且 totals/stats 与全量算出来的逐字段相等
+
+结果：通过 7 项，跳过 0 项，失败 0 项
+ok [83/295] kernel/tests/p3b-equivalence.test.mjs（51314ms）
+  ok   分片库：snapshot 走 manifest+storage，不再返回全量 store
+  ok   分片库：storage 分项齐全且与文件字节一致
+  ok   迁移老库：legacy 被保留、storage 里能看到它
+  ok   分片库：updatedAt 取 manifest（D1 后没有就是 null，不编时间）
+  ok   readHot 仍能读行（页面级路径）
+  ok   readHot 走只读缓存路径：写盘后立刻读到新数据（缓存必须失效）
+  ok   未迁移单文件库：manifest=null、bytes 含 exp-lib.json、legacy=false
+  ok   空目录：exists=false、storage 全 0、readHot 空库
+  ok   坏的单文件库：corrupt=true、parseError 非空（不静默当空库）
+  ok   storageUsage 已落地时：field 形状与 engine 归一化一致
+  ok   coldList：无冷档返回空结构（安全阀常态，不报错）
+  ok   coldList：有冷档返回年档/条数/大小 + 前 N 条摘要（只读）
+  ok   coldList：冷档登记存在但文件缺失 → 明确报错（不静默当没有）
+
+结果：通过 13 项，失败 0 项
+ok [84/295] kernel/tests/engine-manifest.test.mjs（54464ms）
+       结构读数：读分片 2/14 个｜写分片 1 个｜manifest 写 1 次｜缓存命中 1170
+  ok   结构判据：快路径只读目标类型分片、写入只动目标类型桶 + manifest
+       路径                min       P50
+       writeTypeShards   41.9ms    53.9ms（定向写基线）
+       engram_record(fast)  72.7ms    85.2ms（3 批 P50：[85.2, 81.3, 87.1]）
+       比值 P50 fast/writeTypeShards = 1.58×｜摘要缓存 {"hits":48653,"misses":1794,"size":1794}
+       测量条件：autoBind:false（不含 session binding）、DSH_HOME 隔离；并发负载下绝对值会漂 2–3×。
+  ok   次判据：fast P50 ≤ writeTypeShards P50 × 3.5，且 ≤150ms 兜底
+  ok   abstractState 缓存：冷/暖结果逐字段一致（缓存只加速、不改语义）
+  ok   签名复用 row.state vs 重算：逐字段一致；缺 state / 空壳 state 必须回退重算
+  ok   写后全量等价 + 其它类型分片 mtime/字节不变（证明走定向写）
+  ok   partial 路由一致性：manifest.clusters 的 store 与全量 readStore 路由逐 intent 相同
+  ok   fast/slow 等价 #1：同类型近重复 → hits+1 等字段逐字段一致
+  ok   fast/slow 等价 #2：近似替换 → superseded 链逐字段一致
+  ok   触顶触发压缩：engram_record 写回时压缩只压 touched 类型，守恒且冷档正确
+  ok   不触顶：engram_record 不产生冷档文件
+
+结果：通过 10 项，失败 0 项
+ok [85/295] kernel/tests/shard-record.test.mjs（9039ms）
+  ok   守卫：生命周期优先级 deleted > superseded > retired > stale > active
+  ok   守卫：reviewAfter 边界（等于 now 算到期，未来 1 秒不算）
+  ok   守卫：stale 不压 active（limit=1 时 stale 再高 G 也不能占首条）
+  ok   守卫：freshness 只影响排序，不改 G / advantage / rank_score
+  ok   守卫：别名归一（交友/生意）+ 实例名拒收 + 对象面退休（代码/ppt 保留为主题）
+  ok   守卫：项目实例名 / 版本 / 路径 / 提交号写入被拒且不落盘
+  ok   守卫：空环境 + 无 appliesTo → unscoped，不因此隐藏任何经验
+  ok   复现：9 个合规标签时，回执 tags 必须等于落盘 context（多出的要有提示）
+  ok   复现：重记只给非法标签，不应静默清空已有标签（或回执必须说清）
+  ok   复现：appliesTo.models 给字符串时不得静默吞掉（归一或明确报错）
+  ok   复现：reviewAfter 传非法字符串时必须报错或回执警告，不能静默回退
+  ok   复现：技能 review stale 的 reason 必须与经验侧同口径校验
+  ok   复现：engram_review due 的 limit 应是总数上限（当前经验/技能各返回 limit 条）
+  ok   守卫：tagShadow 开启后 candidates 完全不变（含 stale / mismatch / includeMismatched）
+
+结果：通过 14 项，失败 0 项（失败项是本次审计报出的 BUG/风险复现）
+ok [86/295] kernel/tests/audit-020-adversarial.test.mjs（60209ms）
+  ok   守卫：9 标签回执 = 实际落盘 8 个，并点名被截断的标签；8 个不提示
+  ok   守卫：重记全非法数组保留旧标签；显式空数组仍然清空
+  ok   守卫：appliesTo 字符串归一后，mismatch 默认隐藏、includeMismatched 可查
+  ok   守卫：非法 reviewAfter 明确报错，且不产生行 / 不改复核时间
+  ok   守卫：技能 reason 枚举校验（合法保留，非法回退 manual）
+  ok   守卫：retired 拒绝 verify/stale；revive 需 note；retire→revive 可恢复
+  ok   守卫：due 的 limit 是全局上限（经验+技能合计）
+  ok   复现：reviewAfter 已过（lifecycle=stale）时 revive 不应报「不是 stale」
+  ok   复现：context 传字符串且全非法时也应保留旧标签（与数组路径一致）
+  ok   守卫：reviewAfter 前后空白不应改变时间语义（先 trim 再解析）
+  ok   守卫：labels 追加后标签落盘正确、不误报缺面
+
+结果：通过 11 项，失败 0 项（失败项是第二轮复验报出的 BUG/风险复现）
+ok [87/295] kernel/tests/audit-020-round2.test.mjs（90462ms）
+  ok   守卫：reviewAfter 已过的经验可以 revive；需 note；未到期仍拒绝
+  ok   守卫：到期技能可以 revive（同样要 note）
+  ok   守卫：reviewAfter 首尾空白不再改变时间语义
+  ok   守卫：context 传字符串时——非法保留旧标签，合法替换，空串清空
+  ok   守卫：labels-only 记录标签照常落盘，不虚构缺面提示
+  ok   守卫：全非法 context 保留旧标签后，回执只报被拒标签、不误报缺面
+
+结果：通过 6 项，失败 0 项（失败项是第三轮复验报出的 BUG/风险复现）
+ok [88/295] kernel/tests/audit-020-round3.test.mjs（47409ms）
+  ok   守卫：labels-only 新记录标签照常落盘，不虚构缺面提示
+  ok   守卫：context 只有质量标签时也不虚构缺面
+  ok   守卫：labels 追加按「旧 + 新」最终标签落盘（代码 保留为主题，动作面剥离）
+  ok   守卫：labels 追加后仍只有主题/质量标签，也不提示缺面
+  ok   守卫：全非法 context 保留旧标签时只报被拒标签
+  ok   守卫：显式清空 context 后不回执缺面
+  ok   守卫：截断后按保留的 8 个落盘，只点名被丢弃的标签
+  ok   守卫：实例名 DSH-Engram 仍被拒，不虚构缺面
+  ok   守卫：非法 labels-only 只报被拒，不误报缺面
+
+结果：通过 9 项，失败 0 项
+ok [89/295] kernel/tests/audit-020-round4.test.mjs（89208ms）
+  ok   空注册表：pre-step 直接返回，不查日志也不发目录
+  ok   首次命中后：首发目录（engram: 前缀、描述截断 300、无正文/绝对路径）
+  ok   目录仍在 surface：digest 相同 → 不重复发，原 decision 原样透传
+  ok   被压缩遮罩（surface 不含该 seq）：补发 update:true 整份替换目录
+  ok   技能集合变化：可见目录 digest 不同 → 重发 update:true
+  ok   surface 不可用：降级不抛错、目录不发、记一次审计
+  ok   skillCatalog=false：agent/pre-step 完全不注册，listener 也原样放行
+
+结果：通过 7 项，失败 0 项
+ok [90/295] kernel/tests/session-catalog.test.mjs（7577ms）
+  ok   参数描述：D1 定稿措辞（先自己判断 / 实在判断不出来才留空）
+  ok   手动记录不给类型：落未分类 + typeWarning，且不自动归族
+  ok   手动记录给了类型：正常落类型、无未分类提示
+  ok   自动记录按 autoRouteMinScore 归族；同一意图手动记录不归族
+  ok   autoRouteMinScore 调高到分数之上：自动记录也不归族
+  ok   影子 top5 落盘：usage.jsonl 有 shadow{overlapAt5,tagTop,typeTop}
+  ok   影子关着时只写 tagRankApplied，不写 overlapAt5/tagTop/typeTop（0.25.0 契约变更）
+  ok   内核默认值：routing=off（0.30 A/B）/ autoAssign=true / autoRouteMinScore=0.08
+
+结果：通过 8 项，失败 0 项
+ok [91/295] kernel/tests/classify-0213.test.mjs（44881ms）
+  ok   ① 改名后重新创建旧名：两个类型 id 不同，经验各归各的
+  ok   ② merge 到刚腾空的旧名：id 仍唯一，经验全挂目标类型
+  ok   ③ 历史撞 id 的数据：读库直接报错，不静默拆开（类型 id 必须唯一）
+  ok   ⑥ 新类型的 id 是随机分配、不由名字推导，连续建多个都不重复
+  ok   ④ 只有控制字符的 intent 被拒收，不落库
+  ok   ⑤ 只有控制字符的 action 被拒收；控制字符 + 文字正常落库
+
+结果：通过 6 项，失败 0 项
+ok [92/295] kernel/tests/type-id-0231.test.mjs（37607ms）
+  ok   parentOfTag：0.40 起只按面名分（action 面已收敛，不再有交付/沉淀父组）、未登记归其它
+  ok   tagTree：0.40 起只出三面（action 面收敛）、覆盖率按可见行计、未登记不冒充
+  ok   derivedFamilyOf：显式族优先、否则首个动作面标签、无动作返回空
+  ok   backfillFamilies：只补未分族，resolver 预留接口可覆盖
+  ok   representativesOf：同族取 G 最高，tie 取 lastSeenAt 新者
+
+结果：通过 5 项，失败 0 项
+ok [93/295] kernel/tests/family-tools.test.mjs（141ms）
+  ok   初始化空库：family-flat + library/_index.json + cold/backups，无 buckets
+  ok   写入/读回：族文件直接在 library 根，行内 typeId/typeName 保留
+  ok   engram_family：list / rename / merge / assign / 缺省未分族
+  ok   flat 多类型：族文件共享 library 根，GC 不误删其它类型
+  ok   engram_family create：空族登记可见、可删除，第一次写入前就有名字
+
+结果：通过 5 项，失败 0 项
+ok [94/295] kernel/tests/flat-layout.test.mjs（61141ms）
+✔ 记录门槛：通用单步成功拒记（含「跑/执行」前缀） (3187.5326ms)
+✔ 记录门槛：两条纯命令链仍算通用单步，三条起才按多步放行 (6223.6965ms)
+✔ 记录门槛：失败与报错放行 (9339.5723ms)
+✔ 记录门槛：用户口径放行（intent 或 note） (9329.0152ms)
+✔ 记录门槛：force 覆盖通用单步门槛，但不放行违规族名 (6239.6542ms)
+✔ 记录门槛：裸泛族名拒记，具体族名不受影响 (6254.1558ms)
+✔ 记录门槛：空动作/纯空白拒记，force 也不放行 (3192.3589ms)
+✔ 记录门槛：同一做法重复记录只加 hits，不新增行 (3309.8494ms)
+✔ 记录门槛：正常的具体动作记录不受影响 (3203.0599ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 50288.0186
+ok [95/295] kernel/tests/record-gate.test.mjs（50502ms）
+✔ normalizeFamilyName：大小写/空白/全角/中文间距都折成同一个族键 (3.2051ms)
+✔ normalizeFamilyName：命令/工具写法按别名表折成规范中文族名 (0.918ms)
+✔ GENERIC_FAMILY_NAMES：裸泛词（含 0.32 的 16 个宽族名）一律判泛，具体名放行 (0.6687ms)
+✔ specificFamilyOf：命令/中文动作推出具体族，认不出返回空串 (4.5333ms)
+✔ hasNoActionInfo：只对空/纯标点判「可删」，有文字一律不删 (3.0369ms)
+✔ manageFamilies create：具体名通过并归一；裸泛词/对象面/路径/版本/超长/空/保留名拒绝 (3.3676ms)
+✔ manageFamilies create：族已存在时（含大小写/空格变体）返回 created:false (0.4957ms)
+✔ manageFamilies rename：撞名自动合并（标 merged），源/目标都按规范化族键匹配 (2.6879ms)
+✔ manageFamilies rename：改到同一规范化键是空操作，不写行、不报错 (0.832ms)
+✔ manageFamilies assign：目标族键归一；泛词/对象面/无匹配拒绝 (0.9019ms)
+✔ manageFamilies list：只差大小写/空格的旧行聚成同一个族 (0.5093ms)
+✔ manageFamilies merge：来源与目标都归一，行合并到目标族 (0.2956ms)
+✔ 空族登记：create 后可见，重复 create 返回 created:false，改名/删除同步；旧登记表读时归一去重 (83.7069ms)
+✔ 族名边界：空族 create 不改 changed；行族 delete 拒绝；空泛族可删；未分族不可删；未知 action 报错 (0.611ms)
+✔ engram_family 端到端：空族重复 create 返回 created:false，空族在 list 可见，泛词 create 报错 (15335.1552ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 15453.6286
+ok [96/295] kernel/tests/family-name.test.mjs（15782ms）
+  ok   extractQueryTags：规范名/别名/intent 词面命中，按面分组（产物词归主题面）
+  ok   extractQueryTags：无命中/空意图都返回三个空面，不调模型
+  ok   rankByTags：对象面权重已删除，动作 0.55 仍主导主题 0.30
+  ok   rankByTags：只命中零权重面（质量）不产出「全 0 分」的假排序
+  ok   rankByTags：类型完全不参与（换类型不改变 tagTop 顺序）
+  ok   rankByTags：stale 仍参与并标注；retired/superseded/deleted 排除
+  ok   engram_recall：默认关闭，没有 tagShadow 字段
+  ok   engram_recall：tagShadow=true 才输出；candidates 顺序与数量不变
+  ok   engram_recall：config.tagShadow 也能打开；无标签意图给空影子说明
+  ok   engram_recall：tagShadow 不影响候选内容（candidate 字段逐个相等）
+
+结果：通过 10 项，失败 0 项
+ok [97/295] kernel/tests/tag-shadow.test.mjs（46183ms）
+  ok   两个进程各写 20 条链：都退出 0
+  ok   跨进程不丢行：1 条建链 + 40 条追加 = 41
+  ok   文件仍是合法 JSONL：每行可解析、无半截行
+  ok   注册表没被写坏：族 id 唯一、族名仍在
+  ok   锁目录与临时文件已清理
+
+5 passed, 0 failed
+ok [98/295] kernel/tests/iter-035-r5-concurrent.test.mjs（4795ms）
+  ok   create：对象落到库根 objects.jsonl，族拿到稳定 id，library 不受影响
+  ok   create：同名对象拒绝（要先 append 或换名）
+  ok   append：不给 chainIndex 追新链；给了就补到主干末尾
+  ok   branch：只许挂 failed 步骤；when 必填且拒空话；多条分支保序
+  ok   branch：嵌套到第 3 层可以，第 4 层拒绝
+  ok   show：族 id 解析成当前名；merge 后旧 id 命中别名；族删除后标「族已删除」
+  ok   list：清单带链数/族/常用分支提示
+  ok   常用分支：最近 5 条链里只出现 2 次 → 不提示
+  ok   delete：删到空就移除对象文件；只影响对象库
+  ok   engram_family delete：族还被对象链引用 → 拒删
+  ok   读路径不建文件：没有对象库时 list/show 都不悄悄建 objects.jsonl
+  ok   buildSteps：不要求方向时旧形状仍可建（向后兼容）
+  ok   buildSteps：requireDirection 时缺方向抛错
+  ok   buildSteps：带方向时经 resolveDirection 规范化落库
+  ok   buildSteps：resolveDirection 抛错时冒泡（非法方向不被吞）
+
+15 passed, 0 failed
+ok [99/295] kernel/tests/object-chain.test.mjs（41511ms）
+  ok   夹具确实是 flat 布局：manifest 声明 family-flat，分片躺在 library 根
+  ok   hasShardFiles 认得 flat 布局（事故根因）
+  ok   连读两次 readStore：条数不变、manifest 字节不变
+  ok   读完之后写入仍然正常（不被降级成 schema 2）
+  ok   真实库冒烟：只读一次，manifest 字节不变
+
+结果：通过 5 项，失败 0 项
+ok [100/295] kernel/tests/flat-read-safety.test.mjs（3542ms）
+  ok   flat：同族跨 typeId 写入后一族一文件、无重复 bucket
+  ok   flat：物理行数 = manifest 声明 = 读回条数
+  ok   flat：再读一次不触发自愈改写（manifest 字节稳定）
+  ok   flat：跨 typeId 改族后仍一族一文件
+
+结果：通过 4 项，失败 0 项
+ok [101/295] kernel/tests/flat-family-merge.test.mjs（3388ms）
+  ok   saveTagOverride：direction 缺 family 抛错
+  ok   saveTagOverride：非 direction 面不许带 family
+  ok   saveTagOverride：direction + family 登记成功并可查
+  ok   validateDirectionForFamily：未登记 / 跨族 / 匹配
+  ok   engram_record：显式合法族落库
+  ok   engram_record：对象词当族被拒记
+  ok   engram_type label：facet=direction 缺 family 报错
+  ok   engram_type label：direction + family 登记并挂到经验
+  ok   engram_type label：方向归属族与经验族不符报错
+  ok   engram_object：合法 direction 落库
+  ok   engram_object：未登记 direction 报错
+  ok   engram_object：direction 归属族与步族不符报错
+  ok   engram_object：对象词族名被拒（不自动建违规族）
+  ok   engram_object：不带 direction 仍可建（本槽方向可选）
+
+14 passed, 0 failed
+ok [102/295] kernel/tests/direction-tags.test.mjs（32157ms）
+  ok   classifyAutoTurn：交付步数达门槛→object，否则 experience
+  ok   classifyAutoTurn：只读工具不算交付步
+  ok   classifyAutoTurn：门槛可配（不定死）
+  ok   buildAutoObject：多步生成对象链，每步带推导族
+  ok   buildAutoObject：单步/不足门槛返回 null
+  ok   buildAutoObject：推不出族的步骤跳过；全推不出返回 null
+  ok   buildAutoObject：意图不可记返回 null
+  ok   路由：默认关（autoRecord 未开）完全不落
+  ok   路由：多步回合走 engram_object，单步走 engram_record
+
+9 passed, 0 failed
+ok [103/295] kernel/tests/auto-record-object.test.mjs（269ms）
+  ok   2) TAG_FACETS = action/direction/topic/quality（direction 已入列）
+  ok   2) TAG_REQUIRED_FACETS 为空：动作由族承担，不再强制任何面
+  ok   2) 只有主题标签也通过校验（不再因缺动作面报 warning）
+  ok   2) 未登记标签仍被拒（0 个动作面不等于放行任意自由词）
+  ok   3) direction 标签登记成功，词表条目带 family 归属
+  ok   3) direction 缺 family → 抛错
+  ok   3) 非 direction 面带 family → 抛错（direction 之外不许带族）
+  ok   3) 非 direction 面不带 family 可正常登记，条目不带族归属
+  ok   3) 登记边界：空目录/空名/非法面/重复/内建词
+  ok   3) 再登记两个方向 + 一个 git 族方向（顺序固定，供族内方向列表断言）
+  ok   1) 方向是族内场景：写断言下三个方向都归属该族
+  ok   1) direction 不参与意图抽取（族内场景，不是 queryTags）
+  ok   4) validateDirectionForFamily：已登记 + 归属族匹配 → ok，返回规范名
+  ok   4) 空方向：空串/空白/null/undefined 一律拒
+  ok   4) 未登记方向：自由文本拒收，并指向登记入口
+  ok   4) 非 direction 面（如动作标签）不能当方向
+  ok   4) 跨族方向拒收，报出实际归属族
+  ok   4) 归属族比较不区分大小写；family 为空时只校验「已登记方向」
+  ok   4) directionFamilyOf / directionsOfFamily 的非方向与未知输入
+  ok   4) 别名也能通过「已登记 + 归属族」校验
+  ok   1) groupByFacet 把 direction 单独分组，未知词进 other
+  ok   2) 只给方向标签的标签集也通过（direction 不是必填面，但登记词可用）
+  ok   5) 空/空白/null/undefined → 「族名不能为空」
+  ok   5) 「未分族」是保留族名（含空格变体）
+  ok   5) 纯对象词不能当族名（代码/课件/脚本/PPT/DSH插件/Agent）
+  ok   5) 裸泛词不能当族名（执行/校验/推送/测试/其它动作/操作）
+  ok   5) 超长：12 字是上限，13 字拒
+  ok   5) 路径 / 版本号一律拒
+  ok   5) 合法族名返回规范化结果（别名/大小写/中文空格）
+  ok   7) 不传 options：向后兼容，不带 direction 的步骤照常构建
+  ok   7) 族名先归一，再传给 resolveFamily
+  ok   7) requireDirection=true 且缺方向 → 抛错（空串/空白也算缺）
+  ok   7) 带 direction 却没给解析器 → 抛错（不静默落自由文本）
+  ok   7) resolveDirection 收到（归一后的族名, 原方向），返回值落到 step.direction
+  ok   7) requireDirection=true 且方向齐全 → 正常通过
+  ok   7) resolveDirection 抛错必须冒泡（跨族/未登记由调用方裁决）
+  ok   7) resolveFamily 抛错必须冒泡
+  ok   7) 空/非数组 steps → 抛错
+  ok   7) 缺族名 → 抛错（缺字段/空串/空白/null 步骤）
+  ok   7) note 上限 200 字；outcome 只收 ok/failed/skipped（ok 省略不存）
+  ok   7) 不带方向的步骤没有 direction 字段（不是空串占位）
+  ok   6) 显式 family 优先于 context 动作标签（upsert 阶段也不被推导覆盖）
+  ok   6) 显式 family 优先于 specificFamilyOf(动作文本)
+  ok   6) 泛词动作标签不当作族：取 context 里第一个【非泛词】动作面标签（保持顺序）
+  ok   6) 泛词动作标签（推送/校验）不会被当成族
+  ok   6) 泛词动作标签不当族，落 specificFamilyOf(动作文本)
+  ok   6) 没有动作标签时用 specificFamilyOf(action) 兜底
+  ok   6) labels 与 context 合并后同样参与【非泛词】动作面标签推导
+  ok   6) 三级都推不出 → 不写 family（不瞎造族，记录本身仍落库）
+  ok   8) DEFAULT_OBJECT_MIN_STEPS 是「多步」的有效门槛（≥2）
+  ok   8) 交付步数=0 或不足门槛 → experience；非数组/null → experience
+  ok   8) 只读工具/记忆自身工具不算交付步
+  ok   8) 门槛边界 objectMinSteps=2：1 步 experience，2 步 object（含字符串/小数门限）
+  ok   8) 门槛边界 objectMinSteps=1：1 次交付即达门槛 → object
+  ok   8) 非法门槛 0 / 负数 / NaN → 回退默认门槛
+  ok   8) buildAutoObject：多步回合生成 engram_object create 入参，每步带推导族
+  ok   8) buildAutoObject：按 args.path 推导「改代码」，失败工具标 outcome=failed
+  ok   8) buildAutoObject：不足门槛（默认 3）返回 null；objectMinSteps=2 时 2 步可成对象
+  ok   8) buildAutoObject：推不出族的步骤跳过；全推不出返回 null
+  ok   8) buildAutoObject：模型已手记 engram_record/engram_object → 不再自动造对象
+  ok   8) buildAutoObject：意图不可记（短/寒暄/宿主注入/空）→ null
+  ok   8) buildAutoObject：只读工具不进链；对象名按 40 码点截断
+  ok   8) buildAutoObject：单步 note 按 120 码点截断
+  ok   8) buildAutoObject：步骤上限 20，交付 21 步时只记 20 步
+  ok   8) buildAutoObject：tools 为空/无交付工具 → null
+
+65 passed, 0 failed
+ok [104/295] kernel/tests/iter-038-w1-whitebox.test.mjs（363ms）
+  ok   前置：engram_record 建 跑测试/写断言 两条经验，engram_type label 按族登记两个方向
+  ok   A1 engram_record：合法族 + 主题标签，回执无「缺动作」tagWarning
+  ok   A2 engram_record：对象词当族名 → skipped 并指路 engram_object
+  ok   A3 engram_record：裸泛词当族名 → skipped 且提示「族名太泛」
+  ok   A4 engram_record：裸单文件编辑（改 a.js）→ 拒记并指路 engram_object
+  ok   A5 engram_record：裸标识符（workflow / schedule_create）→ 拒记并指路 engram_object
+  ok   A6 engram_record：裸命令（git status）→ 拒记并指路 engram_object
+  ok   A7 engram_record：force 豁免裸单文件拦截（force:true 可落库）
+  ok   A8 engram_record：负面结果豁免裸标识符拦截（outcome=failed 落库）
+  ok   A9 engram_record：用户口径豁免裸标识符拦截（intent 含「以后都」落库）
+  ok   A10 engram_record：origin=auto 豁免裸标识符拦截（自动记录暂放行）
+  ok   A11 engram_record：清晰技法（即使规则表没收录）不被误拦
+  ok   B1 engram_object create：合法族 + 合法方向落库，show 回 views 带 direction
+  ok   B2 engram_object create：不给 direction 仍可建（本槽方向可选）
+  ok   B3 engram_object append：不给 chainIndex → 追一条新链
+  ok   B4 engram_object append：给 chainIndex → 往该链末尾补一步
+  ok   B5 engram_object branch：给 failed 步挂分支，分支步也带 direction
+  ok   B6 engram_object branch：只能给 outcome=failed 的步骤挂分支
+  ok   B7 engram_object：对象词当族名 → 抛错且不自动建违规族
+  ok   B8 engram_object：裸泛词当族名 → 抛错
+  ok   B9 engram_object：未登记的 direction（自由文本）→ 抛错
+  ok   B10 engram_object：direction 归属族与步族不符 → 抛错
+  ok   C0 engram_type 工具接口：action=label 的入参声明里有 labels（模型靠声明知道怎么挂标签）
+  ok   C1 engram_type label：facet=direction 缺 family → 抛错
+  ok   C2 engram_type label：facet=direction + 非法族名 → 抛错
+  ok   C3 engram_type label：方向归属族与经验族不符 → 抛错
+  ok   C4 engram_type label：合法登记的方向可挂到同族经验上，并出现在 labels 视图
+  ok   D1 engram_family create：合法族名 ok 且可重复 create 判已存在
+  ok   D2 engram_family create：对象词族名 → 抛错
+  ok   D3 engram_family create：裸泛词族名 → 抛错
+  ok   D4 engram_family create：超长族名 → 抛错
+  ok   D5 engram_family create：空族名 / 保留族名 → 抛错
+  ok   E1 registrySnapshot：facets 含 direction、required=[]、direction 分组存在
+  ok   E2 tagRegistryView：facets 含 direction、required=[]、direction 分组存在
+  ok   E3 tagRegistryView：已登记的方向标签进 direction 分组（带 facet=direction）
+  ok   E4 objectView：show 回执的 step 带 direction 字段（不含 direction 的步不硬塞）
+
+结果：通过 36 项，失败 0 项
+ok [105/295] kernel/tests/iter-038-b1-blackbox.test.mjs（70416ms）
+  ok   步骤0-a 夹具隔离：数据目录在系统临时区，不指向真实库 .exp
+  ok   步骤0-b 临时库预置老族「写断言」（库里本来就有，别重复造族）
+  ok   步骤1-a 记一条锚点经验（族=写断言）用于登记方向
+  ok   步骤1-b engram_type label 登记方向「契约断言」（facet=direction + family）
+  ok   步骤1-c engram_type label 登记方向「回归断言」
+  ok   步骤1-d engram_type label 登记方向「探针先行」
+  ok   步骤1-e 三个方向都进了受控词表，且归属族=写断言
+  ok   步骤2-a 记「回归断言」经验：落库、context 带方向、无缺动作告警
+  ok   步骤2-b 记「探针先行」经验（先写失败探针再补断言）
+  ok   步骤2-c 三条经验都带方向标签，方向不落到自由文本上
+  ok   步骤3-a engram_object create：多步任务链（每步=方向+族）落库
+  ok   步骤3-b engram_object show：每步的方向与族都读得回
+  ok   步骤3-c engram_object list：对象清单里能列出这件任务
+  ok   步骤4-a engram_recall({family}) 取到族内三条经验
+  ok   步骤4-b 族内不足 8 条：直接给，note 说清没算相似度
+  ok   步骤5-a 裸命令「跑 cd C:\ws」被拒并提示 engram_object
+  ok   步骤5-b 裸标识符「workflow」被拒并提示 engram_object
+  ok   步骤5-c 裸单文件「改 a.js」被拒并提示 engram_object
+  ok   步骤5-d 三条流水都没落库：族内仍是三条经验、对象仍是一件
+  ok   步骤6-a validateTagSet：带方向的写断言经验不再报「缺动作」
+  ok   步骤6-b 登记方向必须给 family，且失败不落词表
+  ok   步骤6-c engram_object 引用未登记方向被拒，且不落对象
+  ok   步骤6-d engram_object 引用他族方向被拒（归属族不匹配）
+  ok   步骤6-e engram_record 引用方向也必须受控（未登记 / 他族方向应被拒）
+
+结果：通过 24 项，失败 0 项
+ok [106/295] kernel/tests/iter-038-s1-realuse.test.mjs（51436ms）
+  ok   engram_family create 拒绝对象词（代码/课件/脚本），且不登记任何族
+  ok   engram_family create 拒绝裸泛词（执行/校验/操作/处理）
+  ok   engram_family create 拒绝超长族名（13 字 > 12 字上限）
+  ok   engram_family create 拒绝路径/冒号/纯数字版本（a/b、a:b、1.2.3）
+  ok   engram_family create 拒绝空 / 纯空白 / 保留名「未分族」
+  ok   [缺陷] 族名版本号拒绝必须覆盖 v 前缀：engram_family create / engram_object 步都应拒 v1.2.3
+  ok   engram_family rename / merge / assign 的目标族名同样过校验，且不改动存量行
+  ok   engram_record 显式违规族名（未传 force）返回 skipped，且不落库
+  ok   [缺陷] engram_record 的 force 不得让违规族名落库（门槛可绕、族名合法性不可绕）
+  ok   [缺陷] engram_record 由动作标签推导出的族名不得是泛词（泛词不许落库）
+  ok   engram_object 步族名非法时拒收，且不建对象 / 不登记族 id（不绕过 engram_family 校验）
+  ok   engram_type label 登记方向：缺 family / family 是违规族名 都报错
+  ok   engram_type label 把方向挂到别的族的经验上：归属族不符必须报错
+  ok   [缺陷] engram_record 引用其他族的方向标签必须拒收或提示（记录路径同样受控）
+  ok   engram_record 引用本族已登记方向：正常接受（对照，证明校验可做）
+  ok   [缺陷] engram_type label 登记方向时，family 必须已登记（行没有族也不能挂到不存在的族）
+  ok   chain 空数组 / 非数组 / null / 步不是对象：明确报「至少要有 1 步」或「每一步都要有族名」
+  ok   outcome 乱值（great / 数字 / 布尔）在 create 与 append 都明确报错，且不落库
+  ok   重名对象 create 拒绝（含空白归一后的重名），不覆盖已有对象
+  ok   branch：when 空 / 泛话 / 非 failed 步 / 空 steps / 乱 result 都明确报错，且不挂分支
+  ok   append 非法链 / 非法族名：报错且原对象步数不变（不产生半条链）
+  ok   对象步 direction：未登记 / 跨族 / 超长被拒；空/空白视为未提供（计划书 §3.7-C 方向可选）
+  ok   tag-registry.json 坏文件（非法 JSON / 空 / 错形状 / 是目录）：ensureTagOverrides 与 registrySnapshot 不崩，回退内建词
+  ok   坏词表文件之后仍能登记方向标签（坏文件不阻塞写回，且写回是合法 JSON）
+  ok   合法 JSON 但 direction 缺 family：加载不崩，且该方向不会被任何族接受（不产生无主方向可用）
+  ok   同一 dataDir 连续两次写不同经验：不丢、不重、id 不冲突
+  ok   force 仍能覆盖记录门槛（通用单步 git status：不加 force 拒记，加 force 记）
+
+结果：通过 27 项，失败 0 项
+ok [107/295] kernel/tests/iter-038-r1-robust.test.mjs（96673ms）
+  ok   2) 合法具体族名：别名/大小写/中文空格都归一后通过
+  ok   2) 空/空白/null/undefined → 「族名不能为空」
+  ok   2) 「未分族」是保留族名（含中文空格变体）
+  ok   2) 纯对象词不能当族名（代码/课件/脚本/PPT/DSH插件/Agent）
+  ok   2) 全部裸泛词（GENERIC_FAMILY_NAMES）一律拒
+  ok   2) 长度边界：12 字通过、13 字拒（上限=12）
+  ok   2) 路径/文件名非法字符一律拒
+  ok   2) 版本号（含 v 前缀、全角）一律拒：1.2.3 / 12.5 / v1.2.3 / V2.0 / v1.2.3.4
+  ok   2) [缺陷] 裸版本号 v1 / V1 未按版本号拒绝（只拦带点的版本）
+  ok   4) 命令规则优先：npm test 在 git push 之前出现，仍取 git 推送
+  ok   4) git 命令之间也按规则表：git push 并 git commit → git 推送
+  ok   4) 命令规则优先于中文动作：修复报错并跑 npm test → 跑测试
+  ok   4) 中文动作内部按规则表：推送前先校验 → 跑校验（校验规则在推送前）
+  ok   4) 中文动作内部按规则表：提交并推送 → 提交改动（提交规则在推送前）
+  ok   4) 中文动作内部按规则表：整理归档并定位问题 → 定位问题（定位规则在整理前）
+  ok   4) 中文动作内部按规则表：改页面并写文档 → 编写文档（编写规则在改之前）
+  ok   4) 空文本/认不出的具体文字 → 空串（由调用方落未分族）
+  ok   1) 默认门槛仍是多步：DEFAULT_OBJECT_MIN_STEPS=3
+  ok   1) objectMinSteps=1：1 次交付即 object（第 1 轮修复：不再静默回退 3）
+  ok   1) objectMinSteps=1：0 次交付仍 experience；非交付工具不计
+  ok   1) objectMinSteps=2：1 步 experience、2 步 object（字符串/小数按 2 处理）
+  ok   1) objectMinSteps=0：回退默认门槛 3（2 步 experience / 3 步 object）
+  ok   1) objectMinSteps=999：998 步 experience / 999 步 object
+  ok   1) 非法门槛 Infinity/-Infinity/NaN/-1/undefined → 回退默认 3
+  ok   1) tools 非数组/null/undefined/字符串/数字 → experience（门槛=1 也一样）
+  ok   1b) objectMinSteps=1：单次交付即可生成 1 步对象链
+  ok   1b) 默认门槛 3：1/2 步 null、3 步非空
+  ok   1b) objectMinSteps=0 回退默认 3：2 步 null、3 步非空
+  ok   1b) objectMinSteps=999：3 步 null；999 步非空且链上限 20
+  ok   1b) objectMinSteps=1 但唯一交付工具推不出族 → null（不造空链）
+  ok   4) 已登记的泛词动作标签逐个都不落族
+  ok   4) 泛词动作标签不当族，跳过它落 specificFamilyOf(action)
+  ok   4) 泛词在前时，取 context 里第一个非泛词动作标签
+  ok   4) 混合对象/主题/泛词时也取第一个非泛词动作标签（保持顺序）
+  ok   4) 只有泛词动作标签且动作推不出族 → 不写 family（不瞎造）
+  ok   4) 显式 family 优先于泛词动作标签与 specificFamilyOf
+  ok   4) labels 与 context 合并后同样参与非泛词动作标签推导
+  ok   4) 三级都推不出 → 不写 family（记录本身仍落库）
+  ok   3) force 覆盖通用单步门槛：force + npm test 可记，族按动作推导
+  ok   3) 对照：同一通用单步不加 force 仍拒记（门槛本身没被放宽）
+  ok   3) force 不覆盖族名合法性：对象词/泛词/路径/版本/超长 + force 仍 skipped
+  ok   3) 负面结果放行记录门槛，但不放行违规族名（无 force 同样拒）
+  ok   3) force 不覆盖空动作：空/空白 action + force 仍拒
+  ok   3) 族名长度边界在记录路径同样生效：12 字可记、13 字拒
+  ok   5) 同族已登记方向：接受并落库
+  ok   5) 跨族已登记方向：拒收并报出归属族
+  ok   5) 未显式给 family 时，推导族也参与方向归属校验
+  ok   5) 归属族按族键归一（大小写/多余空格）：engram_record 路径仍接受同族方向
+  ok   5) 未登记的「方向样自由文本」不算 direction：不冒充方向、不触发跨族拒收
+  ok   5b) engram_object：同族已登记方向落到 step.direction
+  ok   5b) engram_object：跨族方向拒收
+  ok   5b) engram_object：未登记方向拒收（自由文本不进 direction）
+  ok   6-setup) 铺一条 写断言 族经验，供方向登记使用
+  ok   6) engram_type 暴露 labels 参数（数组）
+  ok   6) 归属族有经验行：engram_type label 登记 direction 成功并挂到经验
+  ok   6) 归属族未登记（无行、无 families.json）：拒收并指路
+  ok   6) 归属族是对象词/泛词：族名校验先拒
+  ok   6) 归属族只登记在 families.json（无经验行）：known-family 校验放行（随后只因行族不符报错）
+  ok   6) direction 名带前后/多余空格：按单空格归一后登记并可用于该族
+  ok   6) direction 超长：12 字可登记，13 字拒（超长不落词表）
+  ok   6) 已登记方向跨族挂到经验：拒收
+  ok   6) 缺 facet / direction 缺 family：分别报「必须指定面」「必须给 family」
+  ok   7) 通用单步：skipped 且 suggestion 指路 engram_object
+  ok   7) 裸单文件编辑：skipped 且 suggestion 指路 engram_object
+  ok   7) 裸工具名/命令：skipped 且 suggestion 指路 engram_object
+  ok   7) 对照：写清技法的记录不拒、不带 suggestion（不误导去 engram_object）
+  ok   7) 对照：族名太泛的 suggestion 仍指路「具体动作」，不是任务流水
+
+67 passed, 0 failed
+ok [108/295] kernel/tests/iter-038-r2-w2.test.mjs（62520ms）
+  ok   前置：建 写断言 经验、登记其方向 契约断言、建 跑测试 经验
+  ok   A1 engram_record 普通记录（显式合法族）仍落库且族正确（force 修复未误伤）
+  ok   A2 engram_record 普通记录（无族无标签）仍落库，且不瞎造族
+  ok   A3 engram_record 引用本族已登记方向：正常接受并落库（对照）
+  ok   A4 engram_record 跨族方向 + 显式族：skipped 不符，且不落库（修复复验）
+  ok   A5 engram_record 跨族方向 + force:true：仍 skipped（force 不绕方向）
+  ok   A6 engram_record 推导不出族时仍放行记录（计划书 §3.2 口径，作为 A7 的前置对照）
+  ok   A7 [缺陷] engram_record 重记命中别族经验时未校验方向：外族方向被并进别族
+  ok   A8 engram_record force + 对象词族名：skipped 族名不合法（修复复验）
+  ok   A9 engram_record force + 泛词族名：skipped 族名不合法（修复复验）
+  ok   A10 engram_record force + 保留族名 未分族：skipped 保留族名（修复复验）
+  ok   A11 engram_record force + 裸单文件：仍可落库（force 仍覆盖记录门槛，回归）
+  ok   A12 engram_record 裸命令/裸单文件 suggestion 含 engram_object（修复复验）
+  ok   A13 engram_record 泛词动作标签（校验）不成为族：落 specificFamilyOf（修复复验）
+  ok   A14 engram_record 非泛词动作标签（技能沉淀）仍成为族（回归：跳泛词不误伤）
+  ok   A15 engram_record 族名别名 git push → 规范化 git 推送（回归：新校验不影响归一）
+  ok   A16 engram_record 显式族优先于 context 动作标签（回归）
+  ok   B1 engram_type 工具声明含 labels 参数（array）（修复复验）
+  ok   B2 engram_type label：labels 数组登记新方向并挂到同族经验（修复复验）
+  ok   B3 engram_type label：labels 传字符串仍兼容
+  ok   B4 engram_type label：facet=direction 缺 family → 抛错
+  ok   B5 engram_type label：facet=direction + 对象词族名 → 抛错
+  ok   B6 engram_type label：facet=direction + 未登记族 → 抛错且不落词表（修复复验）
+  ok   B7 engram_type label：engram_family create 的空族可登记方向（familyIsKnown 认注册表）
+  ok   B8 engram_type label：跨族方向挂到经验 → 抛错且不写 context（修复复验）
+  ok   B9 engram_type labels 视图/词表快照：新方向带 facet=direction 与 family
+  ok   B10 [缺陷] engram_type label 失败（跨族方向）后新方向已登记：半写可被 engram_object 使用
+  ok   B11 [缺陷] engram_type label 失败（合并超 8 个）后新标签仍被登记：词表半写
+  ok   C1 engram_object create：合法族+方向落库，show 的 step 带 direction
+  ok   C2 engram_object create：不给 direction 仍可建（方向可选），且无 direction 字段
+  ok   C3 engram_object：对象词族名 → 抛错且不建对象
+  ok   C4 engram_object：未登记 direction → 抛错
+  ok   C5 engram_object：他族 direction → 抛错（不属于）
+  ok   C6 engram_object 自动登记合法新族：后续可为该族登记方向（回归）
+  ok   C7 engram_object 建对象失败不留半族：新族+非法族两步失败后新族未登记
+  ok   C8 engram_object branch：非法方向抛错且不挂分支
+  ok   C9 engram_object：保留族名/空族名 → 抛错
+  ok   C10 engram_object/engram_family：v 前缀版本号族名 → 抛错（修复复验）
+  ok   D1 registrySnapshot：facets 含 direction、required=[]、direction 条目带 family
+  ok   D2 tagRegistryView：facets/required/emptyFacets/direction 分组
+  ok   D3 objectView：主干与分支 step 都带 direction
+
+结果：通过 41 项，失败 0 项
+ok [109/295] kernel/tests/iter-038-r2-b2.test.mjs（71819ms）
+  ok   步骤0-a 夹具隔离：数据目录在系统临时区，不指向真实库 .exp
+  ok   步骤0-b 全新临时库还没有任何动作族
+  ok   步骤1-a engram_family create：登记动作族「写断言」
+  ok   步骤1-b 先记一条锚点经验（方向标签要挂在一条经验上才能登记）
+  ok   步骤1-c engram_type label 一次性登记三个方向（facet=direction + family=写断言）
+  ok   步骤1-d 三个方向进了受控词表且归属族=写断言（不再有自由文本方向）
+  ok   步骤1-e 记「契约断言」经验：族=写断言、context 带方向、不报缺动作
+  ok   步骤1-f 记「回归断言」经验：族=写断言、context 带方向
+  ok   步骤1-g 记「探针先行」经验：先写失败探针再补断言
+  ok   步骤1-h 写断言族内共 4 条（锚点 1 + 按方向 3）
+  ok   步骤2-a 记一条带泛词动作标签（校验）的 git push 流水：经验本身落库
+  ok   步骤2-b 族落成「git 推送」，绝不落成 family=校验/推送
+  ok   步骤2-c engram_recall({family:"git 推送"}) 能取到这条流水对应的经验
+  ok   步骤2-d 泛词动作标签仍可作为普通标签写在经验上（没被词表丢弃）
+  ok   步骤3-a engram_object create：多步任务链（每步=方向+族）落库
+  ok   步骤3-b engram_object show：每步的方向与族都读得回
+  ok   步骤3-c 备好他族方向：跑校验族 + 已登记方向「跑校验方向」
+  ok   步骤3-d 跨族方向（写断言 族用 跑校验 的方向）被拒，且不落对象
+  ok   步骤4-a 裸命令「跑 cd C:\ws」被拒，并提示 engram_object
+  ok   步骤4-b 裸工具名「workflow」被拒，并提示 engram_object
+  ok   步骤4-c 裸单文件「改 a.js」被拒，并提示 engram_object
+  ok   步骤4-d 三条流水都没落库：写断言仍是 4 条、对象仍是一件
+  ok   步骤5-a engram_recall({family:"写断言"}) 取到族内 4 条经验
+  ok   步骤5-b engram_recall({family:"写断言"}) 只给经验，不混入对象流水
+  ok   步骤5-c engram_object list 能列出这件任务（族=写断言）
+  ok   步骤5-d show 读回的方向与登记词表一一对应（不是自由文本）
+  ok   步骤6-a force 硬记 family=执行：仍被拒（force 只覆盖门槛，不覆盖族名合法性）
+  ok   步骤6-b 违规族「执行」没有进族清单（也没留下经验行）
+  ok   步骤6-c 收尾不变量：写断言 4 条 / 跑校验 1 条 / git 推送 1 条 / 对象 1 件
+
+结果：通过 29 项，失败 0 项
+ok [110/295] kernel/tests/iter-038-r2-s2.test.mjs（62938ms）
+  ok   engram_family create 拒绝全部违规族名（对象词/泛词/超长/路径/版本/空白/空格混淆）
+  ok   [缺陷] engram_record force + 纯空白族名必须明确拒收（与 engram_family「族名不能为空」同口径）
+  ok   engram_record force + 违规族名（对象词/泛词/超长/路径/版本/空格混淆）全部 skipped 且不落库
+  ok   engram_record force + 合法族名（git 推送 / 写断言）能记，且族键按规范化结果落库
+  ok   泛词动作标签（推送/校验/提交/执行/编写/验收）+ 具体动作文本：不落泛词族，能推具体族就推
+  ok   泛词动作标签 + 认不出族的动作文本：落未分族（不崩、不落泛词族）
+  ok   engram_family list：泛词标签没有变成族
+  ok   engram_type label 登记方向：前导/尾随空格折掉后登记，归属族正确，经验上落规范化名
+  ok   方向大小写/空白不敏感：登记 Contract 后 对象步 CONTRACT（带空格）可用，落规范化名
+  ok   engram_type label 方向超长（50 字）明确拒收，词表不新增
+  ok   engram_type label 方向归属族未登记：明确拒收且词表不落半条
+  ok   [缺陷] engram_type label 跨族方向被拒后，词表不得留下这条方向（拒收操作必须原子）
+  ok   engram_record 引用跨族方向：拒记；引用本族方向：正常落库（对照组）
+  ok   [缺陷] 冷启动（未经过召回/标签目录）时，磁盘上已登记的方向必须在记录与对象写入路径生效
+  ok   [缺陷] engram_family rename / assign 改变族后，方向标签的族归属必须跟着迁移（否则方向立刻变跨族）
+  ok   [缺陷] 同一条经验重记并改族时，旧方向标签必须重新校验（不得留下跨族方向）
+  ok   engram_type label 空 labels / 对象步空方向：视为未提供（不崩、不落空值）
+  ok   同一 dataDir 交错写 6 条（不同族+方向）：不丢、不重、每条族与方向配对正确
+  ok   交错写之间夹 engram_object / engram_family：经验、对象、族注册表都不得被彼此覆盖丢失
+  ok   重复记同一件事（同 intent+action+族+方向）：就地累加 hits，不产生第二行
+  ok   两个 dataDir 交替写：各库经验互不串、不丢
+  ok   tag-registry.json 非法 JSON / 空 / null / 错形状 / 数组垃圾：不崩、回退内建词
+  ok   [缺陷] tag-registry.json 位置被目录占用：登记方向不得抛裸 fs 错误、不得残留临时文件
+  ok   词表坏文件（非法 JSON / 目录占位移除后）之后仍能正常登记方向
+  ok   对象 chain 空/非数组：明确报「至少要有 1 步」，不写 objects.jsonl
+  ok   对象 chain 步为 null / 族名为空白：明确报「每一步都要有族名」
+  ok   [缺陷] 对象步的 family / outcome 不接受非字符串：不得 String() 强转成族名或结果
+  ok   重名对象 create（含大小写/空白/全角归一）被拒，不覆盖已有对象
+  ok   append 非法链 / 越界 chainIndex / 奇数 stepPath / 对象不存在：明确拒收且不改原对象
+  ok   对象步 direction：未登记 / 跨族 / 超长 全部拒收，且不产生半条步
+  ok   branch 畸形（非 failed 步 / when 空或空话 / 空 steps / 乱 result）：明确拒收，不挂分支
+  ok   10 万字符 intent/action/context：不崩，落库有上限
+  ok   [缺陷] 被拒的超长标签不得原样回显进回执/报错（10 万字符必须截断）
+  ok   10 万字符族名/对象名/note：明确拒收或截断，不崩、不落坏数据
+  ok   一次给超过 8 个合法标签：截断要有显式回执说明（不静默丢）
+
+结果：通过 35 项，失败 0 项
+ok [111/295] kernel/tests/iter-038-r2-r2.test.mjs（250543ms）
+  ok   A1 改族清理：行无族 → 重记给新族时摘掉旧族方向，非方向标签保留
+  ok   A2 改族清理：行无族 → 改到的族正好是方向归属族时，方向保留
+  ok   A3 改族清理：族名只差大小写 → 不误判为跨族、方向保留
+  ok   A4 改族清理：重记改族只摘跨族方向，非方向标签保留
+  ok   A5 改族清理：多方向混排（本族/异族/异族/非方向）→ 只留本族方向与非方向标签
+  ok   A6 改族清理：复活路径（retired → 再失败）同样重校验方向归属
+  ok   A7 改族清理：同族重记（family 不变）不动方向、不告警
+  ok   B1 remap：空/非法 mapping 与空目录 → moved=0，且不创建词表文件
+  ok   B2 remap：同名（精确 / 前后空白 / 只差大小写）→ moved=0，文件字节不变
+  ok   B3 remap：来源大小写不敏感；目标按给定写法保存；其它面不动
+  ok   B4 remap：多项映射按来源逐个迁移，未命中的方向/其它面原样保留
+  ok   B5 remap：畸形 pair（单元素/多余元素/非数组来源）不崩且结果确定
+  ok   C1 saveTagOverride：路径被目录占用 → 业务错误、无裸 fs 文本、临时文件清空
+  ok   C2 saveTagOverride：dataDir 本身是文件 → 同样是业务错误、临时文件清空
+  ok   C3 saveTagOverride：修复现场后能正常登记（失败不粘住）
+  ok   D1 engram_type label：全空白 family（半角/制表/全角/NBSP/BOM）→ 明确拒，不写词表
+  ok   D2 engram_record：显式族全部空白 → skipped；空串 family 视为未提供（对照）
+  ok   [缺陷] engram_record：只含零宽/不可见字符的族名绕过「全空白」校验、落成不可见族名
+  ok   D4 engram_family assign → 换族时摘掉旧族方向、保留非方向标签
+  ok   [缺陷] engram_family assign：指派到同一族（词表族名含内部多空格）时误摘本族方向
+  ok   D6 engram_family rename（规范同族、只差大小写）→ 方向归属跟着迁移、方向仍可用
+  ok   D7 engram_family rename：词表族名含内部多空格（规范同族）→ 方向归属仍按规范族键迁移
+  ok   E1 buildSteps：family 非字符串（0/false/true/{}/[]/NaN/new String）→ 明确拒，解析器不被调用
+  ok   E2 buildSteps：family 为 null/undefined/缺失/纯空白 → 报「每一步都要有族名」
+  ok   E3 buildSteps：步骤是原始值（字符串/数字/false/null）的边界
+  ok   E4 buildSteps：outcome 非字符串（0/false/{}/[ok]/new String(ok)/小数）→ 明确拒
+  ok   [缺陷] buildSteps：outcome 为空数组/空串数组/空 String 对象 → 绕过非字符串校验、被静默当未提供
+  ok   E5 buildSteps：outcome 合法值/缺省值边界（ok 不落、failed 落、空与空白视为未给、大写拒）
+  ok   E7 direction 非字符串：buildSteps 只把字符串交给解析器；engram_object 拒未登记值且不写对象
+  ok   F1 clipText：恰好 60 字不截、61 字截成 60+省略号（tagWarning 通道）
+  ok   F2 clipText：恰好 200 字不截、201 字截成 200+省略号（tagsRejected 通道）
+  ok   F3 clipText：纯 emoji 的 60 码元边界不截、62 码元截断且仍是合法文本
+  ok   [缺陷] clipText：奇偶错位的 emoji 截断劈开代理对（tagWarning/tagsRejected/engram_type 报错）
+  ok   [缺陷] tag-registry.clipTag：validateTagSet.warning 同样会劈开代理对
+
+结果：通过 34 项，失败 0 项
+ok [112/295] kernel/tests/iter-038-r3-w3.test.mjs（139818ms）
+  ok   A1 engram_record 显式全空白族名（空格/Tab/全角空格）一律 skipped，force 也不放行，且不落行
+  ok   A2 engram_record force + 版本号/超长/路径族名：skipped 族名不合法（force 不覆盖族名合法性）
+  ok   A3 engram_record force + 对象词/泛词/保留族名：skipped（回归）
+  ok   [缺陷] engram_record 显式 family 非字符串（数字/数组/对象）不得静默当没给
+  ok   A5 engram_record force + 裸单文件：仍可落库（force 仍覆盖记录门槛，回归）
+  ok   B1 重记命中别族经验且带外族方向（context）：tagWarning 告警且落库 context 不含该方向
+  ok   B2 重记命中别族经验且经 labels 传入外族方向：同样告警且 context 干净（新角度）
+  ok   B3 同族重记（方向按别名族登记）：方向保留，不被误摘（回归对照）
+  ok   [缺陷] 重记改族/补族名后旧方向被摘除时必须告警，不能静默摘
+  ok   C1 engram_type label：全空白 family（空格/Tab/全角空格）报错，词表不留新词
+  ok   [缺陷] 冷启动 engram_type label：磁盘已登记方向可直接复用（与 record/object/labels 一致）
+  ok   [缺陷] 冷启动 engram_type label 多标签：磁盘方向 + 新词应一次成功，失败也不得留下半写
+  ok   C4 engram_type label：跨族方向与同批新词一起提交 → 拒收且词表/行都不留半写
+  ok   C5 engram_type label：已有 8 个标签再登记新方向 → 超限拒收，新方向不落词表
+  ok   C6 engram_type label：同批含非法标签名时，合法新词也不得先落词表
+  ok   C7 engram_type label：合法新方向一次登记成功并挂到同族经验（对照）
+  ok   D1 engram_family rename（规范旧名）：方向归属迁到新名，新名下旧方向可记
+  ok   [缺陷] engram_family rename/merge：旧族名用别名、或方向按别名族登记时，归属也要迁移
+  ok   D3 engram_family merge（规范名）：方向归属迁到目标族，目标族下旧方向可记（新角度）
+  ok   D4 engram_family assign 跨族：旧族方向被摘，非方向标签保留（复验 + 新角度）
+  ok   D5 engram_family assign 同族（方向按规范族登记）：方向保留（正控）
+  ok   [缺陷] engram_family assign 同族但方向按别名族登记：合法方向不该被误摘
+  ok   E1 engram_object 步 family 非字符串：create/append 都明确拒，且不改对象库
+  ok   E2 engram_object 步 outcome 非字符串：create/append/branch 都明确拒，且不改对象
+  ok   E3 engram_object null 步 / 空白族名：报「每一步都要有族名」且不落对象
+  ok   E4 engram_object chain/steps 非数组或为空：报「至少要有 1 步」
+  ok   [缺陷] engram_object 方向按别名族登记时：规范族名/别名族名的步都应能建对象
+  ok   E6 engram_object 方向未登记 / 跨族：明确拒（对照）
+  ok   F1 冷启动 engram_record：同族磁盘方向可用，跨族磁盘方向仍被拦
+  ok   F2 冷启动 engram_object：同族磁盘方向可建对象，跨族方向被拦（新角度：用报错文案区分是否加载词表）
+  ok   F3 冷启动 engram_family rename 后同一新进程继续用旧方向：归属迁移 + 记录可用
+  ok   F4 冷启动 + 坏词表文件：记录/对象写路径不崩、坏文件不被改写（新角度）
+  ok   [缺陷] 方向被摘除的回执不得再误报「标签最多保留 8 个」
+
+结果：通过 33 项，失败 0 项
+ok [113/295] kernel/tests/iter-038-r3-b3.test.mjs（261166ms）
+  ok   步骤0-a 夹具隔离：数据目录在系统临时区，不指向真实库 .exp
+  ok   步骤0-b 全新临时库没有任何动作族
+  ok   步骤1-a engram_family create 登记动作族「写断言」
+  ok   步骤1-b 先记一条锚点经验（方向标签要挂在经验上才能登记）
+  ok   步骤1-c engram_type label 一次登记 3 个方向（facet=direction + family=写断言）
+  ok   步骤1-d 方向的受控词表落盘：3 个、facet=direction、归属族=写断言
+  ok   步骤1-e 记「契约断言」经验：族=写断言、context 带方向、不报缺动作
+  ok   步骤1-f 记「回归断言」经验：族=写断言、context 带方向
+  ok   步骤1-g 记「探针先行」经验：先写失败探针再补断言
+  ok   步骤1-h 写断言族内共 4 条（锚点 1 + 按方向 3）
+  ok   步骤2-a engram_family rename：族名与行一起改，旧名消失
+  ok   步骤2-b 方向的归属族跟着改名迁移（3 个方向都归 写断言2）
+  ok   步骤2-c 旧方向在改名后继续可用：engram_record family=写断言2 + 契约断言 落库
+  ok   步骤2-d 按族取经验只认新名：写断言2 取得到、写断言 明确报「没有这个族」
+  ok   步骤3-a 回归断言已随改名归 写断言2：跑测试 族引用它必须跨族拒收
+  ok   步骤3-b 跑测试 族登记自己的方向「回归复跑」，并按它记一条经验
+  ok   步骤3-c engram_family assign 到 写断言2：行族改了、跑测试 的方向被摘掉
+  ok   步骤3-d 被指派行不再出现在 跑测试 族，也不带任何 跑测试 方向
+  ok   步骤4-a 先在 写断言2（原 写断言）记一条带 回归断言 的经验
+  ok   步骤4-b 同一 intent+action 改记到 跑测试：就地合并（updated、hits+1）
+  ok   步骤4-c 落盘行族=跑测试、旧方向（回归断言）不残留、没有多出一行
+  ok   步骤5-a engram_object create：两步都带方向，族=写断言2
+  ok   步骤5-b rename 写断言2→写断言3：对象引用不重建、族 id 不变
+  ok   步骤5-c engram_object show：每步的族名解析成 写断言3，方向保持
+  ok   步骤5-d 改名后追加一步：用新族名 + 旧方向可以挂进原链
+  ok   步骤5-e 第二次改名后旧方向继续可用：engram_record family=写断言3 + 回归断言 落库
+  ok   步骤6-a 全空白族名 engram_record：skipped，不落行
+  ok   步骤6-b 全空白族名 engram_family create / rename / assign：分别报错，不落空族
+  ok   步骤6-c 跨族方向 engram_record：skipped（回归断言 属于 写断言3，不属于 跑测试）
+  ok   步骤6-d 跨族方向 engram_object：报错且不落对象
+  ok   步骤6-e 裸命令当经验记：skipped，提示指路 engram_object
+  ok   步骤6-f 坏输入之后库不脏：族/行/对象/词表与拒收前一致
+  ok   步骤6-g 收尾不变量：族/方向/对象/方向不串族全部自洽
+  ok   补充1 等价族名（写 断言）rename：要么明确拒收，要么迁移后旧方向仍可用
+  ok   补充2 等价族名（写 断言）登记方向：要么明确拒收，要么规范族名下必须可用
+
+结果：通过 35 项，失败 0 项
+ok [114/295] kernel/tests/iter-038-r3-s3.test.mjs（134873ms）
+  ok   族 rename → merge 顺序：方向随旧族 → 新族 → 第三族，中间态与终态都不留在旧族
+  ok   [缺陷] 族名只差内部空格时，rename / merge 的方向迁移必须按规范化族键匹配
+  ok   remapDirectionFamily 遇到非法 JSON / 目录占用：不崩、moved=0、不覆盖坏文件、不残留临时文件
+  ok   坏词表之后 engram_family rename 仍要成功（或明确报错且不留半写），且不残留临时文件
+  ok   engram_family assign 30 条混合行（词表已加载）：照常移动、外族方向被摘、不崩
+  ok   [缺陷] engram_family assign 冷启动（词表未加载）时必须摘外族方向，不得静默保留
+  ok   [缺陷] 重记改族时旧 context 同族/外族方向混排：只摘外族、保留同族，tagWarning 要说明摘了哪些
+  ok   超长输入打到 rename 的 newName / assign 的 family / engram_type label 单条：明确拒收，回执 < 2KB
+  ok   [缺陷] engram_family rename/merge 的超长来源族名/名单不得原样进回执（回执 < 2KB）
+  ok   [缺陷] engram_type label 批量超长标签：错误回执必须有条数上限（< 2KB）
+  ok   [缺陷] tag-registry.json 位置被目录占用：engram_family rename 不能静默跳过方向迁移（要业务错误或明确告警）
+  ok   方向迁移写盘失败（tag-registry.json 只读）：业务错误 + 清临时文件 + 不裸 fs + 词表不半写；解除后重试能补迁
+  ok   对象步 direction 在族 rename 后解析到新族名，冷启动 append 仍可用
+
+结果：通过 13 项，失败 0 项
+ok [115/295] kernel/tests/iter-038-r3-r3.test.mjs（115405ms）
+  ok   A1 clip 60：中文+emoji 恰好 60 码元不截，clipTag（validateTagSet）与 clipText（tagWarning）两通道一致
+  ok   A2 clip 60：61 码元且截断点落在高代理项 → 退一格到 59+省略号（不劈 emoji，两通道一致）
+  ok   A3 clip 60：输入从高代理项起头（emoji 开头），截断点落在低代理项后 → 不额外退格、语义不变
+  ok   A4 clip 60：BMP 中文超过边界仍按 60 码元截（60/200 边界语义不因退格逻辑改变）
+  ok   A5 clip 60 扫射：55–70 每个长度都与独立预期一致、结果始终是合法文本
+  ok   A6 clip 200：中文+emoji 恰好 200 码元不截（tagsRejected 通道）
+  ok   A7 clip 200：201 码元 BMP → 截 200 + 省略号（200 边界不变）
+  ok   A8 clip 200：201 码元且第 200 个码元是高代理项 → 退一格到 199+省略号（不劈 emoji）
+  ok   A9 clip 40（engram_type 报错通道）：恰好 40 码元不截，报错回显完整标签
+  ok   A10 clip 40（engram_type 报错通道）：41 码元且第 40 个码元是高代理项 → 退一格到 39+省略号
+  ok   A11 clip 40（engram_type 报错通道）：41 个 BMP 中文仍按 40 码元截断
+  ok   A12 clip 40（engram_family sources 通道）：恰好 40 不截、43 且截断点在高代理项 → 39+省略号
+  ok   B1 saveTagOverride：别名/大小写/内部多空格/全角族名都存成 normalizeFamilyName 的归一值
+  ok   B2 directionsOfFamily：别名/大小写/多空格/全角查询都命中同一个族，且不串到邻族
+  ok   B3 validateDirectionForFamily：别名/空格族视为同族；异族、未登记、非方向词都拒
+  ok   B4 旧磁盘原始族名（未归一）：directionsOfFamily / validateDirectionForFamily / engram_record / assign 都按归一键处理
+  ok   B5 assign：目标族用别名/多空格写法时，与行族的归一键相同 → 不摘本族方向、非方向标签保留
+  ok   B6 assign（负控）：换到真正不同的族时方向被摘、非方向标签保留
+  ok   C1 validateFamilyName：纯零宽/不可见字符组合（含混全角空格/BOM）一律按空族名拒
+  ok   C2 engram_record：纯零宽/不可见字符族名 skipped，不落任何行
+  ok   C3 engram_object：纯零宽/不可见字符族名抛错，不写 objects.jsonl / families.json（不留半条）
+  ok   [缺陷] 零宽字符混入可见字：三入口仍一致接受，产生肉眼同名的隐形族（应一并拒）
+  ok   D1 buildSteps：0/false/{}/new String(ok) → 明确拒，报错含「outcome 只能是」+「收到非字符串」
+  ok   D2 buildSteps（第 3 轮修复复验）：空数组/空串数组/空 String 对象也不能被当「未提供」
+  ok   D3 buildSteps：合法原始值语义不变（ok 不落、空/空白视为未提供、failed 归一、大写拒）
+  ok   D4 engram_object create：outcome 非字符串抛错，且不写 objects.jsonl / families.json
+  ok   D5 engram_object append/branch：outcome 非字符串被拒后 objects.jsonl 字节不变（不半写）
+  ok   D6 engram_record：0/false/{} 与 new String(ok) 都报「outcome 只能是」（值枚举兜底）
+  ok   [缺陷] engram_record：可 stringify 成合法词的非字符串 outcome（new String(success)/[success]/带 toString 对象）仍被 String() 收下
+  ok   E1 全链路：登记方向 → 超长标签告警（60/200 双通道）→ rename 迁移 → 冷启动后再用，不串族
+  ok   E2 反方向：rename 后旧族名/异族引用同一方向都拒，且不写错族
+  ok   E3 别名族全链路：方向登记在别名族下 → 用别名族记 → 用原始别名 rename 迁移 → 冷启动后再用
+  ok   F1 engram_record：显式族名数字/数组/对象/String 包装/Symbol/BigInt 都明确拒，不落行
+  ok   F2 engram_type label 冷启动：磁盘上已登记方向（含旧原始别名族名）不带 facet 也能认到
+  ok   F3 engram_type label 多标签原子性：任一标签/归属不合规都不半写，全部通过才一起落盘
+
+结果：通过 35 项，失败 0 项
+ok [116/295] kernel/tests/iter-038-r4-w4.test.mjs（142887ms）
+  ok   前置 0.1：engram_family create 登记 6 个动作族，list 可见
+  ok   前置 0.2：按族登记 29 个真实种子方向（facet=direction + family）
+  ok   前置 0.3：29 个方向各记 2 条经验（带方向 context），行族与方向族一致
+  ok   A1 engram_family list：6 个族都有真实经验条数（不是空壳）
+  ok   A2 registrySnapshot：direction 面/required=[]/29 个方向都带族归属
+  ok   A3 tagRegistryView：facets/required/emptyFacets 正确，direction 组列出全部方向
+  ok   A4 readStore：真实库里每一行都有族，方向 context 都归属于行族
+  ok   A5 engram_type labels：29 个方向都进词表目录且 facet=direction
+  ok   B1 engram_recall({family})：条数与族内一致，候选 id 都能回读且族正确
+  ok   B2 engram_recall({family}) 候选带 family/tags（最近使用分支）
+  ok   B3 engram_recall({family}) 候选带 family/tags（族内 >8 的相似度分支）
+  ok   C1 engram_object create：4 步对象（每步方向+族）落库
+  ok   C2 engram_object show（objectView）：主干每步都带 family + direction
+  ok   C3 engram_object list：对象可见，families 汇总了每步的族
+  ok   C4 readObjects：落库的每步都有方向（不是只靠 show 视图拼的）
+  ok   C5 engram_object append：给多步对象补一步（方向+族），show 同步
+  ok   D1 未登记方向：engram_object 拒收并指路 engram_type / 说明方向受控
+  ok   D2 跨族方向：engram_object 拒收并回显两个族名
+  ok   D3 泛词族名：engram_object / engram_record / engram_family 三条路都拒，提示含「族名」
+  ok   D4 裸命令：engram_record 拒记并指路 engram_object
+  ok   D5 裸单文件：engram_record 拒记并指路 engram_object
+  ok   D6 显式族名非字符串：engram_record 一律 skipped，engram_object 步族名明确报错
+  ok   E1 rename 前先给 改设计 造一个多步对象，再改名到 改交互设计
+  ok   E2 rename 后 registrySnapshot：旧方向迁到新族名下，旧族名不再持有方向
+  ok   E3 rename 后按族召回：旧族名报「没有这个族」，新族名能取到
+  ok   E4 rename 后 engram_record：新族名 + 旧方向可用，行族/方向都正确
+  ok   E5 rename 后 engram_record：旧族名 + 旧方向被拒（提示方向属于新族）
+  ok   E6 rename 后 engram_type label：旧族名不能再登记新方向，且失败不留半写
+  ok   E7 rename 后 engram_object append：新族名 + 旧方向可补步，objectView 族名解析到新名
+  ok   E8 rename 后 engram_object create：旧族名 + 旧方向被拒（旧族名下方向不再可用）
+  ok   E9 rename 后对外清单：族列表/对象 families 都只认新族名
+
+结果：通过 31 项，失败 0 项
+ok [117/295] kernel/tests/iter-038-r4-b4.test.mjs（139465ms）
+  ok   周日-0a 夹具隔离：数据目录在系统临时区，不指向真实库 .exp
+  ok   周日-0b 全新临时库：没有动作族、没有方向、没有对象
+  ok   周一-1a engram_family create 写断言：族登记成功，拿到稳定族 id
+  ok   周一-1b 记写断言第 1 条（方向登记锚点）：族落 写断言、不报 tagWarning
+  ok   周一-1c engram_type label 一次登记 3 个方向（facet=direction + family=写断言）
+  ok   周一-1d 3 个方向落盘：facet=direction、归属族=写断言、解析只认 写断言
+  ok   周一-1e 记写断言第 2 条：带 契约断言，落库并回执方向
+  ok   周一-1f 记写断言第 3 条：带 回归断言，落库并回执方向
+  ok   周一-1g 写断言 3 条；按族取经验恰好取到这 3 条
+  ok   周一-2a engram_family create 跑校验：族登记成功
+  ok   周一-2b 记跑校验第 1 条（方向登记锚点）：族落 跑校验
+  ok   周一-2c engram_type label 登记 跑校验 的 2 个方向（分母口径/回执对账）
+  ok   周一-2d 记跑校验第 2 条：带 回执对账，落库并回执方向
+  ok   周一-2e 两族各 3+2 条；跑校验 按族取到 2 条
+  ok   周二-1 engram_family rename 写断言→断言编排：行一起改，旧名消失
+  ok   周二-2 方向的归属族跟着 rename 迁到 断言编排
+  ok   周二-2b 改名后立即按族取：断言编排 3 条；旧名 写断言 明确报错
+  ok   周二-3 旧方向在新族名下可用：family=断言编排 + 契约断言 落库
+  ok   周二-4 按新族名取经验：断言编排 4 条；旧名 写断言 明确报「没有这个族」
+  ok   周三-1 engram_family merge 跑校验→断言编排：跑校验 行族改编排，目标族存在报 merged
+  ok   周三-2 跑校验 的 2 个方向跟到 断言编排；5 个方向都在新族名下
+  ok   周三-3 跑校验 的族 id 变成 断言编排 的别名（对象旧引用仍能解析）
+  ok   周三-4 合并后的旧方向可用：family=断言编排 + 回执对账 落库
+  ok   周三-5 断言编排 取到 7 条；已合并的 跑校验 明确报「没有这个族」
+  ok   周三-6 跨族方向（跑校验2 + 回执对账）被拒：方向已经属于 断言编排
+  ok   周四-1 同一 intent+action 从 断言编排 改记到 跑校验2：就地合并成一行
+  ok   周四-2 旧方向被摘，回执用 tagWarning 说清摘了哪条（不静默）
+  ok   周四-3 落盘：行族=跑校验2、旧方向不残留、没有多出一行
+  ok   周四-4 行已不在 断言编排；跑校验2 能取到它；旧方向词表仍归 断言编排
+  ok   周五-1 engram_object create：3 步都带方向，族=断言编排，落盘 familyId 一致
+  ok   周五-2 engram_family rename 断言编排→断言编排2：方向跟着走，对象引用不重建
+  ok   周五-3 engram_object show：3 步的族名解析成 断言编排2，方向保持
+  ok   周五-4 engram_family assign 到另一族 跑校验2：行族改了，旧方向被摘
+  ok   周五-5 assign 同族（断言编排2）是正控：方向保留、条数不变
+  ok   周五-6 对象步方向按「步自己的族」重新校验：跑校验2 硬挂旧方向被拒
+  ok   全程-1 裸命令当经验记：skipped，提示指路 engram_object，不落行
+  ok   全程-2 裸工具名当经验记：skipped，提示指路 engram_object，不落行
+  ok   全程-3 泛词族名：create/rename/engram_record(force) 全拒，不落新族
+  ok   全程-4 非字符串族名：engram_record / engram_family / engram_object 全拒
+  ok   全程-5 方向登记受控：缺 family / 归属族未登记 / 新旧族不符 全拒
+  ok   全程-6 拒收后不脏：族/行/对象/方向词表/族注册表与拒收前一致
+  ok   收尾-1 族清单：只剩 断言编排2 5 条、跑校验2 2 条，旧族名全消失
+  ok   收尾-2 每行都有族，且行上的每个方向都属于该行的族（不串族）
+  ok   收尾-3 方向词表：5 条全归 断言编排2，跑校验2 名下没有方向
+  ok   收尾-4 族注册表：断言编排2 保留最初族 id，跑校验 的 id 留在别名里，无旧名条目
+  ok   收尾-5 对象：1 个对象、3 步族名=断言编排2、方向与步族一致
+  ok   收尾-6 召回：断言编排2 取 5 条、跑校验2 取 2 条，旧族名全报「没有这个族」
+  ok   补充-1 非字符串族名 engram_family create：必须明确拒，不能建族
+  ok   补充-2 非字符串来源族名 engram_family rename：必须拒，不能真改名
+  ok   补充-3 非字符串来源族名 engram_family merge：必须拒，不能真合并
+  ok   补充-4 非字符串来源族名 engram_family delete：必须拒，不能真删空族
+  ok   补充-5 非字符串目标族名 engram_family assign：必须拒，不能让行改族
+  ok   补充-6 非字符串归属族 engram_type label：必须拒，不能登记方向
+  ok   补充-7 非字符串族名 engram_recall({family})：必须明确拒，不能按字符串强转召回
+
+结果：通过 54 项，失败 0 项
+ok [118/295] kernel/tests/iter-038-r4-s4.test.mjs（243518ms）
+  ok   1a 族名归一：saveTagOverride 存 npm test→跑测试；directionsOfFamily/validate/assign/rename 四处写法一致
+  ok   1b 方向名别名/大小写/内部多空格：record/object/assign/rename 判定一致
+  ok   2a 冷启动混合计划：record/object/label/rename 词表加载状态不影响判定
+  ok   3a 混合批 [本族已登记方向, 跨族方向, 新词] → 整批拒，词表/行/文件零变化
+  ok   3b [新词A, 非法B] → B 非法时 A 也不落（先全量校验再写盘）
+  ok   3c 新词A 作为 direction 挂到错误族 → 拒收且 A 不落（行族校验先于写盘）
+  ok   3d 正控：全法批 [新词丁, 新词戊] 一次落两个（避免上面的拒收是「永远拒」）
+  ok   4a 单条 10 万字符族名/方向/标签/intent/note：record/object/label/rename 回执均 <2KB 且不劈 emoji
+  ok   4b 截断：record 批量 8 个 10 万字符标签，回执也必须 <2KB
+  ok   4c 截断：engram_object 用 10 万字符 object 名，错误回执也必须 <2KB（不得原样回显）
+  ok   5a 纯零宽/纯组合附着符族名：record/object/label/rename/assign/create 全拒
+  ok   5b 混合可见/组合附着符族名：各入口必须拒收或归一（不落含 Cf/M 码点的族名）
+  ok   6a 交错：另一进程 rename 后，已加载词表的本进程继续写 → 判定不得被旧缓存带偏（无跨族方向/幽灵族）
+  ok   6b 并发：3 个真新进程同时 record/rename/assign，最终数据自洽（无跨族方向、无幽灵族）
+
+结果：通过 14 项，失败 0 项
+ok [119/295] kernel/tests/iter-038-r4-r4.test.mjs（359554ms）
+  ok   A1 validateFamilyName：纯 \p{Cf}（200B/202E/FEFF/2060/00AD/180E/2062…）一律报「族名不能为空」
+  ok   A2 validateFamilyName：混可见字的 \p{Cf} 一律报「不能含零宽/不可见字符」（含前置/后置），文案稳定
+  ok   A3 validateFamilyName：纯 \p{M}（0301/FE0F/20E3/0338/034F/FE00）一律报「族名不能为空」
+  ok   A4 validateFamilyName：混可见字的 \p{M} 一律报「不能含组合/不可见字符」（前置/后置/连续多个）
+  ok   A5 文案优先级稳定：不可见字符先于「版本号/对象词/泛词」判，不被后续规则抢走
+  ok   A6 engram_record.family：\p{Cf}/\p{M}（除 U+FEFF）全部 skipped，reason =「族名不合法：<原文案>」，零行落库
+  ok   A7 engram_object 步：\p{Cf}/\p{M}（除 U+FEFF）抛原文案，objects.jsonl / families.json 都不写
+  ok   A8 engram_family create / assign：\p{Cf}/\p{M}（除 U+FEFF）抛原文案，族不登记、行不改
+  ok   A9 label（engram_type label，facet=direction）：\p{Cf}/\p{M}（除 U+FEFF）抛原文案，行/词表零变化
+  ok   A10 六入口一致性矩阵：同一不可见族名在 validateFamilyName/record/object/create/assign/label 裁定与文案完全一致
+  ok   U+FEFF 混可见：六入口一致拒收（validateFamilyName / create / label / record / object）
+  ok   [缺陷] 非 \p{Cf}/\p{M} 的不可见填充符（U+3164/U+115F/U+FFA0/U+2800）仍能当族名：肉眼同名的隐形族
+  ok   A12 口径边界（非隐身场景）：U+00A0 空格与拉丁基字组合重音，六入口一致折算到同一可见族（不算隐形族）
+  ok   B1 mtime 重载：首次 true → 同 mtime false → 改文件 true，且方向归属立刻改边（不拿旧缓存）
+  ok   B2 外部新增方向（同一文件再写一次）：mtime 变化即重载，冷启动判定与新方向同时生效
+  ok   B3 mtime 被强制不变时返回 false：缓存不失效、内容变化不可见（记录为口径上界，不是本轮缺陷）
+  ok   B4 缺文件→建文件、删文件：都返回 true，索引跟磁盘（删文件后回到内建词）
+  ok   B5 切目录：A→B→A 每次都返回 true，索引始终跟随当前目录
+  ok   B6 词表被目录占用：ensure 不抛、返回 true、索引回内建词，wordlistUnreadable 为 true
+  ok   C1 200 通道：199/200 码元原样，201 码元截成 200+省略号（BMP 精确边界）
+  ok   C2 200 通道 emoji 错位：第 200 码元是高代理 → 199+省略号；是低代理 → 200+省略号（两向都不劈）
+  ok   C3 60 通道（tagWarning）：59/60 码元原样，61 码元截成 60+省略号
+  ok   C4 60 通道 emoji 错位：高代理在第 60 位→59+省略号；低代理→60+省略号（两向都不劈）
+  ok   C5 40 通道（engram_family sources）：39/40 码元原样，41 码元截成 40+省略号
+  ok   C6 40 通道 emoji 错位：高代理在第 40 位→39+省略号；低代理→40+省略号（两向都不劈）
+  ok   C7 40 通道（label 报错）：39/40 原样回显、41 退格截断，整条报错无孤立代理
+  ok   C8 前 4 条截断：tagsRejected 只有 4 条、tagWarning 只含前 4 段「已忽略」，第 5 条不出现
+  ok   C9 900 汇总独立模型对拍：4 段拼装（60 通道 value + 120 通道 reason）与回执逐字符一致
+  ok   C10 整包 <2KB：20 条超长标签 + 4 条超长拒绝时，回执 JSON 不超过 2048 字符
+  ok   C11 对象名 40 截断：缺失对象报错不原样回显 10 万字符，退格不劈 emoji
+  ok   C12 engram_family merge：sources 只留 20 条、每条 ≤41 码元，不劈 emoji
+  ok   D1 saveTagOverride 写后：磁盘条目 == 模块索引，ensure 返回 false，方向立即可用
+  ok   D2 saveTagOverride 族名归一：别名/多空格/全角写盘都落归一值，索引与磁盘同一键
+  ok   D3 remapDirectionFamily 写后：moved 计数、磁盘族归一、索引迁移、ensure 返回 false
+  ok   D4 remap 无命中 / 旧=新：moved 0 且词表文件字节不变
+  ok   D5 外部改盘后重载：ensure true → 模块索引与磁盘全量逐条一致（不残留旧条目）
+  ok   E1 engram_record：六种非字符串 family 全部 skipped「族名必须是字符串」，零行落库、目录零变化
+  ok   E2 engram_object：六种非字符串族名抛「每一步的族名必须是字符串」，objects/families 都不写
+  ok   E3 label：六种非字符串 family 抛「方向归属族必须是非空字符串」，行/词表零变化
+  ok   E4 engram_recall({family})：六种非字符串族名抛「族名必须是字符串（family）」，库零变化
+  ok   E5 engram_family：create/assign/rename/merge/delete 对非字符串族名都拒，且各给类型文案
+  ok   E6 交叉：record/object/label/recall/family 五处连打非字符串族名后，目录内容快照与打之前逐字节一致
+  ok   F1 family 模式（≤8 条，recent 分支）：候选带 family + context/tags，与行数据一致
+  ok   F2 family 模式（>8 条 + intent，rank 分支）：候选同样带 family + context/tags（点⑤复验）
+  ok   [缺陷] engram_recall({family}) rank 分支候选丢 lastSeenAt：recent 分支有值、rank 分支恒为空串（回执形状不一致）
+  ok   [缺陷] engram_recall({family}) 在非按族分片的库上报「现有如：undefined」：报错泄露 undefined 且不可行动
+
+结果：通过 46 项，失败 0 项
+ok [120/295] kernel/tests/iter-038-r5-w5.test.mjs（947498ms）
+  ok   0.1 夹具：3 族 / 5 方向登记成功，写断言 11 条（>8，能走到排序分支）
+  ok   1.1 /tag-registry：facets 含 direction，required=[]，emptyFacets=[]
+  ok   1.2 标签选择器分组顺序稳定：action/direction/topic/quality/other
+  ok   1.3 registrySnapshot：direction 组每条都带 family 归属（与登记族一致）
+  ok   1.4 /tag-registry 的 direction 条目带 family（视图 + 词表目录）
+  ok   1.5 direction 组与 snapshot 方向集合一致，且不混入别面条目
+  ok   2.1 readObjects：落库 step 带 familyId + direction
+  ok   2.2 objectView：主干与分支的每个 step 都带 direction
+  ok   2.3 promotionHints：steps 仍是族 id 列表（不是族名）
+  ok   2.4 GET /objects 组合视图：objectView + hints，方向与族 id 都齐
+  ok   2.5 族 rename 后：objectView / show 的 step 解析到新族名
+  ok   3.1 /experiences 列表行：family/context 不丢，关键字段齐
+  ok   3.2 /experience 详情行：family/context 不丢，包装形状不变
+  ok   3.3 /experiences?family=…：按族过滤仍可用，且只回该族行
+  ok   3.4 列表每一行都有 family；方向标签的归属族与行族一致
+  ok   4.1 engram_recall({family})：族内 >8 未给 intent，候选仍带 family + tags
+  ok   4.2 engram_recall({family,intent})：族内排序分支候选同样带 family + tags
+  ok   4.3 engram_recall({intent})：回执顶层关键字段齐（不因 0.38 变形）
+  ok   4.4 engram_recall({intent})：候选关键字段齐，evidence 可回读且 context 不丢
+  ok   5.1 engram_record：非字符串族名 → skipped + 可读原因（含族名/字符串）
+  ok   5.2 engram_object：步族名非字符串 → 可读错误（含族名/字符串），不落对象
+  ok   5.3 engram_type label：归属族非字符串 → 可读错误，且词表不留半写
+  ok   5.4 engram_recall：非字符串族名 → 可读错误（含族名/字符串）
+  ok   5.5 engram_family：create / rename 非字符串族名 → 可读错误，不登记新族
+  ok   6.1 engram_record：单条超长输入回执 <2KB
+  ok   6.2 engram_object：单条超长输入回执 <2KB
+  ok   6.3 engram_type label：单条超长输入回执 <2KB
+  ok   6.4 engram_recall：单条超长输入回执 <2KB
+  ok   6.5 engram_family：单条超长输入回执 <2KB
+
+结果：通过 29 项，失败 0 项
+ok [121/295] kernel/tests/iter-038-r5-b5.test.mjs（167248ms）
+  ok   S5-0a 夹具隔离：临时数据目录，不指向真实库 .exp
+  ok   S5-0b 全新临时库：没有动作族、没有方向、没有对象
+  ok   S5-0c 三个角色都是真新进程：A/B 的 pid 与测试进程不同且彼此不同
+  ok   S5-A1 A 冷启动 engram_family create 写断言：族登记成功、拿到稳定族 id
+  ok   S5-A2 A 记一条锚点经验：族落 写断言，不报 tagWarning
+  ok   S5-A3 A engram_type label 一次登记 契约断言/回归断言 两个方向（facet=direction + family=写断言）
+  ok   S5-A4 A 记契约断言经验：added、回执带方向、无 tagWarning
+  ok   S5-A5 方向已落盘：恰好两个 direction，归属族=写断言
+  ok   S5-B1 B 冷启动 engram_record family=写断言 + 契约断言：added（ensureTagOverrides 冷启动可认方向）
+  ok   S5-B2 B 仍是同一个真进程（没有重启），A 也仍存活
+  ok   S5-B3 改名前的基线：library/_index.json 与落盘一致（total=3、族=写断言）
+  ok   S5-A6 A 原地 engram_family rename 写断言→写断言新：行与族一起改
+  ok   S5-A7 rename 同步迁移方向归属：两个方向都归 写断言新，旧族名下没有方向
+  ok   S5-A8 旧族名从 families.json/创建记录/分片里消失，只剩 写断言新
+  ok   S5-A9 rename 后 library/_index.json 与 manifest/分片一致（族清单/计数）
+  ok   S5-B4 B 不重启 engram_record family=写断言新 + 契约断言：added（mtime 重载）
+  ok   S5-B5 B 不重启 engram_record family=写断言 + 契约断言：被拒，不能往旧族落
+  ok   S5-B6 B 不重启 engram_record family=写断言 + 回归断言：同样被拒
+  ok   S5-B7 两次旧族拒收后：族清单只有 写断言新、注册表无旧族、方向全归新族
+  ok   S5-C1 C 冷启动 engram_object 用 写断言新 + 契约断言：create 成功
+  ok   S5-C2 C engram_object show：族解析成 写断言新，方向仍是 契约断言
+  ok   S5-C3 C 冷启动 engram_object 用旧 写断言 + 契约断言：明确拒（跨族方向）
+  ok   S5-C4 C 的拒收没写对象、没造幽灵旧族
+  ok   S5-D1 D 冷启动 engram_family list：只剩 写断言新，计数=4
+  ok   S5-D2 D 冷启动按旧族 engram_recall：明确报「没有这个族」
+  ok   S5-D3 D 冷启动按新族 engram_recall：取到 4 条，且都带 写断言新
+  ok   S5-F1 全库行：4 条、全部有族=写断言新、没有未分族
+  ok   S5-F2 全库无跨族方向：每条经验里的方向都归它自己的族
+  ok   S5-F3 全库无幽灵旧族：families.json / 创建记录 / 分片 / 清单都没有 写断言
+
+PASS: 29 FAIL: 0
+ok [122/295] kernel/tests/iter-038-r5-s5.test.mjs（64395ms）
+  ok   1a 并发 saveTagOverride（两进程各 8 个方向）：词表合法 JSON、无 .tmp/.lock、无重名、归属一致
+  ok   1b 并发 rename 同一族（两进程同时 写断言→写断言新）：行/方向/注册表一致，无残留锁/临时文件
+  ok   2a 同 mtime 外部改词表：长驻缓存必须重载（mtime+size/内容），不得按旧归属落库
+  ok   2b 删除词表后 reload：已登记方向立即失效；重建词表后重新生效，不崩
+  ok   2c 坏 JSON → 修复后 reload：坏期间按空词表降级不崩，修复后方向恢复
+  ok   2d 坏 JSON 期间 rename/merge：必须明确告警或拒收，修复后不得留下跨族方向
+  ok   3a 30 个 Cf/M 码点拼进可见族名：validateFamilyName 全拒；纯组合=空族名
+  ok   3b 不可见族名端到端：record/object/create/rename/assign/label 都不落隐形族名
+  ok   4a 1/4/8/16 条 10 万字符标签：record/label 回执 <2KB、不劈 emoji、不崩
+  ok   4b 10 万字符 object/steps/note/intent/artifacts：各接口回执 <2KB、不劈 emoji、不崩
+  ok   5a rename A→B 两次：幂等，方向不重复、不漂移、无幽灵族
+  ok   5b merge B→C 后再 rename C→D：方向只迁一次、不漂移，对象步引用解析到最终族
+  ok   6a 行/词表/注册表/空族登记混用大小写与空格：落盘最终只有规范名一种
+
+结果：通过 13 项，失败 0 项
+ok [123/295] kernel/tests/iter-038-r5-r5.test.mjs（350047ms）
+  ok   A1 混合可见形式（30 个非 BOM 码点 × 前/中/后缀）：六入口同一裁定与文案
+  ok   [缺陷] U+FEFF 前置/后置：engram_type label 先 trim 后校验，接受并与其它五入口不一致
+  ok   A3 纯不可见码点（30 个非 BOM）：六入口同一裁定与文案，库零变化
+  ok   [缺陷] 纯 U+FEFF：record/object 先走「归一后为空」分支，文案与 validateFamilyName 不一致
+  ok   A5 合法拉丁组合 cafe+U+0301：六入口接受并归一为 café（不能误拒 NFKC 可合成的重音）
+  ok   B1 buildSteps 与 engram_record 对同一原始族名逐条一致（30 码点 × 前/中/后缀）
+  ok   B2 buildSteps 与 engram_record 对同一原始族名逐条一致（30 个纯非 BOM 码点）
+  ok   [缺陷] buildSteps 对纯 U+FEFF 先走归一空判，未复用 validateFamilyName 的文案
+  ok   D1 同内容换 mtime：指纹不变、不重载（不能只看 mtime）
+  ok   D2 同 mtime 换内容（同长度）：sha1 不同必须重载，方向归属立刻改边
+  ok   D3 空文件：指纹空内容稳定、不崩溃；空内容与纯空白文件不是同一指纹
+  ok   D4 坏 JSON：重载后按空词表处理且判不可读，不沿用旧缓存；修好后能立刻恢复
+  ok   D5 写后读指纹自洽：saveTagOverride 立刻把指纹记成磁盘内容，外部原样重写不触发重载
+  ok   D6 删文件：指纹变为空内容并重载，读成空词表、不再判不可读
+  ok   E1 flat 全量写：根 _index.json 的 families/total/unfiled 与 manifest/分片逐字段一致
+  ok   E2 flat 全量写：0 行 typeId 不覆盖根索引（families/total 仍等于全量行）
+  ok   E3 flat 全量写：根 _index.json 一次事务只写一次（不按 typeId 逐个覆盖）
+  ok   [缺陷] flat 增量写：同族跨 typeId 记录未合并未触及分片，丢旧行且根索引重复登记
+  ok   F1 engram_recall({family}) rank/recent 两分支候选字段集合完全相同（带 context/tags）
+  ok   F2 engram_recall({family}) rank/recent 两分支在无 context 时字段集合仍完全相同
+
+结果：通过 20 项，失败 0 项
+ok [124/295] kernel/tests/iter-038-r6-w6.test.mjs（1293262ms）
+  ok   0.1 建 3 个动作族：engram_family create 全部登记成功，list 能读出
+  ok   0.2 三条种子经验 + engram_type label 登记 5 个方向（带族归属）
+  ok   0.3 再补 11 条样本：写断言 10 条（>8 触发排序分支）、定位问题 1 条
+  ok   0.4 每条经验 family/context 完整，方向归属与行族一致
+  ok   1.1 engram_recall({family})：>8 未给 intent → 最近倒序分支，候选带 family+context+tags+lastSeenAt
+  ok   1.2 engram_recall({family,intent})：>8 给 intent → 排序分支，候选同一套字段契约
+  ok   2.1 engram_object create：落库 step 带族 id + direction，objectView 解析出族名
+  ok   2.2 engram_object show/list：每一步都带 direction，list 的族集合正确
+  ok   3.1 engram_family rename：行改挂新族、旧族从 list 消失、旧族召回明确报错
+  ok   3.2 改名后方向归属迁移：最小复现/日志回放 属于 定位缺陷，无残留旧族
+  ok   3.3 旧方向在新族可用：engram_record 与 engram_object 都能用 定位缺陷 + 最小复现
+  ok   3.4 对象步解析到新族：改名前的对象 show/objectView 都是 定位缺陷
+  ok   3.5 旧族+旧方向不能再记：engram_record skipped、engram_object 报错，且都不落库
+  ok   3.6 改名后无幽灵旧族：list/行/对象族集合都不含 定位问题
+  ok   4.1 engram_family merge：行并入目标族、来源族从 list 消失、新族计数正确
+  ok   4.2 合并后方向归属迁移：独立签发 属于 写断言，无残留 跑校验
+  ok   4.3 合并后对象步解析到目标族：main 对象第 2 步是 写断言 + 独立签发
+  ok   4.4 旧方向在目标族可用：写断言 + 独立签发 的记录与对象都成功
+  ok   4.5 无跨族方向：改/合并后每一行的方向归属都等于行族
+  ok   4.6 合并后无幽灵旧族：engram_family list / engram_object list 都不含 跑校验、定位问题
+  ok   4.7 合并后族内召回仍是同一套字段契约（排序分支，limit 3）
+  ok   5.1 未登记方向：engram_object 拒绝并指路 engram_type label，不建对象
+  ok   5.2 跨族方向：engram_object 抛错、engram_record 拒记、engram_type label 拒收，文案点出两族
+  ok   5.3 泛词族名：engram_family create 与 engram_record 都拒，并给「具体动作」例子
+  ok   5.4 裸命令：engram_record 拒记并指路 engram_object
+  ok   5.5 裸单文件：engram_record 拒记并指路 engram_object
+  ok   5.6 裸工具名：engram_record 拒记并指路 engram_object
+  ok   5.7 非字符串族名：create/record/object/recall/label 五处都可读拒绝，不落库
+  ok   5.8 不可见族名：BOM / 零宽空格在 create/record/object 都被拒，不登记新族
+  ok   6.1 同 rename 两次：第二次 changed=0，行/族/方向/对象全部不漂移
+  ok   6.2 同 merge 两次：第二次 changed=0，行/族/方向/对象全部不漂移
+  ok   6.3 重复 create 族：第二次 created:false，规范名变体也 created:false，清单不重复
+  ok   7.1 改名夹具：定位问题 → 定位缺陷，旧名召回报错、新族方向可用
+  ok   7.2 改名后 engram_record 用旧族名：不得落成旧族行/幽灵旧族（拒记或并入新族）
+  ok   7.3 改名后 engram_object 用旧族名：不得重建旧族，也不得让对象步解析到旧族
+  ok   7.4 合并夹具：跑校验 → 写断言，预存对象步解析到目标族、方向迁移
+  ok   7.5 合并后 engram_record 用来源族名：不得复活来源族（拒记或并入目标族）
+  ok   7.6 合并后 engram_object 用来源族名：不得重建来源族，对象步不得解析到来源族
+  ok   8.1 坏词表（tag-registry.json 被目录占用）时 rename/merge 明确拒收，族与方向不漂移
+  ok   9.1 本用例触达的所有工具回执 <2KB（含错误/拒收回执）
+  ok   9.2 错误/拒收回执文案不含 undefined / 裸 TypeError，且非空
+
+结果：通过 41 项，失败 0 项
+ok [125/295] kernel/tests/iter-038-r6-b6.test.mjs（247177ms）
+  ok   周一-0a 夹具隔离：临时数据目录，不指向真实库 .exp
+  ok   周一-0b 全新临时库：没有动作族、没有方向、没有对象、没有经验行
+  ok   周一-1a engram_family create 写断言/跑校验：登记成功且拿到稳定族 id
+  ok   周一-1b 写断言锚点经验：added、落 写断言、不报 tagWarning
+  ok   周一-1c engram_type label 登记写断言 3 个方向（facet=direction + family）
+  ok   周一-1d 写断言 记带方向经验：回执带方向、无 tagWarning、行族正确
+  ok   周一-1e 跑校验 锚点 + 登记 2 方向 + 记 1 条分母口径
+  ok   周一-2 收尾：engram_recall 按族取回当天族的经验，候选带 family+方向
+  ok   周一-3 收尾：buildAutoObject / buildAutoRecord 先空跑（多步→对象、单步→经验）
+  ok   周二-1 补记 写断言/回归断言 + 跑校验/回执对账
+  ok   周二-2 新建 改代码 并登记方向，记 2 条
+  ok   周二-3 给自动记录建 跑探针 族：空族可先登记，自动记录的族能直接落
+  ok   周二-4 engram_object create：3 步对象，每步=族+方向；第 2 步标 failed
+  ok   周二-5 engram_object append：往链 1 补第 4 步（写断言/探针先行）
+  ok   周二-6 engram_object branch：给 failed 步挂分支（when 写具体意外）
+  ok   周二-7 createAutoRecorder（config 打开）：3 次交付 → 自动建对象链
+  ok   周二-8 createAutoRecorder（config 打开）：1 次交付 → 自动记成经验（不建对象）
+  ok   周二-9 收尾：engram_recall 取回 改代码 / 跑探针，候选带 family+方向
+  ok   周三-1 基线：9 条经验、四族各自计数对得上
+  ok   周三-2 词表坏成坏 JSON：engram_family rename 明确被拒，且库一点没动
+  ok   周三-3 词表修复后 rename 写断言→断言编排：行/方向/分片/创建记录一起迁
+  ok   周三-4 收尾：旧族名按族取明确报「没有这个族」，新族名取得到
+  ok   周三-5 旧族名不能再登方向：engram_type label 以旧族为归属被拒，词表不变
+  ok   周三-6 旧族名 + 旧方向记不进去（方向已归新族），行数不变
+  ok   周三-7 新族名下记 2 条（契约断言 / 探针先行），当天共 2 条
+  ok   周三-8 收尾：engram_recall 断言编排 count=5，候选全部带 family
+  ok   周四-1 engram_family merge 跑校验→断言编排：行/方向一起并、旧族 id 变别名
+  ok   周四-2 旧族名按族取明确报错；旧族名 + 归并过来的方向记不进去
+  ok   周四-3 合并后旧方向在新族名下可用：记 2 条（分母口径 / 回执对账）
+  ok   周四-4 外部进程改词表但保持 mtime 不变：缓存按内容识别并重载
+  ok   周四-5 合并 + 改名后对象可读：show 解析出新族名，合并层标 aliasOf
+  ok   周四-6 收尾：engram_recall 断言编排 count=10，候选带 family+方向
+  ok   周五-1 engram_family assign 断言编排→改代码：行族改了，跨族方向被摘掉
+  ok   周五-2 assign 摘掉跨族方向时有提示（回执说明摘了哪条方向）
+  ok   周五-3 记 1 条 改代码/抽公共函数；跨族方向仍记不进去
+  ok   周五-4 自动记录再跑一遍：多步→对象（改名后仍可用）
+  ok   周五-5 自动记录单步→经验；autoRecord 关闭时零副作用
+  ok   周五-6 收尾对账：15 条经验、三族 9+4+2、无未分族
+  ok   周五-7 收尾对账：全库无跨族方向（行上的方向都归本行族）
+  ok   周五-8 收尾对账：无幽灵族（旧族名在族表/注册表/分片/索引/manifest 全消失）
+  ok   周五-9 收尾对账：对象链可展示（3 个对象，步族全部可解析）
+  ok   周五-10 收尾：三族分别按族取回，候选带 family+方向
+  ok   周五-11 真实组合：同族既有手动(type=开发)又有自动(type=未分类)时，再记一条不得写坏分片
+  ok   周五-12 旧族名 + 旧方向记不进去（收尾复验）
+  ok   周五-13 旧族名（不带方向）也不该把旧族复活成幽灵族（拒记或并入新族）
+
+PASS: 45 FAIL: 0
+临时数据目录：D:\DSH-data\tmp\iter-038-r6-s6-7phn6X\.exp
+ok [126/295] kernel/tests/iter-038-r6-s6.test.mjs（115308ms）
+  ok   1 指纹/缓存 fuzz：20 次外部改写（同 mtime/删建/坏 JSON 修复）后 ensureTagOverrides 与 directionFamilyOf 都跟磁盘一致
+  ok   2 flat 全量写 fuzz：10 族/不同 typeId/0 行族/未分族，_index 与 manifest+分片逐字段一致、无残留
+  ok   3a 不可见码点抽样：Cf/Default_Ignorable/M 各 10 个 + U+2800，均确实是「拼进去仍然隐形」
+  ok   3b 31 个不可见码点（Cf/DI/M 各 10 + U+2800）x 六入口：全拒且文案归一到「空 / 含不可见」两类
+  ok   3c 合法拉丁组合 e+U+0301（NFKC=café）：六入口放行、落盘是合成后的规范名
+  ok   4a 两子进程同时 rename 同族：最终词表合法 JSON、无交叉半写、方向只归新族
+  ok   4b 两子进程同时 saveTagOverride 不同方向：最终词表合法 JSON、无交叉半写、归属自洽
+  ok   5a 10 万字符 family/object/intent/note/labels/steps/artifacts 打到 record/object/label/recall/rename：回执 <2KB、不劈 emoji
+  ok   6 rename A→B 两次、merge B→C 再 rename C→D：方向不重复/不漂移、旧族不复活
+
+结果：通过 9 项，失败 0 项
+ok [127/295] kernel/tests/iter-038-r6-r6.test.mjs（920504ms）
+  ok   A1 写盘→读回：retired 不丢、按族名归一持久化，空 retired 不落键，重复写幂等
+  ok   A2 脏数据：retired=当前名/空串/纯空白/null 被过滤，非数组 retired 忽略，坏 id/空名/重复 id 条目跳过
+  ok   A3 API 重复退休不重复：二次用旧名改名不留副作用、A→B→A 后 retired 只留 B、重复 merge 不重复
+  ok   [缺陷] A4 retired 只按原始串去重：归一后同一旧名（GIT  PUSH / git push）读回仍是两条
+  ok   [缺陷] A5 改名到已退休旧名：目标名同时是新族名和别族 retired → 按名解析被旧族劫持（写路径/对象链错族）
+  ok   B1 当前名：归一/大小写/空白后命中自身，返回注册表里的规范名
+  ok   B2 旧名：retired 命中后归一到当前名（含通过别名表折到旧名的写法）
+  ok   B3 别名族 / 未登记名 / 空串：别名族折到规范族名，未登记原样归一，空串返回空
+  ok   C1 有效族名不变：行族名 = 归一后的有效名，注册表零新增
+  ok   C2 改名后旧名并入新族：行落新族、注册表不重建旧族、同做法只留一条
+  ok   C3 merge 后来源族名并入目标族：行落目标族，来源名进 retired，召回按目标族
+  ok   [缺陷] C4 推导族名（不给 family）绕开 retired 归一：改名后旧族名复活成幽灵族、召回分裂
+  ok   C5 旧名 + 旧方向：按方向先拒，文案点出方向归属族与记录族，库零变化
+  ok   C6 旧名 + 只挂在旧名下的方向（旧词表残留）：行并入新族，方向摘除写进 tagWarning
+  ok   D1 flat 增量写（单 touched）：族文件 = touched 行 + 磁盘未触及类型同族行，写后 readStore 可读
+  ok   D2 flat 增量写（两 touched 同族）：仍是一个族文件、一个桶，两类型行都在（不互相覆盖）
+  ok   D3 flat 增量写：manifest.buckets / 根 _index.json / 分片正文逐字段一致且按文件去重
+  ok   D4 flat 增量写：touched 类型清空后族文件与桶登记一起回收，无 .bak 残留
+  ok   D5 flat 增量写守卫：rowsByType 里未声明的类型直接拒，库零变化
+  ok   E1 assign 摘跨族方向：回执给 droppedDirections + directionWarning，行标签清理并落盘
+  ok   E2 assign 不摘时不告警：无方向标签或目标族名归一后相同 → droppedDirections 空且无 directionWarning
+  ok   E3 assign 多行摘方向：droppedDirections 去重，各行只摘自己的跨族方向
+  ok   [缺陷] E4 assign 到已退休旧名：复活幽灵旧族、注册表同名两条、写路径归一新族而读/召回按旧族
+  ok   [缺陷] E5 engram_family create 已退休旧名：created=true + 注册表同名两条，新建族随后被 canonical 劫持
+  ok   [缺陷] F1 engram_type label(facet=direction) 对已自动登记为 topic 的标签静默丢面，方向校验与 assign 摘除失效
+
+结果：通过 25 项，失败 0 项
+ok [128/295] kernel/tests/iter-038-r7-w7.test.mjs（153848ms）
+  ok   0.0 只在临时目录建库：目录都落在 os.tmpdir()，不含真实库路径
+  ok   0.1 真实库形态-族：先登记 4 个动作族（created:true），list 4 条
+  ok   0.2 真实库形态-方向：4 个锚点经验 + engram_type label 登记 6 个方向（带族归属）
+  ok   0.3 真实库形态-经验补样 11 条：写断言 9 条（>8 可走排序）、跑校验 3、定位问题 2、读取文件 1
+  ok   0.4 真实库形态-对象：3 个对象（含 append 出来的第二条链），步都带方向
+  ok   0.5 真实库形态-历史：一次改名 + 一次合并已落盘，families.json 里留 retired
+  ok   0.6 冷启动读回：族清单/经验/对象/方向归属都不依赖进程内状态
+  ok   0.7 冷启动后：改名前/合并前的对象步已解析到当前族，且每一步带 direction
+  ok   0.8 冷启动后全库行自洽：family 非空、context 是数组、无跨族方向
+  ok   1.1 engram_record：定位缺陷 + 最小复现（改名前登记的方向）仍可用
+  ok   1.2 engram_record：写断言 + 独立签发（合并进来的方向）仍可用
+  ok   1.3 记录后仍无跨族方向；行数 = 15 + 2
+  ok   2.1 engram_recall({family:写断言})：>8 未给 intent → 最近倒序，候选带 family/context/tags/lastSeenAt
+  ok   2.2 engram_recall({family,intent})：>8 走相似度排序，候选同一套契约
+  ok   2.3 engram_recall({family:定位缺陷})：count 与行一致，候选方向都属该族
+  ok   2.4 旧名召回：定位问题 / 跑校验 都明确报「没有这个族」并指向当前族
+  ok   3.1 engram_object append：给当前族+方向追加一步，show 三步都带 direction
+  ok   3.2 engram_object branch：给失败步挂分支，分支步带 direction 且 objectView 同样带
+  ok   3.3 engram_object list：对象族集合是当前族，不含旧名
+  ok   4.1 engram_family rename：行全部改挂新族，旧族从 list 消失
+  ok   4.2 方向归属三处视图同步迁移：registrySnapshot / tagRegistryView / tagCatalog
+  ok   4.3 第二次改名后对象步解析：改名前/append/branch 的步都指向 定位故障
+  ok   4.4 再次召回：定位故障 的 count/候选与新行一致
+  ok   4.5 记旧名（无方向）：拒记或并入新族，不得复活旧族
+  ok   4.6 记旧名 + 旧方向：方向错配按旧名先拒，文案点出方向与归属族
+  ok   4.7 旧名建对象：解析到新族或拒绝，不重建旧族；对象步不得解析到旧族
+  ok   4.8 记新名：定位故障 + 最小复现 记录成功，行落在新族
+  ok   4.9 改名后族清单：旧名全不出现、id 两两不同、无跨族方向
+  ok   5.1 engram_family create 旧名：不得重新登记成幽灵族（list 不得出现旧名）
+  ok   5.2 engram_family assign 到旧名：不得把行搬回旧族（旧名应解析到新族）
+  ok   6.1 交错 record（旧名/新名交替，共 8 次）：没有一条落进旧族
+  ok   6.2 交错 object create（旧名/新名交替，共 4 次）：步都解析到新族
+  ok   6.3 并发终态自洽：无幽灵族行、无幽灵族清单、注册表无旧名 entry、无跨族方向
+  ok   6.4 分片/manifest 与行一致：每族桶计数 = 行数，桶名都是现存族，旧名读不到
+  ok   7.1 未登记方向：engram_object 拒绝并指路 engram_type label，不建对象
+  ok   7.2 跨族方向：object 抛错、record 拒记、label 拒收，文案点出方向与两族
+  ok   7.3 泛词族名：create 与 record 都拒，并给「具体动作」例子
+  ok   7.4 裸命令：engram_record 拒记并指路 engram_object
+  ok   7.5 裸单文件：engram_record 拒记并指路 engram_object
+  ok   7.6 非字符串族名：create/record/object/recall 都可读拒绝，不改族不改行
+  ok   7.7 不可见族名：BOM / 零宽空格在 create/record/object 都被拒，不登记新族
+  ok   7.8 坏词表改族：rename/merge 明确拒收，族与方向不漂移
+  ok   8.1 同 rename 两次：第二次 changed=0，行/族/方向/对象全部不漂移
+  ok   8.2 同 merge 两次：第一次 changed>0，第二次 changed=0，方向随合并迁移
+  ok   8.3 同 create 两次：第二次 created:false，规范名变体也不重复，清单不漂移
+  ok   9.1 本用例触达的所有工具回执 <2KB（含错误/拒收回执）
+  ok   9.2 错误/拒收回执：非空、无 undefined、无裸技术错误
+  ok   9.3 所有回执文本都不出现 undefined
+  ok   9.4 tagCatalog/tagRegistryView 的 direction 条目都带 family，且 family 是现存族
+  ok   9.5 非 direction 面不带 family（契约不多塞字段）
+
+结果：通过 50 项，失败 0 项
+ok [129/295] kernel/tests/iter-038-r7-b7.test.mjs（293966ms）
+  ok   S7-0a 夹具隔离：临时数据目录，不指向真实库 .exp
+  ok   S7-0b 临时库按 writeStore(layout=family-flat) 初始化：manifest/目录形状正确
+  ok   S7-1 进程 A 冷启动铺底完成（子进程仍在等 rename 放行）
+  ok   S7-2 进程 B 冷启动：改名之前用旧名、新名各记一条（新名尚无注册表条目）
+  ok   S7-3 进程 A 放行后 rename：3 条旧行迁入新族、与 B 先写的新族行合并
+  ok   S7-4 进程 C 冷启动：旧名一条（拒或并入新族）、新名一条、旧名+旧方向一条（必拒）
+  ok   S7-5 C 之后：族清单只有新族、方向全部归新族、行上无跨族方向
+  ok   S7-6 进程 D 冷启动：对象链旧名/新名各一步，show 解析成新族名
+  ok   S7-7 收尾 engram_recall 按新族取：条数/候选族/方向全部对得上
+  ok   S7-8 旧族名按族取明确报「没有这个族」（旧分片不复活）
+  ok   S7-9 收尾对账：无幽灵旧族（族表/注册表/创建表/索引/manifest/分片全无旧名）
+  ok   S7-10 收尾对账：无跨族方向（行 + 对象步）
+  ok   S7-11 收尾复核：本进程用旧族名再记一条，不复活旧族（拒或并入新族）
+
+PASS: 13 FAIL: 0
+ok [130/295] kernel/tests/iter-038-r7-s7.test.mjs（29514ms）
+  ok   1 retired 脏数据 fuzz：当前名/同义重复/超长/非字符串/嵌套数组读回不崩，归一到干净集合
+  ok   2a 改名链 A→B→C→A 反复两轮：行/方向/对象链都跟到当前族，registry 无幽灵族、retired 干净且不增长
+  ok   2b 旧名不得通过 engram_family create 复活：不得出现第二条 0 行旧名族
+  ok   2c 旧名不得通过 engram_family rename 复活：不得留下 0 行新族且当前族还在
+  ok   3 两子进程并发 record 同族不同 typeId + rename：readStore 可读、行不丢、manifest 每文件一桶
+  ok   4a 10 万字符 family/oldName/newName/names 打到 record/object/family：回执 <2KB、不劈 emoji、不崩
+  ok   4b 10 万字符 droppedDirections 打到 engram_family assign：回执 <2KB、不劈 emoji、不静默丢标签
+  ok   5a rename A→B 两次、merge 后 rename、再反复改名：方向不重复不漂移、retired 稳定、旧族不复活
+  ok   5b retired 不无限增长：10 万字符旧名/来源名不得原样写进 retired（families.json 有界）
+  ok   6a 不可见字符矩阵（Cf/Default_Ignorable/M 各 8 + U+2800）x 六入口：一致拒、现场不落隐形族名
+  ok   6b 合法拉丁组合 e+U+0301 / A+U+030A / n+U+0303：六入口放行且落盘为合成后的规范名
+
+结果：通过 11 项，失败 0 项
+ok [131/295] kernel/tests/iter-038-r7-r7.test.mjs（657443ms）
+  ok   skillSourceOf：待固化 / 沉淀 / 导入 三分
+  ok   countSkillSources：三项加总等于总数
+  ok   skillCatalogOf：四项口径 + 套件组数（组 = slug 第一段）
+  ok   提示段不含技能信息（I2），catalog 口径仍可加总
+  ok   导入包仍按导入计数，不算沉淀
+
+结果：通过 5 项，失败 0 项
+ok [132/295] kernel/tests/skill-catalog-b11.test.mjs（397ms）
+ok skill-graph-publish
+ok [133/295] kernel/tests/skill-graph-publish.test.mjs（1911ms）
+✔ dryRun 只算不写，回执字段齐全且 orphan=0 (180.5817ms)
+✔ 非 dryRun 迁移主题与 skill.json，重复跑完全幂等 (197.6071ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 391.4087
+ok [134/295] kernel/tests/skills-graph-migrate.test.mjs（593ms）
+  ok   夹具：10 档恰好 10 个技能
+  ok   夹具：1000 档恰好 1000 个技能
+  ok   I5：renderHint(slim) 在每档 5 次运行中字符数恒定
+  ok   I2/I5：提示段字符数不随技能数从 10 涨到 1000 变化
+  ok   I5：slim 提示段不超过 160 字符预算
+  ok   I2：提示段不含任何技能 slug，也不含"技能"字样
+  ok   I1：每轮注入的技能卡不超过 1 张
+  ok   I1：10 个目标查询在每档每轮都召回出恰好 1 张技能卡
+  ok   I1：每张注入的技能卡不超过 240 字符
+  ok   I3：SKILL.md 正文不进入召回 payload
+  ok   召回命中：10 档图召回卡 slug 全部落在旧 matchSkill top-5 基线
+  ok   召回命中：1000 档图召回卡 slug 全部落在旧 matchSkill top-5 基线
+
+M5 SUMMARY {"tier10":{"hintChars":[78,78,78,78,78],"hintMin":78,"hintMax":78,"injectionP50":88,"injectionP95":88,"injectionMax":88,"cardMaxChars":88,"cardsPerRoundMax":1,"matchedQueries":10,"totalQueries":10,"baselineSizes":[1,1,1,1,1,1,1,1,1,1]},"tier1000":{"hintChars":[78,78,78,78,78],"hintMin":78,"hintMax":78,"injectionP50":88,"injectionP95":88,"injectionMax":88,"cardMaxChars":88,"cardsPerRoundMax":1,"matchedQueries":10,"totalQueries":10,"baselineSizes":[3,3,3,3,3,3,3,3,3,3]}}
+M5 RESULT passed=12 failed=0
+ok [135/295] kernel/tests/skill-scale.test.mjs（26737ms）
+  ok   ① engram_recall 给技能正文时记 skill-shown
+  ok   ① 目录发布时 onShown 收到本次条目 slug
+  ok   ② engram_feedback(skill,helped) 记 uses/helped 且 usage inferred=false
+  ok   ③ 成功回合 + 上下文中技能 → inferredUses+1，uses 不变
+  ok   ④ autoRecord=false 时仍按 skillUsageInference 推断（解耦）
+  ok   ③ 失败 / 部分成败 / 无技能 / 开关 false 都不推断
+
+通过：6，失败：0
+ok [136/295] kernel/tests/skill-usage-b12.test.mjs（10912ms）
+  ok   缺 passive-recall.js：kernel.apply 不抛，engram_record/engram_recall 仍注册，审计点名模块与受影响功能
+  ok   缺 ui/platform.mjs：index.js 可 import、apply 不抛、工具面可用、审计写 UI 缺件、控制台不挂载
+  ok   启动迁移存量凭据：解不开的密文保留，审计写 noop/encrypted，工具面不受影响
+
+3 passed, 0 failed
+ok [137/295] kernel/tests/plugin-degrade-b14.test.mjs（14338ms）
+  ok   versionReportOf：同版本一致、异版本分叉、file 依赖不按版本号比
+  ok   versionReport：真实包 running 与 installed 一致且是版本号
+  ok   noteBoot / noteMissing：启动信息可读、缺件去重、reset 可清
+  ok   GET /health：版本三项 + 工具 + 被动召回档位齐全
+  ok   GET /settings：runtime 带运行中/已装/工具/缺件
+
+[5/5] version-selfcheck-b17
+ok [138/295] kernel/tests/version-selfcheck-b17.test.mjs（280ms）
+  ok   内核形状：meta.pendingCommit 优先，其次 meta.derivedFrom
+  ok   界面行形状（meta 已拍平）：derivedFrom/pendingCommit 在顶层也认得
+  ok   两种形状给同一答案：同一份技能翻译成界面行后计数不变
+  ok   catalog：三项之和等于总数，界面与提示段可共用
+
+4 passed, 0 failed
+ok [139/295] kernel/tests/skill-source-b11.test.mjs（173ms）
+  ok   写失败的 helper：approve 判失败（不把 git 的 exit 0 当成功）
+  ok   真凭据库（仅 Windows）：写入后读回一致才 ok:true，用完擦除
+
+2 passed, 0 failed
+ok [140/295] kernel/tests/credential-approve-verify-b18.test.mjs（5110ms）
+  ok   只把真人消息当意图：宿主注入的 kind 一律跳过
+  ok   多条真人消息按时间倒序取；没有 source 的老消息仍算真人
+  ok   latestTurnOf：长回合里超过 200 个事件也能取到 turn/start
+  ok   latestTurnOf：step/start 等事件的 data.turn 同样算数（取最近一条）
+  ok   latestTurnOf：没有任何回合号时返回 null
+  ok   子智能体任务：agent/inbox/spliced 里的真人正文算意图（盲测 P0）
+  ok   spliced 里的宿主注入与助手消息不算意图
+  ok   spliced 与 user/message 混排仍按时间倒序；同一 spliced 内取较新的真人文
+
+8 passed, 0 failed
+ok [141/295] kernel/tests/passive-recall-intent.test.mjs（313ms）
+✔ 质量闸门：明确空洞判 hole，包括括号里的未留存/未记录 (2.479ms)
+✔ 质量闸门：合法占位、结果未留存、省略号、长文本、正常短句都放行 (4.6304ms)
+✔ 质量闸门：明显碎片判 fragment (0.7228ms)
+✔ 质量闸门：非字符串、空串、纯空白、控制字符判 invalid (0.6073ms)
+✔ 句界：版本号/小数/连续点不切，中文句末与英文句末切在完整句后 (2.9852ms)
+✔ 经验卡：完整条放得下时不按字段截断，整条带来源可读 (2.0327ms)
+✔ 经验卡：超预算只按完整句压缩，保留动作/成败/摘要标记/来源 id (1.1746ms)
+✔ 经验卡：无句界又超预算整条跳过，只留空串与 over-budget (1.0432ms)
+✔ 经验卡：跳过不留编号空洞，编号只按实际入选顺序 (0.9872ms)
+✔ 经验卡：选择器防御性拒绝空洞条，不放行坏内容 (0.7289ms)
+✔ 记忆卡：完整摘要放得下时不提前截断 (1.1074ms)
+✔ 记忆卡：超预算按完整句压缩，带摘要标记与 nodeId (1.487ms)
+✔ 记忆卡：无句界超长摘要整条跳过，不返回半句或只有头 (1.3869ms)
+✔ 记忆卡：选择器防御性拒绝空洞条，后续健康条照常编号 (0.7205ms)
+✔ 两张卡都只返回完整可用条目，budget 上限生效 (2.8326ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40.0513
+ok [142/295] kernel/tests/passive-quality.test.mjs（261ms）
+✔ 读侧漏斗：空洞经验不进 items、不计 topScore；后续健康条补位到 maxItems (180.2494ms)
+✔ 钩子 on：账本记真实相似度/成败/拒绝，注入成功才记已读；换轮按 id 去重，跨会话隔离 (287.7145ms)
+✔ shadow 只记账不记已读/不累加 retrievals；on 真正 apply 失败也不记已读 (246.859ms)
+✔ 超预算只记 over-budget 与空 ids：不注入半句、不记已读、不累加 retrievals (88.4718ms)
+✔ 图记忆卡：账本记 memoryIds/memorySimilarities，注入过的 nodeId 下一轮按 seen 排除 (198.7673ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1018.1481
+ok [143/295] kernel/tests/passive-quality-flow.test.mjs（1334ms）
+✔ 巩固：坏原子不入图，健康原子与关系保留；拒绝原因进结果与隔离记录，graph.verify 通过 (215.6593ms)
+✔ 巩固：主题摘要含空洞则不建主题；健康原子仍落图且有来源，不产生悬挂指针 (155.8037ms)
+✔ prime 导入：干跑与落盘都报质量拒绝；坏条不建 page/event/node；verify 只按健康条算覆盖 (220.7108ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 602.6254
+ok [144/295] kernel/tests/passive-quality-write.test.mjs（814ms）
+✔ normalizeGovernanceMode：合法值原样、布尔映射、未知回落 shadow (1.5833ms)
+✔ normalizeMemoryKind / kindOfAtomicKind / normalizeScope (0.3915ms)
+✔ 经验：auto 候选，manual 缺证据候选 (6.2442ms)
+✔ 经验：manual + 完整证据 → trusted explicit-evidence-complete (1.938ms)
+✔ 经验：manual-reviewed 需有效 lastVerifiedAt；reviewAfter 缺失不看不足、过期则降级 (0.813ms)
+✔ 经验：feedback helped>=3 且比例>=0.8 → trusted；负反馈优先降级 (0.8457ms)
+✔ 经验：过期 / retired / superseded / deleted / stale 一律降级 (0.8089ms)
+✔ declarationKindOf：四类明确表达与优先级 (4.2436ms)
+✔ declarationKindOf：否定 / assistant 口吻 / 普通叙述不误判 (0.4751ms)
+✔ 对抗不升级：引语/转述/引号/否定/不确定不算用户声明 (3.291ms)
+✔ declarationMatchesStatement：词面支撑门槛 (0.5591ms)
+✔ 原子治理：自动 event/fact context，pref/promise/correction candidate (0.5489ms)
+✔ 原子治理：明确声明命中同 kind 且词面支撑才 trusted，带来源 (0.7137ms)
+✔ 主题治理：theme context；同 job 重跑时间稳定（不依赖运行时钟） (0.9773ms)
+✔ 旧数据视图：无 governance → legacy 且不伪造来源 (1.0294ms)
+✔ governanceViewOf：原始治理 / 行 / 节点 attributes 均可读，来源中文标签 (1.5531ms)
+✔ passiveEligibilityOf：on 只放行 trusted/context/legacy，candidate 拒绝；off/shadow 不强制 (0.6009ms)
+✔ experienceFromNode：图节点还原经验行并可重算 (0.5118ms)
+✔ store：新行写 governance（manual 缺证据 candidate；证据完整 trusted；auto 不可凭证据 trusted） (30.7104ms)
+✔ store：更新/合并重算治理并保留原 source (16.555ms)
+✔ store：老数据（无 governance）经反馈后补算，不伪造来源 (15.0842ms)
+✔ store：applyFeedback 后重算 —— helped>=3 提升，hurt 负向降级，来源保留 (13.2239ms)
+✔ store：reviewExperience 后重算 —— verify 提升 manual-reviewed，retire/stale 降级，revive 恢复 (17.0058ms)
+✔ store：superseded 旧条与 retired 负样本重算降级 (15.2671ms)
+✔ 时间归一：数字毫秒的 page/job/now 与 recordedAt 全部落为 ISO (0.9841ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 151.2316
+ok [145/295] kernel/tests/memory-governance.test.mjs（373ms）
+✔ 记录/反馈/复核闭环：auto 与缺证据 manual 为 candidate，完整证据与 verify/达标反馈升 trusted，hurt/过期/retire 降级；回执与 store 行一致 (25009.6581ms)
+✔ 图投影与 L0：feedback 同步同 nodeId 追加新版本与治理事件，旧事件/页面原字节前缀不变；重复同步幂等 (15430.8947ms)
+✔ 被动注入 on：auto 候选经验被过滤并计账，可信经验与 legacy 旧数据可注入且元信息完整 (21786.6995ms)
+✔ 被动注入 shadow：输出与 off 完全一致但 usage 记治理分布与 wouldFilter；无治理字段泄漏到 off；passive shadow 不推进已读/指纹 (6304.6882ms)
+✔ 主动召回：on 不过滤但附治理视图（候选/unverified 标注、legacy 标注），shadow/off 回执完全不变 (12388.8266ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 80928.7604
+ok [146/295] kernel/tests/memory-governance-flow.test.mjs（81187ms）
+✔ 规则 fallback 全链路（无 LLM）：明确偏好/承诺/纠正/记住句落 trusted 图原子，来源 session/page/seq/timestamp/confirmedBy user 齐全；普通叙述为 context (606.307ms)
+✔ mock LLM 普通 fact/preference/correction（无明确声明）只落 context/candidate，不 trusted；主题恒 context (139.8845ms)
+✔ mock LLM 混合明确声明与普通条：整页只提升与声明匹配的原子 trusted，其余条保持 context/candidate (127.161ms)
+✔ 质量闸门拒绝的坏原子仍不落图，指向坏原子的关系不悬挂，健康原子与主题带治理正常落图 (154.1651ms)
+✔ prime-import 导入节点带来源但治理不 trusted（原子 candidate、主题 context） (163.9852ms)
+✔ L0 原文页与旧事件哈希链：巩固前后原字节不被改写，旧记录 hash 不变，链只追加且可续写 (166.1289ms)
+✔ 对抗：assistant 口吻/转述/引用/否定均不升级为 trusted（判定函数 + 规则 fallback 全链路） (2577.0817ms)
+✔ 过期/retired/superseded/stale/deleted/hurt 不 trusted，被动准入 on 拒绝、shadow 不强制 (2.7447ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3949.0733
+ok [147/295] kernel/tests/memory-governance-consolidation.test.mjs（4133ms）
+      append p95 = 0.054 ms
+✔ append/read 100 turns: seq, prev chain, verify and payload intact (232.0491ms)
+✔ restart: no loss, no duplicate, earlier bytes untouched (111.2547ms)
+✔ 100-turn zero loss: original text and tool pointers read back byte-identical (95.1661ms)
+✔ single writer: second open is rejected while lock is held (189.314ms)
+✔ partial tail: open fails clearly, repair drops only the half line (113.7495ms)
+✔ tamper: hash chain detects an edited payload line (83.7538ms)
+✔ page store: content-addressed, immutable, sha-verified (61.4593ms)
+✔ append latency: p95 under 50ms for 200 events (fsync off) (64.3788ms)
+✔ canonicalJson: stable order and rejects non-JSON values (0.8445ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 966.8585
+ok [148/295] kernel/tests/event-log.test.mjs（1208ms）
+✔ theme / atomic 双粒度节点与校验 (72.0996ms)
+✔ 同 idempotencyKey 幂等，不追加版本 (54.2764ms)
+✔ 显式 nodeId 更新递增版本，历史保留 (51.7049ms)
+✔ 跨层指针：节点/事件/页解析、去重、未解析保留 (56.7787ms)
+✔ 重开持久化：不重、不丢 (68.5285ms)
+✔ verify：正常通过，篡改节点行被检出 (70.1117ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 387.312
+ok [149/295] kernel/tests/graph-store.test.mjs（584ms）
+[真实回读] {"session":"session-b9054a00-3146-48e8-9332-97c38393d5ec","seq":943,"time":1796997345200,"role":"user","messageId":"94b95cdb-f446-4d9e-9271-a0fe82fe2e58","sha256":"4597846e90b72c31756e3553fd09c750a1f20511e469b39162d889b6135911c4","compressedBytes":25558616,"decodedBytes":91084756,"frames":11211,"eventCount":23367}
+✔ decodeZstdPayload: 多帧逐帧解压，拼回全部 JSONL (5.2518ms)
+✔ decodeZstdPayload: 尾部半帧只丢尾段，前面完整帧保留 (2.3828ms)
+✔ parseEventText: 坏行跳过并计数，合法行照常解析 (0.5618ms)
+✔ detectSourceVersion: v4 已知；v3 未知且带原因；缺版本明确报缺失 (1.449ms)
+✔ readSession: 合成 v4 文件解析成功，元信息与类型计数正确 (34.9754ms)
+✔ readSession: 未知版本 fail-open——事件保留、ok=false、with reason (4.4922ms)
+✔ readSession: 缺 version 字段报 version-missing，仍返回事件 (6.1345ms)
+✔ readSession: 坏行与尾部半帧同时出现，事件/计数/状态正确 (4.9612ms)
+✔ readSession: 不存在的文件不抛错，返回 read-failed (1.0668ms)
+✔ toUtterances: 抽 user/assistant 原话，sha256 稳定，空文本跳过 (1.949ms)
+✔ sessionCwd: 只认首事件 type:"session" 的 cwd (0.6489ms)
+✔ listSessions: 本工作区会话可列出且按 cwd 过滤命中 (117.7652ms)
+✔ 真实会话回读：逐字取出 ANCHOR 原话（seq/time/role/sha256） (18208.6446ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18436.4715
+ok [150/295] kernel/tests/session-source.test.mjs（18734ms）
+P1 latency: event p95=0.210ms, node p95=0.455ms
+✔ 100 turn 贯通：事件/页/节点/指针齐备，重启不丢不重 (2007.9981ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2016.6349
+ok [151/295] kernel/tests/p1-storage-integration.test.mjs（2280ms）
+  p95 off=47.26ms on=61.40ms delta=14.14ms
+✔ gamStore 开启：一条记录落成事件/页/节点/指针，重启可读且校验通过 (3390.0183ms)
+✔ gamStore 关闭：完全不建 gam 目录，回执不带 gam (3088.7938ms)
+✖ 同步双写新增 p95 开销 < 10ms（40 条对照） (10071.1563ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 16560.2805
+
+✖ failing tests:
+
+test at kernel\tests\p1-record-bridge.test.mjs:119:1
+✖ 同步双写新增 p95 开销 < 10ms（40 条对照） (10071.1563ms)
+  AssertionError [ERR_ASSERTION]: p95 开销 14.14ms（off 47.26 / on 61.40）
+      at TestContext.<anonymous> (file:///C:/Users/yh/Documents/workSpace/Public%20AI%20Agent%20workspace/WorkDeepSeek/%E6%8F%92%E4%BB%B6/dsh-engram/kernel/tests/p1-record-bridge.test.mjs:142:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+—— 汇总：current 全部 ——
+实际运行：152 / 295
+通过：151，失败：1，未运行：143
+用时：10669.7s
+FAILED [152/295] kernel/tests/p1-record-bridge.test.mjs（退出码 1，16839ms）
+首个失败：kernel/tests/p1-record-bridge.test.mjs（第 152 个）
+RUN11_EXITCODE=1 FINISHED=2026-12-20T04:34:11.5280038+08:00

@@ -1,0 +1,79 @@
+pending reads=5 p95=130.02ms final=graph-memory
+✔ 巩固进行中 engram_recall 读取不阻塞，完成后命中图记忆 (1284.1342ms)
+  ok   导入图：core 只依赖核心模块，不含 DSH/provider
+  ok   core 可在纯 Node 下加载，稳定导出齐全
+  ok   core 工具工厂：无 DSH 也能建出工具并记录/召回
+
+结果：通过 3 项，失败 0 项
+✔ kernel\tests\core-boundary.test.mjs (44924.3852ms)
+✔ M3-ACC-01 one verified report: retrospective reference binds to real storage item; query uses real ledger goal/terms, gated memory appended after rules+card without changing host slots (1679.9383ms)
+✔ M3-ACC-02 two verified reports -> ambiguous, zero association candidates guessed; clarify is a separate material after card only (1249.4346ms)
+✔ M3-ACC-03 claimed/unverified rows never recalled; generic 继续 performs no long-term lookup; broken provider isolated while rules/card remain (1302.0916ms)
+✔ M3-ACC-04 same verified report registered both as M3 storage item and M2 ledger evidence is one antecedent, not ambiguous duplicate (1196.139ms)
+✔ M4-NOM-01 default preference auto-pins as model_recorded/model_auto with audit and idempotent replay (1360.0111ms)
+✔ M4-NOM-02 rule is pending original only, thread scope fails closed, forbidden scopes rejected (1102.8019ms)
+✔ M4-NOM-03 non-conversation evidence has no authority; default resolver ignores injected user/message and cannot be forged by session mismatch (1134.8654ms)
+✔ M4-NOM-04 untrusted args: privileged/unknown fields, invalid content, generic reason, fake external or sensitive are rejected without normative writes (1151.4388ms)
+✔ M4-NOM-05 default policy never auto-pins fact/event/experience and config extension is explicit, evidenced and still model_recorded (1421.302ms)
+✔ M4-NOM-06 shadow mode writes candidate audit only; rules still do not register or pin in shadow (883.0523ms)
+✔ M4-NOM-07 semantic duplicate no-op attaches existing memory id and never creates a second pin (968.7318ms)
+✔ M4-NOM-08 hourly and per-turn limits are fail-closed, audited and replay of the same call does not consume quota (898.0766ms)
+✔ M4-NOM-09 storage failure mid-auto-pin rolls back memory/version/pin/candidate; same call retries cleanly after fault clears (804.7714ms)
+✔ M4-NOM-10 tool schema is strict allowlist and registration is opt-in tenth tool with the same handler boundary (709.3207ms)
+✔ M4-NOM-11 trusted host identity and evidence defaults: no session/toolCallId fails safely; real user resolves; tool-only cannot authorize, assistant-only stays model_recorded (791.608ms)
+✔ M4-NOM-12 validator policy normalizer defaults and pure rejection codes do not throw on hostile input (3.2716ms)
+✔ M4-NOM-13 legacy immutable version row with NULL normalized key falls back read-only to normalized text for duplicate suppression (825.4459ms)
+✔ M4-NOM-14 released automatic pin stays final across a newer normalized-equivalent version; never repins (854.9252ms)
+✔ 活 pid 的长同步临界区超过 10.4s：waiter 只报占用，owner 原样保留，释放后可进入 (16611.5033ms)
+✔ 未知/旧格式/损坏的锁位置全部 fail closed：不删除、不进入，明确人工清理 (2026.0815ms)
+✔ 强锁内同进程 readStore 直接重入，不因新协议没有 pid 文件而等自己的锁 3s (71.2495ms)
+✔ 真实子进程持锁时 SIGKILL：死亡 owner 才可回收，随后正常释放 (506.5315ms)
+✔ 回收门阻断崩溃残留：门不存在才回收；遗留的回收门不自动删除 (433.0234ms)
+✔ ABA 回归：旧 owner 已判死且回收门已持有后，重新出现同名 pid 的活 owner 不会被晚到 rm 删除 (2397.0335ms)
+✔ 真实五进程竞争死亡遗留锁：每次只有一名进入，进入/退出严格串行，全部最终成功 (1636.9175ms)
+  ok   命令行契约：默认 dry-run，--apply 才写，未知参数非零失败
+  ok   默认目标固定为开发仓内的 .release 工作树
+  ok   身份守卫：错误 name / 缺 package.json / 不存在 / 文件 / 根 / home / devRoot / 父目录 全拒绝且零改动
+  ok   身份守卫：有 .git 时必须等于该仓工作树根
+  ok   单仓双线：仅放行 devRoot/.release 这一个嵌套工作树，其它内部路径仍拒绝
+  SKIP 身份守卫：链接/junction 根被拒绝 — 当前环境无法创建链接（EISDIR）
+  ok   身份守卫：链接/junction 根被拒绝
+  ok   dry-run 零改动：不写文件、不建清单、不覆盖 package.json
+  ok   apply：未知文件 / RELEASES.md / tgz / 自有 .gitignore 保留，产物与源片逐字节一致
+  ok   只清理上一份清单拥有、本次不再生成的过期产物
+  ok   损坏/越界清单 fail-closed：不删除目标仓以外的文件
+  SKIP junction 不被跟进：过期文件不删外部、受管路径遇 junction 拒绝写入 — 当前环境无法创建 junction/dir symlink（EISDIR）
+  ok   junction 不被跟进：过期文件不删外部、受管路径遇 junction 拒绝写入
+  ok   CLI：未知参数/错误目标非零退出且零改动；合法 dry-run 零改动
+
+12 passed, 0 failed, 2 skipped
+✔ tools\tests\build-release-safety.test.mjs (49309.7451ms)
+  ok   README 版本徽章与 package.json version 一致
+  ok   README 安装示例的 tgz 版本与 package.json version 一致
+  ok   ui/API.md 不出现硬编码的历史包版本（0.x.y）
+  ok   ui/API.md 使用 <package-version> 占位
+  ok   ui/API.md 覆盖 ui/shell.js 的全部 handleRequest 路由
+  ok   ui/API.md 写明 409 classify-conflict 与 /families/backfill 的 dryRun 语义
+  ok   ui/API.md 不再把 live 写成只读真实库文件
+  ok   开发仓 RELEASES.md 顶部标注历史快照并指向 .release 发布线
+  ok   0.42–0.44 计划书状态为「代码完成、真机未验」且无「待定版本号」
+
+文档契约：9 通过，0 失败
+✔ tools\tests\docs-contract.test.mjs (389.3517ms)
+✔ --check 通过：文件存在、无重复、无未分类、合计与磁盘一致 (1839.8841ms)
+✔ current + legacy + excluded 合计等于磁盘实际 *.test.mjs (3516.3942ms)
+✔ current 含必需回归与本文件自身，legacy 与 current 互斥 (5.0405ms)
+✔ 清单无重复登记，且每条 excluded 都写了原因 (2.1464ms)
+✔ package.json 已接线到 runner：test = 闭包门禁 + runner，其余单条命令 (1.903ms)
+✔ --list 默认列出的就是 current，数量与清单一致 (706.1992ms)
+✔ --area 只列 current 对应领域，数量与清单一致 (2019.994ms)
+✔ legacy 列出全部历史回归；release 至少覆盖 current (921.7474ms)
+✔ 未知领域与未知参数直接报错退出，不静默降级 (745.7081ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 49517.8921

@@ -1,0 +1,32 @@
+  p95 off=84.20ms on=109.26ms delta=25.07ms
+✔ gamStore 开启：一条记录落成事件/页/节点/指针，重启可读且校验通过 (704.1791ms)
+✔ gamStore 关闭：完全不建 gam 目录，回执不带 gam (116.631ms)
+✖ 同步双写新增 p95 开销 < 10ms（40 条对照） (7445.1052ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8740.7508
+
+✖ failing tests:
+
+test at kernel\tests\p1-record-bridge.test.mjs:119:1
+✖ 同步双写新增 p95 开销 < 10ms（40 条对照） (7445.1052ms)
+  AssertionError [ERR_ASSERTION]: p95 开销 25.07ms（off 84.20 / on 109.26）
+      at TestContext.<anonymous> (file:///C:/Users/yh/Documents/workSpace/Public%20AI%20Agent%20workspace/WorkDeepSeek/%E6%8F%92%E4%BB%B6/dsh-engram/kernel/tests/p1-record-bridge.test.mjs:142:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

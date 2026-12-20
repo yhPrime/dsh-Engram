@@ -7,3 +7,5 @@
 *.woff2 binary
 # 测试 TAP 是逐字节哈希的原始证据，禁止 Git 自动改写行尾。
 *.tap.txt -text -eol
+# M5 回归原始日志与逐文件汇总以磁盘字节为证据，禁止自动改写行尾。
+docs/过程/evidence/m5-post-bench-* -text -eol
