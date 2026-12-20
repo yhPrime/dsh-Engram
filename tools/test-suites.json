@@ -258,7 +258,8 @@
       "kernel/tests/m4-safe-confirm.test.mjs",
       "kernel/tests/m3-reranker-policy.test.mjs",
       "kernel/tests/m3-reranker-stage3.test.mjs",
-      "kernel/tests/m4-rule-unseen-v3-redteam.test.mjs"
+      "kernel/tests/m4-rule-unseen-v3-redteam.test.mjs",
+      "kernel/tests/m3-relevance-guard.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
@@ -316,7 +317,8 @@
       "tools/m4-rule-heldout/heldout-selftest.test.mjs",
       "tools/continuity/m5/m5-harness.test.mjs",
       "tools/m4-rule-unseen-v3/adapt-unseen-v3.test.mjs",
-      "tools/m4-rule-unseen-v3/score-unseen-v3-draft.test.mjs"
+      "tools/m4-rule-unseen-v3/score-unseen-v3-draft.test.mjs",
+      "tools/m3-retrieval-safety-round4.selftest.test.mjs"
     ],
     "channel": [
       "channel/tests/host.test.mjs",

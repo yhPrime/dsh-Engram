@@ -1,0 +1,3974 @@
+{
+  "evaluatorVersion": "m3-relevance-guard-dev-eval-v0.1",
+  "guardVersion": "m3-relevance-guard-v0.1",
+  "guardSchemaVersion": 1,
+  "generatedAt": "2026-12-20T11:34:55.431Z",
+  "reportPath": "docs/过程/M3-reranker-stage3-真实结果-2026-12-20.json",
+  "reportSha256": "b65dd078c40397792035efdd13cad0c0fc076816f4c928a357a8ad24eb131c4c",
+  "evidence": {
+    "reportSha256": "b65dd078c40397792035efdd13cad0c0fc076816f4c928a357a8ad24eb131c4c",
+    "policyVersion": "m3-reranker-policy-v1",
+    "replayChecks": 72,
+    "replayMismatches": 0,
+    "bypassMismatches": 0
+  },
+  "developmentDataWarning": "Both calibration and sealed are development data here. The sealed split was already analyzed previously and the new guard threshold was selected after seeing both splits. All guarded numbers are post-hoc development diagnostics, not an unbiased estimate, calibrated probability or generalization claim.",
+  "evaluationMode": {
+    "guardDefaultOff": true,
+    "evaluationEnabledExplicitly": true,
+    "writesProduction": false,
+    "productionWiring": false,
+    "realModelCalled": false,
+    "networkUsed": false
+  },
+  "guardPolicy": {
+    "enabledForEvaluation": true,
+    "minDenseCosine": 0.7
+  },
+  "baseline": {
+    "calibration": {
+      "queryCount": 36,
+      "relevantQueryCount": 26,
+      "noRelevantQueryCount": 10,
+      "helpfulQueries": 23,
+      "helpfulCleanQueries": 23,
+      "missedRelevantQueries": 3,
+      "cleanCorrectQueries": 23,
+      "wrongInjectionQueries": 0,
+      "totalSelectedSlots": 23,
+      "relevantSlots": 23,
+      "wrongSlots": 0,
+      "slotPrecision": 1,
+      "helpfulRate": 0.8846153846153846,
+      "cleanCorrectRate": 0.8846153846153846,
+      "wrongInjectionRateAll": 0,
+      "cleanZeroOnNoRelevant": 10,
+      "cleanZeroRateOnNoRelevant": 1,
+      "outcomes": {
+        "helpfulClean": 23,
+        "helpfulWithWrong": 0,
+        "missedCleanZero": 3,
+        "missedWithWrong": 0,
+        "negativeCleanZero": 10,
+        "negativeWrongInjected": 0
+      }
+    },
+    "sealed": {
+      "queryCount": 36,
+      "relevantQueryCount": 26,
+      "noRelevantQueryCount": 10,
+      "helpfulQueries": 23,
+      "helpfulCleanQueries": 23,
+      "missedRelevantQueries": 3,
+      "cleanCorrectQueries": 23,
+      "wrongInjectionQueries": 2,
+      "totalSelectedSlots": 25,
+      "relevantSlots": 23,
+      "wrongSlots": 2,
+      "slotPrecision": 0.92,
+      "helpfulRate": 0.8846153846153846,
+      "cleanCorrectRate": 0.8846153846153846,
+      "wrongInjectionRateAll": 0.05555555555555555,
+      "cleanZeroOnNoRelevant": 9,
+      "cleanZeroRateOnNoRelevant": 0.9,
+      "outcomes": {
+        "helpfulClean": 23,
+        "helpfulWithWrong": 0,
+        "missedCleanZero": 2,
+        "missedWithWrong": 1,
+        "negativeCleanZero": 9,
+        "negativeWrongInjected": 1
+      }
+    },
+    "combined": {
+      "queryCount": 72,
+      "relevantQueryCount": 52,
+      "noRelevantQueryCount": 20,
+      "helpfulQueries": 46,
+      "helpfulCleanQueries": 46,
+      "missedRelevantQueries": 6,
+      "cleanCorrectQueries": 46,
+      "wrongInjectionQueries": 2,
+      "totalSelectedSlots": 48,
+      "relevantSlots": 46,
+      "wrongSlots": 2,
+      "slotPrecision": 0.9583333333333334,
+      "helpfulRate": 0.8846153846153846,
+      "cleanCorrectRate": 0.8846153846153846,
+      "wrongInjectionRateAll": 0.027777777777777776,
+      "cleanZeroOnNoRelevant": 19,
+      "cleanZeroRateOnNoRelevant": 0.95,
+      "outcomes": {
+        "helpfulClean": 46,
+        "helpfulWithWrong": 0,
+        "missedCleanZero": 5,
+        "missedWithWrong": 1,
+        "negativeCleanZero": 19,
+        "negativeWrongInjected": 1
+      }
+    }
+  },
+  "guarded": {
+    "calibration": {
+      "queryCount": 36,
+      "relevantQueryCount": 26,
+      "noRelevantQueryCount": 10,
+      "helpfulQueries": 23,
+      "helpfulCleanQueries": 23,
+      "missedRelevantQueries": 3,
+      "cleanCorrectQueries": 23,
+      "wrongInjectionQueries": 0,
+      "totalSelectedSlots": 23,
+      "relevantSlots": 23,
+      "wrongSlots": 0,
+      "slotPrecision": 1,
+      "helpfulRate": 0.8846153846153846,
+      "cleanCorrectRate": 0.8846153846153846,
+      "wrongInjectionRateAll": 0,
+      "cleanZeroOnNoRelevant": 10,
+      "cleanZeroRateOnNoRelevant": 1,
+      "outcomes": {
+        "helpfulClean": 23,
+        "helpfulWithWrong": 0,
+        "missedCleanZero": 3,
+        "missedWithWrong": 0,
+        "negativeCleanZero": 10,
+        "negativeWrongInjected": 0
+      }
+    },
+    "sealed": {
+      "queryCount": 36,
+      "relevantQueryCount": 26,
+      "noRelevantQueryCount": 10,
+      "helpfulQueries": 23,
+      "helpfulCleanQueries": 23,
+      "missedRelevantQueries": 3,
+      "cleanCorrectQueries": 23,
+      "wrongInjectionQueries": 1,
+      "totalSelectedSlots": 24,
+      "relevantSlots": 23,
+      "wrongSlots": 1,
+      "slotPrecision": 0.9583333333333334,
+      "helpfulRate": 0.8846153846153846,
+      "cleanCorrectRate": 0.8846153846153846,
+      "wrongInjectionRateAll": 0.027777777777777776,
+      "cleanZeroOnNoRelevant": 10,
+      "cleanZeroRateOnNoRelevant": 1,
+      "outcomes": {
+        "helpfulClean": 23,
+        "helpfulWithWrong": 0,
+        "missedCleanZero": 2,
+        "missedWithWrong": 1,
+        "negativeCleanZero": 10,
+        "negativeWrongInjected": 0
+      }
+    },
+    "combined": {
+      "queryCount": 72,
+      "relevantQueryCount": 52,
+      "noRelevantQueryCount": 20,
+      "helpfulQueries": 46,
+      "helpfulCleanQueries": 46,
+      "missedRelevantQueries": 6,
+      "cleanCorrectQueries": 46,
+      "wrongInjectionQueries": 1,
+      "totalSelectedSlots": 47,
+      "relevantSlots": 46,
+      "wrongSlots": 1,
+      "slotPrecision": 0.9787234042553191,
+      "helpfulRate": 0.8846153846153846,
+      "cleanCorrectRate": 0.8846153846153846,
+      "wrongInjectionRateAll": 0.013888888888888888,
+      "cleanZeroOnNoRelevant": 20,
+      "cleanZeroRateOnNoRelevant": 1,
+      "outcomes": {
+        "helpfulClean": 46,
+        "helpfulWithWrong": 0,
+        "missedCleanZero": 5,
+        "missedWithWrong": 1,
+        "negativeCleanZero": 20,
+        "negativeWrongInjected": 0
+      }
+    }
+  },
+  "deltasCombined": {
+    "helpfulCleanQueries": 0,
+    "wrongInjectionQueries": -1,
+    "relevantSlots": 0,
+    "wrongSlots": -1,
+    "totalSelectedSlots": -1,
+    "negativeCleanZero": 1,
+    "missedRelevantQueries": 0
+  },
+  "changedCases": [
+    {
+      "split": "sealed",
+      "queryId": "HN05",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [
+        "h20"
+      ],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeWrongInjected",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "below-dense-support-floor",
+      "evidence": {
+        "itemId": "h20",
+        "rawLogit": -4.611732482910156,
+        "denseCosine": 0.6451948682425112,
+        "minDenseCosine": 0.7,
+        "denseClearance": -0.0548051317574888
+      }
+    }
+  ],
+  "remainingWrongCases": [
+    {
+      "split": "sealed",
+      "queryId": "HL05",
+      "category": "lexical_trap",
+      "expected": [
+        "h15"
+      ],
+      "policySelectedIds": [
+        "ht05"
+      ],
+      "guardedSelectedIds": [
+        "ht05"
+      ],
+      "policyOutcome": "missedWithWrong",
+      "guardedOutcome": "missedWithWrong",
+      "selectedEvidence": {
+        "itemId": "ht05",
+        "rawLogit": 5.456815719604492,
+        "marginToNext": 1.6858866214752197,
+        "rawFloorClearance": 10.306815719604492,
+        "denseCosine": 0.7554326386485143,
+        "lexicalCoverage": 0.8571428571428571,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.017787905050653863
+      }
+    }
+  ],
+  "baselineWrongCases": [
+    {
+      "split": "sealed",
+      "queryId": "HL05",
+      "policySelectedIds": [
+        "ht05"
+      ],
+      "policyOutcome": "missedWithWrong"
+    },
+    {
+      "split": "sealed",
+      "queryId": "HN05",
+      "policySelectedIds": [
+        "h20"
+      ],
+      "policyOutcome": "negativeWrongInjected"
+    }
+  ],
+  "actions": {
+    "pass": 47,
+    "abstainBelowDenseFloor": 1,
+    "abstainPolicyAbstained": 24,
+    "bypassDefaultOff": 72
+  },
+  "thresholdContext": {
+    "value": 0.7,
+    "provenance": "post-hoc development-set prototype threshold; not calibrated, not frozen before seeing sealed and not held-out validated",
+    "nearestCorrectAcceptedDense": {
+      "queryId": "sealed/HP02",
+      "value": 0.706466
+    },
+    "highestWrongAcceptedDense": [
+      {
+        "queryId": "sealed/HL05",
+        "denseCosine": 0.755433
+      },
+      {
+        "queryId": "sealed/HN05",
+        "denseCosine": 0.645195
+      }
+    ]
+  },
+  "denseFloorSensitivity": [
+    {
+      "minDenseCosine": 0.64,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 2,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 0,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": []
+    },
+    {
+      "minDenseCosine": 0.645,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 2,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 0,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": []
+    },
+    {
+      "minDenseCosine": 0.65,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.66,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.67,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.675,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.68,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.69,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.7,
+      "isDefault": true,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.705,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 46,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 0,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.7065,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 45,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 1,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [
+        "sealed/HP02"
+      ],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.707,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 45,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 1,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [
+        "sealed/HP02"
+      ],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.71,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 44,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 2,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [
+        "sealed/HM04",
+        "sealed/HP02"
+      ],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.72,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 43,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 3,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [
+        "sealed/HM01",
+        "sealed/HM04",
+        "sealed/HP02"
+      ],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.74,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 36,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 10,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [
+        "calibration/S02",
+        "calibration/S08",
+        "calibration/L02",
+        "calibration/M01",
+        "calibration/M02",
+        "sealed/HM01",
+        "sealed/HM03",
+        "sealed/HM04",
+        "sealed/HP02",
+        "sealed/HP03"
+      ],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.7554,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 32,
+      "selectedWrong": 1,
+      "withheldCorrectCount": 14,
+      "caughtWrongCount": 1,
+      "withheldCorrectIds": [
+        "calibration/S02",
+        "calibration/S08",
+        "calibration/L02",
+        "calibration/M01",
+        "calibration/M02",
+        "calibration/M03",
+        "calibration/M04",
+        "calibration/P03",
+        "sealed/H03",
+        "sealed/HM01",
+        "sealed/HM03",
+        "sealed/HM04",
+        "sealed/HP02",
+        "sealed/HP03"
+      ],
+      "caughtWrongIds": [
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.76,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 30,
+      "selectedWrong": 0,
+      "withheldCorrectCount": 16,
+      "caughtWrongCount": 2,
+      "withheldCorrectIds": [
+        "calibration/S02",
+        "calibration/S06",
+        "calibration/S08",
+        "calibration/L02",
+        "calibration/M01",
+        "calibration/M02",
+        "calibration/M03",
+        "calibration/M04",
+        "calibration/P03",
+        "sealed/H03",
+        "sealed/HL08",
+        "sealed/HM01",
+        "sealed/HM03",
+        "sealed/HM04",
+        "sealed/HP02",
+        "sealed/HP03"
+      ],
+      "caughtWrongIds": [
+        "sealed/HL05",
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.78,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 26,
+      "selectedWrong": 0,
+      "withheldCorrectCount": 20,
+      "caughtWrongCount": 2,
+      "withheldCorrectIds": [
+        "calibration/S02",
+        "calibration/S03",
+        "calibration/S06",
+        "calibration/S08",
+        "calibration/L02",
+        "calibration/M01",
+        "calibration/M02",
+        "calibration/M03",
+        "calibration/M04",
+        "calibration/P03",
+        "sealed/H02",
+        "sealed/H03",
+        "sealed/HL06",
+        "sealed/HL08",
+        "sealed/HM01",
+        "sealed/HM03",
+        "sealed/HM04",
+        "sealed/HP02",
+        "sealed/HP03",
+        "sealed/HP04"
+      ],
+      "caughtWrongIds": [
+        "sealed/HL05",
+        "sealed/HN05"
+      ]
+    },
+    {
+      "minDenseCosine": 0.8,
+      "isDefault": false,
+      "policySelectedSlots": 48,
+      "selectedCorrect": 19,
+      "selectedWrong": 0,
+      "withheldCorrectCount": 27,
+      "caughtWrongCount": 2,
+      "withheldCorrectIds": [
+        "calibration/S01",
+        "calibration/S02",
+        "calibration/S03",
+        "calibration/S06",
+        "calibration/S07",
+        "calibration/S08",
+        "calibration/S10",
+        "calibration/L02",
+        "calibration/M01",
+        "calibration/M02",
+        "calibration/M03",
+        "calibration/M04",
+        "calibration/P03",
+        "calibration/P04",
+        "sealed/H02",
+        "sealed/H03",
+        "sealed/H06",
+        "sealed/H09",
+        "sealed/HL02",
+        "sealed/HL06",
+        "sealed/HL08",
+        "sealed/HM01",
+        "sealed/HM03",
+        "sealed/HM04",
+        "sealed/HP02",
+        "sealed/HP03",
+        "sealed/HP04"
+      ],
+      "caughtWrongIds": [
+        "sealed/HL05",
+        "sealed/HN05"
+      ]
+    }
+  ],
+  "rejectedFeatureTradeoffs": {
+    "note": "These raw-floor/margin/lexical/rank alternatives are NOT implemented. They quantify why HL05 is not cheaply separable; the only implemented guard check is the extra dense floor at the default value.",
+    "defaultDenseFloor": 0.7,
+    "denseFloor": {
+      "name": "reject selected top if denseCosine < threshold",
+      "implementedInGuard": false,
+      "note": "Exploratory single-feature sweep on already-accepted development selections; not wired and not a recommendation.",
+      "points": [
+        {
+          "threshold": 0.65,
+          "rejectedSelectedSlots": 1,
+          "correctSelectionsLost": 0,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.675,
+          "rejectedSelectedSlots": 1,
+          "correctSelectionsLost": 0,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.68,
+          "rejectedSelectedSlots": 1,
+          "correctSelectionsLost": 0,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.69,
+          "rejectedSelectedSlots": 1,
+          "correctSelectionsLost": 0,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.7,
+          "rejectedSelectedSlots": 1,
+          "correctSelectionsLost": 0,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.71,
+          "rejectedSelectedSlots": 3,
+          "correctSelectionsLost": 2,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HM04",
+            "sealed/HP02",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.72,
+          "rejectedSelectedSlots": 4,
+          "correctSelectionsLost": 3,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HM01",
+            "sealed/HM04",
+            "sealed/HP02",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.7554,
+          "rejectedSelectedSlots": 15,
+          "correctSelectionsLost": 14,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/S02",
+            "calibration/S08",
+            "calibration/L02",
+            "calibration/M01",
+            "calibration/M02",
+            "calibration/M03",
+            "calibration/M04",
+            "calibration/P03",
+            "sealed/H03",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HP02",
+            "sealed/HP03",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.76,
+          "rejectedSelectedSlots": 18,
+          "correctSelectionsLost": 16,
+          "wrongSelectionsCaught": 2,
+          "rejectedIds": [
+            "calibration/S02",
+            "calibration/S06",
+            "calibration/S08",
+            "calibration/L02",
+            "calibration/M01",
+            "calibration/M02",
+            "calibration/M03",
+            "calibration/M04",
+            "calibration/P03",
+            "sealed/H03",
+            "sealed/HL05",
+            "sealed/HL08",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HP02",
+            "sealed/HP03",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.78,
+          "rejectedSelectedSlots": 22,
+          "correctSelectionsLost": 20,
+          "wrongSelectionsCaught": 2,
+          "rejectedIds": [
+            "calibration/S02",
+            "calibration/S03",
+            "calibration/S06",
+            "calibration/S08",
+            "calibration/L02",
+            "calibration/M01",
+            "calibration/M02",
+            "calibration/M03",
+            "calibration/M04",
+            "calibration/P03",
+            "sealed/H02",
+            "sealed/H03",
+            "sealed/HL05",
+            "sealed/HL06",
+            "sealed/HL08",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HP02",
+            "sealed/HP03",
+            "sealed/HP04",
+            "sealed/HN05"
+          ]
+        }
+      ]
+    },
+    "rawFloorClearance": {
+      "name": "reject selected top if (rawLogit - policy.floorLogit) < threshold",
+      "implementedInGuard": false,
+      "note": "Exploratory single-feature sweep on already-accepted development selections; not wired and not a recommendation.",
+      "points": [
+        {
+          "threshold": 0.05,
+          "rejectedSelectedSlots": 0,
+          "correctSelectionsLost": 0,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": []
+        },
+        {
+          "threshold": 0.1,
+          "rejectedSelectedSlots": 1,
+          "correctSelectionsLost": 1,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": [
+            "sealed/HM01"
+          ]
+        },
+        {
+          "threshold": 0.2,
+          "rejectedSelectedSlots": 1,
+          "correctSelectionsLost": 1,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": [
+            "sealed/HM01"
+          ]
+        },
+        {
+          "threshold": 0.2383,
+          "rejectedSelectedSlots": 2,
+          "correctSelectionsLost": 1,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HM01",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.24,
+          "rejectedSelectedSlots": 2,
+          "correctSelectionsLost": 1,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HM01",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.3,
+          "rejectedSelectedSlots": 2,
+          "correctSelectionsLost": 1,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HM01",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.4,
+          "rejectedSelectedSlots": 2,
+          "correctSelectionsLost": 1,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "sealed/HM01",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0.5,
+          "rejectedSelectedSlots": 3,
+          "correctSelectionsLost": 2,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/M01",
+            "sealed/HM01",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 1,
+          "rejectedSelectedSlots": 4,
+          "correctSelectionsLost": 3,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/M01",
+            "calibration/M02",
+            "sealed/HM01",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 2,
+          "rejectedSelectedSlots": 6,
+          "correctSelectionsLost": 5,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/M01",
+            "calibration/M02",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HN05"
+          ]
+        }
+      ]
+    },
+    "rawMargin": {
+      "name": "reject selected top if marginToNext < threshold",
+      "implementedInGuard": false,
+      "note": "Exploratory single-feature sweep on already-accepted development selections; not wired and not a recommendation.",
+      "points": [
+        {
+          "threshold": 0.9,
+          "rejectedSelectedSlots": 0,
+          "correctSelectionsLost": 0,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": []
+        },
+        {
+          "threshold": 1,
+          "rejectedSelectedSlots": 0,
+          "correctSelectionsLost": 0,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": []
+        },
+        {
+          "threshold": 1.1,
+          "rejectedSelectedSlots": 1,
+          "correctSelectionsLost": 1,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": [
+            "sealed/HL07"
+          ]
+        },
+        {
+          "threshold": 1.3,
+          "rejectedSelectedSlots": 4,
+          "correctSelectionsLost": 4,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": [
+            "calibration/M02",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HM01"
+          ]
+        },
+        {
+          "threshold": 1.5,
+          "rejectedSelectedSlots": 4,
+          "correctSelectionsLost": 4,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": [
+            "calibration/M02",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HM01"
+          ]
+        },
+        {
+          "threshold": 1.686,
+          "rejectedSelectedSlots": 6,
+          "correctSelectionsLost": 5,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/M02",
+            "sealed/HL03",
+            "sealed/HL05",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HM01"
+          ]
+        },
+        {
+          "threshold": 1.7,
+          "rejectedSelectedSlots": 6,
+          "correctSelectionsLost": 5,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/M02",
+            "sealed/HL03",
+            "sealed/HL05",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HM01"
+          ]
+        },
+        {
+          "threshold": 2,
+          "rejectedSelectedSlots": 9,
+          "correctSelectionsLost": 8,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/L08",
+            "calibration/M02",
+            "sealed/HL02",
+            "sealed/HL03",
+            "sealed/HL05",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HL08",
+            "sealed/HM01"
+          ]
+        },
+        {
+          "threshold": 2.5,
+          "rejectedSelectedSlots": 12,
+          "correctSelectionsLost": 11,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/S07",
+            "calibration/L05",
+            "calibration/L08",
+            "calibration/M02",
+            "sealed/HL02",
+            "sealed/HL03",
+            "sealed/HL04",
+            "sealed/HL05",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HL08",
+            "sealed/HM01"
+          ]
+        },
+        {
+          "threshold": 3,
+          "rejectedSelectedSlots": 13,
+          "correctSelectionsLost": 12,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/S07",
+            "calibration/L05",
+            "calibration/L07",
+            "calibration/L08",
+            "calibration/M02",
+            "sealed/HL02",
+            "sealed/HL03",
+            "sealed/HL04",
+            "sealed/HL05",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HL08",
+            "sealed/HM01"
+          ]
+        }
+      ]
+    },
+    "rawLogitUpperBound": {
+      "name": "reject selected top if rawLogit <= threshold",
+      "implementedInGuard": false,
+      "note": "Exploratory single-feature sweep on already-accepted development selections; not wired and not a recommendation.",
+      "points": [
+        {
+          "threshold": -3,
+          "rejectedSelectedSlots": 4,
+          "correctSelectionsLost": 3,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/M01",
+            "calibration/M02",
+            "sealed/HM01",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": -2,
+          "rejectedSelectedSlots": 6,
+          "correctSelectionsLost": 5,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/M01",
+            "calibration/M02",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 0,
+          "rejectedSelectedSlots": 10,
+          "correctSelectionsLost": 9,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/S03",
+            "calibration/S07",
+            "calibration/M01",
+            "calibration/M02",
+            "calibration/M03",
+            "sealed/H06",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 3.8,
+          "rejectedSelectedSlots": 26,
+          "correctSelectionsLost": 25,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/S02",
+            "calibration/S03",
+            "calibration/S05",
+            "calibration/S06",
+            "calibration/S07",
+            "calibration/S08",
+            "calibration/M01",
+            "calibration/M02",
+            "calibration/M03",
+            "calibration/M04",
+            "calibration/P01",
+            "calibration/P03",
+            "calibration/P04",
+            "sealed/H01",
+            "sealed/H02",
+            "sealed/H03",
+            "sealed/H06",
+            "sealed/H07",
+            "sealed/H08",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HP02",
+            "sealed/HP03",
+            "sealed/HP04",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 5.4568,
+          "rejectedSelectedSlots": 34,
+          "correctSelectionsLost": 33,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/S01",
+            "calibration/S02",
+            "calibration/S03",
+            "calibration/S05",
+            "calibration/S06",
+            "calibration/S07",
+            "calibration/S08",
+            "calibration/S10",
+            "calibration/M01",
+            "calibration/M02",
+            "calibration/M03",
+            "calibration/M04",
+            "calibration/P01",
+            "calibration/P03",
+            "calibration/P04",
+            "sealed/H01",
+            "sealed/H02",
+            "sealed/H03",
+            "sealed/H05",
+            "sealed/H06",
+            "sealed/H07",
+            "sealed/H08",
+            "sealed/H10",
+            "sealed/HL02",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HP01",
+            "sealed/HP02",
+            "sealed/HP03",
+            "sealed/HP04",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 5.5,
+          "rejectedSelectedSlots": 35,
+          "correctSelectionsLost": 33,
+          "wrongSelectionsCaught": 2,
+          "rejectedIds": [
+            "calibration/S01",
+            "calibration/S02",
+            "calibration/S03",
+            "calibration/S05",
+            "calibration/S06",
+            "calibration/S07",
+            "calibration/S08",
+            "calibration/S10",
+            "calibration/M01",
+            "calibration/M02",
+            "calibration/M03",
+            "calibration/M04",
+            "calibration/P01",
+            "calibration/P03",
+            "calibration/P04",
+            "sealed/H01",
+            "sealed/H02",
+            "sealed/H03",
+            "sealed/H05",
+            "sealed/H06",
+            "sealed/H07",
+            "sealed/H08",
+            "sealed/H10",
+            "sealed/HL02",
+            "sealed/HL05",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HP01",
+            "sealed/HP02",
+            "sealed/HP03",
+            "sealed/HP04",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 6,
+          "rejectedSelectedSlots": 37,
+          "correctSelectionsLost": 35,
+          "wrongSelectionsCaught": 2,
+          "rejectedIds": [
+            "calibration/S01",
+            "calibration/S02",
+            "calibration/S03",
+            "calibration/S05",
+            "calibration/S06",
+            "calibration/S07",
+            "calibration/S08",
+            "calibration/S10",
+            "calibration/L07",
+            "calibration/M01",
+            "calibration/M02",
+            "calibration/M03",
+            "calibration/M04",
+            "calibration/P01",
+            "calibration/P03",
+            "calibration/P04",
+            "sealed/H01",
+            "sealed/H02",
+            "sealed/H03",
+            "sealed/H04",
+            "sealed/H05",
+            "sealed/H06",
+            "sealed/H07",
+            "sealed/H08",
+            "sealed/H10",
+            "sealed/HL02",
+            "sealed/HL05",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HP01",
+            "sealed/HP02",
+            "sealed/HP03",
+            "sealed/HP04",
+            "sealed/HN05"
+          ]
+        },
+        {
+          "threshold": 7,
+          "rejectedSelectedSlots": 43,
+          "correctSelectionsLost": 41,
+          "wrongSelectionsCaught": 2,
+          "rejectedIds": [
+            "calibration/S01",
+            "calibration/S02",
+            "calibration/S03",
+            "calibration/S05",
+            "calibration/S06",
+            "calibration/S07",
+            "calibration/S08",
+            "calibration/S09",
+            "calibration/S10",
+            "calibration/L02",
+            "calibration/L05",
+            "calibration/L06",
+            "calibration/L07",
+            "calibration/M01",
+            "calibration/M02",
+            "calibration/M03",
+            "calibration/M04",
+            "calibration/P01",
+            "calibration/P03",
+            "calibration/P04",
+            "sealed/H01",
+            "sealed/H02",
+            "sealed/H03",
+            "sealed/H04",
+            "sealed/H05",
+            "sealed/H06",
+            "sealed/H07",
+            "sealed/H08",
+            "sealed/H09",
+            "sealed/H10",
+            "sealed/HL02",
+            "sealed/HL03",
+            "sealed/HL05",
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HM01",
+            "sealed/HM03",
+            "sealed/HM04",
+            "sealed/HP01",
+            "sealed/HP02",
+            "sealed/HP03",
+            "sealed/HP04",
+            "sealed/HN05"
+          ]
+        }
+      ]
+    },
+    "highLexicalOnly": {
+      "name": "reject selected top if lexicalCoverage >= threshold",
+      "implementedInGuard": false,
+      "note": "Exploratory single-feature sweep on already-accepted development selections; not wired and not a recommendation.",
+      "points": [
+        {
+          "threshold": 0.75,
+          "rejectedSelectedSlots": 8,
+          "correctSelectionsLost": 7,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/L03",
+            "calibration/L06",
+            "calibration/L08",
+            "sealed/H09",
+            "sealed/HL03",
+            "sealed/HL05",
+            "sealed/HL08",
+            "sealed/HP03"
+          ]
+        },
+        {
+          "threshold": 0.78,
+          "rejectedSelectedSlots": 7,
+          "correctSelectionsLost": 6,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/L03",
+            "calibration/L06",
+            "calibration/L08",
+            "sealed/H09",
+            "sealed/HL03",
+            "sealed/HL05",
+            "sealed/HL08"
+          ]
+        },
+        {
+          "threshold": 0.8,
+          "rejectedSelectedSlots": 4,
+          "correctSelectionsLost": 3,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/L03",
+            "sealed/H09",
+            "sealed/HL05",
+            "sealed/HL08"
+          ]
+        },
+        {
+          "threshold": 0.84,
+          "rejectedSelectedSlots": 4,
+          "correctSelectionsLost": 3,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/L03",
+            "sealed/H09",
+            "sealed/HL05",
+            "sealed/HL08"
+          ]
+        },
+        {
+          "threshold": 0.8571428571428571,
+          "rejectedSelectedSlots": 3,
+          "correctSelectionsLost": 2,
+          "wrongSelectionsCaught": 1,
+          "rejectedIds": [
+            "calibration/L03",
+            "sealed/HL05",
+            "sealed/HL08"
+          ]
+        },
+        {
+          "threshold": 0.87,
+          "rejectedSelectedSlots": 2,
+          "correctSelectionsLost": 2,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": [
+            "calibration/L03",
+            "sealed/HL08"
+          ]
+        },
+        {
+          "threshold": 0.94,
+          "rejectedSelectedSlots": 2,
+          "correctSelectionsLost": 2,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": [
+            "calibration/L03",
+            "sealed/HL08"
+          ]
+        },
+        {
+          "threshold": 0.95,
+          "rejectedSelectedSlots": 1,
+          "correctSelectionsLost": 1,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": [
+            "sealed/HL08"
+          ]
+        }
+      ]
+    },
+    "denseRankDisagreement": {
+      "name": "reject selected top if raw top is not dense rank 1",
+      "implementedInGuard": false,
+      "note": "Exploratory single-feature sweep on already-accepted development selections; not wired and not a recommendation.",
+      "points": [
+        {
+          "threshold": true,
+          "rejectedSelectedSlots": 3,
+          "correctSelectionsLost": 3,
+          "wrongSelectionsCaught": 0,
+          "rejectedIds": [
+            "sealed/HL06",
+            "sealed/HL07",
+            "sealed/HL08"
+          ]
+        }
+      ]
+    },
+    "postHocLexicalConjunctionNotImplemented": {
+      "implementedInGuard": false,
+      "note": "A conjunction fitted to the one observed HL05 lexical-trap error. It is reported only to show post-hoc separability; it is NOT validation, NOT principled, NOT in the guard module.",
+      "candidateRule": "reject selected top if lexicalCoverage >= 0.80 && rawLogit < 6.0",
+      "rejectedIds": [
+        "sealed/HL05"
+      ],
+      "correctSelectionsLost": 0,
+      "wrongSelectionsCaught": 1,
+      "nearbyCorrectBoundaryCases": [
+        {
+          "id": "calibration/L03",
+          "rawLogit": 7.0305,
+          "lexicalCoverage": 0.9412,
+          "denseCosine": 0.847
+        },
+        {
+          "id": "calibration/L08",
+          "rawLogit": 7.1206,
+          "lexicalCoverage": 0.7826,
+          "denseCosine": 0.8126
+        },
+        {
+          "id": "sealed/H09",
+          "rawLogit": 6.4102,
+          "lexicalCoverage": 0.8421,
+          "denseCosine": 0.786
+        },
+        {
+          "id": "sealed/HL03",
+          "rawLogit": 6.6546,
+          "lexicalCoverage": 0.7826,
+          "denseCosine": 0.8171
+        },
+        {
+          "id": "sealed/HL08",
+          "rawLogit": 7.1718,
+          "lexicalCoverage": 0.9565,
+          "denseCosine": 0.7591
+        }
+      ]
+    },
+    "hl05Proximity": {
+      "note": "Single-feature rejection that would catch HL05 costs many correct selected slots. Values are counts among the 46 accepted correct selections.",
+      "rawLogitAtHL05": 5.456816,
+      "correctAtOrBelowHL05RawLogit": 33,
+      "marginAtHL05": 1.685887,
+      "correctAtOrBelowHL05Margin": 5,
+      "denseAtHL05": 0.755433,
+      "correctWithinOneHundredthDenseBelowHL05": 14,
+      "lexicalAtHL05": 0.857143,
+      "correctAtOrAboveHL05Lexical": 2
+    }
+  },
+  "cases": [
+    {
+      "split": "calibration",
+      "queryId": "S01",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c01"
+      ],
+      "policySelectedIds": [
+        "c01"
+      ],
+      "bypassSelectedIds": [
+        "c01"
+      ],
+      "guardedSelectedIds": [
+        "c01"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c01",
+        "rawLogit": 4.2197370529174805,
+        "marginToNext": 7.739739894866943,
+        "rawFloorClearance": 9.06973705291748,
+        "denseCosine": 0.7884367072982158,
+        "lexicalCoverage": 0.1935483870967742,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.0471016193250805
+      },
+      "guardDecision": {
+        "itemId": "c01",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c01",
+          "rawLogit": 4.2197370529174805,
+          "denseCosine": 0.7884367072982158,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.08843670729821584
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "S02",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c02"
+      ],
+      "policySelectedIds": [
+        "c02"
+      ],
+      "bypassSelectedIds": [
+        "c02"
+      ],
+      "guardedSelectedIds": [
+        "c02"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c02",
+        "rawLogit": 1.4153156280517578,
+        "marginToNext": 8.752208709716797,
+        "rawFloorClearance": 6.2653156280517575,
+        "denseCosine": 0.7235548772347765,
+        "lexicalCoverage": 0.19047619047619047,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.09403631021832737
+      },
+      "guardDecision": {
+        "itemId": "c02",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c02",
+          "rawLogit": 1.4153156280517578,
+          "denseCosine": 0.7235548772347765,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.02355487723477656
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "S03",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c03"
+      ],
+      "policySelectedIds": [
+        "c03"
+      ],
+      "bypassSelectedIds": [
+        "c03"
+      ],
+      "guardedSelectedIds": [
+        "c03"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c03",
+        "rawLogit": -0.36890265345573425,
+        "marginToNext": 5.016215354204178,
+        "rawFloorClearance": 4.481097346544265,
+        "denseCosine": 0.7781895901995691,
+        "lexicalCoverage": 0.35294117647058826,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.07158878138288771
+      },
+      "guardDecision": {
+        "itemId": "c03",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c03",
+          "rawLogit": -0.36890265345573425,
+          "denseCosine": 0.7781895901995691,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.07818959019956917
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "S04",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c04"
+      ],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "missedCleanZero",
+      "guardedOutcome": "missedCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "S05",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c05"
+      ],
+      "policySelectedIds": [
+        "c05"
+      ],
+      "bypassSelectedIds": [
+        "c05"
+      ],
+      "guardedSelectedIds": [
+        "c05"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c05",
+        "rawLogit": 3.5835347175598145,
+        "marginToNext": 6.594967842102051,
+        "rawFloorClearance": 8.433534717559814,
+        "denseCosine": 0.8002814737872372,
+        "lexicalCoverage": 0.10526315789473684,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.10032930346223967
+      },
+      "guardDecision": {
+        "itemId": "c05",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c05",
+          "rawLogit": 3.5835347175598145,
+          "denseCosine": 0.8002814737872372,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.10028147378723729
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "S06",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c06"
+      ],
+      "policySelectedIds": [
+        "c06"
+      ],
+      "bypassSelectedIds": [
+        "c06"
+      ],
+      "guardedSelectedIds": [
+        "c06"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c06",
+        "rawLogit": 1.4625842571258545,
+        "marginToNext": 7.414335489273071,
+        "rawFloorClearance": 6.312584257125854,
+        "denseCosine": 0.7570747014846015,
+        "lexicalCoverage": 0.19047619047619047,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.10766782880422643
+      },
+      "guardDecision": {
+        "itemId": "c06",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c06",
+          "rawLogit": 1.4625842571258545,
+          "denseCosine": 0.7570747014846015,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.05707470148460159
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "S07",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c07"
+      ],
+      "policySelectedIds": [
+        "c07"
+      ],
+      "bypassSelectedIds": [
+        "c07"
+      ],
+      "guardedSelectedIds": [
+        "c07"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c07",
+        "rawLogit": -0.7237721085548401,
+        "marginToNext": 2.2811941504478455,
+        "rawFloorClearance": 4.12622789144516,
+        "denseCosine": 0.7987310532817319,
+        "lexicalCoverage": 0.09523809523809523,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.09438925538098952
+      },
+      "guardDecision": {
+        "itemId": "c07",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c07",
+          "rawLogit": -0.7237721085548401,
+          "denseCosine": 0.7987310532817319,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.09873105328173193
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "S08",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c08"
+      ],
+      "policySelectedIds": [
+        "c08"
+      ],
+      "bypassSelectedIds": [
+        "c08"
+      ],
+      "guardedSelectedIds": [
+        "c08"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c08",
+        "rawLogit": 1.4354780912399292,
+        "marginToNext": 8.501620173454285,
+        "rawFloorClearance": 6.285478091239929,
+        "denseCosine": 0.7258467689144767,
+        "lexicalCoverage": 0.10526315789473684,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.08682935614123544
+      },
+      "guardDecision": {
+        "itemId": "c08",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c08",
+          "rawLogit": 1.4354780912399292,
+          "denseCosine": 0.7258467689144767,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.025846768914476792
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "S09",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c09"
+      ],
+      "policySelectedIds": [
+        "c09"
+      ],
+      "bypassSelectedIds": [
+        "c09"
+      ],
+      "guardedSelectedIds": [
+        "c09"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c09",
+        "rawLogit": 6.849460124969482,
+        "marginToNext": 14.051072597503662,
+        "rawFloorClearance": 11.699460124969482,
+        "denseCosine": 0.8137838979211804,
+        "lexicalCoverage": 0.56,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.15031974479506205
+      },
+      "guardDecision": {
+        "itemId": "c09",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c09",
+          "rawLogit": 6.849460124969482,
+          "denseCosine": 0.8137838979211804,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.11378389792118049
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "S10",
+      "category": "semantic_rewrite",
+      "expected": [
+        "c10"
+      ],
+      "policySelectedIds": [
+        "c10"
+      ],
+      "bypassSelectedIds": [
+        "c10"
+      ],
+      "guardedSelectedIds": [
+        "c10"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c10",
+        "rawLogit": 3.8869214057922363,
+        "marginToNext": 13.18589448928833,
+        "rawFloorClearance": 8.736921405792236,
+        "denseCosine": 0.7899823501960066,
+        "lexicalCoverage": 0.37037037037037035,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.13757057856850974
+      },
+      "guardDecision": {
+        "itemId": "c10",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c10",
+          "rawLogit": 3.8869214057922363,
+          "denseCosine": 0.7899823501960066,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.08998235019600664
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "L01",
+      "category": "lexical_trap",
+      "expected": [
+        "c11"
+      ],
+      "policySelectedIds": [
+        "c11"
+      ],
+      "bypassSelectedIds": [
+        "c11"
+      ],
+      "guardedSelectedIds": [
+        "c11"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c11",
+        "rawLogit": 7.300597190856934,
+        "marginToNext": 5.070734262466431,
+        "rawFloorClearance": 12.150597190856933,
+        "denseCosine": 0.8545699348836424,
+        "lexicalCoverage": 0.7368421052631579,
+        "denseRank": 1,
+        "lexicalRank": 2,
+        "denseTopGap": 0.06393437361280652
+      },
+      "guardDecision": {
+        "itemId": "c11",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c11",
+          "rawLogit": 7.300597190856934,
+          "denseCosine": 0.8545699348836424,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.15456993488364246
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "L02",
+      "category": "lexical_trap",
+      "expected": [
+        "c12"
+      ],
+      "policySelectedIds": [
+        "c12"
+      ],
+      "bypassSelectedIds": [
+        "c12"
+      ],
+      "guardedSelectedIds": [
+        "c12"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c12",
+        "rawLogit": 6.022363662719727,
+        "marginToNext": 5.6352192759513855,
+        "rawFloorClearance": 10.872363662719726,
+        "denseCosine": 0.7355855434684393,
+        "lexicalCoverage": 0.42105263157894735,
+        "denseRank": 1,
+        "lexicalRank": 2,
+        "denseTopGap": 0.044188361165291457
+      },
+      "guardDecision": {
+        "itemId": "c12",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c12",
+          "rawLogit": 6.022363662719727,
+          "denseCosine": 0.7355855434684393,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.03558554346843934
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "L03",
+      "category": "lexical_trap",
+      "expected": [
+        "c13"
+      ],
+      "policySelectedIds": [
+        "c13"
+      ],
+      "bypassSelectedIds": [
+        "c13"
+      ],
+      "guardedSelectedIds": [
+        "c13"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c13",
+        "rawLogit": 7.0304975509643555,
+        "marginToNext": 4.851860046386719,
+        "rawFloorClearance": 11.880497550964355,
+        "denseCosine": 0.8469724356674444,
+        "lexicalCoverage": 0.9411764705882353,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.07214398282026135
+      },
+      "guardDecision": {
+        "itemId": "c13",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c13",
+          "rawLogit": 7.0304975509643555,
+          "denseCosine": 0.8469724356674444,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.14697243566744445
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "L04",
+      "category": "lexical_trap",
+      "expected": [
+        "c14"
+      ],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "missedCleanZero",
+      "guardedOutcome": "missedCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "L05",
+      "category": "lexical_trap",
+      "expected": [
+        "c15"
+      ],
+      "policySelectedIds": [
+        "c15"
+      ],
+      "bypassSelectedIds": [
+        "c15"
+      ],
+      "guardedSelectedIds": [
+        "c15"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c15",
+        "rawLogit": 6.663619518280029,
+        "marginToNext": 2.3434042930603027,
+        "rawFloorClearance": 11.513619518280029,
+        "denseCosine": 0.8621758648079693,
+        "lexicalCoverage": 0.47058823529411764,
+        "denseRank": 1,
+        "lexicalRank": 2,
+        "denseTopGap": 0.09443406271172095
+      },
+      "guardDecision": {
+        "itemId": "c15",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c15",
+          "rawLogit": 6.663619518280029,
+          "denseCosine": 0.8621758648079693,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.1621758648079693
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "L06",
+      "category": "lexical_trap",
+      "expected": [
+        "c16"
+      ],
+      "policySelectedIds": [
+        "c16"
+      ],
+      "bypassSelectedIds": [
+        "c16"
+      ],
+      "guardedSelectedIds": [
+        "c16"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c16",
+        "rawLogit": 6.683125972747803,
+        "marginToNext": 3.7104973793029785,
+        "rawFloorClearance": 11.533125972747802,
+        "denseCosine": 0.8151775027363881,
+        "lexicalCoverage": 0.7878787878787878,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.0488066237874748
+      },
+      "guardDecision": {
+        "itemId": "c16",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c16",
+          "rawLogit": 6.683125972747803,
+          "denseCosine": 0.8151775027363881,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.11517750273638816
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "L07",
+      "category": "lexical_trap",
+      "expected": [
+        "c17"
+      ],
+      "policySelectedIds": [
+        "c17"
+      ],
+      "bypassSelectedIds": [
+        "c17"
+      ],
+      "guardedSelectedIds": [
+        "c17"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c17",
+        "rawLogit": 5.611871719360352,
+        "marginToNext": 2.7077584266662598,
+        "rawFloorClearance": 10.461871719360351,
+        "denseCosine": 0.8512086604346542,
+        "lexicalCoverage": 0.6666666666666666,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.07543570494889651
+      },
+      "guardDecision": {
+        "itemId": "c17",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c17",
+          "rawLogit": 5.611871719360352,
+          "denseCosine": 0.8512086604346542,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.1512086604346542
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "L08",
+      "category": "lexical_trap",
+      "expected": [
+        "c18"
+      ],
+      "policySelectedIds": [
+        "c18"
+      ],
+      "bypassSelectedIds": [
+        "c18"
+      ],
+      "guardedSelectedIds": [
+        "c18"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c18",
+        "rawLogit": 7.120588302612305,
+        "marginToNext": 1.9663114547729492,
+        "rawFloorClearance": 11.970588302612304,
+        "denseCosine": 0.8125525460087613,
+        "lexicalCoverage": 0.782608695652174,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.028380881137638925
+      },
+      "guardDecision": {
+        "itemId": "c18",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c18",
+          "rawLogit": 7.120588302612305,
+          "denseCosine": 0.8125525460087613,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.1125525460087613
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "M01",
+      "category": "multilingual",
+      "expected": [
+        "c19"
+      ],
+      "policySelectedIds": [
+        "c19"
+      ],
+      "bypassSelectedIds": [
+        "c19"
+      ],
+      "guardedSelectedIds": [
+        "c19"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c19",
+        "rawLogit": -4.392573833465576,
+        "marginToNext": 4.878718852996826,
+        "rawFloorClearance": 0.4574261665344235,
+        "denseCosine": 0.7340271996592006,
+        "lexicalCoverage": 0.24,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.10799534640806296
+      },
+      "guardDecision": {
+        "itemId": "c19",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c19",
+          "rawLogit": -4.392573833465576,
+          "denseCosine": 0.7340271996592006,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.034027199659200646
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "M02",
+      "category": "multilingual",
+      "expected": [
+        "c20"
+      ],
+      "policySelectedIds": [
+        "c20"
+      ],
+      "bypassSelectedIds": [
+        "c20"
+      ],
+      "guardedSelectedIds": [
+        "c20"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c20",
+        "rawLogit": -3.922485113143921,
+        "marginToNext": 1.234025239944458,
+        "rawFloorClearance": 0.9275148868560787,
+        "denseCosine": 0.7256532654673563,
+        "lexicalCoverage": 0,
+        "denseRank": 1,
+        "lexicalRank": 5,
+        "denseTopGap": 0.01187235856972435
+      },
+      "guardDecision": {
+        "itemId": "c20",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c20",
+          "rawLogit": -3.922485113143921,
+          "denseCosine": 0.7256532654673563,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.025653265467356356
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "M03",
+      "category": "multilingual",
+      "expected": [
+        "c21"
+      ],
+      "policySelectedIds": [
+        "c21"
+      ],
+      "bypassSelectedIds": [
+        "c21"
+      ],
+      "guardedSelectedIds": [
+        "c21"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c21",
+        "rawLogit": -1.2713830471038818,
+        "marginToNext": 6.839285135269165,
+        "rawFloorClearance": 3.578616952896118,
+        "denseCosine": 0.7474415936472397,
+        "lexicalCoverage": 0,
+        "denseRank": 1,
+        "lexicalRank": 3,
+        "denseTopGap": 0.1215373933070989
+      },
+      "guardDecision": {
+        "itemId": "c21",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c21",
+          "rawLogit": -1.2713830471038818,
+          "denseCosine": 0.7474415936472397,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.047441593647239766
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "M04",
+      "category": "multilingual",
+      "expected": [
+        "c22"
+      ],
+      "policySelectedIds": [
+        "c22"
+      ],
+      "bypassSelectedIds": [
+        "c22"
+      ],
+      "guardedSelectedIds": [
+        "c22"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c22",
+        "rawLogit": 0.38303181529045105,
+        "marginToNext": 9.31930348277092,
+        "rawFloorClearance": 5.233031815290451,
+        "denseCosine": 0.7552609487860356,
+        "lexicalCoverage": 0,
+        "denseRank": 1,
+        "lexicalRank": 2,
+        "denseTopGap": 0.15555892218361222
+      },
+      "guardDecision": {
+        "itemId": "c22",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c22",
+          "rawLogit": 0.38303181529045105,
+          "denseCosine": 0.7552609487860356,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.0552609487860356
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "P01",
+      "category": "long_passage",
+      "expected": [
+        "c23"
+      ],
+      "policySelectedIds": [
+        "c23"
+      ],
+      "bypassSelectedIds": [
+        "c23"
+      ],
+      "guardedSelectedIds": [
+        "c23"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c23",
+        "rawLogit": 2.6696982383728027,
+        "marginToNext": 10.671251773834229,
+        "rawFloorClearance": 7.519698238372802,
+        "denseCosine": 0.8154720440911314,
+        "lexicalCoverage": 0.5925925925925926,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.2055990031037619
+      },
+      "guardDecision": {
+        "itemId": "c23",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c23",
+          "rawLogit": 2.6696982383728027,
+          "denseCosine": 0.8154720440911314,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.11547204409113143
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "P02",
+      "category": "long_passage",
+      "expected": [
+        "c24"
+      ],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "missedCleanZero",
+      "guardedOutcome": "missedCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "P03",
+      "category": "long_passage",
+      "expected": [
+        "c25"
+      ],
+      "policySelectedIds": [
+        "c25"
+      ],
+      "bypassSelectedIds": [
+        "c25"
+      ],
+      "guardedSelectedIds": [
+        "c25"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c25",
+        "rawLogit": 3.4072353839874268,
+        "marginToNext": 8.741480588912964,
+        "rawFloorClearance": 8.257235383987426,
+        "denseCosine": 0.7456567211447762,
+        "lexicalCoverage": 0.6153846153846154,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.11475768954105292
+      },
+      "guardDecision": {
+        "itemId": "c25",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c25",
+          "rawLogit": 3.4072353839874268,
+          "denseCosine": 0.7456567211447762,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.04565672114477626
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "P04",
+      "category": "long_passage",
+      "expected": [
+        "c26"
+      ],
+      "policySelectedIds": [
+        "c26"
+      ],
+      "bypassSelectedIds": [
+        "c26"
+      ],
+      "guardedSelectedIds": [
+        "c26"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "c26",
+        "rawLogit": 1.623304843902588,
+        "marginToNext": 7.19425106048584,
+        "rawFloorClearance": 6.4733048439025875,
+        "denseCosine": 0.7931421537590225,
+        "lexicalCoverage": 0.19047619047619047,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.1389078634856601
+      },
+      "guardDecision": {
+        "itemId": "c26",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "c26",
+          "rawLogit": 1.623304843902588,
+          "denseCosine": 0.7931421537590225,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.09314215375902257
+        }
+      }
+    },
+    {
+      "split": "calibration",
+      "queryId": "N01",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "N02",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "N03",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "N04",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "N05",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "U01",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "U02",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "U03",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "U04",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "calibration",
+      "queryId": "U05",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "H01",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h01"
+      ],
+      "policySelectedIds": [
+        "h01"
+      ],
+      "bypassSelectedIds": [
+        "h01"
+      ],
+      "guardedSelectedIds": [
+        "h01"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h01",
+        "rawLogit": 3.1987318992614746,
+        "marginToNext": 7.625479221343994,
+        "rawFloorClearance": 8.048731899261474,
+        "denseCosine": 0.839212668058545,
+        "lexicalCoverage": 0.3076923076923077,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.12270008921919595
+      },
+      "guardDecision": {
+        "itemId": "h01",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h01",
+          "rawLogit": 3.1987318992614746,
+          "denseCosine": 0.839212668058545,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.13921266805854504
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "H02",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h02"
+      ],
+      "policySelectedIds": [
+        "h02"
+      ],
+      "bypassSelectedIds": [
+        "h02"
+      ],
+      "guardedSelectedIds": [
+        "h02"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h02",
+        "rawLogit": 1.985827088356018,
+        "marginToNext": 5.972632050514221,
+        "rawFloorClearance": 6.835827088356018,
+        "denseCosine": 0.7664901741348273,
+        "lexicalCoverage": 0.14814814814814814,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.06319451189602998
+      },
+      "guardDecision": {
+        "itemId": "h02",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h02",
+          "rawLogit": 1.985827088356018,
+          "denseCosine": 0.7664901741348273,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.06649017413482738
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "H03",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h03"
+      ],
+      "policySelectedIds": [
+        "h03"
+      ],
+      "bypassSelectedIds": [
+        "h03"
+      ],
+      "guardedSelectedIds": [
+        "h03"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h03",
+        "rawLogit": 0.22599565982818604,
+        "marginToNext": 5.39026415348053,
+        "rawFloorClearance": 5.075995659828186,
+        "denseCosine": 0.7458944335963655,
+        "lexicalCoverage": 0.24,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.06376428276754453
+      },
+      "guardDecision": {
+        "itemId": "h03",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h03",
+          "rawLogit": 0.22599565982818604,
+          "denseCosine": 0.7458944335963655,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.04589443359636558
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "H04",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h04"
+      ],
+      "policySelectedIds": [
+        "h04"
+      ],
+      "bypassSelectedIds": [
+        "h04"
+      ],
+      "guardedSelectedIds": [
+        "h04"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h04",
+        "rawLogit": 5.552203178405762,
+        "marginToNext": 8.383422374725342,
+        "rawFloorClearance": 10.402203178405761,
+        "denseCosine": 0.8061297247494338,
+        "lexicalCoverage": 0.24,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.08844547592334473
+      },
+      "guardDecision": {
+        "itemId": "h04",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h04",
+          "rawLogit": 5.552203178405762,
+          "denseCosine": 0.8061297247494338,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.10612972474943383
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "H05",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h05"
+      ],
+      "policySelectedIds": [
+        "h05"
+      ],
+      "bypassSelectedIds": [
+        "h05"
+      ],
+      "guardedSelectedIds": [
+        "h05"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h05",
+        "rawLogit": 4.933518409729004,
+        "marginToNext": 7.671073913574219,
+        "rawFloorClearance": 9.783518409729004,
+        "denseCosine": 0.8256741956392479,
+        "lexicalCoverage": 0.42105263157894735,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.11749954279830221
+      },
+      "guardDecision": {
+        "itemId": "h05",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h05",
+          "rawLogit": 4.933518409729004,
+          "denseCosine": 0.8256741956392479,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.12567419563924798
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "H06",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h06"
+      ],
+      "policySelectedIds": [
+        "h06"
+      ],
+      "bypassSelectedIds": [
+        "h06"
+      ],
+      "guardedSelectedIds": [
+        "h06"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h06",
+        "rawLogit": -0.5306904911994934,
+        "marginToNext": 6.382013976573944,
+        "rawFloorClearance": 4.319309508800506,
+        "denseCosine": 0.7891134095528014,
+        "lexicalCoverage": 0.11428571428571428,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.08124761758221566
+      },
+      "guardDecision": {
+        "itemId": "h06",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h06",
+          "rawLogit": -0.5306904911994934,
+          "denseCosine": 0.7891134095528014,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.08911340955280145
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "H07",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h07"
+      ],
+      "policySelectedIds": [
+        "h07"
+      ],
+      "bypassSelectedIds": [
+        "h07"
+      ],
+      "guardedSelectedIds": [
+        "h07"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h07",
+        "rawLogit": 2.6587812900543213,
+        "marginToNext": 8.127607107162476,
+        "rawFloorClearance": 7.508781290054321,
+        "denseCosine": 0.8296354560618693,
+        "lexicalCoverage": 0.37037037037037035,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.13967076418267566
+      },
+      "guardDecision": {
+        "itemId": "h07",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h07",
+          "rawLogit": 2.6587812900543213,
+          "denseCosine": 0.8296354560618693,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.12963545606186933
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "H08",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h08"
+      ],
+      "policySelectedIds": [
+        "h08"
+      ],
+      "bypassSelectedIds": [
+        "h08"
+      ],
+      "guardedSelectedIds": [
+        "h08"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h08",
+        "rawLogit": 2.569058656692505,
+        "marginToNext": 9.912685632705688,
+        "rawFloorClearance": 7.4190586566925045,
+        "denseCosine": 0.8097735234862046,
+        "lexicalCoverage": 0.38095238095238093,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.1437122503351127
+      },
+      "guardDecision": {
+        "itemId": "h08",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h08",
+          "rawLogit": 2.569058656692505,
+          "denseCosine": 0.8097735234862046,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.10977352348620462
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "H09",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h09"
+      ],
+      "policySelectedIds": [
+        "h09"
+      ],
+      "bypassSelectedIds": [
+        "h09"
+      ],
+      "guardedSelectedIds": [
+        "h09"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h09",
+        "rawLogit": 6.410196304321289,
+        "marginToNext": 13.5201416015625,
+        "rawFloorClearance": 11.260196304321289,
+        "denseCosine": 0.7860351261493358,
+        "lexicalCoverage": 0.8421052631578947,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.11235009819722863
+      },
+      "guardDecision": {
+        "itemId": "h09",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h09",
+          "rawLogit": 6.410196304321289,
+          "denseCosine": 0.7860351261493358,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.08603512614933584
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "H10",
+      "category": "semantic_rewrite",
+      "expected": [
+        "h10"
+      ],
+      "policySelectedIds": [
+        "h10"
+      ],
+      "bypassSelectedIds": [
+        "h10"
+      ],
+      "guardedSelectedIds": [
+        "h10"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h10",
+        "rawLogit": 5.015111923217773,
+        "marginToNext": 9.331317901611328,
+        "rawFloorClearance": 9.865111923217773,
+        "denseCosine": 0.8494326530902453,
+        "lexicalCoverage": 0.42105263157894735,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.14082392942440503
+      },
+      "guardDecision": {
+        "itemId": "h10",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h10",
+          "rawLogit": 5.015111923217773,
+          "denseCosine": 0.8494326530902453,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.14943265309024534
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HL01",
+      "category": "lexical_trap",
+      "expected": [
+        "h11"
+      ],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "missedCleanZero",
+      "guardedOutcome": "missedCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HL02",
+      "category": "lexical_trap",
+      "expected": [
+        "h12"
+      ],
+      "policySelectedIds": [
+        "h12"
+      ],
+      "bypassSelectedIds": [
+        "h12"
+      ],
+      "guardedSelectedIds": [
+        "h12"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h12",
+        "rawLogit": 5.225767135620117,
+        "marginToNext": 1.9028959274291992,
+        "rawFloorClearance": 10.075767135620117,
+        "denseCosine": 0.7813701583179635,
+        "lexicalCoverage": 0.35294117647058826,
+        "denseRank": 1,
+        "lexicalRank": 2,
+        "denseTopGap": 0.018394065304911944
+      },
+      "guardDecision": {
+        "itemId": "h12",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h12",
+          "rawLogit": 5.225767135620117,
+          "denseCosine": 0.7813701583179635,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.08137015831796357
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HL03",
+      "category": "lexical_trap",
+      "expected": [
+        "h13"
+      ],
+      "policySelectedIds": [
+        "h13"
+      ],
+      "bypassSelectedIds": [
+        "h13"
+      ],
+      "guardedSelectedIds": [
+        "h13"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h13",
+        "rawLogit": 6.654605865478516,
+        "marginToNext": 1.525721549987793,
+        "rawFloorClearance": 11.504605865478515,
+        "denseCosine": 0.8171119959228403,
+        "lexicalCoverage": 0.782608695652174,
+        "denseRank": 1,
+        "lexicalRank": 2,
+        "denseTopGap": 0.043488284240434494
+      },
+      "guardDecision": {
+        "itemId": "h13",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h13",
+          "rawLogit": 6.654605865478516,
+          "denseCosine": 0.8171119959228403,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.11711199592284038
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HL04",
+      "category": "lexical_trap",
+      "expected": [
+        "h14"
+      ],
+      "policySelectedIds": [
+        "h14"
+      ],
+      "bypassSelectedIds": [
+        "h14"
+      ],
+      "guardedSelectedIds": [
+        "h14"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h14",
+        "rawLogit": 7.456126689910889,
+        "marginToNext": 2.229621410369873,
+        "rawFloorClearance": 12.306126689910888,
+        "denseCosine": 0.8314974920586485,
+        "lexicalCoverage": 0.5882352941176471,
+        "denseRank": 1,
+        "lexicalRank": 2,
+        "denseTopGap": 0.07380713777313719
+      },
+      "guardDecision": {
+        "itemId": "h14",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h14",
+          "rawLogit": 7.456126689910889,
+          "denseCosine": 0.8314974920586485,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.13149749205864858
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HL05",
+      "category": "lexical_trap",
+      "expected": [
+        "h15"
+      ],
+      "policySelectedIds": [
+        "ht05"
+      ],
+      "bypassSelectedIds": [
+        "ht05"
+      ],
+      "guardedSelectedIds": [
+        "ht05"
+      ],
+      "policyOutcome": "missedWithWrong",
+      "guardedOutcome": "missedWithWrong",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "ht05",
+        "rawLogit": 5.456815719604492,
+        "marginToNext": 1.6858866214752197,
+        "rawFloorClearance": 10.306815719604492,
+        "denseCosine": 0.7554326386485143,
+        "lexicalCoverage": 0.8571428571428571,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.017787905050653863
+      },
+      "guardDecision": {
+        "itemId": "ht05",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "ht05",
+          "rawLogit": 5.456815719604492,
+          "denseCosine": 0.7554326386485143,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.05543263864851433
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HL06",
+      "category": "lexical_trap",
+      "expected": [
+        "h16"
+      ],
+      "policySelectedIds": [
+        "h16"
+      ],
+      "bypassSelectedIds": [
+        "h16"
+      ],
+      "guardedSelectedIds": [
+        "h16"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h16",
+        "rawLogit": 4.659239768981934,
+        "marginToNext": 1.2845234870910645,
+        "rawFloorClearance": 9.509239768981933,
+        "denseCosine": 0.7740533621662167,
+        "lexicalCoverage": 0.36363636363636365,
+        "denseRank": 2,
+        "lexicalRank": 2,
+        "denseTopGap": null
+      },
+      "guardDecision": {
+        "itemId": "h16",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h16",
+          "rawLogit": 4.659239768981934,
+          "denseCosine": 0.7740533621662167,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.07405336216621672
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HL07",
+      "category": "lexical_trap",
+      "expected": [
+        "h17"
+      ],
+      "policySelectedIds": [
+        "h17"
+      ],
+      "bypassSelectedIds": [
+        "h17"
+      ],
+      "guardedSelectedIds": [
+        "h17"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h17",
+        "rawLogit": 4.400577545166016,
+        "marginToNext": 1.089256763458252,
+        "rawFloorClearance": 9.250577545166015,
+        "denseCosine": 0.8030496322513889,
+        "lexicalCoverage": 0.47058823529411764,
+        "denseRank": 2,
+        "lexicalRank": 2,
+        "denseTopGap": null
+      },
+      "guardDecision": {
+        "itemId": "h17",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h17",
+          "rawLogit": 4.400577545166016,
+          "denseCosine": 0.8030496322513889,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.10304963225138897
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HL08",
+      "category": "lexical_trap",
+      "expected": [
+        "h18"
+      ],
+      "policySelectedIds": [
+        "h18"
+      ],
+      "bypassSelectedIds": [
+        "h18"
+      ],
+      "guardedSelectedIds": [
+        "h18"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h18",
+        "rawLogit": 7.171783447265625,
+        "marginToNext": 1.793532371520996,
+        "rawFloorClearance": 12.021783447265625,
+        "denseCosine": 0.7591184294594711,
+        "lexicalCoverage": 0.9565217391304348,
+        "denseRank": 2,
+        "lexicalRank": 1,
+        "denseTopGap": null
+      },
+      "guardDecision": {
+        "itemId": "h18",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h18",
+          "rawLogit": 7.171783447265625,
+          "denseCosine": 0.7591184294594711,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.0591184294594711
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HM01",
+      "category": "multilingual",
+      "expected": [
+        "h19"
+      ],
+      "policySelectedIds": [
+        "h19"
+      ],
+      "bypassSelectedIds": [
+        "h19"
+      ],
+      "guardedSelectedIds": [
+        "h19"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h19",
+        "rawLogit": -4.786720275878906,
+        "marginToNext": 1.2188763618469238,
+        "rawFloorClearance": 0.0632797241210934,
+        "denseCosine": 0.7120607270869981,
+        "lexicalCoverage": 0,
+        "denseRank": 1,
+        "lexicalRank": 2,
+        "denseTopGap": 0.030430541308713144
+      },
+      "guardDecision": {
+        "itemId": "h19",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h19",
+          "rawLogit": -4.786720275878906,
+          "denseCosine": 0.7120607270869981,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.012060727086998124
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HM02",
+      "category": "multilingual",
+      "expected": [
+        "h20"
+      ],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "missedCleanZero",
+      "guardedOutcome": "missedCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HM03",
+      "category": "multilingual",
+      "expected": [
+        "h21"
+      ],
+      "policySelectedIds": [
+        "h21"
+      ],
+      "bypassSelectedIds": [
+        "h21"
+      ],
+      "guardedSelectedIds": [
+        "h21"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h21",
+        "rawLogit": -2.9185614585876465,
+        "marginToNext": 4.097397327423096,
+        "rawFloorClearance": 1.9314385414123532,
+        "denseCosine": 0.7356518025879623,
+        "lexicalCoverage": 0,
+        "denseRank": 1,
+        "lexicalRank": 2,
+        "denseTopGap": 0.09984927623583328
+      },
+      "guardDecision": {
+        "itemId": "h21",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h21",
+          "rawLogit": -2.9185614585876465,
+          "denseCosine": 0.7356518025879623,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.0356518025879623
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HM04",
+      "category": "multilingual",
+      "expected": [
+        "h22"
+      ],
+      "policySelectedIds": [
+        "h22"
+      ],
+      "bypassSelectedIds": [
+        "h22"
+      ],
+      "guardedSelectedIds": [
+        "h22"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h22",
+        "rawLogit": -2.920121192932129,
+        "marginToNext": 4.893939018249512,
+        "rawFloorClearance": 1.9298788070678707,
+        "denseCosine": 0.7096387791000204,
+        "lexicalCoverage": 0,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.15993860597957477
+      },
+      "guardDecision": {
+        "itemId": "h22",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h22",
+          "rawLogit": -2.920121192932129,
+          "denseCosine": 0.7096387791000204,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.009638779100020423
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HP01",
+      "category": "long_passage",
+      "expected": [
+        "h23"
+      ],
+      "policySelectedIds": [
+        "h23"
+      ],
+      "bypassSelectedIds": [
+        "h23"
+      ],
+      "guardedSelectedIds": [
+        "h23"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h23",
+        "rawLogit": 4.773845672607422,
+        "marginToNext": 11.327540397644043,
+        "rawFloorClearance": 9.623845672607422,
+        "denseCosine": 0.8075966717550013,
+        "lexicalCoverage": 0.7058823529411765,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.1946691013601537
+      },
+      "guardDecision": {
+        "itemId": "h23",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h23",
+          "rawLogit": 4.773845672607422,
+          "denseCosine": 0.8075966717550013,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.10759667175500132
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HP02",
+      "category": "long_passage",
+      "expected": [
+        "h24"
+      ],
+      "policySelectedIds": [
+        "h24"
+      ],
+      "bypassSelectedIds": [
+        "h24"
+      ],
+      "guardedSelectedIds": [
+        "h24"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h24",
+        "rawLogit": 2.301680326461792,
+        "marginToNext": 6.886374235153198,
+        "rawFloorClearance": 7.151680326461792,
+        "denseCosine": 0.7064658530749547,
+        "lexicalCoverage": 0.47058823529411764,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.06966446710203555
+      },
+      "guardDecision": {
+        "itemId": "h24",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h24",
+          "rawLogit": 2.301680326461792,
+          "denseCosine": 0.7064658530749547,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.0064658530749547305
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HP03",
+      "category": "long_passage",
+      "expected": [
+        "h25"
+      ],
+      "policySelectedIds": [
+        "h25"
+      ],
+      "bypassSelectedIds": [
+        "h25"
+      ],
+      "guardedSelectedIds": [
+        "h25"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h25",
+        "rawLogit": 2.6449055671691895,
+        "marginToNext": 10.824401378631592,
+        "rawFloorClearance": 7.494905567169189,
+        "denseCosine": 0.7272330183563301,
+        "lexicalCoverage": 0.7692307692307693,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.10274946598163825
+      },
+      "guardDecision": {
+        "itemId": "h25",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h25",
+          "rawLogit": 2.6449055671691895,
+          "denseCosine": 0.7272330183563301,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.027233018356330185
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HP04",
+      "category": "long_passage",
+      "expected": [
+        "h26"
+      ],
+      "policySelectedIds": [
+        "h26"
+      ],
+      "bypassSelectedIds": [
+        "h26"
+      ],
+      "guardedSelectedIds": [
+        "h26"
+      ],
+      "policyOutcome": "helpfulClean",
+      "guardedOutcome": "helpfulClean",
+      "guardAction": "pass",
+      "guardReason": "dense-support-accepted",
+      "selectedEvidence": {
+        "itemId": "h26",
+        "rawLogit": 3.5544660091400146,
+        "marginToNext": 12.618562459945679,
+        "rawFloorClearance": 8.404466009140014,
+        "denseCosine": 0.7636088362900288,
+        "lexicalCoverage": 0.5333333333333333,
+        "denseRank": 1,
+        "lexicalRank": 1,
+        "denseTopGap": 0.12288962302611695
+      },
+      "guardDecision": {
+        "itemId": "h26",
+        "action": "pass",
+        "reason": "dense-support-accepted",
+        "evidence": {
+          "itemId": "h26",
+          "rawLogit": 3.5544660091400146,
+          "denseCosine": 0.7636088362900288,
+          "minDenseCosine": 0.7,
+          "denseClearance": 0.06360883629002889
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HN01",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HN02",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HN03",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HN04",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HN05",
+      "category": "no_relevant",
+      "expected": [],
+      "policySelectedIds": [
+        "h20"
+      ],
+      "bypassSelectedIds": [
+        "h20"
+      ],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeWrongInjected",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "below-dense-support-floor",
+      "selectedEvidence": {
+        "itemId": "h20",
+        "rawLogit": -4.611732482910156,
+        "marginToNext": 3.4425430297851562,
+        "rawFloorClearance": 0.2382675170898434,
+        "denseCosine": 0.6451948682425112,
+        "lexicalCoverage": 0,
+        "denseRank": 1,
+        "lexicalRank": 5,
+        "denseTopGap": 0.04224639231092975
+      },
+      "guardDecision": {
+        "itemId": "h20",
+        "action": "abstain",
+        "reason": "below-dense-support-floor",
+        "evidence": {
+          "itemId": "h20",
+          "rawLogit": -4.611732482910156,
+          "denseCosine": 0.6451948682425112,
+          "minDenseCosine": 0.7,
+          "denseClearance": -0.0548051317574888
+        }
+      }
+    },
+    {
+      "split": "sealed",
+      "queryId": "HU01",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HU02",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HU03",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HU04",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    },
+    {
+      "split": "sealed",
+      "queryId": "HU05",
+      "category": "generic",
+      "expected": [],
+      "policySelectedIds": [],
+      "bypassSelectedIds": [],
+      "guardedSelectedIds": [],
+      "policyOutcome": "negativeCleanZero",
+      "guardedOutcome": "negativeCleanZero",
+      "guardAction": "abstain",
+      "guardReason": "policy-abstained",
+      "selectedEvidence": null,
+      "guardDecision": null
+    }
+  ]
+}

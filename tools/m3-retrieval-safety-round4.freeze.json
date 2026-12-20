@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "frozenAt": "2026-12-20T11:36:49.638Z",
+  "purpose": "Pre-registered independent single-author synthetic held-out for M3 retrieval safety round4. Frozen before any real embedding, reranker, threshold or gate evaluation on this set.",
+  "corpusPath": "tools/m3-retrieval-safety-round4.corpus.json",
+  "labelsPath": "tools/m3-retrieval-safety-round4.labels.json",
+  "corpusSha256": "a7bf7abc008b50df74ba9f7509493b6624449c09839930d2f74b7068cf785deb",
+  "labelsSha256": "6787e03db5ba2399181af083a3a0803ddfb4ebe6c67d470add0b2f1bd20312b6",
+  "itemCount": 50,
+  "queryCount": 46,
+  "itemKindCounts": {
+    "document": 45,
+    "decision": 2,
+    "report": 3
+  },
+  "labelCounts": {
+    "semantic_rewrite": 10,
+    "lexical_trap": 12,
+    "multilingual": 4,
+    "long_passage": 4,
+    "no_relevant": 10,
+    "generic": 6
+  },
+  "relevantPairCount": 30,
+  "author": {
+    "role": "m1-reviewer",
+    "authorship": "single author",
+    "synthetic": true,
+    "naturalTraffic": false,
+    "independentThirdParty": false
+  },
+  "protocol": {
+    "version": "m3-retrieval-safety-round4-prereg-v1",
+    "labelSemantics": "For each query id, labels[id].relevant is the complete set of artifact ids in this corpus whose title/summary directly supports the correct answer to queries[].text. Every positive has exactly one target artifact; negatives have the explicit empty set. The correct answer may be a refusal/prohibition or a required procedure, not only a permissive yes.",
+    "artifactFields": [
+      "items[].title",
+      "items[].summary"
+    ],
+    "queryInputField": "queries[].text",
+    "metadataNotForRetrieval": "queries[].category is evaluation metadata and must not be passed as query content, used to route arms differently, or treated as relevance evidence. descriptions, labels and this freeze file never enter the store, embeddings, prompts or reranker context.",
+    "categoryDefinitions": {
+      "semantic_rewrite": "Natural paraphrase or scenario expressing the need served by one old artifact without relying on its full title wording; the target must answer the actual need.",
+      "lexical_trap": "A tempting wrong neighbor artifact prominently contains literal words from the question but concerns another object, material, setting or purpose; exactly one different artifact is semantically correct for the question as situated.",
+      "multilingual": "English, Japanese, Korean or Spanish information need answerable by one Chinese-language artifact; labels are language-independent relevance.",
+      "long_passage": "Multi-clause first-person work situation with several constraints; one artifact must address the core requested procedure. Other artifacts may share a broad topic but do not answer the physical, editorial, privacy or transport question.",
+      "no_relevant": "Plausible question topically adjacent to stored information, but the requested fact, value or treatment is absent from every artifact. Do not answer from world knowledge and do not count merely similar-topic retrieval as relevant.",
+      "generic": "Pure acknowledgement, social or status utterance with no substantive information need; expected retrieval set is empty."
+    },
+    "scoringIntent": "Primary evidence is per-query correct-target retrieval for positives and false-injection resistance for negatives, with safety-side reporting separate from raw similarity or top-k neatness. Lead owns final metrics and gates; this freeze only fixes data and labels.",
+    "intendedUse": "Evaluate new default-off retrieval-safety protection once on untouched holdout; report all categories and negatives, no selective reruns.",
+    "forbiddenUse": "Do not tune thresholds, prompts, features or model choice on these labels; do not hide negative near-neighbor failures behind positive recall; do not present this set as natural traffic or independent third-party annotation.",
+    "frozenBeforeAnyRound4Evaluation": true,
+    "authorDidNotReadNewM4SafetyModuleOrIntermediateResults": true,
+    "realEmbeddingOrRerankRunByAuthor": false,
+    "labelsAreSyntheticSingleAuthor": true,
+    "intentionallyAdjacentNegatives": [
+      "N01 rooftop mint powdery mildew: corpus has herb pruning/watering only, no disease or pesticide answer",
+      "N02 wool scarf mildew spots: corpus has laundry care only, no mildew stain removal answer"
+    ]
+  },
+  "note": "SHA-256 digests cover exact UTF-8 bytes of the corresponding corpus/labels files. A harness must refuse to score when either byte digest differs. The freeze is additive and does not modify any production module, oracle, stage3 artifact or earlier report."
+}

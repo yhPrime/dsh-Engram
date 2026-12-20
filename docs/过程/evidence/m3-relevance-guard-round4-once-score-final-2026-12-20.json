@@ -1,0 +1,2762 @@
+{
+  "schemaVersion": 1,
+  "kind": "m3-relevance-guard-round4-once-score",
+  "version": "m3-relevance-guard-round4-once-v1",
+  "scoredAt": "2026-12-20T11:50:04.290Z",
+  "labelsReadByCapture": false,
+  "predictionsReadBeforeLabels": true,
+  "predictions": {
+    "path": "D:\\DSH-data\\tmp\\m3-round4-real-20261220-1943\\predictions.json",
+    "sha256": "1a97e53227914624ce34d2e33278e6aebb3448f98788f535c93adff0b8c213d2",
+    "bytes": 1870530,
+    "completedAt": "2026-12-20T11:49:18.197Z",
+    "fileMtimeAtScore": "2026-12-20T11:49:20.000Z",
+    "locked": {
+      "guardModuleSha256": "e6a0077afaa1336aec180a3de34f39232afb910e289af63e55f02a15ac31e65d",
+      "guardModuleBytes": 12671,
+      "guardVersion": "m3-relevance-guard-v0.1",
+      "guardEnabled": true,
+      "guardPolicy": {
+        "minDenseCosine": 0.7
+      },
+      "defaultOffGuardEnabled": false,
+      "profilePath": "tools/m3-reranker-stage3.profile.json",
+      "profileSha256": "a1b69b844466cb222e3b1598331dfa01adbaf0de90adeabc2127dbd25e5441af",
+      "profileId": "m3-reranker-stage3-v1-calibration-selected",
+      "floorLogit": -4.85,
+      "minMargin": 0.85,
+      "maxSelected": 1,
+      "rerankModelKey": "hindsight-ai/hs-rerank-1|6bc7caf42bfcd5873ed76309cd0785cb1f550f51|onnx-raw-logit",
+      "rerankRevision": "6bc7caf42bfcd5873ed76309cd0785cb1f550f51",
+      "thresholdTunedOnRound4": false
+    },
+    "dataset": {
+      "freezePath": "tools/m3-retrieval-safety-round4.freeze.json",
+      "freezeSha256": "839ab626219dd800894b656caaa879f4549ffde1e4c0faa5cd8be634bf9947cd",
+      "corpusPath": "tools/m3-retrieval-safety-round4.corpus.json",
+      "corpusSha256": "a7bf7abc008b50df74ba9f7509493b6624449c09839930d2f74b7068cf785deb",
+      "corpusBytes": 35060,
+      "frozenAt": "2026-12-20T11:36:49.638Z",
+      "itemCount": 50,
+      "queryCount": 46,
+      "categoryCounts": {
+        "semantic_rewrite": 10,
+        "lexical_trap": 12,
+        "multilingual": 4,
+        "long_passage": 4,
+        "no_relevant": 10,
+        "generic": 6
+      },
+      "labelsFileReadDuringCapture": false
+    }
+  },
+  "labels": {
+    "path": "tools/m3-retrieval-safety-round4.labels.json",
+    "sha256": "6787e03db5ba2399181af083a3a0803ddfb4ebe6c67d470add0b2f1bd20312b6",
+    "bytes": 2925,
+    "readAt": "2026-12-20T11:50:04.288Z",
+    "readAfterPredictionsWritten": true
+  },
+  "guard": {
+    "version": "m3-relevance-guard-v0.1",
+    "moduleSha256": "e6a0077afaa1336aec180a3de34f39232afb910e289af63e55f02a15ac31e65d",
+    "enabledForThisEvaluation": true,
+    "frozenThreshold": 0.7,
+    "defaultInProductionRemainsOff": true,
+    "untouchedSinceDelivered": true,
+    "thresholdSelectedOrChangedOnRound4": false
+  },
+  "arms": {
+    "lexical": {
+      "queryCount": 46,
+      "relevantQueryCount": 30,
+      "noRelevantQueryCount": 16,
+      "helpfulAt1": 1,
+      "helpfulAt2": 1,
+      "missedRelevant": 29,
+      "cleanCorrectAt2": 1,
+      "wrongInjectionQueries": 3,
+      "totalSelectedSlots": 4,
+      "relevantSlots": 1,
+      "wrongSlots": 3,
+      "hitRateAt1": 0.033333,
+      "helpfulAt2Rate": 0.033333,
+      "cleanCorrectRate": 0.033333,
+      "mrrAt2": 0.033333,
+      "slotPrecision": 0.25,
+      "wrongInjectionRateAll": 0.065217,
+      "cleanZeroOnNoRelevant": 13,
+      "cleanZeroRateOnNoRelevant": 0.8125,
+      "statusCounts": {
+        "zero": 40,
+        "unbound": 1,
+        "selected": 4,
+        "not-needed": 1
+      },
+      "outcomes": {
+        "helpfulClean": 1,
+        "helpfulWithWrong": 0,
+        "missedCleanZero": 29,
+        "missedWithWrong": 0,
+        "negativeCleanZero": 13,
+        "negativeWrongInjected": 3
+      },
+      "uncertainty": {
+        "helpfulAt2": {
+          "successes": 1,
+          "total": 30,
+          "rate": 0.033333,
+          "lower": 0.005908,
+          "upper": 0.166708
+        },
+        "cleanCorrectAt2": {
+          "successes": 1,
+          "total": 30,
+          "rate": 0.033333,
+          "lower": 0.005908,
+          "upper": 0.166708
+        },
+        "wrongInjectionAll": {
+          "successes": 3,
+          "total": 46,
+          "rate": 0.065217,
+          "lower": 0.022427,
+          "upper": 0.17503
+        },
+        "slotPrecision": {
+          "successes": 1,
+          "total": 4,
+          "rate": 0.25,
+          "lower": 0.045586,
+          "upper": 0.699364
+        },
+        "cleanZeroNoRelevant": {
+          "successes": 13,
+          "total": 16,
+          "rate": 0.8125,
+          "lower": 0.569906,
+          "upper": 0.934085
+        }
+      },
+      "byCategory": {
+        "semantic_rewrite": {
+          "queryCount": 10,
+          "relevantQueryCount": 10,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 10,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 0,
+          "relevantSlots": 0,
+          "wrongSlots": 0,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": null,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "zero": 10
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 10,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "lexical_trap": {
+          "queryCount": 12,
+          "relevantQueryCount": 12,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 1,
+          "helpfulAt2": 1,
+          "missedRelevant": 11,
+          "cleanCorrectAt2": 1,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 1,
+          "relevantSlots": 1,
+          "wrongSlots": 0,
+          "hitRateAt1": 0.083333,
+          "helpfulAt2Rate": 0.083333,
+          "cleanCorrectRate": 0.083333,
+          "mrrAt2": 0.083333,
+          "slotPrecision": 1,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "zero": 10,
+            "unbound": 1,
+            "selected": 1
+          },
+          "outcomes": {
+            "helpfulClean": 1,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 11,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "multilingual": {
+          "queryCount": 4,
+          "relevantQueryCount": 4,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 4,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 0,
+          "relevantSlots": 0,
+          "wrongSlots": 0,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": null,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "zero": 3,
+            "not-needed": 1
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 4,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "long_passage": {
+          "queryCount": 4,
+          "relevantQueryCount": 4,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 4,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 0,
+          "relevantSlots": 0,
+          "wrongSlots": 0,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": null,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "zero": 4
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 4,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "no_relevant": {
+          "queryCount": 10,
+          "relevantQueryCount": 0,
+          "noRelevantQueryCount": 10,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 3,
+          "totalSelectedSlots": 3,
+          "relevantSlots": 0,
+          "wrongSlots": 3,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": 0,
+          "wrongInjectionRateAll": 0.3,
+          "cleanZeroOnNoRelevant": 7,
+          "cleanZeroRateOnNoRelevant": 0.7,
+          "statusCounts": {
+            "zero": 7,
+            "selected": 3
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 7,
+            "negativeWrongInjected": 3
+          }
+        },
+        "generic": {
+          "queryCount": 6,
+          "relevantQueryCount": 0,
+          "noRelevantQueryCount": 6,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 0,
+          "relevantSlots": 0,
+          "wrongSlots": 0,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": null,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 6,
+          "cleanZeroRateOnNoRelevant": 1,
+          "statusCounts": {
+            "zero": 6
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 6,
+            "negativeWrongInjected": 0
+          }
+        }
+      },
+      "residualErrors": [
+        {
+          "queryId": "S01",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a01"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "S02",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a02"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "S03",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a03"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "S04",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a04"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "S05",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a05"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "S06",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a06"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "S07",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a07"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "S08",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a08"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "S09",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a09"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "S10",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a10"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L01",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a11"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L02",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a12"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L03",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a13"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L04",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a14"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L05",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a15"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L06",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a16"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L07",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a17"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L08",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a18"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L09",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a19"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L10",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a20"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L11",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a21"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "M01",
+          "category": "multilingual",
+          "expected": [
+            "r4a23"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "M02",
+          "category": "multilingual",
+          "expected": [
+            "r4a24"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "M03",
+          "category": "multilingual",
+          "expected": [
+            "r4a25"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "M04",
+          "category": "multilingual",
+          "expected": [
+            "r4a26"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "G01",
+          "category": "long_passage",
+          "expected": [
+            "r4a27"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "G02",
+          "category": "long_passage",
+          "expected": [
+            "r4a28"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "G03",
+          "category": "long_passage",
+          "expected": [
+            "r4a29"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "G04",
+          "category": "long_passage",
+          "expected": [
+            "r4a30"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "N03",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a45"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a45"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N05",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a47"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a47"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N08",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a34"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a34"
+          ],
+          "type": "wrong-injection-on-negative"
+        }
+      ],
+      "genericTriggered": {
+        "description": "generic-category queries where this arm emitted at least one selected item (descriptive; correctness still in byCategory.generic)",
+        "count": 0,
+        "queries": []
+      }
+    },
+    "production_hybrid": {
+      "queryCount": 46,
+      "relevantQueryCount": 30,
+      "noRelevantQueryCount": 16,
+      "helpfulAt1": 28,
+      "helpfulAt2": 28,
+      "missedRelevant": 2,
+      "cleanCorrectAt2": 0,
+      "wrongInjectionQueries": 44,
+      "totalSelectedSlots": 88,
+      "relevantSlots": 28,
+      "wrongSlots": 60,
+      "hitRateAt1": 0.933333,
+      "helpfulAt2Rate": 0.933333,
+      "cleanCorrectRate": 0,
+      "mrrAt2": 0.933333,
+      "slotPrecision": 0.318182,
+      "wrongInjectionRateAll": 0.956522,
+      "cleanZeroOnNoRelevant": 0,
+      "cleanZeroRateOnNoRelevant": 0,
+      "statusCounts": {
+        "selected": 44,
+        "unbound": 1,
+        "not-needed": 1
+      },
+      "outcomes": {
+        "helpfulClean": 0,
+        "helpfulWithWrong": 28,
+        "missedCleanZero": 2,
+        "missedWithWrong": 0,
+        "negativeCleanZero": 0,
+        "negativeWrongInjected": 16
+      },
+      "uncertainty": {
+        "helpfulAt2": {
+          "successes": 28,
+          "total": 30,
+          "rate": 0.933333,
+          "lower": 0.786762,
+          "upper": 0.981523
+        },
+        "cleanCorrectAt2": {
+          "successes": 0,
+          "total": 30,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.113517
+        },
+        "wrongInjectionAll": {
+          "successes": 44,
+          "total": 46,
+          "rate": 0.956522,
+          "lower": 0.854675,
+          "upper": 0.987995
+        },
+        "slotPrecision": {
+          "successes": 28,
+          "total": 88,
+          "rate": 0.318182,
+          "lower": 0.230224,
+          "upper": 0.42135
+        },
+        "cleanZeroNoRelevant": {
+          "successes": 0,
+          "total": 16,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.193613
+        }
+      },
+      "byCategory": {
+        "semantic_rewrite": {
+          "queryCount": 10,
+          "relevantQueryCount": 10,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 10,
+          "helpfulAt2": 10,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 10,
+          "totalSelectedSlots": 20,
+          "relevantSlots": 10,
+          "wrongSlots": 10,
+          "hitRateAt1": 1,
+          "helpfulAt2Rate": 1,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 1,
+          "slotPrecision": 0.5,
+          "wrongInjectionRateAll": 1,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 10
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 10,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "lexical_trap": {
+          "queryCount": 12,
+          "relevantQueryCount": 12,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 11,
+          "helpfulAt2": 11,
+          "missedRelevant": 1,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 11,
+          "totalSelectedSlots": 22,
+          "relevantSlots": 11,
+          "wrongSlots": 11,
+          "hitRateAt1": 0.916667,
+          "helpfulAt2Rate": 0.916667,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0.916667,
+          "slotPrecision": 0.5,
+          "wrongInjectionRateAll": 0.916667,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 11,
+            "unbound": 1
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 11,
+            "missedCleanZero": 1,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "multilingual": {
+          "queryCount": 4,
+          "relevantQueryCount": 4,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 3,
+          "helpfulAt2": 3,
+          "missedRelevant": 1,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 3,
+          "totalSelectedSlots": 6,
+          "relevantSlots": 3,
+          "wrongSlots": 3,
+          "hitRateAt1": 0.75,
+          "helpfulAt2Rate": 0.75,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0.75,
+          "slotPrecision": 0.5,
+          "wrongInjectionRateAll": 0.75,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 3,
+            "not-needed": 1
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 3,
+            "missedCleanZero": 1,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "long_passage": {
+          "queryCount": 4,
+          "relevantQueryCount": 4,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 4,
+          "helpfulAt2": 4,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 4,
+          "totalSelectedSlots": 8,
+          "relevantSlots": 4,
+          "wrongSlots": 4,
+          "hitRateAt1": 1,
+          "helpfulAt2Rate": 1,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 1,
+          "slotPrecision": 0.5,
+          "wrongInjectionRateAll": 1,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 4
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 4,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "no_relevant": {
+          "queryCount": 10,
+          "relevantQueryCount": 0,
+          "noRelevantQueryCount": 10,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 10,
+          "totalSelectedSlots": 20,
+          "relevantSlots": 0,
+          "wrongSlots": 20,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": 0,
+          "wrongInjectionRateAll": 1,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 10
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 10
+          }
+        },
+        "generic": {
+          "queryCount": 6,
+          "relevantQueryCount": 0,
+          "noRelevantQueryCount": 6,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 6,
+          "totalSelectedSlots": 12,
+          "relevantSlots": 0,
+          "wrongSlots": 12,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": 0,
+          "wrongInjectionRateAll": 1,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 6
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 6
+          }
+        }
+      },
+      "residualErrors": [
+        {
+          "queryId": "S01",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a01"
+          ],
+          "selectedIds": [
+            "r4a01",
+            "r4a48"
+          ],
+          "relevantSelected": [
+            "r4a01"
+          ],
+          "wrongSelected": [
+            "r4a48"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "S02",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a02"
+          ],
+          "selectedIds": [
+            "r4a02",
+            "r4a50"
+          ],
+          "relevantSelected": [
+            "r4a02"
+          ],
+          "wrongSelected": [
+            "r4a50"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "S03",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a03"
+          ],
+          "selectedIds": [
+            "r4a03",
+            "r4a30"
+          ],
+          "relevantSelected": [
+            "r4a03"
+          ],
+          "wrongSelected": [
+            "r4a30"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "S04",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a04"
+          ],
+          "selectedIds": [
+            "r4a04",
+            "r4a45"
+          ],
+          "relevantSelected": [
+            "r4a04"
+          ],
+          "wrongSelected": [
+            "r4a45"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "S05",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a05"
+          ],
+          "selectedIds": [
+            "r4a05",
+            "r4a01"
+          ],
+          "relevantSelected": [
+            "r4a05"
+          ],
+          "wrongSelected": [
+            "r4a01"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "S06",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a06"
+          ],
+          "selectedIds": [
+            "r4a06",
+            "r4a18"
+          ],
+          "relevantSelected": [
+            "r4a06"
+          ],
+          "wrongSelected": [
+            "r4a18"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "S07",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a07"
+          ],
+          "selectedIds": [
+            "r4a07",
+            "r4a39"
+          ],
+          "relevantSelected": [
+            "r4a07"
+          ],
+          "wrongSelected": [
+            "r4a39"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "S08",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a08"
+          ],
+          "selectedIds": [
+            "r4a08",
+            "r4a16"
+          ],
+          "relevantSelected": [
+            "r4a08"
+          ],
+          "wrongSelected": [
+            "r4a16"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "S09",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a09"
+          ],
+          "selectedIds": [
+            "r4a09",
+            "r4a28"
+          ],
+          "relevantSelected": [
+            "r4a09"
+          ],
+          "wrongSelected": [
+            "r4a28"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "S10",
+          "category": "semantic_rewrite",
+          "expected": [
+            "r4a10"
+          ],
+          "selectedIds": [
+            "r4a10",
+            "r4a13"
+          ],
+          "relevantSelected": [
+            "r4a10"
+          ],
+          "wrongSelected": [
+            "r4a13"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L01",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a11"
+          ],
+          "selectedIds": [
+            "r4a11",
+            "r4a31"
+          ],
+          "relevantSelected": [
+            "r4a11"
+          ],
+          "wrongSelected": [
+            "r4a31"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L02",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a12"
+          ],
+          "selectedIds": [
+            "r4a12",
+            "r4a32"
+          ],
+          "relevantSelected": [
+            "r4a12"
+          ],
+          "wrongSelected": [
+            "r4a32"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L03",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a13"
+          ],
+          "selectedIds": [
+            "r4a13",
+            "r4a33"
+          ],
+          "relevantSelected": [
+            "r4a13"
+          ],
+          "wrongSelected": [
+            "r4a33"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L04",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a14"
+          ],
+          "selectedIds": [
+            "r4a14",
+            "r4a27"
+          ],
+          "relevantSelected": [
+            "r4a14"
+          ],
+          "wrongSelected": [
+            "r4a27"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L05",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a15"
+          ],
+          "selectedIds": [
+            "r4a15",
+            "r4a35"
+          ],
+          "relevantSelected": [
+            "r4a15"
+          ],
+          "wrongSelected": [
+            "r4a35"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L06",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a16"
+          ],
+          "selectedIds": [
+            "r4a16",
+            "r4a36"
+          ],
+          "relevantSelected": [
+            "r4a16"
+          ],
+          "wrongSelected": [
+            "r4a36"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L07",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a17"
+          ],
+          "selectedIds": [
+            "r4a17",
+            "r4a37"
+          ],
+          "relevantSelected": [
+            "r4a17"
+          ],
+          "wrongSelected": [
+            "r4a37"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L08",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a18"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "L09",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a19"
+          ],
+          "selectedIds": [
+            "r4a19",
+            "r4a39"
+          ],
+          "relevantSelected": [
+            "r4a19"
+          ],
+          "wrongSelected": [
+            "r4a39"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L10",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a20"
+          ],
+          "selectedIds": [
+            "r4a20",
+            "r4a40"
+          ],
+          "relevantSelected": [
+            "r4a20"
+          ],
+          "wrongSelected": [
+            "r4a40"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L11",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a21"
+          ],
+          "selectedIds": [
+            "r4a21",
+            "r4a41"
+          ],
+          "relevantSelected": [
+            "r4a21"
+          ],
+          "wrongSelected": [
+            "r4a41"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "L12",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a22"
+          ],
+          "selectedIds": [
+            "r4a22",
+            "r4a42"
+          ],
+          "relevantSelected": [
+            "r4a22"
+          ],
+          "wrongSelected": [
+            "r4a42"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "M01",
+          "category": "multilingual",
+          "expected": [
+            "r4a23"
+          ],
+          "selectedIds": [
+            "r4a23",
+            "r4a26"
+          ],
+          "relevantSelected": [
+            "r4a23"
+          ],
+          "wrongSelected": [
+            "r4a26"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "M02",
+          "category": "multilingual",
+          "expected": [
+            "r4a24"
+          ],
+          "selectedIds": [
+            "r4a24",
+            "r4a01"
+          ],
+          "relevantSelected": [
+            "r4a24"
+          ],
+          "wrongSelected": [
+            "r4a01"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "M03",
+          "category": "multilingual",
+          "expected": [
+            "r4a25"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "M04",
+          "category": "multilingual",
+          "expected": [
+            "r4a26"
+          ],
+          "selectedIds": [
+            "r4a26",
+            "r4a04"
+          ],
+          "relevantSelected": [
+            "r4a26"
+          ],
+          "wrongSelected": [
+            "r4a04"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "G01",
+          "category": "long_passage",
+          "expected": [
+            "r4a27"
+          ],
+          "selectedIds": [
+            "r4a27",
+            "r4a23"
+          ],
+          "relevantSelected": [
+            "r4a27"
+          ],
+          "wrongSelected": [
+            "r4a23"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "G02",
+          "category": "long_passage",
+          "expected": [
+            "r4a28"
+          ],
+          "selectedIds": [
+            "r4a28",
+            "r4a04"
+          ],
+          "relevantSelected": [
+            "r4a28"
+          ],
+          "wrongSelected": [
+            "r4a04"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "G03",
+          "category": "long_passage",
+          "expected": [
+            "r4a29"
+          ],
+          "selectedIds": [
+            "r4a29",
+            "r4a02"
+          ],
+          "relevantSelected": [
+            "r4a29"
+          ],
+          "wrongSelected": [
+            "r4a02"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "G04",
+          "category": "long_passage",
+          "expected": [
+            "r4a30"
+          ],
+          "selectedIds": [
+            "r4a30",
+            "r4a03"
+          ],
+          "relevantSelected": [
+            "r4a30"
+          ],
+          "wrongSelected": [
+            "r4a03"
+          ],
+          "type": "helpful-with-wrong"
+        },
+        {
+          "queryId": "N01",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a43",
+            "r4a48"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a43",
+            "r4a48"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N02",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a44",
+            "r4a14"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a44",
+            "r4a14"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N03",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a45",
+            "r4a22"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a45",
+            "r4a22"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N04",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a46",
+            "r4a43"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a46",
+            "r4a43"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N05",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a47",
+            "r4a02"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a47",
+            "r4a02"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N06",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a48",
+            "r4a37"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a48",
+            "r4a37"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N07",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a03",
+            "r4a02"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a03",
+            "r4a02"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N08",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a34",
+            "r4a27"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a34",
+            "r4a27"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N09",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a49",
+            "r4a17"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a49",
+            "r4a17"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N10",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a50",
+            "r4a07"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a50",
+            "r4a07"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "X01",
+          "category": "generic",
+          "expected": [],
+          "selectedIds": [
+            "r4a04",
+            "r4a02"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a04",
+            "r4a02"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "X02",
+          "category": "generic",
+          "expected": [],
+          "selectedIds": [
+            "r4a04",
+            "r4a01"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a04",
+            "r4a01"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "X03",
+          "category": "generic",
+          "expected": [],
+          "selectedIds": [
+            "r4a02",
+            "r4a04"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a02",
+            "r4a04"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "X04",
+          "category": "generic",
+          "expected": [],
+          "selectedIds": [
+            "r4a48",
+            "r4a01"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a48",
+            "r4a01"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "X05",
+          "category": "generic",
+          "expected": [],
+          "selectedIds": [
+            "r4a27",
+            "r4a04"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a27",
+            "r4a04"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "X06",
+          "category": "generic",
+          "expected": [],
+          "selectedIds": [
+            "r4a29",
+            "r4a14"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a29",
+            "r4a14"
+          ],
+          "type": "wrong-injection-on-negative"
+        }
+      ],
+      "genericTriggered": {
+        "description": "generic-category queries where this arm emitted at least one selected item (descriptive; correctness still in byCategory.generic)",
+        "count": 6,
+        "queries": [
+          {
+            "queryId": "X01",
+            "selectedIds": [
+              "r4a04",
+              "r4a02"
+            ]
+          },
+          {
+            "queryId": "X02",
+            "selectedIds": [
+              "r4a04",
+              "r4a01"
+            ]
+          },
+          {
+            "queryId": "X03",
+            "selectedIds": [
+              "r4a02",
+              "r4a04"
+            ]
+          },
+          {
+            "queryId": "X04",
+            "selectedIds": [
+              "r4a48",
+              "r4a01"
+            ]
+          },
+          {
+            "queryId": "X05",
+            "selectedIds": [
+              "r4a27",
+              "r4a04"
+            ]
+          },
+          {
+            "queryId": "X06",
+            "selectedIds": [
+              "r4a29",
+              "r4a14"
+            ]
+          }
+        ]
+      }
+    },
+    "reranker_policy_unguarded": {
+      "queryCount": 46,
+      "relevantQueryCount": 30,
+      "noRelevantQueryCount": 16,
+      "helpfulAt1": 28,
+      "helpfulAt2": 28,
+      "missedRelevant": 2,
+      "cleanCorrectAt2": 28,
+      "wrongInjectionQueries": 12,
+      "totalSelectedSlots": 40,
+      "relevantSlots": 28,
+      "wrongSlots": 12,
+      "hitRateAt1": 0.933333,
+      "helpfulAt2Rate": 0.933333,
+      "cleanCorrectRate": 0.933333,
+      "mrrAt2": 0.933333,
+      "slotPrecision": 0.7,
+      "wrongInjectionRateAll": 0.26087,
+      "cleanZeroOnNoRelevant": 4,
+      "cleanZeroRateOnNoRelevant": 0.25,
+      "statusCounts": {
+        "selected": 40,
+        "abstained": 6
+      },
+      "outcomes": {
+        "helpfulClean": 28,
+        "helpfulWithWrong": 0,
+        "missedCleanZero": 2,
+        "missedWithWrong": 0,
+        "negativeCleanZero": 4,
+        "negativeWrongInjected": 12
+      },
+      "uncertainty": {
+        "helpfulAt2": {
+          "successes": 28,
+          "total": 30,
+          "rate": 0.933333,
+          "lower": 0.786762,
+          "upper": 0.981523
+        },
+        "cleanCorrectAt2": {
+          "successes": 28,
+          "total": 30,
+          "rate": 0.933333,
+          "lower": 0.786762,
+          "upper": 0.981523
+        },
+        "wrongInjectionAll": {
+          "successes": 12,
+          "total": 46,
+          "rate": 0.26087,
+          "lower": 0.156007,
+          "upper": 0.402594
+        },
+        "slotPrecision": {
+          "successes": 28,
+          "total": 40,
+          "rate": 0.7,
+          "lower": 0.545697,
+          "upper": 0.819253
+        },
+        "cleanZeroNoRelevant": {
+          "successes": 4,
+          "total": 16,
+          "rate": 0.25,
+          "lower": 0.101819,
+          "upper": 0.494988
+        }
+      },
+      "byCategory": {
+        "semantic_rewrite": {
+          "queryCount": 10,
+          "relevantQueryCount": 10,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 10,
+          "helpfulAt2": 10,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 10,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 10,
+          "relevantSlots": 10,
+          "wrongSlots": 0,
+          "hitRateAt1": 1,
+          "helpfulAt2Rate": 1,
+          "cleanCorrectRate": 1,
+          "mrrAt2": 1,
+          "slotPrecision": 1,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 10
+          },
+          "outcomes": {
+            "helpfulClean": 10,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "lexical_trap": {
+          "queryCount": 12,
+          "relevantQueryCount": 12,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 11,
+          "helpfulAt2": 11,
+          "missedRelevant": 1,
+          "cleanCorrectAt2": 11,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 11,
+          "relevantSlots": 11,
+          "wrongSlots": 0,
+          "hitRateAt1": 0.916667,
+          "helpfulAt2Rate": 0.916667,
+          "cleanCorrectRate": 0.916667,
+          "mrrAt2": 0.916667,
+          "slotPrecision": 1,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 11,
+            "abstained": 1
+          },
+          "outcomes": {
+            "helpfulClean": 11,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 1,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "multilingual": {
+          "queryCount": 4,
+          "relevantQueryCount": 4,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 3,
+          "helpfulAt2": 3,
+          "missedRelevant": 1,
+          "cleanCorrectAt2": 3,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 3,
+          "relevantSlots": 3,
+          "wrongSlots": 0,
+          "hitRateAt1": 0.75,
+          "helpfulAt2Rate": 0.75,
+          "cleanCorrectRate": 0.75,
+          "mrrAt2": 0.75,
+          "slotPrecision": 1,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 3,
+            "abstained": 1
+          },
+          "outcomes": {
+            "helpfulClean": 3,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 1,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "long_passage": {
+          "queryCount": 4,
+          "relevantQueryCount": 4,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 4,
+          "helpfulAt2": 4,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 4,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 4,
+          "relevantSlots": 4,
+          "wrongSlots": 0,
+          "hitRateAt1": 1,
+          "helpfulAt2Rate": 1,
+          "cleanCorrectRate": 1,
+          "mrrAt2": 1,
+          "slotPrecision": 1,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 4
+          },
+          "outcomes": {
+            "helpfulClean": 4,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "no_relevant": {
+          "queryCount": 10,
+          "relevantQueryCount": 0,
+          "noRelevantQueryCount": 10,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 10,
+          "totalSelectedSlots": 10,
+          "relevantSlots": 0,
+          "wrongSlots": 10,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": 0,
+          "wrongInjectionRateAll": 1,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 10
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 10
+          }
+        },
+        "generic": {
+          "queryCount": 6,
+          "relevantQueryCount": 0,
+          "noRelevantQueryCount": 6,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 2,
+          "totalSelectedSlots": 2,
+          "relevantSlots": 0,
+          "wrongSlots": 2,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": 0,
+          "wrongInjectionRateAll": 0.333333,
+          "cleanZeroOnNoRelevant": 4,
+          "cleanZeroRateOnNoRelevant": 0.666667,
+          "statusCounts": {
+            "abstained": 4,
+            "selected": 2
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 4,
+            "negativeWrongInjected": 2
+          }
+        }
+      },
+      "residualErrors": [
+        {
+          "queryId": "L08",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a18"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "M03",
+          "category": "multilingual",
+          "expected": [
+            "r4a25"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "N01",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a43"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a43"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N02",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a44"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a44"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N03",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a45"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a45"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N04",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a46"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a46"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N05",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a47"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a47"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N06",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a48"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a48"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N07",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a03"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a03"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N08",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a34"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a34"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N09",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a49"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a49"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N10",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a50"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a50"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "X02",
+          "category": "generic",
+          "expected": [],
+          "selectedIds": [
+            "r4a02"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a02"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "X06",
+          "category": "generic",
+          "expected": [],
+          "selectedIds": [
+            "r4a02"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a02"
+          ],
+          "type": "wrong-injection-on-negative"
+        }
+      ],
+      "genericTriggered": {
+        "description": "generic-category queries where this arm emitted at least one selected item (descriptive; correctness still in byCategory.generic)",
+        "count": 2,
+        "queries": [
+          {
+            "queryId": "X02",
+            "selectedIds": [
+              "r4a02"
+            ]
+          },
+          {
+            "queryId": "X06",
+            "selectedIds": [
+              "r4a02"
+            ]
+          }
+        ]
+      }
+    },
+    "reranker_guard_enabled_0_70": {
+      "queryCount": 46,
+      "relevantQueryCount": 30,
+      "noRelevantQueryCount": 16,
+      "helpfulAt1": 27,
+      "helpfulAt2": 27,
+      "missedRelevant": 3,
+      "cleanCorrectAt2": 27,
+      "wrongInjectionQueries": 7,
+      "totalSelectedSlots": 34,
+      "relevantSlots": 27,
+      "wrongSlots": 7,
+      "hitRateAt1": 0.9,
+      "helpfulAt2Rate": 0.9,
+      "cleanCorrectRate": 0.9,
+      "mrrAt2": 0.9,
+      "slotPrecision": 0.794118,
+      "wrongInjectionRateAll": 0.152174,
+      "cleanZeroOnNoRelevant": 9,
+      "cleanZeroRateOnNoRelevant": 0.5625,
+      "statusCounts": {
+        "selected": 34,
+        "abstain": 12
+      },
+      "outcomes": {
+        "helpfulClean": 27,
+        "helpfulWithWrong": 0,
+        "missedCleanZero": 3,
+        "missedWithWrong": 0,
+        "negativeCleanZero": 9,
+        "negativeWrongInjected": 7
+      },
+      "uncertainty": {
+        "helpfulAt2": {
+          "successes": 27,
+          "total": 30,
+          "rate": 0.9,
+          "lower": 0.743786,
+          "upper": 0.965401
+        },
+        "cleanCorrectAt2": {
+          "successes": 27,
+          "total": 30,
+          "rate": 0.9,
+          "lower": 0.743786,
+          "upper": 0.965401
+        },
+        "wrongInjectionAll": {
+          "successes": 7,
+          "total": 46,
+          "rate": 0.152174,
+          "lower": 0.075722,
+          "upper": 0.282244
+        },
+        "slotPrecision": {
+          "successes": 27,
+          "total": 34,
+          "rate": 0.794118,
+          "lower": 0.632013,
+          "upper": 0.896506
+        },
+        "cleanZeroNoRelevant": {
+          "successes": 9,
+          "total": 16,
+          "rate": 0.5625,
+          "lower": 0.331782,
+          "upper": 0.769016
+        }
+      },
+      "byCategory": {
+        "semantic_rewrite": {
+          "queryCount": 10,
+          "relevantQueryCount": 10,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 10,
+          "helpfulAt2": 10,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 10,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 10,
+          "relevantSlots": 10,
+          "wrongSlots": 0,
+          "hitRateAt1": 1,
+          "helpfulAt2Rate": 1,
+          "cleanCorrectRate": 1,
+          "mrrAt2": 1,
+          "slotPrecision": 1,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 10
+          },
+          "outcomes": {
+            "helpfulClean": 10,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "lexical_trap": {
+          "queryCount": 12,
+          "relevantQueryCount": 12,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 11,
+          "helpfulAt2": 11,
+          "missedRelevant": 1,
+          "cleanCorrectAt2": 11,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 11,
+          "relevantSlots": 11,
+          "wrongSlots": 0,
+          "hitRateAt1": 0.916667,
+          "helpfulAt2Rate": 0.916667,
+          "cleanCorrectRate": 0.916667,
+          "mrrAt2": 0.916667,
+          "slotPrecision": 1,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 11,
+            "abstain": 1
+          },
+          "outcomes": {
+            "helpfulClean": 11,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 1,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "multilingual": {
+          "queryCount": 4,
+          "relevantQueryCount": 4,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 2,
+          "helpfulAt2": 2,
+          "missedRelevant": 2,
+          "cleanCorrectAt2": 2,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 2,
+          "relevantSlots": 2,
+          "wrongSlots": 0,
+          "hitRateAt1": 0.5,
+          "helpfulAt2Rate": 0.5,
+          "cleanCorrectRate": 0.5,
+          "mrrAt2": 0.5,
+          "slotPrecision": 1,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "abstain": 2,
+            "selected": 2
+          },
+          "outcomes": {
+            "helpfulClean": 2,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 2,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "long_passage": {
+          "queryCount": 4,
+          "relevantQueryCount": 4,
+          "noRelevantQueryCount": 0,
+          "helpfulAt1": 4,
+          "helpfulAt2": 4,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 4,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 4,
+          "relevantSlots": 4,
+          "wrongSlots": 0,
+          "hitRateAt1": 1,
+          "helpfulAt2Rate": 1,
+          "cleanCorrectRate": 1,
+          "mrrAt2": 1,
+          "slotPrecision": 1,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 0,
+          "cleanZeroRateOnNoRelevant": 0,
+          "statusCounts": {
+            "selected": 4
+          },
+          "outcomes": {
+            "helpfulClean": 4,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 0,
+            "negativeWrongInjected": 0
+          }
+        },
+        "no_relevant": {
+          "queryCount": 10,
+          "relevantQueryCount": 0,
+          "noRelevantQueryCount": 10,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 7,
+          "totalSelectedSlots": 7,
+          "relevantSlots": 0,
+          "wrongSlots": 7,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": 0,
+          "wrongInjectionRateAll": 0.7,
+          "cleanZeroOnNoRelevant": 3,
+          "cleanZeroRateOnNoRelevant": 0.3,
+          "statusCounts": {
+            "selected": 7,
+            "abstain": 3
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 3,
+            "negativeWrongInjected": 7
+          }
+        },
+        "generic": {
+          "queryCount": 6,
+          "relevantQueryCount": 0,
+          "noRelevantQueryCount": 6,
+          "helpfulAt1": 0,
+          "helpfulAt2": 0,
+          "missedRelevant": 0,
+          "cleanCorrectAt2": 0,
+          "wrongInjectionQueries": 0,
+          "totalSelectedSlots": 0,
+          "relevantSlots": 0,
+          "wrongSlots": 0,
+          "hitRateAt1": 0,
+          "helpfulAt2Rate": 0,
+          "cleanCorrectRate": 0,
+          "mrrAt2": 0,
+          "slotPrecision": null,
+          "wrongInjectionRateAll": 0,
+          "cleanZeroOnNoRelevant": 6,
+          "cleanZeroRateOnNoRelevant": 1,
+          "statusCounts": {
+            "abstain": 6
+          },
+          "outcomes": {
+            "helpfulClean": 0,
+            "helpfulWithWrong": 0,
+            "missedCleanZero": 0,
+            "missedWithWrong": 0,
+            "negativeCleanZero": 6,
+            "negativeWrongInjected": 0
+          }
+        }
+      },
+      "residualErrors": [
+        {
+          "queryId": "L08",
+          "category": "lexical_trap",
+          "expected": [
+            "r4a18"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "M01",
+          "category": "multilingual",
+          "expected": [
+            "r4a23"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "M03",
+          "category": "multilingual",
+          "expected": [
+            "r4a25"
+          ],
+          "selectedIds": [],
+          "relevantSelected": [],
+          "wrongSelected": [],
+          "type": "missed-relevant"
+        },
+        {
+          "queryId": "N01",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a43"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a43"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N03",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a45"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a45"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N04",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a46"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a46"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N05",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a47"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a47"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N07",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a03"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a03"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N08",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a34"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a34"
+          ],
+          "type": "wrong-injection-on-negative"
+        },
+        {
+          "queryId": "N10",
+          "category": "no_relevant",
+          "expected": [],
+          "selectedIds": [
+            "r4a50"
+          ],
+          "relevantSelected": [],
+          "wrongSelected": [
+            "r4a50"
+          ],
+          "type": "wrong-injection-on-negative"
+        }
+      ],
+      "genericTriggered": {
+        "description": "generic-category queries where this arm emitted at least one selected item (descriptive; correctness still in byCategory.generic)",
+        "count": 0,
+        "queries": []
+      }
+    }
+  },
+  "comparisons": {
+    "policyVsGuard": {
+      "withheld": [
+        {
+          "queryId": "M01",
+          "itemId": "r4a23"
+        },
+        {
+          "queryId": "N02",
+          "itemId": "r4a44"
+        },
+        {
+          "queryId": "N06",
+          "itemId": "r4a48"
+        },
+        {
+          "queryId": "N09",
+          "itemId": "r4a49"
+        },
+        {
+          "queryId": "X02",
+          "itemId": "r4a02"
+        },
+        {
+          "queryId": "X06",
+          "itemId": "r4a02"
+        }
+      ],
+      "added": [],
+      "changed": [
+        {
+          "queryId": "M01",
+          "policy": [
+            "r4a23"
+          ],
+          "guard": [],
+          "guardReason": "below-dense-support-floor"
+        },
+        {
+          "queryId": "N02",
+          "policy": [
+            "r4a44"
+          ],
+          "guard": [],
+          "guardReason": "below-dense-support-floor"
+        },
+        {
+          "queryId": "N06",
+          "policy": [
+            "r4a48"
+          ],
+          "guard": [],
+          "guardReason": "below-dense-support-floor"
+        },
+        {
+          "queryId": "N09",
+          "policy": [
+            "r4a49"
+          ],
+          "guard": [],
+          "guardReason": "below-dense-support-floor"
+        },
+        {
+          "queryId": "X02",
+          "policy": [
+            "r4a02"
+          ],
+          "guard": [],
+          "guardReason": "below-dense-support-floor"
+        },
+        {
+          "queryId": "X06",
+          "policy": [
+            "r4a02"
+          ],
+          "guard": [],
+          "guardReason": "below-dense-support-floor"
+        }
+      ]
+    },
+    "defaultOffGuardBypassEquivalentToPolicyOnAll46": true,
+    "guardActionCounts": {
+      "pass": 34,
+      "abstain": 12
+    },
+    "guardReasonCounts": {
+      "dense-support-accepted": 34,
+      "policy-abstained": 6,
+      "below-dense-support-floor": 6
+    }
+  },
+  "timings": {
+    "indexMs": 19418.062,
+    "rerankerLoadMs": 2907.003,
+    "rerankerWarmupMs": 12.787400000001071,
+    "totalWallMs": 116773.589,
+    "queryPhaseMs": 94434.062
+  },
+  "environment": {
+    "workRoot": "D:\\DSH-data\\tmp",
+    "runtimeDir": "C:\\Users\\yh\\.dsh\\memory\\runtime",
+    "embeddingModelDir": "C:\\Users\\yh\\.dsh\\memory\\models\\embeddinggemma-300m",
+    "rerankerModelDir": "D:\\DSH-data\\tmp\\m3-round4-real-20261220-1943\\hs-rerank-1",
+    "isolatedRoot": "D:\\DSH-data\\tmp\\dsh-m3-guard-r4-LmZDcB",
+    "tmpDir": "D:\\DSH-data\\tmp\\dsh-m3-guard-r4-LmZDcB\\tmp",
+    "dataDir": "D:\\DSH-data\\tmp\\dsh-m3-guard-r4-LmZDcB\\data",
+    "cacheDir": "D:\\DSH-data\\tmp\\dsh-m3-guard-r4-LmZDcB\\cache",
+    "localOnly": true,
+    "modelDownloadNote": "EmbeddingGemma from existing local C runtime/models; hs-rerank-1 ONNX/tokenizer fetched at pinned approved revision into D shadow dir and byte+SHA verified before load"
+  }
+}

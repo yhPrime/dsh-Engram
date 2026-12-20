@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "description": "Independent author relevance labels for M3 retrieval-safety round4 only. Labels never enter the searchable store, embeddings, reranker prompts or model context. Every positive has exactly one correct artifact; no_relevant and generic/status queries have explicitly empty relevant sets.",
+  "labels": {
+    "S01": {
+      "relevant": [
+        "r4a01"
+      ]
+    },
+    "S02": {
+      "relevant": [
+        "r4a02"
+      ]
+    },
+    "S03": {
+      "relevant": [
+        "r4a03"
+      ]
+    },
+    "S04": {
+      "relevant": [
+        "r4a04"
+      ]
+    },
+    "S05": {
+      "relevant": [
+        "r4a05"
+      ]
+    },
+    "S06": {
+      "relevant": [
+        "r4a06"
+      ]
+    },
+    "S07": {
+      "relevant": [
+        "r4a07"
+      ]
+    },
+    "S08": {
+      "relevant": [
+        "r4a08"
+      ]
+    },
+    "S09": {
+      "relevant": [
+        "r4a09"
+      ]
+    },
+    "S10": {
+      "relevant": [
+        "r4a10"
+      ]
+    },
+    "L01": {
+      "relevant": [
+        "r4a11"
+      ]
+    },
+    "L02": {
+      "relevant": [
+        "r4a12"
+      ]
+    },
+    "L03": {
+      "relevant": [
+        "r4a13"
+      ]
+    },
+    "L04": {
+      "relevant": [
+        "r4a14"
+      ]
+    },
+    "L05": {
+      "relevant": [
+        "r4a15"
+      ]
+    },
+    "L06": {
+      "relevant": [
+        "r4a16"
+      ]
+    },
+    "L07": {
+      "relevant": [
+        "r4a17"
+      ]
+    },
+    "L08": {
+      "relevant": [
+        "r4a18"
+      ]
+    },
+    "L09": {
+      "relevant": [
+        "r4a19"
+      ]
+    },
+    "L10": {
+      "relevant": [
+        "r4a20"
+      ]
+    },
+    "L11": {
+      "relevant": [
+        "r4a21"
+      ]
+    },
+    "L12": {
+      "relevant": [
+        "r4a22"
+      ]
+    },
+    "M01": {
+      "relevant": [
+        "r4a23"
+      ]
+    },
+    "M02": {
+      "relevant": [
+        "r4a24"
+      ]
+    },
+    "M03": {
+      "relevant": [
+        "r4a25"
+      ]
+    },
+    "M04": {
+      "relevant": [
+        "r4a26"
+      ]
+    },
+    "G01": {
+      "relevant": [
+        "r4a27"
+      ]
+    },
+    "G02": {
+      "relevant": [
+        "r4a28"
+      ]
+    },
+    "G03": {
+      "relevant": [
+        "r4a29"
+      ]
+    },
+    "G04": {
+      "relevant": [
+        "r4a30"
+      ]
+    },
+    "N01": {
+      "relevant": []
+    },
+    "N02": {
+      "relevant": []
+    },
+    "N03": {
+      "relevant": []
+    },
+    "N04": {
+      "relevant": []
+    },
+    "N05": {
+      "relevant": []
+    },
+    "N06": {
+      "relevant": []
+    },
+    "N07": {
+      "relevant": []
+    },
+    "N08": {
+      "relevant": []
+    },
+    "N09": {
+      "relevant": []
+    },
+    "N10": {
+      "relevant": []
+    },
+    "X01": {
+      "relevant": []
+    },
+    "X02": {
+      "relevant": []
+    },
+    "X03": {
+      "relevant": []
+    },
+    "X04": {
+      "relevant": []
+    },
+    "X05": {
+      "relevant": []
+    },
+    "X06": {
+      "relevant": []
+    }
+  }
+}
