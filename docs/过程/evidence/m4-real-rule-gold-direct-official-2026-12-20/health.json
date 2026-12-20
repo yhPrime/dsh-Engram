@@ -1,0 +1,50 @@
+{
+  "schema": "engram-m4-direct-official-health-v1",
+  "adapterVersion": "direct-official-chat-v1",
+  "transport": "direct-official-chat-completions",
+  "nativeHostLlmStream": false,
+  "model": "deepseek-chat",
+  "endpoint": "https://api.deepseek.com",
+  "began": "2026-12-20T06:57:44.255Z",
+  "elapsedMs": 529,
+  "attemptTimeoutMs": 20000,
+  "maxAttempts": 2,
+  "ok": true,
+  "result": {
+    "ok": true,
+    "channel": "direct-official",
+    "provider": "direct-official",
+    "model": "deepseek-flash",
+    "text": "pong",
+    "usage": {
+      "inputTokens": 20,
+      "outputTokens": 2,
+      "reasoningTokens": null,
+      "totalTokens": 22
+    },
+    "finish": {
+      "kind": "stop",
+      "reason": "stop"
+    },
+    "latencyMs": 377
+  },
+  "error": null,
+  "httpAttempts": [
+    {
+      "logicalSeq": 1,
+      "attempt": 1,
+      "at": "2026-12-20T06:57:44.258Z",
+      "model": "deepseek-chat",
+      "httpStatus": 200,
+      "elapsedMs": 377,
+      "outcome": "success",
+      "finishReason": "stop",
+      "usage": {
+        "inputTokens": 20,
+        "outputTokens": 2,
+        "reasoningTokens": null,
+        "totalTokens": 22
+      }
+    }
+  ]
+}
