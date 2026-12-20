@@ -280,7 +280,9 @@
         if (external) external.removeEventListener('abort', onAbort)
       }
     }
-    function composerFallbackUseInput() {
+    // Official slot useInput is a snapshot-selector hook (InputBar calls useInput(s => s)); keep the selector stable.
+    const selectComposerInput = (state) => state || COMPOSER_EMPTY_INPUT
+    function composerFallbackUseInput(_selector) {
       const ref = useRef(COMPOSER_EMPTY_INPUT)
       return ref.current
     }
@@ -316,7 +318,7 @@
     function ComposerAssist(props) {
       const p = props && typeof props === 'object' ? props : {}
       const useInputHook = typeof p.useInput === 'function' ? p.useInput : composerFallbackUseInput
-      const input = useInputHook() || COMPOSER_EMPTY_INPUT
+      const input = useInputHook(selectComposerInput) || COMPOSER_EMPTY_INPUT
       const actions = p.inputActions && typeof p.inputActions === 'object' ? p.inputActions : null
       const sessionId = p.sessionId === undefined || p.sessionId === null ? '' : String(p.sessionId)
       const draft = typeof input.draft === 'string' ? input.draft : ''
@@ -949,11 +951,11 @@
         const ruleBound = typeof r.snapshotText === 'string' && draft === r.snapshotText
         const oldDraft = ['pending_review', 'clarify', 'conflict', 'passed_staged', 'failed', 'submit_failed'].indexOf(rulePhase) >= 0 && !ruleBound
         const parts = []
-        const titleOf = (phase) => {
+        const titleOf = (phase, latestError) => {
           if (phase === 'creating') return '正在提交规则审查…'
           if (phase === 'submit_failed') return '规则提交失败，暂未生效'
           if (phase === 'submit_unknown') return '提交结果未知，请先核对'
-          if (phase === 'pending_review') return '规则审查进行中，暂未生效'
+          if (phase === 'pending_review') return latestError ? '规则审查暂未完成，暂未生效' : '规则审查进行中，暂未生效'
           if (phase === 'clarify') return '这条规则有歧义，暂未生效'
           if (phase === 'conflict') return '与已生效规则冲突，暂未生效'
           if (phase === 'passed_staged') return '已通过审查，尚未生效'
@@ -963,7 +965,7 @@
           if (phase === 'failed') return '规则审查未完成，暂未生效'
           return '规则状态待确认，暂未生效'
         }
-        parts.push(h('div', { key: 'rule-title', className: 'eng-ca-title' }, titleOf(rulePhase)))
+        parts.push(h('div', { key: 'rule-title', className: 'eng-ca-title' }, titleOf(rulePhase, r.latestError === true)))
         if (r.ruleId) {
           parts.push(h('div', { key: 'rule-id', className: 'eng-ca-note' }, '规则标识：' + composerShortHash(r.ruleId) + ' · 作用域：' + composerScopeText(r.scope)))
         }
@@ -1007,15 +1009,24 @@
           parts.push(h('div', { key: 'unknown-submit-actions', className: 'eng-ca-actions' },
             h(ComposerAssistButton, { key: 'close', kind: 'quiet', onClick: dismissRule, disabled: busy !== '' }, '关闭提示')))
         } else if (rulePhase === 'pending_review') {
-          if (r.pollStopped && r.pollError) parts.push(h('div', { key: 'pending-status', className: 'eng-ca-text', role: 'status', 'aria-live': 'polite' }, r.pollError))
-          else parts.push(h('div', { key: 'pending-status', className: 'eng-ca-text', role: 'status', 'aria-live': 'polite' }, busy === 'refresh' ? '正在刷新审查状态，规则暂未生效…' : '正在独立审查这条规则，暂未生效…'))
-          if (r.latestError) parts.push(h('div', { key: 'pending-latest-error', className: 'eng-ca-error', role: 'alert' }, (COMPOSER_RULE_ERRORS[r.errorCode] || '最近一次独立审查没有完成。') + '规则仍未生效，可以重试审查。'))
+          // latestError 表示最近一次独立审查已返回失败回执：此时没有自动轮询，不能继续显示“进行中”或无效的“停止刷新”。
+          if (r.latestError) {
+            parts.push(h('div', { key: 'pending-status', className: 'eng-ca-text', role: 'status', 'aria-live': 'polite' }, busy === 'refresh' ? '正在读取最新审查状态，规则暂未生效…' : '上次独立审查未完成，规则暂未生效。'))
+            parts.push(h('div', { key: 'pending-latest-error', className: 'eng-ca-error', role: 'alert' }, COMPOSER_RULE_ERRORS[r.errorCode] || '最近一次独立审查没有完成，规则暂未生效；可以重试审查。'))
+          } else if (r.pollStopped && r.pollError) {
+            parts.push(h('div', { key: 'pending-status', className: 'eng-ca-text', role: 'status', 'aria-live': 'polite' }, r.pollError))
+          } else {
+            parts.push(h('div', { key: 'pending-status', className: 'eng-ca-text', role: 'status', 'aria-live': 'polite' }, busy === 'refresh' ? '正在刷新审查状态，规则暂未生效…' : '正在独立审查这条规则，暂未生效…'))
+          }
           if (r.snapshotText) parts.push(h('pre', { key: 'pending-text', className: 'eng-ca-pre' }, r.snapshotText))
-          parts.push(h('div', { key: 'pending-note', className: 'eng-ca-note' }, '审查在服务端独立进行；关闭提示或停止刷新只停止本页更新，不会撤回待审规则。'))
+          const pendingNote = r.latestError
+            ? '这次审查没有产生生效结论，当前没有自动轮询，也不会自动重试；服务端仍保留这条待审规则，尚未生效。点击「重试审查」才会发起新一轮审查，「刷新状态」只读取最新结果。'
+            : (r.pollStopped ? '本页已停止自动刷新；这不会撤回服务端待审规则，也不代表审查已经结束。规则暂未生效，可点「刷新状态」查看最新结果。' : '审查在服务端独立进行；关闭提示或停止刷新只停止本页更新，不会撤回待审规则。')
+          parts.push(h('div', { key: 'pending-note', className: 'eng-ca-note' }, pendingNote))
           const pendingButtons = []
           if (r.latestError) pendingButtons.push(h(ComposerAssistButton, { key: 'retry', kind: 'primary', onClick: retryRuleReview, disabled: busy !== '' || !r.ruleId || !r.versionId || ruleBusyRef.current === 'create' }, busy === 'retry' ? '正在重试审查…' : '重试审查'))
-          if (!r.pollStopped) pendingButtons.push(h(ComposerAssistButton, { key: 'pause', onClick: pauseRulePolling, disabled: busy !== '' }, '停止刷新'))
-          else pendingButtons.push(h(ComposerAssistButton, { key: 'refresh', kind: 'primary', onClick: refreshRuleReview, disabled: busy !== '' }, busy === 'refresh' ? '正在刷新…' : '刷新状态'))
+          if (!r.latestError && !r.pollStopped) pendingButtons.push(h(ComposerAssistButton, { key: 'pause', onClick: pauseRulePolling, disabled: busy !== '' }, '停止刷新'))
+          if (r.latestError || r.pollStopped) pendingButtons.push(h(ComposerAssistButton, { key: 'refresh', kind: r.latestError ? 'quiet' : 'primary', onClick: refreshRuleReview, disabled: busy !== '' || !r.ruleId }, busy === 'refresh' ? '正在刷新…' : '刷新状态'))
           pendingButtons.push(h(ComposerAssistButton, { key: 'close', kind: 'quiet', onClick: dismissRule, disabled: busy !== '' }, '关闭提示'))
           parts.push(h('div', { key: 'pending-actions', className: 'eng-ca-actions' }, pendingButtons))
         } else if (rulePhase === 'failed') {
@@ -1747,9 +1758,10 @@
         this.state = { failed: false }
       }
       static getDerivedStateFromError() { return { failed: true } }
-      componentDidCatch() { /* 不打印草稿或用户输入 */ }
+      componentDidCatch() { /* 不打印、不上报草稿、错误堆栈或用户输入 */ }
       render() {
         if (this.state.failed) return h(ComposerAssistFallback, { message: '忆痕记忆助手暂时不可用；发送消息不受影响，可在记忆图谱面板继续使用。' })
-        return this.props.children
+        // Slot renderers instantiate the registered component directly with slot props; they do not supply children.
+        return h(ComposerAssist, this.props || {})
       }
     }

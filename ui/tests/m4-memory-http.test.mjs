@@ -59,9 +59,9 @@ await check('GET /m4/memories：规范化 raw 行，规则仅识别不混入普�
   assert.equal(x.status, 200); assert.equal(x.json.ok, true); assert.equal(x.json.data.nextCursor, 'cursor-2'); assert.equal(x.json.data.items.length, 2)
   const a = x.json.data.items[0]; assert.equal(a.id, 'm1'); assert.equal(a.type, 'fact'); assert.equal(a.source, 'user_manual'); assert.equal(a.text, '用户喜欢黑咖啡。'); assert.equal(a.pinned, true); assert.equal(a.version, '3'); assert.equal(a.ruleManaged, false); assert.deepEqual(a.scope, { kind: 'user', key: 'user' })
   const r = x.json.data.items[1]; assert.equal(r.ruleManaged, true); assert.equal(r.ruleActive, true)
-  assert.deepEqual(t.calls[0], ['list', { limit: 2, cursor: 'abc' }]); assert.equal(x.res.body.includes('activation_state'), false)
+  assert.deepEqual(t.calls[0], ['list', { limit: 2, cursor: 'abc', userId: 'trusted-local' }]); assert.equal(x.res.body.includes('activation_state'), false)
   for (const q of ['?limit=0', '?limit=101', '?limit=x', '?cursor=' + 'a'.repeat(600)]) { const y = await call('GET', '/memories' + q, undefined, t.deps); assert.equal(y.status, 400, q); assert.equal(y.json.error.code, 'M4_INVALID_INPUT') }
-  const noopts = fixture(); await call('GET', '/memories', undefined, noopts.deps); assert.deepEqual(noopts.calls[0], ['list', { limit: 50 }])
+  const noopts = fixture(); await call('GET', '/memories', undefined, noopts.deps); assert.deepEqual(noopts.calls[0], ['list', { limit: 50, userId: 'trusted-local' }])
 })
 
 await check('POST /m4/memories：只接受 type/scope/text，来源与操作者由服务端注入，不信任客户端', async () => {

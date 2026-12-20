@@ -527,7 +527,7 @@ async function handleMemoryRoutes({ req, res, url, method, m4 }) {
         limit = Number(rawLimit)
       }
       const rawCursor = params && typeof params.get === 'function' ? params.get('cursor') : null
-      const args = { limit }
+      const args = { limit, userId: await operatorOf(m4) }
       if (rawCursor !== null && rawCursor !== undefined && rawCursor !== '') { if (rawCursor.length > 512) throw memoryInputError('M4_INVALID_INPUT', 'cursor 过长。'); args.cursor = rawCursor }
       const data = memoryListFrom(await service.list(args))
       return json(res, 200, { ok: true, data })
