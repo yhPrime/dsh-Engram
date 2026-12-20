@@ -76,8 +76,7 @@ const totalRows = (dir) => readStore(dir).experiences.length
 function fakeBusyLock(dir) {
   const lock = path.join(dir, 'exp-lib.json.lock')
   fs.mkdirSync(lock, { recursive: true })
-  fs.writeFileSync(path.join(lock, 'pid'), String(process.pid), 'utf8')
-  fs.writeFileSync(path.join(lock, 'heartbeat'), JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf8')
+  fs.writeFileSync(path.join(lock, 'owner.json'), JSON.stringify({ version: 1, pid: process.pid, token: 'a'.repeat(32), createdAt: Date.now() }), 'utf8')
   return lock
 }
 

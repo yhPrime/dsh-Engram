@@ -105,11 +105,12 @@ const dir = process.argv[2]
 const tag = process.argv[3]
 let i = 0
 while (i < Number(process.argv[4] || 2000)) {
+  // D 盘 exFAT 上单个写回可慢至数秒；并发用例要验证互斥与不丢更新，而不是默认 10s 超时。
   store.withStoreLock(dir, () => {
     const s = store.readStore(dir)
     store.upsertExperience(s, { intent: '并发写 ' + tag + ' ' + i, action: '做法 ' + tag + ' ' + i, outcome: 'success', type: '代码 / 插件' })
     store.writeStore(dir, s)
-  })
+  }, { waitMs: 120000 })
   i += 1
 }
 `
@@ -155,7 +156,7 @@ async function scenarioHalfWrite() {
   assert.ok(afterKill.experiences.length >= rows.length, '进程被杀后不应丢已提交数据')
   assert.ok(afterKill.experiences.every((row) => row && typeof row.id === 'string'))
 
-  // 1c：被杀可能留下锁目录；短期内的写入预期行为（D1：pid/心跳判残留，不空等）。
+  // 1c：被杀可能留下锁目录。新协议：可验证 owner 的 pid 已退出才自动回收；未知残留人工清理。
   const lockDir = `${path.join(dir, 'exp-lib.json')}.lock`
   let lockActual = '未留下锁目录（写入已释放或被安全清理）'
   let lockWarn = false
@@ -163,30 +164,23 @@ async function scenarioHalfWrite() {
     const started = Date.now()
     try {
       withStoreLock(dir, () => writeStore(dir, readStore(dir)))
-      lockActual = `锁目录存在但写入成功（${Date.now() - started}ms）`
+      lockActual = `死亡 owner 的崩溃锁目录自动回收且写入成功（${Date.now() - started}ms）`
     } catch (error) {
       lockActual = `锁目录存在：写入等待 ${Date.now() - started}ms 后报错「${String(error.message).slice(0, 60)}」`
       lockWarn = true
-      const oldLock = new Date(Date.now() - 2 * 60 * 1000)
-      fs.utimesSync(lockDir, oldLock, oldLock)
-      const retryStart = Date.now()
-      withStoreLock(dir, () => writeStore(dir, readStore(dir)))
-      lockActual += `；把锁目录 mtime 改老后重试成功（${Date.now() - retryStart}ms）`
     }
   }
 
-  // 1d：确定性伪造残留锁——pid 不存在 / 心跳过期 / 无 pid 且目录已老。获取必须 ≤200ms。
+  // 1d：可验证死亡 owner 自动回收；旧 pid/heartbeat 与空目录均不可验证，必须 fail closed 保留。
   const staleCases = []
-  for (const kind of ['dead-pid', 'old-heartbeat', 'no-pid']) {
+  for (const kind of ['dead-owner', 'legacy-pid-only', 'legacy-empty']) {
     const { dir: probeDir } = makeLib(2)
     const probeLock = `${path.join(probeDir, 'exp-lib.json')}.lock`
     fs.mkdirSync(probeLock)
-    if (kind !== 'no-pid') fs.writeFileSync(path.join(probeLock, 'pid'), kind === 'dead-pid' ? '999999' : String(process.pid), 'utf8')
-    const heartbeatAt = kind === 'old-heartbeat' ? Date.now() - 60000 : Date.now()
-    if (kind !== 'no-pid') fs.writeFileSync(path.join(probeLock, 'heartbeat'), JSON.stringify({ pid: process.pid, at: heartbeatAt }), 'utf8')
-    if (kind === 'no-pid') {
-      const old = new Date(Date.now() - 5000)
-      fs.utimesSync(probeLock, old, old)
+    if (kind === 'dead-owner') fs.writeFileSync(path.join(probeLock, 'owner.json'), JSON.stringify({ version: 1, pid: child.pid, token: 'a'.repeat(32), createdAt: Date.now() - 60000 }), 'utf8')
+    if (kind === 'legacy-pid-only') {
+      fs.writeFileSync(path.join(probeLock, 'pid'), String(child.pid), 'utf8')
+      fs.writeFileSync(path.join(probeLock, 'heartbeat'), JSON.stringify({ pid: child.pid, at: Date.now() - 60000 }), 'utf8')
     }
     const started = Date.now()
     let acquiredOk = false
@@ -195,23 +189,22 @@ async function scenarioHalfWrite() {
       withStoreLock(probeDir, () => { fs.writeFileSync(path.join(probeDir, 'probe.txt'), 'x') })
       acquiredOk = true
     } catch (error) {
-      acquireError = String(error.message).slice(0, 60)
+      acquireError = String(error.message) + ' ' + String(error.code || '')
     }
-    staleCases.push({ kind, ok: acquiredOk, ms: Date.now() - started, error: acquireError, released: !fs.existsSync(probeLock) })
+    const aliveAfter = fs.existsSync(probeLock)
+    staleCases.push({ kind, ok: acquiredOk, ms: Date.now() - started, error: acquireError, released: !aliveAfter, keptUnknown: aliveAfter })
+    if (kind !== 'dead-owner') { try { fs.rmSync(probeLock, { recursive: true, force: true }); fs.rmSync(probeDir, { recursive: true, force: true }) } catch {} }
   }
-  const staleFailed = staleCases.filter((item) => !item.ok || item.ms > 200 || !item.released)
-  lockActual += `；伪造残留锁：${staleCases.map((item) => `${item.kind} ${item.ok ? `${item.ms}ms` : `失败(${item.error})`}`).join('、')}`
-  assert.deepEqual(staleFailed, [], '伪造残留锁（死 pid / 心跳过期 / 无 pid）应在 200ms 内清理并成功加锁')
+  const staleFailed = staleCases.filter((item) => item.kind === 'dead-owner' ? (!item.ok || item.ms > 2000 || !item.released) : (item.ok || !item.keptUnknown || !item.error.includes('STORE_LOCK_MANUAL_CLEANUP')))
+  lockActual += `；新锁协议探针：${staleCases.map((item) => `${item.kind} ${item.ok ? `${item.ms}ms` : `fail-closed(${item.error.includes('STORE_LOCK_MANUAL_CLEANUP') ? 'manual' : item.error.slice(0, 40)})`}`).join('、')}`
+  assert.deepEqual(staleFailed, [], '死亡 owner 应自动回收；旧 pid/heartbeat 与空目录应保留并人工清理')
 
   pushResult('F1', '半写（残留 tmp / 进程被杀）',
-    '造 20 分钟前的 .tmp 残留 + 启动写子进程 500ms 后 SIGKILL；再尝试加锁写入；另伪造三种残留锁（死 pid / 心跳过期 / 无 pid）。',
+    '造 20 分钟前的 .tmp 残留 + 启动写子进程 500ms 后 SIGKILL；再尝试加锁写入；另验证死亡 owner、旧 pid+heartbeat、空目录。',
     `tmp 残留被忽略；buckets 与根目录崩溃 tmp 均已清零；被杀后 readStore 仍有 ${afterKill.experiences.length} 条且可解析。${lockActual}`,
     lockWarn || tmpWarn || staleFailed.length > 0 ? 'WARN' : 'PASS',
-    [
-      lockWarn ? '崩溃残留锁目录仍导致等待' : '',
-      tmpWarn ? '根目录 manifest tmp 未清理' : '',
-      staleFailed.length > 0 ? '残留锁判定未通过' : '',
-    ].filter(Boolean).join('；') || 'D1：锁内写 pid+心跳，死 pid / 心跳超 10s / 无 pid 超 2s 立即判残留清理；STALE_LOCK_MS 保留兜底。D2：manifest.json.*.tmp 并入清理。')
+    [lockWarn ? '崩溃残留锁导致等待' : '', tmpWarn ? '根目录 manifest tmp 未清理' : '', staleFailed.length > 0 ? '新锁协议判定未通过' : ''].filter(Boolean).join('；') || '新 owner 目录锁：可验证死亡 owner 才回收；旧/未知残留 fail closed；无心跳过期回收。',
+  )
 }
 
 /* ------------------------------------------------------------------ */

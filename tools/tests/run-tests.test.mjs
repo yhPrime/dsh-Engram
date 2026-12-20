@@ -155,7 +155,13 @@ test('--area 只列 current 对应领域，数量与清单一致', () => {
   for (const area of AREAS) {
     const listed = list(['--area', area])
     assert.equal(listed.length, manifest.current[area].length, '--area ' + area + ' 数量不符')
-    for (const file of listed) assert.ok(file.startsWith(area + '/tests/'), '--area ' + area + ' 混入其他领域：' + file)
+    for (const file of listed) {
+      // 领域按顶层目录划分；工具领域也包含 tools/continuity/m5 下的真实测试。
+      // 但任何带 /tests/ 的路径仍必须属于本领域，防止把别的领域测试塞进本区。
+      assert.ok(file.startsWith(area + '/'), '--area ' + area + ' 混入其他领域：' + file)
+      const testsAt = file.indexOf('/tests/')
+      if (testsAt !== -1) assert.equal(file.slice(0, testsAt + '/tests/'.length), area + '/tests/', '--area ' + area + ' 混入其他领域测试：' + file)
+    }
   }
 })
 

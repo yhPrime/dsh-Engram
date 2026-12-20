@@ -17,7 +17,7 @@ const pkg = JSON.parse(read('package.json'))
 const readme = read('README.md')
 const api = read('ui/API.md')
 // 0.45.0 D3：路由体已按领域拆进 ui/api-*.js；契约测试对 shell + 全部 api 模块取并集，避免“拆分=文档漏检”。
-const shell = ['ui/shell.js', 'ui/api-core.js', 'ui/api-family.js', 'ui/api-skill.js', 'ui/api-settings.js', 'ui/api-graph.js'].map(read).join('\n')
+const shell = ['ui/shell.js', ...fs.readdirSync(path.join(root, 'ui')).filter((name) => /^api-.*\.js$/u.test(name)).sort().map((name) => 'ui/' + name)].map(read).join('\n')
 const releases = read('RELEASES.md')
 const plan44 = read(path.join('归档', '计划书-2026-12-11', '计划书', '计划书-0.42-0.44-UI外壳2.0-2026-11-21.md'))
 

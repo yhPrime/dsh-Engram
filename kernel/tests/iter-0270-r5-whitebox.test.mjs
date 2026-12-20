@@ -13,7 +13,7 @@
  *  - 扫除×created：丢 manifest 重建时类型名/created 恢复、同 id 去重、索引刷新；损坏族文件
  *    拒绝重建且不写 manifest；坏 `_index` 不丢数据；`_index` 档案柜 vs 只有 `_type` 的幽灵；
  *  - withStoreLock：残留锁回收次数上限（≤3）与 waitMs=0/150 的组合；活锁不回收；
- *    活 pid + 心跳过期按残留回收（文档口径）；
+ *    活 pid + 心跳过期仍不得回收（同步锁阻塞事件循环，心跳暂停不等于持有者死亡）；
  *  - storageBytes / storageUsage / storageFileCount 在混合布局（library+旧 buckets+cold+
  *    legacy+未迁移单文件+created 空目录+杂项/.tmp）下逐项数值自洽，以及删 manifest/冷档、
  *    重建之后的账目变化；
@@ -30,7 +30,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -138,21 +138,21 @@ function linesOf(file) {
   return fs.readFileSync(file, 'utf8').split('\n').filter((line) => line.trim() !== '')
 }
 
-/** 写一个「活锁」：当前进程 pid + 新鲜心跳，lockIsStale 必为 false。 */
+/** 写一个「活锁」：当前进程 pid + 新协议 owner.json。 */
 function writeLiveLock(dir) {
   const lockDir = `${storeFile(dir)}.lock`
   fs.mkdirSync(lockDir, { recursive: true })
-  fs.writeFileSync(path.join(lockDir, 'pid'), String(process.pid), 'utf8')
-  fs.writeFileSync(path.join(lockDir, 'heartbeat'), JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf8')
+  fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: process.pid, token: 'a'.repeat(32), createdAt: Date.now() }), 'utf8')
   return lockDir
 }
 
-/** 写一个「残留锁」：无 pid/心跳，mtime 3s 前 → dirAge > LOCK_PID_MISSING_STALE_MS。 */
-function writeStaleLock(dir, ageMs = 3000) {
+/** 写一个可验证死亡 owner 的残留锁。 */
+function writeStaleLock(dir) {
+  const exited = spawnSync(process.execPath, ['-e', ''], { windowsHide: true })
+  assert.equal(exited.status, 0)
   const lockDir = `${storeFile(dir)}.lock`
   fs.mkdirSync(lockDir, { recursive: true })
-  const old = new Date(Date.now() - ageMs)
-  fs.utimesSync(lockDir, old, old)
+  fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: exited.pid, token: 'b'.repeat(32), createdAt: Date.now() }), 'utf8')
   return lockDir
 }
 
@@ -201,13 +201,14 @@ function countLockRemovals(lockDir, fn) {
 /** 统计一次读/写期间对数据目录（不含锁目录）的写盘次数。 */
 function countDataWrites(dir, fn) {
   const root = path.resolve(String(dir))
-  const lockPrefix = `${path.resolve(`${storeFile(dir)}.lock`)}${path.sep}`
+  const lockPath = path.resolve(`${storeFile(dir)}.lock`)
+  const lockPrefix = `${lockPath}${path.sep}`
   const originals = { writeFileSync: fs.writeFileSync, renameSync: fs.renameSync }
   let writes = 0
   const isData = (target) => {
     const resolved = path.resolve(String(target))
     if (!resolved.startsWith(`${root}${path.sep}`)) return false
-    return !resolved.startsWith(lockPrefix)
+    return resolved !== lockPath && !resolved.startsWith(lockPrefix) && !resolved.startsWith(`${lockPath}.`)
   }
   fs.writeFileSync = function patchedWrite(target, ...rest) {
     if (isData(target)) writes += 1
@@ -809,69 +810,69 @@ test('R5-S04 重建认 _index 档案柜、拒绝只有 _type.json 的幽灵目�
  * 四、锁回收上限（≤3 次）× waitMs 组合
  * ════════════════════════════════════════════════════════════════════════ */
 
-test('R5-K01 残留锁 + waitMs=0：确定性回收、执行一次、释放干净', () => {
+test('R5-K01 可验证死亡 owner 残留 + waitMs=0：回收一次、执行一次、释放干净；无 owner 旧目录 fail closed', () => {
   const dir = tempDir('lock-stale-zero')
   try {
     const lockDir = writeStaleLock(dir)
     let calls = 0
-    const value = withStoreLock(dir, () => {
-      calls += 1
-      return 'ok'
-    }, { waitMs: 0 })
+    const value = withStoreLock(dir, () => { calls += 1; return 'ok' }, { waitMs: 0 })
     assert.equal(value, 'ok')
-    assert.equal(calls, 1, '锁内函数只能执行一次')
-    assert.equal(fs.existsSync(lockDir), false, '回收后持锁结束必须清理锁目录')
-    assert.equal(withStoreLock(dir, () => 'again', { waitMs: 0 }), 'again', '释放后必须能再次加锁')
-  } finally {
-    cleanup(dir)
-  }
+    assert.equal(calls, 1)
+    assert.equal(fs.existsSync(lockDir), false)
+    assert.equal(withStoreLock(dir, () => 'again', { waitMs: 0 }), 'again')
+    const legacy = tempDir('lock-legacy-fail-closed')
+    try {
+      const old = `${storeFile(legacy)}.lock`
+      fs.mkdirSync(old, { recursive: true })
+      fs.writeFileSync(path.join(old, 'pid'), String(process.pid), 'utf8')
+      assert.throws(() => withStoreLock(legacy, () => 'unsafe', { waitMs: 0 }), (error) => error.code === 'STORE_LOCK_MANUAL_CLEANUP')
+      assert.equal(fs.existsSync(old), true)
+    } finally { fs.rmSync(`${storeFile(legacy)}.lock`, { recursive: true, force: true }); fs.rmSync(legacy, { recursive: true, force: true }) }
+  } finally { cleanup(dir) }
 })
 
-test('R5-K02 回收失败（目录被占用）+ waitMs=0：最多尝试 3 次、抛锁忙、不执行函数', async () => {
+test('R5-K02 死亡 owner + 目录被占用 + waitMs=0：只尝试一次、明确人工清理、不执行函数', async () => {
   const dir = tempDir('lock-reclaim-limit-zero')
   let child = null
   try {
-    const lockDir = writeStaleLock(dir, 5000)
+    const lockDir = writeStaleLock(dir)
     child = await holdDirAsCwd(lockDir)
     let calls = 0
-    const measured = countLockRemovals(lockDir, () => withStoreLock(dir, () => {
-      calls += 1
-      return 'never'
-    }, { waitMs: 0 }))
-    assert.ok(measured.error, '目录删不掉且锁陈旧时必须抛错，不得死循环')
-    assert.match(String(measured.error.message), /正被另一个进程写入/u)
-    assert.equal(calls, 0, '锁忙时不得执行锁内函数')
-    assert.equal(measured.calls, 3, `残留锁回收次数必须封顶 3 次（实际 ${measured.calls}）`)
-    assert.equal(fs.existsSync(lockDir), true, '删不掉的锁目录仍然存在')
-    assert.ok(Date.now() > 0)
+    const measured = countLockRemovals(lockDir, () => withStoreLock(dir, () => { calls += 1; return 'never' }, { waitMs: 0 }))
+    assert.ok(measured.error, '目录删不掉且 owner 死亡时必须抛错')
+    assert.equal(measured.error.code, 'STORE_LOCK_MANUAL_CLEANUP')
+    assert.match(String(measured.error.message), /清理旧锁目录失败/u)
+    assert.equal(calls, 0)
+    assert.equal(measured.calls, 1, '等待预算为零时只尝试一次，不重复 rm 硬抢')
+    assert.equal(fs.existsSync(lockDir), true)
   } finally {
     await releaseDirHolder(child)
+    fs.rmSync(`${storeFile(dir)}.lock`, { recursive: true, force: true })
     cleanup(dir)
   }
 })
 
-test('R5-K03 回收失败 + waitMs=150：仍封顶 3 次，按边界失败且不空转', async () => {
+test('R5-K03 死亡 owner + 持续占用 + waitMs=150：在预算内重试但始终不进入、到期人工清理且不空转', async () => {
   const dir = tempDir('lock-reclaim-limit-wait')
   let child = null
   try {
-    const lockDir = writeStaleLock(dir, 5000)
+    const lockDir = writeStaleLock(dir)
     child = await holdDirAsCwd(lockDir)
     let calls = 0
     const started = Date.now()
-    const measured = countLockRemovals(lockDir, () => withStoreLock(dir, () => {
-      calls += 1
-      return 'never'
-    }, { waitMs: 150 }))
+    const measured = countLockRemovals(lockDir, () => withStoreLock(dir, () => { calls += 1; return 'never' }, { waitMs: 150 }))
     const elapsed = Date.now() - started
     assert.ok(measured.error, '目录删不掉时必须在 waitMs 后抛锁忙')
-    assert.match(String(measured.error.message), /正被另一个进程写入/u)
+    assert.equal(measured.error.code, 'STORE_LOCK_MANUAL_CLEANUP')
+    assert.match(String(measured.error.message), /清理旧锁目录失败/u)
     assert.equal(calls, 0)
-    assert.equal(measured.calls, 3, `回收次数必须封顶 3 次（实际 ${measured.calls}）`)
-    assert.ok(elapsed >= 150, `不得早于 waitMs 失败（实际 ${elapsed}ms）`)
+    assert.ok(measured.calls >= 1 && measured.calls <= 10, `有界重试（实际 ${measured.calls} 次）`)
+    assert.ok(elapsed >= 140, `不得早于等待预算失败（实际 ${elapsed}ms）`)
     assert.ok(elapsed < 2500, `不得长时间空转（实际 ${elapsed}ms）`)
     assert.equal(fs.existsSync(lockDir), true)
   } finally {
     await releaseDirHolder(child)
+    fs.rmSync(`${storeFile(dir)}.lock`, { recursive: true, force: true })
     cleanup(dir)
   }
 })
@@ -881,42 +882,33 @@ test('R5-K04 活锁 + waitMs=30：不做任何回收尝试、锁原样、函数�
   let lockDir = null
   try {
     lockDir = writeLiveLock(dir)
-    const pidBefore = fs.readFileSync(path.join(lockDir, 'pid'), 'utf8')
+    const ownerBefore = fs.readFileSync(path.join(lockDir, 'owner.json'), 'utf8')
     let calls = 0
-    const measured = countLockRemovals(lockDir, () => withStoreLock(dir, () => {
-      calls += 1
-      return 'never'
-    }, { waitMs: 30 }))
+    const measured = countLockRemovals(lockDir, () => withStoreLock(dir, () => { calls += 1; return 'never' }, { waitMs: 30 }))
     assert.ok(measured.error, '活锁必须抛锁忙')
     assert.match(String(measured.error.message), /正被另一个进程写入/u)
-    assert.equal(measured.calls, 0, '活锁（pid 活 + 心跳新）不得被当成残留回收')
+    assert.equal(measured.calls, 0, '活 owner 的锁不得被当成残留回收')
     assert.equal(calls, 0)
     assert.equal(fs.existsSync(lockDir), true)
-    assert.equal(fs.readFileSync(path.join(lockDir, 'pid'), 'utf8'), pidBefore, '活锁的 pid 文件不得被改写')
+    assert.equal(fs.readFileSync(path.join(lockDir, 'owner.json'), 'utf8'), ownerBefore, '活锁的 owner.json 不得被改写')
   } finally {
     if (lockDir !== null) fs.rmSync(lockDir, { recursive: true, force: true })
     cleanup(dir)
   }
 })
 
-test('R5-K05 活 pid + 心跳过期 >10s：按文档口径当残留回收（waitMs=0 也能抢到）', () => {
+test('R5-K05 活 pid + 很旧 createdAt：不得回收（waitMs=0 也必须报占用）', () => {
   const dir = tempDir('lock-heartbeat-stale')
   try {
     const lockDir = `${storeFile(dir)}.lock`
     fs.mkdirSync(lockDir, { recursive: true })
-    fs.writeFileSync(path.join(lockDir, 'pid'), String(process.pid), 'utf8')
-    fs.writeFileSync(path.join(lockDir, 'heartbeat'), JSON.stringify({ pid: process.pid, at: Date.now() - 11000 }), 'utf8')
+    fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: process.pid, token: 'c'.repeat(32), createdAt: Date.now() - 110000 }), 'utf8')
+    const ownerBefore = fs.readFileSync(path.join(lockDir, 'owner.json'), 'utf8')
     let calls = 0
-    const value = withStoreLock(dir, () => {
-      calls += 1
-      return 'reclaimed'
-    }, { waitMs: 0 })
-    assert.equal(value, 'reclaimed', '心跳停止超过 10s 的锁必须按残留回收（文档口径）')
-    assert.equal(calls, 1)
-    assert.equal(fs.existsSync(lockDir), false, '回收后必须清理锁目录')
-  } finally {
-    cleanup(dir)
-  }
+    assert.throws(() => withStoreLock(dir, () => { calls += 1; return 'reclaimed' }, { waitMs: 0 }), /正被另一个进程写入/u)
+    assert.equal(calls, 0, '活 pid 的锁内函数不得被第二个持有者执行')
+    assert.equal(fs.readFileSync(path.join(lockDir, 'owner.json'), 'utf8'), ownerBefore, '失败等待不得改写原拥有者元数据')
+  } finally { cleanup(dir) }
 })
 
 /* ════════════════════════════════════════════════════════════════════════

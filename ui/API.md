@@ -130,6 +130,21 @@
 | POST | `/chat-save` | 写 | 把会话里的一轮存成经验 |
 | POST | `/github` | 写 | GitHub 登录、仓库列表、建仓、选仓 |
 | POST | `/feedback` | 写 | 经验用后反馈 |
+| GET | `/m4`、`/m4/`、`/m4/state` | 读 | M4 输入区助手能力状态；不返回规则或记忆正文 |
+| POST | `/m4/polish` | 不落盘 | AI 优化提示词草稿，只返回候选文本供用户确认，不自动发送或保存 |
+| POST | `/m4/rules` | 写 | 创建并提交规则审查；仍需原文确认、审查通过和最终确认 |
+| GET | `/m4/rules/:id`、`/m4/rules/:id/review` | 读 | 读取规则视图、最新审查与生效状态 |
+| POST | `/m4/rules/:id/review/retry` | 写 | 重试尚未完成的独立审查 |
+| POST | `/m4/rules/:id/submit` | 写 | 对审查通过的原稿明确确认后永久记住 |
+| POST | `/m4/rules/:id/confirm` | 写 | 确认审查协调后的最终文本 |
+| POST | `/m4/rules/:id/arbitrate` | 写 | 对歧义或冲突作出明确选择（部分选择在 v1 暂不支持） |
+| POST | `/m4/rules/:id/withdraw` | 写 | 确认撤回规则 |
+| GET | `/m4/memories` | 读 | 列出本地操作者可管理的规则外记忆，游标分页 |
+| POST | `/m4/memories` | 写 | 手动添加普通保护记忆，来源由服务端标为 `user_manual` |
+| PATCH | `/m4/memories/:id` | 写 | 以 `baseVersion` 乐观并发编辑，生成新版本而不改写旧版本 |
+| POST | `/m4/memories/:id/release-pin` | 写 | 明确确认解除自动保护；不等于擦除或否定记忆 |
+| POST | `/m4/memories/:id/erase/preview` | 写 | 生成带一次性令牌的硬擦除预览与影响摘要 |
+| POST | `/m4/memories/:id/erase/confirm` | 写 | 凭预览令牌再次确认硬擦除；不可恢复 |
 
 `POST /skill-install` 已下线；技能注册到全局改用 `/skill-global`。
 
@@ -703,7 +718,37 @@ Git 备份状态：
 
 弹系统目录选择窗口（模态，等用户选完）。返回 `{ canceled, path, note }`：`canceled: true` 时 `path: null`；选中父目录时自动使用其中的 `.exp` 并给 `note`。宿主没有原生选择器 → 400 `picker-unavailable`。
 
-## 6. 兼容承诺
+## 6. M4 输入区助手与保护记忆
+
+路由实现在 `ui/api-m4.js`，仍走同一 `/exp-ui/api` 前缀与成功/失败信封。`ui/shell.js` 把 `/m4`、`/m4/` 前缀的请求委派给该域；下表的读/写口径以服务是否被注入和实际调用为准。
+
+### 能力、授权与不可用
+
+- 所有 M4 路由先要求可信依赖返回 `enabled: true`、`migrated: true`。未启用或状态读取失败 → 503 `M4_DISABLED`；未迁移 → 409 `M4_NOT_MIGRATED`。具体子服务（`polishService`、`ruleService`、`memoryService`、`hardEraseService`）缺失或方法不可用 → 503 `M4_UNAVAILABLE`；不伪造成功，也不把服务端回执缺口当已执行。
+- `GET /m4`（尾斜杠等价）与 `GET /m4/state` 只返回 `{ enabled: true, migrated: true, capabilities: { polish, ruleReview } }`，不返回规则或记忆正文；其他方法 → 405 `method-not-allowed`。
+- 操作者只从宿主可信注入的 `getOperatorId()` / `operatorId` 取得，缺省为 `local-desktop-user`，**不从请求体的 `userId` 取权限**。请求中多余或未知字段按 400 `M4_INVALID_INPUT` 拒绝；服务端仍复核归属、版本与确认，HTTP 层不是权限边界。
+- 规则域的独立审查/存储错误按服务给出的 HTTP 状态与 `M4_*` 码映射；审查暂不可用或回执无效时不使规则生效。保护记忆域的错误统一脱敏（不透传内部英文诊断），常见码见下。
+
+### 规则审查与提示词候选
+
+- `POST /m4/polish`：`{ draft, sessionId? }` → `data` 至少含 `candidateText`，另可含 `usage/provider/model/channel/finish/latencyMs/invocationId/promptVersion/promptHash/inputChars/candidateChars/status/errorCode/usageScope`。这是给用户看的候选，**不自动发送、不落库、不绕过规则审查**；客户端断开时协作取消，不把未完成结果当成功。
+- `POST /m4/rules`：`{ text, scope?, submit: true }`。`submit` 必须显式为 `true`；`scope` 只开放用户作用域，省略等价 `{ kind: "user", key: "user" }`；返回规则视图。创建不等于生效。
+- `GET /m4/rules/:id` 与 `GET /m4/rules/:id/review?reviewId=`：读取规则视图（含版本、`activationState`、最新审查/回执）；审查摘要用于展示与确认，不放行未经用户确认的改写。
+- `POST /m4/rules/:id/review/retry`：`{ versionId }`，只重试已创建的审查。`POST /m4/rules/:id/submit`：`{ versionId, textHash, confirm: true }`，仅 `activationState === "passed_staged"` 且当前版本、原文哈希仍一致时可按原稿确认永久记住；已变化 → 409 `M4_HASH_MISMATCH`，尚未通过 → 409 `M4_REVIEW_NOT_PASS`。
+- `POST /m4/rules/:id/confirm`：`{ baseVersionId, confirmedText, confirm: true }`，确认最终文本并留下用户确认。`POST /m4/rules/:id/arbitrate`：`{ versionId, reviewId, findingId, choice, targetRuleId?, confirm: true }`，`choice` 为规则服务支持的处置（如取代旧规则、修改最终文本、放弃新规则、保留旧规则）；`exception_to_old` / `narrow_new_scope` 在 v1 由 HTTP 明确拒绝。`POST /m4/rules/:id/withdraw`：`{ versionId?, confirm: true }`，撤回规则。上述需要确认的接口缺少 `confirm: true` → 400 `M4_CONFIRMATION_REQUIRED`；参数无效 → 400 `M4_INVALID_INPUT`，规则不存在 → 404 `M4_NOT_FOUND`。
+
+### 普通保护记忆与硬擦除入口
+
+- 记忆类型入口只接受 `preference`、`commitment`、`fact`、`event`、`experience`；规则型 `rule` 只在列表/视图展示，不由此处新建或改写，走规则审查面板。作用域为 `user`（缺省，`{ kind: "user", key: "user" }`）、`workspace`、`project`；后两者须非空 `key`（≤512 字符）；`thread` / `session` 不支持。正文去首尾空白后 1–8000 字符。
+- 规范化 `MemoryView`：`{ id, type, scope: { kind, key }, text, source, pinned, pinReason, version, origin, authority, activationState, ruleActive, ruleManaged, lifecycle: { state, visibility, temperature, restorable? }, pinClass?, pinSource?, createdAt?, updatedAt? }`。`version` / `baseVersion` 是字符串版本号；`pinned` 表示是否受保护，与召回热度/生命周期不同。
+- `GET /m4/memories?limit=&cursor=` → `{ items: [MemoryView], nextCursor }`；`limit` 默认 50、允许 1–100 整数，`cursor` 为服务返回的游标（≤512）。列表仅返回当前可信操作者有权管理的条目，越权不泄露存在性。
+- `POST /m4/memories`：只允许 `{ type, scope?, text }`；服务端生成 `user_manual` 来源并保护，返回完整 `MemoryView`。`PATCH /m4/memories/:id`：`{ baseVersion, text?, type?, scope? }`，`baseVersion` 必须是当前版本字符串且至少提供一个修改字段；成功返回版本号已推进的新 `MemoryView`，旧版本不可变保留；版本冲突 → 409 `M4_VERSION_CONFLICT`，回执版本未推进 → 502 `M4_VERSION_NOT_ADVANCED`（不要假定已修改）。
+- `POST /m4/memories/:id/release-pin`：`{ baseVersion, confirm: true }` → 新 `MemoryView`，`pinned` 必须为 `false`；否则 409 `M4_RELEASE_NOT_EFFECTIVE`。释放保护不解锁历史版本，也不自动删除或否定记忆。
+- `POST /m4/memories/:id/erase/preview`：仅允许空对象 `{}` → `{ memoryId, eraseToken, baseVersion, type, scope, text, pinned, ruleActive, irreversible: true, impact: [可读影响行...], expiresAt? }`。令牌一次性、绑定目标与版本；它是确认凭据，不是记忆正文。
+- `POST /m4/memories/:id/erase/confirm`：`{ eraseToken, confirm: true }` → `{ erased: true, alreadyErased, memoryId, requestId?, completedAt? }`。仅当注入服务确认完成才成功；未确认/回执目标不一致 → 502 `M4_ERASE_NOT_CONFIRMED` / `M4_BAD_RECEIPT`，**不得当成已擦除，也不得盲目重试**。硬擦除不可恢复；介质、备份和离线范围以维护者实现与报告为准。
+- 记忆域其他错误：400 `M4_INVALID_INPUT` / `M4_CONFIRMATION_REQUIRED`（及 `M4_MEMORY_INVALID_INPUT` / `M4_MEMORY_CONFIRMATION_REQUIRED`），403 `M4_ACTOR_FORBIDDEN` / `M4_MEMORY_FORBIDDEN` / `M4_MEMORY_SCOPE_FORBIDDEN`，404 `M4_NOT_FOUND` / `M4_MEMORY_NOT_FOUND`，409 `M4_MEMORY_NOT_EDITABLE` / `M4_MEMORY_VERSION_CONFLICT`，503 `M4_UNAVAILABLE` / `M4_MEMORY_BACKEND_UNAVAILABLE` / `M4_MEMORY_UNTRUSTED_ADAPTER`，500 `M4_STORAGE_ERROR`，503 `M4_MEMORY_BACKEND_ERROR`。客户端遇到未知码按普通失败处理并核对服务端状态。
+
+## 7. 兼容承诺
 
 - 字段**只增不删**；新增字段允许客户端忽略。
 - 错误 `code` 只增不删；客户端遇到未知 `code` 按普通失败处理并显示。

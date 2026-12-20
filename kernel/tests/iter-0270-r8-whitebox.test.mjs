@@ -140,8 +140,7 @@ function tryRead(dir) {
 function liveLock(dir) {
   const lockDir = `${storeFile(dir)}.lock`
   fs.mkdirSync(lockDir, { recursive: true })
-  fs.writeFileSync(path.join(lockDir, 'pid'), String(process.pid), 'utf8')
-  fs.writeFileSync(path.join(lockDir, 'heartbeat'), JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf8')
+  fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: process.pid, token: 'b'.repeat(32), createdAt: Date.now() }), 'utf8')
   return lockDir
 }
 
@@ -152,13 +151,16 @@ function releaseLock(lockDir) {
 /** 统计一次调用里对数据目录（排除锁目录）的写/删次数。 */
 function countWrites(dir, fn) {
   const root = path.resolve(String(dir))
-  const lockPrefix = `${path.resolve(`${storeFile(dir)}.lock`)}${path.sep}`
+  const lockPath = path.resolve(`${storeFile(dir)}.lock`)
+  const lockPrefix = `${lockPath}${path.sep}`
+  // 新锁协议在发布前写 sibling candidate 目录与回收门；这些是锁元数据，不是数据写盘。
+  const isLockInfrastructure = (resolved) => resolved === lockPath || resolved.startsWith(lockPrefix) || resolved.startsWith(`${lockPath}.`)
   const originals = { writeFileSync: fs.writeFileSync, renameSync: fs.renameSync, unlinkSync: fs.unlinkSync }
   let writes = 0
   const isData = (target) => {
     const resolved = path.resolve(String(target))
     if (!resolved.startsWith(`${root}${path.sep}`)) return false
-    return !resolved.startsWith(lockPrefix)
+    return !isLockInfrastructure(resolved)
   }
   fs.writeFileSync = function patchedWrite(target, ...rest) {
     if (isData(target)) writes += 1

@@ -115,7 +115,13 @@ export function planMemoryQuery(bundle, resolution, options = {}) {
   const experienceCue = EXPERIENCE_CUE.test(normalized)
   const continuationCue = CONTINUATION_CUE.test(normalized)
 
-  if (isStatusOnlyUtterance(text)) return noRetrieval('current-work-not-search', { anchors: Object.freeze(anchors.map((a) => Object.freeze(a))) })
+  // Status/social-only wording is glue for the live card only while it stands
+  // alone. A resolved artifact anchor plus an explicit history/experience
+  // question (e.g. "上次那份报告…最后是怎么处理的？") is a real retrospective
+  // lookup: its anchored topic lives in storage, not in the generic words of
+  // the utterance. Anchored non-history turns still pass the narrower
+  // continuation/no-new-terms guards below.
+  if (!anchored && isStatusOnlyUtterance(text)) return noRetrieval('current-work-not-search')
   if (!anchored && utteranceTerms.length === 0) return noRetrieval('current-work-not-search')
   if (anchored && !experienceCue) {
     if (continuationCue) return noRetrieval('bound-artifact-continuation', { anchors: Object.freeze(anchors.map((a) => Object.freeze(a))) })

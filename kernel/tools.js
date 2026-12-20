@@ -89,7 +89,6 @@ import {
 } from './objects.js'
 import { autoTypeFromTags, reconcileFamilyTypeDirs, flattenQueryTags, renderJson, clipText, pruneRowForeignDirections, familyIsKnown, checkedIsoDate, hostSessionOf, hostSessionObjectOf, visibleSeqsOf, groupRowsByType, typesFromManifest, isTypeIdList, fastIndexTrusted } from './tool-helpers.js'
 import { CONSOLIDATE_TOOL, FAMILY_TOOL, FEEDBACK_TOOL, NOMINATE_TOOL, OBJECT_TOOL, RECALL_TOOL, RECORD_TOOL, REVIEW_TOOL, SKILL_ATTACH_TOOL, TYPE_TOOL } from './tool-schemas.js'
-import { createNominationService } from './m4/nominate-service.js'
 
 const OUTPUT_SCHEMA = { type: 'object', additionalProperties: true }
 // 试用技能的门槛：略高于正式匹配下限，避免把不相关技能当试用塞给模型
@@ -2369,10 +2368,12 @@ export function buildTools(defineTool, config = {}) {
   })
 
   // M4 is opt-in through trusted dependency injection. Existing nine tools keep
-  // exactly their old behavior when config.m4Nomination is absent.
+  // exactly their old behavior when config.m4Nomination is absent. Core only
+  // accepts an already composed executor; plugin.js injects the one owned by
+  // the governed runtime, so this module never imports M4 or persistence code.
   const nominationConfig = config && config.m4Nomination
-  const nominationService = nominationConfig
-    ? (typeof nominationConfig.execute === 'function' ? nominationConfig : createNominationService(nominationConfig))
+  const nominationService = nominationConfig && typeof nominationConfig.execute === 'function'
+    ? nominationConfig
     : null
   const nominateTool = nominationService ? defineTool({
     ...NOMINATE_TOOL,

@@ -15,7 +15,7 @@
  *  - 全量写清理时全局 keep 跨分类共享 basename：两个分类都还有行时不许误删，某个分类清空后
  *    不许被别的分类的同名文件误留（误留会让已删除的行在下次读自愈时复活）；
  *  - 声明分类 created 与行交替（空→行→空）：非空分类的 _index 不得保留 created；
- *  - 锁：陈旧 mtime / 心跳陈旧 / 已死 pid / 新鲜锁 / EPERM 持续 / EPERM 一次后成功，
+ *  - 锁：陈旧 mtime 且无 pid / 活 pid 的旧心跳 / 已死 pid / 新鲜锁 / EPERM 持续 / EPERM 一次后成功，
  *    在 waitMs=0 与 waitMs=1 下的回收次数与最终状态矩阵。
  *
  * 带「[缺陷]」的用例是回归钉死：在当前工作树上会失败（失败消息即证据）；修复后应转绿。
@@ -26,7 +26,7 @@
  * Run: node --test kernel/tests/iter-0270-r7-whitebox.test.mjs
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -677,18 +677,17 @@ function makeStaleLock(dir, ageMs = 5000) {
   return lockDir
 }
 
-function makeHeartbeatStaleLock(dir) {
+function makeLiveOwnerOldHeartbeatLock(dir) {
   const lockDir = lockDirOf(dir)
   fs.mkdirSync(lockDir, { recursive: true })
-  fs.writeFileSync(path.join(lockDir, 'pid'), String(process.pid), 'utf8')
-  fs.writeFileSync(path.join(lockDir, 'heartbeat'), JSON.stringify({ pid: process.pid, at: Date.now() - 20000 }), 'utf8')
+  fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: process.pid, token: 'e'.repeat(32), createdAt: Date.now() - 20000 }), 'utf8')
   return lockDir
 }
 
 function makeDeadPidLock(dir, pid) {
   const lockDir = lockDirOf(dir)
   fs.mkdirSync(lockDir, { recursive: true })
-  fs.writeFileSync(path.join(lockDir, 'pid'), String(pid), 'utf8')
+  fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid, token: 'f'.repeat(32), createdAt: Date.now() }), 'utf8')
   return lockDir
 }
 
@@ -754,57 +753,47 @@ function assertLockResult(label, actual, expected, problems) {
   }
 }
 
-test('R7-L01 锁回收计数矩阵：陈旧 mtime/心跳陈旧/死 pid/新鲜锁/EPERM 持续/EPERM 一次，waitMs=0 与 1 各自确定', async () => {
+test('R7-L01 新 owner 协议矩阵：可验证死亡 owner 才回收；未知/活/损坏锁零写 fail closed；清理失败本次停止', () => {
   const problems = []
   const busy = /正被另一个进程写入/u
+  const dead = spawnSync(process.execPath, ['-e', ''], { windowsHide: true })
+  assert.equal(dead.status, 0)
+  const deadLock = (dir) => makeDeadPidLock(dir, dead.pid)
   const expectations = [
-    { label: '陈旧 mtime waitMs=0', setup: makeStaleLock, waitMs: 0, expected: { runs: 1, removalsAtRun: 1, removals: 2, lockExists: false, error: null } },
-    { label: '陈旧 mtime waitMs=1', setup: makeStaleLock, waitMs: 1, expected: { runs: 1, removalsAtRun: 1, removals: 2, lockExists: false, error: null } },
-    { label: '心跳陈旧 waitMs=0', setup: makeHeartbeatStaleLock, waitMs: 0, expected: { runs: 1, removalsAtRun: 1, removals: 2, lockExists: false, error: null } },
-    { label: '心跳陈旧 waitMs=1', setup: makeHeartbeatStaleLock, waitMs: 1, expected: { runs: 1, removalsAtRun: 1, removals: 2, lockExists: false, error: null } },
-    { label: '新鲜锁 waitMs=0', setup: makeFreshLock, waitMs: 0, expected: { runs: 0, removals: 0, lockExists: true, error: busy } },
-    { label: '新鲜锁 waitMs=1', setup: makeFreshLock, waitMs: 1, expected: { runs: 0, removals: 0, lockExists: true, error: busy } },
-    { label: 'EPERM 持续 waitMs=0', setup: makeStaleLock, waitMs: 0, failRemovals: 'all', expected: { runs: 0, removals: 3, lockExists: true, error: busy } },
-    { label: 'EPERM 持续 waitMs=1', setup: makeStaleLock, waitMs: 1, failRemovals: 'all', expected: { runs: 0, removals: 3, lockExists: true, error: busy } },
-    { label: 'EPERM 一次后成功 waitMs=0', setup: makeStaleLock, waitMs: 0, failRemovals: 1, expected: { runs: 1, removalsAtRun: 2, removals: 3, lockExists: false, error: null } },
-    { label: 'EPERM 一次后成功 waitMs=1', setup: makeStaleLock, waitMs: 1, failRemovals: 1, expected: { runs: 1, removalsAtRun: 2, removals: 3, lockExists: false, error: null } },
+    { label: '旧式无 owner 目录（不再按 mtime 回收）waitMs=0', setup: makeStaleLock, waitMs: 0, expected: { runs: 0, removals: 0, lockExists: true, error: busy } },
+    { label: '旧式无 owner 目录 waitMs=1', setup: makeStaleLock, waitMs: 1, expected: { runs: 0, removals: 0, lockExists: true, error: busy } },
+    { label: '活 pid + 很旧 createdAt waitMs=0', setup: makeLiveOwnerOldHeartbeatLock, waitMs: 0, expected: { runs: 0, removalsAtRun: -1, removals: 0, lockExists: true, error: busy } },
+    { label: '活 pid + 很旧 createdAt waitMs=1', setup: makeLiveOwnerOldHeartbeatLock, waitMs: 1, expected: { runs: 0, removalsAtRun: -1, removals: 0, lockExists: true, error: busy } },
+    { label: '无 owner 新目录 waitMs=0', setup: makeFreshLock, waitMs: 0, expected: { runs: 0, removals: 0, lockExists: true, error: busy } },
+    { label: '无 owner 新目录 waitMs=1', setup: makeFreshLock, waitMs: 1, expected: { runs: 0, removals: 0, lockExists: true, error: busy } },
+    { label: '有效死亡 owner + rm EPERM waitMs=0', setup: deadLock, waitMs: 0, failRemovals: 'all', expected: { runs: 0, removals: 1, lockExists: true, error: busy } },
+    { label: '有效死亡 owner + rm EPERM waitMs=1', setup: deadLock, waitMs: 1, failRemovals: 'all', expected: { runs: 0, removals: 1, lockExists: true, error: busy } },
   ]
-
   for (const item of expectations) {
     const dir = tempDir('lock-matrix')
     try {
       item.setup(dir)
-      const result = measureLock(dir, item.waitMs, { failRemovals: item.failRemovals })
-      assertLockResult(item.label, result, item.expected, problems)
+      assertLockResult(item.label, measureLock(dir, item.waitMs, { failRemovals: item.failRemovals }), item.expected, problems)
     } finally {
       fs.rmSync(lockDirOf(dir), { recursive: true, force: true })
       cleanup(dir)
     }
   }
-
-  // 已死 pid：mtime 是新鲜的，但 pid 文件指向已退出进程 → 立即按陈旧回收一次。
-  const exited = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' })
-  await new Promise((resolve, reject) => {
-    exited.once('exit', resolve)
-    exited.once('error', reject)
-  })
   for (const waitMs of [0, 1]) {
-    const dir = tempDir('lock-dead-pid')
+    const dir = tempDir('lock-dead-owner')
     try {
-      makeDeadPidLock(dir, exited.pid)
-      const result = measureLock(dir, waitMs, {})
-      assertLockResult(`死 pid waitMs=${waitMs}`, result, {
-        runs: 1,
-        removalsAtRun: 1,
-        removals: 2,
-        lockExists: false,
-        error: null,
-      }, problems)
+      makeDeadPidLock(dir, dead.pid)
+      assertLockResult(`死亡 owner waitMs=${waitMs}`, measureLock(dir, waitMs, {}), { runs: 1, removalsAtRun: 1, removals: 2, lockExists: false, error: null }, problems)
     } finally {
       fs.rmSync(lockDirOf(dir), { recursive: true, force: true })
       cleanup(dir)
     }
   }
-
+  const transient = tempDir('lock-dead-transient')
+  try {
+    makeDeadPidLock(transient, dead.pid)
+    assertLockResult('死亡 owner 清理暂时 EPERM：本次 fail closed', measureLock(transient, 1, { failRemovals: 'all' }), { runs: 0, removals: 1, lockExists: true, error: busy }, problems)
+    assertLockResult('后续调用恢复：死亡 owner 可回收', measureLock(transient, 0, {}), { runs: 1, removalsAtRun: 1, removals: 2, lockExists: false, error: null }, problems)
+  } finally { fs.rmSync(lockDirOf(transient), { recursive: true, force: true }); cleanup(transient) }
   assert.deepEqual(problems, [])
 })

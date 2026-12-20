@@ -81,6 +81,7 @@
       "kernel/tests/recall-budget.test.mjs",
       "kernel/tests/usability.test.mjs",
       "kernel/tests/store-safety.test.mjs",
+      "kernel/tests/store-lock-live-owner.test.mjs",
       "kernel/tests/skill-git-lock.test.mjs",
       "kernel/tests/ooxml.test.mjs",
       "kernel/tests/artifact-diff.test.mjs",

@@ -487,18 +487,18 @@ test('R3-F04 同尺寸改内容：指纹变化（mtimeNs/size 组合可感知）
 
 test('R3-K01 瞬时 EPERM ×3：按竞争重试并成功，函数只执行一次，锁目录清理干净', () => {
   const dir = tempDir('lock-eperm')
-  const realMkdir = fs.mkdirSync
+  const realRename = fs.renameSync
   let hits = 0
   let calls = 0
   try {
-    fs.mkdirSync = function patchedMkdir(target, options) {
+    fs.renameSync = function patchedRename(source, target) {
       if (String(target).endsWith('exp-lib.json.lock') && hits < 3) {
         hits += 1
         const error = new Error('模拟 Windows 锁目录删除/创建中间态 EPERM')
         error.code = 'EPERM'
         throw error
       }
-      return realMkdir.call(fs, target, options)
+      return realRename.call(fs, source, target)
     }
 
     const value = withStoreLock(dir, () => {
@@ -514,46 +514,46 @@ test('R3-K01 瞬时 EPERM ×3：按竞争重试并成功，函数只执行一次
     // 释放后还能再次加锁（heldLocks 没被污染）
     assert.equal(withStoreLock(dir, () => 'again', { waitMs: 3000 }), 'again')
   } finally {
-    fs.mkdirSync = realMkdir
+    fs.renameSync = realRename
     cleanup(dir)
   }
 })
 
 test('R3-K02 瞬时 EACCES：同样按竞争重试并成功', () => {
   const dir = tempDir('lock-eacces')
-  const realMkdir = fs.mkdirSync
+  const realRename = fs.renameSync
   let hits = 0
   try {
-    fs.mkdirSync = function patchedMkdir(target, options) {
+    fs.renameSync = function patchedRename(source, target) {
       if (String(target).endsWith('exp-lib.json.lock') && hits < 1) {
         hits += 1
         const error = new Error('模拟只读目录 EACCES')
         error.code = 'EACCES'
         throw error
       }
-      return realMkdir.call(fs, target, options)
+      return realRename.call(fs, source, target)
     }
     assert.equal(withStoreLock(dir, () => 'ok', { waitMs: 3000 }), 'ok')
     assert.equal(hits, 1, 'EACCES 必须被重试')
   } finally {
-    fs.mkdirSync = realMkdir
+    fs.renameSync = realRename
     cleanup(dir)
   }
 })
 
 test('R3-K03 非竞争错误（ENOSPC）立即抛出，不重试、不吞错', () => {
   const dir = tempDir('lock-enospc')
-  const realMkdir = fs.mkdirSync
+  const realRename = fs.renameSync
   let hits = 0
   try {
-    fs.mkdirSync = function patchedMkdir(target, options) {
+    fs.renameSync = function patchedRename(source, target) {
       if (String(target).endsWith('exp-lib.json.lock')) {
         hits += 1
         const error = new Error('模拟磁盘空间不足')
         error.code = 'ENOSPC'
         throw error
       }
-      return realMkdir.call(fs, target, options)
+      return realRename.call(fs, source, target)
     }
     const started = Date.now()
     assert.throws(
@@ -564,7 +564,7 @@ test('R3-K03 非竞争错误（ENOSPC）立即抛出，不重试、不吞错', (
     assert.equal(hits, 1, '非竞争错误不得重试')
     assert.ok(Date.now() - started < 1000, '非竞争错误必须立即失败，不能等满 waitMs')
   } finally {
-    fs.mkdirSync = realMkdir
+    fs.renameSync = realRename
     cleanup(dir)
   }
 })
@@ -575,8 +575,7 @@ test('R3-K04 真占用按 waitMs 超时；同进程重入不互锁', () => {
   try {
     fs.mkdirSync(dir, { recursive: true })
     fs.mkdirSync(liveLock)
-    fs.writeFileSync(path.join(liveLock, 'pid'), String(process.pid), 'utf8')
-    fs.writeFileSync(path.join(liveLock, 'heartbeat'), JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf8')
+    fs.writeFileSync(path.join(liveLock, 'owner.json'), JSON.stringify({ version: 1, pid: process.pid, token: 'a'.repeat(32), createdAt: Date.now() - 600000 }), 'utf8')
 
     const started = Date.now()
     assert.throws(
@@ -614,14 +613,14 @@ import { withStoreLock } from ${JSON.stringify(storeUrl)}
 
 const dataDir = process.argv[2]
 const simCode = process.argv[3] || 'EPERM'
-const realMkdir = fs.mkdirSync
-fs.mkdirSync = function patchedMkdir(target, options) {
+const realRename = fs.renameSync
+fs.renameSync = function patchedRename(source, target) {
   if (String(target).endsWith('exp-lib.json.lock')) {
     const error = new Error('simulated ' + simCode)
     error.code = simCode
     throw error
   }
-  return realMkdir.call(fs, target, options)
+  return realRename.call(fs, source, target)
 }
 const started = Date.now()
 try {

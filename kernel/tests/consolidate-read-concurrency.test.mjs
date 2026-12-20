@@ -49,7 +49,11 @@ test('巩固进行中 engram_recall 读取不阻塞，完成后命中图记忆',
       resolveRef: (ref) => (ref && ref.kind === 'page' ? ingest.pageStore.has(ref.id) : true),
     })
     const llm = async () => {
-      await sleep(120)
+      // 这是给并发读取留的观测窗口，不是产品延迟阈值。原 120ms 在较快的 C 盘
+      // 足够获得多条样本；exFAT 上单次同步 legacy recall 实测可需 40–70ms，
+      // 120ms 只能采到 2–3 条，无法达到本用例要求的最小样本数。延长假 LLM 的
+      // 等待时间仍保持读取是非阻塞的（若被写/锁阻塞只会得到 0 或 1 条）。
+      await sleep(500)
       return JSON.stringify({
         theme: {
           title: '记忆与身份',
@@ -89,7 +93,7 @@ test('巩固进行中 engram_recall 读取不阻塞，完成后命中图记忆',
     assert.equal(result.ok, true)
     assert.equal(result.source, 'llm')
     assert.equal(result.completed, true)
-    assert.ok(reads.length >= 5, 'expected reads while consolidation pending, got ' + reads.length)
+    assert.ok(reads.length >= 5, 'expected reads while consolidation pending, got ' + reads.length + '; samples=' + JSON.stringify(reads.map((row) => Math.round(row.ms * 100) / 100)))
     assert.ok(p95 < 500, 'read p95 too slow: ' + p95.toFixed(2) + 'ms')
     assert.equal(graph.verify().ok, true)
     const final = recall.execute({ intent: '记忆 身份 原话', limit: 3 }, {})

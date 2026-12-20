@@ -551,9 +551,8 @@ test('R10-C1 manifest 丢失且写锁被他进程持有：读明确报锁忙、�
     seedFull(dir, types, [row('ex_a', 'ty_dev', 'base'), row('ex_b', 'ty_dev', 'base')])
     const lockDir = path.join(dir, 'exp-lib.json.lock')
     fs.mkdirSync(lockDir)
-    // 活着的其它进程 + 新鲜心跳：不是陈旧锁，读路径只能降级。
-    fs.writeFileSync(path.join(lockDir, 'pid'), String(process.ppid), 'utf8')
-    fs.writeFileSync(path.join(lockDir, 'heartbeat'), JSON.stringify({ pid: process.ppid, at: Date.now() }), 'utf8')
+    // 活着的父进程是有效 owner：不会过期回收，读路径只能降级。
+    fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: process.ppid, token: 'c'.repeat(32), createdAt: Date.now() }), 'utf8')
     fs.rmSync(path.join(dir, 'manifest.json'))
     const before = snapshot(dir)
     let readError = null

@@ -152,6 +152,7 @@ class RealProcess {
     this.stderr = ''
     this.exited = false
     this.exitCode = null
+    this.initError = null
     const args = [runnerPath, dataDir, mode === 'once' ? '--once' : '--serve']
     this.child = spawn(process.execPath, args, {
       cwd: REPO_ROOT,
@@ -186,12 +187,16 @@ class RealProcess {
     this.child.on('exit', (code, signal) => {
       this.exited = true
       this.exitCode = code
-      this.failAll(new Error(`${this.label} 子进程在回执前退出（code=${code}, signal=${signal}）${this.stderr !== '' ? `；stderr：${this.stderr.slice(0, 500)}` : ''}`))
+      const detail = this.initError !== null ? `；初始化失败：${this.initError.slice(0, 800)}` : ''
+      this.failAll(new Error(`${this.label} 子进程在回执前退出（code=${code}, signal=${signal}）${detail}${this.stderr !== '' ? `；stderr：${this.stderr.slice(0, 500)}` : ''}`))
     })
   }
 
   deliver(payload) {
     if (payload && payload.initError !== undefined) {
+      // 初始化回执 seq 为 null，可能早于 send() 登记 pending；留下原因，
+      // 否则退出后的第一条调用只能看到 exit=3，真正堆栈会丢失。
+      this.initError = String(payload.initError)
       this.failAll(new Error(`${this.label} 子进程初始化失败：${String(payload.initError).slice(0, 800)}`))
       return
     }
@@ -214,7 +219,7 @@ class RealProcess {
   }
 
   send(tool, args, timeoutMs = 120000) {
-    if (this.exited) return Promise.reject(new Error(`${this.label} 已退出，无法调用 ${tool}（exit=${this.exitCode}）`))
+    if (this.exited) return Promise.reject(new Error(`${this.label} 已退出，无法调用 ${tool}（exit=${this.exitCode}）${this.initError !== null ? `；初始化失败：${this.initError.slice(0, 1200)}` : ''}`))
     const seq = this.seq + 1
     this.seq = seq
     return new Promise((resolve, reject) => {
@@ -464,13 +469,18 @@ try {
   /* ------------------------------------------------------------------------ */
 
   await check('S5-A6 A 原地 engram_family rename 写断言→写断言新：行与族一起改', async () => {
-    mtimeBeforeRename = fs.statSync(path.join(dataDir, 'tag-registry.json')).mtimeMs
+    const registryFile = path.join(dataDir, 'tag-registry.json')
+    const registryBeforeRename = fs.readFileSync(registryFile, 'utf8')
+    mtimeBeforeRename = fs.statSync(registryFile).mtimeMs
     const receipt = await callTool(A, 'engram_family', { action: 'rename', family: WA, newName: WA_NEW })
     assert.equal(receipt.target, WA_NEW, `rename 目标不对：${JSON.stringify(receipt)}`)
     assert.deepEqual(receipt.sources, [WA], `rename 来源不对：${JSON.stringify(receipt)}`)
-    const mtimeAfter = fs.statSync(path.join(dataDir, 'tag-registry.json')).mtimeMs
-    assert.ok(mtimeAfter > mtimeBeforeRename,
-      `rename 后词表 mtime 没变（${mtimeBeforeRename} → ${mtimeAfter}），B 的 mtime 重载前提不成立`)
+    const mtimeAfter = fs.statSync(registryFile).mtimeMs
+    // exFAT 的 mtime 粒度粗到一个写入周期内可能不变；产品按内容指纹发现跨进程改动，
+    // 不能把严格 mtime 前进当作重载前提。这里验证内容变了且 mtime 没倒退，
+    // B 是否真的在不重启时识别到变化由下面的 B4/B5 行为断言。
+    assert.notEqual(fs.readFileSync(registryFile, 'utf8'), registryBeforeRename, 'rename 后词表内容没变')
+    assert.ok(mtimeAfter >= mtimeBeforeRename, `rename 后词表 mtime 倒退（${mtimeBeforeRename} → ${mtimeAfter}）`)
     for (const row of visibleRows()) {
       assert.equal(normalizeFamilyName(row.family), WA_NEW, `rename 后行族没改：${JSON.stringify(row.family)}（${row.id}）`)
     }

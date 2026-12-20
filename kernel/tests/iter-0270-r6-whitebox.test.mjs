@@ -15,8 +15,8 @@
  *    组合字符、ZWJ 序列在「码点截断 40」下的行为与落盘唯一性；
  *  - `_index.created`：多次全量写/局部写/其他分类写/重建后的字节稳定性，以及局部写给
  *    「未触及但缺索引/缺 _type 的非空分类」补 created 空索引的错误口径；
- *  - 锁：真实占用目录下连续 3 次调用的回收次数确定性；模拟只读目录（rmSync EPERM）下
- *    每次调用各自封顶 3 次；第 3 次回收成功；锁路径被普通文件占用时零回收。
+ *  - 锁：不可验证旧目录 fail closed；死亡 owner 清理失败时每次仅尝试一次并人工清理报错；
+ *    下一次恢复后成功；锁路径被普通文件占用时零回收。
  *
  * 带「[缺陷]」的用例是**回归钉死**：在 HEAD d2e11b7 上会失败（详见失败消息与 _tmp 日志），
  * 修复后应转绿；其余用例是既有契约/边界，失败即为回归。
@@ -27,7 +27,7 @@
  * Run: node --test kernel/tests/iter-0270-r6-whitebox.test.mjs
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -965,7 +965,7 @@ test('R6-C03 [缺陷] 局部写给未触及的非空分类补 created 空索引�
  * 五、锁回收 3 次上限的确定性
  * ════════════════════════════════════════════════════════════════════════ */
 
-test('R6-L01 真实占用目录 + 连续 3 次调用：每次恰好回收 3 次、函数不执行、锁不消失；释放后可加锁', async () => {
+test('R6-L01 不可验证的旧目录锁：fail closed 人工清理、零回收删除；显式移除后可加锁', async () => {
   const dir = tempDir('lock-occupied-repeat')
   let child = null
   try {
@@ -978,15 +978,18 @@ test('R6-L01 真实占用目录 + 连续 3 次调用：每次恰好回收 3 次�
         return 'never'
       }, { waitMs: 0 }))
       assert.ok(measured.error, `第 ${attempt + 1} 次应抛锁忙`)
-      assert.match(String(measured.error.message), /正被另一个进程写入/u)
-      assert.equal(measured.calls, 3, `第 ${attempt + 1} 次回收尝试必须恰好 3 次（实际 ${measured.calls}）`)
+      assert.equal(measured.error.code, 'STORE_LOCK_MANUAL_CLEANUP')
+      assert.match(String(measured.error.message), /人工清理/u)
+      assert.equal(measured.calls, 0, '不可验证的锁不得尝试删除')
       assert.equal(calls, 0, '锁忙时不得执行锁内函数')
-      assert.equal(fs.existsSync(lockDir), true, '删不掉的锁目录应保留')
+      assert.equal(fs.existsSync(lockDir), true, '锁目录必须保留')
     }
     await releaseDirHolder(child)
     child = null
-    const acquired = withStoreLock(dir, () => 'after-release', { waitMs: 0 })
-    assert.equal(acquired, 'after-release', '占用解除后残留锁应能回收并加锁')
+    assert.throws(() => withStoreLock(dir, () => 'unsafe'), (e) => e.code === 'STORE_LOCK_MANUAL_CLEANUP')
+    fs.rmSync(lockDir, { recursive: true, force: true })
+    const acquired = withStoreLock(dir, () => 'after-explicit-cleanup', { waitMs: 0 })
+    assert.equal(acquired, 'after-explicit-cleanup')
     assert.equal(fs.existsSync(lockDir), false, '持锁结束必须清理锁目录')
   } finally {
     await releaseDirHolder(child)
@@ -995,9 +998,13 @@ test('R6-L01 真实占用目录 + 连续 3 次调用：每次恰好回收 3 次�
   }
 })
 
-test('R6-L02 模拟只读目录（rmSync EPERM）：每次调用各自封顶 3 次、无跨调用累积；恢复后可加锁', () => {
+test('R6-L02 死亡 owner + rmSync EPERM：每次调用只尝试一次回收并人工清理报错，不进入临界区；恢复后可回收', () => {
   const dir = tempDir('lock-readonly-repeat')
-  const lockDir = writeStaleLock(dir, 5000)
+  const lockDir = `${storeFile(dir)}.lock`
+  const dead = spawnSync(process.execPath, ['-e', ''], { windowsHide: true })
+  assert.equal(dead.status, 0)
+  fs.mkdirSync(lockDir, { recursive: true })
+  fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: dead.pid, token: 'e'.repeat(32), createdAt: Date.now() }), 'utf8')
   const original = fs.rmSync
   let attempts = 0
   fs.rmSync = function patchedRm(targetPath, options) {
@@ -1011,30 +1018,18 @@ test('R6-L02 模拟只读目录（rmSync EPERM）：每次调用各自封顶 3 �
   }
   try {
     for (let round = 0; round < 3; round += 1) {
-      const before = attempts
       let calls = 0
-      let error = null
-      try {
-        withStoreLock(dir, () => {
-          calls += 1
-          return 'never'
-        }, { waitMs: 0 })
-      } catch (caught) {
-        error = caught
-      }
-      assert.ok(error !== null, `第 ${round + 1} 次应抛锁忙`)
-      assert.match(String(error.message), /正被另一个进程写入/u)
-      assert.equal(attempts - before, 3, `第 ${round + 1} 次必须恰好尝试 3 次回收（实际 ${attempts - before}）`)
+      assert.throws(() => withStoreLock(dir, () => { calls += 1 }, { waitMs: 0 }), (e) => e.code === 'STORE_LOCK_MANUAL_CLEANUP' && /清理旧锁目录失败/u.test(e.message))
       assert.equal(calls, 0)
       assert.equal(fs.existsSync(lockDir), true)
     }
-    assert.equal(attempts, 9, '3 次调用共 9 次回收尝试，说明计数按调用重置、没有跨调用累积')
+    assert.equal(attempts, 3, '每次调用只尝试一次回收；不会用重复 rm 硬抢')
   } finally {
     fs.rmSync = original
   }
   try {
     const value = withStoreLock(dir, () => 'recovered', { waitMs: 0 })
-    assert.equal(value, 'recovered', '只读解除后残留锁应能回收并加锁')
+    assert.equal(value, 'recovered', '只读解除后死亡 owner 应能回收并加锁')
     assert.equal(fs.existsSync(lockDir), false)
   } finally {
     fs.rmSync(lockDir, { recursive: true, force: true })
@@ -1042,15 +1037,19 @@ test('R6-L02 模拟只读目录（rmSync EPERM）：每次调用各自封顶 3 �
   }
 })
 
-test('R6-L03 第 3 次回收才成功：上限内可完成加锁，函数只执行一次，最终清理锁目录', () => {
+test('R6-L03 死亡 owner 清理短暂 EPERM：本次 fail closed，下一次恢复后可回收，函数恰好执行一次', () => {
   const dir = tempDir('lock-third-success')
-  const lockDir = writeStaleLock(dir, 5000)
+  const lockDir = `${storeFile(dir)}.lock`
+  const dead = spawnSync(process.execPath, ['-e', ''], { windowsHide: true })
+  assert.equal(dead.status, 0)
+  fs.mkdirSync(lockDir, { recursive: true })
+  fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: dead.pid, token: 'f'.repeat(32), createdAt: Date.now() }), 'utf8')
   const original = fs.rmSync
   let attempts = 0
   fs.rmSync = function patchedRm(targetPath, options) {
     if (path.resolve(String(targetPath)) === path.resolve(lockDir)) {
       attempts += 1
-      if (attempts <= 2) {
+      if (attempts <= 1) {
         const error = new Error('EPERM: simulated read-only directory')
         error.code = 'EPERM'
         throw error
@@ -1059,6 +1058,7 @@ test('R6-L03 第 3 次回收才成功：上限内可完成加锁，函数只执�
     return original.call(fs, targetPath, options)
   }
   try {
+    assert.throws(() => withStoreLock(dir, () => 'not-entered', { waitMs: 0 }), (e) => e.code === 'STORE_LOCK_MANUAL_CLEANUP')
     let calls = 0
     const value = withStoreLock(dir, () => {
       calls += 1
@@ -1066,7 +1066,7 @@ test('R6-L03 第 3 次回收才成功：上限内可完成加锁，函数只执�
     }, { waitMs: 0 })
     assert.equal(value, 'ok')
     assert.equal(calls, 1, '锁内函数只能执行一次')
-    assert.equal(attempts, 4, `前 3 次回收中第 3 次成功，加锁后 finally 再清一次，共 4 次 rm（实际 ${attempts}）`)
+    assert.equal(attempts, 3, '失败一次，下一次回收一次，释放一次；无失败后的重复 rm')
     assert.equal(fs.existsSync(lockDir), false, '持锁结束必须清理锁目录')
   } finally {
     fs.rmSync = original

@@ -515,11 +515,12 @@ check('B2 外部新增方向（同一文件再写一次）：mtime 变化即重�
 
 check('B3 mtime 被强制不变时返回 false：缓存不失效、内容变化不可见（记录为口径上界，不是本轮缺陷）', () => {
   const dir = newDir('mtime-pinned')
-  const T1 = 1700000600
-  writeWordlist(dir, [{ name: '契约断言', facet: 'direction', description: '', aliases: [], family: '写断言' }], T1)
+  // writeWordlist 接收毫秒时间戳；1700000600 会被当成 1970 年（低于 exFAT 可表达范围而 EINVAL）。
+  const pinned = 1700000600000
+  writeWordlist(dir, [{ name: '契约断言', facet: 'direction', description: '', aliases: [], family: '写断言' }], pinned)
   assert.equal(ensureTagOverrides(dir), true)
   // 内容改了但把 mtime 钉回同一个值：按内容指纹缓存也必须认出变化并重载（不能只靠 mtime）。
-  writeWordlist(dir, [{ name: '契约断言', facet: 'direction', description: '', aliases: [], family: '跑测试' }], T1)
+  writeWordlist(dir, [{ name: '契约断言', facet: 'direction', description: '', aliases: [], family: '跑测试' }], pinned)
   assert.equal(ensureTagOverrides(dir), true, '同 mtime 但内容变了应重载（不能只靠 mtime）')
   assert.equal(directionFamilyOf('契约断言'), '跑测试', '同 mtime 内容变化也必须可见')
 })

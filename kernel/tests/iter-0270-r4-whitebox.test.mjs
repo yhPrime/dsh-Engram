@@ -27,6 +27,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { spawnSync } from 'node:child_process'
 
 import { readManifest, readStore, storeFile, withStoreLock, writeStore } from '../store.js'
 import {
@@ -638,9 +639,8 @@ test('R4-K02 活锁 + waitMs 0/1/50ms：都必须按边界超时报错，不执�
   try {
     fs.mkdirSync(dir, { recursive: true })
     fs.mkdirSync(lockDir)
-    fs.writeFileSync(path.join(lockDir, 'pid'), String(process.pid), 'utf8')
-    fs.writeFileSync(path.join(lockDir, 'heartbeat'), JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf8')
-    const pidBefore = fs.readFileSync(path.join(lockDir, 'pid'), 'utf8')
+    fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: process.pid, token: 'b'.repeat(32), createdAt: Date.now() - 120000 }), 'utf8')
+    const ownerBefore = fs.readFileSync(path.join(lockDir, 'owner.json'), 'utf8')
 
     for (const waitMs of [0, 1, 50]) {
       let calls = 0
@@ -656,7 +656,7 @@ test('R4-K02 活锁 + waitMs 0/1/50ms：都必须按边界超时报错，不执�
       assert.ok(elapsed <= waitMs + 400, `waitMs=${waitMs}：不得长时间空转（实际 ${elapsed}ms）`)
     }
     assert.equal(fs.existsSync(lockDir), true, '活锁不得被误删')
-    assert.equal(fs.readFileSync(path.join(lockDir, 'pid'), 'utf8'), pidBefore, '活锁的 pid 文件不得被改写')
+    assert.equal(fs.readFileSync(path.join(lockDir, 'owner.json'), 'utf8'), ownerBefore, '活锁的 owner.json 不得被改写')
 
     fs.rmSync(lockDir, { recursive: true, force: true })
     assert.equal(withStoreLock(dir, () => 'after', { waitMs: 0 }), 'after', '活锁移走后必须能立即加锁')
@@ -676,15 +676,15 @@ test('R4-K03 同进程重入在 waitMs=0 下不互锁，结束后锁目录清理
   }
 })
 
-test('R4-K04 [缺陷] 残留锁 + waitMs=0：同一输入必须确定性回收（当前约一半抛锁忙，一半抢到）', () => {
+test('R4-K04 可验证死亡 owner 的残留目录锁 + waitMs=0：确定性回收；无可验证 owner 的旧残留 fail closed', () => {
   const dir = tempDir('lock-stale-zero')
+  const dead = spawnSync(process.execPath, ['-e', ''], { windowsHide: true })
+  assert.equal(dead.status, 0)
   try {
-    // 先证明残留锁本身可回收（waitMs>0 的路径）——把缺陷限定在 waitMs=0 边界。
     const warmLock = `${storeFile(dir)}.lock`
     fs.mkdirSync(warmLock, { recursive: true })
-    const old = new Date(Date.now() - 3000)
-    fs.utimesSync(warmLock, old, old)
-    assert.equal(withStoreLock(dir, () => 'warm', { waitMs: 200 }), 'warm', '前置：waitMs=200 时残留锁必须被回收')
+    fs.writeFileSync(path.join(warmLock, 'owner.json'), JSON.stringify({ version: 1, pid: dead.pid, token: 'c'.repeat(32), createdAt: Date.now() }), 'utf8')
+    assert.equal(withStoreLock(dir, () => 'warm', { waitMs: 200 }), 'warm', '前置：死亡 owner 的残留锁可回收')
   } finally {
     cleanup(dir)
   }
@@ -696,8 +696,7 @@ test('R4-K04 [缺陷] 残留锁 + waitMs=0：同一输入必须确定性回收�
     try {
       const lockDir = `${storeFile(one)}.lock`
       fs.mkdirSync(lockDir, { recursive: true })
-      const old = new Date(Date.now() - 3000)
-      fs.utimesSync(lockDir, old, old)
+      fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: dead.pid, token: 'd'.repeat(32), createdAt: Date.now() }), 'utf8')
       try {
         const value = withStoreLock(one, () => {
           calls += 1
@@ -719,9 +718,17 @@ test('R4-K04 [缺陷] 残留锁 + waitMs=0：同一输入必须确定性回收�
   assert.deepEqual(
     outcomes,
     Array.from({ length: 40 }, () => 'acquired'),
-    `残留锁（无 pid/心跳、mtime 3s 前）+ waitMs=0 必须每次都回收：40 次结果=${JSON.stringify(counts)}，`
-    + `锁内函数执行 ${calls}/40 次。当前实现先判 deadline 再清残留锁，结果取决于是否跨过毫秒边界（不确定）。`,
+    `可验证死亡 owner 的残留目录锁 + waitMs=0 必须确定性回收：40 次结果=${JSON.stringify(counts)}，锁内函数执行 ${calls}/40 次。`,
   )
+  const legacy = tempDir('lock-legacy-unknown')
+  try {
+    const lockDir = `${storeFile(legacy)}.lock`
+    fs.mkdirSync(lockDir, { recursive: true })
+    const old = new Date(Date.now() - 3000)
+    fs.utimesSync(lockDir, old, old)
+    assert.throws(() => withStoreLock(legacy, () => { throw new Error('must not enter') }, { waitMs: 0 }), (error) => error.code === 'STORE_LOCK_MANUAL_CLEANUP')
+    assert.equal(fs.existsSync(lockDir), true)
+  } finally { cleanup(legacy) }
 })
 
 /* ════════════════════════════════════════════════════════════════════════

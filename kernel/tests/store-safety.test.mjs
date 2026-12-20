@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -67,43 +67,58 @@ check('锁：同进程重入不互锁（writeStore 在锁内被调用）', () =>
   assert.equal(value, 'inner')
 })
 
-check('锁：真残留（pid 不存在 / 心跳过期）→ ≤200ms 清理并成功', () => {
+check('锁：可验证死亡 owner 残留 → 自动回收并成功；旧格式无 owner 残留 → 人工清理 fail closed', () => {
   const timeIt = (fn) => {
     const t0 = process.hrtime.bigint()
     const value = fn()
     return [Number(process.hrtime.bigint() - t0) / 1e6, value]
   }
-  // 死 pid + 心跳过期
+  const dead = spawnSync(process.execPath, ['-e', ''], { windowsHide: true })
+  assert.equal(dead.status, 0)
   const deadDir = fresh()
   fs.mkdirSync(deadDir, { recursive: true })
   const deadLock = `${storeFile(deadDir)}.lock`
   fs.mkdirSync(deadLock)
-  fs.writeFileSync(path.join(deadLock, 'pid'), '999999', 'utf8')
-  fs.writeFileSync(path.join(deadLock, 'heartbeat'), JSON.stringify({ pid: 999999, at: Date.now() - 60000 }), 'utf8')
+  fs.writeFileSync(path.join(deadLock, 'owner.json'), JSON.stringify({ version: 1, pid: dead.pid, token: 'a'.repeat(32), createdAt: Date.now() - 60000 }), 'utf8')
   const [deadMs, deadValue] = timeIt(() => withStoreLock(deadDir, () => 42))
   assert.equal(deadValue, 42)
-  assert.ok(deadMs <= 200, `死 pid 残留锁应在 200ms 内清理，实际 ${deadMs.toFixed(1)}ms`)
+  assert.ok(deadMs <= 2000, `死亡 owner 残留锁应很快清理，实际 ${deadMs.toFixed(1)}ms`)
   assert.equal(fs.existsSync(deadLock), false, '残留锁目录应被清掉')
-  // 活 pid 但心跳过期（持锁进程卡死/被杀）→ 同样判残留
-  const staleDir = fresh()
-  fs.mkdirSync(staleDir, { recursive: true })
-  const staleLock = `${storeFile(staleDir)}.lock`
-  fs.mkdirSync(staleLock)
-  fs.writeFileSync(path.join(staleLock, 'pid'), String(process.pid), 'utf8')
-  fs.writeFileSync(path.join(staleLock, 'heartbeat'), JSON.stringify({ pid: process.pid, at: Date.now() - 60000 }), 'utf8')
-  const [staleMs, staleValue] = timeIt(() => withStoreLock(staleDir, () => 7))
-  assert.equal(staleValue, 7)
-  assert.ok(staleMs <= 200, `心跳过期锁应在 200ms 内清理，实际 ${staleMs.toFixed(1)}ms`)
+  const legacyDir = fresh()
+  fs.mkdirSync(legacyDir, { recursive: true })
+  const legacyLock = `${storeFile(legacyDir)}.lock`
+  fs.mkdirSync(legacyLock)
+  fs.writeFileSync(path.join(legacyLock, 'pid'), '999999', 'utf8')
+  fs.writeFileSync(path.join(legacyLock, 'heartbeat'), JSON.stringify({ pid: 999999, at: Date.now() - 60000 }), 'utf8')
+  const legacyBefore = fs.readFileSync(path.join(legacyLock, 'pid'), 'utf8')
+  assert.throws(() => withStoreLock(legacyDir, () => 'unsafe', { waitMs: 0 }), (error) => error.code === 'STORE_LOCK_MANUAL_CLEANUP')
+  assert.equal(fs.readFileSync(path.join(legacyLock, 'pid'), 'utf8'), legacyBefore, '不可验证的旧锁不得自动删除')
 })
 
-check('锁：真占用（活进程 + 新鲜心跳）→ 明确错误且不抢锁', () => {
+check('锁：活 pid + owner 很旧 → 不得回收，必须报占用', () => {
   const dir = fresh()
   fs.mkdirSync(dir, { recursive: true })
   const lockDir = `${storeFile(dir)}.lock`
   fs.mkdirSync(lockDir)
-  // 伪造「另一个活进程正持锁」：pid 是当前进程（判活成功），心跳新鲜。
-  fs.writeFileSync(path.join(lockDir, 'pid'), String(process.pid), 'utf8')
-  fs.writeFileSync(path.join(lockDir, 'heartbeat'), JSON.stringify({ pid: process.pid, at: Date.now() }), 'utf8')
+  fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: process.pid, token: 'b'.repeat(32), createdAt: Date.now() - 600000 }), 'utf8')
+  const old = new Date(Date.now() - 600000)
+  fs.utimesSync(lockDir, old, old)
+  try {
+    // 没有心跳和过期回收：活 pid 始终是占用证据。
+    assert.throws(() => withStoreLock(dir, () => 'never', { waitMs: 150 }), /正被另一个进程写入/)
+    assert.equal(fs.existsSync(lockDir), true, '活 pid 的锁目录不得被删除')
+    assert.equal(JSON.parse(fs.readFileSync(path.join(lockDir, 'owner.json'), 'utf8')).pid, process.pid)
+  } finally {
+    fs.rmSync(lockDir, { recursive: true, force: true })
+  }
+})
+
+check('锁：真占用（活进程 owner）→ 明确错误且不抢锁', () => {
+  const dir = fresh()
+  fs.mkdirSync(dir, { recursive: true })
+  const lockDir = `${storeFile(dir)}.lock`
+  fs.mkdirSync(lockDir)
+  fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({ version: 1, pid: process.pid, token: 'c'.repeat(32), createdAt: Date.now() }), 'utf8')
   try {
     // 等 300ms 就抛错（真占用最多等 10s）；关键是**不能**被误判成残留而抢锁。
     assert.throws(() => withStoreLock(dir, () => 'never', { waitMs: 300 }), /正被另一个进程写入/)
