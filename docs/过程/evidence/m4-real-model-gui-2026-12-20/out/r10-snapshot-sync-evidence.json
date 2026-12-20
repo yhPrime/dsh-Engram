@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-20T07:51:55.830Z",
+  "reason": "isolated copied plugin snapshot still contained maxTokens 1024 default; repo dev had newer files",
+  "scope": "only isolated ROOT/home/profiles/desktop/node_modules/dsh-engram",
+  "repo": "C:\\Users\\yh\\Documents\\workSpace\\Public AI Agent workspace\\WorkDeepSeek\\插件\\dsh-engram",
+  "snapshot": "D:\\DSH-data\\tmp\\m4-gui-model-r10-20261220\\home\\profiles\\desktop\\node_modules\\dsh-engram",
+  "files": [
+    {
+      "rel": "kernel/rules/rule-review-schemas.js",
+      "repoBytes": 36025,
+      "snapBytes": 36025,
+      "repoMtimeUtc": "2026-12-20T07:45:18.092Z",
+      "snapMtimeUtc": "2026-12-20T07:51:56.000Z",
+      "repoSha256": "7c8059c29795d80fc8b0304ae5b36d722c40f67301cddef3d5b72d5f78b73888",
+      "snapSha256": "7c8059c29795d80fc8b0304ae5b36d722c40f67301cddef3d5b72d5f78b73888",
+      "beforeSha256": "8d9e619ed939af49f8c450ec2a512111c980b11312478f69e2255907c0b66289",
+      "equal": true
+    },
+    {
+      "rel": "kernel/rules/rule-review-provider.js",
+      "repoBytes": 19518,
+      "snapBytes": 19518,
+      "repoMtimeUtc": "2026-12-20T07:34:57.753Z",
+      "snapMtimeUtc": "2026-12-20T07:51:56.000Z",
+      "repoSha256": "b9aef11186a2df31924897ffd76e83a533b82f9e9aa7a582ca3ede7feccce926",
+      "snapSha256": "b9aef11186a2df31924897ffd76e83a533b82f9e9aa7a582ca3ede7feccce926",
+      "beforeSha256": "3d4f5b45e3339f2b2207088538fc182918f228268434e726f9f23321abec4ea4",
+      "equal": true
+    },
+    {
+      "rel": "kernel/rules/rule-service.js",
+      "repoBytes": 83925,
+      "snapBytes": 83925,
+      "repoMtimeUtc": "2026-12-20T07:37:09.679Z",
+      "snapMtimeUtc": "2026-12-20T07:51:56.000Z",
+      "repoSha256": "5cc688d55b8f76447d5ff097379b338abb3c8c9a1600f5bd5a5f78e6e578e133",
+      "snapSha256": "5cc688d55b8f76447d5ff097379b338abb3c8c9a1600f5bd5a5f78e6e578e133",
+      "beforeSha256": "bd16c6525c6b73b78415b1ecb978a0202f466383b37adc0a37196fd5d9440673",
+      "equal": true
+    },
+    {
+      "rel": "kernel/rules/rule-permanence-guard.js",
+      "repoBytes": 14529,
+      "snapBytes": 14529,
+      "repoMtimeUtc": "2026-12-20T07:51:53.010Z",
+      "snapMtimeUtc": "2026-12-20T07:51:56.000Z",
+      "repoSha256": "dcf533b29c42867be1a284a45e0b7b9664e01ec256f0f503b3487abc24f13c03",
+      "snapSha256": "dcf533b29c42867be1a284a45e0b7b9664e01ec256f0f503b3487abc24f13c03",
+      "beforeSha256": null,
+      "equal": true
+    }
+  ],
+  "allFourEqualRepoAfterCopy": true
+}

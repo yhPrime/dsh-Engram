@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-12-20T07:30:15.991Z",
+  "origin": "http://127.0.0.1:55197",
+  "tempRoot": "D:\\DSH-data\\tmp\\m4-gui-model-r10-20261220",
+  "launcherPid": 11108,
+  "repoHead": "4207d52189b6f02d6a0b40c70d1814ad347ce9f8",
+  "health": {
+    "sessionId": "session-3df8d840-0391-4bb7-8914-f62d309a39ec",
+    "title": "M4 R10 真实模型健康验收（隔离合成）",
+    "userText": "【隔离合成健康检查】请只回复：真实模型健康检查通过。",
+    "assistantText": "真实模型健康检查通过。",
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "finishReason": "stop",
+    "usage": {
+      "inputTokens": 22031,
+      "outputTokens": 23,
+      "totalTokens": 22054
+    },
+    "turnEnd": "completed",
+    "seq": 19
+  },
+  "fixture": {
+    "ok": true,
+    "liveListCount": 6,
+    "dbFile": "engram.sqlite3"
+  },
+  "keyPolicy": "env only from repo root key.txt into own child environment, not persisted/printed"
+}

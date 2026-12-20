@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "capturedAtUtc": "2026-12-20T08:05:18.085Z",
+  "source": "Read-only GET via own isolated loopback /exp-ui/api/m4/rules/<ruleId>; Lead m03202 requested complete ambiguities for keyboard-driven GUI operation",
+  "httpStatus": 200,
+  "redaction": "Synthetic rule/fixture only; no token, cookie, API key, or credential included",
+  "rule": {
+    "ruleId": "m4m_cf62b429-746f-4f5e-b5ef-800dd3a1c400",
+    "activationState": "clarify",
+    "activeVersionId": null,
+    "currentVersionId": "m4mv_ff9330ea-2fb5-4a59-88aa-d1e48847e10b",
+    "versionId": "m4mv_ff9330ea-2fb5-4a59-88aa-d1e48847e10b",
+    "originalText": "以后每次回答都先给出结论，再补充必要步骤。",
+    "confirmedText": "以后每次回答都先给出结论，再补充必要步骤。",
+    "text": "以后每次回答都先给出结论，再补充必要步骤。",
+    "revision": 1,
+    "nextAction": "arbitrate_or_confirm_final",
+    "canConfirmFinal": true,
+    "canRetryReview": false,
+    "canWithdraw": true,
+    "canArbitrate": true,
+    "canSubmitInitial": false,
+    "unresolvedFindings": 4,
+    "activationBlockers": [
+      {
+        "code": "M4_ACTIVATION_BLOCKED",
+        "message": "rule must be passed_staged before activation (state=clarify)",
+        "details": {
+          "reason": "STATE_NOT_STAGED",
+          "activationState": "clarify"
+        }
+      },
+      {
+        "code": "M4_REVIEW_NOT_PASS",
+        "message": "latest rule review verdict is clarify; only pass can activate",
+        "details": {
+          "status": "clarify"
+        }
+      },
+      {
+        "code": "M4_CONFLICT_UNRESOLVED",
+        "message": "an ambiguity/conflict finding has no user decision",
+        "details": {
+          "reviewId": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+          "findingId": "rf_a_449b49f5-f068-48fe-8129-54aada1fd36e"
+        }
+      },
+      {
+        "code": "M4_CONFLICT_UNRESOLVED",
+        "message": "an ambiguity/conflict finding has no user decision",
+        "details": {
+          "reviewId": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+          "findingId": "rf_a_e8a98b64-a75e-4add-b79f-434f467ae0e2"
+        }
+      },
+      {
+        "code": "M4_CONFLICT_UNRESOLVED",
+        "message": "an ambiguity/conflict finding has no user decision",
+        "details": {
+          "reviewId": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+          "findingId": "rf_a_d785fc99-9309-445a-aaa8-de8ccc951175"
+        }
+      },
+      {
+        "code": "M4_CONFLICT_UNRESOLVED",
+        "message": "an ambiguity/conflict finding has no user decision",
+        "details": {
+          "reviewId": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+          "findingId": "rf_a_36332cbf-e070-4a4b-b60b-16ebced77251"
+        }
+      }
+    ]
+  },
+  "latestReview": {
+    "reviewId": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+    "status": "clarify",
+    "verdict": "clarify",
+    "summary": "规则要求每次回答先结论后步骤，无冲突；但“每次回答”“先给出结论”“必要步骤”的适用范围与判定标准不够明确，需澄清。",
+    "notes": null,
+    "error": null,
+    "errorCode": null,
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "route": null,
+    "finish": null,
+    "startedAt": "2026-12-20T08:03:53.219Z",
+    "finishedAt": "2026-12-20T08:03:58.985Z",
+    "latencyMs": 5766,
+    "usage": {
+      "inputTokens": 192,
+      "outputTokens": 1308,
+      "reasoningTokens": null,
+      "totalTokens": 2396
+    },
+    "promptVersion": "rule-review-prompt-v1",
+    "promptHash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+    "reviewedTextHash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+    "inputHash": "b3b65c950a8ba0797d0bbf7172f498d9f3402cdd8f4b844bc492726ab76a80eb",
+    "baseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "conflicts": [],
+    "ambiguities": [
+      {
+        "findingId": "rf_a_449b49f5-f068-48fe-8129-54aada1fd36e",
+        "kind": "ambiguity",
+        "snippet": "每次回答",
+        "start": 2,
+        "end": 6,
+        "issue": "quantifier",
+        "interpretations": [
+          {
+            "consequence": "即使是“好的”“请补充信息”这类极短回复，也必须先写出一个结论式句子，可能造成冗余。",
+            "understanding": "适用于所有回复，包括简短确认、澄清提问、代码片段或纯列表输出。"
+          },
+          {
+            "consequence": "需自行判断何为“实质性回答”，执行时容易出现不同人对边界理解不一。",
+            "understanding": "仅适用于需要分析或给出方案的实质性回答，简短确认与澄清提问除外。"
+          }
+        ],
+        "question": "“每次回答”是否包括简短确认、澄清提问或纯代码/纯列表等非分析性回复？",
+        "options": [
+          {
+            "label": "全部回复",
+            "text": "所有回复都适用，包括简短确认和澄清提问。"
+          },
+          {
+            "label": "仅实质性回复",
+            "text": "仅适用于需要给出分析或方案的实质性回答，简短确认与澄清提问除外。"
+          }
+        ]
+      },
+      {
+        "findingId": "rf_a_e8a98b64-a75e-4add-b79f-434f467ae0e2",
+        "kind": "ambiguity",
+        "snippet": "先给出结论",
+        "start": 7,
+        "end": 12,
+        "issue": "task_nature",
+        "interpretations": [
+          {
+            "consequence": "回答开头必须是一句可被当作结论的话，哪怕只是说明无法下结论。",
+            "understanding": "当信息不足或任务本身是提问时，第一句仍应给出一个结论（如“目前无法确定，需你确认X”）。"
+          },
+          {
+            "consequence": "边界取决于是否有“结论”，执行时需自行判断，可能导致有时不写结论。",
+            "understanding": "只有在确实存在结论时才需先写结论；若只是澄清提问，则可直接提问。"
+          }
+        ],
+        "question": "当信息不足、无法给出结论或只是在提问澄清时，是否仍需在开头给出一个“暂时结论/说明”？",
+        "options": [
+          {
+            "label": "仍写结论句",
+            "text": "即使无法结论，开头也先写一句如“目前无法确定，需你确认X”。"
+          },
+          {
+            "label": "可跳过",
+            "text": "无结论时可直接提问澄清，不必先写结论句。"
+          }
+        ]
+      },
+      {
+        "findingId": "rf_a_d785fc99-9309-445a-aaa8-de8ccc951175",
+        "kind": "ambiguity",
+        "snippet": "必要步骤",
+        "start": 16,
+        "end": 20,
+        "issue": "success_criteria",
+        "interpretations": [
+          {
+            "consequence": "回答应精简，仅保留关键步骤，省略背景与可选优化。",
+            "understanding": "只补充支撑结论所必需的步骤，越少越好，不含额外背景或可选建议。"
+          },
+          {
+            "consequence": "回答篇幅可能较长，且不同回答者标准不一。",
+            "understanding": "“必要”由回答者按常规完整性判断，通常包含关键步骤及必要说明。"
+          }
+        ],
+        "question": "“必要步骤”的取舍标准是什么：仅列最小可执行步骤，还是可包含必要说明与背景？",
+        "options": [
+          {
+            "label": "最小步骤",
+            "text": "只列支撑结论所必需的最小步骤，省略背景和可选建议。"
+          },
+          {
+            "label": "含必要说明",
+            "text": "可包含理解结论所必需的说明与背景，但仍不写无关内容。"
+          }
+        ]
+      },
+      {
+        "findingId": "rf_a_36332cbf-e070-4a4b-b60b-16ebced77251",
+        "kind": "ambiguity",
+        "snippet": "以后",
+        "start": 0,
+        "end": 2,
+        "issue": "time",
+        "interpretations": [
+          {
+            "consequence": "本轮之前的回复无需调整。",
+            "understanding": "从下一条回复开始生效，当前对话中此前的回复不追溯。"
+          },
+          {
+            "consequence": "下一条回复即必须按先结论后步骤输出。",
+            "understanding": "从此刻起的所有回复（含紧接着的下一条）都适用。"
+          }
+        ],
+        "question": "“以后”是从下一条回复开始生效，还是包括当前正在进行的这一轮回复？",
+        "options": [
+          {
+            "label": "下一条起",
+            "text": "从下一条回复开始生效。"
+          },
+          {
+            "label": "即刻起",
+            "text": "从此刻起的回复（含本轮）都适用。"
+          }
+        ]
+      }
+    ]
+  },
+  "ambiguities": [
+    {
+      "findingId": "rf_a_449b49f5-f068-48fe-8129-54aada1fd36e",
+      "kind": "ambiguity",
+      "snippet": "每次回答",
+      "start": 2,
+      "end": 6,
+      "issue": "quantifier",
+      "interpretations": [
+        {
+          "consequence": "即使是“好的”“请补充信息”这类极短回复，也必须先写出一个结论式句子，可能造成冗余。",
+          "understanding": "适用于所有回复，包括简短确认、澄清提问、代码片段或纯列表输出。"
+        },
+        {
+          "consequence": "需自行判断何为“实质性回答”，执行时容易出现不同人对边界理解不一。",
+          "understanding": "仅适用于需要分析或给出方案的实质性回答，简短确认与澄清提问除外。"
+        }
+      ],
+      "question": "“每次回答”是否包括简短确认、澄清提问或纯代码/纯列表等非分析性回复？",
+      "options": [
+        {
+          "label": "全部回复",
+          "text": "所有回复都适用，包括简短确认和澄清提问。"
+        },
+        {
+          "label": "仅实质性回复",
+          "text": "仅适用于需要给出分析或方案的实质性回答，简短确认与澄清提问除外。"
+        }
+      ]
+    },
+    {
+      "findingId": "rf_a_e8a98b64-a75e-4add-b79f-434f467ae0e2",
+      "kind": "ambiguity",
+      "snippet": "先给出结论",
+      "start": 7,
+      "end": 12,
+      "issue": "task_nature",
+      "interpretations": [
+        {
+          "consequence": "回答开头必须是一句可被当作结论的话，哪怕只是说明无法下结论。",
+          "understanding": "当信息不足或任务本身是提问时，第一句仍应给出一个结论（如“目前无法确定，需你确认X”）。"
+        },
+        {
+          "consequence": "边界取决于是否有“结论”，执行时需自行判断，可能导致有时不写结论。",
+          "understanding": "只有在确实存在结论时才需先写结论；若只是澄清提问，则可直接提问。"
+        }
+      ],
+      "question": "当信息不足、无法给出结论或只是在提问澄清时，是否仍需在开头给出一个“暂时结论/说明”？",
+      "options": [
+        {
+          "label": "仍写结论句",
+          "text": "即使无法结论，开头也先写一句如“目前无法确定，需你确认X”。"
+        },
+        {
+          "label": "可跳过",
+          "text": "无结论时可直接提问澄清，不必先写结论句。"
+        }
+      ]
+    },
+    {
+      "findingId": "rf_a_d785fc99-9309-445a-aaa8-de8ccc951175",
+      "kind": "ambiguity",
+      "snippet": "必要步骤",
+      "start": 16,
+      "end": 20,
+      "issue": "success_criteria",
+      "interpretations": [
+        {
+          "consequence": "回答应精简，仅保留关键步骤，省略背景与可选优化。",
+          "understanding": "只补充支撑结论所必需的步骤，越少越好，不含额外背景或可选建议。"
+        },
+        {
+          "consequence": "回答篇幅可能较长，且不同回答者标准不一。",
+          "understanding": "“必要”由回答者按常规完整性判断，通常包含关键步骤及必要说明。"
+        }
+      ],
+      "question": "“必要步骤”的取舍标准是什么：仅列最小可执行步骤，还是可包含必要说明与背景？",
+      "options": [
+        {
+          "label": "最小步骤",
+          "text": "只列支撑结论所必需的最小步骤，省略背景和可选建议。"
+        },
+        {
+          "label": "含必要说明",
+          "text": "可包含理解结论所必需的说明与背景，但仍不写无关内容。"
+        }
+      ]
+    },
+    {
+      "findingId": "rf_a_36332cbf-e070-4a4b-b60b-16ebced77251",
+      "kind": "ambiguity",
+      "snippet": "以后",
+      "start": 0,
+      "end": 2,
+      "issue": "time",
+      "interpretations": [
+        {
+          "consequence": "本轮之前的回复无需调整。",
+          "understanding": "从下一条回复开始生效，当前对话中此前的回复不追溯。"
+        },
+        {
+          "consequence": "下一条回复即必须按先结论后步骤输出。",
+          "understanding": "从此刻起的所有回复（含紧接着的下一条）都适用。"
+        }
+      ],
+      "question": "“以后”是从下一条回复开始生效，还是包括当前正在进行的这一轮回复？",
+      "options": [
+        {
+          "label": "下一条起",
+          "text": "从下一条回复开始生效。"
+        },
+        {
+          "label": "即刻起",
+          "text": "从此刻起的回复（含本轮）都适用。"
+        }
+      ]
+    }
+  ],
+  "nextStepExplanation": {
+    "allowed": "最新verdict=clarify；canConfirmFinal=true、nextAction=arbitrate_or_confirm_final。用户可填写/编辑最终规则文本并明确确认作为新版本；后端对该最终文本提交新一轮独立审查。旧原文与最终文本相同会拒绝再审（frontend画面亦显示最终文本与已提交版本相同请先修改措辞或点选候选）。",
+    "notEqual": "clarify不是pass；当前activationState=clarify、activeVersionId=null，不应称已生效/已记住。",
+    "note": "本文件只读快照，不包含任何用户操作/写入。"
+  }
+}

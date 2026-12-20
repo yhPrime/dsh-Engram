@@ -1,0 +1,29 @@
+{
+  "capturedAt": "2026-12-20T08:11:22.053Z",
+  "note": "Separate read-only call of the isolated shipped rules-provider over the same isolated SQLite; not the live plugin instance journal. next real turn not yet sampled by host-ui.",
+  "result": {
+    "version": "m4-protected-rules-provider-v1",
+    "selection": {
+      "version": "m4-protected-rules-provider-v1",
+      "sessionId": "session-1d3397ea-344a-4043-bc96-f63372723d7e",
+      "workspaceProvided": true,
+      "state": "ok",
+      "asOfSeq": 0,
+      "generation": "m4-gui-synthetic-fixture",
+      "schemaVersion": 5,
+      "ruleCount": 1,
+      "ruleIds": [
+        "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8"
+      ],
+      "skipped": []
+    },
+    "rules": [
+      {
+        "id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionHash": "v1-5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d",
+        "text": "请始终用简体中文回复我。",
+        "presence": "always"
+      }
+    ]
+  }
+}

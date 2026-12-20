@@ -1,0 +1,962 @@
+{
+  "ok": true,
+  "data": {
+    "ruleId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+    "memoryId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+    "kind": "rule",
+    "versionId": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+    "currentVersionId": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+    "activeVersionId": null,
+    "activationState": "clarify",
+    "authority": "user",
+    "origin": "user_manual",
+    "presence": "retrieve",
+    "memoryState": "live",
+    "scope": {
+      "kind": "user",
+      "key": "user"
+    },
+    "originalText": "所有回答都必须先给出结论，再说明理由。",
+    "confirmedText": "所有回答都必须先给出结论，再说明理由。",
+    "text": "所有回答都必须先给出结论，再说明理由。",
+    "textHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+    "reviewedTextHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+    "originalTextHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+    "revision": 1,
+    "createdAt": "2026-12-20T08:07:48.849Z",
+    "updatedAt": "2026-12-20T08:07:53.077Z",
+    "activatedAt": null,
+    "versions": [
+      {
+        "versionId": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+        "revision": 1,
+        "originalText": "所有回答都必须先给出结论，再说明理由。",
+        "originalTextHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+        "confirmedText": "所有回答都必须先给出结论，再说明理由。",
+        "confirmedTextHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+        "scope": {
+          "kind": "user",
+          "key": "user"
+        },
+        "createdVia": "user_manual",
+        "supersedesVersionId": null,
+        "createdAt": "2026-12-20T08:07:48.849Z"
+      }
+    ],
+    "reviews": [
+      {
+        "reviewId": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+        "ruleId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+        "versionId": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+        "reviewNo": 1,
+        "status": "clarify",
+        "verdict": "clarify",
+        "summary": "规则未与任何有效规则冲突，但“所有回答”的适用范围不清，且对没有理由或没有明确结论的回答缺少可判断标准。",
+        "notes": null,
+        "ambiguities": [
+          {
+            "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+            "kind": "ambiguity",
+            "snippet": "所有回答",
+            "start": 0,
+            "end": 4,
+            "issue": "scope",
+            "interpretations": [
+              {
+                "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+                "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+              },
+              {
+                "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+                "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+              }
+            ],
+            "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+            "options": [
+              {
+                "label": "全部回复",
+                "text": "所有回复，包括寒暄与简短确认。"
+              },
+              {
+                "label": "仅实质性回答",
+                "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+              }
+            ]
+          },
+          {
+            "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+            "kind": "ambiguity",
+            "snippet": "先给出结论，再说明理由",
+            "start": 7,
+            "end": 18,
+            "issue": "success_criteria",
+            "interpretations": [
+              {
+                "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+                "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+              },
+              {
+                "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+                "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+              }
+            ],
+            "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+            "options": [
+              {
+                "label": "仍须拆分",
+                "text": "任何回答都必须显式给出结论句并随后给出理由。"
+              },
+              {
+                "label": "可豁免",
+                "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+              }
+            ]
+          }
+        ],
+        "conflicts": [],
+        "findings": [
+          {
+            "finding_id": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+            "ordinal": 0,
+            "code": "ambiguity",
+            "severity": null,
+            "message": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+            "details_json": "{\"end\":4,\"endOffset\":4,\"interpretations\":[{\"consequence\":\"即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。\",\"understanding\":\"适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。\"},{\"consequence\":\"日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。\",\"understanding\":\"仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。\"}],\"issue\":\"scope\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"全部回复\",\"text\":\"所有回复，包括寒暄与简短确认。\"},{\"label\":\"仅实质性回答\",\"text\":\"仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。\"}],\"question\":\"“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？\",\"snippet\":\"所有回答\",\"start\":0,\"startOffset\":0}",
+            "created_at": "2026-12-20T08:07:53.077Z",
+            "details": {
+              "end": 4,
+              "endOffset": 4,
+              "interpretations": [
+                {
+                  "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+                  "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+                },
+                {
+                  "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+                  "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+                }
+              ],
+              "issue": "scope",
+              "kind": "ambiguity",
+              "options": [
+                {
+                  "label": "全部回复",
+                  "text": "所有回复，包括寒暄与简短确认。"
+                },
+                {
+                  "label": "仅实质性回答",
+                  "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+                }
+              ],
+              "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+              "snippet": "所有回答",
+              "start": 0,
+              "startOffset": 0
+            },
+            "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+            "kind": "ambiguity"
+          },
+          {
+            "finding_id": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+            "ordinal": 1,
+            "code": "ambiguity",
+            "severity": null,
+            "message": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+            "details_json": "{\"end\":18,\"endOffset\":18,\"interpretations\":[{\"consequence\":\"当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。\",\"understanding\":\"任何回答都必须包含明确的结论句和理由两部分，缺一不可。\"},{\"consequence\":\"事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。\",\"understanding\":\"当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。\"}],\"issue\":\"success_criteria\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"仍须拆分\",\"text\":\"任何回答都必须显式给出结论句并随后给出理由。\"},{\"label\":\"可豁免\",\"text\":\"仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。\"}],\"question\":\"当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？\",\"snippet\":\"先给出结论，再说明理由\",\"start\":7,\"startOffset\":7}",
+            "created_at": "2026-12-20T08:07:53.077Z",
+            "details": {
+              "end": 18,
+              "endOffset": 18,
+              "interpretations": [
+                {
+                  "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+                  "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+                },
+                {
+                  "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+                  "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+                }
+              ],
+              "issue": "success_criteria",
+              "kind": "ambiguity",
+              "options": [
+                {
+                  "label": "仍须拆分",
+                  "text": "任何回答都必须显式给出结论句并随后给出理由。"
+                },
+                {
+                  "label": "可豁免",
+                  "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+                }
+              ],
+              "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+              "snippet": "先给出结论，再说明理由",
+              "start": 7,
+              "startOffset": 7
+            },
+            "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+            "kind": "ambiguity"
+          }
+        ],
+        "error": null,
+        "errorCode": null,
+        "reviewedTextHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+        "baseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "inputHash": "af191a5b458baf75b86c96bc984c737609901885cf6fd6c6eb262013b625424a",
+        "promptVersion": "rule-review-prompt-v1",
+        "promptHash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+        "provider": "deepseek-official",
+        "model": "deepseek-flash",
+        "route": null,
+        "finish": null,
+        "createdAt": "2026-12-20T08:07:53.077Z",
+        "startedAt": "2026-12-20T08:07:48.880Z",
+        "finishedAt": "2026-12-20T08:07:53.065Z",
+        "latencyMs": 4185,
+        "usage": {
+          "inputTokens": 314,
+          "outputTokens": 819,
+          "reasoningTokens": null,
+          "totalTokens": 1901
+        }
+      }
+    ],
+    "latestReview": {
+      "reviewId": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+      "ruleId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+      "versionId": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+      "reviewNo": 1,
+      "status": "clarify",
+      "verdict": "clarify",
+      "summary": "规则未与任何有效规则冲突，但“所有回答”的适用范围不清，且对没有理由或没有明确结论的回答缺少可判断标准。",
+      "notes": null,
+      "ambiguities": [
+        {
+          "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+          "kind": "ambiguity",
+          "snippet": "所有回答",
+          "start": 0,
+          "end": 4,
+          "issue": "scope",
+          "interpretations": [
+            {
+              "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+              "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+            },
+            {
+              "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+              "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+            }
+          ],
+          "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+          "options": [
+            {
+              "label": "全部回复",
+              "text": "所有回复，包括寒暄与简短确认。"
+            },
+            {
+              "label": "仅实质性回答",
+              "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+            }
+          ]
+        },
+        {
+          "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+          "kind": "ambiguity",
+          "snippet": "先给出结论，再说明理由",
+          "start": 7,
+          "end": 18,
+          "issue": "success_criteria",
+          "interpretations": [
+            {
+              "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+              "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+            },
+            {
+              "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+              "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+            }
+          ],
+          "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+          "options": [
+            {
+              "label": "仍须拆分",
+              "text": "任何回答都必须显式给出结论句并随后给出理由。"
+            },
+            {
+              "label": "可豁免",
+              "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+            }
+          ]
+        }
+      ],
+      "conflicts": [],
+      "findings": [
+        {
+          "finding_id": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+          "ordinal": 0,
+          "code": "ambiguity",
+          "severity": null,
+          "message": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+          "details_json": "{\"end\":4,\"endOffset\":4,\"interpretations\":[{\"consequence\":\"即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。\",\"understanding\":\"适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。\"},{\"consequence\":\"日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。\",\"understanding\":\"仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。\"}],\"issue\":\"scope\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"全部回复\",\"text\":\"所有回复，包括寒暄与简短确认。\"},{\"label\":\"仅实质性回答\",\"text\":\"仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。\"}],\"question\":\"“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？\",\"snippet\":\"所有回答\",\"start\":0,\"startOffset\":0}",
+          "created_at": "2026-12-20T08:07:53.077Z",
+          "details": {
+            "end": 4,
+            "endOffset": 4,
+            "interpretations": [
+              {
+                "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+                "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+              },
+              {
+                "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+                "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+              }
+            ],
+            "issue": "scope",
+            "kind": "ambiguity",
+            "options": [
+              {
+                "label": "全部回复",
+                "text": "所有回复，包括寒暄与简短确认。"
+              },
+              {
+                "label": "仅实质性回答",
+                "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+              }
+            ],
+            "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+            "snippet": "所有回答",
+            "start": 0,
+            "startOffset": 0
+          },
+          "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+          "kind": "ambiguity"
+        },
+        {
+          "finding_id": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+          "ordinal": 1,
+          "code": "ambiguity",
+          "severity": null,
+          "message": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+          "details_json": "{\"end\":18,\"endOffset\":18,\"interpretations\":[{\"consequence\":\"当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。\",\"understanding\":\"任何回答都必须包含明确的结论句和理由两部分，缺一不可。\"},{\"consequence\":\"事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。\",\"understanding\":\"当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。\"}],\"issue\":\"success_criteria\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"仍须拆分\",\"text\":\"任何回答都必须显式给出结论句并随后给出理由。\"},{\"label\":\"可豁免\",\"text\":\"仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。\"}],\"question\":\"当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？\",\"snippet\":\"先给出结论，再说明理由\",\"start\":7,\"startOffset\":7}",
+          "created_at": "2026-12-20T08:07:53.077Z",
+          "details": {
+            "end": 18,
+            "endOffset": 18,
+            "interpretations": [
+              {
+                "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+                "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+              },
+              {
+                "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+                "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+              }
+            ],
+            "issue": "success_criteria",
+            "kind": "ambiguity",
+            "options": [
+              {
+                "label": "仍须拆分",
+                "text": "任何回答都必须显式给出结论句并随后给出理由。"
+              },
+              {
+                "label": "可豁免",
+                "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+              }
+            ],
+            "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+            "snippet": "先给出结论，再说明理由",
+            "start": 7,
+            "startOffset": 7
+          },
+          "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+          "kind": "ambiguity"
+        }
+      ],
+      "error": null,
+      "errorCode": null,
+      "reviewedTextHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+      "baseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "inputHash": "af191a5b458baf75b86c96bc984c737609901885cf6fd6c6eb262013b625424a",
+      "promptVersion": "rule-review-prompt-v1",
+      "promptHash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "route": null,
+      "finish": null,
+      "createdAt": "2026-12-20T08:07:53.077Z",
+      "startedAt": "2026-12-20T08:07:48.880Z",
+      "finishedAt": "2026-12-20T08:07:53.065Z",
+      "latencyMs": 4185,
+      "usage": {
+        "inputTokens": 314,
+        "outputTokens": 819,
+        "reasoningTokens": null,
+        "totalTokens": 1901
+      }
+    },
+    "effectiveReview": {
+      "reviewId": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+      "ruleId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+      "versionId": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+      "reviewNo": 1,
+      "status": "clarify",
+      "verdict": "clarify",
+      "summary": "规则未与任何有效规则冲突，但“所有回答”的适用范围不清，且对没有理由或没有明确结论的回答缺少可判断标准。",
+      "notes": null,
+      "ambiguities": [
+        {
+          "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+          "kind": "ambiguity",
+          "snippet": "所有回答",
+          "start": 0,
+          "end": 4,
+          "issue": "scope",
+          "interpretations": [
+            {
+              "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+              "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+            },
+            {
+              "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+              "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+            }
+          ],
+          "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+          "options": [
+            {
+              "label": "全部回复",
+              "text": "所有回复，包括寒暄与简短确认。"
+            },
+            {
+              "label": "仅实质性回答",
+              "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+            }
+          ]
+        },
+        {
+          "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+          "kind": "ambiguity",
+          "snippet": "先给出结论，再说明理由",
+          "start": 7,
+          "end": 18,
+          "issue": "success_criteria",
+          "interpretations": [
+            {
+              "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+              "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+            },
+            {
+              "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+              "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+            }
+          ],
+          "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+          "options": [
+            {
+              "label": "仍须拆分",
+              "text": "任何回答都必须显式给出结论句并随后给出理由。"
+            },
+            {
+              "label": "可豁免",
+              "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+            }
+          ]
+        }
+      ],
+      "conflicts": [],
+      "findings": [
+        {
+          "finding_id": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+          "ordinal": 0,
+          "code": "ambiguity",
+          "severity": null,
+          "message": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+          "details_json": "{\"end\":4,\"endOffset\":4,\"interpretations\":[{\"consequence\":\"即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。\",\"understanding\":\"适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。\"},{\"consequence\":\"日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。\",\"understanding\":\"仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。\"}],\"issue\":\"scope\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"全部回复\",\"text\":\"所有回复，包括寒暄与简短确认。\"},{\"label\":\"仅实质性回答\",\"text\":\"仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。\"}],\"question\":\"“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？\",\"snippet\":\"所有回答\",\"start\":0,\"startOffset\":0}",
+          "created_at": "2026-12-20T08:07:53.077Z",
+          "details": {
+            "end": 4,
+            "endOffset": 4,
+            "interpretations": [
+              {
+                "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+                "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+              },
+              {
+                "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+                "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+              }
+            ],
+            "issue": "scope",
+            "kind": "ambiguity",
+            "options": [
+              {
+                "label": "全部回复",
+                "text": "所有回复，包括寒暄与简短确认。"
+              },
+              {
+                "label": "仅实质性回答",
+                "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+              }
+            ],
+            "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+            "snippet": "所有回答",
+            "start": 0,
+            "startOffset": 0
+          },
+          "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+          "kind": "ambiguity"
+        },
+        {
+          "finding_id": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+          "ordinal": 1,
+          "code": "ambiguity",
+          "severity": null,
+          "message": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+          "details_json": "{\"end\":18,\"endOffset\":18,\"interpretations\":[{\"consequence\":\"当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。\",\"understanding\":\"任何回答都必须包含明确的结论句和理由两部分，缺一不可。\"},{\"consequence\":\"事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。\",\"understanding\":\"当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。\"}],\"issue\":\"success_criteria\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"仍须拆分\",\"text\":\"任何回答都必须显式给出结论句并随后给出理由。\"},{\"label\":\"可豁免\",\"text\":\"仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。\"}],\"question\":\"当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？\",\"snippet\":\"先给出结论，再说明理由\",\"start\":7,\"startOffset\":7}",
+          "created_at": "2026-12-20T08:07:53.077Z",
+          "details": {
+            "end": 18,
+            "endOffset": 18,
+            "interpretations": [
+              {
+                "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+                "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+              },
+              {
+                "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+                "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+              }
+            ],
+            "issue": "success_criteria",
+            "kind": "ambiguity",
+            "options": [
+              {
+                "label": "仍须拆分",
+                "text": "任何回答都必须显式给出结论句并随后给出理由。"
+              },
+              {
+                "label": "可豁免",
+                "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+              }
+            ],
+            "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+            "snippet": "先给出结论，再说明理由",
+            "start": 7,
+            "startOffset": 7
+          },
+          "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+          "kind": "ambiguity"
+        }
+      ],
+      "error": null,
+      "errorCode": null,
+      "reviewedTextHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+      "baseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "inputHash": "af191a5b458baf75b86c96bc984c737609901885cf6fd6c6eb262013b625424a",
+      "promptVersion": "rule-review-prompt-v1",
+      "promptHash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "route": null,
+      "finish": null,
+      "createdAt": "2026-12-20T08:07:53.077Z",
+      "startedAt": "2026-12-20T08:07:48.880Z",
+      "finishedAt": "2026-12-20T08:07:53.065Z",
+      "latencyMs": 4185,
+      "usage": {
+        "inputTokens": 314,
+        "outputTokens": 819,
+        "reasoningTokens": null,
+        "totalTokens": 1901
+      }
+    },
+    "review": {
+      "reviewId": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+      "ruleId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+      "versionId": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+      "reviewNo": 1,
+      "status": "clarify",
+      "verdict": "clarify",
+      "summary": "规则未与任何有效规则冲突，但“所有回答”的适用范围不清，且对没有理由或没有明确结论的回答缺少可判断标准。",
+      "notes": null,
+      "ambiguities": [
+        {
+          "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+          "kind": "ambiguity",
+          "snippet": "所有回答",
+          "start": 0,
+          "end": 4,
+          "issue": "scope",
+          "interpretations": [
+            {
+              "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+              "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+            },
+            {
+              "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+              "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+            }
+          ],
+          "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+          "options": [
+            {
+              "label": "全部回复",
+              "text": "所有回复，包括寒暄与简短确认。"
+            },
+            {
+              "label": "仅实质性回答",
+              "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+            }
+          ]
+        },
+        {
+          "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+          "kind": "ambiguity",
+          "snippet": "先给出结论，再说明理由",
+          "start": 7,
+          "end": 18,
+          "issue": "success_criteria",
+          "interpretations": [
+            {
+              "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+              "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+            },
+            {
+              "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+              "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+            }
+          ],
+          "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+          "options": [
+            {
+              "label": "仍须拆分",
+              "text": "任何回答都必须显式给出结论句并随后给出理由。"
+            },
+            {
+              "label": "可豁免",
+              "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+            }
+          ]
+        }
+      ],
+      "conflicts": [],
+      "findings": [
+        {
+          "finding_id": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+          "ordinal": 0,
+          "code": "ambiguity",
+          "severity": null,
+          "message": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+          "details_json": "{\"end\":4,\"endOffset\":4,\"interpretations\":[{\"consequence\":\"即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。\",\"understanding\":\"适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。\"},{\"consequence\":\"日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。\",\"understanding\":\"仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。\"}],\"issue\":\"scope\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"全部回复\",\"text\":\"所有回复，包括寒暄与简短确认。\"},{\"label\":\"仅实质性回答\",\"text\":\"仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。\"}],\"question\":\"“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？\",\"snippet\":\"所有回答\",\"start\":0,\"startOffset\":0}",
+          "created_at": "2026-12-20T08:07:53.077Z",
+          "details": {
+            "end": 4,
+            "endOffset": 4,
+            "interpretations": [
+              {
+                "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+                "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+              },
+              {
+                "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+                "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+              }
+            ],
+            "issue": "scope",
+            "kind": "ambiguity",
+            "options": [
+              {
+                "label": "全部回复",
+                "text": "所有回复，包括寒暄与简短确认。"
+              },
+              {
+                "label": "仅实质性回答",
+                "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+              }
+            ],
+            "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+            "snippet": "所有回答",
+            "start": 0,
+            "startOffset": 0
+          },
+          "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+          "kind": "ambiguity"
+        },
+        {
+          "finding_id": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+          "ordinal": 1,
+          "code": "ambiguity",
+          "severity": null,
+          "message": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+          "details_json": "{\"end\":18,\"endOffset\":18,\"interpretations\":[{\"consequence\":\"当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。\",\"understanding\":\"任何回答都必须包含明确的结论句和理由两部分，缺一不可。\"},{\"consequence\":\"事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。\",\"understanding\":\"当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。\"}],\"issue\":\"success_criteria\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"仍须拆分\",\"text\":\"任何回答都必须显式给出结论句并随后给出理由。\"},{\"label\":\"可豁免\",\"text\":\"仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。\"}],\"question\":\"当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？\",\"snippet\":\"先给出结论，再说明理由\",\"start\":7,\"startOffset\":7}",
+          "created_at": "2026-12-20T08:07:53.077Z",
+          "details": {
+            "end": 18,
+            "endOffset": 18,
+            "interpretations": [
+              {
+                "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+                "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+              },
+              {
+                "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+                "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+              }
+            ],
+            "issue": "success_criteria",
+            "kind": "ambiguity",
+            "options": [
+              {
+                "label": "仍须拆分",
+                "text": "任何回答都必须显式给出结论句并随后给出理由。"
+              },
+              {
+                "label": "可豁免",
+                "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+              }
+            ],
+            "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+            "snippet": "先给出结论，再说明理由",
+            "start": 7,
+            "startOffset": 7
+          },
+          "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+          "kind": "ambiguity"
+        }
+      ],
+      "error": null,
+      "errorCode": null,
+      "reviewedTextHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+      "baseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "inputHash": "af191a5b458baf75b86c96bc984c737609901885cf6fd6c6eb262013b625424a",
+      "promptVersion": "rule-review-prompt-v1",
+      "promptHash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "route": null,
+      "finish": null,
+      "createdAt": "2026-12-20T08:07:53.077Z",
+      "startedAt": "2026-12-20T08:07:48.880Z",
+      "finishedAt": "2026-12-20T08:07:53.065Z",
+      "latencyMs": 4185,
+      "usage": {
+        "inputTokens": 314,
+        "outputTokens": 819,
+        "reasoningTokens": null,
+        "totalTokens": 1901
+      }
+    },
+    "confirmations": [
+      {
+        "confirmationId": "m4conf_74958e00-559f-4b53-8087-e92b76ea584c",
+        "ruleId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+        "versionId": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+        "confirmedTextHash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+        "action": "submit_initial",
+        "confirmedBy": "local-desktop-user",
+        "userGesture": "rules_submit_initial",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_98",
+        "createdAt": "2026-12-20T08:07:48.865Z"
+      }
+    ],
+    "decisions": [],
+    "pins": [],
+    "activePin": null,
+    "ambiguities": [
+      {
+        "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+        "kind": "ambiguity",
+        "snippet": "所有回答",
+        "start": 0,
+        "end": 4,
+        "issue": "scope",
+        "interpretations": [
+          {
+            "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+            "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+          },
+          {
+            "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+            "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+          }
+        ],
+        "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+        "options": [
+          {
+            "label": "全部回复",
+            "text": "所有回复，包括寒暄与简短确认。"
+          },
+          {
+            "label": "仅实质性回答",
+            "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+          }
+        ]
+      },
+      {
+        "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+        "kind": "ambiguity",
+        "snippet": "先给出结论，再说明理由",
+        "start": 7,
+        "end": 18,
+        "issue": "success_criteria",
+        "interpretations": [
+          {
+            "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+            "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+          },
+          {
+            "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+            "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+          }
+        ],
+        "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+        "options": [
+          {
+            "label": "仍须拆分",
+            "text": "任何回答都必须显式给出结论句并随后给出理由。"
+          },
+          {
+            "label": "可豁免",
+            "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+          }
+        ]
+      }
+    ],
+    "conflicts": [],
+    "findings": [
+      {
+        "finding_id": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+        "ordinal": 0,
+        "code": "ambiguity",
+        "severity": null,
+        "message": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+        "details_json": "{\"end\":4,\"endOffset\":4,\"interpretations\":[{\"consequence\":\"即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。\",\"understanding\":\"适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。\"},{\"consequence\":\"日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。\",\"understanding\":\"仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。\"}],\"issue\":\"scope\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"全部回复\",\"text\":\"所有回复，包括寒暄与简短确认。\"},{\"label\":\"仅实质性回答\",\"text\":\"仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。\"}],\"question\":\"“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？\",\"snippet\":\"所有回答\",\"start\":0,\"startOffset\":0}",
+        "created_at": "2026-12-20T08:07:53.077Z",
+        "details": {
+          "end": 4,
+          "endOffset": 4,
+          "interpretations": [
+            {
+              "consequence": "即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。",
+              "understanding": "适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。"
+            },
+            {
+              "consequence": "日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。",
+              "understanding": "仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。"
+            }
+          ],
+          "issue": "scope",
+          "kind": "ambiguity",
+          "options": [
+            {
+              "label": "全部回复",
+              "text": "所有回复，包括寒暄与简短确认。"
+            },
+            {
+              "label": "仅实质性回答",
+              "text": "仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。"
+            }
+          ],
+          "question": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+          "snippet": "所有回答",
+          "start": 0,
+          "startOffset": 0
+        },
+        "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+        "kind": "ambiguity"
+      },
+      {
+        "finding_id": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+        "ordinal": 1,
+        "code": "ambiguity",
+        "severity": null,
+        "message": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+        "details_json": "{\"end\":18,\"endOffset\":18,\"interpretations\":[{\"consequence\":\"当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。\",\"understanding\":\"任何回答都必须包含明确的结论句和理由两部分，缺一不可。\"},{\"consequence\":\"事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。\",\"understanding\":\"当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。\"}],\"issue\":\"success_criteria\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"仍须拆分\",\"text\":\"任何回答都必须显式给出结论句并随后给出理由。\"},{\"label\":\"可豁免\",\"text\":\"仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。\"}],\"question\":\"当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？\",\"snippet\":\"先给出结论，再说明理由\",\"start\":7,\"startOffset\":7}",
+        "created_at": "2026-12-20T08:07:53.077Z",
+        "details": {
+          "end": 18,
+          "endOffset": 18,
+          "interpretations": [
+            {
+              "consequence": "当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。",
+              "understanding": "任何回答都必须包含明确的结论句和理由两部分，缺一不可。"
+            },
+            {
+              "consequence": "事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。",
+              "understanding": "当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。"
+            }
+          ],
+          "issue": "success_criteria",
+          "kind": "ambiguity",
+          "options": [
+            {
+              "label": "仍须拆分",
+              "text": "任何回答都必须显式给出结论句并随后给出理由。"
+            },
+            {
+              "label": "可豁免",
+              "text": "仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。"
+            }
+          ],
+          "question": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+          "snippet": "先给出结论，再说明理由",
+          "start": 7,
+          "startOffset": 7
+        },
+        "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+        "kind": "ambiguity"
+      }
+    ],
+    "supersedes": [],
+    "effectiveBaseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "activationBlockers": [
+      {
+        "code": "M4_ACTIVATION_BLOCKED",
+        "message": "rule must be passed_staged before activation (state=clarify)",
+        "details": {
+          "reason": "STATE_NOT_STAGED",
+          "activationState": "clarify"
+        }
+      },
+      {
+        "code": "M4_REVIEW_NOT_PASS",
+        "message": "latest rule review verdict is clarify; only pass can activate",
+        "details": {
+          "status": "clarify"
+        }
+      },
+      {
+        "code": "M4_CONFLICT_UNRESOLVED",
+        "message": "an ambiguity/conflict finding has no user decision",
+        "details": {
+          "reviewId": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+          "findingId": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248"
+        }
+      },
+      {
+        "code": "M4_CONFLICT_UNRESOLVED",
+        "message": "an ambiguity/conflict finding has no user decision",
+        "details": {
+          "reviewId": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+          "findingId": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb"
+        }
+      }
+    ],
+    "permanence": {
+      "policyVersion": "m4-rule-permanence-guard-v2",
+      "eligible": true,
+      "reason": "durable-rule-candidate",
+      "markers": []
+    },
+    "unresolvedFindings": 2,
+    "canSubmitInitial": false,
+    "canConfirmFinal": true,
+    "canRetryReview": false,
+    "canWithdraw": true,
+    "canArbitrate": true,
+    "nextAction": "arbitrate_or_confirm_final"
+  }
+}

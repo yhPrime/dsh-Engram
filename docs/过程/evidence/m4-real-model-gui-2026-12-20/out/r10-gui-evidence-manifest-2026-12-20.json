@@ -1,0 +1,1699 @@
+{
+  "schemaVersion": 2,
+  "capturedAt": "2026-12-20T08:14:12.548Z",
+  "phase": "R10 isolated real GUI acceptance — completed; rule6 real native pass -> automatic active -> new user rule_activation pin; earlier failures and clarify retained",
+  "redaction": "No API key, host token, Cookie, or raw credential included. All data synthetic fixture only. Raw stdout startup logs deliberately excluded from files list.",
+  "root": "D:\\DSH-data\\tmp\\m4-gui-model-r10-20261220",
+  "installedVersion": "DSH desktop 0.3.0-rc.4; dsh-engram 0.60.0 isolated entity snapshot with m4-arch rule limit/schema/guard/actor patches approved for own snapshot only",
+  "currentOwnInstance": {
+    "mainPid": 12588,
+    "rendererPid": 18308,
+    "gpuPid": 18436,
+    "utilityPid": 12148,
+    "nodeHostPid": 7052,
+    "windowId": 984966,
+    "origin": "http://127.0.0.1:63597",
+    "note": "Own isolated instance only; DSH_HOME, DSH_AGENTS_HOME, ENGRAM_DATA_DIR, user-data-dir under ROOT; real profile/real .exp untouched."
+  },
+  "polish": {
+    "draftA": "请帮我写个发布说明吧，就是那个新版本上线的事情，然后要把时间和影响范围讲一下，还要说如果出问题了怎么回滚，尽量简洁一点用三条说清楚，别写太长。",
+    "guiCandidateText": "请帮我写一份新版本上线的发布说明，内容包括上线时间和影响范围，并说明出现问题的回滚方式。请尽量简洁，用三条说清楚，不要写太长。",
+    "guiOutcome": "candidate displayed, replace adopted, explicit restore returned original text; screenshots + isolated session/DB readback",
+    "guiInvocationMetadata": "not captured; polish provider lacks onMetadata in this R10 process; do not attribute independent API numbers to GUI click",
+    "guiThreadSessionId": "session-1d3397ea-344a-4043-bc96-f63372723d7e",
+    "guiThreadOneTurn": true,
+    "independentNativeApi": {
+      "artifact": "out/api-polish-a.json",
+      "atUtc": "2026-12-20T07:31:40.130Z",
+      "httpStatus": 200,
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "channel": "host",
+      "finishKind": "stop",
+      "inputTokens": 561,
+      "outputTokens": 152,
+      "totalTokens": 713,
+      "latencyMs": 1033,
+      "invocationId": "mp_8cb27fcc-166e-432d-a8f5-a7652a14999c",
+      "candidateText": "请帮我写一份新版本上线的发布说明。请用三条简洁说明，分别涵盖上线时间、影响范围，以及出问题时的回滚方式；整体尽量简洁，不要写太长。",
+      "equalToGuiCandidate": false,
+      "note": "independent API success on same draft; not metadata for GUI invocation"
+    }
+  },
+  "authorization": {
+    "explicitUserSubmission": true,
+    "userGesture": "rules_submit_initial",
+    "singleConfirmationRow": true,
+    "secondHumanActivationConfirmation": false,
+    "serverAutomaticallyActivatesAfterPass": true,
+    "summary": "POST /exp-ui/api/m4/rules requires submit:true and confirmed real operator; createUserRule calls submitInitial(confirm:true) and on a clean pass runReview calls tryActivate in the same explicit submission request. G1-G7 validated; rule.activation.confirmed user actor is written by that program path, not a second human gesture.",
+    "sourceReferences": [
+      "client/93-composer-assist.js:654",
+      "ui/api-m4.js:217-222",
+      "kernel/rules/rule-service.js:1027-1034,1038-1074,670-724,747-790",
+      "kernel/persistence/m4-repository.js:128,130,132,138"
+    ]
+  },
+  "ruleAttempts": [
+    {
+      "ruleId": "m4m_01a6a389-1143-4216-9805-11e17ff5d88b",
+      "versionId": "m4mv_150aa01b-b92c-4a0b-8405-aee7f6087956",
+      "revision": 1,
+      "confirmationId": "m4conf_1e20c5c6-b442-4f9d-8180-ae7eaa7cc4ef",
+      "confirmationAction": "submit_initial",
+      "userGesture": "rules_submit_initial",
+      "confirmationRequestId": "req_31",
+      "reviewId": "rv_8f5c6388-f6f5-4712-9702-1e3015c30c74",
+      "reviewNo": 1,
+      "verdict": "error",
+      "reviewStatus": "error",
+      "errorCode": "RULE_REVIEW_TRUNCATED",
+      "active": false,
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "startedAt": "2026-12-20T07:43:39.134Z",
+      "finishedAt": "2026-12-20T07:43:43.515Z",
+      "latencyMsDb": 4381,
+      "usage": {
+        "inputTokens": 1088,
+        "outputTokens": 1024,
+        "reasoningTokens": null,
+        "totalTokens": 2112
+      },
+      "usageId": "m4u_0f5302ec-a17c-41ea-8e93-6c48678bc124",
+      "usageLatencyMs": 4381,
+      "classification": "native maxTokens=1024 truncation on old isolated snapshot",
+      "chronologicalAttempt": 1
+    },
+    {
+      "ruleId": "m4m_217e1957-2508-44fe-ab19-9172427097c4",
+      "versionId": "m4mv_fb4e162e-9de4-4757-8141-4b501e77be25",
+      "revision": 1,
+      "confirmationId": "m4conf_74234112-2c06-488b-a2ab-8fc41646728c",
+      "confirmationAction": "submit_initial",
+      "userGesture": "rules_submit_initial",
+      "confirmationRequestId": "req_14",
+      "reviewId": "rv_689eeade-e878-44c1-bbee-363fae8de816",
+      "reviewNo": 1,
+      "verdict": "error",
+      "reviewStatus": "error",
+      "errorCode": "RULE_REVIEW_TRUNCATED",
+      "active": false,
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "startedAt": "2026-12-20T07:49:20.732Z",
+      "finishedAt": "2026-12-20T07:49:25.490Z",
+      "latencyMsDb": 4758,
+      "usage": {
+        "inputTokens": 192,
+        "outputTokens": 1024,
+        "reasoningTokens": null,
+        "totalTokens": 2112
+      },
+      "usageId": "m4u_0bdfb46d-5d73-42a5-82f9-8c9b6f2f1709",
+      "usageLatencyMs": 4758,
+      "classification": "native maxTokens=1024 truncation; old isolated snapshot still loaded",
+      "chronologicalAttempt": 2
+    },
+    {
+      "ruleId": "m4m_aa3924f3-c9f0-469f-8326-5e4574cd4e8e",
+      "versionId": "m4mv_ac232a74-2664-4999-955b-c8cb6690ed56",
+      "reviewId": null,
+      "reachedModel": false,
+      "errorCode": null,
+      "errorMessage": "requestId was already used for a different confirmation",
+      "activationState": "pending_review",
+      "active": false,
+      "classification": "rejected before model call; no review/usage row; persistent confirmation idempotency collision before actor UUID namespace patch",
+      "note": "Request key req_14 for rejected call inferred from code/sequence; old version request_id req_9 and old confirmation req_14 are DB-observed.",
+      "chronologicalAttempt": 3
+    },
+    {
+      "ruleId": "m4m_cf62b429-746f-4f5e-b5ef-800dd3a1c400",
+      "versionId": "m4mv_ff9330ea-2fb5-4a59-88aa-d1e48847e10b",
+      "revision": 1,
+      "confirmationId": "m4conf_cb7e1564-ff15-48d1-acaf-2d4aea9cc46a",
+      "confirmationAction": "submit_initial",
+      "userGesture": "rules_submit_initial",
+      "confirmationRequestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_14",
+      "reviewId": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+      "reviewNo": 1,
+      "verdict": "clarify",
+      "reviewStatus": "clarify",
+      "errorCode": null,
+      "active": false,
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "startedAt": "2026-12-20T08:03:53.219Z",
+      "finishedAt": "2026-12-20T08:03:58.985Z",
+      "latencyMsDb": 5766,
+      "usage": {
+        "inputTokens": 192,
+        "outputTokens": 1308,
+        "reasoningTokens": null,
+        "totalTokens": 2396
+      },
+      "usageId": "m4u_fd61ed77-cfd3-4651-9275-f6e575227606",
+      "usageLatencyMs": 5766,
+      "classification": "native review completed clarify; NOT pass, NOT active",
+      "chronologicalAttempt": 4
+    },
+    {
+      "ruleId": "m4m_cf62b429-746f-4f5e-b5ef-800dd3a1c400",
+      "versionId": "m4rv_cfba8755-f0ee-45b8-853d-8a6456e3b4e4",
+      "revision": 2,
+      "confirmationId": "m4conf_cb041362-5abb-4578-8770-7e9f94c297eb",
+      "confirmationAction": "confirm_final",
+      "userGesture": "rules_confirm_final",
+      "confirmationRequestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_61",
+      "reviewId": "rv_1c5947fb-ac75-4b51-8e21-67708d33f088",
+      "reviewNo": 1,
+      "verdict": "error",
+      "reviewStatus": "error",
+      "errorCode": "RULE_REVIEW_TRUNCATED",
+      "active": false,
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "startedAt": "2026-12-20T08:06:07.021Z",
+      "finishedAt": "2026-12-20T08:06:25.541Z",
+      "latencyMsDb": 18520,
+      "usage": {
+        "inputTokens": 470,
+        "outputTokens": 4096,
+        "reasoningTokens": null,
+        "totalTokens": 5334
+      },
+      "usageId": "m4u_e728c7ca-9bc3-4c2b-bad8-7348d6ec5b00",
+      "usageLatencyMs": 18520,
+      "classification": "fresh review after user-edited final text, native maxTokens=4096 truncation",
+      "chronologicalAttempt": 5
+    },
+    {
+      "ruleId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+      "versionId": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+      "revision": 1,
+      "confirmationId": "m4conf_74958e00-559f-4b53-8087-e92b76ea584c",
+      "confirmationAction": "submit_initial",
+      "userGesture": "rules_submit_initial",
+      "confirmationRequestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_98",
+      "reviewId": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+      "reviewNo": 1,
+      "verdict": "clarify",
+      "reviewStatus": "clarify",
+      "errorCode": null,
+      "active": false,
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "startedAt": "2026-12-20T08:07:48.880Z",
+      "finishedAt": "2026-12-20T08:07:53.065Z",
+      "latencyMsDb": 4185,
+      "usage": {
+        "inputTokens": 314,
+        "outputTokens": 819,
+        "reasoningTokens": null,
+        "totalTokens": 1901
+      },
+      "usageId": "m4u_ef32e7ed-ca3e-4890-a7aa-7a59873730a0",
+      "usageLatencyMs": 4185,
+      "classification": "native review completed clarify; NOT pass, NOT active",
+      "chronologicalAttempt": 6
+    },
+    {
+      "ruleId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+      "versionId": "m4rv_a726f145-ecc0-42bf-81d5-3c4a8f413127",
+      "revision": 2,
+      "confirmationId": "m4conf_4d598721-e047-48e4-b1c3-d2b7800f2e86",
+      "confirmationAction": "confirm_final",
+      "userGesture": "rules_confirm_final",
+      "confirmationRequestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_145",
+      "reviewId": "rv_191a1c37-7fa3-4f1d-901a-b227f82943c4",
+      "reviewNo": 1,
+      "verdict": "error",
+      "reviewStatus": "error",
+      "errorCode": "RULE_REVIEW_TRUNCATED",
+      "active": false,
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "startedAt": "2026-12-20T08:08:37.250Z",
+      "finishedAt": "2026-12-20T08:08:53.299Z",
+      "latencyMsDb": 16049,
+      "usage": {
+        "inputTokens": 410,
+        "outputTokens": 4096,
+        "reasoningTokens": null,
+        "totalTokens": 5274
+      },
+      "usageId": "m4u_4d5214e6-fc68-4250-b1d8-933d735aa2ac",
+      "usageLatencyMs": 16049,
+      "classification": "fresh review after user-edited final text, native maxTokens=4096 truncation",
+      "chronologicalAttempt": 7
+    },
+    {
+      "ruleId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+      "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+      "revision": 1,
+      "confirmationId": "m4conf_7c57a0a2-09c0-4ee5-abb9-3fa501e75956",
+      "confirmationAction": "submit_initial",
+      "userGesture": "rules_submit_initial",
+      "confirmationRequestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_173",
+      "reviewId": "rv_d7bc85d2-f90b-4031-81bb-fe6fca580866",
+      "reviewNo": 1,
+      "verdict": "pass",
+      "reviewStatus": "pass",
+      "errorCode": null,
+      "active": true,
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "startedAt": "2026-12-20T08:09:40.079Z",
+      "finishedAt": "2026-12-20T08:09:43.718Z",
+      "latencyMsDb": 3639,
+      "usage": {
+        "inputTokens": 305,
+        "outputTokens": 588,
+        "reasoningTokens": null,
+        "totalTokens": 1661
+      },
+      "usageId": "m4u_f420b0f3-6986-4a1a-ab9c-0de188729f95",
+      "usageLatencyMs": 3640,
+      "classification": "native review completed pass; automatic same-request activation after explicit initial submission",
+      "chronologicalAttempt": 8
+    }
+  ],
+  "counts": {
+    "m4_rules": 6,
+    "m4_rule_versions": 8,
+    "m4_rule_reviews": 7,
+    "m4_usage_events": 7,
+    "m4_rule_confirmations": 7,
+    "m4_rule_findings": 6,
+    "m4_rule_decisions": 0,
+    "m4_memories": 12,
+    "m4_pins": 7,
+    "m4_audit_events": 66
+  },
+  "rules": [
+    {
+      "ruleId": "m4m_01a6a389-1143-4216-9805-11e17ff5d88b",
+      "currentVersionId": "m4mv_150aa01b-b92c-4a0b-8405-aee7f6087956",
+      "currentVersionNo": 1,
+      "activeVersionId": null,
+      "activationState": "pending_review",
+      "active": false,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "createdAt": "2026-12-20T07:43:39.097Z",
+      "updatedAt": "2026-12-20T07:43:39.097Z",
+      "versions": [
+        {
+          "version_id": "m4mv_150aa01b-b92c-4a0b-8405-aee7f6087956",
+          "revision": 1,
+          "original_text": "以后每次回答都先给出结论，再补充必要步骤。",
+          "confirmed_text": "以后每次回答都先给出结论，再补充必要步骤。",
+          "confirmed_text_hash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+          "created_via": "user_manual",
+          "created_at": "2026-12-20T07:43:39.097Z",
+          "request_id": "req_26"
+        }
+      ],
+      "reviews": [
+        {
+          "review_id": "rv_8f5c6388-f6f5-4712-9702-1e3015c30c74",
+          "rule_id": "m4m_01a6a389-1143-4216-9805-11e17ff5d88b",
+          "version_id": "m4mv_150aa01b-b92c-4a0b-8405-aee7f6087956",
+          "review_no": 1,
+          "status": "error",
+          "reviewed_text_hash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+          "base_rules_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "input_hash": "b3b65c950a8ba0797d0bbf7172f498d9f3402cdd8f4b844bc492726ab76a80eb",
+          "prompt_version": "rule-review-prompt-v1",
+          "prompt_hash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "route": null,
+          "finish": null,
+          "started_at": "2026-12-20T07:43:39.134Z",
+          "finished_at": "2026-12-20T07:43:43.515Z",
+          "latency_ms": 4381,
+          "error_code": "RULE_REVIEW_TRUNCATED",
+          "created_at": "2026-12-20T07:43:43.526Z",
+          "usage": {
+            "inputTokens": 1088,
+            "outputTokens": 1024,
+            "reasoningTokens": null,
+            "totalTokens": 2112
+          }
+        }
+      ],
+      "confirmations": [
+        {
+          "confirmation_id": "m4conf_1e20c5c6-b442-4f9d-8180-ae7eaa7cc4ef",
+          "rule_id": "m4m_01a6a389-1143-4216-9805-11e17ff5d88b",
+          "version_id": "m4mv_150aa01b-b92c-4a0b-8405-aee7f6087956",
+          "confirmed_text_hash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+          "action": "submit_initial",
+          "confirmed_by": "local-desktop-user",
+          "user_gesture": "rules_submit_initial",
+          "request_id": "req_31",
+          "request_hash": "a825d72cdf9b2e2c06aa660df42571145cf7af241248536deca6dbb5bf1b2630",
+          "created_at": "2026-12-20T07:43:39.116Z"
+        }
+      ],
+      "pins": []
+    },
+    {
+      "ruleId": "m4m_217e1957-2508-44fe-ab19-9172427097c4",
+      "currentVersionId": "m4mv_fb4e162e-9de4-4757-8141-4b501e77be25",
+      "currentVersionNo": 1,
+      "activeVersionId": null,
+      "activationState": "pending_review",
+      "active": false,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "createdAt": "2026-12-20T07:49:20.677Z",
+      "updatedAt": "2026-12-20T07:49:20.677Z",
+      "versions": [
+        {
+          "version_id": "m4mv_fb4e162e-9de4-4757-8141-4b501e77be25",
+          "revision": 1,
+          "original_text": "以后每次回答都先给出结论，再补充必要步骤。",
+          "confirmed_text": "以后每次回答都先给出结论，再补充必要步骤。",
+          "confirmed_text_hash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+          "created_via": "user_manual",
+          "created_at": "2026-12-20T07:49:20.677Z",
+          "request_id": "req_9"
+        }
+      ],
+      "reviews": [
+        {
+          "review_id": "rv_689eeade-e878-44c1-bbee-363fae8de816",
+          "rule_id": "m4m_217e1957-2508-44fe-ab19-9172427097c4",
+          "version_id": "m4mv_fb4e162e-9de4-4757-8141-4b501e77be25",
+          "review_no": 1,
+          "status": "error",
+          "reviewed_text_hash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+          "base_rules_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "input_hash": "b3b65c950a8ba0797d0bbf7172f498d9f3402cdd8f4b844bc492726ab76a80eb",
+          "prompt_version": "rule-review-prompt-v1",
+          "prompt_hash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "route": null,
+          "finish": null,
+          "started_at": "2026-12-20T07:49:20.732Z",
+          "finished_at": "2026-12-20T07:49:25.490Z",
+          "latency_ms": 4758,
+          "error_code": "RULE_REVIEW_TRUNCATED",
+          "created_at": "2026-12-20T07:49:25.496Z",
+          "usage": {
+            "inputTokens": 192,
+            "outputTokens": 1024,
+            "reasoningTokens": null,
+            "totalTokens": 2112
+          }
+        }
+      ],
+      "confirmations": [
+        {
+          "confirmation_id": "m4conf_74234112-2c06-488b-a2ab-8fc41646728c",
+          "rule_id": "m4m_217e1957-2508-44fe-ab19-9172427097c4",
+          "version_id": "m4mv_fb4e162e-9de4-4757-8141-4b501e77be25",
+          "confirmed_text_hash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+          "action": "submit_initial",
+          "confirmed_by": "local-desktop-user",
+          "user_gesture": "rules_submit_initial",
+          "request_id": "req_14",
+          "request_hash": "53d01378d87f595b1b634d3422ea6c9224cdebafffcdcfd86c6009e2e5f332f7",
+          "created_at": "2026-12-20T07:49:20.695Z"
+        }
+      ],
+      "pins": []
+    },
+    {
+      "ruleId": "m4m_aa3924f3-c9f0-469f-8326-5e4574cd4e8e",
+      "currentVersionId": "m4mv_ac232a74-2664-4999-955b-c8cb6690ed56",
+      "currentVersionNo": 1,
+      "activeVersionId": null,
+      "activationState": "pending_review",
+      "active": false,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "createdAt": "2026-12-20T07:53:22.024Z",
+      "updatedAt": "2026-12-20T07:53:22.024Z",
+      "versions": [
+        {
+          "version_id": "m4mv_ac232a74-2664-4999-955b-c8cb6690ed56",
+          "revision": 1,
+          "original_text": "以后每次回答都先给出结论，再补充必要步骤。",
+          "confirmed_text": null,
+          "confirmed_text_hash": null,
+          "created_via": "user_manual",
+          "created_at": "2026-12-20T07:53:22.024Z",
+          "request_id": "req_9"
+        }
+      ],
+      "reviews": [],
+      "confirmations": [],
+      "pins": []
+    },
+    {
+      "ruleId": "m4m_cf62b429-746f-4f5e-b5ef-800dd3a1c400",
+      "currentVersionId": "m4rv_cfba8755-f0ee-45b8-853d-8a6456e3b4e4",
+      "currentVersionNo": 2,
+      "activeVersionId": null,
+      "activationState": "pending_review",
+      "active": false,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "createdAt": "2026-12-20T08:03:53.174Z",
+      "updatedAt": "2026-12-20T08:06:07.001Z",
+      "versions": [
+        {
+          "version_id": "m4mv_ff9330ea-2fb5-4a59-88aa-d1e48847e10b",
+          "revision": 1,
+          "original_text": "以后每次回答都先给出结论，再补充必要步骤。",
+          "confirmed_text": "以后每次回答都先给出结论，再补充必要步骤。",
+          "confirmed_text_hash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+          "created_via": "user_manual",
+          "created_at": "2026-12-20T08:03:53.174Z",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_9"
+        },
+        {
+          "version_id": "m4rv_cfba8755-f0ee-45b8-853d-8a6456e3b4e4",
+          "revision": 2,
+          "original_text": "从下一条回复开始，适用于此后所有回复（包括简短确认和澄清提问）：每条回复开头必须先用一句话给出结论或当前判断；如果信息不足，开头就明确写出目前无法确定以及需要确认的事项。随后只列出支撑该结论所需的最小必要步骤，省略背景和可选建议。",
+          "confirmed_text": "从下一条回复开始，适用于此后所有回复（包括简短确认和澄清提问）：每条回复开头必须先用一句话给出结论或当前判断；如果信息不足，开头就明确写出目前无法确定以及需要确认的事项。随后只列出支撑该结论所需的最小必要步骤，省略背景和可选建议。",
+          "confirmed_text_hash": "21f9f2b5dba318fb120ee111bf95746ff07430a678acaa80b450ac7ea643d644",
+          "created_via": "rules_confirm_final",
+          "created_at": "2026-12-20T08:06:07.001Z",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_61"
+        }
+      ],
+      "reviews": [
+        {
+          "review_id": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+          "rule_id": "m4m_cf62b429-746f-4f5e-b5ef-800dd3a1c400",
+          "version_id": "m4mv_ff9330ea-2fb5-4a59-88aa-d1e48847e10b",
+          "review_no": 1,
+          "status": "clarify",
+          "reviewed_text_hash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+          "base_rules_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "input_hash": "b3b65c950a8ba0797d0bbf7172f498d9f3402cdd8f4b844bc492726ab76a80eb",
+          "prompt_version": "rule-review-prompt-v1",
+          "prompt_hash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "route": null,
+          "finish": null,
+          "started_at": "2026-12-20T08:03:53.219Z",
+          "finished_at": "2026-12-20T08:03:58.985Z",
+          "latency_ms": 5766,
+          "error_code": null,
+          "created_at": "2026-12-20T08:03:58.998Z",
+          "usage": {
+            "inputTokens": 192,
+            "outputTokens": 1308,
+            "reasoningTokens": null,
+            "totalTokens": 2396
+          }
+        },
+        {
+          "review_id": "rv_1c5947fb-ac75-4b51-8e21-67708d33f088",
+          "rule_id": "m4m_cf62b429-746f-4f5e-b5ef-800dd3a1c400",
+          "version_id": "m4rv_cfba8755-f0ee-45b8-853d-8a6456e3b4e4",
+          "review_no": 1,
+          "status": "error",
+          "reviewed_text_hash": "21f9f2b5dba318fb120ee111bf95746ff07430a678acaa80b450ac7ea643d644",
+          "base_rules_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "input_hash": "005024ddfcebcc8ced5b93ac22f5dff73c960c54f1d77f2d71330d688496d3ca",
+          "prompt_version": "rule-review-prompt-v1",
+          "prompt_hash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "route": null,
+          "finish": null,
+          "started_at": "2026-12-20T08:06:07.021Z",
+          "finished_at": "2026-12-20T08:06:25.541Z",
+          "latency_ms": 18520,
+          "error_code": "RULE_REVIEW_TRUNCATED",
+          "created_at": "2026-12-20T08:06:25.547Z",
+          "usage": {
+            "inputTokens": 470,
+            "outputTokens": 4096,
+            "reasoningTokens": null,
+            "totalTokens": 5334
+          }
+        }
+      ],
+      "confirmations": [
+        {
+          "confirmation_id": "m4conf_cb7e1564-ff15-48d1-acaf-2d4aea9cc46a",
+          "rule_id": "m4m_cf62b429-746f-4f5e-b5ef-800dd3a1c400",
+          "version_id": "m4mv_ff9330ea-2fb5-4a59-88aa-d1e48847e10b",
+          "confirmed_text_hash": "d71265dcb7b695759e52df9e6d53208c479067fde87b7929fd58001cd4729c03",
+          "action": "submit_initial",
+          "confirmed_by": "local-desktop-user",
+          "user_gesture": "rules_submit_initial",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_14",
+          "request_hash": "fdc235cb46481b6593ce0481546d00321b250832711b1175abb5d8da808c958f",
+          "created_at": "2026-12-20T08:03:53.194Z"
+        },
+        {
+          "confirmation_id": "m4conf_cb041362-5abb-4578-8770-7e9f94c297eb",
+          "rule_id": "m4m_cf62b429-746f-4f5e-b5ef-800dd3a1c400",
+          "version_id": "m4rv_cfba8755-f0ee-45b8-853d-8a6456e3b4e4",
+          "confirmed_text_hash": "21f9f2b5dba318fb120ee111bf95746ff07430a678acaa80b450ac7ea643d644",
+          "action": "confirm_final",
+          "confirmed_by": "local-desktop-user",
+          "user_gesture": "rules_confirm_final",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_61",
+          "request_hash": "66e6b55e8396a25dd0fcd7ff7cf3738c7df747f542c6154082cdd6fd5323840e",
+          "created_at": "2026-12-20T08:06:07.002Z"
+        }
+      ],
+      "pins": []
+    },
+    {
+      "ruleId": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+      "currentVersionId": "m4rv_a726f145-ecc0-42bf-81d5-3c4a8f413127",
+      "currentVersionNo": 2,
+      "activeVersionId": null,
+      "activationState": "pending_review",
+      "active": false,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "createdAt": "2026-12-20T08:07:48.849Z",
+      "updatedAt": "2026-12-20T08:08:37.230Z",
+      "versions": [
+        {
+          "version_id": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+          "revision": 1,
+          "original_text": "所有回答都必须先给出结论，再说明理由。",
+          "confirmed_text": "所有回答都必须先给出结论，再说明理由。",
+          "confirmed_text_hash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+          "created_via": "user_manual",
+          "created_at": "2026-12-20T08:07:48.849Z",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_93"
+        },
+        {
+          "version_id": "m4rv_a726f145-ecc0-42bf-81d5-3c4a8f413127",
+          "revision": 2,
+          "original_text": "只对需要分析、判断或给出建议的回复适用，简短确认、询问澄清和纯事实回答不必套用：先直接写出结论或明确写“目前无法确定”，再简要说明理由。",
+          "confirmed_text": "只对需要分析、判断或给出建议的回复适用，简短确认、询问澄清和纯事实回答不必套用：先直接写出结论或明确写“目前无法确定”，再简要说明理由。",
+          "confirmed_text_hash": "74725cbf74df56931984443d1c941f61055b13c757a2d85bffbe8f989f7e7322",
+          "created_via": "rules_confirm_final",
+          "created_at": "2026-12-20T08:08:37.230Z",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_145"
+        }
+      ],
+      "reviews": [
+        {
+          "review_id": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+          "rule_id": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+          "version_id": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+          "review_no": 1,
+          "status": "clarify",
+          "reviewed_text_hash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+          "base_rules_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "input_hash": "af191a5b458baf75b86c96bc984c737609901885cf6fd6c6eb262013b625424a",
+          "prompt_version": "rule-review-prompt-v1",
+          "prompt_hash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "route": null,
+          "finish": null,
+          "started_at": "2026-12-20T08:07:48.880Z",
+          "finished_at": "2026-12-20T08:07:53.065Z",
+          "latency_ms": 4185,
+          "error_code": null,
+          "created_at": "2026-12-20T08:07:53.077Z",
+          "usage": {
+            "inputTokens": 314,
+            "outputTokens": 819,
+            "reasoningTokens": null,
+            "totalTokens": 1901
+          }
+        },
+        {
+          "review_id": "rv_191a1c37-7fa3-4f1d-901a-b227f82943c4",
+          "rule_id": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+          "version_id": "m4rv_a726f145-ecc0-42bf-81d5-3c4a8f413127",
+          "review_no": 1,
+          "status": "error",
+          "reviewed_text_hash": "74725cbf74df56931984443d1c941f61055b13c757a2d85bffbe8f989f7e7322",
+          "base_rules_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "input_hash": "03cd2aa529067bd641a0bf7d7f5d13c3063d4818a2760f90ae127f43b7b295c4",
+          "prompt_version": "rule-review-prompt-v1",
+          "prompt_hash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "route": null,
+          "finish": null,
+          "started_at": "2026-12-20T08:08:37.250Z",
+          "finished_at": "2026-12-20T08:08:53.299Z",
+          "latency_ms": 16049,
+          "error_code": "RULE_REVIEW_TRUNCATED",
+          "created_at": "2026-12-20T08:08:53.310Z",
+          "usage": {
+            "inputTokens": 410,
+            "outputTokens": 4096,
+            "reasoningTokens": null,
+            "totalTokens": 5274
+          }
+        }
+      ],
+      "confirmations": [
+        {
+          "confirmation_id": "m4conf_74958e00-559f-4b53-8087-e92b76ea584c",
+          "rule_id": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+          "version_id": "m4mv_7b9f8345-54b6-4d30-9b33-fc179a5a22be",
+          "confirmed_text_hash": "a5490356828245ee81ee24b2a60bc3bcb4f3c58e4ac69a2ab8e42016a88673e6",
+          "action": "submit_initial",
+          "confirmed_by": "local-desktop-user",
+          "user_gesture": "rules_submit_initial",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_98",
+          "request_hash": "4b249373f16a1fcb4aaffea142b1810b27f9e3486caefe30f0bc9cb0aa09fe12",
+          "created_at": "2026-12-20T08:07:48.865Z"
+        },
+        {
+          "confirmation_id": "m4conf_4d598721-e047-48e4-b1c3-d2b7800f2e86",
+          "rule_id": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+          "version_id": "m4rv_a726f145-ecc0-42bf-81d5-3c4a8f413127",
+          "confirmed_text_hash": "74725cbf74df56931984443d1c941f61055b13c757a2d85bffbe8f989f7e7322",
+          "action": "confirm_final",
+          "confirmed_by": "local-desktop-user",
+          "user_gesture": "rules_confirm_final",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_145",
+          "request_hash": "007e9734a540a711746cda763cf7acf2280727f6a009c562b5c43761b651350f",
+          "created_at": "2026-12-20T08:08:37.230Z"
+        }
+      ],
+      "pins": []
+    },
+    {
+      "ruleId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+      "currentVersionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+      "currentVersionNo": 1,
+      "activeVersionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+      "activationState": "active",
+      "active": true,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "createdAt": "2026-12-20T08:09:40.051Z",
+      "updatedAt": "2026-12-20T08:09:43.744Z",
+      "versions": [
+        {
+          "version_id": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+          "revision": 1,
+          "original_text": "请始终用简体中文回复我。",
+          "confirmed_text": "请始终用简体中文回复我。",
+          "confirmed_text_hash": "5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d",
+          "created_via": "user_manual",
+          "created_at": "2026-12-20T08:09:40.051Z",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_168"
+        }
+      ],
+      "reviews": [
+        {
+          "review_id": "rv_d7bc85d2-f90b-4031-81bb-fe6fca580866",
+          "rule_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+          "version_id": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+          "review_no": 1,
+          "status": "pass",
+          "reviewed_text_hash": "5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d",
+          "base_rules_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "input_hash": "0d27b80bee09aafce441165293f9cfa4050ddbd11fd843a5758b2416723b0afb",
+          "prompt_version": "rule-review-prompt-v1",
+          "prompt_hash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "route": null,
+          "finish": null,
+          "started_at": "2026-12-20T08:09:40.079Z",
+          "finished_at": "2026-12-20T08:09:43.718Z",
+          "latency_ms": 3639,
+          "error_code": null,
+          "created_at": "2026-12-20T08:09:43.732Z",
+          "usage": {
+            "inputTokens": 305,
+            "outputTokens": 588,
+            "reasoningTokens": null,
+            "totalTokens": 1661
+          }
+        }
+      ],
+      "confirmations": [
+        {
+          "confirmation_id": "m4conf_7c57a0a2-09c0-4ee5-abb9-3fa501e75956",
+          "rule_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+          "version_id": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+          "confirmed_text_hash": "5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d",
+          "action": "submit_initial",
+          "confirmed_by": "local-desktop-user",
+          "user_gesture": "rules_submit_initial",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_173",
+          "request_hash": "10f1803334e9d4d521a49e6b0736a286077661136e6897b69d9becac6a15c60a",
+          "created_at": "2026-12-20T08:09:40.067Z"
+        }
+      ],
+      "pins": [
+        {
+          "pin_id": "m4p_236beba8-2af9-484b-a28f-6bbd8ac5b228",
+          "memory_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+          "active": 1,
+          "pin_class": "user",
+          "pinned_by": "local-desktop-user",
+          "pin_source": "rule_activation",
+          "pin_reason": "rule.active:m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+          "pinned_at": "2026-12-20T08:09:43.744Z",
+          "released_at": null,
+          "released_by": null,
+          "release_reason": null,
+          "release_via": null,
+          "created_at": "2026-12-20T08:09:43.744Z"
+        }
+      ]
+    }
+  ],
+  "memories": {
+    "note": "m4_memories count includes 6 synthetic fixture entries plus 6 rule entries; only rule6 is active. Do not conflate memory rows with active rules.",
+    "ruleRows": [
+      {
+        "memory_id": "m4m_01a6a389-1143-4216-9805-11e17ff5d88b",
+        "kind": "rule",
+        "scope_kind": "user",
+        "scope_key": "user",
+        "state": "live",
+        "presence": "retrieve",
+        "activation_state": "pending_review",
+        "authority": "user",
+        "origin": "user_manual",
+        "title": "以后每次回答都先给出结论，再补充必要步骤。",
+        "summary": null,
+        "current_version_no": 1,
+        "created_at": "2026-12-20T07:43:39.097Z",
+        "updated_at": "2026-12-20T07:43:39.097Z"
+      },
+      {
+        "memory_id": "m4m_217e1957-2508-44fe-ab19-9172427097c4",
+        "kind": "rule",
+        "scope_kind": "user",
+        "scope_key": "user",
+        "state": "live",
+        "presence": "retrieve",
+        "activation_state": "pending_review",
+        "authority": "user",
+        "origin": "user_manual",
+        "title": "以后每次回答都先给出结论，再补充必要步骤。",
+        "summary": null,
+        "current_version_no": 1,
+        "created_at": "2026-12-20T07:49:20.677Z",
+        "updated_at": "2026-12-20T07:49:20.677Z"
+      },
+      {
+        "memory_id": "m4m_aa3924f3-c9f0-469f-8326-5e4574cd4e8e",
+        "kind": "rule",
+        "scope_kind": "user",
+        "scope_key": "user",
+        "state": "live",
+        "presence": "retrieve",
+        "activation_state": "pending_review",
+        "authority": "user",
+        "origin": "user_manual",
+        "title": "以后每次回答都先给出结论，再补充必要步骤。",
+        "summary": null,
+        "current_version_no": 1,
+        "created_at": "2026-12-20T07:53:22.024Z",
+        "updated_at": "2026-12-20T07:53:22.024Z"
+      },
+      {
+        "memory_id": "m4m_cf62b429-746f-4f5e-b5ef-800dd3a1c400",
+        "kind": "rule",
+        "scope_kind": "user",
+        "scope_key": "user",
+        "state": "live",
+        "presence": "retrieve",
+        "activation_state": "pending_review",
+        "authority": "user",
+        "origin": "user_manual",
+        "title": "以后每次回答都先给出结论，再补充必要步骤。",
+        "summary": null,
+        "current_version_no": 2,
+        "created_at": "2026-12-20T08:03:53.174Z",
+        "updated_at": "2026-12-20T08:06:07.001Z"
+      },
+      {
+        "memory_id": "m4m_4c769c5f-eda1-4b10-aebe-3f84d2cc9791",
+        "kind": "rule",
+        "scope_kind": "user",
+        "scope_key": "user",
+        "state": "live",
+        "presence": "retrieve",
+        "activation_state": "pending_review",
+        "authority": "user",
+        "origin": "user_manual",
+        "title": "所有回答都必须先给出结论，再说明理由。",
+        "summary": null,
+        "current_version_no": 2,
+        "created_at": "2026-12-20T08:07:48.849Z",
+        "updated_at": "2026-12-20T08:08:37.230Z"
+      },
+      {
+        "memory_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "kind": "rule",
+        "scope_kind": "user",
+        "scope_key": "user",
+        "state": "live",
+        "presence": "always",
+        "activation_state": "active",
+        "authority": "user",
+        "origin": "user_manual",
+        "title": "请始终用简体中文回复我。",
+        "summary": null,
+        "current_version_no": 1,
+        "created_at": "2026-12-20T08:09:40.051Z",
+        "updated_at": "2026-12-20T08:09:43.744Z"
+      }
+    ]
+  },
+  "rule6FinalSuccess": {
+    "rule": {
+      "ruleId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+      "currentVersionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+      "currentVersionNo": 1,
+      "activeVersionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+      "activationState": "active",
+      "active": true,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "createdAt": "2026-12-20T08:09:40.051Z",
+      "updatedAt": "2026-12-20T08:09:43.744Z",
+      "versions": [
+        {
+          "version_id": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+          "revision": 1,
+          "original_text": "请始终用简体中文回复我。",
+          "confirmed_text": "请始终用简体中文回复我。",
+          "confirmed_text_hash": "5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d",
+          "created_via": "user_manual",
+          "created_at": "2026-12-20T08:09:40.051Z",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_168"
+        }
+      ],
+      "reviews": [
+        {
+          "review_id": "rv_d7bc85d2-f90b-4031-81bb-fe6fca580866",
+          "rule_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+          "version_id": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+          "review_no": 1,
+          "status": "pass",
+          "reviewed_text_hash": "5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d",
+          "base_rules_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "input_hash": "0d27b80bee09aafce441165293f9cfa4050ddbd11fd843a5758b2416723b0afb",
+          "prompt_version": "rule-review-prompt-v1",
+          "prompt_hash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "route": null,
+          "finish": null,
+          "started_at": "2026-12-20T08:09:40.079Z",
+          "finished_at": "2026-12-20T08:09:43.718Z",
+          "latency_ms": 3639,
+          "error_code": null,
+          "created_at": "2026-12-20T08:09:43.732Z",
+          "usage": {
+            "inputTokens": 305,
+            "outputTokens": 588,
+            "reasoningTokens": null,
+            "totalTokens": 1661
+          }
+        }
+      ],
+      "confirmations": [
+        {
+          "confirmation_id": "m4conf_7c57a0a2-09c0-4ee5-abb9-3fa501e75956",
+          "rule_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+          "version_id": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+          "confirmed_text_hash": "5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d",
+          "action": "submit_initial",
+          "confirmed_by": "local-desktop-user",
+          "user_gesture": "rules_submit_initial",
+          "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_173",
+          "request_hash": "10f1803334e9d4d521a49e6b0736a286077661136e6897b69d9becac6a15c60a",
+          "created_at": "2026-12-20T08:09:40.067Z"
+        }
+      ],
+      "pins": [
+        {
+          "pin_id": "m4p_236beba8-2af9-484b-a28f-6bbd8ac5b228",
+          "memory_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+          "active": 1,
+          "pin_class": "user",
+          "pinned_by": "local-desktop-user",
+          "pin_source": "rule_activation",
+          "pin_reason": "rule.active:m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+          "pinned_at": "2026-12-20T08:09:43.744Z",
+          "released_at": null,
+          "released_by": null,
+          "release_reason": null,
+          "release_via": null,
+          "created_at": "2026-12-20T08:09:43.744Z"
+        }
+      ]
+    },
+    "findingsForPassReview": [],
+    "auditTimeline": [
+      {
+        "rowid": 57,
+        "atUtc": "2026-12-20T08:09:40.051Z",
+        "actorKind": "service",
+        "actorId": "dsh-engram:continuity",
+        "action": "rule.create_pending",
+        "targetKind": "m4_rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_168",
+        "detail": {
+          "scope": {
+            "key": "user",
+            "kind": "user"
+          },
+          "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094"
+        }
+      },
+      {
+        "rowid": 58,
+        "atUtc": "2026-12-20T08:09:40.061Z",
+        "actorKind": "user",
+        "actorId": "local-desktop-user",
+        "action": "rule.registered",
+        "targetKind": "rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_169",
+        "detail": {
+          "authority": "user",
+          "origin": "user_manual",
+          "scope": {
+            "key": "user",
+            "kind": "user"
+          }
+        }
+      },
+      {
+        "rowid": 59,
+        "atUtc": "2026-12-20T08:09:40.067Z",
+        "actorKind": "service",
+        "actorId": "dsh-engram:continuity",
+        "action": "rule.submit_initial",
+        "targetKind": "m4_rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_173",
+        "detail": {
+          "confirmationId": "m4conf_7c57a0a2-09c0-4ee5-abb9-3fa501e75956",
+          "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094"
+        }
+      },
+      {
+        "rowid": 60,
+        "atUtc": "2026-12-20T08:09:40.070Z",
+        "actorKind": "user",
+        "actorId": "local-desktop-user",
+        "action": "rule.submitted",
+        "targetKind": "rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_174",
+        "detail": {
+          "textHash": "5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d"
+        }
+      },
+      {
+        "rowid": 61,
+        "atUtc": "2026-12-20T08:09:40.075Z",
+        "actorKind": "user",
+        "actorId": "local-desktop-user",
+        "action": "rule.review.requested",
+        "targetKind": "rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_182",
+        "detail": {
+          "reason": "submit_initial"
+        }
+      },
+      {
+        "rowid": 62,
+        "atUtc": "2026-12-20T08:09:43.732Z",
+        "actorKind": "service",
+        "actorId": "dsh-engram:continuity",
+        "action": "rule.review_recorded",
+        "targetKind": "m4_rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_198",
+        "detail": {
+          "errorCode": null,
+          "reviewId": "rv_d7bc85d2-f90b-4031-81bb-fe6fca580866",
+          "reviewNo": 1,
+          "status": "pass",
+          "transition": {
+            "changed": true,
+            "from": "pending_review",
+            "to": "passed_staged"
+          },
+          "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094"
+        }
+      },
+      {
+        "rowid": 63,
+        "atUtc": "2026-12-20T08:09:43.736Z",
+        "actorKind": "reviewer",
+        "actorId": "dsh-engram:rule-service",
+        "action": "rule.review.narrative",
+        "targetKind": "rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_199",
+        "detail": {
+          "errorMessage": null,
+          "errorReason": null,
+          "notes": null,
+          "reviewId": "rv_d7bc85d2-f90b-4031-81bb-fe6fca580866",
+          "summary": "规则“请始终用简体中文回复我。”含义明确：作用域为对用户的全部回复，量词为“始终/每次”，语气为持续生效的长期规则，成功的标准是用简体中文回复；没有现有有效规则需要比对，也未发现冲突。"
+        }
+      },
+      {
+        "rowid": 64,
+        "atUtc": "2026-12-20T08:09:43.739Z",
+        "actorKind": "reviewer",
+        "actorId": "dsh-engram:rule-service",
+        "action": "rule.review.recorded",
+        "targetKind": "rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_200",
+        "detail": {
+          "findings": 0,
+          "offsetCanonicalizationCount": 0,
+          "offsetCanonicalizations": [],
+          "reviewId": "rv_d7bc85d2-f90b-4031-81bb-fe6fca580866",
+          "verdict": "pass"
+        }
+      },
+      {
+        "rowid": 65,
+        "atUtc": "2026-12-20T08:09:43.746Z",
+        "actorKind": "service",
+        "actorId": "dsh-engram:continuity",
+        "action": "rule.activated",
+        "targetKind": "m4_rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_208",
+        "detail": {
+          "confirmationId": "m4conf_7c57a0a2-09c0-4ee5-abb9-3fa501e75956",
+          "pinId": "m4p_236beba8-2af9-484b-a28f-6bbd8ac5b228",
+          "previousVersionId": null,
+          "reviewId": "rv_d7bc85d2-f90b-4031-81bb-fe6fca580866",
+          "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094"
+        }
+      },
+      {
+        "rowid": 66,
+        "atUtc": "2026-12-20T08:09:43.750Z",
+        "actorKind": "user",
+        "actorId": "local-desktop-user",
+        "action": "rule.activation.confirmed",
+        "targetKind": "rule",
+        "targetId": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "versionId": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "requestId": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_209",
+        "detail": {
+          "reviewId": "rv_d7bc85d2-f90b-4031-81bb-fe6fca580866",
+          "supersedes": []
+        }
+      }
+    ],
+    "pin": {
+      "pin_id": "m4p_236beba8-2af9-484b-a28f-6bbd8ac5b228",
+      "memory_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+      "active": 1,
+      "pin_class": "user",
+      "pinned_by": "local-desktop-user",
+      "pin_source": "rule_activation",
+      "pin_reason": "rule.active:m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+      "pinned_at": "2026-12-20T08:09:43.744Z",
+      "released_at": null,
+      "released_by": null,
+      "release_reason": null,
+      "release_via": null,
+      "created_at": "2026-12-20T08:09:43.744Z"
+    },
+    "confirmation": {
+      "confirmation_id": "m4conf_7c57a0a2-09c0-4ee5-abb9-3fa501e75956",
+      "rule_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+      "version_id": "m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+      "confirmed_text_hash": "5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d",
+      "action": "submit_initial",
+      "confirmed_by": "local-desktop-user",
+      "user_gesture": "rules_submit_initial",
+      "request_id": "req_002b6387-a19d-4e05-997d-d3398a25ebdd_173",
+      "request_hash": "10f1803334e9d4d521a49e6b0736a286077661136e6897b69d9becac6a15c60a",
+      "created_at": "2026-12-20T08:09:40.067Z"
+    },
+    "guardGates": {
+      "G3ConfirmationMatch": true,
+      "G4CleanPassHashBaseRules": true,
+      "G6BaseRulesMatch": true,
+      "G7NoUnresolvedDecision": true
+    },
+    "timelineMs": {
+      "submittedAt": "2026-12-20T08:09:40.070Z",
+      "reviewRecordedPassAt": "2026-12-20T08:09:43.732Z",
+      "activatedAt": "2026-12-20T08:09:43.746Z",
+      "activationConfirmedAuditAt": "2026-12-20T08:09:43.750Z",
+      "passedStagedToActiveMs": 14
+    },
+    "screenshot": {
+      "artifact": "out/r10-gui-success-rule-active.webp",
+      "sha256": "9adc7ae2d5fa499efb929ff276177b4e9e0479e30d8cd5f3d82ab7922e63891e",
+      "bytes": 206554
+    }
+  },
+  "pins": {
+    "total": 7,
+    "active": 6,
+    "inactive": 1,
+    "rows": [
+      {
+        "pin_id": "m4p_1463c8f7-1f8d-4d35-b0a5-f1c370a588a8",
+        "memory_id": "m4m_afa9d69f-299e-4a64-be0c-46edd956fa0a",
+        "active": 1,
+        "pin_class": "user",
+        "pinned_by": "user:local-desktop-user",
+        "pin_source": "user_manual",
+        "pin_reason": "user_manual_explicit_pin",
+        "pinned_at": "2026-12-20T07:29:17.311Z",
+        "released_at": null,
+        "released_by": null,
+        "release_reason": null,
+        "release_via": null,
+        "created_at": "2026-12-20T07:29:17.311Z",
+        "kind": "preference"
+      },
+      {
+        "pin_id": "m4p_09bb766a-7c9e-4c7f-a672-1326749e0798",
+        "memory_id": "m4m_71d4a45e-3546-4fc3-8f86-921f8cbea509",
+        "active": 1,
+        "pin_class": "user",
+        "pinned_by": "user:local-desktop-user",
+        "pin_source": "user_manual",
+        "pin_reason": "user_manual_explicit_pin",
+        "pinned_at": "2026-12-20T07:29:17.320Z",
+        "released_at": null,
+        "released_by": null,
+        "release_reason": null,
+        "release_via": null,
+        "created_at": "2026-12-20T07:29:17.320Z",
+        "kind": "fact"
+      },
+      {
+        "pin_id": "m4p_2dace34c-fa5b-4272-acae-1b4ac3753a0d",
+        "memory_id": "m4m_9c883739-6383-4bb9-b685-b285cae26ecc",
+        "active": 1,
+        "pin_class": "user",
+        "pinned_by": "user:local-desktop-user",
+        "pin_source": "user_manual",
+        "pin_reason": "user_manual_explicit_pin",
+        "pinned_at": "2026-12-20T07:29:17.327Z",
+        "released_at": null,
+        "released_by": null,
+        "release_reason": null,
+        "release_via": null,
+        "created_at": "2026-12-20T07:29:17.327Z",
+        "kind": "commitment"
+      },
+      {
+        "pin_id": "m4p_50850517-ac3a-405c-b9a9-676c2f12aacd",
+        "memory_id": "m4m_909eb010-0aa8-476e-b212-a714baed396f",
+        "active": 1,
+        "pin_class": "user",
+        "pinned_by": "user:local-desktop-user",
+        "pin_source": "user_manual",
+        "pin_reason": "user_manual_explicit_pin",
+        "pinned_at": "2026-12-20T07:29:17.333Z",
+        "released_at": null,
+        "released_by": null,
+        "release_reason": null,
+        "release_via": null,
+        "created_at": "2026-12-20T07:29:17.333Z",
+        "kind": "fact"
+      },
+      {
+        "pin_id": "m4p_bcd7194e-de7d-4a98-83b0-fbc3a9bb4a6b",
+        "memory_id": "m4m_9762b9e5-cf4c-49aa-adeb-bad0d0a10715",
+        "active": 0,
+        "pin_class": "user",
+        "pinned_by": "user:local-desktop-user",
+        "pin_source": "user_manual",
+        "pin_reason": "user_manual_explicit_pin",
+        "pinned_at": "2026-12-20T07:29:17.349Z",
+        "released_at": "2026-12-20T07:29:17.357Z",
+        "released_by": "user:local-desktop-user",
+        "release_reason": "user explicit unpin",
+        "release_via": "user_unpin_confirm",
+        "created_at": "2026-12-20T07:29:17.349Z",
+        "kind": "experience"
+      },
+      {
+        "pin_id": "m4p_147096df-9605-4cac-b8cb-c0659ce2e3cc",
+        "memory_id": "m4m_252b3a93-1e2f-4105-b90b-a38e06b203ba",
+        "active": 1,
+        "pin_class": "user",
+        "pinned_by": "user:local-desktop-user",
+        "pin_source": "user_manual",
+        "pin_reason": "user_manual_explicit_pin",
+        "pinned_at": "2026-12-20T07:29:17.363Z",
+        "released_at": null,
+        "released_by": null,
+        "release_reason": null,
+        "release_via": null,
+        "created_at": "2026-12-20T07:29:17.363Z",
+        "kind": "event"
+      },
+      {
+        "pin_id": "m4p_236beba8-2af9-484b-a28f-6bbd8ac5b228",
+        "memory_id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+        "active": 1,
+        "pin_class": "user",
+        "pinned_by": "local-desktop-user",
+        "pin_source": "rule_activation",
+        "pin_reason": "rule.active:m4mv_0b5a2e8d-469e-44f7-bf5f-94218b429094",
+        "pinned_at": "2026-12-20T08:09:43.744Z",
+        "released_at": null,
+        "released_by": null,
+        "release_reason": null,
+        "release_via": null,
+        "created_at": "2026-12-20T08:09:43.744Z",
+        "kind": "rule"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "finding_id": "rf_a_449b49f5-f068-48fe-8129-54aada1fd36e",
+      "review_id": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+      "ordinal": 0,
+      "code": "ambiguity",
+      "severity": null,
+      "message": "“每次回答”是否包括简短确认、澄清提问或纯代码/纯列表等非分析性回复？",
+      "details_json": "{\"end\":6,\"endOffset\":6,\"interpretations\":[{\"consequence\":\"即使是“好的”“请补充信息”这类极短回复，也必须先写出一个结论式句子，可能造成冗余。\",\"understanding\":\"适用于所有回复，包括简短确认、澄清提问、代码片段或纯列表输出。\"},{\"consequence\":\"需自行判断何为“实质性回答”，执行时容易出现不同人对边界理解不一。\",\"understanding\":\"仅适用于需要分析或给出方案的实质性回答，简短确认与澄清提问除外。\"}],\"issue\":\"quantifier\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"全部回复\",\"text\":\"所有回复都适用，包括简短确认和澄清提问。\"},{\"label\":\"仅实质性回复\",\"text\":\"仅适用于需要给出分析或方案的实质性回答，简短确认与澄清提问除外。\"}],\"question\":\"“每次回答”是否包括简短确认、澄清提问或纯代码/纯列表等非分析性回复？\",\"snippet\":\"每次回答\",\"start\":2,\"startOffset\":2}",
+      "created_at": "2026-12-20T08:03:58.998Z"
+    },
+    {
+      "finding_id": "rf_a_e8a98b64-a75e-4add-b79f-434f467ae0e2",
+      "review_id": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+      "ordinal": 1,
+      "code": "ambiguity",
+      "severity": null,
+      "message": "当信息不足、无法给出结论或只是在提问澄清时，是否仍需在开头给出一个“暂时结论/说明”？",
+      "details_json": "{\"end\":12,\"endOffset\":12,\"interpretations\":[{\"consequence\":\"回答开头必须是一句可被当作结论的话，哪怕只是说明无法下结论。\",\"understanding\":\"当信息不足或任务本身是提问时，第一句仍应给出一个结论（如“目前无法确定，需你确认X”）。\"},{\"consequence\":\"边界取决于是否有“结论”，执行时需自行判断，可能导致有时不写结论。\",\"understanding\":\"只有在确实存在结论时才需先写结论；若只是澄清提问，则可直接提问。\"}],\"issue\":\"task_nature\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"仍写结论句\",\"text\":\"即使无法结论，开头也先写一句如“目前无法确定，需你确认X”。\"},{\"label\":\"可跳过\",\"text\":\"无结论时可直接提问澄清，不必先写结论句。\"}],\"question\":\"当信息不足、无法给出结论或只是在提问澄清时，是否仍需在开头给出一个“暂时结论/说明”？\",\"snippet\":\"先给出结论\",\"start\":7,\"startOffset\":7}",
+      "created_at": "2026-12-20T08:03:58.998Z"
+    },
+    {
+      "finding_id": "rf_a_d785fc99-9309-445a-aaa8-de8ccc951175",
+      "review_id": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+      "ordinal": 2,
+      "code": "ambiguity",
+      "severity": null,
+      "message": "“必要步骤”的取舍标准是什么：仅列最小可执行步骤，还是可包含必要说明与背景？",
+      "details_json": "{\"end\":20,\"endOffset\":20,\"interpretations\":[{\"consequence\":\"回答应精简，仅保留关键步骤，省略背景与可选优化。\",\"understanding\":\"只补充支撑结论所必需的步骤，越少越好，不含额外背景或可选建议。\"},{\"consequence\":\"回答篇幅可能较长，且不同回答者标准不一。\",\"understanding\":\"“必要”由回答者按常规完整性判断，通常包含关键步骤及必要说明。\"}],\"issue\":\"success_criteria\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"最小步骤\",\"text\":\"只列支撑结论所必需的最小步骤，省略背景和可选建议。\"},{\"label\":\"含必要说明\",\"text\":\"可包含理解结论所必需的说明与背景，但仍不写无关内容。\"}],\"question\":\"“必要步骤”的取舍标准是什么：仅列最小可执行步骤，还是可包含必要说明与背景？\",\"snippet\":\"必要步骤\",\"start\":16,\"startOffset\":16}",
+      "created_at": "2026-12-20T08:03:58.998Z"
+    },
+    {
+      "finding_id": "rf_a_36332cbf-e070-4a4b-b60b-16ebced77251",
+      "review_id": "rv_02f16ebf-85e0-44bb-97f3-57807a20be5f",
+      "ordinal": 3,
+      "code": "ambiguity",
+      "severity": null,
+      "message": "“以后”是从下一条回复开始生效，还是包括当前正在进行的这一轮回复？",
+      "details_json": "{\"end\":2,\"endOffset\":2,\"interpretations\":[{\"consequence\":\"本轮之前的回复无需调整。\",\"understanding\":\"从下一条回复开始生效，当前对话中此前的回复不追溯。\"},{\"consequence\":\"下一条回复即必须按先结论后步骤输出。\",\"understanding\":\"从此刻起的所有回复（含紧接着的下一条）都适用。\"}],\"issue\":\"time\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"下一条起\",\"text\":\"从下一条回复开始生效。\"},{\"label\":\"即刻起\",\"text\":\"从此刻起的回复（含本轮）都适用。\"}],\"question\":\"“以后”是从下一条回复开始生效，还是包括当前正在进行的这一轮回复？\",\"snippet\":\"以后\",\"start\":0,\"startOffset\":0}",
+      "created_at": "2026-12-20T08:03:58.998Z"
+    },
+    {
+      "finding_id": "rf_a_c1000d32-65d9-4c96-a2fd-cd293d80f248",
+      "review_id": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+      "ordinal": 0,
+      "code": "ambiguity",
+      "severity": null,
+      "message": "“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？",
+      "details_json": "{\"end\":4,\"endOffset\":4,\"interpretations\":[{\"consequence\":\"即使用户只发来问候或只需一字确认，也必须凑出“结论+理由”结构，可能显得冗长。\",\"understanding\":\"适用于每一次回复，包括寒暄、追问澄清、简短确认等非分析性回复。\"},{\"consequence\":\"日常简短回复保持自然，但“哪些算需要理由”需要自行判断，边界不稳定。\",\"understanding\":\"仅适用于需要说明理由的实质性问题回复，寒暄、澄清提问、纯事实查询可豁免。\"}],\"issue\":\"scope\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"全部回复\",\"text\":\"所有回复，包括寒暄与简短确认。\"},{\"label\":\"仅实质性回答\",\"text\":\"仅适用于需要给出理由的实质性回答，寒暄、澄清追问与简短确认不受限。\"}],\"question\":\"“所有回答”是否包括寒暄、澄清追问、简短确认等不需要论证的回复？\",\"snippet\":\"所有回答\",\"start\":0,\"startOffset\":0}",
+      "created_at": "2026-12-20T08:07:53.077Z"
+    },
+    {
+      "finding_id": "rf_a_6a78db11-3ee3-4c5f-8d4b-ea12a5f9f5eb",
+      "review_id": "rv_43506470-e2d5-46fe-9211-9253a4ff2ac2",
+      "ordinal": 1,
+      "code": "ambiguity",
+      "severity": null,
+      "message": "当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？",
+      "details_json": "{\"end\":18,\"endOffset\":18,\"interpretations\":[{\"consequence\":\"当用户只是询问事实、或只能回答“我不确定”时，也需硬性制造出结论与理由，可能产生牵强内容。\",\"understanding\":\"任何回答都必须包含明确的结论句和理由两部分，缺一不可。\"},{\"consequence\":\"事实性回复可以直述，但哪些回复属于“含判断”需自行判定，执行不一致。\",\"understanding\":\"当回答本身包含判断或建议时才需把结论前置；若本身就是事实陈述或反问澄清，则无需拆分结论与理由。\"}],\"issue\":\"success_criteria\",\"kind\":\"ambiguity\",\"options\":[{\"label\":\"仍须拆分\",\"text\":\"任何回答都必须显式给出结论句并随后给出理由。\"},{\"label\":\"可豁免\",\"text\":\"仅在回答包含判断或建议时才要求先结论后理由，纯事实或澄清类回复不受限。\"}],\"question\":\"当回答本身没有可分离的“结论”与“理由”（如单纯事实查询、澄清提问、明确表示不确定）时，应该怎么处理？\",\"snippet\":\"先给出结论，再说明理由\",\"start\":7,\"startOffset\":7}",
+      "created_at": "2026-12-20T08:07:53.077Z"
+    }
+  ],
+  "protectedRuleProviderReadOnly": {
+    "artifact": "out/r10-rule6-protected-provider-evidence.json",
+    "state": "ok",
+    "ruleCount": 1,
+    "ruleIds": [
+      "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8"
+    ],
+    "skipped": [],
+    "selected": {
+      "id": "m4m_09729b2e-760b-4722-b1dd-c5a50f4a64f8",
+      "text": "请始终用简体中文回复我。",
+      "presence": "always",
+      "versionHash": "v1-5ae02a9d3584c779fb9b0dcd72eb41dbbec0e4113d9b4205ef47de873fa6376d"
+    },
+    "scopeNote": "Independent read-only invocation against the same isolated ROOT/engram snapshot; not a capture of main-process journal and not a new model turn."
+  },
+  "outstandingGaps": [
+    "No real new model turn after activation: protected-rule selection is proven by read-only provider against same DB, not captured next-request dynamic context.",
+    "No clarify -> revised-final-text clean pass: rule4 v2 and rule5 v2 fresh reviews both hit native maxTokens=4096 truncation; prior clarifies remain non-active.",
+    "No real conflict -> keep-old/supersede execution in native GUI; decisions=0.",
+    "GUI polish click lacks invocation/token metadata in this build; independent API usage is not attributed to GUI click.",
+    "Legacy pending/orphan rules retained untouched; no SQL hand-edit."
+  ],
+  "snapshotSync": {
+    "onlyIsolatedEntitySnapshotModified": true,
+    "evidence": "out/r10-snapshot-sync-evidence.json",
+    "freshImportDefaultMaxTokens": 4096,
+    "allFourEqualRepoAfterCopy": true,
+    "runtimeSuccessWith4096NotYetProven": true
+  },
+  "files": [
+    {
+      "relativeToRoot": "out/r10-true-gui-evidence-report-2026-12-20.md",
+      "bytes": 37335,
+      "mtimeUtc": "2026-12-20T08:13:58.000Z",
+      "sha256": "b332d7ad61ca6f84607f4238c529cc743253053d1aa22b58d9fdec5bec6cee71"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-polish-evidence-2026-12-20.md",
+      "bytes": 7611,
+      "mtimeUtc": "2026-12-20T07:47:50.000Z",
+      "sha256": "7265f1041ff1b15c61b0d015078e5a21ebc6ee6ab0be62f2aa149f7f0793cf6a"
+    },
+    {
+      "relativeToRoot": "out/r10-third-attempt-diagnostic.md",
+      "bytes": 3072,
+      "mtimeUtc": "2026-12-20T08:09:46.000Z",
+      "sha256": "421552a0c87573c561cced791e5acb67f1238f0d45eb1c6c122a2b5e21d9c121"
+    },
+    {
+      "relativeToRoot": "out/r10-snapshot-sync-evidence.json",
+      "bytes": 2452,
+      "mtimeUtc": "2026-12-20T07:51:56.000Z",
+      "sha256": "018db4eba4fc7325a6ecfc2c3ef609fa3c06e0b96aa64866a6d6f0258324a89b"
+    },
+    {
+      "relativeToRoot": "out/r10-actor-worker-sync-evidence.json",
+      "bytes": 2358,
+      "mtimeUtc": "2026-12-20T08:03:44.000Z",
+      "sha256": "51b1fff35e32f20f124a5adc050fa12a9bbe677e40a62b9dcee9bdc4f9c2755b"
+    },
+    {
+      "relativeToRoot": "out/r10-rule4-clarify-view-2026-12-20.json",
+      "bytes": 14346,
+      "mtimeUtc": "2026-12-20T08:05:20.000Z",
+      "sha256": "99a710ac4b109a8e2b27ad07c662b62fc5a0519cea4281bad44917e375b92822"
+    },
+    {
+      "relativeToRoot": "out/r10-rule5-clarify-view-2026-12-20.json",
+      "bytes": 55572,
+      "mtimeUtc": "2026-12-20T08:08:20.000Z",
+      "sha256": "51fd7f7cd0b3cf23e48f8e2d8734008c34dd3f4e79b6373c652a957a58bb18d1"
+    },
+    {
+      "relativeToRoot": "out/r10-rule6-active-view-2026-12-20.json",
+      "bytes": 10248,
+      "mtimeUtc": "2026-12-20T08:10:58.000Z",
+      "sha256": "08c6899d410e5143d4145b2a5338de76be3988c819c1defff1901e8b12862074"
+    },
+    {
+      "relativeToRoot": "out/r10-rule6-protected-provider-evidence.json",
+      "bytes": 989,
+      "mtimeUtc": "2026-12-20T08:11:24.000Z",
+      "sha256": "f896da62d0b308ea9b0a3f95ad5f32c1940d3324807b6fa1a7a8e079663c776e"
+    },
+    {
+      "relativeToRoot": "out/r10-health-evidence.json",
+      "bytes": 968,
+      "mtimeUtc": "2026-12-20T07:30:16.000Z",
+      "sha256": "1742e01f468588acb4dc25398cf8fccdc2a9ac5e15fcf62ea2e3c92c01d8e6f8"
+    },
+    {
+      "relativeToRoot": "out/health-session.json",
+      "bytes": 146,
+      "mtimeUtc": "2026-12-20T07:29:56.000Z",
+      "sha256": "564b0e018de51fd43152d3f032b8787e92ae7b8f184d72e01d897a3269a5baef"
+    },
+    {
+      "relativeToRoot": "out/fixture-evidence.json",
+      "bytes": 5089,
+      "mtimeUtc": "2026-12-20T07:29:18.000Z",
+      "sha256": "f7a5c94e71ede9edb761df28fb463827ec741f16806367dba7f3e41aff198930"
+    },
+    {
+      "relativeToRoot": "out/api-polish-a.json",
+      "bytes": 1292,
+      "mtimeUtc": "2026-12-20T07:31:42.000Z",
+      "sha256": "87d8f32e501ce3a3730817ad042ed4c2dad7e2219852189f3ef2ae546352f359"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-polish-candidate.webp",
+      "bytes": 230624,
+      "mtimeUtc": "2026-12-20T07:41:34.000Z",
+      "sha256": "ff7858d9b4cd89e7c50fccb33afb6768beceda7247cee35a85e96e8ffb43d9b1"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-polish-restored.webp",
+      "bytes": 202868,
+      "mtimeUtc": "2026-12-20T07:42:44.000Z",
+      "sha256": "7cd76b281012fc315e57b067e27afaa964a476c726545445da15debad3492a69"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-clarify-edited-final.webp",
+      "bytes": 243080,
+      "mtimeUtc": "2026-12-20T08:05:58.000Z",
+      "sha256": "b791b40aa50c261d8a162ef4bd34745a557aca3064cd6403e76068a73a3bb4e4"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-clarify-confirm-truncated-4096.webp",
+      "bytes": 215930,
+      "mtimeUtc": "2026-12-20T08:06:28.000Z",
+      "sha256": "20b2e3f8c1e988b2ff21a0f09c195385ffe653eada54a3b557445aee78b4cdab"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-rule5-final-truncated-4096.webp",
+      "bytes": 246052,
+      "mtimeUtc": "2026-12-20T08:08:12.000Z",
+      "sha256": "133a3866c5c043c3fa45343ea73021f2b299788483f0dcfd34c85f6a42a8ad19"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-latest-state.webp",
+      "bytes": 246052,
+      "mtimeUtc": "2026-12-20T08:08:12.000Z",
+      "sha256": "133a3866c5c043c3fa45343ea73021f2b299788483f0dcfd34c85f6a42a8ad19"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-rule-pass-truncated.webp",
+      "bytes": 219162,
+      "mtimeUtc": "2026-12-20T07:43:52.000Z",
+      "sha256": "134bf37bbe93fc9ec6ff7abdc20f852a2a04d04764133ffaa9cf8d8a8b458140"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-third-duplicate-requestid.webp",
+      "bytes": 198340,
+      "mtimeUtc": "2026-12-20T07:53:28.000Z",
+      "sha256": "c7219a9ffc824111e77d9eaecef610368b63b5275880d5979cde67643225ca63"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-restored-after-snapshot-sync.webp",
+      "bytes": 172934,
+      "mtimeUtc": "2026-12-20T07:53:00.000Z",
+      "sha256": "74597f234a6bf407fdd29b0410d161de4601c4c5df7518a6da710f1784d94069"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-restored-after-actor-sync.webp",
+      "bytes": 172874,
+      "mtimeUtc": "2026-12-20T08:03:06.000Z",
+      "sha256": "8fcc1bc6734b23108aba7e528f54d37b567bdc607b485a1dc669f614ab27e7c7"
+    },
+    {
+      "relativeToRoot": "out/r10-gui-success-rule-active.webp",
+      "bytes": 206554,
+      "mtimeUtc": "2026-12-20T08:09:50.000Z",
+      "sha256": "9adc7ae2d5fa499efb929ff276177b4e9e0479e30d8cd5f3d82ab7922e63891e"
+    },
+    {
+      "relativeToRoot": "out/snapshot-before-sync-actor-main12876/actor-worker.js",
+      "bytes": 20172,
+      "mtimeUtc": "2026-12-19T03:50:38.000Z",
+      "sha256": "cdfa0d8197b93e32ef96e40141aea4a7c824087e761b43213ecfa920ad478301"
+    },
+    {
+      "relativeToRoot": "lead-evidence/01-real-native-health-reply.webp",
+      "bytes": 171064,
+      "mtimeUtc": "2026-12-20T07:39:26.000Z",
+      "sha256": "9e5cd1147e118931775a6f0049044f79cf2221cb66bd907fb88fe42ee0503ed6"
+    },
+    {
+      "relativeToRoot": "lead-evidence/02-draftA-original-in-gui.webp",
+      "bytes": 183080,
+      "mtimeUtc": "2026-12-20T07:41:04.000Z",
+      "sha256": "64e091754764b79775ba313408a951244c3ecc896b8a959fe65df0eedea38099"
+    },
+    {
+      "relativeToRoot": "lead-evidence/03-ai-polish-candidate-ax.txt",
+      "bytes": 16652,
+      "mtimeUtc": "2026-12-20T07:42:20.000Z",
+      "sha256": "dcacb85460cca2fd46b0b13b38341283e7b3bb6d86f9d6de267863cc1a40aefc"
+    },
+    {
+      "relativeToRoot": "lead-evidence/03-ai-polish-candidate.webp",
+      "bytes": 230624,
+      "mtimeUtc": "2026-12-20T07:41:34.000Z",
+      "sha256": "ff7858d9b4cd89e7c50fccb33afb6768beceda7247cee35a85e96e8ffb43d9b1"
+    },
+    {
+      "relativeToRoot": "lead-evidence/04-after-replace-draft-ax.txt",
+      "bytes": 15532,
+      "mtimeUtc": "2026-12-20T07:42:30.000Z",
+      "sha256": "367987be130368a8f51fdfba56d420c1f931ab5ffe89c56718f2b52be6860498"
+    },
+    {
+      "relativeToRoot": "lead-evidence/04-after-replace-draft.webp",
+      "bytes": 206962,
+      "mtimeUtc": "2026-12-20T07:42:30.000Z",
+      "sha256": "ea076f886f259495efe0238b1ad81d1a832ae822b233a87ea0fe2a87998e9fa4"
+    },
+    {
+      "relativeToRoot": "lead-evidence/05-after-restore-original-ax.txt",
+      "bytes": 15360,
+      "mtimeUtc": "2026-12-20T07:42:42.000Z",
+      "sha256": "67e63e3e22b2b62f6b166df555159c9d6340f9fa6a85933f1cc6d90d444a0896"
+    },
+    {
+      "relativeToRoot": "lead-evidence/05-after-restore-original.webp",
+      "bytes": 202868,
+      "mtimeUtc": "2026-12-20T07:42:44.000Z",
+      "sha256": "7cd76b281012fc315e57b067e27afaa964a476c726545445da15debad3492a69"
+    },
+    {
+      "relativeToRoot": "lead-evidence/06-longterm-rule-draft.webp",
+      "bytes": 182600,
+      "mtimeUtc": "2026-12-20T07:43:32.000Z",
+      "sha256": "51155a3fce2a73c5e3b0afbfadb88b72d916fe42b3211356200568137f8d2666"
+    },
+    {
+      "relativeToRoot": "lead-evidence/08-rule-review-truncated-current.webp",
+      "bytes": 219162,
+      "mtimeUtc": "2026-12-20T07:43:52.000Z",
+      "sha256": "134bf37bbe93fc9ec6ff7abdc20f852a2a04d04764133ffaa9cf8d8a8b458140"
+    },
+    {
+      "relativeToRoot": "lead-evidence/09-rule-review-4096-still-failed.webp",
+      "bytes": 215856,
+      "mtimeUtc": "2026-12-20T07:49:42.000Z",
+      "sha256": "29b0c35ca0204847a7f53ed4b67de70b52ac1c7821614fc59924e2f05689c754"
+    },
+    {
+      "relativeToRoot": "lead-evidence/10-rule-resubmit-requestid-reused.webp",
+      "bytes": 198340,
+      "mtimeUtc": "2026-12-20T07:53:28.000Z",
+      "sha256": "c7219a9ffc824111e77d9eaecef610368b63b5275880d5979cde67643225ca63"
+    },
+    {
+      "relativeToRoot": "lead-evidence/11-rule-model-clarify-four-ambiguities.webp",
+      "bytes": 230960,
+      "mtimeUtc": "2026-12-20T08:04:00.000Z",
+      "sha256": "9c99a5b336c875237c4133bae85ffd7918c8cfab896f342907920c490ea53ad1"
+    },
+    {
+      "relativeToRoot": "lead-evidence/12-rule-clarify-upper.webp",
+      "bytes": 234228,
+      "mtimeUtc": "2026-12-20T08:05:30.000Z",
+      "sha256": "08c67211ca95387bee4df113ee22bbf2edd827dfaac840bd4d445ae6d2c430d7"
+    },
+    {
+      "relativeToRoot": "lead-evidence/13-rule-clarify-top.webp",
+      "bytes": 234958,
+      "mtimeUtc": "2026-12-20T08:05:32.000Z",
+      "sha256": "62675273ca15fdfbc4885a39440a91e13239c27dd28efb799ec8ec5678ace00f"
+    },
+    {
+      "relativeToRoot": "lead-evidence/14-rule-clarify-edited-final-text.webp",
+      "bytes": 243080,
+      "mtimeUtc": "2026-12-20T08:05:58.000Z",
+      "sha256": "b791b40aa50c261d8a162ef4bd34745a557aca3064cd6403e76068a73a3bb4e4"
+    },
+    {
+      "relativeToRoot": "lead-evidence/15-rule-fresh-review-result-pending-diagnosis.webp",
+      "bytes": 215930,
+      "mtimeUtc": "2026-12-20T08:06:28.000Z",
+      "sha256": "20b2e3f8c1e988b2ff21a0f09c195385ffe653eada54a3b557445aee78b4cdab"
+    },
+    {
+      "relativeToRoot": "lead-evidence/16-positive-rule-draft.webp",
+      "bytes": 172444,
+      "mtimeUtc": "2026-12-20T08:07:44.000Z",
+      "sha256": "659764496117b3fdb83c3c64c26d9fbc6918c03bd1ef09cf420e0c21942f8f3d"
+    },
+    {
+      "relativeToRoot": "lead-evidence/17-positive-attempt-clarify.webp",
+      "bytes": 249596,
+      "mtimeUtc": "2026-12-20T08:08:00.000Z",
+      "sha256": "407cb09bac8ce69c8808f16e03277d47d4e040be7cfe17a274869a1b513330ff"
+    },
+    {
+      "relativeToRoot": "lead-evidence/18-rule-revised-text-scope-exceptions.webp",
+      "bytes": 260872,
+      "mtimeUtc": "2026-12-20T08:08:30.000Z",
+      "sha256": "64d40a7ab4c442de475dfe7bd82ee58c72651a1e206e6353e79acc5256f9d51d"
+    },
+    {
+      "relativeToRoot": "lead-evidence/19-rule-revised-review-failed.webp",
+      "bytes": 214896,
+      "mtimeUtc": "2026-12-20T08:08:58.000Z",
+      "sha256": "5b9525a10e2b6ee7ea1c44a02983437125e8d5e0534ea01a0f459a4d6bda05eb"
+    },
+    {
+      "relativeToRoot": "lead-evidence/20-simple-language-preference-draft.webp",
+      "bytes": 187610,
+      "mtimeUtc": "2026-12-20T08:09:18.000Z",
+      "sha256": "47a8a6a94810376f05d8470f620b08cfbd1b83142604c5abbdce57e8f5cfbb3e"
+    },
+    {
+      "relativeToRoot": "lead-evidence/21-rule-passed-and-active-screenshot.webp",
+      "bytes": 206554,
+      "mtimeUtc": "2026-12-20T08:09:50.000Z",
+      "sha256": "9adc7ae2d5fa499efb929ff276177b4e9e0479e30d8cd5f3d82ab7922e63891e"
+    }
+  ]
+}

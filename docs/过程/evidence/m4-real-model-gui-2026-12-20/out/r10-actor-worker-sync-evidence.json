@@ -1,0 +1,69 @@
+{
+  "atUtc": "2026-12-20T08:00:58.486Z",
+  "scope": "Only own isolated D: snapshot kernel/persistence/actor-worker.js; repo and real profile untouched",
+  "source": "C:\\Users\\yh\\Documents\\workSpace\\Public AI Agent workspace\\WorkDeepSeek\\插件\\dsh-engram\\kernel\\persistence\\actor-worker.js",
+  "relativeFile": "kernel/persistence/actor-worker.js",
+  "backup": "D:\\DSH-data\\tmp\\m4-gui-model-r10-20261220\\out\\snapshot-before-sync-actor-main12876\\actor-worker.js",
+  "before": {
+    "bytes": 20172,
+    "sha256": "cdfa0d8197b93e32ef96e40141aea4a7c824087e761b43213ecfa920ad478301"
+  },
+  "after": {
+    "sha256": "5055e5ebe3cabda4862eb1ee1f751e9c348fdcca1acbf53b66653ae804b20903",
+    "bytes": 20397,
+    "sourceMatches": true
+  },
+  "sourceStableHash": "5055e5ebe3cabda4862eb1ee1f751e9c348fdcca1acbf53b66653ae804b20903",
+  "loadedProcessAtSync": "main12876 — will restart own tree to load",
+  "afterRestart": {
+    "verifiedAtUtc": "2026-12-20T08:03:43.938Z",
+    "oldMainPid": 12876,
+    "oldTreeStopped": true,
+    "newMainPid": 12588,
+    "childRoles": {
+      "gpu": 18436,
+      "utility": 12148,
+      "renderer": 18308,
+      "nodeHost": 7052
+    },
+    "newWindowId": 984966,
+    "newOrigin": "http://127.0.0.1:63597",
+    "pluginApplyAtUtc": "2026-12-20T08:01:45.225Z",
+    "apiStateHttpStatus": 200,
+    "apiState": {
+      "enabled": true,
+      "migrated": true,
+      "capabilities": {
+        "polish": true,
+        "ruleReview": true
+      }
+    },
+    "memoriesLiveCount": 4,
+    "preservedCounts": {
+      "m4_rules": 3,
+      "m4_rule_versions": 3,
+      "m4_rule_reviews": 2,
+      "m4_usage_events": 2,
+      "m4_rule_confirmations": 2,
+      "m4_memories": 9,
+      "m4_pins": 6,
+      "m4_audit_events": 28
+    },
+    "rulesAllPendingActiveNull": true,
+    "priorConfirmations": [
+      {
+        "request_id": "req_31",
+        "rule_id": "m4m_01a6a389-1143-4216-9805-11e17ff5d88b",
+        "action": "submit_initial"
+      },
+      {
+        "request_id": "req_14",
+        "rule_id": "m4m_217e1957-2508-44fe-ab19-9172427097c4",
+        "action": "submit_initial"
+      }
+    ],
+    "noNewCrash": true,
+    "uiEvidence": "out/r10-gui-restored-after-actor-sync.webp",
+    "next": "Lead real GUI rule retry/confirmation; verify fresh namespaced req_<UUID>_<id> in DB and native review result, failures preserved"
+  }
+}

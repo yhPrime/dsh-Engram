@@ -1,0 +1,53 @@
+{
+  "schema": "engram-m4-rule-heldout-health-v1",
+  "label": "DIRECT_OFFICIAL_HELDOUT_REAL_FROZEN_20261220",
+  "isRealEvidence": true,
+  "health": {
+    "ok": true,
+    "transport": "direct-official-chat-completions",
+    "nativeHostLlmStream": false,
+    "baseURL": "https://api.deepseek.com",
+    "requestedModel": "deepseek-chat",
+    "reportedModel": "deepseek-flash",
+    "httpStatus": 200,
+    "elapsedMs": 744,
+    "finishReason": "stop",
+    "usage": {
+      "inputTokens": 8,
+      "outputTokens": 1,
+      "reasoningTokens": null,
+      "totalTokens": 9
+    },
+    "attempts": 1,
+    "errorCode": null,
+    "safeMessage": null,
+    "at": "2026-12-20T08:05:12.740Z"
+  },
+  "suiteBudget": {
+    "suiteMaxHttpAttempts": 64,
+    "healthMaxAttempts": 1,
+    "suiteHttpAttempts": 28,
+    "logicalCalls": 28,
+    "remainingSuiteAttempts": 36,
+    "reportedHealthAttempts": 1,
+    "totalHttpAttemptsIncludingHealth": 29,
+    "fatalBlocked": null,
+    "maxAttemptsPerLogicalCall": 3,
+    "attemptTimeoutMs": 30000,
+    "overSuiteBudget": false
+  },
+  "route": {
+    "kind": "official-direct-chat-completions",
+    "channel": "direct-official",
+    "provider": "direct-official",
+    "baseURL": "https://api.deepseek.com",
+    "requestedModel": "deepseek-chat",
+    "responseReportedModel": "deepseek-flash",
+    "dshNativeRoute": false,
+    "nativeHostLlmStream": false,
+    "adapterVersion": "m4-heldout-direct-official-v2",
+    "notice": "NOT DSH-native llm.stream. Supplement authorized by Lead using official https://api.deepseek.com direct-official environment key; no other domain or fallback route.",
+    "routeBasis": "Official api.deepseek.com direct Chat Completions; expressly NOT DSH-native llm.stream"
+  },
+  "sourceReportSha256": "3061e0a7813b1c4a1b40391285c822a5b53c2a986ed4b0991c5a3b5c9ddbc2de"
+}

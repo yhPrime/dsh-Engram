@@ -1,0 +1,35 @@
+{
+  "at": "2026-12-20T07:31:40.130Z",
+  "request": {
+    "draft": "请帮我写个发布说明吧，就是那个新版本上线的事情，然后要把时间和影响范围讲一下，还要说如果出问题了怎么回滚，尽量简洁一点用三条说清楚，别写太长。",
+    "sessionId": "session-3df8d840-0391-4bb7-8914-f62d309a39ec"
+  },
+  "httpStatus": 200,
+  "response": {
+    "ok": true,
+    "data": {
+      "candidateText": "请帮我写一份新版本上线的发布说明。请用三条简洁说明，分别涵盖上线时间、影响范围，以及出问题时的回滚方式；整体尽量简洁，不要写太长。",
+      "usage": {
+        "inputTokens": 561,
+        "outputTokens": 152,
+        "reasoningTokens": null,
+        "totalTokens": 713
+      },
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "channel": "host",
+      "finish": {
+        "kind": "stop"
+      },
+      "latencyMs": 1033,
+      "invocationId": "mp_8cb27fcc-166e-432d-a8f5-a7652a14999c",
+      "promptVersion": "polish-prompt-v1",
+      "promptHash": "9ec8f80406b9d9c8689199d900a202345e6409e1dc28166d0f1d79ef2543a768",
+      "inputChars": 71,
+      "candidateChars": 65,
+      "status": "ok",
+      "errorCode": null,
+      "usageScope": "polish"
+    }
+  }
+}
