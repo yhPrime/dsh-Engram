@@ -161,8 +161,17 @@ test('schemas: clarify validates UTF-16 offsets/snippets, bilingual interpretati
   const m = parseReviewOutput({ version: 1, verdict: 'clarify', summary: 'x', ambiguities: [minimal], conflicts: [] }, ctx);
   assert.deepEqual(m.ambiguities[0].options, []);
   assert.equal(m.ambiguities[0].question, '问？');
+  // Offsets are repaired only for a snippet that occurs exactly once. The
+  // literal snippet and prose are untouched; these formerly rejected cases are
+  // now covered by the audit assertions below.
+  for (const patch of [{ start: start - 1 }, { end: start + snippet.length - 1 }, { start: -1, end: 1 }, { start: 999, end: 1000 }]) {
+    const repaired = parseReviewOutput({ version: 1, verdict: 'clarify', summary: 'x', ambiguities: [{ ...finding, ...patch }], conflicts: [] }, ctx);
+    assert.equal(repaired.ambiguities[0].start, 4);
+    assert.equal(repaired.ambiguities[0].end, 8);
+    assert.equal(repaired.ambiguities[0].snippet, snippet);
+  }
   for (const patch of [
-    { start: start - 1 }, { end: start + snippet.length - 1 }, { start: -1, end: 1 }, { start: 2.5 }, { start: 999, end: 1000 }, { snippet: '不存在的片段' }, { start: 0, end: 1, snippet: '🙂' }, { snippet: '' },
+    { start: 2.5 }, { snippet: '不存在的片段' }, { snippet: '' },
   ]) {
     assert.throws(() => parseReviewOutput({ version: 1, verdict: 'clarify', summary: 'x', ambiguities: [{ ...finding, ...patch }], conflicts: [] }, ctx), (e) => e instanceof RuleReviewError && e.code === RULE_REVIEW_CODES.SCHEMA, JSON.stringify(patch));
   }

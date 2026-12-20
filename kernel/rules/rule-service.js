@@ -10,7 +10,7 @@ import {
   buildReviewUserSnapshot,
   computeBaseRulesHash,
   computeRuleReviewInputHash,
-  parseReviewOutput,
+  parseReviewOutputWithAudit,
 } from './rule-review-schemas.js';
 import {
   RULE_SERVICE_ERROR_CODES as CODES,
@@ -21,6 +21,8 @@ import {
   forbidden,
   notFound,
 } from './rule-errors.js';
+import { checkRulePermanence } from './rule-permanence-guard.js';
+import { getTrustedReviewSchemaAudit } from './rule-review-provider.js';
 
 export { RULE_SERVICE_ERROR_CODES, RuleServiceError, mapRuleErrorToHttp } from './rule-errors.js';
 export const RULE_SERVICE_VERSION = 'm4-rule-service-v1';
@@ -348,6 +350,10 @@ export function createRuleService(factoryOptions = {}) {
     if (normalizedScope && !RULE_ALWAYS_SCOPE_KINDS.includes(normalizedScope.kind)) add(CODES.RULE_SCOPE_UNSUPPORTED_FOR_RULE, 'rule scope does not support always-on protected delivery', { scope: normalizedScope });
     if (confirmedText === null || confirmedText.trim() === '') add(CODES.HASH_MISMATCH, 'version has no non-empty user-confirmed text');
     if (confirmedText !== null && version.confirmedTextHash && version.confirmedTextHash !== confirmedHash) add(CODES.HASH_MISMATCH, 'stored confirmedTextHash does not match confirmedText');
+    // Deterministic permanence gate: a model pass (or any user confirmation)
+    // never makes an explicitly current-turn/one-off request an always rule.
+    const permanence = confirmedText === null ? null : checkRulePermanence(confirmedText);
+    if (permanence && !permanence.eligible) add(CODES.ACTIVATION_BLOCKED, 'candidate text is an explicitly time-bounded task request, not a durable rule; revise it into a permanent rule and obtain a fresh independent review', { reason: permanence.reason, policyVersion: permanence.policyVersion, markers: permanence.markers });
     let confirmation = null;
     if (confirmedHash) {
       const matches = confirmations.filter((c) => (c.versionId || c.version_id) === versionId
@@ -429,7 +435,7 @@ export function createRuleService(factoryOptions = {}) {
       add(CODES.REVIEW_STALE, 'active rule set changed since the review; fresh independent review is required', { reviewBaseRulesHash: effectiveReview.baseRulesHash || null, currentBaseRulesHash: baseHash });
     }
     if (effectiveReview && reviewPass && !effectiveReview.baseRulesHash) add(CODES.REVIEW_STALE, 'review is missing baseRulesHash');
-    return { eligible: blockers.length === 0, blockers, confirmation, confirmationId: confirmation ? confirmationIdOf(confirmation) : null, effectiveReview, reviewId: effectiveReview ? reviewIdOf(effectiveReview) : null, reviewPass, unresolvedCount: unresolved, decisionBlockers, confirmedHash, reviewedTextHash: reviewedTextHashOf(version), baseRulesHash: baseHash };
+    return { eligible: blockers.length === 0, blockers, confirmation, confirmationId: confirmation ? confirmationIdOf(confirmation) : null, effectiveReview, reviewId: effectiveReview ? reviewIdOf(effectiveReview) : null, reviewPass, unresolvedCount: unresolved, decisionBlockers, confirmedHash, reviewedTextHash: reviewedTextHashOf(version), baseRulesHash: baseHash, permanence };
   }
 
   async function evaluateForRule(ruleId, versionId, userId) {
@@ -517,9 +523,10 @@ export function createRuleService(factoryOptions = {}) {
     };
     let snapshot;
     let parsed;
+    let reviewAudit = { schemaVersion: 1, offsetCanonicalizationCount: 0, offsetCanonicalizations: [] };
     try {
       snapshot = buildReviewUserSnapshot(input);
-      parsed = parseReviewOutput({
+      const checkedOutcome = parseReviewOutputWithAudit({
         version: result.version,
         verdict: result.verdict,
         summary: result.summary,
@@ -527,8 +534,34 @@ export function createRuleService(factoryOptions = {}) {
         conflicts: result.conflicts,
         ...(result.notes !== undefined && result.notes !== null ? { notes: result.notes } : {}),
       }, { snapshot });
+      parsed = checkedOutcome.result;
     } catch (error) {
       throw new RuleServiceError(CODES.REVIEW_SCHEMA, 'reviewer result failed local schema validation: ' + (error && error.message ? error.message : 'invalid'), { reason: error && error.details && error.details.reason ? error.details.reason : 'schema' });
+    }
+    // The local reparse above sees already-canonical offsets from a real
+    // provider, so it cannot reveal repairs that happened on the raw output.
+    // Adopt the audit only through the provider's trusted-result registry and
+    // only after independently matching every entry to the accepted findings.
+    // A plain result.reviewSchemaAudit field from a caller is ignored.
+    const trustedAudit = getTrustedReviewSchemaAudit(result);
+    if (trustedAudit) {
+      try {
+        if (!plain(trustedAudit) || trustedAudit.schemaVersion !== 1 || !Number.isInteger(trustedAudit.offsetCanonicalizationCount) || !Array.isArray(trustedAudit.offsetCanonicalizations) || trustedAudit.offsetCanonicalizationCount !== trustedAudit.offsetCanonicalizations.length) throw new Error('malformed audit envelope');
+        const seenPaths = new Set();
+        for (const entry of trustedAudit.offsetCanonicalizations) {
+          if (!plain(entry) || entry.kind !== 'ambiguity-offset-canonicalized') throw new Error('unknown audit entry');
+          const match = /^\$\.ambiguities\[(\d+)\]$/.exec(entry.path);
+          if (!match || seenPaths.has(entry.path)) throw new Error('invalid audit path');
+          seenPaths.add(entry.path);
+          const a = parsed.ambiguities[Number(match[1])];
+          if (!a || entry.canonicalStart !== a.start || entry.canonicalEnd !== a.end || entry.snippetSha256 !== sha256Hex(a.snippet)) throw new Error('audit does not match accepted finding');
+          if (!Number.isInteger(entry.originalStart) || !Number.isInteger(entry.originalEnd) || (entry.originalStart === a.start && entry.originalEnd === a.end)) throw new Error('audit is not a repair');
+        }
+        if (parsed.ambiguities.length !== 0 && trustedAudit.offsetCanonicalizationCount > parsed.ambiguities.length) throw new Error('audit count exceeds findings');
+        reviewAudit = trustedAudit;
+      } catch (error) {
+        throw new RuleServiceError(CODES.REVIEW_SCHEMA, 'review schema audit failed validation', { reason: 'review-schema-audit-invalid' });
+      }
     }
     const reviewedText = snapshot.rule.reviewedText;
     const expectedReviewedHash = sha256Hex(reviewedText);
@@ -616,7 +649,7 @@ export function createRuleService(factoryOptions = {}) {
     // narrative beside the immutable verdict as hash-chained audit data. Failure to
     // append it never changes or hides the stored verdict.
     await audit('rule.review.narrative', { actorKind: 'reviewer', actorId: 'dsh-engram:rule-service', targetId: ruleId, versionId: ctx.versionId, requestId, detail: { reviewId: actualReviewId, summary: parsed.summary ?? null, notes: parsed.notes ?? null, errorReason: null, errorMessage: null } });
-    await audit('rule.review.recorded', { actorKind: 'reviewer', actorId: 'dsh-engram:rule-service', targetId: ruleId, versionId: ctx.versionId, requestId, detail: { reviewId: actualReviewId, verdict: parsed.verdict, findings: findings.length } });
+    await audit('rule.review.recorded', { actorKind: 'reviewer', actorId: 'dsh-engram:rule-service', targetId: ruleId, versionId: ctx.versionId, requestId, detail: { reviewId: actualReviewId, verdict: parsed.verdict, findings: findings.length, offsetCanonicalizationCount: reviewAudit.offsetCanonicalizationCount, offsetCanonicalizations: reviewAudit.offsetCanonicalizations } });
     return { reviewId: actualReviewId, verdict: parsed.verdict, review: { reviewId: actualReviewId, status: parsed.verdict, summary: parsed.summary, findings: stored && Array.isArray(stored.findings) ? stored.findings : findings }, stored };
   }
 
@@ -904,6 +937,7 @@ export function createRuleService(factoryOptions = {}) {
     else if (state === 'passed_staged') nextAction = gates.confirmation ? (gates.blockers.some((b) => b.code === CODES.REVIEW_STALE) ? 'retry_review' : 'activate') : 'submit_initial';
     else if (state === 'pending_review' && latestReview && latestReview.status === 'error') nextAction = 'retry_review';
     else if (state === 'pending_review' && effectiveReview && reviewStatusOf(effectiveReview) === 'pass') nextAction = gates.blockers.some((b) => b.code === CODES.REVIEW_STALE) ? 'retry_review' : 'activate';
+    if (gates.permanence && !gates.permanence.eligible && ['pending_review', 'passed_staged'].includes(state) && effectiveReview && reviewStatusOf(effectiveReview) === 'pass') nextAction = 'revise_to_permanent_rule';
     const view = {
       ruleId,
       memoryId: ruleMemoryId(rule),
@@ -949,6 +983,7 @@ export function createRuleService(factoryOptions = {}) {
       supersedes: supersedes.map((s) => ({ ruleId: s.ruleId, decisionId: s.decisionId, targetRule: activeMap.get(s.ruleId) ? { id: s.ruleId, ruleId: s.ruleId, text: activeMap.get(s.ruleId).confirmedText, versionHash: ruleVersionHash(activeMap.get(s.ruleId).revision, sha256Hex(activeMap.get(s.ruleId).confirmedText)) } : { id: s.ruleId, ruleId: s.ruleId } })),
       effectiveBaseRulesHash: baseHash,
       activationBlockers: gates.blockers,
+      permanence: gates.permanence || null,
       unresolvedFindings: gates.unresolvedCount,
       canSubmitInitial: ['pending_review', 'passed_staged'].includes(state) && Number(rule.currentVersionNo) === 1 && !gates.confirmation,
       canConfirmFinal: ['pending_review', 'clarify', 'conflict', 'passed_staged'].includes(state),

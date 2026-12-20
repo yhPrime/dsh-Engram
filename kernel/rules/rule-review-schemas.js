@@ -28,7 +28,10 @@ export const RULE_REVIEW_CODES = Object.freeze({
 });
 
 export const RULE_REVIEW_DEFAULTS = Object.freeze({
-  maxTokens: 1024,
+  // 4096 (not 1024): a real DSH-native deepseek-flash review on 2026-12-20 hit
+  // finish=maxTokens at outputTokens=1024 before emitting JSON (RULE_REVIEW_TRUNCATED).
+  // Give structured JSON + reasoning conservative headroom; the hard ceiling stays 8192.
+  maxTokens: 4096,
   timeoutMs: 30000,
   maxInputChars: 24000,
   maxOutputChars: 16000,
@@ -377,7 +380,7 @@ function requireString(value, path, maxChars) {
   return text;
 }
 
-function validateAmbiguity(raw, index, reviewedText, limits) {
+function validateAmbiguity(raw, index, reviewedText, limits, audit = []) {
   const path = '$.ambiguities[' + index + ']';
   assertPlain(raw, RULE_REVIEW_CODES.SCHEMA, 'invalid-ambiguity', path + ' must be a plain object', { path });
   for (const key of Object.keys(raw)) {
@@ -391,11 +394,22 @@ function validateAmbiguity(raw, index, reviewedText, limits) {
   if (typeof raw.snippet !== 'string' || raw.snippet.length === 0) fail(RULE_REVIEW_CODES.SCHEMA, 'invalid-snippet', path + '.snippet must be a non-empty string', { path: path + '.snippet' });
   if (raw.snippet.length > limits.maxSnippetChars) fail(RULE_REVIEW_CODES.SCHEMA, 'snippet-too-long', path + '.snippet exceeds maxSnippetChars', { path: path + '.snippet' });
   if (!Number.isInteger(raw.start) || !Number.isInteger(raw.end)) fail(RULE_REVIEW_CODES.SCHEMA, 'invalid-offset', path + '.start and .end must be integers', { path });
-  if (raw.start < 0 || raw.end <= raw.start || raw.end > reviewedText.length) {
-    fail(RULE_REVIEW_CODES.SCHEMA, 'offset-out-of-range', path + ' offsets are outside reviewedText or do not form a non-empty range', { path, reviewedTextLength: reviewedText.length });
-  }
-  if (reviewedText.slice(raw.start, raw.end) !== raw.snippet) {
-    fail(RULE_REVIEW_CODES.SCHEMA, 'snippet-offset-mismatch', path + '.snippet does not equal reviewedText.slice(start,end) in JavaScript UTF-16 code units', { path });
+  let start = raw.start;
+  let end = raw.end;
+  const offsetsInRange = start >= 0 && end > start && end <= reviewedText.length;
+  if (!offsetsInRange || reviewedText.slice(start, end) !== raw.snippet) {
+    // Offsets are presentation metadata, not semantic content. Repair them only
+    // when the model's literal snippet occurs exactly once in the reviewed text.
+    // Zero occurrences and repeated (ambiguous) occurrences stay fail-closed.
+    const occurrences = [];
+    for (let at = reviewedText.indexOf(raw.snippet); at !== -1; at = reviewedText.indexOf(raw.snippet, at + 1)) occurrences.push(at);
+    if (occurrences.length === 0) fail(RULE_REVIEW_CODES.SCHEMA, 'snippet-not-found', path + '.snippet does not occur literally in reviewedText', { path });
+    if (occurrences.length > 1) fail(RULE_REVIEW_CODES.SCHEMA, 'snippet-ambiguous', path + '.snippet occurs more than once in reviewedText and the supplied offsets do not exactly select one occurrence', { path, occurrenceCount: occurrences.length });
+    const canonicalStart = occurrences[0];
+    const canonicalEnd = canonicalStart + raw.snippet.length;
+    audit.push({ kind: 'ambiguity-offset-canonicalized', path, snippetSha256: sha256Hex(raw.snippet), originalStart: start, originalEnd: end, canonicalStart, canonicalEnd });
+    start = canonicalStart;
+    end = canonicalEnd;
   }
   if (typeof raw.issue !== 'string' || !RULE_REVIEW_ISSUES.includes(raw.issue)) fail(RULE_REVIEW_CODES.SCHEMA, 'invalid-issue', path + '.issue is not one of the allowed ambiguity categories', { path: path + '.issue' });
   if (!Array.isArray(raw.interpretations)) fail(RULE_REVIEW_CODES.SCHEMA, 'invalid-interpretations', path + '.interpretations must be an array', { path: path + '.interpretations' });
@@ -434,7 +448,7 @@ function validateAmbiguity(raw, index, reviewedText, limits) {
     if (text.length > limits.maxItemChars) fail(RULE_REVIEW_CODES.SCHEMA, 'option-text-too-long', itemPath + '.text exceeds maxItemChars', { path: itemPath + '.text' });
     options.push({ label: entry.label.trim(), text });
   }
-  return { snippet: raw.snippet, start: raw.start, end: raw.end, issue: raw.issue, interpretations, question, options };
+  return { snippet: raw.snippet, start, end, issue: raw.issue, interpretations, question, options };
 }
 
 function validateConflict(raw, index, reviewedText, allowedRuleIds, limits) {
@@ -460,7 +474,7 @@ function validateConflict(raw, index, reviewedText, allowedRuleIds, limits) {
   return { withRuleId: raw.withRuleId, aspect: raw.aspect, explanation, snippet: raw.snippet };
 }
 
-export function parseReviewOutput(rawOutput, context) {
+export function parseReviewOutputWithAudit(rawOutput, context) {
   const ctx = resolveParseContext(context);
   const limits = resolveLimits(context.limits ?? {});
   let parsed;
@@ -487,7 +501,8 @@ export function parseReviewOutput(rawOutput, context) {
   if (parsed.conflicts.length > limits.maxConflicts) fail(RULE_REVIEW_CODES.SCHEMA, 'too-many-conflicts', '$.conflicts exceeds maxConflicts', { maxConflicts: limits.maxConflicts });
 
   const ambiguities = [];
-  for (let i = 0; i < parsed.ambiguities.length; i += 1) ambiguities.push(validateAmbiguity(parsed.ambiguities[i], i, ctx.reviewedText, limits));
+  const offsetCanonicalizations = [];
+  for (let i = 0; i < parsed.ambiguities.length; i += 1) ambiguities.push(validateAmbiguity(parsed.ambiguities[i], i, ctx.reviewedText, limits, offsetCanonicalizations));
   const conflicts = [];
   for (let i = 0; i < parsed.conflicts.length; i += 1) conflicts.push(validateConflict(parsed.conflicts[i], i, ctx.reviewedText, ctx.allowedRuleIds, limits));
 
@@ -507,7 +522,14 @@ export function parseReviewOutput(rawOutput, context) {
     if (trimmed.length > limits.maxNotesChars) fail(RULE_REVIEW_CODES.SCHEMA, 'notes-too-long', '$.notes exceeds maxNotesChars', { path: '$.notes' });
     notes = trimmed === '' ? null : trimmed;
   }
-  return { version: 1, verdict: parsed.verdict, summary, ambiguities, conflicts, notes };
+  return {
+    result: { version: 1, verdict: parsed.verdict, summary, ambiguities, conflicts, notes },
+    audit: { schemaVersion: 1, offsetCanonicalizationCount: offsetCanonicalizations.length, offsetCanonicalizations },
+  };
+}
+
+export function parseReviewOutput(rawOutput, context) {
+  return parseReviewOutputWithAudit(rawOutput, context).result;
 }
 
 export default {
@@ -523,6 +545,7 @@ export default {
   buildReviewUserSnapshot,
   buildReviewUserPrompt,
   parseReviewOutput,
+  parseReviewOutputWithAudit,
   computeBaseRulesHash,
   computeSnapshotHash,
   computeRuleReviewInputHash,

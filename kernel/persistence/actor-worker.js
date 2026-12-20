@@ -315,10 +315,11 @@ async function runWorker() {
       }
       let result
       const changesBefore = readTotalChanges()
+      // Persisted request IDs need a per-runtime namespace: local ids restart at 1 in each worker, while M4 durable request keys span restarts. lockToken is a fresh UUID per openWriteActor runtime.
       const contextBase = {
         payload: message.payload,
         actor: String(actor), actorId,
-        dataDir, requestId: 'req_' + String(id), idempotencyKey: message.idempotencyKey,
+        dataDir, requestId: 'req_' + String(lockToken) + '_' + String(id), idempotencyKey: message.idempotencyKey,
         threadId, pid: process.pid,
       }
       if (op === 'stats') {

@@ -13,7 +13,7 @@ import {
   RuleReviewError,
   buildReviewUserSnapshot,
   buildReviewUserPrompt,
-  parseReviewOutput,
+  parseReviewOutputWithAudit,
   computeBaseRulesHash,
   computeSnapshotHash,
   computeRuleReviewInputHash,
@@ -22,6 +22,22 @@ import {
 export { RULE_REVIEW_PROMPT_VERSION, RULE_REVIEW_PROMPT_HASH, RULE_REVIEW_SYSTEM_PROMPT, RULE_REVIEW_CODES, RULE_REVIEW_DEFAULTS, RuleReviewError } from './rule-review-schemas.js';
 export const RULE_REVIEW_PROVIDER_VERSION = 'm4-rule-review-provider-v1';
 export const RULE_REVIEW_OPTION_DEFAULTS = RULE_REVIEW_DEFAULTS;
+
+// Schema-offset repairs are established here, on the raw model output, before
+// the result is normalized. Keep the audit bound to this exact trusted result
+// object so the rule service records what really happened instead of reparsing
+// already-canonical offsets (which would always report zero repairs). A caller
+// supplied reviewSchemaAudit property is never sufficient.
+const trustedReviewAudits = new WeakMap();
+export function getTrustedReviewSchemaAudit(result) {
+  if (!result || typeof result !== 'object') return null;
+  const audit = trustedReviewAudits.get(result);
+  return audit ? cloneJson(audit) : null;
+}
+function registerTrustedReviewResult(result, audit) {
+  trustedReviewAudits.set(result, JSON.parse(JSON.stringify(audit)));
+  return result;
+}
 
 const RULE_REVIEW_LIMIT_RANGES = Object.freeze({
   maxTokens: [16, 8192],
@@ -227,6 +243,7 @@ export function createRuleReviewProvider(factoryOptions = {}) {
     let versionId = null;
     let reviewId = null;
     let verdict = null;
+    let reviewSchemaAudit = null;
     const baseMeta = (status) => ({
       invocationId,
       version: RULE_REVIEW_PROVIDER_VERSION,
@@ -255,6 +272,7 @@ export function createRuleReviewProvider(factoryOptions = {}) {
       countsTowardInjectionBudget: false,
       budgetKind: 'provider-llm-usage',
       errorCode: null,
+      reviewSchemaAudit,
     });
     try {
       const call = validateCallOptions(rawCallOptions);
@@ -312,7 +330,9 @@ export function createRuleReviewProvider(factoryOptions = {}) {
       const text = result.text.trim();
       if (text === '') fail(RULE_REVIEW_CODES.EMPTY, 'empty-model-output', 'host LLM returned an empty rule review result');
       if (text.length > limits.maxOutputChars) fail(RULE_REVIEW_CODES.SCHEMA, 'output-too-large', 'rule review model output exceeds maxOutputChars', { length: text.length, maxOutputChars: limits.maxOutputChars });
-      const checked = parseReviewOutput(text, { snapshot, limits });
+      const checkedOutcome = parseReviewOutputWithAudit(text, { snapshot, limits });
+      const checked = checkedOutcome.result;
+      reviewSchemaAudit = checkedOutcome.audit;
       verdict = checked.verdict;
       const response = {
         ok: true,
@@ -335,12 +355,13 @@ export function createRuleReviewProvider(factoryOptions = {}) {
         invocationId,
         status: 'ok',
         errorCode: null,
+        reviewSchemaAudit,
         countsTowardInjectionBudget: false,
         budgetKind: 'provider-llm-usage',
         usageScope: 'rule_review',
       };
       await recordMetadata(baseMeta('ok'));
-      return cloneJson(response);
+      return registerTrustedReviewResult(cloneJson(response), checkedOutcome.audit);
     } catch (error) {
       const typed = error instanceof RuleReviewError ? error : new RuleReviewError(RULE_REVIEW_CODES.PROVIDER_ERROR, 'rule review provider internal error', { reason: 'internal-provider-error', cause: error });
       const stored = await recordMetadata({ ...baseMeta('error'), errorCode: typed.code, errorReason: typed.details.reason ?? typed.code });

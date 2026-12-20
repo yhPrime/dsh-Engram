@@ -220,6 +220,8 @@
       "kernel/tests/m3-m4-store.test.mjs",
       "kernel/tests/m4-rule-review-schemas.test.mjs",
       "kernel/tests/m4-rule-review-provider.test.mjs",
+      "kernel/tests/m4-rule-remediation.test.mjs",
+      "kernel/tests/m4-durable-request-id.test.mjs",
       "kernel/tests/m4-polish-provider.test.mjs",
       "kernel/tests/m4-rule-service.test.mjs",
       "kernel/tests/m4-nomination.test.mjs",
@@ -306,6 +308,7 @@
       "tools/tests/closure-check.test.mjs",
       "tools/tests/gam-repair.test.mjs",
       "tools/tests/gam-replay-adopt.test.mjs",
+      "tools/m4-rule-heldout/heldout-selftest.test.mjs",
       "tools/continuity/m5/m5-harness.test.mjs"
     ],
     "channel": [
