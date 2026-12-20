@@ -1,0 +1,576 @@
+{
+  "schemaVersion": "v14-root4-final-hard-erase-evidence-v1",
+  "capturedAt": "2026-12-20T17:48:00.652Z",
+  "scope": "local isolated ROOT4 active store only; evidence and native conversation logs retained",
+  "environment": {
+    "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+    "origin": "http://127.0.0.1:53511",
+    "windowId": "2165268",
+    "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+    "mainPid": 25340
+  },
+  "preEraseEvidenceFile": {
+    "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\out\\v14-root4-pre-erase-edited-evidence.json",
+    "sha256": "f593949f9b1935b168eea1d05502d564acdf264ab6b2f42c2dc70f19edb65d67"
+  },
+  "preErase": {
+    "m4MemoryCount": 1,
+    "m4VersionCount": 2,
+    "workEvents": 2,
+    "audit": 5,
+    "note": "v1 model_extracted, v2 user-corrected same memory; raw texts are in pre-erase evidence and native session, deliberately not duplicated in this post-erase artifact"
+  },
+  "erasure": {
+    "requestPath": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\engram\\.erase\\requests\\m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+    "requestSha256": "fa296ec236cdd8d60f5797cc50a4f0593f4083d8d59a9e4d9a0a53630e6ae43c",
+    "requestStatus": "scrubbed",
+    "confirmedAt": "2026-12-20T17:45:59.695Z",
+    "scrubbedAt": "2026-12-20T17:46:00.019Z",
+    "certificatePath": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\engram\\.erase\\certificates\\m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+    "certificateFileSha256": "4170ca22ed445d8569932ba39bc96dba4cfadcdf5167359025f1635ac7dc6709",
+    "certificateSha256": "fb561db0d455e2f9d26c449f78cc28df2dc0e907c88e49818728b615ce928234",
+    "rebuildId": "m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0",
+    "oldDbSha256": "43fb5421840715c1a850f7ff58dc93c919aceea117e5da903edb8f26748d07cf",
+    "newDbSha256": "246b261134eac6f9a7c1a5c15e92649a662d8c5f24ecf7044b7de572dd0e73d2",
+    "integrity": "ok",
+    "foreignKeys": "ok",
+    "schemaVersion": 5,
+    "auditId": "m4a_erase_562658eef1576cf001cbcdc6e4e4d927",
+    "auditRowsBefore": 5,
+    "excludedByTable": {
+      "m4_memory_versions": 2,
+      "m4_memories": 1,
+      "m4_lifecycle_events": 1,
+      "work_events": 1,
+      "m4_audit_events": 2
+    },
+    "excludedRowCount": 7,
+    "legacyM2Derived": {
+      "active": true,
+      "version": "m4-hard-erase-legacy-m2-v1",
+      "taintedEvents": 1,
+      "taintedEvidence": 0,
+      "taintedCandidates": 0,
+      "taintedRevisions": 0,
+      "droppedThreads": 0,
+      "droppedDeliveries": 0,
+      "droppedAttempts": 0,
+      "droppedBindings": 0,
+      "droppedDecisions": 0,
+      "rolledBackThreads": 0,
+      "restoredBindings": 0,
+      "resetContinuities": 0
+    },
+    "backupPolicy": "preserve-and-report",
+    "backupReport": {
+      "policy": "preserve-and-report",
+      "scannedVerified": 0,
+      "matchedBackupIds": [],
+      "deletedBackupIds": [],
+      "residualBackupCopies": [],
+      "unrecognizedMatchingDirectories": []
+    },
+    "residualBackupCopies": [],
+    "mediaLevelSanitisation": false,
+    "externalCopies": "untouched",
+    "limitations": {
+      "scope": "local-active-store-only",
+      "mediaSanitisation": false,
+      "externalCopies": "not-touched",
+      "backupDefault": "preserve-and-report",
+      "note": "Atomic generation replacement removes the old active database entry and scrubs old WAL/SHM. Unallocated disk blocks, SSD wear-levelling, filesystem snapshots and copies outside dataDir are not guaranteed erased."
+    }
+  },
+  "afterErase": {
+    "counts": {
+      "aliases": 0,
+      "audit_log": 7,
+      "change_feed": 0,
+      "experience_index": 0,
+      "gam_edges": 0,
+      "gam_log": 0,
+      "gam_node_versions": 0,
+      "gam_nodes": 0,
+      "idempotency_keys": 0,
+      "jobs": 0,
+      "l0_objects": 0,
+      "m3_embeddings": 0,
+      "m3_index_state": 1,
+      "m3_ingest_cursor": 0,
+      "m3_memory_item_versions": 0,
+      "m3_memory_items": 0,
+      "m3_memory_items_fts": 0,
+      "m3_memory_items_fts_ascii": 0,
+      "m3_memory_items_fts_ascii_config": 1,
+      "m3_memory_items_fts_ascii_content": 0,
+      "m3_memory_items_fts_ascii_data": 2,
+      "m3_memory_items_fts_ascii_docsize": 0,
+      "m3_memory_items_fts_ascii_idx": 0,
+      "m3_memory_items_fts_config": 1,
+      "m3_memory_items_fts_content": 0,
+      "m3_memory_items_fts_data": 2,
+      "m3_memory_items_fts_docsize": 0,
+      "m3_memory_items_fts_idx": 0,
+      "m3_memory_links": 0,
+      "m4_audit_events": 4,
+      "m4_candidates": 0,
+      "m4_derived_state": 0,
+      "m4_erase_requests": 0,
+      "m4_lifecycle_events": 0,
+      "m4_memories": 0,
+      "m4_memory_versions": 0,
+      "m4_pins": 0,
+      "m4_policy_decisions": 0,
+      "m4_policy_runs": 2,
+      "m4_rule_confirmations": 0,
+      "m4_rule_decisions": 0,
+      "m4_rule_findings": 0,
+      "m4_rule_reviews": 0,
+      "m4_rule_versions": 0,
+      "m4_rules": 0,
+      "m4_usage_events": 0,
+      "meter_dispatch_materials": 0,
+      "meter_dispatch_reservations": 2,
+      "meter_dispatches": 2,
+      "meter_epoch_closures": 0,
+      "meter_epochs": 4,
+      "meter_injection_receipts": 0,
+      "meter_semantic_invocations": 0,
+      "meter_tokenizer_retirements": 0,
+      "meter_tokenizers": 1,
+      "meter_usage_facts": 2,
+      "meter_usage_reconciliations": 0,
+      "protections": 0,
+      "schema_migrations": 5,
+      "search_fts_trigram": 0,
+      "search_fts_trigram_config": 1,
+      "search_fts_trigram_content": 0,
+      "search_fts_trigram_data": 2,
+      "search_fts_trigram_docsize": 0,
+      "search_fts_trigram_idx": 0,
+      "search_fts_unicode": 0,
+      "search_fts_unicode_config": 1,
+      "search_fts_unicode_content": 0,
+      "search_fts_unicode_data": 2,
+      "search_fts_unicode_docsize": 0,
+      "search_fts_unicode_idx": 0,
+      "search_index_state": 0,
+      "skill_index": 0,
+      "sqlite_sequence": 2,
+      "store_clock": 0,
+      "topics": 0,
+      "work_binding_decisions": 3,
+      "work_bindings": 1,
+      "work_deliveries": 0,
+      "work_delivery_attempts": 0,
+      "work_events": 1,
+      "work_evidence_refs": 0,
+      "work_revision_candidates": 1,
+      "work_revisions": 1,
+      "work_threads": 1
+    },
+    "m4Audit": [
+      {
+        "audit_id": "m4a_e49c6fe5-26fb-4ac3-8741-aaae6202bd73",
+        "ts": "2026-12-20T17:40:40.931Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_kind": "m4_policy_run",
+        "target_id": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34",
+        "detail": {
+          "calibrated": false,
+          "counts": {
+            "applied": 0,
+            "duplicateCanonicalProtected": 0,
+            "grayScopeSkipped": 0,
+            "hidden": 0,
+            "ordinaryLive": 0,
+            "pinnedSkipHits": 0,
+            "pinnedSkipped": 0,
+            "proposals": 0,
+            "restored": 0,
+            "scanned": 0,
+            "shadowSuppressed": 0,
+            "suspectedNegationSkipped": 0,
+            "temperatureChanged": 0
+          },
+          "coverage": {
+            "heatEvidenceUsable": false,
+            "mode": "partial",
+            "source": "store-snapshot-feedback-events"
+          },
+          "effectiveMode": "shadow",
+          "policyHash": "f9f799e4ac94bb23d597b52e6ed1c87384e5d89a1abe5d70ebd253b0d5599168",
+          "policyVersion": "m4-lifecycle-v1-uncalibrated",
+          "requestedMode": "shadow",
+          "runId": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34",
+          "warnings": [
+            "low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available."
+          ]
+        }
+      },
+      {
+        "audit_id": "m4a_1608c546-a370-46d1-b619-465775b0ab81",
+        "ts": "2026-12-20T17:41:56.140Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_kind": "m4_policy_run",
+        "target_id": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a",
+        "detail": {
+          "calibrated": false,
+          "counts": {
+            "applied": 0,
+            "duplicateCanonicalProtected": 0,
+            "grayScopeSkipped": 0,
+            "hidden": 0,
+            "ordinaryLive": 0,
+            "pinnedSkipHits": 0,
+            "pinnedSkipped": 0,
+            "proposals": 0,
+            "restored": 0,
+            "scanned": 0,
+            "shadowSuppressed": 0,
+            "suspectedNegationSkipped": 0,
+            "temperatureChanged": 0
+          },
+          "coverage": {
+            "heatEvidenceUsable": false,
+            "mode": "partial",
+            "source": "store-snapshot-feedback-events"
+          },
+          "effectiveMode": "shadow",
+          "policyHash": "f9f799e4ac94bb23d597b52e6ed1c87384e5d89a1abe5d70ebd253b0d5599168",
+          "policyVersion": "m4-lifecycle-v1-uncalibrated",
+          "requestedMode": "shadow",
+          "runId": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a",
+          "warnings": [
+            "low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available."
+          ]
+        }
+      },
+      {
+        "audit_id": "m4a_aaa15e33-fd4b-48d6-99e6-ed4a7f1cd52f",
+        "ts": "2026-12-20T17:41:56.698Z",
+        "actor_kind": "service",
+        "actor_id": "dsh-engram:continuity",
+        "action": "memory.soft_claim",
+        "target_kind": "m4_soft_claim",
+        "target_id": "822f8d9b81cf7ab8d9fcc1fa535e435e3662fb5cd5d5173507bbb05e9b7a2dfd",
+        "detail": {
+          "normalizedTextHash": "2e743d52b89855618a9ceb0568cbc1ac01d984e33be91dfaf1d51295e7f64209",
+          "policyVersion": "soft-memory-policy-v1",
+          "schemaVersion": 1
+        }
+      },
+      {
+        "audit_id": "m4a_erase_562658eef1576cf001cbcdc6e4e4d927",
+        "ts": "2026-12-20T17:45:59.881Z",
+        "actor_kind": "user",
+        "actor_id": "local-desktop-user",
+        "action": "memory.hard_erase",
+        "target_kind": "m4_erase_tombstone",
+        "target_id": "m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0",
+        "detail": {
+          "backupPolicy": "preserve-and-report",
+          "certificateVersion": 1,
+          "eraseId": "m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0",
+          "erasedCounts": {
+            "m4_audit_events": 2,
+            "m4_lifecycle_events": 1,
+            "m4_memories": 1,
+            "m4_memory_versions": 2,
+            "work_events": 1
+          },
+          "policy": "m4-hard-erase-v1",
+          "scopeHash": "5486811d2e3909b801dba3733247407717882d5cb561dcdbd4e9ce7aa6ef38ec",
+          "targetMemoryHash": "319555caa803c7ff0fe5e43e12f47687c9c4f85f5e1f506bf4d9ee103a5830cc",
+          "targetVersionHash": "d39b1a1c1a6a6d954a338af53551c8623a863058561330f05fcac6e96153e54c"
+        }
+      }
+    ],
+    "pins": [],
+    "memories": [],
+    "workEvents": [
+      {
+        "log_seq": 1,
+        "event_id": "evt_ing_user_14ee9eb068cc306709d145e400f2e653",
+        "kind": "user_message",
+        "payload_json": "{\"sessionId\":\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\",\"sourcePointer\":{\"sessionEventSeq\":null,\"surface\":\"agent/pre-step\",\"turn\":1},\"text\":\"【隔离合成 v1.4 ROOT4 原生预热】请只回复：干净工具面隔离界面已就绪。\",\"turnKey\":\"pre-step:1\"}"
+      }
+    ],
+    "workRevisions": [
+      {
+        "revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "revision_no": 1,
+        "content_json": "{\"blockers\":[],\"constraints\":[],\"continuity\":{},\"decisions\":[],\"deliverables\":[],\"done\":[],\"goal\":\"【隔离合成 v1.4 ROOT4 原生预热】请只回复：干净工具面隔离界面已就绪。\",\"next_steps\":[],\"plan\":[]}"
+      }
+    ],
+    "threads": [
+      {
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "title": "【隔离合成 v1.4 ROOT4 原生预热】请只回复：干净工具面隔离界面已就绪。",
+        "revision_no": 1,
+        "current_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "continuity_json": "{}",
+        "last_event_seq": 1
+      }
+    ],
+    "bindings": [
+      {
+        "binding_id": "bind_36acde41-ed46-42cc-a343-2582386ede08",
+        "session_id": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+        "workspace_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "status": "active",
+        "bound_at": "2026-12-20T17:40:37.041Z",
+        "released_at": null,
+        "release_reason": null,
+        "basis_json": "{\"decisionReason\":\"explicit-thread-id-matches-unique-hard-eligible-thread\",\"evidence\":[{\"source\":\"explicitThreadId\",\"threadId\":\"th_ing_14ee9eb068cc306709d145e400f2\"}],\"explicitThreadIdFromIngest\":true,\"newTaskThread\":\"th_ing_14ee9eb068cc306709d145e400f2\",\"ruleId\":\"R10-BIND-EXPLICIT-THREAD-ID\",\"turnKey\":\"pre-step:1\",\"via\":\"m2-ingest-v1\"}",
+        "rule_version": "m2-bind-v1",
+        "evidence_event_seqs_json": "[]",
+        "session_context_seq": null,
+        "thread_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "thread_revision_no": 1,
+        "thread_as_of_seq": 1,
+        "tx_id": null,
+        "request_id": "req_fddb0a4d-3eca-48f1-8745-62f811a466df_9"
+      }
+    ],
+    "bindingDecisions": [
+      {
+        "decision_id": "bdec_2a6f43cb-2aa3-4df9-8696-942eeeea9b80",
+        "action": "none",
+        "thread_id": null,
+        "thread_revision_id": null,
+        "thread_revision_no": null,
+        "thread_as_of_seq": null,
+        "reason": "current-user-conflict-blocks-auto-binding"
+      },
+      {
+        "decision_id": "bdec_62a4e261-9b8d-4536-953e-6bfa20f7aa96",
+        "action": "bind",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "thread_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "thread_revision_no": 1,
+        "thread_as_of_seq": 1,
+        "reason": "explicit-thread-id-matches-unique-hard-eligible-thread"
+      },
+      {
+        "decision_id": "bdec_5ce107b5-e64c-4778-8654-931829595c74",
+        "action": "existing",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "thread_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "thread_revision_no": 1,
+        "thread_as_of_seq": 1,
+        "reason": "existing-binding-active-and-target-hard-eligible"
+      }
+    ],
+    "deliveries": 0,
+    "attempts": 0,
+    "evidence": 0
+  },
+  "checks": {
+    "sqliteQuickCheck": [
+      "ok"
+    ],
+    "foreignKeyViolations": 0,
+    "liveSoftApi": {
+      "httpStatus": 200,
+      "count": 0
+    },
+    "newModelInvocationCausedByErase": false,
+    "newModelEvidence": "No new extraction log; existing m4_usage_events is zero before and after; erase backend only."
+  },
+  "rawScan": {
+    "method": "Buffer.indexOf exact UTF-8 terms and 64-char SHA-256 hex strings over active files; also every SQLite text column scanned with zero hits",
+    "targetTextTermsTested": [
+      "original user message",
+      "v1 extracted preference",
+      "v2 user correction",
+      "APA",
+      "apa",
+      "参考文献",
+      "写论文",
+      "学术论文",
+      "长期习惯",
+      "长期偏好",
+      "用户长期偏好",
+      "论文",
+      "学术",
+      "习惯",
+      "偏好",
+      "引用"
+    ],
+    "contentAndParaphraseHitsTotal": 0,
+    "files": [
+      {
+        "rel": "engram/.locks/engram.sqlite3.writer.lock",
+        "bytes": 167,
+        "mtimeUtc": "2026-12-20T17:46:02.000Z",
+        "sha256": "14e9a7694ce53665817c2babb4a18b2ca99e804182f223e63d353b5ba19a5f92",
+        "textAndParaphraseHits": []
+      },
+      {
+        "rel": "engram/engram-store.json",
+        "bytes": 176,
+        "mtimeUtc": "2026-12-20T17:39:22.000Z",
+        "sha256": "f34453b0ac7e0c160b9d86bb7ac0d064a865d5cf47e2fa944654adc684170af9",
+        "textAndParaphraseHits": []
+      },
+      {
+        "rel": "engram/plugin-apply.log",
+        "bytes": 4230,
+        "mtimeUtc": "2026-12-20T17:46:02.000Z",
+        "sha256": "66dbfc16d76198404514b69846fce04c66afd97e2c06b5e174f104f56b5675d6",
+        "textAndParaphraseHits": []
+      },
+      {
+        "rel": "engram/.erase/requests/m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+        "bytes": 1759,
+        "mtimeUtc": "2026-12-20T17:46:02.000Z",
+        "sha256": "fa296ec236cdd8d60f5797cc50a4f0593f4083d8d59a9e4d9a0a53630e6ae43c",
+        "textAndParaphraseHits": []
+      },
+      {
+        "rel": "engram/.erase/certificates/m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+        "bytes": 6034,
+        "mtimeUtc": "2026-12-20T17:46:02.000Z",
+        "sha256": "4170ca22ed445d8569932ba39bc96dba4cfadcdf5167359025f1635ac7dc6709",
+        "textAndParaphraseHits": []
+      },
+      {
+        "rel": "engram/engram.sqlite3",
+        "bytes": 1245184,
+        "mtimeUtc": "2026-12-20T17:46:02.000Z",
+        "sha256": "b80fd2336aabe5659c7e0d68127b3e44ff8abc861c4805bf0fe80e33b1bdf615",
+        "textAndParaphraseHits": []
+      },
+      {
+        "rel": "engram/engram.sqlite3-wal",
+        "bytes": 8272,
+        "mtimeUtc": "2026-12-20T17:46:02.000Z",
+        "sha256": "100a751283477c91489ce525de7a129136c679e42a012f11cec129baf40b62c6",
+        "textAndParaphraseHits": []
+      },
+      {
+        "rel": "engram/engram.sqlite3-shm",
+        "bytes": 32768,
+        "mtimeUtc": "2026-12-20T17:39:36.640Z",
+        "sha256": "b1bf8a80107e7b6e0a8aac12c79f1b4c8678a1348d646f58cbb808e3e3fb7645",
+        "textAndParaphraseHits": []
+      }
+    ],
+    "hashAndClaimKeyOccurrences": [
+      {
+        "rel": "engram/.erase/requests/m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+        "hits": [
+          {
+            "sha256": "a73e33c66825467d22800126c5847969b39c9b156a5950ae5808b787da65ee8b",
+            "count": 2
+          },
+          {
+            "sha256": "68efe9aea71d428ad92cf94e7209ed87a4cb0667597f4dfed1e3190bb50f1158",
+            "count": 2
+          }
+        ]
+      },
+      {
+        "rel": "engram/.erase/certificates/m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+        "hits": [
+          {
+            "sha256": "a73e33c66825467d22800126c5847969b39c9b156a5950ae5808b787da65ee8b",
+            "count": 1
+          },
+          {
+            "sha256": "319555caa803c7ff0fe5e43e12f47687c9c4f85f5e1f506bf4d9ee103a5830cc",
+            "count": 1
+          }
+        ]
+      },
+      {
+        "rel": "engram/engram.sqlite3",
+        "hits": [
+          {
+            "sha256": "2e743d52b89855618a9ceb0568cbc1ac01d984e33be91dfaf1d51295e7f64209",
+            "count": 1
+          },
+          {
+            "sha256": "822f8d9b81cf7ab8d9fcc1fa535e435e3662fb5cd5d5173507bbb05e9b7a2dfd",
+            "count": 2
+          },
+          {
+            "sha256": "319555caa803c7ff0fe5e43e12f47687c9c4f85f5e1f506bf4d9ee103a5830cc",
+            "count": 1
+          },
+          {
+            "sha256": "d39b1a1c1a6a6d954a338af53551c8623a863058561330f05fcac6e96153e54c",
+            "count": 1
+          }
+        ]
+      }
+    ],
+    "interpretation": "No target text or paraphrase bytes in active DB, WAL, SHM, store metadata, plugin log, erase request or certificate. Active DB only retains hash-only soft claim audit and hash-only erase tombstone; request/certificate are audit receipts containing target IDs and hashes, not text. Old pre-erase backup contents are not guaranteed scrubbed.",
+    "targetIdentifierOccurrences": [
+      {
+        "rel": "engram/.erase/requests/m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+        "identifiers": [
+          {
+            "kind": "memoryId",
+            "value": "m4m_00d4f17a-cec9-4771-b524-3c014f19cfdf",
+            "count": 2
+          },
+          {
+            "kind": "versionId",
+            "value": "m4mv_3e58addd-676c-4f4f-90af-85999d37b5ba",
+            "count": 2
+          }
+        ]
+      },
+      {
+        "rel": "engram/.erase/certificates/m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+        "identifiers": [
+          {
+            "kind": "memoryId",
+            "value": "m4m_00d4f17a-cec9-4771-b524-3c014f19cfdf",
+            "count": 1
+          },
+          {
+            "kind": "versionId",
+            "value": "m4mv_3e58addd-676c-4f4f-90af-85999d37b5ba",
+            "count": 1
+          }
+        ]
+      }
+    ],
+    "identifierScanNote": "Target memoryId/v1 versionId/v2 versionId absent from raw active DB, WAL and SHM; target memoryId and current v2 versionId appear only inside preserved request/certificate audit metadata. Old v1 versionId absent even there."
+  },
+  "externalUnchangedBoundaries": [
+    {
+      "kind": "native conversation log",
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\home\\sessions",
+      "contains": [
+        "original user preference and assistant reply by design"
+      ]
+    },
+    {
+      "kind": "acceptance evidence",
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\out and lead-held evidence",
+      "contains": [
+        "pre-erase raw texts, screenshots and JSON snapshots intentionally retained"
+      ]
+    },
+    {
+      "kind": "certificate and request",
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\engram\\.erase",
+      "contains": [
+        "target M4 identifiers and hashes, no raw preference text"
+      ]
+    },
+    {
+      "kind": "physical media",
+      "note": "Atomic generation replacement removes the old active database entry and scrubs old WAL/SHM. Unallocated disk blocks, SSD wear-levelling, filesystem snapshots and copies outside dataDir are not guaranteed erased."
+    }
+  ]
+}

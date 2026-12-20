@@ -1,7 +1,7 @@
 {
   "version": 1,
   "description": "测试分层清单：current（当前契约）/ legacy（历史回归）/ excluded（不能自动运行，必写原因）。只登记，不删除；--check 以磁盘实际 *.test.mjs 为准。",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-20T17:01:52.990Z",
   "source": "current 初始 = 根 package.json 的 test / test:kernel / test:ui / test:tools 并集（151 个）+ 本计划/本轮新增回归；其余全部登记为 legacy。",
   "current": {
     "kernel": [
@@ -259,7 +259,23 @@
       "kernel/tests/m3-reranker-policy.test.mjs",
       "kernel/tests/m3-reranker-stage3.test.mjs",
       "kernel/tests/m4-rule-unseen-v3-redteam.test.mjs",
-      "kernel/tests/m3-relevance-guard.test.mjs"
+      "kernel/tests/m3-relevance-guard.test.mjs",
+      "kernel/tests/m4-soft-memory-extractor.test.mjs",
+      "kernel/tests/m4-soft-memory.test.mjs",
+      "kernel/tests/v14-presence.test.mjs",
+      "kernel/tests/v14-presence-assembly.test.mjs",
+      "kernel/tests/v14-task-continuity.test.mjs",
+      "kernel/tests/v14-task-continuity-store.test.mjs",
+      "kernel/tests/v14-soft-memory-scope.test.mjs",
+      "kernel/tests/v14-soft-memory-turn-observer.test.mjs",
+      "kernel/tests/v14-runtime-soft-presence.test.mjs",
+      "kernel/tests/v14-runtime-task-continuity.test.mjs",
+      "kernel/tests/v14-task-tool-evidence.test.mjs",
+      "kernel/tests/v14-control-facade.test.mjs",
+      "kernel/tests/v14-runtime-soft-resilience.test.mjs",
+      "kernel/tests/v14-no-legacy-autopin.test.mjs",
+      "kernel/tests/v14-legacy-continuity-disabled.test.mjs",
+      "kernel/tests/m4-hard-erase-legacy-m2.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
@@ -298,7 +314,9 @@
       "ui/tests/m4-memory-http.test.mjs",
       "ui/tests/m4-memory-ui.test.mjs",
       "ui/tests/m4-slot-shape.test.mjs",
-      "ui/tests/m4-rule-wording.test.mjs"
+      "ui/tests/m4-rule-wording.test.mjs",
+      "ui/tests/m4-v14-http.test.mjs",
+      "ui/tests/m4-v14-ui.test.mjs"
     ],
     "tools": [
       "tools/tests/migrate-tags-v2.test.mjs",

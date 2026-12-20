@@ -16,6 +16,7 @@ import { persistenceError, ERROR_CODES } from '../persistence/errors.js'
 import { acquireWriterLock, releaseLockIfOwned } from '../persistence/actor-worker.js'
 import { backupLockPath, detectActiveWriter, verifyBackup } from '../persistence/backup.js'
 import { sha256Hex, canonicalJson } from '../event/event-log.js'
+import { createLegacyM2ErasePlan } from './hard-erase-legacy.js'
 
 export const HARD_ERASE_VERSION = 'm4-hard-erase-v1'
 export const HARD_ERASE_CODES = Object.freeze({
@@ -197,7 +198,12 @@ function buildStaging({ sourceDb, stagingDir, req, target, now, buildId }) {
     migrateDatabase(stage, { appliedBy: 'm4-hard-erase-rebuild', now: typeof now === 'function' ? now() : now, targetVersion: 5 })
     assertDatabaseSchema(stage, { strictKnown: true, requiredVersion: 5 })
     const plan = erasePlan(sourceDb, req.memoryId, req.versionId, target.text)
-    const patterns = [...new Set([target.text, target.title, target.summary].filter((s) => typeof s === 'string' && s.length > 0))]
+    // Legacy M2 revisions can carry copies derived from any historical version of the soft memory,
+    // including the original automatic version after the user corrected it. Compute taint on the
+    // read-only source before copying, then apply the plan to rows inserted into the fresh staging DB.
+    const legacyPlan = createLegacyM2ErasePlan(sourceDb, req.memoryId)
+    const historicalTexts = sourceDb.prepare('SELECT text FROM m4_memory_versions WHERE memory_id=?').all(req.memoryId).map((r) => r.text).filter((s) => typeof s === 'string' && s.length > 0)
+    const patterns = [...new Set([target.text, ...historicalTexts, ...legacyPlan.patterns(), target.title, target.summary].filter((s) => typeof s === 'string' && s.length > 0))]
     const rowsBefore = sourceDb.prepare('PRAGMA table_list').all().filter((t) => t.type === 'table' && !t.name.startsWith('sqlite_')).map((t) => t.name)
     const targetTables = tableList(stage).filter((t) => t.type === 'table' && !t.name.startsWith('sqlite_')).map((t) => t.name)
     const excluded = {}; const copied = {}; let auditId = null
@@ -212,7 +218,9 @@ function buildStaging({ sourceDb, stagingDir, req, target, now, buildId }) {
         let n = 0, skipped = 0
         for (const row of sourceDb.prepare('SELECT * FROM ' + quoteIdent(table)).iterate()) {
           if (plan.exclude(table, row)) { skipped++; continue }
-          insert.run(...cols.map((c) => row[c])); n++
+          if (legacyPlan.exclude(table, row)) { skipped++; continue }
+          const out = legacyPlan.transform(table, row)
+          insert.run(...cols.map((c) => out[c])); n++
         }
         copied[table] = n; if (skipped) excluded[table] = skipped
       }
@@ -252,7 +260,7 @@ function buildStaging({ sourceDb, stagingDir, req, target, now, buildId }) {
     zeroThenUnlink(stagingPath + '-wal'); zeroThenUnlink(stagingPath + '-shm'); zeroThenUnlink(stagingPath + '-journal')
     const raw = fs.readFileSync(stagingPath)
     for (const pattern of patterns) { if (raw.includes(Buffer.from(pattern, 'utf8'))) throw fail(HARD_ERASE_CODES.RESIDUE_DETECTED, 'staged database still contains target text; refusing to switch', { patternLength: pattern.length }) }
-    return { stagingPath, counts: copied, excludedByTable: excluded, survivingRows: copied, auditId, integrity: 'ok', foreignKeys: 'ok', schemaVersion: 5, excludedRowCount: Object.values(excluded).reduce((a, b) => a + b, 0) }
+    return { stagingPath, counts: copied, excludedByTable: excluded, survivingRows: copied, auditId, integrity: 'ok', foreignKeys: 'ok', schemaVersion: 5, excludedRowCount: Object.values(excluded).reduce((a, b) => a + b, 0), legacyM2Derived: legacyPlan.summary(), residuePatterns: patterns }
   } finally { if (stage) try { stage.close() } catch {} }
 }
 
@@ -419,13 +427,13 @@ export function createHardEraseService(options = {}) {
         const source = openReadOnly(p.db)
         try { build = buildStaging({ sourceDb: source, stagingDir, req: rec, target, now, buildId: eraseId }) } finally { source.close() }
         hook('built-before-checkpoint')
-        const patterns = [...new Set([target.text, target.title, target.summary].filter((s) => typeof s === 'string' && s.length > 0))]
+        const patterns = build.residuePatterns || [...new Set([target.text, target.title, target.summary].filter((s) => typeof s === 'string' && s.length > 0))]
         const backupReport = applyBackupPolicy(dataDir, patterns, rec.backupPolicy)
         // Checkpoint the old generation completely before removing WAL/SHM. If interrupted before the journal becomes installing, the old DB stays authoritative.
         let old = openWriterConnection(p.db)
         try { const cp = old.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get(); if (Number(cp.busy) !== 0) throw fail(HARD_ERASE_CODES.INTEGRITY_FAILED, 'old database WAL checkpoint is busy; another connection may still be active') } finally { old.close() }
         const oldMainSha = sha256File(p.db); const newMainSha = build.newMainSha || sha256File(stagingAbs); if (newMainSha !== sha256File(stagingAbs)) throw fail(HARD_ERASE_CODES.INTEGRITY_FAILED, 'staged database changed after build')
-        const executedAt = nowIso(now); const certificate = { certificateVersion: 1, version: HARD_ERASE_VERSION, eraseId, status: 'scrubbed-active-store', scope: HARD_ERASE_LIMITS.scope, requestedBy: rec.requestedBy, requestedAt: rec.requestedAt, confirmedAt: rec.confirmedAt, confirmedBy: rec.confirmedBy, executedAt, memoryId: rec.memoryId, memoryIdHash: sha256Hex(rec.memoryId), versionId: rec.versionId, versionNo: rec.versionNo, contentHash: rec.contentHash, scopeHash: rec.scopeHash, oldDbSha256: oldMainSha, newDbSha256: newMainSha, rebuildId: eraseId, counts: build.counts, excludedByTable: build.excludedByTable, excludedRowCount: build.excludedRowCount, survivingRows: build.survivingRows, integrity: 'ok', foreignKeys: 'ok', schemaVersion: 5, auditId: build.auditId, auditRowsBefore: auditCountBefore, backupPolicy: rec.backupPolicy, backupReport, residualBackupCopies: backupReport.residualBackupCopies.concat(backupReport.unrecognizedMatchingDirectories.map((x) => 'unverified:' + x)), mediaLevelSanitisation: false, externalCopies: 'untouched', limitations: HARD_ERASE_LIMITS }
+        const executedAt = nowIso(now); const certificate = { certificateVersion: 1, version: HARD_ERASE_VERSION, eraseId, status: 'scrubbed-active-store', scope: HARD_ERASE_LIMITS.scope, requestedBy: rec.requestedBy, requestedAt: rec.requestedAt, confirmedAt: rec.confirmedAt, confirmedBy: rec.confirmedBy, executedAt, memoryId: rec.memoryId, memoryIdHash: sha256Hex(rec.memoryId), versionId: rec.versionId, versionNo: rec.versionNo, contentHash: rec.contentHash, scopeHash: rec.scopeHash, oldDbSha256: oldMainSha, newDbSha256: newMainSha, rebuildId: eraseId, counts: build.counts, excludedByTable: build.excludedByTable, excludedRowCount: build.excludedRowCount, survivingRows: build.survivingRows, legacyM2Derived: build.legacyM2Derived, integrity: 'ok', foreignKeys: 'ok', schemaVersion: 5, auditId: build.auditId, auditRowsBefore: auditCountBefore, backupPolicy: rec.backupPolicy, backupReport, residualBackupCopies: backupReport.residualBackupCopies.concat(backupReport.unrecognizedMatchingDirectories.map((x) => 'unverified:' + x)), mediaLevelSanitisation: false, externalCopies: 'untouched', limitations: HARD_ERASE_LIMITS }
         const journal = { v: 1, eraseId, phase: 'installing', startedAt, preparedAt: executedAt, oldMainSha, newMainSha, stagingAbs, certificate, backupReport }
         writeJsonAtomic(p.journal, journal)
         hook('before-install')

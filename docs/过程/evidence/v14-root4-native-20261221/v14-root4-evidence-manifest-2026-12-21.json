@@ -1,0 +1,203 @@
+{
+  "schemaVersion": "v14-root4-redacted-evidence-manifest-v1",
+  "createdAt": "2026-12-20T18:06:59.327Z",
+  "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+  "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+  "report": {
+    "name": "v14-root4-final-acceptance-report-2026-12-21.md",
+    "bytes": 31814,
+    "sha256": "8d562fdaa6af3a6b9e69ea1d5f240394ba840b9845e920da13c181bd71b1ea3a"
+  },
+  "artifactCount": 24,
+  "totalBytes": 2841682,
+  "artifacts": [
+    {
+      "name": "v14-root4-after-forget.webp",
+      "bytes": 224558,
+      "mtimeUtc": "2026-12-20T17:46:16.000Z",
+      "sha256": "e5831c334a17f9d79fb75aed7f88117f6afca69a7516ce62f2e838daf53d205b"
+    },
+    {
+      "name": "v14-root4-apa7-final.webp",
+      "bytes": 263692,
+      "mtimeUtc": "2026-12-20T17:43:32.000Z",
+      "sha256": "50a9cff19a21319802769492eda3db8a7a96b4622d0d470424cf554a2ee4894a"
+    },
+    {
+      "name": "v14-root4-apa7-turn.webp",
+      "bytes": 199252,
+      "mtimeUtc": "2026-12-20T17:42:26.000Z",
+      "sha256": "d70454aa5409a39ff821ac0c1328b4736e0dd0b530bbebeedbe3c4c84296916f"
+    },
+    {
+      "name": "v14-root4-final-acceptance-report-2026-12-21.md",
+      "bytes": 31814,
+      "mtimeUtc": "2026-12-20T18:06:46.000Z",
+      "sha256": "8d562fdaa6af3a6b9e69ea1d5f240394ba840b9845e920da13c181bd71b1ea3a"
+    },
+    {
+      "name": "v14-root4-final-hard-erase-evidence.json",
+      "bytes": 21825,
+      "mtimeUtc": "2026-12-20T17:48:16.000Z",
+      "sha256": "466a0ed24e77a670a503ac3d6ccc706df70b078ca244e3cb0e56e9c6351ad7c7"
+    },
+    {
+      "name": "v14-root4-forget-preview.webp",
+      "bytes": 273316,
+      "mtimeUtc": "2026-12-20T17:45:32.000Z",
+      "sha256": "70f9f62ba2fa397950612ed22be530f69c39b4acde93b5970b5878e6735cc31c"
+    },
+    {
+      "name": "v14-root4-native-write-task-evidence.json",
+      "bytes": 12884,
+      "mtimeUtc": "2026-12-20T17:55:36.000Z",
+      "sha256": "fe1eb115f377378a4d88f3367d670c30d61f2e8e171ab00c6bd4bb8b6c963060"
+    },
+    {
+      "name": "v14-root4-pre-erase-edited-evidence.json",
+      "bytes": 24944,
+      "mtimeUtc": "2026-12-20T17:44:24.000Z",
+      "sha256": "f593949f9b1935b168eea1d05502d564acdf264ab6b2f42c2dc70f19edb65d67"
+    },
+    {
+      "name": "v14-root4-ready-evidence.json",
+      "bytes": 4187,
+      "mtimeUtc": "2026-12-20T17:41:10.000Z",
+      "sha256": "325a2933506e5bc1a9f7f477d703d0d48209899a58abe007536151242c9e350e"
+    },
+    {
+      "name": "v14-root4-soft-edited.webp",
+      "bytes": 268100,
+      "mtimeUtc": "2026-12-20T17:44:24.000Z",
+      "sha256": "338ac952b545b2695f649847881190c2091f19c5c02080c3bfcbfc898136a609"
+    },
+    {
+      "name": "v14-root4-task-after-write-projection.json",
+      "bytes": 1845,
+      "mtimeUtc": "2026-12-20T17:53:00.000Z",
+      "sha256": "58910fd7116e6f076a4d67fad4880f6836503ea13961fad8ec7581ee7656758c"
+    },
+    {
+      "name": "v14-root4-task-after-write-ui.webp",
+      "bytes": 236054,
+      "mtimeUtc": "2026-12-20T17:55:16.000Z",
+      "sha256": "5695248e6075675545da28a5bf811237121b48b61f27f7a56e6dc78b9845fcc7"
+    },
+    {
+      "name": "v14-root4-task-completed-ui.webp",
+      "bytes": 244512,
+      "mtimeUtc": "2026-12-20T18:02:00.000Z",
+      "sha256": "092df239b9b4b856bc8244e4437c02862f38401d251559ae8e5b6b6e905eaa40"
+    },
+    {
+      "name": "v14-root4-task-start-receipt.json",
+      "bytes": 2649,
+      "mtimeUtc": "2026-12-20T17:50:08.000Z",
+      "sha256": "cafb1c7c651b66a50cfca79e186f036e99ba7f975f8610702b9dbb39ab55fd46"
+    },
+    {
+      "name": "v14-root4-task-started-panel.webp",
+      "bytes": 238690,
+      "mtimeUtc": "2026-12-20T17:51:50.000Z",
+      "sha256": "2892b031bdb08f717a52d08d573e4856e0c86be17a226fe458dcb8bfe83c7dc9"
+    },
+    {
+      "name": "v14-root4-task-terminal-complete-evidence.json",
+      "bytes": 13767,
+      "mtimeUtc": "2026-12-20T18:03:24.000Z",
+      "sha256": "3da508a62f1c9c8fba3705ce1123d63ae9070545d40fb37ac82121c2706ecc5c"
+    },
+    {
+      "name": "v14-root4-turn2-evidence.json",
+      "bytes": 27375,
+      "mtimeUtc": "2026-12-20T17:43:32.000Z",
+      "sha256": "4e67f4c000b978b049c3532bb6ee0de6bd920e3739e12aafeb7ce051e048d221"
+    },
+    {
+      "name": "v14-root4-turn4-greeting-ui.webp",
+      "bytes": 234462,
+      "mtimeUtc": "2026-12-20T17:58:30.000Z",
+      "sha256": "caef590d52e7fe5870744e3c5c1bc65e0f02a898224cee8bba0cad1346bf7db7"
+    },
+    {
+      "name": "v14-root4-turn4-task-continuity-evidence.json",
+      "bytes": 12892,
+      "mtimeUtc": "2026-12-20T17:59:02.000Z",
+      "sha256": "62f2118a2951f7a11e860fcfd856c75168f56d7c9c122fe046c28ac17acbdcb0"
+    },
+    {
+      "name": "v14-root4-turn4-turn5-evidence.json",
+      "bytes": 43737,
+      "mtimeUtc": "2026-12-20T18:00:42.000Z",
+      "sha256": "67a134f94f486815e630eaa543538941f868344db3749772699310518fcb647f"
+    },
+    {
+      "name": "v14-root4-turn5-dual-injection-evidence.json",
+      "bytes": 28722,
+      "mtimeUtc": "2026-12-20T18:00:42.000Z",
+      "sha256": "267d55019c11decf998042ccbf632a68e1ece4a9d443454832f07e9c1920792f"
+    },
+    {
+      "name": "v14-root4-turn6-final-ui.webp",
+      "bytes": 244264,
+      "mtimeUtc": "2026-12-20T18:05:04.000Z",
+      "sha256": "67b8be3cfbb8eaccfbdd7a1680a527917302b90928ae6f8db279343f80dc1bec"
+    },
+    {
+      "name": "v14-root4-turn6-post-completion-evidence.json",
+      "bytes": 12409,
+      "mtimeUtc": "2026-12-20T18:05:04.000Z",
+      "sha256": "22ad272ebd491765d78c00b62d168c09f46c8c1a14c40b8946b639bb2dcca246"
+    },
+    {
+      "name": "v14-root4-warmup.webp",
+      "bytes": 175732,
+      "mtimeUtc": "2026-12-20T17:40:46.000Z",
+      "sha256": "4342e7e18435eeae8ff51b10361183e3726c3afbf36509c8afeeef077ec82b35"
+    }
+  ],
+  "externalReferences": [
+    {
+      "purpose": "isolated hard-erase request (no original text)",
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\engram\\.erase\\requests\\m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+      "bytes": 1759,
+      "mtimeUtc": "2026-12-20T17:46:02.000Z",
+      "sha256": "fa296ec236cdd8d60f5797cc50a4f0593f4083d8d59a9e4d9a0a53630e6ae43c"
+    },
+    {
+      "purpose": "isolated hard-erase certificate (hash-only)",
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\engram\\.erase\\certificates\\m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0.json",
+      "bytes": 6034,
+      "mtimeUtc": "2026-12-20T17:46:02.000Z",
+      "sha256": "4170ca22ed445d8569932ba39bc96dba4cfadcdf5167359025f1635ac7dc6709"
+    },
+    {
+      "purpose": "native synthetic deliverable written by model via write tool",
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\workspace\\v14-task-proof.md",
+      "bytes": 35,
+      "mtimeUtc": "2026-12-20T17:52:48.000Z",
+      "sha256": "1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39"
+    },
+    {
+      "purpose": "isolated working-tree snapshot provenance manifest",
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-tools-20261221-0139\\working-tree-v3-snapshot-manifest.json",
+      "bytes": 167081,
+      "mtimeUtc": "2026-12-20T17:39:20.000Z",
+      "sha256": "3ea137f6c52ba8b8cf0863ce3d72187eba6a5338e7f93cd6a92a8d6738c6ea80"
+    }
+  ],
+  "excludedRuntimeFiles": [
+    "v14-gui-stdout.log",
+    "v14-gui-stdout.stderr.log",
+    "v14-gui-stdout.pid",
+    "before-selection-v14-gui-stdout.log",
+    "before-selection-v14-gui-stdout.stderr.log",
+    "before-selection-v14-gui-stdout.pid",
+    "before-selection-plugin-apply.log"
+  ],
+  "exclusionReason": "Runtime launch stdout contains ephemeral loopback auth URL/token; excluded from archival manifest and not reproduced in report. plugin-apply.log and raw DB/session archives not copied, only redacted excerpts/snapshots and hashes in evidence files.",
+  "notes": [
+    "All JSON/webp/md in isolated out/ are included. Several evidence files deliberately quote synthetic test content or identifiers; they are acceptance artifacts, not redacted for content beyond removing secrets/reasoning.",
+    "No real user profile, real .exp, key.txt, credential or live auth token is included."
+  ]
+}

@@ -46,6 +46,7 @@
     "kernel/continuity/tokenizer-assets/deepseek-v4/*.json",
     "kernel/rules/*.js",
     "kernel/m4/*.js",
+    "kernel/v14/*.js",
     "kernel/LICENSE",
     "kernel/THIRD-PARTY-NOTICES.md",
     "client.js",

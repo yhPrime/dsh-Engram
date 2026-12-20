@@ -28,6 +28,7 @@ import {
   classifyChange,
   renderContinuationCard,
   renderProtectedRules,
+  tokenizerIdOf,
 } from './card.js'
 
 export const M2_ASSEMBLER_VERSION = 1
@@ -36,6 +37,8 @@ export const M2_ASSEMBLER_DEFAULT_OPTIONAL_TIMEOUT_MS = 250
 export const PROTECTED_RULES_SOURCE_KIND = 'engram-protected-rules'
 export const ASSOCIATION_SOURCE_KIND = 'engram-association'
 export const CLARIFY_SOURCE_KIND = 'engram-clarify'
+export const V14_PRESENCE_SOURCE_KIND = 'engram-always-present'
+export const V14_TASK_CONTINUITY_SOURCE_KIND = 'engram-task-continuity'
 export const CONTINUITY_TRACE_SYMBOL = Symbol.for('dsh.engram.m2-continuity-trace')
 const traces = new WeakMap()
 
@@ -275,13 +278,16 @@ export async function createContinuityAssembler(options = {}) {
   try {
     if (!isPlain(options)) throw asmError('M2_ASM_INVALID_OPTIONS', 'createContinuityAssembler requires an options object')
     if (typeof options.dataDir !== 'string' || options.dataDir.trim() === '') throw asmError('M2_ASM_INVALID_OPTIONS', 'dataDir is required')
-    for (const name of ['rulesProvider', 'evidenceProvider', 'associationProvider', 'scopeProvider', 'epochProvider', 'beforeAssemble', 'observe']) {
+    for (const name of ['rulesProvider', 'alwaysPresentProvider', 'taskContinuityProvider', 'evidenceProvider', 'associationProvider', 'scopeProvider', 'epochProvider', 'beforeAssemble', 'observe']) {
       if (options[name] !== undefined && options[name] !== null && typeof options[name] !== 'function') throw asmError('M2_ASM_INVALID_OPTIONS', name + ' must be a function')
     }
     if (options.tokenizer !== undefined && typeof options.tokenizer !== 'function') throw asmError('M2_ASM_INVALID_OPTIONS', 'tokenizer must be a function')
+    if (options.legacyContinuationCardsEnabled !== undefined && typeof options.legacyContinuationCardsEnabled !== 'boolean') throw asmError('M2_ASM_INVALID_OPTIONS', 'legacyContinuationCardsEnabled must be a boolean')
     if (options.budgets !== undefined && !isPlain(options.budgets)) throw asmError('M2_ASM_INVALID_OPTIONS', 'budgets must be a plain object')
     if (options.optionalProviderTimeoutMs !== undefined && (!Number.isSafeInteger(options.optionalProviderTimeoutMs) || options.optionalProviderTimeoutMs < 0)) throw asmError('M2_ASM_INVALID_OPTIONS', 'optionalProviderTimeoutMs must be a non-negative integer (0 disables the timer)')
     if (options.rulesTimeoutMs !== undefined && (!Number.isSafeInteger(options.rulesTimeoutMs) || options.rulesTimeoutMs < 0)) throw asmError('M2_ASM_INVALID_OPTIONS', 'rulesTimeoutMs must be a non-negative integer (0 disables the timer)')
+    if (options.maxPresenceTokens !== undefined && (!Number.isSafeInteger(options.maxPresenceTokens) || options.maxPresenceTokens < 1 || options.maxPresenceTokens > 2000)) throw asmError('M2_ASM_INVALID_OPTIONS', 'maxPresenceTokens must be an integer in 1..2000')
+    if (options.maxTaskTokens !== undefined && (!Number.isSafeInteger(options.maxTaskTokens) || options.maxTaskTokens < 1 || options.maxTaskTokens > 3000)) throw asmError('M2_ASM_INVALID_OPTIONS', 'maxTaskTokens must be an integer in 1..3000')
     if (options.runtimeOptions !== undefined && !isPlain(options.runtimeOptions)) throw asmError('M2_ASM_INVALID_OPTIONS', 'runtimeOptions must be a plain object')
   } catch (error) {
     return failureHandle(audit, error)
@@ -311,17 +317,22 @@ export async function createContinuityAssembler(options = {}) {
     return failureHandle(audit, error)
   }
 
+  const legacyContinuationCardsEnabled = options.legacyContinuationCardsEnabled !== false
   const tokenizer = options.tokenizer || defaultPreflightTokenizer
   const auditHook = audit
   const scopeProvider = options.scopeProvider || null
   const epochProvider = options.epochProvider || null
   const rulesProvider = options.rulesProvider || null
+  const alwaysPresentProvider = options.alwaysPresentProvider || null
+  const taskContinuityProvider = options.taskContinuityProvider || null
   const evidenceProvider = options.evidenceProvider || null
   const associationProvider = options.associationProvider || null
   const beforeAssemble = options.beforeAssemble || null
   const observe = options.observe || null
   const optionalProviderTimeoutMs = options.optionalProviderTimeoutMs === undefined ? M2_ASSEMBLER_DEFAULT_OPTIONAL_TIMEOUT_MS : options.optionalProviderTimeoutMs
   const rulesTimeoutMs = options.rulesTimeoutMs === undefined ? 1000 : options.rulesTimeoutMs
+  const maxPresenceTokens = options.maxPresenceTokens === undefined ? 800 : options.maxPresenceTokens
+  const maxTaskTokens = options.maxTaskTokens === undefined ? 800 : options.maxTaskTokens
   const budgets = options.budgets
   const clock = options.clock
   const ids = options.ids
@@ -349,11 +360,13 @@ export async function createContinuityAssembler(options = {}) {
       previousRevisionId: null,
       kind: null,
       change: null,
-      providers: { rules: null, evidence: null, association: null },
+      providers: { rules: null, presence: null, taskContinuity: null, evidence: null, association: null },
       warnings: [],
       budget: null,
       card: null,
       protectedRules: null,
+      alwaysPresent: null,
+      taskContinuity: null,
       delivery: null,
       reserved: false,
       appended: false,
@@ -508,10 +521,122 @@ export async function createContinuityAssembler(options = {}) {
         }
       }
 
+      // v1.4 deterministic presence is independent of rules, binding, or similarity.
+      // It is appended only when explicitly configured and never displaces rules.
+      phase = 'presence'
+      let preparedPresence = null
+      if (alwaysPresentProvider) {
+        try {
+          const presenceContext = Object.freeze({ payload, actor: runtime, sessionId: canonical.sessionId, contextEpoch: canonical.contextEpoch, workspaceKey, epochReason: trace.epochReason, threadId: null, revisionId: null, revisionNo: null, revisionHash: null, kind: null, view: null })
+          const rawPresence = await callProviderWithTimeout(alwaysPresentProvider, presenceContext, rulesTimeoutMs, 'alwaysPresentProvider')
+          if (closing || closed) { trace.outcome = 'closed'; return decision }
+          const rawMaterials = isPlain(rawPresence) && Array.isArray(rawPresence.materials) ? rawPresence.materials : (Array.isArray(rawPresence) ? rawPresence : [])
+          if (rawMaterials.length > 1) throw asmError('M2_ASM_PROVIDER_INVALID', 'alwaysPresentProvider may return at most one bounded material')
+          if (rawMaterials.length === 1) {
+            const material = rawMaterials[0]
+            if (!isPlain(material) || typeof material.text !== 'string' || material.text.trim() === '') throw asmError('M2_ASM_PROVIDER_INVALID', 'always-present material requires text')
+            const counted = countMaterialTokens(tokenizer, material.text, 'always_present', 0)
+            const warnings = rawPresence && isPlain(rawPresence.trace) && Array.isArray(rawPresence.trace.warnings) ? rawPresence.trace.warnings.map(String).slice(0, 16) : []
+            if (counted > maxPresenceTokens) {
+              trace.providers.presence = { selected: false, available: true, count: 0, candidateTokens: counted, maxPresenceTokens, reason: 'presence-token-budget-exceeded', warnings, ...(rawPresence.trace ? { traceStatus: rawPresence.trace.status ?? null } : {}) }
+              trace.alwaysPresent = { state: 'budget-excluded', selected: false, appended: false, candidateTokens: counted, maxPresenceTokens, warnings }
+              addTraceWarnings(trace, 'presence-token-budget-exceeded')
+            } else if (counted > 0) {
+              preparedPresence = { ...material, tokens: counted }
+              trace.providers.presence = { selected: true, available: true, count: 1, tokens: counted, materialId: material.materialId ?? null, contentHash: material.contentHash ?? null, warnings, ...(rawPresence.trace ? { traceStatus: rawPresence.trace.status ?? null, traceWarnings: warnings } : {}) }
+            } else {
+              trace.providers.presence = { selected: false, available: true, count: 0, tokens: 0, reason: 'empty-token-material', warnings }
+            }
+          } else trace.providers.presence = { selected: false, available: true, count: 0, tokens: 0, ...(rawPresence && isPlain(rawPresence.trace) ? { traceStatus: rawPresence.trace.status ?? null } : {}) }
+        } catch (error) {
+          trace.providers.presence = { selected: false, count: 0, available: false, error: errorInfo(error) }
+          trace.alwaysPresent = { state: 'unavailable', selected: false, appended: false, error: errorInfo(error) }
+          addTraceWarnings(trace, 'always-present-unavailable')
+          safeAudit(auditHook, 'presence.unavailable', { error: errorInfo(error) })
+        }
+      }
+      if (preparedPresence) {
+        try {
+          if (!messagesWritable(decision.messages)) throw asmError('M2_ASM_MESSAGES_READONLY', 'decision.messages is not writable for always-present material')
+          const presenceText = preparedPresence.text
+          const presenceSha = sha256Text(presenceText)
+          const presenceMessageId = uniqueMessageId(ids, decision.messages)
+          const presenceRefs = (Array.isArray(preparedPresence.itemRefs) ? preparedPresence.itemRefs : []).map((ref) => Object.freeze({ ...ref }))
+          const presenceMaterialId = preparedPresence.materialId || ('v14-presence-' + presenceSha.slice(0, 20))
+          const presenceHash = preparedPresence.contentHash || presenceSha
+          const presenceSource = Object.freeze({ kind: V14_PRESENCE_SOURCE_KIND, form: 'always-present', schemaVersion: CARD_SCHEMA_VERSION, slot: 'always_present', materialId: presenceMaterialId, contentHash: presenceHash, textSha256: presenceSha, tokenizerId: tokenizerIdOf(tokenizer), tokens: preparedPresence.tokens, itemRefs: presenceRefs })
+          const presenceMessage = Object.freeze({ id: presenceMessageId, role: 'user', content: Object.freeze([Object.freeze({ type: 'text', text: presenceText })]), source: presenceSource })
+          decision.messages.push(presenceMessage)
+          trace.alwaysPresent = Object.freeze({ state: 'appended', selected: true, appended: true, schemaVersion: CARD_SCHEMA_VERSION, form: 'always-present', slot: 'always_present', materialId: presenceMaterialId, contentHash: presenceHash, textSha256: presenceSha, tokenizerId: presenceSource.tokenizerId, tokens: preparedPresence.tokens, itemRefs: presenceRefs, messageId: presenceMessageId, messageIndex: decision.messages.length - 1 })
+          trace.providers.presence = { ...(trace.providers.presence || {}), appended: true, messageId: presenceMessageId, textSha256: presenceSha }
+        } catch (error) {
+          trace.providers.presence = { ...(trace.providers.presence || {}), appended: false, error: errorInfo(error) }
+          trace.alwaysPresent = { state: 'append-failed', selected: false, appended: false, error: errorInfo(error) }
+          addTraceWarnings(trace, 'always-present-append-failed')
+          safeAudit(auditHook, 'presence.append-failed', { error: errorInfo(error) })
+        }
+      }
+
+      // v1.4 verified task progress is a separate bounded data channel. Only host-observed goals/evidence feed it; failures never displace rules, pinned memories or the card.
+      phase = 'task-continuity'
+      let preparedTask = null
+      if (taskContinuityProvider) {
+        try {
+          const taskContext = Object.freeze({ payload, actor: runtime, sessionId: canonical.sessionId, contextEpoch: canonical.contextEpoch, workspaceKey, epochReason: trace.epochReason, threadId: null, revisionId: null, revisionNo: null, revisionHash: null, kind: null, view: null })
+          const rawTask = await callProviderWithTimeout(taskContinuityProvider, taskContext, rulesTimeoutMs, 'taskContinuityProvider')
+          if (closing || closed) { trace.outcome = 'closed'; return decision }
+          const rawTaskMaterials = isPlain(rawTask) && Array.isArray(rawTask.materials) ? rawTask.materials : (Array.isArray(rawTask) ? rawTask : [])
+          if (rawTaskMaterials.length > 1) throw asmError('M2_ASM_PROVIDER_INVALID', 'taskContinuityProvider may return at most one bounded material')
+          if (rawTaskMaterials.length === 1) {
+            const material = rawTaskMaterials[0]
+            if (!isPlain(material) || typeof material.text !== 'string' || material.text.trim() === '') throw asmError('M2_ASM_PROVIDER_INVALID', 'task-continuity material requires text')
+            const counted = countMaterialTokens(tokenizer, material.text, 'task_continuity', 0)
+            const warnings = rawTask && isPlain(rawTask.trace) && Array.isArray(rawTask.trace.warnings) ? rawTask.trace.warnings.map(String).slice(0, 16) : []
+            if (counted > maxTaskTokens) {
+              trace.providers.taskContinuity = { selected: false, available: true, count: 0, candidateTokens: counted, maxTaskTokens, reason: 'task-continuity-token-budget-exceeded', warnings, ...(rawTask.trace ? { traceStatus: rawTask.trace.status ?? null } : {}) }
+              trace.taskContinuity = { state: 'budget-excluded', selected: false, appended: false, candidateTokens: counted, maxTaskTokens, warnings }
+              addTraceWarnings(trace, 'task-continuity-token-budget-exceeded')
+            } else if (counted > 0) {
+              preparedTask = { ...material, tokens: counted }
+              trace.providers.taskContinuity = { selected: true, available: true, count: 1, tokens: counted, materialId: material.materialId ?? null, contentHash: material.contentHash ?? null, warnings, ...(rawTask.trace ? { traceStatus: rawTask.trace.status ?? null, traceWarnings: warnings } : {}) }
+            } else {
+              trace.providers.taskContinuity = { selected: false, available: true, count: 0, tokens: 0, reason: 'empty-token-material', warnings }
+            }
+          } else trace.providers.taskContinuity = { selected: false, available: true, count: 0, tokens: 0, ...(rawTask && isPlain(rawTask.trace) ? { traceStatus: rawTask.trace.status ?? null } : {}) }
+        } catch (error) {
+          trace.providers.taskContinuity = { selected: false, count: 0, available: false, error: errorInfo(error) }
+          trace.taskContinuity = { state: 'unavailable', selected: false, appended: false, error: errorInfo(error) }
+          addTraceWarnings(trace, 'task-continuity-unavailable')
+          safeAudit(auditHook, 'task-continuity.unavailable', { error: errorInfo(error) })
+        }
+      }
+      if (preparedTask) {
+        try {
+          if (!messagesWritable(decision.messages)) throw asmError('M2_ASM_MESSAGES_READONLY', 'decision.messages is not writable for task-continuity material')
+          const taskText = preparedTask.text
+          const taskSha = sha256Text(taskText)
+          const taskMessageId = uniqueMessageId(ids, decision.messages)
+          const taskRefs = (Array.isArray(preparedTask.itemRefs) ? preparedTask.itemRefs : []).map((ref) => Object.freeze({ ...ref }))
+          const taskMaterialId = preparedTask.materialId || ('v14-task-' + taskSha.slice(0, 20))
+          const taskHash = preparedTask.contentHash || taskSha
+          const taskSource = Object.freeze({ kind: V14_TASK_CONTINUITY_SOURCE_KIND, form: 'task-continuity', schemaVersion: CARD_SCHEMA_VERSION, slot: 'task_continuity', materialId: taskMaterialId, contentHash: taskHash, textSha256: taskSha, tokenizerId: tokenizerIdOf(tokenizer), tokens: preparedTask.tokens, itemRefs: taskRefs })
+          const taskMessage = Object.freeze({ id: taskMessageId, role: 'user', content: Object.freeze([Object.freeze({ type: 'text', text: taskText })]), source: taskSource })
+          decision.messages.push(taskMessage)
+          trace.taskContinuity = Object.freeze({ state: 'appended', selected: true, appended: true, schemaVersion: CARD_SCHEMA_VERSION, form: 'task-continuity', slot: 'task_continuity', materialId: taskMaterialId, contentHash: taskHash, textSha256: taskSha, tokenizerId: taskSource.tokenizerId, tokens: preparedTask.tokens, itemRefs: taskRefs, messageId: taskMessageId, messageIndex: decision.messages.length - 1 })
+          trace.providers.taskContinuity = { ...(trace.providers.taskContinuity || {}), appended: true, messageId: taskMessageId, textSha256: taskSha }
+        } catch (error) {
+          trace.providers.taskContinuity = { ...(trace.providers.taskContinuity || {}), appended: false, error: errorInfo(error) }
+          trace.taskContinuity = { state: 'append-failed', selected: false, appended: false, error: errorInfo(error) }
+          addTraceWarnings(trace, 'task-continuity-append-failed')
+          safeAudit(auditHook, 'task-continuity.append-failed', { error: errorInfo(error) })
+        }
+      }
+
       phase = 'snapshot'
       const observed = reader.withSnapshot((snapshot) => {
         const ledger = snapshot.ledger
-        const evaluated = ledger.evaluateBinding({ sessionId: canonical.sessionId, workspaceKey })
+        // v1.4 explicitly disables legacy M2 continuation cards. Presence and verified task state are independent providers appended above; never inject old working-memory constraints when this path is off.
+        const evaluated = legacyContinuationCardsEnabled ? ledger.evaluateBinding({ sessionId: canonical.sessionId, workspaceKey }) : null
         const candidate = evaluated && evaluated.existingBinding ? evaluated.existingBinding : (evaluated && evaluated.binding ? evaluated.binding : null)
         const active = candidate && candidate.active !== false && candidate.status === 'active' && typeof candidate.threadId === 'string' && candidate.threadId !== '' ? candidate : null
         const baseBinding = { evaluatedAction: evaluated && evaluated.decision ? evaluated.decision.action : null, bindingId: active ? active.bindingId : null, threadId: active ? active.threadId : null }
@@ -681,6 +806,27 @@ export async function createContinuityAssembler(options = {}) {
           trace.budget = budgetSummary(plan, card.tokenizerId)
           trace.budget.association = { residualExcluded, remainingTarget }
           addTraceWarnings(trace, 'association-new-added-target-exceeded')
+        }
+      }
+      // Presence is appended as its own bounded, non-card material. Keep its
+      // tokens visible in the overall selected budget without pretending that
+      // it is part of the continuation card's new-added budget.
+      if (preparedPresence && trace.budget) {
+        trace.budget = {
+          ...trace.budget,
+          alwaysPresentTokens: preparedPresence.tokens,
+          bySlot: { ...trace.budget.bySlot, always_present: preparedPresence.tokens },
+          totalSelectedTokens: trace.budget.totalSelectedTokens + preparedPresence.tokens,
+          nonCardSelected: trace.budget.nonCardSelected.concat([{ slot: 'always_present', materialId: trace.alwaysPresent.materialId, tokens: preparedPresence.tokens, textSha256: trace.alwaysPresent.textSha256 }]),
+        }
+      }
+      if (preparedTask && trace.budget) {
+        trace.budget = {
+          ...trace.budget,
+          taskContinuityTokens: preparedTask.tokens,
+          bySlot: { ...trace.budget.bySlot, task_continuity: preparedTask.tokens },
+          totalSelectedTokens: trace.budget.totalSelectedTokens + preparedTask.tokens,
+          nonCardSelected: trace.budget.nonCardSelected.concat([{ slot: 'task_continuity', materialId: trace.taskContinuity.materialId, tokens: preparedTask.tokens, textSha256: trace.taskContinuity.textSha256 }]),
         }
       }
       const selectedCard = plan.selected.find((item) => item.slot === 'continuation_full' || item.slot === 'continuation_incremental') || null

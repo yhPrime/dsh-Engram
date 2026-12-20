@@ -1,0 +1,242 @@
+{
+  "schemaVersion": "v14-root4-task-terminal-complete-evidence-v1",
+  "capturedAt": "2026-12-20T18:03:22.407Z",
+  "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+  "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+  "realGuiComplete": {
+    "operator": "Lead via real CUA on own window 2165268",
+    "uiAfter": {
+      "turns": "5轮6步",
+      "usageDisplayed": "97.9K tok",
+      "receiptShown": "已应用 (applied), taskId tc_720d…, logSeq8",
+      "projectionShown": "当前没有活动任务，原因 completed (completed)"
+    },
+    "screenshot": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\out\\v14-root4-task-completed-ui.webp",
+    "screenshotBytes": 244512,
+    "screenshotSha256": "092df239b9b4b856bc8244e4437c02862f38401d251559ae8e5b6b6e905eaa40"
+  },
+  "receipt": {
+    "row": {
+      "log_seq": 8,
+      "event_id": "evt_tc_da652023ee3f4e5209e8ab43a02fa9e92d7be28c9cdab2ad70ef46fbe74adf3e",
+      "thread_id": null,
+      "workspace_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+      "kind": "v14.task_continuity.turn.v1",
+      "source": "trusted-host",
+      "authority": "trusted-host",
+      "actor": "v14-task-continuity",
+      "source_log_seq": null,
+      "idempotency_key": "v14.tc:da652023ee3f4e5209e8ab43a02fa9e92d7be28c9cdab2ad70ef46fbe74adf3e",
+      "request_hash": "8f713b5b554292877167dd736de98ee7b89007e7b3644048c8b2912cf2ae224b",
+      "payload_json": "{\"receiptVersion\":\"v14-task-continuity-receipt-v1\",\"reducerVersion\":\"v14-task-continuity-v1\",\"scope\":{\"sessionId\":\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\",\"threadId\":\"main\",\"workspaceKey\":\"d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace\"},\"stateJson\":\"{\\\"integrity\\\":{\\\"algorithm\\\":\\\"sha256\\\",\\\"digest\\\":\\\"5c7458bb8ffa197d80d2ecfb7994cdbe002480a6a37e1b04d148d1e9f29cc014\\\"},\\\"kind\\\":\\\"engram-task-continuity-state\\\",\\\"schemaVersion\\\":1,\\\"turns\\\":[{\\\"at\\\":\\\"2026-12-20T17:50:07.386Z\\\",\\\"directive\\\":{\\\"blockers\\\":[],\\\"goal\\\":\\\"验证真实任务续接：完成隔离交付文件并保留最终用户验收。\\\",\\\"steps\\\":[{\\\"id\\\":\\\"draft\\\",\\\"requires\\\":{\\\"kind\\\":\\\"artifact_verified\\\",\\\"path\\\":\\\"D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md\\\"},\\\"text\\\":\\\"写出隔离验收稿 v14-task-proof.md\\\"},{\\\"id\\\":\\\"final_review\\\",\\\"text\\\":\\\"由用户最终验收交付稿\\\"}],\\\"type\\\":\\\"start\\\"},\\\"evidence\\\":[],\\\"sessionId\\\":\\\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\\\",\\\"threadId\\\":\\\"main\\\",\\\"turnId\\\":\\\"user-directive:lead-root4-task-start-001\\\",\\\"workspaceKey\\\":\\\"d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace\\\"},{\\\"at\\\":\\\"2026-12-20T17:52:47.181Z\\\",\\\"directive\\\":null,\\\"evidence\\\":[{\\\"evidenceId\\\":\\\"m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70\\\",\\\"kind\\\":\\\"artifact_verified\\\",\\\"path\\\":\\\"D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md\\\",\\\"sha256\\\":\\\"1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39\\\"}],\\\"sessionId\\\":\\\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\\\",\\\"threadId\\\":\\\"main\\\",\\\"turnId\\\":\\\"m2-fact:evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70\\\",\\\"workspaceKey\\\":\\\"d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace\\\"},{\\\"at\\\":\\\"2026-12-20T18:01:19.194Z\\\",\\\"directive\\\":{\\\"type\\\":\\\"complete\\\"},\\\"evidence\\\":[],\\\"sessionId\\\":\\\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\\\",\\\"threadId\\\":\\\"main\\\",\\\"turnId\\\":\\\"user-directive:v14task-fcd4180a-63e8-4d8e-869b-a10f5d43b73e\\\",\\\"workspaceKey\\\":\\\"d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace\\\"}]}\",\"status\":\"applied\",\"taskId\":\"tc_720d2a7a704b26482ff4ac27acd5a8dd\",\"turnFingerprint\":\"0c101e2066d456027e5df6653c60a141dcfaff8e8667cce023ca2c4d3acdafa4\",\"turnId\":\"user-directive:v14task-fcd4180a-63e8-4d8e-869b-a10f5d43b73e\"}",
+      "payload_hash": "c72af1b6f147e01bdb4d70ebb9ec27a5cca3d4ecd004ae1f4451379372e1d3d5",
+      "occurred_at": "2026-12-20T18:01:19.194Z",
+      "recorded_at": "2026-12-20T18:01:19.200Z",
+      "tx_id": null,
+      "request_id": "req_ce47378c-17a2-44a5-b59e-cac44bfdcd95_56"
+    },
+    "payload": {
+      "receiptVersion": "v14-task-continuity-receipt-v1",
+      "reducerVersion": "v14-task-continuity-v1",
+      "scope": {
+        "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+        "threadId": "main",
+        "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace"
+      },
+      "stateJson": "{\"integrity\":{\"algorithm\":\"sha256\",\"digest\":\"5c7458bb8ffa197d80d2ecfb7994cdbe002480a6a37e1b04d148d1e9f29cc014\"},\"kind\":\"engram-task-continuity-state\",\"schemaVersion\":1,\"turns\":[{\"at\":\"2026-12-20T17:50:07.386Z\",\"directive\":{\"blockers\":[],\"goal\":\"验证真实任务续接：完成隔离交付文件并保留最终用户验收。\",\"steps\":[{\"id\":\"draft\",\"requires\":{\"kind\":\"artifact_verified\",\"path\":\"D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md\"},\"text\":\"写出隔离验收稿 v14-task-proof.md\"},{\"id\":\"final_review\",\"text\":\"由用户最终验收交付稿\"}],\"type\":\"start\"},\"evidence\":[],\"sessionId\":\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\",\"threadId\":\"main\",\"turnId\":\"user-directive:lead-root4-task-start-001\",\"workspaceKey\":\"d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace\"},{\"at\":\"2026-12-20T17:52:47.181Z\",\"directive\":null,\"evidence\":[{\"evidenceId\":\"m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70\",\"kind\":\"artifact_verified\",\"path\":\"D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md\",\"sha256\":\"1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39\"}],\"sessionId\":\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\",\"threadId\":\"main\",\"turnId\":\"m2-fact:evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70\",\"workspaceKey\":\"d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace\"},{\"at\":\"2026-12-20T18:01:19.194Z\",\"directive\":{\"type\":\"complete\"},\"evidence\":[],\"sessionId\":\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\",\"threadId\":\"main\",\"turnId\":\"user-directive:v14task-fcd4180a-63e8-4d8e-869b-a10f5d43b73e\",\"workspaceKey\":\"d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace\"}]}",
+      "status": "applied",
+      "taskId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+      "turnFingerprint": "0c101e2066d456027e5df6653c60a141dcfaff8e8667cce023ca2c4d3acdafa4",
+      "turnId": "user-directive:v14task-fcd4180a-63e8-4d8e-869b-a10f5d43b73e"
+    },
+    "parsedTerminalState": {
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "5c7458bb8ffa197d80d2ecfb7994cdbe002480a6a37e1b04d148d1e9f29cc014"
+      },
+      "kind": "engram-task-continuity-state",
+      "schemaVersion": 1,
+      "turns": [
+        {
+          "at": "2026-12-20T17:50:07.386Z",
+          "directive": {
+            "blockers": [],
+            "goal": "验证真实任务续接：完成隔离交付文件并保留最终用户验收。",
+            "steps": [
+              {
+                "id": "draft",
+                "requires": {
+                  "kind": "artifact_verified",
+                  "path": "D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md"
+                },
+                "text": "写出隔离验收稿 v14-task-proof.md"
+              },
+              {
+                "id": "final_review",
+                "text": "由用户最终验收交付稿"
+              }
+            ],
+            "type": "start"
+          },
+          "evidence": [],
+          "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+          "threadId": "main",
+          "turnId": "user-directive:lead-root4-task-start-001",
+          "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace"
+        },
+        {
+          "at": "2026-12-20T17:52:47.181Z",
+          "directive": null,
+          "evidence": [
+            {
+              "evidenceId": "m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+              "kind": "artifact_verified",
+              "path": "D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md",
+              "sha256": "1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39"
+            }
+          ],
+          "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+          "threadId": "main",
+          "turnId": "m2-fact:evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+          "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace"
+        },
+        {
+          "at": "2026-12-20T18:01:19.194Z",
+          "directive": {
+            "type": "complete"
+          },
+          "evidence": [],
+          "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+          "threadId": "main",
+          "turnId": "user-directive:v14task-fcd4180a-63e8-4d8e-869b-a10f5d43b73e",
+          "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace"
+        }
+      ]
+    },
+    "integrity": {
+      "recomputedDigest": "5c7458bb8ffa197d80d2ecfb7994cdbe002480a6a37e1b04d148d1e9f29cc014",
+      "storedDigest": "5c7458bb8ffa197d80d2ecfb7994cdbe002480a6a37e1b04d148d1e9f29cc014",
+      "matches": true,
+      "isMac": false
+    }
+  },
+  "terminalTiming": {
+    "stateTurnAt": "2026-12-20T18:01:19.194Z",
+    "workEventOccurredAt": "2026-12-20T18:01:19.194Z",
+    "workEventRecordedAt": "2026-12-20T18:01:19.200Z",
+    "projectionEvaluatedAt": "2026-12-20T18:03:22.405Z",
+    "note": "18:01:19.224Z was an earlier GET evaluatedAt/UI display; terminal directive at is 18:01:19.194Z and recorded_at 18:01:19.200Z, actual persisted times."
+  },
+  "projection": {
+    "ok": true,
+    "data": {
+      "version": "v14-task-continuity-v1",
+      "scope": {
+        "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+        "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "threadId": "main"
+      },
+      "ttlMs": 21600000,
+      "evaluatedAt": "2026-12-20T18:03:22.405Z",
+      "status": "none",
+      "reason": "completed",
+      "task": null
+    }
+  },
+  "terminalSemantics": {
+    "status": "none",
+    "reason": "completed",
+    "activeTask": false,
+    "historicalVerifiedStepCount": 1,
+    "historicalPendingStepCount": 1,
+    "historicalPendingStep": "final_review",
+    "userCompletedDidNotVerifyFinalReview": true,
+    "warning": "User-authoritative complete closes active projection; it must not be represented as 2/2 verified or as reducer independently verifying final_review."
+  },
+  "databaseAfterCompletion": {
+    "counts": {
+      "m4_memories": 1,
+      "m4_memory_versions": 1,
+      "m4_pins": 1,
+      "m4_candidates": 0,
+      "m4_rules": 0,
+      "m4_rule_reviews": 0,
+      "m4_rule_confirmations": 0,
+      "m4_usage_events": 0,
+      "m4_lifecycle_events": 0,
+      "m4_audit_events": 9,
+      "m4_policy_runs": 6,
+      "work_events": 9,
+      "work_evidence_refs": 1,
+      "work_bindings": 1,
+      "work_binding_decisions": 7
+    },
+    "workEvents": [
+      {
+        "log_seq": 1,
+        "event_id": "evt_ing_user_14ee9eb068cc306709d145e400f2e653",
+        "kind": "user_message",
+        "occurred_at": "2026-12-20T17:40:37.006Z",
+        "recorded_at": "2026-12-20T17:40:37.006Z"
+      },
+      {
+        "log_seq": 2,
+        "event_id": "evt_tc_644079ee55b310b3a675b7607ca696057e009f9050981b4045eb63a2726a5c9e",
+        "kind": "v14.task_continuity.turn.v1",
+        "occurred_at": "2026-12-20T17:50:07.386Z",
+        "recorded_at": "2026-12-20T17:50:07.393Z"
+      },
+      {
+        "log_seq": 3,
+        "event_id": "evt_ing_user_8913cee29d46556ba6aef3830dd0e9b3",
+        "kind": "user_message",
+        "occurred_at": "2026-12-20T17:52:45.771Z",
+        "recorded_at": "2026-12-20T17:52:45.771Z"
+      },
+      {
+        "log_seq": 4,
+        "event_id": "evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+        "kind": "file_created",
+        "occurred_at": "2026-12-20T17:52:47.181Z",
+        "recorded_at": "2026-12-20T17:52:47.181Z"
+      },
+      {
+        "log_seq": 5,
+        "event_id": "evt_tc_a5eb2f463b23bb53ea987a93036cb18b1a0b1da910478a0046a206e00ddf5511",
+        "kind": "v14.task_continuity.turn.v1",
+        "occurred_at": "2026-12-20T17:52:47.181Z",
+        "recorded_at": "2026-12-20T17:52:47.242Z"
+      },
+      {
+        "log_seq": 6,
+        "event_id": "evt_ing_user_8a5a0a5e3bf5ddb4886aa8234480f6a9",
+        "kind": "user_message",
+        "occurred_at": "2026-12-20T17:55:13.117Z",
+        "recorded_at": "2026-12-20T17:55:13.117Z"
+      },
+      {
+        "log_seq": 7,
+        "event_id": "evt_ing_user_7cdf7437b3e33ffce8b0f71be7b56c35",
+        "kind": "user_message",
+        "occurred_at": "2026-12-20T17:58:20.068Z",
+        "recorded_at": "2026-12-20T17:58:20.068Z"
+      },
+      {
+        "log_seq": 8,
+        "event_id": "evt_tc_da652023ee3f4e5209e8ab43a02fa9e92d7be28c9cdab2ad70ef46fbe74adf3e",
+        "kind": "v14.task_continuity.turn.v1",
+        "occurred_at": "2026-12-20T18:01:19.194Z",
+        "recorded_at": "2026-12-20T18:01:19.200Z"
+      },
+      {
+        "log_seq": 9,
+        "event_id": "evt_ing_user_cea9541d922bb03cfa48399f61823919",
+        "kind": "user_message",
+        "occurred_at": "2026-12-20T18:03:12.077Z",
+        "recorded_at": "2026-12-20T18:03:12.077Z"
+      }
+    ],
+    "workDeliveries": 0,
+    "historicalRevisionsRemain": "only safe warmup rev_94aabb40…; task state separate event ledger receipts log2/5/8"
+  }
+}

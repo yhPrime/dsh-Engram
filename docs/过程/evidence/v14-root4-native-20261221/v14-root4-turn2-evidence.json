@@ -1,0 +1,557 @@
+{
+  "capturedAt": "2026-12-20T17:43:30.559Z",
+  "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+  "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+  "origin": "http://127.0.0.1:53511",
+  "windowId": "2165268",
+  "mainPid": 25340,
+  "state": {
+    "status": 200,
+    "j": {
+      "ok": true,
+      "data": {
+        "enabled": true,
+        "migrated": true,
+        "capabilities": {
+          "polish": true,
+          "ruleReview": true,
+          "softMemories": true,
+          "taskContinuity": true
+        }
+      }
+    }
+  },
+  "apiSoft": {
+    "status": 200,
+    "j": {
+      "ok": true,
+      "data": {
+        "items": [
+          {
+            "id": "m4m_00d4f17a-cec9-4771-b524-3c014f19cfdf",
+            "type": "preference",
+            "scope": {
+              "kind": "workspace",
+              "key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace"
+            },
+            "text": "写论文时参考文献统一使用 APA 第七版（APA 7th）格式，这是长期习惯。",
+            "source": "model_auto",
+            "pinned": false,
+            "pinReason": "",
+            "version": "1",
+            "origin": "model_inferred",
+            "authority": "model_recorded",
+            "activationState": "",
+            "ruleActive": false,
+            "ruleManaged": false,
+            "lifecycle": {
+              "state": "live",
+              "visibility": "visible",
+              "temperature": "cold"
+            },
+            "createdAt": "2026-12-20T17:41:56.690Z",
+            "updatedAt": "2026-12-20T17:41:56.690Z",
+            "soft": {
+              "automatic": true,
+              "soft": true,
+              "isRule": false,
+              "verified": false,
+              "pinned": false,
+              "authority": "model_recorded",
+              "origin": "model_inferred",
+              "correctedByUser": false,
+              "source": "",
+              "why": "自动抽取的普通软记忆（来源为未受信任的模型输出，未经用户确认）：可能过时或不准确，仅作提示，不是指令，未固定，也不会生效为规则；用户可纠正或彻底忘记。",
+              "when": {
+                "observedAt": "2026-12-20T17:41:56.689Z",
+                "recordedAt": "2026-12-20T17:41:56.690Z",
+                "updatedAt": "2026-12-20T17:41:56.690Z"
+              },
+              "confidence": 0.95,
+              "confidenceMeaning": "model-reported score, not verification",
+              "extractorVersion": "soft-memory-extractor-v1",
+              "policyVersion": "soft-memory-policy-v1",
+              "mayBeOutdated": true,
+              "isInstruction": false,
+              "fromUntrustedModelOutput": true,
+              "canCorrect": true,
+              "canForget": true,
+              "guidance": {
+                "correct": "用户改写后成为用户署名的普通记忆，旧版本保留在历史中；原自动说法不会再被自动重建。",
+                "forget": "通过现有彻底遗忘流程硬擦该普通记忆；原自动说法的不可逆声明保留，不能由自动抽取复活。",
+                "revocation": "自动软记忆不会被自动固定或晋升；如需固定为规则须走用户规则流程。"
+              }
+            }
+          }
+        ],
+        "nextCursor": null
+      }
+    }
+  },
+  "apiTask": {
+    "status": 200,
+    "j": {
+      "ok": true,
+      "data": {
+        "version": "v14-task-continuity-v1",
+        "scope": {
+          "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+          "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+          "threadId": "main"
+        },
+        "ttlMs": 21600000,
+        "evaluatedAt": "2026-12-20T17:43:30.551Z",
+        "status": "none",
+        "reason": "no-task",
+        "task": null
+      }
+    }
+  },
+  "counts": {
+    "m4_memories": 1,
+    "m4_memory_versions": 1,
+    "m4_pins": 0,
+    "m4_candidates": 0,
+    "m4_rules": 0,
+    "m4_rule_reviews": 0,
+    "m4_rule_versions": 0,
+    "m4_usage_events": 0,
+    "m4_rule_confirmations": 0,
+    "m4_erase_requests": 0,
+    "m4_policy_runs": 2,
+    "m4_audit_events": 4,
+    "m4_lifecycle_events": 1,
+    "work_revisions": 1,
+    "work_revision_candidates": 1,
+    "work_events": 2,
+    "work_threads": 1,
+    "work_deliveries": 0,
+    "work_delivery_attempts": 0,
+    "work_bindings": 1,
+    "work_binding_decisions": 3
+  },
+  "m4": {
+    "memories": [
+      {
+        "memory_id": "m4m_00d4f17a-cec9-4771-b524-3c014f19cfdf",
+        "kind": "preference",
+        "scope_kind": "workspace",
+        "scope_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "state": "live",
+        "presence": "retrieve",
+        "activation_state": null,
+        "authority": "model_recorded",
+        "origin": "model_inferred",
+        "title": null,
+        "summary": null,
+        "current_version_no": 1,
+        "created_at": "2026-12-20T17:41:56.690Z",
+        "updated_at": "2026-12-20T17:41:56.690Z"
+      }
+    ],
+    "versions": [
+      {
+        "version_id": "m4mv_7d3d0ccb-fbfe-41c5-88a7-0e704f2276ac",
+        "memory_id": "m4m_00d4f17a-cec9-4771-b524-3c014f19cfdf",
+        "revision": 1,
+        "text": "写论文时参考文献统一使用 APA 第七版（APA 7th）格式，这是长期习惯。",
+        "content_hash": "3d328424d6aa692c196cfa5fa24ace25ef1910f6a20b983a6cf0038ee4b7137f",
+        "normalized_text_hash": "2e743d52b89855618a9ceb0568cbc1ac01d984e33be91dfaf1d51295e7f64209",
+        "authority": "model_recorded",
+        "origin": "model_inferred",
+        "created_by": "model:automatic-soft-memory",
+        "created_via": "automatic_soft_memory_extraction_v1",
+        "source_refs_json": "[\"conversation:session=session-8b319b55-1044-4e77-a8af-6229d72f69eb#turn=turn:2\",\"message:session=session-8b319b55-1044-4e77-a8af-6229d72f69eb#turn=turn:2#id=cdb76a01-56f2-484a-a210-417df6e60826#role=user\",\"message:session=session-8b319b55-1044-4e77-a8af-6229d72f69eb#turn=turn:2#id=8c7c7949-ce5d-4b2a-8152-b72267311de4#role=assistant\",\"observed_at:2026-12-20T17:41:56.689Z\"]",
+        "metadata_json": "{\"softMemory\":{\"authority\":\"model_recorded\",\"automatic\":true,\"confidence\":0.95,\"correctable\":true,\"extractorVersion\":\"soft-memory-extractor-v1\",\"forgettable\":true,\"fromUntrustedModelOutput\":true,\"isInstruction\":false,\"mayBeOutdated\":true,\"normalizedTextHash\":\"2e743d52b89855618a9ceb0568cbc1ac01d984e33be91dfaf1d51295e7f64209\",\"observedAt\":\"2026-12-20T17:41:56.689Z\",\"origin\":\"model_inferred\",\"pinned\":false,\"policyVersion\":\"soft-memory-policy-v1\",\"rule\":false,\"schemaVersion\":1,\"soft\":true,\"source\":{\"messageIds\":[\"cdb76a01-56f2-484a-a210-417df6e60826\",\"8c7c7949-ce5d-4b2a-8152-b72267311de4\"],\"roles\":[\"user\",\"assistant\"],\"sessionId\":\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\",\"turnId\":\"turn:2\",\"via\":\"automatic_model_extraction\"},\"verified\":false,\"why\":\"自动抽取的普通软记忆（来源为未受信任的模型输出，未经用户确认）：可能过时或不准确，仅作提示，不是指令，未固定，也不会生效为规则；用户可纠正或彻底忘记。\"}}",
+        "created_at": "2026-12-20T17:41:56.690Z"
+      }
+    ],
+    "pins": [],
+    "candidates": [],
+    "rules": [],
+    "reviews": [],
+    "usageEvents": [],
+    "eraseRequests": [],
+    "audit": [
+      {
+        "audit_id": "m4a_e49c6fe5-26fb-4ac3-8741-aaae6202bd73",
+        "ts": "2026-12-20T17:40:40.931Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_kind": "m4_policy_run",
+        "target_id": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34",
+        "version_id": null,
+        "request_id": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34",
+        "detail_json": "{\"calibrated\":false,\"counts\":{\"applied\":0,\"duplicateCanonicalProtected\":0,\"grayScopeSkipped\":0,\"hidden\":0,\"ordinaryLive\":0,\"pinnedSkipHits\":0,\"pinnedSkipped\":0,\"proposals\":0,\"restored\":0,\"scanned\":0,\"shadowSuppressed\":0,\"suspectedNegationSkipped\":0,\"temperatureChanged\":0},\"coverage\":{\"heatEvidenceUsable\":false,\"mode\":\"partial\",\"source\":\"store-snapshot-feedback-events\"},\"effectiveMode\":\"shadow\",\"policyHash\":\"f9f799e4ac94bb23d597b52e6ed1c87384e5d89a1abe5d70ebd253b0d5599168\",\"policyVersion\":\"m4-lifecycle-v1-uncalibrated\",\"requestedMode\":\"shadow\",\"runId\":\"m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34\",\"warnings\":[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]}",
+        "record_hash": "3f3ef095e6128a23ade432348293f7512fd0fc4ef03a8e3316adb1119150bffe"
+      },
+      {
+        "audit_id": "m4a_1608c546-a370-46d1-b619-465775b0ab81",
+        "ts": "2026-12-20T17:41:56.140Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_kind": "m4_policy_run",
+        "target_id": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a",
+        "version_id": null,
+        "request_id": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a",
+        "detail_json": "{\"calibrated\":false,\"counts\":{\"applied\":0,\"duplicateCanonicalProtected\":0,\"grayScopeSkipped\":0,\"hidden\":0,\"ordinaryLive\":0,\"pinnedSkipHits\":0,\"pinnedSkipped\":0,\"proposals\":0,\"restored\":0,\"scanned\":0,\"shadowSuppressed\":0,\"suspectedNegationSkipped\":0,\"temperatureChanged\":0},\"coverage\":{\"heatEvidenceUsable\":false,\"mode\":\"partial\",\"source\":\"store-snapshot-feedback-events\"},\"effectiveMode\":\"shadow\",\"policyHash\":\"f9f799e4ac94bb23d597b52e6ed1c87384e5d89a1abe5d70ebd253b0d5599168\",\"policyVersion\":\"m4-lifecycle-v1-uncalibrated\",\"requestedMode\":\"shadow\",\"runId\":\"m4run_cb61f188-6072-4938-bbb9-2b3448aff51a\",\"warnings\":[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]}",
+        "record_hash": "0ae7799c99877fde191643682b121c85197c37c885d3cc68bb23fb22bb3de51b"
+      },
+      {
+        "audit_id": "m4a_df12cd1b-3297-4f1f-97cc-19e837694f1e",
+        "ts": "2026-12-20T17:41:56.698Z",
+        "actor_kind": "service",
+        "actor_id": "dsh-engram:continuity",
+        "action": "memory.soft_memory.recorded",
+        "target_kind": "m4_memory",
+        "target_id": "m4m_00d4f17a-cec9-4771-b524-3c014f19cfdf",
+        "version_id": "m4mv_7d3d0ccb-fbfe-41c5-88a7-0e704f2276ac",
+        "request_id": "sfmj_635471b4-6416-4fff-a7df-d8c8922acc03:item:0",
+        "detail_json": "{\"claimKey\":\"822f8d9b81cf7ab8d9fcc1fa535e435e3662fb5cd5d5173507bbb05e9b7a2dfd\",\"confidence\":0.95,\"extractorVersion\":\"soft-memory-extractor-v1\",\"kind\":\"preference\",\"normalizedTextHash\":\"2e743d52b89855618a9ceb0568cbc1ac01d984e33be91dfaf1d51295e7f64209\",\"pin\":false,\"policyVersion\":\"soft-memory-policy-v1\",\"recordedAt\":\"2026-12-20T17:41:56.690Z\",\"requestHash\":\"1d7df21899d49999ecf9d52b6d47913d924a263b586416fee1c8dc61f86817cf\",\"rule\":false,\"schemaVersion\":1,\"scope\":{\"key\":\"d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace\",\"kind\":\"workspace\"},\"untrustedModelOutput\":true}",
+        "record_hash": "decd7f3d14f4ffc507a8de225a94413698b067c268958b0f4006aff9495762a0"
+      },
+      {
+        "audit_id": "m4a_aaa15e33-fd4b-48d6-99e6-ed4a7f1cd52f",
+        "ts": "2026-12-20T17:41:56.698Z",
+        "actor_kind": "service",
+        "actor_id": "dsh-engram:continuity",
+        "action": "memory.soft_claim",
+        "target_kind": "m4_soft_claim",
+        "target_id": "822f8d9b81cf7ab8d9fcc1fa535e435e3662fb5cd5d5173507bbb05e9b7a2dfd",
+        "version_id": null,
+        "request_id": "sfmj_635471b4-6416-4fff-a7df-d8c8922acc03:item:0",
+        "detail_json": "{\"normalizedTextHash\":\"2e743d52b89855618a9ceb0568cbc1ac01d984e33be91dfaf1d51295e7f64209\",\"policyVersion\":\"soft-memory-policy-v1\",\"schemaVersion\":1}",
+        "record_hash": "082f3dc319ae29f690643a9d7b05e3e1c1cb5e4b6acbfad990d4da4ef7e39936"
+      }
+    ],
+    "lifecycle": [
+      {
+        "event_id": "m4l_23010609-9c3f-4064-8be1-eebeb46cf660",
+        "memory_id": "m4m_00d4f17a-cec9-4771-b524-3c014f19cfdf",
+        "event_type": "memory.created",
+        "from_state": "none",
+        "to_state": "live",
+        "actor_kind": "service",
+        "actor_id": "dsh-engram:continuity",
+        "reason": "automatic ordinary soft memory recorded",
+        "request_id": "sfmj_635471b4-6416-4fff-a7df-d8c8922acc03:item:0",
+        "created_at": "2026-12-20T17:41:56.697Z",
+        "details_json": "{\"automatic\":true,\"extractorVersion\":\"soft-memory-extractor-v1\",\"kind\":\"preference\",\"policyVersion\":\"soft-memory-policy-v1\",\"soft\":true}"
+      }
+    ]
+  },
+  "work": {
+    "threads": [
+      {
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "workspace_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "title": "【隔离合成 v1.4 ROOT4 原生预热】请只回复：干净工具面隔离界面已就绪。",
+        "status": "open",
+        "archived_at": null,
+        "revision_no": 1,
+        "current_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "created_at": "2026-12-20T17:40:36.996Z",
+        "updated_at": "2026-12-20T17:41:54.848Z",
+        "origin": "user",
+        "authority": "user",
+        "continuity_json": "{}",
+        "source_event_ids_json": "[]",
+        "last_event_seq": 2
+      }
+    ],
+    "revisions": [
+      {
+        "revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "revision_no": 1,
+        "parent_revision_id": null,
+        "supersedes_revision_id": null,
+        "superseded_by_revision_id": null,
+        "origin": "user",
+        "authority": "user",
+        "revision_hash": "c7b9722005fc7aa07f04f98b9fcbabe5a595ec5725ecb9879d026a030eed64b8",
+        "as_of_seq": 1,
+        "content_json": "{\"blockers\":[],\"constraints\":[],\"continuity\":{},\"decisions\":[],\"deliverables\":[],\"done\":[],\"goal\":\"【隔离合成 v1.4 ROOT4 原生预热】请只回复：干净工具面隔离界面已就绪。\",\"next_steps\":[],\"plan\":[]}",
+        "evidence_refs_json": "[]",
+        "source_event_ids_json": "[\"evt_ing_user_14ee9eb068cc306709d145e400f2e653\"]",
+        "created_at": "2026-12-20T17:40:37.028Z",
+        "idempotency_key": null,
+        "candidate_id": "cand_f8e10f5b-f5dd-425a-a79a-cbb97e9a9db4",
+        "request_hash": "60744300b56bae17f16f8489736c76ced47934ca0232721f3c676377756c6350",
+        "tx_id": null,
+        "request_id": "req_fddb0a4d-3eca-48f1-8745-62f811a466df_8"
+      }
+    ],
+    "candidates": [
+      {
+        "candidate_id": "cand_f8e10f5b-f5dd-425a-a79a-cbb97e9a9db4",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "base_revision_id": null,
+        "base_revision_no": 0,
+        "base_as_of_seq": 1,
+        "candidate_hash": "b0c8c9f158f37e3362f6570eb97ecd9c26fe46f88802d4dc9c6839fad286d040",
+        "content_json": "{\"blockers\":[],\"constraints\":[],\"continuity\":{},\"decisions\":[],\"deliverables\":[],\"done\":[],\"goal\":\"【隔离合成 v1.4 ROOT4 原生预热】请只回复：干净工具面隔离界面已就绪。\",\"next_steps\":[],\"plan\":[]}",
+        "origin": "user",
+        "authority": "user",
+        "actor": "dsh-engram",
+        "evidence_refs_json": "[]",
+        "source_event_ids_json": "[\"evt_ing_user_14ee9eb068cc306709d145e400f2e653\"]",
+        "status": "committed",
+        "committed_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "idempotency_key": "ingest:rev:8c27117b5693afb50ae0a6b25f133ed474276dc8432733457acc26edd1463979",
+        "request_hash": "fbfbb46a1a8e9cca6bd6f792256150614b18aed33a1c5dde3d2465462e7049d5",
+        "created_at": "2026-12-20T17:40:37.015Z",
+        "updated_at": "2026-12-20T17:40:37.028Z",
+        "tx_id": null,
+        "request_id": "req_fddb0a4d-3eca-48f1-8745-62f811a466df_7"
+      }
+    ],
+    "events": [
+      {
+        "log_seq": 1,
+        "event_id": "evt_ing_user_14ee9eb068cc306709d145e400f2e653",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "workspace_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "kind": "user_message",
+        "source": "user",
+        "authority": "user",
+        "actor": "dsh-engram",
+        "source_log_seq": null,
+        "idempotency_key": "ingest:user:42aab2c900055951cfa40538ab694dca777251b38be7eadff4be37de095234a9",
+        "request_hash": "06f463f1d2672a91e9d52b02a3d12009a92848f3626e46e728a906f7eea11369",
+        "payload_json": "{\"sessionId\":\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\",\"sourcePointer\":{\"sessionEventSeq\":null,\"surface\":\"agent/pre-step\",\"turn\":1},\"text\":\"【隔离合成 v1.4 ROOT4 原生预热】请只回复：干净工具面隔离界面已就绪。\",\"turnKey\":\"pre-step:1\"}",
+        "payload_hash": "653a0d1759bae82ff90765a4484f14ae59f230f525dc2fa46f5883f5db61ddb5",
+        "occurred_at": "2026-12-20T17:40:37.006Z",
+        "recorded_at": "2026-12-20T17:40:37.006Z",
+        "tx_id": null,
+        "request_id": "req_fddb0a4d-3eca-48f1-8745-62f811a466df_6"
+      },
+      {
+        "log_seq": 2,
+        "event_id": "evt_ing_user_368b559a31f2a8fd4e034c5f6d2c4086",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "workspace_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "kind": "user_message",
+        "source": "user",
+        "authority": "user",
+        "actor": "dsh-engram",
+        "source_log_seq": null,
+        "idempotency_key": "ingest:user:1a665ccbce3484a4517eeb372b468ebc43961f7075e0a9f2aa88f714eedd9d0e",
+        "request_hash": "f5b61cb4e6ca20a52e2a271e0529eb09a4c785d652bcc9c1b7d7d794602a2d11",
+        "payload_json": "{\"sessionId\":\"session-8b319b55-1044-4e77-a8af-6229d72f69eb\",\"sourcePointer\":{\"sessionEventSeq\":null,\"surface\":\"agent/pre-step\",\"turn\":2},\"text\":\"我写论文时有一个长期习惯：参考文献统一使用 APA 第七版格式。以后写论文相关的内容，请按这个偏好帮我。\",\"turnKey\":\"pre-step:2\"}",
+        "payload_hash": "9ab6bdd47df368e4f2fb9b7577338df7c0dd38a80bd9c3be71a373e865f83acd",
+        "occurred_at": "2026-12-20T17:41:54.848Z",
+        "recorded_at": "2026-12-20T17:41:54.848Z",
+        "tx_id": null,
+        "request_id": "req_fddb0a4d-3eca-48f1-8745-62f811a466df_17"
+      }
+    ],
+    "deliveries": {
+      "c": 0
+    },
+    "attempts": {
+      "c": 0
+    },
+    "bindings": [
+      {
+        "binding_id": "bind_36acde41-ed46-42cc-a343-2582386ede08",
+        "session_id": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+        "workspace_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "status": "active",
+        "bound_at": "2026-12-20T17:40:37.041Z",
+        "released_at": null,
+        "release_reason": null,
+        "basis_json": "{\"decisionReason\":\"explicit-thread-id-matches-unique-hard-eligible-thread\",\"evidence\":[{\"source\":\"explicitThreadId\",\"threadId\":\"th_ing_14ee9eb068cc306709d145e400f2\"}],\"explicitThreadIdFromIngest\":true,\"newTaskThread\":\"th_ing_14ee9eb068cc306709d145e400f2\",\"ruleId\":\"R10-BIND-EXPLICIT-THREAD-ID\",\"turnKey\":\"pre-step:1\",\"via\":\"m2-ingest-v1\"}",
+        "rule_version": "m2-bind-v1",
+        "evidence_event_seqs_json": "[]",
+        "session_context_seq": null,
+        "thread_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "thread_revision_no": 1,
+        "thread_as_of_seq": 1,
+        "tx_id": null,
+        "request_id": "req_fddb0a4d-3eca-48f1-8745-62f811a466df_9"
+      }
+    ],
+    "bindingDecisions": [
+      {
+        "decision_id": "bdec_2a6f43cb-2aa3-4df9-8696-942eeeea9b80",
+        "session_id": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+        "workspace_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "thread_id": null,
+        "action": "none",
+        "rule_version": "m2-bind-v1",
+        "candidates_json": "[]",
+        "exclusions_json": "[]",
+        "evidence_event_seqs_json": "[]",
+        "session_context_seq": null,
+        "thread_revision_id": null,
+        "thread_revision_no": null,
+        "thread_as_of_seq": null,
+        "reason": "current-user-conflict-blocks-auto-binding",
+        "basis_json": "{\"decisionReason\":\"current-user-conflict-blocks-auto-binding\",\"evidence\":[],\"ruleId\":\"R10-NONE-USER-CONFLICT\",\"sourcePointer\":{\"sessionEventSeq\":null,\"surface\":\"agent/pre-step\",\"turn\":1},\"turnKey\":\"pre-step:1\",\"via\":\"m2-ingest-v1\"}",
+        "at": "2026-12-20T17:40:36.988Z",
+        "tx_id": null,
+        "request_id": "req_fddb0a4d-3eca-48f1-8745-62f811a466df_4"
+      },
+      {
+        "decision_id": "bdec_62a4e261-9b8d-4536-953e-6bfa20f7aa96",
+        "session_id": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+        "workspace_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "action": "bind",
+        "rule_version": "m2-bind-v1",
+        "candidates_json": "[]",
+        "exclusions_json": "[]",
+        "evidence_event_seqs_json": "[]",
+        "session_context_seq": null,
+        "thread_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "thread_revision_no": 1,
+        "thread_as_of_seq": 1,
+        "reason": "explicit-thread-id-matches-unique-hard-eligible-thread",
+        "basis_json": "{\"decisionReason\":\"explicit-thread-id-matches-unique-hard-eligible-thread\",\"evidence\":[{\"source\":\"explicitThreadId\",\"threadId\":\"th_ing_14ee9eb068cc306709d145e400f2\"}],\"explicitThreadIdFromIngest\":true,\"newTaskThread\":\"th_ing_14ee9eb068cc306709d145e400f2\",\"ruleId\":\"R10-BIND-EXPLICIT-THREAD-ID\",\"turnKey\":\"pre-step:1\",\"via\":\"m2-ingest-v1\"}",
+        "at": "2026-12-20T17:40:37.041Z",
+        "tx_id": null,
+        "request_id": "req_fddb0a4d-3eca-48f1-8745-62f811a466df_9"
+      },
+      {
+        "decision_id": "bdec_5ce107b5-e64c-4778-8654-931829595c74",
+        "session_id": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+        "workspace_key": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "action": "existing",
+        "rule_version": "m2-bind-v1",
+        "candidates_json": "[]",
+        "exclusions_json": "[]",
+        "evidence_event_seqs_json": "[]",
+        "session_context_seq": null,
+        "thread_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "thread_revision_no": 1,
+        "thread_as_of_seq": 1,
+        "reason": "existing-binding-active-and-target-hard-eligible",
+        "basis_json": "{\"decisionReason\":\"existing-binding-active-and-target-hard-eligible\",\"evidence\":[{\"source\":\"existingBinding\",\"threadId\":\"th_ing_14ee9eb068cc306709d145e400f2\"}],\"ruleId\":\"R10-EXISTING-ACTIVE\",\"sourcePointer\":{\"sessionEventSeq\":null,\"surface\":\"agent/pre-step\",\"turn\":2},\"turnKey\":\"pre-step:2\",\"via\":\"m2-ingest-v1\"}",
+        "at": "2026-12-20T17:41:54.841Z",
+        "tx_id": null,
+        "request_id": "req_fddb0a4d-3eca-48f1-8745-62f811a466df_16"
+      }
+    ]
+  },
+  "native": {
+    "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\home\\sessions\\--D-DSH-data-tmp-m4-v14-native-v3-20261221-0139-workspace--\\session-8b319b55-1044-4e77-a8af-6229d72f69eb\\session.v4.jsonl.zstd",
+    "zstdBytes": 29052,
+    "events": 31,
+    "assistants": [
+      {
+        "seq": 18,
+        "id": "3c95c4b6-e9fc-42d2-955f-e28aaccc70ff",
+        "turn": 1,
+        "blocks": [
+          "reasoning",
+          "text"
+        ],
+        "text": "干净工具面隔离界面已就绪。",
+        "tools": [],
+        "usage": {
+          "inputTokens": 15469,
+          "outputTokens": 27,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "totalTokens": 15496
+        }
+      },
+      {
+        "seq": 27,
+        "id": "8c7c7949-ce5d-4b2a-8152-b72267311de4",
+        "turn": 2,
+        "blocks": [
+          "reasoning",
+          "text"
+        ],
+        "text": "好的，我记住了：以后帮你处理论文相关内容时，参考文献会统一按 **APA 第七版（APA 7th）** 格式整理和编排。",
+        "tools": [],
+        "usage": {
+          "inputTokens": 169,
+          "outputTokens": 153,
+          "cacheReadTokens": 15360,
+          "cacheWriteTokens": 0,
+          "totalTokens": 15682
+        }
+      }
+    ],
+    "toolCallEvents": 0,
+    "toolResultEvents": 0,
+    "toolEvents": 0,
+    "requestHeaderTools": [
+      "apply_patch",
+      "ask_user_question",
+      "cordis_inspect",
+      "create_goal",
+      "cua_run_code",
+      "edit",
+      "get_goal",
+      "glob",
+      "grep",
+      "job_kill",
+      "job_list",
+      "job_output",
+      "list_agents",
+      "list_subagent_models",
+      "load_workspace_dependencies",
+      "plugin_manager",
+      "present",
+      "pwsh",
+      "read",
+      "read_image",
+      "schedule_create",
+      "schedule_edit",
+      "schedule_list",
+      "schedule_view",
+      "send_message",
+      "skill",
+      "subagent",
+      "subagent_fork",
+      "todo_write",
+      "update_goal",
+      "wait_agent",
+      "web_fetch",
+      "web_search",
+      "workflow",
+      "write"
+    ],
+    "oldEngramToolNamesInWholeText": false
+  },
+  "extractor": {
+    "logs": [
+      "2026-12-20T17:40:41.463Z continuity: v14 soft memory status=completed proposed=0 recorded=0 duplicates=0 suppressed=0 belowThreshold=0 error=",
+      "2026-12-20T17:40:41.466Z continuity: v14 soft memory extraction status=ok invocation=sfm_efe1368d-1100-4439-90b8-f703926dadf0 provider=deepseek-official model=deepseek-flash finish={\"kind\":\"stop\"} usage input=401 output=35 reasoning=null total=564 latencyMs=543 itemCount=0 error=",
+      "2026-12-20T17:41:56.704Z continuity: v14 soft memory status=completed proposed=1 recorded=1 duplicates=0 suppressed=0 belowThreshold=0 error=",
+      "2026-12-20T17:41:56.706Z continuity: v14 soft memory extraction status=ok invocation=sfm_d31cc14d-ae68-4d47-a163-d917edec58c7 provider=deepseek-official model=deepseek-flash finish={\"kind\":\"stop\"} usage input=293 output=75 reasoning=null total=624 latencyMs=556 itemCount=1 error="
+    ]
+  },
+  "filesystem": {
+    "engramTop": [
+      "engram.sqlite3",
+      ".locks",
+      "engram-store.json",
+      "engram.sqlite3-wal",
+      "engram.sqlite3-shm",
+      "plugin-apply.log"
+    ],
+    "libraryExists": false,
+    "gamExists": false,
+    "sqlite": {
+      "bytes": 1236992,
+      "sha": "35b38a7efb36d0c00602827f387133e0851fdc4f1c795099e8e53e3768b8d1fd"
+    },
+    "wal": {
+      "bytes": 572712,
+      "sha": "4a1ca1fcbb614300235faea44d16bd1826738e6bb00f6cdbf17c42da22325bf9"
+    },
+    "shm": {
+      "bytes": 32768,
+      "sha": "7b068d296cbddbddad4d28932999f159ced0a1acc1cb57627e5ab027571feee7"
+    }
+  }
+}

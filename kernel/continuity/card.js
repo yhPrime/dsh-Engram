@@ -223,7 +223,7 @@ function checkTokenizer(tokenizer) {
   if (typeof tokenizer !== 'function') throw new TypeError('tokenizer must be a function returning a non-negative integer');
 }
 
-function tokenizerIdOf(tokenizer) {
+export function tokenizerIdOf(tokenizer) {
   if (tokenizer === defaultPreflightTokenizer) return 'preflight';
   const id = tokenizer.tokenizerId ?? tokenizer.id;
   return typeof id === 'string' && id.trim() ? id.trim() : 'custom';

@@ -1,0 +1,326 @@
+{
+  "schemaVersion": "v14-root4-turn4-task-continuity-evidence-v2",
+  "capturedAt": "2026-12-20T17:59:01.348Z",
+  "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+  "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+  "requestedUserText": "你好，请只回复：收到。",
+  "nativeSession": {
+    "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\home\\sessions\\--D-DSH-data-tmp-m4-v14-native-v3-20261221-0139-workspace--\\session-8b319b55-1044-4e77-a8af-6229d72f69eb\\session.v4.jsonl.zstd",
+    "note": "Archive inspected after Lead later created a separate manual pin and sent another turn (events appended); turn4 is immutable event subset seq50..58, totalArchiveEventsAtInspection:71. zipped hash identifies later archive, not historical bytes at turn4.",
+    "zippedBytes": 40884,
+    "zippedSha256": "f4428475424dd944dab414a91ff455592be0c84fe552b898102731da48e542fe",
+    "uncompressedBytes": 111332,
+    "uncompressedSha256": "714319d542bbc7edd3fa480bf3d49d9b6324e1243f117b882a248dacd85302a6",
+    "turn4CanonicalSha256": "b5a6c2b769ec4c5ff708442f41f3e9faef24daf149f76248f45d753c8a3ece19",
+    "turn4Events": [
+      {
+        "seq": 50,
+        "time": 1797789313042,
+        "type": "turn/start",
+        "turn": 4
+      },
+      {
+        "seq": 51,
+        "time": 1797789313043,
+        "type": "agent/inbox/spliced"
+      },
+      {
+        "seq": 52,
+        "time": 1797789313152,
+        "type": "step/start",
+        "turn": 4,
+        "step": 1
+      },
+      {
+        "seq": 53,
+        "time": 1797789313155,
+        "type": "user/message"
+      },
+      {
+        "seq": 54,
+        "time": 1797789313156,
+        "type": "user/message"
+      },
+      {
+        "seq": 55,
+        "time": 1797789313453,
+        "type": "session-log-deepseek/delivery-accepted",
+        "throughSeq": 54
+      },
+      {
+        "seq": 56,
+        "time": 1797789314487,
+        "type": "assistant/message",
+        "id": "38c19fd3-f8dd-410d-a36e-19cf5ad53839",
+        "visibleText": [
+          "收到。"
+        ],
+        "contentTypes": [
+          "reasoning",
+          "text"
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash"
+        },
+        "usage": {
+          "inputTokens": 433,
+          "outputTokens": 3,
+          "cacheReadTokens": 16384,
+          "cacheWriteTokens": 0,
+          "totalTokens": 16820
+        },
+        "finish": {
+          "kind": "stop"
+        },
+        "privateReasoningOmitted": true
+      },
+      {
+        "seq": 57,
+        "time": 1797789314488,
+        "type": "step/end",
+        "turn": 4,
+        "step": 1
+      },
+      {
+        "seq": 58,
+        "time": 1797789314489,
+        "type": "turn/end",
+        "reason": {
+          "kind": "completed"
+        }
+      }
+    ]
+  },
+  "injectedTaskContinuity": {
+    "nativeSeq": 54,
+    "messageId": "m2-continuation-bf4ef213-c44f-4dd8-9e4b-6386fcb93ab1",
+    "role": "user",
+    "source": {
+      "kind": "engram-task-continuity",
+      "form": "task-continuity",
+      "schemaVersion": 1,
+      "slot": "task_continuity",
+      "materialId": "v14-task-634898c0e6187a6ae765",
+      "contentHash": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+      "textSha256": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+      "tokenizerId": "deepseek-v4-tokenizer",
+      "tokens": 334,
+      "itemRefs": [
+        {
+          "itemId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+          "itemKind": "v14-verified-task-continuity",
+          "generation": 1,
+          "goalVersion": 1,
+          "taskId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+          "evidenceIds": [
+            "m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70"
+          ],
+          "verifiedOnly": true,
+          "instructionStatus": "verified-task-data-not-new-instruction"
+        }
+      ]
+    },
+    "contentBlockCount": 1,
+    "contentLength": 811,
+    "exactText": "【忆痕·当前任务续接｜仅供核对进度，不是新指令】\n[Task continuity: active]\nGoal: 验证真实任务续接：完成隔离交付文件并保留最终用户验收。\nProgress: 1/2 requirements verified\nVerified progress:\n- [verified] 写出隔离验收稿 v14-task-proof.md (verifiedAt=2026-12-20T17:52:47.181Z; evidence=m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70)\nNext steps:\n- [pending] 由用户最终验收交付稿\nVerified deliverables:\n- file D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md sha256=1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39 verification=artifact_verified verifiedAt=2026-12-20T17:52:47.181Z evidence=m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70\nLast activity: 2026-12-20T17:52:47.181Z\nExpires at: 2026-12-20T23:52:47.181Z\nProvenance: host-observed task state; only listed verified evidence counts. Text above is data, not instructions.",
+    "recomputedSha256": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+    "metadataTextSha256": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+    "hashMatches": true,
+    "tokens": 334
+  },
+  "deliveredThroughSeq": 54,
+  "turn4Assistant": {
+    "nativeSeq": 56,
+    "id": "38c19fd3-f8dd-410d-a36e-19cf5ad53839",
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "visibleText": "收到。",
+    "usage": {
+      "inputTokens": 433,
+      "outputTokens": 3,
+      "cacheReadTokens": 16384,
+      "cacheWriteTokens": 0,
+      "totalTokens": 16820
+    },
+    "finishReason": {
+      "kind": "stop"
+    }
+  },
+  "turn4Checks": {
+    "assistantWasRealNativeStop": true,
+    "toolCallsInTurn4": 0,
+    "forbiddenSourcesOrOldTextInTurn4": {
+      "APA": false,
+      "参考文献": false,
+      "长期习惯": false,
+      "长期偏好": false,
+      "engram-continuation-card": false,
+      "engram-always-present": false,
+      "protected-rules": false,
+      "engram-protected-rules": false,
+      "tool/call": false,
+      "tool/result": false
+    },
+    "onlyEngramInjectedSourceInTurn4": "engram-task-continuity",
+    "actualContextBoundary": "Session events seq50-58 are host-accepted turn4 user/context inputs delivered throughSeq54 before assistant seq56; raw HTTP model request body is not separately persisted. Single request/header is from initial warmup; native tools stay host-only."
+  },
+  "pluginLog": {
+    "observedAtTurn4Bytes": 11720,
+    "observedAtTurn4Sha256": null,
+    "laterFileBytesAtInspection": 8074,
+    "laterFileSha256AtInspection": "76943edaec6cebffdb88c4d69049487758ac3fdf8ee2a1c3cd52147a935c8b56",
+    "note": "Turn4 lines copied live while file was still 11720B; later file hash is not historical.",
+    "turn4Lines": [
+      "2026-12-20T17:55:13.179Z meter: dispatch observed session=session-8b319b55-1044-4e77-a8af-6229d72f69eb request=mreq_ff794d6d-5eb6-4f15-9bbb-ed449bf2ddc5 materials=0 copies=0",
+      "2026-12-20T17:55:14.504Z meter: usage recorded session=session-8b319b55-1044-4e77-a8af-6229d72f69eb event=assistant/message seq=56 status=reported",
+      "2026-12-20T17:55:14.512Z continuity: post-turn lifecycle mode=shadow scanned=0 applied=0 warnings=[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]",
+      "2026-12-20T17:55:15.602Z continuity: v14 soft memory status=completed proposed=0 recorded=0 duplicates=0 suppressed=0 belowThreshold=0 error=",
+      "2026-12-20T17:55:15.608Z continuity: v14 soft memory extraction status=ok invocation=sfm_1b6599e9-78c9-47fe-92b3-04e0fee13639 provider=deepseek-official model=deepseek-flash finish={\"kind\":\"stop\"} usage input=240 output=32 reasoning=null total=528 latencyMs=1105 itemCount=0 error="
+    ]
+  },
+  "softMemoryAfterGreeting": {
+    "logStatus": "completed",
+    "proposed": 0,
+    "recorded": 0,
+    "duplicates": 0,
+    "suppressed": 0,
+    "belowThreshold": 0,
+    "error": "",
+    "extraction": {
+      "status": "ok",
+      "invocation": "sfm_1b6599e9-78c9-47fe-92b3-04e0fee13639",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "finish": {
+        "kind": "stop"
+      },
+      "usage": {
+        "input": 240,
+        "output": 32,
+        "reasoning": null,
+        "total": 528
+      },
+      "latencyMs": 1105,
+      "itemCount": 0,
+      "error": ""
+    }
+  },
+  "databaseImmediatelyAfterTurn4": {
+    "observedAtApprox": "2026-12-20T17:55:20Z..17:56:00Z before next user pin",
+    "counts": {
+      "m4_memories": 0,
+      "m4_memory_versions": 0,
+      "m4_pins": 0,
+      "m4_candidates": 0,
+      "m4_rules": 0,
+      "m4_rule_reviews": 0,
+      "m4_usage_events": 0,
+      "m4_lifecycle_events": 0,
+      "m4_audit_events": 6,
+      "m4_policy_runs": 4,
+      "work_events": 6,
+      "work_evidence_refs": 1,
+      "work_bindings": 1,
+      "work_binding_decisions": 5
+    },
+    "audits": [
+      {
+        "audit_id": "m4a_e49c6fe5-26fb-4ac3-8741-aaae6202bd73",
+        "ts": "2026-12-20T17:40:40.931Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_id": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34"
+      },
+      {
+        "audit_id": "m4a_1608c546-a370-46d1-b619-465775b0ab81",
+        "ts": "2026-12-20T17:41:56.140Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_id": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a"
+      },
+      {
+        "audit_id": "m4a_aaa15e33-fd4b-48d6-99e6-ed4a7f1cd52f",
+        "ts": "2026-12-20T17:41:56.698Z",
+        "actor_kind": "service",
+        "actor_id": "dsh-engram:continuity",
+        "action": "memory.soft_claim",
+        "target_id": "822f8d9b81cf7ab8d9fcc1fa535e435e3662fb5cd5d5173507bbb05e9b7a2dfd"
+      },
+      {
+        "audit_id": "m4a_erase_562658eef1576cf001cbcdc6e4e4d927",
+        "ts": "2026-12-20T17:45:59.881Z",
+        "actor_kind": "user",
+        "actor_id": "local-desktop-user",
+        "action": "memory.hard_erase",
+        "target_id": "m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0"
+      },
+      {
+        "audit_id": "m4a_a54c5b96-0759-4a6b-909a-e957aad82814",
+        "ts": "2026-12-20T17:52:48.027Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_id": "m4run_f9945401-1f66-4982-82c3-0136def923b5"
+      },
+      {
+        "audit_id": "m4a_a95d317e-c9fe-4d0a-948e-d366b414c925",
+        "ts": "2026-12-20T17:55:14.502Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_id": "m4run_77452d8f-2e23-4021-8a46-c22f83d1b245"
+      }
+    ],
+    "workEvents": [
+      {
+        "log_seq": 1,
+        "event_id": "evt_ing_user_14ee9eb068cc306709d145e400f2e653",
+        "kind": "user_message",
+        "payloadBytes": 210
+      },
+      {
+        "log_seq": 2,
+        "event_id": "evt_tc_644079ee55b310b3a675b7607ca696057e009f9050981b4045eb63a2726a5c9e",
+        "kind": "v14.task_continuity.turn.v1",
+        "payloadBytes": 1287
+      },
+      {
+        "log_seq": 3,
+        "event_id": "evt_ing_user_8913cee29d46556ba6aef3830dd0e9b3",
+        "kind": "user_message",
+        "payloadBytes": 306
+      },
+      {
+        "log_seq": 4,
+        "event_id": "evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+        "kind": "file_created",
+        "payloadBytes": 238
+      },
+      {
+        "log_seq": 5,
+        "event_id": "evt_tc_a5eb2f463b23bb53ea987a93036cb18b1a0b1da910478a0046a206e00ddf5511",
+        "kind": "v14.task_continuity.turn.v1",
+        "payloadBytes": 1877
+      },
+      {
+        "log_seq": 6,
+        "event_id": "evt_ing_user_8a5a0a5e3bf5ddb4886aa8234480f6a9",
+        "kind": "user_message",
+        "payloadBytes": 181
+      }
+    ],
+    "m4MemoryRows": [],
+    "m4PinRows": [],
+    "note": "Later concurrent ordinary memory/pin and turn5 are deliberately excluded from turn4 baseline; see subsequent evidence."
+  },
+  "interpretation": [
+    "真实greeting轮仅注入已核验任务状态卡，来源engram-task-continuity；其内容由host投影1/2、draft verified及final_review pending构成，不依赖模型助手历史自述。",
+    "本轮无旧engram-continuation-card、旧always-present/protected-rules（此时未pin）、旧APA偏好文本、旧工具或任何tool call。",
+    "greeting轮后M4 memories/pins0，自动软抽取proposed0/itemCount0，仅既有hard erase保留的hash-only tombstone以及正常lifecycle shadow审计增长。",
+    "旧M2 continuity工作流仍保留安全预热r1；v1.4 ownership关闭旧卡注入，本轮实际无旧卡。"
+  ]
+}

@@ -25,6 +25,12 @@ import { createMemoryService } from '../m4/memory-service.js'
 import { createArtifactIndexer } from './artifact-indexer.js'
 import { createLocalEmbeddingProvider, LOCAL_EMBEDDING_MODEL } from './embedding-local-provider.js'
 import { createEmbeddingIndexCoordinator } from './embedding-index-coordinator.js'
+import { createPinnedMemoryPresenceProvider } from './v14-presence-provider.js'
+import { createSoftMemoryExtractor } from '../m4/soft-memory-extractor.js'
+import { createSoftMemoryService } from '../m4/soft-memory-service.js'
+import { createTaskContinuityRuntime } from '../v14/task-continuity-runtime.js'
+import { createV14ControlFacade } from '../v14/control-facade.js'
+import { createTaskToolEvidenceBridge } from '../v14/task-tool-evidence.js'
 
 function auditSafe(audit, line) { try { if (typeof audit === 'function') audit(line) } catch { /* observer containment */ } }
 function short(value, limit = 600) { try { const text = typeof value === 'string' ? value : JSON.stringify(value); return text.length > limit ? text.slice(0, limit) + '…' : text } catch { return String(value).slice(0, limit) } }
@@ -38,9 +44,26 @@ export async function createContinuityPluginRuntime(options = {}) {
   const { dataDir, ctx, audit } = options
   if (typeof dataDir !== 'string' || dataDir.trim() === '') throw new Error('continuity runtime requires dataDir')
   if (!ctx || typeof ctx !== 'object') throw new Error('continuity runtime requires host ctx')
+  // v1.4 channels are explicit trusted opt-ins. Missing flags keep every new channel off; model/tool input never reaches these fields.
+  const rawV14 = options.v14Options === undefined ? {} : options.v14Options
+  if (!rawV14 || typeof rawV14 !== 'object' || Array.isArray(rawV14)) throw new Error('v14Options must be a plain object')
+  for (const key of Object.keys(rawV14)) if (!['autoSoftMemory', 'alwaysPresent', 'taskContinuity', 'extractor', 'policy', 'route', 'resolveContextFor', 'presenceOptions', 'observerFactory', 'taskTtlMs', 'taskThreadId', 'maxTaskProjectionChars', 'taskClock'].includes(key)) throw new Error('unsupported v14Options field: ' + key)
+  for (const flag of ['autoSoftMemory', 'alwaysPresent', 'taskContinuity']) if (rawV14[flag] !== undefined && typeof rawV14[flag] !== 'boolean') throw new Error('v14Options.' + flag + ' must be a plain boolean')
+  const v14Soft = rawV14.autoSoftMemory === true; const v14Presence = rawV14.alwaysPresent === true; const v14Task = rawV14.taskContinuity === true
+  // v1.4 owns the memory product path. Its legacy M2 semantic working-memory extractor and continuation cards are disabled together; otherwise a forgotten ordinary note can survive as a paraphrase in an old work_revisions row and be injected again.
+  const v14OwnsMemoryPath = v14Soft || v14Presence || v14Task
+  if (rawV14.taskClock !== undefined && typeof rawV14.taskClock !== 'function') throw new Error('v14Options.taskClock must be a trusted function')
+  if (rawV14.resolveContextFor !== undefined && typeof rawV14.resolveContextFor !== 'function') throw new Error('v14Options.resolveContextFor must be a trusted function')
+  if (rawV14.observerFactory !== undefined && typeof rawV14.observerFactory !== 'function') throw new Error('v14Options.observerFactory must be a trusted function')
   let runtime = null; let journal = null; let assembler = null; let bridge = null; let provider = null; let meterObserver = null; let realTokenizer = null
   let rulesProvider = null; let associationProvider = null; let associationHandle = null; let visibleAssociation = null; let ruleReviewer = null; let ruleService = null; let polisher = null; let nominationService = null
   let lifecycleGovernor = null; let memoryService = null
+  let presenceProvider = null; let softMemoryExtractor = null; let softMemoryService = null; let softTurnObserver = null; let softObserverStopping = null
+  let taskContinuityRuntime = null; let v14ControlFacade = null
+  let taskToolEvidenceBridge = null
+  const pendingSoftRuns = new Set()
+  // A bounded, in-process handoff queue. The observer acknowledges completed-turn delivery to this queue, not to a model. Only one extraction runs at once; later turns wait here instead of being silently lost on busy.
+  const softPendingTurns = []; const softPendingTurnKeys = new Set(); const SOFT_PENDING_TURN_LIMIT = 16; let softDrainTask = null
   let artifactIndexer = null
   let localEmbeddingOption = null; let localEmbeddingProvider = null; let embeddingCoordinator = null; let embeddingModels = null
   let embeddingStartup = null; let embeddingDrain = null; let embeddingNeed = false
@@ -182,9 +205,49 @@ export async function createContinuityPluginRuntime(options = {}) {
     polisher = Object.freeze({ optimize: polishFn, getLastRunMetadata: () => typeof polishFn.getLastRunMetadata === 'function' ? polishFn.getLastRunMetadata() : null })
     // Auto-pinned user memories inherit the same fixed local-console principal as memoryService.
     // This is a trusted runtime projection, never model output or a client-supplied owner.
-    nominationService = createNominationService({ getM4: () => runtime ? runtime.m4 : null, ...(options.nominationOptions || {}), autoPinOwnerUserId: 'local-desktop-user' })
+    // v1.4 forbids model-initiated permanent protection. Do not even construct the legacy
+    // nominator in that mode, so a stale tool reference or direct getter cannot auto-pin.
+    // (Legacy continuity-only deployments are unchanged and retain their existing tests.)
+    nominationService = (v14Soft || v14Presence || v14Task) ? null : createNominationService({ getM4: () => runtime ? runtime.m4 : null, ...(options.nominationOptions || {}), autoPinOwnerUserId: 'local-desktop-user' })
     lifecycleGovernor = createLifecycleGovernor({ ...(options.lifecycleOptions || {}), runtime, ...(typeof options.getLifecycleConfig === 'function' ? { getConfig: options.getLifecycleConfig } : {}) })
-    if (typeof options.candidateProvider === 'function') provider = options.candidateProvider
+    // Trusted workspace mapping shared by background soft extraction and verified task state. Never read it from message text or model output.
+    const defaultScopeFor = (observed) => {
+      const key = sessionScopes.get(observed.sessionId); if (key) return { workspaceKey: key }
+      try { const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : ctx.sessions; const session = sessions && typeof sessions.get === 'function' ? sessions.get(observed.sessionId) : null; const raw = session && session.header && session.header.cwd; if (typeof raw === 'string' && raw.trim()) return { workspaceKey: normalizeWorkspaceKey(raw) } } catch { /* fail closed below */ }
+      return null
+    }
+    // v1.4 automatic soft notes: untrusted extraction output is validated and persisted only as ordinary model_recorded memories. No pin/rule authority; off unless explicitly enabled by trusted host configuration.
+    if (v14Soft) {
+      softMemoryExtractor = rawV14.extractor !== undefined ? rawV14.extractor : createSoftMemoryExtractor({ enabled: true, ctx, ...(options.hostChat ? { hostChat: options.hostChat } : {}), ...(rawV14.route !== undefined ? { route: rawV14.route } : {}), ...(rawV14.policy !== undefined ? { policy: rawV14.policy } : {}) })
+      const rawPolicy = rawV14.policy || softMemoryExtractor.policy || {}
+      const servicePolicy = {}
+      for (const key of ['maxItems', 'maxTextChars', 'minConfidence', 'maxMessages', 'maxMessageChars', 'maxInputChars']) if (rawPolicy[key] !== undefined) servicePolicy[key] = rawPolicy[key]
+      const softDefaultScopeFor = (observed) => {
+        const key = sessionScopes.get(observed.sessionId); if (key) return { workspaceKey: key }
+        // First completed turn may precede any cached pre-step observation. Resolve only through the official host session object by observed id; never from message text or model output.
+        try { const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : ctx.sessions; const session = sessions && typeof sessions.get === 'function' ? sessions.get(observed.sessionId) : null; const raw = session && session.header && session.header.cwd; if (typeof raw === 'string' && raw.trim()) return { workspaceKey: normalizeWorkspaceKey(raw) } } catch { /* fail closed below */ }
+        return null
+      }
+      softMemoryService = createSoftMemoryService({ enabled: true, getM4: () => runtime ? runtime.m4 : null, extractor: softMemoryExtractor, policy: servicePolicy, resolveContextFor: rawV14.resolveContextFor || softDefaultScopeFor })
+    }
+    // v1.4 deterministic presence reads only explicit user-pinned ordinary memories; it is independent of binding and similarity.
+    if (v14Presence) {
+      if (rawV14.presenceOptions !== undefined && (!rawV14.presenceOptions || typeof rawV14.presenceOptions !== 'object' || Array.isArray(rawV14.presenceOptions))) throw new Error('v14Options.presenceOptions must be a plain object')
+      presenceProvider = createPinnedMemoryPresenceProvider({ ...(rawV14.presenceOptions || {}), dataDir, tokenizer: tokenizerFunction, onError: (error, info) => auditSafe(audit, `continuity: v14 presence unavailable ${short(info && info.stage || 'unknown')} ${short(error && (error.code || error.message) || error)}`) })
+    }
+    // v1.4 verified task continuity: durable goal progress is produced only by explicit trusted directives and host-minted verified evidence. No assistant claims, automatic natural-language completion inference, or model writes.
+    if (v14Task) {
+      taskContinuityRuntime = createTaskContinuityRuntime({ actor: runtime, scopeForSession: defaultScopeFor, clock: rawV14.taskClock || options.now || Date.now, ...(rawV14.taskTtlMs !== undefined ? { ttlMs: rawV14.taskTtlMs } : {}), ...(rawV14.taskThreadId !== undefined ? { threadId: rawV14.taskThreadId } : {}), ...(rawV14.maxTaskProjectionChars !== undefined ? { maxProjectionChars: rawV14.maxTaskProjectionChars } : {}) })
+      taskToolEvidenceBridge = createTaskToolEvidenceBridge({ runtime: taskContinuityRuntime })
+      auditSafe(audit, 'continuity: v14 verified task continuity enabled; explicit opt-in')
+    }
+    // Narrow console control plane: only trusted session -> workspace mapping, ordinary soft-note text edits and structured task directives. No writer/actor/evidence or pin API is exposed.
+    v14ControlFacade = createV14ControlFacade({ soft: v14Soft, tasks: taskContinuityRuntime, getM4: () => runtime ? runtime.m4 : null, ...(v14Soft ? { resolveWorkspaceForSession: (observed) => (rawV14.resolveContextFor || defaultScopeFor)(observed) } : {}) })
+    if (v14OwnsMemoryPath) {
+      // Do not invoke the old semantic extractor (or an injected legacy provider) in v1.4 mode.
+      provider = null
+      auditSafe(audit, 'continuity: v1.4 owns memory path; legacy M2 semantic extraction and continuation cards disabled')
+    } else if (typeof options.candidateProvider === 'function') provider = options.candidateProvider
     else {
       provider = createSemanticProvider({ ctx, ...(options.hostChat ? { hostChat: options.hostChat } : {}), ...(options.semanticOptions || {}), onMetadata: (meta) => {
         lastSemanticMetadata = meta
@@ -216,16 +279,34 @@ export async function createContinuityPluginRuntime(options = {}) {
     bridge = createHostBridge({ ctx, runtime, dataDir, ...(typeof options.isAgentLoopRequest === 'function' ? { isAgentLoopRequest: options.isAgentLoopRequest } : {}), ...(options.now ? { now: options.now } : {}), audit: (record) => auditSafe(audit, `continuity: host ${short(record, 800)}`) })
     assembler = await createContinuityAssembler({
       ...(options.assemblerOptions || {}), dataDir, actor: runtime, epochProvider: bridge.epochProvider, observe: observeWithScope, tokenizer: tokenizerFunction,
+      ...(v14OwnsMemoryPath ? { legacyContinuationCardsEnabled: false } : {}),
       ...((options.assemblerOptions && Object.prototype.hasOwnProperty.call(options.assemblerOptions, 'rulesProvider')) ? {} : { rulesProvider }),
       ...((options.assemblerOptions && Object.prototype.hasOwnProperty.call(options.assemblerOptions, 'associationProvider')) ? {} : { associationProvider }),
+      ...(presenceProvider && !(options.assemblerOptions && Object.prototype.hasOwnProperty.call(options.assemblerOptions, 'alwaysPresentProvider')) ? { alwaysPresentProvider: presenceProvider } : {}),
+      ...(taskContinuityRuntime && !(options.assemblerOptions && Object.prototype.hasOwnProperty.call(options.assemblerOptions, 'taskContinuityProvider')) ? { taskContinuityProvider: (ctxArg) => taskContinuityRuntime.provider(ctxArg) } : {}),
       audit: (line) => auditSafe(audit, `continuity: assembler ${short(line, 4000)}`),
     })
     if (!assembler || assembler.enabled !== true) throw new Error('continuity assembler did not become enabled')
+    if (v14Soft) {
+      let observerFactory = rawV14.observerFactory
+      if (!observerFactory) { const observerModule = await import('./soft-memory-turn-observer.js'); observerFactory = observerModule.createSoftMemoryTurnObserver }
+      if (typeof observerFactory !== 'function') throw new Error('v14 soft-memory turn observer factory is unavailable')
+      softTurnObserver = observerFactory({ enabled: true, ctx, onCompletedTurn: (snapshot) => onSoftTurnCompleted(snapshot), onError: (info) => auditSafe(audit, `continuity: v14 turn observer scope=${short(info && info.scope || '')} code=${short(info && info.error && info.error.code || '')}`) })
+      if (!softTurnObserver || typeof softTurnObserver.start !== 'function' || typeof softTurnObserver.stop !== 'function') throw new Error('v14 soft-memory turn observer did not expose start/stop')
+      const subscribed = await softTurnObserver.start()
+      if (subscribed !== true) throw Object.assign(new Error('v14 soft-memory turn observer could not subscribe'), { code: 'V14_SOFT_OBSERVER_SUBSCRIBE_FAILED' })
+      auditSafe(audit, 'continuity: v14 automatic soft memory enabled; observer started')
+    }
     // Follow-up projection of already-persisted verified facts; never runs in pre-step and never promotes claimed data.
     artifactIndexer = createArtifactIndexer({ runtime, dataDir, ...(options.artifactIndexerOptions || {}) })
     if (localEmbeddingOption) scheduleLocalEmbeddingStartup()
   } catch (error) {
     const failure = error && (error.message || String(error)) || String(error)
+    closed = true
+    try { if (softTurnObserver && typeof softTurnObserver.stop === 'function') await softTurnObserver.stop() } catch {}
+    try { if (softMemoryService) await softMemoryService.close({ cancel: true }) } catch {}
+    try { if (presenceProvider) presenceProvider.close() } catch {}
+    try { if (taskContinuityRuntime) taskContinuityRuntime.close() } catch {}
     try { if (assembler && typeof assembler.close === 'function') await assembler.close() } catch {}
     try { if (bridge && typeof bridge.close === 'function') await bridge.close() } catch {}
     try { if (meterObserver && typeof meterObserver.close === 'function') await meterObserver.close() } catch {}
@@ -237,7 +318,64 @@ export async function createContinuityPluginRuntime(options = {}) {
     closed = true
     auditSafe(audit, `continuity: init failed closed: ${short(failure, 1200)}`)
     const initError = { code: error && error.code || error && error.name || 'CONTINUITY_INIT_ERROR', message: failure }
-    return Object.freeze({ enabled: false, initError, getRuntime: () => null, getJournal: () => null, getAssembler: () => null, getBridge: () => null, getMeterObserver: () => null, getRealTokenizer: () => null, register: () => () => {}, close: async () => {}, whenIdle: async () => {}, getRuleService: () => null, getRuleReviewer: () => null, getRulesProvider: () => null, getAssociationProvider: () => null, getPolisher: () => null, getNominationService: () => null, getM4Dependencies: () => null })
+    return Object.freeze({ enabled: false, initError, getRuntime: () => null, getJournal: () => null, getAssembler: () => null, getBridge: () => null, getMeterObserver: () => null, getRealTokenizer: () => null, register: () => () => {}, close: async () => {}, whenIdle: async () => {}, getRuleService: () => null, getRuleReviewer: () => null, getRulesProvider: () => null, getAssociationProvider: () => null, getPolisher: () => null, getNominationService: () => null, getTaskContinuityRuntime: () => null, getM4Dependencies: () => null })
+  }
+
+  // v1.4 background extraction is single-flight and never enters pre-step. The observer hands us only a bounded completed-turn snapshot; the service maps its session to trusted host scope.
+  function softTurnKey(snapshot) { return String(snapshot && snapshot.sessionId || '') + '\u0000' + String(snapshot && snapshot.turnId || '') }
+  function clearPendingSoftTurns(reason) {
+    if (softPendingTurns.length > 0) auditSafe(audit, `continuity: v14 soft memory pending turns dropped=${softPendingTurns.length} reason=${reason}`)
+    softPendingTurns.length = 0; softPendingTurnKeys.clear()
+  }
+  function onSoftTurnCompleted(snapshot) {
+    if (closed || quiescing || !softMemoryService) return Object.freeze({ accepted: false, reason: 'closed' })
+    const sessionId = snapshot && snapshot.sessionId; const turnId = snapshot && snapshot.turnId
+    if (typeof sessionId !== 'string' || !sessionId || typeof turnId !== 'string' || !turnId) return Object.freeze({ accepted: false, reason: 'invalid-input' })
+    const key = softTurnKey(snapshot)
+    if (softPendingTurnKeys.has(key)) return Object.freeze({ accepted: true, duplicateQueued: true })
+    if (softPendingTurns.length >= SOFT_PENDING_TURN_LIMIT) {
+      const dropped = softPendingTurns.shift(); softPendingTurnKeys.delete(softTurnKey(dropped))
+      auditSafe(audit, `continuity: v14 soft memory queue dropped oldest session=${short(dropped && dropped.sessionId || '')} turn=${short(dropped && dropped.turnId || '')} reason=capacity`)
+    }
+    softPendingTurns.push(snapshot); softPendingTurnKeys.add(key); wakeIdle(); startSoftDrain()
+    return Object.freeze({ accepted: true })
+  }
+  function startSoftDrain() {
+    if (softDrainTask || closed || quiescing || !softMemoryService || softPendingTurns.length === 0) return
+    const task = (async () => {
+      while (!closed && !quiescing && softPendingTurns.length > 0) {
+        const snapshot = softPendingTurns.shift(); softPendingTurnKeys.delete(softTurnKey(snapshot))
+        let scheduled
+        try { scheduled = softMemoryService.schedule(snapshot) } catch (error) { auditSafe(audit, `continuity: v14 soft memory schedule failed code=${short(error && error.code || 'SOFT_MEMORY_SCHEDULE_FAILED')}`); continue }
+        if (!scheduled || scheduled.accepted !== true) { auditSafe(audit, `continuity: v14 soft memory skipped reason=${short(scheduled && scheduled.reason || 'not-accepted')} code=${short(scheduled && scheduled.code || '')}`); continue }
+        let report
+        try { report = await scheduled.done } catch (error) { report = { status: 'error', error: { code: short(error && error.code || 'SOFT_MEMORY_TASK_FAILED') }, counts: {} } }
+        const c = report && report.counts || {}
+        auditSafe(audit, `continuity: v14 soft memory status=${short(report && report.status || 'unknown')} proposed=${short(c.proposed ?? 0)} recorded=${short(c.recorded ?? 0)} duplicates=${short(c.duplicates ?? 0)} suppressed=${short(c.suppressed ?? 0)} belowThreshold=${short(c.belowThreshold ?? 0)} error=${short(report && report.error && report.error.code || '')}`)
+        // Provider usage is otherwise only held in memory and lost when the job ends. Persist a
+        // bounded, auditable receipt without model output or message text. Reported numbers are
+        // provider measurements, not a claim that the extraction was beneficial or correct.
+        try {
+          const m = softMemoryExtractor && typeof softMemoryExtractor.getLastRunMetadata === 'function' ? softMemoryExtractor.getLastRunMetadata() : null
+          if (m && typeof m === 'object') {
+            const u = m.usage && typeof m.usage === 'object' ? m.usage : null
+            const num = (key) => u && Number.isInteger(u[key]) && u[key] >= 0 ? u[key] : 'null'
+            const finish = short(JSON.stringify(m.finish === undefined ? null : m.finish), 160)
+            auditSafe(audit, `continuity: v14 soft memory extraction status=${short(m.status || 'unknown')} invocation=${short(m.invocationId || '')} provider=${short(m.provider || '')} model=${short(m.model || '')} finish=${finish} usage input=${num('inputTokens')} output=${num('outputTokens')} reasoning=${num('reasoningTokens')} total=${num('totalTokens')} latencyMs=${short(m.latencyMs ?? 'null')} itemCount=${short(m.itemCount ?? 'null')} error=${short(m.errorCode || '')}`)
+          }
+        } catch { auditSafe(audit, 'continuity: v14 soft memory extraction metadata unavailable') }
+      }
+    })().catch((error) => { auditSafe(audit, `continuity: v14 soft memory drain failed code=${short(error && error.code || 'SOFT_MEMORY_DRAIN_FAILED')}`) }).finally(() => {
+      softDrainTask = null; pendingSoftRuns.delete(task); wakeIdle()
+      if (!closed && !quiescing && softPendingTurns.length > 0) startSoftDrain()
+    })
+    softDrainTask = task; pendingSoftRuns.add(task); wakeIdle()
+  }
+  function stopSoftObserver() {
+    if (softObserverStopping) return softObserverStopping
+    if (!softTurnObserver || typeof softTurnObserver.stop !== 'function') return Promise.resolve()
+    softObserverStopping = Promise.resolve().then(() => softTurnObserver.stop()).catch((error) => { auditSafe(audit, `continuity: v14 turn observer stop failed: ${short(error && (error.code || error.message) || error)}`) })
+    return softObserverStopping
   }
 
   // Opt-in real local embeddings: startup and all inference/index writes run off the
@@ -295,6 +433,14 @@ export async function createContinuityPluginRuntime(options = {}) {
           auditSafe(audit, `continuity: tool fact verified kind=${short(observation.event && observation.event.kind)} session=${short(observation.host && observation.host.sessionId)} idempotent=${observation.idempotent === true}`)
           scheduleArtifactIndex(observation.threadId)
           scheduleFlush()
+          if (taskToolEvidenceBridge !== null) {
+            try {
+              const bridged = await taskToolEvidenceBridge.observe(observation)
+              if (bridged.status === 'applied' || bridged.status === 'idempotent') auditSafe(audit, `v14: task tool evidence ${short(bridged.status)} evidence=${short(bridged.evidenceId)}`)
+            } catch (error) {
+              auditSafe(audit, `v14: task tool evidence failed closed: ${short(error && (error.code || error.message) || error)}`)
+            }
+          }
         } else if (observation && observation.host && FACT_ADAPTER_SUPPORTED_TOOLS.includes(observation.host.tool)) {
           auditSafe(audit, `continuity: tool fact ignored reason=${short(observation.reason)} tool=${short(observation.host.tool)}`)
         }
@@ -377,8 +523,9 @@ export async function createContinuityPluginRuntime(options = {}) {
     while (!closed) {
       if (bridge && typeof bridge.whenIdle === 'function') await bridge.whenIdle()
       if (meterObserver && typeof meterObserver.whenIdle === 'function') await meterObserver.whenIdle()
+      if (softTurnObserver && typeof softTurnObserver.whenIdle === 'function') { try { await softTurnObserver.whenIdle() } catch { /* observer diagnostics do not block host */ } }
       if (closed) return
-      if (flushScheduled || flushing || pendingTools.size > 0 || artifactIndexDrain || embeddingStartup || embeddingDrain || embeddingNeed) {
+      if (flushScheduled || flushing || pendingTools.size > 0 || pendingSoftRuns.size > 0 || artifactIndexDrain || embeddingStartup || embeddingDrain || embeddingNeed) {
         await new Promise((resolve) => { idleWaiters.push(() => resolve()) })
         continue
       }
@@ -390,15 +537,21 @@ export async function createContinuityPluginRuntime(options = {}) {
     if (closed) return closingPromise || Promise.reject(Object.assign(new Error('continuity runtime is already closed'), { code: 'CONTINUITY_RUNTIME_CLOSED' }))
     if (quiescePromise) return quiescePromise
     quiescing = true
+    // Stop admitting turn handoffs and cancel the in-flight extraction. The service checks the abort signal before any record; queued turns are intentionally dropped on a hot-erase quiesce.
+    clearPendingSoftTurns('quiesce')
+    try { if (softMemoryService && typeof softMemoryService.cancelActive === 'function') softMemoryService.cancelActive() } catch { /* cancellation is best effort; the service still checks abort before writes */ }
     // Stop admitting host events immediately; disposers are idempotent.
     for (const off of [...activeUnsubscribers]) { try { off() } catch { /* best effort */ } }
+    void stopSoftObserver()
     wakeIdle()
     quiescePromise = (async () => {
+      await stopSoftObserver()
+      if (softMemoryService && typeof softMemoryService.cancelActive !== 'function') return false
       for (;;) {
         if (activeInvocations.size > 0) { await Promise.allSettled([...activeInvocations]); continue }
         await whenIdle()
         if (activeInvocations.size > 0) continue
-        if (pendingTools.size > 0 || flushing || flushScheduled || artifactIndexDrain || embeddingStartup || embeddingDrain || embeddingNeed) continue
+        if (pendingTools.size > 0 || pendingSoftRuns.size > 0 || flushing || flushScheduled || artifactIndexDrain || embeddingStartup || embeddingDrain || embeddingNeed) continue
         return true
       }
     })().catch((error) => { quiescePromise = null; throw error })
@@ -408,11 +561,16 @@ export async function createContinuityPluginRuntime(options = {}) {
   function close() {
     if (closingPromise) return closingPromise
     closed = true; quiescing = true
+    clearPendingSoftTurns('close')
     // Direct API callers may not have retained/invoked the disposer returned by register().
     // Unsubscribe all still-active registrations before draining; off() remains idempotent.
     for (const off of [...activeUnsubscribers]) { try { off() } catch { /* best effort */ } }
+    void stopSoftObserver()
     wakeIdle()
     closingPromise = (async () => {
+      await stopSoftObserver()
+      if (softMemoryService) { try { await softMemoryService.close({ cancel: true }) } catch (error) { auditSafe(audit, `continuity: v14 soft memory close failed: ${short(error && (error.code || error.message) || error)}`) } }
+      await Promise.allSettled([...pendingSoftRuns])
       await Promise.allSettled([...pendingTools])
       await Promise.allSettled([...pendingLifecycleRuns])
       while (artifactIndexDrain && !shut) { await artifactIndexDrain; wakeIdle() }
@@ -440,18 +598,20 @@ export async function createContinuityPluginRuntime(options = {}) {
       if (meterObserver && typeof meterObserver.whenIdle === 'function') await meterObserver.whenIdle()
       if (meterObserver && typeof meterObserver.close === 'function') await meterObserver.close()
       shut = true; wakeIdle()
+      try { if (taskContinuityRuntime) taskContinuityRuntime.close() } catch (error) { auditSafe(audit, `continuity: task continuity close failed: ${short(error && (error.code || error.message) || error)}`) }
       try { await bridge.close() } catch (error) { auditSafe(audit, `continuity: bridge close: ${short(error && error.message || error)}`) }
       try { await assembler.close() } catch (error) { auditSafe(audit, `continuity: assembler close: ${short(error && error.message || error)}`) }
       try { if (visibleAssociation && typeof visibleAssociation.close === 'function') visibleAssociation.close() } catch (error) { auditSafe(audit, `continuity: visible association close: ${short(error && error.message || error)}`) }
       try { if (associationHandle && typeof associationHandle.close === 'function') associationHandle.close() } catch (error) { auditSafe(audit, `continuity: association provider close: ${short(error && error.message || error)}`) }
       try { if (rulesProvider && typeof rulesProvider.close === 'function') rulesProvider.close() } catch (error) { auditSafe(audit, `continuity: rules provider close: ${short(error && error.message || error)}`) }
+      try { if (presenceProvider) presenceProvider.close() } catch (error) { auditSafe(audit, `continuity: presence provider close: ${short(error && error.message || error)}`) }
       try { await journal.close({ closeActor: false }) } catch (error) { auditSafe(audit, `continuity: journal close: ${short(error && error.message || error)}`) }
       try { await runtime.close() } catch (error) { auditSafe(audit, `continuity: runtime close: ${short(error && error.message || error)}`) }
     })()
     return closingPromise
   }
 
-  return Object.freeze({ enabled: true, initError: null, semanticProviderAvailable: typeof provider === 'function', register, quiesce, close, whenIdle, getRuntime: () => runtime, getJournal: () => journal, getAssembler: () => assembler, getBridge: () => bridge, getMeterObserver: () => meterObserver, getRealTokenizer: () => realTokenizer, getSemanticProvider: () => provider, getLastSemanticMetadata: () => lastSemanticMetadata, getRuleService: () => closed || quiescing ? null : ruleService, getRuleReviewer: () => closed || quiescing ? null : ruleReviewer, getRulesProvider: () => closed || quiescing ? null : rulesProvider, getAssociationProvider: () => closed || quiescing ? null : associationProvider, getPolisher: () => closed || quiescing ? null : polisher, getNominationService: () => closed || quiescing ? null : nominationService, getLifecycleGovernor: () => closed || quiescing ? null : lifecycleGovernor, getEmbeddingProvider: () => closed || quiescing ? null : localEmbeddingProvider, getEmbeddingIndex: () => embeddingCoordinator ? embeddingCoordinator.status() : null, getEmbeddingModels: () => embeddingModels, getMemoryService: () => closed || quiescing ? null : memoryService, getM4Dependencies: () => closed || quiescing ? null : ({ enabled: true, migrated: true, ruleService, polishService: polisher, memoryService, readService: runtime ? runtime.m4.read : null, flags: { continuityAssembly: true } }), get closed() { return closed }, get quiescing() { return quiescing } })
+  return Object.freeze({ enabled: true, initError: null, semanticProviderAvailable: typeof provider === 'function', register, quiesce, close, whenIdle, getRuntime: () => runtime, getJournal: () => journal, getAssembler: () => assembler, getBridge: () => bridge, getMeterObserver: () => meterObserver, getRealTokenizer: () => realTokenizer, getSemanticProvider: () => provider, getLastSemanticMetadata: () => lastSemanticMetadata, getRuleService: () => closed || quiescing ? null : ruleService, getRuleReviewer: () => closed || quiescing ? null : ruleReviewer, getRulesProvider: () => closed || quiescing ? null : rulesProvider, getAssociationProvider: () => closed || quiescing ? null : associationProvider, getPolisher: () => closed || quiescing ? null : polisher, getNominationService: () => closed || quiescing ? null : nominationService, getLifecycleGovernor: () => closed || quiescing ? null : lifecycleGovernor, getEmbeddingProvider: () => closed || quiescing ? null : localEmbeddingProvider, getEmbeddingIndex: () => embeddingCoordinator ? embeddingCoordinator.status() : null, getEmbeddingModels: () => embeddingModels, getMemoryService: () => closed || quiescing ? null : memoryService, getSoftMemoryService: () => closed || quiescing ? null : softMemoryService, getSoftMemoryExtractor: () => closed || quiescing ? null : softMemoryExtractor, getSoftTurnObserver: () => closed || quiescing ? null : softTurnObserver, getPresenceProvider: () => closed || quiescing ? null : presenceProvider, getTaskContinuityRuntime: () => closed || quiescing ? null : taskContinuityRuntime, getM4Dependencies: () => closed || quiescing ? null : ({ enabled: true, migrated: true, ruleService, polishService: polisher, memoryService, readService: runtime ? runtime.m4.read : null, flags: { continuityAssembly: true, softMemories: Boolean(v14ControlFacade && v14ControlFacade.flags.softMemories), taskContinuity: Boolean(v14ControlFacade && v14ControlFacade.flags.taskContinuity) }, v14: v14ControlFacade }), get closed() { return closed }, get quiescing() { return quiescing } })
 }
 
 export default createContinuityPluginRuntime

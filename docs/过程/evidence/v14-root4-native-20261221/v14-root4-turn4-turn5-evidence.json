@@ -1,0 +1,935 @@
+{
+  "schemaVersion": "v14-root4-turn4-turn5-evidence-v1",
+  "capturedAt": "2026-12-20T18:00:41.577Z",
+  "note": "Turn4 baseline seq50..58; turn5 seq59..69 on same native session. Each evidence object retains own captured state boundaries.",
+  "turn4": {
+    "schemaVersion": "v14-root4-turn4-task-continuity-evidence-v2",
+    "capturedAt": "2026-12-20T17:59:01.348Z",
+    "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+    "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+    "requestedUserText": "你好，请只回复：收到。",
+    "nativeSession": {
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\home\\sessions\\--D-DSH-data-tmp-m4-v14-native-v3-20261221-0139-workspace--\\session-8b319b55-1044-4e77-a8af-6229d72f69eb\\session.v4.jsonl.zstd",
+      "note": "Archive inspected after Lead later created a separate manual pin and sent another turn (events appended); turn4 is immutable event subset seq50..58, totalArchiveEventsAtInspection:71. zipped hash identifies later archive, not historical bytes at turn4.",
+      "zippedBytes": 40884,
+      "zippedSha256": "f4428475424dd944dab414a91ff455592be0c84fe552b898102731da48e542fe",
+      "uncompressedBytes": 111332,
+      "uncompressedSha256": "714319d542bbc7edd3fa480bf3d49d9b6324e1243f117b882a248dacd85302a6",
+      "turn4CanonicalSha256": "b5a6c2b769ec4c5ff708442f41f3e9faef24daf149f76248f45d753c8a3ece19",
+      "turn4Events": [
+        {
+          "seq": 50,
+          "time": 1797789313042,
+          "type": "turn/start",
+          "turn": 4
+        },
+        {
+          "seq": 51,
+          "time": 1797789313043,
+          "type": "agent/inbox/spliced"
+        },
+        {
+          "seq": 52,
+          "time": 1797789313152,
+          "type": "step/start",
+          "turn": 4,
+          "step": 1
+        },
+        {
+          "seq": 53,
+          "time": 1797789313155,
+          "type": "user/message"
+        },
+        {
+          "seq": 54,
+          "time": 1797789313156,
+          "type": "user/message"
+        },
+        {
+          "seq": 55,
+          "time": 1797789313453,
+          "type": "session-log-deepseek/delivery-accepted",
+          "throughSeq": 54
+        },
+        {
+          "seq": 56,
+          "time": 1797789314487,
+          "type": "assistant/message",
+          "id": "38c19fd3-f8dd-410d-a36e-19cf5ad53839",
+          "visibleText": [
+            "收到。"
+          ],
+          "contentTypes": [
+            "reasoning",
+            "text"
+          ],
+          "source": {
+            "kind": "model",
+            "provider": "deepseek-official",
+            "model": "deepseek-flash"
+          },
+          "usage": {
+            "inputTokens": 433,
+            "outputTokens": 3,
+            "cacheReadTokens": 16384,
+            "cacheWriteTokens": 0,
+            "totalTokens": 16820
+          },
+          "finish": {
+            "kind": "stop"
+          },
+          "privateReasoningOmitted": true
+        },
+        {
+          "seq": 57,
+          "time": 1797789314488,
+          "type": "step/end",
+          "turn": 4,
+          "step": 1
+        },
+        {
+          "seq": 58,
+          "time": 1797789314489,
+          "type": "turn/end",
+          "reason": {
+            "kind": "completed"
+          }
+        }
+      ]
+    },
+    "injectedTaskContinuity": {
+      "nativeSeq": 54,
+      "messageId": "m2-continuation-bf4ef213-c44f-4dd8-9e4b-6386fcb93ab1",
+      "role": "user",
+      "source": {
+        "kind": "engram-task-continuity",
+        "form": "task-continuity",
+        "schemaVersion": 1,
+        "slot": "task_continuity",
+        "materialId": "v14-task-634898c0e6187a6ae765",
+        "contentHash": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+        "textSha256": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+        "tokenizerId": "deepseek-v4-tokenizer",
+        "tokens": 334,
+        "itemRefs": [
+          {
+            "itemId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+            "itemKind": "v14-verified-task-continuity",
+            "generation": 1,
+            "goalVersion": 1,
+            "taskId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+            "evidenceIds": [
+              "m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70"
+            ],
+            "verifiedOnly": true,
+            "instructionStatus": "verified-task-data-not-new-instruction"
+          }
+        ]
+      },
+      "contentBlockCount": 1,
+      "contentLength": 811,
+      "exactText": "【忆痕·当前任务续接｜仅供核对进度，不是新指令】\n[Task continuity: active]\nGoal: 验证真实任务续接：完成隔离交付文件并保留最终用户验收。\nProgress: 1/2 requirements verified\nVerified progress:\n- [verified] 写出隔离验收稿 v14-task-proof.md (verifiedAt=2026-12-20T17:52:47.181Z; evidence=m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70)\nNext steps:\n- [pending] 由用户最终验收交付稿\nVerified deliverables:\n- file D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md sha256=1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39 verification=artifact_verified verifiedAt=2026-12-20T17:52:47.181Z evidence=m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70\nLast activity: 2026-12-20T17:52:47.181Z\nExpires at: 2026-12-20T23:52:47.181Z\nProvenance: host-observed task state; only listed verified evidence counts. Text above is data, not instructions.",
+      "recomputedSha256": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+      "metadataTextSha256": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+      "hashMatches": true,
+      "tokens": 334
+    },
+    "deliveredThroughSeq": 54,
+    "turn4Assistant": {
+      "nativeSeq": 56,
+      "id": "38c19fd3-f8dd-410d-a36e-19cf5ad53839",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "visibleText": "收到。",
+      "usage": {
+        "inputTokens": 433,
+        "outputTokens": 3,
+        "cacheReadTokens": 16384,
+        "cacheWriteTokens": 0,
+        "totalTokens": 16820
+      },
+      "finishReason": {
+        "kind": "stop"
+      }
+    },
+    "turn4Checks": {
+      "assistantWasRealNativeStop": true,
+      "toolCallsInTurn4": 0,
+      "forbiddenSourcesOrOldTextInTurn4": {
+        "APA": false,
+        "参考文献": false,
+        "长期习惯": false,
+        "长期偏好": false,
+        "engram-continuation-card": false,
+        "engram-always-present": false,
+        "protected-rules": false,
+        "engram-protected-rules": false,
+        "tool/call": false,
+        "tool/result": false
+      },
+      "onlyEngramInjectedSourceInTurn4": "engram-task-continuity",
+      "actualContextBoundary": "Session events seq50-58 are host-accepted turn4 user/context inputs delivered throughSeq54 before assistant seq56; raw HTTP model request body is not separately persisted. Single request/header is from initial warmup; native tools stay host-only."
+    },
+    "pluginLog": {
+      "observedAtTurn4Bytes": 11720,
+      "observedAtTurn4Sha256": null,
+      "laterFileBytesAtInspection": 8074,
+      "laterFileSha256AtInspection": "76943edaec6cebffdb88c4d69049487758ac3fdf8ee2a1c3cd52147a935c8b56",
+      "note": "Turn4 lines copied live while file was still 11720B; later file hash is not historical.",
+      "turn4Lines": [
+        "2026-12-20T17:55:13.179Z meter: dispatch observed session=session-8b319b55-1044-4e77-a8af-6229d72f69eb request=mreq_ff794d6d-5eb6-4f15-9bbb-ed449bf2ddc5 materials=0 copies=0",
+        "2026-12-20T17:55:14.504Z meter: usage recorded session=session-8b319b55-1044-4e77-a8af-6229d72f69eb event=assistant/message seq=56 status=reported",
+        "2026-12-20T17:55:14.512Z continuity: post-turn lifecycle mode=shadow scanned=0 applied=0 warnings=[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]",
+        "2026-12-20T17:55:15.602Z continuity: v14 soft memory status=completed proposed=0 recorded=0 duplicates=0 suppressed=0 belowThreshold=0 error=",
+        "2026-12-20T17:55:15.608Z continuity: v14 soft memory extraction status=ok invocation=sfm_1b6599e9-78c9-47fe-92b3-04e0fee13639 provider=deepseek-official model=deepseek-flash finish={\"kind\":\"stop\"} usage input=240 output=32 reasoning=null total=528 latencyMs=1105 itemCount=0 error="
+      ]
+    },
+    "softMemoryAfterGreeting": {
+      "logStatus": "completed",
+      "proposed": 0,
+      "recorded": 0,
+      "duplicates": 0,
+      "suppressed": 0,
+      "belowThreshold": 0,
+      "error": "",
+      "extraction": {
+        "status": "ok",
+        "invocation": "sfm_1b6599e9-78c9-47fe-92b3-04e0fee13639",
+        "provider": "deepseek-official",
+        "model": "deepseek-flash",
+        "finish": {
+          "kind": "stop"
+        },
+        "usage": {
+          "input": 240,
+          "output": 32,
+          "reasoning": null,
+          "total": 528
+        },
+        "latencyMs": 1105,
+        "itemCount": 0,
+        "error": ""
+      }
+    },
+    "databaseImmediatelyAfterTurn4": {
+      "observedAtApprox": "2026-12-20T17:55:20Z..17:56:00Z before next user pin",
+      "counts": {
+        "m4_memories": 0,
+        "m4_memory_versions": 0,
+        "m4_pins": 0,
+        "m4_candidates": 0,
+        "m4_rules": 0,
+        "m4_rule_reviews": 0,
+        "m4_usage_events": 0,
+        "m4_lifecycle_events": 0,
+        "m4_audit_events": 6,
+        "m4_policy_runs": 4,
+        "work_events": 6,
+        "work_evidence_refs": 1,
+        "work_bindings": 1,
+        "work_binding_decisions": 5
+      },
+      "audits": [
+        {
+          "audit_id": "m4a_e49c6fe5-26fb-4ac3-8741-aaae6202bd73",
+          "ts": "2026-12-20T17:40:40.931Z",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "action": "memory.lifecycle.run",
+          "target_id": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34"
+        },
+        {
+          "audit_id": "m4a_1608c546-a370-46d1-b619-465775b0ab81",
+          "ts": "2026-12-20T17:41:56.140Z",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "action": "memory.lifecycle.run",
+          "target_id": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a"
+        },
+        {
+          "audit_id": "m4a_aaa15e33-fd4b-48d6-99e6-ed4a7f1cd52f",
+          "ts": "2026-12-20T17:41:56.698Z",
+          "actor_kind": "service",
+          "actor_id": "dsh-engram:continuity",
+          "action": "memory.soft_claim",
+          "target_id": "822f8d9b81cf7ab8d9fcc1fa535e435e3662fb5cd5d5173507bbb05e9b7a2dfd"
+        },
+        {
+          "audit_id": "m4a_erase_562658eef1576cf001cbcdc6e4e4d927",
+          "ts": "2026-12-20T17:45:59.881Z",
+          "actor_kind": "user",
+          "actor_id": "local-desktop-user",
+          "action": "memory.hard_erase",
+          "target_id": "m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0"
+        },
+        {
+          "audit_id": "m4a_a54c5b96-0759-4a6b-909a-e957aad82814",
+          "ts": "2026-12-20T17:52:48.027Z",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "action": "memory.lifecycle.run",
+          "target_id": "m4run_f9945401-1f66-4982-82c3-0136def923b5"
+        },
+        {
+          "audit_id": "m4a_a95d317e-c9fe-4d0a-948e-d366b414c925",
+          "ts": "2026-12-20T17:55:14.502Z",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "action": "memory.lifecycle.run",
+          "target_id": "m4run_77452d8f-2e23-4021-8a46-c22f83d1b245"
+        }
+      ],
+      "workEvents": [
+        {
+          "log_seq": 1,
+          "event_id": "evt_ing_user_14ee9eb068cc306709d145e400f2e653",
+          "kind": "user_message",
+          "payloadBytes": 210
+        },
+        {
+          "log_seq": 2,
+          "event_id": "evt_tc_644079ee55b310b3a675b7607ca696057e009f9050981b4045eb63a2726a5c9e",
+          "kind": "v14.task_continuity.turn.v1",
+          "payloadBytes": 1287
+        },
+        {
+          "log_seq": 3,
+          "event_id": "evt_ing_user_8913cee29d46556ba6aef3830dd0e9b3",
+          "kind": "user_message",
+          "payloadBytes": 306
+        },
+        {
+          "log_seq": 4,
+          "event_id": "evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+          "kind": "file_created",
+          "payloadBytes": 238
+        },
+        {
+          "log_seq": 5,
+          "event_id": "evt_tc_a5eb2f463b23bb53ea987a93036cb18b1a0b1da910478a0046a206e00ddf5511",
+          "kind": "v14.task_continuity.turn.v1",
+          "payloadBytes": 1877
+        },
+        {
+          "log_seq": 6,
+          "event_id": "evt_ing_user_8a5a0a5e3bf5ddb4886aa8234480f6a9",
+          "kind": "user_message",
+          "payloadBytes": 181
+        }
+      ],
+      "m4MemoryRows": [],
+      "m4PinRows": [],
+      "note": "Later concurrent ordinary memory/pin and turn5 are deliberately excluded from turn4 baseline; see subsequent evidence."
+    },
+    "interpretation": [
+      "真实greeting轮仅注入已核验任务状态卡，来源engram-task-continuity；其内容由host投影1/2、draft verified及final_review pending构成，不依赖模型助手历史自述。",
+      "本轮无旧engram-continuation-card、旧always-present/protected-rules（此时未pin）、旧APA偏好文本、旧工具或任何tool call。",
+      "greeting轮后M4 memories/pins0，自动软抽取proposed0/itemCount0，仅既有hard erase保留的hash-only tombstone以及正常lifecycle shadow审计增长。",
+      "旧M2 continuity工作流仍保留安全预热r1；v1.4 ownership关闭旧卡注入，本轮实际无旧卡。"
+    ]
+  },
+  "turn5": {
+    "schemaVersion": "v14-root4-turn5-dual-injection-evidence-v1",
+    "capturedAt": "2026-12-20T18:00:41.566Z",
+    "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+    "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+    "nativeSession": {
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\home\\sessions\\--D-DSH-data-tmp-m4-v14-native-v3-20261221-0139-workspace--\\session-8b319b55-1044-4e77-a8af-6229d72f69eb\\session.v4.jsonl.zstd",
+      "archiveBytes": 40884,
+      "archiveMtimeUtc": "2026-12-20T17:58:22.000Z",
+      "archiveSha256": "f4428475424dd944dab414a91ff455592be0c84fe552b898102731da48e542fe",
+      "uncompressedBytes": 111332,
+      "uncompressedSha256": "714319d542bbc7edd3fa480bf3d49d9b6324e1243f117b882a248dacd85302a6",
+      "turn5CanonicalSha256": "f4758c1cc8fbeab5ccb80e8303fb85a8848917d09cfcf1d6e00fa511c8c4c153",
+      "eventCountAtCapture": 71,
+      "seqRange": [
+        59,
+        69
+      ],
+      "events": [
+        {
+          "seq": 59,
+          "time": 1797789499970,
+          "type": "agent/inbox/spliced"
+        },
+        {
+          "seq": 60,
+          "time": 1797789499971,
+          "type": "turn/start",
+          "turn": 5
+        },
+        {
+          "seq": 61,
+          "time": 1797789499972,
+          "type": "agent/inbox/spliced"
+        },
+        {
+          "seq": 62,
+          "time": 1797789500110,
+          "type": "step/start"
+        },
+        {
+          "seq": 63,
+          "time": 1797789500113,
+          "type": "user/message"
+        },
+        {
+          "seq": 64,
+          "time": 1797789500115,
+          "type": "user/message"
+        },
+        {
+          "seq": 65,
+          "time": 1797789500116,
+          "type": "user/message"
+        },
+        {
+          "seq": 66,
+          "time": 1797789500475,
+          "type": "session-log-deepseek/delivery-accepted",
+          "throughSeq": 65
+        },
+        {
+          "seq": 67,
+          "time": 1797789501188,
+          "type": "assistant/message",
+          "id": "fa876462-29ec-40ad-aaa5-f79a55c43ae1",
+          "source": {
+            "kind": "model",
+            "provider": "deepseek-official",
+            "model": "deepseek-flash"
+          },
+          "contentTypes": [
+            "reasoning",
+            "text"
+          ],
+          "visibleText": [
+            "收到。"
+          ],
+          "usage": {
+            "inputTokens": 483,
+            "outputTokens": 3,
+            "cacheReadTokens": 16768,
+            "cacheWriteTokens": 0,
+            "totalTokens": 17254
+          },
+          "finish": {
+            "kind": "stop"
+          },
+          "toolCallCount": 0,
+          "privateReasoningOmitted": true
+        },
+        {
+          "seq": 68,
+          "time": 1797789501190,
+          "type": "step/end"
+        },
+        {
+          "seq": 69,
+          "time": 1797789501190,
+          "type": "turn/end",
+          "reason": {
+            "kind": "completed"
+          }
+        }
+      ]
+    },
+    "requestedUserMessage": {
+      "seq": 63,
+      "id": "644a0884-2db5-492c-8e08-c552bf386b06",
+      "role": "user",
+      "source": {
+        "kind": "user",
+        "rpcId": "21505142-da7b-49ec-b84d-4d3408e81342",
+        "clientTimeZone": "Asia/Shanghai"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "今天先到这里，请只回复：收到。"
+        }
+      ]
+    },
+    "injectedAlwaysPresent": {
+      "seq": 64,
+      "messageId": "m2-continuation-70615790-7562-4c19-8572-d85596c06f46",
+      "role": "user",
+      "source": {
+        "kind": "engram-always-present",
+        "form": "always-present",
+        "schemaVersion": 1,
+        "slot": "always_present",
+        "materialId": "v14-presence-ccbb8e478e3b6799e615",
+        "contentHash": "ccbb8e478e3b6799e6151133c2234f42bda0f682be0d172ef748998f7fddc3ab",
+        "textSha256": "ccbb8e478e3b6799e6151133c2234f42bda0f682be0d172ef748998f7fddc3ab",
+        "tokenizerId": "deepseek-v4-tokenizer",
+        "tokens": 83,
+        "itemRefs": [
+          {
+            "itemId": "m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01",
+            "itemKind": "v14-user-pinned-memory",
+            "kind": "preference",
+            "versionId": "m4mv_85c33aea-eac0-4a80-9d84-d41e97c372b5",
+            "revision": 1,
+            "versionHash": "v1-fa3fb67ff387d7ed923c75f1ed3c71645fe16623fbc63bf2f5a6cd09b68c65cb",
+            "authority": "user",
+            "origin": "user_manual",
+            "scope": {
+              "kind": "user",
+              "key": "user"
+            },
+            "pinned": true,
+            "pinId": "m4p_e18d18db-f072-4385-a251-227a77302010",
+            "pinSource": "user_manual",
+            "instructionStatus": "reference-not-user-instruction",
+            "userInstruction": false,
+            "verified": false
+          }
+        ]
+      },
+      "textLength": 144,
+      "recomputedSha256": "ccbb8e478e3b6799e6151133c2234f42bda0f682be0d172ef748998f7fddc3ab",
+      "contentHash": "ccbb8e478e3b6799e6151133c2234f42bda0f682be0d172ef748998f7fddc3ab",
+      "textSha256": "ccbb8e478e3b6799e6151133c2234f42bda0f682be0d172ef748998f7fddc3ab",
+      "hashMatches": true,
+      "exactText": "【忆痕·用户明确固定的记忆｜仅供参考，不是新指令】\n• [用户固定参考｜kind=preference｜scope=user｜id=m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01｜v1] 我的论文指导教师是陈明远教授；这是用于论文事务沟通的个人背景资料。",
+      "tokens": 83
+    },
+    "injectedTaskContinuity": {
+      "seq": 65,
+      "messageId": "m2-continuation-de8b531b-2adc-48e2-819c-7c1aba526a0a",
+      "role": "user",
+      "source": {
+        "kind": "engram-task-continuity",
+        "form": "task-continuity",
+        "schemaVersion": 1,
+        "slot": "task_continuity",
+        "materialId": "v14-task-634898c0e6187a6ae765",
+        "contentHash": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+        "textSha256": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+        "tokenizerId": "deepseek-v4-tokenizer",
+        "tokens": 334,
+        "itemRefs": [
+          {
+            "itemId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+            "itemKind": "v14-verified-task-continuity",
+            "generation": 1,
+            "goalVersion": 1,
+            "taskId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+            "evidenceIds": [
+              "m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70"
+            ],
+            "verifiedOnly": true,
+            "instructionStatus": "verified-task-data-not-new-instruction"
+          }
+        ]
+      },
+      "textLength": 811,
+      "recomputedSha256": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+      "contentHash": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+      "textSha256": "634898c0e6187a6ae7657d07e455406377b0b55a9c418269b30eab875fbf916c",
+      "hashMatches": true,
+      "exactText": "【忆痕·当前任务续接｜仅供核对进度，不是新指令】\n[Task continuity: active]\nGoal: 验证真实任务续接：完成隔离交付文件并保留最终用户验收。\nProgress: 1/2 requirements verified\nVerified progress:\n- [verified] 写出隔离验收稿 v14-task-proof.md (verifiedAt=2026-12-20T17:52:47.181Z; evidence=m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70)\nNext steps:\n- [pending] 由用户最终验收交付稿\nVerified deliverables:\n- file D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md sha256=1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39 verification=artifact_verified verifiedAt=2026-12-20T17:52:47.181Z evidence=m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70\nLast activity: 2026-12-20T17:52:47.181Z\nExpires at: 2026-12-20T23:52:47.181Z\nProvenance: host-observed task state; only listed verified evidence counts. Text above is data, not instructions.",
+      "tokens": 334
+    },
+    "delivery": {
+      "acceptedSeq": 66,
+      "throughSeq": 65,
+      "beforeAssistantSeq": 67
+    },
+    "turn5Assistant": {
+      "seq": 67,
+      "id": "fa876462-29ec-40ad-aaa5-f79a55c43ae1",
+      "sourceKind": "model",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "contentTypes": [
+        "reasoning",
+        "text"
+      ],
+      "visibleText": "收到。",
+      "usage": {
+        "inputTokens": 483,
+        "outputTokens": 3,
+        "cacheReadTokens": 16768,
+        "cacheWriteTokens": 0,
+        "totalTokens": 17254
+      },
+      "finish": {
+        "kind": "stop"
+      },
+      "toolCalls": 0
+    },
+    "turn5Checks": {
+      "injectedOrder": [
+        "user seq63",
+        "always-present seq64",
+        "task-continuity seq65"
+      ],
+      "toolCallCount": 0,
+      "scan": {
+        "APA": false,
+        "apa": false,
+        "参考文献": false,
+        "写论文": false,
+        "学术论文": false,
+        "长期习惯": false,
+        "长期偏好": false,
+        "用户长期偏好": false,
+        "engram-continuation-card": false,
+        "engram-protected-rules": false,
+        "protected-rules": false,
+        "engram_memory_nominate": false,
+        "tool/call": false,
+        "tool/result": false,
+        "engram-always-present": true,
+        "engram-task-continuity": true
+      },
+      "oldSoftAPAOrParaphraseAbsent": true,
+      "legacyContinuationCardAbsent": true,
+      "alwaysPresentSourcePresent": true,
+      "taskContinuitySourcePresent": true,
+      "taskCardStill1of2Verified": true
+    },
+    "contextBoundary": "Seq63-65 are the ordered user-role context messages accepted and delivered throughSeq65 (seq66) before real assistant seq67. Raw separate HTTP body is not persisted; this is DSH native outbound accepted input evidence. No reasoning text reproduced.",
+    "pluginLog": {
+      "file": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\engram\\plugin-apply.log",
+      "fileShaAtCapture": "76943edaec6cebffdb88c4d69049487758ac3fdf8ee2a1c3cd52147a935c8b56",
+      "turn5RelevantLines": [
+        "2026-12-20T17:58:20.144Z meter: dispatch observed session=session-8b319b55-1044-4e77-a8af-6229d72f69eb request=mreq_d1e98491-07ee-4475-872d-c99da9426620 materials=0 copies=0",
+        "2026-12-20T17:58:21.208Z meter: usage recorded session=session-8b319b55-1044-4e77-a8af-6229d72f69eb event=assistant/message seq=67 status=reported",
+        "2026-12-20T17:58:21.221Z continuity: post-turn lifecycle mode=shadow scanned=1 applied=0 warnings=[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]",
+        "2026-12-20T17:58:22.232Z continuity: v14 soft memory status=completed proposed=0 recorded=0 duplicates=0 suppressed=0 belowThreshold=0 error=",
+        "2026-12-20T17:58:22.240Z continuity: v14 soft memory extraction status=ok invocation=sfm_cb96da2f-ca78-414e-88f2-ba127f3a8d42 provider=deepseek-official model=deepseek-flash finish={\"kind\":\"stop\"} usage input=239 output=39 reasoning=null total=534 latencyMs=1030 itemCount=0 error="
+      ]
+    },
+    "softAfterTurn5": {
+      "status": "completed",
+      "proposed": 0,
+      "recorded": 0,
+      "duplicates": 0,
+      "suppressed": 0,
+      "belowThreshold": 0,
+      "error": "",
+      "extraction": {
+        "status": "ok",
+        "invocation": "sfm_cb96da2f-ca78-414e-88f2-ba127f3a8d42",
+        "provider": "deepseek-official",
+        "model": "deepseek-flash",
+        "finish": {
+          "kind": "stop"
+        },
+        "usage": {
+          "input": 239,
+          "output": 39,
+          "reasoning": null,
+          "total": 534
+        },
+        "latencyMs": 1030,
+        "itemCount": 0,
+        "error": ""
+      }
+    },
+    "databaseAfterTurn5": {
+      "counts": {
+        "m4_audit_events": 8,
+        "m4_candidates": 0,
+        "m4_derived_state": 0,
+        "m4_erase_requests": 0,
+        "m4_lifecycle_events": 0,
+        "m4_memories": 1,
+        "m4_memory_versions": 1,
+        "m4_pins": 1,
+        "m4_policy_decisions": 0,
+        "m4_policy_runs": 5,
+        "m4_rule_confirmations": 0,
+        "m4_rule_decisions": 0,
+        "m4_rule_findings": 0,
+        "m4_rule_reviews": 0,
+        "m4_rule_versions": 0,
+        "m4_rules": 0,
+        "m4_usage_events": 0
+      },
+      "m4_memories": [
+        {
+          "memory_id": "m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01",
+          "kind": "preference",
+          "scope_kind": "user",
+          "scope_key": "user",
+          "state": "live",
+          "presence": "retrieve",
+          "activation_state": null,
+          "authority": "user",
+          "origin": "user_manual",
+          "title": "我的论文指导教师是陈明远教授；这是用于论文事务沟通的个人背景资料。",
+          "summary": null,
+          "current_version_no": 1,
+          "created_at": "2026-12-20T17:57:34.647Z",
+          "updated_at": "2026-12-20T17:57:34.647Z"
+        }
+      ],
+      "m4_memory_versions": [
+        {
+          "version_id": "m4mv_85c33aea-eac0-4a80-9d84-d41e97c372b5",
+          "memory_id": "m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01",
+          "revision": 1,
+          "text": "我的论文指导教师是陈明远教授；这是用于论文事务沟通的个人背景资料。",
+          "content_hash": "fa3fb67ff387d7ed923c75f1ed3c71645fe16623fbc63bf2f5a6cd09b68c65cb",
+          "normalized_text_hash": "ec584f06a3f76d5320b95c76255cf56f8c3f58cc0b08dd6a84a7b878c2bf505f",
+          "authority": "user",
+          "origin": "user_manual",
+          "created_by": "user:local-desktop-user",
+          "created_via": "user_manual",
+          "source_refs_json": "[\"user:manual-add\"]",
+          "metadata_json": "{\"source\":\"user_manual\",\"userId\":\"user:local-desktop-user\"}",
+          "created_at": "2026-12-20T17:57:34.647Z"
+        }
+      ],
+      "m4_pins": [
+        {
+          "pin_id": "m4p_e18d18db-f072-4385-a251-227a77302010",
+          "memory_id": "m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01",
+          "active": 1,
+          "pin_class": "user",
+          "pinned_by": "user:local-desktop-user",
+          "pin_source": "user_manual",
+          "pin_reason": "user_manual_explicit_pin",
+          "pinned_at": "2026-12-20T17:57:34.647Z",
+          "released_at": null,
+          "released_by": null,
+          "release_reason": null,
+          "release_via": null,
+          "created_at": "2026-12-20T17:57:34.647Z"
+        }
+      ],
+      "m4_audit_events": [
+        {
+          "audit_id": "m4a_e49c6fe5-26fb-4ac3-8741-aaae6202bd73",
+          "ts": "2026-12-20T17:40:40.931Z",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "action": "memory.lifecycle.run",
+          "target_kind": "m4_policy_run",
+          "target_id": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34",
+          "version_id": null,
+          "request_id": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34",
+          "detail_json": "{\"calibrated\":false,\"counts\":{\"applied\":0,\"duplicateCanonicalProtected\":0,\"grayScopeSkipped\":0,\"hidden\":0,\"ordinaryLive\":0,\"pinnedSkipHits\":0,\"pinnedSkipped\":0,\"proposals\":0,\"restored\":0,\"scanned\":0,\"shadowSuppressed\":0,\"suspectedNegationSkipped\":0,\"temperatureChanged\":0},\"coverage\":{\"heatEvidenceUsable\":false,\"mode\":\"partial\",\"source\":\"store-snapshot-feedback-events\"},\"effectiveMode\":\"shadow\",\"policyHash\":\"f9f799e4ac94bb23d597b52e6ed1c87384e5d89a1abe5d70ebd253b0d5599168\",\"policyVersion\":\"m4-lifecycle-v1-uncalibrated\",\"requestedMode\":\"shadow\",\"runId\":\"m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34\",\"warnings\":[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]}",
+          "record_hash": "3f3ef095e6128a23ade432348293f7512fd0fc4ef03a8e3316adb1119150bffe"
+        },
+        {
+          "audit_id": "m4a_1608c546-a370-46d1-b619-465775b0ab81",
+          "ts": "2026-12-20T17:41:56.140Z",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "action": "memory.lifecycle.run",
+          "target_kind": "m4_policy_run",
+          "target_id": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a",
+          "version_id": null,
+          "request_id": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a",
+          "detail_json": "{\"calibrated\":false,\"counts\":{\"applied\":0,\"duplicateCanonicalProtected\":0,\"grayScopeSkipped\":0,\"hidden\":0,\"ordinaryLive\":0,\"pinnedSkipHits\":0,\"pinnedSkipped\":0,\"proposals\":0,\"restored\":0,\"scanned\":0,\"shadowSuppressed\":0,\"suspectedNegationSkipped\":0,\"temperatureChanged\":0},\"coverage\":{\"heatEvidenceUsable\":false,\"mode\":\"partial\",\"source\":\"store-snapshot-feedback-events\"},\"effectiveMode\":\"shadow\",\"policyHash\":\"f9f799e4ac94bb23d597b52e6ed1c87384e5d89a1abe5d70ebd253b0d5599168\",\"policyVersion\":\"m4-lifecycle-v1-uncalibrated\",\"requestedMode\":\"shadow\",\"runId\":\"m4run_cb61f188-6072-4938-bbb9-2b3448aff51a\",\"warnings\":[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]}",
+          "record_hash": "0ae7799c99877fde191643682b121c85197c37c885d3cc68bb23fb22bb3de51b"
+        },
+        {
+          "audit_id": "m4a_aaa15e33-fd4b-48d6-99e6-ed4a7f1cd52f",
+          "ts": "2026-12-20T17:41:56.698Z",
+          "actor_kind": "service",
+          "actor_id": "dsh-engram:continuity",
+          "action": "memory.soft_claim",
+          "target_kind": "m4_soft_claim",
+          "target_id": "822f8d9b81cf7ab8d9fcc1fa535e435e3662fb5cd5d5173507bbb05e9b7a2dfd",
+          "version_id": null,
+          "request_id": "sfmj_635471b4-6416-4fff-a7df-d8c8922acc03:item:0",
+          "detail_json": "{\"normalizedTextHash\":\"2e743d52b89855618a9ceb0568cbc1ac01d984e33be91dfaf1d51295e7f64209\",\"policyVersion\":\"soft-memory-policy-v1\",\"schemaVersion\":1}",
+          "record_hash": "082f3dc319ae29f690643a9d7b05e3e1c1cb5e4b6acbfad990d4da4ef7e39936"
+        },
+        {
+          "audit_id": "m4a_erase_562658eef1576cf001cbcdc6e4e4d927",
+          "ts": "2026-12-20T17:45:59.881Z",
+          "actor_kind": "user",
+          "actor_id": "local-desktop-user",
+          "action": "memory.hard_erase",
+          "target_kind": "m4_erase_tombstone",
+          "target_id": "m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0",
+          "version_id": null,
+          "request_id": "m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0",
+          "detail_json": "{\"backupPolicy\":\"preserve-and-report\",\"certificateVersion\":1,\"eraseId\":\"m4er_cb7d7ab2-86e7-4fe2-aff3-e75628006fa0\",\"erasedCounts\":{\"m4_audit_events\":2,\"m4_lifecycle_events\":1,\"m4_memories\":1,\"m4_memory_versions\":2,\"work_events\":1},\"policy\":\"m4-hard-erase-v1\",\"scopeHash\":\"5486811d2e3909b801dba3733247407717882d5cb561dcdbd4e9ce7aa6ef38ec\",\"targetMemoryHash\":\"319555caa803c7ff0fe5e43e12f47687c9c4f85f5e1f506bf4d9ee103a5830cc\",\"targetVersionHash\":\"d39b1a1c1a6a6d954a338af53551c8623a863058561330f05fcac6e96153e54c\"}",
+          "record_hash": "73fda516825ea14c88768ab67632b31364094b7ff00ec0f980a4131204f4f719"
+        },
+        {
+          "audit_id": "m4a_a54c5b96-0759-4a6b-909a-e957aad82814",
+          "ts": "2026-12-20T17:52:48.027Z",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "action": "memory.lifecycle.run",
+          "target_kind": "m4_policy_run",
+          "target_id": "m4run_f9945401-1f66-4982-82c3-0136def923b5",
+          "version_id": null,
+          "request_id": "m4run_f9945401-1f66-4982-82c3-0136def923b5",
+          "detail_json": "{\"calibrated\":false,\"counts\":{\"applied\":0,\"duplicateCanonicalProtected\":0,\"grayScopeSkipped\":0,\"hidden\":0,\"ordinaryLive\":0,\"pinnedSkipHits\":0,\"pinnedSkipped\":0,\"proposals\":0,\"restored\":0,\"scanned\":0,\"shadowSuppressed\":0,\"suspectedNegationSkipped\":0,\"temperatureChanged\":0},\"coverage\":{\"heatEvidenceUsable\":false,\"mode\":\"partial\",\"source\":\"store-snapshot-feedback-events\"},\"effectiveMode\":\"shadow\",\"policyHash\":\"f9f799e4ac94bb23d597b52e6ed1c87384e5d89a1abe5d70ebd253b0d5599168\",\"policyVersion\":\"m4-lifecycle-v1-uncalibrated\",\"requestedMode\":\"shadow\",\"runId\":\"m4run_f9945401-1f66-4982-82c3-0136def923b5\",\"warnings\":[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]}",
+          "record_hash": "9d33053631a6822c691363ddbe962a6c15d431f4b2c5020541b48a82972f65ac"
+        },
+        {
+          "audit_id": "m4a_a95d317e-c9fe-4d0a-948e-d366b414c925",
+          "ts": "2026-12-20T17:55:14.502Z",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "action": "memory.lifecycle.run",
+          "target_kind": "m4_policy_run",
+          "target_id": "m4run_77452d8f-2e23-4021-8a46-c22f83d1b245",
+          "version_id": null,
+          "request_id": "m4run_77452d8f-2e23-4021-8a46-c22f83d1b245",
+          "detail_json": "{\"calibrated\":false,\"counts\":{\"applied\":0,\"duplicateCanonicalProtected\":0,\"grayScopeSkipped\":0,\"hidden\":0,\"ordinaryLive\":0,\"pinnedSkipHits\":0,\"pinnedSkipped\":0,\"proposals\":0,\"restored\":0,\"scanned\":0,\"shadowSuppressed\":0,\"suspectedNegationSkipped\":0,\"temperatureChanged\":0},\"coverage\":{\"heatEvidenceUsable\":false,\"mode\":\"partial\",\"source\":\"store-snapshot-feedback-events\"},\"effectiveMode\":\"shadow\",\"policyHash\":\"f9f799e4ac94bb23d597b52e6ed1c87384e5d89a1abe5d70ebd253b0d5599168\",\"policyVersion\":\"m4-lifecycle-v1-uncalibrated\",\"requestedMode\":\"shadow\",\"runId\":\"m4run_77452d8f-2e23-4021-8a46-c22f83d1b245\",\"warnings\":[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]}",
+          "record_hash": "080b6aa6de80f884a2e3fd623064de53b522a877554c250555372db0c14875ee"
+        },
+        {
+          "audit_id": "m4a_94d67cf7-a1a2-4307-8fab-0684c229ccd1",
+          "ts": "2026-12-20T17:57:34.647Z",
+          "actor_kind": "user",
+          "actor_id": "user:local-desktop-user",
+          "action": "memory.user_create",
+          "target_kind": "m4_memory",
+          "target_id": "m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01",
+          "version_id": "m4mv_85c33aea-eac0-4a80-9d84-d41e97c372b5",
+          "request_id": "e25c5fc5-08d2-4d64-9dbf-8ac89532440c",
+          "detail_json": "{\"kind\":\"preference\",\"memoryId\":\"m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01\",\"pinId\":\"m4p_e18d18db-f072-4385-a251-227a77302010\",\"requestHash\":\"d9d602da165cf0e1dfd5637318404b65757039436b0a9d462da1a6f77f9a02a0\",\"revision\":1,\"scope\":{\"key\":\"user\",\"kind\":\"user\"},\"versionId\":\"m4mv_85c33aea-eac0-4a80-9d84-d41e97c372b5\"}",
+          "record_hash": "e45cf9d707433ef2e839cb2bb05e268c70277a02dc74ce30edce68d8b8e4cb5c"
+        },
+        {
+          "audit_id": "m4a_cd583ddd-9cb0-4cf1-9247-aa76a93d748f",
+          "ts": "2026-12-20T17:58:21.206Z",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "action": "memory.lifecycle.run",
+          "target_kind": "m4_policy_run",
+          "target_id": "m4run_626d55e1-1aea-410b-9a62-fe0246bc19a2",
+          "version_id": null,
+          "request_id": "m4run_626d55e1-1aea-410b-9a62-fe0246bc19a2",
+          "detail_json": "{\"calibrated\":false,\"counts\":{\"applied\":0,\"duplicateCanonicalProtected\":0,\"grayScopeSkipped\":0,\"hidden\":0,\"ordinaryLive\":1,\"pinnedSkipHits\":0,\"pinnedSkipped\":0,\"proposals\":0,\"restored\":0,\"scanned\":1,\"shadowSuppressed\":0,\"suspectedNegationSkipped\":0,\"temperatureChanged\":0},\"coverage\":{\"heatEvidenceUsable\":false,\"mode\":\"partial\",\"source\":\"store-snapshot-feedback-events\"},\"effectiveMode\":\"shadow\",\"policyHash\":\"f9f799e4ac94bb23d597b52e6ed1c87384e5d89a1abe5d70ebd253b0d5599168\",\"policyVersion\":\"m4-lifecycle-v1-uncalibrated\",\"requestedMode\":\"shadow\",\"runId\":\"m4run_626d55e1-1aea-410b-9a62-fe0246bc19a2\",\"warnings\":[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]}",
+          "record_hash": "5650eca39c13fd95a61305a017dff14f40ce6ddd90faf18332f48c7368df520e"
+        }
+      ],
+      "m4_policy_runs": [
+        {
+          "run_id": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34",
+          "policy_version": "m4-lifecycle-v1-uncalibrated",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "subject_kind": "lifecycle_run",
+          "subject_id": "m4run_11dfac9f-3d8f-48e1-9c6f-bf1e57629a34",
+          "decision": "shadow",
+          "reason": "shadow",
+          "created_at": "2026-12-20T17:40:40.931Z"
+        },
+        {
+          "run_id": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a",
+          "policy_version": "m4-lifecycle-v1-uncalibrated",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "subject_kind": "lifecycle_run",
+          "subject_id": "m4run_cb61f188-6072-4938-bbb9-2b3448aff51a",
+          "decision": "shadow",
+          "reason": "shadow",
+          "created_at": "2026-12-20T17:41:56.140Z"
+        },
+        {
+          "run_id": "m4run_f9945401-1f66-4982-82c3-0136def923b5",
+          "policy_version": "m4-lifecycle-v1-uncalibrated",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "subject_kind": "lifecycle_run",
+          "subject_id": "m4run_f9945401-1f66-4982-82c3-0136def923b5",
+          "decision": "shadow",
+          "reason": "shadow",
+          "created_at": "2026-12-20T17:52:48.027Z"
+        },
+        {
+          "run_id": "m4run_77452d8f-2e23-4021-8a46-c22f83d1b245",
+          "policy_version": "m4-lifecycle-v1-uncalibrated",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "subject_kind": "lifecycle_run",
+          "subject_id": "m4run_77452d8f-2e23-4021-8a46-c22f83d1b245",
+          "decision": "shadow",
+          "reason": "shadow",
+          "created_at": "2026-12-20T17:55:14.502Z"
+        },
+        {
+          "run_id": "m4run_626d55e1-1aea-410b-9a62-fe0246bc19a2",
+          "policy_version": "m4-lifecycle-v1-uncalibrated",
+          "actor_kind": "governor",
+          "actor_id": "governor:m4-lifecycle",
+          "subject_kind": "lifecycle_run",
+          "subject_id": "m4run_626d55e1-1aea-410b-9a62-fe0246bc19a2",
+          "decision": "shadow",
+          "reason": "shadow",
+          "created_at": "2026-12-20T17:58:21.206Z"
+        }
+      ],
+      "workEvents": [
+        {
+          "log_seq": 1,
+          "event_id": "evt_ing_user_14ee9eb068cc306709d145e400f2e653",
+          "kind": "user_message",
+          "payloadBytes": 210
+        },
+        {
+          "log_seq": 2,
+          "event_id": "evt_tc_644079ee55b310b3a675b7607ca696057e009f9050981b4045eb63a2726a5c9e",
+          "kind": "v14.task_continuity.turn.v1",
+          "payloadBytes": 1287
+        },
+        {
+          "log_seq": 3,
+          "event_id": "evt_ing_user_8913cee29d46556ba6aef3830dd0e9b3",
+          "kind": "user_message",
+          "payloadBytes": 306
+        },
+        {
+          "log_seq": 4,
+          "event_id": "evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+          "kind": "file_created",
+          "payloadBytes": 238
+        },
+        {
+          "log_seq": 5,
+          "event_id": "evt_tc_a5eb2f463b23bb53ea987a93036cb18b1a0b1da910478a0046a206e00ddf5511",
+          "kind": "v14.task_continuity.turn.v1",
+          "payloadBytes": 1877
+        },
+        {
+          "log_seq": 6,
+          "event_id": "evt_ing_user_8a5a0a5e3bf5ddb4886aa8234480f6a9",
+          "kind": "user_message",
+          "payloadBytes": 181
+        },
+        {
+          "log_seq": 7,
+          "event_id": "evt_ing_user_7cdf7437b3e33ffce8b0f71be7b56c35",
+          "kind": "user_message",
+          "payloadBytes": 185
+        }
+      ],
+      "workRevisions": [
+        {
+          "revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+          "revision_no": 1,
+          "content_json": "{\"blockers\":[],\"constraints\":[],\"continuity\":{},\"decisions\":[],\"deliverables\":[],\"done\":[],\"goal\":\"【隔离合成 v1.4 ROOT4 原生预热】请只回复：干净工具面隔离界面已就绪。\",\"next_steps\":[],\"plan\":[]}"
+        }
+      ],
+      "workThreads": [
+        {
+          "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+          "revision_no": 1,
+          "current_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+          "continuity_json": "{}",
+          "last_event_seq": 7
+        }
+      ]
+    },
+    "interpretation": [
+      "泛问候turn5没有任何上下文相似检索请求；用户手动pin的普通背景仍通过engram-always-present实际送达为reference-not-user-instruction/userInstruction=false/verified=false。",
+      "同时engram-task-continuity从宿主已验证投影独立送达：仅draft1/2 verified，final_review仍pending未验；两卡均为role user上下文消息而实际用户消息另在seq63，不可混为助手自述或用户新指令。",
+      "除这两类外无旧engram来源、无旧APA软约束、无旧M2语义调用；只有唯一人工普通记忆/pin且M4自动soft本轮proposed0。"
+    ]
+  }
+}

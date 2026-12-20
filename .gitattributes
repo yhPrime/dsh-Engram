@@ -26,3 +26,6 @@ docs/过程/evidence/m4-remediation-2026-12-20/* -text -eol
 
 # M4 v3 unseen-v3 真实原始报告、派生审计与日志逐字节留证。
 docs/过程/evidence/m4-rule-unseen-v3-real-20261220/* -text -eol
+
+# v1.4 ROOT4 原生隔离验收报告、脱敏证据和截图按归档字节保留，不转码行尾。
+docs/过程/evidence/v14-root4-native-20261221/* -text -eol

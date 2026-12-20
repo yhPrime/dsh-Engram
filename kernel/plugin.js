@@ -83,12 +83,20 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
   const continuityRuntimeFactoryOverride = testInternals && typeof testInternals.createContinuityPluginRuntime === 'function' ? testInternals.createContinuityPluginRuntime : null
   const baseConfig = createConfigView(rawConfig)
   const continuityMode = normalizeContinuityMode(baseConfig.continuityAssembly)
+  // v1.4 is the user-approved replacement for model-initiated permanent protection. When any
+  // v1.4 channel is explicitly on, do not expose the legacy nomination tool or honour an
+  // injected legacy nomination bridge: soft notes are ordinary/retrievable and pins require
+  // an explicit user action. Legacy continuity-only deployments keep their old contract.
+  // Decoupled from continuityMode: even a partial/misapplied v1.4 configuration must not
+  // fall back to model-initiated permanent nomination. No v1.4 runtime is created here.
+  const v14OwnsMemoryPath = [baseConfig.v14SoftMemory, baseConfig.v14AlwaysPresent, baseConfig.v14TaskContinuity].some((value) => value === 'on')
   // Trusted composition only: the model-facing nomination tool is present only when
   // governed continuity is explicitly enabled. It delegates to the same M4 runtime
   // and never exposes that runtime or its writer to tool arguments.
   let m4NominationBridge = null
   const config = new Proxy(baseConfig, {
     get(target, key, receiver) {
+      if (key === 'm4Nomination' && v14OwnsMemoryPath) return undefined
       if (key === 'm4Nomination' && continuityMode === 'on') {
         const explicit = target.m4Nomination
         if (explicit !== undefined) return explicit
@@ -114,11 +122,15 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
   let defineTool = (definition) => definition
   // 首次安装 / 换到全新目录：开箱即用的默认主分类。
   // 已有业务类型或经验时 ensureDefaultTypes 自己会跳过，不覆盖用户数据。
-  try {
-    const seeded = ensureDefaultTypes(resolveEngramDataDir(config))
-    audit(config, `apply: default types ensured (${seeded.types.length})`)
-  } catch (error) {
-    audit(config, `apply: default types failed: ${error && error.message ? error.message : String(error)}`)
+  if (v14OwnsMemoryPath) {
+    audit(config, 'apply: v1.4 owns memory path; legacy library initialisation skipped')
+  } else {
+    try {
+      const seeded = ensureDefaultTypes(resolveEngramDataDir(config))
+      audit(config, `apply: default types ensured (${seeded.types.length})`)
+    } catch (error) {
+      audit(config, `apply: default types failed: ${error && error.message ? error.message : String(error)}`)
+    }
   }
   try {
     const toolsSdk = await import('@deepseek-ai/dsh-tools')
@@ -127,7 +139,13 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
     // 宿主未暴露该入口时保持纯对象定义。
   }
 
-  const tools = createTools(config, defineTool)
+  // v1.4 owns both automatic soft capture and the model-facing memory surface. The legacy
+  // experience tools are not read-only (record/type/family/object/consolidate/review/feedback
+  // mutate the old library; recall also writes usage and may mutate retrieval counters). A
+  // real native session proved that merely hiding nomination still lets the model call
+  // engram_record and persist an unrequested legacy copy. Do not construct or register any
+  // of them in v1.4 mode, including on a partial configuration where continuity is off.
+  const tools = v14OwnsMemoryPath ? [] : createTools(config, defineTool)
   // 自动记录钩子（0.24.1 引入 / 0.51 B-06 默认开）：回合收尾时把交付过程落成一条经验；关掉用 `autoRecord: false`。
   const recordTool = tools.find((tool) => tool.name === 'engram_record') || null
   const objectTool = tools.find((tool) => tool.name === 'engram_object') || null
@@ -138,7 +156,7 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
     : autoRecordModule.createAutoRecorder({ config, record: recordTool, object: objectTool, audit })
   // P2/P3 运行期流水线（计划书 §5，opt-in）：consolidation=on 才在回合收尾读会话、灌摄入缓冲并巩固一个 job。
   // 模块缺件只关流水线；经验工具面与自动记录不受影响。
-  const pipelineModule = await optionalModule('./consolidate/runtime.js', config, 'gam pipeline')
+  const pipelineModule = v14OwnsMemoryPath ? null : await optionalModule('./consolidate/runtime.js', config, 'gam pipeline')
   const gamPipeline = pipelineModule && typeof pipelineModule.createGamPipeline === 'function'
     ? pipelineModule.createGamPipeline({
       config,
@@ -147,10 +165,10 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
       ctx,
     })
     : null
-  audit(config, `apply: gam pipeline ${gamPipeline === null ? 'unavailable' : (gamPipeline.disabled ? 'disabled (consolidation=off)' : 'enabled')}`)
+  audit(config, `apply: gam pipeline ${v14OwnsMemoryPath ? 'disabled (v1.4 owns memory path)' : (gamPipeline === null ? 'unavailable' : (gamPipeline.disabled ? 'disabled (consolidation=off)' : 'enabled'))}`)
   // 单会话技能目录（0.21.1 P1）：pre-step 按可见面判目录在不在，被压缩遮罩就整份补发。
   // 启动自检只探「宿主会话面能力」；真正的运行时探测在钩子里，缺失就降级 + 写审计，绝不抛错。
-  const catalogHook = createSkillCatalogHook({
+  const catalogHook = v14OwnsMemoryPath ? { disabled: true, register: () => null } : createSkillCatalogHook({
     config,
     dataDirOf: () => resolveEngramDataDir(config),
     audit: (line) => audit(config, line),
@@ -179,14 +197,14 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
     : fallbackPassiveMode
   // 0.52 B-14/B-17：模块缺件时真实档位是 off（不读库也不注入），不能照配置档位上报。
   const passiveMode = passiveModule === null ? 'off' : passiveModeOf(config.passiveRecall)
-  const passiveHook = passiveModule && typeof passiveModule.createPassiveRecallHook === 'function'
+  const passiveHook = !v14OwnsMemoryPath && passiveModule && typeof passiveModule.createPassiveRecallHook === 'function'
     ? passiveModule.createPassiveRecallHook({
       config,
       dataDirOf: () => resolveEngramDataDir(config),
       audit: (line) => audit(config, line),
     })
     : { disabled: true, register: () => null }
-  audit(config, `apply: passive recall mode ${passiveMode}${passiveModule === null ? ' (module unavailable)' : ''}`)
+  audit(config, `apply: passive recall mode ${v14OwnsMemoryPath ? 'off (v1.4 owns memory path)' : passiveMode}${!v14OwnsMemoryPath && passiveModule === null ? ' (module unavailable)' : ''}`)
   let continuityRuntime = null
   let continuityModule = null
   let continuityRuntimeOptions = null
@@ -240,9 +258,14 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
         audit(config, `continuity: host isAgentLoopRequest unavailable (${error && error.message ? error.message : String(error)}); adopted evidence remains fail-closed`)
       }
       try {
+        const v14Options = {}
+        if (config.v14SoftMemory === 'on') v14Options.autoSoftMemory = true
+        if (config.v14AlwaysPresent === 'on') v14Options.alwaysPresent = true
+        if (config.v14TaskContinuity === 'on') v14Options.taskContinuity = true
         continuityRuntimeOptions = {
           dataDir: resolveEngramDataDir(config),
           ctx,
+          ...(Object.keys(v14Options).length > 0 ? { v14Options } : {}),
           audit: (line) => audit(config, line),
           ...(isAgentLoopRequest ? { isAgentLoopRequest } : {}),
           getLifecycleConfig: () => ({ m4ForgettingMode: config.m4ForgettingMode, m4ForgettingGrayScopes: config.m4ForgettingGrayScopes }),
@@ -387,6 +410,7 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
   if (surfaceSource !== '') audit(config, `apply: session surface from ${surfaceSource.trim()}`)
 
   const register = (target) => {
+    if (v14OwnsMemoryPath) audit(config, 'apply: v1.4 owns memory path; legacy tools, hint and automatic legacy pipelines disabled')
     // 一次性把「宿主转换后的 JSON Schema」记进审计日志：provider 严格校验报错时（如
     // engram_consolidate 的 anyOf 报错）只能从真实 schema 定位，不能靠猜。
     try {
@@ -446,7 +470,7 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
 
   // 每轮提示层：把类型目录与用法写进系统提示段；禁用插件即消失，不动记忆组合。
   const registerHint = (target) => {
-    if (config.hint === false) return
+    if (config.hint === false || v14OwnsMemoryPath) return
     const prompt = target.systemPrompt || (typeof target.get === 'function' ? target.get('systemPrompt') : undefined)
     if (!prompt || typeof prompt.section !== 'function') {
       audit(config, 'apply: systemPrompt unavailable, hint skipped')

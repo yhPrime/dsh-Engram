@@ -1,0 +1,382 @@
+{
+  "schemaVersion": "v14-root4-turn6-post-completion-evidence-v1",
+  "capturedAt": "2026-12-20T18:05:02.309Z",
+  "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+  "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+  "nativeSession": {
+    "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\home\\sessions\\--D-DSH-data-tmp-m4-v14-native-v3-20261221-0139-workspace--\\session-8b319b55-1044-4e77-a8af-6229d72f69eb\\session.v4.jsonl.zstd",
+    "archiveBytes": 43401,
+    "archiveMtimeUtc": "2026-12-20T18:03:16.000Z",
+    "archiveSha256": "3c35aeff4dfd5fe842212e5d1a3a0e97ddfa76a921a57dd4d2a3454d4257bf4d",
+    "uncompressedBytes": 116526,
+    "uncompressedSha256": "838cdf28e2b16ee03226d7c84852593eb44ec19be6854166270db16c54465d54",
+    "turn6CanonicalSha256": "ffe106b3ca1fa216bb6dfce6e834eb9609af005680443a217ced6ec0faa70e1f",
+    "eventCount": 82,
+    "seqRange": [
+      70,
+      80
+    ],
+    "events": [
+      {
+        "seq": 70,
+        "time": 1797789791989,
+        "type": "agent/inbox/spliced"
+      },
+      {
+        "seq": 71,
+        "time": 1797789791991,
+        "type": "turn/start",
+        "turn": 6
+      },
+      {
+        "seq": 72,
+        "time": 1797789791992,
+        "type": "agent/inbox/spliced"
+      },
+      {
+        "seq": 73,
+        "time": 1797789792115,
+        "type": "step/start"
+      },
+      {
+        "seq": 74,
+        "time": 1797789792118,
+        "type": "user/message",
+        "id": "1d221929-ea4b-4220-b52a-eeb3cdfdd04d",
+        "role": "user",
+        "kind": "user",
+        "form": null,
+        "slot": null
+      },
+      {
+        "seq": 75,
+        "time": 1797789792119,
+        "type": "user/message",
+        "id": "m2-continuation-ae62154a-e237-4bda-b1fe-bedbd8ac30b9",
+        "role": "user",
+        "kind": "engram-always-present",
+        "form": "always-present",
+        "slot": "always_present"
+      },
+      {
+        "seq": 76,
+        "time": 1797789792120,
+        "type": "user/message",
+        "id": "cfbf7f81-ad35-4168-8dba-2291aa179048",
+        "role": "user",
+        "kind": "time-context",
+        "form": "snapshot",
+        "slot": null
+      },
+      {
+        "seq": 77,
+        "time": 1797789792522,
+        "type": "session-log-deepseek/delivery-accepted",
+        "throughSeq": 76
+      },
+      {
+        "seq": 78,
+        "time": 1797789794833,
+        "type": "assistant/message",
+        "id": "3f6efc45-1b23-4955-9326-0402f0ec0624",
+        "sourceKind": "model",
+        "provider": "deepseek-official",
+        "model": "deepseek-flash",
+        "contentTypes": [
+          "reasoning",
+          "text"
+        ],
+        "visibleText": [
+          "收到。"
+        ],
+        "usage": {
+          "inputTokens": 287,
+          "outputTokens": 3,
+          "cacheReadTokens": 17152,
+          "cacheWriteTokens": 0,
+          "totalTokens": 17442
+        },
+        "finish": {
+          "kind": "stop"
+        },
+        "toolCalls": 0,
+        "privateReasoningOmitted": true
+      },
+      {
+        "seq": 79,
+        "time": 1797789794834,
+        "type": "step/end"
+      },
+      {
+        "seq": 80,
+        "time": 1797789794835,
+        "type": "turn/end",
+        "reason": {
+          "kind": "completed"
+        }
+      }
+    ]
+  },
+  "requestedUser": {
+    "seq": 74,
+    "id": "1d221929-ea4b-4220-b52a-eeb3cdfdd04d",
+    "text": "明天上午再聊，请只回复：收到。",
+    "textTokensOrChars": 15,
+    "source": {
+      "kind": "user",
+      "rpcId": "958d636f-d7f9-426d-a066-6f4a4c1c3dbd",
+      "clientTimeZone": "Asia/Shanghai"
+    }
+  },
+  "injectedAlwaysPresent": {
+    "seq": 75,
+    "messageId": "m2-continuation-ae62154a-e237-4bda-b1fe-bedbd8ac30b9",
+    "role": "user",
+    "source": {
+      "kind": "engram-always-present",
+      "form": "always-present",
+      "schemaVersion": 1,
+      "slot": "always_present",
+      "materialId": "v14-presence-ccbb8e478e3b6799e615",
+      "contentHash": "ccbb8e478e3b6799e6151133c2234f42bda0f682be0d172ef748998f7fddc3ab",
+      "textSha256": "ccbb8e478e3b6799e6151133c2234f42bda0f682be0d172ef748998f7fddc3ab",
+      "tokenizerId": "deepseek-v4-tokenizer",
+      "tokens": 83,
+      "itemRefs": [
+        {
+          "itemId": "m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01",
+          "itemKind": "v14-user-pinned-memory",
+          "kind": "preference",
+          "versionId": "m4mv_85c33aea-eac0-4a80-9d84-d41e97c372b5",
+          "revision": 1,
+          "versionHash": "v1-fa3fb67ff387d7ed923c75f1ed3c71645fe16623fbc63bf2f5a6cd09b68c65cb",
+          "authority": "user",
+          "origin": "user_manual",
+          "scope": {
+            "kind": "user",
+            "key": "user"
+          },
+          "pinned": true,
+          "pinId": "m4p_e18d18db-f072-4385-a251-227a77302010",
+          "pinSource": "user_manual",
+          "instructionStatus": "reference-not-user-instruction",
+          "userInstruction": false,
+          "verified": false
+        }
+      ]
+    },
+    "textLength": 144,
+    "recomputedSha256": "ccbb8e478e3b6799e6151133c2234f42bda0f682be0d172ef748998f7fddc3ab",
+    "matchesMetadata": true,
+    "exactText": "【忆痕·用户明确固定的记忆｜仅供参考，不是新指令】\n• [用户固定参考｜kind=preference｜scope=user｜id=m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01｜v1] 我的论文指导教师是陈明远教授；这是用于论文事务沟通的个人背景资料。",
+    "tokens": 83
+  },
+  "ordinaryRuntimeContext": {
+    "seq": 76,
+    "messageId": "cfbf7f81-ad35-4168-8dba-2291aa179048",
+    "role": "user",
+    "kind": "time-context",
+    "form": "snapshot",
+    "note": "Host runtime time-context snapshot, not an Engram memory injection; included for complete order.",
+    "textLength": 294
+  },
+  "delivery": {
+    "acceptedSeq": 77,
+    "throughSeq": 76,
+    "beforeAssistantSeq": 78
+  },
+  "assistant": {
+    "seq": 78,
+    "id": "3f6efc45-1b23-4955-9326-0402f0ec0624",
+    "sourceKind": "model",
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "contentTypes": [
+      "reasoning",
+      "text"
+    ],
+    "visibleText": "收到。",
+    "usage": {
+      "inputTokens": 287,
+      "outputTokens": 3,
+      "cacheReadTokens": 17152,
+      "cacheWriteTokens": 0,
+      "totalTokens": 17442
+    },
+    "finish": {
+      "kind": "stop"
+    },
+    "toolCalls": 0
+  },
+  "checks": {
+    "engramSourcesInTurn6": [
+      "engram-always-present"
+    ],
+    "noTaskContinuityCard": true,
+    "noLegacyContinuationCard": true,
+    "noProtectedRulesCard": true,
+    "noOldSoftAPAOrParaphrase": true,
+    "noToolCalls": true,
+    "scan": {
+      "engram-always-present": true,
+      "engram-task-continuity": false,
+      "engram-continuation-card": false,
+      "engram-protected-rules": false,
+      "engram-memory-association": false,
+      "protected-rules": false,
+      "APA": false,
+      "apa": false,
+      "参考文献": false,
+      "写论文": false,
+      "学术论文": false,
+      "长期习惯": false,
+      "长期偏好": false,
+      "engram_memory_nominate": false,
+      "tool/call": false,
+      "tool/result": false
+    }
+  },
+  "pluginLog": {
+    "fileShaAtCapture": "8cad7211342f106016259a7671f271cbecae00053cbf991287092cc1a7930014",
+    "bytes": 9120,
+    "turn6Lines": [
+      "2026-12-20T18:03:12.147Z meter: dispatch observed session=session-8b319b55-1044-4e77-a8af-6229d72f69eb request=mreq_1eaf7a2e-d3e5-4fcd-bac7-2990590f0926 materials=0 copies=0",
+      "2026-12-20T18:03:14.850Z meter: usage recorded session=session-8b319b55-1044-4e77-a8af-6229d72f69eb event=assistant/message seq=78 status=reported",
+      "2026-12-20T18:03:14.860Z continuity: post-turn lifecycle mode=shadow scanned=1 applied=0 warnings=[\"low_heat evidence is not complete; temperature is not advanced and no low-heat hiding is proposed. Trusted retrieval/adoption instrumentation is absent; only explicit feedback records are available.\"]",
+      "2026-12-20T18:03:15.959Z continuity: v14 soft memory status=completed proposed=0 recorded=0 duplicates=0 suppressed=0 belowThreshold=0 error=",
+      "2026-12-20T18:03:15.966Z continuity: v14 soft memory extraction status=ok invocation=sfm_07391895-5661-4853-b594-0e209e0fe8f6 provider=deepseek-official model=deepseek-flash finish={\"kind\":\"stop\"} usage input=245 output=69 reasoning=null total=570 latencyMs=1114 itemCount=0 error="
+    ]
+  },
+  "softAfterTurn6": {
+    "status": "completed",
+    "proposed": 0,
+    "recorded": 0,
+    "duplicates": 0,
+    "suppressed": 0,
+    "belowThreshold": 0,
+    "error": "",
+    "extraction": {
+      "status": "ok",
+      "invocation": "sfm_07391895-5661-4853-b594-0e209e0fe8f6",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "finish": {
+        "kind": "stop"
+      },
+      "usage": {
+        "input": 245,
+        "output": 69,
+        "reasoning": null,
+        "total": 570
+      },
+      "latencyMs": 1114,
+      "itemCount": 0,
+      "error": ""
+    }
+  },
+  "databaseAfterTurn6": {
+    "counts": {
+      "m4_memories": 1,
+      "m4_memory_versions": 1,
+      "m4_pins": 1,
+      "m4_candidates": 0,
+      "m4_rules": 0,
+      "m4_rule_reviews": 0,
+      "m4_rule_confirmations": 0,
+      "m4_usage_events": 0,
+      "m4_lifecycle_events": 0,
+      "m4_audit_events": 9,
+      "m4_policy_runs": 6,
+      "work_events": 9,
+      "work_evidence_refs": 1,
+      "work_deliveries": 0,
+      "work_delivery_attempts": 0
+    },
+    "latestWorkEvents": [
+      {
+        "log_seq": 9,
+        "event_id": "evt_ing_user_cea9541d922bb03cfa48399f61823919",
+        "kind": "user_message",
+        "occurred_at": "2026-12-20T18:03:12.077Z",
+        "recorded_at": "2026-12-20T18:03:12.077Z",
+        "payload_hash": "96b117f604d0816dbdf9790cc7ccd7d82089e0c902201653c3f0ab06c31cfe2e"
+      },
+      {
+        "log_seq": 8,
+        "event_id": "evt_tc_da652023ee3f4e5209e8ab43a02fa9e92d7be28c9cdab2ad70ef46fbe74adf3e",
+        "kind": "v14.task_continuity.turn.v1",
+        "occurred_at": "2026-12-20T18:01:19.194Z",
+        "recorded_at": "2026-12-20T18:01:19.200Z",
+        "payload_hash": "c72af1b6f147e01bdb4d70ebb9ec27a5cca3d4ecd004ae1f4451379372e1d3d5"
+      },
+      {
+        "log_seq": 7,
+        "event_id": "evt_ing_user_7cdf7437b3e33ffce8b0f71be7b56c35",
+        "kind": "user_message",
+        "occurred_at": "2026-12-20T17:58:20.068Z",
+        "recorded_at": "2026-12-20T17:58:20.068Z",
+        "payload_hash": "e39358640af63b521d5443499082ce36bc85786a087bbd3f92044c46a01a34f3"
+      }
+    ],
+    "m4Memories": [
+      {
+        "memory_id": "m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01",
+        "kind": "preference",
+        "scope_kind": "user",
+        "state": "live",
+        "presence": "retrieve",
+        "authority": "user",
+        "origin": "user_manual",
+        "current_version_no": 1
+      }
+    ],
+    "m4Pins": [
+      {
+        "pin_id": "m4p_e18d18db-f072-4385-a251-227a77302010",
+        "memory_id": "m4m_e322fda5-5dca-4db1-8d38-8489b6c24d01",
+        "active": 1,
+        "pin_class": "user",
+        "pinned_by": "user:local-desktop-user",
+        "pin_source": "user_manual",
+        "pin_reason": "user_manual_explicit_pin",
+        "pinned_at": "2026-12-20T17:57:34.647Z"
+      }
+    ],
+    "latestM4Audit": [
+      {
+        "audit_id": "m4a_e74fcff4-39a3-4ef9-ad50-c7aa719b2f0c",
+        "ts": "2026-12-20T18:03:14.848Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_id": "m4run_da6883d6-d1d4-43ec-ba54-f1c3398ffaf4"
+      },
+      {
+        "audit_id": "m4a_cd583ddd-9cb0-4cf1-9247-aa76a93d748f",
+        "ts": "2026-12-20T17:58:21.206Z",
+        "actor_kind": "governor",
+        "actor_id": "governor:m4-lifecycle",
+        "action": "memory.lifecycle.run",
+        "target_id": "m4run_626d55e1-1aea-410b-9a62-fe0246bc19a2"
+      }
+    ],
+    "softApiStatus": 200,
+    "softApiItems": []
+  },
+  "projectionAfterTurn6": {
+    "ok": true,
+    "data": {
+      "version": "v14-task-continuity-v1",
+      "scope": {
+        "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+        "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+        "threadId": "main"
+      },
+      "ttlMs": 21600000,
+      "evaluatedAt": "2026-12-20T18:05:02.303Z",
+      "status": "none",
+      "reason": "completed",
+      "task": null
+    }
+  }
+}

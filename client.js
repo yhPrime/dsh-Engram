@@ -7223,6 +7223,8 @@ window.__ModuleLoader__.load({
       const [showOldFull, setShowOldFull] = useState(false)
       const [editingFinal, setEditingFinal] = useState(false)
       const [showMemoryManager, setShowMemoryManager] = useState(false)
+      const [showSoftMemoryManager, setShowSoftMemoryManager] = useState(false)
+      const [showTaskContinuityManager, setShowTaskContinuityManager] = useState(false)
 
       // ---- 生命周期：卸载/切会话时中止请求与计时器；所有临时状态仅在本组件内 ----
       useEffect(() => {
@@ -7259,6 +7261,8 @@ window.__ModuleLoader__.load({
         setRule(null); setRuleBusy(''); setRuleActionError(''); setRuleCopyNotice('')
         setDecisionChoice(''); setDetailCollapsed(false); setShowOldFull(false); setEditingFinal(false)
         setShowMemoryManager(false)
+        setShowSoftMemoryManager(false)
+        setShowTaskContinuityManager(false)
       }, [sessionId])
 
       function focusRuleConfirm() {
@@ -8197,10 +8201,14 @@ window.__ModuleLoader__.load({
           h(ComposerAssistButton, { key: 'polish', kind: 'quiet', onClick: startPolish, disabled: polishDisabled, title: polishTitle }, polishing ? '正在优化…' : 'AI 优化提示词'),
           polish ? h(ComposerAssistButton, { key: 'polish-dismiss', kind: 'quiet', onClick: dismissPolish }, polishing ? '取消优化' : '关闭提示') : null,
           h(ComposerAssistButton, { key: 'rule', kind: 'quiet', onClick: () => { startRule(undefined, false) }, disabled: ruleDisabled, title: ruleTitle }, ruleBusy === 'create' ? '提交中…' : '永久记住（规则）'),
-          h(ComposerAssistButton, { key: 'memories', kind: 'quiet', onClick: () => setShowMemoryManager((value) => !value), expanded: showMemoryManager, controls: 'eng-ca-memory-manager', title: '查看、添加、编辑、解除保护或彻底删除普通永久记忆；规则仍在上方规则审查面板管理' }, showMemoryManager ? '收起保护记忆' : '保护记忆（普通）')),
+          h(ComposerAssistButton, { key: 'memories', kind: 'quiet', onClick: () => setShowMemoryManager((value) => !value), expanded: showMemoryManager, controls: 'eng-ca-memory-manager', title: '查看、添加、编辑、解除保护或彻底删除普通永久记忆；规则仍在上方规则审查面板管理' }, showMemoryManager ? '收起保护记忆' : '保护记忆（普通）'),
+          h(ComposerAssistButton, { key: 'soft-memories', kind: 'quiet', onClick: () => setShowSoftMemoryManager((value) => !value), expanded: showSoftMemoryManager, controls: 'eng-ca-soft-memory-manager', disabled: !sessionId, title: '查看、改写或忘记模型自动提取的普通软记忆。它们是普通检索记忆，不是永久保护，也不是规则；默认收起，点击后才加载当前会话的软记忆。' }, showSoftMemoryManager ? '收起自动软记忆' : '自动软记忆（普通）'),
+          h(ComposerAssistButton, { key: 'task-continuity', kind: 'quiet', onClick: () => setShowTaskContinuityManager((value) => !value), expanded: showTaskContinuityManager, controls: 'eng-ca-task-continuity-manager', disabled: !sessionId, title: '查看服务端权威任务续接状态，并由你显式填写结构化指令；不从聊天文字猜任务或进度。默认收起，点击后才加载。' }, showTaskContinuityManager ? '收起任务续接' : '任务续接')),
         renderPolish(),
         renderRule(),
-        showMemoryManager ? h(MemoryManager, { key: 'memory-' + sessionId }) : null)
+        showMemoryManager ? h(MemoryManager, { key: 'memory-' + sessionId }) : null,
+        showSoftMemoryManager && sessionId ? h(SoftMemoryManager, { key: 'soft-memory-' + sessionId, sessionId: sessionId }) : null,
+        showTaskContinuityManager && sessionId ? h(TaskContinuityManager, { key: 'task-continuity-' + sessionId, sessionId: sessionId }) : null)
     }
     function plainNowInput(phase, draft) { return (typeof phase !== 'string' || phase === 'plain') && typeof draft === 'string' && draft.trim() !== '' }
     function busyForCreate(busy) { return typeof busy === 'string' && busy !== '' }
@@ -8662,6 +8670,555 @@ window.__ModuleLoader__.load({
       }
       return h('div', { id: 'eng-ca-memory-manager', className: 'eng-ca-panel eng-ca-memory-panel', role: 'region', 'aria-label': '普通永久保护记忆管理' }, parts)
     }
+
+
+
+    // ---- v1.4 轻量管理面：自动软记忆（普通检索）与结构化任务续接。只调用自有 REST，不读写宿主草稿。 ----
+    const COMPOSER_V14_ERRORS = Object.freeze({
+      M4_UNAVAILABLE: '忆痕服务暂不可用，本次操作结果未确认；请刷新后核对，不要重复提交。',
+      M4_BAD_RECEIPT: '服务回执不完整或无法核对，本次操作结果未确认；请刷新后核对，不要重复提交。',
+      M4_VERSION_CONFLICT: '这条记忆的版本已经变化，旧稿未提交；请刷新后重新修改。',
+      M4_MEMORY_VERSION_CONFLICT: '这条记忆的版本已经变化，旧稿未提交；请刷新后重新修改。',
+      M4_VERSION_NOT_ADVANCED: '服务未确认生成新的记忆版本，改写结果未确认；请刷新后核对原记录，不要直接重复提交。',
+      M4_ERASE_NOT_CONFIRMED: '服务未确认已彻底擦除；不要假定记忆已删除，请刷新核对后重试。',
+      M4_SOFT_MEMORY_PROTECTED: '这条自动软记忆当前处于保护状态，不能在这里当作普通软记忆改写或忘记；请在「保护记忆（普通）」中核对并走相应流程。',
+      M4_SOFT_MEMORY_NOT_EDITABLE: '这条自动软记忆当前不可改写；请刷新列表查看其保护或生命周期状态。',
+      M4_SOFT_MEMORY_NOT_FORGETTABLE: '这条自动软记忆当前不可忘记；请刷新列表查看其保护或生命周期状态。',
+      TASK_CONTINUITY_BAD_REQUEST: '任务指令不合法或当前会话不受支持；任务没有改变。',
+      TASK_CONTINUITY_IDEMPOTENCY_CONFLICT: '同一请求标识已用于不同的任务指令；本次未应用，请刷新状态后核对，不要直接重复提交。',
+      TASK_CONTINUITY_STALE_TURN: '任务状态已经推进，这次指令基于旧状态；本次未应用，请刷新后重试。',
+      TASK_CONTINUITY_UNTRUSTED_EVIDENCE: '进度证据没有通过服务端验证；不能据此把步骤标为已完成。',
+      TASK_CONTINUITY_INVALID_TIME: '时间参数无效；任务没有改变。',
+      TASK_CONTINUITY_INVALID_TTL: '任务续接的有效期参数无效；任务没有改变。',
+      TASK_CONTINUITY_CORRUPT_STATE: '服务端任务状态受损，无法安全继续；当前不会改动任务。',
+      TASK_CONTINUITY_CLOCK_SKEW: '本机与服务端时间不一致；当前无法可靠显示或修改任务续接状态。',
+    })
+    const COMPOSER_TASK_DIRECTIVE_TYPES = Object.freeze(['start', 'correct', 'continue', 'cancel', 'complete'])
+    const COMPOSER_TASK_DIRECTIVE_LABELS = Object.freeze({ start: '开始新任务', correct: '更正当前任务', continue: '继续当前任务', cancel: '取消当前任务', complete: '标记完成' })
+    const COMPOSER_TASK_IGNORED_REASONS = Object.freeze({
+      'no-active-task': '当前没有可继续的活动任务',
+      'correction-no-change': '更正没有带来实际变化',
+      'task-cancelled': '任务已取消',
+      'task-completed': '任务已完成',
+      'task-expired': '任务已过期',
+      'no-structured-user-directive-or-verified-evidence': '没有结构化用户指令或已验证证据',
+    })
+    function composerV14ErrorText(error, fallback) {
+      const code = error && typeof error.code === 'string' ? error.code : ''
+      if (code && Object.prototype.hasOwnProperty.call(COMPOSER_V14_ERRORS, code)) return COMPOSER_V14_ERRORS[code]
+      return composerMemoryErrorText(error, fallback || '操作未完成，本次结果未确认；请刷新后核对。')
+    }
+    function composerV14Ambiguous(error) {
+      if (composerIsUnknownOutcome(error)) return true
+      return !!(error && ['M4_BAD_RECEIPT', 'M4_VERSION_NOT_ADVANCED', 'M4_ERASE_NOT_CONFIRMED'].includes(error.code))
+    }
+    function composerV14ReceiptError(message) {
+      const error = new Error(message)
+      error.code = 'M4_BAD_RECEIPT'
+      return error
+    }
+    function composerSoftMemoryConfidenceText(soft) {
+      const s = soft && typeof soft === 'object' ? soft : {}
+      if (typeof s.confidence !== 'number' || !Number.isFinite(s.confidence)) return ''
+      const meaning = typeof s.confidenceMeaning === 'string' ? s.confidenceMeaning.trim().slice(0, 240) : ''
+      return String(s.confidence) + (meaning ? '（' + meaning + '）' : '')
+    }
+    function composerSoftMemoryEditProblem(edit, items) {
+      if (!edit || typeof edit !== 'object') return '没有正在编辑的自动软记忆。'
+      const item = (Array.isArray(items) ? items : []).find((entry) => entry && entry.id === edit.id)
+      if (!item) return '这条自动软记忆已不在当前列表；请取消编辑并刷新。'
+      const soft = item.soft && typeof item.soft === 'object' ? item.soft : {}
+      if (item.pinned === true || soft.canCorrect !== true) return '这条自动软记忆当前不可改写；请刷新列表查看其状态。'
+      if (typeof item.version !== 'string' || item.version === '') return '服务未提供当前版本；为保留历史，现在不能改写。'
+      if (edit.baseVersion !== item.version) return '编辑所基于的版本与当前列表不一致；请取消编辑并刷新后重试。'
+      const text = typeof edit.text === 'string' ? edit.text.trim() : ''
+      if (text === '') return '请填写想保留的文本；空文本不能保存。'
+      if (text.length > 8000) return '改写后的文本不能超过 8000 个字符。'
+      if (text.includes(String.fromCharCode(0))) return '文本不能包含空字符。'
+      if (text === String(item.text || '').trim()) return '请先实际改写内容再保存；文本与当前版本相同，不会提交。'
+      return ''
+    }
+    function composerSoftMemoryEditReceipt(raw, expectedId, baseVersion, text) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw composerV14ReceiptError('改写回执不是可核对的记忆记录。')
+      const soft = raw.soft && typeof raw.soft === 'object' && !Array.isArray(raw.soft) ? raw.soft : null
+      if (raw.id !== expectedId || !soft || soft.soft !== true || soft.automatic !== true || soft.isRule !== false || raw.pinned === true) throw composerV14ReceiptError('改写回执未返回同一条普通自动软记忆。')
+      if (typeof raw.version !== 'string' || raw.version === '' || raw.version === baseVersion) throw composerV14ReceiptError('改写回执没有给出高于旧稿的新版本。')
+      if (raw.text !== text.trim()) throw composerV14ReceiptError('改写回执的文本与刚提交的文本不一致。')
+      if (soft.correctedByUser !== true) throw composerV14ReceiptError('改写回执没有确认已由用户改写。')
+      return raw
+    }
+    function composerSoftMemoryPreviewFrom(raw, expectedId) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw composerV14ReceiptError('忘记影响预览不是可核对的回执。')
+      if (raw.memoryId !== expectedId) throw composerV14ReceiptError('忘记影响预览的目标与所选自动软记忆不一致。')
+      if (typeof raw.eraseToken !== 'string' || raw.eraseToken === '') throw composerV14ReceiptError('忘记影响预览缺少可确认的一次性凭据。')
+      if (raw.irreversible !== true || raw.pinned === true) throw composerV14ReceiptError('忘记影响预览没有确认这是未受保护的不可逆操作。')
+      if (!Array.isArray(raw.impact) || raw.impact.some((line) => typeof line !== 'string')) throw composerV14ReceiptError('忘记影响预览的后果清单不完整。')
+      return raw
+    }
+    function composerTaskReceiptFrom(raw) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw composerV14ReceiptError('服务没有返回可核对的任务回执。')
+      if (!['applied', 'idempotent', 'ignored'].includes(raw.status)) throw composerV14ReceiptError('服务返回了无法识别是否已应用的任务回执。')
+      if (raw.idempotent !== undefined && typeof raw.idempotent !== 'boolean') throw composerV14ReceiptError('任务回执的幂等字段不合法。')
+      if (raw.persisted !== undefined && typeof raw.persisted !== 'boolean') throw composerV14ReceiptError('任务回执的持久化字段不合法。')
+      if (raw.reason !== undefined && (typeof raw.reason !== 'string' || !/^[a-z0-9-]{1,120}$/.test(raw.reason))) throw composerV14ReceiptError('任务回执的未应用原因不合法。')
+      if (raw.taskId !== undefined && (typeof raw.taskId !== 'string' || raw.taskId.length === 0 || raw.taskId.length > 256)) throw composerV14ReceiptError('任务回执的任务标识不合法。')
+      if (raw.logSeq !== undefined && (!Number.isSafeInteger(raw.logSeq) || raw.logSeq < 0)) throw composerV14ReceiptError('任务回执的日志序号不合法。')
+      const out = { status: raw.status }
+      for (const key of ['idempotent', 'persisted', 'reason', 'taskId', 'logSeq']) if (raw[key] !== undefined) out[key] = raw[key]
+      return out
+    }
+    function composerTaskReceiptText(receipt) {
+      const r = receipt && typeof receipt === 'object' ? receipt : {}
+      if (r.status === 'applied') return '服务端回执：已应用（applied）。以下任务状态以重新读取的服务端权威投影为准。'
+      if (r.status === 'idempotent') return '服务端回执：幂等重放（idempotent=true），没有再次修改任务。' + (r.reason ? ' 原处理原因：' + (COMPOSER_TASK_IGNORED_REASONS[r.reason] || r.reason) + '。' : '')
+      if (r.status === 'ignored') return '服务端回执：未应用（ignored）。原因：' + (COMPOSER_TASK_IGNORED_REASONS[r.reason] || r.reason || '服务端未说明') + '。服务端没有因这次指令改变任务，不要当作成功。'
+      return '任务回执状态无法识别；不要假定指令已应用，请刷新权威投影核对。'
+    }
+    async function composerV14Request(path, options) {
+      return composerRequest(path, Object.assign({ timeoutMs: 45000 }, options || {}))
+    }
+    function composerTaskRequestId() {
+      if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') return 'v14task-' + crypto.randomUUID()
+      return 'v14task-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
+    }
+    function composerTaskLines(value) {
+      return String(value || '').split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '')
+    }
+    function composerTaskDirectiveFrom(form) {
+      const f = form && typeof form === 'object' ? form : {}
+      const type = String(f.type || '')
+      if (!COMPOSER_TASK_DIRECTIVE_TYPES.includes(type)) return { problem: '请选择一种受支持的结构化任务指令。', directive: null }
+      const fail = (problem) => ({ problem, directive: null })
+      if (type === 'continue' || type === 'cancel' || type === 'complete') return { problem: '', directive: { type } }
+      const goal = typeof f.goal === 'string' ? f.goal.trim() : ''
+      if (goal.length > 8000) return fail('任务目标不能超过 8000 个字符。')
+      if (goal.includes(String.fromCharCode(0))) return fail('任务目标不能包含空字符。')
+      const steps = composerTaskLines(f.steps)
+      if (steps.length > 64) return fail('步骤最多 64 条，请精简后重试。')
+      if (steps.some((line) => line.length > 8000 || line.includes(String.fromCharCode(0)))) return fail('每条步骤都必须是非空文本且不超过 8000 个字符，不能含空字符。')
+      const blockers = composerTaskLines(f.blockers)
+      if (blockers.length > 64) return fail('阻塞项最多 64 条，请精简后重试。')
+      if (blockers.some((line) => line.length > 8000 || line.includes(String.fromCharCode(0)))) return fail('每条阻塞项都必须是非空文本且不超过 8000 个字符，不能含空字符。')
+      if (type === 'start' && goal === '') return fail('开始任务需要填写明确的目标。')
+      if (type === 'correct' && goal === '' && steps.length === 0 && blockers.length === 0) return fail('更正至少需要填写目标、步骤或阻塞项之一；否则服务端不会应用。')
+      const directive = { type }
+      if (goal !== '') directive.goal = goal
+      if (steps.length > 0) directive.steps = steps
+      if (blockers.length > 0) directive.blockers = blockers
+      return { problem: '', directive }
+    }
+    function composerTaskRequirementText(requires) {
+      if (!requires || typeof requires !== 'object' || Array.isArray(requires)) return ''
+      const parts = []
+      for (const key of ['kind', 'path', 'sha256', 'name', 'sha']) if (typeof requires[key] === 'string' && requires[key] !== '') parts.push(key + '=' + requires[key].slice(0, 260))
+      return parts.join('；')
+    }
+    function composerTaskDeliverableText(entry) {
+      if (!entry || typeof entry !== 'object') return ''
+      if (entry.kind === 'file') return '文件：' + String(entry.path || '服务未提供路径') + (entry.sha256 ? ' · sha256=' + String(entry.sha256) : ' · 未提供内容哈希')
+      if (entry.kind === 'commit') return '提交：' + String(entry.sha || '服务未提供提交标识')
+      return '已验证交付物：' + String(entry.kind || '未说明类型')
+    }
+    function composerTaskCheckText(entry) {
+      if (!entry || typeof entry !== 'object') return ''
+      return String(entry.name || '未命名检查') + ' · passed=' + String(entry.passed === true) + ' · exitCode=' + String(entry.exitCode) + ' · verifiedAt=' + String(entry.verifiedAt || '服务未提供') + (Array.isArray(entry.evidenceIds) && entry.evidenceIds.length ? ' · evidence=' + entry.evidenceIds.join(', ') : '')
+    }
+    function SoftMemoryManager(props) {
+      const sessionId = String((props && props.sessionId) || '')
+      const [items, setItems] = useState([])
+      const [nextCursor, setNextCursor] = useState(null)
+      const [loaded, setLoaded] = useState(false)
+      const [busy, setBusy] = useState('')
+      const [error, setError] = useState('')
+      const [notice, setNotice] = useState('')
+      const [unknown, setUnknown] = useState('')
+      const [edit, setEdit] = useState(null)
+      const [forget, setForget] = useState(null)
+      const mountedRef = useRef(false)
+      const busyRef = useRef('')
+      const abortRef = useRef(null)
+      const seqRef = useRef(0)
+      useEffect(() => {
+        mountedRef.current = true
+        loadList('initial')
+        return () => { mountedRef.current = false; seqRef.current += 1; if (abortRef.current) { try { abortRef.current.abort() } catch { /* noop */ } abortRef.current = null } }
+      }, [sessionId])
+      function beginBusy(token) {
+        if (busyRef.current !== '') return false
+        busyRef.current = token
+        setBusy(token)
+        return true
+      }
+      function finishBusy(token) {
+        if (busyRef.current !== token) return
+        busyRef.current = ''
+        if (mountedRef.current) setBusy('')
+      }
+      async function loadList(mode) {
+        if (sessionId === '') return
+        const token = mode === 'more' ? 'more' : 'list'
+        if (!beginBusy(token)) return
+        const seq = ++seqRef.current
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        abortRef.current = controller
+        setError('')
+        if (mode !== 'more') setUnknown('')
+        try {
+          const query = '/m4/soft-memories?sessionId=' + encodeURIComponent(sessionId) + '&limit=50' + (mode === 'more' && nextCursor ? '&cursor=' + encodeURIComponent(nextCursor) : '')
+          const raw = await composerV14Request(query, { method: 'GET', signal: controller ? controller.signal : undefined })
+          if (!mountedRef.current || seq !== seqRef.current) return
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.items)) throw composerV14ReceiptError('服务没有返回可核对的自动软记忆列表。')
+          const next = raw.nextCursor
+          if (next !== null && next !== undefined && (typeof next !== 'string' || next.length > 512)) throw composerV14ReceiptError('自动软记忆列表的分页信息不合法。')
+          const listed = raw.items.filter((item) => item && typeof item === 'object' && typeof item.id === 'string' && item.soft && item.soft.automatic === true && item.soft.soft === true && item.soft.isRule === false)
+          if (listed.length !== raw.items.length) throw composerV14ReceiptError('自动软记忆列表含无法核对或非普通软记忆的条目。')
+          if (mode === 'more') {
+            setItems((previous) => { const seen = new Set(previous.map((entry) => entry.id)); return previous.concat(listed.filter((entry) => !seen.has(entry.id))) })
+          } else {
+            setItems(listed)
+            setEdit(null)
+            setForget(null)
+            if (mode === 'refresh') { setNotice('列表已重新从服务端读取；此前未确认提示与编辑草稿已清除，请以当前列表为准。'); setUnknown('') }
+          }
+          setNextCursor(typeof next === 'string' && next !== '' ? next : null)
+          setLoaded(true)
+        } catch (caught) {
+          if (!mountedRef.current || seq !== seqRef.current) return
+          if (caught && caught.code === 'aborted') return
+          setError(composerV14ErrorText(caught, '无法读取自动软记忆列表；请稍后刷新重试。'))
+        } finally {
+          if (abortRef.current === controller) abortRef.current = null
+          finishBusy(token)
+        }
+      }
+      function openEdit(item) {
+        if (busyRef.current !== '' || unknown !== '') return
+        setError(''); setNotice(''); setForget(null)
+        setEdit({ id: item.id, baseVersion: typeof item.version === 'string' ? item.version : '', text: String(item.text || '') })
+      }
+      async function saveEdit() {
+        if (busyRef.current !== '' || unknown !== '') return
+        const current = edit
+        const problem = composerSoftMemoryEditProblem(current, items)
+        if (problem !== '') { setError(problem); return }
+        const token = 'edit'
+        if (!beginBusy(token)) return
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        abortRef.current = controller
+        const text = current.text.trim()
+        setError(''); setNotice('')
+        try {
+          const raw = await composerV14Request('/m4/soft-memories/' + encodeURIComponent(current.id), { method: 'PATCH', body: { sessionId: sessionId, baseVersion: current.baseVersion, text: text }, signal: controller ? controller.signal : undefined })
+          if (!mountedRef.current) return
+          const updated = composerSoftMemoryEditReceipt(raw, current.id, current.baseVersion, text)
+          setItems((previous) => previous.map((entry) => entry.id === updated.id ? updated : entry))
+          setEdit(null)
+          setNotice('服务端确认这条自动软记忆已由你改写（correctedByUser=true，版本 ' + String(updated.version) + '）。它仍是普通检索软记忆，不会变成规则或永久保护；旧版本保留在服务端，详见下方。')
+        } catch (caught) {
+          if (!mountedRef.current || (caught && caught.code === 'aborted')) return
+          if (caught && (caught.code === 'M4_VERSION_CONFLICT' || caught.code === 'M4_MEMORY_VERSION_CONFLICT')) { setEdit(null); setError(composerV14ErrorText(caught)); return }
+          if (composerV14Ambiguous(caught)) setUnknown(composerV14ErrorText(caught, '改写请求结果未确认：服务端可能已生成新版本。请先刷新列表核对文本和版本，不要直接重复提交。'))
+          else setError(composerV14ErrorText(caught, '改写未完成；请稍后重试或刷新列表核对。'))
+        } finally {
+          if (abortRef.current === controller) abortRef.current = null
+          finishBusy(token)
+        }
+      }
+      async function previewForget(item) {
+        if (busyRef.current !== '' || unknown !== '' || item.pinned === true || !item.soft || item.soft.canForget !== true) return
+        const token = 'preview'
+        if (!beginBusy(token)) return
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        abortRef.current = controller
+        setError(''); setNotice('')
+        try {
+          const raw = await composerV14Request('/m4/soft-memories/' + encodeURIComponent(item.id) + '/forget/preview', { method: 'POST', body: { sessionId: sessionId }, signal: controller ? controller.signal : undefined })
+          if (!mountedRef.current) return
+          const preview = composerSoftMemoryPreviewFrom(raw, item.id)
+          setEdit(null)
+          setForget({ id: item.id, preview: preview, snapshot: item })
+        } catch (caught) {
+          if (!mountedRef.current || (caught && caught.code === 'aborted')) return
+          if (composerIsUnknownOutcome(caught)) setError('读取彻底忘记的影响预览超时或连接中断；尚未执行任何擦除，可以稍后重试。')
+          else setError(composerV14ErrorText(caught, '无法读取彻底忘记的影响预览；尚未擦除，请稍后重试。'))
+        } finally {
+          if (abortRef.current === controller) abortRef.current = null
+          finishBusy(token)
+        }
+      }
+      async function confirmForget() {
+        if (busyRef.current !== '' || unknown !== '' || !forget || !forget.preview) return
+        const targetId = forget.id
+        const token = 'erase'
+        if (!beginBusy(token)) return
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        abortRef.current = controller
+        setError(''); setNotice('')
+        try {
+          const raw = await composerV14Request('/m4/memories/' + encodeURIComponent(targetId) + '/erase/confirm', { method: 'POST', body: { eraseToken: forget.preview.eraseToken, confirm: true }, signal: controller ? controller.signal : undefined })
+          if (!mountedRef.current) return
+          if (!raw || typeof raw !== 'object' || raw.memoryId !== targetId || raw.erased !== true) throw Object.assign(new Error('擦除回执未确认同一条记忆已擦除'), { code: 'M4_ERASE_NOT_CONFIRMED' })
+          setItems((previous) => previous.filter((entry) => entry.id !== targetId))
+          if (edit && edit.id === targetId) setEdit(null)
+          setForget(null)
+          setNotice('服务端回执确认已彻底忘记这条自动软记忆（erased=true' + (raw.alreadyErased === true ? '；服务端表示此前已擦除' : '') + '）。这是永久擦除，不可恢复。')
+        } catch (caught) {
+          if (!mountedRef.current || (caught && caught.code === 'aborted')) return
+          if (composerV14Ambiguous(caught)) setUnknown(composerV14ErrorText(caught, '彻底忘记请求结果未确认：服务端可能已执行或尚未执行擦除。不要假定已删除，请点击刷新列表核对。'))
+          else setError(composerV14ErrorText(caught, '没有收到彻底忘记的确认回执；不要假定已删除，请刷新核对后再决定是否重试。'))
+        } finally {
+          if (abortRef.current === controller) abortRef.current = null
+          finishBusy(token)
+        }
+      }
+      const parts = []
+      parts.push(h('div', { key: 'title', className: 'eng-ca-title' }, '自动软记忆（普通检索）'))
+      parts.push(h('div', { key: 'identity', className: 'eng-ca-warn' }, '这里是模型从对话自动提取的普通软记忆：不是规则，不是永久保护，也不是 pin。模型推断未经你的验证，可能不准确或过时；你可以逐条改写或彻底忘记。'))
+      parts.push(h('div', { key: 'notice', className: 'eng-ca-note' }, '列表只读取服务端根据当前会话批准的可见范围；你看不到其它工作区的自动软记忆。编辑不会改规则，忘记是不可恢复的硬擦除。'))
+      if (error) parts.push(h('div', { key: 'error', className: 'eng-ca-error', role: 'alert' }, error))
+      if (unknown) parts.push(h('div', { key: 'unknown', className: 'eng-ca-danger', role: 'alert' }, unknown))
+      if (notice) parts.push(h('div', { key: 'status', className: 'eng-ca-text', role: 'status' }, notice))
+      const controls = [h(ComposerAssistButton, { key: 'refresh', kind: 'quiet', onClick: () => { if (busyRef.current === '') loadList('refresh') }, disabled: busy !== '', title: '重新从服务端读取自动软记忆；清除未确认提示和编辑草稿，不自动重试写入。' }, busy === 'list' ? '正在读取…' : '刷新自动软记忆')]
+      parts.push(h('div', { key: 'actions', className: 'eng-ca-actions' }, controls))
+      if (!loaded && busy === 'list') parts.push(h('div', { key: 'loading', className: 'eng-ca-text', role: 'status' }, '正在从服务端读取自动软记忆…'))
+      else if (loaded && items.length === 0) parts.push(h('div', { key: 'empty', className: 'eng-ca-text' }, '服务端当前没有返回可管理的自动软记忆。'))
+      if (loaded) items.forEach((item, index) => {
+        const soft = item.soft && typeof item.soft === 'object' ? item.soft : {}
+        const editable = soft.canCorrect === true && item.pinned !== true && typeof item.version === 'string' && item.version !== ''
+        const forgettable = soft.canForget === true && item.pinned !== true
+        const card = []
+        const badges = [h('span', { key: 'auto', className: 'eng-ca-badge' }, '自动提取'), h('span', { key: 'search', className: 'eng-ca-badge' }, '普通检索 · 非规则 · 非 pin'), h('span', { key: 'verify', className: 'eng-ca-badge' }, soft.correctedByUser === true ? '已由你改写（correctedByUser=true）' : '模型推断，尚未由你验证')]
+        card.push(h('div', { key: 'badges', className: 'eng-ca-meta' }, badges))
+        card.push(h('pre', { key: 'text', className: 'eng-ca-pre' }, String(item.text || '（服务未返回正文）')))
+        card.push(h('div', { key: 'facts', className: 'eng-ca-meta' }, '类型：' + (COMPOSER_MEMORY_TYPE_LABELS[item.type] || '偏好/事实等普通检索记忆') + '（' + String(item.type || '未说明') + '）', '当前版本：' + String(item.version || '服务未提供'), '修改方式：' + (soft.correctedByUser === true ? '已由用户改写' : '模型自动记录'), '可信度提示：可能过时或错误，不是已核实的用户事实'))
+        if (typeof soft.source === 'string' && soft.source !== '') card.push(h('div', { key: 'source', className: 'eng-ca-note' }, '自动记录来源：' + soft.source.slice(0, 240)))
+        if (typeof soft.why === 'string' && soft.why.trim() !== '') card.push(h('div', { key: 'why', className: 'eng-ca-text' }, '模型给出的提取理由（未经验证）：' + soft.why.slice(0, 1200)))
+        const conf = composerSoftMemoryConfidenceText(soft)
+        if (conf !== '') card.push(h('div', { key: 'confidence', className: 'eng-ca-note' }, '模型自评置信度（不是事实核验）：' + conf))
+        if (soft.mayBeOutdated === true) card.push(h('div', { key: 'outdated', className: 'eng-ca-note' }, '服务端提示：这条自动软记忆可能已过时，请核对后改写或忘记。'))
+        const guidance = soft.guidance && typeof soft.guidance === 'object' ? soft.guidance : {}
+        if (!editable && typeof guidance.correct === 'string' && guidance.correct.trim() !== '') card.push(h('div', { key: 'g-correct', className: 'eng-ca-note' }, '暂不可改写：' + guidance.correct.slice(0, 400)))
+        if (!forgettable && typeof guidance.forget === 'string' && guidance.forget.trim() !== '') card.push(h('div', { key: 'g-forget', className: 'eng-ca-note' }, '暂不可忘记：' + guidance.forget.slice(0, 400)))
+        const actionParts = []
+        if (editable) actionParts.push(h(ComposerAssistButton, { key: 'edit', kind: 'quiet', onClick: () => openEdit(item), disabled: busy !== '' || !!unknown || !!edit || !!forget, title: '由你改写文本并保存为新版本；不会修改草稿、规则或 pin' }, edit && edit.id === item.id ? '正在改写…' : '由我改写这条…'))
+        if (forgettable) actionParts.push(h(ComposerAssistButton, { key: 'forget', kind: 'danger', onClick: () => previewForget(item), disabled: busy !== '' || !!unknown || !!edit || !!forget, title: '先读取服务端不可逆影响预览，再单独确认才会彻底忘记' }, busy === 'preview' && forget && forget.id === item.id ? '正在读取影响预览…' : '忘记这条…（不可恢复）'))
+        if (actionParts.length > 0) card.push(h('div', { key: 'actions', className: 'eng-ca-actions' }, actionParts))
+        if (edit && edit.id === item.id) {
+          const problem = composerSoftMemoryEditProblem(edit, items)
+          card.push(h('div', { key: 'edit-box', className: 'eng-ca-fieldset' },
+            h('label', { className: 'eng-ca-label', htmlFor: 'eng-ca-soft-edit-' + index }, '改写后的文本（保存时服务端会生成新版本，并标注由你改写）'),
+            h('textarea', { id: 'eng-ca-soft-edit-' + index, className: 'eng-ca-textarea', value: edit.text, disabled: busy !== '' || !!unknown, placeholder: '只改写这条普通软记忆；不会变成规则或永久保护', onChange: (event) => { const value = event.target.value; setEdit((previous) => previous ? Object.assign({}, previous, { text: value }) : previous) } }),
+            h('div', { key: 'edit-meta', className: 'eng-ca-note' }, '编辑基于版本 ' + edit.baseVersion + '。若期间版本变化，服务端会拒绝旧稿；保存成功只表示文本已由你改写，不表示它变成永久规则。'),
+            problem ? h('div', { key: 'edit-problem', className: 'eng-ca-note', role: 'status' }, problem) : null,
+            h('div', { key: 'edit-actions', className: 'eng-ca-actions' },
+              h(ComposerAssistButton, { key: 'save', kind: 'primary', onClick: saveEdit, disabled: busy !== '' || !!unknown || problem !== '' }, busy === 'edit' ? '正在保存新版本…' : '保存我的改写'),
+              h(ComposerAssistButton, { key: 'cancel', kind: 'quiet', onClick: () => setEdit(null), disabled: busy !== '' }, '取消改写'))))
+        }
+        if (forget && forget.id === item.id) {
+          const pv = forget.preview || {}
+          const canConfirm = busy === '' && !unknown && typeof pv.eraseToken === 'string' && pv.eraseToken !== '' && Array.isArray(pv.impact)
+          card.push(h('div', { key: 'forget-box', className: 'eng-ca-danger', role: 'group', 'aria-label': '确认彻底忘记自动软记忆' },
+            h('strong', null, '彻底忘记确认：不可恢复'),
+            h('div', null, '当前仅显示服务端影响预览，尚未擦除。只有你再次明确确认，才会请求硬擦除；成功后不能从界面或历史版本恢复。'),
+            h('pre', { className: 'eng-ca-quote' }, String((forget.snapshot && forget.snapshot.text) || pv.text || '（服务未返回正文）')),
+            h('div', { className: 'eng-ca-meta' }, '预览绑定版本：' + String(pv.baseVersion || '服务未提供') + (pv.expiresAt ? ' · 预览有效期至：' + pv.expiresAt : '')),
+            h('div', { className: 'eng-ca-text' }, '服务端后果清单（尚未执行）：'),
+            h('ul', { className: 'eng-ca-list' }, (Array.isArray(pv.impact) ? pv.impact : []).map((line, lineIndex) => h('li', { key: 'impact-' + lineIndex }, String(line)))),
+            h('div', { className: 'eng-ca-note' }, '影响清单可能不包含全部内部细节；是否可擦除及物理擦除由服务端复核并执行，前端不直接删库。'),
+            h('div', { className: 'eng-ca-actions' },
+              h(ComposerAssistButton, { key: 'confirm-forget', kind: 'danger', onClick: confirmForget, disabled: !canConfirm }, busy === 'erase' ? '正在请求彻底忘记…' : '确认彻底忘记（不可恢复）'),
+              h(ComposerAssistButton, { key: 'cancel-forget', kind: 'quiet', onClick: () => setForget(null), disabled: busy !== '' }, '取消，尚未擦除'))))
+        }
+        parts.push(h('div', { key: 'soft-memory-' + item.id, className: 'eng-ca-memory-card', 'data-automatic': 'true', 'data-soft-memory': 'true' }, card))
+      })
+      if (loaded && nextCursor) parts.push(h('div', { key: 'more', className: 'eng-ca-actions' }, h(ComposerAssistButton, { key: 'load-more', kind: 'quiet', onClick: () => loadList('more'), disabled: busy !== '' || !!unknown }, busy === 'more' ? '正在加载更多…' : '加载更多自动软记忆')))
+      return h('div', { id: 'eng-ca-soft-memory-manager', className: 'eng-ca-panel eng-ca-memory-panel', role: 'region', 'aria-label': '自动软记忆（普通检索）管理' }, parts)
+    }
+
+
+    function TaskContinuityManager(props) {
+      const sessionId = String((props && props.sessionId) || '')
+      const [projection, setProjection] = useState(null)
+      const [loaded, setLoaded] = useState(false)
+      const [busy, setBusy] = useState('')
+      const [error, setError] = useState('')
+      const [notice, setNotice] = useState('')
+      const [unknown, setUnknown] = useState('')
+      const [receipt, setReceipt] = useState(null)
+      const [formOpen, setFormOpen] = useState(false)
+      const [form, setForm] = useState({ type: 'start', goal: '', steps: '', blockers: '' })
+      const mountedRef = useRef(false)
+      const busyRef = useRef('')
+      const abortRef = useRef(null)
+      const seqRef = useRef(0)
+      useEffect(() => {
+        mountedRef.current = true
+        loadProjection('initial')
+        return () => { mountedRef.current = false; seqRef.current += 1; if (abortRef.current) { try { abortRef.current.abort() } catch { /* noop */ } abortRef.current = null } }
+      }, [sessionId])
+      function beginBusy(token) {
+        if (busyRef.current !== '') return false
+        busyRef.current = token
+        setBusy(token)
+        return true
+      }
+      function finishBusy(token) {
+        if (busyRef.current !== token) return
+        busyRef.current = ''
+        if (mountedRef.current) setBusy('')
+      }
+      async function loadProjection(mode) {
+        if (sessionId === '') return
+        const token = 'projection'
+        if (!beginBusy(token)) return
+        const seq = ++seqRef.current
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        abortRef.current = controller
+        if (mode === 'refresh') { setUnknown(''); setReceipt(null); setNotice(''); setError('') }
+        if (mode === 'initial') setError('')
+        try {
+          const raw = await composerV14Request('/m4/task-continuity?sessionId=' + encodeURIComponent(sessionId), { method: 'GET', signal: controller ? controller.signal : undefined })
+          if (!mountedRef.current || seq !== seqRef.current) return
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !['none', 'active'].includes(raw.status)) throw composerV14ReceiptError('任务续接投影不是可核对的服务端状态。')
+          if (raw.status === 'active' && (!raw.task || typeof raw.task !== 'object' || Array.isArray(raw.task) || typeof raw.task.goal !== 'string')) throw composerV14ReceiptError('活动任务的权威投影缺少任务目标。')
+          if (raw.status === 'none' && raw.task !== null && raw.task !== undefined) throw composerV14ReceiptError('没有活动任务时却返回了任务详情。')
+          setProjection(raw)
+          setLoaded(true)
+          setError('')
+          if (mode === 'refresh') setNotice('已重新读取服务端权威任务状态，并清除此前未确认提示。')
+        } catch (caught) {
+          if (!mountedRef.current || seq !== seqRef.current) return
+          if (caught && caught.code === 'aborted') return
+          setError(composerV14ErrorText(caught, '无法读取服务端权威任务状态；请稍后刷新重试。'))
+        } finally {
+          if (abortRef.current === controller) abortRef.current = null
+          finishBusy(token)
+        }
+      }
+      async function submitDirective() {
+        if (busyRef.current !== '' || unknown !== '') return
+        const built = composerTaskDirectiveFrom(form)
+        if (built.problem !== '' || !built.directive) { setError(built.problem || '任务指令不完整。'); return }
+        const token = 'submit'
+        if (!beginBusy(token)) return
+        const controller = typeof AbortController === 'function' ? new AbortController() : null
+        abortRef.current = controller
+        setError(''); setNotice(''); setReceipt(null)
+        let shouldReload = false
+        try {
+          // One host-generated key per user submission. Reusing this same key for a transport retry is idempotent; editing the directive requires a new submission/key.
+          const raw = await composerV14Request('/m4/task-continuity/directives', { method: 'POST', body: { sessionId: sessionId, directive: built.directive, requestId: composerTaskRequestId() }, signal: controller ? controller.signal : undefined })
+          if (!mountedRef.current) return
+          const accepted = composerTaskReceiptFrom(raw)
+          setReceipt(accepted)
+          shouldReload = true
+          if (accepted.status === 'applied' || accepted.status === 'idempotent') {
+            setForm((previous) => ({ type: previous.type, goal: '', steps: '', blockers: '' }))
+            setFormOpen(false)
+          }
+        } catch (caught) {
+          if (!mountedRef.current || (caught && caught.code === 'aborted')) return
+          if (composerV14Ambiguous(caught)) setUnknown('提交任务指令超时、连接中断或回执无法核对：服务端可能已应用，也可能尚未应用。请先刷新并读取权威任务状态，再决定是否重新提交；不要直接重复提交。')
+          else setError(composerV14ErrorText(caught, '提交任务指令没有成功确认；不要假定已应用，请刷新权威投影核对。'))
+        } finally {
+          if (abortRef.current === controller) abortRef.current = null
+          finishBusy(token)
+        }
+        if (shouldReload && mountedRef.current) await loadProjection('after')
+      }
+      function updateForm(key, value) { setForm((previous) => Object.assign({}, previous, { [key]: value })) }
+      const parts = []
+      parts.push(h('div', { key: 'title', className: 'eng-ca-title' }, '任务续接（服务端权威投影）'))
+      parts.push(h('div', { key: 'intro', className: 'eng-ca-note' }, '这里只显示服务端 reducer 返回的当前任务状态。聊天文字与模型自述不会被解析为任务或进度；新建、更正、继续、取消、完成都必须由你在下方填写并明确提交结构化指令。'))
+      if (error) parts.push(h('div', { key: 'error', className: 'eng-ca-error', role: 'alert' }, error))
+      if (unknown) parts.push(h('div', { key: 'unknown', className: 'eng-ca-danger', role: 'alert' }, unknown))
+      if (notice) parts.push(h('div', { key: 'notice', className: 'eng-ca-text', role: 'status' }, notice))
+      parts.push(h('div', { key: 'refresh-row', className: 'eng-ca-actions' }, h(ComposerAssistButton, { key: 'refresh', kind: 'quiet', onClick: () => { if (busyRef.current === '') loadProjection('refresh') }, disabled: busy !== '', title: '重新读取服务端权威任务投影；清除未确认提示，不自动重试写入' }, busy === 'projection' ? '正在刷新状态…' : '刷新任务状态')))
+      if (!loaded && busy === 'projection') parts.push(h('div', { key: 'loading', className: 'eng-ca-text', role: 'status' }, '正在读取服务端权威任务状态…'))
+      if (loaded && projection) {
+        const proj = projection
+        const coreMeta = '投影版本：' + String(proj.version || '服务未提供') + ' · 服务端评估时间：' + String(proj.evaluatedAt || '服务未提供') + ' · 有效期（毫秒）：' + String(proj.ttlMs !== undefined ? proj.ttlMs : '服务未提供')
+        if (proj.status === 'none') {
+          const reasonLabels = Object.assign({ 'no-task': '当前作用域尚未登记活动任务', expired: '任务已过期，不再作为活动任务' }, COMPOSER_TASK_IGNORED_REASONS)
+          parts.push(h('div', { key: 'projection-none', className: 'eng-ca-card', 'data-task-status': 'none' }, h('div', { className: 'eng-ca-title' }, '服务端权威投影：当前没有活动任务'), h('div', { className: 'eng-ca-text' }, '原因：' + (reasonLabels[proj.reason] || String(proj.reason || '服务端未说明')) + (proj.reason ? '（' + String(proj.reason) + '）' : '')), h('div', { className: 'eng-ca-meta' }, coreMeta)))
+        } else {
+          const task = proj.task
+          const progress = task.progress && typeof task.progress === 'object' && !Array.isArray(task.progress) ? task.progress : {}
+          const verifiedSteps = (Array.isArray(progress.verifiedSteps) ? progress.verifiedSteps : []).filter((step) => step && typeof step === 'object' && !Array.isArray(step))
+          const nextSteps = (Array.isArray(task.nextSteps) ? task.nextSteps : []).filter((step) => step && typeof step === 'object' && !Array.isArray(step))
+          const blockers = (Array.isArray(task.blockers) ? task.blockers : []).filter((line) => typeof line === 'string')
+          const deliverables = (Array.isArray(task.deliverables) ? task.deliverables : []).filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+          const verifiedChecks = (Array.isArray(task.verifiedChecks) ? task.verifiedChecks : []).filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
+          const card = []
+          card.push(h('div', { key: 'task-title', className: 'eng-ca-title' }, '服务端权威投影：活动任务'))
+          card.push(h('div', { key: 'goal', className: 'eng-ca-quote' }, task.goal))
+          card.push(h('div', { key: 'meta', className: 'eng-ca-meta' }, '任务标识：' + String(task.taskId || '服务未提供') + ' · 目标版本：' + String(task.goalVersion) + ' · 代次：' + String(task.generation), coreMeta))
+          card.push(h('div', { key: 'progress', className: 'eng-ca-text' }, '验证进度（仅服务端证据）：已验证 ' + String(Number.isSafeInteger(progress.verifiedStepCount) ? progress.verifiedStepCount : verifiedSteps.length) + ' / 共 ' + String(Number.isSafeInteger(progress.totalSteps) ? progress.totalSteps : '服务未提供') + ' 条；待验证 ' + String(Number.isSafeInteger(progress.pendingStepCount) ? progress.pendingStepCount : nextSteps.length) + ' 条。'))
+          if (verifiedSteps.length === 0) card.push(h('div', { key: 'verified-empty', className: 'eng-ca-note' }, '目前没有经服务端 reducer 证据验证通过的步骤。'))
+          else card.push(h('div', { key: 'verified', className: 'eng-ca-card' }, h('strong', null, '已验证步骤（服务端证据）'), h('ul', { className: 'eng-ca-list' }, verifiedSteps.map((step, stepIndex) => h('li', { key: 'verified-' + stepIndex }, String(step.text || '未命名步骤') + ' · verifiedAt=' + String(step.verifiedAt || '服务未提供') + ' · evidenceIds=' + (Array.isArray(step.evidenceIds) ? step.evidenceIds.join(', ') : '服务未提供'))))))
+          if (nextSteps.length > 0) card.push(h('div', { key: 'next', className: 'eng-ca-card' }, h('strong', null, '下一步（待完成，并非已验证）'), h('ol', { className: 'eng-ca-list' }, nextSteps.map((step, stepIndex) => { const req = composerTaskRequirementText(step.requires); return h('li', { key: 'next-' + stepIndex }, String(step.text || '未命名步骤') + (req ? ' · 服务端验证要求：' + req : '')) }))))
+          if (blockers.length > 0) card.push(h('div', { key: 'blockers', className: 'eng-ca-warn' }, h('strong', null, '阻塞项（服务端权威状态）'), h('ul', { className: 'eng-ca-list' }, blockers.map((line, lineIndex) => h('li', { key: 'blocker-' + lineIndex }, line)))))
+          else card.push(h('div', { key: 'blockers-none', className: 'eng-ca-note' }, '阻塞项：服务端当前未列出。'))
+          if (deliverables.length > 0) card.push(h('div', { key: 'deliverables', className: 'eng-ca-card' }, h('strong', null, '已验证交付物（服务端证据）'), h('ul', { className: 'eng-ca-list' }, deliverables.map((entry, entryIndex) => h('li', { key: 'deliverable-' + entryIndex }, composerTaskDeliverableText(entry))))))
+          if (verifiedChecks.length > 0) card.push(h('div', { key: 'checks', className: 'eng-ca-card' }, h('strong', null, '已验证检查（服务端证据）'), h('ul', { className: 'eng-ca-list' }, verifiedChecks.map((entry, entryIndex) => h('li', { key: 'check-' + entryIndex }, composerTaskCheckText(entry))))))
+          card.push(h('div', { key: 'times', className: 'eng-ca-note' }, '最近服务端活动：' + String(task.lastActivityAt || '服务未提供') + ' · 过期时间：' + String(task.expiresAt || '服务未提供')))
+          parts.push(h('div', { key: 'projection-active', className: 'eng-ca-card', 'data-task-status': 'active' }, card))
+        }
+      }
+      if (receipt) {
+        const status = receipt.status
+        parts.push(h('div', { key: 'receipt', className: status === 'ignored' ? 'eng-ca-warn' : 'eng-ca-card', role: 'status', 'data-receipt-status': status },
+          h('strong', null, '结构化任务指令回执'),
+          h('div', { className: 'eng-ca-text' }, composerTaskReceiptText(receipt)),
+          receipt.taskId ? h('div', { className: 'eng-ca-meta' }, '任务标识：' + receipt.taskId) : null,
+          receipt.logSeq !== undefined ? h('div', { className: 'eng-ca-meta' }, '服务端日志序号：' + String(receipt.logSeq)) : null))
+      }
+      const built = composerTaskDirectiveFrom(form)
+      const formDisabled = busy !== '' || !!unknown
+      if (!formOpen) parts.push(h('div', { key: 'form-toggle', className: 'eng-ca-actions' }, h(ComposerAssistButton, { key: 'open-form', kind: 'quiet', onClick: () => setFormOpen(true), disabled: formDisabled, title: '由你手动填写结构化任务指令；不会解析聊天文字或自动推断任务状态' }, '填写结构化任务指令…')))
+      else {
+        const labels = COMPOSER_TASK_DIRECTIVE_TYPES
+        const fields = [h('label', { key: 'type-label', className: 'eng-ca-label', htmlFor: 'eng-ca-task-type' }, '指令类型（由你显式选择）'), h('select', { key: 'type', id: 'eng-ca-task-type', className: 'eng-ca-select', value: form.type, disabled: formDisabled, onChange: (event) => updateForm('type', event.target.value) }, labels.map((type) => h('option', { key: type, value: type }, COMPOSER_TASK_DIRECTIVE_LABELS[type] + '（' + type + '）')))]
+        if (form.type === 'start' || form.type === 'correct') {
+          fields.push(h('label', { key: 'goal-label', className: 'eng-ca-label', htmlFor: 'eng-ca-task-goal' }, form.type === 'start' ? '任务目标（必填）' : '更正后的任务目标（只改目标时填写；留空表示不改目标）'))
+          fields.push(h('input', { key: 'goal', id: 'eng-ca-task-goal', type: 'text', className: 'eng-ca-input', value: form.goal, maxLength: 8000, disabled: formDisabled, placeholder: '只写你明确设定的任务目标；由服务端登记为结构化用户指令', onChange: (event) => updateForm('goal', event.target.value) }))
+          fields.push(h('label', { key: 'steps-label', className: 'eng-ca-label', htmlFor: 'eng-ca-task-steps' }, '步骤（每行一条；更正时至少填写目标、步骤、阻塞项之一）'))
+          fields.push(h('textarea', { key: 'steps', id: 'eng-ca-task-steps', className: 'eng-ca-textarea', value: form.steps, disabled: formDisabled, placeholder: '每行一条待完成步骤；最多 64 条，每行不超过 8000 字符。这里的步骤只是待办，不会自动标为已验证。', onChange: (event) => updateForm('steps', event.target.value) }))
+          fields.push(h('label', { key: 'blockers-label', className: 'eng-ca-label', htmlFor: 'eng-ca-task-blockers' }, '阻塞项（每行一条；没有可留空）'))
+          fields.push(h('textarea', { key: 'blockers', id: 'eng-ca-task-blockers', className: 'eng-ca-textarea', value: form.blockers, disabled: formDisabled, placeholder: '每行一个你明确登记的阻塞项；最多 64 条，每行不超过 8000 字符。', onChange: (event) => updateForm('blockers', event.target.value) }))
+          fields.push(h('div', { key: 'field-note', className: 'eng-ca-note' }, form.type === 'correct' ? '更正只提交你填写的非空字段；若与服务端当前任务没有实际差别，服务端会返回 ignored，不代表已修改。' : '开始任务后，只有服务端 reducer 依据受信任证据才能推进已验证进度；模型回复里的自述不会被当作证据。'))
+        } else {
+          const hints = { continue: '仅提交 { type: "continue" }；不会携带目标、步骤或伪造进度。', cancel: '仅提交 { type: "cancel" }；这是你显式取消当前任务。', complete: '仅提交 { type: "complete" }；是否应用以及最终状态由服务端权威回执和投影决定。' }
+          fields.push(h('div', { key: 'type-note', className: 'eng-ca-note' }, hints[form.type] || '只提交明确的类型，不携带其它字段。'))
+        }
+        if (built.problem !== '') fields.push(h('div', { key: 'problem', className: 'eng-ca-note', role: 'status' }, built.problem))
+        fields.push(h('div', { key: 'form-actions', className: 'eng-ca-actions' },
+          h(ComposerAssistButton, { key: 'submit', kind: 'primary', onClick: submitDirective, disabled: formDisabled || built.problem !== '' }, busy === 'submit' ? '正在提交任务指令…' : '提交结构化任务指令'),
+          h(ComposerAssistButton, { key: 'cancel-form', kind: 'quiet', onClick: () => setFormOpen(false), disabled: busy !== '' }, '收起指令表单（尚未提交）')))
+        parts.push(h('div', { key: 'task-form', className: 'eng-ca-card', 'data-tone': 'attention', role: 'group', 'aria-label': '填写结构化任务续接指令' }, h('strong', null, '显式结构化指令（仅在点击提交后发送）'), fields))
+      }
+      return h('div', { id: 'eng-ca-task-continuity-manager', className: 'eng-ca-panel eng-ca-memory-panel', role: 'region', 'aria-label': '任务续接（结构化权威投影）管理' }, parts)
+    }
+
+    MemoryManager.__v14 = Object.freeze({
+      SoftMemoryManager,
+      TaskContinuityManager,
+      COMPOSER_V14_ERRORS,
+      COMPOSER_TASK_DIRECTIVE_TYPES,
+      COMPOSER_TASK_IGNORED_REASONS,
+      composerV14ErrorText,
+      composerV14Ambiguous,
+      composerSoftMemoryConfidenceText,
+      composerSoftMemoryEditProblem,
+      composerSoftMemoryEditReceipt,
+      composerSoftMemoryPreviewFrom,
+      composerTaskReceiptFrom,
+      composerTaskReceiptText,
+      composerTaskDirectiveFrom,
+      composerTaskRequirementText,
+      composerTaskDeliverableText,
+      composerTaskCheckText,
+    })
 
 
     // 外部宿主始终提供 React.Component；保留轻量回退只为不修改旧 UI 测试的 React mock。

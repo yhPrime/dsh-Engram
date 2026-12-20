@@ -161,6 +161,10 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 'off' 保留旧 passiveRecall。M2 尚未出门前默认关闭，只在隔离验证与显式配置中启用。
   // 'on' 不自动迁移旧文本库：必须先经受检 M1/M2 迁移，失败时明确关闭连续装配且不回退。
   continuityAssembly: 'off',
+  // v1.4 memory channels are explicit experimental opt-ins under continuityAssembly:on. Missing/off means the channel is not constructed at all.
+  v14SoftMemory: 'off',
+  v14AlwaysPresent: 'off',
+  v14TaskContinuity: 'off',
   passiveRecallMaxItems: 2,
   passiveRecallMaxChars: 600,
   passiveRecallMinScore: 0.2,

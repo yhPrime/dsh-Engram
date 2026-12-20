@@ -1,0 +1,89 @@
+{
+  "capturedAt": "2026-12-20T17:50:07.409Z",
+  "request": {
+    "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+    "requestId": "lead-root4-task-start-001",
+    "directive": {
+      "type": "start",
+      "goal": "验证真实任务续接：完成隔离交付文件并保留最终用户验收。",
+      "steps": [
+        {
+          "id": "draft",
+          "text": "写出隔离验收稿 v14-task-proof.md",
+          "requires": {
+            "kind": "artifact_verified",
+            "path": "D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md"
+          }
+        },
+        {
+          "id": "final_review",
+          "text": "由用户最终验收交付稿"
+        }
+      ],
+      "blockers": []
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "status": "applied",
+        "idempotent": false,
+        "persisted": true,
+        "taskId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+        "logSeq": 2
+      }
+    }
+  },
+  "projection": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "data": {
+        "version": "v14-task-continuity-v1",
+        "scope": {
+          "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+          "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+          "threadId": "main"
+        },
+        "ttlMs": 21600000,
+        "evaluatedAt": "2026-12-20T17:50:07.406Z",
+        "status": "active",
+        "task": {
+          "taskId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+          "status": "active",
+          "goal": "验证真实任务续接：完成隔离交付文件并保留最终用户验收。",
+          "goalVersion": 1,
+          "generation": 1,
+          "progress": {
+            "totalSteps": 2,
+            "verifiedStepCount": 0,
+            "pendingStepCount": 2,
+            "verifiedSteps": []
+          },
+          "nextSteps": [
+            {
+              "id": "draft",
+              "text": "写出隔离验收稿 v14-task-proof.md",
+              "requires": {
+                "kind": "artifact_verified",
+                "path": "D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md"
+              }
+            },
+            {
+              "id": "final_review",
+              "text": "由用户最终验收交付稿"
+            }
+          ],
+          "deliverables": [],
+          "verifiedChecks": [],
+          "blockers": [],
+          "createdAt": "2026-12-20T17:50:07.386Z",
+          "lastActivityAt": "2026-12-20T17:50:07.386Z",
+          "expiresAt": "2026-12-20T23:50:07.386Z"
+        }
+      }
+    }
+  }
+}

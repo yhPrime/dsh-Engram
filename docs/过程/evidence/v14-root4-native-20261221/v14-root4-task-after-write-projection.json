@@ -1,0 +1,59 @@
+{
+  "ok": true,
+  "data": {
+    "version": "v14-task-continuity-v1",
+    "scope": {
+      "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+      "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace",
+      "threadId": "main"
+    },
+    "ttlMs": 21600000,
+    "evaluatedAt": "2026-12-20T17:52:58.906Z",
+    "status": "active",
+    "task": {
+      "taskId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+      "status": "active",
+      "goal": "验证真实任务续接：完成隔离交付文件并保留最终用户验收。",
+      "goalVersion": 1,
+      "generation": 1,
+      "progress": {
+        "totalSteps": 2,
+        "verifiedStepCount": 1,
+        "pendingStepCount": 1,
+        "verifiedSteps": [
+          {
+            "id": "draft",
+            "text": "写出隔离验收稿 v14-task-proof.md",
+            "verifiedAt": "2026-12-20T17:52:47.181Z",
+            "evidenceIds": [
+              "m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70"
+            ]
+          }
+        ]
+      },
+      "nextSteps": [
+        {
+          "id": "final_review",
+          "text": "由用户最终验收交付稿"
+        }
+      ],
+      "deliverables": [
+        {
+          "kind": "file",
+          "path": "D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md",
+          "sha256": "1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39",
+          "verificationKind": "artifact_verified",
+          "evidenceIds": [
+            "m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70"
+          ],
+          "verifiedAt": "2026-12-20T17:52:47.181Z"
+        }
+      ],
+      "verifiedChecks": [],
+      "blockers": [],
+      "createdAt": "2026-12-20T17:50:07.386Z",
+      "lastActivityAt": "2026-12-20T17:52:47.181Z",
+      "expiresAt": "2026-12-20T23:52:47.181Z"
+    }
+  }
+}

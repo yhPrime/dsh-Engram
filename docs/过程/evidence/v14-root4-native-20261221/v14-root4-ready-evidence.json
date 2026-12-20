@@ -1,0 +1,123 @@
+{
+  "capturedAt": "2026-12-20T17:41:09.020Z",
+  "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+  "toolsDir": "D:\\DSH-data\\tmp\\m4-v14-native-v3-tools-20261221-0139",
+  "mainPid": 25340,
+  "windowId": "2165268",
+  "origin": "http://127.0.0.1:53511",
+  "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+  "snapshotManifest": {
+    "bytes": 167081,
+    "sha": "3ea137f6c52ba8b8cf0863ce3d72187eba6a5338e7f93cd6a92a8d6738c6ea80"
+  },
+  "pluginHash": {
+    "bytes": 32420,
+    "sha": "42358249716874d4f6b493be188506cf056bdbe4ee66612b9ad95529ee0a484f"
+  },
+  "sourceStartupAudits": [
+    "2026-12-20T17:40:15.882Z apply: v1.4 owns memory path; legacy library initialisation skipped",
+    "2026-12-20T17:40:16.030Z apply: gam pipeline disabled (v1.4 owns memory path)",
+    "2026-12-20T17:40:16.311Z apply: passive recall mode off (v1.4 owns memory path)",
+    "2026-12-20T17:40:17.416Z continuity: v14 verified task continuity enabled; explicit opt-in",
+    "2026-12-20T17:40:17.421Z continuity: v1.4 owns memory path; legacy M2 semantic extraction and continuation cards disabled",
+    "2026-12-20T17:40:17.445Z continuity: v14 automatic soft memory enabled; observer started",
+    "2026-12-20T17:40:17.448Z apply: continuity assembly enabled (semantic=unavailable); legacy passive not registered",
+    "2026-12-20T17:40:17.468Z apply: version 0.60.0 running / 0.60.0 installed / file:./node_modules/dsh-engram · tools=0 · boot=1586ms",
+    "2026-12-20T17:40:17.485Z apply: v1.4 owns memory path; legacy tools, hint and automatic legacy pipelines disabled",
+    "2026-12-20T17:40:17.551Z apply: console api mounted",
+    "2026-12-20T17:40:40.933Z meter: usage recorded session=session-8b319b55-1044-4e77-a8af-6229d72f69eb event=assistant/message seq=18 status=reported",
+    "2026-12-20T17:40:41.463Z continuity: v14 soft memory status=completed proposed=0 recorded=0 duplicates=0 suppressed=0 belowThreshold=0 error=",
+    "2026-12-20T17:40:41.466Z continuity: v14 soft memory extraction status=ok invocation=sfm_efe1368d-1100-4439-90b8-f703926dadf0 provider=deepseek-official model=deepseek-flash finish={\"kind\":\"stop\"} usage input=401 output=35 reasoning=null total=564 latencyMs=543 itemCount=0 error="
+  ],
+  "native": {
+    "zbytes": 26255,
+    "events": 22,
+    "requestToolCount": 35,
+    "toolNames": [
+      "apply_patch",
+      "ask_user_question",
+      "cordis_inspect",
+      "create_goal",
+      "cua_run_code",
+      "edit",
+      "get_goal",
+      "glob",
+      "grep",
+      "job_kill",
+      "job_list",
+      "job_output",
+      "list_agents",
+      "list_subagent_models",
+      "load_workspace_dependencies",
+      "plugin_manager",
+      "present",
+      "pwsh",
+      "read",
+      "read_image",
+      "schedule_create",
+      "schedule_edit",
+      "schedule_list",
+      "schedule_view",
+      "send_message",
+      "skill",
+      "subagent",
+      "subagent_fork",
+      "todo_write",
+      "update_goal",
+      "wait_agent",
+      "web_fetch",
+      "web_search",
+      "workflow",
+      "write"
+    ],
+    "engramToolNames": [],
+    "assistantText": "干净工具面隔离界面已就绪。",
+    "usage": {
+      "inputTokens": 15469,
+      "outputTokens": 27,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0,
+      "totalTokens": 15496
+    }
+  },
+  "counts": {
+    "m4_memories": 0,
+    "m4_memory_versions": 0,
+    "m4_pins": 0,
+    "m4_candidates": 0,
+    "m4_rules": 0,
+    "m4_rule_reviews": 0,
+    "m4_usage_events": 0,
+    "m4_rule_confirmations": 0,
+    "m4_erase_requests": 0,
+    "m4_policy_runs": 1,
+    "m4_audit_events": 1,
+    "m4_lifecycle_events": 0,
+    "work_revisions": 1,
+    "work_revision_candidates": 1,
+    "work_events": 1,
+    "work_threads": 1,
+    "work_deliveries": 0
+  },
+  "engramTop4": [
+    "engram.sqlite3",
+    ".locks",
+    "engram-store.json",
+    "engram.sqlite3-wal",
+    "engram.sqlite3-shm",
+    "plugin-apply.log"
+  ],
+  "libraryExists": false,
+  "gamExists": false,
+  "apiState": {
+    "ok": true,
+    "enabled": true,
+    "migrated": true,
+    "capabilities": {
+      "polish": true,
+      "ruleReview": true,
+      "softMemories": true,
+      "taskContinuity": true
+    }
+  }
+}

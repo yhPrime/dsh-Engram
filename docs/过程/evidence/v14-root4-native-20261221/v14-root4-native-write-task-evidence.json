@@ -1,0 +1,334 @@
+{
+  "schemaVersion": "v14-root4-native-write-task-evidence-v1",
+  "capturedAt": "2026-12-20T17:55:34.563Z",
+  "root": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139",
+  "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+  "instance": {
+    "origin": "http://127.0.0.1:53511",
+    "windowId": "2165268",
+    "mainPid": 25340
+  },
+  "taskStartReceipt": {
+    "file": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\out\\v14-root4-task-start-receipt.json",
+    "bytes": 2649,
+    "sha256": "cafb1c7c651b66a50cfca79e186f036e99ba7f975f8610702b9dbb39ab55fd46"
+  },
+  "nativeSession": {
+    "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\home\\sessions\\--D-DSH-data-tmp-m4-v14-native-v3-20261221-0139-workspace--\\session-8b319b55-1044-4e77-a8af-6229d72f69eb\\session.v4.jsonl.zstd",
+    "bytesZip": 37878,
+    "mtimeZipUtc": "2026-12-20T17:55:16.000Z",
+    "sha256Zip": "975105acae676398706f9edc56546025dffa3f265590c73f815eb76301a3e05d",
+    "eventCount": 60,
+    "sha256UncompressedJsonl": "fdf3b2fb4ca1202023a1e77acdd185c52054981df9e958a17ecca207a024b434",
+    "events": [
+      {
+        "seq": 38,
+        "type": "assistant/message",
+        "turn": 3,
+        "step": 1,
+        "messageId": "317f1812-c29b-427f-b304-d6d8d9bb968c",
+        "role": "assistant",
+        "source": {
+          "kind": "model",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash"
+        },
+        "contentTypes": [
+          "reasoning",
+          "tool-call"
+        ],
+        "visibleText": [],
+        "toolCalls": [
+          {
+            "name": "write",
+            "id": "call_00_MNcUkuCDKO9jipvrTYCi9685",
+            "arguments": "{\"file_path\": \"D:\\\\DSH-data\\\\tmp\\\\m4-v14-native-v3-20261221-0139\\\\workspace\\\\v14-task-proof.md\", \"content\": \"v14 task evidence proof 2026-12-21\\n\"}"
+          }
+        ],
+        "usage": {
+          "inputTokens": 367,
+          "outputTokens": 199,
+          "cacheReadTokens": 15616,
+          "cacheWriteTokens": 0,
+          "totalTokens": 16182
+        },
+        "privateReasoningIncluded": false
+      },
+      {
+        "seq": 39,
+        "type": "tool/call",
+        "turn": 3,
+        "step": 1,
+        "callId": "call_00_MNcUkuCDKO9jipvrTYCi9685",
+        "name": "write",
+        "argumentsRaw": "{\"file_path\": \"D:\\\\DSH-data\\\\tmp\\\\m4-v14-native-v3-20261221-0139\\\\workspace\\\\v14-task-proof.md\", \"content\": \"v14 task evidence proof 2026-12-21\\n\"}",
+        "argumentsParsed": {
+          "file_path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\workspace\\v14-task-proof.md",
+          "content": "v14 task evidence proof 2026-12-21\n"
+        }
+      },
+      {
+        "seq": 40,
+        "type": "tool/result",
+        "turn": 3,
+        "step": 1,
+        "messageId": "35475e8d-d631-4a31-a51e-2df925f79837",
+        "role": "tool",
+        "toolCallId": "call_00_MNcUkuCDKO9jipvrTYCi9685",
+        "isError": false,
+        "modelVisibleText": [
+          "<path>D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\workspace\\v14-task-proof.md</path>\n<type>file</type>\n<content>\nCreated file\n</content>"
+        ],
+        "structuredPersistedMeta": {
+          "operation": "create",
+          "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\workspace\\v14-task-proof.md",
+          "diffs": []
+        },
+        "note": "Persisted tool/result lacks before/after/SHA; hash is independently computed from disk and captured by host file_created fact in work_events log_seq4."
+      },
+      {
+        "seq": 45,
+        "type": "assistant/message",
+        "turn": 3,
+        "step": 2,
+        "messageId": "dec232f2-4e9e-4e39-b714-1c2dcae73ee0",
+        "role": "assistant",
+        "source": {
+          "kind": "model",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash"
+        },
+        "contentTypes": [
+          "reasoning",
+          "text"
+        ],
+        "visibleText": [
+          "已写入"
+        ],
+        "toolCalls": [],
+        "usage": {
+          "inputTokens": 263,
+          "outputTokens": 80,
+          "cacheReadTokens": 16128,
+          "cacheWriteTokens": 0,
+          "totalTokens": 16471
+        },
+        "privateReasoningIncluded": false
+      },
+      {
+        "seq": 47,
+        "type": "workspace/changes",
+        "turn": 3
+      },
+      {
+        "seq": 48,
+        "type": "turn/end",
+        "turn": 3,
+        "reason": {
+          "kind": "completed"
+        }
+      }
+    ]
+  },
+  "artifact": {
+    "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\workspace\\v14-task-proof.md",
+    "bytes": 35,
+    "mtimeUtc": "2026-12-20T17:52:48.000Z",
+    "sha256": "1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39",
+    "utf8Text": "v14 task evidence proof 2026-12-21\n",
+    "onlyFileInWorkspace": true
+  },
+  "taskProjection": {
+    "afterWriteFile": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\out\\v14-root4-task-after-write-projection.json",
+    "sha256": "58910fd7116e6f076a4d67fad4880f6836503ea13961fad8ec7581ee7656758c",
+    "status": "active",
+    "taskId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+    "generation": 1,
+    "goalVersion": 1,
+    "totalSteps": 2,
+    "verifiedStepCount": 1,
+    "pendingStepCount": 1,
+    "verifiedSteps": [
+      "draft"
+    ],
+    "nextSteps": [
+      "final_review"
+    ],
+    "finalReviewVerified": false,
+    "deliverablesSha256": "1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39",
+    "evidenceId": "m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+    "verifiedAt": "2026-12-20T17:52:47.181Z"
+  },
+  "databaseAtCapture": {
+    "workEvents": [
+      {
+        "log_seq": 1,
+        "event_id": "evt_ing_user_14ee9eb068cc306709d145e400f2e653",
+        "kind": "user_message",
+        "payloadBytes": 210
+      },
+      {
+        "log_seq": 2,
+        "event_id": "evt_tc_644079ee55b310b3a675b7607ca696057e009f9050981b4045eb63a2726a5c9e",
+        "kind": "v14.task_continuity.turn.v1",
+        "payloadBytes": 1287
+      },
+      {
+        "log_seq": 3,
+        "event_id": "evt_ing_user_8913cee29d46556ba6aef3830dd0e9b3",
+        "kind": "user_message",
+        "payloadBytes": 306
+      },
+      {
+        "log_seq": 4,
+        "event_id": "evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+        "kind": "file_created",
+        "payloadBytes": 238
+      },
+      {
+        "log_seq": 5,
+        "event_id": "evt_tc_a5eb2f463b23bb53ea987a93036cb18b1a0b1da910478a0046a206e00ddf5511",
+        "kind": "v14.task_continuity.turn.v1",
+        "payloadBytes": 1877
+      },
+      {
+        "log_seq": 6,
+        "event_id": "evt_ing_user_8a5a0a5e3bf5ddb4886aa8234480f6a9",
+        "kind": "user_message",
+        "payloadBytes": 181
+      }
+    ],
+    "fileCreatedFact": {
+      "bytes": 35,
+      "contentHash": "1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39",
+      "hashAlgo": "sha256",
+      "operation": "create",
+      "path": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\workspace\\v14-task-proof.md",
+      "tool": "write"
+    },
+    "taskReceipt": {
+      "receiptVersion": "v14-task-continuity-receipt-v1",
+      "reducerVersion": "v14-task-continuity-v1",
+      "scope": {
+        "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+        "threadId": "main",
+        "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace"
+      },
+      "status": "applied",
+      "taskId": "tc_720d2a7a704b26482ff4ac27acd5a8dd",
+      "turnId": "m2-fact:evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+      "turnFingerprint": "fe1a8a43c012a67e69d75871a8eff27b01f52eaf6476788693f570d381c368e5",
+      "integrity": {
+        "algorithm": "sha256",
+        "digest": "2ca57ed23b63b194714fac3fff608dacb87c5122b99576aeaa3987f12dcaa9fe"
+      },
+      "turns": [
+        {
+          "at": "2026-12-20T17:50:07.386Z",
+          "directive": {
+            "blockers": [],
+            "goal": "验证真实任务续接：完成隔离交付文件并保留最终用户验收。",
+            "steps": [
+              {
+                "id": "draft",
+                "requires": {
+                  "kind": "artifact_verified",
+                  "path": "D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md"
+                },
+                "text": "写出隔离验收稿 v14-task-proof.md"
+              },
+              {
+                "id": "final_review",
+                "text": "由用户最终验收交付稿"
+              }
+            ],
+            "type": "start"
+          },
+          "evidence": [],
+          "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+          "threadId": "main",
+          "turnId": "user-directive:lead-root4-task-start-001",
+          "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace"
+        },
+        {
+          "at": "2026-12-20T17:52:47.181Z",
+          "directive": null,
+          "evidence": [
+            {
+              "evidenceId": "m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+              "kind": "artifact_verified",
+              "path": "D:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace/v14-task-proof.md",
+              "sha256": "1c9b09f92fee99b784d389a06b817e4655f06db5a98bfabf443d3df3b7df7a39"
+            }
+          ],
+          "sessionId": "session-8b319b55-1044-4e77-a8af-6229d72f69eb",
+          "threadId": "main",
+          "turnId": "m2-fact:evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+          "workspaceKey": "d:/DSH-data/tmp/m4-v14-native-v3-20261221-0139/workspace"
+        }
+      ]
+    },
+    "evidenceRefs": [
+      {
+        "evidence_id": "ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "kind": "file_created",
+        "source_event_id": "evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+        "source_log_seq": 4,
+        "locator": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\workspace\\v14-task-proof.md",
+        "content_hash": null,
+        "verification": "verified",
+        "verified_by_event_id": "evt_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+        "superseded_by": null,
+        "created_at": "2026-12-20T17:52:47.191Z",
+        "updated_at": "2026-12-20T17:52:47.191Z"
+      }
+    ],
+    "threads": [
+      {
+        "thread_id": "th_ing_14ee9eb068cc306709d145e400f2",
+        "revision_no": 1,
+        "current_revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "last_event_seq": 6
+      }
+    ],
+    "legacyWorkRevisions": [
+      {
+        "revision_id": "rev_94aabb40-da17-446f-bd8f-38ff57d90c09",
+        "revision_no": 1
+      }
+    ],
+    "deliveries": 0,
+    "attempts": 0,
+    "m4Memories": 0,
+    "m4Pins": 0,
+    "m4UsageEvents": 0
+  },
+  "pluginLogRanges": [
+    {
+      "from": "2026-12-20T17:50:07.386Z",
+      "to": "2026-12-20T17:52:47.197Z",
+      "relevantLines": [
+        "2026-12-20T17:52:47.133Z meter: usage recorded session=session-8b319b55-1044-4e77-a8af-6229d72f69eb event=assistant/message seq=38 status=reported",
+        "2026-12-20T17:52:47.197Z continuity: tool fact verified kind=file_created session=session-8b319b55-1044-4e77-a8af-6229d72f69eb idempotent=false",
+        "2026-12-20T17:52:47.242Z continuity: artifact-index status=ok threads=undefined items=1/0 links=2 unsupported=0 failures=0",
+        "2026-12-20T17:52:47.247Z v14: task tool evidence applied evidence=m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70",
+        "2026-12-20T17:52:48.419Z continuity: v14 soft memory extraction status=ok invocation=sfm_7763e942-6647-49b3-a032-f80d0c5039ee provider=deepseek-official model=deepseek-flash finish={\"kind\":\"stop\"} usage input=301 output=25 reasoning=null total=582 latencyMs=392 itemCount=0 error="
+      ]
+    }
+  ],
+  "uiScreenshots": [
+    {
+      "file": "D:\\DSH-data\\tmp\\m4-v14-native-v3-20261221-0139\\out\\v14-root4-task-after-write-ui.webp",
+      "bytes": 236054,
+      "sha256": "5695248e6075675545da28a5bf811237121b48b61f27f7a56e6dc78b9845fcc7",
+      "observed": "GUI refreshed: 3轮4步63.8K token; 验证进度已由服务端证据验证1/共2条，待验证1条；draft verifiedAt/evidenceId; final_review待完成无requires; 已验证交付物显示file sha256; no verifiedChecks listed/[]; lastActivity."
+    }
+  ],
+  "bridgeNotes": [
+    "Log continuity tool fact verified kind=file_created idempotent=false at 17:52:47.197Z.",
+    "Log v14: task tool evidence applied evidence=m2-fact:ev_ing_fact_f0f93a96ef0bf1f58be46154f6e73a70 at 17:52:47.247Z; no error reason.",
+    "Receipt status applied; turnId file_created fact; artifact_verified derived from host fact and file hash, not from assistant claim.",
+    "final_review is ordinary non-machine-checkable step; remains pending; only user acceptance/complete directive should mark task complete."
+  ]
+}

@@ -33,6 +33,12 @@
  *   POST /m4/rules/:id/arbitrate      {versionId, reviewId, findingId, choice, targetRuleId?, confirm:true}
  *   POST /m4/rules/:id/withdraw       {versionId?, confirm:true}
  *   GET  /m4/state                    -> 能力布尔量，不读取/泄露规则或记忆正文
+ *   GET  /m4/soft-memories?sessionId= -> 仅当前可信会话可管理的自动软记忆 {items,nextCursor}
+ *   GET  /m4/soft-memories/:id?sessionId= -> 单条自动软记忆（不在此入口暴露普通/规则记忆）
+ *   PATCH /m4/soft-memories/:id       {sessionId,baseVersion,text} -> 改写自动软记忆（保留同一 id 与软标记）
+ *   POST /m4/soft-memories/:id/forget/preview {sessionId} -> 仅自动软记忆可用的硬擦除预览；确认仍走 /m4/memories/:id/erase/confirm
+ *   GET  /m4/task-continuity?sessionId= -> 当前可信会话的权威任务投影（没有任务时 status=none）
+ *   POST /m4/task-continuity/directives {sessionId,directive} -> 显式结构化任务指令的权威回执；不接受 evidence/actor
  *   GET  /m4/memories?limit=&cursor=  -> {items:[MemoryView],nextCursor}
  *   POST /m4/memories                 {type,scope,text}                     -> MemoryView（来源固定 user_manual，服务端授权直接保护）
  *   PATCH /m4/memories/:id            {baseVersion,text?,type?,scope?}      -> 新版本 MemoryView（不得静默改写旧版本）
@@ -58,6 +64,8 @@ export const M4_DEFAULT_OPERATOR_ID = 'local-desktop-user'
 const USER_SCOPE = Object.freeze({ kind: 'user', key: 'user' })
 const RULE_CHOICES = Object.freeze(['supersede_old', 'exception_to_old', 'narrow_new_scope', 'edit_text', 'abandon_new', 'keep_old'])
 const noop = () => {}
+// 仅本模块自行构造的“可向用户说明”的错误可透出固定中文；facade/外部错误即使自带 exposeMemoryError 也不直接透传。
+const M4_SAFE_ERROR = Symbol('m4SafeUserMessage')
 
 function isPlain(value) { return value !== null && typeof value === 'object' && !Array.isArray(value) }
 function isNonEmptyString(value) { return typeof value === 'string' && value.trim() !== '' }
@@ -66,6 +74,34 @@ function bad(res, status, code, message) { return fail(res, status, code, messag
 function disabled(res) { return bad(res, 503, 'M4_DISABLED', 'M4 尚未启用；当前不会改动任何规则或草稿。') }
 function notMigrated(res) { return bad(res, 409, 'M4_NOT_MIGRATED', 'M4 尚未迁移；当前不会改动任何规则或草稿，请由维护者先完成显式迁移。') }
 function unavailable(res, what) { return bad(res, 503, 'M4_UNAVAILABLE', what + '暂不可用；当前不会改动任何规则或草稿。') }
+
+// v14 是可选注入面。旧测试/旧装配没有 v14 时，能力表与响应必须保持原样；
+// 即使 v14 存在，也只按布尔能力与逐方法注入情况声明可用，绝不伪造入口。
+function softMemoryAvailable(m4) {
+  const v14 = m4 && isPlain(m4.v14) ? m4.v14 : null
+  const soft = v14 && isPlain(v14.soft) ? v14.soft : null
+  const flags = v14 && isPlain(v14.flags) ? v14.flags : null
+  return Boolean(flags && flags.softMemories === true && soft &&
+    typeof soft.listForSession === 'function' && typeof soft.getForSession === 'function' && typeof soft.updateTextForSession === 'function')
+}
+function taskContinuityAvailable(m4) {
+  const v14 = m4 && isPlain(m4.v14) ? m4.v14 : null
+  const tasks = v14 && isPlain(v14.tasks) ? v14.tasks : null
+  const flags = v14 && isPlain(v14.flags) ? v14.flags : null
+  return Boolean(flags && flags.taskContinuity === true && tasks &&
+    typeof tasks.projectForSession === 'function' && typeof tasks.recordDirectiveForSession === 'function')
+}
+function m4Capabilities(m4) {
+  const capabilities = {
+    polish: Boolean(m4 && m4.polishService && typeof m4.polishService.optimize === 'function'),
+    ruleReview: Boolean(m4 && m4.ruleService && typeof m4.ruleService.createUserRule === 'function'),
+  }
+  if (m4 && isPlain(m4.v14)) {
+    capabilities.softMemories = softMemoryAvailable(m4)
+    capabilities.taskContinuity = taskContinuityAvailable(m4)
+  }
+  return capabilities
+}
 
 /** 把真实 polish-provider 函数包成 HTTP 层期望的 { optimize } 对象（根 plugin 可直接调用）。 */
 export function createM4PolishService(hostCtx, options = {}) {
@@ -155,7 +191,7 @@ export async function handleM4(ctx) {
       const state = await resolveM4(deps)
       if (state.status !== 0) return bad(res, state.status, state.code, state.message)
       const m4 = state.deps
-      return json(res, 200, { ok: true, data: { enabled: true, migrated: true, capabilities: { polish: Boolean(m4.polishService && typeof m4.polishService.optimize === 'function'), ruleReview: Boolean(m4.ruleService && typeof m4.ruleService.createUserRule === 'function') } } })
+      return json(res, 200, { ok: true, data: { enabled: true, migrated: true, capabilities: m4Capabilities(m4) } })
     }
     if (!route.startsWith('/m4/')) return bad(res, 404, 'M4_NOT_FOUND', '没有这个 M4 路由。')
     const state = await resolveM4(deps)
@@ -164,7 +200,23 @@ export async function handleM4(ctx) {
 
     if (route === '/m4/state') {
       if (method !== 'GET') return bad(res, 405, 'method-not-allowed', '只用 GET')
-      return json(res, 200, { ok: true, data: { enabled: true, migrated: true, capabilities: { polish: Boolean(m4.polishService && typeof m4.polishService.optimize === 'function'), ruleReview: Boolean(m4.ruleService && typeof m4.ruleService.createUserRule === 'function') } } })
+      return json(res, 200, { ok: true, data: { enabled: true, migrated: true, capabilities: m4Capabilities(m4) } })
+    }
+
+    if (route === '/m4/soft-memories' || route.startsWith('/m4/soft-memories/')) {
+      try {
+        return await handleSoftMemoryRoutes({ req, res, url, method, m4 })
+      } catch (error) {
+        return softMemoryError(res, error)
+      }
+    }
+
+    if (route === '/m4/task-continuity' || route.startsWith('/m4/task-continuity/')) {
+      try {
+        return await handleTaskContinuityRoutes({ req, res, url, method, m4 })
+      } catch (error) {
+        return taskContinuityError(res, error)
+      }
     }
 
     if (route === '/m4/polish') {
@@ -388,6 +440,10 @@ const MEMORY_ERRORS = Object.freeze({
   M4_MEMORY_BACKEND_UNAVAILABLE: [503, '保护记忆服务暂不可用；当前不会改动任何记忆。'],
   M4_MEMORY_BACKEND_ERROR: [503, '记忆服务暂时不可用，本次操作结果未确认；请刷新列表核对。'],
   M4_MEMORY_UNTRUSTED_ADAPTER: [503, '保护记忆服务尚未正确配置；当前不会改动任何记忆。'],
+  // v14 自动软记忆专用：与普通永久保护/规则完全分开，不把 pin 说成软记忆保护。
+  M4_SOFT_MEMORY_PROTECTED: [409, '这条自动软记忆仍受永久保护，不能作为普通软记忆改写或遗忘；本次未改动任何记忆。'],
+  M4_SOFT_MEMORY_NOT_EDITABLE: [409, '这条自动软记忆当前不能改写；本次未改动任何记忆，请刷新核对。'],
+  M4_SOFT_MEMORY_NOT_FORGETTABLE: [409, '这条自动软记忆当前不能彻底遗忘；本次未删除任何记忆，请刷新核对。'],
 })
 
 function memoryError(res, error) {
@@ -403,6 +459,7 @@ function memoryInputError(code, message) {
   const error = new Error(message)
   error.code = code
   error.exposeMemoryError = true
+  error[M4_SAFE_ERROR] = true
   return error
 }
 function memoryReceiptError(message) {
@@ -546,6 +603,336 @@ function memoryImpactLines(value) {
   return lines
 }
 
+function softMemoryError(res, error) {
+  if (error instanceof SyntaxError || (error && error.code === 'body-too-large')) return memoryError(res, error)
+  const code = error && typeof error.code === 'string' ? error.code : ''
+  const entry = hasOwn(MEMORY_ERRORS, code) ? MEMORY_ERRORS[code] : null
+  if (!entry) return bad(res, 503, 'M4_UNAVAILABLE', '自动软记忆服务暂时不可用，本次操作结果未确认；请刷新列表核对，不要重复提交。')
+  // facade/服务错误一律用固定文案；只有本模块构造并带私有 marker 的校验/回执错误才可透出有界中文。
+  if (error[M4_SAFE_ERROR] === true && typeof error.message === 'string' && error.message) return bad(res, entry[0], code, error.message.slice(0, 500))
+  return bad(res, entry[0], code, entry[1])
+}
+function softMemoryNotAvailable() { return memoryInputError('M4_UNAVAILABLE', '自动软记忆当前不可用；本次未改动任何记忆。') }
+function softServiceOf(m4, method) {
+  if (!softMemoryAvailable(m4)) throw softMemoryNotAvailable()
+  const service = m4.v14.soft
+  if (typeof service[method] !== 'function') throw softMemoryNotAvailable()
+  return service
+}
+function softNotFound(message) { return memoryInputError('M4_NOT_FOUND', message || '没有找到这条自动软记忆，可能已删除或不在当前会话可管理范围。') }
+function oneQuery(url, name) {
+  const values = url && url.searchParams && typeof url.searchParams.getAll === 'function' ? url.searchParams.getAll(name) : []
+  if (values.length > 1) throw memoryInputError('M4_INVALID_INPUT', '查询参数不能重复：' + name + '。')
+  return values.length === 1 ? values[0] : null
+}
+function onlyQuery(url, allowed) {
+  const params = url && url.searchParams ? url.searchParams : null
+  if (!params || typeof params.keys !== 'function') throw memoryInputError('M4_INVALID_INPUT', '查询参数无效。')
+  for (const key of params.keys()) if (!allowed.includes(key)) throw memoryInputError('M4_INVALID_INPUT', '查询含有不允许的参数：' + String(key).slice(0, 64) + '。')
+}
+function sessionIdInput(value) {
+  if (typeof value !== 'string' || value.trim() === '' || value !== value.trim() || value.length > 512 || /[\u0000-\u001f\u007f]/.test(value)) throw memoryInputError('M4_INVALID_INPUT', 'sessionId 必须是当前已知会话的非空标识；服务端据此确定可管理范围。')
+  return value
+}
+function softString(value, limit) { return typeof value === 'string' ? value.slice(0, limit) : '' }
+function softDescriptorFrom(value) {
+  if (!isPlain(value)) return null
+  if (value.automatic !== true || value.soft !== true || value.isRule !== false) return null
+  const pinned = value.pinned === true
+  const when = isPlain(value.when) ? value.when : {}
+  const guidance = isPlain(value.guidance) ? value.guidance : {}
+  return {
+    automatic: true, soft: true, isRule: false, verified: value.verified === true, pinned,
+    authority: softString(value.authority, 80), origin: softString(value.origin, 120), correctedByUser: value.correctedByUser === true,
+    source: softString(value.source, 120), why: softString(value.why, 4000),
+    when: { observedAt: softString(when.observedAt, 80), recordedAt: softString(when.recordedAt, 80), updatedAt: softString(when.updatedAt, 80) },
+    confidence: typeof value.confidence === 'number' && Number.isFinite(value.confidence) ? value.confidence : null,
+    confidenceMeaning: softString(value.confidenceMeaning, 240), extractorVersion: softString(value.extractorVersion, 120), policyVersion: softString(value.policyVersion, 120),
+    mayBeOutdated: value.mayBeOutdated === true, isInstruction: false, fromUntrustedModelOutput: true,
+    canCorrect: value.canCorrect === true && !pinned, canForget: value.canForget === true && !pinned,
+    guidance: { correct: softString(guidance.correct, 1200), forget: softString(guidance.forget, 1200), revocation: softString(guidance.revocation, 1200) },
+  }
+}
+function softSourceOf(raw) {
+  let src = raw
+  for (const key of ['memory', 'item', 'record', 'data']) { if (isPlain(src[key])) { src = src[key]; break } }
+  return src
+}
+function softOnlyView(raw) {
+  const view = memoryViewFrom(raw)
+  if (!view) return null
+  const src = softSourceOf(raw)
+  const soft = softDescriptorFrom(src.soft)
+  if (!soft) return null
+  if (view.ruleManaged || view.type === 'rule' || view.type === '' || view.ruleActive || view.activationState !== '') return null
+  const pinned = view.pinned === true || soft.pinned === true
+  return Object.assign({}, view, { pinned, soft: Object.assign({}, soft, { pinned, canCorrect: soft.canCorrect && !pinned, canForget: soft.canForget && !pinned }) })
+}
+function softReceiptFor(raw, expectedId) {
+  if (!isPlain(raw)) throw softNotFound()
+  const view = softOnlyView(raw)
+  if (!view) {
+    const other = memoryViewFrom(raw)
+    if (other && other.id !== expectedId) throw memoryReceiptError('自动软记忆回执目标与请求不一致')
+    throw softNotFound()
+  }
+  if (view.id !== expectedId) throw memoryReceiptError('自动软记忆回执目标与请求不一致')
+  return view
+}
+function softListFrom(result) {
+  let raw = result
+  if (isPlain(raw) && raw.data !== undefined) raw = raw.data
+  let items
+  let nextCursor = null
+  if (Array.isArray(raw)) items = raw
+  else if (isPlain(raw) && Array.isArray(raw.items)) {
+    items = raw.items
+    const cursor = raw.nextCursor !== undefined ? raw.nextCursor : raw.next_cursor
+    if (cursor !== undefined && cursor !== null) { if (typeof cursor !== 'string') throw memoryReceiptError(); nextCursor = cursor === '' ? null : cursor }
+  } else throw memoryReceiptError()
+  const views = []
+  for (const item of items) {
+    if (!isPlain(item)) throw memoryReceiptError('自动软记忆列表回执不完整')
+    const view = softOnlyView(item)
+    // 旧普通/永久保护/规则投影即使从上游漏入，也绝不混入自动软记忆区。
+    if (!view || view.pinned !== false) continue
+    views.push(view)
+  }
+  return { items: views, nextCursor }
+}
+function softUpdateRequestId() {
+  if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') return 'm4soft-' + crypto.randomUUID()
+  return 'm4soft-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
+}
+function taskDirectiveRequestId() {
+  if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function') return 'v14task-' + crypto.randomUUID()
+  return 'v14task-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
+}
+function softProtectedError(view) {
+  if (view.pinned) throw memoryInputError('M4_SOFT_MEMORY_PROTECTED', '这条自动软记忆仍处于永久保护状态，不能作为普通软记忆改写或彻底遗忘；请先核对保护来源。本次未改动任何记忆。')
+}
+async function handleSoftMemoryRoutes({ req, res, url, method, m4 }) {
+  const route = routeOf(url)
+  const match = route.match(/^\/m4\/soft-memories(?:\/([^/]+)(?:\/(forget\/preview))?)?$/)
+  if (!match) return bad(res, 404, 'M4_NOT_FOUND', '没有这个自动软记忆管理路由。')
+  const rawId = match[1]
+  const action = match[2] || 'item'
+  let id = ''
+  if (rawId !== undefined) {
+    try { id = decodeURIComponent(rawId) } catch { throw memoryInputError('M4_INVALID_INPUT', '记忆标识编码无效。') }
+    if (!id.trim() || id !== id.trim() || id.length > 512 || /[\u0000-\u001f\u007f]/.test(id)) throw memoryInputError('M4_INVALID_INPUT', '记忆标识无效。')
+  }
+  if (action === 'item' && rawId === undefined) {
+    if (method !== 'GET') return bad(res, 405, 'method-not-allowed', '只用 GET')
+    const service = softServiceOf(m4, 'listForSession')
+    onlyQuery(url, ['sessionId', 'limit', 'cursor'])
+    const sessionId = sessionIdInput(oneQuery(url, 'sessionId'))
+    const userId = await operatorOf(m4)
+    const rawLimit = oneQuery(url, 'limit')
+    let limit = 50
+    if (rawLimit !== null && rawLimit !== '') {
+      if (!/^\d{1,3}$/.test(rawLimit) || Number(rawLimit) < 1 || Number(rawLimit) > 100) throw memoryInputError('M4_INVALID_INPUT', 'limit 必须是 1 到 100 的整数。')
+      limit = Number(rawLimit)
+    }
+    const args = { sessionId, userId, limit }
+    const rawCursor = oneQuery(url, 'cursor')
+    if (rawCursor !== null && rawCursor !== '') { if (rawCursor.length > 512) throw memoryInputError('M4_INVALID_INPUT', 'cursor 过长。'); args.cursor = rawCursor }
+    return json(res, 200, { ok: true, data: softListFrom(await service.listForSession(args)) })
+  }
+  if (action === 'item') {
+    const service = softServiceOf(m4, method === 'GET' ? 'getForSession' : 'updateTextForSession')
+    const userId = await operatorOf(m4)
+    if (method === 'GET') {
+      onlyQuery(url, ['sessionId'])
+      const sessionId = sessionIdInput(oneQuery(url, 'sessionId'))
+      const view = softReceiptFor(await service.getForSession({ sessionId, id, userId }), id)
+      return json(res, 200, { ok: true, data: view })
+    }
+    if (method !== 'PATCH') return bad(res, 405, 'method-not-allowed', '只用 GET 或 PATCH')
+    const body = await readJson(req)
+    rejectUnknownKeys(body, ['sessionId', 'baseVersion', 'text'])
+    const sessionId = sessionIdInput(body.sessionId)
+    const baseVersion = versionText(body.baseVersion)
+    if (!baseVersion) throw memoryInputError('M4_INVALID_INPUT', '改写自动软记忆需要提供当前 baseVersion。')
+    const text = memoryTextOf(body.text)
+    const currentRaw = await service.getForSession({ sessionId, id, userId })
+    const current = softReceiptFor(currentRaw, id)
+    softProtectedError(current)
+    if (!current.soft.canCorrect || !current.version) throw memoryInputError('M4_SOFT_MEMORY_NOT_EDITABLE', '这条自动软记忆当前不能改写；本次未改动任何记忆，请刷新核对。')
+    if (current.version !== baseVersion) throw memoryInputError('M4_VERSION_CONFLICT', '软记忆版本已变化，请刷新后重试；本次未改动任何记忆。')
+    const requestId = softUpdateRequestId()
+    const raw = await service.updateTextForSession({ sessionId, id, baseVersion, text, userId, requestId })
+    if (!isPlain(raw)) throw memoryReceiptError('服务未返回改写后的自动软记忆回执；本次改写未被确认，请刷新核对，不要重复提交。')
+    const view = softReceiptFor(raw, id)
+    softProtectedError(view)
+    if (!view.version || view.version === baseVersion) throw memoryInputError('M4_VERSION_NOT_ADVANCED', '服务未返回新的软记忆版本，本次改写未被确认；请刷新核对原记录。')
+    if (view.text !== text) throw memoryReceiptError('服务回执没有确认用户的改写文本；请刷新列表核对，不要重复提交。')
+    if (view.soft.correctedByUser !== true) throw memoryReceiptError('服务回执没有确认这次改写来自用户；请刷新列表核对，不要重复提交。')
+    return json(res, 200, { ok: true, data: view })
+  }
+  if (method !== 'POST') return bad(res, 405, 'method-not-allowed', '只用 POST')
+  const service = softServiceOf(m4, 'getForSession')
+  const hardErase = eraseServiceOf(m4, 'preview')
+  const body = await readJson(req)
+  rejectUnknownKeys(body, ['sessionId'])
+  const sessionId = sessionIdInput(body.sessionId)
+  const userId = await operatorOf(m4)
+  const current = softReceiptFor(await service.getForSession({ sessionId, id, userId }), id)
+  // 顺序很重要：先证明是当前可信会话内可管理的自动软记忆、仍 live/可忘且未 pin，
+  // 才调用现有 hardEraseService.preview；普通记忆、规则、已 pin 项都到不了硬擦除服务。
+  softProtectedError(current)
+  if (current.soft.canForget !== true || current.lifecycle.state !== 'live') throw memoryInputError('M4_SOFT_MEMORY_NOT_FORGETTABLE', '这条自动软记忆已不可忘记；本次未删除任何记忆，请刷新核对。')
+  const data = erasePreviewData(await hardErase.preview({ id, userId }), id, true)
+  return json(res, 200, { ok: true, data })
+}
+
+const TASK_CONTINUITY_ERRORS = Object.freeze({
+  TASK_CONTINUITY_BAD_REQUEST: [400, '任务指令结构不符合要求；本次未改动任何任务。'],
+  TASK_CONTINUITY_IDEMPOTENCY_CONFLICT: [409, '这次任务操作与已有记录冲突；本次未改动任何任务，请刷新任务状态核对。'],
+  TASK_CONTINUITY_STALE_TURN: [409, '任务状态已经变化；本次未改动任何任务，请刷新任务状态核对。'],
+  TASK_CONTINUITY_UNTRUSTED_EVIDENCE: [403, '任务接口不接受客户端自报的验证证据；本次未改动任何任务。'],
+  TASK_CONTINUITY_INVALID_TIME: [400, '任务时间无效；本次未改动任何任务。'],
+  TASK_CONTINUITY_INVALID_TTL: [400, '任务有效期无效；本次未改动任何任务。'],
+  TASK_CONTINUITY_CORRUPT_STATE: [503, '任务续接状态暂不可用；本次未改动任何任务，请联系维护者核对。'],
+  TASK_CONTINUITY_CLOCK_SKEW: [503, '任务续接状态的时间不一致；本次未改动任何任务，请稍后重试。'],
+})
+function taskContinuityError(res, error) {
+  if (error instanceof SyntaxError) return bad(res, 400, 'bad-request', '请求体不是合法 JSON')
+  if (error && error.code === 'body-too-large') return bad(res, 413, 'body-too-large', '请求体超过 1MB')
+  const code = error && typeof error.code === 'string' ? error.code : ''
+  if (hasOwn(TASK_CONTINUITY_ERRORS, code)) return bad(res, TASK_CONTINUITY_ERRORS[code][0], code, TASK_CONTINUITY_ERRORS[code][1])
+  if (code === 'M4_INVALID_INPUT') return bad(res, 400, code, '任务请求内容无效；本次未改动任何任务。')
+  if (code === 'M4_BAD_RECEIPT') return bad(res, 502, code, '任务续接服务回执不完整，本次操作结果未确认；请刷新任务状态核对，不要重复提交。')
+  return bad(res, 503, 'M4_UNAVAILABLE', '任务续接服务暂时不可用，本次操作结果未确认；请刷新任务状态核对，不要重复提交。')
+}
+function taskServiceOf(m4, method) {
+  if (!taskContinuityAvailable(m4)) throw Object.assign(new Error('task continuity unavailable'), { code: 'M4_UNAVAILABLE' })
+  const service = m4.v14.tasks
+  if (typeof service[method] !== 'function') throw Object.assign(new Error('task continuity unavailable'), { code: 'M4_UNAVAILABLE' })
+  return service
+}
+function taskInvalid(message) { return Object.assign(new Error(message), { code: 'M4_INVALID_INPUT' }) }
+function taskDirectiveFrom(value) {
+  if (!isPlain(value)) throw taskInvalid('directive 必须是显式结构化对象。')
+  const type = value.type
+  const allowed = type === 'start' || type === 'correct' ? ['type', 'goal', 'steps', 'blockers'] : ['type']
+  if (!['start', 'correct', 'continue', 'cancel', 'complete'].includes(type)) throw taskInvalid('directive.type 只支持 start、correct、continue、cancel、complete。')
+  for (const key of Object.keys(value)) if (!allowed.includes(key)) throw taskInvalid('任务指令含有不允许的字段：' + String(key).slice(0, 64))
+  const out = { type }
+  if (type === 'start' || type === 'correct') {
+    if (hasOwn(value, 'goal')) {
+      if (typeof value.goal !== 'string' || value.goal.trim() === '' || value.goal.length > 8000 || value.goal.includes('\u0000')) throw taskInvalid('任务目标必须是非空有界文本。')
+      out.goal = value.goal
+    }
+    if (hasOwn(value, 'steps')) {
+      if (!Array.isArray(value.steps) || value.steps.length > 64) throw taskInvalid('任务步骤必须是有限数组。')
+      out.steps = value.steps.map((item) => {
+        if (typeof item === 'string') { if (item.trim() === '' || item.length > 8000 || item.includes('\u0000')) throw taskInvalid('任务步骤文本无效。'); return item }
+        if (!isPlain(item)) throw taskInvalid('每个任务步骤必须是文本或显式步骤对象。')
+        for (const key of Object.keys(item)) if (!['id', 'text', 'requires'].includes(key)) throw taskInvalid('任务步骤含有不允许的字段：' + String(key).slice(0, 64))
+        if (typeof item.text !== 'string' || item.text.trim() === '' || item.text.length > 8000 || item.text.includes('\u0000')) throw taskInvalid('任务步骤文本无效。')
+        const step = { text: item.text }
+        if (hasOwn(item, 'id')) { if (typeof item.id !== 'string' || item.id.trim() === '' || item.id.length > 64) throw taskInvalid('任务步骤标识无效。'); step.id = item.id }
+        if (hasOwn(item, 'requires')) {
+          if (!isPlain(item.requires)) throw taskInvalid('任务步骤的 requires 必须是结构化校验要求对象。')
+          for (const key of Object.keys(item.requires)) if (!['kind', 'path', 'sha256', 'name', 'sha'].includes(key)) throw taskInvalid('任务步骤校验要求含有不允许的字段。')
+          if (typeof item.requires.kind !== 'string' || item.requires.kind.trim() === '' || item.requires.kind.length > 80) throw taskInvalid('任务步骤校验要求需要明确的 kind。')
+          const requirement = { kind: item.requires.kind }
+          for (const key of ['path', 'sha256', 'name', 'sha']) {
+            if (!hasOwn(item.requires, key)) continue
+            if (typeof item.requires[key] !== 'string' || item.requires[key].length > 4096 || item.requires[key].includes('\u0000')) throw taskInvalid('任务步骤校验要求中的 ' + key + ' 必须是有效字符串。')
+            requirement[key] = item.requires[key]
+          }
+          step.requires = requirement
+        }
+        return step
+      })
+    }
+    if (hasOwn(value, 'blockers')) {
+      if (!Array.isArray(value.blockers) || value.blockers.length > 64 || value.blockers.some((item) => typeof item !== 'string' || item.trim() === '' || item.length > 8000 || item.includes('\u0000'))) throw taskInvalid('任务阻碍项必须是有限文本数组。')
+      out.blockers = value.blockers.slice()
+    }
+    if (type === 'start' && !hasOwn(out, 'goal')) throw taskInvalid('开始任务需要明确的目标。')
+    if (type === 'correct' && !hasOwn(out, 'goal') && !hasOwn(out, 'steps') && !hasOwn(out, 'blockers')) throw taskInvalid('纠正任务至少需要目标、步骤或阻碍项之一。')
+  }
+  return out
+}
+function taskReceiptFrom(raw) {
+  if (!isPlain(raw) || !['applied', 'idempotent', 'ignored'].includes(raw.status)) {
+    throw Object.assign(new Error('task receipt incomplete'), { code: 'M4_BAD_RECEIPT' })
+  }
+  const data = { status: raw.status }
+  // 对存在的可选字段严格校验类型/边界；不把畸形回执静默当成功，也不转发 eventId/actor/evidence 等内部数据。
+  for (const key of ['idempotent', 'persisted']) {
+    if (hasOwn(raw, key) && typeof raw[key] !== 'boolean') throw Object.assign(new Error('task receipt invalid ' + key), { code: 'M4_BAD_RECEIPT' })
+    if (hasOwn(raw, key)) data[key] = raw[key]
+  }
+  if (hasOwn(raw, 'reason')) {
+    if (typeof raw.reason !== 'string' || !/^[a-z0-9-]{1,120}$/.test(raw.reason)) throw Object.assign(new Error('task receipt invalid reason'), { code: 'M4_BAD_RECEIPT' })
+    data.reason = raw.reason
+  }
+  if (hasOwn(raw, 'taskId')) {
+    if (typeof raw.taskId !== 'string' || raw.taskId.length === 0 || raw.taskId.length > 256) throw Object.assign(new Error('task receipt invalid taskId'), { code: 'M4_BAD_RECEIPT' })
+    data.taskId = raw.taskId
+  }
+  if (hasOwn(raw, 'logSeq')) {
+    if (!Number.isSafeInteger(raw.logSeq) || raw.logSeq < 0) throw Object.assign(new Error('task receipt invalid logSeq'), { code: 'M4_BAD_RECEIPT' })
+    data.logSeq = raw.logSeq
+  }
+  return data
+}
+async function handleTaskContinuityRoutes({ req, res, url, method, m4 }) {
+  const route = routeOf(url)
+  if (route === '/m4/task-continuity') {
+    if (method !== 'GET') return bad(res, 405, 'method-not-allowed', '只用 GET')
+    const service = taskServiceOf(m4, 'projectForSession')
+    onlyQuery(url, ['sessionId'])
+    const sessionId = sessionIdInput(oneQuery(url, 'sessionId'))
+    const projection = await service.projectForSession({ sessionId })
+    if (!isPlain(projection) || !['none', 'active'].includes(projection.status)) throw Object.assign(new Error('task projection incomplete'), { code: 'M4_BAD_RECEIPT' })
+    if (projection.status === 'active' && (!isPlain(projection.task) || typeof projection.task.goal !== 'string')) throw Object.assign(new Error('task projection active without authoritative task'), { code: 'M4_BAD_RECEIPT' })
+    return json(res, 200, { ok: true, data: projection })
+  }
+  if (route === '/m4/task-continuity/directives') {
+    if (method !== 'POST') return bad(res, 405, 'method-not-allowed', '只用 POST')
+    const service = taskServiceOf(m4, 'recordDirectiveForSession')
+    const body = await readJson(req)
+    rejectUnknownKeys(body, ['sessionId', 'directive', 'requestId'])
+    const sessionId = sessionIdInput(body.sessionId)
+    const directive = taskDirectiveFrom(body.directive)
+    let requestId = taskDirectiveRequestId()
+    if (body.requestId !== undefined) {
+      if (typeof body.requestId !== 'string' || body.requestId.length === 0 || body.requestId.length > 480 || body.requestId !== body.requestId.trim() || /[\u0000-\u001f\u007f]/.test(body.requestId)) throw memoryInputError('TASK_CONTINUITY_BAD_REQUEST', '任务请求标识无效；本次未改动任何任务。')
+      requestId = body.requestId
+    }
+    const receipt = taskReceiptFrom(await service.recordDirectiveForSession({ sessionId, directive, requestId }))
+    return json(res, 200, { ok: true, data: receipt })
+  }
+  return bad(res, 404, 'M4_NOT_FOUND', '没有这个任务续接路由。')
+}
+
+function erasePreviewData(raw, id, rejectPinned) {
+  if (!isPlain(raw)) throw memoryReceiptError()
+  const targetId = String(raw.memoryId !== undefined ? raw.memoryId : (raw.memory_id !== undefined ? raw.memory_id : id))
+  if (targetId !== id) throw memoryReceiptError('擦除预览目标与请求不一致')
+  const rawToken = raw.eraseToken !== undefined ? raw.eraseToken : (raw.previewToken !== undefined ? raw.previewToken : raw.token)
+  const eraseToken = typeof rawToken === 'string' ? rawToken.trim() : ''
+  if (!eraseToken || eraseToken.length > 4096) throw memoryReceiptError('擦除预览回执缺少有效的一次性确认令牌')
+  const rawScope = raw.scope
+  let scope = null
+  if (rawScope !== undefined) { if (typeof rawScope === 'string') { scope = { kind: rawScope, key: rawScope === 'user' ? 'user' : '' } } else if (isPlain(rawScope)) { scope = { kind: String(rawScope.kind || rawScope.type || ''), key: String(rawScope.key || rawScope.scopeKey || '') } } }
+  const baseVersionRaw = raw.baseVersion !== undefined ? raw.baseVersion : raw.version
+  const data = {
+    memoryId: id, eraseToken, baseVersion: versionText(baseVersionRaw),
+    type: String(raw.type || raw.kind || ''), scope, text: String(raw.text !== undefined ? raw.text : ''),
+    pinned: raw.pinned === true, ruleActive: raw.ruleActive === true, irreversible: true,
+    impact: memoryImpactLines(raw.impact !== undefined ? raw.impact : (raw.affected !== undefined ? raw.affected : raw.summary)),
+  }
+  if (rejectPinned && data.pinned) throw memoryInputError('M4_SOFT_MEMORY_PROTECTED', '擦除预览显示这条自动软记忆仍受永久保护；未返回确认令牌，也未删除任何记忆。')
+  if (raw.expiresAt !== undefined && typeof raw.expiresAt === 'string') data.expiresAt = raw.expiresAt.slice(0, 80)
+  return data
+}
+
 async function handleMemoryRoutes({ req, res, url, method, m4 }) {
   const route = routeOf(url)
   const match = route.match(/^\/m4\/memories(?:\/([^/]+)(?:\/(release-pin|erase\/preview|erase\/confirm))?)?$/)
@@ -627,23 +1014,7 @@ async function handleMemoryRoutes({ req, res, url, method, m4 }) {
     rejectUnknownKeys(body, [])
     const userId = await operatorOf(m4)
     const raw = await service.preview({ id, userId })
-    if (!isPlain(raw)) throw memoryReceiptError()
-    const targetId = String(raw.memoryId !== undefined ? raw.memoryId : (raw.memory_id !== undefined ? raw.memory_id : id))
-    if (targetId !== id) throw memoryReceiptError('擦除预览目标与请求不一致')
-    const rawToken = raw.eraseToken !== undefined ? raw.eraseToken : (raw.previewToken !== undefined ? raw.previewToken : raw.token)
-    const eraseToken = typeof rawToken === 'string' ? rawToken.trim() : ''
-    if (!eraseToken || eraseToken.length > 4096) throw memoryReceiptError('擦除预览回执缺少有效的一次性确认令牌')
-    const rawScope = raw.scope
-    let scope = null
-    if (rawScope !== undefined) { if (typeof rawScope === 'string') { scope = { kind: rawScope, key: rawScope === 'user' ? 'user' : '' } } else if (isPlain(rawScope)) { scope = { kind: String(rawScope.kind || rawScope.type || ''), key: String(rawScope.key || rawScope.scopeKey || '') } } }
-    const baseVersionRaw = raw.baseVersion !== undefined ? raw.baseVersion : raw.version
-    const data = {
-      memoryId: id, eraseToken, baseVersion: versionText(baseVersionRaw),
-      type: String(raw.type || raw.kind || ''), scope, text: String(raw.text !== undefined ? raw.text : ''),
-      pinned: raw.pinned === true, ruleActive: raw.ruleActive === true, irreversible: true,
-      impact: memoryImpactLines(raw.impact !== undefined ? raw.impact : (raw.affected !== undefined ? raw.affected : raw.summary)),
-    }
-    if (raw.expiresAt !== undefined && typeof raw.expiresAt === 'string') data.expiresAt = raw.expiresAt.slice(0, 80)
+    const data = erasePreviewData(raw, id, false)
     return json(res, 200, { ok: true, data })
   }
 

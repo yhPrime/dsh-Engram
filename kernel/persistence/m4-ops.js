@@ -1,6 +1,8 @@
 /** Trusted actor.m4 operations. Never import this module from model-facing tools. */
 import * as repo from './m4-repository.js'
 import { M4_LIFECYCLE_OPS } from './m4-lifecycle-ops.js'
+import { applyM4SoftMemoryRecord } from './m4-soft-memory-repository.js'
+import { TASK_CONTINUITY_OPS } from '../v14/task-continuity-store.js'
 const tx=(run)=>({transaction:'immediate',run})
 function ctxFor(c,p={}){return {...c,actorKind:c.actorKind??'service',actorId:c.actorId??c.actor??'service',requestId:p.requestId??c.requestId??null}}
 function reads(c){return repo.createM4ReadRepository(c.db,ctxFor(c))}
@@ -20,6 +22,8 @@ export const M4_PERSISTENCE_OPS=Object.freeze({
  'm4.memory.createUser':tx((c)=>repo.applyM4UserCreate(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.memory.updateUser':tx((c)=>repo.applyM4UserUpdate(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.memory.releasePin':tx((c)=>repo.applyM4UserReleasePin(c.db,c.payload,ctxFor(c,c.payload))),
+  // Additive v1.4 automatic ordinary soft memory (trusted service only; untrusted model output is validated before this call).
+  'm4.soft_memory.record':tx((c)=>applyM4SoftMemoryRecord(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.audit.append':tx((c)=>repo.applyM4AuditAppend(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.usage.append':tx((c)=>repo.applyM4UsageAppend(c.db,c.payload,ctxFor(c,c.payload))),
  'm4.read.memory':tx((c)=>reads(c).getMemory(c.payload.memoryId)),
@@ -36,4 +40,6 @@ export const M4_PERSISTENCE_OPS=Object.freeze({
  'm4.read.audit':tx((c)=>reads(c).listAudit(c.payload)),
  'm4.read.usage':tx((c)=>reads(c).listUsage(c.payload)),
  'm4.read.candidates':tx((c)=>reads(c).listCandidates(c.payload)),
+  // Additive v1.4 durable task-continuity receipts (trusted host services only; existing ops unchanged).
+  ...TASK_CONTINUITY_OPS,
 });
