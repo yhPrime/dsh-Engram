@@ -1,0 +1,211 @@
+{
+  "schema": "m4-real-gui-validation-evidence-v1",
+  "recordedAtLocal": "2026-12-20",
+  "scope": "Isolated real installed DSH Desktop launch/readiness only; no plugin linked, no window interaction, no M4 UI claim.",
+  "sourceHarness": "docs/过程/evidence/m4-real-gui-launch-harness-2026-12-20.ps1",
+  "cuaAccess": {
+    "capabilitiesFromBridge": {
+      "platform": "windows",
+      "permissions": {
+        "accessibility": true,
+        "screenRecording": true
+      },
+      "systemInput": true,
+      "keyboard": [
+        "window"
+      ],
+      "sessionLocked": false
+    },
+    "listAppsExcerpt": [
+      {
+        "id": "C:\\Users\\yh\\AppData\\Local\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe",
+        "displayName": "DeepSeek Harness",
+        "isRunning": true
+      }
+    ],
+    "delegatedGetApp": "ToolCallError APP_APPROVAL_UNAVAILABLE: Application approval is unavailable in delegated tasks; use send_message to ask the root agent to approve DeepSeek Harness for this session, then retry",
+    "rootApprovalAttempt": "APP_ACCESS_TIMED_OUT: Approval request for \"DeepSeek Harness\" timed out without a user response, so access was not granted. Do not retry Computer Use for this application on your own.",
+    "windowHandleObtained": false,
+    "accessibilityTreeRead": false,
+    "screenshotCaptured": false,
+    "inputDispatched": false,
+    "usedForInteraction": false
+  },
+  "manualIsolatedLaunch": {
+    "dateUtc": "2026-12-20",
+    "root": "D:\\DSH-data\\tmp\\m4-gui-real-20261220",
+    "executable": "C:\\Users\\yh\\AppData\\Local\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe",
+    "args": [
+      "--user-data-dir=D:\\DSH-data\\tmp\\m4-gui-real-20261220\\electron"
+    ],
+    "isolatedEnvironment": {
+      "DSH_HOME": "D:\\DSH-data\\tmp\\m4-gui-real-20261220\\home",
+      "DSH_AGENTS_HOME": "D:\\DSH-data\\tmp\\m4-gui-real-20261220\\home\\agents",
+      "ENGRAM_DATA_DIR": "D:\\DSH-data\\tmp\\m4-gui-real-20261220\\engram",
+      "ELECTRON_RUN_AS_NODE": "removed for launched GUI process"
+    },
+    "mainPid": 25868,
+    "startLogFileWrittenAtUtc": "2026-12-20T01:44:16.0000000Z",
+    "initialProcessesObservedAfter12Seconds": [
+      {
+        "pid": 25868,
+        "parentPid": "caller",
+        "role": "electron-main"
+      },
+      {
+        "pid": 2072,
+        "parentPid": 25868,
+        "role": "gpu-process"
+      },
+      {
+        "pid": 1664,
+        "parentPid": 25868,
+        "role": "network utility"
+      },
+      {
+        "pid": 8424,
+        "parentPid": 25868,
+        "role": "renderer"
+      },
+      {
+        "pid": 4760,
+        "parentPid": 25868,
+        "role": "dsh-desktop-host"
+      }
+    ],
+    "readiness": {
+      "stdoutHostLineObserved": true,
+      "localPort": 63097,
+      "token": "<redacted>",
+      "stdoutBytes": 275,
+      "stderrBytes": 0
+    },
+    "isolatedProfileInitialized": true,
+    "profileFiles": [
+      {
+        "name": "cordis.patch.yml",
+        "bytes": 217
+      },
+      {
+        "name": "cordis.yml",
+        "bytes": 223
+      },
+      {
+        "name": "package.json",
+        "bytes": 252
+      },
+      {
+        "name": "pnpm-workspace.yaml",
+        "bytes": 61
+      }
+    ],
+    "profileDependencies": "empty; stock fresh profile; dsh-engram not linked/loaded",
+    "interactionAttempted": false,
+    "cleanup": {
+      "performed": true,
+      "isolatedProcessesPresentAfterCleanup": false,
+      "userOriginalMainPid": 18572,
+      "userOriginalMainStillPresentBeforeAndAfter": true
+    }
+  },
+  "reproducibleHarnessVerification": {
+    "note": "Authoritative machine-written evidence from one successful run of the published launch-only harness.",
+    "harness": {
+      "schema": "m4-real-gui-launch-evidence-v1",
+      "sampledAtUtc": "2026-12-20T01:57:17.8512247Z",
+      "launch": {
+        "startedAtUtc": "2026-12-20T01:56:58.0339218Z",
+        "method": "Start-Process installed Desktop exe",
+        "exe": "C:\\Users\\yh\\AppData\\Local\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe",
+        "dshHome": "D:\\DSH-data\\tmp\\m4-gui-repro-harness-test2-20261220-1000\\home",
+        "dshAgentsHome": "D:\\DSH-data\\tmp\\m4-gui-repro-harness-test2-20261220-1000\\home\\agents",
+        "engramDataDir": "D:\\DSH-data\\tmp\\m4-gui-repro-harness-test2-20261220-1000\\engram",
+        "electronUserData": "D:\\DSH-data\\tmp\\m4-gui-repro-harness-test2-20261220-1000\\electron",
+        "cwd": "D:\\DSH-data\\tmp\\m4-gui-repro-harness-test2-20261220-1000\\workspace",
+        "mainPid": 11248,
+        "electronRunAsNodeUnset": true
+      },
+      "readiness": {
+        "hostReadyLineObserved": true,
+        "localHostPort": 56755,
+        "waitedSeconds": 17.78,
+        "rawLogHasLocalToken": true,
+        "rawLogPersistedOnlyInTemp": true,
+        "pluginLinked": false
+      },
+      "processTree": [
+        {
+          "pid": 25484,
+          "parentPid": 11248,
+          "role": "gpu-process"
+        },
+        {
+          "pid": 5132,
+          "parentPid": 11248,
+          "role": "utility"
+        },
+        {
+          "pid": 23508,
+          "parentPid": 11248,
+          "role": "renderer"
+        },
+        {
+          "pid": 28408,
+          "parentPid": 11248,
+          "role": "dsh-desktop-host"
+        }
+      ],
+      "profileInitialized": true,
+      "profileFiles": [
+        {
+          "name": "cordis.patch.yml",
+          "bytes": 217
+        },
+        {
+          "name": "cordis.yml",
+          "bytes": 223
+        },
+        {
+          "name": "package.json",
+          "bytes": 252
+        },
+        {
+          "name": "pnpm-workspace.yaml",
+          "bytes": 61
+        }
+      ],
+      "redactedStdout": "\r\nChecking for update\nGenerated new staging user ID: <ephemeral-id-redacted>\nUpdate for version 0.3.0-rc.4 is not available (latest version: 0.3.0-rc.4, downgrade is disallowed).\ndsh web: http://127.0.0.1:56755/?token=<redacted>\n",
+      "redactedStderr": "",
+      "cleanup": {
+        "attempted": true,
+        "stoppedPids": [
+          28408,
+          25484,
+          23508,
+          5132,
+          11248
+        ],
+        "ownRemaining": [],
+        "otherMainPidStillPresent": true,
+        "otherMainPid": 18572
+      },
+      "cua": {
+        "usedForInteraction": false,
+        "approvalGranted": false,
+        "blocker": "APP_ACCESS_TIMED_OUT: no user response to application approval (root attempt); delegated getApp reported APP_APPROVAL_UNAVAILABLE."
+      }
+    },
+    "observedCleanupCheck": {
+      "allThreeOwnLaunchRoots": "m4-gui-real-20261220, m4-gui-repro-harness-test-20261220-0958, m4-gui-repro-harness-test2-20261220-1000",
+      "ownDeepSeekHarnessProcessesRemaining": 0,
+      "userOriginalMainPid18572Present": true
+    },
+    "noteOnHarnessDevelopment": "First harness test failed before cleanup due to PowerShell empty-stderr null handling; the test-owned PID tree (main 11972 and descendants) was stopped explicitly. Empty stderr was normalized in the published script; second run exited 0 with OWN_REMAINING=0."
+  },
+  "limitations": [
+    "Real isolated GUI UI was never observed or driven; M4 real-GUI acceptance is NOT established.",
+    "Harness launches installed app only; official local plugin link into this fresh profile and authorized CUA interaction remain future work.",
+    "Mock/VM unit tests reported elsewhere are not substitutes for real GUI evidence.",
+    "Raw logs with one-time local token were kept only in D-drive temp during work and deleted after sanitized evidence was persisted."
+  ]
+}
