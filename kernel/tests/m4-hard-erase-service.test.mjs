@@ -240,3 +240,37 @@ test('M4-HARD-ERASE-06 real crashed writer leaves committed target bytes in WAL/
     const a = await openEngramRuntime({ dataDir: data, actor: 'm4-erase-test', actorId: 'erase-test:wal-after', processEpoch: 'mep_erase_wal_after' }); after = a; assert.equal(await a.m4.read.getMemory(tn.memoryId), null); assert.ok(await a.m4.read.getMemory(other.memoryId))
   } finally { try { await actor.close() } catch {} try { if (after) await after.close() } catch {} }
 })
+
+test('M4-HARD-ERASE-07 transient Windows sharing violations during WAL scrub and rename are retried idempotently; non-transient I/O error fails bounded and remains recoverable', async () => {
+  const { data, actor, put } = await fixture(); let a = actor
+  const TARGET = 'RETRY-SECRET-HARD-ERASE-7b31 瞬时文件占用不得让擦除卡在半套状态。'; const OTHER = 'RETRY-KEEP-SURVIVOR 7b31 其他事实保持完整。'
+  const mainPath = primaryDbPath(data); const origUnlink = fs.unlinkSync; const origRename = fs.renameSync; const origError = console.error;
+  try {
+    const tn = await put('erase-retry-target', TARGET); const other = await put('erase-retry-other', OTHER); await a.close(); a = null
+    const svc = createHardEraseService({ dataDir: data, verifyUserConfirmation: async () => true, testHooks(stage) { if (stage === 'before-install') { fs.writeFileSync(mainPath + '-wal', Buffer.from('simulated-preinstall-wal')); fs.writeFileSync(mainPath + '-shm', Buffer.alloc(64, 7)) } } })
+    const req = await svc.request({ actorKind: 'user', userId: 'user:alice', memoryId: tn.memoryId, backupPolicy: 'preserve-and-report' }); await svc.confirm({ ...USER_ERASE, eraseId: req.eraseId, userId: 'user:alice', scopeHash: req.scopeHash })
+    let walUnlinkCalls = 0; let renameCalls = 0; const logs = []; const unlinkSeen = []
+    console.error = (...args) => { logs.push(args.map(String).join(' ')) }
+    fs.unlinkSync = function (file) { unlinkSeen.push(String(file)); if (path.resolve(String(file)) === path.resolve(mainPath + '-wal')) { walUnlinkCalls += 1; if (walUnlinkCalls <= 2) { const e = new Error('injected transient sharing violation on WAL'); e.code = 'EPERM'; e.syscall = 'unlink'; throw e } } return origUnlink.call(fs, file) }
+    fs.renameSync = function (from, to) { if (to === mainPath && from.includes(path.join('.erase', 'work'))) { renameCalls += 1; if (renameCalls === 1) { const e = new Error('injected transient sharing violation on install'); e.code = 'EBUSY'; e.syscall = 'rename'; throw e } } return origRename.call(fs, from, to) }
+    let res; try { res = await svc.execute({ ...USER_ERASE, eraseId: req.eraseId, userId: 'user:alice', scopeHash: req.scopeHash }) } finally { fs.unlinkSync = origUnlink; fs.renameSync = origRename; console.error = origError }
+    assert.equal(res.ok, true); assert.equal(res.status, 'scrubbed-active-store'); assert.equal(res.idempotent, false); assert.equal(walUnlinkCalls, 3, 'two injected sharing failures then the real unlink'); assert.equal(renameCalls, 2, 'one injected rename sharing failure then the real replace'); assert.equal(logs.filter((l) => l.includes('transient filesystem retry succeeded')).length, 2, 'both WAL scrub and rename recovered'); assert.equal(logs.join(' ').includes(TARGET), false, 'retry diagnostics must not log content')
+    assert.equal(fs.existsSync(mainPath + '-wal'), false); assert.equal(fs.existsSync(mainPath + '-shm'), false); assert.equal(shaFile(mainPath), res.newDbSha256); const bytes = fs.readFileSync(mainPath); assert.equal(bytes.includes(Buffer.from(TARGET)), false); assert.equal(bytes.includes(Buffer.from(OTHER)), true); assert.equal(fs.existsSync(path.join(data, '.erase', 'journal.json')), false); assert.equal(fs.existsSync(path.join(data, '.erase', 'certificates', req.eraseId + '.json')), true)
+    const db = openReadOnly(mainPath); try { assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok'); assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0); verifyAllAudits(db); assert.equal(db.prepare('SELECT COUNT(*) AS n FROM m4_memories WHERE memory_id=?').get(tn.memoryId).n, 0); assert.ok(db.prepare('SELECT 1 AS p FROM m4_memories WHERE memory_id=?').get(other.memoryId)) } finally { db.close() }
+  } finally { fs.unlinkSync = origUnlink; fs.renameSync = origRename; console.error = origError; try { if (a) await a.close() } catch {} }
+
+  const f = await fixture(); let b = f.actor
+  const TARGET2 = 'RETRY-EIO-HARD-ERASE-91fe 非瞬时I/O错误必须明确失败并可恢复。'; const OTHER2 = 'RETRY-EIO-KEEP-91fe 其他事实保持完整。'
+  const main2 = primaryDbPath(f.data)
+  try {
+    const tn = await f.put('erase-eio-target', TARGET2); const other = await f.put('erase-eio-other', OTHER2); await b.close(); b = null
+    const svc = createHardEraseService({ dataDir: f.data, verifyUserConfirmation: async () => true })
+    const req = await svc.request({ actorKind: 'user', userId: 'user:alice', memoryId: tn.memoryId, backupPolicy: 'preserve-and-report' }); await svc.confirm({ ...USER_ERASE, eraseId: req.eraseId, userId: 'user:alice', scopeHash: req.scopeHash })
+    const shaBefore = shaFile(main2); let eioRenameCalls = 0
+    fs.renameSync = function (from, to) { if (to === main2 && from.includes(path.join('.erase', 'work'))) { eioRenameCalls += 1; const e = new Error('injected non-transient I/O failure'); e.code = 'EIO'; e.syscall = 'rename'; throw e } return origRename.call(fs, from, to) }
+    let failure = null; try { await svc.execute({ ...USER_ERASE, eraseId: req.eraseId, userId: 'user:alice', scopeHash: req.scopeHash }) } catch (e) { failure = e } finally { fs.renameSync = origRename }
+    assert.ok(failure, 'non-transient I/O failure must not be reported as success'); assert.equal(failure.code, 'EIO'); assert.equal(failure.hardEraseStage, 'install-staged-database'); assert.equal(eioRenameCalls, 1, 'must not retry non-transient errors'); assert.equal(fs.existsSync(path.join(f.data, '.erase', 'certificates', req.eraseId + '.json')), false); assert.equal(fs.existsSync(path.join(f.data, '.erase', 'journal.json')), true); assert.equal(shaFile(main2), shaBefore, 'checkpointed old generation remains complete and authoritative before install'); let old = openReadOnly(main2); try { assert.equal(old.prepare('PRAGMA integrity_check').get().integrity_check, 'ok'); assert.ok(old.prepare('SELECT 1 AS p FROM m4_memories WHERE memory_id=?').get(tn.memoryId)); assert.ok(old.prepare('SELECT 1 AS p FROM m4_memories WHERE memory_id=?').get(other.memoryId)) } finally { old.close() }
+    const recovered = await svc.recover(); assert.equal(recovered.ok, true); assert.equal(recovered.recovered, true); assert.equal(recovered.eraseId, req.eraseId); assert.equal(fs.existsSync(main2 + '-wal'), false); assert.equal(fs.existsSync(main2 + '-shm'), false); assert.equal(fs.existsSync(path.join(f.data, '.erase', 'journal.json')), false); const bytes = fs.readFileSync(main2); assert.equal(bytes.includes(Buffer.from(TARGET2)), false); assert.equal(bytes.includes(Buffer.from(OTHER2)), true); assert.equal(shaFile(main2), recovered.newDbSha256)
+    const again = await svc.execute({ ...USER_ERASE, eraseId: req.eraseId, userId: 'user:alice', scopeHash: req.scopeHash }); assert.equal(again.idempotent, true); assert.equal(again.newDbSha256, recovered.newDbSha256)
+  } finally { fs.unlinkSync = origUnlink; fs.renameSync = origRename; console.error = origError; try { if (b) await b.close() } catch {} }
+})

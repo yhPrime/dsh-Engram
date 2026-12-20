@@ -57,7 +57,26 @@ function writeJsonAtomic(file, value) {
   fs.renameSync(tmp, file); fsyncDir(path.dirname(file))
 }
 function readJsonIfExists(file, code, label) { if (!fs.existsSync(file)) return null; let v; try { v = JSON.parse(fs.readFileSync(file, 'utf8')) } catch (e) { throw fail(code, 'corrupt ' + label + ' JSON: ' + e.message) } if (!isPlain(v)) throw fail(code, 'invalid ' + label + ' JSON'); return v }
-function zeroThenUnlink(file) {
+// Windows can briefly deny unlink/rename with EPERM/EBUSY/EACCES while a scanner or another process is closing a handle.
+// The installer's journal is already durable before these steps, and every step is idempotent: re-zeroing a sidecar or
+// retrying a not-yet-performed rename is safe. Retry only those sharing-violation codes for a bounded interval; all
+// other errors (including real permission/ACL failures) still fail immediately and leave the journal for recovery.
+const TRANSIENT_FS_CODES = new Set(['EPERM', 'EBUSY', 'EACCES'])
+const TRANSIENT_FS_RETRY_MS = 3000
+function sleepSync(ms) { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms) } catch {} }
+function withTransientFsRetry(operation, fn) {
+  const deadline = Date.now() + TRANSIENT_FS_RETRY_MS; let delay = 20; let attempts = 1
+  for (;;) {
+    try { const value = fn(); if (attempts > 1) console.error('[hard-erase-service] transient filesystem retry succeeded', JSON.stringify({ operation, attempts })); return value } catch (error) {
+      const retryable = error && TRANSIENT_FS_CODES.has(error.code) && Date.now() < deadline
+      if (!retryable) { if (attempts > 1 && error && typeof error === 'object') { error.hardEraseFsOperation = operation; error.hardEraseFsAttempts = attempts } throw error }
+      const remaining = deadline - Date.now(); if (remaining <= 0) throw error
+      sleepSync(Math.min(delay, remaining)); delay = Math.min(delay * 2, 250); attempts += 1
+    }
+  }
+}
+function renameReplacing(from, to) { return withTransientFsRetry('rename-installed-database', () => fs.renameSync(from, to)) }
+function zeroThenUnlinkOnce(file) {
   if (!fs.existsSync(file)) return { existed: false, bytes: 0 }
   let st; try { st = fs.lstatSync(file) } catch (e) { if (e.code === 'ENOENT') return { existed: false, bytes: 0 }; throw e }
   if (!st.isFile()) throw fail(HARD_ERASE_CODES.INTEGRITY_FAILED, 'refusing to scrub non-regular sidecar: ' + file)
@@ -65,6 +84,7 @@ function zeroThenUnlink(file) {
   if (size > 0) { const fd = fs.openSync(file, 'r+'); try { const zero = Buffer.alloc(1024 * 1024); let left = size; while (left > 0) { const n = Math.min(left, zero.length); fs.writeSync(fd, zero, 0, n, null); left -= n } fs.fsyncSync(fd) } finally { fs.closeSync(fd) } }
   fs.unlinkSync(file); fsyncDir(path.dirname(file)); return { existed: true, bytes: size }
 }
+function zeroThenUnlink(file) { return withTransientFsRetry('scrub-sidecar:' + path.basename(file), () => zeroThenUnlinkOnce(file)) }
 function listFiles(dir) { const out = []; if (!fs.existsSync(dir)) return out; const walk = (d) => { for (const ent of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, ent.name); if (ent.isDirectory()) walk(p); else if (ent.isFile()) out.push(p) } }; walk(dir); return out }
 function overwriteDeleteDir(dir) {
   if (!fs.existsSync(dir)) return 0
@@ -289,7 +309,7 @@ export function recoverInterruptedEraseLocked(dataDir, { now } = {}) {
       return { recovered: true, rolledBack: true, eraseId: journal.eraseId }
     }
     zeroThenUnlink(p.db + '-wal'); zeroThenUnlink(p.db + '-shm')
-    fs.renameSync(stagingAbs, p.db); fsyncDir(p.root)
+    renameReplacing(stagingAbs, p.db); fsyncDir(p.root)
   } else throw fail(HARD_ERASE_CODES.RECOVERY_REQUIRED, 'active database matches neither old nor rebuilt generation; operator inspection required', { eraseId: journal.eraseId, active: mainHash, expectedOld: journal.oldMainSha ?? null, expectedNew: journal.newMainSha ?? null })
   return finalizeLocked(dataDir, journal, { recovered: true, idempotent: true })
 }
@@ -409,10 +429,19 @@ export function createHardEraseService(options = {}) {
         const journal = { v: 1, eraseId, phase: 'installing', startedAt, preparedAt: executedAt, oldMainSha, newMainSha, stagingAbs, certificate, backupReport }
         writeJsonAtomic(p.journal, journal)
         hook('before-install')
-        zeroThenUnlink(p.db + '-wal'); zeroThenUnlink(p.db + '-shm')
-        fs.renameSync(stagingAbs, p.db); fsyncDir(p.root)
-        hook('after-install')
-        return finalizeLocked(dataDir, journal, { idempotent: false, recovered: false })
+        let installStage = 'scrub-old-wal'
+        try {
+          zeroThenUnlink(p.db + '-wal'); installStage = 'scrub-old-shm'
+          zeroThenUnlink(p.db + '-shm'); installStage = 'install-staged-database'
+          renameReplacing(stagingAbs, p.db); fsyncDir(p.root); installStage = 'after-install-hook'
+          hook('after-install'); installStage = 'finalize'
+          return finalizeLocked(dataDir, journal, { idempotent: false, recovered: false })
+        } catch (installError) {
+          // Safe diagnostics only: stage name and OS error code/syscall, never row content.
+          if (installError && typeof installError === 'object') { installError.hardEraseStage = installStage; if (installError.code) installError.backendCode = String(installError.code) }
+          try { console.error('[hard-erase-service] install failed', JSON.stringify({ stage: installStage, code: installError && installError.code || null, syscall: installError && installError.syscall || null })) } catch {}
+          throw installError
+        }
       } catch (e) {
         // If the main DB is still the old generation and no installing journal was published, clean only our unfinished work.
         const j = readJsonIfExists(p.journal, HARD_ERASE_CODES.RECOVERY_REQUIRED, 'erase journal')
