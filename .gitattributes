@@ -23,3 +23,6 @@ docs/过程/evidence/m4-rule-truncation-diagnostic-2026-12-20/* -text -eol
 
 # M4 二步启用／输出契约整改的独立回归原始日志逐字节留存。
 docs/过程/evidence/m4-remediation-2026-12-20/* -text -eol
+
+# M4 v3 unseen-v3 真实原始报告、派生审计与日志逐字节留证。
+docs/过程/evidence/m4-rule-unseen-v3-real-20261220/* -text -eol

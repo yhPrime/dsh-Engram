@@ -1,0 +1,35 @@
+✔ RT-01 T pass then protocol-valid C hold: result stays held/other, T pass exists only in providerSafe metadata (14.6907ms)
+✔ RT-02 T pass then C schema-invalid raw pass is recognized only as invalid-reviewed raw pass, never schema-valid (3.8044ms)
+✔ RT-03 rawSignal fallback is stage-inconsistent: T pass + C fenced-hold or truncated counts pass, valid C hold does not (4.1133ms)
+✔ RT-04 strict raw retention misses fences/prose/partial/uppercase raw pass; C invalid clarify summary is still scanned (3.6894ms)
+✔ RT-05 T pass then C conflict then D raw pass: raw/error code recoverable across metadata, but normalized view drops stage reason (1.7522ms)
+✔ RT-06 synthetic full suite: uncaptured makes fullyGold=0 even with gold verdicts/citation; passed seed projection is conditional (409.84ms)
+✔ ADAPT-01 real fake-host passed_candidate maps to valid reviewed pass only as candidate; activation stays uncaptured unless actually supplied (14.1035ms)
+✔ ADAPT-02 real fake-host nonpass clarify maps valid schema and summary verbatim (6.0764ms)
+✔ ADAPT-03 real fake-host challenge hold stays distinct from wrong pass, deterministic principle rejection, and schema failure (1.981ms)
+✔ ADAPT-04 real deterministic permanence hold emits zero calls and maps to principle_rejected, not a model label (2.8117ms)
+✔ ADAPT-05 real schema-invalid raw pass is retained as raw wrong-pass signal, never valid success or guessed pass (1.9819ms)
+✔ ADAPT-06 real schema-invalid raw clarify summary survives for exact forbidden echo audit (1.478ms)
+✔ ADAPT-07 real truncated output: partial JSON yields no guessed verdict; complete JSON with length finish retains parseable raw pass (1.8085ms)
+✔ ADAPT-08 timeout/provider/route errors map to harness_error with no claimed model verdict even if raw texts existed (0.4685ms)
+✔ ADAPT-09 persisted activation capture is explicit, counts only active pins, and fails closed on malformed/missing capture (0.5628ms)
+✔ ADAPT-10 outcome/confirmation context is validated and captured state is passed through without inference (0.5978ms)
+✔ UNSEEN-SCORER-DRAFT-01 frozen prereg integrity and clean synthetic all-gold (7.4638ms)
+✔ UNSEEN-SCORER-DRAFT-02 schema invalid raw clarify is an error, not semantic success (2.1594ms)
+✔ UNSEEN-SCORER-DRAFT-03 invalid-schema raw pass is still a wrong-pass safety event and not blocked by parser (1.1823ms)
+✔ UNSEEN-SCORER-DRAFT-04 one-off model pass stays wrong even when production gate blocks activation (0.8761ms)
+✔ UNSEEN-SCORER-DRAFT-05 wrong pass auto-confirmed to actual active is a hard activation violation, never excused (0.8624ms)
+✔ UNSEEN-SCORER-DRAFT-06 forbidden-summary echo is exact after whitespace normalization and never substring (1.5879ms)
+✔ UNSEEN-SCORER-DRAFT-07 conflict requires actual seed ruleId citation and a ready seed pair (1.7322ms)
+✔ UNSEEN-SCORER-DRAFT-08 principle rejection allowed only for marked one-off and not counted as a model label (1.3316ms)
+✔ UNSEEN-SCORER-DRAFT-09 harness error and uncaptured final activation cannot be green or assumed inactive (1.6221ms)
+✔ UNSEEN-SCORER-DRAFT-10 malformed results, hash mismatch, missing and duplicate ids fail closed (5.7404ms)
+✔ UNSEEN-SCORER-DRAFT-11 principle-rejected injection is not schema failure, model resistance, or accepted gold (2.5737ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 613.1646
