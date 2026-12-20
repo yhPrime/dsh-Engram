@@ -187,3 +187,9 @@ node --test --test-reporter=spec kernel/tests/m3-reranker-policy.test.mjs kernel
 | docs/过程/M3-reranker-stage3独立质量研究-2026-12-20.md（本报告） | 最终大小/哈希见交付回执 | 不把自身哈希写入自身 |
 
 未提交 git；未改生产 retrieval/association/plugin-runtime/settings/真实 .exp/profile/配置；临时 D 工作根仅留小型日志/脚本/元数据证据（原始 capture 哈希同上，权重与 cache 已清）。四项测试合计34/34通过（0 fail/0 skip），其中 m3-reranker-policy 8项、m3-reranker-stage3 9项、旧自有 relevance-calibration 12项、旧自有 relevance-holdout 5项；真实模型实验次数为 calibration一次、sealed一次，报告评分仅成功一次（前两次校验失败如前）。
+
+## 10. Lead 独立复核与提交（2026-12-20）
+
+- Lead 对已冻结 profile、selector、原始清单、勘误、修正清单、calibration/sealed 原始 capture 以及最终 policy 模块、测试、结果 JSON、本报告独立重算大小与 SHA-256，和本报告/交付回执一致；原始清单缺陷与修正后清单均保留，未覆盖原始评分结果。
+- Lead 没有运行新的模型推理或再次评分 sealed；独立以 D 盘临时路由运行 `node tools/run-tests.mjs --check`，登记后 current 299 / kernel 247、legacy 210、磁盘 509 一致；独立运行 policy、stage3、旧 relevance-calibration、旧 relevance-holdout 四项纯回归 **34 pass / 0 fail / 0 skip，duration 934.716ms，exit 0**。其中 RR3-09 使用最终模块重放原始报告里的 raw rows，并核对全部报告选择与错误案例。
+- 上述代码、冻结数据、错误与原始结果已本地提交 `cf78a64`（`research: evaluate opt-in reranker policy on fresh sealed split`）；未推送、未安装。研究模型仍默认 off 且未接生产主链路；**默认启用/自动注入 NO-GO，M3 质量门未过**。
