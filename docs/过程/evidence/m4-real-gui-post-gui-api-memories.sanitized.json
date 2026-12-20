@@ -1,0 +1,113 @@
+{
+  "capturedAt": "2026-12-20T05:08:04.686Z",
+  "origin": "http://127.0.0.1:52416",
+  "authenticated": true,
+  "query": "GET /exp-ui/api/m4/memories?limit=50（按 nextCursor 翻页）",
+  "pages": 1,
+  "items": [
+    {
+      "id": "m4m_9fb23118-2259-4765-bb87-e9b82eb89665",
+      "type": "preference",
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "text": "【脱敏夹具 G1／GUI修订 v2】这是一条经真实界面编辑生成新版本的合成偏好记录。",
+      "source": "user_manual",
+      "pinned": false,
+      "pinReason": "",
+      "version": "2",
+      "origin": "user_manual",
+      "authority": "user",
+      "activationState": "",
+      "ruleActive": false,
+      "ruleManaged": false,
+      "lifecycle": {
+        "state": "live",
+        "visibility": "visible",
+        "temperature": "cold"
+      },
+      "createdAt": "2026-12-20T05:03:14.903Z",
+      "updatedAt": "2026-12-20T05:03:57.505Z"
+    },
+    {
+      "id": "m4m_53cf0cf2-7920-4034-b225-30e69cc1d990",
+      "type": "experience",
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "text": "【脱敏夹具 R1】经验：旧版本缓存可以减少界面闪烁；本记录用于验证解除保护。",
+      "source": "user_manual",
+      "pinned": false,
+      "pinReason": "",
+      "version": "1",
+      "origin": "user_manual",
+      "authority": "user",
+      "activationState": "",
+      "ruleActive": false,
+      "ruleManaged": false,
+      "lifecycle": {
+        "state": "live",
+        "visibility": "visible",
+        "temperature": "cold"
+      },
+      "createdAt": "2026-12-20T04:18:36.922Z",
+      "updatedAt": "2026-12-20T04:18:36.922Z"
+    },
+    {
+      "id": "m4m_0ad93622-6cb7-4dc6-aa54-1f44accbc8c2",
+      "type": "fact",
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "text": "【脱敏夹具 E1】事实：这条记录用于演示编辑生成新版本（用户修订稿）。",
+      "source": "user_manual",
+      "pinned": true,
+      "pinReason": "user_manual_explicit_pin",
+      "version": "2",
+      "origin": "user_manual",
+      "authority": "user",
+      "activationState": "",
+      "ruleActive": false,
+      "ruleManaged": false,
+      "lifecycle": {
+        "state": "live",
+        "visibility": "visible",
+        "temperature": "cold"
+      },
+      "pinClass": "user",
+      "pinSource": "user_manual",
+      "createdAt": "2026-12-20T04:18:36.902Z",
+      "updatedAt": "2026-12-20T04:18:36.913Z"
+    },
+    {
+      "id": "m4m_d473e8b2-c696-4954-8301-2c27549bd8b0",
+      "type": "preference",
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "text": "【脱敏夹具 P1】偏好：回答先给结论，再给必要步骤。",
+      "source": "user_manual",
+      "pinned": true,
+      "pinReason": "user_manual_explicit_pin",
+      "version": "1",
+      "origin": "user_manual",
+      "authority": "user",
+      "activationState": "",
+      "ruleActive": false,
+      "ruleManaged": false,
+      "lifecycle": {
+        "state": "live",
+        "visibility": "visible",
+        "temperature": "cold"
+      },
+      "pinClass": "user",
+      "pinSource": "user_manual",
+      "createdAt": "2026-12-20T04:18:36.868Z",
+      "updatedAt": "2026-12-20T04:18:36.868Z"
+    }
+  ]
+}

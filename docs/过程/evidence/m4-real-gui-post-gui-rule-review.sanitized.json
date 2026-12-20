@@ -1,0 +1,211 @@
+{
+  "capturedAt": "2026-12-20T05:10:44.985Z",
+  "httpStatus": 200,
+  "response": {
+    "ok": true,
+    "data": {
+      "ruleId": "m4m_867d5785-45dc-4308-bab0-0b0953b0a6ff",
+      "memoryId": "m4m_867d5785-45dc-4308-bab0-0b0953b0a6ff",
+      "kind": "rule",
+      "versionId": "m4mv_324d3ed5-c773-4872-9dd4-602b9448f519",
+      "currentVersionId": "m4mv_324d3ed5-c773-4872-9dd4-602b9448f519",
+      "activeVersionId": null,
+      "activationState": "pending_review",
+      "authority": "user",
+      "origin": "user_manual",
+      "presence": "retrieve",
+      "memoryState": "live",
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "originalText": "【脱敏夹具草稿】请始终用不超过三句话回答，先给结论。",
+      "confirmedText": "【脱敏夹具草稿】请始终用不超过三句话回答，先给结论。",
+      "text": "【脱敏夹具草稿】请始终用不超过三句话回答，先给结论。",
+      "textHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+      "reviewedTextHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+      "originalTextHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+      "revision": 1,
+      "createdAt": "2026-12-20T05:09:16.796Z",
+      "updatedAt": "2026-12-20T05:09:16.796Z",
+      "activatedAt": null,
+      "versions": [
+        {
+          "versionId": "m4mv_324d3ed5-c773-4872-9dd4-602b9448f519",
+          "revision": 1,
+          "originalText": "【脱敏夹具草稿】请始终用不超过三句话回答，先给结论。",
+          "originalTextHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+          "confirmedText": "【脱敏夹具草稿】请始终用不超过三句话回答，先给结论。",
+          "confirmedTextHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+          "scope": {
+            "kind": "user",
+            "key": "user"
+          },
+          "createdVia": "user_manual",
+          "supersedesVersionId": null,
+          "createdAt": "2026-12-20T05:09:16.796Z"
+        }
+      ],
+      "reviews": [
+        {
+          "reviewId": "rv_5ea0ef53-5187-4f44-b540-c4cf717eb2b3",
+          "ruleId": "m4m_867d5785-45dc-4308-bab0-0b0953b0a6ff",
+          "versionId": "m4mv_324d3ed5-c773-4872-9dd4-602b9448f519",
+          "reviewNo": 1,
+          "status": "error",
+          "verdict": null,
+          "summary": "Independent rule review failed; the previous effective verdict is unchanged.",
+          "notes": null,
+          "ambiguities": [],
+          "conflicts": [],
+          "findings": [],
+          "error": {
+            "code": "RULE_REVIEW_PROVIDER_ERROR",
+            "reason": "host-chat-error",
+            "message": "host LLM call failed for rule review"
+          },
+          "errorCode": "RULE_REVIEW_PROVIDER_ERROR",
+          "reviewedTextHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+          "baseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "inputHash": "44103108c4455a35f8cdd0dc53fd7725937177bea2d7ee3bb753f1bc6db57082",
+          "promptVersion": "rule-review-prompt-v1",
+          "promptHash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+          "provider": "deepseek-official",
+          "model": "deepseek-flash",
+          "route": null,
+          "finish": null,
+          "createdAt": "2026-12-20T05:09:16.894Z",
+          "startedAt": "2026-12-20T05:09:16.875Z",
+          "finishedAt": "2026-12-20T05:09:16.880Z",
+          "latencyMs": 5,
+          "usage": {
+            "inputTokens": null,
+            "outputTokens": null,
+            "reasoningTokens": null,
+            "totalTokens": null
+          }
+        }
+      ],
+      "latestReview": {
+        "reviewId": "rv_5ea0ef53-5187-4f44-b540-c4cf717eb2b3",
+        "ruleId": "m4m_867d5785-45dc-4308-bab0-0b0953b0a6ff",
+        "versionId": "m4mv_324d3ed5-c773-4872-9dd4-602b9448f519",
+        "reviewNo": 1,
+        "status": "error",
+        "verdict": null,
+        "summary": "Independent rule review failed; the previous effective verdict is unchanged.",
+        "notes": null,
+        "ambiguities": [],
+        "conflicts": [],
+        "findings": [],
+        "error": {
+          "code": "RULE_REVIEW_PROVIDER_ERROR",
+          "reason": "host-chat-error",
+          "message": "host LLM call failed for rule review"
+        },
+        "errorCode": "RULE_REVIEW_PROVIDER_ERROR",
+        "reviewedTextHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+        "baseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "inputHash": "44103108c4455a35f8cdd0dc53fd7725937177bea2d7ee3bb753f1bc6db57082",
+        "promptVersion": "rule-review-prompt-v1",
+        "promptHash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+        "provider": "deepseek-official",
+        "model": "deepseek-flash",
+        "route": null,
+        "finish": null,
+        "createdAt": "2026-12-20T05:09:16.894Z",
+        "startedAt": "2026-12-20T05:09:16.875Z",
+        "finishedAt": "2026-12-20T05:09:16.880Z",
+        "latencyMs": 5,
+        "usage": {
+          "inputTokens": null,
+          "outputTokens": null,
+          "reasoningTokens": null,
+          "totalTokens": null
+        }
+      },
+      "effectiveReview": null,
+      "review": {
+        "reviewId": "rv_5ea0ef53-5187-4f44-b540-c4cf717eb2b3",
+        "ruleId": "m4m_867d5785-45dc-4308-bab0-0b0953b0a6ff",
+        "versionId": "m4mv_324d3ed5-c773-4872-9dd4-602b9448f519",
+        "reviewNo": 1,
+        "status": "error",
+        "verdict": null,
+        "summary": "Independent rule review failed; the previous effective verdict is unchanged.",
+        "notes": null,
+        "ambiguities": [],
+        "conflicts": [],
+        "findings": [],
+        "error": {
+          "code": "RULE_REVIEW_PROVIDER_ERROR",
+          "reason": "host-chat-error",
+          "message": "host LLM call failed for rule review"
+        },
+        "errorCode": "RULE_REVIEW_PROVIDER_ERROR",
+        "reviewedTextHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+        "baseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "inputHash": "44103108c4455a35f8cdd0dc53fd7725937177bea2d7ee3bb753f1bc6db57082",
+        "promptVersion": "rule-review-prompt-v1",
+        "promptHash": "9e5a8c096452082b152a99973c76df98613ea50b675c09458ac1ff64e9732c92",
+        "provider": "deepseek-official",
+        "model": "deepseek-flash",
+        "route": null,
+        "finish": null,
+        "createdAt": "2026-12-20T05:09:16.894Z",
+        "startedAt": "2026-12-20T05:09:16.875Z",
+        "finishedAt": "2026-12-20T05:09:16.880Z",
+        "latencyMs": 5,
+        "usage": {
+          "inputTokens": null,
+          "outputTokens": null,
+          "reasoningTokens": null,
+          "totalTokens": null
+        }
+      },
+      "confirmations": [
+        {
+          "confirmationId": "m4conf_350d7781-7473-4061-b8e4-5be3ea5ac842",
+          "ruleId": "m4m_867d5785-45dc-4308-bab0-0b0953b0a6ff",
+          "versionId": "m4mv_324d3ed5-c773-4872-9dd4-602b9448f519",
+          "confirmedTextHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+          "action": "submit_initial",
+          "confirmedBy": "local-desktop-user",
+          "userGesture": "rules_submit_initial",
+          "requestId": "req_14",
+          "createdAt": "2026-12-20T05:09:16.828Z"
+        }
+      ],
+      "decisions": [],
+      "pins": [],
+      "activePin": null,
+      "ambiguities": [],
+      "conflicts": [],
+      "findings": [],
+      "supersedes": [],
+      "effectiveBaseRulesHash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "activationBlockers": [
+        {
+          "code": "M4_ACTIVATION_BLOCKED",
+          "message": "rule must be passed_staged before activation (state=pending_review)",
+          "details": {
+            "reason": "STATE_NOT_STAGED",
+            "activationState": "pending_review"
+          }
+        },
+        {
+          "code": "M4_REVIEW_NOT_PASS",
+          "message": "no completed independent review exists for this version",
+          "details": {}
+        }
+      ],
+      "unresolvedFindings": 0,
+      "canSubmitInitial": false,
+      "canConfirmFinal": true,
+      "canRetryReview": true,
+      "canWithdraw": true,
+      "canArbitrate": false,
+      "nextAction": "retry_review"
+    }
+  }
+}

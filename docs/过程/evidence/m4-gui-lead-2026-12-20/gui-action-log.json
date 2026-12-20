@@ -1,0 +1,45 @@
+{
+  "observedAt": "2026-12-20T05:07:28.847Z",
+  "actions": [
+    {
+      "name": "reload-fixed-bundle",
+      "result": "composer dock rendered three native controls"
+    },
+    {
+      "name": "expand-memory-panel",
+      "result": "4 server memories D1/R1/E1/P1; G1 absent before add; P2/P3 absent"
+    },
+    {
+      "name": "add-G1",
+      "result": "receipt pinned=true user_manual, version1, first list item"
+    },
+    {
+      "name": "edit-G1",
+      "result": "new version2 old version1 preserved receipt, still pinned=true, new text updated"
+    },
+    {
+      "name": "release-pin-G1",
+      "result": "confirmation shown then pinned=false visible v2 retained, release action no longer shown"
+    },
+    {
+      "name": "preview-hard-erase-D1-while-pinned",
+      "result": "preview warns still pinned, D1 version1 token TTL; then cancel"
+    },
+    {
+      "name": "cancel-preview-D1",
+      "result": "no confirmation open, D1 still listed pinned=true"
+    },
+    {
+      "name": "release-pin-D1",
+      "result": "D1 pinned=false visible v1 retained"
+    },
+    {
+      "name": "preview-hard-erase-D1-after-release",
+      "result": "no active pin, version1 bound, token TTL"
+    },
+    {
+      "name": "confirm-hard-erase-D1",
+      "result": "service receipt erased=true; D1 removed from current list; G1,R1,E1,P1 remain"
+    }
+  ]
+}

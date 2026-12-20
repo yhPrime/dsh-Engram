@@ -1,6 +1,7 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+*.webp binary
 *.ico binary
 *.tgz binary
 *.zip binary
@@ -11,3 +12,5 @@
 docs/过程/evidence/m5-post-bench-* -text -eol
 # reranker 真实模型 smoke 的原始 Node 输出逐字节留证。
 docs/过程/evidence/m3-rerank-adapter-real-smoke-2026-12-20.log -text -eol
+# M4 Lead 真 GUI 的原始截图/无障碍树以归档字节为证，禁止行尾或内容转码。
+docs/过程/evidence/m4-gui-lead-2026-12-20/* -text -eol

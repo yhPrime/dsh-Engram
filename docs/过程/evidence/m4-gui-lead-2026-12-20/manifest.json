@@ -1,0 +1,217 @@
+{
+  "schema": "engram.m4.realgui.lead-evidence.v1",
+  "capturedFrom": "D:\\DSH-data\\tmp\\m4-gui-lead-evidence",
+  "scope": "isolated synthetic M4 GUI; no real user profile/data; no credentials",
+  "files": [
+    {
+      "path": "06-real-composer-m4-controls.webp",
+      "bytes": 193266,
+      "sha256": "48915ed614472bdd05e68105bdecd619159d27b4684d8c84fd6659646ff951e1"
+    },
+    {
+      "path": "07-memory-panel-expanded-ax.txt",
+      "bytes": 27165,
+      "sha256": "ba7a3402d0b9d1b526bfe9872f127edd74c0a97fc55c991941e936a6e6e56afe"
+    },
+    {
+      "path": "07-memory-panel-expanded.webp",
+      "bytes": 246990,
+      "sha256": "793941da1e0e96812c2f6f7e7cc8a114be8b3081564f4df363d10bffe5ffc118"
+    },
+    {
+      "path": "08-add-form-ax.txt",
+      "bytes": 30253,
+      "sha256": "ab4b5681d2ed77dabbe087a795992106cb83ee67c2a7df453797c0a007d0ee5f"
+    },
+    {
+      "path": "08-add-memory-form.webp",
+      "bytes": 228682,
+      "sha256": "62a43a269fe3a05793056259a605b867da13a66552c825b599c15443a2d51642"
+    },
+    {
+      "path": "09-add-G1-success.webp",
+      "bytes": 247850,
+      "sha256": "909a863fc9c3efd47559a9dc1e4901f6edc657a8deba8274bc1bfa5c0f415fcd"
+    },
+    {
+      "path": "09-after-add-ax.txt",
+      "bytes": 31441,
+      "sha256": "6ee26e05f311acdd953639d42548f3d8140d95eaca3150ce523432f48826eb19"
+    },
+    {
+      "path": "10-edit-form-ax.txt",
+      "bytes": 35337,
+      "sha256": "1f555dbe3331737e772a4cf7641581060f00514b6de74f4ab37c7c691a8c74d9"
+    },
+    {
+      "path": "10-edit-G1-form.webp",
+      "bytes": 238618,
+      "sha256": "606c3695df5d7d2a937a4b93f017928f4a848a383897d5c9137b129619e9a44f"
+    },
+    {
+      "path": "11-after-edit-ax.txt",
+      "bytes": 31435,
+      "sha256": "4d9fd90c37f348644d0ad6c815b2835aa85d8e3525873f3896385e95ad608fe6"
+    },
+    {
+      "path": "11-edit-G1-v2.webp",
+      "bytes": 255844,
+      "sha256": "6ad6d5b72442a26a288035e952d4e5f0244adaee93e9b933bdc84877346a2e62"
+    },
+    {
+      "path": "12-release-confirm-ax.txt",
+      "bytes": 34372,
+      "sha256": "a107af320b9dbaff90f13693b3d5e67116b17bb47ec62a340ffd32419b874ca3"
+    },
+    {
+      "path": "12-release-G1-confirm.webp",
+      "bytes": 271086,
+      "sha256": "543b869cce8c5dac5a8a9bbbd3aedc574af67d80c0438ed6b7a56e4ef87f7069"
+    },
+    {
+      "path": "13-after-release-G1-ax.txt",
+      "bytes": 30891,
+      "sha256": "d69d0217724a2a1453b53f1a8e31d7bfa1c65f8033043bf96951cde02f838252"
+    },
+    {
+      "path": "13-release-G1-success.webp",
+      "bytes": 251764,
+      "sha256": "a9bb3f6ac658eb8ae7ade1802636dc278db3b0fb9cd5cbe8ff2121fd458c57be"
+    },
+    {
+      "path": "14-D1-erase-preview-ax.txt",
+      "bytes": 36810,
+      "sha256": "48c8064acc678f07191b10eed837656239a14e4b5bda7f28c1bed1d81723f32b"
+    },
+    {
+      "path": "14-D1-erase-preview-pinned.webp",
+      "bytes": 290500,
+      "sha256": "001180f50238c3cd3d80d44d7064ac7f8002aee6a8017259956628b7076e3a3e"
+    },
+    {
+      "path": "15-after-preview-cancel-ax.txt",
+      "bytes": 30202,
+      "sha256": "200056d22aa755035c49656865dc3d563cbf0948d619c193681f876a99a9a473"
+    },
+    {
+      "path": "16-D1-release-confirm-ax.txt",
+      "bytes": 33124,
+      "sha256": "ded353bc68e69ca4a2b1eb3c75765ecafaf1774c594c5631580a7eec571f33a8"
+    },
+    {
+      "path": "17-after-release-D1-ax.txt",
+      "bytes": 30317,
+      "sha256": "0599e08f4c7b05e8e4aabe51493f4f5fe2c77df4af367b5cac9dbda937f61074"
+    },
+    {
+      "path": "17-release-D1-success.webp",
+      "bytes": 249850,
+      "sha256": "618bf35482056df8fc463123dcb14ac5a076dc680eae76f1a593aeee303505d1"
+    },
+    {
+      "path": "18-D1-erase-preview-unpinned-ax.txt",
+      "bytes": 35915,
+      "sha256": "6f1a559ce5aab52d201367a2bc3014e42ac6de50e3663a1ed8ed363a60f28b0a"
+    },
+    {
+      "path": "18-D1-erase-preview-unpinned.webp",
+      "bytes": 280868,
+      "sha256": "13f8a372852934c813e57fb8bc22620f55393a334324ea801945456c5b23837e"
+    },
+    {
+      "path": "19-after-confirm-D1-ax.txt",
+      "bytes": 27287,
+      "sha256": "2d4195dbd4a9af653ce602a7af59e48a86b5a94ff16239f84b6506598ef387be"
+    },
+    {
+      "path": "19-hard-erase-D1-success.webp",
+      "bytes": 249292,
+      "sha256": "fe755b8f14d6e431e0008537c575d13993d50d3f7fc72c59d3401606d21339b8"
+    },
+    {
+      "path": "20-composer-collapsed-after-crud-ax.txt",
+      "bytes": 12228,
+      "sha256": "0b55d77d729e3a2f6550e04f6c3342c82e32cc87298e22f948c023cddec3d8da"
+    },
+    {
+      "path": "20-composer-collapsed.webp",
+      "bytes": 193506,
+      "sha256": "94c4e43f919b6a35f8c69cd3435195ec54f724836069efcc1418da2d9dcd9922"
+    },
+    {
+      "path": "21-draft-filled-buttons-enabled.webp",
+      "bytes": 195658,
+      "sha256": "befa1881be9b9a80c4a0843a81c3966998df8b5c4742ac42555adbcc81b1afcd"
+    },
+    {
+      "path": "22-ai-optimize-offline-result-ax.txt",
+      "bytes": 14108,
+      "sha256": "59db8c523b4fb6036ce14c61ce6ee85057c2c11e730b1cf47653053c2ae04d69"
+    },
+    {
+      "path": "22-ai-optimize-unavailable.webp",
+      "bytes": 212292,
+      "sha256": "8b1ff51501790146c147a11d0fe0c8ab5edb85aa11a3ab75cd9f4955330611cb"
+    },
+    {
+      "path": "23-rule-review-offline-immediate.webp",
+      "bytes": 235262,
+      "sha256": "9b021740d49d355149fb8c02301df02988566feed36cb2ca3afbdaf28ba5d6f2"
+    },
+    {
+      "path": "23-rule-review-offline-result-ax.txt",
+      "bytes": 15652,
+      "sha256": "a393a02642757d5278ddbbcd24330e8714d2de932c7c56ca2887c1fbc2ac1ab7"
+    },
+    {
+      "path": "24-rule-review-offline-after-15s-ax.txt",
+      "bytes": 15652,
+      "sha256": "a393a02642757d5278ddbbcd24330e8714d2de932c7c56ca2887c1fbc2ac1ab7"
+    },
+    {
+      "path": "24-rule-review-offline-after-5s-ax.txt",
+      "bytes": 15652,
+      "sha256": "a393a02642757d5278ddbbcd24330e8714d2de932c7c56ca2887c1fbc2ac1ab7"
+    },
+    {
+      "path": "25-rule-review-after-GUI-retry-ax.txt",
+      "bytes": 15652,
+      "sha256": "a393a02642757d5278ddbbcd24330e8714d2de932c7c56ca2887c1fbc2ac1ab7"
+    },
+    {
+      "path": "26-after-wording-fix-reload-ax.txt",
+      "bytes": 12792,
+      "sha256": "3f20260730c964ad4279765d6cdd72cc525a59dba3dd09aaa7f846088436fbca"
+    },
+    {
+      "path": "27-rule-error-wording-after-fix-ax.txt",
+      "bytes": 15931,
+      "sha256": "e1cd2c7166cfbe2337bed853dcc521d4234c8901bf0a1d7fe9b928dbded63986"
+    },
+    {
+      "path": "27-rule-error-wording-fixed.webp",
+      "bytes": 234458,
+      "sha256": "3518280bf367c54cef0ff6ae4fc878f1d8fb483f11967304b84fb8d17116f670"
+    },
+    {
+      "path": "28-after-rule-refresh-ax.txt",
+      "bytes": 15931,
+      "sha256": "e1cd2c7166cfbe2337bed853dcc521d4234c8901bf0a1d7fe9b928dbded63986"
+    },
+    {
+      "path": "29-after-rule-close-ax.txt",
+      "bytes": 12792,
+      "sha256": "3f20260730c964ad4279765d6cdd72cc525a59dba3dd09aaa7f846088436fbca"
+    },
+    {
+      "path": "gui-action-log.json",
+      "bytes": 1349,
+      "sha256": "d861bf50322d8865f6e83add978a21ed70f5cc0e450d920bf9eca36d83ba5a95"
+    },
+    {
+      "path": "lead-final-ui37.log",
+      "bytes": 34842,
+      "sha256": "925a0a0cfcf72f144d889d7a71cba9537ac62a185942d4f7030a1fcda7d8575c"
+    }
+  ]
+}

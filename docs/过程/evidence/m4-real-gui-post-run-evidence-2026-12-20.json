@@ -1,0 +1,501 @@
+{
+  "schema": "engram.m4.real-gui-post-run-evidence.v1",
+  "kind": "sanitized-evidence-aggregate",
+  "aggregatedAt": "2026-12-20T05:26:19.192Z",
+  "scope": "isolated synthetic M4 verification only; no production profile or real .exp touched",
+  "tokenIncluded": false,
+  "disclosure": [
+    "Real GUI operations were performed by lead via CUA; host-ui did not click or modify the GUI or database.",
+    "Backend/database/byte-scan values are read-only observations at capturedAt; counts are live and may grow during validation.",
+    "Real provider rule-review calls failed because isolated instance has no usable model credential; fail-closed state is real; success/ambiguity/conflict/real model output were not verified.",
+    "HTTP/VM tests are not real GUI E2E."
+  ],
+  "runtime": {
+    "root": "D:/DSH-data/tmp/m4-gui-operated-20261220",
+    "origin": "http://127.0.0.1:52416",
+    "ownMainPid": 18112,
+    "profileSnapshotClient": "D:/DSH-data/tmp/m4-gui-operated-20261220/home/profiles/desktop/node_modules/dsh-engram/client.js",
+    "tokenStoredInRepo": false
+  },
+  "readOnlyDatabase": {
+    "capturedAt": "2026-12-20T05:18:39.420Z",
+    "access": "node:sqlite readOnly:true + PRAGMA query_only=ON; SELECT/PRAGMA only",
+    "countsLiveAtCapture": {
+      "memories": 8,
+      "versions": 10,
+      "pins": 6,
+      "m4Audits": 31,
+      "eraseRequests": 0,
+      "rules": 2,
+      "ruleReviews": 3
+    },
+    "integrityCheck": [
+      {
+        "integrity_check": "ok"
+      }
+    ],
+    "foreignKeyCheck": [],
+    "note": "counts grew after G1/D1 as lead continued validation; not totals exclusively from this evidence",
+    "G1": {
+      "memoryId": "m4m_9fb23118-2259-4765-bb87-e9b82eb89665",
+      "state": "live",
+      "currentVersionNo": 2,
+      "createdAt": "2026-12-20T05:03:14.903Z",
+      "updatedAt": "2026-12-20T05:03:57.505Z",
+      "versions": [
+        {
+          "revision": 1,
+          "versionId": "m4mv_df9df337-f4c4-4a39-b636-6deb85062208",
+          "text": "【脱敏夹具 G1／GUI新增】这是一条由真实界面新建并永久保护的合成偏好记录。",
+          "createdVia": "user_manual",
+          "createdBy": "user:local-desktop-user"
+        },
+        {
+          "revision": 2,
+          "versionId": "m4mv_309a1768-b449-4cdc-8a92-5599aca9a9a4",
+          "text": "【脱敏夹具 G1／GUI修订 v2】这是一条经真实界面编辑生成新版本的合成偏好记录。",
+          "createdVia": "user_manual_edit",
+          "createdBy": "user:local-desktop-user"
+        }
+      ],
+      "bothVersionsCoexist": true,
+      "pin": {
+        "active": 0,
+        "pinClass": "user",
+        "pinnedAt": "2026-12-20T05:03:14.903Z",
+        "releasedAt": "2026-12-20T05:04:52.833Z",
+        "releasedBy": "user:local-desktop-user",
+        "releaseReason": "user explicit unpin",
+        "releaseVia": "user_unpin_confirm"
+      },
+      "readbackApi": {
+        "version": "2",
+        "pinned": false,
+        "lifecycle": "visible/cold"
+      }
+    }
+  },
+  "postEraseByteScan": {
+    "capturedAt": "2026-12-20T05:18:42.862Z",
+    "rootFiles": 10,
+    "rootBytes": 1987951,
+    "method": "scan every regular file under isolated engram directory as UTF-8 and UTF-16LE for full D1 text, label, body phrase, ID, content and normalized hashes",
+    "markers": [
+      "d1FullText",
+      "d1Label",
+      "d1Body",
+      "d1Phrase",
+      "d1MemoryId",
+      "d1ContentHash",
+      "d1NormalizedHash"
+    ],
+    "activeStoreFiles": [
+      {
+        "path": "engram.sqlite3",
+        "bytes": 1261568,
+        "sha256": "b1dbe5050a58c179e12de977bc29fa463180edd7290b4bdf8af340042ee78bf2",
+        "hits": "none"
+      },
+      {
+        "path": "engram.sqlite3-wal",
+        "bytes": 667472,
+        "sha256": "dff6fc9f14f73dae413e0fecfe3b2407fb603112b96d36e451aed8acf69cec52",
+        "hits": "none"
+      },
+      {
+        "path": "engram.sqlite3-shm",
+        "bytes": 32768,
+        "sha256": "8e9325e260c4599bca4cf514d7628ff99237d01516459b165c3111d37e743bb4",
+        "hits": "none"
+      },
+      {
+        "path": "engram-store.json",
+        "bytes": 175,
+        "hits": "none"
+      },
+      {
+        "path": "library/_index.json",
+        "bytes": 70,
+        "hits": "none"
+      },
+      {
+        "path": "manifest.json",
+        "bytes": 4922,
+        "hits": "none"
+      },
+      {
+        "path": "plugin-apply.log",
+        "bytes": 13581,
+        "hits": "none"
+      },
+      {
+        "path": ".locks/engram.sqlite3.writer.lock",
+        "bytes": 167,
+        "hits": "none"
+      }
+    ],
+    "scopeLimit": "byte scan of isolated engram directory at capture; not forensic proof about unallocated media, external copies or other directories; WAL may change with later activity"
+  },
+  "D1": {
+    "label": "D1",
+    "memoryId": "m4m_26e0d5a4-8d58-47ed-8f34-9378b55a94fc",
+    "versionId": "m4mv_3785a80f-93df-4586-9c05-72ecc06e83dc",
+    "versionNo": 1,
+    "type": "event",
+    "scope": {
+      "kind": "user",
+      "key": "user"
+    },
+    "syntheticText": "【脱敏夹具 D1】事件：仅供彻底删除确认演示的合成记录，不存在真实用户信息。",
+    "contentHash": "3f063f3bf95026986bf51bf508542d92403ad2b23c12a3fa92ba4dde32a3cb12",
+    "normalizedTextHash": "bc706c182eacb095962aba243a9c1246b3d42d069cc73aa2d99b29c948ac1264",
+    "directRowsAfter": {
+      "m4_memories": 0,
+      "m4_memory_versions": 0,
+      "m4_pins": 0,
+      "m4_derived_state": 0,
+      "m4_lifecycle_events": 0,
+      "m4_erase_requests": 0
+    },
+    "audit": {
+      "auditId": "m4a_erase_df010d5ed85c2f3c29491f7c3d4d6a66",
+      "ts": "2026-12-20T05:06:57.338Z",
+      "action": "memory.hard_erase",
+      "targetKind": "m4_erase_tombstone",
+      "targetId": "m4er_0d765c4a-dbf4-48b9-9351-5c1322ddb441",
+      "detail": {
+        "backupPolicy": "preserve-and-report",
+        "certificateVersion": 1,
+        "eraseId": "m4er_0d765c4a-dbf4-48b9-9351-5c1322ddb441",
+        "erasedCounts": {
+          "m4_audit_events": 2,
+          "m4_memories": 1,
+          "m4_memory_versions": 1,
+          "m4_pins": 1
+        },
+        "policy": "m4-hard-erase-v1",
+        "scopeHash": "28892e643effa92083cec9df0cc0410ba5be04aebc6ccf651a25fbc10471b72b",
+        "targetMemoryHash": "816a38e52828860115ffc7d3707d12ae05ccdf86e2c58e861429b8c163a003de",
+        "targetVersionHash": "8cce68315cc83e8edc479a2eed85bac9739975e39153c2bbc27d82f1b53b2a50"
+      }
+    },
+    "certificate": {
+      "path": ".erase/certificates/m4er_0d765c4a-dbf4-48b9-9351-5c1322ddb441.json",
+      "bytes": 5593,
+      "sha256": "8a02157dae02caa6465ec2cad952cbc0d8a8845303345aba2a1b8a7a66467c8f",
+      "certificateVersion": 1,
+      "version": "m4-hard-erase-v1",
+      "scope": "local-active-store-only",
+      "status": "scrubbed-active-store",
+      "requestedAt": "2026-12-20T05:06:56.971Z",
+      "confirmedAt": "2026-12-20T05:06:57.031Z",
+      "executedAt": "2026-12-20T05:06:57.538Z",
+      "requestedBy": "local-desktop-user",
+      "confirmedBy": "local-desktop-user",
+      "oldDbSha256": "75d28f1a33e244af115d74d28182387f464096cdecfa37e4e67e13db54541e1d",
+      "newDbSha256": "2578a4188466552f44ccc33a1958c5cdf319092d3169c017d81906c262556611",
+      "excludedByTable": {
+        "m4_pins": 1,
+        "m4_memory_versions": 1,
+        "m4_memories": 1,
+        "m4_audit_events": 2
+      },
+      "excludedRowCount": 5,
+      "backupPolicy": "preserve-and-report",
+      "mediaLevelSanitisation": false,
+      "scopeLimit": "active local store only; excludes unallocated disk/SSD wear/filesystem snapshots/external copies"
+    },
+    "metadataRetainedWithoutBody": {
+      "request": {
+        "path": ".erase/requests/m4er_0d765c4a-dbf4-48b9-9351-5c1322ddb441.json",
+        "bytes": 1635,
+        "sha256": "4c25a020fce153542df97816cf1c271fabdaed035ba7719f045e94ad0024f48d",
+        "status": "scrubbed",
+        "hits": [
+          "memoryId",
+          "contentHash",
+          "normalizedTextHash"
+        ]
+      },
+      "certificateHits": [
+        "memoryId",
+        "contentHash"
+      ],
+      "note": "metadata retain identifiers/hashes only; no target text or fragments found"
+    }
+  },
+  "ruleEvidence": {
+    "sourceFiles": [
+      "post-gui-rule-view.sanitized.json",
+      "post-gui-rule-review.sanitized.json"
+    ],
+    "capturedAt": "2026-12-20T05:10:44.955Z",
+    "reviewCapturedAt": "2026-12-20T05:10:44.985Z",
+    "httpStatus": 200,
+    "ruleId": "m4m_867d5785-45dc-4308-bab0-0b0953b0a6ff",
+    "versionId": "m4mv_324d3ed5-c773-4872-9dd4-602b9448f519",
+    "activeVersionId": null,
+    "activationState": "pending_review",
+    "presence": "retrieve",
+    "memoryState": "live",
+    "scope": {
+      "kind": "user",
+      "key": "user"
+    },
+    "originalText": "【脱敏夹具草稿】请始终用不超过三句话回答，先给结论。",
+    "textHash": "c0a1dd466a8748f85ab7975912a225f85bfbc83de3535ac909d764afe234c315",
+    "latestReview": {
+      "reviewId": "rv_5ea0ef53-5187-4f44-b540-c4cf717eb2b3",
+      "status": "error",
+      "verdict": null,
+      "summary": "Independent rule review failed; the previous effective verdict is unchanged.",
+      "error": {
+        "code": "RULE_REVIEW_PROVIDER_ERROR",
+        "reason": "host-chat-error",
+        "message": "host LLM call failed for rule review"
+      },
+      "errorCode": "RULE_REVIEW_PROVIDER_ERROR",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "route": null,
+      "finish": null,
+      "latencyMs": 5,
+      "startedAt": "2026-12-20T05:09:16.875Z",
+      "finishedAt": "2026-12-20T05:09:16.880Z"
+    },
+    "effectiveReview": null,
+    "canRetryReview": true,
+    "nextAction": "retry_review",
+    "activationBlockers": [
+      "M4_ACTIVATION_BLOCKED:STATE_NOT_STAGED",
+      "M4_REVIEW_NOT_PASS"
+    ],
+    "dbReadAt": "2026-12-20T05:18:39.420Z",
+    "dbRuleRow": {
+      "activeVersionId": null,
+      "activationState": "pending_review",
+      "currentVersionNo": 1
+    },
+    "dbReviews": [
+      {
+        "reviewId": "rv_5ea0ef53-5187-4f44-b540-c4cf717eb2b3",
+        "reviewNo": 1,
+        "status": "error",
+        "errorCode": "RULE_REVIEW_PROVIDER_ERROR",
+        "latencyMs": 5
+      },
+      {
+        "reviewId": "rv_3840cb4b-4f8f-4113-8167-e92835cb1d5c",
+        "reviewNo": 2,
+        "status": "error",
+        "errorCode": "RULE_REVIEW_PROVIDER_ERROR",
+        "latencyMs": 3
+      }
+    ],
+    "interpretation": "Real fail-closed confirmed. Raw POST response not captured by host-ui; GET projections and DB agree on pending_review + latest error. Rule remained inactive.",
+    "notVerified": [
+      "successful real-model review",
+      "clarify ambiguity rendering from real provider response",
+      "conflict/supersede real flow",
+      "passed_staged activation"
+    ],
+    "laterFinalWordingRule": {
+      "ruleId": "m4m_61bfcd0f-5e24-4704-9498-7c980f440cf7",
+      "ruleIdShownInRealUi": "m4m_61bfcd0f…",
+      "versionId": "m4mv_34fa8aa4-d9c4-4105-bf78-f5b21284dc0e",
+      "reviewId": "rv_2adbbec1-f9d7-4fa7-b7b4-358468c6ca88",
+      "createdAt": "2026-12-20T05:16:01.562Z",
+      "updatedAt": "2026-12-20T05:16:01.562Z",
+      "reviewCreatedAt": "2026-12-20T05:16:01.639Z",
+      "reviewFinishedAt": "2026-12-20T05:16:01.626Z",
+      "reviewNo": 1,
+      "reviewStatus": "error",
+      "errorCode": "RULE_REVIEW_PROVIDER_ERROR",
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "route": null,
+      "finish": null,
+      "latencyMs": 3,
+      "activationState": "pending_review",
+      "activeVersionId": null,
+      "scope": {
+        "kind": "user",
+        "key": "user"
+      },
+      "observedBy": "host-ui read-only SQLite SELECT capturedAt 2026-12-20T05:23:13.754Z; same rule ID prefix shown in lead AX27/28 after final-build reload",
+      "purpose": "Later real rule submission on final 601699 B snapshot; its honest error UI is lead evidence 27/28/29. No new model call by host-ui; no server-side activation."
+    }
+  },
+  "wordingFix": {
+    "rootCause": "When latestReview error exists with authoritative pending_review, old UI hardcoded '审查进行中/正在独立审查…', red failure and an ineffective stop button while no poll was running.",
+    "fix": "latestError-aware honest title/status; mapped alert once; no duplicate suffix; no ineffective stop; retry/refresh/close available; no automatic retry or draft write.",
+    "sourceFile": "client/93-composer-assist.js",
+    "testFile": "ui/tests/m4-rule-wording.test.mjs",
+    "tests": "5 passed, 0 failed (Node VM/minimal hooks/mock fetch, not real GUI)",
+    "snapshotSha256": "75e2b5d1297e96da05b11cca4c440261ce7a99030d7fbcd52cd2cd76d41bb6a6",
+    "snapshotBytes": 601699,
+    "backupOfPriorSnapshot": "D:/DSH-data/tmp/m4-gui-operated-20261220/out/pre-wording-fix-client-20261220.js",
+    "priorSnapshotSha256": "191ff08d487be118bb575f333964576f11a9d4ef4ea61faa7000a580bac16ac7",
+    "servedEvidenceFile": "post-gui-served-wording-evidence.sanitized.json",
+    "note": "Host served updated shared plugin group embedding the exact rebuilt snapshot; host-ui checked only served bytes. Afterwards lead performed a real reload and CUA validation on the final build. Lead AX files 26-29 (with screenshot 27) confirm honest title/status, one visible mapped cause, retry/refresh/close native controls, no false stop-refresh wording; refresh stayed pending/error, close removed only the local card and retained the draft. See wordingFix.leadRealGuiValidation and finalGuiCoverage.",
+    "hostUiClaim": "host-ui performed only read-only verification after deploying to isolated snapshot; host-ui itself did not use CUA.",
+    "rendererReRenderVerifiedByLead": true,
+    "verifiedBuild": {
+      "bytes": 601699,
+      "sha256": "75e2b5d1297e96da05b11cca4c440261ce7a99030d7fbcd52cd2cd76d41bb6a6"
+    },
+    "leadEvidenceRoot": "D:/DSH-data/tmp/m4-gui-lead-evidence",
+    "leadRealGuiValidation": {
+      "verifiedBy": "lead via real reload and CUA on the final isolated build",
+      "whenLocal": "2026-12-20T13:15:46+08 to 13:16:34+08",
+      "screenshotsAndAx": [
+        {
+          "n": "26-after-wording-fix-reload-ax.txt",
+          "observedLocal": "2026-12-20T13:15:46+08",
+          "bytes": 12792,
+          "sha256": "3f20260730c964ad4279765d6cdd72cc525a59dba3dd09aaa7f846088436fbca",
+          "observation": "After real reload the three native composer buttons and unchanged synthetic draft are present; no prior failure card visible yet in this snapshot."
+        },
+        {
+          "n": "27-rule-error-wording-after-fix-ax.txt",
+          "observedLocal": "2026-12-20T13:16:06+08",
+          "bytes": 15931,
+          "sha256": "e1cd2c7166cfbe2337bed853dcc521d4234c8901bf0a1d7fe9b928dbded63986",
+          "observation": "Real final-build honest failure state verified: title 规则审查暂未完成，暂未生效; status 上次独立审查未完成，规则暂未生效。; mapped cause once; explanation of no auto polling/retry; native Buttons 重试审查/刷新状态/关闭提示; no 停止刷新; draft text retained."
+        },
+        {
+          "n": "27-rule-error-wording-fixed.webp",
+          "observedLocal": "2026-12-20T13:16:08+08",
+          "bytes": 234458,
+          "observation": "Lead real GUI screenshot of fixed wording."
+        },
+        {
+          "n": "28-after-rule-refresh-ax.txt",
+          "observedLocal": "2026-12-20T13:16:32+08",
+          "bytes": 15931,
+          "sha256": "e1cd2c7166cfbe2337bed853dcc521d4234c8901bf0a1d7fe9b928dbded63986",
+          "observation": "After clicking 刷新状态 the real view still reports pending/error, not active; same honest title/status/cause/actions and draft retained; byte-identical AX text to 27."
+        },
+        {
+          "n": "29-after-rule-close-ax.txt",
+          "observedLocal": "2026-12-20T13:16:34+08",
+          "bytes": 12792,
+          "sha256": "3f20260730c964ad4279765d6cdd72cc525a59dba3dd09aaa7f846088436fbca",
+          "observation": "After clicking 关闭提示 the failure card/title/错误/重试/刷新关闭 buttons are gone; three composer buttons remain; synthetic draft still present; AX byte-identical to pre-trigger 26; no claim about server withdrawing the pending rule."
+        }
+      ],
+      "syntheticDraftObserved": "【脱敏夹具草稿】请始终用不超过三句话回答，先给结论。",
+      "activeClaimed": false,
+      "testedRuleIdTruncatedInUi": "m4m_61bfcd0f…",
+      "note": "Lead's AX snapshots prove real rendered DOM-accessible text/buttons on final build; host-ui read them only. Server-side rule remains pending_review and not active."
+    }
+  },
+  "authenticatedApiEvidence": {
+    "file": "post-gui-api-memories.sanitized.json",
+    "capturedAt": "2026-12-20T05:08:04.686Z",
+    "query": "GET /exp-ui/api/m4/memories?limit=50",
+    "pages": 1,
+    "items": [
+      {
+        "label": "G1",
+        "id": "m4m_9fb23118-2259-4765-bb87-e9b82eb89665",
+        "type": "preference",
+        "scope": {
+          "kind": "user",
+          "key": "user"
+        },
+        "source": "user_manual",
+        "pinned": false,
+        "pinReason": "",
+        "version": "2",
+        "lifecycle": {
+          "state": "live",
+          "visibility": "visible",
+          "temperature": "cold"
+        },
+        "ruleActive": false,
+        "text": "【脱敏夹具 G1／GUI修订 v2】这是一条经真实界面编辑生成新版本的合成偏好记录。"
+      },
+      {
+        "label": "R1",
+        "id": "m4m_53cf0cf2-7920-4034-b225-30e69cc1d990",
+        "type": "experience",
+        "scope": {
+          "kind": "user",
+          "key": "user"
+        },
+        "source": "user_manual",
+        "pinned": false,
+        "version": "1",
+        "lifecycle": {
+          "state": "live",
+          "visibility": "visible",
+          "temperature": "cold"
+        },
+        "ruleActive": false,
+        "text": "【脱敏夹具 R1】经验：旧版本缓存可以减少界面闪烁；本记录用于验证解除保护。"
+      },
+      {
+        "label": "E1",
+        "id": "m4m_0ad93622-6cb7-4dc6-aa54-1f44accbc8c2",
+        "type": "fact",
+        "scope": {
+          "kind": "user",
+          "key": "user"
+        },
+        "source": "user_manual",
+        "pinned": true,
+        "pinReason": "user_manual_explicit_pin",
+        "pinClass": "user",
+        "version": "2",
+        "lifecycle": {
+          "state": "live",
+          "visibility": "visible",
+          "temperature": "cold"
+        },
+        "ruleActive": false,
+        "text": "【脱敏夹具 E1】事实：这条记录用于演示编辑生成新版本（用户修订稿）。"
+      },
+      {
+        "label": "P1",
+        "id": "m4m_d473e8b2-c696-4954-8301-2c27549bd8b0",
+        "type": "preference",
+        "scope": {
+          "kind": "user",
+          "key": "user"
+        },
+        "source": "user_manual",
+        "pinned": true,
+        "pinReason": "user_manual_explicit_pin",
+        "pinClass": "user",
+        "version": "1",
+        "lifecycle": {
+          "state": "live",
+          "visibility": "visible",
+          "temperature": "cold"
+        },
+        "ruleActive": false,
+        "text": "【脱敏夹具 P1】偏好：回答先给结论，再给必要步骤。"
+      }
+    ],
+    "d1AbsentFromApi": true
+  },
+  "finalGuiCoverage": {
+    "realGuiVerifiedByLead": [
+      "Official composer dock shows AI优化提示词/永久记住（规则）/保护记忆（普通） on final build.",
+      "G1 create permanent-protected, edit to v2 retaining v1, confirmed release pin; API/DB readback aligned.",
+      "D1 hard erase preview then explicit confirm; certificate/audit active-store scrub verified read-only.",
+      "Rule submission real fail-closed error; on final build honest title/status, one mapped cause, retry/refresh/close buttons, refresh did not become active, close dismissed only UI while draft retained."
+    ],
+    "notVerifiedRealGuiBecauseNoUsableModel": [
+      "Successful real model polish candidate generation and accept/restore into draft.",
+      "Successful real model rule review/activation; clarify ambiguity, conflict, passed_staged real provider interactions.",
+      "Only offline provider failure path was exercised in real GUI; mock/VM/HTTP do not substitute for real model success."
+    ],
+    "otherNotes": [
+      "Real provider rule calls failed with host-chat-error due missing credential in isolated instance; fail-closed is genuine.",
+      "Raw POST response was not captured; GET projection + DB + lead AX agree."
+    ]
+  },
+  "finalizedAt": "2026-12-20T05:26:19.192Z"
+}

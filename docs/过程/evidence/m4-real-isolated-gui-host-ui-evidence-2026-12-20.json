@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "kind": "m4-real-isolated-gui-host-ui-evidence",
+  "capturedAt": "2026-12-20T13:04:08.3681783+08:00",
+  "scope": "仅隔离安装版桌面实例与合成夹具；host-ui 负责自有插件的真实缺陷修复、回归与只读证据，不操作 CUA/用户窗口，不提交/推送/安装/重启。",
+  "repo": "C:/Users/yh/Documents/workSpace/Public AI Agent workspace/WorkDeepSeek/插件/dsh-engram",
+  "installedDshVersion": "0.3.0-rc.4",
+  "isolation": {
+    "root": "D:/DSH-data/tmp/m4-gui-operated-20261220",
+    "onlyOwnedInstance": true,
+    "userRealProfileTouched": false,
+    "userRealExpTouched": false,
+    "mainPid": 18112,
+    "mainProcessName": "DeepSeek Harness",
+    "mainStartLocal": "2026-12-20T12:42:14.1165649+08:00",
+    "mainAliveAtCapture": true,
+    "guiStdoutLog": "D:/DSH-data/tmp/m4-gui-operated-20261220/out/gui4-stdout.log",
+    "guiStdoutBytes": 451,
+    "guiStderrLog": "D:/DSH-data/tmp/m4-gui-operated-20261220/out/gui4-stderr.log",
+    "guiStderrBytes": 0,
+    "origin": "http://127.0.0.1:52416",
+    "credentialsNote": "认证 token 仅由隔离启动 stdout 的 dsh web URL 读取用于内存中换取 cookie；未写入本证据或报告。",
+    "syntheticProfileNote": "隔离 profile 的 dsh-engram 为开发运行文件实体快照（非安装/发布）；根 plugin.js 等最终打包/接线由 lead 负责。"
+  },
+  "syntheticFixture": {
+    "evidencePath": "D:/DSH-data/tmp/m4-gui-operated-20261220/out/fixture-evidence.json",
+    "durableCopy": "docs/过程/evidence/m4-real-gui-synthetic-fixture-evidence-2026-12-20.json",
+    "bytes": 5089,
+    "sha256": "9d1e5f3a0f445a37ea66aaa847fa4a1d710a5a725d7d4157d22dc71e4b85d8df",
+    "syntheticOnly": true,
+    "principal": "local-desktop-user",
+    "liveListCountInFixtureDatabase": 6,
+    "hostDefaultContextVisible": 4,
+    "labels": [
+      "P1 preference user pinned",
+      "E1 fact user edited v1→v2 pinned",
+      "R1 experience user releasePin pinned→false visible/cold",
+      "D1 event user pinned (hard-erase candidate)",
+      "P2/P3 project/workspace used for service scope checks; not visible in host default context"
+    ]
+  },
+  "actualHostReadOnlyChecks": {
+    "how": "临时只读 Node 脚本经隔离 origin token→cookie，读取 /exp-ui/api；未修改真实库。",
+    "state": "GET /exp-ui/api/m4/state → HTTP 200；enabled=true,migrated=true,capabilities.polish=true,capabilities.ruleReview=true（在部署 MemoryManager/API 后、模型未配置时）。",
+    "memories": "GET /exp-ui/api/m4/memories?limit=50 → HTTP 200，4 条 user 作用域合成记忆（P1/E1/R1/D1）；返回真实 MemoryView，包含 lifecycle state/visibility/temperature、source/origin user_manual、pinned/pinReason/version；未注入假数据。",
+    "fixVerifiedAgainstRealService": "GET list 曾因 ui/api-m4.js 未传可信 userId 被真实 memoryService.assertCaller 拒绝；修为 args={limit,userId:await operatorOf(m4)} 后实测 200，HTTP 回归期望已同步。",
+    "notVerifiedByHostUi": "未实际点击真实桌面 GUI（由 lead CUA 验证）。未配真实模型凭据，因此未对真实模型执行 polish/规则审查，也未把 mock 结果称作真实模型结果。"
+  },
+  "clientBundles": {
+    "sourceComposer": "client/93-composer-assist.js",
+    "sourceRegistration": "client/95-entry.js",
+    "manifest": "client/manifest.json",
+    "finalRepoAndSnapshotUrl": "D:/DSH-data/tmp/m4-gui-operated-20261220/home/profiles/desktop/node_modules/dsh-engram/client.js",
+    "finalRepoAndSnapshot": {
+      "bytes": 600509,
+      "sha256": "191ff08d487be118bb575f333964576f11a9d4ef4ea61faa7000a580bac16ac7",
+      "sources": 20,
+      "sourceSnapshotMtimeLocal": "2026-12-20T13:00:54.0000000+08:00",
+      "buildByteForByteChecked": true
+    },
+    "preFirstFix": {
+      "bytes": 600128,
+      "sha256": "91eea3700df404b41165ec7712abff5a50c7c55c6dc0489b8121bdc0a055f3d2",
+      "backup": "D:/DSH-data/tmp/m4-gui-operated-20261220/out/pre-fix-client-20261220.js",
+      "note": "注册 Boundary 只返回 this.props.children，官方槽无 children → undefined。"
+    },
+    "interimBoundaryOnlyFix": {
+      "bytes": 600262,
+      "sha256": "d4e8d4d7b747c772930076a3d0992dc22df851565110fce6861a7409d1fc4589",
+      "note": "已使边界返回 ComposerAssist，但漏传 selector 导致真实 renderer 抛 TypeError。"
+    },
+    "diagnosticIntermediateRemoved": {
+      "bytes": 600937,
+      "sha256": "022fc256aba145aa45ac8e644ae482c46d75f2d90ccfdd0af260da8d7792e578",
+      "backup": "D:/DSH-data/tmp/m4-gui-operated-20261220/out/pre-selector-fix-client-20261220.js",
+      "diagnostic": true,
+      "note": "曾临时在 componentDidCatch 上报有限错误摘要定位；最终源码与隔离部署已移除，不记录/上报草稿、栈或组件栈。"
+    }
+  },
+  "servedBundle": {
+    "origin": "http://127.0.0.1:52416",
+    "path": "/plugins/",
+    "request": "隔离 origin 认证后 GET；Node fetch 自动解压 gzip；仅元数据，无 token。",
+    "status": 200,
+    "rev": "f6b04b432ded",
+    "previousRev": "c3096378acdd",
+    "decodedBytes": 4862315,
+    "sha256": "df7f42fd6c1bbdc26d968cc725dd3afacc5fe795ebce71cce042305e55170e71",
+    "contentEncoding": "gzip",
+    "cacheControl": "public, max-age=31536000, immutable",
+    "etag": null,
+    "markers": {
+      "fixedBoundaryReturn": 1,
+      "childrenComment": 1,
+      "oldBoundaryReturn": 0,
+      "moduleStableSelector": 1,
+      "selectorPassedToSlotHook": 1,
+      "bareUseInputHookCall": 0,
+      "diagnosticComposerError": 0,
+      "diagnosticComposerDidCatch": 0,
+      "boundaryHasReportProbe": 0,
+      "boundaryHasConsole": 0,
+      "composerAssistEntries": 1,
+      "memoryManagerEntries": 1
+    },
+    "limitation": "HTTP served 字节含修复且 hash/rev 更新，不等于渲染器已实际执行/显示；实际窗口状态由 lead 的 CUA 观察为准。"
+  },
+  "rootCauses": [
+    {
+      "id": "slot-boundary-no-children",
+      "signal": "首次部署 Boundary 修复后 composer 底部无扩展内容；renderer 无 JS 首异常线索。",
+      "cause": "官方将 ComposerAssistBoundary 直接作为注册组件以 slot props 实例化且不传 children；原 render 成功分支 return this.props.children 得 undefined。",
+      "fix": "render 成功分支 return h(ComposerAssist, this.props || {})；保留独立 React.Component 错误边界与固定中文降级文案。",
+      "evidence": "安装版 asar dsh-client-ui-conversation InputBar.tsx:602-607 renderSlot('conversation.composer.dock', {})；contract/slots.ts:678-694；dsh-client-ui-renderer registry inject/register。"
+    },
+    {
+      "id": "slot-useInput-requires-selector",
+      "signal": "lead 真实 DevTools Console 只读首异常：TypeError: selector is not a function at memoizedSelector ... at ComposerAssist",
+      "cause": "官方 SessionStandardProps.useInput 为 SnapshotSelectorHook<InputState>（官方 InputBar 使用 useInput(s=>s)）；93 以 useInputHook() 调用，被真实 renderer 的 useSelector→useSyncExternalStoreWithSelector 调 selector(store) 时抛错。",
+      "fix": "模块级 const selectComposerInput=(state)=>state||COMPOSER_EMPTY_INPUT；useInputHook(selectComposerInput) || COMPOSER_EMPTY_INPUT；fallback composerFallbackUseInput(_selector) 忽略参数返回稳定空态。selector 引用跨渲染稳定，身份选择返回当前 InputState。",
+      "evidence": "docs/过程/M0-宿主输入区能力-2026-12-18.md:20,44；asar dsh-client-ui-conversation/src/client/contract/slots.ts:404-425；InputBar.tsx:49,58。"
+    }
+  ],
+  "regressionAfterFinalFix": {
+    "note": "以下均为 Node VM/mock 或静态源码回归，非真实 React/DOM 桌面 E2E；真实 GUI 由 lead 单独验证。新 m4-slot-shape 测试用严格 selector mock（非函数必抛 TypeError）通过实际注册的 ComposerAssistBoundary 无 children 入口渲染，覆盖两缺陷与历史诊断删除。",
+    "m4_slot_shape": "5 passed, 0 failed（ui/tests/m4-slot-shape.test.mjs）",
+    "m4_composer_assist": "6 passed, 0 failed",
+    "m4_memory_ui": "7 passed, 0 failed",
+    "m4_http": "8 passed, 0 failed",
+    "m4_memory_http": "9 passed, 0 failed（GET list 真实 caller 修复后期望含服务端 userId）",
+    "client_build": "7 passed, 0 failed；node tools/build-client.mjs --check 一致（600509字节，20源片）",
+    "client_registration": "40 passed, 0 failed",
+    "fullRegisteredUiArea": "35/35 文件通过，失败 0，未运行 0，耗时 205.5 s，exit 0（上一版 selector/Boundary 修复构建 600509 B；本轮规则文案修复另有回归与最终报告）",
+    "registryGap": "tools/test-suites.json 尚未登记自有 m4-* 测试（含新增 m4-slot-shape.test.mjs）；由 lead 统一登记，不在本任务擅自改其它 agent 并发工具。"
+  },
+  "remainingGaps": [
+    "后续真实 GUI 检查及最终规则文案修复见 docs/过程/M4-真实GUI最终取证与规则文案修复-2026-12-20.md；本文仍保留当时未由 host-ui CUA 的边界。",
+    "未配置真实模型凭据，真实模型 polish/规则审查调用未验；可用隔离假模型验证交互，但必须标注不是真实模型。",
+    "真实用户实例与真实 .exp/桌面 profile 未触碰；所有隔离 root/日志/备份在 D:/DSH-data/tmp，可由 owner 清理，不应入包。",
+    "修改未提交/未推送/未安装；根 plugin.js/package/tools.test-suites 接线由 lead 负责，当前隔离 profile 是开发快照，不代表发布完成。"
+  ]
+}
