@@ -5,7 +5,7 @@
 <h3 align="center">Engram（记忆痕迹）· 面向 DSH 的本地长期记忆图谱，经验与技能是应用层之一</h3>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.61.0-6f5bd6">
+  <img alt="version" src="https://img.shields.io/badge/version-0.61.1-6f5bd6">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fa46a">
   <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22-339933">
   <img alt="platform" src="https://img.shields.io/badge/DSH-plugin-4f7fc4">
@@ -51,12 +51,12 @@
 
 ```bash
 npm pack
-dsh plugin --profile <profile> add ./dsh-engram-0.61.0.tgz
+dsh plugin --profile <profile> add ./dsh-engram-0.61.1.tgz
 ```
 
 重启 DSH 后只会出现**一个**插件行「dsh-engram」：左侧栏多出「Engram 记忆图谱」，工具面 `engram_*` 与控制台 API `/exp-ui/api` 同包同入口。
 
-**0.61.0 的 v1.4 是新默认关闭的受控原型**：要启用自动软记忆、用户手动固定记忆的独立在场与任务续接，须在明确配置中同时开启 `continuityAssembly: on`、`v14SoftMemory: on`、`v14AlwaysPresent: on`、`v14TaskContinuity: on`（可只开其中一个 v14 渠道）。启用 v1.4 后旧工具面、旧自动提名/自动 pin、旧 GAM/被动管线在该实例停用，旧经验库不投入、不删除。它不把自动软记忆变成规则或永久 pin；确定性送达不等于模型必然服从。旧 M3/M4/M5 的未过终门项仍是独立遗留，详细边界见发布记录。
+**0.61.1 是界面更正版**：0.61.0 为隔离验收临时放在输入框下方的测试坞（规则审查、普通保护记忆、自动软记忆、任务续接等入口）不属于成品设计，已连同组件、样式与仅供测试的导出从正式包撤下。对话输入区下方不再出现忆痕工具条；侧栏「Engram 记忆图谱」是既有产品入口，其原有视图不变。撤下的是界面，不是内核能力：v1.4 自动软记忆、确定性在场与任务续接仍是默认关闭的受控后端原型，通过显式配置和 API 试用，目前没有为它们提供正式管理界面。启用方式与边界见发布记录，旧 M3/M4/M5 的未过终门项仍是独立遗留。
 
 要求 Node ≥ 22、DSH 客户端模块可用；`@deepseek-ai/dsh-client-ui-primitives`、`@deepseek-ai/dsh-tools` 都是可选 peer，拿不到会退化成自绘图标。
 
