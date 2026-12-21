@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "assetFile": "tokenizer.json",
+  "sha256": "89085f12ef79460ac5f66d1119325ddfc694b4ab209d80bbd81d35f081dc9614",
+  "bytes": 6367096,
+  "formatVersion": "1.0",
+  "distribution": {
+    "sourcePage": "https://api-docs.deepseek.com/quick_start/token_usage/",
+    "downloadUrl": "https://cdn.deepseek.com/api-docs/deepseek_v4_tokenizer.zip",
+    "zipFilename": "deepseek_v4_tokenizer.zip",
+    "zipSha256": "e7310d1dafe0a86d8a5629fe78a7c763760f651db9b8682718a1781dcd6fe495",
+    "zipBytes": 1911504,
+    "innerPath": "deepseek_v4_tokenizer/tokenizer.json",
+    "siblingFiles": {
+      "tokenizer_config.json": {
+        "sha256": "841f8cf146e3f0ad1082594a31f68ecf7608c20467ef355081333d85bbaeb1cb",
+        "bytes": 3128
+      },
+      "deepseek_tokenizer.py": {
+        "sha256": "4ab78a66b76bb70fb462c6b240c8721abd4e02219a5fffb2d746bf1d3568c24e",
+        "bytes": 277
+      }
+    },
+    "fetchedBy": "lead via official API docs link on 2026-12-19 (Asia/Shanghai)",
+    "observedZipEntryTimestamp": "2026-08-28T11:42:22"
+  },
+  "license": {
+    "status": "not-stated-in-inspected-artifacts",
+    "note": "The CDN zip contains no LICENSE, NOTICE or README. Inspected API docs and tokenizer_config.json state no license for this asset. Public download availability is not redistribution permission. See report before bundling in a release."
+  },
+  "version": {
+    "identifier": "deepseek_v4_tokenizer",
+    "ambiguity": "Docs page announced DeepSeek V4.1 Flash V4.1-Flash-1214; zip and files give only the generic v4 package name and no model snapshot or version field. Model-specific equality is therefore not independently proven."
+  }
+}

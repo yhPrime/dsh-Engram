@@ -1,6 +1,6 @@
 {
   "name": "dsh-engram",
-  "version": "0.60.0",
+  "version": "0.61.0",
   "description": "Engram（记忆痕迹）：GAM 记忆图谱 + 经验与技能引擎，一个标准 DSH 插件。",
   "type": "module",
   "main": "./index.js",
@@ -40,12 +40,20 @@
     "kernel/models/*.js",
     "kernel/source/*.js",
     "kernel/migrate/*.js",
+    "kernel/persistence/*.js",
+    "kernel/persistence/ops/*.js",
+    "kernel/continuity/*.js",
+    "kernel/continuity/tokenizer-assets/deepseek-v4/*.json",
+    "kernel/rules/*.js",
+    "kernel/m4/*.js",
+    "kernel/v14/*.js",
     "kernel/LICENSE",
     "kernel/THIRD-PARTY-NOTICES.md",
     "client.js",
     "ui/shell.js",
     "ui/constants.js",
     "ui/api-core.js",
+    "ui/api-m4.js",
     "ui/api-family.js",
     "ui/api-skill.js",
     "ui/api-settings.js",
@@ -80,15 +88,19 @@
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24.22.0 <25"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.0-rc.2 || >=0.2.1-rc.2 || ^0.3.0-rc.1",
+    "@deepseek-ai/dsh-llm": "*",
     "@deepseek-ai/dsh-tools": "*",
     "dsh-mnemon-source-memory-spaces": "^0.5.0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-client-ui-primitives": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-llm": {
       "optional": true
     },
     "@deepseek-ai/dsh-tools": {
