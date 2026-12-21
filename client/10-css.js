@@ -515,11 +515,9 @@
         if (document.getElementById(STYLE_ID)) return
         const node = document.createElement('style')
         node.id = STYLE_ID
-        // 93-composer-assist 的样式只在 conversation.composer.dock 的根类名下；拼在同一主题样式表里，不触碰宿主 DOM 结构。
-        node.textContent = PANEL_CSS + (typeof COMPOSER_CSS === 'string' ? '\n' + COMPOSER_CSS : '')
+        node.textContent = PANEL_CSS
         document.head.appendChild(node)
       } catch {
         // 无 document 的测试环境：跳过样式注入
       }
     }
-

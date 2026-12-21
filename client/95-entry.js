@@ -104,19 +104,6 @@
       useRefreshEvent,
       Graph,
       SaveExperienceAction,
-      ComposerAssist,
-      ComposerAssistBoundary,
-      // M4 纯函数只读暴露给回归测试；不是宿主公共 API。
-      __m4ComposerTest: {
-        composerInputSnapshot, composerSnapshotMatches, composerHasInline, composerRulePhaseOf,
-        composerRulePatch, composerErrorText, composerConflictAny, composerScopeText,
-      },
-      // M4 普通保护记忆纯函数与子组件，同样仅供回归测试观察，不是宿主公共 API。
-      __m4MemoryTest: {
-        MemoryManager, composerMemoryErrorText, composerIsUnknownOutcome, composerMemoryScopeText,
-        composerMemorySourceText, composerMemoryHidden, composerMemoryFormProblem, composerMemoryFormPayload,
-        composerMemoryEditProblem,
-      },
       // 0.43 新增的两个外壳组件：统一切换控件与页面抬头，都要能被渲染回归单独盯住。
       Segmented,
       PageHeader,
@@ -166,14 +153,6 @@
             order: 95,
           }, SaveExperienceAction)))
         } catch (error) { failures.push(`chat-save:${error && error.message ? error.message : String(error)}`); console.error('[engram] chat save registration failed', error) }
-        // M4：只走官方输入框下方的同布局流槽；槽缺失或注册失败只记入诊断，绝不影响旧面板或发送。
-        try {
-          disposers.push(ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-            name: 'conversation.composer.dock',
-            id: 'engram-composer-assist',
-            order: 80,
-          }, ComposerAssistBoundary)))
-        } catch (error) { failures.push(`composer-assist:${error && error.message ? error.message : String(error)}`); console.error('[engram] composer assist registration failed', error) }
         try {
           ctx.effect(() => () => {
             for (const dispose of disposers.reverse()) {

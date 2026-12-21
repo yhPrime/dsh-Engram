@@ -62,6 +62,7 @@ function loadClient(options = {}) {
   const withPrimitives = options.primitives !== false
   let moduleConfig = null
   let fetchCount = 0
+  const styleNodes = []
   const sandbox = {
     window: {
       __ModuleLoader__: {
@@ -72,7 +73,7 @@ function loadClient(options = {}) {
       addEventListener() {},
       removeEventListener() {},
     },
-    document: { baseURI: 'http://127.0.0.1:1/' },
+    document: { baseURI: 'http://127.0.0.1:1/', getElementById() { return null }, createElement() { return {} }, head: { appendChild(node) { styleNodes.push(node) } } },
     fetch: async () => {
       fetchCount += 1
       return { ok: true, status: 200, json: async () => ({ ok: true, data: {} }) }
@@ -94,7 +95,7 @@ function loadClient(options = {}) {
     }
     throw new Error(`unexpected require: ${name}`)
   })
-  return { moduleConfig, module, source, fetchCount: () => fetchCount }
+  return { moduleConfig, module, source, styleNodes, fetchCount: () => fetchCount }
 }
 
 function makeCtx() {
@@ -143,17 +144,23 @@ check('模块加载时不发请求（首屏才请求）', () => {
 const { ctx, injected, registrations } = makeCtx()
 module.apply(ctx)
 
-check('注册五处：侧栏记忆图谱、主面板、插件页卡片、会话底部「存经验」与官方输入区扩展槽', () => {
-  assert.deepEqual(injected, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions', 'conversation.composer.dock'])
+check('成品包：主题样式真实注入且不携带已撤下的输入区测试坞或仅供验收的导出', () => {
+  assert.equal(loaded.styleNodes.length, 1, '正式面板应注入一次主题样式')
+  assert.equal(typeof loaded.styleNodes[0].textContent, 'string')
+  assert.ok(loaded.styleNodes[0].textContent.includes('.eng-app'), '应包含正式 Engram 控制台样式')
+  assert.equal(loaded.styleNodes[0].textContent.includes('.eng-composer-assist'), false, '不应再注入旧输入区坞样式')
+  for (const name of ['ComposerAssist', 'ComposerAssistBoundary', '__m4ComposerTest', '__m4MemoryTest']) assert.equal(name in module, false, '不应再从成品导出 ' + name)
+  for (const marker of ['engram-composer-assist', 'conversation.composer.dock', 'AI 优化提示词', '自动软记忆（普通检索）', '任务续接（服务端权威投影）']) assert.equal(loaded.source.includes(marker), false, '成品 bundle 应移除测试坞标记 ' + marker)
+})
+
+check('正式成品仅注册四处产品入口，不在输入区下方暴露测试坞', () => {
+  assert.deepEqual(injected, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions'])
   const names = registrations.map((entry) => entry.registration.name)
-  assert.deepEqual(names, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions', 'conversation.composer.dock'])
+  assert.deepEqual(names, ['sidebar.panellist', 'main', 'plugins.bundle.config', 'conversation.chat.assistant-actions'])
   for (const entry of registrations) {
     assert.equal(typeof entry.component, 'function', `${entry.registration.name} 没有组件`)
   }
-  const dock = registrations.find((entry) => entry.registration.name === 'conversation.composer.dock')
-  assert.equal(dock.registration.id, 'engram-composer-assist')
-  assert.equal(dock.registration.order, 80)
-  assert.equal(dock.component.name, 'ComposerAssistBoundary')
+  assert.equal(names.includes('conversation.composer.dock'), false)
 })
 
 check('侧栏 id 与主面板 key 都是 exp-ui，label 是「Engram 记忆图谱」', () => {
