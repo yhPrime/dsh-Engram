@@ -354,7 +354,11 @@ function cachedCwd(file) {
   }
 }
 
-/** 目录树缓存指纹：root mtime + 各 workspace 的 mtime 与名字（新会话目录会改 workspace mtime）。 */
+/**
+ * 目录树缓存指纹：root/各 workspace 的 mtime 加上 workspace 直接子目录名。
+ * mtime 单独不够：exFAT 等粗粒度时间文件系统上，热缓存后新建会话目录可能仍与旧指纹相同，
+ * 会把新会话永久漏掉。名字列表每次从目录读取，增删（包括同名重建）必使指纹改变。
+ */
 function treeStampOf(root, workspaces) {
   const parts = []
   try {
@@ -365,13 +369,21 @@ function treeStampOf(root, workspaces) {
   scanStats.treeStats += 1
   for (const workspace of workspaces) {
     let mtime = '-'
+    let directories = ''
     try {
-      mtime = fs.statSync(path.join(root, workspace.name)).mtimeMs
+      const workspaceRoot = path.join(root, workspace.name)
+      mtime = fs.statSync(workspaceRoot).mtimeMs
+      directories = fs.readdirSync(workspaceRoot, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .sort()
+        .join('\u0000')
     } catch {
       mtime = '-'
+      directories = ''
     }
     scanStats.treeStats += 1
-    parts.push(`${workspace.name}:${mtime}`)
+    parts.push(`${workspace.name}:${mtime}:${directories}`)
   }
   return parts.join('|')
 }

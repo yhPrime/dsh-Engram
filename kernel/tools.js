@@ -88,7 +88,7 @@ import {
   writeObjects,
 } from './objects.js'
 import { autoTypeFromTags, reconcileFamilyTypeDirs, flattenQueryTags, renderJson, clipText, pruneRowForeignDirections, familyIsKnown, checkedIsoDate, hostSessionOf, hostSessionObjectOf, visibleSeqsOf, groupRowsByType, typesFromManifest, isTypeIdList, fastIndexTrusted } from './tool-helpers.js'
-import { CONSOLIDATE_TOOL, FAMILY_TOOL, FEEDBACK_TOOL, OBJECT_TOOL, RECALL_TOOL, RECORD_TOOL, REVIEW_TOOL, SKILL_ATTACH_TOOL, TYPE_TOOL } from './tool-schemas.js'
+import { CONSOLIDATE_TOOL, FAMILY_TOOL, FEEDBACK_TOOL, NOMINATE_TOOL, OBJECT_TOOL, RECALL_TOOL, RECORD_TOOL, REVIEW_TOOL, SKILL_ATTACH_TOOL, TYPE_TOOL } from './tool-schemas.js'
 
 const OUTPUT_SCHEMA = { type: 'object', additionalProperties: true }
 // 试用技能的门槛：略高于正式匹配下限，避免把不相关技能当试用塞给模型
@@ -2367,11 +2367,33 @@ export function buildTools(defineTool, config = {}) {
     },
   })
 
+  // M4 is opt-in through trusted dependency injection. Existing nine tools keep
+  // exactly their old behavior when config.m4Nomination is absent. Core only
+  // accepts an already composed executor; plugin.js injects the one owned by
+  // the governed runtime, so this module never imports M4 or persistence code.
+  const nominationConfig = config && config.m4Nomination
+  const nominationService = nominationConfig && typeof nominationConfig.execute === 'function'
+    ? nominationConfig
+    : null
+  const nominateTool = nominationService ? defineTool({
+    ...NOMINATE_TOOL,
+    output: { schema: OUTPUT_SCHEMA, render: renderJson },
+    async execute(args = {}, exec) {
+      try {
+        return await nominationService.execute(args, exec)
+      } catch {
+        return { status: 'rejected', memory_id: null, candidate_id: null, message: '提名未受理；未写入或保护任何记忆。' }
+      }
+    },
+  }) : null
+
   // 失败调用也要留痕：否则「调用次数」的分母只含成功调用，使用率会被高估。
   // 成功行由各工具自己写（带业务字段）；这里只兜异常。
   // 注意：必须把宿主执行上下文 exec 原样透传（tool.execute(args, exec)），
   // 否则 engram_record/engram_recall 拿不到 agent.session.header.cwd 与 agent.id（B7）。
-  const guarded = [record, recall, feedback, consolidateTool, skillAttachTool, typeTool, familyTool, objectTool, reviewTool].map((tool) => ({
+  const tools = [record, recall, feedback, consolidateTool, skillAttachTool, typeTool, familyTool, objectTool, reviewTool]
+  if (nominateTool) tools.push(nominateTool)
+  const guarded = tools.map((tool) => ({
     ...tool,
     execute(args = {}, exec) {
       try {

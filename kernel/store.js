@@ -728,10 +728,14 @@ function readStoreUncached(dataDir) {
   // 锁一直不释放就照旧降级读（只读、零写盘），由调用方重试。
   const waitLock = `${storeFile(dataDir)}.lock`
   let waitDeadline = Date.now() + 3000
-  while (fs.existsSync(waitLock) && Date.now() < waitDeadline) {
-    // 同进程已持锁时立即返回（withStoreLock 可重入；写路径内部会调用 readStore）。
-    try { if (Number(fs.readFileSync(path.join(waitLock, 'pid'), 'utf8')) === process.pid) break } catch { /* 无 pid 文件 */ }
-    sleepSync(20)
+  // 同进程已通过 withStoreLock 持锁时立即放行（可重入；写路径内部会调用 readStore）。
+  // 强锁协议不再写旧 pid 文件，必须查进程内持有登记；否则读会等自己的锁直到超时。
+  if (!isStoreLockHeld(dataDir)) {
+    while (fs.existsSync(waitLock) && Date.now() < waitDeadline) {
+      // 兼容旧版持锁者：其 pid 文件仍是跨版本判活的附加线索；没有 pid 时继续等释放。
+      try { if (Number(fs.readFileSync(path.join(waitLock, 'pid'), 'utf8')) === process.pid) break } catch { /* 强锁只有 owner.json */ }
+      sleepSync(20)
+    }
   }
   const manifest = readManifest(dataDir)
   let store
@@ -754,7 +758,8 @@ function readStoreUncached(dataDir) {
         if (!retryable || (!lockPresent && attempt >= 3)) throw error
         attempt += 1
         // 写锁在就等它释放（最多 10s），释放后再重读；锁不在时短暂退避再试。
-        while (fs.existsSync(lockDir) && Date.now() < retryDeadline) sleepSync(20)
+        // 自己仍持锁时不能等自己释放；只做一次短暂让出后重试分片读取。
+        while (!isStoreLockHeld(dataDir) && fs.existsSync(lockDir) && Date.now() < retryDeadline) sleepSync(20)
         if (Date.now() > retryDeadline) throw error
         sleepSync(20)
       }

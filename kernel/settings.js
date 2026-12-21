@@ -157,6 +157,14 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 0.50.0 B-01：默认由 shadow 改 on——出厂就生效，否则用户永远看不到经验被用上。
   // 想只看判据不注入的，显式存 shadow（设置页或插件行），readEngineConfig 会尊重已存值。
   passiveRecall: 'on',
+  // M2 连续装配（计划书 v1.3）：'on' 用 SQLite 工作账本 + 续接卡作为唯一 pre-step 注入者；
+  // 'off' 保留旧 passiveRecall。M2 尚未出门前默认关闭，只在隔离验证与显式配置中启用。
+  // 'on' 不自动迁移旧文本库：必须先经受检 M1/M2 迁移，失败时明确关闭连续装配且不回退。
+  continuityAssembly: 'off',
+  // v1.4 memory channels are explicit experimental opt-ins under continuityAssembly:on. Missing/off means the channel is not constructed at all.
+  v14SoftMemory: 'off',
+  v14AlwaysPresent: 'off',
+  v14TaskContinuity: 'off',
   passiveRecallMaxItems: 2,
   passiveRecallMaxChars: 600,
   passiveRecallMinScore: 0.2,
@@ -195,6 +203,15 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   // 每回合最多巩固几个封口页（1–4，默认 2）：开机补历史封口页时不用另跑脚本。
   consolidationJobsPerTurn: 2,
   forgetting: 'off',
+  // M4 可逆的派生可见性治理（与旧死键 forgetting 分离）：shadow 只记录，不隐藏任何记忆；
+  // gray 仅列出的 workspaceKey，on 才对普通记忆应用四判据。pinned 在所有模式下免疫。
+  // 这是 opt-in 的新引擎，不改 GAM 原文；默认 shadow 作为安全初始发布态，可在设置中升档。
+  m4ForgettingMode: 'shadow',
+  m4ForgettingGrayScopes: [],
+  // M3 可选本地稠密向量生产（非默认、非官方嵌入 API）：只有显式对象且 enabled!==false
+  // 才加载，需由可信配置给出绝对 runtimeDir/modelDir（如 {runtimeDir, modelDir}）。
+  // 缺失/校验失败/不可用只关闭 dense，不影响既有 lexical 召回；不自动探测第三方路径。
+  m3LocalEmbedding: null,
   // P1 可信记忆治理（设计 docs/设计/P1-可信准入设计.md §1）：
   // - off：读侧与旧版一致，不输出治理注解/统计（写侧仍落 governance 内部字段）；
   // - shadow：写侧照常生成 governance，读侧仍返回旧内容/顺序/条数，只记治理分布；

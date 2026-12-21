@@ -492,7 +492,7 @@ export async function readBody(req) {
  * 注入而不是直接 import 领域模块：领域模块反过来要用本文件的公共件，
  * 直接互 import 会成环。分派顺序与原实现逐条一致——顺序即早退顺序，禁止重排。
  *
- * @param domains - `{ family, skill, settings, graph, gam }`，各自导出本领域的路由函数。
+ * @param domains - `{ family, skill, settings, graph, gam, m4 }`，各自导出本领域的路由函数。m4 为可选域，仅接管 /m4 子路由。
  */
 export function createRequestHandler(domains = {}) {
   const family = domains.family || {}
@@ -500,6 +500,7 @@ export function createRequestHandler(domains = {}) {
   const settings = domains.settings || {}
   const graph = domains.graph || {}
   const gam = domains.gam || {}
+  const m4 = domains.m4 || {}
 
   /** 处理一条请求；测试可直接调用（不必起宿主）。 */
   return async function handleRequest(req, res, source, deps = {}) {
@@ -558,6 +559,8 @@ export function createRequestHandler(domains = {}) {
       if (route === '/chat-save') return await settings.handleChatSave(ctx)
       if (route === '/github') return await settings.handleGithub(ctx)
       if (route === '/feedback') return await handleFeedback(ctx)
+      // M4 是隔离的新域：未注入域模块时保持旧行为（/m4 落到下面的 404）；注入后只接管 /m4 与 /m4/*。
+      if (m4 && typeof m4.handleM4 === 'function' && (route === '/m4' || route.startsWith('/m4/'))) return await m4.handleM4(ctx)
       return fail(res, 404, 'not-found', `没有这个路由：${route}`)
     } catch (error) {
       // 请求体解析失败是调用方错误，不是内部错误；否则所有坏 JSON 都会被压成 500。

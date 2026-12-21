@@ -554,6 +554,8 @@ function persistSkill(dataDir, dir, draft, meta, message) {
     meta.pendingCommit = true
     writeJsonFile(path.join(dir, META_FILENAME), meta)
   }
+  // skill.json 的写入不保证改变目录签名；立即失效目录缓存，避免提交成功后 recall 仍报待补提交。
+  clearSkillsHintCache(dataDir)
   return committed
 }
 
