@@ -10,6 +10,10 @@ import {
   EXPERIENCE_PACK_METHODS,
   SKILL_PACK_CONTRACT,
   SKILL_PACK_METHODS,
+  EMBEDDING_LOCAL_CONTRACT,
+  EMBEDDING_LOCAL_METHODS,
+  INDEX_ENGINE_CONTRACT,
+  INDEX_ENGINE_METHODS,
   FEATURE_SWITCH_HUB_CONTRACT,
   FEATURE_SWITCH_HUB_METHODS,
   GAM_GRAPH_CONTRACT,
@@ -143,4 +147,13 @@ test('resolveDataRoot follows explicit > DSH_HOME > home fallback without touchi
     path.join(process.cwd(), 'home', '.dsh', 'engram'));
   assert.throws(() => resolveDataRoot({ dataRoot: '   ' }), TypeError);
   assert.throws(() => resolveDataRoot({ env: {}, homeDir: '' }), TypeError);
+});
+
+test('K5a contract descriptors freeze embedding-local and index-engine method surfaces', () => {
+  assert.deepEqual(EMBEDDING_LOCAL_CONTRACT, { id: 'engram.embedding.local', version: '1.0.0' });
+  assert.deepEqual(INDEX_ENGINE_CONTRACT, { id: 'engram.index', version: '1.0.0' });
+  assert.deepEqual([...EMBEDDING_LOCAL_METHODS], ['embed', 'embedMany', 'similarity', 'status']);
+  assert.deepEqual([...INDEX_ENGINE_METHODS], ['upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical', 'searchSemantic', 'expandNeighbors', 'stats']);
+  assert.ok(Object.isFrozen(EMBEDDING_LOCAL_CONTRACT)); assert.ok(Object.isFrozen(INDEX_ENGINE_CONTRACT));
+  assert.ok(Object.isFrozen(EMBEDDING_LOCAL_METHODS)); assert.ok(Object.isFrozen(INDEX_ENGINE_METHODS));
 });

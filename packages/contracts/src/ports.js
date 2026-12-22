@@ -17,6 +17,8 @@ export const GOVERNANCE_CONTRACT = Object.freeze({ id: 'engram.governance', vers
 export const MEMORY_PACK_CONTRACT = Object.freeze({ id: 'engram.memory', version: '1.0.0' });
 export const EXPERIENCE_PACK_CONTRACT = Object.freeze({ id: 'engram.experience', version: '1.0.0' });
 export const SKILL_PACK_CONTRACT = Object.freeze({ id: 'engram.skill', version: '1.0.0' });
+export const EMBEDDING_LOCAL_CONTRACT = Object.freeze({ id: 'engram.embedding.local', version: '1.0.0' });
+export const INDEX_ENGINE_CONTRACT = Object.freeze({ id: 'engram.index', version: '1.0.0' });
 
 export const STORAGE_PORT_METHODS = deepFreeze([
   'transaction', 'migrate', 'backupTo', 'exec', 'prepare', 'run', 'get', 'all', 'close',
@@ -48,6 +50,11 @@ export const EXPERIENCE_PACK_METHODS = deepFreeze([
 export const SKILL_PACK_METHODS = deepFreeze([
   'draft', 'revise', 'activate', 'deprecate', 'retire', 'restore',
   'get', 'list', 'read', 'listFiles', 'history',
+]);
+export const EMBEDDING_LOCAL_METHODS = deepFreeze(['embed', 'embedMany', 'similarity', 'status']);
+export const INDEX_ENGINE_METHODS = deepFreeze([
+  'upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical',
+  'searchSemantic', 'expandNeighbors', 'stats',
 ]);
 
 export const K1_CONTRACTS = deepFreeze([STORAGE_CONTRACT, CONTENT_CONTRACT]);
