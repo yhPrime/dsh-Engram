@@ -1,6 +1,6 @@
 # K7b 实施计划：星图 Canvas 渲染（K7 中段）
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `89823b9`，654/654。
+- 日期：2026-12-23；状态：已执行（K7b 星图渲染完成；验收见 `docs/operations/k7b-star-map-renderer-acceptance.md`）。起点 v5/main `89823b9`，654/654；最终 683/683。K7c DOM 面板/命令仍待办。
 - 范围：ui-shell 内新增纯本地可测的星图场景构建+Canvas 2D 绘制：star-orbit 与 layers 3D 分层；颜色跟主题、形状表类型、默认不 fillText、六个前端开关真实生效、确定性 time 冻结。
 
 ## 1. 导出与 API
