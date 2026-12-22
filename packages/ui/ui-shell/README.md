@@ -1,6 +1,6 @@
 # engram-ui-shell · K7a/K7b/K7d
 
-UI shell foundation for Engram v5. It owns the UI feature-switch manifest and the contribution registry, and gates each read-only view request before calling view-api. K7b adds the pure Canvas star-map renderer; K7d adds HTML panels and the local UI document. It still has no DSH host slot/theme adapter (K8) and starts no server.
+UI shell foundation for Engram v5. It owns the UI feature-switch manifest and the contribution registry, and gates each read-only view request before calling view-api. K7b adds the pure Canvas star-map renderer; K7d adds pure DOM/canvas HTML panels and the local UI document. It still has no DSH host slot/theme adapter (K8) and starts no server.
 
 ## Service
 

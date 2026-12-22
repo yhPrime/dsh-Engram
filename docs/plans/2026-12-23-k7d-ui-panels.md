@@ -1,6 +1,6 @@
 # K7d 实施计划：其余工作面的 HTML 面板与本地 UI 外壳（K7 收口）
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `fec87e4`，703/703。
+- 日期：2026-12-23；状态：已执行（K7d 面板/本地 UI 完成，K7 收口；验收见 `docs/operations/k7d-ui-panels-acceptance.md`）。起点 v5/main `fec87e4`，703/703；最终 732/732。
 - 范围：补齐 knowledge-tree / inbox / skill-manager / runtime-trace / controls 的纯本地可测 HTML 面板，以及把 UI 壳、View API、command-api 串起来的本地页面（不接 DSH，不安装，不启动服务器）。K7d 完成后 v5-ui 可 done；K8 做适配器。
 
 ## 1. HTML 面板（ui-shell/src/panels.js）
