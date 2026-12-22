@@ -38,3 +38,20 @@ Exports: `buildStarMapScene(viewModel, options)`, `drawStarMap(ctx, viewModel, o
 - Every switch maps to an existing `ui.star-map.*` manifest entry; gate with `uiShell.getView('star-map')` first and pass the enabled switch values. Nothing here reads storage or performs a transition.
 
 Other workbenches (knowledge tree/inbox/skills/runtime/controls) still render through their View DTOs; their DOM panels, a local app shell and write commands are K7c. Tests: `node --test "test/star-map.test.js"`, plus the adversarial and package-boundary suites in the same folder (all run by the root `npm test`).
+
+## K7d workbench panels and local UI document
+
+`src/panels.js` renders pure HTML strings from a View DTO (no DOM globals or Node imports). All strings are escaped with `escapeHtml` (five metacharacters) for both text and attributes; external or user text can never become markup. It exports `renderKnowledgeTree, renderInbox, renderSkillManager, renderRuntimeTrace, renderControls, renderStarMapPanel, renderWorkbench, escapeHtml`.
+
+- knowledge-tree: nested `details` per theme → type → node, counts/state/revision, empty state.
+- inbox: cards with title/type/state/revision/excerpt. Each action becomes `<button data-command="...">` with `data-node-id`, `data-revision`, `data-requires-reviewer`; actions needing a reviewer (`memory.promote/reject`, `skill.activate`) also add one `data-reviewer-input` text input per card. Unknown/empty actions are omitted with an explanation. Buttons only declare commands; the host wires events.
+- skill-manager: name/description/state/tags/revHash/file count and action buttons with the same data attributes; `revise` is marked `data-needs-form="true"` (no inline form yet); the body is never rendered.
+- runtime-trace: semantic tables for recent governance runs and outbox events; payloads are not expanded/rendered; empty states for each.
+- controls: one row per switch with `data-switch-id`, checked checkbox reflecting `enabled`, visible id/owner/default/override/enabled state and `data-command="controls.setEnabled"`.
+- star-map: a focusable `<canvas data-engram-star-map="true">` shell (width/height/layout, role img + aria label) plus a theme legend with themeColor swatches. K7b's drawStarMap is still what paints the actual canvas in the client.
+
+`renderWorkbench(name, dto, options?)` dispatches the six contribution ids; unknown id → UiShellError `UI_UNKNOWN_VIEW`. It never reads storage or calls commands.
+
+`src/local-app.js` builds a complete self-contained HTML document for the local workbench: `renderLocalPage({uiShell, active='star-map', options={}})` calls `bootstrap()` and `getView(active, options)`, emits nav tabs (enabled links, disabled spans), switch count, inline CSS, no script, and one of: enabled panel, disabled workbench notice, shell-disabled notice, unknown-workbench notice. `normalizeLocalRequest(url='')` parses a `?view=` query (fragment ignored, missing/blank → star-map). It uses URLSearchParams only; no server, no network, no host slot. Private/sensitive data is never embedded as script; the host adapter (K8) will provide HTTP routes and client event wiring. Footer and labels are English; `lang="zh-CN"` is the document language setting.
+
+These functions do not start a server, install a profile or mount into DSH. Canvas drawing still requires the K7b renderer bound by K8.

@@ -34,8 +34,8 @@ const codeOnly = (text) => text.split(LF).filter((line) => !line.trim().startsWi
 const EXPECTED_EXPORTS = ['STAR_MAP_DEFAULTS', 'STAR_MAP_LAYOUTS', 'StarMapRenderError', 'buildStarMapScene', 'drawStarMap', 'themeColor'].sort();
 const CANVAS_PRIMITIVES = ['beginPath', 'moveTo', 'lineTo', 'closePath', 'stroke', 'fill', 'arc', 'ellipse', 'fillRect', 'clearRect', 'fillText', 'save', 'restore'].sort();
 const STYLE_KEYS = ['globalAlpha', 'strokeStyle', 'fillStyle', 'lineWidth', 'font', 'textAlign', 'textBaseline'].sort();
-const EXPECTED_SRC_FILES = ['index.js', 'plugin.js', 'star-map.js', 'ui-shell.js'];
-const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'package.json', 'src/index.js', 'src/plugin.js', 'src/star-map.js', 'src/ui-shell.js'].sort();
+const EXPECTED_SRC_FILES = ['index.js', 'local-app.js', 'panels.js', 'plugin.js', 'star-map.js', 'ui-shell.js'];
+const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'package.json', 'src/index.js', 'src/local-app.js', 'src/panels.js', 'src/plugin.js', 'src/star-map.js', 'src/ui-shell.js'].sort();
 const SWITCH_KEYS = ['labels', 'layers', 'relations', 'motion', 'breathing', 'stardust'];
 
 function walk(directory) {
@@ -242,7 +242,7 @@ test('package manifest, allowlist, import boundary, bare/deep import surface and
 
   // package test script glob and root test glob both pick up the new K7b files
   const pkgTests = globSync('test/*.test.js', { cwd: PKG_ROOT }).map(toPosix).sort();
-  for (const required of ['test/star-map.test.js', 'test/star-map-adversarial.test.js', 'test/k7b-package-boundary.test.js', 'test/ui-shell.test.js', 'test/ui-shell-adversarial.test.js', 'test/k7a-package-boundary.test.js']) {
+  for (const required of ['test/star-map.test.js', 'test/star-map-adversarial.test.js', 'test/k7b-package-boundary.test.js', 'test/ui-shell.test.js', 'test/ui-shell-adversarial.test.js', 'test/k7a-package-boundary.test.js', 'test/panel-ui.test.js']) {
     assert.ok(pkgTests.includes(required), 'ui-shell test glob includes ' + required);
   }
   const rootTests = globSync('packages/**/*.test.js', { cwd: REPO_ROOT }).map(toPosix);

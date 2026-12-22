@@ -1,0 +1,126 @@
+// plan: K7d pure HTML workbench panels. No DOM globals, no Node built-ins; every DTO string is escaped.
+import { STAR_MAP_DEFAULTS, themeColor } from './star-map.js';
+import { UiShellError } from './ui-shell.js';
+
+export function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+function arr(value) { return Array.isArray(value) ? value : []; }
+function stateBadge(item) { return '<span class="engram-state" data-state="' + escapeHtml(item.state) + '">' + escapeHtml(item.state) + '</span>'; }
+function actionLabel(action) {
+  return ({ promote: 'Promote', reject: 'Reject', retire: 'Retire', verify: 'Verify', activate: 'Activate', deprecate: 'Deprecate', restore: 'Restore', revise: 'Revise' })[action] ?? String(action);
+}
+const REVIEWER_COMMANDS = new Set(['memory.promote', 'memory.reject', 'skill.activate']);
+function commandFor(typeId, action) {
+  if (typeId === 'memory.fact') return 'memory.' + action;
+  if (typeId === 'experience.lesson') return 'experience.' + action;
+  if (typeId === 'skill.entry') return 'skill.' + action;
+  return null;
+}
+
+export function renderKnowledgeTree(dto) {
+  const themes = arr(dto?.themes);
+  let html = '<section class="engram-panel" data-workbench="knowledge-tree" aria-labelledby="engram-knowledge-tree-title"><h2 id="engram-knowledge-tree-title">Knowledge tree</h2>';
+  html += '<p class="engram-summary" data-theme-count="' + themes.length + '">' + themes.length + ' theme' + (themes.length === 1 ? '' : 's') + '</p>';
+  if (!themes.length) return html + '<p class="engram-empty" data-empty="true">No knowledge yet.</p></section>';
+  for (const theme of themes) {
+    html += '<details class="engram-theme" data-theme-id="' + escapeHtml(theme.themeId) + '"><summary>' + escapeHtml(theme.label ?? theme.theme ?? 'Uncategorized') + ' <span class="engram-count">' + escapeHtml(theme.count ?? 0) + '</span></summary><div class="engram-theme-body">';
+    for (const child of arr(theme.children)) {
+      html += '<section class="engram-type-group" data-type-id="' + escapeHtml(child.typeId) + '"><h3>' + escapeHtml(child.label ?? child.typeId) + ' <span class="engram-count">' + escapeHtml(child.count ?? 0) + '</span></h3><ul class="engram-node-list">';
+      for (const node of arr(child.nodes)) html += '<li data-node-id="' + escapeHtml(node.id) + '" data-state="' + escapeHtml(node.state) + '"><span class="engram-title">' + escapeHtml(node.title) + '</span> ' + stateBadge(node) + '<span class="engram-revision">rev ' + escapeHtml(node.revision ?? '') + '</span></li>';
+      html += '</ul></section>';
+    }
+    html += '</div></details>';
+  }
+  return html + '</section>';
+}
+
+export function renderInbox(dto) {
+  const items = arr(dto?.items);
+  let html = '<section class="engram-panel" data-workbench="inbox" aria-labelledby="engram-inbox-title"><h2 id="engram-inbox-title">Review inbox</h2><p class="engram-summary" data-total="' + escapeHtml(dto?.total ?? items.length) + '">' + escapeHtml(dto?.total ?? items.length) + ' pending</p>';
+  if (!items.length) return html + '<p class="engram-empty" data-empty="true">Nothing to review.</p></section>';
+  html += '<ul class="engram-card-list">';
+  for (const item of items) {
+    const actions = arr(item.actions); const pairs = actions.map((action) => ({ action, command: commandFor(item.typeId, action) })).filter((pair) => Boolean(pair.command)); const needsReviewer = pairs.some((pair) => REVIEWER_COMMANDS.has(pair.command));
+    html += '<li class="engram-card" data-workbench-item="inbox" data-node-id="' + escapeHtml(item.id) + '" data-type-id="' + escapeHtml(item.typeId) + '" data-state="' + escapeHtml(item.state) + '">';
+    html += '<h3>' + escapeHtml(item.title) + '</h3><p class="engram-meta">' + escapeHtml(item.typeId) + ' ' + stateBadge(item) + ' <span class="engram-revision">rev ' + escapeHtml(item.revision ?? '') + '</span></p>';
+    if (item.theme) html += '<p class="engram-theme-name">' + escapeHtml(item.theme) + '</p>';
+    if (item.excerpt) html += '<p class="engram-excerpt">' + escapeHtml(item.excerpt) + '</p>';
+    if (!pairs.length) { html += '<p class="engram-no-actions">No actions available.</p></li>'; continue; }
+    html += '<div class="engram-actions">';
+    if (needsReviewer) html += '<label class="engram-reviewer">Reviewer <input type="text" name="reviewer" autocomplete="off" data-reviewer-input="true" aria-label="Reviewer for ' + escapeHtml(item.id) + '"></label>';
+    for (const pair of pairs) html += '<button type="button" class="engram-action" data-command="' + escapeHtml(pair.command) + '" data-node-id="' + escapeHtml(item.id) + '" data-revision="' + escapeHtml(item.revision ?? '') + '" data-requires-reviewer="' + (REVIEWER_COMMANDS.has(pair.command) ? 'true' : 'false') + '">' + escapeHtml(actionLabel(pair.action)) + '</button>';
+    html += '</div></li>';
+  }
+  return html + '</ul></section>';
+}
+
+export function renderSkillManager(dto) {
+  const items = arr(dto?.items);
+  let html = '<section class="engram-panel" data-workbench="skill-manager" aria-labelledby="engram-skill-manager-title"><h2 id="engram-skill-manager-title">Skill manager</h2><p class="engram-summary" data-total="' + escapeHtml(dto?.total ?? items.length) + '">' + escapeHtml(dto?.total ?? items.length) + ' skill' + ((dto?.total ?? items.length) === 1 ? '' : 's') + '</p>';
+  if (!items.length) return html + '<p class="engram-empty" data-empty="true">No skills yet.</p></section>';
+  html += '<ul class="engram-card-list">';
+  for (const item of items) {
+    const actions = arr(item.actions); const commands = actions.map((a) => 'skill.' + a);
+    html += '<li class="engram-card" data-workbench-item="skill-manager" data-node-id="' + escapeHtml(item.id) + '" data-state="' + escapeHtml(item.state) + '">';
+    html += '<h3>' + escapeHtml(item.name ?? item.id) + '</h3><p class="engram-meta">' + stateBadge(item) + ' <span class="engram-revision">rev ' + escapeHtml(item.revision ?? '') + '</span></p>';
+    if (item.description) html += '<p class="engram-description">' + escapeHtml(item.description) + '</p>';
+    if (item.revHash) html += '<p class="engram-meta">revHash ' + escapeHtml(item.revHash) + '</p>';
+    if (arr(item.tags).length) html += '<ul class="engram-tags" aria-label="Tags">' + arr(item.tags).map((tag) => '<li>' + escapeHtml(tag) + '</li>').join('') + '</ul>';
+    html += '<p class="engram-meta">' + arr(item.files).length + ' file' + (arr(item.files).length === 1 ? '' : 's') + '</p>';
+    if (commands.length) {
+      html += '<div class="engram-actions">';
+      if (commands.includes('skill.activate')) html += '<label class="engram-reviewer">Reviewer <input type="text" name="reviewer" autocomplete="off" data-reviewer-input="true" aria-label="Reviewer for ' + escapeHtml(item.id) + '"></label>';
+      actions.forEach((action, index) => { const command = commands[index]; html += '<button type="button" class="engram-action" data-command="' + escapeHtml(command) + '" data-node-id="' + escapeHtml(item.id) + '" data-revision="' + escapeHtml(item.revision ?? '') + '" data-requires-reviewer="' + (REVIEWER_COMMANDS.has(command) ? 'true' : 'false') + '"' + (action === 'revise' ? ' data-needs-form="true"' : '') + '>' + escapeHtml(actionLabel(action)) + '</button>'; });
+      html += '</div>'; if (actions.includes('revise')) html += '<p class="engram-hint">Revise opens an editor form for name, description, body and tags.</p>';
+    }
+    html += '</li>';
+  }
+  return html + '</ul></section>';
+}
+
+export function renderRuntimeTrace(dto) {
+  const runs = arr(dto?.runs); const outbox = arr(dto?.outbox);
+  let html = '<section class="engram-panel" data-workbench="runtime-trace" aria-labelledby="engram-runtime-trace-title"><h2 id="engram-runtime-trace-title">Runtime trace</h2>';
+  html += '<h3>Governance runs <span class="engram-count">' + runs.length + '</span></h3>';
+  if (!runs.length) html += '<p class="engram-empty" data-empty="true" data-empty-of="runs">No runs yet.</p>';
+  else { html += '<table class="engram-table" data-table="runs"><thead><tr><th scope="col">Run</th><th scope="col">Kind</th><th scope="col">Status</th><th scope="col">Started</th></tr></thead><tbody>'; for (const run of runs) html += '<tr data-run-id="' + escapeHtml(run.id) + '" data-status="' + escapeHtml(run.status) + '"><td>' + escapeHtml(run.id) + '</td><td>' + escapeHtml(run.kind) + '</td><td>' + escapeHtml(run.status) + '</td><td>' + escapeHtml(run.startedAt ?? '') + '</td></tr>'; html += '</tbody></table>'; }
+  html += '<h3>GAM outbox <span class="engram-count">' + outbox.length + '</span></h3>';
+  if (!outbox.length) html += '<p class="engram-empty" data-empty="true" data-empty-of="outbox">No outbox events.</p>';
+  else { html += '<table class="engram-table" data-table="outbox"><thead><tr><th scope="col">Event</th><th scope="col">Subject</th><th scope="col">Rev</th><th scope="col">Processed</th></tr></thead><tbody>'; for (const row of outbox) html += '<tr data-outbox-id="' + escapeHtml(row.id) + '"><td>' + escapeHtml(row.eventType) + '</td><td>' + escapeHtml(row.subjectId) + '</td><td>' + escapeHtml(row.revision) + '</td><td>' + (row.processedAt ? escapeHtml(row.processedAt) : 'pending') + '</td></tr>'; html += '</tbody></table>'; }
+  return html + '</section>';
+}
+
+export function renderControls(dto) {
+  const switches = arr(dto?.switches);
+  let html = '<section class="engram-panel" data-workbench="controls" aria-labelledby="engram-controls-title"><h2 id="engram-controls-title">Controls</h2><p class="engram-summary">' + escapeHtml(dto?.enabled ?? 0) + ' enabled · ' + escapeHtml(dto?.disabled ?? 0) + ' disabled</p>';
+  if (!switches.length) return html + '<p class="engram-empty" data-empty="true">No switches registered.</p></section>';
+  html += '<ul class="engram-switch-list">';
+  for (const sw of switches) {
+    html += '<li class="engram-switch" data-switch-id="' + escapeHtml(sw.id) + '" data-enabled="' + (sw.enabled ? 'true' : 'false') + '" data-override="' + (sw.override === null || sw.override === undefined ? '' : escapeHtml(sw.override)) + '">';
+    html += '<label><input type="checkbox" data-command="controls.setEnabled" data-switch-id="' + escapeHtml(sw.id) + '" data-enabled="' + (sw.enabled ? 'true' : 'false') + '"' + (sw.enabled ? ' checked' : '') + ' aria-label="' + escapeHtml(sw.title ?? sw.id) + '"> <span class="engram-switch-title">' + escapeHtml(sw.title ?? sw.id) + '</span></label>';
+    html += '<p class="engram-meta">' + escapeHtml(sw.id) + ' · owner ' + escapeHtml(sw.owner ?? '') + ' · default ' + (sw.default ? 'on' : 'off') + ' · override ' + (sw.override === null || sw.override === undefined ? 'none' : (sw.override ? 'on' : 'off')) + ' · ' + (sw.enabled ? 'enabled' : 'disabled') + '</p></li>';
+  }
+  return html + '</ul></section>';
+}
+
+export function renderStarMapPanel(dto, options = {}) {
+  const themes = arr(dto?.themes); const nodes = arr(dto?.nodes); const edges = arr(dto?.edges); const width = options.width ?? STAR_MAP_DEFAULTS.width; const height = options.height ?? STAR_MAP_DEFAULTS.height; const layout = options.layout ?? STAR_MAP_DEFAULTS.layout;
+  let html = '<section class="engram-panel" data-workbench="star-map" aria-labelledby="engram-star-map-title"><h2 id="engram-star-map-title">Knowledge star map</h2>';
+  html += '<canvas class="engram-star-map" data-engram-star-map="true" data-layout="' + escapeHtml(layout) + '" width="' + escapeHtml(width) + '" height="' + escapeHtml(height) + '" tabindex="0" role="img" aria-label="Knowledge star map with ' + nodes.length + ' nodes in ' + themes.length + ' themes. Theme list below gives a text alternative."></canvas>';
+  html += '<p class="engram-meta">' + nodes.length + ' nodes · ' + edges.length + ' relations · ' + themes.length + ' themes</p><details class="engram-star-map-details"><summary>Theme legend</summary><ul class="engram-legend">';
+  for (const theme of themes) html += '<li data-theme-id="' + escapeHtml(theme.id) + '"><span class="engram-swatch" style="background-color:' + escapeHtml(themeColor(theme.id)) + '"></span>' + escapeHtml(theme.label ?? theme.theme ?? 'Uncategorized') + ' <span class="engram-count">' + escapeHtml(theme.count ?? 0) + '</span></li>';
+  html += '</ul></details></section>';
+  return html;
+}
+
+const RENDERERS = new Map([
+  ['knowledge-tree', renderKnowledgeTree], ['inbox', renderInbox], ['skill-manager', renderSkillManager],
+  ['runtime-trace', renderRuntimeTrace], ['controls', renderControls],
+]);
+export function renderWorkbench(name, dto, options = {}) {
+  if (name === 'star-map') return renderStarMapPanel(dto, options);
+  const render = RENDERERS.get(name);
+  if (!render) throw new UiShellError('UI_UNKNOWN_VIEW', 'unknown view: ' + String(name));
+  return render(dto);
+}
