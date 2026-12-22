@@ -75,6 +75,7 @@ test('only completed batches after the cursor are extracted; candidates/skills s
   assert.deepEqual(runs[0].cursorBefore, { sourceId: 'session', cursor: null });
   assert.deepEqual(runs[0].cursorAfter, { sourceId: 'session', cursor: 'c1' });
   assert.equal(runs[0].stats.models[0], 'fake-local-model'); assert.equal(runs[0].stats.batches[0].batchId, 'b1');
+  assert.equal(runs[0].stats.trigger, 'manual'); assert.equal(runs[0].stats.sourceId, 'session');
   assert.ok(b.index.stats().total >= 3, 'index rebuilt after writes');
   assert.equal(b.switches.isEnabled('sleep.runtime'), true);
 });
@@ -137,6 +138,7 @@ test('extractor failure leaves the cursor at the last committed batch and govern
   const failed = b.governance.listRuns({ status: 'failed' });
   assert.equal(failed.length, 1); assert.deepEqual(failed[0].cursorAfter, { sourceId: 'session', cursor: 'c1' });
   assert.equal(failed[0].stats.batches.length, 1); assert.match(failed[0].error, /model unavailable/);
+  assert.equal(failed[0].stats.trigger, 'manual'); assert.equal(failed[0].stats.sourceId, 'session');
   failOnC2 = false;
   const out = await b.sleep.run({ trigger: 'manual' });
   assert.equal(out.cursorBefore, 'c1'); assert.equal(out.cursorAfter, 'c2'); assert.equal(out.items.created, 1);
@@ -191,4 +193,74 @@ test('runs are audited with multiple models and usage accumulated; trigger timer
   assert.equal(out.usage.inputTokens, 30); assert.equal(out.usage.outputTokens, 6); assert.equal(out.usage.totalTokens, 36); assert.ok(Math.abs(out.usage.cost - 0.03) < 1e-12);
   const run = b.governance.listRuns({ status: 'succeeded' })[0];
   assert.equal(run.stats.items.total, 2); assert.equal(run.cursorAfter.sourceId, 'session');
+});
+
+test('incomplete batches are skipped before id/cursor validation; invalid extractor model is rejected', async (t) => {
+  const s = makeSource([{ id: 'incomplete-no-cursor', completed: false }, batch('b1', 'c1', [], true)]);
+  const e = makeExtractor(() => result([MEM]));
+  const b = await boot(t, { source: s.source, extractor: e.extractor });
+  const out = await b.sleep.run({ trigger: 'manual' });
+  assert.equal(out.batches.length, 1); assert.equal(out.cursorAfter, 'c1'); assert.equal(e.calls.length, 1);
+  const s2 = makeSource([batch('b1', 'c1', [], true)]);
+  const e2 = makeExtractor(() => result([MEM], { model: '   ' }));
+  const b2 = await boot(t, { source: s2.source, extractor: e2.extractor });
+  await assert.rejects(() => b2.sleep.run({ trigger: 'manual' }), sErr('SLEEP_EXTRACTOR_INVALID'));
+  assert.equal(b2.sleep.getCursor(), null);
+  assert.equal((await b2.graph.listNodes({ typeId: 'memory.fact' })).length, 0);
+});
+
+test('usage getters are read once per field and trigger/sourceId are in success audit stats', async (t) => {
+  const s = makeSource([batch('b1', 'c1', [], true)]);
+  let reads = 0;
+  const usage = {};
+  Object.defineProperty(usage, 'inputTokens', { enumerable: true, get() { reads += 1; return reads === 1 ? 10 : 999; } });
+  const e = makeExtractor(() => ({ items: [MEM], model: 'getter-model', usage }));
+  const b = await boot(t, { source: s.source, extractor: e.extractor });
+  const out = await b.sleep.run({ trigger: 'silence', sourceId: 'sess-9' });
+  assert.equal(reads, 1); assert.equal(out.usage.inputTokens, 10);
+  const run = b.governance.listRuns({ status: 'succeeded' })[0];
+  assert.equal(run.stats.trigger, 'silence'); assert.equal(run.stats.sourceId, 'sess-9'); assert.equal(run.stats.usage.inputTokens, 10);
+});
+
+test('cursor-read failure releases the lock; item and source getter failures stay isolated/classified', async (t) => {
+  const s = makeSource([batch('b1', 'c1', [], true)]);
+  const e = makeExtractor(() => result([MEM]));
+  const b = await boot(t, { source: s.source, extractor: e.extractor });
+  const originalGet = b.store.get.bind(b.store);
+  b.store.get = (sql, ...args) => { if (String(sql).includes('FROM engram_sleep_cursors')) throw new Error('injected cursor read failure'); return originalGet(sql, ...args); };
+  await assert.rejects(() => b.sleep.run({ trigger: 'manual' }), sErr('SLEEP_RUN_FAILED'));
+  b.store.get = originalGet;
+  assert.equal(b.sleep.status().lock.held, false);
+
+  const s2 = makeSource([batch('b1', 'c1', [], true)]);
+  const badItem = {};
+  Object.defineProperty(badItem, 'kind', { enumerable: true, get() { throw new Error('item getter exploded'); } });
+  const e2 = makeExtractor(() => result([MEM, badItem, SKILL]));
+  const b2 = await boot(t, { source: s2.source, extractor: e2.extractor });
+  const out = await b2.sleep.run({ trigger: 'manual' });
+  assert.equal(out.status, 'succeeded'); assert.equal(out.items.created, 2); assert.equal(out.items.failed, 1);
+  assert.equal((await b2.graph.listNodes({ typeId: 'memory.fact' })).length, 1);
+  assert.equal((await b2.graph.listNodes({ typeId: 'skill.entry' })).length, 1);
+  assert.equal(b2.store.get('SELECT items_failed FROM engram_sleep_batches WHERE batch_id = ?', 'b1').items_failed, 1);
+
+  const s3 = makeSource([batch('b1', 'c1', [], true)]);
+  const e3 = makeExtractor(() => result([MEM]));
+  const b3 = await boot(t, { source: s3.source, extractor: e3.extractor });
+  const badBatch = {};
+  Object.defineProperty(badBatch, 'id', { enumerable: true, get() { throw new Error('batch getter exploded'); } });
+  s3.source.listCompleted = async () => [badBatch];
+  await assert.rejects(() => b3.sleep.run({ trigger: 'manual' }), sErr('SLEEP_SOURCE_FAILED'));
+  assert.equal(b3.sleep.status().lock.held, false);
+});
+
+test('limit counts eligible batches after skipping incomplete and already-processed entries', async (t) => {
+  const s = makeSource([{ id: 'inc', completed: false }, batch('b1', 'c1', [], true), batch('b2', 'c2', [], true)]);
+  s.source.listCompleted = async ({ after }) => s.batches.filter((b) => after === null || after === undefined || b.cursor > after);
+  const e = makeExtractor((req) => result([{ kind: 'memory', data: { text: 'eligible ' + req.batch.id } }]));
+  const b = await boot(t, { source: s.source, extractor: e.extractor });
+  const first = await b.sleep.run({ trigger: 'manual', limit: 1 });
+  assert.equal(first.cursorAfter, 'c1'); assert.equal(first.batches.length, 1);
+  const second = await b.sleep.run({ trigger: 'manual', limit: 1 });
+  assert.equal(second.cursorAfter, 'c2'); assert.equal(second.batches.length, 1);
+  assert.equal(e.calls.length, 2);
 });

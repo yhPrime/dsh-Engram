@@ -37,8 +37,8 @@ function normalizeUsage(usage) {
   if (!isPlainObject(usage)) throw new Error('extractor usage must be an object');
   const out = {};
   for (const field of USAGE_FIELDS) {
-    if (usage[field] === undefined) continue;
     const value = usage[field];
+    if (value === undefined) continue;
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error('usage.' + field + ' must be a finite non-negative number');
     out[field] = value;
   }
@@ -145,15 +145,18 @@ export class SleepRuntime {
     const counts = { total: items.length, created: 0, duplicates: 0, failed: 0 }; const now = nowIso(this.#now());
     this.#store.transaction(() => {
       for (let i = 0; i < items.length; i += 1) {
-        const item = items[i];
+        const raw = items[i];
         try {
           this.#store.transaction(() => {
+            const item = isPlainObject(raw) ? { ...raw } : raw;
             const outcome = this.#storeItem(sourceId, batch.id, i, item);
             if (outcome.status === 'created') counts.created += 1; else counts.duplicates += 1;
           });
         } catch (error) {
           counts.failed += 1;
-          this.#recordFailure(sourceId, batch.id, i, item && item.kind, error, item && typeof item.dedupeKey === 'string' ? item.dedupeKey : null, now);
+          let kind = null; let dedupeKey = null;
+          try { if (raw && typeof raw === 'object') { kind = raw.kind; if (typeof raw.dedupeKey === 'string' && raw.dedupeKey.length > 0) dedupeKey = raw.dedupeKey; } } catch {}
+          this.#recordFailure(sourceId, batch.id, i, kind, error, dedupeKey, now);
         }
       }
       this.#store.run('INSERT INTO engram_sleep_batches(source_id,batch_id,cursor,items_total,items_created,items_duplicate,items_failed,processed_at) VALUES (?,?,?,?,?,?,?,?)', sourceId, batch.id, batch.cursor, counts.total, counts.created, counts.duplicates, counts.failed, now);
@@ -170,48 +173,62 @@ export class SleepRuntime {
   async run(input = {}) {
     this.#requireEnabled();
     if (!isPlainObject(input)) throw new SleepRuntimeError('SLEEP_INVALID', 'run input must be an object');
-    for (const key of Object.keys(input)) if (!['trigger', 'sourceId', 'limit'].includes(key)) throw new SleepRuntimeError('SLEEP_INVALID', 'unknown run field: ' + key);
-    if (!SLEEP_TRIGGERS.includes(input.trigger)) throw new SleepRuntimeError('SLEEP_INVALID', 'trigger must be one of ' + SLEEP_TRIGGERS.join(', '));
-    const sourceId = input.sourceId === undefined ? 'session' : input.sourceId;
+    const c = { ...input };
+    for (const key of Object.keys(c)) if (!['trigger', 'sourceId', 'limit'].includes(key)) throw new SleepRuntimeError('SLEEP_INVALID', 'unknown run field: ' + key);
+    if (!SLEEP_TRIGGERS.includes(c.trigger)) throw new SleepRuntimeError('SLEEP_INVALID', 'trigger must be one of ' + SLEEP_TRIGGERS.join(', '));
+    const sourceId = c.sourceId === undefined ? 'session' : c.sourceId;
     if (!text(sourceId)) throw new SleepRuntimeError('SLEEP_INVALID', 'sourceId must be a non-empty string');
-    const limit = input.limit === undefined ? this.#defaultLimit : input.limit;
+    const limit = c.limit === undefined ? this.#defaultLimit : c.limit;
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > this.#maxLimit) throw new SleepRuntimeError('SLEEP_INVALID', 'limit must be an integer 1..' + this.#maxLimit);
     if (!this.#source || typeof this.#source.listCompleted !== 'function') throw new SleepRuntimeError('SLEEP_SOURCE_UNAVAILABLE', 'no completed-session source is configured');
     if (!this.#extractor || typeof this.#extractor.extract !== 'function') throw new SleepRuntimeError('SLEEP_EXTRACTOR_UNAVAILABLE', 'no extractor is configured');
 
     const runId = 'sleep-' + randomUUID();
     if (!this.#tryAcquire(runId)) { const existing = this.#lockRow(); throw new SleepRuntimeError('SLEEP_BUSY', 'another sleep run is in progress', existing ? { expiresAt: existing.expires_at } : undefined); }
-    const cursorBefore = this.#cursorOf(sourceId);
-    let cursor = cursorBefore;
+    let cursorBefore = null;
+    let cursor = null;
     const stats = this.#emptyStats();
+    stats.trigger = c.trigger; stats.sourceId = sourceId;
     let started = false;
     try {
+      cursorBefore = this.#cursorOf(sourceId);
+      cursor = cursorBefore;
       this.#governance.startRun({ id: runId, kind: 'sleep', cursorBefore: { sourceId, cursor: cursorBefore } });
       started = true;
       let listed;
       try { listed = await this.#source.listCompleted({ after: cursorBefore, limit }); }
       catch (error) { throw new SleepRuntimeError('SLEEP_SOURCE_FAILED', 'completed-session source failed: ' + (error && error.message ? error.message : String(error)), { cause: error }); }
       if (!Array.isArray(listed)) throw new SleepRuntimeError('SLEEP_SOURCE_FAILED', 'listCompleted must return an array');
-      for (const raw of listed.slice(0, limit)) {
-        if (!isPlainObject(raw) || !text(raw.id) || !text(raw.cursor)) throw new SleepRuntimeError('SLEEP_SOURCE_FAILED', 'each batch needs a non-empty id and cursor string');
-        if (raw.completed !== true) continue;
-        if (this.#store.get('SELECT batch_id FROM engram_sleep_batches WHERE source_id = ? AND batch_id = ?', sourceId, raw.id)) continue;
+      let processed = 0;
+      for (const raw of listed) {
+        if (processed >= limit) break;
+        if (!isPlainObject(raw)) throw new SleepRuntimeError('SLEEP_SOURCE_FAILED', 'each batch must be an object');
+        let batch;
+        try { batch = { ...raw }; } catch (error) { throw new SleepRuntimeError('SLEEP_SOURCE_FAILED', 'source batch is not readable: ' + (error && error.message ? error.message : String(error)), { cause: error }); }
+        if (batch.completed !== true) continue;
+        if (!text(batch.id) || !text(batch.cursor)) throw new SleepRuntimeError('SLEEP_SOURCE_FAILED', 'each completed batch needs a non-empty id and cursor string');
+        if (this.#store.get('SELECT batch_id FROM engram_sleep_batches WHERE source_id = ? AND batch_id = ?', sourceId, batch.id)) continue;
         let extraction;
-        try { extraction = await this.#extractor.extract({ batch: raw, cursor, sourceId }); }
-        catch (error) { throw new SleepRuntimeError('SLEEP_EXTRACTOR_FAILED', 'extractor failed: ' + (error && error.message ? error.message : String(error)), { cause: error, batchId: raw.id }); }
-        if (!isPlainObject(extraction) || !Array.isArray(extraction.items)) throw new SleepRuntimeError('SLEEP_EXTRACTOR_INVALID', 'extractor result must be {items:[]}');
+        try { extraction = await this.#extractor.extract({ batch, cursor, sourceId }); }
+        catch (error) { throw new SleepRuntimeError('SLEEP_EXTRACTOR_FAILED', 'extractor failed: ' + (error && error.message ? error.message : String(error)), { cause: error, batchId: batch.id }); }
+        if (!isPlainObject(extraction)) throw new SleepRuntimeError('SLEEP_EXTRACTOR_INVALID', 'extractor result must be {items:[]}');
+        const ex = { ...extraction };
+        const items = Array.isArray(ex.items) ? ex.items.slice() : null;
+        if (items === null) throw new SleepRuntimeError('SLEEP_EXTRACTOR_INVALID', 'extractor result must be {items:[]}');
+        if (ex.model !== undefined && (!text(ex.model))) throw new SleepRuntimeError('SLEEP_EXTRACTOR_INVALID', 'model must be a non-empty string when present');
         let usage = {};
-        try { usage = normalizeUsage(extraction.usage); } catch (error) { throw new SleepRuntimeError('SLEEP_EXTRACTOR_INVALID', error.message); }
-        this.#addModels(stats, extraction.model); addUsage(stats.usage, usage);
+        try { usage = normalizeUsage(ex.usage); } catch (error) { throw new SleepRuntimeError('SLEEP_EXTRACTOR_INVALID', error.message); }
+        this.#addModels(stats, ex.model); addUsage(stats.usage, usage);
         this.#renewLock(runId);
-        const counts = this.#processBatch(sourceId, raw, extraction.items);
-        cursor = raw.cursor;
-        stats.batches.push({ batchId: raw.id, cursor: raw.cursor, items: counts, model: typeof extraction.model === 'string' ? extraction.model : null });
+        const counts = this.#processBatch(sourceId, batch, items);
+        cursor = batch.cursor;
+        stats.batches.push({ batchId: batch.id, cursor: batch.cursor, items: counts, model: typeof ex.model === 'string' ? ex.model : null });
         stats.items.total += counts.total; stats.items.created += counts.created; stats.items.duplicates += counts.duplicates; stats.items.failed += counts.failed;
+        processed += 1;
       }
       if (this.#index) { try { stats.index = this.#index.rebuild(); } catch (error) { stats.index = { error: error && error.message ? String(error.message) : String(error) }; } }
       this.#governance.finishRun({ id: runId, status: 'succeeded', cursorAfter: { sourceId, cursor }, stats });
-      return Object.freeze({ runId, status: 'succeeded', trigger: input.trigger, sourceId, cursorBefore, cursorAfter: cursor, batches: stats.batches, items: stats.items, models: stats.models, usage: stats.usage, index: stats.index });
+      return Object.freeze({ runId, status: 'succeeded', trigger: c.trigger, sourceId, cursorBefore, cursorAfter: cursor, batches: stats.batches, items: stats.items, models: stats.models, usage: stats.usage, index: stats.index });
     } catch (error) {
       if (started) { try { this.#governance.finishRun({ id: runId, status: 'failed', cursorAfter: { sourceId, cursor }, stats, error: error && error.message ? error.message : String(error) }); } catch {} }
       if (error instanceof SleepRuntimeError) { if (error.details === undefined) error.details = { runId }; throw error; }

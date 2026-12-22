@@ -13,8 +13,8 @@ Plugin: `sleepRuntimePlugin` → service `sleepRuntime`; injects `sqliteStore, g
 
 ## Ports
 
-- source: `listCompleted({after, limit}) -> Promise<batch[]> | batch[]`. after is exclusive and may be null; batches must be sorted and only completed batches should be returned. Runtime additionally requires `batch.completed === true`, `batch.id` and `batch.cursor` non-empty strings, and skips missing completed. Cursor is, by contract, an opaque string. Source is a trusted injected provider; K6 does not contain a session reader.
-- extractor: `extract({batch, cursor, sourceId}) -> Promise|{items, model?, usage?}`. items: `{kind:'memory'|'experience'|'skill', data:object, dedupeKey?:non-empty-string}`. `usage` may contain finite non-negative `inputTokens/outputTokens/totalTokens/cost`; model is a string. Invalid result/usage → `SLEEP_EXTRACTOR_INVALID`.
+- source: `listCompleted({after, limit}) -> Promise<batch[]> | batch[]`. after is exclusive and may be null; batches must be sorted and only completed batches should be returned. Runtime additionally requires `batch.completed === true` (skipped before id/cursor validation otherwise); completed batches need non-empty `batch.id` and `batch.cursor` strings. Cursor is, by contract, an opaque string. Source is a trusted injected provider; K6 does not contain a session reader.
+- extractor: `extract({batch, cursor, sourceId}) -> Promise|{items, model?, usage?}`. items: `{kind:'memory'|'experience'|'skill', data:object, dedupeKey?:non-empty-string}`. `usage` may contain finite non-negative `inputTokens/outputTokens/totalTokens/cost`; unknown usage fields are ignored. `model`, when present, must be a non-empty string. Invalid result/model/usage → `SLEEP_EXTRACTOR_INVALID`.
 
 ## Write semantics
 
