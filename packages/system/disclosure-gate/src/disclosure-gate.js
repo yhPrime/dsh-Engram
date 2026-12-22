@@ -51,10 +51,16 @@ function parseSkillSections(body) {
   const headings = [];
   let fence = null;
   for (let i = 0; i < lines.length; i += 1) {
-    const fenceLine = /^\s*(`{3,}|~{3,})/.exec(lines[i]);
-    if (fenceLine) { const ch = fenceLine[1][0]; if (fence === null) fence = ch; else if (fence === ch) fence = null; continue; }
-    if (fence !== null) continue;
-    const match = /^##\s+(.+?)\s*$/.exec(lines[i]);
+    const line = lines[i];
+    if (fence === null) {
+      const open = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(line);
+      if (open && !(open[2][0] === '`' && open[3].includes('`'))) { fence = { char: open[2][0], length: open[2].length }; continue; }
+    } else {
+      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line);
+      if (close && close[1][0] === fence.char && close[1].length >= fence.length) { fence = null; continue; }
+      continue;
+    }
+    const match = /^##\s+(.+?)\s*$/.exec(line);
     if (!match) continue;
     const marker = /<!--\s*engram:optional\s*-->/i;
     const sawOptional = marker.test(match[1]);

@@ -327,3 +327,16 @@ test('feedback rechecks reference liveness and revoked state now rejects', async
   assert.throws(() => b.disclosure.feedback({ ref: token, outcome: 'helped' }), dErr('DISCLOSURE_REF_REVOKED'));
   assert.equal(b.governance.listFeedback({ nodeId: node.id }).length, 0);
 });
+
+test('fenced code closing follows fence char and length, so fake headings stay hidden', async (t) => {
+  const b = await boot(t);
+  await activeSkill(b, { name: 'Fencelength', description: 'Fence length test.', body: '## Setup\n````\n```\n## spoof <!-- engram:optional -->\nHARD-INSIDE-CODE\n````\n\n## After\nAFTER-BODY\n' });
+  b.index.rebuild();
+  const token = refsOf(b.disclosure.propose({ query: 'Fencelength fence length', limit: 1 }))[0];
+  const meta = b.disclosure.open({ ref: token }).metadata;
+  assert.equal(meta.sections.some((section) => section.title.includes('spoof')), false);
+  assert.deepEqual(meta.sections.map((section) => section.title), ['Setup', 'After']);
+  const setup = meta.sections.find((section) => section.title === 'Setup');
+  const selected = b.disclosure.read({ ref: token, sections: [setup.id] });
+  assert.ok(selected.content.includes('HARD-INSIDE-CODE'));
+});
