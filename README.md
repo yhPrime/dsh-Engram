@@ -9,9 +9,9 @@ DSH 的一个本地记忆、经验与技能插件。当前活动线按已确认�
 ## 现在的状态
 
 - 架构与边界：[docs/architecture/blueprint-v5.md](docs/architecture/blueprint-v5.md)（文字唯一源）。
-- 当前阶段：K0–K3 已完成；**K4 三个默认领域包 Memory / Experience / Skill 已完成**，全仓 **453/453** 测试通过（待评审；未安装）。K5 检索/披露是下一里程碑。
-- 入口：内核 [README](packages/engram-kernel/README.md) · [K0 深验](docs/operations/k0-deep-acceptance.md) · [K1 验收](docs/operations/k1-acceptance.md) · [K2 验收](docs/operations/k2-acceptance.md) · [K3 验收](docs/operations/k3-acceptance.md) · [K4a 验收](docs/operations/k4a-memory-acceptance.md) · [K4b 验收](docs/operations/k4b-experience-acceptance.md) · [K4c 验收](docs/operations/k4c-skill-acceptance.md)。
-- 包结构：`packages/engram-kernel`、`packages/contracts`、系统插件（sqlite-store、content-fs、schema-registry、gam-graph、write-gate、feature-switch-hub、governance）与默认领域包 `packages/packs/memory`、`packages/packs/experience`、`packages/packs/skill`；检索/睡后、adapters、ui 是后续里程碑。
+- 当前阶段：K0–K4 已完成；**K5 检索进行中，embedding-local 与 index-engine（K5a）已完成**，全仓 **516/516** 测试通过（待评审；未安装）。disclosure-gate T0–T3 是下一片。
+- 入口：内核 [README](packages/engram-kernel/README.md) · [K0 深验](docs/operations/k0-deep-acceptance.md) · [K1 验收](docs/operations/k1-acceptance.md) · [K2 验收](docs/operations/k2-acceptance.md) · [K3 验收](docs/operations/k3-acceptance.md) · [K4a 验收](docs/operations/k4a-memory-acceptance.md) · [K4b 验收](docs/operations/k4b-experience-acceptance.md) · [K4c 验收](docs/operations/k4c-skill-acceptance.md) · [K5a 验收](docs/operations/k5a-retrieval-acceptance.md)。
+- 包结构：`packages/engram-kernel`、`packages/contracts`、系统插件（sqlite-store、content-fs、schema-registry、gam-graph、write-gate、feature-switch-hub、governance、embedding-local、index-engine）与默认领域包 `packages/packs/memory`、`packages/packs/experience`、`packages/packs/skill`；disclosure/睡后、adapters、ui 是后续里程碑。
 - 旧 0.61.1 的实现、计划、工具与证据不留在活动树，固定在 tag `archive/pre-v5-0.61.1`；回读见 [docs/decisions/0000-reset-and-archive.md](docs/decisions/0000-reset-and-archive.md)。
 
 ## 核心理念

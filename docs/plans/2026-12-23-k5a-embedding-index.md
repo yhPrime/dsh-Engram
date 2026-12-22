@@ -1,6 +1,6 @@
 # K5a 实施计划：embedding-local 与 index-engine（检索前两块）
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `ee54d78`，453/453。
+- 日期：2026-12-23；状态：已执行（K5a 完成，待评审；验收见 `docs/operations/k5a-retrieval-acceptance.md`）。起点 v5/main `ee54d78`，453/453。
 - 范围：只做 K5 的本地向量 provider 与可重建派生索引；disclosure-gate T0–T3 归下一片。
 
 ## 1. embedding-local
