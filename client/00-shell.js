@@ -16,6 +16,8 @@ window.__ModuleLoader__.load({
     const PANEL_ID = 'exp-ui'
     const PACKAGE_NAME = 'dsh-engram'
     const TITLE = 'Engram 记忆图谱'
+    // 界面入口显隐（settings.ui.*；由 95-entry apply 异步读取后调整，默认全开）
+    const ENG_UI_FLAGS = { sidebarEntry: true, chatSaveAction: true, bundleCard: true, legacySkillsPage: true }
     const API = '/exp-ui/api'
 
     const STYLE_ID = 'dsh-engram/styles'

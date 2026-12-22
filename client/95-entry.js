@@ -128,6 +128,8 @@
         }
         const disposers = []
         const failures = []
+        const uiSlotDisposers = { sidebarEntry: null, chatSaveAction: null, bundleCard: null }
+        const bindEntry = (name, disposer) => { uiSlotDisposers[name] = typeof disposer === 'function' ? disposer : null; disposers.push(disposer) }
         function PanelGlyph(props) {
           return h(EngramGlyph, { size: props && Number(props.size) > 0 ? Number(props.size) : 16 })
         }
@@ -138,16 +140,16 @@
             h(Button, { kind: 'primary', onClick: () => ctx.layout.selectPanel(PANEL_ID) }, '打开记忆图谱'))
         }
         try {
-          disposers.push(ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 45, label: () => TITLE }, PanelGlyph)))
+          bindEntry('sidebarEntry', ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 45, label: () => TITLE }, PanelGlyph)))
         } catch (error) { failures.push(`panellist:${error && error.message ? error.message : String(error)}`); console.error('[engram] panellist registration failed', error) }
         try {
           disposers.push(ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, Console)))
         } catch (error) { failures.push(`main:${error && error.message ? error.message : String(error)}`); console.error('[engram] main panel registration failed', error) }
         try {
-          disposers.push(ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({ name: 'plugins.bundle.config', key: PACKAGE_NAME }, BundleCard)))
+          bindEntry('bundleCard', ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({ name: 'plugins.bundle.config', key: PACKAGE_NAME }, BundleCard)))
         } catch (error) { failures.push(`card:${error && error.message ? error.message : String(error)}`); console.error('[engram] bundle card registration failed', error) }
         try {
-          disposers.push(ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
+          bindEntry('chatSaveAction', ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
             name: 'conversation.chat.assistant-actions',
             id: 'save-experience',
             order: 95,
@@ -170,6 +172,22 @@
           failures.push(`skills-manager:${error && error.message ? error.message : String(error)}`)
           console.error('[engram] skills-manager UI apply failed', error)
         }
+        // 界面入口显隐：读 /settings 的 ui 值，关闭时注销对应槽位（保存后刷新页面生效；默认全开）。
+        try {
+          if (typeof fetch === 'function') {
+            fetch('/exp-ui/api/settings').then((res) => res.json()).then((body) => {
+              const ui = body && body.ok && body.data && body.data.ui
+              if (!ui || typeof ui !== 'object') return
+              if (ui.sidebarEntry === false && uiSlotDisposers.sidebarEntry) uiSlotDisposers.sidebarEntry()
+              if (ui.chatSaveAction === false && uiSlotDisposers.chatSaveAction) uiSlotDisposers.chatSaveAction()
+              if (ui.bundleCard === false && uiSlotDisposers.bundleCard) uiSlotDisposers.bundleCard()
+              ENG_UI_FLAGS.sidebarEntry = ui.sidebarEntry !== false
+              ENG_UI_FLAGS.chatSaveAction = ui.chatSaveAction !== false
+              ENG_UI_FLAGS.bundleCard = ui.bundleCard !== false
+              ENG_UI_FLAGS.legacySkillsPage = ui.legacySkillsPage !== false
+            }).catch(() => {})
+          }
+        } catch (error) { console.error('[engram] ui entry settings load failed', error) }
         try {
           ctx.effect(() => () => {
             for (const dispose of disposers.reverse()) {

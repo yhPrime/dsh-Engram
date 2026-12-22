@@ -93,6 +93,10 @@ export const SETTINGS_SPEC = {
     { key: 'v14TaskContinuity', label: 'v1.4 任务续接（实验）', type: 'enum', values: ['off', 'on'], labels: { off: '关（默认）', on: '开' }, group: '实验记忆线（默认关）', hint: '默认 off', tip: '同上：需 continuityAssembly=on，且不要单独打开。' },
   ],
   ui: [
+    { key: 'sidebarEntry', label: '侧栏入口', type: 'boolean', default: true, group: '界面入口', hint: '默认开', tip: '在 DSH 左侧栏显示「Engram 记忆图谱」入口。关闭后主面板仍可从宿主插件页卡片打开；保存后刷新页面生效。' },
+    { key: 'chatSaveAction', label: '聊天底部存入按钮', type: 'boolean', default: true, group: '界面入口', hint: '默认开', tip: '每条助手消息下方显示「存入记忆图谱」按钮；关闭后仅隐藏入口，不删除已有记忆。保存后刷新页面生效。' },
+    { key: 'bundleCard', label: '插件页卡片', type: 'boolean', default: true, group: '界面入口', hint: '默认开', tip: '宿主插件管理页的 Engram 插件详情卡；关闭后仍可从宿主插件管理启停插件。保存后刷新页面生效。' },
+    { key: 'legacySkillsPage', label: '旧 Engram 技能页', type: 'boolean', default: true, group: '界面入口', hint: '默认开', tip: 'Engram 控制台内旧的「技能」页签（基于 .exp/skills 旧库）；自有技能已迁移到官方目录，可按需关闭该入口。保存后刷新页面生效。' },
     { key: 'source', label: '数据源', type: 'enum', values: ['live', 'mock'], hint: 'mock 仅用于界面演示', tip: 'live：读真实 Engram 数据目录；mock：读内置示例数据（只用于看界面效果，不写真实库）。' },
     { key: 'dataDir', label: '目录覆盖', type: 'string', hint: '留空则用「存储位置」里的当前根', tip: '只影响「控制台读哪份库」，不影响工具写入。工具始终写到「存储位置」里的当前根；两边可以指向不同目录——看起来「数据不一致」时先来这里检查。' },
     { key: 'graphPalette', label: '记忆图谱配色', type: 'enum', values: ['dsh', 'codex', 'universe', 'cosmos', 'cyberpunk', 'aurora', 'blackgold', 'steampunk', 'qingmo', 'minimal', 'lava'], labels: { dsh: '跟随当前主题', codex: '默认主题', universe: '超能量体', cosmos: '宇宙', cyberpunk: '赛博朋克', aurora: '极光空灵', blackgold: '黑金科幻', steampunk: '蒸汽复古', qingmo: '青墨国风', minimal: '极简冷科技', lava: '熔岩炽热' }, tip: '记忆图谱关系星图的配色。「默认主题」是蓝紫星辰，首次安装/未选择时使用；之后改过哪个就记住哪个。「跟随当前主题」实时读当前主题的渐变。' },

@@ -247,6 +247,7 @@
         .flatMap(([, ids]) => ids)
         .map((id) => NAV.find((entry) => entry[0] === id))
         .filter((entry) => entry !== undefined && entry[3] !== false)
+        .filter((entry) => entry[0] !== 'skills' || ENG_UI_FLAGS.legacySkillsPage !== false)
       // GAM 口径：导航只切页（只读层级预览是记忆页的唯一视图）。命令面板与 g 快捷键都走这里。
       const go = (next) => {
         setTab(next)
@@ -273,7 +274,7 @@
       })()
       const source = state && state.source
       const paletteItems = [
-        ...NAV.map(([id, label]) => ({ id: `go-${id}`, group: '前往', label, run: () => go(id) })),
+        ...NAV.filter(([id]) => id !== 'skills' || ENG_UI_FLAGS.legacySkillsPage !== false).map(([id, label]) => ({ id: `go-${id}`, group: '前往', label, run: () => go(id) })),
         { id: 'recall', group: '动作', label: '检索召回', run: () => setTab('recall') },
         { id: 'import-skill', group: '动作', label: '添加技能', run: () => { setTab('skills'); setImportOpen(true) } },
         { id: 'refresh-page', group: '动作', label: '刷新当前页', run: () => { loadState(); if (typeof window !== 'undefined') window.dispatchEvent(new Event('eng-refresh')); toast('已刷新') } },
