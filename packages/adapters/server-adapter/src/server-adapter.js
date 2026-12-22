@@ -8,7 +8,7 @@ const ACTION_LABELS = new Map([
   ['engram_open', 'Open a signed reference for tiers-2 metadata only.'],
   ['engram_read', 'Explicitly read a signed reference body, sections or a listed resource file.'],
   ['engram_feedback', 'Record usage feedback for a signed reference.'],
-  ['engram_sleep', 'Run a manual sleep pass over completed batches; only candidates and drafts are produced.'],
+  ['engram_sleep', 'Run a sleep pass over completed batches; defaults to manual; only candidates and drafts are produced.'],
 ]);
 export const SERVER_TOOL_NAMES = Object.freeze(['engram_find', 'engram_open', 'engram_read', 'engram_feedback', 'engram_sleep']);
 const TOOL_SPECS = Object.freeze([
@@ -35,12 +35,11 @@ export class ServerAdapter {
   read(input) { return this.#disclosure.read(input); }
   feedback(input) { return this.#disclosure.feedback(input); }
   runSleep(input = {}) {
-    if (input === undefined) input = {};
     if (isPlainObject(input)) { const c = { ...input }; if (c.trigger === undefined) c.trigger = 'manual'; return this.#sleep.run(c); }
     return this.#sleep.run(input);
   }
   sessionEnded(input = {}) {
-    if (!isPlainObject(input)) return this.#sleep.run(input);
+    if (!isPlainObject(input)) throw new ServerAdapterError('SERVER_INVALID', 'sessionEnded input must be an object');
     const c = { ...input }; c.trigger = 'session-end'; return this.#sleep.run(c);
   }
   listTools() { return TOOL_SPECS.map(specCopy); }
@@ -55,7 +54,7 @@ export class ServerAdapter {
     }));
   }
   callTool(name, args = {}) {
-    if (typeof name !== 'string' || !ACTION_LABELS.has(name)) throw new ServerAdapterError('SERVER_TOOL_UNKNOWN', 'unknown tool: ' + String(name));
+    if (typeof name !== 'string' || !ACTION_LABELS.has(name)) { let shown; try { shown = String(name); } catch { shown = '[unprintable]'; } throw new ServerAdapterError('SERVER_TOOL_UNKNOWN', 'unknown tool: ' + shown); }
     if (name === 'engram_find') return this.find(args);
     if (name === 'engram_open') return this.open(args);
     if (name === 'engram_read') return this.read(args);
