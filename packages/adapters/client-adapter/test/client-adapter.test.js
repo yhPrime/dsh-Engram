@@ -24,7 +24,7 @@ test('constructor rejects missing collaborators and plugin metadata is exact', (
 
 test('listContributions and getView delegate faithfully and return new copies with no cache or policy change', () => {
   const ui = makeUi(); const adapter = new ClientAdapter({ uiShell: ui, commandApi: makeCommand() });
-  const before = ui.contributions.length; const list = adapter.listContributions(); assert.equal(list, ui.listContributions() === list ? list : list); assert.deepEqual(list, [{ id: 'star-map', title: 'Star map', view: 'starMap', switchId: 'ui.star-map', enabled: true }]);
+  const before = ui.contributions.length; const list = adapter.listContributions(); assert.notEqual(list, ui.contributions); assert.deepEqual(list, [{ id: 'star-map', title: 'Star map', view: 'starMap', switchId: 'ui.star-map', enabled: true }]);
   list.push({ id: 'evil' }); assert.equal(ui.contributions.length, before); assert.equal(adapter.listContributions().length, 1);
   const opts = { limit: 2 }; const got = adapter.getView('inbox', opts); assert.equal(got.data.options, opts); assert.equal(ui.calls.at(-1)[0], 'get'); assert.equal(ui.calls.at(-1)[2], opts);
   assert.deepEqual(adapter.getView('star-map'), { enabled: true, view: 'star-map', data: { name: 'star-map', options: {} } });
