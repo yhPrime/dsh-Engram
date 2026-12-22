@@ -1,6 +1,6 @@
 # K7a 实施计划：view-api 与 ui-shell 基础（K7 前半）
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `75da5ca`，622/622。
+- 日期：2026-12-23；状态：K7a 已执行（view-api/ui-shell 基础完成；验收见 `docs/operations/k7a-view-api-ui-shell-acceptance.md`）。起点 v5/main `75da5ca`，622/622；最终 654/654。K7b 渲染/命令仍待办。
 - 范围：只读 View API + UI 贡献注册表/开关 Manifest/视图分发；实际画布渲染、DOM/交互面板与 Client Adapter 接入留 K7b/K8。
 
 ## 1. view-api
