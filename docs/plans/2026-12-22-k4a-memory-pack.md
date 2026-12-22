@@ -1,6 +1,6 @@
 # K4a 实施计划：Memory Pack（默认领域包之一）
 
-- 日期：2026-12-22；状态：执行中。
+- 日期：2026-12-22；状态：已执行（K4a Memory Pack 完成，待用户评审；验收见 `docs/operations/k4a-memory-acceptance.md`）。
 - 起点：v5/main `7970987`，K0–K3 已验，296/296。总目标仍为整个 v5（见 v5-delivery-roadmap）。
 - 范围：只做 Memory Pack 的领域类型、生命周期 API 与治理衔接；Experience/Skill 为后续同里程碑子步骤。
 
