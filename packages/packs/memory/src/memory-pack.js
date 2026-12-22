@@ -114,6 +114,7 @@ export class MemoryPack {
 
   #reviewThenTransition(input, toState, decision, states) {
     if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    input = { ...input };
     for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
     const node = this.#memoryNode(input.nodeId);
     this.#assertState(node, states, toState);
@@ -127,6 +128,7 @@ export class MemoryPack {
   capture(input) {
     this.#requireFeature('memory.capture');
     if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'capture input must be an object');
+    input = { ...input };
     const data = {};
     for (const key of Object.keys(input)) {
       if (key === 'actor' || key === 'reason') continue;
@@ -148,7 +150,8 @@ export class MemoryPack {
       if (value !== undefined && !text(value)) throw new MemoryPackError('MEMORY_INVALID', `${field} filter must be a non-empty string`);
     }
     if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new MemoryPackError('MEMORY_INVALID', 'limit must be a positive integer');
-    let nodes = this.#graph.listNodes({ typeId: MEMORY_TYPE_ID, state });
+    let nodes = this.#graph.listNodes({ typeId: MEMORY_TYPE_ID, state })
+      .filter((node) => node.schemaVersion === MEMORY_SCHEMA_VERSION);
     if (theme !== undefined) nodes = nodes.filter((node) => node.data.theme === theme);
     if (kind !== undefined) nodes = nodes.filter((node) => node.data.kind === kind);
     return limit === undefined ? nodes : nodes.slice(0, limit);
@@ -172,6 +175,7 @@ export class MemoryPack {
   contest(input) {
     this.#requireFeature('memory.review');
     if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    input = { ...input };
     for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
     const node = this.#memoryNode(input.nodeId);
     this.#assertState(node, ['active'], 'contested');
@@ -181,6 +185,7 @@ export class MemoryPack {
   supersede(input) {
     this.#requireFeature('memory.lifecycle');
     if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    input = { ...input };
     for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
     if (!text(input.byNodeId)) throw new MemoryPackError('MEMORY_INVALID', 'byNodeId must be a non-empty string');
     const node = this.#memoryNode(input.nodeId);
@@ -197,6 +202,7 @@ export class MemoryPack {
   expire(input) {
     this.#requireFeature('memory.lifecycle');
     if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    input = { ...input };
     for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
     const node = this.#memoryNode(input.nodeId);
     this.#assertState(node, ['active'], 'expired');
@@ -206,6 +212,7 @@ export class MemoryPack {
   retire(input) {
     this.#requireFeature('memory.lifecycle');
     if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    input = { ...input };
     for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
     const node = this.#memoryNode(input.nodeId);
     this.#assertState(node, ['candidate', 'active', 'contested', 'superseded', 'expired', 'rejected'], 'retired');
@@ -215,6 +222,7 @@ export class MemoryPack {
   attachEvidence(input) {
     this.#requireFeature('memory.evidence');
     if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    input = { ...input };
     this.#memoryNode(input.nodeId);
     return this.#governance.addEvidence({
       nodeId: input.nodeId, sourceId: input.sourceId, stance: input.stance, independenceKey: input.independenceKey,
@@ -225,6 +233,7 @@ export class MemoryPack {
   recordFeedback(input) {
     this.#requireFeature('memory.feedback');
     if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    input = { ...input };
     this.#memoryNode(input.nodeId);
     return this.#governance.recordFeedback({
       nodeId: input.nodeId, outcome: input.outcome, actor: input.actor, note: input.note, id: input.id,

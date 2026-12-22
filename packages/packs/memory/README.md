@@ -17,7 +17,7 @@ Service name `memoryPack`; plugin injects `writeGate`, `schemaRegistry`, `featur
 
 ## Type `memory.fact@1`
 
-`{ text (required, 1..4000), title?, theme?, tags? (<=16 strings), scope?, kind?: 'fact'|'preference'|'rule'|'procedure', confidence?: number 0..1 }`; `additionalProperties:false`. All nodes are created in `candidate`.
+`{ text (required, 1..4000), title? (1..120), theme? (1..120), tags? (<=16 strings, each 1..40), scope? (1..160), kind?: 'fact'|'preference'|'rule'|'procedure', confidence?: number 0..1 }`; `additionalProperties:false`. All nodes are created in `candidate`.
 
 Lifecycle transitions:
 
@@ -35,7 +35,7 @@ Lifecycle transitions:
 - `promote({nodeId,expectedRevision,reviewer,note?})` — candidate→active. Reviewer is required and an `approve` review is written in the same transaction as the transition.
 - `reject({nodeId,expectedRevision,reviewer,note?})` — candidate→rejected with `reject` review.
 - `contest({nodeId,expectedRevision,actor?,reason?})` — active→contested; no reviewer required. `resolveContest({nodeId,expectedRevision,reviewer,note?})` — contested→active with `approve` review.
-- `supersede({nodeId,expectedRevision,byNodeId,actor?,reason?})` — active/contested→superseded, then an edge `type=superseded-by` from old to replacement in the same transaction. `byNodeId` must be a different memory node and exists. Old revisions/data are kept.
+- `supersede({nodeId,expectedRevision,byNodeId,actor?,reason?})` — active/contested→superseded, then an edge with `relation=superseded-by` from old to replacement in the same transaction. `byNodeId` must be a different `memory.fact@1` node and exists. Old revisions/data are kept.
 - `expire({nodeId,expectedRevision,...})` — active→expired. `retire({nodeId,expectedRevision,...})` — non-retired valid state→retired.
 - `attachEvidence({nodeId,sourceId,stance?,independenceKey?,excerpt?,actor?,id?})` → governance evidence; node must be a memory.fact. `recordFeedback({nodeId,outcome,actor?,note?,id?})` → governance feedback; node must be memory.fact.
 
@@ -47,6 +47,8 @@ Lifecycle transitions:
 
 ## Errors and limits
 
-`MemoryPackError` codes: `MEMORY_FEATURE_DISABLED`, `MEMORY_INVALID`, `MEMORY_NODE_NOT_FOUND`, `MEMORY_WRONG_TYPE`, `MEMORY_STATE_INVALID`, `MEMORY_REVIEW_REQUIRED`. Write-gate/schema/governance errors pass through with their own codes.
+`MemoryPackError` codes: `MEMORY_FEATURE_DISABLED`, `MEMORY_INVALID`, `MEMORY_NODE_NOT_FOUND`, `MEMORY_WRONG_TYPE`, `MEMORY_STATE_INVALID`, `MEMORY_REVIEW_REQUIRED`, `MEMORY_SCHEMA_CONFLICT` (an existing `memory.fact@1` definition differs from the canonical one). Write-gate/schema/governance errors pass through with their own codes.
 
-No automatic extraction, sleep candidates, retrieval, disclosure, supersede conflict resolution thresholds, auto-expiry scheduling, or UI controls are in this pack. No persona/sensitive data policy yet. Evidence/review thresholds beyond the reviewer requirement are intentionally left to later packs/runtime. Depends on local workspace packages listed in package.json; no third-party runtime dependency. Tests: `node --test "test/*.test.js"` from this directory.
+All public write methods snapshot their input object fields once at entry before validation. Stateful getters therefore cannot validate one node/reviewer and write another. `list()` returns only `memory.fact@1`. `registerMemoryDefinition` refuses a conflicting existing definition.
+
+Direct `writeGate.submit` remains the lower-level trusted write API and does not run Memory Pack's reviewer/switch checks (or add supersede edges); product code must use `memoryPack` methods. No automatic extraction, sleep candidates, retrieval, disclosure, supersede conflict resolution thresholds, auto-expiry scheduling, or UI controls are in this pack. No persona/sensitive data policy yet. Evidence/review thresholds beyond the reviewer requirement are intentionally left to later packs/runtime. Depends on local workspace packages listed in package.json; no third-party runtime dependency. Tests: `node --test "test/*.test.js"` from this directory.

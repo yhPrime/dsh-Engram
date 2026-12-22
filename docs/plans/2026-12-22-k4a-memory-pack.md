@@ -23,14 +23,14 @@
 - `promote({nodeId,expectedRevision,reviewer,note?})` → 仅 candidate→active；必须 reviewer；在同一事务内 governance.recordReview approve + gate transition。
 - `reject({nodeId,expectedRevision,reviewer,note?})` → candidate→rejected + review reject。
 - `contest({nodeId,expectedRevision,actor?,reason?})` → active→contested；`resolveContest({nodeId,expectedRevision,reviewer,note?})` → contested→active + review approve。
-- `supersede({nodeId,expectedRevision,byNodeId,actor?,reason?})` → gate transition 到 superseded，并在同事务通过 writeGate 建边 `superseded-by`（byNodeId 必须是已存在 memory.fact 或其它节点）；不覆盖旧条。
+- `supersede({nodeId,expectedRevision,byNodeId,actor?,reason?})` → gate transition 到 superseded，并在同事务通过 writeGate 建边 `superseded-by`（byNodeId 必须是已存在的另一个 memory.fact@1 节点）；不覆盖旧条。
 - `expire({nodeId,expectedRevision,actor?,reason?})` active→expired；`retire({nodeId,expectedRevision,actor?,reason?})` 合法源态→retired。
 - `attachEvidence({nodeId,sourceId,stance?,independenceKey?,excerpt?,actor?})`：节点须是 memory.fact，委托 governance.addEvidence。
 - `recordFeedback({nodeId,outcome,actor?,note?})`：节点须是 memory.fact，委托 governance.recordFeedback。
 
 ## 4. 错误与事务
 
-- `MemoryPackError` codes：`MEMORY_FEATURE_DISABLED`、`MEMORY_INVALID`、`MEMORY_NODE_NOT_FOUND`、`MEMORY_WRONG_TYPE`、`MEMORY_STATE_INVALID`、`MEMORY_REVIEW_REQUIRED`、`MEMORY_REVIEW_DENIED`。
+- `MemoryPackError` codes：`MEMORY_FEATURE_DISABLED`、`MEMORY_INVALID`、`MEMORY_NODE_NOT_FOUND`、`MEMORY_WRONG_TYPE`、`MEMORY_STATE_INVALID`、`MEMORY_REVIEW_REQUIRED`、`MEMORY_SCHEMA_CONFLICT`。
 - 多步写（review+transition、transition+edge）用 sqliteStore.transaction 包住；失败整体回滚。expectedRevision 仍由 writeGate 校验（冲突抛 WriteGateError，不改写）。actor 默认 `memory-pack`（只对 gate 的 actor，reviewer 必填）。
 - supersede 建边用 `edge.create` command；重复边由 gate 幂等返回已有。节点状态已变但边创建失败会回滚。
 
