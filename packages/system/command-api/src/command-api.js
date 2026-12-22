@@ -35,7 +35,10 @@ export class CommandApi {
 
   listActions() { return ACTIONS.map(definitionCopy); }
 
-  #hasSwitch(id) { try { return Boolean(this.#switches.get(id)); } catch { return false; } }
+  #hasSwitch(id) {
+    try { return Boolean(this.#switches.get(id)); }
+    catch (error) { if (error && error.code === 'SWITCH_UNKNOWN') return false; throw error; }
+  }
   #gate(definition) {
     if (this.#hasSwitch('ui.shell') && !this.#switches.isEnabled('ui.shell')) throw new CommandApiError('COMMAND_FEATURE_DISABLED', 'ui.shell is disabled', { action: definition.action, switchId: 'ui.shell' });
     if (this.#hasSwitch(definition.uiSwitch) && !this.#switches.isEnabled(definition.uiSwitch)) throw new CommandApiError('COMMAND_FEATURE_DISABLED', definition.uiSwitch + ' is disabled', { action: definition.action, switchId: definition.uiSwitch });
@@ -45,11 +48,13 @@ export class CommandApi {
     if (definition.action.startsWith('experience.')) return this.#experience[definition.action.slice(11)](input);
     if (definition.action.startsWith('skill.')) return this.#skill[definition.action.slice(6)](input);
     if (definition.action === 'controls.setEnabled') {
+      for (const key of Object.keys(input)) if (key !== 'id' && key !== 'enabled') throw new CommandApiError('COMMAND_INVALID', 'unknown field: ' + key);
       if (typeof input.id !== 'string' || input.id.trim().length === 0) throw new CommandApiError('COMMAND_INVALID', 'id must be a non-empty string');
       if (typeof input.enabled !== 'boolean') throw new CommandApiError('COMMAND_INVALID', 'enabled must be boolean');
       return this.#switches.setEnabled(input.id, input.enabled);
     }
     if (definition.action === 'controls.clearOverride') {
+      for (const key of Object.keys(input)) if (key !== 'id') throw new CommandApiError('COMMAND_INVALID', 'unknown field: ' + key);
       if (typeof input.id !== 'string' || input.id.trim().length === 0) throw new CommandApiError('COMMAND_INVALID', 'id must be a non-empty string');
       return this.#switches.clearOverride(input.id);
     }

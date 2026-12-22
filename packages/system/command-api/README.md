@@ -4,7 +4,7 @@ Separate UI write-command API for Engram v5. View API stays read-only; this pack
 
 ## Service
 
-Plugin: `commandApiPlugin` → service `commandApi`; injects `memoryPack, experiencePack, skillPack, featureSwitches`. Contract `engram.command.api`, 2 methods: `listActions, execute`. Constructor/services missing → `CommandApiError COMMAND_INVALID`. `CommandApiError` codes: `COMMAND_UNKNOWN`, `COMMAND_INVALID`, `COMMAND_FEATURE_DISABLED`; errors thrown by the domain packs/hub pass through unchanged (their own codes, e.g. review/evidence/state errors).
+Plugin: `commandApiPlugin` → service `commandApi`; injects `memoryPack, experiencePack, skillPack, featureSwitches`. Contract `engram.command.api`, 2 methods: `listActions, execute`. Constructor/services missing → `CommandApiError COMMAND_INVALID`. `CommandApiError` codes: `COMMAND_UNKNOWN`, `COMMAND_INVALID`, `COMMAND_FEATURE_DISABLED`. Domain/hub errors pass through unchanged (their own codes, e.g. review/evidence/state or SWITCH_UNKNOWN), except the controls wrapper's own type/unknown-field validation below.
 
 ## Actions (13)
 
@@ -14,7 +14,7 @@ Plugin: `commandApiPlugin` → service `commandApi`; injects `memoryPack, experi
 - skill-manager / `ui.skill-manager`: `skill.activate` (nodeId, expectedRevision, reviewer), `skill.deprecate`, `skill.retire`, `skill.restore`, `skill.revise` (nodeId, expectedRevision plus content fields).
 - controls / `ui.controls`: `controls.setEnabled` (id, enabled boolean), `controls.clearOverride` (id).
 
-`execute(action,input={})` snapshots plain input once. `action` must be an exact known name (Map lookup, prototype names rejected). Required keys must be own fields and non-undefined; other fields are handed to the domain pack/hub validator (so e.g. an unknown field is still rejected by that domain). Returns the domain pack result unchanged; controls return the refreshed switch descriptor. It does not wrap/translate domain errors.
+`execute(action,input={})` snapshots plain input once. `action` must be an exact known name (Map lookup, prototype names rejected; non-string/missing → COMMAND_UNKNOWN). Required keys must be own fields and non-undefined. For the 11 domain actions, other fields are handed to the domain pack validator (an unknown field is still rejected by that domain). Controls actions are strict: `controls.setEnabled` accepts only id (non-empty string) + enabled (boolean), `controls.clearOverride` accepts only id; type errors and extra fields are COMMAND_INVALID, while unknown switch ids still surface hub `SWITCH_UNKNOWN`. Returns the domain pack result unchanged; controls return the refreshed switch descriptor. It does not wrap/translate other domain errors.
 
 ## UI feature gate order
 

@@ -110,9 +110,14 @@ test('controls commands change the hub and gates enforce both workbench and mast
   assert.equal(b.switches.isEnabled('ui.inbox'), false, 'master cascade');
   b.switches.setEnabled('ui.shell', true);
   assert.equal(b.switches.isEnabled('ui.inbox'), true, 'blocked command did not change the inbox override');
+  assert.throws(() => b.command.execute('controls.setEnabled', { id: 'memory.capture', enabled: true, bogus: 1 }), cErr('COMMAND_INVALID'));
   b.command.execute('controls.setEnabled', { id: 'ui.controls', enabled: false });
   await assert.rejects(async () => b.command.execute('controls.clearOverride', { id: 'memory.capture' }), cErr('COMMAND_FEATURE_DISABLED'));
   b.switches.setEnabled('ui.controls', true);
+  const originalGet = b.switches.get.bind(b.switches);
+  b.switches.get = (id) => { if (id === 'ui.shell') throw new Error('hub outage'); return originalGet(id); };
+  assert.throws(() => b.command.execute('memory.promote', { nodeId: 'any', expectedRevision: 1, reviewer: 'x' }), (e) => e.message === 'hub outage' && !(e instanceof CommandApiError));
+  b.switches.get = originalGet;
 });
 
 test('unknown/canonical names, malformed input, missing required fields, getter single-read and pass-through errors', async (t) => {
