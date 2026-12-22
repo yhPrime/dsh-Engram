@@ -308,10 +308,11 @@ test('public K7a export surfaces resolve by package name, match by-path imports,
   assert.ok(Object.isFrozen(contracts.VIEW_API_METHODS) && Object.isFrozen(contracts.UI_SHELL_METHODS));
   assert.throws(() => { contracts.VIEW_API_METHODS.push('extra'); }, TypeError);
   assert.throws(() => { contracts.UI_SHELL_METHODS.push('extra'); }, TypeError);
-  assert.deepEqual(contracts.K7_CONTRACTS, [contracts.VIEW_API_CONTRACT, contracts.UI_SHELL_CONTRACT]);
-  assert.equal(contracts.K7_CONTRACTS.length, 2);
+  assert.deepEqual(contracts.K7_CONTRACTS, [contracts.VIEW_API_CONTRACT, contracts.UI_SHELL_CONTRACT, contracts.COMMAND_API_CONTRACT]);
+  assert.equal(contracts.K7_CONTRACTS.length, 3);
   assert.equal(contracts.K7_CONTRACTS[0], contracts.VIEW_API_CONTRACT);
   assert.equal(contracts.K7_CONTRACTS[1], contracts.UI_SHELL_CONTRACT);
+  assert.equal(contracts.K7_CONTRACTS[2], contracts.COMMAND_API_CONTRACT);
   assert.ok(Object.isFrozen(contracts.K7_CONTRACTS));
   assert.throws(() => { contracts.K7_CONTRACTS.push(contracts.VIEW_API_CONTRACT); }, TypeError);
   for (const group of [contracts.K1_CONTRACTS, contracts.K2_CONTRACTS, contracts.K3_CONTRACTS, contracts.K4_CONTRACTS, contracts.K5_CONTRACTS, contracts.K6_CONTRACTS]) {

@@ -1,0 +1,26 @@
+# engram-command-api · K7c
+
+Separate UI write-command API for Engram v5. View API stays read-only; this package exposes explicit, narrow commands that delegate to the existing domain packs and the feature-switch hub. It never touches SQLite or GAM directly and does not reimplement review, evidence, lifecycle or switch rules.
+
+## Service
+
+Plugin: `commandApiPlugin` → service `commandApi`; injects `memoryPack, experiencePack, skillPack, featureSwitches`. Contract `engram.command.api`, 2 methods: `listActions, execute`. Constructor/services missing → `CommandApiError COMMAND_INVALID`. `CommandApiError` codes: `COMMAND_UNKNOWN`, `COMMAND_INVALID`, `COMMAND_FEATURE_DISABLED`; errors thrown by the domain packs/hub pass through unchanged (their own codes, e.g. review/evidence/state errors).
+
+## Actions (13)
+
+`listActions()` returns fresh frozen descriptors `{action,title,group,uiSwitch,required[]}`.
+
+- inbox / `ui.inbox`: `memory.promote` (nodeId, expectedRevision, reviewer), `memory.reject` (nodeId, expectedRevision, reviewer), `memory.retire` (nodeId, expectedRevision), `experience.verify` (nodeId, expectedRevision), `experience.activate`, `experience.retire`.
+- skill-manager / `ui.skill-manager`: `skill.activate` (nodeId, expectedRevision, reviewer), `skill.deprecate`, `skill.retire`, `skill.restore`, `skill.revise` (nodeId, expectedRevision plus content fields).
+- controls / `ui.controls`: `controls.setEnabled` (id, enabled boolean), `controls.clearOverride` (id).
+
+`execute(action,input={})` snapshots plain input once. `action` must be an exact known name (Map lookup, prototype names rejected). Required keys must be own fields and non-undefined; other fields are handed to the domain pack/hub validator (so e.g. an unknown field is still rejected by that domain). Returns the domain pack result unchanged; controls return the refreshed switch descriptor. It does not wrap/translate domain errors.
+
+## UI feature gate order
+
+After resolving a known action and before validating the input body: if `ui.shell` is registered and off → `COMMAND_FEATURE_DISABLED`; if the action's `uiSwitch` is registered and off → `COMMAND_FEATURE_DISABLED` (details include action and switchId); no domain call is made. If those UI switches are not registered (pure domain/test usage), the command passes through. In the default full stack ui-shell registers them. Because master `ui.shell` gates all UI commands, turning it off cannot be undone via this UI command surface; re-enable through the host/feature hub directly. Likewise turning off `ui.controls` hides its own command gate. This is the deliberate backend enforcement of front-end switches.
+
+## Boundaries
+
+- Only the UI-facing commands above; other domain APIs remain available to agents/governance directly. No command audit row is written beyond the reviews/transitions/feedback already recorded by the domain packs. No SQLite migration. No UI or DSH dependency. No timers/network.
+- Tests: `node --test "test/*.test.js"`.

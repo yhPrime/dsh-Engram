@@ -24,6 +24,8 @@ import {
   VIEW_API_METHODS,
   UI_SHELL_CONTRACT,
   UI_SHELL_METHODS,
+  COMMAND_API_CONTRACT,
+  COMMAND_API_METHODS,
   K7_CONTRACTS,
   FEATURE_SWITCH_HUB_CONTRACT,
   FEATURE_SWITCH_HUB_METHODS,
@@ -191,6 +193,8 @@ test('K7 contract descriptors freeze view-api and ui-shell method surfaces', () 
   assert.deepEqual(UI_SHELL_CONTRACT, { id: 'engram.ui.shell', version: '1.0.0' });
   assert.deepEqual([...VIEW_API_METHODS], ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls', 'getView']);
   assert.deepEqual([...UI_SHELL_METHODS], ['bootstrap', 'getView', 'listContributions', 'registerContribution']);
-  assert.deepEqual(K7_CONTRACTS, [VIEW_API_CONTRACT, UI_SHELL_CONTRACT]);
-  assert.ok(Object.isFrozen(K7_CONTRACTS)); assert.ok(Object.isFrozen(VIEW_API_METHODS)); assert.ok(Object.isFrozen(UI_SHELL_METHODS));
+  assert.deepEqual(COMMAND_API_CONTRACT, { id: 'engram.command.api', version: '1.0.0' });
+  assert.deepEqual([...COMMAND_API_METHODS], ['listActions', 'execute']);
+  assert.deepEqual(K7_CONTRACTS, [VIEW_API_CONTRACT, UI_SHELL_CONTRACT, COMMAND_API_CONTRACT]);
+  assert.ok(Object.isFrozen(K7_CONTRACTS)); assert.ok(Object.isFrozen(VIEW_API_METHODS)); assert.ok(Object.isFrozen(UI_SHELL_METHODS)); assert.ok(Object.isFrozen(COMMAND_API_METHODS));
 });
