@@ -1,0 +1,158 @@
+// plan: K7a read-only View API. It composes DTOs from graph/governance/feature switches only;
+// it never writes GAM or any structured store and never returns skill bodies.
+import { createHash } from 'node:crypto';
+
+export class ViewApiError extends Error {
+  constructor(code, message, details) {
+    super(message ?? code);
+    this.name = 'ViewApiError';
+    this.code = code;
+    if (details !== undefined) this.details = details;
+  }
+}
+
+const TYPE_LABEL = { 'memory.fact': 'memory', 'experience.lesson': 'experience', 'skill.entry': 'skill' };
+const SHAPE = { 'memory.fact': 'octahedron', 'experience.lesson': 'cube', 'skill.entry': 'icosahedron' };
+const PENDING_STATES = { 'memory.fact': ['candidate'], 'experience.lesson': ['candidate', 'verified'], 'skill.entry': ['draft'] };
+const INBOX_ACTIONS = {
+  'memory.fact|candidate': ['promote', 'reject', 'retire'],
+  'experience.lesson|candidate': ['verify', 'retire'],
+  'experience.lesson|verified': ['activate', 'retire'],
+  'skill.entry|draft': ['activate', 'retire'],
+};
+const SKILL_ACTIONS = { draft: ['activate', 'retire'], active: ['deprecate', 'retire', 'revise'], deprecated: ['retire', 'revise'], retired: ['restore'] };
+
+function isPlainObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+function text(value) { return typeof value === 'string' && value.trim().length > 0; }
+function themeOf(node) { return typeof node.data?.theme === 'string' && node.data.theme.trim().length > 0 ? node.data.theme : null; }
+function themeIdFor(theme) { return 'theme-' + createHash('sha256').update(theme === null ? '__uncategorized__' : theme).digest('hex').slice(0, 12); }
+function titleOf(node) {
+  const d = node.data ?? {};
+  if (node.typeId === 'skill.entry' && text(d.name)) return d.name;
+  if (text(d.title)) return d.title;
+  if (text(d.text)) { const line = d.text.split(/\r?\n/)[0].trim(); return line.length > 80 ? line.slice(0, 80) + '…' : line; }
+  if (text(d.name)) return d.name;
+  return node.id;
+}
+function excerptOf(value, max = 240) {
+  if (typeof value !== 'string') return '';
+  return value.length > max ? value.slice(0, max) + '…' : value;
+}
+function sortByUpdated(nodes) { return [...nodes].sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)); }
+function validateOptions(options, allowed) {
+  if (options === undefined) return {};
+  if (!isPlainObject(options)) throw new ViewApiError('VIEW_INVALID', 'options must be an object');
+  const c = { ...options };
+  for (const key of Object.keys(c)) if (!allowed.includes(key)) throw new ViewApiError('VIEW_INVALID', 'unknown option: ' + key);
+  return c;
+}
+function limitOf(options, fallback, max) {
+  if (options.limit === undefined) return fallback;
+  if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > max) throw new ViewApiError('VIEW_INVALID', 'limit must be an integer 1..' + max);
+  return options.limit;
+}
+
+export class ViewApi {
+  #graph; #governance; #switches; #now;
+  constructor({ graph, governance, switches, now = Date.now }) {
+    if (!graph || typeof graph.listNodes !== 'function' || typeof graph.listEdges !== 'function' || typeof graph.listOutbox !== 'function') throw new ViewApiError('VIEW_INVALID', 'ViewApi needs gamGraph');
+    if (!governance || typeof governance.listRuns !== 'function') throw new ViewApiError('VIEW_INVALID', 'ViewApi needs governance');
+    if (!switches || typeof switches.snapshot !== 'function') throw new ViewApiError('VIEW_INVALID', 'ViewApi needs featureSwitches');
+    if (typeof now !== 'function') throw new ViewApiError('VIEW_INVALID', 'now must be a function');
+    this.#graph = graph; this.#governance = governance; this.#switches = switches; this.#now = now;
+  }
+  #stamp() { return new Date(this.#now()).toISOString(); }
+  #nodes() { return this.#graph.listNodes({}); }
+  #baseNode(node) {
+    const theme = themeOf(node);
+    return { id: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, revision: node.revision, title: titleOf(node), theme, themeId: themeIdFor(theme), shape: SHAPE[node.typeId] ?? 'sphere', updatedAt: node.updatedAt };
+  }
+
+  overview(options = {}) {
+    validateOptions(options, []);
+    const nodes = this.#nodes();
+    const byType = {}; const byState = {}; const byTheme = {};
+    for (const node of nodes) {
+      byType[node.typeId] = (byType[node.typeId] ?? 0) + 1;
+      byState[node.state] = (byState[node.state] ?? 0) + 1;
+      const theme = themeOf(node); const label = theme ?? '__uncategorized__';
+      byTheme[label] = (byTheme[label] ?? 0) + 1;
+    }
+    return { generatedAt: this.#stamp(), totalNodes: nodes.length, byType, byState, byTheme, totalEdges: this.#graph.listEdges({}).length, totalOutbox: this.#graph.listOutbox({}).length };
+  }
+
+  starMap(options = {}) {
+    validateOptions(options, []);
+    const nodes = this.#nodes();
+    const themes = new Map();
+    const dtoNodes = [];
+    for (const node of nodes) {
+      const base = this.#baseNode(node);
+      dtoNodes.push(base);
+      if (!themes.has(base.themeId)) themes.set(base.themeId, { id: base.themeId, theme: base.theme, label: base.theme ?? 'Uncategorized', shape: 'dodecahedron', count: 0 });
+      themes.get(base.themeId).count += 1;
+    }
+    const edges = this.#graph.listEdges({}).map((edge) => ({ id: edge.id, fromId: edge.fromId, toId: edge.toId, relation: edge.relation }));
+    return { generatedAt: this.#stamp(), root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' }, themes: [...themes.values()].sort((a, b) => a.label.localeCompare(b.label)), nodes: dtoNodes, edges };
+  }
+
+  knowledgeTree(options = {}) {
+    validateOptions(options, []);
+    const groups = new Map();
+    for (const node of this.#nodes()) {
+      const base = this.#baseNode(node);
+      if (!groups.has(base.themeId)) groups.set(base.themeId, { themeId: base.themeId, theme: base.theme, label: base.theme ?? 'Uncategorized', count: 0, children: new Map() });
+      const group = groups.get(base.themeId); group.count += 1;
+      const typeKey = base.typeId;
+      if (!group.children.has(typeKey)) group.children.set(typeKey, { typeId: typeKey, label: TYPE_LABEL[typeKey] ?? typeKey, shape: SHAPE[typeKey] ?? 'sphere', count: 0, nodes: [] });
+      const child = group.children.get(typeKey); child.count += 1;
+      child.nodes.push({ id: base.id, title: base.title, state: base.state, revision: base.revision });
+    }
+    const themes = [...groups.values()].map((group) => ({ themeId: group.themeId, theme: group.theme, label: group.label, count: group.count, children: [...group.children.values()].sort((a, b) => a.typeId.localeCompare(b.typeId)) })).sort((a, b) => a.label.localeCompare(b.label));
+    return { generatedAt: this.#stamp(), themes };
+  }
+
+  inbox(options = {}) {
+    const c = validateOptions(options, ['limit']); const limit = limitOf(c, 100, 500);
+    const items = [];
+    for (const node of this.#nodes()) {
+      const states = PENDING_STATES[node.typeId];
+      if (!states || !states.includes(node.state)) continue;
+      const base = this.#baseNode(node);
+      items.push({ id: base.id, typeId: base.typeId, state: base.state, revision: base.revision, title: base.title, theme: base.theme, excerpt: excerptOf(node.data?.text ?? node.data?.description ?? ''), updatedAt: base.updatedAt, actions: INBOX_ACTIONS[base.typeId + '|' + base.state] ?? [] });
+    }
+    const sorted = sortByUpdated(items);
+    return { generatedAt: this.#stamp(), total: sorted.length, items: sorted.slice(0, limit) };
+  }
+
+  skillManager(options = {}) {
+    const c = validateOptions(options, ['limit']); const limit = limitOf(c, 200, 500);
+    const items = this.#nodes().filter((node) => node.typeId === 'skill.entry').map((node) => ({ id: node.id, name: node.data?.name ?? null, description: node.data?.description ?? '', state: node.state, revision: node.revision, tags: [...(node.data?.tags ?? [])], revHash: node.data?.revHash ?? null, files: Array.isArray(node.data?.files) ? node.data.files.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size })) : [], updatedAt: node.updatedAt, actions: SKILL_ACTIONS[node.state] ?? [] }));
+    items.sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    return { generatedAt: this.#stamp(), total: items.length, items: items.slice(0, limit) };
+  }
+
+  runtimeTrace(options = {}) {
+    const c = validateOptions(options, ['limit']); const limit = limitOf(c, 50, 200);
+    const runs = [...this.#governance.listRuns({})].sort((a, b) => String(b.startedAt ?? '').localeCompare(String(a.startedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, limit);
+    const allOutbox = this.#graph.listOutbox({});
+    const outbox = allOutbox.slice(Math.max(0, allOutbox.length - limit)).reverse().map((row) => ({ id: row.id, eventType: row.eventType, subjectId: row.subjectId, revision: row.revision, payload: row.payload, createdAt: row.createdAt, processedAt: row.processedAt ?? null }));
+    return { generatedAt: this.#stamp(), runs, outbox };
+  }
+
+  controls(options = {}) {
+    validateOptions(options, []);
+    const switches = this.#switches.snapshot().map((entry) => ({ id: entry.id, title: entry.title, owner: entry.owner, default: entry.default, enabled: entry.enabled, override: entry.override, dependsOn: entry.dependsOn }));
+    return { generatedAt: this.#stamp(), switches, enabled: switches.filter((entry) => entry.enabled).length, disabled: switches.filter((entry) => !entry.enabled).length };
+  }
+
+  getView(name, options = {}) {
+    const names = { overview: 'overview', starMap: 'starMap', knowledgeTree: 'knowledgeTree', inbox: 'inbox', skillManager: 'skillManager', runtimeTrace: 'runtimeTrace', controls: 'controls' };
+    if (!text(name) || !Object.prototype.hasOwnProperty.call(names, name)) throw new ViewApiError('VIEW_UNKNOWN', 'unknown view: ' + String(name));
+    return this[names[name]](options);
+  }
+}

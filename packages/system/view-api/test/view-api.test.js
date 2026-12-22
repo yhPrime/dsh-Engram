@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createKernel } from '../../../engram-kernel/src/index.js';
+import { sqliteStorePlugin } from '../../sqlite-store/src/index.js';
+import { contentFsPlugin } from '../../content-fs/src/index.js';
+import { schemaRegistryPlugin } from '../../schema-registry/src/index.js';
+import { gamGraphPlugin } from '../../gam-graph/src/index.js';
+import { writeGatePlugin } from '../../write-gate/src/index.js';
+import { governancePlugin } from '../../governance/src/index.js';
+import { featureSwitchHubPlugin } from '../../feature-switch-hub/src/index.js';
+import { memoryPackPlugin } from '../../../packs/memory/src/index.js';
+import { experiencePackPlugin } from '../../../packs/experience/src/index.js';
+import { skillPackPlugin } from '../../../packs/skill/src/index.js';
+import { viewApiPlugin, VIEW_API_SERVICE, ViewApiError } from '../src/index.js';
+
+async function boot(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-k7-view-'));
+  const kernel = createKernel();
+  t.after(async () => { try { await kernel.dispose(); } catch {} fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); });
+  await kernel.plugin(sqliteStorePlugin, { dataRoot: root }).whenReady();
+  await kernel.plugin(contentFsPlugin, { dataRoot: root }).whenReady();
+  await kernel.plugin(schemaRegistryPlugin).whenReady();
+  await kernel.plugin(gamGraphPlugin).whenReady();
+  await kernel.plugin(writeGatePlugin).whenReady();
+  await kernel.plugin(governancePlugin).whenReady();
+  await kernel.plugin(featureSwitchHubPlugin).whenReady();
+  await kernel.plugin(memoryPackPlugin).whenReady();
+  await kernel.plugin(experiencePackPlugin).whenReady();
+  await kernel.plugin(skillPackPlugin).whenReady();
+  await kernel.plugin(viewApiPlugin).whenReady();
+  return { kernel, root, memory: kernel.ctx.get('memoryPack'), experience: kernel.ctx.get('experiencePack'), skill: kernel.ctx.get('skillPack'), writeGate: kernel.ctx.get('writeGate'), governance: kernel.ctx.get('governance'), graph: kernel.ctx.get('gamGraph'), switches: kernel.ctx.get('featureSwitches'), views: kernel.ctx.get(VIEW_API_SERVICE) };
+}
+function vErr(code) { return (error) => error instanceof ViewApiError && error.code === code; }
+function move(b, node, toState) { return b.writeGate.submit({ kind: 'node.transition', nodeId: node.id, expectedRevision: node.revision, toState, actor: 'view-test' }); }
+async function fixture(b) {
+  const active = b.memory.capture({ text: 'Memory active body unique', title: 'Active Memory', theme: 'storage' });
+  const am = move(b, active, 'active');
+  const mc = b.memory.capture({ text: 'Memory candidate review me', title: 'Candidate Memory' });
+  const ec = b.experience.capture({ text: 'Experience candidate review me', title: 'Candidate Experience', conditions: ['windows'], tags: ['review'] });
+  const ev = b.experience.capture({ text: 'Experience verified review me', title: 'Verified Experience', conditions: ['node'] });
+  const verified = move(b, ev, 'verified');
+  const sd = b.skill.draft({ name: 'Draft Skill', description: 'Skill review draft', body: '## Steps\nDraft body.', tags: ['ui'] });
+  const sa = b.skill.draft({ name: 'Active Skill', description: 'Active skill', body: '## Use\nActive body.' });
+  const activeSkill = b.skill.activate({ nodeId: sa.id, expectedRevision: sa.revision, reviewer: 'view-test' });
+  b.graph.addEdge({ fromId: am.id, relation: 'related-to', toId: ec.id, actor: 'view-test' });
+  return { am, mc, ec, verified, sd, activeSkill };
+}
+
+test('overview, starMap and knowledgeTree are consistent read-only DTOs with all states, shapes and themes', async (t) => {
+  const b = await boot(t); await fixture(b);
+  const before = { nodes: b.graph.listNodes({}).length, edges: b.graph.listEdges({}).length, runs: b.governance.listRuns({}).length, outbox: b.graph.listOutbox({}).length };
+  const ov = b.views.overview();
+  assert.equal(ov.totalNodes, 6); assert.equal(ov.byType['memory.fact'], 2); assert.equal(ov.byType['experience.lesson'], 2); assert.equal(ov.byType['skill.entry'], 2);
+  assert.equal(ov.byState.candidate, 2); assert.equal(ov.byState.draft, 1); assert.equal(ov.byState.active, 2); assert.equal(ov.byState.verified, 1); assert.equal(ov.totalEdges, 1);
+  const map = b.views.starMap();
+  assert.equal(map.root.shape, 'icosahedron'); assert.equal(map.nodes.length, 6); assert.equal(map.edges.length, 1);
+  assert.equal(map.nodes.find((n) => n.typeId === 'memory.fact').shape, 'octahedron');
+  assert.equal(map.nodes.find((n) => n.typeId === 'experience.lesson').shape, 'cube');
+  assert.equal(map.nodes.find((n) => n.typeId === 'skill.entry').shape, 'icosahedron');
+  assert.ok(map.themes.find((th) => th.theme === 'storage' && th.shape === 'dodecahedron' && th.count === 1));
+  assert.ok(map.themes.find((th) => th.theme === null && th.label === 'Uncategorized'));
+  assert.equal(map.nodes.some((n) => 'data' in n), false);
+  const tree = b.views.knowledgeTree();
+  const storage = tree.themes.find((th) => th.theme === 'storage'); assert.equal(storage.count, 1);
+  assert.equal(storage.children[0].typeId, 'memory.fact'); assert.equal(storage.children[0].nodes[0].title, 'Active Memory');
+  const after = { nodes: b.graph.listNodes({}).length, edges: b.graph.listEdges({}).length, runs: b.governance.listRuns({}).length, outbox: b.graph.listOutbox({}).length };
+  assert.deepEqual(after, before);
+});
+
+test('inbox returns only pending work with action hints and honors limit/state boundaries', async (t) => {
+  const b = await boot(t); await fixture(b);
+  const inbox = b.views.inbox();
+  assert.equal(inbox.total, 4);
+  const byId = new Map(inbox.items.map((item) => [item.id, item]));
+  const ids = new Set(inbox.items.map((item) => item.id));
+  assert.equal(ids.has('does-not-exist'), false);
+  const memoryCandidate = inbox.items.find((item) => item.typeId === 'memory.fact' && item.state === 'candidate');
+  const expVerified = inbox.items.find((item) => item.typeId === 'experience.lesson' && item.state === 'verified');
+  const skillDraft = inbox.items.find((item) => item.typeId === 'skill.entry' && item.state === 'draft');
+  assert.ok(memoryCandidate && memoryCandidate.actions.includes('promote'));
+  assert.ok(expVerified && expVerified.actions.includes('activate'));
+  assert.ok(skillDraft && skillDraft.actions.includes('activate'));
+  assert.equal(inbox.items.some((item) => item.state === 'active'), false);
+  assert.ok(inbox.items.every((item) => typeof item.excerpt === 'string'));
+  assert.equal(b.views.inbox({ limit: 2 }).items.length, 2);
+  assert.throws(() => b.views.inbox({ limit: 0 }), vErr('VIEW_INVALID'));
+  assert.throws(() => b.views.inbox({ bogus: true }), vErr('VIEW_INVALID'));
+  assert.equal(b.views.overview().byState.candidate, 2, 'inbox read did not mutate');
+});
+
+test('skillManager lists skill states/actions without body and runtimeTrace/controls are read-only', async (t) => {
+  const b = await boot(t); await fixture(b);
+  const skills = b.views.skillManager();
+  assert.equal(skills.total, 2);
+  const draft = skills.items.find((item) => item.state === 'draft'); const active = skills.items.find((item) => item.state === 'active');
+  assert.equal(draft.name, 'Draft Skill'); assert.deepEqual(draft.actions, ['activate', 'retire']);
+  assert.ok(active.actions.includes('deprecate') && active.actions.includes('revise'));
+  assert.equal(skills.items.some((item) => 'body' in item), false);
+  b.governance.startRun({ id: 'run-1', kind: 'test', cursorBefore: { n: 1 } });
+  b.governance.finishRun({ id: 'run-1', status: 'succeeded', cursorAfter: { n: 2 }, stats: { ok: 1 } });
+  b.governance.startRun({ id: 'run-2', kind: 'test', cursorBefore: null });
+  b.governance.finishRun({ id: 'run-2', status: 'succeeded', cursorAfter: null, stats: {} });
+  const trace = b.views.runtimeTrace({ limit: 2 });
+  assert.equal(trace.runs.length, 2); assert.equal(trace.runs[0].id, 'run-2'); assert.ok(trace.outbox.length <= 2);
+  assert.ok(trace.outbox.every((row) => typeof row.eventType === 'string' && row.createdAt));
+  const controls = b.views.controls();
+  assert.ok(controls.switches.some((sw) => sw.id === 'memory.pack')); assert.equal(controls.enabled + controls.disabled, controls.switches.length);
+  const before = JSON.stringify([b.graph.listNodes({}), b.graph.listEdges({}), b.governance.listRuns({})]);
+  b.views.starMap(); b.views.knowledgeTree(); b.views.inbox(); b.views.skillManager(); b.views.runtimeTrace(); b.views.controls(); b.views.overview();
+  assert.equal(JSON.stringify([b.graph.listNodes({}), b.graph.listEdges({}), b.governance.listRuns({})]), before);
+});
+
+test('getView validates names/options and dispatches the same DTOs', async (t) => {
+  const b = await boot(t); await fixture(b);
+  const direct = b.views.inbox(); const viaGetView = b.views.getView('inbox');
+  assert.deepEqual(viaGetView.items, direct.items); assert.equal(viaGetView.total, direct.total);
+  assert.equal(b.views.getView('overview').totalNodes, 6);
+  assert.throws(() => b.views.getView('nope'), vErr('VIEW_UNKNOWN'));
+  assert.throws(() => b.views.getView('nope', {}), vErr('VIEW_UNKNOWN'));
+  assert.throws(() => b.views.getView('inbox', { limit: '2' }), vErr('VIEW_INVALID'));
+  assert.throws(() => b.views.inbox({ state: 'candidate' }), vErr('VIEW_INVALID'));
+});

@@ -20,6 +20,11 @@ import {
   SLEEP_RUNTIME_METHODS,
   K5_CONTRACTS,
   K6_CONTRACTS,
+  VIEW_API_CONTRACT,
+  VIEW_API_METHODS,
+  UI_SHELL_CONTRACT,
+  UI_SHELL_METHODS,
+  K7_CONTRACTS,
   FEATURE_SWITCH_HUB_CONTRACT,
   FEATURE_SWITCH_HUB_METHODS,
   GAM_GRAPH_CONTRACT,
@@ -178,4 +183,14 @@ test('K6 contract descriptors freeze sleep runtime method surface', () => {
   assert.deepEqual([...SLEEP_RUNTIME_METHODS], ['status', 'getCursor', 'run']);
   assert.deepEqual(K6_CONTRACTS, [SLEEP_RUNTIME_CONTRACT]);
   assert.ok(Object.isFrozen(SLEEP_RUNTIME_CONTRACT)); assert.ok(Object.isFrozen(SLEEP_RUNTIME_METHODS)); assert.ok(Object.isFrozen(K6_CONTRACTS));
+});
+
+
+test('K7 contract descriptors freeze view-api and ui-shell method surfaces', () => {
+  assert.deepEqual(VIEW_API_CONTRACT, { id: 'engram.view.api', version: '1.0.0' });
+  assert.deepEqual(UI_SHELL_CONTRACT, { id: 'engram.ui.shell', version: '1.0.0' });
+  assert.deepEqual([...VIEW_API_METHODS], ['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls', 'getView']);
+  assert.deepEqual([...UI_SHELL_METHODS], ['bootstrap', 'getView', 'listContributions', 'registerContribution']);
+  assert.deepEqual(K7_CONTRACTS, [VIEW_API_CONTRACT, UI_SHELL_CONTRACT]);
+  assert.ok(Object.isFrozen(K7_CONTRACTS)); assert.ok(Object.isFrozen(VIEW_API_METHODS)); assert.ok(Object.isFrozen(UI_SHELL_METHODS));
 });

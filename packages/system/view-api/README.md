@@ -1,0 +1,18 @@
+# engram-view-api · K7a
+
+Read-only View API for Engram v5 UI workbenches. It composes plain DTOs from gamGraph, governance and feature-switch snapshots; it never writes GAM/governance/SQLite and does not expose a database handle to the UI.
+
+## Service
+
+Plugin: `viewApiPlugin` → `viewApi`; injects `gamGraph, governance, featureSwitches`. Contract `engram.view.api`, methods: `overview, starMap, knowledgeTree, inbox, skillManager, runtimeTrace, controls, getView`. All methods are sync and read-only; `getView(name, options)` accepts exactly those view method names. `ViewApiError` codes: `VIEW_INVALID` (options/constructor), `VIEW_UNKNOWN` (getView).
+
+- `overview()`: `{generatedAt,totalNodes,byType,byState,byTheme,totalEdges,totalOutbox}`.
+- `starMap()`: `{generatedAt,root:{id:'engram-root',title:'Engram',shape:'icosahedron'},themes:[{id,theme,label,shape:'dodecahedron',count}],nodes:[{id,typeId,schemaVersion,state,revision,title,theme,themeId,shape,updatedAt}],edges:[{id,fromId,toId,relation}]}`. Shapes: memory `octahedron`, experience `cube`, skill `icosahedron`, unknown `sphere`. Themes are `theme-<sha256 prefix>`; null theme is labeled `Uncategorized` and still gets a theme id.
+- `knowledgeTree()`: `{themes:[{themeId,theme,label,count,children:[{typeId,label,shape,count,nodes:[{id,title,state,revision}]}]}]}` grouped by theme then type.
+- `inbox({limit?=100})`: only pending review states (memory candidate; experience candidate/verified; skill draft) with action hints and a text/description excerpt (240 chars); `{total,items:[{id,typeId,state,revision,title,theme,excerpt,updatedAt,actions}]}`. Not an authority; actions are hints.
+- `skillManager({limit?=200})`: all skill.entry DTOs `{id,name,description,state,revision,tags,revHash,files,updatedAt,actions}`; no body.
+- `runtimeTrace({limit?=50})`: latest governance runs (all kinds) and latest GAM outbox rows, newest first, bounded by limit 1..200; includes outbox payload.
+- `controls()`: all current feature-switch descriptors (`id,title,owner,default,enabled,override,dependsOn`), enabled/disabled counts.
+- limits: inbox 1..500, skillManager 1..500, runtimeTrace 1..200. Unknown options → `VIEW_INVALID`. DTOs are constructed copies; callers mutating them cannot affect GAM. No state-changing methods in this package.
+
+The view API is intentionally domain-aware but storage-agnostic: no sqliteStore injection. No write, no migration. UI rendering and real Client Adapter contribution mounting are later (K7b/K8). Test: `node --test "test/*.test.js"`.
