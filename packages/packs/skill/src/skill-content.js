@@ -21,8 +21,9 @@ export function buildManifest(entries) {
   const seen = new Set();
   const manifest = entries.map((entry) => {
     const filePath = validateSkillFile(entry.path);
-    if (seen.has(filePath)) throw new SkillPackError('SKILL_INVALID', 'duplicate file path: ' + filePath);
-    seen.add(filePath);
+    const fold = filePath.toLowerCase();
+    if (seen.has(fold)) throw new SkillPackError('SKILL_INVALID', 'duplicate file path (case-insensitive): ' + filePath);
+    seen.add(fold);
     const bytes = Buffer.isBuffer(entry.bytes) ? entry.bytes : Buffer.from(entry.bytes);
     return Object.freeze({ path: filePath, sha256: sha256Bytes(bytes), size: bytes.length });
   }).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
@@ -64,8 +65,11 @@ export class SkillContentStore {
   writeVersion({ skillId, revHash, files }) {
     const dir = this.versionDir(skillId, revHash);
     if (!Array.isArray(files) || files.length === 0) throw new SkillPackError('SKILL_INVALID', 'content files must be a non-empty array');
-    const entries = files.map((file) => ({ path: validateSkillFile(file.path), bytes: Buffer.isBuffer(file.bytes) ? file.bytes : Buffer.from(file.bytes) }));
-    if (new Set(entries.map((e) => e.path)).size !== entries.length) throw new SkillPackError('SKILL_INVALID', 'duplicate content file path');
+    const entries = files.map((file) => {
+      const bytes = Buffer.isBuffer(file.bytes) ? file.bytes : Buffer.from(file.bytes);
+      return { path: validateSkillFile(file.path), bytes, sha256: sha256Bytes(bytes), size: bytes.length };
+    });
+    if (new Set(entries.map((e) => e.path.toLowerCase())).size !== entries.length) throw new SkillPackError('SKILL_INVALID', 'duplicate content file path (case-insensitive)');
     if (fs.existsSync(dir)) {
       this.#verifiedExisting(dir, entries);
       return { directory: dir, created: false };
@@ -93,13 +97,19 @@ export class SkillContentStore {
       }
     } catch (error) {
       try { fs.rmSync(temp, { recursive: true, force: true, maxRetries: 2, retryDelay: 20 }); } catch {}
+      this.#pruneParent(parent);
       throw error;
     }
+  }
+
+  #pruneParent(parent) {
+    try { fs.rmdirSync(parent); } catch {}
   }
 
   removeVersion(skillId, revHash) {
     const dir = this.versionDir(skillId, revHash);
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 2, retryDelay: 20 });
+    this.#pruneParent(path.dirname(dir));
     return dir;
   }
 

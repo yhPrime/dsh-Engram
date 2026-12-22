@@ -74,6 +74,7 @@ test('draft rejects invalid metadata, unsafe script paths and duplicates without
   assert.throws(() => pack.draft({ ...BASE, scripts: [{ path: 'scripts/../outside.js', content: 'x' }] }), err('SKILL_INVALID'));
   assert.throws(() => pack.draft({ ...BASE, scripts: [{ path: 'other/check.mjs', content: 'x' }] }), err('SKILL_INVALID'));
   assert.throws(() => pack.draft({ ...BASE, scripts: [{ path: 'scripts/a.js', content: 'a' }, { path: 'scripts/a.js', content: 'b' }] }), err('SKILL_INVALID'));
+  assert.throws(() => pack.draft({ ...BASE, scripts: [{ path: 'scripts/A.js', content: 'a' }, { path: 'scripts/a.js', content: 'b' }] }), err('SKILL_INVALID'));
   assert.equal(fs.existsSync(path.join(root, 'content', 'skills')) ? fs.readdirSync(path.join(root, 'content', 'skills')).length : 0, 0);
 });
 
@@ -182,4 +183,23 @@ test('list excludes other schema versions and get rejects wrong types/versions; 
   const fake = graph.createNode({ typeId: 'other.type', schemaVersion: 1, state: 'x', data: {} });
   assert.throws(() => pack.get(fake.id), err('SKILL_WRONG_TYPE'));
   assert.throws(() => pack.get('missing'), err('SKILL_NODE_NOT_FOUND'));
+});
+
+test('revise to content already present in history reuses the existing revision directory instead of failing', async (t) => {
+  const { pack, root } = await boot(t);
+  let node = pack.draft(BASE);
+  const firstHash = node.data.revHash;
+  const firstRevision = node.revision;
+  node = pack.revise({ nodeId: node.id, expectedRevision: firstRevision, ...BASE });
+  assert.equal(node.data.revHash, firstHash);
+  assert.equal(node.state, 'draft');
+  assert.equal(node.revision, firstRevision + 1);
+  assert.equal(fs.readdirSync(path.join(root, 'content', 'skills', node.id)).length, 1);
+  node = pack.revise({ nodeId: node.id, expectedRevision: node.revision, ...BASE, body: 'Different body.' });
+  const secondHash = node.data.revHash;
+  assert.notEqual(secondHash, firstHash);
+  node = pack.revise({ nodeId: node.id, expectedRevision: node.revision, ...BASE });
+  assert.equal(node.data.revHash, firstHash);
+  assert.equal(fs.readdirSync(path.join(root, 'content', 'skills', node.id)).length, 2);
+  assert.equal(pack.history(node.id).length, 4);
 });
