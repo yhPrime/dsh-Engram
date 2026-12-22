@@ -14,6 +14,9 @@ import {
   EMBEDDING_LOCAL_METHODS,
   INDEX_ENGINE_CONTRACT,
   INDEX_ENGINE_METHODS,
+  DISCLOSURE_GATE_CONTRACT,
+  DISCLOSURE_GATE_METHODS,
+  K5_CONTRACTS,
   FEATURE_SWITCH_HUB_CONTRACT,
   FEATURE_SWITCH_HUB_METHODS,
   GAM_GRAPH_CONTRACT,
@@ -156,4 +159,12 @@ test('K5a contract descriptors freeze embedding-local and index-engine method su
   assert.deepEqual([...INDEX_ENGINE_METHODS], ['upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical', 'searchSemantic', 'expandNeighbors', 'stats']);
   assert.ok(Object.isFrozen(EMBEDDING_LOCAL_CONTRACT)); assert.ok(Object.isFrozen(INDEX_ENGINE_CONTRACT));
   assert.ok(Object.isFrozen(EMBEDDING_LOCAL_METHODS)); assert.ok(Object.isFrozen(INDEX_ENGINE_METHODS));
+});
+
+
+test('K5b contract descriptors freeze disclosure gate and the complete K5 set', () => {
+  assert.deepEqual(DISCLOSURE_GATE_CONTRACT, { id: 'engram.disclosure', version: '1.0.0' });
+  assert.deepEqual([...DISCLOSURE_GATE_METHODS], ['status', 'propose', 'open', 'find', 'read', 'feedback']);
+  assert.deepEqual(K5_CONTRACTS, [EMBEDDING_LOCAL_CONTRACT, INDEX_ENGINE_CONTRACT, DISCLOSURE_GATE_CONTRACT]);
+  assert.ok(Object.isFrozen(DISCLOSURE_GATE_CONTRACT)); assert.ok(Object.isFrozen(DISCLOSURE_GATE_METHODS)); assert.ok(Object.isFrozen(K5_CONTRACTS));
 });

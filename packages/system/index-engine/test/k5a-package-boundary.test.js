@@ -279,7 +279,8 @@ test('public K5a export surfaces resolve by package name, match by-path imports 
   assert.ok(Object.isFrozen(contracts.INDEX_ENGINE_METHODS));
   assert.throws(() => { contracts.EMBEDDING_LOCAL_METHODS.push('extra'); }, TypeError);
   assert.throws(() => { contracts.INDEX_ENGINE_METHODS.push('extra'); }, TypeError);
-  assert.equal(contracts.K5_CONTRACTS, undefined, 'K5_CONTRACTS is intentionally deferred until the disclosure slice lands');
+  assert.deepEqual(contracts.K5_CONTRACTS.map((entry) => entry.id), ['engram.embedding.local', 'engram.index', 'engram.disclosure']);
+  assert.ok(Object.isFrozen(contracts.K5_CONTRACTS));
   for (const group of [contracts.K1_CONTRACTS, contracts.K2_CONTRACTS, contracts.K3_CONTRACTS, contracts.K4_CONTRACTS]) {
     assert.equal(group.includes(contracts.EMBEDDING_LOCAL_CONTRACT), false);
     assert.equal(group.includes(contracts.INDEX_ENGINE_CONTRACT), false);
