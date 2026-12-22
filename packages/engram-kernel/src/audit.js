@@ -6,11 +6,15 @@ export class AuditLog {
   #sequence = 0;
 
   append(type, detail = {}) {
-    if (typeof type !== 'string' || type.length === 0) {
+    if (typeof type !== 'string' || type.trim().length === 0) {
       throw new TypeError('audit type must be a non-empty string');
     }
-    const entry = Object.freeze({
-      ...detail,
+    if (detail === null || typeof detail !== 'object' || Array.isArray(detail)) {
+      throw new TypeError('audit detail must be a plain object');
+    }
+    const payload = structuredClone(detail);
+    const entry = deepFreeze({
+      ...payload,
       seq: ++this.#sequence,
       type,
       at: new Date().toISOString(),
@@ -20,7 +24,7 @@ export class AuditLog {
   }
 
   list() {
-    return this.#entries.map((entry) => ({ ...entry }));
+    return this.#entries.map((entry) => structuredClone(entry));
   }
 
   get size() {
@@ -32,4 +36,12 @@ export class AuditLog {
     this.#entries = [];
     return count;
   }
+}
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Reflect.ownKeys(value)) deepFreeze(value[key]);
+  }
+  return value;
 }

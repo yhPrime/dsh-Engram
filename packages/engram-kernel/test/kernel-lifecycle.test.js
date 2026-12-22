@@ -246,3 +246,24 @@ test('normalizeConfig runs before apply and a validation error is contained as f
   assert.equal(bad.error.name, 'RangeError');
   await kernel.dispose();
 });
+
+test('the default startup timeout is 30 seconds', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const kernel = createKernel();
+  try {
+    const hanging = kernel.plugin({ name: 'default-timeout', apply() { return new Promise(() => {}); } });
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    assert.equal(hanging.state, 'starting');
+    t.mock.timers.tick(29_999);
+    await Promise.resolve();
+    assert.equal(hanging.state, 'starting');
+    t.mock.timers.tick(1);
+    await assert.rejects(hanging.whenReady(), (error) => error.code === 'PLUGIN_TIMEOUT');
+    assert.equal(hanging.state, 'failed');
+    assert.match(hanging.error.message, /30000ms/);
+    assert.equal(hanging.signal.aborted, true);
+  } finally {
+    await kernel.dispose();
+    t.mock.timers.reset();
+  }
+});

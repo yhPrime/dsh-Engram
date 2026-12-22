@@ -9,24 +9,39 @@ export const FEATURE_SWITCH_REQUIRED_FIELDS = Object.freeze([
 
 // JSON Schema mirror of the K0 validator; the runtime validator stays authoritative
 // for dependency existence, which JSON Schema cannot express without instance data.
-export const FEATURE_SWITCH_SCHEMA = Object.freeze({
+export const FEATURE_SWITCH_SCHEMA = deepFreeze({
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'Engram Feature Switch Entry',
   type: 'object',
   required: FEATURE_SWITCH_REQUIRED_FIELDS,
   properties: {
     id: { type: 'string', pattern: '^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$' },
-    title: { type: 'string', minLength: 1 },
-    owner: { type: 'string', minLength: 1 },
+    title: { type: 'string', minLength: 1, pattern: '\\S' },
+    owner: { type: 'string', minLength: 1, pattern: '\\S' },
     default: { type: 'boolean' },
     effect: {
       type: 'object',
       required: ['frontend', 'backend'],
-      properties: { frontend: { type: 'string', minLength: 1 }, backend: { type: 'string', minLength: 1 } },
+      properties: {
+        frontend: { type: 'string', minLength: 1, pattern: '\\S' },
+        backend: { type: 'string', minLength: 1, pattern: '\\S' },
+      },
     },
-    dependsOn: { type: 'array', items: { type: 'string', minLength: 1 }, uniqueItems: true },
+    dependsOn: {
+      type: 'array',
+      items: { type: 'string', minLength: 1, pattern: '\\S' },
+      uniqueItems: true,
+    },
   },
 });
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Reflect.ownKeys(value)) deepFreeze(value[key]);
+  }
+  return value;
+}
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
@@ -54,12 +69,19 @@ export function validateSwitchEntry(entry) {
     if (!Array.isArray(entry.dependsOn)) {
       issues.push('dependsOn must be an array');
     } else {
-      if (entry.dependsOn.some((dep) => !isNonEmptyString(dep))) {
-        issues.push('dependsOn must contain non-empty strings');
+      let invalid = false;
+      let duplicate = false;
+      const seen = new Set();
+      for (let index = 0; index < entry.dependsOn.length; index += 1) {
+        if (!(index in entry.dependsOn) || !isNonEmptyString(entry.dependsOn[index])) {
+          invalid = true;
+          continue;
+        }
+        if (seen.has(entry.dependsOn[index])) duplicate = true;
+        else seen.add(entry.dependsOn[index]);
       }
-      if (new Set(entry.dependsOn).size !== entry.dependsOn.length) {
-        issues.push('dependsOn must not contain duplicates');
-      }
+      if (invalid) issues.push('dependsOn must contain non-empty strings');
+      if (duplicate) issues.push('dependsOn must not contain duplicates');
     }
   }
   return issues;

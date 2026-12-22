@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Self-owned Engram kernel: scoped DI, plugin lifecycle, capability slots, contracts and feature-switch validation",
+  "license": "MIT",
   "exports": {
     ".": "./src/index.js"
   },

@@ -14,6 +14,15 @@ function publicProvider(entry) {
   });
 }
 
+function snapshotContractForAudit(contract) {
+  if (!contract || typeof contract !== 'object' || Array.isArray(contract)) return null;
+  return { id: contract.id, version: contract.version };
+}
+
+function auditProviderId(providerId) {
+  return typeof providerId === 'function' || typeof providerId === 'symbol' ? String(providerId) : providerId;
+}
+
 export class CapabilitySlot {
   #id;
   #contract;
@@ -48,7 +57,7 @@ export class CapabilitySlot {
   }
 
   offer(input, owner) {
-    if (!input || typeof input !== 'object') {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
       throw new KernelError('CAPABILITY_INVALID', 'capability provider must be an object');
     }
     if (!isNonEmptyString(input.id)) {
@@ -67,10 +76,14 @@ export class CapabilitySlot {
     if (wrongContract || wrongVersion) {
       const reason = wrongContract ? 'contract-mismatch' : 'contract-version-mismatch';
       this.#audit.append('capability.rejected', {
-        slotId: this.#id, providerId: input.id, reason, contract: contract ?? null,
+        slotId: this.#id, providerId: input.id, reason, contract: snapshotContractForAudit(contract),
       });
       throw new KernelError('CAPABILITY_CONTRACT_MISMATCH',
         `provider ${input.id} is incompatible with ${this.#id} ${this.#contract.id}@${this.#contract.version}`);
+    }
+
+    if (owner !== undefined && (!owner || typeof owner.effect !== 'function')) {
+      throw new KernelError('CAPABILITY_INVALID_OWNER', 'capability owner must be a context with effect()');
     }
 
     const entry = {
@@ -97,21 +110,17 @@ export class CapabilitySlot {
     }
 
     let released = false;
-    const slot = this;
     const lease = Object.freeze({
       id: entry.id,
       slotId: this.#id,
-      release() {
+      release: () => {
         if (released) return false;
         released = true;
-        return slot.release(entry.id);
+        if (this.#providers.get(entry.id) !== entry) return false;
+        return this.release(entry.id);
       },
     });
     if (owner !== undefined) {
-      if (!owner || typeof owner.effect !== 'function') {
-        lease.release();
-        throw new KernelError('CAPABILITY_INVALID_OWNER', 'capability owner must be a context with effect()');
-      }
       try {
         owner.effect(() => () => lease.release());
       } catch (error) {
@@ -123,9 +132,12 @@ export class CapabilitySlot {
   }
 
   switchTo(providerId) {
-    if (this.#activeId === providerId) return false;
+    if (this.#activeId !== null && this.#activeId === providerId) return false;
     if (!this.#providers.has(providerId)) {
-      throw new KernelError('CAPABILITY_UNKNOWN_PROVIDER', `provider not offered: ${providerId}`);
+      this.#audit.append('capability.rejected', {
+        slotId: this.#id, providerId: auditProviderId(providerId), reason: 'unknown-provider',
+      });
+      throw new KernelError('CAPABILITY_UNKNOWN_PROVIDER', `provider not offered: ${String(providerId)}`);
     }
     const from = this.#activeId;
     this.#activeId = providerId;
@@ -165,17 +177,20 @@ export class CapabilityRegistry {
   }
 
   defineSlot(input) {
-    if (!input || typeof input !== 'object' || !isNonEmptyString(input.id)) {
+    if (!input || typeof input !== 'object' || Array.isArray(input) || !isNonEmptyString(input.id)) {
       throw new KernelError('CAPABILITY_INVALID', 'slot id must be a non-empty string');
     }
     const contract = input.contract;
-    if (!contract || typeof contract !== 'object' || !isNonEmptyString(contract.id)) {
+    if (!contract || typeof contract !== 'object' || Array.isArray(contract) || !isNonEmptyString(contract.id)) {
       throw new KernelError('CAPABILITY_INVALID', 'slot contract must have a non-empty id');
     }
     if (!parseVersion(contract.version)) {
       throw new KernelError('CAPABILITY_INVALID', 'slot contract version must be major.minor.patch');
     }
     if (this.#slots.has(input.id)) {
+      this.#audit.append('capability.rejected', {
+        slotId: input.id, reason: 'duplicate-slot',
+      });
       throw new KernelError('CAPABILITY_DUPLICATE_SLOT', `capability slot already defined: ${input.id}`);
     }
     const frozenContract = Object.freeze({ id: contract.id, version: contract.version });

@@ -16,7 +16,9 @@ export function parseVersion(value) {
   if (typeof value !== 'string') return null;
   const match = VERSION_PATTERN.exec(value);
   if (!match) return null;
-  return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+  const parsed = { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+  return Number.isSafeInteger(parsed.major) && Number.isSafeInteger(parsed.minor)
+    && Number.isSafeInteger(parsed.patch) ? parsed : null;
 }
 
 export function isVersionCompatible(required, offered) {
