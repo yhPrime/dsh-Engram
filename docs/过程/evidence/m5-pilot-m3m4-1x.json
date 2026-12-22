@@ -1,0 +1,1963 @@
+{
+  "tool": "tools/continuity/m5/m5-benchmark.mjs",
+  "toolVersion": 1,
+  "generatorVersion": 1,
+  "kind": "m5-formal-benchmark-synthetic",
+  "m5Accepted": false,
+  "notM5Gate": true,
+  "label": "m5-1x-mxu59n6x-26148",
+  "scale": 1,
+  "seed": {
+    "m3": {
+      "realizedCounts": {
+        "memoryItems": 480,
+        "deliverables": 120,
+        "reports": 96,
+        "decisions": 72,
+        "commits": 48,
+        "reportTotal": 576,
+        "document": 120,
+        "totalItems": 816,
+        "scopeCount": 24,
+        "recipeCountsUsedVerbatim": {
+          "memoryItems": 480,
+          "versionsPerItemAvg": 1.5,
+          "linksPerItem": 3,
+          "deliverables": 120,
+          "reports": 96,
+          "decisions": 72,
+          "commits": 48,
+          "embeddingsPerItem": 1,
+          "scopeCount": 24,
+          "exactVectorBaseline": true
+        }
+      },
+      "upsertWallMs": 8838.8258,
+      "upsertStatsMs": {
+        "n": 816,
+        "min": 3.2495,
+        "p50": 8.7537,
+        "p95": 20.9299,
+        "p99": 49.349,
+        "max": 112.2082,
+        "mean": 10.7471
+      },
+      "mappingNote": "memoryItems materialized as report items; plus deliverables as document, plus separate reports/decisions/commits. This is the benchmark concrete fixture mapping, not a claim of production producer counts.",
+      "vectors": {
+        "model": {
+          "modelId": "m5-synthetic-mini",
+          "modelVersion": "v1",
+          "dim": 32
+        },
+        "dim": 32,
+        "explicitlyPutVectors": 816,
+        "putBatchesOf256WallMs": 277.6112,
+        "stateSet": true,
+        "producerNote": "Explicit deterministic synthetic vectors.put after verified item upserts; no production embedding producer or model-quality claim."
+      }
+    },
+    "m4": {
+      "realizedCounts": {
+        "ordinaryMemories": 240,
+        "pinnedPreferences": 40,
+        "pendingRuleCandidates": 64,
+        "ruleReviews": 0,
+        "activeRules": 0,
+        "alwaysRules": 0
+      },
+      "fixtureWallMs": 3630.9843,
+      "recipeTargets": {
+        "memories": 240,
+        "versionsPerMemoryAvg": 1.25,
+        "ruleCandidates": 64,
+        "ruleReviews": 80,
+        "pinnedFacts": 40,
+        "alwaysRules": 6,
+        "pinnedHotSetBounded": true,
+        "temperatureMix": {
+          "hot": 0.12,
+          "warm": 0.23,
+          "cold": 0.65
+        }
+      },
+      "deviations": [
+        "No rule review/activation lifecycle fixture was materialized; activeRules/alwaysRules remain 0. listActiveRules is measured as an empty-result hot read only.",
+        "Temperature hot/warm/cold migration was not seeded; lifecycle benchmark covers userNegate/restore persistence only."
+      ],
+      "producerNote": "All memories/rules created through trusted actor.m4.candidates.nominate; unpinned ordinary kinds fact/event/experience, pinned preference auto_pins, pending rule nominations only. No direct M4 SQL fixture writes."
+    }
+  },
+  "startedAt": "2026-12-19T08:17:40.512Z",
+  "finishedAt": "2026-12-19T08:18:15.364Z",
+  "durationMs": 34843.3983,
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "osRelease": "10.0.26300",
+    "node": "v24.22.0",
+    "v8": "13.6.233.17-node.57",
+    "sqlite": "3.53.4",
+    "cpuModel": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "cpuCount": 12,
+    "totalMemoryBytes": 16857817088,
+    "tmpdir": "C:\\Users\\yh\\AppData\\Local\\Temp",
+    "pid": 26148
+  },
+  "commitNote": "Executed against committed dev 6467728e2eeefa373c5cab6059e5aeec3a8cfc20; benchmark verifies working product file hashes separately in report.",
+  "options": {
+    "suite": "m3m4",
+    "scale": 1,
+    "out": "docs/过程/evidence/m5-pilot-m3m4-1x.json",
+    "samples": 120,
+    "warmup": 20,
+    "writes": 30,
+    "burst": 16,
+    "keepTemp": false,
+    "verifyManifest": null,
+    "seed": 2654435769
+  },
+  "tempDir": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m5bench-1x-lg1IeG",
+  "cleanup": {
+    "removed": true,
+    "tempDir": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m5bench-1x-lg1IeG"
+  },
+  "valid": true,
+  "phasesMs": {
+    "open": 607.0983,
+    "seedM3": 9118.3833,
+    "seedM4": 3631.5872,
+    "reads": 15476.0887,
+    "m3Writes": 2370.1324,
+    "m4Writes": 2155.679,
+    "restartVerify": 1004.8246
+  },
+  "components": {
+    "m3": {
+      "tested": false,
+      "reads": {
+        "m3.searchItems_fts_hot": {
+          "category": "hot-read",
+          "reader": "m3",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 5.5475,
+            "p50": 8.5377,
+            "p95": 14.9467,
+            "p99": 17.4331,
+            "max": 20.3346,
+            "mean": 9.2847
+          },
+          "readHashSetDigest": "bd3218846b96dbcec79c15cbf71450e904048bf8c645c04e761d4e88f84d84ad"
+        },
+        "m3.searchItems_fts_cold": {
+          "category": "hot-read",
+          "reader": "m3",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 4.4543,
+            "p50": 7.5062,
+            "p95": 13.2339,
+            "p99": 16.588,
+            "max": 18.2554,
+            "mean": 8.4931
+          },
+          "readHashSetDigest": "ece8bfe5d1696d31d0284b7768b95f781bacd91c5303293245d8fbb1b044f31c"
+        },
+        "m3.searchItems_shortLike_hot": {
+          "category": "hot-read",
+          "reader": "m3",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 2.2514,
+            "p50": 3.3707,
+            "p95": 8.2723,
+            "p99": 11.1252,
+            "max": 11.4124,
+            "mean": 3.9967
+          },
+          "readHashSetDigest": "85cf8968b3ead6f4558408d55727fe98e21f6ad76c7b646918f99693992df443"
+        },
+        "m3.searchExact_vector_hot": {
+          "category": "hot-read",
+          "reader": "m3",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 1.045,
+            "p50": 1.4663,
+            "p95": 4.1679,
+            "p99": 4.9898,
+            "max": 5.9591,
+            "mean": 1.8245
+          },
+          "readHashSetDigest": "d770ea8f5878b046c117969c5e6f78ad6d8caaec404ad5f390fab510915eb6b6"
+        },
+        "m3.getItem_point_hot": {
+          "category": "hot-read",
+          "reader": "m3",
+          "targetCount": 16,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 0.2295,
+            "p50": 0.3427,
+            "p95": 1.1151,
+            "p99": 1.2367,
+            "max": 1.2464,
+            "mean": 0.4394
+          },
+          "readHashSetDigest": "02b233fabd2c6104d1257201fcf15142532aadf48ca34316abaae89ba189c528"
+        },
+        "m3.listByScope_hot": {
+          "category": "hot-read",
+          "reader": "m3",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 1.8434,
+            "p50": 3.2867,
+            "p95": 8.323,
+            "p99": 9.333,
+            "max": 10.106,
+            "mean": 3.9182
+          },
+          "readHashSetDigest": "ca0a90796afd1be9c99159cae61f0053f473b20bf53358147d97f8a127471d70"
+        }
+      },
+      "writes": {
+        "sequential": {
+          "items.upsert_new_roundtrip": {
+            "rounds": 30,
+            "validRounds": 30,
+            "invalidRounds": 0,
+            "valid": true,
+            "errorsSample": [],
+            "statsMs": {
+              "n": 30,
+              "min": 9.8873,
+              "p50": 14.8935,
+              "p95": 56.1432,
+              "p99": 67.2375,
+              "max": 69.2692,
+              "mean": 19.9293
+            },
+            "walObserver": {
+              "generatedFrames": 1286,
+              "generationsObserved": 2,
+              "generationResets": 1,
+              "maxLogicalBytes": 4239512,
+              "maxFileBytes": 4239512,
+              "generatedBytesApprox": 5298384,
+              "generatedBytesPerValidRound": 176612.8,
+              "note": "frame size computed from observed WAL generation; 32 bytes per generation"
+            },
+            "sizesBefore": {
+              "dbBytes": 6127616,
+              "walBytes": 8272,
+              "shmBytes": 32768
+            },
+            "sizesAfter": {
+              "dbBytes": 6225920,
+              "walBytes": 4239512,
+              "shmBytes": 32768
+            },
+            "dbGrowthBytes": 98304,
+            "dbGrowthPerRound": 3276.8,
+            "walFileDeltaBytes": 4231240,
+            "walNote": "automatic checkpoints remain enabled; file delta can undercount raw WAL generation."
+          },
+          "vectors.put_one_roundtrip": {
+            "rounds": 30,
+            "validRounds": 30,
+            "invalidRounds": 0,
+            "valid": true,
+            "errorsSample": [],
+            "statsMs": {
+              "n": 30,
+              "min": 3.6031,
+              "p50": 6.4918,
+              "p95": 10.2278,
+              "p99": 12.1815,
+              "max": 12.6949,
+              "mean": 6.8167
+            },
+            "walObserver": {
+              "generatedFrames": 436,
+              "generationsObserved": 1,
+              "generationResets": 0,
+              "maxLogicalBytes": 1796352,
+              "maxFileBytes": 4239512,
+              "generatedBytesApprox": 1796352,
+              "generatedBytesPerValidRound": 59878.4,
+              "note": "frame size computed from observed WAL generation; 32 bytes per generation"
+            },
+            "sizesBefore": {
+              "dbBytes": 6225920,
+              "walBytes": 4239512,
+              "shmBytes": 32768
+            },
+            "sizesAfter": {
+              "dbBytes": 6225920,
+              "walBytes": 4239512,
+              "shmBytes": 32768
+            },
+            "dbGrowthBytes": 0,
+            "dbGrowthPerRound": 0,
+            "walFileDeltaBytes": 0,
+            "walNote": "automatic checkpoints remain enabled; file delta can undercount raw WAL generation."
+          }
+        },
+        "burst": {
+          "concurrency": 16,
+          "items": [
+            {
+              "itemId": "m3i_e2013893f6079cc2f5e42ae5b230cf8f",
+              "contentHash": "a9127b0318d391927af3c077f5bff61495bfe4955dc1648e546483ed6ba754c1"
+            },
+            {
+              "itemId": "m3i_84b3767f770b8b98405c69b752d5f2c9",
+              "contentHash": "5c3566e4c15d6a99f3fbd843bb7f4e347c62e91ba70af56ed8b0aec351280f8f"
+            },
+            {
+              "itemId": "m3i_adccb6ed6c3c78fd0cbd67686031c395",
+              "contentHash": "8c4a5b7d17123a242eac2f58cf416dcb7bd3175c2317aa4de7a3fb1155e98168"
+            },
+            {
+              "itemId": "m3i_a8fc5150890129522d00f160828bc49c",
+              "contentHash": "0aaef2d4bb74b5ef70d21a5edfcc372913b37d90d01fd97875d15f71d5b08622"
+            },
+            {
+              "itemId": "m3i_7b3d4b09e7253a4cbdff1bea568f30d7",
+              "contentHash": "9bdeb42940fa615479b39e5de274d2524b6d77eccf9716afb512598b2d323909"
+            },
+            {
+              "itemId": "m3i_ed2108db45f3240491ed65a7ba1df5ba",
+              "contentHash": "0eb51b634ee92115217297e82a88bd3f7d5457d51e236b3bb30e3afb7429e69b"
+            },
+            {
+              "itemId": "m3i_a4a4cb9afb57c4b6ff4f821042ef9306",
+              "contentHash": "4429db0289b1dd1648ae2b4f50aa4b7592ec0ec944a111eaa472fadafe6f4659"
+            },
+            {
+              "itemId": "m3i_e6c414865893c4054b367218386ce0b9",
+              "contentHash": "65802ab3392df064987ba8159ca48d32436e3c8cd5b61a5582cb3d0ab8a1eff6"
+            },
+            {
+              "itemId": "m3i_a002f7422aaee252a1821985538ec544",
+              "contentHash": "09e8f55c1cc10fde6a9414261c1921b7b93c464b3fd7266b20b32e353ad67883"
+            },
+            {
+              "itemId": "m3i_a54bf85ad8ff06cd84eb31e7f7a7a083",
+              "contentHash": "d5c60973644a079764f505966a20c915864fac230b228a3996ff025066f91076"
+            },
+            {
+              "itemId": "m3i_04e1554eb7cbcc38bd433344aed9e0d7",
+              "contentHash": "1da73ae966f08a40f3329c867dfde15c71124fb16af4224b49b977e7f90d1ca7"
+            },
+            {
+              "itemId": "m3i_dc69cce3a53dde33e873583a5cb49fd6",
+              "contentHash": "98de0ef61e5f6149794b362c0d9f6798a254f760c578c5b78d407d9462228c16"
+            },
+            {
+              "itemId": "m3i_c5631dd95b6d6c80496368f9eb0a6b5c",
+              "contentHash": "141a8c4e717f05ae535bdf546d31fb3595b456ca690badee80e39e59b33869dc"
+            },
+            {
+              "itemId": "m3i_7d7b80d1a2d886077a2cb721490b0192",
+              "contentHash": "18d08275b2469a04f6b0ecb95e258f9d0fc00709f18c6efe582d5a7ae5032b63"
+            },
+            {
+              "itemId": "m3i_f4552754544f5b27f328414f2d4d2903",
+              "contentHash": "33b53c39fc8f8c35cf2e1438baed42fdafaae54118d3a7949792e3d8415d10fe"
+            },
+            {
+              "itemId": "m3i_cc168cc8440144affd3cc9bb1f2ef9f0",
+              "contentHash": "cea494b91fe884718ce13550ffde5edb2bf3d6acfc7a6561b9390494a9f6eddc"
+            }
+          ],
+          "enqueueErrors": [],
+          "valid": true,
+          "validRounds": 16,
+          "invalidRounds": 0,
+          "errorsSample": [],
+          "roundtripMs": {
+            "n": 16,
+            "min": 213.104,
+            "p50": 249.8654,
+            "p95": 257.0722,
+            "p99": 257.2869,
+            "max": 257.3406,
+            "mean": 248.3237
+          },
+          "walAndSizesAfter": {
+            "dbBytes": 6316032,
+            "walBytes": 4581472,
+            "shmBytes": 32768
+          },
+          "note": "Wall queue roundtrip from synchronous enqueue to ACK + readback; readback itself excluded from enqueue-to-ACK timing. No separate worker wait/execute split is exposed by this facade."
+        }
+      }
+    },
+    "m4": {
+      "tested": false,
+      "reads": {
+        "m4.getMemory_point": {
+          "category": "hot-read",
+          "reader": "m4",
+          "targetCount": 16,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 0.1455,
+            "p50": 0.3952,
+            "p95": 1.5942,
+            "p99": 1.8204,
+            "max": 1.8673,
+            "mean": 0.6054
+          },
+          "readHashSetDigest": "97fdc7be58f11ab1c4138c59ac46a9d084f766d977c63004695262c97bb72f67"
+        },
+        "m4.getRule_pending": {
+          "category": "hot-read",
+          "reader": "m4",
+          "targetCount": 16,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 0.1205,
+            "p50": 0.371,
+            "p95": 1.7192,
+            "p99": 2.1922,
+            "max": 2.3066,
+            "mean": 0.6512
+          },
+          "readHashSetDigest": "bb862a8a6cae63aaebd460d4dbac45455aee91793313f4fa8fb59f53e7844c7f"
+        },
+        "m4.listRules_all": {
+          "category": "hot-read",
+          "reader": "m4",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 7.1916,
+            "p50": 10.7874,
+            "p95": 16.7799,
+            "p99": 23.5339,
+            "max": 28.067,
+            "mean": 11.4666
+          },
+          "readHashSetDigest": "ba15ce570ef89bd82631be984ac61829cc21db80aaee8323e257f8cfa7fe937e"
+        },
+        "m4.listActiveRules_empty": {
+          "category": "hot-read",
+          "reader": "m4",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 0.0451,
+            "p50": 0.1155,
+            "p95": 0.7517,
+            "p99": 0.9619,
+            "max": 1.3963,
+            "mean": 0.1822
+          },
+          "readHashSetDigest": "0a34adc9571bb56544e1496070850defbf1b094cdd701cd9c614e74e92ebe2a2"
+        },
+        "m4.listMemories_all": {
+          "category": "hot-read",
+          "reader": "m4",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 16.6531,
+            "p50": 32.3555,
+            "p95": 55.883,
+            "p99": 76.5433,
+            "max": 87.433,
+            "mean": 34.27
+          },
+          "readHashSetDigest": "9ce1397407a155fb1bfd264ce802b4cf09faa0249bebe6b4044382fa887b7a25"
+        },
+        "m4.listPins_active": {
+          "category": "hot-read",
+          "reader": "m4",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 0.5998,
+            "p50": 0.8659,
+            "p95": 2.8627,
+            "p99": 3.0159,
+            "max": 3.3488,
+            "mean": 1.2186
+          },
+          "readHashSetDigest": "abd85fc9679db314cdc41d59d3376fa501842475b97cb74177d0f2b52c42aa2d"
+        },
+        "m4.listCandidates_all": {
+          "category": "hot-read",
+          "reader": "m4",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 4.3311,
+            "p50": 8.2175,
+            "p95": 16.0409,
+            "p99": 17.5993,
+            "max": 20.6834,
+            "mean": 8.9479
+          },
+          "readHashSetDigest": "dfcc95bae540f3a0372bbfcc8135e44ad73c33e5e88d7aeb8163255d3c694fe7"
+        },
+        "m4.getDerived_restored": {
+          "category": "hot-read",
+          "reader": "m4",
+          "targetCount": 1,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 0.0434,
+            "p50": 0.1119,
+            "p95": 0.4692,
+            "p99": 0.5419,
+            "max": 0.6088,
+            "mean": 0.1735
+          },
+          "readHashSetDigest": "f59dcf88cc4b63ddec13c369c4556489b4f6a79694d7a51b1b195401f6950f9e"
+        },
+        "m4.getMemory_pinned": {
+          "category": "hot-read",
+          "reader": "m4",
+          "targetCount": 10,
+          "targetPoolNote": "Benchmark sampled a fixed bounded subset/round-robin of synthetic hot candidates; this is not an exhaustive per-record read of the dataset.",
+          "warmup": 20,
+          "samples": 120,
+          "validSamples": 120,
+          "invalidSamples": 0,
+          "valid": true,
+          "hashAlgorithm": "sha256(canonicalJson(result))",
+          "sameRoundHashChecked": true,
+          "invalidDetail": [],
+          "statsMs": {
+            "n": 120,
+            "min": 0.2444,
+            "p50": 0.4153,
+            "p95": 1.6369,
+            "p99": 2.4241,
+            "max": 2.5683,
+            "mean": 0.6054
+          },
+          "readHashSetDigest": "577d4bf5f272d94cc2e4ac4cc7e66a5df4f6dd52508fe04d35b4dcd20aa62ff5"
+        }
+      },
+      "writes": {
+        "sequential": {
+          "candidates.nominate_fact_roundtrip": {
+            "rounds": 30,
+            "validRounds": 30,
+            "invalidRounds": 0,
+            "valid": true,
+            "errorsSample": [],
+            "statsMs": {
+              "n": 30,
+              "min": 6.8845,
+              "p50": 13.5726,
+              "p95": 35.3806,
+              "p99": 39.9351,
+              "max": 40.4499,
+              "mean": 15.6173
+            },
+            "walObserver": {
+              "generatedFrames": 927,
+              "generationsObserved": 1,
+              "generationResets": 0,
+              "maxLogicalBytes": 3819272,
+              "maxFileBytes": 3819272,
+              "generatedBytesApprox": 3819272,
+              "generatedBytesPerValidRound": 127309.0667,
+              "note": "frame size computed from observed WAL generation; 32 bytes per generation"
+            },
+            "sizesBefore": {
+              "dbBytes": 6316032,
+              "walBytes": 8272,
+              "shmBytes": 32768
+            },
+            "sizesAfter": {
+              "dbBytes": 6316032,
+              "walBytes": 3819272,
+              "shmBytes": 32768
+            },
+            "dbGrowthBytes": 0,
+            "dbGrowthPerRound": 0,
+            "walFileDeltaBytes": 3811000,
+            "walNote": "automatic checkpoints remain enabled; file delta can undercount raw WAL generation."
+          },
+          "lifecycle.recordFeedback_roundtrip": {
+            "rounds": 30,
+            "validRounds": 30,
+            "invalidRounds": 0,
+            "valid": true,
+            "errorsSample": [],
+            "statsMs": {
+              "n": 30,
+              "min": 4.2556,
+              "p50": 5.7465,
+              "p95": 10.6105,
+              "p99": 12.487,
+              "max": 12.7308,
+              "mean": 6.3812
+            },
+            "walObserver": {
+              "generatedFrames": 1120,
+              "generationsObserved": 2,
+              "generationResets": 1,
+              "maxLogicalBytes": 4120032,
+              "maxFileBytes": 4120032,
+              "generatedBytesApprox": 4614464,
+              "generatedBytesPerValidRound": 153815.4667,
+              "note": "frame size computed from observed WAL generation; 32 bytes per generation"
+            },
+            "sizesBefore": {
+              "dbBytes": 6316032,
+              "walBytes": 3819272,
+              "shmBytes": 32768
+            },
+            "sizesAfter": {
+              "dbBytes": 6451200,
+              "walBytes": 4120032,
+              "shmBytes": 32768
+            },
+            "dbGrowthBytes": 135168,
+            "dbGrowthPerRound": 4505.6,
+            "walFileDeltaBytes": 300760,
+            "walNote": "automatic checkpoints remain enabled; file delta can undercount raw WAL generation."
+          }
+        },
+        "burst": {
+          "concurrency": 16,
+          "validRounds": 16,
+          "invalidRounds": 0,
+          "valid": true,
+          "errorsSample": [],
+          "roundtripMs": {
+            "n": 16,
+            "min": 142.3908,
+            "p50": 149.4841,
+            "p95": 156.6341,
+            "p99": 156.9519,
+            "max": 157.0314,
+            "mean": 149.6374
+          },
+          "sizesAfter": {
+            "dbBytes": 6451200,
+            "walBytes": 4120032,
+            "shmBytes": 32768
+          },
+          "note": "Wall enqueue-to-ACK for concurrent nominations; readback excluded from timing. No worker wait/execute split exposed."
+        },
+        "lifecycle": {
+          "negateRestorePairs": 10,
+          "negateStatsMs": {
+            "n": 10,
+            "min": 3.572,
+            "p50": 4.7181,
+            "p95": 8.8444,
+            "p99": 9.287,
+            "max": 9.3977,
+            "mean": 5.195
+          },
+          "restoreStatsMs": {
+            "n": 10,
+            "min": 3.4,
+            "p50": 4.899,
+            "p95": 7.139,
+            "p99": 7.3964,
+            "max": 7.4608,
+            "mean": 5.2445
+          },
+          "persistedHiddenMemoryId": "m4m_cd62f813-3d3f-4572-989a-6521fc44c12e",
+          "valid": true,
+          "errorsSample": [],
+          "note": "Trusted lifecycle.userNegate/restore on ordinary unpinned memories, read back with actor.m4.read.getDerived. Last extra memory intentionally left hidden for fresh-process snapshot verification."
+        }
+      }
+    }
+  },
+  "limitations": [
+    "Synthetic isolated fixtures and single machine; not production corpus, embedding/model quality or token quality evidence.",
+    "M3 vectors are explicit deterministic synthetic vectors.put; no production embedding producer exists or was exercised.",
+    "M3/M4 new-interface performance thresholds were not frozen before this run; measured numbers are candidates only, never retroactive pass thresholds.",
+    "No rule review/pass/activation fixture: listActiveRules is empty-result only; reviews/always rules not measured.",
+    "No thermal hot/warm/cold migration workload; lifecycle covers visibility negate/restore/restart and feedback persistence.",
+    "No background maintenance interference A/B, no crash/power-loss fault injection, no backup restore drill in this baseline.",
+    "Dataset hashes/counters and selected fresh-process read hashes are verified; exhaustive per-table audit is not repeated here."
+  ],
+  "actorOpenRetries": [],
+  "actorStatsInitial": {
+    "actor": "m5-bench-seed",
+    "pid": 26148,
+    "threadId": 1,
+    "schemaVersion": 5,
+    "open": true,
+    "ops": [
+      "l0.putPage",
+      "l0.putBlob",
+      "l0.archiveToCold",
+      "l0.restoreFromCold",
+      "l0.gcOrphans",
+      "l0.verify",
+      "backup.create",
+      "maintenance.checkpoint",
+      "search.refresh",
+      "search.rebuildBegin",
+      "search.rebuildBatch",
+      "search.rebuildFinish",
+      "search.rebuildAbort",
+      "search.status",
+      "search.enqueue",
+      "m2.event.append",
+      "m2.thread.create",
+      "m2.thread.start",
+      "m2.thread.archive",
+      "m2.evidence.add",
+      "m2.evidence.supersede",
+      "m2.evidence.recheck",
+      "m2.revision.propose",
+      "m2.revision.commit",
+      "m2.revision.reject",
+      "m2.delivery.reserve",
+      "m2.delivery.transition",
+      "m2.delivery.reconcile",
+      "m2.delivery.retry",
+      "m2.binding.apply",
+      "m2.binding.select",
+      "m2.binding.release",
+      "meter.tokenizer.register",
+      "meter.tokenizer.retire",
+      "meter.epoch.open",
+      "meter.epoch.close",
+      "meter.receipt.issue",
+      "meter.dispatch.reserve",
+      "meter.dispatch.observe",
+      "meter.usage.record",
+      "meter.usage.reconcile",
+      "meter.semantic.record",
+      "meter.read.receipt",
+      "meter.read.receipts",
+      "meter.read.dispatch",
+      "meter.read.materials",
+      "meter.read.usage",
+      "meter.read.semantic",
+      "meter.read.request",
+      "meter.read.summary",
+      "meter.read.injectionSummary",
+      "m3.item.upsert",
+      "m3.item.supersede",
+      "m3.item.retract",
+      "m3.link.add",
+      "m3.evidence.consume",
+      "m3.vector.put",
+      "m3.vector.delete",
+      "m3.indexState.set",
+      "m3.item.get",
+      "m3.item.list",
+      "m3.item.versions",
+      "m3.item.search",
+      "m3.link.list",
+      "m3.vector.search",
+      "m3.indexState.get",
+      "m3.cursor.get",
+      "m3.summary",
+      "m4.lifecycle.snapshot",
+      "m4.lifecycle.applyRun",
+      "m4.lifecycle.restore",
+      "m4.lifecycle.userNegate",
+      "m4.lifecycle.rollback",
+      "m4.lifecycle.recordFeedback",
+      "m4.read.derivedOne",
+      "m4.read.derived",
+      "m4.read.feedback",
+      "m4.rule.createPending",
+      "m4.rule.submitInitial",
+      "m4.rule.confirmFinal",
+      "m4.rule.recordReview",
+      "m4.rule.recordReviewFailure",
+      "m4.rule.recordDecision",
+      "m4.rule.activate",
+      "m4.rule.activateBatch",
+      "m4.rule.withdraw",
+      "m4.candidates.nominate",
+      "m4.memory.createUser",
+      "m4.memory.updateUser",
+      "m4.memory.releasePin",
+      "m4.audit.append",
+      "m4.usage.append",
+      "m4.read.memory",
+      "m4.read.rule",
+      "m4.read.rules",
+      "m4.read.activeRules",
+      "m4.read.ruleVersions",
+      "m4.read.reviews",
+      "m4.read.confirmations",
+      "m4.read.decisions",
+      "m4.read.pins",
+      "m4.read.memories",
+      "m4.read.lifecycle",
+      "m4.read.audit",
+      "m4.read.usage",
+      "m4.read.candidates"
+    ],
+    "autoCheckpoint": {
+      "enabled": true,
+      "thresholdBytes": 8388608,
+      "thresholdFrames": 1000,
+      "lastAuto": null,
+      "lastObservationError": null
+    },
+    "actorId": "m5bench:seed",
+    "state": "ready",
+    "queueDepth": 0,
+    "queueLimit": 64,
+    "maintenanceLimit": 256,
+    "inflight": null,
+    "autoCheckpointPending": false
+  },
+  "sizesAfterMigrate": {
+    "dbBytes": 397312,
+    "walBytes": 1050632,
+    "shmBytes": 32768
+  },
+  "seedCountsAfterSeed": {
+    "m3": 816,
+    "vectors": 816,
+    "m4Ordinary": 240,
+    "m4Pinned": 40,
+    "m4PendingRules": 64
+  },
+  "sizesAfterSeed": {
+    "dbBytes": 6025216,
+    "walBytes": 4577352,
+    "shmBytes": 32768
+  },
+  "readIndexStatus": {
+    "m3": {
+      "backend": "sqlite",
+      "generation": "m5-bench-isolated-mxu59n6x-26148",
+      "schemaVersion": 5,
+      "capabilities": {
+        "artifacts": true,
+        "vectors": true,
+        "governedMemory": true
+      },
+      "asOfSeq": 0,
+      "dbPath": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m5bench-1x-lg1IeG\\unified\\engram.sqlite3"
+    },
+    "m4": {
+      "backend": "sqlite",
+      "dbPath": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m5bench-1x-lg1IeG\\unified\\engram.sqlite3",
+      "generation": "m5-bench-isolated-mxu59n6x-26148",
+      "schemaVersion": 5,
+      "m4Migrated": true,
+      "migrated": true,
+      "asOfSeq": 0
+    }
+  },
+  "sizesAfterReads": {
+    "dbBytes": 6127616,
+    "walBytes": 0,
+    "shmBytes": 32768
+  },
+  "m3WriteCreated": [
+    {
+      "itemId": "m3i_2f4f13be815c1dfccf62dded4e1afc13",
+      "contentHash": "5295339db891b326a182f292f453f63d29fae13515993248313cb4e96cee77be",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_d6932029cf9c9d4a38b138d5b70a0527",
+      "contentHash": "9a703875dca26a7599268312df006be3401c866b753ba64fc79463925932c5b9",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_7bb744a7d332c7b355aa297a75c2f13a",
+      "contentHash": "b0331a17d69bc37a28090defd08cef19a045563acb99defbc4b5bd477af74545",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_a3738d6d2ee85d69b34d0607e5d082a4",
+      "contentHash": "4373140ad7c53862035f8119fd200a286ac50ac67e5242bae7eebe9b5e259d65",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_91eeed57c030c52819311480ba825ae0",
+      "contentHash": "55d9f2d16c1bdd973978a477b800ab9d6187e7b25d1cc6092db086f6cd352fcc",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_b2f8cc1357ad44e0ed29990b047ea28e",
+      "contentHash": "10ddae4730880ce9f08c2e231326f4f84561a24fa3397f6ee2ea044d02101ee6",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_8c8de0215f8b0544ee72a6692cb9b256",
+      "contentHash": "a9c51eb860a918ad22a57bf061f862dec96fec5b6793201536b468cc73a8345c",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_5c098d0302cc9fb6765134c36579a815",
+      "contentHash": "71e6c190b496c08e96a49ffab49133064b0746d5fd2770267ee4db0628d52d0c",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_b5d67be1e5f6ece4a6976e31e6dc7860",
+      "contentHash": "74fb185d37d4b51621dc2cf1bb27b690de124f763df64836348796d2b0b7cb07",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_0eda90d49c84c79f2ae08451406e5feb",
+      "contentHash": "852e9f4bdca1f055411f71514b973ef3ab157b47c024247ef26ce62315968894",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_4cc680a66aa5a2711c24dedc7ec805c6",
+      "contentHash": "dd4a4cd0304957148f39cefa8a155f223476f2b43d8e3db3ce9f6e135c02904c",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_04b04d8cbde15c206a9dbad90a451555",
+      "contentHash": "c15e76c2ff79c9c3a3f6717686f40b851b780b60c6e598dd37463f935add5da5",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_c643b1b1426d0041879f41a06c01ba34",
+      "contentHash": "5392f88efb920e61211344b490b19ca18c9c5e452aa47b5784124c9b02f219a6",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_4136402ebafce6a2717cad0fa3673ab1",
+      "contentHash": "80a029ee6f78fe98213ecdb96b01598a9b537fe02ee3459ed34ed7690eff277b",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_d71ce1299742af69ac0e987610892cc2",
+      "contentHash": "1b3517af9c75709d5f1f890e6994d7698305a22de0dcb94b34c5c33c1adbba36",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_44c6f71c434effe31eb971d0b457ed47",
+      "contentHash": "a8ca1215a2f5021d8460ea7ca9ec996e079f27982985bcc0e445edb7fb22253f",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_37cc973f906237313fc911ade17cb658",
+      "contentHash": "893167d743fd6595faf844d90788bb9d973fcf06f295ff25ab45661582973f58",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_c20dd102c04a4a30b7c4643bb4bf7978",
+      "contentHash": "1356408238eec23adcfdaca6bf32cb32997b0393f81469bd998227e138d2e21a",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_f5031aefcf4eedba72af0d3b0a657407",
+      "contentHash": "f43e8ccab2c9c92ea9c87f29f7b7046e005ab5f6effc9ccf9fa51414d4c9ef8c",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_adcb23e33043d3de72e625e7fc93eae0",
+      "contentHash": "034b1f5e86b44d0e85f0330e18702ca8a00f62adb6d29be43f858a44550d472c",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_2b441d7d471fc394af64f72f992003b1",
+      "contentHash": "8780f59243d6f4be29a49c25d55025f8645b49758717f10ef8ed8e93d71c97bb",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_af1cba460e84f9921d59fab961017b9b",
+      "contentHash": "90b0c058f05ef75a096ff3f99ec9c6b8831d9e01f07f1e48fe06a36c6f5280c5",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_78c010c08640a9d9ae2002d28ec693da",
+      "contentHash": "6d3cf249150d5c3f842b6142cd0e3c73362987746b7f6910acff69243e4a2c4f",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_5cfe3e1845ae2384ec01eec8003077b0",
+      "contentHash": "bf9538cb164c38d8ddd0de4499250f2fdb2ab568c808f769e21ce5543f661b13",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_ab77c7e9dfea78f87c14be3d015eb8f8",
+      "contentHash": "8dc31aba8a799a91f3038febb497d2c7f28b6af2b26a6256749510cd14a06b6f",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_3fbb623b2448250202c20364a3c25216",
+      "contentHash": "facbf3aa91b4d3e287bf258e25696dc547b4799787bad279eaa8a42fe975d0d0",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_61ef152114bcb9a4962453966a059e5c",
+      "contentHash": "191e1bc33f79ffcdaaf2fa8cd09eac77ab3877ce4f218b0d34c07113c4afe293",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_c3a7525e3f6f2aa49deda58f6c6b366c",
+      "contentHash": "f755fb7e97123c7924323bb03a3374179fd8ab17df2e9c21bc2b02a09ce4cc6b",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_990c1e16fa3d69a8ebc5e103fc97a7b0",
+      "contentHash": "068e0e20443755f3be215b452ffae19a11b7605405ce7a1783d3d049bdce865d",
+      "version": 1
+    },
+    {
+      "itemId": "m3i_34d87fe9f27a4ea0dfbda74049b25abe",
+      "contentHash": "9721e568387770ad48e1fb512cdc0e3e74d49e9fe19f9ab4b0ed32461270a15d",
+      "version": 1
+    }
+  ],
+  "m3BurstCreated": [
+    {
+      "itemId": "m3i_e2013893f6079cc2f5e42ae5b230cf8f",
+      "contentHash": "a9127b0318d391927af3c077f5bff61495bfe4955dc1648e546483ed6ba754c1"
+    },
+    {
+      "itemId": "m3i_84b3767f770b8b98405c69b752d5f2c9",
+      "contentHash": "5c3566e4c15d6a99f3fbd843bb7f4e347c62e91ba70af56ed8b0aec351280f8f"
+    },
+    {
+      "itemId": "m3i_adccb6ed6c3c78fd0cbd67686031c395",
+      "contentHash": "8c4a5b7d17123a242eac2f58cf416dcb7bd3175c2317aa4de7a3fb1155e98168"
+    },
+    {
+      "itemId": "m3i_a8fc5150890129522d00f160828bc49c",
+      "contentHash": "0aaef2d4bb74b5ef70d21a5edfcc372913b37d90d01fd97875d15f71d5b08622"
+    },
+    {
+      "itemId": "m3i_7b3d4b09e7253a4cbdff1bea568f30d7",
+      "contentHash": "9bdeb42940fa615479b39e5de274d2524b6d77eccf9716afb512598b2d323909"
+    },
+    {
+      "itemId": "m3i_ed2108db45f3240491ed65a7ba1df5ba",
+      "contentHash": "0eb51b634ee92115217297e82a88bd3f7d5457d51e236b3bb30e3afb7429e69b"
+    },
+    {
+      "itemId": "m3i_a4a4cb9afb57c4b6ff4f821042ef9306",
+      "contentHash": "4429db0289b1dd1648ae2b4f50aa4b7592ec0ec944a111eaa472fadafe6f4659"
+    },
+    {
+      "itemId": "m3i_e6c414865893c4054b367218386ce0b9",
+      "contentHash": "65802ab3392df064987ba8159ca48d32436e3c8cd5b61a5582cb3d0ab8a1eff6"
+    },
+    {
+      "itemId": "m3i_a002f7422aaee252a1821985538ec544",
+      "contentHash": "09e8f55c1cc10fde6a9414261c1921b7b93c464b3fd7266b20b32e353ad67883"
+    },
+    {
+      "itemId": "m3i_a54bf85ad8ff06cd84eb31e7f7a7a083",
+      "contentHash": "d5c60973644a079764f505966a20c915864fac230b228a3996ff025066f91076"
+    },
+    {
+      "itemId": "m3i_04e1554eb7cbcc38bd433344aed9e0d7",
+      "contentHash": "1da73ae966f08a40f3329c867dfde15c71124fb16af4224b49b977e7f90d1ca7"
+    },
+    {
+      "itemId": "m3i_dc69cce3a53dde33e873583a5cb49fd6",
+      "contentHash": "98de0ef61e5f6149794b362c0d9f6798a254f760c578c5b78d407d9462228c16"
+    },
+    {
+      "itemId": "m3i_c5631dd95b6d6c80496368f9eb0a6b5c",
+      "contentHash": "141a8c4e717f05ae535bdf546d31fb3595b456ca690badee80e39e59b33869dc"
+    },
+    {
+      "itemId": "m3i_7d7b80d1a2d886077a2cb721490b0192",
+      "contentHash": "18d08275b2469a04f6b0ecb95e258f9d0fc00709f18c6efe582d5a7ae5032b63"
+    },
+    {
+      "itemId": "m3i_f4552754544f5b27f328414f2d4d2903",
+      "contentHash": "33b53c39fc8f8c35cf2e1438baed42fdafaae54118d3a7949792e3d8415d10fe"
+    },
+    {
+      "itemId": "m3i_cc168cc8440144affd3cc9bb1f2ef9f0",
+      "contentHash": "cea494b91fe884718ce13550ffde5edb2bf3d6acfc7a6561b9390494a9f6eddc"
+    }
+  ],
+  "actorStatsAfterM3Writes": {
+    "actor": "m5-bench-m3w",
+    "pid": 26148,
+    "threadId": 2,
+    "schemaVersion": 5,
+    "open": true,
+    "ops": [
+      "l0.putPage",
+      "l0.putBlob",
+      "l0.archiveToCold",
+      "l0.restoreFromCold",
+      "l0.gcOrphans",
+      "l0.verify",
+      "backup.create",
+      "maintenance.checkpoint",
+      "search.refresh",
+      "search.rebuildBegin",
+      "search.rebuildBatch",
+      "search.rebuildFinish",
+      "search.rebuildAbort",
+      "search.status",
+      "search.enqueue",
+      "m2.event.append",
+      "m2.thread.create",
+      "m2.thread.start",
+      "m2.thread.archive",
+      "m2.evidence.add",
+      "m2.evidence.supersede",
+      "m2.evidence.recheck",
+      "m2.revision.propose",
+      "m2.revision.commit",
+      "m2.revision.reject",
+      "m2.delivery.reserve",
+      "m2.delivery.transition",
+      "m2.delivery.reconcile",
+      "m2.delivery.retry",
+      "m2.binding.apply",
+      "m2.binding.select",
+      "m2.binding.release",
+      "meter.tokenizer.register",
+      "meter.tokenizer.retire",
+      "meter.epoch.open",
+      "meter.epoch.close",
+      "meter.receipt.issue",
+      "meter.dispatch.reserve",
+      "meter.dispatch.observe",
+      "meter.usage.record",
+      "meter.usage.reconcile",
+      "meter.semantic.record",
+      "meter.read.receipt",
+      "meter.read.receipts",
+      "meter.read.dispatch",
+      "meter.read.materials",
+      "meter.read.usage",
+      "meter.read.semantic",
+      "meter.read.request",
+      "meter.read.summary",
+      "meter.read.injectionSummary",
+      "m3.item.upsert",
+      "m3.item.supersede",
+      "m3.item.retract",
+      "m3.link.add",
+      "m3.evidence.consume",
+      "m3.vector.put",
+      "m3.vector.delete",
+      "m3.indexState.set",
+      "m3.item.get",
+      "m3.item.list",
+      "m3.item.versions",
+      "m3.item.search",
+      "m3.link.list",
+      "m3.vector.search",
+      "m3.indexState.get",
+      "m3.cursor.get",
+      "m3.summary",
+      "m4.lifecycle.snapshot",
+      "m4.lifecycle.applyRun",
+      "m4.lifecycle.restore",
+      "m4.lifecycle.userNegate",
+      "m4.lifecycle.rollback",
+      "m4.lifecycle.recordFeedback",
+      "m4.read.derivedOne",
+      "m4.read.derived",
+      "m4.read.feedback",
+      "m4.rule.createPending",
+      "m4.rule.submitInitial",
+      "m4.rule.confirmFinal",
+      "m4.rule.recordReview",
+      "m4.rule.recordReviewFailure",
+      "m4.rule.recordDecision",
+      "m4.rule.activate",
+      "m4.rule.activateBatch",
+      "m4.rule.withdraw",
+      "m4.candidates.nominate",
+      "m4.memory.createUser",
+      "m4.memory.updateUser",
+      "m4.memory.releasePin",
+      "m4.audit.append",
+      "m4.usage.append",
+      "m4.read.memory",
+      "m4.read.rule",
+      "m4.read.rules",
+      "m4.read.activeRules",
+      "m4.read.ruleVersions",
+      "m4.read.reviews",
+      "m4.read.confirmations",
+      "m4.read.decisions",
+      "m4.read.pins",
+      "m4.read.memories",
+      "m4.read.lifecycle",
+      "m4.read.audit",
+      "m4.read.usage",
+      "m4.read.candidates"
+    ],
+    "autoCheckpoint": {
+      "enabled": true,
+      "thresholdBytes": 8388608,
+      "thresholdFrames": 1000,
+      "lastAuto": {
+        "at": "2026-12-19T08:18:11.825Z",
+        "trigger": "wal-soft-threshold",
+        "mode": "PASSIVE",
+        "walBytesBefore": 4581472,
+        "walFramesBefore": 1112,
+        "walFileBytes": 4581472,
+        "thresholdBytes": 8388608,
+        "thresholdFrames": 1000,
+        "ok": true,
+        "log": 1112,
+        "checkpointed": 1112,
+        "busy": 0,
+        "complete": true,
+        "durationMs": 26.66
+      },
+      "lastObservationError": null
+    },
+    "actorId": "m5bench:m3w",
+    "state": "ready",
+    "queueDepth": 0,
+    "queueLimit": 64,
+    "maintenanceLimit": 256,
+    "inflight": null,
+    "autoCheckpointPending": false
+  },
+  "m4BurstCreated": [
+    {
+      "memoryId": "m4m_4f2d5eed-3876-408b-a21f-f074e3638a5f",
+      "text": "Synthetic measured M4 burst nomination 0 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_2c8911d3-09a2-4a4c-b933-0eead56835a2",
+      "text": "Synthetic measured M4 burst nomination 1 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_393cfb3c-4056-4450-8f97-7ac3e8a9a535",
+      "text": "Synthetic measured M4 burst nomination 2 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_423d55cd-54fb-46e2-bd31-c804c46aced2",
+      "text": "Synthetic measured M4 burst nomination 3 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_3b9e1045-142f-4303-b59a-dc830299ded7",
+      "text": "Synthetic measured M4 burst nomination 4 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_4c776110-c2a5-41e0-b260-71a1ec036663",
+      "text": "Synthetic measured M4 burst nomination 5 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_6bab1bd1-2751-46c4-9b11-06acff383796",
+      "text": "Synthetic measured M4 burst nomination 6 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_77791be4-618d-4851-b31b-cd20510a44fb",
+      "text": "Synthetic measured M4 burst nomination 7 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_30cbc49d-c921-4991-a486-cfccdc534f18",
+      "text": "Synthetic measured M4 burst nomination 8 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_98370ca3-147e-4376-807f-485a0e782b32",
+      "text": "Synthetic measured M4 burst nomination 9 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_65e3e80f-3a80-4d89-a08d-93f50c77302d",
+      "text": "Synthetic measured M4 burst nomination 10 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_e69351df-bd12-4714-a903-5224659fcc5c",
+      "text": "Synthetic measured M4 burst nomination 11 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_0b33177d-469b-47e6-b02b-f1f6e8bc62bd",
+      "text": "Synthetic measured M4 burst nomination 12 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_f6f0f016-2a0b-462c-833a-169180956b02",
+      "text": "Synthetic measured M4 burst nomination 13 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_973be47f-0aa4-4dc2-a689-e50496b5dc87",
+      "text": "Synthetic measured M4 burst nomination 14 records concurrent queue latency."
+    },
+    {
+      "memoryId": "m4m_300f9e51-6025-44f8-b0b9-637150a676cc",
+      "text": "Synthetic measured M4 burst nomination 15 records concurrent queue latency."
+    }
+  ],
+  "m4Created": [
+    {
+      "memoryId": "m4m_cc453f98-bfaf-4c8d-a0de-f50257c19681",
+      "text": "Synthetic measured M5 nomination round 0 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_944581b7-4457-4507-a214-c49f36f7b107",
+      "text": "Synthetic measured M5 nomination round 1 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_8081f6a8-e0be-4e4a-b16f-43e4f96f3f97",
+      "text": "Synthetic measured M5 nomination round 2 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_c2526239-65a7-4929-bd22-2d801d2c176e",
+      "text": "Synthetic measured M5 nomination round 3 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_00e79d5a-1f9b-404c-9840-9ad4e17b46d9",
+      "text": "Synthetic measured M5 nomination round 4 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_dd81d9f8-c7a3-4225-9f47-c0eaf5fc414d",
+      "text": "Synthetic measured M5 nomination round 5 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_4a39e32f-25cb-407b-abef-1049b514187e",
+      "text": "Synthetic measured M5 nomination round 6 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_cc0bba61-778e-42fb-a010-4d8a44af9f95",
+      "text": "Synthetic measured M5 nomination round 7 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_14a4c5a2-4f59-453a-b9d5-655cea7c8d36",
+      "text": "Synthetic measured M5 nomination round 8 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_c997ae5b-8381-455f-8c1c-30c3ad6b4fe1",
+      "text": "Synthetic measured M5 nomination round 9 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_501411ee-ea9a-4d26-b5ec-2623a1b10485",
+      "text": "Synthetic measured M5 nomination round 10 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_25f1f19a-b3a4-449b-b158-e2a449091f06",
+      "text": "Synthetic measured M5 nomination round 11 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_40a1252f-1f06-4328-bc34-43c6aee54bb3",
+      "text": "Synthetic measured M5 nomination round 12 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_d9a71a82-f944-49fb-aacf-c1887e9a2f3e",
+      "text": "Synthetic measured M5 nomination round 13 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_4a7e048f-32ef-4ac5-b68c-477597bef0c7",
+      "text": "Synthetic measured M5 nomination round 14 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_098c8bfd-ccda-4af9-a2fd-d324bd1a3298",
+      "text": "Synthetic measured M5 nomination round 15 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_a22d0786-79e2-48c0-b0d1-a2749ab8c1a2",
+      "text": "Synthetic measured M5 nomination round 16 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_a51a6bfc-ca7a-4ebb-bb01-fce1e9633cf0",
+      "text": "Synthetic measured M5 nomination round 17 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_57e2e302-ac2f-4b31-abca-8f7791851975",
+      "text": "Synthetic measured M5 nomination round 18 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_bef12e33-2802-43f9-a06c-42690e539b45",
+      "text": "Synthetic measured M5 nomination round 19 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_eb10d104-e076-4c63-bfdf-89066c3ab4b7",
+      "text": "Synthetic measured M5 nomination round 20 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_c09be62e-6b32-4d09-81f5-ab24603e98bf",
+      "text": "Synthetic measured M5 nomination round 21 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_498b9b84-29bd-490d-a08c-d2e310753f08",
+      "text": "Synthetic measured M5 nomination round 22 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_d7e78e5e-4110-4989-85c7-980973a39406",
+      "text": "Synthetic measured M5 nomination round 23 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_d9cf6916-df7f-43d2-82e8-db0e37461929",
+      "text": "Synthetic measured M5 nomination round 24 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_75d0757e-0457-423f-a94f-e633565fca93",
+      "text": "Synthetic measured M5 nomination round 25 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_76e2316a-9728-4ca9-bc32-bf6ea12598b6",
+      "text": "Synthetic measured M5 nomination round 26 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_c3933f70-efa9-469f-ae28-fbe5683dc930",
+      "text": "Synthetic measured M5 nomination round 27 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_4248bc5f-252a-4063-b902-b4009f9c20a5",
+      "text": "Synthetic measured M5 nomination round 28 records isolated write latency.",
+      "kind": "fact"
+    },
+    {
+      "memoryId": "m4m_ce643b06-33ec-4e07-9886-6dd686d9425c",
+      "text": "Synthetic measured M5 nomination round 29 records isolated write latency.",
+      "kind": "fact"
+    }
+  ],
+  "m4FeedbackSignals": [
+    {
+      "auditId": "m4a_8f49980f-4906-43ed-b88f-9559ee2c22b2",
+      "signalId": "m5sig-mxu59n6x-26148-0"
+    },
+    {
+      "auditId": "m4a_f257bd44-05fe-4cd3-ab25-5a2b0171baf0",
+      "signalId": "m5sig-mxu59n6x-26148-1"
+    },
+    {
+      "auditId": "m4a_82ed5c2f-f8eb-4b0e-953f-48c6f20b30ae",
+      "signalId": "m5sig-mxu59n6x-26148-2"
+    },
+    {
+      "auditId": "m4a_ae1851f4-674d-4e2b-bae5-2ad76cfa96bf",
+      "signalId": "m5sig-mxu59n6x-26148-3"
+    },
+    {
+      "auditId": "m4a_bb13e5cc-e58f-423f-b610-264ed53b72b7",
+      "signalId": "m5sig-mxu59n6x-26148-4"
+    },
+    {
+      "auditId": "m4a_10ec7d43-d348-4a7f-9986-750dab1a06e6",
+      "signalId": "m5sig-mxu59n6x-26148-5"
+    },
+    {
+      "auditId": "m4a_027d3568-50c4-4150-87ab-22065822d467",
+      "signalId": "m5sig-mxu59n6x-26148-6"
+    },
+    {
+      "auditId": "m4a_f9f0cc7a-0e6b-4f3b-bd22-eedaed37b2ec",
+      "signalId": "m5sig-mxu59n6x-26148-7"
+    },
+    {
+      "auditId": "m4a_1d9b4704-9ea7-4e40-9002-814c3be6bb19",
+      "signalId": "m5sig-mxu59n6x-26148-8"
+    },
+    {
+      "auditId": "m4a_ee02b65f-29b1-4937-a810-92fe1d52247e",
+      "signalId": "m5sig-mxu59n6x-26148-9"
+    },
+    {
+      "auditId": "m4a_09a5dd67-8f97-432c-bbd6-57d70483acad",
+      "signalId": "m5sig-mxu59n6x-26148-10"
+    },
+    {
+      "auditId": "m4a_78295d1b-db01-4af4-b917-55849e53622e",
+      "signalId": "m5sig-mxu59n6x-26148-11"
+    },
+    {
+      "auditId": "m4a_6ca053eb-3c64-48f7-8a77-3786184df691",
+      "signalId": "m5sig-mxu59n6x-26148-12"
+    },
+    {
+      "auditId": "m4a_be4641a3-ed8c-4c73-8be3-6aa6c8c69165",
+      "signalId": "m5sig-mxu59n6x-26148-13"
+    },
+    {
+      "auditId": "m4a_634a6290-a8d0-4102-82dc-15b0de413952",
+      "signalId": "m5sig-mxu59n6x-26148-14"
+    },
+    {
+      "auditId": "m4a_bc5716f9-ae60-46a3-8dff-d72c48f78207",
+      "signalId": "m5sig-mxu59n6x-26148-15"
+    },
+    {
+      "auditId": "m4a_07cae594-8c0d-4e63-8e93-3320ee3d1d8b",
+      "signalId": "m5sig-mxu59n6x-26148-16"
+    },
+    {
+      "auditId": "m4a_2f953ab3-b5eb-4b90-aca7-6b9f5549df1b",
+      "signalId": "m5sig-mxu59n6x-26148-17"
+    },
+    {
+      "auditId": "m4a_7f775f60-b119-4df5-94ab-0a752c5b0326",
+      "signalId": "m5sig-mxu59n6x-26148-18"
+    },
+    {
+      "auditId": "m4a_9f82e3d6-fefc-40fa-9b7a-3a65ac6a211a",
+      "signalId": "m5sig-mxu59n6x-26148-19"
+    },
+    {
+      "auditId": "m4a_edd0c4e6-da21-4775-89dc-dca64827fbd3",
+      "signalId": "m5sig-mxu59n6x-26148-20"
+    },
+    {
+      "auditId": "m4a_38d07078-d5dd-49dc-ae13-f608cdae944a",
+      "signalId": "m5sig-mxu59n6x-26148-21"
+    },
+    {
+      "auditId": "m4a_555a3e9e-76bf-4f95-8e33-d46669b264d0",
+      "signalId": "m5sig-mxu59n6x-26148-22"
+    },
+    {
+      "auditId": "m4a_8c65d75a-b0e0-49e6-a594-eca004cb9fc4",
+      "signalId": "m5sig-mxu59n6x-26148-23"
+    },
+    {
+      "auditId": "m4a_dfb9fa6b-6858-400e-8883-9ffb9c38bed4",
+      "signalId": "m5sig-mxu59n6x-26148-24"
+    },
+    {
+      "auditId": "m4a_8cad19b5-e255-463f-80f6-ff91c92763c4",
+      "signalId": "m5sig-mxu59n6x-26148-25"
+    },
+    {
+      "auditId": "m4a_6b90518e-7253-4b27-8c6b-00e765b4af58",
+      "signalId": "m5sig-mxu59n6x-26148-26"
+    },
+    {
+      "auditId": "m4a_53b9bcb4-7f0f-4c63-93a3-31fc394ff3a0",
+      "signalId": "m5sig-mxu59n6x-26148-27"
+    },
+    {
+      "auditId": "m4a_ce30312b-af77-4d1b-ac35-75c37d70e1d8",
+      "signalId": "m5sig-mxu59n6x-26148-28"
+    },
+    {
+      "auditId": "m4a_eb019d45-9a4e-419d-8b3b-fae7f28168d4",
+      "signalId": "m5sig-mxu59n6x-26148-29"
+    }
+  ],
+  "m4HiddenId": "m4m_cd62f813-3d3f-4572-989a-6521fc44c12e",
+  "actorStatsAfterM4Writes": {
+    "actor": "m5-bench-m4w",
+    "pid": 26148,
+    "threadId": 3,
+    "schemaVersion": 5,
+    "open": true,
+    "ops": [
+      "l0.putPage",
+      "l0.putBlob",
+      "l0.archiveToCold",
+      "l0.restoreFromCold",
+      "l0.gcOrphans",
+      "l0.verify",
+      "backup.create",
+      "maintenance.checkpoint",
+      "search.refresh",
+      "search.rebuildBegin",
+      "search.rebuildBatch",
+      "search.rebuildFinish",
+      "search.rebuildAbort",
+      "search.status",
+      "search.enqueue",
+      "m2.event.append",
+      "m2.thread.create",
+      "m2.thread.start",
+      "m2.thread.archive",
+      "m2.evidence.add",
+      "m2.evidence.supersede",
+      "m2.evidence.recheck",
+      "m2.revision.propose",
+      "m2.revision.commit",
+      "m2.revision.reject",
+      "m2.delivery.reserve",
+      "m2.delivery.transition",
+      "m2.delivery.reconcile",
+      "m2.delivery.retry",
+      "m2.binding.apply",
+      "m2.binding.select",
+      "m2.binding.release",
+      "meter.tokenizer.register",
+      "meter.tokenizer.retire",
+      "meter.epoch.open",
+      "meter.epoch.close",
+      "meter.receipt.issue",
+      "meter.dispatch.reserve",
+      "meter.dispatch.observe",
+      "meter.usage.record",
+      "meter.usage.reconcile",
+      "meter.semantic.record",
+      "meter.read.receipt",
+      "meter.read.receipts",
+      "meter.read.dispatch",
+      "meter.read.materials",
+      "meter.read.usage",
+      "meter.read.semantic",
+      "meter.read.request",
+      "meter.read.summary",
+      "meter.read.injectionSummary",
+      "m3.item.upsert",
+      "m3.item.supersede",
+      "m3.item.retract",
+      "m3.link.add",
+      "m3.evidence.consume",
+      "m3.vector.put",
+      "m3.vector.delete",
+      "m3.indexState.set",
+      "m3.item.get",
+      "m3.item.list",
+      "m3.item.versions",
+      "m3.item.search",
+      "m3.link.list",
+      "m3.vector.search",
+      "m3.indexState.get",
+      "m3.cursor.get",
+      "m3.summary",
+      "m4.lifecycle.snapshot",
+      "m4.lifecycle.applyRun",
+      "m4.lifecycle.restore",
+      "m4.lifecycle.userNegate",
+      "m4.lifecycle.rollback",
+      "m4.lifecycle.recordFeedback",
+      "m4.read.derivedOne",
+      "m4.read.derived",
+      "m4.read.feedback",
+      "m4.rule.createPending",
+      "m4.rule.submitInitial",
+      "m4.rule.confirmFinal",
+      "m4.rule.recordReview",
+      "m4.rule.recordReviewFailure",
+      "m4.rule.recordDecision",
+      "m4.rule.activate",
+      "m4.rule.activateBatch",
+      "m4.rule.withdraw",
+      "m4.candidates.nominate",
+      "m4.memory.createUser",
+      "m4.memory.updateUser",
+      "m4.memory.releasePin",
+      "m4.audit.append",
+      "m4.usage.append",
+      "m4.read.memory",
+      "m4.read.rule",
+      "m4.read.rules",
+      "m4.read.activeRules",
+      "m4.read.ruleVersions",
+      "m4.read.reviews",
+      "m4.read.confirmations",
+      "m4.read.decisions",
+      "m4.read.pins",
+      "m4.read.memories",
+      "m4.read.lifecycle",
+      "m4.read.audit",
+      "m4.read.usage",
+      "m4.read.candidates"
+    ],
+    "autoCheckpoint": {
+      "enabled": true,
+      "thresholdBytes": 8388608,
+      "thresholdFrames": 1000,
+      "lastAuto": {
+        "at": "2026-12-19T08:18:13.503Z",
+        "trigger": "wal-soft-threshold",
+        "mode": "PASSIVE",
+        "walBytesBefore": 4120032,
+        "walFramesBefore": 1000,
+        "walFileBytes": 4120032,
+        "thresholdBytes": 8388608,
+        "thresholdFrames": 1000,
+        "ok": true,
+        "log": 1000,
+        "checkpointed": 1000,
+        "busy": 0,
+        "complete": true,
+        "durationMs": 32.264
+      },
+      "lastObservationError": null
+    },
+    "actorId": "m5bench:m4w",
+    "state": "ready",
+    "queueDepth": 0,
+    "queueLimit": 64,
+    "maintenanceLimit": 256,
+    "inflight": null,
+    "autoCheckpointPending": false
+  },
+  "sizesAfterWrites": {
+    "dbBytes": 6594560,
+    "walBytes": 0,
+    "shmBytes": 0
+  },
+  "postWriteM3CreatedVerified": 16,
+  "postWriteM4CreatedVerified": 30,
+  "postWriteM4BurstVerified": 16,
+  "restart": {
+    "childExit": 0,
+    "childSignal": null,
+    "stderrSample": "",
+    "ok": true,
+    "verified": {
+      "ok": true,
+      "m3": {
+        "m3_searchItems_fts_hot": {
+          "ok": true,
+          "expected": "1ff1f0633f3794f5bd2e6035decc250d5fa28c8054f1ec4616d37c04d06ba431",
+          "got": "1ff1f0633f3794f5bd2e6035decc250d5fa28c8054f1ec4616d37c04d06ba431"
+        },
+        "m3_searchItems_fts_cold": {
+          "ok": true,
+          "expected": "41b6ccf5cd06002e978a686b466fcd5c826f64a27f389d28a7497048e3712ac5",
+          "got": "41b6ccf5cd06002e978a686b466fcd5c826f64a27f389d28a7497048e3712ac5"
+        },
+        "m3_searchExact_vector_hot": {
+          "ok": true,
+          "expected": "0abb91be6e2f22740c1de9c203ff633dc138fac8d279d7fcb1b370957e82c492",
+          "got": "0abb91be6e2f22740c1de9c203ff633dc138fac8d279d7fcb1b370957e82c492"
+        },
+        "m3_getItem_point_hot": {
+          "ok": true,
+          "expected": "3a26d5ecf08759f7189330ef099a4d635ba0824b59823235572dd64eee4fc569",
+          "got": "3a26d5ecf08759f7189330ef099a4d635ba0824b59823235572dd64eee4fc569"
+        },
+        "m3_listByScope_hot": {
+          "ok": true,
+          "expected": "b1a98a2052e8248a2a1be3b43687293086a09d1dc67ad1791bc66ae0444ad1c4",
+          "got": "b1a98a2052e8248a2a1be3b43687293086a09d1dc67ad1791bc66ae0444ad1c4"
+        }
+      },
+      "m4": {
+        "m4_getMemory_point": {
+          "ok": true,
+          "expected": "00a012521e1cd402d3d3425a491e78512b5871667fc2f2b05c60fb0f338b2719",
+          "got": "00a012521e1cd402d3d3425a491e78512b5871667fc2f2b05c60fb0f338b2719"
+        },
+        "m4_getRule_pending": {
+          "ok": true,
+          "expected": "228c4314175ec88eabb1dcce6cf6fa3be764d5d438bf87c79f4a91ebf703e871",
+          "got": "228c4314175ec88eabb1dcce6cf6fa3be764d5d438bf87c79f4a91ebf703e871"
+        },
+        "m4_listRules_all": {
+          "ok": true,
+          "expected": "c87b2c6835833c3573de1b39e30a7bf967af040bc1cb4d75f1ff2a82c95ed1ec",
+          "got": "c87b2c6835833c3573de1b39e30a7bf967af040bc1cb4d75f1ff2a82c95ed1ec"
+        },
+        "m4_listMemories_all": {
+          "ok": true,
+          "expected": "50316b5c36d15eaef2c41a2db7a6195754d085544253afb84af216b645ede7da",
+          "got": "50316b5c36d15eaef2c41a2db7a6195754d085544253afb84af216b645ede7da"
+        },
+        "m4_listPins_active": {
+          "ok": true,
+          "expected": "5da98aa0c632629b7d2425fea1690a3b5fa85e5b0465af7a6f4da4963b292451",
+          "got": "5da98aa0c632629b7d2425fea1690a3b5fa85e5b0465af7a6f4da4963b292451"
+        },
+        "m4_listCandidates_all": {
+          "ok": true,
+          "expected": "3606c044e135947a92e2b8011c8fe9fb860c54735390db115e11cd2599ff8e7c",
+          "got": "3606c044e135947a92e2b8011c8fe9fb860c54735390db115e11cd2599ff8e7c"
+        },
+        "m4_getDerived_restored": {
+          "ok": true,
+          "expected": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "got": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+        },
+        "m4_getMemory_pinned": {
+          "ok": true,
+          "expected": "26d1e67d3ab470f435bf4fca68f02179d35fcb20d8bb5f4d51df1cbb3eac0af4",
+          "got": "26d1e67d3ab470f435bf4fca68f02179d35fcb20d8bb5f4d51df1cbb3eac0af4"
+        },
+        "persistedHidden": {
+          "ok": true,
+          "visibility": "hidden"
+        }
+      },
+      "errors": []
+    }
+  },
+  "finalReadIndexStatus": {
+    "m3": {
+      "backend": "sqlite",
+      "generation": "m5-bench-isolated-mxu59n6x-26148",
+      "schemaVersion": 5,
+      "capabilities": {
+        "artifacts": true,
+        "vectors": true,
+        "governedMemory": true
+      },
+      "asOfSeq": 0,
+      "dbPath": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m5bench-1x-lg1IeG\\unified\\engram.sqlite3"
+    },
+    "m4": {
+      "backend": "sqlite",
+      "dbPath": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m5bench-1x-lg1IeG\\unified\\engram.sqlite3",
+      "generation": "m5-bench-isolated-mxu59n6x-26148",
+      "schemaVersion": 5,
+      "m4Migrated": true,
+      "migrated": true,
+      "asOfSeq": 0
+    }
+  },
+  "validityBreakdown": {
+    "readsOk": true,
+    "writesOk": true,
+    "restartOk": true,
+    "postWriteM3CreatedVerified": 16,
+    "postWriteM4CreatedVerified": 30
+  },
+  "missingReads": []
+}

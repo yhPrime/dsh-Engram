@@ -1,0 +1,115 @@
+{
+  "tool": "m1-benchmark",
+  "toolVersion": 1,
+  "label": "synthetic-10x",
+  "scale": 10,
+  "baseCounts": {
+    "versions": 3176,
+    "currentNodes": 3171,
+    "edges": 9578,
+    "experiences": 466,
+    "skills": 32,
+    "pages": 2480
+  },
+  "baseEpochMs": 1790000000000,
+  "options": {
+    "warmupReads": 60,
+    "readSamples": 240,
+    "writeRounds": 100,
+    "burstWrites": 80,
+    "warmupWrites": 5,
+    "queueLimit": 256,
+    "seedBatch": 1000,
+    "keepTemp": false,
+    "fullVerify": null,
+    "seedMode": "fast",
+    "seedCheckpointBatches": 4,
+    "skipAux": false,
+    "scale": 10
+  },
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "osRelease": "10.0.26300",
+    "osVersion": "Windows 11 Home",
+    "node": "v24.22.0",
+    "processVersions": {
+      "node": "24.22.0",
+      "v8": "13.6.233.17-node.57",
+      "sqlite": "3.53.4"
+    },
+    "sqliteVersion": "3.53.4",
+    "sqliteFromNode": true,
+    "probe": {
+      "ok": true,
+      "node": "v24.22.0",
+      "nodeSqlite": true,
+      "sqliteVersion": "3.53.4",
+      "hasBackup": true
+    },
+    "cpuModel": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "cpuCount": 12,
+    "totalMemoryBytes": 16857817088,
+    "freeMemoryBytes": 4329177088,
+    "loadavg": [
+      0,
+      0,
+      0
+    ],
+    "tmpdir": "C:\\Users\\yh\\AppData\\Local\\Temp",
+    "cwd": "C:\\Users\\yh\\Documents\\workSpace\\Public AI Agent workspace\\WorkDeepSeek\\插件\\dsh-engram",
+    "pid": 12348,
+    "startedAt": "2026-12-18T14:48:44.256Z"
+  },
+  "valid": false,
+  "tempDir": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m1bench-10x-YMiAv8",
+  "cleanup": {
+    "removed": true,
+    "tempDir": "C:\\Users\\yh\\AppData\\Local\\Temp\\dsh-engram-m1bench-10x-YMiAv8"
+  },
+  "phasesMs": {
+    "seedSimpleTables": 10492.0506,
+    "seedGraph": 248246.0097,
+    "seedClose": 5.5599
+  },
+  "fullVerify": null,
+  "reads": {},
+  "writes": {
+    "warmup": null,
+    "sequential": {},
+    "burst": {}
+  },
+  "expectedSeedCounts": {
+    "scale": 10,
+    "versions": 31760,
+    "currentNodes": 31710,
+    "edges": 95780,
+    "experiences": 4660,
+    "skills": 320,
+    "pages": 24800
+  },
+  "seed": {
+    "seedBatchCommits": 1000,
+    "seedMode": "fast",
+    "simpleTables": "direct prepared inserts in explicit IMMEDIATE transactions",
+    "graph": "fast synthetic-fixture seeder: direct prepared inserts mirroring applyGamPutNode/applyGamLinkPointer rows, canonical JSON and hash chains; fidelity checked by counts and gam.verify() at 1x; actor path untouched",
+    "seedCheckpointBatches": 4,
+    "pagesMaterialized": false,
+    "pagesNote": "l0_objects rows only; page payload files are not materialized (L0 payload I/O is outside this SQLite hot-read baseline)",
+    "seedGraphMs": 248245.6552,
+    "duplicateEdgeAttemptsRetried": 9,
+    "themeNodes": 2537,
+    "atomicNodes": 29173,
+    "extraVersions": 50,
+    "checkpointsDuringSeed": 33,
+    "checkpointTruncate": [
+      {
+        "busy": 0,
+        "log": 0,
+        "checkpointed": 0
+      }
+    ]
+  },
+  "error": "SyntaxError: Unexpected token '*'\n    at deserializeError (file:///C:/Users/yh/Documents/workSpace/Public%20AI%20Agent%20workspace/WorkDeepSeek/%E6%8F%92%E4%BB%B6/dsh-engram/kernel/persistence/write-actor.js:26:17)\n    at Worker.<anonymous> (file:///C:/Users/yh/Documents/workSpace/Public%20AI%20Agent%20workspace/WorkDeepSeek/%E6%8F%92%E4%BB%B6/dsh-engram/kernel/persistence/write-actor.js:143:19)\n    at Worker.emit (node:events:514:28)\n    at MessagePort.<anonymous> (node:internal/worker:350:14)\n    at [nodejs.internal.kHybridDispatch] (node:internal/event_target:869:20)\n    at MessagePort.<anonymous> (node:internal/per_context/messageport:23:28)",
+  "durationMs": 258916
+}
