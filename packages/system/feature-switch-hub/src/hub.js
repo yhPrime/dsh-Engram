@@ -28,6 +28,19 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 
+function sameSwitchDefinition(existing, incoming) {
+  if (!isPlainObject(incoming) || incoming.id !== existing.id || incoming.title !== existing.title
+    || incoming.owner !== existing.owner || incoming.default !== existing.default) return false;
+  if (!isPlainObject(incoming.effect) || incoming.effect.frontend !== existing.effect.frontend
+    || incoming.effect.backend !== existing.effect.backend) return false;
+  const dependsOn = incoming.dependsOn === undefined ? [] : incoming.dependsOn;
+  if (!Array.isArray(dependsOn) || dependsOn.length !== existing.dependsOn.length) return false;
+  for (let index = 0; index < dependsOn.length; index += 1) {
+    if (dependsOn[index] !== existing.dependsOn[index]) return false;
+  }
+  return true;
+}
+
 export class FeatureSwitchHub {
   #store;
   #manifest;
@@ -35,10 +48,11 @@ export class FeatureSwitchHub {
   #listeners = new Set();
 
   constructor({ store, manifest }) {
-    if (!store || typeof store.get !== 'function' || typeof store.run !== 'function') {
+    if (!store || typeof store.get !== 'function' || typeof store.run !== 'function' || typeof store.all !== 'function') {
       throw new FeatureSwitchError('SWITCH_HUB_INVALID', 'feature switch hub needs sqliteStore');
     }
-    if (!manifest || typeof manifest.register !== 'function' || typeof manifest.get !== 'function' || typeof manifest.list !== 'function') {
+    if (!manifest || typeof manifest.register !== 'function' || typeof manifest.get !== 'function'
+      || typeof manifest.has !== 'function' || typeof manifest.list !== 'function') {
       throw new FeatureSwitchError('SWITCH_HUB_INVALID', 'feature switch hub needs kernel.switches manifest');
     }
     this.#store = store;
@@ -49,7 +63,20 @@ export class FeatureSwitchHub {
   }
 
   register(entry) {
-    const normalized = this.#manifest.register(entry);
+    let normalized;
+    try {
+      normalized = this.#manifest.register(entry);
+    } catch (error) {
+      // A dependency remount reruns the owner plugin's apply(), which registers its
+      // switch again. The K0 manifest rejects duplicates; the hub accepts only an
+      // identical definition (after the manifest has validated it) and returns it.
+      if (error && error.code === 'FEATURE_SWITCH_DUPLICATE' && isPlainObject(entry) && this.#manifest.has(entry.id)) {
+        const existing = this.#manifest.get(entry.id);
+        if (sameSwitchDefinition(existing, entry)) return existing;
+        throw new FeatureSwitchError('SWITCH_CONFLICT', `feature switch already registered with another definition: ${entry.id}`);
+      }
+      throw error;
+    }
     this.#emit(normalized.id);
     return normalized;
   }

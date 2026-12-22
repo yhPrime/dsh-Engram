@@ -155,3 +155,27 @@ test('governancePlugin joins sqliteStore and gamGraph in a kernel and exposes th
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
   }
 });
+test('stateful getters on governance inputs are read once: validated values cannot drift before insertion', (t) => {
+  const { gov, node } = setup(t);
+  let kindReads = 0;
+  const source = gov.addSource({ id: 'getter-source', get kind() { kindReads += 1; return kindReads === 1 ? 'conversation' : 'mutated'; } });
+  assert.equal(kindReads, 1);
+  assert.equal(source.kind, 'conversation');
+  let reviewerReads = 0;
+  const review = gov.recordReview({ nodeId: node.id, decision: 'approve', get reviewer() { reviewerReads += 1; return reviewerReads === 1 ? 'alice' : 'mallory'; } });
+  assert.equal(reviewerReads, 1);
+  assert.equal(review.reviewer, 'alice');
+  let outcomeReads = 0;
+  const feedback = gov.recordFeedback({ nodeId: node.id, get outcome() { outcomeReads += 1; return outcomeReads === 1 ? 'helped' : 'hurt'; } });
+  assert.equal(outcomeReads, 1);
+  assert.equal(feedback.outcome, 'helped');
+  let cursorReads = 0;
+  const run = gov.startRun({ kind: 'sleep', get cursorBefore() { cursorReads += 1; return cursorReads === 1 ? { seq: 1 } : { seq: 99 }; } });
+  assert.equal(cursorReads, 1);
+  assert.deepEqual(run.cursorBefore, { seq: 1 });
+  let refReads = 0;
+  const ref = { algorithm: 'sha256', digest: 'a'.repeat(64), size: 1 };
+  const holder = { kind: 'document', get contentRef() { refReads += 1; return refReads === 1 ? ref : null; } };
+  assert.equal(gov.addSource(holder).contentRef.digest, ref.digest);
+  assert.equal(refReads, 1);
+});

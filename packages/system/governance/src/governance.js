@@ -140,7 +140,8 @@ export class GovernanceStore {
   #store;
 
   constructor(store) {
-    if (!store || typeof store.transaction !== 'function' || typeof store.all !== 'function') {
+    if (!store || typeof store.transaction !== 'function' || typeof store.all !== 'function'
+      || typeof store.get !== 'function' || typeof store.run !== 'function') {
       throw new GovernanceError('GOVERNANCE_INVALID', 'GovernanceStore needs a sqliteStore-compatible object');
     }
     this.#store = store;
@@ -160,13 +161,22 @@ export class GovernanceStore {
 
   addSource(input) {
     if (!isPlainObject(input)) throw new GovernanceError('GOVERNANCE_INVALID', 'addSource input must be an object');
-    if (!text(input.kind)) throw new GovernanceError('GOVERNANCE_INVALID', 'kind must be a non-empty string');
+    const kind = input.kind;
+    if (!text(kind)) throw new GovernanceError('GOVERNANCE_INVALID', 'kind must be a non-empty string');
     const id = optionalId(input.id);
     let contentRefJson = null;
-    if (input.contentRef !== undefined && input.contentRef !== null) {
-      const issues = validateBlobRef(input.contentRef);
+    const rawRef = input.contentRef;
+    if (rawRef !== undefined && rawRef !== null) {
+      if (typeof rawRef !== 'object' || Array.isArray(rawRef)) throw new GovernanceError('GOVERNANCE_INVALID', 'contentRef must be a BlobRef object');
+      if (Object.keys(rawRef).some((key) => !['algorithm', 'digest', 'size'].includes(key))) {
+        throw new GovernanceError('GOVERNANCE_INVALID', 'contentRef contains unexpected fields');
+      }
+      // Read each field exactly once before validation and persist that same snapshot:
+      // a stateful getter or a toJSON hook must not make validated and stored values diverge.
+      const ref = { algorithm: rawRef.algorithm, digest: rawRef.digest, size: rawRef.size };
+      const issues = validateBlobRef(ref);
       if (issues.length > 0) throw new GovernanceError('GOVERNANCE_INVALID', 'contentRef is not a valid BlobRef', { issues });
-      contentRefJson = JSON.stringify(input.contentRef);
+      contentRefJson = JSON.stringify(ref);
     }
     const now = new Date().toISOString();
     const uri = optionalString(input.uri, 'uri');
@@ -177,7 +187,7 @@ export class GovernanceStore {
       if (this.getSource(id)) throw new GovernanceError('GOVERNANCE_DUPLICATE', `source already exists: ${id}`, { sourceId: id });
       this.#store.run(
         'INSERT INTO governance_sources (id, kind, uri, title, content_ref_json, occurred_at, created_at, metadata_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        id, input.kind, uri, title, contentRefJson, occurredAt, now, metadataJson,
+        id, kind, uri, title, contentRefJson, occurredAt, now, metadataJson,
       );
       return this.getSource(id);
     });
@@ -203,10 +213,12 @@ export class GovernanceStore {
     if (!isPlainObject(input)) throw new GovernanceError('GOVERNANCE_INVALID', 'addEvidence input must be an object');
     const nodeId = input.nodeId;
     const sourceId = input.sourceId;
-    const stance = input.stance ?? 'supports';
+    const rawStance = input.stance;
+    const stance = rawStance === undefined ? 'supports' : rawStance;
     if (!STANCES.has(stance)) throw new GovernanceError('GOVERNANCE_INVALID', 'stance must be supports, contradicts or context');
-    if (input.independenceKey !== undefined && !text(input.independenceKey)) throw new GovernanceError('GOVERNANCE_INVALID', 'independenceKey must be a non-empty string');
-    const independenceKey = input.independenceKey ?? sourceId;
+    const rawIndependenceKey = input.independenceKey;
+    if (rawIndependenceKey !== undefined && !text(rawIndependenceKey)) throw new GovernanceError('GOVERNANCE_INVALID', 'independenceKey must be a non-empty string');
+    const independenceKey = rawIndependenceKey ?? sourceId;
     const id = optionalId(input.id);
     const excerpt = optionalString(input.excerpt, 'excerpt');
     const actor = optionalString(input.actor, 'actor');
@@ -233,6 +245,7 @@ export class GovernanceStore {
     for (const [field, value] of [['node_id', nodeId], ['source_id', sourceId], ['stance', stance]]) {
       if (value === undefined) continue;
       if (!text(value)) throw new GovernanceError('GOVERNANCE_INVALID', 'evidence filters must be non-empty strings');
+      if (field === 'stance' && !STANCES.has(value)) throw new GovernanceError('GOVERNANCE_INVALID', 'invalid stance filter');
       where.push(`${field} = ?`); params.push(value);
     }
     const rows = this.#store.all(`SELECT * FROM governance_evidence${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at, id`, ...params);
@@ -241,18 +254,21 @@ export class GovernanceStore {
 
   recordReview(input) {
     if (!isPlainObject(input)) throw new GovernanceError('GOVERNANCE_INVALID', 'recordReview input must be an object');
-    if (!DECISIONS.has(input.decision)) throw new GovernanceError('GOVERNANCE_INVALID', 'decision must be approve, reject or defer');
-    if (!text(input.reviewer)) throw new GovernanceError('GOVERNANCE_INVALID', 'reviewer must be a non-empty string');
+    const decision = input.decision;
+    if (!DECISIONS.has(decision)) throw new GovernanceError('GOVERNANCE_INVALID', 'decision must be approve, reject or defer');
+    const reviewer = input.reviewer;
+    if (!text(reviewer)) throw new GovernanceError('GOVERNANCE_INVALID', 'reviewer must be a non-empty string');
+    const nodeId = input.nodeId;
     const id = optionalId(input.id);
     const note = optionalString(input.note, 'note');
     return this.#store.transaction(() => {
-      this.#requireNode(input.nodeId);
+      this.#requireNode(nodeId);
       if (this.#store.get('SELECT id FROM governance_reviews WHERE id = ?', id)) {
         throw new GovernanceError('GOVERNANCE_DUPLICATE', `review already exists: ${id}`, { reviewId: id });
       }
       this.#store.run('INSERT INTO governance_reviews (id, node_id, decision, reviewer, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        id, input.nodeId, input.decision, input.reviewer, note, new Date().toISOString());
-      return this.listReviews({ nodeId: input.nodeId }).find((item) => item.id === id);
+        id, nodeId, decision, reviewer, note, new Date().toISOString());
+      return this.listReviews({ nodeId }).find((item) => item.id === id);
     });
   }
 
@@ -269,18 +285,20 @@ export class GovernanceStore {
 
   recordFeedback(input) {
     if (!isPlainObject(input)) throw new GovernanceError('GOVERNANCE_INVALID', 'recordFeedback input must be an object');
-    if (!OUTCOMES.has(input.outcome)) throw new GovernanceError('GOVERNANCE_INVALID', 'outcome must be helped, hurt or neutral');
+    const outcome = input.outcome;
+    if (!OUTCOMES.has(outcome)) throw new GovernanceError('GOVERNANCE_INVALID', 'outcome must be helped, hurt or neutral');
+    const nodeId = input.nodeId;
     const id = optionalId(input.id);
     const actor = optionalString(input.actor, 'actor');
     const note = optionalString(input.note, 'note');
     return this.#store.transaction(() => {
-      this.#requireNode(input.nodeId);
+      this.#requireNode(nodeId);
       if (this.#store.get('SELECT id FROM governance_feedback WHERE id = ?', id)) {
         throw new GovernanceError('GOVERNANCE_DUPLICATE', `feedback already exists: ${id}`, { feedbackId: id });
       }
       this.#store.run('INSERT INTO governance_feedback (id, node_id, outcome, actor, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-        id, input.nodeId, input.outcome, actor, note, new Date().toISOString());
-      return this.listFeedback({ nodeId: input.nodeId }).find((item) => item.id === id);
+        id, nodeId, outcome, actor, note, new Date().toISOString());
+      return this.listFeedback({ nodeId }).find((item) => item.id === id);
     });
   }
 
@@ -297,7 +315,8 @@ export class GovernanceStore {
 
   startRun(input) {
     if (!isPlainObject(input)) throw new GovernanceError('GOVERNANCE_INVALID', 'startRun input must be an object');
-    if (!text(input.kind)) throw new GovernanceError('GOVERNANCE_INVALID', 'kind must be a non-empty string');
+    const kind = input.kind;
+    if (!text(kind)) throw new GovernanceError('GOVERNANCE_INVALID', 'kind must be a non-empty string');
     const id = optionalId(input.id);
     const cursorBeforeJson = jsonText(input.cursorBefore, 'cursorBefore');
     return this.#store.transaction(() => {
@@ -305,33 +324,36 @@ export class GovernanceStore {
         throw new GovernanceError('GOVERNANCE_DUPLICATE', `run already exists: ${id}`, { runId: id });
       }
       this.#store.run("INSERT INTO governance_runs (id, kind, status, cursor_before, cursor_after, started_at, ended_at, stats_json, error) VALUES (?, ?, 'running', ?, NULL, ?, NULL, NULL, NULL)",
-        id, input.kind, cursorBeforeJson, new Date().toISOString());
+        id, kind, cursorBeforeJson, new Date().toISOString());
       return this.getRun(id);
     });
   }
 
   finishRun(input) {
     if (!isPlainObject(input)) throw new GovernanceError('GOVERNANCE_INVALID', 'finishRun input must be an object');
-    if (!text(input.id)) throw new GovernanceError('GOVERNANCE_INVALID', 'run id must be a non-empty string');
-    if (!FINAL_RUN_STATUSES.has(input.status)) throw new GovernanceError('GOVERNANCE_INVALID', 'finish status must be succeeded, failed or cancelled');
+    const id = input.id;
+    if (!text(id)) throw new GovernanceError('GOVERNANCE_INVALID', 'run id must be a non-empty string');
+    const status = input.status;
+    if (!FINAL_RUN_STATUSES.has(status)) throw new GovernanceError('GOVERNANCE_INVALID', 'finish status must be succeeded, failed or cancelled');
+    const rawError = input.error;
     let error = null;
-    if (input.error !== undefined && input.error !== null) {
-      if (input.error instanceof Error) error = input.error.message;
-      else if (typeof input.error === 'string') error = input.error;
+    if (rawError !== undefined && rawError !== null) {
+      if (rawError instanceof Error) error = rawError.message;
+      else if (typeof rawError === 'string') error = rawError;
       else throw new GovernanceError('GOVERNANCE_INVALID', 'error must be a string, Error or null');
     }
     const cursorAfterJson = jsonText(input.cursorAfter, 'cursorAfter');
     const statsJson = jsonText(input.stats, 'stats');
     return this.#store.transaction(() => {
-      const current = this.getRun(input.id);
-      if (!current) throw new GovernanceError('GOVERNANCE_NOT_FOUND', `run not found: ${input.id}`, { runId: input.id });
-      if (current.status !== 'running') throw new GovernanceError('GOVERNANCE_CONFLICT', `run is already ${current.status}: ${input.id}`, { runId: input.id });
+      const current = this.getRun(id);
+      if (!current) throw new GovernanceError('GOVERNANCE_NOT_FOUND', `run not found: ${id}`, { runId: id });
+      if (current.status !== 'running') throw new GovernanceError('GOVERNANCE_CONFLICT', `run is already ${current.status}: ${id}`, { runId: id });
       const result = this.#store.run(
         "UPDATE governance_runs SET status = ?, cursor_after = ?, ended_at = ?, stats_json = ?, error = ? WHERE id = ? AND status = 'running'",
-        input.status, cursorAfterJson, new Date().toISOString(), statsJson, error, input.id,
+        status, cursorAfterJson, new Date().toISOString(), statsJson, error, id,
       );
-      if (result.changes !== 1) throw new GovernanceError('GOVERNANCE_CONFLICT', `run changed concurrently: ${input.id}`);
-      return this.getRun(input.id);
+      if (result.changes !== 1) throw new GovernanceError('GOVERNANCE_CONFLICT', `run changed concurrently: ${id}`);
+      return this.getRun(id);
     });
   }
 

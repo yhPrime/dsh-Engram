@@ -83,7 +83,8 @@ test('invalid switches and invalid operations are rejected without touching over
   assert.throws(() => hub.setEnabled('missing', true), switchError('SWITCH_UNKNOWN'));
   assert.throws(() => hub.setEnabled('base.feature', 'yes'), switchError('SWITCH_VALUE_INVALID'));
   assert.throws(() => hub.clearOverride('missing'), switchError('SWITCH_UNKNOWN'));
-  assert.throws(() => hub.register({ ...BASE }), (e) => e.code === 'FEATURE_SWITCH_DUPLICATE');
+  assert.equal(hub.register({ ...BASE }), hub.get('base.feature'), 'identical registration is idempotent after dependency remount');
+  assert.throws(() => hub.register({ ...BASE, title: 'Changed definition' }), switchError('SWITCH_CONFLICT'));
   assert.throws(() => hub.register({ ...BASE, id: 'bad.dep', dependsOn: ['missing.dep'] }), (e) => e.code === 'FEATURE_SWITCH_UNKNOWN_DEPENDENCY');
   assert.equal(store.get('SELECT count(*) AS n FROM feature_switch_overrides').n, 0);
 });
@@ -112,4 +113,15 @@ test('featureSwitchHubPlugin wires manifest, persistence and kernel DI; migratio
     await kernel.dispose();
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
   }
+});
+test('idempotent comparison checks dependsOn by index (not a spoofed every) and rejects sparse input', (t) => {
+  const { hub } = setup(t);
+  hub.register({ ...BASE, id: 'dep.a', default: true });
+  hub.register({ ...BASE, id: 'dep.b', default: true });
+  hub.register({ ...BASE, id: 'child.every', default: true, dependsOn: ['dep.a'] });
+  const spoofed = { ...BASE, id: 'child.every', default: true, dependsOn: ['dep.b'] };
+  Object.defineProperty(spoofed.dependsOn, 'every', { value: () => true });
+  assert.throws(() => hub.register(spoofed), switchError('SWITCH_CONFLICT'));
+  assert.deepEqual(hub.get('child.every').dependsOn, ['dep.a']);
+  assert.throws(() => hub.register({ ...BASE, id: 'child.every', default: true, dependsOn: new Array(1) }), (e) => e.code === 'FEATURE_SWITCH_INVALID');
 });
