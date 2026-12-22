@@ -29,7 +29,7 @@ export const WRITE_GATE_MIGRATION = Object.freeze({
 
 const COMMON_FIELDS = ['kind', 'commandId', 'actor', 'reason'];
 const FIELDS_BY_KIND = {
-  'node.create': ['typeId', 'schemaVersion', 'data', 'state'],
+  'node.create': ['typeId', 'schemaVersion', 'data', 'state', 'id'],
   'node.revise': ['nodeId', 'expectedRevision', 'data'],
   'node.transition': ['nodeId', 'expectedRevision', 'toState'],
   'edge.create': ['fromId', 'relation', 'toId'],
@@ -130,6 +130,10 @@ function normalizeCommand(input) {
       throw new WriteGateError('WRITE_COMMAND_INVALID', 'schemaVersion must be a positive integer');
     }
     command.data = cloneJson(requireField(input, 'data'));
+    if (input.id !== undefined) {
+      if (!text(input.id)) throw new WriteGateError('WRITE_COMMAND_INVALID', 'id must be a non-empty string');
+      command.id = input.id;
+    }
     if (input.state !== undefined) {
       if (!text(input.state)) throw new WriteGateError('WRITE_COMMAND_INVALID', 'state must be a non-empty string');
       command.state = input.state;
@@ -200,7 +204,7 @@ export class WriteGate {
         }
         this.#checkData(command.typeId, command.schemaVersion, command.data);
         result = this.#graph.createNode({
-          typeId: command.typeId, schemaVersion: command.schemaVersion, state, data: command.data,
+          id: command.id, typeId: command.typeId, schemaVersion: command.schemaVersion, state, data: command.data,
           actor: command.actor, reason: command.reason,
         });
       } else if (command.kind === 'node.revise') {

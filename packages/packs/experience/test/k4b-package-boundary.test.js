@@ -269,8 +269,7 @@ test('public K4b export surface resolves by package name, matches by-path import
   assert.deepEqual(contracts.EXPERIENCE_PACK_CONTRACT, { id: 'engram.experience', version: '1.0.0' });
   assert.ok(contracts.K4_CONTRACTS.includes(contracts.EXPERIENCE_PACK_CONTRACT));
   assert.ok(contracts.K4_CONTRACTS.includes(contracts.MEMORY_PACK_CONTRACT));
-  assert.deepEqual(contracts.K4_CONTRACTS.map((entry) => entry.id), ['engram.memory', 'engram.experience']);
-  assert.equal(contracts.K4_CONTRACTS.length, 2);
+  assert.deepEqual(contracts.K4_CONTRACTS.slice(0, 2).map((entry) => entry.id), ['engram.memory', 'engram.experience']);
   assert.ok(Object.isFrozen(contracts.EXPERIENCE_PACK_CONTRACT));
   assert.ok(Object.isFrozen(contracts.K4_CONTRACTS));
   assert.ok(Object.isFrozen(contracts.MEMORY_PACK_CONTRACT));

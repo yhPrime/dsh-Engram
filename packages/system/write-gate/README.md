@@ -21,7 +21,7 @@ The plugin injects `sqliteStore`, `schemaRegistry` and `gamGraph`, applies globa
 
 All commands accept optional `commandId` (non-empty string), `actor`, `reason`. Unknown fields are rejected.
 
-- `node.create`: `typeId`, `schemaVersion`, `data`; optional `state` must equal the schema's `initialState`. Selecting any other valid state at creation is rejected (`WRITE_STATE_INVALID`).
+- `node.create`: `typeId`, `schemaVersion`, `data`; optional `state` must equal the schema's `initialState`; optional `id` lets a caller pre-allocate a deterministic node id (e.g. a skill whose content directory is written first). Without `id` the graph generates a UUID. Selecting any other valid state at creation is rejected (`WRITE_STATE_INVALID`).
 - `node.revise`: `nodeId`, `expectedRevision`, `data`. Schema is the node's `typeId` + `schemaVersion`; state is unchanged.
 - `node.transition`: `nodeId`, `expectedRevision`, `toState`. The transition must be listed in the schema's `transitions[currentState]`.
 - `edge.create`: `fromId`, `relation`, `toId`. Both nodes must exist. Re-creating the same semantic edge returns the existing edge without another outbox event.

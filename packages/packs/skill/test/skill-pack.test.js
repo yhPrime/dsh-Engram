@@ -1,0 +1,185 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createKernel } from '../../../engram-kernel/src/index.js';
+import { sqliteStorePlugin } from '../../../system/sqlite-store/src/index.js';
+import { contentFsPlugin } from '../../../system/content-fs/src/index.js';
+import { schemaRegistryPlugin } from '../../../system/schema-registry/src/index.js';
+import { gamGraphPlugin } from '../../../system/gam-graph/src/index.js';
+import { writeGatePlugin } from '../../../system/write-gate/src/index.js';
+import { governancePlugin } from '../../../system/governance/src/index.js';
+import { featureSwitchHubPlugin } from '../../../system/feature-switch-hub/src/index.js';
+import { SkillPackError, SkillContentStore, SKILL_PACK_SERVICE, SKILL_TYPE_ID, SKILL_SWITCHES, skillPackPlugin, registerSkillDefinition } from '../src/index.js';
+import { SKILL_PACK_METHODS } from 'engram-contracts';
+
+async function boot(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-k4-skill-'));
+  const kernel = createKernel();
+  t.after(async () => { try { await kernel.dispose(); } catch {} fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); });
+  const sqlite = kernel.plugin(sqliteStorePlugin, { dataRoot: root }); await sqlite.whenReady();
+  await kernel.plugin(contentFsPlugin, { dataRoot: root }).whenReady();
+  await kernel.plugin(schemaRegistryPlugin).whenReady();
+  await kernel.plugin(gamGraphPlugin).whenReady();
+  const writeGate = kernel.plugin(writeGatePlugin); await writeGate.whenReady();
+  await kernel.plugin(governancePlugin).whenReady();
+  await kernel.plugin(featureSwitchHubPlugin).whenReady();
+  const skillHandle = kernel.plugin(skillPackPlugin); await skillHandle.whenReady();
+  return { kernel, root, sqlite, writeGate, skillHandle, pack: kernel.ctx.get(SKILL_PACK_SERVICE), graph: kernel.ctx.get('gamGraph'), governance: kernel.ctx.get('governance'), switches: kernel.ctx.get('featureSwitches'), schemas: kernel.ctx.get('schemaRegistry'), store: kernel.ctx.get('sqliteStore'), contentFs: kernel.ctx.get('contentFs'), content: new SkillContentStore({ dataRoot: root }) };
+}
+function err(code) { return (error) => error instanceof SkillPackError && error.code === code; }
+const BASE = { name: 'Temp discipline', description: 'Close handles before deleting temp files', whenToUse: 'When running tests on Windows', tags: ['testing', 'windows'], userInvocable: true, body: 'Close handles, then remove temp directories.', scripts: [{ path: 'scripts/check.mjs', content: 'export const checked = true;\n' }] };
+function fileAt(root, node, name = 'SKILL.md') { return path.join(root, 'content', 'skills', node.id, node.data.revHash, ...name.split('/')); }
+
+test('skill pack registers type, four switches, 11 frozen methods and idempotent definition', async (t) => {
+  const { pack, schemas, switches } = await boot(t);
+  for (const method of SKILL_PACK_METHODS) assert.equal(typeof pack[method], 'function', 'SkillPack.' + method);
+  assert.equal(schemas.require(SKILL_TYPE_ID, 1).initialState, 'draft');
+  assert.equal(SKILL_SWITCHES.length, 4);
+  for (const entry of SKILL_SWITCHES) assert.ok(switches.get(entry.id));
+  assert.doesNotThrow(() => registerSkillDefinition(schemas, switches));
+});
+
+test('draft writes immutable SKILL.md plus script files and only metadata enters GAM', async (t) => {
+  const { pack, root, graph } = await boot(t);
+  const node = pack.draft(BASE);
+  assert.equal(node.typeId, SKILL_TYPE_ID);
+  assert.equal(node.state, 'draft');
+  assert.equal(node.revision, 1);
+  assert.equal(node.data.name, BASE.name);
+  assert.equal(node.data.revHash.length, 64);
+  assert.deepEqual(node.data.files.map((f) => f.path), ['SKILL.md', 'scripts/check.mjs']);
+  assert.equal('body' in node.data, false);
+  const md = pack.read({ nodeId: node.id });
+  assert.equal(md.path, 'SKILL.md');
+  assert.match(md.content, /^---\nname: "Temp discipline"\ndescription: "Close handles before deleting temp files"\nwhenToUse: "When running tests on Windows"\ntags: \["testing","windows"\]\nuser-invocable: true\n---\n/);
+  assert.match(md.content, /Close handles, then remove temp directories\./);
+  const script = pack.read({ nodeId: node.id, path: 'scripts/check.mjs' });
+  assert.equal(script.content, 'export const checked = true;\n');
+  assert.ok(fs.existsSync(fileAt(root, node)));
+  assert.ok(fs.existsSync(fileAt(root, node, 'scripts/check.mjs')));
+  assert.equal(pack.listFiles(node.id).length, 2);
+  assert.equal(pack.list({ state: 'draft' }).length, 1);
+  assert.equal(pack.list({ tag: 'testing' }).length, 1);
+  assert.deepEqual(pack.list({ tag: 'missing' }), []);
+  assert.equal(pack.list({ limit: 1 }).length, 1);
+  assert.equal(graph.getNode(node.id).data.body, undefined);
+});
+
+test('draft rejects invalid metadata, unsafe script paths and duplicates without leaving files', async (t) => {
+  const { pack, root } = await boot(t);
+  assert.throws(() => pack.draft({ ...BASE, name: '' }), err('SKILL_INVALID'));
+  assert.throws(() => pack.draft({ ...BASE, extra: true }), err('SKILL_INVALID'));
+  assert.throws(() => pack.draft({ ...BASE, scripts: [{ path: 'scripts/../outside.js', content: 'x' }] }), err('SKILL_INVALID'));
+  assert.throws(() => pack.draft({ ...BASE, scripts: [{ path: 'other/check.mjs', content: 'x' }] }), err('SKILL_INVALID'));
+  assert.throws(() => pack.draft({ ...BASE, scripts: [{ path: 'scripts/a.js', content: 'a' }, { path: 'scripts/a.js', content: 'b' }] }), err('SKILL_INVALID'));
+  assert.equal(fs.existsSync(path.join(root, 'content', 'skills')) ? fs.readdirSync(path.join(root, 'content', 'skills')).length : 0, 0);
+});
+
+test('activate requires explicit reviewer and records review; deprecate, retire, restore follow only allowed transitions', async (t) => {
+  const { pack, governance, root } = await boot(t);
+  let node = pack.draft(BASE);
+  assert.throws(() => pack.activate({ nodeId: node.id, expectedRevision: 1 }), err('SKILL_REVIEW_REQUIRED'));
+  assert.equal(pack.get(node.id).state, 'draft');
+  node = pack.activate({ nodeId: node.id, expectedRevision: 1, reviewer: 'alice' });
+  assert.equal(node.state, 'active');
+  const reviews = governance.listReviews({ nodeId: node.id });
+  assert.equal(reviews.length, 1);
+  assert.equal(reviews[0].reviewer, 'alice');
+  node = pack.deprecate({ nodeId: node.id, expectedRevision: node.revision });
+  assert.equal(node.state, 'deprecated');
+  node = pack.retire({ nodeId: node.id, expectedRevision: node.revision });
+  assert.equal(node.state, 'retired');
+  assert.ok(fs.existsSync(fileAt(root, node)), 'retired content stays for recycle restore');
+  node = pack.restore({ nodeId: node.id, expectedRevision: node.revision });
+  assert.equal(node.state, 'draft');
+  assert.equal(node.data.revHash.length, 64);
+  node = pack.activate({ nodeId: node.id, expectedRevision: node.revision, reviewer: 'bob' });
+  assert.equal(node.state, 'active');
+  assert.throws(() => pack.activate({ nodeId: node.id, expectedRevision: node.revision, reviewer: 'bob' }), err('SKILL_STATE_INVALID'));
+});
+
+test('revise creates a new immutable revision, keeps old files, and edits active/deprecated back to draft', async (t) => {
+  const { pack, content, root, graph } = await boot(t);
+  let node = pack.draft(BASE);
+  const first = node.data.revHash;
+  node = pack.revise({ nodeId: node.id, expectedRevision: 1, ...BASE, body: 'New body for revision two.' });
+  assert.equal(node.state, 'draft');
+  assert.equal(node.revision, 2);
+  assert.notEqual(node.data.revHash, first);
+  assert.equal(pack.history(node.id).length, 2);
+  assert.equal(pack.read({ nodeId: node.id }).content.includes('New body for revision two.'), true);
+  assert.match(content.readFile(node.id, first, 'SKILL.md').toString(), /Close handles, then remove temp directories/);
+  node = pack.activate({ nodeId: node.id, expectedRevision: 2, reviewer: 'alice' });
+  assert.equal(node.state, 'active');
+  const activeHash = node.data.revHash;
+  node = pack.revise({ nodeId: node.id, expectedRevision: node.revision, ...BASE, body: 'Edit after activation.' });
+  assert.equal(node.state, 'draft');
+  assert.equal(node.revision, 5);
+  assert.notEqual(node.data.revHash, activeHash);
+  assert.equal(graph.listRevisions(node.id)[2].state, 'active');
+  assert.equal(pack.get(node.id).state, 'draft');
+  node = pack.activate({ nodeId: node.id, expectedRevision: node.revision, reviewer: 'bob' });
+  node = pack.deprecate({ nodeId: node.id, expectedRevision: node.revision });
+  node = pack.revise({ nodeId: node.id, expectedRevision: node.revision, ...BASE, body: 'Edit deprecated.' });
+  assert.equal(node.state, 'draft');
+  node = pack.retire({ nodeId: node.id, expectedRevision: node.revision });
+  assert.equal(node.state, 'retired');
+  const before = pack.history(node.id).length;
+  assert.throws(() => pack.revise({ nodeId: node.id, expectedRevision: node.revision, ...BASE, body: 'Too late.' }), err('SKILL_STATE_INVALID'));
+  assert.equal(pack.history(node.id).length, before);
+  assert.ok(fs.existsSync(fileAt(root, node)), 'content file still there after failed revise');
+});
+
+test('read verifies hashes, rejects manifest-external and corrupted content; activate also refuses corrupt content', async (t) => {
+  const { pack, root } = await boot(t);
+  const node = pack.draft(BASE);
+  assert.throws(() => pack.read({ nodeId: node.id, path: '../outside.txt' }), err('SKILL_FILE_NOT_FOUND'));
+  assert.throws(() => pack.read({ nodeId: node.id, path: 'absent.txt' }), err('SKILL_FILE_NOT_FOUND'));
+  fs.appendFileSync(fileAt(root, node), 'tampered');
+  assert.throws(() => pack.read({ nodeId: node.id }), err('SKILL_CONTENT_CORRUPT'));
+  assert.throws(() => pack.activate({ nodeId: node.id, expectedRevision: 1, reviewer: 'alice' }), err('SKILL_CONTENT_CORRUPT'));
+  assert.equal(pack.get(node.id).state, 'draft');
+});
+
+test('feature switches block their write paths before mutation and pack off cascades', async (t) => {
+  const { pack, switches, graph, governance } = await boot(t);
+  switches.setEnabled('skill.draft', false);
+  assert.throws(() => pack.draft(BASE), err('SKILL_FEATURE_DISABLED'));
+  assert.equal(graph.listNodes({ typeId: SKILL_TYPE_ID }).length, 0);
+  switches.setEnabled('skill.draft', true);
+  const node = pack.draft(BASE);
+  switches.setEnabled('skill.activate', false);
+  assert.throws(() => pack.activate({ nodeId: node.id, expectedRevision: 1, reviewer: 'alice' }), err('SKILL_FEATURE_DISABLED'));
+  assert.equal(governance.listReviews({ nodeId: node.id }).length, 0);
+  switches.setEnabled('skill.activate', true);
+  switches.setEnabled('skill.lifecycle', false);
+  assert.throws(() => pack.retire({ nodeId: node.id, expectedRevision: 1 }), err('SKILL_FEATURE_DISABLED'));
+  switches.setEnabled('skill.lifecycle', true);
+  switches.setEnabled('skill.pack', false);
+  assert.throws(() => pack.draft(BASE), err('SKILL_FEATURE_DISABLED'));
+  assert.throws(() => pack.activate({ nodeId: node.id, expectedRevision: 1, reviewer: 'alice' }), err('SKILL_FEATURE_DISABLED'));
+  assert.equal(graph.listNodes({ typeId: SKILL_TYPE_ID }).length, 1);
+});
+
+test('failed revise removes only its newly written content directory, and null-proto input is accepted', async (t) => {
+  const { pack, root } = await boot(t);
+  const node = pack.draft(Object.assign(Object.create(null), BASE));
+  const before = fs.readdirSync(path.join(root, 'content', 'skills', node.id)).sort();
+  assert.equal(before.length, 1);
+  assert.throws(() => pack.revise({ nodeId: node.id, expectedRevision: 99, ...BASE, body: 'Will fail gate.' }), (e) => e.code === 'WRITE_REVISION_CONFLICT');
+  assert.deepEqual(fs.readdirSync(path.join(root, 'content', 'skills', node.id)).sort(), before);
+  assert.equal(pack.get(node.id).revision, 1);
+});
+
+test('list excludes other schema versions and get rejects wrong types/versions; lifecycle rejects unknown fields', async (t) => {
+  const { pack, graph } = await boot(t);
+  const node = pack.draft(BASE);
+  assert.throws(() => pack.retire({ nodeId: node.id, expectedRevision: 1, bogus: true }), err('SKILL_INVALID'));
+  assert.throws(() => pack.deprecate({ nodeId: node.id, expectedRevision: 1 }), err('SKILL_STATE_INVALID'));
+  assert.throws(() => pack.restore({ nodeId: node.id, expectedRevision: 1 }), err('SKILL_STATE_INVALID'));
+  const fake = graph.createNode({ typeId: 'other.type', schemaVersion: 1, state: 'x', data: {} });
+  assert.throws(() => pack.get(fake.id), err('SKILL_WRONG_TYPE'));
+  assert.throws(() => pack.get('missing'), err('SKILL_NODE_NOT_FOUND'));
+});

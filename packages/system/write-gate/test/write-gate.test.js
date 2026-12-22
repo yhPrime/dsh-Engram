@@ -235,3 +235,14 @@ test('the four plugins assemble through kernel DI and data/commands survive a re
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
   }
 });
+
+test('node.create accepts an optional deterministic id and rejects empty ids', (t) => {
+  const { gate, graph } = setup(t);
+  const node = gate.submit({ ...CREATE, id: 'preallocated-id' });
+  assert.equal(node.id, 'preallocated-id');
+  assert.equal(graph.getNode('preallocated-id').revision, 1);
+  assert.equal(gate.submit({ ...CREATE, commandId: 'id-replay', id: 'preallocated-id-2' }).id, 'preallocated-id-2');
+  assert.deepEqual(gate.submit({ ...CREATE, commandId: 'id-replay', id: 'preallocated-id-2' }).id, 'preallocated-id-2');
+  assert.throws(() => gate.submit({ ...CREATE, id: '' }), gateError('WRITE_COMMAND_INVALID'));
+  assert.throws(() => gate.submit({ ...CREATE, id: 42 }), gateError('WRITE_COMMAND_INVALID'));
+});

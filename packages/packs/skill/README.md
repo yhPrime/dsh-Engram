@@ -1,0 +1,41 @@
+# engram-skill-pack · K4c
+
+Default self-managed Skill domain pack for Engram v5. It registers `skill.entry@1`, stores immutable skill revisions on disk, and gates the skill draft → active → deprecated → retired lifecycle.
+
+## Content layout
+
+Content is written outside GAM at `<dataRoot>/content/skills/<skillId>/<revHash>/SKILL.md` plus `scripts/...`. `skillId` is the skill node UUID. `revHash` is the SHA-256 of the sorted file manifest ({path, sha256, size}); SKILL.md is generated from metadata + body with YAML frontmatter for name, description, whenToUse, tags, disable-model-invocation and user-invocable. The body and scripts never enter GAM node data; node data holds only metadata, revHash and the file manifest.
+
+## Service and API
+
+Plugin: `skillPackPlugin` → service `skillPack`; injects `writeGate`, `schemaRegistry`, `featureSwitches`, `gamGraph`, `governance`, `sqliteStore`, `contentFs`.
+
+- `draft({name,description,whenToUse?,tags?,disableModelInvocation?,userInvocable?,body,scripts?,actor?,reason?})`: new draft; scripts are `[{path:'scripts/...', content:string}]` with safe relative paths.
+- `revise({nodeId,expectedRevision, ...same content fields, actor?, reason?})`: writes a new revision (new content directory; old revision and old files remain). A draft stays draft; editing active/deprecated moves the new revision to draft (node.revise then transition, revision +2) so activation must be approved again. Retired skills must be restored first.
+- `activate({nodeId,expectedRevision,reviewer,note?,actor?,reason?})`: only draft → active. Requires non-empty reviewer and records `governance.recordReview({decision:'approve'})` in the same transaction; all manifest files are hash-verified before activation. Never auto-activates.
+- `deprecate({nodeId,expectedRevision,actor?,reason?})`: active → deprecated.
+- `retire(...)`: draft/active/deprecated → retired; content stays in place for the recycle bin.
+- `restore(...)`: retired → draft.
+- `get(nodeId)`; `list({state?,tag?,limit?})` (only skill.entry@1); `listFiles(nodeId)`; `history(nodeId)` (revision, state, revHash, actor, reason, createdAt); `read({nodeId,path?})` defaults to SKILL.md, only accepts paths in the manifest, re-hashes bytes and returns `{path,content,sha256,size,revHash}`.
+
+All write methods snapshot their input object once at entry. `expectedRevision` is enforced by writeGate; stale → `WRITE_REVISION_CONFLICT`. Unknown fields on write methods are rejected.
+
+## Type `skill.entry@1`
+
+Fields: name (1..80), description (1..500), whenToUse (1..1000 optional), tags (≤16 ×1..40 optional), disableModelInvocation? boolean, userInvocable? boolean, revHash (64 lowercase hex), files (1..64 × {path, sha256, size}); additionalProperties false. Initial state draft.
+
+## States and transitions
+
+`draft` → active | retired. `active` → draft (edit) | deprecated | retired. `deprecated` → draft (edit) | retired. `retired` → draft (restore). Retired is the recycle bin; it is not content deletion.
+
+## Feature switches (all default true; all depend on skill.pack)
+
+`skill.pack` master, `skill.draft` (draft/revise), `skill.activate`, `skill.lifecycle` (deprecate/retire/restore). Writes check the switch before mutation → `SKILL_FEATURE_DISABLED`; reads are not blocked.
+
+## Errors
+
+`SKILL_FEATURE_DISABLED`, `SKILL_INVALID`, `SKILL_NODE_NOT_FOUND`, `SKILL_WRONG_TYPE`, `SKILL_STATE_INVALID`, `SKILL_REVIEW_REQUIRED`, `SKILL_CONTENT_CORRUPT`, `SKILL_FILE_NOT_FOUND`, `SKILL_SCHEMA_CONFLICT`. Write-gate/schema/governance errors pass through. Missing/corrupt content is detected by read and activate. A failed draft/revise gate call removes only the newly written revision directory (an existing revision dir is reused, never removed).
+
+## Boundary
+
+Direct `writeGate`, `governance` and filesystem calls are trusted lower-level APIs and bypass pack switches, review checks and revision bookkeeping; product code must use `skillPack`. This K4c slice covers self-managed skills only: no external skill scanning/status (indexed/shadowed/disabled/missing/invalid/changed), invocation, retrieval/disclosure, or UI. Tags/name are not unique slugs; use the node UUID as skillId. The writeGate `node.create` now supports optional `id` so the content directory and node can share a pre-allocated UUID. Depends on local workspace packages only; test with `node --test "test/*.test.js"`.
