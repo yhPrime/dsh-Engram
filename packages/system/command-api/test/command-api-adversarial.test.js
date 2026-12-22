@@ -805,4 +805,3 @@ test('no extra command audit: a successful command writes exactly the same rows 
   }
   assert.deepEqual(tableCounts(b.store), beforeBlocked, 'blocked/invalid commands wrote no rows');
 });
-

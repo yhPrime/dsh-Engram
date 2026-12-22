@@ -1,6 +1,6 @@
 # K7c 实施计划：写命令 API（K7 收口第一步）
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `973fac7`，683/683。
+- 日期：2026-12-23；状态：已执行（command-api 完成；验收见 `docs/operations/k7c-command-api-acceptance.md`）。起点 v5/main `973fac7`，683/683；最终 703/703。K7d 面板/本地 UI 仍待办。
 - 范围：新增独立 `command-api`，UI 的写操作与只读 view-api 分离；其他工作面的 DOM 面板、本地 UI 外壳留 K7d。
 
 ## 1. 契约与服务
