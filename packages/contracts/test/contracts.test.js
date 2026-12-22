@@ -16,7 +16,10 @@ import {
   INDEX_ENGINE_METHODS,
   DISCLOSURE_GATE_CONTRACT,
   DISCLOSURE_GATE_METHODS,
+  SLEEP_RUNTIME_CONTRACT,
+  SLEEP_RUNTIME_METHODS,
   K5_CONTRACTS,
+  K6_CONTRACTS,
   FEATURE_SWITCH_HUB_CONTRACT,
   FEATURE_SWITCH_HUB_METHODS,
   GAM_GRAPH_CONTRACT,
@@ -167,4 +170,12 @@ test('K5b contract descriptors freeze disclosure gate and the complete K5 set', 
   assert.deepEqual([...DISCLOSURE_GATE_METHODS], ['status', 'propose', 'open', 'find', 'read', 'feedback']);
   assert.deepEqual(K5_CONTRACTS, [EMBEDDING_LOCAL_CONTRACT, INDEX_ENGINE_CONTRACT, DISCLOSURE_GATE_CONTRACT]);
   assert.ok(Object.isFrozen(DISCLOSURE_GATE_CONTRACT)); assert.ok(Object.isFrozen(DISCLOSURE_GATE_METHODS)); assert.ok(Object.isFrozen(K5_CONTRACTS));
+});
+
+
+test('K6 contract descriptors freeze sleep runtime method surface', () => {
+  assert.deepEqual(SLEEP_RUNTIME_CONTRACT, { id: 'engram.sleep.runtime', version: '1.0.0' });
+  assert.deepEqual([...SLEEP_RUNTIME_METHODS], ['status', 'getCursor', 'run']);
+  assert.deepEqual(K6_CONTRACTS, [SLEEP_RUNTIME_CONTRACT]);
+  assert.ok(Object.isFrozen(SLEEP_RUNTIME_CONTRACT)); assert.ok(Object.isFrozen(SLEEP_RUNTIME_METHODS)); assert.ok(Object.isFrozen(K6_CONTRACTS));
 });

@@ -1,0 +1,223 @@
+// plan: K6 sleep-runtime core - completed batches after a persistent cursor, single-flight lock,
+// idempotent draft/candidate writes, per-item savepoint isolation, governance run model/usage audit.
+import { createHash, randomUUID } from 'node:crypto';
+
+export class SleepRuntimeError extends Error {
+  constructor(code, message, details) {
+    super(message ?? code);
+    this.name = 'SleepRuntimeError';
+    this.code = code;
+    if (details !== undefined) this.details = details;
+  }
+}
+
+export const SLEEP_TRIGGERS = Object.freeze(['manual', 'silence', 'session-end', 'scheduled', 'timer']);
+export const SLEEP_DEFAULTS = Object.freeze({ defaultLimit: 20, maxLimit: 100, leaseMs: 1800000 });
+export const SLEEP_SWITCHES = Object.freeze([
+  Object.freeze({ id: 'sleep.runtime', title: 'Sleep runtime', owner: 'sleep-runtime', default: true, effect: Object.freeze({ frontend: 'controls.sleep.runtime', backend: 'sleep-runtime.enabled' }) }),
+]);
+const KINDS = new Set(['memory', 'experience', 'skill']);
+const USAGE_FIELDS = ['inputTokens', 'outputTokens', 'totalTokens', 'cost'];
+
+function isPlainObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+function text(value) { return typeof value === 'string' && value.trim().length > 0; }
+function nowIso(now) { return new Date(now).toISOString(); }
+function sha256(value) { return createHash('sha256').update(value).digest('hex'); }
+function canonicalJson(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map((item) => canonicalJson(item)).join(',') + ']';
+  return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + canonicalJson(value[key])).join(',') + '}';
+}
+function normalizeUsage(usage) {
+  if (usage === undefined) return {};
+  if (!isPlainObject(usage)) throw new Error('extractor usage must be an object');
+  const out = {};
+  for (const field of USAGE_FIELDS) {
+    if (usage[field] === undefined) continue;
+    const value = usage[field];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error('usage.' + field + ' must be a finite non-negative number');
+    out[field] = value;
+  }
+  return out;
+}
+function addUsage(total, usage) { for (const [key, value] of Object.entries(usage)) total[key] = (total[key] ?? 0) + value; return total; }
+function errorInfo(error) {
+  return { code: error && typeof error.code === 'string' ? error.code : 'SLEEP_ITEM_FAILED', message: error && error.message ? String(error.message) : String(error) };
+}
+
+export class SleepRuntime {
+  #store; #governance; #switches; #memory; #experience; #skill; #index; #source; #extractor; #now; #leaseMs; #defaultLimit;
+  #maxLimit = SLEEP_DEFAULTS.maxLimit;
+
+  constructor({ store, governance, switches, memoryPack, experiencePack, skillPack, indexEngine, source, extractor, now = Date.now, leaseMs = SLEEP_DEFAULTS.leaseMs, defaultLimit = SLEEP_DEFAULTS.defaultLimit }) {
+    if (!store || typeof store.transaction !== 'function' || typeof store.exec !== 'function' || typeof store.get !== 'function' || typeof store.all !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'SleepRuntime needs sqliteStore');
+    if (!governance || typeof governance.startRun !== 'function' || typeof governance.finishRun !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'SleepRuntime needs governance');
+    if (!switches || typeof switches.isEnabled !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'SleepRuntime needs featureSwitches');
+    if (!memoryPack || typeof memoryPack.capture !== 'function' || !experiencePack || typeof experiencePack.capture !== 'function' || !skillPack || typeof skillPack.draft !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'SleepRuntime needs the three default domain packs');
+    if (indexEngine !== undefined && indexEngine !== null && typeof indexEngine.rebuild !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'indexEngine must expose rebuild');
+    if (typeof now !== 'function') throw new SleepRuntimeError('SLEEP_INVALID', 'now must be a function');
+    if (!Number.isSafeInteger(leaseMs) || leaseMs < 1) throw new SleepRuntimeError('SLEEP_INVALID', 'leaseMs must be a positive integer');
+    if (!Number.isSafeInteger(defaultLimit) || defaultLimit < 1 || defaultLimit > SLEEP_DEFAULTS.maxLimit) throw new SleepRuntimeError('SLEEP_INVALID', 'defaultLimit must be 1..' + SLEEP_DEFAULTS.maxLimit);
+    this.#store = store; this.#governance = governance; this.#switches = switches;
+    this.#memory = memoryPack; this.#experience = experiencePack; this.#skill = skillPack; this.#index = indexEngine ?? null;
+    this.#source = source ?? null; this.#extractor = extractor ?? null; this.#now = now; this.#leaseMs = leaseMs; this.#defaultLimit = defaultLimit;
+    this.#ensureTables();
+  }
+
+  #ensureTables() {
+    this.#store.exec('CREATE TABLE IF NOT EXISTS engram_sleep_cursors (source_id TEXT PRIMARY KEY, cursor TEXT NOT NULL, updated_at TEXT NOT NULL)');
+    this.#store.exec('CREATE TABLE IF NOT EXISTS engram_sleep_batches (source_id TEXT NOT NULL, batch_id TEXT NOT NULL, cursor TEXT NOT NULL, items_total INTEGER NOT NULL, items_created INTEGER NOT NULL, items_duplicate INTEGER NOT NULL, items_failed INTEGER NOT NULL, processed_at TEXT NOT NULL, PRIMARY KEY (source_id, batch_id))');
+    this.#store.exec('CREATE TABLE IF NOT EXISTS engram_sleep_items (source_id TEXT NOT NULL, batch_id TEXT NOT NULL, item_index INTEGER NOT NULL, kind TEXT, status TEXT NOT NULL, node_id TEXT, dedupe_key TEXT, error_code TEXT, error_message TEXT, created_at TEXT NOT NULL, PRIMARY KEY (source_id, batch_id, item_index))');
+    this.#store.exec('CREATE TABLE IF NOT EXISTS engram_sleep_dedupe (dedupe_key TEXT PRIMARY KEY, source_id TEXT NOT NULL, batch_id TEXT NOT NULL, item_index INTEGER NOT NULL, kind TEXT NOT NULL, node_id TEXT NOT NULL, created_at TEXT NOT NULL)');
+    this.#store.exec('CREATE TABLE IF NOT EXISTS engram_sleep_locks (lock_name TEXT PRIMARY KEY, owner TEXT NOT NULL, acquired_at TEXT NOT NULL, expires_at TEXT NOT NULL)');
+  }
+
+  #requireEnabled() { if (!this.#switches.isEnabled('sleep.runtime')) throw new SleepRuntimeError('SLEEP_FEATURE_DISABLED', 'sleep.runtime is disabled'); }
+  #cursorOf(sourceId) { const row = this.#store.get('SELECT cursor FROM engram_sleep_cursors WHERE source_id = ?', sourceId); return row === undefined ? null : row.cursor; }
+  #lockRow() { const row = this.#store.get("SELECT owner, expires_at FROM engram_sleep_locks WHERE lock_name = 'sleep'"); return row === undefined ? null : row; }
+  #tryAcquire(owner) {
+    const now = this.#now();
+    return this.#store.transaction(() => {
+      const existing = this.#lockRow();
+      if (existing && existing.expires_at > nowIso(now)) return false;
+      this.#store.run("INSERT INTO engram_sleep_locks(lock_name, owner, acquired_at, expires_at) VALUES ('sleep', ?, ?, ?) ON CONFLICT(lock_name) DO UPDATE SET owner = excluded.owner, acquired_at = excluded.acquired_at, expires_at = excluded.expires_at", owner, nowIso(now), nowIso(now + this.#leaseMs));
+      return true;
+    });
+  }
+  #renewLock(owner) {
+    const result = this.#store.run("UPDATE engram_sleep_locks SET expires_at = ? WHERE lock_name = 'sleep' AND owner = ?", nowIso(this.#now() + this.#leaseMs), owner);
+    if (!result || result.changes !== 1) throw new SleepRuntimeError('SLEEP_LOCK_LOST', 'sleep lock is no longer owned by this run', { owner });
+  }
+  #releaseLock(owner) { this.#store.run("DELETE FROM engram_sleep_locks WHERE lock_name = 'sleep' AND owner = ?", owner); }
+
+  status() {
+    const enabled = this.#switches.isEnabled('sleep.runtime');
+    const lock = this.#lockRow();
+    return Object.freeze({
+      enabled,
+      sourceConfigured: Boolean(this.#source && typeof this.#source.listCompleted === 'function'),
+      extractorConfigured: Boolean(this.#extractor && typeof this.#extractor.extract === 'function'),
+      leaseMs: this.#leaseMs, defaultLimit: this.#defaultLimit,
+      triggers: SLEEP_TRIGGERS,
+      lock: lock ? { held: lock.expires_at > nowIso(this.#now()), expiresAt: lock.expires_at } : { held: false },
+    });
+  }
+
+  getCursor(sourceId = 'session') {
+    this.#requireEnabled();
+    if (!text(sourceId)) throw new SleepRuntimeError('SLEEP_INVALID', 'sourceId must be a non-empty string');
+    return this.#cursorOf(sourceId);
+  }
+
+  #recordFailure(sourceId, batchId, itemIndex, kind, error, dedupeKey, createdAt) {
+    const info = errorInfo(error);
+    this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, kind ?? 'unknown', 'failed', null, dedupeKey ?? null, info.code, info.message, createdAt);
+  }
+
+  #storeItem(sourceId, batchId, itemIndex, item) {
+    if (!isPlainObject(item)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'item must be an object');
+    const c = { ...item };
+    if (!KINDS.has(c.kind)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'unknown item kind: ' + String(c.kind));
+    if (!isPlainObject(c.data)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'item.data must be an object');
+    if (c.dedupeKey !== undefined && !text(c.dedupeKey)) throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'dedupeKey must be a non-empty string');
+    let dedupeKey;
+    if (c.dedupeKey !== undefined) dedupeKey = c.dedupeKey;
+    else { let canonical; try { canonical = canonicalJson(c.data); } catch (error) { throw new SleepRuntimeError('SLEEP_ITEM_FAILED', 'item data is not canonicalizable: ' + error.message); } dedupeKey = sha256(c.kind + '\0' + canonical); }
+    const seen = this.#store.get('SELECT node_id, kind FROM engram_sleep_dedupe WHERE dedupe_key = ?', dedupeKey);
+    if (seen) {
+      this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'duplicate', seen.node_id, dedupeKey, null, null, nowIso(this.#now()));
+      return { status: 'duplicate', nodeId: seen.node_id };
+    }
+    let node;
+    if (c.kind === 'memory') node = this.#memory.capture(c.data);
+    else if (c.kind === 'experience') node = this.#experience.capture(c.data);
+    else node = this.#skill.draft(c.data);
+    this.#store.run('INSERT INTO engram_sleep_dedupe(dedupe_key,source_id,batch_id,item_index,kind,node_id,created_at) VALUES (?,?,?,?,?,?,?)', dedupeKey, sourceId, batchId, itemIndex, c.kind, node.id, nowIso(this.#now()));
+    this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'created', node.id, dedupeKey, null, null, nowIso(this.#now()));
+    return { status: 'created', nodeId: node.id };
+  }
+
+  #processBatch(sourceId, batch, items) {
+    const counts = { total: items.length, created: 0, duplicates: 0, failed: 0 }; const now = nowIso(this.#now());
+    this.#store.transaction(() => {
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        try {
+          this.#store.transaction(() => {
+            const outcome = this.#storeItem(sourceId, batch.id, i, item);
+            if (outcome.status === 'created') counts.created += 1; else counts.duplicates += 1;
+          });
+        } catch (error) {
+          counts.failed += 1;
+          this.#recordFailure(sourceId, batch.id, i, item && item.kind, error, item && typeof item.dedupeKey === 'string' ? item.dedupeKey : null, now);
+        }
+      }
+      this.#store.run('INSERT INTO engram_sleep_batches(source_id,batch_id,cursor,items_total,items_created,items_duplicate,items_failed,processed_at) VALUES (?,?,?,?,?,?,?,?)', sourceId, batch.id, batch.cursor, counts.total, counts.created, counts.duplicates, counts.failed, now);
+      this.#store.run('INSERT INTO engram_sleep_cursors(source_id,cursor,updated_at) VALUES (?,?,?) ON CONFLICT(source_id) DO UPDATE SET cursor = excluded.cursor, updated_at = excluded.updated_at', sourceId, batch.cursor, now);
+    });
+    return counts;
+  }
+
+  #emptyStats() {
+    return { batches: [], items: { total: 0, created: 0, duplicates: 0, failed: 0 }, models: [], usage: {}, index: null };
+  }
+  #addModels(stats, model) { if (typeof model === 'string' && model.length > 0 && !stats.models.includes(model)) stats.models.push(model); }
+
+  async run(input = {}) {
+    this.#requireEnabled();
+    if (!isPlainObject(input)) throw new SleepRuntimeError('SLEEP_INVALID', 'run input must be an object');
+    for (const key of Object.keys(input)) if (!['trigger', 'sourceId', 'limit'].includes(key)) throw new SleepRuntimeError('SLEEP_INVALID', 'unknown run field: ' + key);
+    if (!SLEEP_TRIGGERS.includes(input.trigger)) throw new SleepRuntimeError('SLEEP_INVALID', 'trigger must be one of ' + SLEEP_TRIGGERS.join(', '));
+    const sourceId = input.sourceId === undefined ? 'session' : input.sourceId;
+    if (!text(sourceId)) throw new SleepRuntimeError('SLEEP_INVALID', 'sourceId must be a non-empty string');
+    const limit = input.limit === undefined ? this.#defaultLimit : input.limit;
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > this.#maxLimit) throw new SleepRuntimeError('SLEEP_INVALID', 'limit must be an integer 1..' + this.#maxLimit);
+    if (!this.#source || typeof this.#source.listCompleted !== 'function') throw new SleepRuntimeError('SLEEP_SOURCE_UNAVAILABLE', 'no completed-session source is configured');
+    if (!this.#extractor || typeof this.#extractor.extract !== 'function') throw new SleepRuntimeError('SLEEP_EXTRACTOR_UNAVAILABLE', 'no extractor is configured');
+
+    const runId = 'sleep-' + randomUUID();
+    if (!this.#tryAcquire(runId)) { const existing = this.#lockRow(); throw new SleepRuntimeError('SLEEP_BUSY', 'another sleep run is in progress', existing ? { expiresAt: existing.expires_at } : undefined); }
+    const cursorBefore = this.#cursorOf(sourceId);
+    let cursor = cursorBefore;
+    const stats = this.#emptyStats();
+    let started = false;
+    try {
+      this.#governance.startRun({ id: runId, kind: 'sleep', cursorBefore: { sourceId, cursor: cursorBefore } });
+      started = true;
+      let listed;
+      try { listed = await this.#source.listCompleted({ after: cursorBefore, limit }); }
+      catch (error) { throw new SleepRuntimeError('SLEEP_SOURCE_FAILED', 'completed-session source failed: ' + (error && error.message ? error.message : String(error)), { cause: error }); }
+      if (!Array.isArray(listed)) throw new SleepRuntimeError('SLEEP_SOURCE_FAILED', 'listCompleted must return an array');
+      for (const raw of listed.slice(0, limit)) {
+        if (!isPlainObject(raw) || !text(raw.id) || !text(raw.cursor)) throw new SleepRuntimeError('SLEEP_SOURCE_FAILED', 'each batch needs a non-empty id and cursor string');
+        if (raw.completed !== true) continue;
+        if (this.#store.get('SELECT batch_id FROM engram_sleep_batches WHERE source_id = ? AND batch_id = ?', sourceId, raw.id)) continue;
+        let extraction;
+        try { extraction = await this.#extractor.extract({ batch: raw, cursor, sourceId }); }
+        catch (error) { throw new SleepRuntimeError('SLEEP_EXTRACTOR_FAILED', 'extractor failed: ' + (error && error.message ? error.message : String(error)), { cause: error, batchId: raw.id }); }
+        if (!isPlainObject(extraction) || !Array.isArray(extraction.items)) throw new SleepRuntimeError('SLEEP_EXTRACTOR_INVALID', 'extractor result must be {items:[]}');
+        let usage = {};
+        try { usage = normalizeUsage(extraction.usage); } catch (error) { throw new SleepRuntimeError('SLEEP_EXTRACTOR_INVALID', error.message); }
+        this.#addModels(stats, extraction.model); addUsage(stats.usage, usage);
+        this.#renewLock(runId);
+        const counts = this.#processBatch(sourceId, raw, extraction.items);
+        cursor = raw.cursor;
+        stats.batches.push({ batchId: raw.id, cursor: raw.cursor, items: counts, model: typeof extraction.model === 'string' ? extraction.model : null });
+        stats.items.total += counts.total; stats.items.created += counts.created; stats.items.duplicates += counts.duplicates; stats.items.failed += counts.failed;
+      }
+      if (this.#index) { try { stats.index = this.#index.rebuild(); } catch (error) { stats.index = { error: error && error.message ? String(error.message) : String(error) }; } }
+      this.#governance.finishRun({ id: runId, status: 'succeeded', cursorAfter: { sourceId, cursor }, stats });
+      return Object.freeze({ runId, status: 'succeeded', trigger: input.trigger, sourceId, cursorBefore, cursorAfter: cursor, batches: stats.batches, items: stats.items, models: stats.models, usage: stats.usage, index: stats.index });
+    } catch (error) {
+      if (started) { try { this.#governance.finishRun({ id: runId, status: 'failed', cursorAfter: { sourceId, cursor }, stats, error: error && error.message ? error.message : String(error) }); } catch {} }
+      if (error instanceof SleepRuntimeError) { if (error.details === undefined) error.details = { runId }; throw error; }
+      throw new SleepRuntimeError('SLEEP_RUN_FAILED', error && error.message ? error.message : String(error), { runId, cause: error });
+    } finally {
+      try { this.#releaseLock(runId); } catch {}
+    }
+  }
+}

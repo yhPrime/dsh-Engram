@@ -1,0 +1,32 @@
+{
+  "name": "engram-sleep-runtime",
+  "version": "0.1.0-k6.0",
+  "private": true,
+  "type": "module",
+  "description": "Engram v5 sleep runtime core: completed-batch source, persistent cursors, single-flight, idempotent extraction and draft writes",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "engram-contracts": "0.1.0-k1.0",
+    "engram-experience-pack": "0.1.0-k4.0",
+    "engram-feature-switch-hub": "0.1.0-k3.0",
+    "engram-governance": "0.1.0-k3.0",
+    "engram-index-engine": "0.1.0-k5.0",
+    "engram-memory-pack": "0.1.0-k4.0",
+    "engram-skill-pack": "0.1.0-k4.0",
+    "engram-sqlite-store": "0.1.0-k1.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

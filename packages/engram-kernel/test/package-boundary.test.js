@@ -322,16 +322,16 @@ test('root lockfile pins only local workspace packages and their internal contra
     'node_modules/engram-content-fs', 'node_modules/engram-contracts', 'node_modules/engram-disclosure-gate', 'node_modules/engram-embedding-local',
     'node_modules/engram-experience-pack', 'node_modules/engram-feature-switch-hub', 'node_modules/engram-gam-graph', 'node_modules/engram-governance',
     'node_modules/engram-index-engine', 'node_modules/engram-kernel', 'node_modules/engram-memory-pack', 'node_modules/engram-schema-registry',
-    'node_modules/engram-skill-pack', 'node_modules/engram-sqlite-store', 'node_modules/engram-write-gate',
+    'node_modules/engram-skill-pack', 'node_modules/engram-sleep-runtime', 'node_modules/engram-sqlite-store', 'node_modules/engram-write-gate',
     'packages/contracts', 'packages/engram-kernel', 'packages/packs/experience', 'packages/packs/memory', 'packages/packs/skill',
     'packages/system/content-fs', 'packages/system/disclosure-gate', 'packages/system/embedding-local', 'packages/system/feature-switch-hub', 'packages/system/gam-graph',
     'packages/system/governance', 'packages/system/index-engine', 'packages/system/schema-registry',
-    'packages/system/sqlite-store', 'packages/system/write-gate',
+    'packages/system/sleep-runtime', 'packages/system/sqlite-store', 'packages/system/write-gate',
   ];
   assert.deepEqual(Object.keys(lock.packages).sort(), ['', ...expectedNames].sort());
   const localNames = new Set(['engram-content-fs', 'engram-contracts', 'engram-disclosure-gate', 'engram-embedding-local', 'engram-experience-pack', 'engram-feature-switch-hub',
     'engram-gam-graph', 'engram-governance', 'engram-index-engine', 'engram-kernel', 'engram-memory-pack', 'engram-schema-registry',
-    'engram-skill-pack', 'engram-sqlite-store', 'engram-write-gate']);
+    'engram-skill-pack', 'engram-sleep-runtime', 'engram-sqlite-store', 'engram-write-gate']);
   for (const [location, meta] of Object.entries(lock.packages)) {
     for (const field of ['devDependencies', 'optionalDependencies', 'peerDependencies']) {
       assert.equal(meta[field], undefined, `${location || '<root>'} must not declare ${field}`);
@@ -356,6 +356,7 @@ test('root lockfile pins only local workspace packages and their internal contra
     ['engram-embedding-local', 'packages/system/embedding-local'],
     ['engram-index-engine', 'packages/system/index-engine'],
     ['engram-disclosure-gate', 'packages/system/disclosure-gate'],
+    ['engram-sleep-runtime', 'packages/system/sleep-runtime'],
   ]) {
     assert.deepEqual(lock.packages[`node_modules/${name}`], { resolved: target, link: true });
   }
