@@ -2,7 +2,8 @@
 
 - 日期：2026-12-22（Asia/Shanghai）
 - 依据：`docs/architecture/blueprint-v5.md`、`docs/plans/2026-12-22-kernel-k0.md`
-- 状态：**K0 已完成，待用户评审；未安装到 DSH，未做运行态验收。**
+- 状态：**K0 初验完成，待用户评审；未安装到 DSH，未做运行态验收。**
+- 后续：多代理对抗复验后测试已增至 **124/124**，详见 `docs/operations/k0-deep-acceptance.md`；本文件保留最初 24 条初验的记录。
 - 清场基线：`v5/main` @ `6cded0b`。K0 代码提交见紧随其后的 Git 记录。
 
 ## 1. 交付清单
@@ -16,7 +17,7 @@
 - 根 `package.json` + `package-lock.json`：npm workspace；锁文件只含本地 `engram-kernel` 链接。
 - 测试：`packages/engram-kernel/test/` 五套（contract、capability、switch-manifest、kernel-lifecycle、import-boundary）。
 
-## 2. 验证结果（本机）
+## 2. 初验结果（本机，24 条；后续见深度验收记录）
 
 环境：Node v24.22.0，npm 11.19.1，Windows。
 
