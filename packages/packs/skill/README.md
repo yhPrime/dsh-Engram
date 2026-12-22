@@ -10,7 +10,7 @@ Content is written outside GAM at `<dataRoot>/content/skills/<skillId>/<revHash>
 
 Plugin: `skillPackPlugin` → service `skillPack`; injects `writeGate`, `schemaRegistry`, `featureSwitches`, `gamGraph`, `governance`, `sqliteStore`, `contentFs`.
 
-- `draft({name,description,whenToUse?,tags?,disableModelInvocation?,userInvocable?,body,scripts?,actor?,reason?})`: new draft; scripts are `[{path:'scripts/...', content:string}]` with safe relative paths.
+- `draft({name,description,whenToUse?,tags?,disableModelInvocation?,userInvocable?,body,scripts?,actor?,reason?})`: new draft; scripts are `[{path:'scripts/...', content:string}]` with safe relative paths; duplicate paths (including case-only duplicates) are rejected.
 - `revise({nodeId,expectedRevision, ...same content fields, actor?, reason?})`: writes a new revision (new content directory; old revision and old files remain). A draft stays draft; editing active/deprecated moves the new revision to draft (node.revise then transition, revision +2) so activation must be approved again. Retired skills must be restored first.
 - `activate({nodeId,expectedRevision,reviewer,note?,actor?,reason?})`: only draft → active. Requires non-empty reviewer and records `governance.recordReview({decision:'approve'})` in the same transaction; all manifest files are hash-verified before activation. Never auto-activates.
 - `deprecate({nodeId,expectedRevision,actor?,reason?})`: active → deprecated.

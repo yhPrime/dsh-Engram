@@ -1,6 +1,6 @@
 # K4c 实施计划：Skill Pack（默认领域包之三，自管技能核心）
 
-- 日期：2026-12-22；状态：执行中。起点 v5/main `ab00c1e`，404/404。
+- 日期：2026-12-22；状态：已执行（K4c Skill Pack 自管技能核心完成；验收见 `docs/operations/k4c-skill-acceptance.md`）。起点 v5/main `ab00c1e`，404/404。
 - 本步骤：自管技能 draft→active→deprecated→retired，不可变 revision 与内容文件、回收/恢复、激活 review 门；外部技能扫描、T2/T3披露留给后续（K5/K8）。
 
 ## 1. 内容与类型
