@@ -103,6 +103,23 @@ await check('apply：工具写读同一 dataDir', async () => {
   assert.ok(fs.existsSync(path.join(dir, 'manifest.json')))
 })
 
+await check('记忆线总开关关闭：不注册被动召回与记忆提示段，技能目录与工具仍在', async () => {
+  const registered = []
+  const listeners = []
+  const sections = []
+  const ctx = {
+    tools: { register: (tool) => registered.push(tool) },
+    systemPrompt: { section: (section) => sections.push(section) },
+    on(event, handler) { listeners.push({ event, handler }); return () => {} },
+    effect(fn) { fn() },
+  }
+  await mod.apply(ctx, { dataDir: dir, memoryLine: false })
+  assert.ok(registered.length >= 7, '技能线所需工具不应被记忆总开关移除')
+  assert.equal(sections.length, 0, '关闭记忆线后不应注册记忆提示段')
+  assert.equal(listeners.filter((item) => item.event === 'session/event').length, 0, '关闭后不应注册被动召回（session/event）')
+  assert.ok(listeners.filter((item) => item.event === 'agent/pre-step').length <= 1, '只应保留技能目录 pre-step，不应有被动召回 pre-step')
+})
+
 try {
   fs.rmSync(dir, { recursive: true, force: true })
 } catch {}

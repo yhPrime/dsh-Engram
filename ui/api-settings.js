@@ -21,6 +21,7 @@ import { copyToClipboard, openExternal } from './platform.mjs'
 /** 设置页可编辑项（全部都在这里，未知键不落盘）。 */
 export const SETTINGS_SPEC = {
   config: [
+    { key: 'memoryLine', label: '记忆线总开关', type: 'boolean', default: true, group: '记忆线', hint: '默认开；关闭即封口，技能线不受影响', tip: '关闭后：不注册被动召回、GAM 记忆卡片、GAM 巩固流水线和记忆提示段；不停用技能目录、技能工具与技能披露；记忆数据一条不删，开回即恢复。' },
     { key: 'hint', label: '每轮提示段', type: 'boolean', default: true, hint: '关闭后不再向系统提示写记忆图谱用法', tip: '开启时，每轮系统提示里会多一段以「【Engram 记忆图谱】」开头的说明（条数/类型目录/用法）。关掉后要重载插件才会撤掉已经注册的那一段——保存后提示段不会立刻消失。' },
     { key: 'hintMode', label: '提示段样式', type: 'enum', values: ['slim', 'full'], labels: { slim: '瘦身（默认，约 150 字符）', full: '完整（含类型/技能目录）' }, tip: '瘦身档只写「该不该记 + 怎么用 + 条数 + 前几个技能」；完整档会列全部类型与技能，每轮固定开销约 1,300 字符。' },
     { key: 'hintSkills', label: '提示段列技能', type: 'boolean', tip: '瘦身档里是否列技能名（按顺序最多 8 个）；关掉后技能只在 engram_recall 命中时出现。' },

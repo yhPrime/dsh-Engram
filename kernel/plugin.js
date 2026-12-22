@@ -82,14 +82,17 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
   const testInternals = internalOptions && internalOptions.allowTestHooks === true ? internalOptions : null
   const continuityRuntimeFactoryOverride = testInternals && typeof testInternals.createContinuityPluginRuntime === 'function' ? testInternals.createContinuityPluginRuntime : null
   const baseConfig = createConfigView(rawConfig)
-  const continuityMode = normalizeContinuityMode(baseConfig.continuityAssembly)
+  // 2026-12-22 记忆线总开关：关时停自动记忆注入/写入/巩固/提示段；技能线（catalog/技能工具）不受影响。
+  const memoryLineOn = baseConfig.memoryLine !== false
+  if (!memoryLineOn) audit(baseConfig, 'apply: memory line OFF (master switch) — passive recall, GAM pipeline and memory hint skipped')
+  const continuityMode = memoryLineOn ? normalizeContinuityMode(baseConfig.continuityAssembly) : 'off'
   // v1.4 is the user-approved replacement for model-initiated permanent protection. When any
   // v1.4 channel is explicitly on, do not expose the legacy nomination tool or honour an
   // injected legacy nomination bridge: soft notes are ordinary/retrievable and pins require
   // an explicit user action. Legacy continuity-only deployments keep their old contract.
   // Decoupled from continuityMode: even a partial/misapplied v1.4 configuration must not
   // fall back to model-initiated permanent nomination. No v1.4 runtime is created here.
-  const v14OwnsMemoryPath = [baseConfig.v14SoftMemory, baseConfig.v14AlwaysPresent, baseConfig.v14TaskContinuity].some((value) => value === 'on')
+  const v14OwnsMemoryPath = memoryLineOn && [baseConfig.v14SoftMemory, baseConfig.v14AlwaysPresent, baseConfig.v14TaskContinuity].some((value) => value === 'on')
   // Trusted composition only: the model-facing nomination tool is present only when
   // governed continuity is explicitly enabled. It delegates to the same M4 runtime
   // and never exposes that runtime or its writer to tool arguments.
@@ -156,8 +159,8 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
     : autoRecordModule.createAutoRecorder({ config, record: recordTool, object: objectTool, audit })
   // P2/P3 运行期流水线（计划书 §5，opt-in）：consolidation=on 才在回合收尾读会话、灌摄入缓冲并巩固一个 job。
   // 模块缺件只关流水线；经验工具面与自动记录不受影响。
-  const pipelineModule = v14OwnsMemoryPath ? null : await optionalModule('./consolidate/runtime.js', config, 'gam pipeline')
-  const gamPipeline = pipelineModule && typeof pipelineModule.createGamPipeline === 'function'
+  const pipelineModule = v14OwnsMemoryPath || !memoryLineOn ? null : await optionalModule('./consolidate/runtime.js', config, 'gam pipeline')
+  const gamPipeline = memoryLineOn && pipelineModule && typeof pipelineModule.createGamPipeline === 'function'
     ? pipelineModule.createGamPipeline({
       config,
       dataDirOf: () => resolveEngramDataDir(config),
@@ -165,7 +168,7 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
       ctx,
     })
     : null
-  audit(config, `apply: gam pipeline ${v14OwnsMemoryPath ? 'disabled (v1.4 owns memory path)' : (gamPipeline === null ? 'unavailable' : (gamPipeline.disabled ? 'disabled (consolidation=off)' : 'enabled'))}`)
+  audit(config, `apply: gam pipeline ${!memoryLineOn ? 'disabled (memoryLine=off)' : v14OwnsMemoryPath ? 'disabled (v1.4 owns memory path)' : (gamPipeline === null ? 'unavailable' : (gamPipeline.disabled ? 'disabled (consolidation=off)' : 'enabled'))}`)
   // 单会话技能目录（0.21.1 P1）：pre-step 按可见面判目录在不在，被压缩遮罩就整份补发。
   // 启动自检只探「宿主会话面能力」；真正的运行时探测在钩子里，缺失就降级 + 写审计，绝不抛错。
   const catalogHook = v14OwnsMemoryPath ? { disabled: true, register: () => null } : createSkillCatalogHook({
@@ -196,15 +199,15 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
     ? passiveModule.normalizePassiveMode
     : fallbackPassiveMode
   // 0.52 B-14/B-17：模块缺件时真实档位是 off（不读库也不注入），不能照配置档位上报。
-  const passiveMode = passiveModule === null ? 'off' : passiveModeOf(config.passiveRecall)
-  const passiveHook = !v14OwnsMemoryPath && passiveModule && typeof passiveModule.createPassiveRecallHook === 'function'
+  const passiveMode = !memoryLineOn || passiveModule === null ? 'off' : passiveModeOf(config.passiveRecall)
+  const passiveHook = memoryLineOn && !v14OwnsMemoryPath && passiveModule && typeof passiveModule.createPassiveRecallHook === 'function'
     ? passiveModule.createPassiveRecallHook({
       config,
       dataDirOf: () => resolveEngramDataDir(config),
       audit: (line) => audit(config, line),
     })
     : { disabled: true, register: () => null }
-  audit(config, `apply: passive recall mode ${v14OwnsMemoryPath ? 'off (v1.4 owns memory path)' : passiveMode}${!v14OwnsMemoryPath && passiveModule === null ? ' (module unavailable)' : ''}`)
+  audit(config, `apply: passive recall mode ${!memoryLineOn ? 'off (memoryLine=off)' : v14OwnsMemoryPath ? 'off (v1.4 owns memory path)' : passiveMode}${memoryLineOn && !v14OwnsMemoryPath && passiveModule === null ? ' (module unavailable)' : ''}`)
   let continuityRuntime = null
   let continuityModule = null
   let continuityRuntimeOptions = null
@@ -441,7 +444,7 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
       if (continuityMode === 'on') {
         const offContinuity = continuityRuntime && typeof continuityRuntime.register === 'function' ? continuityRuntime.register(target) : null
         if (typeof offContinuity === 'function') offs.push(offContinuity)
-      } else {
+      } else if (memoryLineOn) {
         const offPassive = passiveHook.register(target)
         if (typeof offPassive === 'function') offs.push(offPassive)
       }
@@ -470,7 +473,7 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
 
   // 每轮提示层：把类型目录与用法写进系统提示段；禁用插件即消失，不动记忆组合。
   const registerHint = (target) => {
-    if (config.hint === false || v14OwnsMemoryPath) return
+    if (config.hint === false || v14OwnsMemoryPath || !memoryLineOn) return
     const prompt = target.systemPrompt || (typeof target.get === 'function' ? target.get('systemPrompt') : undefined)
     if (!prompt || typeof prompt.section !== 'function') {
       audit(config, 'apply: systemPrompt unavailable, hint skipped')
