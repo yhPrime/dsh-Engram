@@ -1,6 +1,6 @@
 # K8b 实施计划：Client Adapter 核心（K8 中段）
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `745bf5d`，755/755。
+- 日期：2026-12-23；状态：已执行（K8b Client Adapter 核心完成；验收见 `docs/operations/k8b-client-adapter-acceptance.md`）。起点 v5/main `745bf5d`，755/755；最终 775/775。K8c 真实 DSH 接线仍待办。
 - 范围：新增 `packages/adapters/client-adapter` 核心；不写真实 DSH slot 注册/主题/本地化绑定，留 K8c。
 
 ## 1. 设计
