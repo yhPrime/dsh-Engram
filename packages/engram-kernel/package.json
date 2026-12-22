@@ -1,0 +1,22 @@
+{
+  "name": "engram-kernel",
+  "version": "0.1.0-k0.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-owned Engram kernel: scoped DI, plugin lifecycle, capability slots, contracts and feature-switch validation",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "PROVENANCE.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
