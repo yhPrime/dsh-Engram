@@ -44,13 +44,14 @@ const ITEMS = [
   },
   {
     dir: 'packages/ui/ui-shell', name: 'engram-ui-shell', version: '0.1.0-k7.0',
-    src: ['index.js', 'local-app.js', 'panels.js', 'plugin.js', 'star-map.js', 'ui-shell.js'],
+    src: ['errors.js', 'index.js', 'local-app.js', 'panels.js', 'plugin.js', 'star-map.js', 'ui-shell.js'],
     expectedExports: ['STAR_MAP_DEFAULTS', 'STAR_MAP_LAYOUTS', 'StarMapRenderError', 'UI_SHELL_SERVICE', 'UI_SWITCHES', 'UI_WORKBENCHES', 'UiShell', 'UiShellError', 'buildStarMapScene', 'drawStarMap', 'escapeHtml', 'normalizeLocalRequest', 'registerUiDefinition', 'renderControls', 'renderInbox', 'renderKnowledgeTree', 'renderLocalPage', 'renderRuntimeTrace', 'renderSkillManager', 'renderStarMapPanel', 'renderWorkbench', 'themeColor', 'uiShellPlugin'].sort(),
     imports: {
-      'ui-shell.js': { builtins: [], bare: ['engram-contracts'], relative: [] },
+      'ui-shell.js': { builtins: [], bare: ['engram-contracts'], relative: ['./errors.js'] },
       'star-map.js': { builtins: [], bare: [], relative: [] },
-      'panels.js': { builtins: [], bare: [], relative: ['./star-map.js', './ui-shell.js'] },
-      'local-app.js': { builtins: [], bare: [], relative: ['./panels.js', './ui-shell.js'] },
+      'errors.js': { builtins: [], bare: [], relative: [] },
+      'panels.js': { builtins: [], bare: [], relative: ['./errors.js', './star-map.js'] },
+      'local-app.js': { builtins: [], bare: [], relative: ['./errors.js', './panels.js'] },
       'index.js': { builtins: [], bare: [], relative: ['./local-app.js', './panels.js', './plugin.js', './star-map.js', './ui-shell.js'] },
       'plugin.js': { builtins: [], bare: [], relative: ['./ui-shell.js'] },
     },

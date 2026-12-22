@@ -34,8 +34,8 @@ const codeOnly = (text) => text.split(LF).filter((line) => !line.trim().startsWi
 const EXPECTED_EXPORTS = ['STAR_MAP_DEFAULTS', 'STAR_MAP_LAYOUTS', 'StarMapRenderError', 'buildStarMapScene', 'drawStarMap', 'themeColor'].sort();
 const CANVAS_PRIMITIVES = ['beginPath', 'moveTo', 'lineTo', 'closePath', 'stroke', 'fill', 'arc', 'ellipse', 'fillRect', 'clearRect', 'fillText', 'save', 'restore'].sort();
 const STYLE_KEYS = ['globalAlpha', 'strokeStyle', 'fillStyle', 'lineWidth', 'font', 'textAlign', 'textBaseline'].sort();
-const EXPECTED_SRC_FILES = ['index.js', 'local-app.js', 'panels.js', 'plugin.js', 'star-map.js', 'ui-shell.js'];
-const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'package.json', 'src/index.js', 'src/local-app.js', 'src/panels.js', 'src/plugin.js', 'src/star-map.js', 'src/ui-shell.js'].sort();
+const EXPECTED_SRC_FILES = ['errors.js', 'index.js', 'local-app.js', 'panels.js', 'plugin.js', 'star-map.js', 'ui-shell.js'];
+const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'package.json', 'src/errors.js', 'src/index.js', 'src/local-app.js', 'src/panels.js', 'src/plugin.js', 'src/star-map.js', 'src/ui-shell.js'].sort();
 const SWITCH_KEYS = ['labels', 'layers', 'relations', 'motion', 'breathing', 'stardust'];
 
 function walk(directory) {

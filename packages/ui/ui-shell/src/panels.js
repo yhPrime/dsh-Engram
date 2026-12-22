@@ -1,21 +1,25 @@
 // plan: K7d pure HTML workbench panels. No DOM globals, no Node built-ins; every DTO string is escaped.
 import { STAR_MAP_DEFAULTS, themeColor } from './star-map.js';
-import { UiShellError } from './ui-shell.js';
+import { UiShellError } from './errors.js';
 
 export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 function arr(value) { return Array.isArray(value) ? value : []; }
 function stateBadge(item) { return '<span class="engram-state" data-state="' + escapeHtml(item.state) + '">' + escapeHtml(item.state) + '</span>'; }
-function actionLabel(action) {
-  return ({ promote: 'Promote', reject: 'Reject', retire: 'Retire', verify: 'Verify', activate: 'Activate', deprecate: 'Deprecate', restore: 'Restore', revise: 'Revise' })[action] ?? String(action);
-}
+const ACTION_LABELS = new Map([['promote', 'Promote'], ['reject', 'Reject'], ['retire', 'Retire'], ['verify', 'Verify'], ['activate', 'Activate'], ['deprecate', 'Deprecate'], ['restore', 'Restore'], ['revise', 'Revise']]);
+const TYPE_ACTIONS = new Map([
+  ['memory.fact', new Set(['promote', 'reject', 'retire'])],
+  ['experience.lesson', new Set(['verify', 'activate', 'retire'])],
+  ['skill.entry', new Set(['activate', 'retire'])],
+]);
+const SKILL_ACTIONS = new Set(['activate', 'deprecate', 'retire', 'restore', 'revise']);
+function actionLabel(action) { return ACTION_LABELS.get(action) ?? String(action); }
 const REVIEWER_COMMANDS = new Set(['memory.promote', 'memory.reject', 'skill.activate']);
 function commandFor(typeId, action) {
-  if (typeId === 'memory.fact') return 'memory.' + action;
-  if (typeId === 'experience.lesson') return 'experience.' + action;
-  if (typeId === 'skill.entry') return 'skill.' + action;
-  return null;
+  const allowed = TYPE_ACTIONS.get(typeId);
+  if (!allowed || !allowed.has(action)) return null;
+  return ({ 'memory.fact': 'memory.', 'experience.lesson': 'experience.', 'skill.entry': 'skill.' })[typeId] + action;
 }
 
 export function renderKnowledgeTree(dto) {
@@ -61,7 +65,7 @@ export function renderSkillManager(dto) {
   if (!items.length) return html + '<p class="engram-empty" data-empty="true">No skills yet.</p></section>';
   html += '<ul class="engram-card-list">';
   for (const item of items) {
-    const actions = arr(item.actions); const commands = actions.map((a) => 'skill.' + a);
+    const actions = arr(item.actions).filter((a) => SKILL_ACTIONS.has(a)); const commands = actions.map((a) => 'skill.' + a);
     html += '<li class="engram-card" data-workbench-item="skill-manager" data-node-id="' + escapeHtml(item.id) + '" data-state="' + escapeHtml(item.state) + '">';
     html += '<h3>' + escapeHtml(item.name ?? item.id) + '</h3><p class="engram-meta">' + stateBadge(item) + ' <span class="engram-revision">rev ' + escapeHtml(item.revision ?? '') + '</span></p>';
     if (item.description) html += '<p class="engram-description">' + escapeHtml(item.description) + '</p>';

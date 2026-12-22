@@ -1,15 +1,8 @@
 // plan: K7a UI shell foundation. It owns the UI switch manifest and the contribution registry;
 // every view request is gated here before the read-only View API is called. Rendering/DOM is K7b.
 import { VIEW_API_METHODS } from 'engram-contracts';
-
-export class UiShellError extends Error {
-  constructor(code, message, details) {
-    super(message ?? code);
-    this.name = 'UiShellError';
-    this.code = code;
-    if (details !== undefined) this.details = details;
-  }
-}
+import { UiShellError } from './errors.js';
+export { UiShellError };
 
 export const UI_WORKBENCHES = Object.freeze([
   Object.freeze({ id: 'star-map', title: '知识地图 / 星图', view: 'starMap', switchId: 'ui.star-map', readOnly: true, description: 'Read-only theme and relation map.' }),
