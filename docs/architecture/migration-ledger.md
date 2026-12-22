@@ -6,5 +6,7 @@
 |---:|---|---|---|
 | 1 | gam-core-v0 | gam-graph | applied in K2 (451463f) |
 | 2 | write-gate-v0 | write-gate | applied in K2 (451463f) |
+| 3 | feature-switch-v0 | feature-switch-hub | applied in K3 (94663c8) |
+| 4 | governance-v0 | governance | applied in K3 (94663c8) |
 
 Future system plugins append a new row before adding the migration. K1's `schema_migrations` table is storage bootstrap, not a versioned migration.
