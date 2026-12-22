@@ -1,0 +1,233 @@
+// plan: K4a default Memory Pack. Domain lifecycle + review gate over write-gate; no direct SQL writes.
+export class MemoryPackError extends Error {
+  constructor(code, message, details) {
+    super(message ?? code);
+    this.name = 'MemoryPackError';
+    this.code = code;
+    if (details !== undefined) this.details = details;
+  }
+}
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Reflect.ownKeys(value)) deepFreeze(value[key]);
+  }
+  return value;
+}
+
+export const MEMORY_TYPE_ID = 'memory.fact';
+export const MEMORY_SCHEMA_VERSION = 1;
+export const MEMORY_TYPE_DEFINITION = deepFreeze({
+  typeId: MEMORY_TYPE_ID,
+  schemaVersion: MEMORY_SCHEMA_VERSION,
+  owner: 'memory-pack',
+  schema: {
+    type: 'object',
+    required: ['text'],
+    additionalProperties: false,
+    properties: {
+      text: { type: 'string', minLength: 1, maxLength: 4000 },
+      title: { type: 'string', minLength: 1, maxLength: 120 },
+      theme: { type: 'string', minLength: 1, maxLength: 120 },
+      tags: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 40 }, maxItems: 16 },
+      scope: { type: 'string', minLength: 1, maxLength: 160 },
+      kind: { enum: ['fact', 'preference', 'rule', 'procedure'] },
+      confidence: { type: 'number', minimum: 0, maximum: 1 },
+    },
+  },
+  states: ['candidate', 'active', 'contested', 'superseded', 'expired', 'retired', 'rejected'],
+  initialState: 'candidate',
+  transitions: {
+    candidate: ['active', 'rejected', 'retired'],
+    active: ['contested', 'superseded', 'expired', 'retired'],
+    contested: ['active', 'superseded', 'retired'],
+    superseded: ['retired'],
+    expired: ['retired'],
+    rejected: ['retired'],
+  },
+});
+
+export const MEMORY_SWITCHES = deepFreeze([
+  { id: 'memory.pack', title: 'Memory pack', owner: 'memory-pack', default: true, effect: { frontend: 'controls.memory.pack', backend: 'memory-pack.enabled' } },
+  { id: 'memory.capture', title: 'Memory capture', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.capture', backend: 'memory-pack.capture' } },
+  { id: 'memory.review', title: 'Memory review and promotion', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.review', backend: 'memory-pack.review' } },
+  { id: 'memory.lifecycle', title: 'Memory supersede, expiry and retirement', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.lifecycle', backend: 'memory-pack.lifecycle' } },
+  { id: 'memory.evidence', title: 'Memory evidence links', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.evidence', backend: 'memory-pack.evidence' } },
+  { id: 'memory.feedback', title: 'Memory usage feedback', owner: 'memory-pack', default: true, dependsOn: ['memory.pack'], effect: { frontend: 'controls.memory.feedback', backend: 'memory-pack.feedback' } },
+]);
+
+const DATA_FIELDS = new Set(['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence']);
+const TRANSITION_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason', 'reviewer', 'note', 'byNodeId']);
+
+function isPlainObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+function text(value) { return typeof value === 'string' && value.trim().length > 0; }
+
+export class MemoryPack {
+  #gate; #schemas; #graph; #governance; #switches; #store;
+
+  constructor({ gate, schemaRegistry, graph, governance, switches, store }) {
+    if (!gate || typeof gate.submit !== 'function') throw new MemoryPackError('MEMORY_INVALID', 'MemoryPack needs writeGate');
+    if (!schemaRegistry || typeof schemaRegistry.has !== 'function') throw new MemoryPackError('MEMORY_INVALID', 'MemoryPack needs schemaRegistry');
+    if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new MemoryPackError('MEMORY_INVALID', 'MemoryPack needs gamGraph');
+    if (!governance || typeof governance.recordReview !== 'function' || typeof governance.addEvidence !== 'function') throw new MemoryPackError('MEMORY_INVALID', 'MemoryPack needs governance');
+    if (!switches || typeof switches.isEnabled !== 'function') throw new MemoryPackError('MEMORY_INVALID', 'MemoryPack needs featureSwitches');
+    if (!store || typeof store.transaction !== 'function') throw new MemoryPackError('MEMORY_INVALID', 'MemoryPack needs sqliteStore');
+    this.#gate = gate; this.#schemas = schemaRegistry; this.#graph = graph; this.#governance = governance;
+    this.#switches = switches; this.#store = store;
+  }
+
+  #requireFeature(id) {
+    if (!this.#switches.isEnabled(id)) throw new MemoryPackError('MEMORY_FEATURE_DISABLED', `feature switch is off: ${id}`, { switchId: id });
+  }
+
+  #memoryNode(nodeId) {
+    if (!text(nodeId)) throw new MemoryPackError('MEMORY_INVALID', 'nodeId must be a non-empty string');
+    const node = this.#graph.getNode(nodeId);
+    if (!node) throw new MemoryPackError('MEMORY_NODE_NOT_FOUND', `memory node not found: ${nodeId}`, { nodeId });
+    if (node.typeId !== MEMORY_TYPE_ID || node.schemaVersion !== MEMORY_SCHEMA_VERSION) {
+      throw new MemoryPackError('MEMORY_WRONG_TYPE', `node is not ${MEMORY_TYPE_ID}@${MEMORY_SCHEMA_VERSION}: ${nodeId}`, { nodeId, typeId: node.typeId, schemaVersion: node.schemaVersion });
+    }
+    return node;
+  }
+
+  #assertAllowed(node, toState) {
+    const allowed = MEMORY_TYPE_DEFINITION.transitions[node.state] ?? [];
+    if (!allowed.includes(toState)) throw new MemoryPackError('MEMORY_STATE_INVALID', `${node.state} -> ${toState} is not allowed for memory`, { from: node.state, to: toState });
+  }
+
+  #assertState(node, states, toState) {
+    if (!states.includes(node.state)) throw new MemoryPackError('MEMORY_STATE_INVALID', `${node.state} cannot become ${toState} through this operation`, { from: node.state, to: toState });
+    this.#assertAllowed(node, toState);
+  }
+
+  #transition(input, toState) {
+    return this.#gate.submit({
+      kind: 'node.transition', nodeId: input.nodeId, expectedRevision: input.expectedRevision, toState,
+      actor: input.actor ?? 'memory-pack', reason: input.reason ?? null,
+    });
+  }
+
+  #reviewThenTransition(input, toState, decision, states) {
+    if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
+    const node = this.#memoryNode(input.nodeId);
+    this.#assertState(node, states, toState);
+    if (!text(input.reviewer)) throw new MemoryPackError('MEMORY_REVIEW_REQUIRED', 'reviewer must be a non-empty string');
+    return this.#store.transaction(() => {
+      this.#governance.recordReview({ nodeId: node.id, decision, reviewer: input.reviewer, note: input.note });
+      return this.#transition(input, toState);
+    });
+  }
+
+  capture(input) {
+    this.#requireFeature('memory.capture');
+    if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'capture input must be an object');
+    const data = {};
+    for (const key of Object.keys(input)) {
+      if (key === 'actor' || key === 'reason') continue;
+      if (!DATA_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown capture field: ${key}`);
+      if (input[key] !== undefined) data[key] = input[key];
+    }
+    return this.#gate.submit({
+      kind: 'node.create', typeId: MEMORY_TYPE_ID, schemaVersion: MEMORY_SCHEMA_VERSION, data,
+      actor: input.actor ?? 'memory-pack', reason: input.reason ?? null,
+    });
+  }
+
+  get(nodeId) { return this.#memoryNode(nodeId); }
+
+  list(options = {}) {
+    if (!isPlainObject(options)) throw new MemoryPackError('MEMORY_INVALID', 'list options must be an object');
+    const { state, theme, kind, limit } = options;
+    for (const [field, value] of [['state', state], ['theme', theme], ['kind', kind]]) {
+      if (value !== undefined && !text(value)) throw new MemoryPackError('MEMORY_INVALID', `${field} filter must be a non-empty string`);
+    }
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new MemoryPackError('MEMORY_INVALID', 'limit must be a positive integer');
+    let nodes = this.#graph.listNodes({ typeId: MEMORY_TYPE_ID, state });
+    if (theme !== undefined) nodes = nodes.filter((node) => node.data.theme === theme);
+    if (kind !== undefined) nodes = nodes.filter((node) => node.data.kind === kind);
+    return limit === undefined ? nodes : nodes.slice(0, limit);
+  }
+
+  promote(input) {
+    this.#requireFeature('memory.review');
+    return this.#reviewThenTransition(input, 'active', 'approve', ['candidate']);
+  }
+
+  reject(input) {
+    this.#requireFeature('memory.review');
+    return this.#reviewThenTransition(input, 'rejected', 'reject', ['candidate']);
+  }
+
+  resolveContest(input) {
+    this.#requireFeature('memory.review');
+    return this.#reviewThenTransition(input, 'active', 'approve', ['contested']);
+  }
+
+  contest(input) {
+    this.#requireFeature('memory.review');
+    if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
+    const node = this.#memoryNode(input.nodeId);
+    this.#assertState(node, ['active'], 'contested');
+    return this.#transition(input, 'contested');
+  }
+
+  supersede(input) {
+    this.#requireFeature('memory.lifecycle');
+    if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
+    if (!text(input.byNodeId)) throw new MemoryPackError('MEMORY_INVALID', 'byNodeId must be a non-empty string');
+    const node = this.#memoryNode(input.nodeId);
+    this.#assertState(node, ['active', 'contested'], 'superseded');
+    const replacement = this.#memoryNode(input.byNodeId);
+    if (replacement.id === node.id) throw new MemoryPackError('MEMORY_INVALID', 'a memory cannot supersede itself');
+    return this.#store.transaction(() => {
+      const transitioned = this.#transition(input, 'superseded');
+      this.#gate.submit({ kind: 'edge.create', fromId: node.id, relation: 'superseded-by', toId: replacement.id, actor: input.actor ?? 'memory-pack' });
+      return transitioned;
+    });
+  }
+
+  expire(input) {
+    this.#requireFeature('memory.lifecycle');
+    if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
+    const node = this.#memoryNode(input.nodeId);
+    this.#assertState(node, ['active'], 'expired');
+    return this.#transition(input, 'expired');
+  }
+
+  retire(input) {
+    this.#requireFeature('memory.lifecycle');
+    if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new MemoryPackError('MEMORY_INVALID', `unknown field: ${key}`);
+    const node = this.#memoryNode(input.nodeId);
+    this.#assertState(node, ['candidate', 'active', 'contested', 'superseded', 'expired', 'rejected'], 'retired');
+    return this.#transition(input, 'retired');
+  }
+
+  attachEvidence(input) {
+    this.#requireFeature('memory.evidence');
+    if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    this.#memoryNode(input.nodeId);
+    return this.#governance.addEvidence({
+      nodeId: input.nodeId, sourceId: input.sourceId, stance: input.stance, independenceKey: input.independenceKey,
+      excerpt: input.excerpt, actor: input.actor, id: input.id,
+    });
+  }
+
+  recordFeedback(input) {
+    this.#requireFeature('memory.feedback');
+    if (!isPlainObject(input)) throw new MemoryPackError('MEMORY_INVALID', 'input must be an object');
+    this.#memoryNode(input.nodeId);
+    return this.#governance.recordFeedback({
+      nodeId: input.nodeId, outcome: input.outcome, actor: input.actor, note: input.note, id: input.id,
+    });
+  }
+}

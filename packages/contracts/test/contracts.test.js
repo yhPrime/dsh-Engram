@@ -12,6 +12,9 @@ import {
   GOVERNANCE_CONTRACT,
   GOVERNANCE_METHODS,
   K3_CONTRACTS,
+  K4_CONTRACTS,
+  MEMORY_PACK_CONTRACT,
+  MEMORY_PACK_METHODS,
   GAM_GRAPH_METHODS,
   K1_CONTRACTS,
   K2_CONTRACTS,
@@ -99,6 +102,18 @@ test('K3 contract descriptors freeze the feature-switch hub and governance surfa
     assert.ok(Object.isFrozen(value));
     if (value === K3_CONTRACTS) for (const item of value) assert.ok(Object.isFrozen(item));
   }
+});
+
+
+test('K4 contract descriptor freezes the memory pack surface', () => {
+  assert.deepEqual(MEMORY_PACK_CONTRACT, { id: 'engram.memory', version: '1.0.0' });
+  assert.deepEqual(K4_CONTRACTS, [MEMORY_PACK_CONTRACT]);
+  assert.ok(Object.isFrozen(K4_CONTRACTS));
+  assert.deepEqual([...MEMORY_PACK_METHODS], [
+    'capture', 'get', 'list', 'promote', 'reject', 'contest', 'resolveContest',
+    'supersede', 'expire', 'retire', 'attachEvidence', 'recordFeedback',
+  ]);
+  assert.ok(Object.isFrozen(MEMORY_PACK_METHODS));
 });
 
 test('resolveDataRoot follows explicit > DSH_HOME > home fallback without touching the disk', () => {
