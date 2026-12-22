@@ -320,15 +320,17 @@ test('root lockfile pins only local workspace packages and their internal contra
   const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
   const expectedNames = [
     'node_modules/engram-content-fs', 'node_modules/engram-contracts',
-    'node_modules/engram-gam-graph', 'node_modules/engram-kernel', 'node_modules/engram-schema-registry',
+    'node_modules/engram-feature-switch-hub', 'node_modules/engram-gam-graph', 'node_modules/engram-governance',
+    'node_modules/engram-kernel', 'node_modules/engram-schema-registry',
     'node_modules/engram-sqlite-store', 'node_modules/engram-write-gate',
     'packages/contracts', 'packages/engram-kernel',
-    'packages/system/content-fs', 'packages/system/gam-graph', 'packages/system/schema-registry',
+    'packages/system/content-fs', 'packages/system/feature-switch-hub', 'packages/system/gam-graph',
+    'packages/system/governance', 'packages/system/schema-registry',
     'packages/system/sqlite-store', 'packages/system/write-gate',
   ];
   assert.deepEqual(Object.keys(lock.packages).sort(), ['', ...expectedNames].sort());
-  const localNames = new Set(['engram-content-fs', 'engram-contracts', 'engram-gam-graph', 'engram-kernel',
-    'engram-schema-registry', 'engram-sqlite-store', 'engram-write-gate']);
+  const localNames = new Set(['engram-content-fs', 'engram-contracts', 'engram-feature-switch-hub',
+    'engram-gam-graph', 'engram-governance', 'engram-kernel', 'engram-schema-registry', 'engram-sqlite-store', 'engram-write-gate']);
   for (const [location, meta] of Object.entries(lock.packages)) {
     for (const field of ['devDependencies', 'optionalDependencies', 'peerDependencies']) {
       assert.equal(meta[field], undefined, `${location || '<root>'} must not declare ${field}`);
@@ -345,6 +347,8 @@ test('root lockfile pins only local workspace packages and their internal contra
     ['engram-schema-registry', 'packages/system/schema-registry'],
     ['engram-gam-graph', 'packages/system/gam-graph'],
     ['engram-write-gate', 'packages/system/write-gate'],
+    ['engram-feature-switch-hub', 'packages/system/feature-switch-hub'],
+    ['engram-governance', 'packages/system/governance'],
   ]) {
     assert.deepEqual(lock.packages[`node_modules/${name}`], { resolved: target, link: true });
   }

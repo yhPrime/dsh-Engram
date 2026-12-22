@@ -6,7 +6,12 @@ import {
   BLOB_REF_REQUIRED_FIELDS,
   CONTENT_CONTRACT,
   CONTENT_PORT_METHODS,
+  FEATURE_SWITCH_HUB_CONTRACT,
+  FEATURE_SWITCH_HUB_METHODS,
   GAM_GRAPH_CONTRACT,
+  GOVERNANCE_CONTRACT,
+  GOVERNANCE_METHODS,
+  K3_CONTRACTS,
   GAM_GRAPH_METHODS,
   K1_CONTRACTS,
   K2_CONTRACTS,
@@ -78,6 +83,22 @@ test('K2 contract descriptors name the schema, graph and write-gate ports and ar
     for (const item of value) assert.ok(Object.isFrozen(item));
   }
   assert.equal(K1_CONTRACTS.length, 2);
+});
+
+
+test('K3 contract descriptors freeze the feature-switch hub and governance surfaces', () => {
+  assert.deepEqual(FEATURE_SWITCH_HUB_CONTRACT, { id: 'engram.feature-switches', version: '1.0.0' });
+  assert.deepEqual(GOVERNANCE_CONTRACT, { id: 'engram.governance', version: '1.0.0' });
+  assert.deepEqual(K3_CONTRACTS, [FEATURE_SWITCH_HUB_CONTRACT, GOVERNANCE_CONTRACT]);
+  assert.deepEqual([...FEATURE_SWITCH_HUB_METHODS], ['register', 'get', 'isEnabled', 'setEnabled', 'clearOverride', 'snapshot', 'onChange']);
+  assert.deepEqual([...GOVERNANCE_METHODS], [
+    'addSource', 'getSource', 'listSources', 'addEvidence', 'listEvidence', 'recordReview', 'listReviews',
+    'recordFeedback', 'listFeedback', 'startRun', 'finishRun', 'getRun', 'listRuns',
+  ]);
+  for (const value of [K3_CONTRACTS, FEATURE_SWITCH_HUB_METHODS, GOVERNANCE_METHODS]) {
+    assert.ok(Object.isFrozen(value));
+    if (value === K3_CONTRACTS) for (const item of value) assert.ok(Object.isFrozen(item));
+  }
 });
 
 test('resolveDataRoot follows explicit > DSH_HOME > home fallback without touching the disk', () => {
