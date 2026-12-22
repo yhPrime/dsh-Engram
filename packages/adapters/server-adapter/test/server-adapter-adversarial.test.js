@@ -78,8 +78,9 @@ test('public surface matches engram.server.adapter: exact exports, frozen 11-met
   assert.equal(Object.isFrozen(contracts.SERVER_ADAPTER_METHODS), true);
   assert.deepEqual([...contracts.SERVER_ADAPTER_METHODS], [...EXPECTED_METHODS]);
   assert.equal(contracts.SERVER_ADAPTER_METHODS.length, 11);
-  assert.deepEqual(contracts.K8_CONTRACTS, [contracts.SERVER_ADAPTER_CONTRACT]);
+  assert.deepEqual(contracts.K8_CONTRACTS, [contracts.SERVER_ADAPTER_CONTRACT, contracts.CLIENT_ADAPTER_CONTRACT]);
   assert.equal(contracts.K8_CONTRACTS[0], contracts.SERVER_ADAPTER_CONTRACT);
+  assert.equal(contracts.K8_CONTRACTS[1], contracts.CLIENT_ADAPTER_CONTRACT);
   assert.equal(Object.isFrozen(contracts.K8_CONTRACTS), true);
   assert.throws(() => { contracts.SERVER_ADAPTER_METHODS.push('extra'); }, TypeError);
   assert.throws(() => { contracts.K8_CONTRACTS.push(contracts.SERVER_ADAPTER_CONTRACT); }, TypeError);

@@ -224,8 +224,9 @@ test('public exports, prototype and contracts agree; serverAdapterPlugin is the 
   assert.equal(contracts.SERVER_ADAPTER_METHODS.length, 11);
   assert.equal(Object.isFrozen(contracts.SERVER_ADAPTER_METHODS), true);
   assert.throws(() => { contracts.SERVER_ADAPTER_METHODS.push('extra'); }, TypeError);
-  assert.equal(contracts.K8_CONTRACTS.length, 1);
+  assert.equal(contracts.K8_CONTRACTS.length, 2);
   assert.equal(contracts.K8_CONTRACTS[0], contracts.SERVER_ADAPTER_CONTRACT);
+  assert.equal(contracts.K8_CONTRACTS[1], contracts.CLIENT_ADAPTER_CONTRACT);
   assert.equal(Object.isFrozen(contracts.K8_CONTRACTS), true);
   assert.equal(contractsByPath.K8_CONTRACTS, contracts.K8_CONTRACTS);
   assert.throws(() => { contracts.K8_CONTRACTS.push(contracts.SERVER_ADAPTER_CONTRACT); }, TypeError);
