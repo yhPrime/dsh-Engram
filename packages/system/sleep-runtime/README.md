@@ -8,7 +8,7 @@ Plugin: `sleepRuntimePlugin` → service `sleepRuntime`; injects `sqliteStore, g
 
 - `status()` → `{enabled, sourceConfigured, extractorConfigured, leaseMs, defaultLimit, triggers, lock:{held,expiresAt?}}`. status remains readable when the switch is off.
 - `getCursor(sourceId='session')` → stored cursor string or null (requires switch on).
-- `run({trigger, sourceId?='session', limit?=20})` (async) → `{runId,status:'succeeded',trigger,sourceId,cursorBefore,cursorAfter,batches,items,models,usage,index}`.
+- `run({trigger, sourceId?='session', limit?=20})` (async) → `{runId,status:'succeeded',trigger,sourceId,cursorBefore,cursorAfter,batches,items,models,usage,index}`. limit is 1..100; it counts completed, unprocessed batches after incomplete and already-processed entries are skipped.
 - Errors: `SLEEP_FEATURE_DISABLED`, `SLEEP_INVALID`, `SLEEP_BUSY`, `SLEEP_SOURCE_UNAVAILABLE`, `SLEEP_EXTRACTOR_UNAVAILABLE`, `SLEEP_SOURCE_FAILED`, `SLEEP_EXTRACTOR_FAILED`, `SLEEP_EXTRACTOR_INVALID`, `SLEEP_LOCK_LOST`, `SLEEP_RUN_FAILED`. Per-item failures do not throw; they are ledger rows with status failed and a code/message.
 
 ## Ports

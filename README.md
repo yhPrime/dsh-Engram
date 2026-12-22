@@ -9,9 +9,9 @@ DSH 的一个本地记忆、经验与技能插件。当前活动线按已确认�
 ## 现在的状态
 
 - 架构与边界：[docs/architecture/blueprint-v5.md](docs/architecture/blueprint-v5.md)（文字唯一源）。
-- 当前阶段：K0–K4 已完成；**K5 检索与披露已完成**（embedding-local、index-engine、disclosure-gate T0–T3），全仓 **574/574** 测试通过（待评审；未安装）。K6 睡后整理是下一里程碑。
-- 入口：内核 [README](packages/engram-kernel/README.md) · [K0 深验](docs/operations/k0-deep-acceptance.md) · [K1 验收](docs/operations/k1-acceptance.md) · [K2 验收](docs/operations/k2-acceptance.md) · [K3 验收](docs/operations/k3-acceptance.md) · [K4a 验收](docs/operations/k4a-memory-acceptance.md) · [K4b 验收](docs/operations/k4b-experience-acceptance.md) · [K4c 验收](docs/operations/k4c-skill-acceptance.md) · [K5a 验收](docs/operations/k5a-retrieval-acceptance.md) · [K5b 验收](docs/operations/k5b-disclosure-acceptance.md)。
-- 包结构：`packages/engram-kernel`、`packages/contracts`、系统插件（sqlite-store、content-fs、schema-registry、gam-graph、write-gate、feature-switch-hub、governance、embedding-local、index-engine、disclosure-gate）与默认领域包 `packages/packs/memory`、`packages/packs/experience`、`packages/packs/skill`；睡后、adapters、ui 是后续里程碑。
+- 当前阶段：K0–K5 已完成；**K6 sleep-runtime 核心已完成**（可注入完成批次源/游标/单飞/幂等/候选草案/审计），全仓 **622/622** 测试通过（待评审；未安装）。K7 View API 与 UI 是下一里程碑。
+- 入口：内核 [README](packages/engram-kernel/README.md) · [K0 深验](docs/operations/k0-deep-acceptance.md) · [K1 验收](docs/operations/k1-acceptance.md) · [K2 验收](docs/operations/k2-acceptance.md) · [K3 验收](docs/operations/k3-acceptance.md) · [K4a 验收](docs/operations/k4a-memory-acceptance.md) · [K4b 验收](docs/operations/k4b-experience-acceptance.md) · [K4c 验收](docs/operations/k4c-skill-acceptance.md) · [K5a 验收](docs/operations/k5a-retrieval-acceptance.md) · [K5b 验收](docs/operations/k5b-disclosure-acceptance.md) · [K6 验收](docs/operations/k6-sleep-acceptance.md)。
+- 包结构：`packages/engram-kernel`、`packages/contracts`、系统插件（sqlite-store、content-fs、schema-registry、gam-graph、write-gate、feature-switch-hub、governance、embedding-local、index-engine、disclosure-gate、sleep-runtime）与默认领域包 `packages/packs/memory`、`packages/packs/experience`、`packages/packs/skill`；adapters、ui 是后续里程碑。
 - 旧 0.61.1 的实现、计划、工具与证据不留在活动树，固定在 tag `archive/pre-v5-0.61.1`；回读见 [docs/decisions/0000-reset-and-archive.md](docs/decisions/0000-reset-and-archive.md)。
 
 ## 核心理念

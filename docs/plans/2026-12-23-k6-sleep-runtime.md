@@ -1,6 +1,6 @@
 # K6a 实施计划：sleep-runtime 核心（K6）
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `c753327`，574/574；K5 已完成。
+- 日期：2026-12-23；状态：已执行（K6 sleep-runtime 核心完成；验收见 `docs/operations/k6-sleep-acceptance.md`）。起点 v5/main `c753327`，574/574；K5 已完成。
 - 范围：可注入会话源 + 提取器的 sleep-runtime 核心；接真实 DSH 完成事件/定时器的接线留给 K8 适配器。
 
 ## 1. 包与契约
@@ -18,7 +18,7 @@
 
 ## 3. 持久化与运行语义
 
-- 自有派生运行表（CREATE IF NOT EXISTS，无迁移）：`engram_sleep_cursors(source_id PK,cursor,updated_at)`；`engram_sleep_batches(source_id,batch_idPK,cursor,counts,stats_json,processed_at)`；`engram_sleep_items(...item_indexPK,status,node_id,error_code,error_message,dedupe_key,created_at)`；`engram_sleep_dedupe(dedupe_key PK,kind,node_id,...)`；`engram_sleep_locks(lock_name PK,owner,acquired_at,expires_at)`。
+- 自有派生运行表（CREATE IF NOT EXISTS，无迁移）：`engram_sleep_cursors(source_id PK,cursor,updated_at)`；`engram_sleep_batches(source_id,batch_idPK,cursor,items_total,items_created,items_duplicate,items_failed,processed_at)`；`engram_sleep_items(...item_indexPK,status,node_id,error_code,error_message,dedupe_key,created_at)`；`engram_sleep_dedupe(dedupe_key PK,kind,node_id,...)`；`engram_sleep_locks(lock_name PK,owner,acquired_at,expires_at)`。
 - 单飞：run 先获取全局 sleep 锁（owner=runId）；未过期锁存在 -> `SLEEP_BUSY`；过期锁可接管；finally 只释放自己的锁。run 为 async（extractor 可 await）。
 - 游标：每处理完一个 batch 才更新到 batch.cursor，和该 batch 的 items/计数同一事务；batch 内每条 write 用嵌套 savepoint 隔离失败并记录 sleep_items failed，不中断其它 item。extractor 抛错/不可用 -> 停止，保持此前已提交游标，run 记 failed 并返回/抛出规定形状。
 - 幂等：游标 + sleep_batches ledger（同 source+batch 已处理则跳过）+ dedupe key；重复触发不应重复写。
