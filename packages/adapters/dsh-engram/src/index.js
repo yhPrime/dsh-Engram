@@ -35,11 +35,19 @@ export async function createEngramRuntime(options) {
     throw new EngramShellError('SHELL_INVALID_CONFIG', 'createEngramRuntime needs a non-empty dataRoot');
   }
   const dataRoot = options.dataRoot;
+  if (typeof dataRoot !== 'string' || dataRoot.trim() === '') {
+    throw new EngramShellError('SHELL_INVALID_CONFIG', 'createEngramRuntime needs a non-empty dataRoot');
+  }
+  const embeddingConfig = options.embeddingConfig === undefined ? {} : options.embeddingConfig;
+  const disclosureConfig = options.disclosureConfig === undefined ? {} : options.disclosureConfig;
+  const sleepConfig = options.sleepConfig === undefined ? {} : options.sleepConfig;
   const kernel = createKernel();
-  const handles = [];
-  let disposed = false;
-  const dispose = async () => { if (disposed) return; disposed = true; await kernel.dispose(); };
-  const use = async (plugin, config) => { const h = config === undefined ? kernel.plugin(plugin) : kernel.plugin(plugin, config); handles.push(h); await h.whenReady(); };
+  let disposePromise = null;
+  const dispose = () => {
+    if (disposePromise === null) disposePromise = Promise.resolve().then(() => kernel.dispose());
+    return disposePromise;
+  };
+  const use = async (plugin, config) => { const h = config === undefined ? kernel.plugin(plugin) : kernel.plugin(plugin, config); await h.whenReady(); };
   try {
     await use(sqliteStorePlugin, { dataRoot });
     await use(contentFsPlugin, { dataRoot });
@@ -51,10 +59,10 @@ export async function createEngramRuntime(options) {
     await use(memoryPackPlugin);
     await use(experiencePackPlugin);
     await use(skillPackPlugin);
-    await use(embeddingLocalPlugin, options.embeddingConfig ?? {});
+    await use(embeddingLocalPlugin, embeddingConfig);
     await use(indexEnginePlugin);
-    await use(disclosureGatePlugin, options.disclosureConfig ?? {});
-    await use(sleepRuntimePlugin, options.sleepConfig ?? {});
+    await use(disclosureGatePlugin, disclosureConfig);
+    await use(sleepRuntimePlugin, sleepConfig);
     await use(viewApiPlugin);
     await use(uiShellPlugin);
     await use(commandApiPlugin);
