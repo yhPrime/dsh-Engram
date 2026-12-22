@@ -276,7 +276,9 @@
       "kernel/tests/v14-no-legacy-autopin.test.mjs",
       "kernel/tests/v14-legacy-continuity-disabled.test.mjs",
       "kernel/tests/m4-hard-erase-legacy-m2.test.mjs",
-      "kernel/tests/skills-manager-port.test.mjs"
+      "kernel/tests/skills-manager-port.test.mjs",
+      "kernel/tests/skill-source.test.mjs",
+      "kernel/tests/skill-disclosure.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
