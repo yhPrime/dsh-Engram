@@ -1,6 +1,6 @@
 # K5b 实施计划：disclosure-gate T0–T3（完成 K5）
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `65b241f`，516/516；K5a embedding/index 已交付。
+- 日期：2026-12-23；状态：已执行（K5b disclosure-gate 完成，K5 收口；验收见 `docs/operations/k5b-disclosure-acceptance.md`）。起点 v5/main `65b241f`，516/516；K5a embedding/index 已交付。
 - 范围：只做 disclosure-gate 和 K5 收口；K6 睡后不做。
 
 ## 1. 包/契约/开关
