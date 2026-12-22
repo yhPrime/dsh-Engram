@@ -315,7 +315,8 @@
       "ui/tests/m4-root-wiring.test.mjs",
       "ui/tests/m4-memory-http.test.mjs",
       "ui/tests/m4-v14-http.test.mjs",
-      "ui/tests/skills-manager-ui.test.mjs"
+      "ui/tests/skills-manager-ui.test.mjs",
+      "ui/tests/settings-coverage.test.mjs"
     ],
     "tools": [
       "tools/tests/migrate-tags-v2.test.mjs",

@@ -113,13 +113,15 @@ check('概览：autoRecord=false 时给出「自动沉淀已关闭」提示，�
   assert.equal(on.includes('自动沉淀已关闭'), false, '开着自动沉淀时不该提示')
 })
 
-check('设置：skillBodyMode 是 enum，full/clip 两档', () => {
+check('设置：skillBodyMode 是 enum，sections/full/clip 三档且默认 sections', () => {
   const field = SETTINGS_SPEC.config.find((item) => item.key === 'skillBodyMode')
   assert.ok(field, 'SETTINGS_SPEC 里没有 skillBodyMode')
   assert.equal(field.type, 'enum')
-  assert.deepEqual(field.values, ['full', 'clip'])
+  assert.deepEqual(field.values, ['sections', 'full', 'clip'])
+  assert.equal(typeof field.labels.sections, 'string')
   assert.equal(typeof field.labels.full, 'string')
   assert.equal(typeof field.labels.clip, 'string')
+  assert.match(field.hint, /默认 sections/)
   assert.ok(typeof field.tip === 'string' && field.tip.length > 8, 'skillBodyMode 缺 tip')
 })
 
