@@ -286,3 +286,44 @@ test('memory and experience T2 metadata hide body; invalid references are reject
   assert.throws(() => b.disclosure.open({ ref: token }), dErr('DISCLOSURE_REF_REVOKED'));
   assert.throws(() => b.disclosure.read({ ref: token, full: true }), dErr('DISCLOSURE_REF_REVOKED'));
 });
+
+test('fenced code headings are not sections and cannot hide required content', async (t) => {
+  const b = await boot(t);
+  await activeSkill(b, { name: 'Fencedheading', description: 'Fence parsing test.', body: '## Setup\nBefore.\n```bash\n## fake <!-- engram:optional -->\necho KEEP_ME_IN_REQUIRED\n```\nTAIL-OF-SETUP\n' });
+  b.index.rebuild();
+  const token = refsOf(b.disclosure.propose({ query: 'Fencedheading fence parsing', limit: 1 }))[0];
+  const meta = b.disclosure.open({ ref: token }).metadata;
+  assert.equal(meta.sections.some((section) => section.title.includes('fake')), false);
+  const setup = meta.sections.find((section) => section.title === 'Setup');
+  assert.ok(setup && setup.required === true);
+  const selected = b.disclosure.read({ ref: token, sections: [setup.id] });
+  assert.ok(selected.content.includes('KEEP_ME_IN_REQUIRED'));
+  assert.ok(selected.content.includes('TAIL-OF-SETUP'));
+});
+
+test('retrieval.index disabled yields paused T0/find results rather than throwing; invalid options still validate', async (t) => {
+  const b = await boot(t);
+  activeMemory(b, 'indexswitch keyword body');
+  b.index.rebuild();
+  const proposal = b.disclosure.propose('indexswitch keyword body');
+  assert.equal(proposal.tier, 1);
+  assert.throws(() => b.disclosure.propose({ query: 'indexswitch keyword body', limit: '1' }), dErr('DISCLOSURE_INVALID'));
+  assert.throws(() => b.disclosure.propose({ query: 'indexswitch keyword body', limit: 0 }), dErr('DISCLOSURE_INVALID'));
+  b.switches.setEnabled('retrieval.index', false);
+  const paused = b.disclosure.propose('indexswitch keyword body');
+  assert.equal(paused.tier, 0); assert.equal(paused.status, 'paused'); assert.equal(paused.code, 'INDEX_FEATURE_DISABLED');
+  assert.deepEqual(paused.messages, []); assert.deepEqual(paused.refs, []);
+  const found = b.disclosure.find('indexswitch keyword body');
+  assert.equal(found.status, 'paused'); assert.equal(found.code, 'INDEX_FEATURE_DISABLED'); assert.deepEqual(found.results, []);
+  b.switches.setEnabled('retrieval.index', true);
+});
+
+test('feedback rechecks reference liveness and revoked state now rejects', async (t) => {
+  const b = await boot(t);
+  const node = activeMemory(b, 'feedbacklive keyword body', { theme: 'fb' });
+  b.index.rebuild();
+  const token = refsOf(b.disclosure.propose('feedbacklive keyword body'))[0];
+  b.memory.retire({ nodeId: node.id, expectedRevision: node.revision });
+  assert.throws(() => b.disclosure.feedback({ ref: token, outcome: 'helped' }), dErr('DISCLOSURE_REF_REVOKED'));
+  assert.equal(b.governance.listFeedback({ nodeId: node.id }).length, 0);
+});

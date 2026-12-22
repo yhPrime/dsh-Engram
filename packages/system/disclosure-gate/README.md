@@ -14,7 +14,7 @@ Contracts: 6 methods `status, propose, open, find, read, feedback`. Defaults: TT
   - no candidates → `{tier:0,injected:false,status:'empty',messages:[],refs:[]}` (zero injection; no system prompt, names, count, summary).
   - embedding/index search paused → `{tier:0,injected:false,status:'paused',code,reason,messages:[],refs:[]}` — no lexical fallback.
   - hits → `{tier:1,injected:true,messages:[{role:'user',channel:'source',content}],refs:[token...]}`.
-- T1 content is one plain source message: a fixed sentence plus only short-lived HMAC reference tokens. It contains no title, slug, name, theme, summary, score, type, node id or body. It is not a system message. Budgets `t1MaxRefs` and `t1MaxChars` are hard; if not even one token fits, result is T0 with no messages.
+- T1 content is one plain source message: a fixed sentence plus only short-lived HMAC reference tokens. It contains no title, slug, name, theme, summary, score, type, node id or body. It is not a system message. Budgets `t1MaxRefs` and `t1MaxChars` are hard; an oversized token is skipped rather than stopping the scan, and if not even one token fits, result is T0 with no messages.
 
 ## Tier 2 — explicit open/find metadata only
 
@@ -23,22 +23,22 @@ Contracts: 6 methods `status, propose, open, find, read, feedback`. Defaults: TT
   - experience: `{kind:'experience',conditions:[...],tags:[...]}`.
   - skill: `{kind:'skill',name,description,sections:[{id,title,required}],resources:[{path}]}` from SKILL.md headings and manifest paths; no body.
 - `find(input)` accepts an intent string or `{intent,...indexSearchOptions}`. It explicitly searches and returns `{tier:2,status:'ok',results:[{ref,expiresAt,kind,metadata}]}` for current active docs; paused returns `{status:'paused',reason,results:[]}`; no implicit T1.
-- Metadata never includes body text. Section headings are H2 headings after frontmatter. A heading containing `<!-- engram:optional -->` is optional; every other section (including intuitive intro) is required by default. No title-keyword guessing.
+- Metadata never includes body text. Section headings are H2 headings after frontmatter; headings inside fenced ```/~~~ code blocks are not headings. A heading containing `<!-- engram:optional -->` is optional; every other section (including intuitive intro) is required by default. No title-keyword guessing.
 
 ## Tier 3 — explicit content only
 
 `read(input)` requires exactly one of `full:true`, `sections:[ids]`, or `file:'scripts/...'` with a valid ref.
 
-- memory/experience: implicit section id `body`; `full:true` or `sections:['body']` returns `{tier:3,ref,kind,content,sections:['body'],truncated:false}`.
+- memory/experience: implicit section id `body`; `full:true` or `sections:['body']` returns `{tier:3,ref,kind,content,sections:['body'],truncated:false}`. A non-empty `title` may also be returned at T3.
 - skill: `full:true` returns body (frontmatter stripped); `sections` returns requested sections plus all required sections automatically (hard constraints cannot be omitted), ordered as in the document. Unknown section → `DISCLOSURE_SECTION_UNKNOWN`. Missing body sections never silently omit required ones. `file` returns only a manifest-listed file and verifies its sha256/size.
 - Budget `t3MaxChars` counts codepoints of returned content. Over budget throws `DISCLOSURE_BUDGET_EXCEEDED` for the whole request and returns no content. No silent truncation. `t3MaxChars` is not a demand to fill.
-- Skill file bytes are re-read and compared with the node manifest every T2/T3 access: missing or changed → `DISCLOSURE_CONTENT_CHANGED` (rebuild the index). Scripts/resources are listed at T2 but their content is only returned by explicit `read({file})`; never executed.
+- Every manifest file is re-read and compared at every T2/T3 access (including `file` reads): missing or changed → `DISCLOSURE_CONTENT_CHANGED` (rebuild the index). Scripts/resources are listed at T2 but their content is only returned by explicit `read({file})`; never executed. `file` must be a safe relative manifest path.
 
 ## References
 
 `v1.<base64url(payload)>.<hmac>` payload has node id and expiry. Secret is per gate instance (or injected for tests); no ref store or session catalog is kept. Expiry → `DISCLOSURE_REF_EXPIRED`; malformed/bad signature → `DISCLOSURE_REF_INVALID`; node not active or its `memory.pack`/`experience.pack`/`skill.pack` master off → `DISCLOSURE_REF_REVOKED`. Open/read recheck every time so disabling is immediate. A missing/garbled node also fails. Tokens are not reusable across instances with different secrets. Do not persist tokens.
 
-`feedback({ref,outcome,note?,actor?})` validates the signed unexpired reference and calls `governance.recordFeedback`; it records usage feedback only (no automatic state transition) and does not recheck the pack master switch. Outcome validation comes from governance. `DISCLOSURE_INVALID` covers bad config/input/missing mode; `DISCLOSURE_FEATURE_DISABLED` is the switch gate. Direct state/DB access is trusted lower-level and can bypass the gate.
+`feedback({ref,outcome,note?,actor?})` re-validates the signed unexpired reference, current node state/type and pack switch, then calls `governance.recordFeedback`; it records usage feedback only (no automatic state transition). Retired/disabled references are rejected. Outcome validation comes from governance. `DISCLOSURE_INVALID` covers bad config/input/missing mode; `DISCLOSURE_FEATURE_DISABLED` is the switch gate. Invalid index options from `propose`/`find` surface as `IndexEngineError`; when the index/embedding is disabled they return paused shapes instead of injecting. Direct state/DB access is trusted lower-level and can bypass the gate.
 
 ## Boundary
 

@@ -49,7 +49,11 @@ function sectionId(title, index) { return 'sec-' + createHash('sha256').update(t
 function parseSkillSections(body) {
   const lines = body.split(/\r?\n/);
   const headings = [];
+  let fence = null;
   for (let i = 0; i < lines.length; i += 1) {
+    const fenceLine = /^\s*(`{3,}|~{3,})/.exec(lines[i]);
+    if (fenceLine) { const ch = fenceLine[1][0]; if (fence === null) fence = ch; else if (fence === ch) fence = null; continue; }
+    if (fence !== null) continue;
     const match = /^##\s+(.+?)\s*$/.exec(lines[i]);
     if (!match) continue;
     const marker = /<!--\s*engram:optional\s*-->/i;
@@ -135,7 +139,7 @@ export class DisclosureGate {
     const expected = createHmac('sha256', this.#secret).update(parts[1]).digest();
     let provided;
     try { provided = Buffer.from(parts[2], 'base64url'); } catch { throw invalid(); }
-    if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) throw invalid();
+    if (provided.length !== expected.length || provided.toString('base64url') !== parts[2] || !timingSafeEqual(provided, expected)) throw invalid();
     let payload;
     try { payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')); } catch { throw invalid(); }
     if (!isPlainObject(payload) || payload.v !== 1 || typeof payload.n !== 'string' || !Number.isSafeInteger(payload.e)) throw invalid();
@@ -151,6 +155,7 @@ export class DisclosureGate {
   }
 
   #skillFile(node, filePath) {
+    if (typeof filePath !== 'string' || filePath.length === 0 || filePath.includes('\\') || filePath.startsWith('/') || /^[A-Za-z]:/.test(filePath) || filePath.split('/').some((part) => part === '' || part === '.' || part === '..')) throw new DisclosureGateError('DISCLOSURE_FILE_NOT_FOUND', 'file is not a safe relative skill path');
     const entries = Array.isArray(node.data.files) ? node.data.files : [];
     const entry = entries.find((item) => item.path === filePath);
     if (!entry) throw new DisclosureGateError('DISCLOSURE_FILE_NOT_FOUND', 'file is not in the skill manifest: ' + filePath);
@@ -159,6 +164,9 @@ export class DisclosureGate {
     try { bytes = fs.readFileSync(target); } catch { throw new DisclosureGateError('DISCLOSURE_CONTENT_CHANGED', 'skill content is missing: ' + filePath); }
     if (bytes.length !== entry.size || sha256Hex(bytes) !== entry.sha256) throw new DisclosureGateError('DISCLOSURE_CONTENT_CHANGED', 'skill content changed since indexing: ' + filePath);
     return bytes;
+  }
+  #verifyAllSkillFiles(node) {
+    for (const entry of node.data.files ?? []) this.#skillFile(node, entry.path);
   }
   #skillBody(node) {
     const entry = Array.isArray(node.data.files) ? node.data.files.find((item) => item.path === 'SKILL.md') : undefined;
@@ -174,6 +182,7 @@ export class DisclosureGate {
       return { kind, theme, count };
     }
     if (kind === 'experience') return { kind, conditions: [...(node.data.conditions ?? [])], tags: [...(node.data.tags ?? [])] };
+    this.#verifyAllSkillFiles(node);
     const parsed = parseSkillSections(stripFrontmatter(this.#skillBody(node)));
     const resources = (node.data.files ?? []).filter((item) => item.path !== 'SKILL.md').map((item) => ({ path: item.path }));
     return { kind, name: node.data.name, description: node.data.description, sections: parsed.sections.map(({ id, title, required }) => ({ id, title, required })), resources };
@@ -190,8 +199,15 @@ export class DisclosureGate {
     else if (isPlainObject(input)) { const c = { ...input }; query = c.query; delete c.query; options = c; }
     else throw new DisclosureGateError('DISCLOSURE_INVALID', 'propose input must be a query string or {query,...}');
     if (typeof query !== 'string' || query.trim().length === 0) throw new DisclosureGateError('DISCLOSURE_INVALID', 'query must be a non-empty string');
-    if (options.limit !== undefined) options.limit = Math.min(options.limit, this.#t1MaxRefs);
-    const found = this.#index.search(query, options);
+    if (options.limit !== undefined) {
+      if (!Number.isSafeInteger(options.limit) || options.limit < 1) throw new DisclosureGateError('DISCLOSURE_INVALID', 'limit must be a positive integer');
+      options.limit = Math.min(options.limit, this.#t1MaxRefs);
+    }
+    let found;
+    try { found = this.#index.search(query, options); } catch (error) {
+      if (error && error.code === 'INDEX_FEATURE_DISABLED') return Object.freeze({ tier: 0, injected: false, status: 'paused', code: error.code, reason: error.message, messages: [], refs: [] });
+      throw error;
+    }
     if (found.status !== 'ok') return Object.freeze({ tier: 0, injected: false, status: 'paused', code: found.code, reason: found.reason, messages: [], refs: [] });
     if (!Array.isArray(found.candidates) || found.candidates.length === 0) return Object.freeze({ tier: 0, injected: false, status: 'empty', messages: [], refs: [] });
     let content = T1_HEADER; const refs = [];
@@ -201,7 +217,7 @@ export class DisclosureGate {
       if (!this.#usableNode(node)) continue;
       const made = this.#makeRef(node.id);
       const candidateContent = content + ' ' + made.token;
-      if (charCount(candidateContent) > this.#t1MaxChars) break;
+      if (charCount(candidateContent) > this.#t1MaxChars) continue;
       content = candidateContent; refs.push(made.token);
     }
     if (refs.length === 0) return Object.freeze({ tier: 0, injected: false, status: 'empty', messages: [], refs: [] });
@@ -221,7 +237,11 @@ export class DisclosureGate {
     else if (isPlainObject(input)) { const c = { ...input }; intent = c.intent; delete c.intent; options = c; }
     else throw new DisclosureGateError('DISCLOSURE_INVALID', 'find input must be intent or {intent,...}');
     if (typeof intent !== 'string' || intent.trim().length === 0) throw new DisclosureGateError('DISCLOSURE_INVALID', 'intent must be a non-empty string');
-    const found = this.#index.search(intent, options);
+    let found;
+    try { found = this.#index.search(intent, options); } catch (error) {
+      if (error && error.code === 'INDEX_FEATURE_DISABLED') return Object.freeze({ tier: 2, status: 'paused', code: error.code, reason: error.message, results: [] });
+      throw error;
+    }
     if (found.status !== 'ok') return Object.freeze({ tier: 2, status: 'paused', code: found.code, reason: found.reason, results: [] });
     const results = [];
     for (const item of found.candidates) {
@@ -247,6 +267,7 @@ export class DisclosureGate {
     if (hasFile) {
       if (kind !== 'skill') throw new DisclosureGateError('DISCLOSURE_INVALID', 'file reads apply only to skills');
       if (typeof c.file !== 'string' || c.file.length === 0) throw new DisclosureGateError('DISCLOSURE_INVALID', 'file must be a non-empty string');
+      this.#verifyAllSkillFiles(node);
       const bytes = this.#skillFile(node, c.file);
       const content = bytes.toString('utf8');
       if (charCount(content) > this.#t3MaxChars) throw new DisclosureGateError('DISCLOSURE_BUDGET_EXCEEDED', 'content exceeds the T3 budget', { budget: this.#t3MaxChars, needed: charCount(content) });
@@ -260,10 +281,11 @@ export class DisclosureGate {
       }
       const content = typeof node.data.text === 'string' ? node.data.text : '';
       if (charCount(content) > this.#t3MaxChars) throw new DisclosureGateError('DISCLOSURE_BUDGET_EXCEEDED', 'content exceeds the T3 budget', { budget: this.#t3MaxChars, needed: charCount(content) });
-      const title = typeof node.data.title === 'string' ? node.data.title : kind === 'experience' ? '' : undefined;
+      const title = typeof node.data.title === 'string' && node.data.title.length > 0 ? node.data.title : undefined;
       return returnParsed({ content, ...(title === undefined ? {} : { title }), sections: ['body'] });
     }
 
+    this.#verifyAllSkillFiles(node);
     const parsedBody = parseSkillSections(stripFrontmatter(this.#skillBody(node)));
     if (isFull) {
       if (charCount(parsedBody.body) > this.#t3MaxChars) throw new DisclosureGateError('DISCLOSURE_BUDGET_EXCEEDED', 'content exceeds the T3 budget', { budget: this.#t3MaxChars, needed: charCount(parsedBody.body) });
@@ -285,9 +307,7 @@ export class DisclosureGate {
     if (!isPlainObject(input)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'feedback input must be an object');
     const c = { ...input };
     for (const key of Object.keys(c)) if (!['ref', 'outcome', 'note', 'actor'].includes(key)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'unknown feedback field: ' + key);
-    const parsed = this.#parseRef(c.ref);
-    const node = this.#graph.getNode(parsed.nodeId);
-    if (!node) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target does not exist');
+    const { node } = this.#resolvedRef(c.ref);
     return this.#governance.recordFeedback({ nodeId: node.id, outcome: c.outcome, note: c.note, actor: c.actor ?? 'disclosure-gate' });
   }
 }
