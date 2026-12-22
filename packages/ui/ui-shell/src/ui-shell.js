@@ -78,7 +78,9 @@ export class UiShell {
     if (!entry) throw new UiShellError('UI_UNKNOWN_VIEW', 'unknown view: ' + name);
     if (!this.#switches.isEnabled('ui.shell') || !this.#switches.isEnabled(entry.switchId)) return Object.freeze({ enabled: false, view: name, data: null, reason: 'disabled by feature switch' });
     if (!isPlainObject(options)) throw new UiShellError('UI_INVALID', 'view options must be an object');
-    const data = this.#viewApi.getView(entry.view, { ...options });
+    let data;
+    try { data = this.#viewApi.getView(entry.view, { ...options }); }
+    catch (error) { if (error && error.code === 'VIEW_INVALID') throw new UiShellError('UI_INVALID', error.message, { cause: error }); throw error; }
     return Object.freeze({ enabled: true, view: name, data });
   }
 

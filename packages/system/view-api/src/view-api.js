@@ -11,16 +11,16 @@ export class ViewApiError extends Error {
   }
 }
 
-const TYPE_LABEL = { 'memory.fact': 'memory', 'experience.lesson': 'experience', 'skill.entry': 'skill' };
-const SHAPE = { 'memory.fact': 'octahedron', 'experience.lesson': 'cube', 'skill.entry': 'icosahedron' };
-const PENDING_STATES = { 'memory.fact': ['candidate'], 'experience.lesson': ['candidate', 'verified'], 'skill.entry': ['draft'] };
-const INBOX_ACTIONS = {
-  'memory.fact|candidate': ['promote', 'reject', 'retire'],
-  'experience.lesson|candidate': ['verify', 'retire'],
-  'experience.lesson|verified': ['activate', 'retire'],
-  'skill.entry|draft': ['activate', 'retire'],
-};
-const SKILL_ACTIONS = { draft: ['activate', 'retire'], active: ['deprecate', 'retire', 'revise'], deprecated: ['retire', 'revise'], retired: ['restore'] };
+const TYPE_LABEL = new Map([['memory.fact', 'memory'], ['experience.lesson', 'experience'], ['skill.entry', 'skill']]);
+const SHAPE = new Map([['memory.fact', 'octahedron'], ['experience.lesson', 'cube'], ['skill.entry', 'icosahedron']]);
+const PENDING_STATES = new Map([['memory.fact', ['candidate']], ['experience.lesson', ['candidate', 'verified']], ['skill.entry', ['draft']]]);
+const INBOX_ACTIONS = new Map([
+  ['memory.fact|candidate', ['promote', 'reject', 'retire']],
+  ['experience.lesson|candidate', ['verify', 'retire']],
+  ['experience.lesson|verified', ['activate', 'retire']],
+  ['skill.entry|draft', ['activate', 'retire']],
+]);
+const SKILL_ACTIONS = new Map([['draft', ['activate', 'retire']], ['active', ['deprecate', 'retire', 'revise']], ['deprecated', ['retire', 'revise']], ['retired', ['restore']]]);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -28,8 +28,17 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 function text(value) { return typeof value === 'string' && value.trim().length > 0; }
+function increment(object, key) {
+  const current = Object.prototype.hasOwnProperty.call(object, key) ? object[key] : 0;
+  Object.defineProperty(object, key, { value: current + 1, enumerable: true, writable: true, configurable: true });
+}
 function themeOf(node) { return typeof node.data?.theme === 'string' && node.data.theme.trim().length > 0 ? node.data.theme : null; }
-function themeIdFor(theme) { return 'theme-' + createHash('sha256').update(theme === null ? '__uncategorized__' : theme).digest('hex').slice(0, 12); }
+function themeIdFor(theme) { return 'theme-' + createHash('sha256').update(JSON.stringify(theme)).digest('hex').slice(0, 12); }
+function themeBucketKey(theme) {
+  if (theme === null) return '__uncategorized__';
+  // Keep the null bucket key stable while escaping actual themes in its reserved namespace.
+  return theme === '__uncategorized__' || theme.startsWith('theme:') ? 'theme:' + theme : theme;
+}
 function titleOf(node) {
   const d = node.data ?? {};
   if (node.typeId === 'skill.entry' && text(d.name)) return d.name;
@@ -69,7 +78,7 @@ export class ViewApi {
   #nodes() { return this.#graph.listNodes({}); }
   #baseNode(node) {
     const theme = themeOf(node);
-    return { id: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, revision: node.revision, title: titleOf(node), theme, themeId: themeIdFor(theme), shape: SHAPE[node.typeId] ?? 'sphere', updatedAt: node.updatedAt };
+    return { id: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, revision: node.revision, title: titleOf(node), theme, themeId: themeIdFor(theme), shape: SHAPE.get(node.typeId) ?? 'sphere', updatedAt: node.updatedAt };
   }
 
   overview(options = {}) {
@@ -77,10 +86,10 @@ export class ViewApi {
     const nodes = this.#nodes();
     const byType = {}; const byState = {}; const byTheme = {};
     for (const node of nodes) {
-      byType[node.typeId] = (byType[node.typeId] ?? 0) + 1;
-      byState[node.state] = (byState[node.state] ?? 0) + 1;
-      const theme = themeOf(node); const label = theme ?? '__uncategorized__';
-      byTheme[label] = (byTheme[label] ?? 0) + 1;
+      increment(byType, node.typeId);
+      increment(byState, node.state);
+      const theme = themeOf(node);
+      increment(byTheme, themeBucketKey(theme));
     }
     return { generatedAt: this.#stamp(), totalNodes: nodes.length, byType, byState, byTheme, totalEdges: this.#graph.listEdges({}).length, totalOutbox: this.#graph.listOutbox({}).length };
   }
@@ -108,7 +117,7 @@ export class ViewApi {
       if (!groups.has(base.themeId)) groups.set(base.themeId, { themeId: base.themeId, theme: base.theme, label: base.theme ?? 'Uncategorized', count: 0, children: new Map() });
       const group = groups.get(base.themeId); group.count += 1;
       const typeKey = base.typeId;
-      if (!group.children.has(typeKey)) group.children.set(typeKey, { typeId: typeKey, label: TYPE_LABEL[typeKey] ?? typeKey, shape: SHAPE[typeKey] ?? 'sphere', count: 0, nodes: [] });
+      if (!group.children.has(typeKey)) group.children.set(typeKey, { typeId: typeKey, label: TYPE_LABEL.get(typeKey) ?? typeKey, shape: SHAPE.get(typeKey) ?? 'sphere', count: 0, nodes: [] });
       const child = group.children.get(typeKey); child.count += 1;
       child.nodes.push({ id: base.id, title: base.title, state: base.state, revision: base.revision });
     }
@@ -120,10 +129,10 @@ export class ViewApi {
     const c = validateOptions(options, ['limit']); const limit = limitOf(c, 100, 500);
     const items = [];
     for (const node of this.#nodes()) {
-      const states = PENDING_STATES[node.typeId];
+      const states = PENDING_STATES.get(node.typeId);
       if (!states || !states.includes(node.state)) continue;
       const base = this.#baseNode(node);
-      items.push({ id: base.id, typeId: base.typeId, state: base.state, revision: base.revision, title: base.title, theme: base.theme, excerpt: excerptOf(node.data?.text ?? node.data?.description ?? ''), updatedAt: base.updatedAt, actions: INBOX_ACTIONS[base.typeId + '|' + base.state] ?? [] });
+      items.push({ id: base.id, typeId: base.typeId, state: base.state, revision: base.revision, title: base.title, theme: base.theme, excerpt: excerptOf(node.data?.text ?? node.data?.description ?? ''), updatedAt: base.updatedAt, actions: [...(INBOX_ACTIONS.get(base.typeId + '|' + base.state) ?? [])] });
     }
     const sorted = sortByUpdated(items);
     return { generatedAt: this.#stamp(), total: sorted.length, items: sorted.slice(0, limit) };
@@ -131,7 +140,7 @@ export class ViewApi {
 
   skillManager(options = {}) {
     const c = validateOptions(options, ['limit']); const limit = limitOf(c, 200, 500);
-    const items = this.#nodes().filter((node) => node.typeId === 'skill.entry').map((node) => ({ id: node.id, name: node.data?.name ?? null, description: node.data?.description ?? '', state: node.state, revision: node.revision, tags: [...(node.data?.tags ?? [])], revHash: node.data?.revHash ?? null, files: Array.isArray(node.data?.files) ? node.data.files.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size })) : [], updatedAt: node.updatedAt, actions: SKILL_ACTIONS[node.state] ?? [] }));
+    const items = this.#nodes().filter((node) => node.typeId === 'skill.entry').map((node) => ({ id: node.id, name: node.data?.name ?? null, description: node.data?.description ?? '', state: node.state, revision: node.revision, tags: [...(node.data?.tags ?? [])], revHash: node.data?.revHash ?? null, files: Array.isArray(node.data?.files) ? node.data.files.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size })) : [], updatedAt: node.updatedAt, actions: [...(SKILL_ACTIONS.get(node.state) ?? [])] }));
     items.sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     return { generatedAt: this.#stamp(), total: items.length, items: items.slice(0, limit) };
   }
