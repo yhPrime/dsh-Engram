@@ -32,12 +32,13 @@ The service name is `schemaRegistry`; inject it with `inject: ['schemaRegistry']
 - `states` defaults to `['active']`; names are unique non-empty strings. `initialState` defaults to `states[0]` and must be a member. Every transition source and target must be a state.
 - `transitions` maps a state to the array of directly allowed next states (default `{}`). K2 write-gate enforces this map; GAM graph itself does not.
 - Registered definitions are detached, deeply frozen snapshots. Re-registering the same `(typeId, schemaVersion)` throws `SCHEMA_DUPLICATE`. Unknown top-level fields and unknown schema keywords are rejected (fail closed).
+- A definition must contain only plain JSON values: no `Date`, `Map`, typed array, function, `undefined`, bigint, NaN/Infinity, sparse array holes or cyclic references. The schema JSON value tree is capped at 100 nesting levels (each `properties` object counts as a level); malformed input throws `SCHEMA_INVALID` instead of leaking a clone/freeze/storage error. Symbol and non-enumerable keys are ignored (the JSON round-trip drops them).
 
 ## Supported JSON Schema subset
 
 `type` (string or array; null/integer/number/object/array/string/boolean), `required`, `properties`, `additionalProperties` (boolean only), `items` (single schema), `enum`, `const`, `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`. Metadata keywords `$schema`, `title`, `description` are allowed and ignored. There is no `$ref`, `oneOf`, `anyOf`, `allOf`, `format`, tuple `items` or schema-valued `additionalProperties` in K2.
 
-`validate(data, typeId, schemaVersion)` returns an array of human-readable issues rooted at `data`; it does not throw for a schema-shaped data mismatch. Missing type/version throws `SchemaRegistryError` with `SCHEMA_NOT_FOUND`.
+`validate(data, typeId, schemaVersion)` returns an array of human-readable issues rooted at `data`; it does not throw for a schema-shaped data mismatch. Missing type/version throws `SchemaRegistryError` with `SCHEMA_NOT_FOUND`. Non-array JS objects (including class instances) are checked for `required`/`properties`/`additionalProperties`; cyclic data yields an issue instead of recursing forever. String lengths (`minLength`/`maxLength`) count Unicode code points. `pattern` is evaluated by JavaScript RegExp without a backtracking/time guard: register patterns only from trusted packs and treat catastrophic regexes as a residual risk.
 
 ## API
 

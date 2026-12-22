@@ -26,7 +26,7 @@ All commands accept optional `commandId` (non-empty string), `actor`, `reason`. 
 - `node.transition`: `nodeId`, `expectedRevision`, `toState`. The transition must be listed in the schema's `transitions[currentState]`.
 - `edge.create`: `fromId`, `relation`, `toId`. Both nodes must exist. Re-creating the same semantic edge returns the existing edge without another outbox event.
 
-`submit(command)` returns the created/updated node record, or the edge record. It runs inside one `sqliteStore.transaction`; the graph methods use nested savepoints. Any error rolls back the graph change, its outbox event and the command record together.
+`submit(command)` returns the created/updated node record, or the edge record. It runs inside one `sqliteStore.transaction`; the graph methods use nested savepoints. Any error rolls back the graph change, its outbox event and the command record together. `data` is JSON-round-tripped and capped at 256 nested container levels; deeper data throws `WRITE_DATA_INVALID` with or without a `commandId`, before any row is written.
 
 ## Validation and errors
 
@@ -34,7 +34,7 @@ All commands accept optional `commandId` (non-empty string), `actor`, `reason`. 
 
 ## commandId and command log
 
-`commandId` is optional. With one, the gate stores a canonical request hash (object keys sorted recursively) and the JSON result in `write_commands`. Repeating the same semantic command returns the stored result and performs no graph/outbox write, even after the node has moved to a newer revision. Reusing the id with a different request throws `WRITE_COMMAND_ID_CONFLICT`. Commands without an id are not stored.
+`commandId` is optional. With one, the gate stores a canonical request hash (object keys sorted recursively) and the JSON result in `write_commands`. Repeating the same normalized command returns the stored result and performs no graph/outbox write, even after the node has moved to a newer revision. Object key order is ignored, but omitting an optional field is not equivalent to writing its default (e.g. omitted `state` vs explicit `initialState` conflicts; `actor`/`reason` also enter the hash). Reusing the id with a different normalized request throws `WRITE_COMMAND_ID_CONFLICT`. Commands without an id are not stored.
 
 `getCommand(commandId)` → `{ commandId, requestHash, kind, result, createdAt, actor, reason }` or `undefined`; `listCommands()` returns metadata only. Commands are immutable log rows; K2 has no delete/purge API.
 

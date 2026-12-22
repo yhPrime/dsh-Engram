@@ -34,6 +34,7 @@ const FIELDS_BY_KIND = {
   'node.transition': ['nodeId', 'expectedRevision', 'toState'],
   'edge.create': ['fromId', 'relation', 'toId'],
 };
+const MAX_DATA_DEPTH = 256;
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -50,13 +51,25 @@ function optionalText(value, field) {
   return value ?? null;
 }
 
+function assertJsonDepth(value, depth = 0) {
+  if (depth > MAX_DATA_DEPTH) throw new WriteGateError('WRITE_DATA_INVALID', `data exceeds the supported depth of ${MAX_DATA_DEPTH}`);
+  if (value === null || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) assertJsonDepth(value[index], depth + 1);
+  } else {
+    for (const key of Object.keys(value)) assertJsonDepth(value[key], depth + 1);
+  }
+}
+
 function cloneJson(value) {
   let json;
   try { json = JSON.stringify(value); } catch (error) {
     throw new WriteGateError('WRITE_DATA_INVALID', `data must be JSON-serializable: ${error.message}`);
   }
   if (typeof json !== 'string') throw new WriteGateError('WRITE_DATA_INVALID', 'data must be JSON-serializable');
-  return JSON.parse(json);
+  const parsed = JSON.parse(json);
+  assertJsonDepth(parsed);
+  return parsed;
 }
 
 function stableStringify(value) {
@@ -207,7 +220,8 @@ export class WriteGate {
           throw new WriteGateError('WRITE_REVISION_CONFLICT', `node ${node.id} is at revision ${node.revision}`, { current: node.revision, expected: command.expectedRevision });
         }
         const definition = this.#schemas.require(node.typeId, node.schemaVersion);
-        const allowed = definition.transitions[node.state] ?? [];
+        const allowed = Object.prototype.hasOwnProperty.call(definition.transitions, node.state)
+          ? definition.transitions[node.state] : [];
         if (!allowed.includes(command.toState)) {
           throw new WriteGateError('WRITE_TRANSITION_DENIED', `${node.state} -> ${command.toState} is not allowed`, { from: node.state, to: command.toState });
         }

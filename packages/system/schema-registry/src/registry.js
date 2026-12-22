@@ -1,6 +1,6 @@
 // plan: K2 runtime registry for typed GAM data: immutable type definitions, states, transitions and schema validation.
 import { SchemaRegistryError } from './errors.js';
-import { assertSchemaShape, validateJsonSchema } from './validate.js';
+import { assertJsonOnly, assertSchemaShape, validateJsonSchema } from './validate.js';
 
 const TYPE_ID = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
 const DEFINITION_KEYS = new Set(['typeId', 'schemaVersion', 'owner', 'schema', 'states', 'initialState', 'transitions']);
@@ -44,7 +44,9 @@ export class SchemaRegistry {
     if (this.#definitions.has(keyOf(typeId, schemaVersion))) {
       throw new SchemaRegistryError('SCHEMA_DUPLICATE', `schema already registered: ${typeId}@${schemaVersion}`);
     }
-    assertSchemaShape(schema, 'schema');
+    assertJsonOnly(schema, 'schema');
+    const schemaCopy = JSON.parse(JSON.stringify(schema));
+    assertSchemaShape(schemaCopy, 'schema');
     const states = definition.states === undefined ? ['active'] : validateStringList(definition.states, 'states');
     const initialState = definition.initialState === undefined ? states[0] : definition.initialState;
     if (typeof initialState !== 'string' || !states.includes(initialState)) {
@@ -52,24 +54,25 @@ export class SchemaRegistry {
     }
     const rawTransitions = definition.transitions === undefined ? {} : definition.transitions;
     if (!isPlainObject(rawTransitions)) throw new SchemaRegistryError('SCHEMA_INVALID', 'transitions must be an object');
-    const transitions = {};
+    const transitionEntries = [];
     for (const [from, targets] of Object.entries(rawTransitions)) {
       if (!states.includes(from)) throw new SchemaRegistryError('SCHEMA_INVALID', `transition source is not a state: ${from}`);
       const list = validateStringList(targets, `transitions.${from}`);
       if (list.some((target) => !states.includes(target))) {
         throw new SchemaRegistryError('SCHEMA_INVALID', `transition target is not a state from ${from}`);
       }
-      transitions[from] = list;
+      transitionEntries.push([from, list]);
     }
-    const normalized = deepFreeze(structuredClone({
+    const transitions = Object.fromEntries(transitionEntries);
+    const normalized = deepFreeze({
       typeId,
       schemaVersion,
       owner,
-      schema,
+      schema: schemaCopy,
       states,
       initialState,
       transitions,
-    }));
+    });
     this.#definitions.set(keyOf(typeId, schemaVersion), normalized);
     return normalized;
   }

@@ -16,7 +16,9 @@
   "scripts": {
     "test": "node --test \"test/*.test.js\""
   },
-  "dependencies": {},
+  "dependencies": {
+    "engram-contracts": "0.1.0-k1.0"
+  },
   "engines": {
     "node": ">=24"
   }

@@ -6,9 +6,16 @@ import {
   BLOB_REF_REQUIRED_FIELDS,
   CONTENT_CONTRACT,
   CONTENT_PORT_METHODS,
+  GAM_GRAPH_CONTRACT,
+  GAM_GRAPH_METHODS,
   K1_CONTRACTS,
+  K2_CONTRACTS,
+  SCHEMA_REGISTRY_CONTRACT,
+  SCHEMA_REGISTRY_METHODS,
   STORAGE_CONTRACT,
   STORAGE_PORT_METHODS,
+  WRITE_GATE_CONTRACT,
+  WRITE_GATE_METHODS,
   resolveDataRoot,
   validateBlobRef,
 } from '../src/index.js';
@@ -52,6 +59,25 @@ test('K1 contract descriptors are frozen and can be registered in a kernel', asy
   } finally {
     await kernel.dispose();
   }
+});
+
+
+test('K2 contract descriptors name the schema, graph and write-gate ports and are frozen', () => {
+  assert.deepEqual(SCHEMA_REGISTRY_CONTRACT, { id: 'engram.schema.registry', version: '1.0.0' });
+  assert.deepEqual(GAM_GRAPH_CONTRACT, { id: 'engram.graph.gam', version: '1.0.0' });
+  assert.deepEqual(WRITE_GATE_CONTRACT, { id: 'engram.write.gate', version: '1.0.0' });
+  assert.deepEqual(K2_CONTRACTS, [SCHEMA_REGISTRY_CONTRACT, GAM_GRAPH_CONTRACT, WRITE_GATE_CONTRACT]);
+  assert.deepEqual([...SCHEMA_REGISTRY_METHODS], ['register', 'get', 'require', 'latest', 'has', 'list', 'validate']);
+  assert.deepEqual([...GAM_GRAPH_METHODS], [
+    'ensureSchema', 'getNode', 'listNodes', 'listRevisions', 'listEdges', 'listOutbox',
+    'createNode', 'reviseNode', 'transitionNode', 'addEdge',
+  ]);
+  assert.deepEqual([...WRITE_GATE_METHODS], ['submit', 'getCommand', 'listCommands']);
+  for (const value of [K2_CONTRACTS, SCHEMA_REGISTRY_METHODS, GAM_GRAPH_METHODS, WRITE_GATE_METHODS]) {
+    assert.ok(Object.isFrozen(value));
+    for (const item of value) assert.ok(Object.isFrozen(item));
+  }
+  assert.equal(K1_CONTRACTS.length, 2);
 });
 
 test('resolveDataRoot follows explicit > DSH_HOME > home fallback without touching the disk', () => {
