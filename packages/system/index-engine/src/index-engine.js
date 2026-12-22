@@ -202,6 +202,7 @@ export class IndexEngine {
   searchLexical(query, options = {}) {
     this.#requireEnabled();
     if (!isPlainObject(options)) throw new IndexEngineError('INDEX_INVALID', 'options must be an object');
+    options = { ...options };
     for (const key of Object.keys(options)) if (!FILTER_KEYS.includes(key) && key !== 'limit') throw new IndexEngineError('INDEX_INVALID', 'unknown option: ' + key);
     if (typeof query !== 'string' || query.trim().length === 0) throw new IndexEngineError('INDEX_INVALID', 'query must be a non-empty string');
     const limit = this.#checkLimit(this.#limitOf(options, 10));
@@ -218,6 +219,7 @@ export class IndexEngine {
   searchSemantic(query, options = {}) {
     this.#requireEnabled();
     if (!isPlainObject(options)) throw new IndexEngineError('INDEX_INVALID', 'options must be an object');
+    options = { ...options };
     for (const key of Object.keys(options)) if (!FILTER_KEYS.includes(key) && key !== 'limit' && key !== 'minScore') throw new IndexEngineError('INDEX_INVALID', 'unknown option: ' + key);
     if (typeof query !== 'string' || query.trim().length === 0) throw new IndexEngineError('INDEX_INVALID', 'query must be a non-empty string');
     const limit = this.#checkLimit(this.#limitOf(options, 10));
@@ -271,6 +273,7 @@ export class IndexEngine {
   search(query, options = {}) {
     this.#requireEnabled();
     if (!isPlainObject(options)) throw new IndexEngineError('INDEX_INVALID', 'options must be an object');
+    options = { ...options };
     for (const key of Object.keys(options)) if (!FILTER_KEYS.includes(key) && key !== 'limit' && key !== 'minScore' && key !== 'expand') throw new IndexEngineError('INDEX_INVALID', 'unknown option: ' + key);
     if (typeof options.expand !== 'undefined' && typeof options.expand !== 'boolean') throw new IndexEngineError('INDEX_INVALID', 'expand must be boolean');
     const limit = this.#checkLimit(this.#limitOf(options, 10));

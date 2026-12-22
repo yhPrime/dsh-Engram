@@ -182,3 +182,21 @@ test('upsert/remove/clear validate input, are idempotent and respect retrieval.i
   switches.setEnabled('retrieval.index', true);
   assert.equal(index.upsert(M1).nodeId, 'm1');
 });
+
+test('stateful search option getters are read once into a snapshot', async (t) => {
+  const { index } = await boot(t);
+  index.upsert(M1);
+  let reads = 0;
+  const opts = {};
+  Object.defineProperty(opts, 'states', { enumerable: true, get() { reads += 1; return reads === 1 ? ['active'] : ['draft']; } });
+  const lexical = index.searchLexical('关闭句柄', opts);
+  assert.equal(reads, 1);
+  assert.ok(lexical.some((item) => item.nodeId === 'm1'));
+  let second = 0;
+  const opts2 = {};
+  Object.defineProperty(opts2, 'states', { enumerable: true, get() { second += 1; return second === 1 ? ['active'] : ['draft']; } });
+  const auto = index.search('关闭句柄', opts2);
+  assert.equal(second, 1);
+  assert.equal(auto.status, 'ok');
+  assert.ok(auto.candidates.some((item) => item.nodeId === 'm1'));
+});
