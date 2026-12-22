@@ -29,7 +29,7 @@ for (const field of fields) {
 for (const key of ['skillGraph', 'skillAutoCandidate', 'skillCardChars', 'skillCardMax', 'skillCardThemeScore', 'catalogMaxSkills', 'catalogDescriptionChars', 'retrievalMode', 'criticUnknownMode', 'legacyRanking', 'graphRetrieval', 'gamStore', 'gamRerank', 'consolidation', 'consolidationJobsPerTurn', 'passiveRecallQueryExpand', 'passiveRecallMemory', 'passiveRecallMemoryLimit', 'passiveRecallMemoryMaxChars', 'passiveRecallMemoryMinScore', 'trustGovernance', 'scopeIsolation', 'coldStart', 'coldStartTurns', 'coldStartMinConfidence', 'm4ForgettingMode', 'continuityAssembly', 'v14SoftMemory', 'v14AlwaysPresent', 'v14TaskContinuity']) {
   assert.ok(keys.includes(key), '曾缺失的内核键没有补上控件：' + key)
 }
-for (const key of ['hint', 'usageLog', 'induction', 'skillGraph', 'graphRetrieval', 'gamStore', 'passiveRecallQueryExpand', 'skillCatalog']) {
+for (const key of ['memoryLine', 'hint', 'usageLog', 'induction', 'skillGraph', 'graphRetrieval', 'gamStore', 'passiveRecallQueryExpand', 'skillCatalog']) {
   const field = fields.find((item) => item.key === key)
   if (key in ENGINE_CONFIG_DEFAULTS) assert.equal(field.default, ENGINE_CONFIG_DEFAULTS[key], '布尔默认显示与内核不一致：' + key)
 }

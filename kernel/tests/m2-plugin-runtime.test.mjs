@@ -133,7 +133,7 @@ test('M2-PLUGIN-APPLY: continuityAssembly=on owns pre-step even when legacy pass
     sessionQuery: { readSession: async () => ({ events: [{ type: 'user/message', seq: 1, data: { id: 'seed', role: 'user', content: [{ type: 'text', text: 'seed' }], source: { kind: 'human-input' } } }] }) },
     sessions: { get() { return undefined; } },
   };
-  const kernelHandle = await kernelPlugin.apply(ctx, { dataDir: dir, continuityAssembly: 'on', passiveRecall: 'on', autoRecord: false, skillCatalog: false, consolidation: 'off', hint: false });
+  const kernelHandle = await kernelPlugin.apply(ctx, { dataDir: dir, continuityAssembly: 'on', passiveRecall: 'on', memoryLine: true, autoRecord: false, skillCatalog: false, consolidation: 'off', hint: false });
   try {
     assert.equal(typeof hostCleanup, 'function');
     assert.equal(registeredTools.length, 10, 'governed M4 adds only the opt-in nomination tool to the original nine');

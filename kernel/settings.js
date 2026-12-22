@@ -116,8 +116,8 @@ export function setCurrentRoot(root, env = process.env) {
  * - reuseReceipt：复用命中是否给短回执（false 每次全文，排障用）。
  */
 export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
-  // 2026-12-22 记忆线总开关（默认 on；关 = 封口态：停自动记忆注入/GAM 流水线/提示段，技能线照常）。
-  memoryLine: true,
+  // 2026-12-22 用户定稿：记忆线总开关默认 off（封口态）；关时停自动记忆注入/GAM 管道/图召回/记忆提示段，技能线照常。
+  memoryLine: false,
   skillCatalog: true,
   catalogMaxSkills: 5,
   catalogDescriptionChars: 300,

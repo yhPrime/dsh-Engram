@@ -55,7 +55,7 @@ async function applyKernel(t, dir, internals = undefined) {
     sessionQuery: { readSession: async () => ({ events: [{ type: 'user/message', seq: 1, data: { id: 'seed', role: 'user', content: [{ type: 'text', text: 'seed' }], source: { kind: 'human-input' } } }] }) },
     sessions: { get() { return undefined; } },
   };
-  const kernelHandle = await kernelPlugin.apply(ctx, { dataDir: dir, continuityAssembly: 'on', passiveRecall: 'off', autoRecord: false, skillCatalog: false, consolidation: 'off', hint: false }, internals);
+  const kernelHandle = await kernelPlugin.apply(ctx, { dataDir: dir, continuityAssembly: 'on', passiveRecall: 'off', memoryLine: true, autoRecord: false, skillCatalog: false, consolidation: 'off', hint: false }, internals);
   assert.equal(typeof hostCleanup, 'function');
   return { ctx, handlers, kernelHandle, cleanup: hostCleanup, registeredTools };
 }

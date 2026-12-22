@@ -99,6 +99,11 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
   let m4NominationBridge = null
   const config = new Proxy(baseConfig, {
     get(target, key, receiver) {
+      if (!memoryLineOn) {
+        if (key === 'gamStore' || key === 'graphRetrieval') return false
+        if (key === 'consolidation') return false
+        if (key === 'passiveRecall' || key === 'passiveRecallMemory') return 'off'
+      }
       if (key === 'm4Nomination' && v14OwnsMemoryPath) return undefined
       if (key === 'm4Nomination' && continuityMode === 'on') {
         const explicit = target.m4Nomination

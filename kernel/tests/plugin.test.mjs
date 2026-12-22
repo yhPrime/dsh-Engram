@@ -37,7 +37,7 @@ await check('插件入口：name / inject / apply 存在', () => {
 
 await check('apply：ctx.tools 直接注册七个工具', async () => {
   const registered = []
-  await mod.apply(ctxWithTools(registered), { dataDir: dir })
+  await mod.apply(ctxWithTools(registered), { dataDir: dir, memoryLine: true })
   assert.deepEqual(registered.map((tool) => tool.name).sort(), ['engram_consolidate', 'engram_family', 'engram_feedback', 'engram_object', 'engram_recall', 'engram_record', 'engram_review', 'engram_skill_attach', 'engram_type'])
   assert.ok(registered.every((tool) => typeof tool.execute === 'function'))
 })
@@ -51,7 +51,7 @@ await check('apply：没有 ctx.tools 时经 inject 回退注册', async () => {
       if (deps.includes('systemPrompt')) cb({ systemPrompt: { section: (section) => sections.push(section) } })
     },
   }
-  await mod.apply(ctx, { dataDir: dir })
+  await mod.apply(ctx, { dataDir: dir, memoryLine: true })
   assert.deepEqual(registered.map((tool) => tool.name).sort(), ['engram_consolidate', 'engram_family', 'engram_feedback', 'engram_object', 'engram_recall', 'engram_record', 'engram_review', 'engram_skill_attach', 'engram_type'])
   assert.equal(sections.length, 1)
   assert.equal(sections[0].name, 'exp-lib')
@@ -82,7 +82,7 @@ await check('apply：带事件上下文时注册自动记录钩子', async () =>
     },
     effect(fn) { fn() },
   }
-  await mod.apply(ctx, { dataDir: dir })
+  await mod.apply(ctx, { dataDir: dir, memoryLine: true })
   // 0.49.0：技能目录与被动召回都挂 agent/pre-step，事件名唯一集合不变、pre-step 计两次。
   // P2：被动召回额外订阅 session/event（compaction 后重置去重状态、disposed 清理）。
   assert.deepEqual([...new Set(listeners.map((item) => item.event))].sort(), ['agent/pre-step', 'agent/turn-stopping', 'session/event', 'tools/result'])
@@ -93,7 +93,7 @@ await check('apply：带事件上下文时注册自动记录钩子', async () =>
 
 await check('apply：工具写读同一 dataDir', async () => {
   const registered = []
-  await mod.apply(ctxWithTools(registered), { dataDir: dir })
+  await mod.apply(ctxWithTools(registered), { dataDir: dir, memoryLine: true })
   const record = registered.find((tool) => tool.name === 'engram_record')
   const recall = registered.find((tool) => tool.name === 'engram_recall')
   record.execute({ intent: '做一份任务卡', action: '生成任务卡 docx 并排版', outcome: 'success', type: '文档 / 教案' })

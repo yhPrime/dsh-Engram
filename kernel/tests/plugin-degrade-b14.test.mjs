@@ -50,6 +50,10 @@ function makeFixture(options = {}) {
     },
   })
   if (options.copyUi !== false) fs.cpSync(path.join(root, 'ui'), path.join(base, 'ui'), { recursive: true })
+  // 2026-12-22：技能线全机来源依赖 vendored skills-manager 与 fflate，夹具一并复制
+  fs.cpSync(path.join(root, 'vendor'), path.join(base, 'vendor'), { recursive: true })
+  fs.mkdirSync(path.join(base, 'node_modules'), { recursive: true })
+  fs.cpSync(path.join(root, 'node_modules', 'fflate'), path.join(base, 'node_modules', 'fflate'), { recursive: true })
   fs.mkdirSync(path.join(base, 'home'), { recursive: true })
   return base
 }
@@ -93,7 +97,7 @@ await check('缺 passive-recall.js：kernel.apply 不抛，engram_record/engram_
     const entry = await import(pathToFileURL(path.join(base, 'kernel', 'plugin.js')).href)
     const { ctx, registered, sections } = makeCtx()
     const dataDir = path.join(base, 'data')
-    await withHome(base, () => entry.apply(ctx, { dataDir, hint: true, passiveRecall: 'on' }))
+    await withHome(base, () => entry.apply(ctx, { dataDir, hint: true, passiveRecall: 'on', memoryLine: true }))
     const names = registered.map((tool) => tool.name)
     assert.ok(names.includes('engram_record'), `engram_record 没注册：${names.join(',')}`)
     assert.ok(names.includes('engram_recall'), `engram_recall 没注册：${names.join(',')}`)
@@ -126,7 +130,7 @@ await check('缺 ui/platform.mjs：index.js 可 import、apply 不抛、工具�
       callback({ webServer: { register(definition) { mounts.push(definition.path); return () => {} } }, effect: (fn) => fn() })
     }
     const dataDir = path.join(base, 'data')
-    await withHome(base, () => entry.apply(ctx, { dataDir, hint: true }))
+    await withHome(base, () => entry.apply(ctx, { dataDir, hint: true, memoryLine: true }))
     const names = registered.map((tool) => tool.name)
     assert.ok(names.includes('engram_record'), `engram_record 没注册：${names.join(',')}`)
     assert.equal(mounts.includes('/exp-ui/api'), false, 'UI 缺件时不应挂控制台路由')
@@ -146,7 +150,7 @@ await check('启动迁移存量凭据：解不开的密文保留，审计写 noo
     const entry = await import(pathToFileURL(path.join(base, 'kernel', 'plugin.js')).href)
     const { ctx, registered } = makeCtx()
     const dataDir = path.join(base, 'data')
-    await withHome(base, () => entry.apply(ctx, { dataDir, hint: false }))
+    await withHome(base, () => entry.apply(ctx, { dataDir, hint: false, memoryLine: true }))
     assert.ok(registered.some((tool) => tool.name === 'engram_record'))
     const saved = JSON.parse(fs.readFileSync(path.join(home, 'engram', 'settings.json'), 'utf8'))
     assert.equal(saved.git.tokenEnc, 'NOT-A-REAL-CIPHER', '解不开的密文不能丢')

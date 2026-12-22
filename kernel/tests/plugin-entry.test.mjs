@@ -101,7 +101,7 @@ await check('配置视图：autoRecord 没存过就是开（0.51 B-06），插�
 })
 
 await check('apply 不直接读 ctx.webServer（Cordis 会报 without inject）', async () => {
-  await entry.apply(ctx, { hint: false, dataDir: path.join(root, '_tmp', 'entry-test-data') })
+  await entry.apply(ctx, { hint: false, memoryLine: true, dataDir: path.join(root, '_tmp', 'entry-test-data') })
 })
 
 await check('一次 apply 同时挂上工具面与控制台 API', () => {
@@ -125,7 +125,7 @@ await check('webServer 注册抛错时不拖垮工具面', async () => {
       })
     },
   }
-  await entry.apply(boom, { hint: false, dataDir: path.join(root, '_tmp', 'entry-test-data') })
+  await entry.apply(boom, { hint: false, memoryLine: true, dataDir: path.join(root, '_tmp', 'entry-test-data') })
 })
 
 await check('cordis patch 用裸包名挂条目（客户端加载器按条目名认包，带子路径会认不出）', () => {

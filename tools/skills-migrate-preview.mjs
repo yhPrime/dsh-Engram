@@ -37,7 +37,7 @@ export async function previewMigration(dataDirPath = dataDir) {
     const fallback = RENAME_MAP[skill.id] || ''
     const target = KEBAB.test(declared) ? declared : (KEBAB.test(fallback) ? fallback : '')
     const hit = target === '' ? null : (existing.get(target.toLowerCase()) || null)
-    return { id: skill.id, declaredName: declared, validName: KEBAB.test(declared), targetSlug: target, duplicate: hit !== null, duplicateOf: hit ? hit.rootKey : '', path: skill.path }
+    return { id: skill.id, declaredName: declared, validName: KEBAB.test(declared), targetSlug: target, duplicate: hit !== null, duplicateOf: hit ? hit.rootKey : '', path: skill.dir || path.resolve(dataDirPath, 'skills', skill.path) }
   })
   const duplicates = rows.filter((row) => row.duplicate)
   const missingNames = rows.filter((row) => row.targetSlug === '')
