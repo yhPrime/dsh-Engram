@@ -52,6 +52,7 @@ import { rankByTags } from './tag-rank.js'
 import { extractQueryTags, ensureTagOverrides } from './tag-registry.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
+import { discloseSkillFromSource } from './skill-disclosure.js'
 import { getGamStore, syncExperienceGovernance } from './event/record-bridge.js'
 import { graphRecallSync, graphRecallWithModels } from './retrieval-graph/graph-recall.js'
 import { governanceViewOf, normalizeGovernanceMode, scopeEligibilityOf, workspaceKeyOf } from './memory-governance.js'
@@ -798,7 +799,7 @@ export function buildTools(defineTool, config = {}) {
       // 给了 skill 就跳过检索，直接按本会话三态决定给全文还是复用回执；找不到明确报错，不静默退回普通召回。
       const explicitSkill = args.skill === undefined || args.skill === null ? '' : String(args.skill).trim()
       if (explicitSkill !== '') {
-        return withStoreLock(dataDir, () => {
+        const legacySkillResult = withStoreLock(dataDir, () => {
           const host = hostSessionOf(exec)
           // 技能名前缀：显式 id 用 skill:，会话技能目录里的条目名是 engram:<slug>（计划书 §3.2），
           // 两种都剥；模型照目录清单原样回填也必须能命中，否则压缩恢复第一跳就断。
@@ -817,7 +818,7 @@ export function buildTools(defineTool, config = {}) {
               skill = null
             }
           }
-          if (skill === null) return { error: 'no-such-skill', tried: explicitSkill }
+          if (skill === null) return { __engramSkillFallback: true, raw }
           const intent = String(args.intent || '')
           const cfg = catalogConfigOf(config)
           const rawBody = String(skill.body || '')
@@ -921,6 +922,33 @@ export function buildTools(defineTool, config = {}) {
           }, usageOptions)
           return payload
         })
+        // 2026-12-22 技能线独立：旧 .exp/skills 没有此技能时，从全机技能来源按需披露（T2 分节 / load 全文）；不走记忆候选。
+        // 旧库命中仍走原同步路径；只有回退到全机来源时返回 Promise（宿主工具执行器支持 await）。
+        if (legacySkillResult && legacySkillResult.__engramSkillFallback === true) {
+          return Promise.resolve(discloseSkillFromSource(legacySkillResult.raw, { intent: String(args.intent || ''), load: args.load === true })).then((disclosed) => {
+            if (disclosed === null) return { error: 'no-such-skill', tried: explicitSkill }
+            return {
+              mode: 'skill',
+              intent: String(args.intent || ''),
+              skill: {
+                id: disclosed.slug,
+                name: disclosed.name,
+                description: disclosed.description,
+                body: disclosed.body,
+                ...(disclosed.sections === null ? {} : { sections: disclosed.sections }),
+                runtime: null,
+                context: [],
+                files: [],
+                source: { kind: 'all-machine', rootKey: disclosed.rootKey, rootLabel: disclosed.rootLabel, path: disclosed.path },
+              },
+              candidates: [],
+              recent: [],
+              pendingSkills: 0,
+              note: '按 skill 从全机技能来源直接取正文（技能线独立于记忆线）；成功用 engram_feedback 回填。',
+            }
+          }).catch(() => ({ error: 'no-such-skill', tried: explicitSkill }))
+        }
+        return legacySkillResult
       }
       // 0.37 P2：按组取名字（L1）。只给名字与一句话，不给正文；正文走 {skill}。
       const explicitGroup = args.group === undefined || args.group === null ? '' : String(args.group).trim()
