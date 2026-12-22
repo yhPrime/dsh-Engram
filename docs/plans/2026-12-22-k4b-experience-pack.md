@@ -1,6 +1,6 @@
 # K4b 实施计划：Experience Pack（默认领域包之二）
 
-- 日期：2026-12-22；状态：执行中。
+- 日期：2026-12-22；状态：已执行（K4b Experience Pack 完成；验收见 `docs/operations/k4b-experience-acceptance.md`）。
 - 起点：v5/main `e382909`，K0–K3 + K4a Memory，346/346。
 - 范围：只做 Experience Pack；Skill 仍归 K4c。后续 K5 检索披露等按 v5-delivery-roadmap。
 
@@ -14,7 +14,7 @@
 
 - `verify({nodeId, expectedRevision, actor?, reason?})`：只允许 candidate→verified；必须同时满足 (a) 至少 2 个支持证据、其 `independenceKey` 去重后至少 2 个；(b) 至少 1 条真实成败反馈（outcome helped 或 hurt，neutral 不算）。否则 `EXPERIENCE_EVIDENCE_REQUIRED` 或 `EXPERIENCE_OUTCOME_REQUIRED`，不迁移。
 - `activate` 只允许 verified→active；`weaken` 只允许 active→weakened；`stale` 允许 active/weakened→stale；`reactivate` 允许 weakened/stale→active；`supersede` 允许 active/weakened→superseded 并写 `superseded-by` 边；`retire` 允许非 retired 合法源态→retired。
-- `recordOutcome({nodeId,outcome,note?,actor?})`：经 governance.recordFeedback 写入真实使用结果；若当前是 active 且 outcome 为 hurt，则在同事务内自动 transition→weakened（“使用反馈可弱化”）。返回 `{feedback, node}`（node 为最新状态）；其他状态只记录 feedback。
+- `recordOutcome({nodeId,outcome,note?,actor?})`：经 governance.recordFeedback 写入真实使用结果；若当前是 active、outcome 为 hurt 且 `experience.lifecycle` 开关开启，则在同事务内自动 transition→weakened（“使用反馈可弱化”）；lifecycle 关闭时只记录 feedback、不迁移。返回 `{feedback, node}`（node 为最新状态）；其他状态只记录 feedback。
 - `attachEvidence` 只能挂 experience.lesson@1；stance supports/contradicts/context；independenceKey 默认 sourceId。
 
 ## 3. 开关（6 个，全部默认 true）

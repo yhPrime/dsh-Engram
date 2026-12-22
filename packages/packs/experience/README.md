@@ -51,4 +51,4 @@ All public write methods snapshot their input object once (spread) at entry. exp
 
 ## Boundary
 
-Direct `writeGate.submit` is the lower-level trusted write API and does not run Experience Pack's gate checks, switches, or supersede edge; product code must call `experiencePack` methods. No automatic extraction, candidate generation, retrieval, disclosure, or automatic reactivation from feedback (only active+ hurt → weakened is automatic). No UI. Depends on local workspace packages only; tests: `node --test "test/*.test.js"`.
+Direct `writeGate.submit` is the lower-level trusted write API and does not run Experience Pack's gate checks, switches, or supersede edge; direct `governance.addEvidence` / `recordFeedback` calls are also lower-level and can satisfy store-level counts without switches. Product code must call `experiencePack` methods. No automatic extraction, candidate generation, retrieval, disclosure, or automatic reactivation from feedback (only active+ hurt → weakened is automatic). No UI. Depends on local workspace packages only; tests: `node --test "test/*.test.js"`.
