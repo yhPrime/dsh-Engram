@@ -13,6 +13,8 @@
 
 > 让 agent 把每轮对话沉淀为可追溯的 GAM 记忆图谱，下次带着来源、时效与可信度被召回 —— 记忆是主体，经验是其中一类。
 
+> **2026-12-22 定位更新（dev）**：技能渐进式披露成为主线。Engram 现扫描全机多 Agent 技能目录（DSH 官方 `~/.dsh/skills` 为统一主库），经独立 pre-step 技能卡与 `engram_recall({skill})` 分节/全文披露，不再依赖记忆召回。记忆线默认封口（`memoryLine: false`）；旧记忆图谱/经验能力与数据保留，可在「设置 → 核参数 → 记忆线总开关」开回。技能管理面板已移植自 `@michengai/dsh-skills-manager` v1.5.19（Apache-2.0，见 `vendor/dsh-skills-manager/PROVENANCE.md`）。
+
 ### 30 秒看懂
 
 - **是什么**：一个标准 DSH 插件——写入侧把每轮对话的原文页、事件、主题、原子与关系边组织成 GAM 记忆图谱，经验是其中 `kind='experience'` 的一类原子；读出侧是被动记忆卡、主动召回与经验/技能沉淀，外加一个能看、能筛、能审、能改的本地控制台。
