@@ -19,6 +19,7 @@ import path from 'node:path'
 import * as kernel from './kernel/plugin.js'
 import { readGitConfig, resolveEngramDataDir } from './kernel/settings.js'
 import { gitPush } from './kernel/git-sync.js'
+import { mountSkillsManager } from './kernel/skills-manager-host.js'
 
 export const name = 'dsh-engram'
 
@@ -90,6 +91,13 @@ export function mountConsole(webCtx, config, shell, kernelHandle = null) {
 
 export async function apply(ctx, rawConfig = {}) {
   const kernelHandle = await kernel.apply(ctx, rawConfig)
+  // 技能管理线：移植自 @michengai/dsh-skills-manager v1.5.19（Apache-2.0）。
+  // 等宿主 skills/sessions/tools 就绪后调用上游 apply；失败只写审计，不拖垮 Engram 工具面。
+  try {
+    await mountSkillsManager(ctx, rawConfig, { audit: (line) => audit(rawConfig, line) })
+  } catch (error) {
+    audit(rawConfig, `skills-manager: mount failed: ${error && error.message ? error.message : String(error)}`)
+  }
   // 控制台半按需加载（0.52 B-14）：UI 缺一个文件不再拖垮插件激活。
   // 旧版顶层 `import { API_PREFIX, createApi } from './ui/shell.js'`，
   // 0.49.0 缺 ui/platform.mjs 时整包 import 直接失败，插件显示「未运行」。

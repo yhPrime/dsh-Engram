@@ -118,7 +118,7 @@
       parseAllGradientStops,
       sliceLinearGradient,
       GRAPH_PALETTES,
-      inject: ['slots', 'layout'],
+      inject: ['slots', 'layout', 'locale'],
       apply(ctx) {
         try {
           ensureStyles()
@@ -153,6 +153,23 @@
             order: 95,
           }, SaveExperienceAction)))
         } catch (error) { failures.push(`chat-save:${error && error.message ? error.message : String(error)}`); console.error('[engram] chat save registration failed', error) }
+        // 技能管理线：移植自 @michengai/dsh-skills-manager v1.5.19（Apache-2.0）。
+        // 上游客户端 bundle 已由 tools/build-skills-manager-client.mjs 包成同一工厂内的函数，
+        // 这里用宿主的同一个 ctx 调用其 apply；它自行注册 settings.section / sidebar.panellist / main 等。
+        let skillsManagerApplied = false
+        try {
+          if (typeof __engramSkillsManagerFactory === 'function' && ctx && ctx.locale && typeof ctx.locale.register === 'function') {
+            const sm = __engramSkillsManagerFactory(require)
+            if (sm && typeof sm.apply === 'function') {
+              const smDispose = sm.apply(ctx)
+              if (typeof smDispose === 'function') disposers.push(smDispose)
+              skillsManagerApplied = true
+            }
+          }
+        } catch (error) {
+          failures.push(`skills-manager:${error && error.message ? error.message : String(error)}`)
+          console.error('[engram] skills-manager UI apply failed', error)
+        }
         try {
           ctx.effect(() => () => {
             for (const dispose of disposers.reverse()) {
@@ -162,7 +179,7 @@
         } catch (error) {
           failures.push(`effect:${error && error.message ? error.message : String(error)}`)
         }
-        reportProbe('apply', { panels: disposers.length, errors: failures.join('|').slice(0, 300) })
+        reportProbe('apply', { panels: disposers.length, skillsManager: skillsManagerApplied, errors: failures.join('|').slice(0, 300) })
       },
     }
   },

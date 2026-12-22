@@ -275,7 +275,8 @@
       "kernel/tests/v14-runtime-soft-resilience.test.mjs",
       "kernel/tests/v14-no-legacy-autopin.test.mjs",
       "kernel/tests/v14-legacy-continuity-disabled.test.mjs",
-      "kernel/tests/m4-hard-erase-legacy-m2.test.mjs"
+      "kernel/tests/m4-hard-erase-legacy-m2.test.mjs",
+      "kernel/tests/skills-manager-port.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",
@@ -311,7 +312,8 @@
       "ui/tests/m4-http.test.mjs",
       "ui/tests/m4-root-wiring.test.mjs",
       "ui/tests/m4-memory-http.test.mjs",
-      "ui/tests/m4-v14-http.test.mjs"
+      "ui/tests/m4-v14-http.test.mjs",
+      "ui/tests/skills-manager-ui.test.mjs"
     ],
     "tools": [
       "tools/tests/migrate-tags-v2.test.mjs",

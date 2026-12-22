@@ -50,7 +50,24 @@ const VERIFIED_IMPL = [
 /** 契约里点名的现行变体：死 token 的替代名（`-platform` 合法，`-module` 不合法）。 */
 const CURRENT_VARIANTS = ['--dsw-alias-bg-module-platform']
 
-const ALLOWED = new Set([...THEME_CONTRACT, ...VERIFIED_IMPL, ...CURRENT_VARIANTS])
+/** 移植的 @michengai/dsh-skills-manager v1.5.19 UI 使用的宿主主题变量（上游 CSS 自带 fallback，随 vendor 进入 client.js）。 */
+const VENDOR_SKILLS_MANAGER_TOKENS = [
+  '--dsw-alias-border-l3',
+  '--dsw-radius-xl',
+  '--dsw-radius-xs',
+  '--dsw-radius-md',
+  '--dsw-static-deepseek-450',
+  '--dsw-radius-lg',
+  '--dsw-focus-ring-width',
+  '--dsw-focus-ring-color',
+  '--dsw-alias-bg-layer-3',
+  '--dsw-alias-border-l4',
+  '--dsw-alias-state-business-primary',
+  '--dsw-alias-state-business-tertiary',
+  '--dsw-alias-border-secondary',
+]
+
+const ALLOWED = new Set([...THEME_CONTRACT, ...VERIFIED_IMPL, ...CURRENT_VARIANTS, ...VENDOR_SKILLS_MANAGER_TOKENS])
 
 /** 已核实失效的宿主 token：精确名匹配，出现即红。 */
 const DEAD_TOKENS = [
@@ -105,11 +122,12 @@ check('扫描确实命中 --dsh-content-font-delta（防前缀写错导致空匹
   )
 })
 
-check('白名单 = 14 个 Theme 契约 token + 7 个已核实实现变量/变体（21 个，无重复）', () => {
+check('白名单 = 14 个 Theme 契约 + 7 个已核实实现变量/变体 + 13 个移植 UI 变量（34 个，无重复）', () => {
   assert.equal(THEME_CONTRACT.length, 14, 'Theme 契约 token 不是 14 个')
   assert.equal(VERIFIED_IMPL.length, 6, '已核实实现变量不是 6 个')
   assert.equal(CURRENT_VARIANTS.length, 1, '现行变体清单应只有 bg-module-platform')
-  assert.equal(ALLOWED.size, 21, '白名单有重复项')
+  assert.equal(VENDOR_SKILLS_MANAGER_TOKENS.length, 13, '移植 UI 变量清单应为 13 个')
+  assert.equal(ALLOWED.size, 34, '白名单有重复项')
   for (const [token] of DEAD_TOKENS) {
     assert.equal(ALLOWED.has(token), false, `白名单不能包含死 token ${token}`)
   }

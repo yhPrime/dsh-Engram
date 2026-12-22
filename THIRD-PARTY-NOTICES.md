@@ -2,7 +2,7 @@
 
 本仓库 / 本 npm 包 `dsh-exp-lib-provider` 以 **MIT** 许可证发布（见 [LICENSE](./LICENSE)）。
 
-**本包不包含下表任何项目的源代码。** 下表记录的是设计与机制的参考来源，以及运行时会对哪个上游做本机补丁。若将来引入第三方代码，必须在此处补上其版权声明与许可证全文，并在文件头保留原作者信息。
+**除第五节移植的 `@michengai/dsh-skills-manager` v1.5.19（Apache-2.0）外，本包不包含下表任何项目的源代码。** 下表记录的是设计与机制的参考来源，以及运行时会对哪个上游做本机补丁。凡引入第三方代码，均须在此登记其版权声明、许可证与修改说明。
 
 ## 一 参考过的项目（均为 MIT，未复制代码）
 
@@ -39,4 +39,24 @@
 
 ## 四 兼容性说明
 
-上述 MIT 项目的条款与本包 MIT 相容。若未来引入 Apache-2.0 代码，需补 NOTICE 文件；若遇到 GPL/AGPL 或无许可证的仓库，则只读思路、不复制代码。本文件不是法律意见。
+上述 MIT 项目的条款与本包 MIT 相容；Apache-2.0 代码可与 MIT 组合分发，但移植部分继续受 Apache-2.0 约束（见第五节）。若遇到 GPL/AGPL 或无许可证的仓库，则只读思路、不复制代码。本文件不是法律意见。
+
+## 五 移植的第三方代码（随包分发）
+
+### 5.1 dsh-skills-manager v1.5.19（Apache-2.0）
+
+- 项目：MichengAI/dsh-skills-manager — https://github.com/MichengAI/dsh-skills-manager
+- 版本：v1.5.19（tag `v1.5.19`，commit `9441b8db0ae0771e675b859f9ac1892af889b85e`）
+- 版权/作者：MichengAI；上游以 Apache License 2.0 发布，附标准全文，未附 `NOTICE` 文件。
+- 许可证全文：[vendor/dsh-skills-manager/LICENSE](./vendor/dsh-skills-manager/LICENSE)
+- 仓库位置：`vendor/dsh-skills-manager/`（`src/`、`lib/`、`locale/`、`assets/icon.*`、构建脚本、上游 README 与本仓库的 `PROVENANCE.md`）。
+- 随包分发：`lib/*.js` 等运行时文件、LICENSE、PROVENANCE 与声明。
+- 修改说明：截至本登记，上游 `src/` 与 `lib/` 未改；dsh-engram 新增挂载层 `kernel/skills-manager-host.js`、客户端包装脚本 `tools/build-skills-manager-client.mjs` 与生成的 `client/94-skills-manager.js`，由 dsh-engram 插件生命周期调用其 `apply`。后续改动一律记入 `vendor/dsh-skills-manager/PROVENANCE.md` 并在被改文件头标注。
+- 义务：保留本声明与 Apache-2.0 全文；对被改文件作显著修改说明；不得以原作者名义为衍生品背书。dsh-engram 自有代码继续以 MIT 分发，移植部分继续受 Apache-2.0 约束。
+
+### 5.2 fflate 0.8.3（MIT）
+
+- dsh-skills-manager 的唯一运行时 npm 依赖，用于 ZIP 解包导入技能；以独立 npm 依赖安装，其 MIT 许可证随依赖包分发。
+- Copyright (c) 2026 Arjun Barrett。
+
+本文件不是法律意见。

@@ -74,7 +74,16 @@
     "tools/split-actions.mjs",
     "tools/flatten-types.mjs",
     "tools/graph-perf-report.mjs",
-    "tools/gam-migrate.mjs"
+    "tools/gam-migrate.mjs",
+    "vendor/dsh-skills-manager/lib/*.js",
+    "vendor/dsh-skills-manager/locale/*.json",
+    "vendor/dsh-skills-manager/assets/icon.svg",
+    "vendor/dsh-skills-manager/assets/icon.png",
+    "vendor/dsh-skills-manager/LICENSE",
+    "vendor/dsh-skills-manager/PROVENANCE.md",
+    "vendor/dsh-skills-manager/README.zh-CN.md",
+    "vendor/dsh-skills-manager/README.en.md",
+    "vendor/dsh-skills-manager/src/*.ts"
   ],
   "icon": "./icon.svg",
   "dsh": {
@@ -84,7 +93,11 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": []
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-primitives",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
     }
   },
   "scripts": {
@@ -101,6 +114,7 @@
     "audit": "node kernel/tools/audit.mjs",
     "release": "node tools/build-release.mjs",
     "build:client": "node tools/build-client.mjs",
+    "build:skills-manager-client": "node tools/build-skills-manager-client.mjs",
     "bench:graph": "node tools/framebench/compare.mjs",
     "bench:graph:ops": "node tools/framebench/opdiff.mjs",
     "bench:graph:pixels": "node tools/framebench/pixel-diff.mjs"
@@ -108,14 +122,25 @@
   "engines": {
     "node": ">=24.22.0 <25"
   },
+  "dependencies": {
+    "fflate": "0.8.3"
+  },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.0-rc.2 || >=0.2.1-rc.2 || ^0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": ">=0.2.2-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.2-rc.1 <0.4.0-0",
     "@deepseek-ai/dsh-llm": "*",
     "@deepseek-ai/dsh-tools": "*",
     "dsh-mnemon-source-memory-spaces": "^0.5.0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-client-ui-primitives": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-locale": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-slots": {
       "optional": true
     },
     "@deepseek-ai/dsh-llm": {

@@ -131,9 +131,9 @@ function makeCtx() {
 const loaded = loadClient()
 const { moduleConfig, module } = loaded
 
-check('loader id 是 dsh-engram，模块声明 slots / layout 依赖', () => {
+check('loader id 是 dsh-engram，模块声明 slots / layout / locale 依赖（locale 供并置的 skills-manager UI）', () => {
   assert.equal(moduleConfig.id, 'dsh-engram')
-  assert.equal(module.inject.join(','), 'slots,layout')
+  assert.equal(module.inject.join(','), 'slots,layout,locale')
   assert.equal(typeof module.apply, 'function')
 })
 
