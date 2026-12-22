@@ -1,0 +1,12 @@
+node_modules/
+_tmp/
+dist/
+coverage/
+*.log
+*.tgz
+.release/
+备份/
+.exp/
+.exp-lib/
+usage.jsonl
+.pnpm-store/
