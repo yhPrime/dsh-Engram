@@ -1,6 +1,6 @@
 # K8c-1 实施计划：dsh-engram 默认总装壳
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `2f0417e`，775/775。
+- 日期：2026-12-23；状态：已执行（K8c-1 默认总装壳完成；验收见 `docs/operations/k8c1-dsh-engram-shell-acceptance.md`）。起点 v5/main `2f0417e`，775/775；最终 793/793。K8c-2 真实 DSH 接线仍待办。
 - 范围：新增 `packages/adapters/dsh-engram`，只做默认启动/释放与 dataRoot 注入的宿主无关总装；真实 DSH manifest/client.js/hooks/tools/routes 与官方 skill opt-in patch 留 K8c-2。
 
 ## 1. 设计
