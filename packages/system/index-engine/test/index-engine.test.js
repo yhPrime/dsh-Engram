@@ -200,3 +200,21 @@ test('stateful search option getters are read once into a snapshot', async (t) =
   assert.equal(auto.status, 'ok');
   assert.ok(auto.candidates.some((item) => item.nodeId === 'm1'));
 });
+
+test('expandNeighbors validates options, takes the max parent score, and lexical queries do not silently drop later terms', async (t) => {
+  const { index, graph } = await boot(t);
+  assert.throws(() => index.expandNeighbors([], null), err('INDEX_INVALID'));
+  assert.throws(() => index.expandNeighbors([], []), err('INDEX_INVALID'));
+  assert.throws(() => index.expandNeighbors([], 42), err('INDEX_INVALID'));
+  for (const id of ['p1', 'p2', 'common']) graph.createNode({ id, typeId: 'memory.fact', schemaVersion: 1, state: 'active', data: { text: id } });
+  graph.addEdge({ fromId: 'p1', relation: 'low-link', toId: 'common' });
+  graph.addEdge({ fromId: 'p2', relation: 'high-link', toId: 'common' });
+  index.upsert(doc('common', 'neighbor target common doc'));
+  const lowFirst = index.expandNeighbors([{ nodeId: 'p1', score: 0.1, reason: 'seed' }, { nodeId: 'p2', score: 0.9, reason: 'seed' }]);
+  const highFirst = index.expandNeighbors([{ nodeId: 'p2', score: 0.9, reason: 'seed' }, { nodeId: 'p1', score: 0.1, reason: 'seed' }]);
+  assert.equal(lowFirst.find((item) => item.nodeId === 'common').score, 0.45);
+  assert.equal(highFirst.find((item) => item.nodeId === 'common').score, 0.45);
+  index.upsert(doc('long', 'omega only here'));
+  const longQuery = Array.from({ length: 40 }, (_, i) => 'term' + (i + 1)).join(' ') + ' omega';
+  assert.ok(index.searchLexical(longQuery).some((item) => item.nodeId === 'long'));
+});

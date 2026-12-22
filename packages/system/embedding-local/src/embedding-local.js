@@ -13,7 +13,7 @@ export const HASH_EMBEDDING_DIMENSION = 256;
 const CJK_RUN = /^[\u3400-\u9fff]+$/u;
 const CJK_SEARCH = /[\u3400-\u9fff]/u;
 
-function normalized(text) { return String(text).normalize('NFKC').toLowerCase(); }
+function normalized(text) { return String(text).normalize('NFKC').toLowerCase().replace(/[\u0000-\u001f\u007f]+/g, ' '); }
 
 export function lexicalTerms(text) {
   if (typeof text !== 'string') throw new EmbeddingLocalError('EMBEDDING_INVALID', 'text must be a string');
@@ -108,8 +108,8 @@ export class EmbeddingLocal {
 
   status() {
     const provider = this.#provider;
-    const modelId = provider && typeof provider.id === 'string' ? provider.id : null;
-    const dimension = provider && Number.isSafeInteger(provider.dimension) ? provider.dimension : null;
+    const modelId = provider && typeof provider.id === 'string' && provider.id.trim().length > 0 ? provider.id : null;
+    const dimension = provider && Number.isSafeInteger(provider.dimension) && provider.dimension >= 8 && provider.dimension <= 4096 ? provider.dimension : null;
     if (this.#switches && !this.#switches.isEnabled('retrieval.embedding')) return { available: false, code: 'EMBEDDING_DISABLED', reason: 'retrieval.embedding is disabled', modelId, dimension };
     if (!provider || typeof provider.embed !== 'function' || modelId === null || dimension === null) return { available: false, code: 'EMBEDDING_UNAVAILABLE', reason: 'no local embedding provider is configured', modelId, dimension };
     if (provider.available === false) return { available: false, code: 'EMBEDDING_UNAVAILABLE', reason: provider.reason ?? 'local embedding provider is unavailable', modelId, dimension };

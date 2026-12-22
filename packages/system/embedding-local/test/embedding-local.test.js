@@ -94,3 +94,15 @@ test('provider output validation and malformed inputs fail with controlled error
   assert.throws(() => throwing.embed('x'), err('EMBEDDING_UNAVAILABLE'));
   assert.throws(() => hashEmbedding('x', 2), err('EMBEDDING_INVALID'));
 });
+
+test('an injected provider with an invalid dimension or blank model id is reported unavailable', async (t) => {
+  for (const provider of [
+    { id: 'tiny', dimension: 4, embed() { return [1, 0, 0, 0]; } },
+    { id: 'huge', dimension: 4097, embed() { return [1]; } },
+    { id: '   ', dimension: 16, embed() { return Array(16).fill(0); } },
+  ]) {
+    const { embedding } = await boot(t, provider);
+    assert.equal(embedding.status().available, false);
+    assert.throws(() => embedding.embed('x'), err('EMBEDDING_UNAVAILABLE'));
+  }
+});

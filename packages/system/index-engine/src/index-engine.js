@@ -207,13 +207,16 @@ export class IndexEngine {
     if (typeof query !== 'string' || query.trim().length === 0) throw new IndexEngineError('INDEX_INVALID', 'query must be a non-empty string');
     const limit = this.#checkLimit(this.#limitOf(options, 10));
     this.#filterSql(options);
-    const terms = lexicalTerms(query).slice(0, 32);
+    const terms = lexicalTerms(query);
     if (terms.length === 0) return [];
     const match = terms.map((term) => '"' + term.replaceAll('"', '""') + '"').join(' OR ');
     const filter = this.#filterSql(options);
     const sql = 'SELECT d.node_id AS nodeId, bm25(engram_index_fts) AS rank FROM engram_index_fts JOIN engram_index_docs d ON d.node_id = engram_index_fts.node_id WHERE engram_index_fts MATCH ?' + filter.sql + ' ORDER BY rank LIMIT ?';
     const rows = this.#store.all(sql, match, ...filter.params, limit);
-    return rows.map((row) => candidate(row.nodeId, 1 / (1 + Math.abs(row.rank)), 'lexical'));
+    return rows.map((row) => {
+      const score = row.rank < 0 ? (-row.rank) / (1 - row.rank) : 1 / (1 + row.rank);
+      return candidate(row.nodeId, Math.max(0, Math.min(1, score)), 'lexical');
+    });
   }
 
   searchSemantic(query, options = {}) {
@@ -246,6 +249,7 @@ export class IndexEngine {
   expandNeighbors(candidates, options = {}) {
     this.#requireEnabled();
     if (!Array.isArray(candidates)) throw new IndexEngineError('INDEX_INVALID', 'candidates must be an array');
+    if (!isPlainObject(options)) throw new IndexEngineError('INDEX_INVALID', 'options must be an object');
     const opts = { ...options };
     for (const key of Object.keys(opts)) if (!FILTER_KEYS.includes(key) && key !== 'limit') throw new IndexEngineError('INDEX_INVALID', 'unknown option: ' + key);
     this.#filterSql(opts);
@@ -253,17 +257,20 @@ export class IndexEngine {
     const filter = this.#filterSql(opts);
     const eligible = new Set(this.#store.all('SELECT d.node_id AS nodeId FROM engram_index_docs d WHERE 1 = 1' + filter.sql, ...filter.params).map((row) => row.nodeId));
     const out = new Map();
+    const seedIds = new Set();
     for (const item of candidates) {
       if (!isPlainObject(item) || !text(item.nodeId)) throw new IndexEngineError('INDEX_INVALID', 'each candidate needs a nodeId');
+      seedIds.add(item.nodeId);
       if (!out.has(item.nodeId)) out.set(item.nodeId, candidate(item.nodeId, typeof item.score === 'number' ? item.score : 0, typeof item.reason === 'string' ? item.reason : 'candidate'));
     }
     for (const item of candidates) {
       const edges = [...this.#graph.listEdges({ fromId: item.nodeId }), ...this.#graph.listEdges({ toId: item.nodeId })];
       for (const edge of edges) {
         const neighbor = edge.fromId === item.nodeId ? edge.toId : edge.fromId;
-        if (out.has(neighbor) || !eligible.has(neighbor)) continue;
+        if (seedIds.has(neighbor) || !eligible.has(neighbor)) continue;
         const score = Math.max(0, typeof item.score === 'number' ? item.score : 0) * 0.5;
-        out.set(neighbor, candidate(neighbor, score, 'graph:' + edge.relation));
+        const existing = out.get(neighbor);
+        if (!existing || score > existing.score) out.set(neighbor, candidate(neighbor, score, 'graph:' + edge.relation));
       }
     }
     const result = [...out.values()].sort((a, b) => b.score - a.score || (a.nodeId < b.nodeId ? -1 : a.nodeId > b.nodeId ? 1 : 0));
@@ -298,8 +305,8 @@ export class IndexEngine {
   stats() {
     this.#requireEnabled();
     const total = this.#store.get('SELECT COUNT(*) AS n FROM engram_index_docs').n;
-    const byType = {}; for (const row of this.#store.all('SELECT type_id AS k, COUNT(*) AS n FROM engram_index_docs GROUP BY type_id ORDER BY type_id')) byType[row.k] = row.n;
-    const byState = {}; for (const row of this.#store.all('SELECT state AS k, COUNT(*) AS n FROM engram_index_docs GROUP BY state ORDER BY state')) byState[row.k] = row.n;
+    const byType = {}; for (const row of this.#store.all('SELECT type_id AS k, COUNT(*) AS n FROM engram_index_docs GROUP BY type_id ORDER BY type_id')) Object.defineProperty(byType, row.k, { value: row.n, enumerable: true, writable: true, configurable: true });
+    const byState = {}; for (const row of this.#store.all('SELECT state AS k, COUNT(*) AS n FROM engram_index_docs GROUP BY state ORDER BY state')) Object.defineProperty(byState, row.k, { value: row.n, enumerable: true, writable: true, configurable: true });
     const embedding = this.#embedding.status();
     let vectorsReady = 0;
     if (embedding.available) vectorsReady = this.#store.get('SELECT COUNT(*) AS n FROM engram_index_docs WHERE model_id = ? AND dimension = ? AND vector IS NOT NULL', embedding.modelId, embedding.dimension).n;
