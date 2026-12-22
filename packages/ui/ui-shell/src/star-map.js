@@ -17,7 +17,7 @@ function isPlainObject(value) { if (!value || typeof value !== 'object' || Array
 function finite(value) { return typeof value === 'number' && Number.isFinite(value); }
 function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 function hash32(value) { let h = 2166136261; const s = String(value); for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-export function themeColor(themeId) { return 'hsl(' + (hash32(themeId) % 360) + ', 72%, 62%)'; }
+export function themeColor(themeId) { const h = hash32(themeId); return 'hsl(' + (h % 360) + ', ' + (62 + ((h >>> 9) % 18)) + '%, ' + (58 + ((h >>> 17) % 10)) + '%)'; }
 
 function opts(input) {
   if (input === undefined) input = {};
@@ -44,7 +44,7 @@ function makeGeometry() {
   const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
   return new Map([
     ['octahedron', edgeFor(octa, (a, b) => Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) < 0.01)],
-    ['cube', edgeFor(cube, (a, b) => dist2(a, b) < 1.01)],
+    ['cube', edgeFor(cube, (a, b) => Math.abs(dist2(a, b) - 4) < 0.01)],
     ['icosahedron', edgeFor(ico, (a, b) => Math.abs(dist2(a, b) - 4) < 0.01)],
     ['dodecahedron', edgeFor(dodec, (a, b) => dist2(a, b) < 1.6)],
     ['sphere', edgeFor(octa, () => false)],
@@ -79,8 +79,11 @@ function stardustFor(o, motionTime) {
   return out;
 }
 
-export function buildStarMapScene(viewModel, input) {
-  if (!viewModel || typeof viewModel !== 'object' || !Array.isArray(viewModel.nodes) || !Array.isArray(viewModel.themes) || !Array.isArray(viewModel.edges) || !viewModel.root) throw new StarMapRenderError('STAR_MAP_INVALID', 'viewModel must be a starMap DTO');
+export function buildStarMapScene(viewModelInput, input) {
+  if (!viewModelInput || typeof viewModelInput !== 'object') throw new StarMapRenderError('STAR_MAP_INVALID', 'viewModel must be a starMap DTO');
+  let viewModel;
+  try { viewModel = structuredClone(viewModelInput); } catch (error) { throw new StarMapRenderError('STAR_MAP_INVALID', 'viewModel must be a readable starMap DTO: ' + (error && error.message ? error.message : String(error))); }
+  if (!Array.isArray(viewModel.nodes) || !Array.isArray(viewModel.themes) || !Array.isArray(viewModel.edges) || !viewModel.root) throw new StarMapRenderError('STAR_MAP_INVALID', 'viewModel must be a starMap DTO');
   const o = opts(input); const motionTime = o.motion ? o.time : 0; const breatheTime = o.breathing ? o.time : 0;
   const width = o.width, height = o.height; const min = Math.min(width, height); const centerX = width / 2, centerY = height / 2;
   const themeColorMap = new Map(); for (const theme of viewModel.themes) themeColorMap.set(theme.id, themeColor(theme.id));
@@ -113,7 +116,7 @@ export function buildStarMapScene(viewModel, input) {
     viewModel.themes.forEach((theme) => { const pos = project([themePositions.get(theme.id).x, lowY + height * 0.015, 0], cam); const top = themes.find((t) => t.id === theme.id); scene.spines.push({ spine: true, themeId: theme.id, screenX: top.screenX, topY: top.screenY, bottomX: pos.x, bottomY: pos.y, color: themeColorMap.get(theme.id) }); });
     const rootPos = project([centerX, topY - height * 0.18, 0], cam);
     scene.root = { id: viewModel.root.id, title: viewModel.root.title ?? 'Engram', shape: viewModel.root.shape ?? 'icosahedron', color: 'hsl(215, 55%, 88%)', x: centerX, y: topY - height * 0.18, z: 0, screenX: rootPos.x, screenY: rootPos.y, scale: rootPos.scale, radius: 21 };
-    for (const edge of viewModel.edges) { const a = nodes.find((n) => n.id === edge.fromId), b = nodes.find((n) => n.id === edge.toId); if (a && b) scene.edges.push({ id: edge.id, relation: edge.relation, fromId: edge.fromId, toId: edge.toId, fromX: a.screenX, fromY: a.screenY, toX: b.screenX, toY: b.screenY, color: a.color }); }
+    for (const edge of viewModel.edges) { const a = nodes.find((n) => n.id === edge.fromId), b = nodes.find((n) => n.id === edge.toId); if (a && b) scene.edges.push({ id: edge.id, relation: edge.relation, fromId: edge.fromId, toId: edge.toId, fromX: a.screenX, fromY: a.screenY, toX: b.screenX, toY: b.screenY, color: a.color, fromLayer: a.layer, toLayer: b.layer }); }
   } else if (o.layout === 'orbit') {
     const themeCount = viewModel.themes.length; const ring = viewModel.themes.length ? min * 0.30 : 0;
     viewModel.themes.forEach((theme, i) => {
@@ -137,7 +140,7 @@ export function buildStarMapScene(viewModel, input) {
       const x = t.x + Math.cos(angle) * r * 1.45, y = t.y + Math.sin(angle) * r * 0.72;
       nodes.push({ id: node.id, typeId: node.typeId, state: node.state, title: node.title, shape: node.shape ?? 'sphere', themeId: node.themeId, color: themeColorMap.get(node.themeId) ?? 'hsl(210, 20%, 80%)', layer, x, y, z: Math.sin(angle) * 20, screenX: x, screenY: y, scale: 1, radius: SHAPE_RADIUS.get(node.shape ?? 'sphere') ?? 12, rotation: (o.motion ? motionTime * 0.42 : 0) + at * 0.57 });
     }
-    for (const edge of viewModel.edges) { const a = nodes.find((n) => n.id === edge.fromId), b = nodes.find((n) => n.id === edge.toId); if (a && b) scene.edges.push({ id: edge.id, relation: edge.relation, fromId: edge.fromId, toId: edge.toId, fromX: a.screenX, fromY: a.screenY, toX: b.screenX, toY: b.screenY, color: a.color }); }
+    for (const edge of viewModel.edges) { const a = nodes.find((n) => n.id === edge.fromId), b = nodes.find((n) => n.id === edge.toId); if (a && b) scene.edges.push({ id: edge.id, relation: edge.relation, fromId: edge.fromId, toId: edge.toId, fromX: a.screenX, fromY: a.screenY, toX: b.screenX, toY: b.screenY, color: a.color, fromLayer: a.layer, toLayer: b.layer }); }
     scene.root = { id: viewModel.root.id, title: viewModel.root.title ?? 'Engram', shape: viewModel.root.shape ?? 'icosahedron', color: 'hsl(215, 55%, 88%)', x: centerX, y: centerY, z: 0, screenX: centerX, screenY: centerY, scale: 1, radius: 21 };
   }
   return scene;
@@ -154,7 +157,7 @@ function poly(ctx, points, fillStyle, alpha) {
 }
 function drawPolyhedron(ctx, shape, x, y, radius, color, rotation) {
   const geo = GEOMETRY.get(shape);
-  if (!geo) { ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); setStyle(ctx, 'fillStyle', color); setStyle(ctx, 'globalAlpha', 0.35); ctx.fill(); setStyle(ctx, 'globalAlpha', 1); return; }
+  if (!geo || shape === 'sphere') { setStyle(ctx, 'strokeStyle', color); setStyle(ctx, 'lineWidth', 1.3); setStyle(ctx, 'globalAlpha', 0.2); setStyle(ctx, 'fillStyle', color); ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.fill(); setStyle(ctx, 'globalAlpha', 0.9); ctx.stroke(); setStyle(ctx, 'globalAlpha', 1); return; }
   const pts = geo.vertices.map(([vx, vy, vz]) => { const r = rotateAbout(vx, vy, vz, rotation, 0.42); const s = 1 / (1 + r[2] * 0.22); return { x: x + r[0] * radius * s, y: y - r[1] * radius * s }; });
   setStyle(ctx, 'strokeStyle', color); setStyle(ctx, 'lineWidth', shape === 'dodecahedron' ? 1.3 : 1.15);
   for (const [i, j] of geo.edges) { ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke(); }
@@ -162,8 +165,13 @@ function drawPolyhedron(ctx, shape, x, y, radius, color, rotation) {
 function halo(ctx, x, y, radius, color, alpha) { setStyle(ctx, 'globalAlpha', alpha); setStyle(ctx, 'fillStyle', color); ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.fill(); setStyle(ctx, 'globalAlpha', 1); }
 
 export function drawStarMap(ctx, viewModel, input) {
-  if (!ctx || typeof ctx.beginPath !== 'function' || typeof ctx.moveTo !== 'function' || typeof ctx.lineTo !== 'function' || typeof ctx.stroke !== 'function' || typeof ctx.fill !== 'function' || typeof ctx.arc !== 'function') throw new StarMapRenderError('STAR_MAP_INVALID', 'ctx must be a CanvasRenderingContext2D-like object');
-  const o = opts(input); const scene = buildStarMapScene(viewModel, o); let textDraws = 0;
+  const o = opts(input);
+  const required = ['beginPath', 'moveTo', 'lineTo', 'stroke', 'fill', 'arc'];
+  if (o.labels) required.push('fillText');
+  if (o.layout === 'layers') required.push('closePath');
+  if (o.layers && o.layout === 'orbit') required.push('ellipse');
+  if (!ctx || required.some((name) => typeof ctx[name] !== 'function')) throw new StarMapRenderError('STAR_MAP_INVALID', 'ctx must be a CanvasRenderingContext2D-like object');
+  const scene = buildStarMapScene(viewModel, o); let textDraws = 0;
   if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, scene.width, scene.height);
   if (typeof ctx.save === 'function') ctx.save(); setStyle(ctx, 'globalAlpha', 1);
   setStyle(ctx, 'fillStyle', '#08111f'); ctx.fillRect ? ctx.fillRect(0, 0, scene.width, scene.height) : null;
@@ -177,7 +185,7 @@ export function drawStarMap(ctx, viewModel, input) {
     }
   }
   if (o.layers && scene.layout === 'orbit') for (const orb of scene.orbits) { setStyle(ctx, 'strokeStyle', orb.color); setStyle(ctx, 'lineWidth', 1); setStyle(ctx, 'globalAlpha', 0.25); ctx.beginPath(); ctx.ellipse(orb.cx, orb.cy, orb.rx, orb.ry, 0, 0, TAU); ctx.stroke(); setStyle(ctx, 'globalAlpha', 1); }
-  if (o.relations) for (const e of scene.edges) { line(ctx, e.fromX, e.fromY, e.toX, e.toY, e.color, 1.3, 0.55); if (scene.layout === 'layers' && e.toY > e.fromY + 2) { const ang = Math.atan2(e.toY - e.fromY, e.toX - e.fromX); line(ctx, e.toX, e.toY, e.toX - Math.cos(ang - 0.5) * 8, e.toY - Math.sin(ang - 0.5) * 8, e.color, 1.3, 0.55); line(ctx, e.toX, e.toY, e.toX - Math.cos(ang + 0.5) * 8, e.toY - Math.sin(ang + 0.5) * 8, e.color, 1.3, 0.55); } }
+  if (o.relations) for (const e of scene.edges) { line(ctx, e.fromX, e.fromY, e.toX, e.toY, e.color, 1.3, 0.55); if (scene.layout === 'layers' && e.toLayer > e.fromLayer) { const ang = Math.atan2(e.toY - e.fromY, e.toX - e.fromX); line(ctx, e.toX, e.toY, e.toX - Math.cos(ang - 0.5) * 8, e.toY - Math.sin(ang - 0.5) * 8, e.color, 1.3, 0.55); line(ctx, e.toX, e.toY, e.toX - Math.cos(ang + 0.5) * 8, e.toY - Math.sin(ang + 0.5) * 8, e.color, 1.3, 0.55); } }
   for (const t of scene.themes) { const breathe = o.breathing ? 1 + 0.06 * Math.sin(scene.breathingTime * 2 + hash32(t.id)) : 1; halo(ctx, t.screenX, t.screenY, 31 * t.scale * breathe, t.color, 0.12); drawPolyhedron(ctx, t.shape, t.screenX, t.screenY, 22 * t.scale, t.color, o.motion ? scene.motionTime * 0.12 : 0); }
   if (scene.root) { halo(ctx, scene.root.screenX, scene.root.screenY, scene.root.radius * 1.45, scene.root.color, 0.10); drawPolyhedron(ctx, scene.root.shape, scene.root.screenX, scene.root.screenY, scene.root.radius, scene.root.color, o.motion ? scene.motionTime * 0.1 : 0); }
   for (let i = 0; i < scene.nodes.length; i += 1) { const n = scene.nodes[i]; const breathe = o.breathing ? 1 + 0.16 * Math.sin(scene.breathingTime * 2 + i * 0.8) : 1; halo(ctx, n.screenX, n.screenY, n.radius * 1.7 * n.scale * breathe, n.color, 0.12); if (o.selectedId === n.id) halo(ctx, n.screenX, n.screenY, n.radius * 2.3, n.color, 0.16); drawPolyhedron(ctx, n.shape, n.screenX, n.screenY, n.radius * n.scale, n.color, n.rotation); }
