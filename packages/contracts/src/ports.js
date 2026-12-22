@@ -15,6 +15,7 @@ export const WRITE_GATE_CONTRACT = Object.freeze({ id: 'engram.write.gate', vers
 export const FEATURE_SWITCH_HUB_CONTRACT = Object.freeze({ id: 'engram.feature-switches', version: '1.0.0' });
 export const GOVERNANCE_CONTRACT = Object.freeze({ id: 'engram.governance', version: '1.0.0' });
 export const MEMORY_PACK_CONTRACT = Object.freeze({ id: 'engram.memory', version: '1.0.0' });
+export const EXPERIENCE_PACK_CONTRACT = Object.freeze({ id: 'engram.experience', version: '1.0.0' });
 
 export const STORAGE_PORT_METHODS = deepFreeze([
   'transaction', 'migrate', 'backupTo', 'exec', 'prepare', 'run', 'get', 'all', 'close',
@@ -39,8 +40,12 @@ export const MEMORY_PACK_METHODS = deepFreeze([
   'capture', 'get', 'list', 'promote', 'reject', 'contest', 'resolveContest',
   'supersede', 'expire', 'retire', 'attachEvidence', 'recordFeedback',
 ]);
+export const EXPERIENCE_PACK_METHODS = deepFreeze([
+  'capture', 'get', 'list', 'verify', 'activate', 'weaken', 'stale', 'reactivate',
+  'supersede', 'retire', 'attachEvidence', 'recordOutcome',
+]);
 
 export const K1_CONTRACTS = deepFreeze([STORAGE_CONTRACT, CONTENT_CONTRACT]);
 export const K2_CONTRACTS = deepFreeze([SCHEMA_REGISTRY_CONTRACT, GAM_GRAPH_CONTRACT, WRITE_GATE_CONTRACT]);
 export const K3_CONTRACTS = deepFreeze([FEATURE_SWITCH_HUB_CONTRACT, GOVERNANCE_CONTRACT]);
-export const K4_CONTRACTS = deepFreeze([MEMORY_PACK_CONTRACT]);
+export const K4_CONTRACTS = deepFreeze([MEMORY_PACK_CONTRACT, EXPERIENCE_PACK_CONTRACT]);

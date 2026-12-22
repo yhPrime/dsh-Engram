@@ -15,6 +15,8 @@ import {
   CONTENT_CONTRACT,
   CONTENT_PORT_METHODS,
   ENGRAM_DIR_NAME,
+  EXPERIENCE_PACK_CONTRACT,
+  EXPERIENCE_PACK_METHODS,
   FEATURE_SWITCH_HUB_CONTRACT,
   FEATURE_SWITCH_HUB_METHODS,
   GAM_GRAPH_CONTRACT,
@@ -54,14 +56,14 @@ function assertDeepFrozen(value, seen = new Set()) {
 test('engram-contracts exposes exactly the frozen K1+K2+K3+K4 surface and no default export', async () => {
   assert.deepEqual(Object.keys(contractsModule).sort(), [
     'BLOB_REF_REQUIRED_FIELDS', 'BLOB_REF_SCHEMA', 'CONTENT_CONTRACT', 'CONTENT_PORT_METHODS', 'ENGRAM_DIR_NAME',
-    'FEATURE_SWITCH_HUB_CONTRACT', 'FEATURE_SWITCH_HUB_METHODS', 'GAM_GRAPH_CONTRACT', 'GAM_GRAPH_METHODS',
+    'EXPERIENCE_PACK_CONTRACT', 'EXPERIENCE_PACK_METHODS', 'FEATURE_SWITCH_HUB_CONTRACT', 'FEATURE_SWITCH_HUB_METHODS', 'GAM_GRAPH_CONTRACT', 'GAM_GRAPH_METHODS',
     'GOVERNANCE_CONTRACT', 'GOVERNANCE_METHODS', 'K1_CONTRACTS', 'K2_CONTRACTS', 'K3_CONTRACTS', 'K4_CONTRACTS',
     'MEMORY_PACK_CONTRACT', 'MEMORY_PACK_METHODS', 'SCHEMA_REGISTRY_CONTRACT', 'SCHEMA_REGISTRY_METHODS', 'STORAGE_CONTRACT', 'STORAGE_PORT_METHODS',
     'WRITE_GATE_CONTRACT', 'WRITE_GATE_METHODS', 'resolveDataRoot', 'validateBlobRef',
   ].sort());
   assert.equal('default' in contractsModule, false);
   for (const name of ['BLOB_REF_SCHEMA', 'BLOB_REF_REQUIRED_FIELDS', 'CONTENT_CONTRACT', 'CONTENT_PORT_METHODS',
-    'FEATURE_SWITCH_HUB_CONTRACT', 'FEATURE_SWITCH_HUB_METHODS', 'GAM_GRAPH_CONTRACT', 'GAM_GRAPH_METHODS',
+    'EXPERIENCE_PACK_CONTRACT', 'EXPERIENCE_PACK_METHODS', 'FEATURE_SWITCH_HUB_CONTRACT', 'FEATURE_SWITCH_HUB_METHODS', 'GAM_GRAPH_CONTRACT', 'GAM_GRAPH_METHODS',
     'GOVERNANCE_CONTRACT', 'GOVERNANCE_METHODS', 'K1_CONTRACTS', 'K2_CONTRACTS', 'K3_CONTRACTS', 'K4_CONTRACTS',
     'MEMORY_PACK_CONTRACT', 'MEMORY_PACK_METHODS', 'SCHEMA_REGISTRY_CONTRACT', 'SCHEMA_REGISTRY_METHODS', 'STORAGE_CONTRACT', 'STORAGE_PORT_METHODS',
     'WRITE_GATE_CONTRACT', 'WRITE_GATE_METHODS']) {
@@ -360,7 +362,7 @@ test('workspace members, lockfile entries and node_modules links agree for every
   ].map((file) => file.split(path.sep).join('/')))];
   const manifests = manifestFiles.map((file) => file.split('/').slice(0, -1).join('/')).sort();
   assert.deepEqual(manifests, [
-    'packages/contracts', 'packages/engram-kernel', 'packages/packs/memory', 'packages/system/content-fs', 'packages/system/feature-switch-hub',
+    'packages/contracts', 'packages/engram-kernel', 'packages/packs/experience', 'packages/packs/memory', 'packages/system/content-fs', 'packages/system/feature-switch-hub',
     'packages/system/gam-graph', 'packages/system/governance', 'packages/system/schema-registry',
     'packages/system/sqlite-store', 'packages/system/write-gate',
   ]);
