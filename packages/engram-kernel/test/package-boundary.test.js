@@ -320,12 +320,15 @@ test('root lockfile pins only local workspace packages and their internal contra
   const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
   const expectedNames = [
     'node_modules/engram-content-fs', 'node_modules/engram-contracts',
-    'node_modules/engram-kernel', 'node_modules/engram-sqlite-store',
+    'node_modules/engram-gam-graph', 'node_modules/engram-kernel', 'node_modules/engram-schema-registry',
+    'node_modules/engram-sqlite-store', 'node_modules/engram-write-gate',
     'packages/contracts', 'packages/engram-kernel',
-    'packages/system/content-fs', 'packages/system/sqlite-store',
+    'packages/system/content-fs', 'packages/system/gam-graph', 'packages/system/schema-registry',
+    'packages/system/sqlite-store', 'packages/system/write-gate',
   ];
   assert.deepEqual(Object.keys(lock.packages).sort(), ['', ...expectedNames].sort());
-  const localNames = new Set(['engram-content-fs', 'engram-contracts', 'engram-kernel', 'engram-sqlite-store']);
+  const localNames = new Set(['engram-content-fs', 'engram-contracts', 'engram-gam-graph', 'engram-kernel',
+    'engram-schema-registry', 'engram-sqlite-store', 'engram-write-gate']);
   for (const [location, meta] of Object.entries(lock.packages)) {
     for (const field of ['devDependencies', 'optionalDependencies', 'peerDependencies']) {
       assert.equal(meta[field], undefined, `${location || '<root>'} must not declare ${field}`);
@@ -339,12 +342,19 @@ test('root lockfile pins only local workspace packages and their internal contra
     ['engram-kernel', 'packages/engram-kernel'],
     ['engram-sqlite-store', 'packages/system/sqlite-store'],
     ['engram-content-fs', 'packages/system/content-fs'],
+    ['engram-schema-registry', 'packages/system/schema-registry'],
+    ['engram-gam-graph', 'packages/system/gam-graph'],
+    ['engram-write-gate', 'packages/system/write-gate'],
   ]) {
     assert.deepEqual(lock.packages[`node_modules/${name}`], { resolved: target, link: true });
   }
   assert.equal(lock.packages['packages/engram-kernel'].version, pkg.version);
   assert.deepEqual(lock.packages['packages/system/sqlite-store'].dependencies, { 'engram-contracts': '0.1.0-k1.0' });
   assert.deepEqual(lock.packages['packages/system/content-fs'].dependencies, { 'engram-contracts': '0.1.0-k1.0' });
+  assert.deepEqual(lock.packages['packages/system/gam-graph'].dependencies, { 'engram-contracts': '0.1.0-k1.0', 'engram-sqlite-store': '0.1.0-k1.0' });
+  assert.deepEqual(lock.packages['packages/system/write-gate'].dependencies, {
+    'engram-contracts': '0.1.0-k1.0', 'engram-gam-graph': '0.1.0-k2.0', 'engram-schema-registry': '0.1.0-k2.0',
+  });
   assert.equal(lock.packages['packages/contracts'].version, '0.1.0-k1.0');
 });
 

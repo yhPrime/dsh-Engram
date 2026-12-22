@@ -1,0 +1,27 @@
+{
+  "name": "engram-write-gate",
+  "version": "0.1.0-k2.0",
+  "private": true,
+  "type": "module",
+  "description": "Engram K2 sole supported write gate for GAM graph commands",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "engram-contracts": "0.1.0-k1.0",
+    "engram-gam-graph": "0.1.0-k2.0",
+    "engram-schema-registry": "0.1.0-k2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

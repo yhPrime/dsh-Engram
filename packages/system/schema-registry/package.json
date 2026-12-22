@@ -1,0 +1,23 @@
+{
+  "name": "engram-schema-registry",
+  "version": "0.1.0-k2.0",
+  "private": true,
+  "type": "module",
+  "description": "Engram K2 runtime schema registry for typed GAM data",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {},
+  "engines": {
+    "node": ">=24"
+  }
+}
