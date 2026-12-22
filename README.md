@@ -9,9 +9,9 @@ DSH 的一个本地记忆、经验与技能插件。当前活动线按已确认�
 ## 现在的状态
 
 - 架构与边界：[docs/architecture/blueprint-v5.md](docs/architecture/blueprint-v5.md)（文字唯一源）。
-- 当前阶段：`engram-kernel` K0 已过 124 条测试；**K1 数据底座**（engram-contracts、sqlite-store、content-fs）已完成，全仓 **185/185** 测试通过（待评审；未安装）。
-- 入口：内核 [README](packages/engram-kernel/README.md) · [K0 深验](docs/operations/k0-deep-acceptance.md) · [K1 验收](docs/operations/k1-acceptance.md)。
-- 包结构：`packages/engram-kernel`、`packages/contracts`、`packages/system/sqlite-store`、`packages/system/content-fs`；`adapters`、`packs`、`ui` 是后续里程碑，不造空壳。
+- 当前阶段：K0 内核、K1 数据底座、**K2 GAM 图核心/写入门** 已完成，全仓 **251/251** 测试通过（待评审；未安装）。
+- 入口：内核 [README](packages/engram-kernel/README.md) · [K0 深验](docs/operations/k0-deep-acceptance.md) · [K1 验收](docs/operations/k1-acceptance.md) · [K2 验收](docs/operations/k2-acceptance.md)。
+- 包结构：`packages/engram-kernel`、`packages/contracts`、`packages/system/sqlite-store`、`packages/system/content-fs`，以及 K2 的 `schema-registry`、`gam-graph`、`write-gate`；`adapters`、`packs`、`ui` 是后续里程碑，不造空壳。
 - 旧 0.61.1 的实现、计划、工具与证据不留在活动树，固定在 tag `archive/pre-v5-0.61.1`；回读见 [docs/decisions/0000-reset-and-archive.md](docs/decisions/0000-reset-and-archive.md)。
 
 ## 核心理念

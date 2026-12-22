@@ -4,7 +4,7 @@
 
 | version | name | owner | status |
 |---:|---|---|---|
-| 1 | gam-core-v0 | gam-graph | planned in K2 |
-| 2 | write-gate-v0 | write-gate | planned in K2 |
+| 1 | gam-core-v0 | gam-graph | applied in K2 (451463f) |
+| 2 | write-gate-v0 | write-gate | applied in K2 (451463f) |
 
 Future system plugins append a new row before adding the migration. K1's `schema_migrations` table is storage bootstrap, not a versioned migration.
