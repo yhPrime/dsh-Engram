@@ -65,6 +65,16 @@ try {
   await check('不存在的技能返回 null（不抛出、不伪造空正文）', async () => {
     assert.equal(await discloseSkillFromSource('no-such-skill-xyz'), null)
   })
+
+  await check('独立技能卡：只按全机技能词面匹配，不依赖记忆图；≤240 字', async () => {
+    const { findSkillCard } = await import('../skill-disclosure.js')
+    const card = await findSkillCard('long skill fixture', {})
+    assert.ok(card, '未命中技能卡')
+    assert.equal(card.slug, 'long-skill')
+    assert.ok(card.chars <= 240)
+    assert.match(card.text, /技能卡｜long-skill：/)
+    assert.equal(await findSkillCard('zzzz-no-match-qqq', {}), null)
+  })
 } finally {
   for (const key of keys) { if (previous[key] === undefined) delete process.env[key]; else process.env[key] = previous[key] }
   fs.rmSync(tmp, { recursive: true, force: true })

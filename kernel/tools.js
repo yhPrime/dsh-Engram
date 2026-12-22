@@ -52,7 +52,7 @@ import { rankByTags } from './tag-rank.js'
 import { extractQueryTags, ensureTagOverrides } from './tag-registry.js'
 import { AUTO_ROUTE_MIN_SCORE, ensureClusters, routeCluster } from './cluster.js'
 import { resolveEngramDataDir, readRuntimeEnv, mergeRuntimeEnv } from './settings.js'
-import { discloseSkillFromSource } from './skill-disclosure.js'
+import { discloseSkillFromSource, findSkillCard } from './skill-disclosure.js'
 import { getGamStore, syncExperienceGovernance } from './event/record-bridge.js'
 import { graphRecallSync, graphRecallWithModels } from './retrieval-graph/graph-recall.js'
 import { governanceViewOf, normalizeGovernanceMode, scopeEligibilityOf, workspaceKeyOf } from './memory-governance.js'
@@ -1445,7 +1445,15 @@ export function buildTools(defineTool, config = {}) {
       })
 
       // 记忆线总开关关闭（memoryLine=false，默认）：不返回记忆/经验候选；显式 {skill} 技能加载已在上方独立分支处理。
-      if (config.memoryLine === false) return { candidates: [], recent: [], memories: [], note: '记忆线总开关已关闭（memoryLine=off）：不返回记忆/经验候选；技能加载请用 engram_recall({skill}) 或技能管理页。' }
+      if (config.memoryLine === false) {
+        return Promise.resolve(findSkillCard(String(args.intent || ''), {})).then((card) => ({
+          candidates: [], recent: [], memories: [],
+          ...(card === null ? {} : { skillCard: card, skillNote: '技能卡来自全机技能目录的独立词面匹配（不读记忆图/记忆候选）。' }),
+          note: card === null
+            ? '记忆线总开关已关闭（memoryLine=off）：不返回记忆/经验候选；技能加载请用 engram_recall({skill}) 或技能管理页。'
+            : '记忆线总开关已关闭（memoryLine=off）：不返回记忆/经验候选；已按 intent 附一张独立技能卡。',
+        })).catch(() => ({ candidates: [], recent: [], memories: [], note: '记忆线总开关已关闭（memoryLine=off）：不返回记忆/经验候选。' }))
+      }
       // P4（计划书 §5）：图检索主路径。默认开，但只在 <dataDir>/gam/graph 有数据、
       // 且调用方没显式关掉/没要全库检索时接手；否则落回既有排序。
       const graphEnabled = config.legacyRanking !== true

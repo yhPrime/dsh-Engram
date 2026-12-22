@@ -68,3 +68,34 @@ export async function discloseSkillFromSource(slug, options = {}) {
     },
   }
 }
+
+/**
+ * 独立技能卡检索：只用全机技能目录的词面匹配，不读 GAM 记忆图/记忆候选。
+ * 返回至多一张 ≤ maxChars 的卡片；无命中返回 null。
+ */
+export async function findSkillCard(intent, options = {}) {
+  const text = String(intent === undefined || intent === null ? '' : intent).trim()
+  if (text === '') return null
+  const words = text.toLowerCase().split(/[^a-z0-9\u4e00-\u9fff]+/u).filter((w) => w.length >= 2)
+  if (words.length === 0) return null
+  const source = await readSkillSource(options)
+  const scored = []
+  for (const row of source.skills) {
+    if (!row.loadable || !row.enabled) continue
+    const hay = (row.slug + ' ' + row.declaredName + ' ' + row.description).toLowerCase()
+    let hits = 0
+    for (const word of new Set(words)) if (hay.includes(word)) hits += 1
+    if (hits > 0) scored.push({ row, hits })
+  }
+  if (scored.length === 0) return null
+  scored.sort((a, b) => b.hits - a.hits || (b.row.winner ? 1 : 0) - (a.row.winner ? 1 : 0) || a.row.slug.localeCompare(b.row.slug))
+  const best = scored[0].row
+  const maxChars = Math.max(120, Number(options.maxChars) || 240)
+  const oneLiner = String(best.description || '').replace(/\s+/gu, ' ').trim()
+  const head = '技能卡｜' + best.slug + '：'
+  const suffix = '[锚点 全机技能｜展开：engram_recall({skill:"' + best.slug + '",load:true})]'
+  let room = Math.max(0, maxChars - head.length - suffix.length)
+  let textOut = head + oneLiner.slice(0, room) + suffix
+  if (textOut.length > maxChars) textOut = textOut.slice(0, maxChars - 1) + '…'
+  return { text: textOut, slug: best.slug, chars: textOut.length, source: { kind: 'all-machine', rootKey: best.rootKey, rootLabel: best.rootLabel, path: best.path } }
+}
