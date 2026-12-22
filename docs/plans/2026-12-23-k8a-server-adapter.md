@@ -1,6 +1,6 @@
 # K8a 实施计划：Server Adapter 操作核心（K8 前半）
 
-- 日期：2026-12-23；状态：执行中。起点 v5/main `6aed456`，732/732。
+- 日期：2026-12-23；状态：已执行（K8a Server Adapter 操作核心完成；验收见 `docs/operations/k8a-server-adapter-acceptance.md`）。起点 v5/main `6aed456`，732/732；最终 755/755。K8b 接线仍待办。
 - 范围：新增 `packages/adapters/server-adapter`，作为宿主无关的 Server Adapter 操作面（不做真实 DSH ctx/slot 接线；留 K8b）。
 
 ## 1. 设计
