@@ -1,0 +1,27 @@
+{
+  "name": "engram-server-adapter",
+  "version": "0.1.0-k8.0",
+  "private": true,
+  "type": "module",
+  "description": "Host-facing Server Adapter operations for Engram v5",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "engram-contracts": "0.1.0-k1.0",
+    "engram-disclosure-gate": "0.1.0-k5.0",
+    "engram-sleep-runtime": "0.1.0-k6.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

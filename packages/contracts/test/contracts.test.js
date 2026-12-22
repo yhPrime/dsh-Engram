@@ -26,7 +26,10 @@ import {
   UI_SHELL_METHODS,
   COMMAND_API_CONTRACT,
   COMMAND_API_METHODS,
+  SERVER_ADAPTER_CONTRACT,
+  SERVER_ADAPTER_METHODS,
   K7_CONTRACTS,
+  K8_CONTRACTS,
   FEATURE_SWITCH_HUB_CONTRACT,
   FEATURE_SWITCH_HUB_METHODS,
   GAM_GRAPH_CONTRACT,
@@ -197,4 +200,11 @@ test('K7 contract descriptors freeze view-api and ui-shell method surfaces', () 
   assert.deepEqual([...COMMAND_API_METHODS], ['listActions', 'execute']);
   assert.deepEqual(K7_CONTRACTS, [VIEW_API_CONTRACT, UI_SHELL_CONTRACT, COMMAND_API_CONTRACT]);
   assert.ok(Object.isFrozen(K7_CONTRACTS)); assert.ok(Object.isFrozen(VIEW_API_METHODS)); assert.ok(Object.isFrozen(UI_SHELL_METHODS)); assert.ok(Object.isFrozen(COMMAND_API_METHODS));
+});
+
+test('K8 server adapter contract freezes its operation surface', () => {
+  assert.deepEqual(SERVER_ADAPTER_CONTRACT, { id: 'engram.server.adapter', version: '1.0.0' });
+  assert.deepEqual([...SERVER_ADAPTER_METHODS], ['status', 'propose', 'open', 'find', 'read', 'feedback', 'runSleep', 'sessionEnded', 'listTools', 'buildToolDefinitions', 'callTool']);
+  assert.deepEqual(K8_CONTRACTS, [SERVER_ADAPTER_CONTRACT]);
+  assert.ok(Object.isFrozen(K8_CONTRACTS)); assert.ok(Object.isFrozen(SERVER_ADAPTER_METHODS));
 });

@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ServerAdapter, ServerAdapterError, SERVER_TOOL_NAMES, serverAdapterPlugin, SERVER_ADAPTER_SERVICE } from '../src/index.js';
+
+function makeGate() {
+  const calls = []; const gate = { calls };
+  for (const name of ['propose','open','find','read','feedback']) gate[name] = (input) => { const result = { method: name, args: input }; calls.push({ method: name, input }); if (input && input.__throw) throw input.__throw; return result; };
+  gate.status = () => ({ tier: 0, enabled: true });
+  return gate;
+}
+function makeSleep() { const calls=[]; return { calls, status: () => ({ enabled: true, sourceConfigured: true }), run: (input) => ({ run: 'ok', input, calls }) }; }
+const ARGS = Object.freeze({ marker: 1 });
+function cErr(code) { return (error) => error instanceof ServerAdapterError && error.code === code; }
+
+test('status combines only read snapshots; all disclosure methods delegate input/result references unchanged', () => {
+  const gate = makeGate(); const sleep = makeSleep(); const a = new ServerAdapter({ disclosureGate: gate, sleepRuntime: sleep });
+  assert.deepEqual(a.status(), { disclosure: { tier: 0, enabled: true }, sleep: { enabled: true, sourceConfigured: true } });
+  for (const m of ['propose','open','find','read','feedback']) { const args = { [m]: true }; const out = a[m](args); assert.equal(out.method, m); assert.equal(out.args, args); assert.equal(gate.calls.at(-1).input, args); }
+  const err = new Error('gate-level'); assert.throws(() => a.feedback({ __throw: err }), (e) => e === err);
+  assert.equal(a.callTool('engram_find', { intent: 'q' }).method, 'find'); assert.equal(a.callTool('engram_open', { ref: 'r' }).method, 'open'); assert.equal(a.callTool('engram_read', { ref: 'r', full: true }).method, 'read'); assert.equal(a.callTool('engram_feedback', { ref: 'r', outcome: 'helped' }).method, 'feedback');
+});
+
+test('sleep defaults to manual without mutating input; sessionEnded forces session-end and keeps other fields', () => {
+  const a = new ServerAdapter({ disclosureGate: makeGate(), sleepRuntime: makeSleep() });
+  const input = { sourceId: 's', limit: 2 }; const out = a.runSleep(input);
+  assert.deepEqual(out.input, { sourceId: 's', limit: 2, trigger: 'manual' }); assert.deepEqual(input, { sourceId: 's', limit: 2 });
+  assert.equal(a.runSleep().input.trigger, 'manual');
+  const ended = a.sessionEnded({ sourceId: 's', trigger: 'manual', limit: 4 }); assert.deepEqual(ended.input, { sourceId: 's', trigger: 'session-end', limit: 4 });
+  assert.equal(a.callTool('engram_sleep', { trigger: 'session-end' }).input.trigger, 'session-end');
+  assert.equal(a.callTool('engram_sleep', {}).input.trigger, 'manual');
+  assert.deepEqual(a.runSleep(null).input, null);
+});
+
+test('tool catalog is exact, fresh, copy-safe and map-based against prototype names', () => {
+  const a = new ServerAdapter({ disclosureGate: makeGate(), sleepRuntime: makeSleep() });
+  const tools = a.listTools(); assert.deepEqual(tools.map((t) => t.name), [...SERVER_TOOL_NAMES]);
+  assert.deepEqual(tools.map((t) => t.name), ['engram_find','engram_open','engram_read','engram_feedback','engram_sleep']);
+  assert.deepEqual(Object.keys(tools[2].parameters), ['ref','full','sections','file']); assert.equal(tools[0].parameters.intent.required, true);
+  tools[0].description = 'hacked'; tools[0].parameters.intent.type = 'number'; const again = a.listTools(); assert.notEqual(again[0].description, 'hacked'); assert.equal(again[0].parameters.intent.type, 'string');
+  for (const name of ['nope','__proto__','constructor','toString','hasOwnProperty','engram_find ']) assert.throws(() => a.callTool(name, {}), cErr('SERVER_TOOL_UNKNOWN'));
+  assert.throws(() => a.callTool({}, {}), cErr('SERVER_TOOL_UNKNOWN'));
+});
+
+test('buildToolDefinitions passes five specs to the host defineTool and execute calls the same callTool operations', async () => {
+  const gate = makeGate(); const sleep = makeSleep(); const a = new ServerAdapter({ disclosureGate: gate, sleepRuntime: sleep });
+  const seen = []; const defineTool = (spec) => { seen.push(spec); return { ...spec, isDefined: true }; };
+  const defs = a.buildToolDefinitions(defineTool); assert.equal(defs.length, 5); assert.equal(seen.length, 5); assert.ok(defs.every((d) => d.isDefined));
+  assert.deepEqual(seen.map((d) => d.name), [...SERVER_TOOL_NAMES]);
+  for (const d of seen) { assert.equal(typeof d.execute, 'function'); assert.equal(typeof d.output.render, 'function'); assert.deepEqual(d.output.schema, { type: 'object', additionalProperties: true }); assert.deepEqual(d.output.render({}, { ok: true }), [{ type: 'text', text: '{"ok":true}' }]); }
+  const findDef = defs.find((d) => d.name === 'engram_find'); const got = await findDef.execute({ intent: 'where' }, {}); assert.equal(got.method, 'find');
+  const sleepDef = defs.find((d) => d.name === 'engram_sleep'); assert.equal((await sleepDef.execute({ trigger: 'session-end' }, {})).input.trigger, 'session-end');
+  assert.throws(() => a.buildToolDefinitions(null), cErr('SERVER_INVALID')); assert.throws(() => a.buildToolDefinitions('x'), cErr('SERVER_INVALID'));
+  assert.throws(() => new ServerAdapter({ disclosureGate: makeGate() }), cErr('SERVER_INVALID')); assert.throws(() => new ServerAdapter({ sleepRuntime: makeSleep() }), cErr('SERVER_INVALID'));
+  assert.equal(serverAdapterPlugin.name, 'server-adapter'); assert.equal(serverAdapterPlugin.inject.includes('disclosureGate'), true); assert.equal(SERVER_ADAPTER_SERVICE, 'serverAdapter');
+});

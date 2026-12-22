@@ -24,6 +24,7 @@ export const SLEEP_RUNTIME_CONTRACT = Object.freeze({ id: 'engram.sleep.runtime'
 export const VIEW_API_CONTRACT = Object.freeze({ id: 'engram.view.api', version: '1.0.0' });
 export const UI_SHELL_CONTRACT = Object.freeze({ id: 'engram.ui.shell', version: '1.0.0' });
 export const COMMAND_API_CONTRACT = Object.freeze({ id: 'engram.command.api', version: '1.0.0' });
+export const SERVER_ADAPTER_CONTRACT = Object.freeze({ id: 'engram.server.adapter', version: '1.0.0' });
 
 export const STORAGE_PORT_METHODS = deepFreeze([
   'transaction', 'migrate', 'backupTo', 'exec', 'prepare', 'run', 'get', 'all', 'close',
@@ -66,6 +67,7 @@ export const SLEEP_RUNTIME_METHODS = deepFreeze(['status', 'getCursor', 'run']);
 export const VIEW_API_METHODS = deepFreeze(['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls', 'getView']);
 export const UI_SHELL_METHODS = deepFreeze(['bootstrap', 'getView', 'listContributions', 'registerContribution']);
 export const COMMAND_API_METHODS = deepFreeze(['listActions', 'execute']);
+export const SERVER_ADAPTER_METHODS = deepFreeze(['status', 'propose', 'open', 'find', 'read', 'feedback', 'runSleep', 'sessionEnded', 'listTools', 'buildToolDefinitions', 'callTool']);
 
 export const K1_CONTRACTS = deepFreeze([STORAGE_CONTRACT, CONTENT_CONTRACT]);
 export const K2_CONTRACTS = deepFreeze([SCHEMA_REGISTRY_CONTRACT, GAM_GRAPH_CONTRACT, WRITE_GATE_CONTRACT]);
@@ -74,3 +76,4 @@ export const K4_CONTRACTS = deepFreeze([MEMORY_PACK_CONTRACT, EXPERIENCE_PACK_CO
 export const K5_CONTRACTS = deepFreeze([EMBEDDING_LOCAL_CONTRACT, INDEX_ENGINE_CONTRACT, DISCLOSURE_GATE_CONTRACT]);
 export const K6_CONTRACTS = deepFreeze([SLEEP_RUNTIME_CONTRACT]);
 export const K7_CONTRACTS = deepFreeze([VIEW_API_CONTRACT, UI_SHELL_CONTRACT, COMMAND_API_CONTRACT]);
+export const K8_CONTRACTS = deepFreeze([SERVER_ADAPTER_CONTRACT]);
