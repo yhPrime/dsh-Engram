@@ -1,0 +1,25 @@
+{
+  "name": "engram-content-fs",
+  "version": "0.1.0-k1.0",
+  "private": true,
+  "type": "module",
+  "description": "Engram K1 immutable SHA-256 content-addressed blob store plugin",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "engram-contracts": "0.1.0-k1.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

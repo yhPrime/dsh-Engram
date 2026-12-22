@@ -5,10 +5,14 @@
   "type": "module",
   "description": "Engram v5 rebuild: self-owned kernel, adapters, and replaceable packs",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "packages/system/*",
+    "packages/adapters/*",
+    "packages/packs/*",
+    "packages/ui/*"
   ],
   "scripts": {
-    "test": "node --test \"packages/engram-kernel/test/*.test.js\""
+    "test": "node --test \"packages/**/*.test.js\""
   },
   "engines": {
     "node": ">=24"

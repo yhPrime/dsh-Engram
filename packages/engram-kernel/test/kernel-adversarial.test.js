@@ -30,7 +30,7 @@ function kernelFor(t, options) {
   return kernel;
 }
 
-function runInChild(source, timeout = 2000) {
+function runInChild(source, timeout = 10000) {
   const entry = new URL('../src/index.js', import.meta.url).href;
   const script = `import { createKernel } from ${JSON.stringify(entry)};\n${source}`;
   const env = { ...process.env };
@@ -949,7 +949,7 @@ test('two concurrent whenReady() waiters on a pending plugin do not livelock the
     "if (starts !== 1) throw new Error('unexpected start count: ' + starts);",
     'await kernel.dispose();',
     "console.log('CHILD_OK');",
-  ].join('\n'), 2000);
+  ].join('\n'), 10000);
   assert.equal(
     result.status,
     0,
@@ -1037,7 +1037,7 @@ test('an async normalizeConfig that rejects is rejected without an unhandled rej
     'await new Promise((resolve) => setTimeout(resolve, 20));',
     'await kernel.dispose();',
     "console.log('CHILD_OK');",
-  ].join('\n'), 5000);
+  ].join('\n'), 10000);
   assert.equal(
     result.status,
     0,

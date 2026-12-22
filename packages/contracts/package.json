@@ -1,0 +1,22 @@
+{
+  "name": "engram-contracts",
+  "version": "0.1.0-k1.0",
+  "private": true,
+  "type": "module",
+  "description": "First machine-readable contracts for Engram storage ports, data root and blob references",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

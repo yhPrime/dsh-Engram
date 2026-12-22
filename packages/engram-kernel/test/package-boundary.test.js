@@ -314,18 +314,38 @@ test('package.json declares no runtime, peer, optional, bundled or dev dependenc
   }
 });
 
-test('root lockfile pins only the local workspace package and no external package', () => {
+test('root lockfile pins only local workspace packages and their internal contract link', () => {
   const lockPath = path.join(REPO_ROOT, 'package-lock.json');
   assert.ok(existsSync(lockPath), 'workspace package-lock.json must exist next to the package');
   const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
-  assert.deepEqual(Object.keys(lock.packages).sort(), ['', 'node_modules/engram-kernel', 'packages/engram-kernel']);
-  assert.deepEqual(lock.packages['node_modules/engram-kernel'], { resolved: 'packages/engram-kernel', link: true });
-  assert.equal(lock.packages['packages/engram-kernel'].version, pkg.version);
+  const expectedNames = [
+    'node_modules/engram-content-fs', 'node_modules/engram-contracts',
+    'node_modules/engram-kernel', 'node_modules/engram-sqlite-store',
+    'packages/contracts', 'packages/engram-kernel',
+    'packages/system/content-fs', 'packages/system/sqlite-store',
+  ];
+  assert.deepEqual(Object.keys(lock.packages).sort(), ['', ...expectedNames].sort());
+  const localNames = new Set(['engram-content-fs', 'engram-contracts', 'engram-kernel', 'engram-sqlite-store']);
   for (const [location, meta] of Object.entries(lock.packages)) {
-    for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    for (const field of ['devDependencies', 'optionalDependencies', 'peerDependencies']) {
       assert.equal(meta[field], undefined, `${location || '<root>'} must not declare ${field}`);
     }
+    for (const name of Object.keys(meta.dependencies ?? {})) {
+      assert.ok(localNames.has(name), `${location || '<root>'} may only depend on local workspace packages, got ${name}`);
+    }
   }
+  for (const [name, target] of [
+    ['engram-contracts', 'packages/contracts'],
+    ['engram-kernel', 'packages/engram-kernel'],
+    ['engram-sqlite-store', 'packages/system/sqlite-store'],
+    ['engram-content-fs', 'packages/system/content-fs'],
+  ]) {
+    assert.deepEqual(lock.packages[`node_modules/${name}`], { resolved: target, link: true });
+  }
+  assert.equal(lock.packages['packages/engram-kernel'].version, pkg.version);
+  assert.deepEqual(lock.packages['packages/system/sqlite-store'].dependencies, { 'engram-contracts': '0.1.0-k1.0' });
+  assert.deepEqual(lock.packages['packages/system/content-fs'].dependencies, { 'engram-contracts': '0.1.0-k1.0' });
+  assert.equal(lock.packages['packages/contracts'].version, '0.1.0-k1.0');
 });
 
 test('package ships its own MIT LICENSE and declares license: MIT', () => {
