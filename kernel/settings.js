@@ -197,6 +197,7 @@ export const ENGINE_CONFIG_DEFAULTS = Object.freeze({
   skillGraph: true,
   skillAutoCandidate: false,
   skillBodyMode: 'sections',
+  skillCardAuto: true,
   skillCardChars: 240,
   skillCardMax: 1,
   skillCardThemeScore: 0.28,

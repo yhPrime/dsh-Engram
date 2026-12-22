@@ -61,6 +61,7 @@ export const SETTINGS_SPEC = {
     { key: 'currentTool', label: '工具版本', type: 'string', group: '运行环境', hint: '如 dsh-engram@0.19.46', tip: '对应经验 appliesTo.tools。升级插件后记得改这里：旧版本的具体步骤/命令会因此被默认隐藏，而不是被当成命令照做。' },
     { key: 'currentEnvironment', label: '运行环境', type: 'string', group: '运行环境', hint: '如 Windows / WSL / 沙箱', tip: '对应经验 appliesTo.environment，大小写不敏感。只用于范围匹配，不影响 G/Â。' },
     // —— 2026-12-22 全量开关补齐：以下键此前只在 settings.json / 内核里存在，界面没有控件 ——
+    { key: 'skillCardAuto', label: '每轮自动技能卡', type: 'boolean', default: true, group: '技能披露', hint: '默认开', tip: '在每轮 pre-step 按用户最新意图词面匹配全机技能目录，命中则注入至多一张 ≤技能卡上限字符的技能卡（同会话同技能不重复）；不读记忆图、不注入正文、不受记忆总开关影响。' },
     { key: 'skillGraph', label: '技能卡片', type: 'boolean', default: true, group: '技能披露', hint: '默认开', tip: '开：从主题锚点生成每轮最多一张 ≤240 字符的技能卡；关：不生成技能卡。技能正文永不自动注入。' },
     { key: 'skillAutoCandidate', label: '自动产出技能候选', type: 'boolean', default: false, group: '技能披露', hint: '默认关', tip: '写侧自动候选总闸；只有它和「自动沉淀候选」都开时，同族连续 3 条成功才产待固化草稿。默认关=零写入。' },
     { key: 'skillCardChars', label: '技能卡字符上限', type: 'number', group: '技能披露', hint: '默认 240', tip: '每张技能卡最多多少字符（含锚点与展开提示）。' },

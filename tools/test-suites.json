@@ -278,7 +278,8 @@
       "kernel/tests/m4-hard-erase-legacy-m2.test.mjs",
       "kernel/tests/skills-manager-port.test.mjs",
       "kernel/tests/skill-source.test.mjs",
-      "kernel/tests/skill-disclosure.test.mjs"
+      "kernel/tests/skill-disclosure.test.mjs",
+      "kernel/tests/skill-card-hook.test.mjs"
     ],
     "ui": [
       "ui/tests/mock.test.mjs",

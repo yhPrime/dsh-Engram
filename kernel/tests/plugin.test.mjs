@@ -83,10 +83,10 @@ await check('apply：带事件上下文时注册自动记录钩子', async () =>
     effect(fn) { fn() },
   }
   await mod.apply(ctx, { dataDir: dir, memoryLine: true })
-  // 0.49.0：技能目录与被动召回都挂 agent/pre-step，事件名唯一集合不变、pre-step 计两次。
+  // 0.49.0：技能目录与被动召回挂 agent/pre-step；2026-12-22 独立技能卡通道再加一个 pre-step，共 3 个。
   // P2：被动召回额外订阅 session/event（compaction 后重置去重状态、disposed 清理）。
   assert.deepEqual([...new Set(listeners.map((item) => item.event))].sort(), ['agent/pre-step', 'agent/turn-stopping', 'session/event', 'tools/result'])
-  assert.equal(listeners.filter((item) => item.event === 'agent/pre-step').length, 2)
+  assert.equal(listeners.filter((item) => item.event === 'agent/pre-step').length, 3)
   assert.equal(listeners.filter((item) => item.event === 'session/event').length, 1)
   assert.ok(listeners.every((item) => typeof item.handler === 'function'))
 })
@@ -117,7 +117,7 @@ await check('记忆线总开关关闭：不注册被动召回与记忆提示段�
   assert.ok(registered.length >= 7, '技能线所需工具不应被记忆总开关移除')
   assert.equal(sections.length, 0, '关闭记忆线后不应注册记忆提示段')
   assert.equal(listeners.filter((item) => item.event === 'session/event').length, 0, '关闭后不应注册被动召回（session/event）')
-  assert.ok(listeners.filter((item) => item.event === 'agent/pre-step').length <= 1, '只应保留技能目录 pre-step，不应有被动召回 pre-step')
+  assert.equal(listeners.filter((item) => item.event === 'agent/pre-step').length, 2, '关闭记忆线后应只剩技能目录 + 独立技能卡两个 pre-step，不含被动召回')
 })
 
 try {

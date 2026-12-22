@@ -12,6 +12,7 @@ import { createTools } from './engine.js'
 import { ensureDefaultTypes, logUsage, renderHint } from './store.js'
 import { ENGINE_CONFIG_DEFAULTS, readSavedEngineConfig, readSettings, resolveEngramDataDir } from './settings.js'
 import { createSkillCatalogHook } from './skills.js'
+import { createSkillCardHook } from './skill-card-hook.js'
 import { noteBoot, noteMissing, versionReport } from './version.js'
 
 export const name = 'dsh-engram'
@@ -197,6 +198,9 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
     },
   })
   audit(config, `apply: skill catalog ${catalogHook.disabled ? 'disabled (skillCatalog=false)' : 'enabled'}`)
+  // 2026-12-22 技能线独立：独立 pre-step 技能卡（不依赖记忆线）；skillCardAuto=false 时关闭。
+  const skillCardHook = createSkillCardHook({ config, audit: (line) => audit(config, line) })
+  audit(config, `apply: skill card auto ${skillCardHook.disabled ? 'disabled (skillCardAuto=false)' : 'enabled (independent pre-step)'}`)
   // 被动召回（0.49.0）：pre-step 自动带 1–2 条相关经验；默认 shadow（只记账不注入）。
   // 同理：passive-recall.js 缺件只关被动召回，提示段与工具面照常。
   const passiveModule = await optionalModule('./passive-recall.js', config, 'passive recall')
@@ -446,6 +450,10 @@ export async function apply(ctx, rawConfig = {}, internalOptions = undefined) {
       }
       const offCatalog = catalogHook.register(ownTarget)
       if (typeof offCatalog === 'function') offs.push(offCatalog)
+      if (continuityMode !== 'on' && !v14OwnsMemoryPath) {
+        const offSkillCard = skillCardHook.register(ownTarget)
+        if (typeof offSkillCard === 'function') offs.push(offSkillCard)
+      }
       if (continuityMode === 'on') {
         const offContinuity = continuityRuntime && typeof continuityRuntime.register === 'function' ? continuityRuntime.register(target) : null
         if (typeof offContinuity === 'function') offs.push(offContinuity)
