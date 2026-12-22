@@ -44,11 +44,12 @@ const ITEMS = [
   },
   {
     dir: 'packages/ui/ui-shell', name: 'engram-ui-shell', version: '0.1.0-k7.0',
-    src: ['index.js', 'plugin.js', 'ui-shell.js'],
-    expectedExports: ['UI_SHELL_SERVICE', 'UI_SWITCHES', 'UI_WORKBENCHES', 'UiShell', 'UiShellError', 'registerUiDefinition', 'uiShellPlugin'].sort(),
+    src: ['index.js', 'plugin.js', 'star-map.js', 'ui-shell.js'],
+    expectedExports: ['STAR_MAP_DEFAULTS', 'STAR_MAP_LAYOUTS', 'StarMapRenderError', 'UI_SHELL_SERVICE', 'UI_SWITCHES', 'UI_WORKBENCHES', 'UiShell', 'UiShellError', 'buildStarMapScene', 'drawStarMap', 'registerUiDefinition', 'themeColor', 'uiShellPlugin'].sort(),
     imports: {
       'ui-shell.js': { builtins: [], bare: ['engram-contracts'], relative: [] },
-      'index.js': { builtins: [], bare: [], relative: ['./plugin.js', './ui-shell.js'] },
+      'star-map.js': { builtins: [], bare: [], relative: [] },
+      'index.js': { builtins: [], bare: [], relative: ['./plugin.js', './star-map.js', './ui-shell.js'] },
       'plugin.js': { builtins: [], bare: [], relative: ['./ui-shell.js'] },
     },
     dependencies: {
@@ -462,6 +463,7 @@ test('root workspaces, lockfile, node_modules links and the test glob agree for 
     'packages/ui/ui-shell/test/ui-shell.test.js',
     'packages/ui/ui-shell/test/ui-shell-adversarial.test.js',
     'packages/ui/ui-shell/test/k7a-package-boundary.test.js',
+    'packages/ui/ui-shell/test/star-map.test.js',
   ]) {
     assert.ok(tests.includes(required), 'root test glob must include ' + required);
   }
