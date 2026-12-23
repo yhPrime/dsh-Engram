@@ -12,7 +12,7 @@
 
 - **实现与验收**：K0–K8 已落地，全仓 **841/841** 测试通过（2026-12-23，`node --test "packages/**/*.test.js"`）。当前 `v5/main` 是公开仓库的默认开发线。
 - **里程碑分组**：K0 自持内核；K1 契约、SQLite 与内容仓；K2 schema/registry、GAM 图谱与 write-gate；**K3 `feature-switch-hub` 功能开关清单与 `governance` 来源/证据/评审/运行审计**；K4 三个领域包；K5 检索与披露；K6 睡后整理；K7 View API/UI Shell；K8 Server/Client 适配器与 DSH 外壳。
-- **真实集成**：在隔离 DSH 0.24 环境中完成真实 headless 会话的工具调用、外部技能 T2→T3 披露，以及真实 Web Client 的结构化六工作台/Canvas 星图、双语/theme token、Experience 表单、外部技能首选与审批命令验收。随后在真实 DeepSeek Harness desktop 窗口刷新加载当前 bundle，实机确认六页签、Canvas 星图开关/分层/选中详情、控制台及模板填充；实机发现的窄主栏右缘溢出已修复。真实 desktop 自动 sleep 已产出记忆与经验候选（尚未审批）。截图与限制见下方文档索引。
+- **真实集成**：在隔离 DSH 0.24 环境中完成真实 headless 会话的工具调用、外部技能 T2→T3 披露，以及真实 Web Client 的结构化六工作台/Canvas 星图、双语/theme token、Experience 表单、外部技能首选与审批命令验收。随后在真实 DeepSeek Harness desktop 窗口刷新加载当前 bundle，实机确认六页签、Canvas 星图开关/分层/选中详情、控制台及模板填充；实机发现的窄主栏右缘溢出已修复。真实 desktop 自动 sleep 已产出记忆与经验候选（尚未审批）。随后参照旧版设计系统补强了视觉层（品牌页头、玻璃页签、卡片/表单/焦点/减弱动效，`604e78d`）；它提升外观一致性，不等于已恢复旧版全部功能密度。截图与限制见下方文档索引。
 - **交付物形态**：这是私有工作区工程（根包 `private:true`；适配器包版本 `0.1.0-k8.0`），尚未发布到 npm 或正式 v5 Release。真实 desktop profile 的安装由用户授权单独执行，最初保持未启用，之后由用户明确启用；当前通过工作区 junction 加载，未把真实数据迁移到 v5。
 - **验证边界**：无模型选择的草稿页中 `/engram show` 成功结果未在 DOM 显示；自管技能的创建提交/修订与部分外部技能按钮仍只有单测证据；星图开启文字时密集节点标签会重叠/截断；真实 desktop 暗色轮次目前由隔离 Web 补足；未做 v4→v5 数据迁移。详见 [工作台验收](docs/operations/k8c10-real-workbench-ui.md) 与 [项目信息](项目信息.md)，不把待验证项标为完成。
 
@@ -58,6 +58,7 @@ npm test
 - [重构总图 v5](docs/architecture/blueprint-v5.md)：架构与产品边界的文字唯一源。
 - [项目信息](项目信息.md)：最新交接、真实/隔离证据、部署状态与已知缺口。
 - [v5 主题化工作台验收](docs/operations/k8c10-real-workbench-ui.md)：结构化六工作台、Canvas 星图/开关/布局/详情与主题截图。
+- [v5 视觉层补强（对照旧版）](docs/operations/k8c11-visual-language-refinement.md)：旧版设计系统参照、已落地的视觉层与仍未迁移的功能深度。
 - [K9 真实 Web 验收](docs/operations/k9-real-web-acceptance.md)：locale、theme、Experience 表单、Prefer this 与 `/engram` 命令层验收。
 - [真实宿主外部技能 T2/T3](docs/operations/k8c7-real-host-external-e2e.md)：真实模型工具链与只读源验证。
 - [Client locale 接入](docs/operations/k8c8-client-locale.md) · [Skills 新建/修订](docs/operations/k8c7-skill-draft-revise-ui.md) · [外部技能生命周期](docs/operations/k8c3-external-lifecycle.md) · [外部披露接线](docs/operations/k8c4-external-disclosure.md)。

@@ -38,6 +38,10 @@
 - **真实 desktop 自动 sleep 缺口关闭**：对真实 `C:\Users\yh\.dsh\engram\engram.db` 只读查询：sleep 运行成功 24、失败 1；最新 `sleep-f7af90d3-7715-47a9-82eb-fd8fca6df93f` 于 14:21:58.531Z→14:22:04.158Z succeeded，`trigger=session-end`、模型 `deepseek-flash`、items total6/created6/failed0。`engram_sleep_items` 共 15 条 created（memory 10、experience 5），`gam_nodes` 对应 10 条 memory.fact candidate 与 5 条 experience.lesson candidate；`engram_sleep_locks` 0 行，`feature_switch_overrides` 0 行。这是真实 desktop 的自动产物，无测试数据注入；候选尚未审批。
 - 同一只读查询也印证控制台覆盖值为空，UI 操作没有遗留开关修改。真实数据候选由会话自动 sleep 产生；测试未提交创建技能、审批或改写正文。
 
+## 视觉层后续迭代
+
+- 用户指出界面仍显草率后，已按旧版 `archive/pre-v5-0.61.1` 设计系统做第二轮视觉补强（`604e78d` / 测试 `13a4e6a`）。本文的 `assets/v5-ui` 截图记录的是该轮补强前的外观与真实交互，宽度以最终修复为准但颜色/密度不是当前最新外观；见 [K8c-11 视觉层补强](k8c11-visual-language-refinement.md)。
+
 ## 未验证与剩余缺口
 
 - 隔离验收初次完成时真实 desktop 尚未载入新 bundle；后续已按上节完成实机 Ctrl+R 与六页签补验，并修复实机发现的右缘溢出。真实 desktop 的暗色 token 与修订/外部按钮仍未逐个实点；暗色证据来自隔离 Web。
