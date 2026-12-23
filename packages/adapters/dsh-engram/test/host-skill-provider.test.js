@@ -32,6 +32,7 @@ test('get strips frontmatter and rejects stale revHash or removed skill', async 
 
 test('skill.pack off makes active list empty, and stripFrontmatter handles no-frontmatter text', async () => {
   const rt=runtime([node('a','Demo')]); rt.services.featureSwitches.isEnabled=()=>false; const p=createEngramSkillProvider({getRuntime:async()=>rt}); assert.deepEqual(await p.list({}),[]);
+  const pExt=createEngramSkillProvider({getRuntime:async()=>rt,getExternalState:async()=>({entries:[{id:'0:ext',name:'Ext',description:'D',digest:'d',status:'active',sourcePath:'x'}]})}); assert.deepEqual(await pExt.list({}),[],'pack off hides external candidates too');
   assert.equal(stripFrontmatter('plain body'),'plain body'); assert.equal(stripFrontmatter('---\nname: x\n---\nB'),'B');
 });
 

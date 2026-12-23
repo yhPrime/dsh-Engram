@@ -24,7 +24,7 @@ function sha256(value) { return createHash('sha256').update(value).digest('hex')
 function makeEntry(markdown, overrides = {}) {
   return { id: '0:orion/SKILL.md', alias: 'orion-calibration-0orionskillmd', sourcePath: '/external/orion/SKILL.md', status: 'active', effective: true, name: 'Orion Calibration', description: DESCRIPTION, whenToUse: WHEN, tags: ['orion', 'calibration'], digest: sha256(markdown), size: Buffer.byteLength(markdown), ...overrides };
 }
-function makeGate({ markdown = makeMarkdown(), entryOverrides = {}, t3MaxChars = 4000, external = true } = {}) {
+function makeGate({ markdown = makeMarkdown(), entryOverrides = {}, t3MaxChars = 4000, external = true, search = () => ({ status: 'ok', candidates: [] }) } = {}) {
   const entry = makeEntry(markdown, entryOverrides);
   const state = { entries: [entry] };
   const source = { markdown, failRead: false };
@@ -35,7 +35,7 @@ function makeGate({ markdown = makeMarkdown(), entryOverrides = {}, t3MaxChars =
     read(requested) { if (source.failRead) throw new Error('unreadable'); assert.equal(requested.id, entry.id); return source.markdown; },
   };
   const clock = { value: 1000000 };
-  const gate = new DisclosureGate({ switches, graph: { getNode() { return undefined; }, listNodes() { return []; } }, index: { search() { return { status: 'ok', candidates: [] }; } }, governance: { recordFeedback() { throw new Error('not used'); } }, contentFs: { dataRoot: 'unused' }, now: () => clock.value, secret: 'external-test-secret', ttlMs: 60000, t3MaxChars, externalSkills });
+  const gate = new DisclosureGate({ switches, graph: { getNode() { return undefined; }, listNodes() { return []; } }, index: { search }, governance: { recordFeedback() { throw new Error('not used'); } }, contentFs: { dataRoot: 'unused' }, now: () => clock.value, secret: 'external-test-secret', ttlMs: 60000, t3MaxChars, externalSkills });
   return { gate, entry, state, source, flags, clock };
 }
 function dErr(code) { return (error) => error instanceof DisclosureGateError && error.code === code; }
@@ -141,3 +141,11 @@ test('external T3 rejects over-budget reads as a whole while T2 open still works
   assert.throws(() => small.gate.read({ ref: reference, file: 'SKILL.md' }), dErr('DISCLOSURE_BUDGET_EXCEEDED'));
 });
 
+
+test('an unavailable index does not hide explicit external candidates but preserves graph paused semantics', () => {
+  const pausedSearch=()=>{ const error=new Error('index disabled'); error.code='INDEX_FEATURE_DISABLED'; throw error; };
+  const h=makeGate({search:pausedSearch}); const found=h.gate.find('Orion calibration');
+  assert.equal(found.status,'ok'); assert.equal(found.results.length,1); assert.equal(found.results[0].source,'external'); assert.ok(found.results[0].ref);
+  const off=makeGate({external:false,search:pausedSearch}); const paused=off.gate.find('Orion calibration');
+  assert.equal(paused.status,'paused'); assert.equal(paused.code,'INDEX_FEATURE_DISABLED'); assert.deepEqual(paused.results,[]);
+});

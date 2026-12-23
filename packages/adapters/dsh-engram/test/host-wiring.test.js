@@ -63,9 +63,14 @@ test('host wiring external roots feed T2 metadata and T3 content into real tools
   fs.mkdirSync(path.dirname(sourceFile),{recursive:true});
   const markdown=['---','name: Orion External','description: Orion external calibration handbook with prism notes.','whenToUse: When calibrating an external Orion probe.','tags: ["orion", "external"]','---','## Required External Steps','EXTERNAL-REQUIRED-BODY-MARKER','## Optional Notes <!-- engram:optional -->','EXTERNAL-OPTIONAL-BODY-MARKER'].join('\n');
   fs.writeFileSync(sourceFile,markdown);
-  const effects=[]; const registered=[]; let released=false;
+  const seed=await createEngramRuntime({dataRoot:root});
+  const selfSkill=seed.services.skillPack.draft({name:'House Discipline',description:'How the house keeps its loop closed',body:'Close the loop before deleting.\n\n## Steps\nSELF-BODY-MARKER',userInvocable:true});
+  seed.services.skillPack.activate({nodeId:selfSkill.id,expectedRevision:selfSkill.revision,reviewer:'fixture'});
+  const hiddenSkill=seed.services.skillPack.draft({name:'Operator Only',description:'Not for direct user calls',body:'OPERATOR-ONLY-BODY',userInvocable:false});
+  seed.services.skillPack.activate({nodeId:hiddenSkill.id,expectedRevision:hiddenSkill.revision,reviewer:'fixture'}); await seed.dispose();
+  const effects=[]; const registered=[]; const commands=[]; let released=false;
   t.after(async()=>{ if(!released){ try{await effects[0]?.();}catch{} } try{fs.rmSync(root,{recursive:true,force:true});}catch{} });
-  const ctx={ effect(fn){effects.push(fn());}, tools:{register(d){registered.push(d);return ()=>{};}}, skills:{registerProvider(){return ()=>{};}}, on(){return ()=>{};}, inject(){}, logger:{error(){},warn(){}} };
+  const ctx={ effect(fn){effects.push(fn());}, tools:{register(d){registered.push(d);return ()=>{};}}, skills:{registerProvider(){return ()=>{};}}, on(){return ()=>{};}, inject(services,cb){ if(services.includes('commands')) cb({effect(fn){effects.push(fn());},commands:{register(d){commands.push(d);return ()=>{};}}}); }, logger:{error(){},warn(){}} };
   const plugin=createHostPlugin({defineTool:(spec)=>spec,createUserMessage:(input)=>input}); plugin.apply(ctx,{dataRoot:root,externalSkillRoots:[extRoot],autoSleep:false});
   const defs=Object.fromEntries(registered.map(d=>[d.name,d]));
   const found=await defs.engram_find.execute({intent:'Orion external calibration handbook'}); assert.equal(found.status,'ok'); const hit=found.results.find(r=>r.source==='external'); assert.ok(hit);
@@ -74,10 +79,18 @@ test('host wiring external roots feed T2 metadata and T3 content into real tools
   const optional=opened.metadata.sections.find(s=>s.title==='Optional Notes'); assert.equal(optional.required,false);
   const full=await defs.engram_read.execute({ref:hit.ref,full:true}); assert.equal(full.tier,3); assert.ok(full.content.includes('EXTERNAL-REQUIRED-BODY-MARKER')); assert.ok(full.content.includes('EXTERNAL-OPTIONAL-BODY-MARKER'));
   const selected=await defs.engram_read.execute({ref:hit.ref,sections:[optional.id]}); assert.ok(selected.content.includes('EXTERNAL-REQUIRED-BODY-MARKER')); assert.ok(selected.content.includes('EXTERNAL-OPTIONAL-BODY-MARKER'));
-  fs.appendFileSync(sourceFile,'\nEXTERNAL-CHANGED-BODY-MARKER');
+  assert.equal(commands.length,1); assert.equal(commands[0].name,'engram'); const runCommand=async(rawInput)=>commands[0].handler({rawInput});
+  const listed=await runCommand(''); assert.equal(listed.kind,'success'); assert.ok(listed.text.includes('House Discipline')); assert.ok(listed.text.includes('Orion External')); assert.ok(listed.text.includes('[engram]')); assert.ok(listed.text.includes('[engram-external]')); assert.equal(listed.text.includes('Operator Only'),false);
+  const extLine=listed.text.split('\n').find((line)=>line.includes('Orion External')); const extAlias=extLine.match(/^- (\S+)/)[1];
+  const showSelf=await runCommand('show House Discipline'); assert.equal(showSelf.kind,'success'); assert.ok(showSelf.text.includes('SELF-BODY-MARKER')); assert.ok(showSelf.text.includes('[engram]')); assert.equal(showSelf.text.includes('description:'),false);
+  const showExternal=await runCommand('show orion external'); assert.equal(showExternal.kind,'success'); assert.ok(showExternal.text.includes('EXTERNAL-REQUIRED-BODY-MARKER')); assert.ok(showExternal.text.includes('[engram-external]'));
+  const showAlias=await runCommand('show '+extAlias); assert.equal(showAlias.kind,'success'); assert.ok(showAlias.text.includes('EXTERNAL-OPTIONAL-BODY-MARKER'));
+  assert.match((await runCommand('show Operator Only')).text,/not user-invocable/); assert.match((await runCommand('show Missing Skill')).text,/not found/); assert.equal((await runCommand('show')).kind,'error'); assert.equal((await runCommand('nonsense')).kind,'error');
+    fs.appendFileSync(sourceFile,'\nEXTERNAL-CHANGED-BODY-MARKER');
   const after=await defs.engram_find.execute({intent:'Orion external calibration handbook'}); assert.equal(after.results.length,0,'changed external entry is omitted from find');
   await assert.rejects(()=>defs.engram_open.execute({ref:hit.ref}),err=>err.code==='DISCLOSURE_CONTENT_CHANGED');
   await assert.rejects(()=>defs.engram_read.execute({ref:hit.ref,full:true}),err=>err.code==='DISCLOSURE_CONTENT_CHANGED');
+  const changedShow=await runCommand('show Orion External'); assert.equal(changedShow.kind,'error'); assert.match(changedShow.text,/not found/);
   await effects[0](); released=true; assert.doesNotThrow(()=>fs.rmSync(root,{recursive:true,force:true}));
 });
 
