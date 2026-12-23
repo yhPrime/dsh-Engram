@@ -38,11 +38,11 @@ async function boot(t) {
 }
 function cErr(code) { return (error) => error instanceof CommandApiError && error.code === code; }
 
-test('action catalogue is complete, fresh, frozen and has the 13 UI command descriptors', async (t) => {
+test('action catalogue is complete, fresh, frozen and has the 14 UI command descriptors', async (t) => {
   const b = await boot(t);
   const actions = b.command.listActions();
-  assert.equal(actions.length, 13);
-  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','controls.setEnabled','controls.clearOverride']);
+  assert.equal(actions.length, 14);
+  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','skill.draft','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','controls.setEnabled','controls.clearOverride']);
   assert.deepEqual(new Set(actions.map((a) => a.group)), new Set(['inbox','skill-manager','controls']));
   for (const a of actions) { assert.equal(Object.isFrozen(a), true); assert.equal(Object.isFrozen(a.required), true); assert.ok(Array.isArray(a.required)); assert.ok(a.uiSwitch.startsWith('ui.')); }
   const again = b.command.listActions(); assert.notEqual(again, actions); assert.deepEqual(again, actions);
@@ -79,7 +79,7 @@ test('memory and experience inbox actions delegate to the real packs and preserv
 
 test('skill commands cover activate/deprecate/retire/restore/revise through the skill pack', async (t) => {
   const b = await boot(t);
-  const draft = b.skill.draft({ name: 'Command Skill', description: 'v1', body: '## Steps\nOne.', tags: ['command'] });
+  const draft = b.command.execute('skill.draft', { name: 'Command Skill', description: 'v1', body: '## Steps\nOne.', tags: ['command'] });
   b.command.execute('skill.activate', { nodeId: draft.id, expectedRevision: 1, reviewer: 'carol' });
   assert.equal(b.skill.get(draft.id).state, 'active');
   b.command.execute('skill.deprecate', { nodeId: draft.id, expectedRevision: b.skill.get(draft.id).revision });

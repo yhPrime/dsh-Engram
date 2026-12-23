@@ -86,3 +86,43 @@ test('skills tab renders external overlay state and sends external.enable then r
   const enable=byItem('0:a').find(n=>n.props['data-engram-command']==='external.enable'); await enable.props.onClick(); await new Promise(r=>setTimeout(r,0));
   const post=calls.find(c=>c.url==='engram-api/command' && c.method==='POST' && c.body && JSON.parse(c.body).action==='external.enable'); assert.ok(post); assert.deepEqual(JSON.parse(post.body),{action:'external.enable',input:{id:'0:a'}}); assert.equal(states[2].status,'ok'); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=skill-manager')).length>=2);
 });
+
+test('skills revise opens an editor and posts complete replacement content', async () => {
+  const states=[]; const setters=[]; let cursor=0; const calls=[]; let effectRuns=0;
+  const useState=(initial)=>{ const i=cursor++; if(!(i in states)) states[i]=(i===0 ? 'skill-manager' : initial); if(!setters[i]) setters[i]=(v)=>{states[i]=typeof v==='function'?v(states[i]):v;}; return [states[i],setters[i]]; };
+  const react={ createElement(type,props,...children){return {type,props:props??{},children};}, useState, useEffect(fn){ if(effectRuns++===0) return fn(); return ()=>{}; } };
+  const view={enabled:true,view:'skill-manager',data:{items:[{id:'sk-1',name:'Old skill',description:'Old description',state:'active',revision:4,tags:['old'],actions:['revise','deprecate','retire']}]}};
+  const fetch=async (url,opts={})=>{ calls.push({url,method:opts.method||'GET',body:opts.body}); if(url.startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
+  const {plugin}=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
+  const render=()=>{cursor=0; return walk(byOwner.main.component());};
+  render(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0)); assert.equal(states[1].status,'ready');
+  let tree=render(); const open=tree.find(n=>n.props && n.props['data-engram-command']==='skill.revise.open'); assert.ok(open); assert.equal(open.children.join(''),'revise');
+  open.props.onClick(); tree=render(); assert.ok(tree.some(n=>n.props && n.props['data-engram-revise-form']==='sk-1'));
+  assert.equal(tree.find(n=>n.props && n.props['data-engram-command']==='skill.revise').props.disabled,true);
+  const change=(key,value)=>{ const t=render(); const field=t.find(n=>n.props && n.props['data-engram-revise-field']===key); assert.ok(field,key); field.props.onChange({target:{value}}); };
+  assert.equal(states[4].name,'Old skill'); assert.equal(states[4].description,'Old description'); assert.equal(states[4].tags,'old'); assert.equal(states[4].body,'');
+  change('name','Revised skill'); change('description','Fresh description'); change('tags','core, tools, '); change('body','## Steps\nDo the new thing.');
+  tree=render(); const save=tree.find(n=>n.props && n.props['data-engram-command']==='skill.revise'); assert.equal(save.props.disabled,false);
+  await save.props.onClick(); await new Promise(r=>setTimeout(r,0));
+  const post=calls.find(c=>c.url==='engram-api/command' && c.method==='POST'); assert.ok(post); assert.deepEqual(JSON.parse(post.body),{action:'skill.revise',input:{nodeId:'sk-1',expectedRevision:4,name:'Revised skill',description:'Fresh description',body:'## Steps\nDo the new thing.',tags:['core','tools']}});
+  assert.equal(states[2].status,'ok'); assert.equal(states[4],null); tree=render(); assert.ok(!tree.some(n=>n.props && n.props['data-engram-revise-form'])); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=skill-manager')).length>=2);
+});
+
+
+test('skills draft template fills the form and posts a typed skill.draft command', async () => {
+  const states=[]; const setters=[]; let cursor=0; const calls=[]; let effectRuns=0;
+  const useState=(initial)=>{ const i=cursor++; if(!(i in states)) states[i]=(i===0 ? 'skill-manager' : initial); if(!setters[i]) setters[i]=(v)=>{states[i]=typeof v==='function'?v(states[i]):v;}; return [states[i],setters[i]]; };
+  const react={ createElement(type,props,...children){return {type,props:props??{},children};}, useState, useEffect(fn){ if(effectRuns++===0) return fn(); return ()=>{}; } };
+  const view={enabled:true,view:'skill-manager',data:{items:[]}};
+  const fetch=async (url,opts={})=>{ calls.push({url,method:opts.method||'GET',body:opts.body}); if(url.startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
+  const {plugin}=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
+  const render=()=>{cursor=0; return walk(byOwner.main.component());};
+  render(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0)); assert.equal(states[1].status,'ready');
+  let tree=render(); let create=tree.find(n=>n.props && n.props['data-engram-command']==='skill.draft'); assert.ok(create); assert.equal(create.props.disabled,true);
+  const template=tree.find(n=>n.props && n.props['data-engram-command']==='skill.template'); assert.ok(template); template.props.onClick(); assert.equal(states[5].name,'My workflow'); assert.ok(states[5].body.includes('## Steps'));
+  const change=(key,value)=>{ const t=render(); const field=t.find(n=>n.props && n.props['data-engram-draft-field']===key); assert.ok(field,key); field.props.onChange({target:{value}}); };
+  change('name','  Release checklist  '); change('tags','ops, release, ');
+  tree=render(); create=tree.find(n=>n.props && n.props['data-engram-command']==='skill.draft'); assert.equal(create.props.disabled,false); await create.props.onClick(); await new Promise(r=>setTimeout(r,0));
+  const post=calls.find(c=>c.url==='engram-api/command' && c.method==='POST'); assert.ok(post); assert.deepEqual(JSON.parse(post.body),{action:'skill.draft',input:{name:'Release checklist',description:'A reusable workflow captured as an Engram skill.',whenToUse:'When this workflow applies.',tags:['ops','release'],body:'## Purpose\nDescribe the outcome.\n\n## Steps\n1. First step.\n2. Second step.'}});
+  assert.equal(states[2].status,'ok'); assert.equal(JSON.stringify(states[5]),JSON.stringify({name:'',description:'',whenToUse:'',tags:'',body:''})); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=skill-manager')).length>=2);
+});
