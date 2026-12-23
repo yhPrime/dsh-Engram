@@ -40,3 +40,17 @@ test('client fetches host View JSON for the active tab and stores its result', a
   cursor=0; byOwner.main.component(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0));
   assert.deepEqual(calls,['engram-api/view?name=star-map']); assert.equal(states[1].status,'ready'); assert.deepEqual(states[1].view,{marker:'hello-from-host'});
 });
+test('controls tab renders real switches and posts controls.setEnabled then reloads View', async () => {
+  const states=[]; const setters=[]; let cursor=0; const calls=[]; let effectRuns=0;
+  const useState=(initial)=>{ const i=cursor++; if(!(i in states)) states[i]=(i===0 ? 'controls' : initial); if(!setters[i]) setters[i]=(v)=>{ states[i]=typeof v==='function'?v(states[i]):v; }; return [states[i],setters[i]]; };
+  const react={ createElement(type,props,...children){return {type,props:props??{},children};}, useState, useEffect(fn){ if(effectRuns++===0) return fn(); return ()=>{}; } };
+  const controlsView={enabled:true,view:'controls',data:{switches:[{id:'ui.star-map.labels',title:'Labels',enabled:false,override:null}]}};
+  const fetch=async (url,opts={})=>{ calls.push({url,method:opts.method||'GET',body:opts.body}); if(url.startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view:controlsView})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
+  const {plugin}=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
+  cursor=0; byOwner.main.component(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0));
+  assert.equal(states[1].status,'ready'); cursor=0; const page=byOwner.main.component(); const tree=walk(page);
+  const row=tree.find(n=>n.props && n.props['data-engram-switch']==='ui.star-map.labels'); assert.ok(row); const btn=walk(row).find(n=>n.props && n.props['data-engram-command']==='controls.setEnabled:ui.star-map.labels'); assert.ok(btn);
+  await btn.props.onClick(); await new Promise(r=>setTimeout(r,0));
+  const post=calls.find(c=>c.url==='engram-api/command'); assert.ok(post); assert.equal(post.method,'POST'); assert.deepEqual(JSON.parse(post.body),{action:'controls.setEnabled',input:{id:'ui.star-map.labels',enabled:true}});
+  assert.equal(states[2].status,'ok'); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=controls')).length>=2);
+});

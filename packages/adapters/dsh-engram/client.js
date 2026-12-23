@@ -1,4 +1,4 @@
-// plan: K8c-2 Client bundle: real sidebar/main slots and Host View JSON data binding.
+// plan: K8c-2 Client bundle: real sidebar/main slots, Host View JSON binding and minimal Controls commands.
 window.__ModuleLoader__.load({
   id: 'dsh-engram',
   factory(require) {
@@ -18,6 +18,8 @@ window.__ModuleLoader__.load({
       const active = state[0]; const setActive = state[1];
       const viewState = useState({ status: 'loading', view: null, error: null });
       const payload = viewState[0]; const setPayload = viewState[1];
+      const command = useState({ status: 'idle', message: '' });
+      const commandState = command[0]; const setCommand = command[1];
       useEffect(() => {
         let cancelled = false;
         setPayload({ status: 'loading', view: null, error: null });
@@ -31,9 +33,27 @@ window.__ModuleLoader__.load({
           .catch((error) => { if (!cancelled) setPayload({ status: 'error', view: null, error: String(error && error.message || error) }); });
         return () => { cancelled = true; };
       }, [active]);
+      async function runCommand(action, input) {
+        setCommand({ status: 'running', message: 'Command: ' + action });
+        try {
+          const response = await fetch('engram-api/command', { method: 'POST', credentials: 'same-origin', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ action, input }) });
+          const result = await response.json().catch(() => null);
+          if (!response.ok || !result || result.ok !== true) throw new Error((result && result.error) || ('HTTP ' + response.status));
+          const fresh = await fetch('engram-api/view?name=' + encodeURIComponent(active), { credentials: 'same-origin', headers: { accept: 'application/json' } });
+          const freshBody = await fresh.json().catch(() => null);
+          if (fresh.ok && freshBody && freshBody.ok === true) setPayload({ status: 'ready', view: freshBody.view, error: null });
+          setCommand({ status: 'ok', message: 'Command accepted: ' + action });
+        } catch (error) { setCommand({ status: 'error', message: 'Command failed: ' + String(error && error.message || error) }); }
+      }
       const body = payload.status === 'loading' ? 'Loading View data…'
         : payload.status === 'error' ? ('View load failed: ' + payload.error)
           : JSON.stringify(payload.view, null, 2);
+      const switches = active === 'controls' && payload.status === 'ready' && payload.view && payload.view.data && Array.isArray(payload.view.data.switches) ? payload.view.data.switches : null;
+      const controls = switches ? h('div', { 'data-engram-controls': '', style: { marginBottom: '12px', maxHeight: '220px', overflow: 'auto' } },
+        ...switches.map((sw) => h('div', { key: sw.id, 'data-engram-switch': sw.id, style: { display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 0' } },
+          h('span', { style: { minWidth: '240px', fontSize: '12px' } }, sw.id + ' = ' + String(sw.enabled)),
+          h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-command': 'controls.setEnabled:' + sw.id, onClick: () => runCommand('controls.setEnabled', { id: sw.id, enabled: !sw.enabled }) }, sw.enabled ? 'Disable' : 'Enable'),
+          sw.override !== null && sw.override !== undefined ? h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-command': 'controls.clearOverride:' + sw.id, onClick: () => runCommand('controls.clearOverride', { id: sw.id }) }, 'Clear override') : null))) : null;
       return h('section', { 'data-engram-client': 'bound', style: { boxSizing: 'border-box', padding: '24px', color: 'inherit', maxWidth: '960px', margin: '0 auto' } },
         h('h1', { style: { fontSize: '20px', fontWeight: 600, margin: '0 0 8px' } }, 'Engram'),
         h('p', { style: { opacity: 0.75, margin: '0 0 16px' } }, 'Host-connected workbench shell.'),
@@ -45,6 +65,8 @@ window.__ModuleLoader__.load({
           }, title))),
         h('div', { role: 'tabpanel', 'data-engram-view-status': payload.status, style: { border: '1px solid currentColor', borderRadius: '8px', padding: '16px', opacity: 0.9 } },
           h('div', { style: { fontWeight: 600, marginBottom: '6px' } }, WORKBENCHES.find(([id]) => id === active)[1]),
+          h('div', { role: 'status', 'data-engram-command-status': commandState.status, style: { fontSize: '12px', marginBottom: '8px' } }, commandState.message),
+          controls,
           h('pre', { style: { margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '520px', overflow: 'auto', fontSize: '12px' } }, body)));
     }
     return {

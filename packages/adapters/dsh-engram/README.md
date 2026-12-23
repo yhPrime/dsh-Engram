@@ -34,4 +34,4 @@ External skill status in the View: when optional config `externalSkillRoots` (ar
 ### Authenticated command route
 
 - `POST /engram-api/command` is registered only with optional `webServer`, with `auth: 'required'`. Body is JSON `{ action, input? }` (64KB limit, application/json only). It delegates to `rt.services.commandApi.execute(action, input ?? {})`, so action allowlist, feature-switch gates, required fields and review rules remain in commandApi.
-- Responses: 200 `{ok:true,result}`, 400 body/unknown/invalid, 405 wrong method, 409 command feature disabled, 413 body too large, 415 wrong content type, 503 runtime not ready. The Client UI does not yet expose command buttons.
+- Responses: 200 `{ok:true,result}`, 400 body/unknown/invalid, 405 wrong method, 409 command feature disabled, 413 body too large, 415 wrong content type, 503 runtime not ready. The Client Controls tab renders switches from the real View and exposes setEnabled / clearOverride buttons; after a command succeeds it refetches the active View and shows command status/errors.
