@@ -20,6 +20,8 @@ window.__ModuleLoader__.load({
       const payload = viewState[0]; const setPayload = viewState[1];
       const command = useState({ status: 'idle', message: '' });
       const commandState = command[0]; const setCommand = command[1];
+      const reviewerState = useState('');
+      const reviewer = reviewerState[0]; const setReviewer = reviewerState[1];
       useEffect(() => {
         let cancelled = false;
         setPayload({ status: 'loading', view: null, error: null });
@@ -54,6 +56,19 @@ window.__ModuleLoader__.load({
           h('span', { style: { minWidth: '240px', fontSize: '12px' } }, sw.id + ' = ' + String(sw.enabled)),
           h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-command': 'controls.setEnabled:' + sw.id, onClick: () => runCommand('controls.setEnabled', { id: sw.id, enabled: !sw.enabled }) }, sw.enabled ? 'Disable' : 'Enable'),
           sw.override !== null && sw.override !== undefined ? h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-command': 'controls.clearOverride:' + sw.id, onClick: () => runCommand('controls.clearOverride', { id: sw.id }) }, 'Clear override') : null))) : null;
+      const itemData = (active === 'inbox' || active === 'skill-manager') && payload.status === 'ready' && payload.view && payload.view.data && Array.isArray(payload.view.data.items) ? payload.view.data.items : null;
+      const actionPrefix = active === 'inbox' ? null : 'skill';
+      const actionUI = itemData ? h('div', { 'data-engram-action-items': '', style: { marginBottom: '12px' } },
+        active === 'inbox' || active === 'skill-manager' ? h('label', { style: { display: 'block', fontSize: '12px', marginBottom: '6px' } }, 'Reviewer ', h('input', { type: 'text', value: reviewer, 'data-engram-reviewer': '', onChange: (event) => setReviewer(event && event.target ? event.target.value : ''), style: { color: 'inherit', background: 'transparent', border: '1px solid currentColor', borderRadius: '4px', padding: '2px 6px' } })) : null,
+        ...itemData.map((item) => {
+          const prefix = item.typeId === 'memory.fact' ? 'memory' : item.typeId === 'experience.lesson' ? 'experience' : 'skill';
+          return h('div', { key: item.id, 'data-engram-item': item.id, style: { padding: '4px 0', borderTop: '1px solid currentColor' } },
+            h('div', { style: { fontSize: '12px', marginBottom: '4px' } }, (item.title || item.name || item.id) + ' · ' + item.state),
+            ...(Array.isArray(item.actions) ? item.actions : []).map((verb) => {
+              const action = prefix + '.' + verb; const needsReviewer = action === 'memory.promote' || action === 'memory.reject' || action === 'skill.activate';
+              return h('button', { key: verb, type: 'button', disabled: commandState.status === 'running' || (needsReviewer && reviewer.trim().length === 0), 'data-engram-command': action, 'data-engram-node': item.id, title: needsReviewer && reviewer.trim().length === 0 ? 'Enter reviewer first' : undefined, onClick: () => runCommand(action, { nodeId: item.id, expectedRevision: item.revision, ...(needsReviewer ? { reviewer: reviewer.trim() } : {}) }), style: { marginRight: '6px' } }, verb);
+            }));
+        })) : null;
       return h('section', { 'data-engram-client': 'bound', style: { boxSizing: 'border-box', padding: '24px', color: 'inherit', maxWidth: '960px', margin: '0 auto' } },
         h('h1', { style: { fontSize: '20px', fontWeight: 600, margin: '0 0 8px' } }, 'Engram'),
         h('p', { style: { opacity: 0.75, margin: '0 0 16px' } }, 'Host-connected workbench shell.'),
@@ -67,6 +82,7 @@ window.__ModuleLoader__.load({
           h('div', { style: { fontWeight: 600, marginBottom: '6px' } }, WORKBENCHES.find(([id]) => id === active)[1]),
           h('div', { role: 'status', 'data-engram-command-status': commandState.status, style: { fontSize: '12px', marginBottom: '8px' } }, commandState.message),
           controls,
+          actionUI,
           h('pre', { style: { margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '520px', overflow: 'auto', fontSize: '12px' } }, body)));
     }
     return {
