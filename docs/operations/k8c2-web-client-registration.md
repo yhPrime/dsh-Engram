@@ -1,0 +1,17 @@
+# K8c-2 真实 Web Client 模块注册验证（round 37）
+
+- 日期：2026-12-23；隔离 DSH_HOME / web profile，仅用临时 junction + bundle 列表，未改真实 profile。
+
+## 发现与修复
+
+- 首次真实 Web 启动：HTTP 200（DeepSeek Harness），但 HTML 的 client module 清单无 dsh-engram；请求 `/plugins/dsh-engram/client.js` 收到 404。
+- 根因：bundle patch row 的 name 原为子路径 `dsh-engram/plugin`。`dsh-client-modules` 只对包根 Loader 行读取 package.json 的 dsh.client；子路径插件不读取 package.json。
+- 修复：package exports 改为 `.` → `./plugin.js`（Host apply/inject/name）、`./core` → `./src/index.js`（原 core 导出从包根移到这里）、`./client` → `./client.js`。cordis.patch.yml row name 改为 `dsh-engram`。
+- 边界/smoke 测试同步为通过 `dsh-engram/core` 导入 core，包根 require.resolve 指向 plugin.js；包内 30/30。
+
+## 修复后的真实 Web 证据
+
+- 新隔离 web profile（bundle 在首次启动前加入）启动成功，日志只打印 local URL。
+- token 鉴权后首页 HTTP 200，长度 51697；HTML 含 `dsh-engram/client.js` 与 dsh-engram 模块 id（修复前 51442、hasEngram false）。
+- 说明 Client bundle 已被真实 DSH Web 模块图发现；仍未在浏览器中执行渲染/交互，也未验证 slot 视觉、theme、数据绑定。Client 仍只是 shell。
+- Host entry 包根导出已随 Web boot 加载（客户端模块被扫描到）；真实 T0/T1 模型会话证据在更早提交的 k8c2-real-session-acceptance.md。

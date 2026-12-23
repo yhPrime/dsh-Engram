@@ -226,7 +226,7 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.description, 'Engram v5 default runtime composition shell');
-  assert.deepEqual(pkg.exports, { '.': './src/index.js', './plugin': './plugin.js', './client': './client.js' });
+  assert.deepEqual(pkg.exports, { '.': './plugin.js', './core': './src/index.js', './client': './client.js' });
   assert.deepEqual(pkg.files, ['src', 'plugin.js', 'host-plugin-core.js', 'host-hooks.js', 'host-skill-provider.js', 'client.js', 'cordis.patch.yml', 'README.md', 'LICENSE']);
   assert.deepEqual(pkg.dsh, { bundle: { patch: './cordis.patch.yml' }, client: { platform: 'web', immediately: true, inject: ['@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-layout'] } });
   assert.deepEqual(pkg.scripts, { test: 'node --test "test/*.test.js"' });
@@ -295,7 +295,7 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
 });
 
 test('public exports, frozen service names, prototype contracts and deep-import blocks', async () => {
-  const mod = await import(ITEM.name);
+  const mod = await import(ITEM.name + '/core');
   const modByPath = await import(pathToFileURL(path.join(SRC_DIR, 'index.js')).href);
   assert.deepEqual(Object.keys(mod).sort(), EXPECTED_EXPORTS);
   assert.equal('default' in mod, false);
@@ -306,7 +306,7 @@ test('public exports, frozen service names, prototype contracts and deep-import 
   for (const deep of ['src/index.js', 'src/other.js', 'package.json', 'README.md', 'test/dsh-engram.test.js', 'test/dsh-engram-adversarial.test.js', 'test/k8c1-package-boundary.test.js']) {
     await assert.rejects(() => import(ITEM.name + '/' + deep), (error) => error && error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED', 'deep import blocked: ' + deep);
   }
-  assert.deepEqual(Object.keys(readPkg().exports), ['.', './plugin', './client']);
+  assert.deepEqual(Object.keys(readPkg().exports), ['.', './core', './client']);
 
   const names = mod.ENGRAM_SERVICE_NAMES;
   assert.equal(Array.isArray(names), true);
@@ -360,7 +360,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   assert.ok(existsSync(linked), 'node_modules link exists');
   assert.equal(realpathSync(linked), realpathSync(PKG_ROOT), 'node_modules link points at the shell package');
   const requireFromRoot = createRequire(path.join(REPO_ROOT, 'package.json'));
-  assert.equal(realpathSync(requireFromRoot.resolve(ITEM.name)), realpathSync(path.join(SRC_DIR, 'index.js')), 'require.resolve maps dsh-engram to src/index.js');
+  assert.equal(realpathSync(requireFromRoot.resolve(ITEM.name)), realpathSync(path.join(PKG_ROOT, 'plugin.js')), 'require.resolve maps dsh-engram to plugin.js');
   assert.equal(existsSync(path.join(PKG_ROOT, 'node_modules')), false, 'no nested node_modules');
 
   const packageTests = globSync('test/*.test.js', { cwd: PKG_ROOT }).map(toPosix).sort();
@@ -478,7 +478,7 @@ test('extracted tarball imports and boots the shell by package name once only th
   }
   assert.equal(existsSync(path.join(target, 'node_modules')), false, 'the tarball must not bundle its own node_modules');
 
-  const probe = 'try { await import("dsh-engram"); process.stdout.write("imported"); } catch (error) { process.stdout.write(String(error && error.code)); }';
+  const probe = 'try { await import("dsh-engram/core"); process.stdout.write("imported"); } catch (error) { process.stdout.write(String(error && error.code)); }';
   writeFileSync(path.join(extracted, 'probe.mjs'), probe + LF);
   const probeResult = spawnSync(process.execPath, ['probe.mjs'], { cwd: extracted, encoding: 'utf8' });
   assert.equal(probeResult.error, undefined);
@@ -507,7 +507,7 @@ test('extracted tarball imports and boots the shell by package name once only th
     "import fs from 'node:fs';",
     "import os from 'node:os';",
     "import path from 'node:path';",
-    "import * as mod from 'dsh-engram';",
+    "import * as mod from 'dsh-engram/core';",
     "assert.deepEqual(Object.keys(mod).sort(), ['ENGRAM_SERVICE_NAMES', 'EngramShellError', 'createEngramRuntime']);",
     "assert.equal('default' in mod, false);",
     "let deep = 'none';",

@@ -9,7 +9,7 @@ Default runtime composition shell for Engram v5. The core module (`src/index.js`
 
 ## DSH Host entry (K8c-2, isolated launch only)
 
-- Package manifest declares `dsh.bundle.patch` and the `./plugin` export. `cordis.patch.yml` inserts a row with id `dsh-engram-v5`, name `dsh-engram/plugin` and dataRoot from `dshHomePath('engram')`.
+- Package manifest declares `dsh.bundle.patch`; the package root `.` is the Host entry (`apply`), while the host-agnostic core is exported as `./core` (previously the root). The bundle patch row uses the package-root name `dsh-engram`, which is required for DSH client-modules to read `dsh.client`; a subpath plugin row would not expose a Client module. `cordis.patch.yml` inserts a row with id `dsh-engram-v5`, name `dsh-engram/plugin` and dataRoot from `dshHomePath('engram')`.
 - `plugin.js` exports `name` and a synchronous `apply(ctx, config)`. It starts the runtime only inside a synchronously registered `ctx.effect`; cleanup disposes the runtime. It does not pass host ctx into inner packages.
 - `plugin.js` resolves DSH's `defineTool` and `createUserMessage` from sibling packages under `DSH_INSTALL_DIR` at activation time (the installed bundle does not share DSH's node_modules), exports `inject = ['tools', 'skills']`, uses `ServerAdapter`'s five tool definitions via a lazy `callTool` that awaits runtime readiness, and registers them with ctx.tools.register synchronously during apply.
 - `host-plugin-core.js` holds the same apply wiring with `defineTool`/`createUserMessage` injected, so a test with a fake ctx and the real kernel verifies registration of 5 tools, T0, T1 from a real active memory, and T2/T3 read after T1.

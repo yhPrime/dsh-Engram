@@ -6,8 +6,8 @@
   "description": "Engram v5 default runtime composition shell",
   "license": "MIT",
   "exports": {
-    ".": "./src/index.js",
-    "./plugin": "./plugin.js",
+    ".": "./plugin.js",
+    "./core": "./src/index.js",
     "./client": "./client.js"
   },
   "files": [
