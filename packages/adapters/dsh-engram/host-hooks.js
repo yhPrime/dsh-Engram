@@ -124,7 +124,12 @@ export function createDshLlmSleepExtractor({ getLlm, getSelection }) {
       else if (chunk?.type === 'usage') usage = chunk.usage;
       else if (chunk?.type === 'finish') finish = chunk.reason;
     }
-    if (finish && finish.kind && finish.kind !== 'stop' && finish.kind !== 'end' && finish.kind !== 'length') throw new Error('host model extraction failed: ' + finish.kind);
+    if (!finish || finish.kind !== 'stop') {
+      const kind = finish && typeof finish.kind === 'string' ? finish.kind : 'missing';
+      const failure = finish && finish.failure && typeof finish.failure === 'object' ? finish.failure : {};
+      const code = typeof failure.code === 'string' ? failure.code : null;
+      throw new Error('host model extraction failed: ' + kind + (code ? ' (' + code + ')' : ''));
+    }
     const items = parseSleepExtractionResponse(text);
     const cleanUsage = {}; if (usage && typeof usage === 'object') for (const key of ['inputTokens', 'outputTokens', 'totalTokens', 'cost']) if (typeof usage[key] === 'number' && Number.isFinite(usage[key]) && usage[key] >= 0) cleanUsage[key] = usage[key];
     return { items, model: selection.model, ...(Object.keys(cleanUsage).length ? { usage: cleanUsage } : {}) };

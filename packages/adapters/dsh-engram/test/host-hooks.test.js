@@ -91,9 +91,23 @@ test('default sleep extractor prompt filters injected messages and parses strict
   const prompt=buildSleepExtractionPrompt(batch); assert.ok(prompt.includes('Biscuit')); assert.equal(prompt.includes('v1.secret'),false); assert.equal(prompt.includes('noise'),false);
   assert.equal(parseSleepExtractionResponse('```json\n{"items":[{"kind":"memory","data":{"text":"Dog is Biscuit"}}, {"kind":"skill","data":{"name":"x","description":"y","body":"z"}}]}\n```').length,2);
   assert.throws(()=>parseSleepExtractionResponse('not json'),/sleep extractor/);
-  let seen; const fakeLlm={ async *stream(opts){ seen=opts; yield {type:'text-delta',text:'{"items":[{"kind":"memory","data":{"text":"Dog is Biscuit"}}]}'}; yield {type:'usage',usage:{inputTokens:5,outputTokens:7,totalTokens:12}}; yield {type:'finish',reason:{kind:'end'}}; } };
+  let seen; const fakeLlm={ async *stream(opts){ seen=opts; yield {type:'text-delta',text:'{"items":[{"kind":"memory","data":{"text":"Dog is Biscuit"}}]}'}; yield {type:'usage',usage:{inputTokens:5,outputTokens:7,totalTokens:12}}; yield {type:'finish',reason:{kind:'stop'}}; } };
   const ex=createDshLlmSleepExtractor({getLlm:async()=>fakeLlm,getSelection:()=>'unused'});
   let error=''; try{ await ex.extract({batch}); }catch(e){ error=e.message; }
   assert.ok(error.includes('default model selection'));
   const ex2=createDshLlmSleepExtractor({getLlm:async()=>fakeLlm,getSelection:()=>({provider:'p',model:'m'})}); const out=await ex2.extract({batch}); assert.equal(out.items.length,1); assert.equal(out.items[0].data.text,'Dog is Biscuit'); assert.equal(out.model,'m'); assert.equal(out.usage.totalTokens,12); assert.equal(seen.provider,'p');
+});
+
+test('default sleep extractor reports host model failure codes and never parses failed streams', async () => {
+  const { createDshLlmSleepExtractor } = await import('../host-hooks.js');
+  const batch={events:[{type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:'hello'}]}}]};
+  const failed={ async *stream(){ yield {type:'text-delta',text:'{"items":[]}'}; yield {type:'finish',reason:{kind:'error',failure:{code:'TRANSPORT',message:'DeepSeek Messages transport failed'}}}; } };
+  const ex=createDshLlmSleepExtractor({getLlm:async()=>failed,getSelection:()=>({provider:'p',model:'m'})});
+  let message=''; try{ await ex.extract({batch}); }catch(e){ message=e.message; } assert.ok(message.includes('error')); assert.ok(message.includes('TRANSPORT'));
+  const aborted={ async *stream(){ yield {type:'finish',reason:{kind:'aborted'}}; } };
+  const ex2=createDshLlmSleepExtractor({getLlm:async()=>aborted,getSelection:()=>({provider:'p',model:'m'})});
+  message=''; try{ await ex2.extract({batch}); }catch(e){ message=e.message; } assert.ok(message.includes('aborted'));
+  const missing={ async *stream(){ yield {type:'text-delta',text:'{"items":[]}'}; } };
+  const ex3=createDshLlmSleepExtractor({getLlm:async()=>missing,getSelection:()=>({provider:'p',model:'m'})});
+  message=''; try{ await ex3.extract({batch}); }catch(e){ message=e.message; } assert.ok(message.includes('missing'));
 });
