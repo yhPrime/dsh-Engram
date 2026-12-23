@@ -57,3 +57,10 @@
 ## 9. round29 安全闸门更正
 
 - 新增 config.replaceOfficialSkills，默认 false：ctx.skills.registerProvider 仅在显式为 true 时注册。原因：官方 dsh-tool-skill 仍在时，共享 registry 的 Engram 候选会被官方全目录/全文加载，绕过 T0–T3；现有 host-wiring 测试改为传 replaceOfficialSkills:true。隔离 P0 停挂后需同时在 opt-in config 显式打开此项才进行替换闭环验证（尚未做）。
+## 10. round31：真实 DSH ctx.skills 消费 Engram provider 证据
+
+- 隔离 sdk profile + --patch：disabled tool-skill、skill-filesystem；insert dsh-engram-v5 config dataRoot=!!js dshHomePath('engram')、replaceOfficialSkills true；insert skill-probe (临时探针插件，inject=['skills'])；新建隔离 dataRoot 并 seed 一条 active skill Probe Skill。
+- 以 dsh.cmd 正确工作目录启动 sdk，3 秒后关闭 stdin，exit=0, stderr 空。
+- 探针 ctx.skills.list({}) 返回 names 含 probe-skill，providers 对应 engram；ctx.skills.get('probe-skill', {}) 返回 provider engram，content 为 '\nPROBE BODY\n'（已剥离 frontmatter）。
+- 同一 list 还包含其他内置 provider：dsh-windows-acl、dsh-office、dsh-official-plugins、dsh-personalized-pages。因此仅证明官方 tool-skill 与 skill-filesystem 在本隔离组合被 disabled；并未替换所有技能来源，不能宣称整个平台 T0 已成立。
+- 未做真实模型请求：未验证官方 dsh-tool-skill 停挂后的会话级 T0 零注入或 /name。
