@@ -11,6 +11,7 @@
 ## 当前状态
 
 - **实现与验收**：K0–K8 已落地，全仓 **838/838** 测试通过（2026-12-23，`node --test "packages/**/*.test.js"`）。当前 `v5/main` 是公开仓库的默认开发线。
+- **里程碑分组**：K0 自持内核；K1 契约、SQLite 与内容仓；K2 schema/registry、GAM 图谱与 write-gate；**K3 `feature-switch-hub` 功能开关清单与 `governance` 来源/证据/评审/运行审计**；K4 三个领域包；K5 检索与披露；K6 睡后整理；K7 View API/UI Shell；K8 Server/Client 适配器与 DSH 外壳。
 - **真实集成**：在隔离 DSH 0.24 环境中完成真实 headless 会话的工具调用、外部技能 T2→T3 披露，以及真实 Web Client 的工作台、双语/local theme、Experience 表单、外部技能首选与审批命令验收。证据见下方文档索引。
 - **交付物形态**：这是私有工作区工程（根包 `private:true`；适配器包版本 `0.1.0-k8.0`），尚未发布到 npm 或正式 v5 Release。真实 desktop profile 的安装/启用由用户授权单独执行；本次交付安装保持未启用。
 - **验证边界**：无模型选择的草稿页中 `/engram show` 成功结果未在 DOM 显示；真实 desktop 最近自动 sleep 候选未复核；部分 Skills/外部技能按钮仍是隔离单测；未做 v4→v5 数据迁移。详见 [真实 Web 验收](docs/operations/k9-real-web-acceptance.md) 与 [项目信息](项目信息.md)，不把待验证项标为完成。
@@ -65,6 +66,48 @@ npm test
 
 v5 与旧实现历史不互通。旧 `main`/`dev` 分支保留为 `archive/pre-v5/main`、`archive/pre-v5/dev`；104 个旧版本标签的原对象已归档到 `archive/pre-v5/v*`。旧 GitHub Releases 保留正文与附件但转为草稿，并改挂归档标签，不再作为当前版本出现在默认仓库页。上面的文档路径均指 v5 活动树；需要回看 0.61.1 时请检出归档引用。
 
+<a id="credits"></a>
+## 借鉴与致谢（鸣谢）
+
+忆痕不是凭空出现的。v5 的代码、目录和数据模型从空树重写，但问题意识、术语、交互和工程取舍来自长期的公开生态实践与前身 0.0–0.61.1 的迭代。这里保留这些来源，不让前人的工作被当成原创。
+
+除明确标注为 v5 实际依赖的条目外，下表主要记录**前身借鉴、历史影响或方向对照**：不表示 v5 仍包含其代码、继续依赖或具备同名功能，更不等于原作者为 v5 背书。旧版完整声明可从 `archive/pre-v5/main` 查看；v5 代码直接内嵌的第三方部分及完整许可正文见 [engram-kernel THIRD_PARTY_NOTICES](packages/engram-kernel/THIRD_PARTY_NOTICES.md) 与 [PROVENANCE](packages/engram-kernel/PROVENANCE.md)。
+
+### 直接内嵌的第三方代码
+
+- [@deepseek-ai/cordis](https://github.com/deepseek-ai) `4.2.1` 与 `@deepseek-ai/cosmokit` `1.10.1`（Copyright © 2021-present Shigma，MIT）：v5 `engram-kernel` 的 `src/vendor/cordis-core.js` 等保留来源说明、修改摘要、MIT 许可全文与 provenance；这是代码复用，不只是思想借鉴。
+- [DeepSeek Harness](https://github.com/deepseek-ai) 的公开插件 SDK 与文档：v5 的 Host/Client 双半结构、`dsh.client` bundle、slots、locale 服务、`--dsw-alias-*` theme token、DSH skill provider 契约与真实隔离宿主验收直接建立在其接口上。
+
+### 设计、方法与交互来源
+
+| 来源 | 借鉴了什么 | 与 v5 的关系 |
+|---|---|---|
+| [asdfd3/3d-memory-sea](https://github.com/asdfd3/3d-memory-sea) | 星海式关系图：球面簇布局、三维透视、轨道旋转/滚轮推拉、深度遮挡、流光与景深 | 前身 0.9.0 起的图谱可视化启发；v5 星图重新实现，不是复制源码 |
+| [Yuuyuko-uu/dsh-xingxi](https://github.com/Yuuyuko-uu/dsh-xingxi) | 悬停只亮邻居、越新越亮的新近度表达、镜头自动适配 | 前身 0.10.0 起的交互参考；v5 重新设计可视化，不宣称照搬其实现 |
+| dsh-superAgent-yh（同作者） | 控制台顶部品牌行、浮动横向页签及留白体系 | 前身 0.48.0 起的外壳样式来源；v5 工作台按 DSH slots 与运行时主题重新实现 |
+| [omdsh-dev/dsh-mnemon](https://github.com/omdsh-dev/dsh-mnemon) | 早年作为其记忆空间 Provider 的经历；分类型、按簇召回、经验与技能分层的早期思路 | 前身沿革；v0.11 起解耦、v5 不依赖它，且数据模型不兼容 |
+| [libiwolve/dsh-experience-library](https://github.com/libiwolve/dsh-experience-library) | 程序性经验与陈述性记忆的区分；清单可见→触发读取→抽样验证的三层检验；空闲派活仅作调研 | v5 将经验独立为领域包并建立证据门槛，不表示实现了空闲派活 |
+| [creativedswork/dsh-expmem](https://github.com/creativedswork/dsh-expmem) | 信任状态、取代关系只追加不改写；新近/重要/相关三因子讨论 | v5 以 GAM 修订、治理证据和状态迁移延续这些原则；未采用其打分实现 |
+| [pk14742952-AD/dsh-host-rsi](https://github.com/pk14742952-AD/dsh-host-rsi) | L1/L2/L3 信号阶梯、未验证内容先隔离的取舍 | 前身反馈分层参考；v5 使用独立证据、stance 与 helped/hurt/neutral 结果，不沿用其分级实现 |
+| [GIT121995/dsh-memory-gate](https://github.com/GIT121995/dsh-memory-gate) | “检索到 ≠ 注入”；用后反馈修正可信度 | v5 的 T0–T3 渐进披露、显式 open/read 与经验结果反馈的方向来源 |
+| [superSizzzz/dsh-pitfalls](https://github.com/superSizzzz/dsh-pitfalls) | 现象/根因/解法的失败经验结构；“宁可空手也不给错答案”的阈值立场 | 前身失败经验与检索克制的参考；v5 以预算拒绝、证据与披露门槛表达同类立场 |
+| [zilliztech/memsearch](https://github.com/zilliztech/memsearch) | memory → skill 自进化路线对照 | v5 睡后整理产候选/草案、不自动批准的方向参照，并非 v5 依赖 |
+| [EvoMap/evolver-dsh-plugin](https://github.com/EvoMap/evolver-dsh-plugin) | 按证据级别评估策略，保留 outcome 与用后反馈 | v5 独立证据计数、真实结果与生命周期门控的概念来源之一 |
+| [babushkai/jitrl-skill](https://github.com/babushkai/jitrl-skill) | JitRL 在 Claude Code 侧的形态说明：双索引、episode 加权、动态阈值、近似 logit 调整 | 前身召回研究的对照；v5 检索为独立实现，不宣称采用该算法 |
+| [Phant0Meow/dsh-meow-memory](https://github.com/Phant0Meow/dsh-meow-memory) | 多层记忆与 lesson 分层、dream 整理调度思路 | 前身分层与睡后整理的启发；v5 的会话完成来源、候选隔离与独立领域包是重新实现 |
+| [bugtakue/dsh-ronge-adaptive-skill-archive](https://github.com/bugtakue/dsh-ronge-adaptive-skill-archive) | 技能推荐、经验权重学习与探索配额的方向对照 | 方向参考；v5 技能管理是显式生命周期与来源披露，不宣称具备自动推荐或探索配额 |
+| JitRL：Just-in-Time Reinforcement Learning | 状态抽象、折扣回报、非参数 critic、Â = Q̂ − V̂（[arXiv:2601.18510](https://arxiv.org/abs/2601.18510)） | 旧 `kernel.js` 排序的数学参考；v5 不再沿用旧 kernel、`engram_recall` 或其排序公式 |
+| 前身 `dsh-exp-lib-provider`（同作者） | `exp-lib.json` 存储格式、反馈学习率、退休/取代语义的早期实践 | 历史沿革；v5 是全新 GAM/SQLite 数据底座，不提供旧格式兼容路径，也不做自动迁移 |
+
+表中旧能力只作历史说明，不是当前能力宣称；v5 的实际能力、依赖与验证边界以本 README 上半部和验收文档为准。
+
+### 历史沿革
+
+1. `dsh-exp-lib-provider`：作为 dsh-mnemon 的记忆空间 Provider，只提供数据面。
+2. `dsh-engram` 0.1–0.10：独立成引擎与控制台外壳两个插件。
+3. `dsh-engram` 0.11 起：合并为单插件，与 dsh-mnemon 解耦。
+4. `dsh-engram` v5：按重构总图在独立 `v5/main` 从空树重建，旧实现保留在 `archive/pre-v5/*` 与归档标签中。
+
 ## License
 
-MIT。旧 Cordis 蓝本的归属与许可见 [engram-kernel 的说明](packages/engram-kernel/README.md) 与仓库 LICENSE。
+MIT。v5 内嵌第三方代码的许可全文与修改说明见 [engram-kernel THIRD_PARTY_NOTICES](packages/engram-kernel/THIRD_PARTY_NOTICES.md)、[PROVENANCE](packages/engram-kernel/PROVENANCE.md) 及 [engram-kernel 的说明](packages/engram-kernel/README.md)；仓库整体许可见 [LICENSE](LICENSE)。

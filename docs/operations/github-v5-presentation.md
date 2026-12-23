@@ -22,18 +22,18 @@
 6. **文档**：根 README 重写为当前 v5 的状态、能力、包结构、测试、真实集成、已知边界、文档索引、旧版本归档与许可；ADR-0000 增补远端归档实际命名空间；全部本地文档链接逐项验在。
 7. **未变**：`main` 本地历史、真实 desktop profile 安装 `0.1.0-k8.0` 保持未启用；本地未跟踪 `docs/API key/` 不在提交。
 
-## 尚待用户手动执行（工具安全网拦截）
+## 用户手动收尾与复核
 
-- 归档引用已经完整保留，但原 104 个 `refs/tags/v*` 短名还没删除：`git push --delete` 被 DSH 工具安全网（git.push-delete）拒绝，要求由用户手动运行，不绕过。当前远端有 208 个基础标签引用（104 原 v* + 104 archive/pre-v5/v*）；旧 Releases 已全部隐藏，所以默认仓库页/Releases 页已不展示旧版，仅标签列表仍有旧短名。
-- 请用户在仓库根目录 PowerShell 手动执行（只匹配 refs/tags/v*，不匹配 archive/pre-v5/*）：
+- 工具安全网曾以 `BLOCKED git.push-delete` 拦截原标签删除，已交用户手动执行，未绕过。用户告知“运行完了”后复扫 `git ls-remote --tags origin`：只剩 104 个 `archive/pre-v5/v*` 基础标签引用（含 peeled 行共 208 行），原版 `refs/tags/v*` 短名为 0。
+- 复核 heads 仍只有 `v5/main` 与 `archive/pre-v5/main`、`archive/pre-v5/dev`；本地 `HEAD` 与 `origin/v5/main` 的代码提交 `e7c1c4a` 一致。公开呈现整理完成。
 
-```powershell
-$refs = git ls-remote --tags origin "refs/tags/v*" | ForEach-Object { ($_ -split "`t")[1] } | Where-Object { $_ -notlike '*^{}' }
-git push --atomic origin --delete @refs
-```
+## 遗漏与补正：README 鸣谢
 
-- 执行后预期 `git ls-remote --tags origin` 只剩 104 个 `archive/pre-v5/v*`（含 peeled 行共208行）；随后可移除本文“尚待”标记并复扫。
+- 用户浏览 GitHub 上 `v5/main` 的 Markdown 时指出：结尾的“鸣谢”没加。复核旧默认线 `4d511c08157717c3e4d6416226272ac7fe6b5d0f` 的 README，确有 17 项“借鉴与致谢”；v5 README 重写时遗漏了这一整节，确属漏项，不是有意删去归属。
+- 在 v5 [README](../../README.md) 的旧版本归档之后、License 之前补回“借鉴与致谢（鸣谢）”：17 项来源及原链接全部保留，逐项改写为历史影响/方向对照与 v5 实际关系，明确前身能力不等于 v5 能力。另列出 v5 真正内嵌的 `@deepseek-ai/cordis`／`@deepseek-ai/cosmokit` 修改代码及 DSH 公开接口，指向 kernel 的许可全文与 provenance；许可说明改为直接链接这些活文件。
+- 同次回归还暴露上一轮 README 重写遗漏了既有回归要求的 K3 阶段名及 `feature-switch-hub`、`governance` 两包归属（测试实际报红 1 项）。已在“当前状态”补准确里程碑分组，不改测试断言；复跑全仓 **838/838** 通过。
+- 没有把旧版具体模块、公式或能力冒充为 v5 现实现；没有改归档 refs、历史 Release 草稿正文、标签对象或旧版本快照。
 
 ## 回滚材料
 
-- 远程元数据备份目录与本地工作树独立；恢复 heads 可从备份 SHA 创建 refs；Releases 可依备份 ID 恢复 tag_name 与 draft:false；标签原短名始终未丢失。旧分支与旧标签保留完整 Git 历史，未做 force-push 或改写既有提交。
+- 远程元数据备份 `%TEMP%\engram-github-pre-v5-archive-5e245fa4` 独立于工作树，包含整理前 heads/tags 与 Releases API 元数据；归档标签和草稿 Releases 保全历史。删除的原标签短名可按备份 SHA 重新创建，实际恢复操作需按安全网要求由用户决定并执行；未做 force-push 或改写既有提交。
