@@ -57,3 +57,24 @@ test('invalid external command inputs fail with stable errors and no state chang
   assert.throws(() => executeExternalSkillCommand({ external: f.external, action: 'external.ignore', input: { id: 'missing' } }), (e) => e.code === 'EXTERNAL_SKILL_NOT_FOUND');
   assert.equal(externalStateFor(f.external).entries[0].status, 'active');
 });
+test('external.prefer persists a shadowed winner, rewires shadows and never bypasses tightened states', (t) => {
+  const root=fs.mkdtempSync(path.join(TMP,'engram-ext-prefer-')); t.after(()=>{ try{fs.rmSync(root,{recursive:true,force:true});}catch{} });
+  const roots=[path.join(root,'one'),path.join(root,'two'),path.join(root,'three')];
+  roots.forEach((dir,i)=>{ const d=path.join(dir,'skill-'+i); fs.mkdirSync(d,{recursive:true}); fs.writeFileSync(path.join(d,'SKILL.md'),'---\nname: Same External\ndescription: duplicate '+(i+1)+'\n---\nBODY-'+i+'\n'); });
+  const external={roots,stateFile:path.join(root,'state.json'),disabledSkills:[],maxDepth:4};
+  let s=externalStateFor(external); assert.equal(s.entries.length,3); let first=s.entries[0], second=s.entries[1], third=s.entries[2];
+  assert.equal(first.status,'active'); assert.equal(second.status,'shadowed'); assert.equal(third.status,'shadowed'); assert.equal(second.shadowedBy,first.id); assert.equal(third.shadowedBy,first.id);
+  let out=executeExternalSkillCommand({external,action:'external.prefer',input:{id:second.id}});
+  assert.equal(out.changed,true); const chosen=out.state.entries.find(e=>e.id===second.id); assert.equal(chosen.status,'active'); assert.equal(chosen.effective,true); assert.equal(chosen.shadowedBy,undefined);
+  assert.equal(out.state.entries.find(e=>e.id===first.id).status,'shadowed'); assert.equal(out.state.entries.find(e=>e.id===first.id).shadowedBy,second.id); assert.equal(out.state.entries.find(e=>e.id===third.id).shadowedBy,second.id);
+  assert.deepEqual(readExternalState(external.stateFile).preferred,[second.id]); assert.deepEqual(externalStateFor(external).entries.map(e=>e.status),['shadowed','active','shadowed']);
+  out=executeExternalSkillCommand({external,action:'external.prefer',input:{id:second.id}}); assert.equal(out.changed,false); assert.equal(out.state.entries.find(e=>e.id===second.id).status,'active');
+  out=executeExternalSkillCommand({external,action:'external.prefer',input:{id:third.id}}); assert.equal(out.changed,true); assert.equal(out.state.entries.find(e=>e.id===third.id).status,'active'); assert.equal(out.state.entries.find(e=>e.id===first.id).shadowedBy,third.id); assert.equal(out.state.entries.find(e=>e.id===second.id).shadowedBy,third.id); assert.deepEqual(readExternalState(external.stateFile).preferred,[third.id]);
+  fs.appendFileSync(path.join(roots[1],'skill-1','SKILL.md'),'changed\n'); s=externalStateFor(external); assert.equal(s.entries.find(e=>e.id===second.id).status,'changed'); assert.equal(s.entries.find(e=>e.id===third.id).status,'active');
+  assert.throws(()=>executeExternalSkillCommand({external,action:'external.prefer',input:{id:second.id}}),e=>e.code==='EXTERNAL_SKILL_NOT_ACTIVE');
+  out=executeExternalSkillCommand({external,action:'external.acceptChanges',input:{}}); assert.equal(out.state.entries.find(e=>e.id===third.id).status,'active'); assert.equal(out.state.entries.find(e=>e.id===second.id).status,'shadowed'); assert.deepEqual(readExternalState(external.stateFile).preferred,[third.id]);
+  assert.throws(()=>executeExternalSkillCommand({external,action:'external.prefer',input:{id:first.id,extra:true}}),e=>e.code==='EXTERNAL_SKILL_INVALID');
+});
+test('readExternalState defaults missing preferred to an empty list', (t) => {
+  const root=fs.mkdtempSync(path.join(TMP,'engram-ext-compat-')); t.after(()=>{ try{fs.rmSync(root,{recursive:true,force:true});}catch{} }); const file=path.join(root,'state.json'); fs.writeFileSync(file,JSON.stringify({v:1,digests:{},ignored:['x'],disabled:['y']})); assert.deepEqual(readExternalState(file),{digests:{},ignored:['x'],disabled:['y'],preferred:[]});
+});
