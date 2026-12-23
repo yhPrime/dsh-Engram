@@ -245,6 +245,7 @@ test('client shell uses DSH alias theme classes and token stylesheet across ligh
   const css=tree.find(n=>n.type==='style').children.join('');
   for(const token of ['--dsw-alias-label-primary','--dsw-alias-label-secondary','--dsw-alias-bg-layer-1','--dsw-alias-bg-layer-2','--dsw-alias-card-fill','--dsw-alias-card-fill-hover','--dsw-alias-border-l2','--dsw-alias-border-l3']) assert.ok(css.includes(token),token);
   for(const selector of ['.engram-hero','.engram-tabs','.engram-tab','.engram-workbench','.engram-card','.engram-badge','.engram-canvas-wrap','.engram-detail','.engram-toolbar']) assert.ok(css.includes(selector),selector);
+  assert.match(css, /\.engram-shell\s*\{[^}]*box-sizing:\s*border-box/, 'root must include its own padding in the 100% width at host-constrained widths');
   assert.ok(css.includes('[data-engram-client] button:hover:not(:disabled)'));
   assert.ok(css.includes('[data-engram-client] button:disabled'));
   assert.ok(css.includes('[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select'));
