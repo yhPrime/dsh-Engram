@@ -59,7 +59,9 @@ test('controls tab renders real switches and posts controls.setEnabled then relo
   const {plugin}=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
   cursor=0; byOwner.main.component(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0));
   assert.equal(states[1].status,'ready'); cursor=0; const page=byOwner.main.component(); const tree=walk(page);
-  const row=tree.find(n=>n.props && n.props['data-engram-switch']==='ui.star-map.labels'); assert.ok(row); const btn=walk(row).find(n=>n.props && n.props['data-engram-command']==='controls.setEnabled:ui.star-map.labels'); assert.ok(btn);
+  const controls=tree.find(n=>n.type && n.type.name==='ControlsPanel'); assert.ok(controls,'Controls workbench is a dedicated component');
+  const panelTree=walk(controls.type(controls.props));
+  const row=panelTree.find(n=>n.props && n.props['data-engram-switch']==='ui.star-map.labels'); assert.ok(row); const btn=walk(row).find(n=>n.props && n.props['data-engram-command']==='controls.setEnabled:ui.star-map.labels'); assert.ok(btn);
   await btn.props.onClick(); await new Promise(r=>setTimeout(r,0));
   const post=calls.find(c=>c.url==='engram-api/command'); assert.ok(post); assert.equal(post.method,'POST'); assert.deepEqual(JSON.parse(post.body),{action:'controls.setEnabled',input:{id:'ui.star-map.labels',enabled:true}});
   assert.equal(states[2].status,'ok'); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=controls')).length>=2);
@@ -235,25 +237,95 @@ test('experience evidence form disables attachment without sources and handles a
   tree=render(); assert.ok(tree.some(n=>n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-experience-empty')));
 });
 
-test('client shell surfaces, controls and state styles use DSH alias theme tokens across light and dark', () => {
+test('client shell uses DSH alias theme classes and token stylesheet across light and dark', () => {
   const react={ createElement(type,props,...children){ return {type,props:props??{},children}; }, useState(v){ return [v,()=>{}]; } };
   const {plugin}=loadModule(react); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
   const tree=walk(byOwner.main.component()); const root=tree.find(n=>n.props && n.props['data-engram-client']==='bound'); assert.ok(root);
-  assert.equal(root.props['data-engram-theme'],'dsh-alias-tokens');
-  assert.equal(root.props.style.color,'var(--dsw-alias-label-primary)');
-  assert.equal(root.props.style.background,'var(--dsw-alias-bg-base)');
-  assert.equal(root.props.style.border,'1px solid var(--dsw-alias-border-l2)');
+  assert.equal(root.props['data-engram-theme'],'dsh-alias-tokens'); assert.equal(root.props.className,'engram-shell');
   const css=tree.find(n=>n.type==='style').children.join('');
-  for(const token of ['--dsw-alias-label-primary','--dsw-alias-label-secondary','--dsw-alias-bg-layer-2','--dsw-alias-card-fill','--dsw-alias-card-fill-hover','--dsw-alias-border-l3']) assert.ok(css.includes(token),token);
+  for(const token of ['--dsw-alias-label-primary','--dsw-alias-label-secondary','--dsw-alias-bg-layer-1','--dsw-alias-bg-layer-2','--dsw-alias-card-fill','--dsw-alias-card-fill-hover','--dsw-alias-border-l2','--dsw-alias-border-l3']) assert.ok(css.includes(token),token);
+  for(const selector of ['.engram-hero','.engram-tabs','.engram-tab','.engram-workbench','.engram-card','.engram-badge','.engram-canvas-wrap','.engram-detail','.engram-toolbar']) assert.ok(css.includes(selector),selector);
   assert.ok(css.includes('[data-engram-client] button:hover:not(:disabled)'));
   assert.ok(css.includes('[data-engram-client] button:disabled'));
   assert.ok(css.includes('[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select'));
   assert.equal(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css),false,'no literal colors in the injected stylesheet');
   const tabs=tree.filter(n=>n.props && n.props.role==='tab'); assert.equal(tabs.length,6);
-  assert.equal(tabs[0].props.style.background,'var(--dsw-alias-bg-layer-2)');
-  assert.equal(tabs[0].props.style.border,'1px solid var(--dsw-alias-border-l3)');
-  assert.equal(tabs[1].props.style.color,'var(--dsw-alias-label-secondary)');
-  assert.equal(tree.find(n=>n.type==='p').props.style.color,'var(--dsw-alias-label-secondary)');
-  const panel=tree.find(n=>n.props && n.props.role==='tabpanel'); assert.equal(panel.props.style.background,'var(--dsw-alias-bg-layer-1)'); assert.equal(panel.props.style.color,'var(--dsw-alias-label-primary)');
-  const pre=tree.find(n=>n.type==='pre'); assert.equal(pre.props.style.background,'var(--dsw-alias-bg-layer-2)'); assert.equal(pre.props.style.border,'1px solid var(--dsw-alias-border-l2)');
+  assert.ok(tabs.every(tab=>tab.props.className==='engram-tab')); assert.equal(tabs[0].props['aria-selected'],'true'); assert.equal(tabs[1].props['aria-selected'],'false');
+  assert.equal(tree.find(n=>n.type==='h1' && n.props.className==='engram-title').children.join(''),'Engram');
+  const subtitle=tree.find(n=>n.type==='p' && n.props.className==='engram-subtitle'); assert.equal(subtitle.props.className,'engram-subtitle'); assert.ok(subtitle.children.join('').length>0);
+  assert.ok(tree.some(n=>n.type==='button' && n.children.join('')==='Refresh'));
+});
+
+function uiHarness(active, view, extra = {}) {
+  const states = [active, { status: 'ready', view, error: null }]; const setters = []; const refs = []; const pending = []; const cleanups = []; let cursor = 0; let pageHooks = 0;
+  const react = {
+    createElement(type, props, ...children) { return { type, props: props ?? {}, children }; },
+    useState(initial) { const i = cursor++; if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial; if (!setters[i]) setters[i] = (v) => { states[i] = typeof v === 'function' ? v(states[i]) : v; }; return [states[i], setters[i]]; },
+    useRef(initial) { const i = cursor++; if (!(i in refs)) refs[i] = { current: initial }; return refs[i]; },
+    useEffect(fn) { pending.push(fn); },
+  };
+  const { plugin } = loadModule(react, extra); const { ctx, regs } = fakeCtx(); plugin.apply(ctx); const page = regs.find((r) => r.owner === 'main').value.component;
+  return { states, setters, refs, pending, react, page,
+    renderPage() { cursor = 0; const out = page(); pageHooks = cursor; const tree = walk(out); pending.length = 0; return tree; },
+    renderChild(element) { cursor = pageHooks; pending.length = 0; const out = element.type(element.props); return walk(out); },
+    commit() { for (const c of cleanups.splice(0)) c(); for (const fn of pending.splice(0)) { const c = fn(); if (typeof c === 'function') cleanups.push(c); } },
+  };
+}
+function expandFunction(element) { assert.equal(typeof element.type, 'function'); return walk(element.type({ ...element.props, children: element.children.length === 1 ? element.children[0] : element.children })); }
+function fakeCanvas() {
+  const ops = []; const arcs = []; const texts = [];
+  const ctx = {
+    clearRect(...a) { ops.push(['clearRect', ...a]); }, save() { ops.push(['save']); }, restore() { ops.push(['restore']); }, beginPath() {}, closePath() {}, fill() { ops.push(['fill']); }, stroke() { ops.push(['stroke']); },
+    moveTo(...a) { ops.push(['moveTo', ...a]); }, lineTo(...a) { ops.push(['lineTo', ...a]); }, arc(...a) { arcs.push(a); ops.push(['arc', ...a]); }, ellipse(...a) { ops.push(['ellipse', ...a]); }, fillText(text, x, y) { texts.push([text, x, y]); ops.push(['text', text]); },
+  };
+  const canvas = { width: 960, height: 560, getContext(kind) { assert.equal(kind, '2d'); return ctx; }, getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 560 }; } };
+  return { canvas, ctx, ops, arcs, texts };
+}
+function starView() {
+  return { enabled: true, view: 'star-map', data: {
+    root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' },
+    themes: [{ id: 'theme-work', theme: 'work', label: 'Work', shape: 'dodecahedron', count: 2 }, { id: 'theme-life', theme: 'life', label: 'Life', shape: 'dodecahedron', count: 1 }],
+    nodes: [
+      { id: 'memory-1', typeId: 'memory.fact', schemaVersion: 1, state: 'active', revision: 4, title: 'Release checklist', theme: 'work', themeId: 'theme-work', shape: 'octahedron', updatedAt: '2026-12-23T12:00:00.000Z' },
+      { id: 'experience-1', typeId: 'experience.lesson', schemaVersion: 1, state: 'verified', revision: 2, title: 'Verify backups', theme: 'work', themeId: 'theme-work', shape: 'cube', updatedAt: '2026-12-23T12:01:00.000Z' },
+      { id: 'skill-1', typeId: 'skill.entry', schemaVersion: 1, state: 'active', revision: 3, title: 'Release handbook', theme: 'life', themeId: 'theme-life', shape: 'icosahedron', updatedAt: '2026-12-23T12:02:00.000Z' },
+    ],
+    edges: [{ id: 'edge-1', fromId: 'memory-1', toId: 'skill-1', relation: 'related-to' }],
+  }, starSwitches: [
+    { id: 'ui.star-map.labels', enabled: false }, { id: 'ui.star-map.layers', enabled: true }, { id: 'ui.star-map.relations', enabled: true },
+    { id: 'ui.star-map.motion', enabled: false }, { id: 'ui.star-map.breathing', enabled: false }, { id: 'ui.star-map.stardust', enabled: false },
+  ] };
+}
+
+test('star map draws the real graph on canvas, respects text-free default labels, switches layout and selects a node', () => {
+  const frames = []; let cancelled = 0; const raf = { requestAnimationFrame(fn) { frames.push(fn); return frames.length; }, cancelAnimationFrame() { cancelled += 1; } }; const harness = uiHarness('star-map', starView(), raf); const tree = harness.renderPage();
+  assert.equal(tree.some((n) => n.type === 'pre'), false, 'the raw JSON debug shell is gone');
+  const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host); assert.equal(host.props.data.nodes.length, 3); assert.equal(host.props.switchMap['ui.star-map.labels'], false);
+  const first = fakeCanvas(); const starTree = harness.renderChild(host); const canvasNode = starTree.find((n) => n.type === 'canvas'); assert.ok(canvasNode); assert.equal(canvasNode.props['data-engram-star-map'], 'true');
+  assert.equal(canvasNode.props['data-engram-star-layout-selected'], 'orbit'); canvasNode.props.ref.current = first.canvas; harness.commit();
+  assert.equal(first.texts.length, 0, 'labels off draws no text'); assert.ok(first.arcs.length >= 3, 'theme/node shapes are drawn'); assert.ok(first.ops.filter((o) => o[0] === 'ellipse').length >= 6, 'orbit rings for two themes'); assert.ok(first.ops.some((o) => o[0] === 'moveTo'));
+  const flags = starTree.filter((n) => n.props && n.props['data-engram-star-switch']); assert.equal(flags.length, 6); assert.deepEqual(flags.map((n) => n.props['aria-pressed']), ['false', 'true', 'true', 'false', 'false', 'false']);
+  const movingHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.motion': true } } }; const motionTree = harness.renderChild(movingHost); const mc = fakeCanvas(); motionTree.find((n) => n.type === 'canvas').props.ref.current = mc.canvas; harness.commit(); assert.equal(frames.length, 1);
+  const before = mc.ops.length; frames[0](250); assert.ok(mc.ops.length > before, 'animation frame redraws'); harness.commit(); assert.equal(cancelled, 1, 'effect cleanup cancels the pending frame');
+  const staticTree = harness.renderChild(host); const glow = first.arcs.find((a) => a[2] >= 16); assert.ok(glow); staticTree.find((n) => n.type === 'canvas').props.onClick({ clientX: glow[0], clientY: glow[1] });
+  const picked = harness.renderChild(host); const detail = picked.find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-star-detail')); assert.ok(detail); assert.ok(detail.props['data-engram-star-detail'].length > 0); assert.ok(walk(detail).some((n) => n.children.join('').includes('Release checklist') || n.children.join('').includes('Verify backups') || n.children.join('').includes('Release handbook')));
+  picked.find((n) => n.props && n.props['data-engram-star-layout'] === 'layers').props.onClick(); const layeredHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.labels': true } } }; const layered = harness.renderChild(layeredHost); const second = fakeCanvas(); const canvas2 = layered.find((n) => n.type === 'canvas'); assert.equal(canvas2.props['data-engram-star-layout-selected'], 'layers'); canvas2.props.ref.current = second.canvas; harness.commit(); assert.ok(second.texts.length > 0, 'labels on draws theme/node text'); assert.ok(second.texts.some((t) => t[0] === 'Release checklist' || t[0] === 'Verify backups' || t[0] === 'Release handbook')); assert.notDeepEqual(second.arcs.slice(0, 3), first.arcs.slice(0, 3), 'layered layout changes node positions');
+  const toggles = []; const controlled = { ...host, props: { ...host.props, onToggle: (id, enabled) => toggles.push([id, enabled]) } }; const ctree = harness.renderChild(controlled); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.labels').props.onClick(); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.relations').props.onClick(); assert.deepEqual(toggles, [['ui.star-map.labels', true], ['ui.star-map.relations', false]]);
+});
+
+test('knowledge tree, inbox summary and runtime trace render structured themed panels rather than raw View JSON', () => {
+  const treeData = { themes: [{ themeId: 'theme-work', theme: 'work', label: 'Work', count: 2, children: [{ typeId: 'memory.fact', label: 'memory', shape: 'octahedron', count: 1, nodes: [{ id: 'memory-1', title: 'Release checklist', state: 'active', revision: 4 }] }, { typeId: 'experience.lesson', label: 'experience', shape: 'cube', count: 1, nodes: [{ id: 'experience-1', title: 'Verify backups', state: 'verified', revision: 2 }] }] }] };
+  const treeH = uiHarness('knowledge-tree', { enabled: true, view: 'knowledge-tree', data: treeData }); const treeRoot = treeH.renderPage(); const treeHost = treeRoot.find((n) => n.type && n.type.name === 'KnowledgeTreePanel'); assert.ok(treeHost); const treeView = walk(treeHost.type(treeHost.props)); assert.ok(treeView.some((n) => Object.prototype.hasOwnProperty.call(n.props || {}, 'data-engram-tree'))); assert.ok(treeView.some((n) => n.props && n.props['data-engram-theme-card'] === 'theme-work')); assert.ok(walk(treeView).some((n) => n.children.join('') === 'Release checklist')); assert.ok(walk(treeView).some((n) => n.children.join('') === 'Verify backups'));
+  const inboxH = uiHarness('inbox', { enabled: true, view: 'inbox', data: { total: 2, items: [{ id: 'memory-1', typeId: 'memory.fact', state: 'candidate', revision: 1, title: 'Candidate memory', actions: [] }, { id: 'skill-1', typeId: 'skill.entry', state: 'draft', revision: 1, title: 'Draft skill', actions: [] }] } }); const inboxRoot = inboxH.renderPage(); const inboxHost = inboxRoot.find((n) => n.type && n.type.name === 'InboxSummary'); assert.ok(inboxHost); const summary = walk(inboxHost.type(inboxHost.props)); assert.ok(summary.some((n) => n.props && n.props.className === 'engram-grid')); assert.equal(summary.filter((n) => n.props && String(n.props.className).includes('engram-card')).length, 2); assert.ok(walk(summary).some((n) => n.children.join('') === 'Memory')); assert.ok(walk(summary).some((n) => n.children.join('') === 'Skill')); assert.equal(inboxRoot.some((n) => n.type === 'pre'), false);
+  const traceH = uiHarness('runtime-trace', { enabled: true, view: 'runtime-trace', data: { runs: [{ id: 'run-42', kind: 'sleep', status: 'failed', startedAt: '2026-12-23T12:00:00.000Z', endedAt: '2026-12-23T12:00:01.250Z', error: 'model timeout', stats: { items: 0, skipped: 2, nested: true } }, { id: 'run-43', kind: 'sleep', status: 'succeeded', startedAt: '2026-12-23T12:05:00.000Z', endedAt: null, stats: {} }], outbox: [{ id: 'o1', eventType: 'node.updated', subjectId: 'memory-1', revision: 5, createdAt: '2026-12-23T12:00:02.000Z' }] } }); const traceRoot = traceH.renderPage(); const traceHost = traceRoot.find((n) => n.type && n.type.name === 'TracePanel'); assert.ok(traceHost); const trace = walk(traceHost.type(traceHost.props)); assert.ok(trace.some((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-trace'))); const runs = trace.filter((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-run')); assert.deepEqual(runs.map((n) => n.props['data-engram-run']), ['run-42', 'run-43']); assert.ok(walk(runs[0]).some((n) => n.children.join('') === 'failed')); assert.ok(walk(runs[0]).some((n) => String(n.children?.join('') || '').includes('model timeout'))); assert.ok(walk(runs[0]).some((n) => n.children.join('') === 'items: 0')); assert.ok(walk(runs[0]).some((n) => n.children.join('') === 'skipped: 2')); assert.ok(walk(trace).some((n) => n.children.join('') === 'node.updated')); assert.ok(walk(trace).some((n) => n.children.join('') === 'memory-1')); assert.ok(walk(trace).some((n) => n.children.join('').includes('revision 5')));
+});
+
+test('disabled, empty and error workbench states render as theme-aware guidance instead of JSON', () => {
+  const disabled = uiHarness('inbox', { enabled: false, view: 'inbox', data: null, reason: 'disabled by feature switch' }); const dtree = disabled.renderPage();
+  const dEmpty = dtree.find((n) => n.type && n.type.name === 'EmptyState'); assert.ok(dEmpty); const dview = expandFunction(dEmpty); assert.ok(dview.some((n) => n.props && n.props.className === 'engram-empty')); assert.ok(dview.some((n) => String(n.children?.join('') || '').includes('disabled by a feature switch'))); assert.equal(dtree.some((n) => n.type === 'pre'), false);
+  const emptyStar = uiHarness('star-map', { enabled: true, view: 'star-map', data: { root: { id: 'engram-root', title: 'Engram' }, themes: [], nodes: [], edges: [] }, starSwitches: [] }); const et = emptyStar.renderPage(); const emptyHost = et.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(emptyHost); const es = emptyStar.renderChild(emptyHost);
+  const sEmpty = es.find((n) => n.type && n.type.name === 'EmptyState'); assert.ok(sEmpty); assert.ok(expandFunction(sEmpty).some((n) => n.props && n.props.className === 'engram-empty'));
+  const failing = uiHarness('inbox', null); failing.states[1] = { status: 'error', view: null, error: 'network down' }; const failed = failing.renderPage();
+  assert.ok(failed.some((n) => n.type === 'button' && n.children.join('') === 'Refresh')); assert.ok(failed.some((n) => n.type && n.type.name === 'EmptyState'));
+  const errorBody = failed.filter((n) => n.type && n.type.name === 'EmptyState').flatMap((n) => expandFunction(n)); assert.ok(errorBody.some((n) => String(n.children?.join('') || '').includes('View load failed: network down'))); assert.equal(failed.some((n) => n.type === 'pre'), false);
 });
