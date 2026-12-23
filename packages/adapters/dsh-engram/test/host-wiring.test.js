@@ -58,6 +58,29 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   for(const f of fs.readdirSync(TMP).filter(x=>x.startsWith('engram-k8c2-wiring-'))){ try{fs.rmSync(path.join(TMP,f),{recursive:true,force:true});}catch{} }
 });
 
+test('host wiring external roots feed T2 metadata and T3 content into real tools and reject changed refs', async (t) => {
+  const root=fs.mkdtempSync(path.join(TMP,'engram-ext-disclosure-')); const extRoot=path.join(root,'external-fixtures'); const sourceFile=path.join(extRoot,'ext-orion','SKILL.md');
+  fs.mkdirSync(path.dirname(sourceFile),{recursive:true});
+  const markdown=['---','name: Orion External','description: Orion external calibration handbook with prism notes.','whenToUse: When calibrating an external Orion probe.','tags: ["orion", "external"]','---','## Required External Steps','EXTERNAL-REQUIRED-BODY-MARKER','## Optional Notes <!-- engram:optional -->','EXTERNAL-OPTIONAL-BODY-MARKER'].join('\n');
+  fs.writeFileSync(sourceFile,markdown);
+  const effects=[]; const registered=[]; let released=false;
+  t.after(async()=>{ if(!released){ try{await effects[0]?.();}catch{} } try{fs.rmSync(root,{recursive:true,force:true});}catch{} });
+  const ctx={ effect(fn){effects.push(fn());}, tools:{register(d){registered.push(d);return ()=>{};}}, skills:{registerProvider(){return ()=>{};}}, on(){return ()=>{};}, inject(){}, logger:{error(){},warn(){}} };
+  const plugin=createHostPlugin({defineTool:(spec)=>spec,createUserMessage:(input)=>input}); plugin.apply(ctx,{dataRoot:root,externalSkillRoots:[extRoot],autoSleep:false});
+  const defs=Object.fromEntries(registered.map(d=>[d.name,d]));
+  const found=await defs.engram_find.execute({intent:'Orion external calibration handbook'}); assert.equal(found.status,'ok'); const hit=found.results.find(r=>r.source==='external'); assert.ok(hit);
+  assert.equal(hit.kind,'skill'); assert.equal(JSON.stringify(found).includes('EXTERNAL-REQUIRED-BODY-MARKER'),false);
+  const opened=await defs.engram_open.execute({ref:hit.ref}); assert.equal(opened.tier,2); assert.equal(opened.source,'external'); assert.equal(opened.metadata.name,'Orion External'); assert.equal(JSON.stringify(opened).includes('EXTERNAL-REQUIRED-BODY-MARKER'),false);
+  const optional=opened.metadata.sections.find(s=>s.title==='Optional Notes'); assert.equal(optional.required,false);
+  const full=await defs.engram_read.execute({ref:hit.ref,full:true}); assert.equal(full.tier,3); assert.ok(full.content.includes('EXTERNAL-REQUIRED-BODY-MARKER')); assert.ok(full.content.includes('EXTERNAL-OPTIONAL-BODY-MARKER'));
+  const selected=await defs.engram_read.execute({ref:hit.ref,sections:[optional.id]}); assert.ok(selected.content.includes('EXTERNAL-REQUIRED-BODY-MARKER')); assert.ok(selected.content.includes('EXTERNAL-OPTIONAL-BODY-MARKER'));
+  fs.appendFileSync(sourceFile,'\nEXTERNAL-CHANGED-BODY-MARKER');
+  const after=await defs.engram_find.execute({intent:'Orion external calibration handbook'}); assert.equal(after.results.length,0,'changed external entry is omitted from find');
+  await assert.rejects(()=>defs.engram_open.execute({ref:hit.ref}),err=>err.code==='DISCLOSURE_CONTENT_CHANGED');
+  await assert.rejects(()=>defs.engram_read.execute({ref:hit.ref,full:true}),err=>err.code==='DISCLOSURE_CONTENT_CHANGED');
+  await effects[0](); released=true; assert.doesNotThrow(()=>fs.rmSync(root,{recursive:true,force:true}));
+});
+
 test('auto sleep runs on turn/end through injected host LLM and advances the runtime cursor', async (t) => {
   const { DatabaseSync } = await import('node:sqlite');
   const root=fs.mkdtempSync(path.join(TMP,'engram-k8c2-wiring-')); t.after(()=>{ try{fs.rmSync(root,{recursive:true,force:true});}catch{} });
