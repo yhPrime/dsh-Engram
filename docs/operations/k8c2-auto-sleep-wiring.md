@@ -13,3 +13,8 @@
 ## Round 64 补正
 
 - 全仓曾出现稳定失败：host-wiring fake LLM 仍以 `{kind:'end'}` 结束，严格判定后判为失败；已改测试为真实 `stop`，移除临时诊断后全仓 814/814。
+## Round 65 真实结果
+
+- 重载后真实新回合 06:26:47 自动 sleep **succeeded**，run sleep-9702197d，游标 dsh-session 从 :19992 推进到 :20206，批次 items_total 0（该回合无可抽取 durable 候选）。
+- 06:12 的 failed 为单次瞬态（同源 error 无 failure code）；失败时游标保持 :19992 未推进，符合"失败不丢游标"约束。
+- 结论：真实宿主上 turn/end → 宿主模型 extractor → sleepRuntime → 游标/批次/审计 全链路已运行两次成功、一次失败可重试；items_total 0 说明提取层工作但未产出候选（未验证真实产生候选并进入 Inbox）。
