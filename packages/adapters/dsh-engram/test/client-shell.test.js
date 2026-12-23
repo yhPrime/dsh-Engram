@@ -250,6 +250,10 @@ test('client shell uses DSH alias theme classes and token stylesheet across ligh
   assert.ok(css.includes('[data-engram-client] button:disabled'));
   assert.ok(css.includes('[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select'));
   assert.equal(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css),false,'no literal colors in the injected stylesheet');
+  assert.ok(css.includes('backdrop-filter: blur(12px) saturate(1.12)'),'floating tab bar keeps a legible glass fallback plus blur');
+  assert.ok(css.includes('transition: none;') && css.includes('prefers-reduced-motion: reduce'),'motion respects the user preference');
+  assert.ok(css.includes('box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 18%, transparent)'),'input focus ring follows the theme token');
+  assert.ok(css.includes('@media (max-width: 760px)') && css.includes('min-width: 88px'),'narrow screens keep the navigation usable');
   const tabs=tree.filter(n=>n.props && n.props.role==='tab'); assert.equal(tabs.length,6);
   assert.ok(tabs.every(tab=>tab.props.className==='engram-tab')); assert.equal(tabs[0].props['aria-selected'],'true'); assert.equal(tabs[1].props['aria-selected'],'false');
   assert.equal(tree.find(n=>n.type==='h1' && n.props.className==='engram-title').children.join(''),'Engram');
