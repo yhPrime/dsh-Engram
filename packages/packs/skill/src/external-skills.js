@@ -80,3 +80,22 @@ export function scanExternalSkills({ roots = [], maxDepth = 2 } = {}) {
   });
   return { entries, diagnostics, indexedCount: entries.filter((e) => e.status === 'indexed').length, invalidCount: entries.filter((e) => e.status === 'invalid').length };
 }
+export function externalSkillAlias(name, id) {
+  const base = String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/-{2,}/g, '-');
+  const key = String(id).replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'skill';
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(base) ? base + '-' + key : 'engram-' + key;
+}
+/** Pure overlay/changed-state view over one scan; caller owns persistence. */
+export function classifyExternalSkills(scan, { disabledSkills = [], previousDigests = {} } = {}) {
+  const disabled = new Set(disabledSkills); const previous = previousDigests instanceof Map ? previousDigests : new Map(Object.entries(previousDigests || {}));
+  const seen = new Set();
+  const entries = (scan.entries || []).map((entry) => {
+    if (entry.status === 'invalid') return Object.freeze({ ...entry, effective: false });
+    const alias = externalSkillAlias(entry.name, entry.id); seen.add(entry.id);
+    if (disabled.has(entry.id) || disabled.has(alias) || disabled.has(entry.name)) return Object.freeze({ ...entry, alias, status: 'disabled', effective: false });
+    if (previous.has(entry.id) && previous.get(entry.id) !== entry.digest) return Object.freeze({ ...entry, alias, status: 'changed', effective: false });
+    return Object.freeze({ ...entry, alias, status: 'active', effective: true });
+  });
+  const missingIds = [...previous.keys()].filter((id) => !seen.has(id)).sort();
+  return Object.freeze({ entries: Object.freeze(entries), diagnostics: scan.diagnostics || [], missingIds: Object.freeze(missingIds), activeCount: entries.filter((e) => e.effective).length, disabledCount: entries.filter((e) => e.status === 'disabled').length, changedCount: entries.filter((e) => e.status === 'changed').length, invalidCount: entries.filter((e) => e.status === 'invalid').length });
+}

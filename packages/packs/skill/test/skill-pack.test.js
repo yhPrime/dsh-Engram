@@ -204,7 +204,7 @@ test('revise to content already present in history reuses the existing revision 
   assert.equal(pack.history(node.id).length, 4);
 });
 
-import { scanExternalSkills, parseExternalSkill } from '../src/index.js';
+import { scanExternalSkills, parseExternalSkill, classifyExternalSkills, externalSkillAlias } from '../src/index.js';
 
 test('external skill scanner indexes directory/flat sources read-only and diagnoses invalid entries', async () => {
   const os = await import('node:os'); const fsx = fs;
@@ -224,4 +224,16 @@ test('external skill scanner indexes directory/flat sources read-only and diagno
     assert.ok(result.diagnostics.some((d) => d.code === 'ROOT_UNAVAILABLE'));
     assert.equal(parseExternalSkill('---\nname: NoDesc\n---\n').ok, false);
   } finally { fsx.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('external classification applies disabled overlay, digest change and missing diagnostics', () => {
+  const result = { entries: [
+    { id: '0:good', status: 'indexed', digest: 'new', name: 'Good Skill', rootIndex: 0, kind: 'directory', displayPath: 'good' },
+    { id: '0:flat', status: 'indexed', digest: 'flat', name: 'Flat', rootIndex: 0, kind: 'flat', displayPath: 'flat.md' },
+    { id: '0:bad', status: 'invalid', displayPath: 'bad' },
+  ], diagnostics: [] };
+  const state = classifyExternalSkills(result, { disabledSkills: [externalSkillAlias('Good Skill', '0:good')], previousDigests: { '0:flat': 'old', '0:gone': 'x' } });
+  assert.equal(state.entries.find((e) => e.id === '0:good').status, 'disabled'); assert.equal(state.entries.find((e) => e.id === '0:flat').status, 'changed'); assert.equal(state.entries.find((e) => e.id === '0:bad').status, 'invalid');
+  assert.equal(state.activeCount, 0); assert.equal(state.disabledCount, 1); assert.equal(state.changedCount, 1); assert.equal(state.invalidCount, 1); assert.deepEqual([...state.missingIds], ['0:gone']);
+  assert.equal(state.entries.find((e) => e.id === '0:flat').alias, 'flat-0flat');
 });

@@ -49,7 +49,7 @@ const PACK_CLOSURE = [
 ];
 const EXPECTED_EXPORTS = [
   'SKILL_PACK_SERVICE', 'SKILL_SCHEMA_VERSION', 'SKILL_SWITCHES', 'SKILL_TYPE_DEFINITION', 'SKILL_TYPE_ID',
-  'SkillContentStore', 'SkillPack', 'SkillPackError', 'buildManifest', 'parseExternalSkill', 'registerSkillDefinition', 'scanExternalSkills',
+  'SkillContentStore', 'SkillPack', 'SkillPackError', 'buildManifest', 'classifyExternalSkills', 'externalSkillAlias', 'parseExternalSkill', 'registerSkillDefinition', 'scanExternalSkills',
   'revHashOf', 'sha256Bytes', 'skillPackPlugin', 'validateSkillFile',
 ].sort();
 const rootOf = (item) => path.join(REPO_ROOT, ...item.dir.split('/'));
