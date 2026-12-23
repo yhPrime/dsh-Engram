@@ -12,6 +12,7 @@
   "files": [
     "src",
     "plugin.js",
+    "host-hooks.js",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"

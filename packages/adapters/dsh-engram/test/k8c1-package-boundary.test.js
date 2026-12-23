@@ -76,9 +76,9 @@ const DEP_DIRS = {
   'engram-client-adapter': 'packages/adapters/client-adapter',
 };
 const EXPECTED_SRC_FILES = ['index.js'];
-const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'cordis.patch.yml', 'package.json', 'plugin.js', 'src/index.js'].sort();
+const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'cordis.patch.yml', 'host-hooks.js', 'package.json', 'plugin.js', 'src/index.js'].sort();
 const EXPECTED_EXPORTS = ['ENGRAM_SERVICE_NAMES', 'EngramShellError', 'createEngramRuntime'].sort();
-const EXPECTED_TEST_FILES = ['dsh-engram-adversarial.test.js', 'dsh-engram.test.js', 'k8c1-package-boundary.test.js'];
+const EXPECTED_TEST_FILES = ['dsh-engram-adversarial.test.js', 'dsh-engram.test.js', 'host-hooks.test.js', 'k8c1-package-boundary.test.js'];
 const EXPECTED_SERVICE_NAMES = [
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
   'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'sleepRuntime',
@@ -227,7 +227,7 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.description, 'Engram v5 default runtime composition shell');
   assert.deepEqual(pkg.exports, { '.': './src/index.js', './plugin': './plugin.js' });
-  assert.deepEqual(pkg.files, ['src', 'plugin.js', 'cordis.patch.yml', 'README.md', 'LICENSE']);
+  assert.deepEqual(pkg.files, ['src', 'plugin.js', 'host-hooks.js', 'cordis.patch.yml', 'README.md', 'LICENSE']);
   assert.deepEqual(pkg.dsh, { bundle: { patch: './cordis.patch.yml' } });
   assert.deepEqual(pkg.scripts, { test: 'node --test "test/*.test.js"' });
   assert.deepEqual(pkg.engines, { node: '>=24' });
@@ -364,7 +364,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   assert.equal(existsSync(path.join(PKG_ROOT, 'node_modules')), false, 'no nested node_modules');
 
   const packageTests = globSync('test/*.test.js', { cwd: PKG_ROOT }).map(toPosix).sort();
-  assert.deepEqual(packageTests, ['test/dsh-engram-adversarial.test.js', 'test/dsh-engram.test.js', 'test/k8c1-package-boundary.test.js']);
+  assert.deepEqual(packageTests, ['test/dsh-engram-adversarial.test.js', 'test/dsh-engram.test.js', 'test/host-hooks.test.js', 'test/k8c1-package-boundary.test.js']);
   const rootTests = globSync('packages/**/*.test.js', { cwd: REPO_ROOT }).map(toPosix);
   for (const required of EXPECTED_TEST_FILES) assert.ok(rootTests.includes(ITEM.dir + '/test/' + required), 'root test glob includes ' + required);
 

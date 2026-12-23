@@ -8,7 +8,7 @@
 - package.json：新增 `exports["./plugin"]="./plugin.js"`、`dsh.bundle.patch="./cordis.patch.yml"`；files 新增 `plugin.js` 与 `cordis.patch.yml`。root 导出仍为 host-agnostic core。
 - plugin.js：DSH 专属薄层；同步 `apply(ctx,config)` 中用 `ctx.effect` 注册 runtime 生命周期（异步 runtime 在 effect 内启动，卸载时 dispose）。使用 DSH runtime 可解析的 `@deepseek-ai/dsh-tools` `defineTool`，通过 lazily await runtime 的 `callTool` 注册 5 个工具；注册 `agent/pre-step`，T0 原 decision，T1 仅追加 `createUserMessage` 生成的 `engram-disclosure` source 消息，按 agent WeakMap 去重同一最后用户消息，propose 错误只记日志不改 decision。
 - cordis.patch.yml：`insert` row id `dsh-engram-v5`, name `dsh-engram/plugin`, config dataRoot via `!!js dshHomePath('engram')`。
-- 已同步 K8c1 包边界测试（新 exports/files/dsh.bundle/pack allowlist 与 README needle），测试仍 18 项；无新增测试计数，全仓 793/793。
+- 已同步 K8c1 包边界测试（新 exports/files/dsh.bundle/pack allowlist 与 README needle）。后续抽取纯 `host-hooks.js` 并新增 5 条单测（T0 不改、T1 追加/source 形状、同 agent 同 last user 去重、reject/无 user、propose 错误/无 runtime）；**全仓 798/798 pass**，dsh-engram 包内 23/23。
 
 ## 2. 真实隔离验证证据
 
