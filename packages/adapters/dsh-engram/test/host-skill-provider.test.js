@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createEngramSkillProvider, stripFrontmatter, ENGRAM_SKILL_PROVIDER } from '../host-skill-provider.js';
+
+const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+function runtime(nodes, txt='---\nname: "X"\n---\nBODY\n') {
+  return { services: { featureSwitches: { isEnabled: () => true }, skillPack: { list: () => nodes, read: () => ({ content: txt }) } } };
+}
+const node = (id, name, extra={}) => ({ id, data: { name, description: 'Desc ' + name, revHash: 'a'.repeat(64), disableModelInvocation: false, userInvocable: true, ...extra } });
+
+test('aliases are valid kebab, unique and stable; non-ascii names derive from node id', async () => {
+  const nodes=[node('ccc','Same Name'), node('bbb','Same-Name'), node('aaa','中文技能')];
+  const provider=createEngramSkillProvider({getRuntime:async()=>runtime(nodes)});
+  assert.equal(provider.name, ENGRAM_SKILL_PROVIDER); const list=await provider.list({}); const names=list.map(c=>c.name);
+  assert.ok(names.every(n=>KEBAB.test(n))); assert.equal(new Set(names).size, names.length); assert.ok(names.includes('same-name')); assert.ok(names.includes('same-name-2')); assert.ok(names.some(n=>n.startsWith('engram-'))); assert.deepEqual((await provider.list({})).map(c=>c.name), names);
+});
+
+test('invocation policy and optional whenToUse mirror active node data', async () => {
+  const nodes=[node('a','Demo',{whenToUse:'When demo',disableModelInvocation:true,userInvocable:false,tags:['x']})];
+  const p=await createEngramSkillProvider({getRuntime:async()=>runtime(nodes)}).list({}); const c=p[0];
+  assert.deepEqual(c.invocation,{modelInvocable:false,userInvocable:false}); assert.equal(c.whenToUse,'When demo'); assert.equal(c.provider,'engram'); assert.equal(c.source,'engram'); assert.equal(c.locator.revHash,'a'.repeat(64));
+});
+
+test('get strips frontmatter and rejects stale revHash or removed skill', async () => {
+  const nodes=[node('a','Demo')]; const provider=createEngramSkillProvider({getRuntime:async()=>runtime(nodes)}); const c=(await provider.list({}))[0];
+  const d=await provider.get(c,{}); assert.equal(d.content,'BODY\n'); assert.equal(d.name,c.name); assert.equal(d.content.includes('name:'),false);
+  assert.equal(await provider.get({...c,locator:{...c.locator,revHash:'b'.repeat(64)}},{}),undefined);
+  nodes.length=0; assert.equal(await provider.get(c,{}),undefined);
+});
+
+test('skill.pack off makes active list empty, and stripFrontmatter handles no-frontmatter text', async () => {
+  const rt=runtime([node('a','Demo')]); rt.services.featureSwitches.isEnabled=()=>false; const p=createEngramSkillProvider({getRuntime:async()=>rt}); assert.deepEqual(await p.list({}),[]);
+  assert.equal(stripFrontmatter('plain body'),'plain body'); assert.equal(stripFrontmatter('---\nname: x\n---\nB'),'B');
+});

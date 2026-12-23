@@ -53,3 +53,4 @@
 - 新增 host-skill-provider.js：provider name=engram；list 读真实 skillPack.list({state:'active'})（skill.pack 关闭返回空），将名称映射为 DSH kebab alias（不合法/中文名用 engram-<nodeId>），候选带 provider/engram/rank/locator/metadata/invocation。get 重新读 active 列表与 revHash，再读 SKILL.md 并去除 frontmatter；失效/变更候选返回 undefined。
 - host-plugin-core 改 inject=['tools','skills']，在 apply 中同步注册 ctx.skills.registerProvider；host-wiring 假 ctx + 真实 kernel 测试增加一个 active skill，验证 provider list/get 返回正文。
 - 隔离 sdk bundle 空 stdin 启动：exit 0、无 warning/fatal、隔离 engram.db 生成，未在真实 profile 安装。仍缺：停挂官方 dsh-skill-filesystem/dsh-tool-skill 后的 T0/T1–T3 与 /name 闭环；当前 provider 注册只是被加载并能在假 ctx 单测被调用，真实 DSH skill registry 是否消费未在会话中验证；别名/碰撞规则仍需红队。
+- provider 独立单测（round 28 补）：4 条（kebab/唯一别名与中文派生、invocation/whenToUse、frontmatter 剥离与 revHash/移除失效、skill.pack off 与无 frontmatter），包内 30/30、全仓 805/805。
