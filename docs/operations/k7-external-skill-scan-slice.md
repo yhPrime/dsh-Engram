@@ -11,3 +11,8 @@
 - 返回 active/disabled/changed/invalid entry 状态与 missingIds；alias 以 ascii slug 稳定附加 source id，不写源。
 - 仅纯函数；无 persistent overlay 表、无重新扫描 changed 重建索引、无 shadow/conflict、无 UI。
 - skill pack tests 19/19 targeted; full suite to be recorded.
+## Round 45: nested suites
+
+- scanExternalSkills 现有 maxDepth 生效，1..8 (默认4)，递归发现嵌套 `<dir>/SKILL.md` 与嵌套 flat `.md`，路径相对 root 以 `/` 记录。
+- 递归时若子目录有 SKILL.md 则 record kind=directory 且不再将同一 SKILL.md 当 flat 重复登记（修复 indexedCount 5 vs 3 测试所在）。
+- 测试加 suite/nested 后 indexedCount 3; deterministic order, symlink skip unchanged; no writes.

@@ -55,28 +55,38 @@ export function parseExternalSkill(titleText) {
   return { ok: true, value, body };
 }
 
-/** Scan explicit roots without following symlinks. Returns transient indexed/invalid records; no persistence. */
-export function scanExternalSkills({ roots = [], maxDepth = 2 } = {}) {
+/** Scan explicit roots (bounded recursion) without following symlinks. Returns transient records; no persistence. */
+export function scanExternalSkills({ roots = [], maxDepth = 4 } = {}) {
   if (!Array.isArray(roots)) throw new TypeError('roots must be an array');
+  const depthLimit = Number.isInteger(maxDepth) && maxDepth >= 1 ? Math.min(maxDepth, 8) : 4;
   const entries = []; const diagnostics = [];
   roots.forEach((rootValue, rootIndex) => {
     const root = String(rootValue);
     let st; try { st = fs.statSync(root); } catch { diagnostics.push({ code: 'ROOT_UNAVAILABLE', rootIndex, path: root }); return; }
     if (!st.isDirectory()) { diagnostics.push({ code: 'ROOT_NOT_DIRECTORY', rootIndex, path: root }); return; }
-    let names; try { names = fs.readdirSync(root, { withFileTypes: true }); } catch (e) { diagnostics.push({ code: 'ROOT_UNREADABLE', rootIndex, path: root }); return; }
-    for (const dirent of names.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (dirent.name.startsWith('.')) continue;
-      let file; let kind;
-      if (dirent.isSymbolicLink()) { diagnostics.push({ code: 'SYMLINK_SKIPPED', rootIndex, path: dirent.name }); continue; }
-      if (dirent.isFile() && dirent.name.toLowerCase().endsWith('.md')) { file = path.join(root, dirent.name); kind = 'flat'; }
-      else if (dirent.isDirectory()) { file = path.join(root, dirent.name, 'SKILL.md'); kind = 'directory'; }
-      else continue;
-      let bytes; try { bytes = fs.readFileSync(file); } catch { if (kind === 'directory') continue; diagnostics.push({ code: 'UNREADABLE', rootIndex, path: dirent.name }); continue; }
-      if (bytes.length > MAX_SKILL_BYTES) { entries.push({ id: rootIndex + ':' + dirent.name, rootIndex, kind, sourcePath: file, displayPath: dirent.name, status: 'invalid', error: { code: 'SKILL_TOO_LARGE', message: 'skill exceeds 512 KiB' } }); continue; }
+    function addEntry(displayPath, file, kind) {
+      let bytes; try { bytes = fs.readFileSync(file); } catch { if (kind !== 'directory') diagnostics.push({ code: 'UNREADABLE', rootIndex, path: displayPath }); return; }
+      const id = rootIndex + ':' + displayPath;
+      if (bytes.length > MAX_SKILL_BYTES) { entries.push({ id, rootIndex, kind, sourcePath: file, displayPath, status: 'invalid', error: { code: 'SKILL_TOO_LARGE', message: 'skill exceeds 512 KiB' } }); return; }
       const digest = createHash('sha256').update(bytes).digest('hex'); const parsed = parseExternalSkill(bytes.toString('utf8'));
-      if (!parsed.ok) { entries.push({ id: rootIndex + ':' + dirent.name, rootIndex, kind, sourcePath: file, displayPath: dirent.name, status: 'invalid', digest, error: parsed.error }); continue; }
-      entries.push({ id: rootIndex + ':' + dirent.name, rootIndex, kind, sourcePath: file, displayPath: dirent.name, status: 'indexed', digest, ...parsed.value });
+      if (!parsed.ok) { entries.push({ id, rootIndex, kind, sourcePath: file, displayPath, status: 'invalid', digest, error: parsed.error }); return; }
+      entries.push({ id, rootIndex, kind, sourcePath: file, displayPath, status: 'indexed', digest, ...parsed.value });
     }
+    function visit(dir, depth, prefix) {
+      let names; try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch { diagnostics.push({ code: 'ROOT_UNREADABLE', rootIndex, path: prefix || root }); return; }
+      for (const dirent of names.sort((a, b) => a.name.localeCompare(b.name))) {
+        if (dirent.name.startsWith('.')) continue;
+        const rel = prefix ? prefix + '/' + dirent.name : dirent.name;
+        if (dirent.isSymbolicLink()) { diagnostics.push({ code: 'SYMLINK_SKIPPED', rootIndex, path: rel }); continue; }
+        if (dirent.isFile() && dirent.name.toLowerCase().endsWith('.md')) { if (dirent.name.toLowerCase() === 'skill.md') continue; addEntry(rel, path.join(dir, dirent.name), 'flat'); continue; }
+        if (!dirent.isDirectory()) continue;
+        const skillFile = path.join(dir, dirent.name, 'SKILL.md');
+        let hasSkill = false; try { hasSkill = fs.statSync(skillFile).isFile(); } catch { /* no directory skill at this level */ }
+        if (hasSkill) addEntry(rel, skillFile, 'directory');
+        if (depth < depthLimit) visit(path.join(dir, dirent.name), depth + 1, rel);
+      }
+    }
+    visit(root, 1, '');
   });
   return { entries, diagnostics, indexedCount: entries.filter((e) => e.status === 'indexed').length, invalidCount: entries.filter((e) => e.status === 'invalid').length };
 }

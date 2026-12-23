@@ -213,10 +213,13 @@ test('external skill scanner indexes directory/flat sources read-only and diagno
     fsx.mkdirSync(path.join(root, 'good'));
     fsx.writeFileSync(path.join(root, 'good', 'SKILL.md'), '---\nname: "Good Skill"\ndescription: "Does good"\nwhenToUse: "When good"\ntags: ["a"]\nuser-invocable: false\n---\nBODY\n');
     fsx.writeFileSync(path.join(root, 'flat.md'), '---\nname: Flat\ndescription: Flat body\ndisable-model-invocation: true\n---\nflat');
+    fsx.mkdirSync(path.join(root, 'suite', 'nested'), { recursive: true });
+    fsx.writeFileSync(path.join(root, 'suite', 'nested', 'SKILL.md'), '---\nname: Nested\ndescription: Nested body\n---\nnested');
     fsx.writeFileSync(path.join(root, 'bad.md'), '---\nname: Bad\n---\nno description');
     fsx.writeFileSync(path.join(root, 'badurl.md'), '---\nname: "x"\ndescription: "y"\nuser-invocable: maybe\n---\n');
     const result = scanExternalSkills({ roots: [root, path.join(root, 'missing-root')] });
-    assert.equal(result.indexedCount, 2); assert.equal(result.invalidCount, 2); assert.equal(result.entries.length, 4);
+    assert.equal(result.indexedCount, 3); assert.equal(result.invalidCount, 2); assert.equal(result.entries.length, 5);
+    const nested = result.entries.find((e) => e.displayPath === 'suite/nested'); assert.ok(nested); assert.equal(nested.kind, 'directory'); assert.equal(nested.name, 'Nested'); assert.equal(nested.status, 'indexed');
     const good = result.entries.find((e) => e.displayPath === 'good'); assert.equal(good.status, 'indexed'); assert.equal(good.name, 'Good Skill'); assert.equal(good.kind, 'directory'); assert.equal(good.userInvocable, false); assert.equal('body' in good, false); assert.equal(parseExternalSkill(fs.readFileSync(path.join(root,'good','SKILL.md'),'utf8')).body.includes('BODY'), true); assert.equal(/^[0-9a-f]{64}$/.test(good.digest), true);
     const flat = result.entries.find((e) => e.displayPath === 'flat.md'); assert.equal(flat.disableModelInvocation, true);
     assert.equal(result.entries.find((e) => e.displayPath === 'bad.md').error.code, 'SKILL_FIELD_REQUIRED');
