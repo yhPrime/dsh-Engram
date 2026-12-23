@@ -3,6 +3,7 @@ import { ServerAdapter } from 'engram-server-adapter';
 import { createEngramRuntime } from './src/index.js';
 import { createPreStepHandler } from './host-hooks.js';
 import { createEngramSkillProvider } from './host-skill-provider.js';
+import { scanExternalSkills, classifyExternalSkills } from 'engram-skill-pack';
 
 export const ENGRAM_VIEW_PATH = '/engram-api/view';
 const WORKBENCH_VIEWS = new Set(['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
@@ -10,7 +11,7 @@ const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache
 function json(status, payload) { return new Response(JSON.stringify(payload), { status, headers: JSON_HEADERS }); }
 
 /** Authenticated read-only View JSON route; no command/state mutation here. */
-export function createViewResource({ getRuntime }) {
+export function createViewResource({ getRuntime, external = {} }) {
   return async (request) => {
     let name;
     try { name = new URL(request.url).searchParams.get('name'); } catch { return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_URL' }); }
@@ -18,7 +19,13 @@ export function createViewResource({ getRuntime }) {
     try {
       const rt = await getRuntime();
       if (!rt) return json(503, { ok: false, error: 'ENGRAM_RUNTIME_NOT_READY' });
-      return json(200, { ok: true, view: rt.services.clientAdapter.getView(name, {}) ?? null });
+      const view = rt.services.clientAdapter.getView(name, {}) ?? null;
+      let viewOut = view;
+      if (name === 'skill-manager' && Array.isArray(external.roots) && external.roots.length > 0) {
+        const state = classifyExternalSkills(scanExternalSkills({ roots: external.roots, maxDepth: external.maxDepth }), { disabledSkills: Array.isArray(external.disabledSkills) ? external.disabledSkills : [] });
+        viewOut = view && typeof view === 'object' ? { ...view, external: state } : view;
+      }
+      return json(200, { ok: true, view: viewOut });
     } catch (error) {
       return json(500, { ok: false, error: 'ENGRAM_VIEW_FAILED' });
     }
@@ -69,7 +76,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
         ctx.inject(['webServer'], (webCtx) => {
           webCtx.effect(() => webCtx.webServer.register({
             kind: 'exact', path: ENGRAM_VIEW_PATH, auth: 'required',
-            resource: createViewResource({ getRuntime: async () => readyRuntime }),
+            resource: createViewResource({ getRuntime: async () => readyRuntime, external: { roots: config.externalSkillRoots, disabledSkills: config.disabledExternalSkills, maxDepth: config.externalSkillMaxDepth } }),
           }));
         });
       }

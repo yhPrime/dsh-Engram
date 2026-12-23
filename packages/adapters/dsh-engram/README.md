@@ -28,3 +28,5 @@ Tests: `node --test "test/*.test.js"`.
 
 - When the optional `webServer` service exists (Web profiles only), the Host registers `GET /engram-api/view?name=<workbench>` with `auth: 'required'` and returns `{ ok, view }` from `clientAdapter.getView(name, {})`. Names: star-map, knowledge-tree, inbox, skill-manager, runtime-trace, controls; unknown names return 400 and an unavailable runtime returns 503. The route is read-only and sets `Cache-Control: no-store`.
 - The Client page calls the relative route `engram-api/view?name=<active>` with same-origin credentials on each tab change and shows the View JSON, plus loading and error states. SDK/headless profiles without `webServer` are unaffected.
+
+External skill status in the View: when optional config `externalSkillRoots` (array of absolute root paths) is set, GET `/engram-api/view?name=skill-manager` appends an `external` field from the read-only `scanExternalSkills` + `classifyExternalSkills` (honoring `disabledExternalSkills` name/id/alias overlay, `externalSkillMaxDepth`, previous digest not persisted yet). Host config is passed as-is from the bundle patch; no extra route is registered.

@@ -16,3 +16,8 @@
 - scanExternalSkills 现有 maxDepth 生效，1..8 (默认4)，递归发现嵌套 `<dir>/SKILL.md` 与嵌套 flat `.md`，路径相对 root 以 `/` 记录。
 - 递归时若子目录有 SKILL.md 则 record kind=directory 且不再将同一 SKILL.md 当 flat 重复登记（修复 indexedCount 5 vs 3 测试所在）。
 - 测试加 suite/nested 后 indexedCount 3; deterministic order, symlink skip unchanged; no writes.
+## Round 46: skill-manager View external field
+
+- createViewResource can receive optional external = {roots, disabledSkills, maxDepth}; only name=skill-manager and nonempty roots invoke scanExternalSkills + classifyExternalSkills and append `external` to the existing View JSON (no view mutation).
+- Host apply wires config.externalSkillRoots / disabledExternalSkills / externalSkillMaxDepth into the existing route. No new route; auth required; no persistence.
+- host-wiring fixture: extRoot/ext-good/SKILL.md, disabledSkills ['External Good'] -> 200 view.external.indexedCount=1, entry status disabled, alias stable prefix. All host-wiring 31? package 31/31; full suite see final.
