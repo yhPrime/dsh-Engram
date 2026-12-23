@@ -77,10 +77,23 @@ import { createDshSessionCompletionSource } from '../host-hooks.js';
 test('DSH session completion source only emits completed turn/end batches and cursors once', () => {
   const source=createDshSessionCompletionSource();
   assert.equal(source.observe({id:'s1',events:[]},{type:'turn/start',seq:1}),false);
-  const session={id:'s1',events:[{type:'user/message',seq:1,time:'t1'},{type:'turn/end',seq:2,time:'t2'}]};
+  const session={id:'s1',events:[{type:'user/message',seq:1,time:'t1',data:{content:[{type:'text',text:'hello'}],source:{kind:'user'}}},{type:'turn/end',seq:2,time:'t2'}]};
   assert.equal(source.observe(session,{type:'turn/end',seq:2,time:'t2'}),true);
   assert.equal(source.observe(session,{type:'turn/end',seq:2,time:'t2'}),false);
-  const list=source.listCompleted({after:null,limit:10}); assert.equal(list.length,1); assert.equal(list[0].completed,true); assert.equal(list[0].id,'s1:2'); assert.equal(list[0].events.length,2);
-  assert.equal(JSON.stringify(list[0].events[0]),'{"seq":1,"type":"user/message","time":"t1"}');
+  const list=source.listCompleted({after:null,limit:10}); assert.equal(list.length,1); assert.equal(list[0].completed,true); assert.equal(list[0].id,'s1:2'); assert.equal(list[0].events.length,1);
+  assert.equal(list[0].events[0].seq,1); assert.equal(list[0].events[0].type,'user/message'); assert.equal(list[0].events[0].time,'t1'); assert.equal(list[0].events[0].data.content[0].text,'hello');
   assert.deepEqual(source.listCompleted({after:list[0].cursor,limit:10}),[]);
+});
+
+test('default sleep extractor prompt filters injected messages and parses strict JSON', async () => {
+  const { buildSleepExtractionPrompt, parseSleepExtractionResponse, createDshLlmSleepExtractor } = await import('../host-hooks.js');
+  const batch={events:[{type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:'Please remember my dog is called Biscuit.'}]}},{type:'assistant/message',data:{message:{content:[{type:'text',text:'Noted.'}]}}},{type:'user/message',data:{source:{kind:'engram-disclosure'},content:[{type:'text',text:'v1.secret'}]}},{type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:'<relevant-memories>noise</relevant-memories>'}]}}]};
+  const prompt=buildSleepExtractionPrompt(batch); assert.ok(prompt.includes('Biscuit')); assert.equal(prompt.includes('v1.secret'),false); assert.equal(prompt.includes('noise'),false);
+  assert.equal(parseSleepExtractionResponse('```json\n{"items":[{"kind":"memory","data":{"text":"Dog is Biscuit"}}, {"kind":"skill","data":{"name":"x","description":"y","body":"z"}}]}\n```').length,2);
+  assert.throws(()=>parseSleepExtractionResponse('not json'),/sleep extractor/);
+  let seen; const fakeLlm={ async *stream(opts){ seen=opts; yield {type:'text-delta',text:'{"items":[{"kind":"memory","data":{"text":"Dog is Biscuit"}}]}'}; yield {type:'usage',usage:{inputTokens:5,outputTokens:7,totalTokens:12}}; yield {type:'finish',reason:{kind:'end'}}; } };
+  const ex=createDshLlmSleepExtractor({getLlm:async()=>fakeLlm,getSelection:()=>'unused'});
+  let error=''; try{ await ex.extract({batch}); }catch(e){ error=e.message; }
+  assert.ok(error.includes('default model selection'));
+  const ex2=createDshLlmSleepExtractor({getLlm:async()=>fakeLlm,getSelection:()=>({provider:'p',model:'m'})}); const out=await ex2.extract({batch}); assert.equal(out.items.length,1); assert.equal(out.items[0].data.text,'Dog is Biscuit'); assert.equal(out.model,'m'); assert.equal(out.usage.totalTokens,12); assert.equal(seen.provider,'p');
 });

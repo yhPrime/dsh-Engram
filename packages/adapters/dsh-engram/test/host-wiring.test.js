@@ -43,3 +43,18 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   await effects[0](); assert.equal(fs.existsSync(root),true,'dispose keeps caller data directory'); assert.doesNotThrow(()=>fs.rmSync(root,{recursive:true,force:true}),'kernel files are closed after dispose');
   for(const f of fs.readdirSync(TMP).filter(x=>x.startsWith('engram-k8c2-wiring-'))){ try{fs.rmSync(path.join(TMP,f),{recursive:true,force:true});}catch{} }
 });
+
+test('auto sleep runs on turn/end through injected host LLM and advances the runtime cursor', async (t) => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const root=fs.mkdtempSync(path.join(TMP,'engram-k8c2-wiring-')); t.after(()=>{ try{fs.rmSync(root,{recursive:true,force:true});}catch{} });
+  const handlers={}; const effects=[]; let llmCalls=0; const prompts=[]; const warnings=[];
+  const llm={ async *stream(opts){ llmCalls+=1; prompts.push(opts); yield {type:'text-delta',text:'{"items":[]}'}; yield {type:'usage',usage:{inputTokens:1,outputTokens:1,totalTokens:2}}; yield {type:'finish',reason:{kind:'end'}}; } };
+  const ctx={ effect(fn){effects.push(fn());}, tools:{register(){return()=>{};}}, skills:{registerProvider(){return()=>{};}}, on(ev,h){handlers[ev]=h;return()=>{};}, inject(services,cb){ if(services.includes('llm')) cb({llm,agentDefaultModel:{currentSelection(){return {provider:'fake',model:'fake-model'};}}}); else if(services.includes('sessions')) cb({on(ev,h){handlers[ev]=h;return()=>{};}}); }, logger:{error(){},warn(){warnings.push([...arguments].map(String).join(' '));}} };
+  const plugin=createHostPlugin({defineTool:(s)=>s,createUserMessage:(i)=>i}); plugin.apply(ctx,{dataRoot:root});
+  await new Promise(r=>setTimeout(r,300)); assert.equal(typeof handlers['session/event'],'function');
+  const session={id:'s1',events:[{type:'user/message',seq:1,time:'t1',data:{source:{kind:'user'},content:[{type:'text',text:'Remember: my dog is Biscuit.'}]}}]};
+  handlers['session/event'](session,{type:'turn/end',seq:2,time:'t2'});
+  let cursor=null; for(let i=0;i<80;i++){ await new Promise(r=>setTimeout(r,50)); try{ const db=new DatabaseSync(path.join(root,'engram.db'),{readOnly:true}); const row=db.prepare('SELECT cursor FROM engram_sleep_cursors WHERE source_id=?').get('dsh-session'); db.close(); if(row){cursor=row.cursor;break;} }catch{} }
+  assert.ok(llmCalls>=1,'host LLM stream called for sleep extraction'); assert.equal(prompts[0].provider,'fake'); assert.equal(prompts[0].model,'fake-model'); assert.ok(prompts[0].messages[0].content[0].text.includes('Biscuit')); assert.equal(cursor,'s1:2'); assert.equal(warnings.length,0,warnings.join('\n'));
+  await effects[0]();
+});

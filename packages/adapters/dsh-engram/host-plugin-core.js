@@ -1,7 +1,7 @@
 // plan: DSH Host wiring core with injected DSH-only helpers; real runtime, fake ctx can exercise it.
 import { ServerAdapter } from 'engram-server-adapter';
 import { createEngramRuntime } from './src/index.js';
-import { createPreStepHandler } from './host-hooks.js';
+import { createPreStepHandler, createDshSessionCompletionSource, createDshLlmSleepExtractor } from './host-hooks.js';
 import { createEngramSkillProvider } from './host-skill-provider.js';
 import { scanExternalSkills, classifyExternalSkills } from 'engram-skill-pack';
 
@@ -66,9 +66,14 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
     inject: ['tools', 'skills'],
     apply(ctx, config = {}) {
       let readyRuntime = null;
+      const sessionSource = createDshSessionCompletionSource();
+      let sleepExtractor = null; let autoSleepBusy = false;
+      const customSleep = config.sleepConfig && typeof config.sleepConfig === 'object' && !Array.isArray(config.sleepConfig) ? config.sleepConfig : null;
+      const autoSleep = config.autoSleep !== false;
+      const sleepConfig = autoSleep ? { ...(customSleep || {}), source: customSleep?.source ?? sessionSource, extractor: customSleep?.extractor ?? { extract(request) { if (!sleepExtractor) throw new Error('host default model is not available for Engram sleep'); return sleepExtractor.extract(request); } } } : (customSleep ?? undefined);
       ctx.effect(() => {
         let disposed = false; let runtime = null;
-        const ready = createEngramRuntime({ dataRoot: config.dataRoot }).then((rt) => {
+        const ready = createEngramRuntime({ dataRoot: config.dataRoot, ...(sleepConfig !== undefined ? { sleepConfig } : {}) }).then((rt) => {
           if (disposed) return rt.dispose();
           runtime = rt; return undefined;
         }, (error) => { if (!disposed) ctx.logger?.error?.('dsh-engram runtime failed', error); });
@@ -98,6 +103,20 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
         try { invalidateSkillCache?.(); } catch { /* provider cache invalidation is best-effort */ }
         return preStep(payload, next);
       });
+      if (typeof ctx.inject === 'function') {
+        if (autoSleep) {
+          ctx.inject(['llm', 'agentDefaultModel'], (llmCtx) => {
+            sleepExtractor = createDshLlmSleepExtractor({ getLlm: async () => llmCtx.llm, getSelection: () => llmCtx.agentDefaultModel.currentSelection() });
+          });
+          ctx.inject(['sessions'], (sessionCtx) => {
+            sessionCtx.on('session/event', (session, event) => {
+              if (!sessionSource.observe(session, event) || autoSleepBusy) return;
+              autoSleepBusy = true;
+              void (async () => { try { const rt = await readyRuntime; if (rt) { try { await rt.services.sleepRuntime.run({ trigger: 'session-end', sourceId: 'dsh-session' }); } catch (error) { ctx.logger?.warn?.('dsh-engram auto sleep failed', error); } } } finally { autoSleepBusy = false; } })();
+            });
+          });
+        }
+      }
       // Optional: SDK/headless profiles have no webServer and must not be forced to mount one.
       if (typeof ctx.inject === 'function') {
         ctx.inject(['webServer'], (webCtx) => {
