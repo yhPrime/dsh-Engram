@@ -22,3 +22,10 @@
 - host-hooks.js adds createDshSessionCompletionSource(maxBatches): observe(session,event) only turn/end -> in-memory completed batch {id:sessionId:seq, cursor, sessionId, seq, events(last 200 shallow metadata)}; duplicate observe ignored; listCompleted({after,limit}) slices after cursor.
 - Not passed to createEngramRuntime/sleepConfig; no automatic sleep/extractor. Integration blocked on a real extractor; manual sleep behavior unchanged.
 - host-hooks tests 7/7; full suite see next output.
+## Round 61: real session event shape
+
+- Current session id from session_trace; session_event_search timed out. Direct read-only zstd decode of its session.v4.jsonl.zstd.
+- turn/end: keys type,seq,time,data; data keys turn,reason (e.g. reason.kind error).
+- user/message: data keys content,source,role,id; content is array with text blocks.
+- assistant/message: data keys turn,step,message,usage,stream (no content array; extractor must read message).
+- 89 turn/end events exist in this long session; default extractor must bound input, ignore non-user/relevant-memory/system messages and never include the current turn.
