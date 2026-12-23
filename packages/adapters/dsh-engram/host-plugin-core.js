@@ -17,6 +17,16 @@ export function readExternalDigestState(file) { try { const j = JSON.parse(fs.re
 export function writeExternalDigestState(file, digests) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); const temp = file + '.tmp-' + process.pid; fs.writeFileSync(temp, JSON.stringify({ v: 1, digests })); fs.renameSync(temp, file); return true; } catch { return false; } }
 
 /** Authenticated read-only View JSON route; no command/state mutation here. */
+export function externalStateFor(external) {
+  const scan = scanExternalSkills({ roots: external.roots, maxDepth: external.maxDepth });
+  const hadState = external.stateFile ? readExternalDigestState(external.stateFile) : null;
+  const previous = external.acceptChanges === true ? {} : hadState;
+  const state = classifyExternalSkills(scan, { disabledSkills: Array.isArray(external.disabledSkills) ? external.disabledSkills : [], previousDigests: previous || {} });
+  if (external.stateFile && (external.acceptChanges === true || hadState === null)) writeExternalDigestState(external.stateFile, digestMap(scan));
+  return state;
+}
+
+/** Authenticated read-only View JSON route; no command/state mutation here. */
 export function createViewResource({ getRuntime, external = {} }) {
   return async (request) => {
     let name;
@@ -28,11 +38,7 @@ export function createViewResource({ getRuntime, external = {} }) {
       const view = rt.services.clientAdapter.getView(name, {}) ?? null;
       let viewOut = view;
       if (name === 'skill-manager' && Array.isArray(external.roots) && external.roots.length > 0) {
-        const scan = scanExternalSkills({ roots: external.roots, maxDepth: external.maxDepth });
-        const hadState = external.stateFile ? readExternalDigestState(external.stateFile) : null;
-        const previous = external.acceptChanges === true ? {} : hadState;
-        const state = classifyExternalSkills(scan, { disabledSkills: Array.isArray(external.disabledSkills) ? external.disabledSkills : [], previousDigests: previous || {} });
-        if (external.stateFile && (external.acceptChanges === true || hadState === null)) writeExternalDigestState(external.stateFile, digestMap(scan));
+        const state = externalStateFor(external);
         viewOut = view && typeof view === 'object' ? { ...view, external: state } : view;
       }
       return json(200, { ok: true, view: viewOut });
@@ -75,6 +81,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
     inject: ['tools', 'skills'],
     apply(ctx, config = {}) {
       let readyRuntime = null;
+      const externalOptions = { roots: config.externalSkillRoots, disabledSkills: config.disabledExternalSkills, maxDepth: config.externalSkillMaxDepth, stateFile: Array.isArray(config.externalSkillRoots) && config.externalSkillRoots.length > 0 && typeof config.dataRoot === 'string' && config.dataRoot.length > 0 ? path.join(config.dataRoot, 'external-skill-state.json') : undefined, acceptChanges: config.externalAcceptChanges === true };
       const sessionSource = createDshSessionCompletionSource();
       let sleepExtractor = null; let autoSleepBusy = false;
       const customSleep = config.sleepConfig && typeof config.sleepConfig === 'object' && !Array.isArray(config.sleepConfig) ? config.sleepConfig : null;
@@ -101,7 +108,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
       if (config.replaceOfficialSkills === true) {
         ctx.skills.registerProvider((control) => {
           invalidateSkillCache = control && typeof control.invalidate === 'function' ? () => control.invalidate() : null;
-          return createEngramSkillProvider({ getRuntime: async () => readyRuntime });
+          return createEngramSkillProvider({ getRuntime: async () => readyRuntime, ...(Array.isArray(externalOptions.roots) && externalOptions.roots.length > 0 ? { getExternalState: async () => externalStateFor(externalOptions), readExternalBody: (e) => fs.readFileSync(e.sourcePath, 'utf8') } : {}) });
         });
       }
       const preStep = createPreStepHandler({
@@ -165,7 +172,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
         ctx.inject(['webServer'], (webCtx) => {
           webCtx.effect(() => webCtx.webServer.register({
             kind: 'exact', path: ENGRAM_VIEW_PATH, auth: 'required',
-            resource: createViewResource({ getRuntime: async () => readyRuntime, external: { roots: config.externalSkillRoots, disabledSkills: config.disabledExternalSkills, maxDepth: config.externalSkillMaxDepth, stateFile: Array.isArray(config.externalSkillRoots) && config.externalSkillRoots.length > 0 ? path.join(config.dataRoot, 'external-skill-state.json') : undefined, acceptChanges: config.externalAcceptChanges === true } }),
+            resource: createViewResource({ getRuntime: async () => readyRuntime, external: externalOptions }),
           }));
           webCtx.effect(() => webCtx.webServer.register({ kind: 'exact', path: ENGRAM_COMMAND_PATH, auth: 'required', handler: createCommandHandler({ getRuntime: async () => readyRuntime }) }));
         });

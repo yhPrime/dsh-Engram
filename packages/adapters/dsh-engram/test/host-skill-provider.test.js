@@ -34,3 +34,10 @@ test('skill.pack off makes active list empty, and stripFrontmatter handles no-fr
   const rt=runtime([node('a','Demo')]); rt.services.featureSwitches.isEnabled=()=>false; const p=createEngramSkillProvider({getRuntime:async()=>rt}); assert.deepEqual(await p.list({}),[]);
   assert.equal(stripFrontmatter('plain body'),'plain body'); assert.equal(stripFrontmatter('---\nname: x\n---\nB'),'B');
 });
+
+test('provider lists active external skills and get verifies digest before reading', async () => {
+  const state={entries:[{id:'0:ext',name:'Ext Skill',description:'Ext desc',digest:'d1',status:'active',kind:'directory',sourcePath:'x',disableModelInvocation:false,userInvocable:true,tags:['t']},{id:'1:shadow',name:'Shadow',description:'S',digest:'d2',status:'shadowed',sourcePath:'y'}]};
+  const p=createEngramSkillProvider({getRuntime:async()=>runtime([]),getExternalState:async()=>state,readExternalBody:(e)=>{assert.equal(e.id,'0:ext'); return '---\nname: X\n---\nEXT BODY\n';}});
+  const c=(await p.list({})); assert.equal(c.length,1); assert.equal(c[0].provider,'engram'); assert.equal(c[0].source,'engram-external'); assert.equal(c[0].locator.externalId,'0:ext'); assert.equal(c[0].invocation.modelInvocable,true); const d=await p.get(c[0],{}); assert.ok(d.content.includes('EXT BODY'));
+  state.entries[0].digest='changed'; assert.equal(await p.get(c[0],{}),undefined);
+});

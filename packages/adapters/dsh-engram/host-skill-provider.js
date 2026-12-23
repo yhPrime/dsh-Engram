@@ -17,7 +17,7 @@ export function stripFrontmatter(markdown) {
   if (rest.startsWith('\r\n')) rest = rest.slice(2); else if (rest.startsWith('\n')) rest = rest.slice(1);
   return rest;
 }
-export function createEngramSkillProvider({ getRuntime }) {
+export function createEngramSkillProvider({ getRuntime, getExternalState, readExternalBody }) {
   if (typeof getRuntime !== 'function') throw new TypeError('skill provider needs getRuntime');
   function shape(node, alias) {
     const d = node.data || {};
@@ -32,6 +32,11 @@ export function createEngramSkillProvider({ getRuntime }) {
     if (typeof d.whenToUse === 'string' && d.whenToUse) candidate.whenToUse = d.whenToUse;
     return candidate;
   }
+  function externalShape(e, alias) {
+    const candidate = { name: alias, description: String(e.description || ''), invocation: { modelInvocable: e.disableModelInvocation !== true, userInvocable: e.userInvocable !== false }, source: 'engram-external', provider: ENGRAM_SKILL_PROVIDER, rank: 500, locator: { externalId: e.id, digest: e.digest, alias }, metadata: { engramExternalId: e.id, engramName: e.name, ...(Array.isArray(e.tags) ? { tags: [...e.tags] } : {}) } };
+    if (typeof e.whenToUse === 'string' && e.whenToUse) candidate.whenToUse = e.whenToUse;
+    return candidate;
+  }
   async function activeNodes() {
     const rt = await getRuntime(); if (!rt) return null;
     const sw = rt.services.featureSwitches; if (sw && typeof sw.isEnabled === 'function' && sw.isEnabled('skill.pack') === false) return [];
@@ -41,10 +46,18 @@ export function createEngramSkillProvider({ getRuntime }) {
     name: ENGRAM_SKILL_PROVIDER,
     async list() {
       const nodes = await activeNodes(); if (!nodes) return [];
-      return [...nodes].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((node) => shape(node, aliasFor(node.data?.name, node.id)));
+      const candidates = [...nodes].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((node) => shape(node, aliasFor(node.data?.name, node.id)));
+      if (typeof getExternalState === 'function') {
+        try { const state = await getExternalState(); for (const e of (state && state.entries) || []) if (e.status === 'active') candidates.push(externalShape(e, aliasFor(e.name, e.id))); } catch { /* external scan failure must not break self-managed skills */ }
+      }
+      return candidates;
     },
     async get(candidate) {
       if (!candidate || candidate.provider !== ENGRAM_SKILL_PROVIDER || !candidate.locator) return undefined;
+      if (candidate.locator.externalId !== undefined) {
+        if (typeof getExternalState !== 'function' || typeof readExternalBody !== 'function') return undefined;
+        try { const state = await getExternalState(); const e = ((state && state.entries) || []).find((x) => x.id === candidate.locator.externalId); if (!e || e.status !== 'active' || e.digest !== candidate.locator.digest || aliasFor(e.name, e.id) !== candidate.locator.alias) return undefined; const md = readExternalBody(e); return { ...externalShape(e, candidate.locator.alias), content: stripFrontmatter(md) }; } catch { return undefined; }
+      }
       const { nodeId, revHash, alias } = candidate.locator; const nodes = await activeNodes(); if (!nodes) return undefined;
       const node = nodes.find((n) => n.id === nodeId); if (!node) return undefined;
       if (node.data?.revHash !== revHash) return undefined;
