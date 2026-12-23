@@ -17,7 +17,7 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   const effects=[]; const registered=[]; const handlers={}; const providers=[];
   const ctx={ effect(fn){effects.push(fn());}, tools:{register(d){registered.push(d);return ()=>{};}}, skills:{registerProvider(fn){const p=fn({});providers.push(p);return ()=>{};}}, on(ev,h){handlers[ev]=h;return ()=>{};}, logger:{error(){},warn(){}} };
   const made=[]; const plugin=createHostPlugin({defineTool:(spec)=>spec, createUserMessage:(input)=>{made.push(input);return {id:'injected-'+made.length,...input};}});
-  plugin.apply(ctx,{dataRoot:root});
+  plugin.apply(ctx,{dataRoot:root, replaceOfficialSkills:true});
   assert.equal(registered.length,5); assert.deepEqual(registered.map(d=>d.name),['engram_find','engram_open','engram_read','engram_feedback','engram_sleep']); assert.equal(typeof handlers['agent/pre-step'],'function');
   assert.equal(providers.length,1); assert.equal(providers[0].name,'engram'); const cands=await providers[0].list({}); assert.equal(cands.length,1); assert.equal(cands[0].name,'test-discipline'); assert.equal(cands[0].provider,'engram'); assert.equal(cands[0].invocation.modelInvocable,true); const loaded=await providers[0].get(cands[0],{}); assert.ok(loaded.content.includes('Close handles before delete.')); assert.equal(loaded.content.includes('name:'),false);
   const first=userMessage('q1','Hyperion launch protocol'); const base1={kind:'continue',messages:[first]};

@@ -27,7 +27,10 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
         return rt.services.serverAdapter.callTool(toolName, args);
       };
       for (const definition of ServerAdapter.prototype.buildToolDefinitions.call(lazyAdapter, defineTool)) ctx.tools.register(definition);
-      ctx.skills.registerProvider(() => createEngramSkillProvider({ getRuntime: async () => readyRuntime }));
+      // Default-off: the official skill catalog would otherwise expose Engram skills in full before T0 is replaced.
+      if (config.replaceOfficialSkills === true) {
+        ctx.skills.registerProvider(() => createEngramSkillProvider({ getRuntime: async () => readyRuntime }));
+      }
       ctx.on('agent/pre-step', createPreStepHandler({
         getAdapter: async () => { const rt = await readyRuntime; return rt ? rt.services.serverAdapter : null; },
         createUserMessage, logger: ctx.logger,

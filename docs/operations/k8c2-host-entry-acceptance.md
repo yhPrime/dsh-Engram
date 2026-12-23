@@ -54,3 +54,6 @@
 - host-plugin-core 改 inject=['tools','skills']，在 apply 中同步注册 ctx.skills.registerProvider；host-wiring 假 ctx + 真实 kernel 测试增加一个 active skill，验证 provider list/get 返回正文。
 - 隔离 sdk bundle 空 stdin 启动：exit 0、无 warning/fatal、隔离 engram.db 生成，未在真实 profile 安装。仍缺：停挂官方 dsh-skill-filesystem/dsh-tool-skill 后的 T0/T1–T3 与 /name 闭环；当前 provider 注册只是被加载并能在假 ctx 单测被调用，真实 DSH skill registry 是否消费未在会话中验证；别名/碰撞规则仍需红队。
 - provider 独立单测（round 28 补）：4 条（kebab/唯一别名与中文派生、invocation/whenToUse、frontmatter 剥离与 revHash/移除失效、skill.pack off 与无 frontmatter），包内 30/30、全仓 805/805。
+## 9. round29 安全闸门更正
+
+- 新增 config.replaceOfficialSkills，默认 false：ctx.skills.registerProvider 仅在显式为 true 时注册。原因：官方 dsh-tool-skill 仍在时，共享 registry 的 Engram 候选会被官方全目录/全文加载，绕过 T0–T3；现有 host-wiring 测试改为传 replaceOfficialSkills:true。隔离 P0 停挂后需同时在 opt-in config 显式打开此项才进行替换闭环验证（尚未做）。
