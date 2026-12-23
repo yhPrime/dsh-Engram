@@ -237,6 +237,6 @@ test('external classification applies disabled overlay, digest change and missin
   ], diagnostics: [] };
   const state = classifyExternalSkills(result, { disabledSkills: [externalSkillAlias('Good Skill', '0:good')], previousDigests: { '0:flat': 'old', '0:gone': 'x' } });
   assert.equal(state.entries.find((e) => e.id === '0:good').status, 'disabled'); assert.equal(state.entries.find((e) => e.id === '0:flat').status, 'changed'); assert.equal(state.entries.find((e) => e.id === '0:bad').status, 'invalid');
-  assert.equal(state.activeCount, 0); assert.equal(state.disabledCount, 1); assert.equal(state.changedCount, 1); assert.equal(state.invalidCount, 1); assert.deepEqual([...state.missingIds], ['0:gone']);
+  assert.equal(state.indexedCount, 2); assert.equal(state.activeCount, 0); assert.equal(state.disabledCount, 1); assert.equal(state.changedCount, 1); assert.equal(state.invalidCount, 1); assert.equal(state.missingCount, 1); assert.deepEqual([...state.missingIds], ['0:gone']);
   assert.equal(state.entries.find((e) => e.id === '0:flat').alias, 'flat-0flat');
 });

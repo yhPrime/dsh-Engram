@@ -107,5 +107,5 @@ export function classifyExternalSkills(scan, { disabledSkills = [], previousDige
     return Object.freeze({ ...entry, alias, status: 'active', effective: true });
   });
   const missingIds = [...previous.keys()].filter((id) => !seen.has(id)).sort();
-  return Object.freeze({ entries: Object.freeze(entries), diagnostics: scan.diagnostics || [], missingIds: Object.freeze(missingIds), activeCount: entries.filter((e) => e.effective).length, disabledCount: entries.filter((e) => e.status === 'disabled').length, changedCount: entries.filter((e) => e.status === 'changed').length, invalidCount: entries.filter((e) => e.status === 'invalid').length });
+  return Object.freeze({ entries: Object.freeze(entries), diagnostics: scan.diagnostics || [], missingIds: Object.freeze(missingIds), indexedCount: entries.filter((e) => e.status === 'active' || e.status === 'disabled' || e.status === 'changed').length, activeCount: entries.filter((e) => e.effective).length, disabledCount: entries.filter((e) => e.status === 'disabled').length, changedCount: entries.filter((e) => e.status === 'changed').length, invalidCount: entries.filter((e) => e.status === 'invalid').length, missingCount: missingIds.length });
 }
