@@ -79,6 +79,7 @@ window.__ModuleLoader__.load({
             buttons.push(['Ignore', 'external.ignore']);
             if (status === 'disabled') buttons.push(['Enable', 'external.enable']); else buttons.push(['Disable', 'external.disable']);
             if (status === 'active') buttons.push(['Fork draft', 'external.fork']);
+            if (status === 'shadowed') buttons.push(['Prefer this', 'external.prefer']);
             if (status === 'changed') buttons.push(['Accept changes', 'external.acceptChanges']);
           }
           return h('div', { key: 'external:' + id, 'data-engram-external-item': id, style: { padding: '4px 0', borderTop: '1px solid currentColor' } },
