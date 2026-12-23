@@ -50,3 +50,5 @@ Auto-sleep finish handling: only `finish.reason.kind === 'stop'` is accepted; `e
 ### Explicit /engram command
 
 When the optional `commands` service exists, the Host registers `/engram` (recordInput:false): bare `/engram` lists active self-managed skills; `/engram search <intent>` returns T2 metadata titles/states via disclosureGate.find (never bodies). This is Engram's own explicit entry and does not depend on the official tool-skill consumer or `<available_skills>` catalog injection. Verification: host-wiring fake ctx registers it and checks list/search/usage-error; real desktop profile command registration is confirmed after plugin reload (see docs/operations/k8c2-engram-command.md).
+
+External digest persistence: when `externalSkillRoots` is set, the host stores the first-seen digest baseline in `<dataRoot>/external-skill-state.json` (v1). Later scans compare against it; changed/missing persist across requests/restarts until `externalAcceptChanges:true` resets the baseline (next scan active). Still no conflict/shadow resolution, trash/fork, or T2/T3 read integration for external entries.

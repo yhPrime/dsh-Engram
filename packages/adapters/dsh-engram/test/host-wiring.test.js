@@ -63,3 +63,12 @@ test('auto sleep runs on turn/end through injected host LLM and advances the run
   assert.ok(llmCalls>=1,'host LLM stream called for sleep extraction'); assert.equal(prompts[0].provider,'fake'); assert.equal(prompts[0].model,'fake-model'); assert.ok(prompts[0].messages[0].content[0].text.includes('Biscuit')); assert.equal(cursor,'s1:2'); assert.equal(warnings.length,0,warnings.join('\n'));
   await effects[0]();
 });
+
+test('external digest baseline persists changed/missing and accepts a new baseline', async (t) => {
+  const tmp=fs.mkdtempSync(path.join(TMP,'engram-ext-state-')); t.after(()=>{try{fs.rmSync(tmp,{recursive:true,force:true});}catch{}}); const extRoot=path.join(tmp,'ext'); fs.mkdirSync(path.join(extRoot,'x'),{recursive:true}); const sf=path.join(tmp,'state.json'); const mk=()=>fs.writeFileSync(path.join(extRoot,'x','SKILL.md'),'---\nname: X\ndescription: D\n---\n'+(globalThis.__d||'one')); mk();
+  const rt={services:{clientAdapter:{getView:()=>({enabled:true,view:'skill-manager',data:{items:[]}})}}}; const resource=(accept)=>createViewResource({getRuntime:async()=>rt,external:{roots:[extRoot],stateFile:sf,acceptChanges:accept}});
+  let j=await (await resource(false)(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=skill-manager'))).json(); assert.equal(j.view.external.entries[0].status,'active'); assert.ok(fs.existsSync(sf));
+  globalThis.__d='two'; mk(); j=await (await resource(false)(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=skill-manager'))).json(); assert.equal(j.view.external.entries[0].status,'changed');
+  j=await (await resource(false)(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=skill-manager'))).json(); assert.equal(j.view.external.entries[0].status,'changed');
+  j=await (await resource(true)(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=skill-manager'))).json(); assert.equal(j.view.external.entries[0].status,'active');
+});

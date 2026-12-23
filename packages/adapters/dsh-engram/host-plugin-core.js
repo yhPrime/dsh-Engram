@@ -1,4 +1,6 @@
 // plan: DSH Host wiring core with injected DSH-only helpers; real runtime, fake ctx can exercise it.
+import fs from 'node:fs';
+import path from 'node:path';
 import { ServerAdapter } from 'engram-server-adapter';
 import { createEngramRuntime } from './src/index.js';
 import { createPreStepHandler, createDshSessionCompletionSource, createDshLlmSleepExtractor } from './host-hooks.js';
@@ -10,6 +12,9 @@ export const ENGRAM_COMMAND_PATH = '/engram-api/command';
 const WORKBENCH_VIEWS = new Set(['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 function json(status, payload) { return new Response(JSON.stringify(payload), { status, headers: JSON_HEADERS }); }
+function digestMap(scan) { const out = {}; for (const e of scan.entries || []) if (e.status === 'indexed') out[e.id] = e.digest; return out; }
+export function readExternalDigestState(file) { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && j.digests && typeof j.digests === 'object' ? j.digests : null; } catch { return null; } }
+export function writeExternalDigestState(file, digests) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); const temp = file + '.tmp-' + process.pid; fs.writeFileSync(temp, JSON.stringify({ v: 1, digests })); fs.renameSync(temp, file); return true; } catch { return false; } }
 
 /** Authenticated read-only View JSON route; no command/state mutation here. */
 export function createViewResource({ getRuntime, external = {} }) {
@@ -23,7 +28,11 @@ export function createViewResource({ getRuntime, external = {} }) {
       const view = rt.services.clientAdapter.getView(name, {}) ?? null;
       let viewOut = view;
       if (name === 'skill-manager' && Array.isArray(external.roots) && external.roots.length > 0) {
-        const state = classifyExternalSkills(scanExternalSkills({ roots: external.roots, maxDepth: external.maxDepth }), { disabledSkills: Array.isArray(external.disabledSkills) ? external.disabledSkills : [] });
+        const scan = scanExternalSkills({ roots: external.roots, maxDepth: external.maxDepth });
+        const hadState = external.stateFile ? readExternalDigestState(external.stateFile) : null;
+        const previous = external.acceptChanges === true ? {} : hadState;
+        const state = classifyExternalSkills(scan, { disabledSkills: Array.isArray(external.disabledSkills) ? external.disabledSkills : [], previousDigests: previous || {} });
+        if (external.stateFile && (external.acceptChanges === true || hadState === null)) writeExternalDigestState(external.stateFile, digestMap(scan));
         viewOut = view && typeof view === 'object' ? { ...view, external: state } : view;
       }
       return json(200, { ok: true, view: viewOut });
@@ -156,7 +165,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
         ctx.inject(['webServer'], (webCtx) => {
           webCtx.effect(() => webCtx.webServer.register({
             kind: 'exact', path: ENGRAM_VIEW_PATH, auth: 'required',
-            resource: createViewResource({ getRuntime: async () => readyRuntime, external: { roots: config.externalSkillRoots, disabledSkills: config.disabledExternalSkills, maxDepth: config.externalSkillMaxDepth } }),
+            resource: createViewResource({ getRuntime: async () => readyRuntime, external: { roots: config.externalSkillRoots, disabledSkills: config.disabledExternalSkills, maxDepth: config.externalSkillMaxDepth, stateFile: Array.isArray(config.externalSkillRoots) && config.externalSkillRoots.length > 0 ? path.join(config.dataRoot, 'external-skill-state.json') : undefined, acceptChanges: config.externalAcceptChanges === true } }),
           }));
           webCtx.effect(() => webCtx.webServer.register({ kind: 'exact', path: ENGRAM_COMMAND_PATH, auth: 'required', handler: createCommandHandler({ getRuntime: async () => readyRuntime }) }));
         });
