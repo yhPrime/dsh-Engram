@@ -6,6 +6,7 @@ import { createEngramSkillProvider } from './host-skill-provider.js';
 import { scanExternalSkills, classifyExternalSkills } from 'engram-skill-pack';
 
 export const ENGRAM_VIEW_PATH = '/engram-api/view';
+export const ENGRAM_COMMAND_PATH = '/engram-api/command';
 const WORKBENCH_VIEWS = new Set(['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 function json(status, payload) { return new Response(JSON.stringify(payload), { status, headers: JSON_HEADERS }); }
@@ -28,6 +29,32 @@ export function createViewResource({ getRuntime, external = {} }) {
       return json(200, { ok: true, view: viewOut });
     } catch (error) {
       return json(500, { ok: false, error: 'ENGRAM_VIEW_FAILED' });
+    }
+  };
+}
+
+const BODY_LIMIT = 64 * 1024;
+function send(jsonErr, res, status, payload) { res.writeHead(status, JSON_HEADERS); res.end(JSON.stringify(payload)); }
+/** Auth is enforced by the webServer route declaration; this handler only validates method/body and delegates. */
+export function createCommandHandler({ getRuntime }) {
+  return async (req, res) => {
+    if (req.method !== 'POST') { res.setHeader?.('allow', 'POST'); res.writeHead(405, JSON_HEADERS); res.end(JSON.stringify({ ok: false, error: 'ENGRAM_COMMAND_METHOD_NOT_ALLOWED' })); return; }
+    if (!String(req.headers?.['content-type'] || '').toLowerCase().startsWith('application/json')) { send(null, res, 415, { ok: false, error: 'ENGRAM_COMMAND_JSON_REQUIRED' }); return; }
+    let bytes = 0; const chunks = [];
+    try { for await (const chunk of req) { const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk); bytes += buf.length; if (bytes > BODY_LIMIT) { send(null, res, 413, { ok: false, error: 'ENGRAM_COMMAND_BODY_TOO_LARGE' }); return; } chunks.push(buf); } }
+    catch { send(null, res, 400, { ok: false, error: 'ENGRAM_COMMAND_BODY_INVALID' }); return; }
+    let body; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { send(null, res, 400, { ok: false, error: 'ENGRAM_COMMAND_BODY_INVALID' }); return; }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) { send(null, res, 400, { ok: false, error: 'ENGRAM_COMMAND_BODY_INVALID' }); return; }
+    try {
+      const rt = await getRuntime(); if (!rt) { send(null, res, 503, { ok: false, error: 'ENGRAM_RUNTIME_NOT_READY' }); return; }
+      const result = rt.services.commandApi.execute(body.action, body.input ?? {});
+      send(null, res, 200, { ok: true, result });
+    } catch (error) {
+      const code = error && typeof error.code === 'string' ? error.code : null;
+      if (code === 'COMMAND_UNKNOWN') send(null, res, 400, { ok: false, error: code });
+      else if (code === 'COMMAND_INVALID') send(null, res, 400, { ok: false, error: code });
+      else if (code === 'COMMAND_FEATURE_DISABLED') send(null, res, 409, { ok: false, error: code });
+      else send(null, res, 500, { ok: false, error: 'ENGRAM_COMMAND_FAILED' });
     }
   };
 }
@@ -78,6 +105,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
             kind: 'exact', path: ENGRAM_VIEW_PATH, auth: 'required',
             resource: createViewResource({ getRuntime: async () => readyRuntime, external: { roots: config.externalSkillRoots, disabledSkills: config.disabledExternalSkills, maxDepth: config.externalSkillMaxDepth } }),
           }));
+          webCtx.effect(() => webCtx.webServer.register({ kind: 'exact', path: ENGRAM_COMMAND_PATH, auth: 'required', handler: createCommandHandler({ getRuntime: async () => readyRuntime }) }));
         });
       }
     },

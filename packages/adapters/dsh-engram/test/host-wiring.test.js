@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { createEngramRuntime } from '../src/index.js';
-import { createHostPlugin, createViewResource, ENGRAM_VIEW_PATH } from '../host-plugin-core.js';
+import { createHostPlugin, createViewResource, ENGRAM_VIEW_PATH, ENGRAM_COMMAND_PATH } from '../host-plugin-core.js';
 const TMP = 'C:\\Users\\yh\\AppData\\Local\\Temp';
 function userMessage(id,text){return {id,role:'user',source:{kind:'user'},content:[{type:'text',text}]};}
 test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual disclosure gate', async (t) => {
@@ -25,6 +25,19 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   const out1=await handlers['agent/pre-step']({agent:{},messages:[first]},async()=>base1);
   assert.equal(out1.messages.length,2); assert.equal(made.length,1); assert.ok(invalidations>=1,'pre-step invalidates the DSH skill cache'); assert.equal(made[0].source.kind,'engram-disclosure'); assert.ok(made[0].content[0].text.includes('v1.'));
   const out2=await handlers['agent/pre-step']({agent:{},messages:[first]},async()=>base1); assert.equal(out2.messages.length,2);
+  assert.equal(routes.length,2);
+  const viewRoute=routes.find(r=>r.path===ENGRAM_VIEW_PATH); const commandRoute=routes.find(r=>r.path===ENGRAM_COMMAND_PATH);
+  assert.ok(viewRoute && commandRoute); assert.equal(viewRoute.kind,'exact'); assert.equal(viewRoute.auth,'required'); assert.equal(commandRoute.kind,'exact'); assert.equal(commandRoute.auth,'required');
+  const vr=await viewRoute.resource(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=skill-manager')); assert.equal(vr.status,200); const vj=await vr.json(); assert.equal(vj.ok,true); assert.equal(vj.view.external.indexedCount,1); assert.equal(vj.view.external.disabledCount,1); assert.equal(vj.view.external.entries[0].status,'disabled');
+  const bad=await viewRoute.resource(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=nope')); assert.equal(bad.status,400);
+  const fake=(method,body,ct='application/json')=>{ const res={status:0,headers:{},body:'',setHeader(k,v){this.headers[k]=v;},writeHead(s,h){this.status=s;this.headers={...this.headers,...h};},end(b){this.body=b||'';}}; const req={method,headers:{'content-type':ct},async *[Symbol.asyncIterator](){ if(body!==undefined) yield Buffer.from(body); }}; return {req,res}; };
+  const m1=fake('GET'); await commandRoute.handler(m1.req,m1.res); assert.equal(m1.res.status,405);
+  const m2=fake('POST','notjson'); await commandRoute.handler(m2.req,m2.res); assert.equal(m2.res.status,400); assert.equal(JSON.parse(m2.res.body).error,'ENGRAM_COMMAND_BODY_INVALID');
+  const m3=fake('POST',JSON.stringify({action:'nope',input:{}})); await commandRoute.handler(m3.req,m3.res); assert.equal(m3.res.status,400); assert.equal(JSON.parse(m3.res.body).error,'COMMAND_UNKNOWN');
+  const m4=fake('POST',JSON.stringify({action:'controls.setEnabled',input:{}})); await commandRoute.handler(m4.req,m4.res); assert.equal(m4.res.status,400); assert.equal(JSON.parse(m4.res.body).error,'COMMAND_INVALID');
+  const m5=fake('POST','{}','text/plain'); await commandRoute.handler(m5.req,m5.res); assert.equal(m5.res.status,415);
+  const offline=await createViewResource({getRuntime:async()=>null})(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=inbox')); assert.equal(offline.status,503);
+
   const defs=Object.fromEntries(registered.map(d=>[d.name,d])); const found=await defs.engram_find.execute({intent:'Hyperion launch protocol'}); assert.equal(found.status,'ok'); assert.ok(Array.isArray(found.results));
   const ref=found.results[0].ref; const opened=await defs.engram_open.execute({ref}); assert.equal(opened.tier,2); const body=await defs.engram_read.execute({ref,full:true}); assert.equal(body.tier,3); assert.ok(body.content.includes('brass telescope'));
   await effects[0](); assert.equal(fs.existsSync(root),true,'dispose keeps caller data directory'); assert.doesNotThrow(()=>fs.rmSync(root,{recursive:true,force:true}),'kernel files are closed after dispose');

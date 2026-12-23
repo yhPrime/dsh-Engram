@@ -30,3 +30,8 @@ Tests: `node --test "test/*.test.js"`.
 - The Client page calls the relative route `engram-api/view?name=<active>` with same-origin credentials on each tab change and shows the View JSON, plus loading and error states. SDK/headless profiles without `webServer` are unaffected.
 
 External skill status in the View: when optional config `externalSkillRoots` (array of absolute root paths) is set, GET `/engram-api/view?name=skill-manager` appends an `external` field from the read-only `scanExternalSkills` + `classifyExternalSkills` (honoring `disabledExternalSkills` name/id/alias overlay, `externalSkillMaxDepth`, previous digest not persisted yet). Host config is passed as-is from the bundle patch; no extra route is registered.
+
+### Authenticated command route
+
+- `POST /engram-api/command` is registered only with optional `webServer`, with `auth: 'required'`. Body is JSON `{ action, input? }` (64KB limit, application/json only). It delegates to `rt.services.commandApi.execute(action, input ?? {})`, so action allowlist, feature-switch gates, required fields and review rules remain in commandApi.
+- Responses: 200 `{ok:true,result}`, 400 body/unknown/invalid, 405 wrong method, 409 command feature disabled, 413 body too large, 415 wrong content type, 503 runtime not ready. The Client UI does not yet expose command buttons.
