@@ -117,6 +117,40 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
           });
         }
       }
+      // Optional explicit /engram entry: works even when the official tool-skill consumer is disabled.
+      if (typeof ctx.inject === 'function') {
+        ctx.inject(['commands'], (commandCtx) => {
+          if (!commandCtx.commands || typeof commandCtx.commands.register !== 'function') return;
+          commandCtx.effect(() => commandCtx.commands.register({
+            name: 'engram',
+            description: 'List Engram skills or search Engram memory/experience/skill metadata',
+            input: { hint: '[search <intent>]' },
+            recordInput: false,
+            handler: async ({ rawInput }) => {
+              const text = typeof rawInput === 'string' ? rawInput.trim() : '';
+              const rt = await readyRuntime;
+              if (!rt) return { kind: 'error', text: 'Engram runtime is not ready' };
+              if (text.startsWith('search ')) {
+                const intent = text.slice(7).trim();
+                if (!intent) return { kind: 'error', text: 'usage: /engram search <intent>' };
+                try {
+                  const found = rt.services.disclosureGate.find({ intent });
+                  if (found.status !== 'ok') return { kind: 'error', text: 'Engram search unavailable: ' + String(found.code || found.status) };
+                  if (!found.results.length) return { kind: 'success', text: 'Engram: no matching entries' };
+                  const lines = found.results.slice(0, 20).map((r) => '- [' + r.kind + '] ' + (r.metadata?.title || r.metadata?.name || 'untitled') + (r.metadata?.state ? ' (' + r.metadata.state + ')' : ''));
+                  return { kind: 'success', text: 'Engram matches:\n' + lines.join('\n') };
+                } catch (error) { return { kind: 'error', text: 'Engram search failed: ' + String(error && error.code || error && error.message || error) }; }
+              }
+              if (text.length > 0) return { kind: 'error', text: 'usage: /engram [search <intent>]' };
+              try {
+                const skills = rt.services.skillPack.list({ state: 'active' });
+                if (!skills.length) return { kind: 'success', text: 'Engram: no active skills' };
+                return { kind: 'success', text: 'Engram active skills:\n' + skills.slice(0, 50).map((n) => '- ' + String(n.data?.name || n.id)).join('\n') };
+              } catch (error) { return { kind: 'error', text: 'Engram skill list failed: ' + String(error && error.code || error && error.message || error) }; }
+            },
+          }));
+        });
+      }
       // Optional: SDK/headless profiles have no webServer and must not be forced to mount one.
       if (typeof ctx.inject === 'function') {
         ctx.inject(['webServer'], (webCtx) => {

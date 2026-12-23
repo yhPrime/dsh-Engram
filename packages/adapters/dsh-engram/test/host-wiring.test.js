@@ -18,6 +18,7 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   const ctx={ effect(fn){effects.push(fn());}, tools:{register(d){registered.push(d);return ()=>{};}}, skills:{registerProvider(fn){const p=fn({invalidate(){invalidations+=1;}});providers.push(p);return ()=>{};}}, on(ev,h){handlers[ev]=h;return ()=>{};}, inject(services,cb){ if(services.includes('webServer')) cb({ effect(fn){effects.push(fn());}, webServer:{register(route){routes.push(route);return ()=>{};}} }); }, logger:{error(){},warn(){}} };
   const extRoot=path.join(root,'external-fixtures'); fs.mkdirSync(path.join(extRoot,'ext-good'),{recursive:true}); fs.writeFileSync(path.join(extRoot,'ext-good','SKILL.md'),'---\nname: External Good\ndescription: External fixture\n---\nbody');
   const made=[]; const plugin=createHostPlugin({defineTool:(spec)=>spec, createUserMessage:(input)=>{made.push(input);return {id:'injected-'+made.length,...input};}});
+  const commands=[]; const origInject=ctx.inject; ctx.inject=function(services,cb){ if(services.includes('commands')){ cb({ effect(fn){effects.push(fn());}, commands:{register(d){commands.push(d);return ()=>{};}} }); return; } return origInject.call(this,services,cb); };
   plugin.apply(ctx,{dataRoot:root, replaceOfficialSkills:true, externalSkillRoots:[extRoot], disabledExternalSkills:['External Good']});
   assert.equal(registered.length,5); assert.deepEqual(registered.map(d=>d.name),['engram_find','engram_open','engram_read','engram_feedback','engram_sleep']); assert.equal(typeof handlers['agent/pre-step'],'function');
   assert.equal(providers.length,1); assert.equal(providers[0].name,'engram'); const cands=await providers[0].list({}); assert.equal(cands.length,1); assert.ok(cands[0].name.startsWith('test-discipline-')); assert.equal(cands[0].provider,'engram'); assert.equal(cands[0].invocation.modelInvocable,true); const loaded=await providers[0].get(cands[0],{}); assert.ok(loaded.content.includes('Close handles before delete.')); assert.equal(loaded.content.includes('name:'),false);
@@ -25,6 +26,10 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   const out1=await handlers['agent/pre-step']({agent:{},messages:[first]},async()=>base1);
   assert.equal(out1.messages.length,2); assert.equal(made.length,1); assert.ok(invalidations>=1,'pre-step invalidates the DSH skill cache'); assert.equal(made[0].source.kind,'engram-disclosure'); assert.ok(made[0].content[0].text.includes('v1.'));
   const out2=await handlers['agent/pre-step']({agent:{},messages:[first]},async()=>base1); assert.equal(out2.messages.length,2);
+  assert.equal(commands.length,1); assert.equal(commands[0].name,'engram'); assert.equal(commands[0].recordInput,false);
+  const listed=await commands[0].handler({rawInput:''}); assert.equal(listed.kind,'success'); assert.ok(listed.text.includes('Test-Discipline'));
+  const searched=await commands[0].handler({rawInput:'search Hyperion launch protocol'}); assert.equal(searched.kind,'success'); assert.ok(/Engram matches|could not/i.test(searched.text) || searched.text.includes('no matching'));
+  const badUsage=await commands[0].handler({rawInput:'nonsense'}); assert.equal(badUsage.kind,'error');
   assert.equal(routes.length,2);
   const viewRoute=routes.find(r=>r.path===ENGRAM_VIEW_PATH); const commandRoute=routes.find(r=>r.path===ENGRAM_COMMAND_PATH);
   assert.ok(viewRoute && commandRoute); assert.equal(viewRoute.kind,'exact'); assert.equal(viewRoute.auth,'required'); assert.equal(commandRoute.kind,'exact'); assert.equal(commandRoute.auth,'required');

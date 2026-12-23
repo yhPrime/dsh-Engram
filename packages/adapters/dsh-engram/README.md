@@ -46,3 +46,7 @@ Host import resolution: DSH_INSTALL_DIR remains supported, but the host entry al
 - The default extractor calls the host `ctx.llm.stream` with `ctx.agentDefaultModel.currentSelection()`, asks for strict JSON candidate items, and returns parsed candidates (never active). It passes model and any normalized usage to the sleep audit. `autoSleep:false` disables; custom `sleepConfig.source/extractor` override the defaults.
 
 Auto-sleep finish handling: only `finish.reason.kind === 'stop'` is accepted; `error`/`aborted`/missing terminal throws with the failure code so the sleep run records a diagnosable error (no message body). Real desktop audit on 06:12 showed `host model extraction failed: error` before this fix; failure detail is now preserved to attribute the cause.
+
+### Explicit /engram command
+
+When the optional `commands` service exists, the Host registers `/engram` (recordInput:false): bare `/engram` lists active self-managed skills; `/engram search <intent>` returns T2 metadata titles/states via disclosureGate.find (never bodies). This is Engram's own explicit entry and does not depend on the official tool-skill consumer or `<available_skills>` catalog injection. Verification: host-wiring fake ctx registers it and checks list/search/usage-error; real desktop profile command registration is confirmed after plugin reload (see docs/operations/k8c2-engram-command.md).
