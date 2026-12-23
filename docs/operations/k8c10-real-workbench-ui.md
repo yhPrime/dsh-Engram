@@ -1,6 +1,6 @@
 # K8c-10 v5 主题化工作台真实 UI 验收
 
-- 基线：`8c183f3`；实现与测试为本文档之前的同一轮提交。全仓 `node --test "packages/**/*.test.js"` **841/841** 通过，定向 client-shell 14/14、host-wiring 4/4。
+- 基线：`8c183f3`；实现与测试为同一轮提交。后续真实 desktop 补验发现并修复根容器盒模型（修复 `8c1903c`、回归测试 `8824bbf`，代码/测试 HEAD `8824bbf`）：全仓 `node --test "packages/**/*.test.js"` **841/841** 通过，定向 client-shell 14/14、host-wiring 4/4。
 - 背景：用户截图指出真实 Engram 页仍只有六页签和 raw JSON。审计确认 `client.js` 此前只调用 `JSON.stringify(View)`；`engram-ui-shell` 的星图/面板纯模型从未接入 Host Client。
 
 ## 实现
@@ -24,8 +24,22 @@
 - 依次打开知识地图、沉淀台、技能管理、运行轨迹、控制台，均渲染对应结构化内容：知识树 4 主题卡；沉淀台 1 技能+1 经验+1 记忆待办、复核人、审批按钮、2 条经验与「添加证据来源」；技能管理自管 active/draft 与新建表单；轨迹 outbox 时间线；控制台分组开关。
 - 证据截图（均隔离 1440×1100）：`assets/v5-ui/star-map-light.png` 110378 B SHA-256 `22b62ee5520a38b024c7016d391104e10a31214da406dd8c2f0971650fe8ef4b`；`star-map-dark.png` 110006 B `0f940ce888560c632d4aa93f3cffd6576f3b2c0ecb096b05c0171f47d39c3792`；`knowledge-tree.png` 67803 B `92db6620803c4413fd58a2f18ba5ea675c3671eed28b8f195cbf3580cdcde17a`；交互中间态 `star-map-labels.png`、`star-map-layers-detail.png`。中间截图在 width:100% 修复前截取，仅证明交互已发生，布局宽度以最终三张为准。
 
+## 真实 desktop 窗口补验（2026-12-23 约 22:20–22:28 CST）
+
+- 在真实 DeepSeek Harness 窗口（1763×1021，渲染进程 device-scale-factor=1.25）先只读辅助树确认加载的是旧页面；输入框为空时用桌面 CUA 对已聚焦窗口按 Ctrl+R，随后 Engram 侧栏入口实际出现。经原生 Invoke 打开后，真实页面显示主题化 hero/tabs、六页签、Canvas 星图、主题计数 `节点 15 · 主题 1 · 关系 0` 与图例；不再是 raw JSON。
+- **实机发现并修复布局缺陷**：修复前在宿主窄主栏中右上“刷新”和知识地图状态徽标被窗口右缘裁切。根因是 `box-sizing` 规则只作用于后代，未作用于带 `data-engram-client` 的 `.engram-shell` 自身，根仍按 content-box 把 56px padding + 2px border 加到 `width:100%` 外。先补失败断言，再给根自身加 `box-sizing:border-box`。再次刷新后，刷新按钮、星轨/分层切换及知识地图最右 `candidate` 徽标全部落在窗口内；真实截图与辅助树均确认。
+- 星图：原生 Toggle 点“文字”后出现 `命令已接受：controls.setEnabled`、按钮 false→true，Canvas 实际绘出标题；已知局限是原真实数据 15 个节点挤在单主题环时标签严重重叠。切“分层”后星轨 false/分层 true，画布重排为三层轨道；聚焦 Canvas 后按 Enter，辅助树出现 `选中节点`、状态 `candidate`、`修订 1 · 更新于 12月23日 20:21`，详情在画布下方。
+- 知识地图：真实 `Uncategorized` 卡显示 `15 节点`，分为 `经验 · 5 个节点` 与 `记忆 · 10 个节点`，各行有完整 `candidate` 徽标。
+- 沉淀台：真实显示记忆 10、经验 5 摘要卡，初审列表有 candidate 项，复核人输入为空时转正/拒绝按钮为 disabled，退役/验证按钮存在。
+- 技能管理：自管列表为空并显示“还没有技能，可在下方新建草案”；新建表单五字段均可见且 Create 初始 disabled。点击“填充模板”后五字段实际填入工作流模板，Create 变为可用；未提交创建，随后用 CUA setValue 将五字段清空并确认 Create 再次 disabled。自管修订/外部按钮本轮未在真实桌面点击。
+- 运行轨迹：真实治理运行列表（不透明，不是 JSON）显示 sleep、状态徽标、时间、耗时、`trigger: session-end`、`sourceId: dsh-session` 与 run id；可见旧失败 `host model extraction failed`，同时有多批 succeeded（最新 22:21→22:22 CST，5627 ms）。
+- 控制台：按 owner 分组显示 33 个开关。测试文字开关时仅 `ui.star-map.labels` 暂为 override=true；随后点击该行“清除覆盖”，收到 `命令已接受：controls.clearOverride`，真实状态恢复“开 32 / 关 1”、所有覆盖值为 `—`、文字=false、星轨=true。其余开关没有改动。
+- 收尾：技能草稿字段已清空且未创建；最终真实窗口停在 Engram 星图默认星轨、文字关闭。辅助树与截图含个人侧栏/会话信息，因此未把真实桌面截图复制到公开仓库；公开截图仍是隔离环境 assets/v5-ui。
+- **真实 desktop 自动 sleep 缺口关闭**：对真实 `C:\Users\yh\.dsh\engram\engram.db` 只读查询：sleep 运行成功 24、失败 1；最新 `sleep-f7af90d3-7715-47a9-82eb-fd8fca6df93f` 于 14:21:58.531Z→14:22:04.158Z succeeded，`trigger=session-end`、模型 `deepseek-flash`、items total6/created6/failed0。`engram_sleep_items` 共 15 条 created（memory 10、experience 5），`gam_nodes` 对应 10 条 memory.fact candidate 与 5 条 experience.lesson candidate；`engram_sleep_locks` 0 行，`feature_switch_overrides` 0 行。这是真实 desktop 的自动产物，无测试数据注入；候选尚未审批。
+- 同一只读查询也印证控制台覆盖值为空，UI 操作没有遗留开关修改。真实数据候选由会话自动 sleep 产生；测试未提交创建技能、审批或改写正文。
+
 ## 未验证与剩余缺口
 
-- 真实 desktop 主窗口当时正显示当前会话，未在承载会话的进程里强行刷新；disable→enable 热重载后仍未见 Engram 侧栏，需用户完整刷新窗口或重启后确认。因此真实可见渲染证据来自隔离 DSH Web，不冒充实机桌面已刷新。
-- 真实 desktop 最新自动 sleep 候选、`/engram show` 在草稿/有模型会话中的结果呈现、自管 skill draft/revise 与其外部其余按钮的真实点击仍未新增验证；真实 `ui.star-map` 六开关仅 `labels` 在真实 Web 经命令切换，其余由 VM/host snapshot 测试覆盖。
+- 隔离验收初次完成时真实 desktop 尚未载入新 bundle；后续已按上节完成实机 Ctrl+R 与六页签补验，并修复实机发现的右缘溢出。真实 desktop 的暗色 token 与修订/外部按钮仍未逐个实点；暗色证据来自隔离 Web。
+- `/engram show` 在草稿/有模型会话中的结果呈现仍未解决；自管 skill 创建提交/修订与其外部其余按钮的真实点击仍未新增验证（本轮 real desktop 仅填模板并清空，未提交）；真实 `ui.star-map` 六开关仅 `labels` 在真实 Web/desktop 经命令切换，其余由 VM/host snapshot 测试覆盖。
 - 星图 labels=true 时密集节点标签会截断/重叠，属已知视觉局限；未做像素级视觉回归/完整无障碍审计。旧 K7 文档是历史快照未改写。
