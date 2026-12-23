@@ -5,26 +5,16 @@ import { ServerAdapter } from 'engram-server-adapter';
 import { createEngramRuntime } from './src/index.js';
 import { createPreStepHandler, createDshSessionCompletionSource, createDshLlmSleepExtractor } from './host-hooks.js';
 import { createEngramSkillProvider } from './host-skill-provider.js';
-import { scanExternalSkills, classifyExternalSkills } from 'engram-skill-pack';
+import { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState } from './external-skill-manager.js';
+export { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState };
 
 export const ENGRAM_VIEW_PATH = '/engram-api/view';
 export const ENGRAM_COMMAND_PATH = '/engram-api/command';
 const WORKBENCH_VIEWS = new Set(['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 function json(status, payload) { return new Response(JSON.stringify(payload), { status, headers: JSON_HEADERS }); }
-function digestMap(scan) { const out = {}; for (const e of scan.entries || []) if (e.status === 'indexed') out[e.id] = e.digest; return out; }
-export function readExternalDigestState(file) { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.v === 1 && j.digests && typeof j.digests === 'object' ? j.digests : null; } catch { return null; } }
-export function writeExternalDigestState(file, digests) { try { fs.mkdirSync(path.dirname(file), { recursive: true }); const temp = file + '.tmp-' + process.pid; fs.writeFileSync(temp, JSON.stringify({ v: 1, digests })); fs.renameSync(temp, file); return true; } catch { return false; } }
-
-/** Authenticated read-only View JSON route; no command/state mutation here. */
-export function externalStateFor(external) {
-  const scan = scanExternalSkills({ roots: external.roots, maxDepth: external.maxDepth });
-  const hadState = external.stateFile ? readExternalDigestState(external.stateFile) : null;
-  const previous = external.acceptChanges === true ? {} : hadState;
-  const state = classifyExternalSkills(scan, { disabledSkills: Array.isArray(external.disabledSkills) ? external.disabledSkills : [], previousDigests: previous || {} });
-  if (external.stateFile && (external.acceptChanges === true || hadState === null)) writeExternalDigestState(external.stateFile, digestMap(scan));
-  return state;
-}
+export function readExternalDigestState(file) { return readExternalState(file)?.digests ?? null; }
+export function writeExternalDigestState(file, digests) { const prev = readExternalState(file); return writeExternalState(file, { digests, ignored: prev?.ignored ?? [], disabled: prev?.disabled ?? [] }); }
 
 /** Authenticated read-only View JSON route; no command/state mutation here. */
 export function createViewResource({ getRuntime, external = {} }) {
@@ -39,7 +29,7 @@ export function createViewResource({ getRuntime, external = {} }) {
       let viewOut = view;
       if (name === 'skill-manager' && Array.isArray(external.roots) && external.roots.length > 0) {
         const state = externalStateFor(external);
-        viewOut = view && typeof view === 'object' ? { ...view, external: state } : view;
+        viewOut = view && typeof view === 'object' ? { ...view, external: { ...state, actions: EXTERNAL_SKILL_ACTIONS } } : view;
       }
       return json(200, { ok: true, view: viewOut });
     } catch (error) {
@@ -51,7 +41,11 @@ export function createViewResource({ getRuntime, external = {} }) {
 const BODY_LIMIT = 64 * 1024;
 function send(jsonErr, res, status, payload) { res.writeHead(status, JSON_HEADERS); res.end(JSON.stringify(payload)); }
 /** Auth is enforced by the webServer route declaration; this handler only validates method/body and delegates. */
-export function createCommandHandler({ getRuntime }) {
+function featureKnownAndEnabled(switches, id) {
+  try { return switches.isEnabled(id); }
+  catch (error) { if (error && error.code === 'SWITCH_UNKNOWN') return true; throw error; }
+}
+export function createCommandHandler({ getRuntime, external = null }) {
   return async (req, res) => {
     if (req.method !== 'POST') { res.setHeader?.('allow', 'POST'); res.writeHead(405, JSON_HEADERS); res.end(JSON.stringify({ ok: false, error: 'ENGRAM_COMMAND_METHOD_NOT_ALLOWED' })); return; }
     if (!String(req.headers?.['content-type'] || '').toLowerCase().startsWith('application/json')) { send(null, res, 415, { ok: false, error: 'ENGRAM_COMMAND_JSON_REQUIRED' }); return; }
@@ -62,13 +56,26 @@ export function createCommandHandler({ getRuntime }) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) { send(null, res, 400, { ok: false, error: 'ENGRAM_COMMAND_BODY_INVALID' }); return; }
     try {
       const rt = await getRuntime(); if (!rt) { send(null, res, 503, { ok: false, error: 'ENGRAM_RUNTIME_NOT_READY' }); return; }
-      const result = rt.services.commandApi.execute(body.action, body.input ?? {});
+      let result;
+      if (isExternalSkillAction(body.action)) {
+        if (!external || !Array.isArray(external.roots) || external.roots.length === 0) throw new ExternalSkillError('COMMAND_UNKNOWN', 'unknown action: ' + body.action);
+        const switches = rt.services.featureSwitches;
+        if (switches && typeof switches.isEnabled === 'function') {
+          if (!featureKnownAndEnabled(switches, 'ui.shell')) throw new ExternalSkillError('COMMAND_FEATURE_DISABLED', 'ui.shell is disabled');
+          if (!featureKnownAndEnabled(switches, 'ui.skill-manager')) throw new ExternalSkillError('COMMAND_FEATURE_DISABLED', 'ui.skill-manager is disabled');
+        }
+        result = executeExternalSkillCommand({ external, runtime: rt, action: body.action, input: body.input ?? {} });
+      } else {
+        result = rt.services.commandApi.execute(body.action, body.input ?? {});
+      }
       send(null, res, 200, { ok: true, result });
     } catch (error) {
       const code = error && typeof error.code === 'string' ? error.code : null;
-      if (code === 'COMMAND_UNKNOWN') send(null, res, 400, { ok: false, error: code });
-      else if (code === 'COMMAND_INVALID') send(null, res, 400, { ok: false, error: code });
+      if (code === 'COMMAND_UNKNOWN' || code === 'COMMAND_INVALID' || code === 'EXTERNAL_SKILL_INVALID') send(null, res, 400, { ok: false, error: code });
       else if (code === 'COMMAND_FEATURE_DISABLED') send(null, res, 409, { ok: false, error: code });
+      else if (code === 'EXTERNAL_SKILL_NOT_FOUND') send(null, res, 404, { ok: false, error: code });
+      else if (code === 'EXTERNAL_SKILL_NOT_ACTIVE' || code === 'EXTERNAL_SKILL_CHANGED' || code === 'EXTERNAL_STATE_UNAVAILABLE') send(null, res, 409, { ok: false, error: code });
+      else if (code === 'EXTERNAL_SKILL_UNAVAILABLE') send(null, res, 503, { ok: false, error: code });
       else send(null, res, 500, { ok: false, error: 'ENGRAM_COMMAND_FAILED' });
     }
   };
@@ -175,7 +182,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
             kind: 'exact', path: ENGRAM_VIEW_PATH, auth: 'required',
             resource: createViewResource({ getRuntime: async () => readyRuntime, external: externalOptions }),
           }));
-          webCtx.effect(() => webCtx.webServer.register({ kind: 'exact', path: ENGRAM_COMMAND_PATH, auth: 'required', handler: createCommandHandler({ getRuntime: async () => readyRuntime }) }));
+          webCtx.effect(() => webCtx.webServer.register({ kind: 'exact', path: ENGRAM_COMMAND_PATH, auth: 'required', handler: createCommandHandler({ getRuntime: async () => readyRuntime, external: externalOptions }) }));
         });
       }
     },

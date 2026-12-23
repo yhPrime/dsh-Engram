@@ -67,3 +67,19 @@ test('inbox candidate renders reviewer-gated memory.promote and sends nodeId/rev
   await btn.props.onClick(); await new Promise(r=>setTimeout(r,0));
   const post=calls.find(c=>c.url==='engram-api/command'); assert.ok(post); assert.deepEqual(JSON.parse(post.body),{action:'memory.promote',input:{nodeId:'m-1',expectedRevision:7,reviewer:'alice'}}); assert.equal(states[2].status,'ok');
 });
+
+test('skills tab renders external overlay state and sends external.enable then reloads View', async () => {
+  const states=[]; const setters=[]; let cursor=0; const calls=[]; let effectRuns=0;
+  const useState=(initial)=>{ const i=cursor++; if(!(i in states)) states[i]=(i===0 ? 'skill-manager' : initial); if(!setters[i]) setters[i]=(v)=>{states[i]=typeof v==='function'?v(states[i]):v;}; return [states[i],setters[i]]; };
+  const react={ createElement(type,props,...children){return {type,props:props??{},children};}, useState, useEffect(fn){ if(effectRuns++===0) return fn(); return ()=>{}; } };
+  const view={enabled:true,view:'skill-manager',data:{items:[]},external:{entries:[{id:'0:a',name:'Alpha',displayPath:'a',alias:'alpha-0a',status:'disabled',effective:false},{id:'0:b',name:'Beta',displayPath:'b',alias:'beta-0b',status:'active',effective:true},{id:'0:c',name:'Gamma',displayPath:'c',alias:'gamma-0c',status:'ignored',effective:false}],ignoredCount:1,disabledCount:1,activeCount:1}};
+  const fetch=async (url,opts={})=>{ calls.push({url,method:opts.method||'GET',body:opts.body}); if(url.startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
+  const {plugin}=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
+  cursor=0; byOwner.main.component(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0)); assert.equal(states[1].status,'ready');
+  cursor=0; let page=byOwner.main.component(); let tree=walk(page); const byItem=(id)=>tree.filter(n=>n.props && n.props['data-engram-external-id']===id && n.props['data-engram-command']);
+  assert.deepEqual(byItem('0:a').map(n=>n.props['data-engram-command']).sort(),['external.enable','external.ignore']);
+  assert.deepEqual(byItem('0:b').map(n=>n.props['data-engram-command']).sort(),['external.disable','external.fork','external.ignore']);
+  assert.deepEqual(byItem('0:c').map(n=>n.props['data-engram-command']),['external.restore']);
+  const enable=byItem('0:a').find(n=>n.props['data-engram-command']==='external.enable'); await enable.props.onClick(); await new Promise(r=>setTimeout(r,0));
+  const post=calls.find(c=>c.url==='engram-api/command' && c.method==='POST'); assert.ok(post); assert.deepEqual(JSON.parse(post.body),{action:'external.enable',input:{id:'0:a'}}); assert.equal(states[2].status,'ok'); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=skill-manager')).length>=2);
+});

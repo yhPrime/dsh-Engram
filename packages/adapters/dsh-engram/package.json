@@ -16,6 +16,7 @@
     "host-plugin-core.js",
     "host-hooks.js",
     "host-skill-provider.js",
+    "external-skill-manager.js",
     "client.js",
     "cordis.patch.yml",
     "README.md",

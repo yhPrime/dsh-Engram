@@ -69,6 +69,22 @@ window.__ModuleLoader__.load({
               return h('button', { key: verb, type: 'button', disabled: commandState.status === 'running' || (needsReviewer && reviewer.trim().length === 0), 'data-engram-command': action, 'data-engram-node': item.id, title: needsReviewer && reviewer.trim().length === 0 ? 'Enter reviewer first' : undefined, onClick: () => runCommand(action, { nodeId: item.id, expectedRevision: item.revision, ...(needsReviewer ? { reviewer: reviewer.trim() } : {}) }), style: { marginRight: '6px' } }, verb);
             }));
         })) : null;
+      const externalData = active === 'skill-manager' && payload.status === 'ready' && payload.view && payload.view.external && Array.isArray(payload.view.external.entries) ? payload.view.external : null;
+      const externalUI = externalData ? h('div', { 'data-engram-external-items': '', style: { marginBottom: '12px' } },
+        h('div', { style: { fontSize: '12px', fontWeight: 600, marginBottom: '4px' } }, 'External skills'),
+        ...externalData.entries.map((entry) => {
+          const status = entry.status; const id = entry.id; const buttons = [];
+          if (status === 'ignored') buttons.push(['Restore', 'external.restore']);
+          else if (status !== 'invalid') {
+            buttons.push(['Ignore', 'external.ignore']);
+            if (status === 'disabled') buttons.push(['Enable', 'external.enable']); else buttons.push(['Disable', 'external.disable']);
+            if (status === 'active') buttons.push(['Fork draft', 'external.fork']);
+            if (status === 'changed') buttons.push(['Accept changes', 'external.acceptChanges']);
+          }
+          return h('div', { key: 'external:' + id, 'data-engram-external-item': id, style: { padding: '4px 0', borderTop: '1px solid currentColor' } },
+            h('div', { style: { fontSize: '12px', marginBottom: '4px' } }, (entry.name || entry.displayPath || id) + ' · ' + status + ' · ' + (entry.alias || '')),
+            ...buttons.map(([label, action]) => h('button', { key: action, type: 'button', disabled: commandState.status === 'running', 'data-engram-command': action, 'data-engram-external-id': id, onClick: () => runCommand(action, action === 'external.acceptChanges' ? {} : { id }), style: { marginRight: '6px' } }, label)));
+        })) : null;
       return h('section', { 'data-engram-client': 'bound', style: { boxSizing: 'border-box', padding: '24px', color: 'inherit', maxWidth: '960px', margin: '0 auto' } },
         h('h1', { style: { fontSize: '20px', fontWeight: 600, margin: '0 0 8px' } }, 'Engram'),
         h('p', { style: { opacity: 0.75, margin: '0 0 16px' } }, 'Host-connected workbench shell.'),
@@ -83,6 +99,7 @@ window.__ModuleLoader__.load({
           h('div', { role: 'status', 'data-engram-command-status': commandState.status, style: { fontSize: '12px', marginBottom: '8px' } }, commandState.message),
           controls,
           actionUI,
+          externalUI,
           h('pre', { style: { margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '520px', overflow: 'auto', fontSize: '12px' } }, body)));
     }
     return {

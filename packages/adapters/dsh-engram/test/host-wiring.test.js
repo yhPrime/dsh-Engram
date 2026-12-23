@@ -41,6 +41,15 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   const m3=fake('POST',JSON.stringify({action:'nope',input:{}})); await commandRoute.handler(m3.req,m3.res); assert.equal(m3.res.status,400); assert.equal(JSON.parse(m3.res.body).error,'COMMAND_UNKNOWN');
   const m4=fake('POST',JSON.stringify({action:'controls.setEnabled',input:{}})); await commandRoute.handler(m4.req,m4.res); assert.equal(m4.res.status,400); assert.equal(JSON.parse(m4.res.body).error,'COMMAND_INVALID');
   const m5=fake('POST','{}','text/plain'); await commandRoute.handler(m5.req,m5.res); assert.equal(m5.res.status,415);
+  const sendCommand=async(action,input)=>{ const m=fake('POST',JSON.stringify({action,input})); await commandRoute.handler(m.req,m.res); return { status:m.res.status, body:JSON.parse(m.res.body) }; };
+  const extId=vj.view.external.entries[0].id;
+  let externalReply=await sendCommand('external.ignore',{id:extId}); assert.equal(externalReply.status,200); assert.equal(externalReply.body.result.changed,true);
+  let externalView=await (await viewRoute.resource(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=skill-manager'))).json(); assert.equal(externalView.view.external.entries[0].status,'ignored'); assert.equal(externalView.view.external.ignoredCount,1); assert.equal(externalView.view.external.indexedCount,0); assert.ok(Array.isArray(externalView.view.external.actions));
+  externalReply=await sendCommand('external.restore',{id:extId}); assert.equal(externalReply.status,200); assert.equal(externalReply.body.result.state.entries[0].status,'disabled');
+  externalReply=await sendCommand('external.ignore',{id:'missing'}); assert.equal(externalReply.status,404); assert.equal(externalReply.body.error,'EXTERNAL_SKILL_NOT_FOUND');
+  externalReply=await sendCommand('external.ignore',{id:extId,extra:true}); assert.equal(externalReply.status,400); assert.equal(externalReply.body.error,'EXTERNAL_SKILL_INVALID');
+  externalReply=await sendCommand('controls.setEnabled',{id:'ui.skill-manager',enabled:false}); assert.equal(externalReply.status,200); externalReply=await sendCommand('external.enable',{id:extId}); assert.equal(externalReply.status,409); assert.equal(externalReply.body.error,'COMMAND_FEATURE_DISABLED'); externalReply=await sendCommand('controls.setEnabled',{id:'ui.skill-manager',enabled:true}); assert.equal(externalReply.status,200);
+  externalView=await (await viewRoute.resource(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=skill-manager'))).json(); assert.equal(externalView.view.external.entries[0].status,'disabled');
   const offline=await createViewResource({getRuntime:async()=>null})(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=inbox')); assert.equal(offline.status,503);
 
   const defs=Object.fromEntries(registered.map(d=>[d.name,d])); const found=await defs.engram_find.execute({intent:'Hyperion launch protocol'}); assert.equal(found.status,'ok'); assert.ok(Array.isArray(found.results));
