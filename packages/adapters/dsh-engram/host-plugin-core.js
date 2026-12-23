@@ -83,7 +83,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
       let readyRuntime = null;
       const externalOptions = { roots: config.externalSkillRoots, disabledSkills: config.disabledExternalSkills, maxDepth: config.externalSkillMaxDepth, stateFile: Array.isArray(config.externalSkillRoots) && config.externalSkillRoots.length > 0 && typeof config.dataRoot === 'string' && config.dataRoot.length > 0 ? path.join(config.dataRoot, 'external-skill-state.json') : undefined, acceptChanges: config.externalAcceptChanges === true };
       const sessionSource = createDshSessionCompletionSource();
-      let sleepExtractor = null; let autoSleepBusy = false;
+      let sleepExtractor = null; let autoSleepBusy = false; let shuttingDown = false; const autoSleepTasks = new Set();
       const customSleep = config.sleepConfig && typeof config.sleepConfig === 'object' && !Array.isArray(config.sleepConfig) ? config.sleepConfig : null;
       const autoSleep = config.autoSleep !== false;
       const sleepConfig = autoSleep ? { ...(customSleep || {}), source: customSleep?.source ?? sessionSource, extractor: customSleep?.extractor ?? { extract(request) { if (!sleepExtractor) throw new Error('host default model is not available for Engram sleep'); return sleepExtractor.extract(request); } } } : (customSleep ?? undefined);
@@ -94,7 +94,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
           runtime = rt; return undefined;
         }, (error) => { if (!disposed) ctx.logger?.error?.('dsh-engram runtime failed', error); });
         readyRuntime = ready.then(() => runtime);
-        return async () => { disposed = true; if (runtime) await runtime.dispose(); else await ready.catch(() => {}); };
+        return async () => { disposed = true; shuttingDown = true; await Promise.allSettled([...autoSleepTasks]); if (runtime) await runtime.dispose(); else await ready.catch(() => {}); };
       });
       const lazyAdapter = Object.create(ServerAdapter.prototype);
       lazyAdapter.callTool = async (toolName, args) => {
@@ -126,9 +126,10 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
           });
           ctx.inject(['sessions'], (sessionCtx) => {
             sessionCtx.on('session/event', (session, event) => {
-              if (!sessionSource.observe(session, event) || autoSleepBusy) return;
+              if (!sessionSource.observe(session, event) || autoSleepBusy || shuttingDown) return;
               autoSleepBusy = true;
-              void (async () => { try { const rt = await readyRuntime; if (rt) { try { await rt.services.sleepRuntime.run({ trigger: 'session-end', sourceId: 'dsh-session' }); } catch (error) { ctx.logger?.warn?.('dsh-engram auto sleep failed', error); } } } finally { autoSleepBusy = false; } })();
+              const task = (async () => { try { const rt = await readyRuntime; if (rt) { try { await rt.services.sleepRuntime.run({ trigger: 'session-end', sourceId: 'dsh-session' }); } catch (error) { ctx.logger?.warn?.('dsh-engram auto sleep failed', error); } } } catch (error) { ctx.logger?.warn?.('dsh-engram auto sleep task failed', error); } finally { autoSleepBusy = false; autoSleepTasks.delete(task); } })();
+              autoSleepTasks.add(task);
             });
           });
         }

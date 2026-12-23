@@ -88,7 +88,7 @@ test('DSH session completion source only emits completed turn/end batches and cu
 test('default sleep extractor prompt filters injected messages and parses strict JSON', async () => {
   const { buildSleepExtractionPrompt, parseSleepExtractionResponse, createDshLlmSleepExtractor } = await import('../host-hooks.js');
   const batch={events:[{type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:'Please remember my dog is called Biscuit.'}]}},{type:'assistant/message',data:{message:{content:[{type:'text',text:'Noted.'}]}}},{type:'user/message',data:{source:{kind:'engram-disclosure'},content:[{type:'text',text:'v1.secret'}]}},{type:'user/message',data:{source:{kind:'user'},content:[{type:'text',text:'<relevant-memories>noise</relevant-memories>'}]}}]};
-  const prompt=buildSleepExtractionPrompt(batch); assert.ok(prompt.includes('Biscuit')); assert.equal(prompt.includes('v1.secret'),false); assert.equal(prompt.includes('noise'),false);
+  const prompt=buildSleepExtractionPrompt(batch); assert.ok(prompt.includes('Biscuit')); assert.ok(prompt.includes('durable user preferences')); assert.equal(prompt.includes('v1.secret'),false); assert.equal(prompt.includes('noise'),false);
   assert.equal(parseSleepExtractionResponse('```json\n{"items":[{"kind":"memory","data":{"text":"Dog is Biscuit"}}, {"kind":"skill","data":{"name":"x","description":"y","body":"z"}}]}\n```').length,2);
   assert.throws(()=>parseSleepExtractionResponse('not json'),/sleep extractor/);
   let seen; const fakeLlm={ async *stream(opts){ seen=opts; yield {type:'text-delta',text:'{"items":[{"kind":"memory","data":{"text":"Dog is Biscuit"}}]}'}; yield {type:'usage',usage:{inputTokens:5,outputTokens:7,totalTokens:12}}; yield {type:'finish',reason:{kind:'stop'}}; } };
