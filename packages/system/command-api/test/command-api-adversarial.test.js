@@ -1,7 +1,7 @@
 // plan: K7c adversarial tests for engram-command-api (packages/system/command-api).
 // Contract: docs/plans/2026-12-23-k7c-command-api.md + packages/system/command-api/README.md.
 // Two stacks: the real kernel stack (stateful transitions, audit/DELTA checks, UI switches registered by
-// registerUiDefinition) and a recording stub stack (packs + hub) for per-action matrices: 14 actions x
+// registerUiDefinition) and a recording stub stack (packs + hub) for per-action matrices: 17 actions x
 // required fields x UI switches x getter snapshots x error identity.
 // [DEFECT] marks a confirmed contract gap; [REGRESSION] pins a confirmed gap that was fixed.
 import test from 'node:test';
@@ -25,12 +25,12 @@ import { CommandApi, CommandApiError, commandApiPlugin, COMMAND_API_SERVICE } fr
 
 const PACK_METHODS = Object.freeze({
   memory: ['promote', 'reject', 'retire'],
-  experience: ['verify', 'activate', 'retire'],
+  experience: ['verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'],
   skill: ['draft', 'activate', 'deprecate', 'retire', 'restore', 'revise'],
 });
 const PACK_KEYS = Object.freeze({ memory: 'memoryPack', experience: 'experiencePack', skill: 'skillPack' });
 const UI_SWITCH_IDS = ['ui.shell', 'ui.inbox', 'ui.skill-manager', 'ui.controls'];
-const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body' });
+const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', kind: 'manual', sourceId: 'source-1', outcome: 'helped' });
 const EXPECTED_ACTIONS = Object.freeze([
   { action: 'memory.promote', title: 'Promote memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
   { action: 'memory.reject', title: 'Reject memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
@@ -38,6 +38,9 @@ const EXPECTED_ACTIONS = Object.freeze([
   { action: 'experience.verify', title: 'Verify experience', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
   { action: 'experience.activate', title: 'Activate experience', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
   { action: 'experience.retire', title: 'Retire experience', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
+  { action: 'experience.addSource', title: 'Add evidence source', group: 'inbox', uiSwitch: 'ui.inbox', required: ['kind'] },
+  { action: 'experience.attachEvidence', title: 'Attach experience evidence', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'sourceId'] },
+  { action: 'experience.recordOutcome', title: 'Record experience outcome', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'outcome'] },
   { action: 'skill.draft', title: 'Draft new skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['name', 'description', 'body'] },
   { action: 'skill.activate', title: 'Activate skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision', 'reviewer'] },
   { action: 'skill.deprecate', title: 'Deprecate skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
@@ -148,11 +151,11 @@ const DOMAIN_TABLES = ['gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outb
 const tableCounts = (store) => Object.fromEntries(DOMAIN_TABLES.map((table) => [table, store.get('SELECT count(*) AS n FROM ' + table).n]));
 const deltas = (before, after) => Object.fromEntries(DOMAIN_TABLES.filter((table) => before[table] !== after[table]).map((table) => [table, after[table] - before[table]]));
 
-test('action catalogue is exact, frozen and copied: 14 rows match the documented matrix and caller mutations never reach internals', () => {
+test('action catalogue is exact, frozen and copied: 17 rows match the documented matrix and caller mutations never reach internals', () => {
   const { api } = makeApi();
   const actions = api.listActions();
   assert.deepEqual(actions, EXPECTED_ACTIONS);
-  assert.equal(actions.length, 14);
+  assert.equal(actions.length, 17);
   for (const definition of actions) {
     assert.deepEqual(Object.keys(definition).sort(), ['action', 'group', 'required', 'title', 'uiSwitch']);
     assert.equal(Object.isFrozen(definition), true, definition.action + ' descriptor frozen');
@@ -185,7 +188,7 @@ test('action catalogue is exact, frozen and copied: 14 rows match the documented
   assert.deepEqual(api.listActions(), EXPECTED_ACTIONS);
 });
 
-test('all 14 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
+test('all 17 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
   const b = await boot(t);
   // --- memory ---
   const mp = b.memory.capture({ text: 'promote through command', title: 'promote' });
@@ -343,7 +346,7 @@ test('domain preconditions keep their original error type/code/details; a disabl
   b.command.execute('controls.clearOverride', { id: 'skill.activate' });
 });
 
-test('required-field matrix over all 14 actions: every required field is an own, defined field, checked before any delegate call', () => {
+test('required-field matrix over all 17 actions: every required field is an own, defined field, checked before any delegate call', () => {
   const { api, spies, hub, delegateCalls } = makeApi({ missingMode: 'undefined' });
   for (const definition of api.listActions()) {
     const base = validInput(definition);
@@ -580,7 +583,7 @@ test('real UI switches: disabled commands read no getter, call no domain code, c
   b.switches.setEnabled('ui.controls', true);
   assert.equal(b.command.execute('controls.clearOverride', { id: 'memory.capture' }).override, null);
 
-  // master off: every one of the 14 commands is blocked at ui.shell, even with valid input
+  // master off: every one of the 17 commands is blocked at ui.shell, even with valid input
   const masterOff = b.command.execute('controls.setEnabled', { id: 'ui.shell', enabled: false });
   assert.equal(masterOff.enabled, false); assert.equal(masterOff.override, false);
   assert.equal(b.switches.isEnabled('ui.inbox'), false, 'ui.inbox cascades off with ui.shell');

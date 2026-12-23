@@ -1,6 +1,6 @@
 // plan: K4b package-boundary checks for packages/packs/experience (engram-experience-pack):
 // manifest/LICENSE/README/files allowlist, local-only dependency pins, import boundary, exported
-// surface and frozen contract method table (12), real npm pack contents/metadata, an extracted-tarball
+// surface and frozen contract method table (13), real npm pack contents/metadata, an extracted-tarball
 // lifecycle smoke over the packed local dependency closure, and root workspace/lockfile/node_modules/
 // test-glob wiring. README boundary statements are asserted here (trusted writeGate lower-level API).
 import test from 'node:test';
@@ -241,7 +241,7 @@ test('shipped K4b sources stay inside the package with the allowlisted import bo
   }
 });
 
-test('public K4b export surface resolves by package name, matches by-path imports, blocks deep imports and freezes the 12-method contract table', async () => {
+test('public K4b export surface resolves by package name, matches by-path imports, blocks deep imports and freezes the 13-method contract table', async () => {
   const mod = await import('engram-experience-pack');
   const expectedKeys = ['EXPERIENCE_PACK_SERVICE', 'EXPERIENCE_SCHEMA_VERSION', 'EXPERIENCE_SWITCHES', 'EXPERIENCE_TYPE_DEFINITION',
     'EXPERIENCE_TYPE_ID', 'ExperiencePack', 'ExperiencePackError', 'experiencePackPlugin', 'registerExperienceDefinition'];
@@ -274,13 +274,13 @@ test('public K4b export surface resolves by package name, matches by-path import
   assert.ok(Object.isFrozen(contracts.K4_CONTRACTS));
   assert.ok(Object.isFrozen(contracts.MEMORY_PACK_CONTRACT));
   const expectedMethods = ['capture', 'get', 'list', 'verify', 'activate', 'weaken', 'stale', 'reactivate',
-    'supersede', 'retire', 'attachEvidence', 'recordOutcome'];
-  assert.equal(contracts.EXPERIENCE_PACK_METHODS.length, 12);
+    'supersede', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'];
+  assert.equal(contracts.EXPERIENCE_PACK_METHODS.length, 13);
   assert.deepEqual([...contracts.EXPERIENCE_PACK_METHODS], expectedMethods);
   assert.ok(Object.isFrozen(contracts.EXPERIENCE_PACK_METHODS));
   assert.throws(() => { contracts.EXPERIENCE_PACK_METHODS.push('extra'); }, TypeError);
   const prototypeNames = Object.getOwnPropertyNames(mod.ExperiencePack.prototype).sort();
-  assert.deepEqual(prototypeNames, ['constructor', ...expectedMethods].sort(), 'ExperiencePack.prototype must be exactly the frozen 12-method contract table plus constructor');
+  assert.deepEqual(prototypeNames, ['constructor', ...expectedMethods].sort(), 'ExperiencePack.prototype must be exactly the frozen 13-method contract table plus constructor');
   for (const method of contracts.EXPERIENCE_PACK_METHODS) assert.equal(typeof mod.ExperiencePack.prototype[method], 'function', 'ExperiencePack.prototype.' + method);
   assert.equal(Object.getOwnPropertySymbols(mod.ExperiencePack.prototype).length, 0);
 });

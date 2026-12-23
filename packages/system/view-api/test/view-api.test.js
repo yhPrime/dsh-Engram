@@ -91,6 +91,33 @@ test('inbox returns only pending work with action hints and honors limit/state b
   assert.equal(b.views.overview().byState.candidate, 2, 'inbox read did not mutate');
 });
 
+test('inbox experience directory projects every experience state with source options and governance counts', async (t) => {
+  const b = await boot(t); await fixture(b);
+  const lesson = b.experience.capture({ text: 'Active lesson used for feedback', title: 'Active Experience', theme: 'storage' });
+  const s1 = b.experience.addSource({ kind: 'conversation', uri: 'session://view-a', title: 'First run' });
+  const s2 = b.experience.addSource({ kind: 'doc', uri: 'doc://view-b' });
+  b.experience.attachEvidence({ nodeId: lesson.id, sourceId: s1.id, stance: 'supports', excerpt: 'worked once' });
+  b.experience.attachEvidence({ nodeId: lesson.id, sourceId: s2.id, stance: 'supports' });
+  b.experience.recordOutcome({ nodeId: lesson.id, outcome: 'helped', note: 'observed in use' });
+  const verified = b.experience.verify({ nodeId: lesson.id, expectedRevision: 1 });
+  const activated = b.experience.activate({ nodeId: lesson.id, expectedRevision: verified.revision });
+  const inbox = b.views.inbox();
+  assert.equal(inbox.total, 4, 'pending list still excludes the now active lesson');
+  assert.equal(inbox.experience.total, 3, 'directory includes candidate, verified and active experience');
+  assert.deepEqual(inbox.experience.items.map((item) => item.state).sort(), ['active', 'candidate', 'verified']);
+  const active = inbox.experience.items.find((item) => item.id === lesson.id);
+  assert.deepEqual(Object.keys(active).sort(), ['evidenceCount', 'feedbackCount', 'id', 'lastOutcome', 'revision', 'state', 'theme', 'title', 'updatedAt']);
+  assert.equal(active.revision, activated.revision); assert.equal(active.evidenceCount, 2); assert.equal(active.feedbackCount, 1); assert.equal(active.lastOutcome, 'helped');
+  assert.deepEqual(inbox.experience.sources.map((source) => ({ id: source.id, kind: source.kind, uri: source.uri, title: source.title })), [{ id: s1.id, kind: 'conversation', uri: 'session://view-a', title: 'First run' }, { id: s2.id, kind: 'doc', uri: 'doc://view-b', title: null }]);
+  assert.equal(JSON.stringify(inbox).includes('worked once'), false, 'directory does not leak evidence excerpts');
+  const limited = b.views.inbox({ limit: 1 });
+  assert.equal(limited.experience.total, 3); assert.equal(limited.experience.items.length, 1); assert.equal(limited.experience.sources.length, 2);
+  const before = JSON.stringify([b.graph.listNodes({}), b.governance.listEvidence({}), b.governance.listFeedback({}), b.governance.listSources({})]);
+  const again = b.views.inbox(); again.experience.items[0].title = 'hacked'; again.experience.sources.length = 0; again.items.length = 0;
+  assert.equal(JSON.stringify([b.graph.listNodes({}), b.governance.listEvidence({}), b.governance.listFeedback({}), b.governance.listSources({})]), before);
+  assert.equal(b.views.inbox().experience.items.some((item) => item.title === 'hacked'), false);
+});
+
 test('skillManager lists skill states/actions without body and runtimeTrace/controls are read-only', async (t) => {
   const b = await boot(t); await fixture(b);
   const skills = b.views.skillManager();

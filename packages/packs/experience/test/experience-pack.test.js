@@ -142,8 +142,13 @@ test('feature switches refuse writes before any mutation and pack switch cascade
   switches.setEnabled('experience.capture', true);
   const node = pack.capture(BASE);
   switches.setEnabled('experience.evidence', false);
+  assert.throws(() => pack.addSource({ kind: 'conversation', uri: 'session://blocked' }), expErr('EXPERIENCE_FEATURE_DISABLED'));
   assert.throws(() => pack.attachEvidence({ nodeId: node.id, sourceId: 'x' }), expErr('EXPERIENCE_FEATURE_DISABLED'));
   switches.setEnabled('experience.evidence', true);
+  assert.throws(() => pack.addSource(null), expErr('EXPERIENCE_INVALID'));
+  const added = pack.addSource({ kind: 'conversation', uri: 'session://ui-evidence', title: 'UI evidence' });
+  assert.equal(governance.getSource(added.id).title, 'UI evidence');
+  assert.equal(pack.attachEvidence({ nodeId: node.id, sourceId: added.id }).sourceId, added.id);
   switches.setEnabled('experience.verify', false);
   assert.throws(() => pack.verify({ nodeId: node.id, expectedRevision: 1 }), expErr('EXPERIENCE_FEATURE_DISABLED'));
   switches.setEnabled('experience.verify', true);

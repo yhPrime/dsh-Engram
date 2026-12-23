@@ -172,7 +172,7 @@ test('experience.lesson@1 definition, error type and all six switches are canoni
     assert.equal(switches.isEnabled(entry.id), true);
   }
   assert.equal(kernel.switches.size, 6);
-  assert.equal(EXPERIENCE_PACK_METHODS.length, 12);
+  assert.equal(EXPERIENCE_PACK_METHODS.length, 13);
   for (const method of EXPERIENCE_PACK_METHODS) assert.equal(typeof pack[method], 'function', 'ExperiencePack.' + method);
   const error = new ExperiencePackError('EXPERIENCE_INVALID', 'bad input', { field: 'text' });
   assert.equal(error.name, 'ExperiencePackError');

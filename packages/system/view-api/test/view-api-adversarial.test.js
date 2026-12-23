@@ -37,7 +37,7 @@ const TREE_KEYS = ['generatedAt', 'themes'];
 const TREE_THEME_KEYS = ['children', 'count', 'label', 'theme', 'themeId'];
 const TREE_CHILD_KEYS = ['count', 'label', 'nodes', 'shape', 'typeId'];
 const TREE_NODE_KEYS = ['id', 'revision', 'state', 'title'];
-const INBOX_KEYS = ['generatedAt', 'items', 'total'];
+const INBOX_KEYS = ['experience', 'generatedAt', 'items', 'total'];
 const INBOX_ITEM_KEYS = ['actions', 'excerpt', 'id', 'revision', 'state', 'theme', 'title', 'typeId', 'updatedAt'];
 const SKILL_KEYS = ['generatedAt', 'items', 'total'];
 const SKILL_ITEM_KEYS = ['actions', 'description', 'files', 'id', 'name', 'revHash', 'revision', 'state', 'tags', 'updatedAt'];
@@ -212,6 +212,7 @@ test('exact DTO shapes, titles, shapes, theme ids and edges for starMap/knowledg
 
   const inbox = env.api.inbox();
   assert.deepEqual(keys(inbox), INBOX_KEYS);
+  assert.deepEqual(keys(inbox.experience), ['items', 'sources', 'total']);
   assert.equal(inbox.generatedAt, ISO);
   assert.equal(inbox.total, 3);
   assert.deepEqual(inbox.items.map((item) => item.id), ['exp-1', 'skill-1', 'mem-1'], 'newest updatedAt first');
@@ -520,7 +521,7 @@ test('zero-node boundary: every view returns its empty shape, root still present
   assert.deepEqual(api.overview(), { generatedAt: ISO, totalNodes: 0, byType: {}, byState: {}, byTheme: {}, totalEdges: 0, totalOutbox: 0 });
   assert.deepEqual(api.starMap(), { generatedAt: ISO, root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' }, themes: [], nodes: [], edges: [] });
   assert.deepEqual(api.knowledgeTree(), { generatedAt: ISO, themes: [] });
-  assert.deepEqual(api.inbox(), { generatedAt: ISO, total: 0, items: [] });
+  assert.deepEqual(api.inbox(), { generatedAt: ISO, total: 0, items: [], experience: { total: 0, items: [], sources: [] } });
   assert.deepEqual(api.skillManager(), { generatedAt: ISO, total: 0, items: [] });
   assert.deepEqual(api.runtimeTrace(), { generatedAt: ISO, runs: [], outbox: [] });
   assert.deepEqual(api.controls(), { generatedAt: ISO, switches: [], enabled: 0, disabled: 0 });

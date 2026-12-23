@@ -38,11 +38,11 @@ async function boot(t) {
 }
 function cErr(code) { return (error) => error instanceof CommandApiError && error.code === code; }
 
-test('action catalogue is complete, fresh, frozen and has the 14 UI command descriptors', async (t) => {
+test('action catalogue is complete, fresh, frozen and has the 17 UI command descriptors', async (t) => {
   const b = await boot(t);
   const actions = b.command.listActions();
-  assert.equal(actions.length, 14);
-  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','skill.draft','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','controls.setEnabled','controls.clearOverride']);
+  assert.equal(actions.length, 17);
+  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','experience.addSource','experience.attachEvidence','experience.recordOutcome','skill.draft','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','controls.setEnabled','controls.clearOverride']);
   assert.deepEqual(new Set(actions.map((a) => a.group)), new Set(['inbox','skill-manager','controls']));
   for (const a of actions) { assert.equal(Object.isFrozen(a), true); assert.equal(Object.isFrozen(a.required), true); assert.ok(Array.isArray(a.required)); assert.ok(a.uiSwitch.startsWith('ui.')); }
   const again = b.command.listActions(); assert.notEqual(again, actions); assert.deepEqual(again, actions);
@@ -63,11 +63,14 @@ test('memory and experience inbox actions delegate to the real packs and preserv
 
   const lesson = b.experience.capture({ text: 'experience verify needs evidence', conditions: ['windows'], tags: ['test'] });
   assert.throws(() => b.command.execute('experience.verify', { nodeId: lesson.id, expectedRevision: 1 }), (e) => !(e instanceof CommandApiError));
-  const sa = b.governance.addSource({ kind: 'conversation', uri: 'session://cmd-a' });
-  const sb = b.governance.addSource({ kind: 'conversation', uri: 'session://cmd-b' });
-  b.experience.attachEvidence({ nodeId: lesson.id, sourceId: sa.id });
-  b.experience.attachEvidence({ nodeId: lesson.id, sourceId: sb.id });
-  b.experience.recordOutcome({ nodeId: lesson.id, outcome: 'helped' });
+  const sa = b.command.execute('experience.addSource', { kind: 'conversation', uri: 'session://cmd-a' });
+  const sb = b.command.execute('experience.addSource', { kind: 'doc', uri: 'session://cmd-b', title: 'Investigation notes' });
+  assert.equal(b.governance.getSource(sa.id).uri, 'session://cmd-a'); assert.equal(b.governance.getSource(sb.id).title, 'Investigation notes');
+  const ev1 = b.command.execute('experience.attachEvidence', { nodeId: lesson.id, sourceId: sa.id, excerpt: 'first run' });
+  const ev2 = b.command.execute('experience.attachEvidence', { nodeId: lesson.id, sourceId: sb.id, stance: 'supports' });
+  assert.equal(ev1.nodeId, lesson.id); assert.equal(ev2.sourceId, sb.id);
+  const outcome = b.command.execute('experience.recordOutcome', { nodeId: lesson.id, outcome: 'helped', note: 'observed in use' });
+  assert.equal(outcome.feedback.outcome, 'helped');
   b.command.execute('experience.verify', { nodeId: lesson.id, expectedRevision: 1 });
   const verified = b.experience.get(lesson.id); assert.equal(verified.state, 'verified');
   b.command.execute('experience.activate', { nodeId: lesson.id, expectedRevision: verified.revision });
