@@ -280,13 +280,13 @@ function uiHarness(active, view, extra = {}) {
 }
 function expandFunction(element) { assert.equal(typeof element.type, 'function'); return walk(element.type({ ...element.props, children: element.children.length === 1 ? element.children[0] : element.children })); }
 function fakeCanvas() {
-  const ops = []; const arcs = []; const texts = [];
+  const ops = []; const arcs = []; const texts = []; const listeners = {};
   const ctx = {
     clearRect(...a) { ops.push(['clearRect', ...a]); }, save() { ops.push(['save']); }, restore() { ops.push(['restore']); }, translate(...a) { ops.push(['translate', ...a]); }, scale(...a) { ops.push(['scale', ...a]); }, beginPath() {}, closePath() {}, fill() { ops.push(['fill']); }, stroke() { ops.push(['stroke']); },
     moveTo(...a) { ops.push(['moveTo', ...a]); }, lineTo(...a) { ops.push(['lineTo', ...a]); }, arc(...a) { arcs.push(a); ops.push(['arc', ...a]); }, ellipse(...a) { ops.push(['ellipse', ...a]); }, fillText(text, x, y) { texts.push([text, x, y]); ops.push(['text', text]); },
   };
-  const canvas = { width: 960, height: 560, getContext(kind) { assert.equal(kind, '2d'); return ctx; }, getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 560 }; } };
-  return { canvas, ctx, ops, arcs, texts };
+  const canvas = { width: 960, height: 560, getContext(kind) { assert.equal(kind, '2d'); return ctx; }, getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 560 }; }, addEventListener(type, fn) { listeners[type] = fn; }, removeEventListener(type, fn) { if (listeners[type] === fn) delete listeners[type]; } };
+  return { canvas, ctx, ops, arcs, texts, listeners };
 }
 function starView() {
   return { enabled: true, view: 'star-map', data: {
@@ -304,23 +304,32 @@ function starView() {
   ] };
 }
 
-test('star map draws the real graph on canvas, respects text-free default labels, switches layout and selects a node', () => {
+test('star map draws the real graph in a perspective 3D scene, defaults to layered, respects text-free labels, switches layout and selects a node', () => {
   const frames = []; let cancelled = 0; const raf = { requestAnimationFrame(fn) { frames.push(fn); return frames.length; }, cancelAnimationFrame() { cancelled += 1; } }; const harness = uiHarness('star-map', starView(), raf); const tree = harness.renderPage();
   assert.equal(tree.some((n) => n.type === 'pre'), false, 'the raw JSON debug shell is gone');
   const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host); assert.equal(host.props.data.nodes.length, 3); assert.equal(host.props.switchMap['ui.star-map.labels'], false);
   const first = fakeCanvas(); const starTree = harness.renderChild(host); const canvasNode = starTree.find((n) => n.type === 'canvas'); assert.ok(canvasNode); assert.equal(canvasNode.props['data-engram-star-map'], 'true');
-  assert.equal(canvasNode.props['data-engram-star-layout-selected'], 'orbit'); canvasNode.props.ref.current = first.canvas; harness.commit();
-  assert.equal(first.texts.length, 0, 'labels off draws no text'); assert.ok(first.arcs.length >= 3, 'theme/node shapes are drawn'); assert.ok(first.ops.filter((o) => o[0] === 'ellipse').length >= 6, 'orbit rings for two themes'); assert.ok(first.ops.some((o) => o[0] === 'moveTo'));
+  assert.equal(canvasNode.props['data-engram-star-layout-selected'], 'layers', 'the star map must open on the true layered 3D view'); assert.equal(canvasNode.props['data-engram-star-projection'], 'perspective-3d'); canvasNode.props.ref.current = first.canvas; harness.commit();
+  assert.equal(first.texts.length, 0, 'labels off draws no text');
+  assert.ok(first.ops.filter((o) => o[0] === 'lineTo').length >= 200, 'layers, grid, 3D orbit rings, spines and polyhedra are projected polylines');
+  assert.equal(first.ops.filter((o) => o[0] === 'ellipse').length, 0, 'the layered view must not revert to the old flat screen-space ellipses');
   const flags = starTree.filter((n) => n.props && n.props['data-engram-star-switch']); assert.equal(flags.length, 6); assert.deepEqual(flags.map((n) => n.props['aria-pressed']), ['false', 'true', 'true', 'false', 'false', 'false']);
   const movingHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.motion': true } } }; const motionTree = harness.renderChild(movingHost); const mc = fakeCanvas(); motionTree.find((n) => n.type === 'canvas').props.ref.current = mc.canvas; harness.commit(); assert.equal(frames.length, 1);
-  const before = mc.ops.length; frames[0](250); assert.ok(mc.ops.length > before, 'animation frame redraws'); harness.commit(); assert.equal(cancelled, 1, 'effect cleanup cancels the pending frame');
-  const staticTree = harness.renderChild(host); const glow = first.arcs.find((a) => a[2] >= 16 && a[2] < 20); assert.ok(glow, 'node halo, not the larger theme aura'); staticTree.find((n) => n.type === 'canvas').props.onClick({ clientX: glow[0], clientY: glow[1] });
-  const picked = harness.renderChild(host); const detail = picked.find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-star-detail')); assert.ok(detail); assert.ok(detail.props['data-engram-star-detail'].length > 0); assert.ok(walk(detail).some((n) => n.children.join('').includes('Release checklist') || n.children.join('').includes('Verify backups') || n.children.join('').includes('Release handbook')));
-  picked.find((n) => n.props && n.props['data-engram-star-layout'] === 'layers').props.onClick(); const layeredHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.labels': true } } }; const layered = harness.renderChild(layeredHost); const second = fakeCanvas(); const canvas2 = layered.find((n) => n.type === 'canvas'); assert.equal(canvas2.props['data-engram-star-layout-selected'], 'layers'); canvas2.props.ref.current = second.canvas; harness.commit(); assert.ok(second.texts.length > 0, 'labels on draws theme/node text'); assert.ok(second.texts.some((t) => t[0] === 'Release checklist' || t[0] === 'Verify backups' || t[0] === 'Release handbook')); assert.notDeepEqual(second.arcs.slice(0, 3), first.arcs.slice(0, 3), 'layered layout changes node positions');
+  const before = mc.ops.length; frames[0](250); assert.ok(mc.ops.length > before, 'animation frame redraws');
+  let picked = null; let pickedPoint = null;
+  for (const candidate of first.arcs.filter((a) => a[2] >= 8)) {
+    const clickTree = harness.renderChild(host); clickTree.find((n) => n.type === 'canvas').props.onClick({ clientX: candidate[0], clientY: candidate[1] });
+    const afterClick = harness.renderChild(host); const d = afterClick.find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-star-detail'));
+    if (d && d.props['data-engram-star-detail']) { picked = afterClick; pickedPoint = candidate; break; }
+  }
+  assert.ok(picked, 'clicking a projected node halo selects a real node through inverse hit testing'); assert.ok(['Release checklist', 'Verify backups', 'Release handbook'].some((title) => walk(picked.find((n) => n.props && n.props['data-engram-star-detail'])).some((n) => n.children.join('').includes(title))));
+  picked.find((n) => n.props && n.props['data-engram-star-layout'] === 'orbit').props.onClick(); const orbitHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.labels': true } } }; const orbit = harness.renderChild(orbitHost); const orbitCanvas = orbit.find((n) => n.type === 'canvas'); assert.equal(orbitCanvas.props['data-engram-star-layout-selected'], 'orbit'); const second = fakeCanvas(); orbitCanvas.props.ref.current = second.canvas; harness.commit();
+  assert.ok(second.texts.length > 0, 'labels on draws theme and node text'); assert.ok(second.texts.some((t) => t[0] === 'Release checklist' || t[0] === 'Verify backups' || t[0] === 'Release handbook')); assert.ok(second.arcs.length > 8, 'orbit view still draws 3D nodes and portals');
   const toggles = []; const controlled = { ...host, props: { ...host.props, onToggle: (id, enabled) => toggles.push([id, enabled]) } }; const ctree = harness.renderChild(controlled); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.labels').props.onClick(); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.relations').props.onClick(); assert.deepEqual(toggles, [['ui.star-map.labels', true], ['ui.star-map.relations', false]]);
+  harness.commit(); assert.ok(cancelled >= 1, 'effect cleanup cancels the pending animation frame');
 });
 
-test('inbox landing stays lazy; star map mounts on demand with richer layered art, curved relations, zoom and hover', () => {
+test('inbox landing stays lazy; star map mounts on demand with perspective 3D, drag rotation, wheel zoom, hover and reset', () => {
   let rafCalls = 0; const raf = { requestAnimationFrame() { rafCalls += 1; return 1; }, cancelAnimationFrame() {} };
   const harness = uiHarness('inbox', { enabled: true, view: 'inbox', data: { total: 0, items: [], experience: { total: 0, items: [], sources: [] } } }, raf);
   const home = harness.renderPage();
@@ -333,16 +342,26 @@ test('inbox landing stays lazy; star map mounts on demand with richer layered ar
   const richHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.stardust': true, 'ui.star-map.relations': true } } };
   const richTree = harness.renderChild(richHost); const canvas = richTree.find((n) => n.type === 'canvas'); const rich = fakeCanvas(); canvas.props.ref.current = rich.canvas; harness.commit();
   assert.ok(rich.arcs.filter((a) => a[2] >= 0.45 && a[2] < 4).length >= 116, 'the renderer paints a real seeded starfield');
-  assert.ok(rich.ops.filter((o) => o[0] === 'lineTo').length >= 4, 'relations follow bent multi-segment paths');
+  assert.ok(rich.ops.filter((o) => o[0] === 'lineTo').length >= 200, 'curved relations and three projected glass layers are real geometry');
   assert.ok(rich.ops.some((o) => o[0] === 'translate') && rich.ops.some((o) => o[0] === 'scale'), 'the scene has its own zoom transform');
   const zoomIn = richTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'in'); assert.ok(zoomIn); zoomIn.props.onClick();
-  const zoomTree = harness.renderChild(richHost); const reset = zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset'); assert.equal(reset.children.join(''), '115%');
+  let zoomTree = harness.renderChild(richHost); const reset = zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset'); assert.equal(reset.children.join(''), '115%');
   const zoomed = fakeCanvas(); zoomTree.find((n) => n.type === 'canvas').props.ref.current = zoomed.canvas; harness.commit(); assert.ok(zoomed.ops.some((o) => o[0] === 'scale' && o[1] === 1.15));
-  const nodeHalo = zoomed.arcs.find((a) => a[2] >= 16 && a[2] < 20); assert.ok(nodeHalo); zoomTree.find((n) => n.type === 'canvas').props.onMouseMove({ clientX: 480 + (nodeHalo[0] - 480) * 1.15, clientY: 280 + (nodeHalo[1] - 280) * 1.15 });
-  const hovered = harness.renderChild(richHost); const hoverCanvas = hovered.find((n) => n.type === 'canvas'); assert.equal(hoverCanvas.props.style.cursor, 'pointer', 'hovering a real node changes the cursor');
-  hoverCanvas.props.onMouseLeave(); assert.equal(harness.renderChild(richHost).find((n) => n.type === 'canvas').props.style.cursor, 'crosshair');
+  let hoverTree = null; let hoverCanvas = null;
+  for (const candidate of zoomed.arcs.filter((a) => a[2] >= 8)) {
+    zoomTree.find((n) => n.type === 'canvas').props.onMouseMove({ clientX: 480 + (candidate[0] - 480) * 1.15, clientY: 280 + (candidate[1] - 280) * 1.15 });
+    const attempt = harness.renderChild(richHost); const ac = attempt.find((n) => n.type === 'canvas'); if (ac.props.style.cursor === 'pointer') { hoverTree = attempt; hoverCanvas = ac; break; }
+  }
+  assert.ok(hoverTree && hoverCanvas, 'hovering a real projected node changes the cursor');
+  const beforeTurn = zoomed.arcs.map((a) => [a[0], a[1], a[2]]);
+  hoverCanvas.props.onMouseDown({ button: 0, clientX: 480, clientY: 280 }); hoverCanvas.props.onMouseMove({ clientX: 548, clientY: 304 }); hoverCanvas.props.onMouseUp();
+  const turnedTree = harness.renderChild(richHost); assert.ok(turnedTree, 'dragging rotates the camera'); const turned = fakeCanvas(); turnedTree.find((n) => n.type === 'canvas').props.ref.current = turned.canvas; harness.commit();
+  assert.notDeepEqual(turned.arcs.map((a) => [a[0], a[1], a[2]]), beforeTurn, 'dragging changes projected node positions and perspective');
+  assert.equal(typeof turned.listeners.wheel, 'function', 'a non-passive wheel listener is attached to the canvas'); let prevented = false; turned.listeners.wheel({ deltaY: -100, preventDefault() { prevented = true; } }); assert.ok(prevented, 'wheel zoom keeps the page from scrolling');
+  zoomTree = harness.renderChild(richHost); assert.equal(zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').children.join(''), '124%', 'wheel zoom updates the displayed factor');
+  zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').props.onClick(); const resetTree = harness.renderChild(richHost); assert.equal(resetTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').children.join(''), '100%');
+  const afterLeave = harness.renderChild(richHost).find((n) => n.type === 'canvas'); afterLeave.props.onMouseLeave(); assert.equal(harness.renderChild(richHost).find((n) => n.type === 'canvas').props.style.cursor, 'grab');
 });
-
 test('knowledge tree, inbox summary and runtime trace render structured themed panels rather than raw View JSON', () => {
   const treeData = { themes: [{ themeId: 'theme-work', theme: 'work', label: 'Work', count: 2, children: [{ typeId: 'memory.fact', label: 'memory', shape: 'octahedron', count: 1, nodes: [{ id: 'memory-1', title: 'Release checklist', state: 'active', revision: 4 }] }, { typeId: 'experience.lesson', label: 'experience', shape: 'cube', count: 1, nodes: [{ id: 'experience-1', title: 'Verify backups', state: 'verified', revision: 2 }] }] }] };
   const treeH = uiHarness('knowledge-tree', { enabled: true, view: 'knowledge-tree', data: treeData }); const treeRoot = treeH.renderPage(); const treeHost = treeRoot.find((n) => n.type && n.type.name === 'KnowledgeTreePanel'); assert.ok(treeHost); const treeView = walk(treeHost.type(treeHost.props)); assert.ok(treeView.some((n) => Object.prototype.hasOwnProperty.call(n.props || {}, 'data-engram-tree'))); assert.ok(treeView.some((n) => n.props && n.props['data-engram-theme-card'] === 'theme-work')); assert.ok(walk(treeView).some((n) => n.children.join('') === 'Release checklist')); assert.ok(walk(treeView).some((n) => n.children.join('') === 'Verify backups'));
