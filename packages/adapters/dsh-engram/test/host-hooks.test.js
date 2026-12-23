@@ -71,3 +71,16 @@ test('text extraction only joins text blocks and lastUserMessage ignores empty s
   const injected = { role: 'user', source: { kind: 'engram-disclosure' }, content: [{ type: 'text', text: 'auto' }] };
   const real = user('u', 'question'); assert.equal(lastUserMessage([real, injected]), real); assert.equal(lastUserMessage([injected]), undefined);
 });
+
+import { createDshSessionCompletionSource } from '../host-hooks.js';
+
+test('DSH session completion source only emits completed turn/end batches and cursors once', () => {
+  const source=createDshSessionCompletionSource();
+  assert.equal(source.observe({id:'s1',events:[]},{type:'turn/start',seq:1}),false);
+  const session={id:'s1',events:[{type:'user/message',seq:1,time:'t1'},{type:'turn/end',seq:2,time:'t2'}]};
+  assert.equal(source.observe(session,{type:'turn/end',seq:2,time:'t2'}),true);
+  assert.equal(source.observe(session,{type:'turn/end',seq:2,time:'t2'}),false);
+  const list=source.listCompleted({after:null,limit:10}); assert.equal(list.length,1); assert.equal(list[0].completed,true); assert.equal(list[0].id,'s1:2'); assert.equal(list[0].events.length,2);
+  assert.equal(JSON.stringify(list[0].events[0]),'{"seq":1,"type":"user/message","time":"t1"}');
+  assert.deepEqual(source.listCompleted({after:list[0].cursor,limit:10}),[]);
+});

@@ -17,3 +17,8 @@
 ## 未做
 
 - 尚未实现 source/extractor，也未启动真实自动 sleep；没有自动睡眠的 run/audit/游标推进证据。
+## Round 54: source slice implemented (not wired)
+
+- host-hooks.js adds createDshSessionCompletionSource(maxBatches): observe(session,event) only turn/end -> in-memory completed batch {id:sessionId:seq, cursor, sessionId, seq, events(last 200 shallow metadata)}; duplicate observe ignored; listCompleted({after,limit}) slices after cursor.
+- Not passed to createEngramRuntime/sleepConfig; no automatic sleep/extractor. Integration blocked on a real extractor; manual sleep behavior unchanged.
+- host-hooks tests 7/7; full suite see next output.

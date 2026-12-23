@@ -41,3 +41,25 @@ export function createPreStepHandler({ getAdapter, createUserMessage, logger = n
     }
   };
 }
+
+/** In-memory DSH session completion source: only turn/end creates a completed batch. Not wired into SleepRuntime by default. */
+export function createDshSessionCompletionSource({ maxBatches = 200 } = {}) {
+  const batches = []; const cap = Number.isSafeInteger(maxBatches) && maxBatches > 0 ? maxBatches : 200;
+  function observe(session, event) {
+    if (!event || event.type !== 'turn/end') return false;
+    const sessionId = session && typeof session.id === 'string' ? session.id : null;
+    if (!sessionId || !Number.isSafeInteger(event.seq) || event.seq < 0) return false;
+    const id = sessionId + ':' + String(event.seq);
+    if (batches.some((b) => b.id === id)) return false;
+    const events = Array.isArray(session.events) ? session.events.filter((e) => e && Number.isSafeInteger(e.seq) && e.seq <= event.seq).slice(-200) : [];
+    batches.push(Object.freeze({ id, cursor: id, completed: true, sessionId, seq: event.seq, time: event.time ?? null, events: Object.freeze(events.map((e) => ({ seq: e.seq, type: e.type, time: e.time ?? null }))) }));
+    if (batches.length > cap) batches.splice(0, batches.length - cap);
+    return true;
+  }
+  function listCompleted({ after = null, limit = 100 } = {}) {
+    let start = 0; if (after !== null && after !== undefined) { const i = batches.findIndex((b) => b.cursor === after); if (i >= 0) start = i + 1; }
+    const n = Number.isSafeInteger(limit) && limit > 0 ? limit : 100;
+    return batches.slice(start, start + n);
+  }
+  return Object.freeze({ observe, listCompleted });
+}
