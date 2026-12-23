@@ -6,10 +6,13 @@
   "description": "Engram v5 default runtime composition shell",
   "license": "MIT",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./plugin": "./plugin.js"
   },
   "files": [
     "src",
+    "plugin.js",
+    "cordis.patch.yml",
     "README.md",
     "LICENSE"
   ],
@@ -40,5 +43,10 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   }
 }

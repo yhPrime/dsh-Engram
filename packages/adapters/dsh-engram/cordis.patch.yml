@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-engram-v5
+      name: dsh-engram/plugin
+      config:
+        dataRoot: !!js dshHomePath('engram')

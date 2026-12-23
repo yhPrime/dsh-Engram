@@ -76,7 +76,7 @@ const DEP_DIRS = {
   'engram-client-adapter': 'packages/adapters/client-adapter',
 };
 const EXPECTED_SRC_FILES = ['index.js'];
-const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'package.json', 'src/index.js'].sort();
+const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'cordis.patch.yml', 'package.json', 'plugin.js', 'src/index.js'].sort();
 const EXPECTED_EXPORTS = ['ENGRAM_SERVICE_NAMES', 'EngramShellError', 'createEngramRuntime'].sort();
 const EXPECTED_TEST_FILES = ['dsh-engram-adversarial.test.js', 'dsh-engram.test.js', 'k8c1-package-boundary.test.js'];
 const EXPECTED_SERVICE_NAMES = [
@@ -226,8 +226,9 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.description, 'Engram v5 default runtime composition shell');
-  assert.deepEqual(pkg.exports, { '.': './src/index.js' }, 'only the root export is exposed');
-  assert.deepEqual(pkg.files, ['src', 'README.md', 'LICENSE']);
+  assert.deepEqual(pkg.exports, { '.': './src/index.js', './plugin': './plugin.js' });
+  assert.deepEqual(pkg.files, ['src', 'plugin.js', 'cordis.patch.yml', 'README.md', 'LICENSE']);
+  assert.deepEqual(pkg.dsh, { bundle: { patch: './cordis.patch.yml' } });
   assert.deepEqual(pkg.scripts, { test: 'node --test "test/*.test.js"' });
   assert.deepEqual(pkg.engines, { node: '>=24' });
   assert.deepEqual(pkg.dependencies, EXPECTED_DEPENDENCIES);
@@ -305,7 +306,7 @@ test('public exports, frozen service names, prototype contracts and deep-import 
   for (const deep of ['src/index.js', 'src/other.js', 'package.json', 'README.md', 'test/dsh-engram.test.js', 'test/dsh-engram-adversarial.test.js', 'test/k8c1-package-boundary.test.js']) {
     await assert.rejects(() => import(ITEM.name + '/' + deep), (error) => error && error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED', 'deep import blocked: ' + deep);
   }
-  assert.deepEqual(Object.keys(readPkg().exports), ['.'], 'exports exposes only the root subpath');
+  assert.deepEqual(Object.keys(readPkg().exports), ['.', './plugin']);
 
   const names = mod.ENGRAM_SERVICE_NAMES;
   assert.equal(Array.isArray(names), true);
@@ -370,17 +371,16 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   const readme = readFileSync(README_PATH, 'utf8');
   const plan = readFileSync(PLAN_PATH, 'utf8');
   for (const needle of [
-    '# dsh-engram · K8c-1',
+    '# dsh-engram · K8c-1 + K8c-2 Host activation',
     'Default runtime composition shell for Engram v5',
     'createEngramRuntime({dataRoot,...})',
     'self-owned kernel and all default system/domain/UI/adapter plugins in dependency order',
-    'host-agnostic shell core: no DSH imports, no real profile access, no timer/session-source implementation, no remote/network',
+    'host-agnostic: no DSH imports, no real profile access, no timer/session-source implementation, no remote/network',
     'dataRoot',
     'non-empty string',
     'SHELL_INVALID_CONFIG',
     'before creating a kernel',
     'Tests must pass a fresh ignored/mkdtemp path; production must pass',
-    'Optional',
     'embeddingConfig',
     'disclosureConfig',
     'sleepConfig',
@@ -391,9 +391,13 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
     '{kernel, services, dispose}',
     'frozen copy of 19 existing services by name',
     'forwards to the kernel and is idempotent; it does not remove the caller',
-    'DSH bundle manifest/cordis patch/client.js',
-    'Those are K8c-2',
-    'No claim that this package is an installed DSH plugin.',
+    'DSH Host entry (K8c-2, isolated launch only)',
+    'dsh.bundle.patch',
+    'cordis.patch.yml',
+    'ctx.tools.register',
+    'agent/pre-step',
+    'engram-disclosure',
+    'Not installed to the real desktop profile',
     'node --test "test/*.test.js"',
   ]) assert.ok(readme.includes(needle), 'README must state: ' + needle);
   assert.equal([...new Set(readme.match(/SHELL_[A-Z_]+/g) || [])].sort().join(','), 'SHELL_INVALID_CONFIG', 'README documents only SHELL_INVALID_CONFIG');

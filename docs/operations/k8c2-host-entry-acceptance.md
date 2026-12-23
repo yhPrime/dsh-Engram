@@ -1,0 +1,32 @@
+# K8c-2 验收记录（首切片）：dsh-engram DSH Host 入口实际加载
+
+- 日期：2026-12-23；基线 HEAD 2743563，全仓 793/793。**仅在隔离临时 DSH_HOME 的 sdk profile 上验证；未改真实 desktop profile。**
+- 结论：`dsh-engram` 现在有可被 DSH loader 实际加载的 Host export 与 bundle patch；`plugin.js` 使用 DSH 0.3.0-rc.4 的 `defineTool`/`createUserMessage`，在 apply 中注册 5 个工具与 pre-step 监听，退出 0，无 fatal。Client UI、routes、session source、官方 skill 替换仍未完成。
+
+## 1. 新增内容
+
+- package.json：新增 `exports["./plugin"]="./plugin.js"`、`dsh.bundle.patch="./cordis.patch.yml"`；files 新增 `plugin.js` 与 `cordis.patch.yml`。root 导出仍为 host-agnostic core。
+- plugin.js：DSH 专属薄层；同步 `apply(ctx,config)` 中用 `ctx.effect` 注册 runtime 生命周期（异步 runtime 在 effect 内启动，卸载时 dispose）。使用 DSH runtime 可解析的 `@deepseek-ai/dsh-tools` `defineTool`，通过 lazily await runtime 的 `callTool` 注册 5 个工具；注册 `agent/pre-step`，T0 原 decision，T1 仅追加 `createUserMessage` 生成的 `engram-disclosure` source 消息，按 agent WeakMap 去重同一最后用户消息，propose 错误只记日志不改 decision。
+- cordis.patch.yml：`insert` row id `dsh-engram-v5`, name `dsh-engram/plugin`, config dataRoot via `!!js dshHomePath('engram')`。
+- 已同步 K8c1 包边界测试（新 exports/files/dsh.bundle/pack allowlist 与 README needle），测试仍 18 项；无新增测试计数，全仓 793/793。
+
+## 2. 真实隔离验证证据
+
+1. 创建 `%TEMP%\engram-k8c2-dsh-*` 临时 DSH_HOME，执行 `dsh --profile k8c2 --from-default-profile sdk --dump-config`；只生成隔离 profiles，未写真实 desktop profile。
+2. 在隔离 profile 的 node_modules 建 junction 指向 workspace 的 packages/adapters/dsh-engram；用 `--patch <workspace>/packages/adapters/dsh-engram/cordis.patch.yml` 让 CLI 组合该 row；dump-config 能看到 `id: dsh-engram-v5`、`name: dsh-engram/plugin` 与 dataRoot。
+3. 第一次 `dsh --profile k8c2 --patch ... --help`：DSH 已载入 plugin，但 async apply 在 await 后调用 ctx.effect → `INACTIVE_EFFECT` fatal。修复为同步注册 effect 包装异步 runtime。
+4. 第二次/带 tools+pre-step 版本：退出码 0，输出 SDK help 无 fatal；隔离 `DSH_HOME/engram/engram.db` 生成 221184 bytes（runtime 成功组合/初始化）。tool definitions 被真实 `ctx.tools.register` 接受，pre-step handler 已注册。
+5. 全仓测试（包含 K8c1 边界快照更新）**793/793 pass**；包内 dsh-engram 18/18。
+
+## 3. 观察与未验证
+
+- 验证启动用 sdk profile 的 `--help`，没有真实模型轮次，因此 **pre-step 的 T1 注入/去重/错误行为未在真实会话中端到端验证**；只有注册与隔离加载证据。
+- 未通过真实 npm pack 安装到隔离 profile；当前是隔离 node_modules junction + `--patch` overlay。bundle 自安装/卸载/重载未验。
+- 未验证工具在真实调用上下文执行（仅加载注册）。
+- 仍缺：DSH Client bundle/client.js/slots/locale/theme、routes、会话完成 source、官方 skill 替换/直接 `ctx.skills.registerProvider` 与 /name、真实 profile 安装（未授权）。
+- 误用 PowerShell `$home` 曾误建 `C:\Users\yh\profiles\k8c2`（非真实 DSH profile）；已核验其为本轮仅含 junction+空目录的产物并完全移除，误建路径已不存在；之后使用临时 DSH_HOME 完成验证。
+
+## 4. 下一步
+
+- 真实会话级 hook/T1 验证（需要可控 stub model 或授权模型调用）、隔离 profile 安装/卸载/重载。
+- Client 界面与 route 绑定；官方 skill 停挂与 provider 替换；最后再做 K9 全系统验收。
