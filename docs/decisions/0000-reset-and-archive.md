@@ -1,6 +1,6 @@
 # ADR-0000：以 v5 重建活动树
 
-- 状态：已执行
+- 状态：已执行；远端归档命名空间于 2026-12-23 完成整理（见文末「远端呈现」）
 - 日期：2026-12-22
 - 决策依据：用户确认总图 v5，并要求先清理工作空间、再实现内核。
 
@@ -10,14 +10,14 @@
 
 ## 决定
 
-1. 在 `dev` 的 `83627d80b9af0a1f2802936a00984d675d8241bf` 上建 tag `archive/pre-v5-0.61.1`。旧 `dev`、`main`、其他 tag/分支保持原样。
+1. 清场时在 `dev` 的 `83627d80b9af0a1f2802936a00984d675d8241bf` 上建了本地回读 tag `archive/pre-v5-0.61.1`；当时暂留旧 `dev`、`main` 与其他 tag/分支，未改变远端。
 2. 新建 orphan 分支 `v5/main`。活动树只放 v5 的文档和后续新代码；旧实现、旧计划、旧证据不再保留在活动树。
 3. 旧实现与旧文档可按如下方式回读：
 
 ```powershell
-git show archive/pre-v5-0.61.1:kernel/kernel.js
-git show archive/pre-v5-0.61.1:任务计划书.md
-git switch dev   # 要整树回看旧开发线时
+git show archive/pre-v5/v0.61.1:kernel/kernel.js
+git show archive/pre-v5/v0.61.1:任务计划书.md
+git switch archive/pre-v5/dev   # 要整树回看旧开发线时
 ```
 
 4. 不删除 `.release/`（旧 `main` 的发布工作树）、`备份/`、真实数据和历史提交。它们不是 v5 活动代码。
@@ -29,3 +29,8 @@ git switch dev   # 要整树回看旧开发线时
 - DSH 安装、运行插件和真实数据不受这次重置影响；下一次安装是新架构落地后的单独授权动作。
 - 本 ADR 不授权推送、发版或安装。
 
+## 远端呈现（2026-12-23，后续用户授权）
+
+- 公开仓库默认分支切到 `v5/main`；旧 `main`、`dev` 分别归档为 `archive/pre-v5/main`、`archive/pre-v5/dev` 后移除原分支引用。
+- 远端历史标签共 104 个，全部保留原注解对象并迁移到 `archive/pre-v5/v*`。36 个旧 Releases 改挂归档标签并转为草稿保存，不删除正文与附件；无需回滚代码时可从归档引用检出。
+- 本机旧 tag `archive/pre-v5-0.61.1` 是清场时的本地回读锚点，不推送到远端；远端统一使用 `archive/pre-v5/v0.61.1` 回看官方历史标签。清理与回滚证据由仓库管理记录保存。
