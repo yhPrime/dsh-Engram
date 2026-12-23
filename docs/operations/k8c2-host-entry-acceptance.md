@@ -64,3 +64,8 @@
 - 探针 ctx.skills.list({}) 返回 names 含 probe-skill，providers 对应 engram；ctx.skills.get('probe-skill', {}) 返回 provider engram，content 为 '\nPROBE BODY\n'（已剥离 frontmatter）。
 - 同一 list 还包含其他内置 provider：dsh-windows-acl、dsh-office、dsh-official-plugins、dsh-personalized-pages。因此仅证明官方 tool-skill 与 skill-filesystem 在本隔离组合被 disabled；并未替换所有技能来源，不能宣称整个平台 T0 已成立。
 - 未做真实模型请求：未验证官方 dsh-tool-skill 停挂后的会话级 T0 零注入或 /name。
+## 11. round33 redteam fixes
+
+- 红队 confirmed：provider 未接 SkillProviderControl.invalidate() 导致 DSH registry 缓存不刷新；已接 control.invalidate 并在 pre-step 开头调用（fake ctx 断言 invalidation）。
+- 红队 confirmed：别名依赖 active 集合排序会漂移；改为稳定 `<base>-<idKey>` / `engram-<idKey>`，不再使用跨节点去重集合。测试验证移除其他节点后旧候选名/get 仍稳定。
+- 仍未改：rank=500 跨 provider 碰撞时遮蔽行为为观察；未做真实模型会话/P0 全闭环。

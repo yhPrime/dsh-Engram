@@ -2,13 +2,11 @@
 export const ENGRAM_SKILL_PROVIDER = 'engram';
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 function asciiSlug(raw) { return String(raw).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/-{2,}/g, '-'); }
-function aliasFor(name, id, used) {
-  let base = asciiSlug(name);
-  if (!KEBAB.test(base)) base = 'engram-' + String(id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 12).toLowerCase();
-  if (!KEBAB.test(base)) base = 'engram-skill';
-  let alias = base; let n = 2;
-  while (used.has(alias)) { alias = base + '-' + n; n += 1; }
-  used.add(alias); return alias;
+function idKey(id) { return String(id).replace(/[^a-zA-Z0-9]/g, '').toLowerCase(); }
+export function aliasFor(name, id) {
+  const key = idKey(id) || 'skill';
+  const base = asciiSlug(name);
+  return KEBAB.test(base) ? base + '-' + key : 'engram-' + key;
 }
 export function stripFrontmatter(markdown) {
   const s = String(markdown);
@@ -43,17 +41,14 @@ export function createEngramSkillProvider({ getRuntime }) {
     name: ENGRAM_SKILL_PROVIDER,
     async list() {
       const nodes = await activeNodes(); if (!nodes) return [];
-      const used = new Set(); const sorted = [...nodes].sort((a, b) => String(a.id).localeCompare(String(b.id)));
-      return sorted.map((node) => shape(node, aliasFor(node.data?.name, node.id, used)));
+      return [...nodes].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((node) => shape(node, aliasFor(node.data?.name, node.id)));
     },
     async get(candidate) {
       if (!candidate || candidate.provider !== ENGRAM_SKILL_PROVIDER || !candidate.locator) return undefined;
       const { nodeId, revHash, alias } = candidate.locator; const nodes = await activeNodes(); if (!nodes) return undefined;
       const node = nodes.find((n) => n.id === nodeId); if (!node) return undefined;
       if (node.data?.revHash !== revHash) return undefined;
-      const used = new Set(); const sorted = [...nodes].sort((a, b) => String(a.id).localeCompare(String(b.id)));
-      const aliasNow = sorted.map((n) => [n.id, aliasFor(n.data?.name, n.id, used)]).find(([id]) => id === nodeId)?.[1];
-      if (aliasNow !== alias) return undefined;
+      if (aliasFor(node.data?.name, node.id) !== alias) return undefined;
       const rt = await getRuntime(); if (!rt) return undefined;
       let md; try { md = rt.services.skillPack.read({ nodeId, path: 'SKILL.md' }); } catch { return undefined; }
       return { ...shape(node, alias), content: stripFrontmatter(md.content) };

@@ -12,7 +12,9 @@ test('aliases are valid kebab, unique and stable; non-ascii names derive from no
   const nodes=[node('ccc','Same Name'), node('bbb','Same-Name'), node('aaa','中文技能')];
   const provider=createEngramSkillProvider({getRuntime:async()=>runtime(nodes)});
   assert.equal(provider.name, ENGRAM_SKILL_PROVIDER); const list=await provider.list({}); const names=list.map(c=>c.name);
-  assert.ok(names.every(n=>KEBAB.test(n))); assert.equal(new Set(names).size, names.length); assert.ok(names.includes('same-name')); assert.ok(names.includes('same-name-2')); assert.ok(names.some(n=>n.startsWith('engram-'))); assert.deepEqual((await provider.list({})).map(c=>c.name), names);
+  assert.ok(names.every(n=>KEBAB.test(n))); assert.equal(new Set(names).size, names.length); assert.deepEqual(names, ['engram-aaa','same-name-bbb','same-name-ccc']); assert.deepEqual((await provider.list({})).map(c=>c.name), names);
+  const before = (await provider.list({})).find(c=>c.locator.nodeId==='ccc'); nodes.splice(1,2);
+  assert.equal((await provider.list({}))[0].name, 'same-name-ccc'); const still = await provider.get(before, {}); assert.ok(still && still.content.includes('BODY')); assert.equal(still.name, 'same-name-ccc');
 });
 
 test('invocation policy and optional whenToUse mirror active node data', async () => {

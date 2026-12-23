@@ -28,13 +28,21 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
       };
       for (const definition of ServerAdapter.prototype.buildToolDefinitions.call(lazyAdapter, defineTool)) ctx.tools.register(definition);
       // Default-off: the official skill catalog would otherwise expose Engram skills in full before T0 is replaced.
+      let invalidateSkillCache = null;
       if (config.replaceOfficialSkills === true) {
-        ctx.skills.registerProvider(() => createEngramSkillProvider({ getRuntime: async () => readyRuntime }));
+        ctx.skills.registerProvider((control) => {
+          invalidateSkillCache = control && typeof control.invalidate === 'function' ? () => control.invalidate() : null;
+          return createEngramSkillProvider({ getRuntime: async () => readyRuntime });
+        });
       }
-      ctx.on('agent/pre-step', createPreStepHandler({
+      const preStep = createPreStepHandler({
         getAdapter: async () => { const rt = await readyRuntime; return rt ? rt.services.serverAdapter : null; },
         createUserMessage, logger: ctx.logger,
-      }));
+      });
+      ctx.on('agent/pre-step', async (payload, next) => {
+        try { invalidateSkillCache?.(); } catch { /* provider cache invalidation is best-effort */ }
+        return preStep(payload, next);
+      });
     },
   };
 }
