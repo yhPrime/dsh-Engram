@@ -48,7 +48,7 @@ test('auto sleep runs on turn/end through injected host LLM and advances the run
   const { DatabaseSync } = await import('node:sqlite');
   const root=fs.mkdtempSync(path.join(TMP,'engram-k8c2-wiring-')); t.after(()=>{ try{fs.rmSync(root,{recursive:true,force:true});}catch{} });
   const handlers={}; const effects=[]; let llmCalls=0; const prompts=[]; const warnings=[];
-  const llm={ async *stream(opts){ llmCalls+=1; prompts.push(opts); yield {type:'text-delta',text:'{"items":[]}'}; yield {type:'usage',usage:{inputTokens:1,outputTokens:1,totalTokens:2}}; yield {type:'finish',reason:{kind:'end'}}; } };
+  const llm={ async *stream(opts){ llmCalls+=1; prompts.push(opts); yield {type:'text-delta',text:'{"items":[]}'}; yield {type:'usage',usage:{inputTokens:1,outputTokens:1,totalTokens:2}}; yield {type:'finish',reason:{kind:'stop'}}; } };
   const ctx={ effect(fn){effects.push(fn());}, tools:{register(){return()=>{};}}, skills:{registerProvider(){return()=>{};}}, on(ev,h){handlers[ev]=h;return()=>{};}, inject(services,cb){ if(services.includes('llm')) cb({llm,agentDefaultModel:{currentSelection(){return {provider:'fake',model:'fake-model'};}}}); else if(services.includes('sessions')) cb({on(ev,h){handlers[ev]=h;return()=>{};}}); }, logger:{error(){},warn(){warnings.push([...arguments].map(String).join(' '));}} };
   const plugin=createHostPlugin({defineTool:(s)=>s,createUserMessage:(i)=>i}); plugin.apply(ctx,{dataRoot:root});
   await new Promise(r=>setTimeout(r,300)); assert.equal(typeof handlers['session/event'],'function');

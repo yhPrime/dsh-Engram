@@ -10,3 +10,6 @@
 - 真实 engram.db：06:03 sleep 成功，游标 session-72ca...:19992，items 0，model deepseek-flash；06:12 新回合 sleep failed，error: extractor failed: host model extraction failed: error（未带 failure code）。
 - governance_runs 实际列：id,kind,status,cursor_before,cursor_after,started_at,ended_at,stats_json,error（无 finished_at）。
 - 修复：仅接受 finish.reason.kind==='stop'；其它 kind 抛 * (failure.code)；新增 3 个失败/中止/缺失终态测试。待重载后观察下一次真实 turn/end 的审计是否带 code 或转为成功。
+## Round 64 补正
+
+- 全仓曾出现稳定失败：host-wiring fake LLM 仍以 `{kind:'end'}` 结束，严格判定后判为失败；已改测试为真实 `stop`，移除临时诊断后全仓 814/814。
