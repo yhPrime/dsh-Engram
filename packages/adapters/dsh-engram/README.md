@@ -15,4 +15,9 @@ Default runtime composition shell for Engram v5. The core module (`src/index.js`
 - It registers an `agent/pre-step` waterfall listener built by the DSH-free `host-hooks.js` helper: T0 returns the next decision untouched; T1 calls `serverAdapter.propose(query)` on the last user-sourced message, converts each gate source message via `createUserMessage` with source kind `engram-disclosure`, and appends it. A per-agent WeakMap dedupes the same last user message. Propose failures are logged and leave the decision unchanged. `host-hooks.js` is unit-tested offline (T0/T1/dedupe/reject/errors).
 - Verified only by launching DSH CLI against an isolated temp DSH_HOME sdk profile with this package linked in that isolated profile and a `--patch` overlay: the plugin loaded, registered tools and exited 0. Not installed to the real desktop profile; no live UI, routes, session-complete source, official skill consumer replacement or /name entry is implemented here. Client Adapter remains a host-agnostic core.
 
+## Client shell (K8c-2 minimal)
+
+- `client.js` registers a root-scoped `sidebar.panellist` entry (id `engram`, order 90, label `Engram`) and the matching `main` keyed slot (key `engram`) via `window.__ModuleLoader__.load`; manifest has `dsh.client` and `./client` export.
+- The main component renders six workbench tabs using host React and inline styles inheriting theme colors. **It is only a shell: View API data/command binding and localized text are not connected yet.** Accepted/validated by a VM registration test, not by a running DSH Web client.
+
 Tests: `node --test "test/*.test.js"`.

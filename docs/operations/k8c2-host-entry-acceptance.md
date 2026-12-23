@@ -23,6 +23,7 @@
 - 验证启动用 sdk profile 的 `--help`，没有真实模型轮次，因此 **pre-step 的 T1 注入/去重/错误行为未在真实会话中端到端验证**；只有注册与隔离加载证据。
 - 未通过真实 npm pack 安装到隔离 profile；当前是隔离 node_modules junction + `--patch` overlay。bundle 自安装/卸载/重载未验。
 - 未验证工具在真实调用上下文执行（仅加载注册）。
+- K8c-2 Client 最小壳：新增 client.js（sidebar.panellist + main keyed slot 注册、六工作台 tab 骨架）、manifest dsh.client 与 ./client；vm 注册/Tab 结构测试 1 条。**未在真实浏览器/Web client 加载，也无数据绑定**；全仓 799/799。
 - 仍缺：DSH Client bundle/client.js/slots/locale/theme、routes、会话完成 source、官方 skill 替换/直接 `ctx.skills.registerProvider` 与 /name、真实 profile 安装（未授权）。
 - 误用 PowerShell `$home` 曾误建 `C:\Users\yh\profiles\k8c2`（非真实 DSH profile）；已核验其为本轮仅含 junction+空目录的产物并完全移除，误建路径已不存在；之后使用临时 DSH_HOME 完成验证。
 
