@@ -25,6 +25,9 @@ test('external overlays persist ignore/restore and disable/enable across manager
   s = externalStateFor(f.external); assert.equal(s.entries[0].status, 'disabled');
   out = executeExternalSkillCommand({ external: f.external, action: 'external.enable', input: { id } }); assert.equal(out.state.entries[0].status, 'active');
   out = executeExternalSkillCommand({ external: f.external, action: 'external.ignore', input: { id } }); assert.equal(out.state.entries[0].status, 'ignored');
+  out = executeExternalSkillCommand({ external: f.external, action: 'external.restore', input: { id } }); assert.equal(out.state.entries[0].status, 'active');
+  f.external.disabledSkills = ['External Life']; s = externalStateFor(f.external); assert.equal(s.entries[0].status, 'disabled');
+  out = executeExternalSkillCommand({ external: f.external, action: 'external.enable', input: { id } }); assert.equal(out.state.entries[0].status, 'disabled');
 });
 test('acceptChanges updates the digest baseline without clearing overlays', (t) => {
   const f = fixture(t); let s = externalStateFor(f.external); const id = s.entries[0].id;
