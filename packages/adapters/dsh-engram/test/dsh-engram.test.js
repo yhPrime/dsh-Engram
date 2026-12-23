@@ -34,7 +34,7 @@ test('sleepConfig source/extractor pass through to boot and unrelated options ar
   const calls = []; const source = { async listCompleted(request) { calls.push(['list', request]); return []; } }; const extractor = { async extract(request) { calls.push(['extract', request]); return { items: [] }; } };
   const sleepConfig = Object.freeze({ source, extractor, defaultLimit: 3 });
   const rt = await createEngramRuntime({ dataRoot: root, sleepConfig });
-  t.after(async () => { try { await rt.dispose(); } catch {} });
+  t.after(async () => { try { await rt.dispose(); } catch {} finally { try { fs.rmSync(root, { recursive: true, force: true }); } catch {} } });
   assert.deepEqual(Object.keys(sleepConfig), ['source', 'extractor', 'defaultLimit']); assert.equal(sleepConfig.source, source); assert.equal(sleepConfig.extractor, extractor); assert.equal(sleepConfig.defaultLimit, 3);
   const st = rt.services.sleepRuntime.status(); assert.equal(st.sourceConfigured, true); assert.equal(st.extractorConfigured, true);
   const result = await rt.services.sleepRuntime.run({ trigger: 'manual', limit: 1 }); assert.equal(result.status, 'succeeded'); assert.ok(calls.length >= 1); assert.equal(calls[0][0], 'list');
