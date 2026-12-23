@@ -36,3 +36,8 @@
 - 红队确认：host-hooks 曾在 getAdapter()/propose() 成功之前写入 seen，导致 runtime 未就绪、propose 抛错或 T0 后同一用户消息重试时永久不再尝试 T1。
 - 修复：seen 仅在成功构造 T1 注入消息之后写入；新增 1 条三子场景重试单测（未就绪→就绪、propose 错→成功、T0→T1），并保留成功后同消息去重。
 - 全仓 **800/800 pass**；dsh-engram 包内 25/25。仍缺真实模型会话端到端 T1 与真实 Web client 加载。
+## 6. host wiring 真实内核假 ctx 测试（round 23）
+
+- 抽取 host-plugin-core.js（注入 defineTool/createUserMessage），plugin.js 只做 DSH 导入接线。
+- 新增 host-wiring.test.js：fake ctx 捕获 effect/tools.register/on；真实 createEngramRuntime 在临时 dataRoot 启动，写入并 promote 一条 memory 后重建 index；apply 后注册 5 工具，pre-step 对匹配消息产生 1 条 T1（含 v1 token），第二次同消息不重复；用注册的 engram_find→engram_open→engram_read 得到 T2→T3 正文；dispose 后目录可删。
+- 这是真实内核+真实 disclosure gate 的接线级闭环，不等于真实 DSH 会话已端到端（DSH createUserMessage/事件分发仍由真实加载/单测验部分）。全仓 **801/801 pass**。

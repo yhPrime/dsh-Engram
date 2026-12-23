@@ -13,6 +13,7 @@
   "files": [
     "src",
     "plugin.js",
+    "host-plugin-core.js",
     "host-hooks.js",
     "client.js",
     "cordis.patch.yml",
