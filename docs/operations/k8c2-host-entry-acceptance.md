@@ -41,3 +41,10 @@
 - 抽取 host-plugin-core.js（注入 defineTool/createUserMessage），plugin.js 只做 DSH 导入接线。
 - 新增 host-wiring.test.js：fake ctx 捕获 effect/tools.register/on；真实 createEngramRuntime 在临时 dataRoot 启动，写入并 promote 一条 memory 后重建 index；apply 后注册 5 工具，pre-step 对匹配消息产生 1 条 T1（含 v1 token），第二次同消息不重复；用注册的 engram_find→engram_open→engram_read 得到 T2→T3 正文；dispose 后目录可删。
 - 这是真实内核+真实 disclosure gate 的接线级闭环，不等于真实 DSH 会话已端到端（DSH createUserMessage/事件分发仍由真实加载/单测验部分）。全仓 **801/801 pass**。
+## 7. 更正（round 24）：真正的 sdk 激活证据与 activation 修复
+
+- 之前以 dsh --help exit 0 判断 Host 加载成功不可靠：实际启动 sdk stdio（空 stdin）时出现 warning：1 entry did not activate，plugin.js 静态 import @deepseek-ai/dsh-tools 时 ERR_MODULE_NOT_FOUND（隔离 junction 的 workspace 包解析不到 DSH 的 node_modules）；当时看到的 engram.db 是首次失败前残留。旧“help exit 0 已加载”结论作废。
+- 修复 1：plugin.js 改为从 DSH_INSTALL_DIR 的兄弟包 lib 入口动态 import defineTool/createUserMessage。
+- 修复 2：Host 插件导出 inject=['tools']，否则 apply 访问 ctx.tools 抛 cannot get property tools without inject。
+- 修复后隔离 sdk profile 通过临时 profile bundles 列表（不是 --patch）加载 dsh-engram，空 stdin 启动 sdk：exit 0、无 warning/fatal、隔离 engram/engram.db 生成 221184 B。
+- 仍没有真实模型会话，因此 pre-step T1 request 级行为未验；host-wiring 假 ctx 测试为真实 kernel 的 T1→T2→T3。

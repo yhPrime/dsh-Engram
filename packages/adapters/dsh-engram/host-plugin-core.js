@@ -7,6 +7,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
   if (typeof defineTool !== 'function' || typeof createUserMessage !== 'function') throw new TypeError('host plugin needs defineTool and createUserMessage');
   return {
     name: 'dsh-engram',
+    inject: ['tools'],
     apply(ctx, config = {}) {
       let readyRuntime = null;
       ctx.effect(() => {

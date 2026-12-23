@@ -9,7 +9,7 @@
 2. K8a Server Adapter 操作核心：11 方法、5 工具、真实 gate 的 T1→T2→T3→feedback 集成测试期证据；真实安装态 defineTool 接受 5 定义。
 3. K8b Client Adapter 操作核心：4 方法，委托 uiShell/commandApi；构造器/本地页快照测试。
 4. K8c-1 默认总装壳：真实临时 dataRoot boot 19 插件/服务，dispose 并发/失败回归。
-5. K8c-2 首切片：隔离 DSH sdk profile + --patch 下 plugin.js 实际加载退出 0、隔离 engram.db 生成；5 工具与 pre-step 注册；host-hooks 纯逻辑单测（含重试修复）；Client 最小壳 vm 注册测试；P0 隔离 --patch 能 disabled 官方 tool-skill/skill-filesystem 的行级证据。
+5. K8c-2 首切片（已按 round24 更正）：早先以 --help exit0 判定加载不可靠；round24 以隔离 profile bundle 列表 + 空 stdin sdk 启动，修复 DSH_INSTALL_DIR 动态 import 与 inject=['tools'] 后无 warning、exit0、隔离 engram.db 生成。host-wiring 假ctx 以真实 kernel 验 T0→T1→T2→T3。host-hooks 纯逻辑单测含重试修复。Client 最小壳 vm 注册测试。P0 隔离 --patch dump-config 行级 disabled 证据。
 
 ## 仍未完成（阻塞 complete）
 

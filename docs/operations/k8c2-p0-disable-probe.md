@@ -13,7 +13,7 @@
    - 输出中 `- id: tool-skill` 行后出现 `disabled: true`，来源注释包含该 `optin.yml`；
    - `- id: skill-filesystem` 同样被 patch（评论行包含该 optin.yml），其 config 仍保留，整行继续列出但 disabled；
    - `- id: skill`（dsh-skill 注册表）未被停挂。
-4. `dsh --profile p0 --patch <optin.yml> --help` 退出码 0，输出 SDK help，无 fatal。
+4. `dsh --profile p0 --patch <optin.yml> --help` 退出码 0，输出 SDK help，无 fatal。注意：后续发现 --help exit0 不能单独证明插件已激活（可能先退出）；本条只作辅助，P0 结论仅依据 dump-config 的 disabled: true 行级证据。
 
 ## 结论边界
 
