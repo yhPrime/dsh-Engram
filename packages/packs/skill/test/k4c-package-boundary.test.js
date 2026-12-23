@@ -24,7 +24,7 @@ import { SKILL_TYPE_DEFINITION, SKILL_TYPE_ID } from '../src/index.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/packs/skill', name: 'engram-skill-pack', version: '0.1.0-k4.0', src: ['errors.js', 'index.js', 'plugin.js', 'skill-content.js', 'skill-pack.js'] };
+const ITEM = { dir: 'packages/packs/skill', name: 'engram-skill-pack', version: '0.1.0-k4.0', src: ['errors.js', 'external-skills.js', 'index.js', 'plugin.js', 'skill-content.js', 'skill-pack.js'] };
 const DEPENDENCIES = {
   'engram-content-fs': '0.1.0-k1.0',
   'engram-contracts': '0.1.0-k1.0',
@@ -49,7 +49,7 @@ const PACK_CLOSURE = [
 ];
 const EXPECTED_EXPORTS = [
   'SKILL_PACK_SERVICE', 'SKILL_SCHEMA_VERSION', 'SKILL_SWITCHES', 'SKILL_TYPE_DEFINITION', 'SKILL_TYPE_ID',
-  'SkillContentStore', 'SkillPack', 'SkillPackError', 'buildManifest', 'registerSkillDefinition',
+  'SkillContentStore', 'SkillPack', 'SkillPackError', 'buildManifest', 'parseExternalSkill', 'registerSkillDefinition', 'scanExternalSkills',
   'revHashOf', 'sha256Bytes', 'skillPackPlugin', 'validateSkillFile',
 ].sort();
 const rootOf = (item) => path.join(REPO_ROOT, ...item.dir.split('/'));
@@ -218,8 +218,8 @@ test('engram-skill-pack is an MIT workspace package with exact local-only pins, 
   assert.ok(readme.includes('Direct `writeGate`, `governance` and filesystem calls are trusted lower-level APIs'), 'README names the trusted lower-level boundary');
   assert.ok(readme.includes('bypass pack switches, review checks and revision bookkeeping'), 'README says lower-level calls bypass pack rules');
   assert.ok(readme.includes('product code must use `skillPack`'), 'README requires product code to call skillPack');
-  assert.ok(readme.includes('This K4c slice covers self-managed skills only'), 'README scopes the K4c slice');
-  assert.ok(readme.includes('no external skill scanning/status'), 'README disclaims external skill scanning');
+  assert.ok(readme.includes('This K4c slice covers self-managed skills and adds only a read-only external scan utility'), 'README scopes the K4c slice');
+  assert.ok(readme.includes('does not implement persistent external status/overlay'), 'README disclaims external skill status/overlay');
   assert.ok(readme.includes('invocation, retrieval/disclosure, or UI'), 'README disclaims invocation/retrieval/UI');
   assert.ok(readme.includes('Depends on local workspace packages only'), 'README pins the local-only dependency boundary');
   assert.ok(readme.includes('node --test "test/*.test.js"'), 'README documents the package test command');
@@ -229,7 +229,8 @@ test('engram-skill-pack is an MIT workspace package with exact local-only pins, 
 test('shipped K4c sources stay inside the package with the allowlisted import boundary', () => {
   const expected = {
     'errors.js': { builtins: [], bare: [], relative: [] },
-    'index.js': { builtins: [], bare: [], relative: ['./plugin.js', './skill-content.js', './skill-pack.js'] },
+    'index.js': { builtins: [], bare: [], relative: ['./external-skills.js', './plugin.js', './skill-content.js', './skill-pack.js'] },
+    'external-skills.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: [] },
     'plugin.js': { builtins: ['node:util'], bare: [], relative: ['./skill-pack.js'] },
     'skill-content.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: ['./errors.js'] },
     'skill-pack.js': { builtins: ['node:crypto'], bare: [], relative: ['./errors.js', './skill-content.js'] },

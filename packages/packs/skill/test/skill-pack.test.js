@@ -203,3 +203,25 @@ test('revise to content already present in history reuses the existing revision 
   assert.equal(fs.readdirSync(path.join(root, 'content', 'skills', node.id)).length, 2);
   assert.equal(pack.history(node.id).length, 4);
 });
+
+import { scanExternalSkills, parseExternalSkill } from '../src/index.js';
+
+test('external skill scanner indexes directory/flat sources read-only and diagnoses invalid entries', async () => {
+  const os = await import('node:os'); const fsx = fs;
+  const root = fsx.mkdtempSync(path.join(os.tmpdir(), 'engram-ext-skill-'));
+  try {
+    fsx.mkdirSync(path.join(root, 'good'));
+    fsx.writeFileSync(path.join(root, 'good', 'SKILL.md'), '---\nname: "Good Skill"\ndescription: "Does good"\nwhenToUse: "When good"\ntags: ["a"]\nuser-invocable: false\n---\nBODY\n');
+    fsx.writeFileSync(path.join(root, 'flat.md'), '---\nname: Flat\ndescription: Flat body\ndisable-model-invocation: true\n---\nflat');
+    fsx.writeFileSync(path.join(root, 'bad.md'), '---\nname: Bad\n---\nno description');
+    fsx.writeFileSync(path.join(root, 'badurl.md'), '---\nname: "x"\ndescription: "y"\nuser-invocable: maybe\n---\n');
+    const result = scanExternalSkills({ roots: [root, path.join(root, 'missing-root')] });
+    assert.equal(result.indexedCount, 2); assert.equal(result.invalidCount, 2); assert.equal(result.entries.length, 4);
+    const good = result.entries.find((e) => e.displayPath === 'good'); assert.equal(good.status, 'indexed'); assert.equal(good.name, 'Good Skill'); assert.equal(good.kind, 'directory'); assert.equal(good.userInvocable, false); assert.equal('body' in good, false); assert.equal(parseExternalSkill(fs.readFileSync(path.join(root,'good','SKILL.md'),'utf8')).body.includes('BODY'), true); assert.equal(/^[0-9a-f]{64}$/.test(good.digest), true);
+    const flat = result.entries.find((e) => e.displayPath === 'flat.md'); assert.equal(flat.disableModelInvocation, true);
+    assert.equal(result.entries.find((e) => e.displayPath === 'bad.md').error.code, 'SKILL_FIELD_REQUIRED');
+    assert.equal(result.entries.find((e) => e.displayPath === 'badurl.md').error.code, 'SKILL_FIELD_INVALID');
+    assert.ok(result.diagnostics.some((d) => d.code === 'ROOT_UNAVAILABLE'));
+    assert.equal(parseExternalSkill('---\nname: NoDesc\n---\n').ok, false);
+  } finally { fsx.rmSync(root, { recursive: true, force: true }); }
+});
