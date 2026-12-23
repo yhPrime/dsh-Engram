@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const THEME_CSS = [
       '[data-engram-client] { color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 1.5; }',
       '[data-engram-client] *, [data-engram-client] *::before, [data-engram-client] *::after { box-sizing: border-box; }',
-      '.engram-shell { width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; }',
+      '.engram-shell { box-sizing: border-box; width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; }',
       '.engram-hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }',
       '.engram-title { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; }',
       '.engram-subtitle { margin: 6px 0 0; color: var(--dsw-alias-label-secondary); }',
