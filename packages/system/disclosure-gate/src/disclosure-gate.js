@@ -31,6 +31,15 @@ function isPlainObject(value) {
 }
 function text(value) { return typeof value === 'string' && value.trim().length > 0; }
 function charCount(value) { return [...value].length; }
+function externalIntentScore(entry, intent) {
+  const q = String(intent).toLowerCase();
+  const tokens = [...new Set(q.split(/[^\p{L}\p{N}]+/u).filter((token) => token.length >= 2))];
+  const hay = [entry.name, entry.description, entry.whenToUse, entry.alias, ...(Array.isArray(entry.tags) ? entry.tags : [])].join(' ').toLowerCase();
+  let score = 0; for (const token of tokens) if (hay.includes(token)) score += 1;
+  const name = String(entry.name || '').toLowerCase();
+  if (name.length >= 2 && (q.includes(name) || name.includes(q))) score += 3;
+  return score;
+}
 function sha256Hex(bytes) { return createHash('sha256').update(bytes).digest('hex'); }
 function normalizeLimit(value, field, max) {
   if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new DisclosureGateError('DISCLOSURE_INVALID', field + ' must be an integer 1..' + max);
@@ -83,9 +92,9 @@ function parseSkillSections(body) {
 }
 
 export class DisclosureGate {
-  #switches; #graph; #index; #governance; #contentFs; #now; #secret; #ttlMs; #t1MaxRefs; #t1MaxChars; #t3MaxChars;
+  #switches; #graph; #index; #governance; #contentFs; #now; #secret; #ttlMs; #t1MaxRefs; #t1MaxChars; #t3MaxChars; #external;
 
-  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars }) {
+  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills }) {
     if (!switches || typeof switches.isEnabled !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs featureSwitches');
     if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs gamGraph');
     if (!index || typeof index.search !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs indexEngine');
@@ -102,6 +111,8 @@ export class DisclosureGate {
     else if (typeof secret === 'string' && secret.length > 0) this.#secret = Buffer.from(secret, 'utf8');
     else if (Buffer.isBuffer(secret) && secret.length > 0) this.#secret = Buffer.from(secret);
     else throw new DisclosureGateError('DISCLOSURE_INVALID', 'secret must be a non-empty string or Buffer');
+    if (externalSkills !== undefined && (!externalSkills || typeof externalSkills.state !== 'function' || typeof externalSkills.read !== 'function')) throw new DisclosureGateError('DISCLOSURE_INVALID', 'externalSkills must provide state() and read(entry)');
+    this.#external = externalSkills ?? null;
   }
 
   #requireEnabled() {
@@ -132,6 +143,12 @@ export class DisclosureGate {
     const sig = createHmac('sha256', this.#secret).update(payload).digest('base64url');
     return { token: REF_PREFIX + '.' + payload + '.' + sig, expiresAt: new Date(expires).toISOString() };
   }
+  #makeExternalRef(entry) {
+    const expires = this.#now() + this.#ttlMs;
+    const payload = Buffer.from(JSON.stringify({ v: 1, x: { id: entry.id, digest: entry.digest, alias: entry.alias }, e: expires }), 'utf8').toString('base64url');
+    const sig = createHmac('sha256', this.#secret).update(payload).digest('base64url');
+    return { token: REF_PREFIX + '.' + payload + '.' + sig, expiresAt: new Date(expires).toISOString() };
+  }
   #refText(input) {
     if (typeof input === 'string') return input;
     if (isPlainObject(input)) { const ref = input.ref; if (typeof ref === 'string') return ref; }
@@ -148,18 +165,70 @@ export class DisclosureGate {
     if (provided.length !== expected.length || provided.toString('base64url') !== parts[2] || !timingSafeEqual(provided, expected)) throw invalid();
     let payload;
     try { payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')); } catch { throw invalid(); }
-    if (!isPlainObject(payload) || payload.v !== 1 || typeof payload.n !== 'string' || !Number.isSafeInteger(payload.e)) throw invalid();
+    if (!isPlainObject(payload) || payload.v !== 1 || !Number.isSafeInteger(payload.e)) throw invalid();
+    const hasNode = typeof payload.n === 'string';
+    const hasExternal = isPlainObject(payload.x) && typeof payload.x.id === 'string' && typeof payload.x.alias === 'string' && /^[0-9a-f]{64}$/.test(payload.x.digest) && Object.keys(payload.x).every((key) => key === 'id' || key === 'digest' || key === 'alias');
+    if (hasNode === hasExternal) throw invalid();
     if (this.#now() >= payload.e) throw new DisclosureGateError('DISCLOSURE_REF_EXPIRED', 'reference has expired');
-    return { nodeId: payload.n, expiresAt: payload.e, token };
+    if (hasNode) return { nodeId: payload.n, expiresAt: payload.e, token };
+    return { external: { id: payload.x.id, digest: payload.x.digest, alias: payload.x.alias }, expiresAt: payload.e, token };
   }
   #resolvedRef(input) {
     const parsed = this.#parseRef(input);
+    if (parsed.external) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target is an external skill, not an Engram graph node');
     const node = this.#graph.getNode(parsed.nodeId);
     if (!node) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target does not exist');
     const kind = this.#assertUsableNode(node);
     return { parsed, node, kind };
   }
 
+  #assertExternalRef(parsed) {
+    if (!this.#external) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'external skill index is not available');
+    if (!this.#packAllowed('skill')) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'the skill pack is disabled');
+    let state; try { state = this.#external.state(); } catch { throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'external skill index is unavailable'); }
+    const entry = ((state && state.entries) || []).find((item) => item.id === parsed.external.id);
+    if (!entry) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'external skill is no longer indexed');
+    if (entry.status === 'changed') throw new DisclosureGateError('DISCLOSURE_CONTENT_CHANGED', 'external skill changed since indexing', { externalId: entry.id, status: entry.status, changed: true });
+    if (entry.status !== 'active' || entry.effective !== true) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'external skill is not active: ' + entry.status, { externalId: entry.id, status: entry.status });
+    if (entry.digest !== parsed.external.digest || entry.alias !== parsed.external.alias) throw new DisclosureGateError('DISCLOSURE_CONTENT_CHANGED', 'external skill changed since this reference was issued', { externalId: entry.id, status: 'changed', changed: true });
+    return entry;
+  }
+  #externalSource(entry) {
+    let markdown; try { markdown = this.#external.read(entry); } catch { throw new DisclosureGateError('DISCLOSURE_CONTENT_CHANGED', 'external skill source is unreadable', { externalId: entry.id, changed: true }); }
+    if (typeof markdown !== 'string') throw new DisclosureGateError('DISCLOSURE_CONTENT_CHANGED', 'external skill source is unreadable', { externalId: entry.id, changed: true });
+    const bytes = Buffer.from(markdown, 'utf8');
+    if (sha256Hex(bytes) !== entry.digest || (Number.isSafeInteger(entry.size) && entry.size !== bytes.length)) throw new DisclosureGateError('DISCLOSURE_CONTENT_CHANGED', 'external skill changed since indexing', { externalId: entry.id, status: 'changed', changed: true });
+    return markdown;
+  }
+  #externalMetadata(entry) {
+    const parsed = parseSkillSections(stripFrontmatter(this.#externalSource(entry)));
+    return { kind: 'skill', source: 'external', externalId: entry.id, alias: entry.alias, name: entry.name, description: entry.description, sections: parsed.sections.map(({ id, title, required }) => ({ id, title, required })), resources: [] };
+  }
+  #readExternal(parsed, c) {
+    const entry = this.#assertExternalRef(parsed);
+    const markdown = this.#externalSource(entry);
+    const returnParsed = (fields) => Object.freeze({ tier: 3, ref: parsed.token, kind: 'skill', source: 'external', externalId: entry.id, alias: entry.alias, ...fields, truncated: false });
+    if (c.file !== undefined) {
+      if (typeof c.file !== 'string' || c.file.length === 0) throw new DisclosureGateError('DISCLOSURE_INVALID', 'file must be a non-empty string');
+      if (c.file !== 'SKILL.md') throw new DisclosureGateError('DISCLOSURE_FILE_NOT_FOUND', 'external skill has no indexed resource: ' + c.file);
+      const bytes = Buffer.from(markdown, 'utf8'); const content = markdown;
+      if (charCount(content) > this.#t3MaxChars) throw new DisclosureGateError('DISCLOSURE_BUDGET_EXCEEDED', 'content exceeds the T3 budget', { budget: this.#t3MaxChars, needed: charCount(content) });
+      return returnParsed({ file: c.file, content, sha256: sha256Hex(bytes), size: bytes.length });
+    }
+    const parsedBody = parseSkillSections(stripFrontmatter(markdown));
+    if (c.full === true) {
+      if (charCount(parsedBody.body) > this.#t3MaxChars) throw new DisclosureGateError('DISCLOSURE_BUDGET_EXCEEDED', 'content exceeds the T3 budget', { budget: this.#t3MaxChars, needed: charCount(parsedBody.body) });
+      return returnParsed({ content: parsedBody.body, sections: parsedBody.sections.map((section) => section.id) });
+    }
+    if (!Array.isArray(c.sections) || c.sections.some((item) => typeof item !== 'string' || item.length === 0)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'sections must be an array of non-empty strings');
+    const byId = new Map(parsedBody.sections.map((section) => [section.id, section]));
+    for (const id of c.sections) if (!byId.has(id)) throw new DisclosureGateError('DISCLOSURE_SECTION_UNKNOWN', 'unknown section: ' + id);
+    const selected = new Set(c.sections); for (const section of parsedBody.sections) if (section.required) selected.add(section.id);
+    const chosen = parsedBody.sections.filter((section) => selected.has(section.id));
+    const content = chosen.map((section) => section.text).join('\n\n');
+    if (charCount(content) > this.#t3MaxChars) throw new DisclosureGateError('DISCLOSURE_BUDGET_EXCEEDED', 'content exceeds the T3 budget', { budget: this.#t3MaxChars, needed: charCount(content) });
+    return returnParsed({ content, sections: chosen.map((section) => section.id) });
+  }
   #skillFile(node, filePath) {
     if (typeof filePath !== 'string' || filePath.length === 0 || filePath.includes('\\') || filePath.startsWith('/') || /^[A-Za-z]:/.test(filePath) || filePath.split('/').some((part) => part === '' || part === '.' || part === '..')) throw new DisclosureGateError('DISCLOSURE_FILE_NOT_FOUND', 'file is not a safe relative skill path');
     const entries = Array.isArray(node.data.files) ? node.data.files : [];
@@ -232,7 +301,15 @@ export class DisclosureGate {
 
   open(input) {
     this.#requireEnabled();
-    const { parsed, node, kind } = this.#resolvedRef(input);
+    const parsed = this.#parseRef(input);
+    if (parsed.external) {
+      const entry = this.#assertExternalRef(parsed);
+      const metadata = this.#externalMetadata(entry);
+      return Object.freeze({ tier: 2, ref: parsed.token, kind: 'skill', source: 'external', expiresAt: new Date(parsed.expiresAt).toISOString(), metadata });
+    }
+    const node = this.#graph.getNode(parsed.nodeId);
+    if (!node) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target does not exist');
+    const kind = this.#assertUsableNode(node);
     return Object.freeze({ tier: 2, ref: parsed.token, kind, expiresAt: new Date(parsed.expiresAt).toISOString(), metadata: this.#metadata(node, kind) });
   }
 
@@ -256,6 +333,16 @@ export class DisclosureGate {
       const made = this.#makeRef(node.id); const kind = this.#kindOf(node);
       results.push(Object.freeze({ ref: made.token, expiresAt: made.expiresAt, kind, metadata: this.#metadata(node, kind) }));
     }
+    if (this.#external) {
+      let entries = []; try { const state = this.#external.state(); entries = state && Array.isArray(state.entries) ? state.entries : []; } catch { entries = []; }
+      const limit = Number.isSafeInteger(options.limit) && options.limit > 0 ? Math.min(options.limit, 10) : 5;
+      const external = entries.filter((entry) => entry.status === 'active' && entry.effective === true && entry.disableModelInvocation !== true && entry.alias)
+        .map((entry) => ({ entry, score: externalIntentScore(entry, intent) })).filter((item) => item.score > 0)
+        .sort((a, b) => b.score - a.score || String(a.entry.alias).localeCompare(String(b.entry.alias))).slice(0, limit);
+      for (const { entry } of external) {
+        try { const metadata = this.#externalMetadata(entry); const made = this.#makeExternalRef(entry); results.push(Object.freeze({ ref: made.token, expiresAt: made.expiresAt, kind: 'skill', source: 'external', externalId: entry.id, metadata })); } catch { /* changed during verification: do not issue a stale reference */ }
+      }
+    }
     return Object.freeze({ tier: 2, status: 'ok', results: Object.freeze(results) });
   }
 
@@ -264,10 +351,14 @@ export class DisclosureGate {
     if (!isPlainObject(input)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'read input must be an object');
     const c = { ...input };
     for (const key of Object.keys(c)) if (!['ref', 'full', 'sections', 'file'].includes(key)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'unknown read field: ' + key);
-    const { parsed, node, kind } = this.#resolvedRef(c.ref);
+    const parsed = this.#parseRef(c.ref);
     const hasFile = c.file !== undefined; const hasSections = c.sections !== undefined; const isFull = c.full === true;
     if ((hasFile ? 1 : 0) + (hasSections ? 1 : 0) + (isFull ? 1 : 0) !== 1) throw new DisclosureGateError('DISCLOSURE_INVALID', 'read requires exactly one of full:true, sections, or file');
     if (c.full !== undefined && typeof c.full !== 'boolean') throw new DisclosureGateError('DISCLOSURE_INVALID', 'full must be boolean');
+    if (parsed.external) return this.#readExternal(parsed, c);
+    const node = this.#graph.getNode(parsed.nodeId);
+    if (!node) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target does not exist');
+    const kind = this.#assertUsableNode(node);
     const returnParsed = (fields) => Object.freeze({ tier: 3, ref: parsed.token, kind, ...fields, truncated: false });
 
     if (hasFile) {

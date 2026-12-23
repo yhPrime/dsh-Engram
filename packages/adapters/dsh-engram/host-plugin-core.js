@@ -8,6 +8,14 @@ import { createEngramSkillProvider } from './host-skill-provider.js';
 import { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState } from './external-skill-manager.js';
 export { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState };
 
+export function createExternalDisclosurePort(external) {
+  if (!external || !Array.isArray(external.roots)) throw new TypeError('external disclosure needs roots');
+  return Object.freeze({
+    state() { return externalStateFor(external); },
+    read(entry) { if (!entry || typeof entry.sourcePath !== 'string') throw new Error('external skill source is unavailable'); return fs.readFileSync(entry.sourcePath, 'utf8'); },
+  });
+}
+
 export const ENGRAM_VIEW_PATH = '/engram-api/view';
 export const ENGRAM_COMMAND_PATH = '/engram-api/command';
 const WORKBENCH_VIEWS = new Set(['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
@@ -94,9 +102,11 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
       const customSleep = config.sleepConfig && typeof config.sleepConfig === 'object' && !Array.isArray(config.sleepConfig) ? config.sleepConfig : null;
       const autoSleep = config.autoSleep !== false;
       const sleepConfig = autoSleep ? { ...(customSleep || {}), source: customSleep?.source ?? sessionSource, extractor: customSleep?.extractor ?? { extract(request) { if (!sleepExtractor) throw new Error('host default model is not available for Engram sleep'); return sleepExtractor.extract(request); } } } : (customSleep ?? undefined);
+      const hasExternalRoots = Array.isArray(externalOptions.roots) && externalOptions.roots.length > 0;
+      const disclosureConfig = hasExternalRoots ? { ...((config.disclosureConfig && typeof config.disclosureConfig === 'object' && !Array.isArray(config.disclosureConfig)) ? config.disclosureConfig : {}), externalSkills: createExternalDisclosurePort(externalOptions) } : undefined;
       ctx.effect(() => {
         let disposed = false; let runtime = null;
-        const ready = createEngramRuntime({ dataRoot: config.dataRoot, ...(sleepConfig !== undefined ? { sleepConfig } : {}) }).then((rt) => {
+        const ready = createEngramRuntime({ dataRoot: config.dataRoot, ...(sleepConfig !== undefined ? { sleepConfig } : {}), ...(disclosureConfig !== undefined ? { disclosureConfig } : {}) }).then((rt) => {
           if (disposed) return rt.dispose();
           runtime = rt; return undefined;
         }, (error) => { if (!disposed) ctx.logger?.error?.('dsh-engram runtime failed', error); });
