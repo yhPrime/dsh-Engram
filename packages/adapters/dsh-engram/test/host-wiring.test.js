@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { createEngramRuntime } from '../src/index.js';
-import { createHostPlugin } from '../host-plugin-core.js';
+import { createHostPlugin, createViewResource, ENGRAM_VIEW_PATH } from '../host-plugin-core.js';
 const TMP = 'C:\\Users\\yh\\AppData\\Local\\Temp';
 function userMessage(id,text){return {id,role:'user',source:{kind:'user'},content:[{type:'text',text}]};}
 test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual disclosure gate', async (t) => {
@@ -14,8 +14,8 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   const sk=seed.services.skillPack.draft({name:'Test-Discipline', description:'Close handles first', whenToUse:'When testing', body:'Close handles before delete.\n\n## Steps\nDo it.', userInvocable:true});
   seed.services.skillPack.activate({nodeId:sk.id,expectedRevision:sk.revision,reviewer:'fixture'});
   await seed.services.indexEngine.rebuild(); await seed.dispose();
-  const effects=[]; const registered=[]; const handlers={}; const providers=[]; let invalidations=0;
-  const ctx={ effect(fn){effects.push(fn());}, tools:{register(d){registered.push(d);return ()=>{};}}, skills:{registerProvider(fn){const p=fn({invalidate(){invalidations+=1;}});providers.push(p);return ()=>{};}}, on(ev,h){handlers[ev]=h;return ()=>{};}, logger:{error(){},warn(){}} };
+  const effects=[]; const registered=[]; const handlers={}; const providers=[]; const routes=[]; let invalidations=0;
+  const ctx={ effect(fn){effects.push(fn());}, tools:{register(d){registered.push(d);return ()=>{};}}, skills:{registerProvider(fn){const p=fn({invalidate(){invalidations+=1;}});providers.push(p);return ()=>{};}}, on(ev,h){handlers[ev]=h;return ()=>{};}, inject(services,cb){ if(services.includes('webServer')) cb({ effect(fn){effects.push(fn());}, webServer:{register(route){routes.push(route);return ()=>{};}} }); }, logger:{error(){},warn(){}} };
   const made=[]; const plugin=createHostPlugin({defineTool:(spec)=>spec, createUserMessage:(input)=>{made.push(input);return {id:'injected-'+made.length,...input};}});
   plugin.apply(ctx,{dataRoot:root, replaceOfficialSkills:true});
   assert.equal(registered.length,5); assert.deepEqual(registered.map(d=>d.name),['engram_find','engram_open','engram_read','engram_feedback','engram_sleep']); assert.equal(typeof handlers['agent/pre-step'],'function');

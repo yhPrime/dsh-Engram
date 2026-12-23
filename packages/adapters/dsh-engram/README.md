@@ -23,3 +23,8 @@ Default runtime composition shell for Engram v5. The core module (`src/index.js`
 - The main component renders six workbench tabs using host React and inline styles inheriting theme colors. **It is only a shell: View API data/command binding and localized text are not connected yet.** Accepted/validated by a VM registration test, not by a running DSH Web client.
 
 Tests: `node --test "test/*.test.js"`.
+
+### Read-only View JSON route
+
+- When the optional `webServer` service exists (Web profiles only), the Host registers `GET /engram-api/view?name=<workbench>` with `auth: 'required'` and returns `{ ok, view }` from `clientAdapter.getView(name, {})`. Names: star-map, knowledge-tree, inbox, skill-manager, runtime-trace, controls; unknown names return 400 and an unavailable runtime returns 503. The route is read-only and sets `Cache-Control: no-store`.
+- The Client page calls the relative route `engram-api/view?name=<active>` with same-origin credentials on each tab change and shows the View JSON, plus loading and error states. SDK/headless profiles without `webServer` are unaffected.

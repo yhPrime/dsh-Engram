@@ -4,6 +4,27 @@ import { createEngramRuntime } from './src/index.js';
 import { createPreStepHandler } from './host-hooks.js';
 import { createEngramSkillProvider } from './host-skill-provider.js';
 
+export const ENGRAM_VIEW_PATH = '/engram-api/view';
+const WORKBENCH_VIEWS = new Set(['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls']);
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+function json(status, payload) { return new Response(JSON.stringify(payload), { status, headers: JSON_HEADERS }); }
+
+/** Authenticated read-only View JSON route; no command/state mutation here. */
+export function createViewResource({ getRuntime }) {
+  return async (request) => {
+    let name;
+    try { name = new URL(request.url).searchParams.get('name'); } catch { return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_URL' }); }
+    if (!name || !WORKBENCH_VIEWS.has(name)) return json(400, { ok: false, error: 'ENGRAM_VIEW_UNKNOWN' });
+    try {
+      const rt = await getRuntime();
+      if (!rt) return json(503, { ok: false, error: 'ENGRAM_RUNTIME_NOT_READY' });
+      return json(200, { ok: true, view: rt.services.clientAdapter.getView(name, {}) ?? null });
+    } catch (error) {
+      return json(500, { ok: false, error: 'ENGRAM_VIEW_FAILED' });
+    }
+  };
+}
+
 export function createHostPlugin({ defineTool, createUserMessage }) {
   if (typeof defineTool !== 'function' || typeof createUserMessage !== 'function') throw new TypeError('host plugin needs defineTool and createUserMessage');
   return {
@@ -43,6 +64,15 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
         try { invalidateSkillCache?.(); } catch { /* provider cache invalidation is best-effort */ }
         return preStep(payload, next);
       });
+      // Optional: SDK/headless profiles have no webServer and must not be forced to mount one.
+      if (typeof ctx.inject === 'function') {
+        ctx.inject(['webServer'], (webCtx) => {
+          webCtx.effect(() => webCtx.webServer.register({
+            kind: 'exact', path: ENGRAM_VIEW_PATH, auth: 'required',
+            resource: createViewResource({ getRuntime: async () => readyRuntime }),
+          }));
+        });
+      }
     },
   };
 }
