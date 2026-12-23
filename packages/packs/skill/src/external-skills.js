@@ -107,5 +107,11 @@ export function classifyExternalSkills(scan, { disabledSkills = [], previousDige
     return Object.freeze({ ...entry, alias, status: 'active', effective: true });
   });
   const missingIds = [...previous.keys()].filter((id) => !seen.has(id)).sort();
-  return Object.freeze({ entries: Object.freeze(entries), diagnostics: scan.diagnostics || [], missingIds: Object.freeze(missingIds), indexedCount: entries.filter((e) => e.status === 'active' || e.status === 'disabled' || e.status === 'changed').length, activeCount: entries.filter((e) => e.effective).length, disabledCount: entries.filter((e) => e.status === 'disabled').length, changedCount: entries.filter((e) => e.status === 'changed').length, invalidCount: entries.filter((e) => e.status === 'invalid').length, missingCount: missingIds.length });
+  // Same display name from multiple roots: earlier root wins, later entries are shadowed.
+  const groups = new Map();
+  for (const e of entries) { if (!e.effective) continue; const key = String(e.name || '').trim().toLowerCase(); if (!key) continue; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(e); }
+  const shadowed = new Map();
+  for (const group of groups.values()) { if (group.length < 2) continue; group.sort((a, b) => (a.rootIndex ?? 0) - (b.rootIndex ?? 0) || String(a.id).localeCompare(String(b.id))); const winner = group[0]; for (const loser of group.slice(1)) shadowed.set(loser.id, winner.id); }
+  const finalEntries = entries.map((e) => shadowed.has(e.id) ? Object.freeze({ ...e, status: 'shadowed', effective: false, shadowedBy: shadowed.get(e.id) }) : e);
+  return Object.freeze({ entries: Object.freeze(finalEntries), diagnostics: scan.diagnostics || [], missingIds: Object.freeze(missingIds), indexedCount: finalEntries.filter((e) => e.status === 'active' || e.status === 'disabled' || e.status === 'changed' || e.status === 'shadowed').length, activeCount: finalEntries.filter((e) => e.effective).length, disabledCount: finalEntries.filter((e) => e.status === 'disabled').length, changedCount: finalEntries.filter((e) => e.status === 'changed').length, shadowedCount: finalEntries.filter((e) => e.status === 'shadowed').length, invalidCount: finalEntries.filter((e) => e.status === 'invalid').length, missingCount: missingIds.length });
 }

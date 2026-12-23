@@ -29,3 +29,6 @@
 ## Round 48: complete classification counts
 
 - classifyExternalSkills now also returns indexedCount (active+disabled+changed valid entries) and missingCount; prior real Web response lacked these. Tests updated for counts.
+## Round 72 conflict/shadow
+
+- classifyExternalSkills: same normalized display name among effective entries -> earliest root wins (then id); later status shadowed, effective false, shadowedBy; shadowedCount added. Test covers 2 same-name across roots + unique. No persistent external index or read integration yet.

@@ -240,3 +240,8 @@ test('external classification applies disabled overlay, digest change and missin
   assert.equal(state.indexedCount, 2); assert.equal(state.activeCount, 0); assert.equal(state.disabledCount, 1); assert.equal(state.changedCount, 1); assert.equal(state.invalidCount, 1); assert.equal(state.missingCount, 1); assert.deepEqual([...state.missingIds], ['0:gone']);
   assert.equal(state.entries.find((e) => e.id === '0:flat').alias, 'flat-0flat');
 });
+
+test('external classification marks later same-name entries shadowed by earlier root', () => {
+  const entries=[{id:'0:a',status:'indexed',digest:'d1',name:'Same',rootIndex:0},{id:'1:b',status:'indexed',digest:'d2',name:'Same',rootIndex:1},{id:'0:c',status:'indexed',digest:'d3',name:'unique',rootIndex:0}];
+  const s=classifyExternalSkills({entries,diagnostics:[]},{}); const a=s.entries.find(e=>e.id==='0:a'); const b=s.entries.find(e=>e.id==='1:b'); assert.equal(a.status,'active'); assert.equal(b.status,'shadowed'); assert.equal(b.effective,false); assert.equal(b.shadowedBy,'0:a'); assert.equal(s.shadowedCount,1); assert.equal(s.activeCount,2);
+});

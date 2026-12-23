@@ -43,3 +43,5 @@ Direct `writeGate`, `governance` and filesystem calls are trusted lower-level AP
 External scanner slice (round 43-44): `scanExternalSkills` reads explicit roots without symlink following. `classifyExternalSkills` is a pure view overlay that can mark `disabled` by overlay, `changed` via previous digest, preserve invalid entries, and report `missingIds`; it does not persist overlay state or index changed files yet.
 
 Nested suites (round 45): `scanExternalSkills({ roots, maxDepth=4 })` recursively discovers nested `<dir>/SKILL.md` (kind directory) and non-`SKILL.md` flat `.md` sources with a deterministic path-order and symlink skip; a directory `SKILL.md` is not double-counted as a flat file. Still read-only/transient.
+
+Round 72 external conflict policy: when multiple enabled valid entries share the same display name (trimmed, lower-cased), the entry from the earlier root (smaller rootIndex, then id) stays active and later ones become `shadowed` with `shadowedBy` winner id and `effective:false`. No file writes beyond the Host digest baseline; shadowed is a transient classification.
