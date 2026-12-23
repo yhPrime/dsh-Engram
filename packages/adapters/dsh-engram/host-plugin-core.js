@@ -2,12 +2,13 @@
 import { ServerAdapter } from 'engram-server-adapter';
 import { createEngramRuntime } from './src/index.js';
 import { createPreStepHandler } from './host-hooks.js';
+import { createEngramSkillProvider } from './host-skill-provider.js';
 
 export function createHostPlugin({ defineTool, createUserMessage }) {
   if (typeof defineTool !== 'function' || typeof createUserMessage !== 'function') throw new TypeError('host plugin needs defineTool and createUserMessage');
   return {
     name: 'dsh-engram',
-    inject: ['tools'],
+    inject: ['tools', 'skills'],
     apply(ctx, config = {}) {
       let readyRuntime = null;
       ctx.effect(() => {
@@ -26,6 +27,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
         return rt.services.serverAdapter.callTool(toolName, args);
       };
       for (const definition of ServerAdapter.prototype.buildToolDefinitions.call(lazyAdapter, defineTool)) ctx.tools.register(definition);
+      ctx.skills.registerProvider(() => createEngramSkillProvider({ getRuntime: async () => readyRuntime }));
       ctx.on('agent/pre-step', createPreStepHandler({
         getAdapter: async () => { const rt = await readyRuntime; return rt ? rt.services.serverAdapter : null; },
         createUserMessage, logger: ctx.logger,

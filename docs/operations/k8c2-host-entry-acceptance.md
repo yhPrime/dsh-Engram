@@ -48,3 +48,8 @@
 - 修复 2：Host 插件导出 inject=['tools']，否则 apply 访问 ctx.tools 抛 cannot get property tools without inject。
 - 修复后隔离 sdk profile 通过临时 profile bundles 列表（不是 --patch）加载 dsh-engram，空 stdin 启动 sdk：exit 0、无 warning/fatal、隔离 engram/engram.db 生成 221184 B。
 - 仍没有真实模型会话，因此 pre-step T1 request 级行为未验；host-wiring 假 ctx 测试为真实 kernel 的 T1→T2→T3。
+## 8. Engram DSH skill provider（round 27）
+
+- 新增 host-skill-provider.js：provider name=engram；list 读真实 skillPack.list({state:'active'})（skill.pack 关闭返回空），将名称映射为 DSH kebab alias（不合法/中文名用 engram-<nodeId>），候选带 provider/engram/rank/locator/metadata/invocation。get 重新读 active 列表与 revHash，再读 SKILL.md 并去除 frontmatter；失效/变更候选返回 undefined。
+- host-plugin-core 改 inject=['tools','skills']，在 apply 中同步注册 ctx.skills.registerProvider；host-wiring 假 ctx + 真实 kernel 测试增加一个 active skill，验证 provider list/get 返回正文。
+- 隔离 sdk bundle 空 stdin 启动：exit 0、无 warning/fatal、隔离 engram.db 生成，未在真实 profile 安装。仍缺：停挂官方 dsh-skill-filesystem/dsh-tool-skill 后的 T0/T1–T3 与 /name 闭环；当前 provider 注册只是被加载并能在假 ctx 单测被调用，真实 DSH skill registry 是否消费未在会话中验证；别名/碰撞规则仍需红队。

@@ -76,7 +76,7 @@ const DEP_DIRS = {
   'engram-client-adapter': 'packages/adapters/client-adapter',
 };
 const EXPECTED_SRC_FILES = ['index.js'];
-const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'client.js', 'cordis.patch.yml', 'host-hooks.js', 'host-plugin-core.js', 'package.json', 'plugin.js', 'src/index.js'].sort();
+const EXPECTED_PACK_PATHS = ['LICENSE', 'README.md', 'client.js', 'cordis.patch.yml', 'host-hooks.js', 'host-plugin-core.js', 'host-skill-provider.js', 'package.json', 'plugin.js', 'src/index.js'].sort();
 const EXPECTED_EXPORTS = ['ENGRAM_SERVICE_NAMES', 'EngramShellError', 'createEngramRuntime'].sort();
 const EXPECTED_TEST_FILES = ['client-shell.test.js', 'dsh-engram-adversarial.test.js', 'dsh-engram.test.js', 'host-hooks.test.js', 'host-wiring.test.js', 'k8c1-package-boundary.test.js'];
 const EXPECTED_SERVICE_NAMES = [
@@ -227,7 +227,7 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   assert.equal(pkg.license, 'MIT');
   assert.equal(pkg.description, 'Engram v5 default runtime composition shell');
   assert.deepEqual(pkg.exports, { '.': './src/index.js', './plugin': './plugin.js', './client': './client.js' });
-  assert.deepEqual(pkg.files, ['src', 'plugin.js', 'host-plugin-core.js', 'host-hooks.js', 'client.js', 'cordis.patch.yml', 'README.md', 'LICENSE']);
+  assert.deepEqual(pkg.files, ['src', 'plugin.js', 'host-plugin-core.js', 'host-hooks.js', 'host-skill-provider.js', 'client.js', 'cordis.patch.yml', 'README.md', 'LICENSE']);
   assert.deepEqual(pkg.dsh, { bundle: { patch: './cordis.patch.yml' }, client: { platform: 'web', immediately: true, inject: ['@deepseek-ai/dsh-client-ui-sidebar', '@deepseek-ai/dsh-client-ui-layout'] } });
   assert.deepEqual(pkg.scripts, { test: 'node --test "test/*.test.js"' });
   assert.deepEqual(pkg.engines, { node: '>=24' });
