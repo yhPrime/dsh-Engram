@@ -21,3 +21,8 @@
 - createViewResource can receive optional external = {roots, disabledSkills, maxDepth}; only name=skill-manager and nonempty roots invoke scanExternalSkills + classifyExternalSkills and append `external` to the existing View JSON (no view mutation).
 - Host apply wires config.externalSkillRoots / disabledExternalSkills / externalSkillMaxDepth into the existing route. No new route; auth required; no persistence.
 - host-wiring fixture: extRoot/ext-good/SKILL.md, disabledSkills ['External Good'] -> 200 view.external.indexedCount=1, entry status disabled, alias stable prefix. All host-wiring 31? package 31/31; full suite see final.
+## Round 47: real isolated Web Host with externalSkillRoots
+
+- web6 隔离 profile 的 ui.yml 配 externalSkillRoots=<临时 ext-skills> 与 disabledExternalSkills ['External Good']; 启动真实 dsh web。
+- token 会话 GET /engram-api/view?name=skill-manager -> 200 ok true, view.external present; entry External Good status disabled; activeCount 0, disabledCount 1; alias external-good-0extgood; body field absent; indexedCount undefined on classify view (scan-level field only, not surfaced).
+- 证明 config 经 DSH host 真实传递到 View route，外部分类/disabled 生效；非仅单测。清理 web6 临时 profile。
