@@ -15,3 +15,9 @@
 - token 鉴权后首页 HTTP 200，长度 51697；HTML 含 `dsh-engram/client.js` 与 dsh-engram 模块 id（修复前 51442、hasEngram false）。
 - 说明 Client bundle 已被真实 DSH Web 模块图发现；仍未在浏览器中执行渲染/交互，也未验证 slot 视觉、theme、数据绑定。Client 仍只是 shell。
 - Host entry 包根导出已随 Web boot 加载（客户端模块被扫描到）；真实 T0/T1 模型会话证据在更早提交的 k8c2-real-session-acceptance.md。
+## Round 38：无头 Edge 真实 DOM 渲染
+
+- 新建隔离 web3 profile（bundle 在首次启动前加入）+ 临时 junction + --patch dataRoot；本地 web 服务于 127.0.0.1:55393 启动。
+- 用本机 Edge: msedge.exe --headless=new --disable-gpu --no-first-run --disable-extensions --user-data-dir=<随机临时目录> --virtual-time-budget=10000 --dump-dom <带 token URL>；exit=0，执行后 DOM 约 997386 字节。
+- DOM 中 sidebar.panellist 槽位出现真实按钮：button aria-label=Engram，内部 span data-plugin=dsh-engram data-slot-item，title 仍为 DeepSeek Harness，侧栏文字 Engram。
+- 结论：真实 Web 客户端执行后已渲染 Engram 侧栏入口（不只是 HTML 清单出现模块名）。未对入口点击/面板内容/数据绑定/theme/locale 做交互验证；EngramPage 仍为占位壳。
