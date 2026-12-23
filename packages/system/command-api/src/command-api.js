@@ -11,6 +11,9 @@ const ACTIONS = Object.freeze([
   Object.freeze({ action: 'experience.verify', title: 'Verify experience', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'experience.activate', title: 'Activate experience', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'experience.retire', title: 'Retire experience', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
+  Object.freeze({ action: 'experience.addSource', title: 'Add evidence source', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['kind']) }),
+  Object.freeze({ action: 'experience.attachEvidence', title: 'Attach experience evidence', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'sourceId']) }),
+  Object.freeze({ action: 'experience.recordOutcome', title: 'Record experience outcome', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'outcome']) }),
   Object.freeze({ action: 'skill.draft', title: 'Draft new skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['name', 'description', 'body']) }),
   Object.freeze({ action: 'skill.activate', title: 'Activate skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision', 'reviewer']) }),
   Object.freeze({ action: 'skill.deprecate', title: 'Deprecate skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
@@ -28,7 +31,7 @@ export class CommandApi {
   #memory; #experience; #skill; #switches;
   constructor({ memoryPack, experiencePack, skillPack, switches }) {
     if (!memoryPack || typeof memoryPack.promote !== 'function' || typeof memoryPack.reject !== 'function' || typeof memoryPack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs memoryPack');
-    if (!experiencePack || typeof experiencePack.verify !== 'function' || typeof experiencePack.activate !== 'function' || typeof experiencePack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs experiencePack');
+    if (!experiencePack || typeof experiencePack.verify !== 'function' || typeof experiencePack.activate !== 'function' || typeof experiencePack.retire !== 'function' || typeof experiencePack.addSource !== 'function' || typeof experiencePack.attachEvidence !== 'function' || typeof experiencePack.recordOutcome !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs experiencePack');
     if (!skillPack || typeof skillPack.draft !== 'function' || typeof skillPack.activate !== 'function' || typeof skillPack.deprecate !== 'function' || typeof skillPack.retire !== 'function' || typeof skillPack.restore !== 'function' || typeof skillPack.revise !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs skillPack');
     if (!switches || typeof switches.setEnabled !== 'function' || typeof switches.clearOverride !== 'function' || typeof switches.get !== 'function' || typeof switches.isEnabled !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs featureSwitches');
     this.#memory = memoryPack; this.#experience = experiencePack; this.#skill = skillPack; this.#switches = switches;

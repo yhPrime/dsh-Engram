@@ -52,7 +52,7 @@ export const MEMORY_PACK_METHODS = deepFreeze([
 ]);
 export const EXPERIENCE_PACK_METHODS = deepFreeze([
   'capture', 'get', 'list', 'verify', 'activate', 'weaken', 'stale', 'reactivate',
-  'supersede', 'retire', 'attachEvidence', 'recordOutcome',
+  'supersede', 'retire', 'addSource', 'attachEvidence', 'recordOutcome',
 ]);
 export const SKILL_PACK_METHODS = deepFreeze([
   'draft', 'revise', 'activate', 'deprecate', 'retire', 'restore',

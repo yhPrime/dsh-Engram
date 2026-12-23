@@ -127,17 +127,28 @@ export class ViewApi {
 
   inbox(options = {}) {
     const c = validateOptions(options, ['limit']); const limit = limitOf(c, 100, 500);
-    const items = [];
-    for (const node of this.#nodes()) {
+    const items = []; const nodes = this.#nodes();
+    for (const node of nodes) {
       const states = PENDING_STATES.get(node.typeId);
       if (!states || !states.includes(node.state)) continue;
       const base = this.#baseNode(node);
       items.push({ id: base.id, typeId: base.typeId, state: base.state, revision: base.revision, title: base.title, theme: base.theme, excerpt: excerptOf(node.data?.text ?? node.data?.description ?? ''), updatedAt: base.updatedAt, actions: [...(INBOX_ACTIONS.get(base.typeId + '|' + base.state) ?? [])] });
     }
     const sorted = sortByUpdated(items);
-    return { generatedAt: this.#stamp(), total: sorted.length, items: sorted.slice(0, limit) };
+    const evidence = typeof this.#governance.listEvidence === 'function' ? this.#governance.listEvidence({}) : [];
+    const feedback = typeof this.#governance.listFeedback === 'function' ? this.#governance.listFeedback({}) : [];
+    const evidenceCounts = new Map(); const feedbackCounts = new Map(); const lastOutcomes = new Map();
+    for (const row of evidence) evidenceCounts.set(row.nodeId, (evidenceCounts.get(row.nodeId) ?? 0) + 1);
+    for (const row of feedback) { feedbackCounts.set(row.nodeId, (feedbackCounts.get(row.nodeId) ?? 0) + 1); lastOutcomes.set(row.nodeId, row.outcome); }
+    const experiences = nodes.filter((node) => node.typeId === 'experience.lesson' && node.schemaVersion === 1).map((node) => {
+      const base = this.#baseNode(node);
+      return { id: base.id, state: base.state, revision: base.revision, title: base.title, theme: base.theme, updatedAt: base.updatedAt, evidenceCount: evidenceCounts.get(base.id) ?? 0, feedbackCount: feedbackCounts.get(base.id) ?? 0, lastOutcome: lastOutcomes.get(base.id) ?? null };
+    });
+    const orderedExperiences = sortByUpdated(experiences);
+    const rawSources = typeof this.#governance.listSources === 'function' ? this.#governance.listSources({}) : [];
+    const sources = rawSources.map((source) => ({ id: source.id, kind: source.kind, uri: source.uri ?? null, title: source.title ?? null, createdAt: source.createdAt }));
+    return { generatedAt: this.#stamp(), total: sorted.length, items: sorted.slice(0, limit), experience: { total: orderedExperiences.length, items: orderedExperiences.slice(0, limit), sources } };
   }
-
   skillManager(options = {}) {
     const c = validateOptions(options, ['limit']); const limit = limitOf(c, 200, 500);
     const items = this.#nodes().filter((node) => node.typeId === 'skill.entry').map((node) => ({ id: node.id, name: node.data?.name ?? null, description: node.data?.description ?? '', state: node.state, revision: node.revision, tags: [...(node.data?.tags ?? [])], revHash: node.data?.revHash ?? null, files: Array.isArray(node.data?.files) ? node.data.files.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size })) : [], updatedAt: node.updatedAt, actions: [...(SKILL_ACTIONS.get(node.state) ?? [])] }));

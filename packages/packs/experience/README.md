@@ -36,6 +36,7 @@ Service: `experiencePack`; inject `writeGate`, `schemaRegistry`, `featureSwitche
 - `verify({nodeId,expectedRevision,actor?,reason?})` → verified.
 - `activate`, `weaken`, `stale`, `reactivate`, `retire` with `{nodeId,expectedRevision,actor?,reason?}`.
 - `supersede({nodeId,expectedRevision,byNodeId,actor?,reason?})`.
+- `addSource({kind,uri?,title?,...})` — gated by `experience.evidence`; registers a provenance source through governance so evidence can use its returned `id`. `kind` is required; other fields follow `GovernanceStore.addSource`.
 - `attachEvidence({nodeId,sourceId,stance?,independenceKey?,excerpt?,actor?,id?})`; node must be experience.lesson@1.
 - `recordOutcome({nodeId,outcome,note?,actor?,reason?})` → `{feedback,node}`.
 

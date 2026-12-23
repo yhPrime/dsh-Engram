@@ -180,6 +180,12 @@ export class ExperiencePack {
     const node = this.#experienceNode(c.nodeId);
     return this.#governance.addEvidence({ nodeId: node.id, sourceId: c.sourceId, stance: c.stance, independenceKey: c.independenceKey, excerpt: c.excerpt, actor: c.actor, id: c.id });
   }
+  addSource(input) {
+    this.#requireFeature('experience.evidence');
+    if (typeof this.#governance.addSource !== 'function') throw new ExperiencePackError('EXPERIENCE_INVALID', 'governance source creation is unavailable');
+    if (!isPlainObject(input)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'addSource input must be an object');
+    return this.#governance.addSource({ ...input });
+  }
   recordOutcome(input) {
     this.#requireFeature('experience.feedback');
     if (!isPlainObject(input)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'input must be an object');
