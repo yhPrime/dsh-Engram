@@ -31,3 +31,8 @@
 
 - 真实会话级 hook/T1 验证（需要可控 stub model 或授权模型调用）、隔离 profile 安装/卸载/重载。
 - Client 界面与 route 绑定；官方 skill 停挂与 provider 替换；最后再做 K9 全系统验收。
+## 5. K8c-2 红队补丁（round 21）
+
+- 红队确认：host-hooks 曾在 getAdapter()/propose() 成功之前写入 seen，导致 runtime 未就绪、propose 抛错或 T0 后同一用户消息重试时永久不再尝试 T1。
+- 修复：seen 仅在成功构造 T1 注入消息之后写入；新增 1 条三子场景重试单测（未就绪→就绪、propose 错→成功、T0→T1），并保留成功后同消息去重。
+- 全仓 **800/800 pass**；dsh-engram 包内 25/25。仍缺真实模型会话端到端 T1 与真实 Web client 加载。

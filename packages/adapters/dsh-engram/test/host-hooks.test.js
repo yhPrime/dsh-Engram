@@ -48,7 +48,25 @@ test('propose errors and unavailable runtime are swallowed without changing the 
   assert.equal(await h2({ messages: decision.messages }, async () => d2), d2);
 });
 
+test('failed readiness, propose errors and T0 do not poison retries for the same user message', async () => {
+  const msg = user('retry', 'retry query'); let ready = false; const adapter = adapterWith({ injected: true, messages: [{ content: 'hit after retry' }] }); let mode = 'error';
+  let flakyCalls = 0; const flaky = { propose(q) { flakyCalls += 1; if (mode === 'error') { mode = 'ok'; throw new Error('transient'); } return adapter.propose(q); } };
+  const h = createPreStepHandler({ getAdapter: async () => (ready ? flaky : null), createUserMessage: factory([]), logger: { warn() {} } });
+  const d = () => ({ kind: 'continue', messages: [msg] }); const agent = {};
+  assert.equal((await h({ agent, messages: [msg] }, async () => d())).messages.length, 1, 'runtime not ready -> no injection');
+  ready = true;
+  assert.equal((await h({ agent, messages: [msg] }, async () => d())).messages.length, 1, 'propose error -> no injection, not marked');
+  assert.equal(flakyCalls, 1, 'retry after error did call propose'); assert.equal(adapter.calls.length, 0);
+  assert.equal((await h({ agent, messages: [msg] }, async () => d())).messages.length, 2, 'successful retry injects');
+  assert.equal((await h({ agent, messages: [msg] }, async () => d())).messages.length, 1, 'after success deduped');
+  const t0Msg = user('t0retry', 't0 query'); let t0 = true; const toggle = { propose() { return t0 ? { injected: false, messages: [] } : { injected: true, messages: [{ content: 'now hit' }] }; } };
+  const h2 = createPreStepHandler({ getAdapter: async () => toggle, createUserMessage: factory([]) });
+  assert.equal((await h2({ agent: {}, messages: [t0Msg] }, async () => ({ kind: 'continue', messages: [t0Msg] }))).messages.length, 1);
+  t0 = false; assert.equal((await h2({ agent: {}, messages: [t0Msg] }, async () => ({ kind: 'continue', messages: [t0Msg] }))).messages.length, 2, 'T0 did not poison same-message retry');
+});
+
 test('text extraction only joins text blocks and lastUserMessage ignores empty strings and injection sources', () => {
+
   assert.equal(textOfContent('a'), 'a'); assert.equal(textOfContent([{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }]), 'a\nb'); assert.equal(textOfContent(null), '');
   const injected = { role: 'user', source: { kind: 'engram-disclosure' }, content: [{ type: 'text', text: 'auto' }] };
   const real = user('u', 'question'); assert.equal(lastUserMessage([real, injected]), real); assert.equal(lastUserMessage([injected]), undefined);

@@ -22,10 +22,7 @@ export function createPreStepHandler({ getAdapter, createUserMessage, logger = n
     if (!decision || decision.kind === 'reject') return decision;
     const last = lastUserMessage(messages);
     if (!last) return decision;
-    if (agent && typeof agent === 'object') {
-      if (seen.get(agent) === last) return decision;
-      seen.set(agent, last);
-    }
+    if (agent && typeof agent === 'object' && seen.get(agent) === last) return decision;
     const query = textOfContent(last.content).trim();
     try {
       const adapter = await getAdapter();
@@ -36,6 +33,7 @@ export function createPreStepHandler({ getAdapter, createUserMessage, logger = n
         content: [{ type: 'text', text: m.content }],
         source: { kind: DISCLOSURE_SOURCE_KIND, form: 'notice', summary: 'Engram disclosure references' },
       }));
+      if (agent && typeof agent === 'object') seen.set(agent, last);
       return { ...decision, messages: [...(Array.isArray(decision.messages) ? decision.messages : []), ...injected] };
     } catch (error) {
       try { logger?.warn?.('dsh-engram pre-step disclosure failed', error); } catch { /* logging never changes the model decision */ }
