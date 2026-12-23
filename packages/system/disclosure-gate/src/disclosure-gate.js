@@ -320,14 +320,14 @@ export class DisclosureGate {
     else if (isPlainObject(input)) { const c = { ...input }; intent = c.intent; delete c.intent; options = c; }
     else throw new DisclosureGateError('DISCLOSURE_INVALID', 'find input must be intent or {intent,...}');
     if (typeof intent !== 'string' || intent.trim().length === 0) throw new DisclosureGateError('DISCLOSURE_INVALID', 'intent must be a non-empty string');
-    let found;
+    let found; let paused = null;
     try { found = this.#index.search(intent, options); } catch (error) {
-      if (error && error.code === 'INDEX_FEATURE_DISABLED') return Object.freeze({ tier: 2, status: 'paused', code: error.code, reason: error.message, results: [] });
-      throw error;
+      if (!error || error.code !== 'INDEX_FEATURE_DISABLED') throw error;
+      paused = { code: error.code, reason: error.message };
     }
-    if (found.status !== 'ok') return Object.freeze({ tier: 2, status: 'paused', code: found.code, reason: found.reason, results: [] });
+    if (found && found.status !== 'ok') paused = { code: found.code, reason: found.reason };
     const results = [];
-    for (const item of found.candidates) {
+    if (!paused && found) for (const item of found.candidates || []) {
       const node = this.#graph.getNode(item.nodeId);
       if (!this.#usableNode(node)) continue;
       const made = this.#makeRef(node.id); const kind = this.#kindOf(node);
@@ -343,6 +343,7 @@ export class DisclosureGate {
         try { const metadata = this.#externalMetadata(entry); const made = this.#makeExternalRef(entry); results.push(Object.freeze({ ref: made.token, expiresAt: made.expiresAt, kind: 'skill', source: 'external', externalId: entry.id, metadata })); } catch { /* changed during verification: do not issue a stale reference */ }
       }
     }
+    if (results.length === 0 && paused) return Object.freeze({ tier: 2, status: 'paused', code: paused.code, reason: paused.reason, results: [] });
     return Object.freeze({ tier: 2, status: 'ok', results: Object.freeze(results) });
   }
 

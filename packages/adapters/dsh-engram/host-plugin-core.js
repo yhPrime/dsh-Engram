@@ -104,6 +104,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
       const sleepConfig = autoSleep ? { ...(customSleep || {}), source: customSleep?.source ?? sessionSource, extractor: customSleep?.extractor ?? { extract(request) { if (!sleepExtractor) throw new Error('host default model is not available for Engram sleep'); return sleepExtractor.extract(request); } } } : (customSleep ?? undefined);
       const hasExternalRoots = Array.isArray(externalOptions.roots) && externalOptions.roots.length > 0;
       const disclosureConfig = hasExternalRoots ? { ...((config.disclosureConfig && typeof config.disclosureConfig === 'object' && !Array.isArray(config.disclosureConfig)) ? config.disclosureConfig : {}), externalSkills: createExternalDisclosurePort(externalOptions) } : undefined;
+      const explicitSkillProvider = createEngramSkillProvider({ getRuntime: async () => readyRuntime, ...(hasExternalRoots ? { getExternalState: async () => externalStateFor(externalOptions), readExternalBody: (e) => fs.readFileSync(e.sourcePath, 'utf8') } : {}) });
       ctx.effect(() => {
         let disposed = false; let runtime = null;
         const ready = createEngramRuntime({ dataRoot: config.dataRoot, ...(sleepConfig !== undefined ? { sleepConfig } : {}), ...(disclosureConfig !== undefined ? { disclosureConfig } : {}) }).then((rt) => {
@@ -125,7 +126,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
       if (config.replaceOfficialSkills === true) {
         ctx.skills.registerProvider((control) => {
           invalidateSkillCache = control && typeof control.invalidate === 'function' ? () => control.invalidate() : null;
-          return createEngramSkillProvider({ getRuntime: async () => readyRuntime, ...(Array.isArray(externalOptions.roots) && externalOptions.roots.length > 0 ? { getExternalState: async () => externalStateFor(externalOptions), readExternalBody: (e) => fs.readFileSync(e.sourcePath, 'utf8') } : {}) });
+          return explicitSkillProvider;
         });
       }
       const preStep = createPreStepHandler({
@@ -157,8 +158,8 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
           if (!commandCtx.commands || typeof commandCtx.commands.register !== 'function') return;
           commandCtx.effect(() => commandCtx.commands.register({
             name: 'engram',
-            description: 'List Engram skills or search Engram memory/experience/skill metadata',
-            input: { hint: '[search <intent>]' },
+            description: 'List or show Engram skills, or search Engram memory/experience/skill metadata',
+            input: { hint: '[search <intent> | show <name>]' },
             recordInput: false,
             handler: async ({ rawInput }) => {
               const text = typeof rawInput === 'string' ? rawInput.trim() : '';
@@ -171,15 +172,34 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
                   const found = rt.services.disclosureGate.find({ intent });
                   if (found.status !== 'ok') return { kind: 'error', text: 'Engram search unavailable: ' + String(found.code || found.status) };
                   if (!found.results.length) return { kind: 'success', text: 'Engram: no matching entries' };
-                  const lines = found.results.slice(0, 20).map((r) => '- [' + r.kind + '] ' + (r.metadata?.title || r.metadata?.name || 'untitled') + (r.metadata?.state ? ' (' + r.metadata.state + ')' : ''));
+                  const lines = found.results.slice(0, 20).map((r) => '- [' + r.kind + '] ' + (r.metadata?.title || r.metadata?.name || 'untitled') + (r.metadata?.state ? ' (' + r.metadata.state + ')' : '') + (r.source === 'external' ? ' [' + r.source + ']' : ''));
                   return { kind: 'success', text: 'Engram matches:\n' + lines.join('\n') };
                 } catch (error) { return { kind: 'error', text: 'Engram search failed: ' + String(error && error.code || error && error.message || error) }; }
               }
-              if (text.length > 0) return { kind: 'error', text: 'usage: /engram [search <intent>]' };
+              if (text.startsWith('show ')) {
+                const wanted = text.slice(5).trim();
+                if (!wanted) return { kind: 'error', text: 'usage: /engram show <skill name or alias>' };
+                try {
+                  const all = await explicitSkillProvider.list();
+                  const usable = all.filter((candidate) => candidate.invocation?.userInvocable !== false);
+                  let pool = usable.filter((candidate) => candidate.name === wanted);
+                  if (!pool.length) pool = usable.filter((candidate) => String(candidate.metadata?.engramName || '').toLowerCase() === wanted.toLowerCase());
+                  if (!pool.length) {
+                    const blocked = all.some((candidate) => String(candidate.metadata?.engramName || '').toLowerCase() === wanted.toLowerCase());
+                    return { kind: 'error', text: blocked ? 'Engram skill is not user-invocable: ' + wanted : 'Engram skill not found: ' + wanted };
+                  }
+                  if (pool.length > 1) return { kind: 'error', text: 'Engram skill name is ambiguous: ' + wanted + ' (aliases: ' + pool.map((candidate) => candidate.name).join(', ') + ')' };
+                  const loaded = await explicitSkillProvider.get(pool[0]);
+                  if (!loaded) return { kind: 'error', text: 'Engram skill changed or is no longer active: ' + wanted };
+                  return { kind: 'success', text: 'Engram skill ' + String(loaded.metadata?.engramName || loaded.name) + ' [' + loaded.source + ']:\n' + String(loaded.content || '') };
+                } catch (error) { return { kind: 'error', text: 'Engram skill load failed: ' + String(error && error.code || error && error.message || error) }; }
+              }
+              if (text.length > 0) return { kind: 'error', text: 'usage: /engram [search <intent> | show <name>]' };
               try {
-                const skills = rt.services.skillPack.list({ state: 'active' });
+                const all = await explicitSkillProvider.list();
+                const skills = all.filter((candidate) => candidate.invocation?.userInvocable !== false);
                 if (!skills.length) return { kind: 'success', text: 'Engram: no active skills' };
-                return { kind: 'success', text: 'Engram active skills:\n' + skills.slice(0, 50).map((n) => '- ' + String(n.data?.name || n.id)).join('\n') };
+                return { kind: 'success', text: 'Engram active skills:\n' + skills.slice(0, 50).map((candidate) => '- ' + String(candidate.name) + ' — ' + String(candidate.metadata?.engramName || candidate.name) + ' [' + String(candidate.source) + ']').join('\n') };
               } catch (error) { return { kind: 'error', text: 'Engram skill list failed: ' + String(error && error.code || error && error.message || error) }; }
             },
           }));

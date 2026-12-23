@@ -39,7 +39,7 @@ export function createEngramSkillProvider({ getRuntime, getExternalState, readEx
   }
   async function activeNodes() {
     const rt = await getRuntime(); if (!rt) return null;
-    const sw = rt.services.featureSwitches; if (sw && typeof sw.isEnabled === 'function' && sw.isEnabled('skill.pack') === false) return [];
+    const sw = rt.services.featureSwitches; if (sw && typeof sw.isEnabled === 'function' && sw.isEnabled('skill.pack') === false) return null;
     return rt.services.skillPack.list({ state: 'active' });
   }
   return {
