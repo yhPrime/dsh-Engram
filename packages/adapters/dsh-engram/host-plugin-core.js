@@ -39,6 +39,13 @@ export function createViewResource({ getRuntime, external = {} }) {
         const state = externalStateFor(external);
         viewOut = view && typeof view === 'object' ? { ...view, external: { ...state, actions: EXTERNAL_SKILL_ACTIONS } } : view;
       }
+      if (name === 'star-map' && view && typeof view === 'object' && view.enabled !== false) {
+        const hub = rt.services.featureSwitches;
+        if (hub && typeof hub.snapshot === 'function') {
+          const switches = hub.snapshot().filter((entry) => typeof entry.id === 'string' && entry.id.startsWith('ui.star-map.')).map((entry) => ({ id: entry.id, enabled: entry.enabled === true }));
+          viewOut = { ...view, starSwitches: switches };
+        }
+      }
       return json(200, { ok: true, view: viewOut });
     } catch (error) {
       return json(500, { ok: false, error: 'ENGRAM_VIEW_FAILED' });

@@ -4,19 +4,65 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
-    const THEME = {
-      text: 'var(--dsw-alias-label-primary)', muted: 'var(--dsw-alias-label-secondary)',
-      background: 'var(--dsw-alias-bg-base)', panel: 'var(--dsw-alias-bg-layer-1)', raised: 'var(--dsw-alias-bg-layer-2)',
-      border: 'var(--dsw-alias-border-l2)', borderStrong: 'var(--dsw-alias-border-l3)',
-    };
+    const THEME = { text: 'var(--dsw-alias-label-primary)', muted: 'var(--dsw-alias-label-secondary)', caption: 'var(--dsw-alias-label-caption)', background: 'var(--dsw-alias-bg-base)', panel: 'var(--dsw-alias-bg-layer-1)', raised: 'var(--dsw-alias-bg-layer-2)', card: 'var(--dsw-alias-card-fill)', border: 'var(--dsw-alias-border-l2)', borderStrong: 'var(--dsw-alias-border-l3)', accent: 'var(--dsw-alias-label-primary-bluish)' };
     const THEME_CSS = [
-      '[data-engram-client] { color: var(--dsw-alias-label-primary); }',
-      '[data-engram-client] button { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-card-fill); border: 1px solid var(--dsw-alias-border-l3); border-radius: 6px; padding: 4px 8px; cursor: pointer; }',
+      '[data-engram-client] { color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 1.5; }',
+      '[data-engram-client] *, [data-engram-client] *::before, [data-engram-client] *::after { box-sizing: border-box; }',
+      '.engram-shell { width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; }',
+      '.engram-hero { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }',
+      '.engram-title { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -0.02em; }',
+      '.engram-subtitle { margin: 6px 0 0; color: var(--dsw-alias-label-secondary); }',
+      '.engram-overline { display: inline-flex; align-items: center; gap: 8px; color: var(--dsw-alias-label-caption); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }',
+      '.engram-overview { display: flex; flex-wrap: wrap; gap: 18px; padding: 12px 0; margin-bottom: 8px; }',
+      '.engram-stat { display: flex; flex-direction: column; min-width: 74px; }',
+      '.engram-stat strong { font-size: 20px; font-weight: 600; line-height: 1.2; }',
+      '.engram-stat span { color: var(--dsw-alias-label-secondary); font-size: 11px; margin-top: 2px; }',
+      '.engram-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 18px; border-bottom: 1px solid var(--dsw-alias-border-l2); }',
+      '.engram-workbench { padding-top: 2px; }',
+      '[data-engram-client] .engram-tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--dsw-alias-label-secondary); padding: 10px 14px; font-weight: 500; white-space: nowrap; }',
+      '[data-engram-client] .engram-tab:hover { background: transparent; color: var(--dsw-alias-label-primary); }',
+      '[data-engram-client] .engram-tab[aria-selected="true"] { color: var(--dsw-alias-label-primary); border-bottom-color: var(--dsw-alias-label-primary-bluish); font-weight: 600; }',
+      '.engram-panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }',
+      '.engram-section-title { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600; }',
+      '.engram-muted { color: var(--dsw-alias-label-secondary); font-size: 12px; }',
+      '.engram-caption { color: var(--dsw-alias-label-caption); font-size: 11px; }',
+      '.engram-stack { display: grid; gap: 14px; }',
+      '.engram-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }',
+      '.engram-card { padding: 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-card-fill); }',
+      '.engram-card-title { font-weight: 600; font-size: 14px; margin: 0 0 4px; line-height: 1.4; }',
+      '.engram-row { display: flex; align-items: flex-start; gap: 10px; }',
+      '.engram-row-main { min-width: 0; flex: 1; }',
+      '.engram-badge { display: inline-flex; align-items: center; border: 1px solid var(--dsw-alias-border-l3); border-radius: 999px; padding: 1px 8px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.6; white-space: nowrap; }',
+      '.engram-badge-accent { color: var(--dsw-alias-label-primary-bluish); border-color: var(--dsw-alias-label-primary-bluish); }',
+      '.engram-dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; flex: none; margin-top: 6px; background: var(--dsw-alias-label-caption); }',
+      '.engram-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }',
+      '.engram-segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); }',
+      '[data-engram-client] .engram-segmented button { border-color: transparent; background: transparent; padding: 5px 10px; }',
+      '[data-engram-client] .engram-segmented button[aria-pressed="true"] { background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l3); font-weight: 600; }',
+      '.engram-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }',
+      '.engram-canvas-wrap { overflow: hidden; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-bg-layer-2); }',
+      '.engram-canvas-wrap canvas { display: block; width: 100%; height: auto; touch-action: manipulation; }',
+      '.engram-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 12px; }',
+      '.engram-swatch { width: 9px; height: 9px; border-radius: 999px; display: inline-block; margin-right: 5px; vertical-align: -1px; }',
+      '.engram-detail { margin-top: 12px; padding: 14px; border: 1px solid var(--dsw-alias-border-l3); border-radius: 12px; background: var(--dsw-alias-bg-layer-1); }',
+      '.engram-timeline { position: relative; margin: 0; padding: 0; list-style: none; }',
+      '.engram-timeline-item { position: relative; padding: 0 0 14px 20px; border-left: 1px solid var(--dsw-alias-border-l3); margin-left: 6px; }',
+      '.engram-timeline-item:last-child { padding-bottom: 0; }',
+      '.engram-timeline-item .engram-dot { position: absolute; left: -4.5px; top: 6px; }',
+      '.engram-time { font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-secondary); font-size: 12px; }',
+      '.engram-code { font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: 11px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }',
+      '.engram-form { display: grid; gap: 8px; margin: 10px 0; padding: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); }',
+      '.engram-divider { height: 1px; background: var(--dsw-alias-border-l2); margin: 16px 0; border: 0; }',
+      '.engram-empty { padding: 28px 16px; text-align: center; color: var(--dsw-alias-label-secondary); border: 1px dashed var(--dsw-alias-border-l3); border-radius: 12px; }',
+      '[data-engram-client] button { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-card-fill); border: 1px solid var(--dsw-alias-border-l3); border-radius: 7px; padding: 5px 10px; cursor: pointer; }',
       '[data-engram-client] button:hover:not(:disabled) { background: var(--dsw-alias-card-fill-hover); }',
-      '[data-engram-client] button:disabled { opacity: 0.55; cursor: not-allowed; }',
-      '[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l3); }',
-      '[data-engram-client] input::placeholder, [data-engram-client] textarea::placeholder { color: var(--dsw-alias-label-secondary); }',
+      '[data-engram-client] button:disabled { opacity: 0.5; cursor: not-allowed; }',
+      '[data-engram-client] button[aria-pressed="true"] { border-color: var(--dsw-alias-label-primary-bluish); color: var(--dsw-alias-label-primary-bluish); }',
+      '[data-engram-client] input, [data-engram-client] textarea, [data-engram-client] select { font: inherit; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l3); border-radius: 6px; }',
+      '[data-engram-client] input::placeholder, [data-engram-client] textarea::placeholder { color: var(--dsw-alias-label-caption); }',
       '[data-engram-client] select option { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); }',
+      '[data-engram-client] :focus-visible { outline: 2px solid var(--dsw-alias-label-primary-bluish); outline-offset: 2px; }',
+      '@media (max-width: 640px) { .engram-shell { padding: 16px; border-radius: 12px; } .engram-tabs { overflow-x: auto; flex-wrap: nowrap; } .engram-title { font-size: 22px; } }',
     ].join('\n');
     const WORKBENCHES = [
       ['star-map', 'workbench.star-map'], ['knowledge-tree', 'workbench.knowledge-tree'], ['inbox', 'workbench.inbox'],
@@ -54,12 +100,80 @@ window.__ModuleLoader__.load({
         'stance.supports': '支持', 'stance.contradicts': '反驳', 'stance.context': '背景', 'outcome.helped': '有帮助', 'outcome.hurt': '有害', 'outcome.neutral': '中性',
       },
     };
+    Object.assign(messages.en, {"ui.badge":"v5 · local knowledge runtime","ui.refresh":"Refresh","ui.retry":"Try again","ui.updated":"Updated {time}","ui.type.memory":"Memory","ui.type.experience":"Experience","ui.type.skill":"Skill","ui.type.other":"Knowledge","stat.nodes":"nodes","stat.themes":"themes","stat.relations":"relations","stat.pending":"pending","stat.runs":"runs","star.description":"A read-only constellation of themes and the memories, experiences and skills gathered around them.","star.layout":"Layout","star.orbit":"Orbit","star.layered":"Layered","star.flags":"Display","star.flag.labels":"Labels","star.flag.layers":"Layers","star.flag.relations":"Relations","star.flag.motion":"Motion","star.flag.breathing":"Breathing","star.flag.stardust":"Stardust","star.legend":"Theme legend","star.selected":"Selected node","star.selectHint":"Select a node on the canvas to inspect its metadata.","star.empty":"No nodes have been captured yet.","star.canvas":"Knowledge star map with {nodes} nodes in {themes} themes. The legend and selected-node details provide text alternatives.","tree.description":"Themes group memories, experiences and skills by topic. This map is read-only.","tree.empty":"No themes yet.","tree.nodeCount":"{count} nodes","inbox.description":"Review pending memories, experiences and skills. Each action follows the feature switches and domain rules.","inbox.empty":"Your review queue is clear.","skills.description":"Manage self-held skills. Drafts become usable only after review. External skills remain read-only until forked.","skills.empty":"No skills yet. Create a draft below.","trace.description":"Governance runs and recent GAM outbox events. This trace is read-only.","trace.runs":"Governance runs","trace.outbox":"Recent outbox","trace.empty":"No governance runs recorded yet.","trace.outboxEmpty":"No outbox events yet.","trace.started":"Started","trace.ended":"Finished","trace.status":"Status","trace.kind":"Kind","trace.error":"Error","trace.duration":"Duration","trace.actor":"Actor","trace.revision":"revision {revision}","controls.description":"Live feature switches. Changes are applied by the host and logged by the control plane.","controls.on":"On","controls.off":"Off","controls.clear":"Clear override","controls.override":"Override: {value}","common.unknown":"unknown","common.notAvailable":"—"});
+    messages.en['view.disabled'] = 'This workbench is disabled by a feature switch.'; messages.zh['view.disabled'] = '该工作台已被功能开关停用。';
+    Object.assign(messages.zh, {"ui.badge":"v5 · 本地知识运行时","ui.refresh":"刷新","ui.retry":"重试","ui.updated":"更新于 {time}","ui.type.memory":"记忆","ui.type.experience":"经验","ui.type.skill":"技能","ui.type.other":"知识","stat.nodes":"节点","stat.themes":"主题","stat.relations":"关系","stat.pending":"待处理","stat.runs":"运行","star.description":"只读的主题星图：记忆、经验与技能围绕各自主题汇聚，点击节点可查看元数据。","star.layout":"布局","star.orbit":"星轨","star.layered":"分层","star.flags":"显示","star.flag.labels":"文字","star.flag.layers":"层环","star.flag.relations":"关系","star.flag.motion":"运动","star.flag.breathing":"呼吸","star.flag.stardust":"星尘","star.legend":"主题图例","star.selected":"选中节点","star.selectHint":"点击画布上的节点，在这里查看它的元数据。","star.empty":"还没有沉淀任何节点。","star.canvas":"知识星图，共 {nodes} 个节点、{themes} 个主题。图例与选中节点详情提供文字替代。","tree.description":"主题把记忆、经验与技能按话题聚合。这张地图是只读的。","tree.empty":"还没有主题。","tree.nodeCount":"{count} 个节点","inbox.description":"复核待处理的记忆、经验与技能。写操作遵循功能开关与领域规则。","inbox.empty":"待复核队列已清空。","skills.description":"管理自管技能。草案经过复核后才能使用；外部技能保持只读，可显式复制为草案。","skills.empty":"还没有技能，可在下方新建草案。","trace.description":"治理运行与最近 GAM outbox 事件。这张轨迹是只读的。","trace.runs":"治理运行","trace.outbox":"最近 outbox","trace.empty":"还没有治理运行记录。","trace.outboxEmpty":"还没有 outbox 事件。","trace.started":"开始","trace.ended":"结束","trace.status":"状态","trace.kind":"类型","trace.error":"错误","trace.duration":"耗时","trace.actor":"操作者","trace.revision":"修订 {revision}","controls.description":"实时功能开关。修改由宿主应用并记录到控制面。","controls.on":"开","controls.off":"关","controls.clear":"清除覆盖","controls.override":"覆盖值：{value}","common.unknown":"未知","common.notAvailable":"—"});
     function interpolate(template, params) { return params ? String(template).replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match) : String(template); }
     let localeRuntime = null;
     const fallback = (key, params) => interpolate(Object.prototype.hasOwnProperty.call(messages.en, key) ? messages.en[key] : key, params);
     let tr = fallback;
     function EngramIcon() {
       return h('span', { 'aria-hidden': true, style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1em', height: '1em', fontWeight: 700, color: 'currentColor' } }, 'E');
+    }
+    const TYPE_LABEL = { 'memory.fact': 'ui.type.memory', 'experience.lesson': 'ui.type.experience', 'skill.entry': 'ui.type.skill' };
+    function typeText(typeId) { return tr(TYPE_LABEL[typeId] || 'ui.type.other'); }
+    function typeGlyph(typeId) { return typeId === 'memory.fact' ? '◆' : typeId === 'experience.lesson' ? '▣' : typeId === 'skill.entry' ? '⬢' : '✦'; }
+    function badge(text, accent) { return h('span', { className: 'engram-badge' + (accent ? ' engram-badge-accent' : '') }, text); }
+    function formatTime(value) { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+    function PanelHeader({ title, description, children }) { return h('header', { className: 'engram-panel-head' }, h('div', null, h('h2', { className: 'engram-section-title' }, title), description ? h('p', { className: 'engram-muted', style: { margin: '4px 0 0', maxWidth: '660px' } }, description) : null), children || null); }
+    function EmptyState({ children }) { return h('div', { className: 'engram-empty' }, children); }
+    function engramThemeColor(id) { let v = 2166136261; const s = String(id || 'root'); for (let i = 0; i < s.length; i += 1) { v ^= s.charCodeAt(i); v = Math.imul(v, 16777619); } v >>>= 0; return 'hsl(' + (v % 360) + ', ' + (62 + ((v >>> 9) % 18)) + '%, ' + (58 + ((v >>> 17) % 10)) + '%)'; }
+    function drawPoly(ctx, x, y, r, sides, rot, fill, stroke, alpha) { ctx.beginPath(); for (let i = 0; i < sides; i += 1) { const a = rot + (Math.PI * 2 * i) / sides; const px = x + Math.cos(a) * r; const py = y + Math.sin(a) * r; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.closePath(); ctx.globalAlpha = alpha; ctx.fillStyle = fill; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = stroke; ctx.stroke(); }
+    function StarMapPanel({ data, switchMap, onToggle, busy }) {
+      const useState = React.useState || ((v) => [v, () => {}]); const useEffect = React.useEffect || function () {}; const useRef = React.useRef || ((v) => ({ current: v }));
+      const layoutState = useState('orbit'); const layout = layoutState[0]; const setLayout = layoutState[1];
+      const selectedState = useState(null); const selectedId = selectedState[0]; const setSelectedId = selectedState[1];
+      const canvasRef = useRef(null); const sceneRef = useRef([]);
+      const nodes = Array.isArray(data.nodes) ? data.nodes : []; const themes = Array.isArray(data.themes) ? data.themes : []; const edges = Array.isArray(data.edges) ? data.edges : [];
+      const flags = { labels: switchMap['ui.star-map.labels'] === true, layers: switchMap['ui.star-map.layers'] !== false, relations: switchMap['ui.star-map.relations'] !== false, motion: switchMap['ui.star-map.motion'] !== false, breathing: switchMap['ui.star-map.breathing'] !== false, stardust: switchMap['ui.star-map.stardust'] !== false };
+      useEffect(() => {
+        const canvas = canvasRef.current; if (!canvas || typeof canvas.getContext !== 'function') return undefined; const ctx = canvas.getContext('2d'); if (!ctx) return undefined;
+        let cancelled = false; let raf = null; const W = 960; const H = 560; const min = Math.min(W, H);
+        const readText = () => { try { return typeof getComputedStyle === 'function' ? getComputedStyle(canvas).color : 'CanvasText'; } catch (e) { return 'CanvasText'; } };
+        const render = (now) => {
+          ctx.clearRect(0, 0, W, H); ctx.save(); const ink = readText(); const positions = [];
+          if (flags.stardust) { let seed = 0x9e3779b9; const rand = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }; ctx.fillStyle = ink; for (let i = 0; i < 54; i += 1) { const x = rand() * W; const y = rand() * H; const twinkle = flags.breathing ? 0.12 + 0.14 * (0.5 + 0.5 * Math.sin(now * 1.3 + i)) : 0.18; ctx.globalAlpha = twinkle; ctx.beginPath(); ctx.arc(x, y, 0.7 + rand() * 1.5, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
+          const centers = new Map(); const seen = new Map(); const layerOf = (node) => node.typeId === 'experience.lesson' ? 1 : node.typeId === 'skill.entry' ? 2 : 0; const phase = flags.motion ? now * 0.08 : 0;
+          themes.forEach((theme, index) => { const angle = -Math.PI / 2 + (Math.PI * 2 * index) / Math.max(1, themes.length); centers.set(theme.id, { x: W / 2 + Math.cos(angle) * min * 0.28, y: H / 2 + Math.sin(angle) * min * 0.26, index }); });
+          if (layout === 'orbit') {
+            if (flags.layers) themes.forEach((theme) => { const c = centers.get(theme.id); ctx.lineWidth = 1; for (let layer = 0; layer < 3; layer += 1) { const radius = min * (0.052 + layer * 0.034); ctx.globalAlpha = 0.16; ctx.strokeStyle = engramThemeColor(theme.id); ctx.beginPath(); ctx.ellipse(c.x, c.y, radius * 1.42, radius * 0.84, 0, 0, Math.PI * 2); ctx.stroke(); } ctx.globalAlpha = 1; });
+            nodes.forEach((node) => { const c = centers.get(node.themeId) || { x: W / 2, y: H / 2 }; const layer = layerOf(node); const key = node.themeId + '|' + layer; const index = seen.get(key) || 0; seen.set(key, index + 1); const total = nodes.filter((other) => other.themeId === node.themeId && layerOf(other) === layer).length; const angle = -Math.PI / 2 + (Math.PI * 2 * index) / Math.max(1, total) + layer * 0.65 + phase * (1 + layer * 0.12); const radius = min * (0.052 + layer * 0.034); positions.push({ node, x: c.x + Math.cos(angle) * radius * 1.42, y: c.y + Math.sin(angle) * radius * 0.84, r: node.shape === 'icosahedron' ? 10 : 9 }); });
+          } else { for (let layer = 0; layer < 3; layer += 1) { const cy = H * (0.2 + layer * 0.3); const items = nodes.filter((node) => layerOf(node) === layer); if (flags.layers) { ctx.globalAlpha = 0.2; ctx.strokeStyle = ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(W / 2, cy, W * 0.4, H * 0.105, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; } items.forEach((node, index) => { const dir = layer % 2 === 0 ? 1 : -1; const angle = -Math.PI / 2 + (Math.PI * 2 * index) / Math.max(1, items.length) + (flags.motion ? phase * dir : 0); positions.push({ node, x: W / 2 + Math.cos(angle) * W * 0.4, y: cy + Math.sin(angle) * H * 0.105, r: node.shape === 'icosahedron' ? 10 : 9 }); }); } }
+          const byId = new Map(positions.map((p) => [p.node.id, p]));
+          if (flags.relations) { ctx.lineWidth = 1; edges.forEach((edge) => { const from = byId.get(edge.fromId); const to = byId.get(edge.toId); if (!from || !to) return; ctx.globalAlpha = 0.3; ctx.strokeStyle = engramThemeColor(from.node.themeId || from.node.theme || 'root'); ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke(); }); ctx.globalAlpha = 1; }
+          if (layout === 'orbit') { ctx.lineWidth = 1.5; themes.forEach((theme) => { const c = centers.get(theme.id); const color = engramThemeColor(theme.id); const pulse = flags.breathing ? 1.8 * Math.sin(now * 1.4 + c.index) : 0; drawPoly(ctx, c.x, c.y, 25 + pulse, 12, phase * 0.25, color, color, 0.18); if (flags.labels) { ctx.globalAlpha = 1; ctx.fillStyle = ink; ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(theme.label || theme.theme || tr('common.unknown')).slice(0, 24), c.x, c.y + 43); } }); drawPoly(ctx, W / 2, H / 2, 12 + (flags.breathing ? Math.sin(now) * 1.2 : 0), 6, phase, ink, ink, 0.12); if (flags.labels) { ctx.fillStyle = ink; ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Engram', W / 2, H / 2 + 28); } }
+          positions.forEach((p) => { const color = engramThemeColor(p.node.themeId || p.node.theme || 'root'); const pulse = flags.breathing ? 1.4 * Math.sin(now * 1.7 + (p.x + p.y) * 0.02) : 0; ctx.strokeStyle = color; ctx.lineWidth = 1.3; ctx.globalAlpha = 0.14; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 7 + pulse, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; const sides = p.node.shape === 'octahedron' || p.node.shape === 'cube' ? 4 : p.node.shape === 'icosahedron' ? 6 : p.node.shape === 'dodecahedron' ? 12 : 8; drawPoly(ctx, p.x, p.y, p.r, sides, flags.motion ? now * 0.3 + p.x : (p.node.shape === 'cube' ? Math.PI / 4 : 0), color, color, 0.9); if (flags.labels) { ctx.fillStyle = ink; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(String(p.node.title || p.node.id).slice(0, 26), p.x + p.r + 4, p.y + 4); } });
+          ctx.restore(); sceneRef.current = positions;
+        };
+        render(0); if (flags.motion && typeof requestAnimationFrame === 'function') { const loop = (ts) => { if (cancelled) return; render(ts / 1000); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); } return () => { cancelled = true; if (raf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf); };
+      }, [data, layout, flags.labels, flags.layers, flags.relations, flags.motion, flags.breathing, flags.stardust]);
+      const onCanvasClick = (event) => { const canvas = canvasRef.current; if (!canvas || typeof canvas.getBoundingClientRect !== 'function') return; const rect = canvas.getBoundingClientRect(); const x = (event.clientX - rect.left) * (canvas.width || 960) / (rect.width || 960); const y = (event.clientY - rect.top) * (canvas.height || 560) / (rect.height || 560); let best = null; let bestDistance = 24; for (const point of sceneRef.current) { const d = Math.hypot(point.x - x, point.y - y); if (d < bestDistance) { best = point.node; bestDistance = d; } } if (best) setSelectedId(best.id); };
+      const selected = nodes.find((node) => node.id === selectedId) || null;
+      const flagDefs = [['labels', 'ui.star-map.labels'], ['layers', 'ui.star-map.layers'], ['relations', 'ui.star-map.relations'], ['motion', 'ui.star-map.motion'], ['breathing', 'ui.star-map.breathing'], ['stardust', 'ui.star-map.stardust']];
+      const layoutButtons = h('div', { className: 'engram-segmented', role: 'group', 'aria-label': tr('star.layout') }, h('button', { type: 'button', 'data-engram-star-layout': 'orbit', 'aria-pressed': layout === 'orbit' ? 'true' : 'false', onClick: () => setLayout('orbit') }, tr('star.orbit')), h('button', { type: 'button', 'data-engram-star-layout': 'layers', 'aria-pressed': layout === 'layers' ? 'true' : 'false', onClick: () => setLayout('layers') }, tr('star.layered')));
+      const flagButtons = h('div', { className: 'engram-toolbar' }, h('span', { className: 'engram-caption' }, tr('star.flags')), ...flagDefs.map(([key, id]) => h('button', { key: id, type: 'button', 'aria-pressed': flags[key] ? 'true' : 'false', 'data-engram-star-switch': id, disabled: Boolean(busy), onClick: () => onToggle(id, !flags[key]) }, tr('star.flag.' + key))));
+      const canvas = h('div', { className: 'engram-canvas-wrap' }, h('canvas', { ref: canvasRef, width: 960, height: 560, role: 'img', tabIndex: 0, 'data-engram-star-map': 'true', 'data-engram-star-layout-selected': layout, 'aria-label': tr('star.canvas', { nodes: nodes.length, themes: themes.length }), onClick: onCanvasClick, onKeyDown: (event) => { if ((event.key === 'Enter' || event.key === ' ') && nodes.length) { event.preventDefault(); setSelectedId(nodes[0].id); } } }));
+      const legend = h('div', { className: 'engram-row', style: { justifyContent: 'space-between', flexWrap: 'wrap' } }, h('div', { className: 'engram-legend', style: { marginTop: 0 } }, themes.map((theme) => h('span', { key: theme.id }, h('span', { className: 'engram-swatch', style: { background: engramThemeColor(theme.id) } }), String(theme.label || theme.theme || tr('common.unknown')) + ' · ' + theme.count))), h('span', { className: 'engram-muted' }, tr('stat.nodes') + ' ' + nodes.length + ' · ' + tr('stat.themes') + ' ' + themes.length + ' · ' + tr('stat.relations') + ' ' + edges.length));
+      const detail = selected ? h('div', { className: 'engram-detail', 'data-engram-star-detail': selected.id }, h('div', { className: 'engram-overline' }, tr('star.selected')), h('div', { style: { fontSize: '16px', fontWeight: 600, marginBottom: '6px' } }, selected.title || selected.id), h('div', { className: 'engram-chip-row', style: { marginTop: 0 } }, badge(typeGlyph(selected.typeId) + ' ' + typeText(selected.typeId), true), badge(selected.state), badge(selected.theme || tr('common.unknown'))), h('div', { className: 'engram-muted', style: { marginTop: '10px' } }, tr('trace.revision', { revision: selected.revision }) + ' · ' + tr('ui.updated', { time: formatTime(selected.updatedAt) })), h('div', { className: 'engram-code', style: { marginTop: '6px' } }, selected.id)) : h('div', { className: 'engram-detail', 'data-engram-star-detail': '' }, h('p', { className: 'engram-muted', style: { margin: 0 } }, tr('star.selectHint')));
+      return h('div', { 'data-engram-star-view': '' }, h(PanelHeader, { title: tr('workbench.star-map'), description: tr('star.description') }, layoutButtons), flagButtons, nodes.length === 0 ? h(EmptyState, null, tr('star.empty')) : h('div', { className: 'engram-stack' }, canvas, legend, detail));
+    }
+    function KnowledgeTreePanel({ data }) { const themes = Array.isArray(data.themes) ? data.themes : []; if (!themes.length) return h(EmptyState, null, tr('tree.empty')); return h('div', { 'data-engram-tree': '' }, h(PanelHeader, { title: tr('workbench.knowledge-tree'), description: tr('tree.description') }), h('div', { className: 'engram-stack' }, themes.map((theme) => h('section', { key: theme.themeId || String(theme.theme), className: 'engram-card', 'data-engram-theme-card': theme.themeId || '' }, h('div', { className: 'engram-row', style: { justifyContent: 'space-between', marginBottom: '10px' } }, h('h3', { style: { margin: 0, fontSize: '15px', fontWeight: 600 } }, theme.label || theme.theme || tr('common.unknown')), badge(theme.count + ' ' + tr('stat.nodes'))), ...(Array.isArray(theme.children) ? theme.children : []).map((child) => h('div', { key: child.typeId, style: { marginTop: '10px' } }, h('div', { className: 'engram-muted', style: { marginBottom: '4px' } }, typeGlyph(child.typeId) + ' ' + typeText(child.typeId) + ' · ' + tr('tree.nodeCount', { count: child.count })), h('div', { className: 'engram-stack', style: { gap: '4px' } }, ...(Array.isArray(child.nodes) ? child.nodes : []).map((node) => h('div', { key: node.id, className: 'engram-row', style: { padding: '4px 0' } }, h('span', { className: 'engram-row-main' }, node.title || node.id), badge(node.state)))))))))); }
+    function InboxSummary({ data }) { const items = Array.isArray(data.items) ? data.items : []; const counts = {}; for (const item of items) counts[item.typeId] = (counts[item.typeId] || 0) + 1; return h('div', { className: 'engram-grid', style: { marginBottom: '12px' } }, Object.keys(counts).map((typeId) => h('div', { key: typeId, className: 'engram-card engram-row' }, h('span', { style: { fontSize: '20px' } }, typeGlyph(typeId)), h('div', null, h('div', { style: { fontSize: '18px', fontWeight: 600 } }, counts[typeId]), h('div', { className: 'engram-muted' }, typeText(typeId)))))); }
+    function TracePanel({ data }) { const runs = Array.isArray(data.runs) ? data.runs : []; const outbox = Array.isArray(data.outbox) ? data.outbox : []; return h('div', { 'data-engram-trace': '' }, h(PanelHeader, { title: tr('workbench.runtime-trace'), description: tr('trace.description') }), h('div', { className: 'engram-stack' }, h('section', null, h('div', { className: 'engram-overline' }, tr('trace.runs')), runs.length === 0 ? h(EmptyState, null, tr('trace.empty')) : h('ol', { className: 'engram-timeline' }, ...runs.map((run) => { const duration = run.startedAt && run.endedAt ? Math.max(0, new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()) : null; return h('li', { key: run.id, className: 'engram-timeline-item', 'data-engram-run': run.id }, h('span', { className: 'engram-dot' }), h('div', { className: 'engram-row', style: { justifyContent: 'space-between', gap: '8px' } }, h('strong', { style: { fontSize: '13px' } }, String(run.kind || 'run')), badge(String(run.status || tr('common.unknown')), run.status === 'succeeded')), h('div', { className: 'engram-time', style: { marginTop: '2px' } }, formatTime(run.startedAt) + ' → ' + formatTime(run.endedAt) + (duration !== null ? ' · ' + duration + ' ms' : '')), run.error ? h('div', { className: 'engram-muted', style: { marginTop: '4px' } }, tr('trace.error') + ': ' + String(run.error)) : null, h('div', { className: 'engram-chip-row' }, ...Object.entries(run.stats && typeof run.stats === 'object' ? run.stats : {}).filter(([, value]) => typeof value === 'number' || typeof value === 'string').slice(0, 8).map(([key, value]) => badge(key + ': ' + value))), h('div', { className: 'engram-code', style: { marginTop: '4px' } }, run.id)); }))), h('hr', { className: 'engram-divider' }), h('section', null, h('div', { className: 'engram-overline' }, tr('trace.outbox')), outbox.length === 0 ? h('div', { className: 'engram-muted' }, tr('trace.outboxEmpty')) : h('div', { className: 'engram-stack', style: { gap: '4px' } }, ...outbox.slice(0, 12).map((event, index) => h('div', { key: event.id || index, className: 'engram-row', style: { justifyContent: 'space-between', gap: '12px', padding: '5px 0' } }, h('div', null, h('span', { style: { fontSize: '12px' } }, String(event.eventType || 'event')), h('span', { className: 'engram-code', style: { marginLeft: '8px' } }, String(event.subjectId || ''))), h('span', { className: 'engram-time' }, tr('trace.revision', { revision: event.revision }) + ' · ' + formatTime(event.createdAt)))))))); }
+    function ControlsPanel({ data, busy, onCommand }) {
+      const all = Array.isArray(data.switches) ? data.switches : []; const groups = new Map();
+      for (const sw of all) { const owner = sw.owner || 'engram'; if (!groups.has(owner)) groups.set(owner, []); groups.get(owner).push(sw); }
+      const count = h('div', { className: 'engram-chip-row', style: { marginTop: 0 } }, badge(tr('controls.on') + ' ' + data.enabled, true), badge(tr('controls.off') + ' ' + data.disabled));
+      const sections = [...groups.entries()].map(([owner, list]) => {
+        const rows = list.map((sw) => h('div', { key: sw.id, 'data-engram-switch': sw.id, className: 'engram-row', style: { alignItems: 'center', gap: '8px', padding: '6px 0', borderTop: '1px solid ' + THEME.border } },
+          h('span', { 'aria-hidden': true, style: { width: '8px', height: '8px', borderRadius: '999px', background: sw.enabled ? THEME.accent : THEME.borderStrong, flex: 'none' } }),
+          h('div', { className: 'engram-row-main' }, h('div', { style: { fontSize: '13px', fontWeight: 500 } }, sw.title || sw.id), h('div', { className: 'engram-code' }, sw.id + ' · ' + tr('controls.override', { value: sw.override === null || sw.override === undefined ? tr('common.notAvailable') : String(sw.override) }))),
+          badge(sw.enabled ? tr('controls.on') : tr('controls.off'), sw.enabled),
+          h('button', { type: 'button', disabled: busy, 'data-engram-command': 'controls.setEnabled:' + sw.id, onClick: () => onCommand('controls.setEnabled', { id: sw.id, enabled: !sw.enabled }) }, sw.enabled ? tr('action.disable') : tr('action.enable')),
+          sw.override !== null && sw.override !== undefined ? h('button', { type: 'button', disabled: busy, 'data-engram-command': 'controls.clearOverride:' + sw.id, onClick: () => onCommand('controls.clearOverride', { id: sw.id }) }, tr('controls.clear')) : null));
+        return h('section', { key: owner, className: 'engram-card' }, h('div', { className: 'engram-overline' }, owner), h('div', { style: { display: 'grid', gap: '2px' } }, ...rows));
+      });
+      return h('div', { 'data-engram-controls-view': '' }, h(PanelHeader, { title: tr('workbench.controls'), description: tr('controls.description') }, count), h('div', { className: 'engram-stack' }, ...sections));
     }
     function EngramPage() {
       if (localeRuntime && typeof React.useSyncExternalStore === 'function') React.useSyncExternalStore((notify) => localeRuntime.subscribe(notify), () => localeRuntime.getSnapshot().revision);
@@ -81,6 +195,7 @@ window.__ModuleLoader__.load({
       const expEdit = expEditState[0]; const setExpEdit = expEditState[1];
       const sourceDraftState = useState({ kind: 'conversation', uri: '', title: '' });
       const sourceDraft = sourceDraftState[0]; const setSourceDraft = sourceDraftState[1];
+      const refreshState = useState(0); const refreshKey = refreshState[0]; const setRefreshKey = refreshState[1];
       useEffect(() => {
         let cancelled = false;
         setPayload({ status: 'loading', view: null, error: null });
@@ -93,7 +208,7 @@ window.__ModuleLoader__.load({
           .then((view) => { if (!cancelled) setPayload({ status: 'ready', view, error: null }); })
           .catch((error) => { if (!cancelled) setPayload({ status: 'error', view: null, error: String(error && error.message || error) }); });
         return () => { cancelled = true; };
-      }, [active]);
+      }, [active, refreshKey]);
       async function runCommand(action, input) {
         setCommand({ status: 'running', message: tr('command.running', { action }) });
         try {
@@ -204,25 +319,24 @@ window.__ModuleLoader__.load({
           h('div', { style: { fontSize: '12px', fontWeight: 600, marginBottom: '4px' } }, tr('experience.source.title')),
           ...['kind', 'uri', 'title'].map((key) => h('input', { key, type: 'text', value: sourceDraft[key], 'data-engram-experience-source-field': key, placeholder: tr(key === 'title' ? 'experience.source.label' : 'experience.source.' + key), 'aria-label': tr(key === 'title' ? 'experience.source.label' : 'experience.source.' + key), onChange: (event) => setSourceDraft({ ...sourceDraft, [key]: event && event.target ? event.target.value : '' }), style: expFieldStyle })),
           h('button', { type: 'button', disabled: commandState.status === 'running' || !sourceDraft.kind.trim(), 'data-engram-command': 'experience.addSource', onClick: async () => { const input = { kind: sourceDraft.kind.trim() }; if (sourceDraft.uri.trim()) input.uri = sourceDraft.uri.trim(); if (sourceDraft.title.trim()) input.title = sourceDraft.title.trim(); const ok = await runCommand('experience.addSource', input); if (ok) setSourceDraft({ kind: 'conversation', uri: '', title: '' }); }, style: expButtonStyle }, tr('experience.source.save')))) : null;
-      return h('section', { 'data-engram-client': 'bound', 'data-engram-theme': 'dsh-alias-tokens', style: { boxSizing: 'border-box', padding: '24px', color: THEME.text, background: THEME.background, border: '1px solid ' + THEME.border, borderRadius: '10px', maxWidth: '960px', margin: '0 auto' } },
+      const view = payload.status === 'ready' && payload.view ? payload.view : null;
+      const workbenchData = view && view.enabled !== false && view.data ? view.data : null;
+      const starSwitchMap = {}; if (view && Array.isArray(view.starSwitches)) for (const sw of view.starSwitches) starSwitchMap[sw.id] = sw.enabled;
+      const busy = commandState.status === 'running'; let workbench = null;
+      if (payload.status === 'loading') workbench = h(EmptyState, null, tr('view.loading'));
+      else if (payload.status === 'error') workbench = h(EmptyState, null, h('div', null, tr('view.loadFailed', { error: String(payload.error) })), h('button', { type: 'button', style: { marginTop: '10px' }, onClick: () => setRefreshKey(refreshKey + 1) }, tr('ui.retry')));
+      else if (view && view.enabled === false) workbench = h(EmptyState, null, tr('view.disabled'));
+      else if (active === 'star-map') workbench = h(StarMapPanel, { data: workbenchData || {}, switchMap: starSwitchMap, busy, onToggle: (id, enabled) => runCommand('controls.setEnabled', { id, enabled }) });
+      else if (active === 'knowledge-tree') workbench = h(KnowledgeTreePanel, { data: workbenchData || {} });
+      else if (active === 'inbox') workbench = h('div', null, h(PanelHeader, { title: tr('workbench.inbox'), description: tr('inbox.description') }), h(InboxSummary, { data: workbenchData || {} }), (workbenchData && Array.isArray(workbenchData.items) && workbenchData.items.length > 0) ? actionUI : h('div', { className: 'engram-muted', style: { marginBottom: '12px' } }, tr('inbox.empty')), experienceUI);
+      else if (active === 'skill-manager') workbench = h('div', null, h(PanelHeader, { title: tr('workbench.skill-manager'), description: tr('skills.description') }), (workbenchData && Array.isArray(workbenchData.items) && workbenchData.items.length === 0 ? h('div', { className: 'engram-muted', style: { marginBottom: '8px' } }, tr('skills.empty')) : null), actionUI, externalUI, newSkillUI);
+      else if (active === 'runtime-trace') workbench = h(TracePanel, { data: workbenchData || {} });
+      else if (active === 'controls') workbench = h(ControlsPanel, { data: workbenchData || {}, busy, onCommand: runCommand });
+      return h('section', { 'data-engram-client': 'bound', 'data-engram-theme': 'dsh-alias-tokens', className: 'engram-shell' },
         h('style', { key: 'engram-theme-tokens' }, THEME_CSS),
-        h('h1', { style: { fontSize: '20px', fontWeight: 600, margin: '0 0 8px' } }, 'Engram'),
-        h('p', { style: { color: THEME.muted, margin: '0 0 16px' } }, tr('shell.subtitle')),
-        h('div', { role: 'tablist', style: { display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' } },
-          ...WORKBENCHES.map(([id, title]) => h('button', {
-            key: id, type: 'button', role: 'tab', 'aria-selected': active === id ? 'true' : 'false',
-            onClick: () => setActive(id),
-            style: { background: active === id ? THEME.raised : THEME.panel, color: active === id ? THEME.text : THEME.muted, font: 'inherit', padding: '6px 10px', borderRadius: '6px', border: active === id ? '1px solid ' + THEME.borderStrong : '1px solid ' + THEME.border, cursor: 'pointer' },
-          }, tr(title)))),
-        h('div', { role: 'tabpanel', 'data-engram-view-status': payload.status, style: { background: THEME.panel, color: THEME.text, border: '1px solid ' + THEME.border, borderRadius: '8px', padding: '16px' } },
-          h('div', { style: { fontWeight: 600, marginBottom: '6px' } }, tr(WORKBENCHES.find(([id]) => id === active)[1])),
-          h('div', { role: 'status', 'data-engram-command-status': commandState.status, style: { fontSize: '12px', marginBottom: '8px' } }, commandState.message),
-          controls,
-          newSkillUI,
-          actionUI,
-          experienceUI,
-          externalUI,
-          h('pre', { style: { margin: 0, padding: '8px', color: THEME.text, background: THEME.raised, border: '1px solid ' + THEME.border, borderRadius: '6px', whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: '520px', overflow: 'auto', fontSize: '12px' } }, body)));
+        h('div', { className: 'engram-hero' }, h('div', null, h('div', { className: 'engram-overline' }, h('span', { style: { display: 'inline-flex', width: '18px', height: '18px', alignItems: 'center', justifyContent: 'center', borderRadius: '5px', fontSize: '11px', fontWeight: 700, border: '1px solid ' + THEME.borderStrong } }, 'E'), tr('ui.badge')), h('h1', { className: 'engram-title' }, 'Engram'), h('p', { className: 'engram-subtitle' }, tr('shell.subtitle'))), h('button', { type: 'button', disabled: payload.status === 'loading', onClick: () => setRefreshKey(refreshKey + 1) }, tr('ui.refresh'))),
+        h('div', { role: 'tablist', className: 'engram-tabs', 'aria-label': 'Engram' }, ...WORKBENCHES.map(([id, title]) => h('button', { key: id, type: 'button', role: 'tab', className: 'engram-tab', 'aria-selected': active === id ? 'true' : 'false', onClick: () => setActive(id) }, tr(title)))),
+        h('div', { role: 'tabpanel', className: 'engram-workbench', 'data-engram-view-status': payload.status, 'aria-label': tr(WORKBENCHES.find(([id]) => id === active)[1]) }, h('div', { role: 'status', 'aria-live': 'polite', 'data-engram-command-status': commandState.status, style: { display: commandState.message ? 'block' : 'none', fontSize: '12px', marginBottom: '10px', color: commandState.status === 'error' ? THEME.accent : THEME.muted } }, commandState.message), workbench));
     }
     return {
       inject: ['slots', 'locale'],
