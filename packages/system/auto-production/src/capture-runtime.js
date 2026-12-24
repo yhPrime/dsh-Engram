@@ -6,6 +6,7 @@ import {
   AUTO_PRODUCTION_TRIGGERS, CANDIDATE_ITEM_FIELDS, DEFAULT_POLICY_VERSION,
   isPlainObject, hasText, sha256, canonicalJson, batchIdFor,
 } from './event-journal.js';
+import { builtinHotRulesExtractor } from './hot-rules.js';
 
 export const AUTO_PRODUCTION_CONFIG_KEYS = Object.freeze([
   'extractor', 'extractorId', 'policyVersion', 'now', 'leaseMs', 'backoffBaseMs', 'backoffMaxMs',
@@ -14,11 +15,11 @@ export const AUTO_PRODUCTION_CONFIG_KEYS = Object.freeze([
 
 const EVENT_INPUT_KEYS = new Set([
   'eventId', 'sessionId', 'seq', 'occurredAt', 'time', 'timestamp', 'kind', 'actorRole',
-  'payloadRef', 'projectId', 'taskId', 'turnId', 'sourceKind',
+  'payloadRef', 'text', 'projectId', 'taskId', 'turnId', 'sourceKind',
 ]);
 const CONTEXT_FIELDS = ['projectId', 'taskId', 'turnId'];
 const OBSERVED_OUTCOMES = new Set(['helped', 'hurt', 'neutral']);
-const NOOP_EXTRACTOR = Object.freeze({ id: 'noop', extract: () => [] });
+const INLINE_TEXT_MAX_CHARS = 16000;
 
 const SECRET_PATTERNS = Object.freeze([
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/,
@@ -125,13 +126,24 @@ export function normalizeCanonicalEvent(input) {
   if (isForbiddenSourceKind(sourceKind)) {
     throw new AutoProductionError('AUTO_EVENT_SOURCE_FORBIDDEN', 'engram-disclosure events are never accepted');
   }
+  // M2c-2a host bridge: an event may carry its inline text so deterministic hot rules can run
+  // without a raw/events reader. Text is optional; metadata-only callers keep the old hash.
+  let text = null;
+  if (input.text !== undefined && input.text !== null) {
+    if (typeof input.text !== 'string' || input.text.length > INLINE_TEXT_MAX_CHARS || CONTROL_CHARS.test(input.text)) {
+      throw badEvent('text must be a string up to ' + INLINE_TEXT_MAX_CHARS + ' characters without control characters');
+    }
+    if (input.text.trim().length > 0) text = input.text;
+  }
   const context = {};
   for (const field of CONTEXT_FIELDS) context[field] = requireOptionalText(input[field], field, 512);
-  return Object.freeze({
+  const event = {
     eventId: sessionId + ':' + seq,
     sessionId, seq, occurredAt, kind, actorRole, payloadRef,
     projectId: context.projectId, taskId: context.taskId, turnId: context.turnId, sourceKind,
-  });
+  };
+  if (text !== null) event.text = text;
+  return Object.freeze(event);
 }
 
 function assertCandidateStringSafe(value, label, controls) {
@@ -170,7 +182,7 @@ function assertCandidateDataSafe(value, key = null, seen = new WeakSet()) {
 }
 
 function normalizeExtractor(extractor) {
-  if (extractor === undefined || extractor === null) return { extractor: NOOP_EXTRACTOR, noop: true };
+  if (extractor === undefined || extractor === null) return { extractor: builtinHotRulesExtractor, noop: false };
   if (typeof extractor === 'function') return { extractor, noop: false };
   if (typeof extractor === 'object' && !Array.isArray(extractor)) {
     if (typeof extractor.extract === 'function' || typeof extractor.extractHot === 'function'

@@ -13,7 +13,7 @@ import { featureSwitchHubPlugin } from '../../feature-switch-hub/src/index.js';
 import {
   AutoProductionRuntime, CaptureRuntime, AutoProductionError, autoProductionPlugin, AUTO_PRODUCTION_SERVICE,
   AUTO_PRODUCTION_SWITCH_ID, AUTO_PRODUCTION_SWITCHES, AUTO_PRODUCTION_DEFAULTS, AUTO_PRODUCTION_TRIGGERS,
-  registerAutoProductionDefinition, DEFAULT_POLICY_VERSION, CANDIDATE_ITEM_FIELDS, EVENT_STATES,
+  registerAutoProductionDefinition, CANDIDATE_ITEM_FIELDS, EVENT_STATES,
 } from '../src/index.js';
 
 const BASE_TIME = Date.parse('2026-12-24T10:00:00.000Z');
@@ -184,7 +184,7 @@ test('observe persists canonical events idempotently, validates input, derives e
   assert.equal(runtime.getCursor('s2'), 0);
 });
 
-test('flushHot produces and persists full CandidateItems without GAM writes; runCold consumes only cold events and default no-op completes without candidates', async (t) => {
+test('flushHot produces and persists full CandidateItems without GAM writes; runCold consumes only cold events and metadata-only events produce no built-in hot candidates', async (t) => {
   const { store } = directStore(t);
   const clock = createClock();
   const flag = { value: true };
@@ -295,7 +295,7 @@ test('flushHot produces and persists full CandidateItems without GAM writes; run
   // Default injectable-no-op surface on a fresh database: completes work, persists zero candidates.
   const second = directStore(t, 'engram-auto-noop-');
   const noop = new AutoProductionRuntime({ store: second.store, switches: switchesFor(flag), now: () => clock.value });
-  assert.deepEqual(noop.status().extractor, { id: 'noop', noop: true, policyVersion: DEFAULT_POLICY_VERSION });
+  assert.deepEqual(noop.status().extractor, { id: 'builtin-hot-rules', noop: false, policyVersion: 'hot-rules-v0' });
   noop.observe(makeEvent('s2', 1));
   noop.enqueueHot({ sessionId: 's2', throughSeq: 1 });
   const noopHot = await noop.flushHot();

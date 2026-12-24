@@ -111,3 +111,164 @@ test('default sleep extractor reports host model failure codes and never parses 
   const ex3=createDshLlmSleepExtractor({getLlm:async()=>missing,getSelection:()=>({provider:'p',model:'m'})});
   message=''; try{ await ex3.extract({batch}); }catch(e){ message=e.message; } assert.ok(message.includes('missing'));
 });
+
+// ---- M2c-2a: pre-step hot capture wiring (new tests; existing disclosure behavior above is unchanged) ----
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createEngramRuntime } from '../src/index.js';
+
+function hotRoot(t, prefix = 'engram-m2c2a-hooks-') {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  t.after(() => { try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 6, retryDelay: 50 }); } catch { /* best effort */ } });
+  return root;
+}
+
+test('real 20-plugin runtime: pre-step captures 记住/remember as a builtin-hot-rules candidate, graph-organize activates it and find sees it immediately', async (t) => {
+  const rt = await createEngramRuntime({ dataRoot: hotRoot(t) });
+  t.after(async () => { try { await rt.dispose(); } catch { /* disposed */ } });
+  const logs = [];
+  const h = createPreStepHandler({
+    getAdapter: async () => rt.services.serverAdapter,
+    getRuntime: async () => rt,
+    createUserMessage: factory([]),
+    logger: { warn: (...args) => logs.push(args) },
+  });
+  const agent = { id: 'm2c2a-session' };
+  const first = user('m2c2a-u1', '记住：用户喝茶 m2c2ahotprestep');
+  const messages = [first];
+  const decision = { kind: 'continue', messages: [...messages] };
+  const out = await h({ agent, messages }, async () => decision);
+  assert.equal(out, decision, 'T1 material injection is M3; the disclosure decision itself is unchanged');
+  assert.equal(logs.length, 0);
+  const store = rt.services.sqliteStore;
+  const events = store.all('SELECT event_id, session_id, kind, actor_role, source_kind, event_text FROM engram_auto_events');
+  assert.equal(events.length, 1);
+  assert.equal(events[0].session_id, 'm2c2a-session');
+  assert.equal(events[0].kind, 'user.message');
+  assert.equal(events[0].actor_role, 'user');
+  assert.equal(events[0].source_kind, 'conversation');
+  assert.equal(events[0].event_text, '记住：用户喝茶 m2c2ahotprestep');
+  assert.match(events[0].event_id, /^m2c2a-session:[1-9]\d*$/);
+  const rows = store.all('SELECT candidate_id, event_id, kind, operation, data_json, source_refs_json, extractor, policy_version FROM engram_auto_candidates');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].event_id, events[0].event_id);
+  assert.equal(rows[0].kind, 'memory');
+  assert.equal(rows[0].operation, 'remember');
+  assert.deepEqual(JSON.parse(rows[0].data_json), { text: '用户喝茶 m2c2ahotprestep', kind: 'preference' });
+  assert.deepEqual(JSON.parse(rows[0].source_refs_json), [events[0].event_id]);
+  assert.equal(rows[0].extractor, 'builtin-hot-rules');
+  assert.equal(rows[0].policy_version, 'hot-rules-v0');
+  assert.equal(rt.services.autoProduction.status().status, 'ready');
+
+  const report = rt.services.graphOrganize.organize({ limit: 10 });
+  assert.equal(report.status, 'ok');
+  assert.equal(report.processed, 1);
+  assert.equal(report.active, 1);
+  assert.equal(report.dormant, 0);
+  assert.equal(report.rejected, 0);
+  assert.equal(report.failed, 0);
+  const found = rt.services.disclosureGate.find('m2c2ahotprestep');
+  assert.equal(found.status, 'ok');
+  assert.equal(found.results.length, 1, 'the remembered preference is active and immediately findable');
+  assert.deepEqual(store.all('SELECT operation, data_json FROM engram_auto_candidates').map((row) => [row.operation, JSON.parse(row.data_json).text]), [['remember', '用户喝茶 m2c2ahotprestep']]);
+
+  const again = await h({ agent, messages }, async () => decision);
+  assert.equal(again.kind, 'continue');
+  assert.equal(store.get('SELECT COUNT(*) AS n FROM engram_auto_events').n, 1, 'the same user message is not observed twice');
+  assert.equal(store.get('SELECT COUNT(*) AS n FROM engram_auto_candidates').n, 1, 'the same user message does not duplicate candidates');
+});
+
+test('real runtime: 继续 / 今天天气 produce zero candidates, while 更正为 and 忘记 produce correct/forget candidates', async (t) => {
+  const rt = await createEngramRuntime({ dataRoot: hotRoot(t) });
+  t.after(async () => { try { await rt.dispose(); } catch { /* disposed */ } });
+  const h = createPreStepHandler({
+    getAdapter: async () => rt.services.serverAdapter,
+    getRuntime: async () => rt,
+    createUserMessage: factory([]),
+  });
+  const agent = { id: 'm2c2a-mixed' };
+  const send = async (id, text) => {
+    const msg = user(id, text);
+    const decision = { kind: 'continue', messages: [msg] };
+    assert.equal(await h({ agent, messages: [msg] }, async () => decision), decision);
+  };
+  await send('u1', '继续');
+  await send('u2', '今天天气怎么样？');
+  await send('u3', '忘记带伞');
+  const store = rt.services.sqliteStore;
+  assert.equal(store.get('SELECT COUNT(*) AS n FROM engram_auto_events').n, 3);
+  assert.equal(store.get('SELECT COUNT(*) AS n FROM engram_auto_candidates').n, 0, '继续/天气/忘记带伞 all stay zero candidates');
+  await send('u4', '更正为：用户喝咖啡 m2c2ahotcorrect');
+  await send('u5', '忘记：用户喝茶 m2c2ahotforget');
+  const rows = store.all('SELECT operation, data_json, extractor, policy_version FROM engram_auto_candidates ORDER BY seq ASC');
+  assert.deepEqual(rows.map((row) => [row.operation, JSON.parse(row.data_json).text, row.extractor, row.policy_version]), [
+    ['correct', '用户喝咖啡 m2c2ahotcorrect', 'builtin-hot-rules', 'hot-rules-v0'],
+    ['forget', '用户喝茶 m2c2ahotforget', 'builtin-hot-rules', 'hot-rules-v0'],
+  ]);
+  assert.equal(rt.services.autoProduction.status().hotPending, 0);
+});
+
+test('runtime without auto-production: pre-step hot capture is skipped with zero warnings and no auto tables', async (t) => {
+  const manifest = [
+    'sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub',
+    'memory-pack', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
+    'graph-organize', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
+  ];
+  const rt = await createEngramRuntime({ dataRoot: hotRoot(t, 'engram-m2c2a-noauto-'), manifest, dependencyTimeoutMs: 120 });
+  t.after(async () => { try { await rt.dispose(); } catch { /* disposed */ } });
+  assert.equal(rt.services.autoProduction, undefined);
+  const logs = [];
+  const h = createPreStepHandler({
+    getAdapter: async () => rt.services.serverAdapter,
+    getRuntime: async () => rt,
+    createUserMessage: factory([]),
+    logger: { warn: (...args) => logs.push(args) },
+  });
+  const msg = user('u1', '记住：用户喝茶 m2c2ahotnoauto');
+  const decision = { kind: 'continue', messages: [msg] };
+  const out = await h({ agent: { id: 'm2c2a-noauto' }, messages: [msg] }, async () => decision);
+  assert.equal(out, decision);
+  assert.equal(logs.length, 0);
+  assert.equal(rt.services.sqliteStore.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'engram_auto_%'").length, 0);
+});
+
+test('pre-step awaits a slow flushHot only up to its budget, logs timeout, and returns the original decision; flush errors are swallowed too', async (t) => {
+  const observed = [];
+  const slow = {
+    services: { autoProduction: {
+      observe(event) { observed.push(event); return { accepted: true }; },
+      flushHot() { return new Promise(() => {}); },
+    } },
+  };
+  const logs = [];
+  const slowHandler = createPreStepHandler({
+    getAdapter: async () => null,
+    getRuntime: async () => slow,
+    createUserMessage: factory([]),
+    hotFlushTimeoutMs: 35,
+    logger: { warn: (...args) => logs.push(args) },
+  });
+  const msg = user('slow', '记住：用户喝茶 m2c2ahotslow');
+  const decision = { kind: 'continue', messages: [msg] };
+  const started = Date.now();
+  const out = await slowHandler({ agent: { id: 'slow-session' }, messages: [msg] }, async () => decision);
+  const elapsed = Date.now() - started;
+  assert.equal(out, decision);
+  assert.ok(elapsed >= 25 && elapsed < 500, 'flushHot budget bounds the pre-step wait, took ' + elapsed + 'ms');
+  assert.equal(observed.length, 1);
+  assert.equal(observed[0].text, '记住：用户喝茶 m2c2ahotslow');
+  assert.equal(observed[0].kind, 'user.message');
+  assert.match(observed[0].eventId, /^slow-session:[1-9]\d*$/);
+  assert.equal(logs.length, 1);
+  assert.match(logs[0][0], /timed out/);
+  await slowHandler({ agent: { id: 'slow-session' }, messages: [msg] }, async () => decision);
+  assert.equal(observed.length, 1, 'a timed-out flush does not cause the same message to be observed again');
+  slow.services.autoProduction.flushHot = () => Promise.reject(new Error('never leak'));
+  const second = user('slow-2', '记住：用户喝咖啡 m2c2ahotslowtwo');
+  const secondDecision = { kind: 'continue', messages: [second] };
+  const secondOut = await slowHandler({ agent: { id: 'slow-session-2' }, messages: [second] }, async () => secondDecision);
+  assert.equal(secondOut, secondDecision);
+  assert.equal(logs.length, 2);
+  assert.match(logs[1][0], /failed/);
+});

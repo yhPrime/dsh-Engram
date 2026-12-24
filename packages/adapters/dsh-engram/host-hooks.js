@@ -14,14 +14,79 @@ export function lastUserMessage(messages) {
   }
   return undefined;
 }
-export function createPreStepHandler({ getAdapter, createUserMessage, logger = null }) {
+const DEFAULT_HOT_FLUSH_TIMEOUT_MS = 100;
+function raceHotFlush(promise, timeoutMs) {
+  let timer = null;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ timedOut: true }), timeoutMs);
+  });
+  const settled = Promise.resolve(promise).then(
+    (value) => ({ timedOut: false, value }),
+    (error) => ({ timedOut: false, error }),
+  );
+  return Promise.race([settled, timeout]).finally(() => { if (timer !== null) clearTimeout(timer); });
+}
+// M2c-2a: getRuntime() (when supplied by host wiring) exposes rt.services.autoProduction.
+// Hot capture is additive: it runs before T1 disclosure, never changes or throws into the
+// existing decision path, and hotFlushTimeoutMs bounds only the awaited flushHot() call.
+// getRuntime() is awaited before that timer: M2c-2b wiring must return readyRuntime (an already
+// resolved runtime, no blocking work) for the pre-step budget to hold. T1 material injection is M3.
+export function createPreStepHandler({
+  getAdapter, createUserMessage, logger = null,
+  getRuntime = null, hotFlushTimeoutMs = DEFAULT_HOT_FLUSH_TIMEOUT_MS, now = Date.now,
+}) {
   if (typeof getAdapter !== 'function' || typeof createUserMessage !== 'function') throw new TypeError('pre-step handler needs getAdapter and createUserMessage');
   const seen = new WeakMap();
-  return async ({ agent, messages } = {}, next) => {
+  const hotObservedMessages = new WeakSet();
+  let lastHotSeq = 0;
+  const warn = (message, detail) => {
+    try { logger?.warn?.(message, detail); } catch { /* logging never changes the model decision */ }
+  };
+  const captureHot = async (agent, last, input) => {
+    if (typeof getRuntime !== 'function' || hotObservedMessages.has(last)) return;
+    let runtime;
+    try { runtime = await getRuntime(); } catch (error) { warn('dsh-engram pre-step hot runtime unavailable', error); return; }
+    const auto = runtime && runtime.services ? runtime.services.autoProduction : null;
+    if (!auto || typeof auto.observe !== 'function' || typeof auto.flushHot !== 'function') return;
+    try {
+      const rawNow = typeof now === 'function' ? now() : Date.now();
+      if (typeof rawNow !== 'number' || !Number.isFinite(rawNow)) throw new Error('pre-step clock returned an invalid time');
+      const nowMs = Math.floor(rawNow);
+      const seq = Math.max(lastHotSeq + 1, nowMs * 1000);
+      if (!Number.isSafeInteger(seq)) throw new Error('pre-step event sequence is out of range');
+      const sessionId = input && typeof input.sessionId === 'string' && input.sessionId.trim().length > 0
+        ? input.sessionId
+        : (agent && typeof agent.id === 'string' && agent.id.trim().length > 0 ? agent.id : 'dsh-engram');
+      const eventId = sessionId + ':' + String(seq);
+      const occurredAt = new Date(nowMs).toISOString();
+      const query = textOfContent(last.content).trim();
+      lastHotSeq = seq;
+      const observed = auto.observe({
+        eventId, occurredAt, kind: 'user.message', actorRole: 'user',
+        payloadRef: 'pre-step:inline:' + eventId, sourceKind: 'conversation',
+        projectId: null, taskId: null, turnId: null,
+        text: query,
+      });
+      if (!observed || observed.accepted !== true) return;
+      if (typeof auto.enqueueHot === 'function') auto.enqueueHot({ sessionId, throughSeq: seq });
+      // Mark after observe persisted (or deduplicated) the event: retrying flush later must not
+      // re-observe the same user message as a second event/candidate.
+      hotObservedMessages.add(last);
+      const timeoutMs = Number.isFinite(hotFlushTimeoutMs) && hotFlushTimeoutMs > 0 ? hotFlushTimeoutMs : DEFAULT_HOT_FLUSH_TIMEOUT_MS;
+      const outcome = await raceHotFlush(auto.flushHot(), timeoutMs);
+      if (outcome.timedOut) warn('dsh-engram pre-step hot flush timed out', { timeoutMs });
+      else if (outcome.error) warn('dsh-engram pre-step hot flush failed', outcome.error);
+    } catch (error) {
+      warn('dsh-engram pre-step hot capture failed', error);
+    }
+  };
+  return async (input = {}, next) => {
+    const { agent, messages } = input ?? {};
     const decision = await next();
     if (!decision || decision.kind === 'reject') return decision;
     const last = lastUserMessage(messages);
     if (!last) return decision;
+    await captureHot(agent, last, input);
     if (agent && typeof agent === 'object' && seen.get(agent) === last) return decision;
     const query = textOfContent(last.content).trim();
     try {
@@ -36,7 +101,7 @@ export function createPreStepHandler({ getAdapter, createUserMessage, logger = n
       if (agent && typeof agent === 'object') seen.set(agent, last);
       return { ...decision, messages: [...(Array.isArray(decision.messages) ? decision.messages : []), ...injected] };
     } catch (error) {
-      try { logger?.warn?.('dsh-engram pre-step disclosure failed', error); } catch { /* logging never changes the model decision */ }
+      warn('dsh-engram pre-step disclosure failed', error);
       return decision;
     }
   };

@@ -10,3 +10,7 @@ export {
 export {
   autoProductionPlugin, AUTO_PRODUCTION_SERVICE, registerAutoProductionDefinition,
 } from './plugin.js';
+export {
+  builtinHotRulesExtractor, extractBuiltinHotRules,
+  BUILTIN_HOT_RULES_EXTRACTOR_ID, BUILTIN_HOT_RULES_POLICY_VERSION,
+} from './hot-rules.js';

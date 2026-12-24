@@ -83,7 +83,7 @@ export function batchIdFor(eventId) {
   return 'batch:' + eventId;
 }
 function rowToEvent(row) {
-  return Object.freeze({
+  const event = {
     eventId: row.event_id,
     sessionId: row.session_id,
     seq: row.seq,
@@ -95,7 +95,10 @@ function rowToEvent(row) {
     taskId: row.task_id ?? null,
     turnId: row.turn_id ?? null,
     sourceKind: row.source_kind,
-  });
+  };
+  // M2c-2a inline text is optional; older rows keep the exact pre-M2c-2a shape and hash.
+  if (typeof row.event_text === 'string' && row.event_text.length > 0) event.text = row.event_text;
+  return Object.freeze(event);
 }
 function rowToBatch(row) {
   return Object.freeze({
@@ -128,6 +131,7 @@ const SCHEMA_SQL = [
     kind TEXT NOT NULL,
     actor_role TEXT NOT NULL,
     payload_ref TEXT NOT NULL,
+    event_text TEXT,
     project_id TEXT,
     task_id TEXT,
     turn_id TEXT,
@@ -200,6 +204,12 @@ export class EventJournal {
   ensureSchema() {
     if (this.#ready) return;
     this.#store.exec(SCHEMA_SQL);
+    // Existing M2a databases predate event_text. Add the nullable column in place; old rows
+    // stay without inline text and keep their original event_hash.
+    const columns = this.#store.all('PRAGMA table_info(engram_auto_events)');
+    if (!columns.some((column) => column.name === 'event_text')) {
+      this.#store.exec('ALTER TABLE engram_auto_events ADD COLUMN event_text TEXT');
+    }
     this.#ready = true;
   }
 
@@ -222,9 +232,9 @@ export class EventJournal {
         throw new AutoProductionError('AUTO_EVENT_OUT_OF_ORDER', 'event seq must be greater than the highest observed seq for this session');
       }
       this.#store.run(
-        'INSERT INTO engram_auto_events(event_id,session_id,seq,occurred_at,kind,actor_role,payload_ref,project_id,task_id,turn_id,source_kind,event_hash,ingested_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO engram_auto_events(event_id,session_id,seq,occurred_at,kind,actor_role,payload_ref,event_text,project_id,task_id,turn_id,source_kind,event_hash,ingested_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         event.eventId, event.sessionId, event.seq, event.occurredAt, event.kind, event.actorRole, event.payloadRef,
-        event.projectId, event.taskId, event.turnId, event.sourceKind, hash, timestamp,
+        event.text ?? null, event.projectId, event.taskId, event.turnId, event.sourceKind, hash, timestamp,
       );
       const mark = this.#store.get('SELECT through_seq FROM engram_auto_hot_marks WHERE session_id = ?', event.sessionId);
       const hot = mark !== undefined && event.seq <= mark.through_seq ? 1 : 0;
