@@ -41,7 +41,7 @@ Lifecycle transitions:
 
 `expectedRevision` is required on every lifecycle write and is enforced by writeGate (stale → `WRITE_REVISION_CONFLICT`). Review + transition and transition + edge are wrapped in one sqliteStore transaction, so failure rolls back all parts. The pack does not expose commandId; callers needing replay semantics should use writeGate directly or higher-level idempotency.
 
-## Gate port (M2b-2, frozen-period transition shape)
+## Gate port (M2b-2, extended by-tool operations in M2c-2b, frozen-period transition shape)
 
 Each `memoryPack` instance exposes one read-only threshold method as an **own** non-enumerable, non-writable, non-configurable property:
 
@@ -52,10 +52,11 @@ const verdict = memory.assessGate(candidate) // or memory.assessGate(thresholdCo
 
 `assessGate` is not on `MemoryPack.prototype` and is not a new package export. It performs **no writes** — no GAM node/transition, no governance record, no write-gate command and no store mutation; it also remains readable when write switches are off. It accepts an M2a `CandidateItem`, a graph-organize threshold context (`{ candidate, ... }`, from which `candidate` is used), or an equivalent object. Candidate `kind`/`typeId` may be absent, but when present must identify `memory`/`memory.fact`; `operation` must be a non-empty string and `data` must satisfy `memory.fact@1` (same fields, limits, enum and `additionalProperties:false` as the schema). Invalid candidates are rejected rather than throwing or mutating input.
 
-The frozen memory gate policy is:
+The memory gate policy is:
 
-- `active` only for an explicit persistent preference or rule: normalized `operation === 'remember'` **and** `data.kind` is `preference` or `rule`. Reasons are `['explicit-remember-preference']` or `['explicit-remember-rule']`.
-- `dormant` for every other valid candidate (weak speculation, missing/other `data.kind`, or a non-`remember` operation). Reasons are the stable codes `weak-speculation` and/or `operation-not-remember`.
+- `active` for an explicit persistent preference or rule: normalized `operation === 'remember'` **and** `data.kind` is `preference` or `rule`. Reasons are `['explicit-remember-preference']` or `['explicit-remember-rule']` (unchanged M2b-2 rule).
+- M2c-2b by-tool operations (only additive): `operation === 'correct'` is `active` with reason `['explicit-correct-tool']` only when `candidate.canonicalKey` is an explicit non-derived key (non-empty and not the auto-production default `auto:` + exactly 64 lowercase hex characters); a correct candidate with missing/derived key is `dormant` with reason `['missing-explicit-canonical-key']` (conservative, never guesses a key). Uppercase hex or 63-hex edge forms are not treated as derived and are not additionally tightened by this gate. `operation === 'forget'` is `active` with reason `['explicit-forget-tool']` so graph-organize can take its retire path. Other non-`remember` operations are unchanged.
+- `dormant` for every other valid candidate (weak speculation, missing/other `data.kind`, or other non-`remember` operation). Reasons include the stable codes `weak-speculation`, `operation-not-remember` and/or `missing-explicit-canonical-key`.
 - `reject` for invalid input/data with reasons `invalid-candidate`, `wrong-candidate-kind`, `invalid-operation` or `invalid-data`.
 
 The result only chooses among existing lifecycle states (`active`, `dormant`/`candidate`, `reject`/`rejected`); it invents no new state and does not itself transition a node. `graph-organize` owns the subsequent transaction and writes. **Contract lag / 契约滞后 (frozen period)**: the `engram.memory` / `MEMORY_PACK_METHODS` contract table, prototype method table and public export surface are unchanged; `assessGate` is an own-property transition shape pending thaw and migration to a versioned gate port. Frozen contract tables in `engram-contracts` are intentionally not updated in this slice; when thawed, add a versioned port to the contract and move the method/prototype declaration accordingly.

@@ -198,11 +198,13 @@ test('assessGate memory matrix: explicit remember preference/rule is active, wea
   ]) {
     assert.deepEqual(verdict({ ...base, data }), { decision: 'dormant', reasons: ['weak-speculation'] });
   }
-  assert.deepEqual(verdict({ ...base, operation: 'correct' }), { decision: 'dormant', reasons: ['operation-not-remember'] });
-  assert.deepEqual(verdict({ ...base, operation: 'forget' }), { decision: 'dormant', reasons: ['operation-not-remember'] });
-  assert.deepEqual(verdict({ ...base, operation: 'correct', data: { text: 'Weak correction fact', kind: 'fact' } }), {
-    decision: 'dormant', reasons: ['operation-not-remember', 'weak-speculation'],
-  });
+  // M2c-2b by-tool operations: explicit correct requires an explicit (non auto-derived) canonicalKey.
+  assert.deepEqual(verdict({ ...base, operation: 'correct' }), { decision: 'dormant', reasons: ['missing-explicit-canonical-key'] });
+  assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'auto:' + 'a'.repeat(64) }), { decision: 'dormant', reasons: ['missing-explicit-canonical-key'] });
+  assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'pref:tea' }), { decision: 'active', reasons: ['explicit-correct-tool'] });
+  assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'pref:tea', data: { text: 'Weak correction fact', kind: 'fact' } }), { decision: 'active', reasons: ['explicit-correct-tool'] });
+  assert.deepEqual(verdict({ ...base, operation: 'forget' }), { decision: 'active', reasons: ['explicit-forget-tool'] });
+  assert.deepEqual(verdict({ ...base, operation: 'forget', canonicalKey: 'pref:tea' }), { decision: 'active', reasons: ['explicit-forget-tool'] });
 
   for (const invalid of [null, undefined, 'candidate', 42, [], () => {}]) {
     assert.deepEqual(verdict(invalid), { decision: 'reject', reasons: ['invalid-candidate'] });

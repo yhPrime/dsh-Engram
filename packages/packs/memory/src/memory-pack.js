@@ -151,6 +151,14 @@ export class MemoryPack {
     if (operation === 'remember' && MEMORY_ACTIVE_KINDS.has(dataKind)) {
       return memoryGateResult('active', [dataKind === 'preference' ? 'explicit-remember-preference' : 'explicit-remember-rule']);
     }
+    if (operation === 'correct') {
+      const key = typeof candidate.canonicalKey === 'string' ? candidate.canonicalKey.trim() : '';
+      const explicit = key.length > 0 && !/^auto:[0-9a-f]{64}$/.test(key);
+      return explicit
+        ? memoryGateResult('active', ['explicit-correct-tool'])
+        : memoryGateResult('dormant', ['missing-explicit-canonical-key']);
+    }
+    if (operation === 'forget') return memoryGateResult('active', ['explicit-forget-tool']);
     const reasons = [];
     if (operation !== 'remember') reasons.push('operation-not-remember');
     if (!MEMORY_ACTIVE_KINDS.has(dataKind)) reasons.push('weak-speculation');
