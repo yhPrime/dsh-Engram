@@ -385,7 +385,7 @@ test('workspace members, lockfile entries and node_modules links agree for every
   const manifests = manifestFiles.map((file) => file.split('/').slice(0, -1).join('/')).sort();
   assert.deepEqual(manifests, [
     'packages/adapters/client-adapter', 'packages/adapters/dsh-engram', 'packages/adapters/server-adapter', 'packages/contracts', 'packages/engram-kernel', 'packages/packs/experience', 'packages/packs/memory', 'packages/packs/skill', 'packages/system/auto-production', 'packages/system/command-api', 'packages/system/content-fs', 'packages/system/disclosure-gate', 'packages/system/embedding-local', 'packages/system/feature-switch-hub',
-    'packages/system/gam-graph', 'packages/system/governance', 'packages/system/index-engine', 'packages/system/schema-registry',
+    'packages/system/gam-graph', 'packages/system/governance', 'packages/system/graph-organize', 'packages/system/index-engine', 'packages/system/schema-registry',
     'packages/system/sleep-runtime', 'packages/system/sqlite-store', 'packages/system/view-api', 'packages/system/write-gate',
     'packages/ui/ui-shell',
   ]);
