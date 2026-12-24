@@ -187,7 +187,7 @@ test('K5b contract descriptors freeze disclosure gate and the complete K5 set', 
 
 test('K6 contract descriptors freeze sleep runtime method surface', () => {
   assert.deepEqual(SLEEP_RUNTIME_CONTRACT, { id: 'engram.sleep.runtime', version: '1.0.0' });
-  assert.deepEqual([...SLEEP_RUNTIME_METHODS], ['status', 'getCursor', 'run']);
+  assert.deepEqual([...SLEEP_RUNTIME_METHODS], ['status', 'getCursor', 'run', 'skillProvenance']);
   assert.deepEqual(K6_CONTRACTS, [SLEEP_RUNTIME_CONTRACT]);
   assert.ok(Object.isFrozen(SLEEP_RUNTIME_CONTRACT)); assert.ok(Object.isFrozen(SLEEP_RUNTIME_METHODS)); assert.ok(Object.isFrozen(K6_CONTRACTS));
 });

@@ -18,9 +18,9 @@ const INBOX_ACTIONS = new Map([
   ['memory.fact|candidate', ['promote', 'reject', 'retire']],
   ['experience.lesson|candidate', ['verify', 'retire']],
   ['experience.lesson|verified', ['activate', 'retire']],
-  ['skill.entry|draft', ['activate', 'retire']],
+  // Skill drafts are reviewed only in the skill studio; the inbox never exposes skill commands.
 ]);
-const SKILL_ACTIONS = new Map([['draft', ['activate', 'retire']], ['active', ['deprecate', 'retire', 'revise']], ['deprecated', ['retire', 'revise']], ['retired', ['restore']]]);
+const SKILL_ACTIONS = new Map([['draft', ['activate', 'revise', 'retire']], ['active', ['deprecate', 'retire', 'revise']], ['deprecated', ['retire', 'revise']], ['retired', ['restore']]]);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -150,10 +150,22 @@ export class ViewApi {
     return { generatedAt: this.#stamp(), total: sorted.length, items: sorted.slice(0, limit), experience: { total: orderedExperiences.length, items: orderedExperiences.slice(0, limit), sources } };
   }
   skillManager(options = {}) {
-    const c = validateOptions(options, ['limit']); const limit = limitOf(c, 200, 500);
-    const items = this.#nodes().filter((node) => node.typeId === 'skill.entry').map((node) => ({ id: node.id, name: node.data?.name ?? null, description: node.data?.description ?? '', state: node.state, revision: node.revision, tags: [...(node.data?.tags ?? [])], revHash: node.data?.revHash ?? null, files: Array.isArray(node.data?.files) ? node.data.files.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size })) : [], updatedAt: node.updatedAt, actions: [...(SKILL_ACTIONS.get(node.state) ?? [])] }));
+    const c = validateOptions(options, ['limit', 'nodeId']); const limit = limitOf(c, 200, 500);
+    if (c.nodeId !== undefined && !text(c.nodeId)) throw new ViewApiError('VIEW_INVALID', 'nodeId must be a non-empty string');
+    const nodes = this.#nodes().filter((node) => node.typeId === 'skill.entry' && node.schemaVersion === 1);
+    let detail = null;
+    if (c.nodeId !== undefined) {
+      const node = nodes.find((entry) => entry.id === c.nodeId);
+      if (!node) throw new ViewApiError('VIEW_NOT_FOUND', 'skill not found: ' + c.nodeId);
+      const d = node.data ?? {};
+      let history = []; let reviews = [];
+      try { history = typeof this.#graph.listRevisions === 'function' ? this.#graph.listRevisions(node.id).map((rev) => ({ revision: rev.revision, state: rev.state, revHash: rev.data?.revHash ?? null, actor: rev.actor ?? null, reason: rev.reason ?? null, createdAt: rev.createdAt ?? null })) : []; } catch {}
+      try { reviews = typeof this.#governance.listReviews === 'function' ? this.#governance.listReviews({ nodeId: node.id }).map((row) => ({ id: row.id, decision: row.decision, reviewer: row.reviewer ?? null, note: row.note ?? null, createdAt: row.createdAt ?? null })) : []; } catch {}
+      detail = { id: node.id, name: d.name ?? null, description: d.description ?? '', whenToUse: d.whenToUse ?? null, tags: Array.isArray(d.tags) ? [...d.tags] : [], disableModelInvocation: typeof d.disableModelInvocation === 'boolean' ? d.disableModelInvocation : null, userInvocable: typeof d.userInvocable === 'boolean' ? d.userInvocable : null, state: node.state, revision: node.revision, revHash: d.revHash ?? null, files: Array.isArray(d.files) ? d.files.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size })) : [], updatedAt: node.updatedAt ?? null, actions: [...(SKILL_ACTIONS.get(node.state) ?? [])], history, reviews };
+    }
+    const items = nodes.map((node) => ({ id: node.id, name: node.data?.name ?? null, description: node.data?.description ?? '', state: node.state, revision: node.revision, tags: [...(node.data?.tags ?? [])], revHash: node.data?.revHash ?? null, files: Array.isArray(node.data?.files) ? node.data.files.map((f) => ({ path: f.path, sha256: f.sha256, size: f.size })) : [], updatedAt: node.updatedAt, actions: [...(SKILL_ACTIONS.get(node.state) ?? [])] }));
     items.sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    return { generatedAt: this.#stamp(), total: items.length, items: items.slice(0, limit) };
+    return { generatedAt: this.#stamp(), total: items.length, items: items.slice(0, limit), ...(c.nodeId !== undefined ? { detail } : {}) };
   }
 
   runtimeTrace(options = {}) {

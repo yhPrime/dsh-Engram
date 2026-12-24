@@ -64,7 +64,7 @@ export const INDEX_ENGINE_METHODS = deepFreeze([
   'searchSemantic', 'expandNeighbors', 'stats',
 ]);
 export const DISCLOSURE_GATE_METHODS = deepFreeze(['status', 'propose', 'open', 'find', 'read', 'feedback']);
-export const SLEEP_RUNTIME_METHODS = deepFreeze(['status', 'getCursor', 'run']);
+export const SLEEP_RUNTIME_METHODS = deepFreeze(['status', 'getCursor', 'run', 'skillProvenance']);
 export const VIEW_API_METHODS = deepFreeze(['overview', 'starMap', 'knowledgeTree', 'inbox', 'skillManager', 'runtimeTrace', 'controls', 'getView']);
 export const UI_SHELL_METHODS = deepFreeze(['bootstrap', 'getView', 'listContributions', 'registerContribution']);
 export const COMMAND_API_METHODS = deepFreeze(['listActions', 'execute']);

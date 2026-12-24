@@ -113,6 +113,14 @@ export class SleepRuntime {
     return this.#cursorOf(sourceId);
   }
 
+  /** Read-only provenance for a skill node referenced by sleep items. Never writes; null when no sleep item references the node. */
+  skillProvenance(nodeId) {
+    if (!text(nodeId)) throw new SleepRuntimeError('SLEEP_INVALID', 'nodeId must be a non-empty string');
+    const row = this.#store.get("SELECT source_id, batch_id, item_index, kind, status, node_id, dedupe_key, created_at FROM engram_sleep_items WHERE node_id = ? AND kind = 'skill' ORDER BY created_at ASC, batch_id ASC, item_index ASC LIMIT 1", nodeId);
+    if (!row) return null;
+    return Object.freeze({ origin: 'sleep', nodeId: row.node_id, sourceId: row.source_id, batchId: row.batch_id, itemIndex: row.item_index, kind: row.kind, status: row.status, dedupeKey: row.dedupe_key ?? null, createdAt: row.created_at });
+  }
+
   #recordFailure(sourceId, batchId, itemIndex, kind, error, dedupeKey, createdAt) {
     const info = errorInfo(error);
     this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, kind ?? 'unknown', 'failed', null, dedupeKey ?? null, info.code, info.message, createdAt);

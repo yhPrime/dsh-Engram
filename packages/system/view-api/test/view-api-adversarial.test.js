@@ -220,7 +220,7 @@ test('exact DTO shapes, titles, shapes, theme ids and edges for starMap/knowledg
   const inboxById = new Map(inbox.items.map((item) => [item.id, item]));
   assert.deepEqual(inboxById.get('mem-1').actions, ['promote', 'reject', 'retire']);
   assert.deepEqual(inboxById.get('exp-1').actions, ['activate', 'retire']);
-  assert.deepEqual(inboxById.get('skill-1').actions, ['activate', 'retire']);
+  assert.deepEqual(inboxById.get('skill-1').actions, [], 'skill drafts are reviewed in the skill studio, never actioned from the inbox');
   assert.equal(inboxById.get('mem-1').theme, 'work');
   assert.equal(inboxById.get('exp-1').theme, null);
   assert.equal(inboxById.get('exp-1').title, 'Experience first line');
@@ -242,7 +242,7 @@ test('exact DTO shapes, titles, shapes, theme ids and edges for starMap/knowledg
   assert.deepEqual(keys(skill), SKILL_ITEM_KEYS);
   assert.deepEqual(skill, { id: 'skill-1', name: 'Skill One', description: 'Skill description one', state: 'draft', revision: 1,
     tags: ['ui', 'k7'], revHash: 'rev-hash-1', files: [{ path: 'SKILL.md', sha256: 'sha-1', size: 42 }],
-    updatedAt: '2026-12-21T00:00:00.000Z', actions: ['activate', 'retire'] });
+    updatedAt: '2026-12-21T00:00:00.000Z', actions: ['activate', 'revise', 'retire'] });
   assert.deepEqual(keys(skill.files[0]), SKILL_FILE_KEYS);
 
   const serialized = JSON.stringify([map, tree, skills]);
@@ -330,7 +330,7 @@ test('every memory/experience/skill state: inbox only returns the four pending p
     'memory.fact:candidate': ['promote', 'reject', 'retire'],
     'experience.lesson:candidate': ['verify', 'retire'],
     'experience.lesson:verified': ['activate', 'retire'],
-    'skill.entry:draft': ['activate', 'retire'],
+    'skill.entry:draft': [],
   };
   for (const item of pending.items) assert.deepEqual(item.actions, expectedInboxActions[item.id]);
   for (const state of memoryStates.filter((s) => s !== 'candidate')) assert.equal(pending.items.some((i) => i.id === 'memory.fact:' + state), false);
@@ -338,7 +338,7 @@ test('every memory/experience/skill state: inbox only returns the four pending p
   for (const state of skillStates.filter((s) => s !== 'draft')) assert.equal(pending.items.some((i) => i.id === 'skill.entry:' + state), false);
 
   const expectedSkillActions = {
-    draft: ['activate', 'retire'], active: ['deprecate', 'retire', 'revise'],
+    draft: ['activate', 'revise', 'retire'], active: ['deprecate', 'retire', 'revise'],
     deprecated: ['retire', 'revise'], retired: ['restore'],
   };
   const skills = env.api.skillManager();

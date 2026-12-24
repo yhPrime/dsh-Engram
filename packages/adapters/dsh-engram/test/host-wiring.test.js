@@ -118,3 +118,73 @@ test('external digest baseline persists changed/missing and accepts a new baseli
   j=await (await resource(false)(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=skill-manager'))).json(); assert.equal(j.view.external.entries[0].status,'changed');
   j=await (await resource(true)(new Request('http://local'+ENGRAM_VIEW_PATH+'?name=skill-manager'))).json(); assert.equal(j.view.external.entries[0].status,'active');
 });
+
+test('skill-manager detail route returns body on demand with local provenance and validates options', async (t) => {
+  const root = fs.mkdtempSync(path.join(TMP, 'engram-skill-detail-'));
+  let rt = await createEngramRuntime({ dataRoot: root });
+  t.after(async () => { try { await rt.dispose(); } catch {} try { fs.rmSync(root, { recursive: true, force: true }); } catch {} });
+  const skill = rt.services.skillPack.draft({ name: 'Detail Route Skill', description: 'Route contract', whenToUse: 'When opening the review pane', tags: ['detail'], body: '## Steps\nHOST_ONLY_BODY_MARKER', userInvocable: true });
+  const resource = createViewResource({ getRuntime: async () => rt });
+  const listResponse = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager'));
+  assert.equal(listResponse.status, 200); const listed = await listResponse.json(); assert.equal(listed.view.data.items.some((item) => Object.hasOwn(item, 'body')), false); assert.equal(Object.hasOwn(listed.view.data, 'detail'), false);
+  const detailResponse = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager&nodeId=' + encodeURIComponent(skill.id)));
+  assert.equal(detailResponse.status, 200); const detail = (await detailResponse.json()).view.data.detail;
+  assert.equal(detail.id, skill.id); assert.equal(detail.whenToUse, 'When opening the review pane'); assert.match(detail.body, /HOST_ONLY_BODY_MARKER/); assert.equal(detail.body.includes('name: "Detail Route Skill"'), false, 'body strips the YAML front matter'); assert.match(detail.markdown, /^---/);
+  assert.deepEqual(detail.provenance, { origin: 'local' });
+  const badTarget = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=controls&nodeId=' + encodeURIComponent(skill.id))); assert.equal(badTarget.status, 400);
+  const emptyTarget = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager&nodeId=')); assert.equal(emptyTarget.status, 400);
+});
+
+test('skill-manager detail route marks unavailable, non-string and empty bodies', async (t) => {
+  const root = fs.mkdtempSync(path.join(TMP, 'engram-skill-body-'));
+  const rt = await createEngramRuntime({ dataRoot: root });
+  t.after(async () => { try { await rt.dispose(); } catch {} try { fs.rmSync(root, { recursive: true, force: true }); } catch {} });
+  const skill = rt.services.skillPack.draft({ name: 'Body Error Skill', description: 'Body contract', body: '## Steps\nBODY_MARKER' });
+  const resource = createViewResource({ getRuntime: async () => rt });
+  const detailOf = async () => (await (await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager&nodeId=' + encodeURIComponent(skill.id)))).json()).view.data.detail;
+  const originalRead = rt.services.skillPack.read.bind(rt.services.skillPack);
+  const normal = await detailOf(); assert.equal(normal.bodyError, undefined); assert.match(normal.body, /BODY_MARKER/);
+  rt.services.skillPack.read = () => { throw new Error('body read exploded'); };
+  let detail = await detailOf(); assert.equal(detail.bodyError, 'SKILL_BODY_UNAVAILABLE'); assert.equal(detail.body, undefined); assert.equal(detail.markdown, undefined);
+  rt.services.skillPack.read = () => ({ content: 42 });
+  detail = await detailOf(); assert.equal(detail.bodyError, 'SKILL_BODY_UNAVAILABLE', 'a non-string body cannot pass as reviewable content');
+  rt.services.skillPack.read = () => ({ content: '---\nname: Empty\n---\n' });
+  detail = await detailOf(); assert.equal(detail.bodyError, 'SKILL_BODY_EMPTY'); assert.equal(String(detail.body).trim(), '');
+  rt.services.skillPack.read = originalRead;
+});
+
+test('skill-manager marks provenance unknown without a sleep service and never swallows provenance failures', async () => {
+  const makeView = (options = {}) => ({ enabled: true, view: 'skill-manager', data: { items: [{ id: 'skill-x', name: 'X', state: 'draft', revision: 1 }], ...(options.nodeId ? { detail: { id: 'skill-x', name: 'X', state: 'draft', revision: 1, actions: ['activate', 'revise'] } } : {}) } });
+  const services = { clientAdapter: { getView: (name, options = {}) => makeView(options) }, skillPack: { read: () => ({ content: '---\nname: X\n---\n\nBODY_HERE' }) } };
+  const resource = createViewResource({ getRuntime: async () => ({ services }) });
+  let response = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager'));
+  assert.equal(response.status, 200); let json = await response.json();
+  assert.equal(json.view.data.items[0].origin, 'unknown', 'a missing sleep service must not be reported as a local manual create');
+  response = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager&nodeId=skill-x'));
+  json = await response.json(); assert.deepEqual(json.view.data.detail.provenance, { origin: 'unknown' }); assert.match(json.view.data.detail.body, /BODY_HERE/);
+  const failing = { clientAdapter: services.clientAdapter, skillPack: services.skillPack, sleepRuntime: { skillProvenance() { throw new Error('provenance store unavailable'); } } };
+  const failingResource = createViewResource({ getRuntime: async () => ({ services: failing }) });
+  response = await failingResource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager'));
+  assert.equal(response.status, 500, 'provenance lookup errors surface as a failed view'); json = await response.json(); assert.equal(json.ok, false); assert.equal(json.error, 'ENGRAM_VIEW_FAILED');
+  response = await failingResource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager&nodeId=skill-x'));
+  assert.equal(response.status, 500, 'detail provenance lookup errors are not swallowed as local or unknown');
+});
+
+test('skill-manager reads provenance written by a real sleep run through the sleep-runtime service', async (t) => {
+  const root = fs.mkdtempSync(path.join(TMP, 'engram-skill-sleep-prov-'));
+  const source = { async listCompleted() { return [{ id: 'batch-live', cursor: 'c1', completed: true }]; } };
+  const extractor = { async extract() { return { items: [{ kind: 'skill', data: { name: 'Slept Skill', description: 'from sleep', body: '## Steps\nSLEEP_REAL_MARKER' } }], model: 'fixture-model' }; } };
+  const rt = await createEngramRuntime({ dataRoot: root, sleepConfig: { source, extractor } });
+  t.after(async () => { try { await rt.dispose(); } catch {} try { fs.rmSync(root, { recursive: true, force: true }); } catch {} });
+  const run = await rt.services.sleepRuntime.run({ trigger: 'manual' });
+  assert.equal(run.status, 'succeeded'); assert.equal(run.items.created, 1);
+  const row = rt.services.sqliteStore.get("SELECT node_id FROM engram_sleep_items WHERE kind = 'skill' AND status = 'created'");
+  assert.ok(row && row.node_id);
+  const resource = createViewResource({ getRuntime: async () => rt });
+  let json = await (await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager'))).json();
+  const item = json.view.data.items.find((entry) => entry.id === row.node_id); assert.ok(item); assert.equal(item.origin, 'sleep');
+  json = await (await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=skill-manager&nodeId=' + encodeURIComponent(row.node_id)))).json();
+  const detail = json.view.data.detail;
+  assert.equal(detail.provenance.origin, 'sleep'); assert.equal(detail.provenance.sourceId, 'session'); assert.equal(detail.provenance.batchId, 'batch-live'); assert.equal(detail.provenance.itemIndex, 0); assert.equal(detail.provenance.kind, 'skill'); assert.equal(detail.provenance.status, 'created'); assert.equal(typeof detail.provenance.dedupeKey, 'string'); assert.ok(detail.provenance.createdAt);
+  assert.match(detail.body, /SLEEP_REAL_MARKER/);
+});

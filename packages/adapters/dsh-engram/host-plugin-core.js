@@ -24,20 +24,48 @@ function json(status, payload) { return new Response(JSON.stringify(payload), { 
 export function readExternalDigestState(file) { return readExternalState(file)?.digests ?? null; }
 export function writeExternalDigestState(file, digests) { const prev = readExternalState(file); return writeExternalState(file, { digests, ignored: prev?.ignored ?? [], disabled: prev?.disabled ?? [] }); }
 
+/** Sleep owns the engram_sleep_items schema; the host only consumes its read-only service. */
+function readSkillProvenance(rt, nodeId) {
+  const service = rt.services ? rt.services.sleepRuntime : null;
+  if (!service || typeof service.skillProvenance !== 'function') return { origin: 'unknown' };
+  const record = service.skillProvenance(nodeId);
+  if (!record) return { origin: 'local' };
+  const { origin: _ignored, ...rest } = record;
+  return { origin: 'sleep', ...rest };
+}
+
 /** Authenticated read-only View JSON route; no command/state mutation here. */
 export function createViewResource({ getRuntime, external = {} }) {
   return async (request) => {
-    let name;
-    try { name = new URL(request.url).searchParams.get('name'); } catch { return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_URL' }); }
+    let name; let nodeId = null;
+    try { const url = new URL(request.url); name = url.searchParams.get('name'); nodeId = url.searchParams.get('nodeId'); } catch { return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_URL' }); }
     if (!name || !WORKBENCH_VIEWS.has(name)) return json(400, { ok: false, error: 'ENGRAM_VIEW_UNKNOWN' });
+    if (nodeId !== null && (name !== 'skill-manager' || nodeId.trim().length === 0)) return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_OPTIONS' });
     try {
       const rt = await getRuntime();
       if (!rt) return json(503, { ok: false, error: 'ENGRAM_RUNTIME_NOT_READY' });
-      const view = rt.services.clientAdapter.getView(name, {}) ?? null;
+      const view = rt.services.clientAdapter.getView(name, nodeId === null ? {} : { nodeId }) ?? null;
       let viewOut = view;
+      if (name === 'skill-manager' && viewOut && typeof viewOut === 'object' && viewOut.enabled !== false && viewOut.data && Array.isArray(viewOut.data.items)) {
+        viewOut = { ...viewOut, data: { ...viewOut.data, items: viewOut.data.items.map((item) => ({ ...item, origin: readSkillProvenance(rt, item.id).origin })) } };
+      }
       if (name === 'skill-manager' && Array.isArray(external.roots) && external.roots.length > 0) {
         const state = externalStateFor(external);
-        viewOut = view && typeof view === 'object' ? { ...view, external: { ...state, actions: EXTERNAL_SKILL_ACTIONS } } : view;
+        viewOut = viewOut && typeof viewOut === 'object' ? { ...viewOut, external: { ...state, actions: EXTERNAL_SKILL_ACTIONS } } : viewOut;
+      }
+      if (name === 'skill-manager' && nodeId !== null && viewOut && typeof viewOut === 'object' && viewOut.enabled !== false && viewOut.data && viewOut.data.detail) {
+        const detail = { ...viewOut.data.detail };
+        try {
+          const read = rt.services.skillPack.read({ nodeId });
+          const document = read ? read.content : null;
+          if (typeof document === 'string') {
+            const match = document.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n(?:\r?\n)?/);
+            const body = match ? document.slice(match[0].length) : document;
+            detail.markdown = document; detail.body = body;
+            if (body.trim().length === 0) detail.bodyError = 'SKILL_BODY_EMPTY';
+          } else detail.bodyError = 'SKILL_BODY_UNAVAILABLE';
+        } catch { detail.bodyError = 'SKILL_BODY_UNAVAILABLE'; }
+        viewOut = { ...viewOut, data: { ...viewOut.data, detail: { ...detail, provenance: readSkillProvenance(rt, nodeId) } } };
       }
       if (name === 'star-map' && view && typeof view === 'object' && view.enabled !== false) {
         const hub = rt.services.featureSwitches;

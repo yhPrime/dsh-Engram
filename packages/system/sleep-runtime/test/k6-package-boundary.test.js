@@ -297,8 +297,8 @@ test('public K6 export surface resolves by package name, matches by-path imports
   const contracts = await import('engram-contracts');
   assert.deepEqual(contracts.SLEEP_RUNTIME_CONTRACT, { id: 'engram.sleep.runtime', version: '1.0.0' });
   assert.ok(Object.isFrozen(contracts.SLEEP_RUNTIME_CONTRACT));
-  assert.deepEqual([...contracts.SLEEP_RUNTIME_METHODS], ['status', 'getCursor', 'run']);
-  assert.equal(contracts.SLEEP_RUNTIME_METHODS.length, 3);
+  assert.deepEqual([...contracts.SLEEP_RUNTIME_METHODS], ['status', 'getCursor', 'run', 'skillProvenance']);
+  assert.equal(contracts.SLEEP_RUNTIME_METHODS.length, 4);
   assert.ok(Object.isFrozen(contracts.SLEEP_RUNTIME_METHODS));
   assert.throws(() => { contracts.SLEEP_RUNTIME_METHODS.push('extra'); }, TypeError);
   assert.deepEqual(contracts.K6_CONTRACTS, [contracts.SLEEP_RUNTIME_CONTRACT]);
