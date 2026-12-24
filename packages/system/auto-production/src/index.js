@@ -6,6 +6,7 @@ export {
 } from './event-journal.js';
 export {
   AutoProductionRuntime, CaptureRuntime, AUTO_PRODUCTION_CONFIG_KEYS, normalizeCanonicalEvent,
+  MODEL_TOOL_EXTRACTOR_ID, MODEL_TOOL_POLICY_VERSION,
 } from './capture-runtime.js';
 export {
   autoProductionPlugin, AUTO_PRODUCTION_SERVICE, registerAutoProductionDefinition,

@@ -104,7 +104,7 @@ test('plugin exposes frozen-period own service methods, injects only sqliteStore
   const record = b.kernel.healthSnapshot().find((entry) => entry.name === 'auto-production');
   assert.equal(record.state, 'active', 'auto-production plugin is active');
   assert.ok(b.auto, 'autoProduction service is provided');
-  const methods = ['observe', 'enqueueHot', 'flushHot', 'runCold', 'status', 'getCursor'];
+  const methods = ['observe', 'enqueueHot', 'enqueueCandidate', 'flushHot', 'runCold', 'status', 'getCursor'];
   for (const method of methods) {
     assert.equal(typeof b.auto[method], 'function', method);
     const descriptor = Object.getOwnPropertyDescriptor(b.auto, method);

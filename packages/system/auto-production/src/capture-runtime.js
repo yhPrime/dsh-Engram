@@ -12,6 +12,10 @@ export const AUTO_PRODUCTION_CONFIG_KEYS = Object.freeze([
   'extractor', 'extractorId', 'policyVersion', 'now', 'leaseMs', 'backoffBaseMs', 'backoffMaxMs',
   'maxAttempts', 'defaultLimit', 'maxLimit',
 ]);
+export const MODEL_TOOL_EXTRACTOR_ID = 'model-tool';
+export const MODEL_TOOL_POLICY_VERSION = 'model-tool-v0';
+const MODEL_TOOL_SESSION_ID = 'model-tool';
+const MODEL_TOOL_OPERATIONS = new Set(['remember', 'correct', 'forget']);
 
 const EVENT_INPUT_KEYS = new Set([
   'eventId', 'sessionId', 'seq', 'occurredAt', 'time', 'timestamp', 'kind', 'actorRole',
@@ -294,6 +298,7 @@ export class AutoProductionRuntime {
     Object.defineProperties(this, {
       observe: { value: (canonicalEvent) => this.#observe(canonicalEvent), enumerable: false, writable: false, configurable: false },
       enqueueHot: { value: (input) => this.#enqueueHot(input), enumerable: false, writable: false, configurable: false },
+      enqueueCandidate: { value: (input) => this.#enqueueCandidate(input), enumerable: false, writable: false, configurable: false },
       flushHot: { value: (options) => this.#flushHot(options), enumerable: false, writable: false, configurable: false },
       runCold: { value: (input) => this.#runCold(input), enumerable: false, writable: false, configurable: false },
       status: { value: () => this.#status(), enumerable: false, writable: false, configurable: false },
@@ -348,6 +353,51 @@ export class AutoProductionRuntime {
     return { status: 'ok', sessionId, throughSeq: result.throughSeq, queued: result.queued, hotPending: result.hotPending };
   }
 
+  #enqueueCandidate(input) {
+    if (!this.#isEnabled()) return this.#paused({ accepted: false, candidateId: null });
+    if (!isPlainObject(input)) throw bad('enqueueCandidate input must be an object');
+    for (const key of Object.keys(input)) if (!['kind', 'operation', 'data', 'canonicalKey'].includes(key)) throw bad('unknown enqueueCandidate field');
+    if (input.kind !== 'memory') throw bad('enqueueCandidate kind must be memory');
+    if (typeof input.operation !== 'string' || !MODEL_TOOL_OPERATIONS.has(input.operation)) throw bad('enqueueCandidate operation must be remember, correct or forget');
+    if (!isPlainObject(input.data)) throw bad('enqueueCandidate data must be an object');
+    for (const key of Object.keys(input.data)) if (!['text', 'kind'].includes(key)) throw bad('unknown enqueueCandidate data field');
+    if (input.data.kind !== 'preference') throw bad('enqueueCandidate data.kind must be preference');
+    if (!hasText(input.data.text) || [...input.data.text.trim()].length > 4000) throw bad('enqueueCandidate data.text must be 1..4000 characters');
+    if (input.canonicalKey !== undefined && input.canonicalKey !== null
+      && (typeof input.canonicalKey !== 'string' || input.canonicalKey.length > 512 || CONTROL_CHARS.test(input.canonicalKey))) {
+      throw bad('enqueueCandidate canonicalKey must be a string up to 512 characters');
+    }
+    this.#ensureReady();
+    return this.#store.transaction(() => {
+      const latest = this.#store.get('SELECT COALESCE(MAX(seq), 0) AS max_seq FROM engram_auto_events WHERE session_id = ?', MODEL_TOOL_SESSION_ID);
+      const seq = latest.max_seq + 1;
+      const nowMs = this.#nowMs();
+      const timestamp = new Date(nowMs).toISOString();
+      const event = {
+        eventId: MODEL_TOOL_SESSION_ID + ':' + seq, sessionId: MODEL_TOOL_SESSION_ID, seq, occurredAt: timestamp,
+        kind: 'model.tool.call', actorRole: 'assistant', payloadRef: 'model-tool:' + input.operation,
+        projectId: null, taskId: null, turnId: null, sourceKind: MODEL_TOOL_SESSION_ID,
+      };
+      const raw = {
+        kind: 'memory', operation: input.operation,
+        data: { text: input.data.text.trim(), kind: 'preference' },
+        ...(typeof input.canonicalKey === 'string' && input.canonicalKey !== '' ? { canonicalKey: input.canonicalKey } : {}),
+      };
+      const candidate = this.#normalizeCandidate(raw, event, 0, new Set(), { extractor: MODEL_TOOL_EXTRACTOR_ID, policyVersion: MODEL_TOOL_POLICY_VERSION });
+      this.#store.run(
+        'INSERT INTO engram_auto_events(event_id,session_id,seq,occurred_at,kind,actor_role,payload_ref,event_text,project_id,task_id,turn_id,source_kind,event_hash,ingested_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        event.eventId, event.sessionId, event.seq, event.occurredAt, event.kind, event.actorRole, event.payloadRef, null,
+        event.projectId, event.taskId, event.turnId, event.sourceKind, sha256(canonicalJson(event)), timestamp,
+      );
+      this.#store.run(
+        'INSERT INTO engram_auto_candidates(candidate_id,batch_id,event_id,session_id,seq,kind,data_json,operation,canonical_key,source_refs_json,independence_key,observed_outcome,extractor,policy_version,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        candidate.candidateId, 'batch:' + event.eventId, event.eventId, event.sessionId, event.seq, candidate.kind, candidate.dataJson, candidate.operation,
+        candidate.canonicalKey, JSON.stringify(candidate.sourceRefs), candidate.independenceKey, candidate.observedOutcome, candidate.extractor, candidate.policyVersion, timestamp,
+      );
+      return candidate.candidateId;
+    });
+  }
+
   async #invokeExtractor(mode, context) {
     const source = this.#extractor;
     let fn;
@@ -375,7 +425,7 @@ export class AutoProductionRuntime {
     throw new AutoProductionError('AUTO_EXTRACTOR_INVALID', 'extractor must return an array of candidates or {items: []}', { permanent: true });
   }
 
-  #normalizeCandidate(raw, event, index, seenIds) {
+  #normalizeCandidate(raw, event, index, seenIds, attribution = null) {
     if (!isPlainObject(raw)) throw candidateError('AUTO_CANDIDATE_INVALID', 'candidate at index ' + index + ' must be an object');
     for (const key of Object.keys(raw)) if (!CANDIDATE_ITEM_FIELDS.includes(key)) throw candidateError('AUTO_CANDIDATE_INVALID', 'unknown candidate field at candidate index ' + index);
     let candidateId;
@@ -427,7 +477,7 @@ export class AutoProductionRuntime {
     // extractor and policyVersion are runtime-stamped attribution, never trusted from extractor output.
     return {
       candidateId, kind, dataJson, operation, canonicalKey, sourceRefs, independenceKey, observedOutcome,
-      extractor: this.#extractorId, policyVersion: this.#policyVersion,
+      extractor: attribution?.extractor ?? this.#extractorId, policyVersion: attribution?.policyVersion ?? this.#policyVersion,
     };
   }
 
