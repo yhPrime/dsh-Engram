@@ -11,10 +11,11 @@ function makeGate() {
 function makeSleep() { const calls=[]; return { calls, status: () => ({ enabled: true, sourceConfigured: true }), run: (input) => ({ run: 'ok', input, calls }) }; }
 const ARGS = Object.freeze({ marker: 1 });
 function cErr(code) { return (error) => error instanceof ServerAdapterError && error.code === code; }
+const ORGANIZE_PAUSED = { status: 'paused', enabled: false, available: false, code: 'SERVER_ORGANIZE_UNAVAILABLE', reason: 'autoProduction, graphOrganize and memoryPack are required' };
 
 test('status combines only read snapshots; all disclosure methods delegate input/result references unchanged', () => {
   const gate = makeGate(); const sleep = makeSleep(); const a = new ServerAdapter({ disclosureGate: gate, sleepRuntime: sleep });
-  assert.deepEqual(a.status(), { disclosure: { tier: 0, enabled: true }, sleep: { enabled: true, sourceConfigured: true } });
+  assert.deepEqual(a.status(), { disclosure: { tier: 0, enabled: true }, sleep: { enabled: true, sourceConfigured: true }, organize: ORGANIZE_PAUSED });
   for (const m of ['propose','open','find','read','feedback']) { const args = { [m]: true }; const out = a[m](args); assert.equal(out.method, m); assert.equal(out.args, args); assert.equal(gate.calls.at(-1).input, args); }
   const err = new Error('gate-level'); assert.throws(() => a.feedback({ __throw: err }), (e) => e === err);
   assert.equal(a.callTool('engram_find', { intent: 'q' }).method, 'find'); assert.equal(a.callTool('engram_open', { ref: 'r' }).method, 'open'); assert.equal(a.callTool('engram_read', { ref: 'r', full: true }).method, 'read'); assert.equal(a.callTool('engram_feedback', { ref: 'r', outcome: 'helped' }).method, 'feedback');
@@ -33,7 +34,8 @@ test('sleep defaults to manual without mutating input; sessionEnded forces sessi
 
 test('tool catalog is exact, fresh, copy-safe and map-based against prototype names', () => {
   const a = new ServerAdapter({ disclosureGate: makeGate(), sleepRuntime: makeSleep() });
-  const tools = a.listTools(); assert.deepEqual(tools.map((t) => t.name), [...SERVER_TOOL_NAMES]);
+  assert.deepEqual([...SERVER_TOOL_NAMES], ['engram_find','engram_open','engram_read','engram_feedback','engram_sleep','engram_remember','engram_correct','engram_forget']);
+  const tools = a.listTools(); assert.deepEqual(tools.map((t) => t.name), [...SERVER_TOOL_NAMES].slice(0, 5));
   assert.deepEqual(tools.map((t) => t.name), ['engram_find','engram_open','engram_read','engram_feedback','engram_sleep']);
   assert.deepEqual(Object.keys(tools[2].parameters), ['ref','full','sections','file']); assert.equal(tools[0].parameters.intent.required, true);
   tools[0].description = 'hacked'; tools[0].parameters.intent.type = 'number'; const again = a.listTools(); assert.notEqual(again[0].description, 'hacked'); assert.equal(again[0].parameters.intent.type, 'string');
@@ -45,7 +47,7 @@ test('buildToolDefinitions passes five specs to the host defineTool and execute 
   const gate = makeGate(); const sleep = makeSleep(); const a = new ServerAdapter({ disclosureGate: gate, sleepRuntime: sleep });
   const seen = []; const defineTool = (spec) => { seen.push(spec); return { ...spec, isDefined: true }; };
   const defs = a.buildToolDefinitions(defineTool); assert.equal(defs.length, 5); assert.equal(seen.length, 5); assert.ok(defs.every((d) => d.isDefined));
-  assert.deepEqual(seen.map((d) => d.name), [...SERVER_TOOL_NAMES]);
+  assert.deepEqual(seen.map((d) => d.name), [...SERVER_TOOL_NAMES].slice(0, 5));
   for (const d of seen) { assert.equal(typeof d.execute, 'function'); assert.equal(typeof d.output.render, 'function'); assert.deepEqual(d.output.schema, { type: 'object', additionalProperties: true }); assert.deepEqual(d.output.render({}, { ok: true }), [{ type: 'text', text: '{"ok":true}' }]); }
   const findDef = defs.find((d) => d.name === 'engram_find'); const got = await findDef.execute({ intent: 'where' }, {}); assert.equal(got.method, 'find');
   const sleepDef = defs.find((d) => d.name === 'engram_sleep'); assert.equal((await sleepDef.execute({ trigger: 'session-end' }, {})).input.trigger, 'session-end');
@@ -60,6 +62,7 @@ test('without sleepRuntime the adapter stays available for recall with four tool
   assert.deepEqual(a.status(), {
     disclosure: { tier: 0, enabled: true },
     sleep: { status: 'paused', enabled: false, code: 'SERVER_SLEEP_UNAVAILABLE', reason: 'sleepRuntime is unavailable' },
+    organize: ORGANIZE_PAUSED,
   });
   assert.deepEqual(a.listTools().map((tool) => tool.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback']);
   assert.equal(a.listTools().some((tool) => tool.name === 'engram_sleep'), false);

@@ -17,6 +17,8 @@ const GATE_METHODS = Object.freeze(['status', ...GATE_DELEGATES]);
 const SLEEP_METHODS = Object.freeze(['status', 'run']);
 const EXPECTED_METHODS = Object.freeze(['status', 'propose', 'open', 'find', 'read', 'feedback', 'runSleep', 'sessionEnded', 'listTools', 'buildToolDefinitions', 'callTool']);
 const EXPECTED_TOOLS = Object.freeze(['engram_find', 'engram_open', 'engram_read', 'engram_feedback', 'engram_sleep']);
+const EXPECTED_SERVER_TOOLS = Object.freeze([...EXPECTED_TOOLS, 'engram_remember', 'engram_correct', 'engram_forget']);
+const ORGANIZE_PAUSED = Object.freeze({ status: 'paused', enabled: false, available: false, code: 'SERVER_ORGANIZE_UNAVAILABLE', reason: 'autoProduction, graphOrganize and memoryPack are required' });
 const EXPECTED_PARAMS = Object.freeze({
   engram_find: Object.freeze({ intent: Object.freeze({ type: 'string', required: true }) }),
   engram_open: Object.freeze({ ref: Object.freeze({ type: 'string', required: true }) }),
@@ -113,7 +115,7 @@ test('public surface matches engram.server.adapter: exact exports, frozen 11-met
   assert.equal(own(undefinedDetails, 'details'), false);
 
   assert.equal(Object.isFrozen(SERVER_TOOL_NAMES), true);
-  assert.deepEqual([...SERVER_TOOL_NAMES], [...EXPECTED_TOOLS]);
+  assert.deepEqual([...SERVER_TOOL_NAMES], [...EXPECTED_SERVER_TOOLS]);
   assert.throws(() => { SERVER_TOOL_NAMES.push('engram_extra'); }, TypeError);
   assert.equal(SERVER_ADAPTER_SERVICE, 'serverAdapter');
 });
@@ -123,7 +125,7 @@ test('status() is a read-only composition: exactly one status call per service, 
   const sleepStatus = { enabled: true, sourceConfigured: false };
   const { adapter, gate, sleep } = makeAdapter({ status: () => disclosureStatus }, { status: () => sleepStatus });
   const out = adapter.status();
-  assert.deepEqual(out, { disclosure: disclosureStatus, sleep: sleepStatus });
+  assert.deepEqual(out, { disclosure: disclosureStatus, sleep: sleepStatus, organize: ORGANIZE_PAUSED });
   assert.equal(out.disclosure, disclosureStatus, 'status delegates to disclosureGate.status() unchanged');
   assert.equal(out.sleep, sleepStatus, 'status delegates to sleepRuntime.status() unchanged');
   assert.equal(gate.calls.length, 1);
@@ -439,7 +441,7 @@ test('listTools returns five exact, fresh descriptors with fully deep-copied par
   assert.ok(Array.isArray(tools));
   assert.equal(tools.length, 5);
   assert.deepEqual(tools.map((tool) => tool.name), [...EXPECTED_TOOLS]);
-  assert.deepEqual(tools.map((tool) => tool.name), [...SERVER_TOOL_NAMES]);
+  assert.deepEqual(tools.map((tool) => tool.name), [...SERVER_TOOL_NAMES].filter((name) => EXPECTED_TOOLS.includes(name)));
   assert.equal(gate.calls.length + sleep.calls.length, 0, 'listing tools performs no dependency calls');
 
   for (const tool of tools) {
@@ -742,7 +744,7 @@ test('constructor rejects every missing or non-function disclosure dependency an
   const sleep = new Sleep();
   const adapter = new ServerAdapter({ disclosureGate: gate, sleepRuntime: sleep });
   const input = { intent: 'proto' };
-  assert.deepEqual(adapter.status(), { disclosure: { tier: 1 }, sleep: { enabled: false } });
+  assert.deepEqual(adapter.status(), { disclosure: { tier: 1 }, sleep: { enabled: false }, organize: ORGANIZE_PAUSED });
   assert.deepEqual(adapter.find(input), { found: input });
   assert.equal(gate.calls.at(-1)[1], input);
   assert.deepEqual(adapter.runSleep({ sourceId: 's' }), { ran: { sourceId: 's', trigger: 'manual' } });
@@ -752,7 +754,7 @@ test('constructor rejects every missing or non-function disclosure dependency an
 test('serverAdapterPlugin requires disclosureGate, declares optional sleepRuntime and apply provides one wired ServerAdapter', () => {
   assert.equal(serverAdapterPlugin.name, 'server-adapter');
   assert.deepEqual([...serverAdapterPlugin.inject], ['disclosureGate']);
-  assert.deepEqual([...serverAdapterPlugin.optional], ['sleepRuntime']);
+  assert.deepEqual([...serverAdapterPlugin.optional], ['sleepRuntime', 'autoProduction', 'graphOrganize', 'memoryPack']);
   assert.equal(typeof serverAdapterPlugin.apply, 'function');
   assert.equal(SERVER_ADAPTER_SERVICE, 'serverAdapter');
 

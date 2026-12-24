@@ -49,7 +49,9 @@ const EXPECTED_IMPORTS = {
   'server-adapter.js': [],
 };
 const EXPECTED_METHODS = ['status', 'propose', 'open', 'find', 'read', 'feedback', 'runSleep', 'sessionEnded', 'listTools', 'buildToolDefinitions', 'callTool'];
-const EXPECTED_TOOL_NAMES = ['engram_find', 'engram_open', 'engram_read', 'engram_feedback', 'engram_sleep'];
+const EXPECTED_TOOL_NAMES = ['engram_find', 'engram_open', 'engram_read', 'engram_feedback', 'engram_sleep', 'engram_remember', 'engram_correct', 'engram_forget'];
+const LEGACY_TOOL_NAMES = EXPECTED_TOOL_NAMES.slice(0, 5);
+const ORGANIZE_PAUSED = { status: 'paused', enabled: false, available: false, code: 'SERVER_ORGANIZE_UNAVAILABLE', reason: 'autoProduction, graphOrganize and memoryPack are required' };
 const FORBIDDEN_DEPENDENCIES = ['engram-sqlite-store', 'engram-gam-graph', 'engram-governance', 'engram-write-gate', 'engram-kernel', 'engram-ui-shell', 'engram-view-api', 'engram-command-api', 'engram-memory-pack', 'engram-experience-pack', 'engram-skill-pack', 'engram-index-engine', 'engram-embedding-local', 'engram-content-fs', 'engram-feature-switch-hub', 'engram-schema-registry'];
 const BANNED_TOKENS = new Set(['sqlite', 'SQLite', 'DatabaseSync', 'sqliteStore', 'gamGraph', 'gam', 'GAM', 'writeGate', 'governance', 'fetch', 'XMLHttpRequest', 'WebSocket', 'setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'nextTick', 'child_process', 'spawn', 'execFile', 'process', 'Buffer', 'require', 'eval', 'Function', 'window', 'document', 'navigator', 'dsh', 'DSH']);
 
@@ -255,7 +257,7 @@ test('public exports, prototype and contracts agree; serverAdapterPlugin is the 
   const plugin = mod.serverAdapterPlugin;
   assert.equal(plugin.name, 'server-adapter');
   assert.deepEqual([...plugin.inject], ['disclosureGate']);
-  assert.deepEqual([...plugin.optional], ['sleepRuntime']);
+  assert.deepEqual([...plugin.optional], ['sleepRuntime', 'autoProduction', 'graphOrganize', 'memoryPack']);
   assert.equal(typeof plugin.apply, 'function');
   assert.deepEqual(Object.keys(plugin).sort(), ['apply', 'inject', 'name', 'optional']);
 
@@ -276,7 +278,7 @@ test('public exports, prototype and contracts agree; serverAdapterPlugin is the 
   assert.equal(provided[0][0], 'serverAdapter');
   assert.ok(provided[0][1] instanceof mod.ServerAdapter);
   const adapter = provided[0][1];
-  assert.deepEqual(adapter.status(), { disclosure: { tier: 0 }, sleep: { enabled: true } });
+  assert.deepEqual(adapter.status(), { disclosure: { tier: 0 }, sleep: { enabled: true }, organize: ORGANIZE_PAUSED });
   assert.deepEqual(adapter.callTool('engram_find', { intent: 'x' }), { method: 'find', input: { intent: 'x' } });
   assert.deepEqual(adapter.callTool('engram_open', { ref: 'r' }), { method: 'open', input: { ref: 'r' } });
   assert.deepEqual(adapter.callTool('engram_read', { ref: 'r', full: true }), { method: 'read', input: { ref: 'r', full: true } });
@@ -317,12 +319,12 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   const plan = readFileSync(PLAN_PATH, 'utf8');
   for (const needle of [
     'engram-server-adapter · K8a', 'Host-facing Server Adapter', 'K8b', 'serverAdapterPlugin', 'serverAdapter',
-    'injects `disclosureGate` and declares optional `sleepRuntime`', 'engram.server.adapter',
+    'injects `disclosureGate` and declares optional `sleepRuntime`, `autoProduction`, `graphOrganize`, `memoryPack`', 'engram.server.adapter',
     'status, propose, open, find, read, feedback, runSleep, sessionEnded, listTools, buildToolDefinitions, callTool',
-    'SERVER_INVALID', 'SERVER_TOOL_UNKNOWN', 'SERVER_SLEEP_UNAVAILABLE', 'status()', 'always calls disclosureGate.status() once and returns', 'When sleepRuntime is available it calls sleepRuntime.status() once and returns that snapshot', 'disclosure, sleep', '(read only)',
+    'SERVER_INVALID', 'SERVER_TOOL_UNKNOWN', 'SERVER_SLEEP_UNAVAILABLE', 'SERVER_ORGANIZE_UNAVAILABLE', 'status()', 'always calls disclosureGate.status() once and returns', 'When sleepRuntime is available it calls sleepRuntime.status() once and returns that snapshot', 'disclosure, sleep', '(read only)',
     'no DSH imports, hooks, routes or slot code', 'writes no prompt or transcript',
     "runSleep({trigger?='manual',...})", 'sessionEnded(input)', 'mirrors the same input but forces trigger', 'session-end',
-    'copies of frozen model-tool descriptors', 'five descriptors', 'four descriptors', 'engram_sleep({trigger?})', 'Without sleepRuntime: four descriptors; `engram_sleep` is not registered', 'calls the supplied DSH', 'helper once per available descriptor',
+    'copies of frozen model-tool descriptors', 'A concrete adapter always exposes four descriptors', 'without sleepRuntime `engram_sleep` is not registered', 'engram_sleep({trigger?})', 'engram_remember({text,canonicalKey?})', 'engram_correct({text,canonicalKey?})', 'engram_forget({text,canonicalKey?})', 'calls the supplied DSH', 'helper once per available descriptor',
     "{schema:{type:'object',additionalProperties:true},render:(_args,v)=>[{type:'text',text:JSON.stringify(v)}]}",
     'A missing/non-function defineTool', 'Map whitelist only', 'Unknown/prototype names',
     'no direct SQLite/GAM access, no timers/network', 'No official skill consumer is replaced here',
@@ -347,12 +349,12 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
     sleepRuntime: { status: noop, run: noop },
   });
   const tools = adapter.listTools();
-  assert.deepEqual(tools.map((tool) => tool.name), EXPECTED_TOOL_NAMES);
+  assert.deepEqual(tools.map((tool) => tool.name), LEGACY_TOOL_NAMES);
   for (const tool of tools) {
     const signature = tool.name + '({' + Object.entries(tool.parameters).map(([key, schema]) => key + (schema.required === true ? '' : '?')).join(',') + '})';
     assert.ok(readme.includes(signature), 'README must document the exact signature derived from listTools(): ' + signature);
   }
-  for (const expectedSignature of ['engram_find({intent})', 'engram_open({ref})', 'engram_read({ref,full?,sections?,file?})', 'engram_feedback({ref,outcome,note?,actor?})', 'engram_sleep({trigger?})']) {
+  for (const expectedSignature of ['engram_find({intent})', 'engram_open({ref})', 'engram_read({ref,full?,sections?,file?})', 'engram_feedback({ref,outcome,note?,actor?})', 'engram_sleep({trigger?})', 'engram_remember({text,canonicalKey?})', 'engram_correct({text,canonicalKey?})', 'engram_forget({text,canonicalKey?})']) {
     assert.ok(readme.includes(expectedSignature), 'README signature: ' + expectedSignature);
   }
   assert.ok(readme.includes('Tool descriptions:'), 'README lists the five tool descriptions');
@@ -428,7 +430,7 @@ test('extracted tarball imports and runs the operation core by package name with
   };
   const sleep = { status() { return { enabled: true }; }, run(i) { calls.push(['run', i]); return { method: 'run', i }; } };
   const adapter = new isolated.ServerAdapter({ disclosureGate: gate, sleepRuntime: sleep });
-  assert.deepEqual(adapter.status(), { disclosure: { tier: 0 }, sleep: { enabled: true } });
+  assert.deepEqual(adapter.status(), { disclosure: { tier: 0 }, sleep: { enabled: true }, organize: ORGANIZE_PAUSED });
   assert.equal(adapter.listTools().length, 5);
   assert.deepEqual(adapter.callTool('engram_find', { intent: 'x' }), { method: 'find' });
   assert.deepEqual(adapter.callTool('engram_sleep', { sourceId: 's' }), { method: 'run', i: { sourceId: 's', trigger: 'manual' } });
@@ -457,5 +459,5 @@ test('extracted tarball imports and runs the operation core by package name with
   const result = spawnSync(process.execPath, ['smoke.mjs'], { cwd: extracted, encoding: 'utf8' });
   assert.equal(result.error, undefined);
   assert.equal(result.status, 0, 'extracted package import failed: ' + result.stderr);
-  assert.equal(result.stdout.trim(), '5 5 5 find manual SERVER_TOOL_UNKNOWN function serverAdapter');
+  assert.equal(result.stdout.trim(), '8 5 5 find manual SERVER_TOOL_UNKNOWN function serverAdapter');
 });
