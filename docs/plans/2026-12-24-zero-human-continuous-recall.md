@@ -310,6 +310,13 @@ src/projector-port.js      ContextProjector 投影实现（内核只登记端口
 4. 全插件缺席矩阵、并发、崩溃、模型不可用、索引损坏、长会话测试。
 5. 真实 dataRoot 复制到隔离根演练，备份 DB/raw/content；派生 index 可重建，不删旧库。
 
+### M0 实测记录（2026-12-24 收口）
+
+- **内核①②**（议程①②）：已实现并签收提交（git `48f50d7`＋`ad06607`；两轮独立复核，P1-1 发现→修复→复验闭合，141/141×3、必败臂验证）。成果：`optional:[...]` 声明、`dependencyTimeoutMs`（默认 30000，0/null 关闭）、超时→`unavailable/missing-dependency`＋`DEPENDENCY_TIMEOUT`、依赖恢复 superseded 重激活、handle/kernel/插件内三入口订阅。
+- **宿主实测**（隔离 DSH 0.3.0-rc.5）：①宿主能一轮内多次触发，当前插件不能（`lastUserMessage` 对空 batch 返回 undefined＋seen 去重）；②**注入持久化、跨步跨轮累积，公开扩展点无 loop request-only 临时入口——「请求级临时注入」当前宿主做不到（硬阻塞）**；T0 新会话零注入成立；`tools/result` 等工具事件可得；`llm/stream` 可作 adopted 观察点；tokenizer 仅固定启发式（4 字符/token）；官方技能消费者停挂在隔离环境经 `--patch` overlay 有效，真实 profile 待授权另验。
+- **四轴现状基线**（HEAD `9c9fe26`，全部实测，证据 `_tmp/m0-baseline/`）：pre-step 自身 0.28ms 空/1.44ms 命中（P50；宿主瀑布 45–49ms 为主）；1k/10k 节点全量 rebuild ≈0.38s/16–20s（单核满载，M1 增量索引的最大动机）；冷启动 ready ≈52ms；缺必需依赖仍等满 ~30s（已显式 unavailable，组合壳应配短超时）；上下文扫描微秒~毫秒级非热点。
+- **待用户拍板（阻塞 w5 与注入方案修订）**：①K8c17 处置＝A1 先行＋冻结给 v3（推荐）／整包过渡／全冻结；②注入方向＝受限持久注入（推荐）／暂缓自动注入。
+
 ### 必测用例摘要
 
 - 功能：remember/correct/forget；同义重复、不同 scope、冲突替代、证据不足；同回合工具错误 A 召回经验 A、随后文件 B 召回项目记忆 B；「继续」沿用任务焦点；更正后旧 ref 失效、新事实立即可见；注入内容不触发二次联想。
@@ -332,7 +339,7 @@ src/projector-port.js      ContextProjector 投影实现（内核只登记端口
 
 | # | 项 | 性质 |
 |---|---|---|
-| 1 | 宿主临时注入可行性（M0 两断言）未实测 | 硬前置；做不到先补宿主端口 |
+| 1 | 宿主临时注入可行性（M0 两断言） | 已实测：公开入口不可行（见 M0 实测记录）；注入方向待用户拍板 |
 | 2 | tokenizer 与预算初值需真实校准 | 护栏初值，M3 校准 |
 | 3 | 内核自建 optional 机制的设计复杂度（与 activation/superseded/health 交互） | 实现风险，夹具先行 |
 | 4 | superseded 重激活会多启动一次 | 已定口径，按 k0-deep-acceptance §5-1 执行 |
@@ -341,6 +348,6 @@ src/projector-port.js      ContextProjector 投影实现（内核只登记端口
 | 7 | 蓝图剩余包清单同步 | 随本计划定稿一并改（§6） |
 | 8 | K8c17 未提交改动与本计划的取舍 | 新计划批准实施时，先只读评估未提交 K8c17 改动如何处置，不擅自 reset（见 `docs/operations/k8c17-pause-handoff.md` §5） |
 | 9 | 真桌面签收与隔离真实 Web 验收 | 收尾门禁 |
-| 10 | 运行效率四轴基线未实测（每轮延迟/后台 CPU/启动/上下文计算） | M0 测基线、M3 冻结预算与断言 |
+| 10 | 运行效率四轴基线 | 已实测（见 M0 实测记录）；M3 冻结预算与断言 |
 
 本计划已定稿（2026-12-24 用户确认）。开发解冻按 `docs/operations/k8c17-pause-handoff.md` 约定：用户明确「继续」后按 §7 顺序实施；实施前不启动服务、不写生产数据。
