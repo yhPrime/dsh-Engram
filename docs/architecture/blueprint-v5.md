@@ -1,6 +1,7 @@
 # 忆痕重构总图 v5（已定稿）
 
 > 2026-12-22 用户确认：“好定了，就按忆痕重构总图 v5 来做，先搞内核。” 本文件是 v5 的文字唯一源；同目录的 `assets/blueprint-v5.html` 是确认时的 HTML 总图快照。
+> 2026-12-24 修订（引擎讨论确认）：界面合并为单一「界面」插件；睡后整理改为按各包门槛自动生效，不设人工审核关卡。
 >
 > 当前实现状态以 `项目信息.md` 为准，不能把本文件的设计当成已交付代码。
 
@@ -9,7 +10,7 @@
 原始线索与证据 → 记忆 → 经验 → 技能 → 使用结果反馈。
 
 - 记忆、经验、技能都在同一张逻辑 GAM 图里：theme、typed node、edge、证据、版本。
-- 分层沉淀不得越级：睡后整理只产候选；经验需要多条独立证据和真实成败；技能草案永不自动成为 active。
+- 分层沉淀不得越级：睡后整理按各包门槛自动生效；经验需要多条独立证据和真实成败；技能草案按技能包门槛自动转正。
 - 这是按 v5 重新建立的内核与插件体系，不是旧插件翻新，也不把旧实现当兼容底座。
 
 ## 2. 自持内核与两个薄适配器
@@ -26,7 +27,7 @@
 
 - **系统插件**：sqlite-store、content-fs、gam-graph、schema-registry、write-gate、disclosure-gate、embedding-local、index-engine、sleep-runtime、view-api、ui-shell、feature-switch hub。
 - **默认领域包**：Memory Pack、Experience Pack、Skill Pack。默认安装，同契约可替换。
-- **UI 功能插件**：star-map、knowledge-tree、inbox、skill-manager、runtime-trace、controls。浏览器不跑 Cordis，通过 Client Adapter 的 contribution registry 挂载，共享 manifest。
+- **界面插件**：单一「界面」插件，内部五个工作面（知识地图/星图、沉淀台、技能管理、运行轨迹、控制台）。浏览器不跑 Cordis，通过 Client Adapter 的 contribution registry 挂载，共享 manifest。
 - **未来包只设计、封存、不实现**：Persona、Image、Video、Emotion、Social、第三方。
 - **独占能力槽**：engram.memory、engram.experience、engram.skill、engram.skill.host；同槽只能一个提供者生效，新包占槽则旧包 shadowed，可显式切回。未来类型使用开放命名空间。
 - **数据归属**：按 typeId + schemaVersion 定义，不归包私有。停包后数据保留为 dormant；替换包必须兼容或带迁移器。
@@ -52,7 +53,7 @@
 
 - 在会话静默/结束、定时或手动时触发；只取游标之后的已完成批次，不碰当前回合。
 - 抽取 → 去重/冲突 → 各包判门槛 → 知识写 GAM → 索引增量。
-- 单飞锁、幂等、失败不丢游标、单条隔离、审计模型与花费。技能只产草案。
+- 单飞锁、幂等、失败不丢游标、单条隔离、审计模型与花费。技能草案按技能包门槛自动转正。
 
 ### 5.2 检索
 
@@ -112,7 +113,7 @@
 
 ## 10. UI 与星图
 
-五个工作面：知识地图/星图（只读）、沉淀台（复核）、技能管理（CRUD/启停）、运行轨迹、控制台。
+五个工作面：知识地图/星图（只读）、沉淀台（复核）、技能管理（CRUD/启停）、运行轨迹、控制台，全部由单一「界面」插件承载。
 
 - **颜色跟主题走**：同主题的记忆、经验、技能节点、连线和光晕同色；类型不能靠颜色区分。
 - **形状表类型**：记忆正八面体，经验立方体，技能正二十面体，主题正十二面体，根正二十面体。

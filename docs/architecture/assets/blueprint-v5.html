@@ -34,7 +34,7 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;
 
 <section class="band"><div class="bh"><h2><b>①</b>宿主只是外圈：DSH 变化最多打到两个薄适配器</h2><span>内层只认 engram.* 端口，不认识 DSH</span></div>
 <div class="hostbar"><b>DSH Host <span style="color:var(--dim);font-weight:400">（会升级、会改 API）</span></b><span>agent loop · hooks · tools · client slots</span></div>
-<div class="vconn"></div><div class="adapterrow"><div class="adapter"><b>Server Adapter · 薄</b><span>唯一触达 ctx / hooks / tools / routes；捕获宿主异常并降级为「集成不可用」</span></div><div class="adapter"><b>Client Adapter · 薄</b><span>唯一触达 DSH slots / locale / theme；UI 功能插件经它挂载</span></div></div>
+<div class="vconn"></div><div class="adapterrow"><div class="adapter"><b>Server Adapter · 薄</b><span>唯一触达 ctx / hooks / tools / routes；捕获宿主异常并降级为「集成不可用」</span></div><div class="adapter"><b>Client Adapter · 薄</b><span>唯一触达 DSH slots / locale / theme；界面插件经它挂载</span></div></div>
 <div class="vconn glow"></div><div class="shell"><b>dsh-engram 外壳</b><span>启动 / 卸载 engram-kernel；不把宿主结构透传进内层</span></div>
 <div class="vconn glow"></div>
 <div class="kernel"><h3>engram-kernel · 内置自持内核 <span>OWNED · VERSIONED · TESTED</span></h3><div class="ksub">以 Cordis 最小核心为蓝本，vendor / 改名 / 裁剪为自有维护；不依赖宿主的 @deepseek-ai/cordis 实例。MIT 归属保留。</div>
@@ -43,7 +43,7 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;
 <div class="grid3">
 <div class="pcol"><h3>领域包 <span>默认安装 · 可替换</span></h3><div class="packlist"><div class="pk"><b>Memory Pack</b><em>事实/偏好/决定类型 · 抽取/冲突 · memory 生命周期 · 视图 · 槽 engram.memory</em></div><div class="pk"><b>Experience Pack</b><em>条件→做法→结果 · 证据+成败门槛 · 验证/弱化/退休 · 槽 engram.experience</em></div><div class="pk"><b>Skill Pack</b><em>技能类型 · 章节/硬约束 · 来源 · CRUD/启停 · 官方加载替换 · 槽 engram.skill(.host)</em></div></div></div>
 <div class="pcol future"><h3>未来包 <span>先设计 · 封存</span></h3><p>Persona（常驻投影）· Image · Video（分段）· Emotion（TTL）· Social（实体/关系/规范）· 第三方。<br>以后直接注册，不改内核；安装即有类型、索引、UI 和开关，卸载数据 dormant。</p></div>
-<div class="pcol"><h3>UI 功能插件 <span>UI-SHELL</span></h3><p>star-map（星图）· knowledge-tree · inbox（沉淀台）· skill-manager（技能管理）· runtime-trace · controls（控制台）。<br>共享同一份 manifest 和开关，浏览器端走 Client Adapter 的贡献注册表。</p></div>
+<div class="pcol"><h3>界面插件 <span>UI-SHELL</span></h3><p>单一「界面」插件，内部五个工作面：知识地图/星图 · 沉淀台 · 技能管理 · 运行轨迹 · 控制台。<br>共享同一份 manifest 和开关，浏览器端走 Client Adapter 的贡献注册表。</p></div>
 </div>
 <div class="laws"><span class="law"><b>内核不管业务</b> 没有 memory / experience / skill 分支，不 import 任何包</span><span class="law"><b>同槽唯一</b> 新包占槽 → 旧包 shadowed，可切回；数据归 typeId + schemaVersion</span><span class="law"><b>信任模型</b> 插件是可信进程内代码；不是安全沙箱；未来不可信包进 worker</span><span class="law"><b>官方包</b> 留在磁盘不改；Skill Pack 的 host bridge 接管活跃模型入口</span></div>
 </section>
@@ -73,5 +73,5 @@ header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;
 </div>
 
 <div class="links"><a href="/mechanisms">三个机制剖面</a><a href="/?v=3">GAM 星图渲染提案</a><a href="/blueprint-v4">上一版 v4</a></div>
-<div class="foot"><span><b>V1：</b>自持 engram-kernel + 默认系统插件 + 默认 Memory / Experience / Skill 包 + UI 功能插件 + 假类型替换契约测试；Persona / Image / Video / Emotion / Social 只设计不实现。<br><b>红线：</b>内核不 import 包 · 内置包无特权 · 所有模型入口走披露网关 · 所有写走写入门 · 所有功能前端可关 · 数据不丢 · 外部源不改</span><span>架构示意 · 非已实现界面</span></div>
+<div class="foot"><span><b>V1：</b>自持 engram-kernel + 默认系统插件 + 默认 Memory / Experience / Skill 包 + 界面插件 + 假类型替换契约测试；Persona / Image / Video / Emotion / Social 只设计不实现。<br><b>红线：</b>内核不 import 包 · 内置包无特权 · 所有模型入口走披露网关 · 所有写走写入门 · 所有功能前端可关 · 数据不丢 · 外部源不改</span><span>架构示意 · 非已实现界面</span></div>
 </div></body></html>
