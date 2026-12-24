@@ -1503,7 +1503,7 @@ window.__ModuleLoader__.load({
         legacyApiRef.current = {
           select(id) { store.selected = id === null || id === undefined ? null : ('atom:' + id); store.pulse = 0; setSelectedId(id === undefined ? null : id) },
           zoom(factor) { const next = Math.min(3200, Math.max(520, cam.dist * factor)); cam.dist = next; store.userZoom = true; if (typeof setLegacyZoomPercent === 'function') setLegacyZoomPercent(Math.round(100 * legacyInitialDist / next)) },
-          reset() { store.userZoom = false; cam.panX = 0; cam.panY = 0; fitCamera(true, 0.81); if (typeof setLegacyZoomPercent === 'function') setLegacyZoomPercent(100) },
+          reset() { store.userZoom = false; cam.yaw = -0.42; cam.pitch = 0.26; cam.velYaw = 0; cam.velPitch = 0; cam.panX = 0; cam.panY = 0; fitCamera(true, 0.81); if (typeof setLegacyZoomPercent === 'function') setLegacyZoomPercent(100) },
         }
         const refreshPalette = () => { /* v5 port: fixed codex palette */ }
         let themeObserver = null
