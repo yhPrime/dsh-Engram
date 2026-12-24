@@ -1,0 +1,292 @@
+// plan: M2b-2 memory gate port: read-only assessGate on each memoryPack instance,
+// own non-enumerable transition property, K4a data validation, frozen reasons,
+// and a real-kernel graph-organize link proving active memory is immediately findable.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createKernel } from '../../../engram-kernel/src/index.js';
+import { sqliteStorePlugin } from '../../../system/sqlite-store/src/index.js';
+import { contentFsPlugin } from '../../../system/content-fs/src/index.js';
+import { schemaRegistryPlugin } from '../../../system/schema-registry/src/index.js';
+import { gamGraphPlugin } from '../../../system/gam-graph/src/index.js';
+import { writeGatePlugin } from '../../../system/write-gate/src/index.js';
+import { featureSwitchHubPlugin } from '../../../system/feature-switch-hub/src/index.js';
+import { embeddingLocalPlugin } from '../../../system/embedding-local/src/index.js';
+import { indexEnginePlugin } from '../../../system/index-engine/src/index.js';
+import { governancePlugin } from '../../../system/governance/src/index.js';
+import { disclosureGatePlugin } from '../../../system/disclosure-gate/src/index.js';
+import { autoProductionPlugin } from '../../../system/auto-production/src/index.js';
+import { graphOrganizePlugin, GRAPH_ORGANIZE_SERVICE } from '../../../system/graph-organize/src/index.js';
+import { MemoryPack, memoryPackPlugin, MEMORY_PACK_SERVICE } from '../src/index.js';
+
+const BASE_TIME = Date.parse('2026-12-24T12:00:00.000Z');
+const count = (store, table) => store.get(`SELECT COUNT(*) AS n FROM ${table}`).n;
+const nodeIdOf = (candidateId) => 'auto:' + candidateId;
+
+function createFarm(t) {
+  const roots = [];
+  const kernels = [];
+  t.after(async () => {
+    for (const kernel of kernels.reverse()) {
+      try { await kernel.dispose(); } catch { /* already disposed */ }
+    }
+    for (const root of roots) {
+      try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 6, retryDelay: 50 }); } catch { /* best effort */ }
+    }
+  });
+  return {
+    root() { const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-m2b2-memory-')); roots.push(root); return root; },
+    track(kernel) { kernels.push(kernel); return kernel; },
+  };
+}
+
+async function bootMemory(farm, root, options = {}) {
+  const kernel = farm.track(createKernel());
+  const mount = async (plugin, config) => {
+    const handle = config === undefined ? kernel.plugin(plugin) : kernel.plugin(plugin, config);
+    await handle.whenReady();
+    return handle;
+  };
+  await mount(sqliteStorePlugin, { dataRoot: root });
+  if (options.withGraph) await mount(contentFsPlugin, { dataRoot: root });
+  await mount(schemaRegistryPlugin);
+  await mount(gamGraphPlugin);
+  await mount(writeGatePlugin);
+  if (options.withGraph) {
+    await mount(featureSwitchHubPlugin);
+    await mount(embeddingLocalPlugin);
+    await mount(indexEnginePlugin);
+    await mount(governancePlugin);
+    await mount(disclosureGatePlugin);
+    await mount(autoProductionPlugin);
+    kernel.ctx.get('autoProduction').status();
+    await mount(memoryPackPlugin);
+    const memory = kernel.ctx.get(MEMORY_PACK_SERVICE);
+    await mount(graphOrganizePlugin, {
+      policyVersion: 'm2b2-memory-gate',
+      thresholdProvider: (ctx) => memory.assessGate(ctx),
+    });
+  } else {
+    await mount(governancePlugin);
+    await mount(featureSwitchHubPlugin);
+    await mount(memoryPackPlugin);
+  }
+  return {
+    kernel, root,
+    store: kernel.ctx.get('sqliteStore'),
+    graph: kernel.ctx.get('gamGraph'),
+    governance: kernel.ctx.get('governance'),
+    switches: kernel.ctx.get('featureSwitches'),
+    pack: kernel.ctx.get(MEMORY_PACK_SERVICE),
+    organizer: kernel.ctx.get(GRAPH_ORGANIZE_SERVICE) ?? null,
+    disclosure: kernel.ctx.get('disclosureGate') ?? null,
+    index: kernel.ctx.get('indexEngine') ?? null,
+    auto: kernel.ctx.get('autoProduction') ?? null,
+  };
+}
+
+function seedEvent(store, sessionId, seq, payloadRef) {
+  const eventId = `${sessionId}:${seq}`;
+  if (store.get('SELECT event_id FROM engram_auto_events WHERE event_id = ?', eventId)) return eventId;
+  const occurredAt = new Date(BASE_TIME + seq * 1000).toISOString();
+  store.run(
+    'INSERT INTO engram_auto_events(event_id, session_id, seq, occurred_at, kind, actor_role, payload_ref, project_id, task_id, turn_id, source_kind, event_hash, ingested_at) '
+    + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    eventId, sessionId, seq, occurredAt, 'user.message', 'user', payloadRef ?? `raw/events/gate/${sessionId}/${seq}.jsonl`,
+    null, null, `turn-${seq}`, 'conversation', 'a'.repeat(64), occurredAt,
+  );
+  return eventId;
+}
+
+function seedCandidate(store, seqState, overrides = {}) {
+  const seq = overrides.seq ?? (seqState.value += 1);
+  const sessionId = overrides.sessionId ?? 's1';
+  const eventId = seedEvent(store, sessionId, seq);
+  const candidateId = overrides.candidateId ?? `m2b2-memory-${seq}`;
+  const kind = overrides.kind ?? 'memory';
+  const data = overrides.data ?? { text: 'Memory gate test ' + candidateId };
+  const operation = overrides.operation ?? 'remember';
+  const canonicalKey = overrides.canonicalKey ?? 'gate:memory:' + seq;
+  const sourceRefs = overrides.sourceRefs ?? [eventId];
+  const independenceKey = overrides.independenceKey ?? 'user:m2b2-memory:' + seq;
+  const observedOutcome = overrides.observedOutcome ?? null;
+  const extractor = overrides.extractor ?? 'm2b2-gate-extractor';
+  const policyVersion = overrides.policyVersion ?? 'candidate-policy-m2b2';
+  const createdAt = new Date(BASE_TIME + seq * 1000).toISOString();
+  store.run(
+    'INSERT INTO engram_auto_candidates(candidate_id, batch_id, event_id, session_id, seq, kind, data_json, operation, canonical_key, source_refs_json, independence_key, observed_outcome, extractor, policy_version, created_at) '
+    + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    candidateId, 'batch:' + eventId, eventId, sessionId, seq, kind, JSON.stringify(data), operation, canonicalKey,
+    JSON.stringify(sourceRefs), independenceKey, observedOutcome, extractor, policyVersion, createdAt,
+  );
+  return {
+    candidateId, eventId, seq,
+    candidate: {
+      candidateId, kind, data, operation, canonicalKey, sourceRefs, independenceKey, observedOutcome,
+      extractor, policyVersion, eventId, sessionId, seq, createdAt,
+    },
+  };
+}
+
+test('assessGate is an own frozen-period read-only property; prototype/export unchanged and README records contract lag', async (t) => {
+  const farm = createFarm(t);
+  const b = await bootMemory(farm, farm.root());
+  const descriptor = Object.getOwnPropertyDescriptor(b.pack, 'assessGate');
+  assert.ok(descriptor, 'assessGate is an own property of each instance');
+  assert.equal(typeof descriptor.value, 'function');
+  assert.equal(descriptor.enumerable, false);
+  assert.equal(descriptor.writable, false);
+  assert.equal(descriptor.configurable, false);
+  assert.equal(Object.hasOwn(MemoryPack.prototype, 'assessGate'), false, 'prototype method table stays frozen');
+  assert.equal(Object.getOwnPropertyNames(MemoryPack.prototype).includes('assessGate'), false);
+  assert.deepEqual(Object.keys(b.pack), [], 'the own method is non-enumerable');
+  const module = await import('../src/index.js');
+  assert.equal(Object.keys(module).includes('assessGate'), false);
+  assert.equal(typeof module.MemoryPack, 'function');
+  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  for (const phrase of ['assessGate', 'M2b-2', 'frozen-period transition shape', '契约滞后', 'Contract lag']) {
+    assert.ok(readme.includes(phrase), 'memory README documents: ' + phrase);
+  }
+
+  const tables = ['gam_nodes', 'gam_edges', 'gam_outbox', 'write_commands', 'governance_sources',
+    'governance_evidence', 'governance_reviews', 'governance_feedback'];
+  const snapshot = () => Object.fromEntries(tables.map((table) => [table, count(b.store, table)]));
+  const before = snapshot();
+  const activeCandidate = { kind: 'memory', operation: 'remember', data: { text: 'Explicit memory gate preference', kind: 'preference' } };
+  const beforeJson = JSON.stringify(activeCandidate);
+  const results = [
+    b.pack.assessGate(activeCandidate),
+    b.pack.assessGate({ ...activeCandidate, data: { text: 'Weak memory guess', kind: 'fact' } }),
+    b.pack.assessGate({ ...activeCandidate, data: { text: '', kind: 'preference' } }),
+    b.pack.assessGate({ candidate: { ...activeCandidate, data: { text: 'Explicit rule', kind: 'rule' } }, existing: [], conflicts: [] }),
+  ];
+  assert.equal(JSON.stringify(activeCandidate), beforeJson, 'assessment never mutates the candidate');
+  for (const result of results) {
+    assert.deepEqual(Object.keys(result), ['decision', 'reasons']);
+    assert.equal(Object.isFrozen(result), true);
+    assert.equal(Object.isFrozen(result.reasons), true);
+    assert.ok(Array.isArray(result.reasons) && result.reasons.length > 0);
+    assert.ok(result.reasons.every((reason) => typeof reason === 'string' && reason.length > 0));
+  }
+  assert.deepEqual(snapshot(), before, 'read-only assessment writes no graph, command, governance or outbox row');
+  assert.equal(b.graph.listNodes({}).length, 0);
+  assert.equal(b.pack.list().length, 0);
+
+  b.switches.setEnabled('memory.pack', false);
+  const whileDisabled = b.pack.assessGate({ ...activeCandidate, data: { text: 'Read while writes disabled', kind: 'preference' } });
+  assert.equal(whileDisabled.decision, 'active');
+  assert.deepEqual(snapshot(), before, 'read-only port remains readable without write side effects');
+});
+
+test('assessGate memory matrix: explicit remember preference/rule is active, weak speculation is dormant, invalid candidates reject', async (t) => {
+  const farm = createFarm(t);
+  const b = await bootMemory(farm, farm.root());
+  const base = { kind: 'memory', operation: 'remember', data: { text: 'Persistent preference text', kind: 'preference' } };
+  const verdict = (candidate) => b.pack.assessGate(candidate);
+  assert.deepEqual(verdict(base), { decision: 'active', reasons: ['explicit-remember-preference'] });
+  assert.deepEqual(verdict({ ...base, data: { text: 'Persistent rule text', kind: 'rule', tags: ['a'], confidence: 0.9 } }), { decision: 'active', reasons: ['explicit-remember-rule'] });
+  assert.deepEqual(verdict({ operation: 'remember', data: { text: 'Kind optional preference', kind: 'preference' } }), { decision: 'active', reasons: ['explicit-remember-preference'] });
+  assert.deepEqual(verdict({ candidate: base }), { decision: 'active', reasons: ['explicit-remember-preference'] });
+  assert.deepEqual(verdict({ kind: 'memory.fact', operation: ' REMEMBER ', data: { text: 'Case/space normalized remember', kind: 'preference' } }), { decision: 'active', reasons: ['explicit-remember-preference'] });
+
+  for (const data of [
+    { text: 'Weak fact', kind: 'fact' },
+    { text: 'Weak procedure', kind: 'procedure' },
+    { text: 'Weak unspecified kind' },
+  ]) {
+    assert.deepEqual(verdict({ ...base, data }), { decision: 'dormant', reasons: ['weak-speculation'] });
+  }
+  assert.deepEqual(verdict({ ...base, operation: 'correct' }), { decision: 'dormant', reasons: ['operation-not-remember'] });
+  assert.deepEqual(verdict({ ...base, operation: 'forget' }), { decision: 'dormant', reasons: ['operation-not-remember'] });
+  assert.deepEqual(verdict({ ...base, operation: 'correct', data: { text: 'Weak correction fact', kind: 'fact' } }), {
+    decision: 'dormant', reasons: ['operation-not-remember', 'weak-speculation'],
+  });
+
+  for (const invalid of [null, undefined, 'candidate', 42, [], () => {}]) {
+    assert.deepEqual(verdict(invalid), { decision: 'reject', reasons: ['invalid-candidate'] });
+  }
+  for (const wrongKind of [{ kind: 'experience' }, { kind: 'note' }, { typeId: 'experience.lesson' }, { kind: 7 }]) {
+    const result = verdict({ ...base, ...wrongKind });
+    assert.equal(result.decision, 'reject');
+    assert.deepEqual(result.reasons, ['wrong-candidate-kind']);
+  }
+  for (const badOperation of [undefined, null, '', '   ', 7, {}]) {
+    const candidate = { ...base, operation: badOperation };
+    assert.deepEqual(verdict(candidate), { decision: 'reject', reasons: ['invalid-operation'] });
+  }
+  const invalidData = [
+    null, 'text', [], {},
+    { text: '' }, { text: 7 }, { text: 'x'.repeat(4001) },
+    { text: 'valid', extra: true }, { text: 'valid', title: '' }, { text: 'valid', title: 'x'.repeat(121) },
+    { text: 'valid', theme: 7 }, { text: 'valid', scope: 'x'.repeat(161) },
+    { text: 'valid', tags: 'not-array' }, { text: 'valid', tags: new Array(17).fill('x') },
+    { text: 'valid', tags: [''] }, { text: 'valid', tags: ['x'.repeat(41)] }, { text: 'valid', tags: [7] },
+    { text: 'valid', kind: 'wish' }, { text: 'valid', confidence: -0.1 }, { text: 'valid', confidence: 1.1 },
+    { text: 'valid', confidence: Number.NaN }, { text: 'valid', confidence: '0.5' },
+  ];
+  for (const data of invalidData) {
+    assert.deepEqual(verdict({ ...base, data }), { decision: 'reject', reasons: ['invalid-data'] });
+  }
+  assert.equal(b.pack.list().length, 0);
+  assert.equal(b.graph.listNodes({}).length, 0);
+});
+
+test('real kernel: memory assessGate as graph-organize provider activates explicit preference/rule and find sees them immediately; weak speculation stays dormant', async (t) => {
+  const farm = createFarm(t);
+  const b = await bootMemory(farm, farm.root(), { withGraph: true });
+  const seq = { value: 0 };
+  const preference = seedCandidate(b.store, seq, {
+    operation: 'remember', data: { text: 'Explicit persistent preference m2b2memorytoken', kind: 'preference', scope: 'personal' },
+    canonicalKey: 'gate:memory:preference', independenceKey: 'user:m2b2:memory',
+  });
+  const rule = seedCandidate(b.store, seq, {
+    operation: 'remember', data: { text: 'Explicit persistent rule m2b2ruletoken', kind: 'rule', scope: 'personal' },
+    canonicalKey: 'gate:memory:rule', independenceKey: 'user:m2b2:rule',
+  });
+  const weak = seedCandidate(b.store, seq, {
+    operation: 'remember', data: { text: 'Weak speculative memory m2b2weaktoken', kind: 'fact', scope: 'personal' },
+    canonicalKey: 'gate:memory:weak', independenceKey: 'user:m2b2:weak',
+  });
+  const report = b.organizer.organize({ limit: 10 });
+  assert.equal(report.status, 'ok');
+  assert.equal(report.processed, 3);
+  assert.equal(report.active, 2);
+  assert.equal(report.dormant, 1);
+  assert.equal(report.rejected, 0);
+  assert.equal(report.failed, 0);
+  assert.equal(report.results.find((item) => item.candidateId === preference.candidateId).status, 'active');
+  assert.equal(report.results.find((item) => item.candidateId === rule.candidateId).status, 'active');
+  assert.equal(report.results.find((item) => item.candidateId === weak.candidateId).status, 'dormant');
+  assert.equal(b.graph.getNode(nodeIdOf(preference.candidateId)).state, 'active');
+  assert.equal(b.graph.getNode(nodeIdOf(rule.candidateId)).state, 'active');
+  assert.equal(b.graph.getNode(nodeIdOf(weak.candidateId)).state, 'candidate');
+  assert.equal(b.pack.get(nodeIdOf(preference.candidateId)).state, 'active');
+  assert.equal(b.pack.get(nodeIdOf(rule.candidateId)).state, 'active');
+  const prefFound = b.disclosure.find('m2b2memorytoken');
+  assert.equal(prefFound.status, 'ok');
+  assert.equal(prefFound.results.length, 1, 'active memory is findable immediately after graph-organize write');
+  const prefRead = b.disclosure.read({ ref: prefFound.results[0].ref, full: true });
+  assert.equal(prefRead.tier, 3);
+  assert.match(prefRead.content, /Explicit persistent preference m2b2memorytoken/);
+  assert.equal(b.disclosure.find('m2b2ruletoken').results.length, 1);
+  assert.equal(b.disclosure.find('m2b2weaktoken').results.length, 0);
+  assert.equal(b.index.stats().byState.active, 2);
+  assert.equal(b.index.stats().byState.candidate, 1);
+  for (const candidate of [preference, rule]) {
+    const reviews = b.governance.listReviews({ nodeId: nodeIdOf(candidate.candidateId) });
+    assert.equal(reviews.length, 1);
+    assert.equal(reviews[0].decision, 'approve');
+    assert.equal(reviews[0].reviewer, 'auto-governor:m2b2-memory-gate');
+  }
+  const weakReviews = b.governance.listReviews({ nodeId: nodeIdOf(weak.candidateId) });
+  assert.equal(weakReviews.length, 1);
+  assert.equal(weakReviews[0].decision, 'defer');
+  assert.equal(weakReviews[0].reviewer, 'auto-governor:m2b2-memory-gate');
+  const storeRow = b.store.get('SELECT status, decision, node_id, is_fact FROM engram_graph_organize_items WHERE candidate_id = ?', weak.candidateId);
+  assert.deepEqual({ ...storeRow }, { status: 'dormant', decision: 'dormant', node_id: nodeIdOf(weak.candidateId), is_fact: 1 });
+  assert.equal(b.organizer.status().active, 2);
+  assert.equal(b.organizer.status().dormant, 1);
+  assert.equal(b.organizer.status().pending, 0);
+});

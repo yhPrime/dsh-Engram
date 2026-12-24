@@ -59,6 +59,8 @@ export const MEMORY_SWITCHES = deepFreeze([
 
 const DATA_FIELDS = new Set(['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence']);
 const TRANSITION_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason', 'reviewer', 'note', 'byNodeId']);
+const MEMORY_CANDIDATE_KINDS = new Set(['memory', 'memory.fact', 'memory.fact@1']);
+const MEMORY_ACTIVE_KINDS = new Set(['preference', 'rule']);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -66,6 +68,46 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 function text(value) { return typeof value === 'string' && value.trim().length > 0; }
+
+function hasOwn(value, key) {
+  return Object.prototype.hasOwnProperty.call(value, key);
+}
+
+function codePointLength(value) {
+  return [...value].length;
+}
+
+function validateMemoryData(data) {
+  if (!isPlainObject(data)) return false;
+  for (const key of Object.keys(data)) if (!DATA_FIELDS.has(key)) return false;
+  if (!hasOwn(data, 'text') || typeof data.text !== 'string') return false;
+  const textLength = codePointLength(data.text);
+  if (textLength < 1 || textLength > 4000) return false;
+  for (const [field, max] of [['title', 120], ['theme', 120], ['scope', 160]]) {
+    if (!hasOwn(data, field)) continue;
+    if (typeof data[field] !== 'string') return false;
+    const length = codePointLength(data[field]);
+    if (length < 1 || length > max) return false;
+  }
+  if (hasOwn(data, 'tags')) {
+    if (!Array.isArray(data.tags) || data.tags.length > 16) return false;
+    for (let index = 0; index < data.tags.length; index += 1) {
+      const tag = data.tags[index];
+      if (typeof tag !== 'string') return false;
+      const length = codePointLength(tag);
+      if (length < 1 || length > 40) return false;
+    }
+  }
+  if (hasOwn(data, 'kind') && !['fact', 'preference', 'rule', 'procedure'].includes(data.kind)) return false;
+  if (hasOwn(data, 'confidence')) {
+    if (typeof data.confidence !== 'number' || !Number.isFinite(data.confidence) || data.confidence < 0 || data.confidence > 1) return false;
+  }
+  return true;
+}
+
+function memoryGateResult(decision, reasons) {
+  return deepFreeze({ decision, reasons: [...reasons] });
+}
 
 export class MemoryPack {
   #gate; #schemas; #graph; #governance; #switches; #store;
@@ -79,6 +121,41 @@ export class MemoryPack {
     if (!store || typeof store.transaction !== 'function') throw new MemoryPackError('MEMORY_INVALID', 'MemoryPack needs sqliteStore');
     this.#gate = gate; this.#schemas = schemaRegistry; this.#graph = graph; this.#governance = governance;
     this.#switches = switches; this.#store = store;
+    // M2b-2 frozen-period transition shape: a read-only own property on each
+    // instance, leaving the public export surface and the K4a prototype table unchanged.
+    Object.defineProperties(this, {
+      assessGate: {
+        value: (candidate) => this.#assessGate(candidate),
+        enumerable: false, writable: false, configurable: false,
+      },
+    });
+  }
+
+  #assessGate(input) {
+    const candidate = isPlainObject(input) && isPlainObject(input.candidate) ? input.candidate : input;
+    if (!isPlainObject(candidate)) return memoryGateResult('reject', ['invalid-candidate']);
+    if (candidate.kind !== undefined && candidate.kind !== null) {
+      if (typeof candidate.kind !== 'string' || !MEMORY_CANDIDATE_KINDS.has(candidate.kind)) {
+        return memoryGateResult('reject', ['wrong-candidate-kind']);
+      }
+    }
+    if (candidate.typeId !== undefined && candidate.typeId !== null && candidate.typeId !== MEMORY_TYPE_ID) {
+      return memoryGateResult('reject', ['wrong-candidate-kind']);
+    }
+    if (typeof candidate.operation !== 'string' || candidate.operation.trim().length === 0) {
+      return memoryGateResult('reject', ['invalid-operation']);
+    }
+    if (!validateMemoryData(candidate.data)) return memoryGateResult('reject', ['invalid-data']);
+    const operation = candidate.operation.trim().toLowerCase();
+    const dataKind = candidate.data.kind;
+    if (operation === 'remember' && MEMORY_ACTIVE_KINDS.has(dataKind)) {
+      return memoryGateResult('active', [dataKind === 'preference' ? 'explicit-remember-preference' : 'explicit-remember-rule']);
+    }
+    const reasons = [];
+    if (operation !== 'remember') reasons.push('operation-not-remember');
+    if (!MEMORY_ACTIVE_KINDS.has(dataKind)) reasons.push('weak-speculation');
+    if (reasons.length === 0) reasons.push('weak-speculation');
+    return memoryGateResult('dormant', reasons);
   }
 
   #requireFeature(id) {

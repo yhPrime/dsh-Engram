@@ -60,6 +60,9 @@ export const EXPERIENCE_SWITCHES = deepFreeze([
 const DATA_FIELDS = new Set(['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence']);
 const MOVE_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason']);
 const EQUIVALENT_OUTCOMES = new Set(['helped', 'hurt']);
+const EXPERIENCE_CANDIDATE_KINDS = new Set(['experience', 'experience.lesson', 'experience.lesson@1']);
+const TERMINAL_STATES = new Set(['superseded', 'retired', 'rejected', 'expired']);
+const OUTCOMES = new Set(['helped', 'hurt', 'neutral']);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -67,6 +70,46 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null;
 }
 function text(value) { return typeof value === 'string' && value.trim().length > 0; }
+
+function hasOwn(value, key) {
+  return Object.prototype.hasOwnProperty.call(value, key);
+}
+
+function codePointLength(value) {
+  return [...value].length;
+}
+
+function validateExperienceData(data) {
+  if (!isPlainObject(data)) return false;
+  for (const key of Object.keys(data)) if (!DATA_FIELDS.has(key)) return false;
+  if (!hasOwn(data, 'text') || typeof data.text !== 'string') return false;
+  const textLength = codePointLength(data.text);
+  if (textLength < 1 || textLength > 4000) return false;
+  for (const [field, max] of [['title', 120], ['theme', 120], ['scope', 160]]) {
+    if (!hasOwn(data, field)) continue;
+    if (typeof data[field] !== 'string') return false;
+    const length = codePointLength(data[field]);
+    if (length < 1 || length > max) return false;
+  }
+  for (const field of ['conditions', 'tags']) {
+    if (!hasOwn(data, field)) continue;
+    if (!Array.isArray(data[field]) || data[field].length > 16) return false;
+    for (let index = 0; index < data[field].length; index += 1) {
+      const item = data[field][index];
+      if (typeof item !== 'string') return false;
+      const length = codePointLength(item);
+      if (length < 1 || length > 40) return false;
+    }
+  }
+  if (hasOwn(data, 'confidence')) {
+    if (typeof data.confidence !== 'number' || !Number.isFinite(data.confidence) || data.confidence < 0 || data.confidence > 1) return false;
+  }
+  return true;
+}
+
+function experienceGateResult(decision, reasons) {
+  return deepFreeze({ decision, reasons: [...reasons] });
+}
 
 export class ExperiencePack {
   #gate; #schemas; #graph; #governance; #switches; #store;
@@ -80,6 +123,159 @@ export class ExperiencePack {
     if (!store || typeof store.transaction !== 'function') throw new ExperiencePackError('EXPERIENCE_INVALID', 'ExperiencePack needs sqliteStore');
     this.#gate = gate; this.#schemas = schemaRegistry; this.#graph = graph; this.#governance = governance;
     this.#switches = switches; this.#store = store;
+    // M2b-2 frozen-period transition shape: a read-only own property on each
+    // instance, leaving the public export surface and the K4b prototype table unchanged.
+    Object.defineProperties(this, {
+      assessGate: {
+        value: (candidate) => this.#assessGate(candidate),
+        enumerable: false, writable: false, configurable: false,
+      },
+    });
+  }
+
+  #assessGate(input) {
+    const isContext = isPlainObject(input) && isPlainObject(input.candidate);
+    const candidate = isContext ? input.candidate : input;
+    const context = isPlainObject(input) ? input : {};
+    if (!isPlainObject(candidate)) return experienceGateResult('reject', ['invalid-candidate']);
+    if (candidate.kind !== undefined && candidate.kind !== null) {
+      if (typeof candidate.kind !== 'string' || !EXPERIENCE_CANDIDATE_KINDS.has(candidate.kind)) {
+        return experienceGateResult('reject', ['wrong-candidate-kind']);
+      }
+    }
+    if (candidate.typeId !== undefined && candidate.typeId !== null && candidate.typeId !== EXPERIENCE_TYPE_ID) {
+      return experienceGateResult('reject', ['wrong-candidate-kind']);
+    }
+    if (candidate.operation !== undefined && candidate.operation !== null
+      && (typeof candidate.operation !== 'string' || candidate.operation.trim().length === 0)) {
+      return experienceGateResult('reject', ['invalid-operation']);
+    }
+    if (!validateExperienceData(candidate.data)) return experienceGateResult('reject', ['invalid-data']);
+    if (candidate.independenceKey !== undefined && candidate.independenceKey !== null
+      && (typeof candidate.independenceKey !== 'string' || candidate.independenceKey.trim().length === 0)) {
+      return experienceGateResult('reject', ['invalid-independence-key']);
+    }
+    if (candidate.observedOutcome !== undefined && candidate.observedOutcome !== null
+      && !OUTCOMES.has(candidate.observedOutcome)) {
+      return experienceGateResult('reject', ['invalid-observed-outcome']);
+    }
+
+    const supports = new Set();
+    let hasRealOutcome = false;
+    let contradiction = false;
+    let invalidInput = false;
+    const nodeIds = new Set();
+    const addNodeId = (value) => {
+      if (typeof value === 'string' && value.trim().length > 0) nodeIds.add(value);
+    };
+    const addOutcome = (outcome) => {
+      if (outcome === 'helped' || outcome === 'hurt') hasRealOutcome = true;
+      else if (outcome !== 'neutral' && outcome !== null && outcome !== undefined) invalidInput = true;
+    };
+
+    if (typeof candidate.independenceKey === 'string' && candidate.independenceKey.trim().length > 0) {
+      supports.add(candidate.independenceKey);
+    }
+    addOutcome(candidate.observedOutcome ?? null);
+    addNodeId(candidate.nodeId);
+    addNodeId(context.nodeId);
+    addNodeId(candidate.id);
+    addNodeId(context.id);
+
+    const owners = isContext && candidate !== context ? [context, candidate] : [context];
+    const readNodePool = (list) => {
+      if (list === undefined) return true;
+      if (!Array.isArray(list)) return false;
+      for (const entry of list) {
+        if (!isPlainObject(entry)) return false;
+        if (typeof entry.state === 'string' && TERMINAL_STATES.has(entry.state)) continue;
+        const nodeId = entry.nodeId ?? entry.node_id ?? entry.id;
+        if (typeof nodeId === 'string' && nodeId.trim().length > 0) addNodeId(nodeId);
+        const entryOutcome = entry.observedOutcome ?? entry.observed_outcome;
+        if (entryOutcome !== undefined && entryOutcome !== null && !OUTCOMES.has(entryOutcome)) return false;
+        if (entryOutcome === 'helped' || entryOutcome === 'hurt') hasRealOutcome = true;
+      }
+      return true;
+    };
+    for (const owner of owners) {
+      if (!readNodePool(owner.existing) || !readNodePool(owner.conflicts)) return experienceGateResult('reject', ['invalid-evidence-input']);
+    }
+
+    const hintLists = [];
+    const addHintList = (owner, key) => {
+      if (!isPlainObject(owner) || !hasOwn(owner, key) || owner[key] === undefined) return;
+      hintLists.push({ key, value: owner[key] });
+    };
+    for (const owner of owners) {
+      for (const key of ['evidence', 'supports']) addHintList(owner, key);
+    }
+    for (const { key, value } of hintLists) {
+      if (!Array.isArray(value)) { invalidInput = true; break; }
+      for (const item of value) {
+        if (typeof item === 'string') {
+          if (item.trim().length === 0) { invalidInput = true; break; }
+          supports.add(item);
+          continue;
+        }
+        if (!isPlainObject(item)) { invalidInput = true; break; }
+        const stance = item.stance ?? 'supports';
+        if (stance === 'contradicts') { contradiction = true; continue; }
+        if (stance === 'context') continue;
+        if (stance !== 'supports') { invalidInput = true; break; }
+        const keyValue = item.independenceKey ?? item.sourceId ?? item.id;
+        if (typeof keyValue !== 'string' || keyValue.trim().length === 0) { invalidInput = true; break; }
+        supports.add(keyValue);
+      }
+      if (invalidInput) break;
+    }
+    const feedbackLists = [];
+    const addFeedbackList = (owner, key) => {
+      if (!isPlainObject(owner) || !hasOwn(owner, key) || owner[key] === undefined) return;
+      feedbackLists.push({ key, value: owner[key] });
+    };
+    for (const owner of owners) {
+      for (const key of ['feedback', 'outcomes']) addFeedbackList(owner, key);
+    }
+    for (const { key, value } of feedbackLists) {
+      if (!Array.isArray(value)) { invalidInput = true; break; }
+      for (const item of value) {
+        const outcome = typeof item === 'string' ? item : (isPlainObject(item) ? item.outcome : undefined);
+        if (outcome === 'helped' || outcome === 'hurt') hasRealOutcome = true;
+        else if (outcome !== 'neutral') { invalidInput = true; break; }
+      }
+      if (invalidInput) break;
+    }
+    if (invalidInput) return experienceGateResult('reject', ['invalid-evidence-input']);
+
+    let readFailed = false;
+    for (const nodeId of nodeIds) {
+      let evidence; let feedback;
+      try {
+        evidence = this.#governance.listEvidence({ nodeId });
+        feedback = this.#governance.listFeedback({ nodeId });
+      } catch {
+        readFailed = true;
+        break;
+      }
+      if (!Array.isArray(evidence) || !Array.isArray(feedback)) { readFailed = true; break; }
+      for (const item of evidence) {
+        if (!isPlainObject(item)) { readFailed = true; break; }
+        if (item.stance === 'contradicts') contradiction = true;
+        else if (item.stance === 'supports' && typeof item.independenceKey === 'string' && item.independenceKey.trim().length > 0) supports.add(item.independenceKey);
+      }
+      if (readFailed) break;
+      for (const item of feedback) {
+        if (isPlainObject(item) && EQUIVALENT_OUTCOMES.has(item.outcome)) hasRealOutcome = true;
+      }
+    }
+    if (readFailed) return experienceGateResult('reject', ['evidence-unavailable']);
+    if (contradiction) return experienceGateResult('reject', ['conflicting-evidence']);
+    const enoughSupports = supports.size >= 2;
+    if (enoughSupports && hasRealOutcome) return experienceGateResult('active', ['two-independent-supports', 'real-outcome-present']);
+    const reasons = [];
+    if (!enoughSupports) reasons.push('insufficient-independent-supports');
+    if (!hasRealOutcome) reasons.push('insufficient-real-outcomes');
+    return experienceGateResult('dormant', reasons);
   }
 
   #requireFeature(id) {

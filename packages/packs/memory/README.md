@@ -41,6 +41,25 @@ Lifecycle transitions:
 
 `expectedRevision` is required on every lifecycle write and is enforced by writeGate (stale → `WRITE_REVISION_CONFLICT`). Review + transition and transition + edge are wrapped in one sqliteStore transaction, so failure rolls back all parts. The pack does not expose commandId; callers needing replay semantics should use writeGate directly or higher-level idempotency.
 
+## Gate port (M2b-2, frozen-period transition shape)
+
+Each `memoryPack` instance exposes one read-only threshold method as an **own** non-enumerable, non-writable, non-configurable property:
+
+```js
+const verdict = memory.assessGate(candidate) // or memory.assessGate(thresholdContext)
+// => deeply frozen { decision: 'active' | 'dormant' | 'reject', reasons: string[] }
+```
+
+`assessGate` is not on `MemoryPack.prototype` and is not a new package export. It performs **no writes** — no GAM node/transition, no governance record, no write-gate command and no store mutation; it also remains readable when write switches are off. It accepts an M2a `CandidateItem`, a graph-organize threshold context (`{ candidate, ... }`, from which `candidate` is used), or an equivalent object. Candidate `kind`/`typeId` may be absent, but when present must identify `memory`/`memory.fact`; `operation` must be a non-empty string and `data` must satisfy `memory.fact@1` (same fields, limits, enum and `additionalProperties:false` as the schema). Invalid candidates are rejected rather than throwing or mutating input.
+
+The frozen memory gate policy is:
+
+- `active` only for an explicit persistent preference or rule: normalized `operation === 'remember'` **and** `data.kind` is `preference` or `rule`. Reasons are `['explicit-remember-preference']` or `['explicit-remember-rule']`.
+- `dormant` for every other valid candidate (weak speculation, missing/other `data.kind`, or a non-`remember` operation). Reasons are the stable codes `weak-speculation` and/or `operation-not-remember`.
+- `reject` for invalid input/data with reasons `invalid-candidate`, `wrong-candidate-kind`, `invalid-operation` or `invalid-data`.
+
+The result only chooses among existing lifecycle states (`active`, `dormant`/`candidate`, `reject`/`rejected`); it invents no new state and does not itself transition a node. `graph-organize` owns the subsequent transaction and writes. **Contract lag / 契约滞后 (frozen period)**: the `engram.memory` / `MEMORY_PACK_METHODS` contract table, prototype method table and public export surface are unchanged; `assessGate` is an own-property transition shape pending thaw and migration to a versioned gate port. Frozen contract tables in `engram-contracts` are intentionally not updated in this slice; when thawed, add a versioned port to the contract and move the method/prototype declaration accordingly.
+
 ## Feature switches (all default true; all depend on `memory.pack`)
 
 `memory.pack` (master), `memory.capture`, `memory.review` (promote/reject/contest/resolveContest), `memory.lifecycle` (supersede/expire/retire), `memory.evidence`, `memory.feedback`. Each write method checks the switch first; disabled throws `MemoryPackError('MEMORY_FEATURE_DISABLED')` before any write. Reads are not disabled by write switches. Switch entries have both `effect.frontend` and `effect.backend` names for the UI controls and backend guards.
@@ -51,4 +70,4 @@ Lifecycle transitions:
 
 All public write methods snapshot their input object fields once at entry before validation. Stateful getters therefore cannot validate one node/reviewer and write another. `list()` returns only `memory.fact@1`. `registerMemoryDefinition` refuses a conflicting existing definition.
 
-Direct `writeGate.submit` remains the lower-level trusted write API and does not run Memory Pack's reviewer/switch checks (or add supersede edges); product code must use `memoryPack` methods. No automatic extraction, sleep candidates, retrieval, disclosure, supersede conflict resolution thresholds, auto-expiry scheduling, or UI controls are in this pack. No persona/sensitive data policy yet. Evidence/review thresholds beyond the reviewer requirement are intentionally left to later packs/runtime. Depends on local workspace packages listed in package.json; no third-party runtime dependency. Tests: `node --test "test/*.test.js"` from this directory.
+Direct `writeGate.submit` remains the lower-level trusted write API and does not run Memory Pack's reviewer/switch checks (or add supersede edges); product code must use `memoryPack` methods. No automatic extraction, sleep candidates, retrieval, disclosure, supersede conflict resolution thresholds, auto-expiry scheduling, or UI controls are in this pack. The M2b-2 `assessGate` is only a read-only gate port; `graph-organize` owns activation writes and `memory` write lifecycle methods still require a reviewer. No persona/sensitive data policy yet. Depends on local workspace packages listed in package.json; no third-party runtime dependency. Tests: `node --test "test/*.test.js"` from this directory.
