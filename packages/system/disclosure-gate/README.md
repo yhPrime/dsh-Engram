@@ -19,11 +19,11 @@ Contracts: 6 methods `status, propose, open, find, read, feedback`. Defaults: TT
 ## Tier 2 — explicit open/find metadata only
 
 - `open(input)` accepts a token string or `{ref}`. It re-validates HMAC, expiry, current node state and its pack master switch. Returns `{tier:2,ref,kind,expiresAt,metadata}`.
-  - memory: `{kind:'memory',theme,count}` where count is active memory nodes with that theme.
+- memory: `{kind:'memory',theme,count,title,summary}` where count is active memory nodes with that theme; `title` is the text collapsed to one line and truncated to at most 80 Unicode code points (with `…` when truncated), and `summary` is the same one-line derivation truncated to at most 200 code points. `title`/`summary` are truncated excerpts of `text`; for short text they can equal the full stored text, so they are not a guarantee that the body is absent. They are T2 metadata only; T3 read is the path that returns the complete stored text, subject to the unchanged `t3MaxChars` budget, and T1 bytes/budgets are unchanged.
   - experience: `{kind:'experience',conditions:[...],tags:[...]}`.
   - skill: `{kind:'skill',name,description,sections:[{id,title,required}],resources:[{path}]}` from SKILL.md headings and manifest paths; no body.
 - `find(input)` accepts an intent string or `{intent,...indexSearchOptions}`. It explicitly searches and returns `{tier:2,status:'ok',results:[{ref,expiresAt,kind,metadata}]}` for current active docs; paused returns `{status:'paused',reason,results:[]}`; no implicit T1.
-- Metadata never includes body text. Section headings are H2 headings after frontmatter; headings inside fenced ```/~~~ code blocks are not headings. A heading containing `<!-- engram:optional -->` is optional; every other section (including intuitive intro) is required by default. No title-keyword guessing.
+- Memory T2 `title`/`summary` are bounded one-line extracts of `text` (they can equal the whole text for short memories); other metadata never includes experience or skill body text. Section headings are H2 headings after frontmatter; headings inside fenced ```/~~~ code blocks are not headings. A heading containing `<!-- engram:optional -->` is optional; every other section (including intuitive intro) is required by default. No title-keyword guessing.
 
 ## Tier 3 — explicit content only
 

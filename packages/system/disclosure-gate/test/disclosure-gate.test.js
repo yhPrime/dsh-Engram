@@ -92,7 +92,8 @@ test('T1 sends one plain source message with only tokens and no title/text/score
   assert.equal(opened.tier, 2);
   assert.equal(opened.metadata.theme, 'ops');
   assert.equal('text' in opened.metadata, false);
-  assert.equal('title' in opened.metadata, false);
+  assert.equal(opened.metadata.title, 'zanzibar protocol details in memory');
+  assert.equal(opened.metadata.summary, 'zanzibar protocol details in memory');
 });
 
 test('T1 enforces max refs and char budget; too small budget becomes T0', async (t) => {
@@ -114,7 +115,7 @@ test('T1 enforces max refs and char budget; too small budget becomes T0', async 
   assert.deepEqual(blocked.messages, []); assert.deepEqual(blocked.refs, []);
 });
 
-test('T2 open exposes only type-specific metadata: memory theme/count, experience conditions/tags, skill name/description/headings/paths', async (t) => {
+test('T2 open exposes only type-specific metadata: memory theme/count/title/summary, experience conditions/tags, skill name/description/headings/paths', async (t) => {
   const b = await boot(t);
   const m1 = activeMemory(b, 'memonlyzebra alpha body secret', { title: 'Memory Secret Title', theme: 'ops' });
   activeMemory(b, 'memonlyzebra beta body secret', { title: 'Memory Secret Title 2', theme: 'ops' });
@@ -124,8 +125,11 @@ test('T2 open exposes only type-specific metadata: memory theme/count, experienc
   const mref = refsOf(b.disclosure.propose({ query: 'memonlyzebra beta body secret', limit: 1 }))[0];
   const m2 = b.disclosure.open({ ref: mref });
   assert.equal(m2.tier, 2); assert.equal(m2.kind, 'memory');
-  assert.deepEqual(m2.metadata, { kind: 'memory', theme: 'ops', count: 2 });
-  assert.equal(JSON.stringify(m2).includes('memonlyzebra'), false);
+  assert.deepEqual(Object.keys(m2.metadata).sort(), ['count', 'kind', 'summary', 'theme', 'title']);
+  assert.equal(m2.metadata.kind, 'memory'); assert.equal(m2.metadata.theme, 'ops'); assert.equal(m2.metadata.count, 2);
+  assert.equal(['memonlyzebra alpha body secret', 'memonlyzebra beta body secret'].includes(m2.metadata.title), true);
+  assert.equal(m2.metadata.summary, m2.metadata.title);
+  assert.equal(JSON.stringify(m2).includes('Memory Secret Title'), false, 'stored title is not the T2 title source');
   const eref = refsOf(b.disclosure.propose({ query: 'exponlyquartz conditional body secret', limit: 1 }))[0];
   const e2 = b.disclosure.open({ ref: eref });
   assert.equal(e2.kind, 'experience');
@@ -154,7 +158,9 @@ test('find is explicit T2 metadata search and paused search returns no results',
   assert.equal(found.tier, 2); assert.equal(found.status, 'ok');
   assert.equal(found.results.length, 1);
   assert.equal(found.results[0].kind, 'memory'); assert.equal(found.results[0].metadata.theme, 'findtheme');
-  assert.equal(JSON.stringify(found).includes('findexplicit'), false);
+  assert.equal(found.results[0].metadata.title, 'findexplicit keyword body');
+  assert.equal(found.results[0].metadata.summary, 'findexplicit keyword body');
+  assert.equal(JSON.stringify(found).includes('Find Title'), false, 'stored title is not returned at T2');
   b.switches.setEnabled('retrieval.embedding', false);
   const paused = b.disclosure.find('findexplicit keyword body');
   assert.equal(paused.status, 'paused'); assert.deepEqual(paused.results, []);

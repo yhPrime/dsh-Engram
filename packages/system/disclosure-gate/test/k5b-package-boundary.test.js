@@ -351,7 +351,7 @@ test('extracted K5b tarball imports and runs a T0-T3 cycle with no other package
   assert.equal(t1.messages[0].content.includes('packagememorybody'), false);
   const opened = gate.open({ ref: t1.refs[0] });
   assert.equal(opened.tier, 2);
-  assert.deepEqual(opened.metadata, { kind: 'memory', theme: 'pk', count: 1 });
+  assert.deepEqual(opened.metadata, { kind: 'memory', theme: 'pk', count: 1, title: 'packagememorybody', summary: 'packagememorybody' });
   const body = gate.read({ ref: t1.refs[0], full: true });
   assert.equal(body.tier, 3); assert.equal(body.content, 'packagememorybody'); assert.deepEqual(body.sections, ['body']);
   const fb = gate.feedback({ ref: t1.refs[0], outcome: 'helped' });

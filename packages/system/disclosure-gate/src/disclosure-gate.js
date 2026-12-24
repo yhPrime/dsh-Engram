@@ -23,6 +23,8 @@ const TYPE_KIND = new Map([['memory.fact', 'memory'], ['experience.lesson', 'exp
 const PACK_SWITCH = new Map([['memory', 'memory.pack'], ['experience', 'experience.pack'], ['skill', 'skill.pack']]);
 const REF_PREFIX = 'v1';
 const T1_HEADER = 'Engram retrieval references are available. Open one only if useful:';
+const MEMORY_TITLE_MAX = 80;
+const MEMORY_SUMMARY_MAX = 200;
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -54,6 +56,13 @@ function stripFrontmatter(textValue) {
   return textValue;
 }
 function sectionId(title, index) { return 'sec-' + createHash('sha256').update(title + '#' + index).digest('hex').slice(0, 10); }
+function memoryLine(value, max) {
+  if (typeof value !== 'string') return '';
+  const normalized = value.replace(/\s+/gu, ' ').trim();
+  const chars = [...normalized];
+  if (chars.length <= max) return normalized;
+  return chars.slice(0, max - 1).join('') + '…';
+}
 
 function parseSkillSections(body) {
   const lines = body.split(/\r?\n/);
@@ -254,7 +263,8 @@ export class DisclosureGate {
       const theme = typeof node.data.theme === 'string' && node.data.theme.length > 0 ? node.data.theme : null;
       const all = this.#graph.listNodes({ typeId: 'memory.fact', state: 'active' });
       const count = all.filter((n) => (typeof n.data.theme === 'string' && n.data.theme.length > 0 ? n.data.theme : null) === theme).length;
-      return { kind, theme, count };
+      const text = typeof node.data.text === 'string' ? node.data.text : '';
+      return { kind, theme, count, title: memoryLine(text, MEMORY_TITLE_MAX), summary: memoryLine(text, MEMORY_SUMMARY_MAX) };
     }
     if (kind === 'experience') return { kind, conditions: [...(node.data.conditions ?? [])], tags: [...(node.data.tags ?? [])] };
     this.#verifyAllSkillFiles(node);
