@@ -12,9 +12,9 @@
 
 - **实现与验收**：K0–K8 已落地，全仓 **843/843** 测试通过（2026-12-24，`node --test "packages/**/*.test.js"`）。当前 `v5/main` 是公开仓库的默认开发线。
 - **里程碑分组**：K0 自持内核；K1 契约、SQLite 与内容仓；K2 schema/registry、GAM 图谱与 write-gate；**K3 `feature-switch-hub` 功能开关清单与 `governance` 来源/证据/评审/运行审计**；K4 三个领域包；K5 检索与披露；K6 睡后整理；K7 View API/UI Shell；K8 Server/Client 适配器与 DSH 外壳。
-- **真实集成**：在隔离 DSH 0.24 环境中完成真实 headless 会话的工具调用、外部技能 T2→T3 披露，以及真实 Web Client 的结构化六工作台/双语/theme token、Experience 表单、外部技能首选与审批命令验收。真实 desktop 已确认六页签、控制台与模板填充；随后补强视觉层（`604e78d`），K8c-12 将默认入口改为轻量沉淀台并修复内部滚动（`785b6a7`），其默认沉淀台与滚动部分在真机签收。K8c-13（`18fde53`）的上下分层重写保留为备选；用户判定它仍不是旧版渲染风格后，K8c-14（`13d31b3`、`29c5465`）直接移植旧版 `main:client.js` 的星海渲染与交互（深空渐变、星尘、中央恒星、热核、多面体、能量流线、旧标签、拖拽惯性、锚点滚轮、自动适配），默认恢复旧版「星海」，上下分层保留为备选。隔离真实 Web 亮/暗截图与交互已验证；真实 desktop 在直移后尚未再次刷新签收。旧版关系图外围功能仍未全迁。
+- **真实集成**：在隔离 DSH 0.24 环境中完成真实 headless 会话的工具调用、外部技能 T2→T3 披露，以及真实 Web Client 的结构化六工作台/双语/theme token、Experience 表单、外部技能首选与审批命令验收。真实 desktop 已确认六页签、控制台与模板填充；随后补强视觉层（`604e78d`），K8c-12 将默认入口改为轻量沉淀台并修复内部滚动（`785b6a7`），其默认沉淀台与滚动部分在真机签收。K8c-13（`18fde53`）的上下分层重写保留为备选；用户判定它仍不是旧版渲染风格后，K8c-14（`13d31b3`、`29c5465`）直接移植旧版 `main:client.js` 的星海渲染与交互（深空渐变、星尘、中央恒星、热核、多面体、能量流线、旧标签、拖拽惯性、锚点滚轮、自动适配），默认恢复旧版「星海」，上下分层保留为备选。隔离真实 Web 亮/暗截图与交互已验证；用户自行刷新真实 desktop 后确认「渲染风格回到旧版了」。旧版关系图外围功能仍未全迁。
 - **交付物形态**：这是私有工作区工程（根包 `private:true`；适配器包版本 `0.1.0-k8.0`），尚未发布到 npm 或正式 v5 Release。真实 desktop profile 的安装由用户授权单独执行，最初保持未启用，之后由用户明确启用；当前通过工作区 junction 加载，未把真实数据迁移到 v5。
-- **验证边界**：无模型选择的草稿页中 `/engram show` 成功结果未在 DOM 显示；自管技能的创建提交/修订与部分外部技能按钮仍只有单测证据；星图开启文字时密集节点标签会重叠/截断；K8c-14 旧版星海直移有全仓 **843/843**（client-shell **16/16**）与隔离真实 Web（1440×1100 亮/暗、拖拽、滚轮 100→109、重置 100、标签、分层切换）证据；真实 desktop 在直移后尚未刷新签收（读取时窗口停在插件页且 focused，未抢占）。旧版关系图的搜索/过滤、全屏、隔离、调色板等外围仍未迁移。未做 v4→v5 数据迁移。详见 [工作台验收](docs/operations/k8c10-real-workbench-ui.md)、[旧版星海直移](docs/operations/k8c14-legacy-star-sea-port.md) 与 [项目信息](项目信息.md)。
+- **验证边界**：无模型选择的草稿页中 `/engram show` 成功结果未在 DOM 显示；自管技能的创建提交/修订与部分外部技能按钮仍只有单测证据；星图开启文字时密集节点标签会重叠/截断；K8c-14 旧版星海直移有全仓 **843/843**（client-shell **16/16**）与隔离真实 Web（1440×1100 亮/暗、拖拽、滚轮 100→109、重置 100、标签、分层切换）证据；真实 desktop 在用户自行刷新后由用户确认「渲染风格回到旧版了」；真机交互未逐项独立复核。旧版关系图的搜索/过滤、全屏、隔离、调色板等外围仍未迁移。未做 v4→v5 数据迁移。详见 [工作台验收](docs/operations/k8c10-real-workbench-ui.md)、[旧版星海直移](docs/operations/k8c14-legacy-star-sea-port.md) 与 [项目信息](项目信息.md)。
 
 ## 它做什么
 
@@ -61,7 +61,7 @@ npm test
 - [v5 视觉层补强（对照旧版）](docs/operations/k8c11-visual-language-refinement.md)：旧版设计系统参照、已落地的视觉层与仍未迁移的功能深度。
 - [K8c-12 默认轻载与滚动修复](docs/operations/k8c12-lazy-landing-scroll-star-map.md)：默认沉淀台零 Canvas、内部滚动与懒加载；其平面星图外观已被 K8c-13 取代（历史证据）。
 - [K8c-13 真三维星图返工](docs/operations/k8c13-true-3d-star-map.md)：中间版真三维重写；已被 K8c-14 直移旧版取代默认，上下分层保留备选（该页外观为历史证据）。
-- [K8c-14 旧版星图渲染器直移](docs/operations/k8c14-legacy-star-sea-port.md)：默认恢复旧版星海；直接移植旧版渲染核心、修复滚轮读数/重置、隔离截图与真实 desktop 尚未刷新签收的边界。
+- [K8c-14 旧版星图渲染器直移](docs/operations/k8c14-legacy-star-sea-port.md)：默认恢复旧版星海；直接移植旧版渲染核心、修复滚轮读数/重置、隔离截图与用户真机确认后的剩余边界。
 - [K9 真实 Web 验收](docs/operations/k9-real-web-acceptance.md)：locale、theme、Experience 表单、Prefer this 与 `/engram` 命令层验收。
 - [真实宿主外部技能 T2/T3](docs/operations/k8c7-real-host-external-e2e.md)：真实模型工具链与只读源验证。
 - [Client locale 接入](docs/operations/k8c8-client-locale.md) · [Skills 新建/修订](docs/operations/k8c7-skill-draft-revise-ui.md) · [外部技能生命周期](docs/operations/k8c3-external-lifecycle.md) · [外部披露接线](docs/operations/k8c4-external-disclosure.md)。
