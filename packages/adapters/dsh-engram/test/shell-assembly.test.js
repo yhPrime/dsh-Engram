@@ -1,0 +1,486 @@
+// plan: v3 §3-③ assembly manifest tests for the dsh-engram composition shell.
+// The default manifest must stay equivalent to the previous 19-plugin boot; omitting any
+// non-critical plugin must degrade only its dependents (kernel unavailable/missing-dependency
+// mapped to paused/<plugin>-unavailable), while omitting a storage gateway fails closed before
+// a kernel or filesystem write exists. New assertions live here; K8c17 dirty tests are untouched.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createEngramRuntime, EngramShellError, ENGRAM_SERVICE_NAMES } from '../src/index.js';
+
+const PLUGIN_IDS = [
+  'sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub',
+  'memory-pack', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
+  'sleep-runtime', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
+];
+const SERVICES = [
+  'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
+  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'sleepRuntime',
+  'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
+];
+const CRITICAL_IDS = ['sqlite-store', 'content-fs'];
+const SERVICE_BY_ID = {
+  'sqlite-store': 'sqliteStore', 'content-fs': 'contentFs', 'schema-registry': 'schemaRegistry',
+  'gam-graph': 'gamGraph', 'write-gate': 'writeGate', governance: 'governance',
+  'feature-switch-hub': 'featureSwitches', 'memory-pack': 'memoryPack', 'experience-pack': 'experiencePack',
+  'skill-pack': 'skillPack', 'embedding-local': 'embeddingLocal', 'index-engine': 'indexEngine',
+  'disclosure-gate': 'disclosureGate', 'sleep-runtime': 'sleepRuntime', 'view-api': 'viewApi',
+  'ui-shell': 'uiShell', 'command-api': 'commandApi', 'server-adapter': 'serverAdapter',
+  'client-adapter': 'clientAdapter',
+};
+const GROUP_BY_ID = {
+  'sqlite-store': 'engine-base', 'content-fs': 'engine-base', 'schema-registry': 'engine-base',
+  'gam-graph': 'engine-base', 'write-gate': 'engine-base', governance: 'engine-base',
+  'feature-switch-hub': 'engine-base', 'embedding-local': 'engine-base',
+  'memory-pack': 'memory-type', 'experience-pack': 'memory-type', 'skill-pack': 'memory-type',
+  'index-engine': 'mechanism', 'disclosure-gate': 'mechanism', 'sleep-runtime': 'mechanism',
+  'view-api': 'ordinary', 'ui-shell': 'ordinary', 'command-api': 'ordinary',
+  'server-adapter': 'ordinary', 'client-adapter': 'ordinary',
+};
+const EXPECTED_GROUPS = {
+  'engine-base': ['sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub', 'embedding-local'],
+  mechanism: ['index-engine', 'disclosure-gate', 'sleep-runtime'],
+  'memory-type': ['memory-pack', 'experience-pack', 'skill-pack'],
+  ordinary: ['view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter'],
+};
+// Required services declared by the current plugin definitions (working tree, read-only).
+// 'kernel' is always provided by the kernel itself.
+const REQUIRED_SERVICES = {
+  'sqlite-store': [],
+  'content-fs': [],
+  'schema-registry': [],
+  'gam-graph': ['sqliteStore'],
+  'write-gate': ['sqliteStore', 'schemaRegistry', 'gamGraph'],
+  governance: ['sqliteStore', 'gamGraph'],
+  'feature-switch-hub': ['kernel', 'sqliteStore'],
+  'memory-pack': ['writeGate', 'schemaRegistry', 'featureSwitches', 'gamGraph', 'governance', 'sqliteStore'],
+  'experience-pack': ['writeGate', 'schemaRegistry', 'featureSwitches', 'gamGraph', 'governance', 'sqliteStore'],
+  'skill-pack': ['writeGate', 'schemaRegistry', 'featureSwitches', 'gamGraph', 'governance', 'sqliteStore', 'contentFs'],
+  'embedding-local': ['featureSwitches'],
+  'index-engine': ['sqliteStore', 'gamGraph', 'embeddingLocal', 'featureSwitches', 'contentFs'],
+  'disclosure-gate': ['featureSwitches', 'gamGraph', 'indexEngine', 'governance', 'contentFs'],
+  'sleep-runtime': ['sqliteStore', 'governance', 'featureSwitches', 'memoryPack', 'experiencePack', 'skillPack', 'indexEngine'],
+  'view-api': ['gamGraph', 'governance', 'featureSwitches'],
+  'ui-shell': ['viewApi', 'featureSwitches'],
+  'command-api': ['memoryPack', 'experiencePack', 'skillPack', 'featureSwitches'],
+  'server-adapter': ['disclosureGate', 'sleepRuntime'],
+  'client-adapter': ['uiShell', 'commandApi'],
+};
+
+function createFarm(t) {
+  const roots = [];
+  const runtimes = [];
+  t.after(async () => {
+    for (const runtime of runtimes.reverse()) {
+      try { await runtime.dispose(); } catch { /* shared disposal promise may already be settled */ }
+    }
+    for (const root of roots) {
+      try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); } catch { /* best effort */ }
+    }
+  });
+  return {
+    root(prefix = 'w5-shell-assembly-') {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+      roots.push(root);
+      return root;
+    },
+    track(runtime) {
+      runtimes.push(runtime);
+      return runtime;
+    },
+  };
+}
+
+// Transitive availability expected from the declared dependency graph, independent of the shell.
+function expectedAvailability(omittedIds) {
+  const unavailable = new Set(omittedIds);
+  const unavailableServices = new Set([...unavailable].map((id) => SERVICE_BY_ID[id]));
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const id of PLUGIN_IDS) {
+      if (unavailable.has(id)) continue;
+      const missing = REQUIRED_SERVICES[id].filter((name) => name !== 'kernel' && unavailableServices.has(name));
+      if (missing.length > 0) {
+        unavailable.add(id);
+        unavailableServices.add(SERVICE_BY_ID[id]);
+        changed = true;
+      }
+    }
+  }
+  return { unavailable, unavailableServices };
+}
+
+function manifestWithout(omittedIds) {
+  return PLUGIN_IDS.filter((id) => !omittedIds.includes(id));
+}
+
+test('default manifest keeps full 19-plugin equivalence and exposes the explicit grouped assembly shape', async (t) => {
+  const farm = createFarm(t);
+  const root = farm.root('w5-shell-full-');
+  const rt = farm.track(await createEngramRuntime({ dataRoot: root }));
+
+  // Existing enumerable surface is unchanged; assembly is a direct, non-enumerable property.
+  assert.deepEqual(Object.keys(rt), ['kernel', 'services', 'dispose']);
+  assert.equal(Object.getPrototypeOf(rt), Object.prototype);
+  assert.equal(Object.hasOwn(rt, 'assembly'), true);
+  const descriptor = Object.getOwnPropertyDescriptor(rt, 'assembly');
+  assert.equal(descriptor.enumerable, false);
+  assert.equal(descriptor.writable, false);
+  assert.equal(descriptor.configurable, false);
+
+  // Default dependency wait is the short 5000ms bound, forwarded to the kernel.
+  assert.equal(rt.kernel.dependencyTimeoutMs, 5000);
+  assert.equal(rt.assembly.dependencyTimeoutMs, 5000);
+
+  // Groups are explicit and add up to the 19 current packages.
+  const groups = rt.assembly.groups;
+  assert.equal(Array.isArray(groups['engine-base']), true);
+  assert.deepEqual(groups['engine-base'], EXPECTED_GROUPS['engine-base']);
+  assert.deepEqual(groups.mechanism, EXPECTED_GROUPS.mechanism);
+  assert.deepEqual(groups['memory-type'], EXPECTED_GROUPS['memory-type']);
+  assert.deepEqual(groups.ordinary, EXPECTED_GROUPS.ordinary);
+  assert.equal(groups['engine-base'].length, 8);
+  assert.equal(groups.mechanism.length, 3);
+  assert.equal(groups['memory-type'].length, 3);
+  assert.equal(groups.ordinary.length, 5);
+  assert.equal(Object.isFrozen(groups), true);
+  assert.equal(Object.isFrozen(groups['engine-base']), true);
+
+  // Four target mechanism roles are declared in the manifest; two are still planned and hold no package.
+  const roles = rt.assembly.mechanismRoles;
+  assert.equal(Array.isArray(roles), true);
+  assert.equal(roles.length, 4);
+  assert.deepEqual(roles.map((role) => role.id), ['background-jobs', 'auto-production', 'graph-organize', 'recall-engine']);
+  assert.deepEqual(roles.map((role) => role.title), ['后台任务执行', '自动生产', '图整理', '召回引擎']);
+  assert.deepEqual(roles.map((role) => [role.planned, role.implemented]), [[true, false], [false, true], [true, false], [false, true]]);
+  assert.deepEqual(roles.map((role) => [...role.plugins]), [[], ['sleep-runtime'], [], ['index-engine', 'disclosure-gate']]);
+  assert.equal(Object.isFrozen(roles), true);
+  assert.equal(roles.every((role) => Object.isFrozen(role) && Object.isFrozen(role.plugins)), true);
+
+  // Manifest / omitted / entries / capabilities shape.
+  assert.deepEqual(rt.assembly.manifest, PLUGIN_IDS);
+  assert.equal(rt.assembly.manifest.length, 19);
+  assert.deepEqual(rt.assembly.omitted, []);
+  assert.equal(rt.assembly.entries.length, 19);
+  for (let index = 0; index < PLUGIN_IDS.length; index += 1) {
+    const id = PLUGIN_IDS[index];
+    const service = SERVICE_BY_ID[id];
+    const critical = CRITICAL_IDS.includes(id);
+    assert.deepEqual(rt.assembly.entries[index], {
+      id, plugin: id, group: GROUP_BY_ID[id], service, critical, included: true,
+      state: 'active', reason: null, missingDependencies: [], errorCode: null,
+    }, `entry ${id}`);
+    assert.deepEqual(rt.assembly.capabilities[service], {
+      state: 'active', code: 'active', reason: null, missingDependencies: [],
+    }, `capability ${service}`);
+  }
+  assert.equal(Object.isFrozen(rt.assembly), true);
+  assert.equal(Object.isFrozen(rt.assembly.manifest), true);
+  assert.equal(Object.isFrozen(rt.assembly.omitted), true);
+  assert.equal(Object.isFrozen(rt.assembly.entries), true);
+  assert.equal(rt.assembly.entries.every((entry) => Object.isFrozen(entry) && Object.isFrozen(entry.missingDependencies)), true);
+  assert.equal(Object.isFrozen(rt.assembly.capabilities), true);
+  assert.equal(Object.values(rt.assembly.capabilities).every((entry) => Object.isFrozen(entry)), true);
+  assert.throws(() => { rt.assembly.manifest.push('extra'); }, TypeError);
+  assert.throws(() => { rt.assembly.omitted.push('extra'); }, TypeError);
+
+  // Existing runtime contract is behaviorally equivalent: same frozen 19 services, order and health.
+  assert.deepEqual(Object.keys(rt.services), SERVICES);
+  assert.deepEqual([...ENGRAM_SERVICE_NAMES], SERVICES);
+  assert.equal(Object.isFrozen(rt.services), true);
+  for (const name of SERVICES) {
+    assert.ok(rt.services[name] !== undefined && rt.services[name] !== null, name + ' should be available');
+    assert.equal(rt.services[name], rt.kernel.ctx.get(name));
+  }
+  const health = rt.kernel.healthSnapshot();
+  assert.deepEqual(health.map((record) => record.name), PLUGIN_IDS);
+  assert.equal(health.length, 19);
+  assert.equal(health.every((record) => record.state === 'active' && record.error === null && record.quarantined === false), true);
+  assert.equal(rt.services.uiShell.listContributions().length, 6);
+  const empty = rt.services.disclosureGate.propose('w5-no-such-engram-content-zzz');
+  assert.equal(empty.tier, 0);
+  assert.equal(empty.injected, false);
+
+  await rt.dispose();
+  assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'stopped'), true);
+  assert.equal(rt.kernel.healthSnapshot().length, 19);
+});
+
+test('manifest selects membership only: a reversed manifest still mounts in canonical dependency order', async (t) => {
+  const farm = createFarm(t);
+  const root = farm.root('w5-shell-order-');
+  const rt = farm.track(await createEngramRuntime({ dataRoot: root, manifest: [...PLUGIN_IDS].reverse(), dependencyTimeoutMs: 80 }));
+  assert.deepEqual(rt.assembly.manifest, PLUGIN_IDS);
+  assert.deepEqual(rt.assembly.omitted, []);
+  assert.deepEqual(rt.kernel.healthSnapshot().map((record) => record.name), PLUGIN_IDS);
+  assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'active'), true);
+  assert.deepEqual(rt.assembly.groups, EXPECTED_GROUPS);
+  assert.equal(rt.kernel.dependencyTimeoutMs, 80);
+  assert.equal(rt.assembly.dependencyTimeoutMs, 80);
+});
+
+test('omitting each non-critical plugin boots the rest, maps missing dependencies to paused/*-unavailable, and never fakes success', async (t) => {
+  const farm = createFarm(t);
+  const nonCritical = PLUGIN_IDS.filter((id) => !CRITICAL_IDS.includes(id));
+  assert.equal(nonCritical.length, 17);
+  let leafChecked = false;
+  for (const omittedId of nonCritical) {
+    const root = farm.root('w5-shell-omit-');
+    const manifest = manifestWithout([omittedId]);
+    const rt = farm.track(await createEngramRuntime({ dataRoot: root, manifest, dependencyTimeoutMs: 40 }));
+    const expected = expectedAvailability([omittedId]);
+    const entriesById = Object.fromEntries(rt.assembly.entries.map((entry) => [entry.id, entry]));
+
+    // Omitted entry and capability.
+    assert.deepEqual(rt.assembly.manifest, manifest);
+    assert.deepEqual(rt.assembly.omitted, [omittedId]);
+    const omittedEntry = entriesById[omittedId];
+    assert.equal(omittedEntry.included, false, omittedId);
+    assert.equal(omittedEntry.state, 'omitted', omittedId);
+    assert.equal(omittedEntry.reason, 'omitted', omittedId);
+    assert.equal(omittedEntry.errorCode, null, omittedId);
+    assert.equal(omittedEntry.critical, false, omittedId);
+    assert.deepEqual([...omittedEntry.missingDependencies], []);
+    assert.equal(rt.services[SERVICE_BY_ID[omittedId]], undefined, omittedId + ' service must be undefined');
+    assert.deepEqual(rt.assembly.capabilities[SERVICE_BY_ID[omittedId]], {
+      state: 'paused', code: `paused/${omittedId}-unavailable`, reason: 'omitted', missingDependencies: [],
+    }, omittedId + ' capability');
+
+    for (const id of PLUGIN_IDS) {
+      const service = SERVICE_BY_ID[id];
+      const entry = entriesById[id];
+      const critical = CRITICAL_IDS.includes(id);
+      assert.equal(entry.plugin, id);
+      assert.equal(entry.service, service);
+      assert.equal(entry.group, GROUP_BY_ID[id]);
+      assert.equal(entry.critical, critical);
+      if (id === omittedId) continue;
+      assert.equal(entry.included, true, id + ' included');
+      if (expected.unavailable.has(id)) {
+        assert.equal(entry.state, 'unavailable', id + ' must be explicitly unavailable');
+        assert.equal(entry.reason, 'missing-dependency', id);
+        assert.equal(entry.errorCode, 'DEPENDENCY_TIMEOUT', id);
+        const missing = REQUIRED_SERVICES[id].filter((name) => name !== 'kernel' && expected.unavailableServices.has(name));
+        assert.ok(missing.length > 0, id + ' must report why it is missing');
+        assert.deepEqual([...entry.missingDependencies].sort(), missing.sort(), id + ' missingDependencies');
+        assert.equal(rt.services[service], undefined, id + ' service must not fake success');
+        assert.deepEqual(rt.assembly.capabilities[service], {
+          state: 'paused', code: `paused/${id}-unavailable`, reason: 'missing-dependency', missingDependencies: entry.missingDependencies,
+        }, id + ' capability');
+      } else {
+        assert.equal(entry.state, 'active', id + ' should remain active');
+        assert.equal(entry.reason, null, id);
+        assert.equal(entry.errorCode, null, id);
+        assert.deepEqual([...entry.missingDependencies], [], id);
+        assert.ok(rt.services[service] !== undefined && rt.services[service] !== null, id + ' service should be available');
+        assert.deepEqual(rt.assembly.capabilities[service], {
+          state: 'active', code: 'active', reason: null, missingDependencies: [],
+        }, id + ' capability');
+      }
+    }
+
+    // No plugin is left silently pending/starting and nothing is quarantined.
+    const health = rt.kernel.healthSnapshot();
+    assert.deepEqual(health.map((record) => record.name), manifest);
+    assert.equal(health.length, 18);
+    for (const record of health) {
+      if (expected.unavailable.has(record.name)) {
+        assert.equal(record.state, 'unavailable', record.name);
+        assert.equal(record.reason, 'missing-dependency', record.name);
+        assert.equal(record.error.code, 'DEPENDENCY_TIMEOUT', record.name);
+        assert.equal(record.quarantined, false, record.name);
+      } else {
+        assert.equal(record.state, 'active', record.name);
+        assert.equal(record.reason, null, record.name);
+        assert.equal(record.error, null, record.name);
+        assert.equal(record.quarantined, false, record.name);
+      }
+    }
+
+    // The frozen 19-name services shape stays stable; both storage gateways remain live.
+    assert.deepEqual(Object.keys(rt.services), SERVICES);
+    assert.equal(Object.isFrozen(rt.services), true);
+    for (const criticalId of CRITICAL_IDS) {
+      assert.equal(entriesById[criticalId].state, 'active');
+      assert.ok(rt.services[SERVICE_BY_ID[criticalId]] !== undefined);
+      assert.equal(rt.services.sqliteStore.isOpen, true);
+    }
+
+    // A leaf omission degrades nothing else; this is the "rest boots normally" limit case.
+    if (omittedId === 'client-adapter') {
+      leafChecked = true;
+      assert.deepEqual([...expected.unavailable], ['client-adapter']);
+      for (const id of PLUGIN_IDS) {
+        if (id === 'client-adapter') continue;
+        assert.equal(entriesById[id].state, 'active', id + ' should stay active when only the leaf client-adapter is omitted');
+      }
+    }
+
+    await rt.dispose();
+    assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'stopped'), true);
+  }
+  assert.equal(leafChecked, true);
+});
+
+test('omitting memory-pack degrades exactly sleep-runtime, command-api and their dependents; a full manifest reboots on the same root', async (t) => {
+  const farm = createFarm(t);
+  const root = farm.root('w5-shell-memory-');
+  const rt = farm.track(await createEngramRuntime({ dataRoot: root, manifest: manifestWithout(['memory-pack']), dependencyTimeoutMs: 40 }));
+  const entriesById = Object.fromEntries(rt.assembly.entries.map((entry) => [entry.id, entry]));
+  assert.equal(entriesById['memory-pack'].state, 'omitted');
+  for (const id of ['sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate', 'view-api', 'ui-shell']) {
+    assert.equal(entriesById[id].state, 'active', id + ' should stay active without memory-pack');
+  }
+  for (const id of ['sleep-runtime', 'command-api', 'server-adapter', 'client-adapter']) {
+    assert.equal(entriesById[id].state, 'unavailable', id + ' should be explicitly unavailable');
+    assert.equal(rt.assembly.capabilities[SERVICE_BY_ID[id]].code, `paused/${id}-unavailable`);
+  }
+  assert.deepEqual([...entriesById['sleep-runtime'].missingDependencies], ['memoryPack']);
+  assert.deepEqual([...entriesById['command-api'].missingDependencies], ['memoryPack']);
+  assert.deepEqual([...entriesById['server-adapter'].missingDependencies], ['sleepRuntime']);
+  assert.deepEqual([...entriesById['client-adapter'].missingDependencies], ['commandApi']);
+  assert.equal(rt.services.sleepRuntime, undefined);
+  assert.equal(rt.services.commandApi, undefined);
+  assert.equal(rt.services.serverAdapter, undefined);
+  assert.equal(rt.services.clientAdapter, undefined);
+  // Unaffected capabilities keep working: UI contributions and T0 disclosure still respond.
+  assert.equal(rt.services.uiShell.listContributions().length, 6);
+  assert.equal(rt.services.disclosureGate.propose('w5-degraded-empty-query-zzz').tier, 0);
+  await rt.dispose();
+
+  const rebooted = farm.track(await createEngramRuntime({ dataRoot: root }));
+  assert.equal(rebooted.assembly.omitted.length, 0);
+  assert.equal(rebooted.kernel.healthSnapshot().every((record) => record.state === 'active'), true);
+  assert.ok(rebooted.services.memoryPack !== undefined);
+  assert.ok(rebooted.services.sleepRuntime !== undefined);
+  assert.equal(rebooted.services.uiShell.listContributions().length, 6);
+});
+
+test('omitting a critical storage gateway fails closed with an explicit error before creating a kernel or writing any file', async (t) => {
+  const farm = createFarm(t);
+  for (const critical of CRITICAL_IDS) {
+    const root = farm.root('w5-shell-critical-');
+    const manifest = manifestWithout([critical]);
+    const pending = createEngramRuntime({ dataRoot: root, manifest });
+    assert.equal(typeof pending.then, 'function', 'reject asynchronously');
+    const error = await pending.then(() => null, (thrown) => thrown);
+    assert.ok(error instanceof EngramShellError, critical + ' omission must reject with EngramShellError');
+    assert.equal(error.name, 'EngramShellError');
+    assert.equal(error.code, 'SHELL_CRITICAL_PLUGIN_MISSING');
+    assert.match(error.message, new RegExp(critical));
+    assert.deepEqual([...error.details.missingCritical], [critical]);
+    assert.deepEqual([...error.details.manifest], manifest);
+    assert.deepEqual(fs.readdirSync(root), [], critical + ' omission must write nothing');
+    assert.equal(fs.existsSync(path.join(root, 'engram.db')), false);
+  }
+
+  // manifest: [] is the same judgement and names both storage gateways.
+  const emptyRoot = farm.root('w5-shell-empty-');
+  const emptyError = await createEngramRuntime({ dataRoot: emptyRoot, manifest: [] }).then(() => null, (thrown) => thrown);
+  assert.ok(emptyError instanceof EngramShellError);
+  assert.equal(emptyError.code, 'SHELL_CRITICAL_PLUGIN_MISSING');
+  assert.deepEqual([...emptyError.details.missingCritical], ['sqlite-store', 'content-fs']);
+  assert.match(emptyError.message, /sqlite-store, content-fs/);
+  assert.deepEqual(fs.readdirSync(emptyRoot), []);
+
+  // A missing nested root is not even created when the critical gateway is omitted.
+  const nestedRoot = path.join(farm.root('w5-shell-nested-'), 'never-created');
+  const nestedError = await createEngramRuntime({ dataRoot: nestedRoot, manifest: manifestWithout(['sqlite-store']) }).then(() => null, (thrown) => thrown);
+  assert.equal(nestedError.code, 'SHELL_CRITICAL_PLUGIN_MISSING');
+  assert.equal(fs.existsSync(nestedRoot), false);
+});
+
+test('a critical storage gateway that fails during boot rejects promptly with its original error and writes nothing into a caller file', async (t) => {
+  const farm = createFarm(t);
+  const root = farm.root('w5-shell-critical-fail-');
+  const fileRoot = path.join(root, 'not-a-directory');
+  fs.writeFileSync(fileRoot, 'not a directory');
+  const start = Date.now();
+  const error = await createEngramRuntime({ dataRoot: fileRoot }).then(() => null, (thrown) => thrown);
+  const elapsed = Date.now() - start;
+  assert.ok(error instanceof Error);
+  assert.equal(error instanceof EngramShellError, false, 'original storage error is preserved');
+  assert.equal(error.code, 'EEXIST');
+  assert.equal(fs.readFileSync(fileRoot, 'utf8'), 'not a directory');
+  assert.deepEqual(fs.readdirSync(root), ['not-a-directory']);
+  assert.ok(elapsed < 3000, `a failed critical gateway must not wait out dependent deadlines, took ${elapsed}ms`);
+});
+
+test('malformed manifests are rejected as SHELL_INVALID_CONFIG before any kernel or write', async (t) => {
+  const farm = createFarm(t);
+  const sparse = ['sqlite-store', 'content-fs'];
+  delete sparse[1];
+  const badManifests = [
+    'sqlite-store',
+    42,
+    true,
+    {},
+    null,
+    [null],
+    [42],
+    ['sqlite-store', 'unknown-plugin'],
+    ['sqlite-store', 'content-fs', 'sqlite-store'],
+    sparse,
+    [Symbol('plugin-id')],
+  ];
+  for (const manifest of badManifests) {
+    const root = farm.root('w5-shell-invalid-');
+    const label = Array.isArray(manifest) ? `[${manifest.map((item) => String(item)).join(', ')}]` : String(manifest);
+    const pending = createEngramRuntime({ dataRoot: root, manifest });
+    assert.equal(typeof pending.then, 'function');
+    const error = await pending.then(() => null, (thrown) => thrown);
+    assert.ok(error instanceof EngramShellError, `manifest ${label} must reject with EngramShellError`);
+    assert.equal(error.code, 'SHELL_INVALID_CONFIG');
+    assert.deepEqual(fs.readdirSync(root), [], `manifest ${label} must not write`);
+  }
+});
+
+test('short dependencyTimeoutMs governs degraded boot time, while the default really waits 5000ms and not 30000ms', async (t) => {
+  const farm = createFarm(t);
+  const manifest = manifestWithout(['memory-pack']);
+
+  const shortRoot = farm.root('w5-shell-short-');
+  const shortStart = Date.now();
+  const shortRt = farm.track(await createEngramRuntime({ dataRoot: shortRoot, manifest, dependencyTimeoutMs: 150 }));
+  const shortElapsed = Date.now() - shortStart;
+  assert.equal(shortRt.kernel.dependencyTimeoutMs, 150);
+  assert.equal(shortRt.assembly.dependencyTimeoutMs, 150);
+  // sleep-runtime -> server-adapter and command-api -> client-adapter are two pending chains.
+  // Promise.allSettled waits for every handle in parallel, so the total stays near one deadline;
+  // serial awaits would pay four deadlines (>=600ms) plus boot overhead.
+  assert.ok(shortElapsed < 550, `short timeout should settle in parallel near one 150ms deadline, took ${shortElapsed}ms`);
+  assert.equal(shortRt.assembly.capabilities.sleepRuntime.code, 'paused/sleep-runtime-unavailable');
+  assert.equal(shortRt.assembly.capabilities.sleepRuntime.reason, 'missing-dependency');
+  assert.equal(shortRt.assembly.entries.find((entry) => entry.id === 'sleep-runtime').state, 'unavailable');
+  assert.deepEqual(
+    shortRt.assembly.entries.filter((entry) => entry.state === 'unavailable').map((entry) => entry.id),
+    ['sleep-runtime', 'command-api', 'server-adapter', 'client-adapter'],
+  );
+  await shortRt.dispose();
+
+  const defaultRoot = farm.root('w5-shell-default-');
+  const defaultStart = Date.now();
+  const defaultRt = farm.track(await createEngramRuntime({ dataRoot: defaultRoot, manifest }));
+  const defaultElapsed = Date.now() - defaultStart;
+  assert.equal(defaultRt.kernel.dependencyTimeoutMs, 5000);
+  assert.equal(defaultRt.assembly.dependencyTimeoutMs, 5000);
+  assert.ok(defaultElapsed >= 4000, `default wait should be about 5000ms, took only ${defaultElapsed}ms`);
+  assert.ok(defaultElapsed < 15000, `default wait must be far below the 30000ms kernel default, took ${defaultElapsed}ms`);
+  assert.equal(defaultRt.assembly.capabilities.sleepRuntime.code, 'paused/sleep-runtime-unavailable');
+  assert.equal(defaultRt.kernel.healthSnapshot().find((record) => record.name === 'sleep-runtime').state, 'unavailable');
+});
+
+test('an invalid dependencyTimeoutMs is rejected by the kernel before any plugin mounts or writes', async (t) => {
+  const farm = createFarm(t);
+  for (const dependencyTimeoutMs of [-1, '10', NaN, Infinity, 2 ** 31]) {
+    const root = farm.root('w5-shell-bad-timeout-');
+    const error = await createEngramRuntime({ dataRoot: root, dependencyTimeoutMs }).then(() => null, (thrown) => thrown);
+    assert.ok(error instanceof Error);
+    assert.equal(error.name, 'KernelError');
+    assert.equal(error.code, 'INVALID_KERNEL_OPTIONS');
+    assert.deepEqual(fs.readdirSync(root), [], `dependencyTimeoutMs=${String(dependencyTimeoutMs)} must not write`);
+  }
+});
