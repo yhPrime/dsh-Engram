@@ -40,7 +40,10 @@ test('client factory registers sidebar entry and same-id main panel through slot
   assert.deepEqual(Object.keys(byOwner).sort(), ['main', 'sidebar.panellist']);
   assert.equal(byOwner.main.opts.name, 'main'); assert.equal(byOwner.main.opts.key, 'engram'); assert.equal(typeof byOwner.main.component, 'function');
   assert.equal(byOwner['sidebar.panellist'].opts.name, 'sidebar.panellist'); assert.equal(byOwner['sidebar.panellist'].opts.id, 'engram'); assert.equal(byOwner['sidebar.panellist'].opts.order, 90); assert.equal(byOwner['sidebar.panellist'].opts.label, 'Engram'); assert.equal(typeof byOwner['sidebar.panellist'].component, 'function');
-  const icon = byOwner['sidebar.panellist'].component(); assert.equal(icon.type, 'span'); assert.equal(icon.children.join(''), 'E');
+  const icon = byOwner['sidebar.panellist'].component(); assert.equal(icon.type, 'svg'); assert.equal(icon.props.viewBox, '0 0 16 16');
+  assert.deepEqual(icon.children.map((child) => child.type), ['path', 'path', 'circle'], 'sidebar uses the legacy Engram spiral mark instead of a text E');
+  assert.equal(icon.children[0].props.d, 'M8 2.6A5.4 5.4 0 1 1 3.07 10.7'); assert.equal(icon.children[1].props.d, 'M8 5.2A2.8 2.8 0 1 1 5.44 9.4');
+  assert.equal(icon.children[2].props.fill, 'currentColor');
   const page = byOwner.main.component(); const tree = walk(page); const tabs = tree.filter((n) => n.props && n.props.role === 'tab'); assert.equal(tabs.length, 6); assert.deepEqual(tabs.map((t) => t.children.join('')), ['Star map','Knowledge map','Inbox','Skills','Runtime trace','Controls']); assert.ok(tree.some((n) => n.props && n.props.role === 'tabpanel'));
 });
 

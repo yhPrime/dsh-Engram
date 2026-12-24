@@ -164,8 +164,12 @@ window.__ModuleLoader__.load({
     let localeRuntime = null;
     const fallback = (key, params) => interpolate(Object.prototype.hasOwnProperty.call(messages.en, key) ? messages.en[key] : key, params);
     let tr = fallback;
+    /** 旧版 v0.61.1 记忆螺旋标记（EngramGlyph）：侧栏与品牌共用同一套几何。 */
     function EngramIcon() {
-      return h('span', { 'aria-hidden': true, style: { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '1em', height: '1em', fontWeight: 700, color: 'currentColor' } }, 'E');
+      return h('svg', { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.25, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { display: 'block', flex: '0 0 auto' } },
+        h('path', { d: 'M8 2.6A5.4 5.4 0 1 1 3.07 10.7' }),
+        h('path', { d: 'M8 5.2A2.8 2.8 0 1 1 5.44 9.4' }),
+        h('circle', { cx: 8, cy: 8, r: 1.05, fill: 'currentColor', stroke: 'none' }));
     }
     const TYPE_LABEL = { 'memory.fact': 'ui.type.memory', 'experience.lesson': 'ui.type.experience', 'skill.entry': 'ui.type.skill' };
     function typeText(typeId) { return tr(TYPE_LABEL[typeId] || 'ui.type.other'); }
