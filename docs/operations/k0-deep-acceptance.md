@@ -70,10 +70,12 @@
 | audit.js | 100% | 100% |
 | capability.js | 100% | 100% |
 | contract.js | 100% | 97.73% |
-| kernel.js | 97.50% | 92.76% |
+| kernel.js | 97.89% | 91.21% |
 | switch-manifest.js | 100% | 100% |
 | index.js | 100% | 100% |
-| vendor/cordis-core.js（未用 API 不追 100%） | 82.66% | 75.72% |
+| vendor/cordis-core.js（未用 API 不追 100%） | 82.66% | 76.55% |
+
+覆盖率实测时点：2026-12-24，124→141 测试后
 
 全仓测试还覆盖：固定种子（3 seeds × 400 步）状态机、多槽/多 owner、随机 offer/switch/release/owner unload、真实 `npm pack` 内容与解包 import、provenance/许可哈希自洽、静态导入与 API token 边界。
 
