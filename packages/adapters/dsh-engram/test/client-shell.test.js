@@ -192,6 +192,7 @@ test('client registers bilingual copy through the Client locale service, updates
   assert.equal(effects.length, 1); assert.equal(locale.getSnapshot().revision, 1);
   const table = dicts.get('engram'); assert.ok(table);
   assert.deepEqual(Object.keys(table.zh).sort(), Object.keys(table.en).sort());
+  for (const key of ["tree.summaryLabel","tree.tagsEmpty","tree.untyped","inbox.noSourceTitle","inbox.readonlyHint","inbox.detailTitle","inbox.feedback.note","inbox.skill.eyebrow","trace.eventId","trace.runId","trace.noFiltered"]) { assert.equal(Object.prototype.hasOwnProperty.call(table.en, key), false, 'removed unused English key ' + key); assert.equal(Object.prototype.hasOwnProperty.call(table.zh, key), false, 'removed unused Chinese key ' + key); }
   assert.ok(Object.values(table.en).every((value) => typeof value === 'string' && value.length > 0));
   assert.ok(Object.values(table.zh).every((value) => typeof value === 'string' && value.length > 0));
   assert.strictEqual(locale.bind('engram'), locale.bind('engram'));
@@ -1052,4 +1053,23 @@ test("a ready workbench marked refreshing blocks top navigation, refresh retry a
   const refresh = root.find((n) => hasTestAttr(n, "data-engram-refresh")); assert.equal(refresh.props.disabled, true); refresh.props.onClick(); assert.equal(harness.states[4], 1, "refresh cannot stack another load while refreshing");
   const host = root.find((n) => n.type && n.type.name === "ControlsPanel"); let tree = harness.renderChild(host); const sw = tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack"); assert.ok(sw); assert.equal(sw.props.disabled, true); await sw.props.onClick(); await new Promise((r) => setTimeout(r, 0)); assert.equal(posts, 0, "a stale child click cannot post while refreshing"); assert.equal(harness.states[2].status, "idle");
   harness.states[1] = { ...harness.states[1], refreshing: false }; root = harness.renderPage(); const readyHost = root.find((n) => n.type && n.type.name === "ControlsPanel"); tree = harness.renderChild(readyHost); assert.equal(tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack").props.disabled, false);
+});
+
+test("runtime trace outbox detail shows an em dash for null or undefined revision and labels createdAt in event rows", () => {
+  const view = traceUiFixture();
+  view.data.outbox.push({ id: "evt-rev-null", eventType: "node.revised", subjectId: "subject-null", revision: null, payload: { note: "NULL_REVISION_MARKER" }, createdAt: "2026-12-23T00:00:00.000Z", processedAt: null });
+  view.data.outbox.push({ id: "evt-rev-missing", eventType: "node.created", subjectId: "subject-missing", payload: { note: "MISSING_REVISION_MARKER" }, createdAt: "2026-12-23T00:00:01.000Z", processedAt: "2026-12-23T00:01:00.000Z" });
+  const harness = uiHarness("runtime-trace", view); const host = harness.renderPage().find((n) => n.type && n.type.name === "TracePanel"); let tree = harness.renderChild(host);
+  tree.find((n) => n.props && n.props["data-engram-trace-tab"] === "outbox").props.onClick(); tree = harness.renderChild(host);
+  const revisionOf = (detail) => walk(detail).find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, "data-engram-outbox-revision"));
+  let detail = tree.find((n) => n.props && n.props["data-engram-outbox-detail"] === "evt-2"); assert.ok(detail); let rev = revisionOf(detail); assert.equal(rev.props["data-engram-outbox-revision"], "5"); assert.equal(rev.children.join(""), "#5", "a real revision keeps its number");
+  for (const [id, marker] of [["evt-rev-null", "NULL_REVISION_MARKER"], ["evt-rev-missing", "MISSING_REVISION_MARKER"]]) {
+    const row = tree.find((n) => n.props && n.props["data-engram-outbox-event"] === id); assert.ok(row);
+    const created = walk(row).find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, "data-engram-outbox-row-created")); assert.ok(created); assert.ok(created.children.join(" ").startsWith("Created "), "event row createdAt is labelled: " + created.children.join(" ")); assert.ok(/[0-9]/.test(created.children.join(" ")));
+    row.props.onClick(); tree = harness.renderChild(host); detail = tree.find((n) => n.props && n.props["data-engram-outbox-detail"] === id); assert.ok(detail); rev = revisionOf(detail); assert.ok(rev); assert.equal(rev.props["data-engram-outbox-revision"], "none"); assert.equal(rev.children.join(""), "—");
+    const serialized = JSON.stringify(detail); assert.equal(serialized.includes("#null"), false); assert.equal(serialized.includes("#undefined"), false); assert.ok(serialized.includes(marker));
+  }
+  const zh = uiHarness("runtime-trace", view, {}, "zh"); const zhHost = zh.renderPage().find((n) => n.type && n.type.name === "TracePanel"); let zhTree = zh.renderChild(zhHost); zhTree.find((n) => n.props && n.props["data-engram-trace-tab"] === "outbox").props.onClick(); zhTree = zh.renderChild(zhHost);
+  const zhNullRow = zhTree.find((n) => n.props && n.props["data-engram-outbox-event"] === "evt-rev-null"); assert.ok(zhNullRow); const zhCreated = walk(zhNullRow).find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, "data-engram-outbox-row-created")); assert.ok(zhCreated); assert.ok(zhCreated.children.join(" ").startsWith("创建于 "), "Chinese event row createdAt is labelled: " + zhCreated.children.join(" "));
+  zhNullRow.props.onClick(); zhTree = zh.renderChild(zhHost); const zhDetail = zhTree.find((n) => n.props && n.props["data-engram-outbox-detail"] === "evt-rev-null"); assert.ok(zhDetail); const zhRev = revisionOf(zhDetail); assert.ok(zhRev); assert.equal(zhRev.children.join(""), "—"); assert.equal(JSON.stringify(zhDetail).includes("#null"), false); assert.ok(JSON.stringify(zhDetail).includes("NULL_REVISION_MARKER"));
 });
