@@ -10,11 +10,11 @@
 
 ## 当前状态
 
-- **实现与验收**：K0–K8 已落地，全仓 **842/842** 测试通过（2026-12-24，`node --test "packages/**/*.test.js"`）。当前 `v5/main` 是公开仓库的默认开发线。
+- **实现与验收**：K0–K8 已落地，全仓 **843/843** 测试通过（2026-12-24，`node --test "packages/**/*.test.js"`）。当前 `v5/main` 是公开仓库的默认开发线。
 - **里程碑分组**：K0 自持内核；K1 契约、SQLite 与内容仓；K2 schema/registry、GAM 图谱与 write-gate；**K3 `feature-switch-hub` 功能开关清单与 `governance` 来源/证据/评审/运行审计**；K4 三个领域包；K5 检索与披露；K6 睡后整理；K7 View API/UI Shell；K8 Server/Client 适配器与 DSH 外壳。
-- **真实集成**：在隔离 DSH 0.24 环境中完成真实 headless 会话的工具调用、外部技能 T2→T3 披露，以及真实 Web Client 的结构化六工作台/双语/theme token、Experience 表单、外部技能首选与审批命令验收。真实 desktop 已确认六页签、控制台与模板填充；随后补强视觉层（`604e78d`），K8c-12 将默认入口改为轻量沉淀台并修复内部滚动（`785b6a7`），其默认沉淀台与滚动部分在真机签收。K8c-13（`18fde53`）纠正 K8c-12 的平面星图：改为真三维世界坐标/透视相机，默认上下分层、悬浮玻璃板、主题竖脊/轨道色带、立体多面体、曲线关系、径向辉光、自动适配视图，并支持拖拽旋转、滚轮缩放、重置视角与键盘详情；隔离真实 Web 亮/暗截图与交互已验证；真实 desktop 刷新后也确认默认上下分层的 3D 外观与 100%→115%→100% 缩放/重置（真机 41 节点/1 主题）。旧版全部图谱深度仍未迁完。
+- **真实集成**：在隔离 DSH 0.24 环境中完成真实 headless 会话的工具调用、外部技能 T2→T3 披露，以及真实 Web Client 的结构化六工作台/双语/theme token、Experience 表单、外部技能首选与审批命令验收。真实 desktop 已确认六页签、控制台与模板填充；随后补强视觉层（`604e78d`），K8c-12 将默认入口改为轻量沉淀台并修复内部滚动（`785b6a7`），其默认沉淀台与滚动部分在真机签收。K8c-13（`18fde53`）的上下分层重写保留为备选；用户判定它仍不是旧版渲染风格后，K8c-14（`13d31b3`、`29c5465`）直接移植旧版 `main:client.js` 的星海渲染与交互（深空渐变、星尘、中央恒星、热核、多面体、能量流线、旧标签、拖拽惯性、锚点滚轮、自动适配），默认恢复旧版「星海」，上下分层保留为备选。隔离真实 Web 亮/暗截图与交互已验证；真实 desktop 在直移后尚未再次刷新签收。旧版关系图外围功能仍未全迁。
 - **交付物形态**：这是私有工作区工程（根包 `private:true`；适配器包版本 `0.1.0-k8.0`），尚未发布到 npm 或正式 v5 Release。真实 desktop profile 的安装由用户授权单独执行，最初保持未启用，之后由用户明确启用；当前通过工作区 junction 加载，未把真实数据迁移到 v5。
-- **验证边界**：无模型选择的草稿页中 `/engram show` 成功结果未在 DOM 显示；自管技能的创建提交/修订与部分外部技能按钮仍只有单测证据；星图开启文字时密集节点标签会重叠/截断；K8c-13 真三维星图有单测、隔离真实 Web（1440×1100 亮/暗）与真实 desktop 浅色刷新签收（默认分层、缩放 115%/重置）；真机拖拽/滚轮与暗色未验，前两项由隔离 CDP 实测补足。旧版搜索/过滤、全屏、隔离、调色板与拖拽惯性等图谱深度仍未迁移。未做 v4→v5 数据迁移。详见 [工作台验收](docs/operations/k8c10-real-workbench-ui.md)、[真三维星图](docs/operations/k8c13-true-3d-star-map.md) 与 [项目信息](项目信息.md)。
+- **验证边界**：无模型选择的草稿页中 `/engram show` 成功结果未在 DOM 显示；自管技能的创建提交/修订与部分外部技能按钮仍只有单测证据；星图开启文字时密集节点标签会重叠/截断；K8c-14 旧版星海直移有全仓 **843/843**（client-shell **16/16**）与隔离真实 Web（1440×1100 亮/暗、拖拽、滚轮 100→109、重置 100、标签、分层切换）证据；真实 desktop 在直移后尚未刷新签收（读取时窗口停在插件页且 focused，未抢占）。旧版关系图的搜索/过滤、全屏、隔离、调色板等外围仍未迁移。未做 v4→v5 数据迁移。详见 [工作台验收](docs/operations/k8c10-real-workbench-ui.md)、[旧版星海直移](docs/operations/k8c14-legacy-star-sea-port.md) 与 [项目信息](项目信息.md)。
 
 ## 它做什么
 
@@ -23,7 +23,7 @@
 - **检索与渐进披露**：本地向量/词法混合检索；模型默认只看到主题摘要（T0/T1），显式检索打开 T2 元数据，显式 read 才给 T3 正文或文件。技能 required 章节必须整节提供，预算不足整次拒绝；外部源只读并使用 digest 复核。
 - **经验证据与反馈**：来源登记、可独立计数的支持/反证/上下文证据、真实 helped/hurt/neutral 结果；达标才可 verify/activate，active 经验收到 hurt 可在同一事务中弱化。
 - **自管与外部技能**：草案、修订、激活、弃用、退役、恢复，外部技能的只读扫描、同名遮蔽与显式首选、忽略/恢复、禁用/启用、changed 接受、把主 SKILL.md 复制为自管草案；`/engram` 与工具走同一披露闸门。
-- **真实宿主 UI**：`packages/adapters/dsh-engram/client.js` 是 DSH Client 唯一真实渲染器。六个工作台（星图、知识地图、沉淀台、技能管理、运行轨迹、控制台）经真实 slots 挂载为结构化界面；星图有真三维世界坐标/透视相机 Canvas、上下分层/星轨布局、拖拽旋转/滚轮缩放、节点选择与六类显示开关，不再输出 raw JSON。英文/中文由 Client locale 服务实时切换，界面颜色只引用 `--dsw-alias-*` token；写操作走带功能开关门禁的 Command API。`engram-ui-shell` 的星图/面板函数仍是独立纯模型与本地页参考，不自动接入 DSH Client。
+- **真实宿主 UI**：`packages/adapters/dsh-engram/client.js` 是 DSH Client 唯一真实渲染器。六个工作台（星图、知识地图、沉淀台、技能管理、运行轨迹、控制台）经真实 slots 挂载为结构化界面；星图默认直接使用旧版 `main:client.js` 的「星海」渲染器（3D 透视、星尘/中央恒星/热核/多面体/能量流线、拖拽旋转/惯性、锚点滚轮、旧标签与六类显示开关），「上下分层」作为备选保留；不再输出 raw JSON。英文/中文由 Client locale 服务实时切换，外围界面颜色引用 `--dsw-alias-*` token，星图 Canvas 沿用旧版 codex 深空调色板；写操作走带功能开关门禁的 Command API。`engram-ui-shell` 的星图/面板函数仍是独立纯模型与本地页参考，不自动接入 DSH Client。
 
 ## 包结构
 
@@ -51,7 +51,7 @@ docs/                      架构、决策、实施计划与分阶段验收证�
 npm test
 ```
 
-当前基线为 **842/842**。真实宿主安装应使用 DSH 的项目/插件管理入口，而不是把仓库文件直接复制进 profile；启用、重启与真实数据变更必须另行取得用户授权。
+当前基线为 **843/843**。真实宿主安装应使用 DSH 的项目/插件管理入口，而不是把仓库文件直接复制进 profile；启用、重启与真实数据变更必须另行取得用户授权。
 
 ## 文档索引
 
@@ -60,7 +60,8 @@ npm test
 - [v5 主题化工作台验收](docs/operations/k8c10-real-workbench-ui.md)：结构化六工作台、Canvas 星图/开关/布局/详情与主题截图。
 - [v5 视觉层补强（对照旧版）](docs/operations/k8c11-visual-language-refinement.md)：旧版设计系统参照、已落地的视觉层与仍未迁移的功能深度。
 - [K8c-12 默认轻载与滚动修复](docs/operations/k8c12-lazy-landing-scroll-star-map.md)：默认沉淀台零 Canvas、内部滚动与懒加载；其平面星图外观已被 K8c-13 取代（历史证据）。
-- [K8c-13 真三维星图返工](docs/operations/k8c13-true-3d-star-map.md)：纠正 K8c-12 平面版；世界坐标/透视相机、上下分层、轨道、辉光、拖拽旋转、滚轮缩放与隔离截图。
+- [K8c-13 真三维星图返工](docs/operations/k8c13-true-3d-star-map.md)：中间版真三维重写；已被 K8c-14 直移旧版取代默认，上下分层保留备选（该页外观为历史证据）。
+- [K8c-14 旧版星图渲染器直移](docs/operations/k8c14-legacy-star-sea-port.md)：默认恢复旧版星海；直接移植旧版渲染核心、修复滚轮读数/重置、隔离截图与真实 desktop 尚未刷新签收的边界。
 - [K9 真实 Web 验收](docs/operations/k9-real-web-acceptance.md)：locale、theme、Experience 表单、Prefer this 与 `/engram` 命令层验收。
 - [真实宿主外部技能 T2/T3](docs/operations/k8c7-real-host-external-e2e.md)：真实模型工具链与只读源验证。
 - [Client locale 接入](docs/operations/k8c8-client-locale.md) · [Skills 新建/修订](docs/operations/k8c7-skill-draft-revise-ui.md) · [外部技能生命周期](docs/operations/k8c3-external-lifecycle.md) · [外部披露接线](docs/operations/k8c4-external-disclosure.md)。
