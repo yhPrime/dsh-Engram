@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>忆痕大修 v3 · 愿景总图（未定稿）</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#0b0e14; --panel:#121722; --panel2:#0f1420; --line:#24304a;
+  --txt:#dfe6f2; --dim:#8b97ad; --faint:#5b6a85;
+  --cyan:#4da3ff; --green:#3ddc97; --amber:#ffb454; --red:#ff6b6b; --violet:#a78bfa;
+}
+* { box-sizing:border-box; }
+html,body { margin:0; }
+body { background:var(--bg); color:var(--txt); font:13px/1.6 ui-sans-serif,"Segoe UI","Microsoft YaHei",system-ui,sans-serif; }
+.wrap { max-width:1180px; margin:0 auto; padding:96px 20px 90px; }
+
+/* ── 顶栏 ─────────────────────────── */
+.topbar { position:fixed; inset:0 0 auto 0; z-index:10; display:flex; align-items:center; gap:14px;
+  padding:12px 20px; background:rgba(11,14,20,.82); backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line); }
+.topbar h1 { margin:0; font-size:16px; font-weight:700; letter-spacing:.5px; }
+.topbar h1 small { color:var(--amber); font-weight:500; }
+.thesis { color:var(--dim); font-size:12px; }
+.thesis b { color:var(--cyan); font-weight:600; }
+#pauseBtn { margin-left:auto; cursor:pointer; font:inherit; font-size:12px; color:var(--txt);
+  background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 12px; }
+#pauseBtn:hover { border-color:var(--cyan); }
+
+/* ── 区块 ─────────────────────────── */
+section { margin-top:34px; }
+h2 { font-size:15px; margin:0 0 12px; letter-spacing:.5px; }
+h2 .tag { font-size:11px; color:var(--dim); font-weight:400; margin-left:8px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+.grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+@media (max-width:860px){ .grid3,.grid4{ grid-template-columns:1fr 1fr; } }
+@media (max-width:560px){ .grid3,.grid4{ grid-template-columns:1fr; } }
+
+/* ── 断链 / 主链 卡片 ─────────────── */
+.chain .name { font-weight:700; font-size:13px; }
+.chain.bad .name { color:var(--red); }
+.chain.ok  .name { color:var(--green); }
+.chain .path { color:var(--dim); font-size:12px; margin-top:6px; }
+.chain .path .hit { color:var(--txt); }
+.chain .path .cut { color:var(--red); font-weight:600; }
+.chain .why { margin-top:8px; font-size:11px; color:var(--faint); border-top:1px dashed var(--line); padding-top:6px; }
+.chain.ok .path .cut { color:var(--green); }
+
+/* ── 架构总图 ─────────────────────── */
+.arch { display:flex; flex-direction:column; gap:0; }
+.node { background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+.node b { display:block; font-size:12.5px; }
+.node small { color:var(--dim); font-size:11px; }
+.node.hot { border-color:var(--cyan); box-shadow:0 0 0 1px var(--cyan) inset; }
+
+.conn { position:relative; height:26px; margin:0 auto; width:2px; background:var(--line); overflow:visible; }
+.conn::after { content:""; position:absolute; left:-3px; top:0; width:8px; height:8px; border-radius:50%;
+  background:var(--cyan); box-shadow:0 0 8px var(--cyan); }
+@media (prefers-reduced-motion: no-preference) {
+  .conn::after { animation:drop 1.6s ease-in-out infinite; }
+}
+@keyframes drop { 0%{ transform:translateY(0); opacity:0; } 20%{opacity:1;} 100%{ transform:translateY(18px); opacity:0; } }
+
+.engine { border:1px solid var(--cyan); border-radius:14px; padding:12px; background:rgba(77,163,255,.05); }
+.engine .label, .kernel .label, .ext .label { font-size:11px; color:var(--cyan); letter-spacing:2px; margin:0 0 8px; }
+.mechrow { display:flex; align-items:stretch; gap:0; flex-wrap:wrap; }
+.mech { flex:1 1 150px; min-width:150px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+.mech b { font-size:12.5px; }
+.mech small { color:var(--dim); font-size:11px; display:block; margin-top:3px; }
+.arrow { align-self:center; color:var(--cyan); font-size:16px; padding:0 4px; }
+.mechbase { margin-top:8px; border:1px dashed var(--violet); border-radius:10px; padding:6px 10px; font-size:11.5px; color:var(--violet); }
+.mechbase b { color:var(--violet); }
+.baserow { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.base { font-size:11px; color:var(--txt); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:3px 8px; }
+.base b { color:var(--dim); font-weight:500; }
+
+.flowline { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px;
+  border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:11.5px; color:var(--dim); }
+.flowline .seg { background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:3px 8px; }
+.flowline .seg b { color:var(--txt); }
+.flowline .farr { color:var(--cyan); }
+
+.kernel { margin-top:12px; border:1px solid var(--violet); border-radius:14px; padding:12px; background:rgba(167,139,250,.05); }
+.kernel .label { color:var(--violet); }
+.kchip { font-size:11px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:3px 8px; }
+.kchip b { color:var(--violet); }
+
+.ext { margin-top:12px; border:1px solid var(--line); border-radius:14px; padding:12px; }
+.ext .label { color:var(--dim); }
+.extrow { display:flex; flex-wrap:wrap; gap:8px; }
+.extcard { flex:1 1 150px; min-width:150px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:11.5px; }
+.extcard b { display:block; font-size:12px; }
+.extcard small { color:var(--dim); font-size:11px; }
+
+/* ── 六道限制 ─────────────────────── */
+.limit { font-size:11.5px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+.limit b { color:var(--amber); display:block; font-size:12px; }
+
+/* ── 里程碑 ───────────────────────── */
+.miles { display:flex; flex-wrap:wrap; gap:8px; }
+.mile { flex:1 1 130px; min-width:130px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 10px; }
+.mile b { color:var(--green); font-size:12px; display:block; }
+.mile small { color:var(--dim); font-size:11px; }
+.mile.p0 { border-color:var(--amber); }
+.mile.p0 b { color:var(--amber); }
+
+/* ── 排除 / 待确认 ────────────────── */
+.two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+@media (max-width:760px){ .two{ grid-template-columns:1fr; } }
+.no { font-size:11.5px; color:var(--dim); }
+.no::before { content:"✗ 不采纳 · "; color:var(--red); }
+.ask { font-size:11.5px; color:var(--dim); }
+.ask::before { content:"？待确认 · "; color:var(--amber); }
+
+footer { margin-top:40px; color:var(--faint); font-size:11px; border-top:1px solid var(--line); padding-top:12px; }
+
+/* ── 入场揭示（仅无减弱动效偏好时） ── */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal { opacity:0; translate:0 14px; transition:opacity .5s ease, translate .5s ease; }
+  .reveal.in { opacity:1; translate:0 0; }
+}
+:root[data-paused] * { animation-play-state:paused !important; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>忆痕大修 · v3 愿景总图 <small>（未定稿 · 待确认）</small></h1>
+  <span class="thesis">内核只做<b>组合</b> · 引擎只管<b>共性</b> · 记忆类型只留<b>门槛</b> · 披露全程<b>受限</b></span>
+  <button id="pauseBtn" type="button">⏸ 暂停动效</button>
+</div>
+
+<div class="wrap">
+
+  <!-- 1 现状三断链 -->
+  <section data-reveal>
+    <h2>① 现状 · 三条断链 <span class="tag">测试报告实测 + 源码核对</span></h2>
+    <div class="grid3">
+      <div class="card chain bad">
+        <div class="name">断链 A · 生产链（无人转正）</div>
+        <div class="path">会话结束 → <span class="hit">sleep 抽取</span> → 只产 candidate/draft → <span class="cut">停在候选，无人审核</span> → 永远查不到</div>
+        <div class="why">真实库 151 条全部未生效（110 候选记忆 / 39 候选经验 / 2 技能草案）＝自动治理缺失的积压，不是该交人批量审核的清单。</div>
+      </div>
+      <div class="card chain bad">
+        <div class="name">断链 B · 读写链（索引不同步）</div>
+        <div class="path">晋升 active → 写 <span class="hit">gam_outbox</span> → <span class="cut">没有生产消费者</span> → 索引仍旧 → find 查不到 → 下次 sleep 才全量重建</div>
+        <div class="why">843 条测试全绿也没发现：测试都绕过「写入后不再手工重建」路径；sleep 捕获索引异常后仍报 succeeded。</div>
+      </div>
+      <div class="card chain bad">
+        <div class="name">断链 C · 召回链（时序不及时）</div>
+        <div class="path">第 N 轮开始才搜「最后一条消息」→ <span class="cut">大版本修改后仍是旧索引</span> → 说话与思考之间无触发 → 上下文膨胀担忧</div>
+        <div class="why">四个时间点割裂：写入 → 进索引 → 命中引用 → 读正文；理想是「任何时候，说话后、思考中，检测到语义就触发」。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 目标三主链 -->
+  <section data-reveal>
+    <h2>② 目标 · 三主链闭合 <span class="tag">零人工 · 可用可靠 · 不塞满上下文</span></h2>
+    <div class="grid3">
+      <div class="card chain ok">
+        <div class="name">自动治理</div>
+        <div class="path">抽取 → 去重/冲突 → 各包判门槛 → <span class="cut">自动生效/拒绝/替代旧记忆</span> → 写入</div>
+        <div class="why">不设人工审核关卡；经验仍需多条独立证据与真实成败（自动判定）；151 条积压按同一套门槛重放消化。</div>
+      </div>
+      <div class="card chain ok">
+        <div class="name">写读一致</div>
+        <div class="path">每次状态变化 → outbox 事件 → <span class="cut">索引增量同步（消费者＋确认）</span> → 晋升即召回</div>
+        <div class="why">取代「晋升后等下一轮 sleep 全量重建」；替代/退场同样即时，旧引用立即失效、新事实立即可查。</div>
+      </div>
+      <div class="card chain ok">
+        <div class="name">受限披露</div>
+        <div class="path">持续联想命中 → <span class="cut">T0–T3 分级 + 六道限制</span> → 只给增量，永不塞满</div>
+        <div class="why">命中≠注入；高频联想、按需浮现；请求级临时注入不永久累积；全过程共享累计 token 硬预算。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 架构总图 -->
+  <section data-reveal>
+    <h2>③ 新架构 <span class="tag">引擎 12 插件 = 8 底座 + 4 机制 · 内核只做组合</span></h2>
+    <div class="arch">
+
+      <div class="node hot" style="align-self:center;text-align:center;min-width:220px;">
+        <b>L0 原始记忆</b>
+        <small>会话原文/事件段 · raw/events 先落盘再登记 · 不叫 L1/L2/L3（v5 不引入旧词）</small>
+      </div>
+
+      <div class="conn" aria-hidden="true"></div>
+
+      <div class="engine">
+        <p class="label">引 擎 · 所有记忆共用、写好后不常动</p>
+        <div class="mechrow">
+          <div class="mech" title="从 L0 抽取原始条目；触发=会话静默/结束、定时、手动；只取游标后已完成批次">
+            <b>① 自动生产</b>
+            <small>触发与抽取 → 产出候选/草案</small>
+          </div>
+          <span class="arrow" aria-hidden="true">→</span>
+          <div class="mech" title="所有写入方式（自动/模型工具/界面）共用：归主题、判重判冲突、建边、挂来源证据、按各类型门槛定状态">
+            <b>② 图整理</b>
+            <small>原始条目 → GAM：主题/节点/边/证据 + 时效 TTL</small>
+          </div>
+          <span class="arrow" aria-hidden="true">→</span>
+          <div class="mech" title="outbox 消费者：索引增量同步（含确认）；持续语义联想＋旧版排序策略继承；相关性校准，不确定就弃权；统一 token 预算">
+            <b>③ 召回引擎</b>
+            <small>索引同步 · 联想检索 · 校准弃权 · 注入预算</small>
+          </div>
+        </div>
+        <div class="mechbase"><b>④ 后台任务执行（第 4 机制，共用底座）：</b>定时触发 · 单飞锁 · 游标 · 租期 · 幂等 · 失败不丢 —— 自动生产 / 索引同步 / 时效清扫 / 常驻投影都跑在它上面</div>
+        <div class="baserow">
+          <span class="base"><b>SQLite 存储</b> 事务/迁移/备份</span>
+          <span class="base"><b>内容仓</b> SHA-256 blob</span>
+          <span class="base"><b>数据校验</b> schema 注册表</span>
+          <span class="base"><b>图结构</b> GAM 节点/版本/边/outbox</span>
+          <span class="base"><b>写入入口</b> write-gate 唯一门</span>
+          <span class="base"><b>来源证据</b> 治理/反馈/运行记录</span>
+          <span class="base"><b>功能开关</b> 前端渲染后端执行</span>
+          <span class="base"><b>本地向量</b> 确定性多语言</span>
+        </div>
+        <div class="flowline">
+          <span class="seg"><b>L0</b> 原料</span><span class="farr">→</span>
+          <span class="seg"><b>抽取</b> 候选/草案</span><span class="farr">→</span>
+          <span class="seg"><b>整理</b> 判重/冲突/建边/定状态</span><span class="farr">→</span>
+          <span class="seg"><b>GAM</b> write-gate 写入 + outbox 事件</span><span class="farr">→</span>
+          <span class="seg"><b>索引增量</b> 消费+确认</span><span class="farr">→</span>
+          <span class="seg"><b>联想命中</b> 校准·弃权·去重·预算</span><span class="farr">→</span>
+          <span class="seg"><b>T0–T3 披露</b> 下一请求前注入</span>
+        </div>
+      </div>
+
+      <div class="kernel">
+        <p class="label">内 核 · 组合插件们（不承载「做事」功能）</p>
+        <div class="baserow" style="margin-top:0;">
+          <span class="kchip"><b>①</b> 依赖必需/可选（扩展 vendor 或自建 optional）</span>
+          <span class="kchip"><b>②</b> 等待超时＋「功能不可用」状态（superseded 重激活 或 超时隔离）</span>
+          <span class="kchip"><b>③</b> 按清单装配 · 允许省略 · 仅关键网关 fail-closed</span>
+          <span class="kchip"><b>④</b> 拆捆绑：command 按领域 · 检索不依赖 sleep · sleep 改可选</span>
+          <span class="kchip"><b>⑤</b> 自动发现记忆类型 · 不写死清单</span>
+          <span class="kchip"><b>⑥</b> 能力槽/契约登记启用</span>
+          <span class="kchip"><b>⑦</b> ContextProjector 只登记端口（实现入召回引擎）</span>
+          <span class="kchip"><b>⑧</b> 蓝图两处已改（界面合并 · 自动生效）</span>
+        </div>
+        <div class="flowline" style="border-style:dashed;">
+          <span class="seg"><b>装配清单</b> 引擎底座/机制 · 记忆类型 · 普通插件 分组</span>
+          <span class="farr">·</span>
+          <span class="seg"><b>缺席降级</b> 可选依赖缺席 → 对应能力关闭，不拖垮其他插件</span>
+          <span class="farr">·</span>
+          <span class="seg"><b>关键网关</b> 仅存储失败才整体拒绝（不写不注入）</span>
+        </div>
+      </div>
+
+      <div class="ext">
+        <p class="label">引 擎 外</p>
+        <div class="extrow">
+          <div class="extcard"><b>记忆类型插件</b><small>记忆 / 经验 / 技能 —— 只留各自门槛与生命周期规则；未来：Persona · Image · Video · Emotion · Social · 第三方（extension manifest / ports 接入，不改核心）</small></div>
+          <div class="extcard"><b>界面</b><small>view-api＋ui-shell＋client-adapter 合并为一；五个工作面＝知识地图/星图 · 沉淀台 · 技能管理 · 运行轨迹 · 控制台</small></div>
+          <div class="extcard"><b>模型工具入口</b><small>独立功能插件（find/open/read/feedback/sleep＋维护工具待定）</small></div>
+          <div class="extcard"><b>宿主接入</b><small>独立功能插件（Server Adapter 薄层＋DSH hooks/routes）</small></div>
+          <div class="extcard"><b>第三方</b><small>围绕引擎工作，缺席无碍</small></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 4 六道限制 -->
+  <section data-reveal>
+    <h2>④ 六道上下文限制 <span class="tag">命中 ≠ 注入 · 不塞满</span></h2>
+    <div class="grid3">
+      <div class="limit"><b>1 命中≠注入</b>联想命中只是候选，进入披露前还要过校准与预算。</div>
+      <div class="limit"><b>2 只给增量</b>按「记忆 ID＋版本」只注入新东西，已出现的不重复。</div>
+      <div class="limit"><b>3 请求级临时</b>注入内容是请求级临时工作记忆，不永久追加会话历史。</div>
+      <div class="limit"><b>4 全过程硬预算</b>T0–T3 共享累计 token 预算，超了整次拒绝，不截断。</div>
+      <div class="limit"><b>5 极简记忆卡</b>默认只浮现极短记忆卡，正文显式读才给（T3）。</div>
+      <div class="limit"><b>6 防联想自放大</b>忆痕自己注入的内容不得再作触发语义；限图遍历层数、激活次数、候选数。</div>
+    </div>
+  </section>
+
+  <!-- 5 里程碑 -->
+  <section data-reveal>
+    <h2>⑤ 里程碑 <span class="tag">沿用 v2 顺序 · 更新包划分</span></h2>
+    <div class="miles">
+      <div class="mile p0" title="前置：实测宿主能否在下一次模型请求前临时注入、且不永久累积"><b>M0 前置实测</b><small>宿主临时注入可行性</small></div>
+      <div class="mile"><b>M1 索引同步</b><small>outbox 消费＋增量索引</small></div>
+      <div class="mile"><b>M2 自动即时</b><small>自动生效/拒绝/替代</small></div>
+      <div class="mile"><b>M3 持续联想</b><small>最小闭环＋预算</small></div>
+      <div class="mile"><b>M4 自动治理</b><small>重放真实库 151 条</small></div>
+      <div class="mile"><b>M5 项目状态</b><small>长回合/大版本修改后及时更新</small></div>
+      <div class="mile"><b>M6 硬化发布</b><small>质量、官方技能入口替换、发布</small></div>
+    </div>
+  </section>
+
+  <!-- 6 排除与待确认 -->
+  <section data-reveal>
+    <h2>⑥ 排除与待确认</h2>
+    <div class="two">
+      <div class="card">
+        <p class="no">候选必须人工审核、批量 promote 151 条</p>
+        <p class="no">引擎＝记忆＋经验＋技能＋自动生产＋召回（5 插件）</p>
+        <p class="no">新记忆类型算进引擎</p>
+        <p class="no">8 个依赖包合成一个「依赖插件」</p>
+        <p class="no">引擎只含 2 机制、8 底座在外</p>
+        <p class="no">界面外壳＋六个独立 UI 插件</p>
+      </div>
+      <div class="card">
+        <p class="ask">宿主临时注入实测（M0 前置）</p>
+        <p class="ask">superseded 重激活 vs 超时一律隔离（议程②口径）</p>
+        <p class="ask">vendor 扩展 vs 内核自建 optional（议程①方式）</p>
+        <p class="ask">是否补模型侧主动维护工具与可辨识元数据</p>
+        <p class="ask">蓝图剩余包清单同步（待计划书定稿）</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    来源：docs/plans/2026-12-24-session-context-pack.md 讨论确认项 ＋ blueprint-v5.md（2026-12-24 已改两处）。
+    本图为「对齐用」愿景表达，未定稿；确认后据此重写计划书 v3。动效默认开启，可用右上角按钮暂停；系统开启「减弱动态效果」时自动保持静态。
+  </footer>
+</div>
+
+<script>
+(function () {
+  // 动效总开关（WCAG 2.2.2：自动持久动画提供可见暂停控件）
+  const btn = document.getElementById('pauseBtn');
+  btn.addEventListener('click', function () {
+    const paused = document.documentElement.toggleAttribute('data-paused');
+    btn.textContent = paused ? '⏵ 播放动效' : '⏸ 暂停动效';
+  });
+
+  // 入场揭示：仅当用户未要求减弱动效；否则保持静态可见
+  const revealEls = document.querySelectorAll('[data-reveal]');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || !('IntersectionObserver' in window)) {
+    revealEls.forEach(function (el) { el.classList.add('reveal', 'in'); });
+    return;
+  }
+  revealEls.forEach(function (el) { el.classList.add('reveal'); });
+  const io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: 0.08 });
+  revealEls.forEach(function (el) { io.observe(el); });
+})();
+</script>
+</body>
+</html>
