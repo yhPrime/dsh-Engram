@@ -197,6 +197,713 @@ window.__ModuleLoader__.load({
       const x1 = x * cy + z * sy; const z1 = -x * sy + z * cy;
       return [x1, y * cp - z1 * sp, y * sp + z1 * cp];
     }
+    // ENGRAM_LEGACY_STAR_PORT: 直接移植自旧版 v0.61.1 main:client.js
+    // (color utils/palettes/glow & solid drawing 3188-3659, graphPercentile 3939-3945, layoutGraph 3951-4145)
+    // 仅作 v5 DTO 适配与 React 挂载；保留旧版算法、常量与注释。
+    const colorMemo = new Map()
+    const memoColor = (key, build) => {
+      const hit = colorMemo.get(key)
+      if (hit !== undefined) return hit
+      const value = build()
+      if (colorMemo.size >= 512) colorMemo.clear()
+      colorMemo.set(key, value)
+      return value
+    }
+    function lightenColor(color, amount = 0.55) {
+      const text = String(color || '').trim()
+      return memoColor('L|' + text + '|' + amount, () => {
+        let r = 0
+        let g = 0
+        let b = 0
+        let a = 1
+        const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+        const rgb = text.match(/^rgba?\(([^)]+)\)$/i)
+        if (hex) {
+          const value = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
+          r = parseInt(value.slice(0, 2), 16)
+          g = parseInt(value.slice(2, 4), 16)
+          b = parseInt(value.slice(4, 6), 16)
+        } else if (rgb) {
+          const parts = rgb[1].split(/[\s,\/]+/).filter(Boolean)
+          r = Number(parts[0]) || 0
+          g = Number(parts[1]) || 0
+          b = Number(parts[2]) || 0
+          a = parts[3] === undefined ? 1 : Number(parts[3])
+        } else {
+          return color
+        }
+        const mix = (channel) => Math.round(channel + (255 - channel) * amount)
+        return `rgba(${mix(r)}, ${mix(g)}, ${mix(b)}, ${a})`
+      })
+    }
+
+    /** 给任意颜色套一个 alpha（hex / rgb / rgba 都吃），用于「中心亮 → 边缘透明」的发光渐变。 */
+    function withAlpha(color, alpha) {
+      const text = String(color || '').trim()
+      const value = Math.max(0, Math.min(1, Number.isFinite(alpha) ? alpha : 1))
+      return memoColor('A|' + text + '|' + value, () => {
+        const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/iu)
+        if (hex) {
+          const full = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
+          return `rgba(${parseInt(full.slice(0, 2), 16)}, ${parseInt(full.slice(2, 4), 16)}, ${parseInt(full.slice(4, 6), 16)}, ${value})`
+        }
+        const rgb = text.match(/^rgba?\(([^)]+)\)$/iu)
+        if (rgb) {
+          const parts = rgb[1].split(/[\s,\/]+/u).filter(Boolean)
+          return `rgba(${Math.round(Number(parts[0]) || 0)}, ${Math.round(Number(parts[1]) || 0)}, ${Math.round(Number(parts[2]) || 0)}, ${value})`
+        }
+        return `rgba(128, 128, 128, ${value})`
+      })
+    }
+
+    /** 颜色 → {r,g,b}（hex / rgb / rgba）；解析不了返回 null。 */
+    function parseRgbColor(color) {
+      const text = String(color || '').trim()
+      const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/iu)
+      if (hex) {
+        const full = hex[1].length === 3 ? hex[1].split('').map((ch) => ch + ch).join('') : hex[1]
+        return { r: parseInt(full.slice(0, 2), 16), g: parseInt(full.slice(2, 4), 16), b: parseInt(full.slice(4, 6), 16) }
+      }
+      const rgb = text.match(/^rgba?\(([^)]+)\)$/iu)
+      if (rgb) {
+        const parts = rgb[1].split(/[\s,\/]+/u).filter(Boolean)
+        return { r: Math.round(Number(parts[0]) || 0), g: Math.round(Number(parts[1]) || 0), b: Math.round(Number(parts[2]) || 0) }
+      }
+      return null
+    }
+
+    function rgbToHsl(rgb) {
+      const r = rgb.r / 255
+      const g = rgb.g / 255
+      const b = rgb.b / 255
+      const max = Math.max(r, g, b)
+      const min = Math.min(r, g, b)
+      const l = (max + min) / 2
+      if (max === min) return { h: 0, s: 0, l }
+      const delta = max - min
+      const s = l > 0.5 ? delta / (2 - max - min) : delta / (max + min)
+      let h
+      if (max === r) h = ((g - b) / delta + (g < b ? 6 : 0)) / 6
+      else if (max === g) h = ((b - r) / delta + 2) / 6
+      else h = ((r - g) / delta + 4) / 6
+      return { h, s, l }
+    }
+
+    function hslToHex(h, s, l) {
+      const hue = ((h % 1) + 1) % 1
+      const channel = (p, q, t) => {
+        let value = t
+        if (value < 0) value += 1
+        if (value > 1) value -= 1
+        if (value < 1 / 6) return p + (q - p) * 6 * value
+        if (value < 1 / 2) return q
+        if (value < 2 / 3) return p + (q - p) * (2 / 3 - value) * 6
+        return p
+      }
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s
+      const p = 2 * l - q
+      const r = Math.round(channel(p, q, hue + 1 / 3) * 255)
+      const g = Math.round(channel(p, q, hue) * 255)
+      const b = Math.round(channel(p, q, hue - 1 / 3) * 255)
+      return `#${[r, g, b].map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('')}`
+    }
+
+    /** 颜色饱和度（0~1）；读不到颜色按 0 处理。 */
+    function colorSaturation(color) {
+      const rgb = parseRgbColor(color)
+      if (rgb === null) return 0
+      return rgbToHsl(rgb).s
+    }
+
+    /**
+     * 把主题里的颜色变成能画的节点色：保色相，把饱和度提上来、亮度压进可读区间。
+     * 主题背景渐变多是接近纯白的粉/薰衣草（#fff8fc 这种），直接压暗就变灰——
+     * 之前「切到跟随主题后整张图发灰」就是这一步只做了明暗、没补饱和度。
+     */
+    function vividColor(color, dark) {
+      const rgb = parseRgbColor(color) || { r: 128, g: 128, b: 128 }
+      const hsl = rgbToHsl(rgb)
+      // 保色相；饱和度抬到能分辨的下限、但不拉到荧光（昔涟这种柔和主题要留点灰调）
+      const saturation = dark
+        ? Math.min(0.86, Math.max(hsl.s, 0.58))
+        : Math.min(0.8, Math.max(hsl.s, 0.55))
+      const lightness = dark
+        ? Math.min(0.74, Math.max(hsl.l, 0.62))
+        : Math.min(0.62, Math.max(hsl.l, 0.5))
+      return hslToHex(hsl.h, saturation, lightness)
+    }
+
+    // 「蓝紫星辰」= dsh-codex-effort-slider 那条推理能量滑条的渐变：
+    // #4d93f8 蓝 → #6d28d9 深紫 → #9333ea 紫 → #c084fc 淡紫（滑条实色为 #3b1178→#c084fc，
+    // 两端取更亮的一档，保证图上节点在浅色/深色主题都看得清）。
+    const CODEX_STAR_STOPS = [
+      { node: '#6d28d9', nodeLight: '#a78bfa', node2: '#4d93f8', edge: '#7c3aed', highlight: '#c084fc', glow: '#9333ea', dust: '#c4b5fd' },
+      { node: '#4d93f8', nodeLight: '#93c5fd', node2: '#9333ea', edge: '#6d28d9', highlight: '#c084fc', glow: '#6d28d9', dust: '#bfdbfe' },
+    ]
+
+    const GRAPH_NODE_CAP = 1200
+    const GRAPH_PALETTES = {
+      dsh: {},
+      codex: { bg: '#050418', bgInner: '#0d0b26', node: CODEX_STAR_STOPS[0].node, node2: CODEX_STAR_STOPS[0].node2, edge: CODEX_STAR_STOPS[0].edge, highlight: CODEX_STAR_STOPS[0].highlight, warn: '#c084fc', ok: '#7aaaff', bad: '#f472b6', glow: CODEX_STAR_STOPS[0].glow, dust: CODEX_STAR_STOPS[0].dust, bloom: 20, dark: true },
+      universe: { bg: '#02070d', bgInner: '#061a26', node: '#7df9ff', node2: '#4da3ff', edge: '#2ec5ff', highlight: '#eaffff', warn: '#ffd166', ok: '#7dffd4', bad: '#ff4f9a', glow: '#00e5ff', dust: '#bff8ff', bloom: 22, dark: true },
+      cosmos: { bg: '#000714', bgInner: '#07142f', node: '#88def6', node2: '#cc32b2', edge: '#2f2ce0', highlight: '#e9f3ff', warn: '#ffd166', ok: '#7dffd4', bad: '#ff4f9a', glow: '#7a3cff', dust: '#cfe0ff', bloom: 22, dark: true },
+      cyberpunk: { bg: '#020308', bgInner: '#071023', node: '#00f0ff', node2: '#ff2bd6', edge: '#7b2cff', highlight: '#ff2bd6', warn: '#ffd166', ok: '#39ff88', bad: '#ff3b5c', glow: '#ff2bd6', dust: '#8fe9ff', bloom: 22 },
+      aurora: { bg: '#010208', bgInner: '#06101a', node: '#7dffd4', node2: '#b892ff', edge: '#7cc7ff', highlight: '#c9b6ff', warn: '#ffe3a3', glow: '#9dffdf', dust: '#bfffe9', bloom: 18 },
+      blackgold: { bg: '#060504', bgInner: '#141006', node: '#ffcc66', node2: '#ff9f2e', edge: '#b9852f', highlight: '#ffe3a3', warn: '#ffcf7a', glow: '#ffb84d', dust: '#ffe3a3', bloom: 16 },
+      steampunk: { bg: '#0a0604', bgInner: '#1a0f08', node: '#d9a441', node2: '#b85c2a', edge: '#8a4b22', highlight: '#ffb35c', warn: '#e8c07a', glow: '#ffb35c', dust: '#e0b07a', bloom: 14 },
+      qingmo: { bg: '#060909', bgInner: '#0c1614', node: '#8fd6c9', node2: '#c85a4a', edge: '#5f9e93', highlight: '#c85a4a', warn: '#d9c7a7', glow: '#a7e8dd', dust: '#cfe8e0', bloom: 12 },
+      minimal: { bg: '#020305', bgInner: '#0a1017', node: '#bfe9ff', node2: '#9fb3c8', edge: '#5c7c99', highlight: '#dff4ff', warn: '#d5dee8', glow: '#a8d8ff', dust: '#9fb3c8', bloom: 6 },
+      lava: { bg: '#080302', bgInner: '#1c0805', node: '#ff7a18', node2: '#ff2d2d', edge: '#8a2b12', highlight: '#ffc27a', warn: '#ffb347', glow: '#ff9a3c', dust: '#ffc27a', bloom: 24, ringFill: 'rgba(8,3,2,.55)' },
+    }
+    /**
+     * 十字星芒：给大一点的节点加两长两短的细光线，读起来才像「恒星」而不是一团晕。
+     * 线宽和透明度都随半径走，缩远了自动看不见，不会糊成一片。
+     */
+    function drawStarFlare(ctx, length, color, alpha) {
+      if (!(length > 2.4)) return
+      ctx.save()
+      ctx.strokeStyle = withAlpha(color, alpha)
+      ctx.lineCap = 'round'
+      ctx.lineWidth = Math.max(0.5, Math.min(1.4, length * 0.045))
+      ctx.beginPath()
+      ctx.moveTo(-length, 0)
+      ctx.lineTo(length, 0)
+      ctx.moveTo(0, -length)
+      ctx.lineTo(0, length)
+      ctx.stroke()
+      ctx.globalAlpha *= 0.6
+      ctx.lineWidth = Math.max(0.4, Math.min(1, length * 0.03))
+      const diagonal = length * 0.62
+      ctx.beginPath()
+      ctx.moveTo(-diagonal * 0.7, -diagonal * 0.7)
+      ctx.lineTo(diagonal * 0.7, diagonal * 0.7)
+      ctx.moveTo(diagonal * 0.7, -diagonal * 0.7)
+      ctx.lineTo(-diagonal * 0.7, diagonal * 0.7)
+      ctx.stroke()
+      ctx.restore()
+    }
+
+    /** 恒星芒：8 条长短交替的射线，慢慢转，给中心主星一点“恒星”感。 */
+    function drawStarRays(ctx, length, color, alpha, phase) {
+      if (!(length > 3)) return
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.strokeStyle = withAlpha(color, alpha)
+      ctx.lineCap = 'round'
+      ctx.lineWidth = Math.max(0.7, Math.min(1.6, length * 0.018))
+      for (let index = 0; index < 8; index += 1) {
+        const angle = phase + (Math.PI / 4) * index
+        const inner = length * 0.16
+        const outer = index % 2 === 0 ? length : length * 0.62
+        ctx.beginPath()
+        ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner)
+        ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
+    /** 两根屏幕固定（billboard）的光晕条：有自己的慢旋转 + 呼吸式闪烁/伸缩。 */
+    function drawCameraSunBars(ctx, radius, color, time = 0) {
+      if (!(radius > 3)) return
+      const spin = time * 0.06
+      const breathe = 0.86 + 0.14 * Math.sin(time * 0.7)
+      const bars = [[-0.16, 5.6, 0.5], [0.92, 4.0, 0.34]]
+      ctx.save()
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.lineCap = 'round'
+      for (let index = 0; index < bars.length; index += 1) {
+        const [baseAngle, lengthScale, alpha] = bars[index]
+        const angle = baseAngle + spin + index * 0.18
+        const ux = Math.cos(angle)
+        const uy = Math.sin(angle)
+        const flicker = 0.82 + 0.18 * Math.sin(time * 0.9 + index * 1.7)
+        const half = radius * lengthScale * (0.92 + 0.08 * Math.sin(time * 0.55 + index * 2.1))
+        const xA = -ux * half
+        const yA = -uy * half
+        const xB = ux * half
+        const yB = uy * half
+        const gradient = ctx.createLinearGradient(xA, yA, xB, yB)
+        gradient.addColorStop(0, withAlpha(color, 0))
+        gradient.addColorStop(0.5, withAlpha(color, alpha * flicker * breathe))
+        gradient.addColorStop(1, withAlpha(color, 0))
+        ctx.strokeStyle = gradient
+        ctx.globalAlpha = 0.4
+        ctx.lineWidth = Math.max(1.6, radius * 0.72 * breathe)
+        ctx.beginPath()
+        ctx.moveTo(xA, yA)
+        ctx.lineTo(xB, yB)
+        ctx.stroke()
+        ctx.globalAlpha = 0.85
+        ctx.lineWidth = Math.max(0.8, radius * 0.22 * breathe)
+        ctx.beginPath()
+        ctx.moveTo(xA, yA)
+        ctx.lineTo(xB, yB)
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
+    /** 5 种正多面体：线框 + 半透明面；顶点已归一到单位球。 */
+    function buildGraphSolids() {
+      const norm = (v) => { const len = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / len, v[1] / len, v[2] / len] }
+      const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+      const edgesOf = (vertices, faces) => {
+        const set = new Set()
+        for (const face of faces) {
+          for (let i = 0; i < face.length; i += 1) {
+            const a = face[i]
+            const b = face[(i + 1) % face.length]
+            set.add(a < b ? a + ':' + b : b + ':' + a)
+          }
+        }
+        return [...set].map((key) => key.split(':').map(Number))
+      }
+      const tetra = {
+        vertices: [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(norm),
+        faces: [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]],
+      }
+      tetra.edges = edgesOf(tetra.vertices, tetra.faces)
+      const cube = {
+        vertices: [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]].map(norm),
+        faces: [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]],
+      }
+      cube.edges = edgesOf(cube.vertices, cube.faces)
+      const octa = {
+        vertices: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(norm),
+        faces: [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]],
+      }
+      octa.edges = edgesOf(octa.vertices, octa.faces)
+      const t = (1 + Math.sqrt(5)) / 2
+      const raw = []
+      for (const a of [1, -1]) for (const b of [1, -1]) {
+        raw.push([0, a, b * t], [a, b * t, 0], [b * t, 0, a])
+      }
+      const icoVertices = raw.map(norm)
+      const icoFaces = []
+      const edgeSet = new Set()
+      for (let i = 0; i < raw.length; i += 1) for (let j = i + 1; j < raw.length; j += 1) {
+        if (Math.abs(Math.hypot(raw[i][0] - raw[j][0], raw[i][1] - raw[j][1], raw[i][2] - raw[j][2]) - 2) < 0.01) edgeSet.add(i + ':' + j)
+      }
+      for (let i = 0; i < raw.length; i += 1) for (let j = i + 1; j < raw.length; j += 1) for (let k = j + 1; k < raw.length; k += 1) {
+        if (edgeSet.has(i + ':' + j) && edgeSet.has(i + ':' + k) && edgeSet.has(j + ':' + k)) icoFaces.push([i, j, k])
+      }
+      const icosa = { vertices: icoVertices, faces: icoFaces }
+      icosa.edges = edgesOf(icoVertices, icoFaces)
+      const dual = icoFaces.map((face) => norm(face.reduce((sum, index) => [sum[0] + icoVertices[index][0] / 3, sum[1] + icoVertices[index][1] / 3, sum[2] + icoVertices[index][2] / 3], [0, 0, 0])))
+      const around = icoVertices.map((vertex, index) => icoFaces.map((face, fi) => (face.includes(index) ? fi : -1)).filter((fi) => fi >= 0))
+      const dodecaFaces = around.map((faceIndexes, vertexIndex) => {
+        const n = norm(icoVertices[vertexIndex])
+        const ref = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
+        const u = norm(cross(n, ref))
+        const w = cross(n, u)
+        return faceIndexes.slice().sort((a, b) => {
+          const pa = dual[a]
+          const pb = dual[b]
+          return Math.atan2(dot(pa, w), dot(pa, u)) - Math.atan2(dot(pb, w), dot(pb, u))
+        })
+      })
+      const dodeca = { vertices: dual, faces: dodecaFaces }
+      dodeca.edges = edgesOf(dual, dodecaFaces)
+      return { tetra, cube, octa, dodeca, icosa }
+    }
+    const GRAPH_SOLIDS = buildGraphSolids()
+    const GRAPH_SOLID_FOR_KIND = { root: 'icosa', family: 'dodeca', suite: 'cube', skill: 'tetra' }
+    const GRAPH_SUN_DEFAULT = { hot: '#ffffff', glow: '#ffffff', ray: '#ffffff', core: '#ffffff' }
+    const GRAPH_SUN_UNIVERSE = { hot: '#dbe7ff', glow: '#7a6bff', ray: '#eaf1ff', core: '#ffffff' }
+    const GRAPH_SUN_COSMOS = { hot: '#e6f0ff', glow: '#5d8dff', ray: '#eef6ff', core: '#ffffff' }
+    const GRAPH_SUN = GRAPH_SUN_DEFAULT
+    const GRAPH_SUN_BAR = '#fff2c6'
+    const GRAPH_POLY_BUDGET = 80
+    const STAR_CORE_BOOST = 1.5
+    /** 主技能=没有父级的顶层技能，用正八面体；子技能仍是正四面体。 */
+    const graphSolidForNode = (node) => (node && node.kind === 'skill' && (!node.parent || node.depth === 0) ? GRAPH_SOLIDS.octa : GRAPH_SOLIDS[GRAPH_SOLID_FOR_KIND[node.kind]])
+
+    /**
+     * 多面体的面/棱样式只跟「颜色 + 两个 alpha 档」有关，每帧却要拼 8 条 rgba 串（profile 里最贵的一段）。
+     * 按颜色记忆化，键空间 = 调色板颜色数 × 3 档，命中时只做一次 Map.get。
+     */
+    const POLY_STYLE_LIMIT = 512
+    const polyStyleCache = new Map()
+    const polyStyleFor = (color, faceAlpha, edgeAlpha) => {
+      const key = color + '|' + faceAlpha + '|' + edgeAlpha
+      const hit = polyStyleCache.get(key)
+      if (hit !== undefined) return hit
+      const light = lightenColor(color, 0.55)
+      const bands = Array.from({ length: 6 }, (_, band) => {
+        const depth = (band + 0.5) / 6
+        return withAlpha(light, Math.min(1, (0.22 + 0.74 * Math.pow(depth, 1.15)) * edgeAlpha))
+      })
+      const style = { face: withAlpha(color, faceAlpha), glow: withAlpha(color, 0.10), bands }
+      if (polyStyleCache.size >= POLY_STYLE_LIMIT) polyStyleCache.clear()
+      polyStyleCache.set(key, style)
+      return style
+    }
+
+    /** 发光线框正多面体：面半透明、棱线带 shadowBlur，按 spine 自旋。 */
+    function drawPolyhedron(ctx, radius, color, solid, spin, options = {}) {
+      if (!solid || radius <= 0.4) return
+      const style = polyStyleFor(
+        color,
+        options.faceAlpha === undefined ? 0.36 : options.faceAlpha,
+        options.edgeAlpha === undefined ? 0.95 : options.edgeAlpha,
+      )
+      const cosY = Math.cos(spin)
+      const sinY = Math.sin(spin)
+      const cosX = Math.cos(spin * 0.63)
+      const sinX = Math.sin(spin * 0.63)
+      // 每帧 14 个主题 × 数十个顶点/面，逐帧 map/filter 会制造大量短命对象。
+      // 投影数组只跟 solid 有关，挂到 solid 上复用；每帧只改写数值、不重新分配。
+      const scratch = solid.__scratch || (solid.__scratch = {
+        points: solid.vertices.map(() => ({ x: 0, y: 0, z: 0 })),
+        edgeInfo: solid.edges.map(([a, b]) => ({ a, b, depth: 0 })),
+        faceDepth: solid.faces.map((face) => ({ face, z: 0 })),
+        frontFaces: [],
+        buckets: Array.from({ length: 6 }, () => []),
+      })
+      const points = scratch.points
+      for (let index = 0; index < solid.vertices.length; index += 1) {
+        const vertex = solid.vertices[index]
+        const x = vertex[0] * cosY + vertex[2] * sinY
+        const z = -vertex[0] * sinY + vertex[2] * cosY
+        const y = vertex[1]
+        const point = points[index]
+        point.x = x * radius
+        point.y = (y * cosX - z * sinX) * radius
+        point.z = y * sinX + z * cosX
+      }
+      const edgeInfo = scratch.edgeInfo
+      for (let index = 0; index < solid.edges.length; index += 1) {
+        const edge = solid.edges[index]
+        const info = edgeInfo[index]
+        info.a = edge[0]
+        info.b = edge[1]
+        info.depth = (points[edge[0]].z + points[edge[1]].z) / 2
+      }
+      const faceDepth = scratch.faceDepth
+      for (let index = 0; index < solid.faces.length; index += 1) {
+        const face = solid.faces[index]
+        let sum = 0
+        for (let order = 0; order < face.length; order += 1) sum += points[face[order]].z
+        const info = faceDepth[index]
+        info.face = face
+        info.z = sum / face.length
+      }
+      const frontFaces = scratch.frontFaces
+      frontFaces.length = 0
+      for (const face of faceDepth) if (face.z >= 0) frontFaces.push(face)
+      const baseWidth = Math.max(0.65, Math.min(2.2, radius * 0.075))
+      ctx.save()
+      // 正面片合并成一次 fill。
+      if (frontFaces.length > 0) {
+        ctx.globalCompositeOperation = 'source-over'
+        ctx.fillStyle = style.face
+        ctx.beginPath()
+        for (const { face } of frontFaces) {
+          face.forEach((index, order) => {
+            const point = points[index]
+            if (order === 0) ctx.moveTo(point.x, point.y)
+            else ctx.lineTo(point.x, point.y)
+          })
+          ctx.closePath()
+        }
+        ctx.fill()
+      }
+      ctx.globalCompositeOperation = 'lighter'
+      // 棱按深度分 6 档：从背后 0.22 渐亮到正面 0.96，不再“转到一半突然变暗”。
+      const bands = 6
+      const buckets = scratch.buckets
+      for (let index = 0; index < bands; index += 1) buckets[index].length = 0
+      for (const edge of edgeInfo) {
+        const t = Math.max(0, Math.min(1, (edge.depth + 1) / 2))
+        buckets[Math.min(bands - 1, Math.floor(t * bands))].push(edge)
+      }
+      if (options.glow) {
+        ctx.strokeStyle = style.glow
+        ctx.lineWidth = baseWidth * 3.4
+        ctx.beginPath()
+        for (const { a, b } of edgeInfo) {
+          ctx.moveTo(points[a].x, points[a].y)
+          ctx.lineTo(points[b].x, points[b].y)
+        }
+        ctx.stroke()
+      }
+      for (let band = 0; band < bands; band += 1) {
+        const list = buckets[band]
+        if (list.length === 0) continue
+        const depth = (band + 0.5) / bands
+        ctx.strokeStyle = style.bands[band]
+        ctx.lineWidth = baseWidth * (0.9 + depth * 0.18)
+        ctx.beginPath()
+        for (const { a, b } of list) {
+          ctx.moveTo(points[a].x, points[a].y)
+          ctx.lineTo(points[b].x, points[b].y)
+        }
+        ctx.stroke()
+      }
+      ctx.restore()
+    }
+
+    function drawGraphShape(ctx, radius, kind = 'experience') {
+      if (radius <= 0.2) return
+      ctx.beginPath()
+      if (kind === 'family') {
+        // 主题是“主星”：六边形，和原子的圆点一眼分得开。
+        for (let index = 0; index < 6; index += 1) {
+          const angle = (Math.PI / 3) * index - Math.PI / 6
+          const x = Math.cos(angle) * radius * 1.04
+          const y = Math.sin(angle) * radius * 1.04
+          if (index === 0) ctx.moveTo(x, y)
+          else ctx.lineTo(x, y)
+        }
+        ctx.closePath()
+      } else if (kind === 'skill') {
+        // 技能是四面体：缩小到线框画不动时，用三角形轮廓收尾；
+        // 不退回通用菱形，否则同一种节点在缩放时会“变形”。
+        ctx.moveTo(0, -radius * 1.18)
+        ctx.lineTo(radius * 1.02, radius * 0.72)
+        ctx.lineTo(-radius * 1.02, radius * 0.72)
+        ctx.closePath()
+      } else {
+        ctx.arc(0, 0, radius, 0, Math.PI * 2)
+      }
+      ctx.fill()
+      ctx.stroke()
+    }
+    function graphPercentile(values, q) {
+      if (!Array.isArray(values) || values.length === 0) return 0
+      const sorted = values.slice().sort((left, right) => left - right)
+      const clamped = Math.max(0, Math.min(1, Number(q) || 0))
+      const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(clamped * sorted.length) - 1))
+      return sorted[index]
+    }
+    function layoutGraph(data) {
+      const nodes = Array.isArray(data && data.nodes) ? data.nodes : []
+      const edges = Array.isArray(data && data.edges) ? data.edges : []
+      const hash = (text) => {
+        let value = 2166136261
+        const raw = String(text)
+        for (let index = 0; index < raw.length; index += 1) {
+          value ^= raw.charCodeAt(index)
+          value = Math.imul(value, 16777619)
+        }
+        return value >>> 0
+      }
+      const rand = (text) => (hash(text) % 100000) / 100000
+      const nodeById = new Map(nodes.map((node) => [node.id, node]))
+      const families = nodes.filter((node) => node.kind === 'family')
+      const experiences = nodes.filter((node) => node.kind === 'experience')
+      const hierarchy = nodes.filter((node) => node.kind === 'skill' || node.kind === 'suite')
+      const parentOf = new Map()
+      const childrenByParent = new Map()
+      const derivedByTarget = new Map()
+      for (const edge of edges) {
+        if (edge.kind === 'suite') {
+          parentOf.set(edge.target, edge.source)
+          const list = childrenByParent.get(edge.source) || []
+          list.push(edge.target)
+          childrenByParent.set(edge.source, list)
+        } else if (edge.kind === 'derived') {
+          const list = derivedByTarget.get(edge.target) || []
+          list.push(edge.source)
+          derivedByTarget.set(edge.target, list)
+        }
+      }
+      const positions = new Map()
+      // 原子优先按投影层给的 parentId 归团；旧夹具没有 parentId 时才退回 family 名称。
+      const expByFamily = new Map()
+      for (const node of experiences) {
+        const key = node.parentId || `family:${node.family}`
+        const list = expByFamily.get(key) || []
+        list.push(node)
+        expByFamily.set(key, list)
+      }
+      const clusters = families.map((node) => {
+        const list = expByFamily.get(node.id) || []
+        return { node, list, radius: 28 + 10.5 * Math.sqrt(Math.max(1, list.length)) }
+      }).sort((left, right) => right.radius - left.radius
+        || right.list.length - left.list.length
+        || String(left.node.id).localeCompare(String(right.node.id)))
+      const centers = new Map()
+      const clusterFrames = new Map()
+      if (clusters.length > 0) {
+        // 主题按外接圆半径从大到小分环：同一环上按弧长占位，环间再留一圈呼吸带。
+        const gap = 34
+        let ringRadius = clusters[0].radius + 100
+        let index = 0
+        let ringIndex = 0
+        while (index < clusters.length) {
+          if (ringIndex > 0) ringRadius += clusters[index].radius * 1.7 + 60
+          const start = rand(`layout:ring:${ringIndex}`) * Math.PI * 2
+          let cursor = start
+          let placed = 0
+          while (index < clusters.length) {
+            const cluster = clusters[index]
+            const arc = (cluster.radius * 2 + gap) / ringRadius
+            if (placed > 0 && cursor + arc - start > Math.PI * 2) break
+            const angle = cursor + arc / 2
+            // 环带不是平的：用低频波浪抬降主题，投影后才不会挤成一条横线。
+            const wave = Math.sin(angle * 2 + ringIndex * 0.9) * ringRadius * 0.18
+            const yJitter = (rand(`${cluster.node.id}y`) - 0.5) * (ringIndex === 0 ? 60 : 110)
+            centers.set(cluster.node.id, {
+              x: Math.cos(angle) * ringRadius,
+              y: wave + yJitter + (ringIndex % 2 === 0 ? -20 : 30),
+              z: Math.sin(angle) * ringRadius,
+            })
+            clusterFrames.set(cluster.node.id, {
+              angle,
+              tiltX: (rand(`${cluster.node.id}tx`) - 0.5) * 0.42,
+              tiltZ: (rand(`${cluster.node.id}tz`) - 0.5) * 0.42,
+            })
+            positions.set(cluster.node.id, centers.get(cluster.node.id))
+            cursor += arc
+            placed += 1
+            index += 1
+          }
+          ringIndex += 1
+        }
+      }
+      for (const cluster of clusters) {
+        const center = centers.get(cluster.node.id) || { x: 0, y: 0, z: 0 }
+        const frame = clusterFrames.get(cluster.node.id) || { angle: 0, tiltX: 0, tiltZ: 0 }
+        const list = cluster.list.slice().sort((left, right) => (Number(right.weight) || 0) - (Number(left.weight) || 0)
+          || String(left.id).localeCompare(String(right.id)))
+        const cosX = Math.cos(frame.tiltX)
+        const sinX = Math.sin(frame.tiltX)
+        const cosZ = Math.cos(frame.tiltZ)
+        const sinZ = Math.sin(frame.tiltZ)
+        for (let index = 0; index < list.length; index += 1) {
+          const node = list[index]
+          // 向日葵盘：越靠中心权重越高，盘面按主题各自倾角铺开，避免所有云团都糊在一个平面上。
+          const spread = list.length === 1 ? 0 : Math.sqrt((index + 0.5) / list.length)
+          const rr = 16 + cluster.radius * 0.9 * spread
+          const theta = index * 2.399963 + frame.angle + rand(`${node.id}a`) * 0.35
+          const lx = Math.cos(theta) * rr
+          const lz = Math.sin(theta) * rr
+          const ly = (rand(`${node.id}y`) - 0.5) * (8 + cluster.radius * 0.2) * (1 - spread * 0.35)
+          const z1 = ly * sinX + lz * cosX
+          const y1 = ly * cosX - lz * sinX
+          positions.set(node.id, {
+            x: center.x + lx * cosZ - y1 * sinZ,
+            y: center.y + lx * sinZ + y1 * cosZ,
+            z: center.z + z1,
+          })
+        }
+      }
+      // 没有主题归属的原子仍给一个确定的外环位置，不能丢在原点。
+      for (const node of experiences) {
+        if (positions.has(node.id)) continue
+        const angle = rand(`${node.id}a`) * Math.PI * 2
+        const rr = 120 + rand(`${node.id}r`) * 80
+        positions.set(node.id, {
+          x: Math.cos(angle) * rr,
+          y: (rand(`${node.id}y`) - 0.5) * 60,
+          z: Math.sin(angle) * rr,
+        })
+      }
+      const queue = []
+      let skillIndex = 0
+      for (const node of hierarchy) {
+        if (parentOf.has(node.id)) continue
+        let base
+        if (node.kind === 'suite') {
+          const a = rand(`${node.id}a`) * Math.PI * 2
+          const b = Math.acos(2 * rand(`${node.id}b`) - 1)
+          const rr = 500 + rand(`${node.id}r`) * 60
+          base = { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr }
+        } else {
+          const derived = (derivedByTarget.get(node.id) || []).map((id) => positions.get(id)).filter(Boolean)
+          if (derived.length > 0) {
+            base = derived.reduce((sum, item) => ({ x: sum.x + item.x / derived.length, y: sum.y + item.y / derived.length, z: sum.z + item.z / derived.length }), { x: 0, y: 0, z: 0 })
+          } else {
+            // 顶层技能沿黄金角排成外环，y 只做小幅散开，整体更均匀。
+            const phi = skillIndex * 2.399963 + rand(`${node.id}a`) * 0.2
+            const rr = 560 + rand(`${node.id}r`) * 70
+            base = { x: Math.cos(phi) * rr, y: (rand(`${node.id}y`) - 0.5) * 180, z: Math.sin(phi) * rr }
+            skillIndex += 1
+          }
+          const a = rand(`${node.id}a`) * Math.PI * 2
+          base = { x: base.x + Math.cos(a) * 46, y: base.y + (rand(`${node.id}y`) - 0.5) * 60, z: base.z + Math.sin(a) * 46 }
+        }
+        positions.set(node.id, base)
+        queue.push(node)
+      }
+      while (queue.length > 0) {
+        const parent = queue.shift()
+        const base = positions.get(parent.id) || { x: 0, y: 0, z: 0 }
+        const children = (childrenByParent.get(parent.id) || []).map((id) => nodeById.get(id)).filter(Boolean)
+        if (children.length === 0) continue
+        const rr = 42 + Math.sqrt(children.length) * 13
+        children.forEach((child, index) => {
+          const y = children.length === 1 ? 0 : 1 - (index / (children.length - 1)) * 2
+          const ring = Math.sqrt(Math.max(0, 1 - y * y))
+          const phi = index * Math.PI * (3 - Math.sqrt(5)) + rand(child.id) * 0.4
+          positions.set(child.id, {
+            x: base.x + Math.cos(phi) * ring * rr,
+            y: base.y + y * rr * 0.72,
+            z: base.z + Math.sin(phi) * ring * rr,
+          })
+          queue.push(child)
+        })
+      }
+      for (const node of hierarchy) {
+        if (positions.has(node.id)) continue
+        const a = rand(`${node.id}a`) * Math.PI * 2
+        const b = Math.acos(2 * rand(`${node.id}b`) - 1)
+        const rr = 450 + rand(`${node.id}r`) * 90
+        positions.set(node.id, { x: Math.sin(b) * Math.cos(a) * rr, y: Math.cos(b) * rr * 0.8, z: Math.sin(b) * Math.sin(a) * rr })
+      }
+      // 所有星球都略微离开太阳两极：纬度限制 0.9；正好落在轴上的给一点横向偏移。
+      const LAT_LIMIT = 0.9
+      for (const [id, point] of positions) {
+        const radius = Math.hypot(point.x, point.y, point.z)
+        if (!(radius > 0.01)) continue
+        const maxY = radius * LAT_LIMIT
+        if (Math.abs(point.y) > maxY) {
+          point.y = Math.sign(point.y) * maxY
+          const horizontal = Math.hypot(point.x, point.z)
+          if (horizontal < radius * 0.15) {
+            const angle = rand(`${id}lat`) * Math.PI * 2
+            const next = Math.sqrt(Math.max(0, Math.pow(radius * 0.96, 2) - point.y * point.y))
+            point.x = Math.cos(angle) * next
+            point.z = Math.sin(angle) * next
+          }
+        }
+      }
+      return positions
+    }
+
+    /** v5 starMap DTO → 旧版 GAM 图 DTO（只做字段/关系映射，布局与渲染仍走旧版实现）。 */
+    function engramLegacyStarData(data) {
+      const roots = data && data.root ? data.root : {}; const raws = Array.isArray(data && data.nodes) ? data.nodes : [];
+      const themes = Array.isArray(data && data.themes) ? data.themes : []; const relations = Array.isArray(data && data.edges) ? data.edges : [];
+      const byTheme = new Map(); themes.forEach((theme, i) => { for (const k of [theme.id, theme.theme]) if (k !== undefined && k !== null && !byTheme.has(k)) byTheme.set(k, i); });
+      const groups = themes.map(() => []); const loose = [];
+      for (const node of raws) { const i = byTheme.has(node.themeId) ? byTheme.get(node.themeId) : (byTheme.has(node.theme) ? byTheme.get(node.theme) : -1); if (i >= 0) groups[i].push(node); else loose.push(node); }
+      const maxCount = Math.max(1, ...groups.map((list) => list.length), loose.length);
+      const ageDays = (stamp) => { const ms = Date.parse(String(stamp || '')); return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 86400000) : 9999; };
+      const hexFor = (themeId, fallback) => { const id = themeId !== undefined && themeId !== null ? themeId : fallback; return engramThemeColorHex(id === undefined ? 'root' : id); };
+      const nodes = [{ id: 'root', kind: 'root', label: roots.title || 'Engram', count: raws.length, weight: 1 }];
+      const edges = []; const atomIds = new Set();
+      const addFamily = (index, list, label, themeId) => {
+        const id = 'family:' + index; const color = hexFor(themeId, label);
+        nodes.push({ id, kind: 'family', label, family: label, count: list.length, weight: 0.22 + 0.78 * (list.length / maxCount), color, themeId, updatedAt: (themes[index] && themes[index].updatedAt) || null });
+        edges.push({ source: 'root', target: id, kind: 'root', strength: 1 });
+        for (const node of list) {
+          const days = ageDays(node.updatedAt); const recency = Math.max(0.15, Math.min(1, 1 - days / 180)); const atomId = 'atom:' + node.id; atomIds.add(atomId);
+          nodes.push({ id: atomId, kind: 'experience', label: String(node.title || node.id).slice(0, 42), family: label, parentId: id, weight: Math.max(0.18, Math.min(1, 0.45 * 0.6 + recency * 0.4)), energy: 0.45 + 0.55 * Math.exp(-days / 120), recent: days < 14, nodeId: node.id, typeId: node.typeId, state: node.state, color });
+          edges.push({ source: id, target: atomId, kind: 'family', strength: 1 });
+        }
+      };
+      themes.forEach((theme, i) => addFamily(i, groups[i], String(theme.label || theme.theme || 'Uncategorized'), theme.id));
+      if (loose.length) addFamily(themes.length, loose, 'Uncategorized', undefined);
+      for (const edge of relations) { const source = 'atom:' + edge.fromId, target = 'atom:' + edge.toId; if (!atomIds.has(source) || !atomIds.has(target)) continue; edges.push({ source, target, kind: /derived/i.test(String(edge.relation || '')) ? 'derived' : 'label', strength: 0.55, relation: edge.relation }); }
+      return { nodes, edges };
+    }
+
+    /** 与 engramThemeColor 同一哈希取色，但输出旧版发光代码可解析的 hex。 */
+    function engramThemeColorHex(id) { let v = 2166136261; const s = String(id || 'root'); for (let i = 0; i < s.length; i += 1) { v ^= s.charCodeAt(i); v = Math.imul(v, 16777619); } v >>>= 0; return hslToHex((v % 360) / 360, (62 + ((v >>> 9) % 18)) / 100, (58 + ((v >>> 17) % 10)) / 100); }
     function StarMapPanel({ data, switchMap, onToggle, busy }) {
       const useState = React.useState || ((v) => [v, () => {}]); const useEffect = React.useEffect || function () {}; const useRef = React.useRef || ((v) => ({ current: v }));
       const layoutState = useState('orbit'); const layout = layoutState[0]; const setLayout = layoutState[1];
@@ -204,11 +911,15 @@ window.__ModuleLoader__.load({
       const hoverState = useState(null); const hoverId = hoverState[0]; const setHoverId = hoverState[1];
       const zoomState = useState(1); const zoom = zoomState[0]; const setZoom = zoomState[1];
       const viewState = useState({ yaw: -0.46, pitch: 0.34 }); const view = viewState[0]; const setView = viewState[1];
+      const legacyZoomState = useState(100); const legacyZoomPercent = legacyZoomState[0]; const setLegacyZoomPercent = legacyZoomState[1];
+      const stateRef = useRef({ nodes: new Map(), edges: new Map(), dust: [], cam: { yaw: -0.42, pitch: 0.26, dist: 1420, panX: 0, panY: 0, velYaw: 0, velPitch: 0 }, selected: null, hovered: null, pulse: 0, t: 0, dragging: null, dragMoved: false, userZoom: false, fit: null, viewYaw: 0, viewPitch: 0 });
+      const legacyApiRef = useRef(null);
       const canvasRef = useRef(null); const sceneRef = useRef([]); const dragRef = useRef(null); const suppressClickRef = useRef(false);
       const nodes = Array.isArray(data.nodes) ? data.nodes : []; const themes = Array.isArray(data.themes) ? data.themes : []; const edges = Array.isArray(data.edges) ? data.edges : [];
       const flags = { labels: switchMap['ui.star-map.labels'] === true, layers: switchMap['ui.star-map.layers'] !== false, relations: switchMap['ui.star-map.relations'] !== false, motion: switchMap['ui.star-map.motion'] !== false, breathing: switchMap['ui.star-map.breathing'] !== false, stardust: switchMap['ui.star-map.stardust'] !== false };
       const themeColors = themes.map((theme, i) => engramThemeColor(theme.id !== undefined ? theme.id : theme.theme !== undefined ? theme.theme : 'theme-' + i));
       useEffect(() => {
+        if (layout !== 'layers') return undefined;
         const canvas = canvasRef.current; if (!canvas || typeof canvas.getContext !== 'function') return undefined; const ctx = canvas.getContext('2d'); if (!ctx) return undefined;
         let cancelled = false; let raf = null; const W = 960; const H = 560; const min = Math.min(W, H); const TAU = Math.PI * 2;
         const focal = Math.max(480, min * 1.535);
@@ -360,23 +1071,1111 @@ window.__ModuleLoader__.load({
         };
         render(0); if ((flags.motion || flags.breathing) && typeof requestAnimationFrame === 'function') { const loop = (ts) => { if (cancelled) return; render(ts / 1000); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop); } return () => { cancelled = true; if (raf !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf); };
       }, [data, layout, flags.labels, flags.layers, flags.relations, flags.motion, flags.breathing, flags.stardust, hoverId, selectedId, zoom, view.yaw, view.pitch]);
+
+      // 旧版 v0.61.1 星图渲染器直接移植：星海布局（默认），仅 v5 DTO、flags 与状态桥接已适配。
+      useEffect(() => {
+        if (layout !== 'orbit') return undefined
+        const viewData = engramLegacyStarData(data)
+        const canvas = canvasRef.current
+        if (!canvas || !viewData) return undefined
+        const paletteKey = 'codex'
+        let palette = { ...GRAPH_PALETTES.codex, nodeLight: lightenColor(GRAPH_PALETTES.codex.node, 0.5), key: 'codex' }
+        const rotation = flags.motion ? 0.025 : 0
+        const bloom = flags.breathing
+        const glitch = flags.breathing
+        const dustCount = flags.stardust ? 70 : 0
+        // 性能统计：默认只记帧时间（开销可忽略）；`?graphPerf=1` / localStorage 才额外
+        // 用 Proxy 数 canvas 调用，避免统计本身把被测对象拖慢。
+        const perfOn = (() => {
+          try {
+            return (typeof location !== 'undefined' && /(?:^|[?&])graphPerf=1(?:&|$)/.test(location.search))
+              || (typeof localStorage !== 'undefined' && localStorage.getItem('eng:graphPerf') === '1')
+          } catch { return false }
+        })()
+        const rawCtx = canvas.getContext('2d')
+        if (!rawCtx) return undefined
+        const opCounts = perfOn ? Object.create(null) : null
+        const ctx = opCounts === null ? rawCtx : new Proxy(rawCtx, {
+          get(target, prop) {
+            const value = Reflect.get(target, prop)
+            if (typeof value !== 'function' || prop === 'canvas') return value
+            return (...args) => {
+              opCounts[prop] = (opCounts[prop] || 0) + 1
+              return value.apply(target, args)
+            }
+          },
+          set(target, prop, value) {
+            Reflect.set(target, prop, value)
+            return true
+          },
+        })
+        // 渐变对象按「颜色 + 半径桶 + 明暗」缓存；坐标都在局部原点，
+        // 画之前 translate 到节点位置，复用同一对象不会串位。
+        // 0.47：上限 256 < 节点数时每 1–2 帧整表清空一次，缓存等于没有；改为「命中移到队尾 +
+        // 满了只淘汰最早一条」，上限按「节点 × 每颗节点用的 key 数」留足。
+        const RADIAL_CACHE_LIMIT = 2048
+        const radialCache = new Map()
+        // 0.47b：stops 改成惰性工厂——命中缓存时不再每帧拼 rgba 串（profile 里 withAlpha+memoColor 占 ~31%）。
+        const cachedRadial = (key, r0, r1, makeStops) => {
+          const hit = radialCache.get(key)
+          // 命中直接返回：LRU 的 delete+set 会让 Map 写放大，半径桶稳定后不需要严苛 LRU。
+          if (hit !== undefined) return hit
+          const gradient = ctx.createRadialGradient(0, 0, r0, 0, 0, r1)
+          for (const [offset, color] of makeStops()) gradient.addColorStop(offset, color)
+          if (radialCache.size >= RADIAL_CACHE_LIMIT) {
+            const oldest = radialCache.keys().next().value
+            if (oldest !== undefined) radialCache.delete(oldest)
+          }
+          radialCache.set(key, gradient)
+          return gradient
+        }
+        // 原子里绝大多数在屏幕上只有 1–3px。逐颗 save/translate/scale + 两个径向渐变，
+        // 画出来的细节肉眼不可见，却占掉节点阶段的大头。这里按 0.25px 半径分桶预渲染
+        // 「热核 + 本体色 + 细描边」，绘制时一次 drawImage，叠色顺序仍是逐颗合成，不会糊成一片。
+        const atomSpriteCache = new Map()
+        const atomSpriteFor = (color, bucket, dark) => {
+          const key = `${palette.key}|${dark ? 1 : 0}|${color}|${bucket}`
+          const hit = atomSpriteCache.get(key)
+          if (hit !== undefined) return hit
+          if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
+          const pad = 1
+          const sizeCss = bucket * 2 + pad * 2
+          const surface = document.createElement('canvas')
+          surface.width = Math.max(2, Math.ceil(sizeCss * dpr))
+          surface.height = Math.max(2, Math.ceil(sizeCss * dpr))
+          const sctx = surface.getContext('2d')
+          if (sctx === null) return null
+          sctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const center = sizeCss / 2
+          const hot = lightenColor(color, dark ? 0.55 : 0.72)
+          const core = sctx.createRadialGradient(center, center, 0, center, center, bucket)
+          core.addColorStop(0, withAlpha(hot, 0.98))
+          core.addColorStop(0.5, withAlpha(color, 0.96))
+          core.addColorStop(1, withAlpha(color, 0.72))
+          sctx.fillStyle = core
+          sctx.beginPath()
+          sctx.arc(center, center, bucket, 0, Math.PI * 2)
+          sctx.fill()
+          sctx.strokeStyle = withAlpha(palette.highlight || color, 0.85)
+          sctx.lineWidth = 0.6
+          sctx.beginPath()
+          sctx.arc(center, center, bucket, 0, Math.PI * 2)
+          sctx.stroke()
+          if (bucket > 1.6) {
+            sctx.fillStyle = withAlpha(hot, 0.95)
+            sctx.beginPath()
+            sctx.arc(center, center, Math.max(0.7, bucket * 0.34), 0, Math.PI * 2)
+            sctx.fill()
+          }
+          const sprite = { surface, sizeCss, bucket }
+          atomSpriteCache.set(key, sprite)
+          return sprite
+        }
+        // 暗角是纯静态的（只跟尺寸与明暗有关）：预渲染到离屏画布，每帧一次 drawImage（0.47）。
+        let vignetteCache = { key: '', surface: null }
+        const vignetteFor = (w, h, dark) => {
+          const key = w + 'x' + h + '|' + (dark ? 1 : 0)
+          if (vignetteCache.key === key && vignetteCache.surface !== null) return vignetteCache.surface
+          if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
+          const surface = document.createElement('canvas')
+          surface.width = Math.max(1, Math.round(w * dpr))
+          surface.height = Math.max(1, Math.round(h * dpr))
+          const vctx = surface.getContext('2d')
+          if (vctx === null) return null
+          vctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const gradient = vctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.18, w / 2, h / 2, Math.max(w, h) * 0.72)
+          gradient.addColorStop(0, 'rgba(0, 0, 0, 0)')
+          gradient.addColorStop(1, dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
+          vctx.fillStyle = gradient
+          vctx.fillRect(0, 0, w, h)
+          vignetteCache = { key, surface }
+          return surface
+        }
+        const frameTimes = []
+        const phaseAvg = { project: 0, edges: 0, pulses: 0, nodes: 0, labels: 0 }
+        const labelWidths = new Map()
+        // 节点每帧都要 hot/stroke/dot 三个颜色串；颜色只跟「节点色 + 调色板」有关，按节点记一次。
+        const nodeStyles = new WeakMap()
+        const paintStyleFor = (node, color, palette) => {
+          const key = palette.key + (palette.dark ? '|d|' : '|l|') + color
+          const hit = nodeStyles.get(node)
+          if (hit !== undefined && hit.key === key) return hit
+          const hot = lightenColor(color, palette.dark ? 0.55 : 0.72)
+          const style = { key, hot, stroke: withAlpha(palette.highlight || color, 0.85), dot: withAlpha(hot, 0.95) }
+          nodeStyles.set(node, style)
+          return style
+        }
+        const store = stateRef.current
+        const cam = store.cam
+        const FOCAL = 1100
+        // 原子公转角速度量化后查表：每帧只算 64 组 sin/cos，代替每原子 2 次三角函数。
+        const ORBIT_SCALE = 128
+        const ORBIT_BUCKETS = 64
+        let width = 0
+        let height = 0
+        let dpr = 1
+        let raf = 0
+        let last = performance.now()
+        let lastInteraction = performance.now()
+        let lastDrawAt = 0
+        let onScreen = true
+        const visibilityObserver = typeof IntersectionObserver === 'function'
+          ? new IntersectionObserver((entries) => { onScreen = entries.some((entry) => entry.isIntersecting) })
+          : null
+        if (visibilityObserver !== null) visibilityObserver.observe(canvas)
+        const hash = (text) => {
+          let value = 2166136261
+          for (let index = 0; index < String(text).length; index += 1) {
+            value ^= String(text).charCodeAt(index)
+            value = Math.imul(value, 16777619) >>> 0
+          }
+          return value >>> 0
+        }
+        const rand = (text) => (hash(text) % 100000) / 100000
+        const resize = () => {
+          const oldWidth = width
+          const oldHeight = height
+          const rect = canvas.getBoundingClientRect()
+          width = Math.max(320, rect.width)
+          height = Math.max(320, rect.height)
+          dpr = Math.min(1.5, window.devicePixelRatio || 1)
+          canvas.width = Math.round(width * dpr)
+          canvas.height = Math.round(height * dpr)
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const resized = oldWidth > 0 && oldHeight > 0 && (Math.abs(width - oldWidth) > 1 || Math.abs(height - oldHeight) > 1)
+          if (resized) {
+            // 视口尺寸变化（含进出全屏）时按比例同步相机，画面相对大小保持不变。
+            const ratio = Math.min(width / oldWidth, height / oldHeight)
+            if (Number.isFinite(ratio) && ratio > 0) {
+              cam.dist = Math.min(3200, Math.max(520, cam.dist / ratio))
+              cam.panX *= ratio
+              cam.panY *= ratio
+            }
+            store.userZoom = true
+            store.fit = null
+            radialCache.clear()
+          }
+        }
+        const radiusOf = (node, weight) => {
+          const w = Math.max(0.06, Math.min(1, Number(weight) || 0.3))
+          if (node.kind === 'root') return 9 + Math.pow(w, 0.85) * 3
+          if (node.kind === 'family') return 4 + Math.pow(w, 0.85) * 7
+          if (node.kind === 'suite') return 6 + Math.pow(w, 0.85) * 6
+          if (node.kind === 'skill') return 4.5 + Math.pow(w, 0.9) * 5.5
+          return 1.1 + Math.pow(w, 0.9) * 3.2
+        }
+        // 相机三角每帧只算一次；节点的相位漂移用和角公式展开，每帧只算一次公共三角，
+        // 节点循环里只剩乘加。1200 节点时这一步省掉约 5 次 sin/cos/节点。
+        const project = (entry, trig) => {
+          const wx = entry.x + (trig.sin1 * entry.phaseCos + trig.cos1 * entry.phaseSin) * 7
+          const wy = entry.y + (trig.cos2 * entry.phaseCos - trig.sin2 * entry.phaseSin) * 5
+          const wz = entry.z + (trig.sin3 * entry.phase13Cos + trig.cos3 * entry.phase13Sin) * 7
+          const { cy, sy, cp, sp } = trig
+          const x1 = wx * cy - wz * sy
+          const z1 = wx * sy + wz * cy
+          const y1 = wy * cp - z1 * sp
+          const z2 = wy * sp + z1 * cp
+          const depth = cam.dist + z2
+          const f = FOCAL / (depth < 180 ? 180 : depth)
+          const zAbs = z2 < 0 ? -z2 : z2
+          const falloff = zAbs / (cam.dist > 300 ? cam.dist : 300)
+          const parallax = (trig.sin55 * entry.phaseCos + trig.cos55 * entry.phaseSin) * 9 * (falloff > 0.55 ? 0.55 : falloff)
+          // 原地写回：每帧 1200 个投影对象会让 GC 和属性访问都变贵。
+          entry.screenX = width / 2 + x1 * f - cam.panX + parallax
+          entry.screenY = height / 2 + y1 * f - cam.panY
+          entry.screenF = f
+          entry.depth = depth
+        }
+        const sync = (data) => {
+          const positions = layoutGraph(data)
+          const parentMap = new Map()
+          for (const edge of data.edges || []) {
+            if (edge.kind === 'family') parentMap.set(edge.target, edge.source)
+            else if (edge.kind === 'suite') parentMap.set(edge.target, edge.source)
+          }
+          const seen = new Set()
+          for (const node of data.nodes) {
+            seen.add(node.id)
+            const shape = node.kind === 'root' ? { x: 0, y: 0, z: 0 } : (positions.get(node.id) || { x: 0, y: 0, z: 0 })
+            const existing = store.nodes.get(node.id)
+            if (existing) {
+              existing.node = node
+              if (!Number.isFinite(existing.baseX)) {
+                existing.baseX = existing.x
+                existing.baseY = existing.y
+                existing.baseZ = existing.z
+              }
+              existing.targetX = shape.x
+              existing.targetY = shape.y
+              existing.targetZ = shape.z
+              existing.targetWeight = Number(node.weight) || 0.3
+              existing.targetRadius = radiusOf(node, existing.targetWeight)
+              existing.targetAlpha = 1
+              existing.parentId = parentMap.get(node.id) || null
+              existing.orbitSpeed = node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0
+              existing.orbitIndex = Math.max(0, Math.min(ORBIT_BUCKETS - 1, Math.round(existing.orbitSpeed * ORBIT_SCALE)))
+              existing.spinSpeed = node.kind === 'family' ? 0.10 : node.kind === 'root' ? 0.06 : 0.08
+              existing.phaseSin = Math.sin(existing.phase)
+              existing.phaseCos = Math.cos(existing.phase)
+              existing.phase13Sin = Math.sin(existing.phase * 1.3)
+              existing.phase13Cos = Math.cos(existing.phase * 1.3)
+            } else {
+              store.nodes.set(node.id, {
+                node, x: shape.x, y: shape.y, z: shape.z,
+                baseX: shape.x, baseY: shape.y, baseZ: shape.z,
+                targetX: shape.x, targetY: shape.y, targetZ: shape.z,
+                parentId: parentMap.get(node.id) || null,
+                orbitSpeed: node.kind === 'experience' ? 0.16 + 0.30 * Math.pow(Math.max(0.06, Math.min(1, Number(node.weight) || 0.3)), 1.8) : 0,
+                spinSpeed: node.kind === 'family' ? 0.10 : node.kind === 'root' ? 0.06 : 0.08,
+                spinAngle: 0,
+                r: 0, alpha: 0, targetAlpha: 1,
+                currentWeight: 0.08, targetWeight: Number(node.weight) || 0.3,
+                targetRadius: radiusOf(node, Number(node.weight) || 0.3),
+                phase: rand(`${node.id}p`) * Math.PI * 2, drift: 0.7 + rand(`${node.id}d`) * 0.8,
+                phaseSin: 0, phaseCos: 1, phase13Sin: 0, phase13Cos: 1,
+                orbitIndex: 0,
+                screenX: 0, screenY: 0, screenF: 1, depth: 1,
+              })
+              const created = store.nodes.get(node.id)
+              created.phaseSin = Math.sin(created.phase)
+              created.phaseCos = Math.cos(created.phase)
+              created.phase13Sin = Math.sin(created.phase * 1.3)
+              created.phase13Cos = Math.cos(created.phase * 1.3)
+              created.orbitIndex = Math.max(0, Math.min(ORBIT_BUCKETS - 1, Math.round(created.orbitSpeed * ORBIT_SCALE)))
+            }
+          }
+          for (const [id, entry] of store.nodes) if (!seen.has(id)) entry.targetAlpha = 0
+          const seenEdges = new Set()
+          for (const edge of data.edges) {
+            const key = `${edge.source}->${edge.target}`
+            seenEdges.add(key)
+            const existing = store.edges.get(key)
+            if (existing) {
+              existing.edge = edge
+              existing.targetStrength = Number(edge.strength) || 0.3
+            } else {
+              store.edges.set(key, {
+                edge, currentStrength: 0, targetStrength: Number(edge.strength) || 0.3,
+                particles: Array.from({ length: 1 + Math.round((Number(edge.strength) || 0.3) * 3) }, () => Math.random()),
+              })
+            }
+          }
+          for (const [key, edge] of store.edges) if (!seenEdges.has(key)) edge.targetStrength = 0
+          while (store.dust.length < dustCount) {
+            store.dust.push({
+              x: Math.random(), y: Math.random(),
+              vx: (Math.random() - 0.5) * 0.006, vy: (Math.random() - 0.5) * 0.004,
+              size: 0.4 + Math.random() * 1.1, alpha: 0.03 + Math.random() * 0.12,
+            })
+          }
+          store.dust.length = Math.min(store.dust.length, dustCount)
+        }
+        const pick = (clientX, clientY) => {
+          const rect = canvas.getBoundingClientRect()
+          const x = clientX - rect.left
+          const y = clientY - rect.top
+          const cell = 32
+          const grid = new Map()
+          for (const [, entry] of store.nodes) {
+            if (entry.alpha < 0.15) continue
+            const key = `${Math.floor(entry.screenX / cell)},${Math.floor(entry.screenY / cell)}`
+            const list = grid.get(key) || []
+            list.push(entry)
+            grid.set(key, list)
+          }
+          let best = null
+          let bestDistance = 26
+          const cx = Math.floor(x / cell)
+          const cy = Math.floor(y / cell)
+          for (let gx = cx - 1; gx <= cx + 1; gx += 1) {
+            for (let gy = cy - 1; gy <= cy + 1; gy += 1) {
+              for (const entry of (grid.get(`${gx},${gy}`) || [])) {
+                const distance = Math.hypot(entry.screenX - x, entry.screenY - y)
+                if (distance < Math.max(bestDistance, entry.r + 6) && distance < bestDistance + entry.r) {
+                  best = entry
+                  bestDistance = distance
+                }
+              }
+            }
+          }
+          return best
+        }
+        const onPointerDown = (event) => {
+          if (event.button !== 0) return
+          lastInteraction = performance.now()
+          store.autoPauseUntil = 0
+          cam.velYaw = 0
+          cam.velPitch = 0
+          store.viewYaw = 0
+          store.viewPitch = 0
+          store.dragging = {
+            x: event.clientX, y: event.clientY,
+            lastX: event.clientX, lastY: event.clientY, lastAt: performance.now(),
+            yaw: cam.yaw, pitch: cam.pitch, velYaw: 0, velPitch: 0,
+            pointerId: event.pointerId,
+          }
+          store.dragMoved = false
+          canvas.style.cursor = 'grabbing'
+          try { if (canvas.setPointerCapture) canvas.setPointerCapture(event.pointerId) } catch {}
+        }
+        const onPointerMove = (event) => {
+          lastInteraction = performance.now()
+          if (store.dragging) {
+            const dx = event.clientX - store.dragging.x
+            const dy = event.clientY - store.dragging.y
+            if (Math.hypot(dx, dy) > 4) store.dragMoved = true
+            const now = performance.now()
+            const moveDt = Math.max(8, now - (store.dragging.lastAt || now))
+            const stepYaw = (event.clientX - (store.dragging.lastX === undefined ? store.dragging.x : store.dragging.lastX)) * 0.006
+            const stepPitch = (event.clientY - (store.dragging.lastY === undefined ? store.dragging.y : store.dragging.lastY)) * 0.006
+            cam.yaw = store.dragging.yaw + dx * 0.006
+            // 拖拽方向贴手：往下拖，画面跟着往下走。
+            cam.pitch = Math.max(-1.35, Math.min(1.35, store.dragging.pitch + dy * 0.006))
+            store.dragging.velYaw = Math.max(-2.4, Math.min(2.4, stepYaw / (moveDt / 1000)))
+            store.dragging.velPitch = Math.max(-1.6, Math.min(1.6, stepPitch / (moveDt / 1000)))
+            store.dragging.lastX = event.clientX
+            store.dragging.lastY = event.clientY
+            store.dragging.lastAt = now
+            return
+          }
+          if (event.target !== canvas) { store.hovered = null; return }
+          const hit = pick(event.clientX, event.clientY)
+          store.hovered = hit === null ? null : hit.node.id
+          canvas.style.cursor = hit === null ? 'grab' : 'pointer'
+        }
+        const onPointerLeave = () => {
+          store.hovered = null
+          canvas.style.cursor = 'grab'
+        }
+        const onPointerUp = (event) => {
+          if (store.dragging && !store.dragMoved) {
+            const hit = pick(event.clientX, event.clientY)
+            store.selected = hit === null ? null : hit.node.id
+            store.pulse = 0
+            setSelectedId(hit === null ? null : (hit.node.nodeId || null))
+          }
+          if (store.dragging) {
+            const stalled = performance.now() - (store.dragging.lastAt || 0) > 90
+            cam.velYaw = stalled ? 0 : (store.dragging.velYaw || 0)
+            cam.velPitch = stalled ? 0 : (store.dragging.velPitch || 0)
+          }
+          store.dragging = null
+          // 松手后先停自转 1.2s，给用户看一眼刚拖到的角度；再恢复。
+          store.autoPauseUntil = performance.now() + 1200
+          canvas.style.cursor = 'grab'
+          try { if (canvas.releasePointerCapture && event.pointerId !== undefined) canvas.releasePointerCapture(event.pointerId) } catch {}
+        }
+        const onWheel = (event) => {
+          lastInteraction = performance.now()
+          event.preventDefault()
+          store.userZoom = true
+          const factor = event.deltaY > 0 ? 1.08 : 0.92
+          const next = Math.min(3200, Math.max(520, cam.dist * factor))
+          const k = next / cam.dist
+          // 以鼠标位置为缩放锚点：光标下的点保持不动，而不是永远缩向中心太阳。
+          const rect = canvas.getBoundingClientRect()
+          const dx = event.clientX - rect.left - width / 2
+          const dy = event.clientY - rect.top - height / 2
+          cam.panX = cam.panX / k + dx * (1 / k - 1)
+          cam.panY = cam.panY / k + dy * (1 / k - 1)
+          cam.dist = next
+          if (typeof setLegacyZoomPercent === 'function') setLegacyZoomPercent(Math.round(100 * legacyInitialDist / next))
+        }
+        resize()
+        sync(viewData)
+        const fitCamera = (immediate = false, scale = 1) => {
+          if (store.userZoom && !immediate) return
+          let bound = 1
+          for (const entry of store.nodes.values()) bound = Math.max(bound, Math.hypot(entry.x, entry.y, entry.z))
+          const target = Math.max(900, Math.min(2800, bound * 2.9 * scale))
+          if (immediate) {
+            cam.dist = target
+            cam.panX = 0
+            cam.panY = 0
+            store.fit = null
+          } else {
+            store.fit = { from: cam.dist, to: target, at: performance.now() }
+          }
+        }
+        // 进入关系图时按“滚轮再放大两档”的默认大小（0.81 = 两次滚轮缩放）。
+        fitCamera(true, 0.81)
+        const legacyInitialDist = cam.dist
+        legacyApiRef.current = {
+          select(id) { store.selected = id === null || id === undefined ? null : ('atom:' + id); store.pulse = 0; setSelectedId(id === undefined ? null : id) },
+          zoom(factor) { const next = Math.min(3200, Math.max(520, cam.dist * factor)); cam.dist = next; store.userZoom = true; if (typeof setLegacyZoomPercent === 'function') setLegacyZoomPercent(Math.round(100 * legacyInitialDist / next)) },
+          reset() { store.userZoom = false; cam.panX = 0; cam.panY = 0; fitCamera(true, 0.81); if (typeof setLegacyZoomPercent === 'function') setLegacyZoomPercent(100) },
+        }
+        const refreshPalette = () => { /* v5 port: fixed codex palette */ }
+        let themeObserver = null
+        try {
+          themeObserver = new MutationObserver(refreshPalette)
+          themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] })
+          if (document.body) themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] })
+        } catch {
+          themeObserver = null
+        }
+        const onResize = () => { resize(); fitCamera() }
+        const onFullscreen = () => requestAnimationFrame(() => { resize() })
+        window.addEventListener('resize', onResize)
+        document.addEventListener('fullscreenchange', onFullscreen)
+        window.addEventListener('pointermove', onPointerMove)
+        window.addEventListener('pointerup', onPointerUp)
+        canvas.addEventListener('pointerdown', onPointerDown)
+        canvas.addEventListener('pointerleave', onPointerLeave)
+        canvas.addEventListener('wheel', onWheel, { passive: false })
+        canvas.style.cursor = 'grab'
+        let pinchDistance = 0
+        const touchSpan = (event) => Math.hypot(event.touches[0].clientX - event.touches[1].clientX, event.touches[0].clientY - event.touches[1].clientY)
+        const onTouchStart = (event) => {
+          if (event.touches.length !== 2) return
+          pinchDistance = touchSpan(event)
+          store.dragging = null
+          event.preventDefault()
+        }
+        const onTouchMove = (event) => {
+          if (event.touches.length !== 2 || pinchDistance <= 0) return
+          lastInteraction = performance.now()
+          const next = touchSpan(event)
+          if (next > 0 && legacyApiRef.current) legacyApiRef.current.zoom(pinchDistance / next)
+          pinchDistance = next
+          event.preventDefault()
+        }
+        const onTouchEnd = () => { pinchDistance = 0 }
+        canvas.addEventListener('touchstart', onTouchStart, { passive: false })
+        canvas.addEventListener('touchmove', onTouchMove, { passive: false })
+        canvas.addEventListener('touchend', onTouchEnd)
+        canvas.addEventListener('touchcancel', onTouchEnd)
+        let frameCount = 0
+        const draw = (now) => {
+          if ((typeof document !== 'undefined' && document.hidden) || !onScreen) {
+            last = now
+            raf = requestAnimationFrame(draw)
+            return
+          }
+          const idle = now - lastInteraction > 2000
+          if (idle && now - lastDrawAt < 32) {
+            last = now
+            raf = requestAnimationFrame(draw)
+            return
+          }
+          lastDrawAt = now
+          frameCount += 1
+          const frameStart = performance.now()
+          if (frameCount % 30 === 0 && paletteKey === 'dsh') palette = readDshGraphPalette(canvas)
+          const dt = Math.min(0.05, (now - last) / 1000)
+          last = now
+          store.t += dt
+          store.pulse += dt * 1.4
+          if (store.fit !== null) {
+            const progress = Math.min(1, (now - store.fit.at) / 420)
+            const eased = 1 - Math.pow(1 - progress, 3)
+            cam.dist = store.fit.from + (store.fit.to - store.fit.from) * eased
+            if (progress >= 1) store.fit = null
+          }
+          // 松手惯性：拖拽的角速度继续滑一小段，再衰减；不覆盖原来的自动旋转。
+          if (store.dragging === null) {
+            if (Math.abs(cam.velYaw) > 0.0005 || Math.abs(cam.velPitch) > 0.0005) {
+              cam.yaw += cam.velYaw * dt
+              cam.pitch = Math.max(-1.35, Math.min(1.35, cam.pitch + cam.velPitch * dt))
+              const damp = Math.exp(-dt / 0.22)
+              cam.velYaw *= damp
+              cam.velPitch *= damp
+            } else {
+              cam.velYaw = 0
+              cam.velPitch = 0
+            }
+          }
+          const calm = store.dragging === null ? Math.max(0, Math.min(1, (now - lastInteraction - 1500) / 1800)) : 0
+          // 空闲呼吸只加在渲染视角上，不回写 cam.yaw/pitch；鼠标一动很快归零。
+          store.viewYaw = Math.sin(store.t * 0.9) * 0.012 * calm
+          store.viewPitch = Math.cos(store.t * 0.7) * 0.007 * calm
+          if (rotation !== 0 && store.dragging === null && now > (store.autoPauseUntil || 0)) cam.yaw += rotation * dt
+          const cx = width / 2
+          const cy = height / 2
+          const cameraTrig = {
+            cy: Math.cos(cam.yaw + (store.viewYaw || 0)),
+            sy: Math.sin(cam.yaw + (store.viewYaw || 0)),
+            cp: Math.cos(cam.pitch + (store.viewPitch || 0)),
+            sp: Math.sin(cam.pitch + (store.viewPitch || 0)),
+            sin1: Math.sin(store.t / 3200), cos1: Math.cos(store.t / 3200),
+            sin2: Math.sin(store.t / 4100), cos2: Math.cos(store.t / 4100),
+            sin3: Math.sin(store.t / 2700), cos3: Math.cos(store.t / 2700),
+            sin55: Math.sin(store.t * 0.55), cos55: Math.cos(store.t * 0.55),
+          }
+          const orbitSin = store.orbitSin || (store.orbitSin = new Float32Array(ORBIT_BUCKETS))
+          const orbitCos = store.orbitCos || (store.orbitCos = new Float32Array(ORBIT_BUCKETS))
+          for (let index = 0; index < ORBIT_BUCKETS; index += 1) {
+            const angle = store.t * index / ORBIT_SCALE
+            orbitSin[index] = Math.sin(angle)
+            orbitCos[index] = Math.cos(angle)
+          }
+          ctx.clearRect(0, 0, width, height)
+          // 很轻的暗角：让视线落在中间的主星上，浅色主题只加一点墨感。
+          // 预渲染版与逐帧重建版是同一条渐变，只是画一次存起来（0.47）。
+          const vignetteSurface = vignetteFor(width, height, palette.dark)
+          if (vignetteSurface !== null) {
+            ctx.drawImage(vignetteSurface, 0, 0, width, height)
+          } else {
+            const vignette = ctx.createRadialGradient(cx, cy, Math.min(width, height) * 0.18, cx, cy, Math.max(width, height) * 0.72)
+            vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
+            vignette.addColorStop(1, palette.dark ? 'rgba(0, 0, 0, .30)' : 'rgba(15, 23, 42, .045)')
+            ctx.fillStyle = vignette
+            ctx.fillRect(0, 0, width, height)
+          }
+          for (const particle of store.dust) {
+            particle.x += particle.vx * dt
+            particle.y += particle.vy * dt
+            if (particle.x < 0) particle.x += 1
+            if (particle.x > 1) particle.x -= 1
+            if (particle.y < 0) particle.y += 1
+            if (particle.y > 1) particle.y -= 1
+            ctx.globalAlpha = particle.alpha
+            ctx.fillStyle = palette.dust
+            ctx.beginPath()
+            ctx.arc(particle.x * width, particle.y * height, particle.size, 0, Math.PI * 2)
+            ctx.fill()
+          }
+          for (const entry of store.nodes.values()) {
+            const move = Math.min(1, dt * 3)
+            if (!Number.isFinite(entry.baseX)) {
+              entry.baseX = entry.x
+              entry.baseY = entry.y
+              entry.baseZ = entry.z
+            }
+            if (Number.isFinite(entry.targetX)) entry.baseX += (entry.targetX - entry.baseX) * move
+            if (Number.isFinite(entry.targetY)) entry.baseY += (entry.targetY - entry.baseY) * move
+            if (Number.isFinite(entry.targetZ)) entry.baseZ += (entry.targetZ - entry.baseZ) * move
+            entry.spinAngle = store.t * (entry.spinSpeed || 0) + entry.phase
+            entry.currentWeight += (entry.targetWeight - entry.currentWeight) * Math.min(1, dt * 4)
+            entry.alpha += (entry.targetAlpha - entry.alpha) * Math.min(1, dt * 4)
+            entry.r += (entry.targetRadius - entry.r) * Math.min(1, dt * 6)
+          }
+          // 分类主星本身用更慢的角速度绕根漂移；原子云跟着主星当前位置走，
+          // 这样主星、原子云、技能带不是同一块板在转。
+          for (const entry of store.nodes.values()) {
+            if (entry.node.kind !== 'family') continue
+            const angle = store.t * 0.018 + (entry.phase || 0)
+            entry.x = entry.baseX * Math.cos(angle) - entry.baseZ * Math.sin(angle)
+            entry.y = entry.baseY
+            entry.z = entry.baseX * Math.sin(angle) + entry.baseZ * Math.cos(angle)
+          }
+          for (const entry of store.nodes.values()) {
+            const parent = entry.parentId ? store.nodes.get(entry.parentId) : null
+            if (entry.node.kind === 'family') {
+              // 上面第一遍已经算过主星漂移。
+            } else if (parent && parent !== entry) {
+              // 小原子像小星星一样绕主题节点公转；技能仍随套件的自旋走。
+              const orbitIndex = entry.orbitIndex || 0
+              const cosA = entry.node.kind === 'experience' ? orbitCos[orbitIndex] : Math.cos(parent.spinAngle || 0)
+              const sinA = entry.node.kind === 'experience' ? orbitSin[orbitIndex] : Math.sin(parent.spinAngle || 0)
+              const dx = entry.baseX - parent.baseX
+              const dz = entry.baseZ - parent.baseZ
+              const pivotX = parent.node.kind === 'family' ? parent.x : parent.baseX
+              const pivotZ = parent.node.kind === 'family' ? parent.z : parent.baseZ
+              entry.x = pivotX + dx * cosA - dz * sinA
+              entry.z = pivotZ + dx * sinA + dz * cosA
+              entry.y = entry.baseY
+            } else {
+              entry.x = entry.baseX
+              entry.y = entry.baseY
+              entry.z = entry.baseZ
+            }
+            project(entry, cameraTrig)
+          }
+          const tProject = performance.now()
+          const focusId = store.selected !== null ? store.selected : store.hovered
+          // 邻居集合只在选中/悬停或边数变化时重算；不每帧扫全量边。
+          const neighborKey = `${store.selected}|${store.hovered}|${store.edges.size}`
+          if (store.neighborKey !== neighborKey) {
+            const nextNeighbors = new Set()
+            if (focusId !== null) {
+              nextNeighbors.add(focusId)
+              for (const edgeState of store.edges.values()) {
+                if (edgeState.edge.source === focusId) nextNeighbors.add(edgeState.edge.target)
+                if (edgeState.edge.target === focusId) nextNeighbors.add(edgeState.edge.source)
+              }
+            }
+            store.neighborKey = neighborKey
+            store.neighborSet = nextNeighbors
+          }
+          const neighbors = store.neighborSet
+          const edgeList = store.edges
+          const pulses = []
+          let lastDash = ''
+          let lastBlur = 0
+          let lastStroke = ''
+          let lastShadow = ''
+          for (const [key, edgeState] of (flags.relations ? edgeList : [])) {
+            edgeState.currentStrength += (edgeState.targetStrength - edgeState.currentStrength) * Math.min(1, dt * 3)
+            const from = store.nodes.get(edgeState.edge.source)
+            const to = store.nodes.get(edgeState.edge.target)
+            if (!from || !to) continue
+            const strength = edgeState.currentStrength
+            if (strength < 0.02 && edgeState.targetStrength === 0) { store.edges.delete(key); continue }
+            if (strength < 0.02 || from.alpha < 0.1 || to.alpha < 0.1) continue
+            const near = (from.screenF + to.screenF) * 0.5
+            const bright = focusId !== null && (edgeState.edge.source === focusId || edgeState.edge.target === focusId)
+            const relatedEdge = focusId === null || bright
+            const isSuiteEdge = edgeState.edge.kind === 'suite'
+            const isLabelEdge = edgeState.edge.kind === 'label'
+            // 同标签关系是“弱连接”，但必须看得见：原先 0.025 + 0.32×strength ≈ 0.08 透明度，
+            // 在深色背景上几乎等于没有线。这里单独给 label 边一个可见基线。
+            if (isLabelEdge) {
+              ctx.globalAlpha = Math.min(0.78, (0.16 + strength * 0.9) * near) * (relatedEdge ? 1 : (false ? 0.03 : 0.18)) * (bright ? 1.3 : 1)
+            } else {
+              ctx.globalAlpha = Math.min(1, (0.025 + strength * 0.32) * near * (bright ? 1.9 : 1)) * (relatedEdge ? 1 : (false ? 0.02 : 0.1))
+            }
+            const strokeColor = isLabelEdge ? (palette.node2 || palette.edge) : (isSuiteEdge ? (palette.glow || palette.node) : (palette.edge || palette.node))
+            if (strokeColor !== lastStroke) { ctx.strokeStyle = strokeColor; lastStroke = strokeColor }
+            ctx.lineWidth = isLabelEdge
+              ? (0.7 + strength * 2.4) * near
+              : (0.2 + strength * (bright ? 2.4 : (isSuiteEdge ? 2.1 : 1.7))) * near
+            const dash = isLabelEdge ? 'label' : (isSuiteEdge ? 'suite' : (edgeState.edge.kind === 'derived' ? 'derived' : ''))
+            if (dash !== lastDash) {
+              ctx.setLineDash(dash === 'label' ? [3, 5] : dash === 'suite' ? [5, 3] : dash === 'derived' ? [2, 3] : [])
+              lastDash = dash
+            }
+            const blur = !isLabelEdge && bloom && bright ? (4 + strength * 10) * near : 0
+            if (blur !== lastBlur) { ctx.shadowBlur = blur; lastBlur = blur }
+            const shadow = edgeState.edge.kind === 'derived' ? palette.node2 : palette.glow
+            if (shadow !== lastShadow) { ctx.shadowColor = shadow; lastShadow = shadow }
+            ctx.beginPath()
+            ctx.moveTo(from.screenX, from.screenY)
+            ctx.lineTo(to.screenX, to.screenY)
+            ctx.stroke()
+            if (strength > 0.1) {
+              const particles = edgeState.particles
+              particles[0] = (particles[0] + dt * (0.05 + strength * 0.45) * (bright ? 1.7 : 1)) % 1
+              if (pulses.length < 180 || bright) {
+                const progress = particles[0]
+                const dx = to.screenX - from.screenX
+                const dy = to.screenY - from.screenY
+                if (dx * dx + dy * dy > 1) {
+                  const px = from.screenX + dx * progress
+                  const py = from.screenY + dy * progress
+                  pulses.push({
+                    x: px,
+                    y: py,
+                    r: Math.max(0.7, (0.6 + strength * 1.3) * near),
+                    alpha: Math.min(0.95, (0.22 + strength * 0.5) * near * (bright ? 1.35 : 1)),
+                    color: bright ? palette.highlight : (palette.glow || palette.highlight),
+                  })
+                }
+              }
+            }
+          }
+          ctx.setLineDash([])
+          ctx.shadowBlur = 0
+          const tEdges = performance.now()
+          if (pulses.length > 0) {
+            ctx.save()
+            ctx.globalCompositeOperation = 'lighter'
+            // 能量包：外层柔光 + 中层色晕 + 白热核心，整体只有“点”那么大。
+            for (const pulse of pulses) {
+              ctx.fillStyle = pulse.color
+              ctx.globalAlpha = Math.min(0.42, pulse.alpha * 0.16)
+              ctx.beginPath()
+              ctx.arc(pulse.x, pulse.y, pulse.r * 3.2, 0, Math.PI * 2)
+              ctx.fill()
+            }
+            for (const pulse of pulses) {
+              ctx.fillStyle = pulse.color
+              ctx.globalAlpha = Math.min(0.62, pulse.alpha * 0.34)
+              ctx.beginPath()
+              ctx.arc(pulse.x, pulse.y, pulse.r * 1.85, 0, Math.PI * 2)
+              ctx.fill()
+            }
+            for (const pulse of pulses) {
+              ctx.fillStyle = pulse.color
+              ctx.globalAlpha = pulse.alpha
+              ctx.beginPath()
+              ctx.arc(pulse.x, pulse.y, Math.max(0.6, pulse.r), 0, Math.PI * 2)
+              ctx.fill()
+              ctx.globalAlpha = Math.min(1, pulse.alpha * 0.9)
+              ctx.fillStyle = '#ffffff'
+              ctx.beginPath()
+              ctx.arc(pulse.x, pulse.y, Math.max(0.45, pulse.r * 0.42), 0, Math.PI * 2)
+              ctx.fill()
+            }
+            ctx.restore()
+          }
+          const tPulses = performance.now()
+          const ordered = store.ordered || (store.ordered = [])
+          ordered.length = 0
+          for (const entry of store.nodes.values()) ordered.push(entry)
+          ordered.sort((left, right) => right.depth - left.depth)
+          let polyBudget = GRAPH_POLY_BUDGET
+          for (const entry of ordered) {
+            if (entry.alpha <= 0.01) { if (entry.targetAlpha === 0) store.nodes.delete(entry.node.id); continue }
+            if (entry.screenX < -60 || entry.screenX > width + 60 || entry.screenY < -60 || entry.screenY > height + 60) continue
+            const node = entry.node
+            const isSelected = store.selected !== null && store.selected === node.id
+            const glitchNode = glitch && (node.recent || isSelected)
+            // 三类节点分开取色：原子=主色、主题=第二停靠点、技能=高亮色。
+            // 这样主题渐变（多停靠点）才看得出来，不然图上一片单色。
+            const color = node.color || (node.kind === 'skill' ? (palette.highlight || palette.node) : node.kind === 'family' ? (palette.node2 || palette.node) : palette.node)
+            const energy = node.kind === 'experience' && Number.isFinite(node.energy) ? node.energy : 1
+            const related = focusId === null || neighbors.has(node.id)
+            const screenRadius = Math.max(0.4, entry.r * entry.screenF * (0.85 + entry.currentWeight * 0.3))
+            const baseAlpha = entry.alpha * Math.min(1, 0.2 + entry.screenF * 0.85) * energy * (related ? 1 : (false && focusId !== null ? 0.06 : 0.3)) * (isSelected ? 1.2 : 1)
+            // L3a：1px 左右的星点直接按绝对坐标画实心圆，省掉 save/translate/scale 与渐变。
+            if (screenRadius <= 1.1 && !isSelected && !glitchNode) {
+              ctx.globalAlpha = Math.max(0, Math.min(1, baseAlpha))
+              ctx.fillStyle = color
+              ctx.beginPath()
+              ctx.arc(entry.screenX, entry.screenY, Math.max(0.5, screenRadius), 0, Math.PI * 2)
+              ctx.fill()
+              continue
+            }
+            // L3b：1–2.8px 的原子用预渲染贴图；逐颗 drawImage 仍按深度顺序合成，
+            // 密集处的叠色和原来的径向渐变一致。
+            if (node.kind === 'experience' && screenRadius > 1.1 && screenRadius <= 2.8 && !isSelected && !glitchNode) {
+              const bucket = Math.round(screenRadius * 4) / 4
+              let sprite = entry.sprite
+              if (sprite === undefined || entry.spriteBucket !== bucket || entry.spriteColor !== color || entry.spriteDark !== palette.dark || entry.spritePalette !== palette.key) {
+                sprite = atomSpriteFor(color, bucket, palette.dark)
+                entry.sprite = sprite
+                entry.spriteBucket = bucket
+                entry.spriteColor = color
+                entry.spriteDark = palette.dark
+                entry.spritePalette = palette.key
+              }
+              if (sprite !== null) {
+                ctx.globalAlpha = Math.max(0, Math.min(1, baseAlpha))
+                ctx.drawImage(sprite.surface, entry.screenX - sprite.sizeCss / 2, entry.screenY - sprite.sizeCss / 2, sprite.sizeCss, sprite.sizeCss)
+                continue
+              }
+            }
+            const breathing = node.recent ? 1 + Math.sin(store.t * 1.8 + entry.phase) * 0.09 : 1 + Math.sin(store.t * 0.9 + entry.phase) * 0.02
+            const alphaBase = baseAlpha * breathing
+            const paint = (offsetX, offsetY, alphaMultiplier) => {
+              ctx.save()
+              ctx.translate(entry.screenX + offsetX, entry.screenY + offsetY)
+              ctx.globalAlpha = Math.max(0, Math.min(1, alphaBase * alphaMultiplier))
+              ctx.shadowBlur = 0
+              ctx.shadowColor = 'transparent'
+              ctx.scale(breathing, breathing)
+              // 选中/闪烁的小节点仍走完整画法，保留光晕与重影。
+              if (screenRadius <= 1.1) {
+                ctx.fillStyle = color
+                ctx.beginPath()
+                ctx.arc(0, 0, Math.max(0.5, screenRadius), 0, Math.PI * 2)
+                ctx.fill()
+                ctx.restore()
+                return
+              }
+              // 恒星感 = 白热星心 + 本体色 + 十字星芒 + 很淡的外晕。
+              // 之前外晕太浓太大、星心用中间调，叠在一起就成一团发霉的污渍。
+              const glowColor = palette.glow || color
+              let style = entry.paintStyle
+              if (style === undefined || entry.styleColor !== color || entry.stylePalette !== palette.key) {
+                style = paintStyleFor(node, color, palette)
+                entry.paintStyle = style
+                entry.styleColor = color
+                entry.stylePalette = palette.key
+              }
+              const hot = style.hot
+              const sun = node.kind === 'root' ? (paletteKey === 'universe' ? GRAPH_SUN_UNIVERSE : paletteKey === 'cosmos' ? GRAPH_SUN_COSMOS : GRAPH_SUN_DEFAULT) : null
+              const haloColor = sun ? sun.glow : glowColor
+              const haloRadius = screenRadius * 2
+              if (screenRadius > 2.6) {
+                // 光晕和星芒用叠加混合：亮处更亮（星星是发光体），
+                // 浅色主题上也不会叠出一片脏兮兮的暗晕。
+                ctx.save()
+                ctx.globalCompositeOperation = 'lighter'
+                const haloBucket = Math.round(screenRadius * 2) / 2
+                const haloDark = palette.dark ? 1 : 0
+                let halo = entry.halo
+                if (halo === undefined || entry.haloColor !== haloColor || entry.haloBucket !== haloBucket || entry.haloDark !== haloDark) {
+                  halo = cachedRadial(`halo|${haloColor}|${haloDark}|${haloBucket}`, screenRadius * 0.34, haloRadius, () => [
+                    [0, withAlpha(haloColor, 0.3)],
+                    [0.42, withAlpha(haloColor, 0.1)],
+                    [1, withAlpha(haloColor, 0)],
+                  ])
+                  entry.halo = halo
+                  entry.haloColor = haloColor
+                  entry.haloBucket = haloBucket
+                  entry.haloDark = haloDark
+                }
+                ctx.fillStyle = halo
+                ctx.beginPath()
+                ctx.arc(0, 0, haloRadius, 0, Math.PI * 2)
+                ctx.fill()
+                // 小星点只给光晕，大一点的才加星芒，免得缩远后一片刺
+                if (screenRadius > 3.8) drawStarFlare(ctx, screenRadius * 2.6, haloColor, 0.26)
+                ctx.restore()
+              }
+              // 中心主星：外面一层日冕 + 8 条缓慢旋转的恒星芒，里面保留二十面体晶壳。
+              if (node.kind === 'root') {
+                const coronaKey = `corona|${sun.hot}|${sun.glow}|${Math.round(screenRadius * 2) / 2}`
+                const corona = cachedRadial(coronaKey, screenRadius * 0.2, screenRadius * 4.6, () => [
+                  [0, withAlpha(sun.hot, 0.36)],
+                  [0.42, withAlpha(sun.glow, 0.16)],
+                  [1, withAlpha(sun.glow, 0)],
+                ])
+                ctx.save()
+                ctx.globalCompositeOperation = 'lighter'
+                ctx.fillStyle = corona
+                ctx.beginPath()
+                ctx.arc(0, 0, screenRadius * 4.6, 0, Math.PI * 2)
+                ctx.fill()
+                if (paletteKey === 'universe') drawStarRays(ctx, screenRadius * 5.2, sun.ray, 0.5, entry.spinAngle * 0.35)
+                else drawCameraSunBars(ctx, screenRadius, GRAPH_SUN_BAR, store.t)
+                ctx.restore()
+              }
+              // 正多面体：发光线框 + 半透明面；技能/原子缩小后仍退回 2D 轮廓。
+              const solid = graphSolidForNode(node)
+              const polyMinRadius = node.kind === 'skill' ? 1.8 : 2.8
+              // 主题主星 2D 化：全部主题都画正多面体会把预算顶到 76/80，画面也失去主次。
+              // 只有「条数 ≥8 的大主题 / 选中 / 悬停」保留多面体，其余走六边形 + 光晕。
+              const familyPoly = isSelected || store.hovered === node.id || (Number(node.count) || 0) >= 8
+              const poly = solid && screenRadius > polyMinRadius && (node.kind === 'family' ? familyPoly : (node.kind === 'suite' || node.kind === 'root' || isSelected || node.kind === 'skill')) && (isSelected || polyBudget > 0)
+              if (poly) {
+                polyBudget -= 1
+                drawPolyhedron(ctx, screenRadius * 1.55, color, solid, entry.spinAngle, {
+                  faceAlpha: node.kind === 'root' ? 0.20 : node.kind === 'family' ? 0.38 : node.kind === 'skill' ? 0.42 : 0.42,
+                  edgeAlpha: 0.95,
+                  glow: true,
+                })
+                if (node.kind === 'root') {
+                  const starKey = `star|${sun.hot}|${Math.round(screenRadius * 2) / 2}`
+                  const starCore = cachedRadial(starKey, 0, screenRadius * 1.1, () => [
+                    [0, 'rgba(255, 255, 255, 1)'],
+                    [0.35, withAlpha(sun.hot, Math.min(1, 0.75 * STAR_CORE_BOOST))],
+                    [1, withAlpha(sun.hot, 0)],
+                  ])
+                  ctx.save()
+                  ctx.globalCompositeOperation = 'lighter'
+                  ctx.fillStyle = starCore
+                  ctx.beginPath()
+                  ctx.arc(0, 0, screenRadius * 1.1, 0, Math.PI * 2)
+                  ctx.fill()
+                  // 白热核心再叠一层，中央光点大约亮 0.5 倍。
+                  ctx.globalAlpha = 0.95
+                  ctx.fillStyle = '#ffffff'
+                  ctx.beginPath()
+                  ctx.arc(0, 0, Math.max(1, screenRadius * 0.42), 0, Math.PI * 2)
+                  ctx.fill()
+                  ctx.restore()
+                }
+                if (screenRadius > 1.4) {
+                  ctx.fillStyle = 'rgba(255, 255, 255, .95)'
+                  ctx.beginPath()
+                  ctx.arc(0, 0, Math.max(0.8, screenRadius * 0.32), 0, Math.PI * 2)
+                  ctx.fill()
+                }
+                ctx.restore()
+                return
+              }
+              const coreBucket = Math.round(screenRadius * 2) / 2
+              const coreDark = palette.dark ? 1 : 0
+              let core = entry.coreGradient
+              if (core === undefined || entry.coreColor !== color || entry.coreHot !== hot || entry.coreBucket !== coreBucket || entry.coreDark !== coreDark) {
+                core = cachedRadial(`core|${color}|${hot}|${coreDark}|${coreBucket}`, 0, Math.max(0.6, screenRadius), () => [
+                  [0, withAlpha(hot, 0.98)],
+                  [0.5, withAlpha(color, 0.96)],
+                  // 边缘留一点实色，别糊成一团：星星是「亮点 + 星芒」，不是一团雾
+                  [1, withAlpha(color, 0.72)],
+                ])
+                entry.coreGradient = core
+                entry.coreColor = color
+                entry.coreHot = hot
+                entry.coreBucket = coreBucket
+                entry.coreDark = coreDark
+              }
+              ctx.fillStyle = core
+              ctx.strokeStyle = style.stroke
+              ctx.lineWidth = isSelected ? 1.6 : 0.6
+              drawGraphShape(ctx, screenRadius, node.kind)
+              if (screenRadius > 1.6) {
+                // 星心那一点高光：整颗星最亮的位置，定出「光源在中心」
+                ctx.fillStyle = style.dot
+                ctx.beginPath()
+                ctx.arc(0, 0, Math.max(0.7, screenRadius * 0.34), 0, Math.PI * 2)
+                ctx.fill()
+              }
+              if (node.kind === 'skill' || node.kind === 'suite') {
+                ctx.beginPath()
+                ctx.arc(0, 0, screenRadius * (node.kind === 'suite' ? 2.2 : 1.9), 0, Math.PI * 2)
+                ctx.strokeStyle = color
+                ctx.lineWidth = node.kind === 'suite' ? 1.1 : 0.9
+                if (node.kind === 'suite') ctx.setLineDash([3, 2.4])
+                ctx.stroke()
+                if (node.kind === 'suite') ctx.setLineDash([])
+              }
+              ctx.restore()
+            }
+            paint(0, 0, 1)
+            if (glitch && (node.recent || isSelected)) {
+              ctx.save()
+              ctx.globalCompositeOperation = 'lighter'
+              paint(1.4, 0, 0.16)
+              ctx.restore()
+            }
+            if (isSelected) {
+              const phase = store.pulse % 1
+              ctx.save()
+              ctx.globalAlpha = (1 - phase) * 0.75
+              ctx.strokeStyle = palette.highlight
+              ctx.lineWidth = 1.2
+              ctx.beginPath()
+              ctx.arc(entry.screenX, entry.screenY, screenRadius + 8 + phase * 52, 0, Math.PI * 2)
+              ctx.stroke()
+              ctx.restore()
+            }
+          }
+          const tNodes = performance.now()
+          // 节点名默认关闭；开关打开才走标签布局与 measureText。
+          if (flags.labels) {
+          ctx.font = '11px ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif'
+          const candidates = []
+          const seenLabels = new Set()
+          const addLabel = (entry, priority) => {
+            if (!entry || entry.alpha < 0.1 || seenLabels.has(entry.node.id)) return
+            seenLabels.add(entry.node.id)
+            candidates.push({ entry, priority })
+          }
+          addLabel(store.selected === null ? null : store.nodes.get(store.selected), 0)
+          addLabel(store.hovered === null ? null : store.nodes.get(store.hovered), 0)
+          for (const entry of store.nodes.values()) {
+            if (entry.node.kind === 'family') addLabel(entry, 1)
+            else if (entry.node.kind === 'suite') addLabel(entry, 2)
+            else if (entry.node.kind === 'experience' && entry.screenF > 1.05 && entry.currentWeight >= 0.5) addLabel(entry, 3)
+          }
+          candidates.sort((left, right) => left.priority - right.priority || right.entry.currentWeight - left.entry.currentWeight)
+          const placedLabels = []
+          let labelCount = 0
+          for (const candidate of candidates) {
+            if (labelCount >= 16) break
+            const entry = candidate.entry
+            const raw = String(entry.node.label || entry.node.id || '')
+            if (raw === '') continue
+            const label = raw.length > 26 ? `${raw.slice(0, 25)}…` : raw
+            let textWidth = labelWidths.get(label)
+            if (textWidth === undefined) {
+              textWidth = ctx.measureText(label).width
+              labelWidths.set(label, textWidth)
+            }
+            // 右半边的星把标签放到左侧，靠近边缘时不再被迫挤成一列；
+            // 上下再给几档错位，主题多的时候也能尽量每个都露出来。
+            const side = entry.screenX > width * 0.62 ? -1 : 1
+            const rawX = entry.screenX + side * (Math.max(8, entry.r * entry.screenF) + 6) - (side < 0 ? textWidth : 0)
+            const x = Math.max(6, Math.min(width - textWidth - 20, rawX))
+            const yOffsets = [0, -22, 22, -44, 44]
+            let box = null
+            for (const offset of yOffsets) {
+              const y = Math.max(6, Math.min(height - 30, entry.screenY - 10 + offset))
+              const candidateBox = { x: x - 2, y: y - 2, w: textWidth + 18, h: 24 }
+              if (placedLabels.some((other) => candidateBox.x < other.x + other.w && candidateBox.x + candidateBox.w > other.x && candidateBox.y < other.y + other.h && candidateBox.y + candidateBox.h > other.y)) continue
+              box = candidateBox
+              break
+            }
+            if (box === null) continue
+            placedLabels.push(box)
+            const y = box.y + 2
+            labelCount += 1
+            ctx.save()
+            ctx.globalAlpha = 0.94
+            ctx.fillStyle = palette.dark ? 'rgba(10, 14, 24, .86)' : 'rgba(255, 255, 255, .94)'
+            ctx.strokeStyle = palette.dark ? 'rgba(255, 255, 255, .18)' : 'rgba(15, 23, 42, .14)'
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, textWidth + 14, 20, 6)
+            else ctx.rect(x, y, textWidth + 14, 20)
+            ctx.fill()
+            ctx.stroke()
+            ctx.fillStyle = palette.dark ? '#f1f5f9' : '#0f172a'
+            ctx.fillText(label, x + 7, y + 14)
+            ctx.restore()
+          }
+          }
+          ctx.globalAlpha = 1
+          ctx.shadowBlur = 0
+          const tLabels = performance.now()
+          const frameMs = tLabels - frameStart
+          frameTimes.push(frameMs)
+          if (frameTimes.length > 120) frameTimes.shift()
+          phaseAvg.project = phaseAvg.project * 0.9 + (tProject - frameStart) * 0.1
+          phaseAvg.edges = phaseAvg.edges * 0.9 + (tEdges - tProject) * 0.1
+          phaseAvg.pulses = phaseAvg.pulses * 0.9 + (tPulses - tEdges) * 0.1
+          phaseAvg.nodes = phaseAvg.nodes * 0.9 + (tNodes - tPulses) * 0.1
+          phaseAvg.labels = phaseAvg.labels * 0.9 + (tLabels - tNodes) * 0.1
+          const frameCounts = opCounts ? { ...opCounts } : undefined
+          if (frameCount % 30 === 0 && typeof window !== 'undefined') {
+            const p50 = graphPercentile(frameTimes, 0.5)
+            const p95 = graphPercentile(frameTimes, 0.95)
+            const total = frameTimes.reduce((sum, value) => sum + value, 0)
+            let tier = 'high'
+            try { tier = localStorage.getItem('eng:graph-quality') || 'high' } catch { /* 隐私模式忽略 */ }
+            const sample = {
+              nodes: store.nodes.size,
+              edges: store.edges.size,
+              size: { width: Math.round(width), height: Math.round(height), dpr: Math.round(dpr * 100) / 100 },
+              fps: Math.round(1000 / Math.max(1, total / Math.max(1, frameTimes.length))),
+              p50: Math.round(p50 * 10) / 10,
+              p95: Math.round(p95 * 10) / 10,
+              frame: Math.round(frameMs * 10) / 10,
+              phases: {
+                project: Math.round(phaseAvg.project * 100) / 100,
+                edges: Math.round(phaseAvg.edges * 100) / 100,
+                pulses: Math.round(phaseAvg.pulses * 100) / 100,
+                nodes: Math.round(phaseAvg.nodes * 100) / 100,
+                labels: Math.round(phaseAvg.labels * 100) / 100,
+              },
+              counts: frameCounts,
+              tier,
+              at: Date.now(),
+            }
+            window.__engGraph = sample
+            if (perfOn && Date.now() - (store.perfPostAt || 0) > 5000) {
+              store.perfPostAt = Date.now()
+              try { request('/graph-perf', { method: 'POST', body: sample }).catch(() => {}) } catch { /* 统计失败不影响画面 */ }
+            }
+          }
+          if (opCounts) for (const key of Object.keys(opCounts)) delete opCounts[key]
+          raf = requestAnimationFrame(draw)
+        }
+        raf = requestAnimationFrame(draw)
+        return () => {
+          legacyApiRef.current = null
+          cancelAnimationFrame(raf)
+          window.removeEventListener('resize', onResize)
+          document.removeEventListener('fullscreenchange', onFullscreen)
+          window.removeEventListener('pointermove', onPointerMove)
+          window.removeEventListener('pointerup', onPointerUp)
+          if (themeObserver !== null) themeObserver.disconnect()
+          if (visibilityObserver !== null) visibilityObserver.disconnect()
+          canvas.removeEventListener('pointerdown', onPointerDown)
+          canvas.removeEventListener('pointerleave', onPointerLeave)
+          canvas.removeEventListener('wheel', onWheel)
+          canvas.removeEventListener('touchstart', onTouchStart)
+          canvas.removeEventListener('touchmove', onTouchMove)
+          canvas.removeEventListener('touchend', onTouchEnd)
+          canvas.removeEventListener('touchcancel', onTouchEnd)
+        }
+      }, [data, layout, flags.labels, flags.relations, flags.motion, flags.breathing, flags.stardust])
       const hitTest = (event) => { const canvas = canvasRef.current; if (!canvas || typeof canvas.getBoundingClientRect !== 'function') return null; const rect = canvas.getBoundingClientRect(); const sx = (event.clientX - rect.left) * (canvas.width || 960) / (rect.width || 960); const sy = (event.clientY - rect.top) * (canvas.height || 560) / (rect.height || 560); const x = 480 + (sx - 480) / zoom; const y = 280 + (sy - 280) / zoom; let best = null; let bestDistance = Infinity; for (const point of sceneRef.current) { const d = Math.hypot(point.x - x, point.y - y); if (d <= Math.max(12, point.r) && d < bestDistance) { best = point.node; bestDistance = d; } } return best; };
       const onCanvasDown = (event) => { if (event.button !== undefined && event.button !== 0) return; dragRef.current = { x: event.clientX, y: event.clientY, yaw: view.yaw, pitch: view.pitch, moved: false }; suppressClickRef.current = false; };
       const onCanvasMove = (event) => { const drag = dragRef.current; if (drag) { const dx = event.clientX - drag.x; const dy = event.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; setView({ yaw: Math.max(-1.05, Math.min(0.10, drag.yaw + dx * 0.005)), pitch: Math.max(0.08, Math.min(0.95, drag.pitch + dy * 0.004)) }); return; } const best = hitTest(event); setHoverId(best ? best.id : null); };
       const onCanvasUp = () => { const drag = dragRef.current; dragRef.current = null; suppressClickRef.current = Boolean(drag && drag.moved); };
       const onCanvasLeave = () => { dragRef.current = null; setHoverId(null); };
       const onCanvasClick = (event) => { if (suppressClickRef.current) { suppressClickRef.current = false; return; } const best = hitTest(event); setSelectedId(best ? best.id : null); };
-      const onCanvasKey = (event) => { if (!nodes.length) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedId(nodes[0].id); return; } if (event.key === 'Escape') { setSelectedId(null); return; } if (event.key === '+' || event.key === '=') { event.preventDefault(); setZoomSafe(zoom + 0.15); return; } if (event.key === '-') { event.preventDefault(); setZoomSafe(zoom - 0.15); return; } if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); const at = nodes.findIndex((node) => node.id === selectedId); const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1; setSelectedId(nodes[(at + step + nodes.length) % nodes.length].id); } };
+      const selectAt = (id) => { if (layout === 'orbit' && legacyApiRef.current) legacyApiRef.current.select(id); else setSelectedId(id); };
+      const onCanvasKey = (event) => { if (!nodes.length) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectAt(nodes[0].id); return; } if (event.key === 'Escape') { selectAt(null); return; } if (event.key === '0') { event.preventDefault(); resetView(); return; } if (event.key === '+' || event.key === '=') { event.preventDefault(); zoomByStep('in'); return; } if (event.key === '-') { event.preventDefault(); zoomByStep('out'); return; } if (event.key === 'ArrowRight' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowUp') { event.preventDefault(); const at = nodes.findIndex((node) => node.id === selectedId); const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1; selectAt(nodes[(at + step + nodes.length) % nodes.length].id); } };
       const selected = nodes.find((node) => node.id === selectedId) || null;
       const flagDefs = [['labels', 'ui.star-map.labels'], ['layers', 'ui.star-map.layers'], ['relations', 'ui.star-map.relations'], ['motion', 'ui.star-map.motion'], ['breathing', 'ui.star-map.breathing'], ['stardust', 'ui.star-map.stardust']];
       const layoutButtons = h('div', { className: 'engram-segmented', role: 'group', 'aria-label': tr('star.layout') }, h('button', { type: 'button', 'data-engram-star-layout': 'orbit', 'aria-pressed': layout === 'orbit' ? 'true' : 'false', onClick: () => setLayout('orbit') }, tr('star.orbit')), h('button', { type: 'button', 'data-engram-star-layout': 'layers', 'aria-pressed': layout === 'layers' ? 'true' : 'false', onClick: () => setLayout('layers') }, tr('star.layered')));
       const setZoomSafe = (value) => setZoom(Math.max(0.75, Math.min(1.7, Math.round(value * 100) / 100)));
-      const resetView = () => { setZoom(1); setView({ yaw: -0.46, pitch: 0.34 }); };
-      useEffect(() => { const c = canvasRef.current; if (!c || typeof c.addEventListener !== 'function') return undefined; const onWheel = (event) => { if (typeof event.preventDefault === 'function') event.preventDefault(); const factor = (Number(event.deltaY) || 0) < 0 ? 1.08 : 0.93; setZoom(Math.max(0.75, Math.min(1.7, Math.round(zoom * factor * 100) / 100))); }; c.addEventListener('wheel', onWheel, { passive: false }); return () => { if (typeof c.removeEventListener === 'function') c.removeEventListener('wheel', onWheel); }; }, [zoom, layout]);
-      const zoomButtons = h('div', { className: 'engram-segmented', role: 'group', 'aria-label': tr('star.zoom') }, h('button', { type: 'button', 'data-engram-star-zoom': 'out', 'aria-label': tr('star.zoomOut'), disabled: zoom <= 0.75, onClick: () => setZoomSafe(zoom - 0.15) }, '−'), h('button', { type: 'button', 'data-engram-star-zoom': 'reset', 'aria-label': tr('star.resetView'), onClick: resetView }, Math.round(zoom * 100) + '%'), h('button', { type: 'button', 'data-engram-star-zoom': 'in', 'aria-label': tr('star.zoomIn'), disabled: zoom >= 1.7, onClick: () => setZoomSafe(zoom + 0.15) }, '+'));
+      const zoomByStep = (direction) => { if (layout === 'orbit') { const api = legacyApiRef.current; if (api) api.zoom(direction === 'in' ? 0.92 : 1.08); return; } setZoomSafe(zoom + (direction === 'in' ? 0.15 : -0.15)); };
+      const resetView = () => { if (layout === 'orbit') { const api = legacyApiRef.current; if (api) api.reset(); else setLegacyZoomPercent(100); return; } setZoom(1); setView({ yaw: -0.46, pitch: 0.34 }); };
+      useEffect(() => { if (layout === 'layers') stateRef.current.selected = selectedId; }, [selectedId, layout]);
+      useEffect(() => { if (layout !== 'layers') return undefined; const c = canvasRef.current; if (!c || typeof c.addEventListener !== 'function') return undefined; const onWheel = (event) => { if (typeof event.preventDefault === 'function') event.preventDefault(); const factor = (Number(event.deltaY) || 0) < 0 ? 1.08 : 0.93; setZoom(Math.max(0.75, Math.min(1.7, Math.round(zoom * factor * 100) / 100))); }; c.addEventListener('wheel', onWheel, { passive: false }); return () => { if (typeof c.removeEventListener === 'function') c.removeEventListener('wheel', onWheel); }; }, [zoom, layout]);
+      const zoomButtons = h('div', { className: 'engram-segmented', role: 'group', 'aria-label': tr('star.zoom') }, h('button', { type: 'button', 'data-engram-star-zoom': 'out', 'aria-label': tr('star.zoomOut'), disabled: layout === 'layers' && zoom <= 0.75, onClick: () => zoomByStep('out') }, '−'), h('button', { type: 'button', 'data-engram-star-zoom': 'reset', 'aria-label': tr('star.resetView'), onClick: resetView }, (layout === 'orbit' ? legacyZoomPercent : Math.round(zoom * 100)) + '%'), h('button', { type: 'button', 'data-engram-star-zoom': 'in', 'aria-label': tr('star.zoomIn'), disabled: layout === 'layers' && zoom >= 1.7, onClick: () => zoomByStep('in') }, '+'));
       const flagButtons = h('div', { className: 'engram-toolbar', role: 'group', 'aria-label': tr('star.flags') }, h('span', { className: 'engram-caption' }, tr('star.flags')), ...flagDefs.map(([key, id]) => h('button', { key: id, type: 'button', 'aria-pressed': flags[key] ? 'true' : 'false', 'data-engram-star-switch': id, disabled: Boolean(busy), onClick: () => onToggle(id, !flags[key]) }, tr('star.flag.' + key))));
       const detail = selected ? h('div', { className: 'engram-detail engram-detail-overlay', 'data-engram-star-detail': selected.id }, h('div', { className: 'engram-overline' }, tr('star.selected')), h('div', { style: { fontSize: '16px', fontWeight: 620, marginBottom: '6px' } }, selected.title || selected.id), h('div', { className: 'engram-chip-row', style: { marginTop: 0 } }, badge(typeGlyph(selected.typeId) + ' ' + typeText(selected.typeId), true), badge(selected.state), badge(selected.theme || tr('common.unknown'))), h('div', { className: 'engram-muted', style: { marginTop: '9px' } }, tr('trace.revision', { revision: selected.revision }) + ' · ' + tr('ui.updated', { time: formatTime(selected.updatedAt) })), h('div', { className: 'engram-code', style: { marginTop: '5px' } }, selected.id)) : h('div', { className: 'engram-detail engram-detail-overlay', 'data-engram-star-detail': '' }, h('p', { className: 'engram-detail-empty', style: { margin: 0 } }, tr('star.selectHint')));
-      const canvas = h('div', { className: 'engram-canvas-wrap' }, h('canvas', { ref: canvasRef, width: 960, height: 560, role: 'img', tabIndex: 0, 'data-engram-star-map': 'true', 'data-engram-star-layout-selected': layout, 'data-engram-star-projection': 'perspective-3d', 'data-engram-star-render-style': 'legacy-star-sea', style: { background: 'radial-gradient(circle at 50% 42%, #1a1438 0%, #0d0b26 55%, #050418 100%)', cursor: hoverId ? 'pointer' : 'grab', touchAction: 'none', userSelect: 'none' }, 'aria-label': tr('star.canvas', { nodes: nodes.length, themes: themes.length }), onClick: onCanvasClick, onMouseDown: onCanvasDown, onMouseMove: onCanvasMove, onMouseUp: onCanvasUp, onMouseLeave: onCanvasLeave, onKeyDown: onCanvasKey }), detail);
+      const layerPointer = layout === 'layers' ? { onClick: onCanvasClick, onMouseDown: onCanvasDown, onMouseMove: onCanvasMove, onMouseUp: onCanvasUp, onMouseLeave: onCanvasLeave } : {};
+      const canvasStyle = { background: 'radial-gradient(circle at 50% 42%, #1a1438 0%, #0d0b26 55%, #050418 100%)', touchAction: 'none', userSelect: 'none' }; if (layout === 'layers') canvasStyle.cursor = hoverId ? 'pointer' : 'grab';
+      const canvas = h('div', { className: 'engram-canvas-wrap' }, h('canvas', { ref: canvasRef, width: 960, height: 560, role: 'img', tabIndex: 0, 'data-engram-star-map': 'true', 'data-engram-star-layout-selected': layout, 'data-engram-star-projection': 'perspective-3d', 'data-engram-star-render-style': 'legacy-star-sea', 'data-engram-star-renderer': layout === 'orbit' ? 'legacy-v0.61.1-port' : 'star-sea-layers', style: canvasStyle, 'aria-label': tr('star.canvas', { nodes: nodes.length, themes: themes.length }), ...layerPointer, onKeyDown: onCanvasKey }), detail);
       const legend = h('div', { className: 'engram-star-controls' }, h('div', { className: 'engram-legend', style: { marginTop: 0 } }, themes.map((theme, i) => h('span', { key: theme.id !== undefined ? theme.id : i }, h('span', { className: 'engram-swatch', style: { background: themeColors[i] } }), String(theme.label || theme.theme || tr('common.unknown')) + ' · ' + theme.count))), h('span', { className: 'engram-muted' }, tr('stat.nodes') + ' ' + nodes.length + ' · ' + tr('stat.themes') + ' ' + themes.length + ' · ' + tr('stat.relations') + ' ' + edges.length));
       const presentTypes = ['memory.fact', 'experience.lesson', 'skill.entry'].filter((typeId) => nodes.some((node) => node.typeId === typeId));
       const typeLegend = presentTypes.length ? h('div', { className: 'engram-star-types', 'data-engram-star-types': '' }, h('span', { className: 'engram-caption' }, tr('star.types')), ...presentTypes.map((typeId) => h('span', { key: typeId, className: 'engram-type-legend' }, typeGlyph(typeId) + ' ' + typeText(typeId)))) : null;

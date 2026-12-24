@@ -7,11 +7,15 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 function loadModule(react, extra = {}) {
-  let definition;
-  const window = { __ModuleLoader__: { load(d) { definition = d; } } };
-  const ctx = vm.createContext({ window, require: (name) => { if (name === 'react') return react; throw new Error('unexpected require ' + name); }, ...extra });
+  let definition; const listeners = new Map();
+  const window = { __ModuleLoader__: { load(d) { definition = d; } }, devicePixelRatio: 1, __listeners: listeners,
+    addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(fn); },
+    removeEventListener(type, fn) { if (listeners.has(type)) listeners.get(type).delete(fn); } };
+  const document = { hidden: false, documentElement: { addEventListener() {}, removeEventListener() {} }, body: { addEventListener() {}, removeEventListener() {} }, addEventListener() {}, removeEventListener() {} };
+  const performance = { now: () => Date.now() };
+  const ctx = vm.createContext({ window, document, performance, require: (name) => { if (name === 'react') return react; throw new Error('unexpected require ' + name); }, ...extra });
   new vm.Script(fs.readFileSync(path.join(HERE, '..', 'client.js'), 'utf8'), { filename: 'client.js' }).runInContext(ctx);
-  assert.equal(definition.id, 'dsh-engram'); const plugin = definition.factory(ctx.require); return { definition, plugin };
+  assert.equal(definition.id, 'dsh-engram'); const plugin = definition.factory(ctx.require); return { definition, plugin, window, document };
 }
 function fakeCtx(initial = 'en') {
   const regs = []; const effects = []; const dicts = new Map(); const bound = new Map(); const listeners = new Set();
@@ -271,8 +275,8 @@ function uiHarness(active, view, extra = {}) {
     useRef(initial) { const i = cursor++; if (!(i in refs)) refs[i] = { current: initial }; return refs[i]; },
     useEffect(fn) { pending.push(fn); },
   };
-  const { plugin } = loadModule(react, extra); const { ctx, regs } = fakeCtx(); plugin.apply(ctx); const page = regs.find((r) => r.owner === 'main').value.component;
-  return { states, setters, refs, pending, react, page,
+  const { plugin, window: mockWindow } = loadModule(react, extra); const { ctx, regs } = fakeCtx(); plugin.apply(ctx); const page = regs.find((r) => r.owner === 'main').value.component;
+  return { states, setters, refs, pending, react, page, window: mockWindow,
     renderPage() { cursor = 0; const out = page(); pageHooks = cursor; const tree = walk(out); pending.length = 0; return tree; },
     renderChild(element) { cursor = pageHooks; pending.length = 0; const out = element.type(element.props); return walk(out); },
     commit() { for (const c of cleanups.splice(0)) c(); for (const fn of pending.splice(0)) { const c = fn(); if (typeof c === 'function') cleanups.push(c); } },
@@ -284,9 +288,11 @@ function fakeCanvas() {
   const ctx = {
     clearRect(...a) { ops.push(['clearRect', ...a]); }, fillRect(...a) { ops.push(['fillRect', ...a]); }, save() { ops.push(['save']); }, restore() { ops.push(['restore']); }, translate(...a) { ops.push(['translate', ...a]); }, scale(...a) { ops.push(['scale', ...a]); }, beginPath() {}, closePath() {}, fill() { ops.push(['fill']); }, stroke() { ops.push(['stroke']); },
     createRadialGradient(...a) { const g = { args: a, stops: [], addColorStop(offset, color) { this.stops.push([offset, color]); } }; gradients.push(g); return g; },
+    createLinearGradient(...a) { const g = { args: a, stops: [], addColorStop(offset, color) { this.stops.push([offset, color]); } }; gradients.push(g); return g; },
     moveTo(...a) { ops.push(['moveTo', ...a]); }, lineTo(...a) { ops.push(['lineTo', ...a]); }, arc(...a) { arcs.push(a); ops.push(['arc', ...a]); }, ellipse(...a) { ops.push(['ellipse', ...a]); }, fillText(text, x, y) { texts.push([text, x, y]); ops.push(['text', text]); },
+    setTransform(...a) { ops.push(['setTransform', ...a]); }, setLineDash(...a) { ops.push(['setLineDash', ...a]); }, drawImage(...a) { ops.push(['drawImage', ...a]); }, rect(...a) { ops.push(['rect', ...a]); }, roundRect(...a) { ops.push(['roundRect', ...a]); }, measureText(text) { return { width: String(text).length * 6.5 }; },
   };
-  const canvas = { width: 960, height: 560, getContext(kind) { assert.equal(kind, '2d'); return ctx; }, getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 560 }; }, addEventListener(type, fn) { listeners[type] = fn; }, removeEventListener(type, fn) { if (listeners[type] === fn) delete listeners[type]; } };
+  const canvas = { width: 960, height: 560, style: {}, getContext(kind) { assert.equal(kind, '2d'); return ctx; }, getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 560 }; }, addEventListener(type, fn) { listeners[type] = fn; }, removeEventListener(type, fn) { if (listeners[type] === fn) delete listeners[type]; } };
   return { canvas, ctx, ops, arcs, texts, listeners, gradients };
 }
 function starView() {
@@ -305,68 +311,81 @@ function starView() {
   ] };
 }
 
-test('star map opens on the legacy star-sea orbit view, keeps a true 3D layered mode, respects text-free labels and selects a node', () => {
-  const frames = []; let cancelled = 0; const raf = { requestAnimationFrame(fn) { frames.push(fn); return frames.length; }, cancelAnimationFrame() { cancelled += 1; } }; const harness = uiHarness('star-map', starView(), raf); const tree = harness.renderPage();
+test('star map opens on the ported legacy v0.61.1 star-sea renderer, labels off, flags and layers stay available', () => {
+  let clock = Date.now() + 1000; const frames = []; let cancelled = 0; const raf = { requestAnimationFrame(fn) { frames.push(fn); return frames.length; }, cancelAnimationFrame() { cancelled += 1; } };
+  const harness = uiHarness('star-map', starView(), raf); const tree = harness.renderPage();
   assert.equal(tree.some((n) => n.type === 'pre'), false, 'the raw JSON debug shell is gone');
   const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host); assert.equal(host.props.data.nodes.length, 3); assert.equal(host.props.switchMap['ui.star-map.labels'], false);
-  const first = fakeCanvas(); const starTree = harness.renderChild(host); const canvasNode = starTree.find((n) => n.type === 'canvas'); assert.ok(canvasNode); assert.equal(canvasNode.props['data-engram-star-map'], 'true');
-  assert.equal(canvasNode.props['data-engram-star-layout-selected'], 'orbit', 'the star map must open on the legacy star-sea orbit view'); assert.equal(canvasNode.props['data-engram-star-projection'], 'perspective-3d'); canvasNode.props.ref.current = first.canvas; harness.commit();
+  const first = fakeCanvas(); const starTree = harness.renderChild(host); const canvasNode = starTree.find((n) => n.type === 'canvas'); assert.ok(canvasNode);
+  assert.equal(canvasNode.props['data-engram-star-layout-selected'], 'orbit'); assert.equal(canvasNode.props['data-engram-star-projection'], 'perspective-3d'); assert.equal(canvasNode.props['data-engram-star-renderer'], 'legacy-v0.61.1-port', 'orbit uses the ported legacy renderer');
+  canvasNode.props.ref.current = first.canvas; harness.commit();
+  const tick = () => { assert.ok(frames.length, 'legacy renderer schedules a frame'); const fn = frames.pop(); frames.length = 0; fn(clock); clock += 16; }; tick();
   assert.equal(first.texts.length, 0, 'labels off draws no text');
-  const dustHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.stardust': true } } }; const dustTree = harness.renderChild(dustHost); const dusk = fakeCanvas(); dustTree.find((n) => n.type === 'canvas').props.ref.current = dusk.canvas; harness.commit(); assert.ok(dusk.arcs.length > first.arcs.length + 120, 'stardust switch actually adds the seeded starfield');
-  assert.ok(first.ops.filter((o) => o[0] === 'lineTo').length >= 200, 'orbits, lens-flare rays, star rings and polyhedra are projected strokes');
-  assert.equal(first.ops.filter((o) => o[0] === 'ellipse').length, 0, 'the layered view must not revert to the old flat screen-space ellipses');
+  assert.ok(first.ops.filter((o) => o[0] === 'fillRect').length >= 1, 'legacy vignette is painted');
+  assert.ok(first.gradients.length >= 1, 'legacy halos use radial gradients');
+  assert.ok(first.arcs.length >= 10, 'the legacy starfield/node halos are painted');
+  assert.equal(first.ops.filter((o) => o[0] === 'ellipse').length, 0, 'no flat screen-space ellipses');
+  assert.equal(typeof first.listeners.pointerdown, 'function'); assert.equal(typeof first.listeners.wheel, 'function');
   const flags = starTree.filter((n) => n.props && n.props['data-engram-star-switch']); assert.equal(flags.length, 6); assert.deepEqual(flags.map((n) => n.props['aria-pressed']), ['false', 'true', 'true', 'false', 'false', 'false']);
-  const movingHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.motion': true } } }; const motionTree = harness.renderChild(movingHost); const mc = fakeCanvas(); motionTree.find((n) => n.type === 'canvas').props.ref.current = mc.canvas; harness.commit(); assert.equal(frames.length, 1);
-  const before = mc.ops.length; frames[0](250); assert.ok(mc.ops.length > before, 'animation frame redraws');
-  let picked = null; let pickedPoint = null;
-  for (const candidate of first.arcs.filter((a) => a[2] >= 8)) {
-    const clickTree = harness.renderChild(host); clickTree.find((n) => n.type === 'canvas').props.onClick({ clientX: candidate[0], clientY: candidate[1] });
-    const afterClick = harness.renderChild(host); const d = afterClick.find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-star-detail'));
-    if (d && d.props['data-engram-star-detail']) { picked = afterClick; pickedPoint = candidate; break; }
-  }
-  assert.ok(picked, 'clicking a projected node halo selects a real node through inverse hit testing'); assert.ok(['Release checklist', 'Verify backups', 'Release handbook'].some((title) => walk(picked.find((n) => n.props && n.props['data-engram-star-detail'])).some((n) => n.children.join('').includes(title))));
-  picked.find((n) => n.props && n.props['data-engram-star-layout'] === 'layers').props.onClick(); const orbitHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.labels': true } } }; const orbit = harness.renderChild(orbitHost); const orbitCanvas = orbit.find((n) => n.type === 'canvas'); assert.equal(orbitCanvas.props['data-engram-star-layout-selected'], 'layers'); const second = fakeCanvas(); orbitCanvas.props.ref.current = second.canvas; harness.commit();
-  assert.ok(second.texts.length > 0, 'labels on draws theme and node text'); assert.ok(second.texts.some((t) => t[0] === 'Release checklist' || t[0] === 'Verify backups' || t[0] === 'Release handbook')); assert.ok(second.arcs.length > 8, 'orbit view still draws 3D nodes and portals');
-  const toggles = []; const controlled = { ...host, props: { ...host.props, onToggle: (id, enabled) => toggles.push([id, enabled]) } }; const ctree = harness.renderChild(controlled); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.labels').props.onClick(); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.relations').props.onClick(); assert.deepEqual(toggles, [['ui.star-map.labels', true], ['ui.star-map.relations', false]]);
   harness.commit(); assert.ok(cancelled >= 1, 'effect cleanup cancels the pending animation frame');
 });
 
-test('inbox landing stays lazy; star map mounts on demand with perspective 3D, drag rotation, wheel zoom, hover and reset', () => {
-  let rafCalls = 0; const raf = { requestAnimationFrame() { rafCalls += 1; return 1; }, cancelAnimationFrame() {} };
+test('ported star-sea keeps labels off until enabled, exposes label text, and still hands over to the layered renderer', () => {
+  let clock = Date.now() + 2000; const frames = []; const raf = { requestAnimationFrame(fn) { frames.push(fn); return frames.length; }, cancelAnimationFrame() {} };
+  const harness = uiHarness('star-map', starView(), raf); const tree = harness.renderPage(); const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host);
+  const labelledHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.app.labels': true, 'ui.star-map.labels': true } } };
+  const offTree = harness.renderChild(host); const off = fakeCanvas(); offTree.find((n) => n.type === 'canvas').props.ref.current = off.canvas; harness.commit(); assert.ok(frames.length); frames.pop()(clock); frames.length = 0;
+  assert.equal(off.texts.length, 0, 'labels remain off by default');
+  const onTree = harness.renderChild(labelledHost); const on = fakeCanvas(); onTree.find((n) => n.type === 'canvas').props.ref.current = on.canvas; harness.commit(); frames.pop()(clock += 16); frames.length = 0;
+  assert.ok(on.texts.length > 0, 'enabling labels paints text through the ported label pass'); assert.ok(on.texts.some((t) => ['Work', 'Life', 'Engram', 'Release checklist', 'Verify backups', 'Release handbook'].some((label) => String(t[0]).includes(label))), 'real theme, root or atom labels are drawn');
+  onTree.find((n) => n.props && n.props['data-engram-star-layout'] === 'layers').props.onClick(); const layerTree = harness.renderChild(labelledHost); const layerCanvas = layerTree.find((n) => n.type === 'canvas'); assert.equal(layerCanvas.props['data-engram-star-renderer'], 'star-sea-layers'); assert.equal(layerCanvas.props['data-engram-star-layout-selected'], 'layers');
+  const layer = fakeCanvas(); layerCanvas.props.ref.current = layer.canvas; harness.commit(); if (frames.length) frames.pop()(clock += 16); frames.length = 0; assert.ok(layer.arcs.length > 0, 'layered mode still renders nodes'); assert.ok(layer.texts.length > 0, 'labels are still honoured in layered mode');
+  const toggles = []; const controlled = { ...host, props: { ...host.props, onToggle: (id, enabled) => toggles.push([id, enabled]) } }; const ctree = harness.renderChild(controlled); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.labels').props.onClick(); ctree.find((n) => n.props && n.props['data-engram-star-switch'] === 'ui.star-map.relations').props.onClick(); assert.deepEqual(toggles, [['ui.star-map.labels', true], ['ui.star-map.relations', false]]);
+});
+test('inbox landing stays lazy; ported star map mounts on demand with legacy orbit drag, wheel zoom, reset, hover and node selection', () => {
+  let rafCalls = 0; const frames = []; let clock = Date.now() + 1000; const raf = { requestAnimationFrame(fn) { rafCalls += 1; frames.push(fn); return rafCalls; }, cancelAnimationFrame() {} };
   const harness = uiHarness('inbox', { enabled: true, view: 'inbox', data: { total: 0, items: [], experience: { total: 0, items: [], sources: [] } } }, raf);
-  const home = harness.renderPage();
-  assert.equal(home.some((n) => n.type && n.type.name === 'StarMapPanel'), false, 'star map is not mounted on entry');
-  assert.equal(home.some((n) => n.type === 'canvas'), false, 'no canvas exists before opening the star map');
-  assert.equal(rafCalls, 0, 'no animation frame is scheduled by the landing workbench');
+  const home = harness.renderPage(); assert.equal(home.some((n) => n.type && n.type.name === 'StarMapPanel'), false); assert.equal(home.some((n) => n.type === 'canvas'), false); assert.equal(rafCalls, 0, 'no animation frame is scheduled by the landing workbench');
   const tab = home.find((n) => n.props && n.props.role === 'tab' && n.children.join('') === 'Star map'); assert.ok(tab); tab.props.onClick();
   assert.equal(harness.states[0], 'star-map'); harness.states[1] = { status: 'ready', view: starView(), error: null };
-  const tree = harness.renderPage(); const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host, 'star map appears only after the user selects it');
-  const richHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.stardust': true, 'ui.star-map.relations': true } } };
-  const richTree = harness.renderChild(richHost); const canvas = richTree.find((n) => n.type === 'canvas'); const rich = fakeCanvas(); canvas.props.ref.current = rich.canvas; harness.commit();
-  assert.equal(canvas.props['data-engram-star-render-style'], 'legacy-star-sea', 'the canvas uses the legacy star-sea renderer, not the cold wireframe style');
-  assert.ok(rich.ops.filter((o) => o[0] === 'fillRect').length >= 2, 'the cosmic backdrop and vignette are painted across the canvas');
-  assert.ok(rich.gradients.length >= 20 && rich.gradients.some((g) => g.stops.some((s) => String(s[1]).startsWith('rgba(0,0,0,0)'))), 'star halos use radial light bloom rather than flat outlines');
-  assert.ok(rich.arcs.filter((a) => a[2] >= 0.45 && a[2] < 4).length >= 116, 'the renderer paints a real seeded starfield');
-  assert.ok(rich.ops.filter((o) => o[0] === 'lineTo').length >= 200, 'curved relations and three projected glass layers are real geometry');
-  assert.ok(rich.ops.some((o) => o[0] === 'translate') && rich.ops.some((o) => o[0] === 'scale'), 'the scene has its own zoom transform');
+  const tree = harness.renderPage(); const host = tree.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(host);
+  const richHost = { ...host, props: { ...host.props, switchMap: { ...host.props.switchMap, 'ui.star-map.stardust': true, 'ui.star-map.relations': true, 'ui.star-map.motion': true, 'ui.star-map.breathing': true } } };
+  const richTree = harness.renderChild(richHost); const canvas = richTree.find((n) => n.type === 'canvas'); const rich = fakeCanvas(); canvas.props.ref.current = rich.canvas; frames.length = 0; harness.commit();
+  const pump = (count = 1) => { for (let i = 0; i < count; i += 1) { assert.ok(frames.length, 'renderer has a pending frame'); const fn = frames.pop(); frames.length = 0; fn(clock); clock += 16; } };
+  pump(24);
+  assert.equal(canvas.props['data-engram-star-render-style'], 'legacy-star-sea'); assert.equal(canvas.props['data-engram-star-renderer'], 'legacy-v0.61.1-port'); assert.equal(rich.texts.length, 0, 'labels off draws no text');
+  assert.ok(rich.gradients.length >= 20, 'legacy star cores and halos use radial gradients');
+  assert.ok(rich.ops.filter(o=>o[0]==='fillRect').length >= 24, 'vignette is drawn per legacy frame');
+  assert.ok(rich.arcs.length > 100, 'star dust and hot cores are painted');
+  assert.ok(rich.ops.some(o=>o[0]==='lineTo'), 'star rays and relation edges are strokes');
   const zoomIn = richTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'in'); assert.ok(zoomIn); zoomIn.props.onClick();
-  let zoomTree = harness.renderChild(richHost); const reset = zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset'); assert.equal(reset.children.join(''), '115%');
-  const zoomed = fakeCanvas(); zoomTree.find((n) => n.type === 'canvas').props.ref.current = zoomed.canvas; harness.commit(); assert.ok(zoomed.ops.some((o) => o[0] === 'scale' && o[1] === 1.15));
-  let hoverTree = null; let hoverCanvas = null;
-  for (const candidate of zoomed.arcs.filter((a) => a[2] >= 8)) {
-    zoomTree.find((n) => n.type === 'canvas').props.onMouseMove({ clientX: 480 + (candidate[0] - 480) * 1.15, clientY: 280 + (candidate[1] - 280) * 1.15 });
-    const attempt = harness.renderChild(richHost); const ac = attempt.find((n) => n.type === 'canvas'); if (ac.props.style.cursor === 'pointer') { hoverTree = attempt; hoverCanvas = ac; break; }
+  let zoomTree = harness.renderChild(richHost); let reset = zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset'); const zoomText = reset.children.join(''); assert.notEqual(zoomText, '100%', 'orbit zoom button drives the legacy camera'); assert.ok(Number.parseInt(zoomText, 10) > 100);
+  pump(3);
+  const beforeTurn = rich.arcs.slice(-120).map((a) => [a[0], a[1], a[2]]);
+  rich.listeners.pointerdown({ button: 0, clientX: 480, clientY: 280, pointerId: 1 });
+  const winListeners = harness.window.__listeners; const fireWin = (type, event) => { for (const fn of [...(winListeners.get(type) || [])]) fn(event); };
+  fireWin('pointermove', { clientX: 548, clientY: 304, pointerId: 1, target: rich.canvas }); fireWin('pointerup', { clientX: 548, clientY: 304, pointerId: 1, target: rich.canvas });
+  pump(4); assert.notDeepEqual(rich.arcs.slice(-120).map((a) => [a[0], a[1], a[2]]), beforeTurn, 'dragging rotates the legacy camera');
+  assert.equal(typeof rich.listeners.wheel, 'function'); const beforeWheel = Number.parseInt(reset.children.join(''), 10); let prevented = false; rich.listeners.wheel({ deltaY: -100, clientX: 480, clientY: 280, preventDefault() { prevented = true; } }); assert.ok(prevented, 'wheel zoom keeps the page from scrolling');
+  zoomTree = harness.renderChild(richHost); reset = zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset'); const afterWheel = Number.parseInt(reset.children.join(''), 10); assert.ok(afterWheel > beforeWheel, 'wheel zoom updates the legacy camera zoom label');
+  reset.props.onClick(); pump(30); const resetTree = harness.renderChild(richHost); assert.equal(resetTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').children.join(''), '100%', 'reset fits the legacy camera at 100%');
+  const offset = rich.ops.length; pump(1); const frameOps = rich.ops.slice(offset); const points = frameOps.filter((o) => o[0] === 'translate').map((o) => [o[1], o[2]]).filter(([x, y]) => x > 0 && y > 0 && x < 960 && y < 560); let hovered = false; for (const [x, y] of points) { fireWin('pointermove', { target: rich.canvas, clientX: x, clientY: y }); if (rich.canvas.style.cursor === 'pointer') { hovered = true; break; } } assert.ok(hovered, 'hovering a projected legacy node changes the cursor');
+  let selectedTree = null; let detail = null; let hx = null;
+  for (const [x, y] of points) {
+    fireWin('pointermove', { target: rich.canvas, clientX: x, clientY: y });
+    if (rich.canvas.style.cursor !== 'pointer') continue;
+    rich.listeners.pointerdown({ button: 0, clientX: x, clientY: y, pointerId: 2 });
+    fireWin('pointerup', { clientX: x, clientY: y, pointerId: 2, target: rich.canvas });
+    selectedTree = harness.renderChild(richHost);
+    detail = selectedTree.find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-star-detail'));
+    if (detail && detail.props['data-engram-star-detail']) { hx = [x, y]; break; }
   }
-  assert.ok(hoverTree && hoverCanvas, 'hovering a real projected node changes the cursor');
-  const beforeTurn = zoomed.arcs.map((a) => [a[0], a[1], a[2]]);
-  hoverCanvas.props.onMouseDown({ button: 0, clientX: 480, clientY: 280 }); hoverCanvas.props.onMouseMove({ clientX: 548, clientY: 304 }); hoverCanvas.props.onMouseUp();
-  const turnedTree = harness.renderChild(richHost); assert.ok(turnedTree, 'dragging rotates the camera'); const turned = fakeCanvas(); turnedTree.find((n) => n.type === 'canvas').props.ref.current = turned.canvas; harness.commit();
-  assert.notDeepEqual(turned.arcs.map((a) => [a[0], a[1], a[2]]), beforeTurn, 'dragging changes projected node positions and perspective');
-  assert.equal(typeof turned.listeners.wheel, 'function', 'a non-passive wheel listener is attached to the canvas'); let prevented = false; turned.listeners.wheel({ deltaY: -100, preventDefault() { prevented = true; } }); assert.ok(prevented, 'wheel zoom keeps the page from scrolling');
-  zoomTree = harness.renderChild(richHost); assert.equal(zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').children.join(''), '124%', 'wheel zoom updates the displayed factor');
-  zoomTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').props.onClick(); const resetTree = harness.renderChild(richHost); assert.equal(resetTree.find((n) => n.props && n.props['data-engram-star-zoom'] === 'reset').children.join(''), '100%');
-  const afterLeave = harness.renderChild(richHost).find((n) => n.type === 'canvas'); afterLeave.props.onMouseLeave(); assert.equal(harness.renderChild(richHost).find((n) => n.type === 'canvas').props.style.cursor, 'grab');
+  assert.ok(hx, 'a projected legacy atom is clickable');
+  assert.ok(detail && detail.props['data-engram-star-detail'], 'clicking a legacy-picked node opens the detail');
+  assert.ok(['Release checklist', 'Verify backups', 'Release handbook'].some((title) => walk(detail).some((n) => n.children.join('').includes(title))));
+  assert.ok(selectedTree.find((n) => n.type === 'canvas').props.onKeyDown, 'keyboard exploration remains attached to the canvas');
 });
+
 test('knowledge tree, inbox summary and runtime trace render structured themed panels rather than raw View JSON', () => {
   const treeData = { themes: [{ themeId: 'theme-work', theme: 'work', label: 'Work', count: 2, children: [{ typeId: 'memory.fact', label: 'memory', shape: 'octahedron', count: 1, nodes: [{ id: 'memory-1', title: 'Release checklist', state: 'active', revision: 4 }] }, { typeId: 'experience.lesson', label: 'experience', shape: 'cube', count: 1, nodes: [{ id: 'experience-1', title: 'Verify backups', state: 'verified', revision: 2 }] }] }] };
   const treeH = uiHarness('knowledge-tree', { enabled: true, view: 'knowledge-tree', data: treeData }); const treeRoot = treeH.renderPage(); const treeHost = treeRoot.find((n) => n.type && n.type.name === 'KnowledgeTreePanel'); assert.ok(treeHost); const treeView = walk(treeHost.type(treeHost.props)); assert.ok(treeView.some((n) => Object.prototype.hasOwnProperty.call(n.props || {}, 'data-engram-tree'))); assert.ok(treeView.some((n) => n.props && n.props['data-engram-theme-card'] === 'theme-work')); assert.ok(walk(treeView).some((n) => n.children.join('') === 'Release checklist')); assert.ok(walk(treeView).some((n) => n.children.join('') === 'Verify backups'));
