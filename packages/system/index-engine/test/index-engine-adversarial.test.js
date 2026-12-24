@@ -92,7 +92,7 @@ test('index contract freezes nine methods, one switch and the exact plugin wirin
   assert.equal(indexSwitch.default, true);
   assert.equal(indexSwitch.enabled, true);
   assert.deepEqual(indexSwitch.effect, { frontend: 'controls.retrieval.index', backend: 'index-engine.enabled' });
-  assert.equal(index.status, undefined, 'the index service exposes exactly the nine methods, no status');
+  assert.equal(typeof index.status, 'function', 'M1a projector status() is available on the instance');
   assert.deepEqual(Object.keys(index.stats()).sort(), ['byState', 'byType', 'embedding', 'total', 'vectorsReady']);
   registerIndexDefinition(switches);
   registerIndexDefinition(switches);

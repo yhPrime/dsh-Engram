@@ -22,7 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
 const PACKAGES = [
   { dir: 'packages/system/embedding-local', name: 'engram-embedding-local', src: ['embedding-local.js', 'index.js', 'plugin.js'] },
-  { dir: 'packages/system/index-engine', name: 'engram-index-engine', src: ['index-engine.js', 'index.js', 'plugin.js'] },
+  { dir: 'packages/system/index-engine', name: 'engram-index-engine', src: ['index-engine.js', 'index-projector.js', 'index-schema.js', 'index.js', 'plugin.js'] },
 ];
 const DEPENDENCIES = {
   'engram-embedding-local': { 'engram-contracts': '0.1.0-k1.0', 'engram-feature-switch-hub': '0.1.0-k3.0' },
@@ -50,7 +50,9 @@ const IMPORTS = {
     'plugin.js': { builtins: [], bare: [], relative: ['./embedding-local.js'] },
   },
   'engram-index-engine': {
-    'index-engine.js': { builtins: ['node:fs', 'node:path'], bare: ['engram-embedding-local'], relative: [] },
+    'index-engine.js': { builtins: ['node:fs', 'node:path'], bare: ['engram-embedding-local'], relative: ['./index-projector.js', './index-schema.js'] },
+    'index-projector.js': { builtins: [], bare: [], relative: ['./index-schema.js'] },
+    'index-schema.js': { builtins: [], bare: [], relative: [] },
     'index.js': { builtins: [], bare: [], relative: ['./index-engine.js', './plugin.js'] },
     'plugin.js': { builtins: [], bare: [], relative: ['./index-engine.js'] },
   },

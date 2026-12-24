@@ -10,11 +10,45 @@ export function registerIndexDefinition(switches) {
 export const indexEnginePlugin = {
   name: 'index-engine',
   inject: ['sqliteStore', 'gamGraph', 'embeddingLocal', 'featureSwitches', 'contentFs'],
+  // Optional by design: the projector can run without write-gate (direct syncPending/syncNode or
+  // startup catch-up), and a missing hook never blocks domain writes. The kernel optional
+  // mechanism drives attach/detach when writeGate arrives late or leaves.
+  optional: ['writeGate'],
   apply(ctx) {
     registerIndexDefinition(ctx.featureSwitches);
-    ctx.provide(INDEX_ENGINE_SERVICE, new IndexEngine({
+    const engine = new IndexEngine({
       store: ctx.sqliteStore, graph: ctx.gamGraph, embedding: ctx.embeddingLocal,
       switches: ctx.featureSwitches, contentFs: ctx.contentFs,
-    }));
+    });
+    // Startup catch-up: consume outbox rows that accumulated while the index was absent, or
+    // while a previous process had not caught up. syncPending() returns paused when disabled.
+    engine.syncPending();
+    ctx.provide(INDEX_ENGINE_SERVICE, engine);
+    const hookState = { detach: null };
+    const detachHook = () => {
+      if (typeof hookState.detach === 'function') {
+        const off = hookState.detach;
+        hookState.detach = null;
+        off();
+      }
+    };
+    const attachHook = () => {
+      if (hookState.detach !== null) return;
+      const gate = ctx.get('writeGate');
+      if (!gate || typeof gate.registerMutationHook !== 'function') return;
+      hookState.detach = gate.registerMutationHook(() => { engine.syncPending(); });
+    };
+    attachHook();
+    const kernel = ctx.get('kernel');
+    if (kernel && typeof kernel.onOptionalChange === 'function') {
+      const off = kernel.onOptionalChange((event) => {
+        if (!event || event.name !== 'index-engine') return;
+        const deps = event.optionalDependencies || {};
+        if (deps.writeGate === 'available') attachHook();
+        else detachHook();
+      });
+      ctx.effect(() => off);
+    }
+    ctx.effect(() => () => { detachHook(); });
   },
 };

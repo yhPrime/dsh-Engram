@@ -158,6 +158,7 @@ export class WriteGate {
   #store;
   #schemas;
   #graph;
+  #hooks = [];
 
   constructor({ store, schemas, graph }) {
     if (!store || typeof store.transaction !== 'function') throw new WriteGateError('WRITE_GATE_INVALID', 'write gate needs sqliteStore');
@@ -166,6 +167,52 @@ export class WriteGate {
     this.#store = store;
     this.#schemas = schemas;
     this.#graph = graph;
+    // Frozen-period transition shape (M1a): generic optional hooks are exposed on the instance
+    // as a non-enumerable own property so the K2 prototype/export snapshots stay untouched until
+    // the contracts package is unfrozen and WRITE_GATE_METHODS can list it.
+    Object.defineProperty(this, 'registerMutationHook', {
+      value: (hook) => this.#registerMutationHook(hook),
+      enumerable: false,
+      writable: false,
+      configurable: false,
+    });
+  }
+
+  #registerMutationHook(hook) {
+    if (typeof hook !== 'function') throw new WriteGateError('WRITE_HOOK_INVALID', 'mutation hook must be a function');
+    const entry = { hook };
+    this.#hooks.push(entry);
+    let active = true;
+    return () => {
+      if (!active) return false;
+      active = false;
+      const index = this.#hooks.indexOf(entry);
+      if (index < 0) return false;
+      this.#hooks.splice(index, 1);
+      return true;
+    };
+  }
+
+  // Hooks run synchronously inside submit's transaction after the GAM write and the command log
+  // insert, before commit. A throwing hook therefore rolls back the domain write, the outbox
+  // event, the command row and any derived-table/checkpoint changes made by the hook together.
+  #invokeMutationHooks(command, result) {
+    if (this.#hooks.length === 0) return;
+    for (const entry of [...this.#hooks]) {
+      // Each hook gets its own detached, frozen context snapshot so one hook cannot observe or
+      // corrupt another hook's view (or the stored result) by mutating nested objects.
+      const context = Object.freeze({
+        kind: command.kind,
+        commandId: command.commandId,
+        command: cloneJson(command),
+        result: cloneJson(result),
+      });
+      const outcome = entry.hook(context);
+      if (outcome !== null && (typeof outcome === 'object' || typeof outcome === 'function') && typeof outcome.then === 'function') {
+        Promise.resolve(outcome).catch(() => {});
+        throw new WriteGateError('WRITE_HOOK_ASYNC', 'mutation hooks must be synchronous');
+      }
+    }
   }
 
   #nodeOrThrow(nodeId) {
@@ -247,6 +294,7 @@ export class WriteGate {
           command.commandId, hash, command.kind, JSON.stringify(result), new Date().toISOString(), command.actor, command.reason,
         );
       }
+      this.#invokeMutationHooks(command, result);
       return result;
     });
   }

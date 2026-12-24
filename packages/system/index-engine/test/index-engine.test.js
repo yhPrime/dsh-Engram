@@ -35,7 +35,7 @@ const E1 = doc('e1', 'Always write a failing test before fixing production code'
 test('index registers one switch, builds FTS5 plus vectors, and returns CandidateRef triples', async (t) => {
   const { index, store } = await boot(t);
   assert.equal(INDEX_SWITCHES.length, 1);
-  assert.equal(typeof index.status, 'undefined');
+  assert.equal(typeof index.status, 'function');
   const u1 = index.upsert(M1); const u2 = index.upsert(E1);
   assert.equal(u1.vector, true); assert.equal(u2.vector, true);
   assert.equal(store.get('SELECT COUNT(*) AS n FROM engram_index_docs').n, 2);

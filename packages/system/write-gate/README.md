@@ -38,6 +38,20 @@ All commands accept optional `commandId` (non-empty string), `actor`, `reason`. 
 
 `getCommand(commandId)` → `{ commandId, requestHash, kind, result, createdAt, actor, reason }` or `undefined`; `listCommands()` returns metadata only. Commands are immutable log rows; K2 has no delete/purge API.
 
+## Optional mutation hooks (M1a)
+
+`gate.registerMutationHook(hook)` registers a generic, optional, synchronous hook and returns an idempotent `unregister()` function (`true` only for the call that removed the registration). It is a non-enumerable own property on each `WriteGate` instance (not on `WriteGate.prototype`, not a new module export); see the frozen-period note below.
+
+- `hook` must be a function; anything else throws `WriteGateError('WRITE_HOOK_INVALID')` without registering.
+- Hook context is a frozen snapshot `{ kind, commandId, command: <normalized command clone>, result: <command result clone> }`; mutating it cannot change the stored/returned result.
+- Hooks run synchronously in registration order inside `submit()`'s existing `sqliteStore.transaction`, after the GAM write / outbox event / optional `write_commands` row and before commit. Every successful mutation kind (`node.create`, `node.revise`, `node.transition`, `edge.create`) invokes them; a `commandId` replay (same request hash) returns the stored result and does **not** invoke hooks again.
+- A throwing hook propagates its original error and rolls back the whole transaction: GAM node/revision/edge, outbox event, `write_commands` row and any derived-table/checkpoint changes the hook made. A hook returning a thenable is observed (`catch` attached) and rejected with `WriteGateError('WRITE_HOOK_ASYNC')`, also rolling back. Hooks are the only extension point; `WriteGate` itself still writes only GAM + `write_commands`.
+- No hooks registered (e.g. the index-engine plugin is absent): `submit` behaves exactly like K2 with zero hooks and no fake service/placeholder. Domain writes never depend on the index being present. The optional index-engine plugin registers a hook only when it is active and `writeGate` is available (`optional: ['writeGate']`); that hook calls `indexEngine.syncPending()`, which returns paused (not throw) when `retrieval.index` is disabled.
+
+### Frozen-period transition shape
+
+当前为冻结期过渡形态：`registerMutationHook` 为实例自有属性（non-enumerable own property），待 `contracts` 解冻后移入 `WriteGate.prototype` 并同步 `contracts.WRITE_GATE_METHODS` / `WRITE_GATE_CONTRACT`。在此之前 prototype 仍精确保持 K2 的 `constructor/getCommand/listCommands/submit`，包公开导出仍为 K2 的五个名字，旧契约常量未改。
+
 ## Boundary
 
 `writeGate.submit` is the only **supported** write path. The `gamGraph` service still exposes its low-level mutators because this is a trusted in-process plugin architecture, not a security boundary; plugins must not use them for product writes. No domain thresholds, review/feedback, retrieval, scheduler or UI. Dependencies: `engram-contracts`, `engram-gam-graph`, `engram-schema-registry`; no third-party package.

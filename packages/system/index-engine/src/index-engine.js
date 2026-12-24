@@ -3,6 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cosineSimilarity, lexicalTerms } from 'engram-embedding-local';
+import { IndexProjector } from './index-projector.js';
+import { ensureIndexSchema, INDEX_PROJECTION_CONSUMER } from './index-schema.js';
 
 export class IndexEngineError extends Error {
   constructor(code, message, details) {
@@ -49,7 +51,7 @@ function candidate(nodeId, score, reason) { return Object.freeze({ nodeId, score
 function candidateJson(candidates) { return candidates.map((item) => ({ nodeId: item.nodeId, score: item.score, reason: item.reason })); }
 
 export class IndexEngine {
-  #store; #graph; #embedding; #switches; #dataRoot;
+  #store; #graph; #embedding; #switches; #dataRoot; #projector;
 
   constructor({ store, graph, embedding, switches, contentFs }) {
     if (!store || typeof store.exec !== 'function' || typeof store.run !== 'function' || typeof store.all !== 'function') throw new IndexEngineError('INDEX_INVALID', 'IndexEngine needs sqliteStore');
@@ -58,12 +60,23 @@ export class IndexEngine {
     if (!switches || typeof switches.isEnabled !== 'function') throw new IndexEngineError('INDEX_INVALID', 'IndexEngine needs featureSwitches');
     if (!contentFs || typeof contentFs.dataRoot !== 'string') throw new IndexEngineError('INDEX_INVALID', 'IndexEngine needs contentFs.dataRoot');
     this.#store = store; this.#graph = graph; this.#embedding = embedding; this.#switches = switches; this.#dataRoot = contentFs.dataRoot;
-    this.#ensureTables();
-  }
-
-  #ensureTables() {
-    this.#store.exec('CREATE TABLE IF NOT EXISTS engram_index_docs (node_id TEXT PRIMARY KEY, type_id TEXT NOT NULL, schema_version INTEGER NOT NULL, state TEXT NOT NULL, title TEXT NOT NULL DEFAULT \'\', text TEXT NOT NULL, theme TEXT, tags_json TEXT NOT NULL DEFAULT \'[]\', scope TEXT, environment TEXT, valid_from TEXT, valid_until TEXT, updated_at TEXT, model_id TEXT, dimension INTEGER, vector BLOB, indexed_at TEXT NOT NULL)');
-    this.#store.exec('CREATE VIRTUAL TABLE IF NOT EXISTS engram_index_fts USING fts5(node_id UNINDEXED, tokens)');
+    ensureIndexSchema(this.#store);
+    this.#projector = new IndexProjector({
+      store: this.#store,
+      graph: this.#graph,
+      consumer: INDEX_PROJECTION_CONSUMER,
+      projectNode: (nodeId) => this.#projectGraphNode(nodeId),
+      backfillVectors: () => this.#backfillVectors(),
+    });
+    // Frozen-period transition shape (M1a): the projector API lives on the instance as
+    // non-enumerable own properties so the K5a prototype/contract snapshot stays untouched until
+    // the contracts package is unfrozen and INDEX_ENGINE_METHODS can list the new methods.
+    Object.defineProperties(this, {
+      syncPending: { value: (options) => this.#syncPending(options), enumerable: false, writable: false, configurable: false },
+      syncNode: { value: (nodeId) => this.#syncNode(nodeId), enumerable: false, writable: false, configurable: false },
+      status: { value: () => this.#status(), enumerable: false, writable: false, configurable: false },
+      rebuildAndVerify: { value: () => this.#rebuildAndVerify(), enumerable: false, writable: false, configurable: false },
+    });
   }
 
   #requireEnabled() {
@@ -197,6 +210,252 @@ export class IndexEngine {
       for (const doc of docs) { const written = this.#writeDoc(this.#docFromInput(doc)); if (written.vector) vectors += 1; }
       return { indexed: docs.length, vectors };
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // M1a consistency slice: projector/checkpoint reconciliation. These four methods are own
+  // non-enumerable properties created in the constructor (see the frozen-period note there).
+  // ---------------------------------------------------------------------------
+
+  #removeDoc(nodeId) {
+    const present = this.#store.get('SELECT node_id FROM engram_index_docs WHERE node_id = ?', nodeId) !== undefined;
+    this.#store.run('DELETE FROM engram_index_fts WHERE node_id = ?', nodeId);
+    this.#store.run('DELETE FROM engram_index_docs WHERE node_id = ?', nodeId);
+    return present;
+  }
+
+  #projectGraphNode(nodeId) {
+    const node = this.#graph.getNode(nodeId);
+    if (!node || !INDEXABLE.has(node.typeId) || node.schemaVersion !== 1) {
+      return { action: this.#removeDoc(nodeId) ? 'removed' : 'skipped', vector: false };
+    }
+    const raw = this.#nodeDocument(node);
+    if (typeof raw.text !== 'string' || raw.text.trim().length === 0) {
+      return { action: this.#removeDoc(nodeId) ? 'removed' : 'skipped', vector: false };
+    }
+    const written = this.#writeDoc(this.#docFromInput(raw));
+    return { action: 'indexed', vector: written.vector === true };
+  }
+
+  #vectorSnapshot() {
+    const embedding = this.#embedding.status();
+    const total = this.#store.get('SELECT COUNT(*) AS n FROM engram_index_docs').n;
+    const modelId = embedding.modelId ?? null;
+    const dimension = embedding.dimension ?? null;
+    let vectorsReady = 0;
+    if (modelId !== null && dimension !== null) {
+      vectorsReady = this.#store.get('SELECT COUNT(*) AS n FROM engram_index_docs WHERE vector IS NOT NULL AND model_id = ? AND dimension = ?', modelId, dimension).n;
+    }
+    const vectorsPending = Math.max(0, total - vectorsReady);
+    const ready = embedding.available === true && vectorsPending === 0;
+    return {
+      embedding: { available: embedding.available === true, modelId, dimension, code: embedding.code ?? null, reason: embedding.reason ?? null },
+      total, vectorsReady, vectorsPending,
+      vectorStatus: ready ? 'ready' : 'degraded',
+      vectorCode: ready ? null : (embedding.available !== true ? (embedding.code ?? 'EMBEDDING_UNAVAILABLE') : 'EMBEDDING_UNAVAILABLE'),
+      vectorReason: ready ? null : (embedding.available !== true ? (embedding.reason ?? null) : 'vectors are pending for ' + vectorsPending + ' document(s)'),
+    };
+  }
+
+  #backfillVectors() {
+    const before = this.#vectorSnapshot();
+    if (before.embedding.available !== true) {
+      return { rebuilt: 0, pending: before.vectorsPending, status: 'degraded', code: before.vectorCode, reason: before.vectorReason };
+    }
+    const rows = this.#store.all(
+      'SELECT node_id, title, text, tags_json FROM engram_index_docs WHERE vector IS NULL OR model_id IS NULL OR model_id != ? OR dimension != ?',
+      before.embedding.modelId, before.embedding.dimension,
+    );
+    let rebuilt = 0;
+    for (const row of rows) {
+      let tags = [];
+      try {
+        const parsed = JSON.parse(row.tags_json);
+        if (Array.isArray(parsed)) tags = parsed.filter((tag) => typeof tag === 'string');
+      } catch { tags = []; }
+      const embedded = this.#embeddingVector(row.text, row.title, tags);
+      if (!embedded) continue;
+      this.#store.run('UPDATE engram_index_docs SET model_id = ?, dimension = ?, vector = ? WHERE node_id = ?', embedded.modelId, embedded.dimension, vectorToBlob(embedded.vector), row.node_id);
+      rebuilt += 1;
+    }
+    const after = this.#vectorSnapshot();
+    return { rebuilt, pending: after.vectorsPending, status: after.vectorStatus === 'ready' ? 'ready' : 'degraded', code: after.vectorCode, reason: after.vectorReason };
+  }
+
+  #pausedSync(fields) {
+    const snapshot = this.#projector.snapshot();
+    const vectors = this.#vectorSnapshot();
+    return {
+      status: 'paused', code: 'INDEX_FEATURE_DISABLED', reason: 'retrieval.index is disabled',
+      consumer: INDEX_PROJECTION_CONSUMER, consumed: 0, from: null, to: null, nodes: 0,
+      indexed: 0, removed: 0, skipped: 0, ignoredEvents: 0, vectors: 0,
+      vectorsRebuilt: 0, vectorsPending: vectors.vectorsPending, vectorStatus: 'paused',
+      vectorCode: 'INDEX_FEATURE_DISABLED', vectorReason: 'retrieval.index is disabled',
+      checkpoint: snapshot.checkpoint, updatedAt: snapshot.updatedAt, latestOutboxId: snapshot.latestOutboxId,
+      pendingOutbox: snapshot.pending, ...fields,
+    };
+  }
+
+  #syncPending(options = {}) {
+    if (!isPlainObject(options)) throw new IndexEngineError('INDEX_INVALID', 'options must be an object');
+    for (const key of Object.keys(options)) if (key !== 'limit') throw new IndexEngineError('INDEX_INVALID', 'unknown option: ' + key);
+    const pendingOptions = {};
+    if (options.limit !== undefined) {
+      if (!Number.isSafeInteger(options.limit) || options.limit < 1) throw new IndexEngineError('INDEX_INVALID', 'limit must be a positive integer');
+      pendingOptions.limit = options.limit;
+    }
+    if (!this.#switches.isEnabled('retrieval.index')) return this.#pausedSync({});
+    const report = this.#projector.syncPending(pendingOptions);
+    return { status: report.vectorStatus === 'ready' ? 'ok' : 'degraded', ...report };
+  }
+
+  #syncNode(nodeId) {
+    if (!text(nodeId)) throw new IndexEngineError('INDEX_INVALID', 'nodeId must be a non-empty string');
+    if (!this.#switches.isEnabled('retrieval.index')) return this.#pausedSync({ nodeId, action: 'skipped', indexed: false, vector: false });
+    const report = this.#projector.syncNode(nodeId);
+    return {
+      status: report.vectorStatus === 'ready' ? 'ok' : 'degraded',
+      consumer: report.consumer,
+      nodeId,
+      action: report.action,
+      indexed: report.action === 'indexed',
+      removed: report.action === 'removed',
+      vector: report.vector === true,
+      vectorsRebuilt: report.vectorsRebuilt,
+      vectorsPending: report.vectorsPending,
+      vectorStatus: report.vectorStatus,
+      vectorCode: report.vectorCode ?? null,
+      vectorReason: report.vectorReason ?? null,
+      checkpoint: report.checkpoint,
+    };
+  }
+
+  #status() {
+    const enabled = this.#switches.isEnabled('retrieval.index');
+    const snapshot = this.#projector.snapshot();
+    const vectors = this.#vectorSnapshot();
+    let state;
+    if (!enabled) state = 'paused';
+    else if (snapshot.pending > 0) state = 'indexing';
+    else if (vectors.vectorStatus !== 'ready') state = 'degraded';
+    else state = 'ready';
+    return {
+      status: state,
+      state,
+      enabled,
+      consumer: snapshot.consumer,
+      checkpoint: snapshot.checkpoint,
+      updatedAt: snapshot.updatedAt,
+      latestOutboxId: snapshot.latestOutboxId,
+      pending: snapshot.pending,
+      indexed: vectors.total,
+      vectorsReady: vectors.vectorsReady,
+      vectorsPending: vectors.vectorsPending,
+      vectorStatus: vectors.vectorStatus,
+      vectorCode: vectors.vectorCode,
+      vectorReason: vectors.vectorReason,
+      embedding: vectors.embedding,
+    };
+  }
+
+  #verifyIndex(expectedDocs) {
+    const mismatches = [];
+    const storedRows = this.#store.all('SELECT node_id, type_id, schema_version, state, title, text, theme, tags_json, scope, environment, valid_from, valid_until, updated_at FROM engram_index_docs ORDER BY node_id');
+    const stored = new Map(storedRows.map((row) => [row.node_id, row]));
+    const expectedIds = new Set();
+    for (const doc of expectedDocs) {
+      expectedIds.add(doc.nodeId);
+      const row = stored.get(doc.nodeId);
+      if (!row) { mismatches.push({ nodeId: doc.nodeId, kind: 'missing' }); continue; }
+      const fields = [];
+      const compare = (field, actual, wanted) => { if (actual !== wanted) fields.push(field); };
+      compare('typeId', row.type_id, doc.typeId);
+      compare('schemaVersion', row.schema_version, doc.schemaVersion);
+      compare('state', row.state, doc.state);
+      compare('title', row.title, doc.title);
+      compare('text', row.text, doc.text);
+      compare('theme', row.theme, doc.theme);
+      compare('scope', row.scope, doc.scope);
+      compare('environment', row.environment, doc.environment);
+      compare('validFrom', row.valid_from, doc.validFrom);
+      compare('validUntil', row.valid_until, doc.validUntil);
+      compare('updatedAt', row.updated_at, doc.updatedAt);
+      let storedTags = null;
+      try { storedTags = JSON.parse(row.tags_json); } catch { storedTags = null; }
+      if (!Array.isArray(storedTags) || storedTags.length !== doc.tags.length || storedTags.some((tag, index) => tag !== doc.tags[index])) fields.push('tags');
+      if (fields.length > 0) mismatches.push({ nodeId: doc.nodeId, kind: 'content-mismatch', fields });
+    }
+    for (const row of storedRows) if (!expectedIds.has(row.node_id)) mismatches.push({ nodeId: row.node_id, kind: 'unexpected' });
+    const ftsRows = this.#store.all('SELECT node_id FROM engram_index_fts');
+    const ftsNodes = new Set(ftsRows.map((row) => row.node_id));
+    const expectedFts = new Set();
+    for (const doc of expectedDocs) {
+      if (lexicalTerms(doc.title + ' ' + doc.text + ' ' + doc.tags.join(' ')).length > 0) expectedFts.add(doc.nodeId);
+    }
+    for (const nodeId of expectedFts) if (!ftsNodes.has(nodeId)) mismatches.push({ nodeId, kind: 'fts-missing' });
+    for (const nodeId of ftsNodes) if (!expectedFts.has(nodeId)) mismatches.push({ nodeId, kind: 'fts-unexpected' });
+    if (ftsRows.length !== expectedFts.size) mismatches.push({ nodeId: null, kind: 'fts-count', expected: expectedFts.size, actual: ftsRows.length });
+    return mismatches;
+  }
+
+  #rebuildAndVerify() {
+    if (!this.#switches.isEnabled('retrieval.index')) {
+      const snapshot = this.#projector.snapshot();
+      const vectors = this.#vectorSnapshot();
+      return {
+        status: 'paused', state: 'paused', code: 'INDEX_FEATURE_DISABLED', reason: 'retrieval.index is disabled',
+        verified: false, indexed: vectors.total, vectors: vectors.vectorsReady, vectorsPending: vectors.vectorsPending,
+        vectorStatus: 'paused', vectorCode: 'INDEX_FEATURE_DISABLED', vectorReason: 'retrieval.index is disabled',
+        checkpoint: snapshot.checkpoint, updatedAt: snapshot.updatedAt, mismatches: [],
+      };
+    }
+    let result;
+    try {
+      result = this.#store.transaction(() => {
+        const nodes = this.#graph.listNodes({});
+        const expected = [];
+        for (const node of nodes) {
+          if (!INDEXABLE.has(node.typeId) || node.schemaVersion !== 1) continue;
+          const raw = this.#nodeDocument(node);
+          if (typeof raw.text !== 'string' || raw.text.trim().length === 0) continue;
+          expected.push(this.#docFromInput(raw));
+        }
+        this.#store.run('DELETE FROM engram_index_fts');
+        this.#store.run('DELETE FROM engram_index_docs');
+        let vectors = 0;
+        for (const doc of expected) { const written = this.#writeDoc(doc); if (written.vector) vectors += 1; }
+        const latest = this.#projector.latestOutboxId();
+        const updatedAt = new Date().toISOString();
+        this.#projector.writeCheckpoint(latest, updatedAt);
+        const mismatches = this.#verifyIndex(expected);
+        return { indexed: expected.length, vectors, mismatches, checkpoint: latest, updatedAt };
+      });
+    } catch (error) {
+      const snapshot = this.#projector.snapshot();
+      const vectors = this.#vectorSnapshot();
+      return {
+        status: 'degraded', state: 'degraded', verified: false,
+        indexed: vectors.total, vectors: vectors.vectorsReady, vectorsPending: vectors.vectorsPending,
+        vectorStatus: vectors.vectorStatus, vectorCode: vectors.vectorCode, vectorReason: vectors.vectorReason,
+        checkpoint: snapshot.checkpoint, updatedAt: snapshot.updatedAt, mismatches: [],
+        error: {
+          name: typeof error.name === 'string' ? error.name : 'Error',
+          code: typeof error.code === 'string' ? error.code : null,
+          message: typeof error.message === 'string' ? error.message : String(error),
+        },
+      };
+    }
+    const snapshot = this.#projector.snapshot();
+    const vectors = this.#vectorSnapshot();
+    const verified = result.mismatches.length === 0;
+    const ready = verified && vectors.embedding.available === true && vectors.vectorsPending === 0;
+    return {
+      status: ready ? 'ok' : 'degraded', state: ready ? 'ok' : 'degraded', verified,
+      indexed: result.indexed, vectors: result.vectors, vectorsPending: vectors.vectorsPending,
+      vectorStatus: vectors.vectorStatus, vectorCode: vectors.vectorCode, vectorReason: vectors.vectorReason,
+      checkpoint: snapshot.checkpoint, updatedAt: snapshot.updatedAt, mismatches: result.mismatches,
+      embedding: vectors.embedding,
+    };
   }
 
   searchLexical(query, options = {}) {
