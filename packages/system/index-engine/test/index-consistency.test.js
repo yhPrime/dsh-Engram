@@ -5,7 +5,9 @@
 // across restart; failed projections and throwing hooks roll back index + checkpoint + domain write;
 // syncNode is single-node without moving the checkpoint; vectors degrade when embedding is
 // unavailable (no lexical fallback) and backfill automatically on recovery; rebuildAndVerify
-// rebuilds, resets the checkpoint, verifies and reports explicit degraded outcomes.
+// rebuilds, resets the checkpoint, verifies and reports explicit degraded outcomes;
+// verifyIndex detects all six mismatch classes via SQLite AFTER INSERT tamper triggers;
+// startup catch-up is best-effort degraded while the write-gate hook stays strict.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -723,4 +725,204 @@ test('write-gate is an optional hook host: index mounts first, attaches when wri
   assert.equal(index.status().pending, 0);
   assert.equal(index.status().checkpoint, 3);
   assert.equal(index.status().status, 'ready');
+});
+
+test('verifyIndex detects all six mismatch classes via AFTER INSERT triggers; dropping the tamper and rebuilding returns ok with no mismatches', async (t) => {
+  const farm = createFarm(t);
+  const root = farm.root('engram-m1a-trigger-mismatch-');
+  const b = await boot(farm, root);
+  const { graph, index, store } = b;
+  const target = 'verify-trigger-node';
+  graph.createNode({ id: target, typeId: 'memory.fact', schemaVersion: 1, state: 'active', data: { text: 'triggerverifytoken memory body', title: 'Trigger Verify', tags: ['m1a'] } });
+
+  const baseline = index.rebuildAndVerify();
+  assert.equal(baseline.status, 'ok');
+  assert.equal(baseline.verified, true);
+  assert.deepEqual(baseline.mismatches, []);
+  assert.equal(baseline.checkpoint, 1);
+
+  // Each scenario installs one AFTER INSERT trigger on engram_index_docs for the single target
+  // node. #writeDoc inserts FTS first and docs second, so these triggers tamper with the final
+  // derived state inside the rebuild transaction, after the normal write path has finished.
+  const scenarios = [
+    {
+      kind: 'content-mismatch',
+      body: "UPDATE engram_index_docs SET text = 'TAMPERED-BY-TRIGGER' WHERE node_id = NEW.node_id;",
+      expected: [{ nodeId: target, kind: 'content-mismatch', fields: ['text'] }],
+    },
+    {
+      kind: 'missing',
+      body: 'DELETE FROM engram_index_docs WHERE node_id = NEW.node_id;',
+      expected: [{ nodeId: target, kind: 'missing' }],
+    },
+    {
+      kind: 'unexpected',
+      body: "INSERT INTO engram_index_docs(node_id,type_id,schema_version,state,title,text,tags_json,indexed_at) VALUES ('ghost-doc','memory.fact',1,'active','','ghost','[]','2026-01-01T00:00:00.000Z');",
+      expected: [{ nodeId: 'ghost-doc', kind: 'unexpected' }],
+    },
+    {
+      kind: 'fts-missing',
+      body: 'DELETE FROM engram_index_fts WHERE node_id = NEW.node_id;',
+      expected: [
+        { nodeId: target, kind: 'fts-missing' },
+        { nodeId: null, kind: 'fts-count', expected: 1, actual: 0 },
+      ],
+    },
+    {
+      kind: 'fts-unexpected',
+      body: "INSERT INTO engram_index_fts(node_id, tokens) VALUES ('ghost-fts', 'ghosttoken');",
+      expected: [
+        { nodeId: 'ghost-fts', kind: 'fts-unexpected' },
+        { nodeId: null, kind: 'fts-count', expected: 1, actual: 2 },
+      ],
+    },
+    {
+      // A duplicate FTS row for the same expected node keeps the node-id sets equal, so the
+      // only mismatch is the row-count class (expected 1, actual 2).
+      kind: 'fts-count',
+      body: "INSERT INTO engram_index_fts(node_id, tokens) VALUES (NEW.node_id, 'tamper');",
+      expected: [{ nodeId: null, kind: 'fts-count', expected: 1, actual: 2 }],
+    },
+  ];
+
+  for (const scenario of scenarios) {
+    const triggerName = 'm1a_tamper_' + scenario.kind.replaceAll('-', '_');
+    const triggerSql = "CREATE TRIGGER " + triggerName + " AFTER INSERT ON engram_index_docs WHEN NEW.node_id = '" + target + "' BEGIN " + scenario.body + ' END';
+    let tampered;
+    store.exec(triggerSql);
+    try {
+      tampered = index.rebuildAndVerify();
+    } finally {
+      store.exec('DROP TRIGGER ' + triggerName);
+    }
+    assert.equal(tampered.status, 'degraded', scenario.kind + ' tampered rebuild status');
+    assert.equal(tampered.state, 'degraded', scenario.kind + ' tampered rebuild state');
+    assert.equal(tampered.verified, false, scenario.kind + ' tampered rebuild verified');
+    assert.deepEqual(tampered.mismatches, scenario.expected, scenario.kind + ' mismatch shape');
+    assert.equal(tampered.mismatches.some((mismatch) => mismatch.kind === scenario.kind), true, scenario.kind + ' is reported');
+
+    const cleaned = index.rebuildAndVerify();
+    assert.equal(cleaned.status, 'ok', scenario.kind + ' clean rebuild status');
+    assert.equal(cleaned.state, 'ok', scenario.kind + ' clean rebuild state');
+    assert.equal(cleaned.verified, true, scenario.kind + ' clean rebuild verified');
+    assert.deepEqual(cleaned.mismatches, [], scenario.kind + ' clean rebuild mismatches');
+    assert.equal(cleaned.indexed, 1, scenario.kind + ' clean rebuild indexed');
+    assert.equal(cleaned.checkpoint, 1, scenario.kind + ' clean rebuild checkpoint');
+    assert.equal(index.status().status, 'ready', scenario.kind + ' status returns ready after clean rebuild');
+    assert.deepEqual(idsOf(index.searchLexical('triggerverifytoken')), [target], scenario.kind + ' doc is searchable again');
+    assert.equal(hasNode(index.search('triggerverifytoken').candidates, target), true, scenario.kind + ' hybrid search is available again');
+  }
+});
+
+test('startup catch-up is best-effort degraded: a malformed historical node leaves the plugin active and service available; write-time projection stays strict and a successful retry heals status', async (t) => {
+  const farm = createFarm(t);
+  const root = farm.root('engram-m1a-startup-degraded-');
+
+  // Seed a malformed GAM node while index-engine is absent. Low-level graph bypasses the
+  // write-gate hook; tags:[1] makes the node's derived doc fail INDEX_INVALID validation.
+  const beforeIndex = await boot(farm, root, { withIndex: false });
+  beforeIndex.graph.createNode({ id: 'startup-bad', typeId: 'memory.fact', schemaVersion: 1, state: 'active', data: { text: 'startupbadtoken bad history body', tags: [1] } });
+  assert.equal(beforeIndex.graph.listOutbox().length, 1);
+  await beforeIndex.kernel.dispose();
+
+  const rejections = [];
+  const onUnhandledRejection = (reason) => { rejections.push(reason); };
+  process.on('unhandledRejection', onUnhandledRejection);
+  try {
+    const b = await boot(farm, root);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(rejections, [], 'startup degradation must not leave an unhandled rejection');
+
+    const record = b.kernel.healthSnapshot().find((entry) => entry.name === 'index-engine');
+    assert.equal(record.state, 'active', 'the index-engine plugin stays active after best-effort startup failure');
+    assert.notEqual(record.quarantined, true);
+    const { gate, graph, index, store } = b;
+    assert.ok(index, 'indexEngine service is still provided');
+
+    let status = index.status();
+    assert.equal(status.status, 'degraded');
+    assert.equal(status.state, 'degraded');
+    assert.equal(status.enabled, true);
+    assert.equal(status.errorCode, 'INDEX_INVALID');
+    assert.equal(status.reason, 'tags must be an array of non-empty strings');
+    assert.deepEqual(status.error, { name: 'IndexEngineError', code: 'INDEX_INVALID', message: 'tags must be an array of non-empty strings' });
+    assert.equal(status.pending, 1, 'the uncaught-up tail remains observable');
+    assert.equal(status.checkpoint, 0);
+    assert.equal(status.indexed, 0);
+    assert.equal(checkpointRow(store), undefined);
+
+    // Retrieval pauses instead of returning stale or partial candidates.
+    const hybrid = index.search('startupbadtoken');
+    assert.equal(hybrid.status, 'paused');
+    assert.equal(hybrid.code, 'INDEX_INVALID');
+    assert.equal(hybrid.errorCode, 'INDEX_INVALID');
+    assert.equal(hybrid.reason, 'tags must be an array of non-empty strings');
+    assert.deepEqual(hybrid.candidates, []);
+    const semantic = index.searchSemantic('startupbadtoken');
+    assert.equal(semantic.status, 'paused');
+    assert.equal(semantic.code, 'INDEX_INVALID');
+    assert.equal(semantic.reason, 'tags must be an array of non-empty strings');
+    assert.deepEqual(semantic.candidates, []);
+    assert.throws(
+      () => index.searchLexical('startupbadtoken'),
+      (error) => error instanceof IndexEngineError && error.code === 'INDEX_INVALID' && /^index is degraded: tags must be an array/.test(error.message),
+    );
+
+    // The write path is strict: the hook calls syncPending() without catching, so a failing
+    // projection rolls back the domain node, outbox row, command row, index docs and checkpoint.
+    let writeError;
+    try {
+      gate.submit({ kind: 'node.create', id: 'startup-write', typeId: 'memory.fact', schemaVersion: 1, data: { text: 'startupwritetoken must roll back' }, commandId: 'startup-degraded-cmd' });
+    } catch (error) {
+      writeError = error;
+    }
+    assert.ok(writeError instanceof IndexEngineError, 'the hook error propagates to the gate caller');
+    assert.equal(writeError.code, 'INDEX_INVALID');
+    assert.equal(graph.getNode('startup-write'), undefined, 'the domain write rolls back');
+    assert.equal(gate.getCommand('startup-degraded-cmd'), undefined, 'the command row rolls back');
+    assert.equal(graph.listOutbox().length, 1, 'no outbox row survives the strict write attempt');
+    assert.equal(store.get('SELECT COUNT(*) AS n FROM engram_index_docs').n, 0);
+    assert.equal(checkpointRow(store), undefined);
+    status = index.status();
+    assert.equal(status.status, 'degraded');
+    assert.equal(status.errorCode, 'INDEX_INVALID');
+    assert.equal(status.pending, 1);
+
+    // Repair the malformed historical node through the low-level graph. The next syncPending()
+    // consumes the original plus the repair event (deduped to the node's current final state),
+    // clears the recorded startup failure and returns status to ready.
+    graph.reviseNode({ nodeId: 'startup-bad', expectedRevision: 1, data: { text: 'startupfixedtoken repaired history body', tags: ['ok'] } });
+    assert.equal(index.status().status, 'degraded', 'the recorded startup failure remains until catch-up succeeds');
+    assert.equal(index.status().pending, 2);
+    const healed = index.syncPending();
+    assert.equal(healed.status, 'ok');
+    assert.equal(healed.consumed, 2);
+    assert.equal(healed.nodes, 1);
+    assert.equal(healed.indexed, 1);
+    assert.equal(healed.checkpoint, 2);
+    assert.equal(healed.pendingOutbox, 0);
+    status = index.status();
+    assert.equal(status.status, 'ready');
+    assert.equal(status.state, 'ready');
+    assert.equal(status.errorCode, null);
+    assert.equal(status.reason, null);
+    assert.equal(status.error, null);
+    assert.equal(status.pending, 0);
+    assert.equal(status.checkpoint, 2);
+    assert.equal(status.indexed, 1);
+    assert.equal(status.vectorsReady, 1);
+    assert.equal(checkpointRow(store).last_outbox_id, 2);
+    assert.deepEqual(idsOf(index.searchLexical('startupfixedtoken')), ['startup-bad']);
+    assert.equal(hasNode(index.search('startupfixedtoken').candidates, 'startup-bad'), true);
+
+    // The hook is still attached after recovery: a normal gated write is projected immediately.
+    gate.submit({ kind: 'node.create', id: 'startup-after', typeId: 'memory.fact', schemaVersion: 1, data: { text: 'startupaftertoken recovered write body' } });
+    assert.equal(index.status().status, 'ready');
+    assert.equal(index.status().checkpoint, 3);
+    assert.equal(hasNode(index.search('startupaftertoken').candidates, 'startup-after'), true);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(rejections, [], 'the whole degraded-to-ready cycle leaves no unhandled rejection');
+  } finally {
+    process.off('unhandledRejection', onUnhandledRejection);
+  }
 });

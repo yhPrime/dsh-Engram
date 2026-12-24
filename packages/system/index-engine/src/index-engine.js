@@ -51,7 +51,7 @@ function candidate(nodeId, score, reason) { return Object.freeze({ nodeId, score
 function candidateJson(candidates) { return candidates.map((item) => ({ nodeId: item.nodeId, score: item.score, reason: item.reason })); }
 
 export class IndexEngine {
-  #store; #graph; #embedding; #switches; #dataRoot; #projector;
+  #store; #graph; #embedding; #switches; #dataRoot; #projector; #startupFailure = null;
 
   constructor({ store, graph, embedding, switches, contentFs }) {
     if (!store || typeof store.exec !== 'function' || typeof store.run !== 'function' || typeof store.all !== 'function') throw new IndexEngineError('INDEX_INVALID', 'IndexEngine needs sqliteStore');
@@ -76,11 +76,39 @@ export class IndexEngine {
       syncNode: { value: (nodeId) => this.#syncNode(nodeId), enumerable: false, writable: false, configurable: false },
       status: { value: () => this.#status(), enumerable: false, writable: false, configurable: false },
       rebuildAndVerify: { value: () => this.#rebuildAndVerify(), enumerable: false, writable: false, configurable: false },
+      // Internal lifecycle hook for the plugin's best-effort startup catch-up. Kept as a
+      // non-enumerable own property so the frozen K5a prototype snapshot stays untouched.
+      reportStartupFailure: { value: (error) => this.#reportStartupFailure(error), enumerable: false, writable: false, configurable: false },
     });
   }
 
   #requireEnabled() {
     if (!this.#switches.isEnabled('retrieval.index')) throw new IndexEngineError('INDEX_FEATURE_DISABLED', 'retrieval.index is disabled');
+  }
+
+  #reportStartupFailure(error) {
+    const name = error && typeof error.name === 'string' && error.name.length > 0 ? error.name : 'Error';
+    const code = error && typeof error.code === 'string' && error.code.length > 0 ? error.code : null;
+    const message = error && typeof error.message === 'string' ? error.message : String(error);
+    this.#startupFailure = Object.freeze({ name, code, message });
+    return { name, code, message };
+  }
+
+  #startupPaused() {
+    const failure = this.#startupFailure;
+    return {
+      status: 'paused',
+      code: failure.code ?? 'INDEX_DEGRADED',
+      errorCode: failure.code,
+      reason: failure.message,
+      candidates: [],
+    };
+  }
+
+  #throwIfStartupDegraded() {
+    if (this.#startupFailure === null) return;
+    const failure = this.#startupFailure;
+    throw new IndexEngineError(failure.code ?? 'INDEX_DEGRADED', 'index is degraded: ' + failure.message);
   }
 
   #filterSql(options) {
@@ -306,6 +334,7 @@ export class IndexEngine {
     }
     if (!this.#switches.isEnabled('retrieval.index')) return this.#pausedSync({});
     const report = this.#projector.syncPending(pendingOptions);
+    if (report.pendingOutbox === 0) this.#startupFailure = null;
     return { status: report.vectorStatus === 'ready' ? 'ok' : 'degraded', ...report };
   }
 
@@ -334,8 +363,10 @@ export class IndexEngine {
     const enabled = this.#switches.isEnabled('retrieval.index');
     const snapshot = this.#projector.snapshot();
     const vectors = this.#vectorSnapshot();
+    const startup = this.#startupFailure;
     let state;
     if (!enabled) state = 'paused';
+    else if (startup !== null) state = 'degraded';
     else if (snapshot.pending > 0) state = 'indexing';
     else if (vectors.vectorStatus !== 'ready') state = 'degraded';
     else state = 'ready';
@@ -354,6 +385,9 @@ export class IndexEngine {
       vectorStatus: vectors.vectorStatus,
       vectorCode: vectors.vectorCode,
       vectorReason: vectors.vectorReason,
+      errorCode: startup === null ? null : startup.code,
+      reason: startup === null ? null : startup.message,
+      error: startup === null ? null : { name: startup.name, code: startup.code, message: startup.message },
       embedding: vectors.embedding,
     };
   }
@@ -448,6 +482,7 @@ export class IndexEngine {
     const snapshot = this.#projector.snapshot();
     const vectors = this.#vectorSnapshot();
     const verified = result.mismatches.length === 0;
+    if (verified) this.#startupFailure = null;
     const ready = verified && vectors.embedding.available === true && vectors.vectorsPending === 0;
     return {
       status: ready ? 'ok' : 'degraded', state: ready ? 'ok' : 'degraded', verified,
@@ -466,6 +501,7 @@ export class IndexEngine {
     if (typeof query !== 'string' || query.trim().length === 0) throw new IndexEngineError('INDEX_INVALID', 'query must be a non-empty string');
     const limit = this.#checkLimit(this.#limitOf(options, 10));
     this.#filterSql(options);
+    this.#throwIfStartupDegraded();
     const terms = lexicalTerms(query);
     if (terms.length === 0) return [];
     const match = terms.map((term) => '"' + term.replaceAll('"', '""') + '"').join(' OR ');
@@ -488,6 +524,7 @@ export class IndexEngine {
     const minScore = options.minScore === undefined ? 0.12 : options.minScore;
     if (typeof minScore !== 'number' || !Number.isFinite(minScore) || minScore < 0 || minScore > 1) throw new IndexEngineError('INDEX_INVALID', 'minScore must be a number 0..1');
     this.#filterSql(options);
+    if (this.#startupFailure !== null) return this.#startupPaused();
     const embeddingStatus = this.#embedding.status();
     if (!embeddingStatus.available) return { status: 'paused', code: embeddingStatus.code ?? 'EMBEDDING_UNAVAILABLE', reason: embeddingStatus.reason, candidates: [] };
     let queryEmbedding;
@@ -513,6 +550,7 @@ export class IndexEngine {
     for (const key of Object.keys(opts)) if (!FILTER_KEYS.includes(key) && key !== 'limit') throw new IndexEngineError('INDEX_INVALID', 'unknown option: ' + key);
     this.#filterSql(opts);
     if (opts.limit !== undefined) this.#checkLimit(opts.limit);
+    this.#throwIfStartupDegraded();
     const filter = this.#filterSql(opts);
     const eligible = new Set(this.#store.all('SELECT d.node_id AS nodeId FROM engram_index_docs d WHERE 1 = 1' + filter.sql, ...filter.params).map((row) => row.nodeId));
     const out = new Map();

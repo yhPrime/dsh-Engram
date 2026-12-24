@@ -20,9 +20,16 @@ export const indexEnginePlugin = {
       store: ctx.sqliteStore, graph: ctx.gamGraph, embedding: ctx.embeddingLocal,
       switches: ctx.featureSwitches, contentFs: ctx.contentFs,
     });
-    // Startup catch-up: consume outbox rows that accumulated while the index was absent, or
-    // while a previous process had not caught up. syncPending() returns paused when disabled.
-    engine.syncPending();
+    // Startup catch-up is best-effort: consume outbox rows that accumulated while the index was
+    // absent, or while a previous process had not caught up. A malformed historical GAM node
+    // must not fail plugin activation or hide the engine service; record the failure so
+    // status() reports degraded (errorCode/reason) and retrieval pauses. The write-gate hook
+    // below stays strict: no catch there, so a projection failure aborts the domain write.
+    try {
+      engine.syncPending();
+    } catch (error) {
+      engine.reportStartupFailure(error);
+    }
     ctx.provide(INDEX_ENGINE_SERVICE, engine);
     const hookState = { detach: null };
     const detachHook = () => {
