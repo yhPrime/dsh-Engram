@@ -106,16 +106,23 @@ test('inbox experience directory projects every experience state with source opt
   assert.equal(inbox.experience.total, 3, 'directory includes candidate, verified and active experience');
   assert.deepEqual(inbox.experience.items.map((item) => item.state).sort(), ['active', 'candidate', 'verified']);
   const active = inbox.experience.items.find((item) => item.id === lesson.id);
-  assert.deepEqual(Object.keys(active).sort(), ['evidenceCount', 'feedbackCount', 'id', 'lastOutcome', 'revision', 'state', 'theme', 'title', 'updatedAt']);
+  assert.deepEqual(Object.keys(active).sort(), ['evidence', 'evidenceCount', 'excerpt', 'feedback', 'feedbackCount', 'id', 'lastOutcome', 'revision', 'state', 'theme', 'title', 'updatedAt']);
   assert.equal(active.revision, activated.revision); assert.equal(active.evidenceCount, 2); assert.equal(active.feedbackCount, 1); assert.equal(active.lastOutcome, 'helped');
   assert.deepEqual(inbox.experience.sources.map((source) => ({ id: source.id, kind: source.kind, uri: source.uri, title: source.title })), [{ id: s1.id, kind: 'conversation', uri: 'session://view-a', title: 'First run' }, { id: s2.id, kind: 'doc', uri: 'doc://view-b', title: null }]);
-  assert.equal(JSON.stringify(inbox).includes('worked once'), false, 'directory does not leak evidence excerpts');
+  assert.equal(active.excerpt, 'Active lesson used for feedback');
+  assert.deepEqual(active.evidence.map((e) => ({ sourceId: e.sourceId, stance: e.stance, excerpt: e.excerpt, independenceKey: e.independenceKey, actor: e.actor })), [
+    { sourceId: s1.id, stance: 'supports', excerpt: 'worked once', independenceKey: s1.id, actor: null },
+    { sourceId: s2.id, stance: 'supports', excerpt: null, independenceKey: s2.id, actor: null },
+  ]);
+  assert.ok(active.evidence.every((e) => typeof e.id === 'string' && e.createdAt));
+  assert.deepEqual(active.feedback.map((f) => ({ outcome: f.outcome, note: f.note, actor: f.actor })), [{ outcome: 'helped', note: 'observed in use', actor: null }]);
+  assert.equal(JSON.stringify(b.views.inbox().items).includes('worked once'), false, 'pending cards only carry bounded excerpts');
   const limited = b.views.inbox({ limit: 1 });
   assert.equal(limited.experience.total, 3); assert.equal(limited.experience.items.length, 1); assert.equal(limited.experience.sources.length, 2);
   const before = JSON.stringify([b.graph.listNodes({}), b.governance.listEvidence({}), b.governance.listFeedback({}), b.governance.listSources({})]);
-  const again = b.views.inbox(); again.experience.items[0].title = 'hacked'; again.experience.sources.length = 0; again.items.length = 0;
+  const again = b.views.inbox(); const firstExp = again.experience.items[0]; firstExp.title = 'hacked'; firstExp.evidence[0].excerpt = 'hacked'; firstExp.feedback.push({ outcome: 'hurt' }); again.experience.sources.length = 0; again.items.length = 0;
   assert.equal(JSON.stringify([b.graph.listNodes({}), b.governance.listEvidence({}), b.governance.listFeedback({}), b.governance.listSources({})]), before);
-  assert.equal(b.views.inbox().experience.items.some((item) => item.title === 'hacked'), false);
+  const reread = b.views.inbox(); assert.equal(reread.experience.items.some((item) => item.title === 'hacked'), false); assert.equal(JSON.stringify(reread).includes('hacked'), false);
 });
 
 test('skillManager lists skill states/actions without body and runtimeTrace/controls are read-only', async (t) => {
@@ -133,8 +140,14 @@ test('skillManager lists skill states/actions without body and runtimeTrace/cont
   const trace = b.views.runtimeTrace({ limit: 2 });
   assert.equal(trace.runs.length, 2); assert.equal(trace.runs[0].id, 'run-2'); assert.ok(trace.outbox.length <= 2);
   assert.ok(trace.outbox.every((row) => typeof row.eventType === 'string' && row.createdAt));
+  assert.deepEqual(trace.totals, { runs: 2, outbox: trace.totals.outbox, pendingOutbox: trace.totals.pendingOutbox });
+  assert.equal(trace.totals.outbox, b.graph.listOutbox({}).length); assert.equal(trace.totals.pendingOutbox, b.graph.listOutbox({}).filter((row) => row.processedAt == null).length);
+  assert.equal(b.views.runtimeTrace({ limit: 1 }).totals.runs, 2, 'totals count before limiting');
   const controls = b.views.controls();
   assert.ok(controls.switches.some((sw) => sw.id === 'memory.pack')); assert.equal(controls.enabled + controls.disabled, controls.switches.length);
+  for (const sw of controls.switches) { assert.equal(typeof sw.effect.frontend, 'string'); assert.equal(typeof sw.effect.backend, 'string'); }
+  assert.ok(controls.switches.find((sw) => sw.id === 'memory.pack').effect.frontend.includes('memory.pack'));
+  assert.equal(JSON.stringify(controls).includes('body'), false);
   const before = JSON.stringify([b.graph.listNodes({}), b.graph.listEdges({}), b.governance.listRuns({})]);
   b.views.starMap(); b.views.knowledgeTree(); b.views.inbox(); b.views.skillManager(); b.views.runtimeTrace(); b.views.controls(); b.views.overview();
   assert.equal(JSON.stringify([b.graph.listNodes({}), b.graph.listEdges({}), b.governance.listRuns({})]), before);
@@ -167,4 +180,34 @@ test('skillManager nodeId returns read-only detail metadata, history, reviews an
   const draft = b.skill.draft({ name: 'Draft Revise', description: 'draft editable', body: 'draft body' }); assert.deepEqual(b.views.skillManager({ nodeId: draft.id }).detail.actions, ['activate', 'revise', 'retire']);
   assert.throws(() => b.views.skillManager({ nodeId: 'missing-skill' }), vErr('VIEW_NOT_FOUND'));
   for (const bad of ['', '   ', 1, null, {}, []]) assert.throws(() => b.views.skillManager({ nodeId: bad }), vErr('VIEW_INVALID'));
+});
+
+test('knowledgeTree nodeId adds readonly node detail, whitelisted data and incoming/outgoing relations', async (t) => {
+  const b = await boot(t); const f = await fixture(b);
+  const list = b.views.knowledgeTree();
+  assert.equal(list.totalThemes, list.themes.length); assert.equal(list.totalNodes, 6); assert.equal(list.totalEdges, 1);
+  assert.equal(list.edges.length, 1); assert.equal(list.edges[0].fromId, f.am.id); assert.equal(list.edges[0].toId, f.ec.id);
+  assert.equal(Object.hasOwn(list, 'detail'), false);
+  const detail = b.views.knowledgeTree({ nodeId: f.am.id });
+  assert.equal(detail.detail.id, f.am.id); assert.equal(detail.detail.typeId, 'memory.fact'); assert.equal(detail.detail.shape, 'octahedron');
+  assert.equal(detail.detail.theme, 'storage'); assert.equal(detail.detail.title, 'Active Memory');
+  assert.equal(detail.detail.data.text, 'Memory active body unique'); assert.equal(detail.detail.data.title, 'Active Memory');
+  assert.equal(detail.detail.data.body, undefined);
+  assert.equal(detail.detail.relations.length, 1); assert.equal(detail.detail.relations[0].direction, 'outgoing');
+  assert.equal(detail.detail.relations[0].relation, 'related-to'); assert.equal(detail.detail.relations[0].peer.id, f.ec.id);
+  assert.equal(detail.detail.relations[0].peer.title, 'Candidate Experience'); assert.equal(detail.detail.relations[0].peer.typeId, 'experience.lesson');
+  const incoming = b.views.knowledgeTree({ nodeId: f.ec.id }).detail.relations;
+  assert.equal(incoming.length, 1); assert.equal(incoming[0].direction, 'incoming'); assert.equal(incoming[0].peer.id, f.am.id);
+  const noRel = b.views.knowledgeTree({ nodeId: f.verified.id }).detail.relations; assert.deepEqual(noRel, []);
+  const skill = b.views.knowledgeTree({ nodeId: f.sd.id });
+  assert.equal(skill.detail.shape, 'icosahedron'); assert.equal(skill.detail.data.description, 'Skill review draft');
+  assert.equal(Object.hasOwn(skill.detail.data, 'body'), false); assert.equal(JSON.stringify(skill).includes('Draft body.'), false);
+  const snapshot = JSON.stringify([b.graph.listNodes({}), b.graph.listEdges({}), b.governance.listEvidence({})]);
+  detail.detail.data.text = 'hacked'; detail.detail.relations.length = 0; list.edges.length = 0;
+  assert.equal(JSON.stringify([b.graph.listNodes({}), b.graph.listEdges({}), b.governance.listEvidence({})]), snapshot);
+  assert.equal(b.views.knowledgeTree({ nodeId: f.am.id }).detail.data.text, 'Memory active body unique');
+  assert.throws(() => b.views.knowledgeTree({ nodeId: 'missing-node' }), vErr('VIEW_NOT_FOUND'));
+  for (const bad of ['', '   ', 1, null, {}, []]) assert.throws(() => b.views.knowledgeTree({ nodeId: bad }), vErr('VIEW_INVALID'));
+  assert.throws(() => b.views.knowledgeTree({ bogus: true }), vErr('VIEW_INVALID'));
+  assert.equal(b.views.knowledgeTree().detail, undefined);
 });

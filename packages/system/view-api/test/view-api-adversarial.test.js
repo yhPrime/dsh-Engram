@@ -33,7 +33,7 @@ const ROOT_KEYS = ['id', 'shape', 'title'];
 const STAR_NODE_KEYS = ['id', 'revision', 'schemaVersion', 'shape', 'state', 'theme', 'themeId', 'title', 'typeId', 'updatedAt'];
 const STAR_THEME_KEYS = ['count', 'id', 'label', 'shape', 'theme'];
 const STAR_EDGE_KEYS = ['fromId', 'id', 'relation', 'toId'];
-const TREE_KEYS = ['generatedAt', 'themes'];
+const TREE_KEYS = ['edges', 'generatedAt', 'themes', 'totalEdges', 'totalNodes', 'totalThemes'];
 const TREE_THEME_KEYS = ['children', 'count', 'label', 'theme', 'themeId'];
 const TREE_CHILD_KEYS = ['count', 'label', 'nodes', 'shape', 'typeId'];
 const TREE_NODE_KEYS = ['id', 'revision', 'state', 'title'];
@@ -42,11 +42,11 @@ const INBOX_ITEM_KEYS = ['actions', 'excerpt', 'id', 'revision', 'state', 'theme
 const SKILL_KEYS = ['generatedAt', 'items', 'total'];
 const SKILL_ITEM_KEYS = ['actions', 'description', 'files', 'id', 'name', 'revHash', 'revision', 'state', 'tags', 'updatedAt'];
 const SKILL_FILE_KEYS = ['path', 'sha256', 'size'];
-const TRACE_KEYS = ['generatedAt', 'outbox', 'runs'];
+const TRACE_KEYS = ['generatedAt', 'outbox', 'runs', 'totals'];
 const RUN_KEYS = ['cursorAfter', 'cursorBefore', 'endedAt', 'error', 'id', 'kind', 'startedAt', 'stats', 'status'];
 const OUTBOX_ROW_KEYS = ['createdAt', 'eventType', 'id', 'payload', 'processedAt', 'revision', 'subjectId'];
 const CONTROLS_KEYS = ['disabled', 'enabled', 'generatedAt', 'switches'];
-const CONTROL_SWITCH_KEYS = ['default', 'dependsOn', 'enabled', 'id', 'override', 'owner', 'title'];
+const CONTROL_SWITCH_KEYS = ['default', 'dependsOn', 'effect', 'enabled', 'id', 'override', 'owner', 'title'];
 
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -256,7 +256,7 @@ test('exact DTO shapes, titles, shapes, theme ids and edges for starMap/knowledg
   }
 });
 
-test('runtimeTrace and controls: exact keys, newest-first ordering, limits, raw outbox payload (known) and mapping without effect', () => {
+test('runtimeTrace and controls: exact keys, totals, newest-first ordering, limits, raw outbox payload and effect mapping', () => {
   const fixture = richFixture();
   const env = makeEnv(fixture);
   const trace = env.api.runtimeTrace();
@@ -281,17 +281,18 @@ test('runtimeTrace and controls: exact keys, newest-first ordering, limits, raw 
   assert.equal(controls.switches.length, 3);
   for (const entry of controls.switches) {
     assert.deepEqual(keys(entry), CONTROL_SWITCH_KEYS);
-    assert.equal(Object.hasOwn(entry, 'effect'), false, 'controls drops the effect descriptor (README key list)');
+    assert.equal(entry.effect.frontend.startsWith('controls.'), true); assert.equal(entry.effect.backend.endsWith('.enabled'), true);
   }
   assert.deepEqual(controls.switches, fixture.switches.map((entry) => ({
     id: entry.id, title: entry.title, owner: entry.owner, default: entry.default,
-    enabled: entry.enabled, override: entry.override, dependsOn: [...entry.dependsOn],
+    enabled: entry.enabled, override: entry.override, dependsOn: [...entry.dependsOn], effect: { frontend: entry.effect.frontend, backend: entry.effect.backend },
   })));
 
   env.resetCalls();
   const limited = env.api.runtimeTrace({ limit: 2 });
   assert.deepEqual(limited.runs.map((run) => run.id), ['run-b', 'run-a']);
   assert.deepEqual(limited.outbox.map((row) => row.id), [2, 1]);
+  assert.deepEqual(limited.totals, { runs: 2, outbox: 2, pendingOutbox: 1 });
   assert.deepEqual(env.args.listRuns, [{}]);
   assert.deepEqual(env.args.listOutbox, [{}]);
   assert.equal(env.calls.listNodes, 0);
@@ -455,7 +456,7 @@ test('every view snapshots option getters once, calls only the documented provid
   const expected = {
     overview: { listNodes: 1, listEdges: 1, listOutbox: 1, listRuns: 0, snapshot: 0 },
     starMap: { listNodes: 1, listEdges: 1, listOutbox: 0, listRuns: 0, snapshot: 0 },
-    knowledgeTree: { listNodes: 1, listEdges: 0, listOutbox: 0, listRuns: 0, snapshot: 0 },
+    knowledgeTree: { listNodes: 1, listEdges: 1, listOutbox: 0, listRuns: 0, snapshot: 0 },
     inbox: { listNodes: 1, listEdges: 0, listOutbox: 0, listRuns: 0, snapshot: 0 },
     skillManager: { listNodes: 1, listEdges: 0, listOutbox: 0, listRuns: 0, snapshot: 0 },
     runtimeTrace: { listNodes: 0, listEdges: 0, listOutbox: 1, listRuns: 1, snapshot: 0 },
@@ -520,10 +521,10 @@ test('zero-node boundary: every view returns its empty shape, root still present
   const api = env.api;
   assert.deepEqual(api.overview(), { generatedAt: ISO, totalNodes: 0, byType: {}, byState: {}, byTheme: {}, totalEdges: 0, totalOutbox: 0 });
   assert.deepEqual(api.starMap(), { generatedAt: ISO, root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' }, themes: [], nodes: [], edges: [] });
-  assert.deepEqual(api.knowledgeTree(), { generatedAt: ISO, themes: [] });
+  assert.deepEqual(api.knowledgeTree(), { generatedAt: ISO, totalThemes: 0, totalNodes: 0, totalEdges: 0, themes: [], edges: [] });
   assert.deepEqual(api.inbox(), { generatedAt: ISO, total: 0, items: [], experience: { total: 0, items: [], sources: [] } });
   assert.deepEqual(api.skillManager(), { generatedAt: ISO, total: 0, items: [] });
-  assert.deepEqual(api.runtimeTrace(), { generatedAt: ISO, runs: [], outbox: [] });
+  assert.deepEqual(api.runtimeTrace(), { generatedAt: ISO, runs: [], outbox: [], totals: { runs: 0, outbox: 0, pendingOutbox: 0 } });
   assert.deepEqual(api.controls(), { generatedAt: ISO, switches: [], enabled: 0, disabled: 0 });
   assert.deepEqual(api.getView('starMap'), api.starMap());
   assert.deepEqual(api.getView('knowledgeTree'), api.knowledgeTree());

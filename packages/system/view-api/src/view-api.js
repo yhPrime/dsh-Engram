@@ -20,6 +20,11 @@ const INBOX_ACTIONS = new Map([
   ['experience.lesson|verified', ['activate', 'retire']],
   // Skill drafts are reviewed only in the skill studio; the inbox never exposes skill commands.
 ]);
+const KNOWLEDGE_DETAIL_FIELDS = new Map([
+  ['memory.fact', ['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence']],
+  ['experience.lesson', ['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence']],
+  ['skill.entry', ['name', 'description', 'whenToUse', 'tags', 'disableModelInvocation', 'userInvocable', 'revHash', 'files']],
+]);
 const SKILL_ACTIONS = new Map([['draft', ['activate', 'revise', 'retire']], ['active', ['deprecate', 'retire', 'revise']], ['deprecated', ['retire', 'revise']], ['retired', ['restore']]]);
 
 function isPlainObject(value) {
@@ -110,9 +115,10 @@ export class ViewApi {
   }
 
   knowledgeTree(options = {}) {
-    validateOptions(options, []);
-    const groups = new Map();
-    for (const node of this.#nodes()) {
+    const c = validateOptions(options, ['nodeId']);
+    if (c.nodeId !== undefined && !text(c.nodeId)) throw new ViewApiError('VIEW_INVALID', 'nodeId must be a non-empty string');
+    const nodes = this.#nodes(); const groups = new Map();
+    for (const node of nodes) {
       const base = this.#baseNode(node);
       if (!groups.has(base.themeId)) groups.set(base.themeId, { themeId: base.themeId, theme: base.theme, label: base.theme ?? 'Uncategorized', count: 0, children: new Map() });
       const group = groups.get(base.themeId); group.count += 1;
@@ -122,7 +128,23 @@ export class ViewApi {
       child.nodes.push({ id: base.id, title: base.title, state: base.state, revision: base.revision });
     }
     const themes = [...groups.values()].map((group) => ({ themeId: group.themeId, theme: group.theme, label: group.label, count: group.count, children: [...group.children.values()].sort((a, b) => a.typeId.localeCompare(b.typeId)) })).sort((a, b) => a.label.localeCompare(b.label));
-    return { generatedAt: this.#stamp(), themes };
+    const edges = this.#graph.listEdges({}).map((edge) => ({ id: edge.id, fromId: edge.fromId, toId: edge.toId, relation: edge.relation }));
+    const out = { generatedAt: this.#stamp(), totalThemes: themes.length, totalNodes: nodes.length, totalEdges: edges.length, themes, edges };
+    if (c.nodeId !== undefined) {
+      const node = nodes.find((entry) => entry.id === c.nodeId);
+      if (!node) throw new ViewApiError('VIEW_NOT_FOUND', 'knowledge node not found: ' + c.nodeId);
+      const base = this.#baseNode(node);
+      const peers = new Map(nodes.map((entry) => [entry.id, { id: entry.id, title: titleOf(entry), typeId: entry.typeId, state: entry.state }]));
+      const relations = [];
+      for (const edge of edges) {
+        if (edge.fromId === node.id) relations.push({ id: edge.id, relation: edge.relation, direction: 'outgoing', peer: peers.get(edge.toId) ?? { id: edge.toId, title: edge.toId, typeId: null, state: null } });
+        if (edge.toId === node.id) relations.push({ id: edge.id, relation: edge.relation, direction: 'incoming', peer: peers.get(edge.fromId) ?? { id: edge.fromId, title: edge.fromId, typeId: null, state: null } });
+      }
+      const fields = KNOWLEDGE_DETAIL_FIELDS.get(node.typeId) ?? [];
+      const data = {}; for (const field of fields) if (node.data && Object.prototype.hasOwnProperty.call(node.data, field)) data[field] = JSON.parse(JSON.stringify(node.data[field]));
+      out.detail = { id: base.id, typeId: base.typeId, schemaVersion: base.schemaVersion, state: base.state, revision: base.revision, title: base.title, theme: base.theme, themeId: base.themeId, shape: base.shape, updatedAt: base.updatedAt, data, relations };
+    }
+    return out;
   }
 
   inbox(options = {}) {
@@ -137,18 +159,21 @@ export class ViewApi {
     const sorted = sortByUpdated(items);
     const evidence = typeof this.#governance.listEvidence === 'function' ? this.#governance.listEvidence({}) : [];
     const feedback = typeof this.#governance.listFeedback === 'function' ? this.#governance.listFeedback({}) : [];
-    const evidenceCounts = new Map(); const feedbackCounts = new Map(); const lastOutcomes = new Map();
-    for (const row of evidence) evidenceCounts.set(row.nodeId, (evidenceCounts.get(row.nodeId) ?? 0) + 1);
-    for (const row of feedback) { feedbackCounts.set(row.nodeId, (feedbackCounts.get(row.nodeId) ?? 0) + 1); lastOutcomes.set(row.nodeId, row.outcome); }
+    const evidenceByNode = new Map(); const feedbackByNode = new Map(); const lastOutcomes = new Map();
+    for (const row of evidence) { if (!evidenceByNode.has(row.nodeId)) evidenceByNode.set(row.nodeId, []); evidenceByNode.get(row.nodeId).push(row); }
+    for (const row of feedback) { if (!feedbackByNode.has(row.nodeId)) feedbackByNode.set(row.nodeId, []); feedbackByNode.get(row.nodeId).push(row); lastOutcomes.set(row.nodeId, row.outcome); }
     const experiences = nodes.filter((node) => node.typeId === 'experience.lesson' && node.schemaVersion === 1).map((node) => {
       const base = this.#baseNode(node);
-      return { id: base.id, state: base.state, revision: base.revision, title: base.title, theme: base.theme, updatedAt: base.updatedAt, evidenceCount: evidenceCounts.get(base.id) ?? 0, feedbackCount: feedbackCounts.get(base.id) ?? 0, lastOutcome: lastOutcomes.get(base.id) ?? null };
+      const evidenceRows = (evidenceByNode.get(base.id) ?? []).map((row) => ({ id: row.id, sourceId: row.sourceId, stance: row.stance, excerpt: row.excerpt ?? null, independenceKey: row.independenceKey ?? null, actor: row.actor ?? null, createdAt: row.createdAt }));
+      const feedbackRows = (feedbackByNode.get(base.id) ?? []).map((row) => ({ id: row.id, outcome: row.outcome, note: row.note ?? null, actor: row.actor ?? null, createdAt: row.createdAt }));
+      return { id: base.id, state: base.state, revision: base.revision, title: base.title, theme: base.theme, excerpt: excerptOf(node.data?.text ?? node.data?.description ?? ''), updatedAt: base.updatedAt, evidenceCount: evidenceRows.length, feedbackCount: feedbackRows.length, lastOutcome: lastOutcomes.get(base.id) ?? null, evidence: evidenceRows, feedback: feedbackRows };
     });
     const orderedExperiences = sortByUpdated(experiences);
     const rawSources = typeof this.#governance.listSources === 'function' ? this.#governance.listSources({}) : [];
     const sources = rawSources.map((source) => ({ id: source.id, kind: source.kind, uri: source.uri ?? null, title: source.title ?? null, createdAt: source.createdAt }));
     return { generatedAt: this.#stamp(), total: sorted.length, items: sorted.slice(0, limit), experience: { total: orderedExperiences.length, items: orderedExperiences.slice(0, limit), sources } };
   }
+
   skillManager(options = {}) {
     const c = validateOptions(options, ['limit', 'nodeId']); const limit = limitOf(c, 200, 500);
     if (c.nodeId !== undefined && !text(c.nodeId)) throw new ViewApiError('VIEW_INVALID', 'nodeId must be a non-empty string');
@@ -170,15 +195,16 @@ export class ViewApi {
 
   runtimeTrace(options = {}) {
     const c = validateOptions(options, ['limit']); const limit = limitOf(c, 50, 200);
-    const runs = [...this.#governance.listRuns({})].sort((a, b) => String(b.startedAt ?? '').localeCompare(String(a.startedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, limit);
+    const allRuns = this.#governance.listRuns({});
+    const runs = [...allRuns].sort((a, b) => String(b.startedAt ?? '').localeCompare(String(a.startedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, limit);
     const allOutbox = this.#graph.listOutbox({});
     const outbox = allOutbox.slice(Math.max(0, allOutbox.length - limit)).reverse().map((row) => ({ id: row.id, eventType: row.eventType, subjectId: row.subjectId, revision: row.revision, payload: row.payload, createdAt: row.createdAt, processedAt: row.processedAt ?? null }));
-    return { generatedAt: this.#stamp(), runs, outbox };
+    return { generatedAt: this.#stamp(), runs, outbox, totals: { runs: allRuns.length, outbox: allOutbox.length, pendingOutbox: allOutbox.filter((row) => row.processedAt === null || row.processedAt === undefined).length } };
   }
 
   controls(options = {}) {
     validateOptions(options, []);
-    const switches = this.#switches.snapshot().map((entry) => ({ id: entry.id, title: entry.title, owner: entry.owner, default: entry.default, enabled: entry.enabled, override: entry.override, dependsOn: entry.dependsOn }));
+    const switches = this.#switches.snapshot().map((entry) => ({ id: entry.id, title: entry.title, owner: entry.owner, default: entry.default, enabled: entry.enabled, override: entry.override, dependsOn: entry.dependsOn, effect: entry.effect && typeof entry.effect === 'object' ? { frontend: entry.effect.frontend, backend: entry.effect.backend } : null }));
     return { generatedAt: this.#stamp(), switches, enabled: switches.filter((entry) => entry.enabled).length, disabled: switches.filter((entry) => !entry.enabled).length };
   }
 

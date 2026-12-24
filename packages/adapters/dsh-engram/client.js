@@ -201,7 +201,125 @@ window.__ModuleLoader__.load({
       '@media (max-width: 640px) { [data-engram-client] .ew-form-grid { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .ew-review-head, [data-engram-client] .ew-review-body { padding-left: 18px; padding-right: 18px; } [data-engram-client] .ew-actionbar { padding-left: 18px; padding-right: 18px; } [data-engram-client] .ew-meta-grid, [data-engram-client] .ew-block { margin-left: 18px; margin-right: 18px; } }',
       '@media (prefers-reduced-motion: reduce) { [data-engram-client] .ew-row, [data-engram-client] .ew-segment, [data-engram-client] .ew-btn { transition: none; } }',
       '[data-engram-client] .ew-origin-summary { margin: 7px 0 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; }',
-    ].join('\n');
+      "[data-engram-client] .wb-page { display: flex; flex-direction: column; gap: 18px; padding-bottom: 8px; min-width: 0; }",
+      "[data-engram-client] .wb-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 14px; }",
+      "[data-engram-client] .wb-eyebrow { margin: 0 0 7px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }",
+      "[data-engram-client] .wb-title { margin: 0; font-size: 25px; line-height: 1.22; font-weight: 660; letter-spacing: -.025em; }",
+      "[data-engram-client] .wb-lead { margin: 7px 0 0; max-width: 680px; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.65; }",
+      "[data-engram-client] .wb-headmeta { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
+      "[data-engram-client] .wb-pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 68%, transparent); font-size: 12px; line-height: 1.55; white-space: nowrap; max-width: 100%; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-pill-accent { color: var(--dsw-alias-label-primary-bluish); border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 34%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 8%, transparent); }",
+      "[data-engram-client] .wb-pill-danger { color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 34%, var(--dsw-alias-border-l3)); background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent); }",
+      "[data-engram-client] .wb-pill-quiet { color: var(--dsw-alias-label-caption); }",
+      "[data-engram-client] .wb-meta { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
+      "[data-engram-client] .wb-mono { font-family: var(--ds-font-family-code, ui-monospace, monospace); font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }",
+      "[data-engram-client] .wb-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }",
+      "[data-engram-client] .wb-chip { min-height: 28px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 560; color: var(--dsw-alias-label-secondary); background: transparent; box-shadow: none; }",
+      "[data-engram-client] .wb-chip[aria-pressed=\"true\"] { color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 55%, var(--dsw-alias-border-l3)); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 10%, transparent); }",
+      "[data-engram-client] .wb-search { flex: 1 1 240px; max-width: 360px; min-width: 160px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 55%, transparent); }",
+      "[data-engram-client] .wb-select { min-height: 32px; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-size: 12px; }",
+      "[data-engram-client] .wb-split { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 18px; align-items: start; min-width: 0; }",
+      "[data-engram-client] .wb-list { overflow: hidden; min-width: 0; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 72%, transparent); }",
+      "[data-engram-client] .wb-list-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 15px 8px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; }",
+      "[data-engram-client] .wb-list-empty { padding: 22px 16px 26px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.7; }",
+      "[data-engram-client] .wb-row { position: relative; display: block; width: 100%; min-height: 0; padding: 12px 15px 12px 18px; text-align: left; border: 0; border-top: 1px solid var(--dsw-alias-border-l2); border-radius: 0; background: transparent; color: var(--dsw-alias-label-primary); }",
+      "[data-engram-client] .wb-row:hover:not(:disabled) { border-color: var(--dsw-alias-border-l2); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 62%, transparent); }",
+      "[data-engram-client] .wb-row[aria-pressed=\"true\"], [data-engram-client] .wb-row[aria-current=\"true\"] { background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 7%, transparent); }",
+      "[data-engram-client] .wb-row[aria-pressed=\"true\"]::before, [data-engram-client] .wb-row[aria-current=\"true\"]::before { content: \"\"; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 0 3px 3px 0; background: var(--dsw-alias-label-primary-bluish); }",
+      "[data-engram-client] .wb-row-title { display: block; overflow-wrap: anywhere; font-size: 13px; font-weight: 620; line-height: 1.45; }",
+      "[data-engram-client] .wb-row-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 7px; color: var(--dsw-alias-label-caption); font-size: 12px; }",
+      "[data-engram-client] .wb-detail { min-width: 0; padding: 22px 24px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-bg-layer-1) 86%, transparent), color-mix(in srgb, var(--dsw-alias-bg-layer-2) 28%, var(--dsw-alias-bg-base))); box-shadow: 0 10px 32px color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent); }",
+      "[data-engram-client] .wb-detail-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }",
+      "[data-engram-client] .wb-detail-title { margin: 6px 0 0; font-size: 21px; line-height: 1.32; font-weight: 660; letter-spacing: -.015em; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-detail-body { margin-top: 16px; }",
+      "[data-engram-client] .wb-block { margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--dsw-alias-border-l2); min-width: 0; }",
+      "[data-engram-client] .wb-block-title { margin: 0 0 9px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; letter-spacing: .1em; text-transform: uppercase; }",
+      "[data-engram-client] .wb-quote { margin: 14px 0 0; padding: 12px 15px; border-left: 2px solid var(--dsw-alias-label-primary-bluish); border-radius: 0 10px 10px 0; background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 6%, transparent); color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.72; white-space: pre-wrap; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-empty { padding: 28px 18px; border: 1px dashed var(--dsw-alias-border-l3); border-radius: 14px; color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 46%, transparent); font-size: 13px; line-height: 1.7; text-align: center; }",
+      "[data-engram-client] .wb-empty strong { display: block; color: var(--dsw-alias-label-primary); font-size: 14px; margin-bottom: 4px; }",
+      "[data-engram-client] .wb-notice { padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 46%, transparent); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-error { border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 38%, var(--dsw-alias-border-l2)); color: var(--dsw-alias-label-primary); }",
+      "[data-engram-client] .wb-error-title { margin: 0 0 4px; font-size: 15px; font-weight: 650; }",
+      "[data-engram-client] .wb-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }",
+      "[data-engram-client] .wb-skel { height: 11px; margin: 10px 0; border-radius: 5px; background: linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent), color-mix(in srgb, var(--dsw-alias-label-primary) 13%, transparent), color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent)); }",
+      "[data-engram-client] .wb-skel-card { padding: 18px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 60%, transparent); }",
+      "[data-engram-client] .wb-shape { display: inline-block; vertical-align: -2px; flex: 0 0 auto; }",
+      "[data-engram-client] .wb-theme-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-bg-layer-1) 80%, transparent); }",
+      "[data-engram-client] .wb-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; }",
+      "[data-engram-client] .wb-meta-item { min-width: 0; }",
+      "[data-engram-client] .wb-meta-label { display: block; margin-bottom: 3px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 600; }",
+      "[data-engram-client] .wb-tag { display: inline-block; margin: 0 5px 4px 0; padding: 1px 7px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
+      "[data-engram-client] .wb-tree-theme { border-top: 1px solid var(--dsw-alias-border-l2); }",
+      "[data-engram-client] .wb-tree-theme:first-of-type { border-top: 0; }",
+      "[data-engram-client] .wb-tree-theme-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 0; background: transparent; color: var(--dsw-alias-label-primary); text-align: left; box-shadow: none; font-size: 13px; font-weight: 620; }",
+      "[data-engram-client] .wb-tree-theme-btn:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 58%, transparent); }",
+      "[data-engram-client] .wb-tree-theme-count { margin-left: auto; color: var(--dsw-alias-label-caption); font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 500; }",
+      "[data-engram-client] .wb-tree-chev { color: var(--dsw-alias-label-caption); font-size: 12px; width: 12px; }",
+      "[data-engram-client] .wb-tree-groups { padding: 0 8px 10px 14px; }",
+      "[data-engram-client] .wb-tree-type { margin-top: 4px; }",
+      "[data-engram-client] .wb-tree-type-head { display: flex; align-items: center; gap: 6px; margin: 8px 6px 3px; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
+      "[data-engram-client] .wb-tree-type-count { margin-left: auto; color: var(--dsw-alias-label-caption); font-variant-numeric: tabular-nums; }",
+      "[data-engram-client] .wb-tree-node { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--dsw-alias-label-primary); text-align: left; box-shadow: none; font-size: 12.5px; line-height: 1.5; }",
+      "[data-engram-client] .wb-tree-node:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 68%, transparent); }",
+      "[data-engram-client] .wb-tree-node[aria-pressed=\"true\"] { background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 10%, transparent); font-weight: 620; }",
+      "[data-engram-client] .wb-tree-node .wb-pill { margin-left: auto; flex: 0 0 auto; }",
+      "[data-engram-client] .wb-relation { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 8px 0; border-top: 1px solid var(--dsw-alias-border-l2); font-size: 12.5px; }",
+      "[data-engram-client] .wb-relation:first-of-type { border-top: 0; }",
+      "[data-engram-client] .wb-hidden { display: none; }",
+      "[data-engram-client] .wb-json-object { display: grid; gap: 4px; margin: 0; padding: 0; font-size: 12px; line-height: 1.6; }",
+      "[data-engram-client] .wb-json-row { display: grid; grid-template-columns: minmax(86px, 24%) minmax(0, 1fr); gap: 10px; padding: 3px 0; border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 62%, transparent); }",
+      "[data-engram-client] .wb-json-row:first-child { border-top: 0; }",
+      "[data-engram-client] .wb-json-row dt { margin: 0; color: var(--dsw-alias-label-caption); overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-json-row dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-json-array { margin: 0; padding: 0 0 0 18px; display: grid; gap: 3px; }",
+      "[data-engram-client] .wb-json-array li { min-width: 0; }",
+      "[data-engram-client] .wb-json-null, [data-engram-client] .wb-json-empty { color: var(--dsw-alias-label-caption); font-style: italic; }",
+      "[data-engram-client] .wb-json-string { white-space: pre-wrap; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-json-number { font-variant-numeric: tabular-nums; }",
+      "[data-engram-client] .wb-json-code { margin: 8px 0 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-base) 72%, var(--dsw-alias-bg-layer-2)); font: 12px/1.62 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }",
+      "[data-engram-client] .wb-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; margin-bottom: 10px; }",
+      "[data-engram-client] .wb-metric { padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 45%, transparent); font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+      "[data-engram-client] .wb-metric strong { display: block; color: var(--dsw-alias-label-primary); font-size: 18px; font-weight: 640; font-variant-numeric: tabular-nums; }",
+      "[data-engram-client] .wb-details { margin-top: 10px; font-size: 12px; color: var(--dsw-alias-label-secondary); }",
+      "[data-engram-client] .wb-details > summary { cursor: pointer; color: var(--dsw-alias-label-secondary); }",
+      "[data-engram-client] .wb-cursor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }",
+      "[data-engram-client] .wb-cursor-box { min-width: 0; padding: 10px 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 34%, transparent); }",
+      "[data-engram-client] .wb-cursor-box h5 { margin: 0 0 5px; color: var(--dsw-alias-label-caption); font-size: 12px; font-weight: 650; }",
+      "[data-engram-client] .wb-control-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px; padding: 16px 18px; border-top: 1px solid var(--dsw-alias-border-l2); }",
+      "[data-engram-client] .wb-control-row:first-of-type { border-top: 0; }",
+      "[data-engram-client] .wb-control-title { font-size: 14px; font-weight: 620; line-height: 1.45; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-control-meta { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 7px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.55; }",
+      "[data-engram-client] .wb-control-meta .wb-key { color: var(--dsw-alias-label-caption); }",
+      "[data-engram-client] .wb-control-side { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; min-width: 110px; }",
+      "[data-engram-client] .wb-switch { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 4px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap; }",
+      "[data-engram-client] .wb-switch-knob { position: relative; display: inline-block; width: 26px; height: 15px; border-radius: 999px; background: var(--dsw-alias-border-l3); flex: 0 0 auto; }",
+      "[data-engram-client] .wb-switch-knob::after { content: \"\"; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--dsw-alias-bg-layer-1); transition: transform 140ms ease; }",
+      "[data-engram-client] .wb-switch[aria-checked=\"true\"] .wb-switch-knob { background: var(--dsw-alias-label-primary-bluish); }",
+      "[data-engram-client] .wb-switch[aria-checked=\"true\"] .wb-switch-knob::after { transform: translateX(11px); }",
+      "[data-engram-client] .wb-deps { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 7px; font-size: 12px; }",
+      "[data-engram-client] .wb-dep { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); }",
+      "[data-engram-client] .wb-dep-warn { color: var(--dsw-alias-label-primary); border-color: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 55%, var(--dsw-alias-border-l2)); background: color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 8%, transparent); }",
+      "[data-engram-client] .wb-evidence { display: grid; gap: 10px; }",
+      "[data-engram-client] .wb-ev-row { padding: 11px 13px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 34%, transparent); min-width: 0; }",
+      "[data-engram-client] .wb-ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 5px; font-size: 12px; }",
+      "[data-engram-client] .wb-ev-quote { margin: 6px 0; color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }",
+      "[data-engram-client] .wb-form { display: grid; gap: 10px; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-2) 42%, transparent); }",
+      "[data-engram-client] .wb-form h4 { margin: 0; font-size: 14px; font-weight: 640; }",
+      "[data-engram-client] .wb-field { display: grid; gap: 4px; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
+      "[data-engram-client] .wb-field input, [data-engram-client] .wb-field textarea, [data-engram-client] .wb-field select { width: 100%; min-width: 0; }",
+      "[data-engram-client] .wb-field textarea { min-height: 64px; resize: vertical; line-height: 1.55; }",
+      "[data-engram-client] .wb-form-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }",
+      "[data-engram-client] .wb-sources { margin-top: 14px; }",
+      "[data-engram-client] .wb-source-item { display: grid; gap: 2px; padding: 7px 0; border-top: 1px solid var(--dsw-alias-border-l2); font-size: 12px; }",
+      "[data-engram-client] .wb-sources > summary { cursor: pointer; color: var(--dsw-alias-label-secondary); font-size: 12px; }",
+      "[data-engram-client] .wb-span-all { grid-column: 1 / -1; }",
+      "@media (max-width: 980px) { [data-engram-client] .wb-split { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .wb-split .wb-list { max-height: 260px; overflow-y: auto; } [data-engram-client] .wb-head { align-items: flex-start; } }",
+      "@media (max-width: 640px) { [data-engram-client] .wb-title { font-size: 22px; } [data-engram-client] .wb-toolbar { align-items: stretch; } [data-engram-client] .wb-search { max-width: none; flex-basis: 100%; } [data-engram-client] .wb-detail { padding: 18px; } [data-engram-client] .wb-control-row { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .wb-control-side { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; } [data-engram-client] .wb-cursor-grid { grid-template-columns: minmax(0, 1fr); } [data-engram-client] .wb-json-row { grid-template-columns: minmax(0, 1fr); gap: 0; } [data-engram-client] .wb-headmeta { justify-content: flex-start; } }",
+      "@media (prefers-reduced-motion: reduce) { [data-engram-client] .wb-switch-knob::after { transition: none; } }",
+].join('\n');
     const WORKBENCHES = [
       ['star-map', 'workbench.star-map'], ['knowledge-tree', 'workbench.knowledge-tree'], ['inbox', 'workbench.inbox'],
       ['skill-manager', 'workbench.skill-manager'], ['runtime-trace', 'workbench.runtime-trace'], ['controls', 'workbench.controls'],
@@ -240,10 +358,12 @@ window.__ModuleLoader__.load({
     messages.en['view.disabled'] = 'This workbench is disabled by a feature switch.'; messages.zh['view.disabled'] = '该工作台已被功能开关停用。';
     Object.assign(messages.zh, {"ui.badge":"v5 · 本地知识运行时","ui.refresh":"刷新","ui.retry":"重试","ui.updated":"更新于 {time}","ui.type.memory":"记忆","ui.type.experience":"经验","ui.type.skill":"技能","ui.type.other":"知识","stat.nodes":"节点","stat.themes":"主题","stat.relations":"关系","stat.pending":"待处理","stat.runs":"运行","star.description":"深空星海：Engram 根恒星居中，主题是主星，记忆、经验与技能像恒星环绕其运行；可切上下分层，拖拽旋转、滚轮缩放，点击查看元数据。","star.layout":"布局","star.orbit":"星海","star.layered":"上下分层","star.flags":"显示","star.flag.labels":"文字","star.flag.layers":"层环","star.flag.relations":"关系","star.flag.motion":"运动","star.flag.breathing":"呼吸","star.flag.stardust":"星尘","star.legend":"主题图例","star.selected":"选中节点","star.selectHint":"点击画布上的节点，在这里查看它的元数据。","star.empty":"还没有沉淀任何节点。","star.canvas":"知识星图，共 {nodes} 个节点、{themes} 个主题。图例与选中节点详情提供文字替代。","tree.description":"主题把记忆、经验与技能按话题聚合。这张地图是只读的。","tree.empty":"还没有主题。","tree.nodeCount":"{count} 个节点","inbox.description":"复核待处理的记忆、经验与技能。写操作遵循功能开关与领域规则。","inbox.empty":"待复核队列已清空。","skills.description":"智能体起草的技能先在这里等待审阅。读完整正文与来源，再决定批准、修订或停用；外部技能保持只读。","skills.empty":"还没有技能，可在下方新建草案。","trace.description":"治理运行与最近 GAM outbox 事件。这张轨迹是只读的。","trace.runs":"治理运行","trace.outbox":"最近 outbox","trace.empty":"还没有治理运行记录。","trace.outboxEmpty":"还没有 outbox 事件。","trace.started":"开始","trace.ended":"结束","trace.status":"状态","trace.kind":"类型","trace.error":"错误","trace.duration":"耗时","trace.actor":"操作者","trace.revision":"修订 {revision}","controls.description":"实时功能开关。修改由宿主应用并记录到控制面。","controls.on":"开","controls.off":"关","controls.clear":"清除覆盖","controls.override":"覆盖值：{value}","common.unknown":"未知","common.notAvailable":"—"});
     function interpolate(template, params) { return params ? String(template).replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match) : String(template); }
-    Object.assign(messages.en, {"skills.eyebrow":"Skill studio","studio.new":"＋ New draft","studio.search":"Search skills","studio.search.placeholder":"Search name, summary or tag","studio.search.empty":"No skills match this search.","studio.filter.drafts":"Pending drafts","studio.filter.active":"Active","studio.filter.inactive":"Paused & retired","studio.filter.external":"External","studio.empty.drafts":"No drafts waiting for review. New skills proposed by the agent during sleep review arrive here first.","studio.empty.active":"No active skills yet. Approve a draft or create one by hand.","studio.empty.inactive":"No paused or retired skills.","studio.empty.external":"No external skills were found.","studio.source.sleep":"Auto-captured","studio.source.local":"Manual / local","studio.state.draft":"Draft","studio.state.active":"Active","studio.state.deprecated":"Paused","studio.state.retired":"Retired","studio.detail.loading":"Reading the skill document…","studio.detail.error":"Could not load the skill details: {error}","studio.detail.choose":"Select a skill on the left to read its full document.","studio.detail.document":"Document","studio.detail.when":"When to use","studio.detail.body":"Skill document","studio.detail.metadata":"Details","studio.detail.history":"Revisions","studio.detail.reviews":"Reviews","studio.detail.source":"Provenance","studio.detail.files":"Files","studio.detail.updated":"Updated {time}","studio.detail.revision":"Revision {revision}","studio.detail.revHash":"rev {hash}","studio.origin.sleep":"Slept on source {source} · batch {batch} · {time}","studio.origin.local":"Created locally (manual, import or fork).","studio.flag.model":"Model-invocable","studio.flag.user":"User-invocable","studio.flag.yes":"Yes","studio.flag.no":"No","studio.flag.unset":"Default","studio.timeline.empty":"No history yet.","studio.reviews.empty":"No reviews recorded yet.","studio.files.empty":"No files listed.","studio.action.activate":"Approve & activate","studio.action.revise":"Revise","studio.action.deprecate":"Pause","studio.action.retire":"Retire","studio.action.restore":"Restore","studio.confirm.deprecate":"This skill will leave active use. You can still revise or retire it. Pause it?","studio.confirm.retire":"This skill moves to the recycle bin and can be restored later. Retire it?","studio.confirm":"Confirm","studio.cancel":"Cancel","studio.retry":"Try again","studio.reviewer.hint":"Reviewer required to approve","studio.draft.note":"A draft only becomes active after a named person approves it.","studio.editor.new":"Create a draft by hand","studio.editor.revise":"Revise as a new draft revision","studio.editor.hint.new":"Name, summary and document are required. The new skill starts as a draft.","studio.editor.hint.revise":"Saving creates a new revision and returns the skill to pending review. Existing history is kept.","studio.field.name":"Name","studio.field.description":"Summary","studio.field.whenToUse":"When to use","studio.field.tags":"Tags","studio.field.body":"Skill document (Markdown)","studio.field.model":"Available to the model","studio.field.user":"Invocable by the user","studio.placeholder.tags":"Separate with commas","studio.save.revision":"Save revision","studio.create":"Create draft","studio.template":"Use template","studio.external.lead":"External skills stay read-only. You can disable, ignore or fork one into your own draft, and accept upstream changes explicitly.","studio.external.configured":"External skill states come from the configured sources. Source files are never modified here.","studio.external.noActions":"No actions are available for this state.","studio.error.emptyBody":"The skill document is empty or unavailable.","studio.reviewedBy":"{decision} · {reviewer}","studio.noReason":"No note"});
-    Object.assign(messages.zh, {"skills.eyebrow":"技能工作室","studio.new":"＋ 手工新建","studio.search":"搜索技能","studio.search.placeholder":"搜索名称、简介或标签","studio.search.empty":"没有匹配这次搜索的技能。","studio.filter.drafts":"待审草案","studio.filter.active":"生效中","studio.filter.inactive":"停用与回收","studio.filter.external":"外部技能","studio.empty.drafts":"没有等待审阅的草案。智能体在睡后整理里提出的新技能会先出现在这里。","studio.empty.active":"还没有生效的技能。可批准一个草案，或手工新建。","studio.empty.inactive":"没有停用或回收的技能。","studio.empty.external":"没有发现外部技能。","studio.source.sleep":"自动沉淀","studio.source.local":"手工 / 本地","studio.state.draft":"待审","studio.state.active":"生效中","studio.state.deprecated":"已停用","studio.state.retired":"已回收","studio.detail.loading":"正在读取技能文档…","studio.detail.error":"读取技能详情失败：{error}","studio.detail.choose":"在左侧选择一个技能，查看完整文档。","studio.detail.document":"技能文档","studio.detail.when":"何时使用","studio.detail.body":"技能正文","studio.detail.metadata":"属性","studio.detail.history":"修订记录","studio.detail.reviews":"审阅记录","studio.detail.source":"来源","studio.detail.files":"文件","studio.detail.updated":"更新于 {time}","studio.detail.revision":"修订 {revision}","studio.detail.revHash":"摘要 {hash}","studio.origin.sleep":"来自 {source} 的睡后整理 · 批次 {batch} · {time}","studio.origin.local":"本地创建（手工、导入或 fork）。","studio.flag.model":"模型可调用","studio.flag.user":"用户可调用","studio.flag.yes":"是","studio.flag.no":"否","studio.flag.unset":"默认","studio.timeline.empty":"还没有历史记录。","studio.reviews.empty":"还没有审阅记录。","studio.files.empty":"没有文件。","studio.action.activate":"批准启用","studio.action.revise":"修订","studio.action.deprecate":"弃用","studio.action.retire":"退役","studio.action.restore":"恢复","studio.confirm.deprecate":"弃用后将从生效技能中退出，仍可修订或退役。确认弃用？","studio.confirm.retire":"退役会移到回收区，之后可以恢复。确认退役？","studio.confirm":"确认","studio.cancel":"取消","studio.retry":"重试","studio.reviewer.hint":"批准启用必须填写复核人","studio.draft.note":"草案只有经具名的人批准后才会生效。","studio.editor.new":"手工新建草案","studio.editor.revise":"修订为新草案版本","studio.editor.hint.new":"名称、简介和正文为必填。新建后先进入待审草案。","studio.editor.hint.revise":"保存会生成新的 revision，并回到待审草案；历史版本保留。","studio.field.name":"名称","studio.field.description":"简介","studio.field.whenToUse":"何时使用","studio.field.tags":"标签","studio.field.body":"技能正文（Markdown）","studio.field.model":"模型可自动调用","studio.field.user":"用户可直接调用","studio.placeholder.tags":"用逗号分隔","studio.save.revision":"保存修订","studio.create":"创建草案","studio.template":"填入模板","studio.external.lead":"外部技能保持只读。可禁用、忽略，或复制为自管草案；上游变化后由你确认接受。","studio.external.configured":"外部技能状态来自已配置的来源，这里永不改源文件。","studio.external.noActions":"这个状态没有可用操作。","studio.error.emptyBody":"技能正文为空或不可读取。","studio.reviewedBy":"{decision} · {reviewer}","studio.noReason":"无备注"});
-    Object.assign(messages.en, {"studio.source.unknown":"Unknown source","studio.origin.unknown":"Origin could not be determined.","studio.origin.summary.sleep":"First captured by sleep review · {source} · batch {batch}","studio.origin.summary.local":"First created by hand","studio.origin.summary.unknown":"First origin unknown","studio.origin.latest":"Latest manual revision #{revision} · {time}","studio.origin.latest.none":"No later revisions","studio.body.blocked":"The document is unavailable, so approval and revision are disabled.","reviewer.scope":"Reviewer (kept for this session)","inbox.skill.reviewHint":"Skill drafts are reviewed in Skills against the full document. The inbox never issues skill commands.","inbox.skill.reviewAction":"Open skill review","studio.external.alias":"Alias","studio.external.status":"Status","studio.external.status.disabled":"Disabled","studio.external.status.active":"Active","studio.external.status.ignored":"Ignored","studio.external.status.shadowed":"Shadowed","studio.external.status.changed":"Changed","studio.external.status.invalid":"Invalid","studio.discard.prompt":"This draft has unsaved edits. Discard them?","studio.discard.confirm":"Discard edits","studio.discard.cancel":"Keep editing"});
-    Object.assign(messages.zh, {"studio.source.unknown":"来源未知","studio.origin.unknown":"无法确定来源。","studio.origin.summary.sleep":"首次沉淀：睡后整理 · {source} · 批次 {batch}","studio.origin.summary.local":"首次来源：手工新建","studio.origin.summary.unknown":"首次来源未知","studio.origin.latest":"最近修订（手工）#{revision} · {time}","studio.origin.latest.none":"尚无后续修订","studio.body.blocked":"技能正文不可用，已禁用批准与修订。","reviewer.scope":"复核人（本会话沿用）","inbox.skill.reviewHint":"技能草案请在「技能管理」中对照完整正文审阅，沉淀台不直接下发技能命令。","inbox.skill.reviewAction":"去技能管理审阅","studio.external.alias":"别名","studio.external.status":"状态","studio.external.status.disabled":"已禁用","studio.external.status.active":"生效中","studio.external.status.ignored":"已忽略","studio.external.status.shadowed":"被遮蔽","studio.external.status.changed":"上游已变更","studio.external.status.invalid":"无效","studio.discard.prompt":"这份编辑尚未保存，确定放弃吗？","studio.discard.confirm":"放弃编辑","studio.discard.cancel":"继续编辑"});
+    Object.assign(messages.en, {"skills.eyebrow":"Skill studio","studio.new":"＋ New draft","studio.search":"Search skills","studio.search.placeholder":"Search name, summary or tag","studio.search.empty":"No skills match this search.","studio.filter.drafts":"Pending drafts","studio.filter.active":"Active","studio.filter.inactive":"Paused & retired","studio.filter.external":"External","studio.empty.drafts":"No drafts waiting for review. New skills proposed by the agent during sleep review arrive here first.","studio.empty.active":"No active skills yet. Approve a draft or create one by hand.","studio.empty.inactive":"No paused or retired skills.","studio.empty.external":"No external skills were found.","studio.source.sleep":"Auto-captured","studio.source.local":"Local record","studio.state.draft":"Draft","studio.state.active":"Active","studio.state.deprecated":"Paused","studio.state.retired":"Retired","studio.detail.loading":"Reading the skill document…","studio.detail.error":"Could not load the skill details: {error}","studio.detail.choose":"Select a skill on the left to read its full document.","studio.detail.document":"Document","studio.detail.when":"When to use","studio.detail.body":"Skill document","studio.detail.metadata":"Details","studio.detail.history":"Revisions","studio.detail.reviews":"Reviews","studio.detail.source":"Provenance","studio.detail.files":"Files","studio.detail.updated":"Updated {time}","studio.detail.revision":"Revision {revision}","studio.detail.revHash":"rev {hash}","studio.origin.sleep":"Slept on source {source} · batch {batch} · {time}","studio.origin.local":"Recorded outside sleep review (manual, import or fork).","studio.flag.model":"Model-invocable","studio.flag.user":"User-invocable","studio.flag.yes":"Yes","studio.flag.no":"No","studio.flag.unset":"Default","studio.timeline.empty":"No history yet.","studio.reviews.empty":"No reviews recorded yet.","studio.files.empty":"No files listed.","studio.action.activate":"Approve & activate","studio.action.revise":"Revise","studio.action.deprecate":"Pause","studio.action.retire":"Retire","studio.action.restore":"Restore","studio.confirm.deprecate":"This skill will leave active use. You can still revise or retire it. Pause it?","studio.confirm.retire":"This skill moves to the recycle bin and can be restored later. Retire it?","studio.confirm":"Confirm","studio.cancel":"Cancel","studio.retry":"Try again","studio.reviewer.hint":"Reviewer required to approve","studio.draft.note":"A draft only becomes active after a named person approves it.","studio.editor.new":"Create a draft by hand","studio.editor.revise":"Revise as a new draft revision","studio.editor.hint.new":"Name, summary and document are required. The new skill starts as a draft.","studio.editor.hint.revise":"Saving creates a new revision and returns the skill to pending review. Existing history is kept.","studio.field.name":"Name","studio.field.description":"Summary","studio.field.whenToUse":"When to use","studio.field.tags":"Tags","studio.field.body":"Skill document (Markdown)","studio.field.model":"Available to the model","studio.field.user":"Invocable by the user","studio.placeholder.tags":"Separate with commas","studio.save.revision":"Save revision","studio.create":"Create draft","studio.template":"Use template","studio.external.lead":"External skills stay read-only. You can disable, ignore or fork one into your own draft, and accept upstream changes explicitly.","studio.external.configured":"External skill states come from the configured sources. Source files are never modified here.","studio.external.noActions":"No actions are available for this state.","studio.error.emptyBody":"The skill document is empty or unavailable.","studio.reviewedBy":"{decision} · {reviewer}","studio.noReason":"No note"});
+    Object.assign(messages.zh, {"skills.eyebrow":"技能工作室","studio.new":"＋ 手工新建","studio.search":"搜索技能","studio.search.placeholder":"搜索名称、简介或标签","studio.search.empty":"没有匹配这次搜索的技能。","studio.filter.drafts":"待审草案","studio.filter.active":"生效中","studio.filter.inactive":"停用与回收","studio.filter.external":"外部技能","studio.empty.drafts":"没有等待审阅的草案。智能体在睡后整理里提出的新技能会先出现在这里。","studio.empty.active":"还没有生效的技能。可批准一个草案，或手工新建。","studio.empty.inactive":"没有停用或回收的技能。","studio.empty.external":"没有发现外部技能。","studio.source.sleep":"自动沉淀","studio.source.local":"本地记录","studio.state.draft":"待审","studio.state.active":"生效中","studio.state.deprecated":"已停用","studio.state.retired":"已回收","studio.detail.loading":"正在读取技能文档…","studio.detail.error":"读取技能详情失败：{error}","studio.detail.choose":"在左侧选择一个技能，查看完整文档。","studio.detail.document":"技能文档","studio.detail.when":"何时使用","studio.detail.body":"技能正文","studio.detail.metadata":"属性","studio.detail.history":"修订记录","studio.detail.reviews":"审阅记录","studio.detail.source":"来源","studio.detail.files":"文件","studio.detail.updated":"更新于 {time}","studio.detail.revision":"修订 {revision}","studio.detail.revHash":"摘要 {hash}","studio.origin.sleep":"来自 {source} 的睡后整理 · 批次 {batch} · {time}","studio.origin.local":"记录于非睡后整理（手工、导入或 fork）。","studio.flag.model":"模型可调用","studio.flag.user":"用户可调用","studio.flag.yes":"是","studio.flag.no":"否","studio.flag.unset":"默认","studio.timeline.empty":"还没有历史记录。","studio.reviews.empty":"还没有审阅记录。","studio.files.empty":"没有文件。","studio.action.activate":"批准启用","studio.action.revise":"修订","studio.action.deprecate":"弃用","studio.action.retire":"退役","studio.action.restore":"恢复","studio.confirm.deprecate":"弃用后将从生效技能中退出，仍可修订或退役。确认弃用？","studio.confirm.retire":"退役会移到回收区，之后可以恢复。确认退役？","studio.confirm":"确认","studio.cancel":"取消","studio.retry":"重试","studio.reviewer.hint":"批准启用必须填写复核人","studio.draft.note":"草案只有经具名的人批准后才会生效。","studio.editor.new":"手工新建草案","studio.editor.revise":"修订为新草案版本","studio.editor.hint.new":"名称、简介和正文为必填。新建后先进入待审草案。","studio.editor.hint.revise":"保存会生成新的 revision，并回到待审草案；历史版本保留。","studio.field.name":"名称","studio.field.description":"简介","studio.field.whenToUse":"何时使用","studio.field.tags":"标签","studio.field.body":"技能正文（Markdown）","studio.field.model":"模型可自动调用","studio.field.user":"用户可直接调用","studio.placeholder.tags":"用逗号分隔","studio.save.revision":"保存修订","studio.create":"创建草案","studio.template":"填入模板","studio.external.lead":"外部技能保持只读。可禁用、忽略，或复制为自管草案；上游变化后由你确认接受。","studio.external.configured":"外部技能状态来自已配置的来源，这里永不改源文件。","studio.external.noActions":"这个状态没有可用操作。","studio.error.emptyBody":"技能正文为空或不可读取。","studio.reviewedBy":"{decision} · {reviewer}","studio.noReason":"无备注"});
+    Object.assign(messages.en, {"studio.source.unknown":"Unknown source","studio.origin.unknown":"Origin could not be determined.","studio.origin.summary.sleep":"First captured by sleep review · {source} · batch {batch}","studio.origin.summary.local":"First recorded outside sleep review","studio.origin.summary.unknown":"First origin unknown","studio.origin.latest":"Latest revision #{revision} · {time}","studio.origin.latest.none":"No later revisions","studio.body.blocked":"The document is unavailable, so approval and revision are disabled.","reviewer.scope":"Reviewer (kept for this session)","inbox.skill.reviewHint":"Skill drafts are reviewed in Skills against the full document. The inbox never issues skill commands.","inbox.skill.reviewAction":"Open skill review","studio.external.alias":"Alias","studio.external.status":"Status","studio.external.status.disabled":"Disabled","studio.external.status.active":"Active","studio.external.status.ignored":"Ignored","studio.external.status.shadowed":"Shadowed","studio.external.status.changed":"Changed","studio.external.status.invalid":"Invalid","studio.discard.prompt":"This draft has unsaved edits. Discard them?","studio.discard.confirm":"Discard edits","studio.discard.cancel":"Keep editing"});
+    Object.assign(messages.zh, {"studio.source.unknown":"来源未知","studio.origin.unknown":"无法确定来源。","studio.origin.summary.sleep":"首次沉淀：睡后整理 · {source} · 批次 {batch}","studio.origin.summary.local":"首次来源：非睡后整理记录","studio.origin.summary.unknown":"首次来源未知","studio.origin.latest":"最近修订 #{revision} · {time}","studio.origin.latest.none":"尚无后续修订","studio.body.blocked":"技能正文不可用，已禁用批准与修订。","reviewer.scope":"复核人（本会话沿用）","inbox.skill.reviewHint":"技能草案请在「技能管理」中对照完整正文审阅，沉淀台不直接下发技能命令。","inbox.skill.reviewAction":"去技能管理审阅","studio.external.alias":"别名","studio.external.status":"状态","studio.external.status.disabled":"已禁用","studio.external.status.active":"生效中","studio.external.status.ignored":"已忽略","studio.external.status.shadowed":"被遮蔽","studio.external.status.changed":"上游已变更","studio.external.status.invalid":"无效","studio.discard.prompt":"这份编辑尚未保存，确定放弃吗？","studio.discard.confirm":"放弃编辑","studio.discard.cancel":"继续编辑"});
+    Object.assign(messages.en, {"wb.common.all":"All","wb.common.clearFilters":"Clear filters","wb.common.readonly":"Read-only","wb.common.uncategorized":"Uncategorized","wb.common.noExcerpt":"No excerpt provided.","wb.common.noData":"No details recorded.","wb.common.loading":"Loading…","wb.state.candidate":"Candidate","wb.state.verified":"Verified","wb.state.active":"Active","wb.state.weakened":"Weakened","wb.state.stale":"Stale","wb.state.superseded":"Superseded","wb.state.retired":"Retired","wb.state.rejected":"Rejected","wb.state.contested":"Contested","wb.state.expired":"Expired","wb.state.draft":"Draft","wb.state.deprecated":"Paused","wb.state.unknown":"Unknown","wb.loading":"Loading…","wb.error.title":"Could not load this workbench","wb.disabled.gotoControls":"Open Controls","wb.disabled.self":"Controls itself is disabled. Restore it from host settings or a saved switch override.","wb.disabled.reason":"Reason: {reason}","view.refreshFailed":"Refresh failed: {error}. Showing the previously loaded data.","view.refreshing":"Refreshing…","wb.guard.prompt":"This skill draft has unsaved edits. Discard them and continue?","wb.guard.discard":"Discard and continue","wb.guard.cancel":"Keep editing","command.refreshFailed":"The command ran, but the view could not be refreshed: {error}. This is not marked complete; refresh to verify the result.","inbox.eyebrow":"Review desk","inbox.lead":"Review pending candidates against their source and evidence, and keep experience evidence and outcomes current.","inbox.tab.pending":"To review {count}","inbox.tab.library":"Experience library {count}","inbox.queueTitle":"Review queue","inbox.truncated":"Showing {shown} of {total}","inbox.detailTitle":"Review item","inbox.reviewActions":"Decision","inbox.noActions":"No actions are available in this state.","inbox.openLibrary":"Open in experience library","inbox.empty.pendingBody":"New candidates appear here after sleep review.","inbox.empty.filter":"No pending items of this type.","inbox.empty.libraryBody":"New experience records arrive from sleep review. Evidence and outcomes can be added once a record exists.","inbox.skill.eyebrow":"Skill draft · read only here","inbox.sourceMissing":"Source record not found: {id}","inbox.evidence.heading":"Evidence ({count})","inbox.evidence.none":"No evidence attached yet.","inbox.feedback.heading":"Outcomes ({count})","inbox.feedback.none":"No outcomes recorded yet.","inbox.evidence.independence":"Independence key","inbox.evidence.actor":"Recorded by","inbox.feedback.note":"Note","inbox.verifyHint":"Verification needs {needKeys} independent supporting keys and at least one helped/hurt outcome. Currently: {keys} independent supports, {outcomes} helped/hurt outcomes.","inbox.sources.heading":"Evidence sources ({count})","inbox.sources.none":"No sources registered yet.","inbox.addSource":"Add source","inbox.noSourceTitle":"Add a source first","inbox.evidence.chooseStance":"Stance","inbox.evidence.sourceLabel":"Evidence source","inbox.source.kindLabel":"Source type","inbox.source.uriLabel":"Source URI (optional)","inbox.source.titleLabel":"Source title (optional)","inbox.form.cancel":"Cancel","inbox.sourceMissingInline":"No sources yet — add one below, then attach evidence.","inbox.evidenceCountLabel":"{evidence} evidence · {feedback} outcomes","inbox.outcome.noteEmpty":"No note provided.","inbox.libraryTitle":"Experience library","inbox.readonlyHint":"Evidence and outcomes are read here. Add new evidence or record an outcome in the form below.","tree.eyebrow":"Knowledge map","tree.lead":"Browse captured memories, experiences and skills by theme and type. Read a node and its relationships; this map is read-only.","tree.summary":"{themes} themes · {nodes} nodes · {edges} relations","tree.search":"Search nodes","tree.search.placeholder":"Search title, theme or type","tree.directory":"Directory","tree.matching":"Matching nodes","tree.empty":"No themes yet.","tree.empty.body":"Captured memories, experiences and skills will appear here.","tree.noMatch":"No nodes match this search and filter.","tree.selectPrompt":"Select a node to read its details.","tree.detail":"Node details","tree.loadingDetail":"Loading node details…","tree.detailError":"Could not load node details: {error}","tree.when":"When to use","tree.tags":"Tags","tree.scope":"Scope","tree.kind":"Kind","tree.confidence":"Confidence","tree.conditions":"Conditions","tree.summaryLabel":"Summary","tree.model":"Model invocation","tree.model.enabled":"Allowed","tree.model.disabled":"Disabled","tree.tagsEmpty":"No tags.","tree.relations":"Relationships ({count})","tree.noRelations":"No relationships recorded.","tree.supersededBy":"Superseded by","tree.supersedes":"Supersedes","tree.noData":"No details are recorded for this node.","tree.updatedAt":"Updated {time}","tree.nodeMissing":"This node is no longer in the map. Select another node.","tree.loading":"Loading knowledge map…","tree.untyped":"Other type","trace.eyebrow":"Runtime trace","trace.lead":"Trace a run from its cursor and stats to the error and final outcome; inspect each outbox event and whether it was processed.","trace.tab.runs":"Runs {count}","trace.tab.outbox":"Events {count}","trace.summary":"{runs} runs · {outbox} events · {pending} pending","trace.window":"Filters apply to the last {shown} loaded records.","trace.filter.all":"All","trace.status.succeeded":"Succeeded","trace.status.failed":"Failed","trace.status.running":"Running","trace.kind.all":"All kinds","trace.range.all":"All time","trace.range.24h":"Last 24 h","trace.range.7d":"Last 7 days","trace.searchRuns":"Search run id","trace.searchOutbox":"Search subject id","trace.eventType.all":"All event types","trace.processing.all":"All","trace.processing.pending":"Pending","trace.processing.processed":"Processed","trace.list.runs":"Run list","trace.list.outbox":"Event list","trace.empty.runs":"No governance runs recorded yet.","trace.empty.runsBody":"Runs appear here after a committed run is recorded.","trace.empty.outbox":"No outbox events yet.","trace.empty.outboxBody":"State changes append an event here.","trace.empty.filter":"No records match these filters.","trace.selectRun":"Select a run from the list to inspect its cursor, stats and error.","trace.selectEvent":"Select an event from the list to inspect its payload.","trace.detail.run":"Run details","trace.detail.event":"Event details","trace.started":"Started","trace.ended":"Finished","trace.duration":"Duration","trace.runningNow":"Running","trace.errorBlock":"Error","trace.cursor":"Cursor","trace.cursor.before":"Before","trace.cursor.after":"After","trace.cursor.null":"null (no value)","trace.cursor.same":"Cursor did not advance","trace.cursor.moved":"Cursor advanced","trace.stats":"Stats","trace.stats.empty":"No stats recorded.","trace.rawStats":"Raw stats JSON","trace.rawPayload":"Raw payload JSON","trace.subject":"Subject","trace.revision":"Revision {revision}","trace.created":"Created","trace.processed":"Processed","trace.notProcessed":"Not processed yet","trace.payload":"Payload","trace.payload.empty":"No payload recorded.","trace.eventId":"Event ID","trace.runId":"Run ID","trace.metric.total":"Total items","trace.metric.created":"Created","trace.metric.duplicates":"Duplicates","trace.metric.failed":"Failed","trace.noFiltered":"Nothing in the loaded window matches.","controls.eyebrow":"Feature switches","controls.lead":"See what each switch controls. Changes apply immediately; clearing an override returns to the default.","controls.summary":"{enabled} active · {disabled} inactive · {overridden} overridden","controls.search":"Search switches","controls.search.placeholder":"Search name, id, owner or effect path","controls.filter.all":"All","controls.filter.active":"Active","controls.filter.off":"Inactive","controls.filter.blocked":"Blocked by dependency","controls.filter.overridden":"Overridden","controls.defaultOn":"Default: on","controls.defaultOff":"Default: off","controls.overrideOn":"Override: on","controls.overrideOff":"Override: off","controls.overrideNone":"Override: none","controls.effect":"Effect","controls.effectValue":"Frontend {frontend} · Backend {backend}","controls.effectUnavailable":"Effect path not reported","controls.depends":"Depends on","controls.dependsNone":"No dependencies","controls.dependsActive":"{id} · active","controls.dependsOff":"{id} · not active","controls.dependsMissing":"{id} · not registered","controls.state.active":"Active","controls.state.offDefault":"Inactive (default)","controls.state.offManual":"Inactive (turned off)","controls.state.blocked":"Blocked by dependency","controls.blocked":"Requested on, blocked by dependency: {deps}","controls.switchOn":"Requested on","controls.switchOff":"Requested off","controls.toggle":"Toggle switch {title}","controls.restoreDefault":"Restore default","controls.empty":"No feature switches are registered.","controls.noMatch":"No switches match this filter.","controls.busy":"Applying switch change…","controls.clear":"Restore default"});
+    Object.assign(messages.zh, {"wb.common.all":"全部","wb.common.clearFilters":"清除筛选","wb.common.readonly":"只读","wb.common.uncategorized":"未分类","wb.common.noExcerpt":"未提供摘录。","wb.common.noData":"未记录详情。","wb.common.loading":"正在加载…","wb.state.candidate":"候选","wb.state.verified":"已验证","wb.state.active":"生效中","wb.state.weakened":"已减弱","wb.state.stale":"已过期","wb.state.superseded":"已被取代","wb.state.retired":"已退役","wb.state.rejected":"已拒绝","wb.state.contested":"有争议","wb.state.expired":"已过期","wb.state.draft":"草案","wb.state.deprecated":"已停用","wb.state.unknown":"未知","wb.loading":"正在加载…","wb.error.title":"无法读取这个工作面","wb.disabled.gotoControls":"打开控制台","wb.disabled.self":"控制台自身已被停用，请在宿主设置或已保存的功能开关覆盖中恢复。","wb.disabled.reason":"原因：{reason}","view.refreshFailed":"刷新失败：{error}。当前仍显示上次加载的数据。","view.refreshing":"正在刷新…","wb.guard.prompt":"这份技能编辑尚未保存。放弃修改并继续？","wb.guard.discard":"放弃并继续","wb.guard.cancel":"继续编辑","command.refreshFailed":"命令已执行，但重新读取 View 失败：{error}。界面不标记成功，请刷新核对结果。","inbox.eyebrow":"复核台","inbox.lead":"对照来源与证据复核待处理候选，并持续补全经验的证据与结果。","inbox.tab.pending":"待复核 {count}","inbox.tab.library":"经验库 {count}","inbox.queueTitle":"待复核队列","inbox.truncated":"显示 {shown} / 共 {total}","inbox.detailTitle":"复核详情","inbox.reviewActions":"复核动作","inbox.noActions":"当前状态没有可执行动作。","inbox.openLibrary":"在经验库中查看证据","inbox.empty.pendingBody":"新的候选会在睡后整理后出现在这里。","inbox.empty.filter":"此类型没有待复核条目。","inbox.empty.libraryBody":"新的经验记录来自睡后整理。有记录后才能补证据与结果。","inbox.skill.eyebrow":"技能草案 · 此处只读","inbox.sourceMissing":"来源记录缺失：{id}","inbox.evidence.heading":"证据（{count}）","inbox.evidence.none":"还没有附加证据。","inbox.feedback.heading":"结果（{count}）","inbox.feedback.none":"还没有记录结果。","inbox.evidence.independence":"独立性键","inbox.evidence.actor":"记录人","inbox.feedback.note":"备注","inbox.verifyHint":"验证需要 {needKeys} 个独立支持键和至少 1 条 helped/hurt 结果。当前：{keys} 个独立支持、{outcomes} 条有效结果。","inbox.sources.heading":"证据来源（{count}）","inbox.sources.none":"还没有登记来源。","inbox.addSource":"添加来源","inbox.noSourceTitle":"先添加一个来源","inbox.evidence.chooseStance":"立场","inbox.evidence.sourceLabel":"证据来源","inbox.source.kindLabel":"来源类型","inbox.source.uriLabel":"来源 URI（可选）","inbox.source.titleLabel":"来源标题（可选）","inbox.form.cancel":"取消","inbox.sourceMissingInline":"还没有来源，请先添加来源再附加证据。","inbox.evidenceCountLabel":"{evidence} 条证据 · {feedback} 条结果","inbox.outcome.noteEmpty":"未提供备注。","inbox.libraryTitle":"经验库","inbox.readonlyHint":"证据与结果在此查看；可在下方表单补充新证据或记录结果。","tree.eyebrow":"知识地图","tree.lead":"按主题与类型浏览沉淀的记忆、经验和技能。查看节点及其关系；这张地图是只读的。","tree.summary":"{themes} 主题 · {nodes} 节点 · {edges} 关系","tree.search":"搜索节点","tree.search.placeholder":"搜索标题、主题或类型","tree.directory":"目录","tree.matching":"匹配节点","tree.empty":"还没有主题。","tree.empty.body":"沉淀的记忆、经验与技能会出现在这里。","tree.noMatch":"没有匹配这次搜索与筛选的节点。","tree.selectPrompt":"从左侧选择一个节点查看详情。","tree.detail":"节点详情","tree.loadingDetail":"正在读取节点详情…","tree.detailError":"读取节点详情失败：{error}","tree.when":"何时使用","tree.tags":"标签","tree.scope":"适用范围","tree.kind":"种类","tree.confidence":"置信度","tree.conditions":"适用条件","tree.summaryLabel":"摘要","tree.model":"模型调用","tree.model.enabled":"允许","tree.model.disabled":"禁用","tree.tagsEmpty":"没有标签。","tree.relations":"关系（{count}）","tree.noRelations":"未记录与其他节点的关系。","tree.supersededBy":"已被取代","tree.supersedes":"取代了","tree.noData":"这个节点没有可显示的详情。","tree.updatedAt":"更新于 {time}","tree.nodeMissing":"这个节点已不在当前地图中，请选择另一个节点。","tree.loading":"正在读取知识地图…","tree.untyped":"其他类型","trace.eyebrow":"运行诊断","trace.lead":"从游标和统计追查一次运行，查看错误与结果；检查每条 outbox 事件及其处理状态。","trace.tab.runs":"运行 {count}","trace.tab.outbox":"事件 {count}","trace.summary":"{runs} 次运行 · {outbox} 条事件 · {pending} 条待处理","trace.window":"筛选仅针对当前载入的最近 {shown} 条记录。","trace.filter.all":"全部","trace.status.succeeded":"成功","trace.status.failed":"失败","trace.status.running":"进行中","trace.kind.all":"全部类型","trace.range.all":"全部时间","trace.range.24h":"近 24 小时","trace.range.7d":"近 7 天","trace.searchRuns":"搜索 run id","trace.searchOutbox":"搜索 subject id","trace.eventType.all":"全部事件类型","trace.processing.all":"全部","trace.processing.pending":"待处理","trace.processing.processed":"已处理","trace.list.runs":"运行列表","trace.list.outbox":"事件列表","trace.empty.runs":"还没有治理运行记录。","trace.empty.runsBody":"提交的运行记录会出现在这里。","trace.empty.outbox":"还没有 outbox 事件。","trace.empty.outboxBody":"状态变更后会在这里追加事件。","trace.empty.filter":"没有符合这些条件的记录。","trace.selectRun":"从左侧选择一次运行，查看游标、统计和错误。","trace.selectEvent":"从左侧选择一条事件，查看它的载荷。","trace.detail.run":"运行详情","trace.detail.event":"事件详情","trace.started":"开始","trace.ended":"结束","trace.duration":"耗时","trace.runningNow":"进行中","trace.errorBlock":"错误","trace.cursor":"游标","trace.cursor.before":"之前","trace.cursor.after":"之后","trace.cursor.null":"null（无值）","trace.cursor.same":"游标未推进","trace.cursor.moved":"游标已推进","trace.stats":"统计","trace.stats.empty":"未记录统计。","trace.rawStats":"原始 stats JSON","trace.rawPayload":"原始 payload JSON","trace.subject":"对象","trace.revision":"修订 {revision}","trace.created":"创建于","trace.processed":"处理时间","trace.notProcessed":"尚未处理","trace.payload":"载荷","trace.payload.empty":"无 payload。","trace.eventId":"事件 ID","trace.runId":"运行的 ID","trace.metric.total":"总条目","trace.metric.created":"新建","trace.metric.duplicates":"重复","trace.metric.failed":"失败","trace.noFiltered":"当前载入窗口中没有符合的记录。","controls.eyebrow":"功能开关","controls.lead":"看清每个开关控制什么。修改立即生效，清除覆盖回到默认值。","controls.summary":"{enabled} 个生效中 · {disabled} 个已停用 · {overridden} 个已覆盖","controls.search":"搜索开关","controls.search.placeholder":"搜索名称、id、owner 或生效点","controls.filter.all":"全部","controls.filter.active":"生效中","controls.filter.off":"已停用","controls.filter.blocked":"被依赖阻塞","controls.filter.overridden":"已覆盖","controls.defaultOn":"默认：开","controls.defaultOff":"默认：关","controls.overrideOn":"覆盖：开","controls.overrideOff":"覆盖：关","controls.overrideNone":"覆盖：无","controls.effect":"生效点","controls.effectValue":"前端 {frontend} · 后端 {backend}","controls.effectUnavailable":"未提供生效点","controls.depends":"依赖","controls.dependsNone":"无依赖","controls.dependsActive":"{id} · 生效中","controls.dependsOff":"{id} · 未启用","controls.dependsMissing":"{id} · 未登记","controls.state.active":"生效中","controls.state.offDefault":"已停用（默认）","controls.state.offManual":"已手动停用","controls.state.blocked":"被依赖阻塞","controls.blocked":"期望开启，被依赖阻塞：{deps}","controls.switchOn":"已置为开","controls.switchOff":"已置为关","controls.toggle":"切换开关 {title}","controls.restoreDefault":"恢复默认","controls.empty":"没有登记任何功能开关。","controls.noMatch":"没有符合条件的开关。","controls.busy":"正在应用开关修改…","controls.clear":"恢复默认"});
     let localeRuntime = null;
     const fallback = (key, params) => interpolate(Object.prototype.hasOwnProperty.call(messages.en, key) ? messages.en[key] : key, params);
     let tr = fallback;
@@ -2269,24 +2389,530 @@ window.__ModuleLoader__.load({
       return h('div', { 'data-engram-star-view': '' }, h(PanelHeader, { title: tr('workbench.star-map'), description: tr('star.description') }, h('div', { className: 'engram-toolbar', style: { marginBottom: 0 } }, layoutButtons, zoomButtons)), flagButtons, nodes.length === 0 ? h(EmptyState, null, tr('star.empty')) : h('div', { className: 'engram-stack' }, canvas, legend, typeLegend, h('p', { className: 'engram-star-hint' }, tr('star.interactionHint'))));
     }
 
-    function KnowledgeTreePanel({ data }) { const themes = Array.isArray(data.themes) ? data.themes : []; if (!themes.length) return h(EmptyState, null, tr('tree.empty')); return h('div', { 'data-engram-tree': '' }, h(PanelHeader, { title: tr('workbench.knowledge-tree'), description: tr('tree.description') }), h('div', { className: 'engram-stack' }, themes.map((theme) => h('section', { key: theme.themeId || String(theme.theme), className: 'engram-card', 'data-engram-theme-card': theme.themeId || '' }, h('div', { className: 'engram-row', style: { justifyContent: 'space-between', marginBottom: '10px' } }, h('h3', { style: { margin: 0, fontSize: '15px', fontWeight: 600 } }, theme.label || theme.theme || tr('common.unknown')), badge(theme.count + ' ' + tr('stat.nodes'))), ...(Array.isArray(theme.children) ? theme.children : []).map((child) => h('div', { key: child.typeId, style: { marginTop: '10px' } }, h('div', { className: 'engram-muted', style: { marginBottom: '4px' } }, typeGlyph(child.typeId) + ' ' + typeText(child.typeId) + ' · ' + tr('tree.nodeCount', { count: child.count })), h('div', { className: 'engram-stack', style: { gap: '4px' } }, ...(Array.isArray(child.nodes) ? child.nodes : []).map((node) => h('div', { key: node.id, className: 'engram-row', style: { padding: '4px 0' } }, h('span', { className: 'engram-row-main' }, node.title || node.id), badge(node.state)))))))))); }
-    function InboxSummary({ data }) { const items = Array.isArray(data.items) ? data.items : []; const counts = {}; for (const item of items) counts[item.typeId] = (counts[item.typeId] || 0) + 1; return h('div', { className: 'engram-grid', style: { marginBottom: '12px' } }, Object.keys(counts).map((typeId) => h('div', { key: typeId, className: 'engram-card engram-row' }, h('span', { style: { fontSize: '20px' } }, typeGlyph(typeId)), h('div', null, h('div', { style: { fontSize: '18px', fontWeight: 600 } }, counts[typeId]), h('div', { className: 'engram-muted' }, typeText(typeId)))))); }
-    function TracePanel({ data }) { const runs = Array.isArray(data.runs) ? data.runs : []; const outbox = Array.isArray(data.outbox) ? data.outbox : []; return h('div', { 'data-engram-trace': '' }, h(PanelHeader, { title: tr('workbench.runtime-trace'), description: tr('trace.description') }), h('div', { className: 'engram-stack' }, h('section', null, h('div', { className: 'engram-overline' }, tr('trace.runs')), runs.length === 0 ? h(EmptyState, null, tr('trace.empty')) : h('ol', { className: 'engram-timeline' }, ...runs.map((run) => { const duration = run.startedAt && run.endedAt ? Math.max(0, new Date(run.endedAt).getTime() - new Date(run.startedAt).getTime()) : null; return h('li', { key: run.id, className: 'engram-timeline-item', 'data-engram-run': run.id }, h('span', { className: 'engram-dot' }), h('div', { className: 'engram-row', style: { justifyContent: 'space-between', gap: '8px' } }, h('strong', { style: { fontSize: '13px' } }, String(run.kind || 'run')), badge(String(run.status || tr('common.unknown')), run.status === 'succeeded')), h('div', { className: 'engram-time', style: { marginTop: '2px' } }, formatTime(run.startedAt) + ' → ' + formatTime(run.endedAt) + (duration !== null ? ' · ' + duration + ' ms' : '')), run.error ? h('div', { className: 'engram-muted', style: { marginTop: '4px' } }, tr('trace.error') + ': ' + String(run.error)) : null, h('div', { className: 'engram-chip-row' }, ...Object.entries(run.stats && typeof run.stats === 'object' ? run.stats : {}).filter(([, value]) => typeof value === 'number' || typeof value === 'string').slice(0, 8).map(([key, value]) => badge(key + ': ' + value))), h('div', { className: 'engram-code', style: { marginTop: '4px' } }, run.id)); }))), h('hr', { className: 'engram-divider' }), h('section', null, h('div', { className: 'engram-overline' }, tr('trace.outbox')), outbox.length === 0 ? h('div', { className: 'engram-muted' }, tr('trace.outboxEmpty')) : h('div', { className: 'engram-stack', style: { gap: '4px' } }, ...outbox.slice(0, 12).map((event, index) => h('div', { key: event.id || index, className: 'engram-row', style: { justifyContent: 'space-between', gap: '12px', padding: '5px 0' } }, h('div', null, h('span', { style: { fontSize: '12px' } }, String(event.eventType || 'event')), h('span', { className: 'engram-code', style: { marginLeft: '8px' } }, String(event.subjectId || ''))), h('span', { className: 'engram-time' }, tr('trace.revision', { revision: event.revision }) + ' · ' + formatTime(event.createdAt)))))))); }
-    function ControlsPanel({ data, busy, onCommand }) {
-      const all = Array.isArray(data.switches) ? data.switches : []; const groups = new Map();
-      for (const sw of all) { const owner = sw.owner || 'engram'; if (!groups.has(owner)) groups.set(owner, []); groups.get(owner).push(sw); }
-      const count = h('div', { className: 'engram-chip-row', style: { marginTop: 0 } }, badge(tr('controls.on') + ' ' + data.enabled, true), badge(tr('controls.off') + ' ' + data.disabled));
-      const sections = [...groups.entries()].map(([owner, list]) => {
-        const rows = list.map((sw) => h('div', { key: sw.id, 'data-engram-switch': sw.id, className: 'engram-row', style: { alignItems: 'center', gap: '8px', padding: '6px 0', borderTop: '1px solid ' + THEME.border } },
-          h('span', { 'aria-hidden': true, style: { width: '8px', height: '8px', borderRadius: '999px', background: sw.enabled ? THEME.accent : THEME.borderStrong, flex: 'none' } }),
-          h('div', { className: 'engram-row-main' }, h('div', { style: { fontSize: '13px', fontWeight: 500 } }, sw.title || sw.id), h('div', { className: 'engram-code' }, sw.id + ' · ' + tr('controls.override', { value: sw.override === null || sw.override === undefined ? tr('common.notAvailable') : String(sw.override) }))),
-          badge(sw.enabled ? tr('controls.on') : tr('controls.off'), sw.enabled),
-          h('button', { type: 'button', disabled: busy, 'data-engram-command': 'controls.setEnabled:' + sw.id, onClick: () => onCommand('controls.setEnabled', { id: sw.id, enabled: !sw.enabled }) }, sw.enabled ? tr('action.disable') : tr('action.enable')),
-          sw.override !== null && sw.override !== undefined ? h('button', { type: 'button', disabled: busy, 'data-engram-command': 'controls.clearOverride:' + sw.id, onClick: () => onCommand('controls.clearOverride', { id: sw.id }) }, tr('controls.clear')) : null));
-        return h('section', { key: owner, className: 'engram-card' }, h('div', { className: 'engram-overline' }, owner), h('div', { style: { display: 'grid', gap: '2px' } }, ...rows));
-      });
-      return h('div', { 'data-engram-controls-view': '' }, h(PanelHeader, { title: tr('workbench.controls'), description: tr('controls.description') }, count), h('div', { className: 'engram-stack' }, ...sections));
+    function KnowledgeTreePanel({ data }) {
+      const useState = React.useState || ((v) => [v, function () {}]);
+      const useEffect = React.useEffect || function () {};
+      const queryState = useState(''); const query = queryState[0]; const setQuery = queryState[1];
+      const typeState = useState('all'); const typeFilter = typeState[0]; const setTypeFilter = typeState[1];
+      const themeState = useState(null); const openTheme = themeState[0]; const setOpenTheme = themeState[1];
+      const chosenState = useState(null); const chosenId = chosenState[0]; const setChosenId = chosenState[1];
+      const detailState = useState({ status: 'idle', id: null, detail: null, error: null, stamp: null }); const detail = detailState[0]; const setDetail = detailState[1];
+      const reloadState = useState(0); const reloadTick = reloadState[0]; const setReloadTick = reloadState[1];
+      const themes = Array.isArray(data.themes) ? data.themes : [];
+      const edges = Array.isArray(data.edges) ? data.edges : [];
+      const stamp = data.generatedAt || '';
+      const totalThemes = typeof data.totalThemes === 'number' ? data.totalThemes : themes.length;
+      const totalNodes = typeof data.totalNodes === 'number' ? data.totalNodes : themes.reduce((sum, theme) => sum + (Number(theme.count) || 0), 0);
+      const totalEdges = typeof data.totalEdges === 'number' ? data.totalEdges : edges.length;
+      const themeKeyOf = (theme) => theme.themeId || ('name:' + String(theme.theme || theme.label || ''));
+      const nodeIndex = new Map();
+      for (const theme of themes) for (const child of (Array.isArray(theme.children) ? theme.children : [])) for (const node of (Array.isArray(child.nodes) ? child.nodes : [])) nodeIndex.set(node.id, { node, theme, themeId: themeKeyOf(theme), typeId: child.typeId, shape: child.shape });
+      const typeIds = ['memory.fact', 'experience.lesson', 'skill.entry'];
+      const typeCounts = {}; for (const node of nodeIndex.values()) typeCounts[node.typeId] = (typeCounts[node.typeId] || 0) + 1;
+      const needle = query.trim().toLowerCase();
+      const searching = needle.length > 0 || typeFilter !== 'all';
+      const nodeMatches = (node, theme, child) => {
+        if (typeFilter !== 'all' && child.typeId !== typeFilter) return false;
+        if (!needle) return true;
+        return [node.title, node.id, theme.label, theme.theme, child.label, typeText(child.typeId), child.typeId].some((value) => typeof value === 'string' && value.toLowerCase().includes(needle));
+      };
+      const visibleThemes = themes.map((theme) => {
+        let children = (Array.isArray(theme.children) ? theme.children : []).map((child) => {
+          const list = Array.isArray(child.nodes) ? child.nodes : [];
+          return { ...child, count: list.length, nodes: needle.length > 0 || typeFilter !== 'all' ? list.filter((node) => nodeMatches(node, theme, child)) : list };
+        }).filter((child) => child.nodes.length > 0);
+        children.sort((a, b) => { const ai = typeIds.indexOf(a.typeId); const bi = typeIds.indexOf(b.typeId); return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi) || String(a.typeId).localeCompare(String(b.typeId)); });
+        return { ...theme, children, count: children.reduce((sum, child) => sum + child.nodes.length, 0) };
+      }).filter((theme) => theme.children.length > 0);
+      const visibleNodes = []; for (const theme of visibleThemes) for (const child of theme.children) for (const node of child.nodes) visibleNodes.push(node.id);
+      const firstVisibleId = visibleNodes.length ? visibleNodes[0] : null;
+      const selectedId = chosenId && nodeIndex.has(chosenId) && (!searching || visibleNodes.includes(chosenId)) ? chosenId : firstVisibleId;
+      const defaultThemeKey = themeKeyOf((themes.find((theme) => (Array.isArray(theme.children) ? theme.children : []).some((child) => (Array.isArray(child.nodes) ? child.nodes : []).length > 0)) || themes[0]) || {});
+      const activeThemeKey = openTheme || defaultThemeKey;
+      const chooseNode = (id) => { const hit = nodeIndex.get(id); if (hit) setOpenTheme(hit.themeId); setChosenId(id); if (searching && !visibleNodes.includes(id)) { setQuery(''); setTypeFilter('all'); } };
+      const clearFilters = () => { setQuery(''); setTypeFilter('all'); };
+      useEffect(function () {
+        let cancelled = false;
+        if (!selectedId) { setDetail({ status: 'idle', id: null, detail: null, error: null, stamp }); return undefined; }
+        setDetail({ status: 'loading', id: selectedId, detail: null, error: null, stamp });
+        fetch('engram-api/view?name=knowledge-tree&nodeId=' + encodeURIComponent(selectedId), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+          .then(async (response) => { const body = await response.json().catch(() => null); if (!response.ok || !body || body.ok !== true) throw new Error((body && body.error) || ('HTTP ' + response.status)); return body.view; })
+          .then((view) => { if (cancelled) return; if (!view || view.enabled === false || !view.data || !view.data.detail) throw new Error('KNOWLEDGE_DETAIL_UNAVAILABLE'); setDetail({ status: 'ready', id: selectedId, detail: view.data.detail, error: null, stamp }); })
+          .catch((error) => { if (!cancelled) setDetail({ status: 'error', id: selectedId, detail: null, error: String(error && error.message || error), stamp }); });
+        return function () { cancelled = true; };
+      }, [selectedId, stamp, reloadTick]);
+      const current = detail.status === 'ready' && detail.id === selectedId && detail.stamp === stamp ? detail.detail : null;
+      const shownThemes = searching ? visibleThemes : themes;
+      const renderDetail = () => {
+        if (!selectedId) return h('div', { className: 'wb-empty', 'data-engram-tree-detail-empty': 'choose' }, tr('tree.selectPrompt'));
+        if (detail.status === 'error' && detail.id === selectedId) return h('div', { className: 'wb-detail', 'data-engram-tree-detail-status': 'error' }, h('div', { className: 'wb-notice wb-error', role: 'alert' }, tr('tree.detailError', { error: String(detail.error || '') }), ' ', WbRetry({ onRetry: () => setReloadTick(reloadTick + 1), attrs: { 'data-engram-tree-detail-retry': '' } })));
+        if (!current) return h('div', { className: 'wb-detail', 'data-engram-tree-detail-status': 'loading', 'aria-busy': 'true' }, h('span', { className: 'wb-meta' }, tr('tree.loadingDetail')), h('div', { className: 'wb-skel', style: { width: '48%', height: '20px' } }), h('div', { className: 'wb-skel' }), h('div', { className: 'wb-skel', style: { width: '72%' } }));
+        const d = current; const fields = d.data && typeof d.data === 'object' ? d.data : {};
+        const color = engramThemeColor(d.themeId || d.theme || 'root');
+        const story = typeof fields.text === 'string' ? fields.text : typeof fields.description === 'string' ? fields.description : null;
+        const meta = [];
+        const pushMeta = (key, labelKey, value) => { if (value === undefined || value === null || value === '') return; const shown = Array.isArray(value) ? value.join(' · ') : String(value); meta.push(h('div', { key, className: 'wb-meta-item' }, h('span', { className: 'wb-meta-label' }, tr(labelKey)), h('div', { className: 'wb-meta-value', style: { overflowWrap: 'anywhere' } }, shown))); };
+        if (Array.isArray(fields.tags) && fields.tags.length) pushMeta('tags', 'tree.tags', fields.tags);
+        if (typeof fields.scope === 'string') pushMeta('scope', 'tree.scope', fields.scope);
+        if (typeof fields.kind === 'string') pushMeta('kind', 'tree.kind', fields.kind);
+        if (typeof fields.confidence === 'number') pushMeta('confidence', 'tree.confidence', fields.confidence);
+        if (Array.isArray(fields.conditions) && fields.conditions.length) pushMeta('conditions', 'tree.conditions', fields.conditions);
+        if (typeof fields.whenToUse === 'string') pushMeta('whenToUse', 'tree.when', fields.whenToUse);
+        if (typeof fields.disableModelInvocation === 'boolean') pushMeta('model', 'tree.model', tr(fields.disableModelInvocation ? 'tree.model.disabled' : 'tree.model.enabled'));
+        if (d.typeId === 'skill.entry' && typeof fields.revHash === 'string') pushMeta('revHash', 'studio.detail.revHash', fields.revHash.slice(0, 12));
+        const relations = Array.isArray(d.relations) ? d.relations : [];
+        const labelFor = (rel) => rel.relation === 'superseded-by' ? (rel.direction === 'outgoing' ? tr('tree.supersededBy') : tr('tree.supersedes')) : String(rel.relation || '');
+        return h('article', { className: 'wb-detail', 'data-engram-tree-detail': d.id, 'data-engram-tree-detail-status': 'ready' },
+          h('div', { className: 'wb-detail-head' },
+            h('div', { style: { minWidth: 0 } },
+              h('div', { className: 'wb-eyebrow' }, ShapeGlyph({ typeId: d.typeId, themeId: d.themeId, color, size: 16 }), h('span', { 'aria-hidden': 'true' }, ' · '), typeText(d.typeId)),
+              h('h3', { className: 'wb-detail-title' }, d.title || d.id),
+              h('div', { className: 'wb-meta-row' },
+                h('span', { className: 'wb-inline', style: { gap: '6px' } }, h('span', { className: 'wb-theme-dot', style: { background: color } }), d.theme || tr('wb.common.uncategorized')),
+                wbStatePill(d.state),
+                h('span', { className: 'wb-mono' }, '#' + String(d.revision)),
+                h('span', { 'data-engram-tree-updated': '' }, tr('tree.updatedAt', { time: formatTime(d.updatedAt) })))),
+            h('span', { className: 'wb-pill wb-pill-quiet' }, tr('wb.common.readonly'))),
+          h('div', { className: 'wb-detail-body' },
+            story !== null ? h('div', { className: 'wb-quote', 'data-engram-tree-body': '' }, story) : h('div', { className: 'wb-meta', 'data-engram-tree-body': '' }, tr('tree.noData')),
+            meta.length ? h('div', { className: 'wb-two-col', style: { marginTop: '16px' } }, ...meta) : null,
+            h('section', { className: 'wb-block', 'data-engram-tree-relations': d.id },
+              h('h4', { className: 'wb-block-title' }, tr('tree.relations', { count: relations.length })),
+              relations.length === 0 ? h('div', { className: 'wb-meta' }, tr('tree.noRelations')) : h('div', null, ...relations.map((rel) => h('div', { key: rel.id + ':' + rel.direction, className: 'wb-relation', 'data-engram-tree-relation': rel.peer.id },
+                h('span', { className: 'wb-pill wb-pill-quiet' }, labelFor(rel)),
+                h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', 'data-engram-tree-related-node': rel.peer.id, onClick: () => chooseNode(rel.peer.id) }, (rel.direction === 'outgoing' ? '→ ' : '← ') + String(rel.peer.title || rel.peer.id)),
+                h('span', { className: 'wb-mono' }, String(rel.relation || ''))))))));
+      };
+      const typeChip = (key, label, count) => h('button', { key, type: 'button', className: 'wb-chip', 'aria-pressed': typeFilter === key ? 'true' : 'false', 'data-engram-tree-type': key, onClick: () => setTypeFilter(key) }, label + ' ' + count);
+      const hasFilter = needle.length > 0 || typeFilter !== 'all';
+      return h('div', { className: 'wb-page', 'data-engram-tree': '' },
+        WbPageHeader({ eyebrow: tr('tree.eyebrow'), title: tr('workbench.knowledge-tree'), lead: tr('tree.lead'), children: [h('span', { key: 'summary', className: 'wb-pill' }, tr('tree.summary', { themes: totalThemes, nodes: totalNodes, edges: totalEdges })), h('span', { key: 'ro', className: 'wb-pill wb-pill-quiet' }, tr('wb.common.readonly'))] }),
+        themes.length === 0 ? h('div', { className: 'wb-empty', 'data-engram-tree-empty': 'all' }, h('strong', null, tr('tree.empty')), tr('tree.empty.body')) : h('div', { style: { display: 'grid', gap: '14px', minWidth: 0 } },
+          h('div', { className: 'wb-toolbar' },
+            h('input', { type: 'search', className: 'wb-search', value: query, 'data-engram-tree-search': '', placeholder: tr('tree.search.placeholder'), 'aria-label': tr('tree.search'), onChange: (event) => setQuery(event && event.target ? event.target.value : '') }),
+            h('div', { className: 'wb-chips' }, typeChip('all', tr('wb.common.all'), nodeIndex.size), ...typeIds.map((id) => typeChip(id, typeText(id), typeCounts[id] || 0)))),
+          h('div', { className: 'wb-split' },
+            h('nav', { className: 'wb-list', 'data-engram-tree-nav': '', 'aria-label': tr('tree.directory') },
+              h('div', { className: 'wb-list-head' }, h('span', null, searching ? tr('tree.matching') : tr('tree.directory')), h('span', null, searching ? visibleNodes.length + ' / ' + nodeIndex.size : String(nodeIndex.size))),
+              visibleThemes.length === 0 ? h('div', { className: 'wb-list-empty', 'data-engram-tree-empty': 'filter' }, h('div', null, tr('tree.noMatch')), h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', style: { marginTop: '8px' }, 'data-engram-tree-clear': '', onClick: clearFilters }, tr('wb.common.clearFilters'))) : null,
+              ...shownThemes.map((theme) => {
+                const key = themeKeyOf(theme); const open = searching || key === activeThemeKey; const color = engramThemeColor(theme.themeId || theme.theme || key);
+                const children = searching ? theme.children : (Array.isArray(theme.children) ? theme.children : []);
+                return h('section', { key, className: 'wb-tree-theme', 'data-engram-theme-card': theme.themeId || '', 'data-engram-theme-open': open ? 'true' : 'false' },
+                  h('button', { type: 'button', className: 'wb-tree-theme-btn', 'aria-expanded': open ? 'true' : 'false', 'data-engram-tree-theme': key, onClick: () => setOpenTheme(key) },
+                    ShapeGlyph({ typeId: 'theme', themeId: theme.themeId, color, size: 15 }), h('span', null, theme.theme ? (theme.label || theme.theme) : tr('wb.common.uncategorized')), h('span', { className: 'wb-tree-theme-count' }, String(theme.count ?? 0)), h('span', { className: 'wb-tree-chev', 'aria-hidden': 'true' }, open ? '▾' : '▸')),
+                  open ? h('div', { className: 'wb-tree-groups' }, ...children.map((child) => h('div', { key: child.typeId, className: 'wb-tree-type' },
+                    h('div', { className: 'wb-tree-type-head' }, ShapeGlyph({ typeId: child.typeId, color }), h('span', null, typeText(child.typeId)), h('span', { className: 'wb-tree-type-count' }, String(child.count ?? (child.nodes ? child.nodes.length : 0)))),
+                    ...(Array.isArray(child.nodes) ? child.nodes : []).map((node) => h('button', { key: node.id, type: 'button', className: 'wb-tree-node', 'data-engram-tree-node': node.id, 'aria-pressed': selectedId === node.id ? 'true' : 'false', onClick: () => chooseNode(node.id) }, h('span', null, node.title || node.id), wbStatePill(node.state)))))) : null);
+              })),
+            renderDetail())));
     }
+
+    function InboxEvidence({ item, sources }) {
+      const evidence = Array.isArray(item.evidence) ? item.evidence : [];
+      const feedback = Array.isArray(item.feedback) ? item.feedback : [];
+      const sourceMap = new Map(sources.map((source) => [source.id, source]));
+      const keys = new Set(); for (const entry of evidence) if (entry.stance === 'supports') keys.add(entry.independenceKey || entry.sourceId);
+      const outcomes = feedback.filter((entry) => entry.outcome === 'helped' || entry.outcome === 'hurt').length;
+      const sections = [];
+      if (item.state === 'candidate') sections.push(h('div', { key: 'hint', className: 'wb-notice', style: { marginBottom: '10px' }, 'data-engram-verify-hint': item.id }, tr('inbox.verifyHint', { needKeys: 2, keys: keys.size, outcomes })));
+      const evidenceRows = [];
+      for (const e of evidence) {
+        const source = sourceMap.get(e.sourceId); const sourceName = source ? (source.title || source.uri || source.id) : tr('inbox.sourceMissing', { id: e.sourceId });
+        const sub = source ? [source.kind, source.uri].filter(Boolean).join(' · ') : '';
+        evidenceRows.push(h('div', { key: e.id, className: 'wb-ev-row', 'data-engram-evidence': e.id },
+          h('div', { className: 'wb-ev-head' },
+            h('span', { className: 'wb-pill ' + (e.stance === 'supports' ? 'wb-pill-accent' : e.stance === 'contradicts' ? 'wb-pill-danger' : 'wb-pill-quiet'), 'data-engram-evidence-stance': e.stance }, tr('stance.' + e.stance)),
+            h('span', { 'data-engram-evidence-source': e.sourceId, style: { fontWeight: 600, overflowWrap: 'anywhere' } }, sourceName),
+            sub ? h('span', { className: 'wb-meta' }, sub) : null),
+          h('div', { className: 'wb-ev-quote', 'data-engram-evidence-excerpt': '' }, e.excerpt ? e.excerpt : tr('wb.common.noExcerpt')),
+          h('div', { className: 'wb-meta' }, tr('inbox.evidence.independence') + ': ' + String(e.independenceKey || '—') + ' · ' + (e.actor || '—') + ' · ' + formatTime(e.createdAt))));
+      }
+      sections.push(h('section', { key: 'evidence', className: 'wb-block', 'data-engram-evidence-list': item.id },
+        h('h4', { className: 'wb-block-title' }, tr('inbox.evidence.heading', { count: evidence.length })),
+        evidence.length === 0 ? h('div', { className: 'wb-meta' }, tr('inbox.evidence.none')) : h('div', { className: 'wb-evidence' }, ...evidenceRows)));
+      const feedbackRows = feedback.map((f) => h('div', { key: f.id, className: 'wb-ev-row', 'data-engram-feedback': f.id },
+        h('div', { className: 'wb-ev-head' },
+          h('span', { className: 'wb-pill ' + (f.outcome === 'hurt' ? 'wb-pill-danger' : f.outcome === 'helped' ? 'wb-pill-accent' : 'wb-pill-quiet'), 'data-engram-feedback-outcome': f.outcome }, tr('outcome.' + f.outcome)),
+          h('span', { className: 'wb-meta' }, (f.actor || '—') + ' · ' + formatTime(f.createdAt))),
+        h('div', { className: 'wb-ev-quote', 'data-engram-feedback-note': '' }, f.note ? f.note : tr('inbox.outcome.noteEmpty'))));
+      sections.push(h('section', { key: 'feedback', className: 'wb-block', 'data-engram-feedback-list': item.id },
+        h('h4', { className: 'wb-block-title' }, tr('inbox.feedback.heading', { count: feedback.length })),
+        feedback.length === 0 ? h('div', { className: 'wb-meta' }, tr('inbox.feedback.none')) : h('div', { className: 'wb-evidence' }, ...feedbackRows)));
+      return h('div', null, ...sections);
+    }
+
+    function InboxPanel({ data, busy, onCommand, reviewer, onReviewerChange, onOpenSkill }) {
+      const useState = React.useState || ((v) => [v, function () {}]);
+      const modeState = useState('pending'); const mode = modeState[0]; const setMode = modeState[1];
+      const filterState = useState('all'); const filter = filterState[0]; const setFilter = filterState[1];
+      const pendingChosenState = useState(null); const pendingChosen = pendingChosenState[0]; const setPendingChosen = pendingChosenState[1];
+      const expChosenState = useState(null); const expChosen = expChosenState[0]; const setExpChosen = expChosenState[1];
+      const expFormState = useState(null); const expForm = expFormState[0]; const setExpForm = expFormState[1];
+      const items = Array.isArray(data.items) ? data.items : [];
+      const totalPending = typeof data.total === 'number' ? data.total : items.length;
+      const exp = data.experience && typeof data.experience === 'object' ? data.experience : {};
+      const expItems = Array.isArray(exp.items) ? exp.items : [];
+      const totalExp = typeof exp.total === 'number' ? exp.total : expItems.length;
+      const sources = Array.isArray(exp.sources) ? exp.sources : [];
+      const expById = new Map(expItems.map((item) => [item.id, item]));
+      const counts = { 'memory.fact': 0, 'experience.lesson': 0, 'skill.entry': 0 }; for (const item of items) if (Object.prototype.hasOwnProperty.call(counts, item.typeId)) counts[item.typeId] += 1;
+      const visiblePending = filter === 'all' ? items : items.filter((item) => item.typeId === filter);
+      const selPending = visiblePending.find((item) => item.id === pendingChosen) || visiblePending[0] || null;
+      const selExp = expItems.find((item) => item.id === expChosen) || expItems[0] || null;
+      const trimmedReviewer = String(reviewer || '').trim();
+      const typeFilters = [['all', tr('wb.common.all'), items.length], ['memory.fact', typeText('memory.fact'), counts['memory.fact']], ['experience.lesson', typeText('experience.lesson'), counts['experience.lesson']], ['skill.entry', typeText('skill.entry'), counts['skill.entry']]];
+      const switchMode = (next) => { if (busy) return; setMode(next); setExpForm(null); };
+      const choosePending = (id) => { if (busy) return; if (selPending && selPending.id !== id && trimmedReviewer.length > 0) onReviewerChange(''); setPendingChosen(id); };
+      const chooseFilter = (key) => { if (busy) return; const next = key === 'all' ? items[0] : items.find((item) => item.typeId === key); if (next && selPending && next.id !== selPending.id && trimmedReviewer.length > 0) onReviewerChange(''); setFilter(key); };
+      const chooseExp = (id) => { if (busy) return; setExpChosen(id); setExpForm(null); };
+      const openLibraryFor = (id) => { if (busy) return; setExpChosen(id); setExpForm(null); setMode('library'); };
+      const openForm = (type, item) => {
+        if (busy || !item) return;
+        if (type === 'evidence') setExpForm({ type: 'evidence', nodeId: item.id, sourceId: sources[0] ? sources[0].id : '', stance: 'supports', excerpt: '', independenceKey: '', actor: '' });
+        else if (type === 'outcome') setExpForm({ type: 'outcome', nodeId: item.id, outcome: 'helped', note: '', actor: '' });
+        else setExpForm({ type: 'source', nodeId: item.id, kind: 'conversation', uri: '', title: '' });
+      };
+      const pendingAction = async (action, verb) => {
+        if (!selPending || busy) return;
+        const input = { nodeId: selPending.id, expectedRevision: selPending.revision };
+        if (action === 'memory.promote' || action === 'memory.reject') input.reviewer = trimmedReviewer;
+        await onCommand(action, input);
+      };
+      const textField = (form, key, label, multiline, dataName, placeholder) => h('label', { key, className: 'wb-field' }, h('span', null, label), h(multiline ? 'textarea' : 'input', { type: multiline ? undefined : 'text', value: form[key] || '', [dataName]: key, placeholder: placeholder || label, 'aria-label': label, onChange: (event) => setExpForm({ ...form, [key]: event && event.target ? event.target.value : '' }) }));
+      const renderPending = () => {
+        if (items.length === 0) return h('div', { className: 'wb-empty', 'data-engram-inbox-empty': 'all' }, h('strong', null, tr('inbox.empty')), tr('inbox.empty.pendingBody'));
+        const list = h('div', { className: 'wb-list', 'data-engram-inbox-list': '' },
+          h('div', { className: 'wb-list-head' }, h('span', null, tr('inbox.queueTitle')), h('span', null, visiblePending.length === totalPending ? String(totalPending) : visiblePending.length + ' / ' + totalPending)),
+          visiblePending.length === 0 ? h('div', { className: 'wb-list-empty', 'data-engram-inbox-empty': 'filter' }, h('div', null, tr('inbox.empty.filter')), h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', style: { marginTop: '8px' }, 'data-engram-inbox-clear': '', onClick: () => setFilter('all') }, tr('wb.common.clearFilters'))) :
+            visiblePending.map((item) => h('button', { key: item.id, type: 'button', className: 'wb-row', disabled: busy, 'data-engram-inbox-item': item.id, 'data-engram-item': item.id, 'aria-pressed': selPending && selPending.id === item.id ? 'true' : 'false', onClick: () => choosePending(item.id) },
+              h('span', { className: 'wb-row-title' }, ShapeGlyph({ typeId: item.typeId, size: 14 }), ' ', item.title || item.id),
+              h('span', { className: 'wb-row-desc' }, item.excerpt || tr('wb.common.noExcerpt')),
+              h('span', { className: 'wb-row-meta' }, h('span', { className: 'wb-pill wb-pill-quiet' }, typeText(item.typeId)), wbStatePill(item.state), h('span', null, formatTime(item.updatedAt))))));
+        if (!selPending) return h('div', { className: 'wb-split wb-review-split' }, list, h('div', { className: 'wb-empty' }, tr('inbox.empty.filter')));
+        const p = selPending; const isSkill = p.typeId === 'skill.entry'; const expEntry = expById.get(p.id) || null; const prefix = p.typeId === 'memory.fact' ? 'memory' : p.typeId === 'experience.lesson' ? 'experience' : null;
+        const actions = Array.isArray(p.actions) ? p.actions : []; const needsReviewer = actions.some((verb) => (prefix + '.' + verb) === 'memory.promote' || (prefix + '.' + verb) === 'memory.reject');
+        const detailNodes = [];
+        detailNodes.push(h('div', { key: 'head', className: 'wb-detail-head' },
+          h('div', { style: { minWidth: 0 } },
+            h('p', { className: 'wb-eyebrow' }, ShapeGlyph({ typeId: p.typeId, size: 15 }), ' ', typeText(p.typeId)),
+            h('h3', { className: 'wb-detail-title' }, p.title || p.id),
+            h('div', { className: 'wb-meta-row' },
+              h('span', { className: 'wb-pill wb-pill-quiet', 'data-engram-inbox-theme': p.id }, p.theme || tr('wb.common.uncategorized')),
+              wbStatePill(p.state),
+              h('span', { className: 'wb-mono' }, '#' + String(p.revision)),
+              h('span', { 'data-engram-inbox-updated': p.id }, formatTime(p.updatedAt)))),
+          isSkill ? h('span', { className: 'wb-pill wb-pill-quiet' }, tr('wb.common.readonly')) : null));
+        detailNodes.push(h('div', { key: 'body', className: 'wb-detail-body' },
+          h('div', { className: 'wb-quote', 'data-engram-inbox-excerpt': p.id }, p.excerpt || tr('wb.common.noExcerpt')),
+          expEntry ? h('div', { style: { marginTop: '4px' } }, InboxEvidence({ item: expEntry, sources })) : null));
+        if (isSkill) {
+          detailNodes.push(h('div', { key: 'skill', className: 'wb-notice', style: { marginTop: '16px' }, 'data-engram-skill-review-hint': p.id }, tr('inbox.skill.reviewHint'), ' ', h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy, 'data-engram-goto-skill-review': p.id, onClick: () => onOpenSkill(p.id) }, tr('inbox.skill.reviewAction'))));
+        } else {
+          const actionButtons = actions.map((verb) => { const action = prefix + '.' + verb; const needs = action === 'memory.promote' || action === 'memory.reject'; return h('button', { key: verb, type: 'button', className: 'ew-btn ' + (verb === 'promote' || verb === 'verify' || verb === 'activate' ? 'ew-btn-primary' : verb === 'reject' || verb === 'retire' ? 'ew-btn-danger' : ''), disabled: busy || (needs && trimmedReviewer.length === 0), 'data-engram-command': action, 'data-engram-node': p.id, title: needs && trimmedReviewer.length === 0 ? tr('reviewer.required') : undefined, onClick: () => pendingAction(action, verb) }, tr('verb.' + verb)); });
+          detailNodes.push(h('section', { key: 'actions', className: 'wb-block', 'data-engram-inbox-actions': p.id },
+            h('h4', { className: 'wb-block-title' }, tr('inbox.reviewActions')),
+            actions.length === 0 ? h('div', { className: 'wb-meta' }, tr('inbox.noActions')) : h('div', { className: 'wb-inline' },
+              needsReviewer ? h('label', { className: 'wb-field', style: { display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '7px' } }, h('span', { style: { whiteSpace: 'nowrap' } }, tr('reviewer.scope')), h('input', { type: 'text', value: reviewer || '', 'data-engram-reviewer': '', placeholder: tr('reviewer.placeholder'), 'aria-label': tr('reviewer.scope'), onChange: (event) => onReviewerChange(event && event.target ? event.target.value : '') })) : null,
+              ...actionButtons),
+            needsReviewer && trimmedReviewer.length === 0 ? h('div', { className: 'wb-meta', style: { marginTop: '6px' } }, tr('reviewer.required')) : null,
+            expEntry ? h('div', { style: { marginTop: '10px' } }, h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-open-experience': p.id, onClick: () => openLibraryFor(p.id) }, tr('inbox.openLibrary'))) : null));
+        }
+        return h('div', { className: 'wb-split wb-review-split' }, list, h('article', { className: 'wb-detail', 'data-engram-inbox-detail': p.id, 'data-engram-item': p.id }, ...detailNodes));
+      };
+      const renderExpForm = (item) => {
+        if (!expForm || (expForm.type !== 'source' && expForm.nodeId !== item.id)) return null;
+        if (expForm.type === 'source') return h('div', { key: 'source-form', className: 'wb-form', 'data-engram-experience-source-form': '' },
+          h('h4', null, tr('experience.source.title')),
+          textField(expForm, 'kind', tr('inbox.source.kindLabel'), false, 'data-engram-experience-source-field', tr('experience.source.kind')),
+          textField(expForm, 'uri', tr('inbox.source.uriLabel'), false, 'data-engram-experience-source-field', tr('experience.source.uri')),
+          textField(expForm, 'title', tr('inbox.source.titleLabel'), false, 'data-engram-experience-source-field', tr('experience.source.label')),
+          h('div', { className: 'wb-form-actions' },
+            h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy || !String(expForm.kind || '').trim(), 'data-engram-command': 'experience.addSource', onClick: async () => { const input = { kind: String(expForm.kind || '').trim() }; if (String(expForm.uri || '').trim()) input.uri = String(expForm.uri).trim(); if (String(expForm.title || '').trim()) input.title = String(expForm.title).trim(); const ok = await onCommand('experience.addSource', input); if (ok) setExpForm(null); } }, tr('experience.source.save')),
+            h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-command': 'experience.addSource.cancel', onClick: () => setExpForm(null) }, tr('inbox.form.cancel'))));
+        if (expForm.type === 'evidence') {
+          const select = (key, options, label) => h('label', { className: 'wb-field' }, h('span', null, label), h('select', { value: expForm[key] || '', 'data-engram-experience-field': key, disabled: key === 'sourceId' && sources.length === 0, onChange: (event) => setExpForm({ ...expForm, [key]: event && event.target ? event.target.value : '' }) }, ...options));
+          const fieldLabel = (key) => tr(key === 'excerpt' ? 'experience.evidence.excerpt' : key === 'independenceKey' ? 'experience.evidence.independence' : 'experience.evidence.actor');
+          const fieldTree = ['excerpt', 'independenceKey', 'actor'].map((key) => textField(expForm, key, fieldLabel(key), key === 'excerpt', 'data-engram-experience-field', fieldLabel(key)));
+          return h('div', { key: 'evidence-form', className: 'wb-form', 'data-engram-experience-form': 'evidence', 'data-engram-node': item.id },
+            h('h4', null, tr('experience.evidence.title', { title: item.title || item.id })),
+            sources.length === 0 ? h('div', { className: 'wb-meta', 'data-engram-experience-no-sources': '' }, tr('inbox.sourceMissingInline')) : null,
+            ...(sources.length === 0 ? [] : [select('sourceId', sources.map((source) => h('option', { key: source.id, value: source.id }, source.title || source.uri || source.id)), tr('inbox.evidence.sourceLabel'))]),
+            select('stance', ['supports', 'contradicts', 'context'].map((value) => h('option', { key: value, value }, tr('stance.' + value))), tr('inbox.evidence.chooseStance')),
+            ...fieldTree,
+            h('div', { className: 'wb-form-actions' },
+              h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy || !expForm.sourceId, 'data-engram-command': 'experience.attachEvidence', 'data-engram-node': item.id, onClick: async () => { const input = { nodeId: item.id, sourceId: expForm.sourceId, stance: expForm.stance }; if (String(expForm.excerpt || '').trim()) input.excerpt = String(expForm.excerpt).trim(); if (String(expForm.independenceKey || '').trim()) input.independenceKey = String(expForm.independenceKey).trim(); if (String(expForm.actor || '').trim()) input.actor = String(expForm.actor).trim(); const ok = await onCommand('experience.attachEvidence', input); if (ok) setExpForm(null); } }, tr('experience.evidence.save')),
+              h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-command': 'experience.attachEvidence.cancel', onClick: () => setExpForm(null) }, tr('inbox.form.cancel')),
+              sources.length === 0 ? h('button', { type: 'button', className: 'ew-btn', disabled: busy, 'data-engram-experience-action': 'source', 'data-engram-node': item.id, onClick: () => openForm('source', item) }, tr('inbox.addSource')) : null));
+        }
+        const fieldLabel = (key) => tr(key === 'note' ? 'experience.outcome.note' : 'experience.evidence.actor');
+        return h('div', { key: 'outcome-form', className: 'wb-form', 'data-engram-experience-form': 'outcome', 'data-engram-node': item.id },
+          h('h4', null, tr('experience.outcome.title', { title: item.title || item.id })),
+          h('label', { className: 'wb-field' }, h('span', null, tr('experience.outcome.label')), h('select', { value: expForm.outcome || 'helped', 'data-engram-experience-field': 'outcome', onChange: (event) => setExpForm({ ...expForm, outcome: event && event.target ? event.target.value : 'helped' }) }, ...['helped', 'hurt', 'neutral'].map((value) => h('option', { key: value, value }, tr('outcome.' + value))))),
+          textField(expForm, 'note', fieldLabel('note'), true, 'data-engram-experience-field', tr('experience.outcome.note')),
+          textField(expForm, 'actor', fieldLabel('actor'), false, 'data-engram-experience-field', tr('experience.evidence.actor')),
+          h('div', { className: 'wb-form-actions' },
+            h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy || !expForm.outcome, 'data-engram-command': 'experience.recordOutcome', 'data-engram-node': item.id, onClick: async () => { const input = { nodeId: item.id, outcome: expForm.outcome }; if (String(expForm.note || '').trim()) input.note = String(expForm.note).trim(); if (String(expForm.actor || '').trim()) input.actor = String(expForm.actor).trim(); const ok = await onCommand('experience.recordOutcome', input); if (ok) setExpForm(null); } }, tr('experience.outcome.save')),
+            h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-command': 'experience.recordOutcome.cancel', onClick: () => setExpForm(null) }, tr('inbox.form.cancel'))));
+      };
+      const renderLibrary = () => {
+        if (expItems.length === 0) return h('div', { className: 'wb-empty', 'data-engram-experience-empty': '' }, h('strong', null, tr('experience.empty')), tr('inbox.empty.libraryBody'));
+        const list = h('div', { className: 'wb-list', 'data-engram-experience-manager': '' },
+          h('div', { className: 'wb-list-head' }, h('span', null, tr('inbox.libraryTitle')), h('span', null, String(totalExp))),
+          h('div', { 'data-engram-experience-items': '' }, ...expItems.map((item) => h('button', { key: item.id, type: 'button', className: 'wb-row', disabled: busy, 'data-engram-experience-item': item.id, 'aria-pressed': selExp && selExp.id === item.id ? 'true' : 'false', onClick: () => chooseExp(item.id) },
+            h('span', { className: 'wb-row-title' }, item.title || item.id),
+            h('span', { className: 'wb-row-meta' }, wbStatePill(item.state), h('span', { 'data-engram-experience-counts': item.id }, tr('inbox.evidenceCountLabel', { evidence: item.evidenceCount ?? 0, feedback: item.feedbackCount ?? 0 })), h('span', null, formatTime(item.updatedAt)))))));
+        if (!selExp) return list;
+        const item = selExp; const isEditing = !!expForm && (expForm.type === 'source' || expForm.nodeId === item.id);
+        const formVisible = isEditing;
+         const sourceNodes = sources.map((source) => h('div', { key: source.id, className: 'wb-source-item', 'data-engram-source': source.id }, h('span', { style: { fontWeight: 600 } }, source.title || source.uri || source.id), h('span', { className: 'wb-mono' }, [source.kind, source.uri].filter(Boolean).join(' · ')), h('span', { className: 'wb-meta' }, formatTime(source.createdAt))));
+         const sourceBlock = h('details', { className: 'wb-sources', 'data-engram-experience-sources': '' }, h('summary', null, tr('inbox.sources.heading', { count: sources.length })), sources.length === 0 ? h('div', { className: 'wb-meta' }, tr('inbox.sources.none')) : h('div', null, ...sourceNodes));
+         const actionRow = h('div', { className: 'wb-inline', style: { marginTop: '14px' } },
+           h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy, 'data-engram-experience-action': 'evidence', 'data-engram-node': item.id, onClick: () => openForm('evidence', item) }, tr('experience.addEvidence')),
+           h('button', { type: 'button', className: 'ew-btn', disabled: busy, 'data-engram-experience-action': 'outcome', 'data-engram-node': item.id, onClick: () => openForm('outcome', item) }, tr('experience.addOutcome')),
+           h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-experience-action': 'source', 'data-engram-node': item.id, onClick: () => openForm('source', item) }, tr('inbox.addSource')));
+         const detailBody = h('div', { className: 'wb-detail-body' },
+           h('div', { className: 'wb-quote', 'data-engram-experience-excerpt': '' }, item.excerpt || tr('wb.common.noExcerpt')),
+           InboxEvidence({ item, sources }), actionRow, formVisible ? renderExpForm(item) : null, sourceBlock);
+         const detailHead = h('div', { className: 'wb-detail-head' },
+           h('div', { style: { minWidth: 0 } }, h('p', { className: 'wb-eyebrow' }, ShapeGlyph({ typeId: 'experience.lesson', size: 15 }), ' ', typeText('experience.lesson')), h('h3', { className: 'wb-detail-title' }, item.title || item.id),
+             h('div', { className: 'wb-meta-row' }, h('span', { className: 'wb-pill wb-pill-quiet' }, item.theme || tr('wb.common.uncategorized')), wbStatePill(item.state), h('span', { className: 'wb-mono' }, '#' + String(item.revision)), h('span', null, formatTime(item.updatedAt)))),
+           null);
+         const detail = h('article', { className: 'wb-detail', 'data-engram-experience-detail': item.id }, detailHead, detailBody);
+         return h('div', { className: 'wb-split wb-review-split' }, list, detail);
+      };
+      return h('div', { className: 'wb-page', 'data-engram-inbox': '', 'data-engram-inbox-mode': mode, 'aria-busy': busy ? 'true' : 'false' },
+        WbPageHeader({ eyebrow: tr('inbox.eyebrow'), title: tr('workbench.inbox'), lead: tr('inbox.lead'), children: null }),
+        h('div', { className: 'wb-inline', style: { alignItems: 'flex-start', gap: '12px' } },
+          h('div', { className: 'ew-segments', role: 'tablist', 'aria-label': tr('workbench.inbox') },
+            h('button', { type: 'button', role: 'tab', className: 'ew-segment', disabled: busy, 'aria-selected': mode === 'pending' ? 'true' : 'false', 'data-engram-inbox-tab': 'pending', onClick: () => switchMode('pending') }, tr('inbox.tab.pending', { count: totalPending })),
+            h('button', { type: 'button', role: 'tab', className: 'ew-segment', disabled: busy, 'aria-selected': mode === 'library' ? 'true' : 'false', 'data-engram-inbox-tab': 'library', onClick: () => switchMode('library') }, tr('inbox.tab.library', { count: totalExp }))),
+          items.length !== totalPending && mode === 'pending' ? h('span', { className: 'wb-meta' }, tr('inbox.truncated', { shown: items.length, total: totalPending })) : null),
+        mode === 'pending' ? h('div', { style: { display: 'grid', gap: '14px', minWidth: 0 } },
+          h('div', { className: 'wb-toolbar' }, h('div', { className: 'wb-chips' }, ...typeFilters.map(([key, label, count]) => h('button', { key, type: 'button', className: 'wb-chip', 'aria-pressed': filter === key ? 'true' : 'false', 'data-engram-inbox-filter': key, onClick: () => chooseFilter(key) }, label + ' ' + count)))),
+          renderPending()) : renderLibrary());
+    }
+
+    function TracePanel({ data }) {
+      const useState = React.useState || ((v) => [v, function () {}]);
+      const tabState = useState('runs'); const tab = tabState[0]; const setTab = tabState[1];
+      const runStatusState = useState('all'); const runStatus = runStatusState[0]; const setRunStatus = runStatusState[1];
+      const runKindState = useState('all'); const runKind = runKindState[0]; const setRunKind = runKindState[1];
+      const runRangeState = useState('all'); const runRange = runRangeState[0]; const setRunRange = runRangeState[1];
+      const runQueryState = useState(''); const runQuery = runQueryState[0]; const setRunQuery = runQueryState[1];
+      const runChosenState = useState(null); const runChosen = runChosenState[0]; const setRunChosen = runChosenState[1];
+      const eventTypeState = useState('all'); const eventType = eventTypeState[0]; const setEventType = eventTypeState[1];
+      const eventProcState = useState('all'); const eventProc = eventProcState[0]; const setEventProc = eventProcState[1];
+      const eventQueryState = useState(''); const eventQuery = eventQueryState[0]; const setEventQuery = eventQueryState[1];
+      const eventRangeState = useState('all'); const eventRange = eventRangeState[0]; const setEventRange = eventRangeState[1];
+      const eventChosenState = useState(null); const eventChosen = eventChosenState[0]; const setEventChosen = eventChosenState[1];
+      const runs = Array.isArray(data.runs) ? data.runs : [];
+      const outbox = Array.isArray(data.outbox) ? data.outbox : [];
+      const totals = data.totals && typeof data.totals === 'object' ? data.totals : null;
+      const totalRuns = totals && Number.isFinite(totals.runs) ? totals.runs : runs.length;
+      const totalOutbox = totals && Number.isFinite(totals.outbox) ? totals.outbox : outbox.length;
+      const pendingOutbox = totals && Number.isFinite(totals.pendingOutbox) ? totals.pendingOutbox : outbox.filter((row) => row.processedAt === null || row.processedAt === undefined).length;
+      const now = Date.now();
+      const inRange = (iso, range) => { if (range === 'all') return true; const ts = Date.parse(iso || ''); if (!Number.isFinite(ts)) return false; return now - ts <= (range === '24h' ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000); };
+      const statusLabel = (status) => ['succeeded', 'failed', 'running'].includes(status) ? tr('trace.status.' + status) : String(status || tr('common.unknown'));
+      const runStatusTone = (status) => status === 'failed' ? ' wb-pill-danger' : status === 'succeeded' ? ' wb-pill-accent' : ' wb-pill-quiet';
+      const kindOptions = [...new Set(runs.map((run) => String(run.kind || '')).filter(Boolean))].sort();
+      const runStatuses = ['all', 'succeeded', 'failed', 'running'];
+      const runNeedle = runQuery.trim().toLowerCase();
+      const runsVisible = runs.filter((run) => (runStatus === 'all' || run.status === runStatus) && (runKind === 'all' || run.kind === runKind) && inRange(run.startedAt, runRange) && (!runNeedle || String(run.id || '').toLowerCase().includes(runNeedle)));
+      const selectedRun = runsVisible.find((run) => run.id === runChosen) || runsVisible[0] || null;
+      const eventTypes = [...new Set(outbox.map((row) => String(row.eventType || '')).filter(Boolean))].sort();
+      const eventNeedle = eventQuery.trim().toLowerCase();
+      const eventProcOf = (row) => row.processedAt === null || row.processedAt === undefined ? 'pending' : 'processed';
+      const outboxVisible = outbox.filter((row) => (eventType === 'all' || row.eventType === eventType) && (eventProc === 'all' || eventProcOf(row) === eventProc) && inRange(row.createdAt, eventRange) && (!eventNeedle || String(row.subjectId || '').toLowerCase().includes(eventNeedle)));
+      const selectedEvent = outboxVisible.find((row) => row.id === eventChosen) || outboxVisible[0] || null;
+      const clearRunFilters = () => { setRunStatus('all'); setRunKind('all'); setRunRange('all'); setRunQuery(''); };
+      const clearEventFilters = () => { setEventType('all'); setEventProc('all'); setEventRange('all'); setEventQuery(''); };
+      const renderRunRow = (run) => h('button', { key: run.id, type: 'button', className: 'wb-row', 'data-engram-run': run.id, 'aria-pressed': selectedRun && selectedRun.id === run.id ? 'true' : 'false', onClick: () => setRunChosen(run.id) },
+        h('span', { className: 'wb-row-title' }, String(run.kind || tr('common.unknown'))),
+        h('span', { className: 'wb-row-desc', style: { WebkitLineClamp: '1' } }, formatTime(run.startedAt) + ' → ' + (run.endedAt ? formatTime(run.endedAt) : tr('trace.runningNow'))),
+        h('span', { className: 'wb-row-meta' }, h('span', { className: 'wb-pill ' + runStatusTone(run.status) }, statusLabel(run.status)), run.error ? h('span', { className: 'wb-pill wb-pill-danger' }, tr('trace.errorBlock')) : null));
+      const renderEventRow = (row) => { const proc = eventProcOf(row); return h('button', { key: row.id, type: 'button', className: 'wb-row', 'data-engram-outbox-event': String(row.id), 'aria-pressed': selectedEvent && String(selectedEvent.id) === String(row.id) ? 'true' : 'false', onClick: () => setEventChosen(row.id) },
+        h('span', { className: 'wb-row-title' }, String(row.eventType || tr('common.unknown'))),
+        h('span', { className: 'wb-row-desc', style: { WebkitLineClamp: '1' } }, String(row.subjectId || '') + ' · ' + tr('trace.revision', { revision: row.revision === null || row.revision === undefined ? '—' : row.revision })),
+        h('span', { className: 'wb-row-meta' }, h('span', { className: 'wb-pill ' + (proc === 'pending' ? 'wb-pill-accent' : 'wb-pill-quiet') }, tr('trace.processing.' + proc)), h('span', null, formatTime(row.createdAt)))); };
+      const renderRunDetail = () => {
+        if (!selectedRun) return h('div', { className: 'wb-empty', 'data-engram-run-detail-empty': 'choose' }, tr('trace.selectRun'));
+        const r = selectedRun; const hasStart = typeof r.startedAt === 'string'; const hasEnd = typeof r.endedAt === 'string';
+        const startTs = hasStart ? Date.parse(r.startedAt) : NaN; const endTs = hasEnd ? Date.parse(r.endedAt) : NaN;
+        const ms = Number.isFinite(startTs) && Number.isFinite(endTs) && endTs >= startTs ? endTs - startTs : null;
+        const cursorsExposed = Object.prototype.hasOwnProperty.call(r, 'cursorBefore') || Object.prototype.hasOwnProperty.call(r, 'cursorAfter');
+        const sameCursor = JSON.stringify(r.cursorBefore) === JSON.stringify(r.cursorAfter);
+        const statsVal = r.stats; const hasStats = statsVal !== null && statsVal !== undefined;
+        const itemMetrics = hasStats && typeof statsVal === 'object' && !Array.isArray(statsVal) && statsVal.items && typeof statsVal.items === 'object' ? Object.entries(statsVal.items).filter((pair) => typeof pair[1] === 'number') : [];
+        return h('article', { className: 'wb-detail', 'data-engram-run-detail': r.id },
+          h('div', { className: 'wb-detail-head' },
+            h('div', { style: { minWidth: 0 } }, h('p', { className: 'wb-eyebrow' }, tr('trace.detail.run')), h('h3', { className: 'wb-detail-title' }, String(r.kind || tr('common.unknown'))), h('div', { className: 'wb-mono' }, String(r.id || ''))),
+            h('span', { className: 'wb-pill ' + runStatusTone(r.status) }, statusLabel(r.status))),
+          h('div', { className: 'wb-two-col', style: { marginTop: '16px' } },
+            h('div', { className: 'wb-meta-item' }, h('span', { className: 'wb-meta-label' }, tr('trace.started')), h('div', { className: 'wb-meta' }, formatTime(r.startedAt))),
+            h('div', { className: 'wb-meta-item' }, h('span', { className: 'wb-meta-label' }, tr('trace.ended')), h('div', { className: 'wb-meta' }, r.endedAt ? formatTime(r.endedAt) : tr('trace.runningNow'))),
+            h('div', { className: 'wb-meta-item' }, h('span', { className: 'wb-meta-label' }, tr('trace.duration')), h('div', { className: 'wb-meta', 'data-engram-run-duration': ms === null ? '' : String(ms) }, ms === null ? tr('common.notAvailable') : String(ms) + ' ms'))),
+          r.error ? h('section', { className: 'wb-block', 'data-engram-run-error': '' }, h('h4', { className: 'wb-block-title' }, tr('trace.errorBlock')), h('div', { className: 'wb-notice wb-error', role: 'alert', style: { whiteSpace: 'pre-wrap' } }, String(r.error))) : null,
+          cursorsExposed ? h('section', { className: 'wb-block', 'data-engram-run-cursors': '' },
+            h('div', { className: 'wb-inline', style: { marginBottom: '8px', gap: '8px' } }, h('h4', { className: 'wb-block-title', style: { margin: 0 } }, tr('trace.cursor')), h('span', { className: 'wb-pill wb-pill-quiet', 'data-engram-run-cursor': sameCursor ? 'same' : 'moved' }, tr(sameCursor ? 'trace.cursor.same' : 'trace.cursor.moved'))),
+            h('div', { className: 'wb-cursor-grid' },
+              h('div', { className: 'wb-cursor-box' }, h('h5', null, tr('trace.cursor.before')), wbJsonTree(r.cursorBefore, 'before')),
+              h('div', { className: 'wb-cursor-box' }, h('h5', null, tr('trace.cursor.after')), wbJsonTree(r.cursorAfter, 'after')))) : null,
+          h('section', { className: 'wb-block', 'data-engram-run-stats': '' },
+            h('h4', { className: 'wb-block-title' }, tr('trace.stats')),
+            !hasStats ? h('div', { className: 'wb-meta' }, tr('trace.stats.empty')) : h('div', null,
+              itemMetrics.length ? h('div', { className: 'wb-metrics' }, ...itemMetrics.map((pair) => { const key = 'trace.metric.' + pair[0]; const label = tr(key) === key ? pair[0] : tr(key); return h('div', { key: pair[0], className: 'wb-metric' }, h('strong', null, String(pair[1])), label); })) : null,
+              wbJsonTree(statsVal, 'stats'),
+              h('details', { className: 'wb-details', 'data-engram-run-raw': '' }, h('summary', null, tr('trace.rawStats')), h('pre', { className: 'wb-json-code' }, JSON.stringify(statsVal, null, 2))))));
+      };
+      const renderEventDetail = () => {
+        if (!selectedEvent) return h('div', { className: 'wb-empty', 'data-engram-outbox-detail-empty': 'choose' }, tr('trace.selectEvent'));
+        const e = selectedEvent; const proc = eventProcOf(e); const hasPayload = e.payload !== undefined && e.payload !== null;
+        return h('article', { className: 'wb-detail', 'data-engram-outbox-detail': String(e.id) },
+          h('div', { className: 'wb-detail-head' },
+            h('div', { style: { minWidth: 0 } }, h('p', { className: 'wb-eyebrow' }, tr('trace.detail.event')), h('h3', { className: 'wb-detail-title' }, String(e.eventType || tr('common.unknown'))), h('div', { className: 'wb-mono' }, String(e.id))),
+            h('span', { className: 'wb-pill ' + (proc === 'pending' ? 'wb-pill-accent' : 'wb-pill-quiet') }, tr('trace.processing.' + proc))),
+          h('div', { className: 'wb-two-col', style: { marginTop: '16px' } },
+            h('div', { className: 'wb-meta-item' }, h('span', { className: 'wb-meta-label' }, tr('trace.subject')), h('div', { className: 'wb-mono' }, String(e.subjectId || ''))),
+            h('div', { className: 'wb-meta-item' }, h('span', { className: 'wb-meta-label' }, tr('trace.revision', { revision: '' }).trim()), h('div', { className: 'wb-meta' }, '#' + String(e.revision))),
+            h('div', { className: 'wb-meta-item' }, h('span', { className: 'wb-meta-label' }, tr('trace.created')), h('div', { className: 'wb-meta' }, formatTime(e.createdAt))),
+            h('div', { className: 'wb-meta-item' }, h('span', { className: 'wb-meta-label' }, tr('trace.processed')), h('div', { className: 'wb-meta', 'data-engram-outbox-processed': proc }, proc === 'pending' ? tr('trace.notProcessed') : formatTime(e.processedAt)))),
+          h('section', { className: 'wb-block', 'data-engram-outbox-payload': String(e.id) },
+            h('h4', { className: 'wb-block-title' }, tr('trace.payload')),
+            !hasPayload ? h('div', { className: 'wb-meta' }, tr('trace.payload.empty')) : h('div', null,
+              e.payload && typeof e.payload === 'object' ? wbJsonTree(e.payload, 'payload') : h('div', { className: 'wb-json-string' }, String(e.payload)),
+              h('details', { className: 'wb-details', 'data-engram-outbox-raw': '' }, h('summary', null, tr('trace.rawPayload')), h('pre', { className: 'wb-json-code' }, JSON.stringify(e.payload, null, 2))))));
+      };
+      const statusChips = runStatuses.map((key) => h('button', { key, type: 'button', className: 'wb-chip', 'aria-pressed': runStatus === key ? 'true' : 'false', 'data-engram-run-status': key, onClick: () => setRunStatus(key) }, key === 'all' ? tr('trace.filter.all') : tr('trace.status.' + key)));
+      const procChips = ['all', 'pending', 'processed'].map((key) => h('button', { key, type: 'button', className: 'wb-chip', 'aria-pressed': eventProc === key ? 'true' : 'false', 'data-engram-outbox-status': key, onClick: () => setEventProc(key) }, tr('trace.processing.' + key)));
+      return h('div', { className: 'wb-page', 'data-engram-trace': '' },
+        WbPageHeader({ eyebrow: tr('trace.eyebrow'), title: tr('workbench.runtime-trace'), lead: tr('trace.lead'), children: [h('span', { key: 'sum', className: 'wb-pill' }, tr('trace.summary', { runs: totalRuns, outbox: totalOutbox, pending: pendingOutbox })), h('span', { key: 'ro', className: 'wb-pill wb-pill-quiet' }, tr('wb.common.readonly'))] }),
+        h('div', { className: 'wb-inline', style: { alignItems: 'flex-start', gap: '12px' } },
+          h('div', { className: 'ew-segments', role: 'tablist', 'aria-label': tr('workbench.runtime-trace') },
+            h('button', { type: 'button', role: 'tab', className: 'ew-segment', 'aria-selected': tab === 'runs' ? 'true' : 'false', 'data-engram-trace-tab': 'runs', onClick: () => setTab('runs') }, tr('trace.tab.runs', { count: totalRuns })),
+            h('button', { type: 'button', role: 'tab', className: 'ew-segment', 'aria-selected': tab === 'outbox' ? 'true' : 'false', 'data-engram-trace-tab': 'outbox', onClick: () => setTab('outbox') }, tr('trace.tab.outbox', { count: totalOutbox }))),
+          h('span', { className: 'wb-meta' }, tr('trace.window', { shown: tab === 'runs' ? runs.length : outbox.length }))),
+        tab === 'runs' ? h('div', { style: { display: 'grid', gap: '14px', minWidth: 0 } },
+          h('div', { className: 'wb-toolbar' },
+            h('div', { className: 'wb-chips' }, ...statusChips),
+            h('select', { className: 'wb-select', 'aria-label': tr('trace.kind'), 'data-engram-run-kind': '', value: runKind, onChange: (event) => setRunKind(event && event.target ? event.target.value : 'all') }, h('option', { value: 'all' }, tr('trace.kind.all')), ...kindOptions.map((kind) => h('option', { key: kind, value: kind }, kind))),
+            h('select', { className: 'wb-select', 'aria-label': tr('trace.range.all'), 'data-engram-run-range': '', value: runRange, onChange: (event) => setRunRange(event && event.target ? event.target.value : 'all') }, ...['all', '24h', '7d'].map((key) => h('option', { key, value: key }, tr('trace.range.' + key)))),
+            h('input', { type: 'search', className: 'wb-search', value: runQuery, 'data-engram-run-query': '', placeholder: tr('trace.searchRuns'), 'aria-label': tr('trace.searchRuns'), onChange: (event) => setRunQuery(event && event.target ? event.target.value : '') })),
+          runs.length === 0 ? h('div', { className: 'wb-empty', 'data-engram-run-empty': 'all' }, h('strong', null, tr('trace.empty.runs')), tr('trace.empty.runsBody')) : h('div', { className: 'wb-split wb-trace-split' },
+            h('div', { className: 'wb-list', 'data-engram-run-list': '' }, h('div', { className: 'wb-list-head' }, h('span', null, tr('trace.list.runs')), h('span', null, String(runsVisible.length))), runsVisible.length === 0 ? h('div', { className: 'wb-list-empty', 'data-engram-run-empty': 'filter' }, tr('trace.empty.filter'), ' ', h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', 'data-engram-run-clear': '', onClick: clearRunFilters }, tr('wb.common.clearFilters'))) : runsVisible.map(renderRunRow)),
+            renderRunDetail())) : h('div', { style: { display: 'grid', gap: '14px', minWidth: 0 } },
+          h('div', { className: 'wb-toolbar' },
+            h('div', { className: 'wb-chips' }, ...procChips),
+            h('select', { className: 'wb-select', 'aria-label': tr('trace.eventType.all'), 'data-engram-outbox-type': '', value: eventType, onChange: (event) => setEventType(event && event.target ? event.target.value : 'all') }, h('option', { value: 'all' }, tr('trace.eventType.all')), ...eventTypes.map((type) => h('option', { key: type, value: type }, type))),
+            h('select', { className: 'wb-select', 'aria-label': tr('trace.range.all'), 'data-engram-outbox-range': '', value: eventRange, onChange: (event) => setEventRange(event && event.target ? event.target.value : 'all') }, ...['all', '24h', '7d'].map((key) => h('option', { key, value: key }, tr('trace.range.' + key)))),
+            h('input', { type: 'search', className: 'wb-search', value: eventQuery, 'data-engram-outbox-query': '', placeholder: tr('trace.searchOutbox'), 'aria-label': tr('trace.searchOutbox'), onChange: (event) => setEventQuery(event && event.target ? event.target.value : '') })),
+          outbox.length === 0 ? h('div', { className: 'wb-empty', 'data-engram-outbox-empty': 'all' }, h('strong', null, tr('trace.empty.outbox')), tr('trace.empty.outboxBody')) : h('div', { className: 'wb-split wb-trace-split' },
+            h('div', { className: 'wb-list', 'data-engram-outbox-list': '' }, h('div', { className: 'wb-list-head' }, h('span', null, tr('trace.list.outbox')), h('span', null, String(outboxVisible.length))), outboxVisible.length === 0 ? h('div', { className: 'wb-list-empty', 'data-engram-outbox-empty': 'filter' }, tr('trace.empty.filter'), ' ', h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', 'data-engram-outbox-clear': '', onClick: clearEventFilters }, tr('wb.common.clearFilters'))) : outboxVisible.map(renderEventRow)),
+            renderEventDetail())));
+    }
+
+    function wbStateText(state) { const key = 'wb.state.' + state; const translated = tr(key); return translated === key ? String(state || tr('common.unknown')) : translated; }
+    function wbStatePill(state) { const tone = state === 'active' || state === 'verified' ? 'wb-pill-accent' : (state === 'draft' ? 'wb-pill' : 'wb-pill-quiet'); return h('span', { className: 'wb-pill ' + tone }, wbStateText(state)); }
+    function wbJsonTree(value, key) {
+      if (value === null) return h('span', { key, className: 'wb-json-null' }, tr('trace.cursor.null'));
+      if (value === undefined) return h('span', { key, className: 'wb-json-null' }, tr('common.notAvailable'));
+      if (Array.isArray(value)) {
+        if (value.length === 0) return h('span', { key, className: 'wb-json-empty' }, '[]');
+        return h('ol', { key, className: 'wb-json-array' }, ...value.map((item, i) => h('li', { key: 'i' + i }, wbJsonTree(item, 'v' + i))));
+      }
+      if (typeof value === 'object') {
+        const entries = Object.entries(value);
+        if (entries.length === 0) return h('span', { key, className: 'wb-json-empty' }, '{}');
+        return h('dl', { key, className: 'wb-json-object' }, ...entries.map((pair) => h('div', { key: pair[0], className: 'wb-json-row' }, h('dt', null, pair[0]), h('dd', null, wbJsonTree(pair[1], pair[0])))));
+      }
+      if (typeof value === 'number') return h('span', { key, className: 'wb-json-number' }, String(value));
+      if (typeof value === 'boolean') return h('span', { key, className: 'wb-json-boolean' }, String(value));
+      return h('span', { key, className: 'wb-json-string' }, String(value));
+    }
+    function ShapeGlyph({ typeId, themeId, color, size = 16 }) {
+      const shape = typeId === 'memory.fact' ? 'octahedron' : typeId === 'experience.lesson' ? 'cube' : typeId === 'skill.entry' ? 'icosahedron' : typeId === 'theme' ? 'dodecahedron' : 'sphere';
+      const stroke = color || 'currentColor';
+      const common = { fill: 'none', stroke, strokeWidth: 1.6, strokeLinejoin: 'round', strokeLinecap: 'round' };
+      let inner;
+      if (shape === 'octahedron') inner = [h('polygon', { key: 'o', points: '12,2.5 20.5,12 12,21.5 3.5,12', ...common }), h('path', { key: 'p', d: 'M12 2.5V21.5M3.5 12H20.5', ...common })];
+      else if (shape === 'cube') inner = [h('path', { key: 'o', d: 'M12 2.4L20.2 6.8V17.2L12 21.6L3.8 17.2V6.8Z', ...common }), h('path', { key: 'p', d: 'M3.8 6.8L12 11.2L20.2 6.8M12 11.2V21.6', ...common })];
+      else if (shape === 'icosahedron') inner = [h('polygon', { key: 'o', points: '12,2.2 20.5,7 20.5,17 12,21.8 3.5,17 3.5,7', ...common }), h('path', { key: 'p', d: 'M3.5 7L12 11.2L20.5 7M3.5 17L12 11.2L20.5 17M12 11.2V21.8', ...common })];
+      else if (shape === 'dodecahedron') inner = [h('polygon', { key: 'o', points: '12,2.2 21,8.3 17.8,19.8 6.2,19.8 3,8.3', ...common }), h('polygon', { key: 'p', points: '12,6.4 16.8,10.1 15,15.8 9,15.8 7.2,10.1', ...common })];
+      else inner = [h('circle', { key: 'o', cx: 12, cy: 12, r: 8.5, ...common })];
+      return h('svg', { className: 'wb-shape', width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { color: stroke }, focusable: 'false' }, ...inner);
+    }
+    function WbPageHeader({ eyebrow, title, lead, children }) {
+      return h('header', { className: 'wb-head' },
+        h('div', { style: { minWidth: 0 } }, eyebrow ? h('p', { className: 'wb-eyebrow' }, eyebrow) : null, h('h2', { className: 'wb-title' }, title), lead ? h('p', { className: 'wb-lead' }, lead) : null),
+        children ? h('div', { className: 'wb-headmeta' }, children) : null);
+    }
+    function WbRetry({ label, onRetry, attrs }) { return h('button', { type: 'button', className: 'ew-btn', ...(attrs || {}), onClick: onRetry }, label || tr('ui.retry')); }
+    function WbPageError({ error, onRetry }) {
+      return h('div', { className: 'wb-error wb-notice', role: 'alert', 'data-engram-view-error': '' },
+        h('p', { className: 'wb-error-title' }, tr('wb.error.title')),
+        h('div', null, String(error || '')),
+        h('div', { className: 'wb-inline', style: { marginTop: '10px' } }, WbRetry({ onRetry })));
+    }
+    function WbSkeleton({ active }) {
+      return h('div', { className: 'wb-page', 'data-engram-loading': active || 'true', 'aria-busy': 'true' },
+        h('div', { className: 'wb-skel-card' }, h('div', { className: 'wb-skel', style: { width: '24%', height: '14px' } }), h('div', { className: 'wb-skel', style: { width: '45%', height: '22px' } }), h('div', { className: 'wb-skel', style: { width: '72%' } })),
+        h('div', { className: 'wb-split' }, h('div', { className: 'wb-skel-card' }, h('div', { className: 'wb-skel' }), h('div', { className: 'wb-skel', style: { width: '74%' } }), h('div', { className: 'wb-skel', style: { width: '86%' } })), h('div', { className: 'wb-skel-card' }, h('div', { className: 'wb-skel', style: { width: '52%' } }), h('div', { className: 'wb-skel' }), h('div', { className: 'wb-skel', style: { width: '82%' } }))),
+        h('span', { className: 'wb-meta' }, tr('wb.loading')));
+    }
+
+    function ControlsPanel({ data, busy, onCommand }) {
+      const useState = React.useState || ((v) => [v, function () {}]);
+      const queryState = useState(''); const query = queryState[0]; const setQuery = queryState[1];
+      const filterState = useState('all'); const filter = filterState[0]; const setFilter = filterState[1];
+      const switches = Array.isArray(data.switches) ? data.switches : [];
+      const byId = new Map(switches.map((sw) => [sw.id, sw]));
+      const requestedOf = (sw) => sw.override === true || sw.override === false ? sw.override === true : (typeof sw.default === 'boolean' ? sw.default : sw.enabled === true);
+      const depsOf = (sw) => Array.isArray(sw.dependsOn) ? sw.dependsOn : [];
+      const blockedOf = (sw) => depsOf(sw).filter((dep) => { const target = byId.get(dep); return !target || target.enabled !== true; });
+      const stateOf = (sw) => { const requested = requestedOf(sw); if (sw.enabled === true) return 'active'; if (requested) return 'blocked'; return sw.override === false ? 'offManual' : 'offDefault'; };
+      const stateText = (sw) => tr('controls.state.' + stateOf(sw));
+      const overridden = switches.filter((sw) => sw.override !== null && sw.override !== undefined).length;
+      const counts = { all: switches.length, active: 0, off: 0, blocked: 0, overridden };
+      for (const sw of switches) { const state = stateOf(sw); if (state === 'active') counts.active += 1; else if (state === 'blocked') counts.blocked += 1; else counts.off += 1; }
+      const defs = [['all', 'controls.filter.all'], ['active', 'controls.filter.active'], ['off', 'controls.filter.off'], ['blocked', 'controls.filter.blocked'], ['overridden', 'controls.filter.overridden']];
+      const needle = query.trim().toLowerCase();
+      const matchesQuery = (sw) => { if (!needle) return true; const effect = sw.effect && typeof sw.effect === 'object' ? sw.effect : {}; return [sw.id, sw.title, sw.owner, effect.frontend, effect.backend, ...depsOf(sw)].some((v) => typeof v === 'string' && v.toLowerCase().includes(needle)); };
+      const matchesFilter = (sw) => filter === 'all' ? true : filter === 'overridden' ? (sw.override !== null && sw.override !== undefined) : filter === 'off' ? stateOf(sw).startsWith('off') : stateOf(sw) === filter;
+      const visible = switches.filter((sw) => matchesQuery(sw) && matchesFilter(sw));
+      const groups = new Map(); for (const sw of visible) { const owner = sw.owner || 'engram'; if (!groups.has(owner)) groups.set(owner, []); groups.get(owner).push(sw); }
+      const clearFilters = () => { setQuery(''); setFilter('all'); };
+      const row = (sw) => {
+        const requested = requestedOf(sw); const stateKey = stateOf(sw); const blocked = blockedOf(sw); const deps = depsOf(sw);
+        const effect = sw.effect && typeof sw.effect === 'object' ? sw.effect : null;
+        const effectText = effect && (effect.frontend || effect.backend) ? tr('controls.effectValue', { frontend: effect.frontend || '—', backend: effect.backend || '—' }) : tr('controls.effectUnavailable');
+        const depNodes = deps.length ? deps.map((dep) => { const target = byId.get(dep); const ok = !!target && target.enabled === true; const text = !target ? tr('controls.dependsMissing', { id: dep }) : ok ? tr('controls.dependsActive', { id: dep }) : tr('controls.dependsOff', { id: dep }); return h('span', { key: dep, className: 'wb-dep' + (ok ? '' : ' wb-dep-warn'), 'data-engram-switch-dep': dep, 'data-engram-dep-satisfied': ok ? 'true' : 'false' }, text); }) : [h('span', { key: 'none', className: 'wb-meta' }, tr('controls.dependsNone'))];
+        return h('div', { key: sw.id, 'data-engram-switch': sw.id, 'data-engram-switch-state': stateKey, className: 'wb-control-row' },
+          h('div', { style: { minWidth: 0 } },
+            h('div', { className: 'wb-control-title' }, sw.title || sw.id),
+            h('div', { className: 'wb-mono' }, sw.id),
+            h('div', { className: 'wb-control-meta' },
+              h('span', { 'data-engram-switch-default': sw.id }, tr(sw.default === true ? 'controls.defaultOn' : 'controls.defaultOff')),
+              h('span', { 'data-engram-switch-override': sw.id }, sw.override === true ? tr('controls.overrideOn') : sw.override === false ? tr('controls.overrideOff') : tr('controls.overrideNone'))),
+            h('div', { className: 'wb-deps', 'data-engram-switch-deps': sw.id }, h('span', { className: 'wb-key wb-meta' }, tr('controls.depends')), ...depNodes),
+            stateKey === 'blocked' ? h('div', { className: 'wb-notice', style: { marginTop: '8px' }, 'data-engram-switch-blocked': sw.id }, tr('controls.blocked', { deps: blocked.join(', ') })) : null,
+            h('div', { className: 'wb-meta', 'data-engram-switch-effect': sw.id, style: { marginTop: '6px' } }, tr('controls.effect') + ': ' + effectText)),
+          h('div', { className: 'wb-control-side' },
+            h('span', { className: 'wb-pill ' + (stateKey === 'active' ? 'wb-pill-accent' : stateKey === 'blocked' ? 'wb-pill-danger' : 'wb-pill-quiet'), 'data-engram-switch-status': sw.id }, stateText(sw)),
+            h('button', { type: 'button', className: 'wb-switch', role: 'switch', 'aria-checked': requested ? 'true' : 'false', 'aria-label': tr('controls.toggle', { title: sw.title || sw.id }), disabled: busy, 'data-engram-command': 'controls.setEnabled:' + sw.id, 'data-engram-switch-requested': requested ? 'true' : 'false', onClick: () => onCommand('controls.setEnabled', { id: sw.id, enabled: !requested }) }, h('span', { 'aria-hidden': 'true', className: 'wb-switch-knob' }), requested ? tr('controls.switchOn') : tr('controls.switchOff')),
+            sw.override !== null && sw.override !== undefined ? h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-command': 'controls.clearOverride:' + sw.id, onClick: () => onCommand('controls.clearOverride', { id: sw.id }) }, tr('controls.restoreDefault')) : null));
+      };
+      return h('div', { className: 'wb-page', 'data-engram-controls-view': '', 'data-engram-controls': '', 'aria-busy': busy ? 'true' : 'false' },
+        WbPageHeader({ eyebrow: tr('controls.eyebrow'), title: tr('workbench.controls'), lead: tr('controls.lead'), children: h('span', { className: 'wb-pill' }, tr('controls.summary', { enabled: data.enabled || 0, disabled: data.disabled || 0, overridden })) }),
+        h('div', { className: 'wb-toolbar' },
+          h('input', { type: 'search', className: 'wb-search', value: query, 'data-engram-controls-search': '', placeholder: tr('controls.search.placeholder'), 'aria-label': tr('controls.search'), onChange: (event) => setQuery(event && event.target ? event.target.value : '') }),
+          h('div', { className: 'wb-chips' }, ...defs.map(([key, label]) => h('button', { key, type: 'button', className: 'wb-chip', 'aria-pressed': filter === key ? 'true' : 'false', 'data-engram-controls-filter': key, onClick: () => setFilter(key) }, tr(label) + ' ' + counts[key])))),
+        busy ? h('div', { className: 'wb-notice', 'data-engram-controls-busy': '' }, tr('controls.busy')) : null,
+        switches.length === 0 ? h('div', { className: 'wb-empty', 'data-engram-controls-empty': 'all' }, h('strong', null, tr('controls.empty'))) : null,
+        switches.length > 0 && visible.length === 0 ? h('div', { className: 'wb-empty', 'data-engram-controls-empty': 'filter' }, h('div', null, tr('controls.noMatch')), h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', style: { marginTop: '8px' }, 'data-engram-controls-clear': '', onClick: clearFilters }, tr('wb.common.clearFilters'))) : null,
+        ...[...groups.entries()].map(([owner, list]) => h('section', { key: owner, className: 'wb-list', 'data-engram-switch-group': owner, style: { borderRadius: '16px' } }, h('div', { className: 'wb-list-head' }, h('span', null, owner), h('span', null, String(list.length))), ...list.map(row))));
+    }
+
     function renderSkillDocument(text) {
       const raw = String(text || '').replace(/\r\n/g, '\n').split('\n'); const out = []; let i = 0;
       const inline = (value, prefix) => String(value).split(/(`[^`]+`)/g).filter((part) => part.length > 0).map((part, index) => part.length > 1 && part.startsWith('`') && part.endsWith('`') ? h('code', { key: prefix + '-c' + index }, part.slice(1, -1)) : part);
@@ -2303,7 +2929,7 @@ window.__ModuleLoader__.load({
       return out.length ? out : h('p', { className: 'engram-muted' }, '—');
     }
 
-    function SkillStudioPanel({ data, external, busy, onCommand, reviewer = '', onReviewerChange = () => {}, focusId = null }) {
+    function SkillStudioPanel({ data, external, busy, onCommand, reviewer = '', onReviewerChange = () => {}, focusId = null, onFocusConsumed = () => {}, guardRef = null }) {
       const useState = React.useState || ((v) => [v, function () {}]); const useEffect = React.useEffect || function () {};
       const items = Array.isArray(data.items) ? data.items : [];
       const extEntries = external && Array.isArray(external.entries) ? external.entries : [];
@@ -2343,9 +2969,11 @@ window.__ModuleLoader__.load({
           .catch((error) => { if (!cancelled) setDetail({ status: 'error', id: selectedId, detail: null, error: String(error && error.message || error), stamp }); });
         return function () { cancelled = true; };
       }, [mode, selectedId, stamp, reloadTick]);
+      useEffect(function () { if (focusId) onFocusConsumed(); }, [focusId]);
       const editorSnapshot = (value) => JSON.stringify([value.name, value.description, value.whenToUse, value.tags, value.body, !!value.disableModelInvocation, !!value.userInvocable]);
       const editorDirty = !!editor && editorSnapshot(editor) !== editor.baseline;
       const clearTransient = () => { setEditor(null); setConfirm(null); setPendingGuard(null); };
+      if (guardRef) guardRef.current = { dirty: editorDirty, busy: !!busy, discard: clearTransient };
       const applyMode = (next) => { setMode(next); setChosenId(null); clearTransient(); };
       const applyRow = (id) => { setChosenId(id); clearTransient(); };
       const guard = (proposal, proceed) => { if (editorDirty) { setPendingGuard(proposal); return; } setPendingGuard(null); proceed(); };
@@ -2363,7 +2991,7 @@ window.__ModuleLoader__.load({
       const stateLabel = (state) => tr('studio.state.' + state);
       const statePill = (state) => h('span', { className: 'ew-pill ' + (state === 'draft' ? 'ew-pill-accent' : state === 'active' ? 'ew-pill-strong' : 'ew-pill-quiet') }, stateLabel(state));
       const afterCommand = (ok) => { if (ok) { setConfirm(null); } return ok; };
-      const followNode = (nodeId, result, fallbackState) => { const nextState = result && typeof result === 'object' && typeof result.state === 'string' ? result.state : fallbackState; const nextMode = modeForState(nextState); if (nextMode) setMode(nextMode); if (nodeId) setChosenId(nodeId); };
+      const followNode = (nodeId, result, fallbackState) => { const nextState = result && typeof result === 'object' && typeof result.state === 'string' ? result.state : fallbackState; const nextMode = modeForState(nextState); if (nextMode) setMode(nextMode); if (nodeId) setChosenId(nodeId); clearTransient(); };
       const runVerb = async (verb) => {
         if (!selected || !current || busy || !bodyReady) return false;
         if (verb === 'revise') { openRevise(); return false; }
@@ -2459,136 +3087,123 @@ window.__ModuleLoader__.load({
       if (localeRuntime && typeof React.useSyncExternalStore === 'function') React.useSyncExternalStore((notify) => localeRuntime.subscribe(notify), () => localeRuntime.getSnapshot().revision);
       const useState = React.useState || ((v) => [v, function () {}]);
       const useEffect = React.useEffect || function () {};
-      const state = useState('inbox');
-      const active = state[0]; const setActive = state[1];
-      const viewState = useState({ status: 'loading', view: null, error: null });
-      const payload = viewState[0]; const setPayload = viewState[1];
-      const command = useState({ status: 'idle', message: '' });
-      const commandState = command[0]; const setCommand = command[1];
-      const reviewerState = useState('');
-      const reviewer = reviewerState[0]; const setReviewer = reviewerState[1];
-      const expEditState = useState(null);
-      const expEdit = expEditState[0]; const setExpEdit = expEditState[1];
-      const sourceDraftState = useState({ kind: 'conversation', uri: '', title: '' });
-      const sourceDraft = sourceDraftState[0]; const setSourceDraft = sourceDraftState[1];
+      const useRef = React.useRef || ((value) => ({ current: value }));
+      const state = useState('inbox'); const active = state[0]; const setActive = state[1];
+      const viewState = useState({ status: 'loading', view: null, error: null, tab: 'inbox', refreshing: false, refreshError: null }); const payload = viewState[0]; const setPayload = viewState[1];
+      const command = useState({ status: 'idle', message: '' }); const commandState = command[0]; const setCommand = command[1];
+      const reviewerState = useState(''); const reviewer = reviewerState[0]; const setReviewer = reviewerState[1];
       const refreshState = useState(0); const refreshKey = refreshState[0]; const setRefreshKey = refreshState[1];
       const skillFocusState = useState(null); const skillFocus = skillFocusState[0]; const setSkillFocus = skillFocusState[1];
-      const selectWorkbench = (id) => { setSkillFocus(null); setActive(id); };
+      const pendingNavState = useState(null); const pendingNav = pendingNavState[0]; const setPendingNav = pendingNavState[1];
+      const activeRef = useRef(active); activeRef.current = active;
+      const payloadRef = useRef(payload); payloadRef.current = payload;
+      const viewSeq = useRef(0);
+      const guardRef = useRef(null);
+      const busy = commandState.status === 'running';
+      const doRefresh = () => setRefreshKey(refreshKey + 1);
+      const selectWorkbench = (id) => { setSkillFocus(null); setPendingNav(null); setCommand({ status: 'idle', message: '' }); setActive(id); };
+      const requestTab = (id) => {
+        if (busy || pendingNav || id === active) return;
+        if (active === 'skill-manager' && guardRef.current && guardRef.current.dirty) { setPendingNav({ kind: 'tab', id }); return; }
+        selectWorkbench(id);
+      };
+      const requestRefresh = () => {
+        if (busy || payload.status === 'loading' || pendingNav) return;
+        if (active === 'skill-manager' && guardRef.current && guardRef.current.dirty) { setPendingNav({ kind: 'refresh' }); return; }
+        doRefresh();
+      };
+      const confirmDiscard = () => {
+        if (busy) return;
+        const target = pendingNav; setPendingNav(null);
+        if (guardRef.current && typeof guardRef.current.discard === 'function') guardRef.current.discard();
+        if (!target) return;
+        if (target.kind === 'tab') selectWorkbench(target.id);
+        else if (target.kind === 'refresh') doRefresh();
+      };
+      const openSkill = (id) => { if (busy) return; setCommand({ status: 'idle', message: '' }); setSkillFocus(id); setActive('skill-manager'); };
       useEffect(() => {
         let cancelled = false;
-        setPayload({ status: 'loading', view: null, error: null });
-        fetch('engram-api/view?name=' + encodeURIComponent(active), { credentials: 'same-origin', headers: { accept: 'application/json' } })
+        const requestTab = active; const token = ++viewSeq.current; const previous = payloadRef.current;
+        const keep = !!previous && previous.status === 'ready' && previous.view && previous.tab === requestTab;
+        if (keep) setPayload({ ...previous, refreshing: true, refreshError: null });
+        else setPayload({ status: 'loading', view: null, error: null, tab: requestTab, refreshing: false, refreshError: null });
+        fetch('engram-api/view?name=' + encodeURIComponent(requestTab), { credentials: 'same-origin', headers: { accept: 'application/json' } })
           .then(async (response) => {
             const body = await response.json().catch(() => null);
             if (!response.ok || !body || body.ok !== true) throw new Error((body && body.error) || ('HTTP ' + response.status));
             return body.view;
           })
-          .then((view) => { if (!cancelled) setPayload({ status: 'ready', view, error: null }); })
-          .catch((error) => { if (!cancelled) setPayload({ status: 'error', view: null, error: String(error && error.message || error) }); });
+          .then((view) => { if (cancelled || viewSeq.current !== token || activeRef.current !== requestTab) return; setPayload({ status: 'ready', view, error: null, tab: requestTab, refreshing: false, refreshError: null }); })
+          .catch((error) => {
+            if (cancelled || viewSeq.current !== token || activeRef.current !== requestTab) return;
+            const last = payloadRef.current; const message = String(error && error.message || error);
+            if (last && last.status === 'ready' && last.view && last.tab === requestTab) setPayload({ ...last, refreshing: false, refreshError: message });
+            else setPayload({ status: 'error', view: null, error: message, tab: requestTab, refreshing: false, refreshError: null });
+          });
         return () => { cancelled = true; };
       }, [active, refreshKey]);
       async function runCommand(action, input) {
+        if (commandState.status === 'running') return false;
+        const originActive = active; const originSeq = viewSeq.current;
         setCommand({ status: 'running', message: tr('command.running', { action }) });
+        let posted = false;
         try {
           const response = await fetch('engram-api/command', { method: 'POST', credentials: 'same-origin', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify({ action, input }) });
           const result = await response.json().catch(() => null);
           if (!response.ok || !result || result.ok !== true) throw new Error((result && result.error) || ('HTTP ' + response.status));
-          const fresh = await fetch('engram-api/view?name=' + encodeURIComponent(active), { credentials: 'same-origin', headers: { accept: 'application/json' } });
+          posted = true;
+          if (viewSeq.current !== originSeq || activeRef.current !== originActive) { setCommand({ status: 'idle', message: '' }); return false; }
+          const fresh = await fetch('engram-api/view?name=' + encodeURIComponent(originActive), { credentials: 'same-origin', headers: { accept: 'application/json' } });
           const freshBody = await fresh.json().catch(() => null);
-          if (fresh.ok && freshBody && freshBody.ok === true) setPayload({ status: 'ready', view: freshBody.view, error: null });
+          if (!fresh.ok || !freshBody || freshBody.ok !== true) throw new Error((freshBody && freshBody.error) || ('HTTP ' + fresh.status));
+          if (viewSeq.current !== originSeq || activeRef.current !== originActive) { setCommand({ status: 'idle', message: '' }); return false; }
+          setPayload({ status: 'ready', view: freshBody.view, error: null, tab: originActive, refreshing: false, refreshError: null });
           setCommand({ status: 'ok', message: tr('command.accepted', { action }) });
           return result.result === undefined || result.result === null ? true : result.result;
-        } catch (error) { setCommand({ status: 'error', message: tr('command.failed', { error: String(error && error.message || error) }) }); return false; }
+        } catch (error) {
+          const message = String(error && error.message || error);
+          if (viewSeq.current !== originSeq || activeRef.current !== originActive) { setCommand({ status: 'idle', message: '' }); return false; }
+          if (posted) {
+            setCommand({ status: 'error', message: tr('command.refreshFailed', { error: message }) });
+            const last = payloadRef.current;
+            if (last && last.status === 'ready' && last.view && last.tab === originActive) setPayload({ ...last, refreshing: false, refreshError: message });
+          } else setCommand({ status: 'error', message: tr('command.failed', { error: message }) });
+          return false;
+        }
       }
-      const body = payload.status === 'loading' ? tr('view.loading')
-        : payload.status === 'error' ? tr('view.loadFailed', { error: payload.error })
-          : JSON.stringify(payload.view, null, 2);
-      const switches = active === 'controls' && payload.status === 'ready' && payload.view && payload.view.data && Array.isArray(payload.view.data.switches) ? payload.view.data.switches : null;
-      const controls = switches ? h('div', { 'data-engram-controls': '', style: { marginBottom: '12px', maxHeight: '220px', overflow: 'auto' } },
-        ...switches.map((sw) => h('div', { key: sw.id, 'data-engram-switch': sw.id, style: { display: 'flex', alignItems: 'center', gap: '8px', padding: '2px 0' } },
-          h('span', { style: { minWidth: '240px', fontSize: '12px' } }, sw.id + ' = ' + String(sw.enabled)),
-          h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-command': 'controls.setEnabled:' + sw.id, onClick: () => runCommand('controls.setEnabled', { id: sw.id, enabled: !sw.enabled }) }, sw.enabled ? tr('action.disable') : tr('action.enable')),
-          sw.override !== null && sw.override !== undefined ? h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-command': 'controls.clearOverride:' + sw.id, onClick: () => runCommand('controls.clearOverride', { id: sw.id }) }, tr('action.clearOverride')) : null))) : null;
-      const itemData = active === 'inbox' && payload.status === 'ready' && payload.view && payload.view.data && Array.isArray(payload.view.data.items) ? payload.view.data.items : null;
-      const actionUI = itemData ? h('div', { 'data-engram-action-items': '', style: { marginBottom: '12px' } },
-        h('label', { style: { display: 'block', fontSize: '12px', marginBottom: '6px' } }, tr('reviewer.scope') + ' ', h('input', { type: 'text', value: reviewer, 'data-engram-reviewer': '', placeholder: tr('reviewer.placeholder'), onChange: (event) => setReviewer(event && event.target ? event.target.value : ''), style: { color: THEME.text, background: THEME.raised, border: '1px solid ' + THEME.border, borderRadius: '4px', padding: '2px 6px' } })),
-        ...itemData.map((item) => {
-          if (item.typeId === 'skill.entry') {
-            return h('div', { key: item.id, 'data-engram-item': item.id, 'data-engram-skill-review-hint': item.id, style: { padding: '6px 0', borderTop: '1px solid ' + THEME.border } },
-              h('div', { style: { fontSize: '12px', marginBottom: '4px' } }, (item.title || item.name || item.id) + ' · ' + item.state),
-              h('div', { style: { fontSize: '12px', color: THEME.muted, marginBottom: '4px' } }, tr('inbox.skill.reviewHint')),
-              h('button', { type: 'button', 'data-engram-goto-skill-review': item.id, onClick: () => { setSkillFocus(item.id); setActive('skill-manager'); } }, tr('inbox.skill.reviewAction')));
-          }
-          const prefix = item.typeId === 'memory.fact' ? 'memory' : item.typeId === 'experience.lesson' ? 'experience' : null;
-          if (!prefix) return null;
-          return h('div', { key: item.id, 'data-engram-item': item.id, style: { padding: '4px 0', borderTop: '1px solid ' + THEME.border } },
-            h('div', { style: { fontSize: '12px', marginBottom: '4px' } }, (item.title || item.name || item.id) + ' · ' + item.state),
-            ...(Array.isArray(item.actions) ? item.actions : []).map((verb) => {
-              const action = prefix + '.' + verb; const needsReviewer = action === 'memory.promote' || action === 'memory.reject';
-              return h('button', { key: verb, type: 'button', disabled: commandState.status === 'running' || (needsReviewer && reviewer.trim().length === 0), 'data-engram-command': action, 'data-engram-node': item.id, title: needsReviewer && reviewer.trim().length === 0 ? tr('reviewer.required') : undefined, onClick: () => runCommand(action, { nodeId: item.id, expectedRevision: item.revision, ...(needsReviewer ? { reviewer: reviewer.trim() } : {}) }), style: { marginRight: '6px' } }, tr('verb.' + verb));
-            }));
-        })) : null;
-
-      const expFieldStyle = { display: 'block', width: '100%', boxSizing: 'border-box', color: THEME.text, background: THEME.raised, border: '1px solid ' + THEME.border, borderRadius: '4px', padding: '4px 6px', marginBottom: '4px' };
-      const expButtonStyle = { marginRight: '6px', marginTop: '4px' };
-      const expDirectory = active === 'inbox' && payload.status === 'ready' && payload.view && payload.view.data && payload.view.data.experience && Array.isArray(payload.view.data.experience.items) ? payload.view.data.experience : null;
-      const expSources = expDirectory && Array.isArray(expDirectory.sources) ? expDirectory.sources : [];
-      const optionsFor = (values, prefix) => values.map((value) => h('option', { key: value, value }, tr(prefix + value)));
-      const experienceUI = expDirectory ? h('section', { 'data-engram-experience-manager': '', style: { marginBottom: '12px', padding: '8px', border: '1px solid ' + THEME.border, borderRadius: '6px' } },
-        h('div', { style: { fontSize: '12px', fontWeight: 600, marginBottom: '4px' } }, tr('experience.title')),
-        expDirectory.items.length ? h('div', { 'data-engram-experience-items': '' },
-          ...expDirectory.items.map((item) => {
-            const targetId = item.id; const targetTitle = item.title || targetId; const mode = expEdit && expEdit.nodeId === targetId ? expEdit.mode : null;
-            const editor = mode ? (() => {
-              if (mode === 'evidence') return h('div', { key: 'experience-editor:' + targetId, 'data-engram-experience-form': 'evidence', style: { marginTop: '4px', padding: '6px', border: '1px dashed ' + THEME.border, borderRadius: '4px' } },
-                h('div', { style: { fontSize: '12px', marginBottom: '4px' } }, tr('experience.evidence.title', { title: targetTitle })),
-                h('label', { style: { display: 'block', fontSize: '12px' } }, tr('experience.evidence.source') + ' ',
-                  h('select', { value: expEdit.sourceId, 'data-engram-experience-field': 'sourceId', disabled: expSources.length === 0, onChange: (event) => setExpEdit({ ...expEdit, sourceId: event && event.target ? event.target.value : '' }), style: expFieldStyle },
-                    ...expSources.map((source) => h('option', { key: source.id, value: source.id }, source.title || source.uri || source.id)))),
-                expSources.length === 0 ? h('div', { 'data-engram-experience-no-sources': '', style: { fontSize: '12px', marginBottom: '4px' } }, tr('experience.evidence.noSources')) : null,
-                h('label', { style: { display: 'block', fontSize: '12px' } }, tr('experience.evidence.stance') + ' ',
-                  h('select', { value: expEdit.stance, 'data-engram-experience-field': 'stance', onChange: (event) => setExpEdit({ ...expEdit, stance: event && event.target ? event.target.value : 'supports' }), style: expFieldStyle }, ...optionsFor(['supports', 'contradicts', 'context'], 'stance.'))),
-                ...['excerpt', 'independenceKey', 'actor'].map((key) => h(key === 'excerpt' ? 'textarea' : 'input', { key, type: key === 'excerpt' ? undefined : 'text', value: expEdit[key], 'data-engram-experience-field': key, placeholder: tr('experience.evidence.' + (key === 'independenceKey' ? 'independence' : key)), 'aria-label': tr('experience.evidence.' + (key === 'independenceKey' ? 'independence' : key)), onChange: (event) => setExpEdit({ ...expEdit, [key]: event && event.target ? event.target.value : '' }), style: expFieldStyle })),
-                h('button', { type: 'button', disabled: commandState.status === 'running' || !expEdit.sourceId, 'data-engram-command': 'experience.attachEvidence', 'data-engram-node': targetId, onClick: async () => { const input = { nodeId: targetId, sourceId: expEdit.sourceId, stance: expEdit.stance }; if (expEdit.excerpt.trim()) input.excerpt = expEdit.excerpt.trim(); if (expEdit.independenceKey.trim()) input.independenceKey = expEdit.independenceKey.trim(); if (expEdit.actor.trim()) input.actor = expEdit.actor.trim(); const ok = await runCommand('experience.attachEvidence', input); if (ok) setExpEdit(null); }, style: expButtonStyle }, tr('experience.evidence.save')),
-                h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-command': 'experience.attachEvidence.cancel', onClick: () => setExpEdit(null), style: expButtonStyle }, tr('experience.cancel')));
-              return h('div', { key: 'experience-editor:' + targetId, 'data-engram-experience-form': 'outcome', style: { marginTop: '4px', padding: '6px', border: '1px dashed ' + THEME.border, borderRadius: '4px' } },
-                h('div', { style: { fontSize: '12px', marginBottom: '4px' } }, tr('experience.outcome.title', { title: targetTitle })),
-                h('label', { style: { display: 'block', fontSize: '12px' } }, tr('experience.outcome.label') + ' ',
-                  h('select', { value: expEdit.outcome, 'data-engram-experience-field': 'outcome', onChange: (event) => setExpEdit({ ...expEdit, outcome: event && event.target ? event.target.value : 'helped' }), style: expFieldStyle }, ...optionsFor(['helped', 'hurt', 'neutral'], 'outcome.'))),
-                ...['note', 'actor'].map((key) => h(key === 'note' ? 'textarea' : 'input', { key, type: key === 'note' ? undefined : 'text', value: expEdit[key], 'data-engram-experience-field': key, placeholder: tr('experience.outcome.' + key), 'aria-label': tr('experience.outcome.' + key), onChange: (event) => setExpEdit({ ...expEdit, [key]: event && event.target ? event.target.value : '' }), style: expFieldStyle })),
-                h('button', { type: 'button', disabled: commandState.status === 'running' || !expEdit.outcome, 'data-engram-command': 'experience.recordOutcome', 'data-engram-node': targetId, onClick: async () => { const input = { nodeId: targetId, outcome: expEdit.outcome }; if (expEdit.note.trim()) input.note = expEdit.note.trim(); if (expEdit.actor.trim()) input.actor = expEdit.actor.trim(); const ok = await runCommand('experience.recordOutcome', input); if (ok) setExpEdit(null); }, style: expButtonStyle }, tr('experience.outcome.save')),
-                h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-command': 'experience.recordOutcome.cancel', onClick: () => setExpEdit(null), style: expButtonStyle }, tr('experience.cancel')));
-            })() : null;
-            return h('div', { key: 'experience:' + targetId, 'data-engram-experience-item': targetId, style: { padding: '4px 0', borderTop: '1px solid ' + THEME.border } },
-              h('div', { style: { fontSize: '12px', marginBottom: '4px' } }, targetTitle + ' · ' + item.state + (item.lastOutcome ? ' · ' + tr('outcome.' + item.lastOutcome) : '')),
-              h('div', { 'data-engram-experience-counts': targetId, style: { fontSize: '12px', marginBottom: '4px' } }, tr('experience.counts', { evidence: item.evidenceCount, feedback: item.feedbackCount })),
-              h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-experience-action': 'evidence', 'data-engram-node': targetId, onClick: () => setExpEdit({ mode: 'evidence', nodeId: targetId, sourceId: expSources[0] ? expSources[0].id : '', stance: 'supports', excerpt: '', independenceKey: '', actor: '' }), style: expButtonStyle }, tr('experience.addEvidence')),
-              h('button', { type: 'button', disabled: commandState.status === 'running', 'data-engram-experience-action': 'outcome', 'data-engram-node': targetId, onClick: () => setExpEdit({ mode: 'outcome', nodeId: targetId, outcome: 'helped', note: '', actor: '' }), style: expButtonStyle }, tr('experience.addOutcome')),
-              editor);
-          })) : h('div', { 'data-engram-experience-empty': '', style: { fontSize: '12px', marginBottom: '4px' } }, tr('experience.empty')),
-        h('div', { 'data-engram-experience-source-form': '', style: { marginTop: '8px', padding: '6px', border: '1px solid ' + THEME.border, borderRadius: '4px' } },
-          h('div', { style: { fontSize: '12px', fontWeight: 600, marginBottom: '4px' } }, tr('experience.source.title')),
-          ...['kind', 'uri', 'title'].map((key) => h('input', { key, type: 'text', value: sourceDraft[key], 'data-engram-experience-source-field': key, placeholder: tr(key === 'title' ? 'experience.source.label' : 'experience.source.' + key), 'aria-label': tr(key === 'title' ? 'experience.source.label' : 'experience.source.' + key), onChange: (event) => setSourceDraft({ ...sourceDraft, [key]: event && event.target ? event.target.value : '' }), style: expFieldStyle })),
-          h('button', { type: 'button', disabled: commandState.status === 'running' || !sourceDraft.kind.trim(), 'data-engram-command': 'experience.addSource', onClick: async () => { const input = { kind: sourceDraft.kind.trim() }; if (sourceDraft.uri.trim()) input.uri = sourceDraft.uri.trim(); if (sourceDraft.title.trim()) input.title = sourceDraft.title.trim(); const ok = await runCommand('experience.addSource', input); if (ok) setSourceDraft({ kind: 'conversation', uri: '', title: '' }); }, style: expButtonStyle }, tr('experience.source.save')))) : null;
       const view = payload.status === 'ready' && payload.view ? payload.view : null;
       const workbenchData = view && view.enabled !== false && view.data ? view.data : null;
       const starSwitchMap = {}; if (view && Array.isArray(view.starSwitches)) for (const sw of view.starSwitches) starSwitchMap[sw.id] = sw.enabled;
-      const busy = commandState.status === 'running'; let workbench = null;
-      if (payload.status === 'loading') workbench = h(EmptyState, null, tr('view.loading'));
-      else if (payload.status === 'error') workbench = h(EmptyState, null, h('div', null, tr('view.loadFailed', { error: String(payload.error) })), h('button', { type: 'button', style: { marginTop: '10px' }, onClick: () => setRefreshKey(refreshKey + 1) }, tr('ui.retry')));
-      else if (view && view.enabled === false) workbench = h(EmptyState, null, tr('view.disabled'));
+      const activeTitleKey = WORKBENCHES.find(([id]) => id === active)[1];
+      const activeTitle = tr(activeTitleKey);
+      let workbench = null;
+      if (payload.status === 'loading') workbench = WbSkeleton({ active });
+      else if (payload.status === 'error') workbench = h('div', { className: 'wb-page' }, WbPageHeader({ title: activeTitle }), WbPageError({ error: payload.error, onRetry: () => setRefreshKey(refreshKey + 1) }));
+      else if (view && view.enabled === false) workbench = h('div', { className: 'wb-page', 'data-engram-view-disabled': active }, WbPageHeader({ title: activeTitle }),
+        h('div', { className: 'wb-empty' }, h('strong', null, tr('view.disabled')), view.reason ? h('div', null, tr('wb.disabled.reason', { reason: String(view.reason) })) : null,
+          active === 'controls' ? h('p', { className: 'wb-meta' }, tr('wb.disabled.self')) : h('div', { style: { marginTop: '10px' } }, h('button', { type: 'button', className: 'ew-btn', 'data-engram-open-controls': '', onClick: () => requestTab('controls') }, tr('wb.disabled.gotoControls')))));
       else if (active === 'star-map') workbench = h(StarMapPanel, { data: workbenchData || {}, switchMap: starSwitchMap, busy, onToggle: (id, enabled) => runCommand('controls.setEnabled', { id, enabled }) });
       else if (active === 'knowledge-tree') workbench = h(KnowledgeTreePanel, { data: workbenchData || {} });
-      else if (active === 'inbox') workbench = h('div', null, h(PanelHeader, { title: tr('workbench.inbox'), description: tr('inbox.description') }), h(InboxSummary, { data: workbenchData || {} }), (workbenchData && Array.isArray(workbenchData.items) && workbenchData.items.length > 0) ? actionUI : h('div', { className: 'engram-muted', style: { marginBottom: '12px' } }, tr('inbox.empty')), experienceUI);
-      else if (active === 'skill-manager') workbench = h(SkillStudioPanel, { data: workbenchData || {}, external: view && view.external ? view.external : null, busy, onCommand: runCommand, reviewer, onReviewerChange: setReviewer, focusId: skillFocus });
+      else if (active === 'inbox') workbench = h(InboxPanel, { data: workbenchData || {}, busy, onCommand: runCommand, reviewer, onReviewerChange: setReviewer, onOpenSkill: openSkill });
+      else if (active === 'skill-manager') workbench = h(SkillStudioPanel, { data: workbenchData || {}, external: view && view.external ? view.external : null, busy, onCommand: runCommand, reviewer, onReviewerChange: setReviewer, focusId: skillFocus, onFocusConsumed: () => setSkillFocus(null), guardRef });
       else if (active === 'runtime-trace') workbench = h(TracePanel, { data: workbenchData || {} });
       else if (active === 'controls') workbench = h(ControlsPanel, { data: workbenchData || {}, busy, onCommand: runCommand });
-      return h('section', { 'data-engram-client': 'bound', 'data-engram-theme': 'dsh-alias-tokens', className: 'engram-shell' },
+      const guardUI = pendingNav ? h('div', { className: 'wb-notice wb-error', role: 'alert', 'data-engram-nav-guard': pendingNav.kind, style: { marginBottom: '12px' } },
+        h('div', null, tr('wb.guard.prompt')),
+        h('div', { className: 'wb-inline', style: { marginTop: '9px' } },
+          h('button', { type: 'button', className: 'ew-btn ew-btn-primary', 'data-engram-nav-discard-yes': '', onClick: confirmDiscard }, tr('wb.guard.discard')),
+          h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', 'data-engram-nav-discard-no': '', onClick: () => setPendingNav(null) }, tr('wb.guard.cancel')))) : null;
+      const refreshBanner = payload.status === 'ready' && payload.refreshError ? h('div', { className: 'wb-notice wb-error', role: 'alert', 'data-engram-refresh-error': '', style: { marginBottom: '10px' } }, tr('view.refreshFailed', { error: String(payload.refreshError) }), ' ', h('button', { type: 'button', className: 'ew-btn', 'data-engram-refresh-retry': '', onClick: requestRefresh }, tr('ui.retry'))) : null;
+      return h('section', { 'data-engram-client': 'bound', 'data-engram-theme': 'dsh-alias-tokens', className: 'engram-shell', 'aria-busy': busy ? 'true' : 'false' },
         h('style', { key: 'engram-theme-tokens' }, THEME_CSS + '\n' + WORKBENCH_CSS),
-        h('div', { className: 'engram-hero' }, h('div', null, h('div', { className: 'engram-overline' }, h('span', { style: { display: 'inline-flex', width: '18px', height: '18px', alignItems: 'center', justifyContent: 'center', borderRadius: '5px', fontSize: '11px', fontWeight: 700, border: '1px solid ' + THEME.borderStrong } }, 'E'), tr('ui.badge')), h('h1', { className: 'engram-title' }, 'Engram'), h('p', { className: 'engram-subtitle' }, tr('shell.subtitle'))), h('button', { type: 'button', disabled: payload.status === 'loading', onClick: () => setRefreshKey(refreshKey + 1) }, tr('ui.refresh'))),
-        h('div', { role: 'tablist', className: 'engram-tabs', 'aria-label': 'Engram' }, ...WORKBENCHES.map(([id, title]) => h('button', { key: id, type: 'button', role: 'tab', className: 'engram-tab', 'aria-selected': active === id ? 'true' : 'false', onClick: () => selectWorkbench(id) }, tr(title)))),
-        h('div', { className: 'engram-scroll', 'data-engram-scroll': '' }, h('div', { role: 'tabpanel', className: 'engram-workbench', 'data-engram-view-status': payload.status, 'aria-label': tr(WORKBENCHES.find(([id]) => id === active)[1]) }, h('div', { role: 'status', 'aria-live': 'polite', 'data-engram-command-status': commandState.status, style: { display: commandState.message ? 'block' : 'none', fontSize: '12px', marginBottom: '10px', color: commandState.status === 'error' ? THEME.accent : THEME.muted } }, commandState.message), workbench)));
+        h('div', { className: 'engram-hero' }, h('div', null, h('div', { className: 'engram-overline' }, h('span', { style: { display: 'inline-flex', width: '18px', height: '18px', alignItems: 'center', justifyContent: 'center', borderRadius: '5px', fontSize: '11px', fontWeight: 700, border: '1px solid ' + THEME.borderStrong } }, 'E'), tr('ui.badge')), h('h1', { className: 'engram-title' }, 'Engram'), h('p', { className: 'engram-subtitle' }, tr('shell.subtitle'))), h('button', { type: 'button', disabled: payload.status === 'loading' || busy || !!pendingNav, 'data-engram-refresh': '', onClick: requestRefresh }, tr('ui.refresh'))),
+        h('div', { role: 'tablist', className: 'engram-tabs', 'aria-label': 'Engram' }, ...WORKBENCHES.map(([id, title]) => h('button', { key: id, type: 'button', role: 'tab', className: 'engram-tab', disabled: busy || !!pendingNav, 'aria-selected': active === id ? 'true' : 'false', onClick: () => requestTab(id) }, tr(title)))),
+        h('div', { className: 'engram-scroll', 'data-engram-scroll': '' }, h('div', { role: 'tabpanel', className: 'engram-workbench', 'data-engram-view-status': payload.status, 'aria-busy': busy || payload.refreshing ? 'true' : 'false', 'aria-label': activeTitle },
+          h('div', { role: 'status', 'aria-live': 'polite', 'data-engram-command-status': commandState.status, style: { display: commandState.message ? 'block' : 'none', fontSize: '12px', marginBottom: '10px', color: commandState.status === 'error' ? THEME.accent : THEME.muted } }, commandState.message),
+          payload.refreshing ? h('div', { className: 'wb-meta', 'data-engram-refreshing': '', style: { marginBottom: '8px' } }, tr('view.refreshing')) : null,
+          refreshBanner, guardUI, workbench)));
     }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {

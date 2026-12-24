@@ -40,7 +40,7 @@ export function createViewResource({ getRuntime, external = {} }) {
     let name; let nodeId = null;
     try { const url = new URL(request.url); name = url.searchParams.get('name'); nodeId = url.searchParams.get('nodeId'); } catch { return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_URL' }); }
     if (!name || !WORKBENCH_VIEWS.has(name)) return json(400, { ok: false, error: 'ENGRAM_VIEW_UNKNOWN' });
-    if (nodeId !== null && (name !== 'skill-manager' || nodeId.trim().length === 0)) return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_OPTIONS' });
+    if (nodeId !== null && ((name !== 'skill-manager' && name !== 'knowledge-tree') || nodeId.trim().length === 0)) return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_OPTIONS' });
     try {
       const rt = await getRuntime();
       if (!rt) return json(503, { ok: false, error: 'ENGRAM_RUNTIME_NOT_READY' });

@@ -188,3 +188,20 @@ test('skill-manager reads provenance written by a real sleep run through the sle
   assert.equal(detail.provenance.origin, 'sleep'); assert.equal(detail.provenance.sourceId, 'session'); assert.equal(detail.provenance.batchId, 'batch-live'); assert.equal(detail.provenance.itemIndex, 0); assert.equal(detail.provenance.kind, 'skill'); assert.equal(detail.provenance.status, 'created'); assert.equal(typeof detail.provenance.dedupeKey, 'string'); assert.ok(detail.provenance.createdAt);
   assert.match(detail.body, /SLEEP_REAL_MARKER/);
 });
+
+test('knowledge-tree nodeId route passes read-only detail while unsupported views still reject nodeId', async (t) => {
+  const root = fs.mkdtempSync(path.join(TMP, 'engram-tree-detail-'));
+  const rt = await createEngramRuntime({ dataRoot: root });
+  t.after(async () => { try { await rt.dispose(); } catch {} try { fs.rmSync(root, { recursive: true, force: true }); } catch {} });
+  const memory = rt.services.memoryPack.capture({ text: 'ROUTE_NODE_DETAIL_MARKER', title: 'Route Node', theme: 'route-test' });
+  const resource = createViewResource({ getRuntime: async () => rt });
+  let response = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=knowledge-tree'));
+  assert.equal(response.status, 200); let json = await response.json(); assert.equal(json.view.enabled, true);
+  assert.equal(json.view.data.totalNodes, 1); assert.equal(Object.hasOwn(json.view.data, 'detail'), false); assert.equal(Object.hasOwn(json.view.data, 'edges'), true);
+  response = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=knowledge-tree&nodeId=' + encodeURIComponent(memory.id)));
+  assert.equal(response.status, 200); json = await response.json(); assert.equal(json.view.data.detail.id, memory.id); assert.equal(json.view.data.detail.shape, 'octahedron');
+  assert.equal(json.view.data.detail.data.text, 'ROUTE_NODE_DETAIL_MARKER'); assert.deepEqual(json.view.data.detail.relations, []);
+  const bad = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=controls&nodeId=' + encodeURIComponent(memory.id))); assert.equal(bad.status, 400);
+  const empty = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=knowledge-tree&nodeId=')); assert.equal(empty.status, 400);
+  const missing = await resource(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=knowledge-tree&nodeId=missing-node')); assert.equal(missing.status, 500);
+});

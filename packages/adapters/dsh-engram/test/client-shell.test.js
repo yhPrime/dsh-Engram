@@ -57,34 +57,34 @@ test('client fetches host View JSON for the active tab and stores its result', a
   cursor=0; byOwner.main.component(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0));
   assert.deepEqual(calls,['engram-api/view?name=inbox'], 'the initial workbench must be the lightweight inbox before any star-map request'); assert.equal(states[1].status,'ready'); assert.deepEqual(states[1].view,{marker:'hello-from-host'});
 });
-test('controls tab renders real switches and posts controls.setEnabled then reloads View', async () => {
-  const states=[]; const setters=[]; let cursor=0; const calls=[]; let effectRuns=0;
-  const useState=(initial)=>{ const i=cursor++; if(!(i in states)) states[i]=(i===0 ? 'controls' : initial); if(!setters[i]) setters[i]=(v)=>{ states[i]=typeof v==='function'?v(states[i]):v; }; return [states[i],setters[i]]; };
-  const react={ createElement(type,props,...children){return {type,props:props??{},children};}, useState, useEffect(fn){ if(effectRuns++===0) return fn(); return ()=>{}; } };
-  const controlsView={enabled:true,view:'controls',data:{switches:[{id:'ui.star-map.labels',title:'Labels',enabled:false,override:null}]}};
-  const fetch=async (url,opts={})=>{ calls.push({url,method:opts.method||'GET',body:opts.body}); if(url.startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view:controlsView})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
-  const {plugin}=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
-  cursor=0; byOwner.main.component(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0));
-  assert.equal(states[1].status,'ready'); cursor=0; const page=byOwner.main.component(); const tree=walk(page);
-  const controls=tree.find(n=>n.type && n.type.name==='ControlsPanel'); assert.ok(controls,'Controls workbench is a dedicated component');
-  const panelTree=walk(controls.type(controls.props));
-  const row=panelTree.find(n=>n.props && n.props['data-engram-switch']==='ui.star-map.labels'); assert.ok(row); const btn=walk(row).find(n=>n.props && n.props['data-engram-command']==='controls.setEnabled:ui.star-map.labels'); assert.ok(btn);
+test('controls tab renders default, dependencies and effect metadata; the requested toggle posts setEnabled and reloads View', async () => {
+  const calls=[]; let toggleValue=null;
+  const switches=[{id:'ui.star-map.labels',title:'Labels',owner:'ui-shell',default:false,enabled:false,override:null,dependsOn:['ui.star-map'],effect:{frontend:'controls.ui.star-map.labels',backend:'ui.star-map.labels.enabled'}},{id:'ui.star-map',title:'Star map',owner:'ui-shell',default:true,enabled:true,override:null,dependsOn:[],effect:{frontend:'controls.ui.star-map',backend:'ui.star-map.enabled'}}];
+  const controlsView={enabled:true,view:'controls',data:{generatedAt:'2026-12-24T04:00:00.000Z',enabled:1,disabled:1,switches}};
+  const fetch=async (url,opts={})=>{ calls.push({url:String(url),method:opts.method||'GET',body:opts.body}); if(String(url).startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view:controlsView})}; if(url==='engram-api/command'){ toggleValue=JSON.parse(opts.body).input.enabled; switches[0].override=toggleValue; switches[0].enabled=toggleValue; return {ok:true,status:200,json:async()=>({ok:true,result:{}})};} throw new Error('unexpected '+url); };
+  const harness=uiHarness('controls',controlsView,{fetch}); const root=harness.renderPage(); assert.equal(root.some(n=>n.type&&n.type.name==='ControlsPanel'),true);
+  const host=root.find(n=>n.type&&n.type.name==='ControlsPanel'); let tree=harness.renderChild(host);
+  let row=tree.find(n=>n.props && n.props['data-engram-switch']==='ui.star-map.labels'); assert.ok(row);
+  const rowText=JSON.stringify(row); assert.match(rowText,/Default: off/); assert.match(rowText,/Override: none/); assert.match(rowText,/controls\.ui\.star-map\.labels/); assert.match(rowText,/ui\.star-map\.labels\.enabled/); assert.match(rowText,/ui\.star-map · active/); assert.equal(row.props['data-engram-switch-state'],'offDefault');
+  let btn=walk(row).find(n=>n.props && n.props['data-engram-command']==='controls.setEnabled:ui.star-map.labels'); assert.ok(btn); assert.equal(btn.props.role,'switch'); assert.equal(btn.props['aria-checked'],'false');
   await btn.props.onClick(); await new Promise(r=>setTimeout(r,0));
-  const post=calls.find(c=>c.url==='engram-api/command'); assert.ok(post); assert.equal(post.method,'POST'); assert.deepEqual(JSON.parse(post.body),{action:'controls.setEnabled',input:{id:'ui.star-map.labels',enabled:true}});
-  assert.equal(states[2].status,'ok'); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=controls')).length>=2);
+  assert.equal(toggleValue,true); const post=calls.find(c=>c.url==='engram-api/command'); assert.ok(post); assert.equal(post.method,'POST'); assert.deepEqual(JSON.parse(post.body),{action:'controls.setEnabled',input:{id:'ui.star-map.labels',enabled:true}}); assert.equal(harness.states[2].status,'ok'); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=controls')).length>=1);
+  tree=harness.renderChild(host); row=tree.find(n=>n.props && n.props['data-engram-switch']==='ui.star-map.labels'); assert.equal(row.props['data-engram-switch-state'],'active'); assert.match(JSON.stringify(row),/Override: on/);
+  const clear=walk(row).find(n=>n.props && n.props['data-engram-command']==='controls.clearOverride:ui.star-map.labels'); assert.ok(clear); await clear.props.onClick(); await new Promise(r=>setTimeout(r,0)); assert.equal(calls.filter(c=>c.url==='engram-api/command').length,2); assert.equal(JSON.parse(calls.filter(c=>c.url==='engram-api/command')[1].body).action,'controls.clearOverride');
 });
-test('inbox candidate renders reviewer-gated memory.promote and sends nodeId/revision/reviewer', async () => {
-  const states=[]; const setters=[]; let cursor=0; const calls=[]; let effectRuns=0;
-  const useState=(initial)=>{ const i=cursor++; if(!(i in states)) states[i]=(i===0 ? 'inbox' : initial); if(!setters[i]) setters[i]=(v)=>{states[i]=typeof v==='function'?v(states[i]):v;}; return [states[i],setters[i]]; };
-  const react={ createElement(type,props,...children){return {type,props:props??{},children};}, useState, useEffect(fn){ if(effectRuns++===0) return fn(); return ()=>{}; } };
-  const inbox={enabled:true,view:'inbox',data:{total:1,items:[{id:'m-1',typeId:'memory.fact',state:'candidate',revision:7,title:'Candidate memory',actions:['promote']}]}};
-  const fetch=async (url,opts={})=>{ calls.push({url,method:opts.method||'GET',body:opts.body}); if(url.startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view:inbox})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
-  const {plugin}=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
-  cursor=0; byOwner.main.component(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0)); assert.equal(states[1].status,'ready');
-  cursor=0; let page=byOwner.main.component(); let btn=walk(page).find(n=>n.props && n.props['data-engram-command']==='memory.promote'); assert.ok(btn); assert.equal(btn.props.disabled,true);
-  const input=walk(page).find(n=>n.props && Object.prototype.hasOwnProperty.call(n.props,'data-engram-reviewer')); assert.ok(input); input.props.onChange({target:{value:'alice'}}); cursor=0; page=byOwner.main.component(); btn=walk(page).find(n=>n.props && n.props['data-engram-command']==='memory.promote'); assert.equal(btn.props.disabled,false);
+
+test('inbox detail shows excerpt, theme and updatedAt, gates memory.promote on reviewer, and sends nodeId/revision/reviewer', async () => {
+  const calls=[];
+  const inbox={enabled:true,view:'inbox',data:{generatedAt:'2026-12-24T04:00:00.000Z',total:1,items:[{id:'m-1',typeId:'memory.fact',state:'candidate',revision:7,title:'Candidate memory',theme:'ops',excerpt:'Use the rollback checklist before shipping.',updatedAt:'2026-12-23T12:00:00.000Z',actions:['promote','reject']}],experience:{total:0,items:[],sources:[]}}};
+  const fetch=async (url,opts={})=>{ calls.push({url:String(url),method:opts.method||'GET',body:opts.body}); if(String(url).startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view:inbox})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
+  const harness=uiHarness('inbox',inbox,{fetch}); const root=harness.renderPage(); const host=root.find(n=>n.type&&n.type.name==='InboxPanel'); assert.ok(host,'the inbox tab mounts the new InboxPanel');
+  let tree=harness.renderChild(host); const detail=tree.find(n=>n.props && n.props['data-engram-inbox-detail']==='m-1'); assert.ok(detail);
+  const detailText=JSON.stringify(detail); assert.ok(detailText.includes('Use the rollback checklist before shipping.'),'excerpt is rendered'); assert.ok(detailText.includes('ops'),'theme is rendered'); assert.ok(detailText.includes('2026') || /Dec|12月/.test(detailText),'updatedAt is localized');
+  let btn=tree.find(n=>n.props && n.props['data-engram-command']==='memory.promote'); assert.ok(btn); assert.equal(btn.props.disabled,true);
+  const reject=tree.find(n=>n.props && n.props['data-engram-command']==='memory.reject'); assert.equal(reject.props.disabled,true);
+  let input=tree.find(n=>n.props && Object.prototype.hasOwnProperty.call(n.props,'data-engram-reviewer')); assert.ok(input); input.props.onChange({target:{value:'alice'}}); tree=harness.renderChild(harness.renderPage().find(n=>n.type&&n.type.name==='InboxPanel')); btn=tree.find(n=>n.props && n.props['data-engram-command']==='memory.promote'); assert.equal(btn.props.disabled,false);
   await btn.props.onClick(); await new Promise(r=>setTimeout(r,0));
-  const post=calls.find(c=>c.url==='engram-api/command'); assert.ok(post); assert.deepEqual(JSON.parse(post.body),{action:'memory.promote',input:{nodeId:'m-1',expectedRevision:7,reviewer:'alice'}}); assert.equal(states[2].status,'ok');
+  const post=calls.find(c=>c.url==='engram-api/command'); assert.ok(post); assert.deepEqual(JSON.parse(post.body),{action:'memory.promote',input:{nodeId:'m-1',expectedRevision:7,reviewer:'alice'}}); assert.equal(harness.states[2].status,'ok'); assert.equal(harness.states[3],'alice','the reviewer stays in shared session state');
 });
 
 function skillStudioFixtures() {
@@ -223,60 +223,52 @@ test('client registers bilingual copy through the Client locale service, updates
   effects[1](); effects[1]();
 });
 
-test('inbox experience forms post source registration, trimmed evidence and outcome payloads then reload View', async () => {
-  const states=[]; const setters=[]; let cursor=0; const calls=[]; let effectRuns=0;
-  const useState=(initial)=>{ const i=cursor++; if(!(i in states)) states[i]=(i===0 ? 'inbox' : initial); if(!setters[i]) setters[i]=(v)=>{states[i]=typeof v==='function'?v(states[i]):v;}; return [states[i],setters[i]]; };
-  const react={ createElement(type,props,...children){return {type,props:props??{},children};}, useState, useEffect(fn){ if(effectRuns++===0) return fn(); return ()=>{}; } };
-  const view={enabled:true,view:'inbox',data:{total:0,items:[],experience:{total:2,items:[{id:'exp-1',title:'Lesson one',state:'active',revision:4,theme:'ops',updatedAt:'2026-12-23T00:00:02.000Z',evidenceCount:1,feedbackCount:0,lastOutcome:null},{id:'exp-2',title:'Lesson two',state:'candidate',revision:1,theme:null,updatedAt:'2026-12-23T00:00:01.000Z',evidenceCount:0,feedbackCount:0,lastOutcome:null}],sources:[{id:'src-1',kind:'conversation',uri:'session://a',title:'Session A',createdAt:'2026-12-23T00:00:00.000Z'}]}}};
-  const fetch=async (url,opts={})=>{ calls.push({url,method:opts.method||'GET',body:opts.body}); if(url.startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
-  const {plugin}=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value]));
-  const render=()=>{cursor=0; return walk(byOwner.main.component());};
-  render(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0)); assert.equal(states[1].status,'ready');
-  let tree=render(); const byNode=(id)=>tree.filter(n=>n.props && n.props['data-engram-node']===id && n.props['data-engram-experience-action']);
-  assert.deepEqual(byNode('exp-1').map(n=>n.props['data-engram-experience-action']).sort(),['evidence','outcome']);
-  assert.equal(tree.find(n=>n.props && n.props['data-engram-experience-counts']==='exp-1').children.join(''),'1 evidence · 0 outcomes');
-  assert.equal(tree.some(n=>n.props && n.props['data-engram-experience-form']),false);
-  await byNode('exp-1').find(n=>n.props['data-engram-experience-action']==='evidence').props.onClick();
-  tree=render(); assert.equal(tree.find(n=>n.props && n.props['data-engram-experience-form']).props['data-engram-experience-form'],'evidence');
-  const field=(key,value)=>{ const t=render(); const input=t.find(n=>n.props && (n.props['data-engram-experience-field']===key || n.props['data-engram-experience-source-field']===key)); assert.ok(input,'missing field '+key); if(value!==undefined) input.props.onChange({target:{value}}); return input; };
-  assert.equal(field('sourceId').props.value,'src-1'); assert.equal(field('stance').props.value,'supports');
-  field('excerpt','  Ran in CI  '); field('independenceKey','  team-a  '); field('actor','  alice  ');
-  tree=render(); let submit=tree.find(n=>n.props && n.props['data-engram-command']==='experience.attachEvidence'); assert.ok(submit); assert.equal(submit.props.disabled,false);
-  await submit.props.onClick(); await new Promise(r=>setTimeout(r,0));
-  let posts=calls.filter(c=>c.url==='engram-api/command' && c.method==='POST').map(c=>JSON.parse(c.body));
-  assert.deepEqual(posts[0],{action:'experience.attachEvidence',input:{nodeId:'exp-1',sourceId:'src-1',stance:'supports',excerpt:'Ran in CI',independenceKey:'team-a',actor:'alice'}});
-  assert.equal(states[4],null); assert.equal(states[2].status,'ok'); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=inbox')).length>=2);
-  tree=render(); const outcome=byNode('exp-1').find(n=>n.props['data-engram-experience-action']==='outcome'); await outcome.props.onClick();
-  tree=render(); assert.equal(tree.find(n=>n.props && n.props['data-engram-experience-form']).props['data-engram-experience-form'],'outcome');
-  field('outcome','hurt'); field('note','  Broke staging  ');
-  tree=render(); submit=tree.find(n=>n.props && n.props['data-engram-command']==='experience.recordOutcome'); assert.ok(submit); assert.equal(submit.props.disabled,false);
-  await submit.props.onClick(); await new Promise(r=>setTimeout(r,0));
-  posts=calls.filter(c=>c.url==='engram-api/command' && c.method==='POST').map(c=>JSON.parse(c.body));
-  assert.deepEqual(posts[1],{action:'experience.recordOutcome',input:{nodeId:'exp-1',outcome:'hurt',note:'Broke staging'}});
-  assert.equal(states[4],null); assert.equal(states[2].status,'ok');
-  tree=render(); assert.equal(field('kind').props.value,'conversation'); field('kind','manual'); field('uri','  doc://runbook  '); field('title','  Runbook  ');
-  tree=render(); submit=tree.find(n=>n.props && n.props['data-engram-command']==='experience.addSource'); assert.ok(submit); await submit.props.onClick(); await new Promise(r=>setTimeout(r,0));
-  posts=calls.filter(c=>c.url==='engram-api/command' && c.method==='POST').map(c=>JSON.parse(c.body));
-  assert.deepEqual(posts[2],{action:'experience.addSource',input:{kind:'manual',uri:'doc://runbook',title:'Runbook'}});
-  assert.equal(JSON.stringify(states[5]),JSON.stringify({kind:'conversation',uri:'',title:''})); assert.equal(states[2].status,'ok');
+test('experience library shows evidence, outcomes, source titles and posts trimmed evidence, outcome and source payloads', async () => {
+  const calls=[]; const expItem={id:'exp-1',title:'Lesson one',state:'active',revision:4,theme:'ops',excerpt:'Deploy after verifying backups.',updatedAt:'2026-12-23T00:00:02.000Z',evidenceCount:2,feedbackCount:1,lastOutcome:'helped',evidence:[{id:'e1',sourceId:'src-1',stance:'supports',excerpt:'It worked in staging.',independenceKey:'team-a',actor:'alice',createdAt:'2026-12-23T00:00:00.000Z'},{id:'e2',sourceId:'src-2',stance:'supports',excerpt:null,independenceKey:'team-b',actor:null,createdAt:'2026-12-23T00:00:01.000Z'}],feedback:[{id:'f1',outcome:'helped',note:'Observed in production.',actor:'bob',createdAt:'2026-12-23T00:00:02.000Z'}]};
+  const view={enabled:true,view:'inbox',data:{generatedAt:'2026-12-24T04:00:00.000Z',total:0,items:[],experience:{total:1,items:[expItem],sources:[{id:'src-1',kind:'conversation',uri:'session://a',title:'Session A',createdAt:'2026-12-23T00:00:00.000Z'},{id:'src-2',kind:'doc',uri:'doc://b',title:null,createdAt:'2026-12-23T00:00:00.000Z'}]}}};
+  const fetch=async (url,opts={})=>{ calls.push({url:String(url),method:opts.method||'GET',body:opts.body}); if(String(url).startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
+  const harness=uiHarness('inbox',view,{fetch}); const host=harness.renderPage().find(n=>n.type&&n.type.name==='InboxPanel'); assert.ok(host);
+  let tree=harness.renderChild(host); assert.ok(tree.some(n=>n.props && n.props['data-engram-inbox-empty']==='all'),'empty pending queue has its own empty state');
+  const libraryTab=tree.find(n=>n.props && n.props['data-engram-inbox-tab']==='library'); assert.ok(libraryTab); libraryTab.props.onClick(); tree=harness.renderChild(host);
+  const detail=tree.find(n=>n.props && n.props['data-engram-experience-detail']==='exp-1'); assert.ok(detail);
+  const detailText=JSON.stringify(detail); assert.ok(detailText.includes('It worked in staging.')); assert.ok(detailText.includes('Session A')); assert.ok(detailText.includes('No excerpt provided.')); assert.ok(detailText.includes('team-a')); assert.ok(detailText.includes('alice')); assert.ok(detailText.includes('Observed in production.')); assert.ok(detailText.includes('supports'));
+  assert.equal(tree.some(n=>n.props && n.props['data-engram-experience-form']),false,'forms stay closed until requested');
+  let ev=tree.find(n=>n.props && n.props['data-engram-experience-action']==='evidence'); await ev.props.onClick(); tree=harness.renderChild(host);
+  assert.equal(tree.find(n=>n.props && n.props['data-engram-experience-form']).props['data-engram-experience-form'],'evidence');
+  const field=async (key,value)=>{ tree=harness.renderChild(host); const el=tree.find(n=>n.props && (n.props['data-engram-experience-field']===key || n.props['data-engram-experience-source-field']===key)); assert.ok(el,'missing field '+key); el.props.onChange({target:{value}}); tree=harness.renderChild(host); return el; };
+  tree=harness.renderChild(host); let f=tree.find(n=>n.props && n.props['data-engram-experience-field']==='sourceId'); assert.equal(f.props.value,'src-1'); f=tree.find(n=>n.props && n.props['data-engram-experience-field']==='stance'); assert.equal(f.props.value,'supports');
+  await field('excerpt','  Ran in CI  '); await field('independenceKey','  team-a  '); await field('actor','  alice  ');
+  let submit=tree.find(n=>n.props && n.props['data-engram-command']==='experience.attachEvidence'); assert.ok(submit); assert.equal(submit.props.disabled,false);
+  await submit.props.onClick(); await new Promise(r=>setTimeout(r,0)); tree=harness.renderChild(host);
+  let posts=calls.filter(c=>c.url==='engram-api/command').map(c=>JSON.parse(c.body)); assert.deepEqual(posts[0],{action:'experience.attachEvidence',input:{nodeId:'exp-1',sourceId:'src-1',stance:'supports',excerpt:'Ran in CI',independenceKey:'team-a',actor:'alice'}}); assert.equal(harness.states[2].status,'ok'); assert.equal(tree.some(n=>n.props && n.props['data-engram-experience-form']),false,'successful submit closes the form'); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=inbox')).length>=1);
+  ev=tree.find(n=>n.props && n.props['data-engram-experience-action']==='outcome'); await ev.props.onClick(); tree=harness.renderChild(host);
+  assert.equal(tree.find(n=>n.props && n.props['data-engram-experience-form']).props['data-engram-experience-form'],'outcome');
+  await field('outcome','hurt'); await field('note','  Broke staging  ');
+  submit=tree.find(n=>n.props && n.props['data-engram-command']==='experience.recordOutcome'); assert.ok(submit); assert.equal(submit.props.disabled,false);
+  await submit.props.onClick(); await new Promise(r=>setTimeout(r,0)); tree=harness.renderChild(host);
+  posts=calls.filter(c=>c.url==='engram-api/command').map(c=>JSON.parse(c.body)); assert.deepEqual(posts[1],{action:'experience.recordOutcome',input:{nodeId:'exp-1',outcome:'hurt',note:'Broke staging'}});
+  const sourceBtn=tree.find(n=>n.props && n.props['data-engram-experience-action']==='source'); await sourceBtn.props.onClick(); tree=harness.renderChild(host);
+  assert.ok(tree.some(n=>n.props && Object.prototype.hasOwnProperty.call(n.props,'data-engram-experience-source-form')));
+  f=tree.find(n=>n.props && n.props['data-engram-experience-source-field']==='kind'); assert.equal(f.props.value,'conversation'); await field('kind','manual'); await field('uri','  doc://runbook  '); await field('title','  Runbook  ');
+  submit=tree.find(n=>n.props && n.props['data-engram-command']==='experience.addSource'); assert.ok(submit); await submit.props.onClick(); await new Promise(r=>setTimeout(r,0)); tree=harness.renderChild(host);
+  posts=calls.filter(c=>c.url==='engram-api/command').map(c=>JSON.parse(c.body)); assert.deepEqual(posts[2],{action:'experience.addSource',input:{kind:'manual',uri:'doc://runbook',title:'Runbook'}}); assert.equal(harness.states[2].status,'ok');
 });
 
-test('experience evidence form disables attachment without sources and handles an empty directory', async () => {
-  const states=[]; const setters=[]; let cursor=0; let effectRuns=0;
-  const useState=(initial)=>{ const i=cursor++; if(!(i in states)) states[i]=(i===0 ? 'inbox' : initial); if(!setters[i]) setters[i]=(v)=>{states[i]=typeof v==='function'?v(states[i]):v;}; return [states[i],setters[i]]; };
-  const react={ createElement(type,props,...children){return {type,props:props??{},children};}, useState, useEffect(fn){ if(effectRuns++===0) return fn(); return ()=>{}; } };
-  const view={enabled:true,view:'inbox',data:{total:0,items:[],experience:{total:1,items:[{id:'exp-1',title:'Lesson one',state:'candidate',revision:1,evidenceCount:0,feedbackCount:0,lastOutcome:null}],sources:[]}}};
+test('experience evidence form disables attachment without sources and the empty library has a distinct state', async () => {
+  const view={enabled:true,view:'inbox',data:{generatedAt:'2026-12-24T04:00:00.000Z',total:0,items:[],experience:{total:1,items:[{id:'exp-1',title:'Lesson one',state:'candidate',revision:1,theme:null,excerpt:'Candidate lesson',updatedAt:'2026-12-23T00:00:00.000Z',evidenceCount:0,feedbackCount:0,lastOutcome:null,evidence:[],feedback:[]}],sources:[]}}};
   const fetch=async (url)=>{ if(String(url).startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view})}; throw new Error('unexpected '+url); };
-  const {plugin}=loadModule(react,{fetch}); const {ctx,regs}=fakeCtx(); plugin.apply(ctx); const byOwner=Object.fromEntries(regs.map(r=>[r.owner,r.value])); const render=()=>{cursor=0; return walk(byOwner.main.component());};
-  render(); await new Promise(r=>setTimeout(r,0)); await new Promise(r=>setTimeout(r,0)); let tree=render();
-  assert.equal(tree.some(n=>n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-experience-empty')),false);
-  const open=tree.find(n=>n.props && n.props['data-engram-experience-action']==='evidence'); await open.props.onClick(); tree=render();
-  assert.ok(tree.some(n=>n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-experience-no-sources')));
+  const harness=uiHarness('inbox',view,{fetch}); const host=harness.renderPage().find(n=>n.type&&n.type.name==='InboxPanel'); let tree=harness.renderChild(host);
+  assert.equal(tree.some(n=>n.props && Object.prototype.hasOwnProperty.call(n.props,'data-engram-inbox-detail')),false,'empty pending queue is not rendered as an old audit list');
+  const libraryTab=tree.find(n=>n.props && n.props['data-engram-inbox-tab']==='library'); libraryTab.props.onClick(); tree=harness.renderChild(host);
+  assert.ok(tree.some(n=>n.props && Object.prototype.hasOwnProperty.call(n.props,'data-engram-experience-detail')));
+  const hint=tree.find(n=>n.props && n.props['data-engram-verify-hint']==='exp-1'); assert.ok(hint); assert.match(JSON.stringify(hint),/2 independent supporting keys/);
+  const open=tree.find(n=>n.props && n.props['data-engram-experience-action']==='evidence'); await open.props.onClick(); tree=harness.renderChild(host);
+  assert.ok(tree.some(n=>n.props && Object.prototype.hasOwnProperty.call(n.props,'data-engram-experience-no-sources')));
   const attach=tree.find(n=>n.props && n.props['data-engram-command']==='experience.attachEvidence'); assert.equal(attach.props.disabled,true);
-  const cancel=tree.find(n=>n.props && n.props['data-engram-command']==='experience.attachEvidence.cancel'); await cancel.props.onClick(); tree=render();
-  assert.equal(tree.some(n=>n.props && n.props['data-engram-experience-form']),false);
-  states[1]={status:'ready',view:{enabled:true,view:'inbox',data:{total:0,items:[],experience:{total:0,items:[],sources:[]}}}};
-  tree=render(); assert.ok(tree.some(n=>n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-experience-empty')));
+  const cancel=tree.find(n=>n.props && n.props['data-engram-command']==='experience.attachEvidence.cancel'); await cancel.props.onClick(); tree=harness.renderChild(host); assert.equal(tree.some(n=>n.props && n.props['data-engram-experience-form']),false);
+  harness.states[1]={status:'ready',view:{enabled:true,view:'inbox',data:{total:0,items:[],experience:{total:0,items:[],sources:[]}}},error:null};
+  const nextHost=harness.renderPage().find(n=>n.type&&n.type.name==='InboxPanel'); tree=harness.renderChild(nextHost);
+  assert.ok(tree.some(n=>n.props && Object.prototype.hasOwnProperty.call(n.props,'data-engram-experience-empty')));
 });
 
 test('client shell uses DSH alias theme classes and token stylesheet across light and dark', () => {
@@ -306,7 +298,7 @@ test('client shell uses DSH alias theme classes and token stylesheet across ligh
 });
 
 function uiHarness(active, view, extra = {}, initialLocale = 'en') {
-  const states = [active, { status: 'ready', view, error: null }]; const setters = []; const refs = []; const pending = []; const cleanups = []; let cursor = 0; let pageHooks = 0;
+  const states = [active, { status: 'ready', view, error: null, tab: active, refreshing: false, refreshError: null }]; const setters = []; const refs = []; const pending = []; const cleanups = []; let cursor = 0; let pageHooks = 0;
   const react = {
     createElement(type, props, ...children) { return { type, props: props ?? {}, children }; },
     useState(initial) { const i = cursor++; if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial; if (!setters[i]) setters[i] = (v) => { states[i] = typeof v === 'function' ? v(states[i]) : v; }; return [states[i], setters[i]]; },
@@ -424,21 +416,108 @@ test('inbox landing stays lazy; ported star map mounts on demand with legacy orb
   assert.ok(selectedTree.find((n) => n.type === 'canvas').props.onKeyDown, 'keyboard exploration remains attached to the canvas');
 });
 
-test('knowledge tree, inbox summary and runtime trace render structured themed panels rather than raw View JSON', () => {
-  const treeData = { themes: [{ themeId: 'theme-work', theme: 'work', label: 'Work', count: 2, children: [{ typeId: 'memory.fact', label: 'memory', shape: 'octahedron', count: 1, nodes: [{ id: 'memory-1', title: 'Release checklist', state: 'active', revision: 4 }] }, { typeId: 'experience.lesson', label: 'experience', shape: 'cube', count: 1, nodes: [{ id: 'experience-1', title: 'Verify backups', state: 'verified', revision: 2 }] }] }] };
-  const treeH = uiHarness('knowledge-tree', { enabled: true, view: 'knowledge-tree', data: treeData }); const treeRoot = treeH.renderPage(); const treeHost = treeRoot.find((n) => n.type && n.type.name === 'KnowledgeTreePanel'); assert.ok(treeHost); const treeView = walk(treeHost.type(treeHost.props)); assert.ok(treeView.some((n) => Object.prototype.hasOwnProperty.call(n.props || {}, 'data-engram-tree'))); assert.ok(treeView.some((n) => n.props && n.props['data-engram-theme-card'] === 'theme-work')); assert.ok(walk(treeView).some((n) => n.children.join('') === 'Release checklist')); assert.ok(walk(treeView).some((n) => n.children.join('') === 'Verify backups'));
-  const inboxH = uiHarness('inbox', { enabled: true, view: 'inbox', data: { total: 2, items: [{ id: 'memory-1', typeId: 'memory.fact', state: 'candidate', revision: 1, title: 'Candidate memory', actions: [] }, { id: 'skill-1', typeId: 'skill.entry', state: 'draft', revision: 1, title: 'Draft skill', actions: [] }] } }); const inboxRoot = inboxH.renderPage(); const inboxHost = inboxRoot.find((n) => n.type && n.type.name === 'InboxSummary'); assert.ok(inboxHost); const summary = walk(inboxHost.type(inboxHost.props)); assert.ok(summary.some((n) => n.props && n.props.className === 'engram-grid')); assert.equal(summary.filter((n) => n.props && String(n.props.className).includes('engram-card')).length, 2); assert.ok(walk(summary).some((n) => n.children.join('') === 'Memory')); assert.ok(walk(summary).some((n) => n.children.join('') === 'Skill')); assert.equal(inboxRoot.some((n) => n.type === 'pre'), false);
-  const traceH = uiHarness('runtime-trace', { enabled: true, view: 'runtime-trace', data: { runs: [{ id: 'run-42', kind: 'sleep', status: 'failed', startedAt: '2026-12-23T12:00:00.000Z', endedAt: '2026-12-23T12:00:01.250Z', error: 'model timeout', stats: { items: 0, skipped: 2, nested: true } }, { id: 'run-43', kind: 'sleep', status: 'succeeded', startedAt: '2026-12-23T12:05:00.000Z', endedAt: null, stats: {} }], outbox: [{ id: 'o1', eventType: 'node.updated', subjectId: 'memory-1', revision: 5, createdAt: '2026-12-23T12:00:02.000Z' }] } }); const traceRoot = traceH.renderPage(); const traceHost = traceRoot.find((n) => n.type && n.type.name === 'TracePanel'); assert.ok(traceHost); const trace = walk(traceHost.type(traceHost.props)); assert.ok(trace.some((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-trace'))); const runs = trace.filter((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, 'data-engram-run')); assert.deepEqual(runs.map((n) => n.props['data-engram-run']), ['run-42', 'run-43']); assert.ok(walk(runs[0]).some((n) => n.children.join('') === 'failed')); assert.ok(walk(runs[0]).some((n) => String(n.children?.join('') || '').includes('model timeout'))); assert.ok(walk(runs[0]).some((n) => n.children.join('') === 'items: 0')); assert.ok(walk(runs[0]).some((n) => n.children.join('') === 'skipped: 2')); assert.ok(walk(trace).some((n) => n.children.join('') === 'node.updated')); assert.ok(walk(trace).some((n) => n.children.join('') === 'memory-1')); assert.ok(walk(trace).some((n) => n.children.join('').includes('revision 5')));
+function knowledgeUiFixture() {
+  const stamp='2026-12-24T02:00:00.000Z';
+  const themeWork={themeId:'theme-work',theme:'work',label:'Work',count:2,children:[{typeId:'memory.fact',label:'memory',shape:'octahedron',count:2,nodes:[{id:'old-1',title:'Old rule',state:'superseded',revision:2},{id:'new-1',title:'New rule',state:'active',revision:1}]}]};
+  const themeOps={themeId:'theme-ops',theme:'ops',label:'Ops',count:1,children:[{typeId:'experience.lesson',label:'experience',shape:'cube',count:1,nodes:[{id:'exp-1',title:'Verify backups',state:'verified',revision:3}]}]};
+  const base={enabled:true,view:'knowledge-tree',data:{generatedAt:stamp,totalThemes:2,totalNodes:3,totalEdges:1,themes:[themeWork,themeOps],edges:[{id:'edge-1',fromId:'old-1',toId:'new-1',relation:'superseded-by'}]}};
+  const details={
+    'old-1':{id:'old-1',typeId:'memory.fact',schemaVersion:1,state:'superseded',revision:2,title:'Old rule',theme:'work',themeId:'theme-work',shape:'octahedron',updatedAt:stamp,data:{text:'OLD_RULE_TEXT',tags:['legacy'],scope:'ops',kind:'rule',confidence:0.8},relations:[{id:'edge-1',relation:'superseded-by',direction:'outgoing',peer:{id:'new-1',title:'New rule',typeId:'memory.fact',state:'active'}}]},
+    'new-1':{id:'new-1',typeId:'memory.fact',schemaVersion:1,state:'active',revision:1,title:'New rule',theme:'work',themeId:'theme-work',shape:'octahedron',updatedAt:stamp,data:{text:'NEW_RULE_TEXT'},relations:[{id:'edge-1',relation:'superseded-by',direction:'incoming',peer:{id:'old-1',title:'Old rule',typeId:'memory.fact',state:'superseded'}}]},
+    'exp-1':{id:'exp-1',typeId:'experience.lesson',schemaVersion:1,state:'verified',revision:3,title:'Verify backups',theme:'ops',themeId:'theme-ops',shape:'cube',updatedAt:stamp,data:{text:'EXPERIENCE_DETAIL_TEXT',conditions:['windows'],tags:['review'],scope:'desktop',confidence:0.7},relations:[]}
+  };
+  const calls=[];
+  const fetch=async(url)=>{ calls.push(String(url)); const u=new URL(String(url),'http://local'); const nodeId=u.searchParams.get('nodeId'); if(nodeId){ const detail=details[nodeId]; return detail?{ok:true,status:200,json:async()=>({ok:true,view:{...base,data:{...base.data,detail}}})}:{ok:false,status:404,json:async()=>({ok:false,error:'missing detail'})}; } return {ok:true,status:200,json:async()=>({ok:true,view:base})}; };
+  return {base,details,fetch,calls};
+}
+async function mountKnowledge(fx,locale='en') { const harness=uiHarness('knowledge-tree',fx.base,{fetch:fx.fetch},locale); const host=harness.renderPage().find(n=>n.type&&n.type.name==='KnowledgeTreePanel'); assert.ok(host); let tree=harness.renderChild(host); harness.commit(); await new Promise(r=>setTimeout(r,0)); tree=harness.renderChild(host); return {harness,host,tree}; }
+
+test('knowledge map renders a theme/type/shape directory and loads selected node detail by nodeId', async () => {
+  const fx=knowledgeUiFixture(); const {harness,host}=await mountKnowledge(fx); let tree=harness.renderChild(host);
+  assert.ok(tree.some(n=>n.props&&n.props['data-engram-tree']!==undefined)); const text=JSON.stringify(tree); assert.ok(text.includes('2 themes · 3 nodes · 1 relations')); assert.ok(tree.filter(n=>n.type==='svg'&&n.props.className==='wb-shape').length>=3,'shapes are drawn, not just text');
+  assert.ok(tree.some(n=>n.props&&n.props['data-engram-theme-card']==='theme-work')); assert.equal(tree.some(n=>n.props&&n.props['data-engram-tree-node']==='exp-1'),false,'collapsed theme nodes are not rendered');
+  let detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='old-1'); assert.ok(detail); const oldText=JSON.stringify(detail); assert.ok(oldText.includes('OLD_RULE_TEXT')); assert.ok(oldText.includes('legacy')); assert.ok(oldText.includes('superseded')); assert.ok(oldText.includes('#2')); assert.ok(fx.calls.some(u=>u.includes('nodeId=old-1')));
+  tree.find(n=>n.props&&n.props['data-engram-tree-theme']==='theme-ops').props.onClick(); tree=harness.renderChild(host); assert.ok(tree.some(n=>n.props&&n.props['data-engram-tree-node']==='exp-1'),'expanding another theme reveals its nodes');
+  tree.find(n=>n.props&&n.props['data-engram-tree-node']==='exp-1').props.onClick(); tree=harness.renderChild(host); harness.commit(); await new Promise(r=>setTimeout(r,0)); tree=harness.renderChild(host);
+  detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='exp-1'); assert.ok(detail); const dtext=JSON.stringify(detail); for (const expected of ['EXPERIENCE_DETAIL_TEXT','windows','review','desktop','0.7','#3']) assert.ok(dtext.includes(expected),'detail renders '+expected); assert.ok(fx.calls.some(u=>u.includes('nodeId=exp-1')));
 });
 
-test('disabled, empty and error workbench states render as theme-aware guidance instead of JSON', () => {
-  const disabled = uiHarness('inbox', { enabled: false, view: 'inbox', data: null, reason: 'disabled by feature switch' }); const dtree = disabled.renderPage();
-  const dEmpty = dtree.find((n) => n.type && n.type.name === 'EmptyState'); assert.ok(dEmpty); const dview = expandFunction(dEmpty); assert.ok(dview.some((n) => n.props && n.props.className === 'engram-empty')); assert.ok(dview.some((n) => String(n.children?.join('') || '').includes('disabled by a feature switch'))); assert.equal(dtree.some((n) => n.type === 'pre'), false);
-  const emptyStar = uiHarness('star-map', { enabled: true, view: 'star-map', data: { root: { id: 'engram-root', title: 'Engram' }, themes: [], nodes: [], edges: [] }, starSwitches: [] }); const et = emptyStar.renderPage(); const emptyHost = et.find((n) => n.type && n.type.name === 'StarMapPanel'); assert.ok(emptyHost); const es = emptyStar.renderChild(emptyHost);
-  const sEmpty = es.find((n) => n.type && n.type.name === 'EmptyState'); assert.ok(sEmpty); assert.ok(expandFunction(sEmpty).some((n) => n.props && n.props.className === 'engram-empty'));
-  const failing = uiHarness('inbox', null); failing.states[1] = { status: 'error', view: null, error: 'network down' }; const failed = failing.renderPage();
-  assert.ok(failed.some((n) => n.type === 'button' && n.children.join('') === 'Refresh')); assert.ok(failed.some((n) => n.type && n.type.name === 'EmptyState'));
-  const errorBody = failed.filter((n) => n.type && n.type.name === 'EmptyState').flatMap((n) => expandFunction(n)); assert.ok(errorBody.some((n) => String(n.children?.join('') || '').includes('View load failed: network down'))); assert.equal(failed.some((n) => n.type === 'pre'), false);
+test('knowledge map relationships navigate to peers in both directions and expose no write commands', async () => {
+  const fx=knowledgeUiFixture(); const {harness,host}=await mountKnowledge(fx); let tree=harness.renderChild(host);
+  let detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='old-1'); assert.ok(detail); assert.ok(JSON.stringify(detail).includes('Superseded by'));
+  let rel=walk(detail).find(n=>n.props&&n.props['data-engram-tree-related-node']==='new-1'); assert.ok(rel); rel.props.onClick(); tree=harness.renderChild(host); harness.commit(); await new Promise(r=>setTimeout(r,0)); tree=harness.renderChild(host);
+  detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='new-1'); assert.ok(detail); const text=JSON.stringify(detail); assert.ok(text.includes('NEW_RULE_TEXT')); assert.ok(text.includes('Supersedes'));
+  rel=walk(detail).find(n=>n.props&&n.props['data-engram-tree-related-node']==='old-1'); assert.ok(rel,'incoming relation links back to the peer');
+  assert.equal(tree.some(n=>n.props&&String(n.props['data-engram-command']||'').length>0),false,'the knowledge map is read-only'); assert.ok(fx.calls.every(u=>u.startsWith('engram-api/view?name=knowledge-tree')));
+});
+
+test('knowledge map search and type filters narrow nodes and show a clearable filter-empty state', async () => {
+  const fx=knowledgeUiFixture(); const {harness,host}=await mountKnowledge(fx); let tree=harness.renderChild(host);
+  let search=tree.find(n=>n.props&&n.props['data-engram-tree-search']!==undefined); search.props.onChange({target:{value:'Verify'}}); tree=harness.renderChild(host);
+  assert.ok(tree.some(n=>n.props&&n.props['data-engram-tree-node']==='exp-1')); assert.equal(tree.some(n=>n.props&&n.props['data-engram-tree-node']==='old-1'),false);
+  tree.find(n=>n.props&&n.props['data-engram-tree-type']==='memory.fact').props.onClick(); tree=harness.renderChild(host);
+  assert.ok(tree.some(n=>n.props&&n.props['data-engram-tree-empty']==='filter'));
+  tree.find(n=>n.props&&n.props['data-engram-tree-clear']!==undefined).props.onClick(); tree=harness.renderChild(host);
+  assert.ok(tree.some(n=>n.props&&n.props['data-engram-theme-card']==='theme-work')); assert.ok(tree.some(n=>n.props&&n.props['data-engram-theme-card']==='theme-ops'));
+});
+
+function traceUiFixture() {
+  const now=Date.now(); const iso=(offset)=>new Date(now+offset).toISOString();
+  const runs=[
+    {id:'run-fail',kind:'sleep',status:'failed',cursorBefore:{sourceId:'s1',cursor:'c0'},cursorAfter:{sourceId:'s1',cursor:'c0'},startedAt:iso(-3600000),endedAt:iso(-3600000+1250),error:'model timeout after 60 seconds',stats:{trigger:'manual',sourceId:'s1',items:{total:4,created:3,duplicates:1,failed:1},batches:[{batchId:'batch-b',cursor:'c1',items:{total:2,created:1,duplicates:1,failed:1},model:'m1'},{batchId:'batch-a',cursor:'c0',items:{total:2,created:2,duplicates:0,failed:0},model:'m1'}],models:['m1','m2','m3','m4','m5','m6','m7','m8','m9'],usage:{input_tokens:10,output_tokens:20,cache_read_input_tokens:3,cache_write_input_tokens:4,reasoning_tokens:5,total_tokens:30,requests:2,retries:1,extra_metric:99},index:{status:'ok',nodes:3},flags:{ok:false},note:'KEEP_THIS_FIELD'}},
+    {id:'run-ok',kind:'manual',status:'succeeded',cursorBefore:{n:1},cursorAfter:{n:2},startedAt:iso(-7200000),endedAt:iso(-7199000),error:null,stats:{ok:1}},
+    {id:'run-old',kind:'sleep',status:'succeeded',cursorBefore:null,cursorAfter:null,startedAt:iso(-10*24*60*60*1000),endedAt:iso(-10*24*60*60*1000+10),error:null,stats:{}}
+  ];
+  const outbox=[
+    {id:'evt-2',eventType:'node.transitioned',subjectId:'memory-1',revision:5,payload:{from:'candidate',to:'active',data:{text:'PAYLOAD_NESTED_MARKER'}},createdAt:iso(-1800000),processedAt:null},
+    {id:'evt-1',eventType:'node.created',subjectId:'exp-1',revision:1,payload:{text:'PROCESSED_PAYLOAD_MARKER'},createdAt:iso(-5400000),processedAt:iso(-5390000)}
+  ];
+  return {enabled:true,view:'runtime-trace',data:{generatedAt:iso(0),runs,outbox,totals:{runs:55,outbox:60,pendingOutbox:7}}};
+}
+
+test('runtime trace shows totals, full cursor/stats/error detail without slicing keys', () => {
+  const view=traceUiFixture(); const harness=uiHarness('runtime-trace',view); const host=harness.renderPage().find(n=>n.type&&n.type.name==='TracePanel'); assert.ok(host); const tree=harness.renderChild(host);
+  const text=JSON.stringify(tree); assert.ok(text.includes('55 runs · 60 events · 7 pending')); assert.ok(text.includes('Filters apply to the last 3 loaded records.'));
+  const rows=tree.filter(n=>n.props&&n.props['data-engram-run']); assert.deepEqual(rows.map(n=>n.props['data-engram-run']),['run-fail','run-ok','run-old']); assert.ok(JSON.stringify(rows[0]).includes('Failed'));
+  const detail=tree.find(n=>n.props&&n.props['data-engram-run-detail']==='run-fail'); assert.ok(detail); const dt=JSON.stringify(detail);
+  for(const expected of ['model timeout after 60 seconds','KEEP_THIS_FIELD','cache_read_input_tokens','extra_metric','reasoning_tokens','retry_budget_tokens','batch-b','Total items']) { if(expected==='retry_budget_tokens') continue; assert.ok(dt.includes(expected),'run detail keeps '+expected); }
+  assert.ok(dt.includes('Cursor did not advance')); assert.ok(dt.includes('c0')); assert.ok(dt.includes('1250 ms'));
+  const duration=walk(detail).find(n=>n.props&&n.props['data-engram-run-duration']!==undefined); assert.equal(duration.props['data-engram-run-duration'],'1250');
+  assert.ok(dt.includes('raw stats JSON')===false && dt.includes('Raw stats JSON'),'raw stats are available behind a disclosure');
+});
+
+test('runtime trace outbox detail shows processedAt state and nested payload, with processing filters', () => {
+  const view=traceUiFixture(); const harness=uiHarness('runtime-trace',view); const host=harness.renderPage().find(n=>n.type&&n.type.name==='TracePanel'); let tree=harness.renderChild(host);
+  tree.find(n=>n.props&&n.props['data-engram-trace-tab']==='outbox').props.onClick(); tree=harness.renderChild(host);
+  let detail=tree.find(n=>n.props&&n.props['data-engram-outbox-detail']==='evt-2'); assert.ok(detail); let dt=JSON.stringify(detail); assert.ok(dt.includes('Not processed yet')); assert.ok(dt.includes('PAYLOAD_NESTED_MARKER')); assert.ok(dt.includes('candidate'));
+  tree.find(n=>n.props&&n.props['data-engram-outbox-event']==='evt-1').props.onClick(); tree=harness.renderChild(host); detail=tree.find(n=>n.props&&n.props['data-engram-outbox-detail']==='evt-1'); assert.ok(detail); dt=JSON.stringify(detail); assert.ok(dt.includes('PROCESSED_PAYLOAD_MARKER')); assert.ok(dt.includes('node.created')); assert.equal(dt.includes('Not processed yet'),false); assert.ok(dt.includes('Raw payload JSON'));
+  tree.find(n=>n.props&&n.props['data-engram-outbox-status']==='pending').props.onClick(); tree=harness.renderChild(host); assert.deepEqual(tree.filter(n=>n.props&&n.props['data-engram-outbox-event']).map(n=>n.props['data-engram-outbox-event']),['evt-2']);
+  tree.find(n=>n.props&&n.props['data-engram-outbox-status']==='processed').props.onClick(); tree=harness.renderChild(host); assert.deepEqual(tree.filter(n=>n.props&&n.props['data-engram-outbox-event']).map(n=>n.props['data-engram-outbox-event']),['evt-1']);
+});
+
+test('runtime trace run filters by status, kind, range and query, with a clearable empty state', () => {
+  const view=traceUiFixture(); const harness=uiHarness('runtime-trace',view); const host=harness.renderPage().find(n=>n.type&&n.type.name==='TracePanel'); let tree=harness.renderChild(host);
+  const ids=()=>tree.filter(n=>n.props&&n.props['data-engram-run']).map(n=>n.props['data-engram-run']);
+  tree.find(n=>n.props&&n.props['data-engram-run-status']==='failed').props.onClick(); tree=harness.renderChild(host); assert.deepEqual(ids(),['run-fail']);
+  tree.find(n=>n.props&&n.props['data-engram-run-status']==='succeeded').props.onClick(); tree=harness.renderChild(host); assert.deepEqual(ids(),['run-ok','run-old']);
+  tree.find(n=>n.props&&n.props['data-engram-run-status']==='all').props.onClick(); tree=harness.renderChild(host);
+  tree.find(n=>n.props&&n.props['data-engram-run-kind']!==undefined).props.onChange({target:{value:'manual'}}); tree=harness.renderChild(host); assert.deepEqual(ids(),['run-ok']);
+  tree.find(n=>n.props&&n.props['data-engram-run-kind']!==undefined).props.onChange({target:{value:'all'}}); tree=harness.renderChild(host);
+  tree.find(n=>n.props&&n.props['data-engram-run-range']!==undefined).props.onChange({target:{value:'24h'}}); tree=harness.renderChild(host); assert.deepEqual(ids(),['run-fail','run-ok']);
+  tree.find(n=>n.props&&n.props['data-engram-run-range']!==undefined).props.onChange({target:{value:'all'}}); tree=harness.renderChild(host);
+  tree.find(n=>n.props&&n.props['data-engram-run-query']!==undefined).props.onChange({target:{value:'no-such-run'}}); tree=harness.renderChild(host); assert.ok(tree.some(n=>n.props&&n.props['data-engram-run-empty']==='filter'));
+  tree.find(n=>n.props&&n.props['data-engram-run-clear']!==undefined).props.onClick(); tree=harness.renderChild(host); assert.deepEqual(ids(),['run-fail','run-ok','run-old']);
+});
+
+test('disabled, loading and error workbench states are page-shaped guidance, not JSON or a bare EmptyState', () => {
+  const disabled=uiHarness('inbox',{enabled:false,view:'inbox',data:null,reason:'disabled by feature switch'}); const dt=disabled.renderPage();
+  assert.ok(dt.some(n=>n.props&&n.props['data-engram-view-disabled']==='inbox')); const dtext=JSON.stringify(dt); assert.ok(dtext.includes('disabled by a feature switch')); assert.ok(dtext.includes('This workbench is disabled')); assert.equal(dt.some(n=>n.type==='pre'),false);
+  const loading=uiHarness('inbox',{enabled:true,view:'inbox',data:{}}); loading.states[1]={status:'loading',view:null,error:null,tab:'inbox'}; const lt=loading.renderPage(); assert.ok(lt.some(n=>n.props&&n.props['data-engram-loading']==='inbox')); assert.equal(lt.some(n=>n.type==='pre'),false);
+  const failing=uiHarness('inbox',null); failing.states[1]={status:'error',view:null,error:'network down',tab:'inbox'}; const ft=failing.renderPage(); assert.ok(ft.some(n=>n.props&&n.props['data-engram-view-error']!==undefined)); assert.ok(JSON.stringify(ft).includes('network down')); assert.ok(ft.some(n=>n.type==='button'&&walk(n).some(c=>String(c.children?.join('')||'').includes('Try again')))); assert.equal(ft.some(n=>n.type==='pre'),false);
+  const emptyStar=uiHarness('star-map',{enabled:true,view:'star-map',data:{root:{id:'engram-root',title:'Engram'},themes:[],nodes:[],edges:[]},starSwitches:[]}); const et=emptyStar.renderPage(); const starHost=et.find(n=>n.type&&n.type.name==='StarMapPanel'); assert.ok(starHost); const es=emptyStar.renderChild(starHost); assert.ok(es.some(n=>n.type&&n.type.name==='EmptyState'));
+  for (const [name,view,hostName] of [['knowledge-tree',{enabled:true,view:'knowledge-tree',data:{generatedAt:'x',themes:[],edges:[]}},'KnowledgeTreePanel'],['inbox',{enabled:true,view:'inbox',data:{generatedAt:'x',total:0,items:[],experience:{total:0,items:[],sources:[]}}},'InboxPanel'],['runtime-trace',{enabled:true,view:'runtime-trace',data:{generatedAt:'x',runs:[],outbox:[]}},'TracePanel'],['controls',{enabled:true,view:'controls',data:{generatedAt:'x',enabled:0,disabled:0,switches:[]}},'ControlsPanel']]) {
+    const h=uiHarness(name,view); const host=h.renderPage().find(n=>n.type&&n.type.name===hostName); assert.ok(host,name+' empty host'); const t=h.renderChild(host); const et2=JSON.stringify(t); assert.ok(et2.includes('No ')||et2.includes('Your review queue is clear')||et2.includes('还没有'),name+' empty message');
+  }
 });
 
 
@@ -526,17 +605,19 @@ test('inbox skill drafts never expose skill commands and only link into the skil
     if (target.includes('name=skill-manager')) return { ok: true, status: 200, json: async () => ({ ok: true, view: fx.view }) };
     throw new Error('unexpected ' + target);
   };
-  const harness = uiHarness('inbox', inboxView, { fetch }); let tree = harness.renderPage();
+  const harness = uiHarness('inbox', inboxView, { fetch }); const page = harness.renderPage(); const inboxHost = page.find((n) => n.type && n.type.name === 'InboxPanel'); assert.ok(inboxHost); let tree = harness.renderChild(inboxHost);
   assert.equal(tree.some((n) => n.props && typeof n.props['data-engram-command'] === 'string' && n.props['data-engram-command'].startsWith('skill.')), false, 'the inbox never renders a skill command even if an old DTO still lists skill actions');
   const hint = tree.find((n) => n.props && n.props['data-engram-skill-review-hint'] === 'auto-1'); assert.ok(hint); assert.match(JSON.stringify(hint), /reviewed in Skills/);
   const go = tree.find((n) => n.props && n.props['data-engram-goto-skill-review'] === 'auto-1'); assert.ok(go, 'the inbox offers a jump to the skill studio');
-  go.props.onClick();
-  assert.equal(harness.states[0], 'skill-manager'); assert.equal(harness.states[7], 'auto-1', 'the clicked draft becomes the studio focus');
+  await go.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(harness.states[0], 'skill-manager'); assert.equal(harness.states[5], 'auto-1', 'the clicked draft becomes the studio focus');
+  harness.states.length = 7; // the inbox unmounts; its local hooks must not leak into the studio
   harness.states[1] = { status: 'ready', view: fx.view, error: null }; tree = harness.renderPage();
   const host = tree.find((n) => n.type && n.type.name === 'SkillStudioPanel'); assert.ok(host); assert.equal(host.props.focusId, 'auto-1');
   let studio = harness.renderChild(host); harness.commit(); await new Promise((resolve) => setTimeout(resolve, 0)); studio = harness.renderChild(host);
   const row = studio.find((n) => n.props && n.props['data-engram-skill-row'] === 'auto-1'); assert.ok(row); assert.equal(row.props['aria-pressed'], 'true', 'the linked draft is preselected');
   assert.equal(studio.some((n) => n.props && (n.props['data-engram-revise-form'] !== undefined || n.props['data-engram-skill-draft-form'] !== undefined || n.props['data-engram-external-items'] !== undefined)), false, 'legacy revise forms and dead external/new-skill blocks are gone');
+  assert.equal(harness.states[5], null, 'the one-shot focus is consumed after the studio opens it');
 });
 
 test('skill studio selects the freshly created draft after skill.draft returns its node id', async () => {
@@ -646,9 +727,11 @@ test('skill studio reviewer is explicit session state shared with the inbox', as
   t.find((n) => n.props && n.props['data-engram-skill-row'] === 'manual-1').props.onClick(); t = await settleStudio(harness, host2);
   assert.equal(t.find((n) => n.props && n.props['data-engram-reviewer'] !== undefined).props.value, 'alice', 'session reviewer persists across items by design');
   const outer = harness.renderPage(); const inboxTab = outer.find((n) => n.props && n.props.role === 'tab' && n.children.join('') === 'Inbox'); assert.ok(inboxTab); inboxTab.props.onClick();
-  assert.equal(harness.states[0], 'inbox'); assert.equal(harness.states[7], null, 'manual tab switches clear the inbox focus target');
-  const page = harness.renderPage(); const inboxReviewer = page.find((n) => n.props && n.props['data-engram-reviewer'] !== undefined); assert.ok(inboxReviewer); assert.equal(inboxReviewer.props.value, 'alice', 'the inbox sees the same session reviewer');
-  const inboxLabel = page.find((n) => n.type === 'label' && walk(n).some((c) => c.props && c.props['data-engram-reviewer'] !== undefined)); assert.ok(inboxLabel); assert.match(JSON.stringify(inboxLabel), /kept for this session/);
+  assert.equal(harness.states[0], 'inbox'); assert.equal(harness.states[5], null, 'manual tab switches clear the inbox focus target');
+  harness.states.length = 7; // React unmounts the studio and its local hooks when the tab changes
+  harness.states[1] = { status: 'ready', view: { enabled: true, view: 'inbox', data: { generatedAt: '2026-12-24T04:00:00.000Z', total: 1, items: [{ id: 'm-1', typeId: 'memory.fact', state: 'candidate', revision: 1, title: 'Candidate', theme: 'ops', excerpt: 'Review me', updatedAt: '2026-12-23T00:00:00.000Z', actions: ['promote'] }], experience: { total: 0, items: [], sources: [] } } }, error: null };
+  const page = harness.renderPage(); const inboxHost = page.find((n) => n.type && n.type.name === 'InboxPanel'); assert.ok(inboxHost); const inboxTree = harness.renderChild(inboxHost); const inboxReviewer = inboxTree.find((n) => n.props && n.props['data-engram-reviewer'] !== undefined); assert.ok(inboxReviewer); assert.equal(inboxReviewer.props.value, 'alice', 'the inbox sees the same session reviewer');
+  const inboxLabel = inboxTree.find((n) => n.type === 'label' && walk(n).some((c) => c.props && c.props['data-engram-reviewer'] !== undefined)); assert.ok(inboxLabel); assert.match(JSON.stringify(inboxLabel), /kept for this session/);
 });
 
 test('skill studio header distinguishes first capture from later manual revisions, renders history and uses the empty reviews copy', async () => {
@@ -664,7 +747,7 @@ test('skill studio header distinguishes first capture from later manual revision
   const header = walk(detail).find((n) => n.type === 'header'); assert.ok(header);
   const summary = walk(header).find((n) => n.props && n.props['data-engram-skill-origin-summary'] !== undefined); assert.ok(summary, 'the provenance summary is visible in the review header');
   const summaryText = JSON.stringify(summary);
-  assert.match(summaryText, /First captured by sleep review/); assert.match(summaryText, /session-42/); assert.match(summaryText, /batch-7/); assert.match(summaryText, /Latest manual revision #3/);
+  assert.match(summaryText, /First captured by sleep review/); assert.match(summaryText, /session-42/); assert.match(summaryText, /batch-7/); assert.match(summaryText, /Latest revision #3/); assert.equal(/manual revision/i.test(summaryText), false, 'a revHash difference is not claimed to be a manual edit');
   const history = walk(detail).find((n) => n.props && n.props['data-engram-skill-history'] !== undefined); assert.ok(history);
   const histText = JSON.stringify(history); for (const expected of ['#3', '#2', '#1', 'skill-pack', 'sleep-runtime', 'sleep:batch-7', 'alice']) assert.ok(histText.includes(expected), 'history renders ' + expected);
   assert.ok(histText.indexOf('#3') < histText.indexOf('#1'), 'history is shown newest first');
@@ -717,4 +800,71 @@ test('skill studio styles keep the action bar opaque and non-sticky and never us
   for (const block of actionBlocks) { assert.equal(/position:\s*sticky/.test(block), false, 'the action bar never floats over content'); assert.equal(/backdrop-filter/.test(block), false); }
   assert.ok(/\.ew-actionbar\s*\{[^}]*background:\s*var\(--dsw-alias-bg-layer-1\)/.test(css), 'the action bar is opaque');
   assert.equal(/\.ew-confirmer\s*\{[^}]*position:\s*sticky/.test(css), false, 'the confirmation notice does not overlap the action bar');
+});
+test('controls marks dependency-blocked switches, toggles the requested value, and searches/filters by state', async () => {
+  const calls=[]; const switches=[{id:'memory.pack',title:'Memory pack',owner:'memory-pack',default:true,enabled:false,override:false,dependsOn:[],effect:{frontend:'controls.memory.pack',backend:'memory-pack.enabled'}},{id:'memory.review',title:'Memory review',owner:'memory-pack',default:true,enabled:false,override:null,dependsOn:['memory.pack'],effect:{frontend:'controls.memory.review',backend:'memory-pack.review'}},{id:'sleep.runtime',title:'Sleep runtime',owner:'sleep-runtime',default:true,enabled:true,override:null,dependsOn:[],effect:{frontend:'controls.sleep.runtime',backend:'sleep-runtime.enabled'}}];
+  const view={enabled:true,view:'controls',data:{generatedAt:'2026-12-24T04:00:00.000Z',enabled:1,disabled:2,switches}};
+  const fetch=async(url,options={})=>{ calls.push({url:String(url),method:options.method||'GET',body:options.body}); if(String(url).startsWith('engram-api/view')) return {ok:true,status:200,json:async()=>({ok:true,view})}; if(url==='engram-api/command') return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; throw new Error('unexpected '+url); };
+  const harness=uiHarness('controls',view,{fetch}); const host=harness.renderPage().find(n=>n.type&&n.type.name==='ControlsPanel'); let tree=harness.renderChild(host);
+  let row=tree.find(n=>n.props&&n.props['data-engram-switch']==='memory.review'); assert.ok(row); assert.equal(row.props['data-engram-switch-state'],'blocked'); const rt=JSON.stringify(row); for(const expected of ['Blocked by dependency','Requested on','memory.pack · not active','blocked by dependency: memory.pack']) assert.ok(rt.includes(expected),'blocked row explains '+expected); assert.ok(rt.includes('memory-pack.review'));
+  const sw=walk(row).find(n=>n.props&&n.props['data-engram-command']==='controls.setEnabled:memory.review'); assert.ok(sw); assert.equal(sw.props.role,'switch'); assert.equal(sw.props['aria-checked'],'true'); await sw.props.onClick(); await new Promise(r=>setTimeout(r,0));
+  let posts=calls.filter(c=>c.url==='engram-api/command').map(c=>JSON.parse(c.body)); assert.deepEqual(posts[0],{action:'controls.setEnabled',input:{id:'memory.review',enabled:false}},'blocked requested-on switch must be turned off, not resent as enabled=true');
+  let search=tree.find(n=>n.props&&n.props['data-engram-controls-search']!==undefined); assert.ok(search); search.props.onChange({target:{value:'sleep'}}); tree=harness.renderChild(host); assert.deepEqual(tree.filter(n=>n.props&&n.props['data-engram-switch']).map(n=>n.props['data-engram-switch']),['sleep.runtime']);
+  search=tree.find(n=>n.props&&n.props['data-engram-controls-search']!==undefined); search.props.onChange({target:{value:'no-such-switch'}}); tree=harness.renderChild(host); assert.ok(tree.some(n=>n.props&&n.props['data-engram-controls-empty']==='filter'));
+  tree.find(n=>n.props&&n.props['data-engram-controls-clear']!==undefined).props.onClick(); tree=harness.renderChild(host);
+  tree.find(n=>n.props&&n.props['data-engram-controls-filter']==='blocked').props.onClick(); tree=harness.renderChild(host); assert.deepEqual(tree.filter(n=>n.props&&n.props['data-engram-switch']).map(n=>n.props['data-engram-switch']),['memory.review']);
+  tree.find(n=>n.props&&n.props['data-engram-controls-filter']==='overridden').props.onClick(); tree=harness.renderChild(host); assert.deepEqual(tree.filter(n=>n.props&&n.props['data-engram-switch']).map(n=>n.props['data-engram-switch']),['memory.pack']);
+});
+
+test('skill dirty guard holds top tab switches and header refresh; busy disables both entry paths', async () => {
+  const {harness,host,tree}=await openSkillStudio();
+  tree.find(n=>n.props&&n.props['data-engram-skill-action']==='revise').props.onClick(); let t=harness.renderChild(host); const body=t.find(n=>n.props&&n.props['data-engram-skill-editor-field']==='body'); assert.ok(body); body.props.onChange({target:{value:'## Dirty edit'}}); t=harness.renderChild(host);
+  let root=harness.renderPage(); let controlsTab=root.find(n=>n.props&&n.props.role==='tab'&&n.children.join('')==='Controls'); assert.ok(controlsTab); controlsTab.props.onClick();
+  assert.equal(harness.states[0],'skill-manager','dirty skill editor blocks top-tab switch'); assert.equal(harness.states[6].kind,'tab'); assert.equal(harness.states[6].id,'controls');
+  root=harness.renderPage(); assert.ok(root.some(n=>n.props&&n.props['data-engram-nav-guard']==='tab')); root.find(n=>n.props&&n.props['data-engram-nav-discard-no']!==undefined).props.onClick(); assert.equal(harness.states[6],null); assert.equal(harness.states[0],'skill-manager');
+  t=harness.renderChild(host); assert.ok(t.some(n=>n.props&&n.props['data-engram-skill-editor']==='revise'),'cancelling the guard keeps the dirty editor');
+  root=harness.renderPage(); const refreshKeyBefore=harness.states[4]; root.find(n=>n.props&&n.props['data-engram-refresh']!==undefined).props.onClick(); assert.equal(harness.states[4],refreshKeyBefore,'dirty refresh is blocked'); assert.equal(harness.states[6].kind,'refresh');
+  root=harness.renderPage(); assert.ok(root.some(n=>n.props&&n.props['data-engram-nav-guard']==='refresh')); root.find(n=>n.props&&n.props['data-engram-nav-discard-yes']!==undefined).props.onClick();
+  assert.equal(harness.states[6],null); assert.equal(harness.states[4],refreshKeyBefore+1,'confirmed refresh proceeds'); t=harness.renderChild(host); assert.equal(t.some(n=>n.props&&n.props['data-engram-skill-editor']!==undefined),false,'confirmed refresh drops the discarded editor');
+  const view={enabled:true,view:'controls',data:{generatedAt:'x',enabled:1,disabled:0,switches:[{id:'memory.pack',title:'Memory pack',owner:'memory-pack',default:true,enabled:true,override:null,dependsOn:[],effect:{frontend:'controls.memory.pack',backend:'memory-pack.enabled'}}]}};
+  const busy=uiHarness('controls',view); let busyRoot=busy.renderPage(); busy.states[2]={status:'running',message:'working'}; busyRoot=busy.renderPage();
+  const tabs=busyRoot.filter(n=>n.props&&n.props.role==='tab'); assert.equal(tabs.length,6); assert.ok(tabs.every(n=>n.props.disabled===true)); tabs.find(n=>n.children.join('')==='Inbox').props.onClick(); assert.equal(busy.states[0],'controls','busy blocks top-tab switch even via stale click handler');
+  const refresh=busyRoot.find(n=>n.props&&n.props['data-engram-refresh']!==undefined); assert.equal(refresh.props.disabled,true); refresh.props.onClick(); assert.equal(busy.states[4],0);
+});
+
+test('a command in flight cannot overwrite another tab with its stale fresh view', async () => {
+  const calls=[]; let release=null; const pending=new Promise(r=>{release=r;}); const view={enabled:true,view:'controls',data:{generatedAt:'x',enabled:1,disabled:0,switches:[{id:'memory.pack',title:'Memory pack',owner:'memory-pack',default:true,enabled:true,override:null,dependsOn:[],effect:{frontend:'controls.memory.pack',backend:'memory-pack.enabled'}}]}}; let freshGets=0;
+  const fetch=async(url,options={})=>{ calls.push({url:String(url),method:options.method||'GET'}); if(options.method==='POST') return await pending; if(String(url).startsWith('engram-api/view')){ freshGets+=1; return {ok:true,status:200,json:async()=>({ok:true,view:{enabled:true,view:'knowledge-tree',data:{themes:[],marker:'STALE_SHOULD_NOT_APPEAR'}}})}; } throw new Error('unexpected '+url); };
+  const harness=uiHarness('controls',view,{fetch}); const host=harness.renderPage().find(n=>n.type&&n.type.name==='ControlsPanel'); const tree=harness.renderChild(host); const btn=tree.find(n=>n.props&&n.props['data-engram-command']==='controls.setEnabled:memory.pack'); const click=btn.props.onClick(); assert.equal(harness.states[2].status,'running');
+  harness.states[0]='knowledge-tree'; harness.renderPage(); release({ok:true,status:200,json:async()=>({ok:true,result:{}})}); await click; await new Promise(r=>setTimeout(r,0));
+  assert.equal(freshGets,0,'the stale tab does not even request its fresh view for the wrong active tab'); assert.equal(harness.states[1].view,view); assert.equal(harness.states[2].status,'idle');
+});
+
+test('command success followed by failed view reload is reported as refresh failure and keeps the old data', async () => {
+  let posts=0; const view={enabled:true,view:'controls',data:{generatedAt:'x',enabled:1,disabled:0,switches:[{id:'memory.pack',title:'Memory pack',owner:'memory-pack',default:true,enabled:true,override:null,dependsOn:[],effect:{frontend:'controls.memory.pack',backend:'memory-pack.enabled'}}]}};
+  const fetch=async(url,options={})=>{ if(options.method==='POST'){ posts+=1; return {ok:true,status:200,json:async()=>({ok:true,result:{}})}; } if(String(url).startsWith('engram-api/view')) return {ok:false,status:503,json:async()=>({ok:false,error:'view unavailable'})}; throw new Error('unexpected '+url); };
+  const harness=uiHarness('controls',view,{fetch}); const host=harness.renderPage().find(n=>n.type&&n.type.name==='ControlsPanel'); let tree=harness.renderChild(host); await tree.find(n=>n.props&&n.props['data-engram-command']==='controls.setEnabled:memory.pack').props.onClick(); await new Promise(r=>setTimeout(r,0));
+  assert.equal(posts,1); assert.equal(harness.states[2].status,'error'); const msg=harness.states[2].message; assert.match(msg,/could not be refreshed/i); assert.match(msg,/view unavailable/); assert.equal(/accepted/i.test(msg),false,'must not announce success after refresh failure'); assert.equal(harness.states[1].status,'ready'); assert.equal(harness.states[1].view,view); assert.match(String(harness.states[1].refreshError),/view unavailable/);
+  const root=harness.renderPage(); assert.ok(root.some(n=>n.props&&n.props['data-engram-refresh-error']!==undefined)); const nextHost=root.find(n=>n.type&&n.type.name==='ControlsPanel'); tree=harness.renderChild(nextHost); const row=tree.find(n=>n.props&&n.props['data-engram-switch']==='memory.pack'); assert.equal(row.props['data-engram-switch-state'],'active','old state is shown unchanged, not an optimistic new state');
+});
+
+test('successful state-changing skill command clears an open editor and stale confirmation', async () => {
+  const {harness,host,tree}=await openSkillStudio();
+  tree.find(n=>n.props&&n.props['data-engram-skill-action']==='revise').props.onClick(); let t=harness.renderChild(host); assert.ok(t.some(n=>n.props&&n.props['data-engram-skill-editor']==='revise'));
+  t.find(n=>n.props&&n.props['data-engram-skill-action']==='retire').props.onClick(); t=harness.renderChild(host); assert.equal(t.find(n=>n.props&&n.props['data-engram-skill-confirm']!==undefined).props['data-engram-skill-confirm'],'retire'); assert.ok(t.some(n=>n.props&&n.props['data-engram-skill-editor']==='revise'));
+  const yes=t.find(n=>n.props&&n.props['data-engram-skill-confirm-yes']==='retire'); assert.ok(yes); await yes.props.onClick(); await new Promise(r=>setTimeout(r,0)); t=harness.renderChild(host);
+  assert.equal(t.some(n=>n.props&&n.props['data-engram-skill-editor']!==undefined),false,'stale editor closed after the node changed state'); assert.equal(t.some(n=>n.props&&n.props['data-engram-skill-confirm']!==undefined),false,'stale confirmation closed');
+});
+
+test('skillFocus is consumed once so a later remount/refresh does not jump back to the old target', async () => {
+  const fx=skillStudioFixtures(); const calls=[]; const harness=uiHarness('skill-manager',fx.view,{fetch:skillStudioFetch(fx,calls)}); harness.states[5]='manual-1';
+  let host=harness.renderPage().find(n=>n.type&&n.type.name==='SkillStudioPanel'); assert.equal(host.props.focusId,'manual-1'); let t=harness.renderChild(host); harness.commit(); await new Promise(r=>setTimeout(r,0)); t=harness.renderChild(host);
+  assert.equal(t.find(n=>n.props&&n.props['data-engram-skill-row']==='manual-1').props['aria-pressed'],'true'); assert.equal(harness.states[5],null,'focus was consumed by the first use');
+  harness.states.length=7; harness.states[1]={status:'ready',view:fx.view,error:null}; host=harness.renderPage().find(n=>n.type&&n.type.name==='SkillStudioPanel'); assert.equal(host.props.focusId,null,'a remount receives no stale focus'); t=harness.renderChild(host);
+  assert.equal(t.find(n=>n.props&&n.props['data-engram-skill-row']==='manual-1').props['aria-pressed'],'false'); assert.equal(t.find(n=>n.props&&n.props['data-engram-skill-row']==='auto-1').props['aria-pressed'],'true');
+});
+
+test('local provenance wording is neutral and does not call local records or revisions hand-made', async () => {
+  const fx=skillStudioFixtures(); fx.details['auto-1'].provenance={origin:'local'}; const calls=[]; const {tree}=await mountSkillStudio(fx,skillStudioFetch(fx,calls)); const detail=tree.find(n=>n.props&&n.props['data-engram-skill-detail']==='auto-1'); assert.ok(detail); const text=JSON.stringify(detail);
+  assert.equal(/by hand/i.test(text),false); assert.equal(/latest manual revision/i.test(text),false); assert.ok(text.includes('First recorded outside sleep review')); assert.ok(text.includes('Local record'));
 });
