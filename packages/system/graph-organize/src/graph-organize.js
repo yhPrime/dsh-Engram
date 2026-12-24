@@ -1,0 +1,1114 @@
+// plan: M2b-1 graph organizer. Candidates from engram_auto_candidates are
+// validated, deduplicated, conflict-checked, thresholded through an injected
+// policy port, then written through writeGate. Governance provenance/reviews,
+// GAM transitions and the organizer's append-only audit share one SQLite
+// transaction; the write-gate hook projects the index in that same transaction.
+import { GraphOrganizeError } from './errors.js';
+import {
+  DEFAULT_POLICY_VERSION, GRAPH_ORGANIZE_DECISIONS, isPlainObject, isThenable,
+  sha256Hex, normalizeValueText, canonicalJson, jsonOrFallback, findUnsafeContent,
+  containsControlChars, validVersionText, normalizeThresholdProvider,
+  callThresholdProvider, createDefaultDormantThreshold, findTransitionPath,
+  intervalOverlaps,
+} from './policy.js';
+
+export const GRAPH_ORGANIZE_SERVICE = 'graphOrganize';
+export const GRAPH_ORGANIZE_SWITCH_ID = 'graph.organize';
+export const GRAPH_ORGANIZE_SWITCHES = Object.freeze([
+  Object.freeze({
+    id: GRAPH_ORGANIZE_SWITCH_ID,
+    title: 'Graph organize',
+    owner: 'graph-organize',
+    default: true,
+    effect: Object.freeze({ frontend: 'controls.graph.organize', backend: 'graph-organize.enabled' }),
+  }),
+]);
+export const GRAPH_ORGANIZE_DEFAULTS = Object.freeze({
+  defaultLimit: 20,
+  maxLimit: 100,
+  policyVersion: DEFAULT_POLICY_VERSION,
+});
+export const GRAPH_ORGANIZE_STATUSES = Object.freeze([
+  'active', 'dormant', 'rejected', 'duplicate', 'skipped', 'retired', 'noop',
+]);
+
+export function registerGraphOrganizeDefinition(switches) {
+  if (!switches || typeof switches.register !== 'function') {
+    throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'registerGraphOrganizeDefinition needs featureSwitches');
+  }
+  for (const entry of GRAPH_ORGANIZE_SWITCHES) switches.register(entry);
+}
+
+const LEDGER_TABLE = 'engram_graph_organize_items';
+const AUDIT_TABLE = 'engram_graph_organize_audit';
+const CANDIDATE_TABLE = 'engram_auto_candidates';
+const EVENT_TABLE = 'engram_auto_events';
+const TERMINAL_STATES = new Set(['superseded', 'retired', 'rejected', 'expired']);
+const STATE_PRIORITY = new Map([
+  ['active', 0], ['contested', 1], ['verified', 2], ['weakened', 3], ['stale', 4], ['candidate', 5],
+]);
+
+const LEDGER_SQL = [
+  'CREATE TABLE IF NOT EXISTS engram_graph_organize_items (',
+  '  candidate_id TEXT PRIMARY KEY,',
+  '  status TEXT NOT NULL,',
+  '  decision TEXT,',
+  '  node_id TEXT,',
+  '  duplicate_of TEXT,',
+  '  type_id TEXT,',
+  '  schema_version INTEGER,',
+  '  kind TEXT,',
+  '  canonical_key TEXT,',
+  '  scope TEXT,',
+  '  environment TEXT,',
+  '  observed_outcome TEXT,',
+  '  value_hash TEXT,',
+  '  dedupe_key TEXT,',
+  '  valid_from INTEGER,',
+  '  valid_until INTEGER,',
+  '  policy_version TEXT,',
+  '  reviewer TEXT,',
+  '  supersedes_json TEXT NOT NULL DEFAULT \'[]\',',
+  '  rules_json TEXT,',
+  '  evidence_json TEXT,',
+  '  error_code TEXT,',
+  '  error_message TEXT,',
+  '  result_json TEXT NOT NULL,',
+  '  is_fact INTEGER NOT NULL DEFAULT 0,',
+  '  processed_at TEXT NOT NULL',
+  ');',
+  'CREATE INDEX IF NOT EXISTS engram_graph_organize_items_conflict',
+  '  ON engram_graph_organize_items(type_id, canonical_key, scope, environment, is_fact);',
+  'CREATE INDEX IF NOT EXISTS engram_graph_organize_items_dedupe',
+  '  ON engram_graph_organize_items(dedupe_key, is_fact);',
+  'CREATE TABLE IF NOT EXISTS engram_graph_organize_audit (',
+  '  id INTEGER PRIMARY KEY AUTOINCREMENT,',
+  '  candidate_id TEXT NOT NULL,',
+  '  node_id TEXT,',
+  '  action TEXT NOT NULL,',
+  '  from_state TEXT,',
+  '  to_state TEXT,',
+  '  decision TEXT,',
+  '  reviewer TEXT,',
+  '  rules_json TEXT,',
+  '  evidence_json TEXT,',
+  '  detail_json TEXT,',
+  '  created_at TEXT NOT NULL',
+  ');',
+  'CREATE INDEX IF NOT EXISTS engram_graph_organize_audit_candidate',
+  '  ON engram_graph_organize_audit(candidate_id, id);',
+  'CREATE INDEX IF NOT EXISTS engram_graph_organize_audit_node',
+  '  ON engram_graph_organize_audit(node_id, id);',
+].join('\n');
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function deepClone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Object.keys(value)) deepFreeze(value[key]);
+  }
+  return value;
+}
+
+function messageOf(error, fallback) {
+  const raw = error instanceof Error ? String(error.message || error.name) : fallback;
+  return raw.replace(/[\u0000-\u001f\u007f]/gu, ' ').slice(0, 500);
+}
+
+function errorReport(error, fallbackCode) {
+  const code = error && typeof error.code === 'string' ? error.code : fallbackCode;
+  return { code, message: messageOf(error, 'graph organize candidate failed') };
+}
+
+export class GraphOrganizer {
+  #store;
+  #gate;
+  #graph;
+  #governance;
+  #schemas;
+  #switches;
+  #autoProduction;
+  #thresholdProvider;
+  #policyVersion;
+  #defaultLimit;
+  #maxLimit;
+  #typeMapping;
+  #schemaReady = false;
+
+  constructor(options = {}) {
+    if (!isPlainObject(options)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'GraphOrganizer options must be an object');
+    const allowed = new Set([
+      'store', 'gate', 'writeGate', 'graph', 'gamGraph', 'governance', 'schemas', 'schemaRegistry',
+      'switches', 'featureSwitches', 'autoProduction', 'thresholdProvider', 'policyVersion',
+      'defaultLimit', 'maxLimit', 'typeMapping',
+    ]);
+    for (const key of Object.keys(options)) {
+      if (!allowed.has(key)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'unknown GraphOrganizer option: ' + key);
+    }
+    const store = options.store;
+    const gate = options.gate ?? options.writeGate;
+    const graph = options.graph ?? options.gamGraph;
+    const governance = options.governance;
+    const schemas = options.schemas ?? options.schemaRegistry;
+    const switches = options.switches ?? options.featureSwitches;
+    if (!store || typeof store.get !== 'function' || typeof store.all !== 'function' || typeof store.run !== 'function'
+      || typeof store.exec !== 'function' || typeof store.transaction !== 'function') {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'GraphOrganizer needs sqliteStore');
+    }
+    if (!gate || typeof gate.submit !== 'function') throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'GraphOrganizer needs writeGate');
+    if (!graph || typeof graph.getNode !== 'function') throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'GraphOrganizer needs gamGraph');
+    if (!governance || typeof governance.addSource !== 'function' || typeof governance.getSource !== 'function'
+      || typeof governance.addEvidence !== 'function' || typeof governance.listEvidence !== 'function'
+      || typeof governance.recordReview !== 'function' || typeof governance.listReviews !== 'function'
+      || typeof governance.recordFeedback !== 'function' || typeof governance.listFeedback !== 'function') {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'GraphOrganizer needs governance');
+    }
+    if (!schemas || typeof schemas.list !== 'function' || typeof schemas.get !== 'function' || typeof schemas.validate !== 'function') {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'GraphOrganizer needs schemaRegistry');
+    }
+    if (!switches || typeof switches.isEnabled !== 'function') throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'GraphOrganizer needs featureSwitches');
+    const auto = options.autoProduction;
+    if (auto !== undefined && auto !== null && typeof auto !== 'object' && typeof auto !== 'function') {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'autoProduction must be a service, a getter or null');
+    }
+    const provider = normalizeThresholdProvider(options.thresholdProvider);
+    let policyVersion = DEFAULT_POLICY_VERSION;
+    if (options.policyVersion !== undefined) {
+      if (!validVersionText(options.policyVersion)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'policyVersion must be a short control-free non-empty string');
+      policyVersion = options.policyVersion.trim();
+    }
+    let maxLimit = GRAPH_ORGANIZE_DEFAULTS.maxLimit;
+    if (options.maxLimit !== undefined) {
+      if (!Number.isSafeInteger(options.maxLimit) || options.maxLimit < 1 || options.maxLimit > 1000) {
+        throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'maxLimit must be an integer 1..1000');
+      }
+      maxLimit = options.maxLimit;
+    }
+    let defaultLimit = Math.min(GRAPH_ORGANIZE_DEFAULTS.defaultLimit, maxLimit);
+    if (options.defaultLimit !== undefined) {
+      if (!Number.isSafeInteger(options.defaultLimit) || options.defaultLimit < 1 || options.defaultLimit > maxLimit) {
+        throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'defaultLimit must be an integer 1..maxLimit');
+      }
+      defaultLimit = options.defaultLimit;
+    }
+    const typeMapping = new Map();
+    if (options.typeMapping !== undefined) {
+      if (!isPlainObject(options.typeMapping)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'typeMapping must be an object');
+      for (const [kind, raw] of Object.entries(options.typeMapping)) {
+        if (typeof kind !== 'string' || kind.trim().length === 0) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'typeMapping keys must be non-empty candidate kinds');
+        let target;
+        if (typeof raw === 'string') target = { typeId: raw, schemaVersion: null };
+        else if (isPlainObject(raw)) {
+          for (const key of Object.keys(raw)) if (!['typeId', 'schemaVersion'].includes(key)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'typeMapping entries only accept typeId and schemaVersion');
+          target = { typeId: raw.typeId, schemaVersion: raw.schemaVersion ?? null };
+        } else throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'typeMapping entries must be typeId strings or objects');
+        if (typeof target.typeId !== 'string' || target.typeId.trim().length === 0) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'typeMapping typeId must be a non-empty string');
+        if (target.schemaVersion !== null && (!Number.isSafeInteger(target.schemaVersion) || target.schemaVersion < 1)) {
+          throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'typeMapping schemaVersion must be a positive integer');
+        }
+        typeMapping.set(kind, { typeId: target.typeId.trim(), schemaVersion: target.schemaVersion });
+      }
+    }
+    this.#store = store;
+    this.#gate = gate;
+    this.#graph = graph;
+    this.#governance = governance;
+    this.#schemas = schemas;
+    this.#switches = switches;
+    this.#autoProduction = auto ?? null;
+    this.#thresholdProvider = provider;
+    this.#policyVersion = policyVersion;
+    this.#defaultLimit = defaultLimit;
+    this.#maxLimit = maxLimit;
+    this.#typeMapping = typeMapping;
+    Object.defineProperties(this, {
+      organize: { value: (input) => this.#organize(input), enumerable: false, writable: false, configurable: false },
+      organizeCandidate: { value: (candidateId) => this.#organizeCandidate(candidateId), enumerable: false, writable: false, configurable: false },
+      status: { value: () => this.#status(), enumerable: false, writable: false, configurable: false },
+    });
+  }
+
+  #isEnabled() {
+    try {
+      return this.#switches.isEnabled(GRAPH_ORGANIZE_SWITCH_ID) === true;
+    } catch (error) {
+      if (error && error.code === 'SWITCH_UNKNOWN') return false;
+      throw error;
+    }
+  }
+
+  #autoService() {
+    const raw = this.#autoProduction;
+    if (typeof raw === 'function') return raw();
+    return raw ?? null;
+  }
+
+  #sourceState() {
+    const service = this.#autoService();
+    if (!service) return { available: false, reason: 'autoProduction is unavailable' };
+    let table;
+    try {
+      table = this.#store.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", CANDIDATE_TABLE);
+    } catch {
+      return { available: false, reason: 'autoProduction candidates table is unavailable' };
+    }
+    if (!table) return { available: false, reason: 'autoProduction candidates table is unavailable' };
+    return { available: true, service };
+  }
+
+  #ensureSchema() {
+    if (this.#schemaReady) return;
+    this.#store.exec(LEDGER_SQL);
+    const columns = this.#store.all(`PRAGMA table_info(${LEDGER_TABLE})`).map((row) => row.name);
+    if (!columns.includes('observed_outcome')) {
+      this.#store.exec(`ALTER TABLE ${LEDGER_TABLE} ADD COLUMN observed_outcome TEXT`);
+    }
+    this.#schemaReady = true;
+  }
+
+  #pausedBase() {
+    return {
+      status: 'paused', state: 'paused', enabled: false,
+      code: 'GRAPH_ORGANIZE_FEATURE_DISABLED', reason: 'graph.organize is disabled',
+    };
+  }
+
+  #noSourceBase(reason) {
+    return {
+      status: 'paused', state: 'paused', enabled: true, sourceAvailable: false,
+      code: 'GRAPH_ORGANIZE_NO_SOURCE', reason: reason ?? 'autoProduction is unavailable',
+    };
+  }
+
+  #emptyCounts() {
+    return { processed: 0, active: 0, dormant: 0, rejected: 0, duplicate: 0, skipped: 0, retired: 0, noop: 0, failed: 0, results: [], errors: [] };
+  }
+
+  #pausedReport() {
+    return { ...this.#pausedBase(), ...this.#emptyCounts() };
+  }
+
+  #noSourceReport(reason) {
+    return { ...this.#noSourceBase(reason), ...this.#emptyCounts() };
+  }
+
+  #thresholdInfo() {
+    return {
+      configured: this.#thresholdProvider !== null,
+      id: this.#thresholdProvider?.id ?? null,
+      policyVersion: this.#thresholdProvider?.policyVersion ?? null,
+    };
+  }
+
+  #pendingCount() {
+    const row = this.#store.get(
+      `SELECT COUNT(*) AS n FROM ${CANDIDATE_TABLE} c LEFT JOIN ${LEDGER_TABLE} i ON i.candidate_id = c.candidate_id WHERE i.candidate_id IS NULL`,
+    );
+    return row.n;
+  }
+
+  #status() {
+    if (!this.#isEnabled()) return this.#pausedBase();
+    const source = this.#sourceState();
+    if (!source.available) return { ...this.#noSourceBase(source.reason), switchId: GRAPH_ORGANIZE_SWITCH_ID, policyVersion: this.#policyVersion };
+    this.#ensureSchema();
+    const counts = Object.fromEntries(GRAPH_ORGANIZE_STATUSES.map((status) => [status, 0]));
+    for (const row of this.#store.all(`SELECT status, COUNT(*) AS n FROM ${LEDGER_TABLE} GROUP BY status`)) {
+      if (Object.prototype.hasOwnProperty.call(counts, row.status)) counts[row.status] = row.n;
+    }
+    const pending = this.#pendingCount();
+    const totalCandidates = this.#store.get(`SELECT COUNT(*) AS n FROM ${CANDIDATE_TABLE}`).n;
+    const auditCount = this.#store.get(`SELECT COUNT(*) AS n FROM ${AUDIT_TABLE}`).n;
+    const processed = Object.values(counts).reduce((sum, value) => sum + value, 0);
+    const state = pending > 0 ? 'pending' : 'ready';
+    return {
+      status: state, state, enabled: true, switchId: GRAPH_ORGANIZE_SWITCH_ID,
+      sourceAvailable: true,
+      policyVersion: this.#policyVersion,
+      thresholdProvider: this.#thresholdInfo(),
+      defaultLimit: this.#defaultLimit, maxLimit: this.#maxLimit,
+      candidates: totalCandidates,
+      pending, processed,
+      active: counts.active, dormant: counts.dormant, rejected: counts.rejected, duplicate: counts.duplicate,
+      skipped: counts.skipped, retired: counts.retired, noop: counts.noop,
+      counts, auditCount,
+    };
+  }
+
+  #organize(input) {
+    if (!this.#isEnabled()) return this.#pausedReport();
+    if (input === undefined) input = {};
+    if (!isPlainObject(input)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'organize input must be an object');
+    for (const key of Object.keys(input)) {
+      if (key !== 'limit') throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'unknown organize field: ' + key);
+    }
+    let limit = this.#defaultLimit;
+    if (input.limit !== undefined) {
+      if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > this.#maxLimit) {
+        throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', `limit must be an integer 1..${this.#maxLimit}`);
+      }
+      limit = input.limit;
+    }
+    const source = this.#sourceState();
+    if (!source.available) return this.#noSourceReport(source.reason);
+    this.#ensureSchema();
+    const pendingRows = this.#store.all(
+      `SELECT c.candidate_id FROM ${CANDIDATE_TABLE} c LEFT JOIN ${LEDGER_TABLE} i ON i.candidate_id = c.candidate_id `
+      + 'WHERE i.candidate_id IS NULL ORDER BY c.created_at ASC, c.rowid ASC LIMIT ?',
+      limit,
+    );
+    const report = {
+      status: 'ok', state: 'ok', enabled: true, sourceAvailable: true,
+      ...this.#emptyCounts(),
+      policyVersion: this.#policyVersion, thresholdProvider: this.#thresholdInfo(),
+    };
+    const addResult = (result) => {
+      report.processed += 1;
+      report.results.push(result);
+      if (Object.prototype.hasOwnProperty.call(report, result.status) && result.status !== 'results' && result.status !== 'errors') {
+        report[result.status] += 1;
+      }
+      return result;
+    };
+    const addError = (candidateId, error) => {
+      const info = errorReport(error, 'GRAPH_ORGANIZE_INTERNAL');
+      report.failed += 1;
+      report.errors.push({ candidateId, code: info.code, message: info.message });
+    };
+    const step = (index) => {
+      if (index >= pendingRows.length) return this.#finishReport(report);
+      const candidateId = pendingRows[index].candidate_id;
+      let outcome;
+      try {
+        outcome = this.#organizeCandidateInternal(candidateId);
+      } catch (error) {
+        addError(candidateId, error);
+        return step(index + 1);
+      }
+      if (isThenable(outcome)) {
+        return Promise.resolve(outcome).then(
+          (result) => { addResult(result); return step(index + 1); },
+          (error) => { addError(candidateId, error); return step(index + 1); },
+        );
+      }
+      addResult(outcome);
+      return step(index + 1);
+    };
+    return step(0);
+  }
+
+  #finishReport(report) {
+    report.pending = this.#pendingCount();
+    report.status = report.errors.length > 0 ? 'degraded' : 'ok';
+    report.state = report.status;
+    return report;
+  }
+
+  #organizeCandidate(candidateId) {
+    if (!this.#isEnabled()) return this.#pausedBase();
+    if (typeof candidateId !== 'string' || candidateId.trim().length === 0 || candidateId.length > 1024 || containsControlChars(candidateId)) {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'candidateId must be a non-empty control-free string');
+    }
+    const source = this.#sourceState();
+    if (!source.available) return this.#noSourceBase(source.reason);
+    this.#ensureSchema();
+    return this.#organizeCandidateInternal(candidateId);
+  }
+
+  #organizeCandidateInternal(candidateId) {
+    const existing = this.#store.get(`SELECT * FROM ${LEDGER_TABLE} WHERE candidate_id = ?`, candidateId);
+    if (existing) {
+      let result;
+      try { result = JSON.parse(existing.result_json); } catch { result = { status: existing.status, candidateId, nodeId: existing.node_id ?? null }; }
+      result.alreadyOrganized = true;
+      return result;
+    }
+    const row = this.#store.get(`SELECT * FROM ${CANDIDATE_TABLE} WHERE candidate_id = ?`, candidateId);
+    if (!row) throw new GraphOrganizeError('GRAPH_ORGANIZE_CANDIDATE_NOT_FOUND', 'candidate not found: ' + candidateId, { candidateId });
+    const prepared = this.#prepareCandidate(row);
+    if (prepared.disposition === 'duplicate') return this.#applyDuplicate(prepared);
+    if (prepared.disposition === 'reject' || prepared.disposition === 'skip' || prepared.disposition === 'noop') {
+      return this.#recordTerminal(prepared);
+    }
+    let threshold;
+    try {
+      threshold = callThresholdProvider(this.#thresholdProvider, this.#thresholdContext(prepared));
+    } catch (error) {
+      if (error instanceof GraphOrganizeError) throw error;
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_FAILED', 'thresholdProvider failed while evaluating a candidate');
+    }
+    if (isThenable(threshold)) return Promise.resolve(threshold).then((resolved) => this.#applyDecision(prepared, resolved));
+    return this.#applyDecision(prepared, threshold);
+  }
+
+  #resolveType(kind) {
+    const definitions = this.#schemas.list();
+    const mapped = this.#typeMapping.get(kind);
+    if (mapped) {
+      let selected;
+      if (mapped.schemaVersion !== null) selected = this.#schemas.get(mapped.typeId, mapped.schemaVersion);
+      else selected = definitions.filter((def) => def.typeId === mapped.typeId).sort((a, b) => b.schemaVersion - a.schemaVersion)[0];
+      return selected ?? null;
+    }
+    const exact = definitions.filter((def) => def.typeId === kind).sort((a, b) => b.schemaVersion - a.schemaVersion);
+    if (exact.length > 0) return exact[0];
+    const prefix = kind + '.';
+    const related = definitions.filter((def) => def.typeId.startsWith(prefix));
+    if (related.length === 0) return null;
+    return related.slice().sort((a, b) => b.schemaVersion - a.schemaVersion || a.typeId.localeCompare(b.typeId))[0];
+  }
+
+  #readValidity(data) {
+    const parse = (raw, label) => {
+      if (raw === undefined || raw === null) return null;
+      if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+      if (typeof raw === 'string' && raw.trim().length > 0) {
+        const ms = Date.parse(raw);
+        if (!Number.isNaN(ms)) return ms;
+      }
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_VALIDITY_INVALID', `candidate ${label} is not a valid date or timestamp`);
+    };
+    const fromRaw = data.validFrom ?? data.valid_from;
+    const untilRaw = data.validUntil ?? data.valid_until ?? data.validTo ?? data.valid_to ?? data.expiresAt ?? data.expires_at;
+    const validFrom = parse(fromRaw, 'validFrom');
+    const validUntil = parse(untilRaw, 'validUntil');
+    if (validFrom !== null && validUntil !== null && validFrom >= validUntil) {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_VALIDITY_INVALID', 'candidate validity window must have validFrom earlier than validUntil');
+    }
+    return { validFrom, validUntil };
+  }
+
+  #prepareCandidate(row) {
+    const candidate = {
+      candidateId: row.candidate_id,
+      kind: row.kind ?? null,
+      data: null,
+      operation: row.operation ?? null,
+      canonicalKey: row.canonical_key ?? null,
+      sourceRefs: [],
+      independenceKey: row.independence_key ?? null,
+      observedOutcome: row.observed_outcome ?? null,
+      extractor: row.extractor ?? null,
+      policyVersion: row.policy_version ?? null,
+      eventId: row.event_id ?? null,
+      sessionId: row.session_id ?? null,
+      seq: row.seq ?? null,
+      createdAt: row.created_at ?? null,
+    };
+    const prepared = {
+      disposition: 'reject', candidate, data: null, typeId: null, schemaVersion: null, definition: null,
+      canonicalKey: candidate.canonicalKey, scope: null, environment: null,
+      valueText: null, valueHash: null, dedupeKey: null, validFrom: null, validUntil: null,
+      duplicate: null, conflicts: [], targets: [], liveRows: [], retire: false,
+      errorCode: null, errorMessage: null, reason: null, details: null,
+    };
+    let parsedData;
+    try { parsedData = JSON.parse(row.data_json); } catch {
+      prepared.errorCode = 'GRAPH_ORGANIZE_VALIDATION_FAILED';
+      prepared.errorMessage = 'candidate data_json is not valid JSON';
+      return prepared;
+    }
+    candidate.data = parsedData;
+    prepared.data = parsedData;
+    if (!isPlainObject(parsedData)) {
+      prepared.errorCode = 'GRAPH_ORGANIZE_VALIDATION_FAILED';
+      prepared.errorMessage = 'candidate data must be a JSON object';
+      return prepared;
+    }
+    try {
+      const refs = JSON.parse(row.source_refs_json);
+      if (!Array.isArray(refs)) throw new Error('not array');
+      candidate.sourceRefs = refs;
+    } catch {
+      prepared.errorCode = 'GRAPH_ORGANIZE_SOURCE_INVALID';
+      prepared.errorMessage = 'candidate source_refs_json must be an array';
+      return prepared;
+    }
+    const isNonEmptyText = (value) => typeof value === 'string' && value.trim().length > 0;
+    const checks = [
+      [isNonEmptyText(candidate.kind), 'candidate kind must be a non-empty string'],
+      [isNonEmptyText(candidate.operation), 'candidate operation must be a non-empty string'],
+      [isNonEmptyText(candidate.canonicalKey), 'candidate canonicalKey must be a non-empty string'],
+      [isNonEmptyText(candidate.independenceKey), 'candidate independenceKey must be a non-empty string'],
+      [isNonEmptyText(candidate.extractor), 'candidate extractor must be a non-empty string'],
+      [isNonEmptyText(candidate.policyVersion), 'candidate policyVersion must be a non-empty string'],
+      [isNonEmptyText(candidate.eventId), 'candidate eventId must be a non-empty string'],
+      [typeof candidate.createdAt === 'string' && candidate.createdAt.trim().length > 0 && !containsControlChars(candidate.createdAt), 'candidate createdAt must be a non-empty control-free string'],
+      [Array.isArray(candidate.sourceRefs) && candidate.sourceRefs.length > 0 && candidate.sourceRefs.every(isNonEmptyText), 'candidate sourceRefs must be a non-empty string array'],
+      [candidate.observedOutcome === null || ['helped', 'hurt', 'neutral'].includes(candidate.observedOutcome), 'candidate observedOutcome is invalid'],
+    ];
+    for (const [ok, message] of checks) {
+      if (!ok) {
+        prepared.errorCode = 'GRAPH_ORGANIZE_VALIDATION_FAILED';
+        prepared.errorMessage = message;
+        return prepared;
+      }
+    }
+    if (parsedData.scope !== undefined) {
+      if (typeof parsedData.scope !== 'string' || parsedData.scope.trim().length === 0) {
+        prepared.errorCode = 'GRAPH_ORGANIZE_SCOPE_INVALID';
+        prepared.errorMessage = 'candidate scope must be a non-empty string when present';
+        return prepared;
+      }
+      prepared.scope = parsedData.scope.trim();
+    }
+    if (parsedData.environment !== undefined) {
+      if (typeof parsedData.environment !== 'string' || parsedData.environment.trim().length === 0) {
+        prepared.errorCode = 'GRAPH_ORGANIZE_SCOPE_INVALID';
+        prepared.errorMessage = 'candidate environment must be a non-empty string when present';
+        return prepared;
+      }
+      prepared.environment = parsedData.environment.trim();
+    }
+    const metadata = {
+      kind: candidate.kind, operation: candidate.operation, canonicalKey: candidate.canonicalKey,
+      independenceKey: candidate.independenceKey, extractor: candidate.extractor, policyVersion: candidate.policyVersion,
+      eventId: candidate.eventId, sessionId: candidate.sessionId, sourceRefs: candidate.sourceRefs,
+      createdAt: candidate.createdAt, scope: prepared.scope, environment: prepared.environment,
+    };
+    const unsafeReason = findUnsafeContent(metadata) ?? findUnsafeContent(parsedData);
+    if (unsafeReason) {
+      prepared.errorCode = 'GRAPH_ORGANIZE_UNSAFE_CONTENT';
+      prepared.errorMessage = 'candidate contains unsafe control, secret, injection or prompt content';
+      return prepared;
+    }
+    try {
+      const validity = this.#readValidity(parsedData);
+      prepared.validFrom = validity.validFrom;
+      prepared.validUntil = validity.validUntil;
+    } catch (error) {
+      if (error instanceof GraphOrganizeError) {
+        prepared.errorCode = error.code;
+        prepared.errorMessage = error.message;
+        return prepared;
+      }
+      throw error;
+    }
+    try {
+      const event = this.#store.get(`SELECT event_id, payload_ref FROM ${EVENT_TABLE} WHERE event_id = ?`, candidate.eventId);
+      if (!event) {
+        prepared.errorCode = 'GRAPH_ORGANIZE_SOURCE_INVALID';
+        prepared.errorMessage = 'candidate source event was not found in the Event Journal';
+        return prepared;
+      }
+      const allowed = new Set([event.event_id, event.payload_ref]);
+      if (candidate.sourceRefs.some((ref) => !allowed.has(ref))) {
+        prepared.errorCode = 'GRAPH_ORGANIZE_SOURCE_INVALID';
+        prepared.errorMessage = 'candidate sourceRefs do not resolve to its Event Journal event';
+        return prepared;
+      }
+    } catch (error) {
+      if (error instanceof GraphOrganizeError) throw error;
+      prepared.errorCode = 'GRAPH_ORGANIZE_SOURCE_INVALID';
+      prepared.errorMessage = 'candidate source event could not be verified';
+      return prepared;
+    }
+    const definition = this.#resolveType(candidate.kind);
+    if (!definition) {
+      prepared.disposition = 'skip';
+      prepared.errorCode = 'GRAPH_ORGANIZE_TYPE_UNAVAILABLE';
+      prepared.errorMessage = 'no registered schema definition matches candidate kind; type is skipped';
+      return prepared;
+    }
+    prepared.typeId = definition.typeId;
+    prepared.schemaVersion = definition.schemaVersion;
+    prepared.definition = definition;
+    let issues;
+    try { issues = this.#schemas.validate(parsedData, definition.typeId, definition.schemaVersion); } catch (error) {
+      prepared.errorCode = 'GRAPH_ORGANIZE_SCHEMA_UNAVAILABLE';
+      prepared.errorMessage = messageOf(error, 'target schema could not be validated');
+      return prepared;
+    }
+    if (!Array.isArray(issues) || issues.length > 0) {
+      prepared.errorCode = 'GRAPH_ORGANIZE_SCHEMA_INVALID';
+      prepared.errorMessage = 'candidate data does not satisfy the target schema';
+      prepared.details = { issueCount: Array.isArray(issues) ? issues.length : 1 };
+      return prepared;
+    }
+    const rawText = typeof parsedData.text === 'string' ? parsedData.text : canonicalJson(parsedData);
+    const valueText = normalizeValueText(rawText);
+    if (valueText.length === 0) {
+      prepared.errorCode = 'GRAPH_ORGANIZE_VALIDATION_FAILED';
+      prepared.errorMessage = 'candidate has no usable text value';
+      return prepared;
+    }
+    prepared.valueText = valueText;
+    prepared.valueHash = sha256Hex(valueText);
+    prepared.dedupeKey = sha256Hex([definition.typeId, candidate.canonicalKey, prepared.scope ?? '', prepared.environment ?? '', prepared.valueHash].join('\u0000'));
+    let rows;
+    try {
+      rows = this.#store.all(
+        `SELECT * FROM ${LEDGER_TABLE} WHERE is_fact = 1 AND type_id = ? AND canonical_key = ? `
+        + "AND COALESCE(scope, '') = ? AND COALESCE(environment, '') = ? ORDER BY processed_at ASC, candidate_id ASC",
+        definition.typeId, candidate.canonicalKey, prepared.scope ?? '', prepared.environment ?? '',
+      );
+    } catch (error) {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_STATE_INVALID', 'could not read organizer state: ' + messageOf(error, 'unknown error'));
+    }
+    const liveRows = [];
+    for (const ledgerRow of rows) {
+      if (!ledgerRow.node_id) continue;
+      const node = this.#graph.getNode(ledgerRow.node_id);
+      if (!node || TERMINAL_STATES.has(node.state)) continue;
+      if (node.typeId !== definition.typeId) continue;
+      liveRows.push({ row: ledgerRow, node });
+    }
+    liveRows.sort((a, b) => {
+      const pa = STATE_PRIORITY.get(a.node.state) ?? 9;
+      const pb = STATE_PRIORITY.get(b.node.state) ?? 9;
+      return pa - pb || String(a.row.processed_at).localeCompare(String(b.row.processed_at)) || String(a.row.candidate_id).localeCompare(String(b.row.candidate_id));
+    });
+    prepared.liveRows = liveRows;
+    const isRetire = /^(?:forget|delete|remove|retire|dismiss)$/iu.test(candidate.operation.trim());
+    if (isRetire) {
+      prepared.retire = true;
+      prepared.targets = liveRows;
+      if (liveRows.length === 0) {
+        prepared.disposition = 'noop';
+        prepared.errorCode = 'GRAPH_ORGANIZE_NO_TARGET';
+        prepared.errorMessage = 'no live node matches the forget/retire candidate';
+        prepared.reason = 'no target node';
+        return prepared;
+      }
+      prepared.disposition = 'ready';
+      return prepared;
+    }
+    const duplicate = liveRows.find((entry) => entry.row.dedupe_key === prepared.dedupeKey && entry.row.value_hash === prepared.valueHash);
+    if (duplicate) {
+      prepared.disposition = 'duplicate';
+      prepared.duplicate = duplicate;
+      return prepared;
+    }
+    prepared.conflicts = liveRows.filter((entry) => entry.row.value_hash !== prepared.valueHash
+      && intervalOverlaps(entry.row.valid_from ?? null, entry.row.valid_until ?? null, prepared.validFrom, prepared.validUntil));
+    prepared.disposition = 'ready';
+    return prepared;
+  }
+
+  #thresholdContext(prepared) {
+    const candidate = deepFreeze(deepClone(prepared.candidate));
+    const summarize = (entry) => {
+      let observedOutcome = entry.row.observed_outcome ?? null;
+      if (observedOutcome === null) {
+        const source = this.#store.get(`SELECT observed_outcome FROM ${CANDIDATE_TABLE} WHERE candidate_id = ?`, entry.row.candidate_id);
+        observedOutcome = source?.observed_outcome ?? null;
+      }
+      return {
+        candidateId: entry.row.candidate_id,
+        nodeId: entry.node.id,
+        state: entry.node.state,
+        revision: entry.node.revision,
+        typeId: entry.node.typeId,
+        schemaVersion: entry.node.schemaVersion,
+        canonicalKey: entry.row.canonical_key,
+        scope: entry.row.scope ?? null,
+        environment: entry.row.environment ?? null,
+        valueHash: entry.row.value_hash,
+        validFrom: entry.row.valid_from ?? null,
+        validUntil: entry.row.valid_until ?? null,
+        observedOutcome,
+      };
+    };
+    return deepFreeze({
+      candidate,
+      candidateId: candidate.candidateId,
+      kind: candidate.kind,
+      typeId: prepared.typeId,
+      schemaVersion: prepared.schemaVersion,
+      operation: candidate.operation,
+      canonicalKey: prepared.canonicalKey,
+      scope: prepared.scope,
+      environment: prepared.environment,
+      normalizedText: prepared.valueText,
+      data: candidate.data,
+      sourceRefs: candidate.sourceRefs,
+      independenceKey: candidate.independenceKey,
+      observedOutcome: candidate.observedOutcome,
+      extractor: candidate.extractor,
+      candidatePolicyVersion: candidate.policyVersion,
+      existing: prepared.liveRows.map(summarize),
+      conflicts: prepared.conflicts.map(summarize),
+      retire: prepared.retire,
+      runtimePolicyVersion: this.#policyVersion,
+      providerId: this.#thresholdProvider?.id ?? null,
+    });
+  }
+
+  #saveLedger(prepared, fields) {
+    const candidate = prepared.candidate;
+    const candidateId = candidate.candidateId;
+    const result = fields.result;
+    const supersedes = Array.isArray(fields.supersedes) ? fields.supersedes : [];
+    this.#store.run(
+      `INSERT INTO ${LEDGER_TABLE} (candidate_id, status, decision, node_id, duplicate_of, type_id, schema_version, kind, `
+      + 'canonical_key, scope, environment, observed_outcome, value_hash, dedupe_key, valid_from, valid_until, policy_version, reviewer, '
+      + 'supersedes_json, rules_json, evidence_json, error_code, error_message, result_json, is_fact, processed_at) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      candidateId, fields.status, fields.decision ?? null, fields.nodeId ?? null, fields.duplicateOf ?? null,
+      prepared.typeId ?? null, prepared.schemaVersion ?? null, candidate.kind ?? null,
+      prepared.canonicalKey ?? null, prepared.scope ?? null, prepared.environment ?? null,
+      candidate.observedOutcome ?? null,
+      prepared.valueHash ?? null, prepared.dedupeKey ?? null, prepared.validFrom ?? null, prepared.validUntil ?? null,
+      fields.policyVersion ?? this.#policyVersion, fields.reviewer ?? null,
+      JSON.stringify(supersedes),
+      fields.rules === undefined || fields.rules === null ? null : jsonOrFallback(fields.rules, 'null'),
+      fields.evidence === undefined || fields.evidence === null ? null : jsonOrFallback(fields.evidence, 'null'),
+      fields.errorCode ?? null, fields.errorMessage ?? null,
+      jsonOrFallback(result, '{}'), fields.isFact ? 1 : 0, fields.now,
+    );
+  }
+
+  #appendAudit(candidateId, entry) {
+    this.#store.run(
+      `INSERT INTO ${AUDIT_TABLE} (candidate_id, node_id, action, from_state, to_state, decision, reviewer, rules_json, evidence_json, detail_json, created_at) `
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      candidateId, entry.nodeId ?? null, entry.action, entry.fromState ?? null, entry.toState ?? null,
+      entry.decision ?? null, entry.reviewer ?? null,
+      entry.rules === undefined || entry.rules === null ? null : jsonOrFallback(entry.rules, 'null'),
+      entry.evidence === undefined || entry.evidence === null ? null : jsonOrFallback(entry.evidence, 'null'),
+      entry.detail === undefined || entry.detail === null ? null : jsonOrFallback(entry.detail, 'null'),
+      entry.now,
+    );
+  }
+
+  #baseResult(prepared, fields) {
+    const candidate = prepared.candidate;
+    return {
+      status: fields.status,
+      decision: fields.decision ?? null,
+      candidateId: candidate.candidateId,
+      kind: candidate.kind ?? null,
+      typeId: prepared.typeId ?? null,
+      schemaVersion: prepared.schemaVersion ?? null,
+      canonicalKey: prepared.canonicalKey ?? null,
+      scope: prepared.scope ?? null,
+      environment: prepared.environment ?? null,
+      nodeId: fields.nodeId ?? null,
+      duplicateOf: fields.duplicateOf ?? null,
+      supersedes: fields.supersedes ?? [],
+      retiredNodeIds: fields.retiredNodeIds ?? [],
+      policyVersion: fields.policyVersion ?? this.#policyVersion,
+      reviewer: fields.reviewer ?? null,
+      threshold: fields.threshold ?? null,
+      errorCode: fields.errorCode ?? null,
+      errorMessage: fields.errorMessage ?? null,
+      reason: fields.reason ?? null,
+      ...(fields.evidenceSummary ?? {}),
+      alreadyOrganized: false,
+    };
+  }
+
+  #recordTerminal(prepared) {
+    return this.#store.transaction(() => {
+      const now = nowIso();
+      const status = prepared.disposition === 'skip' ? 'skipped' : prepared.disposition === 'noop' ? 'noop' : 'rejected';
+      const decision = prepared.disposition === 'skip' ? 'skip' : prepared.disposition === 'noop' ? 'noop' : 'reject';
+      const result = this.#baseResult(prepared, {
+        status, decision, errorCode: prepared.errorCode, errorMessage: prepared.errorMessage,
+        reason: prepared.reason ?? prepared.errorMessage, policyVersion: this.#policyVersion, reviewer: null,
+      });
+      this.#appendAudit(prepared.candidate.candidateId, {
+        action: status === 'rejected' ? 'reject' : status === 'skipped' ? 'skip' : 'noop',
+        decision, detail: { errorCode: prepared.errorCode, errorMessage: prepared.errorMessage, details: prepared.details ?? null },
+        now,
+      });
+      this.#saveLedger(prepared, {
+        status, decision, policyVersion: this.#policyVersion, reviewer: null, rules: null, evidence: null,
+        errorCode: prepared.errorCode, errorMessage: prepared.errorMessage, result, isFact: 0, now,
+      });
+      return result;
+    });
+  }
+
+  #buildEvidenceRecord(prepared, threshold) {
+    const candidate = prepared.candidate;
+    return {
+      candidateId: candidate.candidateId,
+      typeId: prepared.typeId,
+      schemaVersion: prepared.schemaVersion,
+      canonicalKey: prepared.canonicalKey,
+      scope: prepared.scope,
+      environment: prepared.environment,
+      sourceRefs: [...candidate.sourceRefs],
+      independenceKey: candidate.independenceKey,
+      observedOutcome: candidate.observedOutcome,
+      extractor: candidate.extractor,
+      candidatePolicyVersion: candidate.policyVersion,
+      thresholdEvidence: threshold?.evidence ?? null,
+    };
+  }
+
+  #attachGovernanceEvidence(nodeId, prepared, reviewer, stance, now, includeFeedback = true) {
+    const candidate = prepared.candidate;
+    const summary = { sourcesAdded: 0, sourcesReused: 0, evidenceAdded: 0, evidenceSkipped: 0, feedbackAdded: 0, feedbackSkipped: 0 };
+    const existingEvidence = new Set(this.#governance.listEvidence({ nodeId }).map((item) => item.id));
+    const refs = [...new Set(candidate.sourceRefs)];
+    for (const ref of refs) {
+      const sourceId = 'auto-source:' + sha256Hex(ref).slice(0, 32);
+      let source = this.#governance.getSource(sourceId);
+      if (!source) {
+        source = this.#governance.addSource({
+          id: sourceId, kind: 'auto-production', uri: ref, occurredAt: candidate.createdAt ?? undefined,
+          metadata: { sourceRef: ref },
+        });
+        summary.sourcesAdded += 1;
+      } else {
+        summary.sourcesReused += 1;
+      }
+      const evidenceId = 'auto-evidence:' + sha256Hex([nodeId, source.id, candidate.independenceKey, stance].join('\u0000')).slice(0, 32);
+      if (existingEvidence.has(evidenceId)) {
+        summary.evidenceSkipped += 1;
+        continue;
+      }
+      const excerpt = typeof prepared.valueText === 'string' ? prepared.valueText.slice(0, 500) : null;
+      this.#governance.addEvidence({
+        id: evidenceId, nodeId, sourceId: source.id, stance, independenceKey: candidate.independenceKey,
+        excerpt: excerpt === null ? undefined : excerpt, actor: reviewer,
+      });
+      existingEvidence.add(evidenceId);
+      summary.evidenceAdded += 1;
+    }
+    if (includeFeedback && candidate.observedOutcome !== null
+      && ['helped', 'hurt', 'neutral'].includes(candidate.observedOutcome)) {
+      const existingFeedback = new Set(this.#governance.listFeedback({ nodeId }).map((item) => item.id));
+      const feedbackId = 'auto-feedback:' + sha256Hex(candidate.candidateId).slice(0, 32);
+      if (existingFeedback.has(feedbackId)) summary.feedbackSkipped += 1;
+      else {
+        this.#governance.recordFeedback({
+          id: feedbackId, nodeId, outcome: candidate.observedOutcome, actor: reviewer,
+          note: 'auto-governed candidate observed outcome',
+        });
+        summary.feedbackAdded += 1;
+      }
+    }
+    return summary;
+  }
+
+  #recordGovernanceReview(nodeId, prepared, decision, reviewer, threshold, effectivePolicyVersion, evidenceRecord, now) {
+    const candidate = prepared.candidate;
+    const reviewId = 'auto-review:' + sha256Hex([candidate.candidateId, nodeId, decision].join('\u0000')).slice(0, 32);
+    const existing = this.#governance.listReviews({ nodeId }).some((item) => item.id === reviewId);
+    if (existing) return { added: false, reviewId, decision };
+    const note = jsonOrFallback({
+      candidateId: candidate.candidateId,
+      typeId: prepared.typeId,
+      canonicalKey: prepared.canonicalKey,
+      scope: prepared.scope,
+      environment: prepared.environment,
+      thresholdDecision: threshold.decision,
+      policyVersion: effectivePolicyVersion,
+      reason: threshold.reason ?? null,
+      rules: threshold.rules ?? [],
+      evidence: evidenceRecord,
+    }, '{}');
+    this.#governance.recordReview({ id: reviewId, nodeId, decision, reviewer, note });
+    return { added: true, reviewId, decision };
+  }
+
+  #writeCreate(prepared, nodeId, reviewer, effectivePolicyVersion, now, threshold) {
+    const candidate = prepared.candidate;
+    const commandId = `graph-organize:${candidate.candidateId}:create`;
+    const node = this.#gate.submit({
+      kind: 'node.create', commandId, id: nodeId,
+      typeId: prepared.typeId, schemaVersion: prepared.schemaVersion, data: prepared.data,
+      actor: 'graph-organize', reason: 'auto-governor:' + effectivePolicyVersion,
+    });
+    this.#appendAudit(candidate.candidateId, {
+      nodeId: node.id, action: 'node.create', toState: node.state, decision: threshold.decision,
+      reviewer, detail: { commandId, typeId: prepared.typeId, schemaVersion: prepared.schemaVersion }, now,
+    });
+    return node;
+  }
+
+  #applyTransitionPath(prepared, nodeId, path, scope, decision, reviewer, effectivePolicyVersion, now) {
+    const candidate = prepared.candidate;
+    let node = this.#graph.getNode(nodeId);
+    if (!node) throw new GraphOrganizeError('GRAPH_ORGANIZE_NODE_MISSING', 'node disappeared during transition path: ' + nodeId);
+    for (let index = 0; index < path.length; index += 1) {
+      const toState = path[index];
+      const commandId = `graph-organize:${candidate.candidateId}:transition:${scope}:${index}:${toState}`;
+      const fromState = node.state;
+      const next = this.#gate.submit({
+        kind: 'node.transition', commandId, nodeId: node.id, expectedRevision: node.revision, toState,
+        actor: 'graph-organize', reason: 'auto-governor:' + effectivePolicyVersion,
+      });
+      this.#appendAudit(candidate.candidateId, {
+        nodeId: node.id, action: 'node.transition', fromState, toState: next.state, decision,
+        reviewer, detail: { commandId }, now,
+      });
+      node = next;
+    }
+    return node;
+  }
+
+  #applyDuplicate(prepared) {
+    const target = prepared.duplicate;
+    const candidate = prepared.candidate;
+    return this.#store.transaction(() => {
+      const now = nowIso();
+      const policyVersion = this.#thresholdProvider?.policyVersion ?? this.#policyVersion;
+      const reviewer = 'auto-governor:' + policyVersion;
+      const evidenceRecord = this.#buildEvidenceRecord(prepared, null);
+      const summary = this.#attachGovernanceEvidence(target.node.id, prepared, reviewer, 'supports', now, true);
+      this.#appendAudit(candidate.candidateId, {
+        nodeId: target.node.id, action: 'dedupe.evidence', decision: 'duplicate', reviewer,
+        evidence: evidenceRecord, detail: {
+          duplicateOf: target.node.id, originalCandidateId: target.row.candidate_id, ...summary,
+        }, now,
+      });
+      const result = this.#baseResult(prepared, {
+        status: 'duplicate', decision: 'duplicate', nodeId: target.node.id, duplicateOf: target.node.id,
+        policyVersion, reviewer, evidenceSummary: summary,
+      });
+      this.#saveLedger(prepared, {
+        status: 'duplicate', decision: 'duplicate', nodeId: target.node.id, duplicateOf: target.node.id,
+        policyVersion, reviewer, rules: null, evidence: evidenceRecord, result, isFact: 0, now,
+      });
+      return result;
+    });
+  }
+
+  #applyDecision(prepared, threshold) {
+    const candidate = prepared.candidate;
+    const effectivePolicyVersion = threshold.policyVersion
+      ?? this.#thresholdProvider?.policyVersion ?? this.#policyVersion;
+    const reviewer = 'auto-governor:' + effectivePolicyVersion;
+    return this.#store.transaction(() => {
+      const now = nowIso();
+      const evidenceRecord = this.#buildEvidenceRecord(prepared, threshold);
+      this.#appendAudit(candidate.candidateId, {
+        action: 'threshold', decision: threshold.decision, reviewer, rules: threshold.rules,
+        evidence: evidenceRecord,
+        detail: {
+          reason: threshold.reason ?? null, policyVersion: effectivePolicyVersion,
+          thresholdPolicyVersion: threshold.policyVersion ?? null,
+          candidatePolicyVersion: candidate.policyVersion, retire: prepared.retire,
+        }, now,
+      });
+      if (prepared.retire) return this.#applyRetireInside(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, now);
+      const definition = prepared.definition;
+      const nodeId = 'auto:' + candidate.candidateId;
+      if (this.#graph.getNode(nodeId)) {
+        throw new GraphOrganizeError('GRAPH_ORGANIZE_NODE_CONFLICT', 'deterministic node id already exists: ' + nodeId);
+      }
+      let node = this.#writeCreate(prepared, nodeId, reviewer, effectivePolicyVersion, now, threshold);
+      let targetState = null;
+      let path = null;
+      if (threshold.decision === 'active') {
+        targetState = 'active';
+        path = findTransitionPath(definition, node.state, targetState);
+        if (path === null) {
+          throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_UNSATISFIABLE', `type ${definition.typeId}@${definition.schemaVersion} cannot reach active`);
+        }
+      } else if (threshold.decision === 'reject') {
+        targetState = definition.states.includes('rejected') ? 'rejected' : (definition.states.includes('retired') ? 'retired' : null);
+        if (targetState) path = findTransitionPath(definition, node.state, targetState);
+        if (targetState && path === null) {
+          targetState = definition.states.includes('retired') ? 'retired' : null;
+          path = targetState ? findTransitionPath(definition, node.state, targetState) : null;
+        }
+        if (path === null) {
+          throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_UNSATISFIABLE', `type ${definition.typeId}@${definition.schemaVersion} cannot reach a rejected or retired terminal state for a rejected candidate (current state: ${node.state})`);
+        }
+      } else if (definition.states.includes('dormant') && node.state !== 'dormant') {
+        const dormantPath = findTransitionPath(definition, node.state, 'dormant');
+        if (dormantPath !== null) path = dormantPath;
+      }
+      if (threshold.decision === 'dormant' && node.state === 'active' && (!path || path.length === 0)) {
+        throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_UNSATISFIABLE', `type ${definition.typeId}@${definition.schemaVersion} cannot represent a dormant decision without leaving the active state`);
+      }
+      if (path && path.length > 0) {
+        node = this.#applyTransitionPath(prepared, node.id, path, 'new', threshold.decision, reviewer, effectivePolicyVersion, now);
+      }
+      const supersedes = [];
+      if (threshold.decision === 'active') {
+        for (const old of prepared.conflicts) {
+          const oldNode = this.#graph.getNode(old.node.id);
+          if (!oldNode || TERMINAL_STATES.has(oldNode.state)) continue;
+          const supersedePath = findTransitionPath(definition, oldNode.state, 'superseded');
+          if (supersedePath === null) {
+            throw new GraphOrganizeError('GRAPH_ORGANIZE_SUPERSEDE_UNSATISFIABLE', `type ${definition.typeId}@${definition.schemaVersion} cannot supersede node ${oldNode.id} from ${oldNode.state}`);
+          }
+          const scope = 'supersede:' + sha256Hex(oldNode.id).slice(0, 12);
+          this.#applyTransitionPath(prepared, oldNode.id, supersedePath, scope, threshold.decision, reviewer, effectivePolicyVersion, now);
+          const edgeCommandId = `graph-organize:${candidate.candidateId}:edge:${oldNode.id}`;
+          const edge = this.#gate.submit({
+            kind: 'edge.create', commandId: edgeCommandId, fromId: oldNode.id, relation: 'superseded-by', toId: node.id,
+            actor: 'graph-organize', reason: 'auto-governor:' + effectivePolicyVersion,
+          });
+          this.#appendAudit(candidate.candidateId, {
+            nodeId: oldNode.id, action: 'edge.create', decision: threshold.decision, reviewer,
+            detail: { commandId: edgeCommandId, edgeId: edge.id, fromId: oldNode.id, relation: 'superseded-by', toId: node.id }, now,
+          });
+          supersedes.push(oldNode.id);
+        }
+      }
+      const summary = this.#attachGovernanceEvidence(node.id, prepared, reviewer, 'supports', now, true);
+      const reviewDecision = threshold.decision === 'active' ? 'approve' : threshold.decision === 'dormant' ? 'defer' : 'reject';
+      const review = this.#recordGovernanceReview(node.id, prepared, reviewDecision, reviewer, threshold, effectivePolicyVersion, evidenceRecord, now);
+      this.#appendAudit(candidate.candidateId, {
+        nodeId: node.id, action: 'governance.review', decision: threshold.decision, reviewer,
+        detail: { ...summary, reviewDecision, reviewId: review.reviewId, reviewAdded: review.added, policyVersion: effectivePolicyVersion }, now,
+      });
+      const status = threshold.decision === 'active' ? 'active' : threshold.decision === 'dormant' ? 'dormant' : 'rejected';
+      const result = this.#baseResult(prepared, {
+        status, decision: threshold.decision, nodeId: node.id, supersedes,
+        policyVersion: effectivePolicyVersion, reviewer, threshold, evidenceSummary: summary,
+      });
+      this.#saveLedger(prepared, {
+        status, decision: threshold.decision, nodeId: node.id, policyVersion: effectivePolicyVersion, reviewer,
+        supersedes, rules: threshold.rules, evidence: evidenceRecord, result, isFact: 1, now,
+      });
+      return result;
+    });
+  }
+
+  #applyRetireInside(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, now) {
+    const candidate = prepared.candidate;
+    const definition = prepared.definition;
+    const retiredNodeIds = [];
+    const totals = { sourcesAdded: 0, sourcesReused: 0, evidenceAdded: 0, evidenceSkipped: 0, feedbackAdded: 0, feedbackSkipped: 0 };
+    if (threshold.decision === 'active') {
+      for (const target of prepared.targets) {
+        const current = this.#graph.getNode(target.node.id);
+        if (!current || current.state === 'retired') {
+          if (current) retiredNodeIds.push(current.id);
+          continue;
+        }
+        const targetState = definition.states.includes('retired') ? 'retired' : (definition.states.includes('rejected') ? 'rejected' : null);
+        const path = targetState ? findTransitionPath(definition, current.state, targetState) : null;
+        if (path === null) {
+          throw new GraphOrganizeError('GRAPH_ORGANIZE_RETIRE_UNSATISFIABLE', `type ${definition.typeId}@${definition.schemaVersion} cannot retire node ${current.id} from ${current.state}`);
+        }
+        if (path.length > 0) {
+          this.#applyTransitionPath(prepared, current.id, path, 'retire:' + sha256Hex(current.id).slice(0, 12), threshold.decision, reviewer, effectivePolicyVersion, now);
+        }
+        const summary = this.#attachGovernanceEvidence(current.id, prepared, reviewer, 'contradicts', now, false);
+        for (const key of Object.keys(totals)) totals[key] += summary[key];
+        const review = this.#recordGovernanceReview(current.id, prepared, 'approve', reviewer, threshold, effectivePolicyVersion, evidenceRecord, now);
+        this.#appendAudit(candidate.candidateId, {
+          nodeId: current.id, action: 'governance.review', decision: threshold.decision, reviewer,
+          detail: { ...summary, reviewDecision: 'approve', reviewId: review.reviewId, reviewAdded: review.added, policyVersion: effectivePolicyVersion, retired: true }, now,
+        });
+        retiredNodeIds.push(current.id);
+      }
+    }
+    const status = threshold.decision === 'active' ? 'retired' : threshold.decision === 'dormant' ? 'dormant' : 'rejected';
+    const result = this.#baseResult(prepared, {
+      status, decision: threshold.decision, nodeId: retiredNodeIds.length === 1 ? retiredNodeIds[0] : null,
+      retiredNodeIds, policyVersion: effectivePolicyVersion, reviewer, threshold, evidenceSummary: totals,
+    });
+    this.#saveLedger(prepared, {
+      status, decision: threshold.decision, nodeId: result.nodeId, policyVersion: effectivePolicyVersion, reviewer,
+      rules: threshold.rules, evidence: evidenceRecord, result, isFact: 0, now,
+    });
+    return result;
+  }
+}

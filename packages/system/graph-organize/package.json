@@ -1,0 +1,30 @@
+{
+  "name": "engram-graph-organize",
+  "version": "0.1.0-m2b.0",
+  "private": true,
+  "type": "module",
+  "description": "Engram v5 M2b-1 automatic graph governance: candidates to GAM nodes, evidence, reviews and index projections",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "engram-feature-switch-hub": "0.1.0-k3.0",
+    "engram-gam-graph": "0.1.0-k2.0",
+    "engram-governance": "0.1.0-k3.0",
+    "engram-schema-registry": "0.1.0-k2.0",
+    "engram-sqlite-store": "0.1.0-k1.0",
+    "engram-write-gate": "0.1.0-k2.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
