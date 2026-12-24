@@ -1,0 +1,12 @@
+// Public M2a surface of engram-auto-production.
+export {
+  AutoProductionError, EventJournal, AUTO_PRODUCTION_SWITCH_ID, AUTO_PRODUCTION_SWITCHES,
+  AUTO_PRODUCTION_TRIGGERS, AUTO_PRODUCTION_DEFAULTS, EVENT_STATES, CANONICAL_EVENT_REQUIRED_FIELDS, CANONICAL_EVENT_CONTEXT_FIELDS, CANONICAL_EVENT_FIELDS,
+  CANDIDATE_ITEM_FIELDS, DEFAULT_POLICY_VERSION,
+} from './event-journal.js';
+export {
+  AutoProductionRuntime, CaptureRuntime, AUTO_PRODUCTION_CONFIG_KEYS, normalizeCanonicalEvent,
+} from './capture-runtime.js';
+export {
+  autoProductionPlugin, AUTO_PRODUCTION_SERVICE, registerAutoProductionDefinition,
+} from './plugin.js';
