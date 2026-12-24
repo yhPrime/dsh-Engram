@@ -129,10 +129,11 @@ test('default manifest is the M2c-1 20-plugin composition: both mechanisms activ
   assert.deepEqual(adapter.status(), {
     disclosure: rt.services.disclosureGate.status(),
     sleep: { status: 'paused', enabled: false, code: 'SERVER_SLEEP_UNAVAILABLE', reason: 'sleepRuntime is unavailable' },
+    organize: { status: 'ready', enabled: true, available: true },
   });
-  assert.deepEqual(adapter.listTools().map((tool) => tool.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback']);
+  assert.deepEqual(adapter.listTools().map((tool) => tool.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback', 'engram_remember', 'engram_correct', 'engram_forget']);
   assert.equal(adapter.listTools().some((tool) => tool.name === 'engram_sleep'), false);
-  assert.deepEqual(adapter.buildToolDefinitions((spec) => spec).map((spec) => spec.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback']);
+  assert.deepEqual(adapter.buildToolDefinitions((spec) => spec).map((spec) => spec.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback', 'engram_remember', 'engram_correct', 'engram_forget']);
   assert.throws(() => adapter.runSleep({}), NO_SLEEP);
   assert.throws(() => adapter.runSleep(), NO_SLEEP);
   assert.throws(() => adapter.sessionEnded({ sourceId: 's1' }), NO_SLEEP);
@@ -372,8 +373,8 @@ test('legacy sleep-runtime stays opt-in through the manifest: explicit sleep-run
   assert.deepEqual(byManifest.assembly.groups.mechanism, ['index-engine', 'disclosure-gate', 'sleep-runtime', 'auto-production', 'graph-organize']);
   assert.deepEqual(Object.keys(byManifest.services), LEGACY_SLEEP_SERVICES);
   assert.equal(byManifest.services.sleepRuntime, byManifest.kernel.ctx.get('sleepRuntime'));
-  assert.equal(byManifest.services.serverAdapter.listTools().length, 5);
-  assert.deepEqual(byManifest.services.serverAdapter.listTools().map((tool) => tool.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback', 'engram_sleep']);
+  assert.equal(byManifest.services.serverAdapter.listTools().length, 8);
+  assert.deepEqual(byManifest.services.serverAdapter.listTools().map((tool) => tool.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback', 'engram_sleep', 'engram_remember', 'engram_correct', 'engram_forget']);
   assert.equal(byManifest.services.serverAdapter.status().sleep.enabled, true);
   assert.equal(byManifest.services.serverAdapter.status().sleep.sourceConfigured, false);
   const legacyHealth = byManifest.kernel.healthSnapshot();
@@ -387,7 +388,7 @@ test('legacy sleep-runtime stays opt-in through the manifest: explicit sleep-run
   assert.deepEqual(byConfig.assembly.manifest, LEGACY_SLEEP_IDS, 'explicit sleepConfig keeps the legacy plugin even when the manifest did not name it');
   assert.equal(byConfig.assembly.entries.find((entry) => entry.id === 'sleep-runtime').state, 'active');
   assert.deepEqual(Object.keys(byConfig.services), LEGACY_SLEEP_SERVICES);
-  assert.equal(byConfig.services.serverAdapter.listTools().length, 5);
+  assert.equal(byConfig.services.serverAdapter.listTools().length, 8);
   assert.equal(byConfig.kernel.healthSnapshot().length, 21);
   assert.equal(byConfig.kernel.healthSnapshot().every((record) => record.state === 'active'), true);
 });

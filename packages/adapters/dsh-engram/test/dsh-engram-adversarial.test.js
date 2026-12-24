@@ -150,7 +150,7 @@ test('real boot: 20 frozen services in kernel order, six enabled contributions, 
   assert.equal(typeof services.serverAdapter.propose, 'function');
   assert.equal(typeof services.serverAdapter.find, 'function');
   assert.equal(typeof services.serverAdapter.callTool, 'function');
-  assert.equal(services.serverAdapter.listTools().length, 4);
+  assert.equal(services.serverAdapter.listTools().length, 7);
   assert.equal(services.serverAdapter.listTools().some((tool) => tool.name === 'engram_sleep'), false);
   assert.deepEqual(services.serverAdapter.propose(EMPTY_QUERY), empty, 'serverAdapter proposes through the live disclosureGate');
   const page = services.clientAdapter.renderLocalPage({ active: 'star-map' });
