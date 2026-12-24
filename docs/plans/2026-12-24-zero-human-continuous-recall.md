@@ -19,6 +19,7 @@
 6. **界面**＝view-api＋ui-shell＋client-adapter 合并为一个插件（五个工作面为其内部面板）；**模型工具入口**与**宿主接入**为两个独立功能插件。
 7. **排除声明**（已收回提案，本计划不采纳）：候选必须人工审核/批量 promote；引擎＝记忆＋经验＋技能＋自动生产＋召回（5 插件）；新记忆类型算进引擎；8 个依赖包合成一个「依赖插件」；引擎只含 2 机制、8 底座在外；界面外壳＋六个独立 UI 插件。
 8. **运行效率四轴纳入设计**：每轮延迟、后台 CPU、启动速度、上下文计算（§4.5）；基线 M0 实测后冻结。
+9. **两项拍板定案（用户 2026-12-24「按你推荐来」）**：①K8c17 处置＝A1 止血先行＋其余原样冻结给 v3 重做（不整包过渡、不 reset）；②注入方向＝受限持久注入（同卡 ID＋revision 只注一次＋每会话累计硬上限＋T0 零注入，超限停注入；宿主将来提供 loop request-only 端口时切换回请求级临时）。
 
 ## 1. 目标与验收口径
 
@@ -48,7 +49,7 @@
 
 1. **命中≠注入**：联想命中只是候选，须过校准与预算。
 2. **只给增量**：按「记忆 ID＋版本」只注入新东西，已出现的不重复。
-3. **请求级临时**：注入内容是请求级临时工作记忆，不永久追加会话历史。
+3. **请求级临时（受限持久，M0 实测后修订）**：宿主公开扩展点无 loop request-only 临时入口，注入材料会持久入史；按定案改为——同卡（记忆 ID＋版本）只注一次、每会话累计注入硬上限、T0 无命中零注入、超限停注入；宿主将来提供临时端口时切回请求级临时。
 4. **全过程硬预算**：T0–T3 共享累计 token 预算，超了整次拒绝，不截断。
 5. **极简记忆卡**：默认只浮现极短记忆卡；正文显式读（T3）才给。
 6. **防联想自放大**：忆痕自己注入的内容不得再作触发语义；限图遍历层数、激活次数、候选数。
@@ -208,7 +209,7 @@ src/projector-port.js      ContextProjector 投影实现（内核只登记端口
 - **召回顺序**：SemanticSnapshot → Query Planner → 多通道候选证据 → GAM 一层图关联与衰减 → Relevance Calibration（校准/弃权/冲突否决）→ nodeId+revision/canonicalKey/近重复去重 → 负反馈与多样性控制 → Context Budget → 极简语义卡 proposal。
 - **排序纪律**（旧版继承）：RRF 只融合候选不是相关概率；优先受信 reranker，否则独立校准 profile，未校准非结构锚点弃权；初始护栏沿用旧版 `p<0.5 reject`、`0.5..2/3 abstain`、首条≥2/3、margin≥0.1、第二条≥0.8，须独立标注集验证后冻结；图激活＝`seedConfidence × relationWeight × depthDecay` 只走一层，superseded-by 不得复活旧事实；热度只在已接受候选中排序，模型自反馈降权；每个排除项记录排除原因（`below_threshold/uncertain/ambiguous_margin/already_observed/negative_feedback/duplicate_cluster/budget_exhausted`）。
 - **预算第一版护栏**（配置初值，需真实 tokenizer 校准）：`autoNewPerStep=300 tokens/最多 2 张新卡`、`autoNewPerTurn=800/最多 6 张`、`requestTotalEngram=900（含保留旧卡）`、`explicitReadPerTurn=1600`、`graphDepth=1`、`candidatePool=30`。
-- **材料与披露**（disclosure 契约整体并入）：memory 短事实给一句、长 memory 给 title＋短摘要＋ref（**T2 补 title/摘要一行**）；experience 给 title＋适用条件＋核心规则；skill 给 name/description/whenToUse＋ref 不自动给全文；T0 无命中零注入；T1 固定预算短引用；T2 显式 open/find 才看索引（正文不给）；T3 显式 read 才给正文、整节必给、预算不足整次拒绝不截断；脚本只列路径显式读取才给内容且永不自动执行；使用结果反馈进 governance；去重键 `sessionId+contextEpoch+nodeId+revision+materialKind`；prepared/delivered/adopted 分开，只有宿主观察到真实模型请求包含材料才记 adopted；请求级 working memory 不永久追加（若 DSH 只能持久追加，先改宿主请求构造再开持续注入）；无命中 T0、预算耗尽停止注入不追加「目录」。
+- **材料与披露**（disclosure 契约整体并入）：memory 短事实给一句、长 memory 给 title＋短摘要＋ref（**T2 补 title/摘要一行**）；experience 给 title＋适用条件＋核心规则；skill 给 name/description/whenToUse＋ref 不自动给全文；T0 无命中零注入；T1 固定预算短引用；T2 显式 open/find 才看索引（正文不给）；T3 显式 read 才给正文、整节必给、预算不足整次拒绝不截断；脚本只列路径显式读取才给内容且永不自动执行；使用结果反馈进 governance；去重键 `sessionId+contextEpoch+nodeId+revision+materialKind`；prepared/delivered/adopted 分开，只有宿主观察到真实模型请求包含材料才记 adopted；请求级 working memory 当前宿主只能持久入史（M0 实测）→ 按受限持久口径：同卡只注一次＋每会话累计注入硬上限（初值 M3 实测后冻结）＋T0 零注入＋超限停注入；宿主将来提供 loop request-only 端口时切回请求级临时。；无命中 T0、预算耗尽停止注入不追加「目录」。
 - **ContextProjector**：常驻投影实现放本插件（内核只登记端口）；固定预算、来源、开关、政策。
 - **缺席时**：检索、联想、披露整体关闭（`paused/disclosure-unavailable`）；存储、写入、自动生产、图整理继续。
 
@@ -286,7 +287,7 @@ src/projector-port.js      ContextProjector 投影实现（内核只登记端口
 1. Semantic Field、快照 hash、任务/工具焦点和「继续」回退。
 2. 接入多通道证据、保守校准、基础去重、请求级语义卡。
 3. 接真实 tokenizer、预算、adopted 观察；排除自身注入。
-4. 验收：用户沉默时工具结果也可触发；同语义不重复；无关输入 T0；50 步无永久累积；每请求前处理在冻结的延迟预算内、超预算自动 T0 不阻塞；拔掉本插件不影响其他功能。
+4. 验收：用户沉默时工具结果也可触发；同语义不重复；无关输入 T0；50 步同卡不重复注入、每会话累计注入在硬上限内；每请求前处理在冻结的延迟预算内、超预算自动 T0 不阻塞；拔掉本插件不影响其他功能。
 
 ### M4：自动治理完整化与真实库存量重放
 
@@ -315,7 +316,7 @@ src/projector-port.js      ContextProjector 投影实现（内核只登记端口
 - **内核①②**（议程①②）：已实现并签收提交（git `48f50d7`＋`ad06607`；两轮独立复核，P1-1 发现→修复→复验闭合，141/141×3、必败臂验证）。成果：`optional:[...]` 声明、`dependencyTimeoutMs`（默认 30000，0/null 关闭）、超时→`unavailable/missing-dependency`＋`DEPENDENCY_TIMEOUT`、依赖恢复 superseded 重激活、handle/kernel/插件内三入口订阅。
 - **宿主实测**（隔离 DSH 0.3.0-rc.5）：①宿主能一轮内多次触发，当前插件不能（`lastUserMessage` 对空 batch 返回 undefined＋seen 去重）；②**注入持久化、跨步跨轮累积，公开扩展点无 loop request-only 临时入口——「请求级临时注入」当前宿主做不到（硬阻塞）**；T0 新会话零注入成立；`tools/result` 等工具事件可得；`llm/stream` 可作 adopted 观察点；tokenizer 仅固定启发式（4 字符/token）；官方技能消费者停挂在隔离环境经 `--patch` overlay 有效，真实 profile 待授权另验。
 - **四轴现状基线**（HEAD `9c9fe26`，全部实测，证据 `_tmp/m0-baseline/`）：pre-step 自身 0.28ms 空/1.44ms 命中（P50；宿主瀑布 45–49ms 为主）；1k/10k 节点全量 rebuild ≈0.38s/16–20s（单核满载，M1 增量索引的最大动机）；冷启动 ready ≈52ms；缺必需依赖仍等满 ~30s（已显式 unavailable，组合壳应配短超时）；上下文扫描微秒~毫秒级非热点。
-- **待用户拍板（阻塞 w5 与注入方案修订）**：①K8c17 处置＝A1 先行＋冻结给 v3（推荐）／整包过渡／全冻结；②注入方向＝受限持久注入（推荐）／暂缓自动注入。
+- **两项已定案（用户 2026-12-24「按你推荐来」）**：①K8c17 处置＝A1 先行＋冻结给 v3；②注入方向＝受限持久注入（见 §0-9）。
 
 ### 必测用例摘要
 
@@ -339,7 +340,7 @@ src/projector-port.js      ContextProjector 投影实现（内核只登记端口
 
 | # | 项 | 性质 |
 |---|---|---|
-| 1 | 宿主临时注入可行性（M0 两断言） | 已实测：公开入口不可行（见 M0 实测记录）；注入方向待用户拍板 |
+| 1 | 宿主临时注入可行性（M0 两断言） | 已实测：公开入口不可行；方向已定＝受限持久注入（§0-9），M3 落实 |
 | 2 | tokenizer 与预算初值需真实校准 | 护栏初值，M3 校准 |
 | 3 | 内核自建 optional 机制的设计复杂度（与 activation/superseded/health 交互） | 实现风险，夹具先行 |
 | 4 | superseded 重激活会多启动一次 | 已定口径，按 k0-deep-acceptance §5-1 执行 |
