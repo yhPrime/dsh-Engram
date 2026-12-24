@@ -2,7 +2,7 @@
 
 > 日期：2026-12-24
 > 版本：v3（按 2026-12-24 引擎讨论定案重写；v2 基线见 git `548d13f`）
-> 状态：**未定稿**——按用户确认的大修愿景与五条待确认项定案重写，待用户确认后定稿。
+> 状态：**定稿**——2026-12-24 用户确认定稿；按 §7 顺序实施。
 > 范围：`dsh-engram` v5 内核、引擎插件、记忆类型包、DSH 宿主适配器及相关 UI。
 > 参考：`docs/plans/2026-12-24-session-context-pack.md`（讨论定案源）、`docs/architecture/blueprint-v5.md`（2026-12-24 已改两处）、`docs/architecture/assets/overhaul-vision.html`（愿景总图）、旧版 `.release/kernel/` 排序与预算策略、`docs/operations/k0-deep-acceptance.md`（内核实测口径）。
 > 纪律：旧版只迁移纯策略与测试，不在运行时依赖 `.release`；不改旧数据根；不批量人工审核；不用提示词假装完成宿主替换；引擎不得写死记忆类型清单；文档不引入旧版 L0–L3 词汇。
@@ -242,7 +242,7 @@ src/projector-port.js      ContextProjector 投影实现（内核只登记端口
 
 **验收口径（四轴共用）**：M0 实测四轴基线——每请求前处理 P50/P95、后台 CPU（活跃/静默两态）、启动 ready P50/P95（含缺插件场景）、上下文扫描开销；数字不预设。M3 冻结延迟预算并加断言（超预算自动降级 T0、不阻塞）。M6 全链路性能回归（50 步、数百步长会话、冷启动、索引损坏恢复）。
 
-**实现语言选型（2026-12-22 已定，本轮重申）**：内核/引擎保持 JavaScript（Node ≥24）——引擎须与 DSH 宿主同进程共享 ctx、Cordis Fiber/DI 与工具生态；`node:sqlite` 底层即 C 实现，本地向量为确定性 hash n-gram（微秒级），请求链路主延迟在模型生成与网络，不在纯计算。Rust/Python 仅可作**可选 native 加速模块或子进程**：须先经 M0/M3 实测证明热点是纯 CPU 计算（如大批量向量重建）再评估；native addon 须无状态纯函数、worker 隔离（崩溃不连坐内核）、可插拔（缺席系统照常）。不上 Rust 主线。Java 排除：JVM 与 Node 集成须独立进程或 GraalVM 桥，交付与内存成本高、本链路上无收益。Python 保留一席：仅在需要真实语义嵌入模型（质量需求压过确定性需求）时，以持久 worker/子进程 provider 形态引入——`embedding-local` 已有可注入 provider 口子，缺省回退确定性 hash n-gram，缺席不影响系统。
+**实现语言选型（2026-12-22 已定，本轮重申）**：内核/引擎保持 JavaScript（Node ≥24）——引擎须与 DSH 宿主同进程共享 ctx、Cordis Fiber/DI 与工具生态；`node:sqlite` 底层即 C 实现，本地向量为确定性 hash n-gram（微秒级），请求链路主延迟在模型生成与网络，不在纯计算。Rust/Python 仅可作**可选 native 加速模块或子进程**：须先经 M0/M3 实测证明热点是纯 CPU 计算（如大批量向量重建）再评估；native addon 须无状态纯函数、worker 隔离（崩溃不连坐内核）、可插拔（缺席系统照常）。不上 Rust 主线。Java 排除：JVM 与 Node 集成须独立进程或 GraalVM 桥，交付与内存成本高、本链路上无收益。Python 保留一席：仅在需要真实语义嵌入模型（质量需求压过确定性需求）时，以持久 worker/子进程 provider 形态引入——`embedding-local` 已有可注入 provider 口子，缺省回退确定性 hash n-gram，缺席不影响系统。TypeScript 不迁源码、不引构建步骤：仅可在 contracts 包试点 noEmit 类型核对（`.d.ts` 契约声明、CI 一步），时机在 M1 之后视契约漂移是否反复出现再定；运行时保持纯 JS（宿主 Node 版本不可控，不发 `.ts` 源码）。
 
 ## 5. 记忆类型插件
 
@@ -343,4 +343,4 @@ src/projector-port.js      ContextProjector 投影实现（内核只登记端口
 | 9 | 真桌面签收与隔离真实 Web 验收 | 收尾门禁 |
 | 10 | 运行效率四轴基线未实测（每轮延迟/后台 CPU/启动/上下文计算） | M0 测基线、M3 冻结预算与断言 |
 
-本计划为未定稿；用户确认后定稿，再按 §7 顺序实施。实施前不启动服务、不写生产数据。
+本计划已定稿（2026-12-24 用户确认）。开发解冻按 `docs/operations/k8c17-pause-handoff.md` 约定：用户明确「继续」后按 §7 顺序实施；实施前不启动服务、不写生产数据。
