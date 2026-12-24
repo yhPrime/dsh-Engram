@@ -12,7 +12,7 @@
 | 初验基线 | 24 | 24 pass / 0 fail |
 | 第一轮对抗后（未修） | 102 | 89 pass / 13 fail |
 | 第一轮修复后 | 102 | 102 pass / 0 fail |
-| 复验补充边界后（最终） | **124** | **124 pass / 0 fail** |
+| 复验补充边界后（最终，含 v3 optional 依赖/等待上限，2026-12-24） | **141** | **141 pass / 0 fail** |
 
 最终测试文件：
 
@@ -22,6 +22,7 @@
 | `test/kernel-adversarial.test.js` | 45 | 生命周期/DI/并发/超时/取消/错误/时间戳 |
 | `test/governance-adversarial.test.js` | 35 | 固定种子状态机、能力槽、契约、开关清单、审计 |
 | `test/package-boundary.test.js` | 19 | 导出、导入边界、npm pack、许可/来源、可移植性 |
+| `test/kernel-dependencies.test.js` | 17 | 内核自建 optional 依赖、依赖等待上限、`unavailable/missing-dependency` 与 superseded 恢复（v3 新增） |
 
 ## 2. 对抗验收发现了什么、怎么收口
 
@@ -60,8 +61,8 @@
 
 ## 3. 自动化与覆盖
 
-- 最终根 `npm test`：124/124，0 fail，0 skip。
-- 包内 `npm test`：124/124。
+- 最终根 `npm test`：141/141，0 fail，0 skip。
+- 包内 `npm test`：141/141。
 - `node --test --experimental-test-coverage "packages/engram-kernel/test/*.test.js"`（自有源码，不含 vendor）：
 
 | 模块 | 行覆盖 | 分支覆盖 |
@@ -88,11 +89,11 @@ npm ls --all
 ## 5. 已定或仍需你点头的口径
 
 1. **启动中依赖被撤 → superseded**：实例回 `pending`、旧 error 清空、旧 signal abort；依赖重新出现会新激活。它会比“一次超时即 failed/quarantined”多启动一次，这是刻意按 Cordis superseded 口径处理。若你要“超时一律隔离”，这条需要改。
-2. `whenReady()` 对缺少依赖的实例会**等待**；不想等就看 `handle.state` 或 dispose。
+2. `whenReady()` 对缺必需依赖的实例不再无限等待：等待超过 `dependencyTimeoutMs`（默认 30,000ms，可配；`0`/`null` 关闭上限）后实例进入 `unavailable/missing-dependency`，`whenReady()`/`await handle` 会以记录的 `KernelError`（`DEPENDENCY_TIMEOUT`）拒绝；依赖恢复后按 superseded 口径自动重激活。不想等就看 `handle.state`、`handle.reason` 或 dispose。
 3. `kernel.dispose()`/`handle.dispose()` 只能取消**响应 signal** 的插件；忽略 abort 且永不 settle 的 apply 会一直等（有 timeout 时最多等到超时）。
 4. `value` 按引用；`metadata` 浅拷贝浅冻结，嵌套不隔离。
 5. `owner.effect()` 自身抛错会回滚 provider 状态，但审计保留 attempted offer→release 轨迹；`clear()` 逐个 release 会产生过渡 fallback 的 audit。
-6. K0 只支持 `inject` 声明的必需依赖；可选读取仍用 Cordis 的 `ctx.get`，没有单独的 optional 声明 API。
+6. 已新增内核层 optional API（v3 §3-①，2026-12-24）：插件可用 `optional: ['name']` 声明可选依赖，与必需的 `inject` 并列；可选服务缺席不阻断激活（实例照常 `active`），`handle.missingOptional` / `handle.optionalDependencies` 可查询缺失项，`handle.onOptionalChange(listener)` / `kernel.onOptionalChange(listener)` 可订阅提供者到来/离开。实现只在 `packages/engram-kernel/src/kernel.js` 的内核自有 wrapper/激活记录，vendored Cordis 仍只处理必需 `inject`；契约详见 `packages/engram-kernel/README.md`。
 
 ## 6. 状态
 

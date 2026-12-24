@@ -26,7 +26,8 @@ await handle.dispose()            // 也可 await kernel.dispose()
 插件定义的形状：
 
 - `name?: string`：诊断名；缺省为函数名或 `anonymous`。实例 id 为 `名称#序号`。
-- `inject?: string[] | Record<string, unknown>`：声明必需服务。依赖未满足时实例保持 `pending`，满足后才启动；依赖消失后回到 `pending`，再次出现会以新的信号重新激活。`whenReady()`/`await handle` 会等 pending 到 active；只想看状态时用 `handle.state`。
+- `inject?: string[] | Record<string, unknown>`：声明必需服务。依赖未满足时实例保持 `pending`；等待超过内核的 `dependencyTimeoutMs`（默认 30,000ms，可用 `createKernel({ dependencyTimeoutMs })` 配置，`0`/`null` 关闭上限）后进入 `unavailable`（`reason: 'missing-dependency'`）。依赖满足后才启动；依赖消失后回到 `pending` 并重新计时，再次出现会以新的信号重新激活并清掉旧 error。`whenReady()`/`await handle` 会等 pending 到 active；只想看状态时用 `handle.state`。
+- `optional?: string[]`：声明可选服务（如 `['sleep-runtime', 'index-engine']`），与 `inject` 并列且互不重名。可选服务缺席**不阻断**启动：实例照常 `active`，同时 `handle.missingOptional` 列出缺失项、`handle.optionalDependencies` 给出 `{ [name]: 'available' | 'unavailable' }` 快照；用 `handle.onOptionalChange(listener)` 或 `kernel.onOptionalChange(listener)` 订阅提供者的到来/离开。声明不合法（非数组、空名、重名、与必需依赖重名）在挂载时以 `INVALID_PLUGIN` 拒绝。只传函数时读取函数上的 `optional` 属性。
 - `apply(ctx, config, signal)`：启动入口。`ctx` 是该插件的作用域上下文，有 `ctx.provide()`、`ctx.effect()` 等 Cordis 核心能力；`ctx.kernel` 需要声明 `inject: ['kernel']`。可返回一个清理函数。
 - `normalizeConfig?(rawConfig)`：`apply` 前**同步**运行，返回生效配置；抛错会按插件失败隔离。返回 thenable 会被明确拒绝为 `PLUGIN_CONFIG_INVALID`，不会执行 apply；该 thenable 的拒绝也会被观察，避免 unhandled rejection。
 - `timeoutMs?: number`：启动超时，默认 30,000ms；合法范围 `0..2147483647`，传 `0` 或 `null` 禁用，超出范围在挂载时以 `INVALID_PLUGIN` 拒绝。超时是 `KernelError`，代码 `PLUGIN_TIMEOUT`。
@@ -35,15 +36,15 @@ await handle.dispose()            // 也可 await kernel.dispose()
 
 ## 生命周期与健康
 
-`PluginHandle.state` 取值为 `pending`、`starting`、`active`、`failed`、`stopped`、`stopping`。启动抛错或超时后：
+`PluginHandle.state` 取值为 `pending`、`starting`、`active`、`failed`、`stopped`、`stopping`，以及内核自有的 `unavailable`（见下节）。启动抛错或超时后：
 
 - 该实例进入 `failed`，`quarantined === true`，`handle.error` 是只保留 `name`、`message`、可选 `code`/`issues` 的健康错误摘要。
 - 兄弟插件不受影响；没有自动重试。K0 不提供恢复入口，由上层决定是否重新挂载。
 - 启动期间依赖被撤走时，那次激活被 Cordis 视为 superseded：实例回 `pending`，旧错误被清掉；依赖重新出现会开始新激活。它不是“失败后自动重试”。
-- `signal` 在实例销毁、失败或超时时 abort，每个激活周期使用新的 `AbortController`。`kernel.dispose()` 会先 abort 所有仍未结束的信号（包括 pending），并阻止尚未启动的 apply 在销毁开始后运行。
+- `signal` 在实例销毁、失败或启动超时时 abort，每个激活周期使用新的 `AbortController`。`kernel.dispose()` 会先 abort 所有仍未结束的信号（包括 pending），并阻止尚未启动的 apply 在销毁开始后运行。
 - `handle.dispose()` 走 Cordis 的卸载路径；并发/重复调用会等待同一次异步清理完成，`kernel.dispose()` 与 `handle.dispose()` 也会等待共同的卸载。`kernel.dispose()` 幂等，立即拒绝新插件。
-- `whenReady()` / `await handle`：`active` 才 resolve；`pending`/`starting` 时等真实状态变化，`failed` 时按原错误拒绝，`stopped` 时以 `PLUGIN_NOT_ACTIVE` 拒绝。
-- `kernel.health.snapshot()` 返回所有实例的状态、隔离标记、错误摘要和时间，且与内部错误结构深隔离。`startedAt` 是最新一次激活开始时间；`readyAt` 只在当前 active 时非空，`pending`/`failed` 为 null，`stopped` 保留最后一次的值。健康状态来自 vendored Fiber 的真实状态，不在 dispose 时伪造。
+- `whenReady()` / `await handle`：`active` 才 resolve；`pending`/`starting` 时等真实状态变化，`failed` 时按原错误拒绝，`unavailable` 时按记录的 `DEPENDENCY_TIMEOUT` 错误拒绝，`stopped` 时以 `PLUGIN_NOT_ACTIVE` 拒绝。
+- `kernel.health.snapshot()` 返回所有实例的状态、隔离标记、错误摘要和时间，且与内部错误结构深隔离。`startedAt` 是最新一次激活开始时间；`readyAt` 只在当前 active 时非空，`pending`/`starting`/`failed`/`unavailable` 为 null，`stopped` 保留最后一次的值。健康状态来自 vendored Fiber 的真实状态，不在 dispose 时伪造。
 - `handle.fiber` 保留原始 Fiber 供诊断和后续系统层接入；正常路径请用 `PluginHandle`。
 
 一次失败错误示例：
@@ -53,6 +54,17 @@ const bad = kernel.plugin({ name: 'bad', apply() { throw new Error('boom') } })
 try { await bad.whenReady() } catch (error) { /* boom */ }
 // bad.state === 'failed'; bad.quarantined === true
 ```
+
+## 可选依赖与依赖等待上限
+
+`createKernel({ dependencyTimeoutMs })` 控制必需依赖的等待上限：默认 30,000ms；`0` 或 `null` 关闭上限（保持旧的无界 pending 语义）；合法范围 `0..2147483647`，非法值在创建时以 `INVALID_KERNEL_OPTIONS` 拒绝。它只约束「等待必需依赖」的 `pending`；进入 `starting` 后的启动耗时仍由插件 `timeoutMs` 约束。
+
+- **超时点**：仍缺必需依赖的 `pending` 实例变为 `state: 'unavailable'`、`reason: 'missing-dependency'`，`error` 记录 `KernelError`（代码 `DEPENDENCY_TIMEOUT`，消息含实例 id、当时缺失的服务名与等待时长），`missingDependencies` 列出缺失项，`quarantined` 保持 `false`。`whenReady()`/`await handle` 以这份 `DEPENDENCY_TIMEOUT` 错误拒绝，不再无限等待；超时后再调 `whenReady()` 立即同样拒绝。`fiber.state` 仍是 vendored Cordis 的原始 `pending`；对外请读 `handle.state`/健康快照。
+- **定时器清理**：等待定时器在实例激活、实例销毁或 kernel 销毁时清除；依赖在截止前到达不会留下迟到的 `unavailable`。依赖从 `active` 消失时（包括只释放 `ctx.provide()` 返回的 dispose、provider fiber 仍 `active` 的路径），回到 `pending` 的那次状态迁移本身就重新武装截止，不依赖后续读取触发。超时后只部分缺失项到达时，实例保持 `unavailable`，错误中的缺失清单更新为仍缺的服务。
+- **信号与恢复**：超时时那一次 pending 的 `signal` 以该 `KernelError` abort。依赖恢复后按 Cordis superseded 口径自动重新激活：清掉旧 error 与 `reason`，拿到新的 `AbortSignal`，刷新 `startedAt`/`readyAt`。超时不是 `failed`，不隔离实例、不自动重试 apply；从 active 掉依赖后同样重新进入有界 `pending` 并在再超时后变 `unavailable`。
+- **可选依赖**：`optional` 声明的服务从不参与 Cordis `inject` 解析，所以缺席、后到、离开都不阻断或重启实例；内核只更新激活记录上的快照并通知订阅者。快照值只在提供者 fiber 处于 active 时是 `'available'`，否则 `'unavailable'`；查询当前服务值用 `ctx.get(name)` / `kernel.ctx.get(name)`。
+- **快照与订阅**：`handle.optionalDependencies` 返回 `{ [name]: 'available' | 'unavailable' }` 的独立拷贝，`handle.missingOptional` 返回缺失名数组（声明顺序）。`handle.onOptionalChange(listener)` 订阅该实例；`kernel.onOptionalChange(listener)` 订阅所有实例；`ctx.get('kernel').onOptionalChange(listener)` 可在插件 apply 内订阅（用 `ctx.effect(() => off)` 随卸载退订）。监听器收到冻结事件 `{ id, name, optionalDependencies, missingOptional }`，只在快照真实变化时触发（挂载基线与静止查询不触发）；订阅函数返回 `off()`，重复调用返回 `false`。监听器抛错被隔离并记入 `kernel.audit`（类型 `optional.listener_error`），不影响其他订阅者或生命周期。实例 `stopped` 后其句柄订阅结束；`kernel.dispose()` 清空全部订阅。`kernel.onOptionalChange` 在已销毁内核上以 `KERNEL_DISPOSED` 拒绝，非函数监听器以 `INVALID_OPTIONAL_LISTENER` 拒绝。
+- **健康快照新增字段**：`reason`（`null` 或 `'missing-dependency'`）、`missingDependencies`、`optionalDependencies`、`missingOptional`，均为独立拷贝。句柄侧对应 `handle.reason`、`handle.missingDependencies`、`handle.optionalDependencies`、`handle.missingOptional`。
 
 ## 独占能力槽
 
