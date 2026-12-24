@@ -166,6 +166,17 @@ export async function createEngramRuntime(options) {
   const disclosureConfig = options.disclosureConfig === undefined ? {} : options.disclosureConfig;
   const sleepConfig = options.sleepConfig === undefined ? {} : options.sleepConfig;
   const dependencyTimeoutMs = options.dependencyTimeoutMs === undefined ? DEFAULT_DEPENDENCY_TIMEOUT_MS : options.dependencyTimeoutMs;
+  // An omitted plugin's dependents settle only through the bounded wait. With the bound disabled
+  // (0/null) they would hang in whenReady forever, so reject that combination before any kernel
+  // exists; the full manifest has nothing to wait for and may still disable the bound.
+  const omittedIds = DEFAULT_MANIFEST.filter((id) => !selected.has(id));
+  if (omittedIds.length > 0 && (dependencyTimeoutMs === 0 || dependencyTimeoutMs === null)) {
+    throw new EngramShellError(
+      'SHELL_INVALID_CONFIG',
+      `dependencyTimeoutMs ${String(dependencyTimeoutMs)} disables the bounded dependency wait and cannot settle omitted plugins: ${omittedIds.join(', ')}`,
+      { omitted: Object.freeze(omittedIds), dependencyTimeoutMs },
+    );
+  }
   const kernel = createKernel({ dependencyTimeoutMs });
   let disposePromise = null;
   const dispose = () => {

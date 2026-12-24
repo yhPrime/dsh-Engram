@@ -484,3 +484,70 @@ test('an invalid dependencyTimeoutMs is rejected by the kernel before any plugin
     assert.deepEqual(fs.readdirSync(root), [], `dependencyTimeoutMs=${String(dependencyTimeoutMs)} must not write`);
   }
 });
+
+test('omitting a plugin with dependencyTimeoutMs 0 or null is rejected as SHELL_INVALID_CONFIG before any kernel or write', async (t) => {
+  const farm = createFarm(t);
+  for (const dependencyTimeoutMs of [0, null]) {
+    for (const omitted of [['memory-pack'], ['memory-pack', 'client-adapter']]) {
+      const root = farm.root('w5-shell-disabled-wait-');
+      const manifest = manifestWithout(omitted);
+      const pending = createEngramRuntime({ dataRoot: root, manifest, dependencyTimeoutMs });
+      assert.equal(typeof pending.then, 'function', 'reject asynchronously');
+      const error = await pending.then(() => null, (thrown) => thrown);
+      assert.ok(error instanceof EngramShellError, `omitted=${omitted.join(',')} dependencyTimeoutMs=${String(dependencyTimeoutMs)}`);
+      assert.equal(error.name, 'EngramShellError');
+      assert.equal(error.code, 'SHELL_INVALID_CONFIG');
+      assert.match(error.message, /dependencyTimeoutMs/);
+      assert.match(error.message, new RegExp(omitted[0]));
+      assert.deepEqual([...error.details.omitted], omitted);
+      assert.equal(error.details.dependencyTimeoutMs, dependencyTimeoutMs);
+      assert.deepEqual(fs.readdirSync(root), [], 'no kernel and no database file may be written');
+      assert.equal(fs.existsSync(path.join(root, 'engram.db')), false);
+    }
+  }
+});
+
+test('full manifest with dependencyTimeoutMs 0 or null still boots all 19 plugins active', async (t) => {
+  const farm = createFarm(t);
+  for (const dependencyTimeoutMs of [0, null]) {
+    const root = farm.root('w5-shell-full-disabled-');
+    const rt = farm.track(await createEngramRuntime({ dataRoot: root, dependencyTimeoutMs }));
+    assert.equal(rt.kernel.dependencyTimeoutMs, 0);
+    assert.equal(rt.assembly.dependencyTimeoutMs, 0);
+    assert.deepEqual(rt.assembly.manifest, PLUGIN_IDS);
+    assert.deepEqual(rt.assembly.omitted, []);
+    assert.equal(rt.assembly.entries.length, 19);
+    assert.equal(rt.assembly.entries.every((entry) => entry.state === 'active'), true);
+    assert.equal(rt.kernel.healthSnapshot().length, 19);
+    assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'active' && record.error === null && record.quarantined === false), true);
+    for (const name of SERVICES) {
+      assert.ok(rt.services[name] !== undefined && rt.services[name] !== null, name + ' should be available');
+    }
+    assert.equal(rt.assembly.capabilities.sqliteStore.code, 'active');
+    await rt.dispose();
+    assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'stopped'), true);
+  }
+});
+
+test('non-critical fatal config errors rethrow the original plugin error promptly and leave only the closed database file', async (t) => {
+  const farm = createFarm(t);
+  const cases = [
+    { option: 'embeddingConfig', value: null, name: 'EmbeddingLocalError', code: 'EMBEDDING_INVALID' },
+    { option: 'disclosureConfig', value: 'bad', name: 'DisclosureGateError', code: 'DISCLOSURE_INVALID' },
+    { option: 'sleepConfig', value: [], name: 'SleepRuntimeError', code: 'SLEEP_INVALID' },
+  ];
+  for (const entry of cases) {
+    const root = farm.root('w5-shell-fatal-');
+    const start = Date.now();
+    const error = await createEngramRuntime({ dataRoot: root, [entry.option]: entry.value }).then(() => null, (thrown) => thrown);
+    const elapsed = Date.now() - start;
+    assert.ok(error instanceof Error, entry.option);
+    assert.equal(error instanceof EngramShellError, false, entry.option + ' keeps the original plugin error');
+    assert.equal(error.name, entry.name, entry.option);
+    assert.equal(error.code, entry.code, entry.option);
+    assert.ok(elapsed < 3000, `${entry.option} fatal rejection must not wait out dependent deadlines, took ${elapsed}ms`);
+    assert.deepEqual(fs.readdirSync(root), ['engram.db'], `${entry.option} leaves only the closed database file`);
+    assert.doesNotThrow(() => fs.rmSync(root, { recursive: true, force: true }), entry.option + ' root is immediately removable');
+    assert.equal(fs.existsSync(root), false);
+  }
+});
