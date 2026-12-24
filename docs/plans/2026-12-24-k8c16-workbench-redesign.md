@@ -29,7 +29,7 @@
    - 左行：类型形状+类型名、标题、更新时间；选中左侧细条。右详情：类型 eyebrow、标题、本地化 state pill、主题色点 + `theme || 未分类`、`updatedAt`、`#revision`，然后是 `excerpt` 引用块（240 字符截断如实呈现，不假装全文）。
    - 经验候选项详情复用 `EvidencePanel`：按 id 从同一响应 `experience.items` 取，直接显示现有证据/结果与核验门槛提示，再在底部做 verify/activate。
    - 技能草案详情只读：说明“完整正文与修订在技能管理处理”，唯一主按钮 **“在技能管理中审阅 →”**；Inbox 内不渲染 skill.activate/revise/retire 命令和旧表单。
-   - 操作条按 `item.actions` 放右栏底部。reviewer 输入移入本条操作条，**切换条目即清空**；`memory.promote/reject` 无 reviewer 时禁用并提示“请先输入复核人”，`memory.retire` 与 experience 动作不额外要 reviewer。按钮只在 busy 或 reviewer 字段门槛不满足时禁用；**不用客户端复算 experience 门槛拦按钮**，只显示提示（2 个不同 independenceKey 的 supports、至少 1 个 helped/hurt；由后端强制）。成功后刷新；若该项离开队列，自动选下一条并 aria-live 报成功；失败在操作条上方就地显示后端 error，保留原选择与数据。
+   - 操作条按 `item.actions` 放右栏底部。reviewer 输入移入本条操作条，**复核人为明示的会话级状态**：Inbox 与 SkillStudio 共用同一值（标签“复核人（本会话沿用）”）；手动切行、筛选与自动推进均不清空，仍按“是否填写”控制必填动作；`memory.promote/reject` 无 reviewer 时禁用并提示“请先输入复核人”，`memory.retire` 与 experience 动作不额外要 reviewer。按钮只在 busy 或 reviewer 字段门槛不满足时禁用；**不用客户端复算 experience 门槛拦按钮**，只显示提示（2 个不同 independenceKey 的 supports、至少 1 个 helped/hurt；由后端强制）。成功后刷新；若该项离开队列，自动选下一条并 aria-live 报成功；失败在操作条上方就地显示后端 error，保留原选择与数据。
 3. **经验库：同样左列 + 右详情**。
    - 左行：标题、state pill、`证据 N · 结果 M`、updatedAt。
    - 右详情：标题 / state / 主题 / 时间 / revision / `excerpt`；**判断依据**分两段。证据行 = stance 中文标签（支持/反驳/背景）+ 来源标题（用 `sources` 按 sourceId 解析，副显 kind/uri）+ 摘录（缺失明确“未提供摘录”）+ `independenceKey` + `actor` + 时间；结果行 = helped/hurt/neutral + note + actor + 时间。空段各有说明，不显示裸计数。

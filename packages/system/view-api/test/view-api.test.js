@@ -106,8 +106,8 @@ test('inbox experience directory projects every experience state with source opt
   assert.equal(inbox.experience.total, 3, 'directory includes candidate, verified and active experience');
   assert.deepEqual(inbox.experience.items.map((item) => item.state).sort(), ['active', 'candidate', 'verified']);
   const active = inbox.experience.items.find((item) => item.id === lesson.id);
-  assert.deepEqual(Object.keys(active).sort(), ['evidence', 'evidenceCount', 'excerpt', 'feedback', 'feedbackCount', 'id', 'lastOutcome', 'revision', 'state', 'theme', 'title', 'updatedAt']);
-  assert.equal(active.revision, activated.revision); assert.equal(active.evidenceCount, 2); assert.equal(active.feedbackCount, 1); assert.equal(active.lastOutcome, 'helped');
+  assert.deepEqual(Object.keys(active).sort(), ['evidence', 'evidenceCount', 'excerpt', 'feedback', 'feedbackCount', 'id', 'lastOutcome', 'revision', 'state', 'theme', 'themeId', 'title', 'updatedAt']);
+  assert.equal(active.revision, activated.revision); assert.match(active.themeId, /^theme-[0-9a-f]{12}$/); assert.equal(active.themeId, b.views.starMap().nodes.find((n) => n.id === active.id).themeId); assert.equal(active.evidenceCount, 2); assert.equal(active.feedbackCount, 1); assert.equal(active.lastOutcome, 'helped');
   assert.deepEqual(inbox.experience.sources.map((source) => ({ id: source.id, kind: source.kind, uri: source.uri, title: source.title })), [{ id: s1.id, kind: 'conversation', uri: 'session://view-a', title: 'First run' }, { id: s2.id, kind: 'doc', uri: 'doc://view-b', title: null }]);
   assert.equal(active.excerpt, 'Active lesson used for feedback');
   assert.deepEqual(active.evidence.map((e) => ({ sourceId: e.sourceId, stance: e.stance, excerpt: e.excerpt, independenceKey: e.independenceKey, actor: e.actor })), [

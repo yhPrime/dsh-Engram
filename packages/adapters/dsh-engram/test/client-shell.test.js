@@ -65,7 +65,7 @@ test('controls tab renders default, dependencies and effect metadata; the reques
   const harness=uiHarness('controls',controlsView,{fetch}); const root=harness.renderPage(); assert.equal(root.some(n=>n.type&&n.type.name==='ControlsPanel'),true);
   const host=root.find(n=>n.type&&n.type.name==='ControlsPanel'); let tree=harness.renderChild(host);
   let row=tree.find(n=>n.props && n.props['data-engram-switch']==='ui.star-map.labels'); assert.ok(row);
-  const rowText=JSON.stringify(row); assert.match(rowText,/Default: off/); assert.match(rowText,/Override: none/); assert.match(rowText,/controls\.ui\.star-map\.labels/); assert.match(rowText,/ui\.star-map\.labels\.enabled/); assert.match(rowText,/ui\.star-map · active/); assert.equal(row.props['data-engram-switch-state'],'offDefault');
+  const rowText=JSON.stringify(row); assert.match(rowText,/Default: off/); assert.match(rowText,/Not overridden/); assert.match(rowText,/controls\.ui\.star-map\.labels/); assert.match(rowText,/ui\.star-map\.labels\.enabled/); assert.match(rowText,/ui\.star-map · active/); assert.equal(row.props['data-engram-switch-state'],'offDefault');
   let btn=walk(row).find(n=>n.props && n.props['data-engram-command']==='controls.setEnabled:ui.star-map.labels'); assert.ok(btn); assert.equal(btn.props.role,'switch'); assert.equal(btn.props['aria-checked'],'false');
   await btn.props.onClick(); await new Promise(r=>setTimeout(r,0));
   assert.equal(toggleValue,true); const post=calls.find(c=>c.url==='engram-api/command'); assert.ok(post); assert.equal(post.method,'POST'); assert.deepEqual(JSON.parse(post.body),{action:'controls.setEnabled',input:{id:'ui.star-map.labels',enabled:true}}); assert.equal(harness.states[2].status,'ok'); assert.ok(calls.filter(c=>String(c.url).startsWith('engram-api/view?name=controls')).length>=1);
@@ -286,6 +286,9 @@ test('client shell uses DSH alias theme classes and token stylesheet across ligh
   assert.equal(/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css),false,'no literal colors in the injected stylesheet');
   assert.ok(css.includes('backdrop-filter: blur(12px) saturate(1.12)'),'floating tab bar keeps a legible glass fallback plus blur');
   assert.ok(css.includes('transition: none;') && css.includes('prefers-reduced-motion: reduce'),'motion respects the user preference');
+  assert.ok(css.includes('color: var(--dsw-alias-label-primary-foreground)'),'primary action text uses the theme foreground token so it stays legible when dark tokens invert the primary background');
+  assert.ok(css.includes('[data-engram-client] .wb-evidence { display: grid; gap: 0; }'),'evidence and outcome rows form a flat list');
+  const evRuleAt=css.indexOf('[data-engram-client] .wb-ev-row {'); const evRule=css.slice(evRuleAt,css.indexOf('}',evRuleAt)+1); assert.ok(evRule.includes('border-top: 1px solid var(--dsw-alias-border-l2)')); assert.ok(evRule.includes('background: transparent')); assert.ok(evRule.includes('border-radius: 0')); assert.equal(evRule.includes('border-radius: 10px'),false,'evidence rows are no longer nested cards');
   assert.ok(css.includes('box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-label-primary-bluish) 18%, transparent)'),'input focus ring follows the theme token');
   assert.ok(css.includes('@media (max-width: 760px)') && css.includes('min-width: 88px'),'narrow screens keep the navigation usable');
   assert.ok(/.engram-shell\s*\{[^}]*height:\s*100%[^}]*overflow:\s*hidden/.test(css),'root fills the host pane and contains layout');
@@ -480,7 +483,7 @@ test('runtime trace shows totals, full cursor/stats/error detail without slicing
   const text=JSON.stringify(tree); assert.ok(text.includes('55 runs · 60 events · 7 pending')); assert.ok(text.includes('Filters apply to the last 3 loaded records.'));
   const rows=tree.filter(n=>n.props&&n.props['data-engram-run']); assert.deepEqual(rows.map(n=>n.props['data-engram-run']),['run-fail','run-ok','run-old']); assert.ok(JSON.stringify(rows[0]).includes('Failed'));
   const detail=tree.find(n=>n.props&&n.props['data-engram-run-detail']==='run-fail'); assert.ok(detail); const dt=JSON.stringify(detail);
-  for(const expected of ['model timeout after 60 seconds','KEEP_THIS_FIELD','cache_read_input_tokens','extra_metric','reasoning_tokens','retry_budget_tokens','batch-b','Total items']) { if(expected==='retry_budget_tokens') continue; assert.ok(dt.includes(expected),'run detail keeps '+expected); }
+  for(const expected of ['model timeout after 60 seconds','KEEP_THIS_FIELD','cache_read_input_tokens','extra_metric','reasoning_tokens','batch-b','Total items']) assert.ok(dt.includes(expected),'run detail keeps '+expected);
   assert.ok(dt.includes('Cursor did not advance')); assert.ok(dt.includes('c0')); assert.ok(dt.includes('1250 ms'));
   const duration=walk(detail).find(n=>n.props&&n.props['data-engram-run-duration']!==undefined); assert.equal(duration.props['data-engram-run-duration'],'1250');
   assert.ok(dt.includes('raw stats JSON')===false && dt.includes('Raw stats JSON'),'raw stats are available behind a disclosure');
@@ -821,7 +824,11 @@ test('skill dirty guard holds top tab switches and header refresh; busy disables
   tree.find(n=>n.props&&n.props['data-engram-skill-action']==='revise').props.onClick(); let t=harness.renderChild(host); const body=t.find(n=>n.props&&n.props['data-engram-skill-editor-field']==='body'); assert.ok(body); body.props.onChange({target:{value:'## Dirty edit'}}); t=harness.renderChild(host);
   let root=harness.renderPage(); let controlsTab=root.find(n=>n.props&&n.props.role==='tab'&&n.children.join('')==='Controls'); assert.ok(controlsTab); controlsTab.props.onClick();
   assert.equal(harness.states[0],'skill-manager','dirty skill editor blocks top-tab switch'); assert.equal(harness.states[6].kind,'tab'); assert.equal(harness.states[6].id,'controls');
-  root=harness.renderPage(); assert.ok(root.some(n=>n.props&&n.props['data-engram-nav-guard']==='tab')); root.find(n=>n.props&&n.props['data-engram-nav-discard-no']!==undefined).props.onClick(); assert.equal(harness.states[6],null); assert.equal(harness.states[0],'skill-manager');
+  root=harness.renderPage(); assert.ok(root.some(n=>n.props&&n.props['data-engram-nav-guard']==='tab'));
+  const guardTabs=root.filter(n=>n.props&&n.props.role==='tab'); const activeGuardTab=guardTabs.find(n=>n.children.join('')==='Skills'); assert.ok(activeGuardTab); assert.equal(activeGuardTab.props['aria-selected'],'true'); assert.equal(activeGuardTab.props.disabled,false,'the current tab stays legible during the guard'); assert.equal(guardTabs.filter(n=>n!==activeGuardTab).length,5); assert.ok(guardTabs.filter(n=>n!==activeGuardTab).every(n=>n.props.disabled===true));
+  const guardDiscard=root.find(n=>n.props&&n.props['data-engram-nav-discard-yes']!==undefined); assert.ok(guardDiscard); assert.equal(guardDiscard.props.className.split(' ').includes('ew-btn-primary'),false); assert.ok(guardDiscard.props.className.split(' ').includes('ew-btn-danger'));
+  const guardKeep=root.find(n=>n.props&&n.props['data-engram-nav-discard-no']!==undefined); assert.ok(guardKeep); assert.equal(guardKeep.props.autoFocus,true,'the safe cancel action receives initial focus'); assert.ok(guardKeep.props.className.split(' ').includes('ew-btn-primary')); guardKeep.props.onClick();
+  assert.equal(harness.states[6],null); assert.equal(harness.states[0],'skill-manager');
   t=harness.renderChild(host); assert.ok(t.some(n=>n.props&&n.props['data-engram-skill-editor']==='revise'),'cancelling the guard keeps the dirty editor');
   root=harness.renderPage(); const refreshKeyBefore=harness.states[4]; root.find(n=>n.props&&n.props['data-engram-refresh']!==undefined).props.onClick(); assert.equal(harness.states[4],refreshKeyBefore,'dirty refresh is blocked'); assert.equal(harness.states[6].kind,'refresh');
   root=harness.renderPage(); assert.ok(root.some(n=>n.props&&n.props['data-engram-nav-guard']==='refresh')); root.find(n=>n.props&&n.props['data-engram-nav-discard-yes']!==undefined).props.onClick();
@@ -867,4 +874,182 @@ test('skillFocus is consumed once so a later remount/refresh does not jump back 
 test('local provenance wording is neutral and does not call local records or revisions hand-made', async () => {
   const fx=skillStudioFixtures(); fx.details['auto-1'].provenance={origin:'local'}; const calls=[]; const {tree}=await mountSkillStudio(fx,skillStudioFetch(fx,calls)); const detail=tree.find(n=>n.props&&n.props['data-engram-skill-detail']==='auto-1'); assert.ok(detail); const text=JSON.stringify(detail);
   assert.equal(/by hand/i.test(text),false); assert.equal(/latest manual revision/i.test(text),false); assert.ok(text.includes('First recorded outside sleep review')); assert.ok(text.includes('Local record'));
+});
+
+function hasTestAttr(node, key) { return !!(node && node.props && Object.prototype.hasOwnProperty.call(node.props, key)); }
+
+test("runtime trace rows expose run duration, readable event labels with raw codes, processing time and data-as-of", () => {
+  const view = traceUiFixture(); const now = new Date().toISOString();
+  view.data.runs.push({ id: "run-running", kind: "manual", status: "running", startedAt: now, endedAt: null, error: null, stats: {} });
+  view.data.runs.push({ id: "run-no-time", kind: "manual", status: "succeeded", startedAt: "not-a-date", endedAt: now, error: null, stats: {} });
+  view.data.outbox.push({ id: "evt-edge", eventType: "edge.created", subjectId: "m-1", revision: 2, payload: {}, createdAt: now, processedAt: null });
+  view.data.outbox.push({ id: "evt-revised", eventType: "node.revised", subjectId: "m-1", revision: 3, payload: {}, createdAt: now, processedAt: null });
+  const harness = uiHarness("runtime-trace", view); const host = harness.renderPage().find((n) => n.type && n.type.name === "TracePanel"); const tree = harness.renderChild(host);
+  const row = (id) => tree.find((n) => n.props && n.props["data-engram-run"] === id);
+  const duration = (id) => walk(row(id)).find((n) => hasTestAttr(n, "data-engram-run-row-duration"));
+  assert.equal(duration("run-fail").props["data-engram-run-row-duration"], "1250"); assert.ok(JSON.stringify(row("run-fail")).includes("1250 ms"));
+  assert.equal(duration("run-ok").props["data-engram-run-row-duration"], "1000"); assert.equal(duration("run-old").props["data-engram-run-row-duration"], "10");
+  assert.equal(duration("run-running").props["data-engram-run-row-duration"], "running"); assert.equal(duration("run-no-time").props["data-engram-run-row-duration"], "none");
+  const asOf = tree.find((n) => hasTestAttr(n, "data-engram-trace-generated")); assert.ok(asOf); assert.ok(asOf.children.join(" ").includes("Data as of"));
+  tree.find((n) => n.props && n.props["data-engram-trace-tab"] === "outbox").props.onClick(); const outboxTree = harness.renderChild(host);
+  const ev1 = outboxTree.find((n) => n.props && n.props["data-engram-outbox-event"] === "evt-1"); const ev2 = outboxTree.find((n) => n.props && n.props["data-engram-outbox-event"] === "evt-2");
+  assert.ok(JSON.stringify(ev1).includes("Node created")); assert.ok(JSON.stringify(ev1).includes("node.created"));
+  assert.ok(JSON.stringify(ev2).includes("Node state changed")); assert.ok(JSON.stringify(ev2).includes("node.transitioned"));
+  const evEdge = outboxTree.find((n) => n.props && n.props["data-engram-outbox-event"] === "evt-edge"); assert.ok(JSON.stringify(evEdge).includes("Relation created")); assert.ok(JSON.stringify(evEdge).includes("edge.created"));
+  const evRevised = outboxTree.find((n) => n.props && n.props["data-engram-outbox-event"] === "evt-revised"); assert.ok(JSON.stringify(evRevised).includes("Node revised")); assert.ok(JSON.stringify(evRevised).includes("node.revised"));
+  const proc1 = walk(ev1).find((n) => hasTestAttr(n, "data-engram-outbox-row-processed")); const proc2 = walk(ev2).find((n) => hasTestAttr(n, "data-engram-outbox-row-processed"));
+  assert.equal(proc1.props["data-engram-outbox-row-processed"], "processed"); assert.ok(proc1.children.join(" ").includes("Processed")); assert.ok(/[0-9]/.test(proc1.children.join(" ")), "processed time is shown next to the label");
+  assert.equal(proc2.props["data-engram-outbox-row-processed"], "pending"); assert.equal(proc2.children.join(" "), "Not processed yet");
+  const zh = uiHarness("runtime-trace", view, {}, "zh"); const zhHost = zh.renderPage().find((n) => n.type && n.type.name === "TracePanel"); let zhTree = zh.renderChild(zhHost);
+  assert.ok(JSON.stringify(zhTree).includes("数据截至")); zhTree.find((n) => n.props && n.props["data-engram-trace-tab"] === "outbox").props.onClick(); zhTree = zh.renderChild(zhHost);
+  assert.ok(JSON.stringify(zhTree).includes("节点状态变更")); assert.ok(JSON.stringify(zhTree).includes("node.transitioned"));
+});
+
+test("controls Chinese copy distinguishes requested switches, overrides and dependency blocking", () => {
+  const switches = [
+    { id: "memory.pack", title: "Memory pack", owner: "memory-pack", default: true, enabled: false, override: false, dependsOn: [], effect: { frontend: "controls.memory.pack", backend: "memory-pack.enabled" } },
+    { id: "memory.review", title: "Memory review", owner: "memory-pack", default: true, enabled: false, override: null, dependsOn: ["memory.pack"], effect: { frontend: "controls.memory.review", backend: "memory-pack.review" } },
+    { id: "sleep.runtime", title: "Sleep runtime", owner: "sleep-runtime", default: true, enabled: true, override: null, dependsOn: [], effect: { frontend: "controls.sleep.runtime", backend: "sleep-runtime.enabled" } },
+  ];
+  const view = { enabled: true, view: "controls", data: { generatedAt: "2026-12-24T04:00:00.000Z", enabled: 1, disabled: 2, switches } };
+  const harness = uiHarness("controls", view, {}, "zh"); const host = harness.renderPage().find((n) => n.type && n.type.name === "ControlsPanel"); const tree = harness.renderChild(host);
+  const row = (id) => tree.find((n) => n.props && n.props["data-engram-switch"] === id);
+  const review = JSON.stringify(row("memory.review")); assert.ok(review.includes("已请求开启")); assert.ok(review.includes("未覆盖")); assert.ok(review.includes("已请求开启，被依赖阻塞：memory.pack"));
+  assert.ok(JSON.stringify(row("memory.pack")).includes("已请求关闭")); assert.ok(JSON.stringify(row("sleep.runtime")).includes("已请求开启"));
+});
+
+test("knowledge map themes can be collapsed and expanded again", async () => {
+  const fx = knowledgeUiFixture(); const { harness, host } = await mountKnowledge(fx); let tree = harness.renderChild(host);
+  let theme = tree.find((n) => n.props && n.props["data-engram-tree-theme"] === "theme-work"); assert.ok(theme); assert.equal(theme.props["aria-expanded"], "true"); assert.ok(tree.some((n) => n.props && n.props["data-engram-tree-node"] === "old-1"));
+  theme.props.onClick(); tree = harness.renderChild(host); theme = tree.find((n) => n.props && n.props["data-engram-tree-theme"] === "theme-work"); assert.equal(theme.props["aria-expanded"], "false");
+  assert.equal(tree.some((n) => n.props && n.props["data-engram-tree-node"] === "old-1"), false, "collapsed theme nodes leave the directory");
+  theme.props.onClick(); tree = harness.renderChild(host); theme = tree.find((n) => n.props && n.props["data-engram-tree-theme"] === "theme-work"); assert.equal(theme.props["aria-expanded"], "true"); assert.ok(tree.some((n) => n.props && n.props["data-engram-tree-node"] === "old-1"));
+});
+
+test("knowledge map shows a missing notice and falls back when the selected node disappears", async () => {
+  const fx = knowledgeUiFixture(); const { harness, host } = await mountKnowledge(fx); let tree = harness.renderChild(host);
+  assert.ok(tree.find((n) => n.props && n.props["data-engram-tree-detail"] === "old-1"));
+  const next = JSON.parse(JSON.stringify(fx.base)); const work = next.data.themes.find((t) => t.themeId === "theme-work"); const group = work.children.find((c) => c.typeId === "memory.fact"); group.nodes = group.nodes.filter((n) => n.id !== "old-1"); group.count = group.nodes.length; work.count = work.children.reduce((s, c) => s + c.nodes.length, 0); next.data.totalNodes = 2;
+  harness.states[1] = { status: "ready", view: next, error: null, tab: "knowledge-tree", refreshing: false, refreshError: null };
+  const nextHost = harness.renderPage().find((n) => n.type && n.type.name === "KnowledgeTreePanel"); tree = harness.renderChild(nextHost);
+  const missing = tree.find((n) => hasTestAttr(n, "data-engram-tree-missing")); assert.ok(missing); assert.equal(missing.props["data-engram-tree-missing"], "old-1"); assert.ok(JSON.stringify(missing).includes("no longer in the map"));
+  assert.equal(tree.some((n) => n.props && n.props["data-engram-tree-detail"] === "old-1"), false);
+  harness.commit(); await new Promise((r) => setTimeout(r, 0)); tree = harness.renderChild(nextHost);
+  assert.ok(tree.some((n) => n.props && n.props["data-engram-tree-detail"] === "new-1"), "the first remaining visible node is loaded instead"); assert.ok(tree.some((n) => hasTestAttr(n, "data-engram-tree-missing")), "notice stays until the user chooses another node");
+  tree.find((n) => n.props && n.props["data-engram-tree-node"] === "new-1").props.onClick(); tree = harness.renderChild(nextHost); assert.equal(tree.some((n) => hasTestAttr(n, "data-engram-tree-missing")), false);
+});
+
+test("knowledge map detail errors retry in place without reloading the map", async () => {
+  const fx = knowledgeUiFixture(); let detailCalls = 0; const baseFetch = fx.fetch;
+  fx.fetch = async (url) => { if (String(url).includes("nodeId=")) { detailCalls += 1; if (detailCalls === 1) return { ok: false, status: 503, json: async () => ({ ok: false, error: "detail unavailable" }) }; } return baseFetch(url); };
+  const { harness, host } = await mountKnowledge(fx); let tree = harness.renderChild(host);
+  const error = tree.find((n) => n.props && n.props["data-engram-tree-detail-status"] === "error"); assert.ok(error); assert.ok(JSON.stringify(error).includes("detail unavailable"));
+  const retry = tree.find((n) => hasTestAttr(n, "data-engram-tree-detail-retry")); assert.ok(retry); assert.equal(retry.type, "button"); retry.props.onClick();
+  tree = harness.renderChild(host); harness.commit(); await new Promise((r) => setTimeout(r, 0)); tree = harness.renderChild(host);
+  assert.equal(detailCalls, 2); assert.ok(tree.find((n) => n.props && n.props["data-engram-tree-detail"] === "old-1")); assert.equal(tree.some((n) => n.props && n.props["data-engram-tree-detail-status"] === "error"), false);
+});
+
+test("inbox reviewer survives row changes, filters and automatic advancement after a decision", async () => {
+  const m1 = { id: "m-1", typeId: "memory.fact", state: "candidate", revision: 4, title: "Candidate one", theme: "ops", themeId: "theme-work", excerpt: "First candidate", updatedAt: "2026-12-23T00:00:00.000Z", actions: ["promote", "reject"] };
+  const m2 = { id: "m-2", typeId: "memory.fact", state: "candidate", revision: 3, title: "Candidate two", theme: "ops", themeId: "theme-work", excerpt: "Second candidate", updatedAt: "2026-12-23T00:00:01.000Z", actions: ["promote", "reject"] };
+  const x1 = { id: "x-1", typeId: "experience.lesson", state: "candidate", revision: 1, title: "Candidate lesson", theme: "ops", themeId: "theme-ops", excerpt: "Third candidate", updatedAt: "2026-12-23T00:00:02.000Z", actions: ["verify"] };
+  const view = { enabled: true, view: "inbox", data: { generatedAt: "2026-12-24T04:00:00.000Z", total: 3, items: [m1, m2, x1], experience: { total: 0, items: [], sources: [] } } }; const calls = [];
+  const fetch = async (url, opts = {}) => { calls.push({ url: String(url), method: opts.method || "GET", body: opts.body }); if (String(url).startsWith("engram-api/view")) return { ok: true, status: 200, json: async () => ({ ok: true, view }) }; if (url === "engram-api/command") { const payload = JSON.parse(opts.body); if (payload.action === "memory.promote") { view.data.items = view.data.items.filter((i) => i.id !== payload.input.nodeId); view.data.total = view.data.items.length; } return { ok: true, status: 200, json: async () => ({ ok: true, result: {} }) }; } throw new Error("unexpected " + url); };
+  const harness = uiHarness("inbox", view, { fetch }); let host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); let tree = harness.renderChild(host);
+  tree.find((n) => hasTestAttr(n, "data-engram-reviewer")).props.onChange({ target: { value: "alice" } }); host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); tree = harness.renderChild(host);
+  assert.equal(harness.states[3], "alice"); assert.equal(tree.find((n) => hasTestAttr(n, "data-engram-reviewer")).props.value, "alice");
+  tree.find((n) => n.props && n.props["data-engram-inbox-item"] === "m-2").props.onClick(); tree = harness.renderChild(host);
+  assert.equal(tree.find((n) => n.props && n.props["data-engram-inbox-detail"]).props["data-engram-inbox-detail"], "m-2"); assert.equal(harness.states[3], "alice"); assert.equal(tree.find((n) => hasTestAttr(n, "data-engram-reviewer")).props.value, "alice");
+  tree.find((n) => n.props && n.props["data-engram-inbox-filter"] === "experience.lesson").props.onClick(); tree = harness.renderChild(host);
+  assert.equal(tree.find((n) => n.props && n.props["data-engram-inbox-detail"]).props["data-engram-inbox-detail"], "x-1"); assert.equal(harness.states[3], "alice");
+  tree.find((n) => n.props && n.props["data-engram-inbox-filter"] === "all").props.onClick(); tree = harness.renderChild(host);
+  assert.equal(tree.find((n) => n.props && n.props["data-engram-inbox-detail"]).props["data-engram-inbox-detail"], "m-2"); assert.equal(tree.find((n) => hasTestAttr(n, "data-engram-reviewer")).props.value, "alice");
+  tree.find((n) => n.props && n.props["data-engram-inbox-item"] === "m-1").props.onClick(); tree = harness.renderChild(host); const promote = tree.find((n) => n.props && n.props["data-engram-command"] === "memory.promote"); assert.ok(promote); assert.equal(promote.props.disabled, false);
+  await promote.props.onClick(); await new Promise((r) => setTimeout(r, 0)); assert.equal(harness.states[1].view, view);
+  host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); tree = harness.renderChild(host);
+  const posts = calls.filter((c) => c.method === "POST").map((c) => JSON.parse(c.body)); assert.equal(posts.length, 1); assert.deepEqual(posts[0], { action: "memory.promote", input: { nodeId: "m-1", expectedRevision: 4, reviewer: "alice" } });
+  assert.equal(tree.find((n) => n.props && n.props["data-engram-inbox-detail"]).props["data-engram-inbox-detail"], "m-2", "the queue advances after the accepted item leaves");
+  assert.equal(harness.states[3], "alice"); assert.equal(tree.find((n) => hasTestAttr(n, "data-engram-reviewer")).props.value, "alice", "automatic advancement keeps the explicit session reviewer");
+});
+
+test("a failed pending decision reports locally and keeps the reviewed item and inputs", async () => {
+  const item = { id: "m-1", typeId: "memory.fact", state: "candidate", revision: 4, title: "Candidate", theme: "ops", excerpt: "Review me", updatedAt: "2026-12-23T00:00:00.000Z", actions: ["promote"] };
+  const view = { enabled: true, view: "inbox", data: { generatedAt: "2026-12-24T04:00:00.000Z", total: 1, items: [item], experience: { total: 0, items: [], sources: [] } } }; let posts = 0;
+  const fetch = async (url) => { if (String(url).startsWith("engram-api/view")) return { ok: true, status: 200, json: async () => ({ ok: true, view }) }; if (url === "engram-api/command") { posts += 1; return { ok: false, status: 422, json: async () => ({ ok: false, error: "transition refused" }) }; } throw new Error("unexpected " + url); };
+  const harness = uiHarness("inbox", view, { fetch }); let host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); let tree = harness.renderChild(host);
+  tree.find((n) => hasTestAttr(n, "data-engram-reviewer")).props.onChange({ target: { value: "alice" } }); host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); tree = harness.renderChild(host);
+  await tree.find((n) => n.props && n.props["data-engram-command"] === "memory.promote").props.onClick(); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(posts, 1); assert.equal(harness.states[2].status, "error"); assert.equal(harness.states[1].view, view); assert.equal(harness.states[3], "alice");
+  host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); tree = harness.renderChild(host);
+  const error = tree.find((n) => n.props && n.props["data-engram-inbox-error"] === "m-1"); assert.ok(error); assert.equal(error.props.role, "alert"); assert.ok(JSON.stringify(error).includes("transition refused"));
+  assert.ok(tree.find((n) => n.props && n.props["data-engram-inbox-detail"] === "m-1")); assert.equal(tree.find((n) => hasTestAttr(n, "data-engram-reviewer")).props.value, "alice");
+  tree.find((n) => n.props && n.props["data-engram-inbox-item"] === "m-1").props.onClick(); host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); tree = harness.renderChild(host);
+  assert.equal(tree.some((n) => hasTestAttr(n, "data-engram-inbox-error")), false); assert.equal(harness.states[2].status, "idle"); assert.equal(tree.find((n) => n.props && n.props["data-engram-inbox-detail"]).props["data-engram-inbox-detail"], "m-1"); assert.equal(tree.find((n) => hasTestAttr(n, "data-engram-reviewer")).props.value, "alice");
+});
+
+test("a failed experience evidence submit reports locally and keeps the form and its values", async () => {
+  const exp = { id: "exp-1", title: "Lesson one", state: "candidate", revision: 2, theme: "ops", themeId: "theme-ops", excerpt: "Candidate lesson", updatedAt: "2026-12-23T00:00:00.000Z", evidenceCount: 0, feedbackCount: 0, lastOutcome: null, evidence: [], feedback: [] };
+  const view = { enabled: true, view: "inbox", data: { generatedAt: "2026-12-24T04:00:00.000Z", total: 0, items: [], experience: { total: 1, items: [exp], sources: [{ id: "src-1", kind: "conversation", uri: "session://a", title: "Session A", createdAt: "2026-12-23T00:00:00.000Z" }] } } }; let posts = 0;
+  const fetch = async (url) => { if (String(url).startsWith("engram-api/view")) return { ok: true, status: 200, json: async () => ({ ok: true, view }) }; if (url === "engram-api/command") { posts += 1; return { ok: false, status: 422, json: async () => ({ ok: false, error: "evidence rejected" }) }; } throw new Error("unexpected " + url); };
+  const harness = uiHarness("inbox", view, { fetch }); const host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); let tree = harness.renderChild(host);
+  tree.find((n) => n.props && n.props["data-engram-inbox-tab"] === "library").props.onClick(); tree = harness.renderChild(host); tree.find((n) => n.props && n.props["data-engram-experience-action"] === "evidence").props.onClick(); tree = harness.renderChild(host);
+  const excerpt = tree.find((n) => n.props && n.props["data-engram-experience-field"] === "excerpt"); assert.ok(excerpt); excerpt.props.onChange({ target: { value: "  Failed claim  " } }); tree = harness.renderChild(host);
+  const submit = tree.find((n) => n.props && n.props["data-engram-command"] === "experience.attachEvidence"); assert.ok(submit); assert.equal(submit.props.disabled, false); await submit.props.onClick(); await new Promise((r) => setTimeout(r, 0));
+  assert.equal(posts, 1); assert.equal(harness.states[2].status, "error"); assert.equal(harness.states[1].view, view); assert.equal(exp.evidence.length, 0);
+  const freshHost = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); tree = harness.renderChild(freshHost);
+  const error = tree.find((n) => n.props && n.props["data-engram-experience-error"] === "exp-1"); assert.ok(error); assert.equal(error.props.role, "alert"); assert.ok(JSON.stringify(error).includes("evidence rejected"));
+  const form = tree.find((n) => n.props && n.props["data-engram-experience-form"] === "evidence"); assert.ok(form); assert.equal(walk(form).find((n) => n.props && n.props["data-engram-experience-field"] === "excerpt").props.value, "  Failed claim  ");
+  assert.ok(tree.find((n) => n.props && n.props["data-engram-experience-detail"] === "exp-1"));
+});
+
+test("inbox pending and experience theme pills use theme identity colors and evidence credits the actor", () => {
+  const pending = { id: "m-1", typeId: "memory.fact", state: "candidate", revision: 1, title: "Candidate", theme: "ops", themeId: "theme-work", excerpt: "Review me", updatedAt: "2026-12-23T00:00:00.000Z", actions: ["promote"] };
+  const exp = { id: "exp-1", title: "Lesson one", state: "active", revision: 2, theme: "ops", themeId: "theme-ops", excerpt: "Lesson excerpt", updatedAt: "2026-12-23T00:00:00.000Z", evidenceCount: 1, feedbackCount: 1, lastOutcome: "helped", evidence: [{ id: "e1", sourceId: "src-1", stance: "supports", excerpt: "It worked.", independenceKey: "team-a", actor: "alice", createdAt: "2026-12-23T00:00:00.000Z" }], feedback: [{ id: "f1", outcome: "helped", note: "Observed.", actor: "bob", createdAt: "2026-12-23T00:00:01.000Z" }] };
+  const view = { enabled: true, view: "inbox", data: { generatedAt: "2026-12-24T04:00:00.000Z", total: 1, items: [pending], experience: { total: 1, items: [exp], sources: [{ id: "src-1", kind: "conversation", uri: "session://a", title: "Session A", createdAt: "2026-12-23T00:00:00.000Z" }] } } };
+  const harness = uiHarness("inbox", view); const host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); let tree = harness.renderChild(host);
+  const pendingPill = tree.find((n) => n.props && n.props["data-engram-inbox-theme"] === "m-1"); assert.ok(pendingPill); const pendingDot = walk(pendingPill).find((n) => hasTestAttr(n, "data-engram-theme-dot")); assert.ok(pendingDot); assert.ok(pendingDot.props.style.background);
+  tree.find((n) => n.props && n.props["data-engram-inbox-tab"] === "library").props.onClick(); tree = harness.renderChild(host);
+  const expPill = tree.find((n) => n.props && n.props["data-engram-experience-theme"] === "exp-1"); assert.ok(expPill); const expDot = walk(expPill).find((n) => hasTestAttr(n, "data-engram-theme-dot")); assert.ok(expDot); assert.ok(expDot.props.style.background);
+  assert.notEqual(expDot.props.style.background, pendingDot.props.style.background, "the dot follows themeId even when the display theme label is the same");
+  const ev = tree.find((n) => n.props && n.props["data-engram-evidence"] === "e1"); assert.ok(ev); const evText = JSON.stringify(ev); assert.ok(evText.includes("Recorded by")); assert.ok(evText.includes("alice")); assert.ok(evText.includes("Independence key"));
+  const fb = tree.find((n) => n.props && n.props["data-engram-feedback"] === "f1"); assert.ok(fb); const fbText = JSON.stringify(fb); assert.ok(fbText.includes("Recorded by")); assert.ok(fbText.includes("bob"));
+});
+
+test("empty pending queue links to an existing experience library", () => {
+  const exp = { id: "exp-1", title: "Lesson one", state: "candidate", revision: 1, theme: null, excerpt: "Lesson excerpt", updatedAt: "2026-12-23T00:00:00.000Z", evidenceCount: 0, feedbackCount: 0, lastOutcome: null, evidence: [], feedback: [] };
+  const view = { enabled: true, view: "inbox", data: { generatedAt: "2026-12-24T04:00:00.000Z", total: 0, items: [], experience: { total: 2, items: [exp], sources: [] } } };
+  const harness = uiHarness("inbox", view); const host = harness.renderPage().find((n) => n.type && n.type.name === "InboxPanel"); let tree = harness.renderChild(host);
+  assert.ok(JSON.stringify(tree).includes("2 experiences are already available in the library.")); const cta = tree.find((n) => hasTestAttr(n, "data-engram-inbox-goto-library")); assert.ok(cta); assert.ok(JSON.stringify(cta).includes("Go to the experience library"));
+  cta.props.onClick(); tree = harness.renderChild(host); assert.ok(tree.find((n) => n.props && n.props["data-engram-inbox-mode"] === "library")); assert.ok(tree.find((n) => n.props && n.props["data-engram-experience-detail"] === "exp-1"));
+});
+
+test("first-load skeleton keeps the active workbench title above its loading placeholders", () => {
+  const harness = uiHarness("runtime-trace", { enabled: true, view: "runtime-trace", data: {} }); harness.states[1] = { status: "loading", view: null, error: null, tab: "runtime-trace", refreshing: false, refreshError: null }; const tree = harness.renderPage();
+  assert.ok(tree.some((n) => n.props && n.props["data-engram-loading"] === "runtime-trace")); const title = tree.find((n) => n.type === "h2" && n.props.className === "wb-title"); assert.ok(title); assert.equal(title.children.join(""), "Runtime trace"); assert.ok(JSON.stringify(tree).includes("Loading…"));
+});
+
+test("skill editor invocation flags occupy the full grid row and keep each label on one line", async () => {
+  const { harness, host, tree } = await openSkillStudio(); tree.find((n) => n.props && n.props["data-engram-skill-action"] === "revise").props.onClick(); const t = harness.renderChild(host);
+  const flags = t.find((n) => n.type === "label" && walk(n).some((child) => child.props && child.props["data-engram-skill-editor-field"] === "disableModelInvocation")); assert.ok(flags); assert.ok(flags.props.className.split(" ").includes("ew-field-wide"));
+  const nowrap = walk(flags).filter((n) => n.type === "span" && n.props && n.props.style && n.props.style.whiteSpace === "nowrap"); assert.equal(nowrap.length, 2); assert.ok(JSON.stringify(flags).includes("Available to the model")); assert.ok(JSON.stringify(flags).includes("Invocable by the user"));
+});
+
+test("an unmounted skill studio releases its stale dirty guard reference", async () => {
+  const { harness, host, tree } = await openSkillStudio(); tree.find((n) => n.props && n.props["data-engram-skill-action"] === "revise").props.onClick(); let t = harness.renderChild(host); t.find((n) => n.props && n.props["data-engram-skill-editor-field"] === "body").props.onChange({ target: { value: "## Unsaved before leaving" } }); t = harness.renderChild(host);
+  const guardRef = harness.refs.find((r) => r && r.current && r.current.owner && r.current.dirty === true); assert.ok(guardRef, "the dirty guard is published while editing");
+  harness.states[0] = "controls"; harness.states[1] = { status: "ready", view: { enabled: true, view: "controls", data: { generatedAt: "x", enabled: 0, disabled: 0, switches: [] } }, error: null, tab: "controls", refreshing: false, refreshError: null }; harness.renderPage(); harness.commit();
+  assert.equal(guardRef.current, null, "the unmount cleanup drops only the guard owned by that mount");
+});
+
+test("a ready workbench marked refreshing blocks top navigation, refresh retry and child commands", async () => {
+  let posts = 0; const switches = [{ id: "memory.pack", title: "Memory pack", owner: "memory-pack", default: true, enabled: true, override: null, dependsOn: [], effect: { frontend: "controls.memory.pack", backend: "memory-pack.enabled" } }];
+  const view = { enabled: true, view: "controls", data: { generatedAt: "2026-12-24T04:00:00.000Z", enabled: 1, disabled: 0, switches } };
+  const fetch = (url, opts = {}) => { if (opts.method === "POST") { posts += 1; return Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, result: {} }) }); } throw new Error("unexpected " + url); };
+  const harness = uiHarness("controls", view, { fetch }); let root = harness.renderPage(); root.find((n) => hasTestAttr(n, "data-engram-refresh")).props.onClick(); assert.equal(harness.states[4], 1);
+  harness.states[1] = { ...harness.states[1], refreshing: true, refreshError: null }; root = harness.renderPage(); assert.equal(harness.states[1].refreshing, true); assert.ok(root.some((n) => hasTestAttr(n, "data-engram-refreshing")));
+  assert.equal(root.find((n) => hasTestAttr(n, "data-engram-client")).props["aria-busy"], "true");
+  const tabs = root.filter((n) => n.props && n.props.role === "tab"); assert.equal(tabs.length, 6); assert.ok(tabs.every((n) => n.props.disabled === true)); const inboxTab = tabs.find((n) => n.children.join("") === "Inbox"); inboxTab.props.onClick(); assert.equal(harness.states[0], "controls", "tabs are locked while the current view refreshes");
+  const refresh = root.find((n) => hasTestAttr(n, "data-engram-refresh")); assert.equal(refresh.props.disabled, true); refresh.props.onClick(); assert.equal(harness.states[4], 1, "refresh cannot stack another load while refreshing");
+  const host = root.find((n) => n.type && n.type.name === "ControlsPanel"); let tree = harness.renderChild(host); const sw = tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack"); assert.ok(sw); assert.equal(sw.props.disabled, true); await sw.props.onClick(); await new Promise((r) => setTimeout(r, 0)); assert.equal(posts, 0, "a stale child click cannot post while refreshing"); assert.equal(harness.states[2].status, "idle");
+  harness.states[1] = { ...harness.states[1], refreshing: false }; root = harness.renderPage(); const readyHost = root.find((n) => n.type && n.type.name === "ControlsPanel"); tree = harness.renderChild(readyHost); assert.equal(tree.find((n) => n.props && n.props["data-engram-command"] === "controls.setEnabled:memory.pack").props.disabled, false);
 });

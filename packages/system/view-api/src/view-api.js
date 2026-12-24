@@ -154,7 +154,7 @@ export class ViewApi {
       const states = PENDING_STATES.get(node.typeId);
       if (!states || !states.includes(node.state)) continue;
       const base = this.#baseNode(node);
-      items.push({ id: base.id, typeId: base.typeId, state: base.state, revision: base.revision, title: base.title, theme: base.theme, excerpt: excerptOf(node.data?.text ?? node.data?.description ?? ''), updatedAt: base.updatedAt, actions: [...(INBOX_ACTIONS.get(base.typeId + '|' + base.state) ?? [])] });
+      items.push({ id: base.id, typeId: base.typeId, state: base.state, revision: base.revision, title: base.title, theme: base.theme, themeId: base.themeId, excerpt: excerptOf(node.data?.text ?? node.data?.description ?? ''), updatedAt: base.updatedAt, actions: [...(INBOX_ACTIONS.get(base.typeId + '|' + base.state) ?? [])] });
     }
     const sorted = sortByUpdated(items);
     const evidence = typeof this.#governance.listEvidence === 'function' ? this.#governance.listEvidence({}) : [];
@@ -166,7 +166,7 @@ export class ViewApi {
       const base = this.#baseNode(node);
       const evidenceRows = (evidenceByNode.get(base.id) ?? []).map((row) => ({ id: row.id, sourceId: row.sourceId, stance: row.stance, excerpt: row.excerpt ?? null, independenceKey: row.independenceKey ?? null, actor: row.actor ?? null, createdAt: row.createdAt }));
       const feedbackRows = (feedbackByNode.get(base.id) ?? []).map((row) => ({ id: row.id, outcome: row.outcome, note: row.note ?? null, actor: row.actor ?? null, createdAt: row.createdAt }));
-      return { id: base.id, state: base.state, revision: base.revision, title: base.title, theme: base.theme, excerpt: excerptOf(node.data?.text ?? node.data?.description ?? ''), updatedAt: base.updatedAt, evidenceCount: evidenceRows.length, feedbackCount: feedbackRows.length, lastOutcome: lastOutcomes.get(base.id) ?? null, evidence: evidenceRows, feedback: feedbackRows };
+      return { id: base.id, state: base.state, revision: base.revision, title: base.title, theme: base.theme, themeId: base.themeId, excerpt: excerptOf(node.data?.text ?? node.data?.description ?? ''), updatedAt: base.updatedAt, evidenceCount: evidenceRows.length, feedbackCount: feedbackRows.length, lastOutcome: lastOutcomes.get(base.id) ?? null, evidence: evidenceRows, feedback: feedbackRows };
     });
     const orderedExperiences = sortByUpdated(experiences);
     const rawSources = typeof this.#governance.listSources === 'function' ? this.#governance.listSources({}) : [];
