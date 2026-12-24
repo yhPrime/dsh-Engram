@@ -119,7 +119,7 @@ export class SkillPack {
     this.#assertAllowed(node, toState);
   }
 
-  #buildVersion(c) {
+  #buildVersion(c, inheritedFiles = null) {
     if (!text(c.name)) throw new SkillPackError('SKILL_INVALID', 'name must be a non-empty string');
     if (typeof c.description !== 'string' || c.description.trim().length === 0) throw new SkillPackError('SKILL_INVALID', 'description must be a non-empty string');
     if (c.whenToUse !== undefined && (typeof c.whenToUse !== 'string' || c.whenToUse.trim().length === 0)) throw new SkillPackError('SKILL_INVALID', 'whenToUse must be a non-empty string when present');
@@ -127,14 +127,18 @@ export class SkillPack {
     for (const field of ['disableModelInvocation', 'userInvocable']) if (c[field] !== undefined && typeof c[field] !== 'boolean') throw new SkillPackError('SKILL_INVALID', field + ' must be a boolean');
     if (typeof c.body !== 'string' || c.body.length === 0) throw new SkillPackError('SKILL_INVALID', 'body must be a non-empty string');
     if (c.scripts !== undefined && !Array.isArray(c.scripts)) throw new SkillPackError('SKILL_INVALID', 'scripts must be an array');
-    const scripts = c.scripts ?? [];
     const entries = [{ path: 'SKILL.md', bytes: Buffer.from(renderSkillMarkdown(c), 'utf8') }];
-    for (const script of scripts) {
-      if (!isPlainObject(script) || Object.keys(script).some((key) => key !== 'path' && key !== 'content')) throw new SkillPackError('SKILL_INVALID', 'each script must be {path, content}');
-      if (!text(script.path) || !script.path.startsWith('scripts/')) throw new SkillPackError('SKILL_INVALID', 'script path must start with scripts/');
-      validateSkillFile(script.path);
-      if (typeof script.content !== 'string') throw new SkillPackError('SKILL_INVALID', 'script content must be a string');
-      entries.push({ path: script.path, bytes: Buffer.from(script.content, 'utf8') });
+    if (c.scripts === undefined && inheritedFiles !== null) {
+      // Omission preserves the current revision's non-document files byte-for-byte (P0-1).
+      for (const file of inheritedFiles) { validateSkillFile(file.path); entries.push({ path: file.path, bytes: file.bytes }); }
+    } else {
+      for (const script of c.scripts ?? []) {
+        if (!isPlainObject(script) || Object.keys(script).some((key) => key !== 'path' && key !== 'content')) throw new SkillPackError('SKILL_INVALID', 'each script must be {path, content}');
+        if (!text(script.path) || !script.path.startsWith('scripts/')) throw new SkillPackError('SKILL_INVALID', 'script path must start with scripts/');
+        validateSkillFile(script.path);
+        if (typeof script.content !== 'string') throw new SkillPackError('SKILL_INVALID', 'script content must be a string');
+        entries.push({ path: script.path, bytes: Buffer.from(script.content, 'utf8') });
+      }
     }
     const manifest = buildManifest(entries);
     const revHash = revHashOf(manifest);
@@ -154,6 +158,9 @@ export class SkillPack {
     return bytes;
   }
   #verifyAll(node) { for (const entry of node.data.files) this.#verifyEntry(node, entry); }
+  #preservedFiles(node) {
+    return node.data.files.filter((entry) => entry.path !== 'SKILL.md').map((entry) => ({ path: entry.path, bytes: this.#verifyEntry(node, entry) }));
+  }
 
   draft(input) {
     this.#requireFeature('skill.draft');
@@ -179,7 +186,8 @@ export class SkillPack {
     const current = this.#skillNode(c.nodeId);
     if (current.state === 'retired') throw new SkillPackError('SKILL_STATE_INVALID', 'retired skill must be restored before editing');
     if (current.state !== 'draft') this.#assertAllowed(current, 'draft');
-    const { data, entries } = this.#buildVersion(c);
+    const inherited = c.scripts === undefined ? this.#preservedFiles(current) : null;
+    const { data, entries } = this.#buildVersion(c, inherited);
     const written = this.#content.writeVersion({ skillId: current.id, revHash: data.revHash, files: entries });
     try {
       return this.#store.transaction(() => {
