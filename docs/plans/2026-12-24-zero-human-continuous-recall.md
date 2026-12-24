@@ -1,430 +1,311 @@
-# 忆痕：零人工、持续联想、即时一致、受控上下文改造实施计划
+# 忆痕：零人工、持续联想、写读一致、受控上下文改造实施计划
 
-> 日期：2026-12-24  
-> 版本：v2（按“一个完整功能 = 一个插件；插件可独立缺席”重排）  
-> 状态：实施计划草案，尚未批准实施；本文不是已完成能力声明。  
-> 范围：`dsh-engram` v5 内核、系统插件、领域包、DSH 宿主适配器及相关 UI。  
-> 参考：当前生产源码、`docs/architecture/blueprint-v5.md`、隐藏旧版 `.release/kernel/` 的排序与预算策略。  
-> 纪律：旧版只迁移纯策略与测试，不在运行时依赖 `.release`；不改旧数据根，不批量人工审核，不用提示词假装完成宿主替换。
+> 日期：2026-12-24
+> 版本：v3（按 2026-12-24 引擎讨论定案重写；v2 基线见 git `548d13f`）
+> 状态：**未定稿**——按用户确认的大修愿景与五条待确认项定案重写，待用户确认后定稿。
+> 范围：`dsh-engram` v5 内核、引擎插件、记忆类型包、DSH 宿主适配器及相关 UI。
+> 参考：`docs/plans/2026-12-24-session-context-pack.md`（讨论定案源）、`docs/architecture/blueprint-v5.md`（2026-12-24 已改两处）、`docs/architecture/assets/overhaul-vision.html`（愿景总图）、旧版 `.release/kernel/` 排序与预算策略、`docs/operations/k0-deep-acceptance.md`（内核实测口径）。
+> 纪律：旧版只迁移纯策略与测试，不在运行时依赖 `.release`；不改旧数据根；不批量人工审核；不用提示词假装完成宿主替换；引擎不得写死记忆类型清单；文档不引入旧版 L0–L3 词汇。
 
-## 0. 宗旨：完整功能插件化，任何插件都可缺席
+## 0. 定案摘要（v3 与 v2 的差异）
 
-### 0.1 功能与插件的划分原则
+本版按用户逐条确认的讨论结果重写，关键定案：
 
-1. **一个完整功能，一个插件。** 插件内部可以有多个模块、类、表和纯算法文件，但不能把同一功能拆成几个离开彼此就不能工作的“半成品插件”。
-2. **插件相互独立。** 安装、卸载、禁用或启动失败某个插件，不能拖垮核心和其他插件，不能造成组合壳永久等待或未处理拒绝。
-3. **独立不等于没有功能前提。** 例如拔掉索引插件后，记忆存储仍可用，持续联想应明确返回 `paused/index-unavailable`，而不是假装还能语义检索；拔掉自动记忆生产插件后，旧记忆仍可读取和召回，只是不再自动产生新记忆。
-4. **缺失即降级，不得假成功。** 缺少哪个能力，就只关闭对应能力；其他能力继续。状态必须明确为 `active / paused / unavailable / degraded`，不能用空结果掩盖故障。
-5. **核心不认识业务。** 核心只提供插件生命周期、可选能力发现、能力协商、健康与通用事件机制，不出现 memory、semantic、recall、token、sleep 等业务概念。
-6. **组合壳只登记插件，不承载业务。** `createEngramRuntime` 不再写死“所有插件都必须 ready”，宿主适配器也不再成为排序、治理和索引逻辑的存放地。
+1. **内核＝组合插件们**：只留组合元能力（装配清单、依赖、生命周期/Fiber、能力槽、契约、开关清单、健康、取消/超时），不承载「做事」功能；内核改造 8 项议程见 §3。
+2. **引擎 12 插件＝8 底座＋4 机制**：自动生产、图整理、召回引擎、后台任务执行（第 4 机制为新增）。「图整理」从 v2 的 memory-autopilot 治理模块与三个领域包中抽出独立成插件；「召回引擎」合并 index-engine＋disclosure-gate＋待新增的持续联想召回。
+3. **L0＝原始记忆**＝未加工的会话原料（原话/事件段，对应 `raw/events` 落盘件），不是候选记忆；v5 不引入 L0–L3 词汇（只作讨论翻译）；抽取产物落为 candidate/draft 节点。
+4. **8 个依赖包保持 8 个独立插件、不合并**，装配清单编为一组「引擎底座」。
+5. **五条待确认项定案**（用户确认 2026-12-24）：①议程②口径＝「超时显式标记功能不可用 ＋ 依赖恢复 superseded 重激活」组合；②议程①方式＝内核层自建 optional 机制，不改 vendored Cordis；③模型侧主动维护工具（记住/更新/删除）排入 M2、作为图整理的第二写入入口，T2 元数据补标题/摘要一行，不做独立「合并冲突」工具；④M0 宿主实测只做两个断言（一轮内多次触发、跨轮不累积）；⑤蓝图剩余包清单随本计划定稿一并同步。
+6. **界面**＝view-api＋ui-shell＋client-adapter 合并为一个插件（五个工作面为其内部面板）；**模型工具入口**与**宿主接入**为两个独立功能插件。
+7. **排除声明**（已收回提案，本计划不采纳）：候选必须人工审核/批量 promote；引擎＝记忆＋经验＋技能＋自动生产＋召回（5 插件）；新记忆类型算进引擎；8 个依赖包合成一个「依赖插件」；引擎只含 2 机制、8 底座在外；界面外壳＋六个独立 UI 插件。
 
-### 0.2 产品目标
+## 1. 目标与验收口径
 
-1. **零人工参与**：自动采集、验证、去重、冲突处理、激活、替代、过期、退休、重试和恢复；不点 UI、不审核、不手动 sleep/rebuild。
-2. **持续语义联想**：用户输入、模型可观察步骤、工具调用、工具结果、文件与任务状态变化均可触发；同一用户回合可触发多次，也可不触发。
+### 1.1 三条主链（闭合即完成）
+
+| 主链 | 内容 | 对应断链（现状） |
+|---|---|---|
+| **自动治理** | 抽取 → 去重/冲突 → 各包判门槛 → 自动生效/拒绝/替代旧记忆 → 写入。零人工；不设人工审核关卡 | 断链 A：只产候选、无人转正，真实库 151 条全部未生效 |
+| **写读一致** | 每次状态变化 → outbox 事件 → 索引增量同步（消费者＋确认）→ 晋升即召回；替代/退场即时，旧引用立即失效 | 断链 B：outbox 无生产消费者，晋升后索引仍旧，等下次 sleep 全量重建 |
+| **受限披露** | 持续联想命中 → 校准/弃权/去重 → T0–T3 分级＋六道限制 → 只给增量，永不塞满上下文 | 断链 C：按轮搜最后一条消息，大版本修改后不及时，注入无硬预算 |
+
+### 1.2 产品目标（六条）
+
+1. **零人工参与**：自动采集、验证、去重、冲突处理、激活、替代、过期、退休、重试和恢复；不点 UI、不审核、不手动 sleep/rebuild。经验仍需多条独立证据与真实成败（自动判定）；技能草案按技能包门槛自动转正。
+2. **持续语义联想**：用户输入、模型可观察步骤、工具调用、工具结果、文件与任务状态变化均可触发；同一用户回合可触发多次，也可不触发；用户说话与模型思考是平级触发来源。
 3. **写入即可见**：激活、替代、过期、退休后，下一次检索立即反映新状态，不等下一次 sleep。
-4. **可靠而非全收**：不确定内容自动 dormant、隔离或重试，不为了全自动而全部批准，不让 extractor 批准自己的输出。
-5. **上下文硬预算**：高频联想不等于高频注入；只给新的、有用的、可辨识的少量材料，请求级临时注入，不永久累积。
+4. **可靠而非全收**：不确定内容自动 dormant、隔离或重试；不让 extractor 批准自己的输出。
+5. **上下文硬预算**：高频联想≠高频注入；只给新的、有用的、可辨识的少量材料；请求级临时注入，不永久累积。
 6. **大版本后及时更新**：项目状态依据完整事件、实际文件变化和真实测试结果更新，不只从聊天末尾猜。
 
-### 0.3 两个工程边界
+### 1.3 两个工程边界
 
-- 不读取模型隐藏推理链。“模型思考时”落实为：模型步骤之间、助手已输出文本、工具调用、工具结果及任务状态变化等**可观察语义**。
-- 已发给模型的请求不能中途改写。后台可随时计算联想，但只有**下一次模型请求发出前**可以注入；正在生成的回答不能 retroactive 注入。
+- 不读取模型隐藏推理链。「模型思考时」落实为：模型步骤之间、助手已输出文本、工具调用、工具结果及任务状态变化等**可观察语义**。
+- 已发给模型的请求不能中途改写。后台可随时计算联想，但只有**下一次模型请求发出前**可以注入。
 
-## 1. 当前实现的关键断点
+### 1.4 六道上下文限制
 
-| 断点 | 源码位置 | 改造方向 |
-|---|---|---|
-| pre-step 只看最后一条真实用户消息，同一用户消息后续步骤被跳过 | `packages/adapters/dsh-engram/host-hooks.js:17-37` | 持续联想插件按语义快照触发，不以用户回合为边界 |
-| T1 只有不透明引用，memory 的 T2 只有 theme/count | `system/disclosure-gate/src/disclosure-gate.js` | 自动浮现极简语义卡；显式 open/read 保留给深层内容 |
-| GAM 已写 outbox，但没有生产索引消费者 | `system/gam-graph/src/graph.js` | 索引插件内部增加事务投影，不另建半功能 projector 插件 |
-| sleep 收尾才 rebuild，异常仍返回 succeeded | `system/sleep-runtime/src/sleep-runtime.js:237-239` | 一致性归索引插件；失败显式 degraded |
-| sleep 直接 capture/draft，没有自动治理 | 同上 `:129-149` | 自动记忆生产插件内部完成抽取与治理 |
-| 完成批次只在内存，重启可丢 | `adapters/dsh-engram/host-hooks.js:45-65` | 自动记忆生产插件内部持久 Event Journal |
-| 只取最近 24 条消息和最后 12000 字符，无工具结果/差异 | `host-hooks.js:54-56,89-100` | 完整事件落盘，分段提取，真实结果生成项目状态 |
-| 单次字符上限，不是统一 token 预算 | `disclosure-gate.js` | 持续联想插件内部统一预算；披露插件继续执行 T3 硬限制 |
-| 语义/词法/RRF 后只剩一个分数 | `index-engine.js:280-303` | 索引返回原始证据，联想插件负责校准与最终裁决 |
-| 必需 inject 缺席会 pending，组合壳逐个等待 ready | `engram-kernel`、`adapters/dsh-engram/src/index.js` | 需要核心/组合壳支持可选能力和缺席降级，下一轮先定核心方案 |
+1. **命中≠注入**：联想命中只是候选，须过校准与预算。
+2. **只给增量**：按「记忆 ID＋版本」只注入新东西，已出现的不重复。
+3. **请求级临时**：注入内容是请求级临时工作记忆，不永久追加会话历史。
+4. **全过程硬预算**：T0–T3 共享累计 token 预算，超了整次拒绝，不截断。
+5. **极简记忆卡**：默认只浮现极短记忆卡；正文显式读（T3）才给。
+6. **防联想自放大**：忆痕自己注入的内容不得再作触发语义；限图遍历层数、激活次数、候选数。
 
-## 2. 最终插件地图：每个插件都是一个完整功能
-
-### 2.1 内核与契约
-
-| 包 | 完整职责 | 不包含 |
-|---|---|---|
-| `packages/engram-kernel` | 插件生命周期、可选能力发现/订阅、健康隔离、能力槽、通用契约、功能开关元能力 | 不认识记忆、联想、索引、预算、事件批次 |
-| `packages/contracts` | 跨插件 DTO、错误码、事件/材料/状态信封及版本 | 不放业务算法，不形成第三个“功能插件” |
-
-### 2.2 平台基础插件
-
-这些也是独立插件。其缺席只使需要它们的功能进入明确 `unavailable`，核心与其余无状态能力仍可运行。
-
-| 插件 | 完整功能 |
-|---|---|
-| `system/sqlite-store` | SQLite 连接、事务、迁移、单写者与在线备份基础 |
-| `system/content-fs` | 原文、blob、技能版本内容仓 |
-| `system/schema-registry` | 类型 schema 与版本验证 |
-| `system/gam-graph` | 通用 GAM、revision、edge、outbox；不知道谁消费 outbox |
-| `system/write-gate` | 通用写入校验、幂等和事务；提供可选 mutation hook，不知道索引 |
-| `system/governance` | 证据、反馈、review、run、audit 的通用持久记录 |
-| `system/feature-switch-hub` | 功能开关登记与执行状态 |
-| `system/embedding-local` | 本地向量能力与模型状态 |
-
-### 2.3 领域插件
-
-| 插件 | 完整功能 | 缺席时 |
-|---|---|---|
-| `packs/memory` | memory schema、生命周期、证据、替代、退休 | 经验/技能及其他记忆类型继续；自动生产跳过 memory |
-| `packs/experience` | 经验证据门槛、真实 outcome、验证、激活、弱化、退休 | memory/skill 不受影响 |
-| `packs/skill` | 技能草案、版本、验证、激活、资源读取、退休 | memory/experience 不受影响 |
-
-自动生产插件不得硬性 inject 三个领域包；通过能力槽发现当前存在的领域提供者。三个包全部缺席时，自动生产插件自身可启动但处于 `paused/no-domain-pack`，不拖住系统。
-
-### 2.4 一致检索索引：扩展现有 `system/index-engine`，不新增 projector 插件
-
-**完整功能定义：维护可重建、与 GAM 当前状态一致的派生检索索引，并提供多通道候选证据。**
-
-内部模块可以拆为：
-
-```text
-src/index-engine.js       查询、upsert/remove/rebuild、单节点同步
-src/index-projector.js    outbox 消费、checkpoint、启动补消费
-src/index-schema.js       派生表与迁移
-src/plugin.js             插件挂载、可选 mutation hook 注册
-```
-
-它同时负责原 Index Engine 和新增 Index Projector，因为二者共同完成“索引一致且可检索”这一件事，不应拆成两个必须同时安装的插件。
-
-具体修改：
-
-1. 增加 `syncPending()`、`syncNode(nodeId)`、`status()`、`rebuildAndVerify()`。
-2. 新建 `engram_projection_checkpoints(consumer,last_outbox_id,updated_at)`；索引写和 checkpoint 在同一 SQLite 事务。
-3. Write Gate 提供通用可选 mutation hook。索引插件存在时注册；不存在时 Write Gate 和其他领域写入不受影响。
-4. 索引插件已注册且启用时，领域 mutation 与索引投影在同一外层事务，失败整体回滚；拔掉索引插件后，存储/领域包继续工作，持续联想明确暂停，绝不返回陈旧结果。
-5. outbox 按 id 顺序消费，同批同节点只投影当前最终版本，防止旧 revision 复活。
-6. 启动、后台恢复和召回前均可 `syncPending()`；sleep 不再承担正确性 rebuild。
-7. `searchEvidence()` 返回 denseCosine、lexicalRank、RRF、channel、graphDepth 等原始证据，不把余弦或 RRF 当相关概率。
-8. 向量暂不可用时记录 vector pending/degraded，恢复后自动补建；自动联想此时暂停，不退回词面乱猜。
-
-### 2.5 自动记忆生产：以 `system/memory-autopilot` 取代 `sleep-runtime` 的单一职责外壳
-
-**完整功能定义：从事件进入，到可靠记忆自动生效、替代或隔离，再到失败重试与重启恢复，整个生产过程无人值守。**
-
-建议新包：
-
-```text
-packages/system/memory-autopilot/
-  src/plugin.js
-  src/memory-autopilot.js       对外的完整服务与热/冷调度
-  src/event-journal.js          持久事件、批次、游标、租约、重试
-  src/capture-runtime.js        热路径解析、冷路径分段抽取、来源验证
-  src/auto-governance.js        去重、冲突、激活、替代、隔离
-  src/task-state.js             真实文件/测试/工具结果生成项目状态
-  src/index.js
-  test/*.test.js
-```
-
-这些是实现模块，**不是独立插件**。原 `sleep-runtime` 的锁、游标、审计与触发逻辑迁入本插件；迁移期可由同一插件提供兼容 `sleepRuntime` 端口，旧包从组合中退役，不能新旧两套同时写库。
-
-对外服务：
-
-```js
-observe(canonicalEvent)               // 幂等持久化并更新调度
-enqueueHot({ sessionId, throughSeq })
-flushHot({ sessionId, throughSeq })   // 下一模型请求前等待热事实
-runCold({ trigger, limit })
-replay(candidateId)                  // 按新策略自动重判
-status()
-```
-
-内部 Event Journal：
-
-- CanonicalEvent 含 `eventId=sessionId:seq`、时间、kind、actorRole、payloadRef、projectId/taskId/turnId、sourceKind。
-- 完整原文先写 `raw/events` 并登记 hash，再登记 SQLite 批次；状态为 `pending → leased → done | retry_wait | dead_letter`。
-- eventId 唯一；租约过期自动接管；临时错误退避且不推进游标；启动自动恢复，无需新事件“踢一下”。
-- `engram-disclosure` 来源永不进入，防止记忆自我放大。
-
-内部 Capture Runtime：
-
-- 热路径处理明确 `remember/correct/forget` 和有真实证据的 `task-state`；不调用主模型也可完成明确偏好。
-- 冷路径处理隐含偏好、经验和技能；完整事件按 token/语义边界分段，不再 `.slice(-24)`、`.slice(-12000)`。
-- 每段输出 CandidateItem 与不可伪造 sourceRefs；跨段归并保留全部证据。
-- CandidateItem 含 `candidateId/kind/data/operation/canonicalKey/sourceRefs/independenceKey/observedOutcome/extractor/policyVersion`。
-- extractor 只产候选，无激活权限；伪造引用、秘密、系统/开发者指令和注入内容直接拒绝。
-
-内部 Auto Governance：
-
-1. schema、来源、scope、敏感信息验证。
-2. 规范化文本 + kind + canonicalKey + scope 精确去重；重复只补证据。
-3. 向量只找疑似重复；高把握等价才合并，不把相似当相同。
-4. 同 canonicalKey、不同值、有效期重叠才处理替代；不同 scope/环境不互覆。
-5. 用户明确持久偏好可直接激活；助手弱推测保持 dormant。
-6. 经验沿用至少两条独立支持证据 + 至少一个真实 helped/hurt outcome。
-7. 技能必须通过结构、资源、安全静态检查和隔离测试才激活；生成脚本不自动执行。
-8. reviewer 记录为 `auto-governor:<policyVersion>`，附规则与证据，不伪装人类审核。
-9. 新节点激活、旧节点 superseded、edge、review、outbox 和索引投影在同一事务；失败整体回滚。
-10. 不确定结果进入 dormant/retry，后续自动处理；UI 只读展示，不设人工前置步骤。
-
-真实库 151 条候选/草案：从隔离副本逐条自动重放，能从 raw 补证据则补，仍不足则 dormant/rejected；不一键 promote，不删除历史。
-
-### 2.6 持续联想召回：新增一个完整的 `system/association-recall` 插件
-
-**完整功能定义：从当前语义进入，到候选检索、图关联、可信裁决、去重、预算和语义卡输出，形成一次完整的联想。**
-
-包内模块：
-
-```text
-packages/system/association-recall/
-  src/plugin.js
-  src/association-recall.js    对外完整服务与调度
-  src/semantic-field.js        有界当前语义场与 snapshotHash
-  src/query-planner.js         旧版无意义触发抑制 + 当前任务回退
-  src/relevance-calibration.js 旧版校准、弃权、margin、更正否决
-  src/graph-activation.js      一层关联、关系与深度衰减
-  src/context-budget.js        统一 token 预算、整卡接纳、增量去重
-  src/card-renderer.js         可辨识的极简语义卡
-  src/index.js
-  test/*.test.js
-```
-
-这些仍是一个插件的内部模块，不另建 Semantic Field、Context Budget 等相互离不开的插件。
-
-对外服务：
-
-```js
-observe(canonicalEvent)                    // 任意新语义更新 semantic field
-beforeModelRequest(requestContext)         // 下一请求前同步完成一次裁决
-recall(snapshot, options)                  // 后台可高频计算，不代表注入
-status()
-```
-
-持续触发：
-
-1. 用户、助手可见输出、工具调用/结果、文件/任务/环境事件均调用 `observe()`。
-2. pre-step 不再用最后用户消息去重；每次都生成 stepId 和有界 SemanticSnapshot。
-3. snapshot 含 project/task/activeFiles/entities、latestUserIntent、visibleAssistantFocus、latestToolFocus、currentTaskState、queryText、sourceSeqRange、snapshotHash。
-4. hash 未变则复用结果；时间戳和单纯 seq 增长不触发重检。
-5. “继续/接着做”沿用当前项目/任务/工具焦点；完全无语义才弃权。
-6. 忆痕自己的注入内容不进入 Semantic Field。
-
-召回顺序：
-
-```text
-SemanticSnapshot
-→ Query Planner
-→ Index Engine 多通道候选证据
-→ GAM 一层图关联与衰减
-→ Relevance Calibration 校准、弃权、冲突否决
-→ nodeId+revision / canonicalKey / 近重复去重
-→ 负反馈与多样性控制
-→ Context Budget
-→ 极简语义卡 proposal
-```
-
-排序纪律：
-
-- RRF 只融合候选，不是相关概率。
-- 优先受信 reranker；否则使用与当前 embedding model 匹配的独立校准 profile。未校准时非结构锚点弃权。
-- 初始护栏沿用旧版：`p<0.5 reject`、`0.5..2/3 abstain`、首条至少 `2/3`、margin 至少 `0.1`、第二条至少 `0.8`；须用独立标注集验证后冻结。
-- 图激活为 `seedConfidence × relationWeight × depthDecay`，只走一层；superseded-by 不得复活旧事实。
-- 热度只在已接受候选中排序，不得把低相关项推过阈值；模型自反馈降权。
-- 每个排除项记录 `below_threshold/uncertain/ambiguous_margin/already_observed/negative_feedback/duplicate_cluster/budget_exhausted`。
-
-上下文预算第一版护栏（配置初值，需真实 tokenizer 校准）：
-
-```text
-autoNewPerStep      = 300 tokens，最多 2 张新卡
-autoNewPerTurn      = 800 tokens，最多 6 张新卡
-requestTotalEngram  = 900 tokens（含本次保留旧卡）
-explicitReadPerTurn = 1600 tokens，统一审计
-graphDepth          = 1
-candidatePool       = 30
-```
-
-材料规则：
-
-- memory 短事实可直接给一句事实；长 memory 给 title + 短摘要 + ref。
-- experience 给 title + 适用条件 + 核心规则；skill 给 name + description/whenToUse + ref，不自动给全文。
-- 所有材料整张接纳或拒绝，不静默截断。
-- 去重键为 `sessionId + contextEpoch + nodeId + revision + materialKind`。
-- prepared/delivered/adopted 分开；只有宿主观察到真实模型请求包含材料，才记 adopted。
-- 请求级 working memory 不永久追加到会话事件；若 DSH 当前只能持久追加，必须先改宿主请求构造，不能直接开启持续注入。
-- 无命中 T0；预算耗尽停止注入，不再追加“目录”或“还有更多”。
-
-### 2.7 安全披露：保留现有 `system/disclosure-gate` 为独立完整插件
-
-它负责签名引用、active 再校验、open/find/read、T3 整节预算、技能资源与外部技能变更校验，不负责持续联想排序。
-
-- Association Recall 存在时，可将已排序语义卡交给它做安全校验和 ref 签发。
-- Association Recall 缺席时，Disclosure Gate 仍可服务显式 find/open/read。
-- Disclosure Gate 缺席时，Association Recall 可后台计算但不得注入正文，状态为 `paused/disclosure-unavailable`。
-- memory metadata 增加 `title/summary/kind/tags/updatedAt`，使显式 find 也可辨识。
-- 两个插件通过版本化端口合作，互不硬启动对方。
-
-### 2.8 DSH 集成：保留 `adapters/dsh-engram` 作为薄宿主插件
-
-它只负责：
-
-1. DSH 事件 ↔ CanonicalEvent 映射；具体 DSH event 名先实测，不凭空假定。
-2. 每个 pre-step 调用 `memoryAutopilot.flushHot()`（若存在）、`indexEngine.syncPending()`（若存在）、`associationRecall.beforeModelRequest()`（若存在）。
-3. 把返回 proposal 转为当前请求临时材料；观察真实请求以确认 adopted 和 token。
-4. 接宿主 extractor/tokenizer；无精确 tokenizer 时使用保守高估估算器并记录 tokenizerId。
-5. 持久 worker 由 Memory Autopilot 自己拥有，适配器只转发事件，不维护另一份队列。
-6. 停挂官方技能全目录消费者；未完成时不能宣称 T0。
-7. 任一业务插件缺席时跳过对应调用，其余宿主功能照常。
-
-`server-adapter` 也改为按可用能力注册工具：没有 Memory Autopilot 就不注册 `engram_sleep`；没有 Disclosure Gate 就不注册 find/open/read，不能构造时因可选服务缺失而失败。
-
-## 3. 插件缺席验收矩阵
-
-| 拔掉的插件 | 必须继续工作的能力 | 只允许降级的能力 |
-|---|---|---|
-| association-recall | 核心、存储、自动生产、显式披露、UI | 不再自动联想注入 |
-| memory-autopilot | 旧记忆读取、索引、持续联想、显式工具 | 不再自动产生新记忆 |
-| index-engine | GAM、领域写入、自动生产状态保存 | 自动语义召回 paused，不能给旧结果 |
-| disclosure-gate | 存储、自动生产、后台联想计算 | open/read 与正文注入关闭 |
-| memory pack | experience/skill、其余索引与召回 | memory 类型不生产/不召回 |
-| experience pack | memory/skill | experience 类型关闭 |
-| skill pack | memory/experience | skill 类型关闭 |
-| 任意 UI 插件 | 全部后台运行与模型调用 | 对应界面消失 |
-| 任一基础插件 | 核心健康、无依赖插件运行 | 依赖它的功能明确 unavailable，不得崩溃/永久 pending |
-
-每个插件都要有一个 `without-<plugin>.test.js` 或共享参数化缺席测试，验证：核心可启动、兄弟插件可 ready、无未处理拒绝、无永久等待、状态说明准确。
-
-## 4. 核心为什么需要改：仅列下一轮讨论议题，不在本计划擅自定稿
-
-### 4.1 当前不支持点
-
-1. `inject` 目前表达必需服务；缺席会 pending，出现后再激活。
-2. `whenReady()` 会一直等 pending；组合壳顺序 await 所有插件，导致一个缺席阻塞整体。
-3. `sleep-runtime` 等现有插件硬依赖全部下游包，无法“少哪个都没关系”。
-4. 目前缺少通用的可选服务发现、到来/离开订阅，以及“功能不可用但插件本身健康”的统一语义。
-
-### 4.2 下一轮需要共同决定的核心能力
-
-- 插件 manifest 如何区分 `required` 与 `optional` 能力。
-- 可选能力的 `get/watch/status` 契约，以及提供者到来、替换、离开时的生命周期。
-- `inactive/missing-dependency` 与 `pending/failed` 的状态区分，避免 `whenReady()` 永久等待。
-- 组合壳如何按配置安装/省略插件，并只对关键启动错误 fail-closed。
-- 通用 mutation hook / event hook 是否放 Write Gate、Event Bus 或核心；业务事件不得进入核心。
-- 插件禁用/卸载后，工具、UI contribution、hook、定时器和能力 lease 如何完整释放。
-- 健康与降级错误码如何统一，防止“插件 active 但功能假成功”。
-
-核心方案未定前，可以写纯算法和宿主实证，但不开始重构组合壳，不用全局 singleton/no-op 假服务绕过核心。
-
-## 5. 实施顺序与每步验收
-
-### M0：核心独立性方案 + DSH 能力实证
-
-1. 下一轮先确认 §4 的核心契约。
-2. 实测 pre-step payload、`decision.messages` 是否持久化、工具结果事件、真实模型请求观察点、tokenizer、官方技能消费者停挂方式。
-3. 修订蓝图：完整功能插件边界、自动治理、持续召回、语义卡和可选能力降级。
-4. 验收：核心缺席测试夹具与真实 Host 证据就绪；若临时注入或停挂官方目录做不到，先补宿主端口。
-
-### M1：Index Engine 自包含一致性切片
-
-1. 在索引插件内部实现 projector/checkpoint/syncNode/syncPending。
-2. Write Gate 增加通用可选 mutation hook；索引缺席不影响领域写入。
-3. sleep 收尾 rebuild 退出正确性链路；失败显式 stale/degraded。
-4. 验收：不手工 rebuild，三类领域所有生命周期写后立即可见/消失；重启补消费；故障回滚；拔掉索引后其他插件正常且召回 paused。
-
-### M2：Memory Autopilot 热路径垂直切片
-
-1. 持久 Event Journal、幂等、租约、重试、启动恢复。
-2. 实现 remember/correct/forget 和真实 task-state；内部 Auto Governance 自动激活/替代。
-3. pre-step flush 热任务，不等待冷整理。
-4. 验收：无需任何人工动作，“茶 → 咖啡 → 忘记”在真实下一请求中立即可用/替代/消失；崩溃不丢不重；拔掉本插件后旧记忆仍可读可召回。
-
-### M3：Association Recall 持续联想最小闭环
-
-1. Semantic Field、快照 hash、任务/工具焦点和“继续”回退。
-2. 接入多通道证据、保守校准、基础去重和请求级语义卡。
-3. 接真实 tokenizer、预算和 adopted 观察；排除自身注入。
-4. 验收：用户沉默时工具结果也可触发；同语义不重复；无关 T0；50 步无永久累积；拔掉本插件不影响其他功能。
-
-### M4：自动治理完整化与真实库存量重放
-
-1. 精确/语义去重、canonicalKey、scope、冲突、策略版本和原子替代。
-2. 经验沿用独立证据与真实 outcome；技能接确定性验证。
-3. 对现有候选自动重放，证据不足自动 dormant/rejected。
-4. 验收：重复不无限增长，不同 scope 不互覆，所有决策可解释可重放，无一键全收。
-
-### M5：冷路径与大版本项目状态
-
-1. 完整事件分段、跨段归并和来源引用。
-2. Memory Autopilot 单飞持久 worker 自动 drain，重启续跑。
-3. 大版本 TaskState 使用真实 diff/test/tool 结果，原子替代旧项目状态。
-4. 验收：早期约束不丢；测试失败不写成完成；冷记忆一旦生效立即索引，不等下一轮 sleep。
-
-### M6：召回质量、官方消费者与发布硬化
-
-1. 迁移旧 Query Planner、Calibration、图衰减、热度、Budget 纯策略和测试。
-2. 用独立中英文标注集校准并冻结 profile，覆盖相关/无关/冲突/旧事实/工具错误/继续。
-3. 停挂官方全目录消费者；技能禁用/退休立即生效。
-4. 跑全插件缺席矩阵、并发、崩溃、模型不可用、索引损坏、长会话测试。
-5. 真实 dataRoot 复制到隔离根演练，备份 DB/raw/content；派生 index 可重建，不删旧库。
-
-## 6. 必测用例
-
-### 6.1 功能测试
-
-- remember/correct/forget；同义重复、不同 scope、冲突替代、证据不足。
-- 同一用户回合中，工具错误 A 召回经验 A，随后文件 B 召回项目记忆 B。
-- “继续”沿用任务焦点；完全无关输入零注入。
-- 更正后旧 ref 失效、旧事实消失、新事实立即可见。
-- 长回合早期约束保留；TaskState 不错报成功。
-- 注入内容不再触发二次联想。
-
-### 6.2 一致性测试
-
-- 激活、替代、过期、退休后的 read-after-write。
-- outbox 多事件、崩溃点、checkpoint、当前版本投影、故障整体回滚。
-- 热任务慢时下一 pre-step 正确等待；冷 sleep 慢不阻塞热事实。
-- 重启、worker 忙、extractor 失败、索引失败均不静默丢批次或假 succeeded。
-
-### 6.3 插件独立性测试
-
-- 对每个插件执行缺席、禁用、启动失败、运行中卸载和重新安装。
-- 核心与其余插件始终可启动；对应 hook/tool/UI 完整撤销或恢复。
-- 无永久 pending、未处理拒绝、孤儿 timer、旧 provider 复活。
-- 缺少索引/披露时返回明确 paused，而不是空结果或陈旧结果。
-
-### 6.4 上下文与真实 Host 测试
-
-- 禁止测试启动前手工 rebuild 来绕开生产路径。
-- 只有真实模型请求观察到材料才记 adopted。
-- 自动卡与显式 read 统一 token 审计，整卡接纳，不混用 tokenizer。
-- 50 个模型步骤后，持久历史无 Engram 自动卡累积，单请求/回合不超预算。
-- 无关输入自动注入为 0；自动卡可辨识，短 memory 不再要求盲开。
-
-## 7. 最终完成定义
+### 1.5 完成定义
 
 只有以下链路在真实 Host 成立，才能称为目标记忆插件：
 
 ```text
 完整事件已持久化
-→ 热事实及时处理，冷事实自动整理
-→ 自动治理只让可靠内容生效
-→ 领域状态与索引一致提交
-→ 用户或模型任一新语义均可触发联想
-→ 低相关和不确定结果保持沉默
+→ 热事实及时处理，冷事实自动整理（图整理按各包门槛自动定状态）
+→ outbox 事件 → 索引增量同步（消费者＋确认）
+→ 用户或模型任一新语义均可触发联想，下一请求前完成注入
+→ 低相关和不确定结果保持沉默（校准弃权）
 → 只有增量、可辨识、预算内的材料进入下一真实请求
 → 反馈、替代、退休和重启恢复自动运行
-→ 任一插件缺席，核心和其他插件仍健康运行
+→ 任一插件缺席，核心和其他插件仍健康运行（缺失即降级，不得假成功）
 ```
 
 工具注册成功、sleep 能产候选、测试里手工 rebuild 后能搜到，都不算完成。
 
-## 8. 推荐的第一刀
+## 2. 已定架构总览
+
+### 2.1 引擎 12 插件（8 底座＋4 机制）
+
+| 分组 | 插件 | 职责 | 现状来源 |
+|---|---|---|---|
+| 底座 | `sqlite-store` | SQLite 事务、迁移、单写者、在线备份 | 保留 |
+| 底座 | `content-fs` | 原文/事件段、blob、技能版本内容仓（SHA-256） | 保留 |
+| 底座 | `schema-registry` | 类型 schema 与版本验证 | 保留 |
+| 底座 | `gam-graph` | GAM 节点、revision、edge、outbox；不知道谁消费 | 保留 |
+| 底座 | `write-gate` | 通用写入校验、幂等、事务；提供可选 mutation hook | 保留 |
+| 底座 | `governance` | 来源、证据、反馈、review、run、audit 通用持久记录 | 保留；清理未用的 `gamGraph` 声明 |
+| 底座 | `feature-switch-hub` | 功能开关登记与依赖感知生效值（前端渲染、后端执行） | 保留 |
+| 底座 | `embedding-local` | 本地确定性多语言向量、可注入 provider | 保留 |
+| 机制 | **后台任务执行**（新） | 定时调度、单飞锁、游标、租期、幂等、退避、失败不丢、启动恢复 | 从 `sleep-runtime` 私有机器外提 |
+| 机制 | **自动生产** | 触发与抽取：L0 原料→candidate/draft；Event Journal 持久化 | `sleep-runtime` 改写 |
+| 机制 | **图整理**（新） | 原始条目→GAM：归主题、判重判冲突、建边、挂来源证据、按类型门槛定状态、时效 TTL、范围/环境元数据；所有写入方式共用 | 散在 sleep-runtime 治理与三个领域包，抽出新建 |
+| 机制 | **召回引擎** | 建索引、检索、联想、排序、控制注入量、按引用读取正文（T0–T3） | 合并 `index-engine`＋`disclosure-gate`＋新增持续联想召回 |
+
+引擎不写死记忆类型清单，通过能力槽与 manifest 自动发现（§3-⑤）。
+
+### 2.2 内核边界（组合插件们）
+
+内核只保留：装配清单、依赖解析、插件与 Fiber 生命周期、dispose/取消、独占能力槽、契约与版本、Feature Switch Manifest schema、配置与健康隔离。**不承载「做事」功能**；不认识 memory、experience、skill。改造议程见 §3。
+
+### 2.3 引擎外插件
+
+| 插件 | 职责 |
+|---|---|
+| 记忆类型插件 | 记忆/经验/技能——只留各自 schema、门槛与生命周期规则；未来：Persona · Image · Video · Emotion · Social · 第三方（蓝图 §9，extension manifest / ports 接入，不改核心） |
+| 界面（合并） | view-api＋ui-shell＋client-adapter 合并；五个工作面＝知识地图/星图、沉淀台、技能管理、运行轨迹、控制台 |
+| 模型工具入口 | 独立功能插件：find/open/read/feedback/sleep＋维护工具（M2 起：记住/更新/删除） |
+| 宿主接入 | 独立功能插件：Server Adapter 薄层（DSH hooks/tools/routes/ctx） |
+| 第三方 | 围绕引擎工作，缺席无碍 |
+
+### 2.4 L0 定义与数据流
+
+- **L0＝原始记忆**＝未加工的会话原料（原话/事件段），v5 落点为 `raw/events/YYYY/MM/<session>/<seqFrom>-<seqTo>.jsonl.zst`（先完整落盘再登记）。不是候选记忆。
+- 抽取产物落为 GAM `candidate`/`draft` 节点；图整理按各类型门槛定状态。
+- 主数据流：
 
 ```text
-先讨论并确认核心可选能力/缺席降级
-→ Index Engine 内部投影
-→ Memory Autopilot 的持久事件 + 明确 remember/correct 热路径
-→ Association Recall 最小语义快照 + 请求级临时语义卡 + 硬预算
-→ 真实 Host“茶 → 咖啡 → 忘记”验收
-→ 拔掉三个插件分别做缺席验收
+L0 原料（会话事件段）
+→ 自动生产：抽取 → candidate/draft
+→ 图整理：归主题 · 判重判冲突 · 建边 · 挂来源证据 · 按类型门槛定状态 · TTL
+→ GAM（write-gate 唯一入口，写 outbox 事件）
+→ 召回引擎：索引增量同步（消费＋确认）→ 联想检索 → 校准弃权 → 去重反馈 → 预算
+→ T0–T3 披露（下一模型请求发出前注入）
 ```
 
-第一刀通过后，再扩展图关联、经验、技能和长回合冷整理。不要同时铺多个互相依赖的空壳，也不要为了赶持续召回而牺牲“一功能一插件”的边界。
+### 2.5 缺席降级总原则
+
+- 缺失即降级、不得假成功：缺少哪个能力，就只关闭对应能力，其他能力继续。
+- 状态明确为 `active / paused / unavailable / degraded`，不用空结果掩盖故障。
+- 任一插件缺席不得拖垮核心与其他插件；组合壳只对关键网关（存储）fail-closed（不写不注入）。
+- 关键网关＝存储（sqlite-store/content-fs）；其余全部允许缺席。
+
+## 3. 内核改造 8 项议程
+
+| # | 议题 | 现状实测 | 目标行为（含定案） | 验收判据 |
+|---|---|---|---|---|
+| ① | 依赖必需/可选 | `inject` 只有必需；拔任一领域包 → sleep/command/server-adapter/client-adapter 全 pending | **内核层自建 optional 机制（定案），不改 vendored Cordis**：manifest 声明 `optional:[...]`；缺席→插件照常 active、对应能力标记 unavailable；提供者到来/离开有订阅；与 activation/superseded/health 记录同层实现 | `without-<plugin>` 夹具：可选依赖缺席插件仍 active 且状态准确；无永久 pending、无未处理拒绝 |
+| ② | 等待超时＋显式状态 | 等依赖不受 `timeoutMs` 约束（900ms 仍无声 pending） | **定案组合**：等待有上限（沿用默认 30s，可配）；超时→显式标记「功能不可用」（`unavailable/missing-dependency`），不再无声等待；依赖恢复→**superseded 自动重激活**（保持 k0-deep-acceptance §5-1 口径，124/124 已测；不做「超时一律隔离」）；`whenReady` 语义与超时状态对齐 | 200ms 超时探针在超时点报出明确状态与 error；依赖恢复后自动重激活；拔插件矩阵全绿 |
+| ③ | 组合壳按清单装配 | `createEngramRuntime` 写死 19 插件、任一失败整体关闭 | 按装配清单装载（分组：引擎底座/机制、记忆类型、普通插件）；允许省略；仅关键网关（存储）缺席/失败整体拒绝（fail-closed：不写不注入） | 拔任一非存储插件其余启动正常；存储失败整体拒绝且错误明确 |
+| ④ | 拆三个捆绑点 | command-api/sleep/server-adapter 硬依赖全下游 | `command-api` 按领域拆开注册；`server-adapter` 检索/读取工具不再依赖 sleep；`sleep-runtime`（自动生产）把三个领域包＋索引改为可选依赖 | 拔任一领域包后 command/server/自动生产仍 active（对应能力降级） |
+| ⑤ | 自动发现记忆类型 | 自动生产写死「记忆、经验、技能」，少一个都不启动 | 引擎通过能力槽（`engram.memory` 等）＋extension manifest/ports 自动发现已装类型；全缺席→`paused/no-domain-pack` 不拖住系统 | 新增/拔掉一个类型包无需改引擎代码 |
+| ⑥ | 能力槽/契约登记启用 | `capabilities`/`contracts` 生产登记数为 0 | 生产代码实际登记能力槽与契约版本；与 ⑤ 共用 | 登记数>0；契约冲突/重复按既有审计语义拒绝 |
+| ⑦ | 两个落点 | 无 | **定案**：后台任务执行→引擎第 4 机制插件（§4.1）；ContextProjector→内核只登记端口（能力槽/契约），投影实现并入召回引擎（§4.4，保持蓝图 §9「内核只预留」口径） | 端口登记可通过能力槽发现；投影实现缺席不影响其余召回 |
+| ⑧ | 蓝图两处同步修改 | 蓝图与讨论冲突 | **已完成**（commit `b50925e`）：§1/§5.1 改为按各包门槛自动生效、技能草案自动转正；§3/§10 界面合并为单一插件（HTML 快照同改） | 剩余包清单同步见 §6 |
+
+实现约束：内核自建 optional 机制不得动 `vendor/cordis-core.js` 的 DI 解析核心；业务事件不进内核。
+
+## 4. 引擎四机制设计
+
+### 4.1 后台任务执行（新插件，三机制共用底座）
+
+- **职责**：定时调度（会话静默/结束、定时、手动）、单飞锁、持久游标、租约、幂等、指数退避、失败不丢游标、启动自动恢复。蓝图 §5.1 的「单飞锁、幂等、失败不丢游标、单条隔离、审计模型与花费」在此统一实现。
+- **来源**：`sleep-runtime` 现有的锁/游标/审计机器外提为通用服务；自动生产、索引同步、时效（TTL）清扫、ContextProjector 常驻投影都跑在它上面。
+- **对外**：`schedule(job)`、`lease(id)`、`cursor`、`jobs/status`。
+- **缺席时**：自动生产仅保留事件驱动的热路径（pre-step 触发），冷整理、定时清扫、常驻投影降级为 `paused/scheduler-unavailable`。
+
+### 4.2 自动生产（`sleep-runtime` 改写）
+
+**完整功能：从事件进入，到可靠候选产出，全部无人值守。治理不在此插件（归图整理）。**
+
+包内模块（v2 保留）：`event-journal.js`（持久事件、批次、游标、租约、重试）、`capture-runtime.js`（热/冷路径抽取）、`plugin.js`。
+
+- **Event Journal**：CanonicalEvent 含 `eventId=sessionId:seq`、时间、kind、actorRole、payloadRef、projectId/taskId/turnId、sourceKind；完整原文先写 `raw/events` 并登记 hash，再登记 SQLite 批次；状态 `pending → leased → done | retry_wait | dead_letter`；eventId 唯一、租约过期自动接管、临时错误退避不推进游标、启动自动恢复。`engram-disclosure` 来源永不进入（防自我放大）。
+- **Capture Runtime**：热路径处理明确 remember/correct/forget 与有真实证据的 task-state，不调主模型也能完成明确偏好；冷路径处理隐含偏好、经验、技能，完整事件按 token/语义边界分段（不再 `.slice(-24)`/`.slice(-12000)`）；每段输出 CandidateItem（`candidateId/kind/data/operation/canonicalKey/sourceRefs/independenceKey/observedOutcome/extractor/policyVersion`）与不可伪造 sourceRefs；extractor 只产候选、无激活权限；伪造引用、秘密、系统/开发者指令和注入内容直接拒绝。
+- **触发**：会话静默/结束、定时、手动（经后台任务执行调度）；热路径下一模型请求前 `flushHot()` 等待。
+- **对外**：`observe(canonicalEvent)`、`enqueueHot({sessionId,throughSeq})`、`flushHot(...)`、`runCold({trigger,limit})`、`status()`。
+- **缺席时**：旧记忆仍可读可召回，只是不再自动产生新记忆。
+
+### 4.3 图整理（新插件）
+
+**完整功能：把抽取产物整理进 GAM——归主题、判重判冲突、建边、挂来源证据、按各类型门槛定状态，并维护时效与范围元数据。所有写入方式（自动提取、模型工具写入、界面录入）共用同一条整理管线。**
+
+- **Auto Governance 规则**（v2 §2.5 迁入）：
+  1. schema、来源、scope、敏感信息验证。
+  2. 规范化文本＋kind＋canonicalKey＋scope 精确去重；重复只补证据。
+  3. 向量只找疑似重复；高把握等价才合并，不把相似当相同。
+  4. 同 canonicalKey、不同值、有效期重叠才处理替代；不同 scope/环境不互覆。
+  5. 用户明确持久偏好可直接激活；助手弱推测保持 dormant。
+  6. 经验沿用至少两条独立支持证据＋至少一个真实 helped/hurt outcome。
+  7. 技能必须通过结构、资源、安全静态检查和隔离测试才激活；生成脚本不自动执行。
+  8. reviewer 记录为 `auto-governor:<policyVersion>`，附规则与证据，不伪装人类审核。
+  9. 新节点激活、旧节点 superseded、edge、review、outbox 与索引投影在同一事务，失败整体回滚。
+  10. 不确定结果进 dormant/retry，后续自动处理；UI 只读展示，不设人工前置步骤。
+- **时效与元数据**：expired/TTL 定状态（蓝图 §5.2/§6/§9）；标注范围/环境/时效元数据，供检索过滤（检索按「范围、状态、时效、环境」过滤）。
+- **类型门槛端口**：图整理只提供通用状态机与通用操作（生效/拒绝/替代/过期/退休），**各记忆类型的门槛与生命周期规则留在各自包内**（§5），经版本化端口调用；类型包缺席则跳过该类型。
+- **模型维护工具为第二写入入口（M2 定案）**：记住/更新/删除走同一条图整理管线；不做独立「合并冲突」工具——判重判冲突由图整理自动处理，真歧义走 governance 反馈。
+- **151 条积压**：从隔离副本逐条自动重放，能从 raw 补证据则补，仍不足则 dormant/rejected；不一键 promote，不删除历史。
+
+### 4.4 召回引擎（合并 index-engine＋disclosure-gate＋持续联想召回）
+
+**完整功能：从建索引、检索、联想、排序、注入预算到按引用读取正文，一条完整链路。**
+
+包内模块（均为内部模块，不是独立插件）：
+
+```text
+src/index-engine.js        查询、upsert/remove/rebuild、单节点同步
+src/index-projector.js     outbox 消费、checkpoint、启动补消费
+src/index-schema.js        派生表与迁移
+src/semantic-field.js      有界当前语义场与 snapshotHash
+src/query-planner.js       旧版无意义触发抑制＋当前任务回退
+src/relevance-calibration.js 旧版校准、弃权、margin、更正否决
+src/graph-activation.js    一层关联、关系与深度衰减
+src/context-budget.js      统一 token 预算、整卡接纳、增量去重
+src/card-renderer.js       可辨识的极简语义卡
+src/disclosure.js          T0–T3 分级、签名引用、active 再校验、预算整拒、资源校验
+src/projector-port.js      ContextProjector 投影实现（内核只登记端口）
+```
+
+- **索引一致性**（M1）：`syncPending()/syncNode(nodeId)/status()/rebuildAndVerify()`；`engram_projection_checkpoints(consumer,last_outbox_id,updated_at)`，索引写与 checkpoint 同 SQLite 事务；write-gate 提供通用可选 mutation hook（索引缺席不影响领域写入）；outbox 按 id 顺序消费、同批同节点只投影当前最终版本；启动/后台恢复/召回前均可 `syncPending()`，sleep 收尾 rebuild 退出正确性链路、失败显式 degraded；向量暂不可用记 vector pending/degraded、恢复自动补建，不退回词面乱猜。
+- **持续触发**：用户、助手可见输出、工具调用/结果、文件/任务/环境事件均 `observe()`；pre-step 每次生成 stepId 与有界 SemanticSnapshot（含 project/task/activeFiles/entities、latestUserIntent、visibleAssistantFocus、latestToolFocus、currentTaskState、queryText、sourceSeqRange、snapshotHash）；hash 未变复用结果；「继续/接着做」沿用当前项目/任务/工具焦点；完全无语义才弃权；忆痕自己的注入内容不进 Semantic Field。
+- **召回顺序**：SemanticSnapshot → Query Planner → 多通道候选证据 → GAM 一层图关联与衰减 → Relevance Calibration（校准/弃权/冲突否决）→ nodeId+revision/canonicalKey/近重复去重 → 负反馈与多样性控制 → Context Budget → 极简语义卡 proposal。
+- **排序纪律**（旧版继承）：RRF 只融合候选不是相关概率；优先受信 reranker，否则独立校准 profile，未校准非结构锚点弃权；初始护栏沿用旧版 `p<0.5 reject`、`0.5..2/3 abstain`、首条≥2/3、margin≥0.1、第二条≥0.8，须独立标注集验证后冻结；图激活＝`seedConfidence × relationWeight × depthDecay` 只走一层，superseded-by 不得复活旧事实；热度只在已接受候选中排序，模型自反馈降权；每个排除项记录排除原因（`below_threshold/uncertain/ambiguous_margin/already_observed/negative_feedback/duplicate_cluster/budget_exhausted`）。
+- **预算第一版护栏**（配置初值，需真实 tokenizer 校准）：`autoNewPerStep=300 tokens/最多 2 张新卡`、`autoNewPerTurn=800/最多 6 张`、`requestTotalEngram=900（含保留旧卡）`、`explicitReadPerTurn=1600`、`graphDepth=1`、`candidatePool=30`。
+- **材料与披露**（disclosure 契约整体并入）：memory 短事实给一句、长 memory 给 title＋短摘要＋ref（**T2 补 title/摘要一行**）；experience 给 title＋适用条件＋核心规则；skill 给 name/description/whenToUse＋ref 不自动给全文；T0 无命中零注入；T1 固定预算短引用；T2 显式 open/find 才看索引（正文不给）；T3 显式 read 才给正文、整节必给、预算不足整次拒绝不截断；脚本只列路径显式读取才给内容且永不自动执行；使用结果反馈进 governance；去重键 `sessionId+contextEpoch+nodeId+revision+materialKind`；prepared/delivered/adopted 分开，只有宿主观察到真实模型请求包含材料才记 adopted；请求级 working memory 不永久追加（若 DSH 只能持久追加，先改宿主请求构造再开持续注入）；无命中 T0、预算耗尽停止注入不追加「目录」。
+- **ContextProjector**：常驻投影实现放本插件（内核只登记端口）；固定预算、来源、开关、政策。
+- **缺席时**：检索、联想、披露整体关闭（`paused/disclosure-unavailable`）；存储、写入、自动生产、图整理继续。
+
+## 5. 记忆类型插件
+
+- 记忆/经验/技能三个包保留为引擎外独立插件，只留：schema 与数据格式、生效门槛、生命周期规则、类型专属资源（如技能内容仓与外部技能解析）。
+- 通用状态机与通用操作（生效/拒绝/替代/过期/退休、事务性、outbox 写入）在图整理，各包经门槛端口接入；插件缺席→该类型不生产/不召回，其余类型不受影响。
+- 未来类型（Persona/Image/Video/Emotion/Social/第三方）按蓝图 §9 只设计封存；接入方式＝extension manifest / ports＋开放命名空间能力槽，不改核心、引擎不写死清单。
+- 外部技能：只读扫描、alias、overlay、严格 frontmatter 解析、T2/T3 变化即 changed 重建（现有 K8c 实现口径保留，属 skill 包职责）。
+
+## 6. 文档同步
+
+- **已完成**（`b50925e`，蓝图文字版＋HTML 快照）：§1/§5.1 自动生效语义；§3/§10 界面合并为单一插件。
+- **随本计划定稿一并同步**（定案⑤，避免改两遍）：蓝图 §3 系统插件清单按引擎 12 插件更名；§5 三机制描述按四机制＋图整理更新；§7 技能管理与工作台归属措辞；HTML 快照同改。
+- 纪律：文档随代码同一提交批次；断言与 UI 措辞变化同步常量与测试。
+
+## 7. 里程碑（沿用 v2 顺序，更新包划分）
+
+### M0 前置：核心方案已定 ＋ DSH 能力实证
+
+1. 核心契约以本计划 §3 为准（已定案），不再留议题。
+2. 实测 pre-step payload、`decision.messages` 是否持久化、工具结果事件、真实模型请求观察点、tokenizer、官方技能消费者停挂方式。
+3. **宿主注入两断言（定案④）**：①「一轮内多次触发」——用户说完话后、工具结果后能否再次注入；②「跨轮不累积」——临时注入不进会话历史、T0 无命中仍零注入。K8c2 已验证「每轮开始前注入 decision.messages」可行，M0 只补这两条。
+4. 验收：核心缺席测试夹具与真实 Host 证据就绪；临时注入或停挂官方目录做不到时，先补宿主端口，不绕过。
+
+### M1：召回引擎内索引一致性切片
+
+1. projector/checkpoint/syncNode/syncPending；write-gate 通用可选 mutation hook；索引缺席不影响领域写入。
+2. sleep 收尾 rebuild 退出正确性链路；失败显式 stale/degraded。
+3. 验收：不手工 rebuild，三类领域所有生命周期写后立即可见/消失；重启补消费；故障回滚；拔掉索引后其他插件正常且召回 paused。
+
+### M2：自动生产热路径＋图整理第一版＋模型维护工具
+
+1. 持久 Event Journal、幂等、租约、重试、启动恢复（后台任务执行底座）。
+2. remember/correct/forget 与真实 task-state；图整理自动激活/替代（类型门槛经端口调用）。
+3. **模型维护工具（记住/更新/删除）作为图整理第二写入入口**；**T2 元数据补 title/摘要一行**。
+4. pre-step flush 热任务，不等待冷整理。
+5. 验收：无需任何人工动作，「茶 → 咖啡 → 忘记」在真实下一请求中立即可用/替代/消失；模型工具写入与自动生产走同一整理管线（重放可证明）；崩溃不丢不重；拔掉本插件后旧记忆仍可读可召回。
+
+### M3：持续联想最小闭环
+
+1. Semantic Field、快照 hash、任务/工具焦点和「继续」回退。
+2. 接入多通道证据、保守校准、基础去重、请求级语义卡。
+3. 接真实 tokenizer、预算、adopted 观察；排除自身注入。
+4. 验收：用户沉默时工具结果也可触发；同语义不重复；无关输入 T0；50 步无永久累积；拔掉本插件不影响其他功能。
+
+### M4：自动治理完整化与真实库存量重放
+
+1. 精确/语义去重、canonicalKey、scope、冲突、策略版本、原子替代；时效 TTL 与范围/环境元数据。
+2. 经验沿用独立证据与真实 outcome；技能接确定性验证。
+3. 对现有 151 条候选/草案从隔离副本自动重放：能从 raw 补证据则补，仍不足 dormant/rejected。
+4. 验收：重复不无限增长；不同 scope 不互覆；所有决策可解释可重放；无一键全收、不删除历史。
+
+### M5：冷路径与大版本项目状态
+
+1. 完整事件分段、跨段归并、来源引用。
+2. 自动生产单飞持久 worker 自动 drain（后台任务执行调度），重启续跑。
+3. 大版本 TaskState 使用真实 diff/test/tool 结果，原子替代旧项目状态。
+4. 验收：早期约束不丢；测试失败不写成完成；冷记忆一旦生效立即索引，不等下一轮 sleep。
+
+### M6：召回质量、官方消费者替换与发布硬化
+
+1. 迁移旧 Query Planner、Calibration、图衰减、热度、Budget 纯策略和测试。
+2. 独立中英文标注集校准并冻结 profile（相关/无关/冲突/旧事实/工具错误/继续）。
+3. 停挂官方全目录消费者（P0 硬前置，做不到不宣称 T0）；技能禁用/退休立即生效。
+4. 全插件缺席矩阵、并发、崩溃、模型不可用、索引损坏、长会话测试。
+5. 真实 dataRoot 复制到隔离根演练，备份 DB/raw/content；派生 index 可重建，不删旧库。
+
+### 必测用例摘要
+
+- 功能：remember/correct/forget；同义重复、不同 scope、冲突替代、证据不足；同回合工具错误 A 召回经验 A、随后文件 B 召回项目记忆 B；「继续」沿用任务焦点；更正后旧 ref 失效、新事实立即可见；注入内容不触发二次联想。
+- 一致性：激活/替代/过期/退休后 read-after-write；outbox 多事件、崩溃点、checkpoint、故障整体回滚；热任务慢时下一 pre-step 正确等待；重启不静默丢批次、不假 succeeded。
+- 插件独立性：每个插件缺席/禁用/启动失败/运行中卸载/重装；对应 hook/tool/UI 完整撤销；无永久 pending、未处理拒绝、孤儿 timer、旧 provider 复活；缺索引/披露返回明确 paused 而非空结果或陈旧结果。
+- 上下文与真实 Host：禁止测试启动前手工 rebuild 绕开生产路径；只有真实模型请求观察到材料才记 adopted；自动卡与显式 read 统一 token 审计；50 步后持久历史无自动卡累积；无关输入自动注入为 0。
+
+### 第一刀（推荐顺序）
+
+```text
+内核 optional＋超时状态＋清单装配（§3-①②③ 夹具先行）
+→ 召回引擎索引一致性切片（M1）
+→ 自动生产热路径＋图整理第一版＋维护工具（M2）
+→ 持续联想最小闭环＋请求级临时语义卡＋硬预算（M3）
+→ 真实 Host「茶 → 咖啡 → 忘记」验收
+→ 拔插件缺席矩阵验收
+```
+
+## 8. 风险、待实测与未决项
+
+| # | 项 | 性质 |
+|---|---|---|
+| 1 | 宿主临时注入可行性（M0 两断言）未实测 | 硬前置；做不到先补宿主端口 |
+| 2 | tokenizer 与预算初值需真实校准 | 护栏初值，M3 校准 |
+| 3 | 内核自建 optional 机制的设计复杂度（与 activation/superseded/health 交互） | 实现风险，夹具先行 |
+| 4 | superseded 重激活会多启动一次 | 已定口径，按 k0-deep-acceptance §5-1 执行 |
+| 5 | 151 条重放规则细节（隔离副本、补证据口径） | M4 内定 |
+| 6 | 官方技能消费者停挂 P0 硬前置未验证 | 蓝图 §8；做不到 T0 不成立 |
+| 7 | 蓝图剩余包清单同步 | 随本计划定稿一并改（§6） |
+| 8 | K8c17 未提交改动与本计划的取舍 | 新计划批准实施时，先只读评估未提交 K8c17 改动如何处置，不擅自 reset（见 `docs/operations/k8c17-pause-handoff.md` §5） |
+| 9 | 真桌面签收与隔离真实 Web 验收 | 收尾门禁 |
+
+本计划为未定稿；用户确认后定稿，再按 §7 顺序实施。实施前不启动服务、不写生产数据。
