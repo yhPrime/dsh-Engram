@@ -690,7 +690,7 @@ test('buildToolDefinitions rejects missing or non-function defineTool with SERVE
   assert.deepEqual(defs, [undefined, undefined, undefined, undefined, undefined]);
 });
 
-test('constructor rejects every missing or non-function disclosure/sleep dependency with SERVER_INVALID and accepts class-instance services', () => {
+test('constructor rejects every missing or non-function disclosure dependency and every invalid non-null sleepRuntime with SERVER_INVALID, and accepts class-instance services', () => {
   const checkInvalid = (options, label) => {
     assert.throws(() => new ServerAdapter(options), (error) => {
       assert.ok(error instanceof ServerAdapterError, label + ' must raise ServerAdapterError');
@@ -718,7 +718,6 @@ test('constructor rejects every missing or non-function disclosure/sleep depende
       checkInvalid({ disclosureGate: fullGate, sleepRuntime: sleep }, 'sleep.' + method + ' = ' + String(replacement));
     }
   }
-  checkInvalid({ disclosureGate: fullGate }, 'missing sleepRuntime');
   checkInvalid({ sleepRuntime: fullSleep }, 'missing disclosureGate');
   checkInvalid({}, 'empty options');
   checkInvalid({ disclosureGate: {}, sleepRuntime: fullSleep }, 'empty gate');
@@ -750,9 +749,10 @@ test('constructor rejects every missing or non-function disclosure/sleep depende
   assert.deepEqual(sleep.calls.at(-1), ['run', { sourceId: 's', trigger: 'manual' }]);
 });
 
-test('serverAdapterPlugin declares exactly disclosureGate and sleepRuntime and apply provides one wired ServerAdapter', () => {
+test('serverAdapterPlugin requires disclosureGate, declares optional sleepRuntime and apply provides one wired ServerAdapter', () => {
   assert.equal(serverAdapterPlugin.name, 'server-adapter');
-  assert.deepEqual([...serverAdapterPlugin.inject], ['disclosureGate', 'sleepRuntime']);
+  assert.deepEqual([...serverAdapterPlugin.inject], ['disclosureGate']);
+  assert.deepEqual([...serverAdapterPlugin.optional], ['sleepRuntime']);
   assert.equal(typeof serverAdapterPlugin.apply, 'function');
   assert.equal(SERVER_ADAPTER_SERVICE, 'serverAdapter');
 
@@ -763,6 +763,7 @@ test('serverAdapterPlugin declares exactly disclosureGate and sleepRuntime and a
   const ctx = new Proxy({
     disclosureGate: gate,
     sleepRuntime: sleep,
+    get(name) { return name === 'sleepRuntime' ? sleep : undefined; },
     provide(name, value) { provided.push({ name, value, receiver: this }); },
   }, { get(target, key, receiver) { accesses.push(key); return Reflect.get(target, key, receiver); } });
   assert.equal(serverAdapterPlugin.apply(ctx), undefined);
@@ -772,7 +773,7 @@ test('serverAdapterPlugin declares exactly disclosureGate and sleepRuntime and a
   const adapter = provided[0].value;
   assert.ok(adapter instanceof ServerAdapter);
   assert.equal(Object.getPrototypeOf(adapter), ServerAdapter.prototype);
-  assert.deepEqual([...new Set(accesses.map(String))].sort(), ['disclosureGate', 'provide', 'sleepRuntime'], 'apply must read only the two injected services and provide');
+  assert.deepEqual([...new Set(accesses.map(String))].sort(), ['disclosureGate', 'get', 'provide'], 'apply must read only the optional sleep lookup through get, the required disclosure gate and provide');
   assert.equal(accesses.includes('featureSwitches'), false);
 
   const args = { intent: 'wired' };
@@ -799,7 +800,14 @@ test('serverAdapterPlugin declares exactly disclosureGate and sleepRuntime and a
   assert.ok(provided2[0][1] instanceof ServerAdapter);
 
   const before = provided2.length;
-  assert.throws(() => serverAdapterPlugin.apply({ disclosureGate: gate2, provide(...args2) { provided2.push(args2); } }), isServerAdapterError('SERVER_INVALID'));
+  const degraded = [];
+  serverAdapterPlugin.apply({ disclosureGate: gate2, provide(...args2) { degraded.push(args2); } });
+  assert.equal(degraded.length, 1, 'a mount without sleepRuntime still provides the adapter');
+  assert.equal(degraded[0][0], 'serverAdapter');
+  assert.ok(degraded[0][1] instanceof ServerAdapter);
+  assert.deepEqual(degraded[0][1].listTools().map((tool) => tool.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback']);
+  assert.deepEqual(degraded[0][1].status().sleep, { status: 'paused', enabled: false, code: 'SERVER_SLEEP_UNAVAILABLE', reason: 'sleepRuntime is unavailable' });
+  assert.throws(() => degraded[0][1].runSleep({}), isServerAdapterError('SERVER_SLEEP_UNAVAILABLE'));
   assert.throws(() => serverAdapterPlugin.apply({ sleepRuntime: sleep2, provide(...args2) { provided2.push(args2); } }), isServerAdapterError('SERVER_INVALID'));
   assert.throws(() => serverAdapterPlugin.apply({ provide(...args2) { provided2.push(args2); } }), isServerAdapterError('SERVER_INVALID'));
   assert.equal(provided2.length, before, 'a failed mount must not provide a half-built service');

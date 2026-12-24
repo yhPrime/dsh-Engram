@@ -1,6 +1,6 @@
 // plan: K8c-1 adversarial tests for the dsh-engram default runtime composition shell.
 // Read-only against src. Covers: invalid options/dataRoot never boot or write; real boot with
-// 19 frozen services in kernel order, T0 zero injection, six contributions and adapter wiring;
+// 20 frozen services in kernel order, T0 zero injection, six contributions and adapter wiring;
 // config pass-through without mutating frozen inputs (null is validated by the plugin);
 // composition failure rolls back and leaves no SQLite handle; dispose is idempotent and every
 // concurrent caller awaits real shutdown; repeated rejected dispose is sticky; concurrent
@@ -14,13 +14,13 @@ import { createEngramRuntime, EngramShellError, ENGRAM_SERVICE_NAMES } from '../
 
 const EXPECTED_SERVICES = [
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
-  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'sleepRuntime',
+  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
   'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
 ];
 const EXPECTED_PLUGIN_ORDER = [
   'sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub',
   'memory-pack', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
-  'sleep-runtime', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
+  'auto-production', 'graph-organize', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
 ];
 const EXPECTED_CONTRIBUTIONS = ['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'];
 const EMPTY_QUERY = 'k8c1-no-such-engram-content-zzz-9f3a';
@@ -84,7 +84,7 @@ test('invalid options and invalid dataRoots reject asynchronously with SHELL_INV
   assert.equal(fs.readFileSync(sentinelFile, 'utf8'), 'keep');
 });
 
-test('real boot: 19 frozen services in kernel order, six enabled contributions, T0 zero injection and adapters bound to the live services', async (t) => {
+test('real boot: 20 frozen services in kernel order, six enabled contributions, T0 zero injection and adapters bound to the live services', async (t) => {
   const farm = createFarm(t);
   const root = farm.root('engram-k8c1-boot-');
   const rt = await createEngramRuntime({ dataRoot: root });
@@ -99,7 +99,7 @@ test('real boot: 19 frozen services in kernel order, six enabled contributions, 
   assert.equal(Object.getPrototypeOf(ENGRAM_SERVICE_NAMES), Array.prototype);
   assert.equal(Object.isFrozen(ENGRAM_SERVICE_NAMES), true);
   assert.deepEqual([...ENGRAM_SERVICE_NAMES], EXPECTED_SERVICES);
-  assert.equal(new Set(ENGRAM_SERVICE_NAMES).size, 19);
+  assert.equal(new Set(ENGRAM_SERVICE_NAMES).size, 20);
   assert.equal(ENGRAM_SERVICE_NAMES.includes('kernel'), false);
   assert.equal(ENGRAM_SERVICE_NAMES.includes('ctx'), false);
   assert.throws(() => { ENGRAM_SERVICE_NAMES.push('extra'); }, TypeError);
@@ -150,17 +150,18 @@ test('real boot: 19 frozen services in kernel order, six enabled contributions, 
   assert.equal(typeof services.serverAdapter.propose, 'function');
   assert.equal(typeof services.serverAdapter.find, 'function');
   assert.equal(typeof services.serverAdapter.callTool, 'function');
-  assert.equal(services.serverAdapter.listTools().length, 5);
+  assert.equal(services.serverAdapter.listTools().length, 4);
+  assert.equal(services.serverAdapter.listTools().some((tool) => tool.name === 'engram_sleep'), false);
   assert.deepEqual(services.serverAdapter.propose(EMPTY_QUERY), empty, 'serverAdapter proposes through the live disclosureGate');
   const page = services.clientAdapter.renderLocalPage({ active: 'star-map' });
   assert.ok(page.startsWith('<!doctype html>'));
   assert.ok(page.includes('data-workbench="star-map"'));
 
-  const sleep = services.sleepRuntime.status();
-  assert.equal(sleep.enabled, true);
-  assert.equal(sleep.sourceConfigured, false, 'no session source is configured by default');
-  assert.equal(sleep.extractorConfigured, false);
-  assert.deepEqual(sleep.lock, { held: false });
+  assert.equal('sleepRuntime' in services, false, 'the default manifest no longer provides the legacy sleepRuntime');
+  const sleep = services.serverAdapter.status().sleep;
+  assert.equal(sleep.status, 'paused');
+  assert.equal(sleep.enabled, false);
+  assert.equal(sleep.code, 'SERVER_SLEEP_UNAVAILABLE');
 
   assert.equal(services.sqliteStore.location, path.join(root, 'engram.db'));
   assert.equal(services.contentFs.dataRoot, path.resolve(root));
@@ -320,7 +321,7 @@ test('dispose is idempotent and concurrency-safe: every concurrent caller awaits
   await rt.dispose();
   await rt.dispose();
   assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'stopped'), true);
-  assert.equal(rt.kernel.healthSnapshot().length, 19);
+  assert.equal(rt.kernel.healthSnapshot().length, 20);
 
   assert.equal(fs.existsSync(root), true, 'dispose must not delete the caller data directory');
   assert.equal(fs.readFileSync(sentinel, 'utf8'), 'caller-owned-sentinel');

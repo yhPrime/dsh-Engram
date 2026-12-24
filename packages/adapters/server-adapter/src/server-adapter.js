@@ -25,27 +25,40 @@ export class ServerAdapter {
   #disclosure; #sleep;
   constructor({ disclosureGate, sleepRuntime }) {
     if (!disclosureGate || typeof disclosureGate.status !== 'function' || typeof disclosureGate.propose !== 'function' || typeof disclosureGate.open !== 'function' || typeof disclosureGate.find !== 'function' || typeof disclosureGate.read !== 'function' || typeof disclosureGate.feedback !== 'function') throw new ServerAdapterError('SERVER_INVALID', 'ServerAdapter needs disclosureGate');
-    if (!sleepRuntime || typeof sleepRuntime.status !== 'function' || typeof sleepRuntime.run !== 'function') throw new ServerAdapterError('SERVER_INVALID', 'ServerAdapter needs sleepRuntime');
-    this.#disclosure = disclosureGate; this.#sleep = sleepRuntime;
+    if (sleepRuntime !== undefined && sleepRuntime !== null && (typeof sleepRuntime.status !== 'function' || typeof sleepRuntime.run !== 'function')) throw new ServerAdapterError('SERVER_INVALID', 'ServerAdapter sleepRuntime must expose status() and run()');
+    this.#disclosure = disclosureGate; this.#sleep = sleepRuntime ?? null;
   }
-  status() { return { disclosure: this.#disclosure.status(), sleep: this.#sleep.status() }; }
+  status() { return { disclosure: this.#disclosure.status(), sleep: this.#sleep === null ? { status: 'paused', enabled: false, code: 'SERVER_SLEEP_UNAVAILABLE', reason: 'sleepRuntime is unavailable' } : this.#sleep.status() }; }
   propose(input) { return this.#disclosure.propose(input); }
   open(input) { return this.#disclosure.open(input); }
   find(input) { return this.#disclosure.find(input); }
   read(input) { return this.#disclosure.read(input); }
   feedback(input) { return this.#disclosure.feedback(input); }
+  #requireSleep() {
+    if (this.#sleep === null) throw new ServerAdapterError('SERVER_SLEEP_UNAVAILABLE', 'sleepRuntime is unavailable');
+    return this.#sleep;
+  }
   runSleep(input = {}) {
-    if (isPlainObject(input)) { const c = { ...input }; if (c.trigger === undefined) c.trigger = 'manual'; return this.#sleep.run(c); }
-    return this.#sleep.run(input);
+    const sleep = this.#requireSleep();
+    if (isPlainObject(input)) { const c = { ...input }; if (c.trigger === undefined) c.trigger = 'manual'; return sleep.run(c); }
+    return sleep.run(input);
   }
   sessionEnded(input = {}) {
     if (!isPlainObject(input)) throw new ServerAdapterError('SERVER_INVALID', 'sessionEnded input must be an object');
-    const c = { ...input }; c.trigger = 'session-end'; return this.#sleep.run(c);
+    const c = { ...input }; c.trigger = 'session-end'; return this.#requireSleep().run(c);
   }
-  listTools() { return TOOL_SPECS.map(specCopy); }
+  // A host may call this prototype method on a prototype-only lazy shim before a real adapter is
+  // constructed (host wiring registers tools synchronously). Such an unbranded receiver has no
+  // sleep snapshot, so it keeps the full descriptor surface; concrete instances expose four tools
+  // when sleepRuntime is absent and five when it is present.
+  listTools() {
+    const specs = !(#sleep in this) || this.#sleep !== null ? TOOL_SPECS : TOOL_SPECS.filter((spec) => spec.name !== 'engram_sleep');
+    return specs.map(specCopy);
+  }
   buildToolDefinitions(defineTool) {
     if (typeof defineTool !== 'function') throw new ServerAdapterError('SERVER_INVALID', 'buildToolDefinitions needs the host defineTool function');
-    return TOOL_SPECS.map((spec) => defineTool({
+    const specs = !(#sleep in this) || this.#sleep !== null ? TOOL_SPECS : TOOL_SPECS.filter((spec) => spec.name !== 'engram_sleep');
+    return specs.map((spec) => defineTool({
       name: spec.name,
       description: spec.description,
       parameters: specCopy(spec).parameters,

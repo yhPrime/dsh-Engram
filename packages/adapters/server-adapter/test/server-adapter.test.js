@@ -50,6 +50,36 @@ test('buildToolDefinitions passes five specs to the host defineTool and execute 
   const findDef = defs.find((d) => d.name === 'engram_find'); const got = await findDef.execute({ intent: 'where' }, {}); assert.equal(got.method, 'find');
   const sleepDef = defs.find((d) => d.name === 'engram_sleep'); assert.equal((await sleepDef.execute({ trigger: 'session-end' }, {})).input.trigger, 'session-end');
   assert.throws(() => a.buildToolDefinitions(null), cErr('SERVER_INVALID')); assert.throws(() => a.buildToolDefinitions('x'), cErr('SERVER_INVALID'));
-  assert.throws(() => new ServerAdapter({ disclosureGate: makeGate() }), cErr('SERVER_INVALID')); assert.throws(() => new ServerAdapter({ sleepRuntime: makeSleep() }), cErr('SERVER_INVALID'));
+  assert.throws(() => new ServerAdapter({ disclosureGate: makeGate(), sleepRuntime: {} }), cErr('SERVER_INVALID')); assert.throws(() => new ServerAdapter({ sleepRuntime: makeSleep() }), cErr('SERVER_INVALID'));
   assert.equal(serverAdapterPlugin.name, 'server-adapter'); assert.equal(serverAdapterPlugin.inject.includes('disclosureGate'), true); assert.equal(SERVER_ADAPTER_SERVICE, 'serverAdapter');
+});
+
+test('without sleepRuntime the adapter stays available for recall with four tools and an explicit paused sleep status', () => {
+  const gate = makeGate();
+  const a = new ServerAdapter({ disclosureGate: gate });
+  assert.deepEqual(a.status(), {
+    disclosure: { tier: 0, enabled: true },
+    sleep: { status: 'paused', enabled: false, code: 'SERVER_SLEEP_UNAVAILABLE', reason: 'sleepRuntime is unavailable' },
+  });
+  assert.deepEqual(a.listTools().map((tool) => tool.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback']);
+  assert.equal(a.listTools().some((tool) => tool.name === 'engram_sleep'), false);
+  const seen = [];
+  const defs = a.buildToolDefinitions((spec) => { seen.push(spec); return spec; });
+  assert.equal(defs.length, 4);
+  assert.deepEqual(seen.map((spec) => spec.name), ['engram_find', 'engram_open', 'engram_read', 'engram_feedback']);
+  assert.equal(defs.find((def) => def.name === 'engram_sleep'), undefined);
+  assert.equal(a.callTool('engram_find', { intent: 'q' }).method, 'find');
+  assert.equal(a.feedback({ ref: 'r', outcome: 'helped' }).method, 'feedback');
+  const unavailable = (error) => error instanceof ServerAdapterError && error.code === 'SERVER_SLEEP_UNAVAILABLE';
+  assert.throws(() => a.runSleep({}), unavailable);
+  assert.throws(() => a.runSleep(), unavailable);
+  assert.throws(() => a.runSleep('not-an-object'), unavailable);
+  assert.throws(() => a.sessionEnded({ sourceId: 's' }), unavailable);
+  assert.throws(() => a.callTool('engram_sleep', {}), unavailable);
+  assert.throws(() => a.callTool('engram_sleep', { trigger: 'session-end' }), unavailable);
+  assert.throws(() => a.sessionEnded('not-an-object'), cErr('SERVER_INVALID'));
+  assert.equal(gate.calls.length, 2, 'only recall/feedback delegation reached the disclosure gate');
+  assert.equal(new ServerAdapter({ disclosureGate: gate, sleepRuntime: null }).listTools().length, 4, 'explicit null is the same as absent');
+  const shim = Object.create(ServerAdapter.prototype);
+  assert.equal(ServerAdapter.prototype.buildToolDefinitions.call(shim, (spec) => spec).length, 5, 'a prototype-only host shim keeps the full descriptor surface until a concrete adapter exists');
 });

@@ -254,9 +254,10 @@ test('public exports, prototype and contracts agree; serverAdapterPlugin is the 
 
   const plugin = mod.serverAdapterPlugin;
   assert.equal(plugin.name, 'server-adapter');
-  assert.deepEqual([...plugin.inject], ['disclosureGate', 'sleepRuntime']);
+  assert.deepEqual([...plugin.inject], ['disclosureGate']);
+  assert.deepEqual([...plugin.optional], ['sleepRuntime']);
   assert.equal(typeof plugin.apply, 'function');
-  assert.deepEqual(Object.keys(plugin).sort(), ['apply', 'inject', 'name']);
+  assert.deepEqual(Object.keys(plugin).sort(), ['apply', 'inject', 'name', 'optional']);
 
   const gateCalls = [];
   const gate = {
@@ -316,12 +317,12 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   const plan = readFileSync(PLAN_PATH, 'utf8');
   for (const needle of [
     'engram-server-adapter · K8a', 'Host-facing Server Adapter', 'K8b', 'serverAdapterPlugin', 'serverAdapter',
-    'disclosureGate, sleepRuntime', 'engram.server.adapter',
+    'injects `disclosureGate` and declares optional `sleepRuntime`', 'engram.server.adapter',
     'status, propose, open, find, read, feedback, runSleep, sessionEnded, listTools, buildToolDefinitions, callTool',
-    'SERVER_INVALID', 'SERVER_TOOL_UNKNOWN', 'status()', 'calls disclosureGate.status(), sleepRuntime.status() once each and returns', 'disclosure, sleep', '(read only)',
+    'SERVER_INVALID', 'SERVER_TOOL_UNKNOWN', 'SERVER_SLEEP_UNAVAILABLE', 'status()', 'always calls disclosureGate.status() once and returns', 'When sleepRuntime is available it calls sleepRuntime.status() once and returns that snapshot', 'disclosure, sleep', '(read only)',
     'no DSH imports, hooks, routes or slot code', 'writes no prompt or transcript',
     "runSleep({trigger?='manual',...})", 'sessionEnded(input)', 'mirrors the same input but forces trigger', 'session-end',
-    'copies of five frozen model-tool descriptors', 'calls the supplied DSH', 'helper once per descriptor',
+    'copies of frozen model-tool descriptors', 'five descriptors', 'four descriptors', 'engram_sleep({trigger?})', 'Without sleepRuntime: four descriptors; `engram_sleep` is not registered', 'calls the supplied DSH', 'helper once per available descriptor',
     "{schema:{type:'object',additionalProperties:true},render:(_args,v)=>[{type:'text',text:JSON.stringify(v)}]}",
     'A missing/non-function defineTool', 'Map whitelist only', 'Unknown/prototype names',
     'no direct SQLite/GAM access, no timers/network', 'No official skill consumer is replaced here',

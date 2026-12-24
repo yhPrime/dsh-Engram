@@ -16,6 +16,8 @@ import { skillPackPlugin } from 'engram-skill-pack';
 import { embeddingLocalPlugin } from 'engram-embedding-local';
 import { indexEnginePlugin } from 'engram-index-engine';
 import { disclosureGatePlugin } from 'engram-disclosure-gate';
+import { autoProductionPlugin } from 'engram-auto-production';
+import { graphOrganizePlugin } from 'engram-graph-organize';
 import { sleepRuntimePlugin } from 'engram-sleep-runtime';
 import { viewApiPlugin } from 'engram-view-api';
 import { uiShellPlugin } from 'engram-ui-shell';
@@ -28,7 +30,7 @@ export class EngramShellError extends Error {
 }
 export const ENGRAM_SERVICE_NAMES = Object.freeze([
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
-  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'sleepRuntime',
+  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
   'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
 ]);
 
@@ -41,7 +43,8 @@ const GROUP_ORDER = Object.freeze([ENGINE_BASE, MECHANISM, MEMORY_TYPE, ORDINARY
 const CRITICAL_PLUGIN_IDS = Object.freeze(['sqlite-store', 'content-fs']);
 
 // The grouped assembly manifest. Default manifest = every entry below, in this order.
-// Entries are the current packages; target mechanism roles are declared separately below.
+// M2c-1: sleep-runtime leaves the default manifest; its plugin is kept only as an explicit
+// legacy opt-in (sleepConfig or a manifest that names sleep-runtime) until M2c-2 removes it.
 const MANIFEST_ENTRIES = Object.freeze([
   Object.freeze({ id: 'sqlite-store', plugin: sqliteStorePlugin, service: 'sqliteStore', group: ENGINE_BASE, critical: true }),
   Object.freeze({ id: 'content-fs', plugin: contentFsPlugin, service: 'contentFs', group: ENGINE_BASE, critical: true }),
@@ -56,25 +59,57 @@ const MANIFEST_ENTRIES = Object.freeze([
   Object.freeze({ id: 'embedding-local', plugin: embeddingLocalPlugin, service: 'embeddingLocal', group: ENGINE_BASE, critical: false }),
   Object.freeze({ id: 'index-engine', plugin: indexEnginePlugin, service: 'indexEngine', group: MECHANISM, critical: false }),
   Object.freeze({ id: 'disclosure-gate', plugin: disclosureGatePlugin, service: 'disclosureGate', group: MECHANISM, critical: false }),
-  Object.freeze({ id: 'sleep-runtime', plugin: sleepRuntimePlugin, service: 'sleepRuntime', group: MECHANISM, critical: false }),
+  Object.freeze({ id: 'auto-production', plugin: autoProductionPlugin, service: 'autoProduction', group: MECHANISM, critical: false }),
+  Object.freeze({ id: 'graph-organize', plugin: graphOrganizePlugin, service: 'graphOrganize', group: MECHANISM, critical: false }),
   Object.freeze({ id: 'view-api', plugin: viewApiPlugin, service: 'viewApi', group: ORDINARY, critical: false }),
   Object.freeze({ id: 'ui-shell', plugin: uiShellPlugin, service: 'uiShell', group: ORDINARY, critical: false }),
   Object.freeze({ id: 'command-api', plugin: commandApiPlugin, service: 'commandApi', group: ORDINARY, critical: false }),
   Object.freeze({ id: 'server-adapter', plugin: serverAdapterPlugin, service: 'serverAdapter', group: ORDINARY, critical: false }),
   Object.freeze({ id: 'client-adapter', plugin: clientAdapterPlugin, service: 'clientAdapter', group: ORDINARY, critical: false }),
 ]);
-const MANIFEST_BY_ID = new Map(MANIFEST_ENTRIES.map((entry) => [entry.id, entry]));
-const MANIFEST_BY_PLUGIN = new Map(MANIFEST_ENTRIES.map((entry) => [entry.plugin, entry]));
 const DEFAULT_MANIFEST = Object.freeze(MANIFEST_ENTRIES.map((entry) => entry.id));
+const LEGACY_SLEEP_ENTRY = Object.freeze({ id: 'sleep-runtime', plugin: sleepRuntimePlugin, service: 'sleepRuntime', group: MECHANISM, critical: false, legacy: true });
+// The boot order is the manifest order with the legacy sleep entry placed where it used to run.
+const CANONICAL_ENTRIES = Object.freeze(MANIFEST_ENTRIES.flatMap((entry) => (
+  entry.id === 'disclosure-gate' ? [entry, LEGACY_SLEEP_ENTRY] : [entry]
+)));
+const ENTRY_BY_ID = new Map(CANONICAL_ENTRIES.map((entry) => [entry.id, entry]));
+const ENTRY_BY_PLUGIN = new Map(CANONICAL_ENTRIES.map((entry) => [entry.plugin, entry]));
 
-// The four target mechanism roles (plan v3 §2.1). Two have no extracted package yet and are
-// declared as planned with an empty plugin list; recall is currently split across two packages.
+// The four target mechanism roles (plan v3 §2.1). M2c-1 wires auto-production and graph-organize;
+// background jobs still has no extracted package. Legacy sleep-runtime is deliberately not a role.
 const MECHANISM_ROLES = Object.freeze([
   Object.freeze({ id: 'background-jobs', title: '后台任务执行', planned: true, implemented: false, plugins: Object.freeze([]) }),
-  Object.freeze({ id: 'auto-production', title: '自动生产', planned: false, implemented: true, plugins: Object.freeze(['sleep-runtime']) }),
-  Object.freeze({ id: 'graph-organize', title: '图整理', planned: true, implemented: false, plugins: Object.freeze([]) }),
+  Object.freeze({ id: 'auto-production', title: '自动生产', planned: false, implemented: true, plugins: Object.freeze(['auto-production']) }),
+  Object.freeze({ id: 'graph-organize', title: '图整理', planned: false, implemented: true, plugins: Object.freeze(['graph-organize']) }),
   Object.freeze({ id: 'recall-engine', title: '召回引擎', planned: false, implemented: true, plugins: Object.freeze(['index-engine', 'disclosure-gate']) }),
 ]);
+
+const MEMORY_GATE_KINDS = new Set(['memory', 'memory.fact', 'memory.fact@1']);
+const EXPERIENCE_GATE_KINDS = new Set(['experience', 'experience.lesson', 'experience.lesson@1']);
+const NO_THRESHOLD_PROVIDER = Object.freeze({
+  decision: 'dormant', rules: Object.freeze(['no-threshold-provider']), reason: 'no gate provider for candidate kind',
+});
+const FAILED_THRESHOLD_PROVIDER = Object.freeze({
+  decision: 'dormant', rules: Object.freeze(['threshold-provider-error']), reason: 'gate provider failed for candidate kind',
+});
+
+// M2c-1 threshold routing: the gate lives in the live domain pack, never in a captured reference,
+// so an omitted/unavailable pack degrades to a conservative dormant verdict instead of failing
+// open or producing a raw null. Unsupported kinds (for example skill) are always dormant.
+function routeThreshold(kernel, context) {
+  const kind = typeof context?.kind === 'string' ? context.kind : (typeof context?.candidate?.kind === 'string' ? context.candidate.kind : null);
+  const serviceName = MEMORY_GATE_KINDS.has(kind) ? 'memoryPack' : (EXPERIENCE_GATE_KINDS.has(kind) ? 'experiencePack' : null);
+  if (serviceName === null) return NO_THRESHOLD_PROVIDER;
+  let pack;
+  try { pack = kernel.ctx.get(serviceName); } catch { pack = undefined; }
+  if (!pack || typeof pack.assessGate !== 'function') return NO_THRESHOLD_PROVIDER;
+  try {
+    const verdict = pack.assessGate(context);
+    if (verdict !== null && typeof verdict === 'object') return verdict;
+  } catch { /* fall through to the conservative dormant verdict */ }
+  return FAILED_THRESHOLD_PROVIDER;
+}
 
 // Select an ordered subset of the manifest. Order comes from the manifest; callers only choose
 // membership. Missing storage gateways fail closed before any kernel or filesystem write exists.
@@ -87,13 +122,13 @@ function selectManifest(rawManifest) {
   for (let index = 0; index < rawManifest.length; index += 1) {
     if (!(index in rawManifest)) throw new EngramShellError('SHELL_INVALID_CONFIG', 'manifest must not contain holes');
     const id = rawManifest[index];
-    if (typeof id !== 'string' || !MANIFEST_BY_ID.has(id)) {
+    if (typeof id !== 'string' || !ENTRY_BY_ID.has(id)) {
       throw new EngramShellError('SHELL_INVALID_CONFIG', `unknown plugin id in manifest: ${String(id)}`);
     }
     if (selected.has(id)) throw new EngramShellError('SHELL_INVALID_CONFIG', `duplicate plugin id in manifest: ${id}`);
     selected.add(id);
   }
-  const ordered = Object.freeze(DEFAULT_MANIFEST.filter((id) => selected.has(id)));
+  const ordered = Object.freeze(CANONICAL_ENTRIES.filter((entry) => selected.has(entry.id)).map((entry) => entry.id));
   const missingCritical = CRITICAL_PLUGIN_IDS.filter((id) => !selected.has(id));
   if (missingCritical.length > 0) {
     throw new EngramShellError(
@@ -107,8 +142,10 @@ function selectManifest(rawManifest) {
 
 function buildAssembly(kernel, handles, selectedIds) {
   const selected = new Set(selectedIds);
+  const legacySleepMounted = selected.has(LEGACY_SLEEP_ENTRY.id);
+  const assemblyEntries = legacySleepMounted ? CANONICAL_ENTRIES : MANIFEST_ENTRIES;
   const omitted = MANIFEST_ENTRIES.filter((entry) => !selected.has(entry.id)).map((entry) => entry.id);
-  const entries = MANIFEST_ENTRIES.map((entry) => {
+  const entries = assemblyEntries.map((entry) => {
     const handle = handles.get(entry.id);
     if (!handle) {
       return Object.freeze({
@@ -139,7 +176,7 @@ function buildAssembly(kernel, handles, selectedIds) {
   }
   const groups = {};
   for (const group of GROUP_ORDER) {
-    groups[group] = Object.freeze(MANIFEST_ENTRIES.filter((entry) => entry.group === group).map((entry) => entry.id));
+    groups[group] = Object.freeze(assemblyEntries.filter((entry) => entry.group === group).map((entry) => entry.id));
   }
   return Object.freeze({
     dependencyTimeoutMs: kernel.dependencyTimeoutMs,
@@ -161,15 +198,22 @@ export async function createEngramRuntime(options) {
     throw new EngramShellError('SHELL_INVALID_CONFIG', 'createEngramRuntime needs a non-empty dataRoot');
   }
   const selectedIds = selectManifest(options.manifest);
-  const selected = new Set(selectedIds);
+  // Legacy compatibility: an explicit sleepConfig or an explicit manifest entry keeps the old
+  // sleep-runtime plugin mounted (with its service) through M2c-2. Neither => strictly 20 plugins.
+  const legacySleepMounted = options.sleepConfig !== undefined || selectedIds.includes(LEGACY_SLEEP_ENTRY.id);
+  const effectiveSelectedIds = legacySleepMounted && !selectedIds.includes(LEGACY_SLEEP_ENTRY.id)
+    ? Object.freeze(CANONICAL_ENTRIES.filter((entry) => selectedIds.includes(entry.id) || entry.id === LEGACY_SLEEP_ENTRY.id).map((entry) => entry.id))
+    : selectedIds;
+  const selected = new Set(effectiveSelectedIds);
   const embeddingConfig = options.embeddingConfig === undefined ? {} : options.embeddingConfig;
   const disclosureConfig = options.disclosureConfig === undefined ? {} : options.disclosureConfig;
   const sleepConfig = options.sleepConfig === undefined ? {} : options.sleepConfig;
+  const autoProductionConfig = options.autoProductionConfig;
   const dependencyTimeoutMs = options.dependencyTimeoutMs === undefined ? DEFAULT_DEPENDENCY_TIMEOUT_MS : options.dependencyTimeoutMs;
   // An omitted plugin's dependents settle only through the bounded wait. With the bound disabled
   // (0/null) they would hang in whenReady forever, so reject that combination before any kernel
   // exists; the full manifest has nothing to wait for and may still disable the bound.
-  const omittedIds = DEFAULT_MANIFEST.filter((id) => !selected.has(id));
+  const omittedIds = MANIFEST_ENTRIES.filter((entry) => !selected.has(entry.id)).map((entry) => entry.id);
   if (omittedIds.length > 0 && (dependencyTimeoutMs === 0 || dependencyTimeoutMs === null)) {
     throw new EngramShellError(
       'SHELL_INVALID_CONFIG',
@@ -178,6 +222,7 @@ export async function createEngramRuntime(options) {
     );
   }
   const kernel = createKernel({ dependencyTimeoutMs });
+  const thresholdProvider = Object.freeze({ id: 'engram-threshold-router', decide: (context) => routeThreshold(kernel, context) });
   let disposePromise = null;
   const dispose = () => {
     if (disposePromise === null) disposePromise = Promise.resolve().then(() => kernel.dispose());
@@ -187,7 +232,7 @@ export async function createEngramRuntime(options) {
   // Mount selected plugins only. The return value is a plain id string, never the thenable
   // handle: otherwise `await use(...)` would wait for readiness and serialize the boot.
   const use = async (plugin, config) => {
-    const entry = MANIFEST_BY_PLUGIN.get(plugin);
+    const entry = ENTRY_BY_PLUGIN.get(plugin);
     if (!entry || !selected.has(entry.id)) return undefined;
     const handle = config === undefined ? kernel.plugin(plugin) : kernel.plugin(plugin, config);
     handles.set(entry.id, handle);
@@ -207,7 +252,9 @@ export async function createEngramRuntime(options) {
     await use(embeddingLocalPlugin, embeddingConfig);
     await use(indexEnginePlugin);
     await use(disclosureGatePlugin, disclosureConfig);
-    await use(sleepRuntimePlugin, sleepConfig);
+    if (selected.has(LEGACY_SLEEP_ENTRY.id)) await use(sleepRuntimePlugin, sleepConfig);
+    await use(autoProductionPlugin, autoProductionConfig);
+    await use(graphOrganizePlugin, { thresholdProvider });
     await use(viewApiPlugin);
     await use(uiShellPlugin);
     await use(commandApiPlugin);
@@ -229,7 +276,7 @@ export async function createEngramRuntime(options) {
     // the original error is rethrown. Non-critical missing dependencies are tolerated later.
     const watch = (result) => {
       if (result.ok) return result;
-      const entry = MANIFEST_BY_ID.get(result.id);
+      const entry = ENTRY_BY_ID.get(result.id);
       const tolerated = entry.critical !== true && result.state === 'unavailable' && result.reason === 'missing-dependency';
       if (!tolerated && fatalFailure === null) {
         fatalFailure = result;
@@ -237,14 +284,14 @@ export async function createEngramRuntime(options) {
       }
       return result;
     };
-    const waits = selectedIds.map((id) => settleOne(id).then(watch));
+    const waits = effectiveSelectedIds.map((id) => settleOne(id).then(watch));
     const settled = await Promise.allSettled(waits);
     if (fatalFailure === null) {
       for (const outcome of settled) {
         if (outcome.status === 'rejected') throw outcome.reason;
       }
     } else {
-      const entry = MANIFEST_BY_ID.get(fatalFailure.id);
+      const entry = ENTRY_BY_ID.get(fatalFailure.id);
       if (fatalFailure.state === 'unavailable' && fatalFailure.reason === 'missing-dependency') {
         throw new EngramShellError(
           'SHELL_CRITICAL_PLUGIN_UNAVAILABLE',
@@ -258,8 +305,10 @@ export async function createEngramRuntime(options) {
     try { await kernel.dispose(); } catch { /* preserve the original composition failure */ }
     throw error;
   }
-  const services = Object.freeze(Object.fromEntries(ENGRAM_SERVICE_NAMES.map((name) => [name, kernel.ctx.get(name)])));
+  const serviceNames = [...ENGRAM_SERVICE_NAMES];
+  if (legacySleepMounted) serviceNames.splice(serviceNames.indexOf('disclosureGate') + 1, 0, 'sleepRuntime');
+  const services = Object.freeze(Object.fromEntries(serviceNames.map((name) => [name, kernel.ctx.get(name)])));
   const result = { kernel, services, async dispose() { await dispose(); } };
-  Object.defineProperty(result, 'assembly', { value: buildAssembly(kernel, handles, selectedIds), enumerable: false, writable: false, configurable: false });
+  Object.defineProperty(result, 'assembly', { value: buildAssembly(kernel, handles, effectiveSelectedIds), enumerable: false, writable: false, configurable: false });
   return result;
 }

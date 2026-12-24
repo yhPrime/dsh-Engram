@@ -12,13 +12,15 @@ test('invalid dataRoot rejects before boot with SHELL_INVALID_CONFIG', async () 
   for (const value of [undefined, null, 42, '', '   ', [], {}]) { await assert.rejects(() => createEngramRuntime(value === undefined ? {} : { dataRoot: value }), isInvalid); }
 });
 
-test('full default runtime boots on explicit temp dataRoot with 19 services and clean T0/contributions', async (t) => {
+test('full default runtime boots on explicit temp dataRoot with 20 services, no legacy sleepRuntime and clean T0/contributions', async (t) => {
   const root = tempRoot(t);
   const rt = await createEngramRuntime({ dataRoot: root });
   t.after(async () => { try { await rt.dispose(); } catch {} });
-  assert.equal(ENGRAM_SERVICE_NAMES.length, 19);
+  assert.equal(ENGRAM_SERVICE_NAMES.length, 20);
   assert.deepEqual(Object.keys(rt.services), [...ENGRAM_SERVICE_NAMES]);
   assert.equal(Object.isFrozen(rt.services), true);
+  assert.equal('sleepRuntime' in rt.services, false, 'the default manifest has no legacy sleepRuntime service');
+  assert.ok(rt.services.autoProduction !== undefined && rt.services.graphOrganize !== undefined);
   for (const name of ENGRAM_SERVICE_NAMES) assert.ok(rt.services[name] !== undefined && rt.services[name] !== null, name + ' should be available');
   assert.equal(rt.services.uiShell.listContributions().length, 6);
   const empty = rt.services.disclosureGate.propose('an empty query with no matching engram content zzz');
@@ -36,6 +38,9 @@ test('sleepConfig source/extractor pass through to boot and unrelated options ar
   const rt = await createEngramRuntime({ dataRoot: root, sleepConfig });
   t.after(async () => { try { await rt.dispose(); } catch {} finally { try { fs.rmSync(root, { recursive: true, force: true }); } catch {} } });
   assert.deepEqual(Object.keys(sleepConfig), ['source', 'extractor', 'defaultLimit']); assert.equal(sleepConfig.source, source); assert.equal(sleepConfig.extractor, extractor); assert.equal(sleepConfig.defaultLimit, 3);
+  assert.ok(rt.services.sleepRuntime !== undefined, 'explicit sleepConfig keeps the legacy service mounted');
+  assert.equal(rt.assembly.manifest.includes('sleep-runtime'), true);
+  assert.equal(rt.assembly.entries.find((entry) => entry.id === 'sleep-runtime').state, 'active');
   const st = rt.services.sleepRuntime.status(); assert.equal(st.sourceConfigured, true); assert.equal(st.extractorConfigured, true);
   const result = await rt.services.sleepRuntime.run({ trigger: 'manual', limit: 1 }); assert.equal(result.status, 'succeeded'); assert.ok(calls.length >= 1); assert.equal(calls[0][0], 'list');
 });
