@@ -117,6 +117,15 @@ function deepFreeze(value) {
   return value;
 }
 
+function parseJsonOr(textValue, fallback) {
+  try {
+    const parsed = JSON.parse(textValue);
+    return parsed === undefined || parsed === null ? fallback : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
 function messageOf(error, fallback) {
   const raw = error instanceof Error ? String(error.message || error.name) : fallback;
   return raw.replace(/[\u0000-\u001f\u007f]/gu, ' ').slice(0, 500);
@@ -232,6 +241,7 @@ export class GraphOrganizer {
       organize: { value: (input) => this.#organize(input), enumerable: false, writable: false, configurable: false },
       organizeCandidate: { value: (candidateId) => this.#organizeCandidate(candidateId), enumerable: false, writable: false, configurable: false },
       status: { value: () => this.#status(), enumerable: false, writable: false, configurable: false },
+      supersedeChain: { value: (nodeId) => this.#supersedeChain(nodeId), enumerable: false, writable: false, configurable: false },
     });
   }
 
@@ -891,6 +901,120 @@ export class GraphOrganizer {
     return summary;
   }
 
+  #attachCarriedGovernanceEvidence(nodeId, prepared, reviewer) {
+    const summary = { sourcesAdded: 0, sourcesReused: 0, evidenceAdded: 0, evidenceSkipped: 0, feedbackAdded: 0, feedbackSkipped: 0 };
+    if (!Array.isArray(prepared.liveRows) || prepared.liveRows.length === 0) return summary;
+    const currentEvidence = this.#governance.listEvidence({ nodeId });
+    const existingEvidence = new Set(currentEvidence.map((item) => item.id));
+    // Carry one support per independence key; repeated evidence from the same key must never
+    // be inflated into multiple apparent supports on the replacement node.
+    const carriedKeys = new Set(currentEvidence
+      .filter((item) => item && item.stance === 'supports' && typeof item.independenceKey === 'string' && item.independenceKey.trim().length > 0)
+      .map((item) => item.independenceKey.trim()));
+    const currentFeedback = this.#governance.listFeedback({ nodeId });
+    const existingFeedback = new Set(currentFeedback.map((item) => item.id));
+    const carriedOutcomes = new Set(currentFeedback
+      .filter((item) => item && (item.outcome === 'helped' || item.outcome === 'hurt'))
+      .map((item) => item.outcome));
+    const seenOld = new Set();
+    for (const entry of prepared.liveRows) {
+      const oldNode = entry && entry.node;
+      if (!oldNode || typeof oldNode.id !== 'string' || oldNode.id === nodeId || seenOld.has(oldNode.id)) continue;
+      seenOld.add(oldNode.id);
+      const oldEvidence = this.#governance.listEvidence({ nodeId: oldNode.id });
+      for (const item of Array.isArray(oldEvidence) ? oldEvidence : []) {
+        if (!item || item.stance !== 'supports') continue;
+        const independenceKey = typeof item.independenceKey === 'string' ? item.independenceKey.trim() : '';
+        if (independenceKey.length === 0 || carriedKeys.has(independenceKey)) continue;
+        const sourceId = typeof item.sourceId === 'string' ? item.sourceId : '';
+        if (sourceId.length === 0) continue;
+        const source = this.#governance.getSource(sourceId);
+        if (!source) continue;
+        carriedKeys.add(independenceKey);
+        const evidenceId = 'auto-evidence:' + sha256Hex([nodeId, sourceId, independenceKey, 'supports'].join('\u0000')).slice(0, 32);
+        if (existingEvidence.has(evidenceId)) { summary.evidenceSkipped += 1; continue; }
+        const excerpt = typeof item.excerpt === 'string' && item.excerpt.length > 0 ? item.excerpt.slice(0, 500) : undefined;
+        this.#governance.addEvidence({
+          id: evidenceId, nodeId, sourceId, stance: 'supports', independenceKey,
+          ...(excerpt === undefined ? {} : { excerpt }),
+          actor: typeof item.actor === 'string' && item.actor.length > 0 ? item.actor : reviewer,
+        });
+        existingEvidence.add(evidenceId);
+        summary.evidenceAdded += 1;
+      }
+      const oldFeedback = this.#governance.listFeedback({ nodeId: oldNode.id });
+      const realOutcomes = new Set();
+      for (const item of Array.isArray(oldFeedback) ? oldFeedback : []) {
+        if (item && (item.outcome === 'helped' || item.outcome === 'hurt')) realOutcomes.add(item.outcome);
+      }
+      const recorded = entry.row && (entry.row.observed_outcome === 'helped' || entry.row.observed_outcome === 'hurt')
+        ? entry.row.observed_outcome : null;
+      if (recorded !== null) realOutcomes.add(recorded);
+      for (const outcome of realOutcomes) {
+        if (carriedOutcomes.has(outcome)) continue;
+        carriedOutcomes.add(outcome);
+        const feedbackId = 'auto-carried-feedback:' + sha256Hex([nodeId, outcome].join('\u0000')).slice(0, 32);
+        if (existingFeedback.has(feedbackId)) { summary.feedbackSkipped += 1; continue; }
+        this.#governance.recordFeedback({
+          id: feedbackId, nodeId, outcome, actor: reviewer,
+          note: 'carried outcome (origin node ' + oldNode.id + ')',
+        });
+        existingFeedback.add(feedbackId);
+        summary.feedbackAdded += 1;
+      }
+    }
+    return summary;
+  }
+
+  #recordSupersedeContext({ oldNode, oldRow, oldState, newNodeId, prepared, reviewer, effectivePolicyVersion, threshold, evidenceRecord, edgeId, now }) {
+    const candidate = prepared.candidate;
+    const oldNodeId = oldNode.id;
+    const reference = candidate.sourceRefs[0];
+    const sourceId = 'auto-source:' + sha256Hex(reference).slice(0, 32);
+    const contextId = 'auto-supersede-context:' + sha256Hex([oldNodeId, newNodeId, candidate.candidateId].join('\u0000')).slice(0, 32);
+    const reviewId = 'auto-supersede-review:' + sha256Hex([oldNodeId, newNodeId, candidate.candidateId].join('\u0000')).slice(0, 32);
+    const existingEvidence = new Set(this.#governance.listEvidence({ nodeId: oldNodeId }).map((item) => item.id));
+    let contextAdded = false;
+    if (!existingEvidence.has(contextId)) {
+      this.#governance.addEvidence({
+        id: contextId, nodeId: oldNodeId, sourceId, stance: 'context',
+        excerpt: 'superseded by ' + newNodeId + ' (candidate ' + candidate.candidateId + ')',
+        actor: reviewer,
+      });
+      contextAdded = true;
+    }
+    let reviewAdded = false;
+    const existingReviews = this.#governance.listReviews({ nodeId: oldNodeId });
+    if (!existingReviews.some((item) => item.id === reviewId)) {
+      const note = jsonOrFallback({
+        action: 'superseded',
+        oldNodeId,
+        oldCandidateId: oldRow.candidate_id ?? null,
+        replacementNodeId: newNodeId,
+        replacementCandidateId: candidate.candidateId,
+        previousState: oldState,
+        policyVersion: effectivePolicyVersion,
+        reason: threshold.reason ?? null,
+        rules: threshold.rules ?? [],
+        evidence: evidenceRecord,
+        chain: { oldNodeId, replacementNodeId: newNodeId, replacementCandidateId: candidate.candidateId, edgeId, contextEvidenceId: contextId },
+      }, '{}');
+      this.#governance.recordReview({ id: reviewId, nodeId: oldNodeId, decision: 'approve', reviewer, note });
+      reviewAdded = true;
+    }
+    this.#appendAudit(candidate.candidateId, {
+      nodeId: oldNodeId, action: 'supersede.context', fromState: oldState, toState: 'superseded',
+      decision: threshold.decision, reviewer, evidence: evidenceRecord,
+      detail: {
+        supersededBy: newNodeId, replacementCandidateId: candidate.candidateId, oldCandidateId: oldRow.candidate_id ?? null,
+        edgeId, contextEvidenceId: contextId, contextAdded, reviewId, reviewAdded,
+        reason: threshold.reason ?? null, policyVersion: effectivePolicyVersion,
+      },
+      now,
+    });
+    return { contextAdded, reviewAdded, contextId, reviewId };
+  }
+
   #recordGovernanceReview(nodeId, prepared, decision, reviewer, threshold, effectivePolicyVersion, evidenceRecord, now) {
     const candidate = prepared.candidate;
     const reviewId = 'auto-review:' + sha256Hex([candidate.candidateId, nodeId, decision].join('\u0000')).slice(0, 32);
@@ -1027,11 +1151,15 @@ export class GraphOrganizer {
       if (path && path.length > 0) {
         node = this.#applyTransitionPath(prepared, node.id, path, 'new', threshold.decision, reviewer, effectivePolicyVersion, now);
       }
+      // Persist the candidate's own provenance before supersede context links refer to its
+      // source row. Any later failure still rolls this back inside the same transaction.
+      const ownSummary = this.#attachGovernanceEvidence(node.id, prepared, reviewer, 'supports', now, true);
       const supersedes = [];
       if (threshold.decision === 'active') {
         for (const old of prepared.conflicts) {
           const oldNode = this.#graph.getNode(old.node.id);
           if (!oldNode || TERMINAL_STATES.has(oldNode.state)) continue;
+          const oldState = oldNode.state;
           const supersedePath = findTransitionPath(definition, oldNode.state, 'superseded');
           if (supersedePath === null) {
             throw new GraphOrganizeError('GRAPH_ORGANIZE_SUPERSEDE_UNSATISFIABLE', `type ${definition.typeId}@${definition.schemaVersion} cannot supersede node ${oldNode.id} from ${oldNode.state}`);
@@ -1047,10 +1175,18 @@ export class GraphOrganizer {
             nodeId: oldNode.id, action: 'edge.create', decision: threshold.decision, reviewer,
             detail: { commandId: edgeCommandId, edgeId: edge.id, fromId: oldNode.id, relation: 'superseded-by', toId: node.id }, now,
           });
+          this.#recordSupersedeContext({
+            oldNode, oldRow: old.row, oldState, newNodeId: node.id, prepared, reviewer,
+            effectivePolicyVersion, threshold, evidenceRecord, edgeId: edge.id, now,
+          });
           supersedes.push(oldNode.id);
         }
       }
-      const summary = this.#attachGovernanceEvidence(node.id, prepared, reviewer, 'supports', now, true);
+      const summary = { ...ownSummary };
+      if (threshold.decision === 'active') {
+        const carried = this.#attachCarriedGovernanceEvidence(node.id, prepared, reviewer);
+        for (const key of Object.keys(summary)) summary[key] += carried[key] ?? 0;
+      }
       const reviewDecision = threshold.decision === 'active' ? 'approve' : threshold.decision === 'dormant' ? 'defer' : 'reject';
       const review = this.#recordGovernanceReview(node.id, prepared, reviewDecision, reviewer, threshold, effectivePolicyVersion, evidenceRecord, now);
       this.#appendAudit(candidate.candidateId, {
@@ -1110,5 +1246,189 @@ export class GraphOrganizer {
       rules: threshold.rules, evidence: evidenceRecord, result, isFact: 0, now,
     });
     return result;
+  }
+
+  #supersedeChain(nodeId) {
+    if (typeof nodeId !== 'string' || nodeId.trim().length === 0 || nodeId.trim().length > 512 || containsControlChars(nodeId)) {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'supersedeChain needs a non-empty control-free node id');
+    }
+    const id = nodeId.trim();
+    if (!this.#isEnabled()) {
+      return Object.freeze({
+        status: 'paused', enabled: false, code: 'GRAPH_ORGANIZE_FEATURE_DISABLED',
+        reason: 'graph.organize is disabled', nodeId: id, found: false,
+        chain: Object.freeze([]), links: Object.freeze([]),
+      });
+    }
+    let tables = false;
+    try { tables = Boolean(this.#store.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", LEDGER_TABLE)); } catch { tables = false; }
+    if (!tables) {
+      const node = this.#graph.getNode(id);
+      if (!node) return Object.freeze({ status: 'ok', nodeId: id, found: false, chain: Object.freeze([]), links: Object.freeze([]) });
+      return Object.freeze({
+        status: 'ok', nodeId: id, found: true,
+        chain: Object.freeze([Object.freeze({
+          nodeId: id, exists: true, state: node.state, revision: node.revision, typeId: node.typeId, schemaVersion: node.schemaVersion,
+          ledger: null, supersedes: Object.freeze([]), supersededBy: Object.freeze([]), supersede: null,
+          contextEvidence: Object.freeze([]), reviews: Object.freeze([]), audits: Object.freeze([]),
+        })]),
+        links: Object.freeze([]),
+      });
+    }
+    const rows = this.#store.all(
+      `SELECT candidate_id, node_id, status, decision, policy_version, reviewer, canonical_key, scope, environment, `
+      + `supersedes_json, processed_at, value_hash FROM ${LEDGER_TABLE} WHERE is_fact = 1 AND node_id IS NOT NULL `
+      + 'ORDER BY processed_at ASC, candidate_id ASC',
+    );
+    const byNode = new Map();
+    for (const row of rows) if (!byNode.has(row.node_id)) byNode.set(row.node_id, row);
+    const forward = new Map();
+    const backward = new Map();
+    for (const row of rows) {
+      const oldIds = parseJsonOr(row.supersedes_json, []);
+      if (!Array.isArray(oldIds)) continue;
+      for (const oldId of oldIds) {
+        if (typeof oldId !== 'string' || oldId.length === 0 || oldId === row.node_id) continue;
+        if (!forward.has(oldId)) forward.set(oldId, new Set());
+        forward.get(oldId).add(row.node_id);
+        if (!backward.has(row.node_id)) backward.set(row.node_id, new Set());
+        backward.get(row.node_id).add(oldId);
+      }
+    }
+    const maxNodes = 100;
+    const component = new Set([id]);
+    const queue = [id];
+    while (queue.length > 0 && component.size < maxNodes) {
+      const current = queue.shift();
+      const neighbors = [...(forward.get(current) ?? []), ...(backward.get(current) ?? [])].sort();
+      for (const next of neighbors) {
+        if (component.has(next)) continue;
+        component.add(next);
+        queue.push(next);
+        if (component.size >= maxNodes) break;
+      }
+    }
+    const graphRoot = this.#graph.getNode(id);
+    if (!byNode.has(id) && graphRoot === undefined && component.size === 1 && !forward.has(id) && !backward.has(id)) {
+      return Object.freeze({ status: 'ok', nodeId: id, found: false, chain: Object.freeze([]), links: Object.freeze([]) });
+    }
+    const nodeIds = [...component];
+    const roots = nodeIds.filter((item) => (backward.get(item)?.size ?? 0) === 0).sort();
+    const ordered = [];
+    const visited = new Set();
+    const orderQueue = roots.length > 0 ? [...roots] : nodeIds.slice().sort();
+    for (let index = 0; index < orderQueue.length && ordered.length < maxNodes; index += 1) {
+      const current = orderQueue[index];
+      if (visited.has(current) || !component.has(current)) continue;
+      visited.add(current);
+      ordered.push(current);
+      for (const next of [...(forward.get(current) ?? [])].sort()) {
+        if (component.has(next) && !visited.has(next)) orderQueue.push(next);
+      }
+    }
+    for (const current of nodeIds.slice().sort()) {
+      if (ordered.length >= maxNodes) break;
+      if (!visited.has(current)) { visited.add(current); ordered.push(current); }
+    }
+    const nodes = ordered.map((nodeIdValue) => {
+      const node = this.#graph.getNode(nodeIdValue);
+      const row = byNode.get(nodeIdValue) ?? null;
+      const supersedes = [...(backward.get(nodeIdValue) ?? [])].sort();
+      const supersededBy = [...(forward.get(nodeIdValue) ?? [])].sort();
+      let audits = [];
+      try {
+        audits = this.#store.all(
+          `SELECT id, candidate_id, action, decision, reviewer, detail_json, created_at FROM ${AUDIT_TABLE} `
+          + "WHERE node_id = ? AND action = 'supersede.context' ORDER BY id ASC", nodeIdValue,
+        );
+      } catch { audits = []; }
+      const auditSummaries = audits.slice(-20).map((auditRow) => Object.freeze({
+        id: auditRow.id,
+        candidateId: auditRow.candidate_id,
+        action: auditRow.action,
+        decision: auditRow.decision ?? null,
+        reviewer: auditRow.reviewer ?? null,
+        createdAt: auditRow.created_at,
+        detail: deepFreeze(parseJsonOr(auditRow.detail_json, {})),
+      }));
+      const latest = auditSummaries.length > 0 ? auditSummaries[auditSummaries.length - 1] : null;
+      const contextEvidence = this.#governance.listEvidence({ nodeId: nodeIdValue })
+        .filter((item) => item && item.stance === 'context' && typeof item.id === 'string' && item.id.startsWith('auto-supersede-context:'))
+        .slice(0, 20)
+        .map((item) => Object.freeze({
+          id: item.id, sourceId: item.sourceId ?? null, actor: item.actor ?? null,
+          excerpt: item.excerpt ?? null, createdAt: item.createdAt ?? null,
+        }));
+      const reviews = this.#governance.listReviews({ nodeId: nodeIdValue })
+        .filter((item) => item && typeof item.id === 'string' && item.id.startsWith('auto-supersede-review:'))
+        .slice(0, 20)
+        .map((item) => {
+          const note = parseJsonOr(item.note, {});
+          return Object.freeze({
+            id: item.id, decision: item.decision, reviewer: item.reviewer,
+            action: note && note.action === 'superseded' ? 'superseded' : null,
+            replacementNodeId: note && typeof note.replacementNodeId === 'string' ? note.replacementNodeId : null,
+            previousState: note && typeof note.previousState === 'string' ? note.previousState : null,
+            policyVersion: note && typeof note.policyVersion === 'string' ? note.policyVersion : null,
+            reason: note && typeof note.reason === 'string' ? note.reason : null,
+            createdAt: item.createdAt ?? null,
+          });
+        });
+      const supersede = latest ? Object.freeze({
+        supersededBy: latest.detail.supersededBy ?? null,
+        replacementCandidateId: latest.detail.replacementCandidateId ?? null,
+        oldCandidateId: latest.detail.oldCandidateId ?? null,
+        reason: latest.detail.reason ?? null,
+        policyVersion: latest.detail.policyVersion ?? null,
+        edgeId: latest.detail.edgeId ?? null,
+        contextEvidenceId: latest.detail.contextEvidenceId ?? null,
+        auditId: latest.id,
+      }) : null;
+      const selfSupersedes = row ? parseJsonOr(row.supersedes_json, []) : [];
+      return Object.freeze({
+        nodeId: nodeIdValue,
+        exists: Boolean(node),
+        ...(node ? { state: node.state, revision: node.revision, typeId: node.typeId, schemaVersion: node.schemaVersion } : {}),
+        ledger: row ? Object.freeze({
+          candidateId: row.candidate_id, status: row.status, decision: row.decision ?? null,
+          policyVersion: row.policy_version ?? null, reviewer: row.reviewer ?? null,
+          canonicalKey: row.canonical_key ?? null, scope: row.scope ?? null, environment: row.environment ?? null,
+          valueHash: row.value_hash ?? null, processedAt: row.processed_at,
+          supersedes: Object.freeze(Array.isArray(selfSupersedes) ? selfSupersedes.slice() : []),
+        }) : null,
+        supersedes: Object.freeze(supersedes),
+        supersededBy: Object.freeze(supersededBy),
+        supersede,
+        contextEvidence: Object.freeze(contextEvidence),
+        reviews: Object.freeze(reviews),
+        audits: Object.freeze(auditSummaries),
+      });
+    });
+    const componentLinks = [];
+    for (const row of rows) {
+      if (!component.has(row.node_id)) continue;
+      const oldIds = parseJsonOr(row.supersedes_json, []);
+      if (!Array.isArray(oldIds)) continue;
+      for (const oldId of oldIds) {
+        if (typeof oldId !== 'string' || !component.has(oldId)) continue;
+        let detail = {};
+        try {
+          const auditRow = this.#store.get(
+            `SELECT detail_json FROM ${AUDIT_TABLE} WHERE candidate_id = ? AND node_id = ? AND action = 'supersede.context' ORDER BY id ASC LIMIT 1`,
+            row.candidate_id, oldId,
+          );
+          detail = parseJsonOr(auditRow && auditRow.detail_json, {});
+        } catch { detail = {}; }
+        componentLinks.push(Object.freeze({
+          from: oldId, to: row.node_id, relation: 'superseded-by', candidateId: row.candidate_id,
+          policyVersion: row.policy_version ?? null, reviewer: row.reviewer ?? null,
+          reason: detail.reason ?? null, edgeId: detail.edgeId ?? null,
+        }));
+      }
+    }
+    return deepFreeze({
+      status: 'ok', nodeId: id, found: true, truncated: component.size >= maxNodes,
+      chain: Object.freeze(nodes), links: Object.freeze(componentLinks),
+    });
   }
 }

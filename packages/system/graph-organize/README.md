@@ -36,10 +36,10 @@ mounts or leave later without unmounting `graph-organize`. A caller may instead 
 service, or `null`.
 
 The provided service is named `GRAPH_ORGANIZE_SERVICE` (`'graphOrganize'`). In the
-Frozen-period transition shape it exposes exactly three **own** non-enumerable, non-writable,
-non-configurable methods: `organize`, `organizeCandidate` and `status`. `GraphOrganizer.prototype`
-has only `constructor`; `GraphOrganizeRuntime` is an alias of `GraphOrganizer`. Internal helpers
-are private fields, not enumerable public surface.
+Frozen-period transition shape it exposes four **own** non-enumerable, non-writable,
+non-configurable methods: `organize`, `organizeCandidate`, `status` and `supersedeChain`.
+`GraphOrganizer.prototype` has only `constructor`; `GraphOrganizeRuntime` is an alias of
+`GraphOrganizer`. Internal helpers are private fields, not enumerable public surface.
 
 The feature switch is `GRAPH_ORGANIZE_SWITCH_ID` (`'graph.organize'`), owned by
 `'graph-organize'`, default `true`. While it is off:
@@ -129,6 +129,13 @@ There is no fail-open path:
 `reviewer` is always `'auto-governor:' + effectivePolicyVersion`. It is never a human name.
 The candidate's own extractor `policyVersion` is stored separately as
 `candidatePolicyVersion` in ledger evidence/audit/note and in the provider context.
+Per-type gate verdicts own their version: the memory pack returns
+`policyVersion: 'memory-gate-v1'` and the experience pack returns
+`policyVersion: 'experience-gate-v1'` (decision/reasons semantics unchanged). Because a
+non-null result `policyVersion` is the first precedence source, their reviews are
+`auto-governor:memory-gate-v1` / `auto-governor:experience-gate-v1`. Providers with no result
+version and no metadata still fall back to runtime `graph-organize-v0` (or the configured
+runtime policyVersion), so `auto-governor:graph-organize-v0` behavior is unchanged.
 
 Decision-to-GAM mapping follows the target schema's declared state machine; it is not a
 hard-coded promotion rule:
@@ -226,6 +233,23 @@ node not in `superseded|retired|rejected|expired`).
   longer matches default active retrieval. A `dormant` or `rejected` new candidate never
   removes an existing active fact; it is recorded without superseding, and the conflict stays
   visible to the next threshold evaluation.
+- **Evidence carried to an active replacement**: when a candidate is activated while its
+  threshold context contained live/fact rows (`existing` / `conflicts`), the new node keeps
+  the candidate's own provenance and also receives one `supports` evidence row per distinct
+  `independenceKey` found on those live nodes (deduplicated by key; a key already present on
+  the new node is not copied again) and each distinct real `helped`/`hurt` outcome found in
+  their governance feedback or ledger `observedOutcome`. Several rows with the same
+  `independenceKey` never become multiple independent supports. A dormant or rejected
+  candidate does not inherit this evidence.
+- **Supersede chain context**: every superseded old node receives one governance `context`
+  evidence row (`auto-supersede-context:*`) linking it to the replacement candidate/node, an
+  `approve` supersede review (`auto-supersede-review:*`, note `action:'superseded'` with old
+  state, replacement id, policyVersion, reason, rules and evidence) and an append-only audit
+  action `supersede.context` (old node id, edge id, evidence/review ids, previous state,
+  replacement id and reason). Old data and all revisions are retained. A dormant candidate is
+  re-evaluated when a later candidate arrives through the normal provider path; its node may
+  take schema transitions (for `experience.lesson@1`: `candidate → verified → active →
+  superseded`) and remains in history. Terminal nodes are never deleted.
 - **Operations**: `forget`, `delete`, `remove`, `retire`, `dismiss` (case-insensitive) target
   all live facts in the same type/canonicalKey/scope/environment group. Only an `active`
   decision retires them (shortest path to `retired`, `contradicts` evidence, approve review);
@@ -277,7 +301,7 @@ Governance attachment for a new node:
 
 Threshold decisions and every state/edge action are also written as append-only audit rows in
 `engram_graph_organize_audit` (`action` values `threshold`, `node.create`, `node.transition`,
-`edge.create`, `governance.review`, `dedupe.evidence`, `reject`, `skip`, `noop`), with candidate
+`edge.create`, `supersede.context`, `governance.review`, `dedupe.evidence`, `reject`, `skip`, `noop`), with candidate
 id, node id, from/to state, decision, reviewer, rules/evidence JSON and detail JSON.
 
 ### Organizer tables
@@ -369,6 +393,21 @@ with `enabled: true`, `sourceAvailable: false`, `code: 'GRAPH_ORGANIZE_NO_SOURCE
 `state` is `'pending'` while unprocessed auto candidates exist, otherwise `'ready'`.
 `status()` is synchronous; it only reads when enabled and the source is available.
 
+### `supersedeChain(nodeId)`
+
+Read-only, own-method explanation of the `superseded-by` chain containing `nodeId`.
+Invalid node ids throw `GRAPH_ORGANIZE_INVALID`; when `graph.organize` is disabled it returns
+a paused shape with `enabled:false`, `code:'GRAPH_ORGANIZE_FEATURE_DISABLED'`, and empty
+`chain`/`links` without store access. Enabled calls return a deeply frozen
+`{status:'ok', nodeId, found, truncated, chain:[...], links:[...]}`; an unknown id has
+`found:false`. The chain component is derived from organizer ledger `supersedes_json`
+(oldest-to-newest, bounded to 100 nodes with `truncated`), and each node reports its current
+GAM state/revision (or `exists:false`), ledger candidate/policy/reviewer metadata,
+`supersedes`/`supersededBy`, latest supersede summary (reason, policyVersion, edge id,
+context evidence id, audit id), supersede context evidence, supersede reviews and bounded
+audit rows. `links` lists each `{from,to,relation:'superseded-by',candidateId,policyVersion,
+reviewer,reason,edgeId}`. This method never writes and never deletes terminal history.
+
 ## Boundaries and tests
 
 Source is ESM and imports only Node built-ins (`node:crypto`) plus package-local modules. There
@@ -409,8 +448,12 @@ rebuild.
   `graph.organize` are not changed here; this package documents the frozen-period own-property
   service shape and switch owner only.
 - M2b-1 provides the generic `thresholdProvider` port and schema-registry state-path mapping.
-  Type-pack-owned versioned threshold adapters and per-type lifecycle policy beyond this port
-  are deferred to later M2b slices; no memory/experience/skill pack was modified or wired.
-- Skill pack integration remains frozen (K8c17); no skill schema is registered by this
-  package. M4 backlog replay is not implemented. Auto-production is not invoked and no
-  scheduler/startup job is added here.
+  M4 S1 adds per-type `policyVersion` pass-through (memory-gate-v1 / experience-gate-v1),
+  carried evidence/outcomes for active replacements, supersede context/review on old nodes,
+  and the read-only `supersedeChain` explanation. The gate port remains the existing own
+  property/frozen-period shape (not a contracts/prototype migration).
+- TTL/`expireDue` cleanup, schema validity/environment metadata, semantic dedupe and
+  retrieval filtering are deferred to S2 (they need schema/contract decisions). Skill
+  deterministic gating remains blocked by the dirty/frozen skill pack (K8c17); no skill
+  schema is registered by this package. M4 backlog replay is not implemented here, and
+  auto-production is not invoked; no scheduler/startup job is added.

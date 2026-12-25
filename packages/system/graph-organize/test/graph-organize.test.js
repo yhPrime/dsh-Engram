@@ -185,7 +185,7 @@ test('plugin publishes the frozen-period own service surface, exact injections, 
   const record = b.kernel.healthSnapshot().find((entry) => entry.name === 'graph-organize');
   assert.equal(record.state, 'active');
   assert.ok(b.organizer);
-  for (const method of ['organize', 'organizeCandidate', 'status']) {
+  for (const method of ['organize', 'organizeCandidate', 'status', 'supersedeChain']) {
     assert.equal(typeof b.organizer[method], 'function');
     const descriptor = Object.getOwnPropertyDescriptor(b.organizer, method);
     assert.ok(descriptor);
@@ -769,7 +769,7 @@ test('same canonicalKey with a different value supersedes the old node atomicall
   assert.equal(b.disclosure.find('oldjasminetoken').results.length, 0, 'old fact disappears from default find without manual rebuild');
   assert.equal(b.disclosure.find('newroasttoken').results.length, 1, 'new fact is immediately visible after the write, no manual rebuild');
   const audit = b.store.all(`SELECT * FROM ${AUDIT} WHERE candidate_id = ? ORDER BY id`, replacement.candidateId);
-  assert.deepEqual(audit.map((row) => row.action), ['threshold', 'node.create', 'node.transition', 'node.transition', 'edge.create', 'governance.review']);
+  assert.deepEqual(audit.map((row) => row.action), ['threshold', 'node.create', 'node.transition', 'node.transition', 'edge.create', 'supersede.context', 'governance.review']);
   assert.deepEqual(audit.filter((row) => row.action === 'node.transition').map((row) => [row.node_id, row.from_state, row.to_state]), [
     [r2.nodeId, 'candidate', 'active'],
     [oldId, 'active', 'superseded'],
@@ -806,6 +806,108 @@ test('same canonicalKey with a different value supersedes the old node atomicall
   for (const cand of [first, replacement, workScope, dormantReplacement]) {
     assert.equal(b.governance.listEvidence({ nodeId: nodeIdOf(cand.candidateId) }).length >= 1, true);
   }
+});
+
+test('supersede chain explains replacement links, carries distinct independent supports and real outcomes, and records old-node context/review without deleting history', async (t) => {
+  const farm = createFarm(t);
+  const calls = [];
+  const b = await bootKernel(farm, farm.root(), {
+    withIndex: false, withDisclosure: false,
+    graphConfig: {
+      thresholdProvider: (ctx) => {
+        calls.push({ candidateId: ctx.candidateId, reason: ctx.normalizedText });
+        if (ctx.candidateId === 'chain:experience:first') return 'dormant';
+        return { decision: 'active', reason: 'new independent evidence arrived', rules: ['chain-rule'], policyVersion: 'chain-policy-v2' };
+      },
+    },
+  });
+  const seq = { value: 0 };
+  const first = seedCandidate(b.store, seq, {
+    candidateId: 'chain:experience:first', kind: 'experience', canonicalKey: 'chain:lesson', operation: 'remember',
+    independenceKey: 'user:chain-a', observedOutcome: 'helped',
+    data: { text: 'Chain replacement old mintwhale', conditions: ['when testing'], scope: 'personal' },
+  });
+  const firstResult = b.organizer.organizeCandidate(first.candidateId);
+  assert.equal(firstResult.status, 'dormant');
+  const oldId = firstResult.nodeId;
+  assert.equal(b.graph.getNode(oldId).state, 'candidate');
+  const supplement = b.governance.addSource({ kind: 'conversation', uri: 'session://chain-supplement' });
+  b.governance.addEvidence({ nodeId: oldId, sourceId: supplement.id, stance: 'supports', independenceKey: 'user:chain-b', excerpt: 'second independent support', actor: 'fixture' });
+
+  const replacement = seedCandidate(b.store, seq, {
+    candidateId: 'chain:experience:second', kind: 'experience', canonicalKey: 'chain:lesson', operation: 'correct',
+    independenceKey: 'user:chain-c', observedOutcome: null,
+    data: { text: 'Chain replacement new otterglass', conditions: ['when testing'], scope: 'personal' },
+  });
+  const secondResult = b.organizer.organizeCandidate(replacement.candidateId);
+  assert.equal(secondResult.status, 'active');
+  assert.equal(secondResult.policyVersion, 'chain-policy-v2');
+  assert.equal(secondResult.reviewer, 'auto-governor:chain-policy-v2');
+  assert.deepEqual(secondResult.supersedes, [oldId]);
+  assert.equal(calls.length, 2, 'the new candidate re-evaluates the dormant group through the live provider');
+  const newId = secondResult.nodeId;
+  assert.equal(b.graph.getNode(newId).state, 'active');
+  assert.equal(b.graph.getNode(oldId).state, 'superseded');
+  assert.deepEqual(b.graph.listRevisions(oldId).map((rev) => rev.state), ['candidate', 'verified', 'active', 'superseded']);
+  assert.equal(b.graph.listRevisions(oldId).every((rev) => rev.data.text === 'Chain replacement old mintwhale'), true);
+
+  const newEvidence = b.governance.listEvidence({ nodeId: newId });
+  assert.deepEqual(newEvidence.map((item) => item.independenceKey).sort(), ['user:chain-a', 'user:chain-b', 'user:chain-c']);
+  assert.equal(newEvidence.every((item) => item.stance === 'supports'), true);
+  assert.deepEqual(b.governance.listFeedback({ nodeId: newId }).map((item) => item.outcome), ['helped']);
+
+  const oldContext = b.governance.listEvidence({ nodeId: oldId }).filter((item) => item.stance === 'context');
+  assert.equal(oldContext.length, 1);
+  assert.match(oldContext[0].id, /^auto-supersede-context:/);
+  assert.equal(oldContext[0].actor, 'auto-governor:chain-policy-v2');
+  const oldReviews = b.governance.listReviews({ nodeId: oldId });
+  assert.equal(oldReviews.length, 2, 'original defer review plus the supersede review are both retained');
+  const supersedeReview = oldReviews.find((item) => item.id.startsWith('auto-supersede-review:'));
+  assert.ok(supersedeReview);
+  assert.equal(supersedeReview.decision, 'approve');
+  assert.equal(supersedeReview.reviewer, 'auto-governor:chain-policy-v2');
+  const reviewNote = JSON.parse(supersedeReview.note);
+  assert.equal(reviewNote.action, 'superseded');
+  assert.equal(reviewNote.replacementNodeId, newId);
+  assert.equal(reviewNote.reason, 'new independent evidence arrived');
+  const oldAudits = b.store.all(`SELECT * FROM ${AUDIT} WHERE candidate_id = ? AND node_id = ? ORDER BY id ASC`, replacement.candidateId, oldId);
+  assert.deepEqual(oldAudits.map((row) => row.action), ['node.transition', 'node.transition', 'node.transition', 'edge.create', 'supersede.context']);
+  assert.equal(JSON.parse(oldAudits.at(-1).detail_json).reason, 'new independent evidence arrived');
+
+  const fromOld = b.organizer.supersedeChain(oldId);
+  const fromNew = b.organizer.supersedeChain(newId);
+  for (const result of [fromOld, fromNew]) {
+    assert.equal(result.status, 'ok');
+    assert.equal(result.found, true);
+    assert.deepEqual(result.chain.map((node) => node.nodeId), [oldId, newId]);
+    assert.equal(result.chain[0].state, 'superseded');
+    assert.equal(result.chain[1].state, 'active');
+    assert.equal(result.links.length, 1);
+    assert.equal(result.links[0].from, oldId);
+    assert.equal(result.links[0].to, newId);
+    assert.equal(result.links[0].relation, 'superseded-by');
+    assert.equal(result.links[0].reason, 'new independent evidence arrived');
+    assert.equal(result.links[0].policyVersion, 'chain-policy-v2');
+    assert.equal(Object.isFrozen(result), true);
+    assert.equal(Object.isFrozen(result.chain), true);
+  }
+  assert.equal(fromOld.chain[0].supersede.reason, 'new independent evidence arrived');
+  assert.equal(fromOld.chain[0].contextEvidence.length, 1);
+  assert.equal(fromOld.chain[0].reviews.length, 1);
+  assert.equal(fromOld.chain[0].ledger.candidateId, first.candidateId);
+  assert.equal(fromOld.chain[0].ledger.status, 'dormant');
+  assert.equal(fromOld.chain[1].ledger.candidateId, replacement.candidateId);
+  assert.equal(fromOld.chain[1].ledger.status, 'active');
+  assert.equal(b.store.get(`SELECT COUNT(*) AS n FROM ${LEDGER}`).n, 2);
+  assert.equal(b.store.get('SELECT COUNT(*) AS n FROM gam_nodes').n, 2);
+  assert.equal(b.organizer.supersedeChain('missing-node-for-chain').found, false);
+  assert.throws(() => b.organizer.supersedeChain('   '), isGraphError('GRAPH_ORGANIZE_INVALID'));
+  b.switches.setEnabled(GRAPH_ORGANIZE_SWITCH_ID, false);
+  const paused = b.organizer.supersedeChain(oldId);
+  assert.equal(paused.status, 'paused');
+  assert.equal(paused.enabled, false);
+  assert.equal(paused.code, 'GRAPH_ORGANIZE_FEATURE_DISABLED');
+  assert.deepEqual(paused.chain, []);
 });
 
 test('failure after partial writes rolls back GAM, outbox, commands, governance, ledger, audit and index state; retry succeeds', async (t) => {
@@ -1199,7 +1301,7 @@ test('provider context exposes observedOutcome for live existing/conflicting fac
   assert.equal(Object.isFrozen(context.conflicts[0]), true);
   assert.equal(rowOf(b.store, replacement.candidateId).observed_outcome, 'hurt');
   assert.deepEqual(b.governance.listFeedback({ nodeId: first.nodeId }).map((item) => item.outcome), ['helped']);
-  assert.deepEqual(b.governance.listFeedback({ nodeId: second.nodeId }).map((item) => item.outcome), ['hurt']);
+  assert.deepEqual(b.governance.listFeedback({ nodeId: second.nodeId }).map((item) => item.outcome).sort(), ['helped', 'hurt']);
 });
 
 test('a promise-resolved threshold result with a throwing getter fails closed as THRESHOLD_INVALID, not INTERNAL', async (t) => {
