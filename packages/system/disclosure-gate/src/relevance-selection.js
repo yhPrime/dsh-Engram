@@ -127,9 +127,9 @@ function channelFailure(id, status, code, reason, extra = {}) {
   };
 }
 
-function collectChannels(index, queries, candidatePool) {
+function collectChannels(index, queries, candidatePool, searchFilters = {}) {
   const channels = [];
-  const primary = { states: ['active'], limit: candidatePool };
+  const primary = { ...searchFilters, states: ['active'], limit: candidatePool };
   if (!index || typeof index.searchLexical !== 'function') {
     channels.push(channelFailure('lexical.query', 'unavailable', 'RELEVANCE_CHANNEL_UNAVAILABLE', 'searchLexical is unavailable', { querySource: queries.primary.source }));
   } else {
@@ -174,7 +174,7 @@ function collectChannels(index, queries, candidatePool) {
     channels.push(channelFailure('focus.lexical', 'unavailable', 'RELEVANCE_CHANNEL_UNAVAILABLE', 'searchLexical is unavailable', { sources: queries.focus.sources }));
   } else {
     try {
-      const raw = index.searchLexical(queries.focus.text, { states: ['active'], limit: candidatePool });
+      const raw = index.searchLexical(queries.focus.text, { ...searchFilters, states: ['active'], limit: candidatePool });
       const normalized = normalizeChannelCandidates(raw, 'focus.lexical', candidatePool);
       if (normalized.error) {
         channels.push(channelFailure('focus.lexical', 'invalid', 'RELEVANCE_CHANNEL_INVALID', normalized.error, { sources: queries.focus.sources }));
@@ -236,6 +236,7 @@ function compareExcluded(left, right) {
 export function selectSemanticCandidates({
   snapshot, index, describeCandidate, maxItems = 3,
   candidatePool = RELEVANCE_CANDIDATE_POOL, maxExcluded = RELEVANCE_MAX_EXCLUDED,
+  filters = {},
 } = {}) {
   const queries = buildSelectionQueries(snapshot);
   const base = {
@@ -249,7 +250,11 @@ export function selectSemanticCandidates({
     return { ...base, status: 'empty', code: null, reason: 'no-query' };
   }
   const pool = Number.isSafeInteger(candidatePool) && candidatePool > 0 ? candidatePool : RELEVANCE_CANDIDATE_POOL;
-  const channels = collectChannels(index, queries, pool);
+  const searchFilters = {};
+  if (isPlainObject(filters)) {
+    for (const key of ['scope', 'environment', 'asOf']) if (filters[key] !== undefined) searchFilters[key] = filters[key];
+  }
+  const channels = collectChannels(index, queries, pool, searchFilters);
   const summaries = Object.freeze(channels.map(channelSummary));
   const lexicalOk = channels[0].status === 'ok';
   const semanticOk = channels[1].status === 'ok';

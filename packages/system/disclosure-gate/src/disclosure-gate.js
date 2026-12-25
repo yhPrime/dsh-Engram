@@ -68,6 +68,20 @@ function memoryLine(value, max) {
   if (chars.length <= max) return normalized;
   return chars.slice(0, max - 1).join('') + '…';
 }
+function validAt(node, atMs) {
+  if (!Number.isFinite(atMs)) return false;
+  const data = node && node.data ? node.data : {};
+  const parseBound = (value) => {
+    if (value === undefined || value === null) return null;
+    if (typeof value !== 'string') return NaN;
+    return Date.parse(value);
+  };
+  const from = parseBound(data.validFrom);
+  const until = parseBound(data.validUntil);
+  if (from !== null && !Number.isFinite(from)) return false;
+  if (until !== null && !Number.isFinite(until)) return false;
+  return (from === null || atMs >= from) && (until === null || atMs < until);
+}
 
 function parseSkillSections(body) {
   const lines = body.split(/\r?\n/);
@@ -144,7 +158,7 @@ export class DisclosureGate {
     // M3b frozen-period transition shape: request-card/budget additions are own properties so
     // the frozen K5b prototype (six contract methods) and status() shape stay unchanged.
     Object.defineProperties(this, {
-      semanticCard: { value: (context) => this.#semanticCard(context), enumerable: false, writable: false, configurable: false },
+      semanticCard: { value: (context, recallFilters = undefined) => this.#semanticCard(context, recallFilters), enumerable: false, writable: false, configurable: false },
       budgetStatus: { value: (context) => this.#budgetStatus(context), enumerable: false, writable: false, configurable: false },
     });
   }
@@ -219,9 +233,9 @@ export class DisclosureGate {
       excluded: Object.freeze(excluded),
     });
   }
-  #describeSelectionCandidate(nodeId) {
+  #describeSelectionCandidate(nodeId, filters = undefined) {
     const node = this.#graph.getNode(nodeId);
-    if (!this.#usableNode(node)) return null;
+    if (!this.#usableNode(node, filters)) return null;
     const kind = this.#kindOf(node);
     if (!kind) return null;
     const data = node.data || {};
@@ -241,12 +255,14 @@ export class DisclosureGate {
       dedupeFields,
     };
   }
-  #planSemanticCard(snapshot) {
+  #planSemanticCard(snapshot, filters = null) {
+    const describeFilters = filters ?? { asOfMs: this.#now() };
     const selection = selectSemanticCandidates({
       snapshot,
       index: this.#index,
-      describeCandidate: (nodeId) => this.#describeSelectionCandidate(nodeId),
+      describeCandidate: (nodeId) => this.#describeSelectionCandidate(nodeId, describeFilters),
       maxItems: this.#t1MaxRefs,
+      ...(filters ? { filters } : {}),
     });
     return makeSemanticCardPlan({
       snapshot,
@@ -260,9 +276,36 @@ export class DisclosureGate {
       reason: selection.reason,
     });
   }
-  #semanticCard(context) {
+  #normalizeRecallFilters(input) {
+    if (!isPlainObject(input)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'semanticCard recall filters must be an object');
+    for (const key of Object.keys(input)) {
+      if (!['scope', 'environment', 'asOf'].includes(key)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'unknown semanticCard recall filter: ' + key);
+    }
+    const filters = {};
+    for (const key of ['scope', 'environment']) {
+      if (input[key] === undefined) continue;
+      if (!text(input[key])) throw new DisclosureGateError('DISCLOSURE_INVALID', key + ' must be a non-empty string');
+      filters[key] = input[key];
+    }
+    let asOfMs;
+    let asOf;
+    if (input.asOf === undefined) {
+      asOfMs = this.#now();
+      asOf = new Date(asOfMs).toISOString();
+    } else {
+      if (typeof input.asOf !== 'string' || Number.isNaN(Date.parse(input.asOf))) throw new DisclosureGateError('DISCLOSURE_INVALID', 'asOf must be an ISO date string');
+      asOfMs = Date.parse(input.asOf);
+      asOf = new Date(asOfMs).toISOString();
+    }
+    filters.asOf = asOf;
+    filters.asOfMs = asOfMs;
+    filters.cacheKey = 'm4s2:' + sha256Hex(JSON.stringify([filters.scope ?? null, filters.environment ?? null, asOf]));
+    return Object.freeze(filters);
+  }
+  #semanticCard(context, recallFilters = undefined) {
     this.#requireEnabled();
     const audit = this.#auditContext(context);
+    const filters = recallFilters === undefined ? null : this.#normalizeRecallFilters(recallFilters);
     if (typeof this.#index.semanticStep !== 'function') {
       return this.#semanticResult({
         status: 'unavailable', reason: 'indexEngine semanticStep is unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE',
@@ -270,7 +313,10 @@ export class DisclosureGate {
     }
     let step;
     try {
-      step = this.#index.semanticStep({ compute: (snapshot) => this.#planSemanticCard(snapshot) });
+      step = this.#index.semanticStep({
+        compute: (snapshot) => this.#planSemanticCard(snapshot, filters),
+        ...(filters ? { cacheKey: filters.cacheKey } : {}),
+      });
     } catch (error) {
       if (error && error.pausedPlan === true) {
         return this.#semanticResult({
@@ -322,12 +368,13 @@ export class DisclosureGate {
       return this.#semanticResult({ ...base, ...diagnostics, status: 'unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE', reason: 'semantic card plan is not usable' });
     }
     const chosen = [];
+    const chosenFilters = filters ?? { asOfMs: this.#now() };
     let sawUsable = false;
     let skippedObserved = 0;
     for (const item of plan.items) {
       if (chosen.length >= this.#t1MaxRefs) break;
       const node = this.#graph.getNode(item.nodeId);
-      if (!node || !this.#usableNode(node)) continue;
+      if (!node || !this.#usableNode(node, chosenFilters)) continue;
       const kind = this.#kindOf(node);
       if (!kind || kind !== item.materialKind || node.typeId !== item.typeId) continue;
       const current = { nodeId: node.id, revision: node.revision, typeId: node.typeId, materialKind: kind };
@@ -405,10 +452,15 @@ export class DisclosureGate {
     try { return this.#switches.isEnabled(PACK_SWITCH.get(kind)); }
     catch (error) { if (error && error.code === 'SWITCH_UNKNOWN') return false; throw error; }
   }
-  #usableNode(node) {
+  #usableNode(node, filters = undefined) {
     if (!node) return false;
     const kind = this.#kindOf(node);
     if (!kind || node.schemaVersion !== 1 || node.state !== 'active') return false;
+    const asOfMs = filters && Object.prototype.hasOwnProperty.call(filters, 'asOfMs') ? filters.asOfMs : this.#now();
+    if (!validAt(node, asOfMs)) return false;
+    const data = node.data || {};
+    if (filters && filters.scope !== undefined && data.scope !== filters.scope) return false;
+    if (filters && filters.environment !== undefined && data.environment !== filters.environment) return false;
     return this.#packAllowed(kind);
   }
   #assertUsableNode(node) {
@@ -416,7 +468,17 @@ export class DisclosureGate {
     if (!this.#kindOf(node) || node.schemaVersion !== 1) throw new DisclosureGateError('DISCLOSURE_REF_INVALID', 'reference target type is not supported');
     if (node.state !== 'active') throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'reference target is no longer active');
     if (!this.#packAllowed(this.#kindOf(node))) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'the target pack is disabled');
+    if (!validAt(node, this.#now())) throw new DisclosureGateError('DISCLOSURE_REF_REVOKED', 'reference target is outside its validity window');
     return this.#kindOf(node);
+  }
+  #searchFilters(options) {
+    if (options.asOf === undefined) options.asOf = new Date(this.#now()).toISOString();
+    const parsed = typeof options.asOf === 'string' ? Date.parse(options.asOf) : NaN;
+    return {
+      asOfMs: Number.isFinite(parsed) ? parsed : NaN,
+      ...(options.scope !== undefined ? { scope: options.scope } : {}),
+      ...(options.environment !== undefined ? { environment: options.environment } : {}),
+    };
   }
 
   #makeRef(nodeId) {
@@ -535,7 +597,7 @@ export class DisclosureGate {
     if (kind === 'memory') {
       const theme = typeof node.data.theme === 'string' && node.data.theme.length > 0 ? node.data.theme : null;
       const all = this.#graph.listNodes({ typeId: 'memory.fact', state: 'active' });
-      const count = all.filter((n) => (typeof n.data.theme === 'string' && n.data.theme.length > 0 ? n.data.theme : null) === theme).length;
+      const count = all.filter((n) => this.#usableNode(n) && (typeof n.data.theme === 'string' && n.data.theme.length > 0 ? n.data.theme : null) === theme).length;
       const text = typeof node.data.text === 'string' ? node.data.text : '';
       return { kind, theme, count, title: memoryLine(text, MEMORY_TITLE_MAX), summary: memoryLine(text, MEMORY_SUMMARY_MAX) };
     }
@@ -561,6 +623,7 @@ export class DisclosureGate {
       if (!Number.isSafeInteger(options.limit) || options.limit < 1) throw new DisclosureGateError('DISCLOSURE_INVALID', 'limit must be a positive integer');
       options.limit = Math.min(options.limit, this.#t1MaxRefs);
     }
+    const filters = this.#searchFilters(options);
     let found;
     try { found = this.#index.search(query, options); } catch (error) {
       if (error && error.code === 'INDEX_FEATURE_DISABLED') return Object.freeze({ tier: 0, injected: false, status: 'paused', code: error.code, reason: error.message, messages: [], refs: [] });
@@ -572,7 +635,7 @@ export class DisclosureGate {
     for (const item of found.candidates) {
       if (refs.length >= this.#t1MaxRefs) break;
       const node = this.#graph.getNode(item.nodeId);
-      if (!this.#usableNode(node)) continue;
+      if (!this.#usableNode(node, filters)) continue;
       const made = this.#makeRef(node.id);
       const candidateContent = content + ' ' + made.token;
       if (charCount(candidateContent) > this.#t1MaxChars) continue;
@@ -603,6 +666,7 @@ export class DisclosureGate {
     else if (isPlainObject(input)) { const c = { ...input }; intent = c.intent; delete c.intent; options = c; }
     else throw new DisclosureGateError('DISCLOSURE_INVALID', 'find input must be intent or {intent,...}');
     if (typeof intent !== 'string' || intent.trim().length === 0) throw new DisclosureGateError('DISCLOSURE_INVALID', 'intent must be a non-empty string');
+    const filters = this.#searchFilters(options);
     let found; let paused = null;
     try { found = this.#index.search(intent, options); } catch (error) {
       if (!error || error.code !== 'INDEX_FEATURE_DISABLED') throw error;
@@ -612,7 +676,7 @@ export class DisclosureGate {
     const results = [];
     if (!paused && found) for (const item of found.candidates || []) {
       const node = this.#graph.getNode(item.nodeId);
-      if (!this.#usableNode(node)) continue;
+      if (!this.#usableNode(node, filters)) continue;
       const made = this.#makeRef(node.id); const kind = this.#kindOf(node);
       results.push(Object.freeze({ ref: made.token, expiresAt: made.expiresAt, kind, metadata: this.#metadata(node, kind) }));
     }
