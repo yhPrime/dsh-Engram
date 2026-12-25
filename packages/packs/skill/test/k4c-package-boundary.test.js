@@ -291,7 +291,7 @@ test('public K4c export surface resolves by package name, matches by-path import
   assert.throws(() => mod.validateSkillFile('../escape'), (error) => error instanceof mod.SkillPackError && error.code === 'SKILL_INVALID');
 
   const contracts = await import('engram-contracts');
-  assert.deepEqual(contracts.SKILL_PACK_CONTRACT, { id: 'engram.skill', version: '1.0.0' });
+  assert.deepEqual(contracts.SKILL_PACK_CONTRACT, { id: 'engram.skill', version: '1.1.0' });
   assert.ok(contracts.K4_CONTRACTS.includes(contracts.SKILL_PACK_CONTRACT));
   assert.ok(contracts.K4_CONTRACTS.includes(contracts.EXPERIENCE_PACK_CONTRACT));
   assert.ok(contracts.K4_CONTRACTS.includes(contracts.MEMORY_PACK_CONTRACT));
