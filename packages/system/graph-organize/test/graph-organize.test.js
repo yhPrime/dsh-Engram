@@ -1634,3 +1634,87 @@ test('prefixed kind resolution takes the highest schemaVersion, while explicit t
   assert.equal(pinned.result.schemaVersion, 1);
   assert.equal(pinned.b.graph.getNode(nodeIdOf(pinned.cand.candidateId)).typeId, 'test.pick.alpha');
 });
+
+test('validity strings require a calendar round-trip with an explicit zone; finite numeric timestamps stay compatible', async (t) => {
+  const farm = createFarm(t);
+  const contexts = [];
+  const b = await bootKernel(farm, farm.root(), {
+    withIndex: false, withDisclosure: false,
+    graphConfig: {
+      policyVersion: 'strict-iso-policy',
+      thresholdProvider: (ctx) => {
+        contexts.push(ctx.candidateId);
+        return { decision: 'active', rules: ['strict-iso'] };
+      },
+    },
+  });
+  b.schemas.register({
+    typeId: 'test.strict.preference', schemaVersion: 1, owner: 'tests',
+    schema: {
+      type: 'object', required: ['text'], additionalProperties: false,
+      properties: {
+        text: { type: 'string', minLength: 1, maxLength: 4000 },
+        validFrom: { type: ['string', 'number'] },
+        validUntil: { type: ['string', 'number'] },
+      },
+    },
+    states: ['candidate', 'active', 'superseded', 'retired', 'rejected'],
+    initialState: 'candidate',
+    transitions: { candidate: ['active', 'rejected'], active: ['superseded', 'retired'], superseded: ['retired'], rejected: ['retired'] },
+  });
+  const seq = { value: 0 };
+  const seed = (tag, data) => seedCandidate(b.store, seq, {
+    candidateId: 'strict-' + tag, canonicalKey: 'strict:' + tag, kind: 'test.strict.preference', data: { text: 'Strict ISO ' + tag, ...data },
+  });
+  const EPOCH = (y, mo, d, h = 0, mi = 0, s = 0, ms = 0) => Date.UTC(y, mo - 1, d, h, mi, s, ms);
+  const valid = [
+    ['leapday', { validFrom: '2024-02-29T00:00:00Z' }, EPOCH(2024, 2, 29), null],
+    ['leapcentury', { validFrom: '2000-02-29T23:59:59.999+08:00' }, EPOCH(2000, 2, 29, 15, 59, 59, 999), null],
+    ['negativeoffset', { validUntil: '2026-03-01T00:00:00-05:30' }, null, EPOCH(2026, 3, 1, 5, 30)],
+    ['fractional', { validFrom: '2026-01-01T00:00:00.123456789Z' }, EPOCH(2026, 1, 1, 0, 0, 0, 123), null],
+    ['numeric', { validFrom: EPOCH(2026, 5, 1), validUntil: EPOCH(2026, 5, 2) }, EPOCH(2026, 5, 1), EPOCH(2026, 5, 2)],
+  ];
+  for (const [tag, data, from, until] of valid) {
+    const candidate = seed(tag, data);
+    const result = b.organizer.organizeCandidate(candidate.candidateId);
+    assert.equal(result.status, 'active', tag);
+    assert.equal(result.errorCode ?? null, null, tag);
+    assert.equal(b.graph.getNode(nodeIdOf(candidate.candidateId)).state, 'active', tag);
+    const row = rowOf(b.store, candidate.candidateId);
+    assert.equal(row.valid_from, from, tag + ' valid_from');
+    assert.equal(row.valid_until, until, tag + ' valid_until');
+  }
+  assert.equal(contexts.length, valid.length, 'provider is called for every valid candidate');
+
+  const invalid = [
+    ['feb30', { validFrom: '2026-02-30T00:00:00Z' }],
+    ['nonleap2025', { validFrom: '2025-02-29T00:00:00Z' }],
+    ['nonleap1900', { validFrom: '1900-02-29T00:00:00Z' }],
+    ['apr31', { validFrom: '2026-04-31T00:00:00Z' }],
+    ['hour24', { validFrom: '2026-01-01T24:00:00Z' }],
+    ['minute60', { validFrom: '2026-01-01T00:60:00Z' }],
+    ['second60', { validFrom: '2026-01-01T00:00:60Z' }],
+    ['offset24', { validFrom: '2026-01-01T00:00:00+24:00' }],
+    ['offsetminute60', { validFrom: '2026-01-01T00:00:00+08:60' }],
+    ['nozone', { validFrom: '2026-01-01T00:00:00' }],
+    ['space', { validFrom: '2026-01-01 00:00:00' }],
+    ['dateonly', { validFrom: '2026-01-01' }],
+    ['lowercase', { validFrom: '2026-01-01t00:00:00z' }],
+    ['untilfeb30', { validUntil: '2024-02-30T00:00:00Z' }],
+    ['garbage', { validFrom: 'not-a-date', validUntil: '2026-01-01T00:00:00Z' }],
+  ];
+  for (const [tag, data] of invalid) {
+    const candidate = seed(tag, data);
+    const result = b.organizer.organizeCandidate(candidate.candidateId);
+    assert.equal(result.status, 'rejected', tag);
+    assert.equal(result.errorCode, 'GRAPH_ORGANIZE_VALIDITY_INVALID', tag);
+    assert.equal(result.nodeId, null, tag);
+    assert.equal(result.threshold, null, tag);
+    assert.equal(result.reviewer, null, tag);
+    assert.equal(rowOf(b.store, candidate.candidateId).status, 'rejected', tag);
+    assert.equal(rowOf(b.store, candidate.candidateId).is_fact, 0, tag);
+    assert.equal(b.graph.getNode(nodeIdOf(candidate.candidateId)), undefined, tag);
+  }
+  assert.equal(contexts.length, valid.length, 'invalid validity never reaches the provider');
+  assert.equal(b.graph.listNodes({ typeId: 'test.strict.preference' }).length, valid.length);
+});

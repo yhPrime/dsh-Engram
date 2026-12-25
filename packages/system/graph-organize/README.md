@@ -186,13 +186,15 @@ Each candidate goes through all of these before any GAM write:
    `data.environment` must be non-empty strings when present, and are trimmed for grouping.
    Optional `data.validFrom`/`valid_from` and `data.validUntil`/`valid_until`/`validTo`/
    `valid_to`/`expiresAt`/`expires_at` are parsed as timestamps when the target schema allows
-   those fields. Missing validity means unbounded (`-inf..+inf`). For the current
-   `memory.fact@1` / `experience.lesson@1` schemas, unknown validity/environment fields are
-   rejected by schema validation; those types are therefore always-valid in their declared
-   scope and environment `null`. Validity windows are half-open and non-empty: an inverted or
-   zero-width window (`validFrom >= validUntil`) is rejected with
-   `GRAPH_ORGANIZE_VALIDITY_INVALID` before any GAM write. The overlap path is exercised by
-   schemas that carry validity metadata.
+   those fields. Missing validity means unbounded (`-inf..+inf`). String timestamps must be
+   zone-qualified ISO-8601 date-times (`Z` or `±HH:MM`) and must round-trip to a real calendar
+   date/time: rollover strings such as `2026-02-30T00:00:00Z`, timezone-less or date-only
+   strings, and out-of-range hours/minutes/seconds/offsets are rejected (no silent
+   `Date.parse` shifting). Finite numeric millisecond timestamps remain accepted for
+   compatibility. `memory.fact@1` / `experience.lesson@1` now admit these optional fields
+   (additive widening); validity windows are half-open and non-empty, and an invalid,
+   inverted or zero-width window (`validFrom >= validUntil`) is rejected with
+   `GRAPH_ORGANIZE_VALIDITY_INVALID` before any GAM write.
 3. **Safety screen**: candidate metadata and data are rechecked for control characters,
    high-signal secret/Bearer/private-key material, prompt-injection/system-developer-instruction
    patterns and prompt-control keys. Any hit is `rejected` with
