@@ -56,13 +56,26 @@ If a governance service with `startRun`/`finishRun` is available (direct option 
 
 `apply` arms exactly one `setTimeout` (`tickMs`) and calls `.unref()` on it, so it never keeps the process alive. A tick drains once with `now=Date.now()`; when the drain settles and the switch is still enabled the same single timer is re-armed (no overlapping ticks). `autoStart:false` or the `background.jobs` switch off means no timer. Disabling the switch stops the timer; re-enabling starts it again. Plugin dispose stops the runner and unsubscribes.
 
+## Consumer jobs (M5-5)
+
+Consumers register themselves only through their optional late-bound `backgroundJobs` dependency; this package does not import their code and its public API/exports are unchanged. Each registered row starts `pending`, with `intervalMs:60000`, first `dueAt` one cadence interval after registration (no immediate boot-time sweep), the scheduler's default `leaseMs:30000`, `maxAttempts:3`, `backoffBaseMs:1000`, `backoffMaxMs:60000`. The cadence is a first-pass conservative value, not a benchmarked/calibrated optimum.
+
+| job id | handler action | job cursor | stats |
+|---|---|---|---|
+| `auto-production.cold-drain` | `autoProduction.runCold({trigger:'scheduled'})` (cold only; hot/startup untouched) | none (Event Journal per-session cursors remain authority) | cold run report incl. mode/trigger/processed/done/errors |
+| `graph-organize.expire-due` | existing synchronous `graphOrganize.expireDue({})` TTL sweep | none | sweep report incl. status/scanned/due/transitioned/remainingDue/results/errors |
+| `index-engine.sync-pending` | existing incremental `indexEngine.syncPending()` (never full rebuild) | integer `report.checkpoint` mirror; `engram_projection_checkpoints` authoritative | sync report incl. consumer/consumed/from/to/checkpoint/pendingOutbox/vectors |
+| `sleep-runtime.run` (legacy opt-in mount only) | existing `sleepRuntime.run({trigger:'scheduled'})` | `report.cursorAfter` mirror; sleep cursors/lock authoritative | sleep run report incl. status succeeded/trigger/items/stats |
+
+The three default jobs are registered in the default 21-plugin `dsh-engram` runtime; the fourth exists only when legacy `sleep-runtime` is explicitly mounted. Handlers receive the normal scheduler context/lease; a handler may return paused/degraded domain reports as successful stats, while thrown errors use the normal retry/backoff/dead-letter path. Domain locks/cursors/checkpoints are intentionally retained for idempotence and direct-API compatibility. The scheduler's in-memory handler registry still requires re-registration after restart; persisted job progress/cursors survive. Removing a consumer does not delete its persisted row (there is no job deletion API).
+
 ## Errors
 
 `BackgroundJobsError` codes used here: `BACKGROUND_INVALID`, `BACKGROUND_JOB_UNKNOWN`, `BACKGROUND_FEATURE_DISABLED`, `BACKGROUND_LEASE_LOST`, `BACKGROUND_RESULT_INVALID`. Handler-specific codes are preserved in failure results and the `last_error` prefix (fallback `BACKGROUND_HANDLER_ERROR`).
 
 ## Boundary and open items
 
-- Standalone package only: no root `package-lock.json`, adapter manifest/role, contracts method table or sleep-runtime consumer migration in this slice; those are later post-thaw steps.
+- Package API remains standalone: no contracts method table/row is registered for `backgroundJobs`; root workspace wiring, adapter manifest/role and the M5-5 consumer registrations are owned by their separate slices. The package still has no root manifest edits of its own.
 - Handlers must be idempotent and should renew their lease with `runner.renewLease(ctx.lease)` before a long-running operation exceeds `leaseMs`; there is no background lease-heartbeat timer in M5-3a.
 - No job deletion/cancellation API, no priority queues, no cross-process wake-up notification (other processes poll/lease on their own drain), no UI or host tool in this package.
 - `schedule` does not serialize handlers; registrations must be re-applied after a restart. Persisted progress/cursor survive and are preserved by re-registration.
