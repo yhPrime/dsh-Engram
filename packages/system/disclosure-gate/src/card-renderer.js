@@ -51,16 +51,62 @@ export function semanticQueryOf(snapshot) {
   return Object.freeze({ text: '', source: null });
 }
 
+function normalizeEvidence(item) {
+  if (!item || typeof item !== 'object') return null;
+  const evidence = {
+    channel: item.channel,
+    score: item.score,
+    rank: item.rank,
+    reason: item.reason ?? null,
+  };
+  if (Array.isArray(item.sources)) evidence.sources = Object.freeze([...item.sources]);
+  return Object.freeze(evidence);
+}
+
 function normalizeItem(item) {
-  return Object.freeze({
+  const out = {
     nodeId: item.nodeId,
     revision: item.revision,
     typeId: item.typeId,
     materialKind: item.materialKind,
-  });
+  };
+  if (typeof item.confidence === 'number' && Number.isFinite(item.confidence)) out.confidence = item.confidence;
+  out.evidence = Object.freeze((Array.isArray(item.evidence) ? item.evidence : []).map(normalizeEvidence).filter(Boolean));
+  return Object.freeze(out);
 }
 
-export function makeSemanticCardPlan({ snapshot, status = 'ok', querySource = null, items = [], code = null, reason = null } = {}) {
+function normalizeChannel(channel) {
+  if (!channel || typeof channel !== 'object') return null;
+  const out = {
+    id: channel.id,
+    status: channel.status,
+    count: channel.count,
+    code: channel.code ?? null,
+    reason: channel.reason ?? null,
+  };
+  if (typeof channel.querySource === 'string') out.querySource = channel.querySource;
+  if (Array.isArray(channel.sources)) out.sources = Object.freeze([...channel.sources]);
+  return Object.freeze(out);
+}
+
+function normalizeExcluded(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const out = {
+    nodeId: entry.nodeId,
+    confidence: entry.confidence,
+    focusScore: entry.focusScore,
+    evidence: Object.freeze((Array.isArray(entry.evidence) ? entry.evidence : []).map(normalizeEvidence).filter(Boolean)),
+    reason: entry.reason,
+  };
+  if (typeof entry.duplicateOf === 'string') out.duplicateOf = entry.duplicateOf;
+  if (typeof entry.revision === 'number') out.revision = entry.revision;
+  return Object.freeze(out);
+}
+
+export function makeSemanticCardPlan({
+  snapshot, status = 'ok', querySource = null, items = [], code = null, reason = null,
+  channels = [], excluded = [], selectionVersion = null,
+} = {}) {
   const normalized = [];
   const seen = new Set();
   for (const raw of Array.isArray(items) ? items : []) {
@@ -76,6 +122,9 @@ export function makeSemanticCardPlan({ snapshot, status = 'ok', querySource = nu
     status,
     querySource,
     items: Object.freeze(normalized),
+    ...(selectionVersion === null ? {} : { selectionVersion }),
+    channels: Object.freeze((Array.isArray(channels) ? channels : []).map(normalizeChannel).filter(Boolean)),
+    excluded: Object.freeze((Array.isArray(excluded) ? excluded : []).map(normalizeExcluded).filter(Boolean)),
     code: code ?? null,
     reason: reason ?? null,
   });

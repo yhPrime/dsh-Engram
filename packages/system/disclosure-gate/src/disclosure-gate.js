@@ -8,7 +8,8 @@ import {
   PREFLIGHT_TOKENIZER_ID, RECALL_BUDGET_VERSION, RecallBudgetLedger, defaultPreflightTokenizer,
   normalizeAuditContext, resolveRecallBudget,
 } from './context-budget.js';
-import { SEMANTIC_CARD_VERSION, T1_HEADER, cardIdOf, makeSemanticCardPlan, renderSemanticCard, semanticQueryOf } from './card-renderer.js';
+import { SEMANTIC_CARD_VERSION, T1_HEADER, cardIdOf, makeSemanticCardPlan, renderSemanticCard } from './card-renderer.js';
+import { selectSemanticCandidates } from './relevance-selection.js';
 
 export class DisclosureGateError extends Error {
   constructor(code, message, details) {
@@ -166,8 +167,35 @@ export class DisclosureGate {
     const messages = (Array.isArray(fields.messages) ? fields.messages : []).map((message) => Object.freeze({
       role: message.role, channel: message.channel, content: message.content,
     }));
+    const cloneEvidence = (item) => Object.freeze({
+      channel: item.channel,
+      score: item.score,
+      rank: item.rank,
+      reason: item.reason ?? null,
+      ...(Array.isArray(item.sources) ? { sources: Object.freeze([...item.sources]) } : {}),
+    });
     const materials = (Array.isArray(fields.materials) ? fields.materials : []).map((item) => Object.freeze({
       nodeId: item.nodeId, revision: item.revision, typeId: item.typeId, materialKind: item.materialKind,
+      ...(typeof item.confidence === 'number' ? { confidence: item.confidence } : {}),
+      evidence: Object.freeze((Array.isArray(item.evidence) ? item.evidence : []).map(cloneEvidence)),
+    }));
+    const channels = (Array.isArray(fields.channels) ? fields.channels : []).map((channel) => Object.freeze({
+      id: channel.id,
+      status: channel.status,
+      count: channel.count,
+      code: channel.code ?? null,
+      reason: channel.reason ?? null,
+      ...(typeof channel.querySource === 'string' ? { querySource: channel.querySource } : {}),
+      ...(Array.isArray(channel.sources) ? { sources: Object.freeze([...channel.sources]) } : {}),
+    }));
+    const excluded = (Array.isArray(fields.excluded) ? fields.excluded : []).map((entry) => Object.freeze({
+      nodeId: entry.nodeId,
+      confidence: entry.confidence,
+      focusScore: entry.focusScore,
+      evidence: Object.freeze((Array.isArray(entry.evidence) ? entry.evidence : []).map(cloneEvidence)),
+      reason: entry.reason,
+      ...(typeof entry.duplicateOf === 'string' ? { duplicateOf: entry.duplicateOf } : {}),
+      ...(typeof entry.revision === 'number' ? { revision: entry.revision } : {}),
     }));
     return Object.freeze({
       version: SEMANTIC_CARD_VERSION,
@@ -186,32 +214,50 @@ export class DisclosureGate {
       tokenizerId: this.#tokenizerId,
       reason: fields.reason ?? null,
       code: fields.code ?? null,
+      selectionVersion: fields.selectionVersion ?? null,
+      channels: Object.freeze(channels),
+      excluded: Object.freeze(excluded),
     });
   }
+  #describeSelectionCandidate(nodeId) {
+    const node = this.#graph.getNode(nodeId);
+    if (!this.#usableNode(node)) return null;
+    const kind = this.#kindOf(node);
+    if (!kind) return null;
+    const data = node.data || {};
+    const text = kind === 'skill'
+      ? [data.name, data.description, data.whenToUse].filter((value) => typeof value === 'string' && value.trim().length > 0).join('\n')
+      : (typeof data.text === 'string' ? data.text : '');
+    const dedupeFields = kind === 'skill'
+      ? [data.name, data.description, data.whenToUse].map((value) => (typeof value === 'string' ? value : ''))
+      : [typeof data.text === 'string' ? data.text : ''];
+    return {
+      nodeId: node.id,
+      revision: node.revision,
+      typeId: node.typeId,
+      materialKind: kind,
+      scope: typeof data.scope === 'string' ? data.scope : '',
+      text,
+      dedupeFields,
+    };
+  }
   #planSemanticCard(snapshot) {
-    const query = semanticQueryOf(snapshot);
-    if (!query.text) return makeSemanticCardPlan({ status: 'empty', querySource: null, reason: 'no-query' });
-    const found = this.#index.search(query.text, {});
-    if (!found || found.status !== 'ok') {
-      const error = new Error(found && found.reason ? found.reason : 'index search is unavailable');
-      error.code = found && found.code ? found.code : 'INDEX_UNAVAILABLE';
-      error.pausedPlan = true;
-      throw error;
-    }
-    const items = [];
-    for (const candidate of Array.isArray(found.candidates) ? found.candidates : []) {
-      if (items.length >= this.#t1MaxRefs) break;
-      const node = this.#graph.getNode(candidate && candidate.nodeId);
-      if (!this.#usableNode(node)) continue;
-      const kind = this.#kindOf(node);
-      if (!kind) continue;
-      items.push({ nodeId: node.id, revision: node.revision, typeId: node.typeId, materialKind: kind });
-    }
+    const selection = selectSemanticCandidates({
+      snapshot,
+      index: this.#index,
+      describeCandidate: (nodeId) => this.#describeSelectionCandidate(nodeId),
+      maxItems: this.#t1MaxRefs,
+    });
     return makeSemanticCardPlan({
-      status: items.length > 0 ? 'ok' : 'empty',
-      querySource: query.source,
-      items,
-      reason: items.length > 0 ? null : 'no-candidates',
+      snapshot,
+      status: selection.status,
+      querySource: selection.querySource,
+      items: selection.items,
+      channels: selection.channels,
+      excluded: selection.excluded,
+      selectionVersion: selection.selectionVersion,
+      code: selection.code,
+      reason: selection.reason,
     });
   }
   #semanticCard(context) {
@@ -252,11 +298,28 @@ export class DisclosureGate {
       return this.#semanticResult({ ...base, status: 'unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE', reason: 'semanticStep did not produce a card plan' });
     }
     const plan = step.result;
-    if (!plan || plan.status === 'empty' || !Array.isArray(plan.items) || plan.items.length === 0) {
-      return this.#semanticResult({ ...base, status: 'empty', reason: plan && plan.reason ? plan.reason : 'no-candidates' });
+    if (!plan || typeof plan !== 'object') {
+      return this.#semanticResult({ ...base, status: 'unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE', reason: 'semantic card plan is missing' });
+    }
+    const diagnostics = {
+      selectionVersion: plan.selectionVersion ?? null,
+      channels: plan.channels,
+      excluded: plan.excluded,
+    };
+    if (plan.status === 'paused') {
+      return this.#semanticResult({ ...base, ...diagnostics, status: 'paused', code: plan.code ?? 'INDEX_UNAVAILABLE', reason: plan.reason ?? 'index retrieval is paused' });
+    }
+    if (plan.status === 'unavailable') {
+      return this.#semanticResult({ ...base, ...diagnostics, status: 'unavailable', code: plan.code ?? 'RELEVANCE_CHANNELS_UNAVAILABLE', reason: plan.reason ?? 'semantic selection channels are unavailable' });
+    }
+    if (plan.status === 'abstain') {
+      return this.#semanticResult({ ...base, ...diagnostics, status: 'abstain', code: plan.code ?? 'RELEVANCE_ABSTAIN', reason: plan.reason ?? 'uncertain' });
+    }
+    if (plan.status === 'empty' || !Array.isArray(plan.items) || plan.items.length === 0) {
+      return this.#semanticResult({ ...base, ...diagnostics, status: 'empty', reason: plan.reason ? plan.reason : 'no-candidates' });
     }
     if (plan.status !== 'ok') {
-      return this.#semanticResult({ ...base, status: 'unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE', reason: 'semantic card plan is not usable' });
+      return this.#semanticResult({ ...base, ...diagnostics, status: 'unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE', reason: 'semantic card plan is not usable' });
     }
     const chosen = [];
     let sawUsable = false;
@@ -271,37 +334,43 @@ export class DisclosureGate {
       if (chosen.some((entry) => entry.nodeId === current.nodeId && entry.revision === current.revision && entry.materialKind === current.materialKind)) continue;
       sawUsable = true;
       if (this.#ledger.isObserved(audit, current)) { skippedObserved += 1; continue; }
-      chosen.push({ ...current, node });
+      chosen.push({
+        ...current, node,
+        ...(typeof item.confidence === 'number' ? { confidence: item.confidence } : {}),
+        evidence: Array.isArray(item.evidence) ? item.evidence : [],
+      });
     }
     if (chosen.length === 0) {
       if (sawUsable && skippedObserved > 0) {
-        return this.#semanticResult({ ...base, status: 'suppressed', reason: 'already_observed' });
+        return this.#semanticResult({ ...base, ...diagnostics, status: 'suppressed', reason: 'already_observed' });
       }
-      return this.#semanticResult({ ...base, status: 'empty', reason: 'no-usable-materials' });
+      return this.#semanticResult({ ...base, ...diagnostics, status: 'empty', reason: 'no-usable-materials' });
     }
     const rendered = chosen.map((entry) => {
       const made = this.#makeRef(entry.nodeId);
       return {
         nodeId: entry.nodeId, revision: entry.revision, typeId: entry.typeId, materialKind: entry.materialKind,
         ref: made.token, expiresAt: made.expiresAt,
+        ...(typeof entry.confidence === 'number' ? { confidence: entry.confidence } : {}),
+        evidence: entry.evidence,
       };
     });
     const card = renderSemanticCard({ items: rendered });
     const tokens = card.content === null ? 0 : this.#countTextTokens(card.content);
     if (card.content === null || charCount(card.content) > this.#t1MaxChars) {
-      return this.#semanticResult({
-        ...base, status: 'suppressed', reason: 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens,
+        return this.#semanticResult({
+        ...base, ...diagnostics, status: 'suppressed', reason: 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens,
       });
     }
     const cardId = cardIdOf(rendered);
     const charge = this.#ledger.chargeAuto(audit, { tokens, items: rendered });
     if (!charge.ok) {
       return this.#semanticResult({
-        ...base, status: 'suppressed', reason: 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens,
+        ...base, ...diagnostics, status: 'suppressed', reason: 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens,
       });
     }
     return this.#semanticResult({
-      ...base, status: 'ok', tier: 1, injected: true, cardId, tokens,
+      ...base, ...diagnostics, status: 'ok', tier: 1, injected: true, cardId, tokens,
       refs: card.refs,
       messages: [{ role: 'user', channel: 'source', content: card.content }],
       materials: rendered,

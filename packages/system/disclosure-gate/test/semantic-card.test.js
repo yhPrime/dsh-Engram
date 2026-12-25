@@ -19,6 +19,7 @@ import { indexEnginePlugin } from '../../index-engine/src/index.js';
 import { DisclosureGate, DisclosureGateError, DISCLOSURE_GATE_SERVICE, disclosureGatePlugin } from '../src/index.js';
 import { SEMANTIC_CARD_VERSION, T1_HEADER } from '../src/card-renderer.js';
 import { PREFLIGHT_TOKENIZER_ID, RECALL_BUDGET_DEFAULTS } from '../src/context-budget.js';
+import { SEMANTIC_SELECTION_VERSION } from '../src/relevance-selection.js';
 
 async function boot(t, config = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-m3b-card-'));
@@ -79,7 +80,7 @@ test('semanticCard is a bounded T1 request card built through M3a semanticStep; 
   assert.deepEqual(Object.getOwnPropertyNames(DisclosureGate.prototype).sort(), ['constructor', 'status', 'propose', 'open', 'find', 'read', 'feedback'].sort());
   assert.deepEqual({ ...b.disclosure.status() }, { enabled: true, ttlMs: 300000, t1MaxRefs: 3, t1MaxChars: 600, t3MaxChars: 4000 });
 
-  const observed = observeUser(b, 'zanzibar protocol details in memory', 1);
+  const observed = observeUser(b, 'zanzibar protocol details in memory Secret Manual Title ops', 1);
   assert.equal(observed.accepted, true); assert.match(observed.snapshotHash, /^[0-9a-f]{64}$/);
   const before = b.disclosure.budgetStatus(ctx());
   assert.equal(before.auto.tokensRetained, 0); assert.equal(before.auto.cardsThisTurn, 0); assert.equal(before.auto.observedMaterials, 0);
@@ -301,7 +302,7 @@ test('material-level incremental dedupe renders only unseen nodes and cached pla
   const a = activeMemory(b, 'dedupeore alphaone topic');
   const c1 = activeMemory(b, 'dedupeore betatwo topic');
   b.index.rebuild();
-  observeUser(b, 'dedupeore', 1);
+  observeUser(b, 'dedupeore alphaone betatwo topic', 1);
   const first = b.disclosure.semanticCard(ctx({ sessionId: 'dedupe-session', turnId: 'dedupe-t1' }));
   assert.equal(first.injected, true); assert.equal(first.materials.length, 2);
   const firstKeys = materialKeys(first);
@@ -326,7 +327,7 @@ test('explicit read uses the same token ledger and bucket limits; title is count
   });
   const node = activeMemory(b, 'readtokenaudit body text', { title: 'Read Title' });
   b.index.rebuild();
-  observeUser(b, 'readtokenaudit body text', 1);
+  observeUser(b, 'readtokenaudit body text Read Title', 1);
   const card = b.disclosure.semanticCard(ctx({ sessionId: 'read-session', turnId: 'read-turn' }));
   assert.equal(card.injected, true); assert.equal(card.tokens, 100);
   assert.equal(card.messages[0].content.includes('Read Title'), false);
@@ -435,7 +436,7 @@ test('tokenizerId without countTokens fails closed; content plus title token-cou
   const b = await boot(t, { countTokens, tokenizerId: 'overflow-tokenizer', now: () => 1_800_000_000_000, secret: 'm3b-overflow-secret' });
   const node = activeMemory(b, 'overflowtoken audit body', { title: 'Overflow Title' });
   b.index.rebuild();
-  observeUser(b, 'overflowtoken audit body', 1);
+  observeUser(b, 'overflowtoken audit body Overflow Title', 1);
   const session = ctx({ sessionId: 'overflow-session', turnId: 'overflow-turn' });
   const card = b.disclosure.semanticCard(session);
   assert.equal(card.injected, true);
@@ -502,4 +503,83 @@ test('tokenizer/config failures are typed and fail closed without charge; audit 
   assert.equal(b.disclosure.budgetStatus(undefined).sessions, 1);
   assert.equal(b.disclosure.budgetStatus(undefined).tokenizerId, 'test-switch');
   assert.equal(b.disclosure.budgetStatus(undefined).limits.autoNewPerStep, RECALL_BUDGET_DEFAULTS.autoNewPerStep);
+});
+
+test('semanticCard exposes M3c multi-channel evidence and focus diagnostics without changing the T1 message or ledger', async (t) => {
+  const b = await boot(t, { now: () => 1_800_000_000_000, secret: 'm3c-evidence-secret' });
+  const node = activeMemory(b, 'multichannel evidence walrus protocol focuswalrus projectx');
+  b.index.rebuild();
+  observeUser(b, 'multichannel evidence walrus protocol', 1);
+  b.index.semanticObserve({
+    kind: 'user.message', actorRole: 'user', sourceKind: 'conversation',
+    text: 'multichannel evidence walrus protocol', latestToolFocus: 'focuswalrus', project: 'projectx', seq: 2,
+  });
+  const session = ctx({ sessionId: 'm3c-evidence-session', turnId: 'm3c-evidence-turn' });
+  const card = b.disclosure.semanticCard(session);
+  assert.equal(card.status, 'ok');
+  assert.equal(card.injected, true);
+  assert.equal(card.tier, 1);
+  assert.equal(card.selectionVersion, SEMANTIC_SELECTION_VERSION);
+  assert.deepEqual(card.channels.map((channel) => channel.id), ['lexical.query', 'semantic.query', 'focus.lexical']);
+  assert.equal(card.channels[0].status, 'ok');
+  assert.equal(card.channels[1].status, 'ok');
+  assert.equal(card.channels[2].status, 'ok');
+  assert.deepEqual([...card.channels[2].sources], ['latestToolFocus', 'project']);
+  assert.equal(card.materials.length, 1);
+  assert.equal(card.materials[0].nodeId, node.id);
+  assert.ok(card.materials[0].confidence >= 2 / 3);
+  const evidence = card.materials[0].evidence;
+  assert.deepEqual(evidence.map((entry) => entry.channel), ['lexical.query', 'semantic.query', 'focus.lexical']);
+  assert.equal(evidence.every((entry) => Number.isFinite(entry.score) && entry.score >= 0 && entry.score <= 1), true);
+  assert.equal(evidence.every((entry) => Number.isSafeInteger(entry.rank) && entry.rank >= 1), true);
+  assert.deepEqual([...evidence[2].sources], ['latestToolFocus', 'project']);
+  assert.equal(card.messages.length, 1);
+  assert.equal(card.messages[0].content, T1_HEADER + ' ' + card.refs[0]);
+  for (const forbidden of ['multichannel evidence', 'focuswalrus', 'projectx', node.id, 'semantic.query', 'lexical.query']) {
+    assert.equal(card.messages[0].content.includes(forbidden), false, forbidden);
+  }
+  assert.ok(Array.isArray(card.excluded));
+  const audit = b.disclosure.budgetStatus(session);
+  assert.equal(audit.auto.observedMaterials, 1);
+  assert.equal(audit.auto.cardsThisTurn, 1);
+});
+
+test('embedding outage degrades M3c to a conservative lexical-only card instead of pausing the whole request', async (t) => {
+  const b = await boot(t, { now: () => 1_800_000_000_000, secret: 'm3c-lexical-secret' });
+  activeMemory(b, 'lexonlyfallback zzunicorn protocol');
+  b.index.rebuild();
+  b.switches.setEnabled('retrieval.embedding', false);
+  observeUser(b, 'lexonlyfallback zzunicorn protocol', 1);
+  const session = ctx({ sessionId: 'm3c-lexical-session', turnId: 'm3c-lexical-turn' });
+  const card = b.disclosure.semanticCard(session);
+  assert.equal(card.status, 'ok');
+  assert.equal(card.injected, true);
+  assert.equal(card.channels.find((channel) => channel.id === 'lexical.query').status, 'ok');
+  const semanticChannel = card.channels.find((channel) => channel.id === 'semantic.query');
+  assert.equal(semanticChannel.status, 'unavailable');
+  assert.equal(semanticChannel.code, 'EMBEDDING_DISABLED');
+  assert.equal(card.materials.length, 1);
+  assert.equal(card.materials[0].confidence, 1, 'lexical-only top hit uses reciprocal rank 1/1');
+  assert.deepEqual(card.materials[0].evidence.map((entry) => entry.channel), ['lexical.query']);
+  assert.equal(b.disclosure.budgetStatus(session).auto.observedMaterials, 1);
+  b.switches.setEnabled('retrieval.embedding', true);
+});
+
+test('same normalized content from distinct nodes is deduplicated within the plan and charged once', async (t) => {
+  const b = await boot(t, { now: () => 1_800_000_000_000, secret: 'm3c-dedupe-secret' });
+  activeMemory(b, 'samephrasedupe alpha beta');
+  activeMemory(b, 'SamePhraseDupe alpha beta');
+  b.index.rebuild();
+  observeUser(b, 'samephrasedupe alpha beta', 1);
+  const session = ctx({ sessionId: 'm3c-dedupe-session', turnId: 'm3c-dedupe-turn' });
+  const card = b.disclosure.semanticCard(session);
+  assert.equal(card.status, 'ok');
+  assert.equal(card.injected, true);
+  assert.equal(card.materials.length, 1);
+  const duplicate = card.excluded.find((entry) => entry.reason === 'duplicate_cluster');
+  assert.ok(duplicate, 'the lower-ranked normalized duplicate is explained in excluded');
+  assert.equal(duplicate.duplicateOf, card.materials[0].nodeId);
+  assert.equal(card.refs.length, 1);
+  assert.equal(b.disclosure.budgetStatus(session).auto.observedMaterials, 1);
+  assert.equal(b.disclosure.budgetStatus(session).auto.cardsThisTurn, 1);
 });
