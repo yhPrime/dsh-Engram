@@ -49,9 +49,15 @@ test('experience.lesson@1 accepts optional environment/validFrom/validUntil with
   assert.deepEqual(node.data, input);
   const onlyFrom = pack.capture({ text: 'from only', validFrom: WINDOW.validFrom });
   const onlyUntil = pack.capture({ text: 'until only', validUntil: WINDOW.validUntil });
+  const leapDay = pack.capture({ text: 'leap day', validFrom: '2024-02-29T00:00:00Z' });
+  const leapCentury = pack.capture({ text: 'leap century with offset', validFrom: '2000-02-29T23:59:59.999+08:00' });
+  const negativeOffset = pack.capture({ text: 'negative offset', validUntil: '2026-03-01T00:00:00-05:30' });
   assert.equal(onlyFrom.data.validFrom, WINDOW.validFrom);
   assert.equal(onlyUntil.data.validUntil, WINDOW.validUntil);
-  assert.equal(pack.list().length, 3);
+  assert.equal(leapDay.data.validFrom, '2024-02-29T00:00:00Z');
+  assert.equal(leapCentury.data.validFrom, '2000-02-29T23:59:59.999+08:00');
+  assert.equal(negativeOffset.data.validUntil, '2026-03-01T00:00:00-05:30');
+  assert.equal(pack.list().length, 6);
   const direct = writeGate.submit({ kind: 'node.create', typeId: 'experience.lesson', schemaVersion: 1, data: { text: 'direct gate', ...WINDOW, environment: 'ci' } });
   assert.equal(direct.schemaVersion, 1);
   assert.equal(direct.data.environment, 'ci');
@@ -74,6 +80,16 @@ test('experience.lesson@1 rejects malformed/out-of-order metadata without writin
     ['validFrom date only', { text: 'x', validFrom: '2026-01-01' }],
     ['validFrom no zone', { text: 'x', validFrom: '2026-01-01T00:00:00' }],
     ['validFrom month 13', { text: 'x', validFrom: '2026-13-01T00:00:00Z' }],
+    ['validFrom Feb 30 rolls in Date.parse', { text: 'x', validFrom: '2026-02-30T00:00:00Z' }],
+    ['validFrom non-leap Feb 29 2025', { text: 'x', validFrom: '2025-02-29T00:00:00Z' }],
+    ['validFrom non-leap Feb 29 1900', { text: 'x', validFrom: '1900-02-29T00:00:00Z' }],
+    ['validFrom Apr 31', { text: 'x', validFrom: '2026-04-31T00:00:00Z' }],
+    ['validFrom hour 24', { text: 'x', validFrom: '2026-01-01T24:00:00Z' }],
+    ['validFrom second 60', { text: 'x', validFrom: '2026-01-01T00:00:60Z' }],
+    ['validFrom offset 24:00', { text: 'x', validFrom: '2026-01-01T00:00:00+24:00' }],
+    ['validFrom offset minute 60', { text: 'x', validFrom: '2026-01-01T00:00:00+08:60' }],
+    ['validFrom space separator without zone', { text: 'x', validFrom: '2026-01-01 00:00:00' }],
+    ['validFrom lowercase t/z', { text: 'x', validFrom: '2026-01-01t00:00:00z' }],
     ['validFrom number', { text: 'x', validFrom: 1 }],
     ['validUntil null', { text: 'x', validUntil: null }],
     ['validUntil garbage', { text: 'x', validUntil: 'tomorrow' }],
@@ -87,6 +103,7 @@ test('experience.lesson@1 rejects malformed/out-of-order metadata without writin
   assert.throws(() => writeGate.submit({ kind: 'node.create', typeId: 'experience.lesson', schemaVersion: 1, data: { text: 'x', environment: '' } }), codeIs('WRITE_VALIDATION_FAILED'));
   assert.throws(() => writeGate.submit({ kind: 'node.create', typeId: 'experience.lesson', schemaVersion: 2, data: { text: 'x' } }), codeIs('SCHEMA_NOT_FOUND'));
   assert.equal(pack.assessGate({ data: { text: 'x', validFrom: 'bad' } }).decision, 'reject');
+  assert.equal(pack.assessGate({ data: { text: 'x', validFrom: '2026-02-30T00:00:00Z' } }).decision, 'reject');
   assert.equal(pack.assessGate({ data: { text: 'x', ...WINDOW, validFrom: WINDOW.validUntil, validUntil: WINDOW.validFrom } }).decision, 'reject');
   assert.deepEqual(snapshot(store), before, 'gate refusals are side-effect free');
 });
