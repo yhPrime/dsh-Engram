@@ -164,7 +164,7 @@ test('assessGate is an own frozen-period read-only property; prototype/export un
   ];
   assert.equal(JSON.stringify(activeCandidate), beforeJson, 'assessment never mutates the candidate');
   for (const result of results) {
-    assert.deepEqual(Object.keys(result), ['decision', 'reasons']);
+    assert.deepEqual(Object.keys(result), ['decision', 'reasons', 'policyVersion']);
     assert.equal(Object.isFrozen(result), true);
     assert.equal(Object.isFrozen(result.reasons), true);
     assert.ok(Array.isArray(result.reasons) && result.reasons.length > 0);
@@ -185,29 +185,29 @@ test('assessGate memory matrix: explicit remember preference/rule is active, wea
   const b = await bootMemory(farm, farm.root());
   const base = { kind: 'memory', operation: 'remember', data: { text: 'Persistent preference text', kind: 'preference' } };
   const verdict = (candidate) => b.pack.assessGate(candidate);
-  assert.deepEqual(verdict(base), { decision: 'active', reasons: ['explicit-remember-preference'] });
-  assert.deepEqual(verdict({ ...base, data: { text: 'Persistent rule text', kind: 'rule', tags: ['a'], confidence: 0.9 } }), { decision: 'active', reasons: ['explicit-remember-rule'] });
-  assert.deepEqual(verdict({ operation: 'remember', data: { text: 'Kind optional preference', kind: 'preference' } }), { decision: 'active', reasons: ['explicit-remember-preference'] });
-  assert.deepEqual(verdict({ candidate: base }), { decision: 'active', reasons: ['explicit-remember-preference'] });
-  assert.deepEqual(verdict({ kind: 'memory.fact', operation: ' REMEMBER ', data: { text: 'Case/space normalized remember', kind: 'preference' } }), { decision: 'active', reasons: ['explicit-remember-preference'] });
+  assert.deepEqual(verdict(base), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ ...base, data: { text: 'Persistent rule text', kind: 'rule', tags: ['a'], confidence: 0.9 } }), { decision: 'active', reasons: ['explicit-remember-rule'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ operation: 'remember', data: { text: 'Kind optional preference', kind: 'preference' } }), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ candidate: base }), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ kind: 'memory.fact', operation: ' REMEMBER ', data: { text: 'Case/space normalized remember', kind: 'preference' } }), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
 
   for (const data of [
     { text: 'Weak fact', kind: 'fact' },
     { text: 'Weak procedure', kind: 'procedure' },
     { text: 'Weak unspecified kind' },
   ]) {
-    assert.deepEqual(verdict({ ...base, data }), { decision: 'dormant', reasons: ['weak-speculation'] });
+    assert.deepEqual(verdict({ ...base, data }), { decision: 'dormant', reasons: ['weak-speculation'], policyVersion: 'memory-gate-v1' });
   }
   // M2c-2b by-tool operations: explicit correct requires an explicit (non auto-derived) canonicalKey.
-  assert.deepEqual(verdict({ ...base, operation: 'correct' }), { decision: 'dormant', reasons: ['missing-explicit-canonical-key'] });
-  assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'auto:' + 'a'.repeat(64) }), { decision: 'dormant', reasons: ['missing-explicit-canonical-key'] });
-  assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'pref:tea' }), { decision: 'active', reasons: ['explicit-correct-tool'] });
-  assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'pref:tea', data: { text: 'Weak correction fact', kind: 'fact' } }), { decision: 'active', reasons: ['explicit-correct-tool'] });
-  assert.deepEqual(verdict({ ...base, operation: 'forget' }), { decision: 'active', reasons: ['explicit-forget-tool'] });
-  assert.deepEqual(verdict({ ...base, operation: 'forget', canonicalKey: 'pref:tea' }), { decision: 'active', reasons: ['explicit-forget-tool'] });
+  assert.deepEqual(verdict({ ...base, operation: 'correct' }), { decision: 'dormant', reasons: ['missing-explicit-canonical-key'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'auto:' + 'a'.repeat(64) }), { decision: 'dormant', reasons: ['missing-explicit-canonical-key'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'pref:tea' }), { decision: 'active', reasons: ['explicit-correct-tool'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ ...base, operation: 'correct', canonicalKey: 'pref:tea', data: { text: 'Weak correction fact', kind: 'fact' } }), { decision: 'active', reasons: ['explicit-correct-tool'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ ...base, operation: 'forget' }), { decision: 'active', reasons: ['explicit-forget-tool'], policyVersion: 'memory-gate-v1' });
+  assert.deepEqual(verdict({ ...base, operation: 'forget', canonicalKey: 'pref:tea' }), { decision: 'active', reasons: ['explicit-forget-tool'], policyVersion: 'memory-gate-v1' });
 
   for (const invalid of [null, undefined, 'candidate', 42, [], () => {}]) {
-    assert.deepEqual(verdict(invalid), { decision: 'reject', reasons: ['invalid-candidate'] });
+    assert.deepEqual(verdict(invalid), { decision: 'reject', reasons: ['invalid-candidate'], policyVersion: 'memory-gate-v1' });
   }
   for (const wrongKind of [{ kind: 'experience' }, { kind: 'note' }, { typeId: 'experience.lesson' }, { kind: 7 }]) {
     const result = verdict({ ...base, ...wrongKind });
@@ -216,7 +216,7 @@ test('assessGate memory matrix: explicit remember preference/rule is active, wea
   }
   for (const badOperation of [undefined, null, '', '   ', 7, {}]) {
     const candidate = { ...base, operation: badOperation };
-    assert.deepEqual(verdict(candidate), { decision: 'reject', reasons: ['invalid-operation'] });
+    assert.deepEqual(verdict(candidate), { decision: 'reject', reasons: ['invalid-operation'], policyVersion: 'memory-gate-v1' });
   }
   const invalidData = [
     null, 'text', [], {},
@@ -229,7 +229,7 @@ test('assessGate memory matrix: explicit remember preference/rule is active, wea
     { text: 'valid', confidence: Number.NaN }, { text: 'valid', confidence: '0.5' },
   ];
   for (const data of invalidData) {
-    assert.deepEqual(verdict({ ...base, data }), { decision: 'reject', reasons: ['invalid-data'] });
+    assert.deepEqual(verdict({ ...base, data }), { decision: 'reject', reasons: ['invalid-data'], policyVersion: 'memory-gate-v1' });
   }
   assert.equal(b.pack.list().length, 0);
   assert.equal(b.graph.listNodes({}).length, 0);
@@ -280,12 +280,23 @@ test('real kernel: memory assessGate as graph-organize provider activates explic
     const reviews = b.governance.listReviews({ nodeId: nodeIdOf(candidate.candidateId) });
     assert.equal(reviews.length, 1);
     assert.equal(reviews[0].decision, 'approve');
-    assert.equal(reviews[0].reviewer, 'auto-governor:m2b2-memory-gate');
+    assert.equal(reviews[0].reviewer, 'auto-governor:memory-gate-v1');
+    const judged = report.results.find((item) => item.candidateId === candidate.candidateId);
+    assert.equal(judged.policyVersion, 'memory-gate-v1');
+    assert.equal(judged.reviewer, 'auto-governor:memory-gate-v1');
+    assert.equal(judged.threshold.policyVersion, 'memory-gate-v1');
+    const thresholdAudit = b.store.get(
+      "SELECT reviewer, detail_json FROM engram_graph_organize_audit WHERE candidate_id = ? AND action = 'threshold'",
+      candidate.candidateId,
+    );
+    assert.equal(thresholdAudit.reviewer, 'auto-governor:memory-gate-v1');
+    assert.equal(JSON.parse(thresholdAudit.detail_json).policyVersion, 'memory-gate-v1');
+    assert.equal(JSON.parse(reviews[0].note).policyVersion, 'memory-gate-v1');
   }
   const weakReviews = b.governance.listReviews({ nodeId: nodeIdOf(weak.candidateId) });
   assert.equal(weakReviews.length, 1);
   assert.equal(weakReviews[0].decision, 'defer');
-  assert.equal(weakReviews[0].reviewer, 'auto-governor:m2b2-memory-gate');
+  assert.equal(weakReviews[0].reviewer, 'auto-governor:memory-gate-v1');
   const storeRow = b.store.get('SELECT status, decision, node_id, is_fact FROM engram_graph_organize_items WHERE candidate_id = ?', weak.candidateId);
   assert.deepEqual({ ...storeRow }, { status: 'dormant', decision: 'dormant', node_id: nodeIdOf(weak.candidateId), is_fact: 1 });
   assert.equal(b.organizer.status().active, 2);

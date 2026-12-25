@@ -47,12 +47,14 @@ Each `memoryPack` instance exposes one read-only threshold method as an **own** 
 
 ```js
 const verdict = memory.assessGate(candidate) // or memory.assessGate(thresholdContext)
-// => deeply frozen { decision: 'active' | 'dormant' | 'reject', reasons: string[] }
+// => deeply frozen { decision: 'active' | 'dormant' | 'reject', reasons: string[], policyVersion: 'memory-gate-v1' }
 ```
 
 `assessGate` is not on `MemoryPack.prototype` and is not a new package export. It performs **no writes** — no GAM node/transition, no governance record, no write-gate command and no store mutation; it also remains readable when write switches are off. It accepts an M2a `CandidateItem`, a graph-organize threshold context (`{ candidate, ... }`, from which `candidate` is used), or an equivalent object. Candidate `kind`/`typeId` may be absent, but when present must identify `memory`/`memory.fact`; `operation` must be a non-empty string and `data` must satisfy `memory.fact@1` (same fields, limits, enum and `additionalProperties:false` as the schema). Invalid candidates are rejected rather than throwing or mutating input.
 
 The memory gate policy is:
+
+Every verdict (including invalid candidates) carries `policyVersion: 'memory-gate-v1'`. `graph-organize` gives a non-null result `policyVersion` precedence over provider/runtime metadata, so a memory-specific review is recorded as `auto-governor:memory-gate-v1`; its decision/reasons semantics and thresholds are unchanged.
 
 - `active` for an explicit persistent preference or rule: normalized `operation === 'remember'` **and** `data.kind` is `preference` or `rule`. Reasons are `['explicit-remember-preference']` or `['explicit-remember-rule']` (unchanged M2b-2 rule).
 - M2c-2b by-tool operations (only additive): `operation === 'correct'` is `active` with reason `['explicit-correct-tool']` only when `candidate.canonicalKey` is an explicit non-derived key (non-empty and not the auto-production default `auto:` + exactly 64 lowercase hex characters); a correct candidate with missing/derived key is `dormant` with reason `['missing-explicit-canonical-key']` (conservative, never guesses a key). Uppercase hex or 63-hex edge forms are not treated as derived and are not additionally tightened by this gate. `operation === 'forget'` is `active` with reason `['explicit-forget-tool']` so graph-organize can take its retire path. Other non-`remember` operations are unchanged.

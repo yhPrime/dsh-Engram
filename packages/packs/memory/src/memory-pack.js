@@ -105,8 +105,10 @@ function validateMemoryData(data) {
   return true;
 }
 
+const MEMORY_GATE_POLICY_VERSION = 'memory-gate-v1';
+
 function memoryGateResult(decision, reasons) {
-  return deepFreeze({ decision, reasons: [...reasons] });
+  return deepFreeze({ decision, reasons: [...reasons], policyVersion: MEMORY_GATE_POLICY_VERSION });
 }
 
 export class MemoryPack {
