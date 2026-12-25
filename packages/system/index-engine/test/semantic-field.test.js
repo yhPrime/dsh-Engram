@@ -366,6 +366,178 @@ test('completely non-semantic input abstains; structured self-injection and non-
   assert.equal(file.changed, true);
 });
 
+test('stepCount counts every validated step, including explicit stepIds, abstain, reuse and no compute; invalid options do not count', () => {
+  const field = new SemanticField();
+  assert.equal(field.status().stepCount, 0);
+  assert.throws(() => field.step({ stepId: '   ' }), /stepId/);
+  assert.throws(() => field.step({ compute: 'not-a-function' }), /compute/);
+  assert.throws(() => field.step(42), /plain object/);
+  assert.equal(field.status().stepCount, 0, 'validation errors must not count');
+
+  const abstain = field.step({ stepId: 'explicit-abstain' });
+  assert.equal(abstain.status, 'abstain');
+  assert.equal(field.status().stepCount, 1);
+
+  field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: '统计全部步', seq: 1 });
+  let calls = 0;
+  const first = field.step({ stepId: 'explicit-ok', compute: () => { calls += 1; return { ok: true }; } });
+  assert.equal(first.status, 'ok');
+  assert.equal(first.stepId, 'explicit-ok');
+  assert.equal(calls, 1);
+  assert.equal(field.status().stepCount, 2, 'caller-supplied stepId counts');
+
+  const reused = field.step({ compute: () => { calls += 1; return { ok: false }; } });
+  assert.equal(reused.reused, true);
+  assert.equal(reused.computed, false);
+  assert.equal(reused.stepId, 'semantic-step:3');
+  assert.equal(calls, 1);
+  assert.equal(field.status().stepCount, 3, 'cache reuse counts');
+
+  const noCompute = field.step();
+  assert.equal(noCompute.stepId, 'semantic-step:4');
+  assert.equal(noCompute.status, 'ok');
+  assert.equal(field.status().stepCount, 4, 'step without compute counts');
+});
+
+test('continuation detection skips and folds long leading whitespace before extracting the bounded trigger; long sentences still update', () => {
+  const field = new SemanticField();
+  field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: '修复登录流程', seq: 1 });
+  field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', projectId: 'engram', taskId: 'M3', activeFiles: ['login.js'], entities: ['登录'], seq: 2 });
+  field.observe({ kind: 'tool.result', actorRole: 'tool', sourceKind: 'tool.result', toolName: 'pwsh', text: 'node --test 通过', seq: 3 });
+  const base = field.step({ compute: () => ({ plan: 'keep-focus' }) });
+  assert.equal(base.status, 'ok');
+
+  let seq = 4;
+  for (const blank of [' '.repeat(600), '\t'.repeat(600), '\u3000'.repeat(600)]) {
+    const receipt = field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: blank + '继续', seq });
+    seq += 1;
+    assert.equal(receipt.accepted, true);
+    assert.equal(receipt.continuation, true, JSON.stringify(blank.slice(0, 1)) + ' prefix');
+    assert.equal(receipt.fallbackUsed, true);
+    assert.equal(receipt.changed, false);
+    assert.equal(receipt.snapshotHash, base.snapshotHash);
+    const rolled = field.step({ compute: () => { throw new Error('must not compute'); } });
+    assert.equal(rolled.reused, true);
+    assert.equal(rolled.computed, false);
+    assert.equal(rolled.result, base.result);
+    assert.equal(rolled.snapshot.latestUserIntent, '修复登录流程');
+    assert.equal(rolled.snapshot.project, 'engram');
+    assert.equal(rolled.snapshot.task, 'M3');
+    assert.equal(rolled.snapshot.latestToolFocus, 'pwsh: node --test 通过');
+    assert.deepEqual(rolled.snapshot.activeFiles, ['login.js']);
+    assert.deepEqual(rolled.snapshot.entities, ['登录']);
+  }
+
+  const longer = field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: ' '.repeat(600) + '继续修复索引 bug', seq });
+  assert.equal(longer.accepted, true);
+  assert.equal(longer.continuation, false);
+  assert.equal(longer.fallbackUsed, false);
+  assert.equal(longer.changed, true);
+  const updated = field.step();
+  assert.equal(updated.snapshot.latestUserIntent, '继续修复索引 bug');
+  assert.equal(updated.snapshot.project, 'engram');
+  assert.equal(updated.snapshot.task, 'M3');
+});
+
+test('continuation detection bounds raw work to 2112 UTF-16 units before normalize; oversized prefixes do not trigger or clear focus', () => {
+  const field = new SemanticField();
+  field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: '修复登录流程', seq: 1 });
+  field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', projectId: 'engram', taskId: 'M3', seq: 2 });
+  const base = field.step();
+  assert.equal(base.status, 'ok');
+
+  // Deterministic work-bound probe: instrument the built-in normalize to record the largest
+  // receiver it is called with. The hostile 5M string must be cut to the raw window first.
+  const originalNormalize = String.prototype.normalize;
+  let maxNormalizeInput = 0;
+  let normalizeCalls = 0;
+  String.prototype.normalize = function (...args) {
+    normalizeCalls += 1;
+    if (this.length > maxNormalizeInput) maxNormalizeInput = this.length;
+    return originalNormalize.apply(this, args);
+  };
+  try {
+    const huge = field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: 'x'.repeat(5_000_000), seq: 3 });
+    assert.equal(huge.accepted, true);
+    assert.equal(huge.continuation, false, '5M text must not be mistaken for a continuation');
+    assert.equal(huge.fallbackUsed, false);
+    assert.ok(normalizeCalls >= 1, 'normalization must still run for the bounded candidate and source tokens');
+    assert.equal(maxNormalizeInput, 2112, 'NFKC must only ever see the bounded raw window');
+  } finally {
+    String.prototype.normalize = originalNormalize;
+  }
+
+  // A 2000-blank prefix still fits inside the 2112-unit window and is recognized after folding.
+  const within = new SemanticField();
+  within.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: '修复登录流程', seq: 1 });
+  within.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', projectId: 'engram', taskId: 'M3', seq: 2 });
+  const baseHash = within.status().snapshotHash;
+  const fits = within.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: ' '.repeat(2000) + '接着做', seq: 3 });
+  assert.equal(fits.continuation, true);
+  assert.equal(fits.fallbackUsed, true);
+  assert.equal(fits.changed, false);
+  assert.equal(fits.snapshotHash, baseHash);
+  const withinFocus = within.step();
+  assert.equal(withinFocus.snapshot.project, 'engram');
+  assert.equal(withinFocus.snapshot.task, 'M3');
+
+  // Beyond the raw window the trigger is truncated away: no heuristic guess, focus stays intact.
+  const outside = new SemanticField();
+  outside.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: '修复登录流程', seq: 1 });
+  outside.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', projectId: 'engram', taskId: 'M3', seq: 2 });
+  const outsideBase = outside.status().snapshotHash;
+  const tooFar = outside.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: ' '.repeat(2112) + '接着做', seq: 3 });
+  assert.equal(tooFar.accepted, true);
+  assert.equal(tooFar.continuation, false);
+  assert.equal(tooFar.fallbackUsed, false);
+  assert.equal(tooFar.changed, false);
+  assert.equal(tooFar.snapshotHash, outsideBase);
+  const outsideFocus = outside.step();
+  assert.equal(outsideFocus.snapshot.latestUserIntent, '修复登录流程');
+  assert.equal(outsideFocus.snapshot.project, 'engram');
+  assert.equal(outsideFocus.snapshot.task, 'M3');
+});
+
+test('truthy injection flags and explicit empty or non-string actorRole fail closed; omitted actorRole and falsy flags keep their legacy path', () => {
+  const field = new SemanticField();
+  field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: '修复登录流程', seq: 1 });
+  const baseline = field.step();
+  const baseHash = baseline.snapshotHash;
+
+  for (const marker of [
+    { injected: 1 }, { injected: 'yes' }, { injected: {} }, { injected: 'false' },
+    { selfInjected: 1 }, { selfInjected: 'true' }, { isInjection: 1 }, { isInjection: [true] },
+  ]) {
+    const receipt = field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: '注入的新内容', seq: 99, ...marker });
+    assert.equal(receipt.status, 'ignored', JSON.stringify(marker));
+    assert.equal(receipt.accepted, false);
+    assert.equal(receipt.reason, 'self-injected');
+    assert.equal(receipt.changed, false);
+  }
+
+  for (const roleFields of [
+    { actorRole: '' }, { actorRole: '   ' }, { role: '' }, { actorRole: 7 }, { actorRole: null },
+    { actorRole: {} }, { actorRole: true }, { actorRole: {}, role: 'user' }, { actorRole: '', role: 'user' },
+  ]) {
+    const receipt = field.observe({ kind: 'user.message', sourceKind: 'conversation', text: '来源不可判定', seq: 98, ...roleFields });
+    assert.equal(receipt.status, 'ignored', JSON.stringify(roleFields));
+    assert.equal(receipt.accepted, false);
+    assert.equal(receipt.reason, 'source-not-allowlisted');
+    assert.equal(receipt.changed, false);
+  }
+  assert.equal(field.step().snapshotHash, baseHash, 'ignored events never change the field');
+  assert.deepEqual(field.step().snapshot.sourceSeqRange, { from: 1, to: 1 }, 'ignored events never advance seq');
+
+  // Negative controls: only truthy flags are self-injected; falsy flags do not exclude a valid user
+  // event. An omitted actorRole/role remains the documented direct-structured-call path.
+  const falsy = field.observe({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: '合法用户内容', seq: 2, injected: 0, selfInjected: false, isInjection: null });
+  assert.equal(falsy.accepted, true);
+  assert.equal(falsy.changed, true);
+  const omitted = field.observe({ kind: 'user.message', sourceKind: 'conversation', text: '省略角色用户内容', seq: 3 });
+  assert.equal(omitted.accepted, true);
+  assert.equal(omitted.changed, true);
+});
+
 test('indexEngine exposes semantic own methods, unchanged prototype/exports, strict dependencies, and explicit paused state', async (t) => {
   const expectedExports = ['INDEX_ENGINE_SERVICE', 'INDEX_SWITCHES', 'IndexEngine', 'IndexEngineError', 'indexEnginePlugin', 'registerIndexDefinition'].sort();
   assert.deepEqual(Object.keys(publicRoot).sort(), expectedExports);
@@ -440,6 +612,7 @@ test('indexEngine exposes semantic own methods, unchanged prototype/exports, str
   assert.equal(calls, 1);
   assert.equal(second.result, first.result);
   assert.notEqual(second.stepId, first.stepId);
+  assert.equal(index.semanticStatus().stepCount, 2);
 
   switches.setEnabled('retrieval.index', false);
   const pausedStatus = index.semanticStatus();
@@ -463,6 +636,7 @@ test('indexEngine exposes semantic own methods, unchanged prototype/exports, str
   assert.equal(pausedStep.computed, false);
   assert.equal(pausedStep.result, null);
   assert.equal(calls, 1, 'paused semanticStep must not call compute');
+  assert.equal(index.semanticStatus().stepCount, 2, 'paused semanticStep never enters SemanticField.step');
 
   const maintained = index.semanticObserve({
     kind: 'user.message', actorRole: 'user', sourceKind: 'conversation',
@@ -482,5 +656,6 @@ test('indexEngine exposes semantic own methods, unchanged prototype/exports, str
   assert.equal(calls, 2);
   assert.equal(recovered.snapshot.latestUserIntent, '暂停时仍维护语义场');
   assert.equal(recovered.snapshot.project, 'engram');
+  assert.equal(index.semanticStatus().stepCount, 3);
   assert.equal(index.semanticStatus().status, 'ready');
 });

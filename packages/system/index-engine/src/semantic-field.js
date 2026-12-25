@@ -4,6 +4,11 @@ import { createHash } from 'node:crypto';
 
 export const SEMANTIC_FIELD_VERSION = 'semantic-field-v1';
 
+// Raw source window for continuation detection, in UTF-16 code units (same bound as cleanText's
+// 512 * 4 + 64). It covers a 600-code-unit blank prefix plus a trigger and internal whitespace.
+// Everything after this window is dropped BEFORE normalize/replace so hostile long input stays O(1).
+const CONTINUATION_RAW_WINDOW = 2112;
+
 // Every value is a Unicode code-point cap. Over-limit input is truncated or dropped, never an
 // error. Set-like fields keep the lexicographically first N normalized values so the stored
 // set and its snapshot hash do not depend on event property order or array insertion order.
@@ -115,10 +120,14 @@ function firstText(value, alias, maxChars) {
 
 function continuationCandidate(value) {
   if (typeof value !== 'string') return '';
-  let candidate = value.slice(0, 512).normalize('NFKC').trim();
+  // Bound the raw input BEFORE NFKC/replace/trim: the whole continuation test (including leading
+  // blanks after folding) is constant work even for multi-megabyte messages. A blank-only raw
+  // window means a longer whitespace prefix or a trigger past the window is not a continuation;
+  // the previous focus is left untouched.
+  let candidate = value.slice(0, CONTINUATION_RAW_WINDOW).normalize('NFKC').replace(/\s+/gu, ' ').trim();
+  candidate = candidate.slice(0, 512).trim();
   candidate = candidate.replace(/^[\s"'“”‘’「」『』]+/u, '');
   candidate = candidate.replace(/[\s"'“”‘’「」『』。.!！?？~～,，、;；:：…]+$/u, '');
-  candidate = candidate.replace(/\s+/gu, ' ').trim();
   return candidate.toLowerCase();
 }
 
@@ -199,14 +208,22 @@ export class SemanticField {
   observe(event) {
     if (!isPlainObject(event)) return ignoredReceipt('invalid-event', this.#snapshotHash, this.#seqRange);
     const rawSources = sourceCandidates(event);
-    if (event.injected === true || event.selfInjected === true || event.isInjection === true
+    if (event.injected || event.selfInjected || event.isInjection
       || rawSources.some(isSelfInjectedSource)) {
       return ignoredReceipt('self-injected', this.#snapshotHash, this.#seqRange);
     }
     if (rawSources.length > 0 && !rawSources.every(isAllowlistedSource)) {
       return ignoredReceipt('source-not-allowlisted', this.#snapshotHash, this.#seqRange);
     }
-    const actorRole = normalizeSourceToken(event.actorRole ?? event.role);
+    // An explicitly supplied but empty/non-string actorRole is not the same as an omitted one:
+    // fail closed as an unverifiable source instead of silently treating it as a direct user call.
+    const hasActorRole = Object.hasOwn(event, 'actorRole') && event.actorRole !== undefined;
+    const hasRole = Object.hasOwn(event, 'role') && event.role !== undefined;
+    const rawActorRole = hasActorRole ? event.actorRole : (hasRole ? event.role : undefined);
+    if (rawActorRole !== undefined && (typeof rawActorRole !== 'string' || normalizeSourceToken(rawActorRole).length === 0)) {
+      return ignoredReceipt('source-not-allowlisted', this.#snapshotHash, this.#seqRange);
+    }
+    const actorRole = rawActorRole === undefined ? '' : normalizeSourceToken(rawActorRole);
     const kind = normalizeSourceToken(event.kind);
     if (FORBIDDEN_ROLES.has(actorRole) || /^(?:system|developer)(?:[.:/_-]|$)/.test(kind)) {
       return ignoredReceipt('source-not-allowlisted', this.#snapshotHash, this.#seqRange);
@@ -323,10 +340,11 @@ export class SemanticField {
         throw new TypeError('semanticStep stepId must be a non-empty string up to 128 characters');
       }
       stepId = opts.stepId.trim();
-    } else {
-      this.#stepCounter += 1;
-      stepId = 'semantic-step:' + this.#stepCounter;
     }
+    // Count every step that passed option validation, including caller-supplied stepIds,
+    // abstentions, cache hits and steps without compute. A validation error above never counts.
+    this.#stepCounter += 1;
+    if (stepId === undefined) stepId = 'semantic-step:' + this.#stepCounter;
     if (!hasSemanticContent(this.#content)) {
       return Object.freeze({
         status: 'abstain', code: 'SEMANTIC_ABSTAIN', reason: 'no-semantic-content', stepId,
