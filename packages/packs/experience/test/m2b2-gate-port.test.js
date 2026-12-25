@@ -180,14 +180,14 @@ test('assessGate is an own frozen-period read-only property; prototype/export un
   const hintVerdict = b.pack.assessGate(hintCandidate);
   const dormantVerdict = b.pack.assessGate({ kind: 'experience', data: { text: 'Only one support lesson' }, independenceKey: 'user:only' });
   const rejectVerdict = b.pack.assessGate({ kind: 'memory', data: { text: 'Wrong kind' } });
-  assert.deepEqual(nodeVerdict, { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'] });
+  assert.deepEqual(nodeVerdict, { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
   assert.equal(candidateVerdict.decision, 'active');
   assert.equal(hintVerdict.decision, 'active');
   assert.equal(dormantVerdict.decision, 'dormant');
   assert.equal(rejectVerdict.decision, 'reject');
   assert.equal(JSON.stringify(hintCandidate), hintJson, 'assessment never mutates the candidate');
   for (const result of [nodeVerdict, candidateVerdict, hintVerdict, dormantVerdict, rejectVerdict]) {
-    assert.deepEqual(Object.keys(result), ['decision', 'reasons']);
+    assert.deepEqual(Object.keys(result), ['decision', 'reasons', 'policyVersion']);
     assert.equal(Object.isFrozen(result), true);
     assert.equal(Object.isFrozen(result.reasons), true);
     assert.ok(Array.isArray(result.reasons) && result.reasons.length > 0);
@@ -210,58 +210,36 @@ test('assessGate experience matrix: two distinct supports plus helped/hurt outco
   const b = await bootExperience(farm, farm.root());
   const bare = { kind: 'experience', operation: 'remember', data: { text: 'Experience gate evidence lesson', conditions: ['when testing'] } };
   const verdict = (candidate) => b.pack.assessGate(candidate);
-  assert.deepEqual(verdict({ ...bare, independenceKey: 'user:a', observedOutcome: 'helped' }), {
-    decision: 'dormant', reasons: ['insufficient-independent-supports'],
-  });
-  assert.deepEqual(verdict({ ...bare, independenceKey: 'user:a', observedOutcome: 'neutral' }), {
-    decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'],
-  });
-  assert.deepEqual(verdict({ ...bare, independenceKey: 'user:a', observedOutcome: null }), {
-    decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'],
-  });
-  assert.deepEqual(verdict(bare), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'] });
-  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], feedback: ['helped'] }), {
-    decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'],
-  });
-  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], observedOutcome: 'hurt' }), {
-    decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'],
-  });
-  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:a'], observedOutcome: 'helped' }), {
-    decision: 'dormant', reasons: ['insufficient-independent-supports'],
-  });
-  assert.deepEqual(verdict({ ...bare, independenceKey: 'user:a', observedOutcome: 'helped', evidence: [{ stance: 'supports', sourceId: 'user:b' }] }), {
-    decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'],
-  });
-  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], feedback: ['neutral'] }), {
-    decision: 'dormant', reasons: ['insufficient-real-outcomes'],
-  });
-  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], feedback: [{ outcome: 'hurt' }] }), {
-    decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'],
-  });
-  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b', { stance: 'contradicts', independenceKey: 'user:c' }], observedOutcome: 'helped' }), {
-    decision: 'reject', reasons: ['conflicting-evidence'],
-  });
-  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], observedOutcome: 'helped', nodeId: 'missing-node' }), {
-    decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'],
-  });
+  assert.deepEqual(verdict({ ...bare, independenceKey: 'user:a', observedOutcome: 'helped' }), { decision: 'dormant', reasons: ['insufficient-independent-supports'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, independenceKey: 'user:a', observedOutcome: 'neutral' }), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, independenceKey: 'user:a', observedOutcome: null }), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict(bare), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], feedback: ['helped'] }), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], observedOutcome: 'hurt' }), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:a'], observedOutcome: 'helped' }), { decision: 'dormant', reasons: ['insufficient-independent-supports'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, independenceKey: 'user:a', observedOutcome: 'helped', evidence: [{ stance: 'supports', sourceId: 'user:b' }] }), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], feedback: ['neutral'] }), { decision: 'dormant', reasons: ['insufficient-real-outcomes'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], feedback: [{ outcome: 'hurt' }] }), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b', { stance: 'contradicts', independenceKey: 'user:c' }], observedOutcome: 'helped' }), { decision: 'reject', reasons: ['conflicting-evidence'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict({ ...bare, evidence: ['user:a', 'user:b'], observedOutcome: 'helped', nodeId: 'missing-node' }), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
   const withoutOperation = { ...bare };
   delete withoutOperation.operation;
   assert.equal(verdict({ ...withoutOperation, evidence: ['user:a', 'user:b'], observedOutcome: 'helped' }).decision, 'active');
 
   for (const invalid of [null, undefined, 'candidate', 42, [], () => {}]) {
-    assert.deepEqual(verdict(invalid), { decision: 'reject', reasons: ['invalid-candidate'] });
+    assert.deepEqual(verdict(invalid), { decision: 'reject', reasons: ['invalid-candidate'], policyVersion: 'experience-gate-v1' });
   }
   for (const wrongKind of [{ kind: 'memory' }, { kind: 'note' }, { typeId: 'memory.fact' }, { kind: 7 }]) {
-    assert.deepEqual(verdict({ ...bare, ...wrongKind }), { decision: 'reject', reasons: ['wrong-candidate-kind'] });
+    assert.deepEqual(verdict({ ...bare, ...wrongKind }), { decision: 'reject', reasons: ['wrong-candidate-kind'], policyVersion: 'experience-gate-v1' });
   }
   for (const badOperation of ['', '   ', 7, {}]) {
-    assert.deepEqual(verdict({ ...bare, operation: badOperation }), { decision: 'reject', reasons: ['invalid-operation'] });
+    assert.deepEqual(verdict({ ...bare, operation: badOperation }), { decision: 'reject', reasons: ['invalid-operation'], policyVersion: 'experience-gate-v1' });
   }
   for (const badIndependence of ['', '   ', 7, {}]) {
-    assert.deepEqual(verdict({ ...bare, independenceKey: badIndependence }), { decision: 'reject', reasons: ['invalid-independence-key'] });
+    assert.deepEqual(verdict({ ...bare, independenceKey: badIndependence }), { decision: 'reject', reasons: ['invalid-independence-key'], policyVersion: 'experience-gate-v1' });
   }
   for (const badOutcome of ['maybe', 1, {}]) {
-    assert.deepEqual(verdict({ ...bare, observedOutcome: badOutcome }), { decision: 'reject', reasons: ['invalid-observed-outcome'] });
+    assert.deepEqual(verdict({ ...bare, observedOutcome: badOutcome }), { decision: 'reject', reasons: ['invalid-observed-outcome'], policyVersion: 'experience-gate-v1' });
   }
   const invalidData = [
     null, 'text', [], {},
@@ -275,7 +253,7 @@ test('assessGate experience matrix: two distinct supports plus helped/hurt outco
     { text: 'valid', confidence: '0.5' },
   ];
   for (const data of invalidData) {
-    assert.deepEqual(verdict({ ...bare, data }), { decision: 'reject', reasons: ['invalid-data'] });
+    assert.deepEqual(verdict({ ...bare, data }), { decision: 'reject', reasons: ['invalid-data'], policyVersion: 'experience-gate-v1' });
   }
   const invalidHints = [
     { evidence: 'user:a' }, { evidence: [7] }, { evidence: [{ stance: 'unknown', independenceKey: 'user:a' }] },
@@ -284,28 +262,28 @@ test('assessGate experience matrix: two distinct supports plus helped/hurt outco
     { existing: 'bad' }, { existing: [null] }, { conflicts: [7] }, { existing: [{ observedOutcome: 'maybe' }] },
   ];
   for (const hints of invalidHints) {
-    assert.deepEqual(verdict({ ...bare, ...hints }), { decision: 'reject', reasons: ['invalid-evidence-input'] });
+    assert.deepEqual(verdict({ ...bare, ...hints }), { decision: 'reject', reasons: ['invalid-evidence-input'], policyVersion: 'experience-gate-v1' });
   }
   assert.equal(b.graph.listNodes({}).length, 0);
 
   const node = b.pack.capture({ text: 'Governance-backed gate lesson', conditions: ['when testing'], scope: 'personal' });
   const nodeCandidate = { kind: 'experience', operation: 'remember', data: { text: 'Governance-backed gate lesson' }, nodeId: node.id };
-  assert.deepEqual(verdict(nodeCandidate), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'] });
+  assert.deepEqual(verdict(nodeCandidate), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'], policyVersion: 'experience-gate-v1' });
   const sourceA = b.pack.addSource({ kind: 'conversation', uri: 'session://node-a' });
   const sourceB = b.pack.addSource({ kind: 'conversation', uri: 'session://node-b' });
   b.pack.attachEvidence({ nodeId: node.id, sourceId: sourceA.id, independenceKey: 'user:a' });
   b.pack.attachEvidence({ nodeId: node.id, sourceId: sourceB.id, independenceKey: 'user:a' });
   b.pack.recordOutcome({ nodeId: node.id, outcome: 'neutral' });
-  assert.deepEqual(verdict(nodeCandidate), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'] });
+  assert.deepEqual(verdict(nodeCandidate), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'], policyVersion: 'experience-gate-v1' });
   const sourceC = b.pack.addSource({ kind: 'conversation', uri: 'session://node-c' });
   b.pack.attachEvidence({ nodeId: node.id, sourceId: sourceC.id, independenceKey: 'user:b' });
-  assert.deepEqual(verdict(nodeCandidate), { decision: 'dormant', reasons: ['insufficient-real-outcomes'] });
+  assert.deepEqual(verdict(nodeCandidate), { decision: 'dormant', reasons: ['insufficient-real-outcomes'], policyVersion: 'experience-gate-v1' });
   b.pack.recordOutcome({ nodeId: node.id, outcome: 'helped' });
-  assert.deepEqual(verdict(nodeCandidate), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'] });
-  assert.deepEqual(verdict(node), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'] });
+  assert.deepEqual(verdict(nodeCandidate), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
+  assert.deepEqual(verdict(node), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
   const sourceD = b.pack.addSource({ kind: 'conversation', uri: 'session://node-d' });
   b.pack.attachEvidence({ nodeId: node.id, sourceId: sourceD.id, stance: 'contradicts', independenceKey: 'user:c' });
-  assert.deepEqual(verdict(nodeCandidate), { decision: 'reject', reasons: ['conflicting-evidence'] });
+  assert.deepEqual(verdict(nodeCandidate), { decision: 'reject', reasons: ['conflicting-evidence'], policyVersion: 'experience-gate-v1' });
   assert.equal(b.pack.get(node.id).state, 'candidate');
   assert.equal(b.pack.get(node.id).revision, 1);
 
@@ -319,17 +297,17 @@ test('assessGate experience matrix: two distinct supports plus helped/hurt outco
     candidate: contextCandidate,
     existing: [{ nodeId: contextNode.id, state: 'candidate', observedOutcome: 'helped' }],
     conflicts: [],
-  }), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'] });
+  }), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
   assert.deepEqual(verdict({
     candidate: contextCandidate,
     existing: [],
     conflicts: [{ nodeId: contextNode.id, state: 'active', observedOutcome: 'hurt' }],
-  }), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'] });
+  }), { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
   assert.deepEqual(verdict({
     candidate: contextCandidate,
     existing: [{ nodeId: contextNode.id, state: 'superseded', observedOutcome: 'helped' }],
     conflicts: [],
-  }), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'] });
+  }), { decision: 'dormant', reasons: ['insufficient-independent-supports', 'insufficient-real-outcomes'], policyVersion: 'experience-gate-v1' });
 });
 
 test('real kernel: experience assessGate as graph-organize provider keeps insufficient evidence dormant; supplementing evidence activates a later candidate', async (t) => {
@@ -352,19 +330,19 @@ test('real kernel: experience assessGate as graph-organize provider keeps insuff
   assert.equal(firstEvidence[0].independenceKey, 'user:exp-a');
   assert.deepEqual(b.governance.listFeedback({ nodeId: firstNodeId }).map((item) => item.outcome), ['helped']);
   assert.equal(b.governance.listReviews({ nodeId: firstNodeId })[0].decision, 'defer');
-  assert.equal(b.governance.listReviews({ nodeId: firstNodeId })[0].reviewer, 'auto-governor:m2b2-experience-gate');
+  assert.equal(b.governance.listReviews({ nodeId: firstNodeId })[0].reviewer, 'auto-governor:experience-gate-v1');
   assert.equal(b.disclosure.find('cobaltowlx').results.length, 0);
 
   // Read-only port re-assessment of the same candidate before/after supplementing evidence on its dormant node.
   const beforeSupplement = b.pack.assessGate({ candidate: first.candidate, nodeId: firstNodeId });
-  assert.deepEqual(beforeSupplement, { decision: 'dormant', reasons: ['insufficient-independent-supports'] });
+  assert.deepEqual(beforeSupplement, { decision: 'dormant', reasons: ['insufficient-independent-supports'], policyVersion: 'experience-gate-v1' });
   const commandsBefore = count(b.store, 'write_commands');
   const source = b.pack.addSource({ kind: 'conversation', uri: 'session://m2b2-experience-supplement' });
   b.pack.attachEvidence({ nodeId: firstNodeId, sourceId: source.id, stance: 'supports', independenceKey: 'user:exp-b' });
   assert.equal(b.pack.get(firstNodeId).state, 'candidate');
   assert.equal(b.pack.get(firstNodeId).revision, 1);
   const afterSupplement = b.pack.assessGate({ candidate: first.candidate, nodeId: firstNodeId });
-  assert.deepEqual(afterSupplement, { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'] });
+  assert.deepEqual(afterSupplement, { decision: 'active', reasons: ['two-independent-supports', 'real-outcome-present'], policyVersion: 'experience-gate-v1' });
   assert.equal(count(b.store, 'write_commands'), commandsBefore, 'read-only assessGate does not issue GAM commands');
   assert.equal(b.pack.get(firstNodeId).state, 'candidate', 'assessGate does not itself transition the dormant node');
   assert.equal(b.pack.get(firstNodeId).revision, 1);
@@ -383,14 +361,34 @@ test('real kernel: experience assessGate as graph-organize provider keeps insuff
   assert.equal(secondResult.status, 'active');
   assert.equal(secondResult.nodeId, nodeIdOf(replacement.candidateId));
   assert.deepEqual(secondResult.supersedes, [firstNodeId]);
+  assert.equal(secondResult.policyVersion, 'experience-gate-v1');
+  assert.equal(secondResult.reviewer, 'auto-governor:experience-gate-v1');
+  assert.equal(secondResult.threshold.policyVersion, 'experience-gate-v1');
+  const secondThresholdAudit = b.store.get(
+    "SELECT reviewer, detail_json FROM engram_graph_organize_audit WHERE candidate_id = ? AND action = 'threshold'",
+    replacement.candidateId,
+  );
+  assert.equal(secondThresholdAudit.reviewer, 'auto-governor:experience-gate-v1');
+  assert.equal(JSON.parse(secondThresholdAudit.detail_json).policyVersion, 'experience-gate-v1');
   const secondNodeId = secondResult.nodeId;
   assert.equal(b.graph.getNode(secondNodeId).state, 'active');
   assert.equal(b.graph.getNode(firstNodeId).state, 'superseded');
   assert.deepEqual(b.graph.listRevisions(firstNodeId).map((revision) => revision.state), ['candidate', 'verified', 'active', 'superseded']);
   assert.deepEqual(b.graph.listRevisions(secondNodeId).map((revision) => revision.state), ['candidate', 'verified', 'active']);
   assert.equal(b.governance.listReviews({ nodeId: secondNodeId })[0].decision, 'approve');
-  assert.equal(b.governance.listReviews({ nodeId: secondNodeId })[0].reviewer, 'auto-governor:m2b2-experience-gate');
-  assert.equal(b.governance.listEvidence({ nodeId: secondNodeId }).length, 1);
+  assert.equal(b.governance.listReviews({ nodeId: secondNodeId })[0].reviewer, 'auto-governor:experience-gate-v1');
+  const secondEvidence = b.governance.listEvidence({ nodeId: secondNodeId });
+  assert.equal(secondEvidence.length, 3, 'the replacement carries all three distinct independent support keys');
+  assert.deepEqual(secondEvidence.map((item) => item.independenceKey).sort(), ['user:exp-a', 'user:exp-b', 'user:exp-c']);
+  assert.equal(secondEvidence.every((item) => item.stance === 'supports'), true);
+  assert.deepEqual(b.governance.listFeedback({ nodeId: secondNodeId }).map((item) => item.outcome), ['helped'], 'the real outcome that activated the replacement is persisted on the new node');
+  const oldSupersedeEvidence = b.governance.listEvidence({ nodeId: firstNodeId }).filter((item) => item.stance === 'context');
+  assert.equal(oldSupersedeEvidence.length, 1, 'superseded old node gets a governance context record');
+  const oldSupersedeReview = b.governance.listReviews({ nodeId: firstNodeId }).filter((item) => item.id.startsWith('auto-supersede-review:'));
+  assert.equal(oldSupersedeReview.length, 1);
+  assert.equal(oldSupersedeReview[0].decision, 'approve');
+  assert.equal(oldSupersedeReview[0].reviewer, 'auto-governor:experience-gate-v1');
+  assert.equal(JSON.parse(oldSupersedeReview[0].note).action, 'superseded');
   const newFound = b.disclosure.find('zephyrfalconx');
   assert.equal(newFound.status, 'ok');
   assert.equal(newFound.results.length, 1, 'active experience is findable immediately after graph-organize write');

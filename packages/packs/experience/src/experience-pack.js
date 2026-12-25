@@ -107,8 +107,10 @@ function validateExperienceData(data) {
   return true;
 }
 
+const EXPERIENCE_GATE_POLICY_VERSION = 'experience-gate-v1';
+
 function experienceGateResult(decision, reasons) {
-  return deepFreeze({ decision, reasons: [...reasons] });
+  return deepFreeze({ decision, reasons: [...reasons], policyVersion: EXPERIENCE_GATE_POLICY_VERSION });
 }
 
 export class ExperiencePack {

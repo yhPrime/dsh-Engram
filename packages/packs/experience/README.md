@@ -48,7 +48,7 @@ Each `experiencePack` instance exposes one read-only threshold method as an **ow
 
 ```js
 const verdict = experience.assessGate(candidate) // or experience.assessGate(thresholdContext) / experience.assessGate(node)
-// => deeply frozen { decision: 'active' | 'dormant' | 'reject', reasons: string[] }
+// => deeply frozen { decision: 'active' | 'dormant' | 'reject', reasons: string[], policyVersion: 'experience-gate-v1' }
 ```
 
 `assessGate` is not on `ExperiencePack.prototype` and is not a new package export. It performs **no writes** — no GAM node/transition, no governance record, no write-gate command and no store mutation; it remains readable when write switches are off. It accepts an M2a `CandidateItem`, a graph-organize threshold context (`{ candidate, existing?, conflicts?, ... }`), or a candidate GAM node (`typeId: 'experience.lesson'`, `id`) mixed with optional `nodeId`/`existing`/`conflicts` references. Candidate `kind`/`typeId` may be absent, but when present must identify `experience`/`experience.lesson`; `data` must satisfy `experience.lesson@1`; optional `operation`, `independenceKey` and `observedOutcome` are validated when present.
@@ -59,6 +59,8 @@ The evidence pool follows the K4b verify gate and is read-only:
 - governance `supports` evidence and `helped`/`hurt` feedback attached to an optional `nodeId`/node `id`, and to live `existing`/`conflicts` facts referenced by a graph-organize threshold context, are counted; distinct `independenceKey` values are required for the two-support threshold, and context-entry `observedOutcome` also counts as an outcome; terminal context entries are ignored;
 - optional candidate/context `evidence` or `supports` arrays (strings or `{ stance?, independenceKey?, sourceId?, id? }`) and `feedback` or `outcomes` arrays (strings or `{ outcome }`) may supply assessment inputs directly; malformed hints are rejected;
 - any `contradicts` evidence in the pool is a conflict and rejects the candidate.
+
+Every verdict (including invalid candidates) carries `policyVersion: 'experience-gate-v1'`. `graph-organize` gives a non-null result `policyVersion` precedence over provider/runtime metadata, so an experience-specific review is recorded as `auto-governor:experience-gate-v1`; its decision/reasons semantics and thresholds are unchanged.
 
 The frozen experience gate policy is:
 
