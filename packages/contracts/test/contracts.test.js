@@ -99,14 +99,14 @@ test('K1 contract descriptors are frozen and can be registered in a kernel', asy
 test('K2 contract descriptors name the schema, graph and write-gate ports and are frozen', () => {
   assert.deepEqual(SCHEMA_REGISTRY_CONTRACT, { id: 'engram.schema.registry', version: '1.0.0' });
   assert.deepEqual(GAM_GRAPH_CONTRACT, { id: 'engram.graph.gam', version: '1.0.0' });
-  assert.deepEqual(WRITE_GATE_CONTRACT, { id: 'engram.write.gate', version: '1.0.0' });
+  assert.deepEqual(WRITE_GATE_CONTRACT, { id: 'engram.write.gate', version: '1.1.0' });
   assert.deepEqual(K2_CONTRACTS, [SCHEMA_REGISTRY_CONTRACT, GAM_GRAPH_CONTRACT, WRITE_GATE_CONTRACT]);
   assert.deepEqual([...SCHEMA_REGISTRY_METHODS], ['register', 'get', 'require', 'latest', 'has', 'list', 'validate']);
   assert.deepEqual([...GAM_GRAPH_METHODS], [
     'ensureSchema', 'getNode', 'listNodes', 'listRevisions', 'listEdges', 'listOutbox',
     'createNode', 'reviseNode', 'transitionNode', 'addEdge',
   ]);
-  assert.deepEqual([...WRITE_GATE_METHODS], ['submit', 'getCommand', 'listCommands']);
+  assert.deepEqual([...WRITE_GATE_METHODS], ['submit', 'getCommand', 'listCommands', 'registerMutationHook']);
   for (const value of [K2_CONTRACTS, SCHEMA_REGISTRY_METHODS, GAM_GRAPH_METHODS, WRITE_GATE_METHODS]) {
     assert.ok(Object.isFrozen(value));
     for (const item of value) assert.ok(Object.isFrozen(item));
@@ -169,9 +169,12 @@ test('resolveDataRoot follows explicit > DSH_HOME > home fallback without touchi
 
 test('K5a contract descriptors freeze embedding-local and index-engine method surfaces', () => {
   assert.deepEqual(EMBEDDING_LOCAL_CONTRACT, { id: 'engram.embedding.local', version: '1.0.0' });
-  assert.deepEqual(INDEX_ENGINE_CONTRACT, { id: 'engram.index', version: '1.0.0' });
+  assert.deepEqual(INDEX_ENGINE_CONTRACT, { id: 'engram.index', version: '1.1.0' });
   assert.deepEqual([...EMBEDDING_LOCAL_METHODS], ['embed', 'embedMany', 'similarity', 'status']);
-  assert.deepEqual([...INDEX_ENGINE_METHODS], ['upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical', 'searchSemantic', 'expandNeighbors', 'stats']);
+  assert.deepEqual([...INDEX_ENGINE_METHODS], [
+    'upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical', 'searchSemantic', 'expandNeighbors', 'stats',
+    'syncPending', 'syncNode', 'status', 'rebuildAndVerify', 'semanticObserve', 'semanticStep', 'semanticStatus',
+  ]);
   assert.ok(Object.isFrozen(EMBEDDING_LOCAL_CONTRACT)); assert.ok(Object.isFrozen(INDEX_ENGINE_CONTRACT));
   assert.ok(Object.isFrozen(EMBEDDING_LOCAL_METHODS)); assert.ok(Object.isFrozen(INDEX_ENGINE_METHODS));
 });

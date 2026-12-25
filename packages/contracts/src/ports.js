@@ -11,14 +11,14 @@ export const STORAGE_CONTRACT = Object.freeze({ id: 'engram.storage.sqlite', ver
 export const CONTENT_CONTRACT = Object.freeze({ id: 'engram.storage.content', version: '1.0.0' });
 export const SCHEMA_REGISTRY_CONTRACT = Object.freeze({ id: 'engram.schema.registry', version: '1.0.0' });
 export const GAM_GRAPH_CONTRACT = Object.freeze({ id: 'engram.graph.gam', version: '1.0.0' });
-export const WRITE_GATE_CONTRACT = Object.freeze({ id: 'engram.write.gate', version: '1.0.0' });
+export const WRITE_GATE_CONTRACT = Object.freeze({ id: 'engram.write.gate', version: '1.1.0' });
 export const FEATURE_SWITCH_HUB_CONTRACT = Object.freeze({ id: 'engram.feature-switches', version: '1.0.0' });
 export const GOVERNANCE_CONTRACT = Object.freeze({ id: 'engram.governance', version: '1.0.0' });
 export const MEMORY_PACK_CONTRACT = Object.freeze({ id: 'engram.memory', version: '1.0.0' });
 export const EXPERIENCE_PACK_CONTRACT = Object.freeze({ id: 'engram.experience', version: '1.0.0' });
 export const SKILL_PACK_CONTRACT = Object.freeze({ id: 'engram.skill', version: '1.1.0' });
 export const EMBEDDING_LOCAL_CONTRACT = Object.freeze({ id: 'engram.embedding.local', version: '1.0.0' });
-export const INDEX_ENGINE_CONTRACT = Object.freeze({ id: 'engram.index', version: '1.0.0' });
+export const INDEX_ENGINE_CONTRACT = Object.freeze({ id: 'engram.index', version: '1.1.0' });
 export const DISCLOSURE_GATE_CONTRACT = Object.freeze({ id: 'engram.disclosure', version: '1.0.0' });
 export const SLEEP_RUNTIME_CONTRACT = Object.freeze({ id: 'engram.sleep.runtime', version: '1.0.0' });
 export const VIEW_API_CONTRACT = Object.freeze({ id: 'engram.view.api', version: '1.0.0' });
@@ -38,7 +38,7 @@ export const GAM_GRAPH_METHODS = deepFreeze([
   'ensureSchema', 'getNode', 'listNodes', 'listRevisions', 'listEdges', 'listOutbox',
   'createNode', 'reviseNode', 'transitionNode', 'addEdge',
 ]);
-export const WRITE_GATE_METHODS = deepFreeze(['submit', 'getCommand', 'listCommands']);
+export const WRITE_GATE_METHODS = deepFreeze(['submit', 'getCommand', 'listCommands', 'registerMutationHook']);
 export const FEATURE_SWITCH_HUB_METHODS = deepFreeze([
   'register', 'get', 'isEnabled', 'setEnabled', 'clearOverride', 'snapshot', 'onChange',
 ]);
@@ -62,6 +62,8 @@ export const EMBEDDING_LOCAL_METHODS = deepFreeze(['embed', 'embedMany', 'simila
 export const INDEX_ENGINE_METHODS = deepFreeze([
   'upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical',
   'searchSemantic', 'expandNeighbors', 'stats',
+  'syncPending', 'syncNode', 'status', 'rebuildAndVerify',
+  'semanticObserve', 'semanticStep', 'semanticStatus',
 ]);
 export const DISCLOSURE_GATE_METHODS = deepFreeze(['status', 'propose', 'open', 'find', 'read', 'feedback']);
 export const SLEEP_RUNTIME_METHODS = deepFreeze(['status', 'getCursor', 'run', 'skillProvenance']);
