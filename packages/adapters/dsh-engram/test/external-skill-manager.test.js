@@ -22,11 +22,13 @@ test('external overlays persist ignore/restore and disable/enable across manager
   s = externalStateFor(f.external); assert.equal(s.entries[0].status, 'ignored'); assert.equal(s.ignoredCount, 1); assert.deepEqual(readExternalState(f.sf).ignored, [id]);
   out = executeExternalSkillCommand({ external: f.external, action: 'external.restore', input: { id } }); assert.equal(out.state.entries[0].status, 'active');
   out = executeExternalSkillCommand({ external: f.external, action: 'external.disable', input: { id } }); assert.equal(out.state.entries[0].status, 'disabled'); assert.equal(out.state.disabledCount, 1);
+  assert.deepEqual(out.state.entries[0].disabledBy, ['overlay']);
   s = externalStateFor(f.external); assert.equal(s.entries[0].status, 'disabled');
   out = executeExternalSkillCommand({ external: f.external, action: 'external.enable', input: { id } }); assert.equal(out.state.entries[0].status, 'active');
   out = executeExternalSkillCommand({ external: f.external, action: 'external.ignore', input: { id } }); assert.equal(out.state.entries[0].status, 'ignored');
   out = executeExternalSkillCommand({ external: f.external, action: 'external.restore', input: { id } }); assert.equal(out.state.entries[0].status, 'active');
   f.external.disabledSkills = ['External Life']; s = externalStateFor(f.external); assert.equal(s.entries[0].status, 'disabled');
+  assert.deepEqual(s.entries[0].disabledBy, ['config']);
   out = executeExternalSkillCommand({ external: f.external, action: 'external.enable', input: { id } }); assert.equal(out.state.entries[0].status, 'disabled');
 });
 test('acceptChanges updates the digest baseline without clearing overlays', (t) => {
@@ -46,6 +48,7 @@ test('external.fork creates a self-managed skill draft from active external cont
     const s = externalStateFor(f.external); const id = s.entries[0].id;
     const out = executeExternalSkillCommand({ external: f.external, runtime: rt, action: 'external.fork', input: { id } });
     assert.equal(out.node.state, 'draft'); assert.equal(out.sourceId, id);
+    const forkHistory = rt.services.skillPack.history(out.node.id); assert.equal(forkHistory[0].actor, 'external-fork'); assert.equal(forkHistory[0].reason, 'fork:' + id);
     const drafts = rt.services.skillPack.list({ state: 'draft' }); assert.equal(drafts.length, 1); assert.equal(drafts[0].data.name, 'External Life');
     const read = rt.services.skillPack.read({ nodeId: drafts[0].id, path: 'SKILL.md' }); assert.ok(read.content.includes('# External Life')); assert.ok(read.content.includes('Read the fixture carefully.'));
     assert.ok(fs.readFileSync(f.file).equals(before), 'fork must not write the external source');
@@ -77,4 +80,23 @@ test('external.prefer persists a shadowed winner, rewires shadows and never bypa
 });
 test('readExternalState defaults missing preferred to an empty list', (t) => {
   const root=fs.mkdtempSync(path.join(TMP,'engram-ext-compat-')); t.after(()=>{ try{fs.rmSync(root,{recursive:true,force:true});}catch{} }); const file=path.join(root,'state.json'); fs.writeFileSync(file,JSON.stringify({v:1,digests:{},ignored:['x'],disabled:['y']})); assert.deepEqual(readExternalState(file),{digests:{},ignored:['x'],disabled:['y'],preferred:[]});
+});
+
+test('skill.external, overlay and fork switches gate commands before any stateFile or draft side effect', async (t) => {
+  const f = fixture(t); const rt = await createEngramRuntime({ dataRoot: path.join(f.root, 'data') });
+  t.after(async () => { try { await rt.dispose(); } catch {} });
+  const state = externalStateFor(f.external); const id = state.entries[0].id; const stateBefore = fs.readFileSync(f.sf, 'utf8');
+  const disabled = (action, input, switchId) => assert.throws(() => executeExternalSkillCommand({ external: f.external, runtime: rt, action, input }), (error) => error.code === 'COMMAND_FEATURE_DISABLED' && error.details && error.details.switchId === switchId);
+  rt.services.featureSwitches.setEnabled('skill.external.overlay', false);
+  disabled('external.ignore', { id }, 'skill.external.overlay'); disabled('external.acceptChanges', {}, 'skill.external.overlay');
+  assert.equal(fs.readFileSync(f.sf, 'utf8'), stateBefore, 'overlay off leaves the stateFile untouched');
+  assert.equal(rt.services.skillPack.list().length, 0);
+  rt.services.featureSwitches.setEnabled('skill.external.fork', false);
+  disabled('external.fork', { id }, 'skill.external.fork'); assert.equal(rt.services.skillPack.list().length, 0, 'fork off creates no draft'); assert.equal(fs.readFileSync(f.sf, 'utf8'), stateBefore);
+  rt.services.featureSwitches.setEnabled('skill.external.overlay', true); rt.services.featureSwitches.setEnabled('skill.external.fork', true);
+  rt.services.featureSwitches.setEnabled('skill.external', false);
+  disabled('external.ignore', { id }, 'skill.external'); disabled('external.fork', { id }, 'skill.external');
+  assert.equal(fs.readFileSync(f.sf, 'utf8'), stateBefore); assert.equal(rt.services.skillPack.list().length, 0);
+  rt.services.featureSwitches.setEnabled('skill.external', true);
+  const out = executeExternalSkillCommand({ external: f.external, runtime: rt, action: 'external.ignore', input: { id } }); assert.equal(out.changed, true); assert.equal(out.state.entries[0].status, 'ignored');
 });

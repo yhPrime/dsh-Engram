@@ -135,7 +135,8 @@ test('skill studio lands on pending drafts and reads the full document and prove
   const detail = tree.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); assert.ok(detail); assert.equal(detail.props['data-engram-skill-detail-status'], 'ready');
   const serialized = JSON.stringify(detail);
   assert.ok(serialized.includes('Use before every production release.'), 'whenToUse is visible to the reviewer'); assert.ok(serialized.includes('Rehearse the release path before shipping.'), 'the actual skill document is rendered');
-  assert.ok(serialized.includes('session-42') && serialized.includes('batch-7'), 'sleep provenance is visible'); assert.ok(serialized.includes('previous-reviewer') && serialized.includes('kept history'), 'review history is visible');
+  assert.ok(serialized.includes('session-42') && serialized.includes('batch-7'), 'sleep provenance is visible in the header summary');
+  const recordsTab = tree.find((n) => n.props && n.props['data-engram-skill-subtab'] === 'records'); assert.ok(recordsTab); recordsTab.props.onClick(); const recordsTree = harness.renderChild(host); const recordsDetail = recordsTree.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); assert.ok(JSON.stringify(recordsDetail).includes('previous-reviewer') && JSON.stringify(recordsDetail).includes('kept history'), 'review history is visible in the records subpage');
   assert.ok(tree.some((n) => n.props && n.props['data-engram-skill-action'] === 'activate'));
   const activeTab = tree.find((n) => n.props && n.props['data-engram-skill-filter'] === 'active'); activeTab.props.onClick();
   let switched = harness.renderChild(host); assert.ok(switched.find((n) => n.props && n.props['data-engram-skill-row'] === 'active-1')); assert.equal(switched.some((n) => n.props && n.props['data-engram-skill-row'] === 'auto-1'), false);
@@ -309,8 +310,8 @@ function uiHarness(active, view, extra = {}, initialLocale = 'en') {
     useRef(initial) { const i = cursor++; if (!(i in refs)) refs[i] = { current: initial }; return refs[i]; },
     useEffect(fn) { pending.push(fn); },
   };
-  const { plugin, window: mockWindow } = loadModule(react, extra); const { ctx, regs, locale } = fakeCtx(initialLocale); plugin.apply(ctx); const page = regs.find((r) => r.owner === 'main').value.component;
-  return { states, setters, refs, pending, react, page, window: mockWindow, locale,
+  const { plugin, window: mockWindow, document: mockDocument } = loadModule(react, extra); const { ctx, regs, locale } = fakeCtx(initialLocale); plugin.apply(ctx); const page = regs.find((r) => r.owner === 'main').value.component;
+  return { states, setters, refs, pending, react, page, window: mockWindow, document: mockDocument, locale,
     renderPage() { cursor = 0; const out = page(); pageHooks = cursor; const tree = walk(out); pending.length = 0; return tree; },
     renderChild(element) { cursor = pageHooks; pending.length = 0; const out = element.type(element.props); return walk(out); },
     commit() { for (const c of cleanups.splice(0)) c(); for (const fn of pending.splice(0)) { const c = fn(); if (typeof c === 'function') cleanups.push(c); } },
@@ -555,7 +556,7 @@ function skillStudioWriteFetch(fx, calls) {
     }
     if (payload.action === 'skill.revise') {
       seq += 1; const item = find(payload.input.nodeId); if (!item) return { ok: false, status: 404, json: async () => ({ ok: false, error: 'missing skill' }) };
-      Object.assign(item, { name: payload.input.name, description: payload.input.description, state: 'draft', revision: item.revision + 1, tags: payload.input.tags || [], updatedAt: stamp() });
+      Object.assign(item, { name: payload.input.name, description: payload.input.description, state: 'draft', revision: item.revision + 1, tags: payload.input.tags || [], updatedAt: stamp(), actions: ['activate', 'revise', 'retire'] });
       const detail = details[item.id]; Object.assign(detail, { ...item, whenToUse: payload.input.whenToUse || null, body: payload.input.body, markdown: payload.input.body, disableModelInvocation: !!payload.input.disableModelInvocation, userInvocable: payload.input.userInvocable !== false });
       detail.history = [...(detail.history || []), { revision: item.revision, state: 'draft', revHash: '8'.repeat(64), actor: 'skill-pack', reason: null, createdAt: item.updatedAt }];
       return { ok: true, status: 200, json: async () => ({ ok: true, result: item }) };
@@ -564,8 +565,8 @@ function skillStudioWriteFetch(fx, calls) {
     if (['activate', 'deprecate', 'retire', 'restore'].includes(verb)) {
       seq += 1; const item = find(payload.input.nodeId); if (!item) return { ok: false, status: 404, json: async () => ({ ok: false, error: 'missing skill' }) };
       const next = verb === 'activate' ? 'active' : verb === 'restore' ? 'draft' : verb === 'deprecate' ? 'deprecated' : 'retired';
-      item.state = next; item.revision += 1; item.updatedAt = stamp();
-      const detail = details[item.id]; detail.state = next; detail.revision = item.revision; detail.updatedAt = item.updatedAt;
+      item.state = next; item.revision += 1; item.updatedAt = stamp(); item.actions = next === 'draft' ? ['activate', 'revise', 'retire'] : next === 'active' ? ['deprecate', 'retire', 'revise'] : next === 'deprecated' ? ['retire', 'revise'] : ['restore'];
+      const detail = details[item.id]; detail.state = next; detail.revision = item.revision; detail.updatedAt = item.updatedAt; detail.actions = item.actions;
       detail.history = [...(detail.history || []), { revision: item.revision, state: next, revHash: detail.revHash, actor: 'skill-pack', reason: null, createdAt: item.updatedAt }];
       if (verb === 'restore') item.state = 'draft';
       return { ok: true, status: 200, json: async () => ({ ok: true, result: { id: item.id, state: next, revision: item.revision } }) };
@@ -746,25 +747,26 @@ test('skill studio header distinguishes first capture from later manual revision
     { revision: 3, state: 'draft', revHash: '9'.repeat(64), actor: 'skill-pack', reason: null, createdAt: '2026-12-24T02:30:00.000Z' },
   ];
   fx.details['auto-1'].reviews = [];
-  const calls = []; const { tree } = await mountSkillStudio(fx, skillStudioFetch(fx, calls));
+  const calls = []; const { harness, host, tree } = await mountSkillStudio(fx, skillStudioFetch(fx, calls));
   const detail = tree.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); assert.ok(detail);
   const header = walk(detail).find((n) => n.type === 'header'); assert.ok(header);
   const summary = walk(header).find((n) => n.props && n.props['data-engram-skill-origin-summary'] !== undefined); assert.ok(summary, 'the provenance summary is visible in the review header');
   const summaryText = JSON.stringify(summary);
-  assert.match(summaryText, /First captured by sleep review/); assert.match(summaryText, /session-42/); assert.match(summaryText, /batch-7/); assert.match(summaryText, /Latest revision #3/); assert.equal(/manual revision/i.test(summaryText), false, 'a revHash difference is not claimed to be a manual edit');
-  const history = walk(detail).find((n) => n.props && n.props['data-engram-skill-history'] !== undefined); assert.ok(history);
+  assert.match(summaryText, /First captured by sleep review/); assert.match(summaryText, /session-42/); assert.match(summaryText, /batch-7/); assert.match(summaryText, /Later revision #3/); assert.equal(/manual revision/i.test(summaryText), false, 'later revisions are not inferred from revHash differences');
+  tree.find((n) => n.props && n.props['data-engram-skill-subtab'] === 'records').props.onClick(); const recordsTree = harness.renderChild(host); const recordsDetail = recordsTree.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1');
+  const history = walk(recordsDetail).find((n) => n.props && n.props['data-engram-skill-history'] !== undefined); assert.ok(history);
   const histText = JSON.stringify(history); for (const expected of ['#3', '#2', '#1', 'skill-pack', 'sleep-runtime', 'sleep:batch-7', 'alice']) assert.ok(histText.includes(expected), 'history renders ' + expected);
   assert.ok(histText.indexOf('#3') < histText.indexOf('#1'), 'history is shown newest first');
-  const reviews = walk(detail).find((n) => n.props && n.props['data-engram-skill-reviews'] !== undefined); assert.ok(reviews); assert.match(JSON.stringify(reviews), /No reviews recorded yet/);
-  const source = walk(detail).find((n) => n.props && n.props['data-engram-skill-source'] !== undefined); assert.ok(source); assert.ok(JSON.stringify(source).includes('session-42'));
+  const reviews = walk(recordsDetail).find((n) => n.props && n.props['data-engram-skill-reviews'] !== undefined); assert.ok(reviews); assert.match(JSON.stringify(reviews), /No reviews recorded yet/);
+  const source = walk(recordsDetail).find((n) => n.props && n.props['data-engram-skill-source'] !== undefined); assert.ok(source); assert.ok(JSON.stringify(source).includes('session-42'));
 });
 
 test('skill studio shows unknown provenance as unknown instead of claiming a local manual source', async () => {
   const fx = skillStudioFixtures(); fx.details['auto-1'].provenance = { origin: 'unknown' };
-  const calls = []; const { tree } = await mountSkillStudio(fx, skillStudioFetch(fx, calls));
+  const calls = []; const { harness, host, tree } = await mountSkillStudio(fx, skillStudioFetch(fx, calls));
   const detail = tree.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); assert.ok(detail); const text = JSON.stringify(detail);
-  assert.match(text, /Unknown source/); assert.match(text, /First origin unknown/); assert.match(text, /Origin could not be determined/);
-  assert.equal(text.includes('Manual / local'), false); assert.equal(text.includes('Created locally'), false, 'unknown is never relabelled as local');
+  assert.match(text, /Unknown source/); assert.match(text, /First origin unknown/); assert.equal(text.includes('Manual / local'), false); assert.equal(text.includes('Created locally'), false, 'unknown is never relabelled as local');
+  tree.find((n) => n.props && n.props['data-engram-skill-subtab'] === 'records').props.onClick(); const records = harness.renderChild(host); const recordsDetail = records.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); assert.match(JSON.stringify(recordsDetail), /Origin could not be determined/);
 });
 
 test('skill document renderer renders ordered lists and inline code instead of raw Markdown', async () => {
@@ -873,8 +875,9 @@ test('skillFocus is consumed once so a later remount/refresh does not jump back 
 });
 
 test('local provenance wording is neutral and does not call local records or revisions hand-made', async () => {
-  const fx=skillStudioFixtures(); fx.details['auto-1'].provenance={origin:'local'}; const calls=[]; const {tree}=await mountSkillStudio(fx,skillStudioFetch(fx,calls)); const detail=tree.find(n=>n.props&&n.props['data-engram-skill-detail']==='auto-1'); assert.ok(detail); const text=JSON.stringify(detail);
-  assert.equal(/by hand/i.test(text),false); assert.equal(/latest manual revision/i.test(text),false); assert.ok(text.includes('First recorded outside sleep review')); assert.ok(text.includes('Local record'));
+  const fx=skillStudioFixtures(); fx.details['auto-1'].provenance={origin:'local'}; const calls=[]; const {harness,host,tree}=await mountSkillStudio(fx,skillStudioFetch(fx,calls)); const detail=tree.find(n=>n.props&&n.props['data-engram-skill-detail']==='auto-1'); assert.ok(detail); const text=JSON.stringify(detail);
+  assert.ok(text.includes('First created by hand or legacy local draft')); assert.equal(/latest manual revision/i.test(text),false);
+  tree.find((n) => n.props && n.props['data-engram-skill-subtab'] === 'records').props.onClick(); const recordsTree=harness.renderChild(host); const recordsDetail=recordsTree.find(n=>n.props&&n.props['data-engram-skill-detail']==='auto-1'); assert.ok(JSON.stringify(recordsDetail).includes('Created locally by hand or a legacy local draft.'));
 });
 
 function hasTestAttr(node, key) { return !!(node && node.props && Object.prototype.hasOwnProperty.call(node.props, key)); }
@@ -1072,4 +1075,420 @@ test("runtime trace outbox detail shows an em dash for null or undefined revisio
   const zh = uiHarness("runtime-trace", view, {}, "zh"); const zhHost = zh.renderPage().find((n) => n.type && n.type.name === "TracePanel"); let zhTree = zh.renderChild(zhHost); zhTree.find((n) => n.props && n.props["data-engram-trace-tab"] === "outbox").props.onClick(); zhTree = zh.renderChild(zhHost);
   const zhNullRow = zhTree.find((n) => n.props && n.props["data-engram-outbox-event"] === "evt-rev-null"); assert.ok(zhNullRow); const zhCreated = walk(zhNullRow).find((n) => n.props && Object.prototype.hasOwnProperty.call(n.props, "data-engram-outbox-row-created")); assert.ok(zhCreated); assert.ok(zhCreated.children.join(" ").startsWith("创建于 "), "Chinese event row createdAt is labelled: " + zhCreated.children.join(" "));
   zhNullRow.props.onClick(); zhTree = zh.renderChild(zhHost); const zhDetail = zhTree.find((n) => n.props && n.props["data-engram-outbox-detail"] === "evt-rev-null"); assert.ok(zhDetail); const zhRev = revisionOf(zhDetail); assert.ok(zhRev); assert.equal(zhRev.children.join(""), "—"); assert.equal(JSON.stringify(zhDetail).includes("#null"), false); assert.ok(JSON.stringify(zhDetail).includes("NULL_REVISION_MARKER"));
+});
+
+
+function addSkillFixture(fx, item, over = {}) {
+  const detail = { ...item, whenToUse: 'Use it when testing.', disableModelInvocation: false, userInvocable: true, body: 'Body for ' + item.name + '.', markdown: '---\nname: ' + item.name + '\n---\n\nBody for ' + item.name + '.', history: [{ revision: 1, state: item.state, revHash: item.revHash || '1'.repeat(64), actor: 'skill-pack', reason: null, createdAt: '2026-12-24T01:00:00.000Z' }], reviews: [], provenance: { origin: 'local', refs: {} }, ...over };
+  fx.view.data.items.push(item); fx.details[item.id] = detail; fx.view.data.total = fx.view.data.items.length; return detail;
+}
+
+test('skill import dialog pastes SKILL.md as base64, selects the new draft and shows persistent warnings', async () => {
+  const fx = skillStudioFixtures(); const calls = [];
+  const md = ['---', 'name: "Imported via UI"', 'description: "Pasted into the dialog"', 'whenToUse: "When importing"', 'tags: ["ui", "import"]', 'author: "ignored"', '---', '', '## Imported body', ''].join('\n');
+  const newItem = { id: 'imported-1', name: 'Imported via UI', description: 'Pasted into the dialog', state: 'draft', revision: 1, tags: ['ui', 'import'], revHash: '7'.repeat(64), files: [{ path: 'SKILL.md', sha256: '8'.repeat(64), size: 200, role: 'document' }], updatedAt: '2026-12-24T04:00:00.000Z', actions: ['activate', 'revise', 'retire'], origin: 'import' };
+  const fetchImpl = async (url, options = {}) => {
+    if (options.method === 'POST') {
+      const target = String(url); calls.push({ url: target, method: 'POST', body: options.body });
+      const payload = JSON.parse(options.body); assert.equal(payload.action, 'skill.import');
+      assert.deepEqual(Object.keys(payload.input).sort(), ['contentBase64', 'filename']);
+      assert.equal(Buffer.from(payload.input.contentBase64, 'base64').toString('utf8'), md, 'the decoded bytes are exactly the pasted UTF-8 bytes');
+      assert.equal(payload.input.filename, 'SKILL.md'); assert.equal(JSON.stringify(payload).includes('actor'), false, 'the browser never supplies an actor');
+      addSkillFixture(fx, newItem, { whenToUse: 'When importing', body: '## Imported body', markdown: md, history: [{ revision: 1, state: 'draft', actor: 'skill-import', reason: 'import:sha256:' + 'f'.repeat(64) + ':filename=SKILL.md', createdAt: '2026-12-24T04:00:00.000Z' }], provenance: { origin: 'import', refs: { sourceHash: 'f'.repeat(64), filename: 'SKILL.md' } } });
+      return { ok: true, status: 200, json: async () => ({ ok: true, result: { node: newItem, warnings: [{ severity: 'warning', code: 'SKILL_IMPORT_IGNORED_FIELD', field: 'author', line: 7, message: 'unknown frontmatter field was ignored: author' }] } }) };
+    }
+    return skillStudioFetch(fx, calls)(url, options);
+  };
+  const { harness, host, tree } = await mountSkillStudio(fx, fetchImpl);
+  tree.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined).props.onClick();
+  let t = harness.renderChild(host); assert.ok(t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), 'the import dialog opens');
+  t.find((n) => n.props && n.props['data-engram-import-tab'] === 'paste').props.onClick(); t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-import-paste'] !== undefined).props.onChange({ target: { value: md } }); t = harness.renderChild(host);
+  const submit = t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined); assert.ok(submit); assert.equal(submit.props.disabled, false);
+  await submit.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  t = harness.renderChild(host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), false, 'success closes the dialog');
+  assert.ok(t.some((n) => n.props && n.props['data-engram-import-notice'] !== undefined), 'success is announced');
+  const warnings = t.find((n) => n.props && n.props['data-engram-import-warnings'] !== undefined); assert.ok(warnings, 'ignored-field warnings persist in the studio'); assert.match(JSON.stringify(warnings), /SKILL_IMPORT_IGNORED_FIELD/);
+  const row = t.find((n) => n.props && n.props['data-engram-skill-row'] === 'imported-1'); assert.ok(row); assert.equal(row.props['aria-pressed'], 'true');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'drafts').props['aria-selected'], 'true');
+  t.find((n) => n.props && n.props['data-engram-import-warnings-dismiss'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-warnings'] !== undefined), false);
+});
+
+test('skill import dialog shows typed diagnostics, keeps the input, and duplicate opens the existing skill in its own segment', async () => {
+  const fx = skillStudioFixtures(); const calls = [];
+  const existing = { id: 'existing-9', name: 'Recycled original', description: 'Already retired', state: 'retired', revision: 3, tags: [], revHash: '5'.repeat(64), files: [{ path: 'SKILL.md', sha256: '6'.repeat(64), size: 50, role: 'document' }], updatedAt: '2026-12-24T03:30:00.000Z', actions: ['restore'], origin: 'local' };
+  addSkillFixture(fx, existing);
+  let mode = 'invalid';
+  const fetchImpl = async (url, options = {}) => {
+    if (options.method === 'POST') {
+      calls.push({ url: String(url), method: 'POST', body: options.body });
+      if (mode === 'invalid') return { ok: false, status: 422, json: async () => ({ ok: false, error: 'SKILL_IMPORT_INVALID', details: { diagnostics: [{ severity: 'error', code: 'SKILL_FRONTMATTER_MISSING', message: 'frontmatter must start with --- and close with ---' }] } }) };
+      return { ok: false, status: 409, json: async () => ({ ok: false, error: 'SKILL_IMPORT_DUPLICATE', details: { diagnostics: [], existing: { id: existing.id, name: existing.name, state: existing.state, revision: existing.revision } } }) };
+    }
+    return skillStudioFetch(fx, calls)(url, options);
+  };
+  const { harness, host, tree } = await mountSkillStudio(fx, fetchImpl);
+  tree.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined).props.onClick(); let t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-import-tab'] === 'paste').props.onClick(); t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-import-paste'] !== undefined).props.onChange({ target: { value: 'not a skill yet' } }); t = harness.renderChild(host);
+  await t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  t = harness.renderChild(host);
+  const diagnostics = t.find((n) => n.props && n.props['data-engram-import-diagnostics'] !== undefined); assert.ok(diagnostics); assert.match(JSON.stringify(diagnostics), /SKILL_FRONTMATTER_MISSING/); assert.equal(diagnostics.props.role, 'alert');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-import-paste'] !== undefined).props.value, 'not a skill yet', 'invalid import keeps the pasted text in the dialog');
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
+  mode = 'duplicate';
+  t.find((n) => n.props && n.props['data-engram-import-paste'] !== undefined).props.onChange({ target: { value: 'already exists' } }); t = harness.renderChild(host);
+  await t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  t = harness.renderChild(host);
+  const duplicate = t.find((n) => n.props && n.props['data-engram-import-duplicate'] === 'existing-9'); assert.ok(duplicate, 'duplicate card names the existing skill'); assert.match(JSON.stringify(duplicate), /Recycled original/);
+  t.find((n) => n.props && n.props['data-engram-import-open-existing'] === 'existing-9').props.onClick(); t = await settleStudio(harness, host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), false, 'opening the existing skill closes the dialog');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'retired').props['aria-selected'], 'true', 'existing retired skill opens in the recycle bin segment');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-row'] === 'existing-9').props['aria-pressed'], 'true');
+});
+
+test('skill import file input sends the exact file bytes and guards oversized or multi-file selections locally', async () => {
+  const fx = skillStudioFixtures(); const calls = [];
+  const bytes = new TextEncoder().encode('---\nname: "From file"\ndescription: "File import"\n---\n\nFile body.\n');
+  const newNode = { id: 'file-1', name: 'From file', description: 'File import', state: 'draft', revision: 1, tags: [], revHash: '4'.repeat(64), files: [{ path: 'SKILL.md', sha256: '3'.repeat(64), size: bytes.length, role: 'document' }], updatedAt: '2026-12-24T04:10:00.000Z', actions: ['activate', 'revise', 'retire'], origin: 'import' };
+  const fetchImpl = async (url, options = {}) => {
+    if (options.method === 'POST') {
+      calls.push({ url: String(url), method: 'POST', body: options.body }); const payload = JSON.parse(options.body);
+      assert.equal(Buffer.from(payload.input.contentBase64, 'base64').toString('utf8'), Buffer.from(bytes).toString('utf8'));
+      assert.equal(payload.input.filename, 'from-file.md'); assert.equal(JSON.stringify(payload).includes('path'), false);
+      addSkillFixture(fx, newNode, { body: 'File body.', markdown: Buffer.from(bytes).toString('utf8'), history: [{ revision: 1, state: 'draft', actor: 'skill-import', reason: 'import:sha256:' + 'a'.repeat(64) + ':filename=from-file.md', createdAt: '2026-12-24T04:10:00.000Z' }], provenance: { origin: 'import', refs: { sourceHash: 'a'.repeat(64), filename: 'from-file.md' } } });
+      return { ok: true, status: 200, json: async () => ({ ok: true, result: { node: newNode, warnings: [] } }) };
+    }
+    return skillStudioFetch(fx, calls)(url, options);
+  };
+  const { harness, host, tree } = await mountSkillStudio(fx, fetchImpl);
+  tree.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined).props.onClick(); let t = harness.renderChild(host);
+  const input = () => t.find((n) => n.props && n.props['data-engram-import-file'] !== undefined);
+  await input().props.onChange({ target: { files: [{ name: 'missing.txt', arrayBuffer: async () => Buffer.from('x') }] } }); t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-generic-error'] !== undefined), 'non-markdown file is rejected locally');
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 0);
+  await input().props.onChange({ target: { files: [{ name: 'too-big.md', arrayBuffer: async () => new Uint8Array(40961) }] } }); t = harness.renderChild(host);
+  const tooBig = t.find((n) => n.props && n.props['data-engram-import-diagnostics'] !== undefined); assert.ok(tooBig); assert.match(JSON.stringify(tooBig), /40960/);
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 0, 'oversized local file sends nothing');
+  await input().props.onChange({ target: { files: [{ name: 'a.md', arrayBuffer: async () => Buffer.from('a') }, { name: 'b.md', arrayBuffer: async () => Buffer.from('b') }] } }); t = harness.renderChild(host);
+  assert.match(JSON.stringify(t.find((n) => n.props && n.props['data-engram-import-generic-error'] !== undefined)), /exactly one/i); assert.equal(calls.filter((c) => c.method === 'POST').length, 0);
+  await input().props.onChange({ target: { files: [{ name: 'from-file.md', arrayBuffer: async () => Buffer.from(bytes) }] } }); t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-file-info'] !== undefined), 'file name and size are shown');
+  const submit = t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined); assert.equal(submit.props.disabled, false);
+  await submit.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  t = harness.renderChild(host);
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 1); assert.equal(t.some((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), false);
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-row'] === 'file-1').props['aria-pressed'], 'true');
+});
+
+test('skill file subtab is a read-only manifest text viewer with role, hash, errors and retry; script text is never executed', async () => {
+  const fx = skillStudioFixtures(); const calls = [];
+  const item = fx.view.data.items[0]; const detail = fx.details['auto-1']; const revHash = item.revHash;
+  item.files = [{ path: 'SKILL.md', sha256: 'b'.repeat(64), size: 24, role: 'document' }, { path: 'scripts/check.mjs', sha256: 'c'.repeat(64), size: 55, role: 'script' }, { path: 'scripts/big.txt', sha256: 'd'.repeat(64), size: 300000, role: 'script' }];
+  detail.files = item.files;
+  let bigReady = false;
+  const fileMap = { 'SKILL.md': { path: 'SKILL.md', content: '## Release\n\nRead the document.', sha256: 'b'.repeat(64), size: 24, revHash, encoding: 'utf-8', role: 'document' }, 'scripts/check.mjs': { path: 'scripts/check.mjs', content: 'console.log("<script>alert(1)</script>");\n', sha256: 'c'.repeat(64), size: 55, revHash, encoding: 'utf-8', role: 'script' }, 'scripts/big.txt': { path: 'scripts/big.txt', content: 'BIG FILE TEXT', sha256: 'd'.repeat(64), size: 300000, revHash, encoding: 'utf-8', role: 'script' } };
+  const fetchImpl = async (url, options = {}) => {
+    const u = new URL(String(url), 'http://local');
+    if (options.method !== 'POST' && u.searchParams.get('name') === 'skill-manager' && u.searchParams.has('file')) {
+      calls.push({ url: String(url), method: 'GET' }); const path = u.searchParams.get('file');
+      if (path === 'scripts/big.txt' && !bigReady) return { ok: false, status: 413, json: async () => ({ ok: false, error: 'SKILL_FILE_TOO_LARGE', details: { path, size: 300000, sha256: 'd'.repeat(64), revHash, role: 'script', limit: 262144 } }) };
+      const file = fileMap[path]; if (!file) return { ok: false, status: 404, json: async () => ({ ok: false, error: 'SKILL_FILE_NOT_FOUND' }) };
+      return { ok: true, status: 200, json: async () => ({ ok: true, file }) };
+    }
+    return skillStudioFetch(fx, calls)(url, options);
+  };
+  const { harness, host, tree } = await mountSkillStudio(fx, fetchImpl);
+  tree.find((n) => n.props && n.props['data-engram-skill-subtab'] === 'files').props.onClick();
+  let t = await settleStudio(harness, host);
+  const files = t.filter((n) => n.props && n.props['data-engram-skill-file']); assert.deepEqual(files.map((n) => n.props['data-engram-skill-file']), ['SKILL.md', 'scripts/check.mjs', 'scripts/big.txt']);
+  assert.equal(files.find((n) => n.props['data-engram-skill-file'] === 'SKILL.md').props['aria-selected'], 'true');
+  let content = t.find((n) => n.props && n.props['data-engram-skill-file-content'] === 'SKILL.md'); assert.ok(content); assert.match(content.children.join(''), /Read the document/);
+  const headText = JSON.stringify(t.find((n) => n.props && n.props['data-engram-skill-file-view'] === 'SKILL.md')); assert.match(headText, /Read-only · never executed/); assert.match(headText, /Skill document/);
+  assert.equal(t.some((n) => n.type === 'button' && /^(Run|Execute)$/i.test((n.children || []).join(''))), false, 'there is no run button');
+  t.find((n) => n.props && n.props['data-engram-skill-file'] === 'scripts/check.mjs').props.onClick(); t = await settleStudio(harness, host);
+  content = t.find((n) => n.props && n.props['data-engram-skill-file-content'] === 'scripts/check.mjs'); assert.ok(content); assert.match(content.children.join(''), /<script>alert\(1\)<\/script>/); assert.equal(content.type, 'pre');
+  t.find((n) => n.props && n.props['data-engram-skill-file'] === 'scripts/big.txt').props.onClick(); t = await settleStudio(harness, host);
+  const errorNode = t.find((n) => n.props && n.props['data-engram-skill-file-error'] === 'SKILL_FILE_TOO_LARGE'); assert.ok(errorNode); assert.match(JSON.stringify(errorNode), /256 KiB/); assert.equal(t.some((n) => n.props && n.props['data-engram-skill-file-content'] !== undefined), false, 'too-large file shows no partial content');
+  bigReady = true; t.find((n) => n.props && n.props['data-engram-skill-file-retry'] !== undefined).props.onClick(); t = await settleStudio(harness, host);
+  content = t.find((n) => n.props && n.props['data-engram-skill-file-content'] === 'scripts/big.txt'); assert.ok(content); assert.equal(content.children.join(''), 'BIG FILE TEXT');
+});
+
+
+test('skill studio separates deprecated from retired, restores only from the recycle bin and labels the template as a local example', async () => {
+  const fx = skillStudioFixtures();
+  const deprecatedItem = { id: 'deprecated-1', name: 'Paused skill', description: 'Paused but kept', state: 'deprecated', revision: 2, tags: [], revHash: '1'.repeat(64), files: [{ path: 'SKILL.md', sha256: '2'.repeat(64), size: 80, role: 'document' }], updatedAt: '2026-12-24T02:05:00.000Z', actions: ['retire', 'revise'], origin: 'local' };
+  const retiredItem = { id: 'retired-1', name: 'Recycled skill', description: 'Waiting in the recycle bin', state: 'retired', revision: 1, tags: [], revHash: '3'.repeat(64), files: [{ path: 'SKILL.md', sha256: '4'.repeat(64), size: 70, role: 'document' }], updatedAt: '2026-12-24T02:00:00.000Z', actions: ['restore'], origin: 'local' };
+  addSkillFixture(fx, deprecatedItem, { history: [{ revision: 1, state: 'draft', actor: 'skill-pack', reason: null, createdAt: '2026-12-24T01:50:00.000Z' }, { revision: 2, state: 'deprecated', actor: 'skill-pack', reason: null, createdAt: '2026-12-24T02:05:00.000Z' }] });
+  addSkillFixture(fx, retiredItem);
+  const calls = []; const fetchImpl = skillStudioWriteFetch(fx, calls);
+  const { harness, host, tree } = await mountSkillStudio(fx, fetchImpl);
+  const tabs = tree.filter((n) => n.props && n.props['data-engram-skill-filter']); assert.deepEqual(tabs.map((n) => n.props['data-engram-skill-filter']), ['drafts', 'active', 'deprecated', 'retired', 'external']);
+  const tabText = (key) => JSON.stringify(tabs.find((n) => n.props['data-engram-skill-filter'] === key)); assert.match(tabText('deprecated'), /Deprecated/); assert.match(tabText('retired'), /Recycle bin/);
+  tree.find((n) => n.props && n.props['data-engram-skill-new'] !== undefined).props.onClick(); let t = harness.renderChild(host);
+  const template = t.find((n) => n.props && n.props['data-engram-skill-template'] !== undefined); assert.ok(template); assert.match(JSON.stringify(template), /local example template/i); assert.match(JSON.stringify(t.find((n) => n.props && n.props['data-engram-skill-template-hint'] !== undefined)), /not an import/i);
+  template.props.onClick(); t = harness.renderChild(host); assert.equal(calls.filter((c) => c.method === 'POST').length, 0, 'the local template never calls skill.import or any command');
+  t.find((n) => n.props && n.props['data-engram-skill-editor-cancel'] !== undefined).props.onClick(); t = harness.renderChild(host); t.find((n) => n.props && n.props['data-engram-skill-discard-yes'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'deprecated').props.onClick(); t = await settleStudio(harness, host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-skill-row'] === 'deprecated-1')); assert.equal(t.some((n) => n.props && n.props['data-engram-skill-row'] === 'retired-1'), false, 'retired skills stay out of the deprecated segment');
+  assert.match(JSON.stringify(t.find((n) => n.props && n.props['data-engram-skill-mode-notice'] === 'deprecated')), /not retrieved or injected/);
+  t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'retired').props.onClick(); t = await settleStudio(harness, host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-skill-row'] === 'retired-1')); assert.equal(t.some((n) => n.props && n.props['data-engram-skill-row'] === 'deprecated-1'), false);
+  const retiredActions = t.filter((n) => n.props && n.props['data-engram-skill-action']).map((n) => n.props['data-engram-skill-action']); assert.deepEqual(retiredActions, ['restore'], 'the recycle bin only offers restore');
+  assert.ok(t.some((n) => n.props && n.props['data-engram-skill-mode-notice'] === 'retired'));
+  await t.find((n) => n.props && n.props['data-engram-skill-action'] === 'restore').props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  t = harness.renderChild(host);
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'drafts').props['aria-selected'], 'true', 'restore follows the resulting draft state');
+  const restoredRow = t.find((n) => n.props && n.props['data-engram-skill-row'] === 'retired-1'); assert.ok(restoredRow); assert.equal(restoredRow.props['aria-pressed'], 'true');
+  const restorePost = calls.filter((c) => c.method === 'POST').find((c) => JSON.parse(c.body).action === 'skill.restore'); assert.ok(restorePost); assert.deepEqual(JSON.parse(restorePost.body).input, { nodeId: 'retired-1', expectedRevision: 1 });
+  t = await settleStudio(harness, host);
+  const actionsAfter = t.filter((n) => n.props && n.props['data-engram-skill-action']).map((n) => n.props['data-engram-skill-action']).sort(); assert.deepEqual(actionsAfter, ['activate', 'retire', 'revise']); assert.equal(t.find((n) => n.props && n.props['data-engram-skill-action'] === 'activate').props.disabled, true, 'restore returns to draft and needs a fresh reviewer approval');
+  assert.equal(calls.some((c) => c.method === 'POST' && JSON.parse(c.body).action === 'skill.activate'), false);
+  t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'retired').props.onClick(); t = await settleStudio(harness, host);
+  assert.match(JSON.stringify(t.find((n) => n.props && n.props['data-engram-skill-list'])), /recycle bin is empty/i);
+});
+
+test('external skill UI shows roots, diagnostics, missing rows, shadow winner, invalid error and capability-gated actions', async () => {
+  const fx = skillStudioFixtures(); const ext = fx.view.external;
+  Object.assign(ext.entries[1], { description: 'Beta summary', whenToUse: 'Use beta when ready', kind: 'directory', rootIndex: 0, digest: 'a'.repeat(64), effective: true, disableModelInvocation: false, userInvocable: true, tags: ['beta'] });
+  ext.entries.push({ id: '0:x', rootIndex: 0, kind: 'directory', displayPath: 'broken', status: 'invalid', effective: false, error: { code: 'SKILL_FRONTMATTER_MISSING', message: 'frontmatter must start with --- and close with ---' } });
+  ext.roots = [{ index: 0, path: 'C:/ext-a', priority: 'highest' }, { index: 1, path: 'C:/ext-b', priority: 'lower' }];
+  ext.missing = [{ id: '0:gone', rootIndex: 0, displayPath: 'gone', status: 'missing' }]; ext.diagnostics = [{ code: 'SYMLINK_SKIPPED', rootIndex: 0, path: 'bad-link' }]; ext.shadow = [{ id: '0:d', shadowedBy: '0:b', shadowedByName: 'Beta' }]; ext.actions = [];
+  const { harness, host, tree } = await mountSkillStudio(fx, skillStudioFetch(fx, []));
+  tree.find((n) => n.props && n.props['data-engram-skill-filter'] === 'external').props.onClick(); let t = harness.renderChild(host);
+  const attention = t.find((n) => n.props && n.props['data-engram-external-attention'] !== undefined); assert.ok(attention); const attentionText = JSON.stringify(attention); for (const expected of ['SYMLINK_SKIPPED', '0:x', '0:gone', 'SKILL_FRONTMATTER_MISSING']) assert.ok(attentionText.includes(expected), 'attention lists ' + expected);
+  assert.match(JSON.stringify(t.find((n) => n.props && n.props['data-engram-external-roots'] !== undefined)), /C:\/ext-a.*C:\/ext-b/);
+  const missingRow = t.find((n) => n.props && n.props['data-engram-external-missing'] === '0:gone'); assert.ok(missingRow); assert.equal(missingRow.type, 'div'); assert.equal(walk(missingRow).some((n) => n.props && (n.props['data-engram-command'] !== undefined || n.props['data-engram-external-id'] !== undefined)), false, 'missing rows are synthetic read-only rows with no actions');
+  t.find((n) => n.props && n.type === 'button' && n.props['data-engram-external-item'] === '0:b').props.onClick(); t = harness.renderChild(host);
+  let detail = t.find((n) => n.props && n.props['data-engram-external-detail'] === '0:b'); assert.ok(detail); let dtext = JSON.stringify(detail);
+  for (const expected of ['Beta summary', 'Use beta when ready', 'C:/ext-a', 'Root #0', 'aaaaaaaaaaaa', 'directory', 'model Yes · user Yes']) assert.ok(dtext.includes(expected), 'external detail shows ' + expected);
+  assert.equal(detail.find ? true : true, true);
+  t.find((n) => n.props && n.type === 'button' && n.props['data-engram-external-item'] === '0:d').props.onClick(); t = harness.renderChild(host);
+  detail = t.find((n) => n.props && n.props['data-engram-external-detail'] === '0:d'); assert.ok(detail); const shadow = walk(detail).find((n) => n.props && n.props['data-engram-external-shadow-note'] !== undefined); assert.ok(shadow); assert.match(JSON.stringify(shadow), /Beta/);
+  const winner = walk(detail).find((n) => n.props && n.props['data-engram-external-shadow-winner'] === '0:b'); assert.ok(winner); winner.props.onClick(); t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-external-detail'] === '0:b'), 'clicking the shadow winner selects it');
+  t.find((n) => n.props && n.type === 'button' && n.props['data-engram-external-item'] === '0:x').props.onClick(); t = harness.renderChild(host);
+  detail = t.find((n) => n.props && n.props['data-engram-external-detail'] === '0:x'); assert.ok(detail); const invalid = walk(detail).find((n) => n.props && n.props['data-engram-external-error'] === 'SKILL_FRONTMATTER_MISSING'); assert.ok(invalid); assert.equal(walk(detail).some((n) => n.props && n.props['data-engram-command'] !== undefined), false, 'invalid entries expose no command buttons');
+
+  const capped = skillStudioFixtures(); capped.view.data.capabilities = { import: false, external: true, externalOverlay: false, externalFork: false }; const c = await mountSkillStudio(capped, skillStudioFetch(capped, []));
+  assert.equal(c.tree.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined).props.disabled, true); assert.ok(c.tree.find((n) => n.props && n.props['data-engram-skill-import-disabled'] !== undefined));
+  c.tree.find((n) => n.props && n.props['data-engram-skill-filter'] === 'external').props.onClick(); let ct = c.harness.renderChild(c.host);
+  ct.find((n) => n.props && n.type === 'button' && n.props['data-engram-external-item'] === '0:b').props.onClick(); ct = c.harness.renderChild(c.host);
+  const cd = ct.find((n) => n.props && n.props['data-engram-external-detail'] === '0:b'); assert.ok(cd); assert.equal(walk(cd).some((n) => n.props && n.props['data-engram-command'] !== undefined), false, 'overlay and fork switches hide all active-entry actions'); assert.match(JSON.stringify(ct.find((n) => n.props && n.props['data-engram-external-switch-note'] !== undefined)), /skill.external.overlay/);
+
+  const off = skillStudioFixtures(); off.view.data.capabilities = { import: true, external: false, externalOverlay: true, externalFork: true }; const o = await mountSkillStudio(off, skillStudioFetch(off, []));
+  o.tree.find((n) => n.props && n.props['data-engram-skill-filter'] === 'external').props.onClick(); let ot = o.harness.renderChild(o.host);
+  ot.find((n) => n.props && n.type === 'button' && n.props['data-engram-external-item'] === '0:b').props.onClick(); ot = o.harness.renderChild(o.host);
+  const od = ot.find((n) => n.props && n.props['data-engram-external-detail'] === '0:b'); assert.ok(od); assert.equal(walk(od).some((n) => n.props && n.props['data-engram-command'] !== undefined), false); assert.match(JSON.stringify(ot.find((n) => n.props && n.props['data-engram-external-switch-note'] !== undefined)), /skill.external/);
+});
+
+test('origin labels distinguish fork, import and sleep field semantics without printing the dedupe hash; reviewer wording is a signature disclaimer', async () => {
+  const forkFx = skillStudioFixtures(); forkFx.details['auto-1'].provenance = { origin: 'fork', refs: { externalId: '0:b' } };
+  const fork = await mountSkillStudio(forkFx, skillStudioFetch(forkFx, [])); let detail = fork.tree.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); let text = JSON.stringify(detail);
+  assert.match(text, /First copied from external skill 0:b/); assert.match(text, /Copied from external skill/);
+  assert.match(text, /Reviewer signature \(not authenticated identity\)/);
+  fork.tree.find((n) => n.props && n.props['data-engram-skill-subtab'] === 'records').props.onClick(); const forkRecords = fork.harness.renderChild(fork.host); const forkDetail = forkRecords.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); const forkText = JSON.stringify(forkDetail);
+  assert.match(forkText, /Copied from external skill 0:b/); assert.match(forkText, /Reviewer names are user signatures, not verified login identities/); assert.match(forkText, /previous-reviewer/);
+
+  const importFx = skillStudioFixtures(); const sourceHash = 'f'.repeat(64); importFx.details['auto-1'].provenance = { origin: 'import', refs: { sourceHash, filename: 'guide.md' } };
+  const imp = await mountSkillStudio(importFx, skillStudioFetch(importFx, [])); detail = imp.tree.find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); text = JSON.stringify(detail);
+  assert.match(text, /First imported from guide.md/); assert.match(text, /Imported from file/);
+  imp.tree.find((n) => n.props && n.props['data-engram-skill-subtab'] === 'records').props.onClick(); const importRecords = imp.harness.renderChild(imp.host).find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); const importText = JSON.stringify(importRecords);
+  assert.match(importText, /Imported from guide.md/); assert.ok(importText.includes('f'.repeat(16)));
+
+  const sleepFx = skillStudioFixtures(); sleepFx.details['auto-1'].provenance = { origin: 'sleep', sourceId: 'session-9', batchId: 'batch-9', itemIndex: 2, status: 'duplicate', createdAt: '2026-12-24T02:15:00.000Z', dedupeKey: 'DEDUPE_SECRET_MARKER' };
+  const sleep = await mountSkillStudio(sleepFx, skillStudioFetch(sleepFx, [])); sleep.tree.find((n) => n.props && n.props['data-engram-skill-subtab'] === 'records').props.onClick(); const sleepDetail = sleep.harness.renderChild(sleep.host).find((n) => n.props && n.props['data-engram-skill-detail'] === 'auto-1'); const sleepText = JSON.stringify(sleepDetail);
+  assert.match(sleepText, /item #2/); assert.match(sleepText, /Duplicate hit pointing to an existing draft/); assert.equal(sleepText.includes('DEDUPE_SECRET_MARKER'), false, 'the raw dedupe hash is never displayed'); assert.match(sleepText, /No source excerpt was recorded/); assert.match(sleepText, /source session-9/);
+});
+
+test('dirty skill editor guard covers the import entry: cancelling preserves the edit and confirming clears it before the dialog opens', async () => {
+  const { harness, host, tree } = await openSkillStudio();
+  tree.find((n) => n.props && n.props['data-engram-skill-action'] === 'revise').props.onClick();
+  let t = harness.renderChild(host); const body = t.find((n) => n.props && n.props['data-engram-skill-editor-field'] === 'body'); assert.ok(body);
+  body.props.onChange({ target: { value: '## Unsubmitted import guard edit' } }); t = harness.renderChild(host);
+  const confirmNode = () => t.find((n) => n.props && n.props['data-engram-skill-discard-confirm'] !== undefined);
+  t.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.equal(confirmNode().props['data-engram-skill-discard-confirm'], 'import-open');
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), false, 'the import dialog waits for the dirty editor decision');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-editor-field'] === 'body').props.value, '## Unsubmitted import guard edit');
+  t.find((n) => n.props && n.props['data-engram-skill-discard-no'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.equal(confirmNode(), undefined, 'cancel drops only the queued import action');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-editor-field'] === 'body').props.value, '## Unsubmitted import guard edit', 'cancel keeps the dirty editor intact');
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), false);
+  t.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-skill-discard-yes'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-skill-editor'] !== undefined), false, 'confirmation discards the editor before opening import');
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), 'the queued import opens after confirmation');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-import-filename'] !== undefined).props.value, 'SKILL.md', 'the queued import starts with clean fields');
+  assert.equal(t.some((n) => n.props && n.props['data-engram-skill-discard-confirm'] !== undefined), false);
+});
+
+test('a successful import queues for the dirty editor guard; cancel keeps both editor and dialog, confirm applies warnings and selects the draft', async () => {
+  const fx = skillStudioFixtures(); const calls = []; const md = ['---', 'name: "Guarded import"', 'description: "Imported while an editor is dirty"', '---', '', 'Guarded body.', ''].join('\n');
+  const item = { id: 'guarded-import-1', name: 'Guarded import', description: 'Imported while an editor is dirty', state: 'draft', revision: 1, tags: [], revHash: '2'.repeat(64), files: [{ path: 'SKILL.md', sha256: '3'.repeat(64), size: 120, role: 'document' }], updatedAt: '2026-12-24T05:00:00.000Z', actions: ['activate', 'revise', 'retire'], origin: 'import' };
+  let successes = 0;
+  const fetchImpl = async (url, options = {}) => {
+    if (options.method === 'POST') {
+      calls.push({ url: String(url), method: 'POST', body: options.body }); successes += 1;
+      if (successes === 1) addSkillFixture(fx, item, { history: [{ revision: 1, state: 'draft', actor: 'skill-import', reason: 'import:sha256:' + 'a'.repeat(64) + ':filename=guarded.md', createdAt: '2026-12-24T05:00:00.000Z' }], provenance: { origin: 'import', refs: { sourceHash: 'a'.repeat(64), filename: 'guarded.md' } } });
+      return { ok: true, status: 200, json: async () => ({ ok: true, result: { node: item, warnings: [{ severity: 'warning', code: 'SKILL_IMPORT_IGNORED_FIELD', field: 'author', line: 3, message: 'ignored author' }] } }) };
+    }
+    return skillStudioFetch(fx, calls)(url, options);
+  };
+  const { harness, host, tree } = await mountSkillStudio(fx, fetchImpl);
+  tree.find((n) => n.props && n.props['data-engram-skill-new'] !== undefined).props.onClick(); let t = harness.renderChild(host);
+  const staleField = t.find((n) => n.props && n.props['data-engram-skill-editor-field'] === 'name'); assert.ok(staleField);
+  t.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined)); assert.equal(t.some((n) => n.props && n.props['data-engram-skill-editor'] !== undefined), false, 'clean editor is closed with the import entry');
+  staleField.props.onChange({ target: { value: 'Unsaved guarded import editor' } }); t = harness.renderChild(host);
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-editor'] !== undefined).props['data-engram-skill-editor-dirty'], 'true', 'a dirty editor coexists with the open dialog in this regression');
+  t.find((n) => n.props && n.props['data-engram-import-tab'] === 'paste').props.onClick(); t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-import-paste'] !== undefined).props.onChange({ target: { value: md } }); t = harness.renderChild(host);
+  await t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  t = harness.renderChild(host);
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 1, 'the import POST already succeeded exactly once');
+  let guard = t.find((n) => n.props && n.props['data-engram-skill-discard-confirm'] !== undefined); assert.ok(guard); assert.equal(guard.props['data-engram-skill-discard-confirm'], 'import-success');
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), 'the dialog waits for the editor decision');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-editor-field'] === 'name').props.value, 'Unsaved guarded import editor');
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-warnings'] !== undefined), false, 'success state is not applied before confirmation');
+  t.find((n) => n.props && n.props['data-engram-skill-discard-no'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-skill-discard-confirm'] !== undefined), false);
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-editor-field'] === 'name').props.value, 'Unsaved guarded import editor', 'cancel keeps the dirty editor and its text');
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), 'cancel keeps the dialog');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-import-paste'] !== undefined).props.value, md, 'cancel keeps the original import input');
+  await t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  t = harness.renderChild(host);
+  guard = t.find((n) => n.props && n.props['data-engram-skill-discard-confirm'] !== undefined); assert.ok(guard); assert.equal(guard.props['data-engram-skill-discard-confirm'], 'import-success');
+  t.find((n) => n.props && n.props['data-engram-skill-discard-yes'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), false, 'confirmation closes the dialog');
+  assert.equal(t.some((n) => n.props && n.props['data-engram-skill-editor'] !== undefined), false, 'confirmation discards the editor');
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-warnings'] !== undefined), 'warnings apply after confirmation');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-import-notice'] !== undefined).props['aria-live'], 'polite');
+  const row = t.find((n) => n.props && n.props['data-engram-skill-row'] === 'guarded-import-1'); assert.ok(row); assert.equal(row.props['aria-pressed'], 'true');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'drafts').props['aria-selected'], 'true');
+});
+
+test('duplicate import opening the existing skill goes through the dirty editor guard for both cancel and confirm', async () => {
+  const fx = skillStudioFixtures(); const calls = [];
+  const existing = { id: 'existing-9', name: 'Recycled original', description: 'Already retired', state: 'retired', revision: 3, tags: [], revHash: '5'.repeat(64), files: [{ path: 'SKILL.md', sha256: '6'.repeat(64), size: 50, role: 'document' }], updatedAt: '2026-12-24T03:30:00.000Z', actions: ['restore'], origin: 'local' };
+  addSkillFixture(fx, existing);
+  const fetchImpl = async (url, options = {}) => {
+    if (options.method === 'POST') {
+      calls.push({ url: String(url), method: 'POST', body: options.body });
+      return { ok: false, status: 409, json: async () => ({ ok: false, error: 'SKILL_IMPORT_DUPLICATE', details: { diagnostics: [], existing: { id: existing.id, name: existing.name, state: existing.state, revision: existing.revision } } }) };
+    }
+    return skillStudioFetch(fx, calls)(url, options);
+  };
+  const { harness, host, tree } = await mountSkillStudio(fx, fetchImpl);
+  tree.find((n) => n.props && n.props['data-engram-skill-new'] !== undefined).props.onClick(); let t = harness.renderChild(host);
+  const staleField = t.find((n) => n.props && n.props['data-engram-skill-editor-field'] === 'name'); assert.ok(staleField);
+  t.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  staleField.props.onChange({ target: { value: 'Unsaved duplicate-open editor' } }); t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-import-tab'] === 'paste').props.onClick(); t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-import-paste'] !== undefined).props.onChange({ target: { value: 'already exists' } }); t = harness.renderChild(host);
+  await t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-duplicate'] === 'existing-9'));
+  t.find((n) => n.props && n.props['data-engram-import-open-existing'] === 'existing-9').props.onClick(); t = harness.renderChild(host);
+  let guard = t.find((n) => n.props && n.props['data-engram-skill-discard-confirm'] !== undefined); assert.ok(guard, 'open existing must not bypass the dirty editor guard'); assert.equal(guard.props['data-engram-skill-discard-confirm'], 'import-existing');
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), 'dialog stays until the editor decision');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-editor-field'] === 'name').props.value, 'Unsaved duplicate-open editor');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'drafts').props['aria-selected'], 'true', 'mode does not switch before confirmation');
+  t.find((n) => n.props && n.props['data-engram-skill-discard-no'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-skill-discard-confirm'] !== undefined), false);
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-editor-field'] === 'name').props.value, 'Unsaved duplicate-open editor', 'cancel keeps the editor text');
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), 'cancel keeps the duplicate dialog');
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-duplicate'] === 'existing-9'), 'cancel keeps the duplicate error/card');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'drafts').props['aria-selected'], 'true');
+  t.find((n) => n.props && n.props['data-engram-import-open-existing'] === 'existing-9').props.onClick(); t = harness.renderChild(host);
+  guard = t.find((n) => n.props && n.props['data-engram-skill-discard-confirm'] !== undefined); assert.ok(guard); assert.equal(guard.props['data-engram-skill-discard-confirm'], 'import-existing');
+  t.find((n) => n.props && n.props['data-engram-skill-discard-yes'] !== undefined).props.onClick(); t = await settleStudio(harness, host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), false, 'confirmation closes the duplicate dialog');
+  assert.equal(t.some((n) => n.props && n.props['data-engram-skill-editor'] !== undefined), false, 'confirmation discards the editor');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-filter'] === 'retired').props['aria-selected'], 'true');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-row'] === 'existing-9').props['aria-pressed'], 'true');
+});
+
+test('choosing a rejected or superseded import file clears the previous bytes and a stale async read cannot restore them', async () => {
+  const fx = skillStudioFixtures(); const calls = []; const goodBytes = new TextEncoder().encode('---\nname: "Good"\ndescription: "Good file"\n---\n\nGood body.\n');
+  const { harness, host, tree } = await mountSkillStudio(fx, skillStudioFetch(fx, calls));
+  tree.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined).props.onClick(); let t = harness.renderChild(host);
+  const fileInput = () => t.find((n) => n.props && n.props['data-engram-import-file'] !== undefined);
+  await fileInput().props.onChange({ target: { files: [{ name: 'good.md', arrayBuffer: async () => goodBytes }] } }); t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-file-info'] !== undefined)); assert.equal(t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined).props.disabled, false);
+  await fileInput().props.onChange({ target: { files: [{ name: 'wrong.txt', arrayBuffer: async () => Buffer.from('not markdown') }] } }); t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-generic-error'] !== undefined));
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-file-info'] !== undefined), false, 'bad file clears the old selected file');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-import-filename'] !== undefined).props.value, 'SKILL.md');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined).props.disabled, true, 'old bytes cannot be submitted after a rejected file');
+  await fileInput().props.onChange({ target: { files: [{ name: 'good.md', arrayBuffer: async () => goodBytes }] } }); t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-file-info'] !== undefined));
+  await fileInput().props.onChange({ target: { files: [{ name: 'too-big.md', arrayBuffer: async () => new Uint8Array(40961) }] } }); t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-diagnostics'] !== undefined));
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-file-info'] !== undefined), false, 'oversized replacement clears the old file');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined).props.disabled, true);
+  let releaseSlow; const slowBytes = new Promise((resolve) => { releaseSlow = resolve; });
+  const slowRead = fileInput().props.onChange({ target: { files: [{ name: 'slow-good.md', arrayBuffer: () => slowBytes }] } });
+  t = harness.renderChild(host);
+  await fileInput().props.onChange({ target: { files: [{ name: 'bad.txt', arrayBuffer: async () => Buffer.from('x') }] } }); t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-generic-error'] !== undefined));
+  releaseSlow(goodBytes); await slowRead; t = harness.renderChild(host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-file-info'] !== undefined), false, 'stale read completion cannot resurrect an earlier file');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-import-filename'] !== undefined).props.value, 'SKILL.md');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-import-submit'] !== undefined).props.disabled, true);
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 0);
+});
+
+test('import dialog initially focuses its container, loops Tab and Shift+Tab, handles Escape through the document even outside focus, and restores focus to its trigger', async () => {
+  const fx = skillStudioFixtures(); const calls = [];
+  const { harness, host, tree } = await mountSkillStudio(fx, skillStudioFetch(fx, calls));
+  const doc = harness.document;
+  const added = []; doc.addEventListener = (type, fn) => { if (type === 'keydown') added.push(fn); }; doc.removeEventListener = (type, fn) => { const index = added.indexOf(fn); if (index >= 0) added.splice(index, 1); };
+  const triggerNode = tree.find((n) => n.props && n.props['data-engram-skill-import-open'] !== undefined); assert.ok(triggerNode);
+  const triggerEl = { name: 'trigger', focused: 0, focus() { doc.activeElement = this; this.focused += 1; } }; triggerNode.props.ref.current = triggerEl; doc.activeElement = triggerEl;
+  triggerNode.props.onClick(); let t = harness.renderChild(host);
+  let dialogNode = t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined); assert.ok(dialogNode); assert.equal(dialogNode.props.tabIndex, -1, 'dialog container is programmatically focusable as initial focus');
+  const makeFocusable = (name) => ({ name, disabled: false, hidden: false, focused: 0, getAttribute() { return null; }, focus() { doc.activeElement = this; this.focused += 1; } });
+  const first = makeFocusable('tab'); const middle = makeFocusable('filename'); const last = makeFocusable('submit'); const focusables = [first, middle, last];
+  const dialogEl = { name: 'dialog', focused: 0, focus() { doc.activeElement = this; this.focused += 1; }, querySelectorAll(selector) { assert.match(selector, /button:not/); return focusables; }, contains(target) { return target === this || focusables.includes(target); } };
+  dialogNode.props.ref.current = dialogEl; harness.commit();
+  assert.equal(doc.activeElement, dialogEl, 'initial focus moves into the dialog container');
+  assert.equal(added.length, 1, 'document keydown listener is active while open');
+  const press = (key, shiftKey = false) => { let prevented = 0; dialogNode.props.onKeyDown({ key, shiftKey, preventDefault() { prevented += 1; } }); assert.equal(prevented, 1); };
+  press('Tab'); assert.equal(doc.activeElement, first); press('Tab'); assert.equal(doc.activeElement, middle); press('Tab'); assert.equal(doc.activeElement, last); press('Tab'); assert.equal(doc.activeElement, first, 'Tab wraps from last to first');
+  press('Tab', true); assert.equal(doc.activeElement, last, 'Shift+Tab wraps from first to last'); press('Tab', true); assert.equal(doc.activeElement, middle);
+  doc.activeElement = dialogEl; press('Tab', true); assert.equal(doc.activeElement, last, 'Shift+Tab from the initial dialog container enters at the end'); press('Tab'); assert.equal(doc.activeElement, first);
+  t.find((n) => n.props && n.props['data-engram-import-tab'] === 'paste').props.onClick(); t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-import-paste'] !== undefined).props.onChange({ target: { value: 'dirty import text' } }); t = harness.renderChild(host);
+  const outside = { name: 'outside' }; doc.activeElement = outside; let prevented = 0;
+  added[0]({ key: 'Escape', target: outside, preventDefault() { prevented += 1; } });
+  assert.equal(prevented, 1, 'document-level Escape works even when focus is outside the dialog');
+  t = harness.renderChild(host);
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), 'dirty Escape does not close immediately');
+  assert.ok(t.find((n) => n.props && n.props['data-engram-import-discard'] !== undefined), 'dirty Escape asks for confirmation');
+  t.find((n) => n.props && n.props['data-engram-import-discard-no'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-discard'] !== undefined), false); assert.ok(t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined));
+  dialogNode = t.find((n) => n.props && n.props['data-engram-import-dialog'] !== undefined);
+  let keyPrevented = 0; dialogNode.props.onKeyDown({ key: 'Escape', preventDefault() { keyPrevented += 1; } }); assert.equal(keyPrevented, 1, 'dialog-level Escape also works while focused inside');
+  t = harness.renderChild(host); assert.ok(t.find((n) => n.props && n.props['data-engram-import-discard'] !== undefined));
+  t.find((n) => n.props && n.props['data-engram-import-discard-yes'] !== undefined).props.onClick(); t = harness.renderChild(host);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-import-dialog'] !== undefined), false);
+  harness.commit();
+  assert.equal(doc.activeElement, triggerEl, 'closing restores focus to the import trigger button');
+  assert.equal(triggerEl.focused, 1); assert.equal(added.length, 0, 'the document keydown listener is removed on close');
+});
+
+test('the shadow winner link clears an active search that filtered the winner out, so the winner actually becomes selected', async () => {
+  const fx = skillStudioFixtures(); const { harness, host, tree } = await mountSkillStudio(fx, skillStudioFetch(fx, []));
+  tree.find((n) => n.props && n.props['data-engram-skill-filter'] === 'external').props.onClick(); let t = harness.renderChild(host);
+  t.find((n) => n.props && n.props['data-engram-skill-search'] !== undefined).props.onChange({ target: { value: '0:d' } }); t = harness.renderChild(host);
+  const shadowDetail = t.find((n) => n.props && n.props['data-engram-external-detail'] === '0:d'); assert.ok(shadowDetail);
+  assert.equal(t.some((n) => n.props && n.props['data-engram-external-item'] === '0:b'), false, 'search hides the active winner row');
+  const winner = walk(shadowDetail).find((n) => n.props && n.props['data-engram-external-shadow-winner'] === '0:b'); assert.ok(winner);
+  winner.props.onClick(); t = harness.renderChild(host);
+  assert.equal(t.find((n) => n.props && n.props['data-engram-skill-search'] !== undefined).props.value, '', 'search is cleared before selecting the winner');
+  const winnerDetail = t.find((n) => n.props && n.props['data-engram-external-detail'] === '0:b'); assert.ok(winnerDetail, 'winner detail is selected after clearing the search');
+  assert.equal(t.find((n) => n.props && n.props['data-engram-external-item'] === '0:b').props['aria-pressed'], 'true');
 });

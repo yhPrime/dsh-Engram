@@ -60,7 +60,9 @@ function scanState(external, { acceptChanges = false } = {}) {
   const accept = external.acceptChanges === true || acceptChanges === true;
   const configDisabled = Array.isArray(external.disabledSkills) ? external.disabledSkills : [];
   const classified = classifyExternalSkills(scan, { disabledSkills: [...configDisabled, ...(stored?.disabled ?? [])], previousDigests: accept ? {} : (stored?.digests ?? {}) });
-  const state = withIgnored(classified, stored?.ignored ?? [], stored?.preferred ?? []);
+  const base = withIgnored(classified, stored?.ignored ?? [], stored?.preferred ?? []);
+  const configSet = new Set(configDisabled); const overlaySet = new Set(stored?.disabled ?? []);
+  const state = Object.freeze({ ...base, entries: Object.freeze(base.entries.map((entry) => entry.status === 'disabled' ? Object.freeze({ ...entry, disabledBy: Object.freeze([...(configSet.has(entry.id) || configSet.has(entry.alias) || configSet.has(entry.name) ? ['config'] : []), ...(overlaySet.has(entry.id) ? ['overlay'] : [])]) }) : entry)) });
   if (external.stateFile && (stored === null || accept)) {
     const written = writeExternalState(external.stateFile, { digests: digestMap(scan), ignored: stored?.ignored ?? [], disabled: stored?.disabled ?? [], preferred: stored?.preferred ?? [] });
     if (!written) throw new ExternalSkillError('EXTERNAL_STATE_WRITE_FAILED', 'cannot persist external skill state');
@@ -86,9 +88,18 @@ function writeOrThrow(file, state) {
   if (!writeExternalState(file, state)) throw new ExternalSkillError('EXTERNAL_STATE_WRITE_FAILED', 'cannot persist external skill state');
 }
 
+function featureEnabled(runtime, id) {
+  const switches = runtime && runtime.services ? runtime.services.featureSwitches : null;
+  if (!switches || typeof switches.isEnabled !== 'function') return true;
+  try { return switches.isEnabled(id) !== false; } catch (error) { if (error && error.code === 'SWITCH_UNKNOWN') return true; throw error; }
+}
+
 /** Adapter-level command route for external-only lifecycle; self-managed skills stay on CommandApi. */
 export function executeExternalSkillCommand({ external, runtime = null, action, input = {} } = {}) {
   if (typeof action !== 'string' || !ACTION_NAMES.has(action)) throw new ExternalSkillError('COMMAND_UNKNOWN', 'unknown action: ' + action);
+  if (!featureEnabled(runtime, 'skill.external')) throw new ExternalSkillError('COMMAND_FEATURE_DISABLED', 'skill.external is disabled', { switchId: 'skill.external' });
+  if (action === 'external.fork') { if (!featureEnabled(runtime, 'skill.external.fork')) throw new ExternalSkillError('COMMAND_FEATURE_DISABLED', 'skill.external.fork is disabled', { switchId: 'skill.external.fork' }); }
+  else if (!featureEnabled(runtime, 'skill.external.overlay')) throw new ExternalSkillError('COMMAND_FEATURE_DISABLED', 'skill.external.overlay is disabled', { switchId: 'skill.external.overlay' });
   const definition = EXTERNAL_SKILL_ACTIONS.find((d) => d.action === action);
   validateInput(input, [...definition.fields]);
   if (action === 'external.acceptChanges') {
