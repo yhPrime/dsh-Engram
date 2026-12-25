@@ -47,6 +47,7 @@ const TERMINAL_STATES = new Set(['superseded', 'retired', 'rejected', 'expired']
 const STATE_PRIORITY = new Map([
   ['active', 0], ['contested', 1], ['verified', 2], ['weakened', 3], ['stale', 4], ['candidate', 5],
 ]);
+const SEMANTIC_DUPLICATE_THRESHOLD = 0.97;
 
 const LEDGER_SQL = [
   'CREATE TABLE IF NOT EXISTS engram_graph_organize_items (',
@@ -171,6 +172,26 @@ function errorReport(error, fallbackCode) {
   return { code, message: messageOf(error, 'graph organize candidate failed') };
 }
 
+function vectorCosine(left, right) {
+  if (!Array.isArray(left) && !ArrayBuffer.isView(left)) return null;
+  if (!Array.isArray(right) && !ArrayBuffer.isView(right)) return null;
+  if (left.length !== right.length || left.length === 0) return null;
+  let dot = 0; let leftNorm = 0; let rightNorm = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    const a = left[index]; const b = right[index];
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+    dot += a * b; leftNorm += a * a; rightNorm += b * b;
+  }
+  if (!(leftNorm > 0) || !(rightNorm > 0)) return null;
+  const value = dot / Math.sqrt(leftNorm * rightNorm);
+  return Number.isFinite(value) ? value : null;
+}
+
+function vectorMatchesDimension(vector, dimension) {
+  return (Array.isArray(vector) || ArrayBuffer.isView(vector))
+    && Number.isSafeInteger(dimension) && dimension > 0 && vector.length === dimension;
+}
+
 export class GraphOrganizer {
   #store;
   #gate;
@@ -179,6 +200,7 @@ export class GraphOrganizer {
   #schemas;
   #switches;
   #autoProduction;
+  #embeddingLocal;
   #thresholdProvider;
   #policyVersion;
   #defaultLimit;
@@ -190,7 +212,7 @@ export class GraphOrganizer {
     if (!isPlainObject(options)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'GraphOrganizer options must be an object');
     const allowed = new Set([
       'store', 'gate', 'writeGate', 'graph', 'gamGraph', 'governance', 'schemas', 'schemaRegistry',
-      'switches', 'featureSwitches', 'autoProduction', 'thresholdProvider', 'policyVersion',
+      'switches', 'featureSwitches', 'autoProduction', 'embeddingLocal', 'thresholdProvider', 'policyVersion',
       'defaultLimit', 'maxLimit', 'typeMapping',
     ]);
     for (const key of Object.keys(options)) {
@@ -221,6 +243,10 @@ export class GraphOrganizer {
     const auto = options.autoProduction;
     if (auto !== undefined && auto !== null && typeof auto !== 'object' && typeof auto !== 'function') {
       throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'autoProduction must be a service, a getter or null');
+    }
+    const embedding = options.embeddingLocal;
+    if (embedding !== undefined && embedding !== null && typeof embedding !== 'object' && typeof embedding !== 'function') {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'embeddingLocal must be a service, a getter or null');
     }
     const provider = adaptThresholdReasons(normalizeThresholdProvider(options.thresholdProvider));
     let policyVersion = DEFAULT_POLICY_VERSION;
@@ -267,6 +293,7 @@ export class GraphOrganizer {
     this.#schemas = schemas;
     this.#switches = switches;
     this.#autoProduction = auto ?? null;
+    this.#embeddingLocal = embedding ?? null;
     this.#thresholdProvider = provider;
     this.#policyVersion = policyVersion;
     this.#defaultLimit = defaultLimit;
@@ -277,6 +304,7 @@ export class GraphOrganizer {
       organizeCandidate: { value: (candidateId) => this.#organizeCandidate(candidateId), enumerable: false, writable: false, configurable: false },
       status: { value: () => this.#status(), enumerable: false, writable: false, configurable: false },
       supersedeChain: { value: (nodeId) => this.#supersedeChain(nodeId), enumerable: false, writable: false, configurable: false },
+      expireDue: { value: (input) => this.#expireDue(input), enumerable: false, writable: false, configurable: false },
     });
   }
 
@@ -292,6 +320,11 @@ export class GraphOrganizer {
   #autoService() {
     const raw = this.#autoProduction;
     if (typeof raw === 'function') return raw();
+    return raw ?? null;
+  }
+  #embeddingService() {
+    const raw = this.#embeddingLocal;
+    if (typeof raw === 'function') return raw() ?? null;
     return raw ?? null;
   }
 
@@ -530,6 +563,47 @@ export class GraphOrganizer {
     return { validFrom, validUntil };
   }
 
+  #semanticDuplicate(prepared) {
+    const service = this.#embeddingService();
+    if (!service || typeof service.status !== 'function' || typeof service.embed !== 'function') return null;
+    try {
+      const status = service.status();
+      if (!status || status.available !== true || typeof status.modelId !== 'string' || status.modelId.length === 0
+        || !Number.isSafeInteger(status.dimension) || status.dimension < 1) return null;
+      if (typeof prepared.valueText !== 'string' || prepared.valueText.length === 0) return null;
+      const candidateEmbedding = service.embed(prepared.valueText);
+      if (!candidateEmbedding || candidateEmbedding.modelId !== status.modelId || candidateEmbedding.dimension !== status.dimension
+        || !vectorMatchesDimension(candidateEmbedding.vector, status.dimension)) return null;
+      const rows = this.#store.all(
+        `SELECT * FROM ${LEDGER_TABLE} WHERE is_fact = 1 AND type_id = ? AND COALESCE(scope, '') = ? AND COALESCE(environment, '') = ? `
+        + 'ORDER BY processed_at ASC, candidate_id ASC',
+        prepared.typeId, prepared.scope ?? '', prepared.environment ?? '',
+      );
+      let best = null;
+      for (const row of rows) {
+        if (!row.node_id) continue;
+        if (!intervalOverlaps(row.valid_from ?? null, row.valid_until ?? null, prepared.validFrom, prepared.validUntil)) continue;
+        const node = this.#graph.getNode(row.node_id);
+        if (!node || TERMINAL_STATES.has(node.state) || node.typeId !== prepared.typeId) continue;
+        const existingText = normalizeValueText(typeof node.data?.text === 'string' ? node.data.text : canonicalJson(node.data ?? {}));
+        if (existingText.length === 0) continue;
+        const embedded = service.embed(existingText);
+        if (!embedded || embedded.modelId !== status.modelId || embedded.dimension !== status.dimension
+          || !vectorMatchesDimension(embedded.vector, status.dimension)) return null;
+        const similarity = vectorCosine(candidateEmbedding.vector, embedded.vector);
+        if (similarity === null) return null;
+        if (similarity < SEMANTIC_DUPLICATE_THRESHOLD) continue;
+        if (best === null || similarity > best.similarity
+          || (similarity === best.similarity && String(node.id) < String(best.entry.node.id))) {
+          best = { entry: { row, node }, similarity, modelId: status.modelId, dimension: status.dimension, threshold: SEMANTIC_DUPLICATE_THRESHOLD };
+        }
+      }
+      return best;
+    } catch {
+      return null;
+    }
+  }
+
   #prepareCandidate(row) {
     const candidate = {
       candidateId: row.candidate_id,
@@ -551,7 +625,7 @@ export class GraphOrganizer {
       disposition: 'reject', candidate, data: null, typeId: null, schemaVersion: null, definition: null,
       canonicalKey: candidate.canonicalKey, scope: null, environment: null,
       valueText: null, valueHash: null, dedupeKey: null, validFrom: null, validUntil: null,
-      duplicate: null, conflicts: [], targets: [], liveRows: [], retire: false,
+      duplicate: null, duplicateKind: 'exact', semantic: null, conflicts: [], targets: [], liveRows: [], retire: false,
       errorCode: null, errorMessage: null, reason: null, details: null,
     };
     let parsedData;
@@ -731,6 +805,14 @@ export class GraphOrganizer {
       prepared.duplicate = duplicate;
       return prepared;
     }
+    const semantic = this.#semanticDuplicate(prepared);
+    if (semantic) {
+      prepared.disposition = 'duplicate';
+      prepared.duplicate = semantic.entry;
+      prepared.duplicateKind = 'semantic';
+      prepared.semantic = semantic;
+      return prepared;
+    }
     prepared.conflicts = liveRows.filter((entry) => entry.row.value_hash !== prepared.valueHash
       && intervalOverlaps(entry.row.valid_from ?? null, entry.row.valid_until ?? null, prepared.validFrom, prepared.validUntil));
     prepared.disposition = 'ready';
@@ -846,6 +928,10 @@ export class GraphOrganizer {
       errorMessage: fields.errorMessage ?? null,
       reason: fields.reason ?? null,
       ...(fields.evidenceSummary ?? {}),
+      ...(fields.duplicateKind !== undefined ? {
+        duplicateKind: fields.duplicateKind, similarity: fields.similarity ?? null,
+        modelId: fields.modelId ?? null, threshold: fields.threshold ?? null,
+      } : {}),
       alreadyOrganized: false,
     };
   }
@@ -1110,6 +1196,8 @@ export class GraphOrganizer {
   #applyDuplicate(prepared) {
     const target = prepared.duplicate;
     const candidate = prepared.candidate;
+    const semantic = prepared.semantic ?? null;
+    const duplicateKind = prepared.duplicateKind ?? 'exact';
     return this.#store.transaction(() => {
       const now = nowIso();
       const policyVersion = this.#thresholdProvider?.policyVersion ?? this.#policyVersion;
@@ -1120,11 +1208,14 @@ export class GraphOrganizer {
         nodeId: target.node.id, action: 'dedupe.evidence', decision: 'duplicate', reviewer,
         evidence: evidenceRecord, detail: {
           duplicateOf: target.node.id, originalCandidateId: target.row.candidate_id, ...summary,
+          duplicateKind, similarity: semantic?.similarity ?? null, modelId: semantic?.modelId ?? null,
+          threshold: semantic?.threshold ?? null,
         }, now,
       });
       const result = this.#baseResult(prepared, {
         status: 'duplicate', decision: 'duplicate', nodeId: target.node.id, duplicateOf: target.node.id,
         policyVersion, reviewer, evidenceSummary: summary,
+        ...(semantic ? { duplicateKind, similarity: semantic.similarity, modelId: semantic.modelId, threshold: semantic.threshold } : {}),
       });
       this.#saveLedger(prepared, {
         status: 'duplicate', decision: 'duplicate', nodeId: target.node.id, duplicateOf: target.node.id,
@@ -1281,6 +1372,140 @@ export class GraphOrganizer {
       rules: threshold.rules, evidence: evidenceRecord, result, isFact: 0, now,
     });
     return result;
+  }
+
+  #expireDue(input) {
+    if (!this.#isEnabled()) {
+      return {
+        status: 'paused', state: 'paused', enabled: false, code: 'GRAPH_ORGANIZE_FEATURE_DISABLED', reason: 'graph.organize is disabled',
+        now: null, limit: null, scanned: 0, due: 0, transitioned: 0, expired: 0, staled: 0, remainingDue: 0, errors: [], results: [],
+      };
+    }
+    if (input === undefined) input = {};
+    if (!isPlainObject(input)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'expireDue input must be an object');
+    for (const key of Object.keys(input)) if (!['now', 'limit'].includes(key)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'unknown expireDue field: ' + key);
+    let limit = this.#defaultLimit;
+    if (input.limit !== undefined) {
+      if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > this.#maxLimit) {
+        throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', `limit must be an integer 1..${this.#maxLimit}`);
+      }
+      limit = input.limit;
+    }
+    let nowMs;
+    if (input.now === undefined) nowMs = Date.now();
+    else if (typeof input.now === 'number' && Number.isFinite(input.now)) nowMs = input.now;
+    else if (typeof input.now === 'string' && input.now.trim().length > 0 && !Number.isNaN(Date.parse(input.now))) nowMs = Date.parse(input.now);
+    else throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'expireDue now must be a finite timestamp or ISO date string');
+    const nowDate = new Date(nowMs);
+    if (!Number.isFinite(nowDate.getTime())) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'expireDue now is outside the supported date range');
+    const sweepNow = nowDate.toISOString();
+    if (typeof this.#graph.listNodes !== 'function') throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'expireDue needs gamGraph.listNodes');
+    this.#ensureSchema();
+    let activeNodes;
+    try { activeNodes = this.#graph.listNodes({ state: 'active' }); } catch (error) {
+      throw new GraphOrganizeError('GRAPH_ORGANIZE_STATE_INVALID', 'could not list active nodes: ' + messageOf(error, 'unknown error'));
+    }
+    if (!Array.isArray(activeNodes)) throw new GraphOrganizeError('GRAPH_ORGANIZE_STATE_INVALID', 'gamGraph.listNodes must return an array');
+    const errors = [];
+    const dueCandidates = [];
+    for (const node of activeNodes) {
+      if (!node || !['memory.fact', 'experience.lesson'].includes(node.typeId)) continue;
+      let validity;
+      try { validity = this.#readValidity(node.data ?? {}); } catch (error) {
+        const info = errorReport(error, 'GRAPH_ORGANIZE_VALIDITY_INVALID');
+        errors.push({ nodeId: node.id ?? null, code: info.code, message: info.message });
+        continue;
+      }
+      if (validity.validUntil === null || validity.validUntil > nowMs) continue;
+      dueCandidates.push({ node, targetState: node.typeId === 'memory.fact' ? 'expired' : 'stale', validUntil: validity.validUntil });
+    }
+    dueCandidates.sort((a, b) => a.validUntil - b.validUntil || String(a.node.id).localeCompare(String(b.node.id)));
+    const due = dueCandidates.length;
+    const batch = dueCandidates.slice(0, limit);
+    const results = [];
+    let expired = 0;
+    let staled = 0;
+    for (const item of batch) {
+      try {
+        const outcome = this.#store.transaction(() => {
+          const current = this.#graph.getNode(item.node.id);
+          if (!current || current.state !== 'active' || current.typeId !== item.node.typeId) return null;
+          const validity = this.#readValidity(current.data ?? {});
+          if (validity.validUntil === null || validity.validUntil > nowMs) return null;
+          const definition = this.#schemas.get(current.typeId, current.schemaVersion);
+          if (!definition) throw new GraphOrganizeError('GRAPH_ORGANIZE_TYPE_UNAVAILABLE', 'no schema definition for ' + current.typeId + '@' + current.schemaVersion);
+          const targetState = current.typeId === 'memory.fact' ? 'expired' : 'stale';
+          const path = findTransitionPath(definition, current.state, targetState);
+          if (path === null || path.length === 0) {
+            throw new GraphOrganizeError('GRAPH_ORGANIZE_THRESHOLD_UNSATISFIABLE', `type ${current.typeId}@${current.schemaVersion} cannot expire from ${current.state}`);
+          }
+          let next = current;
+          let commandId = null;
+          for (let index = 0; index < path.length; index += 1) {
+            const toState = path[index];
+            commandId = 'graph-organize:ttl:' + sha256Hex([current.id, current.revision, targetState, index, toState].join('\u0000')).slice(0, 40);
+            next = this.#gate.submit({
+              kind: 'node.transition', commandId, nodeId: current.id, expectedRevision: next.revision, toState,
+              actor: 'graph-organize', reason: 'ttl-expired',
+            });
+          }
+          const reviewer = 'auto-governor:ttl-v1';
+          const reviewId = 'auto-ttl-review:' + sha256Hex([current.id, current.revision, targetState].join('\u0000')).slice(0, 32);
+          const reviewAdded = !this.#governance.listReviews({ nodeId: current.id }).some((review) => review.id === reviewId);
+          if (reviewAdded) {
+            this.#governance.recordReview({
+              id: reviewId, nodeId: current.id, decision: 'approve', reviewer,
+              note: JSON.stringify({
+                action: 'ttl-expired', previousState: current.state, toState: next.state,
+                validFrom: validity.validFrom === null ? null : new Date(validity.validFrom).toISOString(),
+                validUntil: new Date(validity.validUntil).toISOString(), now: sweepNow, policyVersion: 'ttl-v1',
+              }),
+            });
+          }
+          const candidateId = 'ttl:' + current.id + ':' + current.revision;
+          this.#appendAudit(candidateId, {
+            nodeId: current.id, action: 'lifecycle.expire', fromState: current.state, toState: next.state,
+            decision: 'expired', reviewer,
+            detail: {
+              commandId, policyVersion: 'ttl-v1', reason: 'ttl-expired',
+              validFrom: validity.validFrom === null ? null : new Date(validity.validFrom).toISOString(),
+              validUntil: new Date(validity.validUntil).toISOString(), sweepNow, reviewId, reviewAdded, previousRevision: current.revision,
+            },
+            now: nowIso(),
+          });
+          return {
+            nodeId: current.id, typeId: current.typeId, fromState: current.state, toState: next.state,
+            action: next.state === 'expired' ? 'expired' : 'stale', reviewId, reviewAdded, commandId, revision: next.revision,
+          };
+        });
+        if (outcome === null) continue;
+        results.push(outcome);
+        if (outcome.toState === 'expired') expired += 1;
+        else if (outcome.toState === 'stale') staled += 1;
+      } catch (error) {
+        const info = errorReport(error, 'GRAPH_ORGANIZE_TTL_FAILED');
+        errors.push({ nodeId: item.node.id, code: info.code, message: info.message });
+      }
+    }
+    const status = errors.length > 0 ? 'degraded' : 'ok';
+    let remainingDue = Math.max(0, due - results.length);
+    try {
+      const afterNodes = this.#graph.listNodes({ state: 'active' });
+      if (Array.isArray(afterNodes)) {
+        remainingDue = 0;
+        for (const node of afterNodes) {
+          if (!node || !['memory.fact', 'experience.lesson'].includes(node.typeId)) continue;
+          try {
+            const validity = this.#readValidity(node.data ?? {});
+            if (validity.validUntil !== null && validity.validUntil <= nowMs) remainingDue += 1;
+          } catch { /* malformed windows were reported during the pre-scan */ }
+        }
+      }
+    } catch { /* retain the conservative due-minus-transitioned count */ }
+    return {
+      status, state: status, enabled: true, now: sweepNow, limit, scanned: activeNodes.length, due,
+      transitioned: results.length, expired, staled, remainingDue, errors, results,
+    };
   }
 
   #supersedeChain(nodeId) {

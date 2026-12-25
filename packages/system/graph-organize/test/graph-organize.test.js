@@ -163,7 +163,7 @@ function resultFor(report, candidateId) {
 test('plugin publishes the frozen-period own service surface, exact injections, optional autoProduction and default switch', async (t) => {
   assert.equal(graphOrganizePlugin.name, 'graph-organize');
   assert.deepEqual(graphOrganizePlugin.inject, ['writeGate', 'gamGraph', 'governance', 'schemaRegistry', 'sqliteStore', 'featureSwitches']);
-  assert.deepEqual(graphOrganizePlugin.optional, ['autoProduction']);
+  assert.deepEqual(graphOrganizePlugin.optional, ['autoProduction', 'embeddingLocal']);
   assert.equal(GRAPH_ORGANIZE_SERVICE, 'graphOrganize');
   assert.equal(GraphOrganizeRuntime, GraphOrganizer);
   assert.equal(DEFAULT_POLICY_VERSION, 'graph-organize-v0');
@@ -192,7 +192,7 @@ test('plugin publishes the frozen-period own service surface, exact injections, 
   const record = b.kernel.healthSnapshot().find((entry) => entry.name === 'graph-organize');
   assert.equal(record.state, 'active');
   assert.ok(b.organizer);
-  for (const method of ['organize', 'organizeCandidate', 'status', 'supersedeChain']) {
+  for (const method of ['organize', 'organizeCandidate', 'status', 'supersedeChain', 'expireDue']) {
     assert.equal(typeof b.organizer[method], 'function');
     const descriptor = Object.getOwnPropertyDescriptor(b.organizer, method);
     assert.ok(descriptor);

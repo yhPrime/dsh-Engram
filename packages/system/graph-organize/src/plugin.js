@@ -10,7 +10,7 @@ import { isPlainObject } from './policy.js';
 export const graphOrganizePlugin = {
   name: 'graph-organize',
   inject: ['writeGate', 'gamGraph', 'governance', 'schemaRegistry', 'sqliteStore', 'featureSwitches'],
-  optional: ['autoProduction'],
+  optional: ['autoProduction', 'embeddingLocal'],
   apply(ctx, config = {}) {
     if (config === undefined) config = {};
     if (!isPlainObject(config)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'graph-organize config must be an object');
@@ -27,6 +27,7 @@ export const graphOrganizePlugin = {
       schemas: ctx.schemaRegistry,
       switches: ctx.featureSwitches,
       autoProduction: () => ctx.get('autoProduction'),
+      embeddingLocal: () => ctx.get('embeddingLocal'),
       thresholdProvider: config.thresholdProvider,
       policyVersion: config.policyVersion,
       defaultLimit: config.defaultLimit,

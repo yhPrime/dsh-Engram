@@ -92,7 +92,7 @@ test('src imports only Node built-ins and package-local modules; no kernel, cont
   assert.equal(typeof module.graphOrganizePlugin.apply, 'function');
   assert.equal(module.graphOrganizePlugin.name, 'graph-organize');
   assert.deepEqual(module.graphOrganizePlugin.inject, ['writeGate', 'gamGraph', 'governance', 'schemaRegistry', 'sqliteStore', 'featureSwitches']);
-  assert.deepEqual(module.graphOrganizePlugin.optional, ['autoProduction']);
+  assert.deepEqual(module.graphOrganizePlugin.optional, ['autoProduction', 'embeddingLocal']);
   assert.equal(module.GRAPH_ORGANIZE_SERVICE, 'graphOrganize');
   assert.equal(module.GraphOrganizeRuntime, module.GraphOrganizer);
   assert.equal(typeof module.GraphOrganizeError, 'function');

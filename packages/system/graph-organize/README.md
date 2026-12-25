@@ -27,17 +27,19 @@ Scope of this slice:
 
 ```js
 inject: ['writeGate', 'gamGraph', 'governance', 'schemaRegistry', 'sqliteStore', 'featureSwitches'],
-optional: ['autoProduction'],
+optional: ['autoProduction', 'embeddingLocal'],
 ```
 
-`autoProduction` is looked up live on every source check, so it may arrive after the plugin
-mounts or leave later without unmounting `graph-organize`. A caller may instead construct
-`GraphOrganizer` directly with `autoProduction` as a service object, a getter returning the
-service, or `null`.
+`autoProduction` and `embeddingLocal` are looked up live on every use, so either may arrive
+after the plugin mounts or leave later without unmounting `graph-organize`. A caller may
+instead construct `GraphOrganizer` directly with either as a service object, a getter
+returning the service, or `null`. Missing `embeddingLocal` never blocks exact dedupe or
+organizing; it only disables the optional semantic-dedupe pass (fail-closed).
 
 The provided service is named `GRAPH_ORGANIZE_SERVICE` (`'graphOrganize'`). In the
-Frozen-period transition shape it exposes four **own** non-enumerable, non-writable,
-non-configurable methods: `organize`, `organizeCandidate`, `status` and `supersedeChain`.
+Frozen-period transition shape it exposes five **own** non-enumerable, non-writable,
+non-configurable methods: `organize`, `organizeCandidate`, `status`, `supersedeChain` and
+`expireDue`.
 `GraphOrganizer.prototype` has only `constructor`; `GraphOrganizeRuntime` is an alias of
 `GraphOrganizer`. Internal helpers are private fields, not enumerable public surface.
 
@@ -227,7 +229,23 @@ node not in `superseded|retired|rejected|expired`).
   deterministic source/evidence rows for new source refs, and outcome feedback when present).
   The candidate is recorded as `status: 'duplicate'`, `duplicate_of`/`duplicateOf` the existing
   node, `is_fact = 0`, `evidenceAdded`/`sourcesAdded` in its result, and an audit action
-  `dedupe.evidence`. The threshold provider is not called.
+  `dedupe.evidence` with detail `duplicateKind:'exact'` (semantic fields null). The threshold provider is not called.
+- **Semantic duplicate (optional, exact-first complement)**: only after exact dedupe misses and
+  only when the live optional `embeddingLocal` service reports `available:true` with a model id
+  and dimension. It compares the candidate's normalized text (one embedding) with every live
+  fact of the same `typeId` + normalized `scope` + normalized `environment` whose validity
+  window overlaps the candidate's (different `canonicalKey` is allowed). Existing node text is
+  normalized the same way; cosine similarity is computed locally (no new dependency). Only
+  the highest similarity at or above the conservative internal threshold `0.97` is merged
+  (ties by lower `nodeId`); no public configuration/export is added. The merge reuses the
+  exact duplicate path: evidence/provenance is attached to the representative node, the
+  candidate is `status/decision:'duplicate'`, the threshold provider is not called, no new
+  node/revision is created, and no supersede occurs. Semantic duplicate results also carry
+  `duplicateKind:'semantic'`, `similarity`, `modelId`, `threshold`; the `dedupe.evidence` audit
+  detail always distinguishes `duplicateKind:'exact'|'semantic'` and carries those semantic
+  fields (null for exact). Missing service, `status().available !== true`, malformed returned
+  vectors/model/dimension, or any thrown error from status/embed makes the semantic pass
+  silently fall back to exact-only (no merge, candidate continues to normal validation/threshold).
 - **Conflict**: same type + canonicalKey + scope + environment, a different `valueHash`, and
   overlapping validity windows (`aFrom < bUntil && bFrom < aUntil`, null = infinity). A
   different scope or environment never conflicts or supersedes. Only an `active` decision
@@ -306,7 +324,7 @@ Governance attachment for a new node:
 
 Threshold decisions and every state/edge action are also written as append-only audit rows in
 `engram_graph_organize_audit` (`action` values `threshold`, `node.create`, `node.transition`,
-`edge.create`, `supersede.context`, `governance.review`, `dedupe.evidence`, `reject`, `skip`, `noop`), with candidate
+`edge.create`, `supersede.context`, `governance.review`, `dedupe.evidence`, `reject`, `skip`, `noop`, `lifecycle.expire`), with candidate
 id, node id, from/to state, decision, reviewer, rules/evidence JSON and detail JSON.
 
 ### Organizer tables
@@ -398,6 +416,33 @@ with `enabled: true`, `sourceAvailable: false`, `code: 'GRAPH_ORGANIZE_NO_SOURCE
 `state` is `'pending'` while unprocessed auto candidates exist, otherwise `'ready'`.
 `status()` is synchronous; it only reads when enabled and the source is available.
 
+### `expireDue({ now?, limit? }?)`
+
+Own, synchronous, bounded TTL sweep for already-active nodes; it is **not** a scheduler and adds
+no timer/startup hook/background job. Input accepts only optional `now` (finite numeric
+timestamp or parseable ISO date string; default current clock) and `limit` (integer
+`1..maxLimit`; default `defaultLimit`). Invalid input throws `GRAPH_ORGANIZE_INVALID`. While
+`graph.organize` is off it returns a paused shape (`status/state:'paused'`, `enabled:false`,
+`code:'GRAPH_ORGANIZE_FEATURE_DISABLED'`, zero counts/errors/results) **before** touching the
+store, including not lazily creating organizer tables. A malformed active window is recorded in
+`errors` and the bounded batch continues; each node has its own transaction so a failed node
+leaves no review/audit/transition residue for that node. A single success transitions memory
+`active → expired` and experience `active → stale` (no new state is invented; stale is
+non-active for recall), and writes `reviewer:'auto-governor:ttl-v1'` review
+(`decision:'approve'`, note JSON `{action:'ttl-expired', previousState, toState, validFrom,
+validUntil, now, policyVersion:'ttl-v1'}`; deterministic id `auto-ttl-review:<hash>`) plus an
+append-only audit action `lifecycle.expire` with synthetic `candidate_id` `ttl:<nodeId>:<revision>`
+and detail `commandId`, policyVersion, reason, validFrom/validUntil, sweepNow, reviewId.
+Candidate/verified states are not swept; only `validUntil !== null && validUntil <= now` is due;
+missing window or future `validUntil` stays active. `expireDue` never calls the threshold
+provider and never writes/reads organizer candidate ledger rows. Return shape:
+`{status:'ok'|'degraded'|'paused', state, enabled, now, limit, scanned, due, transitioned,
+expired, staled, remainingDue, errors:[{nodeId, code, message}], results:[{nodeId,typeId,
+fromState,toState,action,reviewId,reviewAdded,commandId,revision}]}`; `status:'degraded'` when
+any scan/transition error occurred and still reports successful results. Repeated calls are
+idempotent because transitions leave `active`. Recall filtering in disclosure-gate is the
+authoritative read guard even before a sweep.
+
 ### `supersedeChain(nodeId)`
 
 Read-only, own-method explanation of the `superseded-by` chain containing `nodeId`.
@@ -445,6 +490,10 @@ node --test "test/*.test.js"
   provider throw/malformed fail-closed behavior, retire/forget, and async providers.
 - `test/k-m2b1-package-boundary.test.js` checks the manifest/LICENSE/README allowlist,
   package-local imports, exports/service/switch shape and documentation phrases.
+- `test/m4s2-ttl-dedupe.test.js` covers `expireDue` limit boundary/ordering, memory→expired and
+  experience→stale, deterministic review/audit evidence, pause/no-schema writes, malformed-node
+  errors continuing, and semantic dedupe guards (type/scope/environment/overlap), threshold
+  fail-closed fallbacks, optional-service absence/unavailable/throw, evidence carry and audit.
 
 Tests use temporary data roots, dispose kernels in `t.after`, and the integration tests mount
 the real M1a index-engine/write-gate hook and disclosure-gate; they never call a manual index
@@ -462,8 +511,9 @@ rebuild.
   carried evidence/outcomes for active replacements, supersede context/review on old nodes,
   and the read-only `supersedeChain` explanation. The gate port remains the existing own
   property/frozen-period shape (not a contracts/prototype migration).
-- TTL/`expireDue` cleanup, schema validity/environment metadata, semantic dedupe and
-  retrieval filtering are deferred to S2 (they need schema/contract decisions). Skill
-  deterministic gating remains blocked by the dirty/frozen skill pack (K8c17); no skill
-  schema is registered by this package. M4 backlog replay is not implemented here, and
-  auto-production is not invoked; no scheduler/startup job is added.
+- M4 S2 adds own `expireDue` TTL sweep, optional `embeddingLocal` semantic dedupe with fail-closed
+  fallback, and consumes the additive `memory.fact@1`/`experience.lesson@1` validity/environment
+  metadata (backward-compatible widening, still schemaVersion 1). Retrieval projection/filtering
+  lives in `index-engine`/`disclosure-gate`. Skill deterministic gating remains blocked by the
+  dirty/frozen skill pack (K8c17); no skill schema is registered by this package. No scheduler,
+  timer or startup job is added; auto-production is not invoked by the sweep.
