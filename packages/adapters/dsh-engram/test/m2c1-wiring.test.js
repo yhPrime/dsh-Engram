@@ -401,3 +401,85 @@ test('legacy sleep-runtime stays opt-in through the manifest: explicit sleep-run
   assert.equal(byConfig.kernel.healthSnapshot().length, 22);
   assert.equal(byConfig.kernel.healthSnapshot().every((record) => record.state === 'active'), true);
 });
+
+test('M5-5 default runtime registers the three consumer jobs with the real scheduler and a legacy sleepConfig runtime adds only the fourth sleep job', async (t) => {
+  const farm = createFarm(t);
+  const defaultIds = ['auto-production.cold-drain', 'graph-organize.expire-due', 'index-engine.sync-pending'];
+  const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m55-default-jobs-') }));
+  const scheduler = rt.services.backgroundJobs;
+  const before = scheduler.status();
+  assert.equal(before.status, 'ready');
+  assert.equal(before.timerActive, true);
+  assert.deepEqual(before.jobs.map((job) => job.jobId), defaultIds);
+  for (const job of before.jobs) {
+    assert.equal(job.enabled, true);
+    assert.equal(job.status, 'pending');
+    assert.equal(job.intervalMs, 60000);
+    assert.equal(job.attempts, 0);
+    assert.equal(job.lastStats, null);
+    assert.equal(job.cursor, null);
+    const deferralMs = Date.parse(job.nextRunAt) - Date.parse(job.createdAt);
+    assert.ok(deferralMs >= 59999 && deferralMs <= 60001, job.jobId + ' first run deferred one interval: ' + deferralMs);
+  }
+  assert.equal(rt.kernel.healthSnapshot().find((record) => record.name === 'auto-production').optionalDependencies.backgroundJobs, 'available');
+  assert.equal(rt.kernel.healthSnapshot().find((record) => record.name === 'graph-organize').optionalDependencies.backgroundJobs, 'available');
+  assert.equal(rt.kernel.healthSnapshot().find((record) => record.name === 'index-engine').optionalDependencies.backgroundJobs, 'available');
+
+  const observed = rt.services.autoProduction.observe({
+    eventId: 'm55-adapter:1', occurredAt: new Date().toISOString(), kind: 'user.message', actorRole: 'user',
+    payloadRef: 'raw/events/m55-adapter/1.jsonl', projectId: null, taskId: null, turnId: 'turn-1',
+    sourceKind: 'conversation', text: 'A cold plain observation for the scheduled background drain',
+  });
+  assert.equal(observed.accepted, true);
+  const due = Math.max(...before.jobs.map((job) => Date.parse(job.nextRunAt)));
+  const drained = await scheduler.drain({ now: due });
+  assert.equal(drained.status, 'ok');
+  assert.equal(drained.selected, 3);
+  assert.equal(drained.succeeded, 3);
+  assert.equal(drained.failed, 0);
+  const results = Object.fromEntries(drained.results.map((result) => [result.jobId, result]));
+  assert.deepEqual(Object.keys(results).sort(), [...defaultIds].sort());
+  for (const id of defaultIds) {
+    assert.equal(results[id].outcome, 'ok', id);
+    assert.equal(results[id].status, 'succeeded', id);
+  }
+  assert.equal(results['auto-production.cold-drain'].stats.mode, 'cold');
+  assert.equal(results['auto-production.cold-drain'].stats.trigger, 'scheduled');
+  assert.equal(results['auto-production.cold-drain'].stats.status, 'ok');
+  assert.equal(results['auto-production.cold-drain'].stats.processed, 1);
+  assert.equal(results['auto-production.cold-drain'].stats.done, 1);
+  assert.equal(results['graph-organize.expire-due'].stats.status, 'ok');
+  assert.equal(results['graph-organize.expire-due'].stats.state, 'ok');
+  assert.equal(typeof results['graph-organize.expire-due'].stats.scanned, 'number');
+  assert.equal(typeof results['graph-organize.expire-due'].stats.remainingDue, 'number');
+  assert.equal(results['index-engine.sync-pending'].stats.consumer, 'index-engine');
+  assert.equal(results['index-engine.sync-pending'].stats.status, 'ok');
+  assert.equal(results['index-engine.sync-pending'].stats.pendingOutbox, 0);
+  assert.equal(results['index-engine.sync-pending'].cursor, results['index-engine.sync-pending'].stats.checkpoint);
+  for (const job of scheduler.status().jobs) {
+    assert.equal(job.lastError, null, job.jobId);
+    assert.equal(job.lastRunAt, new Date(due).toISOString(), job.jobId);
+    assert.equal(job.nextRunAt, new Date(due + 60000).toISOString(), job.jobId);
+    assert.equal(job.lastStats.status === 'ok' || job.lastStats.status === 'succeeded', true, job.jobId);
+  }
+  await rt.dispose();
+
+  const sleepSource = { async listCompleted() { return []; } };
+  const sleepExtractor = { async extract() { return { items: [] }; } };
+  const legacy = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m55-legacy-jobs-'), sleepConfig: { source: sleepSource, extractor: sleepExtractor } }));
+  const legacyBefore = legacy.services.backgroundJobs.status();
+  assert.deepEqual(legacyBefore.jobs.map((job) => job.jobId), [...defaultIds, 'sleep-runtime.run']);
+  const legacyDue = Math.max(...legacyBefore.jobs.map((job) => Date.parse(job.nextRunAt)));
+  const legacyDrained = await legacy.services.backgroundJobs.drain({ now: legacyDue });
+  assert.equal(legacyDrained.status, 'ok');
+  assert.equal(legacyDrained.selected, 4);
+  assert.equal(legacyDrained.succeeded, 4);
+  assert.equal(legacyDrained.failed, 0);
+  const sleepResult = legacyDrained.results.find((result) => result.jobId === 'sleep-runtime.run');
+  assert.equal(sleepResult.outcome, 'ok');
+  assert.equal(sleepResult.stats.status, 'succeeded');
+  assert.equal(sleepResult.stats.trigger, 'scheduled');
+  assert.equal(sleepResult.stats.sourceId, 'session');
+  assert.equal(sleepResult.stats.cursorAfter, null);
+  assert.equal(sleepResult.cursor, null);
+});
