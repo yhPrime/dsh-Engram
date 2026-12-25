@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'plugin.js', 'relevance-selection.js'] };
+const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'plugin.js', 'query-planner.js', 'relevance-selection.js'] };
 const DEPENDENCIES = {
   'engram-content-fs': '0.1.0-k1.0',
   'engram-contracts': '0.1.0-k1.0',
@@ -34,9 +34,10 @@ const EXPECTED_EXPORTS = [
 const IMPORTS = {
   'card-renderer.js': { builtins: ['node:crypto'], bare: [], relative: [] },
   'context-budget.js': { builtins: [], bare: [], relative: [] },
-  'disclosure-gate.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: ['./card-renderer.js', './context-budget.js', './relevance-selection.js'] },
+  'disclosure-gate.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: ['./card-renderer.js', './context-budget.js', './query-planner.js', './relevance-selection.js'] },
   'index.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js', './plugin.js'] },
   'plugin.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js'] },
+  'query-planner.js': { builtins: [], bare: [], relative: ['./relevance-selection.js'] },
   'relevance-selection.js': { builtins: [], bare: [], relative: ['./card-renderer.js'] },
 };
 const rootOf = (item) => path.join(REPO_ROOT, ...item.dir.split('/'));

@@ -10,6 +10,9 @@ import {
 } from './context-budget.js';
 import { SEMANTIC_CARD_VERSION, T1_HEADER, cardIdOf, makeSemanticCardPlan, renderSemanticCard } from './card-renderer.js';
 import { selectSemanticCandidates } from './relevance-selection.js';
+import {
+  QUERY_PLANNER_ABSTAIN_CODE, QUERY_PLANNER_PROFILES, normalizeQueryPlannerProfile, planQueryForSnapshot,
+} from './query-planner.js';
 
 export class DisclosureGateError extends Error {
   constructor(code, message, details) {
@@ -121,9 +124,9 @@ function parseSkillSections(body) {
 
 export class DisclosureGate {
   #switches; #graph; #index; #governance; #contentFs; #now; #secret; #ttlMs; #t1MaxRefs; #t1MaxChars; #t3MaxChars; #external;
-  #tokenizer; #tokenizerId; #recallBudget; #ledger;
+  #tokenizer; #tokenizerId; #recallBudget; #ledger; #queryPlannerProfile;
 
-  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, recallBudget }) {
+  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, recallBudget, queryPlannerProfile = QUERY_PLANNER_PROFILES.OFF }) {
     if (!switches || typeof switches.isEnabled !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs featureSwitches');
     if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs gamGraph');
     if (!index || typeof index.search !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs indexEngine');
@@ -152,6 +155,9 @@ export class DisclosureGate {
       throw new DisclosureGateError('DISCLOSURE_INVALID', 'tokenizerId requires countTokens; omit tokenizerId to record the default preflight tokenizer');
     }
     this.#tokenizerId = tokenizerId === undefined ? defaultTokenizerId : tokenizerId.trim();
+    const normalizedPlannerProfile = normalizeQueryPlannerProfile(queryPlannerProfile);
+    if (normalizedPlannerProfile === null) throw new DisclosureGateError('DISCLOSURE_INVALID', 'queryPlannerProfile must be "off" or "v1"');
+    this.#queryPlannerProfile = normalizedPlannerProfile;
     try { this.#recallBudget = resolveRecallBudget(recallBudget); }
     catch (error) { throw new DisclosureGateError('DISCLOSURE_INVALID', error && error.message ? error.message : 'invalid recallBudget'); }
     this.#ledger = new RecallBudgetLedger(this.#recallBudget);
@@ -256,6 +262,18 @@ export class DisclosureGate {
     };
   }
   #planSemanticCard(snapshot, filters = null) {
+    if (this.#queryPlannerProfile === QUERY_PLANNER_PROFILES.V1) {
+      const planned = planQueryForSnapshot(snapshot);
+      if (planned.status !== 'search') {
+        return makeSemanticCardPlan({
+          snapshot,
+          status: 'abstain',
+          querySource: planned.querySource,
+          code: QUERY_PLANNER_ABSTAIN_CODE,
+          reason: 'query-planner:' + planned.reason,
+        });
+      }
+    }
     const describeFilters = filters ?? { asOfMs: this.#now() };
     const selection = selectSemanticCandidates({
       snapshot,
