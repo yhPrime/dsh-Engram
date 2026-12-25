@@ -254,8 +254,9 @@ export function createCommandHandler({ getRuntime, external = null }) {
   };
 }
 
-export function createHostPlugin({ defineTool, createUserMessage }) {
+export function createHostPlugin({ defineTool, createUserMessage, isAgentLoopRequest = null, createRuntime = createEngramRuntime }) {
   if (typeof defineTool !== 'function' || typeof createUserMessage !== 'function') throw new TypeError('host plugin needs defineTool and createUserMessage');
+  if (typeof createRuntime !== 'function') throw new TypeError('host plugin createRuntime must be a function');
   return {
     name: 'dsh-engram',
     inject: ['tools', 'skills'],
@@ -273,7 +274,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
       const explicitSkillProvider = createEngramSkillProvider({ getRuntime: async () => readyRuntime, ...(hasExternalRoots ? { getExternalState: async () => { const rt = await readyRuntime; const sw = rt && rt.services ? rt.services.featureSwitches : null; if (!switchEnabled(sw, 'skill.external')) return { entries: [] }; return externalStateFor(externalOptions); }, readExternalBody: (e) => fs.readFileSync(e.sourcePath, 'utf8') } : {}) });
       ctx.effect(() => {
         let disposed = false; let runtime = null;
-        const ready = createEngramRuntime({ dataRoot: config.dataRoot, ...(sleepConfig !== undefined ? { sleepConfig } : {}), ...(disclosureConfig !== undefined ? { disclosureConfig } : {}) }).then((rt) => {
+        const ready = createRuntime({ dataRoot: config.dataRoot, ...(sleepConfig !== undefined ? { sleepConfig } : {}), ...(disclosureConfig !== undefined ? { disclosureConfig } : {}) }).then((rt) => {
           if (disposed) return rt.dispose();
           runtime = rt; liveRuntime = rt; return undefined;
         }, (error) => { if (!disposed) ctx.logger?.error?.('dsh-engram runtime failed', error); });
@@ -281,10 +282,13 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
         return async () => { disposed = true; shuttingDown = true; await Promise.allSettled([...autoSleepTasks]); liveRuntime = null; if (runtime) await runtime.dispose(); else await ready.catch(() => {}); };
       });
       const lazyAdapter = Object.create(ServerAdapter.prototype);
-      lazyAdapter.callTool = async (toolName, args) => {
+      const agentAuditContexts = new WeakMap();
+      lazyAdapter.callTool = async (toolName, args, exec) => {
         const rt = await readyRuntime;
         if (!rt) throw new Error('Engram runtime is not available');
-        return rt.services.serverAdapter.callTool(toolName, args);
+        const agent = exec && typeof exec === 'object' ? exec.agent : null;
+        const audit = agent && typeof agent === 'object' ? agentAuditContexts.get(agent) : undefined;
+        return rt.services.serverAdapter.callTool(toolName, args, audit);
       };
       for (const definition of ServerAdapter.prototype.buildToolDefinitions.call(lazyAdapter, defineTool)) ctx.tools.register(definition);
       // Default-off: the official skill catalog would otherwise expose Engram skills in full before T0 is replaced.
@@ -296,13 +300,32 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
         });
       }
       const preStep = createPreStepHandler({
-        getAdapter: async () => { const rt = await readyRuntime; return rt ? rt.services.serverAdapter : null; },
         getRuntime: async () => readyRuntime,
-        createUserMessage, logger: ctx.logger,
+        createUserMessage, logger: ctx.logger, auditContexts: agentAuditContexts,
       });
       ctx.on('agent/pre-step', async (payload, next) => {
         try { invalidateSkillCache?.(); } catch { /* provider cache invalidation is best-effort */ }
         return preStep(payload, next);
+      });
+      // M6-3 metadata observers are transparent and fail closed. They never alter persistence
+      // or the model stream. Durable delivery is exact-id over the user/message event; adoption
+      // is the main-loop request-entry observation, not proof of provider receipt or model use.
+      ctx.on('session/event', (session, event) => {
+        try {
+          const message = event && event.type === 'user/message' ? event.data : null;
+          if (!message || message.role !== 'user' || !message.source || message.source.kind !== 'engram-disclosure') return;
+          const gate = liveRuntime && liveRuntime.services ? liveRuntime.services.disclosureGate : null;
+          if (gate && typeof gate.recordSemanticCardDelivered === 'function') gate.recordSemanticCardDelivered(message.id);
+        } catch (error) { ctx.logger?.warn?.('dsh-engram delivered observer failed', error); }
+      });
+      ctx.on('llm/stream', (options, next) => {
+        try {
+          const gate = liveRuntime && liveRuntime.services ? liveRuntime.services.disclosureGate : null;
+          if (gate && typeof gate.recordSemanticCardAdopted === 'function' && typeof isAgentLoopRequest === 'function' && isAgentLoopRequest(options) === true && Array.isArray(options.messages)) {
+            for (const message of options.messages) if (message && typeof message.id === 'string') gate.recordSemanticCardAdopted(message.id);
+          }
+        } catch (error) { ctx.logger?.warn?.('dsh-engram adopted observer failed', error); }
+        return next();
       });
       if (typeof ctx.inject === 'function') {
         if (autoSleep) {

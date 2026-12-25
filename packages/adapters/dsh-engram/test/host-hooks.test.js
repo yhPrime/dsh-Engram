@@ -4,65 +4,84 @@ import { createPreStepHandler, lastUserMessage, textOfContent, DISCLOSURE_SOURCE
 
 function user(id, text) { return { id, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] }; }
 function factory(calls) { return (input) => { calls.push(input); return { id: 'injected-' + calls.length, ...input }; }; }
-function adapterWith(result) { const calls = []; return { calls, propose(q) { calls.push(q); if (result instanceof Error) throw result; return typeof result === 'function' ? result(q) : result; } }; }
+function semanticRuntime(cardResult, overrides = {}) {
+  const trace = [];
+  const card = () => (typeof cardResult === 'function' ? cardResult() : cardResult);
+  const runtime = { services: {
+    indexEngine: { semanticObserve(event) { trace.push(['observe', event]); return overrides.observe ? overrides.observe(event) : { accepted: true }; } },
+    disclosureGate: {
+      semanticCard(ctx) { trace.push(['card', ctx]); return overrides.card ? overrides.card(ctx, card) : card(); },
+      bindSemanticCardMessages(id, ids) { trace.push(['bind', id, ids]); return overrides.bind ? overrides.bind(id, ids) : true; },
+    },
+  } };
+  return { runtime, trace };
+}
+const okCard = { status: 'ok', injected: true, cardId: 'card-1', messages: [{ content: 'fixed source text' }, { content: 'second' }] };
 
-test('T0, missing user, reject and non-user sources leave the decision untouched without proposing', async () => {
-  let proposed = 0; const adapter = { propose() { proposed += 1; return { injected: true, messages: [{ content: 'x' }] }; } };
-  const h = createPreStepHandler({ getAdapter: async () => adapter, createUserMessage: factory([]) });
+test('missing user, reject and non-user sources leave the decision untouched without runtime observation', async () => {
+  let runtimeCalls = 0; const h = createPreStepHandler({ getRuntime: async () => { runtimeCalls += 1; return null; }, createUserMessage: factory([]) });
   const base = { kind: 'continue', messages: [], extraField: 1 }; let nextCalled = false;
-  const out = await h({ agent: {}, messages: [] }, async () => { nextCalled = true; return base; });
+  const out = await h({ agent: { id: 's' }, turn: 1, messages: [] }, async () => { nextCalled = true; return base; });
   assert.equal(out, base); assert.equal(nextCalled, true);
-  const reject = { kind: 'reject', reason: 'stop' }; const a2 = await h({ agent: {}, messages: [user('u1', 'q')] }, async () => reject); assert.equal(a2, reject);
+  const reject = { kind: 'reject', reason: 'stop' }; const a2 = await h({ agent: { id: 's' }, turn: 1, messages: [user('u1', 'q')] }, async () => reject); assert.equal(a2, reject);
   const assistant = { role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'q' }] };
-  const a3 = await h({ agent: {}, messages: [assistant] }, async () => base); assert.equal(a3, base);
+  const a3 = await h({ agent: { id: 's' }, turn: 1, messages: [assistant] }, async () => base); assert.equal(a3, base);
   const empty = { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '   ' }] };
-  const a4 = await h({ agent: {}, messages: [empty] }, async () => base); assert.equal(a4, base);
-  assert.equal(proposed, 0);
+  const a4 = await h({ agent: { id: 's' }, turn: 1, messages: [empty] }, async () => base); assert.equal(a4, base);
+  assert.equal(runtimeCalls, 0);
 });
 
-test('T1 appends one source message per proposal message while preserving the next decision fields', async () => {
-  const adapter = adapterWith({ injected: true, messages: [{ role: 'user', channel: 'source', content: 'fixed source text' }, { content: 'second' }] });
+test('semanticCard-only: observe then card then bind, append each ok/injected message while preserving the decision fields', async () => {
+  const { runtime, trace } = semanticRuntime(okCard);
   const made = []; const messages = [user('u1', '  query text  ')]; const decision = { kind: 'continue', messages: [...messages], startsRequestSeries: true };
-  const h = createPreStepHandler({ getAdapter: async () => adapter, createUserMessage: factory(made) });
-  const out = await h({ agent: { id: 'a' }, messages }, async () => decision);
-  assert.notEqual(out, decision); assert.equal(out.startsRequestSeries, true); assert.equal(out.messages.length, 3); assert.equal(out.messages[0], messages[0]); assert.deepEqual(adapter.calls, ['query text']);
+  const h = createPreStepHandler({ getRuntime: async () => runtime, createUserMessage: factory(made) });
+  const out = await h({ agent: { id: 'a' }, turn: 2, messages }, async () => decision);
+  assert.notEqual(out, decision); assert.equal(out.startsRequestSeries, true); assert.equal(out.messages.length, 3); assert.equal(out.messages[0], messages[0]);
+  assert.deepEqual(trace.map((entry) => entry[0]), ['observe', 'card', 'bind']);
+  assert.equal(trace[0][1].text, 'query text'); assert.equal(trace[0][1].kind, 'user.message'); assert.equal(trace[0][1].actorRole, 'user'); assert.equal(trace[0][1].sourceKind, 'conversation');
+  assert.deepEqual(trace[1][1], { sessionId: 'a', turnId: '2', contextEpoch: 'dsh-session-v1' }); assert.equal(Object.isFrozen(trace[1][1]), true);
+  assert.deepEqual(trace[2], ['bind', 'card-1', ['injected-1', 'injected-2']]);
   assert.equal(made.length, 2); assert.deepEqual(made[0], { content: [{ type: 'text', text: 'fixed source text' }], source: { kind: DISCLOSURE_SOURCE_KIND, form: 'notice', summary: 'Engram disclosure references' } });
   assert.equal(made[1].content[0].text, 'second'); assert.equal(out.messages[1].id, 'injected-1'); assert.equal(out.messages[2].id, 'injected-2'); assert.equal(decision.messages.length, 1);
 });
 
-test('same last user message is proposed at most once per agent; a new user message is proposed again', async () => {
-  const adapter = adapterWith({ injected: true, messages: [{ content: 'hit' }] }); const h = createPreStepHandler({ getAdapter: async () => adapter, createUserMessage: factory([]) });
-  const agent = {}; const m1 = user('u1', 'one'); const m2 = user('u2', 'two'); const decision = (m) => ({ kind: 'continue', messages: [m] });
-  assert.equal((await h({ agent, messages: [m1] }, async () => decision(m1))).messages.length, 2);
-  const secondDecision = decision(m1); const second = await h({ agent, messages: [m1] }, async () => secondDecision);
+test('same last user message is injected at most once per agent; a new user message observes and injects again', async () => {
+  const { runtime, trace } = semanticRuntime({ ...okCard, messages: [{ content: 'hit' }] }); const h = createPreStepHandler({ getRuntime: async () => runtime, createUserMessage: factory([]) });
+  const agent = { id: 'agent-dedupe' }; const m1 = user('u1', 'one'); const m2 = user('u2', 'two'); const decision = (m) => ({ kind: 'continue', messages: [m] });
+  assert.equal((await h({ agent, turn: 1, messages: [m1] }, async () => decision(m1))).messages.length, 2);
+  const secondDecision = decision(m1); const second = await h({ agent, turn: 1, messages: [m1] }, async () => secondDecision);
   assert.equal(second, secondDecision); assert.equal(second.messages.length, 1);
-  await h({ agent, messages: [m2] }, async () => decision(m2)); assert.deepEqual(adapter.calls, ['one', 'two']);
+  await h({ agent, turn: 1, messages: [m2] }, async () => decision(m2));
+  assert.deepEqual(trace.filter((entry) => entry[0] === 'observe').map((entry) => entry[1].text), ['one', 'two']);
+  assert.equal(trace.filter((entry) => entry[0] === 'card').length, 2);
 });
 
-test('propose errors and unavailable runtime are swallowed without changing the decision; normal proposal errors do not escape', async () => {
-  const logs = []; const logger = { warn: (...args) => logs.push(args) }; const err = new Error('boom'); const bad = adapterWith(err);
-  const h = createPreStepHandler({ getAdapter: async () => bad, createUserMessage: factory([]), logger });
-  const decision = { kind: 'continue', messages: [user('u1','x')] }; const out = await h({ agent: {}, messages: decision.messages }, async () => decision);
-  assert.equal(out, decision); assert.equal(bad.calls.length, 1); assert.equal(logs.length, 1); assert.equal(logs[0][1], err);
-  const h2 = createPreStepHandler({ getAdapter: async () => null, createUserMessage: factory([]) }); const d2 = { kind: 'continue', messages: decision.messages };
-  assert.equal(await h2({ messages: decision.messages }, async () => d2), d2);
+test('semanticCard errors and unavailable runtime are swallowed without changing the decision', async () => {
+  const logs = []; const logger = { warn: (...args) => logs.push(args) }; const err = new Error('boom');
+  const { runtime, trace } = semanticRuntime(undefined, { card() { throw err; } });
+  const h = createPreStepHandler({ getRuntime: async () => runtime, createUserMessage: factory([]), logger });
+  const decision = { kind: 'continue', messages: [user('u1', 'x')] }; const out = await h({ agent: { id: 'a' }, turn: 1, messages: decision.messages }, async () => decision);
+  assert.equal(out, decision); assert.equal(trace.filter((entry) => entry[0] === 'card').length, 1); assert.equal(logs.length, 1); assert.equal(logs[0][1], err);
+  const h2 = createPreStepHandler({ getRuntime: async () => null, createUserMessage: factory([]) }); const d2 = { kind: 'continue', messages: decision.messages };
+  assert.equal(await h2({ agent: { id: 'a' }, turn: 1, messages: decision.messages }, async () => d2), d2);
 });
 
-test('failed readiness, propose errors and T0 do not poison retries for the same user message', async () => {
-  const msg = user('retry', 'retry query'); let ready = false; const adapter = adapterWith({ injected: true, messages: [{ content: 'hit after retry' }] }); let mode = 'error';
-  let flakyCalls = 0; const flaky = { propose(q) { flakyCalls += 1; if (mode === 'error') { mode = 'ok'; throw new Error('transient'); } return adapter.propose(q); } };
-  const h = createPreStepHandler({ getAdapter: async () => (ready ? flaky : null), createUserMessage: factory([]), logger: { warn() {} } });
-  const d = () => ({ kind: 'continue', messages: [msg] }); const agent = {};
-  assert.equal((await h({ agent, messages: [msg] }, async () => d())).messages.length, 1, 'runtime not ready -> no injection');
+test('failed readiness, card errors and non-ok results do not poison retries for the same user message', async () => {
+  const msg = user('retry', 'retry query'); let ready = false; let mode = 'error'; let cards = 0;
+  const runtime = semanticRuntime(undefined, { card() { cards += 1; if (mode === 'error') { mode = 'ok'; throw new Error('transient'); } return { ...okCard, messages: [{ content: 'hit after retry' }] }; } }).runtime;
+  const h = createPreStepHandler({ getRuntime: async () => (ready ? runtime : null), createUserMessage: factory([]), logger: { warn() {} } });
+  const d = () => ({ kind: 'continue', messages: [msg] }); const agent = { id: 'retry-agent' };
+  assert.equal((await h({ agent, turn: 1, messages: [msg] }, async () => d())).messages.length, 1, 'runtime not ready -> no injection');
   ready = true;
-  assert.equal((await h({ agent, messages: [msg] }, async () => d())).messages.length, 1, 'propose error -> no injection, not marked');
-  assert.equal(flakyCalls, 1, 'retry after error did call propose'); assert.equal(adapter.calls.length, 0);
-  assert.equal((await h({ agent, messages: [msg] }, async () => d())).messages.length, 2, 'successful retry injects');
-  assert.equal((await h({ agent, messages: [msg] }, async () => d())).messages.length, 1, 'after success deduped');
-  const t0Msg = user('t0retry', 't0 query'); let t0 = true; const toggle = { propose() { return t0 ? { injected: false, messages: [] } : { injected: true, messages: [{ content: 'now hit' }] }; } };
-  const h2 = createPreStepHandler({ getAdapter: async () => toggle, createUserMessage: factory([]) });
-  assert.equal((await h2({ agent: {}, messages: [t0Msg] }, async () => ({ kind: 'continue', messages: [t0Msg] }))).messages.length, 1);
-  t0 = false; assert.equal((await h2({ agent: {}, messages: [t0Msg] }, async () => ({ kind: 'continue', messages: [t0Msg] }))).messages.length, 2, 'T0 did not poison same-message retry');
+  assert.equal((await h({ agent, turn: 1, messages: [msg] }, async () => d())).messages.length, 1, 'card error -> no injection, not marked');
+  assert.equal(cards, 1, 'retry after error did call semanticCard');
+  assert.equal((await h({ agent, turn: 1, messages: [msg] }, async () => d())).messages.length, 2, 'successful retry injects');
+  assert.equal((await h({ agent, turn: 1, messages: [msg] }, async () => d())).messages.length, 1, 'after success deduped'); assert.equal(cards, 2);
+  const t0Msg = user('t0retry', 't0 query'); let t0 = true;
+  const t0Runtime = semanticRuntime(() => (t0 ? { status: 'abstain', injected: false, messages: [] } : okCard)).runtime;
+  const h2 = createPreStepHandler({ getRuntime: async () => t0Runtime, createUserMessage: factory([]) }); const t0Agent = { id: 't0-agent' };
+  assert.equal((await h2({ agent: t0Agent, turn: 1, messages: [t0Msg] }, async () => ({ kind: 'continue', messages: [t0Msg] }))).messages.length, 1);
+  t0 = false; assert.equal((await h2({ agent: t0Agent, turn: 1, messages: [t0Msg] }, async () => ({ kind: 'continue', messages: [t0Msg] }))).messages.length, 3, 'T0 did not poison same-message retry');
 });
 
 test('text extraction only joins text blocks and lastUserMessage ignores empty strings and injection sources', () => {

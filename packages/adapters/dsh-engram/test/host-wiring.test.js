@@ -23,10 +23,10 @@ test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual d
   plugin.apply(ctx,{dataRoot:root, replaceOfficialSkills:true, externalSkillRoots:[extRoot], disabledExternalSkills:['External Good']});
   assert.equal(registered.length,5); assert.deepEqual(registered.map(d=>d.name),['engram_find','engram_open','engram_read','engram_feedback','engram_sleep']); assert.equal(typeof handlers['agent/pre-step'],'function');
   assert.equal(providers.length,1); assert.equal(providers[0].name,'engram'); const cands=await providers[0].list({}); assert.equal(cands.length,1); assert.ok(cands[0].name.startsWith('test-discipline-')); assert.equal(cands[0].provider,'engram'); assert.equal(cands[0].invocation.modelInvocable,true); const loaded=await providers[0].get(cands[0],{}); assert.ok(loaded.content.includes('Close handles before delete.')); assert.equal(loaded.content.includes('name:'),false);
-  const first=userMessage('q1','Hyperion launch protocol'); const base1={kind:'continue',messages:[first]};
-  const out1=await handlers['agent/pre-step']({agent:{},messages:[first]},async()=>base1);
+  const first=userMessage('q1','Hyperion launch protocol'); const base1={kind:'continue',messages:[first]}; const wiringAgent={id:'wiring-session'};
+  const out1=await handlers['agent/pre-step']({agent:wiringAgent,turn:1,messages:[first]},async()=>base1);
   assert.equal(out1.messages.length,2); assert.equal(made.length,1); assert.ok(invalidations>=1,'pre-step invalidates the DSH skill cache'); assert.equal(made[0].source.kind,'engram-disclosure'); assert.ok(made[0].content[0].text.includes('v1.'));
-  const out2=await handlers['agent/pre-step']({agent:{},messages:[first]},async()=>base1); assert.equal(out2.messages.length,2);
+  const out2=await handlers['agent/pre-step']({agent:wiringAgent,turn:1,messages:[first]},async()=>base1); assert.equal(out2,base1); assert.equal(made.length,1);
   assert.equal(commands.length,1); assert.equal(commands[0].name,'engram'); assert.equal(commands[0].recordInput,false);
   const listed=await commands[0].handler({rawInput:''}); assert.equal(listed.kind,'success'); assert.ok(listed.text.includes('Test-Discipline'));
   const searched=await commands[0].handler({rawInput:'search Hyperion launch protocol'}); assert.equal(searched.kind,'success'); assert.ok(/Engram matches|could not/i.test(searched.text) || searched.text.includes('no matching'));

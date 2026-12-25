@@ -26,17 +26,25 @@ function raceHotFlush(promise, timeoutMs) {
   );
   return Promise.race([settled, timeout]).finally(() => { if (timer !== null) clearTimeout(timer); });
 }
-// M2c-2a: getRuntime() (when supplied by host wiring) exposes rt.services.autoProduction.
-// Hot capture is additive: it runs before T1 disclosure, never changes or throws into the
-// existing decision path, and hotFlushTimeoutMs bounds only the awaited flushHot() call.
-// getRuntime() is awaited before that timer: M2c-2b wiring must return readyRuntime (an already
-// resolved runtime, no blocking work) for the pre-step budget to hold. T1 material injection is M3.
+// M2c-2a/M6-3: getRuntime() exposes the ready runtime. Hot capture is additive and bounded.
+// Production disclosure is semanticCard-only: observe the real user event first, then let the
+// runtime disclosure gate decide and charge. No legacy propose fallback is called by the host.
+export const DSH_AUDIT_CONTEXT_EPOCH = 'dsh-session-v1';
+function hostAuditContext(input) {
+  const agent = input && typeof input === 'object' ? input.agent : null;
+  const turn = input && typeof input === 'object' ? input.turn : undefined;
+  if (!agent || typeof agent !== 'object') return null;
+  if (typeof agent.id !== 'string' || agent.id.trim().length === 0 || [...agent.id.trim()].length > 256 || /[\u0000-\u001F\u007F]/.test(agent.id)) return null;
+  if (!Number.isSafeInteger(turn) || turn < 0) return null;
+  return Object.freeze({ sessionId: agent.id.trim(), turnId: String(turn), contextEpoch: DSH_AUDIT_CONTEXT_EPOCH });
+}
 export function createPreStepHandler({
-  getAdapter, createUserMessage, logger = null,
-  getRuntime = null, hotFlushTimeoutMs = DEFAULT_HOT_FLUSH_TIMEOUT_MS, now = Date.now,
+  createUserMessage, logger = null,
+  getRuntime = null, hotFlushTimeoutMs = DEFAULT_HOT_FLUSH_TIMEOUT_MS, now = Date.now, auditContexts = null,
 }) {
-  if (typeof getAdapter !== 'function' || typeof createUserMessage !== 'function') throw new TypeError('pre-step handler needs getAdapter and createUserMessage');
+  if (typeof createUserMessage !== 'function') throw new TypeError('pre-step handler needs createUserMessage');
   const seen = new WeakMap();
+  const contexts = auditContexts instanceof WeakMap ? auditContexts : new WeakMap();
   const hotObservedMessages = new WeakSet();
   let lastHotSeq = 0;
   const warn = (message, detail) => {
@@ -80,30 +88,56 @@ export function createPreStepHandler({
       warn('dsh-engram pre-step hot capture failed', error);
     }
   };
+  const injectSemantic = async (agent, last, input, audit) => {
+    if (typeof getRuntime !== 'function') return null;
+    let runtime;
+    try { runtime = await getRuntime(); }
+    catch (error) { warn('dsh-engram pre-step runtime unavailable', error); return null; }
+    const index = runtime && runtime.services ? runtime.services.indexEngine : null;
+    const gate = runtime && runtime.services ? runtime.services.disclosureGate : null;
+    if (!index || typeof index.semanticObserve !== 'function' || !gate || typeof gate.semanticCard !== 'function') return null;
+    const query = textOfContent(last.content).trim();
+    try {
+      const observed = index.semanticObserve({
+        eventId: audit.sessionId + ':' + audit.turnId + ':' + String(last.id ?? ''),
+        kind: 'user.message', actorRole: 'user', sourceKind: 'conversation',
+        projectId: null, taskId: null, turnId: audit.turnId, text: query,
+      });
+      if (!observed || observed.accepted !== true) return null;
+      const card = gate.semanticCard(audit);
+      if (!card || card.status !== 'ok' || card.injected !== true || typeof card.cardId !== 'string' || card.cardId.length === 0 || !Array.isArray(card.messages) || card.messages.length === 0) return null;
+      const injected = card.messages.map((message) => createUserMessage({
+        content: [{ type: 'text', text: message.content }],
+        source: { kind: DISCLOSURE_SOURCE_KIND, form: 'notice', summary: 'Engram disclosure references' },
+      }));
+      if (typeof gate.bindSemanticCardMessages !== 'function') return null;
+      if (gate.bindSemanticCardMessages(card.cardId, injected.map((message) => message && message.id)) !== true) {
+        warn('dsh-engram pre-step semantic card message binding failed', { cardId: card.cardId ?? null });
+        return null;
+      }
+      return injected;
+    } catch (error) {
+      warn('dsh-engram pre-step disclosure failed', error);
+      return null;
+    }
+  };
   return async (input = {}, next) => {
     const { agent, messages } = input ?? {};
     const decision = await next();
     if (!decision || decision.kind === 'reject') return decision;
+    const audit = hostAuditContext(input);
+    if (audit !== null && agent && typeof agent === 'object') contexts.set(agent, audit);
     const last = lastUserMessage(messages);
     if (!last) return decision;
     await captureHot(agent, last, input);
-    if (agent && typeof agent === 'object' && seen.get(agent) === last) return decision;
-    const query = textOfContent(last.content).trim();
-    try {
-      const adapter = await getAdapter();
-      if (!adapter) return decision;
-      const proposal = adapter.propose(query);
-      if (!proposal || proposal.injected !== true || !Array.isArray(proposal.messages) || proposal.messages.length === 0) return decision;
-      const injected = proposal.messages.map((m) => createUserMessage({
-        content: [{ type: 'text', text: m.content }],
-        source: { kind: DISCLOSURE_SOURCE_KIND, form: 'notice', summary: 'Engram disclosure references' },
-      }));
-      if (agent && typeof agent === 'object') seen.set(agent, last);
-      return { ...decision, messages: [...(Array.isArray(decision.messages) ? decision.messages : []), ...injected] };
-    } catch (error) {
-      warn('dsh-engram pre-step disclosure failed', error);
-      return decision;
-    }
+    if (audit === null || !agent || typeof agent !== 'object') return decision;
+    if (seen.get(agent) === last) return decision;
+    let injected;
+    try { injected = await injectSemantic(agent, last, input, audit); }
+    catch (error) { warn('dsh-engram pre-step disclosure failed', error); return decision; }
+    if (!Array.isArray(injected) || injected.length === 0) return decision;
+    seen.set(agent, last);
+    return { ...decision, messages: [...(Array.isArray(decision.messages) ? decision.messages : []), ...injected] };
   };
 }
 

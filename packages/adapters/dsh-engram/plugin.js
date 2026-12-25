@@ -24,8 +24,8 @@ async function importDsh(name, entry) {
   return import(pathToFileURL(path.join(siblings, name, 'lib', entry)).href);
 }
 const { defineTool } = await importDsh('dsh-tools', 'index.js');
-const { createUserMessage } = await importDsh('dsh-llm', 'index.js');
-const plugin = createHostPlugin({ defineTool, createUserMessage });
+const { createUserMessage, isAgentLoopRequest } = await importDsh('dsh-llm', 'index.js');
+const plugin = createHostPlugin({ defineTool, createUserMessage, isAgentLoopRequest });
 export const name = plugin.name;
 export const inject = plugin.inject;
 export const apply = plugin.apply;
