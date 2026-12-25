@@ -367,6 +367,101 @@ test('explicit read uses the same token ledger and bucket limits; title is count
   assert.equal(node.id, card.materials[0].nodeId);
 });
 
+test('revision upgrade produces a new card for the same cached plan; the upgraded revision is then already_observed', async (t) => {
+  const b = await boot(t, { now: () => 1_800_000_000_000, secret: 'm3b-revision-secret' });
+  const node = activeMemory(b, 'revisionupgrade walrus protocol');
+  b.index.rebuild();
+  observeUser(b, 'revisionupgrade walrus protocol', 1);
+  const firstContext = ctx({ sessionId: 'revision-session', turnId: 'revision-turn-1' });
+  const first = b.disclosure.semanticCard(firstContext);
+  assert.equal(first.status, 'ok');
+  assert.equal(first.injected, true);
+  assert.equal(first.reused, false);
+  assert.equal(first.materials.length, 1);
+  const firstRevision = first.materials[0].revision;
+  assert.equal(firstRevision, node.revision);
+  assert.equal(first.materials[0].nodeId, node.id);
+
+  const already = b.disclosure.semanticCard(ctx({ sessionId: 'revision-session', turnId: 'revision-turn-1b' }));
+  assert.equal(already.status, 'suppressed');
+  assert.equal(already.reason, 'already_observed');
+  assert.equal(already.injected, false);
+  assert.equal(already.reused, true);
+  assert.equal(already.computed, false);
+
+  const current = b.graph.getNode(node.id);
+  assert.equal(current.revision, firstRevision);
+  const revised = b.graph.reviseNode({
+    nodeId: node.id,
+    expectedRevision: current.revision,
+    data: { ...current.data, text: 'revisionupgrade walrus protocol revised body' },
+    actor: 'fixture',
+    reason: 'revision-upgrade-probe',
+  });
+  assert.equal(revised.revision, firstRevision + 1);
+
+  const upgraded = b.disclosure.semanticCard(ctx({ sessionId: 'revision-session', turnId: 'revision-turn-2' }));
+  assert.equal(upgraded.status, 'ok');
+  assert.equal(upgraded.injected, true);
+  assert.equal(upgraded.reused, true, 'M3a plan cache stays reused for the unchanged snapshot hash');
+  assert.equal(upgraded.computed, false);
+  assert.equal(upgraded.materials[0].nodeId, node.id);
+  assert.equal(upgraded.materials[0].revision, firstRevision + 1);
+  assert.notEqual(upgraded.cardId, first.cardId, 'card identity includes the material revision');
+  assert.equal(upgraded.messages.length, 1);
+  assert.equal(b.disclosure.open({ ref: upgraded.refs[0] }).tier, 2);
+
+  const upgradedAgain = b.disclosure.semanticCard(ctx({ sessionId: 'revision-session', turnId: 'revision-turn-3' }));
+  assert.equal(upgradedAgain.status, 'suppressed');
+  assert.equal(upgradedAgain.reason, 'already_observed');
+  assert.equal(upgradedAgain.injected, false);
+  const audit = b.disclosure.budgetStatus(ctx({ sessionId: 'revision-session', turnId: 'revision-turn-2' }));
+  assert.equal(audit.auto.observedMaterials, 2, 'revision 1 and revision 2 are distinct materials');
+  assert.equal(audit.auto.tokensRetained, first.tokens + upgraded.tokens);
+});
+
+test('tokenizerId without countTokens fails closed; content plus title token-count overflow is a typed DisclosureGateError without charge', async (t) => {
+  const stubs = { switches: { isEnabled: () => true }, graph: { getNode: () => null, listNodes: () => [] }, index: { search: () => ({ status: 'ok', candidates: [] }) }, governance: { recordFeedback: () => ({}) }, contentFs: { dataRoot: 'unused' } };
+  assert.throws(() => new DisclosureGate({ ...stubs, tokenizerId: 'claimed-only' }), dErr('DISCLOSURE_INVALID'));
+  const paired = new DisclosureGate({ ...stubs, tokenizerId: 'paired-tokenizer', countTokens: () => 0 });
+  assert.equal(paired.budgetStatus().tokenizerId, 'paired-tokenizer');
+  assert.throws(() => new DisclosureGate({ ...stubs, countTokens: 'nope', tokenizerId: 'paired-tokenizer' }), dErr('DISCLOSURE_INVALID'));
+
+  let mode = 'ok';
+  const countTokens = (text) => {
+    if (mode === 'overflow') return Number.MAX_SAFE_INTEGER;
+    return typeof text === 'string' && text.length > 0 ? 10 : 0;
+  };
+  const b = await boot(t, { countTokens, tokenizerId: 'overflow-tokenizer', now: () => 1_800_000_000_000, secret: 'm3b-overflow-secret' });
+  const node = activeMemory(b, 'overflowtoken audit body', { title: 'Overflow Title' });
+  b.index.rebuild();
+  observeUser(b, 'overflowtoken audit body', 1);
+  const session = ctx({ sessionId: 'overflow-session', turnId: 'overflow-turn' });
+  const card = b.disclosure.semanticCard(session);
+  assert.equal(card.injected, true);
+  assert.equal(card.tokens, 10);
+  assert.equal(b.graph.getNode(node.id).data.title, 'Overflow Title');
+
+  mode = 'overflow';
+  let thrown = null;
+  try { b.disclosure.read({ ref: card.refs[0], full: true }, session); }
+  catch (error) { thrown = error; }
+  assert.ok(thrown instanceof DisclosureGateError, 'overflow must be a DisclosureGateError, not ' + (thrown && thrown.constructor && thrown.constructor.name));
+  assert.equal(thrown.code, 'DISCLOSURE_INVALID');
+  assert.equal('content' in thrown, false);
+  let audit = b.disclosure.budgetStatus(session);
+  assert.equal(audit.explicitRead.tokensThisTurn, 0);
+  assert.equal(audit.totals.explicitReadTokensSession, 0);
+
+  mode = 'ok';
+  const read = b.disclosure.read({ ref: card.refs[0], full: true }, session);
+  assert.equal(read.content, 'overflowtoken audit body');
+  assert.equal(read.title, 'Overflow Title');
+  audit = b.disclosure.budgetStatus(session);
+  assert.equal(audit.explicitRead.tokensThisTurn, 20, 'content 10 + title 10');
+  assert.equal(audit.totals.explicitReadTokensSession, 20);
+});
+
 test('tokenizer/config failures are typed and fail closed without charge; audit context is strictly validated', async (t) => {
   const stubs = { switches: { isEnabled: () => true }, graph: { getNode: () => null, listNodes: () => [] }, index: { search: () => ({ status: 'ok', candidates: [] }) }, governance: { recordFeedback: () => ({}) }, contentFs: { dataRoot: 'unused' } };
   assert.throws(() => new DisclosureGate({ ...stubs, countTokens: 'nope' }), dErr('DISCLOSURE_INVALID'));

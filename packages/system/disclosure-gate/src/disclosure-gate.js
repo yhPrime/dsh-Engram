@@ -133,6 +133,9 @@ export class DisclosureGate {
     if (tokenizerId !== undefined && (typeof tokenizerId !== 'string' || tokenizerId.trim().length === 0 || [...tokenizerId.trim()].length > 64 || /[\u0000-\u001F\u007F]/.test(tokenizerId))) {
       throw new DisclosureGateError('DISCLOSURE_INVALID', 'tokenizerId must be a non-empty control-free string up to 64 characters');
     }
+    if (tokenizerId !== undefined && countTokens === undefined) {
+      throw new DisclosureGateError('DISCLOSURE_INVALID', 'tokenizerId requires countTokens; omit tokenizerId to record the default preflight tokenizer');
+    }
     this.#tokenizerId = tokenizerId === undefined ? defaultTokenizerId : tokenizerId.trim();
     try { this.#recallBudget = resolveRecallBudget(recallBudget); }
     catch (error) { throw new DisclosureGateError('DISCLOSURE_INVALID', error && error.message ? error.message : 'invalid recallBudget'); }
@@ -317,8 +320,15 @@ export class DisclosureGate {
   }
   #readTokens(result) {
     let tokens = 0;
-    if (result && typeof result.content === 'string') tokens += this.#countTextTokens(result.content);
-    if (result && typeof result.title === 'string' && result.title.length > 0) tokens += this.#countTextTokens(result.title);
+    const add = (value) => {
+      const count = this.#countTextTokens(value);
+      if (!Number.isSafeInteger(tokens + count)) {
+        throw new DisclosureGateError('DISCLOSURE_INVALID', 'combined token count exceeds the safe integer range');
+      }
+      tokens += count;
+    };
+    if (result && typeof result.content === 'string') add(result.content);
+    if (result && typeof result.title === 'string' && result.title.length > 0) add(result.title);
     return tokens;
   }
   #kindOf(node) { return TYPE_KIND.get(node.typeId) ?? null; }
