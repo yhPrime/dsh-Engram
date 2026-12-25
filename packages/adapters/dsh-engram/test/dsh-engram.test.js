@@ -12,11 +12,11 @@ test('invalid dataRoot rejects before boot with SHELL_INVALID_CONFIG', async () 
   for (const value of [undefined, null, 42, '', '   ', [], {}]) { await assert.rejects(() => createEngramRuntime(value === undefined ? {} : { dataRoot: value }), isInvalid); }
 });
 
-test('full default runtime boots on explicit temp dataRoot with 20 services, no legacy sleepRuntime and clean T0/contributions', async (t) => {
+test('full default runtime boots on explicit temp dataRoot with 21 services, no legacy sleepRuntime and clean T0/contributions', async (t) => {
   const root = tempRoot(t);
   const rt = await createEngramRuntime({ dataRoot: root });
   t.after(async () => { try { await rt.dispose(); } catch {} });
-  assert.equal(ENGRAM_SERVICE_NAMES.length, 20);
+  assert.equal(ENGRAM_SERVICE_NAMES.length, 21);
   assert.deepEqual(Object.keys(rt.services), [...ENGRAM_SERVICE_NAMES]);
   assert.equal(Object.isFrozen(rt.services), true);
   assert.equal('sleepRuntime' in rt.services, false, 'the default manifest has no legacy sleepRuntime service');

@@ -27,6 +27,7 @@
   },
   "dependencies": {
     "engram-auto-production": "0.1.0-m2a.0",
+    "engram-background-jobs": "0.1.0-m5.3a.0",
     "engram-kernel": "0.1.0-k0.0",
     "engram-sqlite-store": "0.1.0-k1.0",
     "engram-content-fs": "0.1.0-k1.0",

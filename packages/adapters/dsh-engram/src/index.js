@@ -18,6 +18,7 @@ import { indexEnginePlugin } from 'engram-index-engine';
 import { disclosureGatePlugin } from 'engram-disclosure-gate';
 import { autoProductionPlugin } from 'engram-auto-production';
 import { graphOrganizePlugin } from 'engram-graph-organize';
+import { backgroundJobsPlugin } from 'engram-background-jobs';
 import { sleepRuntimePlugin } from 'engram-sleep-runtime';
 import { viewApiPlugin } from 'engram-view-api';
 import { uiShellPlugin } from 'engram-ui-shell';
@@ -30,7 +31,7 @@ export class EngramShellError extends Error {
 }
 export const ENGRAM_SERVICE_NAMES = Object.freeze([
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
-  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
+  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize', 'backgroundJobs',
   'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
 ]);
 
@@ -61,6 +62,7 @@ const MANIFEST_ENTRIES = Object.freeze([
   Object.freeze({ id: 'disclosure-gate', plugin: disclosureGatePlugin, service: 'disclosureGate', group: MECHANISM, critical: false }),
   Object.freeze({ id: 'auto-production', plugin: autoProductionPlugin, service: 'autoProduction', group: MECHANISM, critical: false }),
   Object.freeze({ id: 'graph-organize', plugin: graphOrganizePlugin, service: 'graphOrganize', group: MECHANISM, critical: false }),
+  Object.freeze({ id: 'background-jobs', plugin: backgroundJobsPlugin, service: 'backgroundJobs', group: MECHANISM, critical: false }),
   Object.freeze({ id: 'view-api', plugin: viewApiPlugin, service: 'viewApi', group: ORDINARY, critical: false }),
   Object.freeze({ id: 'ui-shell', plugin: uiShellPlugin, service: 'uiShell', group: ORDINARY, critical: false }),
   Object.freeze({ id: 'command-api', plugin: commandApiPlugin, service: 'commandApi', group: ORDINARY, critical: false }),
@@ -76,10 +78,10 @@ const CANONICAL_ENTRIES = Object.freeze(MANIFEST_ENTRIES.flatMap((entry) => (
 const ENTRY_BY_ID = new Map(CANONICAL_ENTRIES.map((entry) => [entry.id, entry]));
 const ENTRY_BY_PLUGIN = new Map(CANONICAL_ENTRIES.map((entry) => [entry.plugin, entry]));
 
-// The four target mechanism roles (plan v3 §2.1). M2c-1 wires auto-production and graph-organize;
-// background jobs still has no extracted package. Legacy sleep-runtime is deliberately not a role.
+// The four target mechanism roles (plan v3 §2.1). M5-4b wires the extracted background-jobs
+// package alongside auto-production and graph-organize. Legacy sleep-runtime is deliberately not a role.
 const MECHANISM_ROLES = Object.freeze([
-  Object.freeze({ id: 'background-jobs', title: '后台任务执行', planned: true, implemented: false, plugins: Object.freeze([]) }),
+  Object.freeze({ id: 'background-jobs', title: '后台任务执行', planned: false, implemented: true, plugins: Object.freeze(['background-jobs']) }),
   Object.freeze({ id: 'auto-production', title: '自动生产', planned: false, implemented: true, plugins: Object.freeze(['auto-production']) }),
   Object.freeze({ id: 'graph-organize', title: '图整理', planned: false, implemented: true, plugins: Object.freeze(['graph-organize']) }),
   Object.freeze({ id: 'recall-engine', title: '召回引擎', planned: false, implemented: true, plugins: Object.freeze(['index-engine', 'disclosure-gate']) }),
@@ -199,7 +201,7 @@ export async function createEngramRuntime(options) {
   }
   const selectedIds = selectManifest(options.manifest);
   // Legacy compatibility: an explicit sleepConfig or an explicit manifest entry keeps the old
-  // sleep-runtime plugin mounted (with its service) through M2c-2. Neither => strictly 20 plugins.
+  // sleep-runtime plugin mounted (with its service) through M2c-2. Neither => strictly 21 plugins.
   const legacySleepMounted = options.sleepConfig !== undefined || selectedIds.includes(LEGACY_SLEEP_ENTRY.id);
   const effectiveSelectedIds = legacySleepMounted && !selectedIds.includes(LEGACY_SLEEP_ENTRY.id)
     ? Object.freeze(CANONICAL_ENTRIES.filter((entry) => selectedIds.includes(entry.id) || entry.id === LEGACY_SLEEP_ENTRY.id).map((entry) => entry.id))
@@ -255,6 +257,7 @@ export async function createEngramRuntime(options) {
     if (selected.has(LEGACY_SLEEP_ENTRY.id)) await use(sleepRuntimePlugin, sleepConfig);
     await use(autoProductionPlugin, autoProductionConfig);
     await use(graphOrganizePlugin, { thresholdProvider });
+    await use(backgroundJobsPlugin);
     await use(viewApiPlugin);
     await use(uiShellPlugin);
     await use(commandApiPlugin);

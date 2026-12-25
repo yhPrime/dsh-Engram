@@ -1,5 +1,5 @@
 // plan: v3 §3-③ assembly manifest tests for the dsh-engram composition shell.
-// The M2c-1 default manifest is the 20-plugin grouped boot (8 base + 3 memory packs + 4
+// The M5-4b default manifest is the 21-plugin grouped boot (8 base + 3 memory packs + 5
 // mechanisms + 5 ordinary); omitting any
 // non-critical plugin must degrade only its dependents (kernel unavailable/missing-dependency
 // mapped to paused/<plugin>-unavailable), while omitting a storage gateway fails closed before
@@ -14,12 +14,12 @@ import { createEngramRuntime, EngramShellError, ENGRAM_SERVICE_NAMES } from '../
 const PLUGIN_IDS = [
   'sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub',
   'memory-pack', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
-  'auto-production', 'graph-organize', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
+  'auto-production', 'graph-organize', 'background-jobs', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
 ];
 const SERVICES = [
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
   'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
-  'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
+  'backgroundJobs', 'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
 ];
 const CRITICAL_IDS = ['sqlite-store', 'content-fs'];
 const SERVICE_BY_ID = {
@@ -27,7 +27,7 @@ const SERVICE_BY_ID = {
   'gam-graph': 'gamGraph', 'write-gate': 'writeGate', governance: 'governance',
   'feature-switch-hub': 'featureSwitches', 'memory-pack': 'memoryPack', 'experience-pack': 'experiencePack',
   'skill-pack': 'skillPack', 'embedding-local': 'embeddingLocal', 'index-engine': 'indexEngine',
-  'disclosure-gate': 'disclosureGate', 'auto-production': 'autoProduction', 'graph-organize': 'graphOrganize', 'view-api': 'viewApi',
+  'disclosure-gate': 'disclosureGate', 'auto-production': 'autoProduction', 'graph-organize': 'graphOrganize', 'background-jobs': 'backgroundJobs', 'view-api': 'viewApi',
   'ui-shell': 'uiShell', 'command-api': 'commandApi', 'server-adapter': 'serverAdapter',
   'client-adapter': 'clientAdapter',
 };
@@ -36,13 +36,13 @@ const GROUP_BY_ID = {
   'gam-graph': 'engine-base', 'write-gate': 'engine-base', governance: 'engine-base',
   'feature-switch-hub': 'engine-base', 'embedding-local': 'engine-base',
   'memory-pack': 'memory-type', 'experience-pack': 'memory-type', 'skill-pack': 'memory-type',
-  'index-engine': 'mechanism', 'disclosure-gate': 'mechanism', 'auto-production': 'mechanism', 'graph-organize': 'mechanism',
+  'index-engine': 'mechanism', 'disclosure-gate': 'mechanism', 'auto-production': 'mechanism', 'graph-organize': 'mechanism', 'background-jobs': 'mechanism',
   'view-api': 'ordinary', 'ui-shell': 'ordinary', 'command-api': 'ordinary',
   'server-adapter': 'ordinary', 'client-adapter': 'ordinary',
 };
 const EXPECTED_GROUPS = {
   'engine-base': ['sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub', 'embedding-local'],
-  mechanism: ['index-engine', 'disclosure-gate', 'auto-production', 'graph-organize'],
+  mechanism: ['index-engine', 'disclosure-gate', 'auto-production', 'graph-organize', 'background-jobs'],
   'memory-type': ['memory-pack', 'experience-pack', 'skill-pack'],
   ordinary: ['view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter'],
 };
@@ -64,6 +64,7 @@ const REQUIRED_SERVICES = {
   'disclosure-gate': ['featureSwitches', 'gamGraph', 'indexEngine', 'governance', 'contentFs'],
   'auto-production': ['sqliteStore', 'featureSwitches'],
   'graph-organize': ['writeGate', 'gamGraph', 'governance', 'schemaRegistry', 'sqliteStore', 'featureSwitches'],
+  'background-jobs': ['sqliteStore', 'featureSwitches'],
   'view-api': ['gamGraph', 'governance', 'featureSwitches'],
   'ui-shell': ['viewApi', 'featureSwitches'],
   'command-api': ['memoryPack', 'experiencePack', 'skillPack', 'featureSwitches'],
@@ -119,7 +120,7 @@ function manifestWithout(omittedIds) {
   return PLUGIN_IDS.filter((id) => !omittedIds.includes(id));
 }
 
-test('default manifest keeps full 20-plugin equivalence and exposes the explicit grouped assembly shape', async (t) => {
+test('default manifest keeps full 21-plugin equivalence and exposes the explicit grouped assembly shape', async (t) => {
   const farm = createFarm(t);
   const root = farm.root('w5-shell-full-');
   const rt = farm.track(await createEngramRuntime({ dataRoot: root }));
@@ -137,7 +138,7 @@ test('default manifest keeps full 20-plugin equivalence and exposes the explicit
   assert.equal(rt.kernel.dependencyTimeoutMs, 5000);
   assert.equal(rt.assembly.dependencyTimeoutMs, 5000);
 
-  // Groups are explicit and add up to the 20 default packages.
+  // Groups are explicit and add up to the 21 default packages.
   const groups = rt.assembly.groups;
   assert.equal(Array.isArray(groups['engine-base']), true);
   assert.deepEqual(groups['engine-base'], EXPECTED_GROUPS['engine-base']);
@@ -145,28 +146,28 @@ test('default manifest keeps full 20-plugin equivalence and exposes the explicit
   assert.deepEqual(groups['memory-type'], EXPECTED_GROUPS['memory-type']);
   assert.deepEqual(groups.ordinary, EXPECTED_GROUPS.ordinary);
   assert.equal(groups['engine-base'].length, 8);
-  assert.equal(groups.mechanism.length, 4);
+  assert.equal(groups.mechanism.length, 5);
   assert.equal(groups['memory-type'].length, 3);
   assert.equal(groups.ordinary.length, 5);
   assert.equal(Object.isFrozen(groups), true);
   assert.equal(Object.isFrozen(groups['engine-base']), true);
 
-  // Four target mechanism roles are declared in the manifest; only background jobs is still planned.
+  // Four target mechanism roles are declared in the manifest; all four are implemented.
   const roles = rt.assembly.mechanismRoles;
   assert.equal(Array.isArray(roles), true);
   assert.equal(roles.length, 4);
   assert.deepEqual(roles.map((role) => role.id), ['background-jobs', 'auto-production', 'graph-organize', 'recall-engine']);
   assert.deepEqual(roles.map((role) => role.title), ['后台任务执行', '自动生产', '图整理', '召回引擎']);
-  assert.deepEqual(roles.map((role) => [role.planned, role.implemented]), [[true, false], [false, true], [false, true], [false, true]]);
-  assert.deepEqual(roles.map((role) => [...role.plugins]), [[], ['auto-production'], ['graph-organize'], ['index-engine', 'disclosure-gate']]);
+  assert.deepEqual(roles.map((role) => [role.planned, role.implemented]), [[false, true], [false, true], [false, true], [false, true]]);
+  assert.deepEqual(roles.map((role) => [...role.plugins]), [['background-jobs'], ['auto-production'], ['graph-organize'], ['index-engine', 'disclosure-gate']]);
   assert.equal(Object.isFrozen(roles), true);
   assert.equal(roles.every((role) => Object.isFrozen(role) && Object.isFrozen(role.plugins)), true);
 
   // Manifest / omitted / entries / capabilities shape.
   assert.deepEqual(rt.assembly.manifest, PLUGIN_IDS);
-  assert.equal(rt.assembly.manifest.length, 20);
+  assert.equal(rt.assembly.manifest.length, 21);
   assert.deepEqual(rt.assembly.omitted, []);
-  assert.equal(rt.assembly.entries.length, 20);
+  assert.equal(rt.assembly.entries.length, 21);
   for (let index = 0; index < PLUGIN_IDS.length; index += 1) {
     const id = PLUGIN_IDS[index];
     const service = SERVICE_BY_ID[id];
@@ -189,7 +190,7 @@ test('default manifest keeps full 20-plugin equivalence and exposes the explicit
   assert.throws(() => { rt.assembly.manifest.push('extra'); }, TypeError);
   assert.throws(() => { rt.assembly.omitted.push('extra'); }, TypeError);
 
-  // Existing runtime contract keeps the same shape: frozen 20 services, order and health.
+  // Existing runtime contract keeps the same shape: frozen 21 services, order and health.
   assert.deepEqual(Object.keys(rt.services), SERVICES);
   assert.deepEqual([...ENGRAM_SERVICE_NAMES], SERVICES);
   assert.equal(Object.isFrozen(rt.services), true);
@@ -199,7 +200,7 @@ test('default manifest keeps full 20-plugin equivalence and exposes the explicit
   }
   const health = rt.kernel.healthSnapshot();
   assert.deepEqual(health.map((record) => record.name), PLUGIN_IDS);
-  assert.equal(health.length, 20);
+  assert.equal(health.length, 21);
   assert.equal(health.every((record) => record.state === 'active' && record.error === null && record.quarantined === false), true);
   assert.equal(rt.services.uiShell.listContributions().length, 6);
   const empty = rt.services.disclosureGate.propose('w5-no-such-engram-content-zzz');
@@ -208,7 +209,7 @@ test('default manifest keeps full 20-plugin equivalence and exposes the explicit
 
   await rt.dispose();
   assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'stopped'), true);
-  assert.equal(rt.kernel.healthSnapshot().length, 20);
+  assert.equal(rt.kernel.healthSnapshot().length, 21);
 });
 
 test('manifest selects membership only: a reversed manifest still mounts in canonical dependency order', async (t) => {
@@ -227,7 +228,7 @@ test('manifest selects membership only: a reversed manifest still mounts in cano
 test('omitting each non-critical plugin boots the rest, maps missing dependencies to paused/*-unavailable, and never fakes success', async (t) => {
   const farm = createFarm(t);
   const nonCritical = PLUGIN_IDS.filter((id) => !CRITICAL_IDS.includes(id));
-  assert.equal(nonCritical.length, 18);
+  assert.equal(nonCritical.length, 19);
   let leafChecked = false;
   for (const omittedId of nonCritical) {
     const root = farm.root('w5-shell-omit-');
@@ -287,7 +288,7 @@ test('omitting each non-critical plugin boots the rest, maps missing dependencie
     // No plugin is left silently pending/starting and nothing is quarantined.
     const health = rt.kernel.healthSnapshot();
     assert.deepEqual(health.map((record) => record.name), manifest);
-    assert.equal(health.length, 19);
+    assert.equal(health.length, 20);
     for (const record of health) {
       if (expected.unavailable.has(record.name)) {
         assert.equal(record.state, 'unavailable', record.name);
@@ -302,7 +303,7 @@ test('omitting each non-critical plugin boots the rest, maps missing dependencie
       }
     }
 
-    // The frozen 20-name services shape stays stable; both storage gateways remain live.
+    // The frozen 21-name services shape stays stable; both storage gateways remain live.
     assert.deepEqual(Object.keys(rt.services), SERVICES);
     assert.equal(Object.isFrozen(rt.services), true);
     for (const criticalId of CRITICAL_IDS) {
@@ -333,7 +334,7 @@ test('omitting memory-pack degrades exactly command-api and client-adapter; the 
   const rt = farm.track(await createEngramRuntime({ dataRoot: root, manifest: manifestWithout(['memory-pack']), dependencyTimeoutMs: 40 }));
   const entriesById = Object.fromEntries(rt.assembly.entries.map((entry) => [entry.id, entry]));
   assert.equal(entriesById['memory-pack'].state, 'omitted');
-  for (const id of ['sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate', 'auto-production', 'graph-organize', 'view-api', 'ui-shell', 'server-adapter']) {
+  for (const id of ['sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate', 'auto-production', 'graph-organize', 'background-jobs', 'view-api', 'ui-shell', 'server-adapter']) {
     assert.equal(entriesById[id].state, 'active', id + ' should stay active without memory-pack');
   }
   for (const id of ['command-api', 'client-adapter']) {
@@ -343,7 +344,7 @@ test('omitting memory-pack degrades exactly command-api and client-adapter; the 
   assert.deepEqual([...entriesById['command-api'].missingDependencies], ['memoryPack']);
   assert.deepEqual([...entriesById['client-adapter'].missingDependencies], ['commandApi']);
   assert.deepEqual([...entriesById['server-adapter'].missingDependencies], [], 'server-adapter no longer requires sleepRuntime');
-  assert.equal('sleepRuntime' in rt.services, false, 'the default 20-name shape has no legacy sleepRuntime slot');
+  assert.equal('sleepRuntime' in rt.services, false, 'the default 21-name shape has no legacy sleepRuntime slot');
   assert.equal(rt.services.commandApi, undefined);
   assert.ok(rt.services.serverAdapter !== undefined, 'server-adapter stays available for recall without memory-pack');
   assert.equal(rt.services.serverAdapter.status().sleep.code, 'SERVER_SLEEP_UNAVAILABLE');
@@ -513,7 +514,7 @@ test('omitting a plugin with dependencyTimeoutMs 0 or null is rejected as SHELL_
   }
 });
 
-test('full manifest with dependencyTimeoutMs 0 or null still boots all 20 plugins active', async (t) => {
+test('full manifest with dependencyTimeoutMs 0 or null still boots all 21 plugins active', async (t) => {
   const farm = createFarm(t);
   for (const dependencyTimeoutMs of [0, null]) {
     const root = farm.root('w5-shell-full-disabled-');
@@ -522,9 +523,9 @@ test('full manifest with dependencyTimeoutMs 0 or null still boots all 20 plugin
     assert.equal(rt.assembly.dependencyTimeoutMs, 0);
     assert.deepEqual(rt.assembly.manifest, PLUGIN_IDS);
     assert.deepEqual(rt.assembly.omitted, []);
-    assert.equal(rt.assembly.entries.length, 20);
+    assert.equal(rt.assembly.entries.length, 21);
     assert.equal(rt.assembly.entries.every((entry) => entry.state === 'active'), true);
-    assert.equal(rt.kernel.healthSnapshot().length, 20);
+    assert.equal(rt.kernel.healthSnapshot().length, 21);
     assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'active' && record.error === null && record.quarantined === false), true);
     for (const name of SERVICES) {
       assert.ok(rt.services[name] !== undefined && rt.services[name] !== null, name + ' should be available');
