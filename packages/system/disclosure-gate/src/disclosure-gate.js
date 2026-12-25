@@ -5,8 +5,9 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  PREFLIGHT_TOKENIZER_ID, RECALL_BUDGET_VERSION, RecallBudgetLedger, defaultPreflightTokenizer,
-  normalizeAuditContext, resolveRecallBudget,
+  PREFLIGHT_TOKENIZER_ID, PREFLIGHT_CONSERVATIVE_TOKENIZER_ID, PREFLIGHT_CONSERVATIVE_CALIBRATION, RECALL_TOKEN_PROFILES,
+  RECALL_BUDGET_VERSION, RecallBudgetLedger, defaultPreflightTokenizer, conservativePreflightTokenizer,
+  normalizeAuditContext, normalizeRecallTokenProfile, resolveRecallBudget,
 } from './context-budget.js';
 import { SEMANTIC_CARD_VERSION, T1_HEADER, cardIdOf, makeSemanticCardPlan, renderSemanticCard } from './card-renderer.js';
 import { selectSemanticCandidates } from './relevance-selection.js';
@@ -125,9 +126,9 @@ function parseSkillSections(body) {
 
 export class DisclosureGate {
   #switches; #graph; #index; #governance; #contentFs; #now; #secret; #ttlMs; #t1MaxRefs; #t1MaxChars; #t3MaxChars; #external;
-  #tokenizer; #tokenizerId; #recallBudget; #ledger; #queryPlannerProfile;
+  #tokenizer; #tokenizerId; #tokenizerProfile; #tokenizerCalibration; #recallBudget; #ledger; #queryPlannerProfile;
 
-  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, recallBudget, queryPlannerProfile = QUERY_PLANNER_PROFILES.OFF }) {
+  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, tokenizerProfile, recallBudget, queryPlannerProfile = QUERY_PLANNER_PROFILES.OFF }) {
     if (!switches || typeof switches.isEnabled !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs featureSwitches');
     if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs gamGraph');
     if (!index || typeof index.search !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs indexEngine');
@@ -147,8 +148,17 @@ export class DisclosureGate {
     if (externalSkills !== undefined && (!externalSkills || typeof externalSkills.state !== 'function' || typeof externalSkills.read !== 'function')) throw new DisclosureGateError('DISCLOSURE_INVALID', 'externalSkills must provide state() and read(entry)');
     this.#external = externalSkills ?? null;
     if (countTokens !== undefined && typeof countTokens !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'countTokens must be a function');
-    this.#tokenizer = countTokens ?? defaultPreflightTokenizer;
-    const defaultTokenizerId = countTokens === undefined ? PREFLIGHT_TOKENIZER_ID : 'custom-tokenizer';
+    const normalizedTokenizerProfile = normalizeRecallTokenProfile(tokenizerProfile);
+    if (normalizedTokenizerProfile === null) throw new DisclosureGateError('DISCLOSURE_INVALID', 'tokenizerProfile must be "preflight-v1" or "preflight-conservative-v1"');
+    if (normalizedTokenizerProfile === RECALL_TOKEN_PROFILES.PREFLIGHT_CONSERVATIVE && countTokens !== undefined) {
+      throw new DisclosureGateError('DISCLOSURE_INVALID', 'preflight-conservative-v1 cannot be combined with injected countTokens');
+    }
+    this.#tokenizer = countTokens ?? (normalizedTokenizerProfile === RECALL_TOKEN_PROFILES.PREFLIGHT_CONSERVATIVE ? conservativePreflightTokenizer : defaultPreflightTokenizer);
+    this.#tokenizerProfile = countTokens === undefined ? normalizedTokenizerProfile : null;
+    this.#tokenizerCalibration = this.#tokenizerProfile === RECALL_TOKEN_PROFILES.PREFLIGHT_CONSERVATIVE ? PREFLIGHT_CONSERVATIVE_CALIBRATION : null;
+    const defaultTokenizerId = countTokens === undefined
+      ? (normalizedTokenizerProfile === RECALL_TOKEN_PROFILES.PREFLIGHT_CONSERVATIVE ? PREFLIGHT_CONSERVATIVE_TOKENIZER_ID : PREFLIGHT_TOKENIZER_ID)
+      : 'custom-tokenizer';
     if (tokenizerId !== undefined && (typeof tokenizerId !== 'string' || tokenizerId.trim().length === 0 || [...tokenizerId.trim()].length > 64 || /[\u0000-\u001F\u007F]/.test(tokenizerId))) {
       throw new DisclosureGateError('DISCLOSURE_INVALID', 'tokenizerId must be a non-empty control-free string up to 64 characters');
     }
@@ -233,6 +243,7 @@ export class DisclosureGate {
       materials: Object.freeze(materials),
       tokens: fields.tokens ?? 0,
       tokenizerId: this.#tokenizerId,
+      tokenizerProfile: this.#tokenizerProfile,
       reason: fields.reason ?? null,
       code: fields.code ?? null,
       selectionVersion: fields.selectionVersion ?? null,
@@ -460,6 +471,8 @@ export class DisclosureGate {
       version: RECALL_BUDGET_VERSION,
       enabled: this.#switches.isEnabled('retrieval.disclosure'),
       tokenizerId: this.#tokenizerId,
+      tokenizerProfile: this.#tokenizerProfile,
+      tokenizerCalibration: this.#tokenizerCalibration,
       limits: this.#recallBudget,
     };
     if (context === undefined) return Object.freeze({ ...base, sessions: this.#ledger.sessionCount });

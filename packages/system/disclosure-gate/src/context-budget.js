@@ -2,6 +2,11 @@
 // The default estimator is a deterministic preflight estimate, never a provider token bill.
 export const RECALL_BUDGET_VERSION = 'semantic-card-budget-v1';
 export const PREFLIGHT_TOKENIZER_ID = 'preflight-v1';
+export const PREFLIGHT_CONSERVATIVE_TOKENIZER_ID = 'preflight-conservative-v1';
+export const RECALL_TOKEN_PROFILES = Object.freeze({
+  PREFLIGHT: 'preflight-v1',
+  PREFLIGHT_CONSERVATIVE: 'preflight-conservative-v1',
+});
 export const RECALL_BUDGET_DEFAULTS = Object.freeze({
   autoNewPerStep: 300,
   autoNewPerStepCards: 2,
@@ -55,6 +60,40 @@ export function defaultPreflightTokenizer(text) {
     units += wide ? 1 : 0.25;
   }
   return Math.ceil(units);
+}
+
+// M6-2: opt-in conservative model for the preflight fallback only. The single measured
+// signed-ref sample was real 22 vs preflight 17 (22/17 = 1.2941); the factor is rounded up
+// to one decimal (13/10 = 1.3) and applied only to signed-ref-shaped text. It is NOT a
+// calibrated upper bound and never a provider bill. Other text classes get coefficient 1;
+// no factor is invented for unmeasured classes.
+export const PREFLIGHT_CALIBRATION_GAPS = Object.freeze([
+  Object.freeze({ id: 'preflight.signed-ref-coefficient', status: 'uncalibrated', calibrated: false, class: 'signed-ref', sampleCount: 1, evidence: 'real22/preflight17=22/17=1.2941', appliedFactor: '13/10' }),
+  Object.freeze({ id: 'preflight.other-dense-text-classes', status: 'uncalibrated', calibrated: false, class: 'other', sampleCount: 0, appliedFactor: '1', note: 'no factor invented; raw preflight remains non-bound' }),
+  Object.freeze({ id: 'preflight.provider-bill', status: 'not-run', calibrated: false, note: 'preflight profiles are estimates, never provider token bills' }),
+]);
+export const PREFLIGHT_CONSERVATIVE_CALIBRATION = Object.freeze({
+  profile: RECALL_TOKEN_PROFILES.PREFLIGHT_CONSERVATIVE,
+  basisTokenizerId: PREFLIGHT_TOKENIZER_ID,
+  status: 'uncalibrated',
+  calibrated: false,
+  signedRefCoefficient: Object.freeze({ numerator: 13, denominator: 10, roundedFrom: '22/17' }),
+  evidence: Object.freeze({ sample: 'signed-ref', samples: 1, realTokens: 22, preflightTokens: 17, ratio: '22/17', approxUnderestimationPercent: 29.4 }),
+  gaps: PREFLIGHT_CALIBRATION_GAPS,
+});
+const SIGNED_REF_SHAPE = /(?:^|\s)v1\.[A-Za-z0-9_<>-]+\.[A-Za-z0-9_<>-]+(?=\s|$)/u;
+export function isSignedRefText(text) {
+  if (text === undefined || text === null) return false;
+  return SIGNED_REF_SHAPE.test(String(text));
+}
+export function normalizeRecallTokenProfile(value) {
+  if (value === undefined) return RECALL_TOKEN_PROFILES.PREFLIGHT;
+  return value === RECALL_TOKEN_PROFILES.PREFLIGHT || value === RECALL_TOKEN_PROFILES.PREFLIGHT_CONSERVATIVE ? value : null;
+}
+export function conservativePreflightTokenizer(text) {
+  const raw = defaultPreflightTokenizer(text);
+  if (raw === 0 || !isSignedRefText(text)) return raw;
+  return Math.ceil((raw * 13) / 10);
 }
 
 function cleanIdentifier(value, field, max) {

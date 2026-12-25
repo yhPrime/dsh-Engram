@@ -20,7 +20,7 @@ export const disclosureGatePlugin = {
       now: config.now, secret: config.secret, ttlMs: config.ttlMs,
       t1MaxRefs: config.t1MaxRefs, t1MaxChars: config.t1MaxChars, t3MaxChars: config.t3MaxChars,
       externalSkills: config.externalSkills,
-      countTokens: config.countTokens, tokenizerId: config.tokenizerId, recallBudget: config.recallBudget,
+      countTokens: config.countTokens, tokenizerId: config.tokenizerId, tokenizerProfile: config.tokenizerProfile, recallBudget: config.recallBudget,
       queryPlannerProfile: config.queryPlannerProfile,
     }));
   },
