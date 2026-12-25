@@ -9,6 +9,6 @@
 | 3 | feature-switch-v0 | feature-switch-hub | applied in K3 (94663c8) |
 | 4 | governance-v0 | governance | applied in K3 (94663c8) |
 | 5 | index-projection-v0 | index-engine | applied in M1a (0de6829) |
-| 6 | background-jobs-v0 | background-jobs | reserved for M5-3a (package-local migration; host wiring pending) |
+| 6 | background-jobs-v0 | background-jobs | applied in M5-3a (package-local); adapter wired in M5-4b |
 
 Future system plugins append a new row before adding the migration. K1's `schema_migrations` table is storage bootstrap, not a versioned migration.
