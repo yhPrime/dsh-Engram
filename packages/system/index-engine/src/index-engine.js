@@ -5,6 +5,7 @@ import path from 'node:path';
 import { cosineSimilarity, lexicalTerms } from 'engram-embedding-local';
 import { IndexProjector } from './index-projector.js';
 import { ensureIndexSchema, INDEX_PROJECTION_CONSUMER } from './index-schema.js';
+import { SemanticField } from './semantic-field.js';
 
 export class IndexEngineError extends Error {
   constructor(code, message, details) {
@@ -51,7 +52,7 @@ function candidate(nodeId, score, reason) { return Object.freeze({ nodeId, score
 function candidateJson(candidates) { return candidates.map((item) => ({ nodeId: item.nodeId, score: item.score, reason: item.reason })); }
 
 export class IndexEngine {
-  #store; #graph; #embedding; #switches; #dataRoot; #projector; #startupFailure = null;
+  #store; #graph; #embedding; #switches; #dataRoot; #projector; #semantic; #startupFailure = null;
 
   constructor({ store, graph, embedding, switches, contentFs }) {
     if (!store || typeof store.exec !== 'function' || typeof store.run !== 'function' || typeof store.all !== 'function') throw new IndexEngineError('INDEX_INVALID', 'IndexEngine needs sqliteStore');
@@ -68,6 +69,7 @@ export class IndexEngine {
       projectNode: (nodeId) => this.#projectGraphNode(nodeId),
       backfillVectors: () => this.#backfillVectors(),
     });
+    this.#semantic = new SemanticField();
     // Frozen-period transition shape (M1a): the projector API lives on the instance as
     // non-enumerable own properties so the K5a prototype/contract snapshot stays untouched until
     // the contracts package is unfrozen and INDEX_ENGINE_METHODS can list the new methods.
@@ -79,7 +81,34 @@ export class IndexEngine {
       // Internal lifecycle hook for the plugin's best-effort startup catch-up. Kept as a
       // non-enumerable own property so the frozen K5a prototype snapshot stays untouched.
       reportStartupFailure: { value: (error) => this.#reportStartupFailure(error), enumerable: false, writable: false, configurable: false },
+      // M3a semantic-field core: same frozen-period transition shape as M1a. observe() stays
+      // available while retrieval.index is paused; step()/status() report the explicit pause.
+      semanticObserve: { value: (event) => this.#semantic.observe(event), enumerable: false, writable: false, configurable: false },
+      semanticStep: { value: (options) => this.#semanticStep(options), enumerable: false, writable: false, configurable: false },
+      semanticStatus: { value: () => this.#semanticStatus(), enumerable: false, writable: false, configurable: false },
     });
+  }
+
+  #semanticStep(options) {
+    if (!this.#switches.isEnabled('retrieval.index')) {
+      return Object.freeze({
+        status: 'paused', state: 'paused', enabled: false, code: 'INDEX_FEATURE_DISABLED',
+        reason: 'retrieval.index is disabled', stepId: null, snapshot: null, snapshotHash: null,
+        reused: false, computed: false, result: null,
+      });
+    }
+    return this.#semantic.step(options);
+  }
+
+  #semanticStatus() {
+    const state = this.#semantic.status();
+    if (!this.#switches.isEnabled('retrieval.index')) {
+      return Object.freeze({
+        ...state, status: 'paused', state: 'paused', enabled: false, available: false,
+        code: 'INDEX_FEATURE_DISABLED', reason: 'retrieval.index is disabled',
+      });
+    }
+    return Object.freeze({ ...state, status: 'ready', state: 'ready', enabled: true, available: true });
   }
 
   #requireEnabled() {
