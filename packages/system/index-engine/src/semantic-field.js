@@ -341,6 +341,10 @@ export class SemanticField {
       }
       stepId = opts.stepId.trim();
     }
+    if (opts.cacheKey !== undefined && (typeof opts.cacheKey !== 'string' || opts.cacheKey.length === 0 || opts.cacheKey.length > 512)) {
+      throw new TypeError('semanticStep cacheKey must be a non-empty string up to 512 characters');
+    }
+    const cacheKey = opts.cacheKey ?? '';
     // Count every step that passed option validation, including caller-supplied stepIds,
     // abstentions, cache hits and steps without compute. A validation error above never counts.
     this.#stepCounter += 1;
@@ -353,7 +357,7 @@ export class SemanticField {
     }
     const snapshot = this.#snapshot(stepId);
     const hash = this.#snapshotHash;
-    if (this.#cache !== null && this.#cache.hash === hash) {
+    if (this.#cache !== null && this.#cache.hash === hash && this.#cache.cacheKey === cacheKey) {
       return Object.freeze({
         status: 'ok', stepId, snapshot, snapshotHash: hash, reused: true, computed: false, result: this.#cache.result,
       });
@@ -364,7 +368,7 @@ export class SemanticField {
       });
     }
     const result = compute(snapshot);
-    this.#cache = { hash, result };
+    this.#cache = { hash, cacheKey, result };
     return Object.freeze({
       status: 'ok', stepId, snapshot, snapshotHash: hash, reused: false, computed: true, result,
     });

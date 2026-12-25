@@ -247,7 +247,14 @@ export class IndexEngine {
     if (node.typeId === 'skill.entry') return this.#skillDocument(node);
     const d = node.data || {};
     const bits = [d.title, d.text, d.theme, Array.isArray(d.tags) ? d.tags.join(' ') : '', d.scope, Array.isArray(d.conditions) ? d.conditions.join(' ') : '', d.kind].filter((part) => typeof part === 'string' && part.length > 0);
-    return { nodeId: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, text: bits.join('\n'), title: d.title ?? '', theme: d.theme ?? null, tags: Array.isArray(d.tags) ? d.tags : [], scope: d.scope ?? null, environment: typeof d.environment === 'string' ? d.environment : null, updatedAt: node.updatedAt ?? node.createdAt };
+    return {
+      nodeId: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, text: bits.join('\n'),
+      title: d.title ?? '', theme: d.theme ?? null, tags: Array.isArray(d.tags) ? d.tags : [],
+      scope: d.scope ?? null, environment: typeof d.environment === 'string' ? d.environment : null,
+      ...(typeof d.validFrom === 'string' && d.validFrom.length > 0 ? { validFrom: d.validFrom } : {}),
+      ...(typeof d.validUntil === 'string' && d.validUntil.length > 0 ? { validUntil: d.validUntil } : {}),
+      updatedAt: node.updatedAt ?? node.createdAt,
+    };
   }
 
   rebuild() {
