@@ -16,7 +16,7 @@ export const FEATURE_SWITCH_HUB_CONTRACT = Object.freeze({ id: 'engram.feature-s
 export const GOVERNANCE_CONTRACT = Object.freeze({ id: 'engram.governance', version: '1.0.0' });
 export const MEMORY_PACK_CONTRACT = Object.freeze({ id: 'engram.memory', version: '1.0.0' });
 export const EXPERIENCE_PACK_CONTRACT = Object.freeze({ id: 'engram.experience', version: '1.0.0' });
-export const SKILL_PACK_CONTRACT = Object.freeze({ id: 'engram.skill', version: '1.0.0' });
+export const SKILL_PACK_CONTRACT = Object.freeze({ id: 'engram.skill', version: '1.1.0' });
 export const EMBEDDING_LOCAL_CONTRACT = Object.freeze({ id: 'engram.embedding.local', version: '1.0.0' });
 export const INDEX_ENGINE_CONTRACT = Object.freeze({ id: 'engram.index', version: '1.0.0' });
 export const DISCLOSURE_GATE_CONTRACT = Object.freeze({ id: 'engram.disclosure', version: '1.0.0' });
@@ -55,8 +55,8 @@ export const EXPERIENCE_PACK_METHODS = deepFreeze([
   'supersede', 'retire', 'addSource', 'attachEvidence', 'recordOutcome',
 ]);
 export const SKILL_PACK_METHODS = deepFreeze([
-  'draft', 'revise', 'activate', 'deprecate', 'retire', 'restore',
-  'get', 'list', 'read', 'listFiles', 'history',
+  'draft', 'importDraft', 'revise', 'activate', 'deprecate', 'retire', 'restore',
+  'get', 'list', 'read', 'readText', 'listFiles', 'history',
 ]);
 export const EMBEDDING_LOCAL_METHODS = deepFreeze(['embed', 'embedMany', 'similarity', 'status']);
 export const INDEX_ENGINE_METHODS = deepFreeze([

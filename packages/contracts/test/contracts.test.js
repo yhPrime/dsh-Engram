@@ -134,12 +134,12 @@ test('K3 contract descriptors freeze the feature-switch hub and governance surfa
 test('K4 contract descriptors freeze the memory and experience pack surfaces', () => {
   assert.deepEqual(MEMORY_PACK_CONTRACT, { id: 'engram.memory', version: '1.0.0' });
   assert.deepEqual(EXPERIENCE_PACK_CONTRACT, { id: 'engram.experience', version: '1.0.0' });
-  assert.deepEqual(SKILL_PACK_CONTRACT, { id: 'engram.skill', version: '1.0.0' });
+  assert.deepEqual(SKILL_PACK_CONTRACT, { id: 'engram.skill', version: '1.1.0' });
   assert.deepEqual(K4_CONTRACTS, [MEMORY_PACK_CONTRACT, EXPERIENCE_PACK_CONTRACT, SKILL_PACK_CONTRACT]);
   assert.ok(Object.isFrozen(K4_CONTRACTS));
   assert.deepEqual([...SKILL_PACK_METHODS], [
-    'draft', 'revise', 'activate', 'deprecate', 'retire', 'restore',
-    'get', 'list', 'read', 'listFiles', 'history',
+    'draft', 'importDraft', 'revise', 'activate', 'deprecate', 'retire', 'restore',
+    'get', 'list', 'read', 'readText', 'listFiles', 'history',
   ]);
   assert.ok(Object.isFrozen(SKILL_PACK_METHODS));
   assert.deepEqual([...EXPERIENCE_PACK_METHODS], [
