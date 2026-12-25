@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['disclosure-gate.js', 'index.js', 'plugin.js'] };
+const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'plugin.js'] };
 const DEPENDENCIES = {
   'engram-content-fs': '0.1.0-k1.0',
   'engram-contracts': '0.1.0-k1.0',
@@ -32,7 +32,9 @@ const EXPECTED_EXPORTS = [
   'DisclosureGate', 'DisclosureGateError', 'disclosureGatePlugin', 'registerDisclosureDefinition',
 ].sort();
 const IMPORTS = {
-  'disclosure-gate.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: [] },
+  'card-renderer.js': { builtins: ['node:crypto'], bare: [], relative: [] },
+  'context-budget.js': { builtins: [], bare: [], relative: [] },
+  'disclosure-gate.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: ['./card-renderer.js', './context-budget.js'] },
   'index.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js', './plugin.js'] },
   'plugin.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js'] },
 };

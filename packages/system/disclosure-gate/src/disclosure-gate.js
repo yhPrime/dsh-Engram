@@ -4,6 +4,11 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  PREFLIGHT_TOKENIZER_ID, RECALL_BUDGET_VERSION, RecallBudgetLedger, defaultPreflightTokenizer,
+  normalizeAuditContext, resolveRecallBudget,
+} from './context-budget.js';
+import { SEMANTIC_CARD_VERSION, T1_HEADER, cardIdOf, makeSemanticCardPlan, renderSemanticCard, semanticQueryOf } from './card-renderer.js';
 
 export class DisclosureGateError extends Error {
   constructor(code, message, details) {
@@ -22,7 +27,6 @@ export const DISCLOSURE_SUPPORTED_TYPES = Object.freeze(['memory.fact', 'experie
 const TYPE_KIND = new Map([['memory.fact', 'memory'], ['experience.lesson', 'experience'], ['skill.entry', 'skill']]);
 const PACK_SWITCH = new Map([['memory', 'memory.pack'], ['experience', 'experience.pack'], ['skill', 'skill.pack']]);
 const REF_PREFIX = 'v1';
-const T1_HEADER = 'Engram retrieval references are available. Open one only if useful:';
 const MEMORY_TITLE_MAX = 80;
 const MEMORY_SUMMARY_MAX = 200;
 
@@ -102,8 +106,9 @@ function parseSkillSections(body) {
 
 export class DisclosureGate {
   #switches; #graph; #index; #governance; #contentFs; #now; #secret; #ttlMs; #t1MaxRefs; #t1MaxChars; #t3MaxChars; #external;
+  #tokenizer; #tokenizerId; #recallBudget; #ledger;
 
-  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills }) {
+  constructor({ switches, graph, index, governance, contentFs, now = Date.now, secret, ttlMs = DISCLOSURE_DEFAULTS.ttlMs, t1MaxRefs = DISCLOSURE_DEFAULTS.t1MaxRefs, t1MaxChars = DISCLOSURE_DEFAULTS.t1MaxChars, t3MaxChars = DISCLOSURE_DEFAULTS.t3MaxChars, externalSkills, countTokens, tokenizerId, recallBudget }) {
     if (!switches || typeof switches.isEnabled !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs featureSwitches');
     if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs gamGraph');
     if (!index || typeof index.search !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'DisclosureGate needs indexEngine');
@@ -122,10 +127,199 @@ export class DisclosureGate {
     else throw new DisclosureGateError('DISCLOSURE_INVALID', 'secret must be a non-empty string or Buffer');
     if (externalSkills !== undefined && (!externalSkills || typeof externalSkills.state !== 'function' || typeof externalSkills.read !== 'function')) throw new DisclosureGateError('DISCLOSURE_INVALID', 'externalSkills must provide state() and read(entry)');
     this.#external = externalSkills ?? null;
+    if (countTokens !== undefined && typeof countTokens !== 'function') throw new DisclosureGateError('DISCLOSURE_INVALID', 'countTokens must be a function');
+    this.#tokenizer = countTokens ?? defaultPreflightTokenizer;
+    const defaultTokenizerId = countTokens === undefined ? PREFLIGHT_TOKENIZER_ID : 'custom-tokenizer';
+    if (tokenizerId !== undefined && (typeof tokenizerId !== 'string' || tokenizerId.trim().length === 0 || [...tokenizerId.trim()].length > 64 || /[\u0000-\u001F\u007F]/.test(tokenizerId))) {
+      throw new DisclosureGateError('DISCLOSURE_INVALID', 'tokenizerId must be a non-empty control-free string up to 64 characters');
+    }
+    this.#tokenizerId = tokenizerId === undefined ? defaultTokenizerId : tokenizerId.trim();
+    try { this.#recallBudget = resolveRecallBudget(recallBudget); }
+    catch (error) { throw new DisclosureGateError('DISCLOSURE_INVALID', error && error.message ? error.message : 'invalid recallBudget'); }
+    this.#ledger = new RecallBudgetLedger(this.#recallBudget);
+    // M3b frozen-period transition shape: request-card/budget additions are own properties so
+    // the frozen K5b prototype (six contract methods) and status() shape stay unchanged.
+    Object.defineProperties(this, {
+      semanticCard: { value: (context) => this.#semanticCard(context), enumerable: false, writable: false, configurable: false },
+      budgetStatus: { value: (context) => this.#budgetStatus(context), enumerable: false, writable: false, configurable: false },
+    });
   }
 
   #requireEnabled() {
     if (!this.#switches.isEnabled('retrieval.disclosure')) throw new DisclosureGateError('DISCLOSURE_FEATURE_DISABLED', 'retrieval.disclosure is disabled');
+  }
+  #auditContext(context) {
+    try { return normalizeAuditContext(context); }
+    catch (error) { throw new DisclosureGateError('DISCLOSURE_INVALID', error && error.message ? error.message : 'invalid audit context'); }
+  }
+  #countTextTokens(value) {
+    let count;
+    try { count = this.#tokenizer(value); }
+    catch (error) { throw new DisclosureGateError('DISCLOSURE_INVALID', 'tokenizer failed: ' + (error && error.message ? error.message : String(error))); }
+    if (!Number.isSafeInteger(count) || count < 0) throw new DisclosureGateError('DISCLOSURE_INVALID', 'tokenizer must return a non-negative safe integer');
+    return count;
+  }
+  #semanticResult(fields = {}) {
+    const messages = (Array.isArray(fields.messages) ? fields.messages : []).map((message) => Object.freeze({
+      role: message.role, channel: message.channel, content: message.content,
+    }));
+    const materials = (Array.isArray(fields.materials) ? fields.materials : []).map((item) => Object.freeze({
+      nodeId: item.nodeId, revision: item.revision, typeId: item.typeId, materialKind: item.materialKind,
+    }));
+    return Object.freeze({
+      version: SEMANTIC_CARD_VERSION,
+      status: fields.status,
+      tier: fields.tier ?? 0,
+      injected: fields.injected === true,
+      reused: fields.reused === true,
+      computed: fields.computed === true,
+      stepId: fields.stepId ?? null,
+      snapshotHash: fields.snapshotHash ?? null,
+      cardId: fields.cardId ?? null,
+      messages: Object.freeze(messages),
+      refs: Object.freeze([...(fields.refs ?? [])]),
+      materials: Object.freeze(materials),
+      tokens: fields.tokens ?? 0,
+      tokenizerId: this.#tokenizerId,
+      reason: fields.reason ?? null,
+      code: fields.code ?? null,
+    });
+  }
+  #planSemanticCard(snapshot) {
+    const query = semanticQueryOf(snapshot);
+    if (!query.text) return makeSemanticCardPlan({ status: 'empty', querySource: null, reason: 'no-query' });
+    const found = this.#index.search(query.text, {});
+    if (!found || found.status !== 'ok') {
+      const error = new Error(found && found.reason ? found.reason : 'index search is unavailable');
+      error.code = found && found.code ? found.code : 'INDEX_UNAVAILABLE';
+      error.pausedPlan = true;
+      throw error;
+    }
+    const items = [];
+    for (const candidate of Array.isArray(found.candidates) ? found.candidates : []) {
+      if (items.length >= this.#t1MaxRefs) break;
+      const node = this.#graph.getNode(candidate && candidate.nodeId);
+      if (!this.#usableNode(node)) continue;
+      const kind = this.#kindOf(node);
+      if (!kind) continue;
+      items.push({ nodeId: node.id, revision: node.revision, typeId: node.typeId, materialKind: kind });
+    }
+    return makeSemanticCardPlan({
+      status: items.length > 0 ? 'ok' : 'empty',
+      querySource: query.source,
+      items,
+      reason: items.length > 0 ? null : 'no-candidates',
+    });
+  }
+  #semanticCard(context) {
+    this.#requireEnabled();
+    const audit = this.#auditContext(context);
+    if (typeof this.#index.semanticStep !== 'function') {
+      return this.#semanticResult({
+        status: 'unavailable', reason: 'indexEngine semanticStep is unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE',
+      });
+    }
+    let step;
+    try {
+      step = this.#index.semanticStep({ compute: (snapshot) => this.#planSemanticCard(snapshot) });
+    } catch (error) {
+      if (error && error.pausedPlan === true) {
+        return this.#semanticResult({
+          status: 'paused', reason: error.message, code: error.code ?? 'INDEX_UNAVAILABLE',
+        });
+      }
+      throw error;
+    }
+    if (!step || typeof step !== 'object') {
+      return this.#semanticResult({ status: 'unavailable', reason: 'semanticStep returned no result', code: 'SEMANTIC_FIELD_UNAVAILABLE' });
+    }
+    const base = {
+      reused: step.reused === true,
+      computed: step.computed === true,
+      stepId: typeof step.stepId === 'string' ? step.stepId : null,
+      snapshotHash: typeof step.snapshotHash === 'string' ? step.snapshotHash : null,
+    };
+    if (step.status === 'paused') {
+      return this.#semanticResult({ ...base, status: 'paused', code: step.code ?? 'INDEX_FEATURE_DISABLED', reason: step.reason ?? 'index retrieval is paused' });
+    }
+    if (step.status === 'abstain') {
+      return this.#semanticResult({ ...base, status: 'abstain', code: step.code ?? 'SEMANTIC_ABSTAIN', reason: step.reason ?? 'no-semantic-content' });
+    }
+    if (step.status !== 'ok') {
+      return this.#semanticResult({ ...base, status: 'unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE', reason: 'semanticStep did not produce a card plan' });
+    }
+    const plan = step.result;
+    if (!plan || plan.status === 'empty' || !Array.isArray(plan.items) || plan.items.length === 0) {
+      return this.#semanticResult({ ...base, status: 'empty', reason: plan && plan.reason ? plan.reason : 'no-candidates' });
+    }
+    if (plan.status !== 'ok') {
+      return this.#semanticResult({ ...base, status: 'unavailable', code: 'SEMANTIC_FIELD_UNAVAILABLE', reason: 'semantic card plan is not usable' });
+    }
+    const chosen = [];
+    let sawUsable = false;
+    let skippedObserved = 0;
+    for (const item of plan.items) {
+      if (chosen.length >= this.#t1MaxRefs) break;
+      const node = this.#graph.getNode(item.nodeId);
+      if (!node || !this.#usableNode(node)) continue;
+      const kind = this.#kindOf(node);
+      if (!kind || kind !== item.materialKind || node.typeId !== item.typeId) continue;
+      const current = { nodeId: node.id, revision: node.revision, typeId: node.typeId, materialKind: kind };
+      if (chosen.some((entry) => entry.nodeId === current.nodeId && entry.revision === current.revision && entry.materialKind === current.materialKind)) continue;
+      sawUsable = true;
+      if (this.#ledger.isObserved(audit, current)) { skippedObserved += 1; continue; }
+      chosen.push({ ...current, node });
+    }
+    if (chosen.length === 0) {
+      if (sawUsable && skippedObserved > 0) {
+        return this.#semanticResult({ ...base, status: 'suppressed', reason: 'already_observed' });
+      }
+      return this.#semanticResult({ ...base, status: 'empty', reason: 'no-usable-materials' });
+    }
+    const rendered = chosen.map((entry) => {
+      const made = this.#makeRef(entry.nodeId);
+      return {
+        nodeId: entry.nodeId, revision: entry.revision, typeId: entry.typeId, materialKind: entry.materialKind,
+        ref: made.token, expiresAt: made.expiresAt,
+      };
+    });
+    const card = renderSemanticCard({ items: rendered });
+    const tokens = card.content === null ? 0 : this.#countTextTokens(card.content);
+    if (card.content === null || charCount(card.content) > this.#t1MaxChars) {
+      return this.#semanticResult({
+        ...base, status: 'suppressed', reason: 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens,
+      });
+    }
+    const cardId = cardIdOf(rendered);
+    const charge = this.#ledger.chargeAuto(audit, { tokens, items: rendered });
+    if (!charge.ok) {
+      return this.#semanticResult({
+        ...base, status: 'suppressed', reason: 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens,
+      });
+    }
+    return this.#semanticResult({
+      ...base, status: 'ok', tier: 1, injected: true, cardId, tokens,
+      refs: card.refs,
+      messages: [{ role: 'user', channel: 'source', content: card.content }],
+      materials: rendered,
+    });
+  }
+  #budgetStatus(context) {
+    const base = {
+      version: RECALL_BUDGET_VERSION,
+      enabled: this.#switches.isEnabled('retrieval.disclosure'),
+      tokenizerId: this.#tokenizerId,
+      limits: this.#recallBudget,
+    };
+    if (context === undefined) return Object.freeze({ ...base, sessions: this.#ledger.sessionCount });
+    const audit = this.#auditContext(context);
+    return Object.freeze({ ...base, context: audit, ...this.#ledger.status(audit) });
+  }
+  #readTokens(result) {
+    let tokens = 0;
+    if (result && typeof result.content === 'string') tokens += this.#countTextTokens(result.content);
+    if (result && typeof result.title === 'string' && result.title.length > 0) tokens += this.#countTextTokens(result.title);
+    return tokens;
   }
   #kindOf(node) { return TYPE_KIND.get(node.typeId) ?? null; }
   #packAllowed(kind) {
@@ -357,8 +551,23 @@ export class DisclosureGate {
     return Object.freeze({ tier: 2, status: 'ok', results: Object.freeze(results) });
   }
 
-  read(input) {
+  read(input, auditContext = undefined) {
     this.#requireEnabled();
+    const audit = auditContext === undefined ? null : this.#auditContext(auditContext);
+    const result = this.#readContent(input);
+    if (audit === null) return result;
+    const tokens = this.#readTokens(result);
+    const charge = this.#ledger.chargeExplicitRead(audit, tokens);
+    if (!charge.ok) {
+      throw new DisclosureGateError('DISCLOSURE_BUDGET_EXCEEDED', 'content exceeds the per-turn token budget', {
+        budgetKind: 'tokens', budget: charge.budget, used: charge.used, needed: charge.needed,
+        tokens, tokenizerId: this.#tokenizerId,
+      });
+    }
+    return result;
+  }
+
+  #readContent(input) {
     if (!isPlainObject(input)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'read input must be an object');
     const c = { ...input };
     for (const key of Object.keys(c)) if (!['ref', 'full', 'sections', 'file'].includes(key)) throw new DisclosureGateError('DISCLOSURE_INVALID', 'unknown read field: ' + key);
