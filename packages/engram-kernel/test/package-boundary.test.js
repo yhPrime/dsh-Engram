@@ -319,19 +319,19 @@ test('root lockfile pins only local workspace packages and their internal contra
   assert.ok(existsSync(lockPath), 'workspace package-lock.json must exist next to the package');
   const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
   const expectedNames = [
-    'node_modules/dsh-engram', 'node_modules/engram-auto-production', 'node_modules/engram-client-adapter', 'node_modules/engram-command-api', 'node_modules/engram-content-fs', 'node_modules/engram-contracts', 'node_modules/engram-disclosure-gate', 'node_modules/engram-embedding-local',
+    'node_modules/dsh-engram', 'node_modules/engram-auto-production', 'node_modules/engram-background-jobs', 'node_modules/engram-client-adapter', 'node_modules/engram-command-api', 'node_modules/engram-content-fs', 'node_modules/engram-contracts', 'node_modules/engram-disclosure-gate', 'node_modules/engram-embedding-local',
     'node_modules/engram-experience-pack', 'node_modules/engram-feature-switch-hub', 'node_modules/engram-gam-graph', 'node_modules/engram-governance',
     'node_modules/engram-graph-organize', 'node_modules/engram-index-engine', 'node_modules/engram-kernel', 'node_modules/engram-memory-pack', 'node_modules/engram-schema-registry',
     'node_modules/engram-server-adapter', 'node_modules/engram-skill-pack', 'node_modules/engram-sleep-runtime', 'node_modules/engram-sqlite-store', 'node_modules/engram-ui-shell',
     'node_modules/engram-view-api', 'node_modules/engram-write-gate',
     'packages/adapters/client-adapter', 'packages/adapters/dsh-engram', 'packages/adapters/server-adapter', 'packages/contracts', 'packages/engram-kernel', 'packages/packs/experience', 'packages/packs/memory', 'packages/packs/skill',
-    'packages/system/auto-production', 'packages/system/command-api', 'packages/system/content-fs', 'packages/system/disclosure-gate', 'packages/system/embedding-local', 'packages/system/feature-switch-hub', 'packages/system/gam-graph',
+    'packages/system/auto-production', 'packages/system/background-jobs', 'packages/system/command-api', 'packages/system/content-fs', 'packages/system/disclosure-gate', 'packages/system/embedding-local', 'packages/system/feature-switch-hub', 'packages/system/gam-graph',
     'packages/system/governance', 'packages/system/graph-organize', 'packages/system/index-engine', 'packages/system/schema-registry',
     'packages/system/sleep-runtime', 'packages/system/sqlite-store', 'packages/system/view-api', 'packages/system/write-gate',
     'packages/ui/ui-shell',
   ];
   assert.deepEqual(Object.keys(lock.packages).sort(), ['', ...expectedNames].sort());
-  const localNames = new Set(['dsh-engram', 'engram-auto-production', 'engram-client-adapter', 'engram-command-api', 'engram-content-fs', 'engram-contracts', 'engram-disclosure-gate', 'engram-embedding-local', 'engram-experience-pack', 'engram-feature-switch-hub',
+  const localNames = new Set(['dsh-engram', 'engram-auto-production', 'engram-background-jobs', 'engram-client-adapter', 'engram-command-api', 'engram-content-fs', 'engram-contracts', 'engram-disclosure-gate', 'engram-embedding-local', 'engram-experience-pack', 'engram-feature-switch-hub',
     'engram-gam-graph', 'engram-governance', 'engram-graph-organize', 'engram-index-engine', 'engram-kernel', 'engram-memory-pack', 'engram-schema-registry',
     'engram-server-adapter', 'engram-skill-pack', 'engram-sleep-runtime', 'engram-sqlite-store', 'engram-ui-shell', 'engram-view-api', 'engram-write-gate']);
   for (const [location, meta] of Object.entries(lock.packages)) {

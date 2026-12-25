@@ -505,7 +505,7 @@ test('extracted tarball imports and boots the shell by package name once only th
     closure.set(manifest.name, manifestFile.slice(0, -'package.json'.length));
   }
   for (const dep of Object.keys(EXPECTED_DEPENDENCIES)) assert.ok(closure.has(dep), 'dependency closure includes ' + dep);
-  assert.equal(closure.size, 23, 'workspace closure = 22 dependencies + engram-contracts');
+  assert.equal(closure.size, 24, 'workspace closure = 22 dependencies + engram-contracts + engram-background-jobs');
   for (const [name, dir] of closure) {
     const destination = path.join(extracted, 'node_modules', name);
     mkdirSync(destination, { recursive: true });
