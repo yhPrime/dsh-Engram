@@ -281,6 +281,8 @@ export class BackgroundJobs {
     const now = normalizeNow(options.now, 'now');
     const owner = options.owner === undefined ? this.#owner : identifier(options.owner, 'owner');
     const runId = options.runId === undefined ? randomUUID() : identifier(options.runId, 'runId');
+    const explicitTtl = options.ttlMs === undefined || options.ttlMs === null ? null : duration(options.ttlMs, 'ttlMs');
+    const explicitLeaseUntil = explicitTtl === null ? null : toIso(now.ms + explicitTtl, 'leaseUntil');
     let lease = null;
     this.#store.transaction(() => {
       const job = this.#store.get('SELECT * FROM engram_background_jobs WHERE job_id = ?', jobId);
@@ -289,8 +291,7 @@ export class BackgroundJobs {
       const existing = this.#store.get('SELECT * FROM engram_background_leases WHERE job_id = ?', jobId);
       if (existing && existing.lease_until > now.iso) return;
       const schedule = JSON.parse(job.schedule_json);
-      const ttlMs = options.ttlMs === undefined ? schedule.leaseMs : duration(options.ttlMs, 'ttlMs', schedule.leaseMs);
-      const leaseUntil = toIso(now.ms + ttlMs, 'leaseUntil');
+      const leaseUntil = explicitLeaseUntil !== null ? explicitLeaseUntil : toIso(now.ms + schedule.leaseMs, 'leaseUntil');
       if (existing) {
         this.#store.run('UPDATE engram_background_leases SET run_id = ?, owner = ?, acquired_at = ?, lease_until = ? WHERE job_id = ?',
           runId, owner, now.iso, leaseUntil, jobId);
@@ -399,8 +400,13 @@ export class BackgroundJobs {
 
   drain(options = {}) {
     if (this.#drainPromise !== null) return this.#drainPromise;
-    let run;
-    run = (async () => {
+    let resolveOuter;
+    let rejectOuter;
+    const outer = new Promise((resolve, reject) => { resolveOuter = resolve; rejectOuter = reject; });
+    // Install the in-flight sentinel before the async body runs so a synchronous handler
+    // calling drain() again sees the same operation instead of starting a nested drain.
+    this.#drainPromise = outer;
+    const body = (async () => {
       if (!this.#enabled()) {
         const now = normalizeNow(undefined, 'now');
         let limit = BACKGROUND_JOBS_DEFAULTS.drainLimit;
@@ -409,9 +415,18 @@ export class BackgroundJobs {
       }
       const normalized = this.#drainOptions(options);
       return this.#drainOnce(normalized);
-    })().finally(() => { if (this.#drainPromise === run) this.#drainPromise = null; });
-    this.#drainPromise = run;
-    return run;
+    })();
+    body.then(
+      (value) => {
+        if (this.#drainPromise === outer) this.#drainPromise = null;
+        resolveOuter(value);
+      },
+      (error) => {
+        if (this.#drainPromise === outer) this.#drainPromise = null;
+        rejectOuter(error);
+      },
+    );
+    return outer;
   }
 
   async #drainOnce({ nowMs, nowIso, limit, jobIds }) {
@@ -469,6 +484,7 @@ export class BackgroundJobs {
         continue;
       }
       const previousCursor = fresh.cursor_json === null ? null : JSON.parse(fresh.cursor_json);
+      let committing = false;
       try {
         const rawResult = await handler(Object.freeze({
           jobId, runId: lease.runId, trigger: 'drain', cursor: previousCursor,
@@ -484,18 +500,23 @@ export class BackgroundJobs {
           if (cursorJson === undefined) throw new BackgroundJobsError('BACKGROUND_RESULT_INVALID', 'handler cursor must be JSON-serializable');
           cursorValue = result.cursor;
         }
-        const statsValue = hasOwn(result, 'stats') && result.stats !== undefined ? result.stats : null;
-        let statsJson;
-        try { statsJson = JSON.stringify(statsValue); } catch { throw new BackgroundJobsError('BACKGROUND_RESULT_INVALID', 'handler stats must be JSON-serializable'); }
-        if (statsJson === undefined) statsJson = null;
+        const rawStats = hasOwn(result, 'stats') ? result.stats : undefined;
+        const statsValue = rawStats === undefined || rawStats === null ? null : rawStats;
+        let statsJson = null;
+        if (statsValue !== null) {
+          try { statsJson = JSON.stringify(statsValue); } catch { throw new BackgroundJobsError('BACKGROUND_RESULT_INVALID', 'handler stats must be JSON-serializable'); }
+          if (statsJson === undefined) throw new BackgroundJobsError('BACKGROUND_RESULT_INVALID', 'handler stats must be JSON-serializable');
+        }
+        committing = true;
         const committed = this.#commitSuccess({ jobId, runId: lease.runId, nowMs, nowIso, cursorJson, statsJson });
+        committing = false;
         succeeded += 1;
         results.push(Object.freeze({
           jobId, runId: lease.runId, outcome: 'ok', status: 'succeeded', attempts: 0,
           cursor: cursorValue, stats: statsValue, nextRunAt: committed.nextRunAt, enabled: committed.enabled,
         }));
       } catch (error) {
-        if (error instanceof BackgroundJobsError && error.code === 'BACKGROUND_LEASE_LOST') {
+        if (committing && error instanceof BackgroundJobsError && error.code === 'BACKGROUND_LEASE_LOST') {
           leaseLost += 1;
           errors.push({ jobId, runId: lease.runId, code: 'BACKGROUND_LEASE_LOST', message: messageOf(error), stage: 'commit' });
           results.push(Object.freeze({ jobId, runId: lease.runId, outcome: 'lease_lost', status: 'lease_lost', code: 'BACKGROUND_LEASE_LOST', error: messageOf(error) }));

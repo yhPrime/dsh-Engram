@@ -473,3 +473,162 @@ test('start arms exactly one unref timer and stop clears it', (t) => {
     runner.stop();
   }
 });
+
+test('handler-thrown BACKGROUND_LEASE_LOST is an ordinary failure: attempts, backoff and lease release still apply', async (t) => {
+  const { runner, store } = setup(t);
+  let calls = 0;
+  runner.schedule({
+    id: 'job.collision', intervalMs: 1000, dueAt: T0, maxAttempts: 2, backoffBaseMs: 1000, backoffMaxMs: 5000,
+    handler: () => { calls += 1; throw new BackgroundJobsError('BACKGROUND_LEASE_LOST', 'handler spoof'); },
+  });
+  const first = await runner.drain({ now: T0 });
+  assert.equal(first.status, 'degraded');
+  assert.equal(first.failed, 1); assert.equal(first.leaseLost, 0); assert.equal(first.succeeded, 0);
+  assert.equal(first.results[0].outcome, 'retry'); assert.equal(first.results[0].status, 'retry_wait');
+  assert.equal(first.results[0].attempts, 1); assert.equal(first.results[0].code, 'BACKGROUND_LEASE_LOST');
+  assert.equal(first.errors[0].stage, 'handler');
+  let job = runner.status().jobs[0];
+  assert.equal(job.status, 'retry_wait'); assert.equal(job.attempts, 1); assert.equal(job.lease, null);
+  assert.equal(job.nextRunAt, iso(Date.parse(T0) + 1000));
+  assert.match(job.lastError, /^BACKGROUND_LEASE_LOST: handler spoof/);
+  assert.equal(runner.cursor('job.collision'), null);
+  assert.deepEqual(counts(store), { jobs: 1, leases: 0 });
+
+  const second = await runner.drain({ now: iso(Date.parse(T0) + 1000) });
+  assert.equal(second.status, 'degraded'); assert.equal(second.failed, 1); assert.equal(second.leaseLost, 0);
+  assert.equal(second.results[0].outcome, 'dead_letter'); assert.equal(second.results[0].attempts, 2);
+  job = runner.status().jobs[0];
+  assert.equal(job.status, 'dead_letter'); assert.equal(job.attempts, 2); assert.equal(job.lease, null);
+  assert.equal(calls, 2);
+  assert.deepEqual(counts(store), { jobs: 1, leases: 0 });
+});
+
+test('synchronous handler re-entering drain shares the outer in-flight promise and runs the handler once', async (t) => {
+  const { runner, store } = setup(t);
+  let calls = 0;
+  let inner = null;
+  runner.schedule({
+    id: 'job.reenter', intervalMs: 1000, dueAt: T0, leaseMs: 100, handler: () => {
+      calls += 1;
+      if (calls === 1) inner = runner.drain(); // default real clock; old window let this lease the T0 lease as expired
+      return { cursor: { calls } };
+    },
+  });
+  const outer = runner.drain({ now: T0 });
+  assert.ok(inner !== null, 'handler ran synchronously before drain returned');
+  assert.equal(inner, outer, 'reentrant drain must return the existing in-flight operation');
+  assert.equal(runner.status().draining, true);
+  const result = await outer;
+  const innerResult = await inner;
+  assert.equal(calls, 1, 'handler must run once, not twice');
+  assert.equal(result.status, 'ok'); assert.equal(result.succeeded, 1); assert.equal(result.leaseLost, 0);
+  assert.equal(innerResult, result);
+  assert.deepEqual(runner.cursor('job.reenter'), { calls: 1 });
+  assert.equal(runner.status().draining, false);
+  assert.deepEqual(counts(store), { jobs: 1, leases: 0 });
+});
+
+test('stats must be JSON-serializable unless omitted/null; non-JSON values fail and do not advance cursor', async (t) => {
+  const { runner } = setup(t);
+  let mode = 'fn';
+  runner.schedule({
+    id: 'job.stats', intervalMs: 1000, dueAt: T0, maxAttempts: 1, handler: () => {
+      if (mode === 'fn') return { cursor: { page: 1 }, stats: () => 1 };
+      if (mode === 'symbol') return { cursor: { page: 1 }, stats: Symbol('not-json') };
+      if (mode === 'bigint') return { cursor: { page: 1 }, stats: 1n };
+      if (mode === 'null') return { cursor: { page: 2 }, stats: null };
+      if (mode === 'omitted') return { cursor: { page: 3 } };
+      return { cursor: { page: 4 }, stats: { seen: 4, nested: ['x', true] } };
+    },
+  });
+  for (const bad of ['fn', 'symbol', 'bigint']) {
+    mode = bad;
+    const out = await runner.drain({ now: T0 });
+    assert.equal(out.status, 'degraded', bad); assert.equal(out.failed, 1, bad);
+    assert.equal(out.results[0].outcome, 'dead_letter', bad); assert.equal(out.results[0].code, 'BACKGROUND_RESULT_INVALID', bad);
+    assert.equal(runner.cursor('job.stats'), null, bad + ': cursor must not advance');
+    assert.equal(runner.status().jobs[0].lastStats, null, bad + ': stats must not be stored');
+    runner.retry('job.stats', { now: T0 });
+  }
+  mode = 'null';
+  let ok = await runner.drain({ now: T0 });
+  assert.equal(ok.status, 'ok'); assert.equal(ok.results[0].outcome, 'ok');
+  assert.deepEqual(runner.cursor('job.stats'), { page: 2 });
+  assert.equal(runner.status().jobs[0].lastStats, null);
+  runner.retry('job.stats', { now: T0 });
+  mode = 'omitted';
+  ok = await runner.drain({ now: T0 });
+  assert.equal(ok.status, 'ok'); assert.deepEqual(runner.cursor('job.stats'), { page: 3 });
+  assert.equal(runner.status().jobs[0].lastStats, null);
+  runner.retry('job.stats', { now: T0 });
+  mode = 'object';
+  ok = await runner.drain({ now: T0 });
+  assert.equal(ok.status, 'ok'); assert.deepEqual(runner.cursor('job.stats'), { page: 4 });
+  assert.deepEqual(runner.status().jobs[0].lastStats, { seen: 4, nested: ['x', true] });
+});
+
+test('lease validates explicit ttlMs and its range before job eligibility checks', (t) => {
+  const { runner, store } = setup(t);
+  runner.schedule({ id: 'job.future', handler: () => ({}), dueAt: '2030-01-01T00:00:00Z', leaseMs: 100 });
+  runner.schedule({ id: 'job.due', handler: () => ({}), dueAt: T0, leaseMs: 100 });
+  for (const bad of [0, -1, 1.5, '100', 2147483648]) {
+    assert.throws(() => runner.lease('job.future', { now: T0, ttlMs: bad }), err('BACKGROUND_INVALID'), 'future job bad ttlMs ' + String(bad));
+    assert.throws(() => runner.lease('job.due', { now: T0, ttlMs: bad }), err('BACKGROUND_INVALID'), 'due job bad ttlMs ' + String(bad));
+  }
+  assert.throws(() => runner.lease('missing', { now: T0, ttlMs: 0 }), err('BACKGROUND_INVALID'), 'explicit invalid ttl is checked before job lookup');
+  assert.deepEqual(counts(store).leases, 0);
+  assert.equal(runner.lease('job.future', { now: T0 }), null, 'valid default ttl simply returns null when not due');
+  assert.equal(runner.lease('job.future', { now: T0, ttlMs: 1 }), null, 'valid explicit ttl simply returns null when not due');
+  assert.equal(counts(store).leases, 0);
+  const at2030 = '2030-01-01T00:00:00.000Z';
+  const held = runner.lease('job.future', { now: at2030, ttlMs: 500 });
+  assert.ok(held);
+  assert.equal(held.leaseUntil, iso(Date.parse(at2030) + 500));
+  assert.equal(runner.releaseLease(held), true);
+});
+
+test('retry preserves dead-letter cursor, lastStats and lastRunAt until the next success', async (t) => {
+  const { runner, store } = setup(t);
+  let calls = 0;
+  const handler = () => {
+    calls += 1;
+    if (calls === 2) throw new BackgroundJobsError('TEST_RETRY_FAIL', 'boom');
+    return {
+      cursor: { page: calls === 1 ? 7 : 8 },
+      stats: { seen: calls, mode: calls === 1 ? 'ok' : 'recovered' },
+    };
+  };
+  runner.schedule({ id: 'job.retry-keep', intervalMs: 1000, dueAt: T0, maxAttempts: 1, backoffBaseMs: 1000, backoffMaxMs: 5000, handler });
+  const t1 = iso(Date.parse(T0) + 1000);
+  const t5 = iso(Date.parse(T0) + 5000);
+  assert.equal((await runner.drain({ now: T0 })).succeeded, 1);
+  const firstStats = { seen: 1, mode: 'ok' };
+  assert.deepEqual(runner.cursor('job.retry-keep'), { page: 7 });
+  assert.deepEqual(runner.status().jobs[0].lastStats, firstStats);
+  const dead = await runner.drain({ now: t1 });
+  assert.equal(dead.results[0].outcome, 'dead_letter');
+  let job = runner.status().jobs[0];
+  assert.equal(job.status, 'dead_letter'); assert.equal(job.attempts, 1); assert.equal(job.lastRunAt, t1);
+  assert.deepEqual(job.cursor, { page: 7 }); assert.deepEqual(job.lastStats, firstStats);
+  assert.equal(job.lease, null);
+
+  const retried = runner.retry('job.retry-keep', { now: t5 });
+  assert.equal(retried.status, 'pending'); assert.equal(retried.enabled, true); assert.equal(retried.attempts, 0);
+  assert.equal(retried.nextRunAt, t5); assert.equal(retried.lastError, null);
+  assert.deepEqual(retried.cursor, { page: 7 }, 'retry must keep the persisted cursor');
+  assert.deepEqual(retried.lastStats, firstStats, 'retry must keep lastStats');
+  assert.equal(retried.lastRunAt, t1, 'retry must keep lastRunAt');
+  assert.deepEqual(runner.cursor('job.retry-keep'), { page: 7 });
+  const raw = store.get('SELECT cursor_json, last_stats_json, last_run_at FROM engram_background_jobs WHERE job_id = ?', 'job.retry-keep');
+  assert.deepEqual(JSON.parse(raw.cursor_json), { page: 7 });
+  assert.deepEqual(JSON.parse(raw.last_stats_json), firstStats);
+  assert.equal(raw.last_run_at, t1);
+
+  const recovered = await runner.drain({ now: t5 });
+  assert.equal(recovered.status, 'ok'); assert.equal(recovered.succeeded, 1); assert.equal(calls, 3);
+  assert.deepEqual(runner.cursor('job.retry-keep'), { page: 8 });
+  job = runner.status().jobs[0];
+  assert.deepEqual(job.lastStats, { seen: 3, mode: 'recovered' });
+  assert.equal(job.lastRunAt, t5);
+  assert.equal(job.lease, null);
+});
