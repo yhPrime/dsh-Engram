@@ -8,11 +8,17 @@ import { createEngramSkillProvider } from './host-skill-provider.js';
 import { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState } from './external-skill-manager.js';
 export { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState };
 
-export function createExternalDisclosurePort(external) {
+export function createExternalDisclosurePort(external, { isEnabled = null } = {}) {
   if (!external || !Array.isArray(external.roots)) throw new TypeError('external disclosure needs roots');
+  const enabled = () => typeof isEnabled !== 'function' || isEnabled() !== false;
+  const EMPTY = Object.freeze({ entries: Object.freeze([]), diagnostics: Object.freeze([]), missingIds: Object.freeze([]), ignoredCount: 0, disabledCount: 0, activeCount: 0, changedCount: 0, shadowedCount: 0, invalidCount: 0, missingCount: 0, indexedCount: 0 });
   return Object.freeze({
-    state() { return externalStateFor(external); },
-    read(entry) { if (!entry || typeof entry.sourcePath !== 'string') throw new Error('external skill source is unavailable'); return fs.readFileSync(entry.sourcePath, 'utf8'); },
+    state() { return enabled() ? externalStateFor(external) : EMPTY; },
+    read(entry) {
+      if (!enabled()) throw new Error('external skills are disabled');
+      if (!entry || typeof entry.sourcePath !== 'string') throw new Error('external skill source is unavailable');
+      return fs.readFileSync(entry.sourcePath, 'utf8');
+    },
   });
 }
 
@@ -24,34 +30,152 @@ function json(status, payload) { return new Response(JSON.stringify(payload), { 
 export function readExternalDigestState(file) { return readExternalState(file)?.digests ?? null; }
 export function writeExternalDigestState(file, digests) { const prev = readExternalState(file); return writeExternalState(file, { digests, ignored: prev?.ignored ?? [], disabled: prev?.disabled ?? [] }); }
 
-/** Sleep owns the engram_sleep_items schema; the host only consumes its read-only service. */
+function switchEnabled(switches, id) {
+  if (!switches || typeof switches.isEnabled !== 'function') return true;
+  try { return switches.isEnabled(id) !== false; } catch (error) { if (error && error.code === 'SWITCH_UNKNOWN') return true; throw error; }
+}
+function skillCapabilities(rt) {
+  const sw = rt && rt.services ? rt.services.featureSwitches : null;
+  return { import: switchEnabled(sw, 'skill.import'), external: switchEnabled(sw, 'skill.external'), externalOverlay: switchEnabled(sw, 'skill.external.overlay'), externalFork: switchEnabled(sw, 'skill.external.fork') };
+}
+function parseImportRefs(reason) {
+  // `\s` includes U+2028/U+2029 line separators; dotAll keeps a legal filename with those Unicode chars intact instead of dropping sourceHash too.
+  const match = /^import:sha256:([0-9a-f]{64})(?::filename=(.*))?$/s.exec(typeof reason === 'string' ? reason : '');
+  if (!match) return {};
+  const filename = typeof match[2] === 'string' && /^[^\\/\u0000-\u001f\u007f]{1,120}$/.test(match[2]) ? match[2] : undefined;
+  return { sourceHash: match[1], ...(filename !== undefined ? { filename } : {}) };
+}
+function parseSleepRefs(reason) {
+  if (typeof reason !== 'string' || !reason.startsWith('sleep:')) return {};
+  const raw = reason.slice(6); const hashIndex = raw.lastIndexOf('#'); if (hashIndex < 0) return {};
+  const slashIndex = raw.lastIndexOf('/', hashIndex); if (slashIndex < 0) return {};
+  const itemIndex = Number(raw.slice(hashIndex + 1)); if (!Number.isSafeInteger(itemIndex) || itemIndex < 0) return {};
+  return { sourceId: raw.slice(0, slashIndex), batchId: raw.slice(slashIndex + 1, hashIndex), itemIndex };
+}
+/** Sleep provenance wins; otherwise the first real revision actor/reason proves only the recorded channel. */
 function readSkillProvenance(rt, nodeId) {
+  let record = null;
   const service = rt.services ? rt.services.sleepRuntime : null;
-  if (!service || typeof service.skillProvenance !== 'function') return { origin: 'unknown' };
-  const record = service.skillProvenance(nodeId);
-  if (!record) return { origin: 'local' };
-  const { origin: _ignored, ...rest } = record;
-  return { origin: 'sleep', ...rest };
+  if (service && typeof service.skillProvenance === 'function') record = service.skillProvenance(nodeId);
+  let first = null;
+  const pack = rt.services ? rt.services.skillPack : null;
+  if (pack && typeof pack.history === 'function') { const history = pack.history(nodeId); if (Array.isArray(history) && history.length > 0) first = history[0]; }
+  const actor = first && typeof first.actor === 'string' ? first.actor : null;
+  const reason = first && typeof first.reason === 'string' ? first.reason : '';
+  let origin = 'unknown'; const refs = {};
+  if (record) {
+    origin = 'sleep';
+    Object.assign(refs, { sourceId: record.sourceId ?? null, batchId: record.batchId ?? null, itemIndex: record.itemIndex ?? null, status: record.status ?? null, time: record.createdAt ?? null });
+  } else if (actor === 'external-fork' || reason.startsWith('fork:')) {
+    origin = 'fork'; if (reason.startsWith('fork:')) refs.externalId = reason.slice(5);
+  } else if (actor === 'skill-import' || reason.startsWith('import:')) {
+    origin = 'import'; Object.assign(refs, parseImportRefs(reason));
+  } else if (actor === 'sleep-runtime' || reason.startsWith('sleep:')) {
+    origin = 'sleep'; Object.assign(refs, parseSleepRefs(reason));
+  } else if (actor === 'skill-pack' || actor === 'ui:skill-manager') {
+    origin = 'local';
+  }
+  if (record) { const { origin: _origin, ...rest } = record; return { ...rest, origin, refs }; }
+  return { origin, refs };
+}
+function externalActionAllowed(action, capabilities) {
+  if (!capabilities.external) return false;
+  return action === 'external.fork' ? capabilities.externalFork : capabilities.externalOverlay;
+}
+function projectExternalDto(state, externalOptions, capabilities) {
+  const entries = (state.entries || []).map((entry) => {
+    if (!entry.shadowedBy) return entry;
+    const winner = (state.entries || []).find((candidate) => candidate.id === entry.shadowedBy);
+    return { ...entry, shadowedByName: winner ? (winner.name ?? null) : null };
+  });
+  const roots = (Array.isArray(externalOptions.roots) ? externalOptions.roots : []).map((root, index) => ({ index, path: typeof root === 'string' ? root : String(root), priority: index === 0 ? 'highest' : 'lower' }));
+  const missing = (state.missingIds || []).map((id) => { const match = /^(\d+):(.+)$/.exec(String(id)); return match ? { id, rootIndex: Number(match[1]), displayPath: match[2], status: 'missing' } : { id, status: 'missing' }; });
+  const shadow = entries.filter((entry) => entry.shadowedBy).map((entry) => ({ id: entry.id, shadowedBy: entry.shadowedBy, shadowedByName: entry.shadowedByName ?? null }));
+  const actions = EXTERNAL_SKILL_ACTIONS.filter((definition) => externalActionAllowed(definition.action, capabilities));
+  return { ...state, entries, missing, shadow, roots, actions };
+}
+function safeImportDiagnostics(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object' || typeof item.code !== 'string' || typeof item.message !== 'string') continue;
+    if (item.severity !== 'error' && item.severity !== 'warning') continue;
+    const entry = { severity: item.severity, code: item.code, message: item.message };
+    if (typeof item.field === 'string') entry.field = item.field;
+    if (Number.isSafeInteger(item.line) && item.line > 0) entry.line = item.line;
+    if (Array.isArray(item.sameNameIds)) entry.sameNameIds = item.sameNameIds.filter((value) => typeof value === 'string').slice(0, 100);
+    out.push(entry);
+  }
+  return out;
+}
+function safeImportExisting(value) {
+  if (!value || typeof value !== 'object' || typeof value.id !== 'string') return null;
+  return { id: value.id, name: typeof value.name === 'string' ? value.name : null, state: typeof value.state === 'string' ? value.state : null, revision: Number.isSafeInteger(value.revision) ? value.revision : null };
+}
+function safeFileDetails(details) {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return undefined;
+  const out = {};
+  for (const key of ['path', 'size', 'sha256', 'revHash', 'role', 'limit']) { const value = details[key]; if (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))) out[key] = value; }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+function emptyExternalState() {
+  return { entries: [], diagnostics: [], missingIds: [], ignoredCount: 0, disabledCount: 0, activeCount: 0, changedCount: 0, shadowedCount: 0, invalidCount: 0, missingCount: 0, indexedCount: 0 };
 }
 
 /** Authenticated read-only View JSON route; no command/state mutation here. */
 export function createViewResource({ getRuntime, external = {} }) {
   return async (request) => {
-    let name; let nodeId = null;
-    try { const url = new URL(request.url); name = url.searchParams.get('name'); nodeId = url.searchParams.get('nodeId'); } catch { return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_URL' }); }
+    let name; let nodeId = null; let file = null;
+    try { const url = new URL(request.url); name = url.searchParams.get('name'); nodeId = url.searchParams.get('nodeId'); file = url.searchParams.get('file'); } catch { return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_URL' }); }
     if (!name || !WORKBENCH_VIEWS.has(name)) return json(400, { ok: false, error: 'ENGRAM_VIEW_UNKNOWN' });
     if (nodeId !== null && ((name !== 'skill-manager' && name !== 'knowledge-tree') || nodeId.trim().length === 0)) return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_OPTIONS' });
+    if (file !== null && (name !== 'skill-manager' || nodeId === null || nodeId.trim().length === 0 || file.length === 0)) return json(400, { ok: false, error: 'ENGRAM_VIEW_INVALID_OPTIONS' });
     try {
       const rt = await getRuntime();
       if (!rt) return json(503, { ok: false, error: 'ENGRAM_RUNTIME_NOT_READY' });
+      if (name === 'skill-manager' && file !== null) {
+        const gate = rt.services.clientAdapter.getView(name, {}) ?? null;
+        if (!gate || gate.enabled === false) return json(403, { ok: false, error: 'ENGRAM_VIEW_DISABLED' });
+        try {
+          const result = rt.services.skillPack.readText({ nodeId, path: file });
+          return json(200, { ok: true, file: result });
+        } catch (error) {
+          const code = error && typeof error.code === 'string' ? error.code : null;
+          const details = safeFileDetails(error && error.details);
+          const payloadFor = (status) => json(status, { ok: false, error: code, ...(details ? { details } : {}) });
+          if (code === 'SKILL_FILE_NOT_FOUND' || code === 'SKILL_NODE_NOT_FOUND') return payloadFor(404);
+          if (code === 'SKILL_INVALID') return json(400, { ok: false, error: code });
+          if (code === 'SKILL_FILE_NOT_TEXT') return payloadFor(422);
+          if (code === 'SKILL_FILE_TOO_LARGE') return payloadFor(413);
+          if (code === 'SKILL_CONTENT_CORRUPT') return payloadFor(409);
+          throw error;
+        }
+      }
       const view = rt.services.clientAdapter.getView(name, nodeId === null ? {} : { nodeId }) ?? null;
       let viewOut = view;
+      if (name === 'skill-manager' && viewOut && typeof viewOut === 'object' && viewOut.enabled !== false && viewOut.data && typeof viewOut.data === 'object') {
+        viewOut = { ...viewOut, data: { ...viewOut.data, capabilities: skillCapabilities(rt) } };
+      }
       if (name === 'skill-manager' && viewOut && typeof viewOut === 'object' && viewOut.enabled !== false && viewOut.data && Array.isArray(viewOut.data.items)) {
         viewOut = { ...viewOut, data: { ...viewOut.data, items: viewOut.data.items.map((item) => ({ ...item, origin: readSkillProvenance(rt, item.id).origin })) } };
       }
-      if (name === 'skill-manager' && Array.isArray(external.roots) && external.roots.length > 0) {
-        const state = externalStateFor(external);
-        viewOut = viewOut && typeof viewOut === 'object' ? { ...viewOut, external: { ...state, actions: EXTERNAL_SKILL_ACTIONS } } : viewOut;
+      const activeSkillView = name === 'skill-manager' && viewOut && typeof viewOut === 'object' && viewOut.enabled !== false && viewOut.data && typeof viewOut.data === 'object';
+      if (activeSkillView && Array.isArray(external.roots) && external.roots.length > 0) {
+        const caps = skillCapabilities(rt);
+        if (caps.external === true) {
+          try {
+            const state = externalStateFor(external);
+            viewOut = { ...viewOut, external: projectExternalDto(state, external, caps) };
+          } catch (error) {
+            // An external scan/write failure must not take down the self-managed skill list or detail view.
+            const code = error && typeof error.code === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code) ? error.code : 'EXTERNAL_SCAN_FAILED';
+            const degraded = projectExternalDto({ ...emptyExternalState(), diagnostics: [{ code }] }, external, caps);
+            viewOut = { ...viewOut, external: { ...degraded, actions: [] } };
+          }
+        } else {
+          // No scan, no baseline write, no root paths or entries while the external master switch is off.
+          viewOut = { ...viewOut, external: { ...emptyExternalState(), roots: [], missing: [], shadow: [], actions: [], disabled: true, disabledReason: 'skill.external' } };
+        }
       }
       if (name === 'skill-manager' && nodeId !== null && viewOut && typeof viewOut === 'object' && viewOut.enabled !== false && viewOut.data && viewOut.data.detail) {
         const detail = { ...viewOut.data.detail };
@@ -109,12 +233,18 @@ export function createCommandHandler({ getRuntime, external = null }) {
         }
         result = executeExternalSkillCommand({ external, runtime: rt, action: body.action, input: body.input ?? {} });
       } else {
-        result = rt.services.commandApi.execute(body.action, body.input ?? {});
+        // The channel attribution is injected by the trusted host adapter, never read from the browser body.
+        result = rt.services.commandApi.execute(body.action, body.input ?? {}, { actor: 'ui:skill-manager' });
       }
       send(null, res, 200, { ok: true, result });
     } catch (error) {
       const code = error && typeof error.code === 'string' ? error.code : null;
-      if (code === 'COMMAND_UNKNOWN' || code === 'COMMAND_INVALID' || code === 'EXTERNAL_SKILL_INVALID') send(null, res, 400, { ok: false, error: code });
+      const errorDetails = error && error.details && typeof error.details === 'object' ? error.details : {};
+      if (code === 'SKILL_IMPORT_INVALID') send(null, res, 422, { ok: false, error: code, details: { diagnostics: safeImportDiagnostics(errorDetails.diagnostics) } });
+      else if (code === 'SKILL_IMPORT_TOO_LARGE') send(null, res, 413, { ok: false, error: code, details: { diagnostics: safeImportDiagnostics(errorDetails.diagnostics) } });
+      else if (code === 'SKILL_IMPORT_DUPLICATE') { const existing = safeImportExisting(errorDetails.existing); send(null, res, 409, { ok: false, error: code, details: { diagnostics: [], ...(existing ? { existing } : {}) } }); }
+      else if (code === 'SKILL_FEATURE_DISABLED') send(null, res, 409, { ok: false, error: 'COMMAND_FEATURE_DISABLED' });
+      else if (code === 'COMMAND_UNKNOWN' || code === 'COMMAND_INVALID' || code === 'EXTERNAL_SKILL_INVALID') send(null, res, 400, { ok: false, error: code });
       else if (code === 'COMMAND_FEATURE_DISABLED') send(null, res, 409, { ok: false, error: code });
       else if (code === 'EXTERNAL_SKILL_NOT_FOUND') send(null, res, 404, { ok: false, error: code });
       else if (code === 'EXTERNAL_SKILL_NOT_ACTIVE' || code === 'EXTERNAL_SKILL_CHANGED' || code === 'EXTERNAL_STATE_UNAVAILABLE') send(null, res, 409, { ok: false, error: code });
@@ -130,7 +260,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
     name: 'dsh-engram',
     inject: ['tools', 'skills'],
     apply(ctx, config = {}) {
-      let readyRuntime = null;
+      let readyRuntime = null; let liveRuntime = null;
       const externalOptions = { roots: config.externalSkillRoots, disabledSkills: config.disabledExternalSkills, maxDepth: config.externalSkillMaxDepth, stateFile: Array.isArray(config.externalSkillRoots) && config.externalSkillRoots.length > 0 && typeof config.dataRoot === 'string' && config.dataRoot.length > 0 ? path.join(config.dataRoot, 'external-skill-state.json') : undefined, acceptChanges: config.externalAcceptChanges === true };
       const sessionSource = createDshSessionCompletionSource();
       let sleepExtractor = null; let autoSleepBusy = false; let shuttingDown = false; const autoSleepTasks = new Set();
@@ -138,16 +268,17 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
       const autoSleep = config.autoSleep !== false;
       const sleepConfig = autoSleep ? { ...(customSleep || {}), source: customSleep?.source ?? sessionSource, extractor: customSleep?.extractor ?? { extract(request) { if (!sleepExtractor) throw new Error('host default model is not available for Engram sleep'); return sleepExtractor.extract(request); } } } : (customSleep ?? undefined);
       const hasExternalRoots = Array.isArray(externalOptions.roots) && externalOptions.roots.length > 0;
-      const disclosureConfig = hasExternalRoots ? { ...((config.disclosureConfig && typeof config.disclosureConfig === 'object' && !Array.isArray(config.disclosureConfig)) ? config.disclosureConfig : {}), externalSkills: createExternalDisclosurePort(externalOptions) } : undefined;
-      const explicitSkillProvider = createEngramSkillProvider({ getRuntime: async () => readyRuntime, ...(hasExternalRoots ? { getExternalState: async () => externalStateFor(externalOptions), readExternalBody: (e) => fs.readFileSync(e.sourcePath, 'utf8') } : {}) });
+      const externalEnabled = () => { const sw = liveRuntime && liveRuntime.services ? liveRuntime.services.featureSwitches : null; return switchEnabled(sw, 'skill.external'); };
+      const disclosureConfig = hasExternalRoots ? { ...((config.disclosureConfig && typeof config.disclosureConfig === 'object' && !Array.isArray(config.disclosureConfig)) ? config.disclosureConfig : {}), externalSkills: createExternalDisclosurePort(externalOptions, { isEnabled: externalEnabled }) } : undefined;
+      const explicitSkillProvider = createEngramSkillProvider({ getRuntime: async () => readyRuntime, ...(hasExternalRoots ? { getExternalState: async () => { const rt = await readyRuntime; const sw = rt && rt.services ? rt.services.featureSwitches : null; if (!switchEnabled(sw, 'skill.external')) return { entries: [] }; return externalStateFor(externalOptions); }, readExternalBody: (e) => fs.readFileSync(e.sourcePath, 'utf8') } : {}) });
       ctx.effect(() => {
         let disposed = false; let runtime = null;
         const ready = createEngramRuntime({ dataRoot: config.dataRoot, ...(sleepConfig !== undefined ? { sleepConfig } : {}), ...(disclosureConfig !== undefined ? { disclosureConfig } : {}) }).then((rt) => {
           if (disposed) return rt.dispose();
-          runtime = rt; return undefined;
+          runtime = rt; liveRuntime = rt; return undefined;
         }, (error) => { if (!disposed) ctx.logger?.error?.('dsh-engram runtime failed', error); });
         readyRuntime = ready.then(() => runtime);
-        return async () => { disposed = true; shuttingDown = true; await Promise.allSettled([...autoSleepTasks]); if (runtime) await runtime.dispose(); else await ready.catch(() => {}); };
+        return async () => { disposed = true; shuttingDown = true; await Promise.allSettled([...autoSleepTasks]); liveRuntime = null; if (runtime) await runtime.dispose(); else await ready.catch(() => {}); };
       });
       const lazyAdapter = Object.create(ServerAdapter.prototype);
       lazyAdapter.callTool = async (toolName, args) => {
@@ -166,6 +297,7 @@ export function createHostPlugin({ defineTool, createUserMessage }) {
       }
       const preStep = createPreStepHandler({
         getAdapter: async () => { const rt = await readyRuntime; return rt ? rt.services.serverAdapter : null; },
+        getRuntime: async () => readyRuntime,
         createUserMessage, logger: ctx.logger,
       });
       ctx.on('agent/pre-step', async (payload, next) => {
