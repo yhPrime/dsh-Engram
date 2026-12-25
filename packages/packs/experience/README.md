@@ -19,7 +19,9 @@ Service: `experiencePack`; inject `writeGate`, `schemaRegistry`, `featureSwitche
 
 ## Type `experience.lesson@1`
 
-`{ text (required, 1..4000), title? (1..120), theme? (1..120), conditions? (array <=16, each 1..40), tags? (array <=16, each 1..40), scope? (1..160), confidence? 0..1 }`, additionalProperties false, initial state `candidate`.
+`{ text (required, 1..4000), title? (1..120), theme? (1..120), conditions? (array <=16, each 1..40), tags? (array <=16, each 1..40), scope? (1..160), confidence? 0..1, environment? (non-empty string 1..160), validFrom? / validUntil? (ISO-8601 date-time string with zone) }`, additionalProperties false, initial state `candidate`.
+
+`environment`, `validFrom` and `validUntil` are an additive, backward-compatible widening of `experience.lesson@1` (not a version bump): existing rows/capture calls stay valid, `schemaVersion` stays 1, and no migration or reindex is required. The validity window is half-open: recall requires `validFrom <= asOf < validUntil`; an omitted bound is unbounded. A present window must be parseable and satisfy `validFrom < validUntil` (`EXPERIENCE_INVALID` on capture); direct gate payloads are also schema-checked. `scope` and `environment` are exact-match recall filters when supplied; omitted bounds/tags mean unrestricted. Runtime recall projection/filtering and TTL sweeping live in `index-engine`, `disclosure-gate` and `graph-organize` (S2); experience-pack only accepts and stores the metadata.
 
 ## Lifecycle and gates
 
@@ -32,7 +34,7 @@ Service: `experiencePack`; inject `writeGate`, `schemaRegistry`, `featureSwitche
 
 ## API
 
-- `capture({text,title?,theme?,conditions?,tags?,scope?,confidence?,actor?,reason?})`; `get(nodeId)`; `list({state?,theme?,tag?,limit?})` (only `experience.lesson@1`).
+- `capture({text,title?,theme?,conditions?,tags?,scope?,confidence?,environment?,validFrom?,validUntil?,actor?,reason?})`; `get(nodeId)`; `list({state?,theme?,tag?,limit?})` (only `experience.lesson@1`). Unknown fields and unparseable/inverted validity windows are `EXPERIENCE_INVALID`; other schema issues surface as `WRITE_VALIDATION_FAILED`.
 - `verify({nodeId,expectedRevision,actor?,reason?})` → verified.
 - `activate`, `weaken`, `stale`, `reactivate`, `retire` with `{nodeId,expectedRevision,actor?,reason?}`.
 - `supersede({nodeId,expectedRevision,byNodeId,actor?,reason?})`.

@@ -131,7 +131,7 @@ test('experience.lesson@1 definition, error type and all six switches are canoni
   assert.equal(Object.prototype.hasOwnProperty.call(def.transitions, 'retired'), false, 'retired is terminal');
   assert.deepEqual(def.schema.required, ['text']);
   assert.equal(def.schema.additionalProperties, false);
-  assert.deepEqual(Object.keys(def.schema.properties), ['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence']);
+  assert.deepEqual(Object.keys(def.schema.properties), ['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence', 'environment', 'validFrom', 'validUntil']);
   assert.deepEqual(def.schema.properties.text, { type: 'string', minLength: 1, maxLength: 4000 });
   assert.deepEqual(def.schema.properties.title, { type: 'string', minLength: 1, maxLength: 120 });
   assert.deepEqual(def.schema.properties.theme, { type: 'string', minLength: 1, maxLength: 120 });
@@ -139,6 +139,9 @@ test('experience.lesson@1 definition, error type and all six switches are canoni
   assert.deepEqual(def.schema.properties.tags, { type: 'array', items: { type: 'string', minLength: 1, maxLength: 40 }, maxItems: 16 });
   assert.deepEqual(def.schema.properties.scope, { type: 'string', minLength: 1, maxLength: 160 });
   assert.deepEqual(def.schema.properties.confidence, { type: 'number', minimum: 0, maximum: 1 });
+  assert.deepEqual(def.schema.properties.environment, { type: 'string', minLength: 1, maxLength: 160, pattern: '\\S' });
+  assert.equal(typeof def.schema.properties.validFrom.pattern, 'string');
+  assert.equal(typeof def.schema.properties.validUntil.pattern, 'string');
 
   const deepFrozen = (value, seen = new Set()) => {
     if (!value || typeof value !== 'object' || seen.has(value)) return;

@@ -16,6 +16,9 @@ function deepFreeze(value) {
   return value;
 }
 
+const ISO_INSTANT_PATTERN = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$';
+const ISO_INSTANT_RE = new RegExp(ISO_INSTANT_PATTERN, 'u');
+
 export const EXPERIENCE_TYPE_ID = 'experience.lesson';
 export const EXPERIENCE_SCHEMA_VERSION = 1;
 export const EXPERIENCE_TYPE_DEFINITION = deepFreeze({
@@ -34,6 +37,9 @@ export const EXPERIENCE_TYPE_DEFINITION = deepFreeze({
       tags: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 40 }, maxItems: 16 },
       scope: { type: 'string', minLength: 1, maxLength: 160 },
       confidence: { type: 'number', minimum: 0, maximum: 1 },
+      environment: { type: 'string', minLength: 1, maxLength: 160, pattern: '\\S' },
+      validFrom: { type: 'string', pattern: ISO_INSTANT_PATTERN },
+      validUntil: { type: 'string', pattern: ISO_INSTANT_PATTERN },
     },
   },
   states: ['candidate', 'verified', 'active', 'weakened', 'stale', 'superseded', 'retired'],
@@ -57,7 +63,7 @@ export const EXPERIENCE_SWITCHES = deepFreeze([
   { id: 'experience.feedback', title: 'Experience outcome feedback', owner: 'experience-pack', default: true, dependsOn: ['experience.pack'], effect: { frontend: 'controls.experience.feedback', backend: 'experience-pack.feedback' } },
 ]);
 
-const DATA_FIELDS = new Set(['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence']);
+const DATA_FIELDS = new Set(['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence', 'environment', 'validFrom', 'validUntil']);
 const MOVE_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason']);
 const EQUIVALENT_OUTCOMES = new Set(['helped', 'hurt']);
 const EXPERIENCE_CANDIDATE_KINDS = new Set(['experience', 'experience.lesson', 'experience.lesson@1']);
@@ -79,18 +85,40 @@ function codePointLength(value) {
   return [...value].length;
 }
 
+function parseInstant(value) {
+  if (typeof value !== 'string' || !ISO_INSTANT_RE.test(value)) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function validityIssue(data) {
+  let from = null;
+  let until = null;
+  if (hasOwn(data, 'validFrom')) {
+    from = parseInstant(data.validFrom);
+    if (from === null) return 'validFrom must be an ISO-8601 date-time';
+  }
+  if (hasOwn(data, 'validUntil')) {
+    until = parseInstant(data.validUntil);
+    if (until === null) return 'validUntil must be an ISO-8601 date-time';
+  }
+  if (from !== null && until !== null && !(from < until)) return 'validFrom must be earlier than validUntil';
+  return null;
+}
+
 function validateExperienceData(data) {
   if (!isPlainObject(data)) return false;
   for (const key of Object.keys(data)) if (!DATA_FIELDS.has(key)) return false;
   if (!hasOwn(data, 'text') || typeof data.text !== 'string') return false;
   const textLength = codePointLength(data.text);
   if (textLength < 1 || textLength > 4000) return false;
-  for (const [field, max] of [['title', 120], ['theme', 120], ['scope', 160]]) {
+  for (const [field, max] of [['title', 120], ['theme', 120], ['scope', 160], ['environment', 160]]) {
     if (!hasOwn(data, field)) continue;
     if (typeof data[field] !== 'string') return false;
     const length = codePointLength(data[field]);
     if (length < 1 || length > max) return false;
   }
+  if (hasOwn(data, 'environment') && !text(data.environment)) return false;
   for (const field of ['conditions', 'tags']) {
     if (!hasOwn(data, field)) continue;
     if (!Array.isArray(data[field]) || data[field].length > 16) return false;
@@ -104,6 +132,7 @@ function validateExperienceData(data) {
   if (hasOwn(data, 'confidence')) {
     if (typeof data.confidence !== 'number' || !Number.isFinite(data.confidence) || data.confidence < 0 || data.confidence > 1) return false;
   }
+  if (validityIssue(data) !== null) return false;
   return true;
 }
 
@@ -320,6 +349,8 @@ export class ExperiencePack {
       if (!DATA_FIELDS.has(key)) throw new ExperiencePackError('EXPERIENCE_INVALID', 'unknown capture field: ' + key);
       if (c[key] !== undefined) data[key] = c[key];
     }
+    const invalidValidity = validityIssue(data);
+    if (invalidValidity !== null) throw new ExperiencePackError('EXPERIENCE_INVALID', invalidValidity);
     return this.#gate.submit({ kind: 'node.create', typeId: EXPERIENCE_TYPE_ID, schemaVersion: EXPERIENCE_SCHEMA_VERSION, data, actor: c.actor ?? 'experience-pack', reason: c.reason ?? null });
   }
   get(nodeId) { return this.#experienceNode(nodeId); }
