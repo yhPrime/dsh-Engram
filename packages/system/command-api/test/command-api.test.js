@@ -38,11 +38,11 @@ async function boot(t) {
 }
 function cErr(code) { return (error) => error instanceof CommandApiError && error.code === code; }
 
-test('action catalogue is complete, fresh, frozen and has the 17 UI command descriptors', async (t) => {
+test('action catalogue is complete, fresh, frozen and has the 18 UI command descriptors', async (t) => {
   const b = await boot(t);
   const actions = b.command.listActions();
-  assert.equal(actions.length, 17);
-  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','experience.addSource','experience.attachEvidence','experience.recordOutcome','skill.draft','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','controls.setEnabled','controls.clearOverride']);
+  assert.equal(actions.length, 18);
+  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','experience.addSource','experience.attachEvidence','experience.recordOutcome','skill.draft','skill.import','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','controls.setEnabled','controls.clearOverride']);
   assert.deepEqual(new Set(actions.map((a) => a.group)), new Set(['inbox','skill-manager','controls']));
   for (const a of actions) { assert.equal(Object.isFrozen(a), true); assert.equal(Object.isFrozen(a.required), true); assert.ok(Array.isArray(a.required)); assert.ok(a.uiSwitch.startsWith('ui.')); }
   const again = b.command.listActions(); assert.notEqual(again, actions); assert.deepEqual(again, actions);

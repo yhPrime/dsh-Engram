@@ -26,11 +26,11 @@ import { CommandApi, CommandApiError, commandApiPlugin, COMMAND_API_SERVICE } fr
 const PACK_METHODS = Object.freeze({
   memory: ['promote', 'reject', 'retire'],
   experience: ['verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'],
-  skill: ['draft', 'activate', 'deprecate', 'retire', 'restore', 'revise'],
+  skill: ['draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'],
 });
 const PACK_KEYS = Object.freeze({ memory: 'memoryPack', experience: 'experiencePack', skill: 'skillPack' });
 const UI_SWITCH_IDS = ['ui.shell', 'ui.inbox', 'ui.skill-manager', 'ui.controls'];
-const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', kind: 'manual', sourceId: 'source-1', outcome: 'helped' });
+const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped' });
 const EXPECTED_ACTIONS = Object.freeze([
   { action: 'memory.promote', title: 'Promote memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
   { action: 'memory.reject', title: 'Reject memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
@@ -42,6 +42,7 @@ const EXPECTED_ACTIONS = Object.freeze([
   { action: 'experience.attachEvidence', title: 'Attach experience evidence', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'sourceId'] },
   { action: 'experience.recordOutcome', title: 'Record experience outcome', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'outcome'] },
   { action: 'skill.draft', title: 'Draft new skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['name', 'description', 'body'] },
+  { action: 'skill.import', title: 'Import SKILL.md as draft', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['filename', 'contentBase64'] },
   { action: 'skill.activate', title: 'Activate skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision', 'reviewer'] },
   { action: 'skill.deprecate', title: 'Deprecate skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
   { action: 'skill.retire', title: 'Retire skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
@@ -151,11 +152,11 @@ const DOMAIN_TABLES = ['gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outb
 const tableCounts = (store) => Object.fromEntries(DOMAIN_TABLES.map((table) => [table, store.get('SELECT count(*) AS n FROM ' + table).n]));
 const deltas = (before, after) => Object.fromEntries(DOMAIN_TABLES.filter((table) => before[table] !== after[table]).map((table) => [table, after[table] - before[table]]));
 
-test('action catalogue is exact, frozen and copied: 17 rows match the documented matrix and caller mutations never reach internals', () => {
+test('action catalogue is exact, frozen and copied: 18 rows match the documented matrix and caller mutations never reach internals', () => {
   const { api } = makeApi();
   const actions = api.listActions();
   assert.deepEqual(actions, EXPECTED_ACTIONS);
-  assert.equal(actions.length, 17);
+  assert.equal(actions.length, 18);
   for (const definition of actions) {
     assert.deepEqual(Object.keys(definition).sort(), ['action', 'group', 'required', 'title', 'uiSwitch']);
     assert.equal(Object.isFrozen(definition), true, definition.action + ' descriptor frozen');
@@ -188,7 +189,7 @@ test('action catalogue is exact, frozen and copied: 17 rows match the documented
   assert.deepEqual(api.listActions(), EXPECTED_ACTIONS);
 });
 
-test('all 17 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
+test('all 18 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
   const b = await boot(t);
   // --- memory ---
   const mp = b.memory.capture({ text: 'promote through command', title: 'promote' });
@@ -242,6 +243,10 @@ test('all 17 commands reach the real packs/hub, return their result unchanged an
   const revised = b.command.execute('skill.revise', { nodeId: sk2.id, expectedRevision: 1, name: 'Revise Skill v2', description: 'v2', body: '## Steps\nTwo.', tags: ['k7c'] });
   assert.equal(revised.state, 'draft'); assert.equal(revised.revision, 2); assert.equal(revised.data.name, 'Revise Skill v2');
   assert.equal(b.skill.get(sk2.id).data.name, 'Revise Skill v2');
+  const importMd = '---\nname: "Imported via command"\ndescription: "import command path"\nwhenToUse: "When importing"\ntags: ["k7c", "import"]\n---\n\nImported body.\n';
+  const imported = b.command.execute('skill.import', { filename: 'imported.md', contentBase64: Buffer.from(importMd, 'utf8').toString('base64') }, { actor: 'ui:skill-manager' });
+  assert.equal(imported.node.state, 'draft'); assert.equal(imported.node.data.name, 'Imported via command'); assert.deepEqual(imported.warnings, []);
+  assert.equal(b.skill.get(imported.node.id).state, 'draft'); assert.equal(b.skill.history(imported.node.id)[0].actor, 'skill-import');
 
   // --- controls: setEnabled / clearOverride really change the hub and return the refreshed descriptor ---
   const snapshotOf = (id) => b.switches.snapshot().find((entry) => entry.id === id);
@@ -346,7 +351,7 @@ test('domain preconditions keep their original error type/code/details; a disabl
   b.command.execute('controls.clearOverride', { id: 'skill.activate' });
 });
 
-test('required-field matrix over all 17 actions: every required field is an own, defined field, checked before any delegate call', () => {
+test('required-field matrix over all 18 actions: every required field is an own, defined field, checked before any delegate call', () => {
   const { api, spies, hub, delegateCalls } = makeApi({ missingMode: 'undefined' });
   for (const definition of api.listActions()) {
     const base = validInput(definition);
@@ -407,10 +412,11 @@ test('input getters are read exactly once per own enumerable field (required and
   };
   for (const definition of api.listActions()) {
     const isControls = definition.action.startsWith('controls.');
+    const strictExtra = isControls || definition.action === 'skill.import';
     const withExtraKeys = [...definition.required, 'extraField'];
     const extra = makeGetterInput(withExtraKeys);
-    if (isControls) {
-      // controls are strict: the extra own field is still read exactly once while snapshotting, then rejected before any hub call
+    if (strictExtra) {
+      // controls and skill.import are strict: the extra own field is still read exactly once while snapshotting, then rejected before any hub/pack call
       const before = spies.calls.length + hub.calls.length;
       let error = null; try { api.execute(definition.action, extra.input); } catch (caught) { error = caught; }
       assert.ok(error instanceof CommandApiError && error.code === 'COMMAND_INVALID', definition.action + ' extra getter field rejected');
@@ -689,7 +695,8 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
         const method = definition.action.slice('controls.'.length);
         hub[method] = () => { throw sentinel; };
       } else {
-        const [group, method] = definition.action.split('.');
+        const [group, rawMethod] = definition.action.split('.');
+        const method = definition.action === 'skill.import' ? 'importDraft' : rawMethod;
         spies[PACK_KEYS[group]][method] = () => { throw sentinel; };
       }
       const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, switches: hub });

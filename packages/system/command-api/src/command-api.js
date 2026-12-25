@@ -15,6 +15,7 @@ const ACTIONS = Object.freeze([
   Object.freeze({ action: 'experience.attachEvidence', title: 'Attach experience evidence', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'sourceId']) }),
   Object.freeze({ action: 'experience.recordOutcome', title: 'Record experience outcome', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'outcome']) }),
   Object.freeze({ action: 'skill.draft', title: 'Draft new skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['name', 'description', 'body']) }),
+  Object.freeze({ action: 'skill.import', title: 'Import SKILL.md as draft', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['filename', 'contentBase64']) }),
   Object.freeze({ action: 'skill.activate', title: 'Activate skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision', 'reviewer']) }),
   Object.freeze({ action: 'skill.deprecate', title: 'Deprecate skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'skill.retire', title: 'Retire skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
@@ -26,13 +27,21 @@ const ACTIONS = Object.freeze([
 const BY_ACTION = new Map(ACTIONS.map((definition) => [definition.action, definition]));
 function isPlainObject(value) { if (!value || typeof value !== 'object' || Array.isArray(value)) return false; const p = Object.getPrototypeOf(value); return p === Object.prototype || p === null; }
 function definitionCopy(d) { return Object.freeze({ action: d.action, title: d.title, group: d.group, uiSwitch: d.uiSwitch, required: Object.freeze([...d.required]) }); }
+function trustedContext(context) {
+  if (context === undefined) return undefined;
+  if (!isPlainObject(context)) throw new CommandApiError('COMMAND_INVALID', 'command context must be an object');
+  for (const key of Object.keys(context)) if (key !== 'actor' && key !== 'reason') throw new CommandApiError('COMMAND_INVALID', 'unknown command context field: ' + key);
+  if (typeof context.actor !== 'string' || context.actor.trim().length === 0) throw new CommandApiError('COMMAND_INVALID', 'command context actor must be a non-empty string');
+  if (context.reason !== undefined && (typeof context.reason !== 'string' || context.reason.trim().length === 0)) throw new CommandApiError('COMMAND_INVALID', 'command context reason must be a non-empty string when present');
+  return { actor: context.actor, ...(context.reason !== undefined ? { reason: context.reason } : {}) };
+}
 
 export class CommandApi {
   #memory; #experience; #skill; #switches;
   constructor({ memoryPack, experiencePack, skillPack, switches }) {
     if (!memoryPack || typeof memoryPack.promote !== 'function' || typeof memoryPack.reject !== 'function' || typeof memoryPack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs memoryPack');
     if (!experiencePack || typeof experiencePack.verify !== 'function' || typeof experiencePack.activate !== 'function' || typeof experiencePack.retire !== 'function' || typeof experiencePack.addSource !== 'function' || typeof experiencePack.attachEvidence !== 'function' || typeof experiencePack.recordOutcome !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs experiencePack');
-    if (!skillPack || typeof skillPack.draft !== 'function' || typeof skillPack.activate !== 'function' || typeof skillPack.deprecate !== 'function' || typeof skillPack.retire !== 'function' || typeof skillPack.restore !== 'function' || typeof skillPack.revise !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs skillPack');
+    if (!skillPack || typeof skillPack.draft !== 'function' || typeof skillPack.importDraft !== 'function' || typeof skillPack.activate !== 'function' || typeof skillPack.deprecate !== 'function' || typeof skillPack.retire !== 'function' || typeof skillPack.restore !== 'function' || typeof skillPack.revise !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs skillPack');
     if (!switches || typeof switches.setEnabled !== 'function' || typeof switches.clearOverride !== 'function' || typeof switches.get !== 'function' || typeof switches.isEnabled !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs featureSwitches');
     this.#memory = memoryPack; this.#experience = experiencePack; this.#skill = skillPack; this.#switches = switches;
   }
@@ -47,10 +56,14 @@ export class CommandApi {
     if (this.#hasSwitch('ui.shell') && !this.#switches.isEnabled('ui.shell')) throw new CommandApiError('COMMAND_FEATURE_DISABLED', 'ui.shell is disabled', { action: definition.action, switchId: 'ui.shell' });
     if (this.#hasSwitch(definition.uiSwitch) && !this.#switches.isEnabled(definition.uiSwitch)) throw new CommandApiError('COMMAND_FEATURE_DISABLED', definition.uiSwitch + ' is disabled', { action: definition.action, switchId: definition.uiSwitch });
   }
-  #delegate(definition, input) {
+  #delegate(definition, input, context) {
     if (definition.action.startsWith('memory.')) return this.#memory[definition.action.slice(7)](input);
     if (definition.action.startsWith('experience.')) return this.#experience[definition.action.slice(11)](input);
-    if (definition.action.startsWith('skill.')) return this.#skill[definition.action.slice(6)](input);
+    if (definition.action.startsWith('skill.')) {
+      if (definition.action === 'skill.import') return this.#skill.importDraft(input, context);
+      const routed = context === undefined ? input : { ...input, actor: context.actor, reason: context.reason ?? ('ui:' + definition.action) };
+      return this.#skill[definition.action.slice(6)](routed);
+    }
     if (definition.action === 'controls.setEnabled') {
       for (const key of Object.keys(input)) if (key !== 'id' && key !== 'enabled') throw new CommandApiError('COMMAND_INVALID', 'unknown field: ' + key);
       if (typeof input.id !== 'string' || input.id.trim().length === 0) throw new CommandApiError('COMMAND_INVALID', 'id must be a non-empty string');
@@ -65,14 +78,22 @@ export class CommandApi {
     throw new CommandApiError('COMMAND_UNKNOWN', 'unknown action: ' + definition.action);
   }
 
-  execute(action, input = {}) {
+  execute(action, input = {}, context = undefined) {
     if (typeof action !== 'string' || action.length === 0) throw new CommandApiError('COMMAND_UNKNOWN', 'action must be a non-empty string');
     const definition = BY_ACTION.get(action);
     if (!definition) throw new CommandApiError('COMMAND_UNKNOWN', 'unknown action: ' + action);
     this.#gate(definition);
     if (!isPlainObject(input)) throw new CommandApiError('COMMAND_INVALID', 'command input must be an object');
+    const trusted = trustedContext(context);
     const c = { ...input };
+    if (definition.action.startsWith('skill.')) {
+      // Channel attribution is trusted-context only; browser-provided actor/reason are discarded for skill commands.
+      delete c.actor; delete c.reason;
+    }
+    if (definition.action === 'skill.import') {
+      for (const key of Object.keys(c)) if (key !== 'filename' && key !== 'contentBase64') throw new CommandApiError('COMMAND_INVALID', 'unknown field: ' + key, { action });
+    }
     for (const field of definition.required) if (!Object.prototype.hasOwnProperty.call(c, field) || c[field] === undefined) throw new CommandApiError('COMMAND_INVALID', 'missing required field: ' + field, { action });
-    return this.#delegate(definition, c);
+    return this.#delegate(definition, c, trusted);
   }
 }
