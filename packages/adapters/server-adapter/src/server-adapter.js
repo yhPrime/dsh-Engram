@@ -54,7 +54,7 @@ export class ServerAdapter {
   propose(input) { return this.#disclosure.propose(input); }
   open(input) { return this.#disclosure.open(input); }
   find(input) { return this.#disclosure.find(input); }
-  read(input) { return this.#disclosure.read(input); }
+  read(input, auditContext = undefined) { return auditContext === undefined ? this.#disclosure.read(input) : this.#disclosure.read(input, auditContext); }
   feedback(input) { return this.#disclosure.feedback(input); }
   #maintenance(operation, input) {
     if (!this.#organizeAvailable()) throw new ServerAdapterError('SERVER_ORGANIZE_UNAVAILABLE', 'the organize pipeline is unavailable');
@@ -110,14 +110,14 @@ export class ServerAdapter {
       description: spec.description,
       parameters: specCopy(spec).parameters,
       output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
-      execute: (args) => this.callTool(spec.name, args),
+      execute: (args, exec) => exec === undefined ? this.callTool(spec.name, args) : this.callTool(spec.name, args, exec),
     }));
   }
-  callTool(name, args = {}) {
+  callTool(name, args = {}, auditContext = undefined) {
     if (typeof name !== 'string' || !ACTION_LABELS.has(name)) { let shown; try { shown = String(name); } catch { shown = '[unprintable]'; } throw new ServerAdapterError('SERVER_TOOL_UNKNOWN', 'unknown tool: ' + shown); }
     if (name === 'engram_find') return this.find(args);
     if (name === 'engram_open') return this.open(args);
-    if (name === 'engram_read') return this.read(args);
+    if (name === 'engram_read') return auditContext === undefined ? this.read(args) : this.read(args, auditContext);
     if (name === 'engram_feedback') return this.feedback(args);
     if (MAINTENANCE_TOOLS.has(name)) return this.#maintenance(MAINTENANCE_TOOLS.get(name), args);
     if (name === 'engram_sleep') {
