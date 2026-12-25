@@ -18,8 +18,8 @@ import { indexEnginePlugin, INDEX_ENGINE_SERVICE } from '../../index-engine/src/
 import { governancePlugin } from '../../governance/src/index.js';
 import { disclosureGatePlugin, DISCLOSURE_GATE_SERVICE } from '../../disclosure-gate/src/index.js';
 import { autoProductionPlugin } from '../../auto-production/src/index.js';
-import { registerMemoryDefinition } from '../../../packs/memory/src/index.js';
-import { registerExperienceDefinition } from '../../../packs/experience/src/index.js';
+import { registerMemoryDefinition, memoryPackPlugin, MEMORY_PACK_SERVICE } from '../../../packs/memory/src/index.js';
+import { registerExperienceDefinition, experiencePackPlugin, EXPERIENCE_PACK_SERVICE } from '../../../packs/experience/src/index.js';
 import {
   GraphOrganizer, GraphOrganizeRuntime, GraphOrganizeError,
   graphOrganizePlugin, GRAPH_ORGANIZE_SERVICE, GRAPH_ORGANIZE_SWITCH_ID, GRAPH_ORGANIZE_SWITCHES,
@@ -71,8 +71,13 @@ async function bootKernel(farm, root, options = {}) {
   await mount(governancePlugin);
   const schemas = kernel.ctx.get('schemaRegistry');
   const switches = kernel.ctx.get('featureSwitches');
-  registerMemoryDefinition(schemas, switches);
-  registerExperienceDefinition(schemas, switches);
+  if (options.mountPacks) {
+    await mount(memoryPackPlugin);
+    await mount(experiencePackPlugin);
+  } else {
+    registerMemoryDefinition(schemas, switches);
+    registerExperienceDefinition(schemas, switches);
+  }
   if (withIndex && options.withDisclosure !== false) await mount(disclosureGatePlugin);
   const base = {
     kernel, root,
@@ -86,6 +91,8 @@ async function bootKernel(farm, root, options = {}) {
     disclosure: withIndex && options.withDisclosure !== false ? kernel.ctx.get(DISCLOSURE_GATE_SERVICE) : null,
     auto: null,
     organizer: null,
+    memoryPack: options.mountPacks ? kernel.ctx.get(MEMORY_PACK_SERVICE) : null,
+    experiencePack: options.mountPacks ? kernel.ctx.get(EXPERIENCE_PACK_SERVICE) : null,
   };
   const graphConfig = options.graphConfig;
   if (options.graphBeforeAuto) {
@@ -900,7 +907,10 @@ test('supersede chain explains replacement links, carries distinct independent s
   assert.equal(fromOld.chain[1].ledger.status, 'active');
   assert.equal(b.store.get(`SELECT COUNT(*) AS n FROM ${LEDGER}`).n, 2);
   assert.equal(b.store.get('SELECT COUNT(*) AS n FROM gam_nodes').n, 2);
-  assert.equal(b.organizer.supersedeChain('missing-node-for-chain').found, false);
+  const missingChain = b.organizer.supersedeChain('missing-node-for-chain');
+  assert.equal(missingChain.found, false);
+  assert.equal(missingChain.truncated, false);
+  assert.equal(Object.hasOwn(missingChain, 'truncated'), true);
   assert.throws(() => b.organizer.supersedeChain('   '), isGraphError('GRAPH_ORGANIZE_INVALID'));
   b.switches.setEnabled(GRAPH_ORGANIZE_SWITCH_ID, false);
   const paused = b.organizer.supersedeChain(oldId);
@@ -908,6 +918,254 @@ test('supersede chain explains replacement links, carries distinct independent s
   assert.equal(paused.enabled, false);
   assert.equal(paused.code, 'GRAPH_ORGANIZE_FEATURE_DISABLED');
   assert.deepEqual(paused.chain, []);
+});
+
+test('enabled supersedeChain includes truncated:false for pre-ledger found and unknown lookups', async (t) => {
+  const farm = createFarm(t);
+  const b = await bootKernel(farm, farm.root(), { withIndex: false, withDisclosure: false });
+  const ledgerTable = () => b.store.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", LEDGER);
+  assert.equal(ledgerTable(), undefined, 'organizer ledger is lazy and absent before any organize call');
+  const unknown = b.organizer.supersedeChain('pre-ledger:missing');
+  assert.equal(unknown.status, 'ok');
+  assert.equal(unknown.found, false);
+  assert.equal(unknown.truncated, false);
+  assert.deepEqual(unknown.chain, []);
+  assert.deepEqual(unknown.links, []);
+
+  const created = b.gate.submit({
+    kind: 'node.create', commandId: 'pre-ledger:create', typeId: 'memory.fact', schemaVersion: 1,
+    data: { text: 'Pre-ledger fact before organizer schema', scope: 'personal' }, actor: 'fixture', reason: 'pre-ledger fixture',
+  });
+  assert.equal(ledgerTable(), undefined, 'creating a GAM node does not create organizer ledger tables');
+  const preLedger = b.organizer.supersedeChain(created.id);
+  assert.equal(preLedger.status, 'ok');
+  assert.equal(preLedger.found, true);
+  assert.equal(preLedger.truncated, false);
+  assert.deepEqual(preLedger.chain.map((item) => item.nodeId), [created.id]);
+  assert.equal(preLedger.chain[0].ledger, null);
+  assert.deepEqual(preLedger.links, []);
+});
+
+test('carried old supports copy one per independenceKey even when several sources share a key, while distinct keys still carry', async (t) => {
+  const farm = createFarm(t);
+  const b = await bootKernel(farm, farm.root(), {
+    withIndex: false, withDisclosure: false,
+    graphConfig: { thresholdProvider: () => 'active', policyVersion: 'dedupe-policy-v1' },
+  });
+  const seq = { value: 0 };
+  const old = seedCandidate(b.store, seq, {
+    candidateId: 'dedupe:old', canonicalKey: 'dedupe:key', independenceKey: 'user:shared',
+    data: { text: 'Dedupe old preference shared key', scope: 'personal' },
+  });
+  const first = b.organizer.organizeCandidate(old.candidateId);
+  assert.equal(first.status, 'active');
+  const oldId = first.nodeId;
+  assert.deepEqual(
+    b.governance.listEvidence({ nodeId: oldId }).filter((item) => item.stance === 'supports').map((item) => item.independenceKey),
+    ['user:shared'],
+  );
+  for (const uri of ['session://dedupe-shared-2', 'session://dedupe-shared-3']) {
+    const source = b.governance.addSource({ kind: 'conversation', uri });
+    b.governance.addEvidence({
+      nodeId: oldId, sourceId: source.id, stance: 'supports', independenceKey: 'user:shared',
+      excerpt: 'same independence key from another source', actor: 'fixture',
+    });
+  }
+  const distinctSource = b.governance.addSource({ kind: 'conversation', uri: 'session://dedupe-distinct' });
+  b.governance.addEvidence({
+    nodeId: oldId, sourceId: distinctSource.id, stance: 'supports', independenceKey: 'user:distinct',
+    excerpt: 'distinct independent support', actor: 'fixture',
+  });
+  const oldSupports = b.governance.listEvidence({ nodeId: oldId }).filter((item) => item.stance === 'supports');
+  assert.equal(oldSupports.length, 4);
+  assert.equal(oldSupports.filter((item) => item.independenceKey === 'user:shared').length, 3);
+  assert.equal(oldSupports.filter((item) => item.independenceKey === 'user:distinct').length, 1);
+
+  const replacement = seedCandidate(b.store, seq, {
+    candidateId: 'dedupe:new', canonicalKey: 'dedupe:key', independenceKey: 'user:new',
+    data: { text: 'Dedupe new preference replacement text', scope: 'personal' },
+  });
+  const second = b.organizer.organizeCandidate(replacement.candidateId);
+  assert.equal(second.status, 'active');
+  assert.deepEqual(second.supersedes, [oldId]);
+  const newEvidence = b.governance.listEvidence({ nodeId: second.nodeId }).filter((item) => item.stance === 'supports');
+  assert.deepEqual(newEvidence.map((item) => item.independenceKey).sort(), ['user:distinct', 'user:new', 'user:shared']);
+  assert.equal(newEvidence.filter((item) => item.independenceKey === 'user:shared').length, 1,
+    'three old sources sharing one independenceKey become one carried support');
+  assert.equal(newEvidence.filter((item) => item.independenceKey === 'user:distinct').length, 1,
+    'a distinct old independenceKey is still carried');
+  assert.equal(newEvidence.filter((item) => item.independenceKey === 'user:new').length, 1);
+  assert.equal(second.evidenceAdded, 3);
+});
+
+test('supersedeChain topologically orders a truncated >100 tail with reverse-sorted ids and flags actual omission', async (t) => {
+  const farm = createFarm(t);
+  const b = await bootKernel(farm, farm.root(), {
+    withIndex: false, withDisclosure: false,
+    graphConfig: { thresholdProvider: () => 'active', policyVersion: 'over-policy-v1' },
+  });
+  const seq = { value: 0 };
+  let newest = null;
+  // Chronological order is 101 (oldest) ... 001 (newest), so node ids sort opposite to time.
+  for (let index = 101; index >= 1; index -= 1) {
+    const suffix = String(index).padStart(3, '0');
+    const candidate = seedCandidate(b.store, seq, {
+      candidateId: 'over:tail:' + suffix, canonicalKey: 'chain:over-tail', independenceKey: 'user:over:' + suffix,
+      data: { text: 'Over tail preference ' + suffix, scope: 'personal' },
+    });
+    newest = b.organizer.organizeCandidate(candidate.candidateId);
+    assert.equal(newest.status, 'active');
+  }
+  const expected = Array.from({ length: 100 }, (_, offset) => nodeIdOf('over:tail:' + String(100 - offset).padStart(3, '0')));
+  const result = b.organizer.supersedeChain(newest.nodeId);
+  assert.equal(result.status, 'ok');
+  assert.equal(result.found, true);
+  assert.equal(result.truncated, true);
+  assert.equal(result.chain.length, 100);
+  assert.deepEqual(result.chain.map((item) => item.nodeId), expected,
+    'the truncated newest-100 tail still runs oldest retained node to newest');
+  assert.equal(result.chain[0].nodeId, nodeIdOf('over:tail:100'));
+  assert.equal(result.chain[0].state, 'superseded');
+  assert.equal(result.chain.at(-1).nodeId, nodeIdOf('over:tail:001'));
+  assert.equal(result.chain.at(-1).state, 'active');
+  assert.equal(result.chain.some((item) => item.nodeId === nodeIdOf('over:tail:101')), false);
+  assert.equal(result.links.length, 99);
+  for (const link of result.links) {
+    const fromIndex = expected.indexOf(link.from);
+    assert.ok(fromIndex >= 0 && fromIndex < expected.length - 1);
+    assert.equal(link.to, expected[fromIndex + 1]);
+  }
+});
+
+test('supersedeChain reports an exactly complete 100-node chain as truncated:false at the cap', async (t) => {
+  const farm = createFarm(t);
+  const b = await bootKernel(farm, farm.root(), {
+    withIndex: false, withDisclosure: false,
+    graphConfig: { thresholdProvider: () => 'active', policyVersion: 'exact-policy-v1' },
+  });
+  const seq = { value: 0 };
+  let newest = null;
+  for (let index = 100; index >= 1; index -= 1) {
+    const suffix = String(index).padStart(3, '0');
+    const candidate = seedCandidate(b.store, seq, {
+      candidateId: 'exact:full:' + suffix, canonicalKey: 'chain:exact-full', independenceKey: 'user:exact:' + suffix,
+      data: { text: 'Exact full preference ' + suffix, scope: 'personal' },
+    });
+    newest = b.organizer.organizeCandidate(candidate.candidateId);
+    assert.equal(newest.status, 'active');
+  }
+  const expected = Array.from({ length: 100 }, (_, offset) => nodeIdOf('exact:full:' + String(100 - offset).padStart(3, '0')));
+  for (const queryId of [newest.nodeId, nodeIdOf('exact:full:100')]) {
+    const result = b.organizer.supersedeChain(queryId);
+    assert.equal(result.found, true);
+    assert.equal(result.chain.length, 100);
+    assert.equal(result.truncated, false, 'the 100-node cap was reached but no related node was omitted');
+    assert.deepEqual(result.chain.map((item) => item.nodeId), expected);
+    assert.equal(result.links.length, 99);
+  }
+});
+
+test('real memory and experience pack verdict reasons reach review notes, audit details and chain links', async (t) => {
+  const farm = createFarm(t);
+  let memoryPack;
+  let experiencePack;
+  const b = await bootKernel(farm, farm.root(), {
+    withIndex: false, withDisclosure: false, mountPacks: true,
+    graphConfig: {
+      thresholdProvider: (ctx) => (ctx.kind === 'memory' ? memoryPack : experiencePack).assessGate(ctx),
+    },
+  });
+  memoryPack = b.memoryPack;
+  experiencePack = b.experiencePack;
+  assert.equal(typeof memoryPack?.assessGate, 'function');
+  assert.equal(typeof experiencePack?.assessGate, 'function');
+  const seq = { value: 0 };
+
+  // Memory pack: explicit remember preference -> active, reasons:['explicit-remember-preference'].
+  const oldMemory = seedCandidate(b.store, seq, {
+    candidateId: 'real:memory:old', kind: 'memory', canonicalKey: 'real:memory:key', operation: 'remember',
+    independenceKey: 'user:real-memory-old',
+    data: { text: 'Real memory old preference amberfoxword', kind: 'preference', scope: 'personal' },
+  });
+  const oldMemoryResult = b.organizer.organizeCandidate(oldMemory.candidateId);
+  assert.equal(oldMemoryResult.status, 'active');
+  assert.equal(oldMemoryResult.policyVersion, 'memory-gate-v1');
+  assert.equal(oldMemoryResult.reviewer, 'auto-governor:memory-gate-v1');
+  const oldMemoryId = oldMemoryResult.nodeId;
+  assert.equal(JSON.parse(b.governance.listReviews({ nodeId: oldMemoryId })[0].note).reason, 'explicit-remember-preference');
+
+  const memoryReplacement = seedCandidate(b.store, seq, {
+    candidateId: 'real:memory:new', kind: 'memory', canonicalKey: 'real:memory:key', operation: 'remember',
+    independenceKey: 'user:real-memory-new',
+    data: { text: 'Real memory new preference silverotterword', kind: 'preference', scope: 'personal' },
+  });
+  const memoryResult = b.organizer.organizeCandidate(memoryReplacement.candidateId);
+  assert.equal(memoryResult.status, 'active');
+  assert.deepEqual(memoryResult.supersedes, [oldMemoryId]);
+  assert.equal(memoryResult.policyVersion, 'memory-gate-v1');
+  assert.equal(memoryResult.reviewer, 'auto-governor:memory-gate-v1');
+  const newMemoryId = memoryResult.nodeId;
+  const memoryReason = 'explicit-remember-preference';
+  const newMemoryReview = b.governance.listReviews({ nodeId: newMemoryId }).find((item) => item.decision === 'approve');
+  assert.ok(newMemoryReview);
+  assert.equal(JSON.parse(newMemoryReview.note).reason, memoryReason);
+  const oldMemorySupersedeReview = b.governance.listReviews({ nodeId: oldMemoryId }).find((item) => item.id.startsWith('auto-supersede-review:'));
+  assert.ok(oldMemorySupersedeReview);
+  assert.equal(JSON.parse(oldMemorySupersedeReview.note).reason, memoryReason);
+  const memoryThresholdAudit = b.store.get(`SELECT detail_json FROM ${AUDIT} WHERE candidate_id = ? AND action = 'threshold'`, memoryReplacement.candidateId);
+  assert.equal(JSON.parse(memoryThresholdAudit.detail_json).reason, memoryReason);
+  const memoryContextAudit = b.store.get(`SELECT detail_json FROM ${AUDIT} WHERE candidate_id = ? AND node_id = ? AND action = 'supersede.context'`, memoryReplacement.candidateId, oldMemoryId);
+  assert.equal(JSON.parse(memoryContextAudit.detail_json).reason, memoryReason);
+  const memoryChain = b.organizer.supersedeChain(newMemoryId);
+  assert.equal(memoryChain.links.length, 1);
+  assert.equal(memoryChain.links[0].reason, memoryReason);
+  assert.equal(memoryChain.chain[0].supersede.reason, memoryReason);
+  assert.equal(memoryChain.chain[0].reviews[0].reason, memoryReason);
+
+  // Experience pack: one support is dormant; a replacement with its own support plus the old
+  // node's two supports/outcome is active, reasons:['two-independent-supports','real-outcome-present'].
+  const oldExperience = seedCandidate(b.store, seq, {
+    candidateId: 'real:experience:old', kind: 'experience', canonicalKey: 'real:experience:key', operation: 'remember',
+    independenceKey: 'user:real-experience-a', observedOutcome: 'helped',
+    data: { text: 'Real experience old lesson emberbadgerword', conditions: ['when testing'], scope: 'personal' },
+  });
+  const oldExperienceResult = b.organizer.organizeCandidate(oldExperience.candidateId);
+  assert.equal(oldExperienceResult.status, 'dormant');
+  assert.equal(oldExperienceResult.policyVersion, 'experience-gate-v1');
+  const oldExperienceId = oldExperienceResult.nodeId;
+  assert.equal(JSON.parse(b.governance.listReviews({ nodeId: oldExperienceId })[0].note).reason, 'insufficient-independent-supports');
+  const supplement = b.governance.addSource({ kind: 'conversation', uri: 'session://real-experience-supplement' });
+  b.governance.addEvidence({
+    nodeId: oldExperienceId, sourceId: supplement.id, stance: 'supports', independenceKey: 'user:real-experience-b',
+    excerpt: 'second independent support for real pack replacement', actor: 'fixture',
+  });
+  const experienceReplacement = seedCandidate(b.store, seq, {
+    candidateId: 'real:experience:new', kind: 'experience', canonicalKey: 'real:experience:key', operation: 'correct',
+    independenceKey: 'user:real-experience-c', observedOutcome: null,
+    data: { text: 'Real experience new lesson glazingfoxword', conditions: ['when testing'], scope: 'personal' },
+  });
+  const experienceResult = b.organizer.organizeCandidate(experienceReplacement.candidateId);
+  assert.equal(experienceResult.status, 'active');
+  assert.equal(experienceResult.policyVersion, 'experience-gate-v1');
+  assert.equal(experienceResult.reviewer, 'auto-governor:experience-gate-v1');
+  assert.deepEqual(experienceResult.supersedes, [oldExperienceId]);
+  const newExperienceId = experienceResult.nodeId;
+  const experienceReason = 'two-independent-supports; real-outcome-present';
+  const newExperienceReview = b.governance.listReviews({ nodeId: newExperienceId }).find((item) => item.decision === 'approve');
+  assert.ok(newExperienceReview);
+  assert.equal(JSON.parse(newExperienceReview.note).reason, experienceReason);
+  const oldExperienceSupersedeReview = b.governance.listReviews({ nodeId: oldExperienceId }).find((item) => item.id.startsWith('auto-supersede-review:'));
+  assert.ok(oldExperienceSupersedeReview);
+  assert.equal(JSON.parse(oldExperienceSupersedeReview.note).reason, experienceReason);
+  const experienceThresholdAudit = b.store.get(`SELECT detail_json FROM ${AUDIT} WHERE candidate_id = ? AND action = 'threshold'`, experienceReplacement.candidateId);
+  assert.equal(JSON.parse(experienceThresholdAudit.detail_json).reason, experienceReason);
+  const experienceContextAudit = b.store.get(`SELECT detail_json FROM ${AUDIT} WHERE candidate_id = ? AND node_id = ? AND action = 'supersede.context'`, experienceReplacement.candidateId, oldExperienceId);
+  assert.equal(JSON.parse(experienceContextAudit.detail_json).reason, experienceReason);
+  const experienceChain = b.organizer.supersedeChain(newExperienceId);
+  assert.equal(experienceChain.links.length, 1);
+  assert.equal(experienceChain.links[0].reason, experienceReason);
+  assert.equal(experienceChain.chain[0].supersede.reason, experienceReason);
+  assert.equal(experienceChain.chain[0].reviews[0].reason, experienceReason);
 });
 
 test('failure after partial writes rolls back GAM, outbox, commands, governance, ledger, audit and index state; retry succeeds', async (t) => {

@@ -109,8 +109,13 @@ Accepted results (case-insensitive aliases in parentheses):
 - string `'reject'` (`rejected`, `deny`, `denied`, `refuse`, `refused`, `discard`,
   `discarded`, `retire`, `retired`);
 - an object with a decision in `decision`, `status`, `outcome`, `result`, `action` or `state`,
-  plus optional `reason` (string), `rules` (arbitrary JSON; or `rule` string/array),
-  `evidence` (arbitrary JSON) and `policyVersion` (short non-empty control-free string).
+  plus optional `reason` (string), `reasons` (array of strings), `rules` (arbitrary JSON; or
+  `rule` string/array), `evidence` (arbitrary JSON) and `policyVersion` (short non-empty
+  control-free string). When singular `reason` is absent, non-empty `reasons` entries are
+  folded in order with `'; '` and bounded to 2000 characters; if both are present, singular
+  `reason` wins and the previous single-reason behavior is unchanged. The resulting reason
+  reaches the threshold audit detail, governance review note, supersede review note/audit
+  detail and `supersedeChain` reason fields.
 
 There is no fail-open path:
 
@@ -400,8 +405,13 @@ Invalid node ids throw `GRAPH_ORGANIZE_INVALID`; when `graph.organize` is disabl
 a paused shape with `enabled:false`, `code:'GRAPH_ORGANIZE_FEATURE_DISABLED'`, and empty
 `chain`/`links` without store access. Enabled calls return a deeply frozen
 `{status:'ok', nodeId, found, truncated, chain:[...], links:[...]}`; an unknown id has
-`found:false`. The chain component is derived from organizer ledger `supersedes_json`
-(oldest-to-newest, bounded to 100 nodes with `truncated`), and each node reports its current
+`found:false`. Every enabled result includes `truncated` (boolean): it is `true` only when the
+100-node cap actually omitted related nodes; a complete component of exactly 100 nodes hits
+the cap but is `truncated:false`, and `found:false`/pre-ledger/unknown results also carry
+`truncated:false`. (The paused shape is independent and does not promise `truncated`.) The
+chain component is derived from organizer ledger `supersedes_json` and ordered oldest-to-newest
+by a topological sort using in-degree recomputed inside the selected component, so even a
+truncated tail begins at its oldest retained node. It is bounded to 100 nodes, and each node reports its current
 GAM state/revision (or `exists:false`), ledger candidate/policy/reviewer metadata,
 `supersedes`/`supersededBy`, latest supersede summary (reason, policyVersion, edge id,
 context evidence id, audit id), supersede context evidence, supersede reviews and bounded

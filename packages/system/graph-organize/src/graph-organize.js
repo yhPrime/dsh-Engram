@@ -126,6 +126,41 @@ function parseJsonOr(textValue, fallback) {
   }
 }
 
+// Real memory/experience gate verdicts expose reasons:[...]; the threshold parser accepts
+// singular reason. Fold only that shape into a bounded reason, preserving singular providers.
+function adaptThresholdReasons(provider) {
+  if (!provider) return null;
+  const call = provider.fn;
+  const thisArg = provider.thisArg;
+  const adapt = (raw) => {
+    try {
+      if (!isPlainObject(raw) || raw.reason !== undefined || !Array.isArray(raw.reasons)) return raw;
+      let reason = '';
+      for (let index = 0; index < raw.reasons.length && index < 32; index += 1) {
+        const item = raw.reasons[index];
+        if (typeof item !== 'string') continue;
+        const part = item.trim().slice(0, 2000);
+        if (part.length === 0) continue;
+        reason += (reason.length > 0 ? '; ' : '') + part;
+        if (reason.length >= 2000) { reason = reason.slice(0, 2000); break; }
+      }
+      return reason.length === 0 ? raw : { ...raw, reason };
+    } catch {
+      return raw;
+    }
+  };
+  return {
+    ...provider,
+    thisArg: undefined,
+    fn(...args) {
+      const raw = call.apply(thisArg, args);
+      let thenable;
+      try { thenable = isThenable(raw); } catch { return raw; }
+      return thenable ? Promise.resolve(raw).then(adapt) : adapt(raw);
+    },
+  };
+}
+
 function messageOf(error, fallback) {
   const raw = error instanceof Error ? String(error.message || error.name) : fallback;
   return raw.replace(/[\u0000-\u001f\u007f]/gu, ' ').slice(0, 500);
@@ -187,7 +222,7 @@ export class GraphOrganizer {
     if (auto !== undefined && auto !== null && typeof auto !== 'object' && typeof auto !== 'function') {
       throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'autoProduction must be a service, a getter or null');
     }
-    const provider = normalizeThresholdProvider(options.thresholdProvider);
+    const provider = adaptThresholdReasons(normalizeThresholdProvider(options.thresholdProvider));
     let policyVersion = DEFAULT_POLICY_VERSION;
     if (options.policyVersion !== undefined) {
       if (!validVersionText(options.policyVersion)) throw new GraphOrganizeError('GRAPH_ORGANIZE_INVALID', 'policyVersion must be a short control-free non-empty string');
@@ -1264,9 +1299,9 @@ export class GraphOrganizer {
     try { tables = Boolean(this.#store.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", LEDGER_TABLE)); } catch { tables = false; }
     if (!tables) {
       const node = this.#graph.getNode(id);
-      if (!node) return Object.freeze({ status: 'ok', nodeId: id, found: false, chain: Object.freeze([]), links: Object.freeze([]) });
+      if (!node) return Object.freeze({ status: 'ok', nodeId: id, found: false, truncated: false, chain: Object.freeze([]), links: Object.freeze([]) });
       return Object.freeze({
-        status: 'ok', nodeId: id, found: true,
+        status: 'ok', nodeId: id, found: true, truncated: false,
         chain: Object.freeze([Object.freeze({
           nodeId: id, exists: true, state: node.state, revision: node.revision, typeId: node.typeId, schemaVersion: node.schemaVersion,
           ledger: null, supersedes: Object.freeze([]), supersededBy: Object.freeze([]), supersede: null,
@@ -1310,25 +1345,43 @@ export class GraphOrganizer {
     }
     const graphRoot = this.#graph.getNode(id);
     if (!byNode.has(id) && graphRoot === undefined && component.size === 1 && !forward.has(id) && !backward.has(id)) {
-      return Object.freeze({ status: 'ok', nodeId: id, found: false, chain: Object.freeze([]), links: Object.freeze([]) });
+      return Object.freeze({ status: 'ok', nodeId: id, found: false, truncated: false, chain: Object.freeze([]), links: Object.freeze([]) });
     }
     const nodeIds = [...component];
-    const roots = nodeIds.filter((item) => (backward.get(item)?.size ?? 0) === 0).sort();
+    // Recompute in-degree inside the selected component: in a truncated chain the oldest
+    // retained node can still have an ancestor outside the 100-node window.
+    const localIndegree = new Map();
+    for (const item of nodeIds) {
+      let degree = 0;
+      for (const oldId of backward.get(item) ?? []) if (component.has(oldId)) degree += 1;
+      localIndegree.set(item, degree);
+    }
     const ordered = [];
     const visited = new Set();
-    const orderQueue = roots.length > 0 ? [...roots] : nodeIds.slice().sort();
-    for (let index = 0; index < orderQueue.length && ordered.length < maxNodes; index += 1) {
-      const current = orderQueue[index];
-      if (visited.has(current) || !component.has(current)) continue;
+    const ready = nodeIds.filter((item) => localIndegree.get(item) === 0).sort();
+    while (ready.length > 0 && ordered.length < maxNodes) {
+      const current = ready.shift();
+      if (visited.has(current)) continue;
       visited.add(current);
       ordered.push(current);
       for (const next of [...(forward.get(current) ?? [])].sort()) {
-        if (component.has(next) && !visited.has(next)) orderQueue.push(next);
+        if (!component.has(next) || visited.has(next)) continue;
+        const remaining = localIndegree.get(next) - 1;
+        localIndegree.set(next, remaining);
+        if (remaining === 0) { ready.push(next); ready.sort(); }
       }
     }
     for (const current of nodeIds.slice().sort()) {
       if (ordered.length >= maxNodes) break;
       if (!visited.has(current)) { visited.add(current); ordered.push(current); }
+    }
+    // Cap-hit is not truncation: exactly 100 complete nodes report truncated:false.
+    let truncated = false;
+    if (component.size >= maxNodes) {
+      for (const current of component) {
+        const neighbors = [...(forward.get(current) ?? []), ...(backward.get(current) ?? [])];
+        if (neighbors.some((next) => !component.has(next))) { truncated = true; break; }
+      }
     }
     const nodes = ordered.map((nodeIdValue) => {
       const node = this.#graph.getNode(nodeIdValue);
@@ -1427,7 +1480,7 @@ export class GraphOrganizer {
       }
     }
     return deepFreeze({
-      status: 'ok', nodeId: id, found: true, truncated: component.size >= maxNodes,
+      status: 'ok', nodeId: id, found: true, truncated,
       chain: Object.freeze(nodes), links: Object.freeze(componentLinks),
     });
   }
