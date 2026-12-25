@@ -1,5 +1,5 @@
 // plan: M1a generic optional mutation hooks on WriteGate.
-// Hooks are a non-enumerable own instance method (frozen-period transition shape), run
+// Hooks are a public non-enumerable WriteGate.prototype method synced with WRITE_GATE_METHODS (M5-1), run
 // synchronously inside submit's transaction after the GAM/command-log writes, see a detached
 // frozen context, are skipped on commandId replay, and any hook error/async result rolls back
 // the whole transaction (including derived-table side effects made by earlier hooks).
@@ -12,6 +12,7 @@ import { SqliteStore } from '../../sqlite-store/src/index.js';
 import { SchemaRegistry } from '../../schema-registry/src/index.js';
 import { GamGraph } from '../../gam-graph/src/index.js';
 import { WriteGate, WriteGateError, WRITE_GATE_MIGRATION } from '../src/index.js';
+import { WRITE_GATE_METHODS } from 'engram-contracts';
 
 const NOTE = {
   typeId: 'hook.note', schemaVersion: 1, owner: 'tests',
@@ -42,17 +43,19 @@ function setup(t) {
   return { root, store, schemas, graph, gate };
 }
 
-test('registerMutationHook is a non-enumerable own instance method, rejects invalid hooks, and no-hook submits stay unchanged', (t) => {
+test('registerMutationHook is a non-enumerable prototype method, rejects invalid hooks, and no-hook submits stay unchanged', (t) => {
   const { gate, graph, store } = setup(t);
-  assert.equal(Object.hasOwn(gate, 'registerMutationHook'), true);
-  const descriptor = Object.getOwnPropertyDescriptor(gate, 'registerMutationHook');
+  assert.equal(Object.hasOwn(gate, 'registerMutationHook'), false, 'the hook API is not an instance own property');
+  const descriptor = Object.getOwnPropertyDescriptor(WriteGate.prototype, 'registerMutationHook');
+  assert.ok(descriptor, 'registerMutationHook must be on WriteGate.prototype');
   assert.equal(descriptor.enumerable, false);
-  assert.equal(descriptor.writable, false);
-  assert.equal(descriptor.configurable, false);
+  assert.equal(descriptor.writable, true);
+  assert.equal(descriptor.configurable, true);
   assert.equal(typeof gate.registerMutationHook, 'function');
+  assert.equal(gate.registerMutationHook, WriteGate.prototype.registerMutationHook);
   assert.equal(Object.keys(gate).includes('registerMutationHook'), false);
-  assert.deepEqual(Object.getOwnPropertyNames(WriteGate.prototype).sort(), ['constructor', 'getCommand', 'listCommands', 'submit']);
-  assert.equal(Object.hasOwn(WriteGate.prototype, 'registerMutationHook'), false);
+  assert.deepEqual(Object.getOwnPropertyNames(WriteGate.prototype).sort(), ['constructor', ...WRITE_GATE_METHODS].sort());
+  assert.equal(Object.hasOwn(WriteGate.prototype, 'registerMutationHook'), true);
 
   for (const bad of [null, undefined, 0, 42, 'hook', {}, [], new String('hook'), Symbol('hook')]) {
     assert.throws(() => gate.registerMutationHook(bad), (error) => error instanceof WriteGateError && error.code === 'WRITE_HOOK_INVALID', String(typeof bad));

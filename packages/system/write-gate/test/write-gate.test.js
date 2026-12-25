@@ -8,7 +8,7 @@ import { SchemaRegistry, SchemaRegistryError, schemaRegistryPlugin } from '../..
 import { GamGraph, gamGraphPlugin } from '../../gam-graph/src/index.js';
 import { createKernel } from '../../../engram-kernel/src/index.js';
 import { WriteGate, WriteGateError, WRITE_GATE_MIGRATION, writeGatePlugin, WRITE_GATE_SERVICE } from '../src/index.js';
-import { WRITE_GATE_METHODS } from 'engram-contracts';
+import { WRITE_GATE_CONTRACT, WRITE_GATE_METHODS } from 'engram-contracts';
 
 const NOTE = {
   typeId: 'test.note', schemaVersion: 1, owner: 'tests',
@@ -42,7 +42,7 @@ function gateError(code) { return (error) => error instanceof WriteGateError && 
 function count(store, table) { return store.get(`SELECT count(*) AS n FROM ${table}`).n; }
 function createNote(gate, extra = {}) { return gate.submit({ ...CREATE, ...extra }); }
 
-test('write gate migration v2 is frozen and all frozen port methods exist on the instance', (t) => {
+test('write gate migration v2 is frozen and the 1.1.0 contract lists all four prototype methods', (t) => {
   const { store, gate } = setup(t);
   assert.deepEqual(WRITE_GATE_MIGRATION, { ...WRITE_GATE_MIGRATION });
   assert.equal(WRITE_GATE_MIGRATION.version, 2);
@@ -51,7 +51,14 @@ test('write gate migration v2 is frozen and all frozen port methods exist on the
   assert.deepEqual(store.all('SELECT version, name FROM schema_migrations ORDER BY version'), [
     { version: 1, name: 'gam-core-v0' }, { version: 2, name: 'write-gate-v0' },
   ]);
-  for (const method of WRITE_GATE_METHODS) assert.equal(typeof gate[method], 'function', 'WriteGate.' + method);
+  assert.deepEqual(WRITE_GATE_CONTRACT, { id: 'engram.write.gate', version: '1.1.0' });
+  assert.deepEqual([...WRITE_GATE_METHODS], ['submit', 'getCommand', 'listCommands', 'registerMutationHook']);
+  assert.deepEqual(Object.getOwnPropertyNames(WriteGate.prototype).sort(), ['constructor', ...WRITE_GATE_METHODS].sort());
+  for (const method of WRITE_GATE_METHODS) {
+    assert.equal(typeof WriteGate.prototype[method], 'function', 'WriteGate.prototype.' + method);
+    assert.equal(Object.hasOwn(gate, method), false, 'WriteGate.' + method + ' must not be an instance own property');
+    assert.equal(typeof gate[method], 'function', 'WriteGate.' + method);
+  }
 });
 
 test('node.create validates, stores a candidate revision and outbox in one call', (t) => {

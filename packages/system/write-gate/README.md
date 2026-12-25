@@ -40,7 +40,7 @@ All commands accept optional `commandId` (non-empty string), `actor`, `reason`. 
 
 ## Optional mutation hooks (M1a)
 
-`gate.registerMutationHook(hook)` registers a generic, optional, synchronous hook and returns an idempotent `unregister()` function (`true` only for the call that removed the registration). It is a non-enumerable own property on each `WriteGate` instance (not on `WriteGate.prototype`, not a new module export); see the frozen-period note below.
+`gate.registerMutationHook(hook)` registers a generic, optional, synchronous hook and returns an idempotent `unregister()` function (`true` only for the call that removed the registration). It is a non-enumerable method on `WriteGate.prototype` (not a new module export), listed in `contracts.WRITE_GATE_METHODS`; see the contract note below.
 
 - `hook` must be a function; anything else throws `WriteGateError('WRITE_HOOK_INVALID')` without registering.
 - Hook context is a frozen snapshot `{ kind, commandId, command: <normalized command clone>, result: <command result clone> }`; mutating it cannot change the stored/returned result.
@@ -48,9 +48,9 @@ All commands accept optional `commandId` (non-empty string), `actor`, `reason`. 
 - A throwing hook propagates its original error and rolls back the whole transaction: GAM node/revision/edge, outbox event, `write_commands` row and any derived-table/checkpoint changes the hook made. A hook returning a thenable is observed (`catch` attached) and rejected with `WriteGateError('WRITE_HOOK_ASYNC')`, also rolling back. Hooks are the only extension point; `WriteGate` itself still writes only GAM + `write_commands`.
 - No hooks registered (e.g. the index-engine plugin is absent): `submit` behaves exactly like K2 with zero hooks and no fake service/placeholder. Domain writes never depend on the index being present. The optional index-engine plugin registers a hook only when it is active and `writeGate` is available (`optional: ['writeGate']`); that hook calls `indexEngine.syncPending()`, which returns paused (not throw) when `retrieval.index` is disabled.
 
-### Frozen-period transition shape
+### Contract surface (M5-1, contract 1.1.0)
 
-当前为冻结期过渡形态：`registerMutationHook` 为实例自有属性（non-enumerable own property），待 `contracts` 解冻后移入 `WriteGate.prototype` 并同步 `contracts.WRITE_GATE_METHODS` / `WRITE_GATE_CONTRACT`。在此之前 prototype 仍精确保持 K2 的 `constructor/getCommand/listCommands/submit`，包公开导出仍为 K2 的五个名字，旧契约常量未改。
+`registerMutationHook` 是 `WriteGate.prototype` 上的公开非枚举类方法（writable/configurable 按类方法默认），不再安装为实例自有属性；`contracts.WRITE_GATE_METHODS` 现为 `submit/getCommand/listCommands/registerMutationHook`（4 个），`WRITE_GATE_CONTRACT` 为 `1.1.0`。包公开导出仍为 K2 的五个名字，K2 的既有行为不变。
 
 ## Boundary
 

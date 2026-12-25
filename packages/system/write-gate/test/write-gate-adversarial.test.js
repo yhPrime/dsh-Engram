@@ -135,7 +135,7 @@ test('migration v2 is frozen, ordered after v1, checksum-locked, matches the led
   assert.throws(() => store.run("INSERT INTO write_commands (command_id, request_hash, kind, result_json, created_at) VALUES ('raw-2',NULL,'node.create','{}','t')"), /NOT NULL constraint failed: write_commands\.request_hash/);
   assert.throws(() => store.run("INSERT INTO write_commands (command_id, request_hash, kind, result_json, created_at) VALUES ('raw-3','h','node.create',NULL,'t')"), /NOT NULL constraint failed: write_commands\.result_json/);
 
-  assert.deepEqual(Object.getOwnPropertyNames(WriteGate.prototype).sort(), ['constructor', 'getCommand', 'listCommands', 'submit']);
+  assert.deepEqual(Object.getOwnPropertyNames(WriteGate.prototype).sort(), ['constructor', 'getCommand', 'listCommands', 'registerMutationHook', 'submit']);
   for (const bad of [{}, { store }, { store, schemas }, { store, schemas, graph: null }, { store, schemas: {}, graph }, { store, schemas, graph: {} }]) {
     assert.throws(() => new WriteGate(bad), gateError('WRITE_GATE_INVALID'));
   }

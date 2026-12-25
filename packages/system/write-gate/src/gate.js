@@ -167,18 +167,11 @@ export class WriteGate {
     this.#store = store;
     this.#schemas = schemas;
     this.#graph = graph;
-    // Frozen-period transition shape (M1a): generic optional hooks are exposed on the instance
-    // as a non-enumerable own property so the K2 prototype/export snapshots stay untouched until
-    // the contracts package is unfrozen and WRITE_GATE_METHODS can list it.
-    Object.defineProperty(this, 'registerMutationHook', {
-      value: (hook) => this.#registerMutationHook(hook),
-      enumerable: false,
-      writable: false,
-      configurable: false,
-    });
   }
 
-  #registerMutationHook(hook) {
+  // Public contract surface (M1a/M5-1): generic optional mutation hooks live on
+  // WriteGate.prototype and are listed in WRITE_GATE_METHODS.
+  registerMutationHook(hook) {
     if (typeof hook !== 'function') throw new WriteGateError('WRITE_HOOK_INVALID', 'mutation hook must be a function');
     const entry = { hook };
     this.#hooks.push(entry);
