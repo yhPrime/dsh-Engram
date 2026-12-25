@@ -177,6 +177,10 @@ export class DisclosureGate {
     Object.defineProperties(this, {
       semanticCard: { value: (context, recallFilters = undefined, calibrationInputs = undefined) => this.#semanticCard(context, recallFilters, calibrationInputs), enumerable: false, writable: false, configurable: false },
       budgetStatus: { value: (context) => this.#budgetStatus(context), enumerable: false, writable: false, configurable: false },
+      bindSemanticCardMessages: { value: (cardId, messageIds) => this.#ledger.bindSemanticCardMessages(cardId, messageIds), enumerable: false, writable: false, configurable: false },
+      recordSemanticCardDelivered: { value: (messageId) => this.#ledger.recordSemanticCardDelivered(messageId), enumerable: false, writable: false, configurable: false },
+      recordSemanticCardAdopted: { value: (messageId) => this.#ledger.recordSemanticCardAdopted(messageId), enumerable: false, writable: false, configurable: false },
+      semanticLifecycleStatus: { value: (context) => this.#semanticLifecycleStatus(context), enumerable: false, writable: false, configurable: false },
     });
   }
 
@@ -459,6 +463,7 @@ export class DisclosureGate {
         ...base, ...diagnostics, status: 'suppressed', reason: 'budget_exhausted', code: 'DISCLOSURE_BUDGET_EXCEEDED', tokens,
       });
     }
+    this.#ledger.prepareSemanticCard(audit, cardId);
     return this.#semanticResult({
       ...base, ...diagnostics, status: 'ok', tier: 1, injected: true, cardId, tokens,
       refs: card.refs,
@@ -478,6 +483,10 @@ export class DisclosureGate {
     if (context === undefined) return Object.freeze({ ...base, sessions: this.#ledger.sessionCount });
     const audit = this.#auditContext(context);
     return Object.freeze({ ...base, context: audit, ...this.#ledger.status(audit) });
+  }
+  #semanticLifecycleStatus(context) {
+    if (context === undefined) return this.#ledger.lifecycleStatus();
+    return this.#ledger.lifecycleStatus(this.#auditContext(context));
   }
   #readTokens(result) {
     let tokens = 0;

@@ -1,6 +1,7 @@
 // plan: M3b request-card token accounting. Pure, bounded, in-memory only.
 // The default estimator is a deterministic preflight estimate, never a provider token bill.
 export const RECALL_BUDGET_VERSION = 'semantic-card-budget-v1';
+export const SEMANTIC_CARD_LIFECYCLE_VERSION = 'semantic-card-lifecycle-v1';
 export const PREFLIGHT_TOKENIZER_ID = 'preflight-v1';
 export const PREFLIGHT_CONSERVATIVE_TOKENIZER_ID = 'preflight-conservative-v1';
 export const RECALL_TOKEN_PROFILES = Object.freeze({
@@ -139,6 +140,8 @@ function emptyTurn() {
 export class RecallBudgetLedger {
   #limits;
   #sessions = new Map();
+  #messageOwner = new Map();
+  #lastCardById = new Map();
 
   constructor(limits) {
     this.#limits = limits;
@@ -152,9 +155,16 @@ export class RecallBudgetLedger {
       if (!create) return null;
       if (this.#sessions.size >= this.#limits.maxSessions) {
         const oldest = this.#sessions.keys().next().value;
-        if (oldest !== undefined) this.#sessions.delete(oldest);
+        if (oldest !== undefined) {
+          const evicted = this.#sessions.get(oldest);
+          this.#sessions.delete(oldest);
+          for (const record of evicted.cards) {
+            for (const messageId of record.messageIds) if (this.#messageOwner.get(messageId) === record) this.#messageOwner.delete(messageId);
+            if (this.#lastCardById.get(record.cardId) === record) this.#lastCardById.delete(record.cardId);
+          }
+        }
       }
-      session = { epochs: new Map() };
+      session = { epochs: new Map(), cards: new Set() };
       this.#sessions.set(sessionId, session);
     } else if (create) {
       // Refresh insertion order so the session cap evicts the least recently used scope.
@@ -245,6 +255,69 @@ export class RecallBudgetLedger {
     turn.explicitTokens += tokens;
     epoch.explicitTokens += tokens;
     return Object.freeze({ ok: true, tokens, turnTokens: turn.explicitTokens, sessionTokens: epoch.explicitTokens });
+  }
+
+  // M6-3 lifecycle metadata: only identities and monotonic stage flags. It never changes
+  // prepared/observed/retained accounting and is discarded with the owning LRU session.
+  prepareSemanticCard(context, cardId) {
+    if (typeof cardId !== 'string' || cardId.length === 0) return false;
+    const session = this.#sessions.get(context.sessionId) ?? null;
+    if (!session) return false;
+    const record = {
+      cardId, sessionId: context.sessionId, contextEpoch: context.contextEpoch, turnId: context.turnId,
+      messageIds: new Set(), deliveredMessages: new Set(), adoptedMessages: new Set(), bound: false,
+    };
+    session.cards.add(record);
+    this.#lastCardById.set(cardId, record);
+    return true;
+  }
+
+  bindSemanticCardMessages(cardId, messageIds) {
+    if (typeof cardId !== 'string' || cardId.length === 0 || !Array.isArray(messageIds) || messageIds.length === 0 || messageIds.length > 32) return false;
+    const record = this.#lastCardById.get(cardId);
+    if (!record) return false;
+    const unique = new Set();
+    for (const messageId of messageIds) {
+      if (typeof messageId !== 'string' || messageId.length === 0 || messageId.length > 512 || /[\u0000-\u001F\u007F]/.test(messageId)) return false;
+      unique.add(messageId);
+    }
+    if (unique.size !== messageIds.length) return false;
+    if (record.bound) return record.messageIds.size === unique.size && [...unique].every((id) => record.messageIds.has(id));
+    for (const messageId of unique) if (this.#messageOwner.has(messageId)) return false;
+    for (const messageId of unique) { record.messageIds.add(messageId); this.#messageOwner.set(messageId, record); }
+    record.bound = true;
+    return true;
+  }
+
+  recordSemanticCardDelivered(messageId) {
+    if (typeof messageId !== 'string' || messageId.length === 0) return false;
+    const record = this.#messageOwner.get(messageId);
+    if (!record || !record.messageIds.has(messageId) || record.deliveredMessages.has(messageId)) return false;
+    record.deliveredMessages.add(messageId);
+    return true;
+  }
+
+  recordSemanticCardAdopted(messageId) {
+    if (typeof messageId !== 'string' || messageId.length === 0) return false;
+    const record = this.#messageOwner.get(messageId);
+    if (!record || !record.messageIds.has(messageId) || record.adoptedMessages.has(messageId)) return false;
+    record.adoptedMessages.add(messageId);
+    return true;
+  }
+
+  lifecycleStatus(context) {
+    let preparedCards = 0; let deliveredCards = 0; let adoptedCards = 0; let deliveredMessages = 0; let adoptedMessages = 0;
+    for (const session of this.#sessions.values()) {
+      for (const record of session.cards) {
+        if (context !== undefined && (record.sessionId !== context.sessionId || record.contextEpoch !== context.contextEpoch || record.turnId !== context.turnId)) continue;
+        preparedCards += 1;
+        if (record.deliveredMessages.size > 0) deliveredCards += 1;
+        if (record.adoptedMessages.size > 0) adoptedCards += 1;
+        deliveredMessages += record.deliveredMessages.size;
+        adoptedMessages += record.adoptedMessages.size;
+      }
+    }
+    return Object.freeze({ version: SEMANTIC_CARD_LIFECYCLE_VERSION, preparedCards, deliveredCards, adoptedCards, deliveredMessages, adoptedMessages });
   }
 
   status(context) {
