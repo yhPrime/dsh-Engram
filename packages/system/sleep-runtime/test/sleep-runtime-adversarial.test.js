@@ -679,7 +679,7 @@ test('runtime only calls memoryPack.capture / experiencePack.capture / skillPack
   const wrappedSkill = { draft(data) { calls.push(['skill.draft', data]); return b.skill.draft(data); } };
   const memoryItem = mem('surface-memory');
   const experienceItem = exp('surface-experience');
-  const skillItem = skill('Surface Skill');
+  const skillItem = skill('Surface Skill'); skillItem.data.actor = 'extractor-supplied-actor'; skillItem.data.reason = 'extractor-supplied-reason';
   const source = makeSource([batch('b1', 'c1')]);
   const extractor = makeExtractor(() => result([memoryItem, experienceItem, skillItem]));
   const rt = new SleepRuntime({
@@ -692,7 +692,7 @@ test('runtime only calls memoryPack.capture / experiencePack.capture / skillPack
   assert.deepEqual(calls.map((c) => c[0]), ['memory.capture', 'experience.capture', 'skill.draft']);
   assert.deepEqual(calls[0][1], memoryItem.data);
   assert.deepEqual(calls[1][1], experienceItem.data);
-  assert.deepEqual(calls[2][1], skillItem.data);
+  assert.deepEqual(calls[2][1], { ...skillItem.data, actor: 'sleep-runtime', reason: 'sleep:session/b1#2' }, 'extractor-supplied actor/reason are overridden by sleep-runtime attribution');
   const nodes = await b.graph.listNodes({});
   assert.equal(nodes.length, 3);
   const byType = new Map(nodes.map((n) => [n.typeId, n.state]));

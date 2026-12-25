@@ -143,7 +143,7 @@ export class SleepRuntime {
     let node;
     if (c.kind === 'memory') node = this.#memory.capture(c.data);
     else if (c.kind === 'experience') node = this.#experience.capture(c.data);
-    else node = this.#skill.draft(c.data);
+    else node = this.#skill.draft({ ...c.data, actor: 'sleep-runtime', reason: 'sleep:' + sourceId + '/' + batchId + '#' + itemIndex });
     this.#store.run('INSERT INTO engram_sleep_dedupe(dedupe_key,source_id,batch_id,item_index,kind,node_id,created_at) VALUES (?,?,?,?,?,?,?)', dedupeKey, sourceId, batchId, itemIndex, c.kind, node.id, nowIso(this.#now()));
     this.#store.run('INSERT OR REPLACE INTO engram_sleep_items(source_id,batch_id,item_index,kind,status,node_id,dedupe_key,error_code,error_message,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', sourceId, batchId, itemIndex, c.kind, 'created', node.id, dedupeKey, null, null, nowIso(this.#now()));
     return { status: 'created', nodeId: node.id };
