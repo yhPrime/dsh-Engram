@@ -1,6 +1,6 @@
 # engram-background-jobs · M5-3a
 
-Standalone durable scheduler for Engram v5. It persists job schedules, cursors, retry state and exclusive leases in SQLite, keeps handlers only in an in-memory registry, and can drain due work from a single unreferenced timer. It is **not wired into the host adapter/manifest or root lockfile yet** (M5-3a package-only slice).
+Durable scheduler for Engram v5. It persists job schedules, cursors, retry state and exclusive leases in SQLite, keeps handlers only in an in-memory registry, and can drain due work from a single unreferenced timer. It is wired into the root workspace lockfile by M5-4a and mounted in the default `dsh-engram` adapter manifest by M5-4b.
 
 No third-party packages are used: only Node built-ins plus the existing `sqlite-store`, `feature-switch-hub` and `contracts` package dependencies.
 
@@ -11,7 +11,7 @@ The package exports global migration **v6 `background-jobs-v0`**:
 - `engram_background_jobs(job_id PK, schedule_json, status pending|retry_wait|dead_letter, enabled 0|1, next_run_at, attempts, max_attempts, cursor_json, last_run_at, last_stats_json, last_error, created_at, updated_at)`
 - `engram_background_leases(job_id PK → jobs, run_id UNIQUE, owner, acquired_at, lease_until)` and a due-job index.
 
-`docs/architecture/migration-ledger.md` records v5 (`index-projection-v0`, M1a) and reserves v6 for `background-jobs-v0`. `backgroundJobsPlugin.apply` calls `sqliteStore.migrate([BACKGROUND_JOBS_MIGRATION])`; host-level application wiring is left for a later slice. Handlers are never serialized into SQLite.
+`docs/architecture/migration-ledger.md` records v5 (`index-projection-v0`, M1a) and v6 `background-jobs-v0`. `backgroundJobsPlugin.apply` calls `sqliteStore.migrate([BACKGROUND_JOBS_MIGRATION])`; M5-4b mounts that plugin in the default `dsh-engram` adapter manifest. Handlers are never serialized into SQLite.
 
 ## API
 

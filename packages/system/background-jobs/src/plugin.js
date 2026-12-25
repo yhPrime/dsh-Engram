@@ -1,4 +1,5 @@
-// plan M5-3a: standalone background-jobs plugin. Not wired into the host manifest or root lockfile yet.
+// plan M5-3a/M5-4b: standalone background-jobs plugin, wired into the root lockfile (M5-4a)
+// and the default dsh-engram adapter manifest (M5-4b).
 import {
   BackgroundJobs, BackgroundJobsError, BACKGROUND_JOBS_MIGRATION,
   BACKGROUND_JOBS_SWITCHES, BACKGROUND_JOBS_SWITCH_ID, BACKGROUND_JOBS_DEFAULTS,
