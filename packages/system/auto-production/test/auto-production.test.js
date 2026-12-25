@@ -85,7 +85,7 @@ const count = (store, table) => store.get(`SELECT COUNT(*) AS n FROM ${table}`).
 test('plugin exposes frozen-period own service methods, injects only sqliteStore + featureSwitches and publishes the default switch', async (t) => {
   assert.equal(autoProductionPlugin.name, 'auto-production');
   assert.deepEqual(autoProductionPlugin.inject, ['sqliteStore', 'featureSwitches']);
-  assert.equal(Object.hasOwn(autoProductionPlugin, 'optional'), false, 'auto-production has no optional dependencies');
+  assert.deepEqual(autoProductionPlugin.optional, ['backgroundJobs'], 'backgroundJobs is the only optional consumer scheduler dependency');
   assert.equal(AUTO_PRODUCTION_SERVICE, 'autoProduction');
   assert.equal(CaptureRuntime, AutoProductionRuntime);
   assert.deepEqual(AUTO_PRODUCTION_SWITCHES.map((entry) => entry.id), ['auto.production']);

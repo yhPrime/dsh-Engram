@@ -75,7 +75,7 @@ test('src imports only Node built-ins and package-local modules; no sleep-runtim
   const module = await import('../src/index.js');
   assert.equal(typeof module.autoProductionPlugin.apply, 'function');
   assert.deepEqual(module.autoProductionPlugin.inject, ['sqliteStore', 'featureSwitches']);
-  assert.equal(Object.hasOwn(module.autoProductionPlugin, 'optional'), false);
+  assert.deepEqual(module.autoProductionPlugin.optional, ['backgroundJobs']);
   assert.equal(module.AUTO_PRODUCTION_SERVICE, 'autoProduction');
   assert.equal(module.AutoProductionRuntime, module.CaptureRuntime);
   assert.equal(module.AUTO_PRODUCTION_SWITCHES[0].id, 'auto.production');

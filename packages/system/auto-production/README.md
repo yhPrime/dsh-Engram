@@ -1,6 +1,6 @@
 # engram-auto-production · M2a / M2c-2a
 
-M2 automatic production runtime: durable Event Journal, leased batches with retry/backoff, and the hot/cold candidate-capture path with an injectable extractor. M2c-1 wired it into the default `dsh-engram` assembly beside `graph-organize`; M2c-2a adds the built-in deterministic hot-rules extractor for explicit remember/correct/forget instructions.
+M2 automatic production runtime: durable Event Journal, leased batches with retry/backoff, and the hot/cold candidate-capture path with an injectable extractor. M2c-1 wired it into the default `dsh-engram` assembly beside `graph-organize`; M2c-2a adds the built-in deterministic hot-rules extractor for explicit remember/correct/forget instructions. M5-5 registers the cold path as the optional background job `auto-production.cold-drain`.
 
 Scope boundary: this package only persists canonical events, processing batches and `CandidateItem` rows. It **does not write GAM**, does not activate/govern candidates and does not import `sleep-runtime`, `contracts`, domain packs or `gam-graph`. Graph-organize/governance (M2b) consumes the persisted candidates in a later milestone.
 
@@ -8,7 +8,7 @@ Scope boundary: this package only persists canonical events, processing batches 
 
 Plugin: `autoProductionPlugin` → service `autoProduction`.
 
-- `inject`: exactly `['sqliteStore', 'featureSwitches']`; `optional`: none (the property is absent).
+- `inject`: exactly `['sqliteStore', 'featureSwitches']`; `optional`: `['backgroundJobs']` (late-bound scheduler; the plugin stays active when it is absent or when `background.jobs` is off).
 - Exports from `src/index.js`: `autoProductionPlugin`, `AUTO_PRODUCTION_SERVICE`, `registerAutoProductionDefinition`, `AutoProductionRuntime` (alias `CaptureRuntime`), `EventJournal`, `AutoProductionError`, `AUTO_PRODUCTION_SWITCHES`, `AUTO_PRODUCTION_SWITCH_ID`, `AUTO_PRODUCTION_TRIGGERS`, `AUTO_PRODUCTION_DEFAULTS`, `EVENT_STATES`, `CANONICAL_EVENT_REQUIRED_FIELDS`, `CANONICAL_EVENT_CONTEXT_FIELDS`, `CANONICAL_EVENT_FIELDS`, `CANDIDATE_ITEM_FIELDS`, `DEFAULT_POLICY_VERSION`, `normalizeCanonicalEvent`, `AUTO_PRODUCTION_CONFIG_KEYS`, `MODEL_TOOL_EXTRACTOR_ID`, `MODEL_TOOL_POLICY_VERSION`.
 - **Frozen-period transition shape**: the seven public service methods `observe/enqueueHot/enqueueCandidate/flushHot/runCold/status/getCursor` are non-enumerable, non-writable, non-configurable **own properties** of the runtime instance. The class prototype is just `constructor`. The service contract constant/method list is **not registered in frozen `contracts`** yet; register `AUTO_PRODUCTION_SERVICE`, the own method list and the switch in the contracts lag ledger when unfrozen. Root workspace wiring (root `package-lock.json`, `node_modules/engram-auto-production` link, workspace-ledger assertions) is tracked by the separate root-wiring task, not by this package's files.
 - **Switch**: `AUTO_PRODUCTION_SWITCHES` defines `auto.production` (`title: 'Auto production'`, `owner: 'auto-production'`, `default: true`, effect `{frontend:'controls.auto.production', backend:'auto-production.enabled'}`). `registerAutoProductionDefinition(switches)` registers it.
@@ -137,7 +137,8 @@ Reports are frozen at the top level (`candidateIds`/`errors` arrays frozen). Inv
 
 ## Boundaries and tests
 
-- Only Node built-ins (`node:crypto`) are imported by `src`; no `sleep-runtime`, contracts, GAM, domain packs or background jobs. The old `sleep-runtime` was read only for lock/cursor/audit design ideas and is not imported or copied.
+- Only Node built-ins (`node:crypto`) are imported by `src`; no `sleep-runtime`, contracts, GAM, domain packs or `engram-background-jobs` import. The old `sleep-runtime` was read only for lock/cursor/audit design ideas and is not imported or copied.
+- **Background job consumer (M5-5)**: when the optional `backgroundJobs` service is available (also when it arrives later), the plugin registers `auto-production.cold-drain` with `intervalMs:60000`, `dueAt` one interval after registration, and a handler that calls the same `runCold({trigger:'scheduled'})` path. The scheduler owns cadence, job lease, retry/backoff/dead-letter, job cursor and stats; the Event Journal keeps its per-batch leases and per-session cursors as the domain authority. Hot/pre-step handling, synchronous `flushHot`/`runCold` APIs, startup recovery, and domain locks are unchanged. If `auto.production` is off the handler returns the service's paused report as successful job stats; handler throw/projection errors propagate to the scheduler. A disabled `background.jobs` switch means no registration until it is enabled; leaving/detaching marks the closure inactive and best-effort disables the persisted row. No timer is added to this package.
 - Wired into the default `dsh-engram` assembly by M2c-1 (the 20-plugin manifest); this package still has no host-specific imports.
 - No GAM writes, no governance/review/activation, no UI, no network/model calls. Default extractor is the deterministic built-in hot-rules parser; cold default returns no candidates.
 - Run package tests from this directory: `node --test "test/*.test.js"` (Node >= 24).
