@@ -13,6 +13,7 @@ import { selectSemanticCandidates } from './relevance-selection.js';
 import {
   QUERY_PLANNER_ABSTAIN_CODE, QUERY_PLANNER_PROFILES, normalizeQueryPlannerProfile, planQueryForSnapshot,
 } from './query-planner.js';
+import { buildRelevanceCalibrationDiagnostic } from './relevance-calibration.js';
 
 export class DisclosureGateError extends Error {
   constructor(code, message, details) {
@@ -164,7 +165,7 @@ export class DisclosureGate {
     // M3b frozen-period transition shape: request-card/budget additions are own properties so
     // the frozen K5b prototype (six contract methods) and status() shape stay unchanged.
     Object.defineProperties(this, {
-      semanticCard: { value: (context, recallFilters = undefined) => this.#semanticCard(context, recallFilters), enumerable: false, writable: false, configurable: false },
+      semanticCard: { value: (context, recallFilters = undefined, calibrationInputs = undefined) => this.#semanticCard(context, recallFilters, calibrationInputs), enumerable: false, writable: false, configurable: false },
       budgetStatus: { value: (context) => this.#budgetStatus(context), enumerable: false, writable: false, configurable: false },
     });
   }
@@ -237,6 +238,7 @@ export class DisclosureGate {
       selectionVersion: fields.selectionVersion ?? null,
       channels: Object.freeze(channels),
       excluded: Object.freeze(excluded),
+      ...(fields.calibration === undefined ? {} : { calibration: fields.calibration }),
     });
   }
   #describeSelectionCandidate(nodeId, filters = undefined) {
@@ -320,7 +322,7 @@ export class DisclosureGate {
     filters.cacheKey = 'm4s2:' + sha256Hex(JSON.stringify([filters.scope ?? null, filters.environment ?? null, asOf]));
     return Object.freeze(filters);
   }
-  #semanticCard(context, recallFilters = undefined) {
+  #semanticCard(context, recallFilters = undefined, calibrationInputs = undefined) {
     this.#requireEnabled();
     const audit = this.#auditContext(context);
     const filters = recallFilters === undefined ? null : this.#normalizeRecallFilters(recallFilters);
@@ -370,6 +372,18 @@ export class DisclosureGate {
       channels: plan.channels,
       excluded: plan.excluded,
     };
+    if (this.#queryPlannerProfile === QUERY_PLANNER_PROFILES.V1) {
+      // M6-1b: shadow-only and never cached into the plan. Graph/heat are optional bounded
+      // diagnostic scalars supplied by the caller; they cannot affect selection or charge.
+      const calibration = isPlainObject(calibrationInputs) ? calibrationInputs : {};
+      diagnostics.calibration = buildRelevanceCalibrationDiagnostic({
+        planStatus: plan.status,
+        plannerAbstain: plan.code === QUERY_PLANNER_ABSTAIN_CODE,
+        candidateCount: Array.isArray(plan.items) ? plan.items.length : 0,
+        graphDecay: calibration.graphDecay,
+        recallHeat: calibration.recallHeat,
+      });
+    }
     if (plan.status === 'paused') {
       return this.#semanticResult({ ...base, ...diagnostics, status: 'paused', code: plan.code ?? 'INDEX_UNAVAILABLE', reason: plan.reason ?? 'index retrieval is paused' });
     }
