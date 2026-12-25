@@ -6,6 +6,13 @@ import { SkillPackError } from './errors.js';
 
 const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 const REV_HASH = /^[0-9a-f]{64}$/;
+export const SKILL_TEXT_MAX_BYTES = 256 * 1024;
+export function skillFileRole(filePath) {
+  if (filePath === 'SKILL.md') return 'document';
+  if (typeof filePath === 'string' && filePath.startsWith('scripts/')) return 'script';
+  if (typeof filePath === 'string' && filePath.startsWith('references/')) return 'reference';
+  return 'other';
+}
 
 export function sha256Bytes(bytes) { return createHash('sha256').update(bytes).digest('hex'); }
 
@@ -120,5 +127,43 @@ export class SkillContentStore {
       if (error && error.code === 'ENOENT') throw new SkillPackError('SKILL_FILE_NOT_FOUND', 'skill file not found: ' + relativePath);
       throw error;
     }
+  }
+
+  /** Bounded read for the read-only text viewer: no arbitrary paths, no symlinks, never returns a truncated body. */
+  readFileBounded(skillId, revHash, relativePath, maxBytes = SKILL_TEXT_MAX_BYTES) {
+    validateSkillFile(relativePath);
+    if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > SKILL_TEXT_MAX_BYTES) throw new SkillPackError('SKILL_INVALID', 'maxBytes must be an integer 1..' + SKILL_TEXT_MAX_BYTES);
+    const dir = this.versionDir(skillId, revHash);
+    const target = path.join(dir, ...relativePath.split('/'));
+    let linkStat;
+    try { linkStat = fs.lstatSync(target); } catch (error) {
+      if (error && error.code === 'ENOENT') throw new SkillPackError('SKILL_FILE_NOT_FOUND', 'skill file not found: ' + relativePath);
+      throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill content is unreadable: ' + relativePath);
+    }
+    if (linkStat.isSymbolicLink() || !linkStat.isFile()) throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill content is not a regular file: ' + relativePath);
+    let realRoot; let realDir; let realTarget;
+    try { realRoot = fs.realpathSync(this.#root); realDir = fs.realpathSync(dir); realTarget = fs.realpathSync(target); } catch { throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill content is unavailable: ' + relativePath); }
+    // The version directory itself must resolve to this exact skillId/revHash under the content root;
+    // a junction cannot retarget it to another skill or another revision in the same root.
+    if (path.resolve(realDir) !== path.resolve(realRoot, skillId, revHash)) throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill version directory resolves outside its content location: ' + relativePath);
+    if (!realTarget.startsWith(realDir + path.sep)) throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill content escapes the version directory: ' + relativePath);
+    let fd;
+    try { fd = fs.openSync(target, 'r'); } catch (error) {
+      if (error && error.code === 'ENOENT') throw new SkillPackError('SKILL_FILE_NOT_FOUND', 'skill file not found: ' + relativePath);
+      throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill content is unreadable: ' + relativePath);
+    }
+    try {
+      const stat = fs.fstatSync(fd);
+      if (!stat.isFile()) throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill content is not a regular file: ' + relativePath);
+      if (stat.size > maxBytes) throw new SkillPackError('SKILL_FILE_TOO_LARGE', 'skill file exceeds the text preview limit: ' + relativePath);
+      const buffer = Buffer.alloc(Math.min(stat.size, maxBytes) + 1);
+      let total = 0;
+      while (total < buffer.length) { const read = fs.readSync(fd, buffer, total, buffer.length - total, null); if (read <= 0) break; total += read; }
+      if (total > maxBytes) throw new SkillPackError('SKILL_FILE_TOO_LARGE', 'skill file exceeds the text preview limit: ' + relativePath);
+      if (total > stat.size) throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill content changed while it was read: ' + relativePath);
+      let after; try { after = fs.fstatSync(fd); } catch { throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill content is unreadable: ' + relativePath); }
+      if (after.size !== stat.size) throw new SkillPackError('SKILL_CONTENT_CORRUPT', 'skill content changed while it was read: ' + relativePath);
+      return Buffer.from(buffer.subarray(0, total));
+    } finally { try { fs.closeSync(fd); } catch {} }
   }
 }

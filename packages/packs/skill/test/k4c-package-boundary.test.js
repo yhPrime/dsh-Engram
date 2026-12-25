@@ -24,7 +24,7 @@ import { SKILL_TYPE_DEFINITION, SKILL_TYPE_ID } from '../src/index.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/packs/skill', name: 'engram-skill-pack', version: '0.1.0-k4.0', src: ['errors.js', 'external-skills.js', 'index.js', 'plugin.js', 'skill-content.js', 'skill-pack.js'] };
+const ITEM = { dir: 'packages/packs/skill', name: 'engram-skill-pack', version: '0.1.0-k4.0', src: ['errors.js', 'external-skills.js', 'index.js', 'plugin.js', 'skill-content.js', 'skill-markdown.js', 'skill-pack.js'] };
 const DEPENDENCIES = {
   'engram-content-fs': '0.1.0-k1.0',
   'engram-contracts': '0.1.0-k1.0',
@@ -51,6 +51,7 @@ const EXPECTED_EXPORTS = [
   'SKILL_PACK_SERVICE', 'SKILL_SCHEMA_VERSION', 'SKILL_SWITCHES', 'SKILL_TYPE_DEFINITION', 'SKILL_TYPE_ID',
   'SkillContentStore', 'SkillPack', 'SkillPackError', 'buildManifest', 'classifyExternalSkills', 'externalSkillAlias', 'parseExternalSkill', 'registerSkillDefinition', 'scanExternalSkills',
   'revHashOf', 'sha256Bytes', 'skillPackPlugin', 'validateSkillFile',
+  'SKILL_IMPORT_MAX_BYTES', 'SKILL_TEXT_MAX_BYTES', 'parseSkillMarkdown', 'skillFileRole',
 ].sort();
 const rootOf = (item) => path.join(REPO_ROOT, ...item.dir.split('/'));
 const readPkg = (root) => JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -229,11 +230,12 @@ test('engram-skill-pack is an MIT workspace package with exact local-only pins, 
 test('shipped K4c sources stay inside the package with the allowlisted import boundary', () => {
   const expected = {
     'errors.js': { builtins: [], bare: [], relative: [] },
-    'index.js': { builtins: [], bare: [], relative: ['./external-skills.js', './plugin.js', './skill-content.js', './skill-pack.js'] },
-    'external-skills.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: [] },
+    'index.js': { builtins: [], bare: [], relative: ['./external-skills.js', './plugin.js', './skill-content.js', './skill-markdown.js', './skill-pack.js'] },
+    'external-skills.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: ['./skill-markdown.js'] },
     'plugin.js': { builtins: ['node:util'], bare: [], relative: ['./skill-pack.js'] },
     'skill-content.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: ['./errors.js'] },
-    'skill-pack.js': { builtins: ['node:crypto'], bare: [], relative: ['./errors.js', './skill-content.js'] },
+    'skill-markdown.js': { builtins: [], bare: [], relative: [] },
+    'skill-pack.js': { builtins: ['node:crypto'], bare: [], relative: ['./errors.js', './skill-content.js', './skill-markdown.js'] },
   };
   const srcRoot = path.join(rootOf(ITEM), 'src');
   for (const rel of ITEM.src) {
@@ -261,7 +263,7 @@ test('shipped K4c sources stay inside the package with the allowlisted import bo
   }
 });
 
-test('public K4c export surface resolves by package name, matches by-path imports, blocks deep imports and freezes the 11-method contract table', async () => {
+test('public K4c export surface resolves by package name, matches by-path imports, blocks deep imports and freezes the 13-method contract table', async () => {
   const mod = await import('engram-skill-pack');
   assert.deepEqual(Object.keys(mod).sort(), EXPECTED_EXPORTS, 'engram-skill-pack export surface');
   assert.equal('default' in mod, false, 'engram-skill-pack must not grow a default export');
@@ -274,7 +276,7 @@ test('public K4c export surface resolves by package name, matches by-path import
   assert.equal(mod.SKILL_PACK_SERVICE, 'skillPack');
   assert.equal(mod.SKILL_TYPE_ID, 'skill.entry');
   assert.equal(mod.SKILL_SCHEMA_VERSION, 1);
-  assert.equal(mod.SKILL_SWITCHES.length, 4);
+  assert.equal(mod.SKILL_SWITCHES.length, 8);
   assert.equal(mod.skillPackPlugin.name, 'skill-pack');
   assert.deepEqual(mod.skillPackPlugin.inject, ['writeGate', 'schemaRegistry', 'featureSwitches', 'gamGraph', 'governance', 'sqliteStore', 'contentFs']);
   assert.equal(typeof mod.skillPackPlugin.apply, 'function');
@@ -297,13 +299,13 @@ test('public K4c export surface resolves by package name, matches by-path import
   assert.ok(Object.isFrozen(contracts.SKILL_PACK_CONTRACT));
   assert.ok(Object.isFrozen(contracts.K4_CONTRACTS));
   assert.ok(Object.isFrozen(contracts.MEMORY_PACK_CONTRACT));
-  const expectedMethods = ['draft', 'revise', 'activate', 'deprecate', 'retire', 'restore', 'get', 'list', 'read', 'listFiles', 'history'];
-  assert.equal(contracts.SKILL_PACK_METHODS.length, 11);
+  const expectedMethods = ['draft', 'importDraft', 'revise', 'activate', 'deprecate', 'retire', 'restore', 'get', 'list', 'read', 'readText', 'listFiles', 'history'];
+  assert.equal(contracts.SKILL_PACK_METHODS.length, 13);
   assert.deepEqual([...contracts.SKILL_PACK_METHODS], expectedMethods);
   assert.ok(Object.isFrozen(contracts.SKILL_PACK_METHODS));
   assert.throws(() => { contracts.SKILL_PACK_METHODS.push('extra'); }, TypeError);
   const prototypeNames = Object.getOwnPropertyNames(mod.SkillPack.prototype).sort();
-  assert.deepEqual(prototypeNames, ['constructor', ...expectedMethods].sort(), 'SkillPack.prototype must be exactly the frozen 11-method contract table plus constructor');
+  assert.deepEqual(prototypeNames, ['constructor', ...expectedMethods].sort(), 'SkillPack.prototype must be exactly the frozen 13-method contract table plus constructor');
   for (const method of contracts.SKILL_PACK_METHODS) assert.equal(typeof mod.SkillPack.prototype[method], 'function', 'SkillPack.prototype.' + method);
   assert.equal(Object.getOwnPropertySymbols(mod.SkillPack.prototype).length, 0);
 });
@@ -386,9 +388,9 @@ test('extracted K4c tarballs run a full Skill Pack lifecycle using only the pack
   skillMod.registerSkillDefinition(schemas, switches);
   assert.equal(schemas.has('skill.entry', 1), true);
   assert.equal(schemas.require('skill.entry', 1).initialState, 'draft');
-  for (const id of ['skill.pack', 'skill.draft', 'skill.activate', 'skill.lifecycle']) assert.equal(switches.isEnabled(id), true, id);
+  for (const id of ['skill.pack', 'skill.draft', 'skill.activate', 'skill.lifecycle', 'skill.external', 'skill.external.overlay', 'skill.external.fork', 'skill.import']) assert.equal(switches.isEnabled(id), true, id);
   assert.doesNotThrow(() => skillMod.registerSkillDefinition(schemas, switches));
-  assert.equal(switches.snapshot().length, 4);
+  assert.equal(switches.snapshot().length, 8);
   const gate = new gateMod.WriteGate({ store, schemas, graph });
   const governance = new govMod.GovernanceStore(store);
   const contentFs = new contentMod.ContentFs({ dataRoot });

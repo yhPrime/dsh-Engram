@@ -36,7 +36,7 @@ test('skill pack registers type, four switches, 11 frozen methods and idempotent
   const { pack, schemas, switches } = await boot(t);
   for (const method of SKILL_PACK_METHODS) assert.equal(typeof pack[method], 'function', 'SkillPack.' + method);
   assert.equal(schemas.require(SKILL_TYPE_ID, 1).initialState, 'draft');
-  assert.equal(SKILL_SWITCHES.length, 4);
+  assert.equal(SKILL_SWITCHES.length, 8);
   for (const entry of SKILL_SWITCHES) assert.ok(switches.get(entry.id));
   assert.doesNotThrow(() => registerSkillDefinition(schemas, switches));
 });

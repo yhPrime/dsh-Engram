@@ -3,56 +3,14 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { parseSkillMarkdown } from './skill-markdown.js';
 const MAX_SKILL_BYTES = 512 * 1024;
-const NAME_MAX = 80; const DESCRIPTION_MAX = 500; const WHEN_MAX = 1000; const TAGS_MAX = 16; const TAG_MAX = 40;
-const KNOWN = new Set(['name', 'description', 'whenToUse', 'tags', 'metadata', 'disable-model-invocation', 'user-invocable']);
-
 function bad(code, message) { return { ok: false, error: { code, message } }; }
-function parseScalar(raw) {
-  const value = raw.trim();
-  if (value.startsWith('"') || value.startsWith("'")) {
-    if (value.startsWith('"')) { try { return JSON.parse(value); } catch { throw new Error('bad quoted value'); } }
-    if (!value.endsWith("'")) throw new Error('bad quoted value');
-    return value.slice(1, -1).replace(/''/g, "'");
-  }
-  return value;
-}
-function parseBool(raw, key) {
-  const value = raw.trim().toLowerCase();
-  if (value === 'true') return true; if (value === 'false') return false;
-  throw new Error(key + ' must be true or false');
-}
-/** Strictly parse the supported frontmatter keys; unknown keys are ignored for forward compatibility. */
+/** Strict external skill parse; result shape is preserved while the shared frontmatter parser owns validation. */
 export function parseExternalSkill(titleText) {
-  const text = String(titleText);
-  if (text.startsWith('\uFEFF')) return bad('SKILL_FRONTMATTER_INVALID', 'BOM is not accepted in skill frontmatter');
-  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
-  if (!m) return bad('SKILL_FRONTMATTER_MISSING', 'frontmatter must start with --- and close with ---');
-  const fields = new Map();
-  for (const rawLine of m[1].split(/\r?\n/)) {
-    if (rawLine.trim() === '' || rawLine.trimStart().startsWith('#')) continue;
-    const line = /^([A-Za-z][A-Za-z0-9_-]*):[ \t]*(.*)$/.exec(rawLine);
-    if (!line) return bad('SKILL_FRONTMATTER_INVALID', 'invalid frontmatter line');
-    const key = line[1]; if (fields.has(key)) return bad('SKILL_FRONTMATTER_INVALID', 'duplicate frontmatter key: ' + key);
-    if (!KNOWN.has(key)) continue;
-    fields.set(key, line[2]);
-  }
-  let name, description, whenToUse, tags, metadata, disableModelInvocation, userInvocable;
-  try {
-    if (!fields.has('name')) return bad('SKILL_FIELD_REQUIRED', 'name is required');
-    if (!fields.has('description')) return bad('SKILL_FIELD_REQUIRED', 'description is required');
-    name = parseScalar(fields.get('name')); description = parseScalar(fields.get('description'));
-    if (typeof name !== 'string' || name.trim().length === 0 || name.length > NAME_MAX) return bad('SKILL_FIELD_INVALID', 'name must be 1..80 characters');
-    if (typeof description !== 'string' || description.trim().length === 0 || description.length > DESCRIPTION_MAX) return bad('SKILL_FIELD_INVALID', 'description must be 1..500 characters');
-    if (fields.has('whenToUse')) { whenToUse = parseScalar(fields.get('whenToUse')); if (typeof whenToUse !== 'string' || whenToUse.length === 0 || whenToUse.length > WHEN_MAX) return bad('SKILL_FIELD_INVALID', 'whenToUse must be 1..1000 characters'); }
-    if (fields.has('tags')) { const raw = fields.get('tags'); try { tags = JSON.parse(raw); } catch { return bad('SKILL_FIELD_INVALID', 'tags must be a JSON array'); } if (!Array.isArray(tags) || tags.length > TAGS_MAX || tags.some((t) => typeof t !== 'string' || t.length === 0 || t.length > TAG_MAX)) return bad('SKILL_FIELD_INVALID', 'tags must be up to 16 short strings'); }
-    if (fields.has('metadata')) { const raw = fields.get('metadata'); try { metadata = JSON.parse(raw); } catch { metadata = parseScalar(raw); } }
-    if (fields.has('disable-model-invocation')) disableModelInvocation = parseBool(fields.get('disable-model-invocation'), 'disable-model-invocation');
-    if (fields.has('user-invocable')) userInvocable = parseBool(fields.get('user-invocable'), 'user-invocable');
-  } catch (error) { return bad('SKILL_FIELD_INVALID', error.message); }
-  const body = text.slice(m[0].length);
-  const value = { name, description, ...(whenToUse !== undefined ? { whenToUse } : {}), ...(tags !== undefined ? { tags } : {}), ...(metadata !== undefined ? { metadata } : {}), ...(disableModelInvocation !== undefined ? { disableModelInvocation } : {}), ...(userInvocable !== undefined ? { userInvocable } : {}) };
-  return { ok: true, value, body };
+  const parsed = parseSkillMarkdown(titleText);
+  if (!parsed.ok) { const first = parsed.diagnostics.find((entry) => entry.severity === 'error'); return bad(first.code, first.message); }
+  return { ok: true, value: parsed.value, body: parsed.body };
 }
 
 /** Scan explicit roots (bounded recursion) without following symlinks. Returns transient records; no persistence. */

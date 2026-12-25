@@ -12,11 +12,12 @@ Plugin: `skillPackPlugin` → service `skillPack`; injects `writeGate`, `schemaR
 
 - `draft({name,description,whenToUse?,tags?,disableModelInvocation?,userInvocable?,body,scripts?,actor?,reason?})`: new draft; scripts are `[{path:'scripts/...', content:string}]` with safe relative paths; duplicate paths (including case-only duplicates) are rejected.
 - `revise({nodeId,expectedRevision, ...same content fields, actor?, reason?})`: writes a new revision (new content directory; old revision and old files remain). `scripts === undefined` preserves the current revision's non-SKILL.md files byte-for-byte; `scripts: []` explicitly clears them; an explicit complete `scripts` array replaces the set. A draft stays draft; editing active/deprecated moves the new revision to draft (node.revise then transition, revision +2) so activation must be approved again. Retired skills must be restored first.
+- `importDraft({filename,contentBase64}, context?)`: strict SKILL.md import that creates an ordinary draft. Validates a safe `.md` basename, canonical Base64, raw bytes ≤40 KiB, strict UTF-8 text and the shared frontmatter subset; returns `{node,warnings}` with typed `details.diagnostics`. Normalizes via the same renderer, records actor `skill-import` and reason `import:sha256:<sourceHash>:filename=<safeBasename>`, rejects duplicate normalized revHash with `SKILL_IMPORT_DUPLICATE` + `existing`, and warns on ignored fields or same-name conflicts without overwriting. Requires `skill.import` before parsing/writing.
 - `activate({nodeId,expectedRevision,reviewer,note?,actor?,reason?})`: only draft → active. Requires non-empty reviewer and records `governance.recordReview({decision:'approve'})` in the same transaction; all manifest files are hash-verified before activation. Never auto-activates.
 - `deprecate({nodeId,expectedRevision,actor?,reason?})`: active → deprecated.
 - `retire(...)`: draft/active/deprecated → retired; content stays in place for the recycle bin.
 - `restore(...)`: retired → draft.
-- `get(nodeId)`; `list({state?,tag?,limit?})` (only skill.entry@1); `listFiles(nodeId)`; `history(nodeId)` (revision, state, revHash, actor, reason, createdAt); `read({nodeId,path?})` defaults to SKILL.md, only accepts paths in the manifest, re-hashes bytes and returns `{path,content,sha256,size,revHash}`.
+- `get(nodeId)`; `list({state?,tag?,limit?})` (only skill.entry@1); `listFiles(nodeId)`; `history(nodeId)` (revision, state, revHash, actor, reason, createdAt); `read({nodeId,path?})` defaults to SKILL.md, only accepts paths in the manifest, re-hashes bytes and returns `{path,content,sha256,size,revHash}`. `readText({nodeId,path,maxBytes?})` is the read-only viewer: exact manifest path, bounded read (≤256 KiB), symlink/path-escape checks, SHA-256/size verification, strict UTF-8 and text checks; returns `{path,content,sha256,size,revHash,encoding:'utf-8',role}` with role document/script/reference/other, or stable `SKILL_FILE_TOO_LARGE` / `SKILL_FILE_NOT_TEXT` / `SKILL_CONTENT_CORRUPT` metadata-only errors.
 
 All write methods snapshot their input object once at entry. `expectedRevision` is enforced by writeGate; stale → `WRITE_REVISION_CONFLICT`. Unknown fields on write methods are rejected.
 
@@ -28,13 +29,13 @@ Fields: name (1..80), description (1..500), whenToUse (1..1000 optional), tags (
 
 `draft` → active | retired. `active` → draft (edit) | deprecated | retired. `deprecated` → draft (edit) | retired. `retired` → draft (restore). Retired is the recycle bin; it is not content deletion.
 
-## Feature switches (all default true; all depend on skill.pack)
+## Feature switches (all default true)
 
-`skill.pack` master, `skill.draft` (draft/revise), `skill.activate`, `skill.lifecycle` (deprecate/retire/restore). Writes check the switch before mutation → `SKILL_FEATURE_DISABLED`; reads are not blocked.
+`skill.pack` master, `skill.draft` (draft/revise; depends on skill.pack), `skill.activate` (depends on skill.pack), `skill.lifecycle` (deprecate/retire/restore; depends on skill.pack), `skill.external` (depends on skill.pack), `skill.external.overlay` (depends on skill.external), `skill.external.fork` (depends on skill.external and skill.draft), `skill.import` (importDraft; depends on skill.draft). Writes check the switch before mutation → `SKILL_FEATURE_DISABLED`; reads are not blocked.
 
 ## Errors
 
-`SKILL_FEATURE_DISABLED`, `SKILL_INVALID`, `SKILL_NODE_NOT_FOUND`, `SKILL_WRONG_TYPE`, `SKILL_STATE_INVALID`, `SKILL_REVIEW_REQUIRED`, `SKILL_CONTENT_CORRUPT`, `SKILL_FILE_NOT_FOUND`, `SKILL_SCHEMA_CONFLICT`. Write-gate/schema/governance errors pass through. Missing/corrupt content is detected by read and activate. A failed draft/revise gate call removes only the newly written revision directory (an existing revision dir is reused, never removed).
+`SKILL_FEATURE_DISABLED`, `SKILL_INVALID`, `SKILL_NODE_NOT_FOUND`, `SKILL_WRONG_TYPE`, `SKILL_STATE_INVALID`, `SKILL_REVIEW_REQUIRED`, `SKILL_CONTENT_CORRUPT`, `SKILL_FILE_NOT_FOUND`, `SKILL_FILE_NOT_TEXT`, `SKILL_FILE_TOO_LARGE`, `SKILL_IMPORT_INVALID`, `SKILL_IMPORT_DUPLICATE`, `SKILL_IMPORT_TOO_LARGE`, `SKILL_SCHEMA_CONFLICT`. Write-gate/schema/governance errors pass through. Missing/corrupt content is detected by read and activate. A failed draft/revise gate call removes only the newly written revision directory (an existing revision dir is reused, never removed).
 
 ## Boundary
 
