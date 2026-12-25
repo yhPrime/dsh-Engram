@@ -16,7 +16,7 @@ function deepFreeze(value) {
   return value;
 }
 
-const ISO_INSTANT_PATTERN = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$';
+const ISO_INSTANT_PATTERN = '^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,9}))?(Z|[+-]\\d{2}:\\d{2})$';
 const ISO_INSTANT_RE = new RegExp(ISO_INSTANT_PATTERN, 'u');
 
 export const MEMORY_TYPE_ID = 'memory.fact';
@@ -84,9 +84,37 @@ function codePointLength(value) {
 }
 
 function parseInstant(value) {
-  if (typeof value !== 'string' || !ISO_INSTANT_RE.test(value)) return null;
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : null;
+  if (typeof value !== 'string') return null;
+  const match = ISO_INSTANT_RE.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return null;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  if (day < 1 || day > days) return null;
+  let offsetMinutes = 0;
+  if (match[8] !== 'Z') {
+    const offsetHour = Number(match[8].slice(1, 3));
+    const offsetMinute = Number(match[8].slice(4, 6));
+    if (offsetHour > 23 || offsetMinute > 59) return null;
+    offsetMinutes = (offsetHour * 60 + offsetMinute) * (match[8][0] === '+' ? 1 : -1);
+  }
+  const millis = Number(((match[7] ?? '') + '000').slice(0, 3));
+  const local = new Date(0);
+  local.setUTCFullYear(year, month - 1, day);
+  local.setUTCHours(hour, minute, second, millis);
+  const epoch = local.getTime() - offsetMinutes * 60000;
+  if (!Number.isFinite(epoch)) return null;
+  const check = new Date(epoch + offsetMinutes * 60000);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day
+    || check.getUTCHours() !== hour || check.getUTCMinutes() !== minute || check.getUTCSeconds() !== second
+    || check.getUTCMilliseconds() !== millis) return null;
+  return epoch;
 }
 
 function validityIssue(data) {
