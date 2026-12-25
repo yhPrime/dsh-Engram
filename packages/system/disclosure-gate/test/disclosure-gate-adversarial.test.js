@@ -137,7 +137,7 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.equal(typeof registerDisclosureDefinition, 'function');
 
   const b = await boot(t);
-  assert.equal(b.kernel.switches.size, 19);
+  assert.equal(b.kernel.switches.size, 23);
   const live = b.switches.snapshot().find((item) => item.id === 'retrieval.disclosure');
   assert.ok(live, 'retrieval.disclosure must be registered in the hub manifest');
   assert.equal(live.owner, 'disclosure-gate');
@@ -150,7 +150,7 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.ok(Object.isFrozen(status));
   for (let i = 0; i < 3; i += 1) registerDisclosureDefinition(b.switches);
   assert.equal(b.switches.snapshot().filter((item) => item.id === 'retrieval.disclosure').length, 1);
-  assert.equal(b.kernel.switches.size, 19);
+  assert.equal(b.kernel.switches.size, 23);
   b.switches.setEnabled('retrieval.disclosure', false);
   registerDisclosureDefinition(b.switches);
   assert.equal(b.switches.snapshot().find((item) => item.id === 'retrieval.disclosure').enabled, false, 're-registration keeps the override');
@@ -337,7 +337,7 @@ test('T1 budgets are exact: t1MaxChars lets the first token fit at equality and 
 // T2 open / find
 // ---------------------------------------------------------------------------------------------
 
-test('T2 open memory metadata is exactly {kind,theme,count}: active same-theme count only, no title/text/tags, state untouched', async (t) => {
+test('T2 open memory metadata is exactly {kind,theme,count,title,summary}: one-line bounded text excerpts, no stored title/tags/body, state untouched', async (t) => {
   const b = await boot(t);
   const m1 = activeMemory(b, 'armadillotoken', { title: 'MEM-TITLE-A', theme: 'ops', tags: ['memtag'] });
   activeMemory(b, 'butterflytoken', { title: 'MEM-TITLE-B', theme: 'ops' });
@@ -353,17 +353,17 @@ test('T2 open memory metadata is exactly {kind,theme,count}: active same-theme c
   assert.deepEqual(sortedKeys(opened), ['expiresAt', 'kind', 'metadata', 'ref', 'tier']);
   assert.equal(opened.tier, 2); assert.equal(opened.kind, 'memory'); assert.equal(opened.ref, token);
   assert.equal(Number.isNaN(Date.parse(opened.expiresAt)), false);
-  assert.deepEqual(opened.metadata, { kind: 'memory', theme: 'ops', count: 2 });
-  assert.deepEqual(sortedKeys(opened.metadata), ['count', 'kind', 'theme']);
+  assert.deepEqual(opened.metadata, { kind: 'memory', theme: 'ops', count: 2, title: 'armadillotoken', summary: 'armadillotoken' });
+  assert.deepEqual(sortedKeys(opened.metadata), ['count', 'kind', 'summary', 'theme', 'title']);
   const text = JSON.stringify(opened);
-  for (const forbidden of ['MEM-TITLE-A', 'armadillotoken', 'memtag', 'CAND-TITLE', 'RET-TITLE', 'OTHER-TITLE', 'dromedarytoken']) {
+  for (const forbidden of ['MEM-TITLE-A', 'memtag', 'CAND-TITLE', 'RET-TITLE', 'OTHER-TITLE', 'dromedarytoken']) {
     assert.equal(text.includes(forbidden), false, forbidden);
   }
   assert.equal(text.includes(m1.id), false);
   const viaString = b.disclosure.open(token);
   assert.deepEqual(viaString, opened, 'open(token) and open({ref}) are equivalent');
   const plainToken = refFor(b, b.graph.listNodes({ typeId: 'memory.fact' }).find((node) => node.data.text === 'elephanttoken').id, 'elephanttoken');
-  assert.deepEqual(b.disclosure.open({ ref: plainToken }).metadata, { kind: 'memory', theme: null, count: 1 });
+  assert.deepEqual(b.disclosure.open({ ref: plainToken }).metadata, { kind: 'memory', theme: null, count: 1, title: 'elephanttoken', summary: 'elephanttoken' });
   assert.deepEqual(snapshot(b.store), before, 'open must not mutate state or accumulate rows');
   assert.equal(b.memory.get(m1.id).state, 'active');
   assert.equal(b.memory.get(m1.id).revision, m1.revision);
@@ -426,7 +426,7 @@ test('T2 open skill metadata: name/description/sections {id,title,required}/reso
   assert.deepEqual(b.disclosure.open({ ref: plainToken }).metadata.resources, []);
 });
 
-test('find is explicit T2 only: ok results carry ref+expiresAt+kind+metadata, no-hit is empty ok, paused returns no results and never T1-injects', async (t) => {
+test('find is explicit T2 only: ok results carry ref+expiresAt+kind+metadata incl bounded memory excerpts, but no stored title/body; no-hit empty, paused empty and never T1-injects', async (t) => {
   const b = await boot(t);
   const mem = activeMemory(b, 'jaguatoken explicit', { title: 'JAGUAR-TITLE', theme: 'findtheme' });
   const exp = activeExperience(b, 'jaguatoken explicit', { conditions: ['ci'], tags: ['find'] });
@@ -445,7 +445,12 @@ test('find is explicit T2 only: ok results carry ref+expiresAt+kind+metadata, no
   }
   assert.equal('messages' in found, false); assert.equal('refs' in found, false); assert.equal('injected' in found, false);
   const text = JSON.stringify(found);
-  for (const forbidden of ['JAGUAR-TITLE', 'jaguatoken explicit', 'HIDDEN-FIND-BODY']) assert.equal(text.includes(forbidden), false, forbidden);
+  for (const forbidden of ['JAGUAR-TITLE', 'HIDDEN-FIND-BODY']) assert.equal(text.includes(forbidden), false, forbidden);
+  const jaguarMemory = found.results.find((item) => item.kind === 'memory');
+  assert.ok(jaguarMemory, 'the memory result is present');
+  assert.equal(jaguarMemory.metadata.title, 'jaguatoken explicit', 'title is the bounded excerpt of stored text');
+  assert.equal(jaguarMemory.metadata.summary, 'jaguatoken explicit', 'summary is the bounded excerpt of stored text');
+  for (const item of found.results) if (item.kind !== 'memory') assert.equal(JSON.stringify(item).includes('jaguatoken explicit'), false, item.kind + ' must not expose the memory excerpt');
   for (const item of found.results) assert.equal('typeId' in item, false, 'find results hold metadata only, never a typeId/body field');
   const first = found.results[0];
   assert.deepEqual(b.disclosure.open({ ref: first.ref }).metadata, first.metadata);
@@ -1018,7 +1023,7 @@ test('remount: self dispose/re-add keeps one switch and a fresh per-instance sec
   const oldToken = b.disclosure.propose('remountkeywordtoken').refs[0];
   const oldGate = b.disclosure;
   const switchCount = b.kernel.switches.size;
-  assert.equal(switchCount, 19);
+  assert.equal(switchCount, 23);
   await b.handles.disclosure.dispose();
   assert.equal(b.handles.disclosure.state, 'stopped');
   const readded = b.kernel.plugin(disclosureGatePlugin);
