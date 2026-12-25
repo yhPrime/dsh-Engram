@@ -1,4 +1,4 @@
-// plan: K5a index-engine adversarial coverage: 9-method frozen contract, upsert snapshot/validation,
+// plan: K5a index-engine adversarial coverage: 16-method frozen contract, upsert snapshot/validation,
 // replacement semantics, FTS5 special characters/Chinese/case folding, BM25 ordering and score
 // monotonicity [REGRESSION], filter boundaries, semantic namespace/threshold with an injected provider,
 // paused-no-lexical-fallback, RRF triple-only CandidateRefs and math, one-layer bidirectional
@@ -63,12 +63,15 @@ async function boot(t, options = {}) {
   };
 }
 
-test('index contract freezes nine methods, one switch and the exact plugin wiring', async (t) => {
+test('index contract freezes sixteen methods, one switch and the exact plugin wiring', async (t) => {
   const { index, switches } = await boot(t);
-  assert.deepEqual(INDEX_ENGINE_CONTRACT, { id: 'engram.index', version: '1.0.0' });
+  assert.deepEqual(INDEX_ENGINE_CONTRACT, { id: 'engram.index', version: '1.1.0' });
   assert.ok(Object.isFrozen(INDEX_ENGINE_CONTRACT));
-  assert.equal(INDEX_ENGINE_METHODS.length, 9);
-  assert.deepEqual([...INDEX_ENGINE_METHODS], ['upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical', 'searchSemantic', 'expandNeighbors', 'stats']);
+  assert.equal(INDEX_ENGINE_METHODS.length, 16);
+  assert.deepEqual([...INDEX_ENGINE_METHODS], [
+    'upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical', 'searchSemantic', 'expandNeighbors', 'stats',
+    'syncPending', 'syncNode', 'status', 'rebuildAndVerify', 'semanticObserve', 'semanticStep', 'semanticStatus',
+  ]);
   assert.ok(Object.isFrozen(INDEX_ENGINE_METHODS));
   assert.throws(() => { INDEX_ENGINE_METHODS.push('extra'); }, TypeError);
   assert.deepEqual(Object.getOwnPropertyNames(IndexEngine.prototype).sort(), ['constructor', ...INDEX_ENGINE_METHODS].sort());

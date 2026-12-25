@@ -22,6 +22,7 @@ import { writeGatePlugin } from '../../../system/write-gate/src/index.js';
 import { featureSwitchHubPlugin } from '../../../system/feature-switch-hub/src/index.js';
 import { embeddingLocalPlugin } from '../../embedding-local/src/index.js';
 import { INDEX_ENGINE_SERVICE, IndexEngine, IndexEngineError, indexEnginePlugin } from '../src/index.js';
+import { INDEX_ENGINE_METHODS } from 'engram-contracts';
 
 const CONSUMER = 'index-engine';
 const TYPE_IDS = ['memory.fact', 'experience.lesson', 'skill.entry'];
@@ -104,17 +105,18 @@ test('three domain types written through write-gate are immediately searchable w
   const b = await boot(farm, root);
   const { gate, index, store } = b;
 
-  // M1a API is an instance own, non-enumerable property; prototype stays the K5a nine methods.
+  // The M1a API lives on IndexEngine.prototype alongside the original K5a methods; the frozen contract lists all sixteen.
   for (const method of ['syncPending', 'syncNode', 'status', 'rebuildAndVerify']) {
     assert.equal(typeof index[method], 'function', method);
-    const descriptor = Object.getOwnPropertyDescriptor(index, method);
-    assert.ok(descriptor, method + ' is an own property');
+    assert.equal(Object.hasOwn(index, method), false, method + ' must not be an instance own property');
+    const descriptor = Object.getOwnPropertyDescriptor(IndexEngine.prototype, method);
+    assert.ok(descriptor, method + ' must be on the prototype');
     assert.equal(descriptor.enumerable, false, method + ' is non-enumerable');
-    assert.equal(descriptor.writable, false, method);
-    assert.equal(descriptor.configurable, false, method);
-    assert.equal(Object.hasOwn(IndexEngine.prototype, method), false, method + ' is not on the prototype yet');
+    assert.equal(descriptor.writable, true, method);
+    assert.equal(descriptor.configurable, true, method);
+    assert.equal(index[method], IndexEngine.prototype[method], method + ' resolves to the prototype method');
   }
-  assert.deepEqual(Object.getOwnPropertyNames(IndexEngine.prototype).sort(), ['constructor', 'upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical', 'searchSemantic', 'expandNeighbors', 'stats'].sort());
+  assert.deepEqual(Object.getOwnPropertyNames(IndexEngine.prototype).sort(), ['constructor', ...INDEX_ENGINE_METHODS].sort());
 
   const initial = index.status();
   assert.equal(initial.status, 'ready');

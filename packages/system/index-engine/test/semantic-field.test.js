@@ -1,7 +1,7 @@
 // plan M3a: Semantic Field core coverage. observe() is bounded/in-memory, snapshot hashes are
 // deterministic and reused, bare continuation keeps focus, empty semantics abstain, self-injected
-// sources are excluded, and indexEngine exposes the paused/ready transition via frozen-period own
-// properties without touching the K5a prototype/exports.
+// sources are excluded, and indexEngine exposes the paused/ready transition through its public
+// prototype methods without changing the package exports.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -538,11 +538,11 @@ test('truthy injection flags and explicit empty or non-string actorRole fail clo
   assert.equal(omitted.changed, true);
 });
 
-test('indexEngine exposes semantic own methods, unchanged prototype/exports, strict dependencies, and explicit paused state', async (t) => {
+test('indexEngine exposes semantic methods on the prototype, unchanged exports, strict dependencies, and explicit paused state', async (t) => {
   const expectedExports = ['INDEX_ENGINE_SERVICE', 'INDEX_SWITCHES', 'IndexEngine', 'IndexEngineError', 'indexEnginePlugin', 'registerIndexDefinition'].sort();
   assert.deepEqual(Object.keys(publicRoot).sort(), expectedExports);
   assert.equal(Object.hasOwn(publicRoot, 'SemanticField'), false);
-  assert.equal(INDEX_ENGINE_METHODS.length, 9);
+  assert.equal(INDEX_ENGINE_METHODS.length, 16);
   assert.deepEqual(Object.getOwnPropertyNames(IndexEngine.prototype).sort(), ['constructor', ...INDEX_ENGINE_METHODS].sort());
 
   const storeStub = { exec() {}, run() {}, all() {} };
@@ -559,13 +559,14 @@ test('indexEngine exposes semantic own methods, unchanged prototype/exports, str
   const { index, switches, store } = await boot(t);
   assert.ok(index, 'indexEngine service is provided when mandatory dependencies are available');
   for (const name of ['semanticObserve', 'semanticStep', 'semanticStatus']) {
-    const descriptor = Object.getOwnPropertyDescriptor(index, name);
-    assert.ok(descriptor, name + ' must be an own property');
+    assert.equal(Object.hasOwn(index, name), false, name + ' must not be an instance own property');
+    const descriptor = Object.getOwnPropertyDescriptor(IndexEngine.prototype, name);
+    assert.ok(descriptor, name + ' must be on the prototype');
     assert.equal(typeof descriptor.value, 'function', name);
     assert.equal(descriptor.enumerable, false, name + ' enumerable');
-    assert.equal(descriptor.writable, false, name + ' writable');
-    assert.equal(descriptor.configurable, false, name + ' configurable');
-    assert.equal(Object.hasOwn(IndexEngine.prototype, name), false, name + ' must not move to prototype during freeze');
+    assert.equal(descriptor.writable, true, name + ' writable');
+    assert.equal(descriptor.configurable, true, name + ' configurable');
+    assert.equal(index[name], IndexEngine.prototype[name], name + ' resolves to the prototype method');
   }
 
   const ready = index.semanticStatus();

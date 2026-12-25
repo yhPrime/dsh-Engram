@@ -1,6 +1,6 @@
 // plan: K5a package-boundary checks for engram-embedding-local and engram-index-engine:
 // manifests/LICENSE/README/files allowlists, local-only dependency closure, export surface,
-// per-file import boundary, frozen contracts (4 + 9 methods, K5_CONTRACTS deferred), real npm pack
+// per-file import boundary, frozen contracts (4 + 16 methods, K5_CONTRACTS), real npm pack
 // contents/metadata, extracted-tarball smoke with only the two K5a tarballs, root workspace /
 // lockfile / node_modules links and root test glob. No src is modified by this file.
 import test from 'node:test';
@@ -271,13 +271,16 @@ test('public K5a export surfaces resolve by package name, match by-path imports 
 
   const contracts = await import('engram-contracts');
   assert.deepEqual(contracts.EMBEDDING_LOCAL_CONTRACT, { id: 'engram.embedding.local', version: '1.0.0' });
-  assert.deepEqual(contracts.INDEX_ENGINE_CONTRACT, { id: 'engram.index', version: '1.0.0' });
+  assert.deepEqual(contracts.INDEX_ENGINE_CONTRACT, { id: 'engram.index', version: '1.1.0' });
   assert.ok(Object.isFrozen(contracts.EMBEDDING_LOCAL_CONTRACT));
   assert.ok(Object.isFrozen(contracts.INDEX_ENGINE_CONTRACT));
   assert.deepEqual([...contracts.EMBEDDING_LOCAL_METHODS], ['embed', 'embedMany', 'similarity', 'status']);
-  assert.deepEqual([...contracts.INDEX_ENGINE_METHODS], ['upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical', 'searchSemantic', 'expandNeighbors', 'stats']);
+  assert.deepEqual([...contracts.INDEX_ENGINE_METHODS], [
+    'upsert', 'remove', 'clear', 'rebuild', 'search', 'searchLexical', 'searchSemantic', 'expandNeighbors', 'stats',
+    'syncPending', 'syncNode', 'status', 'rebuildAndVerify', 'semanticObserve', 'semanticStep', 'semanticStatus',
+  ]);
   assert.equal(contracts.EMBEDDING_LOCAL_METHODS.length, 4);
-  assert.equal(contracts.INDEX_ENGINE_METHODS.length, 9);
+  assert.equal(contracts.INDEX_ENGINE_METHODS.length, 16);
   assert.ok(Object.isFrozen(contracts.EMBEDDING_LOCAL_METHODS));
   assert.ok(Object.isFrozen(contracts.INDEX_ENGINE_METHODS));
   assert.throws(() => { contracts.EMBEDDING_LOCAL_METHODS.push('extra'); }, TypeError);

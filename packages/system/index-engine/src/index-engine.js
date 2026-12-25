@@ -70,24 +70,24 @@ export class IndexEngine {
       backfillVectors: () => this.#backfillVectors(),
     });
     this.#semantic = new SemanticField();
-    // Frozen-period transition shape (M1a): the projector API lives on the instance as
-    // non-enumerable own properties so the K5a prototype/contract snapshot stays untouched until
-    // the contracts package is unfrozen and INDEX_ENGINE_METHODS can list the new methods.
-    Object.defineProperties(this, {
-      syncPending: { value: (options) => this.#syncPending(options), enumerable: false, writable: false, configurable: false },
-      syncNode: { value: (nodeId) => this.#syncNode(nodeId), enumerable: false, writable: false, configurable: false },
-      status: { value: () => this.#status(), enumerable: false, writable: false, configurable: false },
-      rebuildAndVerify: { value: () => this.#rebuildAndVerify(), enumerable: false, writable: false, configurable: false },
-      // Internal lifecycle hook for the plugin's best-effort startup catch-up. Kept as a
-      // non-enumerable own property so the frozen K5a prototype snapshot stays untouched.
-      reportStartupFailure: { value: (error) => this.#reportStartupFailure(error), enumerable: false, writable: false, configurable: false },
-      // M3a semantic-field core: same frozen-period transition shape as M1a. observe() stays
-      // available while retrieval.index is paused; step()/status() report the explicit pause.
-      semanticObserve: { value: (event) => this.#semantic.observe(event), enumerable: false, writable: false, configurable: false },
-      semanticStep: { value: (options) => this.#semanticStep(options), enumerable: false, writable: false, configurable: false },
-      semanticStatus: { value: () => this.#semanticStatus(), enumerable: false, writable: false, configurable: false },
+    // Internal lifecycle hook for the plugin's best-effort startup catch-up. Not part of the
+    // public contract: it stays a non-enumerable own property so it never appears in the
+    // INDEX_ENGINE_METHODS/prototype snapshot.
+    Object.defineProperty(this, 'reportStartupFailure', {
+      value: (error) => this.#reportStartupFailure(error),
+      enumerable: false, writable: false, configurable: false,
     });
   }
+
+  // Public contract surface (M5-1): the projector and semantic-field methods live on
+  // IndexEngine.prototype like the original K5a methods and are listed in INDEX_ENGINE_METHODS.
+  syncPending(options) { return this.#syncPending(options); }
+  syncNode(nodeId) { return this.#syncNode(nodeId); }
+  status() { return this.#status(); }
+  rebuildAndVerify() { return this.#rebuildAndVerify(); }
+  semanticObserve(event) { return this.#semantic.observe(event); }
+  semanticStep(options) { return this.#semanticStep(options); }
+  semanticStatus() { return this.#semanticStatus(); }
 
   #semanticStep(options) {
     if (!this.#switches.isEnabled('retrieval.index')) {
@@ -277,8 +277,8 @@ export class IndexEngine {
   }
 
   // ---------------------------------------------------------------------------
-  // M1a consistency slice: projector/checkpoint reconciliation. These four methods are own
-  // non-enumerable properties created in the constructor (see the frozen-period note there).
+  // M1a consistency slice: projector/checkpoint reconciliation. These four public methods live
+  // on IndexEngine.prototype (declared above) and are listed in INDEX_ENGINE_METHODS.
   // ---------------------------------------------------------------------------
 
   #removeDoc(nodeId) {
