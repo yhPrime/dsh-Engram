@@ -17,7 +17,9 @@ Service name `memoryPack`; plugin injects `writeGate`, `schemaRegistry`, `featur
 
 ## Type `memory.fact@1`
 
-`{ text (required, 1..4000), title? (1..120), theme? (1..120), tags? (<=16 strings, each 1..40), scope? (1..160), kind?: 'fact'|'preference'|'rule'|'procedure', confidence?: number 0..1 }`; `additionalProperties:false`. All nodes are created in `candidate`.
+`{ text (required, 1..4000), title? (1..120), theme? (1..120), tags? (<=16 strings, each 1..40), scope? (1..160), kind?: 'fact'|'preference'|'rule'|'procedure', confidence?: number 0..1, environment? (non-empty string 1..160), validFrom? / validUntil? (ISO-8601 date-time string with zone) }`; `additionalProperties:false`. All nodes are created in `candidate`.
+
+`environment`, `validFrom` and `validUntil` are an additive, backward-compatible widening of `memory.fact@1` (not a version bump): existing rows/capture calls stay valid, `schemaVersion` stays 1, and no migration or reindex is required. The validity window is half-open: recall requires `validFrom <= asOf < validUntil`; an omitted bound is unbounded. A present window must be parseable and satisfy `validFrom < validUntil` (`MEMORY_INVALID` on capture); direct gate payloads are also schema-checked. `scope` and `environment` are exact-match recall filters when supplied; omitted bounds/tags mean unrestricted. Runtime recall projection/filtering lives in `disclosure-gate` and `index-engine` (S2); memory-pack only accepts and stores the metadata.
 
 Lifecycle transitions:
 
@@ -30,7 +32,7 @@ Lifecycle transitions:
 
 ## API
 
-- `capture({text,title?,theme?,tags?,scope?,kind?,confidence?,actor?,reason?})` → candidate node. Unknown fields are `MEMORY_INVALID`; schema issues surface as `WRITE_VALIDATION_FAILED`; `actor` defaults to `memory-pack`.
+- `capture({text,title?,theme?,tags?,scope?,kind?,confidence?,environment?,validFrom?,validUntil?,actor?,reason?})` → candidate node. Unknown fields and unparseable/inverted validity windows are `MEMORY_INVALID`; other schema issues surface as `WRITE_VALIDATION_FAILED`; `actor` defaults to `memory-pack`.
 - `get(nodeId)`; `list({state?,theme?,kind?,limit?})` return `memory.fact` nodes (non-memory ids are `MEMORY_WRONG_TYPE`; missing → `MEMORY_NODE_NOT_FOUND`).
 - `promote({nodeId,expectedRevision,reviewer,note?})` — candidate→active. Reviewer is required and an `approve` review is written in the same transaction as the transition.
 - `reject({nodeId,expectedRevision,reviewer,note?})` — candidate→rejected with `reject` review.

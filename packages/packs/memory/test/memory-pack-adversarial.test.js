@@ -104,7 +104,7 @@ test('memory.fact@1 definition and all six switches are deeply frozen, canonical
   });
   assert.deepEqual(MEMORY_TYPE_DEFINITION.schema.required, ['text']);
   assert.equal(MEMORY_TYPE_DEFINITION.schema.additionalProperties, false);
-  assert.deepEqual(Object.keys(MEMORY_TYPE_DEFINITION.schema.properties), ['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence']);
+  assert.deepEqual(Object.keys(MEMORY_TYPE_DEFINITION.schema.properties), ['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence', 'environment', 'validFrom', 'validUntil']);
   assert.deepEqual(MEMORY_TYPE_DEFINITION.schema.properties.kind, { enum: ['fact', 'preference', 'rule', 'procedure'] });
   assert.deepEqual(MEMORY_TYPE_DEFINITION.schema.properties.confidence, { type: 'number', minimum: 0, maximum: 1 });
   assert.equal(MEMORY_TYPE_DEFINITION.schema.properties.text.maxLength, 4000);
