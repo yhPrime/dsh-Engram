@@ -163,7 +163,7 @@ function resultFor(report, candidateId) {
 test('plugin publishes the frozen-period own service surface, exact injections, optional autoProduction and default switch', async (t) => {
   assert.equal(graphOrganizePlugin.name, 'graph-organize');
   assert.deepEqual(graphOrganizePlugin.inject, ['writeGate', 'gamGraph', 'governance', 'schemaRegistry', 'sqliteStore', 'featureSwitches']);
-  assert.deepEqual(graphOrganizePlugin.optional, ['autoProduction', 'embeddingLocal']);
+  assert.deepEqual(graphOrganizePlugin.optional, ['autoProduction', 'embeddingLocal', 'backgroundJobs']);
   assert.equal(GRAPH_ORGANIZE_SERVICE, 'graphOrganize');
   assert.equal(GraphOrganizeRuntime, GraphOrganizer);
   assert.equal(DEFAULT_POLICY_VERSION, 'graph-organize-v0');

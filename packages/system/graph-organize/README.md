@@ -420,8 +420,9 @@ with `enabled: true`, `sourceAvailable: false`, `code: 'GRAPH_ORGANIZE_NO_SOURCE
 
 ### `expireDue({ now?, limit? }?)`
 
-Own, synchronous, bounded TTL sweep for already-active nodes; it is **not** a scheduler and adds
-no timer/startup hook/background job. Input accepts only optional `now` (finite numeric
+Own, synchronous, bounded TTL sweep for already-active nodes; the method itself adds **no**
+timer/startup hook. M5-5 exposes this unchanged method only as the optional background-jobs
+handler `graph-organize.expire-due` when the late-bound `backgroundJobs` service is available. Input accepts only optional `now` (finite numeric
 timestamp or parseable ISO date string; default current clock) and `limit` (integer
 `1..maxLimit`; default `defaultLimit`). Invalid input throws `GRAPH_ORGANIZE_INVALID`. While
 `graph.organize` is off it returns a paused shape (`status/state:'paused'`, `enabled:false`,
@@ -513,9 +514,12 @@ rebuild.
   carried evidence/outcomes for active replacements, supersede context/review on old nodes,
   and the read-only `supersedeChain` explanation. The gate port remains the existing own
   property/frozen-period shape (not a contracts/prototype migration).
+- M5-5 adds the optional late-bound `backgroundJobs` consumer dependency (`optional: ['autoProduction', 'embeddingLocal', 'backgroundJobs']`). The plugin registers `graph-organize.expire-due` with `intervalMs:60000`, first due one interval after registration; the scheduler owns cadence/job lease/retry/statistics and the handler merely calls the existing `expireDue({})`. `graph.organize` off yields a successful job with paused sweep stats; thrown sweep/DB errors propagate to the scheduler. The package still adds no timer and no public method/export; only `backgroundJobs`/`autoProduction` optional arrival controls registration.
 - M4 S2 adds own `expireDue` TTL sweep, optional `embeddingLocal` semantic dedupe with fail-closed
   fallback, and consumes the additive `memory.fact@1`/`experience.lesson@1` validity/environment
   metadata (backward-compatible widening, still schemaVersion 1). Retrieval projection/filtering
   lives in `index-engine`/`disclosure-gate`. Skill deterministic gating remains blocked by the
-  dirty/frozen skill pack (K8c17); no skill schema is registered by this package. No scheduler,
-  timer or startup job is added; auto-production is not invoked by the sweep.
+  dirty/frozen skill pack (K8c17); no skill schema is registered by this package. M4 S2 itself
+  added no scheduler, timer or startup job; M5-5 later registers the existing sweep as the
+  optional `graph-organize.expire-due` background job without adding a timer here.
+  auto-production is not invoked by the sweep.
