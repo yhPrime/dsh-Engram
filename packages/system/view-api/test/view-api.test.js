@@ -173,9 +173,10 @@ test('skillManager nodeId returns read-only detail metadata, history, reviews an
   const result = b.views.skillManager({ nodeId: sd.id });
   assert.equal(result.total, 1); assert.equal(result.detail.id, sd.id); assert.equal(result.detail.state, 'active'); assert.equal(result.detail.revision, active.revision);
   assert.equal(result.detail.whenToUse, 'When a skill needs review'); assert.deepEqual(result.detail.tags, ['ui', 'detail']); assert.equal(result.detail.userInvocable, false); assert.equal(result.detail.disableModelInvocation, null);
+  assert.ok(result.detail.files.every((file) => ['document', 'script', 'reference', 'other'].includes(file.role)));
   assert.equal(result.detail.body, undefined, 'detail metadata never carries body'); assert.equal(JSON.stringify(result).includes('DETAIL_SECRET_BODY'), false);
   assert.ok(result.detail.actions.includes('revise')); assert.ok(result.detail.actions.includes('deprecate')); assert.ok(result.detail.history.length >= 2); assert.equal(result.detail.reviews.length, 1); assert.equal(result.detail.reviews[0].reviewer, 'detail-reviewer'); assert.equal(result.detail.reviews[0].decision, 'approve');
-  assert.ok(result.detail.files.some((file) => file.path === 'SKILL.md'));
+  const manifestFile = result.detail.files.find((file) => file.path === 'SKILL.md'); assert.ok(manifestFile); assert.equal(manifestFile.role, 'document'); assert.equal(list.items[0].files[0].role, 'document');
   result.detail.history.length = 0; result.detail.reviews.length = 0; const again = b.views.skillManager({ nodeId: sd.id }); assert.ok(again.detail.history.length >= 2); assert.equal(again.detail.reviews.length, 1);
   const draft = b.skill.draft({ name: 'Draft Revise', description: 'draft editable', body: 'draft body' }); assert.deepEqual(b.views.skillManager({ nodeId: draft.id }).detail.actions, ['activate', 'revise', 'retire']);
   assert.throws(() => b.views.skillManager({ nodeId: 'missing-skill' }), vErr('VIEW_NOT_FOUND'));
