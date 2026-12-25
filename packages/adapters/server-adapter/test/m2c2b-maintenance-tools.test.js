@@ -9,7 +9,7 @@ import { createEngramRuntime } from '../../dsh-engram/src/index.js';
 const DEFAULT_IDS = [
   'sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub',
   'memory-pack', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
-  'auto-production', 'graph-organize', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
+  'auto-production', 'graph-organize', 'background-jobs', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
 ];
 const BASE_TOOLS = ['engram_find', 'engram_open', 'engram_read', 'engram_feedback'];
 const MAINTENANCE_TOOLS = ['engram_remember', 'engram_correct', 'engram_forget'];
@@ -29,7 +29,7 @@ const snapshot = (store) => Object.fromEntries([
   'governance_sources', 'governance_evidence', 'governance_reviews', 'governance_feedback', 'engram_graph_organize_items', 'engram_graph_organize_audit',
 ].map((table) => [table, count(store, table)]));
 
-test('real 20-plugin runtime: engram_remember -> active + find visible, engram_correct same key -> supersede, engram_forget -> retired + find gone; replay adds no writes', async (t) => {
+test('real 21-plugin runtime: engram_remember -> active + find visible, engram_correct same key -> supersede, engram_forget -> retired + find gone; replay adds no writes', async (t) => {
   const rt = await boot(t);
   const a = rt.services.serverAdapter;
   const store = rt.services.sqliteStore;
