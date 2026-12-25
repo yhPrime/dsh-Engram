@@ -21,6 +21,18 @@ Plugin: `skillPackPlugin` → service `skillPack`; injects `writeGate`, `schemaR
 
 All write methods snapshot their input object once at entry. `expectedRevision` is enforced by writeGate; stale → `WRITE_REVISION_CONFLICT`. Unknown fields on write methods are rejected.
 
+## Deterministic static gate (S4-1)
+
+`assessGate({nodeId})` is a read-only, non-enumerable own method on each `SkillPack` instance (`non-writable`, `non-configurable`). It is the frozen-period gate port, not an addition to the 13-method `engram.skill` contract table or the package export surface. It never activates a skill: `activate` keeps its explicit reviewer path and lifecycle transitions are unchanged. The gate does not consult feature switches, so reads work with switches off.
+
+Policy version `skill-gate-v1` returns a deep-frozen verdict `{decision:'active'|'dormant', reasons:[...], policyVersion:'skill-gate-v1', checks:{structure,resources,security,execution:'not-run'}}`. `decision:'active'` only means the draft passed this static eligibility check; `'dormant'` means fail-closed (including malformed input or an unavailable dependency). `checks` values are `pass`, `fail` or `not-run`; `execution` is always `not-run`. `reasons` are stable dot-separated codes and never contain raw text, secrets or exception messages.
+
+1. **structure**: node exists, is `skill.entry@1`, is in `draft`, passes schema validation; the manifest is 1..64 entries with safe, case-insensitively unique paths in canonical sorted order, includes root `SKILL.md`, and its `revHash` matches. `SKILL.md` uses the shared strict frontmatter parser; unknown fields/`metadata`, mismatched frontmatter metadata, empty bodies and invalid fields are dormant.
+2. **resources**: each manifest path is read only through `SkillContentStore.readFileBounded` (never an arbitrary path), within 256 KiB per file, with symlink/junction/realpath-version checks, exact size and SHA-256 verification, strict UTF-8 text decoding, and rejection of NUL/C0/C1 control characters and known binary extensions. Missing, corrupted, oversized or non-text files are dormant. Content trees for IDs the store cannot address (for example `auto:` candidate IDs containing `:`) fail closed.
+3. **security**: bounded static deny-list scan of decoded text (NFKC-normalized): destructive filesystem commands, download-and-execute pipes, encoded/dynamic execution, privilege escalation, persistence, credential access/exfiltration, reverse shells, path traversal, out-of-bounds writes, hidden bidi/zero-width formatting, and prompt-injection/system-or-developer instruction markers. Any hit is dormant with a stable `security.*` reason. This is a conservative precondition, not a complete malware detector; a passed verdict does not replace independent review.
+
+The gate is strictly read-only: it never imports, evaluates, executes or installs skill scripts, never calls hooks, and never writes files, database rows or graph state. A script being present or readable is not evidence that it ran. Policy gaps and calibration belong to later frozen-period work; this slice only exposes the gate port.
+
 ## Type `skill.entry@1`
 
 Fields: name (1..80), description (1..500), whenToUse (1..1000 optional), tags (≤16 ×1..40 optional), disableModelInvocation? boolean, userInvocable? boolean, revHash (64 lowercase hex), files (1..64 × {path, sha256, size}); additionalProperties false. Initial state draft.

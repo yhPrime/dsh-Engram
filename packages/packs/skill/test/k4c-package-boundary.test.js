@@ -24,7 +24,7 @@ import { SKILL_TYPE_DEFINITION, SKILL_TYPE_ID } from '../src/index.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/packs/skill', name: 'engram-skill-pack', version: '0.1.0-k4.0', src: ['errors.js', 'external-skills.js', 'index.js', 'plugin.js', 'skill-content.js', 'skill-markdown.js', 'skill-pack.js'] };
+const ITEM = { dir: 'packages/packs/skill', name: 'engram-skill-pack', version: '0.1.0-k4.0', src: ['errors.js', 'external-skills.js', 'index.js', 'plugin.js', 'skill-content.js', 'skill-gate.js', 'skill-markdown.js', 'skill-pack.js'] };
 const DEPENDENCIES = {
   'engram-content-fs': '0.1.0-k1.0',
   'engram-contracts': '0.1.0-k1.0',
@@ -234,8 +234,9 @@ test('shipped K4c sources stay inside the package with the allowlisted import bo
     'external-skills.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: ['./skill-markdown.js'] },
     'plugin.js': { builtins: ['node:util'], bare: [], relative: ['./skill-pack.js'] },
     'skill-content.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: ['./errors.js'] },
+    'skill-gate.js': { builtins: [], bare: [], relative: ['./skill-content.js', './skill-markdown.js'] },
     'skill-markdown.js': { builtins: [], bare: [], relative: [] },
-    'skill-pack.js': { builtins: ['node:crypto'], bare: [], relative: ['./errors.js', './skill-content.js', './skill-markdown.js'] },
+    'skill-pack.js': { builtins: ['node:crypto'], bare: [], relative: ['./errors.js', './skill-content.js', './skill-gate.js', './skill-markdown.js'] },
   };
   const srcRoot = path.join(rootOf(ITEM), 'src');
   for (const rel of ITEM.src) {
@@ -270,7 +271,7 @@ test('public K4c export surface resolves by package name, matches by-path import
   const byPath = await import(pathToFileURL(path.join(rootOf(ITEM), 'src', 'index.js')).href);
   assert.deepEqual(Object.keys(mod).sort(), Object.keys(byPath).sort());
   for (const key of Object.keys(mod)) assert.equal(mod[key], byPath[key], 'export identity: ' + key);
-  for (const deep of ['src/index.js', 'src/skill-pack.js', 'src/skill-content.js', 'src/plugin.js', 'src/errors.js', 'package.json']) {
+  for (const deep of ['src/index.js', 'src/skill-pack.js', 'src/skill-content.js', 'src/skill-gate.js', 'src/plugin.js', 'src/errors.js', 'package.json']) {
     await assert.rejects(() => import(ITEM.name + '/' + deep), (error) => error && error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED', 'deep import ' + deep);
   }
   assert.equal(mod.SKILL_PACK_SERVICE, 'skillPack');

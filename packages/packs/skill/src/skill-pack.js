@@ -5,6 +5,7 @@ import { SkillPackError } from './errors.js';
 export { SkillPackError } from './errors.js';
 import { SkillContentStore, buildManifest, revHashOf, sha256Bytes, validateSkillFile, skillFileRole, SKILL_TEXT_MAX_BYTES } from './skill-content.js';
 import { parseSkillMarkdown } from './skill-markdown.js';
+import { assessSkillGate } from './skill-gate.js';
 
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -133,6 +134,14 @@ export class SkillPack {
     this.#gate = gate; this.#schemas = schemaRegistry; this.#graph = graph; this.#governance = governance;
     this.#switches = switches; this.#store = store;
     this.#content = new SkillContentStore({ dataRoot: root });
+    // S4-1 read-only gate port. Kept as an own non-enumerable property until a later
+    // versioned contract migration: the 13-method prototype/public export surface stays frozen.
+    Object.defineProperties(this, {
+      assessGate: {
+        value: (context) => assessSkillGate(context, { typeId: SKILL_TYPE_ID, schemaVersion: SKILL_SCHEMA_VERSION, graph: this.#graph, schemas: this.#schemas, content: this.#content }),
+        enumerable: false, writable: false, configurable: false,
+      },
+    });
   }
 
   #requireFeature(id) {
