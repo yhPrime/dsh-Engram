@@ -29,18 +29,58 @@ function raceHotFlush(promise, timeoutMs) {
 // M2c-2a/M6-3: getRuntime() exposes the ready runtime. Hot capture is additive and bounded.
 // Production disclosure is semanticCard-only: observe the real user event first, then let the
 // runtime disclosure gate decide and charge. No legacy propose fallback is called by the host.
-export const DSH_AUDIT_CONTEXT_EPOCH = 'dsh-session-v1';
-function hostAuditContext(input) {
+export const DSH_COMPACTION_EPOCH_PREFIX = 'dsh-compaction-v1:';
+function validHostId(value) {
+  return typeof value === 'string' && value.trim().length > 0 && [...value.trim()].length <= 256 && !/[\u0000-\u001F\u007F]/.test(value);
+}
+function normalizedHostId(value) { return validHostId(value) ? value.trim() : null; }
+function agentSessionId(agent) {
+  if (!agent || typeof agent !== 'object' || !validHostId(agent.id)) return null;
+  const session = agent.session;
+  return session && typeof session === 'object' && validHostId(session.id) ? normalizedHostId(session.id) : normalizedHostId(agent.id);
+}
+// M7-S3b: in-memory per-session epoch source. Only a successful compaction/end with a stable id advances.
+export function createCompactionEpochTracker() {
+  const sessions = new Map();
+  const countFor = (sessionId) => {
+    const id = normalizedHostId(sessionId);
+    return id === null ? 0 : (sessions.get(id)?.count ?? 0);
+  };
+  return Object.freeze({
+    observe(session, event) {
+      try {
+        const sessionId = session && typeof session === 'object' ? normalizedHostId(session.id) : null;
+        if (sessionId === null || !event || typeof event !== 'object' || event.type !== 'compaction/end') return false;
+        const data = event.data;
+        if (!data || typeof data !== 'object' || data.error) return false;
+        const compactionId = typeof data.compactionId === 'string' && data.compactionId.trim().length > 0 ? data.compactionId.trim() : null;
+        if (compactionId === null) return false;
+        let state = sessions.get(sessionId);
+        if (!state) { state = { count: 0, seen: new Set() }; sessions.set(sessionId, state); }
+        if (state.seen.has(compactionId)) return false;
+        state.seen.add(compactionId);
+        state.count += 1;
+        return true;
+      } catch { return false; }
+    },
+    countFor,
+    epochFor(sessionId) { return DSH_COMPACTION_EPOCH_PREFIX + String(countFor(sessionId)); },
+  });
+}
+function hostAuditContext(input, compactionTracker) {
   const agent = input && typeof input === 'object' ? input.agent : null;
   const turn = input && typeof input === 'object' ? input.turn : undefined;
   if (!agent || typeof agent !== 'object') return null;
-  if (typeof agent.id !== 'string' || agent.id.trim().length === 0 || [...agent.id.trim()].length > 256 || /[\u0000-\u001F\u007F]/.test(agent.id)) return null;
+  const sessionId = agentSessionId(agent);
+  if (sessionId === null) return null;
   if (!Number.isSafeInteger(turn) || turn < 0) return null;
-  return Object.freeze({ sessionId: agent.id.trim(), turnId: String(turn), contextEpoch: DSH_AUDIT_CONTEXT_EPOCH });
+  const count = compactionTracker && typeof compactionTracker.countFor === 'function' ? compactionTracker.countFor(sessionId) : 0;
+  return Object.freeze({ sessionId, turnId: String(turn), contextEpoch: DSH_COMPACTION_EPOCH_PREFIX + String(count) });
 }
 export function createPreStepHandler({
   createUserMessage, logger = null,
   getRuntime = null, hotFlushTimeoutMs = DEFAULT_HOT_FLUSH_TIMEOUT_MS, now = Date.now, auditContexts = null,
+  compactionTracker = null,
 }) {
   if (typeof createUserMessage !== 'function') throw new TypeError('pre-step handler needs createUserMessage');
   const seen = new WeakMap();
@@ -125,18 +165,19 @@ export function createPreStepHandler({
     const { agent, messages } = input ?? {};
     const decision = await next();
     if (!decision || decision.kind === 'reject') return decision;
-    const audit = hostAuditContext(input);
+    const audit = hostAuditContext(input, compactionTracker);
     if (audit !== null && agent && typeof agent === 'object') contexts.set(agent, audit);
     const last = lastUserMessage(messages);
     if (!last) return decision;
     await captureHot(agent, last, input);
     if (audit === null || !agent || typeof agent !== 'object') return decision;
-    if (seen.get(agent) === last) return decision;
+    const previouslySeen = seen.get(agent);
+    if (previouslySeen && previouslySeen.message === last && previouslySeen.epoch === audit.contextEpoch) return decision;
     let injected;
     try { injected = await injectSemantic(agent, last, input, audit); }
     catch (error) { warn('dsh-engram pre-step disclosure failed', error); return decision; }
     if (!Array.isArray(injected) || injected.length === 0) return decision;
-    seen.set(agent, last);
+    seen.set(agent, { message: last, epoch: audit.contextEpoch });
     return { ...decision, messages: [...(Array.isArray(decision.messages) ? decision.messages : []), ...injected] };
   };
 }

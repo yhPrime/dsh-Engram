@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ServerAdapter } from 'engram-server-adapter';
 import { createEngramRuntime } from './src/index.js';
-import { createPreStepHandler, createDshSessionCompletionSource, createDshLlmSleepExtractor } from './host-hooks.js';
+import { createPreStepHandler, createDshSessionCompletionSource, createDshLlmSleepExtractor, createCompactionEpochTracker } from './host-hooks.js';
 import { createEngramSkillProvider } from './host-skill-provider.js';
 import { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState } from './external-skill-manager.js';
 export { externalStateFor, executeExternalSkillCommand, isExternalSkillAction, ExternalSkillError, EXTERNAL_SKILL_ACTIONS, readExternalState, writeExternalState };
@@ -299,9 +299,10 @@ export function createHostPlugin({ defineTool, createUserMessage, isAgentLoopReq
           return explicitSkillProvider;
         });
       }
+      const compactionTracker = createCompactionEpochTracker();
       const preStep = createPreStepHandler({
         getRuntime: async () => readyRuntime,
-        createUserMessage, logger: ctx.logger, auditContexts: agentAuditContexts,
+        createUserMessage, logger: ctx.logger, auditContexts: agentAuditContexts, compactionTracker,
       });
       ctx.on('agent/pre-step', async (payload, next) => {
         try { invalidateSkillCache?.(); } catch { /* provider cache invalidation is best-effort */ }
@@ -317,6 +318,10 @@ export function createHostPlugin({ defineTool, createUserMessage, isAgentLoopReq
           const gate = liveRuntime && liveRuntime.services ? liveRuntime.services.disclosureGate : null;
           if (gate && typeof gate.recordSemanticCardDelivered === 'function') gate.recordSemanticCardDelivered(message.id);
         } catch (error) { ctx.logger?.warn?.('dsh-engram delivered observer failed', error); }
+      });
+      ctx.on('session/event', (session, event) => {
+        try { compactionTracker.observe(session, event); }
+        catch (error) { ctx.logger?.warn?.('dsh-engram compaction epoch observer failed', error); }
       });
       ctx.on('llm/stream', (options, next) => {
         try {

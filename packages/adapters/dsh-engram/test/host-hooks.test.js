@@ -39,7 +39,7 @@ test('semanticCard-only: observe then card then bind, append each ok/injected me
   assert.notEqual(out, decision); assert.equal(out.startsRequestSeries, true); assert.equal(out.messages.length, 3); assert.equal(out.messages[0], messages[0]);
   assert.deepEqual(trace.map((entry) => entry[0]), ['observe', 'card', 'bind']);
   assert.equal(trace[0][1].text, 'query text'); assert.equal(trace[0][1].kind, 'user.message'); assert.equal(trace[0][1].actorRole, 'user'); assert.equal(trace[0][1].sourceKind, 'conversation');
-  assert.deepEqual(trace[1][1], { sessionId: 'a', turnId: '2', contextEpoch: 'dsh-session-v1' }); assert.equal(Object.isFrozen(trace[1][1]), true);
+  assert.deepEqual(trace[1][1], { sessionId: 'a', turnId: '2', contextEpoch: 'dsh-compaction-v1:0' }); assert.equal(Object.isFrozen(trace[1][1]), true);
   assert.deepEqual(trace[2], ['bind', 'card-1', ['injected-1', 'injected-2']]);
   assert.equal(made.length, 2); assert.deepEqual(made[0], { content: [{ type: 'text', text: 'fixed source text' }], source: { kind: DISCLOSURE_SOURCE_KIND, form: 'notice', summary: 'Engram disclosure references' } });
   assert.equal(made[1].content[0].text, 'second'); assert.equal(out.messages[1].id, 'injected-1'); assert.equal(out.messages[2].id, 'injected-2'); assert.equal(decision.messages.length, 1);

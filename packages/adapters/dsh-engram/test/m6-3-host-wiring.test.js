@@ -89,15 +89,15 @@ test('S1 audit cache uses frozen host identity on every non-reject pre-step, inc
   }
   const agent = { id: 'valid-agent' }; const d = { kind: 'continue', messages: [msg] };
   assert.equal((await h({ agent, turn: 0, messages: [msg] }, async () => d)).messages.length, 1);
-  const first = contexts.get(agent); assert.deepEqual(first, { sessionId: 'valid-agent', turnId: '0', contextEpoch: 'dsh-session-v1' }); assert.equal(Object.isFrozen(first), true);
+  const first = contexts.get(agent); assert.deepEqual(first, { sessionId: 'valid-agent', turnId: '0', contextEpoch: 'dsh-compaction-v1:0' }); assert.equal(Object.isFrozen(first), true);
   const toolStep = { kind: 'continue', messages: [] }; assert.equal(await h({ agent, turn: 3, messages: [] }, async () => toolStep), toolStep);
-  const next = contexts.get(agent); assert.deepEqual(next, { sessionId: 'valid-agent', turnId: '3', contextEpoch: 'dsh-session-v1' }); assert.equal(calls, 1, 'empty tool-continuation only refreshes context');
+  const next = contexts.get(agent); assert.deepEqual(next, { sessionId: 'valid-agent', turnId: '3', contextEpoch: 'dsh-compaction-v1:0' }); assert.equal(calls, 1, 'empty tool-continuation only refreshes context');
   const reject = { kind: 'reject' }; assert.equal(await h({ agent, turn: 9, messages: [msg] }, async () => reject), reject); assert.equal(contexts.get(agent), next, 'reject cannot refresh context');
 });
 
 const MEMORY = 'Hyperion launch protocol requires the brass telescope';
 const QUERY = 'Hyperion launch protocol';
-const AUDIT_EPOCH = 'dsh-session-v1';
+const AUDIT_EPOCH = 'dsh-compaction-v1:0';
 async function bootHost(t, { mainLoopPredicate = null } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-m63-host-'));
   const seed = await createEngramRuntime({ dataRoot: root });
