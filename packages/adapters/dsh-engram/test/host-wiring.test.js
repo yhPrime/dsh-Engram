@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { createHash } from 'node:crypto';
+import os from 'node:os';
 import { createEngramRuntime } from '../src/index.js';
 import { createHostPlugin, createCommandHandler, createViewResource, createExternalDisclosurePort, readExternalDigestState, ENGRAM_VIEW_PATH, ENGRAM_COMMAND_PATH } from '../host-plugin-core.js';
-const TMP = 'C:\\Users\\yh\\AppData\\Local\\Temp';
+const TMP = os.tmpdir();
 function userMessage(id,text){return {id,role:'user',source:{kind:'user'},content:[{type:'text',text}]};}
 test('host wiring core registers 5 tools and real T0 -> T1 -> T2/T3 via actual disclosure gate', async (t) => {
   const root=fs.mkdtempSync(path.join(TMP,'engram-k8c2-wiring-'));

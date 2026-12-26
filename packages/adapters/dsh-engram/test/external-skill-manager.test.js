@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { createEngramRuntime } from '../src/index.js';
+import os from 'node:os';
 import { readExternalState, writeExternalState, externalStateFor, executeExternalSkillCommand } from '../external-skill-manager.js';
-const TMP = 'C:\\Users\\yh\\AppData\\Local\\Temp';
+const TMP = os.tmpdir();
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(TMP, 'engram-ext-life-'));
   const extRoot = path.join(root, 'external'); const sf = path.join(root, 'external-skill-state.json');
