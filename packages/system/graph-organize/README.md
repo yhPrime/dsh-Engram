@@ -1,25 +1,18 @@
-# engram-graph-organize · M2b-1
+# engram-graph-organize
 
-M2b-1 graph-governance core for Engram v5. The package consumes candidates persisted by
+Graph-governance core for Engram v5. The package consumes candidates persisted by
 `engram-auto-production` (`engram_auto_candidates`), validates and organizes them, and writes
 the resulting GAM nodes/edges, governance evidence/reviews and index projection through the
 shared write path.
 
-Scope of this slice:
+Scope:
 
 - It is a mechanism package, not a domain pack. It never imports `engram-memory-pack`,
   `engram-experience-pack` or `engram-skill-pack`, and it contains no hard-coded memory type
   list or promotion thresholds. Target type definitions come from the injected
   `schemaRegistry`; promotion policy comes from the injected `thresholdProvider`.
-- It does not connect to or modify the frozen skill pack (K8c17). If no schema definition is
-  registered for a candidate kind (for example `skill` while the skill pack is frozen and not
-  mounted), that candidate is recorded as `skipped` with
-  `GRAPH_ORGANIZE_TYPE_UNAVAILABLE`; no skill node is written.
-- 151-backlog replay is M4, not this package. There is no automatic scheduler, startup replay
-  or host wiring here; callers invoke `organize` / `organizeCandidate`.
-- It is not added to the default `dsh-engram` assembly in this task. Root
-  `package-lock.json`, workspace manifests/ledgers and frozen contract documents are outside
-  this package's write scope; see **Contract lag** below.
+- It does not connect to or modify the skill pack. If no schema definition is registered for a candidate kind (for example `skill` when the skill pack is not mounted), that candidate is recorded as `skipped` with `GRAPH_ORGANIZE_TYPE_UNAVAILABLE`; no skill node is written.
+- The organizer is invoked on demand via `organize` / `organizeCandidate`; it owns no automatic candidate scheduler or startup replay. With optional `backgroundJobs` it only registers the due-expiry sweep described below.
 
 ## Service
 
@@ -27,7 +20,7 @@ Scope of this slice:
 
 ```js
 inject: ['writeGate', 'gamGraph', 'governance', 'schemaRegistry', 'sqliteStore', 'featureSwitches'],
-optional: ['autoProduction', 'embeddingLocal'],
+optional: ['autoProduction', 'embeddingLocal', 'backgroundJobs'],
 ```
 
 `autoProduction` and `embeddingLocal` are looked up live on every use, so either may arrive
@@ -36,10 +29,8 @@ instead construct `GraphOrganizer` directly with either as a service object, a g
 returning the service, or `null`. Missing `embeddingLocal` never blocks exact dedupe or
 organizing; it only disables the optional semantic-dedupe pass (fail-closed).
 
-The provided service is named `GRAPH_ORGANIZE_SERVICE` (`'graphOrganize'`). In the
-Frozen-period transition shape it exposes five **own** non-enumerable, non-writable,
-non-configurable methods: `organize`, `organizeCandidate`, `status`, `supersedeChain` and
-`expireDue`.
+The provided service is named `GRAPH_ORGANIZE_SERVICE` (`'graphOrganize'`).
+It exposes five **own** non-enumerable, non-writable, non-configurable methods: `organize`, `organizeCandidate`, `status`, `supersedeChain` and `expireDue`.
 `GraphOrganizer.prototype` has only `constructor`; `GraphOrganizeRuntime` is an alias of
 `GraphOrganizer`. Internal helpers are private fields, not enumerable public surface.
 
@@ -52,7 +43,7 @@ The feature switch is `GRAPH_ORGANIZE_SWITCH_ID` (`'graph.organize'`), owned by
   (`status: 'paused'`, `enabled: false`, `code: 'GRAPH_ORGANIZE_FEATURE_DISABLED'`) before
   touching the store, candidates, governance or a threshold provider — zero side effects;
 - re-enabling creates the organizer's private tables lazily on the next enabled call.
-This is the frozen-period zero-side-effects / 零副作用 contract for `graph.organize`.
+This is the zero-side-effects / 零副作用 contract for `graph.organize`.
 
 If `graph.organize` is enabled but `autoProduction` is absent, or its candidates table does
 not exist, `organize` and `organizeCandidate` return
@@ -168,7 +159,7 @@ hard-coded promotion rule:
 
 ## Candidate resolution and validation
 
-Candidates are read from the M2a table `engram_auto_candidates`. Candidate ids are processed
+Candidates are read from the auto-production table `engram_auto_candidates`. Candidate ids are processed
 in deterministic order (`created_at`, then insertion row order). `organize({ limit })` takes an
 optional integer from `1..maxLimit` (default `20`, max `100`); it snapshots pending candidates
 before processing so a failed candidate is attempted at most once per call and stays pending.
@@ -191,7 +182,7 @@ Each candidate goes through all of these before any GAM write:
    date/time: rollover strings such as `2026-02-30T00:00:00Z`, timezone-less or date-only
    strings, and out-of-range hours/minutes/seconds/offsets are rejected (no silent
    `Date.parse` shifting). Finite numeric millisecond timestamps remain accepted for
-   compatibility. `memory.fact@1` / `experience.lesson@1` now admit these optional fields
+   compatibility. `memory.fact@1` / `experience.lesson@1` admit these optional fields
    (additive widening); validity windows are half-open and non-empty, and an invalid,
    inverted or zero-width window (`validFrom >= validUntil`) is rejected with
    `GRAPH_ORGANIZE_VALIDITY_INVALID` before any GAM write.
@@ -288,10 +279,10 @@ All writes for one candidate are inside one outer `sqliteStore.transaction(...)`
 
 - the organizer ledger row and append-only audit rows;
 - `writeGate.submit` calls for `node.create`, every `node.transition`, and `edge.create`;
-  mutation hooks therefore run inside the same transaction and the M1a index projection
+  mutation hooks therefore run inside the same transaction and the incremental index projection
   (`indexEngine.syncPending()` registered on write gate) is committed or rolled back with
-  the domain rows. This package does not import or call the index engine, and tests never
-  call manual `rebuild`/`syncPending` (no manual index rebuild);
+  the domain rows. This package does not import or call the index engine; projection follows
+  the outbox incrementally (no manual index rebuild);
 - governance source/evidence/feedback/review writes.
 
 Node ids are deterministic: `auto:<candidateId>`. Command ids are deterministic too, for
@@ -331,7 +322,7 @@ id, node id, from/to state, decision, reviewer, rules/evidence JSON and detail J
 
 ### Organizer tables
 
-Tables are created lazily only when the switch is on and the M2a source exists (names prefixed
+Tables are created lazily only when the switch is on and the auto-production source exists (names prefixed
 `engram_graph_organize_`; no global migration version is consumed):
 
 - `engram_graph_organize_items` — one row per processed candidate: `candidate_id` PK,
@@ -346,10 +337,7 @@ Tables are created lazily only when the switch is on and the M2a source exists (
   `from_state`, `to_state`, `decision`, `reviewer`, `rules_json`, `evidence_json`,
   `detail_json`, `created_at`.
 
-Existing organizer ledgers created by an earlier M2b-1 build are upgraded in place with
-`ALTER TABLE ... ADD COLUMN observed_outcome` when the column is missing; provider-context
-summaries also fall back to the source candidate's outcome for legacy rows whose column is
-null.
+Organizer ledgers without the `observed_outcome` column are upgraded in place with `ALTER TABLE ... ADD COLUMN observed_outcome` when the column is missing. Provider-context summaries fall back to the source candidate's outcome for existing rows whose column is null.
 
 `is_fact = 0` action rows (duplicates, retires, validation rejects/skips, noops) never
 participate in dedupe or conflict detection. Threshold-reject decisions do create a GAM node,
@@ -421,7 +409,7 @@ with `enabled: true`, `sourceAvailable: false`, `code: 'GRAPH_ORGANIZE_NO_SOURCE
 ### `expireDue({ now?, limit? }?)`
 
 Own, synchronous, bounded TTL sweep for already-active nodes; the method itself adds **no**
-timer/startup hook. M5-5 exposes this unchanged method only as the optional background-jobs
+timer/startup hook. When the late-bound `backgroundJobs` service is available, the plugin registers this unchanged method as the optional background-jobs
 handler `graph-organize.expire-due` when the late-bound `backgroundJobs` service is available. Input accepts only optional `now` (finite numeric
 timestamp or parseable ISO date string; default current clock) and `limit` (integer
 `1..maxLimit`; default `defaultLimit`). Invalid input throws `GRAPH_ORGANIZE_INVALID`. While
@@ -466,60 +454,6 @@ context evidence id, audit id), supersede context evidence, supersede reviews an
 audit rows. `links` lists each `{from,to,relation:'superseded-by',candidateId,policyVersion,
 reviewer,reason,edgeId}`. This method never writes and never deletes terminal history.
 
-## Boundaries and tests
+## Boundaries
 
-Source is ESM and imports only Node built-ins (`node:crypto`) plus package-local modules. There
-are no imports from `engram-kernel`, `engram-contracts`, frozen sleep runtime, GAM/governance
-implementations or any domain pack; all effects go through injected services and the typed
-write gate. The package is `private`, MIT licensed, with explicit `files` allowlist
-(`src`, `README.md`, `LICENSE`) and exact local workspace dependency pins for the six required
-services. `engram-auto-production` is intentionally an optional injected service rather than
-a hard dependency: no source module imports it, and `autoProduction` may be absent. This
-package does not modify root manifests, so the root `package-lock.json` and workspace
-linkage remain a root-wiring follow-up.
-
-Run package tests with:
-
-```sh
-node --test "test/*.test.js"
-```
-
-- `test/graph-organize.test.js` covers plugin surface/injections, switch-off zero side
-  effects and lazy re-enable, autoProduction absence and late arrival plus real M2a extractor
-  capture, the default-dormant matrix and validation rejects/skills skip, injected provider
-  decisions and policy-version routing, exact duplicate evidence-only behavior, same-key
-  conflict supersession with history/edge/scope/dormant safety, validity-overlap and
-  environment isolation, rollback of GAM/governance/ledger/audit/index on hook failure,
-  provider throw/malformed fail-closed behavior, retire/forget, and async providers.
-- `test/k-m2b1-package-boundary.test.js` checks the manifest/LICENSE/README allowlist,
-  package-local imports, exports/service/switch shape and documentation phrases.
-- `test/m4s2-ttl-dedupe.test.js` covers `expireDue` limit boundary/ordering, memory→expired and
-  experience→stale, deterministic review/audit evidence, pause/no-schema writes, malformed-node
-  errors continuing, and semantic dedupe guards (type/scope/environment/overlap), threshold
-  fail-closed fallbacks, optional-service absence/unavailable/throw, evidence carry and audit.
-
-Tests use temporary data roots, dispose kernels in `t.after`, and the integration tests mount
-the real M1a index-engine/write-gate hook and disclosure-gate; they never call a manual index
-rebuild.
-
-### Contract lag (frozen-period, not changed here)
-
-- Root `package-lock.json` / workspace package ledger and default `dsh-engram` assembly
-  membership are not updated; root wiring is a separate follow-up.
-- Snapshot/contract docs and any central service/plugin listing for `graphOrganize` /
-  `graph.organize` are not changed here; this package documents the frozen-period own-property
-  service shape and switch owner only.
-- M2b-1 provides the generic `thresholdProvider` port and schema-registry state-path mapping.
-  M4 S1 adds per-type `policyVersion` pass-through (memory-gate-v1 / experience-gate-v1),
-  carried evidence/outcomes for active replacements, supersede context/review on old nodes,
-  and the read-only `supersedeChain` explanation. The gate port remains the existing own
-  property/frozen-period shape (not a contracts/prototype migration).
-- M5-5 adds the optional late-bound `backgroundJobs` consumer dependency (`optional: ['autoProduction', 'embeddingLocal', 'backgroundJobs']`). The plugin registers `graph-organize.expire-due` with `intervalMs:60000`, first due one interval after registration; the scheduler owns cadence/job lease/retry/statistics and the handler merely calls the existing `expireDue({})`. `graph.organize` off yields a successful job with paused sweep stats; thrown sweep/DB errors propagate to the scheduler. The package still adds no timer and no public method/export; only `backgroundJobs`/`autoProduction` optional arrival controls registration.
-- M4 S2 adds own `expireDue` TTL sweep, optional `embeddingLocal` semantic dedupe with fail-closed
-  fallback, and consumes the additive `memory.fact@1`/`experience.lesson@1` validity/environment
-  metadata (backward-compatible widening, still schemaVersion 1). Retrieval projection/filtering
-  lives in `index-engine`/`disclosure-gate`. Skill deterministic gating remains blocked by the
-  dirty/frozen skill pack (K8c17); no skill schema is registered by this package. M4 S2 itself
-  added no scheduler, timer or startup job; M5-5 later registers the existing sweep as the
-  optional `graph-organize.expire-due` background job without adding a timer here.
-  auto-production is not invoked by the sweep.
+Source is ESM and imports only Node built-ins (`node:crypto`) plus package-local modules. There are no imports from `engram-kernel`, `engram-contracts`, sleep runtime, GAM/governance implementations or any domain pack; all effects go through injected services and the typed write gate. The package is `private`, MIT licensed, with explicit `files` allowlist (`src`, `README.md`, `LICENSE`) and exact local workspace dependency pins for the six required services. `engram-auto-production` is intentionally an optional injected service rather than a hard dependency: no source module imports it, and `autoProduction` may be absent. Workspace linkage, including the root `package-lock.json`, is owned by the repository workspace rather than this package.

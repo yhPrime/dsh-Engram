@@ -1,4 +1,4 @@
-# Engram v5 发布硬化：已知缺口与 P2 处置台账
+﻿# Engram v5 发布硬化：已知缺口与 P2 处置台账
 
 > **状态（2026-12-26）：开发态私有工作区，不发布。** 适用基线 `16b39148b503d15680c07dece7f1019cfaa511a1` 之上的 M6-4 文档批次。用户授权 lead 按最优解裁定：版本号不升；保持 `private:true` 全 25 包；不 tag/push/publish、不改 GitHub；契约缺口只做文档声明；文档类 P2 立即修，代码级 P2 全部登记延后。本台账不是已修复清单，也不把延后项降格为通过。
 
@@ -76,3 +76,33 @@
 - **更正-1（此前口径错误，已撤回重写）**：此前对外表述「真实库 14 条 active（6 偏好＋8 规则）」不准确。M4 S3 重放（151→14 active）**只执行于隔离副本**，真实 `~/.dsh/engram/engram.db` 从未被重放写入。重放产物实际位于 `_tmp/m4-replay/s3-exec-2026-12-25T2024/dataRoot/engram.db`（SHA dbcdabee…251f6e；14 active=8 rule＋6 preference；`source/engram.db` 只是执行前种子 SHA42c78…433 candidate）。
 - **更正-1 现状（2026-12-26 S4 快照实测）**：真实库为 1152 个 `candidate` 状态节点（memory.fact 820／experience.lesson 315／skill.entry draft 17），**0 条 active、0 条 data.kind、0 条 rule.directive**，edges/reviews/evidence 为空，索引 docs 1152（三旧类型）。即桌面真实产品当前**没有任何生效记忆/规则**，召回为空是「未应用重放」而非召回故障。
 - **后续动作**：真实库应用（重放 v2：偏好→active、规则→规则包认领、1152 候选分类）列为 S4-real 步骤，需 S5 分类器改造完成后、经用户授权、备份＋停写窗口＋回滚预案，方执行。迁移脚本与 8 条去向映射在隔离副本先行验证（S4-isolated，进行中）。
+
+## 8. M7 规则拆分 P2 处置更新（2026-12-26，S6 收口）
+
+§7 的两条事实更正与后续动作原文保留；真实库仍未迁移，当前为 1152 候选、0 active、0 rule.directive。以下是 S1–S5 已登记 P2 在本轮后的逐项状态，不把保留项改写成已修复。
+
+| 来源 | 状态 | 说明 |
+|---|---|---|
+| S1 P2-1 `correct` 自动派生键形状边界 | **保留** | 仍只把精确小写 `auto:<64hex>` 当系统派生；其他非空串按显式键。词法/键语义 v1 契约不改。 |
+| S1 P2-2 词法识别有界、真实语义精度/召回未测 | **保留（政策已收口）** | 两级认领确保不明确内容不自动 active；L2 条件内容统一待人工复核；裸条件祈使不自动认领。后续同类词法发现登记 P2/UNPROVEN，不再开词法迭代。 |
+| S1 P2-3 K4d 为静态源码守护而非运行态沙箱 | **保留** | 仍能守导入白名单/禁止网络逃逸与导出面，不宣称完整沙箱；真实运行权限由宿主进程边界负责。 |
+| S1 P2-4 语义 fixture 未保留原强标题元数据 | **保留（非阻断）** | 正式 fixture 以 id 派生中性标题跑四层；强标题不能升级弱正文由独立 extractor/gate 用例覆盖，reviewer oracle 上下文另有复核记录。 |
+| S2a P2-1 文档滞后 | **关闭** | S6 余项产品化 `server-adapter`、`client-adapter` README，并对 `disclosure-gate`、`index-engine` 做轻量去日志：删旧阶段/未接线叙述，保留当前 T1–T3、语义卡/预算、索引投影与 checkpoint 技术契约；dsh-engram/根 README 已同步 22 服务、四类型。 |
+| S2a P2-2 索引保留非 active 行 | **保留（设计分工）** | 索引按设计投影各状态，召回只放行 usable active；S4 迁移脚本的一次性 remove 不改变此后常规 rebuild 可重建 draft/retired 文档的事实。 |
+| S2a P2-3 规则无专用相关性模型 | **保留／UNPROVEN** | 规则与其余知识共用混合检索、阈值和语义卡；真实 151 素材/真实模型的规则召回质量未测。 |
+| S2a P2-4 缺 `rule-pack` 的完整总装路径 | **文档已澄清（非缺陷）** | 完整总装缺规则包时定义随插件未注册→skipped 零节点；router 的服务缺失 sentinel 分支仅源码审阅。两者皆 fail-closed。 |
+| S3b P2-1 追踪器内存不裁剪 | **保留** | tracker 与 epoch 元数据为进程内有限会话设计，无跨重启持久化；长期海量会话内存上界未做。 |
+| S3b P2-2 身份比字面更严格、回退计数耦合 session.id | **保留（安全边界）** | 无合法 agent.id 不生成 audit scope；回退计数需事件 session.id 与 agent.id 一致；真实 DSH 正常提供合法 ID。 |
+| S3b P2-3 与 S1 workspace 闭环计数耦合 | **关闭** | S1 新包已提交；S6 继续把装配/README/测试同步到 22 服务、四领域包；无残留仅投影旧数的行为断言。 |
+| S4 P2-1 真实库 0 rule、8 条来自 executed 隔离副本 | **保留为事实边界** | 真实库从未重放；影子迁移结果不等于生产已迁。执行仍待 S4-real 授权。 |
+| S4 P2-2 迁移后 index remove 为一次性 | **保留** | 后续常规 rebuild 可能再次出现非 active 规则文档；disclosure 不召回它们，永久性索引策略需后续独立切片。 |
+| S4 P2-3 weak 3 条审计粒度 | **保留** | weak 不产生规则候选/逐条 evidence，只留原 memory 退役修订、治理汇总与映射表；人工复核/未来 UI 承接。 |
+| S4 P2-4 8 条映射的词法边界 | **保留（政策接受）** | 4 L1／1 L2／3 weak 是规则包 v1 实测结果，不宣称人工语义真值；词法新发现转入 P2/UNPROVEN。 |
+| S4 P2-5 `--out` 输出路径可覆盖旧证据 | **保留（待硬化）** | `--out/--verify-out` 目前只约束在 S4 evidence root 内；建议收窄到专用输出目录并拒绝覆盖已有证据。 |
+| S5 P2-1 memory README 旧 rule/procedure 与 active 文案 | **关闭** | S6 重写 `packages/packs/memory/README.md` 为事实/偏好 only，并同步根 README、规则 README 与 CHANGELOG；新写入拒绝 rule/procedure，对外文档不再称 memory 可 active rule。 |
+| S5 P2-2 legacy rule memory 记录只读兼容 | **保留（非活动）** | 新 schema/gate 不接受；历史副本的旧记录不删除、可由迁移工具退役；真实在用库经 S4 快照实测无 rule。 |
+| S5 P2-3 m4-replay 词法仅报告、仍为有界启发式 | **保留／UNPROVEN** | 精度未提升，不执行真实 151 重放；报告提示不得当作已生效规则。 |
+| S5 P2-4 m4-replay summary 旧 policy 措辞 | **保留（待后续脚本批）** | `summary.policy.memory` 仍是历史解释文本，实际目标/落盘已不含 rule active；S6 不改 S4/S5 脚本，留待维护批次同步。 |
+| S6 新增 P2 文档与依赖元数据 | **保留** | `command-api` 运行时经注入使用 `rulePack`，其 package.json 依赖/闭包计数声明本轮未纳入写域，待发布清单批次对齐。 |
+| S6 范围缺口 P1 | **关闭** | 续项已完成：server-adapter、client-adapter README 整篇产品化；指定八份 system README（disclosure-gate/index-engine/graph-organize/auto-production/background-jobs/gam-graph/view-api/command-api）及 engram-kernel、contracts、ui-shell 共十一份内部 README 轻量去日志，只删进度/里程碑/测试记录/修复记录，保留技术说明。未列入本批的内部包 README 不在该 P1 范围。 |
+| S6 验证发现：kernel 静态 lock 清单滞后 | **关闭（已修，141/141）** | lead 追加授权仅修 `packages/engram-kernel/test/package-boundary.test.js:317` 的 root lockfile 静态期望：`:324/:327/:335` 的期望节点/目录/本地包集合补入 `engram-rule-pack`／`packages/packs/rule`，`:360` 链接映射补入对应项，对齐 S1/S2a 已更新的实际 lockfile；未改 kernel 源码、lockfile 或其他断言。重跑 kernel 全套 **141/141 pass、0 fail、exit 0**（`_tmp/m7/impl/s6/logs/final3-kernel.log`）；S6 相关 12 组共 **783/783**。 |

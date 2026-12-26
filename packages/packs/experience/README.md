@@ -1,85 +1,58 @@
-# engram-experience-pack · K4b
+# engram-experience-pack · 经验包
 
-Default Experience domain pack for Engram v5. It registers `experience.lesson@1` and exposes evidence/outcome-gated lifecycle operations over write-gate and governance.
+把做过的事沉淀成**可复用经验**。一条经验不是一次总结，而是经过多来源、真实结果验证后可以拿来指导下一次实践的做法。
 
-## Use
+## 什么时候才算一条经验
 
-```js
-import { experiencePackPlugin } from 'engram-experience-pack'
-const experience = kernel.ctx.get('experiencePack')
-const lesson = experience.capture({ text: 'Close SQLite handles before removing temp files.', theme: 'storage' })
-experience.attachEvidence({ nodeId: lesson.id, sourceId: sourceA.id })
-experience.attachEvidence({ nodeId: lesson.id, sourceId: sourceB.id })
-experience.recordOutcome({ nodeId: lesson.id, outcome: 'helped' })
-const verified = experience.verify({ nodeId: lesson.id, expectedRevision: 1 })
-const active = experience.activate({ nodeId: lesson.id, expectedRevision: verified.revision })
+经验来自记忆素材或会话后的整理结果，先进入候选池。只有同时满足以下条件才会被认可：
+
+- 至少有 **2 个独立支持来源**；同一来源换说法不能重复计数。
+- 至少出现一次真实的 `helped` 或 `hurt` 使用结果；`neutral` 可以记录但不作为正向证明。
+- 没有相互矛盾的证据或已经被取代。
+
+```text
+candidate ──verify（证据与结果达标）──▶ verified ──activate──▶ active
+   │                                      │                      │
+   └────reject/ retire                    └────retire            ├─ hurt 且可信时自动 weakened
+                                                                 ├─ 长期未验证可 stale
+                                                                 ├─ 新版本取代 → superseded
+                                                                 └─ retire → retired
 ```
 
-Service: `experiencePack`; inject `writeGate`, `schemaRegistry`, `featureSwitches`, `gamGraph`, `governance`, `sqliteStore`. The plugin registers six feature switches and the canonical type (existing definition must deep-equal it, otherwise `EXPERIENCE_SCHEMA_CONFLICT`).
+被证明有害或过时不是删除历史：状态变为 `weakened`／`stale`／`superseded`／`retired`，原因和旧版本留档。`weakened` 的经验重新满足条件后可再次启用。
 
-## Type `experience.lesson@1`
-
-`{ text (required, 1..4000), title? (1..120), theme? (1..120), conditions? (array <=16, each 1..40), tags? (array <=16, each 1..40), scope? (1..160), confidence? 0..1, environment? (non-empty string 1..160), validFrom? / validUntil? (ISO-8601 date-time string with zone) }`, additionalProperties false, initial state `candidate`.
-
-`environment`, `validFrom` and `validUntil` are an additive, backward-compatible widening of `experience.lesson@1` (not a version bump): existing rows/capture calls stay valid, `schemaVersion` stays 1, and no migration or reindex is required. The validity window is half-open: recall requires `validFrom <= asOf < validUntil`; an omitted bound is unbounded. A present window must be a zone-qualified ISO-8601 date-time (`Z` or `±HH:MM`) whose real calendar date/time round-trips exactly — rollover strings such as `2026-02-30T00:00:00Z` and timezone-less strings are rejected rather than silently shifted — and must satisfy `validFrom < validUntil` (`EXPERIENCE_INVALID` on capture). Direct gate payloads are also schema-checked for the string shape. `scope` and `environment` are exact-match recall filters when supplied; omitted bounds/tags mean unrestricted. Runtime recall projection/filtering and TTL sweeping live in `index-engine`, `disclosure-gate` and `graph-organize` (S2); experience-pack only accepts and stores the metadata.
-
-## Lifecycle and gates
-
-- `candidate` → `verified` via **verify** only; `candidate/verified` can `retire`.
-- `verified` → `active` via **activate**; `verified` can `retire`.
-- `active` → `weakened` | `stale` | `superseded` | `retired`; `weakened` → `active` | `stale` | `superseded` | `retired`; `stale` → `active` | `retired`; `superseded` → `retired`; `retired` terminal.
-- **verify** requires (a) at least two `supports` evidence rows with at least two distinct `independenceKey` values and (b) at least one `helped` or `hurt` feedback. A neutral outcome does not count. It never changes state on failure.
-- **recordOutcome** writes feedback; if the node is active and outcome is `hurt` (and `experience.lifecycle` is enabled) it transits to `weakened` in the same transaction. Returns `{feedback, node}` with the latest node. Other states/outcomes are feedback-only.
-- **supersede** requires active/weakened and a different experience target; it writes a `superseded-by` edge in the same transaction.
-
-## API
-
-- `capture({text,title?,theme?,conditions?,tags?,scope?,confidence?,environment?,validFrom?,validUntil?,actor?,reason?})`; `get(nodeId)`; `list({state?,theme?,tag?,limit?})` (only `experience.lesson@1`). Unknown fields and unparseable/inverted validity windows are `EXPERIENCE_INVALID`; other schema issues surface as `WRITE_VALIDATION_FAILED`.
-- `verify({nodeId,expectedRevision,actor?,reason?})` → verified.
-- `activate`, `weaken`, `stale`, `reactivate`, `retire` with `{nodeId,expectedRevision,actor?,reason?}`.
-- `supersede({nodeId,expectedRevision,byNodeId,actor?,reason?})`.
-- `addSource({kind,uri?,title?,...})` — gated by `experience.evidence`; registers a provenance source through governance so evidence can use its returned `id`. `kind` is required; other fields follow `GovernanceStore.addSource`.
-- `attachEvidence({nodeId,sourceId,stance?,independenceKey?,excerpt?,actor?,id?})`; node must be experience.lesson@1.
-- `recordOutcome({nodeId,outcome,note?,actor?,reason?})` → `{feedback,node}`.
-
-All public write methods snapshot their input object once (spread) at entry. expectedRevision is enforced by writeGate; stale → `WRITE_REVISION_CONFLICT`. Review/evidence/feedback/edge and node transitions are in `sqliteStore.transaction`.
-
-## Gate port (M2b-2, frozen-period transition shape)
-
-Each `experiencePack` instance exposes one read-only threshold method as an **own** non-enumerable, non-writable, non-configurable property:
+## 使用
 
 ```js
-const verdict = experience.assessGate(candidate) // or experience.assessGate(thresholdContext) / experience.assessGate(node)
-// => deeply frozen { decision: 'active' | 'dormant' | 'reject', reasons: string[], policyVersion: 'experience-gate-v1' }
+import { experiencePackPlugin } from 'engram-experience-pack';
+
+const exp = kernel.ctx.get('experiencePack');
+const draft = exp.capture({ title: '发布前确认回滚路径', text: '发布前先确认回滚步骤与负责人。', tags: ['release'] });
+exp.attachEvidence({ nodeId: draft.id, sourceId: sourceA.id, stance: 'supports', independenceKey: 'team-runbook' });
+exp.attachEvidence({ nodeId: draft.id, sourceId: sourceB.id, stance: 'supports', independenceKey: 'production-incident' });
+exp.recordOutcome({ nodeId: draft.id, outcome: 'helped', note: '避免了一次发布回退事故' });
+exp.verify({ nodeId: draft.id, expectedRevision: draft.revision });
 ```
 
-`assessGate` is not on `ExperiencePack.prototype` and is not a new package export. It performs **no writes** — no GAM node/transition, no governance record, no write-gate command and no store mutation; it remains readable when write switches are off. It accepts an M2a `CandidateItem`, a graph-organize threshold context (`{ candidate, existing?, conflicts?, ... }`), or a candidate GAM node (`typeId: 'experience.lesson'`, `id`) mixed with optional `nodeId`/`existing`/`conflicts` references. Candidate `kind`/`typeId` may be absent, but when present must identify `experience`/`experience.lesson`; `data` must satisfy `experience.lesson@1`; optional `operation`, `independenceKey` and `observedOutcome` are validated when present.
+服务名 `experiencePack`。类型 `experience.lesson@1` 的字段包括 `text`、`title`、`theme`、`conditions`、`tags`、`scope`、`confidence`、`environment` 与有效期；正文与元数据分离，更新需要携带 `expectedRevision`，版本落后会被写入闸门拒绝。
 
-The evidence pool follows the K4b verify gate and is read-only:
+### 接口
 
-- the candidate's own non-empty `independenceKey` counts as one prospective support (graph-organize attaches it as evidence when it writes), and the candidate's `observedOutcome` of `helped`/`hurt` counts as one real outcome; `neutral`/null does not;
-- governance `supports` evidence and `helped`/`hurt` feedback attached to an optional `nodeId`/node `id`, and to live `existing`/`conflicts` facts referenced by a graph-organize threshold context, are counted; distinct `independenceKey` values are required for the two-support threshold, and context-entry `observedOutcome` also counts as an outcome; terminal context entries are ignored;
-- optional candidate/context `evidence` or `supports` arrays (strings or `{ stance?, independenceKey?, sourceId?, id? }`) and `feedback` or `outcomes` arrays (strings or `{ outcome }`) may supply assessment inputs directly; malformed hints are rejected;
-- any `contradicts` evidence in the pool is a conflict and rejects the candidate.
+`capture`、`get`、`list`、`verify`、`activate`、`reject`、`weaken`、`restore`、`supersede`、`retire`、`attachEvidence`、`recordOutcome` 及只读的 `assessGate`。`verify` 与 `activate` 需要审核人并记录治理评审；`expectedRevision` 保护每次并发修改。治理侧记录 `stance` 为 `supports`／`contradicts`／`context`，用户结果只接受 `helped`／`hurt`／`neutral`。
 
-Every verdict (including invalid candidates) carries `policyVersion: 'experience-gate-v1'`. `graph-organize` gives a non-null result `policyVersion` precedence over provider/runtime metadata, so an experience-specific review is recorded as `auto-governor:experience-gate-v1`; its decision/reasons semantics and thresholds are unchanged.
+## 质量门槛与错误
 
-The frozen experience gate policy is:
+- `EXPERIENCE_EVIDENCE_REQUIRED`：独立支持不足；`EXPERIENCE_OUTCOME_REQUIRED`：没有真实结果。
+- `EXPERIENCE_FEATURE_DISABLED`：对应开关关闭；`EXPERIENCE_INVALID`：字段或操作非法。
+- `EXPERIENCE_NODE_NOT_FOUND`／`EXPERIENCE_WRONG_TYPE`／`EXPERIENCE_STATE_INVALID`：节点、类型或状态不允许本次操作。
+- `EXPERIENCE_SCHEMA_CONFLICT`：已有不同定义占用同一类型版本，注册失败而不覆盖。
 
-- `active` when at least **two distinct `independenceKey` supports** and at least **one `helped`/`hurt` real outcome** are present and there is no contradicting evidence; reasons `['two-independent-supports', 'real-outcome-present']`;
-- `dormant` when evidence is insufficient; reasons `insufficient-independent-supports` and/or `insufficient-real-outcomes`;
-- `reject` for a conflicting evidence pool (`conflicting-evidence`), unreadable evidence (`evidence-unavailable`), or invalid candidate/data/hints (`invalid-candidate`, `wrong-candidate-kind`, `invalid-data`, `invalid-operation`, `invalid-independence-key`, `invalid-observed-outcome`, `invalid-evidence-input`).
+`experiencePack.assessGate(candidate)` 是只读审查入口：满足证据与真实结果条件才可转正；只捕获了漂亮总结而没有证据的候选保持 `dormant`，不自动成为可信经验。
 
-The port only returns a decision; it does not call `verify`/`activate` or invent states. `graph-organize` applies the existing schema transitions (`candidate → verified → active` for an active decision). **Contract lag / 契约滞后 (frozen period)**: the `engram.experience` / 13-method `EXPERIENCE_PACK_METHODS` contract table, prototype method table and public export surface are unchanged; `assessGate` is an own-property transition shape pending thaw and migration to a versioned gate port. `engram-contracts` is intentionally not updated in this slice.
+接口对齐说明：只读门 `assessGate` 沿用现有 `frozen-period transition shape` 的状态迁移形状，但经验包的评审、独立证据与结果记录由自身领域规则约束。此处记录领域契约的演进关系与 `契约滞后`（Contract lag）边界，不把它描述为经验自动晋升或全局召回生效。
 
-## Feature switches (all default true; all depend on `experience.pack`)
+## 开关与边界
 
-`experience.pack` (master), `experience.capture`, `experience.evidence`, `experience.verify`, `experience.lifecycle`, `experience.feedback`. Each write path checks its switch before any change; disabled → `ExperiencePackError('EXPERIENCE_FEATURE_DISABLED')`; reads are not disabled.
+功能开关默认开启并依赖 `experience.pack`：`experience.pack`、`experience.capture`、`experience.review`、`experience.lifecycle`、`experience.evidence`、`experience.feedback`。证据、结果与评审都进入本机治理存储，可在工作台复核。
 
-## Errors
-
-`EXPERIENCE_FEATURE_DISABLED`, `EXPERIENCE_INVALID`, `EXPERIENCE_NODE_NOT_FOUND`, `EXPERIENCE_WRONG_TYPE`, `EXPERIENCE_STATE_INVALID`, `EXPERIENCE_EVIDENCE_REQUIRED`, `EXPERIENCE_OUTCOME_REQUIRED`, `EXPERIENCE_SCHEMA_CONFLICT`. Write-gate/schema/governance errors pass through.
-
-## Boundary
-
-Direct `writeGate.submit` is the lower-level trusted write API and does not run Experience Pack's gate checks, switches, or supersede edge; direct `governance.addEvidence` / `recordFeedback` calls are also lower-level and can satisfy store-level counts without switches. Product code must call `experiencePack` methods. The M2b-2 `assessGate` is only a read-only gate port; it does not activate or write, and `graph-organize` owns subsequent activation writes. No automatic extraction, candidate generation, retrieval, disclosure, or automatic reactivation from feedback (only active+ hurt → weakened is automatic). No UI. Depends on local workspace packages only; tests: `node --test "test/*.test.js"`.
+**技术契约（开发者）**：服务 `experiencePack`；公开契约 `engram.experience`；`superseded-by` 关系保留新旧版本链；证据按 `independenceKey` 去重。Direct `writeGate.submit` is the lower-level trusted write API; it does not run Experience Pack review, evidence or state checks. 产品代码 must call `experiencePack` methods 写入；底层治理与存储同样只供内部服务使用。本包只负责经验的存储、证据与生命周期，No automatic extraction, retrieval or prompt injection is implemented here; No UI is bundled. 依赖为 local workspace packages only，不引入第三方运行时库。

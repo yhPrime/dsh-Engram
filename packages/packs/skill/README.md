@@ -1,60 +1,51 @@
-# engram-skill-pack · K4c
+# engram-skill-pack · 技能包
 
-Default self-managed Skill domain pack for Engram v5. It registers `skill.entry@1`, stores immutable skill revisions on disk, and gates the skill draft → active → deprecated → retired lifecycle.
+技能是给 Agent 的操作说明书：什么时候用、按什么步骤做、要用到哪些脚本或参考资料。技能包负责保存、审核和管理**自管技能**，并可只读发现外部的 `SKILL.md` 资料；它从不执行技能里的任何代码。
 
-## Content layout
+## 一个技能长什么样
 
-Content is written outside GAM at `<dataRoot>/content/skills/<skillId>/<revHash>/SKILL.md` plus `scripts/...`. `skillId` is the skill node UUID. `revHash` is the SHA-256 of the sorted file manifest ({path, sha256, size}); SKILL.md is generated from metadata + body with YAML frontmatter for name, description, whenToUse, tags, disable-model-invocation and user-invocable. The body and scripts never enter GAM node data; node data holds only metadata, revHash and the file manifest.
+每个技能有名称、描述、适用时机（`whenToUse`）、标签、正文 `SKILL.md` 以及可选脚本与参考资料。正文和脚本存为不可变内容 `content/skills/<skillId>/<revHash>/SKILL.md` 及同目录文件，不写进图谱节点数据；节点的 `revHash` 指向对应版本。同一修订内容被多节点引用时复用原目录，旧目录不物理删除，相当于保留可回收的历史副本。
 
-## Service and API
+技能数据字段包含 `name`、`description`、`whenToUse`、`tags`、`disableModelInvocation`、`userInvocable`、`revHash` 与 `files` 等，结构封闭（additionalProperties false）；节点自动得到修订号与作者信息。
 
-Plugin: `skillPackPlugin` → service `skillPack`; injects `writeGate`, `schemaRegistry`, `featureSwitches`, `gamGraph`, `governance`, `sqliteStore`, `contentFs`.
+## 生命周期
 
-- `draft({name,description,whenToUse?,tags?,disableModelInvocation?,userInvocable?,body,scripts?,actor?,reason?})`: new draft; scripts are `[{path:'scripts/...', content:string}]` with safe relative paths; duplicate paths (including case-only duplicates) are rejected.
-- `revise({nodeId,expectedRevision, ...same content fields, actor?, reason?})`: writes a new revision (new content directory; old revision and old files remain). `scripts === undefined` preserves the current revision's non-SKILL.md files byte-for-byte; `scripts: []` explicitly clears them; an explicit complete `scripts` array replaces the set. A draft stays draft; editing active/deprecated moves the new revision to draft (node.revise then transition, revision +2) so activation must be approved again. Retired skills must be restored first.
-- `importDraft({filename,contentBase64}, context?)`: strict SKILL.md import that creates an ordinary draft. Validates a safe `.md` basename, canonical Base64, raw bytes ≤40 KiB, strict UTF-8 text and the shared frontmatter subset; returns `{node,warnings}` with typed `details.diagnostics`. Normalizes via the same renderer, records actor `skill-import` and reason `import:sha256:<sourceHash>:filename=<safeBasename>`, rejects duplicate normalized revHash with `SKILL_IMPORT_DUPLICATE` + `existing`, and warns on ignored fields or same-name conflicts without overwriting. Requires `skill.import` before parsing/writing.
-- `activate({nodeId,expectedRevision,reviewer,note?,actor?,reason?})`: only draft → active. Requires non-empty reviewer and records `governance.recordReview({decision:'approve'})` in the same transaction; all manifest files are hash-verified before activation. Never auto-activates.
-- `deprecate({nodeId,expectedRevision,actor?,reason?})`: active → deprecated.
-- `retire(...)`: draft/active/deprecated → retired; content stays in place for the recycle bin.
-- `restore(...)`: retired → draft.
-- `get(nodeId)`; `list({state?,tag?,limit?})` (only skill.entry@1); `listFiles(nodeId)`; `history(nodeId)` (revision, state, revHash, actor, reason, createdAt); `read({nodeId,path?})` defaults to SKILL.md, only accepts paths in the manifest, re-hashes bytes and returns `{path,content,sha256,size,revHash}`. `readText({nodeId,path,maxBytes?})` is the read-only viewer: exact manifest path, bounded read (≤256 KiB), symlink/path-escape checks, SHA-256/size verification, strict UTF-8 and text checks; returns `{path,content,sha256,size,revHash,encoding:'utf-8',role}` with role document/script/reference/other, or stable `SKILL_FILE_TOO_LARGE` / `SKILL_FILE_NOT_TEXT` / `SKILL_CONTENT_CORRUPT` metadata-only errors.
+```text
+draft ──activate（需审核人）──▶ active ──deprecate──▶ deprecated ──retire──▶ retired
+  ▲      │                          │                     │                   │
+  └──────retire                     └──────────retire─────┴──────restore──────┘
+  └──────────────── revise（草稿或修订中的可编辑状态，经内容审核）─────────────▶ draft
+```
 
-All write methods snapshot their input object once at entry. `expectedRevision` is enforced by writeGate; stale → `WRITE_REVISION_CONFLICT`. Unknown fields on write methods are rejected.
+- `draft`：新技能或待修订版本；`revise` 生成新的不可变内容版本。
+- `active`：可被技能提供方与披露层按需发现；启停与修订受功能开关和审核保护。
+- `deprecated`／`retired`：不再作为生效技能；可在允许时 `restore`。重新启用或重大修订需要审核人，并记录治理评审。
+- 每次修改都要带 `expectedRevision`；并发修改由写入闸门以 `WRITE_REVISION_CONFLICT` 拒绝，旧版本不被覆盖。
 
-## Deterministic static gate (S4-1)
+## 静态质量检查
 
-`assessGate({nodeId})` is a read-only, non-enumerable own method on each `SkillPack` instance (`non-writable`, `non-configurable`). It is the frozen-period gate port, not an addition to the 13-method `engram.skill` contract table or the package export surface. It never activates a skill: `activate` keeps its explicit reviewer path and lifecycle transitions are unchanged. The gate does not consult feature switches, so reads work with switches off.
+技能启用前检查结构（frontmatter、名称描述等）、资源（引用的文件存在且摘要匹配）与安全（危险路径、控制字符、禁止内容）。文件缺失或损坏会在读取及激活时被发现并明确报错，不返回半截正文；审核通过后产生的评审记录进入 `governance.recordReview`。正文不可执行，脚本只作为随包文件供用户审阅或按策略使用。
 
-Policy version `skill-gate-v1` returns a deep-frozen verdict `{decision:'active'|'dormant', reasons:[...], policyVersion:'skill-gate-v1', checks:{structure,resources,security,execution:'not-run'}}`. `decision:'active'` only means the draft passed this static eligibility check; `'dormant'` means fail-closed (including malformed input or an unavailable dependency). `checks` values are `pass`, `fail` or `not-run`; `execution` is always `not-run`. `reasons` are stable dot-separated codes and never contain raw text, secrets or exception messages.
+## 使用接口
 
-1. **structure**: node exists, is `skill.entry@1`, is in `draft`, passes schema validation; the manifest is 1..64 entries with safe, case-insensitively unique paths in canonical sorted order, includes root `SKILL.md`, and its `revHash` matches. `SKILL.md` uses the shared strict frontmatter parser; unknown fields/`metadata`, mismatched frontmatter metadata, empty bodies and invalid fields are dormant.
-2. **resources**: each manifest path is read only through `SkillContentStore.readFileBounded` (never an arbitrary path), within 256 KiB per file, with symlink/junction/realpath-version checks, exact size and SHA-256 verification, strict UTF-8 text decoding, and rejection of NUL/C0/C1 control characters and known binary extensions. Missing, corrupted, oversized or non-text files are dormant. Content trees for IDs the store cannot address (for example `auto:` candidate IDs containing `:`) fail closed.
-3. **security**: bounded static deny-list scan of decoded text (NFKC-normalized): destructive filesystem commands, download-and-execute pipes, encoded/dynamic execution, privilege escalation, persistence, credential access/exfiltration, reverse shells, path traversal, out-of-bounds writes, hidden bidi/zero-width formatting, and prompt-injection/system-or-developer instruction markers. Any hit is dormant with a stable `security.*` reason. This is a conservative precondition, not a complete malware detector; a passed verdict does not replace independent review.
+服务名 `skillPack`，插件 `skillPackPlugin`；类型 `skill.entry@1`。接口包括 `draft`、`importDraft`、`get`、`list`、`read`、`readText`、`activate`、`deprecate`、`retire`、`restore`、`revise`、`listFiles`、`history`、`scanExternal` 等。
 
-The gate is strictly read-only: it never imports, evaluates, executes or installs skill scripts, never calls hooks, and never writes files, database rows or graph state. A script being present or readable is not evidence that it ran. Policy gaps and calibration belong to later frozen-period work; this slice only exposes the gate port.
+```js
+const skill = kernel.ctx.get('skillPack');
+const draft = skill.draft({ name: 'Release checklist', description: '发布前核对清单', body: '## Steps\n1. 确认回滚负责人\n' });
+const active = skill.activate({ nodeId: draft.id, expectedRevision: draft.revision, reviewer: 'alice' });
+```
 
-## Type `skill.entry@1`
+`skill.draft` 创建草稿；`skill.activate`、`skill.deprecate`、`skill.retire`、`skill.restore` 与 `skill.revise` 遵循上表。底层写入支持可选 `id` 便于调用方预分配 UUID，也允许系统生成稳定 id；`governance.recordReview` 只记录人的审核动作，不替代内容检查。
 
-Fields: name (1..80), description (1..500), whenToUse (1..1000 optional), tags (≤16 ×1..40 optional), disableModelInvocation? boolean, userInvocable? boolean, revHash (64 lowercase hex), files (1..64 × {path, sha256, size}); additionalProperties false. Initial state draft.
+**外部技能**：`scanExternal` 只读扫描配置根目录下的 `SKILL.md`，识别有效、被遮蔽、损坏或同名冲突的条目，供界面显示与偏好选择；不会修改源文件，不自动安装或执行，也不持久化外部覆盖状态。需要持久状态时由外层管理器保存。
 
-## States and transitions
+## 开关、错误与边界
 
-`draft` → active | retired. `active` → draft (edit) | deprecated | retired. `deprecated` → draft (edit) | retired. `retired` → draft (restore). Retired is the recycle bin; it is not content deletion.
+主开关 `skill.pack`，另有 `skill.capture`、`skill.activate`、`skill.lifecycle` 等依赖开关。错误码包括：`SKILL_FEATURE_DISABLED`、`SKILL_INVALID`、`SKILL_NODE_NOT_FOUND`、`SKILL_WRONG_TYPE`、`SKILL_STATE_INVALID`、`SKILL_REVIEW_REQUIRED`、`SKILL_CONTENT_CORRUPT`、`SKILL_FILE_NOT_FOUND`、`SKILL_SCHEMA_CONFLICT`。任何缺失文件、摘要不符、状态非法或并发修订冲突都显式失败，不静默写入。
 
-## Feature switches (all default true)
+**技术契约（开发者）**：Direct `writeGate`, `governance` and filesystem calls are trusted lower-level APIs; 它们 bypass pack switches, review checks and revision bookkeeping，因此 product code must use `skillPack`。技能包只负责自管技能的内容、审核与生命周期：`does not implement persistent external status/overlay`；只读外部扫描是可选辅助。它不负责模型调用、invocation, retrieval/disclosure, or UI；技能如何进入提示词由披露层与宿主按策略决定。技能内容目录是 immutable 的 recycle bin 语义：`an existing revision dir is reused, never removed`；`Missing/corrupt content is detected by read and activate`；`The body and scripts never enter GAM node data`。底层写入支持 an optional `id` with a pre-allocated UUID。`revise` 产生新 `revHash`，`history` 保留修订轨迹，`listFiles` 列出允许的随包文件。Depends on local workspace packages only，运行时无第三方依赖。
 
-`skill.pack` master, `skill.draft` (draft/revise; depends on skill.pack), `skill.activate` (depends on skill.pack), `skill.lifecycle` (deprecate/retire/restore; depends on skill.pack), `skill.external` (depends on skill.pack), `skill.external.overlay` (depends on skill.external), `skill.external.fork` (depends on skill.external and skill.draft), `skill.import` (importDraft; depends on skill.draft). Writes check the switch before mutation → `SKILL_FEATURE_DISABLED`; reads are not blocked.
+## 安全提示
 
-## Errors
-
-`SKILL_FEATURE_DISABLED`, `SKILL_INVALID`, `SKILL_NODE_NOT_FOUND`, `SKILL_WRONG_TYPE`, `SKILL_STATE_INVALID`, `SKILL_REVIEW_REQUIRED`, `SKILL_CONTENT_CORRUPT`, `SKILL_FILE_NOT_FOUND`, `SKILL_FILE_NOT_TEXT`, `SKILL_FILE_TOO_LARGE`, `SKILL_IMPORT_INVALID`, `SKILL_IMPORT_DUPLICATE`, `SKILL_IMPORT_TOO_LARGE`, `SKILL_SCHEMA_CONFLICT`. Write-gate/schema/governance errors pass through. Missing/corrupt content is detected by read and activate. A failed draft/revise gate call removes only the newly written revision directory (an existing revision dir is reused, never removed).
-
-## Boundary
-
-Direct `writeGate`, `governance` and filesystem calls are trusted lower-level APIs and bypass pack switches, review checks and revision bookkeeping; product code must use `skillPack`. This K4c slice covers self-managed skills and adds only a read-only external scan utility (`scanExternalSkills`, directory/flat roots, strict frontmatter diagnostics, no writes). It does not implement persistent external status/overlay (indexed/shadowed/disabled/missing/invalid/changed), invocation, retrieval/disclosure, or UI. Tags/name are not unique slugs; use the node UUID as skillId. The writeGate `node.create` now supports optional `id` so the content directory and node can share a pre-allocated UUID. Depends on local workspace packages only; test with `node --test "test/*.test.js"`.
-
-External scanner slice (round 43-44): `scanExternalSkills` reads explicit roots without symlink following. `classifyExternalSkills` is a pure view overlay that can mark `disabled` by overlay, `changed` via previous digest, preserve invalid entries, and report `missingIds`; it does not persist overlay state or index changed files yet.
-
-Nested suites (round 45): `scanExternalSkills({ roots, maxDepth=4 })` recursively discovers nested `<dir>/SKILL.md` (kind directory) and non-`SKILL.md` flat `.md` sources with a deterministic path-order and symlink skip; a directory `SKILL.md` is not double-counted as a flat file. Still read-only/transient.
-
-Round 72 external conflict policy: when multiple enabled valid entries share the same display name (trimmed, lower-cased), the entry from the earlier root (smaller rootIndex, then id) stays active and later ones become `shadowed` with `shadowedBy` winner id and `effective:false`. No file writes beyond the Host digest baseline; shadowed is a transient classification.
+只启用你信任来源的技能。外部技能为只读输入；启用前阅读其正文和脚本，不要通过技能传递密钥或不必要的个人资料。存储与读取默认仅在本机 `dataRoot`。

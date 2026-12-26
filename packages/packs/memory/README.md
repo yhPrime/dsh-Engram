@@ -1,78 +1,85 @@
-# engram-memory-pack · K4a
+# engram-memory-pack · 记忆包
 
-Default Memory domain pack for Engram v5. It registers the `memory.fact@1` type and exposes the memory lifecycle through the write gate, with candidate review and governance evidence. It is not a UI or a retrieval implementation.
+Engram 的长期记忆。它只负责保存与取出**事实**和**偏好**，不替规则包判断一句话是不是规矩，也不替经验包总结做法。
 
-## Use
+## 它记住什么
 
-```js
-import { memoryPackPlugin } from 'engram-memory-pack'
-// after sqliteStore, schemaRegistry, gamGraph, writeGate, governance, featureSwitches are active:
-await kernel.plugin(memoryPackPlugin).whenReady()
-const memory = kernel.ctx.get('memoryPack')
-const candidate = memory.capture({ text: 'Use explicit revisions', theme: 'engram', kind: 'rule' })
-const active = memory.promote({ nodeId: candidate.id, expectedRevision: 1, reviewer: 'alice' })
-```
-
-Service name `memoryPack`; plugin injects `writeGate`, `schemaRegistry`, `featureSwitches`, `gamGraph`, `governance`, `sqliteStore`. The plugin registers its type definition (skipping if the same version is already present, so dependency remounts are safe) and six feature switches through the idempotent feature-switch hub.
-
-## Type `memory.fact@1`
-
-`{ text (required, 1..4000), title? (1..120), theme? (1..120), tags? (<=16 strings, each 1..40), scope? (1..160), kind?: 'fact'|'preference'|'rule'|'procedure', confidence?: number 0..1, environment? (non-empty string 1..160), validFrom? / validUntil? (ISO-8601 date-time string with zone) }`; `additionalProperties:false`. All nodes are created in `candidate`.
-
-`environment`, `validFrom` and `validUntil` are an additive, backward-compatible widening of `memory.fact@1` (not a version bump): existing rows/capture calls stay valid, `schemaVersion` stays 1, and no migration or reindex is required. The validity window is half-open: recall requires `validFrom <= asOf < validUntil`; an omitted bound is unbounded. A present window must be a zone-qualified ISO-8601 date-time (`Z` or `±HH:MM`) whose real calendar date/time round-trips exactly — rollover strings such as `2026-02-30T00:00:00Z` and timezone-less strings are rejected rather than silently shifted — and must satisfy `validFrom < validUntil` (`MEMORY_INVALID` on capture). Direct gate payloads are also schema-checked for the string shape. `scope` and `environment` are exact-match recall filters when supplied; omitted bounds/tags mean unrestricted. Runtime recall projection/filtering lives in `disclosure-gate` and `index-engine` (S2); memory-pack only accepts and stores the metadata.
-
-Lifecycle transitions:
-
-- `candidate` → `active` | `rejected` | `retired` (promote / reject require a reviewer; review recorded)
-- `active` → `contested` | `superseded` | `expired` | `retired`
-- `contested` → `active` (reviewer required, review recorded) | `superseded` | `retired`
-- `superseded` / `expired` / `rejected` → `retired`; `retired` is terminal.
-
-`contested → active` is `resolveContest`, not `promote`; `promote` accepts only candidate. `reject` records a reject review.
-
-## API
-
-- `capture({text,title?,theme?,tags?,scope?,kind?,confidence?,environment?,validFrom?,validUntil?,actor?,reason?})` → candidate node. Unknown fields and unparseable/inverted validity windows are `MEMORY_INVALID`; other schema issues surface as `WRITE_VALIDATION_FAILED`; `actor` defaults to `memory-pack`.
-- `get(nodeId)`; `list({state?,theme?,kind?,limit?})` return `memory.fact` nodes (non-memory ids are `MEMORY_WRONG_TYPE`; missing → `MEMORY_NODE_NOT_FOUND`).
-- `promote({nodeId,expectedRevision,reviewer,note?})` — candidate→active. Reviewer is required and an `approve` review is written in the same transaction as the transition.
-- `reject({nodeId,expectedRevision,reviewer,note?})` — candidate→rejected with `reject` review.
-- `contest({nodeId,expectedRevision,actor?,reason?})` — active→contested; no reviewer required. `resolveContest({nodeId,expectedRevision,reviewer,note?})` — contested→active with `approve` review.
-- `supersede({nodeId,expectedRevision,byNodeId,actor?,reason?})` — active/contested→superseded, then an edge with `relation=superseded-by` from old to replacement in the same transaction. `byNodeId` must be a different `memory.fact@1` node and exists. Old revisions/data are kept.
-- `expire({nodeId,expectedRevision,...})` — active→expired. `retire({nodeId,expectedRevision,...})` — non-retired valid state→retired.
-- `attachEvidence({nodeId,sourceId,stance?,independenceKey?,excerpt?,actor?,id?})` → governance evidence; node must be a memory.fact. `recordFeedback({nodeId,outcome,actor?,note?,id?})` → governance feedback; node must be memory.fact.
-
-`expectedRevision` is required on every lifecycle write and is enforced by writeGate (stale → `WRITE_REVISION_CONFLICT`). Review + transition and transition + edge are wrapped in one sqliteStore transaction, so failure rolls back all parts. The pack does not expose commandId; callers needing replay semantics should use writeGate directly or higher-level idempotency.
-
-## Gate port (M2b-2, extended by-tool operations in M2c-2b, frozen-period transition shape)
-
-Each `memoryPack` instance exposes one read-only threshold method as an **own** non-enumerable, non-writable, non-configurable property:
+`memory.fact@1` 保存用户明确表达的事实与偏好，例如「用户喜欢简洁的回答」「项目使用 Node.js 24」。一条记忆可以带标题、主题、标签、适用范围、环境、有效时间和置信度；没有主题时归入未分类。
 
 ```js
-const verdict = memory.assessGate(candidate) // or memory.assessGate(thresholdContext)
-// => deeply frozen { decision: 'active' | 'dormant' | 'reject', reasons: string[], policyVersion: 'memory-gate-v1' }
+import { memoryPackPlugin } from 'engram-memory-pack';
+
+const memory = kernel.ctx.get('memoryPack');
+const candidate = memory.capture({
+  title: '回答风格',
+  text: '用户喜欢先给结论、再给依据的回答。',
+  kind: 'preference',
+  theme: '协作',
+});
+// 人工复核后激活；expectedRevision 防止基于旧版本误改。
+const active = memory.promote({ nodeId: candidate.id, expectedRevision: 1, reviewer: 'alice' });
 ```
 
-`assessGate` is not on `MemoryPack.prototype` and is not a new package export. It performs **no writes** — no GAM node/transition, no governance record, no write-gate command and no store mutation; it also remains readable when write switches are off. It accepts an M2a `CandidateItem`, a graph-organize threshold context (`{ candidate, ... }`, from which `candidate` is used), or an equivalent object. Candidate `kind`/`typeId` may be absent, but when present must identify `memory`/`memory.fact`; `operation` must be a non-empty string and `data` must satisfy `memory.fact@1` (same fields, limits, enum and `additionalProperties:false` as the schema). Invalid candidates are rejected rather than throwing or mutating input.
+**新内容只接受 `fact` 与 `preference`。** 规矩属于规则包，不写入记忆。
 
-The memory gate policy is:
+## 生命周期
 
-Every verdict (including invalid candidates) carries `policyVersion: 'memory-gate-v1'`. `graph-organize` gives a non-null result `policyVersion` precedence over provider/runtime metadata, so a memory-specific review is recorded as `auto-governor:memory-gate-v1`; its decision/reasons semantics and thresholds are unchanged.
+```text
+candidate ──promote──▶ active ──contest──▶ contested ──resolveContest──▶ active
+    │                     │                    │
+    ├─reject▶ rejected    ├─supersede▶ superseded │
+    └────────retire───────┴─expire▶ expired──────┴────retire──▶ retired
+```
 
-- `active` for an explicit persistent preference or rule: normalized `operation === 'remember'` **and** `data.kind` is `preference` or `rule`. Reasons are `['explicit-remember-preference']` or `['explicit-remember-rule']` (unchanged M2b-2 rule).
-- M2c-2b by-tool operations (only additive): `operation === 'correct'` is `active` with reason `['explicit-correct-tool']` only when `candidate.canonicalKey` is an explicit non-derived key (non-empty and not the auto-production default `auto:` + exactly 64 lowercase hex characters); a correct candidate with missing/derived key is `dormant` with reason `['missing-explicit-canonical-key']` (conservative, never guesses a key). Uppercase hex or 63-hex edge forms are not treated as derived and are not additionally tightened by this gate. `operation === 'forget'` is `active` with reason `['explicit-forget-tool']` so graph-organize can take its retire path. Other non-`remember` operations are unchanged.
-- `dormant` for every other valid candidate (weak speculation, missing/other `data.kind`, or other non-`remember` operation). Reasons include the stable codes `weak-speculation`, `operation-not-remember` and/or `missing-explicit-canonical-key`.
-- `reject` for invalid input/data with reasons `invalid-candidate`, `wrong-candidate-kind`, `invalid-operation` or `invalid-data`.
+- **capture**：创建 `candidate` 草案，尚不参与自动召回。
+- **promote／reject**：审核草案；必须提供非空 `reviewer`，审核记录与状态迁移在同一事务完成。
+- **correct** 可走通用纠错路径；显式稳定的 `canonicalKey` 才允许自动生效，系统自动派生的哈希不会获得人工纠错待遇。
+- **forget／retire**：按稳定标识退役；不物理删除历史，旧版本和来源保留以便追溯。
+- **supersede**：只取代自己的记忆节点，并留下 `superseded-by` 关系；被取代或被遗忘的记忆不再作为有效内容召回。
+- **有效期**：`validFrom`／`validUntil` 使用带时区的 ISO 时间；窗口左闭右开，到期后索引与召回按有效时间过滤。
 
-The result only chooses among existing lifecycle states (`active`, `dormant`/`candidate`, `reject`/`rejected`); it invents no new state and does not itself transition a node. `graph-organize` owns the subsequent transaction and writes. **Contract lag / 契约滞后 (frozen period)**: the `engram.memory` / `MEMORY_PACK_METHODS` contract table, prototype method table and public export surface are unchanged; `assessGate` is an own-property transition shape pending thaw and migration to a versioned gate port. Frozen contract tables in `engram-contracts` are intentionally not updated in this slice; when thawed, add a versioned port to the contract and move the method/prototype declaration accordingly.
+每次写入都需要 `expectedRevision`；版本过期会返回冲突而不是静默覆盖。读接口不受写开关影响。
 
-## Feature switches (all default true; all depend on `memory.pack`)
+## 服务接口
 
-`memory.pack` (master), `memory.capture`, `memory.review` (promote/reject/contest/resolveContest), `memory.lifecycle` (supersede/expire/retire), `memory.evidence`, `memory.feedback`. Each write method checks the switch first; disabled throws `MemoryPackError('MEMORY_FEATURE_DISABLED')` before any write. Reads are not disabled by write switches. Switch entries have both `effect.frontend` and `effect.backend` names for the UI controls and backend guards.
+```js
+memory.capture({ text, title?, theme?, tags?, scope?, kind?, confidence?, environment?, validFrom?, validUntil? })
+memory.get(nodeId)
+memory.list({ state?, theme?, kind?, limit? })
+memory.promote({ nodeId, expectedRevision, reviewer, note? })
+memory.reject({ nodeId, expectedRevision, reviewer, note? })
+memory.contest({ nodeId, expectedRevision, actor?, reason? })
+memory.resolveContest({ nodeId, expectedRevision, reviewer, note? })
+memory.supersede({ nodeId, expectedRevision, byNodeId, actor?, reason? })
+memory.expire({ nodeId, expectedRevision, actor?, reason? })
+memory.retire({ nodeId, expectedRevision, actor?, reason? })
+memory.attachEvidence({ nodeId, sourceId, stance?, independenceKey?, excerpt? })
+memory.recordFeedback({ nodeId, outcome, actor?, note? })
+```
 
-## Errors and limits
+服务名 `memoryPack`；插件注册 `memory.fact@1` 定义与功能开关。字段与代码字符串遵守 `engram-memory-pack` 的类型契约，未知字段会被拒绝。
 
-`MemoryPackError` codes: `MEMORY_FEATURE_DISABLED`, `MEMORY_INVALID`, `MEMORY_NODE_NOT_FOUND`, `MEMORY_WRONG_TYPE`, `MEMORY_STATE_INVALID`, `MEMORY_REVIEW_REQUIRED`, `MEMORY_SCHEMA_CONFLICT` (an existing `memory.fact@1` definition differs from the canonical one). Write-gate/schema/governance errors pass through with their own codes.
+## 写入闸门
 
-All public write methods snapshot their input object fields once at entry before validation. Stateful getters therefore cannot validate one node/reviewer and write another. `list()` returns only `memory.fact@1`. `registerMemoryDefinition` refuses a conflicting existing definition.
+`memoryPack.assessGate(candidate)` 是只读的 `memory-gate-v1` 判定：
 
-Direct `writeGate.submit` remains the lower-level trusted write API and does not run Memory Pack's reviewer/switch checks (or add supersede edges); product code must use `memoryPack` methods. No automatic extraction, sleep candidates, retrieval, disclosure, supersede conflict resolution thresholds, auto-expiry scheduling, or UI controls are in this pack. The M2b-2 `assessGate` is only a read-only gate port; `graph-organize` owns activation writes and `memory` write lifecycle methods still require a reviewer. No persona/sensitive data policy yet. Depends on local workspace packages listed in package.json; no third-party runtime dependency. Tests: `node --test "test/*.test.js"` from this directory.
+- 只有明确标注的 `preference` 记忆在 `remember` 且内容结构有效时得到 `active`（`explicit-remember-preference`）。
+- `fact` 等普通内容保留为 `dormant` 草案，由用户或经验提炼流程决定是否使用；不会自动生效。
+- `rule`、`procedure`、缺失或非法字段直接 `reject`；规则由 [规则包](../rule/README.md) 负责。
+- 显式纠错键、显式遗忘键按各自受控工具操作判定；无效输入一律 fail-closed。
+
+直接调用底层 `writeGate.submit` 是受信任的较低级接口，不运行记忆包的审核与业务校验；产品代码应使用 `memoryPack` 方法。底层 `governance`、文件系统同样只供内部服务使用。
+
+**技术契约（兼容说明）**：`engram.memory` 与 `MEMORY_PACK_METHODS` 的公开表保持稳定；`assessGate` 目前是每个实例上的只读 own property，属于 `frozen-period transition shape`，原型与根导出不增加该方法，契约滞后（Contract lag）在功能开关与接口层面保持兼容，后续契约版本化时再迁移为正式端口。
+
+## 开关与依赖
+
+默认全开、均依赖 `memory.pack`：`memory.pack`、`memory.capture`、`memory.review`、`memory.lifecycle`、`memory.evidence`、`memory.feedback`。关闭写开关会在任何写入前抛出 `MEMORY_FEATURE_DISABLED`。
+
+只依赖仓库内的内核、契约与系统服务；数据保存在配置的本地 `dataRoot`。本包不负责自动提取、规则认领、技能执行或界面展示。
+
+## 技术契约
+
+- 类型：`memory.fact@1`，字段 `text`（必填，1–4000 码点）、`title`、`theme`、`tags`、`scope`、`kind: 'fact' | 'preference'`、`confidence`、`environment`、`validFrom`、`validUntil`；`additionalProperties: false`。
+- 服务：`memoryPack`，主开关 `memory.pack`，写操作要求 `expectedRevision` 与对应内建开关。
+- 校验失败、审核缺失、状态非法、类型不符与版本冲突均以 `MemoryPackError` 或底层网关的具名错误返回，永不静默降级为成功。

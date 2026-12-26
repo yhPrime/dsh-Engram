@@ -42,3 +42,27 @@
 
 - 根 `version: 0.0.0`（private）；版本不升、保持现状：25 个 workspace 包为 22 个 `0.1.0-k*` ＋ 3 个 `0.1.0-m*`；`package.json` 与 lockfile 未改（lockfile 版本/license 25/25、显式 name 23/25，另两项由 workspace 路径隐含）。默认预算常量、已有导出门面、K8a 11 原型成员名、K5b 六原型成员名不变。
 - 这是私有工作区开发线，不提供旧 0.x 数据/存储布局迁移；当前不承诺 npm 可安装发布物、GitHub Release 或跨平台二进制。
+
+### M7 — 规则包拆分、记忆瘦身与按需规则召回
+
+#### Added
+
+- **S1 规则包本体**（`2cf6d78`、`67d7848`）：新增私有 workspace 包 `engram-rule-pack`、类型 `rule.directive@1`（`draft/active/superseded/retired`，归属 `rule-pack`）、`rule-gate-v1`、纯认领提取器 `rule-claim-extractor` 与来源/去重证据；识别采用两级制：无争议的明确规则自动 active，先有明确归属与强义务、后出现条件内容的规则只产生带 `data.conditional:true` 的候选并落 `draft/conditional-review`，否认/报道/猜测/问句与外框条件不产出候选。`engram-contracts` 新增 `RULE_PACK_CONTRACT`、`RULE_PACK_METHODS` 并追加到 `K4_CONTRACTS` 末尾；根 lockfile 链接新包。
+- **S2a 后端召回应答**（`cc64ece`、`a4189bf`）：默认运行时挂载 `rule-pack`，服务/装配清单 21→22，`kind=rule` 路由到 live `rulePack.assessGate`；disclosure 支持 `rule.directive` 的 T1 摘要／T2 元数据／T3 原文，T2 只计 active 且可用规则；index 将规则纳入 FTS 与向量投影，不索引 `conditional` 旗标。缺规则包或 provider 失败保持 fail-closed，无 T0 常驻注入。
+- **S4 隔离迁移工具**（`4aad5e6`）：新增 `scripts/m7-rule-migration.mjs`（`--run`／dry-run），从 memory `kind=rule` 素材经 `rulePack.claim`、gate、organizer 创建新规则户口并退役旧 memory（`migrated-to-rule-pack`），保留来源证据、审计与幂等复跑；在真实库一次性原始快照上实测零目标 no-op，在隔离的 S3 重放 executed 副本上验证 8 条规则去向（4 L1 active、1 L2 draft 待复核、3 weak 无候选）并做合成副本验证。真实库未被写入。
+
+#### Changed
+
+- **S5 记忆包瘦身**（`465d5fc`）：`memory.fact@1` 只存事实与偏好，`data.kind` 枚举/校验收窄为 `fact|preference`，移除 rule/procedure 及 rule 激活分支；记忆 gate 仅对明确偏好给 `explicit-remember-preference` active，rule/procedure 写入被 schema/gate 拒绝并保持零写入。旧记忆记录仍可只读追溯。
+- **m4-replay 仅产出素材**：规则词法识别保留在分类与报告的 `ruleMaterials` 提示中，不再把 `data.kind='rule'` 写入候选数据；带规则特征的旧素材不会获得新规则资格，记忆门按新 schema 拒绝 rule/procedure 写入，相应候选保持 dormant。真实 151 素材的重新重放尚未执行。
+- **S3b 上下文丢失感知召回**（`07c46ab`）：宿主 `compaction/end` 成功后按 `session.id` 推进上下文 epoch；同一 epoch 内同一用户消息不重复注入，压缩后允许新 epoch 重新按预算收费注入，重复失败事件不推进。
+- **S6 功能最小接入与本批文档**：`rule.directive` 在 DSH 客户端的星图图例、知识树筛选和待复核列表显示「规则」标签与独立天平字形；规则草稿在沉淀台以 `rule.activate`／`rule.retire` 复核，启用必须提供审核人，命令 API 目录 18→20，view-api DTO 给出规则标签、形状与详情字段；不引入新几何／层色设计。根 README、memory/rule/experience/skill、dsh-engram、server-adapter、client-adapter 共八份 README 改为产品介绍（历史/证据归 `docs/operations/` 与本 CHANGELOG）；`disclosure-gate`、`index-engine`、`graph-organize`、`auto-production`、`background-jobs`、`gam-graph`、`view-api`、`command-api`、`engram-kernel`、`engram-contracts`、`ui-shell` 共十一份内部 README 完成轻量去日志：删除阶段/进度/测试分母/修复记录与未跟进事项，保留技术契约、方法签名、配置与边界，不重写不加图。`view-api` README 同步规则类型/状态。视觉改版仍未做；真实库迁移、真实 151 重放、发布与 GitHub 远端不变。
+
+#### Fixed
+
+- 规则认领误收与误杀收敛：以句级否认优先、同句主谓判定和 L1/L2 分级替代宽松关键词与整句否决；新增规则包语义回归语料（回放的已审 43 条与独立普通语言 49 条，覆盖分类、候选、直接 gate 与真实 organizer 持久四层），修复显式条件内容被错误丢弃、弱句被误激活及门禁过宽问题。
+- 规则包新增静态包边界守护：manifest/本地依赖/README、相对与内建导入白名单、禁止动态 import/require/网络逃逸，并固定导出的契约面。
+
+#### Verification notes
+
+- S2a 的受影响包组、S3b 的宿主/适配器组、S4 的隔离迁移两遍幂等与验证清单、S5 的 memory/replay/index/graph 回归及其变异臂，以及 S6 UI/文档断言的具体分母与边界见 `docs/operations/` 与 `docs/plans/2026-12-26-m7-package-responsibility.md`。未在真实 profile 执行生产迁移或发布。

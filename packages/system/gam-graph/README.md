@@ -1,4 +1,4 @@
-# engram-gam-graph · K2
+# engram-gam-graph
 
 SQLite-backed GAM core for Engram v5. It stores typed current nodes, append-only node revisions, typed edges and a pending-outbox. Domain packs and the public write path go through `engram-write-gate`; the low-level mutating methods on this service are trusted internal API.
 
@@ -36,8 +36,8 @@ Service name: `gamGraph`; it injects `sqliteStore`. The plugin calls `ensureSche
 
 State names/transitions and JSON Schema validation are **not** enforced here: those belong to `schemaRegistry` and `writeGate`. Callers that are not the gate bypass the product contract.
 
-## Deliberately not in K2
+## Deliberately not in this package
 
-No node/edge deletion, garbage collection, source/evidence tables, review/feedback tables, run tables, search/index consumer, or domain-specific invariants. Outbox delivery is not implemented: rows remain pending until a future index worker marks `processed_at`.
+No node/edge deletion, garbage collection, source/evidence tables, review/feedback tables, run tables, search/index consumer, or domain-specific invariants. Outbox delivery is not implemented here: rows remain pending until a consumer marks `processed_at` (the index engine consumes them through its checkpoint).
 
-Dependencies are `engram-contracts` and `engram-sqlite-store` only. Tests: `node --test "test/*.test.js"` from this directory.
+Dependencies are `engram-contracts` and `engram-sqlite-store` only.
