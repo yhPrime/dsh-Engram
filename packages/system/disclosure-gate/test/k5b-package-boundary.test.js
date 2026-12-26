@@ -245,7 +245,7 @@ test('public K5b export surface resolves by package name, matches by-path import
   assert.equal(byName.DISCLOSURE_SWITCHES[0].default, true);
   assert.deepEqual({ ...byName.DISCLOSURE_SWITCHES[0].effect }, { frontend: 'controls.retrieval.disclosure', backend: 'disclosure-gate.enabled' });
   assert.deepEqual({ ...byName.DISCLOSURE_DEFAULTS }, { ttlMs: 300000, t1MaxRefs: 3, t1MaxChars: 600, t3MaxChars: 4000 });
-  assert.deepEqual([...byName.DISCLOSURE_SUPPORTED_TYPES], ['memory.fact', 'experience.lesson', 'skill.entry']);
+  assert.deepEqual([...byName.DISCLOSURE_SUPPORTED_TYPES], ['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']);
   assert.ok(Object.isFrozen(byName.DISCLOSURE_DEFAULTS) && Object.isFrozen(byName.DISCLOSURE_SUPPORTED_TYPES));
   assert.ok(Object.isFrozen(byName.DISCLOSURE_SWITCHES) && Object.isFrozen(byName.DISCLOSURE_SWITCHES[0]) && Object.isFrozen(byName.DISCLOSURE_SWITCHES[0].effect));
 

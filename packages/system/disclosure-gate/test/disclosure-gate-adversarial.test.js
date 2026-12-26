@@ -121,7 +121,7 @@ function refFor(b, nodeId, intent) {
 test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idempotent switch registration', async (t) => {
   assert.deepEqual({ ...DISCLOSURE_DEFAULTS }, { ttlMs: 300000, t1MaxRefs: 3, t1MaxChars: 600, t3MaxChars: 4000 });
   assert.ok(Object.isFrozen(DISCLOSURE_DEFAULTS));
-  assert.deepEqual([...DISCLOSURE_SUPPORTED_TYPES], ['memory.fact', 'experience.lesson', 'skill.entry']);
+  assert.deepEqual([...DISCLOSURE_SUPPORTED_TYPES], ['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']);
   assert.ok(Object.isFrozen(DISCLOSURE_SUPPORTED_TYPES));
   assert.equal(DISCLOSURE_SWITCHES.length, 1);
   const entry = DISCLOSURE_SWITCHES[0];

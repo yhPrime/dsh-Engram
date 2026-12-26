@@ -1,6 +1,6 @@
 // plan: K8c-1 adversarial tests for the dsh-engram default runtime composition shell.
 // Read-only against src. Covers: invalid options/dataRoot never boot or write; real boot with
-// 21 frozen services in kernel order, T0 zero injection, six contributions and adapter wiring;
+// 22 frozen services in kernel order, T0 zero injection, six contributions and adapter wiring;
 // config pass-through without mutating frozen inputs (null is validated by the plugin);
 // composition failure rolls back and leaves no SQLite handle; dispose is idempotent and every
 // concurrent caller awaits real shutdown; repeated rejected dispose is sticky; concurrent
@@ -14,12 +14,12 @@ import { createEngramRuntime, EngramShellError, ENGRAM_SERVICE_NAMES } from '../
 
 const EXPECTED_SERVICES = [
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
-  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
+  'memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
   'backgroundJobs', 'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
 ];
 const EXPECTED_PLUGIN_ORDER = [
   'sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub',
-  'memory-pack', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
+  'memory-pack', 'experience-pack', 'skill-pack', 'rule-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
   'auto-production', 'graph-organize', 'background-jobs', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
 ];
 const EXPECTED_CONTRIBUTIONS = ['star-map', 'knowledge-tree', 'inbox', 'skill-manager', 'runtime-trace', 'controls'];
@@ -84,7 +84,7 @@ test('invalid options and invalid dataRoots reject asynchronously with SHELL_INV
   assert.equal(fs.readFileSync(sentinelFile, 'utf8'), 'keep');
 });
 
-test('real boot: 21 frozen services in kernel order, six enabled contributions, T0 zero injection and adapters bound to the live services', async (t) => {
+test('real boot: 22 frozen services in kernel order, six enabled contributions, T0 zero injection and adapters bound to the live services', async (t) => {
   const farm = createFarm(t);
   const root = farm.root('engram-k8c1-boot-');
   const rt = await createEngramRuntime({ dataRoot: root });
@@ -99,7 +99,7 @@ test('real boot: 21 frozen services in kernel order, six enabled contributions, 
   assert.equal(Object.getPrototypeOf(ENGRAM_SERVICE_NAMES), Array.prototype);
   assert.equal(Object.isFrozen(ENGRAM_SERVICE_NAMES), true);
   assert.deepEqual([...ENGRAM_SERVICE_NAMES], EXPECTED_SERVICES);
-  assert.equal(new Set(ENGRAM_SERVICE_NAMES).size, 21);
+  assert.equal(new Set(ENGRAM_SERVICE_NAMES).size, 22);
   assert.equal(ENGRAM_SERVICE_NAMES.includes('kernel'), false);
   assert.equal(ENGRAM_SERVICE_NAMES.includes('ctx'), false);
   assert.throws(() => { ENGRAM_SERVICE_NAMES.push('extra'); }, TypeError);
@@ -321,7 +321,7 @@ test('dispose is idempotent and concurrency-safe: every concurrent caller awaits
   await rt.dispose();
   await rt.dispose();
   assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'stopped'), true);
-  assert.equal(rt.kernel.healthSnapshot().length, 21);
+  assert.equal(rt.kernel.healthSnapshot().length, 22);
 
   assert.equal(fs.existsSync(root), true, 'dispose must not delete the caller data directory');
   assert.equal(fs.readFileSync(sentinel, 'utf8'), 'caller-owned-sentinel');

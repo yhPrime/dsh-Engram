@@ -1,0 +1,211 @@
+// M7 S2a: the default runtime mounts engram-rule-pack and routes kind=rule candidates through
+// the real write path into an on-demand active rule visible at T1/T2/T3 and semanticCard.
+// Conditional and weak claims remain non-active drafts and never surface through recall.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createEngramRuntime, ENGRAM_SERVICE_NAMES } from '../src/index.js';
+import { RulePack, RULE_TYPE_ID, RULE_GATE_POLICY_VERSION } from 'engram-rule-pack';
+
+const BASE_TIME = Date.parse('2026-12-24T12:00:00.000Z');
+const ACTIVE_TOKEN = 'ruleverifytoken';
+const CONDITIONAL_TOKEN = 'ruleguardtoken';
+const WEAK_TOKEN = 'ruleweaktoken';
+const CONTEXT = Object.freeze({ sessionId: 'm7-s2a-rule-session', turnId: 'turn-1', contextEpoch: 'epoch-1' });
+const nodeIdOfRef = (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).n;
+
+function createFarm(t) {
+  const roots = [];
+  const runtimes = [];
+  t.after(async () => {
+    for (const runtime of runtimes.reverse()) { try { await runtime.dispose(); } catch { /* best effort */ } }
+    for (const root of roots) { try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 8, retryDelay: 60 }); } catch { /* best effort */ } }
+  });
+  return {
+    root(prefix = 'engram-m7-s2a-') { const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); roots.push(root); return root; },
+    track(runtime) { runtimes.push(runtime); return runtime; },
+  };
+}
+
+function seedRuleCandidate(store, seq, { candidateId, data, canonicalKey }) {
+  const sessionId = 'm7-s2a-rules';
+  const eventId = `${sessionId}:${seq}`;
+  const occurredAt = new Date(BASE_TIME + seq * 1000).toISOString();
+  store.run(
+    'INSERT INTO engram_auto_events(event_id, session_id, seq, occurred_at, kind, actor_role, payload_ref, project_id, task_id, turn_id, source_kind, event_hash, ingested_at) '
+    + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    eventId, sessionId, seq, occurredAt, 'user.message', 'user', `raw/events/m7-s2a/${seq}.jsonl`,
+    null, null, `turn-${seq}`, 'conversation', 'a'.repeat(64), occurredAt,
+  );
+  store.run(
+    'INSERT INTO engram_auto_candidates(candidate_id, batch_id, event_id, session_id, seq, kind, data_json, operation, canonical_key, source_refs_json, independence_key, observed_outcome, extractor, policy_version, created_at) '
+    + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    candidateId, 'batch:' + eventId, eventId, sessionId, seq, 'rule', JSON.stringify(data), 'remember', canonicalKey,
+    JSON.stringify([eventId]), `user:m7-s2a:${candidateId}`, null, 'm7-s2a-fixture', 'm7-s2a-fixture-v1', occurredAt,
+  );
+}
+
+test('default assembly mounts the real RulePack as service 22 in the memory-type group', async (t) => {
+  const farm = createFarm(t);
+  const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m7-s2a-assembly-') }));
+  assert.equal(ENGRAM_SERVICE_NAMES.length, 22);
+  assert.equal(ENGRAM_SERVICE_NAMES.filter((name) => name === 'rulePack').length, 1);
+  assert.equal(ENGRAM_SERVICE_NAMES.indexOf('rulePack'), ENGRAM_SERVICE_NAMES.indexOf('skillPack') + 1, 'rulePack follows the existing three domain packs');
+  assert.deepEqual(Object.keys(rt.services), [...ENGRAM_SERVICE_NAMES]);
+  assert.ok(rt.services.rulePack instanceof RulePack);
+  assert.equal(rt.services.rulePack, rt.kernel.ctx.get('rulePack'));
+  const entry = rt.assembly.entries.find((item) => item.id === 'rule-pack');
+  assert.deepEqual({ ...entry, missingDependencies: [...entry.missingDependencies] }, {
+    id: 'rule-pack', plugin: 'rule-pack', group: 'memory-type', service: 'rulePack', critical: false,
+    included: true, state: 'active', reason: null, missingDependencies: [], errorCode: null,
+  });
+  assert.deepEqual(rt.assembly.groups['memory-type'], ['memory-pack', 'experience-pack', 'skill-pack', 'rule-pack']);
+  assert.equal(rt.assembly.manifest.length, 22);
+  assert.equal(rt.kernel.healthSnapshot().length, 22);
+  assert.equal(rt.kernel.healthSnapshot().find((item) => item.name === 'rule-pack').state, 'active');
+  assert.equal(rt.services.featureSwitches.isEnabled('rule.pack'), true);
+});
+
+test('kind=rule candidates route through rulePack gate to an active on-demand rule; conditional/weak remain non-recallable drafts', async (t) => {
+  const farm = createFarm(t);
+  const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m7-s2a-recall-') }));
+  rt.services.autoProduction.status();
+  const store = rt.services.sqliteStore;
+  const graph = rt.services.gamGraph;
+  const pack = rt.services.rulePack;
+  const gate = rt.services.disclosureGate;
+  const activeData = Object.freeze({
+    title: '回答格式 ruleverifytitle',
+    text: `The user requires every final answer to start with ${ACTIVE_TOKEN} and cite the release verification rule.`,
+    scope: 'project', environment: 'production',
+  });
+  const conditionalData = Object.freeze({
+    title: '构建条件规则',
+    text: `用户要求：只要开始构建就先运行 ${CONDITIONAL_TOKEN} 测试。`,
+    scope: 'project', environment: 'production', conditional: true,
+  });
+  const weakData = Object.freeze({
+    title: '猜测规则',
+    text: `也许用户要求所有回答先给 ${WEAK_TOKEN} 结论。`,
+    scope: 'project', environment: 'production',
+  });
+  const rows = [
+    { candidateId: 'm7-s2a-active', data: activeData, canonicalKey: 'rule:m7-s2a:active' },
+    { candidateId: 'm7-s2a-conditional', data: conditionalData, canonicalKey: 'rule:m7-s2a:conditional' },
+    { candidateId: 'm7-s2a-weak', data: weakData, canonicalKey: 'rule:m7-s2a:weak' },
+  ];
+  rows.forEach((row, index) => seedRuleCandidate(store, index + 1, row));
+  const report = rt.services.graphOrganize.organize({ limit: 10 });
+  assert.equal(report.status, 'ok');
+  assert.equal(report.processed, 3);
+  assert.equal(report.active, 1);
+  assert.equal(report.dormant, 2);
+  assert.equal(report.rejected, 0);
+  assert.equal(report.failed, 0);
+  assert.equal(report.pending, 0);
+  const resultOf = (candidateId) => report.results.find((item) => item.candidateId === candidateId);
+  const activeResult = resultOf('m7-s2a-active');
+  const conditionalResult = resultOf('m7-s2a-conditional');
+  const weakResult = resultOf('m7-s2a-weak');
+  assert.equal(activeResult.status, 'active');
+  assert.equal(activeResult.threshold.decision, 'active');
+  assert.equal(activeResult.threshold.policyVersion, RULE_GATE_POLICY_VERSION);
+  assert.equal(activeResult.threshold.reason, 'explicit-claim-rule');
+  assert.deepEqual([...activeResult.threshold.rules], []);
+  assert.equal(activeResult.threshold.reason === 'no gate provider for candidate kind', false, 'rule route must not fall back to NO_THRESHOLD_PROVIDER');
+  for (const [result, reason] of [[conditionalResult, 'conditional-review'], [weakResult, 'weak-user-attribution']]) {
+    assert.equal(result.status, 'dormant');
+    assert.equal(result.threshold.decision, 'dormant');
+    assert.equal(result.threshold.policyVersion, RULE_GATE_POLICY_VERSION);
+    assert.equal(result.threshold.reason, reason);
+  }
+
+  const nodeIdOf = (candidateId) => 'auto:' + candidateId;
+  const activeNode = graph.getNode(nodeIdOf('m7-s2a-active'));
+  const conditionalNode = graph.getNode(nodeIdOf('m7-s2a-conditional'));
+  const weakNode = graph.getNode(nodeIdOf('m7-s2a-weak'));
+  for (const node of [activeNode, conditionalNode, weakNode]) {
+    assert.equal(node.typeId, RULE_TYPE_ID);
+    assert.equal(node.schemaVersion, 1);
+  }
+  assert.equal(activeNode.state, 'active');
+  assert.equal(conditionalNode.state, 'draft');
+  assert.equal(weakNode.state, 'draft');
+  assert.deepEqual(activeNode.data, activeData);
+  assert.deepEqual(conditionalNode.data, conditionalData);
+  assert.equal(conditionalNode.data.conditional, true);
+  assert.equal(Object.hasOwn(weakNode.data, 'conditional'), false);
+  assert.deepEqual(pack.list({ state: 'active' }).map((node) => node.id), [activeNode.id]);
+  assert.deepEqual(pack.list({ state: 'draft' }).map((node) => node.id).sort(), [conditionalNode.id, weakNode.id].sort());
+  assert.equal(graph.listNodes({ typeId: RULE_TYPE_ID }).length, 3);
+  assert.equal(graph.listNodes({ typeId: 'memory.fact' }).length, 0);
+
+  // T1: an active rule is an on-demand reference-only card. Dormant drafts never surface.
+  const t1 = gate.propose(ACTIVE_TOKEN);
+  assert.equal(t1.tier, 1);
+  assert.equal(t1.injected, true);
+  assert.equal(t1.refs.length, 1);
+  assert.equal(t1.messages.length, 1);
+  assert.equal(t1.messages[0].role, 'user');
+  assert.equal(t1.messages[0].channel, 'source');
+  assert.equal(t1.messages[0].content.includes(ACTIVE_TOKEN), false, 'T1 does not leak rule body');
+  assert.equal(t1.messages[0].content.includes('The user requires'), false, 'T1 does not leak rule body');
+  assert.equal(t1.messages[0].content.includes(activeNode.id), false, 'T1 does not leak raw node id');
+  for (const token of [CONDITIONAL_TOKEN, WEAK_TOKEN]) {
+    const proposedForDraft = gate.propose(token);
+    for (const ref of proposedForDraft.refs) {
+      assert.equal(nodeIdOfRef(ref), activeNode.id, token + ': only the active rule may be proposed; draft must stay non-recallable');
+    }
+    for (const hit of gate.find(token).results) {
+      assert.equal(nodeIdOfRef(hit.ref), activeNode.id, token + ': only the active rule may be found; draft must stay non-recallable');
+    }
+  }
+
+  // T2: explicit find/open returns rule metadata and counts only active, usable rule.directive.
+  const found = gate.find(ACTIVE_TOKEN);
+  assert.equal(found.status, 'ok');
+  assert.equal(found.results.length, 1);
+  assert.equal(found.results[0].kind, 'rule');
+  assert.equal(found.results[0].metadata.kind, 'rule');
+  assert.equal(found.results[0].metadata.count, 1);
+  assert.equal(found.results[0].metadata.title.includes(ACTIVE_TOKEN), true);
+  assert.equal(found.results[0].metadata.summary.includes(ACTIVE_TOKEN), true);
+  const opened = gate.open({ ref: t1.refs[0] });
+  assert.equal(opened.tier, 2);
+  assert.equal(opened.kind, 'rule');
+  assert.equal(opened.ref, t1.refs[0]);
+  assert.deepEqual(opened.metadata, found.results[0].metadata);
+  assert.equal(Object.hasOwn(opened.metadata, 'conditional'), false);
+  assert.equal(Object.hasOwn(opened.metadata, 'theme'), false);
+  assert.equal(Object.hasOwn(opened.metadata, 'sections'), false, 'rule must not fall through to the skill metadata branch');
+
+  // T3: explicit full read returns the stored directive text/title for the active rule only.
+  const full = gate.read({ ref: t1.refs[0], full: true });
+  assert.equal(full.tier, 3);
+  assert.equal(full.kind, 'rule');
+  assert.equal(full.content, activeData.text);
+  assert.equal(full.title, activeData.title);
+  assert.deepEqual(full.sections, ['body']);
+  assert.equal(full.truncated, false);
+
+  // T1 semanticCard is on-demand and contains only the active materialKind=rule.
+  const observed = rt.services.indexEngine.semanticObserve({
+    kind: 'user.message', actorRole: 'user', sourceKind: 'conversation',
+    text: activeData.text, seq: 1,
+  });
+  assert.equal(observed.accepted, true);
+  const card = gate.semanticCard(CONTEXT);
+  assert.equal(card.status, 'ok', JSON.stringify({ status: card.status, reason: card.reason, code: card.code }));
+  assert.equal(card.tier, 1);
+  assert.equal(card.injected, true);
+  assert.equal(card.materials.length, 1);
+  assert.equal(card.materials[0].nodeId, activeNode.id);
+  assert.equal(card.materials[0].typeId, RULE_TYPE_ID);
+  assert.equal(card.materials[0].materialKind, 'rule');
+  assert.equal(card.refs.length, 1);
+  assert.equal(card.messages[0].content.includes(ACTIVE_TOKEN), false, 'semanticCard T1 is reference only');
+  assert.equal(card.messages[0].content.includes('m7-s2a-active'), false);
+  assert.equal(card.messages[0].content.includes('conditional'), false);
+});

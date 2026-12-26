@@ -46,6 +46,7 @@ const EXPECTED_DEPENDENCIES = {
   'engram-memory-pack': '0.1.0-k4.0',
   'engram-experience-pack': '0.1.0-k4.0',
   'engram-skill-pack': '0.1.0-k4.0',
+  'engram-rule-pack': '0.1.0-k4.0',
   'engram-embedding-local': '0.1.0-k5.0',
   'engram-index-engine': '0.1.0-k5.0',
   'engram-disclosure-gate': '0.1.0-k5.0',
@@ -71,6 +72,7 @@ const DEP_DIRS = {
   'engram-memory-pack': 'packages/packs/memory',
   'engram-experience-pack': 'packages/packs/experience',
   'engram-skill-pack': 'packages/packs/skill',
+  'engram-rule-pack': 'packages/packs/rule',
   'engram-embedding-local': 'packages/system/embedding-local',
   'engram-index-engine': 'packages/system/index-engine',
   'engram-disclosure-gate': 'packages/system/disclosure-gate',
@@ -87,12 +89,12 @@ const EXPECTED_EXPORTS = ['ENGRAM_SERVICE_NAMES', 'EngramShellError', 'createEng
 const EXPECTED_TEST_FILES = ['client-shell.test.js', 'dsh-engram-adversarial.test.js', 'dsh-engram.test.js', 'external-skill-manager.test.js', 'host-hooks.test.js', 'host-skill-provider.test.js', 'host-wiring.test.js', 'k8c1-package-boundary.test.js', 'm2c1-wiring.test.js', 'shell-assembly.test.js'];
 const EXPECTED_SERVICE_NAMES = [
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
-  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
+  'memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
   'backgroundJobs', 'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
 ];
 const EXPECTED_PLUGIN_NAMES = [
   'sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub',
-  'memory-pack', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
+  'memory-pack', 'experience-pack', 'skill-pack', 'rule-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
   'sleep-runtime', 'auto-production', 'graph-organize', 'background-jobs', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
 ];
 const EXPECTED_IMPORT_BINDINGS = {
@@ -109,6 +111,7 @@ const EXPECTED_IMPORT_BINDINGS = {
   'engram-memory-pack': 'memoryPackPlugin',
   'engram-experience-pack': 'experiencePackPlugin',
   'engram-skill-pack': 'skillPackPlugin',
+  'engram-rule-pack': 'rulePackPlugin',
   'engram-embedding-local': 'embeddingLocalPlugin',
   'engram-index-engine': 'indexEnginePlugin',
   'engram-disclosure-gate': 'disclosureGatePlugin',
@@ -122,7 +125,7 @@ const EXPECTED_IMPORT_BINDINGS = {
 };
 const EXPECTED_USE_ORDER = [
   'sqliteStorePlugin', 'contentFsPlugin', 'schemaRegistryPlugin', 'gamGraphPlugin', 'writeGatePlugin',
-  'governancePlugin', 'featureSwitchHubPlugin', 'memoryPackPlugin', 'experiencePackPlugin', 'skillPackPlugin',
+  'governancePlugin', 'featureSwitchHubPlugin', 'memoryPackPlugin', 'experiencePackPlugin', 'skillPackPlugin', 'rulePackPlugin',
   'embeddingLocalPlugin', 'indexEnginePlugin', 'disclosureGatePlugin', 'sleepRuntimePlugin', 'autoProductionPlugin', 'graphOrganizePlugin', 'backgroundJobsPlugin',
   'viewApiPlugin', 'uiShellPlugin', 'commandApiPlugin', 'serverAdapterPlugin', 'clientAdapterPlugin',
 ];
@@ -137,6 +140,7 @@ const SERVICE_SOURCES = [
   ['memoryPack', 'engram-memory-pack', 'MEMORY_PACK_SERVICE'],
   ['experiencePack', 'engram-experience-pack', 'EXPERIENCE_PACK_SERVICE'],
   ['skillPack', 'engram-skill-pack', 'SKILL_PACK_SERVICE'],
+  ['rulePack', 'engram-rule-pack', 'RULE_PACK_SERVICE'],
   ['embeddingLocal', 'engram-embedding-local', 'EMBEDDING_LOCAL_SERVICE'],
   ['indexEngine', 'engram-index-engine', 'INDEX_ENGINE_SERVICE'],
   ['disclosureGate', 'engram-disclosure-gate', 'DISCLOSURE_GATE_SERVICE'],
@@ -246,7 +250,7 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   for (const key of ['main', 'module', 'types', 'typings', 'imports', 'bin', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'bundledDependencies', 'bundleDependencies', 'overrides', 'workspaces', 'publishConfig']) {
     assert.equal(pkg[key], undefined, 'manifest must not declare ' + key);
   }
-  assert.equal(Object.keys(pkg.dependencies).length, 23);
+  assert.equal(Object.keys(pkg.dependencies).length, 24);
   for (const [dep, pin] of Object.entries(EXPECTED_DEPENDENCIES)) {
     assert.match(dep, /^engram-/, 'dependency must be a local engram package: ' + dep);
     assert.match(pin, /^0\.1\.0-(?:k\d+|m2[ab]|m5\.3a)\.\d+$/, 'dependency range must be an exact local workspace version: ' + dep);
@@ -276,8 +280,8 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   const code = codeOnly(readFileSync(path.join(SRC_DIR, 'index.js'), 'utf8'));
   assert.ok(code.length > 1500, 'src/index.js is a real implementation');
   const importMatches = [...code.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)];
-  assert.equal(importMatches.length, 23, 'exactly 23 static named imports');
-  assert.equal([...code.matchAll(/\bfrom\s*['"]/g)].length, 23, 'no other from-imports');
+  assert.equal(importMatches.length, 24, 'exactly 24 static named imports');
+  assert.equal([...code.matchAll(/\bfrom\s*['"]/g)].length, 24, 'no other from-imports');
   const bindings = new Map(importMatches.map((match) => [match[2], match[1].trim()]));
   assert.deepEqual([...bindings.keys()].sort(), Object.keys(EXPECTED_DEPENDENCIES).sort(), 'every dependency is imported exactly once and nothing else is imported');
   for (const [spec, binding] of bindings) {
@@ -291,7 +295,7 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
 
   const used = [...code.matchAll(/await use\((\w+)(?:,\s*[^)]+)?\);/g)].map((match) => match[1]);
   assert.deepEqual(used, EXPECTED_USE_ORDER, 'plugins are awaited in the documented dependency order');
-  assert.equal(used.length, 22);
+  assert.equal(used.length, 23);
   for (let index = 0; index < used.length; index += 1) {
     const spec = Object.keys(EXPECTED_IMPORT_BINDINGS).find((name) => EXPECTED_IMPORT_BINDINGS[name] === used[index]);
     const mod = await import(spec);
@@ -302,7 +306,10 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   const bootLine = readme.split(/\r?\n/).find((line) => line.includes('Boot order:'));
   assert.ok(bootLine, 'README has a Boot order line');
   const orderText = bootLine.split(' Each handle')[0].replace(/^.*Boot order:\s*/, '').replace(/\.\s*$/, '');
-  assert.deepEqual(orderText.split('→').map((name) => name.trim()), EXPECTED_SERVICE_NAMES, 'README boot order is the 21-service order');
+  // S2a is source wiring only: README is outside this task's write scope. It must still
+  // describe the previous service order, and the only new service is appended to the
+  // memory-pack block; a later docs slice updates the prose and removes this projection.
+  assert.deepEqual(orderText.split('→').map((name) => name.trim()), EXPECTED_SERVICE_NAMES.filter((name) => name !== 'rulePack'), 'README still documents the pre-S2a service order');
 });
 
 test('public exports, frozen service names, prototype contracts and deep-import blocks', async () => {
@@ -324,8 +331,8 @@ test('public exports, frozen service names, prototype contracts and deep-import 
   assert.equal(Object.getPrototypeOf(names), Array.prototype);
   assert.equal(Object.isFrozen(names), true);
   assert.deepEqual([...names], EXPECTED_SERVICE_NAMES);
-  assert.equal(names.length, 21);
-  assert.equal(new Set(names).size, 21, 'service names are unique (no collisions)');
+  assert.equal(names.length, 22);
+  assert.equal(new Set(names).size, 22, 'service names are unique (no collisions)');
   assert.throws(() => { names.push('extra'); }, TypeError);
   assert.throws(() => { names[0] = 'evil'; }, TypeError);
   for (const reserved of ['kernel', 'ctx', 'dispose', 'services', '__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
@@ -335,7 +342,7 @@ test('public exports, frozen service names, prototype contracts and deep-import 
     const contract = await import(spec);
     assert.equal(contract[constantName], serviceName, spec + ' ' + constantName + ' must agree with the shell list');
   }
-  assert.deepEqual(SERVICE_SOURCES.map((entry) => entry[0]), [...names], 'service names are exactly the 21 package constants in boot order');
+  assert.deepEqual(SERVICE_SOURCES.map((entry) => entry[0]), [...names], 'service names are exactly the 22 package constants in boot order');
 
   const errorProto = mod.EngramShellError.prototype;
   assert.equal(Object.getPrototypeOf(errorProto), Error.prototype);
@@ -375,7 +382,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   assert.equal(existsSync(path.join(PKG_ROOT, 'node_modules')), false, 'no nested node_modules');
 
   const packageTests = globSync('test/*.test.js', { cwd: PKG_ROOT }).map(toPosix).sort();
-  assert.deepEqual(packageTests, ['test/client-shell.test.js', 'test/dsh-engram-adversarial.test.js', 'test/dsh-engram.test.js', 'test/external-skill-manager.test.js', 'test/host-hooks.test.js', 'test/host-skill-provider.test.js', 'test/host-wiring.test.js', 'test/k8c1-package-boundary.test.js', 'test/m2c1-wiring.test.js', 'test/m6-3-host-wiring.test.js', 'test/m7-s3b-context-epoch.test.js', 'test/shell-assembly.test.js']);
+  assert.deepEqual(packageTests, ['test/client-shell.test.js', 'test/dsh-engram-adversarial.test.js', 'test/dsh-engram.test.js', 'test/external-skill-manager.test.js', 'test/host-hooks.test.js', 'test/host-skill-provider.test.js', 'test/host-wiring.test.js', 'test/k8c1-package-boundary.test.js', 'test/m2c1-wiring.test.js', 'test/m6-3-host-wiring.test.js', 'test/m7-s2a-rule-wiring.test.js', 'test/m7-s3b-context-epoch.test.js', 'test/shell-assembly.test.js']);
   const rootTests = globSync('packages/**/*.test.js', { cwd: REPO_ROOT }).map(toPosix);
   for (const required of EXPECTED_TEST_FILES) assert.ok(rootTests.includes(ITEM.dir + '/test/' + required), 'root test glob includes ' + required);
 
@@ -418,7 +425,8 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
     'until M2c-2',
   ]) assert.ok(readme.includes(needle), 'README must state: ' + needle);
   assert.equal([...new Set(readme.match(/SHELL_[A-Z_]+/g) || [])].sort().join(','), 'SHELL_INVALID_CONFIG', 'README documents only SHELL_INVALID_CONFIG');
-  for (const name of EXPECTED_SERVICE_NAMES) assert.ok(readme.includes(name), 'README mentions service ' + name);
+  // README still describes the pre-S2a 21-service shape (docs are outside S2a write scope).
+  for (const name of EXPECTED_SERVICE_NAMES.filter((serviceName) => serviceName !== 'rulePack')) assert.ok(readme.includes(name), 'README mentions service ' + name);
 
   for (const needle of [
     '# K8c-1 实施计划：dsh-engram 默认总装壳',
@@ -509,7 +517,7 @@ test('extracted tarball imports and boots the shell by package name once only th
     closure.set(manifest.name, manifestFile.slice(0, -'package.json'.length));
   }
   for (const dep of Object.keys(EXPECTED_DEPENDENCIES)) assert.ok(closure.has(dep), 'dependency closure includes ' + dep);
-  assert.equal(closure.size, 25, 'workspace closure = 23 existing dependencies + engram-contracts + S1 new workspace engram-rule-pack = 25 (not an S3b change)');
+  assert.equal(closure.size, 25, 'workspace closure = 25 local packages besides dsh-engram (now includes the S2a rule-pack dependency)');
   for (const [name, dir] of closure) {
     const destination = path.join(extracted, 'node_modules', name);
     mkdirSync(destination, { recursive: true });
@@ -530,7 +538,7 @@ test('extracted tarball imports and boots the shell by package name once only th
     "let deep = 'none';",
     "try { await import('dsh-engram/src/index.js'); } catch (error) { deep = error && error.code; }",
     "assert.equal(deep, 'ERR_PACKAGE_PATH_NOT_EXPORTED');",
-    "assert.equal(mod.ENGRAM_SERVICE_NAMES.length, 21);",
+    "assert.equal(mod.ENGRAM_SERVICE_NAMES.length, 22);",
     "assert.equal(Object.isFrozen(mod.ENGRAM_SERVICE_NAMES), true);",
     "await assert.rejects(mod.createEngramRuntime({ dataRoot: '' }), (error) => error instanceof mod.EngramShellError && error.code === 'SHELL_INVALID_CONFIG');",
     "const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-k8c1-extract-rt-'));",

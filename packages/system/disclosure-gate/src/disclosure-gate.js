@@ -29,9 +29,9 @@ export const DISCLOSURE_SWITCHES = Object.freeze([
   Object.freeze({ id: 'retrieval.disclosure', title: 'T0-T3 disclosure gate', owner: 'disclosure-gate', default: true, effect: Object.freeze({ frontend: 'controls.retrieval.disclosure', backend: 'disclosure-gate.enabled' }) }),
 ]);
 export const DISCLOSURE_DEFAULTS = Object.freeze({ ttlMs: 300000, t1MaxRefs: 3, t1MaxChars: 600, t3MaxChars: 4000 });
-export const DISCLOSURE_SUPPORTED_TYPES = Object.freeze(['memory.fact', 'experience.lesson', 'skill.entry']);
-const TYPE_KIND = new Map([['memory.fact', 'memory'], ['experience.lesson', 'experience'], ['skill.entry', 'skill']]);
-const PACK_SWITCH = new Map([['memory', 'memory.pack'], ['experience', 'experience.pack'], ['skill', 'skill.pack']]);
+export const DISCLOSURE_SUPPORTED_TYPES = Object.freeze(['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']);
+const TYPE_KIND = new Map([['memory.fact', 'memory'], ['experience.lesson', 'experience'], ['skill.entry', 'skill'], ['rule.directive', 'rule']]);
+const PACK_SWITCH = new Map([['memory', 'memory.pack'], ['experience', 'experience.pack'], ['skill', 'skill.pack'], ['rule', 'rule.pack']]);
 const REF_PREFIX = 'v1';
 const MEMORY_TITLE_MAX = 80;
 const MEMORY_SUMMARY_MAX = 200;
@@ -654,6 +654,12 @@ export class DisclosureGate {
       const count = all.filter((n) => this.#usableNode(n) && (typeof n.data.theme === 'string' && n.data.theme.length > 0 ? n.data.theme : null) === theme).length;
       const text = typeof node.data.text === 'string' ? node.data.text : '';
       return { kind, theme, count, title: memoryLine(text, MEMORY_TITLE_MAX), summary: memoryLine(text, MEMORY_SUMMARY_MAX) };
+    }
+    if (kind === 'rule') {
+      const all = this.#graph.listNodes({ typeId: 'rule.directive', state: 'active' });
+      const count = all.filter((n) => this.#usableNode(n)).length;
+      const text = typeof node.data.text === 'string' ? node.data.text : '';
+      return { kind, count, title: memoryLine(text, MEMORY_TITLE_MAX), summary: memoryLine(text, MEMORY_SUMMARY_MAX) };
     }
     if (kind === 'experience') return { kind, conditions: [...(node.data.conditions ?? [])], tags: [...(node.data.tags ?? [])] };
     this.#verifyAllSkillFiles(node);

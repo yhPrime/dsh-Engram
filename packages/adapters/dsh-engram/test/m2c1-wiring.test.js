@@ -1,5 +1,5 @@
 // plan: M2c-1 assembly wiring for the default Engram runtime, extended by M5-4b background-jobs:
-// auto-production, graph-organize and background-jobs make the 21-plugin default manifest
+// auto-production, graph-organize and background-jobs make the 22-plugin default manifest
 // (auto-production, graph-organize and recall plugins active), graph-organize gets the live
 // memory/experience threshold router, missing packs and unsupported kinds stay dormant, and
 // legacy sleep-runtime remains an explicit opt-in through sleepConfig or a manifest that names it.
@@ -14,22 +14,22 @@ import { EXPERIENCE_TYPE_DEFINITION } from 'engram-experience-pack';
 
 const DEFAULT_IDS = [
   'sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub',
-  'memory-pack', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
+  'memory-pack', 'experience-pack', 'skill-pack', 'rule-pack', 'embedding-local', 'index-engine', 'disclosure-gate',
   'auto-production', 'graph-organize', 'background-jobs', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
 ];
 const DEFAULT_SERVICES = [
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
-  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
+  'memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize',
   'backgroundJobs', 'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
 ];
 const LEGACY_SLEEP_IDS = [
   'sqlite-store', 'content-fs', 'schema-registry', 'gam-graph', 'write-gate', 'governance', 'feature-switch-hub',
-  'memory-pack', 'experience-pack', 'skill-pack', 'embedding-local', 'index-engine', 'disclosure-gate', 'sleep-runtime',
+  'memory-pack', 'experience-pack', 'skill-pack', 'rule-pack', 'embedding-local', 'index-engine', 'disclosure-gate', 'sleep-runtime',
   'auto-production', 'graph-organize', 'background-jobs', 'view-api', 'ui-shell', 'command-api', 'server-adapter', 'client-adapter',
 ];
 const LEGACY_SLEEP_SERVICES = [
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
-  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'sleepRuntime', 'autoProduction', 'graphOrganize',
+  'memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'sleepRuntime', 'autoProduction', 'graphOrganize',
   'backgroundJobs', 'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
 ];
 const BASE_TIME = Date.parse('2026-12-24T12:00:00.000Z');
@@ -86,21 +86,21 @@ function seedCandidate(store, seqState, overrides = {}) {
   return { candidateId, eventId, seq, candidate: { candidateId, kind, data, operation, canonicalKey, sourceRefs, independenceKey, observedOutcome, extractor, policyVersion, eventId, sessionId, seq, createdAt } };
 }
 
-test('default manifest is the M5-4b 21-plugin composition: three runtime mechanisms active, all four roles implemented, legacy sleep absent and serverAdapter degraded explicitly', async (t) => {
+test('default manifest is the M7 22-plugin composition: legacy sleep absent, rule-pack active and serverAdapter degraded explicitly', async (t) => {
   const farm = createFarm(t);
   const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m2c1-full-') }));
-  assert.equal(ENGRAM_SERVICE_NAMES.length, 21);
+  assert.equal(ENGRAM_SERVICE_NAMES.length, 22);
   assert.deepEqual([...ENGRAM_SERVICE_NAMES], DEFAULT_SERVICES);
   assert.equal(ENGRAM_SERVICE_NAMES.includes('sleepRuntime'), false);
   assert.deepEqual(rt.assembly.manifest, DEFAULT_IDS);
-  assert.equal(rt.assembly.manifest.length, 21);
+  assert.equal(rt.assembly.manifest.length, 22);
   assert.deepEqual(rt.assembly.omitted, []);
-  assert.equal(rt.assembly.entries.length, 21);
+  assert.equal(rt.assembly.entries.length, 22);
   assert.deepEqual(Object.keys(rt.assembly.groups), ['engine-base', 'mechanism', 'memory-type', 'ordinary']);
   assert.equal(rt.assembly.groups['engine-base'].length, 8);
   assert.deepEqual(rt.assembly.groups.mechanism, ['index-engine', 'disclosure-gate', 'auto-production', 'graph-organize', 'background-jobs']);
   assert.equal(rt.assembly.groups.mechanism.length, 5);
-  assert.equal(rt.assembly.groups['memory-type'].length, 3);
+  assert.equal(rt.assembly.groups['memory-type'].length, 4);
   assert.equal(rt.assembly.groups.ordinary.length, 5);
   const roles = rt.assembly.mechanismRoles;
   assert.deepEqual(roles.map((role) => [role.id, role.planned, role.implemented, [...role.plugins]]), [
@@ -122,7 +122,7 @@ test('default manifest is the M5-4b 21-plugin composition: three runtime mechani
   assert.equal(Object.isFrozen(rt.services), true);
   assert.equal('sleepRuntime' in rt.services, false);
   assert.equal('sleepRuntime' in rt.assembly.capabilities, false);
-  assert.equal(rt.kernel.healthSnapshot().length, 21);
+  assert.equal(rt.kernel.healthSnapshot().length, 22);
   assert.deepEqual(rt.kernel.healthSnapshot().map((record) => record.name), DEFAULT_IDS);
   assert.equal(rt.kernel.healthSnapshot().every((record) => record.state === 'active'), true);
   assert.ok(rt.services.autoProduction !== undefined && rt.services.graphOrganize !== undefined && rt.services.backgroundJobs !== undefined);
@@ -363,10 +363,10 @@ test('threshold routing never fails open: skill candidates and candidates whose 
   assert.equal(experienceRuntime.assembly.entries.find((entry) => entry.id === 'graph-organize').state, 'active');
 });
 
-test('legacy sleep-runtime stays opt-in through the manifest: explicit sleep-runtime or explicit sleepConfig mounts it, and neither opt-in keeps the strict 21-plugin default', async (t) => {
+test('legacy sleep-runtime stays opt-in through the manifest: explicit sleep-runtime or explicit sleepConfig mounts it, and neither opt-in keeps the strict 22-plugin default', async (t) => {
   const farm = createFarm(t);
   const strict = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m2c1-strict-') }));
-  assert.equal(strict.assembly.manifest.length, 21);
+  assert.equal(strict.assembly.manifest.length, 22);
   assert.equal(strict.assembly.manifest.includes('sleep-runtime'), false);
   assert.equal('sleepRuntime' in strict.services, false);
   assert.equal(strict.assembly.groups.mechanism.includes('sleep-runtime'), false);
@@ -374,9 +374,9 @@ test('legacy sleep-runtime stays opt-in through the manifest: explicit sleep-run
 
   const byManifest = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m2c1-legacy-manifest-'), manifest: [...DEFAULT_IDS, 'sleep-runtime'] }));
   assert.deepEqual(byManifest.assembly.manifest, LEGACY_SLEEP_IDS);
-  assert.equal(byManifest.assembly.manifest.length, 22);
+  assert.equal(byManifest.assembly.manifest.length, 23);
   assert.deepEqual(byManifest.assembly.omitted, []);
-  assert.equal(byManifest.assembly.entries.length, 22);
+  assert.equal(byManifest.assembly.entries.length, 23);
   assert.equal(byManifest.assembly.entries.find((entry) => entry.id === 'sleep-runtime').state, 'active');
   assert.equal(byManifest.assembly.capabilities.sleepRuntime.code, 'active');
   assert.deepEqual(byManifest.assembly.groups.mechanism, ['index-engine', 'disclosure-gate', 'sleep-runtime', 'auto-production', 'graph-organize', 'background-jobs']);
@@ -387,7 +387,7 @@ test('legacy sleep-runtime stays opt-in through the manifest: explicit sleep-run
   assert.equal(byManifest.services.serverAdapter.status().sleep.enabled, true);
   assert.equal(byManifest.services.serverAdapter.status().sleep.sourceConfigured, false);
   const legacyHealth = byManifest.kernel.healthSnapshot();
-  assert.equal(legacyHealth.length, 22);
+  assert.equal(legacyHealth.length, 23);
   assert.equal(legacyHealth.every((record) => record.state === 'active'), true);
   assert.deepEqual(legacyHealth.map((record) => record.name), LEGACY_SLEEP_IDS);
   await byManifest.dispose();
@@ -398,7 +398,7 @@ test('legacy sleep-runtime stays opt-in through the manifest: explicit sleep-run
   assert.equal(byConfig.assembly.entries.find((entry) => entry.id === 'sleep-runtime').state, 'active');
   assert.deepEqual(Object.keys(byConfig.services), LEGACY_SLEEP_SERVICES);
   assert.equal(byConfig.services.serverAdapter.listTools().length, 8);
-  assert.equal(byConfig.kernel.healthSnapshot().length, 22);
+  assert.equal(byConfig.kernel.healthSnapshot().length, 23);
   assert.equal(byConfig.kernel.healthSnapshot().every((record) => record.state === 'active'), true);
 });
 

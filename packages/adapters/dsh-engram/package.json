@@ -40,6 +40,7 @@
     "engram-memory-pack": "0.1.0-k4.0",
     "engram-experience-pack": "0.1.0-k4.0",
     "engram-skill-pack": "0.1.0-k4.0",
+    "engram-rule-pack": "0.1.0-k4.0",
     "engram-embedding-local": "0.1.0-k5.0",
     "engram-index-engine": "0.1.0-k5.0",
     "engram-disclosure-gate": "0.1.0-k5.0",

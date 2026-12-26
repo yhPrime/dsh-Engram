@@ -22,7 +22,7 @@ export const INDEX_SWITCHES = Object.freeze([
 
 const DOC_FIELDS = new Set(['nodeId', 'typeId', 'schemaVersion', 'state', 'text', 'title', 'theme', 'tags', 'scope', 'environment', 'validFrom', 'validUntil', 'updatedAt']);
 const FILTER_KEYS = ['typeIds', 'states', 'scope', 'environment', 'tags', 'updatedAfter', 'asOf'];
-const INDEXABLE = new Set(['memory.fact', 'experience.lesson', 'skill.entry']);
+const INDEXABLE = new Set(['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -246,6 +246,20 @@ export class IndexEngine {
   #nodeDocument(node) {
     if (node.typeId === 'skill.entry') return this.#skillDocument(node);
     const d = node.data || {};
+    // Rules are indexed only from their directive content and scope. The boolean
+    // `conditional` gate marker is not searchable material.
+    if (node.typeId === 'rule.directive') {
+      const bits = [d.title, d.text, d.scope].filter((part) => typeof part === 'string' && part.length > 0);
+      return {
+        nodeId: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, text: bits.join('\n'),
+        title: d.title ?? '', theme: null, tags: [],
+        scope: typeof d.scope === 'string' ? d.scope : null,
+        environment: typeof d.environment === 'string' ? d.environment : null,
+        ...(typeof d.validFrom === 'string' && d.validFrom.length > 0 ? { validFrom: d.validFrom } : {}),
+        ...(typeof d.validUntil === 'string' && d.validUntil.length > 0 ? { validUntil: d.validUntil } : {}),
+        updatedAt: node.updatedAt ?? node.createdAt,
+      };
+    }
     const bits = [d.title, d.text, d.theme, Array.isArray(d.tags) ? d.tags.join(' ') : '', d.scope, Array.isArray(d.conditions) ? d.conditions.join(' ') : '', d.kind].filter((part) => typeof part === 'string' && part.length > 0);
     return {
       nodeId: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, text: bits.join('\n'),

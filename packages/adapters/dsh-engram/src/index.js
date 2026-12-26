@@ -13,6 +13,7 @@ import { featureSwitchHubPlugin } from 'engram-feature-switch-hub';
 import { memoryPackPlugin } from 'engram-memory-pack';
 import { experiencePackPlugin } from 'engram-experience-pack';
 import { skillPackPlugin } from 'engram-skill-pack';
+import { rulePackPlugin } from 'engram-rule-pack';
 import { embeddingLocalPlugin } from 'engram-embedding-local';
 import { indexEnginePlugin } from 'engram-index-engine';
 import { disclosureGatePlugin } from 'engram-disclosure-gate';
@@ -31,7 +32,7 @@ export class EngramShellError extends Error {
 }
 export const ENGRAM_SERVICE_NAMES = Object.freeze([
   'sqliteStore', 'contentFs', 'schemaRegistry', 'gamGraph', 'writeGate', 'governance', 'featureSwitches',
-  'memoryPack', 'experiencePack', 'skillPack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize', 'backgroundJobs',
+  'memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'embeddingLocal', 'indexEngine', 'disclosureGate', 'autoProduction', 'graphOrganize', 'backgroundJobs',
   'viewApi', 'uiShell', 'commandApi', 'serverAdapter', 'clientAdapter',
 ]);
 
@@ -57,6 +58,7 @@ const MANIFEST_ENTRIES = Object.freeze([
   Object.freeze({ id: 'memory-pack', plugin: memoryPackPlugin, service: 'memoryPack', group: MEMORY_TYPE, critical: false }),
   Object.freeze({ id: 'experience-pack', plugin: experiencePackPlugin, service: 'experiencePack', group: MEMORY_TYPE, critical: false }),
   Object.freeze({ id: 'skill-pack', plugin: skillPackPlugin, service: 'skillPack', group: MEMORY_TYPE, critical: false }),
+  Object.freeze({ id: 'rule-pack', plugin: rulePackPlugin, service: 'rulePack', group: MEMORY_TYPE, critical: false }),
   Object.freeze({ id: 'embedding-local', plugin: embeddingLocalPlugin, service: 'embeddingLocal', group: ENGINE_BASE, critical: false }),
   Object.freeze({ id: 'index-engine', plugin: indexEnginePlugin, service: 'indexEngine', group: MECHANISM, critical: false }),
   Object.freeze({ id: 'disclosure-gate', plugin: disclosureGatePlugin, service: 'disclosureGate', group: MECHANISM, critical: false }),
@@ -89,6 +91,7 @@ const MECHANISM_ROLES = Object.freeze([
 
 const MEMORY_GATE_KINDS = new Set(['memory', 'memory.fact', 'memory.fact@1']);
 const EXPERIENCE_GATE_KINDS = new Set(['experience', 'experience.lesson', 'experience.lesson@1']);
+const RULE_GATE_KINDS = new Set(['rule', 'rule.directive', 'rule.directive@1']);
 const NO_THRESHOLD_PROVIDER = Object.freeze({
   decision: 'dormant', rules: Object.freeze(['no-threshold-provider']), reason: 'no gate provider for candidate kind',
 });
@@ -101,7 +104,8 @@ const FAILED_THRESHOLD_PROVIDER = Object.freeze({
 // open or producing a raw null. Unsupported kinds (for example skill) are always dormant.
 function routeThreshold(kernel, context) {
   const kind = typeof context?.kind === 'string' ? context.kind : (typeof context?.candidate?.kind === 'string' ? context.candidate.kind : null);
-  const serviceName = MEMORY_GATE_KINDS.has(kind) ? 'memoryPack' : (EXPERIENCE_GATE_KINDS.has(kind) ? 'experiencePack' : null);
+  const serviceName = MEMORY_GATE_KINDS.has(kind) ? 'memoryPack'
+    : (EXPERIENCE_GATE_KINDS.has(kind) ? 'experiencePack' : (RULE_GATE_KINDS.has(kind) ? 'rulePack' : null));
   if (serviceName === null) return NO_THRESHOLD_PROVIDER;
   let pack;
   try { pack = kernel.ctx.get(serviceName); } catch { pack = undefined; }
@@ -201,7 +205,7 @@ export async function createEngramRuntime(options) {
   }
   const selectedIds = selectManifest(options.manifest);
   // Legacy compatibility: an explicit sleepConfig or an explicit manifest entry keeps the old
-  // sleep-runtime plugin mounted (with its service) through M2c-2. Neither => strictly 21 plugins.
+  // sleep-runtime plugin mounted (with its service) through M2c-2. Neither => strictly 22 plugins.
   const legacySleepMounted = options.sleepConfig !== undefined || selectedIds.includes(LEGACY_SLEEP_ENTRY.id);
   const effectiveSelectedIds = legacySleepMounted && !selectedIds.includes(LEGACY_SLEEP_ENTRY.id)
     ? Object.freeze(CANONICAL_ENTRIES.filter((entry) => selectedIds.includes(entry.id) || entry.id === LEGACY_SLEEP_ENTRY.id).map((entry) => entry.id))
@@ -251,6 +255,7 @@ export async function createEngramRuntime(options) {
     await use(memoryPackPlugin);
     await use(experiencePackPlugin);
     await use(skillPackPlugin);
+    await use(rulePackPlugin);
     await use(embeddingLocalPlugin, embeddingConfig);
     await use(indexEnginePlugin);
     await use(disclosureGatePlugin, disclosureConfig);
