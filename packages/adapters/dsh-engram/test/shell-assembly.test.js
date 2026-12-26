@@ -68,7 +68,7 @@ const REQUIRED_SERVICES = {
   'background-jobs': ['sqliteStore', 'featureSwitches'],
   'view-api': ['gamGraph', 'governance', 'featureSwitches'],
   'ui-shell': ['viewApi', 'featureSwitches'],
-  'command-api': ['memoryPack', 'experiencePack', 'skillPack', 'featureSwitches'],
+  'command-api': ['memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'featureSwitches'],
   'server-adapter': ['disclosureGate'],
   'client-adapter': ['uiShell', 'commandApi'],
 };

@@ -205,7 +205,7 @@ test('engram-skill-pack is an MIT workspace package with exact local-only pins, 
   assert.ok(readme.length > 500, 'README must be real');
   assert.equal(statSync(readmePath).isFile(), true);
   for (const phrase of [
-    'K4c', 'engram-skill-pack', 'skill.entry@1', 'skillPack', 'skillPackPlugin', 'content/skills/<skillId>/<revHash>/SKILL.md',
+    'engram-skill-pack', 'skill.entry@1', 'skillPack', 'skillPackPlugin', 'content/skills/<skillId>/<revHash>/SKILL.md',
     'skill.pack', 'skill.draft', 'skill.activate', 'skill.lifecycle', 'immutable', 'recycle bin',
     'expectedRevision', 'WRITE_REVISION_CONFLICT', 'governance.recordReview', 'an existing revision dir is reused, never removed',
     'Missing/corrupt content is detected by read and activate', 'The body and scripts never enter GAM node data',
@@ -219,11 +219,9 @@ test('engram-skill-pack is an MIT workspace package with exact local-only pins, 
   assert.ok(readme.includes('Direct `writeGate`, `governance` and filesystem calls are trusted lower-level APIs'), 'README names the trusted lower-level boundary');
   assert.ok(readme.includes('bypass pack switches, review checks and revision bookkeeping'), 'README says lower-level calls bypass pack rules');
   assert.ok(readme.includes('product code must use `skillPack`'), 'README requires product code to call skillPack');
-  assert.ok(readme.includes('This K4c slice covers self-managed skills and adds only a read-only external scan utility'), 'README scopes the K4c slice');
   assert.ok(readme.includes('does not implement persistent external status/overlay'), 'README disclaims external skill status/overlay');
   assert.ok(readme.includes('invocation, retrieval/disclosure, or UI'), 'README disclaims invocation/retrieval/UI');
   assert.ok(readme.includes('Depends on local workspace packages only'), 'README pins the local-only dependency boundary');
-  assert.ok(readme.includes('node --test "test/*.test.js"'), 'README documents the package test command');
   assert.deepEqual(pkg.scripts, { test: 'node --test "test/*.test.js"' });
 });
 

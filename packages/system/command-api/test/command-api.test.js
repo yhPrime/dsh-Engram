@@ -14,6 +14,7 @@ import { featureSwitchHubPlugin } from '../../feature-switch-hub/src/index.js';
 import { memoryPackPlugin } from '../../../packs/memory/src/index.js';
 import { experiencePackPlugin } from '../../../packs/experience/src/index.js';
 import { skillPackPlugin } from '../../../packs/skill/src/index.js';
+import { rulePackPlugin } from '../../../packs/rule/src/index.js';
 import { registerUiDefinition } from '../../../ui/ui-shell/src/index.js';
 import { commandApiPlugin, COMMAND_API_SERVICE, CommandApiError, CommandApi } from '../src/index.js';
 
@@ -31,22 +32,43 @@ async function boot(t) {
   await kernel.plugin(memoryPackPlugin).whenReady();
   await kernel.plugin(experiencePackPlugin).whenReady();
   await kernel.plugin(skillPackPlugin).whenReady();
+  await kernel.plugin(rulePackPlugin).whenReady();
   const switches = kernel.ctx.get('featureSwitches');
   registerUiDefinition(switches);
   await kernel.plugin(commandApiPlugin).whenReady();
-  return { kernel, root, switches, memory: kernel.ctx.get('memoryPack'), experience: kernel.ctx.get('experiencePack'), skill: kernel.ctx.get('skillPack'), governance: kernel.ctx.get('governance'), command: kernel.ctx.get(COMMAND_API_SERVICE) };
+  return { kernel, root, switches, memory: kernel.ctx.get('memoryPack'), experience: kernel.ctx.get('experiencePack'), skill: kernel.ctx.get('skillPack'), rule: kernel.ctx.get('rulePack'), governance: kernel.ctx.get('governance'), graph: kernel.ctx.get('gamGraph'), command: kernel.ctx.get(COMMAND_API_SERVICE) };
 }
 function cErr(code) { return (error) => error instanceof CommandApiError && error.code === code; }
 
-test('action catalogue is complete, fresh, frozen and has the 18 UI command descriptors', async (t) => {
+test('action catalogue is complete, fresh, frozen and has the 20 UI command descriptors', async (t) => {
   const b = await boot(t);
   const actions = b.command.listActions();
-  assert.equal(actions.length, 18);
-  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','experience.addSource','experience.attachEvidence','experience.recordOutcome','skill.draft','skill.import','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','controls.setEnabled','controls.clearOverride']);
+  assert.equal(actions.length, 20);
+  assert.deepEqual(actions.map((a) => a.action), ['memory.promote','memory.reject','memory.retire','experience.verify','experience.activate','experience.retire','experience.addSource','experience.attachEvidence','experience.recordOutcome','skill.draft','skill.import','skill.activate','skill.deprecate','skill.retire','skill.restore','skill.revise','rule.activate','rule.retire','controls.setEnabled','controls.clearOverride']);
   assert.deepEqual(new Set(actions.map((a) => a.group)), new Set(['inbox','skill-manager','controls']));
   for (const a of actions) { assert.equal(Object.isFrozen(a), true); assert.equal(Object.isFrozen(a.required), true); assert.ok(Array.isArray(a.required)); assert.ok(a.uiSwitch.startsWith('ui.')); }
   const again = b.command.listActions(); assert.notEqual(again, actions); assert.deepEqual(again, actions);
   assert.throws(() => actions[0].required.push('bogus'), TypeError);
+});
+
+test('M7 rule review commands delegate to the real Rule Pack: activation needs a reviewer and records review, retirement follows draft lifecycle', async (t) => {
+  const b = await boot(t);
+  const draft = b.rule.capture({ title: '回答格式', text: '用户明确要求：所有回答先给结论。' });
+  assert.equal(draft.state, 'draft');
+  assert.throws(() => b.command.execute('rule.activate', { nodeId: draft.id, expectedRevision: draft.revision }), cErr('COMMAND_INVALID'));
+  assert.throws(() => b.command.execute('rule.activate', { nodeId: draft.id, expectedRevision: draft.revision, reviewer: '   ' }), (error) => !(error instanceof CommandApiError) && error.code === 'RULE_REVIEW_REQUIRED');
+  assert.equal(b.rule.get(draft.id).state, 'draft');
+  const active = b.command.execute('rule.activate', { nodeId: draft.id, expectedRevision: draft.revision, reviewer: 'alice', note: 'policy approved' });
+  assert.equal(active.state, 'active');
+  assert.equal(b.rule.get(draft.id).state, 'active');
+  assert.equal(b.governance.listReviews({ nodeId: draft.id })[0].reviewer, 'alice');
+  assert.equal(b.governance.listReviews({ nodeId: draft.id })[0].decision, 'approve');
+  const second = b.rule.capture({ title: '临时规则', text: '用户明确要求：不要在回复中使用表情符号。' });
+  const retired = b.command.execute('rule.retire', { nodeId: second.id, expectedRevision: second.revision, reason: 'ui-retire-rule' });
+  assert.equal(retired.state, 'retired');
+  assert.equal(b.rule.get(second.id).state, 'retired');
+  assert.equal(b.graph.listRevisions(second.id).at(-1).reason, 'ui-retire-rule');
+  assert.throws(() => b.command.execute('rule.retire', { nodeId: second.id, expectedRevision: b.rule.get(second.id).revision }), (error) => !(error instanceof CommandApiError) && error.code === 'RULE_STATE_INVALID');
 });
 
 test('memory and experience inbox actions delegate to the real packs and preserve review/evidence rules', async (t) => {

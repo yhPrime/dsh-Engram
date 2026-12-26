@@ -322,7 +322,7 @@ test('README and implementation agree: exports, defaults, ranges, scene/return f
   const readme = readFileSync(README_PATH, 'utf8');
   const mod = await import(pathToFileURL(STAR_MAP).href);
   const { UI_SWITCHES } = await import('../src/ui-shell.js');
-  assert.ok(readme.includes('## K7b star map renderer'), 'README documents the K7b section');
+  assert.ok(readme.includes('## Star map renderer'), 'README documents the star map renderer section');
   assert.ok(readme.includes('src/star-map.js'));
   assert.ok(readme.includes('no Node imports, no DOM globals, no timers'));
   assert.ok(readme.includes('does not own a canvas element, resize observer or requestAnimationFrame'));

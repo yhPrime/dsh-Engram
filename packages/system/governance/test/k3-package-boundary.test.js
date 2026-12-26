@@ -410,10 +410,10 @@ test('[REGRESSION] the global migration ledger records v3 feature-switch-v0 and 
   assert.match(ledger, /^\|\s*4\s*\|\s*governance-v0\s*\|\s*governance\s*\|/m, 'v4 must be recorded in the migration ledger');
 });
 
-// Regression: the root README used to present K2 as the current stage and omitted both K3 workspace members.
-test('[REGRESSION] the root README names the K3 stage and both K3 packages', () => {
+// Product-facing root README: document the four knowledge-pack responsibilities, not internal stages.
+test('[REGRESSION] the root README names the four knowledge packs and their product roles', () => {
   const readme = readFileSync(path.join(REPO_ROOT, 'README.md'), 'utf8');
-  assert.match(readme, /K3/, 'root README must mention the K3 stage');
-  assert.ok(readme.includes('feature-switch-hub'), 'root README must name engram-feature-switch-hub');
-  assert.ok(readme.includes('governance'), 'root README must name engram-governance');
+  assert.ok(readme.includes('规则包'), 'root README must describe the Rule Pack role');
+  assert.ok(readme.includes('记忆包'), 'root README must describe the Memory Pack role');
+  assert.ok(readme.includes('经验包') && readme.includes('技能包'), 'root README must describe the Experience Pack and Skill Pack roles');
 });

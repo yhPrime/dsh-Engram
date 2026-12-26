@@ -1492,3 +1492,60 @@ test('the shadow winner link clears an active search that filtered the winner ou
   const winnerDetail = t.find((n) => n.props && n.props['data-engram-external-detail'] === '0:b'); assert.ok(winnerDetail, 'winner detail is selected after clearing the search');
   assert.equal(t.find((n) => n.props && n.props['data-engram-external-item'] === '0:b').props['aria-pressed'], 'true');
 });
+
+test('M7 rule inbox is labelled 规则, counted/filterable, gates rule.activate on a reviewer and sends the reviewer only on activation', async () => {
+  const calls = [];
+  const view = { enabled: true, view: 'inbox', data: { generatedAt: '2026-12-26T00:00:00.000Z', total: 1, items: [{ id: 'rule-1', typeId: 'rule.directive', state: 'draft', revision: 1, title: '条件规则', excerpt: '用户明确要求：只要发现错误，就必须立即纠正。', theme: null, updatedAt: '2026-12-26T00:00:00.000Z', actions: ['activate', 'retire'] }], experience: { total: 0, items: [], sources: [] } } };
+  const fetch = async (url, opts = {}) => { calls.push({ url: String(url), method: opts.method || 'GET', body: opts.body }); if (String(url).startsWith('engram-api/view')) return { ok: true, status: 200, json: async () => ({ ok: true, view }) }; if (url === 'engram-api/command') return { ok: true, status: 200, json: async () => ({ ok: true, result: {} }) }; throw new Error('unexpected ' + url); };
+  const harness = uiHarness('inbox', view, { fetch }, 'zh');
+  let tree = harness.renderChild(harness.renderPage().find((node) => node.type && node.type.name === 'InboxPanel'));
+  const filter = tree.find((node) => node.props && node.props['data-engram-inbox-filter'] === 'rule.directive');
+  assert.ok(filter); assert.ok(filter.children.join(' ').includes('规则 1'));
+  assert.ok(tree.some((node) => node.props && node.props['data-engram-inbox-item'] === 'rule-1'));
+  let activate = tree.find((node) => node.props && node.props['data-engram-command'] === 'rule.activate');
+  let retire = tree.find((node) => node.props && node.props['data-engram-command'] === 'rule.retire');
+  assert.ok(activate && retire); assert.equal(activate.props.disabled, true, 'rule activation requires a named reviewer');
+  assert.equal(retire.props.disabled, false, 'rule retirement does not require a reviewer');
+  const reviewer = tree.find((node) => node.props && Object.prototype.hasOwnProperty.call(node.props, 'data-engram-reviewer'));
+  assert.ok(reviewer);
+  reviewer.props.onChange({ target: { value: 'alice' } });
+  tree = harness.renderChild(harness.renderPage().find((node) => node.type && node.type.name === 'InboxPanel'));
+  activate = tree.find((node) => node.props && node.props['data-engram-command'] === 'rule.activate');
+  assert.equal(activate.props.disabled, false);
+  await activate.props.onClick(); await new Promise((resolve) => setTimeout(resolve, 0));
+  const post = calls.find((call) => call.url === 'engram-api/command');
+  assert.ok(post);
+  assert.deepEqual(JSON.parse(post.body), { action: 'rule.activate', input: { nodeId: 'rule-1', expectedRevision: 1, reviewer: 'alice' } });
+  assert.equal(harness.states[3], 'alice', 'reviewer stays in shared session state');
+});
+
+test('M7 knowledge detail shows the rule label and conditional/validity metadata in Chinese without data.kind', async () => {
+  const data = { title: '条件规则', text: '用户明确要求：只要发现错误，就必须立即纠正。', scope: 'project', environment: 'production', validFrom: '2026-12-26T00:00:00Z', validUntil: '2027-12-26T00:00:00Z', conditional: true };
+  const detail = { id: 'rule-1', typeId: 'rule.directive', schemaVersion: 1, state: 'draft', revision: 1, title: data.title, theme: 'work', themeId: 'theme-work', shape: 'tetrahedron', updatedAt: '2026-12-26T00:00:00.000Z', data, relations: [] };
+  const view = { enabled: true, view: 'knowledge-tree', data: { generatedAt: '2026-12-26T00:00:00.000Z', totalThemes: 1, totalNodes: 1, totalEdges: 0, themes: [{ themeId: 'theme-work', theme: 'work', label: 'Work', count: 1, children: [{ typeId: 'rule.directive', label: 'rule', shape: 'tetrahedron', count: 1, nodes: [{ id: 'rule-1', title: '条件规则', state: 'draft', revision: 1 }] }] }], edges: [] } };
+  const fetch = async (url) => { assert.ok(String(url).startsWith('engram-api/view?name=knowledge-tree')); return { ok: true, status: 200, json: async () => ({ ok: true, view: { enabled: true, data: { detail } } }) }; };
+  const harness = uiHarness('knowledge-tree', view, { fetch }, 'zh');
+  const host = harness.renderPage().find((node) => node.type && node.type.name === 'KnowledgeTreePanel'); assert.ok(host);
+  let tree = harness.renderChild(host); harness.commit(); await new Promise((resolve) => setTimeout(resolve, 0)); tree = harness.renderChild(host);
+  const filter = tree.find((node) => node.props && node.props['data-engram-tree-type'] === 'rule.directive');
+  assert.ok(filter); assert.ok(filter.children.join(' ').includes('规则 1'));
+  const node = tree.find((item) => item.props && item.props['data-engram-tree-detail'] === 'rule-1'); assert.ok(node);
+  const text = JSON.stringify(node);
+  for (const expected of ['规则', '条件规则', '适用环境', 'production', '生效时间', '失效时间', '需人工复核']) assert.ok(text.includes(expected), 'rule detail includes ' + expected);
+  assert.equal(JSON.stringify(detail.data).includes('kind'), false);
+  assert.equal(data.kind, undefined);
+});
+
+test('M7 star legend lists the rule label with its recognizable glyph alongside the legacy types', () => {
+  const view = starView();
+  view.data.nodes.push({ id: 'rule-1', typeId: 'rule.directive', schemaVersion: 1, state: 'active', revision: 1, title: '规则节点', theme: 'work', themeId: 'theme-work', shape: 'tetrahedron', updatedAt: '2026-12-26T00:00:00.000Z' });
+  const raf = { requestAnimationFrame() { return 1; }, cancelAnimationFrame() {} };
+  const harness = uiHarness('star-map', view, raf, 'zh');
+  const host = harness.renderPage().find((node) => node.type && node.type.name === 'StarMapPanel'); assert.ok(host);
+  const tree = harness.renderChild(host);
+  const legend = tree.find((node) => node.props && node.props['data-engram-star-types'] !== undefined); assert.ok(legend);
+  const text = JSON.stringify(legend);
+  for (const expected of ['◆ 记忆', '▣ 经验', '⬢ 技能', '⚖ 规则']) assert.ok(text.includes(expected), 'star legend includes ' + expected);
+  assert.equal(text.includes('#fbbf24'), false, 'rule legend introduces no separate layer-color design');
+  assert.equal(text.includes('✦'), false);
+});

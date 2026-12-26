@@ -113,3 +113,20 @@ test('normalizeLocalRequest parses view and defaults; local page is a complete d
   const unknown = renderLocalPage({ uiShell: b.ui, active: 'not-a-view' }); assert.ok(unknown.includes('data-view-state="unknown"')); assert.ok(unknown.includes('Unknown workbench: not-a-view'));
   assert.throws(() => renderLocalPage({}), (e) => e instanceof UiShellError && e.code === 'UI_INVALID');
 });
+
+test('M7 rule review inbox maps rule.directive to rule.activate/rule.retire and shows the reviewer input only for activation', () => {
+  const html = renderInbox({ total: 1, items: [{ id: 'rule-1', typeId: 'rule.directive', state: 'draft', revision: 1, title: '回答格式', excerpt: '用户明确要求：先给结论。', actions: ['activate', 'retire'] }] });
+  assert.ok(html.includes('data-type-id="rule.directive"'));
+  const activate = html.match(/<button[^>]*data-command="rule\.activate"[^>]*>/u);
+  const retire = html.match(/<button[^>]*data-command="rule\.retire"[^>]*>/u);
+  assert.ok(activate && retire);
+  assert.ok(activate[0].includes('data-requires-reviewer="true"'));
+  assert.ok(retire[0].includes('data-requires-reviewer="false"'));
+  assert.ok(html.includes('>Retire</button>'));
+  assert.equal(html.includes('data-reviewer-input="true"'), true);
+  assert.equal(html.includes('memory.'), false);
+  // A rule retirement is not reviewer-gated by the panel when the DTO does not offer activation.
+  const retireOnly = renderInbox({ total: 1, items: [{ id: 'rule-2', typeId: 'rule.directive', state: 'draft', revision: 1, title: 'Retire only', actions: ['retire'] }] });
+  assert.ok(retireOnly.includes('data-command="rule.retire"'));
+  assert.equal(retireOnly.includes('data-reviewer-input="true"'), false);
+});

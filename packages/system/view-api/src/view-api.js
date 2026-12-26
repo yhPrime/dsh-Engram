@@ -11,19 +11,21 @@ export class ViewApiError extends Error {
   }
 }
 
-const TYPE_LABEL = new Map([['memory.fact', 'memory'], ['experience.lesson', 'experience'], ['skill.entry', 'skill']]);
-const SHAPE = new Map([['memory.fact', 'octahedron'], ['experience.lesson', 'cube'], ['skill.entry', 'icosahedron']]);
-const PENDING_STATES = new Map([['memory.fact', ['candidate']], ['experience.lesson', ['candidate', 'verified']], ['skill.entry', ['draft']]]);
+const TYPE_LABEL = new Map([['memory.fact', 'memory'], ['experience.lesson', 'experience'], ['skill.entry', 'skill'], ['rule.directive', 'rule']]);
+const SHAPE = new Map([['memory.fact', 'octahedron'], ['experience.lesson', 'cube'], ['skill.entry', 'icosahedron'], ['rule.directive', 'octahedron']]);
+const PENDING_STATES = new Map([['memory.fact', ['candidate']], ['experience.lesson', ['candidate', 'verified']], ['skill.entry', ['draft']], ['rule.directive', ['draft']]]);
 const INBOX_ACTIONS = new Map([
   ['memory.fact|candidate', ['promote', 'reject', 'retire']],
   ['experience.lesson|candidate', ['verify', 'retire']],
   ['experience.lesson|verified', ['activate', 'retire']],
   // Skill drafts are reviewed only in the skill studio; the inbox never exposes skill commands.
+  ['rule.directive|draft', ['activate', 'retire']],
 ]);
 const KNOWLEDGE_DETAIL_FIELDS = new Map([
   ['memory.fact', ['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence']],
   ['experience.lesson', ['text', 'title', 'theme', 'conditions', 'tags', 'scope', 'confidence']],
   ['skill.entry', ['name', 'description', 'whenToUse', 'tags', 'disableModelInvocation', 'userInvocable', 'revHash', 'files']],
+  ['rule.directive', ['text', 'title', 'scope', 'environment', 'validFrom', 'validUntil', 'conditional']],
 ]);
 const SKILL_ACTIONS = new Map([['draft', ['activate', 'revise', 'retire']], ['active', ['deprecate', 'retire', 'revise']], ['deprecated', ['retire', 'revise']], ['retired', ['restore']]]);
 

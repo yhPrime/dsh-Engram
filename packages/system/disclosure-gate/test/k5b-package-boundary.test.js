@@ -169,7 +169,7 @@ test('the K5b package is an MIT workspace member with exact local-only manifest,
   assert.ok(readme.length > 1000, 'README must be a real contract document');
   assert.equal(statSync(readmePath).isFile(), true);
   for (const needle of [
-    '# engram-disclosure-gate', 'K5b', 'T0', 'T1', 'T2', 'T3', 'disclosureGate', 'retrieval.disclosure',
+    '# engram-disclosure-gate', 'T0', 'T1', 'T2', 'T3', 'disclosureGate', 'retrieval.disclosure',
     'status, propose, open, find, read, feedback',
     'TTL 5 min, T1 max 3 refs, T1 max 600 characters, T3 max 4000 Unicode code points',
     'DISCLOSURE_FEATURE_DISABLED', 'DISCLOSURE_REF_INVALID', 'DISCLOSURE_REF_EXPIRED', 'DISCLOSURE_REF_REVOKED',

@@ -66,8 +66,8 @@ test('engram-graph-organize is an MIT new-package workspace member with local-on
     'GRAPH_ORGANIZE_NO_SOURCE', 'GRAPH_ORGANIZE_FEATURE_DISABLED', 'GRAPH_ORGANIZE_THRESHOLD_FAILED',
     'GRAPH_ORGANIZE_THRESHOLD_INVALID', 'GRAPH_ORGANIZE_TYPE_UNAVAILABLE',
     'engram_graph_organize_items', 'engram_graph_organize_audit',
-    '零副作用', 'not added to the default `dsh-engram` assembly', 'Frozen-period transition shape',
-    'root `package-lock.json`', 'Contract lag', 'K8c17', 'M4', '151',
+    '零副作用', 'Workspace linkage, including the root `package-lock.json`', 'no automatic candidate scheduler or startup replay',
+    'optional background-jobs',
   ]) assert.ok(readme.includes(phrase), 'README must document: ' + phrase);
 });
 

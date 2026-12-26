@@ -149,7 +149,7 @@ test('manifest and source import boundary: exact local-only pins/allowlist, no N
   assert.ok(readFileSync(path.join(PKG_ROOT, 'LICENSE'), 'utf8').includes('MIT License'), 'LICENSE is MIT');
   assert.ok(existsSync(PLAN_PATH), 'the K7c plan exists');
   assert.ok(readFileSync(PLAN_PATH, 'utf8').includes('K7c'));
-  assert.ok(readFileSync(README_PATH, 'utf8').startsWith('# engram-command-api · K7c'));
+  assert.ok(readFileSync(README_PATH, 'utf8').startsWith('# engram-command-api'));
 
   const srcFiles = walk(SRC_DIR).map((file) => toPosix(path.relative(SRC_DIR, file))).sort();
   assert.deepEqual(srcFiles, EXPECTED_SRC_FILES, 'src has only the three source files');
@@ -233,7 +233,7 @@ test('public exports, prototype surface and contracts agree: COMMAND_API_CONTRAC
 
   // plugin declaration matches README/service and is a real callable plugin object
   assert.equal(mod.commandApiPlugin.name, 'command-api');
-  assert.deepEqual([...mod.commandApiPlugin.inject], ['memoryPack', 'experiencePack', 'skillPack', 'featureSwitches']);
+  assert.deepEqual([...mod.commandApiPlugin.inject], ['memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'featureSwitches']);
   assert.equal(typeof mod.commandApiPlugin.apply, 'function');
 
   // only the root subpath is exported: deep imports are blocked
@@ -273,23 +273,23 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   const noop = () => {};
   const pack = (...methods) => Object.fromEntries(methods.map((method) => [method, noop]));
   const switches = { setEnabled: noop, clearOverride: noop, get() { const e = new Error('unknown'); e.code = 'SWITCH_UNKNOWN'; throw e; }, isEnabled: () => true };
-  const api = new mod.CommandApi({ memoryPack: pack('promote', 'reject', 'retire'), experiencePack: pack('verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'), skillPack: pack('draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'), switches });
+  const api = new mod.CommandApi({ memoryPack: pack('promote', 'reject', 'retire'), experiencePack: pack('verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'), skillPack: pack('draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'), rulePack: pack('activate', 'retire'), switches });
   const actions = api.listActions();
-  assert.equal(actions.length, 18);
+  assert.equal(actions.length, 20);
   for (const needle of [
-    '# engram-command-api · K7c', '## Service', '## Actions (18)', '## UI feature gate order', '## Boundaries',
-    '`commandApiPlugin` → service `commandApi`', 'injects `memoryPack, experiencePack, skillPack, featureSwitches`',
+    '# engram-command-api', '## Service', '## Actions (20)', '## UI feature gate order', '## Boundaries',
+    '`commandApiPlugin` → service `commandApi`', 'injects `memoryPack, experiencePack, skillPack, rulePack, featureSwitches`',
     'Contract `engram.command.api`, 2 methods: `listActions, execute`',
     '`COMMAND_UNKNOWN`, `COMMAND_INVALID`, `COMMAND_FEATURE_DISABLED`',
     'fresh frozen descriptors', 'Map lookup, prototype names rejected; non-string/missing → COMMAND_UNKNOWN',
     'Controls actions are strict', 'type errors and extra fields are COMMAND_INVALID', 'unknown switch ids still surface hub `SWITCH_UNKNOWN`',
-    'For the 16 domain actions, other fields are handed to the domain pack validator',
+    'For the 18 domain actions, other fields are handed to the domain pack validator',
     'Returns the domain pack result unchanged; controls return the refreshed switch descriptor',
     'details include action and switchId', 'no domain call is made',
     'If those UI switches are not registered (pure domain/test usage), the command passes through',
     're-enable through the host/feature hub directly',
     'No command audit row is written beyond the reviews/transitions/feedback already recorded by the domain packs',
-    'No SQLite migration. No UI or DSH dependency. No timers/network.', 'node --test "test/*.test.js"',
+    'No SQLite migration. No UI or DSH dependency. No timers/network.',
   ]) assert.ok(readme.includes(needle), 'README must state: ' + needle);
   assert.ok(readme.includes('does not reimplement review, evidence, lifecycle or switch rules'));
   assert.ok(readme.includes('never touches SQLite or GAM directly'));
@@ -312,7 +312,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
     assert.ok(fields.length > 0 && fields.length <= d.required.length, 'README lists fields for ' + d.action);
     assert.deepEqual(fields, d.required.slice(0, fields.length), 'README required fields for ' + d.action + ' agree with listActions()');
   }
-  assert.equal(parsed, 13, 'README explicitly documents required fields for thirteen actions; the rest inherit the group wording');
+  assert.equal(parsed, 15, 'README explicitly documents required fields for fifteen actions; the rest inherit the group wording');
   // every action without an explicit README field list still matches a descriptor whose required fields are the group default
   for (const d of actions) {
     if (d.action === 'experience.activate' || d.action === 'experience.retire') assert.deepEqual(d.required, ['nodeId', 'expectedRevision']);
@@ -355,11 +355,11 @@ test('real npm pack: exact allowlist tarball with bytes identical to the working
   assert.equal(entries.get('src/command-api.js').includes('export class CommandApi'), true);
   assert.equal(entries.get('src/index.js').includes('CommandApiError'), true);
   assert.equal(entries.get('src/plugin.js').includes('commandApiPlugin'), true);
-  assert.ok(entries.get('README.md').includes('## Actions (18)'));
+  assert.ok(entries.get('README.md').includes('## Actions (20)'));
   assert.ok(entries.get('LICENSE').includes('MIT License'));
 });
 
-test('extracted tarball imports by package name with zero installed dependencies and runs the 18-action catalogue, delegation and plugin apply', async (t) => {
+test('extracted tarball imports by package name with zero installed dependencies and runs the 20-action catalogue, delegation and plugin apply', async (t) => {
   const { entries } = await getPack();
   const extracted = mkdtempSync(path.join(tmpdir(), 'engram-k7c-extract-'));
   t.after(() => rmSync(extracted, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }));
@@ -388,27 +388,28 @@ test('extracted tarball imports by package name with zero installed dependencies
     memoryPack: pack('memory', ['promote', 'reject', 'retire']),
     experiencePack: pack('experience', ['verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome']),
     skillPack: pack('skill', ['draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise']),
+    rulePack: pack('rule', ['activate', 'retire']),
     switches: hub,
   });
-  assert.equal(api.listActions().length, 18);
+  assert.equal(api.listActions().length, 20);
   assert.deepEqual(api.execute('memory.retire', { nodeId: 'n-1', expectedRevision: 1 }), { token: 'memory.retire' });
   assert.deepEqual(calls.at(-1), ['memory.retire', { nodeId: 'n-1', expectedRevision: 1 }]);
   assert.deepEqual(api.execute('controls.setEnabled', { id: 'memory.capture', enabled: false }), { id: 'memory.capture', enabled: false });
   assert.deepEqual(hubCalls.at(-1), ['setEnabled', 'memory.capture', false]);
   const provided = [];
-  isolated.commandApiPlugin.apply({ memoryPack: pack('memory', ['promote', 'reject', 'retire']), experiencePack: pack('experience', ['verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome']), skillPack: pack('skill', ['draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise']), featureSwitches: hub, provide(name, value) { provided.push([name, value]); } });
+  isolated.commandApiPlugin.apply({ memoryPack: pack('memory', ['promote', 'reject', 'retire']), experiencePack: pack('experience', ['verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome']), skillPack: pack('skill', ['draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise']), rulePack: pack('rule', ['activate', 'retire']), featureSwitches: hub, provide(name, value) { provided.push([name, value]); } });
   assert.equal(provided.length, 1, 'the extracted plugin provides one service');
   assert.equal(provided[0][0], 'commandApi');
   assert.ok(provided[0][1] instanceof isolated.CommandApi);
-  assert.equal(provided[0][1].listActions().length, 18);
+  assert.equal(provided[0][1].listActions().length, 20);
   // import by package name from the extracted tree in a fresh child process (zero dependencies installed)
   writeFileSync(path.join(extracted, 'smoke.mjs'), [
     "import { CommandApi, CommandApiError, commandApiPlugin, COMMAND_API_SERVICE } from 'engram-command-api';",
-    "const api = new CommandApi({ memoryPack: { promote() {}, reject() {}, retire() { return 'retired'; } }, experiencePack: { verify() {}, activate() {}, retire() {}, addSource() {}, attachEvidence() {}, recordOutcome() {} }, skillPack: { draft() {}, importDraft() {}, activate() {}, deprecate() {}, retire() {}, restore() {}, revise() {} }, switches: { setEnabled() {}, clearOverride() {}, get() { const e = new Error('unknown'); e.code = 'SWITCH_UNKNOWN'; throw e; }, isEnabled() { return true; } } });",
+    "const api = new CommandApi({ memoryPack: { promote() {}, reject() {}, retire() { return 'retired'; } }, experiencePack: { verify() {}, activate() {}, retire() {}, addSource() {}, attachEvidence() {}, recordOutcome() {} }, skillPack: { draft() {}, importDraft() {}, activate() {}, deprecate() {}, retire() {}, restore() {}, revise() {} }, rulePack: { activate() { return 'activated'; }, retire() { return 'retired'; } }, switches: { setEnabled() {}, clearOverride() {}, get() { const e = new Error('unknown'); e.code = 'SWITCH_UNKNOWN'; throw e; }, isEnabled() { return true; } } });",
     "process.stdout.write([api.listActions().length, api.execute('memory.retire', { nodeId: 'n', expectedRevision: 1 }), COMMAND_API_SERVICE, typeof CommandApiError, commandApiPlugin.name].join(' '));",
   ].join(LF));
   const smoke = spawnSync(process.execPath, ['smoke.mjs'], { cwd: extracted, encoding: 'utf8' });
   assert.equal(smoke.error, undefined);
   assert.equal(smoke.status, 0, 'extracted package import failed: ' + smoke.stderr);
-  assert.equal(smoke.stdout.trim(), '18 retired commandApi function command-api');
+  assert.equal(smoke.stdout.trim(), '20 retired commandApi function command-api');
 });

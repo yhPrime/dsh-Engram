@@ -146,7 +146,7 @@ test('assessGate is an own frozen-period read-only property; prototype/export un
   assert.equal(Object.keys(module).includes('assessGate'), false);
   assert.equal(typeof module.MemoryPack, 'function');
   const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  for (const phrase of ['assessGate', 'M2b-2', 'frozen-period transition shape', '契约滞后', 'Contract lag']) {
+  for (const phrase of ['assessGate', 'frozen-period transition shape', '契约滞后', 'Contract lag']) {
     assert.ok(readme.includes(phrase), 'memory README documents: ' + phrase);
   }
 

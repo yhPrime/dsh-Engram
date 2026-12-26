@@ -14,7 +14,7 @@ import { featureSwitchHubPlugin } from '../../feature-switch-hub/src/index.js';
 import { memoryPackPlugin } from '../../../packs/memory/src/index.js';
 import { experiencePackPlugin } from '../../../packs/experience/src/index.js';
 import { skillPackPlugin } from '../../../packs/skill/src/index.js';
-import { viewApiPlugin, VIEW_API_SERVICE, ViewApiError } from '../src/index.js';
+import { ViewApi, viewApiPlugin, VIEW_API_SERVICE, ViewApiError } from '../src/index.js';
 
 async function boot(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'engram-k7-view-'));
@@ -211,4 +211,39 @@ test('knowledgeTree nodeId adds readonly node detail, whitelisted data and incom
   for (const bad of ['', '   ', 1, null, {}, []]) assert.throws(() => b.views.knowledgeTree({ nodeId: bad }), vErr('VIEW_INVALID'));
   assert.throws(() => b.views.knowledgeTree({ bogus: true }), vErr('VIEW_INVALID'));
   assert.equal(b.views.knowledgeTree().detail, undefined);
+});
+
+test('M7 rule.directive has its own rule label, existing octahedron shape, draft inbox actions and closed detail fields', () => {
+  const rule = {
+    id: 'rule-m7', typeId: 'rule.directive', schemaVersion: 1, state: 'draft', revision: 1,
+    data: { title: '回答格式', text: '用户明确要求：只要发现错误，就必须立即纠正。', scope: 'project', environment: 'production', validFrom: '2026-12-26T00:00:00Z', validUntil: '2027-12-26T00:00:00Z', conditional: true },
+    createdAt: '2026-12-26T00:00:00.000Z', updatedAt: '2026-12-26T00:00:00.000Z',
+  };
+  const api = new ViewApi({
+    graph: { listNodes: () => [rule], listEdges: () => [], listOutbox: () => [] },
+    governance: { listRuns: () => [], listEvidence: () => [], listFeedback: () => [], listSources: () => [] },
+    switches: { snapshot: () => [] }, now: () => 0,
+  });
+  const map = api.starMap();
+  assert.equal(map.nodes.length, 1);
+  assert.equal(map.nodes[0].typeId, 'rule.directive');
+  assert.equal(map.nodes[0].shape, 'octahedron');
+  assert.equal(map.nodes[0].theme, null, 'rule schema has no memory theme field');
+  const tree = api.knowledgeTree();
+  const child = tree.themes[0].children[0];
+  assert.deepEqual({ typeId: child.typeId, label: child.label, shape: child.shape, count: child.count }, { typeId: 'rule.directive', label: 'rule', shape: 'octahedron', count: 1 });
+  const detail = api.knowledgeTree({ nodeId: 'rule-m7' }).detail;
+  assert.equal(detail.shape, 'octahedron');
+  assert.deepEqual(detail.data, rule.data);
+  assert.equal(Object.hasOwn(detail.data, 'kind'), false);
+  const inbox = api.inbox();
+  assert.equal(inbox.total, 1);
+  assert.equal(inbox.items[0].id, 'rule-m7');
+  assert.equal(inbox.items[0].typeId, 'rule.directive');
+  assert.equal(inbox.items[0].state, 'draft');
+  assert.deepEqual(inbox.items[0].actions, ['activate', 'retire']);
+  inbox.items[0].actions.push('tampered');
+  assert.deepEqual(api.inbox().items[0].actions, ['activate', 'retire'], 'action arrays stay fresh');
+  rule.state = 'active';
+  assert.equal(api.inbox().total, 0, 'only draft rules are pending inbox review');
 });

@@ -1,7 +1,7 @@
 // plan: K7c adversarial tests for engram-command-api (packages/system/command-api).
 // Contract: docs/plans/2026-12-23-k7c-command-api.md + packages/system/command-api/README.md.
 // Two stacks: the real kernel stack (stateful transitions, audit/DELTA checks, UI switches registered by
-// registerUiDefinition) and a recording stub stack (packs + hub) for per-action matrices: 17 actions x
+// registerUiDefinition) and a recording stub stack (packs + hub) for per-action matrices: 20 actions x
 // required fields x UI switches x getter snapshots x error identity.
 // [DEFECT] marks a confirmed contract gap; [REGRESSION] pins a confirmed gap that was fixed.
 import test from 'node:test';
@@ -20,6 +20,7 @@ import { featureSwitchHubPlugin } from '../../feature-switch-hub/src/index.js';
 import { memoryPackPlugin } from '../../../packs/memory/src/index.js';
 import { experiencePackPlugin } from '../../../packs/experience/src/index.js';
 import { skillPackPlugin } from '../../../packs/skill/src/index.js';
+import { rulePackPlugin } from '../../../packs/rule/src/index.js';
 import { registerUiDefinition } from '../../../ui/ui-shell/src/index.js';
 import { CommandApi, CommandApiError, commandApiPlugin, COMMAND_API_SERVICE } from '../src/index.js';
 
@@ -27,8 +28,9 @@ const PACK_METHODS = Object.freeze({
   memory: ['promote', 'reject', 'retire'],
   experience: ['verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'],
   skill: ['draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'],
+  rule: ['activate', 'retire'],
 });
-const PACK_KEYS = Object.freeze({ memory: 'memoryPack', experience: 'experiencePack', skill: 'skillPack' });
+const PACK_KEYS = Object.freeze({ memory: 'memoryPack', experience: 'experiencePack', skill: 'skillPack', rule: 'rulePack' });
 const UI_SWITCH_IDS = ['ui.shell', 'ui.inbox', 'ui.skill-manager', 'ui.controls'];
 const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped' });
 const EXPECTED_ACTIONS = Object.freeze([
@@ -48,6 +50,8 @@ const EXPECTED_ACTIONS = Object.freeze([
   { action: 'skill.retire', title: 'Retire skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
   { action: 'skill.restore', title: 'Restore skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
   { action: 'skill.revise', title: 'Revise skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
+  { action: 'rule.activate', title: 'Activate rule', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
+  { action: 'rule.retire', title: 'Retire rule', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
   { action: 'controls.setEnabled', title: 'Set feature switch', group: 'controls', uiSwitch: 'ui.controls', required: ['id', 'enabled'] },
   { action: 'controls.clearOverride', title: 'Clear feature override', group: 'controls', uiSwitch: 'ui.controls', required: ['id'] },
 ]);
@@ -110,7 +114,7 @@ function makeHub({ registered = {}, missingMode = 'throw' } = {}) {
 }
 function makeApi({ registered = {}, missingMode = 'throw', spies = makeSpies(), hub } = {}) {
   if (!hub) hub = makeHub({ registered: { 'memory.capture': true, ...registered }, missingMode });
-  const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, switches: hub });
+  const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
   return { api, spies, hub, delegateCalls: () => spies.calls.length + hub.calls.length };
 }
 function allUiOn(overrides = {}) { return { ...Object.fromEntries(UI_SWITCH_IDS.map((id) => [id, true])), ...overrides }; }
@@ -138,12 +142,13 @@ async function boot(t, { ui = true } = {}) {
   await kernel.plugin(memoryPackPlugin).whenReady();
   await kernel.plugin(experiencePackPlugin).whenReady();
   await kernel.plugin(skillPackPlugin).whenReady();
+  await kernel.plugin(rulePackPlugin).whenReady();
   const switches = kernel.ctx.get('featureSwitches');
   if (ui) registerUiDefinition(switches);
   await kernel.plugin(commandApiPlugin).whenReady();
   return {
     kernel, root, switches,
-    memory: kernel.ctx.get('memoryPack'), experience: kernel.ctx.get('experiencePack'), skill: kernel.ctx.get('skillPack'),
+    memory: kernel.ctx.get('memoryPack'), experience: kernel.ctx.get('experiencePack'), skill: kernel.ctx.get('skillPack'), rule: kernel.ctx.get('rulePack'),
     governance: kernel.ctx.get('governance'), graph: kernel.ctx.get('gamGraph'), writeGate: kernel.ctx.get('writeGate'), store: kernel.ctx.get('sqliteStore'),
     command: kernel.ctx.get(COMMAND_API_SERVICE),
   };
@@ -152,11 +157,11 @@ const DOMAIN_TABLES = ['gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outb
 const tableCounts = (store) => Object.fromEntries(DOMAIN_TABLES.map((table) => [table, store.get('SELECT count(*) AS n FROM ' + table).n]));
 const deltas = (before, after) => Object.fromEntries(DOMAIN_TABLES.filter((table) => before[table] !== after[table]).map((table) => [table, after[table] - before[table]]));
 
-test('action catalogue is exact, frozen and copied: 18 rows match the documented matrix and caller mutations never reach internals', () => {
+test('action catalogue is exact, frozen and copied: 20 rows match the documented matrix and caller mutations never reach internals', () => {
   const { api } = makeApi();
   const actions = api.listActions();
   assert.deepEqual(actions, EXPECTED_ACTIONS);
-  assert.equal(actions.length, 18);
+  assert.equal(actions.length, 20);
   for (const definition of actions) {
     assert.deepEqual(Object.keys(definition).sort(), ['action', 'group', 'required', 'title', 'uiSwitch']);
     assert.equal(Object.isFrozen(definition), true, definition.action + ' descriptor frozen');
@@ -189,7 +194,7 @@ test('action catalogue is exact, frozen and copied: 18 rows match the documented
   assert.deepEqual(api.listActions(), EXPECTED_ACTIONS);
 });
 
-test('all 18 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
+test('all 20 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
   const b = await boot(t);
   // --- memory ---
   const mp = b.memory.capture({ text: 'promote through command', title: 'promote' });
@@ -247,6 +252,17 @@ test('all 18 commands reach the real packs/hub, return their result unchanged an
   const imported = b.command.execute('skill.import', { filename: 'imported.md', contentBase64: Buffer.from(importMd, 'utf8').toString('base64') }, { actor: 'ui:skill-manager' });
   assert.equal(imported.node.state, 'draft'); assert.equal(imported.node.data.name, 'Imported via command'); assert.deepEqual(imported.warnings, []);
   assert.equal(b.skill.get(imported.node.id).state, 'draft'); assert.equal(b.skill.history(imported.node.id)[0].actor, 'skill-import');
+
+  // --- rule: activation records the human review through rule-pack; retirement uses the rule lifecycle ---
+  const ruleDraft = b.rule.capture({ title: '回答格式', text: '用户明确要求：所有回答先给结论。' });
+  const ruleActive = b.command.execute('rule.activate', { nodeId: ruleDraft.id, expectedRevision: ruleDraft.revision, reviewer: 'dana', note: 'policy approved' });
+  assert.equal(ruleActive.state, 'active'); assert.equal(b.rule.get(ruleDraft.id).state, 'active');
+  assert.equal(b.governance.listReviews({ nodeId: ruleDraft.id })[0].reviewer, 'dana');
+  assert.equal(b.governance.listReviews({ nodeId: ruleDraft.id })[0].decision, 'approve');
+  const ruleDraft2 = b.rule.capture({ title: '临时规则', text: '用户明确要求：不要使用表情符号。' });
+  const ruleRetired = b.command.execute('rule.retire', { nodeId: ruleDraft2.id, expectedRevision: ruleDraft2.revision, reason: 'ui-retire-rule' });
+  assert.equal(ruleRetired.state, 'retired'); assert.equal(b.rule.get(ruleDraft2.id).state, 'retired');
+  assert.equal(b.graph.listRevisions(ruleDraft2.id).at(-1).reason, 'ui-retire-rule');
 
   // --- controls: setEnabled / clearOverride really change the hub and return the refreshed descriptor ---
   const snapshotOf = (id) => b.switches.snapshot().find((entry) => entry.id === id);
@@ -351,7 +367,7 @@ test('domain preconditions keep their original error type/code/details; a disabl
   b.command.execute('controls.clearOverride', { id: 'skill.activate' });
 });
 
-test('required-field matrix over all 18 actions: every required field is an own, defined field, checked before any delegate call', () => {
+test('required-field matrix over all 20 actions: every required field is an own, defined field, checked before any delegate call', () => {
   const { api, spies, hub, delegateCalls } = makeApi({ missingMode: 'undefined' });
   for (const definition of api.listActions()) {
     const base = validInput(definition);
@@ -589,7 +605,7 @@ test('real UI switches: disabled commands read no getter, call no domain code, c
   b.switches.setEnabled('ui.controls', true);
   assert.equal(b.command.execute('controls.clearOverride', { id: 'memory.capture' }).override, null);
 
-  // master off: every one of the 17 commands is blocked at ui.shell, even with valid input
+  // master off: every one of the 20 commands is blocked at ui.shell, even with valid input
   const masterOff = b.command.execute('controls.setEnabled', { id: 'ui.shell', enabled: false });
   assert.equal(masterOff.enabled, false); assert.equal(masterOff.override, false);
   assert.equal(b.switches.isEnabled('ui.inbox'), false, 'ui.inbox cascades off with ui.shell');
@@ -699,7 +715,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
         const method = definition.action === 'skill.import' ? 'importDraft' : rawMethod;
         spies[PACK_KEYS[group]][method] = () => { throw sentinel; };
       }
-      const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, switches: hub });
+      const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
       const outcome = caught(() => api.execute(definition.action, validInput(definition)));
       assert.equal(outcome.threw, true, definition.action + ' propagates a thrown sentinel');
       assert.equal(outcome.error, sentinel, definition.action + ' rethrows the exact sentinel value');
@@ -720,7 +736,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
     const sentinel = new RangeError('gate-boom');
     hub.isEnabled = () => { throw sentinel; };
     const spies = makeSpies();
-    const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, switches: hub });
+    const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
     const outcome = caught(() => api.execute('memory.promote', validInput(EXPECTED_ACTIONS[0])));
     assert.equal(outcome.threw, true); assert.equal(outcome.error, sentinel); assert.equal(spies.calls.length, 0);
   }
@@ -731,7 +747,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
     const sentinel = new RangeError('get-boom');
     hub.get = () => { throw sentinel; };
     const spies = makeSpies();
-    const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, switches: hub });
+    const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
     const outcome = caught(() => api.execute('memory.promote', validInput(EXPECTED_ACTIONS[0])));
     assert.equal(outcome.threw, true); assert.equal(outcome.error, sentinel); assert.equal(spies.calls.length, 0, 'hub.get outage never reaches a domain pack');
     const codeLess = new Error('code-less hub failure');
@@ -745,7 +761,7 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
     const unknown = () => { const error = new Error('unknown feature switch'); error.code = 'SWITCH_UNKNOWN'; return error; };
     hub.get = () => { throw unknown(); };
     const spies = makeSpies();
-    const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, switches: hub });
+    const api = new CommandApi({ memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, switches: hub });
     const result = api.execute('memory.promote', validInput(EXPECTED_ACTIONS[0]));
     assert.equal(result, spies.calls.at(-1).result); assert.equal(spies.calls.length, 1);
   }
@@ -761,11 +777,11 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
   assert.equal(Object.getPrototypeOf(CommandApiError), Error);
 
   // constructor guards every dependency method
-  const valid = () => ({ memoryPack: makeSpies().memoryPack, experiencePack: makeSpies().experiencePack, skillPack: makeSpies().skillPack, switches: makeHub({ registered: {} }) });
+  const valid = () => ({ memoryPack: makeSpies().memoryPack, experiencePack: makeSpies().experiencePack, skillPack: makeSpies().skillPack, rulePack: makeSpies().rulePack, switches: makeHub({ registered: {} }) });
   assert.doesNotThrow(() => new CommandApi(valid()));
   assert.throws(() => new CommandApi({}), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID' && e.name === 'CommandApiError');
   const guard = (mutate, label) => { const args = valid(); mutate(args); assert.throws(() => new CommandApi(args), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID', label); };
-  for (const key of ['memoryPack', 'experiencePack', 'skillPack', 'switches']) {
+  for (const key of ['memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'switches']) {
     guard((args) => { args[key] = null; }, key + ' null');
     guard((args) => { args[key] = undefined; }, key + ' undefined');
     guard((args) => { args[key] = 'x'; }, key + ' string');
@@ -774,20 +790,21 @@ test('arbitrary thrown values from packs, hub, getters and the gate are rethrown
   for (const method of PACK_METHODS.memory) guard((args) => { args.memoryPack[method] = null; }, 'memoryPack.' + method);
   for (const method of PACK_METHODS.experience) guard((args) => { args.experiencePack[method] = 1; }, 'experiencePack.' + method);
   for (const method of PACK_METHODS.skill) guard((args) => { args.skillPack[method] = 'nope'; }, 'skillPack.' + method);
+  for (const method of PACK_METHODS.rule) guard((args) => { args.rulePack[method] = null; }, 'rulePack.' + method);
   for (const method of ['setEnabled', 'clearOverride', 'get', 'isEnabled']) guard((args) => { args.switches[method] = null; }, 'switches.' + method);
 
   // plugin: name / inject list / service name / provide binding; missing service is COMMAND_INVALID
   assert.equal(commandApiPlugin.name, 'command-api');
-  assert.deepEqual([...commandApiPlugin.inject], ['memoryPack', 'experiencePack', 'skillPack', 'featureSwitches']);
+  assert.deepEqual([...commandApiPlugin.inject], ['memoryPack', 'experiencePack', 'skillPack', 'rulePack', 'featureSwitches']);
   assert.equal(typeof commandApiPlugin.apply, 'function');
   assert.equal(COMMAND_API_SERVICE, 'commandApi');
   const provided = [];
   const spies = makeSpies(); const hub = makeHub({ registered: {} });
-  const fakeCtx = { memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, featureSwitches: hub, provide(name, value) { provided.push([name, value]); } };
+  const fakeCtx = { memoryPack: spies.memoryPack, experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, featureSwitches: hub, provide(name, value) { provided.push([name, value]); } };
   commandApiPlugin.apply(fakeCtx);
   assert.equal(provided.length, 1); assert.equal(provided[0][0], 'commandApi'); assert.ok(provided[0][1] instanceof CommandApi);
   assert.equal(provided[0][1].execute('memory.retire', { nodeId: 'n', expectedRevision: 1 }), spies.calls.at(-1).result);
-  assert.throws(() => commandApiPlugin.apply({ experiencePack: spies.experiencePack, skillPack: spies.skillPack, featureSwitches: hub, provide() {} }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID');
+  assert.throws(() => commandApiPlugin.apply({ experiencePack: spies.experiencePack, skillPack: spies.skillPack, rulePack: spies.rulePack, featureSwitches: hub, provide() {} }), (e) => e instanceof CommandApiError && e.code === 'COMMAND_INVALID');
   // the real kernel mount exposes the same service instance
   const b = await boot(t);
   assert.ok(b.command instanceof CommandApi); assert.equal(b.kernel.ctx.get(COMMAND_API_SERVICE), b.command);

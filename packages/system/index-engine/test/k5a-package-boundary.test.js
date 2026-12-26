@@ -184,7 +184,6 @@ test('the two K5a packages are MIT workspace members with exact local-only manif
     const readmePath = path.join(root, 'README.md');
     const readme = readFileSync(readmePath, 'utf8');
     assert.ok(readme.length > 500, item.name + ' README must be real');
-    assert.match(readme, /K5a/);
     assert.ok(statSync(readmePath).isFile());
   }
   const embeddingReadme = readFileSync(path.join(rootOf(PACKAGES[0]), 'README.md'), 'utf8');
@@ -192,7 +191,7 @@ test('the two K5a packages are MIT workspace members with exact local-only manif
   assert.match(embeddingReadme, /not a neural semantic model/);
   const indexReadme = readFileSync(path.join(rootOf(PACKAGES[1]), 'README.md'), 'utf8');
   assert.match(indexReadme, /CandidateRef/);
-  assert.match(indexReadme, /no automatic outbox consumer yet/);
+  assert.match(indexReadme, /syncPending\(options\?\)/);
 });
 
 test('shipped K5a sources stay inside the package with an allowlisted, dependency-declared import boundary', () => {

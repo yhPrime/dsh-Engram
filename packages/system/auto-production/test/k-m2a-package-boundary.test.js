@@ -52,7 +52,7 @@ test('engram-auto-production is an MIT new-package workspace member with local-o
   for (const phrase of [
     'engram-auto-production', 'autoProductionPlugin', 'AUTO_PRODUCTION_SERVICE', 'auto.production',
     'Event Journal', 'CandidateItem', 'flushHot', 'runCold', 'getCursor', 'observe', 'enqueueHot',
-    'engram-disclosure', '零副作用', 'Wired into the default `dsh-engram` assembly', 'Built-in deterministic hot rules (M2c-2a)', 'Frozen-period transition shape',
+    'engram-disclosure', '零副作用', 'Wired into the default `dsh-engram` assembly', 'Built-in deterministic hot rules', 'Transition shape',
     'AUTO_PRODUCTION_SERVICE', 'root `package-lock.json`',
   ]) assert.ok(readme.includes(phrase), 'README must document: ' + phrase);
 });

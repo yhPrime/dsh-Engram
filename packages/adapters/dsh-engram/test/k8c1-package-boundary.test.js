@@ -306,10 +306,7 @@ test('manifest and source import boundary: exact local-only pins, no DSH/Node/fs
   const bootLine = readme.split(/\r?\n/).find((line) => line.includes('Boot order:'));
   assert.ok(bootLine, 'README has a Boot order line');
   const orderText = bootLine.split(' Each handle')[0].replace(/^.*Boot order:\s*/, '').replace(/\.\s*$/, '');
-  // S2a is source wiring only: README is outside this task's write scope. It must still
-  // describe the previous service order, and the only new service is appended to the
-  // memory-pack block; a later docs slice updates the prose and removes this projection.
-  assert.deepEqual(orderText.split('→').map((name) => name.trim()), EXPECTED_SERVICE_NAMES.filter((name) => name !== 'rulePack'), 'README still documents the pre-S2a service order');
+  assert.deepEqual(orderText.split('→').map((name) => name.trim()), EXPECTED_SERVICE_NAMES, 'README documents the current service order including rulePack');
 });
 
 test('public exports, frozen service names, prototype contracts and deep-import blocks', async () => {
@@ -389,44 +386,13 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   const readme = readFileSync(README_PATH, 'utf8');
   const plan = readFileSync(PLAN_PATH, 'utf8');
   for (const needle of [
-    '# dsh-engram · K8c-1 + K8c-2 Host activation',
-    'Default runtime composition shell for Engram v5',
-    'createEngramRuntime({dataRoot,...})',
-    'self-owned kernel and all default system/domain/UI/adapter plugins in dependency order',
-    'host-agnostic: no DSH imports, no real profile access, no timer/session-source implementation, no remote/network',
-    'dataRoot',
-    'non-empty string',
-    'SHELL_INVALID_CONFIG',
-    'before creating a kernel',
-    'Tests must pass a fresh ignored/mkdtemp path; production must pass',
-    'embeddingConfig',
-    'disclosureConfig',
-    'sleepConfig',
-    'sleepConfig.source/extractor',
-    'Inputs are not mutated by the shell.',
-    'Each handle is awaited via',
-    'On any composition error the kernel is disposed best-effort and the original error is rethrown.',
-    '{kernel, services, dispose}',
-    'frozen copy of 21 existing services by name',
-    'forwards to the kernel and is idempotent; it does not remove the caller',
-    'DSH Host entry (K8c-2, isolated launch only)',
-    'dsh.bundle.patch',
-    'cordis.patch.yml',
-    'ctx.tools.register',
-    'agent/pre-step',
-    'engram-disclosure',
-    'Not installed to the real desktop profile',
-    'node --test "test/*.test.js"',
-    'M2c-1 assembly wiring: auto-production, graph-organize and legacy sleep',
-    'engram-threshold-router',
-    'no gate provider for candidate kind',
-    'SERVER_SLEEP_UNAVAILABLE',
-    'strictly the 21-plugin manifest',
-    'until M2c-2',
+    '# dsh-engram', 'createEngramRuntime({dataRoot,...})', 'dataRoot', 'SHELL_INVALID_CONFIG',
+    'embeddingConfig', 'disclosureConfig', 'sleepConfig', 'externalSkillRoots', 'replaceOfficialSkills',
+    '{kernel, services, dispose}', 'cordis.patch.yml', 'ctx.tools.register', 'agent/pre-step',
+    'engram_find', 'engram_read', 'rule.directive', 'no gate provider for candidate kind',
   ]) assert.ok(readme.includes(needle), 'README must state: ' + needle);
   assert.equal([...new Set(readme.match(/SHELL_[A-Z_]+/g) || [])].sort().join(','), 'SHELL_INVALID_CONFIG', 'README documents only SHELL_INVALID_CONFIG');
-  // README still describes the pre-S2a 21-service shape (docs are outside S2a write scope).
-  for (const name of EXPECTED_SERVICE_NAMES.filter((serviceName) => serviceName !== 'rulePack')) assert.ok(readme.includes(name), 'README mentions service ' + name);
+  for (const name of EXPECTED_SERVICE_NAMES) assert.ok(readme.includes(name), 'README mentions service ' + name);
 
   for (const needle of [
     '# K8c-1 实施计划：dsh-engram 默认总装壳',
@@ -486,7 +452,7 @@ test('real npm pack: exact allowlist tarball with bytes identical to the working
   const packedSrc = entries.get('src/index.js').toString('utf8');
   assert.ok(packedSrc.includes('export async function createEngramRuntime'));
   assert.ok(packedSrc.includes('export class EngramShellError'));
-  assert.ok(entries.get('README.md').includes('dsh-engram · K8c-1'), 'packed README is the real document');
+  assert.ok(entries.get('README.md').includes('# dsh-engram'), 'packed README is the real document');
   assert.ok(entries.get('LICENSE').includes('MIT License'));
 });
 

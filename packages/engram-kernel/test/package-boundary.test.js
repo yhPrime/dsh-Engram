@@ -321,10 +321,10 @@ test('root lockfile pins only local workspace packages and their internal contra
   const expectedNames = [
     'node_modules/dsh-engram', 'node_modules/engram-auto-production', 'node_modules/engram-background-jobs', 'node_modules/engram-client-adapter', 'node_modules/engram-command-api', 'node_modules/engram-content-fs', 'node_modules/engram-contracts', 'node_modules/engram-disclosure-gate', 'node_modules/engram-embedding-local',
     'node_modules/engram-experience-pack', 'node_modules/engram-feature-switch-hub', 'node_modules/engram-gam-graph', 'node_modules/engram-governance',
-    'node_modules/engram-graph-organize', 'node_modules/engram-index-engine', 'node_modules/engram-kernel', 'node_modules/engram-memory-pack', 'node_modules/engram-schema-registry',
+    'node_modules/engram-graph-organize', 'node_modules/engram-index-engine', 'node_modules/engram-kernel', 'node_modules/engram-memory-pack', 'node_modules/engram-rule-pack', 'node_modules/engram-schema-registry',
     'node_modules/engram-server-adapter', 'node_modules/engram-skill-pack', 'node_modules/engram-sleep-runtime', 'node_modules/engram-sqlite-store', 'node_modules/engram-ui-shell',
     'node_modules/engram-view-api', 'node_modules/engram-write-gate',
-    'packages/adapters/client-adapter', 'packages/adapters/dsh-engram', 'packages/adapters/server-adapter', 'packages/contracts', 'packages/engram-kernel', 'packages/packs/experience', 'packages/packs/memory', 'packages/packs/skill',
+    'packages/adapters/client-adapter', 'packages/adapters/dsh-engram', 'packages/adapters/server-adapter', 'packages/contracts', 'packages/engram-kernel', 'packages/packs/experience', 'packages/packs/memory', 'packages/packs/rule', 'packages/packs/skill',
     'packages/system/auto-production', 'packages/system/background-jobs', 'packages/system/command-api', 'packages/system/content-fs', 'packages/system/disclosure-gate', 'packages/system/embedding-local', 'packages/system/feature-switch-hub', 'packages/system/gam-graph',
     'packages/system/governance', 'packages/system/graph-organize', 'packages/system/index-engine', 'packages/system/schema-registry',
     'packages/system/sleep-runtime', 'packages/system/sqlite-store', 'packages/system/view-api', 'packages/system/write-gate',
@@ -332,7 +332,7 @@ test('root lockfile pins only local workspace packages and their internal contra
   ];
   assert.deepEqual(Object.keys(lock.packages).sort(), ['', ...expectedNames].sort());
   const localNames = new Set(['dsh-engram', 'engram-auto-production', 'engram-background-jobs', 'engram-client-adapter', 'engram-command-api', 'engram-content-fs', 'engram-contracts', 'engram-disclosure-gate', 'engram-embedding-local', 'engram-experience-pack', 'engram-feature-switch-hub',
-    'engram-gam-graph', 'engram-governance', 'engram-graph-organize', 'engram-index-engine', 'engram-kernel', 'engram-memory-pack', 'engram-schema-registry',
+    'engram-gam-graph', 'engram-governance', 'engram-graph-organize', 'engram-index-engine', 'engram-kernel', 'engram-memory-pack', 'engram-rule-pack', 'engram-schema-registry',
     'engram-server-adapter', 'engram-skill-pack', 'engram-sleep-runtime', 'engram-sqlite-store', 'engram-ui-shell', 'engram-view-api', 'engram-write-gate']);
   for (const [location, meta] of Object.entries(lock.packages)) {
     for (const field of ['devDependencies', 'optionalDependencies', 'peerDependencies']) {
@@ -357,6 +357,7 @@ test('root lockfile pins only local workspace packages and their internal contra
     ['engram-memory-pack', 'packages/packs/memory'],
     ['engram-experience-pack', 'packages/packs/experience'],
     ['engram-skill-pack', 'packages/packs/skill'],
+    ['engram-rule-pack', 'packages/packs/rule'],
     ['engram-embedding-local', 'packages/system/embedding-local'],
     ['engram-index-engine', 'packages/system/index-engine'],
     ['engram-disclosure-gate', 'packages/system/disclosure-gate'],
@@ -578,7 +579,7 @@ test('README and provenance cross-reference the licence and attribution document
   const provenance = read('PROVENANCE.md');
   assert.ok(readme.includes('PROVENANCE.md'), 'README must point at PROVENANCE.md');
   assert.ok(readme.includes('THIRD_PARTY_NOTICES.md'), 'README must point at THIRD_PARTY_NOTICES.md');
-  assert.match(readme, /K0/);
+  assert.match(readme, /Engram v5 的自持内核/);
   assert.match(readme, /Node >= ?24/);
   assert.match(readme, /零(?:运行时)?外部依赖/);
   assert.ok(provenance.includes('THIRD_PARTY_NOTICES.md'), 'PROVENANCE must point at the MIT notice text');

@@ -192,7 +192,7 @@ test('engram-experience-pack is an MIT workspace package with exact local-only p
   assert.ok(readme.length > 500, 'README must be real');
   assert.equal(statSync(readmePath).isFile(), true);
   for (const phrase of [
-    'K4b', 'experience.lesson', 'experience.pack', 'expectedRevision', 'independenceKey',
+    'experience.lesson', 'experience.pack', 'expectedRevision', 'independenceKey',
     'superseded-by', 'candidate', 'verified', 'weakened', 'stale', 'superseded', 'retired',
     'EXPERIENCE_FEATURE_DISABLED', 'EXPERIENCE_INVALID', 'EXPERIENCE_NODE_NOT_FOUND', 'EXPERIENCE_WRONG_TYPE',
     'EXPERIENCE_STATE_INVALID', 'EXPERIENCE_EVIDENCE_REQUIRED', 'EXPERIENCE_OUTCOME_REQUIRED', 'EXPERIENCE_SCHEMA_CONFLICT',

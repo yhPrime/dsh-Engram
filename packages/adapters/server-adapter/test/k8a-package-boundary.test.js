@@ -318,18 +318,19 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   const readme = readFileSync(README_PATH, 'utf8');
   const plan = readFileSync(PLAN_PATH, 'utf8');
   for (const needle of [
-    'engram-server-adapter · K8a', 'Host-facing Server Adapter', 'K8b', 'serverAdapterPlugin', 'serverAdapter',
-    'injects `disclosureGate` and declares optional `sleepRuntime`, `autoProduction`, `graphOrganize`, `memoryPack`', 'engram.server.adapter',
-    'status, propose, open, find, read, feedback, runSleep, sessionEnded, listTools, buildToolDefinitions, callTool',
-    'SERVER_INVALID', 'SERVER_TOOL_UNKNOWN', 'SERVER_SLEEP_UNAVAILABLE', 'SERVER_ORGANIZE_UNAVAILABLE', 'status()', 'always calls disclosureGate.status() once and returns', 'When sleepRuntime is available it calls sleepRuntime.status() once and returns that snapshot', 'disclosure, sleep', '(read only)',
-    'no DSH imports, hooks, routes or slot code', 'writes no prompt or transcript',
-    "runSleep({trigger?='manual',...})", 'sessionEnded(input)', 'mirrors the same input but forces trigger', 'session-end',
-    'copies of frozen model-tool descriptors', 'A concrete adapter always exposes four descriptors', 'without sleepRuntime `engram_sleep` is not registered', 'engram_sleep({trigger?})', 'engram_remember({text,canonicalKey?})', 'engram_correct({text,canonicalKey?})', 'engram_forget({text,canonicalKey?})', 'calls the supplied DSH', 'helper once per available descriptor',
+    '# engram-server-adapter', 'Engram 的宿主服务适配核心', '`serverAdapterPlugin` 提供服务 `serverAdapter`',
+    '必需注入 `disclosureGate`', '可选服务为 `sleepRuntime`、`autoProduction`、`graphOrganize`、`memoryPack`', '`engram.server.adapter`',
+    '`status, propose, open, find, read, feedback, runSleep, sessionEnded, listTools, buildToolDefinitions, callTool`',
+    'SERVER_INVALID', 'SERVER_TOOL_UNKNOWN', 'SERVER_SLEEP_UNAVAILABLE', 'SERVER_ORGANIZE_UNAVAILABLE', 'status()',
+    '每次调用 `disclosureGate.status()` 一次并返回只读快照', '`sleepRuntime` 可用时调用其 `status()` 一次并原样返回', '只读快照',
+    '没有 DSH imports、hooks、routes 或 slot code', '不写提示词或会话记录',
+    "runSleep({trigger?='manual',...})", 'sessionEnded(input)', '强制 `trigger: \'session-end\'`', 'session-end',
+    '返回冻结模型工具描述符的副本', '始终提供四个检索工具', '没有 `sleepRuntime` 时 `engram_sleep` 不注册',
+    'engram_sleep({trigger?})', 'engram_remember({text,canonicalKey?})', 'engram_correct({text,canonicalKey?})', 'engram_forget({text,canonicalKey?})', '调用一次宿主提供的 `defineTool`',
     "{schema:{type:'object',additionalProperties:true},render:(_args,v)=>[{type:'text',text:JSON.stringify(v)}]}",
-    'A missing/non-function defineTool', 'Map whitelist only', 'Unknown/prototype names',
-    'no direct SQLite/GAM access, no timers/network', 'No official skill consumer is replaced here',
-    'K8b must cover host hook timing, T0 zero-injection proof and the official skill consumer P0 precondition before activation',
-    'node --test "test/*.test.js"', '## Service', '## Boundaries', 'with trigger session-end goes through sessionEnded',
+    '缺少或非函数的 `defineTool` 抛 `SERVER_INVALID`', '只接受描述符中的名字', '未知或原型链名字',
+    '不直接访问 SQLite/GAM，不使用定时器或网络', '不替换官方 skill 消费者',
+    '## Service', '## Boundaries', '`engram_sleep` 的 `trigger` 为 `session-end` 时走 `sessionEnded`',
     'Find candidate memory', 'tiers-2 metadata only', 'signed reference body', 'Record usage feedback', 'only candidates and drafts are produced',
   ]) assert.ok(readme.includes(needle), 'README must state: ' + needle);
   for (const method of EXPECTED_METHODS) assert.match(readme, new RegExp('\\b' + method + '\\b'), 'README mentions ' + method);

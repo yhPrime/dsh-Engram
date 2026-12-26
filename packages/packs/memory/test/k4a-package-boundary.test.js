@@ -189,7 +189,6 @@ test('engram-memory-pack is an MIT workspace package with exact local-only pins,
   const readmePath = path.join(root, 'README.md');
   const readme = readFileSync(readmePath, 'utf8');
   assert.ok(readme.length > 500, 'README must be real');
-  assert.ok(readme.includes('K4a'), 'README names the K4a stage');
   assert.ok(readme.includes('memory.fact'), 'README documents the memory.fact type');
   assert.ok(readme.includes('memory.pack'), 'README documents the master switch');
   assert.ok(readme.includes('expectedRevision'), 'README documents the revision guard');

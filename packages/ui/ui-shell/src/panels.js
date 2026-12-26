@@ -12,14 +12,15 @@ const TYPE_ACTIONS = new Map([
   ['memory.fact', new Set(['promote', 'reject', 'retire'])],
   ['experience.lesson', new Set(['verify', 'activate', 'retire'])],
   ['skill.entry', new Set(['activate', 'retire'])],
+  ['rule.directive', new Set(['activate', 'retire'])],
 ]);
 const SKILL_ACTIONS = new Set(['activate', 'deprecate', 'retire', 'restore', 'revise']);
 function actionLabel(action) { return ACTION_LABELS.get(action) ?? String(action); }
-const REVIEWER_COMMANDS = new Set(['memory.promote', 'memory.reject', 'skill.activate']);
+const REVIEWER_COMMANDS = new Set(['memory.promote', 'memory.reject', 'skill.activate', 'rule.activate']);
 function commandFor(typeId, action) {
   const allowed = TYPE_ACTIONS.get(typeId);
   if (!allowed || !allowed.has(action)) return null;
-  return ({ 'memory.fact': 'memory.', 'experience.lesson': 'experience.', 'skill.entry': 'skill.' })[typeId] + action;
+  return ({ 'memory.fact': 'memory.', 'experience.lesson': 'experience.', 'skill.entry': 'skill.', 'rule.directive': 'rule.' })[typeId] + action;
 }
 
 export function renderKnowledgeTree(dto) {

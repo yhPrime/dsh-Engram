@@ -34,12 +34,11 @@ const ITEMS = [
       'engram-gam-graph': '0.1.0-k2.0', 'engram-governance': '0.1.0-k3.0',
     },
     readmeNeedles: [
-      '# engram-view-api', 'K7a', 'viewApi', 'engram.view.api',
+      '# engram-view-api', 'viewApi', 'engram.view.api',
       'overview, starMap, knowledgeTree, inbox, skillManager, runtimeTrace, controls, getView',
       'VIEW_INVALID', 'VIEW_UNKNOWN', 'gamGraph, governance, featureSwitches', 'sqliteStore',
       'octahedron', 'cube', 'icosahedron', 'sphere', 'dodecahedron', 'theme-', 'Uncategorized',
-      '240', '1..500', '1..200', 'read-only', 'No write, no migration', 'K7b/K8',
-      'node --test "test/*.test.js"',
+      '240', '1..500', '1..200', 'read-only', 'No write, no migration', 'engram-ui-shell', 'engram-client-adapter',
     ],
   },
   {
@@ -59,12 +58,12 @@ const ITEMS = [
       'engram-contracts': '0.1.0-k1.0', 'engram-feature-switch-hub': '0.1.0-k3.0', 'engram-view-api': '0.1.0-k7.0',
     },
     readmeNeedles: [
-      '# engram-ui-shell', 'K7a', 'uiShell', 'engram.ui.shell',
+      '# engram-ui-shell', 'uiShell', 'engram.ui.shell',
       'bootstrap, getView, listContributions, registerContribution',
       'UI_INVALID', 'UI_UNKNOWN_VIEW', 'UI_CONTRIBUTION_CONFLICT',
       'ui.shell', 'ui.star-map', 'ui.knowledge-tree', 'ui.inbox', 'ui.skill-manager', 'ui.runtime-trace', 'ui.controls',
-      'ui.star-map.labels', 'default **false**', 'dependsOn', 'K7b', 'Client Adapter', 'No DB access here',
-      'kebab-case', 'No persistence', 'Switch manifest (13)', 'DOM/canvas', 'node --test "test/*.test.js"',
+      'ui.star-map.labels', 'default **false**', 'dependsOn', 'Client Adapter', 'No DB access here',
+      'kebab-case', 'No persistence', 'Switch manifest (13)', 'DOM/canvas',
     ],
   },
 ];

@@ -21,6 +21,8 @@ const ACTIONS = Object.freeze([
   Object.freeze({ action: 'skill.retire', title: 'Retire skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'skill.restore', title: 'Restore skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'skill.revise', title: 'Revise skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
+  Object.freeze({ action: 'rule.activate', title: 'Activate rule', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision', 'reviewer']) }),
+  Object.freeze({ action: 'rule.retire', title: 'Retire rule', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'controls.setEnabled', title: 'Set feature switch', group: 'controls', uiSwitch: 'ui.controls', required: Object.freeze(['id', 'enabled']) }),
   Object.freeze({ action: 'controls.clearOverride', title: 'Clear feature override', group: 'controls', uiSwitch: 'ui.controls', required: Object.freeze(['id']) }),
 ]);
@@ -37,13 +39,14 @@ function trustedContext(context) {
 }
 
 export class CommandApi {
-  #memory; #experience; #skill; #switches;
-  constructor({ memoryPack, experiencePack, skillPack, switches }) {
+  #memory; #experience; #skill; #rule; #switches;
+  constructor({ memoryPack, experiencePack, skillPack, rulePack, switches }) {
     if (!memoryPack || typeof memoryPack.promote !== 'function' || typeof memoryPack.reject !== 'function' || typeof memoryPack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs memoryPack');
     if (!experiencePack || typeof experiencePack.verify !== 'function' || typeof experiencePack.activate !== 'function' || typeof experiencePack.retire !== 'function' || typeof experiencePack.addSource !== 'function' || typeof experiencePack.attachEvidence !== 'function' || typeof experiencePack.recordOutcome !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs experiencePack');
     if (!skillPack || typeof skillPack.draft !== 'function' || typeof skillPack.importDraft !== 'function' || typeof skillPack.activate !== 'function' || typeof skillPack.deprecate !== 'function' || typeof skillPack.retire !== 'function' || typeof skillPack.restore !== 'function' || typeof skillPack.revise !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs skillPack');
+    if (!rulePack || typeof rulePack.activate !== 'function' || typeof rulePack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs rulePack');
     if (!switches || typeof switches.setEnabled !== 'function' || typeof switches.clearOverride !== 'function' || typeof switches.get !== 'function' || typeof switches.isEnabled !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs featureSwitches');
-    this.#memory = memoryPack; this.#experience = experiencePack; this.#skill = skillPack; this.#switches = switches;
+    this.#memory = memoryPack; this.#experience = experiencePack; this.#skill = skillPack; this.#rule = rulePack; this.#switches = switches;
   }
 
   listActions() { return ACTIONS.map(definitionCopy); }
@@ -64,6 +67,7 @@ export class CommandApi {
       const routed = context === undefined ? input : { ...input, actor: context.actor, reason: context.reason ?? ('ui:' + definition.action) };
       return this.#skill[definition.action.slice(6)](routed);
     }
+    if (definition.action.startsWith('rule.')) return this.#rule[definition.action.slice(5)](input);
     if (definition.action === 'controls.setEnabled') {
       for (const key of Object.keys(input)) if (key !== 'id' && key !== 'enabled') throw new CommandApiError('COMMAND_INVALID', 'unknown field: ' + key);
       if (typeof input.id !== 'string' || input.id.trim().length === 0) throw new CommandApiError('COMMAND_INVALID', 'id must be a non-empty string');

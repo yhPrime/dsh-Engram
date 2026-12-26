@@ -327,28 +327,26 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   const readme = readFileSync(README_PATH, 'utf8');
   const plan = readFileSync(PLAN_PATH, 'utf8');
   for (const needle of [
-    '# engram-client-adapter · K8b',
-    'Host-agnostic Client Adapter core for Engram v5 workbenches',
-    "bridges the UI shell's contribution catalogue and View DTOs to an eventual DSH client binding",
-    'contains no DSH imports, no browser globals, no React, no slot identifiers and no cache',
-    'real DSH slots/locale/theme wiring is K8c',
+    '# engram-client-adapter',
+    'Engram 的宿主无关客户端适配核心',
+    'UI 外壳的贡献目录、只读 View DTO 与写命令之上提供一层稳定的客户端调用接口',
+    '自身不包含宿主插件、浏览器全局、React、主题或缓存',
     'Contract `engram.client.adapter`, 4 methods',
-    'plugin `clientAdapterPlugin` → service `clientAdapter`',
-    'injects `uiShell, commandApi`',
-    '`ClientAdapterError` code `CLIENT_INVALID` only for missing/incorrect constructor collaborators',
+    '插件 `clientAdapterPlugin` 提供服务 `clientAdapter`',
+    '注入 `uiShell, commandApi`',
+    '`ClientAdapterError` 的 `CLIENT_INVALID` 只用于构造器协作者缺失或形状错误',
     '`listContributions()` → shallow copies of `uiShell.listContributions()`',
-    'six workbench descriptors with enabled flags, no new registry',
+    '返回六个工作台描述符及启用标志，不建立新注册表，也不缓存结果',
     '`getView(name,options={})` → delegates `uiShell.getView`',
-    'disabled state and `UI_*` errors pass through',
+    '原样透传禁用状态',
     '`executeCommand(action,input={})` → delegates `commandApi.execute`',
-    'UI gate, validation and domain errors are unchanged',
-    'It does not expose a bypass',
+    '原样透传 UI 功能闸门、输入校验、领域错误与返回结果',
+    '不提供绕过入口',
     '`renderLocalPage({active?,options?})` → delegates the local HTML document renderer in ui-shell',
-    "always using this adapter's uiShell (a caller cannot supply another uiShell)",
-    'Other arbitrary args are forwarded through the same snapshot semantics; non-object args use the local page default view',
-    'No theme tokens, locale catalog, real DSH slot IDs or host registration are invented here',
-    'K8c must add the thin DSH slot/theme/locale binding',
-    'Tests: `node --test "test/*.test.js"`',
+    '始终使用本适配器注入的 `uiShell`',
+    '其余参数沿用本地页的快照语义，非对象参数使用本地页默认视图',
+    '不发明主题令牌、语言目录、真实 DSH slot ID 或宿主注册',
+    '宿主若需要自己的主题、本地化或页面挂载方式，应在这四个方法之外实现绑定',
   ]) assert.ok(readme.includes(needle), 'README must state: ' + needle);
   const documentedCodes = [...new Set([...readme.matchAll(/CLIENT_[A-Z_]+/g)].map((match) => match[0]))].sort();
   assert.deepEqual(documentedCodes, ['CLIENT_INVALID'], 'README documents only the CLIENT_INVALID error code');
@@ -411,7 +409,7 @@ test('real npm pack: exact allowlist tarball with bytes identical to the working
   assert.equal(entries.get('src/client-adapter.js').includes('export class ClientAdapter'), true);
   assert.equal(entries.get('src/index.js').includes('ClientAdapterError'), true);
   assert.equal(entries.get('src/plugin.js').includes('clientAdapterPlugin'), true);
-  assert.ok(entries.get('README.md').includes('engram-client-adapter · K8b'), 'packed README is the real document');
+  assert.ok(entries.get('README.md').includes('# engram-client-adapter'), 'packed README is the real document');
   assert.ok(entries.get('README.md').includes('Contract `engram.client.adapter`, 4 methods'));
   assert.ok(entries.get('LICENSE').includes('MIT License'));
 });

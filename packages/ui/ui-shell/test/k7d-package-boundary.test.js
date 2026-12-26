@@ -312,7 +312,7 @@ test('extracted K7d tarball: panels and local page render from packed files with
 test('README and K7d plan agree with the implementation: panel export line, local page states, escaping/no-script/no-network wording and action whitelist', () => {
   const readme = readFileSync(README_PATH, 'utf8');
   const panelsSource = readFileSync(path.join(SRC, 'panels.js'), 'utf8');
-  assert.ok(readme.includes('## K7d workbench panels and local UI document'), 'README documents the K7d section');
+  assert.ok(readme.includes('## Workbench panels and local UI document'), 'README documents the workbench panels section');
   assert.ok(readme.includes('src/panels.js'));
   assert.ok(readme.includes('src/local-app.js'));
   assert.ok(readme.includes('renderLocalPage({uiShell, active=\'star-map\', options={}})'));
