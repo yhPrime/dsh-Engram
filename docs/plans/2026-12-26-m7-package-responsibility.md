@@ -25,7 +25,7 @@ v5 只定义了「有哪些包、各有一道闸口」，没有定稿「哪类�
 
 ## 3. 实施顺序（对齐 F-09 影响面盘点）
 
-1. **规则包本体**：新 `packages/packs/rule`（engram-rule-pack）：TYPE_ID `rule.directive@1`、schema、状态机 draft/active/retired、rule-gate-v1、**认领提取器**（输入=已提交记忆素材＋pre-gate 候选流，产 rule 候选；认领幂等＋来源证据）。
+1. **规则包本体**：新 `packages/packs/rule`（engram-rule-pack）：TYPE_ID `rule.directive@1`、schema、状态机 **draft/active/superseded/retired 四态**（draft→active|retired；active→superseded|retired；superseded 终态，与 memory.fact 一致，correct 走通用 supersede 管线）、rule-gate-v1、**认领提取器**（输入=已提交记忆素材＋pre-gate 候选流，产 rule 候选；认领幂等＋来源证据）。
 2. **接线**：contracts 端口、dsh-engram 装配（service 21→22、manifest 21→22、routeThreshold rule→rulePack）、disclosure（SUPPORTED_TYPES/TYPE_KIND/PACK_SWITCH/#metadata 分支）、index（INDEXABLE/#nodeDocument）、server-adapter/command-api 工具、UI/view-api/star-map 标签。
 3. **迁移（隔离先行）**：备份真实库 → 隔离副本执行「8 条 rule 降级（memory 侧退休）＋规则包认领重审」→ 幂等重放×2 → 校验 edges/revisions/index 无残留 → 再动真实库。
 4. **记忆包瘦身**：迁移完成后移除 gate 的 rule 激活分支与内容分类职责；m4-replay 分类器改为只产记忆素材、不再预写 data.kind=rule。
