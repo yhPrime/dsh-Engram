@@ -70,3 +70,9 @@
 ## 6. 维护规则
 
 新增代码级 P2 必须先登记本台账（来源、影响面、是否阻断、后续动作），由复核/lead 决定关闭或延期；文档修复只在有实测证据时把状态改为 closed。开始真实发布时，用户另行裁定版本、产物边界和哪些 waiver 可随发布签收；本文件不替代授权。
+
+## 7. 事实更正（M7 期间，2026-12-26）
+
+- **更正-1（此前口径错误，已撤回重写）**：此前对外表述「真实库 14 条 active（6 偏好＋8 规则）」不准确。原始证据 `_tmp/m4-replay/s3-exec-2026-12-25T2024/summary.json` 显示 M4 S3 重放（151→14 active）**只执行于隔离快照副本**（snapshotPath=s0b 副本，copiedTo=source/engram.db），**真实 `~/.dsh/engram/engram.db` 从未被重放写入**。
+- **更正-1 现状（2026-12-26 S4 快照实测）**：真实库为 1152 个 `candidate` 状态节点（memory.fact 820／experience.lesson 315／skill.entry draft 17），**0 条 active、0 条 data.kind、0 条 rule.directive**，edges/reviews/evidence 为空，索引 docs 1152（三旧类型）。即桌面真实产品当前**没有任何生效记忆/规则**，召回为空是「未应用重放」而非召回故障。
+- **后续动作**：真实库应用（重放 v2：偏好→active、规则→规则包认领、1152 候选分类）列为 S4-real 步骤，需 S5 分类器改造完成后、经用户授权、备份＋停写窗口＋回滚预案，方执行。迁移脚本与 8 条去向映射在隔离副本先行验证（S4-isolated，进行中）。
