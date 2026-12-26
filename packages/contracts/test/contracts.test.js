@@ -41,6 +41,8 @@ import {
   K4_CONTRACTS,
   MEMORY_PACK_CONTRACT,
   MEMORY_PACK_METHODS,
+  RULE_PACK_CONTRACT,
+  RULE_PACK_METHODS,
   GAM_GRAPH_METHODS,
   K1_CONTRACTS,
   K2_CONTRACTS,
@@ -131,11 +133,12 @@ test('K3 contract descriptors freeze the feature-switch hub and governance surfa
 });
 
 
-test('K4 contract descriptors freeze the memory and experience pack surfaces', () => {
+test('K4 contract descriptors freeze the memory, experience, skill and appended rule pack surfaces', () => {
   assert.deepEqual(MEMORY_PACK_CONTRACT, { id: 'engram.memory', version: '1.0.0' });
+  assert.deepEqual(RULE_PACK_CONTRACT, { id: 'engram.rule', version: '1.0.0' });
   assert.deepEqual(EXPERIENCE_PACK_CONTRACT, { id: 'engram.experience', version: '1.0.0' });
   assert.deepEqual(SKILL_PACK_CONTRACT, { id: 'engram.skill', version: '1.1.0' });
-  assert.deepEqual(K4_CONTRACTS, [MEMORY_PACK_CONTRACT, EXPERIENCE_PACK_CONTRACT, SKILL_PACK_CONTRACT]);
+  assert.deepEqual(K4_CONTRACTS, [MEMORY_PACK_CONTRACT, EXPERIENCE_PACK_CONTRACT, SKILL_PACK_CONTRACT, RULE_PACK_CONTRACT]);
   assert.ok(Object.isFrozen(K4_CONTRACTS));
   assert.deepEqual([...SKILL_PACK_METHODS], [
     'draft', 'importDraft', 'revise', 'activate', 'deprecate', 'retire', 'restore',
@@ -152,6 +155,8 @@ test('K4 contract descriptors freeze the memory and experience pack surfaces', (
     'supersede', 'expire', 'retire', 'attachEvidence', 'recordFeedback',
   ]);
   assert.ok(Object.isFrozen(MEMORY_PACK_METHODS));
+  assert.deepEqual([...RULE_PACK_METHODS], ['capture', 'get', 'list', 'activate', 'retire', 'assessGate', 'claim']);
+  assert.ok(Object.isFrozen(RULE_PACK_METHODS));
 });
 
 test('resolveDataRoot follows explicit > DSH_HOME > home fallback without touching the disk', () => {

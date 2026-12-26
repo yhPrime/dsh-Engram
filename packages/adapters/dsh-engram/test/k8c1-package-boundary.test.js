@@ -375,7 +375,7 @@ test('workspace wiring (lockfile, node_modules link, require.resolve, test globs
   assert.equal(existsSync(path.join(PKG_ROOT, 'node_modules')), false, 'no nested node_modules');
 
   const packageTests = globSync('test/*.test.js', { cwd: PKG_ROOT }).map(toPosix).sort();
-  assert.deepEqual(packageTests, ['test/client-shell.test.js', 'test/dsh-engram-adversarial.test.js', 'test/dsh-engram.test.js', 'test/external-skill-manager.test.js', 'test/host-hooks.test.js', 'test/host-skill-provider.test.js', 'test/host-wiring.test.js', 'test/k8c1-package-boundary.test.js', 'test/m2c1-wiring.test.js', 'test/m6-3-host-wiring.test.js', 'test/shell-assembly.test.js']);
+  assert.deepEqual(packageTests, ['test/client-shell.test.js', 'test/dsh-engram-adversarial.test.js', 'test/dsh-engram.test.js', 'test/external-skill-manager.test.js', 'test/host-hooks.test.js', 'test/host-skill-provider.test.js', 'test/host-wiring.test.js', 'test/k8c1-package-boundary.test.js', 'test/m2c1-wiring.test.js', 'test/m6-3-host-wiring.test.js', 'test/m7-s3b-context-epoch.test.js', 'test/shell-assembly.test.js']);
   const rootTests = globSync('packages/**/*.test.js', { cwd: REPO_ROOT }).map(toPosix);
   for (const required of EXPECTED_TEST_FILES) assert.ok(rootTests.includes(ITEM.dir + '/test/' + required), 'root test glob includes ' + required);
 
@@ -509,7 +509,7 @@ test('extracted tarball imports and boots the shell by package name once only th
     closure.set(manifest.name, manifestFile.slice(0, -'package.json'.length));
   }
   for (const dep of Object.keys(EXPECTED_DEPENDENCIES)) assert.ok(closure.has(dep), 'dependency closure includes ' + dep);
-  assert.equal(closure.size, 24, 'workspace closure = 23 dependencies + engram-contracts');
+  assert.equal(closure.size, 25, 'workspace closure = 23 existing dependencies + engram-contracts + S1 new workspace engram-rule-pack = 25 (not an S3b change)');
   for (const [name, dir] of closure) {
     const destination = path.join(extracted, 'node_modules', name);
     mkdirSync(destination, { recursive: true });

@@ -51,6 +51,8 @@ import {
   K4_CONTRACTS,
   MEMORY_PACK_CONTRACT,
   MEMORY_PACK_METHODS,
+  RULE_PACK_CONTRACT,
+  RULE_PACK_METHODS,
   SCHEMA_REGISTRY_CONTRACT,
   SCHEMA_REGISTRY_METHODS,
   STORAGE_CONTRACT,
@@ -80,14 +82,14 @@ test('engram-contracts exposes exactly the frozen K1+K2+K3+K4 surface and no def
     'BLOB_REF_REQUIRED_FIELDS', 'BLOB_REF_SCHEMA', 'CONTENT_CONTRACT', 'CONTENT_PORT_METHODS', 'ENGRAM_DIR_NAME',
     'EXPERIENCE_PACK_CONTRACT', 'EXPERIENCE_PACK_METHODS', 'SKILL_PACK_CONTRACT', 'SKILL_PACK_METHODS', 'EMBEDDING_LOCAL_CONTRACT', 'EMBEDDING_LOCAL_METHODS', 'INDEX_ENGINE_CONTRACT', 'INDEX_ENGINE_METHODS', 'DISCLOSURE_GATE_CONTRACT', 'DISCLOSURE_GATE_METHODS', 'SLEEP_RUNTIME_CONTRACT', 'SLEEP_RUNTIME_METHODS', 'K5_CONTRACTS', 'K6_CONTRACTS', 'VIEW_API_CONTRACT', 'VIEW_API_METHODS', 'UI_SHELL_CONTRACT', 'UI_SHELL_METHODS', 'COMMAND_API_CONTRACT', 'COMMAND_API_METHODS', 'SERVER_ADAPTER_CONTRACT', 'SERVER_ADAPTER_METHODS', 'CLIENT_ADAPTER_CONTRACT', 'CLIENT_ADAPTER_METHODS', 'K7_CONTRACTS', 'K8_CONTRACTS', 'FEATURE_SWITCH_HUB_CONTRACT', 'FEATURE_SWITCH_HUB_METHODS', 'GAM_GRAPH_CONTRACT', 'GAM_GRAPH_METHODS',
     'GOVERNANCE_CONTRACT', 'GOVERNANCE_METHODS', 'K1_CONTRACTS', 'K2_CONTRACTS', 'K3_CONTRACTS', 'K4_CONTRACTS',
-    'MEMORY_PACK_CONTRACT', 'MEMORY_PACK_METHODS', 'SCHEMA_REGISTRY_CONTRACT', 'SCHEMA_REGISTRY_METHODS', 'STORAGE_CONTRACT', 'STORAGE_PORT_METHODS',
+    'MEMORY_PACK_CONTRACT', 'MEMORY_PACK_METHODS', 'RULE_PACK_CONTRACT', 'RULE_PACK_METHODS', 'SCHEMA_REGISTRY_CONTRACT', 'SCHEMA_REGISTRY_METHODS', 'STORAGE_CONTRACT', 'STORAGE_PORT_METHODS',
     'WRITE_GATE_CONTRACT', 'WRITE_GATE_METHODS', 'resolveDataRoot', 'validateBlobRef',
   ].sort());
   assert.equal('default' in contractsModule, false);
   for (const name of ['BLOB_REF_SCHEMA', 'BLOB_REF_REQUIRED_FIELDS', 'CONTENT_CONTRACT', 'CONTENT_PORT_METHODS',
     'EXPERIENCE_PACK_CONTRACT', 'EXPERIENCE_PACK_METHODS', 'SKILL_PACK_CONTRACT', 'SKILL_PACK_METHODS', 'EMBEDDING_LOCAL_CONTRACT', 'EMBEDDING_LOCAL_METHODS', 'INDEX_ENGINE_CONTRACT', 'INDEX_ENGINE_METHODS', 'DISCLOSURE_GATE_CONTRACT', 'DISCLOSURE_GATE_METHODS', 'SLEEP_RUNTIME_CONTRACT', 'SLEEP_RUNTIME_METHODS', 'K5_CONTRACTS', 'K6_CONTRACTS', 'VIEW_API_CONTRACT', 'VIEW_API_METHODS', 'UI_SHELL_CONTRACT', 'UI_SHELL_METHODS', 'COMMAND_API_CONTRACT', 'COMMAND_API_METHODS', 'SERVER_ADAPTER_CONTRACT', 'SERVER_ADAPTER_METHODS', 'CLIENT_ADAPTER_CONTRACT', 'CLIENT_ADAPTER_METHODS', 'K7_CONTRACTS', 'K8_CONTRACTS', 'FEATURE_SWITCH_HUB_CONTRACT', 'FEATURE_SWITCH_HUB_METHODS', 'GAM_GRAPH_CONTRACT', 'GAM_GRAPH_METHODS',
     'GOVERNANCE_CONTRACT', 'GOVERNANCE_METHODS', 'K1_CONTRACTS', 'K2_CONTRACTS', 'K3_CONTRACTS', 'K4_CONTRACTS',
-    'MEMORY_PACK_CONTRACT', 'MEMORY_PACK_METHODS', 'SCHEMA_REGISTRY_CONTRACT', 'SCHEMA_REGISTRY_METHODS', 'STORAGE_CONTRACT', 'STORAGE_PORT_METHODS',
+    'MEMORY_PACK_CONTRACT', 'MEMORY_PACK_METHODS', 'RULE_PACK_CONTRACT', 'RULE_PACK_METHODS', 'SCHEMA_REGISTRY_CONTRACT', 'SCHEMA_REGISTRY_METHODS', 'STORAGE_CONTRACT', 'STORAGE_PORT_METHODS',
     'WRITE_GATE_CONTRACT', 'WRITE_GATE_METHODS']) {
     assert.equal(typeof contractsModule[name], 'object', name);
   }
@@ -384,7 +386,7 @@ test('workspace members, lockfile entries and node_modules links agree for every
   ].map((file) => file.split(path.sep).join('/')))];
   const manifests = manifestFiles.map((file) => file.split('/').slice(0, -1).join('/')).sort();
   assert.deepEqual(manifests, [
-    'packages/adapters/client-adapter', 'packages/adapters/dsh-engram', 'packages/adapters/server-adapter', 'packages/contracts', 'packages/engram-kernel', 'packages/packs/experience', 'packages/packs/memory', 'packages/packs/skill', 'packages/system/auto-production', 'packages/system/background-jobs', 'packages/system/command-api', 'packages/system/content-fs', 'packages/system/disclosure-gate', 'packages/system/embedding-local', 'packages/system/feature-switch-hub',
+    'packages/adapters/client-adapter', 'packages/adapters/dsh-engram', 'packages/adapters/server-adapter', 'packages/contracts', 'packages/engram-kernel', 'packages/packs/experience', 'packages/packs/memory', 'packages/packs/rule', 'packages/packs/skill', 'packages/system/auto-production', 'packages/system/background-jobs', 'packages/system/command-api', 'packages/system/content-fs', 'packages/system/disclosure-gate', 'packages/system/embedding-local', 'packages/system/feature-switch-hub',
     'packages/system/gam-graph', 'packages/system/governance', 'packages/system/graph-organize', 'packages/system/index-engine', 'packages/system/schema-registry',
     'packages/system/sleep-runtime', 'packages/system/sqlite-store', 'packages/system/view-api', 'packages/system/write-gate',
     'packages/ui/ui-shell',

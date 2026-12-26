@@ -15,6 +15,7 @@ export const WRITE_GATE_CONTRACT = Object.freeze({ id: 'engram.write.gate', vers
 export const FEATURE_SWITCH_HUB_CONTRACT = Object.freeze({ id: 'engram.feature-switches', version: '1.0.0' });
 export const GOVERNANCE_CONTRACT = Object.freeze({ id: 'engram.governance', version: '1.0.0' });
 export const MEMORY_PACK_CONTRACT = Object.freeze({ id: 'engram.memory', version: '1.0.0' });
+export const RULE_PACK_CONTRACT = Object.freeze({ id: 'engram.rule', version: '1.0.0' });
 export const EXPERIENCE_PACK_CONTRACT = Object.freeze({ id: 'engram.experience', version: '1.0.0' });
 export const SKILL_PACK_CONTRACT = Object.freeze({ id: 'engram.skill', version: '1.1.0' });
 export const EMBEDDING_LOCAL_CONTRACT = Object.freeze({ id: 'engram.embedding.local', version: '1.0.0' });
@@ -50,6 +51,9 @@ export const MEMORY_PACK_METHODS = deepFreeze([
   'capture', 'get', 'list', 'promote', 'reject', 'contest', 'resolveContest',
   'supersede', 'expire', 'retire', 'attachEvidence', 'recordFeedback',
 ]);
+export const RULE_PACK_METHODS = deepFreeze([
+  'capture', 'get', 'list', 'activate', 'retire', 'assessGate', 'claim',
+]);
 export const EXPERIENCE_PACK_METHODS = deepFreeze([
   'capture', 'get', 'list', 'verify', 'activate', 'weaken', 'stale', 'reactivate',
   'supersede', 'retire', 'addSource', 'attachEvidence', 'recordOutcome',
@@ -76,7 +80,7 @@ export const CLIENT_ADAPTER_METHODS = deepFreeze(['listContributions', 'getView'
 export const K1_CONTRACTS = deepFreeze([STORAGE_CONTRACT, CONTENT_CONTRACT]);
 export const K2_CONTRACTS = deepFreeze([SCHEMA_REGISTRY_CONTRACT, GAM_GRAPH_CONTRACT, WRITE_GATE_CONTRACT]);
 export const K3_CONTRACTS = deepFreeze([FEATURE_SWITCH_HUB_CONTRACT, GOVERNANCE_CONTRACT]);
-export const K4_CONTRACTS = deepFreeze([MEMORY_PACK_CONTRACT, EXPERIENCE_PACK_CONTRACT, SKILL_PACK_CONTRACT]);
+export const K4_CONTRACTS = deepFreeze([MEMORY_PACK_CONTRACT, EXPERIENCE_PACK_CONTRACT, SKILL_PACK_CONTRACT, RULE_PACK_CONTRACT]);
 export const K5_CONTRACTS = deepFreeze([EMBEDDING_LOCAL_CONTRACT, INDEX_ENGINE_CONTRACT, DISCLOSURE_GATE_CONTRACT]);
 export const K6_CONTRACTS = deepFreeze([SLEEP_RUNTIME_CONTRACT]);
 export const K7_CONTRACTS = deepFreeze([VIEW_API_CONTRACT, UI_SHELL_CONTRACT, COMMAND_API_CONTRACT]);

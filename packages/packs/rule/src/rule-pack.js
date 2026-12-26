@@ -1,0 +1,287 @@
+// Rule Pack: rule.directive lifecycle, rule-gate-v1 and claim extraction over write-gate.
+// It neither writes tables directly nor implements recall/injection; later wiring owns those ports.
+import { claimRuleCandidates, classifyRuleClaim } from './claim-extractor.js';
+
+export class RulePackError extends Error {
+  constructor(code, message, details) {
+    super(message ?? code);
+    this.name = 'RulePackError';
+    this.code = code;
+    if (details !== undefined) this.details = details;
+  }
+}
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const key of Reflect.ownKeys(value)) deepFreeze(value[key]);
+  }
+  return value;
+}
+
+const ISO_INSTANT_PATTERN = '^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,9}))?(Z|[+-]\\d{2}:\\d{2})$';
+const ISO_INSTANT_RE = new RegExp(ISO_INSTANT_PATTERN, 'u');
+
+export const RULE_TYPE_ID = 'rule.directive';
+export const RULE_SCHEMA_VERSION = 1;
+export const RULE_TYPE_DEFINITION = deepFreeze({
+  typeId: RULE_TYPE_ID,
+  schemaVersion: RULE_SCHEMA_VERSION,
+  owner: 'rule-pack',
+  schema: {
+    type: 'object',
+    required: ['text', 'title'],
+    additionalProperties: false,
+    properties: {
+      text: { type: 'string', minLength: 1, maxLength: 4000, pattern: '\\S' },
+      title: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+      scope: { type: 'string', minLength: 1, maxLength: 160, pattern: '\\S' },
+      environment: { type: 'string', minLength: 1, maxLength: 160, pattern: '\\S' },
+      conditional: { type: 'boolean' },
+      validFrom: { type: 'string', pattern: ISO_INSTANT_PATTERN },
+      validUntil: { type: 'string', pattern: ISO_INSTANT_PATTERN },
+    },
+  },
+  states: ['draft', 'active', 'superseded', 'retired'],
+  initialState: 'draft',
+  transitions: {
+    draft: ['active', 'retired'],
+    active: ['superseded', 'retired'],
+  },
+});
+
+export const RULE_SWITCHES = deepFreeze([
+  { id: 'rule.pack', title: 'Rule pack', owner: 'rule-pack', default: true, effect: { frontend: 'controls.rule.pack', backend: 'rule-pack.enabled' } },
+  { id: 'rule.capture', title: 'Rule capture', owner: 'rule-pack', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.capture', backend: 'rule-pack.capture' } },
+  { id: 'rule.review', title: 'Rule review and activation', owner: 'rule-pack', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.review', backend: 'rule-pack.review' } },
+  { id: 'rule.lifecycle', title: 'Rule supersede and retirement', owner: 'rule-pack', default: true, dependsOn: ['rule.pack'], effect: { frontend: 'controls.rule.lifecycle', backend: 'rule-pack.lifecycle' } },
+]);
+
+const DATA_FIELDS = new Set(['text', 'title', 'scope', 'environment', 'conditional', 'validFrom', 'validUntil']);
+const TRANSITION_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason', 'reviewer', 'note']);
+const RULE_CANDIDATE_KINDS = new Set(['rule', RULE_TYPE_ID, `${RULE_TYPE_ID}@${RULE_SCHEMA_VERSION}`]);
+
+export const RULE_GATE_POLICY_VERSION = 'rule-gate-v1';
+
+function isPlainObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+function text(value) { return typeof value === 'string' && value.trim().length > 0; }
+function hasOwn(value, key) { return Object.prototype.hasOwnProperty.call(value, key); }
+function codePointLength(value) { return [...value].length; }
+
+// Strict ISO-8601 instant: rejects impossible calendar dates and out-of-range offsets.
+function parseInstant(value) {
+  if (typeof value !== 'string') return null;
+  const match = ISO_INSTANT_RE.exec(value);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return null;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  if (day < 1 || day > days) return null;
+  let offsetMinutes = 0;
+  if (match[8] !== 'Z') {
+    const offsetHour = Number(match[8].slice(1, 3));
+    const offsetMinute = Number(match[8].slice(4, 6));
+    if (offsetHour > 23 || offsetMinute > 59) return null;
+    offsetMinutes = (offsetHour * 60 + offsetMinute) * (match[8][0] === '+' ? 1 : -1);
+  }
+  const millis = Number(((match[7] ?? '') + '000').slice(0, 3));
+  const local = new Date(0);
+  local.setUTCFullYear(year, month - 1, day);
+  local.setUTCHours(hour, minute, second, millis);
+  const epoch = local.getTime() - offsetMinutes * 60000;
+  if (!Number.isFinite(epoch)) return null;
+  const check = new Date(epoch + offsetMinutes * 60000);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day
+    || check.getUTCHours() !== hour || check.getUTCMinutes() !== minute || check.getUTCSeconds() !== second
+    || check.getUTCMilliseconds() !== millis) return null;
+  return epoch;
+}
+
+function validityIssue(data) {
+  let from = null;
+  let until = null;
+  if (hasOwn(data, 'validFrom')) {
+    from = parseInstant(data.validFrom);
+    if (from === null) return 'validFrom must be an ISO-8601 date-time';
+  }
+  if (hasOwn(data, 'validUntil')) {
+    until = parseInstant(data.validUntil);
+    if (until === null) return 'validUntil must be an ISO-8601 date-time';
+  }
+  if (from !== null && until !== null && !(from < until)) return 'validFrom must be earlier than validUntil';
+  return null;
+}
+
+function validateRuleData(data) {
+  if (!isPlainObject(data)) return false;
+  for (const key of Object.keys(data)) if (!DATA_FIELDS.has(key)) return false;
+  for (const [field, max, required] of [['text', 4000, true], ['title', 120, true], ['scope', 160, false], ['environment', 160, false]]) {
+    if (!hasOwn(data, field)) {
+      if (required) return false;
+      continue;
+    }
+    if (!text(data[field])) return false;
+    const length = codePointLength(data[field]);
+    if (length < 1 || length > max) return false;
+  }
+  if (hasOwn(data, 'conditional') && typeof data.conditional !== 'boolean') return false;
+  if (validityIssue(data) !== null) return false;
+  return true;
+}
+
+function ruleGateResult(decision, reasons) {
+  return deepFreeze({ decision, reasons: [...reasons], policyVersion: RULE_GATE_POLICY_VERSION });
+}
+
+export class RulePack {
+  #gate; #schemas; #graph; #governance; #switches; #store;
+
+  constructor({ gate, schemaRegistry, graph, governance, switches, store }) {
+    if (!gate || typeof gate.submit !== 'function') throw new RulePackError('RULE_INVALID', 'RulePack needs writeGate');
+    if (!schemaRegistry || typeof schemaRegistry.has !== 'function') throw new RulePackError('RULE_INVALID', 'RulePack needs schemaRegistry');
+    if (!graph || typeof graph.getNode !== 'function' || typeof graph.listNodes !== 'function') throw new RulePackError('RULE_INVALID', 'RulePack needs gamGraph');
+    if (!governance || typeof governance.recordReview !== 'function') throw new RulePackError('RULE_INVALID', 'RulePack needs governance');
+    if (!switches || typeof switches.isEnabled !== 'function') throw new RulePackError('RULE_INVALID', 'RulePack needs featureSwitches');
+    if (!store || typeof store.transaction !== 'function') throw new RulePackError('RULE_INVALID', 'RulePack needs sqliteStore');
+    this.#gate = gate; this.#schemas = schemaRegistry; this.#graph = graph; this.#governance = governance;
+    this.#switches = switches; this.#store = store;
+  }
+
+  #requireFeature(id) {
+    if (!this.#switches.isEnabled(id)) throw new RulePackError('RULE_FEATURE_DISABLED', `feature switch is off: ${id}`, { switchId: id });
+  }
+
+  #ruleNode(nodeId) {
+    if (!text(nodeId)) throw new RulePackError('RULE_INVALID', 'nodeId must be a non-empty string');
+    const node = this.#graph.getNode(nodeId);
+    if (!node) throw new RulePackError('RULE_NODE_NOT_FOUND', `rule node not found: ${nodeId}`, { nodeId });
+    if (node.typeId !== RULE_TYPE_ID || node.schemaVersion !== RULE_SCHEMA_VERSION) {
+      throw new RulePackError('RULE_WRONG_TYPE', `node is not ${RULE_TYPE_ID}@${RULE_SCHEMA_VERSION}: ${nodeId}`, { nodeId, typeId: node.typeId, schemaVersion: node.schemaVersion });
+    }
+    return node;
+  }
+
+  #assertState(node, states, toState) {
+    if (!states.includes(node.state)) throw new RulePackError('RULE_STATE_INVALID', `${node.state} cannot become ${toState} through this operation`, { from: node.state, to: toState });
+    const allowed = RULE_TYPE_DEFINITION.transitions[node.state] ?? [];
+    if (!allowed.includes(toState)) throw new RulePackError('RULE_STATE_INVALID', `${node.state} -> ${toState} is not allowed for a rule`, { from: node.state, to: toState });
+  }
+
+  #transition(input, toState) {
+    return this.#gate.submit({
+      kind: 'node.transition', nodeId: input.nodeId, expectedRevision: input.expectedRevision, toState,
+      actor: input.actor ?? 'rule-pack', reason: input.reason ?? null,
+    });
+  }
+
+  assessGate(input) {
+    const candidate = isPlainObject(input) && isPlainObject(input.candidate) ? input.candidate : input;
+    if (!isPlainObject(candidate)) return ruleGateResult('reject', ['invalid-candidate']);
+    if (candidate.kind !== undefined && candidate.kind !== null) {
+      if (typeof candidate.kind !== 'string' || !RULE_CANDIDATE_KINDS.has(candidate.kind)) {
+        return ruleGateResult('reject', ['wrong-candidate-kind']);
+      }
+    }
+    if (candidate.typeId !== undefined && candidate.typeId !== null && candidate.typeId !== RULE_TYPE_ID) {
+      return ruleGateResult('reject', ['wrong-candidate-kind']);
+    }
+    if (typeof candidate.operation !== 'string' || candidate.operation.trim().length === 0) {
+      return ruleGateResult('reject', ['invalid-operation']);
+    }
+    if (!validateRuleData(candidate.data)) return ruleGateResult('reject', ['invalid-data']);
+    const operation = candidate.operation.trim().toLowerCase();
+    const classification = classifyRuleClaim(candidate.data);
+    const conditional = classification.claimed && (classification.conditional === true || candidate.data.conditional === true);
+    if (operation === 'remember') {
+      if (!classification.claimed) return ruleGateResult('dormant', ['weak-user-attribution']);
+      if (conditional) return ruleGateResult('dormant', ['conditional-review']);
+      return ruleGateResult('active', ['explicit-claim-rule']);
+    }
+    if (operation === 'correct') {
+      const key = typeof candidate.canonicalKey === 'string' ? candidate.canonicalKey.trim() : '';
+      const explicit = key.length > 0 && !/^auto:[0-9a-f]{64}$/.test(key);
+      return explicit
+        ? ruleGateResult('active', ['explicit-correct-tool'])
+        : ruleGateResult('dormant', ['missing-explicit-canonical-key']);
+    }
+    if (operation === 'forget') return ruleGateResult('active', ['explicit-forget-tool']);
+    const reasons = [];
+    if (operation !== 'remember') reasons.push('operation-not-remember');
+    if (!classification.claimed) reasons.push('weak-user-attribution');
+    else if (conditional) reasons.push('conditional-review');
+    if (reasons.length === 0) reasons.push('weak-user-attribution');
+    return ruleGateResult('dormant', reasons);
+  }
+
+  capture(input) {
+    this.#requireFeature('rule.capture');
+    if (!isPlainObject(input)) throw new RulePackError('RULE_INVALID', 'capture input must be an object');
+    input = { ...input };
+    const data = {};
+    for (const key of Object.keys(input)) {
+      if (key === 'actor' || key === 'reason') continue;
+      if (!DATA_FIELDS.has(key)) throw new RulePackError('RULE_INVALID', `unknown capture field: ${key}`);
+      if (input[key] !== undefined) data[key] = input[key];
+    }
+    const invalidValidity = validityIssue(data);
+    if (invalidValidity !== null) throw new RulePackError('RULE_INVALID', invalidValidity);
+    return this.#gate.submit({
+      kind: 'node.create', typeId: RULE_TYPE_ID, schemaVersion: RULE_SCHEMA_VERSION, data,
+      actor: input.actor ?? 'rule-pack', reason: input.reason ?? null,
+    });
+  }
+
+  get(nodeId) { return this.#ruleNode(nodeId); }
+
+  list(options = {}) {
+    if (!isPlainObject(options)) throw new RulePackError('RULE_INVALID', 'list options must be an object');
+    const { state, scope, environment, limit } = options;
+    for (const [field, value] of [['state', state], ['scope', scope], ['environment', environment]]) {
+      if (value !== undefined && !text(value)) throw new RulePackError('RULE_INVALID', `${field} filter must be a non-empty string`);
+    }
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new RulePackError('RULE_INVALID', 'limit must be a positive integer');
+    let nodes = this.#graph.listNodes({ typeId: RULE_TYPE_ID, state })
+      .filter((node) => node.schemaVersion === RULE_SCHEMA_VERSION);
+    if (scope !== undefined) nodes = nodes.filter((node) => node.data.scope === scope);
+    if (environment !== undefined) nodes = nodes.filter((node) => node.data.environment === environment);
+    return limit === undefined ? nodes : nodes.slice(0, limit);
+  }
+
+  activate(input) {
+    this.#requireFeature('rule.review');
+    if (!isPlainObject(input)) throw new RulePackError('RULE_INVALID', 'input must be an object');
+    input = { ...input };
+    for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new RulePackError('RULE_INVALID', `unknown field: ${key}`);
+    const node = this.#ruleNode(input.nodeId);
+    this.#assertState(node, ['draft'], 'active');
+    if (!text(input.reviewer)) throw new RulePackError('RULE_REVIEW_REQUIRED', 'reviewer must be a non-empty string');
+    return this.#store.transaction(() => {
+      this.#governance.recordReview({ nodeId: node.id, decision: 'approve', reviewer: input.reviewer, note: input.note });
+      return this.#transition(input, 'active');
+    });
+  }
+
+  retire(input) {
+    this.#requireFeature('rule.lifecycle');
+    if (!isPlainObject(input)) throw new RulePackError('RULE_INVALID', 'input must be an object');
+    input = { ...input };
+    for (const key of Object.keys(input)) if (!TRANSITION_FIELDS.has(key)) throw new RulePackError('RULE_INVALID', `unknown field: ${key}`);
+    const node = this.#ruleNode(input.nodeId);
+    this.#assertState(node, ['draft', 'active'], 'retired');
+    return this.#transition(input, 'retired');
+  }
+
+  claim(input) {
+    return claimRuleCandidates(input);
+  }
+}
