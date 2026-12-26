@@ -106,3 +106,4 @@
 | S6 新增 P2 文档与依赖元数据 | **保留** | `command-api` 运行时经注入使用 `rulePack`，其 package.json 依赖/闭包计数声明本轮未纳入写域，待发布清单批次对齐。 |
 | S6 范围缺口 P1 | **关闭** | 续项已完成：server-adapter、client-adapter README 整篇产品化；指定八份 system README（disclosure-gate/index-engine/graph-organize/auto-production/background-jobs/gam-graph/view-api/command-api）及 engram-kernel、contracts、ui-shell 共十一份内部 README 轻量去日志，只删进度/里程碑/测试记录/修复记录，保留技术说明。未列入本批的内部包 README 不在该 P1 范围。 |
 | S6 验证发现：kernel 静态 lock 清单滞后 | **关闭（已修，141/141）** | lead 追加授权仅修 `packages/engram-kernel/test/package-boundary.test.js:317` 的 root lockfile 静态期望：`:324/:327/:335` 的期望节点/目录/本地包集合补入 `engram-rule-pack`／`packages/packs/rule`，`:360` 链接映射补入对应项，对齐 S1/S2a 已更新的实际 lockfile；未改 kernel 源码、lockfile 或其他断言。重跑 kernel 全套 **141/141 pass、0 fail、exit 0**（`_tmp/m7/impl/s6/logs/final3-kernel.log`）；S6 相关 12 组共 **783/783**。 |
+| 迁移接收 P2-1 本机无真实库回读证据 | **保留（待老机对账）** | 迁移后本机无真实库回读证据；S4t 预期数字（规则 draft29/active0、偏好14 不变）待老机工作台批核时对账确认。 |

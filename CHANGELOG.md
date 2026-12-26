@@ -2,6 +2,10 @@
 
 本文件只记录当前 `v5/main` 开发树的选择性变更，不表示已经发布。旧 `main`/`dev`、旧标签与 `.release/` 属于归档历史，不在本文件追记。
 
+## 2026-12-27 — 迁移适配
+
+- **迁移适配**：测试硬编码旧机临时目录改为 `os.tmpdir()`（commit `5b950ec`，全量 1228/1228）。
+
 ## [Unreleased] — 开发态，未指定发布版本/日期
 
 > M6-4 发布硬化裁定：保持 dev／私有工作区，版本号不升，不 tag/push/publish。以下为已签收提交的变更摘要；逐项验证边界、延后的代码级 P2 与接受为文档声明的契约缺口，见 [release-known-gaps.md](docs/operations/release-known-gaps.md) 与 [M6-4 发布硬化记录](docs/operations/m6-4-release-hardening.md)。
