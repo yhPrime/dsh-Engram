@@ -62,7 +62,7 @@
 
 ## 5. UNPROVEN（发布说明必须原样保留）
 
-- **S5 真实 provider/UI：** 真实模型/网络/凭据、provider 收到的最终字节、模型语义采用/因果效果、真实 token 计费与 tokenizer 精度、真实桌面/浏览器扩展交互均未在最终发布验证；S4 scripted adapter 的 `adopted` 只是请求进入 `llm/stream`，不是 provider 回执。
+- **S5 真实 provider/UI（2026-12-26 已授权实测，独立复核 P0/P1=0）：** 真实 `deepseek-official/deepseek-flash`、隔离无头 Edge/CDP：R1 相关输入→1 张 disclosure 进入真实主循环请求并到达 provider，durable exact id、gate prepared/delivered/adopted=1/1/1；R2 新会话 T0=0 注入；R3 真实 50 步 50/50 同一卡 id、durable 仍 1 条、1/1/1 无退款（52 请求/输出 2534/按 provider total 计 203,725≤2,000,000 帽）。**边界**：`adopted` 仅证明请求入口含 exact id 并到达真实 provider，**不证明模型语义采纳/因果效果/真实账单**；凭据零落盘（2,829 文件 raw key 扫描 0 命中）；真实桌面 GUI、其他 provider/model、网络失败路径、实际发票仍 UNPROVEN。
 - **保守 tokenizer：** n=1 signed-ref、总样本8，13/10 系数未校准；其他类系数1；预检只是 fallback estimate，绝非安全上界或账单。真实外部 tokenizer 适配器仅注入函数契约测试，未对真实计费对账。
 - **平台/数据：** 本批验证在本机 Windows Node 24；未做 v4→v5 数据迁移、跨平台、所有极端并发/崩溃/长时间计时；历史真实 Web/desktop 验收的日期、DPR/视口、用户手工刷新/启用条件仍以各自记录为准。
 - **发布动作：** 本批未 tag、push、publish、改 GitHub Release/远端设置，也未读取凭据或真实 profile；远端状态未以网络查询为准。
