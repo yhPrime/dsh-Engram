@@ -74,3 +74,4 @@
 - 四态：draft→active→superseded/retired（correct 走 supersede）。
 - epoch：上下文纪元＝压缩计数；同纪元不重复注入，纪元前进允许重注。
 - 四包：memory（事实＋偏好存储/召回）、rule（规矩认领/审核/按需召回）、experience（素材蒸馏）、skill（只检不跑）。
+
