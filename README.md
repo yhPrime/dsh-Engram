@@ -10,11 +10,11 @@
 
 ## 当前状态
 
-- **实现与验收**：K0–K8 已落地，全仓 **843/843** 测试通过（2026-12-24，`node --test "packages/**/*.test.js"`）。当前 `v5/main` 是公开仓库的默认开发线。
-- **里程碑分组**：K0 自持内核；K1 契约、SQLite 与内容仓；K2 schema/registry、GAM 图谱与 write-gate；**K3 `feature-switch-hub` 功能开关清单与 `governance` 来源/证据/评审/运行审计**；K4 三个领域包；K5 检索与披露；K6 睡后整理；K7 View API/UI Shell；K8 Server/Client 适配器与 DSH 外壳。
-- **真实集成**：在隔离 DSH 0.24 环境中完成真实 headless 会话的工具调用、外部技能 T2→T3 披露，以及真实 Web Client 的结构化六工作台/双语/theme token、Experience 表单、外部技能首选与审批命令验收。真实 desktop 已确认六页签、控制台与模板填充；随后补强视觉层（`604e78d`），K8c-12 将默认入口改为轻量沉淀台并修复内部滚动（`785b6a7`），其默认沉淀台与滚动部分在真机签收。K8c-13（`18fde53`）的上下分层重写保留为备选；用户判定它仍不是旧版渲染风格后，K8c-14（`13d31b3`、`29c5465`）直接移植旧版 `main:client.js` 的星海渲染与交互（深空渐变、星尘、中央恒星、热核、多面体、能量流线、旧标签、拖拽惯性、锚点滚轮、自动适配），默认恢复旧版「星海」，上下分层保留为备选。隔离真实 Web 亮/暗截图与交互已验证；用户自行刷新真实 desktop 后确认「渲染风格回到旧版了」。旧版关系图外围功能仍未全迁。
-- **交付物形态**：这是私有工作区工程（根包 `private:true`；适配器包版本 `0.1.0-k8.0`），尚未发布到 npm 或正式 v5 Release。真实 desktop profile 的安装由用户授权单独执行，最初保持未启用，之后由用户明确启用；当前通过工作区 junction 加载，未把真实数据迁移到 v5。
-- **验证边界**：无模型选择的草稿页中 `/engram show` 成功结果未在 DOM 显示；自管技能的创建提交/修订与部分外部技能按钮仍只有单测证据；星图开启文字时密集节点标签会重叠/截断；K8c-14 旧版星海直移有全仓 **843/843**（client-shell **16/16**）与隔离真实 Web（1440×1100 亮/暗、拖拽、滚轮 100→109、重置 100、标签、分层切换）证据；真实 desktop 在用户自行刷新后由用户确认「渲染风格回到旧版了」；真机交互未逐项独立复核。旧版关系图的搜索/过滤、全屏、隔离、调色板等外围仍未迁移。未做 v4→v5 数据迁移。详见 [工作台验收](docs/operations/k8c10-real-workbench-ui.md)、[旧版星海直移](docs/operations/k8c14-legacy-star-sea-port.md) 与 [项目信息](项目信息.md)。
+- **实现与验收**：K0–K8 基础重建已落地，后续 M0–M6 与 S4-1/S4-2 已签收提交；全仓 **1176/1176** 测试通过（2026-12-26，`node --test "packages/**/*.test.js"`；M6-3 最终功能门禁后的文档与 pack 复查不新增产品代码）。当前 `v5/main` 是私有开发线。
+- **里程碑分组**：K0 自持内核；K1 契约、SQLite 与内容仓；K2 schema/registry、GAM 图谱与 write-gate；**K3 `feature-switch-hub` 功能开关清单与 `governance` 来源/证据/评审/运行审计**；K4 三个领域包；K5 检索与披露；K6 睡后整理；K7 View API/UI Shell；K8 Server/Client 适配器与 DSH 外壳。后续 M0 宿主能力实测与 M1 索引自动同步；M2 自动生产、冷治理与持久后台任务；M3–M4 语义卡、预算账本、跨会话检索过滤与重放；M5 调度、默认装配与旧消费者收尾；M6 查询规划、shadow 校准、保守 tokenizer、宿主 semantic-card 接线与 delivered/adopted 记账。逐项证据与边界以对应包 README、[发布硬化记录](docs/operations/m6-4-release-hardening.md) 和 [已知缺口台账](docs/operations/release-known-gaps.md) 为准。
+- **真实集成**：在隔离 DSH 0.24 环境中完成真实 headless 会话的工具调用、外部技能 T2→T3 披露，以及真实 Web Client 的结构化六工作台/双语/theme token、Experience 表单、外部技能首选与审批命令验收；其后 M0 补充隔离宿主 hook 实测，M6-3 S4 在隔离的已安装 DSH `0.3.0-rc.5` headless 进程里，用无凭据、无网络的脚本化 adapter 验证了 semantic-card 注入、持久交付与主循环请求进入点。真实 desktop 已确认六页签、控制台与模板填充；随后补强视觉层（`604e78d`），K8c-12 将默认入口改为轻量沉淀台并修复内部滚动（`785b6a7`），其默认沉淀台与滚动部分在真机签收。K8c-13（`18fde53`）的上下分层重写保留为备选；用户判定它仍不是旧版渲染风格后，K8c-14（`13d31b3`、`29c5465`）直接移植旧版 `main:client.js` 的星海渲染与交互（深空渐变、星尘、中央恒星、热核、多面体、能量流线、旧标签、拖拽惯性、锚点滚轮、自动适配），默认恢复旧版「星海」，上下分层保留为备选。隔离真实 Web 亮/暗截图与交互已验证；用户自行刷新真实 desktop 后确认「渲染风格回到旧版了」。旧版关系图外围功能仍未全迁。
+- **交付物形态**：这是私有工作区工程（根包 `private:true`，25 个 workspace 包均 `private:true`、MIT；适配器包版本 `0.1.0-k8.0`），尚未发布到 npm 或正式 v5 Release。M6-4 裁定不升版本、不 tag/push/publish、不改 GitHub；实际发布版本与产物边界留待用户发起发布时裁定。真实 desktop profile 的安装由用户授权单独执行，最初保持未启用，之后由用户明确启用；当前通过工作区 junction 加载，未把真实数据迁移到 v5。
+- **验证边界**：无模型选择的草稿页中 `/engram show` 成功结果未在 DOM 显示；自管技能的创建提交/修订与部分外部技能按钮仍只有单测证据；星图开启文字时密集节点标签会重叠/截断；旧版关系图外围仍未迁移；未做 v4→v5 数据迁移。M6-4 的 S4 **只证明脚本化本地 adapter 的请求进入点**：真实 provider/model 是否收到或语义采纳、真实 tokenizer/计费、真实浏览器交互与部分历史真机路径仍是 **UNPROVEN**；已接受的代码级 P2 与证据边界统一登记在 [release-known-gaps.md](docs/operations/release-known-gaps.md)。历史工作台证据见 [工作台验收](docs/operations/k8c10-real-workbench-ui.md)、[旧版星海直移](docs/operations/k8c14-legacy-star-sea-port.md) 与 [项目信息](项目信息.md)。
 
 ## 它做什么
 
@@ -34,12 +34,15 @@ packages/
   contracts/               v5 公共契约与端口定义
   system/                  sqlite-store、content-fs、schema-registry、gam-graph、write-gate、
                            feature-switch-hub、governance、embedding-local、index-engine、
-                           disclosure-gate、sleep-runtime、view-api
+                           disclosure-gate、sleep-runtime、auto-production、graph-organize、
+                           background-jobs、view-api、command-api
   packs/                   memory、experience、skill 三个默认领域包
   adapters/                server-adapter、client-adapter、dsh-engram 外壳
   ui/                      ui-shell：纯星图/工作台模型与本地参考页（未自动接入 DSH Client）
 docs/                      架构、决策、实施计划与分阶段验收证据
 ```
+
+共 **25 个 workspace 包**。`createEngramRuntime()` 的默认清单是 **21 个 runtime 插件**（上列 16 个 system 中除显式 opt-in 的 `sleep-runtime`，加三个 packs、两个 adapters、ui-shell；不含作为基础库的 `engram-kernel`/`engram-contracts` 与宿主壳 `dsh-engram` 本身）。各包 README 的 M6 记录是行为细节的权威来源；版本仍为开发态，不把测试数或本清单当作发布承诺。
 
 `packages/adapters/dsh-engram` 是唯一宿主外壳：提供 `engram_*` 工具、会话完成 hooks、鉴权 View/Command HTTP 路由、真实 slot 的 Client bundle 与 `/engram` 命令；其下所有内核与领域逻辑仍通过契约/能力槽隔离。
 
@@ -51,7 +54,7 @@ docs/                      架构、决策、实施计划与分阶段验收证�
 npm test
 ```
 
-当前基线为 **843/843**。真实宿主安装应使用 DSH 的项目/插件管理入口，而不是把仓库文件直接复制进 profile；启用、重启与真实数据变更必须另行取得用户授权。
+当前基线为 **1176/1176**（2026-12-26 最终功能门禁实测，所有 affected/full 测试 exit 0）。真实宿主安装应使用 DSH 的项目/插件管理入口，而不是把仓库文件直接复制进 profile；启用、重启与真实数据变更必须另行取得用户授权。
 
 ## 文档索引
 
@@ -66,6 +69,7 @@ npm test
 - [真实宿主外部技能 T2/T3](docs/operations/k8c7-real-host-external-e2e.md)：真实模型工具链与只读源验证。
 - [Client locale 接入](docs/operations/k8c8-client-locale.md) · [Skills 新建/修订](docs/operations/k8c7-skill-draft-revise-ui.md) · [外部技能生命周期](docs/operations/k8c3-external-lifecycle.md) · [外部披露接线](docs/operations/k8c4-external-disclosure.md)。
 - [清场与回滚账本](docs/operations/cleanup-ledger.md) · [v5 重建决定](docs/decisions/0000-reset-and-archive.md) · [GitHub 仓库 v5 呈现整理](docs/operations/github-v5-presentation.md)。
+- [M6-4 发布硬化与 S4 pack 复查](docs/operations/m6-4-release-hardening.md) · [已知缺口与 P2 处置](docs/operations/release-known-gaps.md) · [CHANGELOG](CHANGELOG.md)：当前开发态、裁定边界与未验证项；尚未发布。
 
 ## 旧版本归档
 
