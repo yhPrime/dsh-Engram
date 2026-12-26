@@ -111,14 +111,21 @@ test('M4 replay dry-run copies source, verifies hashes, classifies conservativel
   assert.equal(summary.counts.excludedOther, 0);
   assert.equal(summary.counts.excludedTerminalRecords[0].sourceId, ids.terminal);
   assert.equal(summary.expected.total, 6);
-  assert.equal(summary.expected.active, 2);
-  assert.equal(summary.expected.dormant, 3);
+  assert.equal(summary.expected.active, 1);
+  assert.equal(summary.expected.dormant, 4);
   assert.equal(summary.expected.skipped, 1);
   assert.equal(summary.expected.failed, 0);
-  assert.deepEqual(summary.expected.byKind.memory, { total: 4, active: 2, dormant: 2, skipped: 0, rejected: 0, duplicate: 0, failed: 0 });
-  assert.deepEqual(summary.activeMemory.map((item) => item.sourceId), [ids.pref, ids.rule]);
-  assert.deepEqual(summary.activeMemory.map((item) => item.inferredKind), ['preference', 'rule']);
-  assert.deepEqual(summary.activeMemory.map((item) => item.evidence), [['explicit-user-preference'], ['explicit-user-rule']]);
+  assert.deepEqual(summary.expected.byKind.memory, { total: 4, active: 1, dormant: 3, skipped: 0, rejected: 0, duplicate: 0, failed: 0 });
+  assert.deepEqual(summary.activeMemory.map((item) => item.sourceId), [ids.pref]);
+  assert.deepEqual(summary.activeMemory.map((item) => item.inferredKind), ['preference']);
+  assert.deepEqual(summary.activeMemory.map((item) => item.evidence), [['explicit-user-preference']]);
+  // M7 S5: rule wording is report-only intelligence; it is not stored as rule material/kind
+  // and therefore is expected to remain dormant as plain memory material.
+  assert.deepEqual(summary.ruleMaterials.map((item) => item.sourceId), [ids.rule]);
+  assert.equal(summary.ruleMaterials[0].inferredKind, 'rule');
+  assert.deepEqual(summary.ruleMaterials[0].evidence, ['explicit-user-rule']);
+  assert.match(summary.ruleMaterials[0].marker, /^用户要求/u);
+  assert.equal(summary.ruleMaterials[0].storedDataKind, null);
   assert.equal(summary.source.snapshotUnmodified, true);
   assert.equal(summary.source.copiedSha256, summary.source.snapshotSha256);
   assert.equal(summary.source.manifestSha256, sha256(fs.readFileSync(fixture.manifestPath)));
@@ -134,7 +141,8 @@ test('M4 replay dry-run copies source, verifies hashes, classifies conservativel
   assert.equal(report.some((row) => row.sourceId === ids.terminal), false);
   const bySource = new Map(report.map((row) => [row.sourceId, row]));
   assert.equal(bySource.get(ids.pref).expectedOutcome, 'active');
-  assert.equal(bySource.get(ids.rule).expectedOutcome, 'active');
+  assert.equal(bySource.get(ids.rule).expectedOutcome, 'dormant');
+  assert.equal(bySource.get(ids.rule).classification.kind, 'rule');
   assert.equal(bySource.get(ids.weak).expectedOutcome, 'dormant');
   assert.equal(bySource.get(ids.weak).classification.kind, null);
   assert.equal(bySource.get(ids.oneOff).expectedOutcome, 'dormant');
@@ -145,7 +153,11 @@ test('M4 replay dry-run copies source, verifies hashes, classifies conservativel
   assert.equal(bySource.get(ids.skill).expectedReasonCode, 'skill-gate-unavailable');
   assert.equal(bySource.get(ids.pref).planned.candidateKind, 'memory');
   assert.equal(bySource.get(ids.pref).planned.dataKind, 'preference');
-  assert.equal(bySource.get(ids.rule).planned.dataKind, 'rule');
+  assert.equal(bySource.get(ids.rule).planned.dataKind, null, 'rule classification must not be written into material data.kind');
+  const ruleInventory = inventory.find((row) => row.sourceId === ids.rule);
+  assert.equal(ruleInventory.disposition, 'replayable');
+  assert.equal(ruleInventory.candidate.dataKind, null);
+  assert.deepEqual([...ruleInventory.candidate.payloadKeys].sort(), ['text', 'title']);
   assert.equal(bySource.get(ids.experience).planned.observedOutcome, null);
   assert.equal(bySource.get(ids.skill).planned.operation, 'draft');
   assert.deepEqual(classifyMemoryData({ title: 'x', text: '用户偏好 A' }).kind, 'preference');

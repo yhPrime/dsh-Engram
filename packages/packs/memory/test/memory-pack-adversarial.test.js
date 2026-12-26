@@ -24,7 +24,7 @@ import {
   MEMORY_PACK_SERVICE, memoryPackPlugin, registerMemoryDefinition,
 } from '../src/index.js';
 
-const BASE = { text: 'Use a fresh temp directory for every test.', title: 'Test temp', theme: 'testing', tags: ['node', 'temp'], kind: 'rule', confidence: 0.9 };
+const BASE = { text: 'Use a fresh temp directory for every test.', title: 'Test temp', theme: 'testing', tags: ['node', 'temp'], kind: 'preference', confidence: 0.9 };
 const DOMAIN_TABLES = [
   'gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outbox',
   'governance_sources', 'governance_evidence', 'governance_reviews', 'governance_feedback', 'write_commands',
@@ -105,7 +105,7 @@ test('memory.fact@1 definition and all six switches are deeply frozen, canonical
   assert.deepEqual(MEMORY_TYPE_DEFINITION.schema.required, ['text']);
   assert.equal(MEMORY_TYPE_DEFINITION.schema.additionalProperties, false);
   assert.deepEqual(Object.keys(MEMORY_TYPE_DEFINITION.schema.properties), ['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence', 'environment', 'validFrom', 'validUntil']);
-  assert.deepEqual(MEMORY_TYPE_DEFINITION.schema.properties.kind, { enum: ['fact', 'preference', 'rule', 'procedure'] });
+  assert.deepEqual(MEMORY_TYPE_DEFINITION.schema.properties.kind, { enum: ['fact', 'preference'] });
   assert.deepEqual(MEMORY_TYPE_DEFINITION.schema.properties.confidence, { type: 'number', minimum: 0, maximum: 1 });
   assert.equal(MEMORY_TYPE_DEFINITION.schema.properties.text.maxLength, 4000);
   assert.equal(MEMORY_TYPE_DEFINITION.schema.properties.tags.maxItems, 16);
@@ -150,7 +150,7 @@ test('the memory.fact@1 schema accepts boundary values and rejects every invalid
     { text: 'a'.repeat(4000) },
     { text: 't', title: 'a'.repeat(120), theme: 'b'.repeat(120), tags: new Array(16).fill('c'.repeat(40)), scope: 'd'.repeat(160), kind: 'preference', confidence: 0 },
     { text: 't', kind: 'fact', confidence: 1 },
-    { text: 't', kind: 'procedure', tags: [] },
+    { text: 't', kind: 'preference', tags: [] },
   ];
   for (const input of valid) {
     const node = memory.capture(input);
@@ -182,6 +182,9 @@ test('the memory.fact@1 schema accepts boundary values and rejects every invalid
     ['scope 161', { text: 't', scope: 'a'.repeat(161) }],
     ['kind unknown', { text: 't', kind: 'opinion' }],
     ['kind prototype name', { text: 't', kind: '__proto__' }],
+    // M7 S5: memory stores facts/preferences only; legacy rule/procedure content is refused.
+    ['kind rule rejected', { text: '用户明确要求：所有回答先给结论。', kind: 'rule' }],
+    ['kind procedure rejected', { text: 't', kind: 'procedure' }],
     ['confidence low', { text: 't', confidence: -0.01 }],
     ['confidence high', { text: 't', confidence: 1.01 }],
     ['confidence string', { text: 't', confidence: '0.5' }],
@@ -749,13 +752,13 @@ test('attachEvidence and recordFeedback delegate valid writes and validate outco
 
 test('list returns memory.fact@1 nodes only and applies state, theme, kind and limit as AND filters', async (t) => {
   const { memory, graph } = await boot(t);
-  const a = memory.capture({ ...BASE, title: 'a', theme: 'alpha', kind: 'rule' });
+  const a = memory.capture({ ...BASE, title: 'a', theme: 'alpha', kind: 'preference' });
   const b = memory.capture({ ...BASE, title: 'b', theme: 'beta', kind: 'fact' });
   const c = memory.promote({ nodeId: memory.capture({ ...BASE, title: 'c', theme: 'alpha', kind: 'fact' }).id, expectedRevision: 1, reviewer: 'alice' });
-  const d = memory.capture({ ...BASE, title: 'd', theme: 'alpha', kind: 'rule' });
+  const d = memory.capture({ ...BASE, title: 'd', theme: 'alpha', kind: 'preference' });
   const noTheme = memory.capture({ text: 'no theme or kind' });
-  const other = graph.createNode({ typeId: 'other.fact', schemaVersion: 1, state: 'candidate', data: { theme: 'alpha', kind: 'rule' } });
-  const wrongVersion = graph.createNode({ typeId: MEMORY_TYPE_ID, schemaVersion: 2, state: 'candidate', data: { text: 'v2', theme: 'alpha', kind: 'rule' } });
+  const other = graph.createNode({ typeId: 'other.fact', schemaVersion: 1, state: 'candidate', data: { theme: 'alpha', kind: 'preference' } });
+  const wrongVersion = graph.createNode({ typeId: MEMORY_TYPE_ID, schemaVersion: 2, state: 'candidate', data: { text: 'v2', theme: 'alpha', kind: 'preference' } });
   const ids = (nodes) => nodes.map((node) => node.id).sort();
   const expected = (...nodes) => ids(nodes);
 
@@ -766,10 +769,10 @@ test('list returns memory.fact@1 nodes only and applies state, theme, kind and l
   assert.deepEqual(ids(memory.list({ theme: 'alpha' })), expected(a, c, d));
   assert.deepEqual(ids(memory.list({ theme: 'beta' })), expected(b));
   assert.deepEqual(ids(memory.list({ kind: 'fact' })), expected(b, c));
-  assert.deepEqual(ids(memory.list({ kind: 'rule' })), expected(a, d));
+  assert.deepEqual(ids(memory.list({ kind: 'preference' })), expected(a, d));
   assert.deepEqual(ids(memory.list({ theme: 'alpha', kind: 'fact' })), expected(c));
-  assert.deepEqual(ids(memory.list({ state: 'candidate', theme: 'alpha', kind: 'rule' })), expected(a, d));
-  assert.deepEqual(ids(memory.list({ state: 'active', theme: 'alpha', kind: 'rule' })), []);
+  assert.deepEqual(ids(memory.list({ state: 'candidate', theme: 'alpha', kind: 'preference' })), expected(a, d));
+  assert.deepEqual(ids(memory.list({ state: 'active', theme: 'alpha', kind: 'preference' })), []);
   assert.equal(memory.list({ theme: 'alpha', limit: 2 }).length, 2);
   assert.equal(memory.list({ limit: 1 }).length, 1);
   assert.equal(memory.list({ limit: 999 }).length, 5);
@@ -796,15 +799,15 @@ test('list returns memory.fact@1 nodes only and applies state, theme, kind and l
 
 test('list reads state/theme/kind/limit from options getters exactly once (no validation/filter drift)', async (t) => {
   const { memory } = await boot(t);
-  const a = memory.capture({ ...BASE, title: 'alpha rule 1', theme: 'alpha', kind: 'rule' });
+  const a = memory.capture({ ...BASE, title: 'alpha pref 1', theme: 'alpha', kind: 'preference' });
   memory.capture({ ...BASE, title: 'beta fact', theme: 'beta', kind: 'fact' });
   memory.capture({ ...BASE, title: 'alpha fact', theme: 'alpha', kind: 'fact' });
-  const memoryPromoted = memory.promote({ nodeId: memory.capture({ ...BASE, title: 'alpha rule 2', theme: 'alpha', kind: 'rule' }).id, expectedRevision: 1, reviewer: 'alice' });
+  const memoryPromoted = memory.promote({ nodeId: memory.capture({ ...BASE, title: 'alpha pref 2', theme: 'alpha', kind: 'preference' }).id, expectedRevision: 1, reviewer: 'alice' });
   const reads = { state: 0, theme: 0, kind: 0, limit: 0 };
   const options = {
     get state() { reads.state += 1; return reads.state === 1 ? 'candidate' : 'active'; },
     get theme() { reads.theme += 1; return reads.theme === 1 ? 'alpha' : 'beta'; },
-    get kind() { reads.kind += 1; return reads.kind === 1 ? 'rule' : 'fact'; },
+    get kind() { reads.kind += 1; return reads.kind === 1 ? 'preference' : 'fact'; },
     get limit() { reads.limit += 1; return reads.limit === 1 ? 5 : 1; },
   };
   const filtered = memory.list(options);

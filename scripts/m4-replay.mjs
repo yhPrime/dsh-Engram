@@ -29,8 +29,10 @@ const TERMINAL_SOURCE_STATES = new Set(['superseded', 'retired', 'rejected', 'ex
 const OUTCOMES = ['active', 'dormant', 'skipped', 'rejected', 'duplicate', 'failed'];
 const SKILL_REASON = 'skill-gate-unavailable';
 
-// Only directly attributed user preference/rule statements qualify. Project facts, status reports,
-// engineering constraints and one-off page wishes (e.g. "用户希望 P7...") stay dormant.
+// The legacy classifier still labels directly attributed preference/rule wording for the replay
+// report only. M7 S5: it never stores "rule" as memory data.kind; rule directives are claimed by
+// rule-pack later. Project facts, status reports, engineering constraints and one-off page wishes
+// (e.g. "用户希望 P7...") stay unclassified.
 const ZH_PREFERENCE = /用户(?:明确|长期)?(?:偏好|更偏好|倾向|更喜欢|喜欢|反感|反对|不接受)|用户只(?:清|用|使|接|保|处|要|在|有|认|把)|用户希望[^\n]{0,120}(?:类似|同类|以后|后续|每次|通常|一般|一律|始终)/;
 const ZH_RULE = /用户(?:明确|多次|长期)?[^\n。；]{0,24}?(?:要求|指示|规定|约定|强调|坚持)/;
 const EN_PREFERENCE = /\bthe user\s+(?:has\s+)?(?:explicitly\s+)?(?:prefers?|preferred|likes?|dislikes?|hates?|wants?|rejects?|objects? to|tends? to)\b/i;
@@ -233,8 +235,15 @@ export function buildReplayPlan(manifest, rows) {
     }
     const data = JSON.parse(JSON.stringify(row.payload));
     const classification = planClassification(node.kind, data);
-    if (node.kind === 'memory' && classification.kind !== null) data.kind = classification.kind;
-    const expectedOutcome = node.kind === 'skill' ? 'skipped' : node.kind === 'experience' ? 'dormant' : (classification.kind ? 'active' : 'dormant');
+    // Memory material is only fact/preference (or kind-absent). The report may still say the
+    // heuristic recognised rule wording, but that label is never persisted as data.kind. An
+    // inferred rule leaves the payload without a kind, so memory-gate-v1 cannot activate it.
+    if (node.kind === 'memory') {
+      if (classification.kind === 'preference') data.kind = 'preference';
+      else if (classification.kind === 'rule') delete data.kind;
+      if (data.kind !== undefined && !['fact', 'preference'].includes(data.kind)) delete data.kind;
+    }
+    const expectedOutcome = node.kind === 'skill' ? 'skipped' : node.kind === 'experience' ? 'dormant' : (data.kind === 'preference' ? 'active' : 'dormant');
     const sessionId = `m4-replay-${node.id}`;
     const seq = 1;
     const candidate = {
@@ -318,6 +327,21 @@ function aggregateExpected(items) {
     totals[outcome] += 1;
   }
   return { totals, byKind };
+}
+
+// Rule wording is retained as replay intelligence only. These rows never imply a memory
+// activation and are emitted for both dry-run and execute reports so S5/next replay can audit
+// material that a future rule-pack claim pass may review.
+function classifiedRuleMaterials(plan) {
+  return plan.items.filter((item) => item.kind === 'memory' && item.classification.kind === 'rule').map((item) => ({
+    rank: item.rank,
+    sourceId: item.sourceId,
+    title: typeof item.candidate.data.title === 'string' ? item.candidate.data.title : null,
+    inferredKind: 'rule',
+    evidence: item.classification.evidence,
+    marker: item.classification.marker,
+    storedDataKind: typeof item.candidate.data.kind === 'string' ? item.candidate.data.kind : null,
+  }));
 }
 
 function aggregateRows(rows) {
@@ -537,6 +561,7 @@ export async function runReplay(options = {}) {
       status: 'ok',
       expected: { total: expected.totals.total, ...expected.totals, byKind: expected.byKind },
       activeMemory,
+      ruleMaterials: classifiedRuleMaterials(plan),
       note: 'dry-run copies the isolated source, verifies payload hashes, inventories and plans extraction only; it never creates a runtime/dataRoot or calls organizeCandidate on real 151 data',
     };
     writeJson(path.join(runDir, 'summary.json'), summary);
@@ -549,6 +574,7 @@ export async function runReplay(options = {}) {
     status: executed.errors.length === 0 ? 'ok' : 'failed',
     outcomes: { total: executed.aggregated.totals.total, ...executed.aggregated.totals, alreadyOrganized: executed.alreadyOrganized },
     byKind: executed.aggregated.byKind,
+    ruleMaterials: classifiedRuleMaterials(plan),
     errors: executed.errors,
     governanceRun: executed.finished,
   };

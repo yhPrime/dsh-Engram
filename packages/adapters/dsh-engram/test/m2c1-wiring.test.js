@@ -152,7 +152,7 @@ test('default manifest is the M7 22-plugin composition: legacy sleep absent, rul
   assert.throws(() => adapter.callTool('constructor', {}), (error) => error && error.code === 'SERVER_TOOL_UNKNOWN');
 });
 
-test('memory candidates route to the live memoryPack.assessGate: explicit preference/rule become active and findable, weak speculation stays dormant', async (t) => {
+test('live routing: explicit preferences use memoryPack, explicit rule candidates use rulePack, weak memory stays dormant', async (t) => {
   const farm = createFarm(t);
   const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m2c1-memory-') }));
   rt.services.autoProduction.status();
@@ -164,8 +164,9 @@ test('memory candidates route to the live memoryPack.assessGate: explicit prefer
     canonicalKey: 'm2c1:memory:preference', independenceKey: 'user:m2c1:memory:pref',
   });
   const rule = seedCandidate(store, seq, {
-    candidateId: 'm2c1-memory-rule', kind: 'memory', operation: 'remember',
-    data: { text: 'Explicit persistent rule m2c1ruletoken', kind: 'rule', scope: 'personal' },
+    // M7 S5: a rule candidate is native rule.directive input, never memory data.kind=rule.
+    candidateId: 'm2c1-memory-rule', kind: 'rule', operation: 'remember',
+    data: { title: 'M2c1 explicit rule', text: 'The user requires every answer to include m2c1ruletoken.', scope: 'personal' },
     canonicalKey: 'm2c1:memory:rule', independenceKey: 'user:m2c1:memory:rule',
   });
   const weak = seedCandidate(store, seq, {
@@ -189,10 +190,15 @@ test('memory candidates route to the live memoryPack.assessGate: explicit prefer
     assert.equal(rt.services.gamGraph.getNode('auto:' + id).state, state, id);
   }
   assert.equal(rt.services.memoryPack.get('auto:' + preference.candidateId).state, 'active');
+  const ruleNode = rt.services.rulePack.get('auto:' + rule.candidateId);
+  assert.equal(ruleNode.typeId, 'rule.directive');
+  assert.equal(ruleNode.state, 'active');
+  assert.equal(rt.services.gamGraph.getNode('auto:' + rule.candidateId).typeId, 'rule.directive', 'rule route is owned by rule-pack, not memory-pack');
+  assert.equal(rt.services.gamGraph.listNodes({ typeId: 'memory.fact' }).some((node) => node.id === 'auto:' + rule.candidateId), false);
   const found = rt.services.disclosureGate.find('m2c1memorytoken');
   assert.equal(found.status, 'ok');
   assert.equal(found.results.length, 1, 'active memory is immediately visible through the live disclosure gate');
-  assert.equal(rt.services.disclosureGate.find('m2c1ruletoken').results.length, 1);
+  assert.equal(rt.services.disclosureGate.find('m2c1ruletoken').results.length, 1, 'active rule.directive is on-demand recallable');
   assert.equal(rt.services.disclosureGate.find('m2c1weaktoken').results.length, 0);
   assert.equal(rt.services.indexEngine.stats().byState.active, 2);
   assert.equal(rt.services.indexEngine.stats().byState.candidate, 1);

@@ -352,7 +352,7 @@ test('extracted K4a tarballs run a full Memory Pack lifecycle using only the pac
   const governance = new govMod.GovernanceStore(store);
   const memory = new memMod.MemoryPack({ gate, schemaRegistry: schemas, graph, governance, switches, store });
 
-  const candidate = memory.capture({ text: 'packed memory', title: 'packed', theme: 'pack', kind: 'rule', confidence: 0.7 });
+  const candidate = memory.capture({ text: 'packed memory', title: 'packed', theme: 'pack', kind: 'preference', confidence: 0.7 });
   assert.equal(candidate.typeId, 'memory.fact');
   assert.equal(candidate.schemaVersion, 1);
   assert.equal(candidate.state, 'candidate');

@@ -423,12 +423,12 @@ test('inbox landing stays lazy; ported star map mounts on demand with legacy orb
 
 function knowledgeUiFixture() {
   const stamp='2026-12-24T02:00:00.000Z';
-  const themeWork={themeId:'theme-work',theme:'work',label:'Work',count:2,children:[{typeId:'memory.fact',label:'memory',shape:'octahedron',count:2,nodes:[{id:'old-1',title:'Old rule',state:'superseded',revision:2},{id:'new-1',title:'New rule',state:'active',revision:1}]}]};
+  const themeWork={themeId:'theme-work',theme:'work',label:'Work',count:2,children:[{typeId:'memory.fact',label:'memory',shape:'octahedron',count:2,nodes:[{id:'old-1',title:'Old preference',state:'superseded',revision:2},{id:'new-1',title:'New preference',state:'active',revision:1}]}]};
   const themeOps={themeId:'theme-ops',theme:'ops',label:'Ops',count:1,children:[{typeId:'experience.lesson',label:'experience',shape:'cube',count:1,nodes:[{id:'exp-1',title:'Verify backups',state:'verified',revision:3}]}]};
   const base={enabled:true,view:'knowledge-tree',data:{generatedAt:stamp,totalThemes:2,totalNodes:3,totalEdges:1,themes:[themeWork,themeOps],edges:[{id:'edge-1',fromId:'old-1',toId:'new-1',relation:'superseded-by'}]}};
   const details={
-    'old-1':{id:'old-1',typeId:'memory.fact',schemaVersion:1,state:'superseded',revision:2,title:'Old rule',theme:'work',themeId:'theme-work',shape:'octahedron',updatedAt:stamp,data:{text:'OLD_RULE_TEXT',tags:['legacy'],scope:'ops',kind:'rule',confidence:0.8},relations:[{id:'edge-1',relation:'superseded-by',direction:'outgoing',peer:{id:'new-1',title:'New rule',typeId:'memory.fact',state:'active'}}]},
-    'new-1':{id:'new-1',typeId:'memory.fact',schemaVersion:1,state:'active',revision:1,title:'New rule',theme:'work',themeId:'theme-work',shape:'octahedron',updatedAt:stamp,data:{text:'NEW_RULE_TEXT'},relations:[{id:'edge-1',relation:'superseded-by',direction:'incoming',peer:{id:'old-1',title:'Old rule',typeId:'memory.fact',state:'superseded'}}]},
+    'old-1':{id:'old-1',typeId:'memory.fact',schemaVersion:1,state:'superseded',revision:2,title:'Old preference',theme:'work',themeId:'theme-work',shape:'octahedron',updatedAt:stamp,data:{text:'OLD_PREFERENCE_TEXT',tags:['legacy'],scope:'ops',kind:'preference',confidence:0.8},relations:[{id:'edge-1',relation:'superseded-by',direction:'outgoing',peer:{id:'new-1',title:'New preference',typeId:'memory.fact',state:'active'}}]},
+    'new-1':{id:'new-1',typeId:'memory.fact',schemaVersion:1,state:'active',revision:1,title:'New preference',theme:'work',themeId:'theme-work',shape:'octahedron',updatedAt:stamp,data:{text:'NEW_PREFERENCE_TEXT'},relations:[{id:'edge-1',relation:'superseded-by',direction:'incoming',peer:{id:'old-1',title:'Old preference',typeId:'memory.fact',state:'superseded'}}]},
     'exp-1':{id:'exp-1',typeId:'experience.lesson',schemaVersion:1,state:'verified',revision:3,title:'Verify backups',theme:'ops',themeId:'theme-ops',shape:'cube',updatedAt:stamp,data:{text:'EXPERIENCE_DETAIL_TEXT',conditions:['windows'],tags:['review'],scope:'desktop',confidence:0.7},relations:[]}
   };
   const calls=[];
@@ -441,7 +441,7 @@ test('knowledge map renders a theme/type/shape directory and loads selected node
   const fx=knowledgeUiFixture(); const {harness,host}=await mountKnowledge(fx); let tree=harness.renderChild(host);
   assert.ok(tree.some(n=>n.props&&n.props['data-engram-tree']!==undefined)); const text=JSON.stringify(tree); assert.ok(text.includes('2 themes · 3 nodes · 1 relations')); assert.ok(tree.filter(n=>n.type==='svg'&&n.props.className==='wb-shape').length>=3,'shapes are drawn, not just text');
   assert.ok(tree.some(n=>n.props&&n.props['data-engram-theme-card']==='theme-work')); assert.equal(tree.some(n=>n.props&&n.props['data-engram-tree-node']==='exp-1'),false,'collapsed theme nodes are not rendered');
-  let detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='old-1'); assert.ok(detail); const oldText=JSON.stringify(detail); assert.ok(oldText.includes('OLD_RULE_TEXT')); assert.ok(oldText.includes('legacy')); assert.ok(oldText.includes('superseded')); assert.ok(oldText.includes('#2')); assert.ok(fx.calls.some(u=>u.includes('nodeId=old-1')));
+  let detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='old-1'); assert.ok(detail); const oldText=JSON.stringify(detail); assert.ok(oldText.includes('OLD_PREFERENCE_TEXT')); assert.ok(oldText.includes('legacy')); assert.ok(oldText.includes('superseded')); assert.ok(oldText.includes('#2')); assert.ok(fx.calls.some(u=>u.includes('nodeId=old-1')));
   tree.find(n=>n.props&&n.props['data-engram-tree-theme']==='theme-ops').props.onClick(); tree=harness.renderChild(host); assert.ok(tree.some(n=>n.props&&n.props['data-engram-tree-node']==='exp-1'),'expanding another theme reveals its nodes');
   tree.find(n=>n.props&&n.props['data-engram-tree-node']==='exp-1').props.onClick(); tree=harness.renderChild(host); harness.commit(); await new Promise(r=>setTimeout(r,0)); tree=harness.renderChild(host);
   detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='exp-1'); assert.ok(detail); const dtext=JSON.stringify(detail); for (const expected of ['EXPERIENCE_DETAIL_TEXT','windows','review','desktop','0.7','#3']) assert.ok(dtext.includes(expected),'detail renders '+expected); assert.ok(fx.calls.some(u=>u.includes('nodeId=exp-1')));
@@ -451,7 +451,7 @@ test('knowledge map relationships navigate to peers in both directions and expos
   const fx=knowledgeUiFixture(); const {harness,host}=await mountKnowledge(fx); let tree=harness.renderChild(host);
   let detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='old-1'); assert.ok(detail); assert.ok(JSON.stringify(detail).includes('Superseded by'));
   let rel=walk(detail).find(n=>n.props&&n.props['data-engram-tree-related-node']==='new-1'); assert.ok(rel); rel.props.onClick(); tree=harness.renderChild(host); harness.commit(); await new Promise(r=>setTimeout(r,0)); tree=harness.renderChild(host);
-  detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='new-1'); assert.ok(detail); const text=JSON.stringify(detail); assert.ok(text.includes('NEW_RULE_TEXT')); assert.ok(text.includes('Supersedes'));
+  detail=tree.find(n=>n.props&&n.props['data-engram-tree-detail']==='new-1'); assert.ok(detail); const text=JSON.stringify(detail); assert.ok(text.includes('NEW_PREFERENCE_TEXT')); assert.ok(text.includes('Supersedes'));
   rel=walk(detail).find(n=>n.props&&n.props['data-engram-tree-related-node']==='old-1'); assert.ok(rel,'incoming relation links back to the peer');
   assert.equal(tree.some(n=>n.props&&String(n.props['data-engram-command']||'').length>0),false,'the knowledge map is read-only'); assert.ok(fx.calls.every(u=>u.startsWith('engram-api/view?name=knowledge-tree')));
 });

@@ -35,7 +35,7 @@ async function boot(t) {
   };
 }
 function memoryError(code) { return (error) => error instanceof MemoryPackError && error.code === code; }
-const BASE = { text: 'Use a fresh temp directory for every test.', title: 'Test temp', theme: 'testing', tags: ['node', 'temp'], kind: 'rule', confidence: 0.9 };
+const BASE = { text: 'Use a fresh temp directory for every test.', title: 'Test temp', theme: 'testing', tags: ['node', 'temp'], kind: 'preference', confidence: 0.9 };
 
 test('memory pack registers its type, switches and all frozen methods', async (t) => {
   const { memory, schemas, switches, kernel } = await boot(t);
@@ -62,7 +62,7 @@ test('capture writes a candidate, validates fields via schema and list filters b
   assert.deepEqual(memory.get(node.id), node);
   assert.deepEqual(memory.list({ state: 'candidate' }).map((n) => n.id), [node.id]);
   assert.deepEqual(memory.list({ theme: 'testing' }).map((n) => n.id), [node.id]);
-  assert.deepEqual(memory.list({ kind: 'rule' }).map((n) => n.id), [node.id]);
+  assert.deepEqual(memory.list({ kind: 'preference' }).map((n) => n.id), [node.id]);
   assert.deepEqual(memory.list({ theme: 'other' }), []);
   assert.equal(memory.list({ limit: 1 }).length, 1);
   assert.throws(() => memory.list({ limit: 0 }), memoryError('MEMORY_INVALID'));

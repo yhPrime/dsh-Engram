@@ -33,7 +33,7 @@ async function boot(t) {
 test('node projection copies canonical validity/scope/environment for real graph nodes and asOf filters them', async (t) => {
   const { store, memory, index } = await boot(t);
   const window = memory.capture({
-    text: 'Use pnpm for the workspace build', title: 'Build tool', kind: 'rule', theme: 'build',
+    text: 'Use pnpm for the workspace build', title: 'Build tool', kind: 'fact', theme: 'build',
     scope: 'repo', environment: 'ci', validFrom: '2026-01-01T08:00:00.123456789+08:00', validUntil: '2026-02-01T00:00:00Z',
   });
   const active = memory.capture({ text: 'Always use tabs in Go', kind: 'preference', theme: 'style', scope: 'repo', environment: 'ci' });

@@ -180,20 +180,18 @@ test('assessGate is an own frozen-period read-only property; prototype/export un
   assert.deepEqual(snapshot(), before, 'read-only port remains readable without write side effects');
 });
 
-test('assessGate memory matrix: explicit remember preference/rule is active, weak speculation is dormant, invalid candidates reject', async (t) => {
+test('assessGate memory matrix: explicit remember preference is active, weak speculation is dormant, invalid candidates reject', async (t) => {
   const farm = createFarm(t);
   const b = await bootMemory(farm, farm.root());
   const base = { kind: 'memory', operation: 'remember', data: { text: 'Persistent preference text', kind: 'preference' } };
   const verdict = (candidate) => b.pack.assessGate(candidate);
   assert.deepEqual(verdict(base), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
-  assert.deepEqual(verdict({ ...base, data: { text: 'Persistent rule text', kind: 'rule', tags: ['a'], confidence: 0.9 } }), { decision: 'active', reasons: ['explicit-remember-rule'], policyVersion: 'memory-gate-v1' });
   assert.deepEqual(verdict({ operation: 'remember', data: { text: 'Kind optional preference', kind: 'preference' } }), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
   assert.deepEqual(verdict({ candidate: base }), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
   assert.deepEqual(verdict({ kind: 'memory.fact', operation: ' REMEMBER ', data: { text: 'Case/space normalized remember', kind: 'preference' } }), { decision: 'active', reasons: ['explicit-remember-preference'], policyVersion: 'memory-gate-v1' });
 
   for (const data of [
     { text: 'Weak fact', kind: 'fact' },
-    { text: 'Weak procedure', kind: 'procedure' },
     { text: 'Weak unspecified kind' },
   ]) {
     assert.deepEqual(verdict({ ...base, data }), { decision: 'dormant', reasons: ['weak-speculation'], policyVersion: 'memory-gate-v1' });
@@ -225,6 +223,7 @@ test('assessGate memory matrix: explicit remember preference/rule is active, wea
     { text: 'valid', theme: 7 }, { text: 'valid', scope: 'x'.repeat(161) },
     { text: 'valid', tags: 'not-array' }, { text: 'valid', tags: new Array(17).fill('x') },
     { text: 'valid', tags: [''] }, { text: 'valid', tags: ['x'.repeat(41)] }, { text: 'valid', tags: [7] },
+    { text: 'valid', kind: 'procedure' },
     { text: 'valid', kind: 'wish' }, { text: 'valid', confidence: -0.1 }, { text: 'valid', confidence: 1.1 },
     { text: 'valid', confidence: Number.NaN }, { text: 'valid', confidence: '0.5' },
   ];
@@ -235,7 +234,33 @@ test('assessGate memory matrix: explicit remember preference/rule is active, wea
   assert.equal(b.graph.listNodes({}).length, 0);
 });
 
-test('real kernel: memory assessGate as graph-organize provider activates explicit preference/rule and find sees them immediately; weak speculation stays dormant', async (t) => {
+// M7 S5: slim memory-pack no longer classifies rule/procedure content or activates rules.
+// These are negative guards against restoring either half of the removed branch.
+test('M7 S5 memory refuses legacy kind=rule/procedure at capture, direct write gate and assessGate without writing', async (t) => {
+  const farm = createFarm(t);
+  const b = await bootMemory(farm, farm.root());
+  const writeGate = b.kernel.ctx.get('writeGate');
+  const tables = ['gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outbox', 'write_commands', 'governance_reviews'];
+  const counts = () => Object.fromEntries(tables.map((table) => [table, count(b.store, table)]));
+  const before = counts();
+  const legacy = {
+    rule: { text: '用户明确要求：所有回答先给结论。', title: 'Legacy rule', tags: ['legacy'], kind: 'rule', confidence: 0.9 },
+    procedure: { text: 'Legacy procedure material', title: 'Legacy procedure', kind: 'procedure' },
+  };
+  for (const [kind, data] of Object.entries(legacy)) {
+    assert.throws(() => b.pack.capture(data), (error) => error && error.code === 'WRITE_VALIDATION_FAILED', 'capture rejects ' + kind);
+    assert.throws(() => writeGate.submit({ kind: 'node.create', typeId: 'memory.fact', schemaVersion: 1, data }), (error) => error && error.code === 'WRITE_VALIDATION_FAILED', 'schema rejects ' + kind);
+    const verdict = b.pack.assessGate({ kind: 'memory', operation: 'remember', data });
+    assert.deepEqual(verdict, { decision: 'reject', reasons: ['invalid-data'], policyVersion: 'memory-gate-v1' }, 'memory gate rejects ' + kind + ' before classification');
+  }
+  // Only fact/preference (or an absent kind) remain valid memory material; facts stay dormant here.
+  assert.equal(b.pack.assessGate({ kind: 'memory', operation: 'remember', data: { text: 'fact material', kind: 'fact' } }).decision, 'dormant');
+  assert.equal(b.pack.assessGate({ kind: 'memory', operation: 'remember', data: { text: 'preference material', kind: 'preference' } }).decision, 'active');
+  assert.deepEqual(counts(), before, 'every refusal is read-only and writes no memory or governance row');
+  assert.equal(b.pack.list().length, 0);
+});
+
+test('real kernel: memory gate activates explicit preferences and refuses legacy rule data before any node is written', async (t) => {
   const farm = createFarm(t);
   const b = await bootMemory(farm, farm.root(), { withGraph: true });
   const seq = { value: 0 };
@@ -243,7 +268,7 @@ test('real kernel: memory assessGate as graph-organize provider activates explic
     operation: 'remember', data: { text: 'Explicit persistent preference m2b2memorytoken', kind: 'preference', scope: 'personal' },
     canonicalKey: 'gate:memory:preference', independenceKey: 'user:m2b2:memory',
   });
-  const rule = seedCandidate(b.store, seq, {
+  const legacyRule = seedCandidate(b.store, seq, {
     operation: 'remember', data: { text: 'Explicit persistent rule m2b2ruletoken', kind: 'rule', scope: 'personal' },
     canonicalKey: 'gate:memory:rule', independenceKey: 'user:m2b2:rule',
   });
@@ -254,29 +279,32 @@ test('real kernel: memory assessGate as graph-organize provider activates explic
   const report = b.organizer.organize({ limit: 10 });
   assert.equal(report.status, 'ok');
   assert.equal(report.processed, 3);
-  assert.equal(report.active, 2);
+  assert.equal(report.active, 1);
   assert.equal(report.dormant, 1);
-  assert.equal(report.rejected, 0);
+  assert.equal(report.rejected, 1);
   assert.equal(report.failed, 0);
   assert.equal(report.results.find((item) => item.candidateId === preference.candidateId).status, 'active');
-  assert.equal(report.results.find((item) => item.candidateId === rule.candidateId).status, 'active');
+  const rejectedRule = report.results.find((item) => item.candidateId === legacyRule.candidateId);
+  assert.equal(rejectedRule.status, 'rejected');
+  assert.equal(rejectedRule.threshold, null, 'schema rejects legacy data.kind=rule before the gate');
+  assert.equal(rejectedRule.errorCode, 'GRAPH_ORGANIZE_SCHEMA_INVALID');
   assert.equal(report.results.find((item) => item.candidateId === weak.candidateId).status, 'dormant');
   assert.equal(b.graph.getNode(nodeIdOf(preference.candidateId)).state, 'active');
-  assert.equal(b.graph.getNode(nodeIdOf(rule.candidateId)).state, 'active');
+  assert.equal(b.graph.getNode(nodeIdOf(legacyRule.candidateId)), undefined, 'no memory node exists for legacy rule data');
   assert.equal(b.graph.getNode(nodeIdOf(weak.candidateId)).state, 'candidate');
   assert.equal(b.pack.get(nodeIdOf(preference.candidateId)).state, 'active');
-  assert.equal(b.pack.get(nodeIdOf(rule.candidateId)).state, 'active');
+  assert.throws(() => b.pack.get(nodeIdOf(legacyRule.candidateId)), (error) => error.code === 'MEMORY_NODE_NOT_FOUND');
   const prefFound = b.disclosure.find('m2b2memorytoken');
   assert.equal(prefFound.status, 'ok');
   assert.equal(prefFound.results.length, 1, 'active memory is findable immediately after graph-organize write');
   const prefRead = b.disclosure.read({ ref: prefFound.results[0].ref, full: true });
   assert.equal(prefRead.tier, 3);
   assert.match(prefRead.content, /Explicit persistent preference m2b2memorytoken/);
-  assert.equal(b.disclosure.find('m2b2ruletoken').results.length, 1);
+  assert.equal(b.disclosure.find('m2b2ruletoken').results.length, 0);
   assert.equal(b.disclosure.find('m2b2weaktoken').results.length, 0);
-  assert.equal(b.index.stats().byState.active, 2);
+  assert.equal(b.index.stats().byState.active, 1);
   assert.equal(b.index.stats().byState.candidate, 1);
-  for (const candidate of [preference, rule]) {
+  for (const candidate of [preference]) {
     const reviews = b.governance.listReviews({ nodeId: nodeIdOf(candidate.candidateId) });
     assert.equal(reviews.length, 1);
     assert.equal(reviews[0].decision, 'approve');
@@ -299,7 +327,7 @@ test('real kernel: memory assessGate as graph-organize provider activates explic
   assert.equal(weakReviews[0].reviewer, 'auto-governor:memory-gate-v1');
   const storeRow = b.store.get('SELECT status, decision, node_id, is_fact FROM engram_graph_organize_items WHERE candidate_id = ?', weak.candidateId);
   assert.deepEqual({ ...storeRow }, { status: 'dormant', decision: 'dormant', node_id: nodeIdOf(weak.candidateId), is_fact: 1 });
-  assert.equal(b.organizer.status().active, 2);
+  assert.equal(b.organizer.status().active, 1);
   assert.equal(b.organizer.status().dormant, 1);
   assert.equal(b.organizer.status().pending, 0);
 });

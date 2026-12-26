@@ -35,7 +35,8 @@ export const MEMORY_TYPE_DEFINITION = deepFreeze({
       theme: { type: 'string', minLength: 1, maxLength: 120 },
       tags: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 40 }, maxItems: 16 },
       scope: { type: 'string', minLength: 1, maxLength: 160 },
-      kind: { enum: ['fact', 'preference', 'rule', 'procedure'] },
+      // M7 S5: memory stores facts and preferences only. Rule directives belong to rule-pack.
+      kind: { enum: ['fact', 'preference'] },
       confidence: { type: 'number', minimum: 0, maximum: 1 },
       environment: { type: 'string', minLength: 1, maxLength: 160, pattern: '\\S' },
       validFrom: { type: 'string', pattern: ISO_INSTANT_PATTERN },
@@ -66,7 +67,8 @@ export const MEMORY_SWITCHES = deepFreeze([
 const DATA_FIELDS = new Set(['text', 'title', 'theme', 'tags', 'scope', 'kind', 'confidence', 'environment', 'validFrom', 'validUntil']);
 const TRANSITION_FIELDS = new Set(['nodeId', 'expectedRevision', 'actor', 'reason', 'reviewer', 'note', 'byNodeId']);
 const MEMORY_CANDIDATE_KINDS = new Set(['memory', 'memory.fact', 'memory.fact@1']);
-const MEMORY_ACTIVE_KINDS = new Set(['preference', 'rule']);
+// Only an explicit preference auto-activates. Memory does not classify or activate rules.
+const MEMORY_ACTIVE_KINDS = new Set(['preference']);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -154,7 +156,7 @@ function validateMemoryData(data) {
       if (length < 1 || length > 40) return false;
     }
   }
-  if (hasOwn(data, 'kind') && !['fact', 'preference', 'rule', 'procedure'].includes(data.kind)) return false;
+  if (hasOwn(data, 'kind') && !['fact', 'preference'].includes(data.kind)) return false;
   if (hasOwn(data, 'confidence')) {
     if (typeof data.confidence !== 'number' || !Number.isFinite(data.confidence) || data.confidence < 0 || data.confidence > 1) return false;
   }
@@ -208,7 +210,7 @@ export class MemoryPack {
     const operation = candidate.operation.trim().toLowerCase();
     const dataKind = candidate.data.kind;
     if (operation === 'remember' && MEMORY_ACTIVE_KINDS.has(dataKind)) {
-      return memoryGateResult('active', [dataKind === 'preference' ? 'explicit-remember-preference' : 'explicit-remember-rule']);
+      return memoryGateResult('active', ['explicit-remember-preference']);
     }
     if (operation === 'correct') {
       const key = typeof candidate.canonicalKey === 'string' ? candidate.canonicalKey.trim() : '';

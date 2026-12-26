@@ -650,7 +650,7 @@ test('rebuild recreates memory/experience/skill docs from GAM plus skill files a
   const { index, graph, root, store } = await boot(t);
   index.upsert(doc('stale', 'stale doc that is not in GAM'));
   graph.createNode({ id: 'mem1', typeId: 'memory.fact', schemaVersion: 1, state: 'active', data: { text: '关闭句柄后再删除临时目录', title: '句柄清理', theme: 'storage', tags: ['windows'], scope: 'global', environment: 'win' } });
-  graph.createNode({ id: 'exp1', typeId: 'experience.lesson', schemaVersion: 1, state: 'active', data: { text: 'Always write a failing test before fixing code', title: 'Test first', theme: 'testing', tags: ['testing'], conditions: ['ci'], kind: 'rule', scope: 'project' } });
+  graph.createNode({ id: 'exp1', typeId: 'experience.lesson', schemaVersion: 1, state: 'active', data: { text: 'Always write a failing test before fixing code', title: 'Test first', theme: 'testing', tags: ['testing'], conditions: ['ci'], kind: 'fact', scope: 'project' } });
   graph.createNode({ id: 'cand1', typeId: 'memory.fact', schemaVersion: 1, state: 'candidate', data: { text: 'candidate only zebra phrase', title: 'candidate' } });
   graph.createNode({ id: 'draft1', typeId: 'experience.lesson', schemaVersion: 1, state: 'draft', data: { text: 'draft only quokka phrase', title: 'draft' } });
   graph.createNode({ id: 'v2', typeId: 'memory.fact', schemaVersion: 2, state: 'active', data: { text: 'version two skipword' } });
@@ -704,7 +704,7 @@ test('rebuild recreates memory/experience/skill docs from GAM plus skill files a
   assert.equal(index.searchLexical('failing test', { scope: 'project' }).some((item) => item.nodeId === 'exp1'), true);
   assert.equal(index.searchLexical('ci', { tags: ['testing'], typeIds: ['experience.lesson'] }).some((item) => item.nodeId === 'exp1'), true);
   assert.equal(index.searchLexical('ci').some((item) => item.nodeId === 'exp1'), true, 'conditions join the derived text');
-  assert.equal(index.searchLexical('rule').some((item) => item.nodeId === 'exp1'), true, 'kind joins the derived text');
+  assert.equal(index.searchLexical('fact').some((item) => item.nodeId === 'exp1'), true, 'kind joins the derived text');
   const expRow = store.get('SELECT title, theme, tags_json, scope, environment FROM engram_index_docs WHERE node_id = ?', 'exp1');
   assert.equal(expRow.title, 'Test first');
   assert.equal(expRow.theme, 'testing');
