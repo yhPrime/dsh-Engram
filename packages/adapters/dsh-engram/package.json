@@ -1,6 +1,6 @@
 {
   "name": "dsh-engram",
-  "version": "0.1.0-k8.0",
+  "version": "0.1.0-k9.0",
   "private": true,
   "type": "module",
   "description": "Engram v5 default runtime composition shell",
@@ -48,8 +48,8 @@
     "engram-view-api": "0.1.0-k7.0",
     "engram-ui-shell": "0.1.0-k7.0",
     "engram-command-api": "0.1.0-k7.0",
-    "engram-server-adapter": "0.1.0-k8.0",
-    "engram-client-adapter": "0.1.0-k8.0"
+    "engram-server-adapter": "0.1.0-k9.0",
+    "engram-client-adapter": "0.1.0-k9.0"
   },
   "engines": {
     "node": ">=24"

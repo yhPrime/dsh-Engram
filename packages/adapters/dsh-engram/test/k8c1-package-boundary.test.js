@@ -30,7 +30,7 @@ const sha512base64 = (bytes) => createHash('sha512').update(bytes).digest('base6
 const readPkg = () => JSON.parse(readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'));
 const codeOnly = (text) => text.split(/\r?\n/).filter((line) => !line.trim().startsWith('//')).join(LF);
 
-const ITEM = { dir: 'packages/adapters/dsh-engram', name: 'dsh-engram', version: '0.1.0-k8.0' };
+const ITEM = { dir: 'packages/adapters/dsh-engram', name: 'dsh-engram', version: '0.1.0-k9.0' };
 const EXPECTED_DEPENDENCIES = {
   'engram-kernel': '0.1.0-k0.0',
   'engram-auto-production': '0.1.0-m2a.0',
@@ -54,8 +54,8 @@ const EXPECTED_DEPENDENCIES = {
   'engram-view-api': '0.1.0-k7.0',
   'engram-ui-shell': '0.1.0-k7.0',
   'engram-command-api': '0.1.0-k7.0',
-  'engram-server-adapter': '0.1.0-k8.0',
-  'engram-client-adapter': '0.1.0-k8.0',
+  'engram-server-adapter': '0.1.0-k9.0',
+  'engram-client-adapter': '0.1.0-k9.0',
 };
 const DEP_DIRS = {
   'engram-kernel': 'packages/engram-kernel',
