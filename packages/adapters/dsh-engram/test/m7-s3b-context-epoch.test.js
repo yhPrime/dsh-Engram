@@ -178,6 +178,34 @@ test('M7-S3b real runtime: successful compaction/end re-admits the same material
   assert.deepEqual(gate.budgetStatus(audit(AGENT_ID, 1)), after1);
   assert.deepEqual(host.warnings, []);
   await host.dispose();
+
+  // M7.2a3: the old T1 seen shortcut must not skip rule witness reconciliation. This fake gate
+  // records that both pre-step rule positions still run after T1 was already seen, and that a
+  // successful compaction changes the audit epoch they receive.
+  const ruleAuditCalls = [];
+  const ruleCheckRuntime = { services: {
+    indexEngine: { semanticObserve() { return { accepted: true }; } },
+    disclosureGate: {
+      semanticCard() { return { status: 'ok', injected: true, cardId: 's3b-t1-card', messages: [{ content: 't1 fixed card' }] }; },
+      bindSemanticCardMessages() { return true; },
+      resolveRuleRecall(audit, request) { ruleAuditCalls.push({ epoch: audit.contextEpoch, position: request.position, visible: request.visible?.status }); return { messages: [] }; },
+    },
+  } };
+  const ruleTracker = createCompactionEpochTracker();
+  const ruleHandler = createPreStepHandler({ getRuntime: async () => ruleCheckRuntime, createUserMessage: (input) => ({ id: 'rule-audit-' + ruleAuditCalls.length, ...input }), compactionTracker: ruleTracker });
+  const ruleAgent = { id: 'rule-recheck-agent' }; const ruleMsg = user('rule-recheck-u1', QUERY);
+  const firstWithT1 = await ruleHandler({ agent: ruleAgent, turn: 1, messages: [ruleMsg] }, async () => ({ kind: 'continue', messages: [ruleMsg] }));
+  assert.equal(firstWithT1.messages.length, 2);
+  assert.equal(ruleAuditCalls.length, 2);
+  assert.deepEqual(ruleAuditCalls.map((call) => call.position), ['topic-hit', 'this-session']);
+  const heldRuleDecision = { kind: 'continue', messages: [ruleMsg] };
+  assert.equal(await ruleHandler({ agent: ruleAgent, turn: 1, messages: [ruleMsg] }, async () => heldRuleDecision), heldRuleDecision, 'T1 stays deduplicated');
+  assert.equal(ruleAuditCalls.length, 4, 'rule checks run even when the T1 previouslySeen shortcut is active');
+  assert.deepEqual(ruleAuditCalls.map((call) => call.visible), ['available', 'available', 'available', 'available']);
+  assert.equal(ruleTracker.observe({ id: 'rule-recheck-agent' }, { type: 'compaction/end', data: { compactionId: 'rule-recheck-compaction' } }), true);
+  await ruleHandler({ agent: ruleAgent, turn: 2, messages: [ruleMsg] }, async () => ({ kind: 'continue', messages: [ruleMsg] }));
+  assert.equal(ruleAuditCalls.length, 6);
+  assert.deepEqual(ruleAuditCalls.slice(-2).map((call) => call.epoch), ['dsh-compaction-v1:1', 'dsh-compaction-v1:1']);
 });
 
 test('M7-S3b real runtime: missing id, failed compaction, foreign session and malformed sessions do not advance the own epoch', async (t) => {

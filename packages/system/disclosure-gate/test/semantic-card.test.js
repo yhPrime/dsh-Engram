@@ -69,7 +69,9 @@ function materialKeys(result) {
 test('semanticCard is a bounded T1 request card built through M3a semanticStep; own methods keep prototype/exports unchanged', async (t) => {
   const b = await boot(t, { now: () => 1_800_000_000_000, secret: 'm3b-card-secret' });
   const node = activeMemory(b, 'zanzibar protocol details in memory', { title: 'Secret Manual Title', theme: 'ops' });
+  const activeRuleV2 = b.graph.createNode({ id: 'rule:a3:t1-exclusion', typeId: 'rule.directive', schemaVersion: 2, state: 'active', data: { title: 'Zanzibar rule trigger', text: 'RULE V2 BODY MUST STAY OUT OF T1', recall: { positions: ['topic-hit'], text: 'zanzibar protocol details in memory' } } });
   b.index.rebuild();
+  assert.equal(b.index.searchLexical('zanzibar').some((candidate) => candidate.nodeId === activeRuleV2.id), true, '@2 rule is in the shared index');
   assert.equal(typeof b.disclosure.semanticCard, 'function');
   assert.equal(typeof b.disclosure.budgetStatus, 'function');
   for (const name of ['semanticCard', 'budgetStatus']) {
@@ -97,6 +99,10 @@ test('semanticCard is a bounded T1 request card built through M3a semanticStep; 
   assert.equal(card.refs.length, 1);
   for (const forbidden of ['Secret Manual Title', 'zanzibar protocol details', 'memory.fact', node.id]) assert.equal(card.messages[0].content.includes(forbidden), false, forbidden);
   assert.equal(card.materials.length, 1); assert.equal(card.materials[0].nodeId, node.id); assert.equal(card.materials[0].materialKind, 'memory');
+  assert.equal(card.materials.some((item) => item.materialKind === 'rule'), false, 'generic semanticCard must exclude @2 rules from T1 refs');
+  assert.equal(card.messages[0].content.includes('Zanzibar rule trigger'), false);
+  assert.equal(card.messages[0].content.includes(activeRuleV2.id), false);
+  assert.equal(card.refs.length, 1);
   assert.equal(card.tokenizerId, PREFLIGHT_TOKENIZER_ID); assert.ok(card.tokens > 0 && card.tokens <= RECALL_BUDGET_DEFAULTS.autoNewPerStep);
   assert.equal(card.code, null); assert.equal(card.reason, null);
   const opened = b.disclosure.open({ ref: card.refs[0] });

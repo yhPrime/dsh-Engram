@@ -236,8 +236,9 @@ function compareExcluded(left, right) {
 export function selectSemanticCandidates({
   snapshot, index, describeCandidate, maxItems = 3,
   candidatePool = RELEVANCE_CANDIDATE_POOL, maxExcluded = RELEVANCE_MAX_EXCLUDED,
-  filters = {},
+  filters = {}, materialKinds = undefined,
 } = {}) {
+  const allowedKinds = Array.isArray(materialKinds) && materialKinds.length > 0 ? new Set(materialKinds.filter((kind) => typeof kind === 'string' && kind.length > 0)) : null;
   const queries = buildSelectionQueries(snapshot);
   const base = {
     selectionVersion: SEMANTIC_SELECTION_VERSION,
@@ -339,6 +340,10 @@ export function selectSemanticCandidates({
     if (!isPlainObject(meta) || meta.nodeId !== candidate.nodeId || typeof meta.materialKind !== 'string' || meta.materialKind.length === 0
       || typeof meta.typeId !== 'string' || meta.typeId.length === 0 || !Number.isSafeInteger(meta.revision) || meta.revision < 1) {
       excludedRaw.push({ ...candidate, reason: 'unusable' });
+      continue;
+    }
+    if (allowedKinds !== null && !allowedKinds.has(meta.materialKind)) {
+      excludedRaw.push({ ...candidate, reason: 'material_kind_filtered' });
       continue;
     }
     described.push({

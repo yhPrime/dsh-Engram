@@ -104,4 +104,12 @@ test('retired and conditional-draft rule documents never become active by indexi
     { node_id: draft.id, state: 'draft' },
     { node_id: retired.id, state: 'retired' },
   ]);
+  const v2 = b.graph.createNode({ id: 'rule:index:v2-trigger', typeId: 'rule.directive', schemaVersion: 2, state: 'active', data: { title: 'V2 trigger title', text: 'V2 body must not be indexed', scope: 'project', environment: 'production-env', recall: { positions: ['topic-hit'], text: 'v2triggeronlytoken' }, proposedRecall: { positions: ['task-before'], text: 'v2proposedonlytoken' } } });
+  b.index.syncPending();
+  const v2doc = b.store.get('SELECT text, state FROM engram_index_docs WHERE node_id = ?', v2.id);
+  assert.equal(v2doc.state, 'active');
+  assert.equal(v2doc.text, ['V2 trigger title', 'v2triggeronlytoken', 'project', 'production-env'].join('\n'));
+  assert.ok(b.index.searchLexical('v2triggeronlytoken').some((candidate) => candidate.nodeId === v2.id));
+  assert.deepEqual(b.index.searchLexical('v2proposedonlytoken'), []);
+  assert.deepEqual(b.index.searchLexical('must'), [], 'body-only token is not in the v2 trigger document');
 });

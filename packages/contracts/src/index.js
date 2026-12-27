@@ -69,3 +69,5 @@ export {
   RULE_RECALL_TIER_LABELS,
   deriveRuleRecallTier,
 } from './rule-recall.js';
+
+export { RULE_RECALL_POLICY_VERSION, RULE_RECALL_MESSAGE_VERSION, RULE_RECALL_WITNESS_KIND, RULE_RECALL_SOURCE_KIND, renderRuleRecallBlock, readRuleRecallWitness, isRuleRecallWitnessFor } from './rule-injection.js';

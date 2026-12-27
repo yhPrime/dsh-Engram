@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPreStepHandler, lastUserMessage, textOfContent, DISCLOSURE_SOURCE_KIND } from '../host-hooks.js';
+import { createPreStepHandler, lastUserMessage, textOfContent, DISCLOSURE_SOURCE_KIND, RULE_RECALL_SOURCE_KIND } from '../host-hooks.js';
 
 function user(id, text) { return { id, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] }; }
 function factory(calls) { return (input) => { calls.push(input); return { id: 'injected-' + calls.length, ...input }; }; }
@@ -86,6 +86,9 @@ test('failed readiness, card errors and non-ok results do not poison retries for
 
 test('text extraction only joins text blocks and lastUserMessage ignores empty strings and injection sources', () => {
 
+  assert.equal(RULE_RECALL_SOURCE_KIND, 'engram-rule-recall');
+  assert.notEqual(RULE_RECALL_SOURCE_KIND, DISCLOSURE_SOURCE_KIND, 'rule T3 source is distinct from the legacy T1 disclosure source');
+  assert.equal(lastUserMessage([user('u', 'question'), { role: 'user', source: { kind: RULE_RECALL_SOURCE_KIND }, content: [{ type: 'text', text: 'host generated rule block' }] }]).id, 'u', 'rule blocks are never mistaken for a new user question');
   assert.equal(textOfContent('a'), 'a'); assert.equal(textOfContent([{ type: 'text', text: 'a' }, { type: 'image' }, { type: 'text', text: 'b' }]), 'a\nb'); assert.equal(textOfContent(null), '');
   const injected = { role: 'user', source: { kind: 'engram-disclosure' }, content: [{ type: 'text', text: 'auto' }] };
   const real = user('u', 'question'); assert.equal(lastUserMessage([real, injected]), real); assert.equal(lastUserMessage([injected]), undefined);

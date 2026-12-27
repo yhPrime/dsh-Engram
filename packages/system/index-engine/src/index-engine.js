@@ -23,6 +23,7 @@ export const INDEX_SWITCHES = Object.freeze([
 const DOC_FIELDS = new Set(['nodeId', 'typeId', 'schemaVersion', 'state', 'text', 'title', 'theme', 'tags', 'scope', 'environment', 'validFrom', 'validUntil', 'updatedAt']);
 const FILTER_KEYS = ['typeIds', 'states', 'scope', 'environment', 'tags', 'updatedAfter', 'asOf'];
 const INDEXABLE = new Set(['memory.fact', 'experience.lesson', 'skill.entry', 'rule.directive']);
+const indexableVersion = (node) => node.schemaVersion === 1 || (node.typeId === 'rule.directive' && node.schemaVersion === 2);
 
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -249,7 +250,9 @@ export class IndexEngine {
     // Rules are indexed only from their directive content and scope. The boolean
     // `conditional` gate marker is not searchable material.
     if (node.typeId === 'rule.directive') {
-      const bits = [d.title, d.text, d.scope].filter((part) => typeof part === 'string' && part.length > 0);
+      const bits = node.schemaVersion === 2
+        ? [d.title, typeof d.recall?.text === 'string' ? d.recall.text : '', d.scope, d.environment].filter((part) => typeof part === 'string' && part.length > 0)
+        : [d.title, d.text, d.scope].filter((part) => typeof part === 'string' && part.length > 0);
       return {
         nodeId: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state: node.state, text: bits.join('\n'),
         title: d.title ?? '', theme: null, tags: [],
@@ -276,7 +279,7 @@ export class IndexEngine {
     const nodes = this.#graph.listNodes({});
     const docs = [];
     for (const node of nodes) {
-      if (!INDEXABLE.has(node.typeId) || node.schemaVersion !== 1) continue;
+      if (!INDEXABLE.has(node.typeId) || !indexableVersion(node)) continue;
       const doc = this.#nodeDocument(node);
       if (typeof doc.text !== 'string' || doc.text.trim().length === 0) continue;
       docs.push(doc);
@@ -304,7 +307,7 @@ export class IndexEngine {
 
   #projectGraphNode(nodeId) {
     const node = this.#graph.getNode(nodeId);
-    if (!node || !INDEXABLE.has(node.typeId) || node.schemaVersion !== 1) {
+    if (!node || !INDEXABLE.has(node.typeId) || !indexableVersion(node)) {
       return { action: this.#removeDoc(nodeId) ? 'removed' : 'skipped', vector: false };
     }
     const raw = this.#nodeDocument(node);
@@ -499,7 +502,7 @@ export class IndexEngine {
         const nodes = this.#graph.listNodes({});
         const expected = [];
         for (const node of nodes) {
-          if (!INDEXABLE.has(node.typeId) || node.schemaVersion !== 1) continue;
+          if (!INDEXABLE.has(node.typeId) || !indexableVersion(node)) continue;
           const raw = this.#nodeDocument(node);
           if (typeof raw.text !== 'string' || raw.text.trim().length === 0) continue;
           expected.push(this.#docFromInput(raw));

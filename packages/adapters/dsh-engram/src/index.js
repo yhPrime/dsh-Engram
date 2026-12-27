@@ -213,6 +213,10 @@ export async function createEngramRuntime(options) {
   const selected = new Set(effectiveSelectedIds);
   const embeddingConfig = options.embeddingConfig === undefined ? {} : options.embeddingConfig;
   const disclosureConfig = options.disclosureConfig === undefined ? {} : options.disclosureConfig;
+  const ruleRecallConfig = options.ruleRecall === undefined ? undefined : options.ruleRecall;
+  const effectiveDisclosureConfig = ruleRecallConfig === undefined
+    ? disclosureConfig
+    : (disclosureConfig && typeof disclosureConfig === 'object' ? { ...disclosureConfig, ruleRecall: ruleRecallConfig } : disclosureConfig);
   const sleepConfig = options.sleepConfig === undefined ? {} : options.sleepConfig;
   const autoProductionConfig = options.autoProductionConfig;
   const dependencyTimeoutMs = options.dependencyTimeoutMs === undefined ? DEFAULT_DEPENDENCY_TIMEOUT_MS : options.dependencyTimeoutMs;
@@ -258,7 +262,7 @@ export async function createEngramRuntime(options) {
     await use(rulePackPlugin);
     await use(embeddingLocalPlugin, embeddingConfig);
     await use(indexEnginePlugin);
-    await use(disclosureGatePlugin, disclosureConfig);
+    await use(disclosureGatePlugin, effectiveDisclosureConfig);
     if (selected.has(LEGACY_SLEEP_ENTRY.id)) await use(sleepRuntimePlugin, sleepConfig);
     await use(autoProductionPlugin, autoProductionConfig);
     await use(graphOrganizePlugin, { thresholdProvider });

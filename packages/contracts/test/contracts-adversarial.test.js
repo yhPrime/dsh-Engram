@@ -83,7 +83,7 @@ test('engram-contracts exposes exactly the frozen K1+K2+K3+K4 surface and no def
     'EXPERIENCE_PACK_CONTRACT', 'EXPERIENCE_PACK_METHODS', 'SKILL_PACK_CONTRACT', 'SKILL_PACK_METHODS', 'EMBEDDING_LOCAL_CONTRACT', 'EMBEDDING_LOCAL_METHODS', 'INDEX_ENGINE_CONTRACT', 'INDEX_ENGINE_METHODS', 'DISCLOSURE_GATE_CONTRACT', 'DISCLOSURE_GATE_METHODS', 'SLEEP_RUNTIME_CONTRACT', 'SLEEP_RUNTIME_METHODS', 'K5_CONTRACTS', 'K6_CONTRACTS', 'VIEW_API_CONTRACT', 'VIEW_API_METHODS', 'UI_SHELL_CONTRACT', 'UI_SHELL_METHODS', 'COMMAND_API_CONTRACT', 'COMMAND_API_METHODS', 'SERVER_ADAPTER_CONTRACT', 'SERVER_ADAPTER_METHODS', 'CLIENT_ADAPTER_CONTRACT', 'CLIENT_ADAPTER_METHODS', 'K7_CONTRACTS', 'K8_CONTRACTS', 'FEATURE_SWITCH_HUB_CONTRACT', 'FEATURE_SWITCH_HUB_METHODS', 'GAM_GRAPH_CONTRACT', 'GAM_GRAPH_METHODS',
     'GOVERNANCE_CONTRACT', 'GOVERNANCE_METHODS', 'K1_CONTRACTS', 'K2_CONTRACTS', 'K3_CONTRACTS', 'K4_CONTRACTS',
     'MEMORY_PACK_CONTRACT', 'MEMORY_PACK_METHODS', 'RULE_PACK_CONTRACT', 'RULE_PACK_METHODS', 'SCHEMA_REGISTRY_CONTRACT', 'SCHEMA_REGISTRY_METHODS', 'STORAGE_CONTRACT', 'STORAGE_PORT_METHODS',
-    'WRITE_GATE_CONTRACT', 'WRITE_GATE_METHODS', 'resolveDataRoot', 'validateBlobRef',
+    'WRITE_GATE_CONTRACT', 'WRITE_GATE_METHODS', 'resolveDataRoot', 'validateBlobRef', 'RULE_RECALL_POLICY_VERSION', 'RULE_RECALL_MESSAGE_VERSION', 'RULE_RECALL_WITNESS_KIND', 'RULE_RECALL_SOURCE_KIND', 'renderRuleRecallBlock', 'readRuleRecallWitness', 'isRuleRecallWitnessFor',
     'RULE_CONFIRMATION_KIND', 'RULE_CONFIRMATION_VERSION', 'RULE_CONFIRMATION_ACTION',
     'ruleConfirmationDigest', 'ruleActivationFingerprint', 'readRuleActivationConfirmation',
     'RULE_RECALL_POSITIONS', 'RULE_RECALL_TIERS', 'RULE_RECALL_TIER_LABELS', 'deriveRuleRecallTier',
@@ -331,7 +331,7 @@ test('engram-contracts is a dependency-free MIT package whose src imports only n
     }
   }
   assert.deepEqual([...new Set(specifiers.map((item) => item.specifier))].sort(),
-    ['./blob-ref.js', './paths.js', './ports.js', './rule-confirmation.js', './rule-recall.js', 'node:crypto', 'node:os', 'node:path'].sort());
+    ['./blob-ref.js', './paths.js', './ports.js', './rule-confirmation.js', './rule-recall.js', './rule-injection.js', 'node:crypto', 'node:os', 'node:path'].sort());
   for (const { file, specifier } of specifiers) {
     if (specifier.startsWith('node:')) {
       assert.ok(['node:path', 'node:os', 'node:crypto'].includes(specifier), file + ' -> ' + specifier);

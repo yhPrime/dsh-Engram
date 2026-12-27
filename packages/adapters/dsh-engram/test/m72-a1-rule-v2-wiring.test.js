@@ -72,4 +72,25 @@ test('runtime capture writes only @2 draft rules while legacy @1 nodes remain re
   assert.deepEqual(pack.list().map((node) => node.id).sort(), [legacy.id, fresh.id, recallDraft.id].sort());
   assert.deepEqual(pack.list().map((node) => node.schemaVersion).sort(), [1, 2, 2]);
   assert.equal(rt.services.gamGraph.listNodes({ typeId: RULE_TYPE_ID }).filter((node) => node.schemaVersion === 1).length, 1);
+
+  // M7.2a3: an active @2 rule requires valid recall; proposedRecall-only/no-recall never matches,
+  // while an active @2 with recall is now served by the unified resolver as full T3 text.
+  const graph = rt.services.gamGraph;
+  const withoutRecall = graph.createNode({ id: 'rule:a1-active-no-recall', typeId: RULE_TYPE_ID, schemaVersion: 2, state: 'active', data: { title: 'active @2 without recall', text: 'no recall body must stay dormant' } });
+  const proposedOnly = graph.createNode({ id: 'rule:a1-active-proposed-only', typeId: RULE_TYPE_ID, schemaVersion: 2, state: 'active', data: { title: 'active @2 only proposed', text: 'proposal body must stay dormant', proposedRecall: { positions: ['topic-hit'], text: 'a1v2recalltoken alpha trigger' } } });
+  const withRecall = graph.createNode({ id: 'rule:a1-active-with-recall', typeId: RULE_TYPE_ID, schemaVersion: 2, state: 'active', data: { title: 'a1v2recalltoken alpha trigger', text: 'A1 V2 FULL DIRECTIVE BODY', recall: { positions: ['topic-hit'], text: 'a1v2recalltoken alpha trigger' } } });
+  await rt.services.indexEngine.rebuild();
+  const observed = rt.services.indexEngine.semanticObserve({ kind: 'user.message', actorRole: 'user', sourceKind: 'conversation', text: 'a1v2recalltoken alpha trigger', seq: 1 });
+  assert.equal(observed.accepted, true);
+  const resolved = rt.services.disclosureGate.resolveRuleRecall({ sessionId: 'm72-a1-wiring-session', turnId: 'turn-1', contextEpoch: 'epoch-a1' }, { position: 'topic-hit', snapshot: { latestUserIntent: 'a1v2recalltoken alpha trigger' }, visible: { status: 'available', messages: [] } });
+  assert.equal(resolved.status, 'ok', JSON.stringify({ status: resolved.status, reason: resolved.reason, code: resolved.code }));
+  assert.equal(resolved.injected, true);
+  assert.equal(resolved.messages.length, 1);
+  assert.equal(resolved.items.length, 1);
+  assert.equal(resolved.items[0].ruleId, withRecall.id);
+  assert.equal(resolved.items[0].position, 'topic-hit');
+  assert.ok(resolved.messages[0].content.includes('A1 V2 FULL DIRECTIVE BODY'));
+  assert.equal(resolved.messages[0].source.kind, 'engram-rule-recall');
+  assert.equal(resolved.messages.some((message) => message.content.includes('no recall body') || message.content.includes('proposal body')), false);
+  assert.equal([withoutRecall.id, proposedOnly.id].includes(resolved.items[0].ruleId), false);
 });

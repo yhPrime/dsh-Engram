@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../..');
-const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'plugin.js', 'query-planner.js', 'relevance-calibration.js', 'relevance-selection.js'] };
+const ITEM = { dir: 'packages/system/disclosure-gate', name: 'engram-disclosure-gate', src: ['card-renderer.js', 'context-budget.js', 'disclosure-gate.js', 'index.js', 'plugin.js', 'query-planner.js', 'relevance-calibration.js', 'relevance-selection.js', 'rule-injection-ledger.js', 'rule-recall-runtime.js'] };
 const DEPENDENCIES = {
   'engram-content-fs': '0.1.0-k1.0',
   'engram-contracts': '0.1.0-k1.0',
@@ -29,17 +29,21 @@ const DEPENDENCIES = {
 };
 const EXPECTED_EXPORTS = [
   'DISCLOSURE_DEFAULTS', 'DISCLOSURE_GATE_SERVICE', 'DISCLOSURE_SUPPORTED_TYPES', 'DISCLOSURE_SWITCHES',
-  'DisclosureGate', 'DisclosureGateError', 'disclosureGatePlugin', 'registerDisclosureDefinition',
+  'DisclosureGate', 'DisclosureGateError',
+  'RULE_INJECTION_LEDGER_DEFAULTS', 'RULE_RECALL_DEFAULTS', 'RULE_RECALL_POLICY_VERSION', 'RULE_RECALL_REASONS', 'RuleInjectionLedger',
+  'disclosureGatePlugin', 'registerDisclosureDefinition', 'ruleRecallEligible', 'scanRuleWitnesses', 'selectReinjections',
 ].sort();
 const IMPORTS = {
   'card-renderer.js': { builtins: ['node:crypto'], bare: [], relative: [] },
   'context-budget.js': { builtins: [], bare: [], relative: [] },
-  'disclosure-gate.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: [], relative: ['./card-renderer.js', './context-budget.js', './query-planner.js', './relevance-calibration.js', './relevance-selection.js'] },
-  'index.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js', './plugin.js'] },
+  'disclosure-gate.js': { builtins: ['node:crypto', 'node:fs', 'node:path'], bare: ['engram-contracts'], relative: ['./card-renderer.js', './context-budget.js', './query-planner.js', './relevance-calibration.js', './relevance-selection.js','./rule-injection-ledger.js','./rule-recall-runtime.js'] },
+  'index.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js', './plugin.js', './rule-injection-ledger.js', './rule-recall-runtime.js'] },
   'plugin.js': { builtins: [], bare: [], relative: ['./disclosure-gate.js'] },
   'query-planner.js': { builtins: [], bare: [], relative: ['./relevance-selection.js'] },
   'relevance-calibration.js': { builtins: [], bare: [], relative: [] },
   'relevance-selection.js': { builtins: [], bare: [], relative: ['./card-renderer.js'] },
+  'rule-injection-ledger.js': { builtins: [], bare: ['engram-contracts'], relative: ['./rule-recall-runtime.js'] },
+  'rule-recall-runtime.js': { builtins: [], bare: ['engram-contracts'], relative: [] },
 };
 const rootOf = (item) => path.join(REPO_ROOT, ...item.dir.split('/'));
 const readPkg = (root) => JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -319,7 +323,8 @@ test('extracted K5b tarball imports and runs a T0-T3 cycle with no other package
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, data);
   }
-  assert.equal(existsSync(path.join(extracted, 'node_modules', 'engram-contracts')), false);
+  await import('node:fs').then(({cpSync}) => cpSync(path.join(REPO_ROOT,'packages','contracts'), path.join(extracted,'node_modules','engram-contracts'), {recursive:true}));
+  assert.ok(existsSync(path.join(extracted, 'node_modules', 'engram-contracts')));
   assert.equal(existsSync(path.join(extracted, 'node_modules', 'engram-kernel')), false);
   assert.equal(existsSync(path.join(extracted, 'node_modules', 'engram-index-engine')), false);
   assert.equal(existsSync(path.join(target, 'node_modules')), false, 'the tarball must not bundle its own node_modules');

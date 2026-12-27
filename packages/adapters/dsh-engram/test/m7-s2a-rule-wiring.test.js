@@ -69,7 +69,7 @@ test('default assembly mounts the real RulePack as service 22 in the memory-type
   assert.equal(rt.services.featureSwitches.isEnabled('rule.pack'), true);
 });
 
-test('kind=rule candidates route through rulePack gate to @2 draft-only rules; implicit recall stays empty; only a legacy @1 active fixture is recallable until a3', async (t) => {
+test('kind=rule candidates route through rulePack gate to @2 draft-only rules; generic T1 uses legacy @1 and a3 resolver returns active @2 as T3', async (t) => {
   const farm = createFarm(t);
   const rt = farm.track(await createEngramRuntime({ dataRoot: farm.root('engram-m7-s2a-recall-') }));
   rt.services.autoProduction.status();
@@ -163,8 +163,8 @@ test('kind=rule candidates route through rulePack gate to @2 draft-only rules; i
   assert.deepEqual(pack.list({ state: 'active' }).map((node) => node.id), [activeNode.id]);
   assert.deepEqual(pack.list({ state: 'draft' }).map((node) => node.id).sort(), [conditionalNode.id, weakNode.id].sort());
 
-  // M7.2a1: a1 does not widen recall. Active @2 stays outside T1-T3/index (a3 owns that);
-  // keep the existing active recall regression on a pre-existing @1 active fixture.
+  // M7.2a3: generic T1/T2/T3 and find still serve only legacy @1. The unified rule resolver
+  // owns active @2 full-text T3; keep the existing legacy active recall regression below.
   const legacyData = { title: activeData.title, text: activeData.text, scope: activeData.scope, environment: activeData.environment };
   const legacyDraft = rt.services.writeGate.submit({ kind: 'node.create', typeId: RULE_TYPE_ID, schemaVersion: 1, data: legacyData });
   const legacyActive = rt.services.writeGate.submit({ kind: 'node.transition', nodeId: legacyDraft.id, expectedRevision: legacyDraft.revision, toState: 'active', actor: 'm7-s2a-legacy-fixture' });
@@ -175,7 +175,7 @@ test('kind=rule candidates route through rulePack gate to @2 draft-only rules; i
   assert.equal(t1.tier, 1);
   assert.equal(t1.injected, true);
   assert.equal(t1.refs.length, 1);
-  assert.equal(nodeIdOfRef(t1.refs[0]), legacyActive.id, 'only legacy @1 is recallable in a1; active @2 is not');
+  assert.equal(nodeIdOfRef(t1.refs[0]), legacyActive.id, 'generic T1 still uses only legacy @1; active @2 stays out of T1');
   assert.equal(t1.messages.length, 1);
   assert.equal(t1.messages[0].role, 'user');
   assert.equal(t1.messages[0].channel, 'source');
@@ -185,13 +185,13 @@ test('kind=rule candidates route through rulePack gate to @2 draft-only rules; i
   for (const token of [CONDITIONAL_TOKEN, WEAK_TOKEN]) {
     const proposedForDraft = gate.propose(token);
     for (const ref of proposedForDraft.refs) {
-      assert.equal(nodeIdOfRef(ref), legacyActive.id, token + ': only the active legacy rule may be proposed; draft and active @2 stay non-recallable in a1');
+      assert.equal(nodeIdOfRef(ref), legacyActive.id, token + ': generic propose still only uses active legacy @1; draft and active @2 stay out of T1');
     }
     for (const hit of gate.find(token).results) {
-      assert.equal(nodeIdOfRef(hit.ref), legacyActive.id, token + ': only the active legacy rule may be found; draft and active @2 stay non-recallable in a1');
+      assert.equal(nodeIdOfRef(hit.ref), legacyActive.id, token + ': explicit find keeps only active legacy @1; draft and active @2 stay out of its refs');
     }
   }
-  assert.equal(gate.find(ACTIVE_TOKEN).results.some((hit) => nodeIdOfRef(hit.ref) === activeNode.id), false, 'a1 does not recall active @2');
+  assert.equal(gate.find(ACTIVE_TOKEN).results.some((hit) => nodeIdOfRef(hit.ref) === activeNode.id), false, 'generic find does not issue an active @2 T1/T2 ref');
 
   // T2: explicit find/open returns rule metadata and counts only active, usable rule.directive.
   const found = gate.find(ACTIVE_TOKEN);
@@ -238,4 +238,27 @@ test('kind=rule candidates route through rulePack gate to @2 draft-only rules; i
   assert.equal(card.messages[0].content.includes(ACTIVE_TOKEN), false, 'semanticCard T1 is reference only');
   assert.equal(card.messages[0].content.includes('m7-s2a-active'), false);
   assert.equal(card.messages[0].content.includes('conditional'), false);
+
+  // M7.2a3: the same real runtime now recalls the confirmed @2 through the additive resolver only.
+  const recallObserved = rt.services.indexEngine.semanticObserve({
+    kind: 'user.message', actorRole: 'user', sourceKind: 'conversation',
+    text: activeData.recall.text, seq: 2,
+  });
+  assert.equal(recallObserved.accepted, true);
+  const resolved = gate.resolveRuleRecall(CONTEXT, {
+    position: 'task-before', snapshot: { latestUserIntent: activeData.recall.text },
+    visible: { status: 'available', messages: [] },
+  });
+  assert.equal(resolved.status, 'ok', JSON.stringify({ status: resolved.status, reason: resolved.reason, code: resolved.code }));
+  assert.equal(resolved.injected, true);
+  assert.equal(resolved.tier, 3);
+  assert.equal(resolved.messages.length, 1);
+  assert.equal(resolved.items[0].ruleId, activeNode.id);
+  assert.equal(resolved.items[0].revision, activeNode.revision);
+  assert.equal(resolved.items[0].action, 'first-inject');
+  assert.equal(resolved.messages[0].source.kind, 'engram-rule-recall');
+  assert.equal(resolved.messages[0].source.ruleWitness.ruleId, activeNode.id);
+  assert.ok(resolved.messages[0].content.includes(activeData.title));
+  assert.ok(resolved.messages[0].content.includes(activeData.text));
+  assert.equal(Object.hasOwn(resolved, 'refs'), false);
 });

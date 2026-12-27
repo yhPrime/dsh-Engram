@@ -22,6 +22,8 @@ function makeRuleWorld(t, { t1MaxRefs = 10 } = {}) {
       data: Object.freeze({ title: 'Authored rule title is metadata text only', text: r1Text, scope: 'project', environment: 'production', conditional: false }) }),
     Object.freeze({ id: 'rule:active-two', typeId: 'rule.directive', schemaVersion: 1, state: 'active', revision: 2,
       data: Object.freeze({ title: 'Second rule', text: 'Second ordinary rule with rulebravo token.', scope: 'project', environment: 'production' }) }),
+    Object.freeze({ id: 'rule:active-v2', typeId: 'rule.directive', schemaVersion: 2, state: 'active', revision: 1,
+      data: Object.freeze({ title: 'Confirmed v2 rule', text: 'V2 FULL BODY rulezanzibar must use the unified resolver T3 path.', scope: 'project', environment: 'production', recall: { positions: ['topic-hit'], text: 'rulezanzibar topic trigger' } }) }),
     Object.freeze({ id: 'rule:draft-conditional', typeId: 'rule.directive', schemaVersion: 1, state: 'draft', revision: 1,
       data: Object.freeze({ title: 'Conditional draft', text: 'Rule conditional draftonlytoken requires review.', scope: 'project', conditional: true }) }),
     Object.freeze({ id: 'rule:future-active', typeId: 'rule.directive', schemaVersion: 1, state: 'active', revision: 1,
@@ -55,6 +57,9 @@ function makeRuleWorld(t, { t1MaxRefs = 10 } = {}) {
         const q = String(query).toLowerCase();
         return { status: 'ok', candidates: nodes.filter((node) => node.typeId === 'rule.directive' && node.data.text.toLowerCase().includes(q)).map((node) => ({ nodeId: node.id, score: 1, reason: 'fixture' })) };
       },
+      searchLexical(query) { return nodes.filter((node) => node.typeId === 'rule.directive' && (node.data.text + ' ' + (node.data.recall?.text ?? '')).toLowerCase().includes(String(query).toLowerCase())).map((node) => ({ nodeId: node.id, score: 1 })); },
+      searchSemantic(query) { return { status: 'ok', candidates: this.searchLexical(query) }; },
+      semanticStep({ compute }) { return { status: 'ok', result: compute({ latestUserIntent: 'rulezanzibar' }) }; },
     },
     governance: { recordFeedback(input) { return { ...input }; } },
     contentFs: { dataRoot: 'memory-only' },
@@ -137,8 +142,18 @@ test('rule recall selects only active usable rules, counts active rule.directive
   assert.equal(proposed.tier, 1);
   assert.deepEqual(proposed.refs.map(nodeIdOfRef).sort(), [r1.id, r2.id].sort());
 
-  const token = gate.propose('rulezanzibar').refs[0];
+  const legacyProposal = gate.propose('rulezanzibar');
+  const token = legacyProposal.refs[0];
   assert.ok(token);
+  assert.equal(nodeIdOfRef(token), r1.id, 'legacy T1 still chooses the @1 rule, not @2');
+  assert.equal(legacyProposal.messages[0].content.includes('V2 FULL BODY'), false, 'legacy T1 never carried the @2 body');
+  const audit = { sessionId: 'm7-legacy-session', turnId: 'rule-v2-turn', contextEpoch: 'epoch-a3' };
+  const ruleT3 = gate.resolveRuleRecall(audit, { position: 'topic-hit', snapshot: { latestUserIntent: 'rulezanzibar' }, visible: { status: 'available', messages: [] } });
+  assert.equal(ruleT3.injected, true);
+  assert.equal(ruleT3.messages.length, 1);
+  assert.equal(ruleT3.items[0].ruleId, 'rule:active-v2');
+  assert.equal(ruleT3.items[0].action, 'first-inject');
+  assert.equal(ruleT3.messages[0].content.includes('V2 FULL BODY rulezanzibar must use the unified resolver T3 path.'), true, 'only the unified resolver emits the confirmed @2 full text');
   world.setRulePack(false);
   const pausedByPack = gate.propose('rulezanzibar');
   assert.equal(pausedByPack.tier, 0);

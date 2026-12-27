@@ -44,3 +44,9 @@ The index supports explicit rebuild/upsert and checkpointed incremental projecti
 ## Boundary
 
 Only local workspace packages plus Node built-ins; no network/model downloads, no GAM writes, no disclosure/T0–T3, no UI. The index is derived and disposable; backup policy excludes it.
+
+## M7.2a3 rule.directive@2 projection
+
+- `rule.directive@1` is unchanged: its derived document text remains `title + text + scope` (the boolean `conditional` is never indexed). `rule.directive@2` is now allowed through the same index gate in live projection (`syncPending`/`syncNode`), full `rebuild()`/`rebuildAndVerify()` transaction and subsequent syncs; every other type remains `schemaVersion===1` only, so `memory.fact@2` and peers are still skipped.
+- The @2 trigger-only document text is exactly `title + recall.text + scope + environment` (non-empty pieces joined by newline in that order; no fallback to the rule's directive body when `recall.text` is missing). `data.text` (full rule body), `proposedRecall`, tier labels, `confirmationDigest` and other data fields never enter the derived doc/title/scope/environment. Draft/superseded/retired rule@2 nodes may be projected with their current `state` like other indexed materials, but that never makes them recallable: the disclosure gate re-reads GAM and requires `state='active'`, schema 2, valid recall, session/scope/environment/validity and pack switch.
+- The rule resolver consumes the same index and semantic selection chain, not a second retriever or embedding. Its `semanticStep` call uses a rule-only cache key/materialKinds filter so it cannot collide with the generic T1 card cache or emit refs; embedding/semantic-channel unavailability fails closed instead of using a lexical fallback to claim semantic recall.

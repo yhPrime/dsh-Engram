@@ -719,6 +719,14 @@ test('rebuild recreates memory/experience/skill docs from GAM plus skill files a
   assert.equal(JSON.stringify(graph.getNode('mem1')), before.mem1);
   assert.equal(JSON.stringify(graph.getNode('exp1')), before.exp1);
   assert.equal(JSON.stringify(graph.getNode('skill1')), before.skill1);
+  const ruleV2 = graph.createNode({ id: 'rule-v2-a3', typeId: 'rule.directive', schemaVersion: 2, state: 'active', data: { title: 'Allowed v2 rule title', text: 'FULLBODYEXCLUDED', scope: 'scope-v2', environment: 'env-v2', recall: { positions: ['topic-hit'], text: 'v2ruleallowedtoken' } } });
+  const liveRule = index.syncNode(ruleV2.id);
+  assert.equal(liveRule.status, 'ok');
+  assert.equal(liveRule.action, 'indexed');
+  assert.equal(store.get('SELECT text FROM engram_index_docs WHERE node_id = ?', ruleV2.id).text, 'Allowed v2 rule title\nv2ruleallowedtoken\nscope-v2\nenv-v2');
+  assert.equal(index.searchLexical('v2ruleallowedtoken').some((item) => item.nodeId === ruleV2.id), true);
+  assert.equal(index.searchLexical('FULLBODYEXCLUDED').length, 0);
+  assert.equal(index.searchLexical('skipword').length, 0, 'the non-rule memory.fact@2 stays skipped');
 });
 
 test('rebuild with embedding unavailable still indexes lexically and leaves every vector null', async (t) => {

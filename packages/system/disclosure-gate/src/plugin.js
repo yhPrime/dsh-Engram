@@ -22,6 +22,7 @@ export const disclosureGatePlugin = {
       externalSkills: config.externalSkills,
       countTokens: config.countTokens, tokenizerId: config.tokenizerId, tokenizerProfile: config.tokenizerProfile, recallBudget: config.recallBudget,
       queryPlannerProfile: config.queryPlannerProfile,
+      ruleRecall: config.ruleRecall,
     }));
   },
 };

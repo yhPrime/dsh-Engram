@@ -137,6 +137,19 @@ test('K5b runtime surface: frozen defaults/types/switch, plugin wiring and idemp
   assert.equal(typeof registerDisclosureDefinition, 'function');
 
   const b = await boot(t);
+  assert.deepEqual(Object.getOwnPropertyNames(DisclosureGate.prototype).sort(), ['constructor', 'status', 'propose', 'open', 'find', 'read', 'feedback'].sort(), 'a3 keeps the frozen six-method prototype surface');
+  for (const name of ['resolveRuleRecall', 'ruleRecallAudit', 'ruleRecallStatus']) {
+    const desc = Object.getOwnPropertyDescriptor(b.disclosure, name);
+    assert.ok(desc, name + ' is an additive own property');
+    assert.equal(desc.enumerable, false); assert.equal(desc.writable, false); assert.equal(desc.configurable, false);
+    assert.equal(Object.hasOwn(DisclosureGate.prototype, name), false, name + ' is not added to the six-method prototype contract');
+  }
+  const a3Status = b.disclosure.ruleRecallStatus({ sessionId: 'a3-adversarial-surface', turnId: 'turn-0', contextEpoch: 'epoch-0' });
+  assert.equal(a3Status.policyVersion, 'rule-semantic-recall-v1');
+  assert.equal(a3Status.enabled, false, 'without a mounted rule.pack the new channel reports disabled/fail-closed');
+  assert.equal(a3Status.injected, false);
+  assert.equal(Object.isFrozen(a3Status), true);
+  assert.deepEqual(Object.keys(b.disclosure.status()).sort(), ['enabled', 't1MaxChars', 't1MaxRefs', 't3MaxChars', 'ttlMs']);
   assert.equal(b.kernel.switches.size, 23);
   const live = b.switches.snapshot().find((item) => item.id === 'retrieval.disclosure');
   assert.ok(live, 'retrieval.disclosure must be registered in the hub manifest');

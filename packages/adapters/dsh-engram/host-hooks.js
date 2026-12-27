@@ -1,5 +1,6 @@
 // plan: pure host pre-step disclosure decision helper (no DSH/Node/fs imports; testable offline).
 export const DISCLOSURE_SOURCE_KIND = 'engram-disclosure';
+export const RULE_RECALL_SOURCE_KIND = 'engram-rule-recall';
 
 export function textOfContent(content) {
   if (typeof content === 'string') return content;
@@ -161,6 +162,40 @@ export function createPreStepHandler({
       return null;
     }
   };
+  const injectRuleRecall = async (agent, last, input, audit) => {
+    if (typeof getRuntime !== 'function') return [];
+    let runtime;
+    try { runtime = await getRuntime(); }
+    catch (error) { warn('dsh-engram pre-step rule recall runtime unavailable', error); return []; }
+    const gate = runtime && runtime.services ? runtime.services.disclosureGate : null;
+    if (!gate || typeof gate.resolveRuleRecall !== 'function') return [];
+    const visible = input && Array.isArray(input.messages)
+      ? { status: 'available', messages: input.messages }
+      : { status: 'unavailable' };
+    const query = textOfContent(last.content).trim();
+    const snapshot = { latestUserIntent: query };
+    const out = [];
+    for (const position of ['topic-hit', 'this-session']) {
+      let result;
+      try { result = gate.resolveRuleRecall(audit, { position, snapshot, visible }); }
+      catch (error) { warn('dsh-engram pre-step rule recall failed', error); continue; }
+      if (!result || !Array.isArray(result.messages) || result.messages.length === 0) continue;
+      for (const ruleMessage of result.messages) {
+        try {
+          const witness = ruleMessage && ruleMessage.source && ruleMessage.source.ruleWitness
+            ? ruleMessage.source.ruleWitness
+            : (ruleMessage ? ruleMessage.ruleWitness : undefined);
+          const source = {
+            kind: RULE_RECALL_SOURCE_KIND, form: 'notice', summary: 'Engram rule recall',
+            ...(witness && typeof witness === 'object' ? { ruleWitness: witness } : {}),
+          };
+          const made = createUserMessage({ content: [{ type: 'text', text: ruleMessage.content }], source });
+          if (made) out.push(made);
+        } catch (error) { warn('dsh-engram pre-step rule recall message failed', error); }
+      }
+    }
+    return out;
+  };
   return async (input = {}, next) => {
     const { agent, messages } = input ?? {};
     const decision = await next();
@@ -172,13 +207,23 @@ export function createPreStepHandler({
     await captureHot(agent, last, input);
     if (audit === null || !agent || typeof agent !== 'object') return decision;
     const previouslySeen = seen.get(agent);
-    if (previouslySeen && previouslySeen.message === last && previouslySeen.epoch === audit.contextEpoch) return decision;
-    let injected;
-    try { injected = await injectSemantic(agent, last, input, audit); }
-    catch (error) { warn('dsh-engram pre-step disclosure failed', error); return decision; }
-    if (!Array.isArray(injected) || injected.length === 0) return decision;
-    seen.set(agent, { message: last, epoch: audit.contextEpoch });
-    return { ...decision, messages: [...(Array.isArray(decision.messages) ? decision.messages : []), ...injected] };
+    const semanticAlreadySeen = !!(previouslySeen && previouslySeen.message === last && previouslySeen.epoch === audit.contextEpoch);
+    let injected = [];
+    if (!semanticAlreadySeen) {
+      try { injected = await injectSemantic(agent, last, input, audit); }
+      catch (error) { warn('dsh-engram pre-step disclosure failed', error); injected = []; }
+      if (Array.isArray(injected) && injected.length > 0) seen.set(agent, { message: last, epoch: audit.contextEpoch });
+    }
+    // Rule recall always reconciles its own witnesses, even when the T1 semantic card is already seen.
+    let ruleInjected = [];
+    try { ruleInjected = await injectRuleRecall(agent, last, input, audit); }
+    catch (error) { warn('dsh-engram pre-step rule recall failed', error); ruleInjected = []; }
+    const appended = [
+      ...(Array.isArray(injected) ? injected : []),
+      ...(Array.isArray(ruleInjected) ? ruleInjected : []),
+    ];
+    if (appended.length === 0) return decision;
+    return { ...decision, messages: [...(Array.isArray(decision.messages) ? decision.messages : []), ...appended] };
   };
 }
 
@@ -216,7 +261,7 @@ export function extractSleepTranscript(batch) {
     if (!event || typeof event !== 'object') continue;
     let text = '';
     if (event.type === 'user/message') {
-      const src = event.data?.source; if (src && (src.kind === 'engram-disclosure' || src.kind === 'system' || src.kind === 'developer')) continue;
+      const src = event.data?.source; if (src && (src.kind === 'engram-disclosure' || src.kind === 'engram-rule-recall' || src.kind === 'system' || src.kind === 'developer')) continue;
       text = textOfBlocks(event.data?.content);
       if (text.includes('<relevant-memories>') || text.includes('<available_skills>')) continue;
       text = text.trim(); if (text) out.push({ role: 'user', text });
