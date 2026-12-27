@@ -1,5 +1,16 @@
 // plan: K7d pure HTML workbench panels. No DOM globals, no Node built-ins; every DTO string is escaped.
 import { STAR_MAP_DEFAULTS, themeColor } from './star-map.js';
+// Shared rule-form vocabulary (the UI package stays dependency-light; the tier rule is the same pure mapping).
+const RULE_RECALL_POSITIONS = Object.freeze(['session-assembly', 'task-before', 'topic-hit', 'this-session']);
+const RULE_RECALL_TIER_LABELS = Object.freeze({ constitution: '宪法级', large: '大规则', small: '小规则', session: '单会话' });
+function deriveRuleRecallTier(positions) {
+  if (!Array.isArray(positions) || positions.length === 0) return null;
+  if (positions.includes('this-session')) return 'session';
+  if (positions.includes('session-assembly')) return 'constitution';
+  if (positions.includes('task-before')) return 'large';
+  if (positions.includes('topic-hit')) return 'small';
+  return null;
+}
 import { UiShellError } from './errors.js';
 
 export function escapeHtml(value) {
@@ -40,6 +51,48 @@ export function renderKnowledgeTree(dto) {
   return html + '</section>';
 }
 
+export function renderRuleForm(rule = {}, options = {}) {
+  const r = rule && typeof rule === 'object' ? rule : {};
+  const recall = r.recall && typeof r.recall === 'object' ? r.recall : null;
+  const selected = new Set(Array.isArray(recall?.positions) ? recall.positions : []);
+  const proposed = r.proposedRecall && typeof r.proposedRecall === 'object' ? r.proposedRecall : null;
+  const mode = options.mode ?? (r.id ? 'edit' : 'create');
+  const tier = recall ? deriveRuleRecallTier(recall.positions) : null;
+  const editable = options.canCapture !== false && options.readOnly !== true;
+  const disabledAttr = editable ? '' : ' disabled';
+  const hasRecall = selected.size > 0 && typeof recall?.text === 'string' && recall.text.trim().length > 0;
+  const blocked = Array.isArray(r.approvalBlockedReasons) && r.approvalBlockedReasons.length > 0;
+  const canConfirm = r.state === 'draft' && options.canActivate === true && hasRecall && !blocked && typeof options.reviewer === 'string' && options.reviewer.trim().length > 0;
+  let html = '<form class="engram-rule-form" data-engram-rule-form="' + escapeHtml(mode) + '" data-engram-rule-form-id="' + escapeHtml(r.id ?? 'new') + '" aria-label="' + (mode === 'create' ? 'Add rule' : 'Edit rule draft') + '">';
+  html += '<p class="engram-meta" data-engram-rule-scope="true">' + escapeHtml(r.scope ?? '') + (r.environment ? ' · ' + escapeHtml(r.environment) : '') + '</p>';
+  html += '<label>Title <input type="text" name="title" data-engram-rule-field="title" value="' + escapeHtml(r.title ?? '') + '"' + disabledAttr + '></label>';
+  html += '<label>Rule text <textarea name="text" data-engram-rule-field="text"' + disabledAttr + '>' + escapeHtml(r.text ?? '') + '</textarea></label>';
+  html += '<fieldset data-engram-rule-positions="true"><legend>Semantic recall positions</legend>';
+  for (const position of RULE_RECALL_POSITIONS) {
+    html += '<label><input type="checkbox" name="positions" value="' + escapeHtml(position) + '" data-engram-rule-position="' + escapeHtml(position) + '"' + (selected.has(position) ? ' checked' : '') + disabledAttr + '> ' + escapeHtml(position) + '</label>';
+  }
+  html += '</fieldset>';
+  html += '<label>Recall text <textarea name="recall.text" data-engram-rule-recall-text="true"' + disabledAttr + '>' + escapeHtml(recall?.text ?? '') + '</textarea></label>';
+  html += '<p class="engram-meta" data-engram-rule-tier="' + escapeHtml(tier ?? '') + '">Derived tier (read-only): ' + escapeHtml(tier ? (RULE_RECALL_TIER_LABELS[tier] ?? tier) : 'none') + '</p>';
+  if (proposed) {
+    html += '<aside data-engram-proposed-recall="suggestion-only" data-proposed-not-effective="true"><strong>Suggestion (not a condition; not applied)</strong> <span class="engram-meta" data-engram-proposed-recall-tier="' + escapeHtml(deriveRuleRecallTier(proposed.positions) ?? '') + '">' + escapeHtml((proposed.positions ?? []).join(', ')) + '</span><p>' + escapeHtml(proposed.text ?? '') + '</p></aside>';
+  }
+  html += '<p class="engram-meta">Optional bounds: <span data-engram-rule-optional-scope="' + escapeHtml(r.scope ?? '') + '"></span></p>';
+  html += '<label>Scope <input type="text" name="scope" data-engram-rule-bound="scope" value="' + escapeHtml(r.scope ?? '') + '"' + disabledAttr + '></label>';
+  html += '<label>Environment <input type="text" name="environment" data-engram-rule-bound="environment" value="' + escapeHtml(r.environment ?? '') + '"' + disabledAttr + '></label>';
+  html += '<label>Conditional <input type="checkbox" name="conditional" data-engram-rule-bound="conditional"' + (r.conditional === true ? ' checked' : '') + disabledAttr + '></label>';
+  html += '<label>Valid from <input type="text" name="validFrom" data-engram-rule-bound="validFrom" value="' + escapeHtml(r.validFrom ?? '') + '"' + disabledAttr + '></label>';
+  html += '<label>Valid until <input type="text" name="validUntil" data-engram-rule-bound="validUntil" value="' + escapeHtml(r.validUntil ?? '') + '"' + disabledAttr + '></label>';
+  html += '<label>Reviewer <input type="text" name="reviewer" autocomplete="off" data-engram-rule-form-reviewer="true"></label>';
+  if (editable) html += '<button type="button" data-engram-rule-save="true" data-engram-rule-save-mode="' + (mode === 'create' ? 'create' : 'edit') + '" data-node-id="' + escapeHtml(r.id ?? '') + '" data-revision="' + escapeHtml(r.revision ?? '') + '">Save draft</button>';
+  if (r.state === 'draft') {
+    html += '<button type="button" data-command="rule.activate" data-engram-rule-confirm="true" data-node-id="' + escapeHtml(r.id ?? '') + '" data-revision="' + escapeHtml(r.revision ?? '') + '" data-confirmation-digest="' + escapeHtml(r.confirmationDigest ?? '') + '" data-requires-reviewer="true"' + (canConfirm ? '' : ' disabled') + '>Confirm this version</button>';
+    if (!canConfirm) html += '<p class="engram-hint" data-engram-rule-confirm-disabled="true">' + escapeHtml(blocked ? 'Resolve the recorded rule conflict before activation.' : (!hasRecall ? 'Fill recall positions and recall text before activation.' : 'Activation is unavailable until this draft can be confirmed with a reviewer.')) + '</p>';
+  }
+  html += '</form>';
+  return html;
+}
+
 function renderRuleReview(rules) {
   const items = arr(rules.items);
   const counts = rules.counts && typeof rules.counts === 'object' ? rules.counts : {};
@@ -47,9 +100,11 @@ function renderRuleReview(rules) {
   const total = rules.total ?? items.length;
   const canActivate = capabilities.canActivate === true;
   const canRetire = capabilities.canRetire === true;
+  const canCapture = capabilities.canCapture === true;
   let html = '<section class="engram-panel" data-workbench="rule-review" data-engram-rule-review="true" aria-labelledby="engram-rule-review-title"><h2 id="engram-rule-review-title">Rule review</h2>';
   const shownCount = items.length === Number(total) ? escapeHtml(total) + ' rule' + (Number(total) === 1 ? '' : 's') + ' shown' : escapeHtml(items.length) + ' of ' + escapeHtml(total) + ' rules shown';
   html += '<p class="engram-summary" data-rule-total="' + escapeHtml(total) + '" data-rule-counts-draft="' + escapeHtml(counts.draft ?? 0) + '" data-rule-counts-active="' + escapeHtml(counts.active ?? 0) + '" data-rule-counts-superseded="' + escapeHtml(counts.superseded ?? 0) + '" data-rule-counts-retired="' + escapeHtml(counts.retired ?? 0) + '">' + shownCount + ' · draft ' + escapeHtml(counts.draft ?? 0) + ' · active ' + escapeHtml(counts.active ?? 0) + ' · superseded ' + escapeHtml(counts.superseded ?? 0) + ' · retired ' + escapeHtml(counts.retired ?? 0) + '</p>';
+  if (canCapture) html += '<section data-engram-rule-create="true"><h3>Add rule</h3>' + renderRuleForm({}, { mode: 'create', canCapture: true, canActivate }) + '</section>';
   if (!items.length) return html + '<p class="engram-empty" data-engram-rules-empty="true">No rules yet.</p></section>';
   html += '<ul class="engram-card-list engram-rule-list">';
   for (const rule of items) {
@@ -80,6 +135,14 @@ function renderRuleReview(rules) {
     }
     if (actions.includes('activate') && !canActivate) html += '<p class="engram-hint" data-rule-activation-disabled="true">Activation is disabled because rule.review is off.</p>';
     if (actions.includes('retire') && !canRetire) html += '<p class="engram-hint" data-rule-retirement-disabled="true">Retirement is disabled because rule.lifecycle is off.</p>';
+    if (rule.recall) html += '<p class="engram-meta" data-rule-recall-tier="' + escapeHtml(rule.recallTier ?? '') + '">Recall tier: ' + escapeHtml(RULE_RECALL_TIER_LABELS[rule.recallTier] ?? rule.recallTier ?? 'none') + '</p>';
+    if (rule.proposedRecall) html += '<aside data-engram-rule-proposed="suggestion-only"><strong>Suggestion (not a condition; not applied)</strong> ' + escapeHtml((rule.proposedRecall.positions ?? []).join(', ')) + ' — ' + escapeHtml(rule.proposedRecall.text ?? '') + '</aside>';
+    if (Number(rule.supportCount) > 0) html += '<p class="engram-meta" data-rule-support-count="' + escapeHtml(rule.supportCount) + '">Independent supports: ' + escapeHtml(rule.supportCount) + '</p>';
+    if (arr(rule.evidence).length) html += '<ul data-rule-evidence="true">' + arr(rule.evidence).map((ev) => '<li data-stance="' + escapeHtml(ev.stance) + '">' + escapeHtml(ev.stance) + ': ' + escapeHtml(ev.excerpt ?? '') + '</li>').join('') + '</ul>';
+    if (arr(rule.conflictsWith).length) html += '<p class="engram-hint" data-rule-conflicts-with="' + escapeHtml(arr(rule.conflictsWith).join(',')) + '">Conflicts with: ' + escapeHtml(arr(rule.conflictsWith).join(', ')) + '</p>';
+    if (rule.duplicateOf) html += '<p class="engram-meta" data-rule-duplicate-of="' + escapeHtml(rule.duplicateOf) + '">Duplicate of: ' + escapeHtml(rule.duplicateOf) + '</p>';
+    if (arr(rule.approvalBlockedReasons).length) html += '<p class="engram-hint" data-rule-approval-blocked="' + escapeHtml(arr(rule.approvalBlockedReasons).join(',')) + '">Approval blocked: ' + escapeHtml(arr(rule.approvalBlockedReasons).join(', ')) + '</p>';
+    if (state === 'draft' && canCapture) html += renderRuleForm(rule, { mode: 'edit', canCapture, canActivate });
     html += '</li>';
   }
   return html + '</ul></section>';

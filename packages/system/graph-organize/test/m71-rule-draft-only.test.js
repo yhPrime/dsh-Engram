@@ -78,7 +78,12 @@ async function bootCustom(t, provider, memory = false) {
 }
 
 function confirmDraft(b, node, reviewer = 'alice') {
-  return b.pack.activate({ nodeId: node.id, expectedRevision: node.revision, reviewer, confirmationDigest: digestOf(node), actor: 'ui:inbox' });
+  let current = node;
+  if (!current.data.recall) {
+    const proposed = current.data.proposedRecall ?? { positions: ['task-before'], text: '用户补充的召回条件' };
+    current = b.pack.capture({ ...current.data, nodeId: current.id, expectedRevision: current.revision, recall: { positions: [...proposed.positions], text: proposed.text } }, { actor: 'ui:inbox', reason: 'ui:rule.capture' });
+  }
+  return b.pack.activate({ nodeId: current.id, expectedRevision: current.revision, reviewer, confirmationDigest: digestOf(current), actor: 'ui:inbox' });
 }
 
 function makeConfirmedRule(b, seq, { candidateId, canonicalKey, data = STRONG }) {
@@ -148,7 +153,7 @@ test('M7.1-G2 a forced active threshold verdict for a rule stays draft and never
   assert.deepEqual(b.pack.list({ state: 'active' }).map((node) => node.id), [old.active.id]);
   assert.deepEqual(b.pack.list({ state: 'superseded' }), []);
   const audit = b.store.all('SELECT action, decision, detail_json FROM ' + AUDIT + ' WHERE candidate_id = ? ORDER BY id', replacementId);
-  assert.deepEqual(audit.map((row) => row.action), ['threshold', 'node.create', 'governance.review']);
+  assert.deepEqual(audit.map((row) => row.action), ['threshold', 'node.create', 'rule.conflict', 'governance.review']);
   const threshold = audit.find((row) => row.action === 'threshold');
   assert.equal(threshold.decision, 'draft');
   assert.deepEqual([JSON.parse(threshold.detail_json).requestedDecision, JSON.parse(threshold.detail_json).effectiveDecision], ['active', 'draft']);
@@ -244,7 +249,7 @@ test('M7.1-G5 replay returns the existing ledger result without writes and never
 
   const active = confirmDraft(b, b.graph.getNode(nodeId));
   assert.equal(active.state, 'active');
-  assert.equal(active.revision, 2);
+  assert.equal(active.revision, 3);
   seedCandidate(b.store, seq, { candidateId: 'm71-replay-same', canonicalKey: 'rule:m71:replay', data: STRONG });
   const beforeDuplicate = snapshot();
   const duplicate = b.organizer.organizeCandidate('m71-replay-same');

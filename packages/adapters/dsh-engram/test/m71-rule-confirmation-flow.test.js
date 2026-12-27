@@ -87,8 +87,8 @@ function uiHarness(active, view, extra = {}, initialLocale = 'en') {
     commit() { for (const c of cleanups.splice(0)) c(); for (const fn of pending.splice(0)) { const c = fn(); if (typeof c === 'function') cleanups.push(c); } } };
 }
 
-function makeRule({ id = 'rule-1', state = 'draft', revision, digest = DIGEST_A, title = 'Rule title', text = 'Full rule text for review.', conditional = false, scope = 'project', environment = 'production', confirmation = null } = {}) {
-  return { id, typeId: 'rule.directive', schemaVersion: 1, state, revision: revision ?? (state === 'draft' ? 1 : 2), title, text, excerpt: text.length > 240 ? text.slice(0, 240) + '…' : text, scope, environment, conditional, validFrom: '2026-12-26T00:00:00Z', validUntil: '2027-12-26T00:00:00Z', updatedAt: '2026-12-27T00:00:00.000Z', actions: state === 'draft' ? ['activate', 'retire'] : state === 'active' ? ['retire'] : [], confirmationDigest: digest, confirmation: state === 'active' ? confirmation : null };
+function makeRule({ id = 'rule-1', state = 'draft', revision, digest = DIGEST_A, title = 'Rule title', text = 'Full rule text for review.', conditional = false, scope = 'project', environment = 'production', confirmation = null, recall = { positions: ['task-before'], text: 'Before answering, recall this rule.' } } = {}) {
+  return { id, typeId: 'rule.directive', schemaVersion: 2, state, revision: revision ?? (state === 'draft' ? 1 : 2), title, text, excerpt: text.length > 240 ? text.slice(0, 240) + '…' : text, scope, environment, conditional, validFrom: '2026-12-26T00:00:00Z', validUntil: '2027-12-26T00:00:00Z', updatedAt: '2026-12-27T00:00:00.000Z', actions: state === 'draft' ? ['activate', 'retire'] : state === 'active' ? ['retire'] : [], confirmationDigest: digest, confirmation: state === 'active' ? confirmation : null, recall: state === 'draft' || state === 'active' ? recall : null, recallTier: state === 'draft' || state === 'active' ? 'large' : null, proposedRecall: null, evidence: [], supportCount: 0, conflictsWith: [], duplicateOf: null, origin: 'user-manual', approvalBlockedReasons: [] };
 }
 function makeView(items, capabilities = { canActivate: true, canRetire: true }) {
   const counts = { draft: 0, active: 0, superseded: 0, retired: 0 }; for (const item of items) counts[item.state] += 1;
@@ -106,8 +106,12 @@ test('real runtime L1 auto path lands in draft only; HTTP inbox exposes rules di
   seedRuleCandidate(store, 1, { candidateId: 'm71b-real', data, canonicalKey: 'rule:m71b:real' });
   const report = rt.services.graphOrganize.organize({ limit: 10 });
   assert.equal(report.status, 'ok'); assert.equal(report.active, 0); assert.equal(report.draft, 1);
-  const node = rt.services.gamGraph.getNode('auto:m71b-real'); assert.ok(node); assert.equal(node.state, 'draft'); assert.equal(node.typeId, 'rule.directive');
+  let node = rt.services.gamGraph.getNode('auto:m71b-real'); assert.ok(node); assert.equal(node.state, 'draft'); assert.equal(node.typeId, 'rule.directive');
+  assert.equal(Object.hasOwn(node.data, 'recall'), false, 'auto candidate never persists effective recall');
+  assert.deepEqual(node.data.proposedRecall, data.recall);
   assert.equal(rt.services.disclosureGate.find(token).results.length, 0, 'draft must not become recallable before confirmation');
+  node = rt.services.rulePack.capture({ ...node.data, nodeId: node.id, expectedRevision: node.revision, recall: data.recall }, { actor: 'ui:inbox', reason: 'ui:rule.capture' });
+  assert.equal(node.state, 'draft'); assert.deepEqual(node.data.recall, data.recall);
   const digest = ruleConfirmationDigest({ typeId: node.typeId, schemaVersion: node.schemaVersion, data: node.data });
   const viewRoute = createViewResource({ getRuntime: async () => rt });
   const getView = async (name) => { const res = await viewRoute(new Request('http://local' + ENGRAM_VIEW_PATH + '?name=' + name)); assert.equal(res.status, 200); return (await res.json()).view; };

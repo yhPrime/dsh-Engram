@@ -6,6 +6,7 @@ import {
   RULE_CONFIRMATION_KIND, RULE_CONFIRMATION_VERSION, RULE_CONFIRMATION_ACTION, RULE_RECALL_POSITIONS,
 } from 'engram-contracts';
 import { claimRuleCandidates, classifyRuleClaim } from './claim-extractor.js';
+import { ruleOpenDraftConflict } from './rule-governance.js';
 import {
   RULE_RECALL_TEXT_MAX, RULE_RECALL_SESSION_ID_MAX, ruleRecallDraftIssue, ruleRecallIssue,
   proposedRecallIssue, validRuleRecallSessionId,
@@ -310,17 +311,32 @@ export class RulePack {
     this.#requireFeature('rule.capture');
     if (!isPlainObject(input)) throw new RulePackError('RULE_INVALID', 'capture input must be an object');
     input = { ...input };
+    const trusted = isPlainObject(context) ? context : null;
+    const hasNode = hasOwn(input, 'nodeId') || hasOwn(input, 'expectedRevision');
+    if (hasNode) {
+      if (!text(input.nodeId) || !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 1) {
+        throw new RulePackError('RULE_INVALID', 'draft edit requires nodeId and a positive expectedRevision');
+      }
+    }
+    const allowDuplicateDraft = input.allowDuplicateDraft === true;
+    if (hasOwn(input, 'allowDuplicateDraft') && typeof input.allowDuplicateDraft !== 'boolean') {
+      throw new RulePackError('RULE_INVALID', 'allowDuplicateDraft must be boolean when present');
+    }
     const data = {};
+    const controlFields = new Set(['actor', 'reason', 'nodeId', 'expectedRevision', 'allowDuplicateDraft']);
     for (const key of Object.keys(input)) {
-      if (key === 'actor' || key === 'reason') continue;
+      if (controlFields.has(key)) continue;
       if (!DATA_FIELDS.has(key)) throw new RulePackError('WRITE_VALIDATION_FAILED', `data does not satisfy ${RULE_TYPE_ID}@${RULE_SCHEMA_VERSION}`, { issues: [`data.${key} is not allowed`] });
       if (input[key] !== undefined) data[key] = input[key];
+    }
+    if (hasNode && (!hasOwn(data, 'recall') || !hasOwn(data, 'title') || !hasOwn(data, 'text'))) {
+      throw new RulePackError('RULE_INVALID', 'draft edit must include the complete title, text and recall fields');
     }
     if (hasOwn(data, 'recall')) {
       const issue = ruleRecallDraftIssue(data.recall);
       if (issue !== null) throw new RulePackError('RULE_RECALL_INVALID', issue);
       if (data.recall.positions.includes('this-session')) {
-        const sessionId = isPlainObject(context) ? context.sessionId : undefined;
+        const sessionId = trusted ? trusted.sessionId : undefined;
         if (!validRuleRecallSessionId(sessionId)) throw new RulePackError('RULE_RECALL_INVALID', 'a trusted non-blank sessionId (max 256 code points, no control characters) is required for this-session recall');
         data.recall = { ...data.recall, sessionId };
       }
@@ -333,9 +349,29 @@ export class RulePack {
     }
     const invalidValidity = validityIssue(data);
     if (invalidValidity !== null) throw new RulePackError('RULE_INVALID', invalidValidity);
-    return this.#gate.submit({
-      kind: 'node.create', typeId: RULE_TYPE_ID, schemaVersion: RULE_SCHEMA_VERSION, data,
-      actor: input.actor ?? 'rule-pack', reason: input.reason ?? null,
+    const actor = trusted && text(trusted.actor) ? trusted.actor : (input.actor ?? 'rule-pack');
+    const reason = trusted && typeof trusted.reason === 'string' && trusted.reason.trim().length > 0 ? trusted.reason : (input.reason ?? null);
+    if (hasNode) {
+      const node = this.#ruleNode(input.nodeId);
+      if (node.schemaVersion !== RULE_SCHEMA_VERSION || node.state !== 'draft') {
+        throw new RulePackError('RULE_STATE_INVALID', 'only a @2 draft can be edited through capture', { from: node.state, schemaVersion: node.schemaVersion });
+      }
+      if (node.revision !== input.expectedRevision) {
+        throw new RulePackError('RULE_CONFIRMATION_STALE', 'draft revision no longer matches the edited revision', { reason: 'revision', current: node.revision, expected: input.expectedRevision });
+      }
+      return this.#gate.submit({ kind: 'node.revise', nodeId: node.id, expectedRevision: input.expectedRevision, data, actor, reason });
+    }
+    const openNodes = this.#graph.listNodes({ typeId: RULE_TYPE_ID });
+    const duplicate = ruleOpenDraftConflict(openNodes, data);
+    if (duplicate && !allowDuplicateDraft) {
+      throw new RulePackError('RULE_DUPLICATE_TOPIC', 'an open draft already exists for this rule topic', { existingId: duplicate.existingId, title: duplicate.title, revision: duplicate.revision });
+    }
+    return this.#store.transaction(() => {
+      const created = this.#gate.submit({ kind: 'node.create', typeId: RULE_TYPE_ID, schemaVersion: RULE_SCHEMA_VERSION, data, actor, reason });
+      if (duplicate) {
+        this.#gate.submit({ kind: 'edge.create', fromId: created.id, relation: 'duplicate-of', toId: duplicate.existingId, actor, reason });
+      }
+      return created;
     });
   }
 
@@ -419,6 +455,19 @@ export class RulePack {
       }
       if (currentDigest !== suppliedDigest) {
         throw new RulePackError('RULE_CONFIRMATION_STALE', 'rule content no longer matches the reviewed confirmationDigest', { reason: 'digest' });
+      }
+      const conflictNodeIds = [];
+      if (typeof this.#graph.listEdges === 'function') {
+        for (const edge of this.#graph.listEdges({})) {
+          if (!edge || edge.relation !== 'conflicts-with') continue;
+          const other = edge.fromId === node.id ? edge.toId : (edge.toId === node.id ? edge.fromId : null);
+          if (!other || other === node.id) continue;
+          const peer = this.#graph.getNode(other);
+          if (peer && !['retired', 'superseded', 'rejected', 'expired'].includes(peer.state) && !conflictNodeIds.includes(other)) conflictNodeIds.push(other);
+        }
+      }
+      if (conflictNodeIds.length > 0) {
+        throw new RulePackError('RULE_CONFLICT_UNRESOLVED', 'resolve the rule conflict family before activation', { conflictNodeIds });
       }
       this.#governance.recordReview({
         id: reviewId, nodeId: node.id, decision: 'approve', reviewer: input.reviewer,

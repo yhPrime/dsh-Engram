@@ -1,7 +1,7 @@
 // plan: K7a read-only View API. It composes DTOs from graph/governance/feature switches only;
 // it never writes GAM or any structured store and never returns skill bodies.
 import { createHash } from 'node:crypto';
-import { ruleConfirmationDigest, readRuleActivationConfirmation, deriveRuleRecallTier } from 'engram-contracts';
+import { ruleConfirmationDigest, readRuleActivationConfirmation, deriveRuleRecallTier, RULE_RECALL_TIER_LABELS } from 'engram-contracts';
 
 export class ViewApiError extends Error {
   constructor(code, message, details) {
@@ -217,11 +217,25 @@ export class ViewApi {
         }
       } catch { reviewsByNode = new Map(); }
     }
+    const ruleById = new Map(ruleNodes.map((node) => [node.id, node]));
+    const ruleEdges = this.#graph.listEdges({});
+    const terminalPeer = (id) => { const peer = ruleById.get(id); return !peer || ['retired', 'superseded', 'rejected', 'expired'].includes(peer.state); };
+    const revisionCache = new Map();
+    const firstRevision = (node) => {
+      if (!revisionCache.has(node.id)) {
+        let rows = [];
+        try { if (typeof this.#graph.listRevisions === 'function') rows = this.#graph.listRevisions(node.id); } catch { rows = []; }
+        rows = Array.isArray(rows) ? rows : [];
+        revisionCache.set(node.id, [...rows].sort((a, b) => Number(a.revision) - Number(b.revision))[0] ?? null);
+      }
+      return revisionCache.get(node.id);
+    };
     const ruleRows = ruleNodes.map((node) => {
       const d = node.data ?? {};
       const textValue = typeof d.text === 'string' ? d.text : '';
       const titleValue = typeof d.title === 'string' ? d.title : titleOf(node);
       const nullable = (value) => typeof value === 'string' ? value : null;
+      const cloneOrNull = (value) => value === undefined ? null : JSON.parse(JSON.stringify(value));
       const state = node.state;
       const confirmationDigest = ruleConfirmationDigest({ typeId: node.typeId, schemaVersion: node.schemaVersion, data: node.data });
       let confirmation = null;
@@ -238,13 +252,30 @@ export class ViewApi {
           break;
         }
       }
-      return { id: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state, revision: node.revision, title: titleValue, text: textValue, excerpt: excerptOf(textValue), scope: nullable(d.scope), environment: nullable(d.environment), conditional: d.conditional === true, validFrom: nullable(d.validFrom), validUntil: nullable(d.validUntil), updatedAt: node.updatedAt ?? null, actions: [...(RULE_ACTIONS.get(state) ?? [])], confirmationDigest, confirmation };
+      const recall = d.recall && typeof d.recall === 'object' ? cloneOrNull(d.recall) : null;
+      const proposedRecall = d.proposedRecall && typeof d.proposedRecall === 'object' ? cloneOrNull(d.proposedRecall) : null;
+      const recallTier = recall && Array.isArray(recall.positions) ? deriveRuleRecallTier(recall.positions) : null;
+      const proposedTier = proposedRecall && Array.isArray(proposedRecall.positions) ? deriveRuleRecallTier(proposedRecall.positions) : null;
+      const evidenceRows = (evidenceByNode.get(node.id) ?? []).map((row) => ({ id: row.id, sourceId: row.sourceId, stance: row.stance, excerpt: row.excerpt ?? null, independenceKey: row.independenceKey ?? null, actor: row.actor ?? null, createdAt: row.createdAt }));
+      const supportCount = new Set(evidenceRows.filter((row) => row.stance === 'supports' && typeof row.independenceKey === 'string' && row.independenceKey.trim().length > 0).map((row) => row.independenceKey.trim())).size;
+      const conflictsWith = [...new Set(ruleEdges.filter((edge) => edge.relation === 'conflicts-with' && (edge.fromId === node.id || edge.toId === node.id)).map((edge) => edge.fromId === node.id ? edge.toId : edge.fromId).filter((id) => id !== node.id && !terminalPeer(id)))].sort();
+      const duplicatePeer = ruleEdges.find((edge) => edge.relation === 'duplicate-of' && ((edge.fromId === node.id && !terminalPeer(edge.toId)) || (edge.toId === node.id && !terminalPeer(edge.fromId))));
+      const duplicateOf = duplicatePeer ? (duplicatePeer.fromId === node.id ? duplicatePeer.toId : duplicatePeer.fromId) : null;
+      const first = firstRevision(node);
+      let origin = 'legacy';
+      if (node.schemaVersion === 2) {
+        const actor = typeof first?.actor === 'string' ? first.actor : '';
+        const reason = typeof first?.reason === 'string' ? first.reason : '';
+        if (actor === 'ui:inbox' || reason === 'ui:rule.capture') origin = 'user-manual';
+        else if (actor === 'graph-organize' || reason.startsWith('auto-governor:')) origin = 'auto';
+      }
+      return { id: node.id, typeId: node.typeId, schemaVersion: node.schemaVersion, state, revision: node.revision, title: titleValue, text: textValue, excerpt: excerptOf(textValue), scope: nullable(d.scope), environment: nullable(d.environment), conditional: d.conditional === true, validFrom: nullable(d.validFrom), validUntil: nullable(d.validUntil), updatedAt: node.updatedAt ?? null, actions: [...(RULE_ACTIONS.get(state) ?? [])], confirmationDigest, confirmation, recall, proposedRecall, recallTier, proposedRecallTier: proposedTier ? (RULE_RECALL_TIER_LABELS[proposedTier] ?? proposedTier) : null, evidence: evidenceRows, supportCount, conflictsWith, duplicateOf, origin, approvalBlockedReasons: state === 'draft' && conflictsWith.length > 0 ? ['unresolved-conflict'] : [] };
     });
     ruleRows.sort((a, b) => (RULE_STATE_RANK.get(a.state) ?? RULE_STATES.length) - (RULE_STATE_RANK.get(b.state) ?? RULE_STATES.length) || String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const filteredRules = c.ruleState === undefined ? ruleRows : ruleRows.filter((rule) => rule.state === c.ruleState);
     const ruleSnapshot = this.#switches.snapshot();
     const ruleCapability = (id) => { const entry = ruleSnapshot.find((candidate) => candidate.id === id); return entry !== undefined && entry.enabled === true; };
-    const rules = { total: filteredRules.length, counts: ruleCounts, state: c.ruleState ?? null, items: filteredRules.slice(0, ruleLimit), capabilities: { canActivate: ruleCapability('rule.review'), canRetire: ruleCapability('rule.lifecycle') } };
+    const rules = { total: filteredRules.length, counts: ruleCounts, state: c.ruleState ?? null, items: filteredRules.slice(0, ruleLimit), capabilities: { canActivate: ruleCapability('rule.review'), canRetire: ruleCapability('rule.lifecycle'), canCapture: ruleCapability('rule.capture') && ruleCapability('rule.pack') } };
     return { generatedAt: this.#stamp(), total: sorted.length, items: sorted.slice(0, limit), experience: { total: orderedExperiences.length, items: orderedExperiences.slice(0, limit), sources }, rules };
   }
 

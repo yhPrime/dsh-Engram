@@ -212,7 +212,7 @@ function featureKnownAndEnabled(switches, id) {
   try { return switches.isEnabled(id); }
   catch (error) { if (error && error.code === 'SWITCH_UNKNOWN') return true; throw error; }
 }
-export function createCommandHandler({ getRuntime, external = null }) {
+export function createCommandHandler({ getRuntime, external = null, getTrustedSessionId = null }) {
   return async (req, res) => {
     if (req.method !== 'POST') { res.setHeader?.('allow', 'POST'); res.writeHead(405, JSON_HEADERS); res.end(JSON.stringify({ ok: false, error: 'ENGRAM_COMMAND_METHOD_NOT_ALLOWED' })); return; }
     if (!String(req.headers?.['content-type'] || '').toLowerCase().startsWith('application/json')) { send(null, res, 415, { ok: false, error: 'ENGRAM_COMMAND_JSON_REQUIRED' }); return; }
@@ -234,14 +234,25 @@ export function createCommandHandler({ getRuntime, external = null }) {
         result = executeExternalSkillCommand({ external, runtime: rt, action: body.action, input: body.input ?? {} });
       } else {
         // The channel attribution is injected by the trusted host adapter, never read from the browser body.
-        const actor = body.action === 'rule.activate' || body.action === 'rule.retire' ? 'ui:inbox' : 'ui:skill-manager';
-        result = rt.services.commandApi.execute(body.action, body.input ?? {}, { actor });
+        const isRuleAction = body.action === 'rule.activate' || body.action === 'rule.retire' || body.action === 'rule.capture';
+        const actor = isRuleAction ? 'ui:inbox' : 'ui:skill-manager';
+        const context = { actor };
+        if (body.action === 'rule.capture') {
+          context.reason = 'ui:rule.capture';
+          if (typeof getTrustedSessionId === 'function') {
+            const trustedSessionId = await getTrustedSessionId(req);
+            if (trustedSessionId !== undefined && trustedSessionId !== null) context.sessionId = trustedSessionId;
+          }
+        }
+        result = rt.services.commandApi.execute(body.action, body.input ?? {}, context);
       }
       send(null, res, 200, { ok: true, result });
     } catch (error) {
       const code = error && typeof error.code === 'string' ? error.code : null;
       const errorDetails = error && error.details && typeof error.details === 'object' ? error.details : {};
-      if (code === 'RULE_CONFIRMATION_REQUIRED' || code === 'RULE_CONFIRMATION_INVALID' || code === 'RULE_REVIEW_REQUIRED' || code === 'RULE_INVALID') send(null, res, 400, { ok: false, error: code });
+      if (code === 'RULE_CONFIRMATION_REQUIRED' || code === 'RULE_CONFIRMATION_INVALID' || code === 'RULE_REVIEW_REQUIRED' || code === 'RULE_INVALID' || code === 'RULE_RECALL_INVALID' || code === 'RULE_RECALL_REQUIRED' || code === 'COMMAND_CAPTURE_CONTEXT_REQUIRED' || code === 'WRITE_VALIDATION_FAILED') send(null, res, 400, { ok: false, error: code });
+      else if (code === 'RULE_CONFLICT_UNRESOLVED') send(null, res, 409, { ok: false, error: code, details: { conflictNodeIds: Array.isArray(errorDetails.conflictNodeIds) ? errorDetails.conflictNodeIds.filter((id) => typeof id === 'string').slice(0, 100) : [] } });
+      else if (code === 'RULE_DUPLICATE_TOPIC') send(null, res, 409, { ok: false, error: code, details: { existingId: typeof errorDetails.existingId === 'string' ? errorDetails.existingId : null, title: typeof errorDetails.title === 'string' ? errorDetails.title : null, revision: errorDetails.revision ?? null } });
       else if (code === 'RULE_CONFIRMATION_STALE' || code === 'RULE_CONFIRMATION_CONFLICT' || code === 'RULE_STATE_INVALID' || code === 'RULE_FEATURE_DISABLED' || code === 'RULE_WRONG_TYPE' || code === 'WRITE_REVISION_CONFLICT' || code === 'WRITE_TRANSITION_DENIED') send(null, res, 409, { ok: false, error: code });
       else if (code === 'RULE_NODE_NOT_FOUND') send(null, res, 404, { ok: false, error: code });
       else if (code === 'SKILL_IMPORT_INVALID') send(null, res, 422, { ok: false, error: code, details: { diagnostics: safeImportDiagnostics(errorDetails.diagnostics) } });

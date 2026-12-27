@@ -1,5 +1,9 @@
 // Public Rule Pack surface.
 export {
+  RULE_GOVERNANCE_POLICY_VERSION, RULE_SYSTEM_PROPOSAL_COOLDOWN_MS, normalizeRuleTopicText,
+  ruleTopicKey, ruleOpenDraftConflict, ruleProposalCooldown, ruleProposalTierProtected,
+} from './rule-governance.js';
+export {
   RulePack, RulePackError, RULE_TYPE_ID, RULE_SCHEMA_VERSION, RULE_LEGACY_SCHEMA_VERSION,
   RULE_SUPPORTED_SCHEMA_VERSIONS, RULE_TYPE_DEFINITION, RULE_LEGACY_TYPE_DEFINITION,
   RULE_SWITCHES, RULE_GATE_POLICY_VERSION,

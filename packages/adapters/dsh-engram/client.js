@@ -399,6 +399,8 @@ window.__ModuleLoader__.load({
     Object.assign(messages.zh, {"studio.template":"填入本地示例模板","studio.template.hint":"只在当前编辑器内填入示例模板，不是导入，不访问网络。","studio.filter.deprecated":"已弃用","studio.filter.retired":"回收站","studio.empty.deprecated":"没有已弃用的技能。已弃用技能不参与检索与注入，可修订重审或移入回收站。","studio.empty.retired":"回收站为空。回收站不删除内容与历史，恢复后回到待审草案。","studio.notice.deprecated":"已弃用技能不参与检索与注入；修订可回到待审草案，退役后进入回收站。","studio.notice.retired":"回收站不删除内容与历史；恢复后回到待审草案，仍需复核人重新批准启用。","studio.source.sleep":"睡后整理","studio.source.local":"手工新建或历史本地草案","studio.source.fork":"从外部技能复制","studio.source.import":"从文件导入","studio.origin.summary.local":"首次来源：手工新建或历史本地草案","studio.origin.summary.fork":"首次来源：从外部技能复制 · {source}","studio.origin.summary.import":"首次来源：从文件导入 · {filename}","studio.origin.latest":"后续修订 #{revision} · {time} · {actor}{reason}","studio.origin.local":"手工新建或历史本地草案。","studio.origin.fork":"从外部技能 {id} 复制","studio.origin.import":"从文件 {filename} 导入 · 源 sha256 {hash}","studio.origin.sleepMeta":"来源 {source} · 批次 {batch} · 条目 #{item} · {time}","studio.sleep.statusLine":"条目状态：{status}","studio.sleep.status.created":"本条创建","studio.sleep.status.duplicate":"重复命中指向已有草案","studio.sleep.status.failed":"提取失败","studio.sleep.status.unknown":"未知","studio.evidence.none":"未记录原文引用。","reviewer.scope":"复核人（署名，非登录身份验证）· 本会话沿用","studio.reviewer.disclaimer":"复核人为用户署名，并非已验证的登录身份。","studio.detail.tab.body":"正文","studio.detail.tab.files":"文件（{count}）","studio.detail.tab.records":"记录","studio.files.count":"{count} 个文件","studio.files.readonly":"只读 · 不会执行","studio.files.loading":"正在读取文件…","studio.files.select":"选择一个文件查看只读预览。","studio.files.retry":"重试","studio.files.role.document":"技能文档","studio.files.role.script":"脚本","studio.files.role.reference":"参考文件","studio.files.role.other":"文件","studio.files.error.notFound":"当前版本的清单中没有这个文件。","studio.files.error.notText":"该文件是二进制或非 UTF-8 文本，只显示大小与摘要。","studio.files.error.tooLarge":"该文件超过 256 KiB 文本预览上限，未加载正文。","studio.files.error.corrupt":"该文件与清单中的摘要/大小不一致，未显示内容。","studio.files.error.unknown":"无法预览该文件：{code}","studio.import.open":"导入 SKILL.md","studio.import.title":"导入 SKILL.md 为草案","studio.import.tab.file":"选择文件","studio.import.tab.paste":"粘贴内容","studio.import.lead":"只导入这一个 Markdown 文件为草案；不执行其中命令，不抓取正文链接。","studio.import.fileHint":"只读取所选文件的字节，本机路径不发送，不执行其中命令。","studio.import.fileOnly":"仅支持单个 SKILL.md；目录、多文件、压缩包、图片和二进制资源不在 P0 范围。","studio.import.choose":"选择单个 .md 文件","studio.import.pasteLabel":"SKILL.md 内容","studio.import.pastePlaceholder":"粘贴带 frontmatter 的 SKILL.md 文档","studio.import.filename":"文件名（仅显示与诊断，不用于读写路径）","studio.import.filenamePlaceholder":"SKILL.md","studio.import.boundary":"只导入这一个 Markdown，不抓正文链接/目录/脚本；服务端严格校验并规范化 frontmatter；导入后是待审草案。","studio.import.submit":"导入为草案","studio.import.close":"关闭","studio.import.success":"已导入为新的待审草案。","studio.import.disabled":"导入已被控制台中的 skill.import 开关停用。","studio.import.diagnostics":"诊断","studio.import.duplicate":"相同内容已存在：{name}（{state}，修订 {revision}）。","studio.import.openExisting":"打开已有技能","studio.import.warnings":"导入提示","studio.import.dismiss":"关闭提示","studio.import.tooLargeLocal":"解码后 {size} 字节，超过 40960 字节导入上限；未发送任何数据。","studio.import.requestTooLarge":"请求超过 64 KiB 路由上限，未发送任何数据。","studio.import.fileRead":"无法读取所选文件字节。","studio.import.empty":"请先选择文件或粘贴 SKILL.md 内容。","studio.import.discardPrompt":"导入内容尚未提交，确定放弃吗？","studio.import.discard":"放弃","studio.import.keep":"继续编辑","studio.import.bytes":"{size} 字节","studio.import.tooManyFiles":"只能选择一个 .md 文件。","studio.import.notMarkdown":"仅接受 .md 文件。","studio.import.failed":"导入失败：{code}","studio.external.status.missing":"缺失","studio.external.needAttention":"需要处理","studio.external.diagnostics":"来源根诊断","studio.external.invalidEntries":"无效技能","studio.external.missingEntries":"缺失技能","studio.external.missingNote":"先前索引过、本次扫描未找到；仅只读展示，不可操作。","studio.external.roots":"来源根（越靠前优先级越高）","studio.external.rootChip":"来源根 #{index} · {priority}","studio.external.priority.highest":"最高优先级","studio.external.priority.lower":"较低优先级","studio.external.kind":"类型","studio.external.displayPath":"显示路径","studio.external.root":"来源根","studio.external.digest":"摘要","studio.external.effective":"生效","studio.external.flags":"能力标记","studio.external.flagsValue":"模型 {model} · 用户 {user}","studio.external.shadowedBy":"被 {name}（{id}）遮蔽；同名时来源根靠前者优先。可选择“优先此项”调整优先级。","studio.external.shadowedUnknown":"被未知条目（{id}）遮蔽。","studio.external.changedNote":"内容较上次索引已变，当前不可生效；接受变更后更新基线。","studio.external.disabledConfig":"已被配置禁用。","studio.external.disabledOverlay":"已在覆盖层禁用。","studio.external.switchOff":"外部技能已被控制台 skill.external 开关停用；仍可查看只读诊断，动作不可用。","studio.external.overlayOff":"覆盖层动作已被 skill.external.overlay 停用。","studio.external.forkOff":"复制为草稿已被 skill.external.fork 停用。","studio.external.showFullDigest":"展开完整摘要","studio.external.diagnosticLine":"{code} · 来源根 #{rootIndex} · {path}","studio.external.error":"错误"});
     Object.assign(messages.en, {"inbox.tab.rules":"Rules ({count})","inbox.rules.heading":"Rules","inbox.rules.empty":"No rules yet.","inbox.rules.detailUnavailable":"Rule details are unavailable for this draft. Refresh the inbox before confirming; no activation is offered from a summary.","inbox.rules.pendingHint":"Open this exact rule version in the Rules tab to review its full text and confirmation digest.","inbox.rules.openReview":"Open rules review","inbox.rules.digestLabel":"Confirmation digest","inbox.rules.conditional":"Conditional rule","inbox.rules.unconditional":"Unconditional rule","inbox.rules.scope":"Scope: {scope}","inbox.rules.environment":"Environment: {environment}","inbox.rules.valid":"Valid: {from} → {until}","inbox.rules.confirmedBy":"Confirmed by {reviewer} at {time} (draft rev {revision})","inbox.rules.confirmationNone":"No verified user confirmation is recorded for this active rule.","inbox.rules.openConfirm":"Review and confirm this version","inbox.rules.activationDisabled":"Activation is unavailable because rule.review is off.","inbox.rules.retirementDisabled":"Retirement is unavailable because rule.lifecycle is off.","inbox.rules.retire":"Retire rule","inbox.rules.cancel":"Cancel","inbox.rules.truncated":"Showing {shown} of {total} rules.","inbox.rules.confirm.title":"Confirm this version","inbox.rules.confirm.summary":"“{title}” · revision {revision} · digest {digest}…","inbox.rules.confirm.consequence":"Confirming makes this exact version active. Later edits or retirement remain in your hands.","inbox.rules.confirm.accept":"Confirm this version","inbox.rules.retire.title":"Retire this rule?","inbox.rules.retire.consequence":"Retiring removes this rule from active use. It stays in history with this state change.","inbox.rules.retire.accept":"Confirm retirement","inbox.rules.error.stale":"This rule content or revision has changed. Nothing was activated; refresh and review again.","inbox.rules.error.conflict":"This version was already handled by another confirmation. Nothing changed.","inbox.rules.error.required":"The confirmation details are missing or invalid. Nothing changed.","inbox.rules.error.featureOff":"A required rule feature is disabled. Nothing changed.","inbox.rules.error.state":"This rule state changed. Refresh and review again.","inbox.rules.error.generic":"The rule action did not complete ({code}). The rule state is unchanged."});
     Object.assign(messages.zh, {"inbox.tab.rules":"规则（{count}）","inbox.rules.heading":"规则","inbox.rules.empty":"暂无规则。","inbox.rules.detailUnavailable":"此草案的规则详情不可用。请刷新复核台后重新核对；摘要里的内容不能用于确认生效。","inbox.rules.pendingHint":"请在「规则」标签打开这个确切版本，对照完整正文与确认摘要。","inbox.rules.openReview":"打开规则复核","inbox.rules.digestLabel":"确认摘要","inbox.rules.conditional":"有条件规则","inbox.rules.unconditional":"无条件规则","inbox.rules.scope":"范围：{scope}","inbox.rules.environment":"环境：{environment}","inbox.rules.valid":"有效期：{from} → {until}","inbox.rules.confirmedBy":"已由 {reviewer} 于 {time} 确认（草案修订 {revision}）","inbox.rules.confirmationNone":"这条 active 规则没有可核实的用户确认记录。","inbox.rules.openConfirm":"复核并确认此版","inbox.rules.activationDisabled":"rule.review 开关关闭，不能确认生效。","inbox.rules.retirementDisabled":"rule.lifecycle 开关关闭，不能退役。","inbox.rules.retire":"退役规则","inbox.rules.cancel":"取消","inbox.rules.truncated":"仅显示 {shown} / {total} 条规则。","inbox.rules.confirm.title":"确认此版生效","inbox.rules.confirm.summary":"“{title}” · 修订 {revision} · 摘要 {digest}…","inbox.rules.confirm.consequence":"确认后，这一确切版本进入 active。此后的修改或退役仍由你操作。","inbox.rules.confirm.accept":"确认此版生效","inbox.rules.retire.title":"确认退役这条规则？","inbox.rules.retire.consequence":"退役后此规则不再生效，历史中保留这次状态变化。","inbox.rules.retire.accept":"确认退役","inbox.rules.error.stale":"此规则内容或修订已变化，本次未生效；请刷新后重新核对。","inbox.rules.error.conflict":"此版本已由另一份确认处理，本次未生效。","inbox.rules.error.required":"确认信息缺失或无效，本次未生效。","inbox.rules.error.featureOff":"所需规则功能开关已关闭，本次未生效。","inbox.rules.error.state":"此规则状态已变化，请刷新后重新核对。","inbox.rules.error.generic":"规则操作未完成（{code}）；规则状态未改变。"});
+    Object.assign(messages.en, {"inbox.capture.new":"Add rule","inbox.capture.editTitle":"Edit rule draft","inbox.capture.title":"Add rule","inbox.capture.save":"Save draft","inbox.capture.saveEdit":"Save draft changes","inbox.capture.edit":"Edit recall and text","inbox.capture.proposed":"Suggestion (not a condition; not applied)","inbox.capture.noRecall":"No effective recall condition yet. Saving a rule draft does not activate it.","inbox.capture.conflicts":"Conflicts with: {ids}","inbox.capture.blocked":"Activation is blocked until the recorded conflict is resolved.","inbox.capture.ineligible":"Activation is unavailable until this draft has a valid recall condition and no unresolved conflict.","inbox.capture.duplicate":"A draft for this topic already exists ({title}). Add to it or create a separate marked draft.","inbox.capture.duplicateExisting":"Supplement the existing draft","inbox.capture.duplicateCreate":"Create separately and mark","inbox.rules.error.recall":"A valid semantic recall condition is required before activation. Nothing was activated.","inbox.rules.error.conflictUnresolved":"Resolve the conflict family before activating this rule.","inbox.rules.error.duplicate":"An open draft already exists for this topic. Choose to edit it or explicitly create another."});
+    Object.assign(messages.zh, {"inbox.capture.new":"新增规则","inbox.capture.editTitle":"编辑规则草稿","inbox.capture.title":"新增规则","inbox.capture.save":"保存草稿","inbox.capture.saveEdit":"保存草稿修改","inbox.capture.edit":"编辑正文和召回条件","inbox.capture.proposed":"建议（不是条件，未生效）","inbox.capture.noRecall":"还没有有效召回条件。保存规则草稿不会使它生效。","inbox.capture.conflicts":"冲突族：{ids}","inbox.capture.blocked":"存在未裁冲突，解决前不能确认生效。","inbox.capture.ineligible":"需先填写有效召回条件并解决未裁冲突，才能确认生效。","inbox.capture.duplicate":"此主题已有草稿（{title}）。请选择补充已有，或明确另建并标记。","inbox.capture.duplicateExisting":"补充已有提案","inbox.capture.duplicateCreate":"仍另建并标记","inbox.rules.error.recall":"激活前必须填写有效的语义召回条件；本次未生效。","inbox.rules.error.conflictUnresolved":"此规则存在未裁冲突，解决前不能确认生效。","inbox.rules.error.duplicate":"此主题已有未关闭草稿，请选择补充已有或明确另建。"});
     let localeRuntime = null;
     const fallback = (key, params) => interpolate(Object.prototype.hasOwnProperty.call(messages.en, key) ? messages.en[key] : key, params);
     let tr = fallback;
@@ -2592,9 +2594,24 @@ window.__ModuleLoader__.load({
       if (value === 'RULE_CONFIRMATION_REQUIRED' || value === 'RULE_CONFIRMATION_INVALID' || value === 'RULE_REVIEW_REQUIRED' || value === 'RULE_INVALID' || value === 'COMMAND_INVALID') return tr('inbox.rules.error.required');
       if (value === 'RULE_FEATURE_DISABLED' || value === 'COMMAND_FEATURE_DISABLED') return tr('inbox.rules.error.featureOff');
       if (value === 'RULE_STATE_INVALID' || value === 'WRITE_TRANSITION_DENIED') return tr('inbox.rules.error.state');
+      if (value === 'RULE_RECALL_REQUIRED' || value === 'RULE_RECALL_INVALID') return tr('inbox.rules.error.recall');
+      if (value === 'RULE_CONFLICT_UNRESOLVED') return tr('inbox.rules.error.conflictUnresolved');
+      if (value === 'RULE_DUPLICATE_TOPIC') return tr('inbox.rules.error.duplicate');
       return tr('inbox.rules.error.generic', { code: value || 'UNKNOWN' });
     }
 
+    const RULE_FORM_POSITIONS = ['session-assembly', 'task-before', 'topic-hit', 'this-session'];
+    const RULE_TIER_LABELS = { constitution: '宪法级', large: '大规则', small: '小规则', session: '单会话' };
+    function ruleTierForPositions(positions) {
+      if (!Array.isArray(positions) || positions.length === 0) return null;
+      if (positions.includes('this-session')) return 'session';
+      if (positions.includes('session-assembly')) return 'constitution';
+      if (positions.includes('task-before')) return 'large';
+      if (positions.includes('topic-hit')) return 'small';
+      return null;
+    }
+    function emptyRuleForm() { return { title: '', text: '', positions: [], recallText: '', scope: '', environment: '', conditional: false, validFrom: '', validUntil: '', nodeId: null, expectedRevision: null }; }
+    function ruleRecallComplete(rule) { return Boolean(rule && rule.recall && Array.isArray(rule.recall.positions) && rule.recall.positions.length > 0 && typeof rule.recall.text === 'string' && rule.recall.text.trim().length > 0); }
     function InboxPanel({ data, busy, onCommand, reviewer, onReviewerChange, onOpenSkill, commandError = '', onClearCommand = () => {} }) {
       const useState = React.useState || ((v) => [v, function () {}]);
       const modeState = useState('pending'); const mode = modeState[0]; const setMode = modeState[1];
@@ -2607,6 +2624,8 @@ window.__ModuleLoader__.load({
       const ruleDialogState = useState(null); const ruleDialog = ruleDialogState[0]; const setRuleDialog = ruleDialogState[1];
       const ruleNoticeState = useState(''); const ruleNotice = ruleNoticeState[0]; const setRuleNotice = ruleNoticeState[1];
       const ruleInFlightRef = React.useRef ? React.useRef(false) : { current: false };
+      const ruleFormState = useState(null); const ruleForm = ruleFormState[0]; const setRuleForm = ruleFormState[1];
+      const ruleDuplicateState = useState(null); const ruleDuplicate = ruleDuplicateState[0]; const setRuleDuplicate = ruleDuplicateState[1];
       const items = Array.isArray(data.items) ? data.items : [];
       const totalPending = typeof data.total === 'number' ? data.total : items.length;
       const exp = data.experience && typeof data.experience === 'object' ? data.experience : {};
@@ -2621,6 +2640,7 @@ window.__ModuleLoader__.load({
       const ruleCapabilities = rulesDir && rulesDir.capabilities && typeof rulesDir.capabilities === 'object' ? rulesDir.capabilities : {};
       const canRuleActivate = ruleCapabilities.canActivate === true;
       const canRuleRetire = ruleCapabilities.canRetire === true;
+      const canRuleCapture = ruleCapabilities.canCapture === true;
       const ruleById = new Map(ruleItems.map((item) => [item.id, item]));
       const visibleRules = ruleFilter === 'all' ? ruleItems : ruleItems.filter((item) => item.state === ruleFilter);
       const selRule = visibleRules.find((item) => item.id === ruleChosen) || visibleRules[0] || null;
@@ -2654,7 +2674,7 @@ window.__ModuleLoader__.load({
         if (!ruleDialog || ruleDialog.kind !== 'activate' || busy || ruleInFlightRef.current) return;
         const snapshot = ruleDialog;
         const current = ruleById.get(snapshot.id);
-        if (!current || current.state !== 'draft' || current.revision !== snapshot.revision || current.confirmationDigest !== snapshot.confirmationDigest || !Array.isArray(current.actions) || !current.actions.includes('activate') || !canRuleActivate || trimmedReviewer.length === 0) {
+        if (!current || current.state !== 'draft' || current.revision !== snapshot.revision || current.confirmationDigest !== snapshot.confirmationDigest || !Array.isArray(current.actions) || !current.actions.includes('activate') || !canRuleActivate || trimmedReviewer.length === 0 || !ruleRecallComplete(current) || (Array.isArray(current.approvalBlockedReasons) && current.approvalBlockedReasons.length > 0)) {
           setRuleDialog(null);
           setRuleNotice(ruleCommandErrorText('RULE_CONFIRMATION_STALE'));
           return;
@@ -2692,12 +2712,59 @@ window.__ModuleLoader__.load({
           }
         } finally { ruleInFlightRef.current = false; }
       };
+      const ruleFormValue = ruleForm || emptyRuleForm();
+      const fillRuleForm = (rule) => {
+        setRuleForm({ title: typeof rule.title === 'string' ? rule.title : '', text: typeof rule.text === 'string' ? rule.text : '', positions: Array.isArray(rule.recall?.positions) ? [...rule.recall.positions] : [], recallText: typeof rule.recall?.text === 'string' ? rule.recall.text : '', scope: typeof rule.scope === 'string' ? rule.scope : '', environment: typeof rule.environment === 'string' ? rule.environment : '', conditional: rule.conditional === true, validFrom: typeof rule.validFrom === 'string' ? rule.validFrom : '', validUntil: typeof rule.validUntil === 'string' ? rule.validUntil : '', nodeId: rule.id, expectedRevision: rule.revision });
+        setRuleDuplicate(null); setRuleNotice('');
+      };
+      const buildRuleCaptureInput = (form) => {
+        const input = { title: form.title, text: form.text, recall: { positions: [...form.positions], text: form.recallText } };
+        for (const key of ['scope', 'environment', 'validFrom', 'validUntil']) if (typeof form[key] === 'string' && form[key].length > 0) input[key] = form[key];
+        if (form.conditional === true) input.conditional = true;
+        if (form.nodeId) { input.nodeId = form.nodeId; input.expectedRevision = form.expectedRevision; }
+        return input;
+      };
+      const submitRuleCapture = async (payload, allowDuplicate) => {
+        if (busy || ruleInFlightRef.current || !canRuleCapture) return;
+        ruleInFlightRef.current = true;
+        try {
+          setRuleNotice('');
+          const input = { ...payload, ...(allowDuplicate ? { allowDuplicateDraft: true } : {}) };
+          const outcome = await onCommand('rule.capture', input, { detailed: true });
+          if (outcome && outcome.ok) { setRuleDuplicate(null); setRuleForm(null); return; }
+          const code = outcome && outcome.error && outcome.error.code ? outcome.error.code : null;
+          const details = outcome && outcome.error && outcome.error.details ? outcome.error.details : {};
+          if (code === 'RULE_DUPLICATE_TOPIC') { setRuleDuplicate({ existingId: details.existingId || null, title: details.title || '', input: payload }); return; }
+          setRuleNotice(code ? ruleCommandErrorText(code) : tr('inbox.rules.error.generic', { code: 'UNKNOWN' }));
+        } finally { ruleInFlightRef.current = false; }
+      };
+      const renderRuleCaptureForm = () => {
+        if (!canRuleCapture) return null;
+        const form = ruleFormValue; const isEdit = Boolean(form.nodeId);
+        const tier = ruleTierForPositions(form.positions);
+        const patch = (change) => setRuleForm({ ...form, ...change });
+        const lines = [
+          h('h4', { key: 'title', className: 'wb-block-title' }, isEdit ? tr('inbox.capture.editTitle') : tr('inbox.capture.title')),
+          h('label', { key: 'titlef', className: 'wb-field' }, 'Title ', h('input', { type: 'text', value: form.title || '', 'data-engram-rule-input': 'title', 'aria-label': 'Rule title', onChange: (event) => patch({ title: event && event.target ? event.target.value : '' }) })),
+          h('label', { key: 'textf', className: 'wb-field' }, 'Rule text ', h('textarea', { value: form.text || '', 'data-engram-rule-input': 'text', 'aria-label': 'Rule text', onChange: (event) => patch({ text: event && event.target ? event.target.value : '' }) })),
+          h('fieldset', { key: 'positions', 'data-engram-rule-position-group': 'true' }, h('legend', null, 'Semantic recall positions'), ...RULE_FORM_POSITIONS.map((position) => h('label', { key: position }, h('input', { type: 'checkbox', checked: form.positions.includes(position), 'data-engram-rule-position': position, onChange: (event) => { const checked = Boolean(event && event.target && event.target.checked); const next = checked ? [...new Set([...form.positions, position])] : form.positions.filter((item) => item !== position); patch({ positions: next }); } }), ' ', position))),
+          h('label', { key: 'recallf', className: 'wb-field' }, 'Recall condition ', h('textarea', { value: form.recallText || '', 'data-engram-rule-recall-text': 'true', 'aria-label': 'Recall condition', onChange: (event) => patch({ recallText: event && event.target ? event.target.value : '' }) })),
+          h('div', { key: 'tier', className: 'wb-meta', 'data-engram-rule-tier': tier || '' }, 'Derived tier (read-only): ' + (tier ? (RULE_TIER_LABELS[tier] || tier) : 'none')),
+          ...['scope', 'environment', 'validFrom', 'validUntil'].map((key) => h('label', { key, className: 'wb-field' }, key + ' ', h('input', { type: 'text', value: form[key] || '', 'data-engram-rule-bound': key, onChange: (event) => patch({ [key]: event && event.target ? event.target.value : '' }) }))),
+          h('label', { key: 'conditional', className: 'wb-field' }, h('input', { type: 'checkbox', checked: form.conditional === true, 'data-engram-rule-conditional-input': 'true', onChange: (event) => patch({ conditional: Boolean(event && event.target && event.target.checked) }) }), ' Conditional'),
+          h('button', { key: 'save', type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy, 'data-engram-rule-save': isEdit ? 'edit' : 'create', onClick: () => submitRuleCapture(buildRuleCaptureInput(form), false) }, isEdit ? tr('inbox.capture.saveEdit') : tr('inbox.capture.save')),
+          isEdit ? h('button', { key: 'cancel', type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-rule-form-cancel': 'true', onClick: () => { if (busy) return; setRuleForm(null); setRuleDuplicate(null); } }, tr('inbox.rules.cancel')) : null,
+        ];
+        if (ruleDuplicate) lines.push(h('section', { key: 'dup', className: 'wb-notice', 'data-engram-rule-duplicate': ruleDuplicate.existingId || 'true' }, h('div', null, tr('inbox.capture.duplicate', { title: ruleDuplicate.title || ruleDuplicate.existingId || '' })), h('div', { className: 'wb-inline' }, h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy, 'data-engram-rule-duplicate-existing': ruleDuplicate.existingId || '', onClick: () => { if (busy) return; const existing = ruleById.get(ruleDuplicate.existingId); if (existing) { setRuleFilter('all'); setRuleChosen(existing.id); fillRuleForm(existing); } else setRuleNotice(ruleCommandErrorText('RULE_DUPLICATE_TOPIC')); } }, tr('inbox.capture.duplicateExisting')), h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-rule-duplicate-force': 'true', onClick: () => { if (busy) return; const payload = ruleDuplicate.input; setRuleDuplicate(null); submitRuleCapture(payload, true); } }, tr('inbox.capture.duplicateCreate')))));
+        return h('section', { key: 'rule-capture', className: 'wb-block', 'data-engram-rule-capture-form': 'true', 'data-editing': isEdit ? 'true' : 'false' }, ...lines);
+      };
       const renderRules = () => {
         if (!rulesDir) return h('div', { className: 'wb-empty', 'data-engram-rules-unavailable': '' }, tr('inbox.rules.detailUnavailable'));
         const allRuleCount = ['draft', 'active', 'superseded', 'retired'].reduce((sum, state) => sum + (Number.isFinite(ruleCounts[state]) ? ruleCounts[state] : 0), 0);
         const filterDefs = [['all', tr('wb.common.all'), allRuleCount], ['draft', tr('wb.state.draft'), ruleCounts.draft ?? 0], ['active', tr('wb.state.active'), ruleCounts.active ?? 0], ['superseded', tr('wb.state.superseded'), ruleCounts.superseded ?? 0], ['retired', tr('wb.state.retired'), ruleCounts.retired ?? 0]];
         const toolbar = h('div', { className: 'wb-toolbar', 'data-engram-rule-filter-bar': '' }, h('div', { className: 'wb-chips' },
-          ...filterDefs.map(([key, label, count]) => h('button', { key, type: 'button', className: 'wb-chip', 'aria-pressed': ruleFilter === key ? 'true' : 'false', 'data-engram-rule-filter': key, onClick: () => chooseRuleFilter(key) }, label + ' ' + count))));
+          ...filterDefs.map(([key, label, count]) => h('button', { key, type: 'button', className: 'wb-chip', 'aria-pressed': ruleFilter === key ? 'true' : 'false', 'data-engram-rule-filter': key, onClick: () => chooseRuleFilter(key) }, label + ' ' + count))),
+          canRuleCapture ? h('button', { type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy, 'data-engram-rule-new': 'true', onClick: () => { if (busy) return; onClearCommand(); setRuleForm(emptyRuleForm()); setRuleDuplicate(null); setRuleNotice(''); } }, tr('inbox.capture.new')) : null);
         const list = h('div', { className: 'wb-list', 'data-engram-rules-list': '' },
           h('div', { className: 'wb-list-head' }, h('span', null, tr('inbox.rules.heading')), h('span', { 'data-engram-rules-total': String(ruleTotal) }, ruleItems.length === ruleTotal ? String(ruleTotal) : ruleItems.length + ' / ' + ruleTotal)),
           visibleRules.length === 0 ? h('div', { className: 'wb-list-empty', 'data-engram-rules-empty': '' }, h('div', null, tr('inbox.rules.empty'))) :
@@ -2706,10 +2773,13 @@ window.__ModuleLoader__.load({
               h('span', { className: 'wb-row-desc' }, item.excerpt || tr('wb.common.noExcerpt')),
               h('span', { className: 'wb-row-meta' }, wbStatePill(item.state), h('span', null, formatTime(item.updatedAt))))));
         const shown = ruleItems.length < ruleTotal ? h('div', { className: 'wb-meta', 'data-engram-rules-truncated': '' }, tr('inbox.rules.truncated', { shown: ruleItems.length, total: ruleTotal })) : null;
-        if (!selRule) return h('div', { style: { display: 'grid', gap: '14px', minWidth: 0 }, 'data-engram-rules-view': '' }, toolbar, shown, list);
+        const captureForm = renderRuleCaptureForm();
+        if (!selRule) return h('div', { style: { display: 'grid', gap: '14px', minWidth: 0 }, 'data-engram-rules-view': '' }, toolbar, shown, captureForm, list);
         const rule = selRule;
         const ruleActions = Array.isArray(rule.actions) ? rule.actions : [];
         const hasActivate = rule.state === 'draft' && ruleActions.includes('activate');
+        const hasRecall = ruleRecallComplete(rule);
+        const ruleBlocked = Array.isArray(rule.approvalBlockedReasons) && rule.approvalBlockedReasons.length > 0;
         const hasRetire = (rule.state === 'draft' || rule.state === 'active') && ruleActions.includes('retire');
         const detailNodes = [];
         detailNodes.push(h('div', { key: 'head', className: 'wb-detail-head' },
@@ -2730,13 +2800,21 @@ window.__ModuleLoader__.load({
           if (confirmation) factNodes.push(h('div', { key: 'confirmed', className: 'wb-meta', 'data-engram-rule-confirmation': 'confirmed', 'data-engram-rule-reviewer': confirmation.reviewer || '', 'data-engram-rule-confirmed-at': confirmation.confirmedAt || '' }, tr('inbox.rules.confirmedBy', { reviewer: confirmation.reviewer || '—', time: formatTime(confirmation.confirmedAt), revision: confirmation.draftRevision ?? '—' })));
           else factNodes.push(h('div', { key: 'confirmed-none', className: 'wb-meta', 'data-engram-rule-confirmation': 'none' }, tr('inbox.rules.confirmationNone')));
         }
+        factNodes.push(h('div', { key: 'recall', className: 'wb-meta', 'data-engram-rule-recall': rule.recall ? JSON.stringify(rule.recall) : '', 'data-engram-rule-recall-tier': rule.recallTier || '' }, rule.recall ? ('Recall: ' + rule.recall.positions.join(', ') + ' — ' + rule.recall.text + ' · ' + (rule.recallTier || '')) : tr('inbox.capture.noRecall')));
+        if (rule.proposedRecall) factNodes.push(h('aside', { key: 'proposed', 'data-engram-rule-proposed-recall': 'suggestion-only', 'data-engram-proposed-not-effective': 'true' }, h('strong', null, tr('inbox.capture.proposed')), ' ' + rule.proposedRecall.positions.join(', ') + ' — ' + rule.proposedRecall.text));
+        if (Array.isArray(rule.evidence) && rule.evidence.length > 0) factNodes.push(h('ul', { key: 'evidence', 'data-engram-rule-evidence': String(rule.supportCount ?? 0) }, ...rule.evidence.map((ev, index) => h('li', { key: index, 'data-engram-rule-evidence-stance': ev.stance || '' }, (ev.stance || '') + ': ' + (ev.excerpt || '')))));
+        if (Array.isArray(rule.conflictsWith) && rule.conflictsWith.length > 0) factNodes.push(h('div', { key: 'conflicts', className: 'wb-notice wb-error', 'data-engram-rule-conflicts-with': rule.conflictsWith.join(',') }, tr('inbox.capture.conflicts', { ids: rule.conflictsWith.join(', ') })));
+        if (ruleBlocked) factNodes.push(h('div', { key: 'blocked', className: 'wb-notice wb-error', 'data-engram-rule-approval-blocked': rule.approvalBlockedReasons.join(',') }, tr('inbox.capture.blocked')));
         detailNodes.push(h('div', { key: 'body', className: 'wb-detail-body' }, ...factNodes));
         const actionNodes = [];
         if (hasActivate) {
           if (canRuleActivate) {
             actionNodes.push(h('label', { key: 'reviewer', className: 'wb-field', style: { display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '7px' } }, h('span', { style: { whiteSpace: 'nowrap' } }, tr('reviewer.scope')), h('input', { type: 'text', value: reviewer || '', 'data-engram-reviewer': '', 'data-engram-rule-reviewer': '', placeholder: tr('reviewer.placeholder'), 'aria-label': tr('reviewer.scope'), onChange: (event) => onReviewerChange(event && event.target ? event.target.value : '') })));
-            actionNodes.push(h('button', { key: 'confirm-open', type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy || trimmedReviewer.length === 0, 'data-engram-rule-confirm-open': rule.id, title: trimmedReviewer.length === 0 ? tr('reviewer.required') : undefined, onClick: () => { if (busy) return; setRuleNotice(''); setRuleDialog({ kind: 'activate', id: rule.id, revision: rule.revision, confirmationDigest: rule.confirmationDigest }); } }, tr('inbox.rules.openConfirm')));
+            const confirmBlocked = !hasRecall || ruleBlocked;
+            actionNodes.push(h('button', { key: 'confirm-open', type: 'button', className: 'ew-btn ew-btn-primary', disabled: busy || trimmedReviewer.length === 0 || confirmBlocked, 'data-engram-rule-confirm-open': rule.id, title: confirmBlocked ? tr('inbox.capture.ineligible') : (trimmedReviewer.length === 0 ? tr('reviewer.required') : undefined), onClick: () => { if (busy || confirmBlocked) return; setRuleNotice(''); setRuleDialog({ kind: 'activate', id: rule.id, revision: rule.revision, confirmationDigest: rule.confirmationDigest }); } }, tr('inbox.rules.openConfirm')));
             if (trimmedReviewer.length === 0) actionNodes.push(h('div', { key: 'reviewer-needed', className: 'wb-meta', 'data-engram-rule-reviewer-required': '' }, tr('reviewer.required')));
+            if (confirmBlocked) actionNodes.push(h('div', { key: 'ineligible', className: 'wb-notice wb-error', 'data-engram-rule-activate-ineligible': ruleBlocked ? 'unresolved-conflict' : 'recall-required' }, tr('inbox.capture.ineligible')));
+            if (canRuleCapture) actionNodes.push(h('button', { key: 'edit-rule', type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-rule-edit': rule.id, onClick: () => { if (busy) return; fillRuleForm(rule); } }, tr('inbox.capture.edit')));
           } else actionNodes.push(h('div', { key: 'activation-off', className: 'wb-notice', 'data-engram-rule-activation-disabled': 'true' }, tr('inbox.rules.activationDisabled')));
         }
         if (hasRetire) {
@@ -2763,7 +2841,7 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'ew-btn ew-btn-danger', disabled: busy, 'data-engram-rule-retire-accept': rule.id, onClick: acceptRuleRetire }, tr('inbox.rules.retire.accept')),
               h('button', { type: 'button', className: 'ew-btn ew-btn-quiet', disabled: busy, 'data-engram-rule-retire-cancel': rule.id, onClick: () => { if (busy) return; setRuleDialog(null); setRuleNotice(''); } }, tr('inbox.rules.cancel')))));
         }
-        return h('div', { style: { display: 'grid', gap: '14px', minWidth: 0 }, 'data-engram-rules-view': '' }, toolbar, shown,
+        return h('div', { style: { display: 'grid', gap: '14px', minWidth: 0 }, 'data-engram-rules-view': '' }, toolbar, shown, captureForm,
           h('div', { className: 'wb-split wb-review-split' }, list, h('article', { className: 'wb-detail', 'data-engram-rule-detail': rule.id, 'data-engram-rule-state': rule.state, 'data-engram-rule-detail-digest': rule.confirmationDigest || '' }, ...detailNodes)));
       };
       const renderPending = () => {

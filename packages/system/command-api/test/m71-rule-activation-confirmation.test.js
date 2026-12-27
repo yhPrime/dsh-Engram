@@ -32,15 +32,15 @@ function apiWithPack(b) {
   return { api: new CommandApi({ memoryPack: stubs.memoryPack, experiencePack: stubs.experiencePack, skillPack: stubs.skillPack, rulePack: b.pack, switches: b.switches }), stubs };
 }
 
-test('M7.1-C1 listActions keeps 20 same-named actions and adds confirmationDigest only to rule.activate required (last)', () => {
+test('M7.1-C1 listActions keeps the old 20 actions and adds confirmationDigest only to rule.activate required (last) plus the new a2 rule.capture', () => {
   const stubs = makeStubs();
-  const api = new CommandApi({ memoryPack: stubs.memoryPack, experiencePack: stubs.experiencePack, skillPack: stubs.skillPack, rulePack: { activate() {}, retire() {} }, switches: stubs.switches });
+  const api = new CommandApi({ memoryPack: stubs.memoryPack, experiencePack: stubs.experiencePack, skillPack: stubs.skillPack, rulePack: { capture() {}, activate() {}, retire() {} }, switches: stubs.switches });
   const actions = api.listActions();
-  assert.equal(actions.length, 20);
+  assert.equal(actions.length, 21);
   assert.deepEqual(actions.map((item) => item.action), [
     'memory.promote', 'memory.reject', 'memory.retire', 'experience.verify', 'experience.activate', 'experience.retire',
     'experience.addSource', 'experience.attachEvidence', 'experience.recordOutcome', 'skill.draft', 'skill.import',
-    'skill.activate', 'skill.deprecate', 'skill.retire', 'skill.restore', 'skill.revise', 'rule.activate', 'rule.retire',
+    'skill.activate', 'skill.deprecate', 'skill.retire', 'skill.restore', 'skill.revise', 'rule.activate', 'rule.retire', 'rule.capture',
     'controls.setEnabled', 'controls.clearOverride',
   ]);
   const activate = actions.find((item) => item.action === 'rule.activate');

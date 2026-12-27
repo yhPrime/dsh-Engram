@@ -136,7 +136,8 @@ test('kind=rule candidates route through rulePack gate to @2 draft-only rules; i
   assert.equal(activeNode.state, 'draft');
   assert.equal(conditionalNode.state, 'draft');
   assert.equal(weakNode.state, 'draft');
-  assert.deepEqual(activeNode.data, activeData);
+  assert.equal(Object.hasOwn(activeNode.data, 'recall'), false, 'auto candidate recall is suggestion-only');
+  assert.deepEqual(activeNode.data.proposedRecall, activeData.recall);
   assert.deepEqual(conditionalNode.data, conditionalData);
   assert.equal(conditionalNode.data.conditional, true);
   assert.equal(Object.hasOwn(weakNode.data, 'conditional'), false);
@@ -147,6 +148,8 @@ test('kind=rule candidates route through rulePack gate to @2 draft-only rules; i
   assert.equal(gate.find(ACTIVE_TOKEN).results.length, 0, 'a draft rule is not recallable before user confirmation');
 
   // M7.1 A3: the user's explicit confirmation is the only path from draft to active.
+  activeNode = pack.capture({ ...activeNode.data, nodeId: activeNode.id, expectedRevision: activeNode.revision, recall: activeData.recall }, { actor: 'ui:inbox', reason: 'ui:rule.capture' });
+  assert.equal(activeNode.state, 'draft');
   const confirmed = pack.activate({
     nodeId: activeNode.id, expectedRevision: activeNode.revision, reviewer: 'm7-s2a-reviewer',
     confirmationDigest: ruleConfirmationDigest(activeNode),
@@ -155,7 +158,8 @@ test('kind=rule candidates route through rulePack gate to @2 draft-only rules; i
   activeNode = graph.getNode(activeNode.id);
   assert.equal(activeNode.state, 'active');
   assert.equal(activeNode.revision, confirmed.revision);
-  assert.deepEqual(activeNode.data, activeData);
+  assert.deepEqual(activeNode.data.recall, activeData.recall);
+  assert.deepEqual(activeNode.data.proposedRecall, activeData.recall);
   assert.deepEqual(pack.list({ state: 'active' }).map((node) => node.id), [activeNode.id]);
   assert.deepEqual(pack.list({ state: 'draft' }).map((node) => node.id).sort(), [conditionalNode.id, weakNode.id].sort());
 

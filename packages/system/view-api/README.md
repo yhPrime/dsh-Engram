@@ -16,3 +16,7 @@ Plugin: `viewApiPlugin` → `viewApi`; injects `gamGraph, governance, featureSwi
 - limits: inbox 1..500, skillManager 1..500, runtimeTrace 1..200. Unknown options → `VIEW_INVALID`. DTOs are constructed copies; callers mutating them cannot affect GAM. No state-changing methods in this package.
 
 The view API is intentionally domain-aware but storage-agnostic: no sqliteStore injection. No write, no migration. Pure UI rendering lives in `engram-ui-shell`; the host-facing client surface lives in `engram-client-adapter` and `dsh-engram`.
+
+## M7.2a2 inbox.rules read-only fields
+
+Each rule item in `inbox().rules.items` also projects `recall`, `proposedRecall`, `recallTier` (only from recall.positions), `proposedRecallTier`, `evidence`, `supportCount`, `conflictsWith`, `duplicateOf`, `origin` and `approvalBlockedReasons`. `rules.capabilities.canCapture` is true only when rule.capture and rule.pack are enabled. Pending totals/items remain pending-only; controls() is unchanged.

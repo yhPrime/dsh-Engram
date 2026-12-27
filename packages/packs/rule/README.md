@@ -131,3 +131,7 @@ draft ──activate（必须带 reviewer + expectedRevision + confirmationDiges
 - 服务插件：`rulePackPlugin` → `rulePack`，注入写入闸门、schema 注册表、功能开关、图谱、治理与 SQLite 存储；注册定义冲突以 `RULE_SCHEMA_CONFLICT` 拒绝。
 - `correct`／`forget` 只按显式稳定键与治理规则处理，不重新按句意分类；自动派生哈希不视为显式纠错键。自动整理只落 `draft`，不自动 supersede／retire。
 - 用户确认：`RulePack.activate` 的 `confirmationDigest` 覆盖 `{typeId,schemaVersion,data}`；证据仅存 `governance_reviews.note`（`rule.activation-confirmation` v1）。`rule.retire` 不接受 `confirmationDigest`，仍只按 `nodeId`／`expectedRevision` 走生命周期。
+
+## M7.2a2 capture governance
+
+`rule-governance-v1` adds pure topic identity and frequency policy: `ruleTopicKey`, `ruleOpenDraftConflict`, `ruleProposalCooldown`, `ruleProposalTierProtected`, `RULE_SYSTEM_PROPOSAL_COOLDOWN_MS` and `normalizeRuleTopicText`. `RulePack.capture(input, context)` accepts trusted `actor`/`reason` and binds `this-session` only from trusted `context.sessionId`; with `nodeId` + `expectedRevision` it revises a @2 draft only (still draft, never activate). A same-topic open draft rejected by default is `RULE_DUPLICATE_TOPIC` (details existingId/title/revision); explicit `allowDuplicateDraft: true` creates another draft and a `duplicate-of` edge. Automatic candidates persist `proposedRecall` only (never an effective `recall`) and support evidence only comes from literal user source text. Unresolved `conflicts-with` blocks activation with `RULE_CONFLICT_UNRESOLVED`; active rules are read-only to automatic paths. No tier, weight, stability, confirmationDigest or recall tier is stored in node data.

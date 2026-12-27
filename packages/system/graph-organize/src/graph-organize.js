@@ -48,6 +48,25 @@ const STATE_PRIORITY = new Map([
   ['active', 0], ['contested', 1], ['verified', 2], ['weakened', 3], ['stale', 4], ['candidate', 5],
 ]);
 const SEMANTIC_DUPLICATE_THRESHOLD = 0.97;
+const RULE_GRAY_CONFLICT_THRESHOLD = 0.55;
+const RULE_PROPOSAL_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
+const RULE_TERMINAL_STATES = new Set(['retired', 'superseded', 'rejected']);
+function ruleNormalizeTopic(value) {
+  return typeof value === 'string' ? value.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ') : '';
+}
+function ruleTopicKeyOf(data) {
+  const parts = ['title', 'text', 'scope', 'environment'].map((key) => ruleNormalizeTopic(data?.[key]));
+  return sha256Hex(parts.join('\u0000'));
+}
+function ruleTierOf(node) {
+  const positions = node?.data?.recall?.positions;
+  if (!Array.isArray(positions) || positions.length === 0) return null;
+  if (positions.includes('this-session')) return 'session';
+  if (positions.includes('session-assembly')) return 'constitution';
+  if (positions.includes('task-before')) return 'large';
+  if (positions.includes('topic-hit')) return 'small';
+  return null;
+}
 
 const LEDGER_SQL = [
   'CREATE TABLE IF NOT EXISTS engram_graph_organize_items (',
@@ -747,12 +766,13 @@ export class GraphOrganizer {
       throw error;
     }
     try {
-      const event = this.#store.get(`SELECT event_id, payload_ref FROM ${EVENT_TABLE} WHERE event_id = ?`, candidate.eventId);
+      const event = this.#store.get(`SELECT event_id, payload_ref, session_id, actor_role, event_text FROM ${EVENT_TABLE} WHERE event_id = ?`, candidate.eventId);
       if (!event) {
         prepared.errorCode = 'GRAPH_ORGANIZE_SOURCE_INVALID';
         prepared.errorMessage = 'candidate source event was not found in the Event Journal';
         return prepared;
       }
+      prepared.sourceEvent = { eventId: event.event_id, sessionId: event.session_id ?? candidate.sessionId ?? null, actorRole: event.actor_role ?? null, text: typeof event.event_text === 'string' ? event.event_text : null };
       const allowed = new Set([event.event_id, event.payload_ref]);
       if (candidate.sourceRefs.some((ref) => !allowed.has(ref))) {
         prepared.errorCode = 'GRAPH_ORGANIZE_SOURCE_INVALID';
@@ -775,6 +795,20 @@ export class GraphOrganizer {
     prepared.typeId = definition.typeId;
     prepared.schemaVersion = definition.schemaVersion;
     prepared.definition = definition;
+    if (prepared.typeId === 'rule.directive') {
+      // M7.2a2: automatic candidates never persist an effective recall condition.
+      // A valid suggestion becomes proposedRecall (positions/text only); recall/sessionId are stripped.
+      const normalized = deepClone(parsedData);
+      if (Object.prototype.hasOwnProperty.call(normalized, 'recall')) {
+        const rawRecall = normalized.recall;
+        if (!Object.prototype.hasOwnProperty.call(normalized, 'proposedRecall') && isPlainObject(rawRecall)
+          && Array.isArray(rawRecall.positions) && typeof rawRecall.text === 'string') {
+          normalized.proposedRecall = { positions: [...rawRecall.positions], text: rawRecall.text };
+        }
+        delete normalized.recall;
+      }
+      parsedData = normalized; candidate.data = parsedData; prepared.data = parsedData;
+    }
     let issues;
     try { issues = this.#schemas.validate(parsedData, definition.typeId, definition.schemaVersion); } catch (error) {
       prepared.errorCode = 'GRAPH_ORGANIZE_SCHEMA_UNAVAILABLE';
@@ -851,8 +885,88 @@ export class GraphOrganizer {
     }
     prepared.conflicts = liveRows.filter((entry) => entry.row.value_hash !== prepared.valueHash
       && intervalOverlaps(entry.row.valid_from ?? null, entry.row.valid_until ?? null, prepared.validFrom, prepared.validUntil));
+    if (prepared.typeId === 'rule.directive') {
+      const seen = new Set(prepared.conflicts.map((entry) => entry.node.id));
+      for (const entry of this.#ruleGrayConflicts(prepared)) {
+        if (seen.has(entry.node.id)) continue;
+        seen.add(entry.node.id); prepared.conflicts.push(entry);
+      }
+    }
     prepared.disposition = 'ready';
     return prepared;
+  }
+
+  #ruleGrayConflicts(prepared) {
+    const service = this.#embeddingService();
+    if (!service || typeof service.status !== 'function' || typeof service.embed !== 'function') return [];
+    try {
+      const status = service.status();
+      if (!status || status.available !== true || typeof status.modelId !== 'string' || status.modelId.length === 0
+        || !Number.isSafeInteger(status.dimension) || status.dimension < 1) return [];
+      if (typeof prepared.valueText !== 'string' || prepared.valueText.length === 0) return [];
+      const candidateEmbedding = service.embed(prepared.valueText);
+      if (!candidateEmbedding || candidateEmbedding.modelId !== status.modelId || candidateEmbedding.dimension !== status.dimension
+        || !vectorMatchesDimension(candidateEmbedding.vector, status.dimension)) return [];
+      const out = [];
+      for (const entry of prepared.liveRows) {
+        const node = entry.node;
+        if (!node || RULE_TERMINAL_STATES.has(node.state)) continue;
+        const existingText = normalizeValueText(typeof node.data?.text === 'string' ? node.data.text : canonicalJson(node.data ?? {}));
+        if (existingText.length === 0) continue;
+        const embedded = service.embed(existingText);
+        if (!embedded || embedded.modelId !== status.modelId || embedded.dimension !== status.dimension
+          || !vectorMatchesDimension(embedded.vector, status.dimension)) continue;
+        const similarity = vectorCosine(candidateEmbedding.vector, embedded.vector);
+        if (similarity === null || similarity < RULE_GRAY_CONFLICT_THRESHOLD || similarity >= SEMANTIC_DUPLICATE_THRESHOLD) continue;
+        out.push({ ...entry, similarity });
+      }
+      return out;
+    } catch { return []; }
+  }
+
+  #ruleStance(prepared) {
+    const event = prepared.sourceEvent;
+    const body = typeof prepared.data?.text === 'string' ? prepared.data.text : '';
+    if (event && event.actorRole === 'user' && typeof event.text === 'string' && body.length > 0) {
+      const at = event.text.indexOf(body);
+      if (at >= 0) {
+        return { stance: 'supports', independenceKey: 'rule-user-message:' + sha256Hex(String(event.sessionId ?? '') + '\u0000' + event.eventId), excerpt: event.text.slice(at, at + 500) };
+      }
+    }
+    return { stance: 'context', independenceKey: prepared.candidate.independenceKey, excerpt: typeof prepared.valueText === 'string' ? prepared.valueText.slice(0, 500) : null };
+  }
+
+  #applyRuleConflicts(prepared, node, reviewer, effectivePolicyVersion) {
+    const ids = [];
+    for (const entry of prepared.conflicts) {
+      const peer = this.#graph.getNode(entry.node.id);
+      if (!peer || RULE_TERMINAL_STATES.has(peer.state) || peer.id === node.id) continue;
+      const commandId = `graph-organize:${prepared.candidate.candidateId}:conflicts-with:${peer.id}`;
+      this.#gate.submit({ kind: 'edge.create', commandId, fromId: node.id, toId: peer.id, relation: 'conflicts-with', actor: 'graph-organize', reason: 'auto-governor:' + effectivePolicyVersion });
+      ids.push(peer.id);
+    }
+    return ids;
+  }
+
+  #ruleSuppression(prepared, nowMs) {
+    let nodes = [];
+    try { nodes = this.#graph.listNodes({ typeId: 'rule.directive' }); } catch { nodes = []; }
+    const activeConstitution = (nodes || []).find((node) => node && node.typeId === 'rule.directive' && node.state === 'active' && ruleTierOf(node) === 'constitution');
+    const topic = ruleTopicKeyOf(prepared.data);
+    const touchesConstitution = activeConstitution && ((prepared.conflicts || []).some((entry) => entry.node.id === activeConstitution.id) || ruleTopicKeyOf(activeConstitution.data) === topic);
+    if (touchesConstitution) return { reason: 'constitution-protected', nodeId: activeConstitution.id };
+    const recent = (nodes || []).find((node) => node && node.typeId === 'rule.directive' && !RULE_TERMINAL_STATES.has(node.state) && ruleTopicKeyOf(node.data) === topic
+      && Number.isFinite(Date.parse(String(node.updatedAt ?? ''))) && nowMs - Date.parse(String(node.updatedAt)) < RULE_PROPOSAL_COOLDOWN_MS);
+    if (recent) return { reason: 'proposal-cooldown', nodeId: recent.id };
+    return null;
+  }
+
+  #applyRuleSuppressed(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, reason, now) {
+    const result = this.#baseResult(prepared, { status: 'draft', decision: 'draft', nodeId: null, retiredNodeIds: [], supersedes: [], policyVersion: effectivePolicyVersion, reviewer, threshold });
+    result.suppressed = true; result.suppressedReason = reason;
+    this.#appendAudit(prepared.candidate.candidateId, { action: 'rule.suppressed', decision: 'draft', reviewer, detail: { reason, requestedDecision: threshold.decision, policyVersion: effectivePolicyVersion }, now });
+    this.#saveLedger(prepared, { status: 'draft', decision: 'draft', nodeId: null, policyVersion: effectivePolicyVersion, reviewer, supersedes: [], rules: threshold.rules, evidence: evidenceRecord, result, isFact: 0, now });
+    return result;
   }
 
   #thresholdContext(prepared) {
@@ -1016,7 +1130,12 @@ export class GraphOrganizer {
     const candidate = prepared.candidate;
     const summary = { sourcesAdded: 0, sourcesReused: 0, evidenceAdded: 0, evidenceSkipped: 0, feedbackAdded: 0, feedbackSkipped: 0 };
     const existingEvidence = new Set(this.#governance.listEvidence({ nodeId }).map((item) => item.id));
+    const ruleStance = prepared.typeId === 'rule.directive' ? this.#ruleStance(prepared) : null;
+    const effectiveStance = ruleStance ? ruleStance.stance : stance;
+    const effectiveKey = ruleStance ? ruleStance.independenceKey : candidate.independenceKey;
+    const effectiveExcerpt = ruleStance ? ruleStance.excerpt : (typeof prepared.valueText === 'string' ? prepared.valueText.slice(0, 500) : null);
     const refs = [...new Set(candidate.sourceRefs)];
+    if (ruleStance) refs.splice(1);
     for (const ref of refs) {
       const sourceId = 'auto-source:' + sha256Hex(ref).slice(0, 32);
       let source = this.#governance.getSource(sourceId);
@@ -1029,15 +1148,14 @@ export class GraphOrganizer {
       } else {
         summary.sourcesReused += 1;
       }
-      const evidenceId = 'auto-evidence:' + sha256Hex([nodeId, source.id, candidate.independenceKey, stance].join('\u0000')).slice(0, 32);
+      const evidenceId = 'auto-evidence:' + sha256Hex([nodeId, source.id, effectiveKey, effectiveStance].join('\u0000')).slice(0, 32);
       if (existingEvidence.has(evidenceId)) {
         summary.evidenceSkipped += 1;
         continue;
       }
-      const excerpt = typeof prepared.valueText === 'string' ? prepared.valueText.slice(0, 500) : null;
       this.#governance.addEvidence({
-        id: evidenceId, nodeId, sourceId: source.id, stance, independenceKey: candidate.independenceKey,
-        excerpt: excerpt === null ? undefined : excerpt, actor: reviewer,
+        id: evidenceId, nodeId, sourceId: source.id, stance: effectiveStance, independenceKey: effectiveKey,
+        excerpt: effectiveExcerpt === null ? undefined : effectiveExcerpt, actor: reviewer,
       });
       existingEvidence.add(evidenceId);
       summary.evidenceAdded += 1;
@@ -1292,12 +1410,21 @@ export class GraphOrganizer {
         if (advisoryDraft) return this.#applyDraftOnlyRetire(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, now);
         return this.#applyRetireInside(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, now);
       }
+      if (prepared.typeId === 'rule.directive' && advisoryDraft) {
+        const suppression = this.#ruleSuppression(prepared, Date.parse(now));
+        if (suppression) return this.#applyRuleSuppressed(prepared, threshold, reviewer, effectivePolicyVersion, evidenceRecord, suppression.reason, now);
+      }
       const definition = prepared.definition;
       const nodeId = 'auto:' + candidate.candidateId;
       if (this.#graph.getNode(nodeId)) {
         throw new GraphOrganizeError('GRAPH_ORGANIZE_NODE_CONFLICT', 'deterministic node id already exists: ' + nodeId);
       }
       let node = this.#writeCreate(prepared, nodeId, reviewer, effectivePolicyVersion, now, threshold);
+      let conflictIds = [];
+      if (prepared.typeId === 'rule.directive') {
+        conflictIds = this.#applyRuleConflicts(prepared, node, reviewer, effectivePolicyVersion);
+        if (conflictIds.length > 0) this.#appendAudit(candidate.candidateId, { nodeId: node.id, action: 'rule.conflict', decision: 'draft', reviewer, detail: { conflictsWith: conflictIds, policyVersion: effectivePolicyVersion }, now });
+      }
       let targetState = null;
       let path = null;
       if (threshold.decision === 'active') {
@@ -1373,6 +1500,7 @@ export class GraphOrganizer {
         status, decision: threshold.decision, nodeId: node.id, supersedes,
         policyVersion: effectivePolicyVersion, reviewer, threshold, evidenceSummary: summary,
       });
+      if (conflictIds.length > 0) result.conflictsWith = conflictIds;
       this.#saveLedger(prepared, {
         status, decision: threshold.decision, nodeId: node.id, policyVersion: effectivePolicyVersion, reviewer,
         supersedes, rules: threshold.rules, evidence: evidenceRecord, result, isFact: 1, now,

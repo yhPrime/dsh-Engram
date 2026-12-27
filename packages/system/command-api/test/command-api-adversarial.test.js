@@ -29,11 +29,11 @@ const PACK_METHODS = Object.freeze({
   memory: ['promote', 'reject', 'retire'],
   experience: ['verify', 'activate', 'retire', 'addSource', 'attachEvidence', 'recordOutcome'],
   skill: ['draft', 'importDraft', 'activate', 'deprecate', 'retire', 'restore', 'revise'],
-  rule: ['activate', 'retire'],
+  rule: ['capture', 'activate', 'retire'],
 });
 const PACK_KEYS = Object.freeze({ memory: 'memoryPack', experience: 'experiencePack', skill: 'skillPack', rule: 'rulePack' });
 const UI_SWITCH_IDS = ['ui.shell', 'ui.inbox', 'ui.skill-manager', 'ui.controls'];
-const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', confirmationDigest: 'a'.repeat(64), id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped' });
+const REQUIRED_VALUES = Object.freeze({ nodeId: 'node-1', expectedRevision: 7, reviewer: 'alice', confirmationDigest: 'a'.repeat(64), id: 'memory.capture', enabled: true, name: 'skill-name', description: 'skill description', body: 'skill body', filename: 'import.md', contentBase64: 'aGVsbG8=', kind: 'manual', sourceId: 'source-1', outcome: 'helped', title: 'rule title', text: 'rule text', recall: { positions: ['task-before'], text: 'recall text' } });
 const EXPECTED_ACTIONS = Object.freeze([
   { action: 'memory.promote', title: 'Promote memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
   { action: 'memory.reject', title: 'Reject memory', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer'] },
@@ -53,6 +53,7 @@ const EXPECTED_ACTIONS = Object.freeze([
   { action: 'skill.revise', title: 'Revise skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: ['nodeId', 'expectedRevision'] },
   { action: 'rule.activate', title: 'Activate rule', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision', 'reviewer', 'confirmationDigest'] },
   { action: 'rule.retire', title: 'Retire rule', group: 'inbox', uiSwitch: 'ui.inbox', required: ['nodeId', 'expectedRevision'] },
+  { action: 'rule.capture', title: 'Capture rule draft', group: 'inbox', uiSwitch: 'ui.inbox', required: ['title', 'text', 'recall'] },
   { action: 'controls.setEnabled', title: 'Set feature switch', group: 'controls', uiSwitch: 'ui.controls', required: ['id', 'enabled'] },
   { action: 'controls.clearOverride', title: 'Clear feature override', group: 'controls', uiSwitch: 'ui.controls', required: ['id'] },
 ]);
@@ -61,7 +62,7 @@ const cErr = (code) => (error) => error instanceof CommandApiError && error.code
 const RULE_TRUSTED_CONTEXT = Object.freeze({ actor: 'ui:inbox' });
 // Generic matrices exercise every action; rule.activate always needs a server-issued context.
 function runCommand(api, action, input, context = undefined) {
-  return api.execute(action, input, context === undefined && action === 'rule.activate' ? RULE_TRUSTED_CONTEXT : context);
+  return api.execute(action, input, context === undefined && (action === 'rule.activate' || action === 'rule.capture') ? RULE_TRUSTED_CONTEXT : context);
 }
 function validInput(definition) { const input = {}; for (const key of definition.required) input[key] = REQUIRED_VALUES[key]; return input; }
 
@@ -163,11 +164,11 @@ const DOMAIN_TABLES = ['gam_nodes', 'gam_node_revisions', 'gam_edges', 'gam_outb
 const tableCounts = (store) => Object.fromEntries(DOMAIN_TABLES.map((table) => [table, store.get('SELECT count(*) AS n FROM ' + table).n]));
 const deltas = (before, after) => Object.fromEntries(DOMAIN_TABLES.filter((table) => before[table] !== after[table]).map((table) => [table, after[table] - before[table]]));
 
-test('action catalogue is exact, frozen and copied: 20 rows match the documented matrix and caller mutations never reach internals', () => {
+test('action catalogue is exact, frozen and copied: 21 rows match the documented matrix and caller mutations never reach internals', () => {
   const { api } = makeApi();
   const actions = api.listActions();
   assert.deepEqual(actions, EXPECTED_ACTIONS);
-  assert.equal(actions.length, 20);
+  assert.equal(actions.length, 21);
   for (const definition of actions) {
     assert.deepEqual(Object.keys(definition).sort(), ['action', 'group', 'required', 'title', 'uiSwitch']);
     assert.equal(Object.isFrozen(definition), true, definition.action + ' descriptor frozen');
@@ -200,7 +201,7 @@ test('action catalogue is exact, frozen and copied: 20 rows match the documented
   assert.deepEqual(api.listActions(), EXPECTED_ACTIONS);
 });
 
-test('all 20 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
+test('all 21 commands reach the real packs/hub, return their result unchanged and transition real state; extra fields reach the domain', async (t) => {
   const b = await boot(t);
   // --- memory ---
   const mp = b.memory.capture({ text: 'promote through command', title: 'promote' });
@@ -375,7 +376,7 @@ test('domain preconditions keep their original error type/code/details; a disabl
   runCommand(b.command, 'controls.clearOverride', { id: 'skill.activate' });
 });
 
-test('required-field matrix over all 20 actions: every required field is an own, defined field, checked before any delegate call', () => {
+test('required-field matrix over all 21 actions: every required field is an own, defined field, checked before any delegate call', () => {
   const { api, spies, hub, delegateCalls } = makeApi({ missingMode: 'undefined' });
   for (const definition of api.listActions()) {
     const base = validInput(definition);
@@ -459,7 +460,7 @@ test('input getters are read exactly once per own enumerable field (required and
       assert.equal(result, call.result, definition.action + ' returns the pack result identity');
       assert.notEqual(call.input, extra.input, definition.action + ' delegate input is a copy');
       assert.equal(Object.getPrototypeOf(call.input), Object.prototype);
-      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : {};
+      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : (definition.action === 'rule.capture' ? { actor: 'ui:inbox', reason: 'ui:rule.capture' } : {});
       assert.deepEqual(call.input, { ...extra.expected, ...trustedFields }, definition.action + ' delegate sees first-read values for every field');
       assert.deepEqual(Object.keys(call.input).sort(), [...withExtraKeys, ...Object.keys(trustedFields)].sort(), definition.action + ' extra field is preserved');
       assert.deepEqual(Object.keys(extra.input), withExtraKeys);
@@ -481,7 +482,7 @@ test('input getters are read exactly once per own enumerable field (required and
       const call = spies.calls.at(-1);
       assert.equal(result, call.result, definition.action + ' returns the pack result identity');
       assert.notEqual(call.input, plain.input);
-      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : {};
+      const trustedFields = definition.action === 'rule.activate' ? { actor: 'ui:inbox', reason: 'ui:rule.activate' } : (definition.action === 'rule.capture' ? { actor: 'ui:inbox', reason: 'ui:rule.capture' } : {});
       assert.deepEqual(call.input, { ...plain.expected, ...trustedFields }, definition.action + ' delegate sees first-read values');
     }
     assert.deepEqual(Object.keys(plain.input), [...definition.required]);
@@ -615,7 +616,7 @@ test('real UI switches: disabled commands read no getter, call no domain code, c
   b.switches.setEnabled('ui.controls', true);
   assert.equal(runCommand(b.command, 'controls.clearOverride', { id: 'memory.capture' }).override, null);
 
-  // master off: every one of the 20 commands is blocked at ui.shell, even with valid input
+  // master off: every one of the 21 commands is blocked at ui.shell, even with valid input
   const masterOff = runCommand(b.command, 'controls.setEnabled', { id: 'ui.shell', enabled: false });
   assert.equal(masterOff.enabled, false); assert.equal(masterOff.override, false);
   assert.equal(b.switches.isEnabled('ui.inbox'), false, 'ui.inbox cascades off with ui.shell');

@@ -76,3 +76,8 @@ Boot order: sqliteStore → contentFs → schemaRegistry → gamGraph → writeG
 ## 许可
 
 MIT。第三方组件与来源见 [engram-kernel THIRD_PARTY_NOTICES](../../engram-kernel/THIRD_PARTY_NOTICES.md)。
+
+
+## M7.2a2 rule capture UI/host
+
+`createCommandHandler` maps `rule.capture` to trusted actor `ui:inbox` with reason `ui:rule.capture`, and accepts optional `getTrustedSessionId(req)` for a server-derived sessionId only (browser body is never trusted). Rule capture errors map 400 (`RULE_RECALL_*`, `COMMAND_CAPTURE_CONTEXT_REQUIRED`, `WRITE_VALIDATION_FAILED`) or 409 (`RULE_DUPLICATE_TOPIC`, `RULE_CONFLICT_UNRESOLVED`, confirmation codes) and preserve codes. The real InboxPanel rules view offers the minimal create/edit recall form, suggests proposedRecall read-only without prefilling, sends only `rule.capture` for drafts and uses existing `rule.activate`/`rule.retire` for user confirmation. No visual redesign.

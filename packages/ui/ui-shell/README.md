@@ -41,7 +41,7 @@ Other workbenches (knowledge tree/inbox/skills/runtime/controls) render through 
 
 ## Workbench panels and local UI document
 
-`src/panels.js` renders pure HTML strings from a View DTO (no DOM globals or Node imports). All strings are escaped with `escapeHtml` (five metacharacters) for both text and attributes; external or user text can never become markup. It exports `renderKnowledgeTree, renderInbox, renderSkillManager, renderRuntimeTrace, renderControls, renderStarMapPanel, renderWorkbench, escapeHtml`.
+`src/panels.js` renders pure HTML strings from a View DTO (no DOM globals or Node imports). All strings are escaped with `escapeHtml` (five metacharacters) for both text and attributes; external or user text can never become markup. It exports `renderKnowledgeTree, renderInbox, renderRuleForm, renderSkillManager, renderRuntimeTrace, renderControls, renderStarMapPanel, renderWorkbench, escapeHtml`.
 
 - knowledge-tree: nested `details` per theme → type → node, counts/state/revision, empty state.
 - inbox: cards with title/type/state/revision/excerpt. Each action becomes `<button data-command="...">` with `data-node-id`, `data-revision`, `data-requires-reviewer`; actions needing a reviewer (`memory.promote/reject`, `skill.activate`) also add one `data-reviewer-input` text input per card. Unknown/empty actions are omitted with an explanation. Buttons only declare commands; the host wires events.
@@ -55,3 +55,8 @@ Other workbenches (knowledge tree/inbox/skills/runtime/controls) render through 
 `src/local-app.js` builds a complete self-contained HTML document for the local workbench: `renderLocalPage({uiShell, active='star-map', options={}})` calls `bootstrap()` and `getView(active, options)`, emits nav tabs (enabled links, disabled spans), switch count, inline CSS, no script, and one of: enabled panel, disabled workbench notice, shell-disabled notice, unknown-workbench notice. `normalizeLocalRequest(url='')` parses a `?view=` query (fragment ignored, missing/blank → star-map). It uses URLSearchParams only; no server, no network, no host slot. Private/sensitive data is never embedded as script; the host adapter provides HTTP routes and client event wiring. Footer and labels are English; `lang="zh-CN"` is the document language setting.
 
 These functions do not start a server, install a profile or mount into DSH. Canvas drawing requires the star-map renderer bound by the host adapter.
+
+
+## M7.2a2 shared rule form contract
+
+`renderRuleForm(rule, options)` exposes the shared functional rule form (no visual redesign): title, full text, four fixed recall positions (session-assembly, task-before, topic-hit, this-session), recall text, optional scope/environment/conditional/validity, read-only derived tier, read-only proposedRecall marked as a suggestion only, and save/confirm hooks. Missing recall, missing reviewer, unresolved conflicts or disabled capabilities disable confirmation. `renderControls` remains switches-only; the detailed layout belongs to m8.

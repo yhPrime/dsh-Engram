@@ -214,7 +214,7 @@ test('exact DTO shapes, titles, shapes, theme ids and edges for starMap/knowledg
   assert.deepEqual(keys(inbox), INBOX_KEYS);
   assert.deepEqual(keys(inbox.experience), ['items', 'sources', 'total']);
   assert.deepEqual(keys(inbox.rules), ['capabilities', 'counts', 'items', 'state', 'total']);
-  assert.deepEqual(inbox.rules, { total: 0, counts: { draft: 0, active: 0, superseded: 0, retired: 0 }, state: null, items: [], capabilities: { canActivate: false, canRetire: false } });
+  assert.deepEqual(inbox.rules, { total: 0, counts: { draft: 0, active: 0, superseded: 0, retired: 0 }, state: null, items: [], capabilities: { canActivate: false, canRetire: false, canCapture: false } });
   assert.equal(inbox.generatedAt, ISO);
   assert.equal(inbox.total, 3);
   assert.deepEqual(inbox.items.map((item) => item.id), ['exp-1', 'skill-1', 'mem-1'], 'newest updatedAt first');
@@ -459,7 +459,7 @@ test('every view snapshots option getters once, calls only the documented provid
     overview: { listNodes: 1, listEdges: 1, listOutbox: 1, listRuns: 0, snapshot: 0 },
     starMap: { listNodes: 1, listEdges: 1, listOutbox: 0, listRuns: 0, snapshot: 0 },
     knowledgeTree: { listNodes: 1, listEdges: 1, listOutbox: 0, listRuns: 0, snapshot: 0 },
-    inbox: { listNodes: 1, listEdges: 0, listOutbox: 0, listRuns: 0, snapshot: 1 },
+    inbox: { listNodes: 1, listEdges: 1, listOutbox: 0, listRuns: 0, snapshot: 1 },
     skillManager: { listNodes: 1, listEdges: 0, listOutbox: 0, listRuns: 0, snapshot: 0 },
     runtimeTrace: { listNodes: 0, listEdges: 0, listOutbox: 1, listRuns: 1, snapshot: 0 },
     controls: { listNodes: 0, listEdges: 0, listOutbox: 0, listRuns: 0, snapshot: 1 },
@@ -524,7 +524,7 @@ test('zero-node boundary: every view returns its empty shape, root still present
   assert.deepEqual(api.overview(), { generatedAt: ISO, totalNodes: 0, byType: {}, byState: {}, byTheme: {}, totalEdges: 0, totalOutbox: 0 });
   assert.deepEqual(api.starMap(), { generatedAt: ISO, root: { id: 'engram-root', title: 'Engram', shape: 'icosahedron' }, themes: [], nodes: [], edges: [] });
   assert.deepEqual(api.knowledgeTree(), { generatedAt: ISO, totalThemes: 0, totalNodes: 0, totalEdges: 0, themes: [], edges: [] });
-  assert.deepEqual(api.inbox(), { generatedAt: ISO, total: 0, items: [], experience: { total: 0, items: [], sources: [] }, rules: { total: 0, counts: { draft: 0, active: 0, superseded: 0, retired: 0 }, state: null, items: [], capabilities: { canActivate: false, canRetire: false } } });
+  assert.deepEqual(api.inbox(), { generatedAt: ISO, total: 0, items: [], experience: { total: 0, items: [], sources: [] }, rules: { total: 0, counts: { draft: 0, active: 0, superseded: 0, retired: 0 }, state: null, items: [], capabilities: { canActivate: false, canRetire: false, canCapture: false } } });
   assert.deepEqual(api.skillManager(), { generatedAt: ISO, total: 0, items: [] });
   assert.deepEqual(api.runtimeTrace(), { generatedAt: ISO, runs: [], outbox: [], totals: { runs: 0, outbox: 0, pendingOutbox: 0 } });
   assert.deepEqual(api.controls(), { generatedAt: ISO, switches: [], enabled: 0, disabled: 0 });

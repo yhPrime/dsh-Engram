@@ -42,7 +42,7 @@ const EXPECTED_IMPORTS = {
   'star-map.js': { builtins: [], bare: [], relative: [] },
   'ui-shell.js': { builtins: [], bare: ['engram-contracts'], relative: ['./errors.js'] },
 };
-const PANELS_EXPORTS = ['escapeHtml', 'renderControls', 'renderInbox', 'renderKnowledgeTree', 'renderRuntimeTrace', 'renderSkillManager', 'renderStarMapPanel', 'renderWorkbench'].sort();
+const PANELS_EXPORTS = ['escapeHtml', 'renderControls', 'renderInbox', 'renderRuleForm', 'renderKnowledgeTree', 'renderRuntimeTrace', 'renderSkillManager', 'renderStarMapPanel', 'renderWorkbench'].sort();
 const LOCAL_EXPORTS = ['normalizeLocalRequest', 'renderLocalPage'].sort();
 const K7D_EXPORTS = [...PANELS_EXPORTS, ...LOCAL_EXPORTS].sort();
 const ALL_EXPORTS = [
@@ -175,7 +175,7 @@ test('K7d source allowlist: errors.js/panels.js/local-app.js exist, imports are 
   }
 });
 
-test('K7d export surface: panels/local-app named exports are exact, index re-exports all 23 names, package-name and by-path identities agree, deep imports stay blocked', async () => {
+test('K7d export surface: panels/local-app named exports are exact, index re-exports all 24 names, package-name and by-path identities agree, deep imports stay blocked', async () => {
   const panels = await import(pathToFileURL(path.join(SRC, 'panels.js')).href);
   const local = await import(pathToFileURL(path.join(SRC, 'local-app.js')).href);
   const index = await import(pathToFileURL(path.join(SRC, 'index.js')).href);

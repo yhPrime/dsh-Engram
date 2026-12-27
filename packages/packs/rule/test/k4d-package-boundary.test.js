@@ -14,7 +14,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(HERE, '..');
 const REPO_ROOT = path.resolve(PKG_ROOT, '..', '..', '..');
 const ITEM = { dir: 'packages/packs/rule', name: 'engram-rule-pack', version: '0.1.0-k4.0' };
-const SOURCE_FILES = ['claim-extractor.js', 'index.js', 'plugin.js', 'rule-pack.js', 'rule-recall.js'];
+const SOURCE_FILES = ['claim-extractor.js', 'index.js', 'plugin.js', 'rule-governance.js', 'rule-pack.js', 'rule-recall.js'];
 const DEPENDENCIES = {
   'engram-contracts': '0.1.0-k1.0',
   'engram-feature-switch-hub': '0.1.0-k3.0',
@@ -26,9 +26,10 @@ const DEPENDENCIES = {
 };
 const EXPECTED_IMPORTS = {
   'claim-extractor.js': { builtins: ['node:crypto'], bare: [], relative: [] },
-  'index.js': { builtins: [], bare: ['engram-contracts'], relative: ['./claim-extractor.js', './plugin.js', './rule-pack.js', './rule-recall.js'] },
+  'index.js': { builtins: [], bare: ['engram-contracts'], relative: ['./claim-extractor.js', './plugin.js', './rule-governance.js', './rule-pack.js', './rule-recall.js'] },
   'plugin.js': { builtins: ['node:util'], bare: [], relative: ['./rule-pack.js'] },
-  'rule-pack.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: ['./claim-extractor.js', './rule-recall.js'] },
+  'rule-governance.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: [] },
+  'rule-pack.js': { builtins: ['node:crypto'], bare: ['engram-contracts'], relative: ['./claim-extractor.js', './rule-governance.js', './rule-recall.js'] },
   'rule-recall.js': { builtins: [], bare: ['engram-contracts'], relative: [] },
 };
 const L = String.fromCharCode(10);
@@ -91,7 +92,7 @@ test('K4d engram-rule-pack manifest is MIT, allowlists only src/README/LICENSE a
   assert.ok(license.length > 900);
   assert.equal(license, readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8'));
   const readme = readFileSync(path.join(PKG_ROOT, 'README.md'), 'utf8');
-  for (const phrase of ['engram-rule-pack', 'rule.directive@1', 'rule.directive@2', 'rule-gate-v1', 'rule-gate-v2', 'confirmationDigest', 'rule.pack', 'RULE_PACK_CONTRACT', 'rule-claim-extractor', 'deriveRuleRecallTier', 'RULE_LEGACY_TYPE_DEFINITION']) {
+  for (const phrase of ['engram-rule-pack', 'rule.directive@1', 'rule.directive@2', 'rule-gate-v1', 'rule-gate-v2', 'confirmationDigest', 'rule.pack', 'RULE_PACK_CONTRACT', 'rule-claim-extractor', 'deriveRuleRecallTier', 'RULE_LEGACY_TYPE_DEFINITION', 'rule-governance-v1', 'ruleProposalCooldown', 'RULE_SYSTEM_PROPOSAL_COOLDOWN_MS', 'ruleTopicKey']) {
     assert.ok(readme.includes(phrase), 'README must document ' + phrase);
   }
   assert.ok(readme.length > 2000, 'README must be a real package document');
@@ -161,13 +162,15 @@ test('public K4d surface resolves only through the root export, keeps the exact 
     'RULE_LEGACY_SCHEMA_VERSION', 'RULE_SUPPORTED_SCHEMA_VERSIONS', 'RULE_LEGACY_TYPE_DEFINITION',
     'RULE_RECALL_TEXT_MAX', 'RULE_RECALL_SESSION_ID_MAX', 'validateRuleRecall', 'validateProposedRecall',
     'RULE_RECALL_POSITIONS', 'RULE_RECALL_TIERS', 'RULE_RECALL_TIER_LABELS', 'deriveRuleRecallTier',
+    'RULE_GOVERNANCE_POLICY_VERSION', 'RULE_SYSTEM_PROPOSAL_COOLDOWN_MS', 'normalizeRuleTopicText',
+    'ruleTopicKey', 'ruleOpenDraftConflict', 'ruleProposalCooldown', 'ruleProposalTierProtected',
   ];
   assert.deepEqual(Object.keys(mod).sort(), [...expectedKeys].sort());
   assert.equal('default' in mod, false);
   const byPath = await import(pathToFileURL(path.join(PKG_ROOT, 'src', 'index.js')).href);
   assert.deepEqual(Object.keys(mod).sort(), Object.keys(byPath).sort());
   for (const key of expectedKeys) assert.equal(mod[key], byPath[key], 'export identity: ' + key);
-  for (const deep of ['src/index.js', 'src/rule-pack.js', 'src/claim-extractor.js', 'src/plugin.js', 'src/rule-recall.js', 'package.json']) {
+  for (const deep of ['src/index.js', 'src/rule-pack.js', 'src/claim-extractor.js', 'src/plugin.js', 'src/rule-recall.js', 'src/rule-governance.js', 'package.json']) {
     await assert.rejects(() => import(ITEM.name + '/' + deep), (error) => error && error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED', deep);
   }
   assert.equal(mod.RULE_PACK_SERVICE, 'rulePack');

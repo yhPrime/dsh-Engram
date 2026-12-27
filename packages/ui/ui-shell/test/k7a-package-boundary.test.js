@@ -44,7 +44,7 @@ const ITEMS = [
   {
     dir: 'packages/ui/ui-shell', name: 'engram-ui-shell', version: '0.1.0-k7.0',
     src: ['errors.js', 'index.js', 'local-app.js', 'panels.js', 'plugin.js', 'star-map.js', 'ui-shell.js'],
-    expectedExports: ['STAR_MAP_DEFAULTS', 'STAR_MAP_LAYOUTS', 'StarMapRenderError', 'UI_SHELL_SERVICE', 'UI_SWITCHES', 'UI_WORKBENCHES', 'UiShell', 'UiShellError', 'buildStarMapScene', 'drawStarMap', 'escapeHtml', 'normalizeLocalRequest', 'registerUiDefinition', 'renderControls', 'renderInbox', 'renderKnowledgeTree', 'renderLocalPage', 'renderRuntimeTrace', 'renderSkillManager', 'renderStarMapPanel', 'renderWorkbench', 'themeColor', 'uiShellPlugin'].sort(),
+    expectedExports: ['STAR_MAP_DEFAULTS', 'STAR_MAP_LAYOUTS', 'StarMapRenderError', 'UI_SHELL_SERVICE', 'UI_SWITCHES', 'UI_WORKBENCHES', 'UiShell', 'UiShellError', 'buildStarMapScene', 'drawStarMap', 'escapeHtml', 'normalizeLocalRequest', 'registerUiDefinition', 'renderControls', 'renderInbox', 'renderRuleForm', 'renderKnowledgeTree', 'renderLocalPage', 'renderRuntimeTrace', 'renderSkillManager', 'renderStarMapPanel', 'renderWorkbench', 'themeColor', 'uiShellPlugin'].sort(),
     imports: {
       'ui-shell.js': { builtins: [], bare: ['engram-contracts'], relative: ['./errors.js'] },
       'star-map.js': { builtins: [], bare: [], relative: [] },

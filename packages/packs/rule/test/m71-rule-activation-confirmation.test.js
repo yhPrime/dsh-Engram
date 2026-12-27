@@ -188,7 +188,7 @@ test('M7.1-09 reviewId and commandId are deterministic for the request, and an e
   assert.equal(b.pack.get(bad.id).state, 'draft');
   assert.deepEqual(tableCounts(b), before);
 
-  const good = b.pack.capture(DATA);
+  const good = b.pack.capture({ ...DATA, allowDuplicateDraft: true });
   const digest = digestOf(good);
   const identity = createHash('sha256').update(JSON.stringify([good.id, 1, digest]), 'utf8').digest('hex');
   const active = b.pack.activate({ nodeId: good.id, expectedRevision: 1, reviewer: 'alice', confirmationDigest: digest, actor: 'ui:inbox' });

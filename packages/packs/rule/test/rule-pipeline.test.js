@@ -130,9 +130,19 @@ test('real pipeline correct and forget stay advisory drafts; only a confirmed ma
   const oldId = nodeIdOf(original.candidateId);
   const oldDraft = b.pack.get(oldId);
   assert.equal(oldDraft.state, 'draft');
+  assert.equal(Object.hasOwn(oldDraft.data, 'recall'), false, 'auto candidates never persist an effective recall');
+  assert.deepEqual(oldDraft.data.proposedRecall.positions, ['task-before']);
+  const oldRecallDraft = b.pack.capture({
+    ...oldDraft.data, nodeId: oldId, expectedRevision: oldDraft.revision,
+    recall: { positions: ['task-before'], text: '回答详细度相关任务的召回复查' },
+  }, { actor: 'ui:inbox', reason: 'ui:rule.capture' });
+  assert.equal(oldRecallDraft.state, 'draft');
+  const oldReady = b.pack.get(oldId);
+  assert.equal(oldReady.revision, oldDraft.revision + 1);
+  assert.deepEqual(oldReady.data.recall.positions, ['task-before']);
   const oldActive = b.pack.activate({
-    nodeId: oldId, expectedRevision: oldDraft.revision, reviewer: 'alice',
-    confirmationDigest: ruleConfirmationDigest({ typeId: oldDraft.typeId, schemaVersion: oldDraft.schemaVersion, data: oldDraft.data }),
+    nodeId: oldId, expectedRevision: oldReady.revision, reviewer: 'alice',
+    confirmationDigest: ruleConfirmationDigest({ typeId: oldReady.typeId, schemaVersion: oldReady.schemaVersion, data: oldReady.data }),
     actor: 'ui:inbox',
   });
   assert.equal(oldActive.state, 'active');
@@ -140,7 +150,7 @@ test('real pipeline correct and forget stay advisory drafts; only a confirmed ma
 
   const correction = seedCandidate(b.store, seq, {
     candidateId: 'rules-corrected', canonicalKey, operation: 'correct', independenceKey: 'user:rule-corrected',
-    data: { title: '回答详细度', text: '用户明确要求：所有回答先给结论。', scope: 'project', environment: 'production' },
+    data: { title: '回答详细度更正', text: '用户明确要求：所有回答先给结论。', scope: 'project', environment: 'production' },
   });
   const corrected = b.organizer.organizeCandidate(correction.candidateId);
   assert.equal(corrected.status, 'draft');

@@ -55,6 +55,8 @@ test('exports the minimal Rule Pack surface with frozen own type definition, swi
     'RULE_LEGACY_SCHEMA_VERSION', 'RULE_SUPPORTED_SCHEMA_VERSIONS', 'RULE_LEGACY_TYPE_DEFINITION',
     'RULE_RECALL_TEXT_MAX', 'RULE_RECALL_SESSION_ID_MAX', 'validateRuleRecall', 'validateProposedRecall',
     'RULE_RECALL_POSITIONS', 'RULE_RECALL_TIERS', 'RULE_RECALL_TIER_LABELS', 'deriveRuleRecallTier',
+    'RULE_GOVERNANCE_POLICY_VERSION', 'RULE_SYSTEM_PROPOSAL_COOLDOWN_MS', 'normalizeRuleTopicText',
+    'ruleTopicKey', 'ruleOpenDraftConflict', 'ruleProposalCooldown', 'ruleProposalTierProtected',
   ].sort();
   assert.deepEqual(Object.keys(rulesModule).sort(), expectedExports);
   assert.deepEqual(RULE_SWITCHES.map((entry) => entry.id), ['rule.pack', 'rule.capture', 'rule.review', 'rule.lifecycle']);

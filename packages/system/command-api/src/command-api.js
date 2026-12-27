@@ -23,19 +23,23 @@ const ACTIONS = Object.freeze([
   Object.freeze({ action: 'skill.revise', title: 'Revise skill', group: 'skill-manager', uiSwitch: 'ui.skill-manager', required: Object.freeze(['nodeId', 'expectedRevision']) }),
   Object.freeze({ action: 'rule.activate', title: 'Activate rule', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision', 'reviewer', 'confirmationDigest']) }),
   Object.freeze({ action: 'rule.retire', title: 'Retire rule', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['nodeId', 'expectedRevision']) }),
+  Object.freeze({ action: 'rule.capture', title: 'Capture rule draft', group: 'inbox', uiSwitch: 'ui.inbox', required: Object.freeze(['title', 'text', 'recall']) }),
   Object.freeze({ action: 'controls.setEnabled', title: 'Set feature switch', group: 'controls', uiSwitch: 'ui.controls', required: Object.freeze(['id', 'enabled']) }),
   Object.freeze({ action: 'controls.clearOverride', title: 'Clear feature override', group: 'controls', uiSwitch: 'ui.controls', required: Object.freeze(['id']) }),
 ]);
 const BY_ACTION = new Map(ACTIONS.map((definition) => [definition.action, definition]));
 function isPlainObject(value) { if (!value || typeof value !== 'object' || Array.isArray(value)) return false; const p = Object.getPrototypeOf(value); return p === Object.prototype || p === null; }
 function definitionCopy(d) { return Object.freeze({ action: d.action, title: d.title, group: d.group, uiSwitch: d.uiSwitch, required: Object.freeze([...d.required]) }); }
-function trustedContext(context) {
+function trustedContext(context, allowSessionId = false) {
   if (context === undefined) return undefined;
   if (!isPlainObject(context)) throw new CommandApiError('COMMAND_INVALID', 'command context must be an object');
-  for (const key of Object.keys(context)) if (key !== 'actor' && key !== 'reason') throw new CommandApiError('COMMAND_INVALID', 'unknown command context field: ' + key);
+  for (const key of Object.keys(context)) {
+    if (key !== 'actor' && key !== 'reason' && !(allowSessionId && key === 'sessionId')) throw new CommandApiError('COMMAND_INVALID', 'unknown command context field: ' + key);
+  }
   if (typeof context.actor !== 'string' || context.actor.trim().length === 0) throw new CommandApiError('COMMAND_INVALID', 'command context actor must be a non-empty string');
   if (context.reason !== undefined && (typeof context.reason !== 'string' || context.reason.trim().length === 0)) throw new CommandApiError('COMMAND_INVALID', 'command context reason must be a non-empty string when present');
-  return { actor: context.actor, ...(context.reason !== undefined ? { reason: context.reason } : {}) };
+  if (allowSessionId && context.sessionId !== undefined && (typeof context.sessionId !== 'string' || context.sessionId.trim().length === 0)) throw new CommandApiError('COMMAND_INVALID', 'command context sessionId must be a non-empty string when present');
+  return { actor: context.actor, ...(context.reason !== undefined ? { reason: context.reason } : {}), ...(allowSessionId && context.sessionId !== undefined ? { sessionId: context.sessionId } : {}) };
 }
 
 export class CommandApi {
@@ -44,7 +48,7 @@ export class CommandApi {
     if (!memoryPack || typeof memoryPack.promote !== 'function' || typeof memoryPack.reject !== 'function' || typeof memoryPack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs memoryPack');
     if (!experiencePack || typeof experiencePack.verify !== 'function' || typeof experiencePack.activate !== 'function' || typeof experiencePack.retire !== 'function' || typeof experiencePack.addSource !== 'function' || typeof experiencePack.attachEvidence !== 'function' || typeof experiencePack.recordOutcome !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs experiencePack');
     if (!skillPack || typeof skillPack.draft !== 'function' || typeof skillPack.importDraft !== 'function' || typeof skillPack.activate !== 'function' || typeof skillPack.deprecate !== 'function' || typeof skillPack.retire !== 'function' || typeof skillPack.restore !== 'function' || typeof skillPack.revise !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs skillPack');
-    if (!rulePack || typeof rulePack.activate !== 'function' || typeof rulePack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs rulePack');
+    if (!rulePack || typeof rulePack.capture !== 'function' || typeof rulePack.activate !== 'function' || typeof rulePack.retire !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs rulePack');
     if (!switches || typeof switches.setEnabled !== 'function' || typeof switches.clearOverride !== 'function' || typeof switches.get !== 'function' || typeof switches.isEnabled !== 'function') throw new CommandApiError('COMMAND_INVALID', 'CommandApi needs featureSwitches');
     this.#memory = memoryPack; this.#experience = experiencePack; this.#skill = skillPack; this.#rule = rulePack; this.#switches = switches;
   }
@@ -72,6 +76,9 @@ export class CommandApi {
       const routed = { ...input, actor: context.actor, reason: context.reason ?? 'ui:rule.activate' };
       return this.#rule.activate(routed);
     }
+    if (definition.action === 'rule.capture') {
+      return this.#rule.capture(input, { ...context });
+    }
     if (definition.action === 'rule.retire') {
       const routed = context === undefined ? input : { ...input, actor: context.actor, reason: context.reason ?? 'ui:rule.retire' };
       return this.#rule.retire(routed);
@@ -98,10 +105,13 @@ export class CommandApi {
     if (!isPlainObject(input)) throw new CommandApiError('COMMAND_INVALID', 'command input must be an object');
     let trusted;
     try {
-      trusted = trustedContext(context);
+      trusted = trustedContext(context, definition.action === 'rule.capture');
     } catch (error) {
       if (definition.action === 'rule.activate') {
         throw new CommandApiError('COMMAND_CONFIRMATION_CONTEXT_REQUIRED', 'rule.activate requires a trusted context with a non-empty actor');
+      }
+      if (definition.action === 'rule.capture') {
+        throw new CommandApiError('COMMAND_CAPTURE_CONTEXT_REQUIRED', 'rule.capture requires a trusted context with a non-empty actor');
       }
       throw error;
     }
@@ -126,6 +136,13 @@ export class CommandApi {
       delete c.actor; delete c.reason;
       c.actor = trusted.actor;
       c.reason = trusted.reason ?? 'ui:rule.retire';
+    } else if (definition.action === 'rule.capture') {
+      if (trusted === undefined) throw new CommandApiError('COMMAND_CAPTURE_CONTEXT_REQUIRED', 'rule.capture requires a trusted context with a non-empty actor');
+      delete c.actor; delete c.reason; delete c.sessionId;
+      const forbiddenCaptureFields = new Set(['proposedRecall', 'tier', 'weight', 'stability', 'origin', 'confirmationDigest', 'recallTier', 'proposedRecallTier']);
+      for (const key of Object.keys(c)) if (forbiddenCaptureFields.has(key)) throw new CommandApiError('COMMAND_INVALID', 'field is not allowed for rule.capture: ' + key, { action });
+      c.actor = trusted.actor;
+      c.reason = trusted.reason ?? 'ui:rule.capture';
     }
     return this.#delegate(definition, c, trusted);
   }

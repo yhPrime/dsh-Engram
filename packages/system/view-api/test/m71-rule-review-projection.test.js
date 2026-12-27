@@ -152,14 +152,14 @@ test('inbox projection is read-only, pending totals exclude active rules, contro
   const inbox = api.inbox();
   assert.equal(inbox.total, 1);
   assert.deepEqual(inbox.items.map((item) => item.id), ['r-draft']);
-  assert.deepEqual(inbox.rules.capabilities, { canActivate: false, canRetire: true });
+  assert.deepEqual(inbox.rules.capabilities, { canActivate: false, canRetire: true, canCapture: false });
   assert.equal(api.inbox({}).rules.items.find((item) => item.id === 'r-active').confirmation.reviewer, 'alice');
   assert.equal(JSON.stringify(nodes), before);
   const controls = api.controls();
   assert.equal(Object.hasOwn(controls, 'rules'), false);
   assert.deepEqual(Object.keys(controls).sort(), ['disabled', 'enabled', 'generatedAt', 'switches']);
   const off = makeEnv(nodes, { switches: [] }).api.inbox().rules.capabilities;
-  assert.deepEqual(off, { canActivate: false, canRetire: false });
+  assert.deepEqual(off, { canActivate: false, canRetire: false, canCapture: false });
   const both = makeEnv(nodes, { switches: [{ id: 'rule.review', enabled: true }, { id: 'rule.lifecycle', enabled: true }] }).api.inbox().rules.capabilities;
-  assert.deepEqual(both, { canActivate: true, canRetire: true });
+  assert.deepEqual(both, { canActivate: true, canRetire: true, canCapture: false });
 });
