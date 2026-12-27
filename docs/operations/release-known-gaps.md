@@ -107,3 +107,13 @@
 | S6 范围缺口 P1 | **关闭** | 续项已完成：server-adapter、client-adapter README 整篇产品化；指定八份 system README（disclosure-gate/index-engine/graph-organize/auto-production/background-jobs/gam-graph/view-api/command-api）及 engram-kernel、contracts、ui-shell 共十一份内部 README 轻量去日志，只删进度/里程碑/测试记录/修复记录，保留技术说明。未列入本批的内部包 README 不在该 P1 范围。 |
 | S6 验证发现：kernel 静态 lock 清单滞后 | **关闭（已修，141/141）** | lead 追加授权仅修 `packages/engram-kernel/test/package-boundary.test.js:317` 的 root lockfile 静态期望：`:324/:327/:335` 的期望节点/目录/本地包集合补入 `engram-rule-pack`／`packages/packs/rule`，`:360` 链接映射补入对应项，对齐 S1/S2a 已更新的实际 lockfile；未改 kernel 源码、lockfile 或其他断言。重跑 kernel 全套 **141/141 pass、0 fail、exit 0**（`_tmp/m7/impl/s6/logs/final3-kernel.log`）；S6 相关 12 组共 **783/783**。 |
 | 迁移接收 P2-1 本机无真实库回读证据 | **保留（待老机对账）** | 迁移后本机无真实库回读证据；S4t 预期数字（规则 draft29/active0、偏好14 不变）待老机工作台批核时对账确认。 |
+
+## 9. 召回链新增 DEF（2026-12-27，修复计划批准，实施中）
+
+状态：以下两项 DEF 已批准修复计划、正在实施，**尚未关闭**；完成前不记为已修复，关闭以独立复核与真实回读证据为准（k10/k11 为召回诊断编号）。
+
+| ID | 来源 | 当前边界／未来修复方向 |
+|---|---|---|
+| DEF-17（k10） | 召回诊断（2026-12-27），断链 A | **自动转正调度缺失。** 候选入表后没有任何自动 organize 调度，真实库 `memory.fact` 判定记录 0 条，候选只进不出（断链 A）。修复计划已批准、实施中：补齐候选入表后的自动 organize 转正调度，并保持幂等、可观察、可按功能开关关闭；真实库效果以授权后的回读对账为准，完成前不记为已修复。 |
+| DEF-18（k11） | 召回诊断（2026-12-27） | **L0 采集范围不全。** `agent/pre-step` 只采最后一条用户消息（`host-hooks.js:94–131`），会话完成源只保留 `user/message` 与 `assistant/message` 两类并截断为最近 24 条（`host-hooks.js:591–655`），工具调用/结果/命令/任务状态没有采集入口。修复计划已批准、实施中：按长期开发纪律以独立功能开关（采集类默认关）接入采集，扩大 L0 采集范围并保留纠错/日志与完整报错；本批已实现按类别采集开关（工具调用/命令/工具结果/任务状态默认关、助手可见输出默认开）与工具结果 8KB 截断、24 条会话窗口保留并按类扩展；30 天稳态 200MB 验收只能由 8KB 截断+assistant 默认开+工具类默认关推算支撑，滚动清理与水位观测留待后续立项，不得写成完整通过；完成前不记为已修复。 |
+

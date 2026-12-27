@@ -70,3 +70,9 @@
 #### Verification notes
 
 - S2a 的受影响包组、S3b 的宿主/适配器组、S4 的隔离迁移两遍幂等与验证清单、S5 的 memory/replay/index/graph 回归及其变异臂，以及 S6 UI/文档断言的具体分母与边界见 `docs/operations/` 与 `docs/plans/2026-12-26-m7-package-responsibility.md`。未在真实 profile 执行生产迁移或发布。
+
+### 召回链缺口修复（k10、k11，2026-12-27）
+
+- **k10 自动转正调度缺失**（修复计划批准，实施中）：候选入表后无任何自动 organize 调度，真实库 `memory.fact` 判定记录 0 条（断链 A）；修复计划已批准并进入实施，完成与签收证据另记，完成前不记为已修复。登记见 [release-known-gaps.md](docs/operations/release-known-gaps.md) §9（DEF-17）。
+- **k11 L0 采集范围不全**（修复计划批准，实施中）：`agent/pre-step` 只采最后一条用户消息，会话完成源只留 `user`/`assistant` 两类（截断 24 条），工具调用/结果/命令/任务状态无采集入口；修复计划已批准并进入实施，完成与签收证据另记，完成前不记为已修复。登记见 [release-known-gaps.md](docs/operations/release-known-gaps.md) §9（DEF-18）。
+
